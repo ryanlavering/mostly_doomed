@@ -53,6 +53,10 @@ All new logic is pure (no DOM, no app state) so it unit-tests through `app.run` 
 
 Tests (per feature, no goldens): model + migration round trip (v1 loads, v2 round trips, bad character dropped); ability/prof/skill math table; Lucky transform (d20 only, tagged only, once per die, before keep/drop with adv); log snapshot fields; export/import merge keeps characters (existing merge code at main.js ~1050).
 
+## 4b. XP and level up (owner request 2026-12-10, mock-up 5)
+
+Character gains `class`, `hitDie`, `xp`, `hp:{max,cur?}`. Level follows XP by the 5e threshold table (`SHEETS['5e'].xpTable`); `profFor(level)` already derives proficiency, so `$prof` and every `$stat` reference update by themselves. `levelUp(ch, rolls)` is a pure function: raises level, adds HP (rolled hit die + con mod, or the average), and on levels 4/8/12/16/19 takes an ASI (2 points, 20 cap) into the stat bonus. The HP roll is a real roll on the mat, logged. Spike slice: XP field, threshold check, level-up screen with HP roll; ASI as stretch.
+
 ## 5. Out of scope for the spike
 
 Variables beyond `stats` references (`$name`, derived expressions, toggles), chained rolls (`:hit(...)`), conditional traits (Rage), imports from sheets, NPC groupings, per-instance style overrides (PD-258), semi-random ranges (PD-72).
