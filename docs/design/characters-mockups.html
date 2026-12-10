@@ -47,6 +47,11 @@ figcaption b{color:var(--ink);display:block;font-size:14px;margin-bottom:2px}
 .ATK{background:var(--atk)}.SKL{background:var(--skl)}.SAV{background:var(--sav)}.INI{background:var(--accent)}
 .bonus{font:600 15px var(--disp);width:34px;text-align:right}
 .zap{width:30px;height:30px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;color:var(--accent);flex:none}
+.qs{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+.q{position:relative;overflow:hidden;font-size:11.5px;border:1px solid var(--line);border-radius:7px;padding:1px 7px;background:#12151d;white-space:nowrap}
+.q b{font-weight:600;color:var(--dim);margin-right:3px;position:relative}
+.q.hp i{position:absolute;left:0;top:0;bottom:0;background:#2f6b45;opacity:.55}
+.q.on{border-color:var(--accent);color:var(--accent)}.q.lv{border-color:var(--accent)}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{border:1px solid var(--line);border-radius:99px;padding:3px 10px;font-size:12px;background:#1a1e2a}
 .chip.trait{border-color:var(--accent);color:var(--accent)}
@@ -82,13 +87,17 @@ h2{font:600 20px var(--disp);margin:36px 0 12px}
   <div class="bar"><span class="back">‹</span><span class="t">Bag</span><button class="btn pri" type="button">+ Add</button></div>
   <div class="tabs"><span>Designs</span><span>Sets</span><span class="on">Characters</span></div>
   <div class="scroll">
-    <div class="card"><div class="die">20</div><div class="grow"><div class="name">Vex</div><div class="sub">Halfling rogue · lvl 3 · 5e</div></div><span class="sub">3 sets ›</span></div>
-    <div class="card"><div class="die" style="background:radial-gradient(circle at 35% 30%,#f0a98a,#b3452a 70%)">20</div><div class="grow"><div class="name">Mira</div><div class="sub">Human cleric · lvl 3 · 5e</div></div><span class="sub">5 sets ›</span></div>
-    <div class="card"><div class="die" style="background:radial-gradient(circle at 35% 30%,#9ad7c0,#2f7d63 70%)">20</div><div class="grow"><div class="name">Old Tam</div><div class="sub">NPC · no sheet</div></div><span class="sub">1 set ›</span></div>
+    <div class="card" style="align-items:flex-start"><div class="die">20</div><div class="grow"><div class="name">Vex <span class="sub">Halfling rogue · 3</span></div>
+      <div class="qs"><span class="q hp"><i style="width:100%"></i><b>HP 24/24</b></span><span class="q"><b>AC</b> 15</span><span class="q on"><b>Init</b> 18</span></div>
+      <div class="qs"><span class="q"><b>Prof</b> +2</span><span class="q"><b>Perc</b> 14</span><span class="q lv"><b>XP</b> level 4 ready</span></div></div><span class="sub">›</span></div>
+    <div class="card" style="align-items:flex-start"><div class="die" style="background:radial-gradient(circle at 35% 30%,#f0a98a,#b3452a 70%)">20</div><div class="grow"><div class="name">Mira <span class="sub">Human cleric · 3</span></div>
+      <div class="qs"><span class="q hp"><i style="width:55%;background:var(--atk)"></i><b>HP 14/26</b></span><span class="q"><b>AC</b> 18</span><span class="q"><b>Init</b> +1</span></div>
+      <div class="qs"><span class="q"><b>Prof</b> +2</span><span class="q"><b>Perc</b> 15</span><span class="q"><b>XP</b> 62%</span></div></div><span class="sub">›</span></div>
+    <div class="card"><div class="die" style="background:radial-gradient(circle at 35% 30%,#9ad7c0,#2f7d63 70%)">20</div><div class="grow"><div class="name">Old Tam</div><div class="sub">NPC · no sheet · 1 set</div></div><span class="sub">›</span></div>
     <p class="sub" style="text-align:center;margin-top:auto">Bag sets (no character) stay on the Sets tab.</p>
   </div>
 </div>
-<figcaption><b>1. Characters tab</b>A third tab in the bag panel. One card per character, showing its default d20 design.</figcaption>
+<figcaption><b>1. Characters tab</b>A third tab in the bag panel. One card per character, showing its default d20 design and a few quick stats in small pills: HP bar, AC, initiative (the live roll if one is set, else the modifier), proficiency, passive Perception, XP. Two lines at most, so the list stays scannable. Which pills show is a setting.</figcaption>
 </figure>
 
 <figure>

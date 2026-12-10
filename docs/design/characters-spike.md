@@ -61,6 +61,10 @@ Character gains `class`, `hitDie`, `xp`, `hp:{max,cur?}`. Level follows XP by th
 
 The bag already keeps an initiative tracker (`bag.init.rows:[{name,total}]`, `turn`). The character screen reads the row whose name matches the character and shows "Initiative 18 · 2nd of 5" when present. Rolling the sheet's Initiative row writes to the tracker under the character's name (verify the existing write path in main.js before wiring; match by character id when the row is created from a character, by name otherwise).
 
+## 4d. Quick stats on the character card (owner 2026-12-10)
+
+Card shows up to six pills in two lines: HP (bar), AC, initiative (live roll if set, else modifier), prof, passive Perception, XP/level-ready. All derived or typed on the character (`hp:{cur,max}`, `ac` typed; passive Perception = 10 + Perception bonus). A per-bag setting chooses which pills show (default: those six); never more than two lines. Current HP is editable from the card (tap the HP pill) since it changes mid-game.
+
 ## 5. Out of scope for the spike
 
 Variables beyond `stats` references (`$name`, derived expressions, toggles), chained rolls (`:hit(...)`), conditional traits (Rage), imports from sheets, NPC groupings, per-instance style overrides (PD-258), semi-random ranges (PD-72).
