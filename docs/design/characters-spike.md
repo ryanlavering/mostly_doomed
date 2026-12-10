@@ -55,7 +55,7 @@ Tests (per feature, no goldens): model + migration round trip (v1 loads, v2 roun
 
 ## 4b. XP and level up (owner request 2026-12-10, mock-up 5)
 
-Character gains `class`, `hitDie`, `xp`, `hp:{max,cur?}`. Level follows XP by the 5e threshold table (`SHEETS['5e'].xpTable`); `profFor(level)` already derives proficiency, so `$prof` and every `$stat` reference update by themselves. `levelUp(ch, rolls)` is a pure function: raises level, adds HP (rolled hit die + con mod, or the average), and on levels 4/8/12/16/19 takes an ASI (2 points, 20 cap) into the stat bonus. The HP roll is a real roll on the mat, logged. Spike slice: XP field, threshold check, level-up screen with HP roll; ASI as stretch.
+Character gains `class`, `hitDie`, `xp`, `hp:{max,cur?}`. Level follows XP by the 5e threshold table (`SHEETS['5e'].xpTable`); `profFor(level)` already derives proficiency, so `$prof` and every `$stat` reference update by themselves. `levelUp(ch, rolls)` is a pure function: raises level, adds HP (rolled hit die + con mod, or the average), and on levels 4/8/12/16/19 takes an ASI (2 points, 20 cap) into the stat bonus. The HP roll is a real roll on the mat, logged. Owner 2026-12-10: the level-up button only brings the die to the stage, resting; it never rolls on its own, the user rolls when ready (mock-ups 5 and 6). Roll is final once applied; no re-roll. Spike slice: XP field, threshold check, level-up screen with HP roll; ASI as stretch.
 
 ## 5. Out of scope for the spike
 

@@ -163,8 +163,8 @@ h2{font:600 20px var(--disp);margin:36px 0 12px}
   <div class="scroll">
     <div class="card"><div class="grow"><div class="name">Level 3 → 4</div><div class="sub">2,700 XP · proficiency stays +2</div></div></div>
     <div class="lbl">Hit points</div>
-    <div class="rrow"><div class="die" style="width:34px;height:34px">d8</div><div class="grow"><div class="name">Roll d8 + 1 con</div><div class="sub">or take the average, 5 + 1</div></div><button class="btn pri" type="button">Roll</button></div>
-    <div class="rrow"><div class="grow">Rolled 6 + 1 → <b>+7 max HP</b> (24 → 31)</div></div>
+    <div class="rrow"><div class="die" style="width:34px;height:34px">d8</div><div class="grow"><div class="name">Roll d8 + 1 con</div><div class="sub">or take the average, 5 + 1</div></div><button class="btn pri" type="button">To the mat</button></div>
+    <div class="rrow"><div class="grow sub">Not rolled yet. Max HP 24 stays until you roll.</div></div>
     <div class="lbl">Ability score improvement · 2 points</div>
     <div class="stats">
       <div class="stat"><small>Str</small><b>8</b></div><div class="stat" style="border-color:var(--accent)"><small>Dex</small><b>17</b><i>+1</i></div><div class="stat"><small>Con</small><b>12</b></div>
@@ -174,7 +174,20 @@ h2{font:600 20px var(--disp);margin:36px 0 12px}
     <div style="display:flex;gap:8px;margin-top:auto"><button class="btn grow" type="button">Cancel</button><button class="btn pri grow" type="button">Apply level 4</button></div>
   </div>
 </div>
-<figcaption><b>5. Level up</b>Appears when total XP reaches the next 5e threshold (or by hand). Rolls the hit die for HP with a tap, or takes the average; ASI levels (4, 8, 12, 16, 19) add two points to spend. Sets using +dex and +prof update by themselves.</figcaption>
+<figcaption><b>5. Level up</b>Appears when total XP reaches the next 5e threshold (or by hand). "To the mat" only sets the hit die out; nothing rolls until you do (or you can take the average); ASI levels (4, 8, 12, 16, 19) add two points to spend. Sets using +dex and +prof update by themselves.</figcaption>
+</figure>
+
+<figure>
+<div class="phone">
+  <div class="bar"><span class="back">‹</span><span class="t">Level 4 hit points</span><button class="btn" type="button">Cancel</button></div>
+  <div class="mat"><div class="dice"><div class="die" style="width:80px;height:80px;font-size:30px">8</div></div>
+    <div class="sub" style="position:absolute;top:12px;left:14px;right:14px">d8 + 1 con · waiting for you</div></div>
+  <div class="result">
+    <div class="sub">Shake, flick the die, or press Roll when you're ready. Nothing is rolled yet.</div>
+    <div style="display:flex;gap:8px;margin-top:10px"><button class="btn pri grow" type="button">Roll</button></div>
+  </div>
+</div>
+<figcaption><b>6. Level-up roll</b>The stage opens with the die resting and no roll. Roll, shake or flick starts it. After it settles the result shows on the level-up screen (Rolled 6 + 1 = +7 max HP, 24 → 31) with Roll again disabled, since a level-up roll is final once applied. The roll is logged as "Level 4 HP".</figcaption>
 </figure>
 
 </div>
