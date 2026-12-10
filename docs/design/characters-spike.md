@@ -71,7 +71,7 @@ Card shows up to six pills in two lines: HP (bar), AC, initiative (live roll if 
 
 ## 4f. Backstory and notes (owner 2026-12-10, mock-up 9)
 
-`character.backstory` and `character.notes`: plain strings (cap 20,000 characters each, enforced in `normalizeCharacter`), shown on the Notes subtab and edited in a full-height text box.
+`character.alignment` (one of nine codes `lg ng cg ln n cn le ne ce`, or empty; shown as a 3x3 grid at the top of Notes; the generator can read it for tone) and `character.backstory` and `character.notes`: plain strings (cap 20,000 characters each, enforced in `normalizeCharacter`), shown on the Notes subtab and edited in a full-height text box.
 
 ## 4g. Silly backstory generator (owner 2026-12-10, mock-up 10)
 

@@ -57,6 +57,9 @@ figcaption b{color:var(--ink);display:block;font-size:14px;margin-bottom:2px}
 .ig div{border:1px solid var(--line);border-radius:9px;padding:6px 2px;text-align:center;font-size:10px;color:var(--dim);background:#1a1e2a}
 .ig .ic{display:block;margin:0 auto 3px}
 .eq{font-size:10px;font-weight:700;color:#10121a;background:var(--sav);padding:1px 6px;border-radius:5px}
+.al{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+.al div{border:1px solid var(--line);border-radius:8px;padding:6px 0;text-align:center;font-size:12px;color:var(--dim);background:#1a1e2a}
+.al .on{border-color:var(--accent);color:var(--accent);font-weight:700;background:#262214}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{border:1px solid var(--line);border-radius:99px;padding:3px 10px;font-size:12px;background:#1a1e2a}
 .chip.trait{border-color:var(--accent);color:var(--accent)}
@@ -238,14 +241,16 @@ h2{font:600 20px var(--disp);margin:36px 0 12px}
   <div class="bar"><span class="back">‹</span><span class="t">Vex</span><button class="btn" type="button">Edit</button></div>
   <div class="tabs"><span>Sheet</span><span>Items</span><span class="on">Notes</span></div>
   <div class="scroll">
+    <div class="lbl">Alignment <span style="text-transform:none;letter-spacing:0">· Chaotic good</span></div>
+    <div class="al"><div class="" title="Lawful good">LG</div><div class="" title="Neutral good">NG</div><div class="on" title="Chaotic good">CG</div><div class="" title="Lawful neutral">LN</div><div class="" title="True neutral">N</div><div class="" title="Chaotic neutral">CN</div><div class="" title="Lawful evil">LE</div><div class="" title="Neutral evil">NE</div><div class="" title="Chaotic evil">CE</div></div>
     <div class="lbl" style="display:flex;justify-content:space-between;align-items:center">Backstory <button class="btn" type="button">Generate…</button></div>
-    <div class="field" style="display:block;line-height:1.45;min-height:150px"><span style="color:var(--ink)">Raised in the back rooms of a Greenbottle halfling inn, Vex picked pockets to pay for a bow she never learned to string properly. Owes a favour to the Candle Guild.</span></div>
+    <div class="field" style="display:block;line-height:1.45;min-height:100px"><span style="color:var(--ink)">Raised in the back rooms of a Greenbottle halfling inn, Vex picked pockets to pay for a bow she never learned to string properly. Owes a favour to the Candle Guild.</span></div>
     <div class="lbl">Notes</div>
-    <div class="field" style="display:block;line-height:1.45;min-height:110px"><span style="color:var(--ink)">Session 4: found the cellar key. Do not trust the innkeeper. Ask Mira about the amulet.</span></div>
+    <div class="field" style="display:block;line-height:1.45;min-height:80px"><span style="color:var(--ink)">Session 4: found the cellar key. Do not trust the innkeeper. Ask Mira about the amulet.</span></div>
     <div class="sub">Plain text. Edit opens a full-height text box. Notes are saved with the character in the bag file.</div>
   </div>
 </div>
-<figcaption><b>9. Notes</b>The third subtab: a Backstory box (set once, rarely changed) and a running Notes box for the table. Plain text for the spike; no rich formatting.</figcaption>
+<figcaption><b>9. Notes</b>The third subtab: a 3x3 alignment grid (law to chaos across, good to evil down; tap a square, tap again to clear), then a Backstory box (set once, rarely changed) and a running Notes box for the table. Plain text for the spike; no rich formatting.</figcaption>
 </figure>
 
 <figure>
