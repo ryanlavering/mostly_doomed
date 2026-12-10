@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Characters in the bag mock-ups</title>
+<meta name="claude:search" content="Static mock-ups of a character screen for a 3D dice-rolling app: character list, stat grid, sheet rolls tagged attack, skill and save, trait chips, a roll result showing a reroll trait, and a desktop layout. Dark game-table look, phone frames shown side by side.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Hanken+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* tokens: the app's own dark game-table palette. Layout: row of phone frames, each with a caption; desktop frame below. */
+:root{--bg:#0e1015;--panel:#161922;--line:#262a36;--ink:#e8e9ee;--dim:#8b90a0;--accent:#e2b85c;
+ --atk:#e0715c;--skl:#6fb3e0;--sav:#8fd19a;--disp:'Fraunces',Georgia,serif;--body:'Hanken Grotesk',system-ui,sans-serif;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 var(--body)}
+main{max-width:1280px;margin:0 auto;padding:28px 16px 60px}
+h1{font:600 30px var(--disp);margin:0 0 6px;text-wrap:balance}
+.lede{color:var(--dim);max-width:70ch;margin:0 0 26px}
+.row{display:flex;flex-wrap:wrap;gap:28px;align-items:flex-start}
+figure{margin:0;width:300px}
+figcaption{margin-top:10px;color:var(--dim);font-size:13px}
+figcaption b{color:var(--ink);display:block;font-size:14px;margin-bottom:2px}
+.phone{width:300px;height:560px;border:1px solid var(--line);border-radius:26px;background:var(--panel);overflow:hidden;display:flex;flex-direction:column;position:relative}
+.bar{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--line)}
+.bar .t{font:600 18px var(--disp);flex:1}
+.bar .back{color:var(--dim);font-size:20px;line-height:1}
+.btn{border:1px solid var(--line);background:#1d2130;color:var(--ink);border-radius:9px;padding:6px 10px;font:500 13px var(--body)}
+.btn.pri{background:var(--accent);color:#1a1405;border-color:var(--accent);font-weight:700}
+.scroll{flex:1;overflow:hidden;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.tabs{display:flex;gap:4px;padding:0 14px;border-bottom:1px solid var(--line)}
+.tabs span{padding:9px 10px;color:var(--dim);font-size:13px}
+.tabs .on{color:var(--accent);border-bottom:2px solid var(--accent)}
+.card{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#1a1e2a;display:flex;gap:10px;align-items:center}
+.die{width:38px;height:38px;border-radius:10px;background:radial-gradient(circle at 35% 30%,#b9a3f7,#6f4fc8 70%);display:grid;place-items:center;font:700 14px var(--disp);color:#fff;flex:none}
+.grow{flex:1;min-width:0}
+.name{font-weight:700}
+.sub{color:var(--dim);font-size:12px}
+.lbl{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim);margin:4px 0 0}
+.stats{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}
+.stat{border:1px solid var(--line);border-radius:9px;padding:5px 0;text-align:center;background:#1a1e2a}
+.stat small{display:block;font-size:10px;color:var(--dim);text-transform:uppercase}
+.stat b{font:600 17px var(--disp)}
+.stat i{font-style:normal;font-size:11px;color:var(--accent)}
+.rrow{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;padding:7px 8px;background:#1a1e2a}
+.tag{font-size:10px;font-weight:700;letter-spacing:.06em;padding:2px 6px;border-radius:5px;color:#10121a;flex:none}
+.ATK{background:var(--atk)}.SKL{background:var(--skl)}.SAV{background:var(--sav)}.INI{background:var(--accent)}
+.bonus{font:600 15px var(--disp);width:34px;text-align:right}
+.zap{width:30px;height:30px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;color:var(--accent);flex:none}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);border-radius:99px;padding:3px 10px;font-size:12px;background:#1a1e2a}
+.chip.trait{border-color:var(--accent);color:var(--accent)}
+.field{border:1px solid var(--line);border-radius:9px;padding:8px 10px;background:#12151d;display:flex;justify-content:space-between}
+.field span:first-child{color:var(--dim)}
+.mat{flex:1;background:radial-gradient(ellipse at 50% 40%,#1f3a2e,#10201a 75%);display:grid;place-items:center;position:relative}
+.dice{display:flex;gap:18px}
+.dice .die{width:64px;height:64px;font-size:26px;border-radius:16px}
+.dice .die.ghost{opacity:.4;filter:grayscale(.6);position:relative}
+.dice .die.ghost::after{content:"";position:absolute;left:6px;right:6px;top:50%;border-top:2px solid var(--atk);transform:rotate(-20deg)}
+.result{padding:12px 14px;border-top:1px solid var(--line);background:var(--panel)}
+.result .big{font:600 34px var(--disp)}
+.note{margin-top:6px;border-left:3px solid var(--accent);padding:4px 8px;background:#1d2130;border-radius:0 8px 8px 0;font-size:12.5px}
+.sheet{margin-top:8px;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--panel)}
+.desk{display:grid;grid-template-columns:260px 1fr 250px;height:470px}
+.desk>div{padding:12px 14px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:8px;overflow:hidden}
+.desk>div:last-child{border:0}
+.logrow{font-size:12.5px;border-bottom:1px solid var(--line);padding:5px 0}
+.logrow b{font-family:var(--disp)}
+h2{font:600 20px var(--disp);margin:36px 0 12px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+</style>
+</head>
+<body>
+<main>
+<h1>Characters in the bag</h1>
+<p class="lede">Phone-first mock-ups for the characters spike. Example character: Vex, a halfling rogue, level 3. Every row has one main action (set the dice out on the roll mat) and a small lightning button (quick roll). These are pictures, not the working prototype.</p>
+
+<div class="row">
+
+<figure>
+<div class="phone">
+  <div class="bar"><span class="back">‹</span><span class="t">Bag</span><button class="btn pri" type="button">+ Add</button></div>
+  <div class="tabs"><span>Designs</span><span>Sets</span><span class="on">Characters</span></div>
+  <div class="scroll">
+    <div class="card"><div class="die">20</div><div class="grow"><div class="name">Vex</div><div class="sub">Halfling rogue · lvl 3 · 5e</div></div><span class="sub">3 sets ›</span></div>
+    <div class="card"><div class="die" style="background:radial-gradient(circle at 35% 30%,#f0a98a,#b3452a 70%)">20</div><div class="grow"><div class="name">Mira</div><div class="sub">Human cleric · lvl 3 · 5e</div></div><span class="sub">5 sets ›</span></div>
+    <div class="card"><div class="die" style="background:radial-gradient(circle at 35% 30%,#9ad7c0,#2f7d63 70%)">20</div><div class="grow"><div class="name">Old Tam</div><div class="sub">NPC · no sheet</div></div><span class="sub">1 set ›</span></div>
+    <p class="sub" style="text-align:center;margin-top:auto">Bag sets (no character) stay on the Sets tab.</p>
+  </div>
+</div>
+<figcaption><b>1. Characters tab</b>A third tab in the bag panel. One card per character, showing its default d20 design.</figcaption>
+</figure>
+
+<figure>
+<div class="phone">
+  <div class="bar"><span class="back">‹</span><span class="t">Vex</span><button class="btn" type="button">Edit</button></div>
+  <div class="scroll">
+    <div class="stats">
+      <div class="stat"><small>Str</small><b>8</b><i>−1</i></div>
+      <div class="stat"><small>Dex</small><b>17</b><i>+3</i></div>
+      <div class="stat"><small>Con</small><b>12</b><i>+1</i></div>
+      <div class="stat"><small>Int</small><b>13</b><i>+1</i></div>
+      <div class="stat"><small>Wis</small><b>14</b><i>+2</i></div>
+      <div class="stat"><small>Cha</small><b>10</b><i>+0</i></div>
+    </div>
+    <div class="chips"><span class="chip">Prof +2</span><span class="chip trait">Halfling Lucky</span></div>
+    <div class="lbl">Vex's sets</div>
+    <div class="rrow"><div class="grow"><div class="name">Sneak attack</div><div class="sub">1d20+5 · 2d6</div></div><span class="zap">⚡</span></div>
+    <div class="rrow"><div class="grow"><div class="name">Shortbow</div><div class="sub">d20+5</div></div><span class="zap">⚡</span></div>
+    <div class="lbl">From Vex's sheet</div>
+    <div class="rrow"><span class="tag SKL">SKILL</span><div class="grow">Stealth</div><span class="bonus">+7</span><span class="zap">⚡</span></div>
+    <div class="rrow"><span class="tag SKL">SKILL</span><div class="grow">Perception</div><span class="bonus">+4</span><span class="zap">⚡</span></div>
+    <div class="rrow"><span class="tag SAV">SAVE</span><div class="grow">Dex save</div><span class="bonus">+5</span><span class="zap">⚡</span></div>
+    <div class="rrow"><span class="tag INI">INIT</span><div class="grow">Initiative</div><span class="bonus">+3</span><span class="zap">⚡</span></div>
+  </div>
+</div>
+<figcaption><b>2. Character screen</b>Stats and modifiers on top, trait chips, the character's own sets, then sheet rolls the app generates. Tap a row to put the dice on the mat; ⚡ rolls in place. The list scrolls to all 18 skills, 6 saves and attacks.</figcaption>
+</figure>
+
+<figure>
+<div class="phone">
+  <div class="bar"><span class="back">‹</span><span class="t">Edit Vex</span><button class="btn pri" type="button">Save</button></div>
+  <div class="scroll">
+    <div class="field"><span>Name</span><span>Vex</span></div>
+    <div class="field"><span>System</span><span>5e ▾</span></div>
+    <div class="field"><span>Level</span><span>3 · prof +2</span></div>
+    <div class="stats">
+      <div class="stat"><small>Str</small><b>8</b></div><div class="stat"><small>Dex</small><b>17</b></div><div class="stat"><small>Con</small><b>12</b></div>
+      <div class="stat"><small>Int</small><b>13</b></div><div class="stat"><small>Wis</small><b>14</b></div><div class="stat"><small>Cha</small><b>10</b></div>
+    </div>
+    <div class="lbl">Proficient in</div>
+    <div class="chips"><span class="chip trait">Stealth</span><span class="chip trait">Perception</span><span class="chip trait">Acrobatics</span><span class="chip">Athletics</span><span class="chip">+14</span></div>
+    <div class="lbl">Saves</div>
+    <div class="chips"><span class="chip trait">Dex</span><span class="chip trait">Int</span><span class="chip">Str</span><span class="chip">Con</span><span class="chip">Wis</span><span class="chip">Cha</span></div>
+    <div class="lbl">Traits</div>
+    <div class="chips"><span class="chip trait">Halfling Lucky ✕</span><span class="chip">+ Add trait</span></div>
+    <div class="field"><span>Default d20 design</span><span>Amethyst swirl ▾</span></div>
+  </div>
+</div>
+<figcaption><b>3. Edit character</b>Typed in. Modifiers and skill bonuses are worked out, never typed. Proficiency chips are tap-to-toggle.</figcaption>
+</figure>
+
+<figure>
+<div class="phone">
+  <div class="bar"><span class="back">‹</span><span class="t">Stealth · Vex</span><button class="btn" type="button">Done</button></div>
+  <div class="mat"><div class="dice"><div class="die ghost">1</div><div class="die">14</div></div>
+    <div class="sub" style="position:absolute;top:12px;left:14px">d20+7 · Lucky</div></div>
+  <div class="result">
+    <div class="big">21 <span class="sub">= 14 + 3 dex + 2 prof + 2 expertise</span></div>
+    <div class="note">Lucky: rolled a 1, rerolled to 14. The 1 is struck out.</div>
+    <div style="display:flex;gap:8px;margin-top:10px"><button class="btn pri grow" type="button">Roll again</button><button class="btn" type="button">Log</button></div>
+  </div>
+</div>
+<figcaption><b>4. Roll with a trait</b>The rerolled die stays on the mat, struck through, beside its replacement. The note explains it in words. The log keeps the numbers used.</figcaption>
+</figure>
+
+</div>
+
+<h2>Desktop</h2>
+<div class="sheet"><div class="desk">
+  <div>
+    <div class="lbl">Bag sets</div>
+    <div class="rrow"><div class="grow">Standard 7</div><span class="zap">⚡</span></div>
+    <div class="lbl">Vex</div>
+    <div class="rrow"><span class="tag SKL">SKILL</span><div class="grow">Stealth</div><span class="bonus">+7</span></div>
+    <div class="rrow" style="border-color:var(--accent)"><span class="tag ATK">ATK</span><div class="grow">Shortbow</div><span class="bonus">+5</span></div>
+    <div class="rrow"><span class="tag SAV">SAVE</span><div class="grow">Dex save</div><span class="bonus">+5</span></div>
+    <div class="lbl">Mira</div>
+    <div class="rrow"><span class="tag SKL">SKILL</span><div class="grow">Insight</div><span class="bonus">+5</span></div>
+  </div>
+  <div style="background:radial-gradient(ellipse at 50% 40%,#1f3a2e,#10201a 75%);align-items:center;justify-content:center">
+    <div class="dice"><div class="die" style="width:90px;height:90px;font-size:34px">17</div></div>
+    <div class="sub">Shortbow · d20+5 = 22 · Space to roll</div>
+  </div>
+  <div>
+    <div class="lbl">Roll log</div>
+    <div class="logrow"><b>22</b> Shortbow · Vex <div class="sub">d20 17 + 5</div></div>
+    <div class="logrow"><b>21</b> Stealth · Vex <div class="sub">d20 14 + 7 · Lucky 1→14</div></div>
+    <div class="logrow"><b>13</b> Insight · Mira <div class="sub">d20 8 + 5</div></div>
+  </div>
+</div></div>
+<p class="sub">Sets are grouped by owner in the sidebar. The sheet rows sit where today's set list is. Clicking one fills the stage with its dice; the log is a narrow column on the right.</p>
+</main>
+</body>
+</html>

@@ -1,0 +1,68 @@
+# Characters in the bag: design + implement spike
+
+Status: design note, 2026-12-10. Branch `spike/characters` (worktree `../pretty_dice-chars`), off main 1bf8d04. Not for main until the owner says so.
+
+Sources: `dice-bag-design.md` (model, mock-up C, phase 5), `roll-triggers.md` (traits, variables), `grammar-design-pass.md` (ground rules), cards PD-73, PD-142.42.4, PD-142.42.5, PD-258.
+
+## 1. Open questions (answer in one pass; defaults in bold are what the spike assumes)
+
+1. Which system's sheet first? **5e: six abilities, proficiency bonus, 18 skills, 6 saves, initiative.** Keep the system a data table so others can be added.
+2. Where does the character screen live? **Inside the bag panel as a character card that opens its own screen (mock-up C), phone-first.**
+3. Typed in or imported? **Typed in** (a stat grid). Import is later.
+4. Where does the spike land? **Not decided; the spike is shaped so it can ship in 4.4 (with grammar) or 5.0.**
+5. Grammar-pass question 4: do traits and variables belong in the roll string? **No: named things the roll refers to.** A set holds `stats:["wis","prof"]` and `tags:["check"]`; the notation box never needs `$` for this slice. (Free to change: see the seam in section 4.)
+
+## 2. What exists already (verified in code)
+
+- `bagmodel.js`: `emptyBag()` has `characters:[]` and `parseBag` copies any character with a string `id` through untouched. The bag file is `version:1`. Nothing in the UI reads characters yet; `main.js` merges them on import (~line 1050).
+- Sets are `{id,name,terms[],mod:number,group?,table?}`. `set.character` is only looked at on import (a missing character drops the link).
+- Per-die reroll already exists: a term carries `reroll:{op,v}` ("r1"), applied once per die before keep/drop (PD-142.42.1). So **Halfling Lucky is a term transform, not a new engine feature**: add `reroll:{op:'=',v:1}` to d20 terms of rolls tagged attack/check/save.
+- The roll log (`addLog`, `logRoll`) stores total, detail, items and a mod text.
+
+## 3. Data model
+
+```
+character = {
+  id, name,
+  system: "5e",                       // picks the sheet table
+  stats: { str:16, dex:12, con:14, int:8, wis:13, cha:10, level:3 },   // raw scores
+  prof: 2,                            // proficiency bonus (derived from level unless overridden)
+  proficient: { skills:{perception:1, stealth:2}, saves:["dex","int"] },   // skill level 1 = proficient, 2 = expertise (mock-up 4 shows Vex's expertise)
+  traits: ["halfling-lucky"],         // names; definitions live in a trait table in code
+  design: "amethyst" | null,          // default d20 design for sheet rolls (PD-73)
+  notes?: string
+}
+set += { character?: id, tags?: ["attack"|"check"|"save"|"damage"|...], stats?: ["wis","prof"] }
+```
+
+- **Derived, never stored:** ability modifier `floor((score-10)/2)`, proficiency by level, each skill's bonus.
+- **Sheet rolls are generated, not stored:** `sheetRolls(character)` returns rows `{key, label, kind:"SKILL"|"SAVE"|"ATTACK"|"INIT", tags, terms:[d20], mod}`. They use the character's default design. A sheet row can be *pinned* (copied into the character's own sets) so it can be edited.
+- **Own sets** are ordinary bag sets with `character:id`. No new set type.
+- **Bag file:** `version` 1 -> 2. v2 adds the character fields above; `parseBag` accepts 1 and 2, validates characters (drops bad stats with a `dropped` note, keeps unknown fields), writes 2. A v1 file loads as a v2 bag with no characters, so old files are untouched. A v2 file in an older build fails with "Unsupported bag version 2" (acceptable; same as today's guard). Saved/exported bags always write 2 once the build has characters.
+
+## 4. Back end, as modules
+
+All new logic is pure (no DOM, no app state) so it unit-tests through `app.run` and node.
+
+1. `src/characters.js` (new): `SHEETS['5e']` table (ability list, skill->ability map, save list), `abilityMod`, `profFor(level)`, `sheetRolls(ch)`, `normalizeCharacter(raw)` (used by `parseBag`), `newCharacter(name,system)`.
+2. `src/traits.js` (new): trait table `{id, name, summary, applies(tags), transform(roll)}`. Spike content: **Halfling Lucky** (`transform` adds `reroll r1` to d20 terms; tags attack/check/save), plus one more to prove the table is general (**Savage Attacks**, an extra weapon die on a crit, parked as a stub unless time allows). A trait returns notes for the log ("Lucky: 1 -> 14" needs the roll result: the engine already reports rerolls in the item detail; verify what it exposes).
+3. **The one seam:** `resolveRoll(set, character, overrides) -> { terms, mod, group, notes:[...], modText }`. It (a) adds the stat references (`stats:["wis","prof"]` -> numbers) into `mod`, (b) applies traits whose tags match, (c) returns what actually rolled so the log can **snapshot the numbers used** (roll-triggers: values are snapshotted, a later sheet edit cannot rewrite history). Everything that rolls a set today goes through this; with no character it returns the set unchanged. When the grammar pass lands, only this function and the notation text are touched.
+4. `bagmodel.js`: bump to 2, character validation/migration, `characters` ordering in `bagSig` (already in the signature).
+5. `main.js` glue: a `charOps` object mirroring `setOps` (create, edit, rename, remove, move, find; `save()` after each), and `setOps.open` calling `resolveRoll`. Log entry gets `character`, `tags`, `notes`.
+6. Test hooks on `window.__pd`: `characters()`, `charOps.*`, `sheetRolls(id)`, `resolve(setId)`.
+
+Tests (per feature, no goldens): model + migration round trip (v1 loads, v2 round trips, bad character dropped); ability/prof/skill math table; Lucky transform (d20 only, tagged only, once per die, before keep/drop with adv); log snapshot fields; export/import merge keeps characters (existing merge code at main.js ~1050).
+
+## 5. Out of scope for the spike
+
+Variables beyond `stats` references (`$name`, derived expressions, toggles), chained rolls (`:hit(...)`), conditional traits (Rage), imports from sheets, NPC groupings, per-instance style overrides (PD-258), semi-random ranges (PD-72).
+
+## 6. Risks
+
+- Trait transform must not alter the saved set (resolve on a copy; test it).
+- The log header is narrow on phones: notes go in the expandable detail, not the header.
+- `version:2` older builds reject: fine, but call it out in the CHANGELOG when it ships.
+
+## 7. UI (to follow: mock-ups for the owner)
+
+Screens to mock, phone first: (1) Characters list in the bag panel, (2) character screen (stats grid, own sets, From Vex's sheet rows with ATTACK/SKILL/SAVE tags, trait chips), (3) new/edit character, (4) roll result with the Lucky note, (5) desktop layout.
