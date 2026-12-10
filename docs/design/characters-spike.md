@@ -65,6 +65,10 @@ The bag already keeps an initiative tracker (`bag.init.rows:[{name,total}]`, `tu
 
 Card shows up to six pills in two lines: HP (bar), AC, initiative (live roll if set, else modifier), prof, passive Perception, XP/level-ready. All derived or typed on the character (`hp:{cur,max}`, `ac` typed; passive Perception = 10 + Perception bonus). A per-bag setting chooses which pills show (default: those six); never more than two lines. Current HP is editable from the card (tap the HP pill) since it changes mid-game.
 
+## 4e. Items (owner 2026-12-10, mock-ups 7 and 8)
+
+`character.items = [{id, name, type, count, equipped, note?}]`, type one of `ranged melee twohand shield potion jewelry armor helmet gloves pouch scroll food tool generic` (a plain string tag; unknown types fall back to `generic`). Icons are inline SVG symbols in one place (`src/itemicons.js`). The character screen gets a Sheet / Items / Notes subtab bar; Items is a list with a type picker on add. Spike slice: list, add/edit/remove/reorder, equipped switch, count; saved in the bag file with the character. Effects (equipped armor sets AC, a weapon adds an attack row, an amulet adds +1 to saves through the same `resolveRoll` seam) are a later step, but `equipped` is stored now so they can attach without a migration.
+
 ## 5. Out of scope for the spike
 
 Variables beyond `stats` references (`$name`, derived expressions, toggles), chained rolls (`:hit(...)`), conditional traits (Rage), imports from sheets, NPC groupings, per-instance style overrides (PD-258), semi-random ranges (PD-72).
