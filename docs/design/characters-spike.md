@@ -69,6 +69,10 @@ Card shows up to six pills in two lines: HP (bar), AC, initiative (live roll if 
 
 `character.items = [{id, name, type, count, equipped, note?}]`, type one of `ranged melee twohand shield potion jewelry armor helmet gloves pouch scroll food tool generic` (a plain string tag; unknown types fall back to `generic`). Icons are inline SVG symbols in one place (`src/itemicons.js`). The character screen gets a Sheet / Items / Notes subtab bar; Items is a list with a type picker on add. Spike slice: list, add/edit/remove/reorder, equipped switch, count; saved in the bag file with the character. Effects (equipped armor sets AC, a weapon adds an attack row, an amulet adds +1 to saves through the same `resolveRoll` seam) are a later step, but `equipped` is stored now so they can attach without a migration.
 
+## 4f. Backstory and notes (owner 2026-12-10, mock-up 9)
+
+`character.backstory` and `character.notes`: plain strings (cap 20,000 characters each, enforced in `normalizeCharacter`), shown on the Notes subtab and edited in a full-height text box.
+
 ## 5. Out of scope for the spike
 
 Variables beyond `stats` references (`$name`, derived expressions, toggles), chained rolls (`:hit(...)`), conditional traits (Rage), imports from sheets, NPC groupings, per-instance style overrides (PD-258), semi-random ranges (PD-72).
