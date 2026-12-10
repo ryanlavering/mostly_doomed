@@ -40,6 +40,7 @@ figcaption b{color:var(--ink);display:block;font-size:14px;margin-bottom:2px}
 .stat{border:1px solid var(--line);border-radius:9px;padding:5px 0;text-align:center;background:#1a1e2a}
 .stat small{display:block;font-size:10px;color:var(--dim);text-transform:uppercase}
 .stat b{font:600 17px var(--disp)}
+.stat u{display:block;text-decoration:none;font-size:10px;color:var(--dim)}
 .stat i{font-style:normal;font-size:11px;color:var(--accent)}
 .rrow{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;padding:7px 8px;background:#1a1e2a}
 .tag{font-size:10px;font-weight:700;letter-spacing:.06em;padding:2px 6px;border-radius:5px;color:#10121a;flex:none}
@@ -95,12 +96,12 @@ h2{font:600 20px var(--disp);margin:36px 0 12px}
   <div class="bar"><span class="back">‹</span><span class="t">Vex</span><button class="btn" type="button">Edit</button></div>
   <div class="scroll">
     <div class="stats">
-      <div class="stat"><small>Str</small><b>8</b><i>−1</i></div>
-      <div class="stat"><small>Dex</small><b>17</b><i>+3</i></div>
-      <div class="stat"><small>Con</small><b>12</b><i>+1</i></div>
-      <div class="stat"><small>Int</small><b>13</b><i>+1</i></div>
-      <div class="stat"><small>Wis</small><b>14</b><i>+2</i></div>
-      <div class="stat"><small>Cha</small><b>10</b><i>+0</i></div>
+      <div class="stat"><small>Str</small><b>8</b><u>&nbsp;</u><i>−1</i></div>
+      <div class="stat"><small>Dex</small><b>17</b><u>14+3</u><i>+3</i></div>
+      <div class="stat"><small>Con</small><b>12</b><u>&nbsp;</u><i>+1</i></div>
+      <div class="stat"><small>Int</small><b>13</b><u>&nbsp;</u><i>+1</i></div>
+      <div class="stat"><small>Wis</small><b>14</b><u>&nbsp;</u><i>+2</i></div>
+      <div class="stat"><small>Cha</small><b>10</b><u>&nbsp;</u><i>+0</i></div>
     </div>
     <div class="chips"><span class="chip">Prof +2</span><span class="chip trait">Halfling Lucky</span></div>
     <div class="lbl">Vex's sets</div>
@@ -113,7 +114,7 @@ h2{font:600 20px var(--disp);margin:36px 0 12px}
     <div class="rrow"><span class="tag INI">INIT</span><div class="grow">Initiative</div><span class="bonus">+3</span><span class="zap">⚡</span></div>
   </div>
 </div>
-<figcaption><b>2. Character screen</b>Stats and modifiers on top, trait chips, the character's own sets, then sheet rolls the app generates. Tap a row to put the dice on the mat; ⚡ rolls in place. The list scrolls to all 18 skills, 6 saves and attacks.</figcaption>
+<figcaption><b>2. Character screen</b>Each stat shows the combined score big, with base+bonus underneath (Dex 14+3) and the modifier below that. Stats and modifiers on top, trait chips, the character's own sets, then sheet rolls the app generates. Tap a row to put the dice on the mat; ⚡ rolls in place. The list scrolls to all 18 skills, 6 saves and attacks.</figcaption>
 </figure>
 
 <figure>
@@ -124,7 +125,7 @@ h2{font:600 20px var(--disp);margin:36px 0 12px}
     <div class="field"><span>System</span><span>5e ▾</span></div>
     <div class="field"><span>Level</span><span>3 · prof +2</span></div>
     <div class="stats">
-      <div class="stat"><small>Str</small><b>8</b></div><div class="stat"><small>Dex</small><b>17</b></div><div class="stat"><small>Con</small><b>12</b></div>
+      <div class="stat"><small>Str</small><b>8</b></div><div class="stat"><small>Dex</small><b>14</b><u>+3 bonus</u></div><div class="stat"><small>Con</small><b>12</b></div>
       <div class="stat"><small>Int</small><b>13</b></div><div class="stat"><small>Wis</small><b>14</b></div><div class="stat"><small>Cha</small><b>10</b></div>
     </div>
     <div class="lbl">Proficient in</div>
@@ -136,7 +137,7 @@ h2{font:600 20px var(--disp);margin:36px 0 12px}
     <div class="field"><span>Default d20 design</span><span>Amethyst swirl ▾</span></div>
   </div>
 </div>
-<figcaption><b>3. Edit character</b>Typed in. Modifiers and skill bonuses are worked out, never typed. Proficiency chips are tap-to-toggle.</figcaption>
+<figcaption><b>3. Edit character</b>Typed in: base score plus an optional bonus (racial, items). Modifiers and skill bonuses are worked out, never typed. Proficiency chips are tap-to-toggle.</figcaption>
 </figure>
 
 <figure>

@@ -25,7 +25,7 @@ Sources: `dice-bag-design.md` (model, mock-up C, phase 5), `roll-triggers.md` (t
 character = {
   id, name,
   system: "5e",                       // picks the sheet table
-  stats: { str:16, dex:12, con:14, int:8, wis:13, cha:10, level:3 },   // raw scores
+  stats: { str:{base:8}, dex:{base:14, bonus:3}, ... , level:3 },   // combined score = base+bonus; modifier is floor((combined-10)/2); owner 2026-12-10 wants combined shown big with base+bonus as subtext
   prof: 2,                            // proficiency bonus (derived from level unless overridden)
   proficient: { skills:{perception:1, stealth:2}, saves:["dex","int"] },   // skill level 1 = proficient, 2 = expertise (mock-up 4 shows Vex's expertise)
   traits: ["halfling-lucky"],         // names; definitions live in a trait table in code
