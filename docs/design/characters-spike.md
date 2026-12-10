@@ -57,6 +57,10 @@ Tests (per feature, no goldens): model + migration round trip (v1 loads, v2 roun
 
 Character gains `class`, `hitDie`, `xp`, `hp:{max,cur?}`. Level follows XP by the 5e threshold table (`SHEETS['5e'].xpTable`); `profFor(level)` already derives proficiency, so `$prof` and every `$stat` reference update by themselves. `levelUp(ch, rolls)` is a pure function: raises level, adds HP (rolled hit die + con mod, or the average), and on levels 4/8/12/16/19 takes an ASI (2 points, 20 cap) into the stat bonus. The HP roll is a real roll on the mat, logged. Owner 2026-12-10: the level-up button only brings the die to the stage, resting; it never rolls on its own, the user rolls when ready (mock-ups 5 and 6). Roll is final once applied; no re-roll. Spike slice: XP field, threshold check, level-up screen with HP roll; ASI as stretch.
 
+## 4c. Initiative (owner 2026-12-10)
+
+The bag already keeps an initiative tracker (`bag.init.rows:[{name,total}]`, `turn`). The character screen reads the row whose name matches the character and shows "Initiative 18 · 2nd of 5" when present. Rolling the sheet's Initiative row writes to the tracker under the character's name (verify the existing write path in main.js before wiring; match by character id when the row is created from a character, by name otherwise).
+
 ## 5. Out of scope for the spike
 
 Variables beyond `stats` references (`$name`, derived expressions, toggles), chained rolls (`:hit(...)`), conditional traits (Rage), imports from sheets, NPC groupings, per-instance style overrides (PD-258), semi-random ranges (PD-72).
