@@ -73,6 +73,10 @@ Card shows up to six pills in two lines: HP (bar), AC, initiative (live roll if 
 
 `character.backstory` and `character.notes`: plain strings (cap 20,000 characters each, enforced in `normalizeCharacter`), shown on the Notes subtab and edited in a full-height text box.
 
+## 4g. Silly backstory generator (owner 2026-12-10, mock-up 10)
+
+`src/backstory.js`: pure `genBackstory(rng, character, locks)` returning `{origin, events:[2], motivation, quirk}` and `render(parts)` to join them into prose. Corpus is plain data tables, each entry optionally tagged (`race:`, `class:`) so lines can fit the character; target a first corpus of about 40 origins, 60 events, 40 motivations and 30 quirks, silly by default, with a few straight-faced entries mixed in. Seeded from the app's existing seeded RNG so `?seed=N` makes it reproducible in tests. The corpus is the real work (writing time, not code); I would draft it as a data file the owner can edit and extend. Optional: "Roll all" throws one die per line on the mat (table index), skippable.
+
 ## 5. Out of scope for the spike
 
 Variables beyond `stats` references (`$name`, derived expressions, toggles), chained rolls (`:hit(...)`), conditional traits (Rage), imports from sheets, NPC groupings, per-instance style overrides (PD-258), semi-random ranges (PD-72).

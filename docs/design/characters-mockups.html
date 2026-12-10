@@ -238,7 +238,7 @@ h2{font:600 20px var(--disp);margin:36px 0 12px}
   <div class="bar"><span class="back">‹</span><span class="t">Vex</span><button class="btn" type="button">Edit</button></div>
   <div class="tabs"><span>Sheet</span><span>Items</span><span class="on">Notes</span></div>
   <div class="scroll">
-    <div class="lbl">Backstory</div>
+    <div class="lbl" style="display:flex;justify-content:space-between;align-items:center">Backstory <button class="btn" type="button">Generate…</button></div>
     <div class="field" style="display:block;line-height:1.45;min-height:150px"><span style="color:var(--ink)">Raised in the back rooms of a Greenbottle halfling inn, Vex picked pockets to pay for a bow she never learned to string properly. Owes a favour to the Candle Guild.</span></div>
     <div class="lbl">Notes</div>
     <div class="field" style="display:block;line-height:1.45;min-height:110px"><span style="color:var(--ink)">Session 4: found the cellar key. Do not trust the innkeeper. Ask Mira about the amulet.</span></div>
@@ -246,6 +246,22 @@ h2{font:600 20px var(--disp);margin:36px 0 12px}
   </div>
 </div>
 <figcaption><b>9. Notes</b>The third subtab: a Backstory box (set once, rarely changed) and a running Notes box for the table. Plain text for the spike; no rich formatting.</figcaption>
+</figure>
+
+<figure>
+<div class="phone">
+  <div class="bar"><span class="back">‹</span><span class="t">Backstory generator</span><button class="btn" type="button">Cancel</button></div>
+  <div class="scroll">
+    <div class="rrow" style="align-items:flex-start"><div class="grow"><div class="lbl" style="margin:0">Origin</div><div style="margin-top:2px">Born in a lighthouse that had been moved inland by a clerical error.</div></div><span class="zap" title="reroll">⟳</span><span class="zap" style="border-color:var(--accent)">🔒</span></div>
+    <div class="rrow" style="align-items:flex-start"><div class="grow"><div class="lbl" style="margin:0">Event</div><div style="margin-top:2px">Won a goat in a card game, then lost a feud over the goat's honour.</div></div><span class="zap" title="reroll">⟳</span><span class="zap" style="">·</span></div>
+    <div class="rrow" style="align-items:flex-start"><div class="grow"><div class="lbl" style="margin:0">Event</div><div style="margin-top:2px">Was mistaken for a visiting bishop for an entire winter.</div></div><span class="zap" title="reroll">⟳</span><span class="zap" style="">·</span></div>
+    <div class="rrow" style="align-items:flex-start"><div class="grow"><div class="lbl" style="margin:0">Motivation</div><div style="margin-top:2px">Wants to prove the lighthouse was never moved.</div></div><span class="zap" title="reroll">⟳</span><span class="zap" style="">·</span></div>
+    <div class="rrow" style="align-items:flex-start"><div class="grow"><div class="lbl" style="margin:0">Quirk</div><div style="margin-top:2px">Counts doorways out loud.</div></div><span class="zap" title="reroll">⟳</span><span class="zap" style="">·</span></div>
+    <div class="sub">⟳ rerolls one line; 🔒 keeps it. Lines pick from tables and can fit the character's race and class. "Roll all" throws a die on the mat for each line, for fun, and you can skip the dice.</div>
+    <div style="display:flex;gap:8px;margin-top:auto"><button class="btn grow" type="button">Roll all</button><button class="btn pri grow" type="button">Use this backstory</button></div>
+  </div>
+</div>
+<figcaption><b>10. Backstory generator</b>Opened from "Generate…" on the Notes tab. One line each for origin, two events, motivation and a quirk, all silly by default. Reroll or lock any line, then Use this backstory to write it into the Backstory box (asks before replacing existing text).</figcaption>
 </figure>
 
 </div>
