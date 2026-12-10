@@ -105,8 +105,8 @@ h2{font:600 20px var(--disp);margin:36px 0 12px}
     </div>
     <div class="chips"><span class="chip">Prof +2</span><span class="chip trait">Halfling Lucky</span></div>
     <div class="lbl">Vex's sets</div>
-    <div class="rrow"><div class="grow"><div class="name">Sneak attack</div><div class="sub">1d20+5 · 2d6</div></div><span class="zap">⚡</span></div>
-    <div class="rrow"><div class="grow"><div class="name">Shortbow</div><div class="sub">d20+5</div></div><span class="zap">⚡</span></div>
+    <div class="rrow"><div class="grow"><div class="name">Sneak attack</div><div class="sub">d20+$dex+$prof · 2d6+$dex <span style="color:var(--accent)">= +5</span></div></div><span class="zap">⚡</span></div>
+    <div class="rrow"><div class="grow"><div class="name">Shortbow</div><div class="sub">d20+$dex+$prof <span style="color:var(--accent)">= +5</span></div></div><span class="zap">⚡</span></div>
     <div class="lbl">From Vex's sheet</div>
     <div class="rrow"><span class="tag SKL">SKILL</span><div class="grow">Stealth</div><span class="bonus">+7</span><span class="zap">⚡</span></div>
     <div class="rrow"><span class="tag SKL">SKILL</span><div class="grow">Perception</div><span class="bonus">+4</span><span class="zap">⚡</span></div>
@@ -114,7 +114,7 @@ h2{font:600 20px var(--disp);margin:36px 0 12px}
     <div class="rrow"><span class="tag INI">INIT</span><div class="grow">Initiative</div><span class="bonus">+3</span><span class="zap">⚡</span></div>
   </div>
 </div>
-<figcaption><b>2. Character screen</b>Each stat shows the combined score big, with base+bonus underneath (Dex 14+3) and the modifier below that. Stats and modifiers on top, trait chips, the character's own sets, then sheet rolls the app generates. Tap a row to put the dice on the mat; ⚡ rolls in place. The list scrolls to all 18 skills, 6 saves and attacks.</figcaption>
+<figcaption><b>2. Character screen</b>Each stat shows the combined score big, with base+bonus underneath (Dex 14+3) and the modifier below that. Stats and modifiers on top, trait chips, the character's own sets, then sheet rolls the app generates. Tap a row to put the dice on the mat; ⚡ rolls in place. Sets refer to stats by name ($dex, $prof) and the app fills in the current number each roll, so a level-up or a new item changes them with no editing; the grey +5 is only the preview. The list scrolls to all 18 skills, 6 saves and attacks.</figcaption>
 </figure>
 
 <figure>
