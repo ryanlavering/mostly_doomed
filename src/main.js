@@ -1296,7 +1296,7 @@ const setOps={
 function sheetRoll(cid,key,mode){ const c=chars.ops.find(cid); if(!c||gameRun()) return false; const row=sheetRolls(c).find(r=>r.key===key); if(!row) return false;
   const res=resolveRoll({terms:row.terms,mod:row.bonus},c,row.tags); if(res.error) return false;
   const label=`${row.label} · ${c.name}`, notation=fmtNotation(res.terms,res.mod);
-  if(mode==='quick'){ return setOps.quickOf({name:label,terms:res.terms,mod:res.mod,logExtra:(detail,total)=>{ const notes=traitReports(res.notes,detail); chars.ops.event(cid,'roll',`${row.label} (quick) ${notes.length?'('+notes.join('; ')+')':''}`.trim(),{key,detail}); initFromRoll(cid,key,total); return {character:cid,tags:row.tags,...(notes.length?{notes}:{})}; }})!==null; }
+  if(mode==='quick'){ return setOps.quickOf({name:label,terms:res.terms,mod:res.mod,logExtra:(detail,total)=>{ const notes=traitReports(res.notes,detail); chars.ops.event(cid,'roll',`${row.label} ${total} (quick) ${notes.length?'('+notes.join('; ')+')':''}`.trim(),{key,detail}); initFromRoll(cid,key,total); return {character:cid,tags:row.tags,...(notes.length?{notes}:{})}; }})!==null; }
   checkpoint(); { const bx=$('rollbox'); if(bx){ bx.value=''; bx.classList.remove('bad'); bx.title=DOCK_TIP; } }
   rollCtx={label,character:cid,key,tags:row.tags,notes:res.notes,notation}; state.notation=notation; state.shape='custom'; bag.active.set=null; rollSetId=null; closeSheet(); buildDice(); startRoll(false,true); syncUI(); save(); return true; }
 /* characters spike stage 5: one die on the mat for a screen of the character UI (the level-up hit die). The player throws it; the result goes to onResult and the sheet reopens on the character screen. */
