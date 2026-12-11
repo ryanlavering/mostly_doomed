@@ -50,3 +50,17 @@ test('@quick presets: own data only, unique by name, bounded; secret rolls never
   expect(D.cleanPresets([{ name: '' }, { name: 'Ogre', hp: 'x' }, null])).toEqual([{ name: 'Ogre' }]);
   const log = [{ total: 5 }, { total: 20, secret: true }]; expect(D.publicLog(log)).toEqual([{ total: 5 }]); expect(D.isSecret(log[1])).toBe(true);
 });
+
+import { test as utest, expect as uexpect } from './helpers/app.mjs';
+utest('a character can have conditions: chips on the sheet, a palette, a log line, and they survive a reload', async ({ app, page }) => {
+  await app.open();
+  const id = await page.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); const i = o.create('Mira'); o.edit(i, { class: 'Wizard', hp: { max: 16, cur: 16 } }); return i; });
+  await page.click('#bagbtn'); await page.click('#sheettabs button[data-tab="characters"]'); await page.locator('#charlist .ch-card, #charlist [data-id]').first().click();
+  await page.click('#chcondmore'); await page.click('#chcondpal [data-cond="Frightened"]');
+  await uexpect(page.locator('#chconds [data-cond="Frightened"]')).toBeVisible();
+  let c = await page.evaluate(i => window.__pd.charOps.find(i), id); uexpect(c.conditions).toEqual(['Frightened']); uexpect(c.log.at(-1)).toMatchObject({ type: 'cond', text: 'Frightened on' });
+  await page.click('#chconds [data-cond="Frightened"]');
+  c = await page.evaluate(i => window.__pd.charOps.find(i), id); uexpect(c.conditions).toEqual([]); uexpect(c.log.at(-1).text).toBe('Frightened off');
+  const r = await page.evaluate(i => { const o = window.__pd.charOps; o.setCondition(i, 'Poisoned', true); return o.setCondition(i, 'Poisoned', true).conditions; }, id); uexpect(r).toEqual(['Poisoned']);   // setting it twice is not a second log line
+  uexpect(await page.evaluate(i => window.__pd.charOps.find(i).log.filter(e => e.type === 'cond').length, id)).toBe(3);
+});

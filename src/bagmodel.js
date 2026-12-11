@@ -2,6 +2,7 @@
 import { SHAPES, registerRound } from './polyhedra.js';
 import { SUBSTRATES } from './substrates.js';
 import { normalizeCharacter, normalizeItemLibrary } from './characters.js';
+import { cleanRow, cleanPresets } from './dmkit.js';
 
 export const BAG_VERSION=2;   /* 2 = characters (docs/design/characters-spike.md); version 1 files still load */
 
@@ -52,7 +53,8 @@ export function parseBag(obj){
       out.hold={game:h.game,phase:h.phase,key:String(h.key||''),mine:{shape:h.mine.shape,notation:h.mine.notation,set:typeof h.mine.set==='string'?h.mine.set:null,rollSet:typeof h.mine.rollSet==='string'?h.mine.rollSet:null},draft,...(h.draftOff?{draftOff:true}:{}),...(h.wake?{wake:true}:{})}; } }   // PD-206/PD-190: the game hold and its draft (local state only; bagFileJSON strips it, boot keeps it only for a paused game)
   const a=obj.active||{}; out.active={design:ref(a.design)||out.designs[0].id, set:sets.has(a.set)?a.set:null, draft:a.draft==='game'?!!(out.hold&&out.hold.draft)&&'game':!!(a.draft&&out.draft),...(a.prev===true&&out.draft?{prev:true}:{})};
   out.log=(Array.isArray(obj.log)?obj.log:[]).slice(-LOG_MAX); out.roller=typeof obj.roller==='string'?obj.roller.slice(0,24):'';
-  { const I=obj.init&&Array.isArray(obj.init.rows)?obj.init:null; if(I){ out.init={rows:I.rows.filter(r=>r&&typeof r.name==='string'&&Number.isFinite(+r.total)).slice(0,60).map(r=>({name:r.name.slice(0,30),total:+r.total})),turn:Math.max(0,Math.floor(+I.turn)||0),round:Math.max(1,Math.floor(+I.round)||1)}; } }
+  { const I=obj.init&&Array.isArray(obj.init.rows)?obj.init:null; if(I){ out.init={rows:I.rows.map(cleanRow).filter(Boolean).slice(0,60),turn:Math.max(0,Math.floor(+I.turn)||0),round:Math.max(1,Math.floor(+I.round)||1)}; } }   /* tracker rows may carry HP, AC, conditions, defeated (DM kit) */
+  { const m=cleanPresets(obj.monsters); if(m.length) out.monsters=m; }   /* the DM's own monster presets */
   return {bag:out, dropped};
 }
 export const sortKeys=v=>Array.isArray(v)?v.map(sortKeys):v&&typeof v==='object'?Object.fromEntries(Object.keys(v).sort().map(k=>[k,sortKeys(v[k])])):v;

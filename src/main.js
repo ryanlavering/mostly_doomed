@@ -132,6 +132,7 @@ import { straddlePlan, decalPieces, decalScale, STRADDLE_FAMILIES } from './stra
 import { U, makeMaterial, makeUniforms } from './material.js';
 import { STONES, STONE_KEYS, SUBSTRATES, bindState, hsl, pickPaint } from './substrates.js';
 import { STAT_NAMES, sheetRolls, enableDebugSystems } from './characters.js';
+import { CONDITIONS, cleanConds, toggleCond, cleanRow, rowHp, nextTurn, groupRows, moveTie, isTie, cleanPresets, savePreset, isSecret, publicLog } from './dmkit.js';
 if(DBG_ON) enableDebugSystems();   // ?debug adds the toy rules system to the character list (a sandbox for trying one mechanic at a time)
 import { resolveRoll, traitReports } from './traits.js';
 import { mountCharacters } from './charui.js';
@@ -1065,7 +1066,7 @@ const bagFileName=()=>`${slug(bag.name,'pretty-dice-bag')}.bag.json`;
 /* Is the bag changed since it was last saved to a file (or loaded from one)? Compared by content, so it survives reloads and undoing a change clears it. */
 const BAG_SAVED='prettydice.bagsaved.v1';
 /* What a bag FILE holds: every design in its current state (outstanding edits folded in) and no pending section, so a loaded file comes in clean. The live session keeps its pending edits, so Revert still works after saving. */
-function bagFileJSON(){ const b=bagToJSON(); delete b.hold; delete b.active.prev; if(b.active.draft==='game') b.active.draft=false;   // PD-206: the game hold is local state, never in a bag file
+function bagFileJSON(){ const b=bagToJSON(); b.log=publicLog(b.log); delete b.hold; delete b.active.prev; if(b.active.draft==='game') b.active.draft=false;   // PD-206: the game hold is local state, never in a bag file
  
   for(const e of b.designs){ const p=b.pending[e.id]; if(p){ e.name=p.name||e.name; e.design={...p,name:e.name}; e.preview_shape=p.shape; } }
   b.pending={}; return b; }
@@ -1450,7 +1451,7 @@ function logRoll(total,detail,items,modText,story,noTotal){ if(!bag) return; con
   return look; }
 let rollCtx=null, rollNotes=[];   /* characters spike stage 4: set by sheetRoll just before the dice go on the mat; logRoll uses it only while the dice on the mat are still that roll */
 /* the log as plain text, oldest first, for pasting into notes (PD-142.14.1.5) */
-function logText(){ const pad=n=>String(n).padStart(2,'0'); return bag.log.map(e=>{ const t=new Date(e.ts); const head=`${t.getFullYear()}-${pad(t.getMonth()+1)}-${pad(t.getDate())} ${pad(t.getHours())}:${pad(t.getMinutes())}`;
+function logText(){ const pad=n=>String(n).padStart(2,'0'); return publicLog(bag.log).map(e=>{ const t=new Date(e.ts); const head=`${t.getFullYear()}-${pad(t.getMonth()+1)}-${pad(t.getDate())} ${pad(t.getHours())}:${pad(t.getMinutes())}`;
   if(e.note) return `${head}  ${e.note}`;
   const items=e.items?e.items.map(i=>i.text).join('  ·  ')+(e.modText?'  ·  '+e.modText:''):(e.detail||'');
   return `${head}  ${e.roller?e.roller+': ':''}${e.label?e.label+' — ':''}${e.set||e.notation}${e.total===''?'':' = '+e.total}${e.lookup?' → '+e.lookup:''}${items&&items!==String(e.total)?'  ('+items+')':''}${e.story?'  [story: '+e.story+']':''}`; }).join('\n'); }

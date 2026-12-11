@@ -9,6 +9,7 @@ export const ALIGNMENT_LINES = {
   lg: 'Does the right thing by the rules and by honour.', ng: 'Does the most good they can, rules or no rules.', cg: "Follows their conscience and doesn't much care what the rules say about it.",
   ln: 'Lives by a code, tradition or law, not by good or evil.', n: 'Keeps balance and stays out of causes.', cn: 'Free spirit who answers to nobody, for better or worse.',
   le: 'Uses order and rules to get what they want.', ne: 'Takes what they can; no loyalty beyond themselves.', ce: 'Destroys and takes on impulse; no limits.' };
+import { cleanConds } from './dmkit.js';
 export const ITEM_TYPES = ['ranged', 'melee', 'twohand', 'shield', 'potion', 'jewelry', 'armor', 'helmet', 'gloves', 'pouch', 'scroll', 'food', 'tool', 'generic'];
 export const HIT_DICE = [4, 6, 8, 10, 12];
 export const LIMITS = { name: 80, text: 20000, itemNotes: 2000, items: 300, log: 1000, traits: 20, itemName: 80 };
@@ -218,6 +219,7 @@ export function normalizeCharacter(raw) {
   if ('alignment' in c && c.alignment !== '' && !ALIGNMENTS.includes(c.alignment)) drop('alignment', 'is not one of the nine');
   if ('class' in c && typeof c.class !== 'string') drop('class', 'must be text');
   else if (typeof c.class === 'string') c.class = c.class.slice(0, 40);
+  if ('conditions' in c) { if (Array.isArray(c.conditions)) c.conditions = cleanConds(c.conditions); else drop('conditions', 'must be a list'); }   // Frightened, Poisoned... shown on the sheet and in the tracker
   if ('freeform' in c && typeof c.freeform !== 'boolean') drop('freeform', 'must be true or false');   // true = the Standard rules switch is off for this character
   for (const k of ['species', 'background']) { if (k in c && typeof c[k] !== 'string') drop(k, 'must be text'); else if (typeof c[k] === 'string') c[k] = c[k].slice(0, 40); }   // pick-or-type text, no rules yet
   if ('design' in c && typeof c.design !== 'string') drop('design', 'must be a design id');

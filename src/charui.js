@@ -2,6 +2,7 @@
 // Everything draws into one container; the bag, save and DOM helpers come in through mountCharacters so this file knows nothing about the rest of the app.
 import { ABILITIES, ABILITY_NAMES, HIT_DICE, LIMITS, SHEETS, ALIGNMENT_NAMES, ALIGNMENT_LINES, ALIGNMENTS, normalizeCharacter, newCharacter, scoreOf, modOf, profOf, levelOf, levelUpReady, passivePerception, initiativeBonus,
   skillLevel, saveProficient, sheetRolls, signed, hpGuide, changeHp, levelUp, applyAsi, libraryAdd, librarySearch, useItem, healingDice, traitsForSpecies, xpForNext, classRules, proficiencyReport } from './characters.js';
+import { CONDITIONS, cleanConds, toggleCond } from './dmkit.js';
 import { TRAITS } from './traits.js';
 import { LEANINGS, STANDARD_ARRAY, POINT_BUY, pointBuyCost, diceRule, rollScore, arrayByLeaning, randomName, randomOption, pickAlignment, quickCharacter } from './creator.js';
 import { genBackstory, renderBackstory } from './backstory.js';
@@ -37,6 +38,13 @@ export function makeCharOps({ getBag, save, slug, uniqueId, uniqueName }) {
       const c = find(id); if (!c) return { ok: false, errors: ['No such character'] };
       const r = changeHp(c, kind, n); if (r.error) return { ok: false, errors: [r.error] };
       const from = c.hp.cur ?? c.hp.max; c.hp = r.hp; this.event(id, 'hp', `${kind === 'set' ? 'HP set to ' + r.hp.cur : (kind === 'damage' ? 'Took ' : 'Healed ') + n} (${r.hp.cur}/${r.hp.max})`, { kind, n, from, cur: r.hp.cur, max: r.hp.max }); return { ok: true, hp: r.hp };
+    },
+    /** Turn a condition on or off (Frightened, Poisoned...); one `cond` line in the log. */
+    setCondition(id, name, on) {
+      const c = find(id); if (!c) return { ok: false, errors: ['No such character'] };
+      name = String(name || '').trim(); if (!name) return { ok: false, errors: ['Name the condition'] };
+      const before = cleanConds(c.conditions), next = toggleCond(before, name, on); if (next.length === before.length && next.every((x, i) => x === before[i])) return { ok: true, conditions: next };
+      c.conditions = next; const now = next.some(x => x.toLowerCase() === name.toLowerCase()); this.event(id, 'cond', `${name} ${now ? 'on' : 'off'}`, { name, on: now }); return { ok: true, conditions: next };
     },
     /** Add XP (0 or more); one `xp` line in the log. */
     addXp(id, n) {
@@ -174,6 +182,13 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
       if (typeof c.ac === 'number') r.append(pill('AC', c.ac, 'wide2'));
       const nx = xpForNext(c), xp = pill('XP', `${c.xp || 0}${nx ? ' / ' + nx : ''}`, levelUpReady(c) ? 'on wide2' : 'wide2'); xp.id = 'chxppill'; xp.tabIndex = 0; xp.setAttribute('role', 'button'); xp.title = 'Tap to add XP or level up'; xp.onclick = () => open('xp'); r.append(xp);
       wrap.append(r, panel);
+      {   // conditions (round 7: Frightened and Poisoned had nowhere to live): chips for the active ones, a palette to turn more on or off
+        const cr = el('div', 'ch-conds'); cr.id = 'chconds'; const act = cleanConds(c.conditions);
+        for (const n of act) { const ch = el('button', 'ch-chip trait', n + ' ✕'); ch.type = 'button'; ch.dataset.cond = n; ch.setAttribute('aria-label', `${n}: tap to remove`); ch.onclick = () => { ops.setCondition(c.id, n, false); fresh(); }; cr.append(ch); }
+        const more = el('button', 'ch-chip', view.condOpen ? 'Done' : act.length ? '+' : '+ Condition'); more.type = 'button'; more.id = 'chcondmore'; more.setAttribute('aria-label', 'Conditions'); more.onclick = () => { view.condOpen = !view.condOpen; fresh(); }; cr.append(more);
+        wrap.append(cr);
+        if (view.condOpen) { const pal = el('div', 'ch-chips'); pal.id = 'chcondpal'; for (const n of CONDITIONS) { const on = act.some(x => x.toLowerCase() === n.toLowerCase()), ch = el('button', 'ch-chip' + (on ? ' trait' : ''), n); ch.type = 'button'; ch.dataset.cond = n; ch.setAttribute('aria-pressed', on); ch.onclick = () => { ops.setCondition(c.id, n, !on); fresh(); }; pal.append(ch); } wrap.append(pal); }
+      }
       { const latest = (c.log || []).length && c.log[c.log.length - 1].type === 'hp' ? c.log[c.log.length - 1] : null;   // only while it is the newest thing in the log (a level-up makes it stale)   // PD-142.14.4.1.3: the last HP change can be undone right where it was made
         if (latest && !latest.undone && Number.isInteger(latest.data && latest.data.from)) { const u = el('div', 'ch-undo'); u.id = 'chhpundo'; u.append(el('span', '', latest.text), btn('Undo', '', () => { ops.undo(c.id, latest.id); fresh(); })); wrap.append(u); } } }
     const sub = view.sub || 'sheet', tabs = el('div', 'ch-subtabs'); tabs.setAttribute('role', 'tablist');
