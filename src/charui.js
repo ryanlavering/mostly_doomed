@@ -81,7 +81,7 @@ export function makeCharOps({ getBag, save, slug, uniqueId, uniqueName }) {
       const r = this.edit(id, { items: c.items.map(i => i.id === itemId ? u.item : i) }); if (!r.ok) return r;
       const hd = healingDice(cur); let heal = null;
       if (hd) { let t = hd.mod; const rolls = []; for (let k = 0; k < hd.n; k++) { const v = 1 + Math.floor(Math.random() * hd.d); rolls.push(v); t += v; } t = Math.max(0, t); const c2 = find(id), from = c2.hp.cur ?? c2.hp.max, r2 = changeHp(c2, 'heal', t); if (!r2.error) { c2.hp = r2.hp; heal = { from, to: r2.hp.cur, total: t, rolls }; } }
-      const e = this.event(id, 'item', `Used ${cur.name} (${cur.uses} → ${u.item.uses})` + (heal ? `, healed ${heal.total} (${heal.to}/${find(id).hp.max})` : ''), { kind: 'use', item: itemId, before: cur.uses, after: u.item.uses, ...(heal ? { heal } : {}) }); return { ok: true, entry: e, item: u.item, ...(heal ? { heal } : {}) };
+      const e = this.event(id, 'item', `Used ${cur.name} (${cur.uses} → ${u.item.uses})` + (heal ? `, healed ${heal.total} (${hd.n}d${hd.d}${hd.mod ? (hd.mod > 0 ? '+' : '') + hd.mod : ''}: ${heal.rolls.join('+')}${hd.mod ? (hd.mod > 0 ? ' +' : ' ') + hd.mod : ''}) → ${heal.to}/${find(id).hp.max}` : ''), { kind: 'use', item: itemId, before: cur.uses, after: u.item.uses, ...(heal ? { heal } : {}) }); return { ok: true, entry: e, item: u.item, ...(heal ? { heal } : {}) };
     },
     undoUse(id, entryId) {
       const c = find(id); const e = c && (c.log || []).find(x => x.id === entryId); if (!e || !e.data || e.data.kind !== 'use' || e.undone) return { ok: false, errors: ['Nothing to undo'] };

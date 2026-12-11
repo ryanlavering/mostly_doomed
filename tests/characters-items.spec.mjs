@@ -79,5 +79,5 @@ test('a potion whose notes say "Heals 2d4+2 HP" heals on Use, logs it, and Undo 
     o.undoUse(i, u.entry.id); return { heal: u.heal, after, line, undone: o.find(i).hp.cur, uses: o.find(i).items[0].uses };
   }, id);
   expect(r.heal.total).toBeGreaterThanOrEqual(4); expect(r.heal.total).toBeLessThanOrEqual(10);
-  expect(r.after).toBe(10 + r.heal.total); expect(r.line).toContain('healed'); expect(r.undone).toBe(10); expect(r.uses).toBe(2);
+  expect(r.after).toBe(10 + r.heal.total); expect(r.line).toMatch(/healed \d+ \(2d4\+2: \d\+\d \+2\) → \d+\/30/); expect(r.undone).toBe(10); expect(r.uses).toBe(2);
 });
