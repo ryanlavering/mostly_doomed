@@ -115,3 +115,17 @@ utest('tracker: a tie can be ordered by hand; presets save, fill the form and su
   await page.fill('.liadd input[aria-label="How many"]', '2'); await page.click('#liaddgo');   // no score: rolls d20+2 for each
   const rows = await app.run(pd => pd.bag.init.rows.filter(r => r.name.startsWith('Goblin')).map(r => r.total)); uexpect(rows).toHaveLength(2); for (const t of rows) { uexpect(t).toBeGreaterThanOrEqual(3); uexpect(t).toBeLessThanOrEqual(22); }
 });
+
+utest('secret roll: armed for one roll, marked in the log, left out of copies and bag files, then it resets', async ({ app, page }) => {
+  await app.open(); await app.nav.toPlay();
+  const chip = page.locator('#qchips [data-secret]'); await uexpect(chip).toHaveAttribute('aria-pressed', 'false');
+  await chip.click(); await uexpect(chip).toHaveAttribute('aria-pressed', 'true');
+  await app.run(pd => { pd.state.notation = 'd20+6'; pd.state.shape = 'custom'; pd.buildDice(); pd.startRoll(false, false); pd.simRoll(); });
+  await uexpect(chip).toHaveAttribute('aria-pressed', 'false');   // per roll: back off
+  await app.run(pd => { pd.state.notation = 'd20+1'; pd.state.shape = 'custom'; pd.buildDice(); pd.startRoll(false, false); pd.simRoll(); });
+  const r = await app.run(pd => ({ log: pd.bag.log.map(e => [e.notation, !!e.secret]), text: pd.logText ? pd.logText() : null, file: pd.bagFileJSON ? pd.bagFileJSON().log.map(e => e.notation) : null }));
+  uexpect(r.log.filter(x => x[1]).length).toBe(1); uexpect(r.log.filter(x => !x[1]).length).toBeGreaterThanOrEqual(1);
+  uexpect(r.text).not.toBeNull(); uexpect(r.text).not.toContain('d20+6'); uexpect(r.text).toContain('d20+1');
+  uexpect(r.file).not.toBeNull(); uexpect(r.file.join()).not.toContain('+6');
+  await app.nav.openLog(); await app.run(pd => pd.renderLog()); await uexpect(page.locator('#logpanel .lisec')).toHaveCount(1);
+});
