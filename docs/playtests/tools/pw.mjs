@@ -3,12 +3,15 @@
 // Run from the repo root so @playwright/test resolves (npm install first).
 import { chromium } from '@playwright/test';
 import { spawn } from 'node:child_process';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, appendFileSync } from 'node:fs';
 const ROOT = process.env.PT_DIR ? process.env.PT_DIR + '/' : new URL('..', import.meta.url).pathname;   // PT_DIR holds profiles/ and shots/
 const ROLES = { dm: 9301, p1: 9302, p2: 9303, p3: 9304 };
 const [role, cmd, ...a] = process.argv.slice(2);
 const port = ROLES[role];
-if (!port || !cmd) { console.error('usage: node pw.mjs <dm|p1|p2|p3> <open|shot|text|snap|click|clickxy|type|press|drag|wheel|size|close> ...'); process.exit(2); }
+// Live feed (docs/playtests/tools/live.mjs reads it): every driver command is appended to events.jsonl; say/finding/note/round are free-text events with no browser.
+const ev = o => { try { mkdirSync(ROOT, { recursive: true }); appendFileSync(ROOT + 'events.jsonl', JSON.stringify({ t: Date.now(), role, ...o }) + '\n'); } catch {} };
+if (['say', 'note', 'finding', 'round'].includes(cmd)) { ev(cmd === 'finding' ? { type: 'finding', title: a[0] || '', sev: a[1] || '', detail: a[2] || '' } : { type: cmd, text: a.join(' ') }); console.log('logged'); process.exit(0); }
+if (!port || !cmd) { console.error('usage: node pw.mjs <dm|p1|p2|p3> <open|shot|text|snap|click|clickxy|type|press|drag|wheel|size|close|select|selects|fill|fields|clickx|say|finding|note|round> ...  (say "play-log line"; finding "title" [severity] [detail]; note/round are for the table runner)'); process.exit(2); }
 const up = () => fetch(`http://127.0.0.1:${port}/json/version`).then(r => r.ok, () => false);
 async function launch(url, vp) {
   if (await up()) return;
@@ -55,5 +58,6 @@ try {
     case 'close': await browser.close().catch(() => {}); out('closed'); break;
     default: out('unknown command');
   }
-} catch (e) { out('ERROR: ' + e.message.split('\n')[0]); }
+  ev({ type: ['snap', 'text', 'shot', 'wait', 'selects', 'fields'].includes(cmd) ? 'look' : 'act', cmd, arg: a.join(' ').slice(0, 120) });
+} catch (e) { out('ERROR: ' + e.message.split('\n')[0]); ev({ type: 'act', cmd, arg: a.join(' ').slice(0, 120), error: e.message.split('\n')[0].slice(0, 120) }); }
 await browser.close().catch(() => {});   // detaches from CDP (does not kill the browser when connected over CDP? see close)

@@ -14,6 +14,7 @@ Read the pages in order the first time; later they work as reference.
 8. [Phone versus desktop](08-phone-vs-desktop.md)
 9. [Sound](09-sound.md)
 10. [Games](10-games.md): Yacht, Ten Thousand, Pig, Craps, Liar's Dice, Story Dice
+11. [Characters](11-characters.md): sheets in the bag, rolling from a sheet, HP, items, level up
 
 ## Phone pictures
 
