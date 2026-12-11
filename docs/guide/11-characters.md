@@ -26,7 +26,7 @@ Open the **Bag** and choose the **Characters** tab (next to Designs and Sets).
 
 ## Items, notes and log
 
-- **Items:** add an item with a type icon, a number of uses (blank means durable) and notes. Typing a name offers matches from the items already in your bag and from a short built-in list. **Use** asks for a second tap to confirm and can be undone. If the notes say "Heals 2d4+2 HP" (any NdM, optionally +/- a number), using the item rolls that and heals the character; the log line shows the dice, and Undo restores the HP too. Items reorder with the arrow buttons.
+- **Items:** add an item with a type icon, a number of uses (blank means durable) and notes. Typing a name offers matches from the items already in your bag and from a short built-in list. **Use** asks for a second tap to confirm and can be undone. If the notes say "Heals 2d4+2 HP" (any NdM, optionally +/- a number), using the item rolls that and heals the character; the log line shows the dice, and Undo restores the HP too. Items reorder with the arrow buttons. Conditions (Frightened, Poisoned…) are turned on from the chips under HP and AC on the sheet; they appear in the Character log and, when the character is in the initiative list on the same device, on its row.
 - **Notes:** a 3 by 3 alignment grid with a one-line description for each, a backstory generator (**Keep** a part you like and roll the rest again, then **Use this**) and free notes.
 - **Log:** the character's own history (rolls, HP, items, XP, levels, notes) with filter chips, **+ Event** for your own lines and **Undo** on the latest HP change or item use.
 

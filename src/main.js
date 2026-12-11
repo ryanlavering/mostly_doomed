@@ -954,7 +954,8 @@ function syncLive(){ if(!bag||bagLoading) return;
   if(isLiveModified()) bag.pending[e.id]=liveJSON();
   else delete bag.pending[e.id]; }   /* PD-202 I3: the stored shape/notation (the suggestion) change only on an explicit save */   // a running game's dice are the game's, not the design's preview shape (PD-187)   // PD-142.38.37: the roll set on the mat (Custom / Standard 7 and its formula) is a draft outside the bag: it is never written into the saved design, so editing it cannot make the bag look modified
 function bagToJSON(){ syncLive(); bag.log=bag.log.slice(-LOG_MAX); const b=structuredClone(bag); if(b.hold&&!((b.hold.phase==='game'||b.hold.paused)&&b.hold.draft)) delete b.hold; else if(b.hold&&b.hold.paused) b.hold.phase='game'; if(b.active.draft==='game'&&bag.hold&&bag.hold.prev) b.active.prev=true; else delete b.active.prev; return b; }   // PD-190: only a running game's hold (with its draft) survives a reload; a lobby hold is dropped (the settings store already carries the player's own dice, save())
-function saveBag(){ if(!bag||bagLoading) return; try{ localStorage.setItem(BAG_STORE,JSON.stringify(bagToJSON())); }catch{} }
+function syncInitBadge(){ const t=document.querySelector('#paneltabs [data-pane="log"]'); if(!t||!bag) return; const n=bag.init&&bag.init.rows.length; if(n) t.dataset.init=`${n}`; else delete t.dataset.init; }   // findability: the Log tab shows a mark while an initiative order exists
+function saveBag(){ if(!bag||bagLoading) return; syncInitBadge(); try{ localStorage.setItem(BAG_STORE,JSON.stringify(bagToJSON())); }catch{} }
 /* Boot: restore the stored bag, or turn today's saved state into a bag of one (the first run with the bag). */
 function initBag(){
   let wasGame=false;

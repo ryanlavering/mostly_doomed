@@ -1,6 +1,6 @@
 # DM kit: scope proposal (draft 1, 2026-12-11)
 
-Status: draft 2 (round 7 evidence added); proposal for owner review; only the small items marked BUILT exist. Evidence so far: Playtests 4, 5 and 6 (cards PD-142.14.4.1.11 and PD-142.14.6.*). Round 7 will add evidence of where a DM actually reaches for a missing tool; that goes in "Round 7 evidence" below and revises the tiers.
+Status: draft 3. Tier 1 is BUILT on spike/characters (see "Tier 1 as built"). Owner decisions 2026-12-11: Secret is per roll with room for a DM screen later; build tier 1; rules and game mechanics may ship, monster tables only from a source that allows commercial redistribution (CC or similar); data packs idea below. Evidence so far: Playtests 4, 5 and 6 (cards PD-142.14.4.1.11 and PD-142.14.6.*). Round 7 will add evidence of where a DM actually reaches for a missing tool; that goes in "Round 7 evidence" below and revises the tiers.
 
 ## What a DM does at the table (and what Pretty Dice has now)
 | DM need | Today | Gap |
@@ -65,3 +65,22 @@ What already works for a DM: group rolls with per-roll breakdown ("#1: 6 + 4 = 1
 - **Dock-roll attribution** belongs with the characters work, not the DM kit: a "rolling as" chip on the dock that stays set until changed.
 - **Tier 2 (party view, DM writes HP)** is confirmed as wanted by every role but still needs the sharing envelope; the manual roster in tier 1 (typed AC, passive Perception) is the stopgap.
 - **Open question 1 answered by the evidence:** monsters as compact rows are enough (the DM only tracked HP, AC, conditions and dead); no one asked for monster sheets.
+
+## Tier 1 as built (2026-12-11)
+- `src/dmkit.js` (pure, unit-tested): tracker rows with HP, AC, conditions, defeated, kind and a link to a character on the same device; the 5e condition list (rules text); damage/heal/set with clamp and auto-defeat for monsters; Next that skips the defeated; group expansion ("Goblin x3", shared score or d20 + modifier each); tie moves; presets; `isSecret` / `publicLog` (the one place that decides what leaves the device).
+- Tracker UI in the Log tab: row chips (HP, AC, conditions, tie), a details panel per row (HP amount with Damage/Heal/Set/Undo, AC, Defeated, ▲▼ within a tie, condition chips, Save as preset), a richer add form (name, score, count, HP, AC, modifier, preset chips).
+- Conditions on characters (`conditions: []`, chips and palette on the sheet, a `cond` line in the Character log). A tracker row linked to a character mirrors and edits the character's HP, AC and conditions.
+- Secret: a dock chip armed for one roll; the entry gets `secret: true`, shows a "secret" badge, and is left out of Copy and bag files (still in local storage so the DM sees it after a reload). `isSecret` is the hook for a later DM screen (hide by default, reveal on tap).
+- Bag format: `init.rows[]` gained optional fields (old rows load unchanged), `monsters[]` holds the DM's presets, characters gained `conditions`.
+- Not built from tier 1: a dock button for the tracker (the Log tab shows a ⚔ mark and the row count instead); drag reorder (ties use ▲ ▼); rolling-as chip for dock rolls (separate card).
+
+## Data packs (owner idea, 2026-12-11)
+Goal: keep the app free of anything we cannot redistribute, yet let a DM have monster stats, items, tables and rules text from their own sources.
+- **One standard pack format** (JSON, `format: "pretty-dice-pack"`, `version`, `name`, `license` {name, url, attribution, redistributable: true|false}, and typed sections). Sections follow what the app can use: `monsters` (name, HP, AC, initiative modifier, optional attacks as roll sets), `items`, `tables` (result tables like the existing lookup), `conditions`/`rules` (text), `sets`. The same loader and sanitiser as the bag (bounded lengths, unknown fields dropped, nothing executable).
+- **Packs live beside the bag, not in it**: a pack library in local storage; the bag keeps only the DM's own presets and references to pack entries by pack id + name. A bag file stays shareable without carrying someone else's data.
+- **Shipped with the app**: only packs we may redistribute (our rules pack: the condition list and rules-text summaries we write ourselves; any pack under a CC or similar licence that permits commercial redistribution, with its attribution shown in the app and the pack file).
+- **Kept to the side for our testing**: a "possibly copyrighted" D&D-compatible pack built locally (for example `packs-local/`, git-ignored, excluded from every build and artifact, never published). It exercises the same loader as any user pack.
+- **User-built packs**: a guide page and a small converter template ("paste or load text you have, get a pack file") so a DM can build a pack from public-but-not-redistributable sources for their own use; the importer shows the pack's licence field and warns when `redistributable` is false before any export or share.
+- **Precedent in the repo**: story packs (`scripts/build-story-packs.mjs`, `src/story-pack-*.js`) already turn source lists into bundled data; packs generalise that to user-supplied files at runtime.
+- **A candidate source to check**: I recall the D&D 5e System Reference Document 5.1 being published by its owner under CC BY 4.0, which would allow commercial redistribution with attribution, and it includes monsters. This is from memory and not verified; read the current licence text before shipping anything from it.
+- Open: where a pack library persists (localStorage size limits suggest IndexedDB); whether the monster preset chips in the tracker read from packs (search box) or only from the bag; pack versioning and updates.

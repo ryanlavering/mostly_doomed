@@ -26,7 +26,23 @@ Tap **+ init** on any roll with a number total to add it to the **initiative lis
 - The list is sorted high to low. Rows get default names ("Roll 1", "Roll 2"…); click a name to rename it ("Goblin 1").
 - **Next** moves the highlight to the next row. When it wraps past the last row the **round** counter goes up.
 - ✕ removes a row; **Clear** (in the initiative box) empties the list.
-- The list is saved with the bag and exported with it.
+- The list is saved with the bag and exported with it. The Log tab shows a ⚔ mark and the row count while a list exists.
+- Edit a **score** by tapping the number (the table agreed a different one): the row re-sorts. Rows with the same score show **tie**; open the row (▾) and use ▲ ▼ to set the order within the tie.
+
+### Run a fight (DM kit)
+
+Open a row with ▾ to track what a fight needs:
+
+- **HP and AC:** type an amount and press **Damage**, **Heal** or **Set**; **Undo** takes back the last change. A monster at 0 HP is marked **Defeated** (greyed, and **Next** skips it); healing brings it back. A row with no HP has **Add HP**.
+- **Conditions:** tap the condition chips (Frightened, Poisoned, Prone…). The first three show on the row.
+- **Add a group:** in **+ Add by hand** type a name, a count, HP and AC. "Goblin x3" (or Count 3) makes Goblin 1, 2, 3. Give a **Score** to share one score, or leave it empty and set **+init** to roll d20 + the modifier for each.
+- **Presets:** **Save preset** keeps a name, HP, AC and modifier in the bag for next time; tap a preset to fill the form. Pretty Dice ships no monster data: presets are your own.
+- **Player rows:** when a player on this device rolls Initiative from their sheet, the row is linked to that character: its HP, AC and conditions are the character's, and changing them in either place changes both. A player on another device is a plain row you keep yourself.
+
+### Secret rolls
+
+Press **Secret** in the dock before a roll (an ambush, a trap, a Perception check). That one roll is marked **secret** in your log and is left out of **Copy**, bag files and anything shared later; the switch then turns itself off. Secret keeps the result off the shared record, not off your own screen: the number still shows on this device.
+
 
 ## Result tables
 
