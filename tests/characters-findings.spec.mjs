@@ -120,3 +120,20 @@ test('the last-roll chip stays visible while the sheet is scrolled (PD-142.14.6)
   const top1 = await page.locator('#chlast').evaluate(e => e.getBoundingClientRect().top);
   expect(top1).toBeGreaterThanOrEqual(0); expect(Math.abs(top1 - top0)).toBeLessThan(80);
 });
+
+test('renaming initiative rows by clicking from one name to the next keeps every rename (DM reports, rounds 6 and 7)', async ({ app, page }) => {
+  await app.open();
+  await app.nav.toPlay();
+  await app.run(pd => pd.simRoll());
+  await app.nav.openLog();
+  await app.run(pd => pd.renderLog());
+  await page.click('#logpanel .liopen');
+  for (const [n, s] of [['A', '5'], ['B', '9'], ['C', '12']]) { await page.fill('.liadd input[placeholder="Name"]', n); await page.fill('.liadd input[type="number"]', s); await page.click('.liadd .linkbtn:has-text("Add")'); }
+  await page.click('.liadd .linkbtn:has-text("Done")');
+  const names = page.locator('input[aria-label="Initiative name"]');
+  await expect(names).toHaveCount(3);
+  // real clicks: typing in one row then clicking straight into the next, no Enter
+  for (let i = 0; i < 3; i++) { await names.nth(i).click(); await page.keyboard.press('Control+A'); await page.keyboard.type('Goblin ' + (i + 1)); }
+  await page.locator('#logpanel .lih').click();
+  expect(await names.evaluateAll(a => a.map(x => x.value))).toEqual(['Goblin 1', 'Goblin 2', 'Goblin 3']);
+});
