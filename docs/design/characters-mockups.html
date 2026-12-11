@@ -292,6 +292,43 @@ h2{font:600 20px var(--disp);margin:36px 0 12px}
 <figcaption><b>11. Character log</b>A fourth subtab: everything that happens to this character, newest first, with filter chips. Rolls, HP changes (damage and healing, with a source note), items found, used, added or removed, XP and level-ups, and sheet edits each get a line. Use entries keep their Undo here. "+ Event" adds a free-text entry (a house rule, a story beat).</figcaption>
 </figure>
 
+<figure>
+<div class="phone">
+  <div class="bar"><span class="back">‹</span><span class="t">New character</span></div>
+  <div class="scroll">
+    <div class="field"><span>Name</span><span>Grix</span></div>
+    <div class="field"><span>System · Class</span><span>5e · Rogue ▾</span></div>
+    <div class="lbl">Leaning (broad, not exact)</div>
+    <div class="chips"><span class="chip">Brute</span><span class="chip trait">Sneak</span><span class="chip">Scholar</span><span class="chip">Paladin</span><span class="chip">Charmer</span><span class="chip">Custom…</span></div>
+    <div class="sub">Sneak: favors Dex and Stealth; leans chaotic. Goblin-style rogues land here.</div>
+    <div class="rrow"><div class="grow">Str</div><span class="chip trait">Low</span><span class="chip">Mid</span><span class="chip">High</span></div><div class="rrow"><div class="grow">Dex</div><span class="chip">Low</span><span class="chip">Mid</span><span class="chip trait">High</span></div><div class="rrow"><div class="grow">Con</div><span class="chip">Low</span><span class="chip trait">Mid</span><span class="chip">High</span></div>
+    <div class="rrow"><div class="grow">Alignment</div><span class="chip trait">Chaotic ▸ Evil</span></div>
+    <div class="lbl">Make the stats</div>
+    <div style="display:flex;flex-direction:column;gap:6px;margin-top:auto">
+      <button class="btn pri" type="button">Quick character (roll everything)</button>
+      <button class="btn" type="button">Roll the stats on the mat, one by one</button>
+      <button class="btn" type="button">All six in a row on the mat</button>
+      <button class="btn" type="button">Type the stats myself</button>
+    </div>
+  </div>
+</div>
+<figcaption><b>12. Character creator</b>Name, class, and a leaning that biases the rolls. Leanings are broad presets (Brute, Sneak, Scholar, Paladin, Charmer) that set each ability to Low / Mid / High and tilt alignment; every setting can be changed by hand. Four ways to make the stats: quick character (everything rolled and filled in at once), one stat at a time on the mat, all six in a row on the mat (for people who know the flow), or typed.</figcaption>
+</figure>
+
+<figure>
+<div class="phone">
+  <div class="bar"><span class="back">‹</span><span class="t">Grix · Dex</span><button class="btn" type="button">Quick roll</button></div>
+  <div class="mat"><div class="dice"><div class="die" style="width:46px;height:46px;font-size:18px">5</div><div class="die" style="width:46px;height:46px;font-size:18px">6</div><div class="die" style="width:46px;height:46px;font-size:18px">4</div><div class="die" style="width:46px;height:46px;font-size:18px">6</div><div class="die ghost" style="width:46px;height:46px;font-size:18px">1</div></div>
+    <div class="sub" style="position:absolute;top:12px;left:14px;right:14px">Dex favored: 5d6, keep the best 3</div></div>
+  <div class="result">
+    <div class="big">17 <span class="sub">= 6 + 6 + 5, dropped 4 and 1</span></div>
+    <div class="note">Str 8 · <b>Dex 17</b> · next: Con (Mid: 4d6, keep 3)</div>
+    <div style="display:flex;gap:8px;margin-top:10px"><button class="btn grow" type="button">Keep 17</button><button class="btn pri grow" type="button">Next stat: Con</button></div>
+  </div>
+</div>
+<figcaption><b>13. Stats on the mat</b>One stat per throw. The dice come out resting; the user rolls when ready, as in level-up. Dropped dice are struck through. Bias shows as extra dice, so it is visible and fair to explain: Favored rolls 5d6 keep best 3, Mid 4d6 keep best 3, Low 3d6 as thrown. "All six in a row" does the same loop with no stops between throws; "Quick roll" does this stat without the mat, and the log keeps both. Scores can be swapped between abilities before finishing.</figcaption>
+</figure>
+
 </div>
 
 <h2>Desktop</h2>

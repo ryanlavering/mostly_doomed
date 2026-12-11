@@ -87,6 +87,12 @@ Alignment descriptions (owner 2026-12-10): a fixed one-line table, shown under t
 
 A Log subtab beside Sheet / Items / Notes. `character.log = [{id, t, type, text, data?, undone?}]`, newest last in storage, shown newest first, capped at 1,000 entries (oldest dropped). Types: `roll` (a summary line pointing at the bag roll-log entry by its timestamp, so the full roll detail is not stored twice), `hp` (damage/heal with `from`/`to` and an optional source note), `item` (found, used, added, removed; use entries carry the undo data), `xp`, `level`, `edit` (stat/proficiency/trait/class changes with old and new values, collapsed when several happen in a row), `note` (free text from "+ Event"). All writes go through one `charOps.event(id, type, text, data)` so nothing logs by accident from two places. Filter chips are views only. Undo applies to use and HP entries and writes its own `edit`-style line rather than deleting history. Exported with the character in the bag file; the bag file version bump covers it.
 
+## 4j. Character creator and biased rolling (owner 2026-12-10, mock-ups 12 and 13)
+
+Entry: "+ Add" on the Characters tab opens the creator (name, system/class, leaning, then how to make stats). Four flows: **quick character** (roll and fill everything: stats, alignment, optional backstory from 4g, HP at level 1), **per stat on the mat** (one throw per ability, the dice resting until the user rolls), **all six in a row on the mat** (same with no stops), **typed**. Every roll is logged in the new character's log (4i) as a creation event.
+
+Bias is broad and visible, not hidden weighting: `leaning = {abilities:{str:-1|0|1,...}, alignment:{law:-1..1, good:-1..1}, skills:[...]}`. Presets (Brute, Sneak, Scholar, Paladin, Charmer, Goblin) are plain data. For an ability the leaning sets the dice rule: favored 5d6 keep best 3, neutral 4d6 keep best 3, against 3d6 straight; the rule shows on the mat. Alignment leaning shifts a weighted pick over the nine squares (Sneak: heavier on chaotic, evil allowed; Paladin: heavy lawful good), leaving every square possible. Skills leaning picks proficiency from a weighted list (Sneak favors Stealth). All pure functions of the seeded RNG so quick characters are reproducible under `?seed=N`. After the roll the six scores can be swapped between abilities until Finish.
+
 ## 4h. Polish list (owner feedback, for the final pass)
 
 - Alignment grid (mock-up 9): idea approved, formatting needs work in the final build (labels, spacing, larger targets, axis names).
