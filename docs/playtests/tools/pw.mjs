@@ -3,16 +3,24 @@
 // Run from the repo root so @playwright/test resolves (npm install first).
 import { chromium } from '@playwright/test';
 import { spawn } from 'node:child_process';
-import { mkdirSync, appendFileSync } from 'node:fs';
+import { mkdirSync, appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 const ROOT = process.env.PT_DIR ? process.env.PT_DIR + '/' : new URL('..', import.meta.url).pathname;   // PT_DIR holds profiles/ and shots/
 const ROLES = { dm: 9301, p1: 9302, p2: 9303, p3: 9304 };
 const [role, cmd, ...a] = process.argv.slice(2);
 const port = ROLES[role];
 // Live feed (docs/playtests/tools/live.mjs reads it): every driver command is appended to events.jsonl; say/finding/note/round are free-text events with no browser.
 const ev = o => { try { mkdirSync(ROOT, { recursive: true }); appendFileSync(ROOT + 'events.jsonl', JSON.stringify({ t: Date.now(), role, ...o }) + '\n'); } catch {} };
-if (['say', 'note', 'finding', 'round'].includes(cmd)) { ev(cmd === 'finding' ? { type: 'finding', title: a[0] || '', sev: a[1] || '', detail: a[2] || '' } : { type: cmd, text: a.join(' ') }); console.log('logged'); process.exit(0); }
+const FREE = ['say', 'note', 'finding', 'round'].includes(cmd);
+const LOG = ROOT + 'log/';   // significant-moment screenshots for replay (a say, a finding, a read of the page, an explicit shot); events carry the file name in img
+async function capture(pg) { try { mkdirSync(LOG, { recursive: true }); const name = `${Date.now()}-${role}.jpg`; await pg.screenshot({ path: LOG + name, type: 'jpeg', quality: 55, timeout: 5000 }); return name; } catch { return null; } }
+const throttle = () => { try { const f = LOG + '.last-' + role, last = existsSync(f) ? +readFileSync(f, 'utf8') : 0; if (Date.now() - last < 2500) return false; writeFileSync(f, String(Date.now())); return true; } catch { return true; } };
 if (!port || !cmd) { console.error('usage: node pw.mjs <dm|p1|p2|p3> <open|shot|text|snap|click|clickxy|type|press|drag|wheel|size|close|select|selects|fill|fields|clickx|say|finding|note|round> ...  (say "play-log line"; finding "title" [severity] [detail]; note/round are for the table runner)'); process.exit(2); }
 const up = () => fetch(`http://127.0.0.1:${port}/json/version`).then(r => r.ok, () => false);
+if (FREE) {
+  let img = null;
+  if ((cmd === 'say' || cmd === 'finding') && port && await up()) { try { const b = await chromium.connectOverCDP(`http://127.0.0.1:${port}`, { timeout: 5000 }); const pg = b.contexts()[0].pages()[0]; if (pg) img = await capture(pg); await b.close().catch(() => {}); } catch {} }
+  ev({ ...(cmd === 'finding' ? { type: 'finding', title: a[0] || '', sev: a[1] || '', detail: a[2] || '' } : { type: cmd, text: a.join(' ') }), ...(img ? { img } : {}) }); console.log('logged' + (img ? ' (+screenshot)' : '')); process.exit(0);
+}
 async function launch(url, vp) {
   if (await up()) return;
   const dir = ROOT + 'profiles/' + role; mkdirSync(dir, { recursive: true });
@@ -58,6 +66,7 @@ try {
     case 'close': await browser.close().catch(() => {}); out('closed'); break;
     default: out('unknown command');
   }
-  ev({ type: ['snap', 'text', 'shot', 'wait', 'selects', 'fields'].includes(cmd) ? 'look' : 'act', cmd, arg: a.join(' ').slice(0, 120) });
+  { const look = ['snap', 'text', 'shot', 'wait', 'selects', 'fields'].includes(cmd), img = (cmd === 'shot' || ((cmd === 'snap' || cmd === 'text') && throttle())) ? await capture(page) : null;
+    ev({ type: look ? 'look' : 'act', cmd, arg: a.join(' ').slice(0, 120), ...(img ? { img } : {}) }); }
 } catch (e) { out('ERROR: ' + e.message.split('\n')[0]); ev({ type: 'act', cmd, arg: a.join(' ').slice(0, 120), error: e.message.split('\n')[0].slice(0, 120) }); }
 await browser.close().catch(() => {});   // detaches from CDP (does not kill the browser when connected over CDP? see close)

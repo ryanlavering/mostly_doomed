@@ -78,3 +78,14 @@ Screenshots go in `docs/playtests/img/session-1/`.
 3. Doc gaps go to the guide lane (card label `docs`, note which page). Missing features are **ideas for the owner**, not committed work: they go to the board as `NEED owner:` batches, ranked by how many agents hit them.
 4. Bugs get a regression test when fixed, as always.
 5. When done, post `PLAYTEST 1 done: <n> findings, <n> blockers` on the board and tell the owner what, if anything, the findings say about promoting table-session features from v5 into v4.
+
+
+## Live table and replay (from Playtest 5)
+
+Run a round with the owner watching a 2x2 view of the four role browsers plus a sidebar of live updates and commentary, and keep enough of a record to play it back later.
+
+1. `bash docs/playtests/tools/start-round.sh <n> "<feature>" [commit]` from the repo root. It pins a worktree at the commit (`pretty_dice-playtest<n>`), serves it on `:814<n>`, starts the viewer on `:8150`, writes the agent prompts to `$PT_DIR/prompts/` (templates in `docs/playtests/prompts/`) and opens a small Edge window on the viewer (WSL). Set `PT_NAMES='{"dm":"DM","p1":"Thorn","p2":"Mira","p3":"Pip"}'` for the cast and `PT_GPU=1` to run the browsers on the GPU through Playwright's headless shell (much less CPU than software rendering with four browsers).
+2. Spawn the agents (Sonnet, `model` set explicitly) with the filled prompts. The main session runs the table: it posts `node docs/playtests/tools/pw.mjs main round "Round 1: ..."` for round headings and `... main note "..."` for commentary, and relays the narrative between agents.
+3. The record is `$PT_DIR/events.jsonl` (one JSON line per driver command, `say`, `finding`, `note`, `round`) and `$PT_DIR/log/*.jpg`. A JPEG is captured at significant moments only: every `say` (a roll result, an action), every `finding`, every read of the page (`snap` or `text`, at most one per 2.5 s per role) and every explicit `shot`. No video.
+4. Replay: in the viewer press any event in the sidebar, or use the scrubber, the arrow keys, or play. Each pane shows that role's latest capture at or before the chosen moment. `node docs/playtests/tools/live.mjs bundle <outdir>` writes a portable `index.html` plus `shots/` with the events embedded (publish it as an artifact or keep it with the log); `node docs/playtests/tools/live.mjs export > log.md` writes the sidebar content as session-log markdown.
+5. `bash docs/playtests/tools/stop-round.sh <n>` stops the servers and browsers. File cards and write the session log as before.

@@ -16,4 +16,6 @@ ENVV="PT_DIR=$PT${PT_GPU:+ PT_GPU=1}"
 for f in common dm player; do sed -e "s|{{ROUND}}|$N|g" -e "s|{{FEATURE}}|$FEATURE|g" -e "s|{{SHA}}|$SHA|g" -e "s|{{URL}}|http://127.0.0.1:$APP_PORT/index.html|g" -e "s|{{DOCS}}|$PT/docs|g" -e "s|{{REPO}}|$WT|g" -e "s|{{ENV}}|$ENVV|g" "$REPO/docs/playtests/prompts/$f.md" >"$PT/prompts/$f.md"; done
 echo "round $N: build $SHA, app http://127.0.0.1:$APP_PORT/index.html, viewer http://localhost:$LIVE_PORT/"
 echo "PT_DIR=$PT  worktree=$WT  prompts=$PT/prompts (fill {{ROLE}} {{NAME}} {{CLASS}} {{DEVICE}} {{SIZE}} {{TASKS}} {{CALLS}} {{SCENE}} per agent)"
-if [ "${PT_OPEN:-1}" != 0 ]; then ( cmd.exe /c start "" msedge --app="http://localhost:$LIVE_PORT/" --window-size=1100,700 >/dev/null 2>&1 || xdg-open "http://localhost:$LIVE_PORT/" >/dev/null 2>&1 ) || true; fi
+if [ "${PT_OPEN:-1}" != 0 ]; then   # a small Edge app window on the Windows side (WSL); falls back to the default browser
+  { timeout 10 cmd.exe /c start msedge "--app=http://localhost:$LIVE_PORT/" "--window-size=1100,700" || timeout 10 cmd.exe /c start "" "http://localhost:$LIVE_PORT/"; } >/dev/null 2>&1 </dev/null || true
+fi
