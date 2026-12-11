@@ -393,3 +393,5 @@ body #qbar.storyq .dact button.rbtn{flex:1 1 44px;max-width:72px;min-width:44px;
 .ch-chip.who{opacity:.95}
 /* PD-142.14.5.1.6: while dice are moving the dock button says so (a slow device gave no sign for ~10 s and people pressed Roll twice) */
 body.throwing #qbar #rollbtn{font-size:0} body.throwing #qbar #rollbtn::after{content:'Rolling…';font-size:14px;animation:rollpulse 1s ease-in-out infinite} @keyframes rollpulse{50%{opacity:.45}}
+/* PD-142.14.6: the last-roll chip stays in view while the skill list scrolls under it, so lightning rolls give feedback anywhere on the sheet */
+.ch-last{position:sticky;top:0;z-index:3;background:#171a22;box-shadow:0 4px 8px -4px rgba(0,0,0,.6)}

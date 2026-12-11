@@ -108,3 +108,15 @@ test('a sheet roll on the mat is titled by the skill and character, not only the
   const t = await page.evaluate(() => { const pd = window.__pd; const id = pd.charOps.create('Vex'); pd.charOps.edit(id, { class: 'Rogue', level: 3 }); pd.sheetRoll(id, 'skill:stealth', 'mat'); return document.getElementById('name').textContent; });
   expect(t).toMatch(/^STEALTH · VEX \(1D20/);
 });
+
+test('the last-roll chip stays visible while the sheet is scrolled (PD-142.14.6)', async ({ app, page }) => {
+  await page.setViewportSize({ width: 390, height: 600 });
+  await app.open();
+  await page.evaluate(() => { const pd = window.__pd, o = pd.charOps; for (const c of [...o.list()]) o.remove(c.id); const id = o.create('Vex'); o.edit(id, { class: 'Rogue', level: 3 }); pd.sheetRoll(id, 'skill:stealth', 'quick'); });
+  await page.click('#bagbtn'); await page.click('#sheettabs button[data-tab="characters"]'); await page.locator('#charlist .ch-card, #charlist [data-id]').first().click();
+  await expect(page.locator('#chlast')).toBeVisible();
+  const top0 = await page.locator('#chlast').evaluate(e => e.getBoundingClientRect().top);
+  await page.locator('#charlist .ch-row').last().scrollIntoViewIfNeeded();
+  const top1 = await page.locator('#chlast').evaluate(e => e.getBoundingClientRect().top);
+  expect(top1).toBeGreaterThanOrEqual(0); expect(Math.abs(top1 - top0)).toBeLessThan(80);
+});
