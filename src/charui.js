@@ -175,7 +175,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
       cell.append(base[a], bonus[a]); grid.append(cell); }
     f.append(el('div', 'ch-lbl', 'Scores: base, then optional bonus'), grid);
     const skills = { ...((c.proficient && c.proficient.skills) || {}) }, saves = new Set((c.proficient && c.proficient.saves) || []), traits = new Set(c.traits || []);
-    const repaints = []; const chipRow = (title, items, on, tap, cls2) => { f.append(el('div', 'ch-lbl', title)); const row = el('div', 'ch-chips'); for (const it of items) { const ch = el('button', 'ch-chip'); ch.type = 'button'; ch.dataset.k = it.k; const paint = () => { const s = on(it.k); ch.className = 'ch-chip' + (s ? ' trait' : '') + (cls2 && cls2(it.k) ? ' locked' : ''); ch.textContent = it.label + (s === 2 ? ' (expert)' : ''); ch.setAttribute('aria-pressed', !!s); }; ch.onclick = () => { const refused = tap(it.k) === false; repaints.forEach(r => r()); if (!refused) refreshRules(); }; paint(); repaints.push(paint); row.append(ch); } f.append(row); };
+    const repaints = []; const chipRow = (title, items, on, tap, cls2) => { f.append(el('div', 'ch-lbl', title)); const row = el('div', 'ch-chips'); for (const it of items) { const ch = el('button', 'ch-chip'); ch.type = 'button'; ch.dataset.k = it.k; const paint = () => { const s = on(it.k); ch.className = 'ch-chip' + (s ? ' trait' : '') + (cls2 && cls2(it.k) ? ' locked' : ''); ch.textContent = it.label + (s >= 2 ? ' (' + ((sh.rankNames || [])[s] || 'expert') + ')' : ''); ch.setAttribute('aria-pressed', !!s); }; ch.onclick = () => { const refused = tap(it.k) === false; repaints.forEach(r => r()); if (!refused) refreshRules(); }; paint(); repaints.push(paint); row.append(ch); } f.append(row); };
     const sh = SHEETS[c.system || '5e'];
     // Standard rules (owner 2026-12-11): for a standard class the saves come from the class and skills are limited (class picks plus background extras); the switch turns it all off for a free pick.
     const ruleRow = el('label', 'ch-field'); const ruleBox = el('input'); ruleBox.type = 'checkbox'; ruleBox.id = 'chrules'; ruleBox.checked = !c.freeform; ruleRow.append(el('span', '', 'Standard rules'), ruleBox);
@@ -188,7 +188,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     const classSkill = k => { const r = rules(); return !!r && !!r.skills && r.skills.includes(k); };
     const applyClass = () => { const r = rules(); if (r) { const keep = [...saves].filter(a => !r.saves.includes(a)).slice(0, (r.extraSaves ?? 0)); saves.clear(); r.saves.forEach(a => saves.add(a)); keep.forEach(a => saves.add(a)); } repaints.forEach(q => q()); refreshRules(); };
     cls.addEventListener('change', applyClass); ruleBox.onchange = applyClass;
-    chipRow('Proficient skills (tap again for expertise)', Object.keys(sh.skills).map(k => ({ k, label: k })), k => skills[k] || 0, k => { const n = ((skills[k] || 0) + 1) % 3, before = skills[k]; if (n) skills[k] = n; else delete skills[k]; const r = rules();
+    chipRow('Proficient skills (tap again to raise the rank)', Object.keys(sh.skills).map(k => ({ k, label: k })), k => skills[k] || 0, k => { const n = ((skills[k] || 0) + 1) % (sh.rankNames ? sh.rankNames.length : 3), before = skills[k]; if (n) skills[k] = n; else delete skills[k]; const r = rules();
       if (r && n === 1 && proficiencyReport(r, skills, [...saves]).problems.some(p => /skills/.test(p))) { if (before) skills[k] = before; else delete skills[k]; ruleNote.textContent = `Not allowed: ${k} would break the ${cls.value.trim()} limits. Switch Standard rules off to pick freely.`; ruleNote.classList.add('warn'); setTimeout(() => ruleNote.classList.remove('warn'), 2500); return false; } },
       k => classSkill(k));
     chipRow('Saving throws', ABILITIES.map(k => ({ k, label: k })), k => saves.has(k), k => { const r = rules(); if (r && r.saves.includes(k)) return; if (saves.has(k)) { saves.delete(k); return; } if (r && [...saves].filter(a => !r.saves.includes(a)).length >= r.extraSaves) { ruleNote.textContent = `Only ${r.extraSaves} save beyond the class pair; untick the extra one first.`; return; } saves.add(k); },
@@ -215,16 +215,18 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     setTitle('Level up ' + c.name);
     const w = el('div', 'ch-sheet'), d = c.hitDie, con = modOf(c, (SHEETS[c.system || '5e'] || SHEETS['5e']).hpAbility || 'con'), next = levelOf(c) + 1, guide = hpGuide(c);
     w.append(el('div', 'ch-lead', `Level ${levelOf(c)} → ${next}`));
-    if (!((SHEETS[c.system || '5e'] || SHEETS['5e']).hitDice || HIT_DICE).includes(d) || !c.hp) { w.append(el('div', 'ch-hint warn', 'Set a hit die and max HP in Edit first.')); root.replaceChildren(bar('Level up', () => go('sheet', c.id)), w); return; }
-    const avg = Math.floor(d / 2) + 1, gainOf = r => Math.max(1, r + con);
-    w.append(el('div', 'ch-hint', `Hit die d${d}, Con ${signed(con)}. HP gained is the die plus Con, at least 1. The roll is final once applied.`));
+    const flatHp = (SHEETS[c.system || '5e'] || SHEETS['5e']).hpPerLevel;
+    if ((!flatHp && !((SHEETS[c.system || '5e'] || SHEETS['5e']).hitDice || HIT_DICE).includes(d)) || !c.hp) { w.append(el('div', 'ch-hint warn', 'Set a hit die and max HP in Edit first.')); root.replaceChildren(bar('Level up', () => go('sheet', c.id)), w); return; }
+    const avg = flatHp || Math.floor(d / 2) + 1, gainOf = r => Math.max(1, r + con);
+    if (flatHp) view.lvRoll = null;   // a fixed HP per level: nothing to roll
+    w.append(el('div', 'ch-hint', flatHp ? `This system gives ${flatHp} HP per level plus the HP ability (${signed(con)}), at least 1.` : `Hit die d${d}, Con ${signed(con)}. HP gained is the die plus Con, at least 1. The roll is final once applied.`));
     const res = el('div', 'ch-result'); res.id = 'chlvres';
     const show = () => { const r = view.lvRoll; res.textContent = r === undefined ? 'No roll yet.' : r === null ? `Average: ${avg} ${signed(con)} = +${gainOf(avg)} HP (${c.hp.max} → ${c.hp.max + gainOf(avg)})` : `Rolled ${r}: ${r} ${signed(con)} = +${gainOf(r)} HP (${c.hp.max} → ${c.hp.max + gainOf(r)})`; apply.disabled = r === undefined; };
     const mat = btn('To the mat', 'pri', () => { rollDie(c.id, d, `Level ${next} hit die`, v => { view.lvRoll = v; go('levelup', c.id); }); });
     mat.id = 'chlvmat'; mat.title = `Puts a d${d} on the mat; you roll it`;
     const avgB = btn(`Take the average (${avg})`, '', () => { view.lvRoll = null; show(); }); avgB.id = 'chlvavg';
     const apply = btn('Apply level ' + next, 'pri', () => { const r = ops.levelUp(c.id, view.lvRoll === undefined ? NaN : view.lvRoll, isAsi && Object.values(picks).some(v => v) ? { ...picks } : null); if (r.ok) { view.lvRoll = undefined; view.asi = undefined; go('sheet', c.id); } else res.textContent = r.errors.join('; '); }); apply.id = 'chlvapply';
-    const row = el('div', 'ch-acts'); row.append(mat, avgB); w.append(row, res);
+    const row = el('div', 'ch-acts'); if (!flatHp) row.append(mat, avgB); w.append(row, res);
     const sheetSys = SHEETS[c.system || '5e'], isAsi = (sheetSys.asiLevels || []).includes(next), picks = view.asi || (view.asi = {});
     if (isAsi) {
       const box = el('div', 'ch-asi'); box.id = 'chasi'; box.append(el('div', 'ch-hint', `Level ${next} brings an ability score increase: +2 to one score or +1 to two (20 at most). Leave it empty to take a feat instead and note it in Notes.`));

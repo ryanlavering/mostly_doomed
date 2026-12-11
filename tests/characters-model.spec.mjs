@@ -141,17 +141,25 @@ test('@quick hp: damage and healing stay between 0 and max; levelUp adds die plu
   expect(C.levelUp(c, 9).error).toBeTruthy(); expect(C.levelUp({ ...c, hitDie: undefined }, 4).error).toBeTruthy(); expect(C.levelUp({ ...c, level: 20 }, 4).error).toBeTruthy();
   expect(C.hpGuide(c)).toEqual({ first: 10, perLevel: 7, total: 10 + 2 * 7 });
 });
-test('@quick a second rules system is a new SHEETS entry: skills, saves, classes, hit dice and HP ability come from it, not from 5e', async () => {
+test('@quick a second rules system is a SHEETS entry: ranks, a skill initiative and flat HP per level come from it, not from 5e', async () => {
   const C = await import('../src/characters.js');
   C.enableDebugSystems();
   try {
-    const ch = { id: 't', name: 'T', system: 'toy', level: 1, stats: { dex: { base: 14 }, int: 10 }, hitDie: 6, hp: { max: 8, cur: 8 } };
-    expect(C.sheetRolls(ch).map(r => r.key)).toEqual(['init', 'skill:fixing', 'skill:hauling', 'skill:hiding', 'save:dex', 'save:wis']);   // only this system's skills and saves
+    const ch = { id: 't', name: 'T', system: 'toy', level: 2, stats: { dex: { base: 14 }, wis: { base: 12 }, int: 10 }, hp: { max: 8, cur: 8 }, proficient: { skills: { noticing: 3, fixing: 1 }, saves: ['wis'] } };
+    expect(C.sheetRolls(ch).map(r => r.key)).toEqual(['init', 'skill:fixing', 'skill:hauling', 'skill:hiding', 'skill:noticing', 'save:dex', 'save:wis']);   // only this system's skills and saves
+    expect(C.rankMax(ch)).toBe(3);
+    expect(C.skillBonus(ch, 'noticing')).toBe(1 + (2 + 6));   // wis +1, master: level 2 + 2*3
+    expect(C.skillBonus(ch, 'fixing')).toBe(0 + (2 + 2));     // int +0, trained: level 2 + 2
+    expect(C.skillBonus(ch, 'hiding')).toBe(2);               // untrained: just Dex
+    const init = C.sheetRolls(ch)[0]; expect(init.label).toBe('Initiative (Noticing)'); expect(init.bonus).toBe(C.skillBonus(ch, 'noticing'));   // initiative rolls a skill
+    expect(C.saveBonus(ch, 'wis')).toBe(1 + (2 + 2));         // a proficient save is a rank-1 bonus in this system
     expect(C.classRules('tinker', 'toy')).toMatchObject({ die: 6, extraSkills: 0 }); expect(C.classRules('Fighter', 'toy')).toBeNull();
-    expect(C.levelUp(ch, 4)).toMatchObject({ gain: 4 + 2, level: 2 });   // HP ability is dex (+2), not con
-    expect(C.levelUp({ ...ch, hitDie: 8 }, 4).error).toBeTruthy();       // d8 is not a hit die in this system
-    expect(C.levelUp({ ...ch, level: 4 }, 4).error).toBeTruthy();        // this system stops at level 4
+    expect(C.levelUp(ch)).toMatchObject({ gain: 6 + 2, level: 3, flat: true });   // flat 6 plus HP ability (dex +2), no roll
+    expect(C.hpGuide(ch)).toMatchObject({ perLevel: 8, total: 16 });
+    expect(C.levelUp({ ...ch, level: 4 }).error).toBeTruthy();   // this system stops at level 4
     expect(C.normalizeCharacter(ch).dropped).toEqual([]);
+    expect(C.normalizeCharacter({ ...ch, proficient: { skills: { fixing: 4 }, saves: [] } }).dropped.length).toBe(1);   // rank 4 does not exist here
+    expect(C.skillBonus({ id: 'a', level: 1, stats: {}, proficient: { skills: { stealth: 2 } } }, 'stealth')).toBe(0 + 2 * 2);   // 5e unchanged
   } finally { delete C.SHEETS.toy; }
 });
 

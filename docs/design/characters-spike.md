@@ -154,3 +154,9 @@ We build for D&D 5e, but other systems (Pathfinder, ...) must be a data change, 
 Still 5e-shaped, to generalise when a second system is real: the ability list as a global (`ABILITIES`) in the UI's score grid, the trait table (`TRAITS`, `d20` rewrite rules; a system would bring its own traits and its own die), the alignment grid, the `hitDie`/`class`/`species` field names, and the level-up screen's single hit-die roll (Pathfinder 2e has no hit-die roll, a fixed HP per level). Those are the places to open first.
 
 Stage 5 finish (2026-12-11): an Initiative roll from a sheet (`initFromRoll` in main.js, both mat and lightning paths) puts the character in `bag.init`, replacing a row of the same name; XP is an Edit field; `applyAsi(ch, picks)` (pure, +2/+1+1, base cap 20) and an ability picker on the level-up screen at levels 4/8/12/16/19, logged on the `level` line; a "Back to NAME" chip after a sheet row is rolled on the mat. Specs: characters-play (7), characters-model.
+
+### Rules seam, second pass (2026-12-11)
+The `SHEETS` entry now also carries: `rankNames` (proficiency ranks, index = rank; 5e has three), `rankBonus(ch, rank)` (default rank x proficiency bonus), `initiative(ch)` (default Dex; the toy rolls a skill), `hpPerLevel` (flat HP per level, no hit die to roll). The pure functions `rankMax`, `rankBonus`, `initiativeRow`, `skillBonus`, `saveBonus`, `hpGuide`, `levelUp` read them; the level-up screen drops the hit die controls for a flat-HP system. The toy system (`TOY_SHEET`, visible under `?debug` as a rules picker on "Add character") uses all four, so a mechanic can be tried in isolation. Still 5e-shaped: ability score increase (`applyAsi` is +2/+1+1, cap 20), the traits list, the alignment grid, AC, degrees of success.
+
+## Decisions taken by default (owner may overrule)
+Recorded as the work goes; each says the escape hatch where there is one.

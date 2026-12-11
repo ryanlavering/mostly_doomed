@@ -109,3 +109,15 @@ test('the sheet shows the character\'s last roll at the top, and the Back chip l
   const total = await page.evaluate(() => window.__pd.bag.log.at(-1).total);
   await expect(page.locator('#chlast .ch-lastt')).toHaveText(String(total)); await expect(page.locator('#chlast .ch-lastn')).toHaveText('Initiative');
 });
+
+test('a toy character levels up with flat HP and no roll, and its skill chips cycle four ranks', async ({ app, page }) => {
+  await app.open({ query: 'oddball&debug=1' });
+  const id = await page.evaluate(() => { const pd = window.__pd, id = pd.charOps.create('Tink', 'toy'); pd.charOps.edit(id, { hp: { max: 8, cur: 8 }, stats: { dex: { base: 14 } } }); pd.chars.go('levelup', id); return id; });
+  await page.locator('#bagbtn').dispatchEvent('click'); await page.locator('#sheettabs button[data-tab="characters"]').dispatchEvent('click');
+  await expect(page.locator('#chlvmat')).toHaveCount(0); await expect(page.locator('#chlvres')).toContainText('+8 HP');
+  await page.locator('#chlvapply').dispatchEvent('click');
+  expect(await page.evaluate(i => { const c = window.__pd.charOps.find(i); return [c.level, c.hp.max]; }, id)).toEqual([2, 16]);
+  await page.evaluate(i => window.__pd.chars.go('edit', i), id);
+  const chip = page.locator('.ch-chip[data-k="fixing"]'); for (let n = 0; n < 3; n++) await chip.dispatchEvent('click');
+  await expect(chip).toContainText('master');
+});

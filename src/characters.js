@@ -49,8 +49,11 @@ Object.assign(SHEETS['5e'], {
   backgrounds: ['Acolyte', 'Artisan', 'Charlatan', 'Criminal', 'Entertainer', 'Farmer', 'Folk Hero', 'Guard', 'Guide', 'Hermit', 'Merchant', 'Noble', 'Outlander', 'Sage', 'Sailor', 'Scribe', 'Soldier', 'Urchin', 'Wayfarer'],
 });
 /** A deliberately tiny second rules system, for trying a mechanic in isolation (shown only with ?debug, see enableDebugSystems). Not meant to match any real game. */
-export const TOY_SHEET = { name: 'Toy system (debug)', abilities: ['str', 'dex', 'con', 'int', 'wis', 'cha'], skills: { fixing: 'int', hiding: 'dex', hauling: 'str' }, saves: ['dex', 'wis'], xp: [0, 100, 300, 600], maxLevel: 4, asiLevels: [],
-  hitDice: [6], hpAbility: 'dex', classes: { Tinker: { die: 6, saves: ['dex', 'wis'], pick: 1, skills: ['fixing', 'hiding'] } }, extraSkills: 0, extraSaves: 0, species: ['Gnome', 'Robot'], backgrounds: [] };
+export const TOY_SHEET = { name: 'Toy system (debug)', abilities: ['str', 'dex', 'con', 'int', 'wis', 'cha'], skills: { fixing: 'int', hiding: 'dex', hauling: 'str', noticing: 'wis' }, saves: ['dex', 'wis'], xp: [0, 100, 300, 600], maxLevel: 4, asiLevels: [],
+  hitDice: [6], hpAbility: 'dex', hpPerLevel: 6,   // flat HP per level, no hit die to roll
+  rankNames: ['untrained', 'trained', 'expert', 'master'], rankBonus: (ch, r) => r ? levelOf(ch) + 2 * r : 0,   // ranks 0-3; trained and up add level + 2 per rank, like Pathfinder 2e
+  initiative: ch => ({ label: 'Initiative (Noticing)', ability: 'wis', bonus: skillBonus(ch, 'noticing') }),   // initiative rolls a skill, not Dex
+  classes: { Tinker: { die: 6, saves: ['dex', 'wis'], pick: 1, skills: ['fixing', 'hiding'] } }, extraSkills: 0, extraSaves: 0, species: ['Gnome', 'Robot'], backgrounds: [] };
 export function enableDebugSystems() { SHEETS.toy = TOY_SHEET; }
 /** The rules for a class name (any capitalisation), or null for a write-in class. */
 export const classRules = (name, system = '5e') => { const sh = SHEETS[system] || SHEETS['5e'], tbl = sh.classes || {}, k = Object.keys(tbl).find(n => n.toLowerCase() === String(name || '').trim().toLowerCase()); return k ? { ...tbl[k], extraSkills: sh.extraSkills ?? 0, extraSaves: sh.extraSaves ?? 0 } : null; };
@@ -89,13 +92,18 @@ export function levelForXp(xp, system = '5e') { const t = SHEETS[system].xp; let
 /** XP needed for the next level, or null at the top. */
 export function xpForNext(ch) { const t = sheetOf(ch).xp, l = levelOf(ch); return l >= t.length ? null : t[l]; }
 export const levelUpReady = ch => !!ch && typeof ch.xp === 'number' && levelForXp(ch.xp, ch.system || '5e') > levelOf(ch);
-/** 0 = not proficient, 1 = proficient, 2 = expertise. */
-export const skillLevel = (ch, skill) => { const v = ch && ch.proficient && ch.proficient.skills && ch.proficient.skills[skill]; return v === 2 ? 2 : v ? 1 : 0; };
+/** A skill's proficiency rank: 0 = untrained; 5e has 1 = proficient, 2 = expertise; a system with more ranks lists them in rankNames (index = rank). */
+export const rankMax = ch => ((sheetOf(ch).rankNames || ['', 'proficient', 'expert']).length - 1);
+export const skillLevel = (ch, skill) => { const v = ch && ch.proficient && ch.proficient.skills && ch.proficient.skills[skill]; return Number.isInteger(v) && v > 0 ? Math.min(v, rankMax(ch)) : 0; };
+/** What a rank adds to a roll: the system's rankBonus(ch, rank), else rank times the proficiency bonus (5e). */
+export const rankBonus = (ch, rank) => { const f = sheetOf(ch).rankBonus; return f ? f(ch, rank) : rank * profOf(ch); };
 export const saveProficient = (ch, ab) => !!(ch && ch.proficient && Array.isArray(ch.proficient.saves) && ch.proficient.saves.includes(ab));
-export const skillBonus = (ch, skill) => modOf(ch, sheetOf(ch).skills[skill]) + skillLevel(ch, skill) * profOf(ch);
-export const saveBonus = (ch, ab) => modOf(ch, ab) + (saveProficient(ch, ab) ? profOf(ch) : 0);
+export const skillBonus = (ch, skill) => modOf(ch, sheetOf(ch).skills[skill]) + rankBonus(ch, skillLevel(ch, skill));
+export const saveBonus = (ch, ab) => modOf(ch, ab) + (saveProficient(ch, ab) ? rankBonus(ch, 1) : 0);
 export const passivePerception = ch => 10 + skillBonus(ch, 'perception');
-export const initiativeBonus = ch => modOf(ch, 'dex');
+/** The initiative row of a system: 5e adds Dex; a system may roll a skill instead (initiative(ch) returns {label, ability, bonus}). */
+export const initiativeRow = ch => { const f = sheetOf(ch).initiative; return f ? f(ch) : { label: 'Initiative', ability: 'dex', bonus: modOf(ch, 'dex') }; };
+export const initiativeBonus = ch => initiativeRow(ch).bonus;
 
 /* ---- stage 5: hit points and level-up (pure) ---- */
 const conMod = ch => modOf(ch, sheetOf(ch).hpAbility || 'con');   // the ability a system adds to HP per level
@@ -103,8 +111,9 @@ const hitDiceOf = ch => sheetOf(ch).hitDice || HIT_DICE;
 const avgDie = d => Math.floor(d / 2) + 1;   // the 5e fixed hit-die value: d8 gives 5
 /** What 5e would give for max HP: the first level takes the die maximum, every later level the average (or a roll), plus Con each level. null without a hit die. */
 export function hpGuide(ch) {
+  const flat = ch && sheetOf(ch).hpPerLevel, lv = levelOf(ch), c = conMod(ch);
+  if (flat) return { first: flat + c, perLevel: flat + c, total: lv * Math.max(1, flat + c) };
   const d = ch && ch.hitDie; if (!hitDiceOf(ch).includes(d)) return null;
-  const lv = levelOf(ch), c = conMod(ch);
   return { first: d + c, perLevel: avgDie(d) + c, total: Math.max(1, d + c) + (lv - 1) * Math.max(1, avgDie(d) + c) };
 }
 /** Damage (n < 0) or healing (n > 0), or set an exact value. Current HP stays between 0 and max; temp HP is not modelled. Returns {ok, hp:{max,cur}, change} or {error}. */
@@ -121,9 +130,12 @@ export function changeHp(ch, kind, n) {
  *  Gain is the die plus the Con modifier, never under 1. Ability score increases at 4/8/12/16/19 are flagged (asi:true) but not applied: the player chooses. The input is not changed. */
 export function levelUp(ch, roll) {
   if (!ch) return { error: 'no character' };
-  const d = ch.hitDie; if (!hitDiceOf(ch).includes(d)) return { error: 'set a hit die first' };
+  const sh0 = sheetOf(ch), flat = sh0.hpPerLevel;   // a system with a fixed HP per level has no hit die to roll
+  const d = ch.hitDie; if (!flat && !hitDiceOf(ch).includes(d)) return { error: 'set a hit die first' };
   if (!ch.hp) return { error: 'set max HP first' };
-  const lv = levelOf(ch), sh = sheetOf(ch); if (lv >= sh.maxLevel) return { error: `already level ${sh.maxLevel}` };
+  const lv = levelOf(ch), sh = sh0; if (lv >= sh.maxLevel) return { error: `already level ${sh.maxLevel}` };
+  if (flat) { const gain = Math.max(1, flat + conMod(ch)), out = structuredClone(ch); out.level = lv + 1; out.hp = { max: ch.hp.max + gain, cur: (ch.hp.cur ?? ch.hp.max) + gain };
+    return { ok: true, character: out, gain, level: lv + 1, asi: sh.asiLevels.includes(lv + 1), usedAverage: true, flat: true }; }
   const avg = roll === null || roll === undefined; if (!avg && !isInt(roll, 1, d)) return { error: `the roll must be 1 to ${d}` };
   const gain = Math.max(1, (avg ? avgDie(d) : roll) + conMod(ch)), out = structuredClone(ch);
   out.level = lv + 1; out.hp = { max: ch.hp.max + gain, cur: (ch.hp.cur ?? ch.hp.max) + gain };
@@ -157,7 +169,7 @@ export const signed = fmtSigned;
 /** Rows the app builds from the stats. Each is one d20 plus a bonus; tags feed traits. Key is stable ("skill:stealth"). */
 export function sheetRolls(ch) {
   const rows = [], sh = sheetOf(ch);
-  rows.push({ key: 'init', kind: 'INIT', label: 'Initiative', tags: ['check', 'initiative'], ability: 'dex', bonus: initiativeBonus(ch) });
+  { const i = initiativeRow(ch); rows.push({ key: 'init', kind: 'INIT', label: i.label, tags: ['check', 'initiative'], ability: i.ability, bonus: i.bonus }); }
   for (const [skill, ab] of Object.entries(sh.skills).sort((a, b) => a[0].localeCompare(b[0])))
     rows.push({ key: 'skill:' + skill, kind: 'SKILL', label: skill.replace(/\b\w/g, c => c.toUpperCase()), tags: skillLevel(ch, skill) ? ['check', 'skill'] : ['check', 'skill', 'untrained'], ability: ab, bonus: skillBonus(ch, skill) });
   for (const ab of sh.saves) rows.push({ key: 'save:' + ab, kind: 'SAVE', label: ab[0].toUpperCase() + ab.slice(1) + ' save', tags: ['save'], ability: ab, bonus: saveBonus(ch, ab) });
@@ -214,7 +226,7 @@ export function normalizeCharacter(raw) {
     if (!p || typeof p !== 'object') drop('proficient', 'is not an object');
     else {
       const sk = {}, sh = sheetOf(c);
-      if (p.skills && typeof p.skills === 'object') for (const [k, v] of Object.entries(p.skills)) { if (k in sh.skills && (v === 0 || v === 1 || v === 2)) sk[k] = v; else dropped.push(`character ${label}: skill ${k} is not valid`); }
+      if (p.skills && typeof p.skills === 'object') for (const [k, v] of Object.entries(p.skills)) { if (k in sh.skills && Number.isInteger(v) && v >= 0 && v <= (sh.rankNames ? sh.rankNames.length - 1 : 2)) sk[k] = v; else dropped.push(`character ${label}: skill ${k} is not valid`); }
       c.proficient = { skills: sk, saves: Array.isArray(p.saves) ? [...new Set(p.saves.filter(a => ABILITIES.includes(a)))] : [] };
     }
   }
