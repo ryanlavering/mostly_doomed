@@ -1,7 +1,7 @@
 // Characters tab of the bag panel (spike stage 3, docs/design/characters-spike.md, mock-ups 1 to 3): the store ops, the card list, the Sheet view and the edit form.
 // Everything draws into one container; the bag, save and DOM helpers come in through mountCharacters so this file knows nothing about the rest of the app.
 import { ABILITIES, ABILITY_NAMES, HIT_DICE, LIMITS, SHEETS, ALIGNMENT_NAMES, ALIGNMENT_LINES, ALIGNMENTS, normalizeCharacter, newCharacter, scoreOf, modOf, profOf, levelOf, levelUpReady, passivePerception, initiativeBonus,
-  skillLevel, saveProficient, sheetRolls, signed, hpGuide, changeHp, levelUp, applyAsi, libraryAdd, librarySearch, useItem, xpForNext, classRules, proficiencyReport } from './characters.js';
+  skillLevel, saveProficient, sheetRolls, signed, hpGuide, changeHp, levelUp, applyAsi, libraryAdd, librarySearch, useItem, traitsForSpecies, xpForNext, classRules, proficiencyReport } from './characters.js';
 import { TRAITS } from './traits.js';
 import { LEANINGS, STANDARD_ARRAY, POINT_BUY, pointBuyCost, diceRule, rollScore, arrayByLeaning, randomName, randomOption, pickAlignment, quickCharacter } from './creator.js';
 import { genBackstory, renderBackstory } from './backstory.js';
@@ -170,7 +170,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
       if (typeof c.ac === 'number') r.append(pill('AC', c.ac, 'wide2'));
       const nx = xpForNext(c), xp = pill('XP', `${c.xp || 0}${nx ? ' / ' + nx : ''}`, levelUpReady(c) ? 'on wide2' : 'wide2'); xp.id = 'chxppill'; xp.tabIndex = 0; xp.setAttribute('role', 'button'); xp.title = 'Tap to add XP or level up'; xp.onclick = () => open('xp'); r.append(xp);
       wrap.append(r, panel);
-      { const latest = [...(c.log || [])].reverse().find(x => x.type === 'hp');   // PD-142.14.4.1.3: the last HP change can be undone right where it was made
+      { const latest = (c.log || []).length && c.log[c.log.length - 1].type === 'hp' ? c.log[c.log.length - 1] : null;   // only while it is the newest thing in the log (a level-up makes it stale)   // PD-142.14.4.1.3: the last HP change can be undone right where it was made
         if (latest && !latest.undone && Number.isInteger(latest.data && latest.data.from)) { const u = el('div', 'ch-undo'); u.id = 'chhpundo'; u.append(el('span', '', latest.text), btn('Undo', '', () => { ops.undo(c.id, latest.id); fresh(); })); wrap.append(u); } } }
     const sub = view.sub || 'sheet', tabs = el('div', 'ch-subtabs'); tabs.setAttribute('role', 'tablist');
     for (const [k, t] of [['sheet', 'Sheet'], ['items', `Items${(c.items || []).length ? ' ' + c.items.length : ''}`], ['notes', 'Notes'], ['log', 'Log']]) { const b = el('button', 'ch-subtab' + (sub === k ? ' on' : ''), t); b.type = 'button'; b.dataset.sub = k; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', sub === k); b.onclick = () => { view.sub = k; view.editItem = null; render(); }; tabs.append(b); }
@@ -190,7 +190,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     for (const r of sheetRolls(c)) {
       const row = el('div', 'ch-row go'); row.dataset.key = r.key; row.tabIndex = 0; row.setAttribute('role', 'button'); row.title = 'Set the dice out on the mat';
       const zap = el('button', 'ch-zap', '⚡'); zap.type = 'button'; zap.title = 'Quick roll'; zap.setAttribute('aria-label', 'Quick roll ' + r.label);
-      zap.onclick = e => { e.stopPropagation(); rollRow(c.id, r.key, 'quick'); };
+      zap.onclick = e => { e.stopPropagation(); if (rollRow(c.id, r.key, 'quick') && view.mode === 'sheet') render(); };   // the last-roll chip follows a quick roll
       row.onclick = () => rollRow(c.id, r.key, 'mat'); row.onkeydown = e => { if (e.target === row && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); rollRow(c.id, r.key, 'mat'); } };
       row.append(el('span', 'ch-tag ' + r.kind, r.kind), el('div', 'ch-grow', r.label), el('span', 'ch-bonus', signed(r.bonus)), zap); wrap.append(row); }
     root.replaceChildren(bar(c.name, () => go('list'), btn('Edit', '', () => go('edit', c.id))), wrap);
@@ -322,7 +322,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
       if (cr.method === 'roll') {
         const rl = rules(a); row.append(el('span', 'ch-rule', rl.text), el('span', 'ch-sval', val(a) ?? '–'));
         if (cr.scores[a] && cr.scores[a].dice) row.title = cr.scores[a].dice.join(' ');
-        const mat = btn('To the mat', '', () => rollNotation(c.id, rl.notation, `${ABILITY_NAMES[a]} score`, v => { cr.scores[a] = { total: v, rule: rl.notation }; go('create', c.id); })); mat.dataset.act = 'mat';
+        const mat = btn(cr.scores[a] ? 'Throw again' : 'To the mat', '', () => rollNotation(c.id, rl.notation, `${ABILITY_NAMES[a]} score`, v => { cr.scores[a] = { total: v, rule: rl.notation }; go('create', c.id); })); mat.dataset.act = 'mat';
         const q = btn('⚡', '', () => { const r = rollScore(rng, rl); setScore(a, { ...r, rule: rl.notation }); }); q.dataset.act = 'quick'; q.setAttribute('aria-label', 'Quick roll ' + a); q.title = 'Quick roll';
         const sw = btn('⇄', '', () => swap(i)); sw.disabled = i === AB.length - 1; sw.title = 'Swap with the next ability'; sw.setAttribute('aria-label', 'Swap with the next ability'); row.append(mat, q, sw);
       } else if (cr.method === 'array') {
@@ -350,6 +350,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
       if (cr.method !== 'type' && AB.some(a => val(a) === null)) { err.textContent = `Give ${AB.filter(a => val(a) === null).map(a => ABILITY_NAMES[a]).join(', ')} a value, or choose "Type them later".`; return; }
       const scores = Object.fromEntries(AB.map(a => [a, cr.method === 'type' ? 10 : val(a)])), q = quickCharacter(rng, { system: sys, leaning: cr.leaning, name: cr.name.trim() || undefined, scores, alignment: cr.auto, skills: cr.auto, species: cr.species.trim(), background: cr.background.trim(), class: cr.cls.trim() || undefined });
       const patch = { ...q.patch, name: q.patch.name }; if (!cr.cls.trim()) { patch.class = q.patch.class; }
+      { const t = new Set(patch.traits || []); for (const k of traitsForSpecies(patch.species)) t.add(k); if (t.size) patch.traits = [...t]; }   // a Halfling gets Halfling Lucky
       const r = ops.edit(c.id, patch); if (!r.ok) { err.textContent = r.errors.join('; '); return; }
       ops.note(c.id, `Created: ${[patch.species, patch.class].filter(Boolean).join(' ')} (${lean.label}). ` + AB.map(a => `${abbr(a)} ${scores[a]}${cr.scores[a] && cr.scores[a].rule ? ' (' + cr.scores[a].rule + ')' : ''}`).join(', ')); go('sheet', c.id);
     }); finish.id = 'chcrfinish';
@@ -416,6 +417,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
         hitDie: hd.value ? +hd.value : undefined, hp: hp.value === '' ? undefined : { max: +hp.value, cur: Math.min(c.hp && c.hp.cur !== undefined ? c.hp.cur : +hp.value, +hp.value) },
         stats: Object.fromEntries(ABILITIES.map(a => [a, +bonus[a].value ? { base: +base[a].value, bonus: +bonus[a].value } : { base: +base[a].value }])),
         proficient: { skills, saves: [...saves] }, traits: [...traits], freeform: ruleBox.checked ? undefined : true };
+      if (ruleBox.checked && patch.species !== c.species) for (const k of traitsForSpecies(patch.species)) if (!patch.traits.includes(k)) patch.traits.push(k);   // changing species to Halfling adds Halfling Lucky (it can be switched off again)
       const r = ops.edit(c.id, patch);
       if (!r.ok) { errs.replaceChildren(...r.errors.map(e => el('div', '', e))); return; }
       go('sheet', c.id);

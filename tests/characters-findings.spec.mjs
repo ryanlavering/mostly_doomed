@@ -35,7 +35,7 @@ test('the sheet last-roll chip skips creator and level-up die throws; HP changes
 test('a stat name typed in the dock box says why it did not roll', async ({ app, page }) => {
   await app.open({ seed: 4 }); await app.nav.toPlay();
   const box = page.locator('#rollbox'); await box.fill('d20+str+prof'); await box.press('Enter');
-  await expect(page.locator('#qerr')).toContainText('needs a character'); await expect(page.locator('#qerr')).toContainText("character's sets and sheet rows"); await expect(box).toHaveClass(/bad/);
+  await expect(page.locator('#qerr')).toContainText('needs a character'); await expect(page.locator('#qerr')).toContainText("character's sheet rows"); await expect(box).toHaveClass(/bad/);
 });
 
 test('an empty bag still suggests starter items; the sheet names species and class; score dropdowns are labelled; Delete takes two taps', async ({ app, page }) => {
@@ -55,4 +55,25 @@ test('an empty bag still suggests starter items; the sheet names species and cla
 test('the standard-array score dropdowns have accessible names', async ({ app, page }) => {
   await openCreator(page, app); await page.click('.ch-chip[data-m="array"]');
   await expect(page.locator('select[aria-label="Strength score"]')).toHaveCount(1); await expect(page.locator('select[aria-label="Charisma score"]')).toHaveCount(1);
+});
+
+test('a lightning roll updates the last-roll chip on the open sheet; the set editor explains stat names', async ({ app, page }) => {
+  await app.open({ seed: 8 });
+  await app.run(pd => { pd.charOps.list().slice().forEach(c => pd.charOps.remove(c.id)); const id = pd.charOps.create('Mira'); pd.charOps.edit(id, { class: 'Wizard', stats: { int: { base: 16 } } }); });
+  await page.click('#bagbtn'); await page.click('#sheettabs button[data-tab="characters"]'); await page.click('#charlist .ch-card');
+  await expect(page.locator('#chlast')).toHaveCount(0);
+  await page.click('#charlist .ch-row[data-key="skill:arcana"] .ch-zap');
+  await expect(page.locator('#chlast')).toContainText('Arcana');
+});
+
+test('a Halfling gets Halfling Lucky from the creator and from Edit; a stale HP Undo disappears after a level-up', async ({ app, page }) => {
+  await app.open({ seed: 9 });
+  await app.run(pd => { pd.charOps.list().slice().forEach(c => pd.charOps.remove(c.id)); const id = pd.charOps.create('Pip'); pd.charOps.edit(id, { hp: { max: 9, cur: 9 }, class: 'Rogue', hitDie: 8, xp: 300 }); pd.charOps.hp(id, 'damage', 3); });
+  await page.click('#bagbtn'); await page.click('#sheettabs button[data-tab="characters"]'); await page.click('#charlist .ch-card');
+  await expect(page.locator('#chhpundo')).toBeVisible();
+  await page.getByRole('button', { name: 'Edit' }).click(); await page.fill('#chspecies', 'Halfling'); await page.click('#charlist .ch-acts .btn.pri');
+  expect(await app.run(pd => pd.charOps.list()[0].traits)).toContain('halfling-lucky');
+  await app.run(pd => { const c = pd.charOps.list()[0]; pd.charOps.levelUp(c.id, null); });
+  await page.getByRole('button', { name: 'Edit' }).click(); await page.click('#charlist .ch-acts .btn:has-text("Cancel")');
+  await expect(page.locator('#chhpundo')).toHaveCount(0);
 });

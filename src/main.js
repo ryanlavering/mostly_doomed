@@ -757,7 +757,7 @@ function counts(){ const p=parseNotation(curNotation()), c={}; STEP_TYPES.forEac
 function setCounts(c,mod){ const play=playRoom(); if(!play) checkpoint(); const p=parseNotation(curNotation()), others=p.error?[]:p.terms.filter(t=>t.faces||!sameDesign(t.design,stepDesign));
   const oldKeep=t=>{ const o=p.error?null:p.terms.find(x=>x.sides===t&&!x.faces&&sameDesign(x.design,stepDesign)&&(x.keep||x.reroll)); return o?{...(o.reroll?{reroll:o.reroll}:{}),...(o.keep&&o.keep.n<c[t]?{keep:o.keep}:{})}:{}; };   // the + / − buttons keep an existing keep-highest/lowest while it still makes sense
   const mine=STEP_TYPES.filter(t=>c[t]>0).map(t=>stepDesign?{count:c[t],sides:t,design:stepDesign,...oldKeep(t)}:{count:c[t],sides:t,...oldKeep(t)}), terms=stepDesign?[...others,...mine]:[...mine,...others]; if(!terms.length) return;
-  const n=fmtNotation(terms,mod,p.error?1:p.group); if(parseNotation(n).error){ $('noterr').textContent=parseNotation(n).error; return; }
+  const n=fmtNotation(terms,mod,p.error?1:p.group); if(parseNotation(n).error){ $('noterr').textContent=statHint(parseNotation(n).error); return; }
   if(play){ $('rollbox').value=n; $('rollbox').classList.remove('bad'); formulaSync(); return; }   // Play: edit the formula only; Roll throws it
   state.notation=n; state.shape='custom'; rebuildKeepMode(); }
 STEP_TYPES.forEach(t=>{ const d=document.createElement('div'); d.className='step';
@@ -766,12 +766,12 @@ STEP_TYPES.forEach(t=>{ const d=document.createElement('div'); d.className='step
   $('steppers').append(d); });
 $('stepdesign').onchange=e=>{ stepDesign=e.target.value||null; syncUI(); };
 $('modm').onclick=()=>{ const {c,mod}=counts(); setCounts(c,mod-1); }; $('modp').onclick=()=>{ const {c,mod}=counts(); setCounts(c,mod+1); };
-const applyNotation=()=>{ const play=playRoom(); if(!play) checkpoint(); const p=parseNotation($('notation').value,true); if(p.error){ $('noterr').textContent=p.error; return; }
+const applyNotation=()=>{ const play=playRoom(); if(!play) checkpoint(); const p=parseNotation($('notation').value,true); if(p.error){ $('noterr').textContent=statHint(p.error); return; }
   if(play){ $('rollbox').value=fmtNotation(p.terms,p.mod,p.group); $('rollbox').classList.remove('bad'); $('noterr').textContent=p.note||''; formulaSync(); return; }
   state.notation=fmtNotation(p.terms,p.mod,p.group); state.shape='custom'; rebuildKeepMode(); };
 const advDis=(mode,add)=>{ const one={count:2,sides:20,keep:{mode,n:1}};   /* PD-142.38.32: like the die chips: a click REPLACES the formula with d20adv / d20dis (2d20 keep highest / lowest); double-click or long press ADDS that term to the formula */
   let terms=[one], mod=0, group=1;
-  if(add){ const p=parseNotation($('notation').value,true); if(p.error){ $('noterr').textContent=p.error; return; } terms=[...p.terms,one]; mod=p.mod; group=p.group; }
+  if(add){ const p=parseNotation($('notation').value,true); if(p.error){ $('noterr').textContent=statHint(p.error); return; } terms=[...p.terms,one]; mod=p.mod; group=p.group; }
   $('notation').value=fmtNotation(terms,mod,group); applyNotation(); };
 for(const [id,mode] of [['notadv','h'],['notdis','l']]){ const b=$(id); let prev='', last=0, lp=0, fired=false;
   b.onclick=()=>{ if(fired){ fired=false; return; } const now=Date.now(); if(now-last>450) prev=$('notation').value; last=now; advDis(mode,false); };
@@ -1358,7 +1358,8 @@ function histPress(inp){ let t=0, x=0, y=0, fired=false;
   inp.addEventListener('pointermove',e=>{ if(t&&Math.hypot(e.clientX-x,e.clientY-y)>10){ clearTimeout(t); t=0; } });
   for(const n of ['pointerup','pointercancel']) inp.addEventListener(n,()=>{ clearTimeout(t); t=0; });
   inp.addEventListener('contextmenu',e=>{ if(fired||t){ e.preventDefault(); } }); }
-function dockFail(inp,err){ if(err&&/needs a character/.test(err)) err+='. Stat names work in a character\'s sets and sheet rows; use a number here.';   /* PD-142.14.4.1.4: say why the box went red */
+const statHint=e=>/needs a character/.test(e)?e+". Stat names work in a character's sheet rows; in sets and the roll box use a number.":e;   /* PD-142.14.4.1.4 */
+function dockFail(inp,err){ if(err) err=statHint(err);   /* PD-142.14.4.1.4: say why the box went red */
   inp.classList.toggle('bad',!!err); inp.title=err||DOCK_TIP; const q=$('qerr'); if(!q) return; q.textContent=err||''; q.hidden=!err; if(err){ q.style.bottom=Math.max(8,$('stage').clientHeight-$('qbar').offsetTop+6)+'px'; clearTimeout(dockFail.t); dockFail.t=setTimeout(()=>{ q.hidden=true; },6000); } }
 function syncDock(){ const inp=$('rollbox'); if(!inp) return; const hb=$('qbar')&&$('qbar').querySelector('.rbhist'); if(hb) hb.hidden=!rollHist.entries().length; const st=rollSetId&&bag&&setOps.find(rollSetId); inp.placeholder=(state.shape==='custom'?state.notation:SHAPES[state.shape].label)+(st?' · '+st.name:''); }   // the placeholder says what is loaded
 const dockTerms=(inp,base)=>{ const v=inp.value.trim()||base||'', p=v?parseNotation(v,true):{terms:[],mod:0,group:1}; if(p.error){ inp.classList.add('bad'); inp.title=p.error; return null; } inp.classList.remove('bad'); inp.title=DOCK_TIP; return p; };

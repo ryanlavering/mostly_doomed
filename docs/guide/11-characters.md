@@ -22,7 +22,7 @@ Open the **Bag** and choose the **Characters** tab (next to Designs and Sets).
 - **Tap a row** (a skill, save or ability) to put its dice on the mat, so you throw them. The **lightning** button on the row rolls it at once and shows the result without leaving the sheet. After a mat roll a **Back to NAME** chip returns to the sheet.
 - **Traits** change rolls: Halfling Lucky rerolls a natural 1, Alert adds to initiative, Feral Instinct gives advantage on initiative, Jack of All Trades adds half your proficiency to untrained skills. A trait shows a tick when it is on (toggle them in Edit), and a roll shows a note saying what it did.
 - **Initiative:** rolling Initiative from the sheet adds the character to the initiative tracker. On a phone the tracker is in the table pane (the cube button, **Show pane**, then the **Log** tab).
-- Sheet rows and your own sets can use stat names, for example `d20+dex+prof` or `d20+str+level`. The dock roll box outside a character cannot: it needs plain numbers.
+- Sheet rows use stat names (`d20+dex+prof`, `d20+str+level`) behind the scenes. Sets and the dock roll box take plain numbers: a set such as `d20+5` is fine, `d20+int+prof` is not yet (it says so when you try).
 
 ## Items, notes and log
 
