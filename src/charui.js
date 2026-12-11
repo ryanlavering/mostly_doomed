@@ -1,7 +1,7 @@
 // Characters tab of the bag panel (spike stage 3, docs/design/characters-spike.md, mock-ups 1 to 3): the store ops, the card list, the Sheet view and the edit form.
 // Everything draws into one container; the bag, save and DOM helpers come in through mountCharacters so this file knows nothing about the rest of the app.
 import { ABILITIES, ABILITY_NAMES, HIT_DICE, LIMITS, SHEETS, ALIGNMENT_NAMES, ALIGNMENT_LINES, normalizeCharacter, newCharacter, scoreOf, modOf, profOf, levelOf, levelUpReady, passivePerception, initiativeBonus,
-  skillLevel, saveProficient, sheetRolls, signed, hpGuide, changeHp, levelUp, xpForNext, CLASS_RULES, classRules, proficiencyReport, BACKGROUND_EXTRA, SAVE_EXTRA } from './characters.js';
+  skillLevel, saveProficient, sheetRolls, signed, hpGuide, changeHp, levelUp, xpForNext, classRules, proficiencyReport } from './characters.js';
 import { TRAITS } from './traits.js';
 
 /* The store: every change to a character goes through here so it is validated, logged when it should be, and saved. */
@@ -138,7 +138,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     const text = (v, max) => { const i = el('input'); i.type = 'text'; i.maxLength = max; i.value = v || ''; return i; };
     const name = field('Name', text(c.name, LIMITS.name)); name.id = 'chname';
     // Class: pick from the standard 5e list or write your own (a datalist); one class only for now (owner 2026-12-11)
-    const CLASS_DIE = Object.fromEntries(Object.entries(CLASS_RULES).map(([k, r]) => [k, r.die]));
+    const sys = SHEETS[c.system || '5e'] || SHEETS['5e'], CLASS_DIE = Object.fromEntries(Object.entries(sys.classes || {}).map(([k, r]) => [k, r.die]));   // a system supplies its own classes, species and backgrounds
     const cls = field('Class', text(c.class, 40)); cls.id = 'chclass';
     // a styled list in the page's own look (a native datalist popup cannot be styled): the arrow opens it, a pick fills the field, typing still works
     // a styled list in the page's own look (a native datalist popup cannot be styled): the arrow opens it, a pick fills the field, typing still works
@@ -147,17 +147,15 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
       for (const k of options) { const o = el('button', 'ch-opt', k); o.type = 'button'; o.onclick = () => { input.value = k; pop.hidden = true; input.dispatchEvent(new Event('change')); }; pop.append(o); }
       arrow.onclick = () => { pop.hidden = !pop.hidden; }; input.addEventListener('focus', () => { pop.hidden = true; }); };
     // "Species" is the 2024 Player's Handbook's word for what earlier editions called race; write-in is always allowed
-    const SPECIES = ['Aasimar', 'Dragonborn', 'Dwarf', 'Elf', 'Gnome', 'Goliath', 'Halfling', 'Human', 'Orc', 'Tiefling', 'Half-Elf', 'Half-Orc'];
-    const BACKGROUNDS = ['Acolyte', 'Artisan', 'Charlatan', 'Criminal', 'Entertainer', 'Farmer', 'Folk Hero', 'Guard', 'Guide', 'Hermit', 'Merchant', 'Noble', 'Outlander', 'Sage', 'Sailor', 'Scribe', 'Soldier', 'Urchin', 'Wayfarer'];
-    const species = field('Species', text(c.species, 40)); species.id = 'chspecies'; combo(species, SPECIES, 'Standard species');
-    const background = field('Background', text(c.background, 40)); background.id = 'chbackground'; combo(background, BACKGROUNDS, 'Standard backgrounds');
+    const species = field('Species', text(c.species, 40)); species.id = 'chspecies'; combo(species, sys.species || [], 'Standard species');
+    const background = field('Background', text(c.background, 40)); background.id = 'chbackground'; combo(background, sys.backgrounds || [], 'Standard backgrounds');
     combo(cls, Object.keys(CLASS_DIE), 'Standard classes');
     const lvl = field('Level', num(levelOf(c), 1, 20)); lvl.id = 'chlevel';
     const ac = field('Armor class', num(c.ac, 0, 40)); ac.id = 'chac';
     const hp = field('Max HP', num(c.hp && c.hp.max, 1, 9999)); hp.id = 'chhp';
     const hpHint = el('div', 'ch-hint'); hpHint.id = 'chhphint'; f.append(hpHint);   // a typed max HP always wins; this only shows what 5e would give
     const showHint = () => { const g = hpGuide({ ...c, level: +lvl.value || 1, hitDie: hd.value ? +hd.value : undefined, stats: Object.fromEntries(ABILITIES.map(a => [a, { base: +(base[a] || { value: 10 }).value || 10, bonus: +((bonus[a] || { value: 0 }).value) || 0 }])) }); hpHint.textContent = g ? `5e would give ${g.total} (first level ${g.first}, then ${g.perLevel} a level on average). Your number is used as typed.` : 'Pick a hit die to see what 5e would give.'; };
-    const hd = el('select'); hd.id = 'chhd'; hd.append(new Option('none', '')); for (const d of HIT_DICE) hd.append(new Option('d' + d, d)); hd.value = c.hitDie || ''; field('Hit die', hd);
+    const hd = el('select'); hd.id = 'chhd'; hd.append(new Option('none', '')); for (const d of sys.hitDice || HIT_DICE) hd.append(new Option('d' + d, d)); hd.value = c.hitDie || ''; field('Hit die', hd);
     cls.addEventListener('change', () => { const d = CLASS_DIE[cls.value.trim()]; if (d) hd.value = String(d); });   // a standard class sets the hit die (owner 2026-12-11); a write-in class leaves it alone
     const grid = el('div', 'ch-statgrid'); const base = {}, bonus = {};
     for (const a of ABILITIES) { const v = c.stats && c.stats[a], b = typeof v === 'number' ? v : (v && v.base) || 10, x = v && typeof v === 'object' ? (v.bonus || 0) : 0;
@@ -171,18 +169,18 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     // Standard rules (owner 2026-12-11): for a standard class the saves come from the class and skills are limited (class picks plus background extras); the switch turns it all off for a free pick.
     const ruleRow = el('label', 'ch-field'); const ruleBox = el('input'); ruleBox.type = 'checkbox'; ruleBox.id = 'chrules'; ruleBox.checked = !c.freeform; ruleRow.append(el('span', '', 'Standard rules'), ruleBox);
     const ruleNote = el('div', 'ch-hint'); ruleNote.id = 'chrulenote'; f.append(ruleRow, ruleNote);
-    const rules = () => (ruleBox.checked ? classRules(cls.value) : null);
-    const refreshRules = () => { const r = rules(); ruleRow.hidden = !classRules(cls.value);
-      if (!r) { ruleNote.textContent = classRules(cls.value) ? 'Off: pick any skills and saves.' : 'Write-in class: pick any skills and saves.'; return; }
+    const rules = () => (ruleBox.checked ? classRules(cls.value, c.system) : null);
+    const refreshRules = () => { const r = rules(); ruleRow.hidden = !classRules(cls.value, c.system);
+      if (!r) { ruleNote.textContent = classRules(cls.value, c.system) ? 'Off: pick any skills and saves.' : 'Write-in class: pick any skills and saves.'; return; }
       const rep = proficiencyReport(r, skills, [...saves]);
-      ruleNote.textContent = `${cls.value.trim()}: ${rep.picked} of ${rep.limit} skills (${r.pick} from the class${r.skills ? ' list, shown bold' : ', any'}, ${BACKGROUND_EXTRA} from a background); saves ${r.saves.join(' and ')} come from the class, ${SAVE_EXTRA} more from a race or feat.`; };
+      ruleNote.textContent = `${cls.value.trim()}: ${rep.picked} of ${rep.limit} skills (${r.pick} from the class${r.skills ? ' list, shown bold' : ', any'}, ${r.extraSkills} from a background); saves ${r.saves.join(' and ')} come from the class, ${r.extraSaves} more from a race or feat.`; };
     const classSkill = k => { const r = rules(); return !!r && !!r.skills && r.skills.includes(k); };
-    const applyClass = () => { const r = rules(); if (r) { const keep = [...saves].filter(a => !r.saves.includes(a)).slice(0, SAVE_EXTRA); saves.clear(); r.saves.forEach(a => saves.add(a)); keep.forEach(a => saves.add(a)); } repaints.forEach(q => q()); refreshRules(); };
+    const applyClass = () => { const r = rules(); if (r) { const keep = [...saves].filter(a => !r.saves.includes(a)).slice(0, (r.extraSaves ?? 0)); saves.clear(); r.saves.forEach(a => saves.add(a)); keep.forEach(a => saves.add(a)); } repaints.forEach(q => q()); refreshRules(); };
     cls.addEventListener('change', applyClass); ruleBox.onchange = applyClass;
     chipRow('Proficient skills (tap again for expertise)', Object.keys(sh.skills).map(k => ({ k, label: k })), k => skills[k] || 0, k => { const n = ((skills[k] || 0) + 1) % 3, before = skills[k]; if (n) skills[k] = n; else delete skills[k]; const r = rules();
       if (r && n === 1 && proficiencyReport(r, skills, [...saves]).problems.some(p => /skills/.test(p))) { if (before) skills[k] = before; else delete skills[k]; ruleNote.textContent = `Not allowed: ${k} would break the ${cls.value.trim()} limits. Switch Standard rules off to pick freely.`; ruleNote.classList.add('warn'); setTimeout(() => ruleNote.classList.remove('warn'), 2500); return false; } },
       k => classSkill(k));
-    chipRow('Saving throws', ABILITIES.map(k => ({ k, label: k })), k => saves.has(k), k => { const r = rules(); if (r && r.saves.includes(k)) return; if (saves.has(k)) { saves.delete(k); return; } if (r && [...saves].filter(a => !r.saves.includes(a)).length >= SAVE_EXTRA) { ruleNote.textContent = `Only ${SAVE_EXTRA} save beyond the class pair; untick the extra one first.`; return; } saves.add(k); },
+    chipRow('Saving throws', ABILITIES.map(k => ({ k, label: k })), k => saves.has(k), k => { const r = rules(); if (r && r.saves.includes(k)) return; if (saves.has(k)) { saves.delete(k); return; } if (r && [...saves].filter(a => !r.saves.includes(a)).length >= r.extraSaves) { ruleNote.textContent = `Only ${r.extraSaves} save beyond the class pair; untick the extra one first.`; return; } saves.add(k); },
       k => { const r = rules(); return !!r && r.saves.includes(k); });
     chipRow('Traits', Object.entries(TRAITS).map(([k, t]) => ({ k, label: t.name })), k => traits.has(k), k => { traits.has(k) ? traits.delete(k) : traits.add(k); });
     refreshRules(); showHint();
@@ -204,9 +202,9 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
 
   function levelupScreen(c) {
     setTitle('Level up ' + c.name);
-    const w = el('div', 'ch-sheet'), d = c.hitDie, con = modOf(c, 'con'), next = levelOf(c) + 1, guide = hpGuide(c);
+    const w = el('div', 'ch-sheet'), d = c.hitDie, con = modOf(c, (SHEETS[c.system || '5e'] || SHEETS['5e']).hpAbility || 'con'), next = levelOf(c) + 1, guide = hpGuide(c);
     w.append(el('div', 'ch-lead', `Level ${levelOf(c)} → ${next}`));
-    if (!HIT_DICE.includes(d) || !c.hp) { w.append(el('div', 'ch-hint warn', 'Set a hit die and max HP in Edit first.')); root.replaceChildren(bar('Level up', () => go('sheet', c.id)), w); return; }
+    if (!((SHEETS[c.system || '5e'] || SHEETS['5e']).hitDice || HIT_DICE).includes(d) || !c.hp) { w.append(el('div', 'ch-hint warn', 'Set a hit die and max HP in Edit first.')); root.replaceChildren(bar('Level up', () => go('sheet', c.id)), w); return; }
     const avg = Math.floor(d / 2) + 1, gainOf = r => Math.max(1, r + con);
     w.append(el('div', 'ch-hint', `Hit die d${d}, Con ${signed(con)}. HP gained is the die plus Con, at least 1. The roll is final once applied.`));
     const res = el('div', 'ch-result'); res.id = 'chlvres';

@@ -40,17 +40,25 @@ export const CLASS_RULES = {
 };
 export const BACKGROUND_EXTRA = 2;
 export const SAVE_EXTRA = 1;
+/* Everything a rules system supplies lives on its SHEETS entry; the UI and the pure functions read it through sheetOf(ch), so another system (Pathfinder 2e, ...) is a new entry,
+   not a rewrite. Keys: abilities, skills (name -> ability), saves, xp table, maxLevel, asiLevels, hitDice, hpAbility (the ability added to HP per level), classes (CLASS_RULES shape),
+   species, backgrounds (suggestion lists, write-in always allowed), extraSkills / extraSaves (what a background or race may add outside the class rules). */
+Object.assign(SHEETS['5e'], {
+  hitDice: HIT_DICE, hpAbility: 'con', classes: CLASS_RULES, extraSkills: BACKGROUND_EXTRA, extraSaves: SAVE_EXTRA,
+  species: ['Aasimar', 'Dragonborn', 'Dwarf', 'Elf', 'Gnome', 'Goliath', 'Halfling', 'Human', 'Orc', 'Tiefling', 'Half-Elf', 'Half-Orc'],
+  backgrounds: ['Acolyte', 'Artisan', 'Charlatan', 'Criminal', 'Entertainer', 'Farmer', 'Folk Hero', 'Guard', 'Guide', 'Hermit', 'Merchant', 'Noble', 'Outlander', 'Sage', 'Sailor', 'Scribe', 'Soldier', 'Urchin', 'Wayfarer'],
+});
 /** The rules for a class name (any capitalisation), or null for a write-in class. */
-export const classRules = name => { const k = Object.keys(CLASS_RULES).find(n => n.toLowerCase() === String(name || '').trim().toLowerCase()); return k ? CLASS_RULES[k] : null; };
+export const classRules = (name, system = '5e') => { const sh = SHEETS[system] || SHEETS['5e'], tbl = sh.classes || {}, k = Object.keys(tbl).find(n => n.toLowerCase() === String(name || '').trim().toLowerCase()); return k ? { ...tbl[k], extraSkills: sh.extraSkills ?? 0, extraSaves: sh.extraSaves ?? 0 } : null; };
 /** Check proficiencies against a class's rules. skills: {name: 1|2}, saves: [ab]. Returns counts and the problems as plain sentences (empty = fine). */
 export function proficiencyReport(rules, skills, saves) {
   const picked = Object.keys(skills || {}).filter(k => skills[k]), inList = k => !rules.skills || rules.skills.includes(k);
-  const outside = picked.filter(k => !inList(k)).length, limit = rules.pick + BACKGROUND_EXTRA, problems = [];
-  if (outside > BACKGROUND_EXTRA) problems.push(`${outside} skills are outside the class list (up to ${BACKGROUND_EXTRA} can come from a background)`);
-  if (picked.length > limit) problems.push(`${picked.length} skills chosen, ${limit} allowed (${rules.pick} from the class, ${BACKGROUND_EXTRA} from a background)`);
+  const outside = picked.filter(k => !inList(k)).length, xs = rules.extraSkills ?? BACKGROUND_EXTRA, xv = rules.extraSaves ?? SAVE_EXTRA, limit = rules.pick + xs, problems = [];
+  if (outside > xs) problems.push(`${outside} skills are outside the class list (up to ${xs} can come from a background)`);
+  if (picked.length > limit) problems.push(`${picked.length} skills chosen, ${limit} allowed (${rules.pick} from the class, ${xs} from a background)`);
   const extraSaves = (saves || []).filter(a => !rules.saves.includes(a)).length, missing = rules.saves.filter(a => !(saves || []).includes(a));
   if (missing.length) problems.push(`the class saves ${missing.join(' and ')} should be on`);
-  if (extraSaves > SAVE_EXTRA) problems.push(`${extraSaves} extra saves (one can come from a race or feat)`);
+  if (extraSaves > xv) problems.push(`${extraSaves} extra saves (${xv} can come from a race or feat)`);
   return { picked: picked.length, outside, limit, extraSaves, problems };
 }
 const sheetOf = ch => SHEETS[(ch && ch.system) || '5e'] || SHEETS['5e'];
@@ -86,11 +94,12 @@ export const passivePerception = ch => 10 + skillBonus(ch, 'perception');
 export const initiativeBonus = ch => modOf(ch, 'dex');
 
 /* ---- stage 5: hit points and level-up (pure) ---- */
-const conMod = ch => modOf(ch, 'con');
+const conMod = ch => modOf(ch, sheetOf(ch).hpAbility || 'con');   // the ability a system adds to HP per level
+const hitDiceOf = ch => sheetOf(ch).hitDice || HIT_DICE;
 const avgDie = d => Math.floor(d / 2) + 1;   // the 5e fixed hit-die value: d8 gives 5
 /** What 5e would give for max HP: the first level takes the die maximum, every later level the average (or a roll), plus Con each level. null without a hit die. */
 export function hpGuide(ch) {
-  const d = ch && ch.hitDie; if (!HIT_DICE.includes(d)) return null;
+  const d = ch && ch.hitDie; if (!hitDiceOf(ch).includes(d)) return null;
   const lv = levelOf(ch), c = conMod(ch);
   return { first: d + c, perLevel: avgDie(d) + c, total: Math.max(1, d + c) + (lv - 1) * Math.max(1, avgDie(d) + c) };
 }
@@ -108,7 +117,7 @@ export function changeHp(ch, kind, n) {
  *  Gain is the die plus the Con modifier, never under 1. Ability score increases at 4/8/12/16/19 are flagged (asi:true) but not applied: the player chooses. The input is not changed. */
 export function levelUp(ch, roll) {
   if (!ch) return { error: 'no character' };
-  const d = ch.hitDie; if (!HIT_DICE.includes(d)) return { error: 'set a hit die first' };
+  const d = ch.hitDie; if (!hitDiceOf(ch).includes(d)) return { error: 'set a hit die first' };
   if (!ch.hp) return { error: 'set max HP first' };
   const lv = levelOf(ch), sh = sheetOf(ch); if (lv >= sh.maxLevel) return { error: `already level ${sh.maxLevel}` };
   const avg = roll === null || roll === undefined; if (!avg && !isInt(roll, 1, d)) return { error: `the roll must be 1 to ${d}` };
