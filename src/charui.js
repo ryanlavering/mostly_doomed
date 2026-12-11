@@ -123,12 +123,22 @@ const initials = c => (c.class ? c.class[0] : c.name[0] || '?').toUpperCase();
 const hue = id => { let h = 0; for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) % 360; return h; };
 
 /** Mount the tab into `root`. Returns {render, ops, view}. */
-export function mountCharacters({ root, getBag, save, el, slug, uniqueId, uniqueName, setTitle, rollRow = () => false, rollDie = () => false, rollNotation = () => false, packRef = null, rng = Math.random, confirmDelete = n => confirm(`Delete ${n}?`) }) {
+export function mountCharacters({ root, getBag, save, el, slug, uniqueId, uniqueName, setTitle, rollRow = () => false, rollDie = () => false, rollNotation = () => false, packRef = null, designThumb = () => null, selected = () => null, select = () => {}, rng = Math.random, confirmDelete = n => confirm(`Delete ${n}?`) }) {
   const ops = makeCharOps({ getBag, save, slug, uniqueId, uniqueName });
   const view = { mode: 'list', id: null };
   const go = (mode, id = null) => { if (id !== view.id) { view.sub = 'sheet'; view.editItem = null; view.panel = null; } if (mode !== 'sheet') view.panel = null; if (mode !== 'create') view.cr = null; view.mode = mode; view.id = id; render(); for (let n = root; n; n = n.parentElement) if (n.scrollTop) n.scrollTop = 0; };   // PD-142.14.4.1.8: a new screen opens at its top
   const btn = (txt, cls, fn) => { const b = el('button', 'btn ' + (cls || ''), txt); b.type = 'button'; b.onclick = fn; return b; };
   const pill = (label, value, extra) => { const p = el('span', 'ch-q' + (extra ? ' ' + extra : '')); if (label) p.append(el('b', '', label)); p.append(document.createTextNode(value)); return p; };
+
+  /* PD-142.14.24/.27: a character's dice design (chooser) and the one selected as the roller (Use) */
+  const useLabel = c => selected() === c.id ? 'In use ✓' : 'Use';
+  function useBtn(c, cls) { const b = btn(useLabel(c), (cls || '') + (selected() === c.id ? ' on' : ''), e => { select(selected() === c.id ? null : c.id); render(); }); b.classList.add('ch-use'); b.dataset.use = c.id; b.title = selected() === c.id ? 'Rolls are made as this character. Tap to stop.' : 'Roll as this character: their dice design goes on the mat and dock rolls are logged to them'; b.setAttribute('aria-pressed', selected() === c.id); return b; }
+  function designPicker(current, onPick) {
+    const row = el('div', 'ch-designs'); row.id = 'chdesigns'; let cur = current || '';
+    const paint = () => { row.replaceChildren(); const none = el('button', 'ch-dz' + (!cur ? ' on' : ''), 'Default'); none.type = 'button'; none.dataset.d = ''; none.setAttribute('aria-pressed', !cur); none.onclick = () => { cur = ''; onPick(''); paint(); }; row.append(none);
+      for (const d of getBag().designs) { const b = el('button', 'ch-dz' + (cur === d.id ? ' on' : '')); b.type = 'button'; b.dataset.d = d.id; b.title = d.name; b.setAttribute('aria-label', 'Dice design ' + d.name); b.setAttribute('aria-pressed', cur === d.id); const t = designThumb(d.id); if (t) b.append(t); b.append(el('small', '', d.name)); b.onclick = () => { cur = d.id; onPick(d.id); paint(); }; row.append(b); } };
+    paint(); return row;
+  }
 
   function quickPills(c) {
     const l1 = el('div', 'ch-qs'), l2 = el('div', 'ch-qs');
@@ -146,11 +156,11 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     top.append(btn('+ Add character', 'pri', () => { const id = ops.create('New character', sysSel.value || '5e'); go('create', id); })); if (sysKeys.length > 1) top.append(sysSel);
     const cards = cs.map(c => {
       const card = el('div', 'ch-card'); card.dataset.id = c.id; card.tabIndex = 0; card.setAttribute('role', 'button');
-      const d = el('div', 'ch-die', initials(c)); d.style.background = `radial-gradient(circle at 35% 30%, hsl(${hue(c.id)} 70% 75%), hsl(${hue(c.id)} 55% 40%) 70%)`;
+      let d = designThumb(c.design || null); if (d) d.classList.add('ch-dthumb'); else { d = el('div', 'ch-die', initials(c)); d.style.background = `radial-gradient(circle at 35% 30%, hsl(${hue(c.id)} 70% 75%), hsl(${hue(c.id)} 55% 40%) 70%)`; }
       const body = el('div', 'ch-body'), nm = el('div', 'ch-nm', c.name);
       nm.append(el('small', '', [c.species, c.class, `lvl ${levelOf(c)}`].filter(Boolean).join(' · ')));
       body.append(nm, ...quickPills(c));
-      card.append(d, body, el('span', 'ch-go', '›')); card.onclick = () => go('sheet', c.id);
+      { const u = useBtn(c, 'ch-usec'); u.onclick = e => { e.stopPropagation(); select(selected() === c.id ? null : c.id); render(); }; u.onkeydown = e => e.stopPropagation(); card.append(d, body, u, el('span', 'ch-go', '›')); } card.onclick = () => go('sheet', c.id);
       card.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go('sheet', c.id); } };
       return card;
     });
@@ -194,7 +204,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     const sub = view.sub || 'sheet', tabs = el('div', 'ch-subtabs'); tabs.setAttribute('role', 'tablist');
     for (const [k, t] of [['sheet', 'Sheet'], ['items', `Items${(c.items || []).length ? ' ' + c.items.length : ''}`], ['notes', 'Notes'], ['log', 'Character log']]) { const b = el('button', 'ch-subtab' + (sub === k ? ' on' : ''), t); b.type = 'button'; b.dataset.sub = k; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', sub === k); b.onclick = () => { view.sub = k; view.editItem = null; render(); }; tabs.append(b); }
     wrap.append(tabs);
-    if (sub !== 'sheet') { ({ items: itemsPanel, notes: notesPanel, log: logPanel })[sub](c, wrap); root.replaceChildren(bar(c.name, () => go('list'), btn('Edit', '', () => go('edit', c.id))), wrap); return; }
+    if (sub !== 'sheet') { ({ items: itemsPanel, notes: notesPanel, log: logPanel })[sub](c, wrap); root.replaceChildren(bar(c.name, () => go('list'), useBtn(c), btn('Edit', '', () => go('edit', c.id))), wrap); return; }
     const stats = el('div', 'ch-stats');
     for (const a of ABILITIES) { const t = el('div', 'ch-stat'); t.dataset.ab = a; const v = c.stats && c.stats[a], bonus = v && typeof v === 'object' ? (v.bonus || 0) : 0;
       t.append(el('small', '', a), el('b', '', scoreOf(c, a)), el('u', '', bonus ? `${v.base}${signed(bonus)}` : ' '), el('i', '', signed(modOf(c, a)))); stats.append(t); }
@@ -213,7 +223,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
       zap.onclick = e => { e.stopPropagation(); if (rollRow(c.id, r.key, 'quick') && view.mode === 'sheet') render(); };   // the last-roll chip follows a quick roll
       row.onclick = () => rollRow(c.id, r.key, 'mat'); row.onkeydown = e => { if (e.target === row && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); rollRow(c.id, r.key, 'mat'); } };
       row.append(el('span', 'ch-tag ' + r.kind, r.kind), el('div', 'ch-grow', r.label), el('span', 'ch-bonus', signed(r.bonus)), zap); wrap.append(row); }
-    root.replaceChildren(bar(c.name, () => go('list'), btn('Edit', '', () => go('edit', c.id))), wrap);
+    root.replaceChildren(bar(c.name, () => go('list'), useBtn(c), btn('Edit', '', () => go('edit', c.id))), wrap);
   }
 
 
@@ -317,7 +327,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
   function createScreen(c) {
     setTitle('New character');
     const sys = c.system || '5e', sh = SHEETS[sys] || SHEETS['5e'], AB = sh.abilities;
-    const cr = view.cr || (view.cr = { name: '', species: '', cls: '', background: '', leaning: 'balanced', method: 'roll', scores: {}, auto: true });
+    const cr = view.cr || (view.cr = { design: '', name: '', species: '', cls: '', background: '', leaning: 'balanced', method: 'roll', scores: {}, auto: true });
     const lean = LEANINGS[cr.leaning] || LEANINGS.balanced, again = () => go('create', c.id);
     const w = el('div', 'ch-sheet ch-create');
     const cancel = () => { ops.remove(c.id); go('list'); };
@@ -327,6 +337,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     const spL = line('Species', text('species', 40), () => { cr.species = randomOption(rng, 'species', sys); again(); }, 'chcrspecies'); combo(spL.input, sh.species || [], 'Standard species'); spL.dice();
     const clL = line('Class', text('cls', 40), () => { cr.cls = randomOption(rng, 'class', sys, lean); again(); }, 'chcrclass'); combo(clL.input, Object.keys(sh.classes || {}), 'Standard classes'); clL.dice();
     const bgL = line('Background', text('background', 40), () => { cr.background = randomOption(rng, 'background', sys); again(); }, 'chcrbg'); combo(bgL.input, sh.backgrounds || [], 'Standard backgrounds'); bgL.dice();
+    { const l = el('div', 'ch-lbl', 'Dice design'); w.append(l, designPicker(cr.design, d => { cr.design = d; })); }
     const ls = el('select'); ls.id = 'chcrlean'; for (const [k, v] of Object.entries(LEANINGS)) ls.append(new Option(v.label, k)); ls.value = cr.leaning; ls.onchange = () => { cr.leaning = ls.value; again(); };
     const lL = el('label', 'ch-field'); lL.append(el('span', '', 'Leaning'), ls); w.append(lL);
     const abbr = a => (ABILITY_NAMES[a] || a).slice(0, 3).toUpperCase(), rules = a => diceRule(lean, a);
@@ -374,11 +385,11 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
       const scores = Object.fromEntries(AB.map(a => [a, cr.method === 'type' ? 10 : val(a)])), q = quickCharacter(rng, { system: sys, leaning: cr.leaning, name: cr.name.trim() || undefined, scores, alignment: cr.auto, skills: cr.auto, species: cr.species.trim(), background: cr.background.trim(), class: cr.cls.trim() || undefined });
       const patch = { ...q.patch, name: q.patch.name }; if (!cr.cls.trim()) { patch.class = q.patch.class; }
       { const t = new Set(patch.traits || []); for (const k of traitsForSpecies(patch.species)) t.add(k); if (t.size) patch.traits = [...t]; }   // a Halfling gets Halfling Lucky
-      if (String(cr.ac ?? '').trim() !== '') patch.ac = +cr.ac; if (cr.freeform) patch.freeform = true;
+      if (String(cr.ac ?? '').trim() !== '') patch.ac = +cr.ac; if (cr.freeform) patch.freeform = true; if (cr.design) patch.design = cr.design;
       const r = ops.edit(c.id, patch); if (!r.ok) { err.textContent = r.errors.join('; '); return; }
       ops.note(c.id, `Created: ${[patch.species, patch.class].filter(Boolean).join(' ')} (${lean.label}). ` + AB.map(a => `${abbr(a)} ${scores[a]}${cr.scores[a] && cr.scores[a].rule ? ' (' + cr.scores[a].rule + ')' : ''}`).join(', ')); go('sheet', c.id);
     }); finish.id = 'chcrfinish';
-    const acts = el('div', 'ch-acts'); acts.append(btn('Cancel', '', cancel), everything, btn('Fill in by hand', '', () => { const p = {}; if (cr.name.trim()) p.name = cr.name.trim(); if (cr.species.trim()) p.species = cr.species.trim(); if (cr.cls.trim()) p.class = cr.cls.trim(); if (cr.background.trim()) p.background = cr.background.trim(); if (String(cr.ac ?? '').trim() !== '') p.ac = +cr.ac; if (Object.keys(p).length) ops.edit(c.id, p); go('edit', c.id); })   /* PD-142.14.12: what was typed in the creator carries into the Edit form */, finish); acts.querySelectorAll('.btn')[2].id = 'chcrhand';
+    const acts = el('div', 'ch-acts'); acts.append(btn('Cancel', '', cancel), everything, btn('Fill in by hand', '', () => { const p = {}; if (cr.name.trim()) p.name = cr.name.trim(); if (cr.species.trim()) p.species = cr.species.trim(); if (cr.cls.trim()) p.class = cr.cls.trim(); if (cr.background.trim()) p.background = cr.background.trim(); if (String(cr.ac ?? '').trim() !== '') p.ac = +cr.ac; if (cr.design) p.design = cr.design; if (Object.keys(p).length) ops.edit(c.id, p); go('edit', c.id); })   /* PD-142.14.12: what was typed in the creator carries into the Edit form */, finish); acts.querySelectorAll('.btn')[2].id = 'chcrhand';
     w.append(err, acts); root.replaceChildren(bar('New character', cancel), w);
   }
 
@@ -413,6 +424,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
       const cell = el('div', 'ch-sg'); cell.append(el('small', '', ABILITY_NAMES[a].slice(0, 3)));
       base[a] = num(b, 1, 40); base[a].id = 'chb-' + a; bonus[a] = num(x || '', -20, 20); bonus[a].id = 'chx-' + a; bonus[a].placeholder = '+0'; bonus[a].setAttribute('aria-label', a + ' bonus'); base[a].setAttribute('aria-label', a + ' base');
       cell.append(base[a], bonus[a]); grid.append(cell); }
+    let design = c.design || ''; f.append(el('div', 'ch-lbl', 'Dice design'), designPicker(design, d => { design = d; }));
     f.append(el('div', 'ch-lbl', 'Scores: base, then optional bonus'), grid);
     const skills = { ...((c.proficient && c.proficient.skills) || {}) }, saves = new Set((c.proficient && c.proficient.saves) || []), traits = new Set(c.traits || []);
     const repaints = []; const chipRow = (title, items, on, tap, cls2) => { f.append(el('div', 'ch-lbl', title)); const row = el('div', 'ch-chips'); for (const it of items) { const ch = el('button', 'ch-chip'); ch.type = 'button'; ch.dataset.k = it.k; const paint = () => { const s = on(it.k); ch.className = 'ch-chip' + (s ? ' trait' : '') + (cls2 && cls2(it.k) ? ' locked' : ''); ch.textContent = (title === 'Traits' && s ? '✓ ' : '') + it.label + (s >= 2 ? ' (' + ((sh.rankNames || [])[s] || 'expert') + ')' : ''); ch.setAttribute('aria-pressed', !!s); }; ch.onclick = () => { const refused = tap(it.k) === false; repaints.forEach(r => r()); if (!refused) refreshRules(); }; paint(); repaints.push(paint); row.append(ch); } f.append(row); };
@@ -440,7 +452,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
       const patch = { name: name.value.trim() || c.name, class: cls.value.trim() || undefined, species: species.value.trim() || undefined, background: background.value.trim() || undefined, level: +lvl.value || 1, xp: xpF.value === '' ? 0 : +xpF.value, ac: ac.value === '' ? undefined : +ac.value,
         hitDie: hd.value ? +hd.value : undefined, hp: hp.value === '' ? undefined : { max: +hp.value, cur: (c.hp && c.hp.cur !== undefined && c.hp.cur < c.hp.max) ? Math.min(c.hp.cur, +hp.value) : +hp.value },
         stats: Object.fromEntries(ABILITIES.map(a => [a, +bonus[a].value ? { base: +base[a].value, bonus: +bonus[a].value } : { base: +base[a].value }])),
-        proficient: { skills, saves: [...saves] }, traits: [...traits], freeform: ruleBox.checked ? undefined : true };
+        proficient: { skills, saves: [...saves] }, traits: [...traits], freeform: ruleBox.checked ? undefined : true, design: design || undefined };
       if (ruleBox.checked && patch.species !== c.species) for (const k of traitsForSpecies(patch.species)) if (!patch.traits.includes(k)) patch.traits.push(k);   // changing species to Halfling adds Halfling Lucky (it can be switched off again)
       const r = ops.edit(c.id, patch);
       if (!r.ok) { errs.replaceChildren(...r.errors.map(e => el('div', '', e))); return; }

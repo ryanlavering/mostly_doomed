@@ -425,3 +425,16 @@ body:has(#bagsheet:not([hidden])) #toast{position:fixed;top:auto;bottom:calc(14p
 #logpanel .lir input[aria-label="Initiative name"]{flex:1 1 8em;min-width:8em}
 /* PD-142.14.20: on a phone the pinned last-roll chip shrinks to one line (the detail lines stay on the desktop) so the sheet keeps its room */
 @media (max-width:760px){ .ch-last .ch-lasts,.ch-last .ch-lastd{display:none} .ch-last{padding:4px 10px;margin-bottom:6px} }
+/* PD-142.14.24/.27: bag header context slots (set on the mat, selected character), the character design chooser and the Use button */
+#bagrow{flex-wrap:wrap}
+#bagctx{display:flex;gap:6px;flex-basis:100%;align-items:center;flex-wrap:wrap}
+.bagslot{display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:3px 9px;border:1px solid var(--line);border-radius:999px;background:rgba(255,255,255,.06);color:var(--ink)}
+.bagslot.dim{opacity:.55} .bagslot button{display:inline-flex;align-items:center;gap:6px;background:none;border:0;color:inherit;font:inherit;padding:0;cursor:pointer}
+.bagslot .th{width:20px;height:20px;border-radius:50%;background-size:cover;background-position:center;flex:none}
+#bagcharx{padding:0 2px;opacity:.8}
+.ch-dthumb{width:44px;height:44px;border-radius:50%;background-size:cover;background-position:center;flex:none}
+.ch-designs{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 8px}
+.ch-dz{display:inline-flex;align-items:center;gap:6px;padding:4px 10px 4px 4px;border:1px solid var(--line,#555);border-radius:999px;background:rgba(255,255,255,.05);color:inherit;font:inherit;font-size:12px;cursor:pointer}
+.ch-dz.on{border-color:var(--accent);background:rgba(255,255,255,.12)}
+.ch-dz .th{width:28px;height:28px;border-radius:50%;background-size:cover;background-position:center}
+.ch-use{margin-left:auto;font-size:12px;padding:4px 10px} .ch-use.on{background:#2a7;color:#fff;border-color:#2a7}

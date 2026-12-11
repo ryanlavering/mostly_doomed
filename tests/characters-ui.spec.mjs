@@ -68,7 +68,7 @@ test('the edit form shows why a value is refused and keeps the character as it w
   await app.open();
   await app.run(pd => { const id = pd.charOps.create('Mira'); pd.charOps.edit(id, { level: 2 }); });
   await page.click('#bagbtn'); await page.click('#sheettabs button[data-tab="characters"]');
-  await page.click('#charlist .ch-card'); await page.click('#charlist .ch-bar .btn');           // card, then Edit
+  await page.click('#charlist .ch-card'); await page.click('#charlist .ch-bar .btn:not(.ch-use)');           // card, then Edit
   await page.fill('#chlevel', '30'); await page.click('#charlist .ch-acts .btn.pri');
   await expect(page.locator('#charlist .ch-errs')).toContainText('level');
   expect(await app.run(pd => pd.charOps.list()[0].level)).toBe(2);

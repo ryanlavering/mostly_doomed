@@ -1172,6 +1172,7 @@ $('dkeep').onclick=()=>bagOps.save(); $('dcopy').onclick=()=>bagOps.saveCopy(); 
 function renderBag(){
   if(!bag) return; renderQBar(); syncSuggest(); const e=activeEntry(), n=bag.designs.length, dk=bag.active.draft, draft=!!dk, gdr=dk==='game', mod=!draft&&isLiveModified(), dnm=gdr?bag.hold.draft.name:'Random draft', dpos=gdr?`draft for this game · bag of ${n}`:`unsaved · bag of ${n}`;   // PD-190: the game draft shows its own name and Save as design / Discard
   $('draftact').hidden=!(draft||mod); if(draft||mod){ $('draftth').style.backgroundImage=thumbStyle(liveJSON(),draft?'draft':bag.active.design); $('draftname').textContent=draft?dnm:(liveJSON().name||e.name); $('draftpos').textContent=draft?dpos:`Modified · ${bag.designs.indexOf(e)+1} of ${n} in ${bag.name}`; $('dkeep').textContent=gdr?'Save as design':draft?'Keep':'Save'; $('dcopy').hidden=draft; $('ddiscard').textContent=draft?'Discard':'Revert'; } $('bagname').textContent=draft?dnm:(liveJSON().name||e.name); $('bagpos').textContent=draft?dpos:`${bag.designs.indexOf(e)+1} of ${n} in ${bag.name}`;
+  { const st=bag.sets.find(x=>x.id===bag.active.set), sc=$('bagsetchip'); sc.textContent=st?st.name:'No set'; sc.classList.toggle('dim',!st); sc.title=st?'The set on the mat':'No set is on the mat'; const c=selChar(), th=$('bagcharth'); $('bagcharname').textContent=c?c.name:'No character'; $('bagchar').classList.toggle('dim',!c); $('bagcharx').hidden=!c; th.hidden=!c; if(c){ const e=entryOf(c.design)||bag.designs[0]; if(e) th.style.backgroundImage=thumbStyle(bag.pending[e.id]||e.design,e.id); } }   // the header names the design, the set on the mat and the character
   $('bagth').style.backgroundImage=thumbStyle(liveJSON(),draft?'draft':bag.active.design); $('modbadge').hidden=!(mod); $('bagact').hidden=!(mod||draft);
   { const dirty=bagDirty(); $('bagdirty').hidden=!dirty; $('sheetbag').hidden=!dirty; $('sheetsave').classList.toggle('dirty',dirty); $('bagbtn').classList.toggle('dirty',dirty); }
   const uses=draft?0:bag.sets.filter(st=>st.terms.some(t=>t.design===e.id)).length;
@@ -1254,7 +1255,11 @@ function renderSheet(){ for(const b of document.querySelectorAll('#sheettabs but
 const SHEETTAB_KEY='prettydice.sheettab';   // PD-213: the Bag reopens on the tab last used (per device; not part of the bag file)
 let sheetTab='designs'; try{ if(localStorage.getItem(SHEETTAB_KEY)==='sets') sheetTab='sets'; }catch{}
 const packRef=()=>({weapon:n=>{ const t=String(n||'').trim().toLowerCase(); for(const p of allPacks()) for(const w of p.weapons||[]) if(w.name.toLowerCase()===t) return w; return null; },spell:n=>{ const t=String(n||'').trim().toLowerCase(); for(const p of allPacks()) for(const w of p.spells||[]) if(w.name.toLowerCase()===t) return w; return null; }});
-const chars=mountCharacters({root:$('charlist'),packRef:packRef(),rng:()=>rng(),getBag:()=>bag,save,el,slug,uniqueId,uniqueName,setTitle:t=>setSheetTitle(t),rollRow:(cid,key,mode)=>sheetRoll(cid,key,mode),rollDie:(cid,sides,label,cb)=>matDie(cid,sides,label,cb),rollNotation:(cid,notation,label,cb)=>matRoll(cid,notation,label,cb)});   /* characters spike, stage 3 (src/charui.js) */
+const designThumb=id=>{ if(!bag) return null; const e=(id&&entryOf(id))||bag.designs[0]; if(!e) return null; const t=el('span','th'); t.style.backgroundImage=thumbStyle(bag.pending[e.id]||e.design,e.id); t.title=e.name; return t; };
+const selChar=()=>{ const id=bag&&bag.active&&bag.active.character; return id?(chars.ops.find(id)||null):null; };
+/* PD-142.14.27: a character is selected with its own Use action (looking at a card never selects); selecting puts their dice design on the mat and logs dock rolls to them */
+function selectChar(id){ if(!bag) return; if(id){ const c=chars.ops.find(id); if(!c) return; bag.active.character=id; if(c.design&&entryOf(c.design)&&bag.active.design!==c.design&&!gameRun()) activate(c.design); } else delete bag.active.character; save(); renderBag(); }
+const chars=mountCharacters({root:$('charlist'),packRef:packRef(),designThumb,selected:()=>bag&&bag.active&&bag.active.character||null,select:selectChar,rng:()=>rng(),getBag:()=>bag,save,el,slug,uniqueId,uniqueName,setTitle:t=>setSheetTitle(t),rollRow:(cid,key,mode)=>sheetRoll(cid,key,mode),rollDie:(cid,sides,label,cb)=>matDie(cid,sides,label,cb),rollNotation:(cid,notation,label,cb)=>matRoll(cid,notation,label,cb)});   /* characters spike, stage 3 (src/charui.js) */
 try{ if(localStorage.getItem(SHEETTAB_KEY)==='characters') sheetTab='characters'; }catch{}
 for(const b of document.querySelectorAll('#sheettabs button')) b.onclick=()=>{ sheetTab=b.dataset.tab; try{ localStorage.setItem(SHEETTAB_KEY,sheetTab); }catch{} closeMenu(); renderSheet(); };
 /* ---------- bag sets (PD-102.4): named rolls owned by the bag; the roll log (PD-68) ---------- */
@@ -1451,7 +1456,7 @@ function logRoll(total,detail,items,modText,story,noTotal){ if(!bag) return; con
   if(st) st.last={total:Number.isNaN(+total)?total:+total,at:Date.now()};
   const look=st&&st.table?lookupTable(st.table,total):null;
   const cx=rollCtx&&state.shape==='custom'&&state.notation===rollCtx.notation?rollCtx:null, reports=cx?traitReports(cx.notes,detail||''):[]; rollNotes=reports;   /* characters: a sheet roll carries its character, tags, the numbers used and what the traits did */
-  addLog({set:cx?cx.label:st?st.name:null,...(st?{setId:st.id}:{}),notation:state.shape==='custom'?state.notation.replace(/(~d\d+)(?![\w])/gi,'$1 (mapped)'):state.shape==='set7'?'Standard 7':state.shape+mappedTag(SHAPES,state.shape),total:noTotal?'':String(total),detail:detail||'',...(items?{items,modText}:{}),...(story?{story}:{}),...(look?{lookup:look}:{}),...(cx?{character:cx.character,tags:cx.tags,...(reports.length?{notes:reports}:{})}:{})});
+  addLog({set:cx?cx.label:st?st.name:null,...(st?{setId:st.id}:{}),notation:state.shape==='custom'?state.notation.replace(/(~d\d+)(?![\w])/gi,'$1 (mapped)'):state.shape==='set7'?'Standard 7':state.shape+mappedTag(SHAPES,state.shape),total:noTotal?'':String(total),detail:detail||'',...(items?{items,modText}:{}),...(story?{story}:{}),...(look?{lookup:look}:{}),...(cx?{character:cx.character,tags:cx.tags,...(reports.length?{notes:reports}:{})}:selChar()?{character:selChar().id}:{})});
   if(cx) chars.ops.event(cx.character,'roll',`${cx.label.split(' · ')[0]} ${total}${reports.length?' ('+reports.join('; ')+')':''}`,{at:bag.log.at(-1).ts,key:cx.key,detail:detail||''});
   if(cx) initFromRoll(cx.character,cx.key,total);
   if(cx&&!cx.onResult) backToSheet(cx.character);
@@ -1693,7 +1698,7 @@ function wireDrag(t,id){ let timer=null,sx=0,sy=0,on=false;   // document-level 
 $('tiles').addEventListener('touchmove',e=>{ if($('tiles').querySelector('.tile.drag')) e.preventDefault(); },{passive:false});
 function openSheet(){ closeMenu(); renderSheet(); $('bagsheet').hidden=false; scheduleThumb(); }   // PD-142.38.43: the Bag view is one overlay in both rooms and at every size
 function closeSheet(){ closeMenu(); $('bagsheet').hidden=true; }
-$('sheetclose').onclick=closeSheet; $('bagbtn').onclick=()=>{ openSheet(); };
+$('bagcharbtn').onclick=()=>{ sheetTab='characters'; openSheet(); }; $('bagcharx').onclick=()=>{ selectChar(null); }; $('sheetclose').onclick=closeSheet; $('bagbtn').onclick=()=>{ openSheet(); };
 addEventListener('keydown',e=>{ if(e.key==='Escape'&&!$('bagsheet').hidden){ if(!$('cardmenu').hidden) closeMenu(); else closeSheet(); } });
 $('bsave').onclick=()=>bagOps.save(); $('bcopy').onclick=()=>bagOps.saveCopy(); $('brevert').onclick=()=>bagOps.revert();
 let uiRaf=0; function scheduleBagUI(){ if(!bag||uiRaf) return; uiRaf=setTimeout(()=>{ uiRaf=0; renderBag(); },30); scheduleThumb(); }   // a timer, not rAF: rAF stops in a background tab
