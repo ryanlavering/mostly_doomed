@@ -88,6 +88,6 @@ test('the drawer label counts the remaining items', async ({ app, page }) => {
   await app.open({ query: 'new=1' }); await app.nav.toDesign();
   await app.nav.openDrawer();
   const un = (await page.evaluate(() => window.__nf.unseen())).length, here = await page.locator('.nfdot:not([hidden])').count();
-  expect(here).toBeLessThan(un);   // the 4.1 entries all live in Play, so none is on the Design screen
+  expect(here).toBeLessThanOrEqual(un);   // spike entries anchor on the Bag button, which also shows in Design
   await expect(page.locator('#nfall')).toHaveText(`What's new (${un})`);
 });

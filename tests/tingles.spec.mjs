@@ -3,6 +3,7 @@
 import { test, expect } from './helpers/app.mjs';
 const entries = p => p.evaluate(() => window.__nfEntries.map(f => f.id));
 const unseen = p => p.evaluate(() => window.__nf.unseen().map(k => k.split('@')[0]));
+const cardOf = (p, id) => p.evaluate(i => window.__nfEntries.find(f => f.id === i).card, id);   // the box header shows the card title, which is not the id for the spike entries
 const count = p => p.locator('.nfbox .nfcount');
 test('all current 4.1 entries appear, in list order, each with a card and room', async ({ app, page }) => {
   await app.open({ query: 'new=1' });
@@ -15,34 +16,34 @@ test('Next / Prev cycle and wrap, switching room when the anchor is elsewhere', 
   await app.open({ query: 'new=1' });
   await app.nav.toPlay();
   await expect(page.locator('.nfdot:not([hidden])').first()).toBeVisible();
-  await page.locator('.nfdot[data-feature=PD-156]:not([hidden])').click();
+  await page.locator('.nfdot[data-feature=CH-1]:not([hidden])').click();
   const ids = await unseen(page), n = ids.length;
   await expect(count(page)).toHaveText(`1 of ${n}`);
   const card = () => page.locator('.nfbox .nfh span').textContent();
-  await page.locator('.nfbox .nfnext').click(); await expect(count(page)).toHaveText(`2 of ${n}`); expect(await card()).toBe(ids[1]);
+  await page.locator('.nfbox .nfnext').click(); await expect(count(page)).toHaveText(`2 of ${n}`); expect(await card()).toBe(await cardOf(page, ids[1]));
   for (let i = 2; i < n; i++) await page.locator('.nfbox .nfnext').click();
   await expect(count(page)).toHaveText(`${n} of ${n}`);
   await page.locator('.nfbox .nfnext').click(); await expect(count(page)).toHaveText(`1 of ${n}`);   // wraps
-  await page.locator('.nfbox .nfprev').click(); await expect(count(page)).toHaveText(`${n} of ${n}`); expect(await card()).toBe(ids[n - 1]);
+  await page.locator('.nfbox .nfprev').click(); await expect(count(page)).toHaveText(`${n} of ${n}`); expect(await card()).toBe(await cardOf(page, ids[n - 1]));
 });
 test('Got it retires that entry and advances to the next one', async ({ app, page }) => {
   await app.open({ query: 'new=1' });
   await app.nav.toPlay();
-  await page.locator('.nfdot[data-feature=PD-156]:not([hidden])').click();
+  await page.locator('.nfdot[data-feature=CH-1]:not([hidden])').click();
   const before = await unseen(page), n = before.length;
   await page.locator('.nfbox .nfnext').click();   // on the second entry
   await expect(count(page)).toHaveText(`2 of ${n}`);
   await page.locator('.nfbox .nfgot').click();
   expect(await unseen(page)).toEqual(before.filter((_, i) => i !== 1));
   await expect(page.locator('.nfbox')).toBeVisible();
-  await expect(page.locator('.nfbox .nfh span')).toHaveText(before[2]);
+  await expect(page.locator('.nfbox .nfh span')).toHaveText(await cardOf(page, before[2]));
   await expect(count(page)).toHaveText(`2 of ${n - 1}`);
 });
 test('entries listed in window.__PD_RETIRED (set by the artifact build) are dropped', async ({ app, page }) => {
-  await page.addInitScript(() => { window.__PD_RETIRED = ['PD-158', 'PD-162']; });
+  await page.addInitScript(() => { window.__PD_RETIRED = ['CH-2', 'CH-3']; });
   await app.open({ query: 'new=1' });
   const ids = await entries(page);
-  expect(ids).not.toContain('PD-158'); expect(ids).not.toContain('PD-162'); expect(ids).toContain('PD-156');
+  expect(ids).not.toContain('CH-2'); expect(ids).not.toContain('CH-3'); expect(ids).toContain('CH-1');
   expect(await unseen(page)).toEqual(ids);
 });
 test('Next switches from the Design room to the Play room when the anchor is there', async ({ app, page }) => {
@@ -52,19 +53,19 @@ test('Next switches from the Design room to the Play room when the anchor is the
   await page.evaluate(() => window.__nf.render());
   // no 4.1 anchor is visible in Design on desktop; open the box via Seen-all-free path: play first, open, then go to Design and step
   await app.nav.toPlay();
-  await page.locator('.nfdot[data-feature=PD-156]:not([hidden])').click();
+  await page.locator('.nfdot[data-feature=CH-1]:not([hidden])').click();
   await page.locator('.nfbox .nfnext').click();
   await expect(page.locator('body.design')).toHaveCount(0);
   await expect(page.locator('.nfbox')).toBeVisible();
 });
-// v42-tingles: the 4.2 entries each get a visible, uncovered dot on their anchor (room/pane) at desktop and phone size, and the box stays on screen.
-const NEW42 = ['PD-202', 'PD-214', 'PD-213', 'PD-188', 'PD-198', 'PD-142.42.1', 'PD-212', 'PD-215'];
-test('the 4.2 entries exist with matching card ids', async ({ app, page }) => {
+// v42-tingles: the current entries each get a visible, uncovered dot on their anchor (room/pane) at desktop and phone size, and the box stays on screen.
+const NEW42 = ['CH-1', 'CH-2', 'CH-3', 'CH-4'];   // characters spike entries (the shipped 4.2 list was cleared for the spike review build)
+test('the current entries exist with matching card ids', async ({ app, page }) => {
   await app.open({ query: 'new=1' });
   const es = await page.evaluate(ids => ids.map(i => window.__nfEntries.find(f => f.id === i)), NEW42);
-  for (const f of es) { expect(f, 'entry').toBeTruthy(); expect(f.card).toBe(f.id); expect(f.rev).toBeGreaterThanOrEqual(1); expect(f.room).toBe('play'); expect(f.text).toContain('Check:'); }
+  for (const f of es) { expect(f, 'entry').toBeTruthy(); expect(f.rev).toBeGreaterThanOrEqual(1); expect(f.room).toBe('play'); expect(f.text).toContain('Check:'); }
 });
-for (const [w, h] of [[1280, 800], [390, 740]]) test(`each 4.2 entry shows a dot on its anchor and the box stays on screen (${w}x${h})`, async ({ app, page }) => {
+for (const [w, h] of [[1280, 800], [390, 740]]) test(`each current entry shows a dot on its anchor and the box stays on screen (${w}x${h})`, async ({ app, page }) => {
   test.setTimeout(120_000);
   await app.open({ query: 'new=1' }); await page.setViewportSize({ width: w, height: h });
   await app.nav.toPlay();
