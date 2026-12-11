@@ -160,3 +160,7 @@ The `SHEETS` entry now also carries: `rankNames` (proficiency ranks, index = ran
 
 ## Decisions taken by default (owner may overrule)
 Recorded as the work goes; each says the escape hatch where there is one.
+- **Stage 6, items.** Equipped is a stored switch with no effect on AC or rolls (escape hatch: `equipped` and `effect` are already in the model, so effects attach through `resolveRoll` later). Undo is offered for the latest use only, under the list (the entry flag `undone` is stored, so the Log subtab can offer older ones). The library remembers an item on every save, edits included. Type icons are placeholders (stage 9 pass). Reorder is up/down buttons, not drag.
+
+### Stage 6 status (2026-12-11): done
+`src/itemicons.js` (14 inline icons), `charOps.addItem/editItem/removeItem/moveItem/useItem/undoUse`, pure `libraryAdd/librarySearch/useItem`, Items subtab with the type picker and library search (`itemsPanel`, `itemForm` in charui.js). Spec: `tests/characters-items.spec.mjs` (5). Tingle CH-8.

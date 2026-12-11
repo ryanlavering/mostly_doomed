@@ -251,3 +251,14 @@ export function normalizeItemLibrary(raw) {
     out.push({ name: e.name.trim().slice(0, LIMITS.itemName), type: ITEM_TYPES.includes(e.type) ? e.type : 'generic', uses: cleanUses(e.uses), ...(typeof e.notes === 'string' && e.notes ? { notes: e.notes.slice(0, LIMITS.itemNotes) } : {}) }); if (out.length >= 300) break; }
   return out;
 }
+
+/** Remember an item in the bag-wide library: returns a new list, deduped by name (case blind), newest first, capped at 300. */
+export function libraryAdd(lib, item) {
+  if (!item || typeof item.name !== 'string' || !item.name.trim()) return lib || [];
+  const k = item.name.trim().toLowerCase(), e = { name: item.name.trim().slice(0, LIMITS.itemName), type: ITEM_TYPES.includes(item.type) ? item.type : 'generic', uses: cleanUses(item.uses), ...(item.notes ? { notes: String(item.notes).slice(0, LIMITS.itemNotes) } : {}) };
+  return [e, ...(lib || []).filter(x => x.name.trim().toLowerCase() !== k)].slice(0, 300);
+}
+/** Library entries whose name contains the text (case blind); at most `max`. An empty text matches nothing. */
+export function librarySearch(lib, text, max = 6) { const t = String(text || '').trim().toLowerCase(); return t ? (lib || []).filter(e => e.name.toLowerCase().includes(t)).slice(0, max) : []; }
+/** Use one charge of an item: {ok, item} or {error}. Durable items (uses null) are never used up. */
+export function useItem(item) { if (!item || item.uses === null || item.uses === undefined) return { error: 'this item is durable' }; if (item.uses <= 0) return { error: 'no uses left' }; return { ok: true, item: { ...item, uses: item.uses - 1 } }; }

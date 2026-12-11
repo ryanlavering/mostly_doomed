@@ -1,8 +1,9 @@
 // Characters tab of the bag panel (spike stage 3, docs/design/characters-spike.md, mock-ups 1 to 3): the store ops, the card list, the Sheet view and the edit form.
 // Everything draws into one container; the bag, save and DOM helpers come in through mountCharacters so this file knows nothing about the rest of the app.
 import { ABILITIES, ABILITY_NAMES, HIT_DICE, LIMITS, SHEETS, ALIGNMENT_NAMES, ALIGNMENT_LINES, normalizeCharacter, newCharacter, scoreOf, modOf, profOf, levelOf, levelUpReady, passivePerception, initiativeBonus,
-  skillLevel, saveProficient, sheetRolls, signed, hpGuide, changeHp, levelUp, applyAsi, xpForNext, classRules, proficiencyReport } from './characters.js';
+  skillLevel, saveProficient, sheetRolls, signed, hpGuide, changeHp, levelUp, applyAsi, libraryAdd, librarySearch, useItem, xpForNext, classRules, proficiencyReport } from './characters.js';
 import { TRAITS } from './traits.js';
+import { itemIcon, ITEM_ICONS, ITEM_LABELS } from './itemicons.js';
 
 /* The store: every change to a character goes through here so it is validated, logged when it should be, and saved. */
 export function makeCharOps({ getBag, save, slug, uniqueId, uniqueName }) {
@@ -49,6 +50,40 @@ export function makeCharOps({ getBag, save, slug, uniqueId, uniqueName }) {
       const e = this.edit(id, { level: r.level, hp: r.character.hp, ...(a ? { stats: a.character.stats } : {}) }); if (!e.ok) return e;
       this.event(id, 'level', `Level ${r.level}: +${r.gain} HP (${r.usedAverage ? 'average' : 'rolled ' + roll})${a ? ', ' + a.changes.join(' ') : r.asi ? ', ability score increase due' : ''}`, { level: r.level, gain: r.gain, roll: r.usedAverage ? null : roll }); return { ok: true, ...r };
     },
+    /** Items (stage 6). Every change goes through edit() so the whole character is validated; the bag-wide library remembers each saved item. */
+    addItem(id, item) {
+      const c = find(id); if (!c) return { ok: false, errors: ['No such character'] };
+      const it = { id: 'i' + Date.now().toString(36) + (seq++).toString(36), name: String(item.name || '').trim(), type: item.type || 'generic', uses: item.uses === undefined ? null : item.uses, equipped: !!item.equipped, ...(item.notes ? { notes: item.notes } : {}) };
+      if (!it.name) return { ok: false, errors: ['An item needs a name'] };
+      const r = this.edit(id, { items: [...(c.items || []), it] }); if (!r.ok) return r;
+      getBag().itemLibrary = libraryAdd(getBag().itemLibrary, it); this.event(id, 'item', `Added ${it.name}`, { kind: 'add', item: it.id }); return { ok: true, item: it };
+    },
+    editItem(id, itemId, patch) {
+      const c = find(id); if (!c) return { ok: false, errors: ['No such character'] }; const cur = (c.items || []).find(i => i.id === itemId); if (!cur) return { ok: false, errors: ['No such item'] };
+      const next = { ...cur, ...patch }; if (patch.notes === '' || patch.notes === undefined && 'notes' in patch) delete next.notes;
+      if (!String(next.name || '').trim()) return { ok: false, errors: ['An item needs a name'] };
+      const r = this.edit(id, { items: c.items.map(i => i.id === itemId ? next : i) }); if (r.ok) { getBag().itemLibrary = libraryAdd(getBag().itemLibrary, next); save(); } return r;
+    },
+    removeItem(id, itemId) {
+      const c = find(id); const cur = c && (c.items || []).find(i => i.id === itemId); if (!cur) return { ok: false, errors: ['No such item'] };
+      const r = this.edit(id, { items: c.items.filter(i => i.id !== itemId) }); if (r.ok) this.event(id, 'item', `Removed ${cur.name}`, { kind: 'remove', item: itemId }); return r;
+    },
+    moveItem(id, itemId, dir) {
+      const c = find(id); if (!c) return { ok: false, errors: ['No such character'] }; const items = [...(c.items || [])], i = items.findIndex(x => x.id === itemId), j = i + dir; if (i < 0 || j < 0 || j >= items.length) return { ok: false, errors: ['Cannot move there'] };
+      [items[i], items[j]] = [items[j], items[i]]; return this.edit(id, { items });
+    },
+    /** One use of a consumable; one `item` log line that undoUse can reverse. */
+    useItem(id, itemId) {
+      const c = find(id); const cur = c && (c.items || []).find(i => i.id === itemId); if (!cur) return { ok: false, errors: ['No such item'] };
+      const u = useItem(cur); if (u.error) return { ok: false, errors: [u.error] };
+      const r = this.edit(id, { items: c.items.map(i => i.id === itemId ? u.item : i) }); if (!r.ok) return r;
+      const e = this.event(id, 'item', `Used ${cur.name} (${cur.uses} → ${u.item.uses})`, { kind: 'use', item: itemId, before: cur.uses, after: u.item.uses }); return { ok: true, entry: e, item: u.item };
+    },
+    undoUse(id, entryId) {
+      const c = find(id); const e = c && (c.log || []).find(x => x.id === entryId); if (!e || !e.data || e.data.kind !== 'use' || e.undone) return { ok: false, errors: ['Nothing to undo'] };
+      const cur = (c.items || []).find(i => i.id === e.data.item); if (!cur) return { ok: false, errors: ['The item is gone'] };
+      const r = this.edit(id, { items: c.items.map(i => i.id === cur.id ? { ...i, uses: e.data.before } : i), log: c.log.map(x => x.id === entryId ? { ...x, undone: true } : x) }); return r;
+    },
     /** The one writer of character log lines. Newest last; the oldest fall off past the cap. */
     event(id, type, text, data) {
       const c = find(id); if (!c) return null;
@@ -65,7 +100,7 @@ const hue = id => { let h = 0; for (const ch of id) h = (h * 31 + ch.charCodeAt(
 export function mountCharacters({ root, getBag, save, el, slug, uniqueId, uniqueName, setTitle, rollRow = () => false, rollDie = () => false, confirmDelete = n => confirm(`Delete ${n}?`) }) {
   const ops = makeCharOps({ getBag, save, slug, uniqueId, uniqueName });
   const view = { mode: 'list', id: null };
-  const go = (mode, id = null) => { view.mode = mode; view.id = id; render(); };
+  const go = (mode, id = null) => { if (id !== view.id) { view.sub = 'sheet'; view.editItem = null; } view.mode = mode; view.id = id; render(); };
   const btn = (txt, cls, fn) => { const b = el('button', 'btn ' + (cls || ''), txt); b.type = 'button'; b.onclick = fn; return b; };
   const pill = (label, value, extra) => { const p = el('span', 'ch-q' + (extra ? ' ' + extra : '')); if (label) p.append(el('b', '', label)); p.append(document.createTextNode(value)); return p; };
 
@@ -121,6 +156,10 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
       if (typeof c.ac === 'number') r.append(pill('AC', c.ac, 'wide2'));
       const nx = xpForNext(c), xp = pill('XP', `${c.xp || 0}${nx ? ' / ' + nx : ''}`, levelUpReady(c) ? 'on wide2' : 'wide2'); xp.id = 'chxppill'; xp.tabIndex = 0; xp.setAttribute('role', 'button'); xp.title = 'Tap to add XP or level up'; xp.onclick = () => open('xp'); r.append(xp);
       wrap.append(r, panel); }
+    const sub = view.sub || 'sheet', tabs = el('div', 'ch-subtabs'); tabs.setAttribute('role', 'tablist');
+    for (const [k, t] of [['sheet', 'Sheet'], ['items', `Items${(c.items || []).length ? ' ' + c.items.length : ''}`]]) { const b = el('button', 'ch-subtab' + (sub === k ? ' on' : ''), t); b.type = 'button'; b.dataset.sub = k; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', sub === k); b.onclick = () => { view.sub = k; view.editItem = null; render(); }; tabs.append(b); }
+    wrap.append(tabs);
+    if (sub === 'items') { itemsPanel(c, wrap); root.replaceChildren(bar(c.name, () => go('list'), btn('Edit', '', () => go('edit', c.id))), wrap); return; }
     const stats = el('div', 'ch-stats');
     for (const a of ABILITIES) { const t = el('div', 'ch-stat'); t.dataset.ab = a; const v = c.stats && c.stats[a], bonus = v && typeof v === 'object' ? (v.bonus || 0) : 0;
       t.append(el('small', '', a), el('b', '', scoreOf(c, a)), el('u', '', bonus ? `${v.base}${signed(bonus)}` : ' '), el('i', '', signed(modOf(c, a)))); stats.append(t); }
@@ -138,6 +177,56 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
       row.onclick = () => rollRow(c.id, r.key, 'mat'); row.onkeydown = e => { if (e.target === row && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); rollRow(c.id, r.key, 'mat'); } };
       row.append(el('span', 'ch-tag ' + r.kind, r.kind), el('div', 'ch-grow', r.label), el('span', 'ch-bonus', signed(r.bonus)), zap); wrap.append(row); }
     root.replaceChildren(bar(c.name, () => go('list'), btn('Edit', '', () => go('edit', c.id))), wrap);
+  }
+
+
+  /* ---- stage 6: the Items subtab ---- */
+  function itemsPanel(c, wrap) {
+    const items = c.items || [], bagLib = () => getBag().itemLibrary || [];
+    const note = el('div', 'ch-hint'); note.id = 'chitemnote';
+    const lastUse = [...(c.log || [])].reverse().find(e => e.type === 'item' && e.data && e.data.kind === 'use');
+    const undoRow = () => { if (lastUse && !lastUse.undone) { const u = el('div', 'ch-undo'); u.id = 'chundo'; u.append(el('span', '', lastUse.text), btn('Undo', '', () => { ops.undoUse(c.id, lastUse.id); render(); })); wrap.append(u); } };
+    wrap.append(btn('+ Add item', 'pri', () => { view.editItem = 'new'; render(); })); wrap.lastChild.id = 'chitemadd';
+    if (view.editItem) { wrap.append(itemForm(c, view.editItem === 'new' ? null : items.find(i => i.id === view.editItem))); }
+    undoRow();
+    if (!items.length && !view.editItem) wrap.append(el('p', 'ch-empty', 'No items yet. Add what this character carries.'));
+    items.forEach((it, idx) => {
+      const row = el('div', 'ch-item' + (it.uses === 0 ? ' spent' : '') + (it.equipped ? ' eq' : '')); row.dataset.id = it.id;
+      const ic = el('span', 'ch-ico'); ic.append(itemIcon(it.type)); ic.title = ITEM_LABELS[it.type] || 'Other';
+      const main = el('div', 'ch-grow'); main.append(el('b', '', it.name), el('small', '', it.uses === null ? 'Durable' : `${it.uses} use${it.uses === 1 ? '' : 's'} left`)); if (it.notes) main.append(el('small', 'ch-inotes', it.notes.split('\n')[0].slice(0, 80)));
+      const eq = el('label', 'ch-eq'); const cb = el('input'); cb.type = 'checkbox'; cb.checked = it.equipped; cb.setAttribute('aria-label', 'Equipped'); cb.onchange = () => { ops.editItem(c.id, it.id, { equipped: cb.checked }); render(); }; eq.append(cb, el('span', '', 'Equipped'));
+      row.append(ic, main, eq);
+      if (it.uses !== null) { const use = btn(it.uses === 0 ? 'Empty' : 'Use', 'use', () => {}); use.disabled = it.uses === 0; use.className = 'btn use';
+        let armed = false, timer = null; const disarm = () => { armed = false; use.textContent = 'Use'; use.classList.remove('armed'); cancel.hidden = true; clearTimeout(timer); };
+        const cancel = btn('Cancel', '', disarm); cancel.hidden = true; cancel.className = 'btn cancel';
+        use.onclick = () => { if (!armed) { armed = true; use.textContent = 'Used ✓'; use.classList.add('armed'); cancel.hidden = false; timer = setTimeout(disarm, 6000); return; } const r = ops.useItem(c.id, it.id); if (r.ok) render(); else note.textContent = r.errors.join('; '); };
+        row.append(use, cancel); }
+      const mv = el('span', 'ch-mv'); const up = btn('▲', '', () => { ops.moveItem(c.id, it.id, -1); render(); }), dn = btn('▼', '', () => { ops.moveItem(c.id, it.id, 1); render(); }); up.disabled = idx === 0; dn.disabled = idx === items.length - 1; up.setAttribute('aria-label', 'Move up'); dn.setAttribute('aria-label', 'Move down'); mv.append(up, dn);
+      const ed = btn('Edit', '', () => { view.editItem = it.id; render(); }); ed.className = 'btn ied';
+      row.append(mv, ed); wrap.append(row);
+    });
+    wrap.append(note);
+  }
+  function itemForm(c, it) {
+    const f = el('div', 'ch-iform'); f.id = 'chiform'; const draft = it ? { ...it } : { name: '', type: 'generic', uses: null, equipped: false, notes: '' };
+    const name = el('input'); name.type = 'text'; name.id = 'chiname'; name.maxLength = LIMITS.itemName; name.value = draft.name; name.placeholder = 'Item name'; name.autocomplete = 'off'; name.onkeydown = e => e.stopPropagation();
+    const hits = el('div', 'ch-hits'); hits.id = 'chihits';
+    const typeRow = el('div', 'ch-types'), uses = el('input'), durable = el('input'), notes = el('textarea');
+    const paintTypes = () => { typeRow.replaceChildren(); for (const t of Object.keys(ITEM_ICONS)) { const b = el('button', 'ch-type' + (draft.type === t ? ' on' : '')); b.type = 'button'; b.dataset.t = t; b.title = ITEM_LABELS[t]; b.setAttribute('aria-pressed', draft.type === t); b.append(itemIcon(t, 22), el('small', '', ITEM_LABELS[t])); b.onclick = () => { draft.type = t; paintTypes(); }; typeRow.append(b); } };
+    const sync = () => { uses.disabled = durable.checked; if (durable.checked) uses.value = ''; };
+    uses.type = 'number'; uses.min = 0; uses.max = 9999; uses.id = 'chiuses'; uses.inputMode = 'numeric'; uses.value = draft.uses === null ? '' : draft.uses; uses.setAttribute('aria-label', 'Uses left');
+    durable.type = 'checkbox'; durable.id = 'chidurable'; durable.checked = draft.uses === null; durable.onchange = sync;
+    notes.id = 'chinotes'; notes.maxLength = LIMITS.itemNotes; notes.rows = 3; notes.value = draft.notes || ''; notes.placeholder = 'Notes'; notes.onkeydown = e => e.stopPropagation();
+    name.oninput = () => { hits.replaceChildren(); if (it) return; for (const e of librarySearch(getBag().itemLibrary, name.value)) { const h = el('button', 'ch-hit'); h.type = 'button'; h.append(itemIcon(e.type, 18), el('span', '', e.name), el('small', '', e.uses === null ? 'durable' : e.uses + ' uses')); h.onclick = () => { name.value = e.name; draft.type = e.type; uses.value = e.uses === null ? '' : e.uses; durable.checked = e.uses === null; notes.value = e.notes || ''; sync(); paintTypes(); hits.replaceChildren(); }; hits.append(h); } };
+    paintTypes(); sync();
+    const err = el('div', 'ch-errs'); err.setAttribute('role', 'alert');
+    const save = btn('Save item', 'pri', () => { const patch = { name: name.value.trim(), type: draft.type, uses: durable.checked || uses.value === '' ? null : +uses.value, notes: notes.value };
+      const r = it ? ops.editItem(c.id, it.id, patch) : ops.addItem(c.id, patch); if (r.ok) { view.editItem = null; render(); } else err.textContent = r.errors.join('; '); }); save.id = 'chisave';
+    const del = it ? btn('Remove', 'danger', () => { ops.removeItem(c.id, it.id); view.editItem = null; render(); }) : null; if (del) del.id = 'chidel';
+    const lab = (t, n) => { const l = el('label', 'ch-field'); l.append(el('span', '', t), n); return l; };
+    const durLab = el('label', 'ch-field'); durLab.append(el('span', '', 'Durable (no uses to count)'), durable);
+    const acts = el('div', 'ch-acts'); acts.append(btn('Cancel', '', () => { view.editItem = null; render(); }), ...(del ? [del] : []), save);
+    f.append(lab('Name', name), hits, el('div', 'ch-lbl', 'Type'), typeRow, lab('Uses left', uses), durLab, lab('Notes', notes), err, acts); return f;
   }
 
   function edit(c) {
