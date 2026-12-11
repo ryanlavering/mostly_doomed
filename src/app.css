@@ -418,3 +418,10 @@ body.throwing #qbar #rollbtn{font-size:0} body.throwing #qbar #rollbtn::after{co
 body:has(#bagsheet:not([hidden])) #quickres{top:auto;bottom:14px;padding:8px 14px 10px}
 body:has(#bagsheet:not([hidden])) #quickres .tot{font-size:min(36px,11vw)}
 body:has(#bagsheet:not([hidden])) #toast{position:fixed;top:auto;bottom:calc(14px + 132px)}
+/* PD-142.14.14: the item move arrows sit side by side so they cannot overlap on a phone */
+.ch-mv{flex-direction:row;gap:6px}.ch-mv .btn{height:36px;width:36px;min-height:36px;font-size:.85em}
+/* PD-142.14.18: initiative rows keep a readable name; the HP/AC/condition chips wrap to a second line instead of squeezing it to two letters */
+#logpanel .lir{flex-wrap:wrap}
+#logpanel .lir input[aria-label="Initiative name"]{flex:1 1 8em;min-width:8em}
+/* PD-142.14.20: on a phone the pinned last-roll chip shrinks to one line (the detail lines stay on the desktop) so the sheet keeps its room */
+@media (max-width:760px){ .ch-last .ch-lasts,.ch-last .ch-lastd{display:none} .ch-last{padding:4px 10px;margin-bottom:6px} }

@@ -91,5 +91,29 @@ test('@quick pack weapons and spells give sheet rows: weapon attack/damage, spel
   expect(by('atk:w').bonus).toBe(3 + 2); expect(by('dmg:w').terms).toEqual([{ count: 1, sides: 8 }]); expect(by('dmg:w').bonus).toBe(3);
   expect(by('atk:u')).toBeUndefined();   // not equipped
   expect(by('satk:s').bonus).toBe(3 + 2); expect(by('sdmg:s').terms).toEqual([{ count: 1, sides: 10 }]);
-  expect(by('sdc:t').label).toMatch(/DC 13/); expect(C.sheetRolls(c).some(r => /^(atk|satk)/.test(r.key))).toBe(false);   // no ref: unchanged
+  expect(by('sdc:t').label).toMatch(/DC 13 \(INT\)/); expect(C.sheetRolls(c).some(r => /^(atk|satk)/.test(r.key))).toBe(false);   // no ref: unchanged
+});
+
+utest('tracker: a search with no monster match says so and points to the Packs reference', async ({ app, page }) => {
+  await app.open(); await app.nav.toPlay(); await app.run(pd => pd.simRoll()); await app.nav.openLog(); await app.run(pd => { pd.bag.init = { rows: [], turn: 0, round: 1 }; pd.renderLog(); });
+  await page.click('#logpanel .liopen');
+  await page.fill('#lipacksearch', 'Magic Missile'); await uexpect(page.locator('#lipacknone')).toContainText('Spells, weapons, items and conditions are searched under Packs');
+  await page.fill('#lipacksearch', 'gobl'); await uexpect(page.locator('#lipacknone')).toHaveCount(0);
+});
+
+utest('items: Equipped is in the Add item form, labelled per item, and an equipped weapon gets sheet rows', async ({ app, page }) => {
+  await app.open();
+  await page.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); const id = o.create('Brann'); o.edit(id, { class: 'Fighter', level: 3 }); });
+  await page.click('#bagbtn'); await page.click('#sheettabs button[data-tab="characters"]'); await page.locator('#charlist [data-id]').first().click();
+  await page.getByRole('tab', { name: /^Items/ }).click(); await page.click('#chitemadd'); await page.fill('#chiname', 'Longsword'); await page.click('#chiform .ch-type[data-t="melee"]'); await page.check('#chiequipped'); await page.click('#chisave');
+  await uexpect(page.getByRole('checkbox', { name: 'Equipped Longsword' })).toBeChecked();
+  await page.getByRole('tab', { name: 'Sheet' }).click(); await uexpect(page.locator('.ch-sheet .ch-row', { hasText: 'Longsword attack' })).toBeVisible();
+});
+
+utest('creator: Fill in by hand carries the typed name, species, class and AC into the Edit form', async ({ app, page }) => {
+  await app.open();
+  await page.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); });
+  await page.click('#bagbtn'); await page.click('#sheettabs button[data-tab="characters"]'); await page.getByRole('button', { name: '+ Add character' }).click();
+  await page.fill('#chcrname', 'Pip'); await page.fill('#chcrspecies', 'Halfling'); await page.fill('#chcrclass', 'Rogue'); await page.fill('#chcrac', '14'); await page.click('#chcrhand');
+  await uexpect(page.locator('#chname')).toHaveValue('Pip'); await uexpect(page.locator('#chspecies')).toHaveValue('Halfling'); await uexpect(page.locator('#chclass')).toHaveValue('Rogue');
 });

@@ -273,7 +273,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
       const row = el('div', 'ch-item' + (it.uses === 0 ? ' spent' : '') + (it.equipped ? ' eq' : '')); row.dataset.id = it.id;
       const ic = el('span', 'ch-ico'); ic.append(itemIcon(it.type)); ic.title = ITEM_LABELS[it.type] || 'Other';
       const main = el('div', 'ch-grow'); main.append(el('b', '', it.name), el('small', '', it.uses === null ? 'Durable' : `${it.uses} use${it.uses === 1 ? '' : 's'} left`)); if (it.notes) main.append(el('small', 'ch-inotes', it.notes.split('\n')[0].slice(0, 80)));
-      const eq = el('label', 'ch-eq'); const cb = el('input'); cb.type = 'checkbox'; cb.checked = it.equipped; cb.setAttribute('aria-label', 'Equipped'); cb.onchange = () => { ops.editItem(c.id, it.id, { equipped: cb.checked }); render(); }; eq.append(cb, el('span', '', 'Equipped'));
+      const eq = el('label', 'ch-eq'); const cb = el('input'); cb.type = 'checkbox'; cb.checked = it.equipped; cb.setAttribute('aria-label', 'Equipped ' + it.name); cb.onchange = () => { ops.editItem(c.id, it.id, { equipped: cb.checked }); render(); }; eq.append(cb, el('span', '', 'Equipped'));
       row.append(ic, main, eq);
       if (it.uses !== null) { const use = btn(it.uses === 0 ? 'Empty' : 'Use', 'use', () => {}); use.disabled = it.uses === 0; use.className = 'btn use';
         let armed = false, timer = null; const disarm = () => { armed = false; use.textContent = 'Use'; use.classList.remove('armed'); cancel.hidden = true; clearTimeout(timer); };
@@ -299,13 +299,14 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     name.oninput = () => { hits.replaceChildren(); if (it) return; for (const e of librarySearch(getBag().itemLibrary, name.value)) { const h = el('button', 'ch-hit'); h.type = 'button'; h.append(itemIcon(e.type, 18), el('span', '', e.name), el('small', '', e.uses === null ? 'durable' : e.uses + (e.uses === 1 ? ' use' : ' uses'))); h.onclick = () => { name.value = e.name; draft.type = e.type; uses.value = e.uses === null ? '' : e.uses; durable.checked = e.uses === null; notes.value = e.notes || ''; sync(); paintTypes(); hits.replaceChildren(); }; hits.append(h); } };
     paintTypes(); sync();
     const err = el('div', 'ch-errs'); err.setAttribute('role', 'alert');
-    const save = btn('Save item', 'pri', () => { const patch = { name: name.value.trim(), type: draft.type, uses: durable.checked || uses.value === '' ? null : +uses.value, notes: notes.value };
+    const save = btn('Save item', 'pri', () => { const patch = { name: name.value.trim(), type: draft.type, uses: durable.checked || uses.value === '' ? null : +uses.value, notes: notes.value, equipped: eqBox.checked };
       const r = it ? ops.editItem(c.id, it.id, patch) : ops.addItem(c.id, patch); if (r.ok) { view.editItem = null; render(); } else err.textContent = r.errors.join('; '); }); save.id = 'chisave';
     const del = it ? btn('Remove', 'danger', () => { ops.removeItem(c.id, it.id); view.editItem = null; render(); }) : null; if (del) del.id = 'chidel';
     const lab = (t, n) => { const l = el('label', 'ch-field'); l.append(el('span', '', t), n); return l; };
     const durLab = el('label', 'ch-field'); durLab.append(el('span', '', 'Durable (no uses to count)'), durable);
+    const eqBox = el('input'); eqBox.type = 'checkbox'; eqBox.id = 'chiequipped'; eqBox.checked = !!draft.equipped; const eqLab = el('label', 'ch-field'); eqLab.append(el('span', '', 'Equipped (weapons that are equipped get attack and damage rows)'), eqBox);
     const acts = el('div', 'ch-acts'); acts.append(btn('Cancel', '', () => { view.editItem = null; render(); }), ...(del ? [del] : []), save);
-    f.append(lab('Name', name), hits, el('div', 'ch-lbl', 'Type'), typeRow, lab('Uses left', uses), durLab, lab('Notes', notes), err, acts); return f;
+    f.append(lab('Name', name), hits, el('div', 'ch-lbl', 'Type'), typeRow, lab('Uses left', uses), durLab, eqLab, lab('Notes', notes), err, acts); return f;
   }
 
   const combo = (input, options, label) => { const cw = el('div', 'ch-combo'), pop = el('div', 'ch-pop'), arrow = el('button', 'ch-arrow', '\u25BE'); arrow.type = 'button'; arrow.setAttribute('aria-label', label); pop.hidden = true;
@@ -377,7 +378,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
       const r = ops.edit(c.id, patch); if (!r.ok) { err.textContent = r.errors.join('; '); return; }
       ops.note(c.id, `Created: ${[patch.species, patch.class].filter(Boolean).join(' ')} (${lean.label}). ` + AB.map(a => `${abbr(a)} ${scores[a]}${cr.scores[a] && cr.scores[a].rule ? ' (' + cr.scores[a].rule + ')' : ''}`).join(', ')); go('sheet', c.id);
     }); finish.id = 'chcrfinish';
-    const acts = el('div', 'ch-acts'); acts.append(btn('Cancel', '', cancel), everything, btn('Fill in by hand', '', () => go('edit', c.id)), finish); acts.querySelectorAll('.btn')[2].id = 'chcrhand';
+    const acts = el('div', 'ch-acts'); acts.append(btn('Cancel', '', cancel), everything, btn('Fill in by hand', '', () => { const p = {}; if (cr.name.trim()) p.name = cr.name.trim(); if (cr.species.trim()) p.species = cr.species.trim(); if (cr.cls.trim()) p.class = cr.cls.trim(); if (cr.background.trim()) p.background = cr.background.trim(); if (String(cr.ac ?? '').trim() !== '') p.ac = +cr.ac; if (Object.keys(p).length) ops.edit(c.id, p); go('edit', c.id); })   /* PD-142.14.12: what was typed in the creator carries into the Edit form */, finish); acts.querySelectorAll('.btn')[2].id = 'chcrhand';
     w.append(err, acts); root.replaceChildren(bar('New character', cancel), w);
   }
 
