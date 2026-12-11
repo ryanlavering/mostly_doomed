@@ -123,10 +123,10 @@ const initials = c => (c.class ? c.class[0] : c.name[0] || '?').toUpperCase();
 const hue = id => { let h = 0; for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) % 360; return h; };
 
 /** Mount the tab into `root`. Returns {render, ops, view}. */
-export function mountCharacters({ root, getBag, save, el, slug, uniqueId, uniqueName, setTitle, rollRow = () => false, rollDie = () => false, rollNotation = () => false, rng = Math.random, confirmDelete = n => confirm(`Delete ${n}?`) }) {
+export function mountCharacters({ root, getBag, save, el, slug, uniqueId, uniqueName, setTitle, rollRow = () => false, rollDie = () => false, rollNotation = () => false, packRef = null, rng = Math.random, confirmDelete = n => confirm(`Delete ${n}?`) }) {
   const ops = makeCharOps({ getBag, save, slug, uniqueId, uniqueName });
   const view = { mode: 'list', id: null };
-  const go = (mode, id = null) => { if (id !== view.id) { view.sub = 'sheet'; view.editItem = null; } if (mode !== 'create') view.cr = null; view.mode = mode; view.id = id; render(); for (let n = root; n; n = n.parentElement) if (n.scrollTop) n.scrollTop = 0; };   // PD-142.14.4.1.8: a new screen opens at its top
+  const go = (mode, id = null) => { if (id !== view.id) { view.sub = 'sheet'; view.editItem = null; view.panel = null; } if (mode !== 'sheet') view.panel = null; if (mode !== 'create') view.cr = null; view.mode = mode; view.id = id; render(); for (let n = root; n; n = n.parentElement) if (n.scrollTop) n.scrollTop = 0; };   // PD-142.14.4.1.8: a new screen opens at its top
   const btn = (txt, cls, fn) => { const b = el('button', 'btn ' + (cls || ''), txt); b.type = 'button'; b.onclick = fn; return b; };
   const pill = (label, value, extra) => { const p = el('span', 'ch-q' + (extra ? ' ' + extra : '')); if (label) p.append(el('b', '', label)); p.append(document.createTextNode(value)); return p; };
 
@@ -174,14 +174,14 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
       const r = el('div', 'ch-qs ch-top2'), panel = el('div', 'ch-panel'); panel.hidden = true;
       const amt = el('input'); amt.type = 'number'; amt.min = 0; amt.inputMode = 'numeric'; amt.id = 'chamt'; amt.placeholder = 'amount';
       const msg = el('div', 'ch-hint'); const fresh = () => go('sheet', c.id);
-      const open = (kind) => { panel.hidden = panel.dataset.k === kind && !panel.hidden ? true : false; panel.dataset.k = kind; amt.value = ''; panel.replaceChildren(amt);
+      const open = (kind) => { panel.hidden = panel.dataset.k === kind && !panel.hidden ? true : false; panel.dataset.k = kind; view.panel = panel.hidden ? null : kind;   /* the panel stays open across a damage / heal / XP change so several can be entered in a row */ amt.value = ''; panel.replaceChildren(amt);
         const act = (t, cls, fn) => panel.append(btn(t, cls, () => { const n = amt.value === '' ? NaN : +amt.value; const res = fn(n); if (res && !res.ok) { msg.textContent = res.errors.join('; '); panel.append(msg); } else if (!(res && res.stay)) fresh(); }));
         if (kind === 'hp') { act('Damage', 'danger', n => ops.hp(c.id, 'damage', n)); act('Heal', 'pri', n => ops.hp(c.id, 'heal', n)); act('Set', '', n => ops.hp(c.id, 'set', n)); }
         else { act('Add XP', 'pri', n => ops.addXp(c.id, n)); if (levelOf(c) < SHEETS[c.system || '5e'].maxLevel) act('Level up…', levelUpReady(c) ? 'pri' : '', () => { view.lvRoll = undefined; go('levelup', c.id); return { ok: true, stay: true }; }); } };
       if (c.hp) { const p = pill('HP', `${c.hp.cur ?? c.hp.max} / ${c.hp.max}`, 'hp wide'); p.id = 'chhppill'; p.tabIndex = 0; p.setAttribute('role', 'button'); p.title = 'Tap to take damage or heal'; const f = el('i'); f.style.width = Math.max(0, Math.min(100, 100 * (c.hp.cur ?? c.hp.max) / c.hp.max)) + '%'; p.prepend(f); p.onclick = () => open('hp'); r.append(p); }
       if (typeof c.ac === 'number') r.append(pill('AC', c.ac, 'wide2'));
       const nx = xpForNext(c), xp = pill('XP', `${c.xp || 0}${nx ? ' / ' + nx : ''}`, levelUpReady(c) ? 'on wide2' : 'wide2'); xp.id = 'chxppill'; xp.tabIndex = 0; xp.setAttribute('role', 'button'); xp.title = 'Tap to add XP or level up'; xp.onclick = () => open('xp'); r.append(xp);
-      wrap.append(r, panel);
+      wrap.append(r, panel); if (view.panel === 'hp' && c.hp || view.panel === 'xp') open(view.panel);
       {   // conditions (round 7: Frightened and Poisoned had nowhere to live): chips for the active ones, a palette to turn more on or off
         const cr = el('div', 'ch-conds'); cr.id = 'chconds'; const act = cleanConds(c.conditions);
         for (const n of act) { const ch = el('button', 'ch-chip trait', n + ' ✕'); ch.type = 'button'; ch.dataset.cond = n; ch.setAttribute('aria-label', `${n}: tap to remove`); ch.onclick = () => { ops.setCondition(c.id, n, false); fresh(); }; cr.append(ch); }
@@ -206,7 +206,8 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     const own = getBag().sets.filter(s => s.character === c.id);
     if (own.length) { wrap.append(el('div', 'ch-lbl', `${c.name}'s sets`)); for (const s of own) { const r = el('div', 'ch-row'); r.append(el('div', 'ch-grow', s.name)); wrap.append(r); } }
     wrap.append(el('div', 'ch-lbl', `From ${c.name}'s sheet`));
-    for (const r of sheetRolls(c)) {
+    for (const r of sheetRolls(c, packRef)) {
+      if (r.info) { const ir = el('div', 'ch-row'); ir.dataset.key = r.key; ir.append(el('span', 'ch-tag ' + r.kind, r.kind), el('div', 'ch-grow', r.label)); wrap.append(ir); continue; }
       const row = el('div', 'ch-row go'); row.dataset.key = r.key; row.tabIndex = 0; row.setAttribute('role', 'button'); row.title = 'Set the dice out on the mat';
       const zap = el('button', 'ch-zap', '⚡'); zap.type = 'button'; zap.title = 'Quick roll'; zap.setAttribute('aria-label', 'Quick roll ' + r.label);
       zap.onclick = e => { e.stopPropagation(); if (rollRow(c.id, r.key, 'quick') && view.mode === 'sheet') render(); };   // the last-roll chip follows a quick roll

@@ -1253,7 +1253,8 @@ function renderSheet(){ for(const b of document.querySelectorAll('#sheettabs but
     (()=>{ const t=el('div','tile plus'); t.append(el('div','th','+'),el('div','nm','Add')); t.onclick=()=>openMenu(t,addItems()); return t; })()); }
 const SHEETTAB_KEY='prettydice.sheettab';   // PD-213: the Bag reopens on the tab last used (per device; not part of the bag file)
 let sheetTab='designs'; try{ if(localStorage.getItem(SHEETTAB_KEY)==='sets') sheetTab='sets'; }catch{}
-const chars=mountCharacters({root:$('charlist'),rng:()=>rng(),getBag:()=>bag,save,el,slug,uniqueId,uniqueName,setTitle:t=>setSheetTitle(t),rollRow:(cid,key,mode)=>sheetRoll(cid,key,mode),rollDie:(cid,sides,label,cb)=>matDie(cid,sides,label,cb),rollNotation:(cid,notation,label,cb)=>matRoll(cid,notation,label,cb)});   /* characters spike, stage 3 (src/charui.js) */
+const packRef=()=>({weapon:n=>{ const t=String(n||'').trim().toLowerCase(); for(const p of allPacks()) for(const w of p.weapons||[]) if(w.name.toLowerCase()===t) return w; return null; },spell:n=>{ const t=String(n||'').trim().toLowerCase(); for(const p of allPacks()) for(const w of p.spells||[]) if(w.name.toLowerCase()===t) return w; return null; }});
+const chars=mountCharacters({root:$('charlist'),packRef:packRef(),rng:()=>rng(),getBag:()=>bag,save,el,slug,uniqueId,uniqueName,setTitle:t=>setSheetTitle(t),rollRow:(cid,key,mode)=>sheetRoll(cid,key,mode),rollDie:(cid,sides,label,cb)=>matDie(cid,sides,label,cb),rollNotation:(cid,notation,label,cb)=>matRoll(cid,notation,label,cb)});   /* characters spike, stage 3 (src/charui.js) */
 try{ if(localStorage.getItem(SHEETTAB_KEY)==='characters') sheetTab='characters'; }catch{}
 for(const b of document.querySelectorAll('#sheettabs button')) b.onclick=()=>{ sheetTab=b.dataset.tab; try{ localStorage.setItem(SHEETTAB_KEY,sheetTab); }catch{} closeMenu(); renderSheet(); };
 /* ---------- bag sets (PD-102.4): named rolls owned by the bag; the roll log (PD-68) ---------- */
@@ -1298,7 +1299,7 @@ const setOps={
 };
 { const open=setOps.open; setOps.open=function(...a){ if(lobbyHold()){ lobbyOff(); setPane('table'); } return open.apply(this,a); }; }   // PD-206 I9: a set pick in the lobby releases the hold first (the player's dice back), then the set's dice go on the mat
 /* characters spike stage 4: a row of a character's sheet. Resolved for the character (bonus in, traits applied), then either set out on the mat to be rolled by the player, or rolled in place (the lightning button). */
-function sheetRoll(cid,key,mode){ const c=chars.ops.find(cid); if(!c||gameRun()) return false; const row=sheetRolls(c).find(r=>r.key===key); if(!row) return false;
+function sheetRoll(cid,key,mode){ const c=chars.ops.find(cid); if(!c||gameRun()) return false; const row=sheetRolls(c,packRef()).find(r=>r.key===key); if(!row) return false;
   const res=resolveRoll({terms:row.terms,mod:row.bonus},c,row.tags); if(res.error) return false;
   const label=`${row.label} · ${c.name}`, notation=fmtNotation(res.terms,res.mod);
   if(mode==='quick'){ return setOps.quickOf({name:label,terms:res.terms,mod:res.mod,logExtra:(detail,total)=>{ const notes=traitReports(res.notes,detail); chars.ops.event(cid,'roll',`${row.label} ${total} (quick) ${notes.length?'('+notes.join('; ')+')':''}`.trim(),{key,detail}); initFromRoll(cid,key,total); return {character:cid,tags:row.tags,...(notes.length?{notes}:{})}; }})!==null; }

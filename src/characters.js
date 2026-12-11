@@ -168,14 +168,43 @@ export const STAT_NAMES = [...ABILITIES, 'prof', 'level'];
 const fmtSigned = n => (n >= 0 ? '+' : '') + n;
 export const signed = fmtSigned;
 /** Rows the app builds from the stats. Each is one d20 plus a bonus; tags feed traits. Key is stable ("skill:stealth"). */
-export function sheetRolls(ch) {
+export function sheetRolls(ch, ref = null) {
   const rows = [], sh = sheetOf(ch);
   { const i = initiativeRow(ch); rows.push({ key: 'init', kind: 'INIT', label: i.label, tags: ['check', 'initiative'], ability: i.ability, bonus: i.bonus }); }
   for (const [skill, ab] of Object.entries(sh.skills).sort((a, b) => a[0].localeCompare(b[0])))
     rows.push({ key: 'skill:' + skill, kind: 'SKILL', label: skill.replace(/\b\w/g, c => c.toUpperCase()), tags: skillLevel(ch, skill) ? ['check', 'skill'] : ['check', 'skill', 'untrained'], ability: ab, bonus: skillBonus(ch, skill) });
   for (const ab of sh.saves) rows.push({ key: 'save:' + ab, kind: 'SAVE', label: ab[0].toUpperCase() + ab.slice(1) + ' save', tags: ['save'], ability: ab, bonus: saveBonus(ch, ab) });
   for (const r of rows) r.terms = [{ count: 1, sides: 20, ...(ch && ch.design ? { design: ch.design } : {}) }];
+  if (ref && ch && (ch.system || '5e') === '5e') rows.push(...refRows(ch, ref));
   return rows;
+}
+
+/* Pack-backed rows (spike, DM kit packs): an equipped item named like a pack weapon gets attack and damage rows; an item named like a pack
+ * spell (or "Scroll of <spell>") gets spell attack / damage rows. ref = { weapon(name), spell(name) } returning the pack record or null. */
+const CAST_AB = { bard: 'cha', paladin: 'cha', sorcerer: 'cha', warlock: 'cha', cleric: 'wis', druid: 'wis', ranger: 'wis', wizard: 'int', artificer: 'int' };
+const DICE = /(\d+)d(\d+)/;
+const diceTerms = txt => { const m = DICE.exec(txt || ''); return m ? [{ count: +m[1], sides: +m[2] }] : null; };
+function refRows(ch, ref) {
+  const out = [], design = ch.design ? { design: ch.design } : {}, d20 = [{ count: 1, sides: 20, ...design }];
+  for (const it of ch.items || []) {
+    const base = String(it.name || '').replace(/^\s*(scroll|wand|staff) of\s+/i, '').trim();
+    const w = it.equipped && ['melee', 'ranged', 'twohand'].includes(it.type) ? ref.weapon(it.name) : null;
+    if (w) {
+      const props = String(w.properties || '').toLowerCase(), ranged = /ranged/.test(w.category || '') || it.type === 'ranged';
+      const ab = ranged ? 'dex' : /finesse/.test(props) && modOf(ch, 'dex') > modOf(ch, 'str') ? 'dex' : 'str', m = modOf(ch, ab), dt = diceTerms(w.damage);
+      out.push({ key: 'atk:' + it.id, kind: 'ATTACK', label: w.name + ' attack', tags: ['attack'], ability: ab, bonus: m + profOf(ch), terms: d20 });
+      if (dt) out.push({ key: 'dmg:' + it.id, kind: 'DAMAGE', label: `${w.name} damage (${w.damage}${w.damageType ? ' ' + w.damageType : ''})`, tags: ['damage'], ability: ab, bonus: m, terms: dt });
+      continue;
+    }
+    const sp = ['scroll', 'generic', 'tool', 'jewelry'].includes(it.type) || /^(scroll|wand|staff) of /i.test(it.name || '') ? ref.spell(base) : null;
+    if (!sp) continue;
+    const cab = CAST_AB[String(ch.class || '').toLowerCase()] || (sp.classes || []).map(c => CAST_AB[String(c).toLowerCase()]).find(Boolean) || 'int', cm = modOf(ch, cab) + profOf(ch);
+    const dm = /(\d+d\d+)[^.]{0,40}?\bdamage\b/.exec(sp.text || '');
+    if (/spell attack/i.test(sp.text || '')) out.push({ key: 'satk:' + it.id, kind: 'ATTACK', label: sp.name + ' spell attack', tags: ['attack', 'spell'], ability: cab, bonus: cm, terms: d20 });
+    if (dm) out.push({ key: 'sdmg:' + it.id, kind: 'DAMAGE', label: `${sp.name} damage (${dm[1]})`, tags: ['damage', 'spell'], ability: cab, bonus: 0, terms: diceTerms(dm[1]) });
+    if (/saving throw/i.test(sp.text || '') && !/spell attack/i.test(sp.text || '')) out.push({ key: 'sdc:' + it.id, kind: 'DC', label: `${sp.name} save DC ${8 + cm}`, tags: ['spell'], ability: cab, bonus: 0, terms: [] , info: true });
+  }
+  return out;
 }
 
 /* ---- creating and validating ---- */

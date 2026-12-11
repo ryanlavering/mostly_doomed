@@ -80,3 +80,16 @@ utest('tracker: the reference search finds a spell by level, opens its text, and
   await page.selectOption('#lirefsec', 'armor'); await page.fill('#lirefq', 'plate'); await uexpect(page.locator('#liref [data-ref="Plate"]')).toContainText('1,500 gp');
   await page.selectOption('#lirefsec', 'conditions'); await page.fill('#lirefq', 'prone'); await page.locator('#liref [data-ref="Prone"] summary').click(); await uexpect(page.locator('#liref [data-ref="Prone"]')).toContainText('disadvantage');
 });
+
+test('@quick pack weapons and spells give sheet rows: weapon attack/damage, spell attack/damage and save DC', async () => {
+  const C = await import('../src/characters.js');
+  const look = (sec, n) => PACK_SRD51[sec].find(x => x.name.toLowerCase() === String(n).toLowerCase()) || null;
+  const ref = { weapon: n => look('weapons', n), spell: n => look('spells', n) };
+  const c = C.newCharacter('Tess'); c.class = 'Wizard'; c.stats.str.base = 16; c.stats.int.base = 16;
+  c.items = [{ id: 'w', name: 'Longsword', type: 'melee', uses: null, equipped: true }, { id: 'u', name: 'Dagger', type: 'melee', uses: null, equipped: false }, { id: 's', name: 'Fire Bolt', type: 'scroll', uses: 1, equipped: false }, { id: 't', name: 'Scroll of Sacred Flame', type: 'scroll', uses: 1, equipped: false }];
+  const rows = C.sheetRolls(c, ref), by = k => rows.find(r => r.key === k);
+  expect(by('atk:w').bonus).toBe(3 + 2); expect(by('dmg:w').terms).toEqual([{ count: 1, sides: 8 }]); expect(by('dmg:w').bonus).toBe(3);
+  expect(by('atk:u')).toBeUndefined();   // not equipped
+  expect(by('satk:s').bonus).toBe(3 + 2); expect(by('sdmg:s').terms).toEqual([{ count: 1, sides: 10 }]);
+  expect(by('sdc:t').label).toMatch(/DC 13/); expect(C.sheetRolls(c).some(r => /^(atk|satk)/.test(r.key))).toBe(false);   // no ref: unchanged
+});
