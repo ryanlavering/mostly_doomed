@@ -1,6 +1,6 @@
 # DM kit: scope proposal (draft 1, 2026-12-11)
 
-Status: proposal for owner review; nothing built. Evidence so far: Playtests 4, 5 and 6 (cards PD-142.14.4.1.11 and PD-142.14.6.*). Round 7 will add evidence of where a DM actually reaches for a missing tool; that goes in "Round 7 evidence" below and revises the tiers.
+Status: draft 2 (round 7 evidence added); proposal for owner review; only the small items marked BUILT exist. Evidence so far: Playtests 4, 5 and 6 (cards PD-142.14.4.1.11 and PD-142.14.6.*). Round 7 will add evidence of where a DM actually reaches for a missing tool; that goes in "Round 7 evidence" below and revises the tiers.
 
 ## What a DM does at the table (and what Pretty Dice has now)
 | DM need | Today | Gap |
@@ -42,5 +42,26 @@ Lair/legendary actions rows, a conditions reference card, encounter save/load, X
 2. Should Secret apply per roll (a switch) or as a mode ("DM screen" that hides everything until revealed)?
 3. How much 5e data may we ship (conditions list yes; monsters no)?
 
-## Round 7 evidence
-(to be added after the round)
+## Round 7 evidence (Playtest 7, 2026-12-11; replay artifact 61c566cb-7048-4b58-b70b-ab17eec0dd1c)
+A DM agent ran a five-round ambush (hobgoblin captain, four goblins, three PCs) using only the app, and three player agents played the PCs. Each DM-need below is what the DM tried, why it mattered, what it did instead, and how often it came up.
+
+| DM need | Why at the table | Workaround seen | Frequency | Evidence |
+|---|---|---|---|---|
+| **HP, conditions, dead flag per combatant** | Every attack needs "is it dead, what is its HP"; a missed dead goblin attacks again | HP and conditions typed into the initiative row names ("Captain 24/39", "Mira 1/16 Frightened"), retyped each change; rest in the agent's head | every round of every fight | DM, called it the biggest gap; Thorn, Mira, Pip all wanted conditions |
+| **Conditions on player sheets and rows** | Frightened/Poisoned change what the player may do; the DM must know without asking | free-text "+ Event" in the Character log (private, not on the sheet) | once or twice per fight per player | all three players, independently |
+| **Secret roll** | Ambush, Perception, traps, NPC saves: the DM must not show the number | rolled openly | at least once per encounter | DM |
+| **Initiative: edit a score, tie mark, per-combatant modifier** | The table agrees a number (a ruling, a correction); ties need a visible order; captain +5 vs goblins +4 needs separate rolls | delete the row and re-add by hand (loses the link to the roll); group roll applies one modifier | once per encounter, ties common | Thorn, Pip, DM. BUILT (editable score, tie mark); per-row modifier not built |
+| **Group initiative into rows** | One roll per goblin becomes rows with names | "+ init" works (the DM misread it twice because the heading "+ Initiative: add a name and score" looks the same); names come as Roll 1..n | every encounter | DM |
+| **Rename without losing edits** | Naming goblins and marking dead is the current workaround | renames were lost when clicking from one name to the next (real bug, reproduced) | every rename | DM rounds 6 and 7. BUILT (fixed) |
+| **Party view (HP, AC, conditions, last roll)** | The DM asks "who is hurt" each round and the players answer aloud | none | each round | DM and all three players |
+| **DM sets HP or a condition on a player** | A monster hit lands on a player device | the player taps damage after being told | each hit | Mira, Pip, Thorn |
+| **Rolls attributed to a character** | The log should say who rolled; dock rolls show "1d20+5" with no name | typing a name in "Who is rolling?" before the roll (afterwards it does not attribute) | every dock roll | Thorn, Mira, Pip (player side, same table) |
+
+What already works for a DM: group rolls with per-roll breakdown ("#1: 6 + 4 = 10"), Next and the round counter, renamable rows, persistence over reload.
+
+### Effect on the tiers
+- **Tier 1 gets sharper, in this order:** (1) per-row HP, conditions and defeated with Next skipping defeated (the DM's most-used missing tool); (2) conditions as chips on player sheets too, so the same chip model serves PC and monster rows and later the party view; (3) Secret roll; (4) group-add naming ("Goblin x3") and per-row initiative modifier; (5) tie order by hand (drag or up/down) after the tie mark.
+- **Conditions are a shared model, not a DM-only feature:** all three players wanted them on their own sheet. Put the chip model in the character data (`conditions: []`), show them on the sheet header and tracker rows, and let monster rows use the same.
+- **Dock-roll attribution** belongs with the characters work, not the DM kit: a "rolling as" chip on the dock that stays set until changed.
+- **Tier 2 (party view, DM writes HP)** is confirmed as wanted by every role but still needs the sharing envelope; the manual roster in tier 1 (typed AC, passive Perception) is the stopgap.
+- **Open question 1 answered by the evidence:** monsters as compact rows are enough (the DM only tracked HP, AC, conditions and dead); no one asked for monster sheets.
