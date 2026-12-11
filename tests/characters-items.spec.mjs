@@ -30,7 +30,7 @@ test('Use is two clicks: nothing changes at the first, Cancel backs out, the sec
   const id = await openItems(page, app);
   await addItem(page, 'Healing potion', { type: 'potion', uses: 2 });
   const use = page.locator('.ch-item .btn.use'), uses = () => page.evaluate(i => window.__pd.charOps.find(i).items[0].uses, id);
-  await use.click(); await expect(use).toHaveText('Used ✓'); expect(await uses()).toBe(2);
+  await use.click(); await expect(use).toHaveText('Confirm use'); expect(await uses()).toBe(2);
   await page.locator('.ch-item .btn.cancel').click(); await expect(use).toHaveText('Use'); expect(await uses()).toBe(2);
   await use.click(); await use.click(); await expect(page.locator('.ch-item')).toContainText('1 use left'); expect(await uses()).toBe(1);
   await expect(page.locator('#chundo')).toContainText('Used Healing potion (2 → 1)');
