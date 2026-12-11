@@ -38,7 +38,8 @@ export const CLASS_RULES = {
   Wizard: { die: 6, saves: ['int', 'wis'], pick: 2, skills: ['arcana', 'history', 'insight', 'investigation', 'medicine', 'religion'] },
   Artificer: { die: 8, saves: ['con', 'int'], pick: 2, skills: ['arcana', 'history', 'investigation', 'medicine', 'nature', 'perception', 'sleight of hand'] },
 };
-export const BACKGROUND_EXTRA = 2, SAVE_EXTRA = 1;
+export const BACKGROUND_EXTRA = 2;
+export const SAVE_EXTRA = 1;
 /** The rules for a class name (any capitalisation), or null for a write-in class. */
 export const classRules = name => { const k = Object.keys(CLASS_RULES).find(n => n.toLowerCase() === String(name || '').trim().toLowerCase()); return k ? CLASS_RULES[k] : null; };
 /** Check proficiencies against a class's rules. skills: {name: 1|2}, saves: [ab]. Returns counts and the problems as plain sentences (empty = fine). */
