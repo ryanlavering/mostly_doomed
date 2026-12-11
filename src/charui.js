@@ -1,7 +1,7 @@
 // Characters tab of the bag panel (spike stage 3, docs/design/characters-spike.md, mock-ups 1 to 3): the store ops, the card list, the Sheet view and the edit form.
 // Everything draws into one container; the bag, save and DOM helpers come in through mountCharacters so this file knows nothing about the rest of the app.
 import { ABILITIES, ABILITY_NAMES, HIT_DICE, LIMITS, SHEETS, ALIGNMENT_NAMES, ALIGNMENT_LINES, normalizeCharacter, newCharacter, scoreOf, modOf, profOf, levelOf, levelUpReady, passivePerception, initiativeBonus,
-  skillLevel, saveProficient, sheetRolls, signed } from './characters.js';
+  skillLevel, saveProficient, sheetRolls, signed, CLASS_RULES, classRules, proficiencyReport, BACKGROUND_EXTRA, SAVE_EXTRA } from './characters.js';
 import { TRAITS } from './traits.js';
 
 /* The store: every change to a character goes through here so it is validated, logged when it should be, and saved. */
@@ -108,7 +108,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     const text = (v, max) => { const i = el('input'); i.type = 'text'; i.maxLength = max; i.value = v || ''; return i; };
     const name = field('Name', text(c.name, LIMITS.name)); name.id = 'chname';
     // Class: pick from the standard 5e list or write your own (a datalist); one class only for now (owner 2026-12-11)
-    const CLASS_DIE = { Barbarian: 12, Bard: 8, Cleric: 8, Druid: 8, Fighter: 10, Monk: 8, Paladin: 10, Ranger: 10, Rogue: 8, Sorcerer: 6, Warlock: 8, Wizard: 6, Artificer: 8 };
+    const CLASS_DIE = Object.fromEntries(Object.entries(CLASS_RULES).map(([k, r]) => [k, r.die]));
     const cls = field('Class', text(c.class, 40)); cls.id = 'chclass';
     // a styled list in the page's own look (a native datalist popup cannot be styled): the arrow opens it, a pick fills the field, typing still works
     // a styled list in the page's own look (a native datalist popup cannot be styled): the arrow opens it, a pick fills the field, typing still works
@@ -134,16 +134,31 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
       cell.append(base[a], bonus[a]); grid.append(cell); }
     f.append(el('div', 'ch-lbl', 'Scores: base, then optional bonus'), grid);
     const skills = { ...((c.proficient && c.proficient.skills) || {}) }, saves = new Set((c.proficient && c.proficient.saves) || []), traits = new Set(c.traits || []);
-    const chipRow = (title, items, on, tap, cls2) => { f.append(el('div', 'ch-lbl', title)); const row = el('div', 'ch-chips'); for (const it of items) { const ch = el('button', 'ch-chip'); ch.type = 'button'; ch.dataset.k = it.k; const paint = () => { const s = on(it.k); ch.className = 'ch-chip' + (s ? ' trait' : ''); ch.textContent = it.label + (s === 2 ? ' (expert)' : ''); ch.setAttribute('aria-pressed', !!s); }; ch.onclick = () => { tap(it.k); paint(); }; paint(); row.append(ch); } f.append(row); };
+    const repaints = []; const chipRow = (title, items, on, tap, cls2) => { f.append(el('div', 'ch-lbl', title)); const row = el('div', 'ch-chips'); for (const it of items) { const ch = el('button', 'ch-chip'); ch.type = 'button'; ch.dataset.k = it.k; const paint = () => { const s = on(it.k); ch.className = 'ch-chip' + (s ? ' trait' : '') + (cls2 && cls2(it.k) ? ' locked' : ''); ch.textContent = it.label + (s === 2 ? ' (expert)' : ''); ch.setAttribute('aria-pressed', !!s); }; ch.onclick = () => { const refused = tap(it.k) === false; repaints.forEach(r => r()); if (!refused) refreshRules(); }; paint(); repaints.push(paint); row.append(ch); } f.append(row); };
     const sh = SHEETS[c.system || '5e'];
-    chipRow('Proficient skills (tap again for expertise)', Object.keys(sh.skills).map(k => ({ k, label: k })), k => skills[k] || 0, k => { const n = ((skills[k] || 0) + 1) % 3; if (n) skills[k] = n; else delete skills[k]; });
-    chipRow('Saving throws', ABILITIES.map(k => ({ k, label: k })), k => saves.has(k), k => { saves.has(k) ? saves.delete(k) : saves.add(k); });
+    // Standard rules (owner 2026-12-11): for a standard class the saves come from the class and skills are limited (class picks plus background extras); the switch turns it all off for a free pick.
+    const ruleRow = el('label', 'ch-field'); const ruleBox = el('input'); ruleBox.type = 'checkbox'; ruleBox.id = 'chrules'; ruleBox.checked = !c.freeform; ruleRow.append(el('span', '', 'Standard rules'), ruleBox);
+    const ruleNote = el('div', 'ch-hint'); ruleNote.id = 'chrulenote'; f.append(ruleRow, ruleNote);
+    const rules = () => (ruleBox.checked ? classRules(cls.value) : null);
+    const refreshRules = () => { const r = rules(); ruleRow.hidden = !classRules(cls.value);
+      if (!r) { ruleNote.textContent = classRules(cls.value) ? 'Off: pick any skills and saves.' : 'Write-in class: pick any skills and saves.'; return; }
+      const rep = proficiencyReport(r, skills, [...saves]);
+      ruleNote.textContent = `${cls.value.trim()}: ${rep.picked} of ${rep.limit} skills (${r.pick} from the class${r.skills ? ' list, shown bold' : ', any'}, ${BACKGROUND_EXTRA} from a background); saves ${r.saves.join(' and ')} come from the class, ${SAVE_EXTRA} more from a race or feat.`; };
+    const classSkill = k => { const r = rules(); return !!r && !!r.skills && r.skills.includes(k); };
+    const applyClass = () => { const r = rules(); if (r) { const keep = [...saves].filter(a => !r.saves.includes(a)).slice(0, SAVE_EXTRA); saves.clear(); r.saves.forEach(a => saves.add(a)); keep.forEach(a => saves.add(a)); } repaints.forEach(q => q()); refreshRules(); };
+    cls.addEventListener('change', applyClass); ruleBox.onchange = applyClass;
+    chipRow('Proficient skills (tap again for expertise)', Object.keys(sh.skills).map(k => ({ k, label: k })), k => skills[k] || 0, k => { const n = ((skills[k] || 0) + 1) % 3, before = skills[k]; if (n) skills[k] = n; else delete skills[k]; const r = rules();
+      if (r && n === 1 && proficiencyReport(r, skills, [...saves]).problems.some(p => /skills/.test(p))) { if (before) skills[k] = before; else delete skills[k]; ruleNote.textContent = `Not allowed: ${k} would break the ${cls.value.trim()} limits. Switch Standard rules off to pick freely.`; ruleNote.classList.add('warn'); setTimeout(() => ruleNote.classList.remove('warn'), 2500); return false; } },
+      k => classSkill(k));
+    chipRow('Saving throws', ABILITIES.map(k => ({ k, label: k })), k => saves.has(k), k => { const r = rules(); if (r && r.saves.includes(k)) return; if (saves.has(k)) { saves.delete(k); return; } if (r && [...saves].filter(a => !r.saves.includes(a)).length >= SAVE_EXTRA) { ruleNote.textContent = `Only ${SAVE_EXTRA} save beyond the class pair; untick the extra one first.`; return; } saves.add(k); },
+      k => { const r = rules(); return !!r && r.saves.includes(k); });
     chipRow('Traits', Object.entries(TRAITS).map(([k, t]) => ({ k, label: t.name })), k => traits.has(k), k => { traits.has(k) ? traits.delete(k) : traits.add(k); });
+    refreshRules();
     const save1 = () => {
       const patch = { name: name.value.trim() || c.name, class: cls.value.trim() || undefined, species: species.value.trim() || undefined, background: background.value.trim() || undefined, level: +lvl.value || 1, ac: ac.value === '' ? undefined : +ac.value,
         hitDie: hd.value ? +hd.value : undefined, hp: hp.value === '' ? undefined : { max: +hp.value, cur: Math.min(c.hp && c.hp.cur !== undefined ? c.hp.cur : +hp.value, +hp.value) },
         stats: Object.fromEntries(ABILITIES.map(a => [a, +bonus[a].value ? { base: +base[a].value, bonus: +bonus[a].value } : { base: +base[a].value }])),
-        proficient: { skills, saves: [...saves] }, traits: [...traits] };
+        proficient: { skills, saves: [...saves] }, traits: [...traits], freeform: ruleBox.checked ? undefined : true };
       const r = ops.edit(c.id, patch);
       if (!r.ok) { errs.replaceChildren(...r.errors.map(e => el('div', '', e))); return; }
       go('sheet', c.id);

@@ -61,7 +61,7 @@ test('the Characters tab: add, edit, see the sheet and the card, and it all surv
   /* the id was made when the character was added and stays put when it is renamed */
   const saved = await app.run(pd => pd.bagToJSON().characters[0]);
   expect(saved).toMatchObject({ id: 'new-character', name: 'Vex', class: 'Rogue', level: 3, ac: 15, hp: { max: 24, cur: 24 }, hitDie: 8, traits: ['halfling-lucky'],
-    stats: { dex: { base: 14, bonus: 3 }, wis: { base: 14 }, str: { base: 8 } }, proficient: { skills: { stealth: 2, perception: 1 }, saves: ['dex'] } });
+    stats: { dex: { base: 14, bonus: 3 }, wis: { base: 14 }, str: { base: 8 } }, proficient: { skills: { stealth: 2, perception: 1 }, saves: ['dex', 'int'] } });   // a standard class (Rogue, typed) sets its two saves: dex and int
 });
 
 test('the edit form shows why a value is refused and keeps the character as it was; Delete removes it', async ({ app, page }) => {

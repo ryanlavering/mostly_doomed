@@ -114,3 +114,14 @@ test('@quick newCharacter starts at level 1 with ten in everything and nothing p
   expect(C.normalizeCharacter({ ...c, id: 'grix' }).dropped).toEqual([]);
   expect(C.newCharacter('').name).toBe('New character');
 });
+test('class rules: Fighter picks, background extras, saves, write-in class has none', async () => {
+  const { classRules, proficiencyReport, CLASS_RULES } = await import('../src/characters.js');
+  expect(Object.keys(CLASS_RULES).length).toBe(13);
+  for (const [n, r] of Object.entries(CLASS_RULES)) { expect(r.saves.length, n).toBe(2); expect([6, 8, 10, 12]).toContain(r.die); }
+  const f = classRules('fighter');
+  expect(proficiencyReport(f, { athletics: 1, perception: 1 }, ['str', 'con']).problems).toEqual([]);
+  expect(proficiencyReport(f, { athletics: 1, perception: 1, arcana: 1, history: 1 }, ['str', 'con']).problems).toEqual([]);   // history is on the list, arcana is one outside extra
+  expect(proficiencyReport(f, { athletics: 1, perception: 1, arcana: 1, deception: 1, nature: 1 }, ['str', 'con']).problems.length).toBeGreaterThan(0);
+  expect(proficiencyReport(f, { athletics: 1 }, ['str']).problems.join()).toContain('con');
+  expect(classRules('Blood Hunter')).toBeNull();
+});

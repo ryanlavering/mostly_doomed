@@ -20,6 +20,38 @@ const XP_5E = [0, 300, 900, 2700, 6500, 14000, 23000, 34000, 48000, 64000, 85000
 export const ASI_LEVELS_5E = [4, 8, 12, 16, 19];
 
 export const SHEETS = { '5e': { name: 'Dungeons & Dragons 5e', abilities: ABILITIES, skills: SKILLS_5E, saves: ABILITIES, xp: XP_5E, maxLevel: 20, asiLevels: ASI_LEVELS_5E } };
+/* Standard 5e class rules (owner 2026-12-11, "Standard rules" switch): hit die, the two saves the class fixes, and how many skills come from which list.
+   skills:null means any skill. Background and species add a little more, so the rules allow BACKGROUND_EXTRA skills from outside the class list and one extra save. */
+const ALLSK = null;
+export const CLASS_RULES = {
+  Barbarian: { die: 12, saves: ['str', 'con'], pick: 2, skills: ['animal handling', 'athletics', 'intimidation', 'nature', 'perception', 'survival'] },
+  Bard: { die: 8, saves: ['dex', 'cha'], pick: 3, skills: ALLSK },
+  Cleric: { die: 8, saves: ['wis', 'cha'], pick: 2, skills: ['history', 'insight', 'medicine', 'persuasion', 'religion'] },
+  Druid: { die: 8, saves: ['int', 'wis'], pick: 2, skills: ['arcana', 'animal handling', 'insight', 'medicine', 'nature', 'perception', 'religion', 'survival'] },
+  Fighter: { die: 10, saves: ['str', 'con'], pick: 2, skills: ['acrobatics', 'animal handling', 'athletics', 'history', 'insight', 'intimidation', 'perception', 'survival'] },
+  Monk: { die: 8, saves: ['str', 'dex'], pick: 2, skills: ['acrobatics', 'athletics', 'history', 'insight', 'religion', 'stealth'] },
+  Paladin: { die: 10, saves: ['wis', 'cha'], pick: 2, skills: ['athletics', 'insight', 'intimidation', 'medicine', 'persuasion', 'religion'] },
+  Ranger: { die: 10, saves: ['str', 'dex'], pick: 3, skills: ['animal handling', 'athletics', 'insight', 'investigation', 'nature', 'perception', 'stealth', 'survival'] },
+  Rogue: { die: 8, saves: ['dex', 'int'], pick: 4, skills: ['acrobatics', 'athletics', 'deception', 'insight', 'intimidation', 'investigation', 'perception', 'performance', 'persuasion', 'sleight of hand', 'stealth'] },
+  Sorcerer: { die: 6, saves: ['con', 'cha'], pick: 2, skills: ['arcana', 'deception', 'insight', 'intimidation', 'persuasion', 'religion'] },
+  Warlock: { die: 8, saves: ['wis', 'cha'], pick: 2, skills: ['arcana', 'deception', 'history', 'intimidation', 'investigation', 'nature', 'religion'] },
+  Wizard: { die: 6, saves: ['int', 'wis'], pick: 2, skills: ['arcana', 'history', 'insight', 'investigation', 'medicine', 'religion'] },
+  Artificer: { die: 8, saves: ['con', 'int'], pick: 2, skills: ['arcana', 'history', 'investigation', 'medicine', 'nature', 'perception', 'sleight of hand'] },
+};
+export const BACKGROUND_EXTRA = 2, SAVE_EXTRA = 1;
+/** The rules for a class name (any capitalisation), or null for a write-in class. */
+export const classRules = name => { const k = Object.keys(CLASS_RULES).find(n => n.toLowerCase() === String(name || '').trim().toLowerCase()); return k ? CLASS_RULES[k] : null; };
+/** Check proficiencies against a class's rules. skills: {name: 1|2}, saves: [ab]. Returns counts and the problems as plain sentences (empty = fine). */
+export function proficiencyReport(rules, skills, saves) {
+  const picked = Object.keys(skills || {}).filter(k => skills[k]), inList = k => !rules.skills || rules.skills.includes(k);
+  const outside = picked.filter(k => !inList(k)).length, limit = rules.pick + BACKGROUND_EXTRA, problems = [];
+  if (outside > BACKGROUND_EXTRA) problems.push(`${outside} skills are outside the class list (up to ${BACKGROUND_EXTRA} can come from a background)`);
+  if (picked.length > limit) problems.push(`${picked.length} skills chosen, ${limit} allowed (${rules.pick} from the class, ${BACKGROUND_EXTRA} from a background)`);
+  const extraSaves = (saves || []).filter(a => !rules.saves.includes(a)).length, missing = rules.saves.filter(a => !(saves || []).includes(a));
+  if (missing.length) problems.push(`the class saves ${missing.join(' and ')} should be on`);
+  if (extraSaves > SAVE_EXTRA) problems.push(`${extraSaves} extra saves (one can come from a race or feat)`);
+  return { picked: picked.length, outside, limit, extraSaves, problems };
+}
 const sheetOf = ch => SHEETS[(ch && ch.system) || '5e'] || SHEETS['5e'];
 
 const isInt = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
@@ -116,6 +148,7 @@ export function normalizeCharacter(raw) {
   if ('alignment' in c && c.alignment !== '' && !ALIGNMENTS.includes(c.alignment)) drop('alignment', 'is not one of the nine');
   if ('class' in c && typeof c.class !== 'string') drop('class', 'must be text');
   else if (typeof c.class === 'string') c.class = c.class.slice(0, 40);
+  if ('freeform' in c && typeof c.freeform !== 'boolean') drop('freeform', 'must be true or false');   // true = the Standard rules switch is off for this character
   for (const k of ['species', 'background']) { if (k in c && typeof c[k] !== 'string') drop(k, 'must be text'); else if (typeof c[k] === 'string') c[k] = c[k].slice(0, 40); }   // pick-or-type text, no rules yet
   if ('design' in c && typeof c.design !== 'string') drop('design', 'must be a design id');
   if ('proficient' in c) {
