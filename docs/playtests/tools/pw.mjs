@@ -14,7 +14,7 @@ const FREE = ['say', 'note', 'finding', 'round'].includes(cmd);
 const LOG = ROOT + 'log/';   // significant-moment screenshots for replay (a say, a finding, a read of the page, an explicit shot); events carry the file name in img
 async function capture(pg) { try { mkdirSync(LOG, { recursive: true }); const name = `${Date.now()}-${role}.jpg`; await pg.screenshot({ path: LOG + name, type: 'jpeg', quality: 55, timeout: 5000 }); return name; } catch { return null; } }
 const throttle = () => { try { const f = LOG + '.last-' + role, last = existsSync(f) ? +readFileSync(f, 'utf8') : 0; if (Date.now() - last < 2500) return false; writeFileSync(f, String(Date.now())); return true; } catch { return true; } };
-if (!port || !cmd) { console.error('usage: node pw.mjs <dm|p1|p2|p3> <open|shot|text|snap|click|clickxy|type|press|drag|wheel|size|close|select|selects|fill|fields|clickx|say|finding|note|round> ...  (say "play-log line"; finding "title" [severity] [detail]; note/round are for the table runner)'); process.exit(2); }
+if ((!port && !['say', 'note', 'finding', 'round'].includes(cmd)) || !cmd) { console.error('usage: node pw.mjs <dm|p1|p2|p3> <open|shot|text|snap|click|clickxy|type|press|drag|wheel|size|close|select|selects|fill|fields|clickx|say|finding|note|round> ...  (say "play-log line"; finding "title" [severity] [detail]; note/round are for the table runner)'); process.exit(2); }
 const up = () => fetch(`http://127.0.0.1:${port}/json/version`).then(r => r.ok, () => false);
 if (FREE) {
   let img = null;
