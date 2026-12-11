@@ -1537,6 +1537,7 @@
    "d%",
    "Adv",
    "Dis",
+   "Secret",
    "#bagbtn ",
    "#drawerbtn "
   ]
@@ -6415,6 +6416,7 @@
    "d%",
    "Adv",
    "Dis",
+   "Secret",
    "#bagbtn ",
    "#drawerbtn "
   ]
