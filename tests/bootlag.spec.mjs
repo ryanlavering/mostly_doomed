@@ -19,7 +19,7 @@ test.describe('boot progress and lag monitor', () => {
     await app.open(); await settle(page);
     const ev = await page.evaluate(async () => {
       await new Promise(r => setTimeout(r, 300));
-      window.__lag.span('test-block', () => { const t = performance.now(); while (performance.now() - t < 1300); });
+      window.__lag.showToast = true; window.__lag.span('test-block', () => { const t = performance.now(); while (performance.now() - t < 1300); });
       await new Promise(r => setTimeout(r, 400));
       return window.__lag.report().events.find(e => e.src === 'heartbeat');
     });

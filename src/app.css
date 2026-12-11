@@ -395,3 +395,9 @@ body #qbar.storyq .dact button.rbtn{flex:1 1 44px;max-width:72px;min-width:44px;
 body.throwing #qbar #rollbtn{font-size:0} body.throwing #qbar #rollbtn::after{content:'Rolling…';font-size:14px;animation:rollpulse 1s ease-in-out infinite} @keyframes rollpulse{50%{opacity:.45}}
 /* PD-142.14.6: the last-roll chip stays in view while the skill list scrolls under it, so lightning rolls give feedback anywhere on the sheet */
 .ch-last{position:sticky;top:0;z-index:3;background:#171a22;box-shadow:0 4px 8px -4px rgba(0,0,0,.6)}
+/* round 6: the Back chip is a button, not a tooltip: accent fill, arrow, larger target */
+#backtosheet{background:var(--accent,#d9a441);color:#14171f;border:0;border-radius:999px;padding:10px 18px;font:600 14px/1 inherit;font-family:inherit;cursor:pointer;box-shadow:0 3px 14px rgba(0,0,0,.55)}#backtosheet::before{content:'← ';font-weight:800}
+/* round 6: at 390 px the Species/Background rows pushed their dice button out of the card */
+.ch-field .ch-rowdice{min-width:0;flex:1 1 0}.ch-field .ch-rowdice .ch-combo{min-width:0;width:auto;flex:1 1 0}.ch-field>span:first-child{flex:none}.ch-rowdice .btn.dice{flex:none}
+/* round 6: on a phone the item name was squeezed to one word per line by Equipped, Use and Cancel; the text takes a line of its own and the controls wrap below */
+@media (max-width:520px){ .ch-item .ch-grow{flex:1 1 calc(100% - 50px);min-width:0} .ch-item .ch-grow+.ch-eq{margin-left:36px} }

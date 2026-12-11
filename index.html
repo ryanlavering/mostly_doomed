@@ -88,7 +88,7 @@
 (function(){
   var KEEP=60, MIN=200, TOAST=1000, KEY='prettydice.lag', HB=100;
   var events=[], spans=[], stack=[], inputs=[], T0=performance.now(), prev=[]; try{ prev=JSON.parse(localStorage.getItem(KEY)||'[]'); }catch(e){}
-  var L=window.__lag={ events:events, ctx:null, min:MIN, toast:TOAST, enabled:true };
+  var L=window.__lag={ events:events, ctx:null, min:MIN, toast:TOAST, enabled:true, showToast:/[?&]debug\b/.test(location.search) };   /* the on-screen toast is for ?debug; players are not shown diagnostics (round 6) */
   function now(){ return performance.now(); }
   function r(x){ return Math.round(x); }
   function post(){ if(L.worker) try{ L.worker.postMessage({t:Date.now(),ops:stack.map(function(o){return o.name;}),stage:L.stage(),input:inputs.length?inputs[inputs.length-1]:null}); }catch(e){} }
@@ -109,7 +109,7 @@
     var recent=inputs.filter(function(i){ return now()-i.t<5000; }).slice(-4).map(function(i){ return {ago:r(now()-i.t),what:i.what}; }); if(recent.length) ev.input=recent;
     if(L.ctx) try{ ev.app=L.ctx(); }catch(e){ ev.app={err:String(e)}; } try{ var m=performance.memory; if(m) ev.heapMB=r(m.usedJSHeapSize/1048576); }catch(e){}
     events.push(ev); if(events.length>KEEP) events.shift(); persist(); if(ev.ms>=1) try{ console.warn('[lag] '+ev.src+' '+ev.ms+' ms'+(ev.ops&&ev.ops.length?' in '+ev.ops.map(function(o){return o.name+' '+o.ms+'ms';}).join(', '):''),ev); }catch(e){}
-    if(ev.ms>=L.toast&&ev.src==='heartbeat') showToast(ev); }
+    if(ev.ms>=L.toast&&ev.src==='heartbeat'&&L.showToast) showToast(ev); }
   /* heartbeat */
   var last=now(), hiddenAt=document.hidden?last:-1e9;
   document.addEventListener('visibilitychange',function(){ hiddenAt=now(); last=now(); });

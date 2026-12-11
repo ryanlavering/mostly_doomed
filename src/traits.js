@@ -16,7 +16,7 @@ export function applyRule(rule, terms) {
   });
   return changed ? out : null;
 }
-const luckyReport = detail => { const m = String(detail).match(/\b1→\d+/g); return m ? 'Lucky: ' + m.join(', ') : 'Lucky: no 1 rolled'; };   // read back from the roll's own detail text (the engine's log line)
+const luckyReport = detail => { const m = String(detail).match(/\b1→\d+/g); return m ? 'Lucky: ' + m.join(', ') : null; };   // nothing to report when no 1 came up   // read back from the roll's own detail text (the engine's log line)
 export const TRAITS = {
   'halfling-lucky': { name: 'Halfling Lucky', tags: ['attack', 'check', 'save'], rule: 'd20 -> d20r1', summary: 'When you roll a 1 on a d20 for an attack, check or save, reroll the die and use the new roll.', note: 'Lucky: a natural 1 is rerolled', report: luckyReport },
   'feral-instinct': { name: 'Feral Instinct', tags: ['initiative'], rule: 'd20 -> d20adv', summary: 'Barbarian: you have advantage on initiative rolls.', note: 'Feral Instinct: advantage on initiative' },
@@ -54,5 +54,5 @@ export function resolveRoll(roll, character, tags = [], table = TRAITS) {
 
 /** What the traits did to a finished roll, one line each, for the result and the log. `notes` is resolveRoll's notes. */
 export function traitReports(notes, detail, table = TRAITS) {
-  return notes.map(n => { const tr = table[n.trait]; return tr && tr.report ? tr.report(detail) : n.text; });
+  return notes.map(n => { const tr = table[n.trait]; return tr && tr.report ? tr.report(detail) : n.text; }).filter(Boolean);
 }

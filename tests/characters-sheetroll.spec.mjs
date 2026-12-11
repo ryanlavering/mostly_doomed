@@ -28,8 +28,8 @@ test('rolling it logs the sheet label, character, tags and what Lucky did, and w
     expect(r.e).toMatchObject({ set: 'Stealth · Vex', character: 'vex', tags: ['check', 'skill'] });
     expect(r.e.notation).toBe('1d20r1+7'); expect(r.ev).toHaveLength(1); expect(r.ev[0]).toMatchObject({ type: 'roll', data: { key: 'skill:stealth', at: r.e.ts } });
     const arrow = r.e.detail.match(/\b1→(\d+)/);
-    if (arrow) { sawArrow++; expect(r.e.notes).toEqual([`Lucky: 1→${arrow[1]}`]); } else { sawPlain++; expect(r.e.notes).toEqual(['Lucky: no 1 rolled']); }
-    expect(r.res).toBe(r.e.notes[0]); expect(r.ev[0].text).toBe(`Stealth ${r.e.total} (${r.e.notes[0]})`);
+    if (arrow) { sawArrow++; expect(r.e.notes).toEqual([`Lucky: 1→${arrow[1]}`]); } else { sawPlain++; expect(r.e.notes || []).toEqual([]); }
+    if (r.e.notes && r.e.notes.length) { expect(r.res).toBe(r.e.notes[0]); expect(r.ev[0].text).toBe(`Stealth ${r.e.total} (${r.e.notes[0]})`); } else { expect(r.res).toBeNull(); expect(r.ev[0].text.trim().startsWith(`Stealth ${r.e.total}`)).toBe(true); }
     expect(+r.e.total).toBeGreaterThanOrEqual(8); expect(+r.e.total).toBeLessThanOrEqual(27);   // d20 + 7, a rerolled 1 included
   }
   expect(sawArrow).toBeGreaterThan(0); expect(sawPlain).toBeGreaterThan(0);
