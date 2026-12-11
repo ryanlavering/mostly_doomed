@@ -401,3 +401,4 @@ body.throwing #qbar #rollbtn{font-size:0} body.throwing #qbar #rollbtn::after{co
 .ch-field .ch-rowdice{min-width:0;flex:1 1 0}.ch-field .ch-rowdice .ch-combo{min-width:0;width:auto;flex:1 1 0}.ch-field>span:first-child{flex:none}.ch-rowdice .btn.dice{flex:none}
 /* round 6: on a phone the item name was squeezed to one word per line by Equipped, Use and Cancel; the text takes a line of its own and the controls wrap below */
 @media (max-width:520px){ .ch-item .ch-grow{flex:1 1 calc(100% - 50px);min-width:0} .ch-item .ch-grow+.ch-eq{margin-left:36px} }
+#logpanel .liscore{width:46px;flex:none;background:transparent;border:1px solid var(--line);border-radius:6px;color:var(--ink);font:inherit;font-weight:700;text-align:center;padding:2px 2px}#logpanel .litie{color:var(--accent,#d9a441);font-size:10px;letter-spacing:.06em;text-transform:uppercase;flex:none}

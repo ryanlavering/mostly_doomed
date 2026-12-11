@@ -146,3 +146,16 @@ test('raising max HP on a character at full health raises current HP too; a hurt
   await page.fill('#chhp', '28'); await page.locator('#charlist .btn.pri', { hasText: 'Save' }).click();
   expect(await page.evaluate(() => window.__pd.charOps.list()[0].hp)).toEqual({ max: 28, cur: 28 });
 });
+
+test('an initiative score can be edited in place, the row re-sorts, and equal scores show a tie mark (round 7)', async ({ app, page }) => {
+  await app.open(); await app.nav.toPlay(); await app.run(pd => pd.simRoll()); await app.nav.openLog(); await app.run(pd => pd.renderLog());
+  await page.click('#logpanel .liopen');
+  for (const [n, s] of [['Thorn', '11'], ['Pip', '14'], ['Mira', '9']]) { await page.fill('.liadd input[placeholder="Name"]', n); await page.fill('.liadd input[type="number"]', s); await page.click('.liadd .linkbtn:has-text("Add")'); }
+  await page.click('.liadd .linkbtn:has-text("Done")');
+  const scores = page.locator('#logpanel .liscore');
+  await scores.nth(1).fill('14'); await scores.nth(1).press('Enter');   // Thorn: 11 -> 14, ties with Pip
+  await expect(page.locator('#logpanel .litie')).toHaveCount(2);
+  expect(await page.locator('#logpanel .lir input[aria-label="Initiative name"]').evaluateAll(a => a.map(x => x.value))).toEqual(['Pip', 'Thorn', 'Mira']);
+  await page.locator('#logpanel .liscore').last().fill('20'); await page.locator('#logpanel .liscore').last().press('Enter');
+  expect(await page.locator('#logpanel .lir input[aria-label="Initiative name"]').evaluateAll(a => a.map(x => x.value))).toEqual(['Mira', 'Pip', 'Thorn']);
+});

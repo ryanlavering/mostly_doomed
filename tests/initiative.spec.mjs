@@ -24,7 +24,7 @@ test('the roll log shows a + init button per roll and the tracker rows, names ed
   await app.run(pd => pd.renderLog());
   await page.locator('#logpanel .ini').first().click();
   await expect(page.locator('#logpanel .lir')).toHaveCount(3);
-  await page.locator('#logpanel .lir input').first().fill('Goblin A'); await page.locator('#logpanel .lir input').first().blur();
+  await page.locator('#logpanel .lir input[aria-label="Initiative name"]').first().fill('Goblin A'); await page.locator('#logpanel .lir input[aria-label="Initiative name"]').first().blur();
   expect(await app.run(pd => pd.bag.init.rows.some(r => r.name === 'Goblin A'))).toBe(true);
   await page.locator('#logpanel .lih .linkbtn', { hasText: 'Next' }).click();
   await expect(page.locator('#logpanel .lih')).toContainText('round 1');
@@ -37,7 +37,7 @@ test('renaming a combatant sets its roll log label, kept after the row is delete
   await app.nav.openLog();
   await app.run(pd => pd.renderLog());
   await page.locator('#logpanel .ini').first().click();
-  const inp = page.locator('#logpanel .lir input').first();
+  const inp = page.locator('#logpanel .lir input[aria-label="Initiative name"]').first();
   await inp.fill('Goblin boss'); await inp.press('Enter');
   await expect(page.locator('#logpanel .lbl').first()).toHaveText('Goblin boss');
   await page.locator('#logpanel .lir button[aria-label="Remove from initiative"]').first().click();

@@ -1461,6 +1461,7 @@ function lookupTable(table,total){ const n=+total; if(!table||!Number.isFinite(n
 /* initiative tracker (PD-142.14.1.8): rows come from roll-log entries (each roll of a group, or a single total); lives at the top of the roll log */
 const initOps={
   get(){ return bag.init||(bag.init={rows:[],turn:0,round:1}); },
+  setScore(row,v){ const I=this.get(), cur=I.rows[I.turn]; row.total=v; this.sorted(); I.turn=Math.max(0,cur?I.rows.indexOf(cur):0); save(); },
   sorted(){ const I=this.get(); I.rows.sort((a,b)=>b.total-a.total); return I; },   // stable: ties keep the order they were added
   add(rows){ const I=this.get(); for(const r of rows) if(Number.isFinite(+r.total)) I.rows.push({name:String(r.name||'Roll').slice(0,30),total:+r.total,...(r.ts?{ts:r.ts}:{})}); this.sorted(); I.turn=Math.min(I.turn,Math.max(0,I.rows.length-1)); save(); },
   fromEntry(e){ const parts=String(e.total).split(' · ').map(Number), base=e.label||e.roller||e.set||'Roll';
@@ -1487,7 +1488,10 @@ function renderInit(p){ let I=bag.init;
   const box=el('div','linit'), h=el('div','lih'); h.append(el('span','',`Initiative · round ${I.round}`));
   const nx=el('button','linkbtn','Next'); nx.type='button'; nx.onclick=()=>{ initOps.next(); renderLog(); }; const cl=el('button','linkbtn','Clear'); cl.type='button'; cl.onclick=()=>{ initOps.clear(); renderLog(); }; const r=el('span','lhr'); r.append(nx,cl); h.append(r); box.append(h);
   I.rows.forEach((row,i)=>{ const d=el('div','lir'+(i===I.turn?' now':'')), n=el('input'); n.type='text'; n.maxLength=30; n.value=row.name; n.setAttribute('aria-label','Initiative name'); n.onkeydown=ev=>{ ev.stopPropagation(); if(ev.key==='Enter') n.blur(); }; n.onchange=()=>{ row.name=n.value.trim().slice(0,30)||row.name; const le=row.ts&&bag.log.find(x=>x.ts===row.ts); if(le) le.label=row.name; save(); setTimeout(()=>{ const f=document.activeElement; if(!(f&&f.closest&&f.closest('.lir'))) renderLog(); },0); };   /* round 6/7: a full re-render on every rename threw away the click into the next name (the middle rename was lost); redraw only once focus has left the rows */   // the new name becomes the roll's label in the log, and stays when the row is deleted (PD-142.14.1.8.1)
-    const x=el('button','linkbtn','✕'); x.type='button'; x.setAttribute('aria-label','Remove from initiative'); x.onclick=()=>{ initOps.remove(i); renderLog(); }; d.append(el('b','',String(row.total)),n,x); box.append(d); });
+    const x=el('button','linkbtn','✕'); x.type='button'; x.setAttribute('aria-label','Remove from initiative'); x.onclick=()=>{ initOps.remove(i); renderLog(); }; const sc=el('input','liscore'); sc.type='number'; sc.inputMode='numeric'; sc.value=String(row.total); sc.setAttribute('aria-label','Initiative score'); sc.onkeydown=ev=>{ ev.stopPropagation(); if(ev.key==='Enter') sc.blur(); };
+      sc.onchange=()=>{ if(sc.value===''||!Number.isFinite(+sc.value)){ sc.value=String(row.total); return; } initOps.setScore(row,+sc.value); setTimeout(()=>{ const f=document.activeElement; if(!(f&&f.closest&&f.closest('.lir'))) renderLog(); },0); };   // a typed score replaces a rolled one (round 7: the table agrees a number, the row follows)
+      const tie=(I.rows[i-1]&&I.rows[i-1].total===row.total)||(I.rows[i+1]&&I.rows[i+1].total===row.total);
+      d.append(sc,n,...(tie?[Object.assign(el('small','litie','tie'),{title:'Same score as a neighbour: the order here was set by hand or by entry order'})]:[]),x); box.append(d); });
   if(initFormOpen) box.append(initAddForm()); else { const a=el('button','linkbtn liopen','+ Add by hand'); a.type='button'; a.onclick=()=>{ initFormOpen=true; renderLog(); const nn=document.querySelector('#logpanel .liadd input'); if(nn) nn.focus(); }; box.append(a); }
   p.append(box); }
 function toast(msg){ const t=$('toast'); if(!t) return; t.textContent=msg; t.hidden=false; clearTimeout(toast.t); toast.t=setTimeout(()=>{ t.hidden=true; },2600); }
