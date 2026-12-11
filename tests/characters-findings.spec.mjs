@@ -77,3 +77,10 @@ test('a Halfling gets Halfling Lucky from the creator and from Edit; a stale HP 
   await page.getByRole('button', { name: 'Edit' }).click(); await page.click('#charlist .ch-acts .btn:has-text("Cancel")');
   await expect(page.locator('#chhpundo')).toHaveCount(0);
 });
+
+test('Save in the set editor works on the first tap even right after typing the formula', async ({ app, page }) => {
+  await app.open({ seed: 7 }); await page.click('#bagbtn'); await page.click('#sheettabs button[data-tab="sets"]');
+  await page.locator('#setsave').click();
+  const ed = page.locator('#setlist .seted'); await ed.locator('.sename').fill('Axe'); const f = ed.locator('.senote'); await f.fill('d20+4'); await ed.locator('.sesave').click();
+  await expect.poll(() => app.run(pd => pd.bag.sets.map(s => s.name + ':' + (s.mod ?? ''))).then(a => a.join(','))).toContain('Axe:4');
+});
