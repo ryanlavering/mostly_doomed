@@ -1,6 +1,7 @@
 // Live table viewer for agent playtests: a 2x2 grid of the four role browsers (DM, p1, p2, p3) plus a sidebar of live updates
 // and commentary. Open the printed URL in any browser (a small window works well as a picture-in-picture view).
 //   node live.mjs [port=8150]          serves the viewer; reads PT_DIR/events.jsonl and screenshots the role browsers over CDP
+//   node live.mjs bundle <outdir> [--inline]   (--inline: screenshots embedded as data URIs, one portable file)
 //   node live.mjs bundle <outdir>     writes a portable replay (index.html with the events embedded, plus shots/)
 //   node live.mjs export > log.md      turns PT_DIR/events.jsonl into session-log markdown (rounds, play-log lines, findings, commentary)
 // PT_DIR is the same folder pw.mjs uses. Roles/ports: dm 9301, p1 9302, p2 9303, p3 9304. Names: PT_NAMES='{"dm":"DM","p1":"Thorn",...}'.
@@ -104,10 +105,12 @@ poll();
 </script>`;
 
 if (process.argv[2] === 'bundle') {   // node live.mjs bundle <outdir>: a portable replay (index.html with the events embedded + shots/), for sharing or publishing
-  const out = process.argv[3]; if (!out) { console.error('usage: live.mjs bundle <outdir>'); process.exit(2); }
-  fs.mkdirSync(out + '/shots', { recursive: true }); const evs = readEvents(); let n = 0;
-  for (const e of evs) if (e.img && fs.existsSync(ROOT + 'log/' + e.img)) { fs.copyFileSync(ROOT + 'log/' + e.img, out + '/shots/' + e.img); n++; }
-  const page = PAGE_HTML().replace('<div id=grid>', `<script>window.__EMBED__=${JSON.stringify({ events: evs, names: NAMES }).replace(/</g, '\\u003c')}</script><div id=grid>`).replace('__NAMES__', '{}');
+  const out = process.argv[3], inline = process.argv.includes('--inline'); if (!out) { console.error('usage: live.mjs bundle <outdir> [--inline]'); process.exit(2); }
+  fs.mkdirSync(out + (inline ? '' : '/shots'), { recursive: true }); const evs = readEvents(); let n = 0;
+  for (const e of evs) if (e.img && fs.existsSync(ROOT + 'log/' + e.img)) {
+    if (inline) { const f = ROOT + 'log/' + e.img, mime = /\.png$/i.test(f) ? 'image/png' : 'image/jpeg'; e.img = `data:${mime};base64,` + fs.readFileSync(f).toString('base64'); }
+    else fs.copyFileSync(ROOT + 'log/' + e.img, out + '/shots/' + e.img); n++; }
+  const page = PAGE_HTML().replace(inline ? "IMG=EMB?'shots/':'/img/'" : '\0', inline ? "IMG=EMB?'':'/img/'" : '\0').replace('<div id=grid>', `<script>window.__EMBED__=${JSON.stringify({ events: evs, names: NAMES }).replace(/</g, '\\u003c')}</script><div id=grid>`).replace('__NAMES__', '{}');
   fs.writeFileSync(out + '/index.html', page); console.log(`bundle: ${evs.length} events, ${n} screenshots -> ${out}/index.html`); process.exit(0);
 }
 http.createServer(async (req, res) => {
