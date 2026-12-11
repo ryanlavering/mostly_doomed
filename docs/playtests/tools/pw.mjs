@@ -38,6 +38,7 @@ try {
     case 'snap': out((await page.locator('body').ariaSnapshot()).slice(0, 8000)); break;      // accessibility tree: buttons, fields, labels
     case 'click': await page.getByText(a[0], { exact: a[1] === 'exact' }).first().click({ timeout: 8000 }); out('clicked'); break;   // by visible text
     case 'clickrole': await page.getByRole(a[0], { name: a[1] }).first().click({ timeout: 8000 }); out('clicked'); break;            // clickrole button "Roll"
+    case 'clickx': await page.getByRole(a[0], { name: a[1], exact: true }).first().click({ timeout: 8000 }); out('clicked'); break;
     case 'clickxy': await page.mouse.click(+a[0], +a[1]); out('clicked'); break;
     case 'type': await page.keyboard.type(a[0]); out('typed'); break;
     case 'press': await page.keyboard.press(a[0]); out('pressed'); break;
@@ -45,6 +46,10 @@ try {
       for (let i = 1; i <= 8; i++) { await page.mouse.move(x1 + (x2 - x1) * i / 8, y1 + (y2 - y1) * i / 8); await page.waitForTimeout(25); }
       await page.mouse.up(); out('dragged'); break; }
     case 'wheel': await page.mouse.wheel(0, +a[0]); out('scrolled'); break;
+    case 'selects': out(JSON.stringify(await page.evaluate(() => [...document.querySelectorAll('select')].map((e, i) => ({ i, id: e.id, near: (e.closest('label,div')?.innerText || '').slice(0, 40).replace(/\n/g, ' '), value: e.value, options: [...e.options].map(o => o.text).slice(0, 20), visible: !!e.offsetParent }))), null, 0)); break;
+    case 'select': { const el = page.locator('select').nth(+a[0]); await el.scrollIntoViewIfNeeded(); await el.selectOption({ label: a[1] }); out('selected'); break; }   // select <index from 'selects'> "<option text>"
+    case 'fill': { const el = page.locator('input:visible, textarea:visible').nth(+a[0]); await el.fill(a[1]); out('filled'); break; }   // fill <nth visible field> "<text>"
+    case 'fields': out(JSON.stringify(await page.evaluate(() => [...document.querySelectorAll('input,textarea')].filter(e => e.offsetParent).map((e, i) => ({ i, id: e.id, ph: e.placeholder, v: e.value.slice(0, 30) }))), null, 0)); break;
     case 'wait': await page.waitForTimeout(+a[0] * 1000); out('waited'); break;
     case 'close': await browser.close().catch(() => {}); out('closed'); break;
     default: out('unknown command');
