@@ -60,6 +60,8 @@ figcaption b{color:var(--ink);display:block;font-size:14px;margin-bottom:2px}
 .al{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
 .al div{border:1px solid var(--line);border-radius:8px;padding:6px 0;text-align:center;font-size:12px;color:var(--dim);background:#1a1e2a}
 .al .on{border-color:var(--accent);color:var(--accent);font-weight:700;background:#262214}
+.sh{display:flex;flex-direction:column;gap:4px}
+.sh .rrow{padding:4px 8px}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{border:1px solid var(--line);border-radius:99px;padding:3px 10px;font-size:12px;background:#1a1e2a}
 .chip.trait{border-color:var(--accent);color:var(--accent)}
@@ -227,15 +229,21 @@ h2{font:600 20px var(--disp);margin:36px 0 12px}
 <div class="phone">
   <div class="bar"><span class="back">‹</span><span class="t">New item</span><button class="btn pri" type="button">Add</button></div>
   <div class="scroll">
-    <div class="field"><span>Name</span><span>Healing potion</span></div>
+    <div class="field" style="border-color:var(--accent)"><span>Name</span><span>Heal▏</span></div>
+    <div class="sh">
+      <div class="rrow"><svg class="ic"><use href="#i-potion"/></svg><div class="grow"><b>Heal</b>ing potion<div class="sub">used by Vex, Mira · 2 uses</div></div></div>
+      <div class="rrow"><svg class="ic"><use href="#i-potion"/></svg><div class="grow"><b>Heal</b>ing potion, greater<div class="sub">used by Mira · 1 use</div></div></div>
+      <div class="rrow"><svg class="ic"><use href="#i-scroll"/></svg><div class="grow">Scroll of <b>Heal</b>ing Word<div class="sub">used by Mira · 1 use</div></div></div>
+    </div>
     <div class="lbl">Type</div>
     <div class="ig"><div><svg class="ic"><use href="#i-ranged"/></svg>Ranged weapon</div><div><svg class="ic"><use href="#i-melee"/></svg>Melee weapon</div><div><svg class="ic"><use href="#i-twohand"/></svg>Two-hand weapon</div><div><svg class="ic"><use href="#i-shield"/></svg>Shield</div><div><svg class="ic"><use href="#i-potion"/></svg>Potion</div><div><svg class="ic"><use href="#i-jewelry"/></svg>Jewelry</div><div><svg class="ic"><use href="#i-armor"/></svg>Armor</div><div><svg class="ic"><use href="#i-helmet"/></svg>Helmet</div><div><svg class="ic"><use href="#i-gloves"/></svg>Gloves</div><div><svg class="ic"><use href="#i-pouch"/></svg>Bag or pouch</div><div><svg class="ic"><use href="#i-scroll"/></svg>Scroll</div><div><svg class="ic"><use href="#i-food"/></svg>Food</div><div><svg class="ic"><use href="#i-tool"/></svg>Tool</div><div><svg class="ic"><use href="#i-generic"/></svg>Other item</div></div>
     <div class="field"><span>Uses</span><span>2 &nbsp;·&nbsp; Durable ○</span></div>
     <div class="sub">Uses is how many times it can be used. Switch Durable on for unlimited use (a sword, armor): the count disappears and there is no Use button.</div>
     <div class="field"><span>Equipped</span><span>off</span></div>
+    <div class="field" style="display:block"><span>Notes</span><div style="color:var(--ink);margin-top:2px">Restores 2d4+2 HP. Found in the cellar.</div></div>
   </div>
 </div>
-<figcaption><b>8. Item type picker</b>Fourteen type icons so the list sorts and scans fast: ranged, melee and two-hand weapons, shield, potion, jewelry, armor, helmet, gloves, bag or pouch, scroll, food, tool, other. More can be added later; the type is a plain tag.</figcaption>
+<figcaption><b>8. Item type picker</b>Fourteen type icons so the list sorts and scans fast: ranged, melee and two-hand weapons, shield, potion, jewelry, armor, helmet, gloves, bag or pouch, scroll, food, tool, other. More can be added later; the type is a plain tag. Typing a name searches items already used anywhere in the bag (any character) and shows the matches below the field; picking one fills the type, uses and notes, which you can then change. Each item also has a free-text Notes field.</figcaption>
 </figure>
 
 <figure>
