@@ -48,6 +48,10 @@ Object.assign(SHEETS['5e'], {
   species: ['Aasimar', 'Dragonborn', 'Dwarf', 'Elf', 'Gnome', 'Goliath', 'Halfling', 'Human', 'Orc', 'Tiefling', 'Half-Elf', 'Half-Orc'],
   backgrounds: ['Acolyte', 'Artisan', 'Charlatan', 'Criminal', 'Entertainer', 'Farmer', 'Folk Hero', 'Guard', 'Guide', 'Hermit', 'Merchant', 'Noble', 'Outlander', 'Sage', 'Sailor', 'Scribe', 'Soldier', 'Urchin', 'Wayfarer'],
 });
+/** A deliberately tiny second rules system, for trying a mechanic in isolation (shown only with ?debug, see enableDebugSystems). Not meant to match any real game. */
+export const TOY_SHEET = { name: 'Toy system (debug)', abilities: ['str', 'dex', 'con', 'int', 'wis', 'cha'], skills: { fixing: 'int', hiding: 'dex', hauling: 'str' }, saves: ['dex', 'wis'], xp: [0, 100, 300, 600], maxLevel: 4, asiLevels: [],
+  hitDice: [6], hpAbility: 'dex', classes: { Tinker: { die: 6, saves: ['dex', 'wis'], pick: 1, skills: ['fixing', 'hiding'] } }, extraSkills: 0, extraSaves: 0, species: ['Gnome', 'Robot'], backgrounds: [] };
+export function enableDebugSystems() { SHEETS.toy = TOY_SHEET; }
 /** The rules for a class name (any capitalisation), or null for a write-in class. */
 export const classRules = (name, system = '5e') => { const sh = SHEETS[system] || SHEETS['5e'], tbl = sh.classes || {}, k = Object.keys(tbl).find(n => n.toLowerCase() === String(name || '').trim().toLowerCase()); return k ? { ...tbl[k], extraSkills: sh.extraSkills ?? 0, extraSaves: sh.extraSaves ?? 0 } : null; };
 /** Check proficiencies against a class's rules. skills: {name: 1|2}, saves: [ab]. Returns counts and the problems as plain sentences (empty = fine). */

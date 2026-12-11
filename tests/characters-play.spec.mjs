@@ -84,3 +84,19 @@ test('after a sheet row is rolled on the mat, a chip leads back to that sheet; X
   await page.locator('#charlist .btn.pri').click();
   expect(await page.evaluate(i => window.__pd.charOps.find(i).xp, id)).toBe(2750);
 });
+
+test('without ?debug only 5e is offered', async ({ app, page }) => {
+  await app.open();
+  await page.click('#bagbtn'); await page.click('#sheettabs button[data-tab="characters"]');
+  await expect(page.locator('#charlist .btn.pri').first()).toBeVisible(); await expect(page.locator('#chsystem')).toHaveCount(0);
+});
+
+test('?debug offers the toy rules system; a toy character uses its own system', async ({ app, page }) => {
+  await app.open({ query: 'oddball&debug=1' });
+  await page.locator('#bagbtn').dispatchEvent('click'); await page.locator('#sheettabs button[data-tab="characters"]').dispatchEvent('click');
+  const r = await page.evaluate(() => {
+    const sel = document.querySelector('#chsystem'), opts = [...sel.options].map(o => o.textContent); sel.value = 'toy';
+    document.querySelector('#charlist .btn.pri').click(); return { opts, system: window.__pd.charOps.list().at(-1).system };
+  });
+  expect(r.opts).toEqual(['Dungeons & Dragons 5e', 'Toy system (debug)']); expect(r.system).toBe('toy');
+});

@@ -131,7 +131,8 @@ const shapeK=(id,n,pips)=>{ const k=numkEnsure(numkKey(id,pips)); if(!k) return 
 import { straddlePlan, decalPieces, decalScale, STRADDLE_FAMILIES } from './straddle.js';
 import { U, makeMaterial, makeUniforms } from './material.js';
 import { STONES, STONE_KEYS, SUBSTRATES, bindState, hsl, pickPaint } from './substrates.js';
-import { STAT_NAMES, sheetRolls } from './characters.js';
+import { STAT_NAMES, sheetRolls, enableDebugSystems } from './characters.js';
+if(DBG_ON) enableDebugSystems();   // ?debug adds the toy rules system to the character list (a sandbox for trying one mechanic at a time)
 import { resolveRoll, traitReports } from './traits.js';
 import { mountCharacters } from './charui.js';
 const STAT_RE=new RegExp('^(-?)('+STAT_NAMES.join('|')+')$');

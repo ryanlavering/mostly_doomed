@@ -143,15 +143,14 @@ test('@quick hp: damage and healing stay between 0 and max; levelUp adds die plu
 });
 test('@quick a second rules system is a new SHEETS entry: skills, saves, classes, hit dice and HP ability come from it, not from 5e', async () => {
   const C = await import('../src/characters.js');
-  C.SHEETS.toy = { name: 'Toy system', abilities: ['str', 'dex', 'con', 'int', 'wis', 'cha'], skills: { fixing: 'int', hiding: 'dex' }, saves: ['dex', 'wis'], xp: [0, 100, 300], maxLevel: 3, asiLevels: [],
-    hitDice: [6], hpAbility: 'dex', classes: { Tinker: { die: 6, saves: ['dex', 'wis'], pick: 1, skills: ['fixing'] } }, extraSkills: 0, extraSaves: 0, species: ['Gnome'], backgrounds: [] };
+  C.enableDebugSystems();
   try {
     const ch = { id: 't', name: 'T', system: 'toy', level: 1, stats: { dex: { base: 14 }, int: 10 }, hitDie: 6, hp: { max: 8, cur: 8 } };
-    expect(C.sheetRolls(ch).map(r => r.key)).toEqual(['init', 'skill:fixing', 'skill:hiding', 'save:dex', 'save:wis']);   // only this system's skills and saves
+    expect(C.sheetRolls(ch).map(r => r.key)).toEqual(['init', 'skill:fixing', 'skill:hauling', 'skill:hiding', 'save:dex', 'save:wis']);   // only this system's skills and saves
     expect(C.classRules('tinker', 'toy')).toMatchObject({ die: 6, extraSkills: 0 }); expect(C.classRules('Fighter', 'toy')).toBeNull();
     expect(C.levelUp(ch, 4)).toMatchObject({ gain: 4 + 2, level: 2 });   // HP ability is dex (+2), not con
     expect(C.levelUp({ ...ch, hitDie: 8 }, 4).error).toBeTruthy();       // d8 is not a hit die in this system
-    expect(C.levelUp({ ...ch, level: 3 }, 4).error).toBeTruthy();        // this system stops at level 3
+    expect(C.levelUp({ ...ch, level: 4 }, 4).error).toBeTruthy();        // this system stops at level 4
     expect(C.normalizeCharacter(ch).dropped).toEqual([]);
   } finally { delete C.SHEETS.toy; }
 });

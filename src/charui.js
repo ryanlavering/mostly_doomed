@@ -81,7 +81,8 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
 
   function list() {
     const cs = ops.list(); setTitle(`${cs.length} character${cs.length === 1 ? '' : 's'}`);
-    const top = el('div', 'ch-top'); top.append(btn('+ Add character', 'pri', () => { const id = ops.create('New character'); go('edit', id); }));
+    const top = el('div', 'ch-top'), sysKeys = Object.keys(SHEETS), sysSel = el('select'); sysSel.id = 'chsystem'; sysSel.setAttribute('aria-label', 'Rules system'); for (const k of sysKeys) sysSel.append(new Option(SHEETS[k].name, k));
+    top.append(btn('+ Add character', 'pri', () => { const id = ops.create('New character', sysSel.value || '5e'); go('edit', id); })); if (sysKeys.length > 1) top.append(sysSel);
     const cards = cs.map(c => {
       const card = el('div', 'ch-card'); card.dataset.id = c.id; card.tabIndex = 0; card.setAttribute('role', 'button');
       const d = el('div', 'ch-die', initials(c)); d.style.background = `radial-gradient(circle at 35% 30%, hsl(${hue(c.id)} 70% 75%), hsl(${hue(c.id)} 55% 40%) 70%)`;
