@@ -132,7 +132,7 @@ export function sheetRolls(ch) {
   const rows = [], sh = sheetOf(ch);
   rows.push({ key: 'init', kind: 'INIT', label: 'Initiative', tags: ['check', 'initiative'], ability: 'dex', bonus: initiativeBonus(ch) });
   for (const [skill, ab] of Object.entries(sh.skills).sort((a, b) => a[0].localeCompare(b[0])))
-    rows.push({ key: 'skill:' + skill, kind: 'SKILL', label: skill.replace(/\b\w/g, c => c.toUpperCase()), tags: ['check', 'skill'], ability: ab, bonus: skillBonus(ch, skill) });
+    rows.push({ key: 'skill:' + skill, kind: 'SKILL', label: skill.replace(/\b\w/g, c => c.toUpperCase()), tags: skillLevel(ch, skill) ? ['check', 'skill'] : ['check', 'skill', 'untrained'], ability: ab, bonus: skillBonus(ch, skill) });
   for (const ab of sh.saves) rows.push({ key: 'save:' + ab, kind: 'SAVE', label: ab[0].toUpperCase() + ab.slice(1) + ' save', tags: ['save'], ability: ab, bonus: saveBonus(ch, ab) });
   for (const r of rows) r.terms = [{ count: 1, sides: 20, ...(ch && ch.design ? { design: ch.design } : {}) }];
   return rows;

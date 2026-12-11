@@ -43,7 +43,7 @@ nodeTest('@quick resolving never changes the roll or the character; unknown trai
   nodeExpect(JSON.stringify([roll, vex])).toBe(before);
   nodeExpect(resolveRoll({ terms: d20, mod: 0 }, { ...vex, traits: ['no-such-trait'] }, ['attack']).notes).toEqual([]);
   nodeExpect(resolveRoll({ terms: d20, mod: 0 }, { ...vex, traits: undefined }, ['attack']).terms).toEqual(d20);
-  nodeExpect(Object.keys(TRAITS)).toEqual(['halfling-lucky']);
+  nodeExpect(Object.keys(TRAITS)).toEqual(['halfling-lucky', 'feral-instinct', 'alert', 'jack-of-all-trades']);
 });
 
 test('@quick the notation box reads stat names only when a caller asks for them, and says what is missing otherwise', async ({ app }) => {
@@ -81,4 +81,16 @@ test('Lucky end to end: Vex\'s 6d20+dex resolves to r1 and the real engine rerol
     for (const d of dice) if (d.includes('→')) { arrows++; expect(d.startsWith('1→')).toBe(true); }   // only a natural 1 is ever rerolled
   }
   expect(arrows).toBeGreaterThan(0);   // over 48 dice a 1 turns up
+});
+
+test('@quick rule traits: advantage on initiative, Alert +5, Jack of All Trades only on untrained skills, a shaped d20 is left alone', async () => {
+  const { sheetRolls } = await import('../src/characters.js');
+  const bard = { id: 'b', name: 'B', level: 5, stats: { dex: { base: 14 } }, proficient: { skills: { stealth: 1 }, saves: [] }, traits: ['feral-instinct', 'alert', 'jack-of-all-trades'] };   // prof +3
+  const rows = Object.fromEntries(sheetRolls(bard).map(r => [r.key, r]));
+  const roll = r => resolveRoll({ terms: r.terms, mod: r.bonus }, bard, r.tags);
+  const init = roll(rows.init); nodeExpect(init.terms[0]).toMatchObject({ count: 2, sides: 20, keep: { mode: 'h', n: 1 } }); nodeExpect(init.mod).toBe(2 + 5); nodeExpect(init.notes.map(n => n.trait)).toEqual(['feral-instinct', 'alert']);
+  const untrained = roll(rows['skill:arcana']); nodeExpect(untrained.mod).toBe(0 + 1); nodeExpect(untrained.notes.map(n => n.trait)).toEqual(['jack-of-all-trades']);   // half of +3, rounded down
+  nodeExpect(rows['skill:stealth'].tags).not.toContain('untrained'); nodeExpect(roll(rows['skill:stealth']).notes).toEqual([]);
+  nodeExpect(roll(rows['save:dex']).notes).toEqual([]);
+  const shaped = resolveRoll({ terms: [{ count: 2, sides: 20, keep: { mode: 'l', n: 1 } }], mod: 0 }, bard, ['initiative']); nodeExpect(shaped.terms[0].keep.mode).toBe('l');   // already has disadvantage: untouched
 });

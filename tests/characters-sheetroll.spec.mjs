@@ -49,7 +49,7 @@ test('quick roll gives a result in place, logs it as quick with the character, a
     return { ok, added: pd.bag.log.length - before, e, ev: pd.charOps.find(id).log, toast: document.querySelector('#quickres').textContent };
   }, VEX);
   expect(r.ok).toBe(true); expect(r.added).toBe(1);
-  expect(r.e).toMatchObject({ set: 'Perception · Vex', quick: true, character: 'vex', tags: ['check', 'skill'] }); expect(r.e.notes[0]).toMatch(/^Lucky: /);
+  expect(r.e).toMatchObject({ set: 'Perception · Vex', quick: true, character: 'vex', tags: ['check', 'skill', 'untrained'] }); expect(r.e.notes[0]).toMatch(/^Lucky: /);   // Vex is not proficient in Perception
   expect(r.ev).toHaveLength(1); expect(r.ev[0].type).toBe('roll'); expect(r.toast).toContain('Perception · Vex'); expect(r.toast).toContain('Lucky');
 });
 

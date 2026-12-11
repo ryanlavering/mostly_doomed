@@ -1,7 +1,7 @@
 // Characters tab of the bag panel (spike stage 3, docs/design/characters-spike.md, mock-ups 1 to 3): the store ops, the card list, the Sheet view and the edit form.
 // Everything draws into one container; the bag, save and DOM helpers come in through mountCharacters so this file knows nothing about the rest of the app.
 import { ABILITIES, ABILITY_NAMES, HIT_DICE, LIMITS, SHEETS, ALIGNMENT_NAMES, ALIGNMENT_LINES, normalizeCharacter, newCharacter, scoreOf, modOf, profOf, levelOf, levelUpReady, passivePerception, initiativeBonus,
-  skillLevel, saveProficient, sheetRolls, signed, CLASS_RULES, classRules, proficiencyReport, BACKGROUND_EXTRA, SAVE_EXTRA } from './characters.js';
+  skillLevel, saveProficient, sheetRolls, signed, hpGuide, changeHp, levelUp, xpForNext, CLASS_RULES, classRules, proficiencyReport, BACKGROUND_EXTRA, SAVE_EXTRA } from './characters.js';
 import { TRAITS } from './traits.js';
 
 /* The store: every change to a character goes through here so it is validated, logged when it should be, and saved. */
@@ -29,6 +29,25 @@ export function makeCharOps({ getBag, save, slug, uniqueId, uniqueName }) {
     rename(id, name) { name = String(name || '').trim().slice(0, LIMITS.name); const c = find(id); if (!c || !name) return false; return this.edit(id, { name: uniqueName(list().filter(x => x !== c).map(x => x.name), name) }).ok; },
     remove(id) { const k = list().findIndex(c => c.id === id); if (k < 0) return false; list().splice(k, 1); for (const st of getBag().sets) if (st.character === id) delete st.character; save(); return true; },
     move(id, to) { const a = list(), k = a.findIndex(c => c.id === id); if (k < 0) return false; to = Math.max(0, Math.min(a.length - 1, to)); const [x] = a.splice(k, 1); a.splice(to, 0, x); save(); return true; },
+    /** Damage, heal or set current HP (kind 'damage' | 'heal' | 'set'); one `hp` line in the character log. */
+    hp(id, kind, n) {
+      const c = find(id); if (!c) return { ok: false, errors: ['No such character'] };
+      const r = changeHp(c, kind, n); if (r.error) return { ok: false, errors: [r.error] };
+      c.hp = r.hp; this.event(id, 'hp', `${kind === 'set' ? 'HP set to ' + r.hp.cur : (kind === 'damage' ? 'Took ' : 'Healed ') + n} (${r.hp.cur}/${r.hp.max})`, { kind, n, cur: r.hp.cur, max: r.hp.max }); return { ok: true, hp: r.hp };
+    },
+    /** Add XP (0 or more); one `xp` line in the log. */
+    addXp(id, n) {
+      const c = find(id); if (!c) return { ok: false, errors: ['No such character'] };
+      if (!Number.isInteger(n) || n < 0 || n > 9999999) return { ok: false, errors: ['XP must be a whole number, 0 or more'] };
+      c.xp = (c.xp || 0) + n; this.event(id, 'xp', `+${n} XP (total ${c.xp})`, { n, total: c.xp }); return { ok: true, xp: c.xp };
+    },
+    /** Apply a level-up with the hit-die roll (null = average). Final once applied; one `level` line in the log. */
+    levelUp(id, roll) {
+      const c = find(id); if (!c) return { ok: false, errors: ['No such character'] };
+      const r = levelUp(c, roll); if (r.error) return { ok: false, errors: [r.error] };
+      const e = this.edit(id, { level: r.level, hp: r.character.hp }); if (!e.ok) return e;
+      this.event(id, 'level', `Level ${r.level}: +${r.gain} HP (${r.usedAverage ? 'average' : 'rolled ' + roll})${r.asi ? ', ability score increase due' : ''}`, { level: r.level, gain: r.gain, roll: r.usedAverage ? null : roll }); return { ok: true, ...r };
+    },
     /** The one writer of character log lines. Newest last; the oldest fall off past the cap. */
     event(id, type, text, data) {
       const c = find(id); if (!c) return null;
@@ -42,7 +61,7 @@ const initials = c => (c.class ? c.class[0] : c.name[0] || '?').toUpperCase();
 const hue = id => { let h = 0; for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) % 360; return h; };
 
 /** Mount the tab into `root`. Returns {render, ops, view}. */
-export function mountCharacters({ root, getBag, save, el, slug, uniqueId, uniqueName, setTitle, rollRow = () => false, confirmDelete = n => confirm(`Delete ${n}?`) }) {
+export function mountCharacters({ root, getBag, save, el, slug, uniqueId, uniqueName, setTitle, rollRow = () => false, rollDie = () => false, confirmDelete = n => confirm(`Delete ${n}?`) }) {
   const ops = makeCharOps({ getBag, save, slug, uniqueId, uniqueName });
   const view = { mode: 'list', id: null };
   const go = (mode, id = null) => { view.mode = mode; view.id = id; render(); };
@@ -80,7 +99,18 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
   function sheet(c) {
     setTitle(c.name);
     const wrap = el('div', 'ch-sheet');
-    if (c.hp || typeof c.ac === 'number') { const r = el('div', 'ch-qs ch-top2'); if (c.hp) { const p = pill('HP', `${c.hp.cur ?? c.hp.max} / ${c.hp.max}`, 'hp wide'); const f = el('i'); f.style.width = Math.max(0, Math.min(100, 100 * (c.hp.cur ?? c.hp.max) / c.hp.max)) + '%'; p.prepend(f); r.append(p); } if (typeof c.ac === 'number') r.append(pill('AC', c.ac, 'wide2')); wrap.append(r); }
+    {   // HP, AC and XP: tap HP or XP to change it (stage 5)
+      const r = el('div', 'ch-qs ch-top2'), panel = el('div', 'ch-panel'); panel.hidden = true;
+      const amt = el('input'); amt.type = 'number'; amt.min = 0; amt.inputMode = 'numeric'; amt.id = 'chamt'; amt.placeholder = 'amount';
+      const msg = el('div', 'ch-hint'); const fresh = () => go('sheet', c.id);
+      const open = (kind) => { panel.hidden = panel.dataset.k === kind && !panel.hidden ? true : false; panel.dataset.k = kind; amt.value = ''; panel.replaceChildren(amt);
+        const act = (t, cls, fn) => panel.append(btn(t, cls, () => { const n = amt.value === '' ? NaN : +amt.value; const res = fn(n); if (res && !res.ok) { msg.textContent = res.errors.join('; '); panel.append(msg); } else if (!(res && res.stay)) fresh(); }));
+        if (kind === 'hp') { act('Damage', 'danger', n => ops.hp(c.id, 'damage', n)); act('Heal', 'pri', n => ops.hp(c.id, 'heal', n)); act('Set', '', n => ops.hp(c.id, 'set', n)); }
+        else { act('Add XP', 'pri', n => ops.addXp(c.id, n)); if (levelOf(c) < SHEETS[c.system || '5e'].maxLevel) act('Level up…', levelUpReady(c) ? 'pri' : '', () => { view.lvRoll = undefined; go('levelup', c.id); return { ok: true, stay: true }; }); } };
+      if (c.hp) { const p = pill('HP', `${c.hp.cur ?? c.hp.max} / ${c.hp.max}`, 'hp wide'); p.id = 'chhppill'; p.tabIndex = 0; p.setAttribute('role', 'button'); p.title = 'Tap to take damage or heal'; const f = el('i'); f.style.width = Math.max(0, Math.min(100, 100 * (c.hp.cur ?? c.hp.max) / c.hp.max)) + '%'; p.prepend(f); p.onclick = () => open('hp'); r.append(p); }
+      if (typeof c.ac === 'number') r.append(pill('AC', c.ac, 'wide2'));
+      const nx = xpForNext(c), xp = pill('XP', `${c.xp || 0}${nx ? ' / ' + nx : ''}`, levelUpReady(c) ? 'on wide2' : 'wide2'); xp.id = 'chxppill'; xp.tabIndex = 0; xp.setAttribute('role', 'button'); xp.title = 'Tap to add XP or level up'; xp.onclick = () => open('xp'); r.append(xp);
+      wrap.append(r, panel); }
     const stats = el('div', 'ch-stats');
     for (const a of ABILITIES) { const t = el('div', 'ch-stat'); t.dataset.ab = a; const v = c.stats && c.stats[a], bonus = v && typeof v === 'object' ? (v.bonus || 0) : 0;
       t.append(el('small', '', a), el('b', '', scoreOf(c, a)), el('u', '', bonus ? `${v.base}${signed(bonus)}` : ' '), el('i', '', signed(modOf(c, a)))); stats.append(t); }
@@ -125,6 +155,8 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     const lvl = field('Level', num(levelOf(c), 1, 20)); lvl.id = 'chlevel';
     const ac = field('Armor class', num(c.ac, 0, 40)); ac.id = 'chac';
     const hp = field('Max HP', num(c.hp && c.hp.max, 1, 9999)); hp.id = 'chhp';
+    const hpHint = el('div', 'ch-hint'); hpHint.id = 'chhphint'; f.append(hpHint);   // a typed max HP always wins; this only shows what 5e would give
+    const showHint = () => { const g = hpGuide({ ...c, level: +lvl.value || 1, hitDie: hd.value ? +hd.value : undefined, stats: Object.fromEntries(ABILITIES.map(a => [a, { base: +(base[a] || { value: 10 }).value || 10, bonus: +((bonus[a] || { value: 0 }).value) || 0 }])) }); hpHint.textContent = g ? `5e would give ${g.total} (first level ${g.first}, then ${g.perLevel} a level on average). Your number is used as typed.` : 'Pick a hit die to see what 5e would give.'; };
     const hd = el('select'); hd.id = 'chhd'; hd.append(new Option('none', '')); for (const d of HIT_DICE) hd.append(new Option('d' + d, d)); hd.value = c.hitDie || ''; field('Hit die', hd);
     cls.addEventListener('change', () => { const d = CLASS_DIE[cls.value.trim()]; if (d) hd.value = String(d); });   // a standard class sets the hit die (owner 2026-12-11); a write-in class leaves it alone
     const grid = el('div', 'ch-statgrid'); const base = {}, bonus = {};
@@ -153,7 +185,8 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     chipRow('Saving throws', ABILITIES.map(k => ({ k, label: k })), k => saves.has(k), k => { const r = rules(); if (r && r.saves.includes(k)) return; if (saves.has(k)) { saves.delete(k); return; } if (r && [...saves].filter(a => !r.saves.includes(a)).length >= SAVE_EXTRA) { ruleNote.textContent = `Only ${SAVE_EXTRA} save beyond the class pair; untick the extra one first.`; return; } saves.add(k); },
       k => { const r = rules(); return !!r && r.saves.includes(k); });
     chipRow('Traits', Object.entries(TRAITS).map(([k, t]) => ({ k, label: t.name })), k => traits.has(k), k => { traits.has(k) ? traits.delete(k) : traits.add(k); });
-    refreshRules();
+    refreshRules(); showHint();
+    for (const e of [lvl, hd, ...Object.values(base), ...Object.values(bonus)]) { e.addEventListener('input', showHint); e.addEventListener('change', showHint); }
     const save1 = () => {
       const patch = { name: name.value.trim() || c.name, class: cls.value.trim() || undefined, species: species.value.trim() || undefined, background: background.value.trim() || undefined, level: +lvl.value || 1, ac: ac.value === '' ? undefined : +ac.value,
         hitDie: hd.value ? +hd.value : undefined, hp: hp.value === '' ? undefined : { max: +hp.value, cur: Math.min(c.hp && c.hp.cur !== undefined ? c.hp.cur : +hp.value, +hp.value) },
@@ -169,10 +202,29 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     root.replaceChildren(bar('Edit ' + c.name, () => go('sheet', c.id)), f);
   }
 
+  function levelupScreen(c) {
+    setTitle('Level up ' + c.name);
+    const w = el('div', 'ch-sheet'), d = c.hitDie, con = modOf(c, 'con'), next = levelOf(c) + 1, guide = hpGuide(c);
+    w.append(el('div', 'ch-lead', `Level ${levelOf(c)} → ${next}`));
+    if (!HIT_DICE.includes(d) || !c.hp) { w.append(el('div', 'ch-hint warn', 'Set a hit die and max HP in Edit first.')); root.replaceChildren(bar('Level up', () => go('sheet', c.id)), w); return; }
+    const avg = Math.floor(d / 2) + 1, gainOf = r => Math.max(1, r + con);
+    w.append(el('div', 'ch-hint', `Hit die d${d}, Con ${signed(con)}. HP gained is the die plus Con, at least 1. The roll is final once applied.`));
+    const res = el('div', 'ch-result'); res.id = 'chlvres';
+    const show = () => { const r = view.lvRoll; res.textContent = r === undefined ? 'No roll yet.' : r === null ? `Average: ${avg} ${signed(con)} = +${gainOf(avg)} HP (${c.hp.max} → ${c.hp.max + gainOf(avg)})` : `Rolled ${r}: ${r} ${signed(con)} = +${gainOf(r)} HP (${c.hp.max} → ${c.hp.max + gainOf(r)})`; apply.disabled = r === undefined; };
+    const mat = btn('To the mat', 'pri', () => { rollDie(c.id, d, `Level ${next} hit die`, v => { view.lvRoll = v; go('levelup', c.id); }); });
+    mat.id = 'chlvmat'; mat.title = `Puts a d${d} on the mat; you roll it`;
+    const avgB = btn(`Take the average (${avg})`, '', () => { view.lvRoll = null; show(); }); avgB.id = 'chlvavg';
+    const apply = btn('Apply level ' + next, 'pri', () => { const r = ops.levelUp(c.id, view.lvRoll === undefined ? NaN : view.lvRoll); if (r.ok) { view.lvRoll = undefined; go('sheet', c.id); } else res.textContent = r.errors.join('; '); }); apply.id = 'chlvapply';
+    const row = el('div', 'ch-acts'); row.append(mat, avgB); w.append(row, res);
+    if ((SHEETS[c.system || '5e'].asiLevels || []).includes(next)) w.append(el('div', 'ch-hint', `Level ${next} also brings an ability score increase: raise a score in Edit after applying.`));
+    if (guide) w.append(el('div', 'ch-hint', `5e average max HP at level ${next} would be ${hpGuide({ ...c, level: next }).total}; yours is ${c.hp.max}.`));
+    const acts = el('div', 'ch-acts'); acts.append(btn('Cancel', '', () => { view.lvRoll = undefined; go('sheet', c.id); }), apply); w.append(acts); show();
+    root.replaceChildren(bar('Level up', () => go('sheet', c.id)), w);
+  }
   function render() {
     const c = view.id && ops.find(view.id);
     if (view.mode !== 'list' && !c) { view.mode = 'list'; view.id = null; }
-    if (view.mode === 'list') list(); else if (view.mode === 'edit') edit(c); else sheet(c);
+    if (view.mode === 'list') list(); else if (view.mode === 'edit') edit(c); else if (view.mode === 'levelup') levelupScreen(c); else sheet(c);
   }
   return { render, ops, view, go };
 }

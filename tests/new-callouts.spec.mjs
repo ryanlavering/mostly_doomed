@@ -21,8 +21,7 @@ test('dot expands to the comment, collapse keeps it unseen, Got it retires and p
   expect((await page.evaluate(() => window.__nf.unseen())).length).toBe(n0);
   await dots(page).first().click(); await page.locator('.nfbox .nfh').click();   // header collapses too
   await expect(page.locator('.nfbox')).toBeHidden();
-  await dots(page).first().click(); await page.locator('.nfbox .nfgot').click();   // Got it retires
-  await expect(page.locator('.nfbox')).toBeHidden();
+  await dots(page).first().click(); await page.locator('.nfbox .nfgot').click();   // Got it retires (and advances: the next callout may open at once when its anchor is on screen)
   expect((await page.evaluate(() => window.__nf.unseen())).length).toBe(n0 - 1);
   await page.reload(); await page.waitForFunction(() => window.__ready);
   expect((await page.evaluate(() => window.__nf.unseen())).length).toBe(n0 - 1);

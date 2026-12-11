@@ -59,7 +59,7 @@ test('Next switches from the Design room to the Play room when the anchor is the
   await expect(page.locator('.nfbox')).toBeVisible();
 });
 // v42-tingles: the current entries each get a visible, uncovered dot on their anchor (room/pane) at desktop and phone size, and the box stays on screen.
-const NEW42 = ['CH-1', 'CH-2', 'CH-3', 'CH-4'];   // characters spike entries (the shipped 4.2 list was cleared for the spike review build)
+const NEW42 = ['CH-1', 'CH-2', 'CH-3', 'CH-4', 'CH-5', 'CH-6', 'CH-7'];   // characters spike entries (the shipped 4.2 list was cleared for the spike review build)
 test('the current entries exist with matching card ids', async ({ app, page }) => {
   await app.open({ query: 'new=1' });
   const es = await page.evaluate(ids => ids.map(i => window.__nfEntries.find(f => f.id === i)), NEW42);
