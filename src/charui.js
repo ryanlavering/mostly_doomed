@@ -101,6 +101,14 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
   function sheet(c) {
     setTitle(c.name);
     const wrap = el('div', 'ch-sheet');
+    {   // the character's most recent roll, big enough to read at a glance (the "Back to NAME" chip returns here)
+      const e = [...(getBag().log || [])].reverse().find(x => x.character === c.id);
+      if (e) { const chip = el('div', 'ch-last'); chip.id = 'chlast'; const head = el('div', 'ch-lastl');
+        head.append(el('span', 'ch-lastn', String(e.set || e.notation).split(' · ')[0] + (e.quick ? ' ⚡' : '')), el('b', 'ch-lastt', String(e.total)));
+        chip.append(head); const sub = [e.notation, ...(e.notes || [])].filter(Boolean).join(' · '); if (sub) chip.append(el('small', 'ch-lasts', sub));
+        if (e.detail) chip.append(el('small', 'ch-lastd', e.detail));
+        chip.title = 'Last roll for this character'; wrap.append(chip); }
+    }
     {   // HP, AC and XP: tap HP or XP to change it (stage 5)
       const r = el('div', 'ch-qs ch-top2'), panel = el('div', 'ch-panel'); panel.hidden = true;
       const amt = el('input'); amt.type = 'number'; amt.min = 0; amt.inputMode = 'numeric'; amt.id = 'chamt'; amt.placeholder = 'amount';

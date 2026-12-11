@@ -100,3 +100,12 @@ test('?debug offers the toy rules system; a toy character uses its own system', 
   });
   expect(r.opts).toEqual(['Dungeons & Dragons 5e', 'Toy system (debug)']); expect(r.system).toBe('toy');
 });
+
+test('the sheet shows the character\'s last roll at the top, and the Back chip lands on it', async ({ app, page }) => {
+  const id = await openSheet(page, app);
+  await expect(page.locator('#chlast')).toHaveCount(0);
+  await page.evaluate(i => { const pd = window.__pd; pd.sheetRoll(i, 'init', 'mat'); pd.startRoll(false, false); pd.simRoll(); pd.settleRoll(); }, id);
+  await page.locator('#backtosheet').click();
+  const total = await page.evaluate(() => window.__pd.bag.log.at(-1).total);
+  await expect(page.locator('#chlast .ch-lastt')).toHaveText(String(total)); await expect(page.locator('#chlast .ch-lastn')).toHaveText('Initiative');
+});
