@@ -54,7 +54,7 @@ test('history persists across reload, and stays out of the settings store and th
   const blobs = await page.evaluate(() => ({ s: localStorage.getItem('prettydice.v1') || '', b: localStorage.getItem('prettydice.bag.v1') || '' }));
   expect(blobs.s).not.toContain('5d10'); expect(blobs.b).not.toContain('5d10');
   const json = await app.run(pd => JSON.stringify(pd.bagToJSON ? pd.bagToJSON() : pd.bag));
-  expect(json).not.toContain('rollhist'); expect(JSON.parse(json).version ?? 1).toBe(1);
+  expect(json).not.toContain('rollhist'); expect(JSON.parse(json).version ?? 1).toBe(2);
   await page.reload(); await app.ready(); await app.nav.toPlay();
   const box = page.locator('#rollbox'); await box.focus(); await box.press('ArrowUp'); await expect(box).toHaveValue('2d6'); await box.press('ArrowUp');
   await expect(box).toHaveValue('5d10');

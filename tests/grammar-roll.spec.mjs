@@ -48,7 +48,7 @@ test('the same text deals the same glyphs in a fresh page; the dice carry them',
   expect(c.slice(0, 3)).toEqual(a.glyphs);   // adding a die keeps the first three
 });
 
-test('an ordinary set has no glyphs and a Story set in the bag saves, reloads and quick-rolls; the bag stays v1', async ({ shared: app }) => {
+test('an ordinary set has no glyphs and a Story set in the bag saves, reloads and quick-rolls; the bag is v2 (characters)', async ({ shared: app }) => {
   await app.reset(1);
   const r = await app.run(async pd => {
     pd.state.notation = '3d6'; pd.state.shape = 'custom'; pd.buildDice();
@@ -62,7 +62,7 @@ test('an ordinary set has no glyphs and a Story set in the bag saves, reloads an
   expect(r.plain).toBe(true);
   expect(r.notation).toBe('4d8{noto#3}+1');
   expect(r.detail).toMatch(/^4d8: [a-z0-9 ]+=\d+ \+ [a-z0-9 ]+=\d+ \+ [a-z0-9 ]+=\d+ \+ [a-z0-9 ]+=\d+ = \d+  ·  \+1$/i);   // a modifier keeps its total
-  expect(r.version).toBe(1); expect(r.faces).toEqual({ kind: 'deal', packs: ['noto'], seed: 3, dice: 'different', order: 'shuffled' });
+  expect(r.version).toBe(2); expect(r.faces).toEqual({ kind: 'deal', packs: ['noto'], seed: 3, dice: 'different', order: 'shuffled' });
 });
 
 test('a glyph-only quick roll logs names and no total; the text export has no "= N" for it (PD-192 D)', async ({ shared: app }) => {

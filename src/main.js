@@ -1283,7 +1283,7 @@ const setOps={
   /* the lightning button: a result without leaving the screen */
   quick(id){ return this.quickOf(this.find(id)); },
   quickOf(st){ if(!st) return null;   /* st may be a temporary set (a character's sheet roll): {name,terms,mod,logExtra(detail)} */
-    if(gameRun()){ if(!gameDiceFixed(sameDiceAsGame(setNotation(st)))) this.open(id); return null; }   // PD-192 D: a running game fixes the dice: a set with other dice is declined, a same-dice set applies as a look only; never a roll, never a log row
+    if(gameRun()){ if(!gameDiceFixed(sameDiceAsGame(setNotation(st)))) this.open(st.id); return null; }   // PD-192 D: a running game fixes the dice: a set with other dice is declined, a same-dice set applies as a look only; never a roll, never a log row
     let total=st.mod||0;
     if(st.group>1){ const g=rollGroup(st.terms,st.mod||0,st.group,()=>rng()), shown=g.totals.join(' · '); st.last={total:shown,at:Date.now()};
       addLog({set:st.name,notation:setNotation(st),total:shown,items:g.items,modText:'',quick:true}); showQuick(st.name,shown,g.items,''); return shown; }
