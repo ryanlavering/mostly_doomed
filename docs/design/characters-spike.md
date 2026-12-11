@@ -83,6 +83,10 @@ Item notes and the item library (owner 2026-12-10): each item has a free-text `n
 
 Alignment descriptions (owner 2026-12-10): a fixed one-line table, shown under the grid for the chosen square (no generation needed): lg "Does the right thing by the rules and by honour." ng "Does the most good they can, rules or no rules." cg "Follows their conscience and doesn't much care what the rules say about it." ln "Lives by a code, tradition or law, not by good or evil." n "Keeps balance and stays out of causes." cn "Free spirit who answers to nobody, for better or worse." le "Uses order and rules to get what they want." ne "Takes what they can; no loyalty beyond themselves." ce "Destroys and takes on impulse; no limits." Strings live in `src/characters.js` beside the sheet table.
 
+## 4i. Character log (owner 2026-12-10, mock-up 11)
+
+A Log subtab beside Sheet / Items / Notes. `character.log = [{id, t, type, text, data?, undone?}]`, newest last in storage, shown newest first, capped at 1,000 entries (oldest dropped). Types: `roll` (a summary line pointing at the bag roll-log entry by its timestamp, so the full roll detail is not stored twice), `hp` (damage/heal with `from`/`to` and an optional source note), `item` (found, used, added, removed; use entries carry the undo data), `xp`, `level`, `edit` (stat/proficiency/trait/class changes with old and new values, collapsed when several happen in a row), `note` (free text from "+ Event"). All writes go through one `charOps.event(id, type, text, data)` so nothing logs by accident from two places. Filter chips are views only. Undo applies to use and HP entries and writes its own `edit`-style line rather than deleting history. Exported with the character in the bag file; the bag file version bump covers it.
+
 ## 4h. Polish list (owner feedback, for the final pass)
 
 - Alignment grid (mock-up 9): idea approved, formatting needs work in the final build (labels, spacing, larger targets, axis names).
