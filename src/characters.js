@@ -271,6 +271,8 @@ export const STARTER_ITEMS = [
 ];
 export function librarySearch(lib, text, max = 6) { const t = String(text || '').trim().toLowerCase(); if (!t) return []; const own = (lib || []).filter(e => e.name.toLowerCase().includes(t)), seen = new Set(own.map(e => e.name.toLowerCase())); return [...own, ...STARTER_ITEMS.filter(e => e.name.toLowerCase().includes(t) && !seen.has(e.name.toLowerCase()))].slice(0, max); }
 /** Use one charge of an item: {ok, item} or {error}. Durable items (uses null) are never used up. */
+/** Healing dice in an item's notes ("Heals 2d4+2 HP") as {n,d,mod}, or null. */
+export function healingDice(item) { const m = item && /\bheals?\s+(\d+)d(\d+)\s*([+-]\s*\d+)?/i.exec(item.notes || ''); return m ? { n: Math.min(+m[1], 50), d: Math.max(+m[2], 1), mod: m[3] ? +m[3].replace(/\s+/g, '') : 0 } : null; }
 export function useItem(item) { if (!item || item.uses === null || item.uses === undefined) return { error: 'this item is durable' }; if (item.uses <= 0) return { error: 'no uses left' }; return { ok: true, item: { ...item, uses: item.uses - 1 } }; }
 
 /** Traits a species brings with it under the standard rules (PD-142.14.5: Pip typed Halfling and never got Lucky). */

@@ -69,3 +69,15 @@ test('equip, reorder and remove', async ({ app, page }) => {
   await expect(page.locator('.ch-item')).toHaveCount(1);
   await page.click('#chitemadd'); await page.click('#chisave'); await expect(page.locator('#chiform .ch-errs')).toContainText('needs a name');
 });
+
+test('a potion whose notes say "Heals 2d4+2 HP" heals on Use, logs it, and Undo restores the HP', async ({ app, page }) => {
+  const id = await openItems(page, app);
+  const r = await page.evaluate(i => {
+    const o = window.__pd.charOps; o.edit(i, { hp: { max: 30, cur: 10 } });
+    const it = o.addItem(i, { name: 'Healing potion', type: 'potion', uses: 2, notes: 'Heals 2d4+2 HP.' }).item;
+    const u = o.useItem(i, it.id); const after = o.find(i).hp.cur; const line = o.find(i).log.at(-1).text;
+    o.undoUse(i, u.entry.id); return { heal: u.heal, after, line, undone: o.find(i).hp.cur, uses: o.find(i).items[0].uses };
+  }, id);
+  expect(r.heal.total).toBeGreaterThanOrEqual(4); expect(r.heal.total).toBeLessThanOrEqual(10);
+  expect(r.after).toBe(10 + r.heal.total); expect(r.line).toContain('healed'); expect(r.undone).toBe(10); expect(r.uses).toBe(2);
+});

@@ -1,7 +1,7 @@
 // Characters tab of the bag panel (spike stage 3, docs/design/characters-spike.md, mock-ups 1 to 3): the store ops, the card list, the Sheet view and the edit form.
 // Everything draws into one container; the bag, save and DOM helpers come in through mountCharacters so this file knows nothing about the rest of the app.
 import { ABILITIES, ABILITY_NAMES, HIT_DICE, LIMITS, SHEETS, ALIGNMENT_NAMES, ALIGNMENT_LINES, ALIGNMENTS, normalizeCharacter, newCharacter, scoreOf, modOf, profOf, levelOf, levelUpReady, passivePerception, initiativeBonus,
-  skillLevel, saveProficient, sheetRolls, signed, hpGuide, changeHp, levelUp, applyAsi, libraryAdd, librarySearch, useItem, traitsForSpecies, xpForNext, classRules, proficiencyReport } from './characters.js';
+  skillLevel, saveProficient, sheetRolls, signed, hpGuide, changeHp, levelUp, applyAsi, libraryAdd, librarySearch, useItem, healingDice, traitsForSpecies, xpForNext, classRules, proficiencyReport } from './characters.js';
 import { TRAITS } from './traits.js';
 import { LEANINGS, STANDARD_ARRAY, POINT_BUY, pointBuyCost, diceRule, rollScore, arrayByLeaning, randomName, randomOption, pickAlignment, quickCharacter } from './creator.js';
 import { genBackstory, renderBackstory } from './backstory.js';
@@ -79,12 +79,16 @@ export function makeCharOps({ getBag, save, slug, uniqueId, uniqueName }) {
       const c = find(id); const cur = c && (c.items || []).find(i => i.id === itemId); if (!cur) return { ok: false, errors: ['No such item'] };
       const u = useItem(cur); if (u.error) return { ok: false, errors: [u.error] };
       const r = this.edit(id, { items: c.items.map(i => i.id === itemId ? u.item : i) }); if (!r.ok) return r;
-      const e = this.event(id, 'item', `Used ${cur.name} (${cur.uses} → ${u.item.uses})`, { kind: 'use', item: itemId, before: cur.uses, after: u.item.uses }); return { ok: true, entry: e, item: u.item };
+      const hd = healingDice(cur); let heal = null;
+      if (hd) { let t = hd.mod; const rolls = []; for (let k = 0; k < hd.n; k++) { const v = 1 + Math.floor(Math.random() * hd.d); rolls.push(v); t += v; } t = Math.max(0, t); const c2 = find(id), from = c2.hp.cur ?? c2.hp.max, r2 = changeHp(c2, 'heal', t); if (!r2.error) { c2.hp = r2.hp; heal = { from, to: r2.hp.cur, total: t, rolls }; } }
+      const e = this.event(id, 'item', `Used ${cur.name} (${cur.uses} → ${u.item.uses})` + (heal ? `, healed ${heal.total} (${heal.to}/${find(id).hp.max})` : ''), { kind: 'use', item: itemId, before: cur.uses, after: u.item.uses, ...(heal ? { heal } : {}) }); return { ok: true, entry: e, item: u.item, ...(heal ? { heal } : {}) };
     },
     undoUse(id, entryId) {
       const c = find(id); const e = c && (c.log || []).find(x => x.id === entryId); if (!e || !e.data || e.data.kind !== 'use' || e.undone) return { ok: false, errors: ['Nothing to undo'] };
       const cur = (c.items || []).find(i => i.id === e.data.item); if (!cur) return { ok: false, errors: ['The item is gone'] };
-      const r = this.edit(id, { items: c.items.map(i => i.id === cur.id ? { ...i, uses: e.data.before } : i), log: c.log.map(x => x.id === entryId ? { ...x, undone: true } : x) }); return r;
+      const patch = { items: c.items.map(i => i.id === cur.id ? { ...i, uses: e.data.before } : i), log: c.log.map(x => x.id === entryId ? { ...x, undone: true } : x) };
+      if (e.data.heal) patch.hp = { ...c.hp, cur: e.data.heal.from };
+      const r = this.edit(id, patch); return r;
     },
     /** Undo a use, or the latest HP change; the line stays in the log, flagged undone. */
     undo(id, entryId) {
