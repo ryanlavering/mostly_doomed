@@ -1,8 +1,9 @@
 // Characters tab of the bag panel (spike stage 3, docs/design/characters-spike.md, mock-ups 1 to 3): the store ops, the card list, the Sheet view and the edit form.
 // Everything draws into one container; the bag, save and DOM helpers come in through mountCharacters so this file knows nothing about the rest of the app.
-import { ABILITIES, ABILITY_NAMES, HIT_DICE, LIMITS, SHEETS, ALIGNMENT_NAMES, ALIGNMENT_LINES, normalizeCharacter, newCharacter, scoreOf, modOf, profOf, levelOf, levelUpReady, passivePerception, initiativeBonus,
+import { ABILITIES, ABILITY_NAMES, HIT_DICE, LIMITS, SHEETS, ALIGNMENT_NAMES, ALIGNMENT_LINES, ALIGNMENTS, normalizeCharacter, newCharacter, scoreOf, modOf, profOf, levelOf, levelUpReady, passivePerception, initiativeBonus,
   skillLevel, saveProficient, sheetRolls, signed, hpGuide, changeHp, levelUp, applyAsi, libraryAdd, librarySearch, useItem, xpForNext, classRules, proficiencyReport } from './characters.js';
 import { TRAITS } from './traits.js';
+import { genBackstory, renderBackstory } from './backstory.js';
 import { itemIcon, ITEM_ICONS, ITEM_LABELS } from './itemicons.js';
 
 /* The store: every change to a character goes through here so it is validated, logged when it should be, and saved. */
@@ -34,7 +35,7 @@ export function makeCharOps({ getBag, save, slug, uniqueId, uniqueName }) {
     hp(id, kind, n) {
       const c = find(id); if (!c) return { ok: false, errors: ['No such character'] };
       const r = changeHp(c, kind, n); if (r.error) return { ok: false, errors: [r.error] };
-      c.hp = r.hp; this.event(id, 'hp', `${kind === 'set' ? 'HP set to ' + r.hp.cur : (kind === 'damage' ? 'Took ' : 'Healed ') + n} (${r.hp.cur}/${r.hp.max})`, { kind, n, cur: r.hp.cur, max: r.hp.max }); return { ok: true, hp: r.hp };
+      const from = c.hp.cur ?? c.hp.max; c.hp = r.hp; this.event(id, 'hp', `${kind === 'set' ? 'HP set to ' + r.hp.cur : (kind === 'damage' ? 'Took ' : 'Healed ') + n} (${r.hp.cur}/${r.hp.max})`, { kind, n, from, cur: r.hp.cur, max: r.hp.max }); return { ok: true, hp: r.hp };
     },
     /** Add XP (0 or more); one `xp` line in the log. */
     addXp(id, n) {
@@ -84,6 +85,18 @@ export function makeCharOps({ getBag, save, slug, uniqueId, uniqueName }) {
       const cur = (c.items || []).find(i => i.id === e.data.item); if (!cur) return { ok: false, errors: ['The item is gone'] };
       const r = this.edit(id, { items: c.items.map(i => i.id === cur.id ? { ...i, uses: e.data.before } : i), log: c.log.map(x => x.id === entryId ? { ...x, undone: true } : x) }); return r;
     },
+    /** Undo a use, or the latest HP change; the line stays in the log, flagged undone. */
+    undo(id, entryId) {
+      const c = find(id); const e = c && (c.log || []).find(x => x.id === entryId); if (!e || e.undone || !e.data) return { ok: false, errors: ['Nothing to undo'] };
+      if (e.type === 'item' && e.data.kind === 'use') return this.undoUse(id, entryId);
+      if (e.type === 'hp' && Number.isInteger(e.data.from)) {
+        const latest = [...c.log].reverse().find(x => x.type === 'hp' && !x.undone); if (!latest || latest.id !== entryId) return { ok: false, errors: ['Only the latest HP change can be undone'] };
+        return this.edit(id, { hp: { max: c.hp.max, cur: e.data.from }, log: c.log.map(x => x.id === entryId ? { ...x, undone: true } : x) });
+      }
+      return { ok: false, errors: ['Nothing to undo'] };
+    },
+    /** A free-text line from "+ Event". */
+    note(id, text) { const t = String(text || '').trim(); if (!t) return { ok: false, errors: ['Write something first'] }; return this.event(id, 'note', t) ? { ok: true } : { ok: false, errors: ['No such character'] }; },
     /** The one writer of character log lines. Newest last; the oldest fall off past the cap. */
     event(id, type, text, data) {
       const c = find(id); if (!c) return null;
@@ -97,7 +110,7 @@ const initials = c => (c.class ? c.class[0] : c.name[0] || '?').toUpperCase();
 const hue = id => { let h = 0; for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) % 360; return h; };
 
 /** Mount the tab into `root`. Returns {render, ops, view}. */
-export function mountCharacters({ root, getBag, save, el, slug, uniqueId, uniqueName, setTitle, rollRow = () => false, rollDie = () => false, confirmDelete = n => confirm(`Delete ${n}?`) }) {
+export function mountCharacters({ root, getBag, save, el, slug, uniqueId, uniqueName, setTitle, rollRow = () => false, rollDie = () => false, rng = Math.random, confirmDelete = n => confirm(`Delete ${n}?`) }) {
   const ops = makeCharOps({ getBag, save, slug, uniqueId, uniqueName });
   const view = { mode: 'list', id: null };
   const go = (mode, id = null) => { if (id !== view.id) { view.sub = 'sheet'; view.editItem = null; } view.mode = mode; view.id = id; render(); };
@@ -157,9 +170,9 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
       const nx = xpForNext(c), xp = pill('XP', `${c.xp || 0}${nx ? ' / ' + nx : ''}`, levelUpReady(c) ? 'on wide2' : 'wide2'); xp.id = 'chxppill'; xp.tabIndex = 0; xp.setAttribute('role', 'button'); xp.title = 'Tap to add XP or level up'; xp.onclick = () => open('xp'); r.append(xp);
       wrap.append(r, panel); }
     const sub = view.sub || 'sheet', tabs = el('div', 'ch-subtabs'); tabs.setAttribute('role', 'tablist');
-    for (const [k, t] of [['sheet', 'Sheet'], ['items', `Items${(c.items || []).length ? ' ' + c.items.length : ''}`]]) { const b = el('button', 'ch-subtab' + (sub === k ? ' on' : ''), t); b.type = 'button'; b.dataset.sub = k; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', sub === k); b.onclick = () => { view.sub = k; view.editItem = null; render(); }; tabs.append(b); }
+    for (const [k, t] of [['sheet', 'Sheet'], ['items', `Items${(c.items || []).length ? ' ' + c.items.length : ''}`], ['notes', 'Notes'], ['log', 'Log']]) { const b = el('button', 'ch-subtab' + (sub === k ? ' on' : ''), t); b.type = 'button'; b.dataset.sub = k; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', sub === k); b.onclick = () => { view.sub = k; view.editItem = null; render(); }; tabs.append(b); }
     wrap.append(tabs);
-    if (sub === 'items') { itemsPanel(c, wrap); root.replaceChildren(bar(c.name, () => go('list'), btn('Edit', '', () => go('edit', c.id))), wrap); return; }
+    if (sub !== 'sheet') { ({ items: itemsPanel, notes: notesPanel, log: logPanel })[sub](c, wrap); root.replaceChildren(bar(c.name, () => go('list'), btn('Edit', '', () => go('edit', c.id))), wrap); return; }
     const stats = el('div', 'ch-stats');
     for (const a of ABILITIES) { const t = el('div', 'ch-stat'); t.dataset.ab = a; const v = c.stats && c.stats[a], bonus = v && typeof v === 'object' ? (v.bonus || 0) : 0;
       t.append(el('small', '', a), el('b', '', scoreOf(c, a)), el('u', '', bonus ? `${v.base}${signed(bonus)}` : ' '), el('i', '', signed(modOf(c, a)))); stats.append(t); }
@@ -179,6 +192,48 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     root.replaceChildren(bar(c.name, () => go('list'), btn('Edit', '', () => go('edit', c.id))), wrap);
   }
 
+
+  /* ---- stage 7: Notes (alignment, backstory generator, notes) and the character Log ---- */
+  function notesPanel(c, wrap) {
+    const sv = patch => ops.edit(c.id, patch);
+    wrap.append(el('div', 'ch-lbl', 'Alignment'));
+    const grid = el('div', 'ch-align'), line = el('div', 'ch-hint'); grid.id = 'chalign'; line.id = 'chalignline';
+    const paint = () => { line.textContent = c.alignment ? `${ALIGNMENT_NAMES[c.alignment]}: ${ALIGNMENT_LINES[c.alignment]}` : 'Tap a square. Tap it again to clear.'; for (const b of grid.children) { const on = b.dataset.a === c.alignment; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); } };
+    for (const a of ALIGNMENTS) { const b = el('button', 'ch-al', ALIGNMENT_NAMES[a]); b.type = 'button'; b.dataset.a = a; b.title = ALIGNMENT_LINES[a]; b.onclick = () => { const next = c.alignment === a ? undefined : a; const r = sv({ alignment: next ?? '' }); if (r.ok) { c.alignment = next || ''; paint(); } }; grid.append(b); }
+    wrap.append(grid, line); paint();
+    wrap.append(el('div', 'ch-lbl', 'Backstory'));
+    const bs = el('textarea'); bs.id = 'chbackstory'; bs.rows = 6; bs.maxLength = LIMITS.text; bs.value = c.backstory || ''; bs.placeholder = 'Where they came from'; bs.onkeydown = e => e.stopPropagation(); bs.onchange = () => sv({ backstory: bs.value });
+    const gen = el('div', 'ch-gen'); gen.id = 'chgen'; gen.hidden = !view.gen; const locks = view.locks || (view.locks = {});
+    const KEYS = [['origin', 'Origin'], ['e0', 'Event'], ['e1', 'Then'], ['motivation', 'Why'], ['quirk', 'Quirk']];
+    const roll = () => { const keep = { ...(locks.origin ? { origin: view.gen.origin } : {}), ...(locks.motivation ? { motivation: view.gen.motivation } : {}), ...(locks.quirk ? { quirk: view.gen.quirk } : {}), events: [locks.e0 ? view.gen.events[0] : null, locks.e1 ? view.gen.events[1] : null] };
+      view.gen = genBackstory(rng, c, keep); drawGen(); };
+    const drawGen = () => { gen.replaceChildren(); gen.hidden = !view.gen; if (!view.gen) return; const g = view.gen, val = k => k === 'e0' ? g.events[0] : k === 'e1' ? g.events[1] : g[k];
+      for (const [k, lab] of KEYS) { const row = el('label', 'ch-genrow'), cb = el('input'); cb.type = 'checkbox'; cb.checked = !!locks[k]; cb.dataset.k = k; cb.setAttribute('aria-label', 'Keep ' + lab); cb.onchange = () => { locks[k] = cb.checked; }; row.append(cb, el('b', '', lab), el('span', '', val(k))); gen.append(row); }
+      const acts = el('div', 'ch-acts'), again = btn('Roll again', '', roll), use = btn('Use this', 'pri', () => { const t = renderBackstory(g, c.name); bs.value = bs.value.trim() ? bs.value.trim() + '\n\n' + t : t; const r = sv({ backstory: bs.value }); if (r.ok) { view.gen = null; view.locks = {}; drawGen(); } });
+      again.id = 'chgenagain'; use.id = 'chgenuse'; acts.append(again, use); gen.append(acts); };
+    const make = btn('Make up a backstory', '', () => { view.gen = null; view.locks = {}; Object.keys(locks).forEach(k => delete locks[k]); view.gen = genBackstory(rng, c); drawGen(); }); make.id = 'chgenbtn';
+    wrap.append(bs, make, gen); drawGen();
+    wrap.append(el('div', 'ch-lbl', 'Notes'));
+    const nt = el('textarea'); nt.id = 'chnotes'; nt.rows = 8; nt.maxLength = LIMITS.text; nt.value = c.notes || ''; nt.placeholder = 'Anything else'; nt.onkeydown = e => e.stopPropagation(); nt.onchange = () => sv({ notes: nt.value }); wrap.append(nt);
+  }
+  const LOG_TYPES = [['all', 'All'], ['roll', 'Rolls'], ['hp', 'HP'], ['item', 'Items'], ['xp', 'XP'], ['level', 'Levels'], ['note', 'Notes']];
+  function logPanel(c, wrap) {
+    const f = view.logFilter || 'all', bar2 = el('div', 'ch-chips'); bar2.id = 'chlogfilter';
+    for (const [k, t] of LOG_TYPES) { const b = el('button', 'ch-chip' + (f === k ? ' trait' : ''), t); b.type = 'button'; b.dataset.f = k; b.setAttribute('aria-pressed', f === k); b.onclick = () => { view.logFilter = k; render(); }; bar2.append(b); }
+    const add = el('div', 'ch-evrow'), ev = el('input'); ev.type = 'text'; ev.id = 'chevtext'; ev.placeholder = 'Event: what happened?'; ev.maxLength = 300; ev.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') post.click(); };
+    const post = btn('+ Event', '', () => { const r = ops.note(c.id, ev.value); if (r.ok) { view.logFilter = 'all'; render(); } else ev.classList.add('bad'); }); post.id = 'chevadd'; add.append(ev, post);
+    wrap.append(bar2, add);
+    const entries = [...(c.log || [])].reverse().filter(e => f === 'all' || e.type === f);
+    if (!entries.length) wrap.append(el('p', 'ch-empty', 'Nothing here yet.'));
+    const latestHp = [...(c.log || [])].reverse().find(x => x.type === 'hp' && !x.undone);
+    for (const e of entries) {
+      const row = el('div', 'ch-le ch-le-' + e.type + (e.undone ? ' undone' : '')), d = new Date(e.t);
+      row.append(el('small', 'ch-lt', `${d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`), el('span', 'ch-ltype', e.type), el('span', 'ch-grow', e.text + (e.undone ? ' (undone)' : '')));
+      const canUndo = !e.undone && e.data && ((e.type === 'item' && e.data.kind === 'use') || (e.type === 'hp' && Number.isInteger(e.data.from) && latestHp && latestHp.id === e.id));
+      if (canUndo) { const u = btn('Undo', '', () => { ops.undo(c.id, e.id); render(); }); u.className = 'btn lundo'; row.append(u); }
+      wrap.append(row);
+    }
+  }
 
   /* ---- stage 6: the Items subtab ---- */
   function itemsPanel(c, wrap) {

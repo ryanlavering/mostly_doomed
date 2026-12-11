@@ -164,3 +164,7 @@ Recorded as the work goes; each says the escape hatch where there is one.
 
 ### Stage 6 status (2026-12-11): done
 `src/itemicons.js` (14 inline icons), `charOps.addItem/editItem/removeItem/moveItem/useItem/undoUse`, pure `libraryAdd/librarySearch/useItem`, Items subtab with the type picker and library search (`itemsPanel`, `itemForm` in charui.js). Spec: `tests/characters-items.spec.mjs` (5). Tingle CH-8.
+- **Stage 7, notes, log, backstory.** Corpus is smaller than the 40/60/40/30 target (about 25/35/24/24); it is a data file, so growing it is writing, not code (escape hatch: edit `src/backstory-data.js`). "Roll all on the mat" for the generator is not built (skippable per the note); the generator uses the app's seeded RNG. HP undo is allowed only for the latest HP change (older ones would restore stale values); a `use` can be undone from the Items tab or the Log. Alignment: tap the chosen square again to clear. Notes save on leaving the box, not per keystroke.
+
+### Stage 7 status (2026-12-11): done
+`src/backstory.js` (pure `genBackstory`, `renderBackstory`), `src/backstory-data.js`, Notes and Log panels, `charOps.undo/note`, HP events carry `from`. Specs: `characters-backstory` (3, node), `characters-notes-log` (3). Tingle CH-9.
