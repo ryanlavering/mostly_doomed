@@ -83,6 +83,13 @@ figcaption b{color:var(--ink);display:block;font-size:14px;margin-bottom:2px}
 .logrow b{font-family:var(--disp)}
 h2{font:600 20px var(--disp);margin:36px 0 12px}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* build stages: status chips on captions and the stage list (update "plan" to "did" as each stage lands) */
+.stg{display:inline-block;font-size:10.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:1px 7px;border-radius:9px;margin:0 6px 4px 0;border:1px solid var(--line);color:var(--dim)}
+.stg.done{color:#7fd39b;border-color:#2c5a3c;background:#12251a}.stg.next{color:var(--accent);border-color:#6b5524;background:#241d0d}
+.stages{max-width:980px;margin:18px 0 28px;border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:6px 16px}
+.stages h2{margin:10px 0 2px}.stages .st{padding:10px 0;border-top:1px solid var(--line);font-size:13.5px;line-height:1.45}.stages .st:first-of-type{border-top:0}
+.stages .st b{color:var(--ink)}.stages .st .lbl{color:var(--dim);font-size:11px;text-transform:uppercase;letter-spacing:.05em;margin-right:4px}.stages .st p{margin:3px 0;color:#c9ccd6}
 </style>
 </head>
 <body>
@@ -91,6 +98,7 @@ h2{font:600 20px var(--disp);margin:36px 0 12px}
 <h1>Characters in the bag</h1>
 <p class="lede">Phone-first mock-ups for the characters spike. Example character: Vex, a halfling rogue, level 3. Every row has one main action (set the dice out on the roll mat) and a small lightning button (quick roll). These are pictures, not the working prototype.</p>
 
+<section class="stages"><h2>Build stages</h2><p class="sub">Spike branch only, nothing on main. Each stage is committed with its own checks and leaves the app working. This list is kept current: "What we will do" becomes "What we did" when a stage lands. Updated 2026-12-10: stages 1 to 4 built.</p><div class="st"><span class="stg done">Built</span><b>Stage 1. Model and sheet math</b> <span class="sub">Mock-ups: none (logic only)</span><p><span class="lbl">What we did</span>The 5e sheet table, modifiers, proficiency, XP thresholds, <code>normalizeCharacter</code>, and bag file version 2 (version 1 files still open unchanged, bad characters are reported, not dropped). Logic only; 17 node and browser checks.</p></div><div class="st"><span class="stg done">Built</span><b>Stage 2. Roll seam and traits</b> <span class="sub">Mock-ups: 4</span><p><span class="lbl">What we did</span>Stat names in formulas (<code>d20+dex+prof</code>), one <code>resolveRoll</code> seam, Halfling Lucky on top of the engine's physical reroll. Typing <code>dex</code> in the plain roll box is still an error ("dex needs a character").</p></div><div class="st"><span class="stg done">Built</span><b>Stage 3. Characters tab and character screen</b> <span class="sub">Mock-ups: 1, 2, 3</span><p><span class="lbl">What we did</span>Third tab in the bag panel. Cards with quick-stat pills, the Sheet (HP and AC on top, six score tiles with combined score and base+bonus, chips, generated roll rows), and the Edit form (name, class, level, AC, HP, hit die, scores, skills with expertise, saves, traits). Delete asks first. Edits are validated whole.</p></div><div class="st"><span class="stg done">Built</span><b>Stage 4. Rolling from the sheet</b> <span class="sub">Mock-ups: 4</span><p><span class="lbl">What we did</span>Tap a row: the dice rest on the mat and you throw them. Lightning rolls at once. The result, the Log and the character log carry the character and any trait note (for example "Lucky: 1→14").</p><p><span class="lbl">What we will do</span>Still to build: a way back from the mat to the sheet (the sheet closes when a row goes to the mat).</p></div><div class="st"><span class="stg next">Next</span><b>Stage 5. Play state: HP, AC, XP, level-up, initiative</b> <span class="sub">Mock-ups: 2, 5, 6</span><p><span class="lbl">What we will do</span>Tap-to-edit current HP with damage and heal logged as events, AC, an XP field that shows when the next level is reached, and the level-up screen: "To the mat" puts the hit die down resting, you roll, the result comes back to the level-up screen, Apply is final. A link into the existing initiative tracker.</p></div><div class="st"><span class="stg ">Planned</span><b>Stage 6. Items</b> <span class="sub">Mock-ups: 7, 8</span><p><span class="lbl">What we will do</span>Items subtab, 14 type icons and picker, uses or durable, Use with two-click confirm and Undo, item library search, notes.</p></div><div class="st"><span class="stg ">Planned</span><b>Stage 7. Notes, alignment, character log, backstory generator</b> <span class="sub">Mock-ups: 9, 10, 11</span><p><span class="lbl">What we will do</span>Notes subtab with the 3x3 alignment grid, the character log subtab with filters, and the silly backstory generator (editable word file).</p></div><div class="st"><span class="stg ">Planned</span><b>Stage 8. Creator with biased rolling</b> <span class="sub">Mock-ups: 12, 13</span><p><span class="lbl">What we will do</span>Leanings (Brute, Skirmisher...), quick character, per-stat and all-six rolls on the mat with a bias rule (5d6, 4d6 or 3d6 keep 3).</p></div><div class="st"><span class="stg ">Planned</span><b>Stage 9. Polish and release candidate</b> <span class="sub">Mock-ups: Desktop</span><p><span class="lbl">What we will do</span>Alignment grid formatting, icon pass, desktop layout, one full regression run, a final review build.</p></div></section>
 <div class="row">
 
 <figure>
@@ -108,7 +116,7 @@ h2{font:600 20px var(--disp);margin:36px 0 12px}
     <p class="sub" style="text-align:center;margin-top:auto">Bag sets (no character) stay on the Sets tab.</p>
   </div>
 </div>
-<figcaption><b>1. Characters tab</b>A third tab in the bag panel. One card per character, showing its default d20 design and a few quick stats in small pills: HP bar, AC, initiative (the live roll if one is set, else the modifier), proficiency, passive Perception, XP. Two lines at most, so the list stays scannable. Which pills show is a setting.</figcaption>
+<figcaption><span class="stg done">Stage 3 · Built</span><b>1. Characters tab</b>A third tab in the bag panel. One card per character, showing its default d20 design and a few quick stats in small pills: HP bar, AC, initiative (the live roll if one is set, else the modifier), proficiency, passive Perception, XP. Two lines at most, so the list stays scannable. Which pills show is a setting.</figcaption>
 </figure>
 
 <figure>
@@ -137,7 +145,7 @@ h2{font:600 20px var(--disp);margin:36px 0 12px}
     <div class="rrow"><span class="tag INI">INIT</span><div class="grow">Initiative</div><span class="bonus">+3</span><span class="zap">⚡</span></div>
   </div>
 </div>
-<figcaption><b>2. Character screen</b>HP is the first thing in the top row (bar, tap to edit current HP) beside AC. Current initiative shows as a chip when this character has one in the initiative tracker (blank otherwise; tap to clear or re-roll). Each stat shows the combined score big, with base+bonus underneath (Dex 14+3) and the modifier below that. Stats and modifiers on top, trait chips, the character's own sets, then sheet rolls the app generates. Tap a row to put the dice on the mat; ⚡ rolls in place. Sets refer to stats by name (+dex, +prof) and the app fills in the current number each roll, so a level-up or a new item changes them with no editing; the grey +5 is only the preview. The list scrolls to all 18 skills, 6 saves and attacks.</figcaption>
+<figcaption><span class="stg done">Stage 3 · Built</span><b>2. Character screen</b>HP is the first thing in the top row (bar, tap to edit current HP) beside AC. Current initiative shows as a chip when this character has one in the initiative tracker (blank otherwise; tap to clear or re-roll). Each stat shows the combined score big, with base+bonus underneath (Dex 14+3) and the modifier below that. Stats and modifiers on top, trait chips, the character's own sets, then sheet rolls the app generates. Tap a row to put the dice on the mat; ⚡ rolls in place. Sets refer to stats by name (+dex, +prof) and the app fills in the current number each roll, so a level-up or a new item changes them with no editing; the grey +5 is only the preview. The list scrolls to all 18 skills, 6 saves and attacks.</figcaption>
 </figure>
 
 <figure>
@@ -162,7 +170,7 @@ h2{font:600 20px var(--disp);margin:36px 0 12px}
     <div class="field"><span>Default d20 design</span><span>Amethyst swirl ▾</span></div>
   </div>
 </div>
-<figcaption><b>3. Edit character</b>Typed in: base score plus an optional bonus (racial, items). Modifiers and skill bonuses are worked out, never typed. Proficiency chips are tap-to-toggle.</figcaption>
+<figcaption><span class="stg done">Stage 3 · Built</span><b>3. Edit character</b>Typed in: base score plus an optional bonus (racial, items). Modifiers and skill bonuses are worked out, never typed. Proficiency chips are tap-to-toggle.</figcaption>
 </figure>
 
 <figure>
@@ -176,7 +184,7 @@ h2{font:600 20px var(--disp);margin:36px 0 12px}
     <div style="display:flex;gap:8px;margin-top:10px"><button class="btn pri grow" type="button">Roll again</button><button class="btn" type="button">Log</button></div>
   </div>
 </div>
-<figcaption><b>4. Roll with a trait</b>The rerolled die stays on the mat, struck through, beside its replacement. The note explains it in words. The log keeps the numbers used.</figcaption>
+<figcaption><span class="stg done">Stage 4 · Built</span><b>4. Roll with a trait</b>The rerolled die stays on the mat, struck through, beside its replacement. The note explains it in words. The log keeps the numbers used.</figcaption>
 </figure>
 
 <figure>
@@ -196,7 +204,7 @@ h2{font:600 20px var(--disp);margin:36px 0 12px}
     <div style="display:flex;gap:8px;margin-top:auto"><button class="btn grow" type="button">Cancel</button><button class="btn pri grow" type="button">Apply level 4</button></div>
   </div>
 </div>
-<figcaption><b>5. Level up</b>Appears when total XP reaches the next 5e threshold (or by hand). "To the mat" only sets the hit die out; nothing rolls until you do (or you can take the average); ASI levels (4, 8, 12, 16, 19) add two points to spend. Sets using +dex and +prof update by themselves.</figcaption>
+<figcaption><span class="stg next">Stage 5 · Next</span><b>5. Level up</b>Appears when total XP reaches the next 5e threshold (or by hand). "To the mat" only sets the hit die out; nothing rolls until you do (or you can take the average); ASI levels (4, 8, 12, 16, 19) add two points to spend. Sets using +dex and +prof update by themselves.</figcaption>
 </figure>
 
 <figure>
@@ -209,7 +217,7 @@ h2{font:600 20px var(--disp);margin:36px 0 12px}
     <div style="display:flex;gap:8px;margin-top:10px"><button class="btn pri grow" type="button">Roll</button></div>
   </div>
 </div>
-<figcaption><b>6. Level-up roll</b>The stage opens with the die resting and no roll. Roll, shake or flick starts it. After it settles the result shows on the level-up screen (Rolled 6 + 1 = +7 max HP, 24 → 31) with Roll again disabled, since a level-up roll is final once applied. The roll is logged as "Level 4 HP".</figcaption>
+<figcaption><span class="stg next">Stage 5 · Next</span><b>6. Level-up roll</b>The stage opens with the die resting and no roll. Roll, shake or flick starts it. After it settles the result shows on the level-up screen (Rolled 6 + 1 = +7 max HP, 24 → 31) with Roll again disabled, since a level-up roll is final once applied. The roll is logged as "Level 4 HP".</figcaption>
 </figure>
 
 <figure>
@@ -222,7 +230,7 @@ h2{font:600 20px var(--disp);margin:36px 0 12px}
     <div class="sub">Carrying 8 stacks · tap an item to edit, hold to drag into order</div>
   </div>
 </div>
-<figcaption><b>7. Items</b>A subtab on the character screen. Each item has a type icon, a name, a number of uses (or Durable for unlimited) and an equipped switch. Equipped armor can set AC and other items add bonuses or sets (a Shortbow adds an attack row to the sheet; Amulet of Luck adds +1 to saves). Limited-use items (potions, scrolls, food) have a Use button that turns into Used ✓ / Cancel; the count drops and the use is logged only when you confirm, and the log entry can be undone. The first spike pass is a plain list with icons and this use flow; item effects are a later step.</figcaption>
+<figcaption><span class="stg ">Stage 6 · Planned</span><b>7. Items</b>A subtab on the character screen. Each item has a type icon, a name, a number of uses (or Durable for unlimited) and an equipped switch. Equipped armor can set AC and other items add bonuses or sets (a Shortbow adds an attack row to the sheet; Amulet of Luck adds +1 to saves). Limited-use items (potions, scrolls, food) have a Use button that turns into Used ✓ / Cancel; the count drops and the use is logged only when you confirm, and the log entry can be undone. The first spike pass is a plain list with icons and this use flow; item effects are a later step.</figcaption>
 </figure>
 
 <figure>
@@ -243,7 +251,7 @@ h2{font:600 20px var(--disp);margin:36px 0 12px}
     <div class="field" style="display:block"><span>Notes</span><div style="color:var(--ink);margin-top:2px">Restores 2d4+2 HP. Found in the cellar.</div></div>
   </div>
 </div>
-<figcaption><b>8. Item type picker</b>Fourteen type icons so the list sorts and scans fast: ranged, melee and two-hand weapons, shield, potion, jewelry, armor, helmet, gloves, bag or pouch, scroll, food, tool, other. More can be added later; the type is a plain tag. Typing a name searches items already used anywhere in the bag (any character) and shows the matches below the field; picking one fills the type, uses and notes, which you can then change. Each item also has a free-text Notes field.</figcaption>
+<figcaption><span class="stg ">Stage 6 · Planned</span><b>8. Item type picker</b>Fourteen type icons so the list sorts and scans fast: ranged, melee and two-hand weapons, shield, potion, jewelry, armor, helmet, gloves, bag or pouch, scroll, food, tool, other. More can be added later; the type is a plain tag. Typing a name searches items already used anywhere in the bag (any character) and shows the matches below the field; picking one fills the type, uses and notes, which you can then change. Each item also has a free-text Notes field.</figcaption>
 </figure>
 
 <figure>
@@ -261,7 +269,7 @@ h2{font:600 20px var(--disp);margin:36px 0 12px}
     <div class="sub">Plain text. Edit opens a full-height text box. Notes are saved with the character in the bag file.</div>
   </div>
 </div>
-<figcaption><b>9. Notes</b>The third subtab: a 3x3 alignment grid (law to chaos across, good to evil down; tap a square, tap again to clear) with a one-line description of the chosen alignment beneath it, then a Backstory box (set once, rarely changed) and a running Notes box for the table. Plain text for the spike; no rich formatting.</figcaption>
+<figcaption><span class="stg ">Stage 7 · Planned</span><b>9. Notes</b>The third subtab: a 3x3 alignment grid (law to chaos across, good to evil down; tap a square, tap again to clear) with a one-line description of the chosen alignment beneath it, then a Backstory box (set once, rarely changed) and a running Notes box for the table. Plain text for the spike; no rich formatting.</figcaption>
 </figure>
 
 <figure>
@@ -277,7 +285,7 @@ h2{font:600 20px var(--disp);margin:36px 0 12px}
     <div style="display:flex;gap:8px;margin-top:auto"><button class="btn grow" type="button">Roll all</button><button class="btn pri grow" type="button">Use this backstory</button></div>
   </div>
 </div>
-<figcaption><b>10. Backstory generator</b>Opened from "Generate…" on the Notes tab. One line each for origin, two events, motivation and a quirk, all silly by default. Reroll or lock any line, then Use this backstory to write it into the Backstory box (asks before replacing existing text).</figcaption>
+<figcaption><span class="stg ">Stage 7 · Planned</span><b>10. Backstory generator</b>Opened from "Generate…" on the Notes tab. One line each for origin, two events, motivation and a quirk, all silly by default. Reroll or lock any line, then Use this backstory to write it into the Backstory box (asks before replacing existing text).</figcaption>
 </figure>
 
 <figure>
@@ -289,7 +297,7 @@ h2{font:600 20px var(--disp);margin:36px 0 12px}
     <div class="rrow" style="align-items:flex-start"><span class="tag" style="background:var(--skl)">ROLL</span><div class="grow"><div>Stealth 21 <span class="sub">(d20 14 + 7, Lucky 1→14)</span></div><div class="sub">Today 21:40</div></div></div><div class="rrow" style="align-items:flex-start"><span class="tag" style="background:var(--atk)">HP</span><div class="grow"><div>Took 6 damage: 31 → 25</div><div class="sub">Goblin archer · Today 21:38</div></div></div><div class="rrow" style="align-items:flex-start"><span class="tag" style="background:var(--sav)">ITEM</span><div class="grow"><div>Used Healing potion (2 → 1)</div><div class="sub">Today 21:31</div></div></div><div class="rrow" style="align-items:flex-start"><span class="tag" style="background:var(--sav)">ITEM</span><div class="grow"><div>Found Amulet of Luck</div><div class="sub">cellar chest · Today 21:20</div></div></div><div class="rrow" style="align-items:flex-start"><span class="tag" style="background:var(--accent)">XP</span><div class="grow"><div>+300 XP: 2,700 total</div><div class="sub">Goblin ambush · Today 21:05</div></div></div><div class="rrow" style="align-items:flex-start"><span class="tag" style="background:var(--accent)">LEVEL</span><div class="grow"><div>Level 3 → 4, +7 max HP (rolled 6 + 1)</div><div class="sub">Today 21:05</div></div></div><div class="rrow" style="align-items:flex-start"><span class="tag" style="background:#8b90a0">EDIT</span><div class="grow"><div>Dex bonus 2 → 3</div><div class="sub">Yesterday</div></div></div>
   </div>
 </div>
-<figcaption><b>11. Character log</b>A fourth subtab: everything that happens to this character, newest first, with filter chips. Rolls, HP changes (damage and healing, with a source note), items found, used, added or removed, XP and level-ups, and sheet edits each get a line. Use entries keep their Undo here. "+ Event" adds a free-text entry (a house rule, a story beat).</figcaption>
+<figcaption><span class="stg ">Stage 7 · Planned</span><b>11. Character log</b>A fourth subtab: everything that happens to this character, newest first, with filter chips. Rolls, HP changes (damage and healing, with a source note), items found, used, added or removed, XP and level-ups, and sheet edits each get a line. Use entries keep their Undo here. "+ Event" adds a free-text entry (a house rule, a story beat).</figcaption>
 </figure>
 
 <figure>
@@ -312,7 +320,7 @@ h2{font:600 20px var(--disp);margin:36px 0 12px}
     </div>
   </div>
 </div>
-<figcaption><b>12. Character creator</b>Name, class, and a leaning that biases the rolls. Leanings are broad presets (Brute, Sneak, Scholar, Paladin, Charmer) that set each ability to Low / Mid / High and tilt alignment; every setting can be changed by hand. Four ways to make the stats: quick character (everything rolled and filled in at once), one stat at a time on the mat, all six in a row on the mat (for people who know the flow), or typed.</figcaption>
+<figcaption><span class="stg ">Stage 8 · Planned</span><b>12. Character creator</b>Name, class, and a leaning that biases the rolls. Leanings are broad presets (Brute, Sneak, Scholar, Paladin, Charmer) that set each ability to Low / Mid / High and tilt alignment; every setting can be changed by hand. Four ways to make the stats: quick character (everything rolled and filled in at once), one stat at a time on the mat, all six in a row on the mat (for people who know the flow), or typed.</figcaption>
 </figure>
 
 <figure>
@@ -326,7 +334,7 @@ h2{font:600 20px var(--disp);margin:36px 0 12px}
     <div style="display:flex;gap:8px;margin-top:10px"><button class="btn grow" type="button">Keep 17</button><button class="btn pri grow" type="button">Next stat: Con</button></div>
   </div>
 </div>
-<figcaption><b>13. Stats on the mat</b>One stat per throw. The dice come out resting; the user rolls when ready, as in level-up. Dropped dice are struck through. Bias shows as extra dice, so it is visible and fair to explain: Favored rolls 5d6 keep best 3, Mid 4d6 keep best 3, Low 3d6 as thrown. "All six in a row" does the same loop with no stops between throws; "Quick roll" does this stat without the mat, and the log keeps both. Scores can be swapped between abilities before finishing.</figcaption>
+<figcaption><span class="stg ">Stage 8 · Planned</span><b>13. Stats on the mat</b>One stat per throw. The dice come out resting; the user rolls when ready, as in level-up. Dropped dice are struck through. Bias shows as extra dice, so it is visible and fair to explain: Favored rolls 5d6 keep best 3, Mid 4d6 keep best 3, Low 3d6 as thrown. "All six in a row" does the same loop with no stops between throws; "Quick roll" does this stat without the mat, and the log keeps both. Scores can be swapped between abilities before finishing.</figcaption>
 </figure>
 
 </div>
