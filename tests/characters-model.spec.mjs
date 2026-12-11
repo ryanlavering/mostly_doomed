@@ -155,3 +155,10 @@ test('@quick a second rules system is a new SHEETS entry: skills, saves, classes
     expect(C.normalizeCharacter(ch).dropped).toEqual([]);
   } finally { delete C.SHEETS.toy; }
 });
+
+test('@quick applyAsi: +2 to one or +1 to two, base capped at 20, input unchanged', async () => {
+  const c = { id: 'a', level: 4, stats: { str: { base: 15, bonus: 1 }, dex: 19, con: 12 } };
+  const a = C.applyAsi(c, { str: 2 }); expect(a.character.stats.str).toEqual({ base: 17, bonus: 1 }); expect(a.changes).toEqual(['STR +2']); expect(c.stats.str.base).toBe(15);
+  expect(C.applyAsi(c, { dex: 1, con: 1 }).character.stats).toMatchObject({ dex: 20, con: 13 });
+  expect(C.applyAsi(c, { dex: 2 }).error).toMatch(/20/); expect(C.applyAsi(c, { str: 1 }).error).toBeTruthy(); expect(C.applyAsi(c, { zzz: 2 }).error).toBeTruthy(); expect(C.applyAsi(c, {}).error).toBeTruthy();
+});

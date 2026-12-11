@@ -51,3 +51,36 @@ test('Max HP: the form shows what 5e would give and uses what you type', async (
   await page.fill('#chhp', '50'); await page.locator('#charlist .btn.pri', { hasText: 'Save' }).click();
   await expect(page.locator('#chhppill')).toContainText('/ 50');
 });
+
+test('an Initiative roll from the sheet puts the character in the tracker, once', async ({ shared: app }) => {
+  await app.reset(7);
+  const r = await app.run(pd => {
+    pd.charOps.list().slice().forEach(c => pd.charOps.remove(c.id)); pd.bag.init = { rows: [], turn: 0, round: 1 };
+    const id = pd.charOps.create('Vex'); pd.charOps.edit(id, { class: 'Rogue', stats: { dex: { base: 14, bonus: 0 } } });
+    pd.sheetRoll(id, 'init', 'quick'); const first = pd.bag.init.rows.map(x => x.name);
+    pd.sheetRoll(id, 'init', 'quick');
+    return { first, rows: pd.bag.init.rows.map(x => ({ n: x.name, t: x.total })), logged: pd.bag.log.at(-1).total };
+  });
+  expect(r.first).toEqual(['Vex']); expect(r.rows).toHaveLength(1); expect(r.rows[0].t).toBe(+r.logged);
+});
+
+test('level 4 brings the ability score increase picker; applying spends two points and logs them', async ({ app, page }) => {
+  const id = await openSheet(page, app);
+  await page.evaluate(i => window.__pd.charOps.edit(i, { stats: { str: { base: 15, bonus: 0 }, con: { base: 14 } } }), id);
+  await page.click('#chxppill'); await page.getByRole('button', { name: 'Level up…' }).click();
+  await page.click('#chlvavg'); await expect(page.locator('#chasi')).toBeVisible();
+  await page.click('#chasi-str-plus'); await page.click('#chasi-str-plus'); await expect(page.locator('#chasi-con-plus')).toBeDisabled();
+  await page.click('#chlvapply');
+  const c = await page.evaluate(i => window.__pd.charOps.find(i), id);
+  expect(c.level).toBe(4); expect(c.stats.str.base).toBe(17); expect(c.log.at(-1).text).toMatch(/STR \+2/);
+});
+
+test('after a sheet row is rolled on the mat, a chip leads back to that sheet; XP can be set in Edit', async ({ app, page }) => {
+  const id = await openSheet(page, app);
+  await page.evaluate(i => { const pd = window.__pd; pd.sheetRoll(i, 'init', 'mat'); pd.startRoll(false, false); pd.simRoll(); pd.settleRoll(); }, id);
+  const chip = page.locator('#backtosheet'); await expect(chip).toBeVisible(); await expect(chip).toHaveText('Back to Brann');
+  await chip.click(); await expect(page.locator('#chxppill')).toBeVisible();
+  await page.evaluate(i => window.__pd.chars.go('edit', i), id); await page.fill('#chxp', '2750');
+  await page.locator('#charlist .btn.pri').click();
+  expect(await page.evaluate(i => window.__pd.charOps.find(i).xp, id)).toBe(2750);
+});

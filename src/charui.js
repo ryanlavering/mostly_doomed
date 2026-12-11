@@ -1,7 +1,7 @@
 // Characters tab of the bag panel (spike stage 3, docs/design/characters-spike.md, mock-ups 1 to 3): the store ops, the card list, the Sheet view and the edit form.
 // Everything draws into one container; the bag, save and DOM helpers come in through mountCharacters so this file knows nothing about the rest of the app.
 import { ABILITIES, ABILITY_NAMES, HIT_DICE, LIMITS, SHEETS, ALIGNMENT_NAMES, ALIGNMENT_LINES, normalizeCharacter, newCharacter, scoreOf, modOf, profOf, levelOf, levelUpReady, passivePerception, initiativeBonus,
-  skillLevel, saveProficient, sheetRolls, signed, hpGuide, changeHp, levelUp, xpForNext, classRules, proficiencyReport } from './characters.js';
+  skillLevel, saveProficient, sheetRolls, signed, hpGuide, changeHp, levelUp, applyAsi, xpForNext, classRules, proficiencyReport } from './characters.js';
 import { TRAITS } from './traits.js';
 
 /* The store: every change to a character goes through here so it is validated, logged when it should be, and saved. */
@@ -42,11 +42,12 @@ export function makeCharOps({ getBag, save, slug, uniqueId, uniqueName }) {
       c.xp = (c.xp || 0) + n; this.event(id, 'xp', `+${n} XP (total ${c.xp})`, { n, total: c.xp }); return { ok: true, xp: c.xp };
     },
     /** Apply a level-up with the hit-die roll (null = average). Final once applied; one `level` line in the log. */
-    levelUp(id, roll) {
+    levelUp(id, roll, asi) {
       const c = find(id); if (!c) return { ok: false, errors: ['No such character'] };
       const r = levelUp(c, roll); if (r.error) return { ok: false, errors: [r.error] };
-      const e = this.edit(id, { level: r.level, hp: r.character.hp }); if (!e.ok) return e;
-      this.event(id, 'level', `Level ${r.level}: +${r.gain} HP (${r.usedAverage ? 'average' : 'rolled ' + roll})${r.asi ? ', ability score increase due' : ''}`, { level: r.level, gain: r.gain, roll: r.usedAverage ? null : roll }); return { ok: true, ...r };
+      const a = asi && r.asi ? applyAsi(r.character, asi) : null; if (a && a.error) return { ok: false, errors: [a.error] };
+      const e = this.edit(id, { level: r.level, hp: r.character.hp, ...(a ? { stats: a.character.stats } : {}) }); if (!e.ok) return e;
+      this.event(id, 'level', `Level ${r.level}: +${r.gain} HP (${r.usedAverage ? 'average' : 'rolled ' + roll})${a ? ', ' + a.changes.join(' ') : r.asi ? ', ability score increase due' : ''}`, { level: r.level, gain: r.gain, roll: r.usedAverage ? null : roll }); return { ok: true, ...r };
     },
     /** The one writer of character log lines. Newest last; the oldest fall off past the cap. */
     event(id, type, text, data) {
@@ -151,6 +152,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     const background = field('Background', text(c.background, 40)); background.id = 'chbackground'; combo(background, sys.backgrounds || [], 'Standard backgrounds');
     combo(cls, Object.keys(CLASS_DIE), 'Standard classes');
     const lvl = field('Level', num(levelOf(c), 1, 20)); lvl.id = 'chlevel';
+    const xpF = field('XP', num(c.xp || 0, 0, 9999999)); xpF.id = 'chxp';
     const ac = field('Armor class', num(c.ac, 0, 40)); ac.id = 'chac';
     const hp = field('Max HP', num(c.hp && c.hp.max, 1, 9999)); hp.id = 'chhp';
     const hpHint = el('div', 'ch-hint'); hpHint.id = 'chhphint'; f.append(hpHint);   // a typed max HP always wins; this only shows what 5e would give
@@ -186,7 +188,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     refreshRules(); showHint();
     for (const e of [lvl, hd, ...Object.values(base), ...Object.values(bonus)]) { e.addEventListener('input', showHint); e.addEventListener('change', showHint); }
     const save1 = () => {
-      const patch = { name: name.value.trim() || c.name, class: cls.value.trim() || undefined, species: species.value.trim() || undefined, background: background.value.trim() || undefined, level: +lvl.value || 1, ac: ac.value === '' ? undefined : +ac.value,
+      const patch = { name: name.value.trim() || c.name, class: cls.value.trim() || undefined, species: species.value.trim() || undefined, background: background.value.trim() || undefined, level: +lvl.value || 1, xp: xpF.value === '' ? 0 : +xpF.value, ac: ac.value === '' ? undefined : +ac.value,
         hitDie: hd.value ? +hd.value : undefined, hp: hp.value === '' ? undefined : { max: +hp.value, cur: Math.min(c.hp && c.hp.cur !== undefined ? c.hp.cur : +hp.value, +hp.value) },
         stats: Object.fromEntries(ABILITIES.map(a => [a, +bonus[a].value ? { base: +base[a].value, bonus: +bonus[a].value } : { base: +base[a].value }])),
         proficient: { skills, saves: [...saves] }, traits: [...traits], freeform: ruleBox.checked ? undefined : true };
@@ -212,11 +214,20 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     const mat = btn('To the mat', 'pri', () => { rollDie(c.id, d, `Level ${next} hit die`, v => { view.lvRoll = v; go('levelup', c.id); }); });
     mat.id = 'chlvmat'; mat.title = `Puts a d${d} on the mat; you roll it`;
     const avgB = btn(`Take the average (${avg})`, '', () => { view.lvRoll = null; show(); }); avgB.id = 'chlvavg';
-    const apply = btn('Apply level ' + next, 'pri', () => { const r = ops.levelUp(c.id, view.lvRoll === undefined ? NaN : view.lvRoll); if (r.ok) { view.lvRoll = undefined; go('sheet', c.id); } else res.textContent = r.errors.join('; '); }); apply.id = 'chlvapply';
+    const apply = btn('Apply level ' + next, 'pri', () => { const r = ops.levelUp(c.id, view.lvRoll === undefined ? NaN : view.lvRoll, isAsi && Object.values(picks).some(v => v) ? { ...picks } : null); if (r.ok) { view.lvRoll = undefined; view.asi = undefined; go('sheet', c.id); } else res.textContent = r.errors.join('; '); }); apply.id = 'chlvapply';
     const row = el('div', 'ch-acts'); row.append(mat, avgB); w.append(row, res);
-    if ((SHEETS[c.system || '5e'].asiLevels || []).includes(next)) w.append(el('div', 'ch-hint', `Level ${next} also brings an ability score increase: raise a score in Edit after applying.`));
+    const sheetSys = SHEETS[c.system || '5e'], isAsi = (sheetSys.asiLevels || []).includes(next), picks = view.asi || (view.asi = {});
+    if (isAsi) {
+      const box = el('div', 'ch-asi'); box.id = 'chasi'; box.append(el('div', 'ch-hint', `Level ${next} brings an ability score increase: +2 to one score or +1 to two (20 at most). Leave it empty to take a feat instead and note it in Notes.`));
+      const spent = () => Object.values(picks).reduce((n, v) => n + v, 0), draw = () => { grid.replaceChildren(); for (const k of sheetSys.abilities) {
+        const base = scoreOf(c, k), row = el('div', 'ch-asirow'), n = picks[k] || 0, minus = btn('−', '', () => { picks[k] = Math.max(0, n - 1); draw(); }), plus = btn('+', '', () => { if (spent() < 2 && base + n < 20) { picks[k] = n + 1; draw(); } });
+        minus.id = 'chasi-' + k + '-minus'; plus.id = 'chasi-' + k + '-plus'; minus.disabled = !n; plus.disabled = spent() >= 2 || base + n >= 20;
+        row.append(el('span', 'ch-asik', (ABILITY_NAMES[k] || k.toUpperCase())), el('b', '', n ? `${base} → ${base + n}` : String(base)), minus, plus); grid.append(row); }
+        box.querySelector('.ch-asileft').textContent = `${2 - spent()} point${2 - spent() === 1 ? '' : 's'} left`; };
+      const grid = el('div', 'ch-asigrid'); box.append(el('div', 'ch-asileft'), grid); w.append(box); draw();
+    }
     if (guide) w.append(el('div', 'ch-hint', `5e average max HP at level ${next} would be ${hpGuide({ ...c, level: next }).total}; yours is ${c.hp.max}.`));
-    const acts = el('div', 'ch-acts'); acts.append(btn('Cancel', '', () => { view.lvRoll = undefined; go('sheet', c.id); }), apply); w.append(acts); show();
+    const acts = el('div', 'ch-acts'); acts.append(btn('Cancel', '', () => { view.lvRoll = undefined; view.asi = undefined; go('sheet', c.id); }), apply); w.append(acts); show();
     root.replaceChildren(bar('Level up', () => go('sheet', c.id)), w);
   }
   function render() {

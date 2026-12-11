@@ -125,6 +125,19 @@ export function levelUp(ch, roll) {
   out.level = lv + 1; out.hp = { max: ch.hp.max + gain, cur: (ch.hp.cur ?? ch.hp.max) + gain };
   return { ok: true, character: out, gain, level: lv + 1, asi: sh.asiLevels.includes(lv + 1), usedAverage: avg };
 }
+/** Ability score increase: picks is {ability: points}, two points in all (+2 to one score or +1 to two). A base score never goes past 20. Returns {ok, character, changes} or {error}; the input is not changed. */
+export function applyAsi(ch, picks) {
+  const sh = sheetOf(ch), keys = Object.keys(picks || {}).filter(k => picks[k]);
+  if (!keys.length || keys.some(k => !sh.abilities.includes(k))) return { error: 'pick an ability' };
+  if (keys.some(k => !isInt(picks[k], 1, 2)) || keys.reduce((n, k) => n + picks[k], 0) !== 2) return { error: 'spend exactly 2 points: +2 to one score or +1 to two' };
+  const out = structuredClone(ch); out.stats = { ...(out.stats || {}) };
+  for (const k of keys) {
+    const v = out.stats[k], base = (typeof v === 'number' ? v : v && typeof v === 'object' ? +v.base || 0 : 10);
+    if (base + picks[k] > 20) return { error: `${k.toUpperCase()} cannot go past 20` };
+    out.stats[k] = typeof v === 'object' && v ? { ...v, base: base + picks[k] } : base + picks[k];
+  }
+  return { ok: true, character: out, changes: keys.map(k => `${k.toUpperCase()} +${picks[k]}`) };
+}
 /** The value of a stat name used in a roll ("dex", "prof", "level"), or null when the name is not one of ours. */
 export function statValue(ch, name) {
   if (ABILITIES.includes(name)) return modOf(ch, name);
