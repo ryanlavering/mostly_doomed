@@ -109,3 +109,9 @@ utest('every option has a dice button: Edit fields and the alignment square', as
   await page.evaluate(i => window.__pd.chars.go('sheet', i), id); await page.click('.ch-subtab[data-sub="notes"]'); await page.click('#chalignrnd');
   uexpect(await page.evaluate(i => window.__pd.charOps.find(i).alignment, id)).toMatch(/^(lg|ng|cg|ln|n|cn|le|ne|ce)$/);
 });
+
+utest('the creator asks for Armor class and has a Standard rules switch (PD-142.14.5.1.12)', async ({ app, page }) => {
+  await openCreator(page, app);
+  await page.click('#chcrall-in'); await page.fill('#chcrac', '16'); await page.uncheck('#chcrrules'); await page.click('#chcrfinish');
+  const [c] = await chars(page); uexpect(c.ac).toBe(16); uexpect(c.freeform).toBe(true);
+});

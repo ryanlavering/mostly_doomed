@@ -347,6 +347,8 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
       const all = btn(part ? 'Roll the rest ⚡' : 'Roll all six ⚡', '', () => { const todo = part ? empty : AB; if (!part) cr.scores = {}; for (const a of todo) { const rl = rules(a), r = rollScore(rng, rl); cr.scores[a] = { ...r, rule: rl.notation }; } again(); }); all.id = 'chcrall'; tools.append(all); }
     if (cr.method === 'array') { const by = btn('Fill by leaning', '', () => { const m = arrayByLeaning(lean, AB); cr.scores = Object.fromEntries(AB.map(a => [a, { total: m[a] }])); again(); }); by.id = 'chcrarray'; tools.append(by); }
     w.append(tools);
+    const acRow = el('label', 'ch-field'), acIn = el('input'); acIn.type = 'number'; acIn.id = 'chcrac'; acIn.min = 0; acIn.max = 40; acIn.placeholder = 'optional'; acIn.value = cr.ac ?? ''; acIn.oninput = () => { cr.ac = acIn.value; }; acRow.append(el('span', '', 'Armor class'), acIn);
+    const frRow = el('label', 'ch-field'), frBox = el('input'); frBox.type = 'checkbox'; frBox.id = 'chcrrules'; frBox.checked = !cr.freeform; frBox.onchange = () => { cr.freeform = !frBox.checked; }; frRow.append(el('span', '', 'Standard rules (class saves, limited skills)'), frBox); w.append(acRow, frRow);
     const auto = el('label', 'ch-field'), ab = el('input'); ab.type = 'checkbox'; ab.id = 'chcrauto'; ab.checked = cr.auto; ab.onchange = () => { cr.auto = ab.checked; }; auto.append(el('span', '', 'Pick alignment and skills for me'), ab); w.append(auto);
     const err = el('div', 'ch-errs'); err.setAttribute('role', 'alert');
     const everything = btn('Fill it all in for me', '', () => { cr.name = randomName(rng); cr.species = randomOption(rng, 'species', sys); cr.cls = randomOption(rng, 'class', sys, lean); cr.background = randomOption(rng, 'background', sys); cr.method = 'roll'; cr.scores = {}; for (const a of AB) { const rl = rules(a), r = rollScore(rng, rl); cr.scores[a] = { ...r, rule: rl.notation }; } again(); }); everything.id = 'chcrall-in';
@@ -355,6 +357,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
       const scores = Object.fromEntries(AB.map(a => [a, cr.method === 'type' ? 10 : val(a)])), q = quickCharacter(rng, { system: sys, leaning: cr.leaning, name: cr.name.trim() || undefined, scores, alignment: cr.auto, skills: cr.auto, species: cr.species.trim(), background: cr.background.trim(), class: cr.cls.trim() || undefined });
       const patch = { ...q.patch, name: q.patch.name }; if (!cr.cls.trim()) { patch.class = q.patch.class; }
       { const t = new Set(patch.traits || []); for (const k of traitsForSpecies(patch.species)) t.add(k); if (t.size) patch.traits = [...t]; }   // a Halfling gets Halfling Lucky
+      if (String(cr.ac ?? '').trim() !== '') patch.ac = +cr.ac; if (cr.freeform) patch.freeform = true;
       const r = ops.edit(c.id, patch); if (!r.ok) { err.textContent = r.errors.join('; '); return; }
       ops.note(c.id, `Created: ${[patch.species, patch.class].filter(Boolean).join(' ')} (${lean.label}). ` + AB.map(a => `${abbr(a)} ${scores[a]}${cr.scores[a] && cr.scores[a].rule ? ' (' + cr.scores[a].rule + ')' : ''}`).join(', ')); go('sheet', c.id);
     }); finish.id = 'chcrfinish';
