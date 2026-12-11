@@ -386,3 +386,4 @@ body #qbar.storyq .dact button.rbtn{flex:1 1 44px;max-width:72px;min-width:44px;
 
 .ch-rowdice{display:flex;gap:6px;align-items:center;flex:1}.ch-rowdice .ch-combo,.ch-rowdice input{flex:1;min-width:0}.btn.dice{padding:2px 8px}
 .ch-scorerow{display:flex;align-items:center;gap:8px;margin:4px 0}.ch-scorerow b{width:34px}.ch-rule{flex:1;font-size:.8em;opacity:.7}.ch-sval{min-width:30px;text-align:center;font-weight:700;font-size:1.2em}
+.ch-mv .btn{min-height:0;height:22px;width:34px;padding:0}
