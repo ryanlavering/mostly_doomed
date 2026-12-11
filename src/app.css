@@ -391,3 +391,5 @@ body #qbar.storyq .dact button.rbtn{flex:1 1 44px;max-width:72px;min-width:44px;
 .ch-form .ch-acts{position:sticky;bottom:0;background:var(--panel,#171a22);padding:8px 0;margin-top:10px;z-index:2}
 #charlist,.ch-sheet{overscroll-behavior:contain}
 .ch-chip.who{opacity:.95}
+/* PD-142.14.5.1.6: while dice are moving the dock button says so (a slow device gave no sign for ~10 s and people pressed Roll twice) */
+body.throwing #qbar #rollbtn{font-size:0} body.throwing #qbar #rollbtn::after{content:'Rolling…';font-size:14px;animation:rollpulse 1s ease-in-out infinite} @keyframes rollpulse{50%{opacity:.45}}

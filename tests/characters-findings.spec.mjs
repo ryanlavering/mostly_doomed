@@ -84,3 +84,12 @@ test('Save in the set editor works on the first tap even right after typing the 
   const ed = page.locator('#setlist .seted'); await ed.locator('.sename').fill('Axe'); const f = ed.locator('.senote'); await f.fill('d20+4'); await ed.locator('.sesave').click();
   await expect.poll(() => app.run(pd => pd.bag.sets.map(s => s.name + ':' + (s.mod ?? ''))).then(a => a.join(','))).toContain('Axe:4');
 });
+
+test('the dock Roll button reads Rolling… while the dice move (PD-142.14.5.1.6)', async ({ app, page }) => {
+  await app.open();
+  await page.evaluate(() => document.body.classList.add('throwing'));
+  const t = await page.locator('#rollbtn').evaluate(e => ({ after: getComputedStyle(e, '::after').content, fs: getComputedStyle(e).fontSize }));
+  expect(t.after).toContain('Rolling'); expect(t.fs).toBe('0px');
+  await page.evaluate(() => document.body.classList.remove('throwing'));
+  expect(await page.locator('#rollbtn').evaluate(e => getComputedStyle(e, '::after').content)).not.toContain('Rolling');
+});
