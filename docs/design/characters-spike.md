@@ -81,6 +81,8 @@ Item notes and the item library (owner 2026-12-10): each item has a free-text `n
 
 `src/backstory.js`: pure `genBackstory(rng, character, locks)` returning `{origin, events:[2], motivation, quirk}` and `render(parts)` to join them into prose. Corpus is plain data tables, each entry optionally tagged (`race:`, `class:`) so lines can fit the character; target a first corpus of about 40 origins, 60 events, 40 motivations and 30 quirks, silly by default, with a few straight-faced entries mixed in. Seeded from the app's existing seeded RNG so `?seed=N` makes it reproducible in tests. The corpus is the real work (writing time, not code); I would draft it as a data file the owner can edit and extend. Optional: "Roll all" throws one die per line on the mat (table index), skippable.
 
+Alignment descriptions (owner 2026-12-10): a fixed one-line table, shown under the grid for the chosen square (no generation needed): lg "Does the right thing by the rules and by honour." ng "Does the most good they can, rules or no rules." cg "Follows their conscience and doesn't much care what the rules say about it." ln "Lives by a code, tradition or law, not by good or evil." n "Keeps balance and stays out of causes." cn "Free spirit who answers to nobody, for better or worse." le "Uses order and rules to get what they want." ne "Takes what they can; no loyalty beyond themselves." ce "Destroys and takes on impulse; no limits." Strings live in `src/characters.js` beside the sheet table.
+
 ## 4h. Polish list (owner feedback, for the final pass)
 
 - Alignment grid (mock-up 9): idea approved, formatting needs work in the final build (labels, spacing, larger targets, axis names).
