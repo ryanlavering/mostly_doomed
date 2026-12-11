@@ -1,0 +1,39 @@
+// Playtest 4 findings PD-142.14.4.1.1 to .4: Roll the rest keeps thrown scores, creator throws are not the sheet's last roll, HP Undo on the sheet, stat names in the dock box say why.
+import { test, expect } from './helpers/app.mjs';
+
+async function openCreator(page, app, seed = 6) {
+  await app.open({ seed });
+  await page.evaluate(() => { for (const c of [...window.__pd.charOps.list()]) window.__pd.charOps.remove(c.id); });
+  await page.click('#bagbtn'); await page.click('#sheettabs button[data-tab="characters"]'); await page.click('#charlist .ch-top .btn.pri');
+}
+
+test('Roll the rest only fills the empty scores; with none thrown it rolls all six', async ({ app, page }) => {
+  await openCreator(page, app);
+  await expect(page.locator('#chcrall')).toHaveText(/Roll all six/);
+  await page.locator('.ch-scorerow[data-ab="str"] [data-act="quick"]').click();
+  const str = await page.locator('.ch-scorerow[data-ab="str"] .ch-sval').textContent();
+  await expect(page.locator('#chcrall')).toHaveText(/Roll the rest/);
+  await page.click('#chcrall');
+  await expect(page.locator('.ch-scorerow[data-ab="str"] .ch-sval')).toHaveText(str);
+  for (const a of ['dex', 'con', 'int', 'wis', 'cha']) await expect(page.locator(`.ch-scorerow[data-ab="${a}"] .ch-sval`)).not.toHaveText('–');
+  await expect(page.locator('#chcrall')).toHaveText(/Roll all six/);
+});
+
+test('the sheet last-roll chip skips creator and level-up die throws; HP changes show Undo on the sheet', async ({ app, page }) => {
+  await app.open({ seed: 5 });
+  const id = await app.run(pd => { pd.charOps.list().slice().forEach(c => pd.charOps.remove(c.id)); const id = pd.charOps.create('Mira'); pd.charOps.edit(id, { hp: { max: 10, cur: 10 } });
+    pd.bag.log.push({ ts: Date.now(), set: 'Dexterity score · Mira', notation: '4d6kh3', total: '10', character: id }); pd.bag.log.push({ ts: Date.now(), set: 'Arcana · Mira', notation: '1d20+2', total: '13', character: id }); pd.bag.log.push({ ts: Date.now(), set: 'Level 2 hit die · Mira', notation: '1d8', total: '5', character: id }); return id; });
+  await page.click('#bagbtn'); await page.click('#sheettabs button[data-tab="characters"]'); await page.click('#charlist .ch-card');
+  await expect(page.locator('#chlast')).toContainText('Arcana'); await expect(page.locator('#chlast')).toContainText('13');
+  await expect(page.locator('#chhpundo')).toHaveCount(0);
+  await page.click('#chhppill'); await page.fill('#chamt', '4'); await page.getByRole('button', { name: 'Damage' }).click();
+  await expect(page.locator('#chhpundo')).toContainText('Took 4'); await expect(page.locator('#chhppill')).toContainText('6 / 10');
+  await page.click('#chhpundo .btn'); await expect(page.locator('#chhppill')).toContainText('10 / 10'); await expect(page.locator('#chhpundo')).toHaveCount(0);
+  expect(id).toBeTruthy();
+});
+
+test('a stat name typed in the dock box says why it did not roll', async ({ app, page }) => {
+  await app.open({ seed: 4 }); await app.nav.toPlay();
+  const box = page.locator('#rollbox'); await box.fill('d20+str+prof'); await box.press('Enter');
+  await expect(page.locator('#qerr')).toContainText('needs a character'); await expect(page.locator('#qerr')).toContainText("character's sets and sheet rows"); await expect(box).toHaveClass(/bad/);
+});

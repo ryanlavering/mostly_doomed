@@ -151,7 +151,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     setTitle(c.name);
     const wrap = el('div', 'ch-sheet');
     {   // the character's most recent roll, big enough to read at a glance (the "Back to NAME" chip returns here)
-      const e = [...(getBag().log || [])].reverse().find(x => x.character === c.id);
+      const e = [...(getBag().log || [])].reverse().find(x => x.character === c.id && !/ score · | hit die · /.test(String(x.set || '')));   // creator and level-up die throws are not sheet rolls (PD-142.14.4.1.2)
       if (e) { const chip = el('div', 'ch-last'); chip.id = 'chlast'; const head = el('div', 'ch-lastl');
         head.append(el('span', 'ch-lastn', String(e.set || e.notation).split(' · ')[0] + (e.quick ? ' ⚡' : '')), el('b', 'ch-lastt', String(e.total)));
         chip.append(head); const sub = [e.notation, ...(e.notes || [])].filter(Boolean).join(' · '); if (sub) chip.append(el('small', 'ch-lasts', sub));
@@ -169,7 +169,9 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
       if (c.hp) { const p = pill('HP', `${c.hp.cur ?? c.hp.max} / ${c.hp.max}`, 'hp wide'); p.id = 'chhppill'; p.tabIndex = 0; p.setAttribute('role', 'button'); p.title = 'Tap to take damage or heal'; const f = el('i'); f.style.width = Math.max(0, Math.min(100, 100 * (c.hp.cur ?? c.hp.max) / c.hp.max)) + '%'; p.prepend(f); p.onclick = () => open('hp'); r.append(p); }
       if (typeof c.ac === 'number') r.append(pill('AC', c.ac, 'wide2'));
       const nx = xpForNext(c), xp = pill('XP', `${c.xp || 0}${nx ? ' / ' + nx : ''}`, levelUpReady(c) ? 'on wide2' : 'wide2'); xp.id = 'chxppill'; xp.tabIndex = 0; xp.setAttribute('role', 'button'); xp.title = 'Tap to add XP or level up'; xp.onclick = () => open('xp'); r.append(xp);
-      wrap.append(r, panel); }
+      wrap.append(r, panel);
+      { const latest = [...(c.log || [])].reverse().find(x => x.type === 'hp');   // PD-142.14.4.1.3: the last HP change can be undone right where it was made
+        if (latest && !latest.undone && Number.isInteger(latest.data && latest.data.from)) { const u = el('div', 'ch-undo'); u.id = 'chhpundo'; u.append(el('span', '', latest.text), btn('Undo', '', () => { ops.undo(c.id, latest.id); fresh(); })); wrap.append(u); } } }
     const sub = view.sub || 'sheet', tabs = el('div', 'ch-subtabs'); tabs.setAttribute('role', 'tablist');
     for (const [k, t] of [['sheet', 'Sheet'], ['items', `Items${(c.items || []).length ? ' ' + c.items.length : ''}`], ['notes', 'Notes'], ['log', 'Log']]) { const b = el('button', 'ch-subtab' + (sub === k ? ' on' : ''), t); b.type = 'button'; b.dataset.sub = k; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', sub === k); b.onclick = () => { view.sub = k; view.editItem = null; render(); }; tabs.append(b); }
     wrap.append(tabs);
@@ -336,7 +338,8 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     if (cr.method === 'buy') { const t = pointBuyCost(Object.fromEntries(AB.map(x => [x, val(x) || 8]))); panel.append(el('div', 'ch-hint', `${POINT_BUY.budget - t} of ${POINT_BUY.budget} points left`)); }
     w.append(panel);
     const tools = el('div', 'ch-acts');
-    if (cr.method === 'roll') { const all = btn('Roll all six ⚡', '', () => { cr.scores = {}; for (const a of AB) { const rl = rules(a), r = rollScore(rng, rl); cr.scores[a] = { ...r, rule: rl.notation }; } again(); }); all.id = 'chcrall'; tools.append(all); }
+    if (cr.method === 'roll') { const empty = AB.filter(a => !cr.scores[a]), part = empty.length > 0 && empty.length < AB.length;   // findings PD-142.14.4.1.1: with some scores already thrown, only the empty ones are rolled
+      const all = btn(part ? 'Roll the rest ⚡' : 'Roll all six ⚡', '', () => { const todo = part ? empty : AB; if (!part) cr.scores = {}; for (const a of todo) { const rl = rules(a), r = rollScore(rng, rl); cr.scores[a] = { ...r, rule: rl.notation }; } again(); }); all.id = 'chcrall'; tools.append(all); }
     if (cr.method === 'array') { const by = btn('Fill by leaning', '', () => { const m = arrayByLeaning(lean, AB); cr.scores = Object.fromEntries(AB.map(a => [a, { total: m[a] }])); again(); }); by.id = 'chcrarray'; tools.append(by); }
     w.append(tools);
     const auto = el('label', 'ch-field'), ab = el('input'); ab.type = 'checkbox'; ab.id = 'chcrauto'; ab.checked = cr.auto; ab.onchange = () => { cr.auto = ab.checked; }; auto.append(el('span', '', 'Pick alignment and skills for me'), ab); w.append(auto);
