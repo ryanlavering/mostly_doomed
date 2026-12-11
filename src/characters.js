@@ -116,6 +116,7 @@ export function normalizeCharacter(raw) {
   if ('alignment' in c && c.alignment !== '' && !ALIGNMENTS.includes(c.alignment)) drop('alignment', 'is not one of the nine');
   if ('class' in c && typeof c.class !== 'string') drop('class', 'must be text');
   else if (typeof c.class === 'string') c.class = c.class.slice(0, 40);
+  for (const k of ['species', 'background']) { if (k in c && typeof c[k] !== 'string') drop(k, 'must be text'); else if (typeof c[k] === 'string') c[k] = c[k].slice(0, 40); }   // pick-or-type text, no rules yet
   if ('design' in c && typeof c.design !== 'string') drop('design', 'must be a design id');
   if ('proficient' in c) {
     const p = c.proficient;

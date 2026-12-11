@@ -66,7 +66,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
       const card = el('div', 'ch-card'); card.dataset.id = c.id; card.tabIndex = 0; card.setAttribute('role', 'button');
       const d = el('div', 'ch-die', initials(c)); d.style.background = `radial-gradient(circle at 35% 30%, hsl(${hue(c.id)} 70% 75%), hsl(${hue(c.id)} 55% 40%) 70%)`;
       const body = el('div', 'ch-body'), nm = el('div', 'ch-nm', c.name);
-      nm.append(el('small', '', [c.class, `lvl ${levelOf(c)}`].filter(Boolean).join(' · ')));
+      nm.append(el('small', '', [c.species, c.class, `lvl ${levelOf(c)}`].filter(Boolean).join(' · ')));
       body.append(nm, ...quickPills(c));
       card.append(d, body, el('span', 'ch-go', '›')); card.onclick = () => go('sheet', c.id);
       card.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go('sheet', c.id); } };
@@ -109,13 +109,19 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     const name = field('Name', text(c.name, LIMITS.name)); name.id = 'chname';
     // Class: pick from the standard 5e list or write your own (a datalist); one class only for now (owner 2026-12-11)
     const CLASS_DIE = { Barbarian: 12, Bard: 8, Cleric: 8, Druid: 8, Fighter: 10, Monk: 8, Paladin: 10, Ranger: 10, Rogue: 8, Sorcerer: 6, Warlock: 8, Wizard: 6, Artificer: 8 };
-    const cls = field('Class', text(c.class, 40)); cls.id = 'chclass'; cls.placeholder = 'Pick or type'; cls.autocomplete = 'off';
+    const cls = field('Class', text(c.class, 40)); cls.id = 'chclass';
     // a styled list in the page's own look (a native datalist popup cannot be styled): the arrow opens it, a pick fills the field, typing still works
-    cls.removeAttribute('list'); const cw = el('div', 'ch-combo'), pop = el('div', 'ch-pop'), arrow = el('button', 'ch-arrow', '\u25BE'); arrow.type = 'button'; arrow.setAttribute('aria-label', 'Standard classes'); pop.hidden = true;
-    cls.parentNode.insertBefore(cw, cls); cw.append(cls, arrow, pop);
-    for (const k of Object.keys(CLASS_DIE)) { const o = el('button', 'ch-opt', k); o.type = 'button'; o.onclick = () => { cls.value = k; pop.hidden = true; cls.dispatchEvent(new Event('change')); }; pop.append(o); }
-    arrow.onclick = () => { pop.hidden = !pop.hidden; };
-    cls.addEventListener('focus', () => { pop.hidden = true; });
+    // a styled list in the page's own look (a native datalist popup cannot be styled): the arrow opens it, a pick fills the field, typing still works
+    const combo = (input, options, label) => { const cw = el('div', 'ch-combo'), pop = el('div', 'ch-pop'), arrow = el('button', 'ch-arrow', '\u25BE'); arrow.type = 'button'; arrow.setAttribute('aria-label', label); pop.hidden = true;
+      input.parentNode.insertBefore(cw, input); cw.append(input, arrow, pop); input.placeholder = 'Pick or type'; input.autocomplete = 'off';
+      for (const k of options) { const o = el('button', 'ch-opt', k); o.type = 'button'; o.onclick = () => { input.value = k; pop.hidden = true; input.dispatchEvent(new Event('change')); }; pop.append(o); }
+      arrow.onclick = () => { pop.hidden = !pop.hidden; }; input.addEventListener('focus', () => { pop.hidden = true; }); };
+    // "Species" is the 2024 Player's Handbook's word for what earlier editions called race; write-in is always allowed
+    const SPECIES = ['Aasimar', 'Dragonborn', 'Dwarf', 'Elf', 'Gnome', 'Goliath', 'Halfling', 'Human', 'Orc', 'Tiefling', 'Half-Elf', 'Half-Orc'];
+    const BACKGROUNDS = ['Acolyte', 'Artisan', 'Charlatan', 'Criminal', 'Entertainer', 'Farmer', 'Folk Hero', 'Guard', 'Guide', 'Hermit', 'Merchant', 'Noble', 'Outlander', 'Sage', 'Sailor', 'Scribe', 'Soldier', 'Urchin', 'Wayfarer'];
+    const species = field('Species', text(c.species, 40)); species.id = 'chspecies'; combo(species, SPECIES, 'Standard species');
+    const background = field('Background', text(c.background, 40)); background.id = 'chbackground'; combo(background, BACKGROUNDS, 'Standard backgrounds');
+    combo(cls, Object.keys(CLASS_DIE), 'Standard classes');
     const lvl = field('Level', num(levelOf(c), 1, 20)); lvl.id = 'chlevel';
     const ac = field('Armor class', num(c.ac, 0, 40)); ac.id = 'chac';
     const hp = field('Max HP', num(c.hp && c.hp.max, 1, 9999)); hp.id = 'chhp';
@@ -134,7 +140,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     chipRow('Saving throws', ABILITIES.map(k => ({ k, label: k })), k => saves.has(k), k => { saves.has(k) ? saves.delete(k) : saves.add(k); });
     chipRow('Traits', Object.entries(TRAITS).map(([k, t]) => ({ k, label: t.name })), k => traits.has(k), k => { traits.has(k) ? traits.delete(k) : traits.add(k); });
     const save1 = () => {
-      const patch = { name: name.value.trim() || c.name, class: cls.value.trim() || undefined, level: +lvl.value || 1, ac: ac.value === '' ? undefined : +ac.value,
+      const patch = { name: name.value.trim() || c.name, class: cls.value.trim() || undefined, species: species.value.trim() || undefined, background: background.value.trim() || undefined, level: +lvl.value || 1, ac: ac.value === '' ? undefined : +ac.value,
         hitDie: hd.value ? +hd.value : undefined, hp: hp.value === '' ? undefined : { max: +hp.value, cur: Math.min(c.hp && c.hp.cur !== undefined ? c.hp.cur : +hp.value, +hp.value) },
         stats: Object.fromEntries(ABILITIES.map(a => [a, +bonus[a].value ? { base: +base[a].value, bonus: +bonus[a].value } : { base: +base[a].value }])),
         proficient: { skills, saves: [...saves] }, traits: [...traits] };
