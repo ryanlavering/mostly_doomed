@@ -1502,6 +1502,11 @@
     "tag": "div",
     "cls": "",
     "shown": false
+   },
+   "charlist": {
+    "tag": "div",
+    "cls": "",
+    "shown": false
    }
   },
   "buttons": [
@@ -3209,6 +3214,11 @@
     "shown": false
    },
    "setlist": {
+    "tag": "div",
+    "cls": "",
+    "shown": false
+   },
+   "charlist": {
     "tag": "div",
     "cls": "",
     "shown": false
@@ -5022,6 +5032,11 @@
     "tag": "div",
     "cls": "",
     "shown": false
+   },
+   "charlist": {
+    "tag": "div",
+    "cls": "",
+    "shown": false
    }
   },
   "buttons": [
@@ -5062,6 +5077,7 @@
    "#bagopen Design 11 of 1 in My bag",
    "Designs",
    "Sets",
+   "Characters",
    "⋯"
   ]
  },
@@ -6372,6 +6388,11 @@
     "shown": false
    },
    "setlist": {
+    "tag": "div",
+    "cls": "",
+    "shown": false
+   },
+   "charlist": {
     "tag": "div",
     "cls": "",
     "shown": false
