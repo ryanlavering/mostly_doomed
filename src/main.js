@@ -131,6 +131,8 @@ const shapeK=(id,n,pips)=>{ const k=numkEnsure(numkKey(id,pips)); if(!k) return 
 import { straddlePlan, decalPieces, decalScale, STRADDLE_FAMILIES } from './straddle.js';
 import { U, makeMaterial, makeUniforms } from './material.js';
 import { STONES, STONE_KEYS, SUBSTRATES, bindState, hsl, pickPaint } from './substrates.js';
+import { STAT_NAMES } from './characters.js';
+const STAT_RE=new RegExp('^(-?)('+STAT_NAMES.join('|')+')$');
 import { LOG_MAX, canonD, designOK, emptyBag, parseBag, slug, thumbKey, uniqueId, uniqueName } from './bagmodel.js';
 import { GLASS_FM, MAT_HARD, RING } from './sound-tables.js';
 import { SB, audioInit as audioInitM, audioStatus, hardnessFor, makeLimiter, makeSpatial, onImpact, playBlip, playChime, playFumble, playImpactNow, ringFor, rollTick, setSoundBackend, setVolume, sfx, tone, initSound, updateRolling, wrapAudioInit } from './sound.js';
@@ -232,8 +234,8 @@ const nearSides=n=>{ const sup=supportedSides(SHAPES), lo=[...sup].reverse().fin
 const designRef=id=>id.replace(/-/g,'_');
 const designByRef=r=>bag&&bag.designs.find(d=>designRef(d.id)===r);
 /* "4d6 + 6d10@bone + 3" -> {terms:[{count,sides,design?}], mod}. strict: an @design that is not in the bag is an error (typed text); stored text just drops it. */
-function parseNotation(str,strict=false){
-  const terms=[]; let mod=0, n=0, group=1, note=null;
+function parseNotation(str,strict=false,opts){   /* opts.stats: allow character stat names (+dex, -str, +prof, +level) and return them as stats:[{name,sign}] for resolveRoll; without it a stat name is an error, so no other caller can drop one silently */
+  const terms=[], stats=[]; let mod=0, n=0, group=1, note=null;
   { const gm=String(str).toLowerCase().match(/^\s*(\d+)\s*[x×]\s*(.*)$/); if(gm){ group=+gm[1]; str=gm[2]; if(group<2) return {error:'A group needs 2 or more rolls, e.g. 4x d20+2'}; } }   /* PD-142.14.1.2: "4x d20+2" = four separate rolls of d20+2 */
   { const am=String(str).toLowerCase().match(/^(.*[+-]\s*\d+)\s*(adv|dis)\s*$/); if(am&&/(^|[^\d])d20(?!\d)/.test(am[1])) str=am[1].replace(/(^|[^\d])d20(?!\d)/,'$1d20'+am[2]); }   /* PD-142.14.2.1.1: "d20+5 adv" = "d20adv+5" */
   const toks=String(str).toLowerCase().replace(/\s+/g,'').replace(/-/g,'+-').split('+').filter(Boolean);
@@ -259,12 +261,13 @@ function parseNotation(str,strict=false){
         const hit=range(1,sides).filter(v=>rerollHit(reroll,v)).length, txt=rerollTxt({reroll}); if(hit===sides) return {error:`${txt} would reroll every face of a d${sides}`}; if(!hit) return {error:`${txt} never matches a face of a d${sides}`}; }
       if(count<1) return {error:'Dice count must be at least 1'}; n+=count*(sides===100?2:1); terms.push({count,sides,...(design?{design}:{}),...(reroll?{reroll}:{}),...(keep?{keep}:{}),...(faces?{faces}:{}),...(variant?{variant}:{})}); }
     else if(/^-?\d+$/.test(t)) mod+=+t;
+    else if((m=t.match(STAT_RE))){ if(!(opts&&opts.stats)) return {error:`${m[2]} needs a character`}; stats.push({name:m[2],sign:m[1]==='-'?-1:1}); }
     else return {error:`Can't read "${t}"`};
   }
   if(!terms.length) return {error:'Add at least one die'};
   if(n*group>MAXDICE) return {error:`Too many dice (${n*group}); max ${MAXDICE}`};
   { const de=dealError(terms); if(de) return {error:de}; }
-  return {terms,mod,...(group>1?{group}:{}),...(note?{note}:{})};
+  return {terms,mod,...(group>1?{group}:{}),...(note?{note}:{}),...(stats.length?{stats}:{})};
 }
 const keepTxt=t=>t.keep?`k${t.keep.mode}${t.keep.n}`:'';
 const rerollTxt=t=>t.reroll?`r${t.reroll.op==='='?'':t.reroll.op}${t.reroll.v}`:'';   // normal form puts r before any keep: 2d20r1kh1
