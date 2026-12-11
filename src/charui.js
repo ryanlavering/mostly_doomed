@@ -109,13 +109,18 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     const name = field('Name', text(c.name, LIMITS.name)); name.id = 'chname';
     // Class: pick from the standard 5e list or write your own (a datalist); one class only for now (owner 2026-12-11)
     const CLASS_DIE = { Barbarian: 12, Bard: 8, Cleric: 8, Druid: 8, Fighter: 10, Monk: 8, Paladin: 10, Ranger: 10, Rogue: 8, Sorcerer: 6, Warlock: 8, Wizard: 6, Artificer: 8 };
-    const cls = field('Class', text(c.class, 40)); cls.id = 'chclass'; cls.setAttribute('list', 'chclasslist'); cls.placeholder = 'Pick or type'; cls.autocomplete = 'off';
-    const dl = el('datalist'); dl.id = 'chclasslist'; for (const k of Object.keys(CLASS_DIE)) dl.append(new Option(k)); cls.parentNode.append(dl);
+    const cls = field('Class', text(c.class, 40)); cls.id = 'chclass'; cls.placeholder = 'Pick or type'; cls.autocomplete = 'off';
+    // a styled list in the page's own look (a native datalist popup cannot be styled): the arrow opens it, a pick fills the field, typing still works
+    cls.removeAttribute('list'); const cw = el('div', 'ch-combo'), pop = el('div', 'ch-pop'), arrow = el('button', 'ch-arrow', '\u25BE'); arrow.type = 'button'; arrow.setAttribute('aria-label', 'Standard classes'); pop.hidden = true;
+    cls.parentNode.insertBefore(cw, cls); cw.append(cls, arrow, pop);
+    for (const k of Object.keys(CLASS_DIE)) { const o = el('button', 'ch-opt', k); o.type = 'button'; o.onclick = () => { cls.value = k; pop.hidden = true; cls.dispatchEvent(new Event('change')); }; pop.append(o); }
+    arrow.onclick = () => { pop.hidden = !pop.hidden; };
+    cls.addEventListener('focus', () => { pop.hidden = true; });
     const lvl = field('Level', num(levelOf(c), 1, 20)); lvl.id = 'chlevel';
     const ac = field('Armor class', num(c.ac, 0, 40)); ac.id = 'chac';
     const hp = field('Max HP', num(c.hp && c.hp.max, 1, 9999)); hp.id = 'chhp';
     const hd = el('select'); hd.id = 'chhd'; hd.append(new Option('none', '')); for (const d of HIT_DICE) hd.append(new Option('d' + d, d)); hd.value = c.hitDie || ''; field('Hit die', hd);
-    cls.addEventListener('change', () => { const d = CLASS_DIE[cls.value.trim()]; if (d && !hd.value) hd.value = String(d); });   // a standard class fills an empty hit die
+    cls.addEventListener('change', () => { const d = CLASS_DIE[cls.value.trim()]; if (d) hd.value = String(d); });   // a standard class sets the hit die (owner 2026-12-11); a write-in class leaves it alone
     const grid = el('div', 'ch-statgrid'); const base = {}, bonus = {};
     for (const a of ABILITIES) { const v = c.stats && c.stats[a], b = typeof v === 'number' ? v : (v && v.base) || 10, x = v && typeof v === 'object' ? (v.bonus || 0) : 0;
       const cell = el('div', 'ch-sg'); cell.append(el('small', '', ABILITY_NAMES[a].slice(0, 3)));

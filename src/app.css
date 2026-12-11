@@ -357,3 +357,10 @@ body #qbar.storyq .dact button.rbtn{flex:1 1 44px;max-width:72px;min-width:44px;
 .ch-errs{color:#e0715c;font-size:13px} .ch-acts{display:flex;gap:8px;justify-content:flex-end;margin-top:6px}
 .ch-row.go{cursor:pointer} .ch-row.go:hover,.ch-row.go:focus-visible{border-color:var(--accent);outline:none} .ch-zap{width:30px;height:30px;border-radius:50%;border:1px solid var(--line);background:#12151d;color:var(--accent);cursor:pointer;flex:none;font-size:14px;padding:0}
 #result .brk.trait{color:var(--accent)}
+
+/* characters: Class combo and selects in the page's look */
+.ch-field select{background:#1d212c!important;border:1px solid var(--line)!important;border-radius:6px;padding:5px 8px;color-scheme:dark;width:auto!important;flex:none;text-align:left}
+.ch-combo{position:relative;display:flex;align-items:center;gap:4px;width:60%;min-width:0} .ch-combo input{flex:1;min-width:0;width:auto!important}
+.ch-arrow{background:#1d212c;border:1px solid var(--line);border-radius:6px;color:var(--ink);padding:3px 8px;font:inherit;cursor:pointer}
+.ch-pop{position:absolute;right:0;top:calc(100% + 6px);z-index:5;min-width:150px;max-height:220px;overflow-y:auto;background:#1d212c;border:1px solid var(--line);border-radius:9px;padding:4px;box-shadow:0 8px 24px #0009} .ch-pop[hidden]{display:none}
+.ch-opt{display:block;width:100%;text-align:left;background:none;border:0;color:var(--ink);font:inherit;padding:7px 10px;border-radius:6px;cursor:pointer} .ch-opt:hover,.ch-opt:focus{background:#2a3040}
