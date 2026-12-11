@@ -4,7 +4,22 @@
    imported from a file and kept in this browser only (localStorage), never in a bag file. Format: docs/packs/FORMAT.md. */
 export const PACK_FORMAT = 'pretty-dice-pack';
 export const PACK_VERSION = 1;
-export const PACK_LIMITS = { monsters: 2000, conditions: 40, attacks: 12, rules: 20, store: 3_000_000 };
+export const PACK_LIMITS = { monsters: 2000, conditions: 40, attacks: 12, rules: 20, ref: 1500, store: 3_000_000 };
+/* Reference sections (spells, weapons, armor, gear, magic items): list of {name, ...text fields}; each field has a max length. cost is a free string like "15 gp". */
+export const REF_SECTIONS = {
+  spells: { s: { school: 20, castingTime: 80, range: 80, components: 200, duration: 80, text: 4000, higher: 1500 }, label: 'Spell' },
+  weapons: { s: { category: 30, cost: 30, weight: 20, damage: 30, damageType: 40, properties: 200 }, label: 'Weapon' },
+  armor: { s: { category: 30, cost: 30, ac: 60, strength: 20, stealth: 30, weight: 20 }, label: 'Armor' },
+  gear: { s: { cost: 30, weight: 20, text: 1000 }, label: 'Gear' },
+  magicItems: { s: { type: 60, rarity: 30, text: 4000, cost: 30 }, label: 'Magic item' },
+};
+function cleanRef(sec, r) {
+  if (!r || typeof r !== 'object') return null; const name = str(r.name, 80); if (!name) return null; const o = { name };
+  for (const [k, n] of Object.entries(REF_SECTIONS[sec].s)) { const v = str(r[k], n); if (v) o[k] = v; }
+  if (sec === 'spells') { if (isInt(r.level, 0, 9)) o.level = r.level; else return null; if (r.ritual === true) o.ritual = true; if (r.concentration === true) o.concentration = true; if (Array.isArray(r.classes)) { const c = r.classes.map(x => str(x, 24)).filter(Boolean).slice(0, 14); if (c.length) o.classes = c; } }
+  if (sec === 'magicItems' && r.attunement === true) o.attunement = true;
+  return o;
+}
 const isInt = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
 const str = (v, n) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n) : '');
 const DICE = /^\d{1,3}d\d{1,3}([+-]\d{1,3})?$/;
@@ -37,8 +52,21 @@ export function normalizePack(raw) {
   const dropped = [], pack = { format: PACK_FORMAT, version: PACK_VERSION, id, name, license: { name: str(lic.name, 60), ...(str(lic.url, 300) ? { url: str(lic.url, 300) } : {}), ...(str(lic.attribution, 1500) ? { attribution: str(lic.attribution, 1500) } : {}), redistributable: lic.redistributable === true } };
   if (Array.isArray(raw.monsters)) { const out = [], seen = new Set(); for (const m of raw.monsters.slice(0, PACK_LIMITS.monsters)) { const c = cleanMonster(m); if (!c) { dropped.push('a monster entry was not valid'); continue; } const k = c.name.toLowerCase(); if (seen.has(k)) { dropped.push(`duplicate monster ${c.name}`); continue; } seen.add(k); out.push(c); } if (out.length) pack.monsters = out; }
   if (Array.isArray(raw.conditions)) { const out = []; for (const c of raw.conditions.slice(0, PACK_LIMITS.conditions)) { const n = str(c && c.name, 40); if (!n) { dropped.push('a condition without a name'); continue; } out.push({ name: n, rules: (Array.isArray(c.rules) ? c.rules : []).slice(0, PACK_LIMITS.rules).map(r => str(r, 1500)).filter(Boolean) }); } if (out.length) pack.conditions = out; }
-  if (!pack.monsters && !pack.conditions) return { error: 'The pack has no monsters or conditions' };
+  for (const sec of Object.keys(REF_SECTIONS)) if (Array.isArray(raw[sec])) { const out = [], seen = new Set(); for (const r of raw[sec].slice(0, PACK_LIMITS.ref)) { const c = cleanRef(sec, r); if (!c) { dropped.push(`a ${REF_SECTIONS[sec].label.toLowerCase()} entry was not valid`); continue; } const k = c.name.toLowerCase(); if (seen.has(k)) continue; seen.add(k); out.push(c); } if (out.length) pack[sec] = out; }
+  if (!pack.monsters && !pack.conditions && !Object.keys(REF_SECTIONS).some(k => pack[k])) return { error: 'The pack has no monsters, conditions or reference tables' };
   return { pack, dropped };
+}
+
+/** Reference entries (spells, weapons, armor, gear, magicItems) whose name contains the text, across packs; spells can also be filtered by level (number) or class. */
+export function searchRef(packs, sec, query, { level, cls, limit = 12 } = {}) {
+  const q = String(query || '').trim().toLowerCase(), hits = [];
+  for (const p of packs) for (const r of p[sec] || []) {
+    if (sec === 'spells') { if (level !== undefined && level !== null && level !== '' && r.level !== +level) continue; if (cls && !(r.classes || []).includes(cls)) continue; }
+    const n = r.name.toLowerCase(), i = n.indexOf(q); if (q && i < 0) continue;
+    hits.push({ pack: p.id, entry: r, rank: (i <= 0 ? 0 : 1) + (n === q ? -1 : 0) });
+  }
+  hits.sort((a, b) => a.rank - b.rank || (a.entry.level || 0) - (b.entry.level || 0) || a.entry.name.localeCompare(b.entry.name));
+  return hits.slice(0, limit);
 }
 
 /** Monsters whose name contains the text (names starting with it first), across packs; each result carries its pack id. */

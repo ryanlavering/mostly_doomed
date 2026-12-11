@@ -1,0 +1,36 @@
+# Pretty Dice data packs
+
+A pack is one JSON file of reference data (monsters, conditions, spells, weapons, armor, gear, magic items), with the licence its content is under. Import it from the tracker: **+ Initiative → Packs → Import pack file…**. Imported packs stay in this browser (localStorage `prettydice.packs`, about 3 MB total); they are never written into a bag file.
+
+## Shipped pack
+
+`packs/srd-5.1.pack.json` is the D&D System Reference Document 5.1 (Wizards of the Coast, CC-BY-4.0, commercial use allowed with attribution). It is compiled into the app (`src/pack-srd51.js`) and shows its attribution in the Packs panel. Rebuild: `python3 scripts/packs/make-srd51-pack.py <srd51.txt> packs/srd-5.1.pack.json` then `node scripts/packs/build-pack-module.mjs packs/srd-5.1.pack.json src/pack-srd51.js PACK_SRD51`. `scripts/packs/pdf-to-text.mjs` turns the official PDF into the text (needs `npm i pdfjs-dist`, not a project dependency).
+
+## Make your own
+
+Keep content you do not have a licence to redistribute (for example other rulebooks you own) in your own pack file and import it on your device only. Put such files in `packs-local/` (git-ignored). Do not publish them. Set `"redistributable": false` (the default) so the app says the pack stays on this device.
+
+```json
+{
+  "format": "pretty-dice-pack", "version": 1,
+  "id": "my-pack", "name": "My pack",
+  "license": { "name": "Home brew", "url": "", "attribution": "", "redistributable": false },
+  "monsters": [ { "name": "Gribble", "ac": 12, "hp": 9, "hpDice": "2d8", "initMod": 1, "cr": "1/2", "xp": 100, "size": "Small", "type": "humanoid", "alignment": "neutral", "speed": "30 ft.", "abilities": {"str":8,"dex":12,"con":10,"int":8,"wis":9,"cha":8}, "attacks": [ { "name": "Stab", "kind": "Melee Weapon Attack", "toHit": 3, "damage": "1d4+1", "type": "piercing" } ] } ],
+  "conditions": [ { "name": "Dizzy", "rules": ["Disadvantage on attack rolls."] } ],
+  "spells": [ { "name": "Zap", "level": 1, "school": "evocation", "castingTime": "1 action", "range": "60 feet", "components": "V, S", "duration": "Instantaneous", "text": "...", "higher": "...", "classes": ["Wizard"], "ritual": false, "concentration": false } ],
+  "weapons": [ { "name": "Club", "category": "simple melee", "cost": "1 sp", "weight": "2 lb.", "damage": "1d4", "damageType": "bludgeoning", "properties": "Light" } ],
+  "armor": [ { "name": "Leather", "category": "light", "cost": "10 gp", "ac": "11 + Dex modifier", "strength": "", "stealth": "", "weight": "10 lb." } ],
+  "gear": [ { "name": "Rope, hempen (50 feet)", "cost": "1 gp", "weight": "10 lb." } ],
+  "magicItems": [ { "name": "Ring of Zap", "type": "Ring", "rarity": "rare", "attunement": true, "text": "..." } ]
+}
+```
+
+Rules: `format` and `version` must match; a pack needs `id`, `name` and `license.name`; every section is optional but at least one must be present. Cost is free text such as `"15 gp"` (the app does not compute with it yet). Monster `ac` 0–40 and `hp` 1–9999 are required; `hpDice` and attack `damage` must look like `2d6+1`. Unknown fields are dropped, text is length-bounded, nothing in a pack is executed. Entries that fail validation are skipped and counted in the import message.
+
+## Converting a spreadsheet
+
+Export a CSV with one row per entry, then script it into the JSON above (any language). Example for gear: columns `name,cost,weight` become `{ "name": ..., "cost": ..., "weight": ... }` entries under `"gear"`.
+
+## Attribution
+
+This work includes material taken from the System Reference Document 5.1 ("SRD 5.1") by Wizards of the Coast LLC and available at https://dnd.wizards.com/resources/systems-reference-document. The SRD 5.1 is licensed under the Creative Commons Attribution 4.0 International License available at https://creativecommons.org/licenses/by/4.0/legalcode.

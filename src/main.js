@@ -133,7 +133,7 @@ import { U, makeMaterial, makeUniforms } from './material.js';
 import { STONES, STONE_KEYS, SUBSTRATES, bindState, hsl, pickPaint } from './substrates.js';
 import { STAT_NAMES, sheetRolls, enableDebugSystems } from './characters.js';
 import { PACK_SRD51 } from './pack-srd51.js';
-import { normalizePack, searchMonsters, findMonster, monsterForm, attackRolls, conditionRules, loadUserPacks, saveUserPack, removeUserPack } from './packs.js';
+import { normalizePack, searchRef, REF_SECTIONS, searchMonsters, findMonster, monsterForm, attackRolls, conditionRules, loadUserPacks, saveUserPack, removeUserPack } from './packs.js';
 import { CONDITIONS, cleanConds, toggleCond, cleanRow, rowHp, nextTurn, groupRows, moveTie, isTie, cleanPresets, savePreset, isSecret, publicLog } from './dmkit.js';
 if(DBG_ON) enableDebugSystems();   // ?debug adds the toy rules system to the character list (a sandbox for trying one mechanic at a time)
 import { resolveRoll, traitReports } from './traits.js';
@@ -1526,14 +1526,36 @@ function rowDetail(row,i,I){ const d=el('div','lidet'), hp=rowHpOf(row), ac=rowA
       d.append(ar2); } }
   const cr=el('div','lidc'), on=rowCondsOf(row); for(const n of CONDITIONS){ const act=on.some(x=>x.toLowerCase()===n.toLowerCase()), ch=el('button','ch-chip'+(act?' trait':''),n); ch.type='button'; ch.dataset.cond=n; ch.setAttribute('aria-pressed',act); ch.onclick=()=>{ rowCond(row,n,!act); renderLog(); }; cr.append(ch); }
   d.append(cr); return d; }
+let refSec='spells', refQ='', refLv='';
+const REF_LABELS={spells:'Spells',weapons:'Weapons',armor:'Armor',gear:'Gear',magicItems:'Magic items',conditions:'Conditions'};
+function refLine(sec,r){ if(sec==='spells') return `${r.level?`Level ${r.level}`:'Cantrip'} ${r.school||''}${r.ritual?' (ritual)':''}${r.concentration?' · concentration':''}`; if(sec==='weapons') return [r.category,r.damage&&`${r.damage} ${r.damageType||''}`.trim(),r.cost].filter(Boolean).join(' · '); if(sec==='armor') return [r.category,`AC ${r.ac||'?'}`,r.cost].filter(Boolean).join(' · '); if(sec==='gear') return [r.cost,r.weight].filter(Boolean).join(' · '); if(sec==='magicItems') return [r.type,r.rarity,r.attunement&&'attunement'].filter(Boolean).join(' · '); return ''; }
+function refDetail(sec,r){ const d=el('div','lirefd'); const add=(k,v)=>{ if(v){ const l=el('div','',''); const b=el('b','',k+': '); l.append(b,document.createTextNode(v)); d.append(l); } };
+  if(sec==='spells'){ add('Casting time',r.castingTime); add('Range',r.range); add('Components',r.components); add('Duration',r.duration); add('Classes',(r.classes||[]).join(', ')); }
+  if(sec==='weapons'){ add('Cost',r.cost); add('Weight',r.weight); add('Damage',`${r.damage||''} ${r.damageType||''}`.trim()); add('Properties',r.properties); }
+  if(sec==='armor'){ add('Cost',r.cost); add('AC',r.ac); add('Strength',r.strength); add('Stealth',r.stealth); add('Weight',r.weight); }
+  if(sec==='gear'){ add('Cost',r.cost); add('Weight',r.weight); }
+  if(r.text) d.append(el('p','',r.text)); if(r.rules) for(const t of r.rules) d.append(el('p','',t)); if(r.higher) add('At higher levels',r.higher); return d; }
+function refSearchBox(){ const w=el('div','liref'); w.id='liref';
+  const sel=el('select'); sel.id='lirefsec'; sel.setAttribute('aria-label','Reference table'); for(const [k,v] of Object.entries(REF_LABELS)){ const o=el('option','',v); o.value=k; if(k===refSec) o.selected=true; sel.append(o); }
+  const q=el('input'); q.type='text'; q.id='lirefq'; q.placeholder='Search spells, items, rules'; q.setAttribute('aria-label','Search reference'); q.value=refQ; q.onkeydown=ev=>ev.stopPropagation();
+  const lv=el('select'); lv.id='lireflv'; lv.setAttribute('aria-label','Spell level'); for(const [v,t] of [['','Any level'],['0','Cantrip'],...[1,2,3,4,5,6,7,8,9].map(n=>[String(n),`Level ${n}`])]){ const o=el('option','',t); o.value=v; if(v===refLv) o.selected=true; lv.append(o); } lv.hidden=refSec!=='spells';
+  const res=el('div','lires lirefres');
+  const show=()=>{ res.replaceChildren(); refQ=q.value; refLv=lv.value; lv.hidden=refSec!=='spells';
+    const packs=allPacks(); let hits;
+    if(refSec==='conditions'){ const t=refQ.trim().toLowerCase(); hits=[]; for(const p of packs) for(const c of p.conditions||[]) if(!t||c.name.toLowerCase().includes(t)) hits.push({pack:p.id,entry:c}); hits=hits.slice(0,16); }
+    else hits=searchRef(packs,refSec,refQ,{level:refLv,limit:16});
+    if(!hits.length&&(refQ||refLv)){ res.append(el('small','','Nothing found')); return; }
+    for(const h of hits){ const dt=el('details','lirefitem'), sm=el('summary','',''); sm.append(el('b','',h.entry.name),document.createTextNode(' '+refLine(refSec,h.entry))); dt.dataset.ref=h.entry.name; dt.append(sm); dt.addEventListener('toggle',()=>{ if(dt.open&&!dt.querySelector('.lirefd')) dt.append(refDetail(refSec,h.entry)); }); res.append(dt); } };
+  sel.onchange=()=>{ refSec=sel.value; show(); }; q.oninput=show; lv.onchange=show; const row=el('div','lia1'); row.append(sel,lv); w.append(row,q,res); if(refQ||refLv||refSec!=='spells') show(); return w; }
 function packsPanel(){ const d=el('div','lipacks'); d.id='lipackspanel';
-  for(const p of allPacks()){ const w=el('div','lipack'), t=el('b','',p.name); const meta=el('small','',`${(p.monsters||[]).length} monsters · ${p.license.name}${p.license.redistributable?'':' · not for redistribution'}`); w.append(t,meta); if(p.license.attribution){ const at=el('small','liattr',p.license.attribution); w.append(at); }
+  for(const p of allPacks()){ const w=el('div','lipack'), t=el('b','',p.name); const meta=el('small','',`${[['monsters','monsters'],['spells','spells'],['weapons','weapons'],['armor','armor'],['gear','gear items'],['magicItems','magic items']].filter(([k])=>(p[k]||[]).length).map(([k,n])=>`${p[k].length} ${n}`).join(' · ')||'rules'} · ${p.license.name}${p.license.redistributable?'':' · not for redistribution'}`); w.append(t,meta); if(p.license.attribution){ const at=el('small','liattr',p.license.attribution); w.append(at); }
     if(!BUILTIN_PACKS.some(b=>b.id===p.id)){ const rm=el('button','linkbtn','Remove'); rm.type='button'; rm.dataset.act='rmpack'; rm.onclick=()=>{ try{ removeUserPack(localStorage,p.id); }catch{} packMsg=''; renderLog(); }; w.append(rm); } d.append(w); }
+  d.append(refSearchBox());
   const file=el('input'); file.type='file'; file.accept='application/json,.json'; file.id='lipackfile'; file.hidden=true;
   file.onchange=async()=>{ const f=file.files&&file.files[0]; if(!f) return; try{ const r=normalizePack(JSON.parse(await f.text())); if(r.error) packMsg=r.error; else { const sv=saveUserPack(localStorage,r.pack,BUILTIN_PACKS.map(b=>b.id)); packMsg=sv.error||`Added ${r.pack.name}${r.dropped.length?` (${r.dropped.length} entries skipped)`:''}${r.pack.license.redistributable?'':'. Its licence does not allow redistribution: it stays on this device.'}`; } }catch{ packMsg='That file is not valid JSON'; } renderLog(); };
   const imp=el('button','linkbtn','Import pack file…'); imp.type='button'; imp.onclick=()=>file.click(); d.append(imp,file);
   if(packMsg){ const m=el('div','ch-hint',packMsg); m.setAttribute('role','status'); d.append(m); }
-  const hint=el('small','','Packs hold monsters and rules text with their licence. Pretty Dice ships only a pack it may redistribute; yours stay on this device. How to make one: docs/packs/FORMAT.md.'); d.append(hint); return d; }
+  const hint=el('small','','Packs hold monsters, spells, items and rules text with their licence. Pretty Dice ships only a pack it may redistribute; yours stay on this device. How to make one: docs/packs/FORMAT.md.'); d.append(hint); return d; }
 function initAddForm(){ const f=el('div','liadd'), mk=(type,ph,label,cls)=>{ const x=el('input',cls||''); x.type=type; if(type==='number') x.inputMode='numeric'; x.placeholder=ph; x.setAttribute('aria-label',label); return x; };
   const n=mk('text','Name','Initiative entry name'), sc=mk('number','Score','Initiative score'), cnt=mk('number','×','How many','linum'), hp=mk('number','HP','Hit points','linum'), ac=mk('number','AC','Armor class','linum'), md=mk('number','+init','Initiative modifier (rolls d20 + this when Score is empty)','linum'); n.maxLength=30;
   const ok=el('button','linkbtn','Add'); ok.type='button'; ok.id='liaddgo';

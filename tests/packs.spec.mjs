@@ -56,3 +56,27 @@ utest('tracker: the Packs panel shows the licence and attribution; a user pack f
   await uexpect(page.locator('#lipackspanel [role="status"]')).toContainText('pretty-dice-pack');
   await page.click('#lipackspanel [data-act="rmpack"]'); await page.fill('#lipacksearch', 'grib'); await uexpect(page.locator('#logpanel .lires [data-monster="Gribble"]')).toHaveCount(0);
 });
+
+test('@quick the SRD pack carries spells, weapons, armor, gear and magic items with costs; search filters spells by level and class', () => {
+  const pk = P.normalizePack(PACK_SRD51).pack, packs = [pk];
+  expect(pk.spells.length).toBeGreaterThan(300); expect(pk.weapons.length).toBeGreaterThan(30); expect(pk.armor).toHaveLength(13); expect(pk.gear.length).toBeGreaterThan(90); expect(pk.magicItems.length).toBeGreaterThan(200);
+  expect(P.searchRef(packs, 'spells', 'fireball')[0].entry).toMatchObject({ name: 'Fireball', level: 3, school: 'evocation' });
+  expect(P.searchRef(packs, 'spells', 'fire bolt')[0].entry).toMatchObject({ level: 0, range: '120 feet', components: 'V, S' });
+  const w3 = P.searchRef(packs, 'spells', '', { level: 3, cls: 'Wizard', limit: 99 }).map(h => h.entry.name); expect(w3).toContain('Fireball'); expect(w3).not.toContain('Cure Wounds');
+  expect(P.searchRef(packs, 'armor', 'plate')[0].entry).toMatchObject({ name: 'Plate', cost: '1,500 gp', ac: '18' });
+  expect(P.searchRef(packs, 'weapons', 'longbow')[0].entry).toMatchObject({ cost: '50 gp', damage: '1d8' });
+  expect(P.searchRef(packs, 'gear', 'rope')[0].entry.cost).toMatch(/gp|sp/);
+  expect(P.searchRef(packs, 'magicItems', 'bag of holding')[0].entry.rarity).toBe('uncommon');
+  for (const s of pk.spells) { expect(JSON.stringify(s), s.name).not.toMatch(/=====|Compone|System Reference/); expect(s.duration, s.name).toBeTruthy(); }
+  // user packs may carry the same sections; bad entries are dropped
+  const r = P.normalizePack({ format: 'pretty-dice-pack', version: 1, id: 'x', name: 'X', license: { name: 'mine' }, spells: [{ name: 'Zap', level: 1, school: 'evocation', evil: 1 }, { name: 'Bad', level: 12 }], gear: [{ name: 'Rope', cost: '1 gp' }] });
+  expect(r.pack.spells).toEqual([{ name: 'Zap', school: 'evocation', level: 1 }]); expect(r.dropped).toEqual(['a spell entry was not valid']); expect(r.pack.gear[0].cost).toBe('1 gp');
+});
+utest('tracker: the reference search finds a spell by level, opens its text, and shows armor cost and condition rules', async ({ app, page }) => {
+  await app.open(); await app.nav.toPlay(); await app.nav.openLog();
+  await page.click('#logpanel .liopen'); await page.click('#lipacks');
+  await page.selectOption('#lireflv', '3'); await page.fill('#lirefq', 'fireb');
+  const it = page.locator('#liref [data-ref="Fireball"]'); await uexpect(it).toContainText('Level 3 evocation'); await it.locator('summary').click(); await uexpect(it).toContainText('20-foot-radius');
+  await page.selectOption('#lirefsec', 'armor'); await page.fill('#lirefq', 'plate'); await uexpect(page.locator('#liref [data-ref="Plate"]')).toContainText('1,500 gp');
+  await page.selectOption('#lirefsec', 'conditions'); await page.fill('#lirefq', 'prone'); await page.locator('#liref [data-ref="Prone"] summary').click(); await uexpect(page.locator('#liref [data-ref="Prone"]')).toContainText('disadvantage');
+});
