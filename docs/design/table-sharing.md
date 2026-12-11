@@ -23,3 +23,10 @@ Show other players' rolls as a quiet **Table feed** and as ghost dice on the mat
 
 ## Suggested order
 Envelope plus public card plus Share link, then QR, then the LAN relay, then WebRTC or a hosted relay if remote play matters. The DM "party card" findings (PD-142.14.4.1.11) are the first use.
+
+## "Open to LAN" from any session, the DM as host (owner question, 2026-12-11)
+A web page cannot listen for connections, so a browser session cannot be a server by itself. Three ways to keep the convention that the DM's session is the table host:
+1. **Helper that also serves the app (recommended first).** The DM starts a tiny node helper (`node table.mjs`, or the existing `scripts/serve.mjs` with a table endpoint). It serves the app over http and relays events, and the DM's app shows an **Open to LAN** switch that turns the table on, then shows the **table code**, the LAN URL (`http://<ip>:<port>/?table=CODE`) and a QR of that URL. Players scan or type the URL and enter the code. Because the page comes from the helper, the relay is same-origin: no mixed-content block, no CORS. When the app was not loaded from a helper, the switch explains the one-line command instead of failing. Any player could run the helper, but by convention the DM does.
+2. **DM browser as the hub over WebRTC.** The DM's page is the hub of a star; each player joins with a code that carries a connection offer (about 1 to 2 KB compressed, so a QR or a paste) and sends an answer back the same way. No helper, but two exchanges per player, and a hub that closes its tab ends the table.
+3. **Hosted relay** (later): the table code names a room on a small worker; the DM's session creates it. Works off the LAN.
+The table code is a short random word group (for example `amber-otter-42`). It scopes the relay room and is the only thing players need beyond the URL; the DM can rotate it to drop a player. A hosted https page cannot reach an http LAN relay (mixed content), so the LAN mode must serve the app itself.
