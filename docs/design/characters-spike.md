@@ -111,3 +111,19 @@ Variables beyond `stats` references (`$name`, derived expressions, toggles), cha
 ## 7. UI (to follow: mock-ups for the owner)
 
 Screens to mock, phone first: (1) Characters list in the bag panel, (2) character screen (stats grid, own sets, From Vex's sheet rows with ATTACK/SKILL/SAVE tags, trait chips), (3) new/edit character, (4) roll result with the Lucky note, (5) desktop layout.
+
+## 8. Build stages (owner approved the plan 2026-12-10)
+
+Each stage is committed on `spike/characters`, has its own spec(s), and leaves the app working. Stage tests only; one full `npm test` at the end of stage 9.
+
+1. **Model and sheet math (pure).** `src/characters.js` (5e table, modifiers, proficiency, XP thresholds, `normalizeCharacter`, `sheetRolls`), bag file v2 with migration and validation in `bagmodel.js`, item and log field shapes accepted. Node-level specs. No UI.
+2. **Roll seam and traits.** `src/traits.js` (Halfling Lucky), `resolveRoll(set, character)`, bare stat names (`+dex`, `+prof`) in the notation parser behind that seam, log snapshot of numbers used. Specs through `__pd`.
+3. **Characters tab and character screen (Sheet).** Third tab in the bag panel, cards with quick-stat pills, the Sheet subtab, create/edit by typing, character store ops (`charOps`) with save and undo-safe edits.
+4. **Rolling from the sheet.** Sheet rows to the mat (dice resting, user rolls), quick roll, trait note in the result, roll lines into the character log.
+5. **Play state.** HP edit, AC, XP and level-up with the hit-die roll on the mat, initiative tracker link.
+6. **Items.** Items subtab, type icons and picker, uses/durable, Use confirm and undo, item library search, notes.
+7. **Notes, alignment, character log, backstory generator** (corpus drafted as an editable data file).
+8. **Creator with biased rolling.** Leanings, quick character, per-stat and all-six on the mat.
+9. **Polish and release candidate.** Alignment grid formatting, icon pass, desktop layout, full regression, review artifact.
+
+The first stage is logic-only so the owner reviews real behaviour from stage 3 on; mock-ups remain the UI reference until then.
