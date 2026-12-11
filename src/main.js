@@ -495,7 +495,8 @@ function applyLook(){
   const S=SUBSTRATES[state.substrate];
   paintLook(state,U,dice.filter(d=>!d.look).map(d=>d.mat));
   for(const f of foreign.values()) paintLook(f.look,f.uni,dice.filter(d=>d.look===f.look).map(d=>d.mat));
-  $('name').textContent = (state.shape==='custom'?currentDice().name:SHAPES[state.shape].label).toUpperCase()+' · '+(state.substrate==='marble'?STONES[state.stone].label:S.label).toUpperCase();
+  { const cx=rollCtx&&state.shape==='custom'&&state.notation===rollCtx.notation?rollCtx:null;   /* a character's roll is titled by what it is (Athletics · Thorn), not only the formula (PD-142.14.6) */
+    $('name').textContent = ((cx?`${cx.label} (${cx.notation})`:state.shape==='custom'?currentDice().name:SHAPES[state.shape].label)+' · '+(state.substrate==='marble'?STONES[state.stone].label:S.label)).toUpperCase(); }
   setVolume(); updateInclusions(); syncUI(); save(); scheduleCheckpoint();
 }
 const repaint=r=>{ if(state.paintMode!=='custom'&&state.substrate==='marble'&&STONES[state.stone]&&STONES[state.stone].paint) state.paint=STONES[state.stone].paint; else if(state.paintMode!=='custom') state.paint=pickPaint(state.colors,state.substrate,r||mulberry32(state.seed),state.paintMode); };

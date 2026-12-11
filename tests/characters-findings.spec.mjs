@@ -102,3 +102,9 @@ test('the two Log tabs have different accessible names (PD-142.14.5.1.11)', asyn
   await page.locator('#charlist .ch-card, #charlist [data-id]').first().click();
   expect(await page.locator('.ch-subtab[data-sub="log"]').getAttribute('aria-label')).toBe('Character log');
 });
+
+test('a sheet roll on the mat is titled by the skill and character, not only the formula (PD-142.14.6)', async ({ app, page }) => {
+  await app.open();
+  const t = await page.evaluate(() => { const pd = window.__pd; const id = pd.charOps.create('Vex'); pd.charOps.edit(id, { class: 'Rogue', level: 3 }); pd.sheetRoll(id, 'skill:stealth', 'mat'); return document.getElementById('name').textContent; });
+  expect(t).toMatch(/^STEALTH · VEX \(1D20/);
+});
