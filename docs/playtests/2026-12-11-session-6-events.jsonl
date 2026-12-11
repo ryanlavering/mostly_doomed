@@ -1,0 +1,471 @@
+{"t":1797017837629,"role":"dm","type":"act","cmd":"open","arg":"http://127.0.0.1:8146/index.html 1280x800"}
+{"t":1797017838436,"role":"p2","type":"act","cmd":"open","arg":"http://127.0.0.1:8146/index.html 1100x700"}
+{"t":1797017838576,"role":"p1","type":"act","cmd":"open","arg":"http://127.0.0.1:8146/index.html 1280x800"}
+{"t":1797017838638,"role":"p3","type":"act","cmd":"open","arg":"http://127.0.0.1:8146/index.html 390x780"}
+{"t":1797017842347,"role":"p2","type":"look","cmd":"snap","arg":"","img":"1797017839157-p2.jpg"}
+{"t":1797017842573,"role":"p1","type":"look","cmd":"snap","arg":"","img":"1797017841672-p1.jpg"}
+{"t":1797017842612,"role":"p3","type":"look","cmd":"snap","arg":"","img":"1797017839371-p3.jpg"}
+{"t":1797017845186,"role":"p2","type":"say","text":"Mira the elf wizard sits down and looks for the character creator","img":"1797017845022-p2.jpg"}
+{"t":1797017846079,"role":"p2","type":"act","cmd":"click","arg":"Play"}
+{"t":1797017846546,"role":"p1","type":"say","text":"Thorn the dwarf fighter sits down and opens the bag","img":"1797017846352-p1.jpg"}
+{"t":1797017847038,"role":"p2","type":"look","cmd":"snap","arg":"","img":"1797017846903-p2.jpg"}
+{"t":1797017848279,"role":"p3","type":"say","text":"Pip opens the bag to make a character","img":"1797017848124-p3.jpg"}
+{"t":1797017848625,"role":"dm","type":"look","cmd":"snap","arg":""}
+{"t":1797017851242,"role":"p2","type":"look","cmd":"snap","arg":"","img":"1797017851127-p2.jpg"}
+{"t":1797017853761,"role":"p2","type":"act","cmd":"clickx","arg":"button Open the dice bag"}
+{"t":1797017854334,"role":"dm","type":"say","text":"DM: three goblins on the bridge. Opening Play room.","img":"1797017854151-dm.jpg"}
+{"t":1797017854643,"role":"p2","type":"act","cmd":"click","arg":"Characters"}
+{"t":1797017855227,"role":"dm","type":"act","cmd":"click","arg":"Play exact"}
+{"t":1797017855272,"role":"p1","type":"act","cmd":"click","arg":"Bag","error":"locator.click: Timeout 8000ms exceeded."}
+{"t":1797017855527,"role":"p2","type":"act","cmd":"click","arg":"Add character"}
+{"t":1797017856296,"role":"dm","type":"look","cmd":"snap","arg":"","img":"1797017856159-dm.jpg"}
+{"t":1797017856315,"role":"p1","type":"look","cmd":"snap","arg":"","img":"1797017856188-p1.jpg"}
+{"t":1797017856609,"role":"p2","type":"look","cmd":"snap","arg":"","img":"1797017856482-p2.jpg"}
+{"t":1797017857000,"role":"p3","type":"act","cmd":"click","arg":"Bag","error":"locator.click: Timeout 8000ms exceeded."}
+{"t":1797017857918,"role":"p3","type":"look","cmd":"snap","arg":"","img":"1797017857793-p3.jpg"}
+{"t":1797017859358,"role":"p1","type":"look","cmd":"snap","arg":"","img":"1797017859209-p1.jpg"}
+{"t":1797017859366,"role":"p2","type":"look","cmd":"text","arg":"","img":"1797017859229-p2.jpg"}
+{"t":1797017859524,"role":"dm","type":"say","text":"Goblins attack: rolling 3x d20+4","img":"1797017859296-dm.jpg"}
+{"t":1797017860248,"role":"dm","type":"look","cmd":"fields","arg":""}
+{"t":1797017861156,"role":"p3","type":"act","cmd":"clickx","arg":"button Open the dice bag"}
+{"t":1797017862045,"role":"p3","type":"act","cmd":"click","arg":"Characters"}
+{"t":1797017862437,"role":"p1","type":"act","cmd":"clickx","arg":"button Open the dice bag"}
+{"t":1797017862965,"role":"dm","type":"act","cmd":"fill","arg":"13 3x d20+4"}
+{"t":1797017863037,"role":"p3","type":"act","cmd":"click","arg":"+ Add character"}
+{"t":1797017863429,"role":"p1","type":"act","cmd":"click","arg":"Characters"}
+{"t":1797017863982,"role":"dm","type":"act","cmd":"clickx","arg":"button Roll"}
+{"t":1797017864087,"role":"p3","type":"look","cmd":"snap","arg":"","img":"1797017863980-p3.jpg"}
+{"t":1797017864399,"role":"p1","type":"act","cmd":"click","arg":"Add character"}
+{"t":1797017865348,"role":"p1","type":"look","cmd":"snap","arg":"","img":"1797017865220-p1.jpg"}
+{"t":1797017866649,"role":"p3","type":"look","cmd":"text","arg":"","img":"1797017866533-p3.jpg"}
+{"t":1797017868602,"role":"p1","type":"look","cmd":"text","arg":"","img":"1797017868465-p1.jpg"}
+{"t":1797017869321,"role":"p1","type":"look","cmd":"fields","arg":""}
+{"t":1797017869584,"role":"p3","type":"look","cmd":"shot","arg":"s1.png","img":"1797017869471-p3.jpg"}
+{"t":1797017870122,"role":"p1","type":"look","cmd":"selects","arg":""}
+{"t":1797017870442,"role":"p2","type":"act","cmd":"clickx","arg":"button Open the dice bag","error":"locator.click: Timeout 8000ms exceeded."}
+{"t":1797017872181,"role":"p2","type":"look","cmd":"wait","arg":"1"}
+{"t":1797017873008,"role":"p2","type":"look","cmd":"text","arg":"","img":"1797017872885-p2.jpg"}
+{"t":1797017873646,"role":"p3","type":"finding","title":"Species/Class/Background rows overflow","sev":"polish","detail":"At 390px the random dice button on Species and Background is clipped; horizontal scrollbar in creator","img":"1797017873496-p3.jpg"}
+{"t":1797017873765,"role":"p1","type":"act","cmd":"fill","arg":"23 Thorn"}
+{"t":1797017874312,"role":"p3","type":"look","cmd":"selects","arg":""}
+{"t":1797017874509,"role":"p1","type":"act","cmd":"fill","arg":"24 Dwarf"}
+{"t":1797017875183,"role":"p1","type":"act","cmd":"fill","arg":"25 Fighter"}
+{"t":1797017875525,"role":"p2","type":"look","cmd":"shot","arg":"a.png","img":"1797017875394-p2.jpg"}
+{"t":1797017875876,"role":"p1","type":"act","cmd":"fill","arg":"27 16"}
+{"t":1797017876535,"role":"p3","type":"act","cmd":"select","arg":"17 Sneak"}
+{"t":1797017876677,"role":"p1","type":"act","cmd":"click","arg":"Standard array"}
+{"t":1797017877315,"role":"p3","type":"act","cmd":"click","arg":"Fill it all in for me"}
+{"t":1797017877385,"role":"p1","type":"look","cmd":"selects","arg":""}
+{"t":1797017879178,"role":"p2","type":"look","cmd":"fields","arg":""}
+{"t":1797017879985,"role":"p2","type":"look","cmd":"selects","arg":""}
+{"t":1797017880013,"role":"p3","type":"look","cmd":"wait","arg":"2"}
+{"t":1797017880750,"role":"p1","type":"act","cmd":"select","arg":"18 15"}
+{"t":1797017880892,"role":"p3","type":"look","cmd":"fields","arg":""}
+{"t":1797017881358,"role":"dm","type":"look","cmd":"wait","arg":"10"}
+{"t":1797017881741,"role":"p1","type":"act","cmd":"select","arg":"19 13"}
+{"t":1797017882395,"role":"dm","type":"act","cmd":"click","arg":"Log"}
+{"t":1797017882560,"role":"p2","type":"act","cmd":"fill","arg":"14 Mira"}
+{"t":1797017882868,"role":"p1","type":"act","cmd":"select","arg":"20 14"}
+{"t":1797017883572,"role":"dm","type":"look","cmd":"text","arg":"","img":"1797017883365-dm.jpg"}
+{"t":1797017883607,"role":"p2","type":"act","cmd":"fill","arg":"15 Elf"}
+{"t":1797017883782,"role":"p3","type":"act","cmd":"fill","arg":"24 Pip Thistledown"}
+{"t":1797017883999,"role":"p1","type":"act","cmd":"select","arg":"21 8"}
+{"t":1797017884594,"role":"p2","type":"act","cmd":"fill","arg":"16 Wizard"}
+{"t":1797017884724,"role":"p3","type":"act","cmd":"fill","arg":"25 Halfling"}
+{"t":1797017885013,"role":"p1","type":"act","cmd":"select","arg":"22 12"}
+{"t":1797017885443,"role":"p2","type":"act","cmd":"fill","arg":"17 Sage"}
+{"t":1797017885573,"role":"p3","type":"act","cmd":"fill","arg":"26 Rogue"}
+{"t":1797017885925,"role":"p1","type":"act","cmd":"select","arg":"23 10"}
+{"t":1797017886336,"role":"p2","type":"act","cmd":"select","arg":"17 Scholar"}
+{"t":1797017886588,"role":"p3","type":"look","cmd":"shot","arg":"s2.png","img":"1797017886472-p3.jpg"}
+{"t":1797017886856,"role":"p1","type":"say","text":"Thorn assigns standard array: STR15 DEX13 CON14 INT8 WIS12 CHA10, AC 16","img":"1797017886688-p1.jpg"}
+{"t":1797017886897,"role":"dm","type":"say","text":"Goblins roll initiative 3x d20+4 = 6, 16, 19. Adding to tracker.","img":"1797017886729-dm.jpg"}
+{"t":1797017887163,"role":"p2","type":"act","cmd":"fill","arg":"18 12"}
+{"t":1797017887533,"role":"p3","type":"say","text":"Pip Thistledown, halfling rogue, takes shape","img":"1797017887339-p3.jpg"}
+{"t":1797017887756,"role":"dm","type":"act","cmd":"click","arg":"+ init"}
+{"t":1797017887928,"role":"p1","type":"look","cmd":"shot","arg":"creator.png","img":"1797017887814-p1.jpg"}
+{"t":1797017888022,"role":"p2","type":"act","cmd":"click","arg":"Standard rules"}
+{"t":1797017888688,"role":"dm","type":"look","cmd":"text","arg":"","img":"1797017888551-dm.jpg"}
+{"t":1797017888847,"role":"p1","type":"look","cmd":"text","arg":"","img":"1797017888718-p1.jpg"}
+{"t":1797017889027,"role":"p2","type":"look","cmd":"shot","arg":"b.png","img":"1797017888917-p2.jpg"}
+{"t":1797017889778,"role":"dm","type":"look","cmd":"shot","arg":"init1.png","img":"1797017889653-dm.jpg"}
+{"t":1797017890852,"role":"p3","type":"act","cmd":"wheel","arg":"0 700"}
+{"t":1797017891236,"role":"p2","type":"look","cmd":"fields","arg":""}
+{"t":1797017891922,"role":"p3","type":"look","cmd":"shot","arg":"s3.png","img":"1797017891805-p3.jpg"}
+{"t":1797017892050,"role":"p2","type":"act","cmd":"wheel","arg":"0 600"}
+{"t":1797017892858,"role":"p1","type":"act","cmd":"click","arg":"Pick alignment and skills for me"}
+{"t":1797017892950,"role":"p3","type":"look","cmd":"snap","arg":"","img":"1797017892856-p3.jpg"}
+{"t":1797017893126,"role":"p2","type":"look","cmd":"shot","arg":"c.png","img":"1797017893019-p2.jpg"}
+{"t":1797017893568,"role":"p1","type":"look","cmd":"fields","arg":""}
+{"t":1797017894259,"role":"dm","type":"act","cmd":"click","arg":"Done"}
+{"t":1797017894390,"role":"p1","type":"act","cmd":"click","arg":"Create exact"}
+{"t":1797017895075,"role":"dm","type":"act","cmd":"clickx","arg":"button + init"}
+{"t":1797017895279,"role":"p1","type":"look","cmd":"text","arg":"","img":"1797017895160-p1.jpg"}
+{"t":1797017895357,"role":"p3","type":"act","cmd":"clickx","arg":"button Create"}
+{"t":1797017895933,"role":"dm","type":"look","cmd":"text","arg":"","img":"1797017895810-dm.jpg"}
+{"t":1797017897141,"role":"p2","type":"act","cmd":"click","arg":"Roll all six"}
+{"t":1797017897576,"role":"p1","type":"say","text":"Thorn created; checking the sheet","img":"1797017897404-p1.jpg"}
+{"t":1797017898031,"role":"p3","type":"look","cmd":"wait","arg":"2"}
+{"t":1797017898537,"role":"p1","type":"look","cmd":"shot","arg":"sheet.png","img":"1797017898400-p1.jpg"}
+{"t":1797017898956,"role":"p3","type":"look","cmd":"shot","arg":"s4.png","img":"1797017898868-p3.jpg"}
+{"t":1797017898990,"role":"dm","type":"look","cmd":"shot","arg":"init2.png","img":"1797017898863-dm.jpg"}
+{"t":1797017899745,"role":"dm","type":"look","cmd":"fields","arg":""}
+{"t":1797017899836,"role":"p2","type":"look","cmd":"wait","arg":"2"}
+{"t":1797017900696,"role":"p2","type":"act","cmd":"click","arg":"Create"}
+{"t":1797017902133,"role":"dm","type":"act","cmd":"fill","arg":"1 Goblin 3"}
+{"t":1797017902245,"role":"p1","type":"act","cmd":"click","arg":"Items exact"}
+{"t":1797017903008,"role":"dm","type":"act","cmd":"fill","arg":"2 Goblin 2"}
+{"t":1797017903270,"role":"p1","type":"look","cmd":"snap","arg":"","img":"1797017903137-p1.jpg"}
+{"t":1797017903426,"role":"p2","type":"look","cmd":"wait","arg":"2"}
+{"t":1797017903827,"role":"p3","type":"finding","title":"No AC chip on new sheet","sev":"polish","detail":"Doc says top shows HP, AC and XP; AC left blank so only HP and XP show","img":"1797017903671-p3.jpg"}
+{"t":1797017903874,"role":"dm","type":"act","cmd":"fill","arg":"3 Goblin 1"}
+{"t":1797017904346,"role":"p2","type":"say","text":"Mira is created: elf wizard, AC 12, standard rules off","img":"1797017904193-p2.jpg"}
+{"t":1797017904400,"role":"p1","type":"look","cmd":"shot","arg":"items.png","img":"1797017904276-p1.jpg"}
+{"t":1797017904795,"role":"p3","type":"look","cmd":"snap","arg":"","img":"1797017904683-p3.jpg"}
+{"t":1797017904807,"role":"dm","type":"say","text":"Renamed rows to Goblin 1-3","img":"1797017904632-dm.jpg"}
+{"t":1797017905306,"role":"p2","type":"look","cmd":"shot","arg":"d.png","img":"1797017905194-p2.jpg"}
+{"t":1797017905896,"role":"dm","type":"look","cmd":"shot","arg":"init3.png","img":"1797017905777-dm.jpg"}
+{"t":1797017906154,"role":"p2","type":"look","cmd":"text","arg":"","img":"1797017906045-p2.jpg"}
+{"t":1797017906726,"role":"p1","type":"act","cmd":"click","arg":"+ Add item"}
+{"t":1797017907388,"role":"p3","type":"act","cmd":"clickx","arg":"button Quick roll Stealth"}
+{"t":1797017907442,"role":"p1","type":"look","cmd":"fields","arg":""}
+{"t":1797017909643,"role":"p1","type":"act","cmd":"type","arg":"Healing"}
+{"t":1797017910061,"role":"p3","type":"look","cmd":"wait","arg":"2"}
+{"t":1797017910570,"role":"dm","type":"act","cmd":"fill","arg":"2 Goblin 2"}
+{"t":1797017910624,"role":"p2","type":"act","cmd":"click","arg":"Arcana"}
+{"t":1797017911152,"role":"p3","type":"look","cmd":"text","arg":"","img":"1797017911040-p3.jpg"}
+{"t":1797017911491,"role":"dm","type":"look","cmd":"fields","arg":""}
+{"t":1797017912076,"role":"p3","type":"act","cmd":"clickx","arg":"button Quick roll Stealth"}
+{"t":1797017912486,"role":"p2","type":"look","cmd":"wait","arg":"1"}
+{"t":1797017913610,"role":"p2","type":"look","cmd":"shot","arg":"e.png","img":"1797017913481-p2.jpg"}
+{"t":1797017914839,"role":"p3","type":"look","cmd":"wait","arg":"2"}
+{"t":1797017915702,"role":"p3","type":"look","cmd":"text","arg":"","img":"1797017915588-p3.jpg"}
+{"t":1797017916533,"role":"p3","type":"act","cmd":"clickx","arg":"button Quick roll Stealth"}
+{"t":1797017918069,"role":"p2","type":"finding","title":"UI paused toast on startRoll","sev":"polish","detail":"Toast 'UI paused 1.2 s (startRoll) tap to copy details' appeared after tapping Arcana row","img":"1797017917893-p2.jpg"}
+{"t":1797017918503,"role":"p1","type":"act","cmd":"click","arg":"Item name","error":"locator.click: Timeout 8000ms exceeded."}
+{"t":1797017918911,"role":"p2","type":"act","cmd":"clickx","arg":"button Roll"}
+{"t":1797017919321,"role":"p3","type":"look","cmd":"wait","arg":"2"}
+{"t":1797017920174,"role":"p2","type":"look","cmd":"shot","arg":"f.png","img":"1797017920059-p2.jpg"}
+{"t":1797017920253,"role":"p3","type":"look","cmd":"text","arg":"","img":"1797017920137-p3.jpg"}
+{"t":1797017921300,"role":"p3","type":"look","cmd":"shot","arg":"s5.png","img":"1797017921186-p3.jpg"}
+{"t":1797017922491,"role":"dm","type":"act","cmd":"clickx","arg":"textbox Roll 2","error":"locator.click: Timeout 8000ms exceeded."}
+{"t":1797017923706,"role":"dm","type":"act","cmd":"press","arg":"Control+a"}
+{"t":1797017923959,"role":"p2","type":"look","cmd":"wait","arg":"3"}
+{"t":1797017924479,"role":"dm","type":"act","cmd":"type","arg":"Goblin 2"}
+{"t":1797017925193,"role":"p2","type":"look","cmd":"shot","arg":"g.png","img":"1797017925073-p2.jpg"}
+{"t":1797017925320,"role":"dm","type":"act","cmd":"press","arg":"Enter"}
+{"t":1797017925552,"role":"p3","type":"finding","title":"Lightning result off-screen","sev":"annoying","detail":"Quick roll on Stealth far down the sheet shows no visible result; last-roll chip is at top, scrolled out of view","img":"1797017925349-p3.jpg"}
+{"t":1797017926215,"role":"dm","type":"look","cmd":"fields","arg":""}
+{"t":1797017926282,"role":"p2","type":"look","cmd":"text","arg":"","img":"1797017926143-p2.jpg"}
+{"t":1797017926535,"role":"p3","type":"look","cmd":"text","arg":"","img":"1797017926423-p3.jpg"}
+{"t":1797017929441,"role":"p3","type":"act","cmd":"clickx","arg":"button Quick roll Stealth"}
+{"t":1797017929894,"role":"dm","type":"finding","title":"Middle initiative row rename did not stick","sev":"polish","detail":"fill on Roll 2 row reverted/ignored while rows 1 and 3 renamed fine; unclear if driver artifact","img":"1797017929702-dm.jpg"}
+{"t":1797017930574,"role":"p2","type":"say","text":"Mira Arcana on the mat: d20+5 = 25, natural 20. Rolling cue showed 'Rolling...' on dock button","img":"1797017930367-p2.jpg"}
+{"t":1797017930893,"role":"dm","type":"say","text":"Turn order: Goblin 3 (19), Roll 2 (16), Goblin 1 (6). Pressing Next x3","img":"1797017930710-dm.jpg"}
+{"t":1797017931270,"role":"p3","type":"look","cmd":"wait","arg":"1"}
+{"t":1797017931475,"role":"p2","type":"act","cmd":"click","arg":"Back to Mira"}
+{"t":1797017931798,"role":"dm","type":"act","cmd":"clickx","arg":"button Next"}
+{"t":1797017932304,"role":"p3","type":"look","cmd":"text","arg":"","img":"1797017932177-p3.jpg"}
+{"t":1797017932749,"role":"dm","type":"act","cmd":"clickx","arg":"button Next"}
+{"t":1797017933110,"role":"p3","type":"look","cmd":"text","arg":""}
+{"t":1797017933321,"role":"p2","type":"look","cmd":"wait","arg":"1"}
+{"t":1797017933557,"role":"dm","type":"act","cmd":"clickx","arg":"button Next"}
+{"t":1797017934038,"role":"p3","type":"act","cmd":"clickx","arg":"button Quick roll Stealth"}
+{"t":1797017934306,"role":"p2","type":"look","cmd":"text","arg":"","img":"1797017934182-p2.jpg"}
+{"t":1797017934524,"role":"dm","type":"look","cmd":"text","arg":"","img":"1797017934388-dm.jpg"}
+{"t":1797017935285,"role":"p2","type":"look","cmd":"shot","arg":"h.png","img":"1797017935172-p2.jpg"}
+{"t":1797017935593,"role":"dm","type":"look","cmd":"shot","arg":"init4.png","img":"1797017935471-dm.jpg"}
+{"t":1797017935751,"role":"p3","type":"look","cmd":"wait","arg":"1"}
+{"t":1797017936507,"role":"p3","type":"look","cmd":"text","arg":"","img":"1797017936392-p3.jpg"}
+{"t":1797017937170,"role":"p3","type":"look","cmd":"text","arg":""}
+{"t":1797017937889,"role":"p3","type":"act","cmd":"clickx","arg":"button Quick roll Stealth"}
+{"t":1797017939351,"role":"dm","type":"say","text":"Goblin 3 shoots Thorn: d20+4 with advantage","img":"1797017939161-dm.jpg"}
+{"t":1797017939397,"role":"p2","type":"look","cmd":"snap","arg":"","img":"1797017939267-p2.jpg"}
+{"t":1797017939542,"role":"p3","type":"look","cmd":"wait","arg":"1"}
+{"t":1797017940451,"role":"dm","type":"act","cmd":"fill","arg":"4 d20adv+4"}
+{"t":1797017940770,"role":"p3","type":"look","cmd":"text","arg":"","img":"1797017940628-p3.jpg"}
+{"t":1797017941638,"role":"dm","type":"act","cmd":"clickx","arg":"button Roll"}
+{"t":1797017941821,"role":"p3","type":"look","cmd":"text","arg":""}
+{"t":1797017942812,"role":"p3","type":"act","cmd":"clickx","arg":"button Quick roll Stealth"}
+{"t":1797017944438,"role":"p3","type":"look","cmd":"wait","arg":"1"}
+{"t":1797017945183,"role":"p3","type":"look","cmd":"text","arg":"","img":"1797017945086-p3.jpg"}
+{"t":1797017945871,"role":"p3","type":"look","cmd":"text","arg":""}
+{"t":1797017946571,"role":"p3","type":"act","cmd":"clickx","arg":"button Quick roll Stealth"}
+{"t":1797017948201,"role":"p3","type":"look","cmd":"wait","arg":"1"}
+{"t":1797017948468,"role":"p2","type":"act","cmd":"clickx","arg":"button Roll Arcana","error":"locator.click: Timeout 8000ms exceeded."}
+{"t":1797017949066,"role":"p3","type":"look","cmd":"text","arg":"","img":"1797017948977-p3.jpg"}
+{"t":1797017949348,"role":"p1","type":"act","cmd":"fill","arg":"23 Heal","error":"locator.fill: Timeout 30000ms exceeded."}
+{"t":1797017949831,"role":"p3","type":"look","cmd":"text","arg":""}
+{"t":1797017950649,"role":"p1","type":"look","cmd":"shot","arg":"sug.png","img":"1797017950522-p1.jpg"}
+{"t":1797017950721,"role":"p3","type":"act","cmd":"clickx","arg":"button Quick roll Stealth"}
+{"t":1797017951285,"role":"p2","type":"look","cmd":"wait","arg":"2"}
+{"t":1797017952048,"role":"p2","type":"act","cmd":"wheel","arg":"0 -800"}
+{"t":1797017952449,"role":"p3","type":"look","cmd":"wait","arg":"1"}
+{"t":1797017953072,"role":"p2","type":"look","cmd":"shot","arg":"i.png","img":"1797017952951-p2.jpg"}
+{"t":1797017953364,"role":"p3","type":"look","cmd":"text","arg":"","img":"1797017953260-p3.jpg"}
+{"t":1797017954031,"role":"p1","type":"look","cmd":"fields","arg":""}
+{"t":1797017954165,"role":"p3","type":"look","cmd":"text","arg":""}
+{"t":1797017955785,"role":"p2","type":"act","cmd":"clickx","arg":"button Quick roll Arcana"}
+{"t":1797017957148,"role":"p3","type":"say","text":"Pip sneaks 9 times by lightning: 15,14,22,12,17,12,21... no natural 1, Lucky never triggered","img":"1797017956955-p3.jpg"}
+{"t":1797017957723,"role":"dm","type":"look","cmd":"wait","arg":"10"}
+{"t":1797017958519,"role":"p2","type":"look","cmd":"wait","arg":"2"}
+{"t":1797017958622,"role":"dm","type":"look","cmd":"text","arg":"","img":"1797017958479-dm.jpg"}
+{"t":1797017959445,"role":"p2","type":"look","cmd":"snap","arg":"","img":"1797017959308-p2.jpg"}
+{"t":1797017959950,"role":"p3","type":"act","cmd":"clickx","arg":"button SKILL Stealth +3 Quick roll Stealth"}
+{"t":1797017960317,"role":"p2","type":"act","cmd":"clickx","arg":"button Quick roll Arcana"}
+{"t":1797017962187,"role":"dm","type":"say","text":"Misses Thorn (7). Goblin 1 slashes Pip: 1d6+2 damage, and a 4x d6 for the goblin pack","img":"1797017962014-dm.jpg"}
+{"t":1797017962912,"role":"dm","type":"act","cmd":"fill","arg":"4 4x d6+2"}
+{"t":1797017963049,"role":"p2","type":"look","cmd":"wait","arg":"2"}
+{"t":1797017963808,"role":"dm","type":"act","cmd":"clickx","arg":"button Roll"}
+{"t":1797017964040,"role":"p2","type":"look","cmd":"snap","arg":"","img":"1797017963912-p2.jpg"}
+{"t":1797017964877,"role":"p2","type":"act","cmd":"clickx","arg":"button Quick roll Arcana"}
+{"t":1797017967576,"role":"p2","type":"look","cmd":"wait","arg":"2"}
+{"t":1797017968474,"role":"p2","type":"look","cmd":"snap","arg":"","img":"1797017968354-p2.jpg"}
+{"t":1797017968740,"role":"p3","type":"look","cmd":"wait","arg":"8"}
+{"t":1797017969520,"role":"p2","type":"look","cmd":"shot","arg":"j.png","img":"1797017969392-p2.jpg"}
+{"t":1797017969829,"role":"p3","type":"look","cmd":"shot","arg":"s6.png","img":"1797017969711-p3.jpg"}
+{"t":1797017970713,"role":"p3","type":"look","cmd":"text","arg":"","img":"1797017970605-p3.jpg"}
+{"t":1797017973154,"role":"p2","type":"look","cmd":"text","arg":"","img":"1797017973025-p2.jpg"}
+{"t":1797017973891,"role":"p2","type":"act","cmd":"wheel","arg":"","error":"mouse.wheel: Protocol error (Input.dispatchMouseEvent): Invalid parameters"}
+{"t":1797017974600,"role":"dm","type":"look","cmd":"wait","arg":"10"}
+{"t":1797017975127,"role":"p3","type":"finding","title":"UI paused 2.0s on startRoll","sev":"annoying","detail":"Tapping a sheet row to put dice on mat showed 'UI paused 2.0 s (startRoll)' banner (GPU/software render?)","img":"1797017974967-p3.jpg"}
+{"t":1797017976071,"role":"p3","type":"act","cmd":"clickx","arg":"button Roll"}
+{"t":1797017976623,"role":"p2","type":"look","cmd":"text","arg":"","img":"1797017976473-p2.jpg"}
+{"t":1797017979169,"role":"dm","type":"act","cmd":"clickx","arg":"button + label"}
+{"t":1797017979796,"role":"p2","type":"act","cmd":"wheel","arg":"-800"}
+{"t":1797017979989,"role":"dm","type":"act","cmd":"type","arg":"Pack damage"}
+{"t":1797017980771,"role":"dm","type":"act","cmd":"press","arg":"Enter"}
+{"t":1797017980854,"role":"p2","type":"look","cmd":"shot","arg":"k.png","img":"1797017980746-p2.jpg"}
+{"t":1797017981920,"role":"dm","type":"look","cmd":"shot","arg":"lab.png","img":"1797017981788-dm.jpg"}
+{"t":1797017982823,"role":"dm","type":"look","cmd":"text","arg":"","img":"1797017982709-dm.jpg"}
+{"t":1797017984794,"role":"p1","type":"act","cmd":"fill","arg":"23 Heal","error":"locator.fill: Timeout 30000ms exceeded."}
+{"t":1797017984980,"role":"p3","type":"look","cmd":"wait","arg":"8"}
+{"t":1797017985915,"role":"p3","type":"look","cmd":"text","arg":"","img":"1797017985797-p3.jpg"}
+{"t":1797017986037,"role":"p1","type":"look","cmd":"shot","arg":"sug.png","img":"1797017985919-p1.jpg"}
+{"t":1797017986115,"role":"p2","type":"finding","title":"Last-roll chip scrolls out of view","sev":"polish","detail":"After lightning Arcana rolls the chip is at the top of the sheet; scrolled to the skills list it is off-screen, so no visible feedback (wheel also would not scroll back up for me)","img":"1797017985962-p2.jpg"}
+{"t":1797017986722,"role":"dm","type":"say","text":"Goblin 1 (6) is slain: removing his row","img":"1797017986547-dm.jpg"}
+{"t":1797017986824,"role":"p3","type":"say","text":"Pip rolls Stealth on the mat, attempt 1","img":"1797017986676-p3.jpg"}
+{"t":1797017987011,"role":"p2","type":"say","text":"Mira lightning-rolls Arcana three times: last gave 5+5 = 10","img":"1797017986851-p2.jpg"}
+{"t":1797017987680,"role":"p3","type":"act","cmd":"clickx","arg":"button Roll"}
+{"t":1797017987853,"role":"p2","type":"act","cmd":"clickx","arg":"button Close"}
+{"t":1797017988578,"role":"p2","type":"act","cmd":"fill","arg":"13 3d6","error":"locator.fill: Error: Malformed value"}
+{"t":1797017989565,"role":"p2","type":"act","cmd":"clickx","arg":"button Roll"}
+{"t":1797017989600,"role":"p1","type":"look","cmd":"fields","arg":""}
+{"t":1797017990719,"role":"p2","type":"look","cmd":"shot","arg":"l.png","img":"1797017990601-p2.jpg"}
+{"t":1797017995421,"role":"dm","type":"act","cmd":"clickx","arg":"button ✕","error":"locator.click: Timeout 8000ms exceeded."}
+{"t":1797017995434,"role":"p2","type":"look","cmd":"wait","arg":"4"}
+{"t":1797017996340,"role":"p2","type":"look","cmd":"text","arg":"","img":"1797017996220-p2.jpg"}
+{"t":1797017996353,"role":"p3","type":"look","cmd":"wait","arg":"8"}
+{"t":1797017996899,"role":"dm","type":"look","cmd":"text","arg":"","img":"1797017996765-dm.jpg"}
+{"t":1797017997301,"role":"p3","type":"look","cmd":"text","arg":"","img":"1797017997179-p3.jpg"}
+{"t":1797017997841,"role":"dm","type":"say","text":"Reloading page to check the tracker persists","img":"1797017997664-dm.jpg"}
+{"t":1797017998291,"role":"p3","type":"say","text":"Pip rolls Stealth on the mat, attempt 2","img":"1797017998124-p3.jpg"}
+{"t":1797017998347,"role":"p1","type":"act","cmd":"clickx","arg":"textbox Item name","error":"locator.click: Timeout 8000ms exceeded."}
+{"t":1797017998852,"role":"p2","type":"look","cmd":"fields","arg":""}
+{"t":1797017999295,"role":"p3","type":"act","cmd":"clickx","arg":"button Roll"}
+{"t":1797018001230,"role":"p2","type":"act","cmd":"fill","arg":"15 3d6"}
+{"t":1797018001750,"role":"p1","type":"finding","title":"Driver field indices shift between calls","sev":"polish","detail":"fields list changed index base after opening item form (tool quirk, not app)","img":"1797018001567-p1.jpg"}
+{"t":1797018002146,"role":"p2","type":"act","cmd":"press","arg":"Enter"}
+{"t":1797018002635,"role":"p1","type":"act","cmd":"fill","arg":"0 Heal"}
+{"t":1797018002726,"role":"dm","type":"act","cmd":"open","arg":"http://127.0.0.1:8146/index.html 1280x800"}
+{"t":1797018003771,"role":"dm","type":"act","cmd":"click","arg":"Play exact"}
+{"t":1797018003879,"role":"p1","type":"look","cmd":"shot","arg":"sug.png","img":"1797018003755-p1.jpg"}
+{"t":1797018004679,"role":"dm","type":"act","cmd":"click","arg":"Log"}
+{"t":1797018005340,"role":"p2","type":"look","cmd":"shot","arg":"m.png","img":"1797018005212-p2.jpg"}
+{"t":1797018005673,"role":"dm","type":"look","cmd":"text","arg":"","img":"1797018005535-dm.jpg"}
+{"t":1797018006800,"role":"p1","type":"act","cmd":"click","arg":"Healing potion"}
+{"t":1797018007691,"role":"p1","type":"look","cmd":"shot","arg":"sug2.png","img":"1797018007577-p1.jpg"}
+{"t":1797018008222,"role":"p3","type":"look","cmd":"wait","arg":"8"}
+{"t":1797018008748,"role":"dm","type":"look","cmd":"snap","arg":"","img":"1797018008600-dm.jpg"}
+{"t":1797018009109,"role":"p3","type":"look","cmd":"text","arg":"","img":"1797018008999-p3.jpg"}
+{"t":1797018009887,"role":"p3","type":"say","text":"Pip rolls Stealth on the mat, attempt 3","img":"1797018009749-p3.jpg"}
+{"t":1797018010831,"role":"p3","type":"look","cmd":"shot","arg":"s7.png","img":"1797018010713-p3.jpg"}
+{"t":1797018011032,"role":"p1","type":"say","text":"Thorn packs a Healing potion (notes: Heals 2d4+2 HP)","img":"1797018010865-p1.jpg"}
+{"t":1797018011075,"role":"p2","type":"look","cmd":"wait","arg":"5"}
+{"t":1797018011864,"role":"p1","type":"act","cmd":"click","arg":"Save item"}
+{"t":1797018011955,"role":"p2","type":"look","cmd":"text","arg":"","img":"1797018011836-p2.jpg"}
+{"t":1797018015535,"role":"p3","type":"finding","title":"Back-to-sheet chip looks like a tooltip","sev":"polish","detail":"'Back to Pip Thistledown' floats over the Custom/More dice controls like a tooltip; mat title says 1d20r1+3 not Stealth","img":"1797018015388-p3.jpg"}
+{"t":1797018016303,"role":"p3","type":"act","cmd":"click","arg":"Back to Pip Thistledown"}
+{"t":1797018016751,"role":"p2","type":"look","cmd":"shot","arg":"n.png","img":"1797018016640-p2.jpg"}
+{"t":1797018017968,"role":"p3","type":"look","cmd":"wait","arg":"1"}
+{"t":1797018018828,"role":"p3","type":"look","cmd":"shot","arg":"s8.png","img":"1797018018724-p3.jpg"}
+{"t":1797018019392,"role":"dm","type":"act","cmd":"clickrole","arg":"","error":"locator.click: Timeout 8000ms exceeded."}
+{"t":1797018019628,"role":"p3","type":"look","cmd":"text","arg":"","img":"1797018019521-p3.jpg"}
+{"t":1797018020637,"role":"p1","type":"act","cmd":"click","arg":"HP","error":"locator.click: Timeout 8000ms exceeded."}
+{"t":1797018021554,"role":"p2","type":"say","text":"Mira throws Firebolt 3d6 = 3+2+5 = 10 fire damage","img":"1797018021368-p2.jpg"}
+{"t":1797018021796,"role":"p1","type":"look","cmd":"shot","arg":"hp.png","img":"1797018021667-p1.jpg"}
+{"t":1797018022487,"role":"p2","type":"act","cmd":"clickx","arg":"tab Roll log"}
+{"t":1797018024293,"role":"p2","type":"look","cmd":"wait","arg":"1"}
+{"t":1797018025157,"role":"p1","type":"act","cmd":"click","arg":"12 / 12"}
+{"t":1797018025521,"role":"p2","type":"look","cmd":"shot","arg":"o.png","img":"1797018025387-p2.jpg"}
+{"t":1797018026182,"role":"p1","type":"look","cmd":"snap","arg":"","img":"1797018026041-p1.jpg"}
+{"t":1797018026523,"role":"p2","type":"look","cmd":"text","arg":"","img":"1797018026380-p2.jpg"}
+{"t":1797018028266,"role":"p1","type":"look","cmd":"snap","arg":""}
+{"t":1797018028469,"role":"dm","type":"act","cmd":"click","arg":"Remove from initiative","error":"locator.click: Timeout 8000ms exceeded."}
+{"t":1797018029054,"role":"p1","type":"look","cmd":"fields","arg":""}
+{"t":1797018030047,"role":"p3","type":"act","cmd":"clickx","arg":"button Items","error":"locator.click: Timeout 8000ms exceeded."}
+{"t":1797018030945,"role":"p3","type":"look","cmd":"wait","arg":""}
+{"t":1797018030954,"role":"p2","type":"act","cmd":"clickx","arg":"button Open the dice bag"}
+{"t":1797018032079,"role":"p3","type":"look","cmd":"shot","arg":"s9.png","img":"1797018031957-p3.jpg"}
+{"t":1797018032805,"role":"p2","type":"look","cmd":"wait","arg":"1"}
+{"t":1797018033066,"role":"p3","type":"look","cmd":"snap","arg":"","img":"1797018032944-p3.jpg"}
+{"t":1797018034558,"role":"p1","type":"act","cmd":"fill","arg":"0 8"}
+{"t":1797018035424,"role":"p1","type":"act","cmd":"click","arg":"Damage exact"}
+{"t":1797018036119,"role":"dm","type":"finding","title":"No DM-only tools","sev":"idea","detail":"Missed: hidden/secret roll, monster HP or conditions on initiative rows, naming whole group when adding (+init gives Roll 1..3), marking the current turn per-row for dead monsters","img":"1797018035931-dm.jpg"}
+{"t":1797018036494,"role":"p1","type":"say","text":"Thorn takes 8 damage from a goblin arrow","img":"1797018036304-p1.jpg"}
+{"t":1797018036809,"role":"p3","type":"act","cmd":"clickx","arg":"button Quick roll Initiative"}
+{"t":1797018037246,"role":"dm","type":"finding","title":"Docs: initiative has no DM section","sev":"polish","detail":"Characters doc covers player initiative; DM use (group roll to init rows) is only in roll-log guide, not linked from characters/README","img":"1797018037081-dm.jpg"}
+{"t":1797018037732,"role":"p1","type":"look","cmd":"shot","arg":"dmg.png","img":"1797018037613-p1.jpg"}
+{"t":1797018037738,"role":"p3","type":"look","cmd":"wait","arg":""}
+{"t":1797018038120,"role":"dm","type":"act","cmd":"close","arg":""}
+{"t":1797018038812,"role":"p3","type":"look","cmd":"text","arg":"","img":"1797018038682-p3.jpg"}
+{"t":1797018039849,"role":"p3","type":"say","text":"Pip rolls initiative from the sheet","img":"1797018039671-p3.jpg"}
+{"t":1797018040901,"role":"p1","type":"act","cmd":"click","arg":"Use exact"}
+{"t":1797018041579,"role":"p2","type":"act","cmd":"click","arg":"Log exact","error":"locator.click: Timeout 8000ms exceeded."}
+{"t":1797018042087,"role":"p1","type":"look","cmd":"shot","arg":"use1.png","img":"1797018041948-p1.jpg"}
+{"t":1797018042594,"role":"p3","type":"act","cmd":"wheel","arg":"0 -3000"}
+{"t":1797018043211,"role":"p1","type":"look","cmd":"snap","arg":"","img":"1797018043084-p1.jpg"}
+{"t":1797018043578,"role":"p2","type":"look","cmd":"wait","arg":"1"}
+{"t":1797018044706,"role":"p2","type":"look","cmd":"shot","arg":"p.png","img":"1797018044576-p2.jpg"}
+{"t":1797018045710,"role":"p2","type":"look","cmd":"text","arg":"","img":"1797018045584-p2.jpg"}
+{"t":1797018046484,"role":"p1","type":"act","cmd":"click","arg":"Used ✓"}
+{"t":1797018047402,"role":"p1","type":"say","text":"Thorn drinks the Healing potion","img":"1797018047216-p1.jpg"}
+{"t":1797018048495,"role":"p1","type":"look","cmd":"shot","arg":"use2.png","img":"1797018048342-p1.jpg"}
+{"t":1797018049169,"role":"p2","type":"act","cmd":"press","arg":"PageUp"}
+{"t":1797018049999,"role":"p2","type":"act","cmd":"press","arg":"PageUp"}
+{"t":1797018050782,"role":"p2","type":"act","cmd":"press","arg":"PageUp"}
+{"t":1797018051462,"role":"p3","type":"act","cmd":"clickx","arg":"button Items","error":"locator.click: Timeout 8000ms exceeded."}
+{"t":1797018051953,"role":"p2","type":"look","cmd":"shot","arg":"q.png","img":"1797018051830-p2.jpg"}
+{"t":1797018052204,"role":"p1","type":"say","text":"Potion healed 5 (4 to 9 HP). Thorn undoes it","img":"1797018052024-p1.jpg"}
+{"t":1797018052476,"role":"p3","type":"look","cmd":"wait","arg":""}
+{"t":1797018053190,"role":"p1","type":"act","cmd":"click","arg":"Undo exact"}
+{"t":1797018053562,"role":"p3","type":"look","cmd":"shot","arg":"s10.png","img":"1797018053447-p3.jpg"}
+{"t":1797018054272,"role":"p1","type":"look","cmd":"shot","arg":"undo.png","img":"1797018054152-p1.jpg"}
+{"t":1797018055746,"role":"p2","type":"act","cmd":"click","arg":"Designs exact"}
+{"t":1797018056099,"role":"p3","type":"look","cmd":"snap","arg":"","img":"1797018055989-p3.jpg"}
+{"t":1797018056726,"role":"p2","type":"act","cmd":"click","arg":"Characters exact"}
+{"t":1797018057790,"role":"p1","type":"act","cmd":"click","arg":"Sheet exact"}
+{"t":1797018058681,"role":"p2","type":"look","cmd":"wait","arg":"1"}
+{"t":1797018058833,"role":"p1","type":"look","cmd":"snap","arg":"","img":"1797018058695-p1.jpg"}
+{"t":1797018060655,"role":"p3","type":"act","cmd":"clickx","arg":"tab Items"}
+{"t":1797018061355,"role":"p1","type":"act","cmd":"clickx","arg":"button Quick roll Athletics"}
+{"t":1797018061674,"role":"p3","type":"look","cmd":"wait","arg":""}
+{"t":1797018062831,"role":"p3","type":"look","cmd":"shot","arg":"s11.png","img":"1797018062717-p3.jpg"}
+{"t":1797018064047,"role":"p3","type":"look","cmd":"snap","arg":"","img":"1797018063919-p3.jpg"}
+{"t":1797018065286,"role":"p1","type":"look","cmd":"wait","arg":"3"}
+{"t":1797018066537,"role":"p1","type":"look","cmd":"shot","arg":"ath1.png","img":"1797018066381-p1.jpg"}
+{"t":1797018067066,"role":"p3","type":"act","cmd":"clickx","arg":"button + Add item"}
+{"t":1797018067673,"role":"p2","type":"act","cmd":"click","arg":"Mira","error":"locator.click: Timeout 8000ms exceeded."}
+{"t":1797018067981,"role":"p3","type":"look","cmd":"fields","arg":""}
+{"t":1797018069585,"role":"p2","type":"look","cmd":"wait","arg":"1"}
+{"t":1797018070223,"role":"p3","type":"look","cmd":"fields","arg":""}
+{"t":1797018070533,"role":"p1","type":"say","text":"Athletics lightning: d20 15 +2 = 17, in place on the sheet","img":"1797018070335-p1.jpg"}
+{"t":1797018070686,"role":"p2","type":"look","cmd":"snap","arg":"","img":"1797018070584-p2.jpg"}
+{"t":1797018071363,"role":"p3","type":"look","cmd":"shot","arg":"s12.png","img":"1797018071242-p3.jpg"}
+{"t":1797018073316,"role":"p2","type":"look","cmd":"snap","arg":"","img":"1797018073188-p2.jpg"}
+{"t":1797018073545,"role":"p1","type":"act","cmd":"clickx","arg":"button SKILL Athletics +2 Quick roll Athletics"}
+{"t":1797018078705,"role":"p2","type":"act","cmd":"clickx","arg":"tab Character log"}
+{"t":1797018080520,"role":"p2","type":"look","cmd":"wait","arg":"1"}
+{"t":1797018081616,"role":"p2","type":"look","cmd":"shot","arg":"r.png","img":"1797018081497-p2.jpg"}
+{"t":1797018082269,"role":"p1","type":"look","cmd":"wait","arg":"8"}
+{"t":1797018082594,"role":"p2","type":"act","cmd":"clickx","arg":"tab Notes"}
+{"t":1797018082734,"role":"p3","type":"act","cmd":"click","arg":"Item name","error":"locator.click: Timeout 8000ms exceeded."}
+{"t":1797018083641,"role":"p1","type":"look","cmd":"shot","arg":"ath2.png","img":"1797018083494-p1.jpg"}
+{"t":1797018084164,"role":"p3","type":"act","cmd":"type","arg":"Healing potion"}
+{"t":1797018084503,"role":"p2","type":"look","cmd":"wait","arg":"1"}
+{"t":1797018085682,"role":"p2","type":"look","cmd":"shot","arg":"s.png","img":"1797018085563-p2.jpg"}
+{"t":1797018086043,"role":"p3","type":"look","cmd":"wait","arg":"1"}
+{"t":1797018087103,"role":"p3","type":"look","cmd":"text","arg":"","img":"1797018086974-p3.jpg"}
+{"t":1797018088204,"role":"p1","type":"finding","title":"UI paused toast on mat","sev":"polish","detail":"'UI paused 2.1 s (startRoll) tap to copy details' toast shown when row tapped to mat; looks like debug noise to a player","img":"1797018088010-p1.jpg"}
+{"t":1797018088328,"role":"p3","type":"look","cmd":"shot","arg":"s13.png","img":"1797018088213-p3.jpg"}
+{"t":1797018089205,"role":"p1","type":"act","cmd":"clickx","arg":"button Roll"}
+{"t":1797018090826,"role":"p3","type":"look","cmd":"fields","arg":""}
+{"t":1797018091458,"role":"p2","type":"look","cmd":"fields","arg":""}
+{"t":1797018092454,"role":"p2","type":"finding","title":"Two tabs both labelled Log","sev":"polish","detail":"Side pane tab and character sheet tab both read Log; accessible names differ (Roll log / Character log) and header 'Roll log · 6' helps, but visible labels identical while bag overlays the pane","img":"1797018092287-p2.jpg"}
+{"t":1797018093482,"role":"p3","type":"act","cmd":"fill","arg":"1 Healing"}
+{"t":1797018094396,"role":"p3","type":"look","cmd":"wait","arg":""}
+{"t":1797018095649,"role":"p3","type":"look","cmd":"shot","arg":"s14.png","img":"1797018095532-p3.jpg"}
+{"t":1797018096067,"role":"p2","type":"act","cmd":"fill","arg":"2 Raised in the Silverleaf archive; fled when the library burned."}
+{"t":1797018096745,"role":"p3","type":"look","cmd":"snap","arg":"","img":"1797018096638-p3.jpg"}
+{"t":1797018097051,"role":"p2","type":"act","cmd":"fill","arg":"3 Owes the innkeeper 5 gold. Fears fire despite Firebolt."}
+{"t":1797018097914,"role":"p2","type":"act","cmd":"press","arg":"Tab"}
+{"t":1797018098927,"role":"p2","type":"say","text":"Mira writes backstory and notes","img":"1797018098754-p2.jpg"}
+{"t":1797018099582,"role":"p3","type":"act","cmd":"clickx","arg":"button Healing potion 1 use"}
+{"t":1797018099967,"role":"p2","type":"act","cmd":"clickx","arg":"tab Character log"}
+{"t":1797018100095,"role":"p1","type":"look","cmd":"wait","arg":"10"}
+{"t":1797018100534,"role":"p3","type":"look","cmd":"wait","arg":""}
+{"t":1797018101580,"role":"p1","type":"look","cmd":"shot","arg":"ath3.png","img":"1797018101425-p1.jpg"}
+{"t":1797018101801,"role":"p3","type":"look","cmd":"snap","arg":"","img":"1797018101666-p3.jpg"}
+{"t":1797018101976,"role":"p2","type":"look","cmd":"wait","arg":"1"}
+{"t":1797018102941,"role":"p2","type":"look","cmd":"fields","arg":""}
+{"t":1797018103013,"role":"p3","type":"look","cmd":"shot","arg":"s15.png","img":"1797018102911-p3.jpg"}
+{"t":1797018105635,"role":"p3","type":"act","cmd":"clickx","arg":"button Save item"}
+{"t":1797018105800,"role":"p2","type":"look","cmd":"fields","arg":""}
+{"t":1797018106328,"role":"p1","type":"say","text":"Athletics on the mat: d20 13 +2 = 15","img":"1797018106149-p1.jpg"}
+{"t":1797018106667,"role":"p3","type":"look","cmd":"wait","arg":""}
+{"t":1797018106879,"role":"p2","type":"act","cmd":"fill","arg":"1 Cast Firebolt at the goblin"}
+{"t":1797018107405,"role":"p1","type":"finding","title":"Mat roll heading lacks skill name","sev":"polish","detail":"mat result says '1D20+2 SWIRLED PLASTIC', not 'Athletics' (the sheet chip does)","img":"1797018107226-p1.jpg"}
+{"t":1797018107713,"role":"p3","type":"look","cmd":"snap","arg":"","img":"1797018107614-p3.jpg"}
+{"t":1797018107849,"role":"p2","type":"act","cmd":"click","arg":"+ Event"}
+{"t":1797018108319,"role":"p1","type":"act","cmd":"click","arg":"Back to Thorn"}
+{"t":1797018108670,"role":"p3","type":"say","text":"Pip pockets a healing potion","img":"1797018108535-p3.jpg"}
+{"t":1797018109182,"role":"p1","type":"act","cmd":"click","arg":"0 / 300"}
+{"t":1797018109655,"role":"p2","type":"look","cmd":"wait","arg":"1"}
+{"t":1797018110001,"role":"p1","type":"act","cmd":"click","arg":"Level up"}
+{"t":1797018110571,"role":"p2","type":"act","cmd":"click","arg":"Notes exact"}
+{"t":1797018111123,"role":"p1","type":"look","cmd":"shot","arg":"lvl.png","img":"1797018110998-p1.jpg"}
+{"t":1797018111681,"role":"p2","type":"look","cmd":"shot","arg":"t.png","img":"1797018111571-p2.jpg"}
+{"t":1797018112623,"role":"p2","type":"act","cmd":"clickx","arg":"tab Notes"}
+{"t":1797018112789,"role":"p3","type":"act","cmd":"clickx","arg":"button Use"}
+{"t":1797018113632,"role":"p2","type":"look","cmd":"text","arg":"","img":"1797018113500-p2.jpg"}
+{"t":1797018113859,"role":"p3","type":"look","cmd":"shot","arg":"s16.png","img":"1797018113740-p3.jpg"}
+{"t":1797018114861,"role":"p3","type":"look","cmd":"snap","arg":"","img":"1797018114747-p3.jpg"}
+{"t":1797018114920,"role":"p1","type":"act","cmd":"click","arg":"Take the average"}
+{"t":1797018115944,"role":"p1","type":"look","cmd":"shot","arg":"lvl2.png","img":"1797018115812-p1.jpg"}
+{"t":1797018117247,"role":"p2","type":"look","cmd":"fields","arg":""}
+{"t":1797018118119,"role":"p2","type":"act","cmd":"fill","arg":"1 3d6"}
+{"t":1797018118663,"role":"p3","type":"finding","title":"Item row cramped on phone","sev":"polish","detail":"In use-confirm state the name wraps narrow, reorder arrows squashed, Used/Cancel crowd the row","img":"1797018118501-p3.jpg"}
+{"t":1797018119034,"role":"p2","type":"act","cmd":"clickx","arg":"tab Character log"}
+{"t":1797018119830,"role":"p3","type":"finding","title":"Item Use confirm label 'Used'","sev":"polish","detail":"First tap turns button into 'Used ✓' before it is confirmed; reads like already used","img":"1797018119619-p3.jpg"}
+{"t":1797018120207,"role":"p2","type":"act","cmd":"fill","arg":"2 Cast Firebolt at the goblin for 10"}
+{"t":1797018120434,"role":"p1","type":"act","cmd":"click","arg":"Apply level 2"}
+{"t":1797018121506,"role":"p2","type":"act","cmd":"click","arg":"+ Event"}
+{"t":1797018121812,"role":"p1","type":"say","text":"Thorn levels up to 2 taking the average, HP 12 to 20","img":"1797018121606-p1.jpg"}
+{"t":1797018123093,"role":"p1","type":"look","cmd":"shot","arg":"lvl3.png","img":"1797018122964-p1.jpg"}
+{"t":1797018123553,"role":"p2","type":"look","cmd":"wait","arg":"1"}
+{"t":1797018124570,"role":"p2","type":"look","cmd":"text","arg":"","img":"1797018124436-p2.jpg"}
+{"t":1797018125646,"role":"p2","type":"look","cmd":"shot","arg":"u.png","img":"1797018125527-p2.jpg"}
+{"t":1797018127648,"role":"p1","type":"finding","title":"Level-up hint stale","sev":"polish","detail":"After Take the average (12 to 20) the hint still says 'yours is 12'","img":"1797018127442-p1.jpg"}
+{"t":1797018128392,"role":"p1","type":"act","cmd":"close","arg":""}
+{"t":1797018129021,"role":"p3","type":"act","cmd":"clickx","arg":"button Used ✓","error":"locator.click: Timeout 8000ms exceeded."}
+{"t":1797018129440,"role":"p2","type":"finding","title":"Bag dialog scroll hard to reset","sev":"polish","detail":"Inside the sheet, wheel/PageUp did not scroll back up; sheet tabs and chip scroll away, needing tab switching to return","img":"1797018129277-p2.jpg"}
+{"t":1797018130369,"role":"p2","type":"say","text":"Mira adds a log event and notes, done","img":"1797018130205-p2.jpg"}
+{"t":1797018130817,"role":"p3","type":"look","cmd":"wait","arg":"1"}
+{"t":1797018131118,"role":"p2","type":"act","cmd":"close","arg":""}
+{"t":1797018131895,"role":"p3","type":"look","cmd":"shot","arg":"s17.png","img":"1797018131774-p3.jpg"}
+{"t":1797018132958,"role":"p3","type":"look","cmd":"snap","arg":"","img":"1797018132838-p3.jpg"}
+{"t":1797018137119,"role":"p3","type":"act","cmd":"clickx","arg":"button Use"}
+{"t":1797018138088,"role":"p3","type":"act","cmd":"click","arg":"Used"}
+{"t":1797018138920,"role":"p3","type":"look","cmd":"wait","arg":""}
+{"t":1797018139958,"role":"p3","type":"look","cmd":"snap","arg":"","img":"1797018139808-p3.jpg"}
+{"t":1797018143834,"role":"p3","type":"say","text":"Pip drinks the potion: healed 6, undo offered","img":"1797018143674-p3.jpg"}
+{"t":1797018144577,"role":"p3","type":"act","cmd":"clickx","arg":"button Close"}
+{"t":1797018153235,"role":"p3","type":"act","cmd":"click","arg":"Show pane","error":"locator.click: Timeout 8000ms exceeded."}
+{"t":1797018162081,"role":"p3","type":"act","cmd":"clickx","arg":"tab Log","error":"locator.click: Timeout 8000ms exceeded."}
+{"t":1797018163572,"role":"p3","type":"look","cmd":"shot","arg":"s18.png","img":"1797018163458-p3.jpg"}
+{"t":1797018166293,"role":"p3","type":"look","cmd":"snap","arg":"","img":"1797018166194-p3.jpg"}
+{"t":1797018169251,"role":"p3","type":"finding","title":"Doc names 'Show pane' but button is 'Show the side pane'","sev":"polish","detail":"Guide says cube button, Show pane; accessible name differs, icon only","img":"1797018169117-p3.jpg"}
+{"t":1797018170124,"role":"p3","type":"act","cmd":"clickx","arg":"button Show the side pane"}
+{"t":1797018170897,"role":"p3","type":"look","cmd":"wait","arg":""}
+{"t":1797018179661,"role":"p3","type":"act","cmd":"clickx","arg":"button Log","error":"locator.click: Timeout 8000ms exceeded."}
+{"t":1797018181931,"role":"p3","type":"look","cmd":"wait","arg":"1"}
+{"t":1797018182872,"role":"p3","type":"look","cmd":"shot","arg":"s19.png","img":"1797018182771-p3.jpg"}
+{"t":1797018193366,"role":"p3","type":"act","cmd":"clickx","arg":"tab Log","error":"locator.click: Timeout 8000ms exceeded."}
+{"t":1797018194550,"role":"p3","type":"look","cmd":"wait","arg":""}
+{"t":1797018195538,"role":"p3","type":"look","cmd":"shot","arg":"s20.png","img":"1797018195460-p3.jpg"}
+{"t":1797018196408,"role":"p3","type":"look","cmd":"text","arg":"","img":"1797018196304-p3.jpg"}
+{"t":1797018198916,"role":"p3","type":"act","cmd":"click","arg":"Log exact"}
+{"t":1797018199673,"role":"p3","type":"look","cmd":"wait","arg":""}
+{"t":1797018200662,"role":"p3","type":"look","cmd":"shot","arg":"s21.png","img":"1797018200581-p3.jpg"}
+{"t":1797018203130,"role":"p3","type":"say","text":"Pip finds the initiative tracker in the Log tab: Pip 13, round 1","img":"1797018202990-p3.jpg"}
+{"t":1797018203869,"role":"p3","type":"act","cmd":"close","arg":""}
