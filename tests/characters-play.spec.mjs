@@ -25,6 +25,7 @@ test('XP adds, shows the level-up threshold, and Level up with the average appli
   await expect(page.locator('#chlvapply')).toBeDisabled();   // nothing chosen yet: the user decides
   await page.click('#chlvavg');
   await expect(page.locator('#chlvres')).toContainText('Average: 6 +2 = +8 HP (28 → 36)');   // d10 average 6, Con 14 gives +2
+  await expect(page.locator('#chlvguide')).toContainText('yours will be 36');   // the hint follows the choice (PD-142.14.6)
   await page.click('#chlvapply');
   const c = await page.evaluate(i => window.__pd.charOps.find(i), id);
   expect(c.level).toBe(4); expect(c.hp).toEqual({ max: 36, cur: 36 }); expect(c.log.map(e => e.type)).toEqual(['xp', 'level']);

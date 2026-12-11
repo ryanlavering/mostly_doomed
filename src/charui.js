@@ -445,7 +445,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     if (flatHp) view.lvRoll = null;   // a fixed HP per level: nothing to roll
     w.append(el('div', 'ch-hint', flatHp ? `This system gives ${flatHp} HP per level plus the HP ability (${signed(con)}), at least 1.` : `Hit die d${d}, Con ${signed(con)}. HP gained is the die plus Con, at least 1. The roll is final once applied.`));
     const res = el('div', 'ch-result'); res.id = 'chlvres';
-    const show = () => { const r = view.lvRoll; res.textContent = r === undefined ? 'No roll yet.' : r === null ? `Average: ${avg} ${signed(con)} = +${gainOf(avg)} HP (${c.hp.max} → ${c.hp.max + gainOf(avg)})` : `Rolled ${r}: ${r} ${signed(con)} = +${gainOf(r)} HP (${c.hp.max} → ${c.hp.max + gainOf(r)})`; apply.disabled = r === undefined; };
+    const show = () => { const r = view.lvRoll; res.textContent = r === undefined ? 'No roll yet.' : r === null ? `Average: ${avg} ${signed(con)} = +${gainOf(avg)} HP (${c.hp.max} → ${c.hp.max + gainOf(avg)})` : `Rolled ${r}: ${r} ${signed(con)} = +${gainOf(r)} HP (${c.hp.max} → ${c.hp.max + gainOf(r)})`; apply.disabled = r === undefined; if (guideEl) { const gain = r === undefined ? null : gainOf(r === null ? avg : r); guideEl.textContent = `5e average max HP at level ${next} would be ${hpGuide({ ...c, level: next }).total}; ` + (gain === null ? `yours is ${c.hp.max} now.` : `yours will be ${c.hp.max + gain}.`); } };
     const mat = btn('To the mat', 'pri', () => { rollDie(c.id, d, `Level ${next} hit die`, v => { view.lvRoll = v; go('levelup', c.id); }); });
     mat.id = 'chlvmat'; mat.title = `Puts a d${d} on the mat; you roll it`; mat.textContent = `To the mat (you throw the d${d})`;
     const avgB = btn(`Take the average (${avg})`, '', () => { view.lvRoll = null; show(); }); avgB.id = 'chlvavg';
@@ -461,7 +461,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
         box.querySelector('.ch-asileft').textContent = `${2 - spent()} point${2 - spent() === 1 ? '' : 's'} left`; };
       const grid = el('div', 'ch-asigrid'); box.append(el('div', 'ch-asileft'), grid); w.append(box); draw();
     }
-    if (guide) w.append(el('div', 'ch-hint', `5e average max HP at level ${next} would be ${hpGuide({ ...c, level: next }).total}; yours is ${c.hp.max}.`));
+    let guideEl = null; if (guide) { guideEl = el('div', 'ch-hint'); guideEl.id = 'chlvguide'; w.append(guideEl); }
     const acts = el('div', 'ch-acts'); acts.append(btn('Cancel', '', () => { view.lvRoll = undefined; view.asi = undefined; go('sheet', c.id); }), apply); w.append(acts); show();
     root.replaceChildren(bar('Level up', () => go('sheet', c.id)), w);
   }
