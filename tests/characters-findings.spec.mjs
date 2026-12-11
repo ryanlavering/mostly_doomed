@@ -137,3 +137,12 @@ test('renaming initiative rows by clicking from one name to the next keeps every
   await page.locator('#logpanel .lih').click();
   expect(await names.evaluateAll(a => a.map(x => x.value))).toEqual(['Goblin 1', 'Goblin 2', 'Goblin 3']);
 });
+
+test('raising max HP on a character at full health raises current HP too; a hurt one keeps its current (round 7)', async ({ app, page }) => {
+  await app.open();
+  await page.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); const id = o.create('Thorn'); o.edit(id, { class: 'Fighter', hitDie: 10, hp: { max: 12, cur: 12 } }); });
+  await page.click('#bagbtn'); await page.click('#sheettabs button[data-tab="characters"]'); await page.locator('#charlist .ch-card, #charlist [data-id]').first().click();
+  await page.getByRole('button', { name: 'Edit' }).click();
+  await page.fill('#chhp', '28'); await page.locator('#charlist .btn.pri', { hasText: 'Save' }).click();
+  expect(await page.evaluate(() => window.__pd.charOps.list()[0].hp)).toEqual({ max: 28, cur: 28 });
+});
