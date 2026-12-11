@@ -172,3 +172,10 @@ Recorded as the work goes; each says the escape hatch where there is one.
 
 ### Stage 8 status (2026-12-11): done
 `src/creator.js` (pure: array, point buy, leanings, `diceRule`, `rollScore`, `quickScores`, `pickAlignment`, `randomName`, `randomOption`, `pickSkills`, `arrayByLeaning`, `quickCharacter`), `createScreen` in charui.js, `matRoll` in main.js (any notation on the mat with an `onResult`), dice buttons in Edit and Notes. Spec: `characters-creator` (5 node, 5 browser). Tingle CH-10.
+
+### Stage 9 status (2026-12-11): done
+Checked layouts at 390 and 1280 wide; item reorder buttons made smaller. One full `npm test` (1,018 tests, 30 min): the spike broke three things and one is deliberate. Fixed in bca10f3: `quickOf` referenced an undefined `id` when a story game was running (PD-192 D spec); `grammar-roll` and `rollbox-history` now expect bag version 2. Not touched, needs an owner go: the two golden screen specs (`golden.spec.mjs:137`, 390 and 1280) differ by the new Characters tab (a goldens re-record). `flick.spec.mjs:138` was flaky and passed on retry.
+
+Playtest 4 (`docs/playtests/2026-12-11-session-4.md`, cards PD-142.14.4.1.1 to .14, recap artifact "Pretty Dice Playtest 4: characters recap"): the most useful findings are Roll all six overwriting mat-thrown scores (.1), the stale last-roll chip (.2), Undo only in the Log tab (.3), the dock box rejecting stat names silently (.4), the thin item library (.10), initiative tracker findability and the DM kit (.11). Unconfirmed: the lightning button going to the mat on narrow windows (.12; the spec passes at 390/500/1280). Driver changes: `select`, `selects`, `fill`, `fields`, `clickx`; `PT_GPU=1` runs Playwright's headless shell on the WSL2 GPU (the full Chrome fails at startup there).
+
+Decisions for the owner (defaults taken, none blocking): where the spike lands (4.4 with the grammar work, or 5.0); whether to fix the .1 to .4 findings before merging; whether Lucky is always automatic; whether to re-record the golden screens; Pathfinder data next (the seam is half done); PD-73 note to be updated with this status.
