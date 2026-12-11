@@ -84,6 +84,37 @@ export const saveBonus = (ch, ab) => modOf(ch, ab) + (saveProficient(ch, ab) ? p
 export const passivePerception = ch => 10 + skillBonus(ch, 'perception');
 export const initiativeBonus = ch => modOf(ch, 'dex');
 
+/* ---- stage 5: hit points and level-up (pure) ---- */
+const conMod = ch => modOf(ch, 'con');
+const avgDie = d => Math.floor(d / 2) + 1;   // the 5e fixed hit-die value: d8 gives 5
+/** What 5e would give for max HP: the first level takes the die maximum, every later level the average (or a roll), plus Con each level. null without a hit die. */
+export function hpGuide(ch) {
+  const d = ch && ch.hitDie; if (!HIT_DICE.includes(d)) return null;
+  const lv = levelOf(ch), c = conMod(ch);
+  return { first: d + c, perLevel: avgDie(d) + c, total: Math.max(1, d + c) + (lv - 1) * Math.max(1, avgDie(d) + c) };
+}
+/** Damage (n < 0) or healing (n > 0), or set an exact value. Current HP stays between 0 and max; temp HP is not modelled. Returns {ok, hp:{max,cur}, change} or {error}. */
+export function changeHp(ch, kind, n) {
+  if (!ch || !ch.hp) return { error: 'no hit points set' };
+  if (!Number.isInteger(n) || n < 0 || n > 9999) return { error: 'amount must be a whole number, 0 or more' };
+  const max = ch.hp.max, cur = ch.hp.cur ?? max;
+  const next = kind === 'damage' ? cur - n : kind === 'heal' ? cur + n : kind === 'set' ? n : NaN;
+  if (Number.isNaN(next)) return { error: 'kind must be damage, heal or set' };
+  const to = Math.max(0, Math.min(max, next));
+  return { ok: true, hp: { max, cur: to }, change: to - cur };
+}
+/** Level up by one. roll = the number rolled on the hit die, or null/undefined for the fixed average. Returns {ok, character, gain, level, asi, usedAverage} or {error}.
+ *  Gain is the die plus the Con modifier, never under 1. Ability score increases at 4/8/12/16/19 are flagged (asi:true) but not applied: the player chooses. The input is not changed. */
+export function levelUp(ch, roll) {
+  if (!ch) return { error: 'no character' };
+  const d = ch.hitDie; if (!HIT_DICE.includes(d)) return { error: 'set a hit die first' };
+  if (!ch.hp) return { error: 'set max HP first' };
+  const lv = levelOf(ch), sh = sheetOf(ch); if (lv >= sh.maxLevel) return { error: `already level ${sh.maxLevel}` };
+  const avg = roll === null || roll === undefined; if (!avg && !isInt(roll, 1, d)) return { error: `the roll must be 1 to ${d}` };
+  const gain = Math.max(1, (avg ? avgDie(d) : roll) + conMod(ch)), out = structuredClone(ch);
+  out.level = lv + 1; out.hp = { max: ch.hp.max + gain, cur: (ch.hp.cur ?? ch.hp.max) + gain };
+  return { ok: true, character: out, gain, level: lv + 1, asi: sh.asiLevels.includes(lv + 1), usedAverage: avg };
+}
 /** The value of a stat name used in a roll ("dex", "prof", "level"), or null when the name is not one of ours. */
 export function statValue(ch, name) {
   if (ABILITIES.includes(name)) return modOf(ch, name);

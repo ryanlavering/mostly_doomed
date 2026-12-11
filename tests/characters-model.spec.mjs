@@ -125,3 +125,19 @@ test('class rules: Fighter picks, background extras, saves, write-in class has n
   expect(proficiencyReport(f, { athletics: 1 }, ['str']).problems.join()).toContain('con');
   expect(classRules('Blood Hunter')).toBeNull();
 });
+test('@quick hp: damage and healing stay between 0 and max; levelUp adds die plus Con, never under 1, flags ASI levels', async () => {
+  const C = await import('../src/characters.js');
+  const c = { ...vex(), hitDie: 8, hp: { max: 24, cur: 10 }, level: 3, stats: { ...vex().stats, con: { base: 14 } } };   // Con 14 gives +2
+  expect(C.changeHp(c, 'damage', 4)).toMatchObject({ ok: true, hp: { max: 24, cur: 6 }, change: -4 });
+  expect(C.changeHp(c, 'damage', 99).hp.cur).toBe(0);
+  expect(C.changeHp(c, 'heal', 99).hp.cur).toBe(24);
+  expect(C.changeHp(c, 'set', 17).hp.cur).toBe(17);
+  expect(C.changeHp(c, 'heal', -1).error).toBeTruthy(); expect(C.changeHp({ ...c, hp: undefined }, 'heal', 1).error).toBeTruthy();
+  const r = C.levelUp(c, 6);   // d8 roll 6 + Con 2
+  expect(r).toMatchObject({ ok: true, gain: 8, level: 4, asi: true, usedAverage: false }); expect(r.character.hp).toEqual({ max: 32, cur: 18 }); expect(r.character.level).toBe(4); expect(c.level).toBe(3);
+  expect(C.levelUp(c, null)).toMatchObject({ gain: 7, usedAverage: true });   // average of d8 is 5, plus 2
+  expect(C.levelUp({ ...c, level: 4 }, 1).asi).toBe(false);
+  const weak = { ...c, stats: { ...c.stats, con: { base: 1 } } }; expect(C.levelUp(weak, 1).gain).toBe(1);   // -5 Con still gains at least 1
+  expect(C.levelUp(c, 9).error).toBeTruthy(); expect(C.levelUp({ ...c, hitDie: undefined }, 4).error).toBeTruthy(); expect(C.levelUp({ ...c, level: 20 }, 4).error).toBeTruthy();
+  expect(C.hpGuide(c)).toEqual({ first: 10, perLevel: 7, total: 10 + 2 * 7 });
+});
