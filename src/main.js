@@ -131,7 +131,8 @@ const shapeK=(id,n,pips)=>{ const k=numkEnsure(numkKey(id,pips)); if(!k) return 
 import { straddlePlan, decalPieces, decalScale, STRADDLE_FAMILIES } from './straddle.js';
 import { U, makeMaterial, makeUniforms } from './material.js';
 import { STONES, STONE_KEYS, SUBSTRATES, bindState, hsl, pickPaint } from './substrates.js';
-import { STAT_NAMES } from './characters.js';
+import { STAT_NAMES, sheetRolls } from './characters.js';
+import { resolveRoll, traitReports } from './traits.js';
 import { mountCharacters } from './charui.js';
 const STAT_RE=new RegExp('^(-?)('+STAT_NAMES.join('|')+')$');
 import { LOG_MAX, canonD, designOK, emptyBag, parseBag, slug, thumbKey, uniqueId, uniqueName } from './bagmodel.js';
@@ -1246,7 +1247,7 @@ function renderSheet(){ for(const b of document.querySelectorAll('#sheettabs but
     (()=>{ const t=el('div','tile plus'); t.append(el('div','th','+'),el('div','nm','Add')); t.onclick=()=>openMenu(t,addItems()); return t; })()); }
 const SHEETTAB_KEY='prettydice.sheettab';   // PD-213: the Bag reopens on the tab last used (per device; not part of the bag file)
 let sheetTab='designs'; try{ if(localStorage.getItem(SHEETTAB_KEY)==='sets') sheetTab='sets'; }catch{}
-const chars=mountCharacters({root:$('charlist'),getBag:()=>bag,save,el,slug,uniqueId,uniqueName,setTitle:t=>setSheetTitle(t)});   /* characters spike, stage 3 (src/charui.js) */
+const chars=mountCharacters({root:$('charlist'),getBag:()=>bag,save,el,slug,uniqueId,uniqueName,setTitle:t=>setSheetTitle(t),rollRow:(cid,key,mode)=>sheetRoll(cid,key,mode)});   /* characters spike, stage 3 (src/charui.js) */
 try{ if(localStorage.getItem(SHEETTAB_KEY)==='characters') sheetTab='characters'; }catch{}
 for(const b of document.querySelectorAll('#sheettabs button')) b.onclick=()=>{ sheetTab=b.dataset.tab; try{ localStorage.setItem(SHEETTAB_KEY,sheetTab); }catch{} closeMenu(); renderSheet(); };
 /* ---------- bag sets (PD-102.4): named rolls owned by the bag; the roll log (PD-68) ---------- */
@@ -1279,16 +1280,24 @@ const setOps={
   _place(st,id,roll){ checkpoint(); { const bx=$('rollbox'); if(bx){ bx.value=''; bx.classList.remove('bad'); bx.title=DOCK_TIP; } }   /* PD-225: any way of picking a set empties the dock box, or Roll would throw the stale formula and drop the set */
    const gr=gameRun(), poses=gr?bodies.map(b=>({p:b.position.clone(),q:b.quaternion.clone()})):null; state.notation=setNotation(st); state.shape='custom'; bag.active.set=id; rollSetId=id; closeSheet(); buildDice(); if(gr){ pendingLay={n:dice.length,poses}; startRoll(false,true); gameSync(); renderGame(); } else startRoll(false,!roll); syncUI(); save(); return true; },
   /* the lightning button: a result without leaving the screen */
-  quick(id){ const st=this.find(id); if(!st) return null;
+  quick(id){ return this.quickOf(this.find(id)); },
+  quickOf(st){ if(!st) return null;   /* st may be a temporary set (a character's sheet roll): {name,terms,mod,logExtra(detail)} */
     if(gameRun()){ if(!gameDiceFixed(sameDiceAsGame(setNotation(st)))) this.open(id); return null; }   // PD-192 D: a running game fixes the dice: a set with other dice is declined, a same-dice set applies as a look only; never a roll, never a log row
     let total=st.mod||0;
     if(st.group>1){ const g=rollGroup(st.terms,st.mod||0,st.group,()=>rng()), shown=g.totals.join(' · '); st.last={total:shown,at:Date.now()};
       addLog({set:st.name,notation:setNotation(st),total:shown,items:g.items,modText:'',quick:true}); showQuick(st.name,shown,g.items,''); return shown; }
     const dealt=dealTerms(st.terms), glyphOnly=!st.mod&&st.terms.every((t,ti)=>dealt[ti]), items=st.terms.map((t,ti)=>{ const {vals:r,orig}=drawTerm(t,()=>rng()); const ks=keepSum(r,t.keep); total+=ks.sum; return {sides:t.sides,design:t.design,text:keepLine({count:t.count,sides:t.sides,keep:t.keep,reroll:t.reroll},r,ks,dealt[ti]?r.map((v,i)=>faceName(dealt[ti][i][v-1])):null,glyphOnly,orig).replace(/^\d+d\d+/,m=>t.count+dieName(t.sides))}; });
     const modText=st.mod?`${st.mod>0?'+':''}${st.mod}`:'', detail=items.map(i=>i.text).join('  ·  ')+(modText?'  ·  '+modText:''); st.last={total,at:Date.now()};
-    const look=st.table?lookupTable(st.table,total):null; addLog({set:st.name,notation:setNotation(st),total:glyphOnly?'':String(total),detail,items,modText,quick:true,...(look?{lookup:look}:{})}); showQuick(st.name,total,items,modText,look); return total; }
+    const look=st.table?lookupTable(st.table,total):null; const ex=typeof st.logExtra==='function'?st.logExtra(detail,total):{}; addLog({set:st.name,notation:setNotation(st),total:glyphOnly?'':String(total),detail,items,modText,quick:true,...(look?{lookup:look}:{}),...ex}); if(ex.notes&&ex.notes.length) st.onNotes&&st.onNotes(ex.notes); showQuick(st.name,total,items,modText,look||(ex.notes&&ex.notes.join(' · '))); return total; }
 };
 { const open=setOps.open; setOps.open=function(...a){ if(lobbyHold()){ lobbyOff(); setPane('table'); } return open.apply(this,a); }; }   // PD-206 I9: a set pick in the lobby releases the hold first (the player's dice back), then the set's dice go on the mat
+/* characters spike stage 4: a row of a character's sheet. Resolved for the character (bonus in, traits applied), then either set out on the mat to be rolled by the player, or rolled in place (the lightning button). */
+function sheetRoll(cid,key,mode){ const c=chars.ops.find(cid); if(!c||gameRun()) return false; const row=sheetRolls(c).find(r=>r.key===key); if(!row) return false;
+  const res=resolveRoll({terms:row.terms,mod:row.bonus},c,row.tags); if(res.error) return false;
+  const label=`${row.label} · ${c.name}`, notation=fmtNotation(res.terms,res.mod);
+  if(mode==='quick'){ return setOps.quickOf({name:label,terms:res.terms,mod:res.mod,logExtra:detail=>{ const notes=traitReports(res.notes,detail); chars.ops.event(cid,'roll',`${row.label} (quick) ${notes.length?'('+notes.join('; ')+')':''}`.trim(),{key,detail}); return {character:cid,tags:row.tags,...(notes.length?{notes}:{})}; }})!==null; }
+  checkpoint(); { const bx=$('rollbox'); if(bx){ bx.value=''; bx.classList.remove('bad'); bx.title=DOCK_TIP; } }
+  rollCtx={label,character:cid,key,tags:row.tags,notes:res.notes,notation}; state.notation=notation; state.shape='custom'; bag.active.set=null; rollSetId=null; closeSheet(); buildDice(); startRoll(false,true); syncUI(); save(); return true; }
 /* roll lines: a mini die chip in front of each term's text, like the set list */
 const designChipJ=id=>{ const e=id&&entryOf(id); return e?(bag.pending[e.id]||e.design):liveChipJ(); };
 /* a group roll (PD-142.14.1.2): the same terms rolled N separate times, each with the modifier added; one line per roll */
@@ -1423,7 +1432,11 @@ function addLog(e){ if(!bag) return; bag.log.push({ts:Date.now(),...(bag.roller?
 function logRoll(total,detail,items,modText,story,noTotal){ if(!bag) return; const st=rollSetId&&setOps.find(rollSetId)&&state.shape==='custom'&&setNotation(setOps.find(rollSetId))===state.notation?setOps.find(rollSetId):null;
   if(st) st.last={total:Number.isNaN(+total)?total:+total,at:Date.now()};
   const look=st&&st.table?lookupTable(st.table,total):null;
-  addLog({set:st?st.name:null,...(st?{setId:st.id}:{}),notation:state.shape==='custom'?state.notation.replace(/(~d\d+)(?![\w])/gi,'$1 (mapped)'):state.shape==='set7'?'Standard 7':state.shape+mappedTag(SHAPES,state.shape),total:noTotal?'':String(total),detail:detail||'',...(items?{items,modText}:{}),...(story?{story}:{}),...(look?{lookup:look}:{})}); return look; }
+  const cx=rollCtx&&state.shape==='custom'&&state.notation===rollCtx.notation?rollCtx:null, reports=cx?traitReports(cx.notes,detail||''):[]; rollNotes=reports;   /* characters: a sheet roll carries its character, tags, the numbers used and what the traits did */
+  addLog({set:cx?cx.label:st?st.name:null,...(st?{setId:st.id}:{}),notation:state.shape==='custom'?state.notation.replace(/(~d\d+)(?![\w])/gi,'$1 (mapped)'):state.shape==='set7'?'Standard 7':state.shape+mappedTag(SHAPES,state.shape),total:noTotal?'':String(total),detail:detail||'',...(items?{items,modText}:{}),...(story?{story}:{}),...(look?{lookup:look}:{}),...(cx?{character:cx.character,tags:cx.tags,...(reports.length?{notes:reports}:{})}:{})});
+  if(cx) chars.ops.event(cx.character,'roll',`${cx.label.split(' · ')[0]} ${total}${reports.length?' ('+reports.join('; ')+')':''}`,{at:bag.log.at(-1).ts,key:cx.key,detail:detail||''});
+  return look; }
+let rollCtx=null, rollNotes=[];   /* characters spike stage 4: set by sheetRoll just before the dice go on the mat; logRoll uses it only while the dice on the mat are still that roll */
 /* the log as plain text, oldest first, for pasting into notes (PD-142.14.1.5) */
 function logText(){ const pad=n=>String(n).padStart(2,'0'); return bag.log.map(e=>{ const t=new Date(e.ts); const head=`${t.getFullYear()}-${pad(t.getMonth()+1)}-${pad(t.getDate())} ${pad(t.getHours())}:${pad(t.getMinutes())}`;
   if(e.note) return `${head}  ${e.note}`;
@@ -2097,7 +2110,7 @@ function finishRoll(){ restT=0; if(placing){ settled=true; return; }
   m.addEventListener('contextmenu',e=>e.preventDefault());
   if(sub){ const d2=document.createElement('div'); d2.className='brk'; if(subItems) d2.append(rollItemsEl(subItems,subMod)); else d2.textContent=sub; R.append(d2); }
   document.body.classList.remove('throwing'); updateLeanUI(); syncHoldRings(); if(storyText){ const d4=document.createElement('div'); d4.className='brk look'; d4.textContent=storyText; R.append(d4); }
-  { const look=logRoll(main,sub,subItems,subMod,storyText,glyphLog); if(look){ const d3=document.createElement('div'); d3.className='brk look'; d3.textContent='→ '+look; R.append(d3); } } if(game) gameOnSettled(parts);
+  { const look=logRoll(main,sub,subItems,subMod,storyText,glyphLog); if(look){ const d3=document.createElement('div'); d3.className='brk look'; d3.textContent='→ '+look; R.append(d3); } if(rollNotes.length){ const d4=document.createElement('div'); d4.className='brk look trait'; d4.textContent=rollNotes.join(' · '); R.append(d4); } } if(game) gameOnSettled(parts);
   showDropped();
   R.classList.add('on'); console.log('ROLL_RESULT',main,sub); if(!rrQuiet) triggerFx(parts.map((p,i)=>leanDice[i]||droppedDice.has(i)?{...p,label:null}:p));   // no nat 20 / nat 1 fanfare for a die that is still leaning: its face is not final
 }
@@ -2964,7 +2977,7 @@ function renderTurn(S,st,over){
   tb.append(body); GP.append(tb); }
 document.addEventListener('pd-open-games',()=>{ if(game){ game.setup=true; } if(roomNow()==='design') goPlay(); paneAuto=true; renderGame(); });   // the Games tab belongs to the Play room
 { const want=new URLSearchParams(location.search).get('game')||window.__PD_AUTOGAME; if(want&&keptGames().some(g=>g.id===want)){ gprefs.gameId=want; document.dispatchEvent(new CustomEvent('pd-open-games')); } }   // ?game=story opens the Games setup on that game (the shared artifact sets __PD_AUTOGAME)
-window.__pd={charOps:chars.ops,chars,export3mf:async(o={})=>{ const r=await run3mf({index:0,...o},exportCtx); return {b64:stlBase64(r.bytes),filename:r.filename,count:r.count,objects:r.objects,warnings:r.warnings,items:r.items}; }, exportSolid:async(o={})=>{ const r=await runExport({index:0,...o},exportCtx); return {stats:r.stats,warnings:r.warnings,filename:r.filename,note:r.note,stl:o.stl?stlBase64(r.stl):undefined}; },
+window.__pd={charOps:chars.ops,chars,sheetRoll,export3mf:async(o={})=>{ const r=await run3mf({index:0,...o},exportCtx); return {b64:stlBase64(r.bytes),filename:r.filename,count:r.count,objects:r.objects,warnings:r.warnings,items:r.items}; }, exportSolid:async(o={})=>{ const r=await runExport({index:0,...o},exportCtx); return {stats:r.stats,warnings:r.warnings,filename:r.filename,note:r.note,stl:o.stl?stlBase64(r.stl):undefined}; },
   poseDown(i,fi){ const d=dice[i], b=bodies[i], q=new THREE.Quaternion().setFromUnitVectors(d.faces[fi].n.clone().normalize(),new THREE.Vector3(0,-1,0)); b.quaternion.set(q.x,q.y,q.z,q.w); b.velocity.set(0,0,0); b.angularVelocity.set(0,0,0); b.position.x=0; b.position.z=0; },   // test/screenshot hook: rest die i on face fi (outward normal down)
   resetUiState, setGravity, gravityY, get worldGravityY(){ return world?world.gravity.y:null; }, gravFromPos, gravToPos, GRAV:{LO:GRAV_LO,HI:GRAV_HI,DEF:GRAV_DEF,REAL:GRAV_REAL,OLD:GRAV_OLD,U_PER_M:GRAV_U_PER_M},get faceFixes(){return faceFixes;}, faceCheck, nudgeDie(i){ const d=dice[i], b=bodies[i], cur=readResult()[i].label; const f=d.faces.find((f,k)=>d.labs[k]!==cur); const q=new THREE.Quaternion().setFromUnitVectors(f.n.clone().normalize(),new THREE.Vector3(0,d.faces.length===4?-1:1,0)); b.quaternion.set(q.x,q.y,q.z,q.w); b.velocity.set(0,0,0); b.angularVelocity.set(0,0,0); },   // test hook: turn a settled die onto another face
   engineVersion:ENGINE_VERSION, rerollLeans, debugCtl:dbgApi, SHAPES, variantList, canonShape, registerRound, corruptFace(i,v){ recFaces[i]=v; }, get recFaces(){return recFaces;},get gprefs(){return gprefs;},renderGame,ROLL_DROP,flickVel,startRoll,COIN_FLIP,coinFlipSpin,isCoin,flickLiftK,flickDepthFrac,flickLaunchVy,flickSpinScale,get rollHalf(){return rollHalf;},get rollWall(){return rollWall;},RING_COLORS,state,dockRoll,uScale:U.uScale,holdTop,get topBlend(){return topBlend;},get camera(){return camera;},key,BASE_KEY,SHAPES,SUBSTRATES,STONES,FONTS,views,orbit,canvas:cv,rig,fx,triggerFx,updateFx,rerollLeans,TABLE_Y,

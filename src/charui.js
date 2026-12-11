@@ -42,7 +42,7 @@ const initials = c => (c.class ? c.class[0] : c.name[0] || '?').toUpperCase();
 const hue = id => { let h = 0; for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) % 360; return h; };
 
 /** Mount the tab into `root`. Returns {render, ops, view}. */
-export function mountCharacters({ root, getBag, save, el, slug, uniqueId, uniqueName, setTitle, confirmDelete = n => confirm(`Delete ${n}?`) }) {
+export function mountCharacters({ root, getBag, save, el, slug, uniqueId, uniqueName, setTitle, rollRow = () => false, confirmDelete = n => confirm(`Delete ${n}?`) }) {
   const ops = makeCharOps({ getBag, save, slug, uniqueId, uniqueName });
   const view = { mode: 'list', id: null };
   const go = (mode, id = null) => { view.mode = mode; view.id = id; render(); };
@@ -91,7 +91,12 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     const own = getBag().sets.filter(s => s.character === c.id);
     if (own.length) { wrap.append(el('div', 'ch-lbl', `${c.name}'s sets`)); for (const s of own) { const r = el('div', 'ch-row'); r.append(el('div', 'ch-grow', s.name)); wrap.append(r); } }
     wrap.append(el('div', 'ch-lbl', `From ${c.name}'s sheet`));
-    for (const r of sheetRolls(c)) { const row = el('div', 'ch-row'); row.dataset.key = r.key; row.append(el('span', 'ch-tag ' + r.kind, r.kind), el('div', 'ch-grow', r.label), el('span', 'ch-bonus', signed(r.bonus))); wrap.append(row); }
+    for (const r of sheetRolls(c)) {
+      const row = el('div', 'ch-row go'); row.dataset.key = r.key; row.tabIndex = 0; row.setAttribute('role', 'button'); row.title = 'Set the dice out on the mat';
+      const zap = el('button', 'ch-zap', '⚡'); zap.type = 'button'; zap.title = 'Quick roll'; zap.setAttribute('aria-label', 'Quick roll ' + r.label);
+      zap.onclick = e => { e.stopPropagation(); rollRow(c.id, r.key, 'quick'); };
+      row.onclick = () => rollRow(c.id, r.key, 'mat'); row.onkeydown = e => { if (e.target === row && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); rollRow(c.id, r.key, 'mat'); } };
+      row.append(el('span', 'ch-tag ' + r.kind, r.kind), el('div', 'ch-grow', r.label), el('span', 'ch-bonus', signed(r.bonus)), zap); wrap.append(row); }
     root.replaceChildren(bar(c.name, () => go('list'), btn('Edit', '', () => go('edit', c.id))), wrap);
   }
 

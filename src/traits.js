@@ -8,6 +8,7 @@ export const TRAITS = {
     name: 'Halfling Lucky', tags: ['attack', 'check', 'save'],
     summary: 'When you roll a 1 on a d20 for an attack, check or save, reroll the die and use the new roll.',
     note: 'Lucky: a natural 1 is rerolled',
+    report(detail) { const m = String(detail).match(/\b1→\d+/g); return m ? 'Lucky: ' + m.join(', ') : 'Lucky: no 1 rolled'; },   // what happened, read back from the roll's own detail text (the engine writes a rerolled die as 1→14)
     transform(terms) {   // reroll a natural 1, once per die, before keep/drop (the engine's existing r1); d20 terms that already reroll are left alone
       let changed = false;
       const out = terms.map(t => { if (t.sides !== 20 || t.reroll || t.faces) return t; changed = true; return { ...t, reroll: { op: '=', v: 1 } }; });
@@ -40,4 +41,9 @@ export function resolveRoll(roll, character, tags = [], table = TRAITS) {
   }
   const modText = applied.map(a => `${signed(a.sign * a.value)} ${a.name}`).join(' ');
   return { terms, mod, ...(roll.group > 1 ? { group: roll.group } : {}), applied, notes, modText };
+}
+
+/** What the traits did to a finished roll, one line each, for the result and the log. `notes` is resolveRoll's notes. */
+export function traitReports(notes, detail, table = TRAITS) {
+  return notes.map(n => { const tr = table[n.trait]; return tr && tr.report ? tr.report(detail) : n.text; });
 }
