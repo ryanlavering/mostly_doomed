@@ -93,3 +93,12 @@ test('the dock Roll button reads Rolling… while the dice move (PD-142.14.5.1.6
   await page.evaluate(() => document.body.classList.remove('throwing'));
   expect(await page.locator('#rollbtn').evaluate(e => getComputedStyle(e, '::after').content)).not.toContain('Rolling');
 });
+
+test('the two Log tabs have different accessible names (PD-142.14.5.1.11)', async ({ app, page }) => {
+  await app.open();
+  expect(await page.locator('#paneltabs [data-pane="log"]').getAttribute('aria-label')).toBe('Roll log');
+  await page.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); o.create('Zed'); });
+  await page.click('#bagbtn'); await page.click('#sheettabs button[data-tab="characters"]');
+  await page.locator('#charlist .ch-card, #charlist [data-id]').first().click();
+  expect(await page.locator('.ch-subtab[data-sub="log"]').getAttribute('aria-label')).toBe('Character log');
+});
