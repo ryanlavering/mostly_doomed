@@ -25,7 +25,8 @@ Sources: `dice-bag-design.md` (model, mock-up C, phase 5), `roll-triggers.md` (t
 character = {
   id, name,
   system: "5e",                       // picks the sheet table
-  stats: { str:{base:8}, dex:{base:14, bonus:3}, ... , level:3 },   // combined score = base+bonus; modifier is floor((combined-10)/2); owner 2026-12-10 wants combined shown big with base+bonus as subtext
+  stats: { str:{base:8}, dex:{base:14, bonus:3}, ... },   // a plain number is also read (older files)
+  level: 3,   // combined score = base+bonus; modifier is floor((combined-10)/2); owner 2026-12-10 wants combined shown big with base+bonus as subtext
   prof: 2,                            // proficiency bonus (derived from level unless overridden)
   proficient: { skills:{perception:1, stealth:2}, saves:["dex","int"] },   // skill level 1 = proficient, 2 = expertise (mock-up 4 shows Vex's expertise)
   traits: ["halfling-lucky"],         // names; definitions live in a trait table in code
@@ -127,3 +128,6 @@ Each stage is committed on `spike/characters`, has its own spec(s), and leaves t
 9. **Polish and release candidate.** Alignment grid formatting, icon pass, desktop layout, full regression, review artifact.
 
 The first stage is logic-only so the owner reviews real behaviour from stage 3 on; mock-ups remain the UI reference until then.
+
+### Stage 1 status (2026-12-10): done
+`src/characters.js` (sheet table, derived numbers, `sheetRolls`, `normalizeCharacter`, item library), `bagmodel.js` (bag version 2, accepts 1 and 2, validates characters, reports orphan set links and duplicate ids, keeps `itemLibrary`). Specs: `tests/characters-model.spec.mjs` (13, node only) and `tests/characters-bag.spec.mjs` (4); existing `bag` and `bagsets` specs still pass. Notes for later stages: `bagToJSON` does not export `itemLibrary` yet (stage 6); worktree tests need `PD_PORT=8131` because another checkout holds 8124; a broken item `uses` reads as 0, a missing one as durable.

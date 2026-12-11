@@ -1,6 +1,9 @@
 // Dice bag file model (4.1 factoring step S8): names and ids, the empty bag, parseBag (any bag or single-design file -> a bag; pure, touches no app state), and the canonical design form used to compare and key designs. See docs/design/dice-bag-design.md.
 import { SHAPES, registerRound } from './polyhedra.js';
 import { SUBSTRATES } from './substrates.js';
+import { normalizeCharacter, normalizeItemLibrary } from './characters.js';
+
+export const BAG_VERSION=2;   /* 2 = characters (docs/design/characters-spike.md); version 1 files still load */
 
 export const LOG_MAX=200;   // roll log entries kept in the bag
 export const slug=(t,fallback)=>String(t||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40)||fallback;
@@ -8,7 +11,7 @@ export const slug=(t,fallback)=>String(t||'').toLowerCase().replace(/[^a-z0-9]+/
 export function uniqueName(others,name){ name=String(name||'').trim().slice(0,80); const used=new Set(others.map(x=>String(x).trim().toLowerCase())); if(!used.has(name.toLowerCase())) return name;
   const m=name.match(/^(.*?)(?: (\d+))?$/), base=m[1]||name; let n=m[2]?+m[2]+1:2, c; do{ c=`${base.slice(0,76)} ${n++}`; }while(used.has(c.toLowerCase())); return c; }
 export function uniqueId(base,taken){ let id=base, n=2; while(taken.has(id)) id=`${base}-${n++}`; return id; }
-export function emptyBag(name='My bag'){ return {format:'pretty-dice-bag', version:1, name, designs:[], sets:[], characters:[], jail:[], pending:{}, draft:null, active:{design:null,set:null,draft:false}, log:[]}; }
+export function emptyBag(name='My bag'){ return {format:'pretty-dice-bag', version:BAG_VERSION, name, designs:[], sets:[], characters:[], jail:[], pending:{}, draft:null, active:{design:null,set:null,draft:false}, log:[]}; }
 export const designOK=d=>d&&d.format==='pretty-dice'&&d.version===1&&(SHAPES[d.shape]||(registerRound(d.shape)&&SHAPES[d.shape]))&&SUBSTRATES[d.substrate];
 /* Parse any bag or single-design file into a bag. Pure: touches no app state. Returns {bag, dropped:[reasons]}. */
 export function parseBag(obj){
@@ -21,7 +24,7 @@ export function parseBag(obj){
     out.active.design=out.designs[0].id; return {bag:out, dropped};
   }
   if(obj.format!=='pretty-dice-bag') throw new Error('Not a pretty-dice design or bag file');
-  if(obj.version!==1) throw new Error('Unsupported bag version '+obj.version);
+  if(obj.version!==1&&obj.version!==2) throw new Error('Unsupported bag version '+obj.version);
   if(typeof obj.name==='string'&&obj.name.trim()) out.name=obj.name.trim().slice(0,80);
   const ids=new Set();
   for(const [i,e] of (Array.isArray(obj.designs)?obj.designs:[]).entries()){
@@ -37,7 +40,9 @@ export function parseBag(obj){
     const copy=structuredClone(st); copy.terms=copy.terms.map(t=>{ if(t&&t.design&&!ref(t.design)){ dropped.push(`set ${st.name||st.id}: design "${t.design}" is missing, using the active design`); const {design,...r}=t; return r; } return t&&t.design?{...t,design:ref(t.design)}:t; });
     if(copy.design!==undefined){ const L=typeof copy.design==='string'?ref(copy.design):null; if(L) copy.terms=copy.terms.map(t=>t&&!t.design?{...t,design:L}:t); else if(copy.design) dropped.push(`set ${st.name||st.id}: design "${copy.design}" is missing, the set keeps your current look`); delete copy.design; }   // PD-214 migration: the removed set-level look becomes @design on each die term without its own (idempotent: the field is dropped)
     sets.add(copy.id); out.sets.push(copy); }
-  out.characters=(Array.isArray(obj.characters)?obj.characters:[]).filter(c=>c&&typeof c.id==='string').map(c=>structuredClone(c));
+  { const chIds=new Set(); for(const raw of (Array.isArray(obj.characters)?obj.characters:[])){ const r=normalizeCharacter(raw); if(!r){ dropped.push('a character without an id'); continue; } if(chIds.has(r.character.id)){ dropped.push(`character ${r.character.name}: its id is used twice`); continue; } chIds.add(r.character.id); out.characters.push(r.character); dropped.push(...r.dropped); }
+    for(const st of out.sets){ if(st.character&&!chIds.has(st.character)){ dropped.push(`set ${st.name||st.id}: its character "${st.character}" is missing`); delete st.character; } }
+    if(Array.isArray(obj.itemLibrary)) out.itemLibrary=normalizeItemLibrary(obj.itemLibrary); }
   out.jail=(Array.isArray(obj.jail)?obj.jail:[]).filter(j=>j&&ref(j.design)).map(j=>({...structuredClone(j),design:ref(j.design)}));
   for(const [k,v] of Object.entries(obj.pending&&typeof obj.pending==='object'?obj.pending:{})){ if(ref(k)&&designOK(v)) out.pending[ref(k)]=structuredClone(v); else dropped.push(`pending edits for "${k}": design missing or invalid`); }
   if(obj.draft!=null){ if(designOK(obj.draft)) out.draft=structuredClone(obj.draft); else dropped.push('the random draft was not a valid design'); }

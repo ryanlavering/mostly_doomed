@@ -1,0 +1,149 @@
+// Characters in the bag (spike, docs/design/characters-spike.md): the 5e sheet table, derived numbers, validation and generated sheet rolls.
+// Pure: no DOM, no app state, no imports, so it runs in node and in the page. A character is stored as typed; every derived number is computed here and never saved.
+
+export const ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
+export const ABILITY_NAMES = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };
+export const ALIGNMENTS = ['lg', 'ng', 'cg', 'ln', 'n', 'cn', 'le', 'ne', 'ce'];   // grid order: law to chaos across, good to evil down
+export const ALIGNMENT_NAMES = { lg: 'Lawful good', ng: 'Neutral good', cg: 'Chaotic good', ln: 'Lawful neutral', n: 'True neutral', cn: 'Chaotic neutral', le: 'Lawful evil', ne: 'Neutral evil', ce: 'Chaotic evil' };
+export const ALIGNMENT_LINES = {
+  lg: 'Does the right thing by the rules and by honour.', ng: 'Does the most good they can, rules or no rules.', cg: "Follows their conscience and doesn't much care what the rules say about it.",
+  ln: 'Lives by a code, tradition or law, not by good or evil.', n: 'Keeps balance and stays out of causes.', cn: 'Free spirit who answers to nobody, for better or worse.',
+  le: 'Uses order and rules to get what they want.', ne: 'Takes what they can; no loyalty beyond themselves.', ce: 'Destroys and takes on impulse; no limits.' };
+export const ITEM_TYPES = ['ranged', 'melee', 'twohand', 'shield', 'potion', 'jewelry', 'armor', 'helmet', 'gloves', 'pouch', 'scroll', 'food', 'tool', 'generic'];
+export const HIT_DICE = [4, 6, 8, 10, 12];
+export const LIMITS = { name: 80, text: 20000, itemNotes: 2000, items: 300, log: 1000, traits: 20, itemName: 80 };
+
+const SKILLS_5E = { acrobatics: 'dex', 'animal handling': 'wis', arcana: 'int', athletics: 'str', deception: 'cha', history: 'int', insight: 'wis', intimidation: 'cha', investigation: 'int', medicine: 'wis',
+  nature: 'int', perception: 'wis', performance: 'cha', persuasion: 'cha', religion: 'int', 'sleight of hand': 'dex', stealth: 'dex', survival: 'wis' };
+// XP needed to reach level n+1 is XP_5E[n]; level 1 starts at 0 (5e SRD table).
+const XP_5E = [0, 300, 900, 2700, 6500, 14000, 23000, 34000, 48000, 64000, 85000, 100000, 120000, 140000, 165000, 195000, 225000, 265000, 305000, 355000];
+export const ASI_LEVELS_5E = [4, 8, 12, 16, 19];
+
+export const SHEETS = { '5e': { name: 'Dungeons & Dragons 5e', abilities: ABILITIES, skills: SKILLS_5E, saves: ABILITIES, xp: XP_5E, maxLevel: 20, asiLevels: ASI_LEVELS_5E } };
+const sheetOf = ch => SHEETS[(ch && ch.system) || '5e'] || SHEETS['5e'];
+
+const isInt = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
+/* uses: a count, or null for durable (unlimited). A missing value reads as durable; a broken one reads as 0 so a damaged file never hands out unlimited use. */
+const cleanUses = u => (u === undefined || u === null) ? null : isInt(u, 0, 9999) ? u : 0;
+
+/* ---- derived numbers ---- */
+/** The score for one ability: a plain number (older files) or {base, bonus}. */
+export function scoreOf(ch, key) {
+  const v = ch && ch.stats ? ch.stats[key] : undefined;
+  if (typeof v === 'number') return v;
+  if (v && typeof v === 'object') return (+v.base || 0) + (+v.bonus || 0);
+  return 10;
+}
+export const abilityMod = score => Math.floor((score - 10) / 2);
+export const modOf = (ch, key) => abilityMod(scoreOf(ch, key));
+export const profFor = level => 2 + Math.floor((Math.max(1, Math.min(20, level | 0)) - 1) / 4);
+export const levelOf = ch => (ch && isInt(ch.level, 1, 20)) ? ch.level : 1;
+export const profOf = ch => (ch && isInt(ch.prof, 0, 10)) ? ch.prof : profFor(levelOf(ch));
+/** Level that a total XP reaches. */
+export function levelForXp(xp, system = '5e') { const t = SHEETS[system].xp; let l = 1; for (let i = 1; i < t.length; i++) if (xp >= t[i]) l = i + 1; return l; }
+/** XP needed for the next level, or null at the top. */
+export function xpForNext(ch) { const t = sheetOf(ch).xp, l = levelOf(ch); return l >= t.length ? null : t[l]; }
+export const levelUpReady = ch => !!ch && typeof ch.xp === 'number' && levelForXp(ch.xp, ch.system || '5e') > levelOf(ch);
+/** 0 = not proficient, 1 = proficient, 2 = expertise. */
+export const skillLevel = (ch, skill) => { const v = ch && ch.proficient && ch.proficient.skills && ch.proficient.skills[skill]; return v === 2 ? 2 : v ? 1 : 0; };
+export const saveProficient = (ch, ab) => !!(ch && ch.proficient && Array.isArray(ch.proficient.saves) && ch.proficient.saves.includes(ab));
+export const skillBonus = (ch, skill) => modOf(ch, sheetOf(ch).skills[skill]) + skillLevel(ch, skill) * profOf(ch);
+export const saveBonus = (ch, ab) => modOf(ch, ab) + (saveProficient(ch, ab) ? profOf(ch) : 0);
+export const passivePerception = ch => 10 + skillBonus(ch, 'perception');
+export const initiativeBonus = ch => modOf(ch, 'dex');
+
+/** The value of a stat name used in a roll ("dex", "prof", "level"), or null when the name is not one of ours. */
+export function statValue(ch, name) {
+  if (ABILITIES.includes(name)) return modOf(ch, name);
+  if (name === 'prof') return profOf(ch);
+  if (name === 'level') return levelOf(ch);
+  return null;
+}
+export const STAT_NAMES = [...ABILITIES, 'prof', 'level'];
+
+/* ---- sheet rolls: generated, never stored ---- */
+const fmtSigned = n => (n >= 0 ? '+' : '') + n;
+export const signed = fmtSigned;
+/** Rows the app builds from the stats. Each is one d20 plus a bonus; tags feed traits. Key is stable ("skill:stealth"). */
+export function sheetRolls(ch) {
+  const rows = [], sh = sheetOf(ch);
+  rows.push({ key: 'init', kind: 'INIT', label: 'Initiative', tags: ['check', 'initiative'], ability: 'dex', bonus: initiativeBonus(ch) });
+  for (const [skill, ab] of Object.entries(sh.skills).sort((a, b) => a[0].localeCompare(b[0])))
+    rows.push({ key: 'skill:' + skill, kind: 'SKILL', label: skill.replace(/\b\w/g, c => c.toUpperCase()), tags: ['check', 'skill'], ability: ab, bonus: skillBonus(ch, skill) });
+  for (const ab of sh.saves) rows.push({ key: 'save:' + ab, kind: 'SAVE', label: ab[0].toUpperCase() + ab.slice(1) + ' save', tags: ['save'], ability: ab, bonus: saveBonus(ch, ab) });
+  for (const r of rows) r.terms = [{ count: 1, sides: 20, ...(ch && ch.design ? { design: ch.design } : {}) }];
+  return rows;
+}
+
+/* ---- creating and validating ---- */
+export function newCharacter(name, system = '5e') {
+  const stats = {}; for (const a of ABILITIES) stats[a] = { base: 10 };
+  return { id: '', name: String(name || '').trim().slice(0, LIMITS.name) || 'New character', system, level: 1, xp: 0, stats, proficient: { skills: {}, saves: [] }, traits: [], items: [], log: [], alignment: '', backstory: '', notes: '' };
+}
+const clip = (v, n) => typeof v === 'string' ? v.slice(0, n) : '';
+
+function checkStat(v) {
+  if (typeof v === 'number') return isInt(v, 1, 40);
+  return !!v && typeof v === 'object' && isInt(v.base, 1, 40) && (v.bonus === undefined || isInt(v.bonus, -20, 20));
+}
+function checkItem(it) {
+  if (!it || typeof it !== 'object' || typeof it.id !== 'string' || !it.id || typeof it.name !== 'string') return null;
+  const out = { id: it.id.slice(0, 40), name: it.name.slice(0, LIMITS.itemName), type: ITEM_TYPES.includes(it.type) ? it.type : 'generic', uses: cleanUses(it.uses), equipped: !!it.equipped };
+  if (typeof it.notes === 'string' && it.notes) out.notes = it.notes.slice(0, LIMITS.itemNotes);
+  if (it.effect && typeof it.effect === 'object' && typeof it.effect.note === 'string') out.effect = { note: it.effect.note.slice(0, 200), turns: isInt(it.effect.turns, 1, 999) ? it.effect.turns : null };
+  return out;
+}
+
+/**
+ * Validate a character from a file. Returns {character, dropped:[reasons]} or null when it is unusable (no id).
+ * Only invalid fields are removed; nothing is added or rewritten, so an older file round-trips unchanged and unknown fields survive.
+ */
+export function normalizeCharacter(raw) {
+  if (!raw || typeof raw !== 'object' || typeof raw.id !== 'string' || !raw.id) return null;
+  const c = structuredClone(raw), dropped = [], label = typeof c.name === 'string' && c.name ? c.name : c.id, drop = (k, why) => { delete c[k]; dropped.push(`character ${label}: ${k} ${why}`); };
+  if (typeof c.name !== 'string' || !c.name.trim()) c.name = c.id; else c.name = c.name.slice(0, LIMITS.name);
+  if ('system' in c && !SHEETS[c.system]) drop('system', 'is not a known sheet');
+  if ('stats' in c) {
+    if (!c.stats || typeof c.stats !== 'object' || Array.isArray(c.stats)) drop('stats', 'is not an object');
+    else for (const [k, v] of Object.entries(c.stats)) if (!checkStat(v)) { delete c.stats[k]; dropped.push(`character ${label}: stat ${k} is not a valid score`); }
+  }
+  if ('level' in c && !isInt(c.level, 1, 20)) drop('level', 'must be 1 to 20');
+  if ('xp' in c && !isInt(c.xp, 0, 10000000)) drop('xp', 'must be a whole number of 0 or more');
+  if ('prof' in c && !isInt(c.prof, 0, 10)) drop('prof', 'must be 0 to 10');
+  if ('ac' in c && !isInt(c.ac, 0, 40)) drop('ac', 'must be 0 to 40');
+  if ('hitDie' in c && !HIT_DICE.includes(c.hitDie)) drop('hitDie', 'must be 4, 6, 8, 10 or 12');
+  if ('hp' in c && !(c.hp && isInt(c.hp.max, 1, 9999) && (c.hp.cur === undefined || isInt(c.hp.cur, -9999, 9999)))) drop('hp', 'must be {max, cur}');
+  if ('alignment' in c && c.alignment !== '' && !ALIGNMENTS.includes(c.alignment)) drop('alignment', 'is not one of the nine');
+  if ('class' in c && typeof c.class !== 'string') drop('class', 'must be text');
+  else if (typeof c.class === 'string') c.class = c.class.slice(0, 40);
+  if ('design' in c && typeof c.design !== 'string') drop('design', 'must be a design id');
+  if ('proficient' in c) {
+    const p = c.proficient;
+    if (!p || typeof p !== 'object') drop('proficient', 'is not an object');
+    else {
+      const sk = {}, sh = sheetOf(c);
+      if (p.skills && typeof p.skills === 'object') for (const [k, v] of Object.entries(p.skills)) { if (k in sh.skills && (v === 0 || v === 1 || v === 2)) sk[k] = v; else dropped.push(`character ${label}: skill ${k} is not valid`); }
+      c.proficient = { skills: sk, saves: Array.isArray(p.saves) ? [...new Set(p.saves.filter(a => ABILITIES.includes(a)))] : [] };
+    }
+  }
+  if ('traits' in c) { if (Array.isArray(c.traits)) c.traits = [...new Set(c.traits.filter(t => typeof t === 'string' && t))].slice(0, LIMITS.traits); else drop('traits', 'must be a list'); }
+  if ('items' in c) {
+    if (!Array.isArray(c.items)) drop('items', 'must be a list');
+    else { const ids = new Set(), out = []; for (const it of c.items.slice(0, LIMITS.items)) { const ok = checkItem(it); if (!ok || ids.has(ok.id)) { dropped.push(`character ${label}: an item was not valid`); continue; } ids.add(ok.id); out.push(ok); } c.items = out; }
+  }
+  if ('log' in c) {
+    if (!Array.isArray(c.log)) drop('log', 'must be a list');
+    else c.log = c.log.filter(e => e && typeof e === 'object' && typeof e.type === 'string' && typeof e.text === 'string').slice(-LIMITS.log);
+  }
+  for (const k of ['backstory', 'notes']) if (k in c) { if (typeof c[k] === 'string') c[k] = clip(c[k], LIMITS.text); else drop(k, 'must be text'); }
+  return { character: c, dropped };
+}
+
+/** The bag-wide item library (previously used items): [{name,type,uses,notes}], deduped by name, capped. */
+export function normalizeItemLibrary(raw) {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set(), out = [];
+  for (const e of raw) { if (!e || typeof e.name !== 'string' || !e.name.trim()) continue; const k = e.name.trim().toLowerCase(); if (seen.has(k)) continue; seen.add(k);
+    out.push({ name: e.name.trim().slice(0, LIMITS.itemName), type: ITEM_TYPES.includes(e.type) ? e.type : 'generic', uses: cleanUses(e.uses), ...(typeof e.notes === 'string' && e.notes ? { notes: e.notes.slice(0, LIMITS.itemNotes) } : {}) }); if (out.length >= 300) break; }
+  return out;
+}
