@@ -161,6 +161,22 @@ for l in L[gi:gi+420]:
 TYPE=re.compile(r'^(Armor|Potion|Ring|Rod|Scroll|Staff|Wand|Weapon|Wondrous item)(?: \(([^)]*)\))?, (very rare|rarity varies|common|uncommon|rare|legendary|artifact)\b.*$')
 magic=[]
 mi=next(i for i,l in enumerate(L) if l=='Magic Items A - Z')
+# type lines sometimes wrap over two or three lines; join them when the joined form matches
+HEAD=re.compile(r'^(Armor|Potion|Ring|Rod|Scroll|Staff|Wand|Weapon|Wondrous item)\b')
+L2=L[:mi+1]; i=mi+1
+while i<len(L):
+    l=L[i]
+    if HEAD.match(l) and not TYPE.match(l) and len(l)<100:
+        for n in (1,2):
+            if i+n<len(L):
+                jn=' '.join([l]+L[i+1:i+1+n])
+                if TYPE.match(re.sub(r'\s*\(requires attunement[^)]*\)','',jn).strip()) or TYPE.match(jn):
+                    L2.append(jn); i+=n+1; break
+        else:
+            L2.append(l); i+=1
+        continue
+    L2.append(l); i+=1
+L=L2
 idx=[i for i in range(mi,len(L)) if TYPE.match(re.sub(r'\s*\(requires attunement[^)]*\)','',L[i]).strip()) or TYPE.match(L[i])]
 for k,i in enumerate(idx):
     j=i-1
