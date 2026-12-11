@@ -37,3 +37,22 @@ test('a stat name typed in the dock box says why it did not roll', async ({ app,
   const box = page.locator('#rollbox'); await box.fill('d20+str+prof'); await box.press('Enter');
   await expect(page.locator('#qerr')).toContainText('needs a character'); await expect(page.locator('#qerr')).toContainText("character's sets and sheet rows"); await expect(box).toHaveClass(/bad/);
 });
+
+test('an empty bag still suggests starter items; the sheet names species and class; score dropdowns are labelled; Delete takes two taps', async ({ app, page }) => {
+  await app.open({ seed: 3 });
+  const id = await app.run(pd => { pd.charOps.list().slice().forEach(c => pd.charOps.remove(c.id)); const id = pd.charOps.create('Pip'); pd.charOps.edit(id, { species: 'Halfling', class: 'Rogue' }); return id; });
+  await page.click('#bagbtn'); await page.click('#sheettabs button[data-tab="characters"]'); await page.click('#charlist .ch-card');
+  await expect(page.locator('#charlist .ch-chip.who')).toContainText('Halfling Rogue · level 1');
+  await page.click('.ch-subtab[data-sub="items"]'); await page.click('#chitemadd'); await page.fill('#chiname', 'heal');
+  await expect(page.locator('#chihits .ch-hit').first()).toContainText('Healing potion');
+  expect(id).toBeTruthy(); await page.click('.ch-bar .ch-back');
+  await page.click('#charlist .ch-card'); await page.getByRole('button', { name: 'Edit' }).click();
+  await page.click('#charlist .ch-acts .btn.danger'); await expect(page.locator('#charlist .ch-acts .btn.danger')).toContainText('Really delete');
+  expect(await app.run(pd => pd.charOps.list().some(c => c.id === pd.charOps.list()[0].id))).toBe(true);   // still there after one tap
+  await page.click('#charlist .ch-acts .btn.danger'); await expect(page.locator('#charlist .ch-empty')).toBeVisible();
+});
+
+test('the standard-array score dropdowns have accessible names', async ({ app, page }) => {
+  await openCreator(page, app); await page.click('.ch-chip[data-m="array"]');
+  await expect(page.locator('select[aria-label="Strength score"]')).toHaveCount(1); await expect(page.locator('select[aria-label="Charisma score"]')).toHaveCount(1);
+});

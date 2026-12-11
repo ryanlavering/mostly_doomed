@@ -382,8 +382,12 @@ body #qbar.storyq .dact button.rbtn{flex:1 1 44px;max-width:72px;min-width:44px;
 .ch-align{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:6px 0}.ch-al{border:1px solid var(--line,#555);background:transparent;color:inherit;border-radius:8px;padding:12px 4px;font:inherit;font-size:.85em;cursor:pointer;min-height:44px}.ch-al.on{background:rgba(255,255,255,.14);border-color:#9bc;font-weight:600}
 .ch-sheet textarea{width:100%;box-sizing:border-box;font:inherit;color:inherit;background:rgba(255,255,255,.05);border:1px solid var(--line,#555);border-radius:8px;padding:6px}
 .ch-gen{border:1px solid var(--line,#555);border-radius:10px;padding:6px 8px;margin:6px 0}.ch-genrow{display:grid;grid-template-columns:auto 52px 1fr;gap:6px;align-items:start;margin:4px 0}.ch-genrow b{opacity:.7;font-weight:600}
-.ch-evrow{display:flex;gap:6px;margin:8px 0}.ch-evrow input{flex:1}.ch-le{display:flex;gap:8px;align-items:baseline;border-bottom:1px solid rgba(255,255,255,.08);padding:4px 0;flex-wrap:wrap}.ch-le.undone{opacity:.5;text-decoration:line-through}.ch-lt{opacity:.6;min-width:78px}.ch-ltype{font-size:.7em;text-transform:uppercase;opacity:.7;min-width:44px}.btn.lundo{padding:1px 8px}
+.ch-evrow{display:flex;gap:6px;margin:8px 0}.ch-evrow input{flex:1;color:inherit;background:rgba(255,255,255,.05);border:1px solid var(--line,#555);border-radius:6px;padding:6px 8px}.ch-le{display:flex;gap:8px;align-items:baseline;border-bottom:1px solid rgba(255,255,255,.08);padding:4px 0;flex-wrap:wrap}.ch-le.undone{opacity:.5;text-decoration:line-through}.ch-lt{opacity:.6;min-width:78px}.ch-ltype{font-size:.7em;text-transform:uppercase;opacity:.7;min-width:44px}.btn.lundo{padding:1px 8px}
 
 .ch-rowdice{display:flex;gap:6px;align-items:center;flex:1}.ch-rowdice .ch-combo,.ch-rowdice input{flex:1;min-width:0}.btn.dice{padding:2px 8px}
 .ch-scorerow{display:flex;align-items:center;gap:8px;margin:4px 0}.ch-scorerow b{width:34px}.ch-rule{flex:1;font-size:.8em;opacity:.7}.ch-sval{min-width:30px;text-align:center;font-weight:700;font-size:1.2em}
 .ch-mv .btn{min-height:0;height:22px;width:34px;padding:0}
+/* playtest 4 findings: sticky Edit actions, tidy sheet scroll, who chip */
+.ch-form .ch-acts{position:sticky;bottom:0;background:var(--panel,#171a22);padding:8px 0;margin-top:10px;z-index:2}
+#charlist,.ch-sheet{overscroll-behavior:contain}
+.ch-chip.who{opacity:.95}

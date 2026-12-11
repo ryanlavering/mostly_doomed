@@ -114,7 +114,7 @@ const hue = id => { let h = 0; for (const ch of id) h = (h * 31 + ch.charCodeAt(
 export function mountCharacters({ root, getBag, save, el, slug, uniqueId, uniqueName, setTitle, rollRow = () => false, rollDie = () => false, rollNotation = () => false, rng = Math.random, confirmDelete = n => confirm(`Delete ${n}?`) }) {
   const ops = makeCharOps({ getBag, save, slug, uniqueId, uniqueName });
   const view = { mode: 'list', id: null };
-  const go = (mode, id = null) => { if (id !== view.id) { view.sub = 'sheet'; view.editItem = null; } if (mode !== 'create') view.cr = null; view.mode = mode; view.id = id; render(); };
+  const go = (mode, id = null) => { if (id !== view.id) { view.sub = 'sheet'; view.editItem = null; } if (mode !== 'create') view.cr = null; view.mode = mode; view.id = id; render(); for (let n = root; n; n = n.parentElement) if (n.scrollTop) n.scrollTop = 0; };   // PD-142.14.4.1.8: a new screen opens at its top
   const btn = (txt, cls, fn) => { const b = el('button', 'btn ' + (cls || ''), txt); b.type = 'button'; b.onclick = fn; return b; };
   const pill = (label, value, extra) => { const p = el('span', 'ch-q' + (extra ? ' ' + extra : '')); if (label) p.append(el('b', '', label)); p.append(document.createTextNode(value)); return p; };
 
@@ -179,7 +179,8 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     const stats = el('div', 'ch-stats');
     for (const a of ABILITIES) { const t = el('div', 'ch-stat'); t.dataset.ab = a; const v = c.stats && c.stats[a], bonus = v && typeof v === 'object' ? (v.bonus || 0) : 0;
       t.append(el('small', '', a), el('b', '', scoreOf(c, a)), el('u', '', bonus ? `${v.base}${signed(bonus)}` : ' '), el('i', '', signed(modOf(c, a)))); stats.append(t); }
-    const chips = el('div', 'ch-chips'); chips.append(el('span', 'ch-chip', `Prof ${signed(profOf(c))}`));
+    const chips = el('div', 'ch-chips'); { const who = [c.species, c.class].filter(Boolean).join(' '); if (who) chips.append(el('span', 'ch-chip who', `${who} · level ${levelOf(c)}`)); }   // PD-142.14.4.1.8: who this is
+    chips.append(el('span', 'ch-chip', `Prof ${signed(profOf(c))}`));
     if (c.alignment) { const a = el('span', 'ch-chip', ALIGNMENT_NAMES[c.alignment]); a.title = ALIGNMENT_LINES[c.alignment]; chips.append(a); }
     for (const id of c.traits || []) { const tr = TRAITS[id]; const t = el('span', 'ch-chip trait', tr ? tr.name : id); if (tr) t.title = tr.summary; chips.append(t); }
     wrap.append(stats, chips);
@@ -325,7 +326,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
         const q = btn('⚡', '', () => { const r = rollScore(rng, rl); setScore(a, { ...r, rule: rl.notation }); }); q.dataset.act = 'quick'; q.setAttribute('aria-label', 'Quick roll ' + a); q.title = 'Quick roll';
         const sw = btn('⇄', '', () => swap(i)); sw.disabled = i === AB.length - 1; sw.title = 'Swap with the next ability'; sw.setAttribute('aria-label', 'Swap with the next ability'); row.append(mat, q, sw);
       } else if (cr.method === 'array') {
-        const used = Object.entries(cr.scores).filter(([k]) => k !== a).map(([, v]) => v.total), sel = el('select'); sel.dataset.ab = a; sel.append(new Option('–', ''));
+        const used = Object.entries(cr.scores).filter(([k]) => k !== a).map(([, v]) => v.total), sel = el('select'); sel.dataset.ab = a; sel.setAttribute('aria-label', `${ABILITY_NAMES[a]} score`); sel.append(new Option('–', ''));   // PD-142.14.4.1.5: named for screen readers and drivers
         const left = [...STANDARD_ARRAY]; for (const u of used) { const k = left.indexOf(u); if (k >= 0) left.splice(k, 1); } for (const v of [...new Set([...left, val(a)].filter(x => x))].sort((x, y) => y - x)) sel.append(new Option(v, v)); sel.value = val(a) ?? '';
         sel.onchange = () => { if (sel.value) cr.scores[a] = { total: +sel.value }; else delete cr.scores[a]; again(); }; row.append(sel);
       } else if (cr.method === 'buy') {
@@ -346,7 +347,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     const err = el('div', 'ch-errs'); err.setAttribute('role', 'alert');
     const everything = btn('Fill it all in for me', '', () => { cr.name = randomName(rng); cr.species = randomOption(rng, 'species', sys); cr.cls = randomOption(rng, 'class', sys, lean); cr.background = randomOption(rng, 'background', sys); cr.method = 'roll'; cr.scores = {}; for (const a of AB) { const rl = rules(a), r = rollScore(rng, rl); cr.scores[a] = { ...r, rule: rl.notation }; } again(); }); everything.id = 'chcrall-in';
     const finish = btn('Create', 'pri', () => {
-      if (cr.method !== 'type' && AB.some(a => val(a) === null)) { err.textContent = 'Give all six scores a value, or choose "Type them later".'; return; }
+      if (cr.method !== 'type' && AB.some(a => val(a) === null)) { err.textContent = `Give ${AB.filter(a => val(a) === null).map(a => ABILITY_NAMES[a]).join(', ')} a value, or choose "Type them later".`; return; }
       const scores = Object.fromEntries(AB.map(a => [a, cr.method === 'type' ? 10 : val(a)])), q = quickCharacter(rng, { system: sys, leaning: cr.leaning, name: cr.name.trim() || undefined, scores, alignment: cr.auto, skills: cr.auto, species: cr.species.trim(), background: cr.background.trim(), class: cr.cls.trim() || undefined });
       const patch = { ...q.patch, name: q.patch.name }; if (!cr.cls.trim()) { patch.class = q.patch.class; }
       const r = ops.edit(c.id, patch); if (!r.ok) { err.textContent = r.errors.join('; '); return; }
@@ -389,7 +390,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
       cell.append(base[a], bonus[a]); grid.append(cell); }
     f.append(el('div', 'ch-lbl', 'Scores: base, then optional bonus'), grid);
     const skills = { ...((c.proficient && c.proficient.skills) || {}) }, saves = new Set((c.proficient && c.proficient.saves) || []), traits = new Set(c.traits || []);
-    const repaints = []; const chipRow = (title, items, on, tap, cls2) => { f.append(el('div', 'ch-lbl', title)); const row = el('div', 'ch-chips'); for (const it of items) { const ch = el('button', 'ch-chip'); ch.type = 'button'; ch.dataset.k = it.k; const paint = () => { const s = on(it.k); ch.className = 'ch-chip' + (s ? ' trait' : '') + (cls2 && cls2(it.k) ? ' locked' : ''); ch.textContent = it.label + (s >= 2 ? ' (' + ((sh.rankNames || [])[s] || 'expert') + ')' : ''); ch.setAttribute('aria-pressed', !!s); }; ch.onclick = () => { const refused = tap(it.k) === false; repaints.forEach(r => r()); if (!refused) refreshRules(); }; paint(); repaints.push(paint); row.append(ch); } f.append(row); };
+    const repaints = []; const chipRow = (title, items, on, tap, cls2) => { f.append(el('div', 'ch-lbl', title)); const row = el('div', 'ch-chips'); for (const it of items) { const ch = el('button', 'ch-chip'); ch.type = 'button'; ch.dataset.k = it.k; const paint = () => { const s = on(it.k); ch.className = 'ch-chip' + (s ? ' trait' : '') + (cls2 && cls2(it.k) ? ' locked' : ''); ch.textContent = (title === 'Traits' && s ? '✓ ' : '') + it.label + (s >= 2 ? ' (' + ((sh.rankNames || [])[s] || 'expert') + ')' : ''); ch.setAttribute('aria-pressed', !!s); }; ch.onclick = () => { const refused = tap(it.k) === false; repaints.forEach(r => r()); if (!refused) refreshRules(); }; paint(); repaints.push(paint); row.append(ch); } f.append(row); };
     const sh = SHEETS[c.system || '5e'];
     // Standard rules (owner 2026-12-11): for a standard class the saves come from the class and skills are limited (class picks plus background extras); the switch turns it all off for a free pick.
     const ruleRow = el('label', 'ch-field'); const ruleBox = el('input'); ruleBox.type = 'checkbox'; ruleBox.id = 'chrules'; ruleBox.checked = !c.freeform; ruleRow.append(el('span', '', 'Standard rules'), ruleBox);
@@ -419,7 +420,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
       if (!r.ok) { errs.replaceChildren(...r.errors.map(e => el('div', '', e))); return; }
       go('sheet', c.id);
     };
-    const del = btn('Delete', 'danger', () => { if (confirmDelete(c.name)) { ops.remove(c.id); go('list'); } });
+    let delArmed = false, delT; const del = btn('Delete', 'danger', () => { if (!delArmed) { delArmed = true; del.textContent = `Really delete ${c.name}?`; delT = setTimeout(() => { delArmed = false; del.textContent = 'Delete'; }, 5000); return; } clearTimeout(delT); ops.remove(c.id); go('list'); });   // PD-142.14.4.1.6: an in-page two-tap confirm (a native confirm is invisible to some drivers)
     const acts = el('div', 'ch-acts'); acts.append(del, btn('Cancel', '', () => go('sheet', c.id)), btn('Save', 'pri', save1));
     f.append(errs, acts);
     root.replaceChildren(bar('Edit ' + c.name, () => go('sheet', c.id)), f);
@@ -437,7 +438,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     const res = el('div', 'ch-result'); res.id = 'chlvres';
     const show = () => { const r = view.lvRoll; res.textContent = r === undefined ? 'No roll yet.' : r === null ? `Average: ${avg} ${signed(con)} = +${gainOf(avg)} HP (${c.hp.max} → ${c.hp.max + gainOf(avg)})` : `Rolled ${r}: ${r} ${signed(con)} = +${gainOf(r)} HP (${c.hp.max} → ${c.hp.max + gainOf(r)})`; apply.disabled = r === undefined; };
     const mat = btn('To the mat', 'pri', () => { rollDie(c.id, d, `Level ${next} hit die`, v => { view.lvRoll = v; go('levelup', c.id); }); });
-    mat.id = 'chlvmat'; mat.title = `Puts a d${d} on the mat; you roll it`;
+    mat.id = 'chlvmat'; mat.title = `Puts a d${d} on the mat; you roll it`; mat.textContent = `To the mat (you throw the d${d})`;
     const avgB = btn(`Take the average (${avg})`, '', () => { view.lvRoll = null; show(); }); avgB.id = 'chlvavg';
     const apply = btn('Apply level ' + next, 'pri', () => { const r = ops.levelUp(c.id, view.lvRoll === undefined ? NaN : view.lvRoll, isAsi && Object.values(picks).some(v => v) ? { ...picks } : null); if (r.ok) { view.lvRoll = undefined; view.asi = undefined; go('sheet', c.id); } else res.textContent = r.errors.join('; '); }); apply.id = 'chlvapply';
     const row = el('div', 'ch-acts'); if (!flatHp) row.append(mat, avgB); w.append(row, res);

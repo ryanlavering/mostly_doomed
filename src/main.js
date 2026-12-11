@@ -1468,7 +1468,7 @@ const initOps={
   clear(){ bag.init={rows:[],turn:0,round:1}; save(); } };
 /* characters: an Initiative roll from a sheet puts that character in the tracker (replacing their earlier row) */
 function initFromRoll(cid,key,total){ if(key!=='init'||!Number.isFinite(+total)) return; const c=chars.ops.find(cid), name=(c&&c.name)||'Character', I=initOps.get(), i=I.rows.findIndex(r=>r.name===name);
-  if(i>=0) I.rows.splice(i,1); initOps.add([{name,total:+total}]); toast(`${name} added to initiative (${+total})`); }
+  if(i>=0) I.rows.splice(i,1); initOps.add([{name,total:+total}]); toast(`${name} added to initiative (${+total}). It is in the Log tab of the table pane.`);   /* PD-142.14.4.1.11: say where the tracker is */ }
 /* after a sheet row has been rolled on the mat the sheet is closed: a chip brings the player back to that character's sheet */
 function backToSheet(cid){ const c=chars.ops.find(cid); if(!c) return; let b=$('backtosheet'); if(!b){ b=el('button','btn','' ); b.id='backtosheet'; b.type='button'; document.body.append(b); }
   b.textContent=`Back to ${c.name}`; b.hidden=false; b.onclick=()=>{ b.hidden=true; chars.go('sheet',cid); sheetTab='characters'; openSheet(); }; clearTimeout(backToSheet.t); backToSheet.t=setTimeout(()=>{ b.hidden=true; },20000); }

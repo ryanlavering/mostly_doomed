@@ -53,7 +53,7 @@ test('typing a name offers items used anywhere in the bag; picking one copies ty
   const id = await openItems(page, app);
   await page.evaluate(() => { const pd = window.__pd, o = pd.charOps.create('Other'); pd.charOps.addItem(o, { name: 'Rope of climbing', type: 'tool', uses: 5, notes: '50 ft' }); });
   await page.click('#chitemadd'); await page.fill('#chiname', 'ROPE');
-  await expect(page.locator('#chihits .ch-hit')).toHaveCount(1); await page.click('#chihits .ch-hit');
+  await expect(page.locator('#chihits .ch-hit')).toHaveCount(2); await expect(page.locator('#chihits .ch-hit').first()).toContainText('Rope of climbing'); await page.click('#chihits .ch-hit');   // the bag's own entry first, then the built-in starter Rope (50 ft)
   await expect(page.locator('#chiuses')).toHaveValue('5'); await expect(page.locator('#chinotes')).toHaveValue('50 ft'); await expect(page.locator('.ch-type.on')).toHaveAttribute('data-t', 'tool');
   await page.click('#chisave'); await expect(page.locator('.ch-item')).toContainText('Rope of climbing');
 });

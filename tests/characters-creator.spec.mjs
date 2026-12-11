@@ -69,7 +69,7 @@ utest('a quick roll fills one score by the leaning rule and swap exchanges neigh
   const dex = await page.locator('.ch-scorerow[data-ab="dex"] .ch-sval').textContent(), str = await page.locator('.ch-scorerow[data-ab="str"] .ch-sval').textContent();
   await page.locator('.ch-scorerow[data-ab="str"] [title="Swap with the next ability"]').click();
   await uexpect(page.locator('.ch-scorerow[data-ab="dex"] .ch-sval')).toHaveText(str); await uexpect(page.locator('.ch-scorerow[data-ab="str"] .ch-sval')).toHaveText(dex);
-  await page.click('#chcrfinish'); await uexpect(page.locator('#chcrscores')).toContainText('–'); await uexpect(page.locator('#charlist .ch-errs')).toContainText('all six');
+  await page.click('#chcrfinish'); await uexpect(page.locator('#chcrscores')).toContainText('–'); await uexpect(page.locator('#charlist .ch-errs')).toContainText('a value');
   uexpect((await chars(page)).length).toBe(1);
   await page.click('.ch-bar .ch-back'); uexpect((await chars(page)).length).toBe(0); uexpect(Number(dex)).toBeGreaterThan(2);
 });

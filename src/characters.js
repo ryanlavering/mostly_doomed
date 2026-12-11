@@ -259,6 +259,16 @@ export function libraryAdd(lib, item) {
   return [e, ...(lib || []).filter(x => x.name.trim().toLowerCase() !== k)].slice(0, 300);
 }
 /** Library entries whose name contains the text (case blind); at most `max`. An empty text matches nothing. */
-export function librarySearch(lib, text, max = 6) { const t = String(text || '').trim().toLowerCase(); return t ? (lib || []).filter(e => e.name.toLowerCase().includes(t)).slice(0, max) : []; }
+/** A small built-in starter list so item search works in a new bag (PD-142.14.4.1.10); the bag's own library entries come first. */
+export const STARTER_ITEMS = [
+  { name: 'Healing potion', type: 'potion', uses: 1, notes: 'Heals 2d4+2 HP.' }, { name: 'Antitoxin', type: 'potion', uses: 1, notes: 'Advantage on saves against poison for 1 hour.' },
+  { name: 'Torch', type: 'tool', uses: 1, notes: 'Burns for 1 hour.' }, { name: 'Rope (50 ft)', type: 'tool', uses: null, notes: '' }, { name: "Thieves' tools", type: 'tool', uses: null, notes: '' },
+  { name: 'Shortsword', type: 'melee', uses: null, notes: '1d6 piercing, finesse, light.' }, { name: 'Longsword', type: 'melee', uses: null, notes: '1d8 slashing, versatile (1d10).' },
+  { name: 'Dagger', type: 'melee', uses: null, notes: '1d4 piercing, finesse, light, thrown.' }, { name: 'Shortbow', type: 'ranged', uses: null, notes: '1d6 piercing, range 80/320.' },
+  { name: 'Arrows (20)', type: 'generic', uses: 20, notes: '' }, { name: 'Shield', type: 'shield', uses: null, notes: '+2 AC.' }, { name: 'Leather armor', type: 'armor', uses: null, notes: 'AC 11 + Dex.' },
+  { name: 'Chain mail', type: 'armor', uses: null, notes: 'AC 16.' }, { name: 'Spellbook', type: 'generic', uses: null, notes: '' }, { name: 'Scroll', type: 'scroll', uses: 1, notes: '' },
+  { name: 'Rations (1 day)', type: 'food', uses: 1, notes: '' }, { name: 'Wand', type: 'generic', uses: 3, notes: '' }, { name: 'Gold pieces', type: 'pouch', uses: null, notes: '' },
+];
+export function librarySearch(lib, text, max = 6) { const t = String(text || '').trim().toLowerCase(); if (!t) return []; const own = (lib || []).filter(e => e.name.toLowerCase().includes(t)), seen = new Set(own.map(e => e.name.toLowerCase())); return [...own, ...STARTER_ITEMS.filter(e => e.name.toLowerCase().includes(t) && !seen.has(e.name.toLowerCase()))].slice(0, max); }
 /** Use one charge of an item: {ok, item} or {error}. Durable items (uses null) are never used up. */
 export function useItem(item) { if (!item || item.uses === null || item.uses === undefined) return { error: 'this item is durable' }; if (item.uses <= 0) return { error: 'no uses left' }; return { ok: true, item: { ...item, uses: item.uses - 1 } }; }

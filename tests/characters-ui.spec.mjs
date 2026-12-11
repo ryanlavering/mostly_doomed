@@ -74,7 +74,7 @@ test('the edit form shows why a value is refused and keeps the character as it w
   expect(await app.run(pd => pd.charOps.list()[0].level)).toBe(2);
   page.once('dialog', d => d.accept().catch(() => {}));                                             // the confirm for Delete (the fixture would fail on a dialog, so answer it first)
   await page.evaluate(() => { window.confirm = () => true; });
-  await page.click('#charlist .ch-acts .btn.danger');
+  await page.click('#charlist .ch-acts .btn.danger'); await page.click('#charlist .ch-acts .btn.danger');   // two taps: Delete, then Really delete
   await expect(page.locator('#charlist .ch-empty')).toBeVisible();
   expect(await app.run(pd => pd.charOps.list().length)).toBe(0);
 });
