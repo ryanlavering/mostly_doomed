@@ -128,7 +128,7 @@ test('renaming initiative rows by clicking from one name to the next keeps every
   await app.nav.openLog();
   await app.run(pd => pd.renderLog());
   await page.click('#logpanel .liopen');
-  for (const [n, s] of [['A', '5'], ['B', '9'], ['C', '12']]) { await page.fill('.liadd input[placeholder="Name"]', n); await page.fill('.liadd input[type="number"]', s); await page.click('.liadd .linkbtn:has-text("Add")'); }
+  for (const [n, s] of [['A', '5'], ['B', '9'], ['C', '12']]) { await page.fill('.liadd input[placeholder="Name"]', n); await page.fill('.liadd input[aria-label="Initiative score"]', s); await page.click('.liadd .linkbtn:has-text("Add")'); }
   await page.click('.liadd .linkbtn:has-text("Done")');
   const names = page.locator('input[aria-label="Initiative name"]');
   await expect(names).toHaveCount(3);
@@ -150,7 +150,7 @@ test('raising max HP on a character at full health raises current HP too; a hurt
 test('an initiative score can be edited in place, the row re-sorts, and equal scores show a tie mark (round 7)', async ({ app, page }) => {
   await app.open(); await app.nav.toPlay(); await app.run(pd => pd.simRoll()); await app.nav.openLog(); await app.run(pd => pd.renderLog());
   await page.click('#logpanel .liopen');
-  for (const [n, s] of [['Thorn', '11'], ['Pip', '14'], ['Mira', '9']]) { await page.fill('.liadd input[placeholder="Name"]', n); await page.fill('.liadd input[type="number"]', s); await page.click('.liadd .linkbtn:has-text("Add")'); }
+  for (const [n, s] of [['Thorn', '11'], ['Pip', '14'], ['Mira', '9']]) { await page.fill('.liadd input[placeholder="Name"]', n); await page.fill('.liadd input[aria-label="Initiative score"]', s); await page.click('.liadd .linkbtn:has-text("Add")'); }
   await page.click('.liadd .linkbtn:has-text("Done")');
   const scores = page.locator('#logpanel .liscore');
   await scores.nth(1).fill('14'); await scores.nth(1).press('Enter');   // Thorn: 11 -> 14, ties with Pip

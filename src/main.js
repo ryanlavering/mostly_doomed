@@ -1464,35 +1464,82 @@ const initOps={
   get(){ return bag.init||(bag.init={rows:[],turn:0,round:1}); },
   setScore(row,v){ const I=this.get(), cur=I.rows[I.turn]; row.total=v; this.sorted(); I.turn=Math.max(0,cur?I.rows.indexOf(cur):0); save(); },
   sorted(){ const I=this.get(); I.rows.sort((a,b)=>b.total-a.total); return I; },   // stable: ties keep the order they were added
-  add(rows){ const I=this.get(); for(const r of rows) if(Number.isFinite(+r.total)) I.rows.push({name:String(r.name||'Roll').slice(0,30),total:+r.total,...(r.ts?{ts:r.ts}:{})}); this.sorted(); I.turn=Math.min(I.turn,Math.max(0,I.rows.length-1)); save(); },
+  add(rows){ const I=this.get(); for(const r of rows){ const c=cleanRow({...r,name:String(r.name||'Roll')}); if(c) I.rows.push(c); } this.sorted(); I.turn=Math.min(I.turn,Math.max(0,I.rows.length-1)); save(); },
   fromEntry(e){ const parts=String(e.total).split(' · ').map(Number), base=e.label||e.roller||e.set||'Roll';
     return parts.map((t,i)=>({name:parts.length>1?`${e.label||e.set||'Roll'} ${i+1}`:base,total:t,...(parts.length===1?{ts:e.ts}:{})})); },   // a single-roll row remembers its log entry (PD-142.14.1.8.1)
-  next(){ const I=this.get(); if(!I.rows.length) return; I.turn++; if(I.turn>=I.rows.length){ I.turn=0; I.round++; } save(); },
+  next(){ const I=this.get(); if(!I.rows.length) return; const t=nextTurn(I.rows,I.turn,I.round); I.turn=t.turn; I.round=t.round; save(); },   // skips the defeated
+  move(row,dir){ const I=this.get(), i=I.rows.indexOf(row), cur=I.rows[I.turn], j=moveTie(I.rows,i,dir); if(j<0) return false; I.turn=Math.max(0,I.rows.indexOf(cur)); save(); return true; },   // ties only: the order within a tie is the DM's call
+  patch(row,p){ Object.assign(row,p); for(const k of Object.keys(row)) if(row[k]===undefined) delete row[k]; save(); },
   remove(i){ const I=this.get(); I.rows.splice(i,1); if(I.turn>i||I.turn>=I.rows.length) I.turn=Math.max(0,Math.min(I.turn-(I.turn>i?1:0),I.rows.length-1)); save(); },
   clear(){ bag.init={rows:[],turn:0,round:1}; save(); } };
 /* characters: an Initiative roll from a sheet puts that character in the tracker (replacing their earlier row) */
 function initFromRoll(cid,key,total){ if(key!=='init'||!Number.isFinite(+total)) return; const c=chars.ops.find(cid), name=(c&&c.name)||'Character', I=initOps.get(), i=I.rows.findIndex(r=>r.name===name);
-  if(i>=0) I.rows.splice(i,1); initOps.add([{name,total:+total}]); toast(`${name} added to initiative (${+total}). It is in the Log tab of the table pane.`);   /* PD-142.14.4.1.11: say where the tracker is */ }
+  if(i>=0) I.rows.splice(i,1); initOps.add([{name,total:+total,kind:'pc',cid}]); toast(`${name} added to initiative (${+total}). It is in the Log tab of the table pane.`);   /* PD-142.14.4.1.11: say where the tracker is */ }
 /* after a sheet row has been rolled on the mat the sheet is closed: a chip brings the player back to that character's sheet */
 function backToSheet(cid){ const c=chars.ops.find(cid); if(!c) return; let b=$('backtosheet'); if(!b){ b=el('button','btn','' ); b.id='backtosheet'; b.type='button'; document.body.append(b); }
   b.textContent=`Back to ${c.name}`; b.hidden=false; b.onclick=()=>{ b.hidden=true; chars.go('sheet',cid); sheetTab='characters'; openSheet(); }; clearTimeout(backToSheet.t); backToSheet.t=setTimeout(()=>{ b.hidden=true; },20000); }
 let initFormOpen=false;
 /* PD-142.14.2.1.6: add a named entry by hand (scores from physical dice or another device) */
-function initAddForm(){ const f=el('div','liadd'), n=el('input'), sc=el('input'), ok=el('button','linkbtn','Add'); n.type='text'; n.maxLength=30; n.placeholder='Name'; n.setAttribute('aria-label','Initiative entry name');
-  sc.type='number'; sc.inputMode='numeric'; sc.placeholder='Score'; sc.setAttribute('aria-label','Initiative score'); ok.type='button';
-  const go=()=>{ if(sc.value===''||!Number.isFinite(+sc.value)){ sc.classList.add('bad'); sc.focus(); return; } initOps.add([{name:n.value.trim()||'Entry',total:+sc.value}]); initFormOpen=true; renderLog(); const nn=document.querySelector('#logpanel .liadd input'); if(nn) nn.focus(); };
-  for(const i of [n,sc]){ i.onkeydown=ev=>{ ev.stopPropagation(); if(ev.key==='Enter') go(); }; i.oninput=()=>sc.classList.remove('bad'); }
-  ok.onclick=go; const done=el('button','linkbtn','Done'); done.type='button'; done.onclick=()=>{ initFormOpen=false; renderLog(); }; f.append(n,sc,ok,done); return f; }
+let initOpenRow=null, lastRowHp=null;
+const initLeft=()=>{ const f=document.activeElement; return !(f&&f.closest&&f.closest('.lirw,.liadd')); };   // redraw only once focus has left the tracker (a redraw per edit threw away the next click)
+const redrawSoon=()=>setTimeout(()=>{ if(initLeft()) renderLog(); },0);
+/* a row linked to a character on this device (cid) shows that character's HP, AC and conditions and edits them there; any other row keeps its own */
+const rowChar=row=>row.cid?chars.ops.find(row.cid):null;
+const rowHpOf=row=>{ const c=rowChar(row); return c&&c.hp?{max:c.hp.max,cur:c.hp.cur??c.hp.max}:row.hp||null; };
+const rowAcOf=row=>{ const c=rowChar(row); return c&&typeof c.ac==='number'?c.ac:row.ac; };
+const rowCondsOf=row=>{ const c=rowChar(row); return c?cleanConds(c.conditions):row.conds||[]; };
+function rowDamage(row,kind,n){ const c=rowChar(row), hp=rowHpOf(row); if(!hp) return {error:'this row has no HP'};
+  if(c){ const r=chars.ops.hp(c.id,kind,n); if(r.ok) lastRowHp={row,from:hp.cur}; return r.ok?{ok:true}:{error:r.errors.join('; ')}; }
+  const r=rowHp(row,kind,n); if(r.error) return r; lastRowHp={row,from:r.from}; initOps.patch(row,{hp:r.row.hp,dead:r.row.dead}); return {ok:true}; }
+function rowUndo(row){ if(!lastRowHp||lastRowHp.row!==row) return; const c=rowChar(row), from=lastRowHp.from; lastRowHp=null; if(c) chars.ops.hp(c.id,'set',from); else { const r=rowHp(row,'set',from); if(r.ok) initOps.patch(row,{hp:r.row.hp,dead:r.row.dead}); } }
+function rowCond(row,name,on){ const c=rowChar(row); if(c) chars.ops.setCondition(c.id,name,on); else initOps.patch(row,{conds:toggleCond(row.conds,name,on)}); }
+function rowDetail(row,i,I){ const d=el('div','lidet'), hp=rowHpOf(row), ac=rowAcOf(row), c=rowChar(row);
+  const num=(ph,label,w)=>{ const x=el('input'); x.type='number'; x.inputMode='numeric'; x.placeholder=ph; x.setAttribute('aria-label',label); x.className='linum'; if(w) x.style.width=w; x.onkeydown=ev=>{ ev.stopPropagation(); }; return x; };
+  const hr=el('div','lidr');
+  if(hp){ const amt=num('amount','HP amount'); amt.onkeydown=ev=>{ ev.stopPropagation(); if(ev.key==='Enter'){ go('damage'); } };
+    const msg=el('div','ch-hint'); const go=kind=>{ const r=rowDamage(row,kind,amt.value===''?NaN:+amt.value); if(r.error){ msg.textContent=r.error; if(!msg.isConnected) d.append(msg); } else renderLog(); };
+    const b=(t,k,cls)=>{ const x=el('button','linkbtn '+(cls||''),t); x.type='button'; x.dataset.act=k; x.onclick=()=>go(k); return x; };
+    hr.append(el('span','',`HP ${hp.cur}/${hp.max}`),amt,b('Damage','damage','dmg'),b('Heal','heal'),b('Set','set'));
+    if(lastRowHp&&lastRowHp.row===row){ const u=el('button','linkbtn','Undo'); u.type='button'; u.dataset.act='undo'; u.onclick=()=>{ rowUndo(row); renderLog(); }; hr.append(u); } }
+  else { const mx=num('max HP','Max HP'); const set=el('button','linkbtn','Add HP'); set.type='button'; set.dataset.act='addhp'; set.onclick=()=>{ const m=Math.floor(+mx.value); if(m>=1&&m<=9999){ initOps.patch(row,{hp:{max:m,cur:m}}); renderLog(); } else mx.classList.add('bad'); }; hr.append(mx,set); }
+  d.append(hr);
+  const ar=el('div','lidr'); const acIn=num('AC','Armor class','56px'); acIn.value=ac===undefined?'':String(ac); acIn.onchange=()=>{ const v=acIn.value===''?undefined:Math.floor(+acIn.value); if(v!==undefined&&!(v>=0&&v<=40)){ acIn.value=ac===undefined?'':String(ac); return; } if(c) chars.ops.edit(c.id,{ac:v}); else initOps.patch(row,{ac:v}); redrawSoon(); };
+  ar.append(el('span','','AC'),acIn);
+  const dead=el('label','lidead'), db=el('input'); db.type='checkbox'; db.checked=!!row.dead; db.setAttribute('aria-label','Defeated'); db.onchange=()=>{ initOps.patch(row,{dead:db.checked||undefined}); renderLog(); }; dead.append(db,el('span','','Defeated')); ar.append(dead);
+  if(isTie(I.rows,i)){ for(const [t,dir,lab] of [['▲',-1,'Move up within the tie'],['▼',1,'Move down within the tie']]){ const m=el('button','linkbtn',t); m.type='button'; m.setAttribute('aria-label',lab); m.dataset.act=dir<0?'up':'down'; m.disabled=!(I.rows[i+dir]&&I.rows[i+dir].total===row.total); m.onclick=()=>{ initOps.move(row,dir); renderLog(); }; ar.append(m); } }
+  if(row.kind!=='pc'&&!row.cid){ const pr=el('button','linkbtn','Save as preset'); pr.type='button'; pr.dataset.act='preset'; pr.onclick=()=>{ bag.monsters=savePreset(bag.monsters,{name:row.name.replace(/\s+\d+$/,''),hp:hp&&hp.max,ac}); save(); toast('Preset saved: '+row.name.replace(/\s+\d+$/,'')); renderLog(); }; ar.append(pr); }
+  d.append(ar);
+  const cr=el('div','lidc'), on=rowCondsOf(row); for(const n of CONDITIONS){ const act=on.some(x=>x.toLowerCase()===n.toLowerCase()), ch=el('button','ch-chip'+(act?' trait':''),n); ch.type='button'; ch.dataset.cond=n; ch.setAttribute('aria-pressed',act); ch.onclick=()=>{ rowCond(row,n,!act); renderLog(); }; cr.append(ch); }
+  d.append(cr); return d; }
+function initAddForm(){ const f=el('div','liadd'), mk=(type,ph,label,cls)=>{ const x=el('input',cls||''); x.type=type; if(type==='number') x.inputMode='numeric'; x.placeholder=ph; x.setAttribute('aria-label',label); return x; };
+  const n=mk('text','Name','Initiative entry name'), sc=mk('number','Score','Initiative score'), cnt=mk('number','×','How many','linum'), hp=mk('number','HP','Hit points','linum'), ac=mk('number','AC','Armor class','linum'), md=mk('number','+init','Initiative modifier (rolls d20 + this when Score is empty)','linum'); n.maxLength=30;
+  const ok=el('button','linkbtn','Add'); ok.type='button'; ok.id='liaddgo';
+  const go=()=>{ let name=n.value.trim(), count=cnt.value; const m=/^(.*?)\s*[x×]\s*(\d+)$/i.exec(name); if(m&&count===''){ name=m[1]; count=m[2]; }   // "Goblin x3" works too
+    const hasScore=sc.value!==''&&Number.isFinite(+sc.value), hasMod=md.value!==''&&Number.isFinite(+md.value);
+    if(!hasScore&&!hasMod){ sc.classList.add('bad'); sc.focus(); return; }
+    const rows=groupRows({name:name||'Entry',count,score:hasScore?sc.value:undefined,mod:hasMod?+md.value:0,hp:hp.value===''?undefined:+hp.value,ac:ac.value===''?undefined:+ac.value},()=>rng());
+    initOps.add(rows); initFormOpen=true; renderLog(); const nn=document.querySelector('#logpanel .liadd input'); if(nn) nn.focus(); };
+  for(const i of [n,sc,cnt,hp,ac,md]){ i.onkeydown=ev=>{ ev.stopPropagation(); if(ev.key==='Enter') go(); }; i.oninput=()=>sc.classList.remove('bad'); }
+  ok.onclick=go; const done=el('button','linkbtn','Done'); done.type='button'; done.onclick=()=>{ initFormOpen=false; renderLog(); };
+  const pre=el('div','lipre'); for(const p of (bag.monsters||[])){ const b=el('button','ch-chip',p.name+(p.hp?` · ${p.hp}`:'')); b.type='button'; b.dataset.preset=p.name; b.title='Fill the form from this preset'; b.onclick=()=>{ n.value=p.name; hp.value=p.hp??''; ac.value=p.ac??''; md.value=p.mod??''; cnt.value=cnt.value||''; sc.value=''; sc.classList.remove('bad'); n.focus(); }; const x=el('button','linkbtn','✕'); x.type='button'; x.setAttribute('aria-label','Delete preset '+p.name); x.onclick=()=>{ bag.monsters=(bag.monsters||[]).filter(q=>q!==p); if(!bag.monsters.length) delete bag.monsters; save(); renderLog(); }; const w=el('span','liprew'); w.append(b,x); pre.append(w); }
+  const sv=el('button','linkbtn','Save preset'); sv.type='button'; sv.id='lipresave'; sv.title='Keep this name, HP, AC and modifier for next time'; sv.onclick=()=>{ if(!n.value.trim()) return; bag.monsters=savePreset(bag.monsters,{name:n.value.replace(/\s*[x×]\s*\d+$/i,''),hp:hp.value===''?undefined:+hp.value,ac:ac.value===''?undefined:+ac.value,mod:md.value===''?undefined:+md.value}); save(); initFormOpen=true; renderLog(); };
+  const r1=el('div','lia1'); r1.append(n,sc); const r2=el('div','lia2'); r2.append(cnt,hp,ac,md); const r3=el('div','lia3'); r3.append(ok,sv,done);
+  f.append(...(pre.children.length?[pre]:[]),r1,r2,r3); return f; }
 function renderInit(p){ let I=bag.init;
   if((!I||!I.rows.length)&&!initFormOpen){ const a=el('button','linkbtn liopen','+ Initiative: add a name and score'); a.type='button'; a.onclick=()=>{ initFormOpen=true; renderLog(); const nn=document.querySelector('#logpanel .liadd input'); if(nn) nn.focus(); }; p.append(a); return; }
-  I=initOps.get();
+  I=initOps.get(); if(initOpenRow&&!I.rows.includes(initOpenRow)) initOpenRow=null;
   const box=el('div','linit'), h=el('div','lih'); h.append(el('span','',`Initiative · round ${I.round}`));
   const nx=el('button','linkbtn','Next'); nx.type='button'; nx.onclick=()=>{ initOps.next(); renderLog(); }; const cl=el('button','linkbtn','Clear'); cl.type='button'; cl.onclick=()=>{ initOps.clear(); renderLog(); }; const r=el('span','lhr'); r.append(nx,cl); h.append(r); box.append(h);
-  I.rows.forEach((row,i)=>{ const d=el('div','lir'+(i===I.turn?' now':'')), n=el('input'); n.type='text'; n.maxLength=30; n.value=row.name; n.setAttribute('aria-label','Initiative name'); n.onkeydown=ev=>{ ev.stopPropagation(); if(ev.key==='Enter') n.blur(); }; n.onchange=()=>{ row.name=n.value.trim().slice(0,30)||row.name; const le=row.ts&&bag.log.find(x=>x.ts===row.ts); if(le) le.label=row.name; save(); setTimeout(()=>{ const f=document.activeElement; if(!(f&&f.closest&&f.closest('.lir'))) renderLog(); },0); };   /* round 6/7: a full re-render on every rename threw away the click into the next name (the middle rename was lost); redraw only once focus has left the rows */   // the new name becomes the roll's label in the log, and stays when the row is deleted (PD-142.14.1.8.1)
+  I.rows.forEach((row,i)=>{ const w=el('div','lirw'), d=el('div','lir'+(i===I.turn?' now':'')+(row.dead?' dead':'')), n=el('input'); n.type='text'; n.maxLength=30; n.value=row.name; n.setAttribute('aria-label','Initiative name'); n.onkeydown=ev=>{ ev.stopPropagation(); if(ev.key==='Enter') n.blur(); }; n.onchange=()=>{ row.name=n.value.trim().slice(0,30)||row.name; const le=row.ts&&bag.log.find(x=>x.ts===row.ts); if(le) le.label=row.name; save(); redrawSoon(); };   // the new name becomes the roll's label in the log, and stays when the row is deleted (PD-142.14.1.8.1); redraw only once focus has left the rows (round 6/7: a redraw per rename lost the next click)
     const x=el('button','linkbtn','✕'); x.type='button'; x.setAttribute('aria-label','Remove from initiative'); x.onclick=()=>{ initOps.remove(i); renderLog(); }; const sc=el('input','liscore'); sc.type='number'; sc.inputMode='numeric'; sc.value=String(row.total); sc.setAttribute('aria-label','Initiative score'); sc.onkeydown=ev=>{ ev.stopPropagation(); if(ev.key==='Enter') sc.blur(); };
-      sc.onchange=()=>{ if(sc.value===''||!Number.isFinite(+sc.value)){ sc.value=String(row.total); return; } initOps.setScore(row,+sc.value); setTimeout(()=>{ const f=document.activeElement; if(!(f&&f.closest&&f.closest('.lir'))) renderLog(); },0); };   // a typed score replaces a rolled one (round 7: the table agrees a number, the row follows)
-      const tie=(I.rows[i-1]&&I.rows[i-1].total===row.total)||(I.rows[i+1]&&I.rows[i+1].total===row.total);
-      d.append(sc,n,...(tie?[Object.assign(el('small','litie','tie'),{title:'Same score as a neighbour: the order here was set by hand or by entry order'})]:[]),x); box.append(d); });
+    sc.onchange=()=>{ if(sc.value===''||!Number.isFinite(+sc.value)){ sc.value=String(row.total); return; } initOps.setScore(row,+sc.value); redrawSoon(); };   // a typed score replaces a rolled one (round 7: the table agrees a number, the row follows)
+    const hp=rowHpOf(row), ac=rowAcOf(row), conds=rowCondsOf(row), chips=[];
+    if(isTie(I.rows,i)) chips.push(Object.assign(el('small','litie','tie'),{title:'Same score as a neighbour: open the row to set the order'}));
+    if(hp){ const c=el('small','lihp'+(hp.cur<=hp.max/4?' low':''),`${hp.cur}/${hp.max}`); c.title='Hit points'; chips.push(c); }
+    if(ac!==undefined){ const c=el('small','liac','AC '+ac); chips.push(c); }
+    for(const k of conds.slice(0,3)){ const c=el('small','licond',k); chips.push(c); } if(conds.length>3) chips.push(el('small','licond','+'+(conds.length-3)));
+    const open=el('button','linkbtn liopenrow',initOpenRow===row?'▴':'▾'); open.type='button'; open.setAttribute('aria-label','Details for '+row.name); open.setAttribute('aria-expanded',initOpenRow===row); open.onclick=()=>{ initOpenRow=initOpenRow===row?null:row; renderLog(); };
+    d.append(sc,n,...chips,open,x); w.append(d); if(initOpenRow===row) w.append(rowDetail(row,i,I)); box.append(w); });
   if(initFormOpen) box.append(initAddForm()); else { const a=el('button','linkbtn liopen','+ Add by hand'); a.type='button'; a.onclick=()=>{ initFormOpen=true; renderLog(); const nn=document.querySelector('#logpanel .liadd input'); if(nn) nn.focus(); }; box.append(a); }
   p.append(box); }
 function toast(msg){ const t=$('toast'); if(!t) return; t.textContent=msg; t.hidden=false; clearTimeout(toast.t); toast.t=setTimeout(()=>{ t.hidden=true; },2600); }

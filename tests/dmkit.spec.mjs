@@ -64,3 +64,54 @@ utest('a character can have conditions: chips on the sheet, a palette, a log lin
   const r = await page.evaluate(i => { const o = window.__pd.charOps; o.setCondition(i, 'Poisoned', true); return o.setCondition(i, 'Poisoned', true).conditions; }, id); uexpect(r).toEqual(['Poisoned']);   // setting it twice is not a second log line
   uexpect(await page.evaluate(i => window.__pd.charOps.find(i).log.filter(e => e.type === 'cond').length, id)).toBe(3);
 });
+
+async function openTracker(page, app) {
+  await app.open(); await app.nav.toPlay(); await app.run(pd => pd.simRoll()); await app.nav.openLog(); await app.run(pd => { pd.bag.init = { rows: [], turn: 0, round: 1 }; pd.renderLog(); });
+  await page.click('#logpanel .liopen');
+}
+const names = page => page.locator('#logpanel .lir input[aria-label="Initiative name"]').evaluateAll(a => a.map(x => x.value));
+utest('tracker: "Goblin x3" with HP and AC adds three numbered monster rows; damage to 0 defeats one and Next skips it', async ({ app, page }) => {
+  await openTracker(page, app);
+  await page.fill('.liadd input[aria-label="Initiative entry name"]', 'Goblin x3'); await page.fill('.liadd input[aria-label="Hit points"]', '7'); await page.fill('.liadd input[aria-label="Armor class"]', '15'); await page.fill('.liadd input[aria-label="Initiative score"]', '12');
+  await page.click('#liaddgo');
+  uexpect(await names(page)).toEqual(['Goblin 1', 'Goblin 2', 'Goblin 3']);
+  await uexpect(page.locator('#logpanel .lihp')).toHaveText(['7/7', '7/7', '7/7']); await uexpect(page.locator('#logpanel .liac').first()).toHaveText('AC 15');
+  await page.click('.liadd .linkbtn:has-text("Done")');
+  await page.locator('#logpanel .liopenrow').nth(1).click();
+  await page.fill('.lidet input[aria-label="HP amount"]', '9'); await page.click('.lidet [data-act="damage"]');
+  await uexpect(page.locator('#logpanel .lir.dead')).toHaveCount(1); await uexpect(page.locator('#logpanel .lihp').nth(1)).toHaveText('0/7');
+  await page.click('.lidet [data-act="undo"]'); await uexpect(page.locator('#logpanel .lir.dead')).toHaveCount(0);
+  await page.fill('.lidet input[aria-label="HP amount"]', '9'); await page.click('.lidet [data-act="damage"]');
+  const turn = () => app.run(pd => pd.bag.init.turn);
+  await page.locator('#logpanel .lih .linkbtn', { hasText: 'Next' }).click();   // 0 -> skips the defeated row 1 -> 2
+  uexpect(await turn()).toBe(2);
+});
+utest('tracker: conditions on a row show as chips; a linked player row mirrors the character (HP, AC, conditions both ways)', async ({ app, page }) => {
+  await openTracker(page, app);
+  const id = await page.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); const i = o.create('Mira'); o.edit(i, { class: 'Wizard', ac: 12, hp: { max: 16, cur: 16 } }); return i; });
+  await page.evaluate(i => { const pd = window.__pd; pd.bag.init = { rows: [{ name: 'Mira', total: 11, kind: 'pc', cid: i }], turn: 0, round: 1 }; pd.renderLog(); }, id);
+  await uexpect(page.locator('#logpanel .lihp')).toHaveText('16/16'); await uexpect(page.locator('#logpanel .liac')).toHaveText('AC 12');
+  await page.click('#logpanel .liopenrow'); await page.click('.lidet [data-cond="Frightened"]');
+  uexpect(await page.evaluate(i => window.__pd.charOps.find(i).conditions, id)).toEqual(['Frightened']);   // the row wrote to her sheet
+  await uexpect(page.locator('#logpanel .licond')).toHaveText('Frightened');
+  await page.fill('.lidet input[aria-label="HP amount"]', '7'); await page.click('.lidet [data-act="damage"]');
+  uexpect(await page.evaluate(i => window.__pd.charOps.find(i).hp.cur, id)).toBe(9);
+  await page.evaluate(i => window.__pd.charOps.setCondition(i, 'Poisoned', true), id); await page.evaluate(() => window.__pd.renderLog());
+  await uexpect(page.locator('#logpanel .licond')).toHaveText(['Frightened', 'Poisoned']);   // and her sheet wrote to the row
+});
+utest('tracker: a tie can be ordered by hand; presets save, fill the form and survive a reload; the bag file keeps them', async ({ app, page }) => {
+  await openTracker(page, app);
+  for (const [n, s] of [['Thorn', '14'], ['Pip', '14'], ['Mira', '9']]) { await page.fill('.liadd input[aria-label="Initiative entry name"]', n); await page.fill('.liadd input[aria-label="Initiative score"]', s); await page.click('#liaddgo'); }
+  uexpect(await names(page)).toEqual(['Thorn', 'Pip', 'Mira']); await uexpect(page.locator('#logpanel .litie')).toHaveCount(2);
+  await page.click('.liadd .linkbtn:has-text("Done")');
+  await page.locator('#logpanel .liopenrow').nth(0).click(); await page.click('.lidet [data-act="down"]');
+  uexpect(await names(page)).toEqual(['Pip', 'Thorn', 'Mira']);
+  await page.click('#logpanel .liopen');
+  await page.fill('.liadd input[aria-label="Initiative entry name"]', 'Goblin'); await page.fill('.liadd input[aria-label="Hit points"]', '7'); await page.fill('.liadd input[aria-label="Armor class"]', '15'); await page.fill('.liadd input[aria-label="Initiative modifier (rolls d20 + this when Score is empty)"]', '2');
+  await page.click('#lipresave');
+  uexpect(await app.run(pd => pd.bag.monsters)).toEqual([{ name: 'Goblin', hp: 7, ac: 15, mod: 2 }]);
+  await page.fill('.liadd input[aria-label="Initiative entry name"]', ''); await page.click('.liadd [data-preset="Goblin"]');
+  uexpect(await page.inputValue('.liadd input[aria-label="Initiative entry name"]')).toBe('Goblin'); uexpect(await page.inputValue('.liadd input[aria-label="Hit points"]')).toBe('7');
+  await page.fill('.liadd input[aria-label="How many"]', '2'); await page.click('#liaddgo');   // no score: rolls d20+2 for each
+  const rows = await app.run(pd => pd.bag.init.rows.filter(r => r.name.startsWith('Goblin')).map(r => r.total)); uexpect(rows).toHaveLength(2); for (const t of rows) { uexpect(t).toBeGreaterThanOrEqual(3); uexpect(t).toBeLessThanOrEqual(22); }
+});

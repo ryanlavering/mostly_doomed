@@ -92,7 +92,7 @@ test('initiative: add a named entry with a score by hand, sorted among rolled ro
   await app.nav.openLog();
   await app.run(pd => pd.renderLog());
   await page.locator('#logpanel .liopen').click();
-  const name = page.locator('#logpanel .liadd input').first(), score = page.locator('#logpanel .liadd input[type=number]');
+  const name = page.locator('#logpanel .liadd input').first(), score = page.locator('#logpanel .liadd input[aria-label="Initiative score"]');
   await name.fill('Mira'); await score.fill('17'); await score.press('Enter');
   await name.fill('Thorn'); await score.fill('21'); await page.locator('#logpanel .liadd button', { hasText: 'Add' }).click();
   await score.fill(''); await page.locator('#logpanel .liadd button', { hasText: 'Add' }).click();

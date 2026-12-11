@@ -403,3 +403,9 @@ body.throwing #qbar #rollbtn{font-size:0} body.throwing #qbar #rollbtn::after{co
 @media (max-width:520px){ .ch-item .ch-grow{flex:1 1 calc(100% - 50px);min-width:0} .ch-item .ch-grow+.ch-eq{margin-left:36px} }
 #logpanel .liscore{width:46px;flex:none;background:transparent;border:1px solid var(--line);border-radius:6px;color:var(--ink);font:inherit;font-weight:700;text-align:center;padding:2px 2px}#logpanel .litie{color:var(--accent,#d9a441);font-size:10px;letter-spacing:.06em;text-transform:uppercase;flex:none}
 .ch-conds{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 6px}
+/* DM kit tracker rows */
+#logpanel .lirw{border-radius:6px}#logpanel .lir.dead{opacity:.45}#logpanel .lir.dead input[aria-label="Initiative name"]{text-decoration:line-through}
+#logpanel .lihp,#logpanel .liac,#logpanel .licond{flex:none;font-size:11px;border:1px solid var(--line);border-radius:999px;padding:1px 7px;color:var(--dim)}#logpanel .lihp.low{color:#e07a6a;border-color:#e07a6a}#logpanel .licond{color:#d9a441;border-color:#8a6a2a}
+#logpanel .lidet{margin:2px 4px 8px 4px;padding:8px;border:1px solid var(--line);border-radius:8px;display:flex;flex-direction:column;gap:6px}#logpanel .lidr{display:flex;flex-wrap:wrap;align-items:center;gap:6px}#logpanel .lidc{display:flex;flex-wrap:wrap;gap:5px}
+#logpanel .linum{width:64px;background:transparent;border:1px solid var(--line);border-radius:6px;color:var(--ink);font:inherit;text-align:center;padding:3px 4px}#logpanel .lidead{display:flex;align-items:center;gap:4px;font-size:12px}
+#logpanel .liadd{display:flex;flex-direction:column;gap:6px;margin-top:6px}#logpanel .lia1,#logpanel .lia2,#logpanel .lia3,#logpanel .lipre{display:flex;flex-wrap:wrap;gap:6px;align-items:center}#logpanel .lia1 input{flex:1 1 100px;min-width:0}#logpanel .liprew{display:inline-flex;align-items:center;gap:2px}
