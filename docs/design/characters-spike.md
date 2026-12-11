@@ -168,3 +168,7 @@ Recorded as the work goes; each says the escape hatch where there is one.
 
 ### Stage 7 status (2026-12-11): done
 `src/backstory.js` (pure `genBackstory`, `renderBackstory`), `src/backstory-data.js`, Notes and Log panels, `charOps.undo/note`, HP events carry `from`. Specs: `characters-backstory` (3, node), `characters-notes-log` (3). Tingle CH-9.
+- **Stage 8, creator.** The creator makes the character first (an empty "New character") so mat rolls can log against it; Cancel deletes it (a reload mid-creation leaves it in the list: delete it). "All six in a row on the mat" is not built: each ability goes to the mat on its own, or "Roll all six" is a lightning roll (escape hatch: `matRoll` takes any notation, so a chained six-roll is a loop in `createScreen`). Bias rule is as proposed: favoured 5d6 keep 3, neutral 4d6 keep 3, against 3d6 straight. Leanings are plain data in `src/creator.js`. Point buy and the standard array are the 5e numbers and sit in `creator.js`, not on the `SHEETS` entry yet (move them there when a second real system needs different ones). No backstory generation inside Create (it stays a button on Notes).
+
+### Stage 8 status (2026-12-11): done
+`src/creator.js` (pure: array, point buy, leanings, `diceRule`, `rollScore`, `quickScores`, `pickAlignment`, `randomName`, `randomOption`, `pickSkills`, `arrayByLeaning`, `quickCharacter`), `createScreen` in charui.js, `matRoll` in main.js (any notation on the mat with an `onResult`), dice buttons in Edit and Notes. Spec: `characters-creator` (5 node, 5 browser). Tingle CH-10.

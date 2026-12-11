@@ -3,6 +3,7 @@
 import { ABILITIES, ABILITY_NAMES, HIT_DICE, LIMITS, SHEETS, ALIGNMENT_NAMES, ALIGNMENT_LINES, ALIGNMENTS, normalizeCharacter, newCharacter, scoreOf, modOf, profOf, levelOf, levelUpReady, passivePerception, initiativeBonus,
   skillLevel, saveProficient, sheetRolls, signed, hpGuide, changeHp, levelUp, applyAsi, libraryAdd, librarySearch, useItem, xpForNext, classRules, proficiencyReport } from './characters.js';
 import { TRAITS } from './traits.js';
+import { LEANINGS, STANDARD_ARRAY, POINT_BUY, pointBuyCost, diceRule, rollScore, arrayByLeaning, randomName, randomOption, pickAlignment, quickCharacter } from './creator.js';
 import { genBackstory, renderBackstory } from './backstory.js';
 import { itemIcon, ITEM_ICONS, ITEM_LABELS } from './itemicons.js';
 
@@ -110,10 +111,10 @@ const initials = c => (c.class ? c.class[0] : c.name[0] || '?').toUpperCase();
 const hue = id => { let h = 0; for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) % 360; return h; };
 
 /** Mount the tab into `root`. Returns {render, ops, view}. */
-export function mountCharacters({ root, getBag, save, el, slug, uniqueId, uniqueName, setTitle, rollRow = () => false, rollDie = () => false, rng = Math.random, confirmDelete = n => confirm(`Delete ${n}?`) }) {
+export function mountCharacters({ root, getBag, save, el, slug, uniqueId, uniqueName, setTitle, rollRow = () => false, rollDie = () => false, rollNotation = () => false, rng = Math.random, confirmDelete = n => confirm(`Delete ${n}?`) }) {
   const ops = makeCharOps({ getBag, save, slug, uniqueId, uniqueName });
   const view = { mode: 'list', id: null };
-  const go = (mode, id = null) => { if (id !== view.id) { view.sub = 'sheet'; view.editItem = null; } view.mode = mode; view.id = id; render(); };
+  const go = (mode, id = null) => { if (id !== view.id) { view.sub = 'sheet'; view.editItem = null; } if (mode !== 'create') view.cr = null; view.mode = mode; view.id = id; render(); };
   const btn = (txt, cls, fn) => { const b = el('button', 'btn ' + (cls || ''), txt); b.type = 'button'; b.onclick = fn; return b; };
   const pill = (label, value, extra) => { const p = el('span', 'ch-q' + (extra ? ' ' + extra : '')); if (label) p.append(el('b', '', label)); p.append(document.createTextNode(value)); return p; };
 
@@ -130,7 +131,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
   function list() {
     const cs = ops.list(); setTitle(`${cs.length} character${cs.length === 1 ? '' : 's'}`);
     const top = el('div', 'ch-top'), sysKeys = Object.keys(SHEETS), sysSel = el('select'); sysSel.id = 'chsystem'; sysSel.setAttribute('aria-label', 'Rules system'); for (const k of sysKeys) sysSel.append(new Option(SHEETS[k].name, k));
-    top.append(btn('+ Add character', 'pri', () => { const id = ops.create('New character', sysSel.value || '5e'); go('edit', id); })); if (sysKeys.length > 1) top.append(sysSel);
+    top.append(btn('+ Add character', 'pri', () => { const id = ops.create('New character', sysSel.value || '5e'); go('create', id); })); if (sysKeys.length > 1) top.append(sysSel);
     const cards = cs.map(c => {
       const card = el('div', 'ch-card'); card.dataset.id = c.id; card.tabIndex = 0; card.setAttribute('role', 'button');
       const d = el('div', 'ch-die', initials(c)); d.style.background = `radial-gradient(circle at 35% 30%, hsl(${hue(c.id)} 70% 75%), hsl(${hue(c.id)} 55% 40%) 70%)`;
@@ -200,7 +201,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     const grid = el('div', 'ch-align'), line = el('div', 'ch-hint'); grid.id = 'chalign'; line.id = 'chalignline';
     const paint = () => { line.textContent = c.alignment ? `${ALIGNMENT_NAMES[c.alignment]}: ${ALIGNMENT_LINES[c.alignment]}` : 'Tap a square. Tap it again to clear.'; for (const b of grid.children) { const on = b.dataset.a === c.alignment; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); } };
     for (const a of ALIGNMENTS) { const b = el('button', 'ch-al', ALIGNMENT_NAMES[a]); b.type = 'button'; b.dataset.a = a; b.title = ALIGNMENT_LINES[a]; b.onclick = () => { const next = c.alignment === a ? undefined : a; const r = sv({ alignment: next ?? '' }); if (r.ok) { c.alignment = next || ''; paint(); } }; grid.append(b); }
-    wrap.append(grid, line); paint();
+    const rnd = btn('🎲 Random', '', () => { const a = pickAlignment(rng, null); const r = sv({ alignment: a }); if (r.ok) { c.alignment = a; paint(); } }); rnd.id = 'chalignrnd'; wrap.append(grid, line, rnd); paint();
     wrap.append(el('div', 'ch-lbl', 'Backstory'));
     const bs = el('textarea'); bs.id = 'chbackstory'; bs.rows = 6; bs.maxLength = LIMITS.text; bs.value = c.backstory || ''; bs.placeholder = 'Where they came from'; bs.onkeydown = e => e.stopPropagation(); bs.onchange = () => sv({ backstory: bs.value });
     const gen = el('div', 'ch-gen'); gen.id = 'chgen'; gen.hidden = !view.gen; const locks = view.locks || (view.locks = {});
@@ -284,6 +285,74 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     f.append(lab('Name', name), hits, el('div', 'ch-lbl', 'Type'), typeRow, lab('Uses left', uses), durLab, lab('Notes', notes), err, acts); return f;
   }
 
+  const combo = (input, options, label) => { const cw = el('div', 'ch-combo'), pop = el('div', 'ch-pop'), arrow = el('button', 'ch-arrow', '\u25BE'); arrow.type = 'button'; arrow.setAttribute('aria-label', label); pop.hidden = true;
+      input.parentNode.insertBefore(cw, input); cw.append(input, arrow, pop); input.placeholder = 'Pick or type'; input.autocomplete = 'off';
+      for (const k of options) { const o = el('button', 'ch-opt', k); o.type = 'button'; o.onclick = () => { input.value = k; pop.hidden = true; input.dispatchEvent(new Event('change')); }; pop.append(o); }
+      arrow.onclick = () => { pop.hidden = !pop.hidden; }; input.addEventListener('focus', () => { pop.hidden = true; }); };
+  /* ---- stage 8: the creator ---- */
+  function createScreen(c) {
+    setTitle('New character');
+    const sys = c.system || '5e', sh = SHEETS[sys] || SHEETS['5e'], AB = sh.abilities;
+    const cr = view.cr || (view.cr = { name: '', species: '', cls: '', background: '', leaning: 'balanced', method: 'roll', scores: {}, auto: true });
+    const lean = LEANINGS[cr.leaning] || LEANINGS.balanced, again = () => go('create', c.id);
+    const w = el('div', 'ch-sheet ch-create');
+    const cancel = () => { ops.remove(c.id); go('list'); };
+    const text = (key, max, ph) => { const i = el('input'); i.type = 'text'; i.maxLength = max; i.value = cr[key]; i.placeholder = ph || ''; i.oninput = () => { cr[key] = i.value; }; i.onkeydown = e => e.stopPropagation(); return i; };
+    const line = (label, input, dice, id) => { const l = el('label', 'ch-field'), g = el('div', 'ch-rowdice'); if (id) input.id = id; g.append(input); l.append(el('span', '', label), g); w.append(l); return { g, input, dice: () => { const d = btn('🎲', '', dice); d.className = 'btn dice'; d.setAttribute('aria-label', 'Random ' + label); if (id) d.id = id + '-dice'; g.append(d); } }; };
+    const nameL = line('Name', text('name', LIMITS.name, 'Name'), () => { cr.name = randomName(rng); again(); }, 'chcrname'); nameL.dice();
+    const spL = line('Species', text('species', 40), () => { cr.species = randomOption(rng, 'species', sys); again(); }, 'chcrspecies'); combo(spL.input, sh.species || [], 'Standard species'); spL.dice();
+    const clL = line('Class', text('cls', 40), () => { cr.cls = randomOption(rng, 'class', sys, lean); again(); }, 'chcrclass'); combo(clL.input, Object.keys(sh.classes || {}), 'Standard classes'); clL.dice();
+    const bgL = line('Background', text('background', 40), () => { cr.background = randomOption(rng, 'background', sys); again(); }, 'chcrbg'); combo(bgL.input, sh.backgrounds || [], 'Standard backgrounds'); bgL.dice();
+    const ls = el('select'); ls.id = 'chcrlean'; for (const [k, v] of Object.entries(LEANINGS)) ls.append(new Option(v.label, k)); ls.value = cr.leaning; ls.onchange = () => { cr.leaning = ls.value; again(); };
+    const lL = el('label', 'ch-field'); lL.append(el('span', '', 'Leaning'), ls); w.append(lL);
+    const abbr = a => (ABILITY_NAMES[a] || a).slice(0, 3).toUpperCase(), rules = a => diceRule(lean, a);
+    w.append(el('div', 'ch-hint', cr.leaning === 'balanced' ? 'No leaning: every score is 4d6, keep the best 3.' : `${lean.label}: ` + AB.map(a => `${abbr(a)} ${rules(a).notation}`).join(', ') + '. The rule is shown on each roll.'));
+    // how to make the scores
+    const METHODS = [['roll', 'Roll'], ['array', 'Standard array'], ['buy', 'Point buy'], ['type', 'Type them later']], mrow = el('div', 'ch-chips'); mrow.id = 'chcrmethods';
+    for (const [k, t] of METHODS) { const b = el('button', 'ch-chip' + (cr.method === k ? ' trait' : ''), t); b.type = 'button'; b.dataset.m = k; b.setAttribute('aria-pressed', cr.method === k); b.onclick = () => { if (cr.method !== k) { cr.method = k; cr.scores = k === 'buy' ? Object.fromEntries(AB.map(a => [a, { total: 8 }])) : {}; } again(); }; mrow.append(b); }
+    w.append(el('div', 'ch-lbl', 'Starting scores'), mrow);
+    const val = a => cr.scores[a] ? cr.scores[a].total : null, panel = el('div', 'ch-scores'); panel.id = 'chcrscores';
+    const setScore = (a, r) => { cr.scores[a] = r; again(); };
+    const swap = (i) => { const a = AB[i], b = AB[i + 1], t = cr.scores[a]; if (cr.scores[b]) cr.scores[a] = cr.scores[b]; else delete cr.scores[a]; if (t) cr.scores[b] = t; else delete cr.scores[b]; again(); };
+    AB.forEach((a, i) => {
+      const row = el('div', 'ch-scorerow'); row.dataset.ab = a; row.append(el('b', '', abbr(a)));
+      if (cr.method === 'roll') {
+        const rl = rules(a); row.append(el('span', 'ch-rule', rl.text), el('span', 'ch-sval', val(a) ?? '–'));
+        if (cr.scores[a] && cr.scores[a].dice) row.title = cr.scores[a].dice.join(' ');
+        const mat = btn('To the mat', '', () => rollNotation(c.id, rl.notation, `${ABILITY_NAMES[a]} score`, v => { cr.scores[a] = { total: v, rule: rl.notation }; go('create', c.id); })); mat.dataset.act = 'mat';
+        const q = btn('⚡', '', () => { const r = rollScore(rng, rl); setScore(a, { ...r, rule: rl.notation }); }); q.dataset.act = 'quick'; q.setAttribute('aria-label', 'Quick roll ' + a); q.title = 'Quick roll';
+        const sw = btn('⇄', '', () => swap(i)); sw.disabled = i === AB.length - 1; sw.title = 'Swap with the next ability'; sw.setAttribute('aria-label', 'Swap with the next ability'); row.append(mat, q, sw);
+      } else if (cr.method === 'array') {
+        const used = Object.entries(cr.scores).filter(([k]) => k !== a).map(([, v]) => v.total), sel = el('select'); sel.dataset.ab = a; sel.append(new Option('–', ''));
+        const left = [...STANDARD_ARRAY]; for (const u of used) { const k = left.indexOf(u); if (k >= 0) left.splice(k, 1); } for (const v of [...new Set([...left, val(a)].filter(x => x))].sort((x, y) => y - x)) sel.append(new Option(v, v)); sel.value = val(a) ?? '';
+        sel.onchange = () => { if (sel.value) cr.scores[a] = { total: +sel.value }; else delete cr.scores[a]; again(); }; row.append(sel);
+      } else if (cr.method === 'buy') {
+        const cur = val(a) || 8, total = pointBuyCost(Object.fromEntries(AB.map(x => [x, val(x) || 8]))), left = POINT_BUY.budget - total;
+        const dn = btn('−', '', () => { cr.scores[a] = { total: cur - 1 }; again(); }), up = btn('+', '', () => { cr.scores[a] = { total: cur + 1 }; again(); }); dn.disabled = cur <= POINT_BUY.min; up.disabled = cur >= POINT_BUY.max || (POINT_BUY.cost[cur + 1] - POINT_BUY.cost[cur]) > left; dn.dataset.act = 'minus'; up.dataset.act = 'plus';
+        row.append(el('span', 'ch-sval', cur), dn, up);
+      } else row.append(el('span', 'ch-hint', 'Left at 10: set them in Edit.'));
+      panel.append(row);
+    });
+    if (cr.method === 'buy') { const t = pointBuyCost(Object.fromEntries(AB.map(x => [x, val(x) || 8]))); panel.append(el('div', 'ch-hint', `${POINT_BUY.budget - t} of ${POINT_BUY.budget} points left`)); }
+    w.append(panel);
+    const tools = el('div', 'ch-acts');
+    if (cr.method === 'roll') { const all = btn('Roll all six ⚡', '', () => { cr.scores = {}; for (const a of AB) { const rl = rules(a), r = rollScore(rng, rl); cr.scores[a] = { ...r, rule: rl.notation }; } again(); }); all.id = 'chcrall'; tools.append(all); }
+    if (cr.method === 'array') { const by = btn('Fill by leaning', '', () => { const m = arrayByLeaning(lean, AB); cr.scores = Object.fromEntries(AB.map(a => [a, { total: m[a] }])); again(); }); by.id = 'chcrarray'; tools.append(by); }
+    w.append(tools);
+    const auto = el('label', 'ch-field'), ab = el('input'); ab.type = 'checkbox'; ab.id = 'chcrauto'; ab.checked = cr.auto; ab.onchange = () => { cr.auto = ab.checked; }; auto.append(el('span', '', 'Pick alignment and skills for me'), ab); w.append(auto);
+    const err = el('div', 'ch-errs'); err.setAttribute('role', 'alert');
+    const everything = btn('Fill it all in for me', '', () => { cr.name = randomName(rng); cr.species = randomOption(rng, 'species', sys); cr.cls = randomOption(rng, 'class', sys, lean); cr.background = randomOption(rng, 'background', sys); cr.method = 'roll'; cr.scores = {}; for (const a of AB) { const rl = rules(a), r = rollScore(rng, rl); cr.scores[a] = { ...r, rule: rl.notation }; } again(); }); everything.id = 'chcrall-in';
+    const finish = btn('Create', 'pri', () => {
+      if (cr.method !== 'type' && AB.some(a => val(a) === null)) { err.textContent = 'Give all six scores a value, or choose "Type them later".'; return; }
+      const scores = Object.fromEntries(AB.map(a => [a, cr.method === 'type' ? 10 : val(a)])), q = quickCharacter(rng, { system: sys, leaning: cr.leaning, name: cr.name.trim() || undefined, scores, alignment: cr.auto, skills: cr.auto, species: cr.species.trim(), background: cr.background.trim(), class: cr.cls.trim() || undefined });
+      const patch = { ...q.patch, name: q.patch.name }; if (!cr.cls.trim()) { patch.class = q.patch.class; }
+      const r = ops.edit(c.id, patch); if (!r.ok) { err.textContent = r.errors.join('; '); return; }
+      ops.note(c.id, `Created: ${[patch.species, patch.class].filter(Boolean).join(' ')} (${lean.label}). ` + AB.map(a => `${abbr(a)} ${scores[a]}${cr.scores[a] && cr.scores[a].rule ? ' (' + cr.scores[a].rule + ')' : ''}`).join(', ')); go('sheet', c.id);
+    }); finish.id = 'chcrfinish';
+    const acts = el('div', 'ch-acts'); acts.append(btn('Cancel', '', cancel), everything, btn('Fill in by hand', '', () => go('edit', c.id)), finish); acts.querySelectorAll('.btn')[2].id = 'chcrhand';
+    w.append(err, acts); root.replaceChildren(bar('New character', cancel), w);
+  }
+
   function edit(c) {
     setTitle('Edit ' + c.name);
     const f = el('div', 'ch-form'), errs = el('div', 'ch-errs'); errs.setAttribute('role', 'alert');
@@ -296,14 +365,12 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     const cls = field('Class', text(c.class, 40)); cls.id = 'chclass';
     // a styled list in the page's own look (a native datalist popup cannot be styled): the arrow opens it, a pick fills the field, typing still works
     // a styled list in the page's own look (a native datalist popup cannot be styled): the arrow opens it, a pick fills the field, typing still works
-    const combo = (input, options, label) => { const cw = el('div', 'ch-combo'), pop = el('div', 'ch-pop'), arrow = el('button', 'ch-arrow', '\u25BE'); arrow.type = 'button'; arrow.setAttribute('aria-label', label); pop.hidden = true;
-      input.parentNode.insertBefore(cw, input); cw.append(input, arrow, pop); input.placeholder = 'Pick or type'; input.autocomplete = 'off';
-      for (const k of options) { const o = el('button', 'ch-opt', k); o.type = 'button'; o.onclick = () => { input.value = k; pop.hidden = true; input.dispatchEvent(new Event('change')); }; pop.append(o); }
-      arrow.onclick = () => { pop.hidden = !pop.hidden; }; input.addEventListener('focus', () => { pop.hidden = true; }); };
     // "Species" is the 2024 Player's Handbook's word for what earlier editions called race; write-in is always allowed
     const species = field('Species', text(c.species, 40)); species.id = 'chspecies'; combo(species, sys.species || [], 'Standard species');
     const background = field('Background', text(c.background, 40)); background.id = 'chbackground'; combo(background, sys.backgrounds || [], 'Standard backgrounds');
     combo(cls, Object.keys(CLASS_DIE), 'Standard classes');
+    for (const [inp, id, make] of [[name, 'chname', () => randomName(rng)], [species, 'chspecies', () => randomOption(rng, 'species', c.system || '5e')], [cls, 'chclass', () => randomOption(rng, 'class', c.system || '5e')], [background, 'chbackground', () => randomOption(rng, 'background', c.system || '5e')]]) {
+      const d = btn('🎲', '', () => { inp.value = make(); inp.dispatchEvent(new Event('input')); inp.dispatchEvent(new Event('change')); }); d.className = 'btn dice'; d.id = id + '-dice'; d.setAttribute('aria-label', 'Random ' + id.slice(2)); inp.closest('label').append(d); }
     const lvl = field('Level', num(levelOf(c), 1, 20)); lvl.id = 'chlevel';
     const xpF = field('XP', num(c.xp || 0, 0, 9999999)); xpF.id = 'chxp';
     const ac = field('Armor class', num(c.ac, 0, 40)); ac.id = 'chac';
@@ -388,7 +455,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
   function render() {
     const c = view.id && ops.find(view.id);
     if (view.mode !== 'list' && !c) { view.mode = 'list'; view.id = null; }
-    if (view.mode === 'list') list(); else if (view.mode === 'edit') edit(c); else if (view.mode === 'levelup') levelupScreen(c); else sheet(c);
+    if (view.mode === 'list') list(); else if (view.mode === 'edit') edit(c); else if (view.mode === 'create') createScreen(c); else if (view.mode === 'levelup') levelupScreen(c); else sheet(c);
   }
   return { render, ops, view, go };
 }

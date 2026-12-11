@@ -32,7 +32,7 @@ test('the Characters tab: add, edit, see the sheet and the card, and it all surv
   await page.click('#bagbtn');
   await page.click('#sheettabs button[data-tab="characters"]');
   await expect(page.locator('#charlist .ch-empty')).toBeVisible();
-  await page.click('#charlist .ch-top .btn.pri');                       // + Add character opens the edit form on a new character
+  await page.click('#charlist .ch-top .btn.pri'); await page.click('#chcrhand');   // + Add character opens the creator; "Fill in by hand" is the edit form on the new character
   await page.fill('#chname', 'Vex'); await page.fill('#chclass', 'Rogue'); await page.fill('#chlevel', '3'); await page.fill('#chac', '15'); await page.fill('#chhp', '24');
   await page.selectOption('#chhd', '8');
   await page.fill('#chb-dex', '14'); await page.fill('#chx-dex', '3'); await page.fill('#chb-wis', '14'); await page.fill('#chb-str', '8');
