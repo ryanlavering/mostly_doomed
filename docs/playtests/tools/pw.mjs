@@ -13,8 +13,8 @@ const up = () => fetch(`http://127.0.0.1:${port}/json/version`).then(r => r.ok, 
 async function launch(url, vp) {
   if (await up()) return;
   const dir = ROOT + 'profiles/' + role; mkdirSync(dir, { recursive: true });
-  const exe = chromium.executablePath();
-  const p = spawn(exe, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${dir}`, `--window-size=${vp[0]},${vp[1]}`,
+  const exe = process.env.PT_GPU ? chromium.executablePath().replace('chromium-', 'chromium_headless_shell-').replace('chrome-linux64/chrome', 'chrome-headless-shell-linux64/chrome-headless-shell') : chromium.executablePath();   // PT_GPU: Playwright's headless shell
+  const p = spawn(exe, [...(process.env.PT_GPU ? [] : ['--headless=new']), `--remote-debugging-port=${port}`, `--user-data-dir=${dir}`, `--window-size=${vp[0]},${vp[1]}`,
     ...(process.env.PT_GPU ? ['--use-gl=angle', '--use-angle=gl'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']),   // default CPU SwiftShader; PT_GPU=1 tries the WSL2 GPU (Mesa d3d12) but the app fails to start there in the full Chrome (shader log null); it works in Playwright's headless shell
     '--ignore-gpu-blocklist', '--no-first-run', '--no-sandbox', url], { detached: true, stdio: 'ignore', env: process.env.PT_GPU ? { ...process.env, GALLIUM_DRIVER: 'd3d12', LD_LIBRARY_PATH: '/usr/lib/wsl/lib:' + (process.env.LD_LIBRARY_PATH || ''), MESA_D3D12_DEFAULT_ADAPTER_NAME: 'NVIDIA' } : process.env });
   p.unref();
