@@ -1,0 +1,69 @@
+/* Data packs (docs/design/dm-kit.md "Data packs"): one standard JSON format for monsters, conditions and rules text, each with its licence.
+   Pure part: validation (bounded, unknown fields dropped, nothing executable), search, and what a monster fills into the tracker.
+   Built-in packs are redistributable ones we ship (src/pack-srd51.js, generated from packs/srd-5.1.pack.json); a DM's own packs are
+   imported from a file and kept in this browser only (localStorage), never in a bag file. Format: docs/packs/FORMAT.md. */
+export const PACK_FORMAT = 'pretty-dice-pack';
+export const PACK_VERSION = 1;
+export const PACK_LIMITS = { monsters: 2000, conditions: 40, attacks: 12, rules: 20, store: 3_000_000 };
+const isInt = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
+const str = (v, n) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n) : '');
+const DICE = /^\d{1,3}d\d{1,3}([+-]\d{1,3})?$/;
+
+function cleanMonster(m) {
+  if (!m || typeof m !== 'object') return null;
+  const name = str(m.name, 60); if (!name || !isInt(m.ac, 0, 40) || !isInt(m.hp, 1, 9999)) return null;
+  const o = { name, ac: m.ac, hp: m.hp, initMod: isInt(m.initMod, -20, 20) ? m.initMod : 0 };
+  for (const [k, n] of [['size', 20], ['type', 60], ['alignment', 40], ['acNote', 60], ['speed', 100], ['hpDice', 20]]) { const v = str(m[k], n); if (v) o[k] = v; }
+  if (o.hpDice && !DICE.test(o.hpDice)) delete o.hpDice;
+  const cr = str(m.cr, 8); if (/^(\d+|\d+\/\d+)$/.test(cr)) o.cr = cr;
+  if (isInt(m.xp, 0, 10_000_000)) o.xp = m.xp;
+  if (isInt(m.passive, 0, 40)) o.passive = m.passive;
+  if (m.abilities && typeof m.abilities === 'object') { const a = {}; for (const k of ['str', 'dex', 'con', 'int', 'wis', 'cha']) if (isInt(m.abilities[k], 0, 40)) a[k] = m.abilities[k]; if (Object.keys(a).length) o.abilities = a; }
+  if (Array.isArray(m.attacks)) {
+    const at = []; for (const a of m.attacks.slice(0, PACK_LIMITS.attacks)) { if (!a || !str(a.name, 40) || !isInt(a.toHit, -10, 30) || !DICE.test(String(a.damage || ''))) continue; at.push({ name: str(a.name, 40), kind: str(a.kind, 30), toHit: a.toHit, damage: a.damage, ...(str(a.type, 24) ? { type: str(a.type, 24) } : {}) }); }
+    if (at.length) o.attacks = at;
+  }
+  return o;
+}
+
+/** Validate a pack from any source. Returns {pack, dropped:[text]} or {error}. A pack must name its licence; `redistributable` defaults to false. */
+export function normalizePack(raw) {
+  if (!raw || typeof raw !== 'object' || raw.format !== PACK_FORMAT) return { error: 'Not a Pretty Dice data pack (format must be "pretty-dice-pack")' };
+  if (raw.version !== PACK_VERSION) return { error: `Unsupported pack version ${raw.version} (this app reads version ${PACK_VERSION})` };
+  const id = str(raw.id, 40).toLowerCase().replace(/[^a-z0-9._-]+/g, '-').replace(/^-+|-+$/g, ''), name = str(raw.name, 80);
+  if (!id || !name) return { error: 'A pack needs an id and a name' };
+  const lic = raw.license && typeof raw.license === 'object' ? raw.license : null;
+  if (!lic || !str(lic.name, 60)) return { error: 'A pack must say what licence its content is under (license.name)' };
+  const dropped = [], pack = { format: PACK_FORMAT, version: PACK_VERSION, id, name, license: { name: str(lic.name, 60), ...(str(lic.url, 300) ? { url: str(lic.url, 300) } : {}), ...(str(lic.attribution, 1500) ? { attribution: str(lic.attribution, 1500) } : {}), redistributable: lic.redistributable === true } };
+  if (Array.isArray(raw.monsters)) { const out = [], seen = new Set(); for (const m of raw.monsters.slice(0, PACK_LIMITS.monsters)) { const c = cleanMonster(m); if (!c) { dropped.push('a monster entry was not valid'); continue; } const k = c.name.toLowerCase(); if (seen.has(k)) { dropped.push(`duplicate monster ${c.name}`); continue; } seen.add(k); out.push(c); } if (out.length) pack.monsters = out; }
+  if (Array.isArray(raw.conditions)) { const out = []; for (const c of raw.conditions.slice(0, PACK_LIMITS.conditions)) { const n = str(c && c.name, 40); if (!n) { dropped.push('a condition without a name'); continue; } out.push({ name: n, rules: (Array.isArray(c.rules) ? c.rules : []).slice(0, PACK_LIMITS.rules).map(r => str(r, 1500)).filter(Boolean) }); } if (out.length) pack.conditions = out; }
+  if (!pack.monsters && !pack.conditions) return { error: 'The pack has no monsters or conditions' };
+  return { pack, dropped };
+}
+
+/** Monsters whose name contains the text (names starting with it first), across packs; each result carries its pack id. */
+export function searchMonsters(packs, query, limit = 8) {
+  const q = String(query || '').trim().toLowerCase(); if (!q) return [];
+  const hits = [];
+  for (const p of packs) for (const m of p.monsters || []) { const n = m.name.toLowerCase(), i = n.indexOf(q); if (i >= 0) hits.push({ pack: p.id, monster: m, rank: (i === 0 ? 0 : 1) + (n === q ? -1 : 0) }); }
+  hits.sort((a, b) => a.rank - b.rank || a.monster.name.localeCompare(b.monster.name));
+  return hits.slice(0, limit);
+}
+export const findMonster = (packs, packId, name) => { const p = packs.find(x => x.id === packId), n = String(name || '').toLowerCase(); return p && (p.monsters || []).find(m => m.name.toLowerCase() === n) || null; };
+/** What a monster fills into the tracker's add form. */
+export const monsterForm = (pack, m) => ({ name: m.name, hp: m.hp, ac: m.ac, mod: m.initMod, pk: { p: pack, n: m.name } });
+/** Roll notations for a monster's attacks: to hit (d20 + bonus) and damage (as written). */
+export const attackRolls = m => (m.attacks || []).map(a => ({ label: a.name, hit: `d20${a.toHit >= 0 ? '+' : ''}${a.toHit}`, dmg: a.damage, type: a.type || '' }));
+export const conditionRules = (packs, name) => { for (const p of packs) { const c = (p.conditions || []).find(x => x.name.toLowerCase() === String(name).toLowerCase()); if (c) return c.rules; } return null; };
+
+/** A DM's own packs: kept in this browser (not in the bag), bounded. `storage` is localStorage or a stand-in. */
+const KEY = 'prettydice.packs';
+export function loadUserPacks(storage) { try { const raw = JSON.parse(storage.getItem(KEY) || '[]'); return (Array.isArray(raw) ? raw : []).map(normalizePack).filter(r => r.pack).map(r => r.pack); } catch { return []; } }
+export function saveUserPack(storage, pack, builtinIds = []) {
+  if (builtinIds.includes(pack.id)) return { error: `"${pack.id}" is a built-in pack id; give your pack its own id` };
+  const cur = loadUserPacks(storage).filter(p => p.id !== pack.id), next = [...cur, pack], text = JSON.stringify(next);
+  if (text.length > PACK_LIMITS.store) return { error: 'Too many packs for this browser to keep (limit about 3 MB); remove one first' };
+  try { storage.setItem(KEY, text); } catch { return { error: 'This browser would not store the pack (storage full?)' }; }
+  return { ok: true, packs: next };
+}
+export function removeUserPack(storage, id) { const next = loadUserPacks(storage).filter(p => p.id !== id); try { storage.setItem(KEY, JSON.stringify(next)); } catch { /* nothing to do */ } return next; }

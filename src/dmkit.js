@@ -34,6 +34,7 @@ export function cleanRow(r) {
   const conds = cleanConds(r.conds); if (conds.length) out.conds = conds;
   if (r.dead) out.dead = true;
   if (typeof r.cid === 'string' && r.cid) out.cid = r.cid.slice(0, 40);
+  if (r.pk && typeof r.pk.p === 'string' && typeof r.pk.n === 'string') out.pk = { p: r.pk.p.slice(0, 40), n: r.pk.n.slice(0, 60) };   // where a monster came from (pack id, name): its attacks can be rolled from the row
   return out;
 }
 
@@ -57,13 +58,13 @@ export function nextTurn(rows, turn, round) {
 }
 
 /** Rows for a group add: "Goblin" x3 gives Goblin 1..3. A given score is shared; otherwise each rolls d20 + mod (rng is a 0..1 source). */
-export function groupRows({ name, count = 1, score, mod = 0, hp, ac, kind }, rng = Math.random) {
+export function groupRows({ name, count = 1, score, mod = 0, hp, ac, kind, pk }, rng = Math.random) {
   const n = Math.max(1, Math.min(LIMITS.group, Math.floor(+count) || 1)), base = clean(name) || 'Entry', m = Math.floor(+mod) || 0;
   const hasScore = score !== undefined && score !== '' && Number.isFinite(+score), rows = [];
   for (let i = 0; i < n; i++) {
     const total = hasScore ? +score : 1 + Math.floor(rng() * 20) + m;
     const row = { name: (n > 1 ? `${base} ${i + 1}` : base).slice(0, LIMITS.name), total, ...(kind ? { kind } : (n > 1 || hp || ac) ? { kind: 'monster' } : {}) };
-    if (hp) row.hp = { max: +hp, cur: +hp }; if (ac !== undefined && ac !== '' && ac !== null) row.ac = +ac;
+    if (pk) row.pk = pk; if (hp) row.hp = { max: +hp, cur: +hp }; if (ac !== undefined && ac !== '' && ac !== null) row.ac = +ac;
     const c = cleanRow(row); if (c) rows.push(c);
   }
   return rows;

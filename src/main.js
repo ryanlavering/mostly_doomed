@@ -132,6 +132,8 @@ import { straddlePlan, decalPieces, decalScale, STRADDLE_FAMILIES } from './stra
 import { U, makeMaterial, makeUniforms } from './material.js';
 import { STONES, STONE_KEYS, SUBSTRATES, bindState, hsl, pickPaint } from './substrates.js';
 import { STAT_NAMES, sheetRolls, enableDebugSystems } from './characters.js';
+import { PACK_SRD51 } from './pack-srd51.js';
+import { normalizePack, searchMonsters, findMonster, monsterForm, attackRolls, conditionRules, loadUserPacks, saveUserPack, removeUserPack } from './packs.js';
 import { CONDITIONS, cleanConds, toggleCond, cleanRow, rowHp, nextTurn, groupRows, moveTie, isTie, cleanPresets, savePreset, isSecret, publicLog } from './dmkit.js';
 if(DBG_ON) enableDebugSystems();   // ?debug adds the toy rules system to the character list (a sandbox for trying one mechanic at a time)
 import { resolveRoll, traitReports } from './traits.js';
@@ -1485,6 +1487,9 @@ function backToSheet(cid){ const c=chars.ops.find(cid); if(!c) return; let b=$('
   b.textContent=`Back to ${c.name}`; b.hidden=false; b.onclick=()=>{ b.hidden=true; chars.go('sheet',cid); sheetTab='characters'; openSheet(); }; clearTimeout(backToSheet.t); backToSheet.t=setTimeout(()=>{ b.hidden=true; },20000); }
 let initFormOpen=false;
 /* PD-142.14.2.1.6: add a named entry by hand (scores from physical dice or another device) */
+const BUILTIN_PACKS=[PACK_SRD51];
+const allPacks=()=>{ let u=[]; try{ u=loadUserPacks(localStorage); }catch{} return [...BUILTIN_PACKS,...u]; };
+let packsOpen=false, packMsg='';
 let initOpenRow=null, lastRowHp=null;
 const initLeft=()=>{ const f=document.activeElement; return !(f&&f.closest&&f.closest('.lirw,.liadd')); };   // redraw only once focus has left the tracker (a redraw per edit threw away the next click)
 const redrawSoon=()=>setTimeout(()=>{ if(initLeft()) renderLog(); },0);
@@ -1514,22 +1519,42 @@ function rowDetail(row,i,I){ const d=el('div','lidet'), hp=rowHpOf(row), ac=rowA
   if(isTie(I.rows,i)){ for(const [t,dir,lab] of [['▲',-1,'Move up within the tie'],['▼',1,'Move down within the tie']]){ const m=el('button','linkbtn',t); m.type='button'; m.setAttribute('aria-label',lab); m.dataset.act=dir<0?'up':'down'; m.disabled=!(I.rows[i+dir]&&I.rows[i+dir].total===row.total); m.onclick=()=>{ initOps.move(row,dir); renderLog(); }; ar.append(m); } }
   if(row.kind!=='pc'&&!row.cid){ const pr=el('button','linkbtn','Save as preset'); pr.type='button'; pr.dataset.act='preset'; pr.onclick=()=>{ bag.monsters=savePreset(bag.monsters,{name:row.name.replace(/\s+\d+$/,''),hp:hp&&hp.max,ac}); save(); toast('Preset saved: '+row.name.replace(/\s+\d+$/,'')); renderLog(); }; ar.append(pr); }
   d.append(ar);
+  { const mon=row.pk&&findMonster(allPacks(),row.pk.p,row.pk.n), atk=mon?attackRolls(mon):[];
+    if(atk.length){ const ar2=el('div','lidr lidatk'); ar2.append(el('span','',mon.name+':'));
+      const roll=(label,notation)=>{ const pr=parseNotation(notation); if(pr.error) return; setOps.quickOf({name:`${row.name}: ${label}`,terms:pr.terms,mod:pr.mod}); };
+      for(const a of atk){ const h=el('button','linkbtn',`${a.label} ${a.hit.replace('d20','')}`); h.type='button'; h.dataset.act='hit'; h.title=`Roll ${a.hit} to hit`; h.onclick=()=>roll(a.label+' to hit',a.hit); const d=el('button','linkbtn',a.dmg+(a.type?' '+a.type:'')); d.type='button'; d.dataset.act='dmg'; d.title=`Roll ${a.dmg} damage`; d.onclick=()=>roll(a.label+' damage',a.dmg); const g=el('span','liatk'); g.append(h,d); ar2.append(g); }
+      d.append(ar2); } }
   const cr=el('div','lidc'), on=rowCondsOf(row); for(const n of CONDITIONS){ const act=on.some(x=>x.toLowerCase()===n.toLowerCase()), ch=el('button','ch-chip'+(act?' trait':''),n); ch.type='button'; ch.dataset.cond=n; ch.setAttribute('aria-pressed',act); ch.onclick=()=>{ rowCond(row,n,!act); renderLog(); }; cr.append(ch); }
   d.append(cr); return d; }
+function packsPanel(){ const d=el('div','lipacks'); d.id='lipackspanel';
+  for(const p of allPacks()){ const w=el('div','lipack'), t=el('b','',p.name); const meta=el('small','',`${(p.monsters||[]).length} monsters · ${p.license.name}${p.license.redistributable?'':' · not for redistribution'}`); w.append(t,meta); if(p.license.attribution){ const at=el('small','liattr',p.license.attribution); w.append(at); }
+    if(!BUILTIN_PACKS.some(b=>b.id===p.id)){ const rm=el('button','linkbtn','Remove'); rm.type='button'; rm.dataset.act='rmpack'; rm.onclick=()=>{ try{ removeUserPack(localStorage,p.id); }catch{} packMsg=''; renderLog(); }; w.append(rm); } d.append(w); }
+  const file=el('input'); file.type='file'; file.accept='application/json,.json'; file.id='lipackfile'; file.hidden=true;
+  file.onchange=async()=>{ const f=file.files&&file.files[0]; if(!f) return; try{ const r=normalizePack(JSON.parse(await f.text())); if(r.error) packMsg=r.error; else { const sv=saveUserPack(localStorage,r.pack,BUILTIN_PACKS.map(b=>b.id)); packMsg=sv.error||`Added ${r.pack.name}${r.dropped.length?` (${r.dropped.length} entries skipped)`:''}${r.pack.license.redistributable?'':'. Its licence does not allow redistribution: it stays on this device.'}`; } }catch{ packMsg='That file is not valid JSON'; } renderLog(); };
+  const imp=el('button','linkbtn','Import pack file…'); imp.type='button'; imp.onclick=()=>file.click(); d.append(imp,file);
+  if(packMsg){ const m=el('div','ch-hint',packMsg); m.setAttribute('role','status'); d.append(m); }
+  const hint=el('small','','Packs hold monsters and rules text with their licence. Pretty Dice ships only a pack it may redistribute; yours stay on this device. How to make one: docs/packs/FORMAT.md.'); d.append(hint); return d; }
 function initAddForm(){ const f=el('div','liadd'), mk=(type,ph,label,cls)=>{ const x=el('input',cls||''); x.type=type; if(type==='number') x.inputMode='numeric'; x.placeholder=ph; x.setAttribute('aria-label',label); return x; };
   const n=mk('text','Name','Initiative entry name'), sc=mk('number','Score','Initiative score'), cnt=mk('number','×','How many','linum'), hp=mk('number','HP','Hit points','linum'), ac=mk('number','AC','Armor class','linum'), md=mk('number','+init','Initiative modifier (rolls d20 + this when Score is empty)','linum'); n.maxLength=30;
   const ok=el('button','linkbtn','Add'); ok.type='button'; ok.id='liaddgo';
   const go=()=>{ let name=n.value.trim(), count=cnt.value; const m=/^(.*?)\s*[x×]\s*(\d+)$/i.exec(name); if(m&&count===''){ name=m[1]; count=m[2]; }   // "Goblin x3" works too
     const hasScore=sc.value!==''&&Number.isFinite(+sc.value), hasMod=md.value!==''&&Number.isFinite(+md.value);
     if(!hasScore&&!hasMod){ sc.classList.add('bad'); sc.focus(); return; }
-    const rows=groupRows({name:name||'Entry',count,score:hasScore?sc.value:undefined,mod:hasMod?+md.value:0,hp:hp.value===''?undefined:+hp.value,ac:ac.value===''?undefined:+ac.value},()=>rng());
+    const rows=groupRows({pk:picked,name:name||'Entry',count,score:hasScore?sc.value:undefined,mod:hasMod?+md.value:0,hp:hp.value===''?undefined:+hp.value,ac:ac.value===''?undefined:+ac.value},()=>rng());
     initOps.add(rows); initFormOpen=true; renderLog(); const nn=document.querySelector('#logpanel .liadd input'); if(nn) nn.focus(); };
   for(const i of [n,sc,cnt,hp,ac,md]){ i.onkeydown=ev=>{ ev.stopPropagation(); if(ev.key==='Enter') go(); }; i.oninput=()=>sc.classList.remove('bad'); }
   ok.onclick=go; const done=el('button','linkbtn','Done'); done.type='button'; done.onclick=()=>{ initFormOpen=false; renderLog(); };
   const pre=el('div','lipre'); for(const p of (bag.monsters||[])){ const b=el('button','ch-chip',p.name+(p.hp?` · ${p.hp}`:'')); b.type='button'; b.dataset.preset=p.name; b.title='Fill the form from this preset'; b.onclick=()=>{ n.value=p.name; hp.value=p.hp??''; ac.value=p.ac??''; md.value=p.mod??''; cnt.value=cnt.value||''; sc.value=''; sc.classList.remove('bad'); n.focus(); }; const x=el('button','linkbtn','✕'); x.type='button'; x.setAttribute('aria-label','Delete preset '+p.name); x.onclick=()=>{ bag.monsters=(bag.monsters||[]).filter(q=>q!==p); if(!bag.monsters.length) delete bag.monsters; save(); renderLog(); }; const w=el('span','liprew'); w.append(b,x); pre.append(w); }
   const sv=el('button','linkbtn','Save preset'); sv.type='button'; sv.id='lipresave'; sv.title='Keep this name, HP, AC and modifier for next time'; sv.onclick=()=>{ if(!n.value.trim()) return; bag.monsters=savePreset(bag.monsters,{name:n.value.replace(/\s*[x×]\s*\d+$/i,''),hp:hp.value===''?undefined:+hp.value,ac:ac.value===''?undefined:+ac.value,mod:md.value===''?undefined:+md.value}); save(); initFormOpen=true; renderLog(); };
+  let picked=null;
+  const q=mk('text','Search monsters in packs','Search packs'); q.id='lipacksearch'; const res=el('div','lires');
+  const showRes=()=>{ res.replaceChildren(); for(const h of searchMonsters(allPacks(),q.value,8)){ const m=h.monster, b=el('button','linkbtn',`${m.name} · CR ${m.cr||'?'} · AC ${m.ac} · HP ${m.hp}`); b.type='button'; b.dataset.monster=m.name; b.onclick=()=>{ const f=monsterForm(h.pack,m); n.value=f.name; hp.value=f.hp; ac.value=f.ac; md.value=f.mod; picked=f.pk; sc.value=''; q.value=''; res.replaceChildren(); (cnt.value===''?cnt:sc).focus(); }; res.append(b); } };
+  q.oninput=showRes; q.onkeydown=ev=>{ ev.stopPropagation(); }; n.addEventListener('input',()=>{ picked=null; });
+  const pk=el('button','linkbtn','Packs'); pk.type='button'; pk.id='lipacks'; pk.setAttribute('aria-expanded',packsOpen); pk.onclick=()=>{ packsOpen=!packsOpen; initFormOpen=true; renderLog(); };
+  const r0=el('div','lia1'); r0.append(q,pk);
+  const panel=packsOpen?packsPanel():null;
   const r1=el('div','lia1'); r1.append(n,sc); const r2=el('div','lia2'); r2.append(cnt,hp,ac,md); const r3=el('div','lia3'); r3.append(ok,sv,done);
-  f.append(...(pre.children.length?[pre]:[]),r1,r2,r3); return f; }
+  f.append(r0,res,...(panel?[panel]:[]),...(pre.children.length?[pre]:[]),r1,r2,r3); return f; }
 function renderInit(p){ let I=bag.init;
   if((!I||!I.rows.length)&&!initFormOpen){ const a=el('button','linkbtn liopen','+ Initiative: add a name and score'); a.type='button'; a.onclick=()=>{ initFormOpen=true; renderLog(); const nn=document.querySelector('#logpanel .liadd input'); if(nn) nn.focus(); }; p.append(a); return; }
   I=initOps.get(); if(initOpenRow&&!I.rows.includes(initOpenRow)) initOpenRow=null;
