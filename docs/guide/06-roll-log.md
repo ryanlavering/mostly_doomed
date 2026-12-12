@@ -57,3 +57,5 @@ If the set you rolled has a result table ([Sets and the editor](04-sets-and-edit
 **Copy** puts the whole log on the clipboard as plain text and **Save** downloads it as a `.txt`. One line per roll, oldest first, with date and time, roller, label, total and the dice, plus any result-table line. Paste it into your session notes.
 
 **Clear** (at the top of the log) empties the list.
+
+**Cover and Prone on Target.** Open a tracker row's details and use the **Cover** chips: None, Half, ¾ or Full. Half cover adds 2 to the AC an attack is rolled against, three-quarters adds 5 (the SRD 5.1 rules). A row with Full cover cannot be picked as a target; the menu says so. The Target list shows the effective AC ("AC 15 +2 half cover") and the result line says "with cover". A Prone target adds a note that attacks have advantage within 5 feet and disadvantage from farther; the note is advice, the roll is not changed. Cover is kept on the tracker row (where the target stands), not on the character sheet.

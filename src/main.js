@@ -134,7 +134,7 @@ import { STONES, STONE_KEYS, SUBSTRATES, bindState, hsl, pickPaint } from './sub
 import { STAT_NAMES, sheetRolls, enableDebugSystems } from './characters.js';
 import { PACK_SRD51 } from './pack-srd51.js';
 import { normalizePack, searchRef, REF_SECTIONS, searchMonsters, findMonster, monsterForm, attackRolls, conditionRules, loadUserPacks, saveUserPack, removeUserPack } from './packs.js';
-import { CONDITIONS, cleanConds, toggleCond, cleanRow, rowHp, nextTurn, groupRows, moveTie, isTie, cleanPresets, savePreset, isSecret, publicLog, conditionAdvice, CONDITION_TEXT } from './dmkit.js';
+import { CONDITIONS, cleanConds, toggleCond, cleanRow, rowHp, nextTurn, groupRows, moveTie, isTie, cleanPresets, savePreset, isSecret, publicLog, conditionAdvice, CONDITION_TEXT, COVER, coverOf } from './dmkit.js';
 if(DBG_ON) enableDebugSystems();   // ?debug adds the toy rules system to the character list (a sandbox for trying one mechanic at a time)
 import { resolveRoll, traitReports } from './traits.js';
 import { mountCharacters } from './charui.js';
@@ -1538,7 +1538,11 @@ function rowDetail(row,i,I){ const d=el('div','lidet'), hp=rowHpOf(row), ac=rowA
       for(const a of atk){ const h=el('button','linkbtn',`${a.label} ${a.hit.replace('d20','')}`); h.type='button'; h.dataset.act='hit'; h.title=`Roll ${a.hit} to hit`; h.onclick=()=>roll(a.label+' to hit',a.hit); const d=el('button','linkbtn',a.dmg+(a.type?' '+a.type:'')); d.type='button'; d.dataset.act='dmg'; d.title=`Roll ${a.dmg} damage`; d.onclick=()=>roll(a.label+' damage',a.dmg); const g=el('span','liatk'); g.append(h,d); ar2.append(g); }
       d.append(ar2); } }
   const cr=el('div','lidc'), on=rowCondsOf(row); for(const n of CONDITIONS){ const act=on.some(x=>x.toLowerCase()===n.toLowerCase()), ch=el('button','ch-chip'+(act?' trait':''),n); ch.type='button'; ch.dataset.cond=n; ch.setAttribute('aria-pressed',act); if(CONDITION_TEXT[n]) ch.title=CONDITION_TEXT[n]; ch.onclick=()=>{ rowCond(row,n,!act); renderLog(); }; cr.append(ch); }
-  d.append(cr); return d; }
+  d.append(cr);
+  { const cv=el('div','lidc licover'); cv.append(el('span','lidl','Cover:')); const cur=row.cover||0;   /* card .75: cover on the target changes the AC an attack is rolled against */
+    for(const o of [{pct:0,label:'None',name:'No cover'},...COVER]){ const act=cur===o.pct, b=el('button','ch-chip'+(act?' trait':''),o.label); b.type='button'; b.dataset.cover=o.pct; b.setAttribute('aria-pressed',act); b.title=o.pct?`${o.name}: ${o.ac===null?"can't be targeted directly":'+'+o.ac+' AC and Dex saves'}`:'No cover'; b.onclick=()=>{ if(o.pct) row.cover=o.pct; else delete row.cover; save(); renderLog(); }; cv.append(b); }
+    d.append(cv); }
+  return d; }
 let refSec='spells', refQ='', refLv='';
 const REF_LABELS={spells:'Spells',weapons:'Weapons',armor:'Armor',gear:'Gear',magicItems:'Magic items',conditions:'Conditions'};
 function refLine(sec,r){ if(sec==='spells') return `${r.level?`Level ${r.level}`:'Cantrip'} ${r.school||''}${r.ritual?' (ritual)':''}${r.concentration?' · concentration':''}`; if(sec==='weapons') return [r.category,r.damage&&`${r.damage} ${r.damageType||''}`.trim(),r.cost].filter(Boolean).join(' · '); if(sec==='armor') return [r.category,`AC ${r.ac||'?'}`,r.cost].filter(Boolean).join(' · '); if(sec==='gear') return [r.cost,r.weight].filter(Boolean).join(' · '); if(sec==='magicItems') return [r.type,r.rarity,r.attunement&&'attunement'].filter(Boolean).join(' · '); return ''; }
@@ -1640,9 +1644,9 @@ function renderLog(){ const p=$('logpanel'); if(p.hidden||!bag) return; p.replac
         ap.onclick=()=>openMenu(ap,[{head:`${tot} damage to…`},...bag.init.rows.filter(rowHpOf).map(r=>{ const h=rowHpOf(r); return {label:`${r.name} (${h.cur}/${h.max})`,run:()=>{ const x=rowDamage(r,'damage',tot); if(x.error) toast(x.error); else { e.applied=true; save(); toast(`${r.name} took ${tot}`); renderLog(); } }}; })]); head.append(ap); } }
     { const tot=+e.total, atk=(e.tags||[]).includes('attack')||/attack|to hit/i.test(String(e.label||e.set||''))||(e.items||[]).some(x=>x.sides===20);   /* PD-142.14.54 (decision 15): pick a target on an attack line, show hit or miss against its AC */
       if(atk&&Number.isFinite(tot)&&bag.init&&bag.init.rows.some(r=>rowAcOf(r)!==undefined)){ const tg=el('button','ini tgt',e.vs?'Target ✓':'Target'); tg.type='button'; tg.dataset.act='target'; tg.title='Pick who this attack was against: hit or miss from its AC';
-        tg.onclick=()=>openMenu(tg,[{head:'Attack against…'},...bag.init.rows.filter(r=>rowAcOf(r)!==undefined).map(r=>({label:`${r.name} (AC ${rowAcOf(r)})`,run:()=>{ const ac=rowAcOf(r), nat=naturalD20(e); e.vs={name:r.name,ac,nat,hit:nat===20?true:nat===1?false:tot>=ac}; save(); renderLog(); }})),...(e.vs?[{label:'Clear target',run:()=>{ delete e.vs; save(); renderLog(); }}]:[])]); head.append(tg); } }
+        tg.onclick=()=>openMenu(tg,[{head:'Attack against…'},...bag.init.rows.filter(r=>rowAcOf(r)!==undefined).map(r=>{ const cv=coverOf(r), base=rowAcOf(r), ac=base+(cv&&cv.ac||0), tag=cv?(cv.ac===null?' · full cover':` +${cv.ac} ${cv.label==='Half'?'half':'¾'} cover`):''; return cv&&cv.ac===null?{label:`${r.name} · full cover, can't be targeted`,run:()=>toast(`${r.name} has full cover and can't be targeted directly. Change its cover in the tracker.`)}:{label:`${r.name} (AC ${ac}${tag})`,run:()=>{ const nat=naturalD20(e), prone=rowCondsOf(r).some(x=>x.toLowerCase()==='prone'); e.vs={name:r.name,ac,nat,hit:nat===20?true:nat===1?false:tot>=ac,...(cv?{cover:cv.pct}:{}),...(prone?{prone:true}:{})}; save(); renderLog(); }}; }),...(e.vs?[{label:'Clear target',run:()=>{ delete e.vs; save(); renderLog(); }}]:[])]); head.append(tg); } }
     const rows=el('div','lr'); if(e.lookup) rows.append(el('div','llook','→ '+e.lookup)); if(e.items) rows.append(rollItemsEl(e.items,e.modText)); else if(e.detail) rows.append(e.detail);
-    if(e.vs) rows.append(el('div','lvs'+(e.vs.hit?' hit':' miss'),`→ ${e.vs.name} (AC ${e.vs.ac}): ${e.vs.hit?'HIT':'MISS'}${e.vs.nat===20?' · natural 20':e.vs.nat===1?' · natural 1':''}`));
+    if(e.vs) rows.append(el('div','lvs'+(e.vs.hit?' hit':' miss'),`→ ${e.vs.name} (AC ${e.vs.ac}${e.vs.cover?' with cover':''}): ${e.vs.hit?'HIT':'MISS'}${e.vs.nat===20?' · natural 20':e.vs.nat===1?' · natural 1':''}${e.vs.prone?' · target is prone: advantage within 5 ft, disadvantage from farther':''}`));
     if(e.story) rows.append(el('div','lstory','Story order: '+e.story));
     body.append(head,rows); d.append(el('b','',e.total),body); p.append(d); } }
 function setItems(id){ const k=bag.sets.findIndex(x=>x.id===id), last=bag.sets.length-1, st=bag.sets[k];

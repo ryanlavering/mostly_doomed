@@ -507,3 +507,4 @@ body:has(#bagsheet:not([hidden])) #toast{position:fixed;top:auto;bottom:calc(14p
 .ch-pip.spent{background:transparent;opacity:.55}
 @media (max-width:520px){.ch-pip{width:36px;height:36px}}
 .ch-restrow{margin:2px 0}.ch-restbox{border:1px solid var(--line);border-radius:10px;padding:10px;display:grid;gap:8px}.ch-restbox[hidden]{display:none}
+.licover .lidl{font-size:12px;color:var(--dim);align-self:center}

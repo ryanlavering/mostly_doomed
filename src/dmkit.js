@@ -24,6 +24,9 @@ export function toggleCond(list, name, on) {
 }
 
 /** A tracker row as stored: name and total always; kind, hp, ac, conds, dead, cid and ts when set. */
+/** Cover (SRD 5.1): half +2 AC, three-quarters +5 AC, total cover means it cannot be targeted directly. Set per tracker row (cover is about where the target stands, not who it is). */
+export const COVER = [{ pct: 50, label: 'Half', name: 'Half cover', ac: 2 }, { pct: 75, label: '¾', name: 'Three-quarters cover', ac: 5 }, { pct: 100, label: 'Full', name: 'Full cover', ac: null }];
+export const coverOf = row => COVER.find(c => c.pct === (row && row.cover)) || null;
 export function cleanRow(r) {
   if (!r || typeof r.name !== 'string' || !Number.isFinite(+r.total)) return null;
   const out = { name: r.name.slice(0, LIMITS.name), total: +r.total };
@@ -32,6 +35,7 @@ export function cleanRow(r) {
   if (r.hp && isInt(+r.hp.max, 1, 9999)) { const max = +r.hp.max, cur = r.hp.cur === undefined ? max : Math.max(-9999, Math.min(max, Math.floor(+r.hp.cur))); out.hp = { max, cur: Number.isFinite(cur) ? cur : max }; }
   if (r.ac !== undefined && isInt(+r.ac, 0, 40)) out.ac = +r.ac;
   const conds = cleanConds(r.conds); if (conds.length) out.conds = conds;
+  if (COVER.some(c => c.pct === +r.cover)) out.cover = +r.cover;
   if (r.dead) out.dead = true;
   if (typeof r.cid === 'string' && r.cid) out.cid = r.cid.slice(0, 40);
   if (r.pk && typeof r.pk.p === 'string' && typeof r.pk.n === 'string') out.pk = { p: r.pk.p.slice(0, 40), n: r.pk.n.slice(0, 60) };   // where a monster came from (pack id, name): its attacks can be rolled from the row

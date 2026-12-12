@@ -64,3 +64,28 @@ test('an attack line has Target; choosing a row shows hit or miss against its AC
   await page.locator('#logpanel .tgt').nth(1).click(); await page.locator('#cardmenu button', { hasText: 'Goblin' }).click(); await expect(page.locator('#logpanel .lvs').nth(1)).toContainText('MISS');
   await page.locator('#logpanel .tgt').nth(2).click(); await page.locator('#cardmenu button', { hasText: 'Goblin' }).click(); await expect(page.locator('#logpanel .lvs').nth(2)).toContainText('HIT');
 });
+
+test('cover on a tracker row: half and three-quarters raise the AC attacked, full cover cannot be targeted; prone is noted (.75)', async ({ app, page }) => {
+  await app.open();
+  await app.run(pd => { pd.bag.init = { round: 1, turn: 0, rows: [{ name: 'Goblin', total: 12, kind: 'npc', ac: 13, cover: 50 }, { name: 'Orc', total: 8, kind: 'npc', ac: 12, cover: 100 }, { name: 'Imp', total: 5, kind: 'npc', ac: 10, cover: 75, conds: ['Prone'] }] };
+    pd.bag.log.push({ ts: Date.now(), notation: 'd20+5', label: 'Longsword attack', total: '15', detail: '', items: [{ sides: 20, text: '1d20: 10' }] }); });
+  await app.nav.openLog(); await app.run(pd => pd.renderLog());
+  await page.locator('#logpanel .tgt').first().click();
+  await expect(page.locator('#cardmenu button', { hasText: 'Orc' })).toContainText("can't be targeted");
+  await expect(page.locator('#cardmenu button', { hasText: 'Goblin' })).toContainText('AC 15');   // 13 + 2 half cover
+  await page.locator('#cardmenu button', { hasText: 'Goblin' }).click();
+  await expect(page.locator('#logpanel .lvs').first()).toContainText('with cover'); await expect(page.locator('#logpanel .lvs').first()).toContainText('HIT');   // 15 meets AC 15
+  await page.locator('#logpanel .tgt').first().click(); await page.locator('#cardmenu button', { hasText: 'Imp' }).click();   // 10+5 vs 10+5 = 15: HIT, prone noted
+  await expect(page.locator('#logpanel .lvs').first()).toContainText('prone');
+  expect(await app.run(pd => pd.bag.init.rows.map(r => r.cover))).toEqual([50, 100, 75]);
+});
+
+test('the tracker row details have Cover chips that set and clear it (.75)', async ({ app, page }) => {
+  await app.open();
+  await app.run(pd => { pd.bag.init = { round: 1, turn: 0, rows: [{ name: 'Goblin', total: 12, kind: 'npc', ac: 13 }] }; });
+  await app.nav.openLog(); await app.run(pd => pd.renderLog());
+  await page.locator('#logpanel .liopenrow').first().click();
+  const chip = page.locator('#logpanel .licover [data-cover="75"]');
+  await chip.first().click(); expect(await app.run(pd => pd.bag.init.rows[0].cover)).toBe(75);
+  await page.locator('#logpanel .licover [data-cover="0"]').first().click(); expect(await app.run(pd => pd.bag.init.rows[0].cover)).toBeUndefined();
+});
