@@ -47,3 +47,11 @@ test('Spellcasting ability is set in Edit, validated, and used by spell rows (PD
   const r = await page.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); const id = o.create('Mira'); const bad = o.edit(id, { castAbility: 'luck' }); const ok = o.edit(id, { castAbility: 'cha' }); return { bad: bad.ok, ok: ok.ok, v: o.find(id).castAbility }; });
   expect(r).toEqual({ bad: false, ok: true, v: 'cha' });
 });
+
+test('the sheet and Edit headings show the character\'s dice chip beside the name', async ({ app, page }) => {
+  await app.open();
+  const id = await page.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); return o.create('Tamsin'); });
+  await page.click('#bagbtn'); await page.click('#sheettabs button[data-tab="characters"]'); await page.locator(`#charlist [data-id="${id}"]`).click();
+  await expect(page.locator('.ch-bar .ch-t .ch-barthumb')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Edit' }).click(); await expect(page.locator('.ch-bar .ch-t .ch-barthumb')).toHaveCount(1);
+});

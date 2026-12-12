@@ -167,6 +167,8 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     root.replaceChildren(top, ...(cards.length ? cards : [el('p', 'ch-empty', 'No characters yet. Add one to keep stats, sheet rolls and traits in the bag.')]));
   }
 
+  /** The character's dice chip beside its name in a heading (the dice are the character on the mat). */
+  const withChip = (b, c) => { const d = designThumb(c.design || null); if (d) { d.classList.add('ch-barthumb'); const t = b.querySelector('.ch-t'); if (t) t.prepend(d); } return b; };
   function bar(title, back, sub, ...right) { const b = el('div', 'ch-bar'), bk = el('button', 'ch-back', '‹'); bk.type = 'button'; bk.setAttribute('aria-label', 'Back'); bk.onclick = back; const t = el('span', 'ch-t', title); if (sub) t.append(el('small', 'ch-tsub', sub)); b.append(bk, t, ...right); return b; }
 
   function sheet(c) {
@@ -204,7 +206,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     const sub = view.sub || 'sheet', tabs = el('div', 'ch-subtabs'); tabs.setAttribute('role', 'tablist');
     for (const [k, t] of [['sheet', 'Sheet'], ['items', `Items${(c.items || []).length ? ' ' + c.items.length : ''}`], ['notes', 'Notes'], ['log', 'Character log']]) { const b = el('button', 'ch-subtab' + (sub === k ? ' on' : ''), t); b.type = 'button'; b.dataset.sub = k; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', sub === k); b.onclick = () => { view.sub = k; view.editItem = null; render(); }; tabs.append(b); }
     wrap.append(tabs);
-    if (sub !== 'sheet') { ({ items: itemsPanel, notes: notesPanel, log: logPanel })[sub](c, wrap); root.replaceChildren(bar(c.name, () => go('list'), [c.species, c.class].filter(Boolean).join(' ') + ` · level ${levelOf(c)}`, useBtn(c), btn('Edit', '', () => go('edit', c.id))), wrap); return; }
+    if (sub !== 'sheet') { ({ items: itemsPanel, notes: notesPanel, log: logPanel })[sub](c, wrap); root.replaceChildren(withChip(bar(c.name, () => go('list'), [c.species, c.class].filter(Boolean).join(' ') + ` · level ${levelOf(c)}`, useBtn(c), btn('Edit', '', () => go('edit', c.id))), wrap), c); return; }
     const stats = el('div', 'ch-stats');
     for (const a of ABILITIES) { const t = el('div', 'ch-stat'); t.dataset.ab = a; const v = c.stats && c.stats[a], bonus = v && typeof v === 'object' ? (v.bonus || 0) : 0;
       t.append(el('small', '', a), el('b', '', scoreOf(c, a)), el('u', '', bonus ? `${v.base}${signed(bonus)}` : ' '), el('i', '', signed(modOf(c, a)))); stats.append(t); }
@@ -241,7 +243,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     for (const r of rolls.filter(r => r.kind === 'INIT')) wrap.append(mkRow(r));
     section('save', 'Saving throws', rolls.filter(r => r.kind === 'SAVE'));
     section('skill', 'Skills', rolls.filter(r => r.kind === 'SKILL'));
-    root.replaceChildren(bar(c.name, () => go('list'), [c.species, c.class].filter(Boolean).join(' ') + ` · level ${levelOf(c)}`, useBtn(c), btn('Edit', '', () => go('edit', c.id))), wrap);
+    root.replaceChildren(withChip(bar(c.name, () => go('list'), [c.species, c.class].filter(Boolean).join(' ') + ` · level ${levelOf(c)}`, useBtn(c), btn('Edit', '', () => go('edit', c.id))), wrap), c);
   }
 
 
@@ -494,7 +496,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
       const acts = el('div', top ? 'ch-acts ch-acts-top' : 'ch-acts'); acts.append(del, btn('Cancel', '', () => go('sheet', c.id)), btn('Save', 'pri', save1)); return acts;
     };
     f.append(errs, mkActs(false));
-    root.replaceChildren(bar('Edit ' + c.name, () => go('sheet', c.id), null, mkActs(true)), f);
+    root.replaceChildren(withChip(bar('Edit ' + c.name, () => go('sheet', c.id), null, mkActs(true)), f), c);
   }
 
   function levelupScreen(c) {
