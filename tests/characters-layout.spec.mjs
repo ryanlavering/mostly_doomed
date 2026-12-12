@@ -85,3 +85,15 @@ test('round 10: Bag tab row fits Table and Log at 390px; Back chip hides when th
   await page.click('#sheetgo [data-go="log"]'); await app.run(pd => pd.renderLog());
   await expect(page.locator('#logpanel .who.go .lithumb')).toHaveCount(1);
 });
+
+test('round 11: opening a sheet from a log name starts at the top', async ({ app, page }) => {
+  await page.setViewportSize({ width: 390, height: 700 }); await app.open();
+  const id = await page.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); const i = o.create('Tamsin'); window.__pd.bag.log.push({ ts: Date.now(), notation: 'd20', total: '12', detail: '', character: i }); return i; });
+  await page.evaluate(() => document.body.classList.remove('design'));
+  await page.click('#bagbtn'); await page.click('#sheettabs button[data-tab="characters"]'); await page.locator(`#charlist [data-id="${id}"]`).click();
+  await page.evaluate(() => { for (let n = document.getElementById('charlist'); n && n !== document.body; n = n.parentElement) n.scrollTop = 9999; });
+  await page.click('#sheetgo [data-go="log"]'); await app.run(pd => pd.renderLog());
+  await page.locator('#logpanel .who.go').first().click(); await page.waitForTimeout(300);
+  const tops = await page.evaluate(() => { const o = []; for (let n = document.getElementById('charlist'); n && n !== document.body; n = n.parentElement) o.push(n.scrollTop); return o; });
+  expect(Math.max(...tops)).toBe(0);
+});

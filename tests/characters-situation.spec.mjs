@@ -65,3 +65,13 @@ test('round 10: Max HP starts at the 5e value for the starting level; ability ch
   const first = c.hitDie + Math.floor(((c.stats.con.base || c.stats.con) - 10) / 2); expect(c.hp.max).toBeGreaterThan(first);
   await expect(page.locator('.ch-row[data-key="ability:str"]')).toBeVisible();
 });
+
+test('round 11: a lightning attack roll carries the advisory condition note; level up brings XP to the threshold', async ({ app, page }) => {
+  await app.open();
+  const id = await page.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); const i = o.create('Mira'); o.edit(i, { class: 'Cleric', hitDie: 8, hp: { max: 10, cur: 10 }, conditions: ['Poisoned'] }); o.addItem(i, { name: 'Mace', type: 'melee', equipped: true }); return i; });
+  await page.click('#bagbtn'); await page.click('#sheettabs button[data-tab="characters"]'); await page.locator(`#charlist [data-id="${id}"]`).click();
+  await page.locator('.ch-row[data-key^="atk:"] .ch-zap').click();
+  await expect.poll(() => page.evaluate(() => JSON.stringify(window.__pd.bag.log.at(-1)))).toMatch(/Poisoned: disadvantage on attack rolls/);
+  const r = await page.evaluate(i => { const o = window.__pd.charOps; const x = o.levelUp(i, null, null); const c = o.find(i); return { ok: x.ok, level: c.level, xp: c.xp }; }, id);
+  expect(r).toEqual({ ok: true, level: 2, xp: 300 });
+});
