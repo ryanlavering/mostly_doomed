@@ -19,6 +19,7 @@ main{max-width:1400px;margin:0 auto;padding:14px 18px 60px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px}.card h3{font-size:15px;margin:0 0 4px}.card p{margin:0 0 6px;color:var(--dim);font-size:13px}
 .bar{display:flex;height:6px;border-radius:3px;overflow:hidden;background:var(--line);margin:6px 0}.bar i{display:block}
 .pill{display:inline-block;font-size:11px;border-radius:9px;padding:1px 8px;border:1px solid var(--line);color:var(--dim);white-space:nowrap}
+.rv{background:transparent;font:inherit;font-size:11px;cursor:pointer}.rv-playtest{color:#7ab8ff;border-color:#7ab8ff}.rv-human{color:var(--warn);border-color:var(--warn)}.rv-direction{color:#c79bff;border-color:#c79bff}.rv-blocking{color:#ff7a7a;border-color:#ff7a7a;font-weight:600}
 .s-todo{color:var(--dim)}.s-prog{color:var(--accent);border-color:var(--accent)}.s-rev{color:var(--warn);border-color:var(--warn)}.s-rc{color:var(--rec);border-color:var(--rec)}.s-done{color:var(--ok);border-color:var(--ok)}
 button.btn,select{font:inherit;font-size:13px;background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:5px 10px;cursor:pointer}button.btn.pri{background:var(--accent);color:#fff;border-color:var(--accent)}button.btn.bad{color:var(--bad)}button.btn:disabled{opacity:.5;cursor:default}
 details{margin-top:6px}summary{cursor:pointer;color:var(--accent);font-size:13px}
@@ -49,6 +50,9 @@ const root=document.getElementById('root'), tabsEl=document.getElementById('tabs
 const S={clusters:[],items:[],decisions:[],tab:(location.hash||'#board').slice(1),db:null,loaded:{c:false,i:false,d:false},drafts:{},open:new Set(),filter:'all',pending:false};
 const h=(t,a,...k)=>{const e=document.createElement(t);for(const[n,v]of Object.entries(a||{})){if(n==='class')e.className=v;else if(n.startsWith('on'))e[n]=v;else if(v!==false&&v!=null)e.setAttribute(n,v);}for(const c of k.flat())if(c!=null&&c!==false)e.append(c.nodeType?c:document.createTextNode(String(c)));return e;};
 const pill=s=>h('span',{class:'pill s-'+sKey(s)},sLab(s));
+const RV=[['playtest','Playtest can cover it','A playtest round will exercise this; no separate review needed'],['human','Needs your review','Needs a human look that a playtest will not give'],['direction','Needs direction','Needs a decision or steer from you at some point'],['blocking','Blocking progress','Further work waits on this']];
+const rvLab=k=>(RV.find(r=>r[0]===k)||RV[1])[1];
+const rvBadge=i=>i.status==='Needs Review'?h('select',{class:'pill rv rv-'+(i.review||'human'),'aria-label':'Review type',title:(RV.find(r=>r[0]===(i.review||'human'))||RV[1])[2],onchange:e=>{setDoc('items/'+i.id,{review:e.target.value});}},...RV.map(r=>h('option',{value:r[0],selected:(i.review||'human')===r[0]},r[1]))):null;
 function busy(){const a=document.activeElement;return a&&root.contains(a)&&a.matches('textarea,input');}
 function render(){ if(busy()){S.pending=true;return;} S.pending=false;
   const open=S.decisions.filter(d=>d.status!=='decided').length;
@@ -61,7 +65,7 @@ function render(){ if(busy()){S.pending=true;return;} S.pending=false;
   root.replaceChildren(S.tab==='decisions'?decisions():S.tab==='items'?allItems():board());
 }
 function progress(it){const t=it.length||1;return h('div',{class:'bar',title:COLS.map(c=>it.filter(x=>x.status===c[0]).length+' '+c[2].toLowerCase()).join(', ')},...COLS.map(c=>{const n=it.filter(x=>x.status===c[0]).length;return n?h('i',{style:`width:${n/t*100}%;background:${{todo:'var(--line)',prog:'var(--accent)',rev:'var(--warn)',rc:'var(--rec)',done:'var(--ok)'}[c[1]]}`}):null;}));}
-function itemRow(i){return h('div',{class:'item'},h('span',{class:'id'},i.card.replace('PD-142.14.','.')),h('span',{class:'t'},i.title,i.note?h('small',{},i.note):null),pill(i.status));}
+function itemRow(i){return h('div',{class:'item'},h('span',{class:'id'},i.card.replace('PD-142.14.','.')),h('span',{class:'t'},i.title,i.note?h('small',{},i.note):null),pill(i.status),rvBadge(i));}
 function board(){const w=h('div',{class:'board'});
   for(const c of COLS){const cl=S.clusters.filter(x=>x.status===c[0]).sort((a,b)=>(a.order||0)-(b.order||0));
     const col=h('div',{class:'col'},h('h2',{},h('span',{},c[2]),h('span',{},cl.length)));
@@ -71,8 +75,8 @@ function board(){const w=h('div',{class:'board'});
       col.append(h('div',{class:'card'},h('h3',{},k.title),h('p',{},k.summary||''),progress(its),nd?h('div',{class:'meta'},nd+' decision'+(nd>1?'s':'')+' open in this cluster'):null,k.why?h('div',{class:'meta'},k.why):null,d,h('div',{class:'acts'},sel)));}
     w.append(col);}
   return w;}
-function allItems(){const w=h('div');const sts=['all',...COLS.map(c=>c[0])];const f=h('div',{class:'filters'},...sts.map(s=>h('button',{class:'btn'+(S.filter===s?' pri':''),onclick:()=>{S.filter=s;render();}},s==='all'?'All':sLab(s))));w.append(f);
-  const list=S.items.filter(i=>S.filter==='all'?true:i.status===S.filter).sort((a,b)=>a.cluster.localeCompare(b.cluster)||a.card.localeCompare(b.card,undefined,{numeric:true}));
+function allItems(){const w=h('div');const sts=['all',...COLS.map(c=>c[0]),...RV.map(r=>'rv:'+r[0])];const f=h('div',{class:'filters'},...sts.map(s=>h('button',{class:'btn'+(S.filter===s?' pri':''),onclick:()=>{S.filter=s;render();}},s==='all'?'All':s.startsWith('rv:')?rvLab(s.slice(3)):sLab(s))));w.append(f);
+  const list=S.items.filter(i=>S.filter==='all'?true:S.filter.startsWith('rv:')?(i.status==='Needs Review'&&(i.review||'human')===S.filter.slice(3)):i.status===S.filter).sort((a,b)=>a.cluster.localeCompare(b.cluster)||a.card.localeCompare(b.card,undefined,{numeric:true}));
   let last='';for(const i of list){if(i.cluster!==last){last=i.cluster;const k=S.clusters.find(x=>x.id===i.cluster);w.append(h('h3',{},k?k.title:i.cluster));}w.append(itemRow(i));}return w;}
 function decisions(){const w=h('div');const open=S.decisions.filter(d=>d.status!=='decided').sort((a,b)=>(a.order||0)-(b.order||0)),done=S.decisions.filter(d=>d.status==='decided').sort((a,b)=>(a.order||0)-(b.order||0));
   w.append(h('h3',{},'Open ('+open.length+')'));if(!open.length)w.append(h('div',{class:'msg'},'No open decisions.'));open.forEach(d=>w.append(decCard(d)));
