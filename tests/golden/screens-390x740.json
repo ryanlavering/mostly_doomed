@@ -1528,6 +1528,11 @@
     "cls": "",
     "shown": false
    },
+   "sheetgo": {
+    "tag": "span",
+    "cls": "",
+    "shown": false
+   },
    "tiles": {
     "tag": "div",
     "cls": "",
@@ -3279,6 +3284,11 @@
     "cls": "",
     "shown": false
    },
+   "sheetgo": {
+    "tag": "span",
+    "cls": "",
+    "shown": false
+   },
    "tiles": {
     "tag": "div",
     "cls": "",
@@ -4982,7 +4992,7 @@
      16,
      75,
      358,
-     101
+     68
     ]
    },
    "bagrow": {
@@ -4993,7 +5003,7 @@
      23,
      82,
      344,
-     87
+     54
     ]
    },
    "bagopen": {
@@ -5003,7 +5013,7 @@
     "box": [
      23,
      82,
-     344,
+     241,
      54
     ]
    },
@@ -5052,10 +5062,10 @@
     "cls": "",
     "shown": true,
     "box": [
-     23,
-     144,
-     344,
-     25
+     272,
+     82,
+     95,
+     54
     ]
    },
    "bagsetchip": {
@@ -5063,9 +5073,9 @@
     "cls": "bagslot dim",
     "shown": true,
     "box": [
-     23,
-     144,
-     56,
+     272,
+     82,
+     95,
      25
     ],
     "text": "No set"
@@ -5075,8 +5085,8 @@
     "cls": "bagslot dim",
     "shown": true,
     "box": [
-     85,
-     144,
+     272,
+     111,
      95,
      25
     ]
@@ -5086,8 +5096,8 @@
     "cls": "",
     "shown": true,
     "box": [
-     95,
-     148,
+     282,
+     115,
      75,
      17
     ]
@@ -5102,8 +5112,8 @@
     "cls": "",
     "shown": true,
     "box": [
-     95,
-     148,
+     282,
+     115,
      75,
      17
     ],
@@ -5150,10 +5160,15 @@
     "shown": true,
     "box": [
      0,
-     175,
+     143,
      390,
      43
     ]
+   },
+   "sheetgo": {
+    "tag": "span",
+    "cls": "",
+    "shown": false
    },
    "tiles": {
     "tag": "div",
@@ -5161,9 +5176,9 @@
     "shown": true,
     "box": [
      0,
-     218,
+     185,
      390,
-     522
+     555
     ]
    },
    "setlist": {
@@ -6553,6 +6568,11 @@
    },
    "sheettabs": {
     "tag": "div",
+    "cls": "",
+    "shown": false
+   },
+   "sheetgo": {
+    "tag": "span",
     "cls": "",
     "shown": false
    },

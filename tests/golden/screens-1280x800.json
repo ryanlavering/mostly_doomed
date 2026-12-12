@@ -1536,6 +1536,11 @@
     "cls": "",
     "shown": false
    },
+   "sheetgo": {
+    "tag": "span",
+    "cls": "",
+    "shown": false
+   },
    "tiles": {
     "tag": "div",
     "cls": "",
@@ -3294,6 +3299,11 @@
    },
    "sheettabs": {
     "tag": "div",
+    "cls": "",
+    "shown": false
+   },
+   "sheetgo": {
+    "tag": "span",
     "cls": "",
     "shown": false
    },
@@ -5183,6 +5193,11 @@
      43
     ]
    },
+   "sheetgo": {
+    "tag": "span",
+    "cls": "",
+    "shown": false
+   },
    "tiles": {
     "tag": "div",
     "cls": "",
@@ -6591,6 +6606,11 @@
    },
    "sheettabs": {
     "tag": "div",
+    "cls": "",
+    "shown": false
+   },
+   "sheetgo": {
+    "tag": "span",
     "cls": "",
     "shown": false
    },
