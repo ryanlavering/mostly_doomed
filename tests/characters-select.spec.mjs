@@ -31,3 +31,25 @@ test('the character design chip shows on their roll-log lines and initiative row
   await expect(page.locator('#logpanel .le .lithumb')).toHaveCount(1);
   await expect(page.locator('#logpanel .lir .lithumb')).toHaveCount(1);
 });
+test('round 9: "Fill it all in" keeps typed identity fields; a class typed in the creator gets its class saves in Edit', async ({ app, page }) => {
+  await setup(page, app);
+  await page.click('#bagbtn'); await page.click('#sheettabs button[data-tab="characters"]');
+  await page.click('#charlist .ch-top .btn.pri');
+  await page.locator('#charlist input[type=text]').nth(0).fill('Pip');
+  await page.locator('#charlist input[type=text]').nth(1).fill('Halfling');
+  await page.locator('#charlist input[type=text]').nth(2).fill('Wizard');
+  await page.click('#chcrall-in');
+  const vals = await page.evaluate(() => [...document.querySelectorAll('#charlist input[type=text]')].slice(0, 4).map(i => i.value));
+  expect(vals.slice(0, 3)).toEqual(['Pip', 'Halfling', 'Wizard']); expect(vals[3]).not.toBe('');   // background was empty, so it is filled
+  await page.click('#chcrhand');
+  await expect(page.locator('#charlist .ch-chip[data-k="int"]').first()).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#charlist .ch-chip[data-k="wis"]').first()).toHaveAttribute('aria-pressed', 'true');
+});
+test('round 9: choosing Scroll, Potion or Food on a new item defaults it to one use, not durable', async ({ app, page }) => {
+  const [a] = await setup(page, app);
+  await page.click('#bagbtn'); await page.click('#sheettabs button[data-tab="characters"]'); await page.locator(`#charlist [data-id="${a}"]`).click();
+  await page.click('.ch-subtab[data-sub="items"]'); await page.click('#chitemadd');
+  await page.fill('#chiname', 'Scroll of Sacred Flame'); await page.click('#chiform .ch-type[data-t="scroll"]');
+  await expect(page.locator('#chidurable')).not.toBeChecked(); await expect(page.locator('#chiuses')).toHaveValue('1');
+  await page.click('#chiform .ch-type[data-t="melee"]'); await page.check('#chidurable'); await page.click('#chiform .ch-type[data-t="generic"]'); await expect(page.locator('#chidurable')).toBeChecked();
+});
