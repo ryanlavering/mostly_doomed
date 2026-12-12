@@ -37,3 +37,13 @@ Several people at a physical table link their own devices (phones, tablets, desk
 ## Test plan
 - Port the Playwright 3-profile e2e (needs public relays; CI should use a local test relay or be tagged `@slow`/optional).
 - Real-device matrix before release: iPhone, iPad, Android phone, desktop with no camera (paste path), cellular vs Wi-Fi.
+
+## Large-screen mode (owner request 2026-12-12)
+A "large screen" view of the table (TV / big monitor / desktop; assumed to be one member's device acting as the table display, phones stay personal controllers. Open question: can several devices run it?). The mat shows a rolling tray per player, spaced around the table, with a common playfield in the middle (player models, enemy models, a movement grid, terrain, added over time).
+
+Two layouts:
+- **Sparse**: each player's tray is a separate area, separate from the others and from the common middle. Rolls never leave their tray. Trays are independent physics worlds, so this is the easy one.
+- **Dense**: one common area. Each roll starts from its player's side of the table and may spill over the common area under normal physics. Anything a roll knocks over (models, terrain, other dice) is picked up, righted and set back down as before, the same way bumped dice are handled on a reroll today.
+
+Key design point: shared physics. Pretty Dice's physics is its own, stepped at fixed 1/60 s with a seeded RNG (`mulberry32`, see `docs/design/testing.md`). A roll can therefore be an op carrying `{seed, throw params, start side}` and every device (and the large screen) replays it, instead of streaming frames. Risks to settle with a spike: bit-identical results across engines/devices (Math.* functions can differ; float order must match), and Dense mode where two rolls overlap in time (needs a deterministic ordering, e.g. roll ops processed in op-log order at fixed sim ticks, or a turn rule: one roll at a time). Result values are still written into the op log by the roller (honor system) so a replay mismatch cannot corrupt state: replay is for display, the op is the truth.
+The knocked-over reset in Dense mode needs each placed object to have a home position and facing, recorded in shared state, to be restored after the roll settles.
