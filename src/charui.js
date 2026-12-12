@@ -192,7 +192,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
       const amt = el('input'); amt.type = 'number'; amt.min = 0; amt.inputMode = 'numeric'; amt.id = 'chamt'; amt.placeholder = 'amount';
       const msg = el('div', 'ch-hint'); const fresh = () => go('sheet', c.id);
       const open = (kind) => { panel.hidden = panel.dataset.k === kind && !panel.hidden ? true : false; panel.dataset.k = kind; view.panel = panel.hidden ? null : kind;   /* the panel stays open across a damage / heal / XP change so several can be entered in a row */ amt.value = ''; panel.replaceChildren(amt); if (!panel.hidden) setTimeout(() => amt.focus(), 0);   /* decision 3: amount first */
-        const act = (t, cls, fn) => panel.append(btn(t, cls, () => { const n = amt.value === '' ? NaN : +amt.value; const res = fn(n); if (res && !res.ok) { msg.textContent = res.errors.join('; '); panel.append(msg); } else if (!(res && res.stay)) fresh(); }));
+        const act = (t, cls, fn) => panel.append(btn(t, cls, () => { msg.textContent = ''; msg.remove(); const n = amt.value === '' ? NaN : +amt.value; const res = fn(n); if (res && !res.ok) { msg.textContent = res.errors.join('; '); panel.append(msg); } else if (!(res && res.stay)) fresh(); }));
         if (kind === 'hp') { act('Damage', '', n => ops.hp(c.id, 'damage', n)); act('Heal', '', n => ops.hp(c.id, 'heal', n));   /* decision 3: no highlighted default */ act('Set', '', n => ops.hp(c.id, 'set', n)); }
         else { act('Add XP', 'pri', n => ops.addXp(c.id, n)); if (levelOf(c) < SHEETS[c.system || '5e'].maxLevel) act('Level up…', levelUpReady(c) ? 'pri' : '', () => { view.lvRoll = undefined; go('levelup', c.id); return { ok: true, stay: true }; }); } };
       if (c.hp) { const p = pill('HP', `${c.hp.cur ?? c.hp.max} / ${c.hp.max}`, 'hp wide'); p.id = 'chhppill'; p.tabIndex = 0; p.setAttribute('role', 'button'); p.title = 'Tap to take damage or heal'; const f = el('i'); f.style.width = Math.max(0, Math.min(100, 100 * (c.hp.cur ?? c.hp.max) / c.hp.max)) + '%'; p.prepend(f); p.onclick = () => open('hp'); r.append(p); }
@@ -491,8 +491,10 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
         stats: Object.fromEntries(ABILITIES.map(a => [a, +bonus[a].value ? { base: +base[a].value, bonus: +bonus[a].value } : { base: +base[a].value }])),
         proficient: { skills, saves: [...saves] }, traits: [...traits], freeform: ruleBox.checked ? undefined : true, design: design || undefined, castAbility: castSel.value || undefined };
       if (ruleBox.checked && patch.species !== c.species) for (const k of traitsForSpecies(patch.species)) if (!patch.traits.includes(k)) patch.traits.push(k);   // changing species to Halfling adds Halfling Lucky (it can be switched off again)
+      const problems = []; if (!name.value.trim()) problems.push('Give the character a name.'); if (hp.value !== '' && !(+hp.value >= 1)) problems.push('Max HP must be 1 or more.');   // round 12: say it plainly, next to the Save the player just pressed
+      if (problems.length) { errs.replaceChildren(...problems.map(e => el('div', '', e))); errs.scrollIntoView({ block: 'center' }); return; }
       const r = ops.edit(c.id, patch);
-      if (!r.ok) { errs.replaceChildren(...r.errors.map(e => el('div', '', e))); return; }
+      if (!r.ok) { errs.replaceChildren(...r.errors.map(e => el('div', '', e))); errs.scrollIntoView({ block: 'center' }); return; }
       go('sheet', c.id);
     };
     // PD-142.14.46: Delete / Cancel / Save sit at the top beside the heading (controls default to the top); a sticky copy stays at the bottom for long scrolls.

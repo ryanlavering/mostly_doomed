@@ -488,3 +488,14 @@ body:has(#bagsheet:not([hidden])) #toast{position:fixed;top:auto;bottom:calc(14p
 #undotoast .btn{min-height:36px}
 .ch-delbox{border:1px solid var(--danger,#c0504d);border-radius:10px;padding:10px;margin:0 0 10px;display:grid;gap:8px}
 .ch-delbox input{width:100%;box-sizing:border-box;min-height:40px}
+
+/* round 12 phone and clarity fixes */
+@media (max-width:520px){
+  .ch-conds .ch-chip,#logpanel .lidc button{min-height:36px;padding:6px 12px}
+  #logpanel .lidr .linkbtn,#logpanel .row .linkbtn{min-height:36px;min-width:36px}
+}
+.ch-types>*{min-width:0}.ch-iform{overflow-x:hidden}
+#logpanel .linkbtn[aria-pressed="true"]{font-weight:700;text-decoration:none;background:rgba(255,255,255,.14);border-radius:6px;padding:2px 8px}
+.ch-iform .ch-field:has(>input[type=checkbox]){display:flex;align-items:center;justify-content:space-between;gap:10px}
+.ch-iform .ch-field>input[type=checkbox]{flex:none;width:auto!important;min-width:0}
+.ch-iform .ch-field:has(>input[type=checkbox])>span{min-width:0;flex:1 1 auto;overflow-wrap:anywhere}
