@@ -447,3 +447,4 @@ body:has(#bagsheet:not([hidden])) #toast{position:fixed;top:auto;bottom:calc(14p
 #bagcharmenu button:hover,#bagcharmenu button.on{background:rgba(255,255,255,.1)} #bagcharmenu button.on{color:var(--accent)}
 #bagcharmenu .th{width:20px;height:20px;border-radius:50%;background-size:cover;background-position:center;flex:none}
 #bagcharmenu .empty{padding:7px 8px;opacity:.6;font-size:12px}
+.ch-tsub{display:inline;margin-left:8px;font-size:12px;font-weight:400;color:var(--muted,#9aa3b5)}

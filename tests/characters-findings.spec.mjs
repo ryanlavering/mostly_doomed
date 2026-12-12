@@ -42,7 +42,7 @@ test('an empty bag still suggests starter items; the sheet names species and cla
   await app.open({ seed: 3 });
   const id = await app.run(pd => { pd.charOps.list().slice().forEach(c => pd.charOps.remove(c.id)); const id = pd.charOps.create('Pip'); pd.charOps.edit(id, { species: 'Halfling', class: 'Rogue' }); return id; });
   await page.click('#bagbtn'); await page.click('#sheettabs button[data-tab="characters"]'); await page.click('#charlist .ch-card');
-  await expect(page.locator('#charlist .ch-chip.who')).toContainText('Halfling Rogue · level 1');
+  await expect(page.locator('#charlist .ch-bar .ch-tsub')).toContainText('Halfling Rogue · level 1');
   await page.click('.ch-subtab[data-sub="items"]'); await page.click('#chitemadd'); await page.fill('#chiname', 'heal');
   await expect(page.locator('#chihits .ch-hit').first()).toContainText('Healing potion');
   expect(id).toBeTruthy(); await page.click('.ch-bar .ch-back');

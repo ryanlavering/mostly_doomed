@@ -167,7 +167,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     root.replaceChildren(top, ...(cards.length ? cards : [el('p', 'ch-empty', 'No characters yet. Add one to keep stats, sheet rolls and traits in the bag.')]));
   }
 
-  function bar(title, back, ...right) { const b = el('div', 'ch-bar'), bk = el('button', 'ch-back', '‹'); bk.type = 'button'; bk.setAttribute('aria-label', 'Back'); bk.onclick = back; b.append(bk, el('span', 'ch-t', title), ...right); return b; }
+  function bar(title, back, sub, ...right) { const b = el('div', 'ch-bar'), bk = el('button', 'ch-back', '‹'); bk.type = 'button'; bk.setAttribute('aria-label', 'Back'); bk.onclick = back; const t = el('span', 'ch-t', title); if (sub) t.append(el('small', 'ch-tsub', sub)); b.append(bk, t, ...right); return b; }
 
   function sheet(c) {
     setTitle(c.name);
@@ -204,12 +204,11 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     const sub = view.sub || 'sheet', tabs = el('div', 'ch-subtabs'); tabs.setAttribute('role', 'tablist');
     for (const [k, t] of [['sheet', 'Sheet'], ['items', `Items${(c.items || []).length ? ' ' + c.items.length : ''}`], ['notes', 'Notes'], ['log', 'Character log']]) { const b = el('button', 'ch-subtab' + (sub === k ? ' on' : ''), t); b.type = 'button'; b.dataset.sub = k; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', sub === k); b.onclick = () => { view.sub = k; view.editItem = null; render(); }; tabs.append(b); }
     wrap.append(tabs);
-    if (sub !== 'sheet') { ({ items: itemsPanel, notes: notesPanel, log: logPanel })[sub](c, wrap); root.replaceChildren(bar(c.name, () => go('list'), useBtn(c), btn('Edit', '', () => go('edit', c.id))), wrap); return; }
+    if (sub !== 'sheet') { ({ items: itemsPanel, notes: notesPanel, log: logPanel })[sub](c, wrap); root.replaceChildren(bar(c.name, () => go('list'), [c.species, c.class].filter(Boolean).join(' ') + ` · level ${levelOf(c)}`, useBtn(c), btn('Edit', '', () => go('edit', c.id))), wrap); return; }
     const stats = el('div', 'ch-stats');
     for (const a of ABILITIES) { const t = el('div', 'ch-stat'); t.dataset.ab = a; const v = c.stats && c.stats[a], bonus = v && typeof v === 'object' ? (v.bonus || 0) : 0;
       t.append(el('small', '', a), el('b', '', scoreOf(c, a)), el('u', '', bonus ? `${v.base}${signed(bonus)}` : ' '), el('i', '', signed(modOf(c, a)))); stats.append(t); }
-    const chips = el('div', 'ch-chips'); { const who = [c.species, c.class].filter(Boolean).join(' '); if (who) chips.append(el('span', 'ch-chip who', `${who} · level ${levelOf(c)}`)); }   // PD-142.14.4.1.8: who this is
-    chips.append(el('span', 'ch-chip', `Prof ${signed(profOf(c))}`));
+    const chips = el('div', 'ch-chips');     chips.append(el('span', 'ch-chip', `Prof ${signed(profOf(c))}`));
     if (c.alignment) { const a = el('span', 'ch-chip', ALIGNMENT_NAMES[c.alignment]); a.title = ALIGNMENT_LINES[c.alignment]; chips.append(a); }
     for (const id of c.traits || []) { const tr = TRAITS[id]; const t = el('span', 'ch-chip trait', tr ? tr.name : id); if (tr) t.title = tr.summary; chips.append(t); }
     wrap.append(stats, chips);
@@ -223,7 +222,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
       zap.onclick = e => { e.stopPropagation(); if (rollRow(c.id, r.key, 'quick') && view.mode === 'sheet') render(); };   // the last-roll chip follows a quick roll
       row.onclick = () => rollRow(c.id, r.key, 'mat'); row.onkeydown = e => { if (e.target === row && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); rollRow(c.id, r.key, 'mat'); } };
       row.append(el('span', 'ch-tag ' + r.kind, r.kind), el('div', 'ch-grow', r.label), el('span', 'ch-bonus', signed(r.bonus)), zap); wrap.append(row); }
-    root.replaceChildren(bar(c.name, () => go('list'), useBtn(c), btn('Edit', '', () => go('edit', c.id))), wrap);
+    root.replaceChildren(bar(c.name, () => go('list'), [c.species, c.class].filter(Boolean).join(' ') + ` · level ${levelOf(c)}`, useBtn(c), btn('Edit', '', () => go('edit', c.id))), wrap);
   }
 
 
