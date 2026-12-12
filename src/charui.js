@@ -1,7 +1,7 @@
 // Characters tab of the bag panel (spike stage 3, docs/design/characters-spike.md, mock-ups 1 to 3): the store ops, the card list, the Sheet view and the edit form.
 // Everything draws into one container; the bag, save and DOM helpers come in through mountCharacters so this file knows nothing about the rest of the app.
 import { castingAbility, ABILITIES, ABILITY_NAMES, HIT_DICE, LIMITS, SHEETS, ALIGNMENT_NAMES, ALIGNMENT_LINES, ALIGNMENTS, normalizeCharacter, newCharacter, scoreOf, modOf, profOf, levelOf, levelUpReady, passivePerception, initiativeBonus,
-  skillLevel, saveProficient, sheetRolls, signed, hpGuide, changeHp, levelUp, applyAsi, libraryAdd, librarySearch, useItem, healingDice, traitsForSpecies, xpForNext, classRules, proficiencyReport } from './characters.js';
+  skillLevel, saveProficient, sheetRolls, signed, hpGuide, changeHp, levelUp, applyAsi, slotMax, slotsUsed, slotsLeft, hasSlots, slotFor, casterKind, hitDiceLeft, libraryAdd, librarySearch, useItem, healingDice, traitsForSpecies, xpForNext, classRules, proficiencyReport } from './characters.js';
 import { CONDITIONS, cleanConds, toggleCond } from './dmkit.js';
 import { TRAITS, traitFits } from './traits.js';
 import { LEANINGS, STANDARD_ARRAY, POINT_BUY, pointBuyCost, diceRule, rollScore, arrayByLeaning, randomName, randomOption, pickAlignment, quickCharacter } from './creator.js';
@@ -65,17 +65,51 @@ export function makeCharOps({ getBag, save, slug, uniqueId, uniqueName }) {
       const need = ((SHEETS[c.system || '5e'] || SHEETS['5e']).xp || [])[r.level - 1]; const e = this.edit(id, { level: r.level, hp: r.character.hp, ...(a ? { stats: a.character.stats } : {}), ...(need !== undefined && (c.xp || 0) < need ? { xp: need } : {}) });   /* round 11: levelling up brings XP up to that level's threshold */ if (!e.ok) return e;
       this.event(id, 'level', `Level ${r.level}: +${r.gain} HP (${r.usedAverage ? 'average' : 'rolled ' + roll})${a ? ', ' + a.changes.join(' ') : r.asi ? ', ability score increase due' : ''}`, { level: r.level, gain: r.gain, roll: r.usedAverage ? null : roll }); return { ok: true, ...r };
     },
+    /** Spell slots and rests (owner 2026-12-12). A slot is spent or given back one at a time; every change is one `slot` line in the log. Slots never block: with none left the caller only warns. */
+    setSlotsUsed(id, level, used, why) {
+      const c = find(id); if (!c) return { ok: false, errors: ['No such character'] };
+      const max = slotMax(c)[level - 1]; if (!(level >= 1 && level <= 9) || !(max > 0)) return { ok: false, errors: ['No slots at that level'] };
+      const u = { ...((c.slots && c.slots.used) || {}) }, n = Math.max(0, Math.min(max, used | 0)), from = slotsUsed(c)[level - 1]; if (n === from) return { ok: true, level, left: max - n };
+      if (n) u[level] = n; else delete u[level];
+      const r = this.edit(id, { slots: { ...(c.slots || {}), used: u } }); if (!r.ok) return r;
+      this.event(id, 'slot', `${why || (n > from ? 'Spent' : 'Gave back')} a level ${level} slot (${max - n} of ${max} left)`, { level, from, to: n }); return { ok: true, level, left: max - n };
+    },
+    /** The slot a spell of this level would use, spent. null when none is left. */
+    castSpell(id, spellLevel, name) {
+      const c = find(id); if (!c || !(spellLevel >= 1) || !hasSlots(c)) return null;
+      const lv = slotFor(c, spellLevel); if (!lv) return { none: true };
+      const r = this.setSlotsUsed(id, lv, slotsUsed(c)[lv - 1] + 1, `Cast ${name || 'a spell'}: spent`); return r.ok ? { level: lv, left: r.left, upcast: lv > spellLevel } : null;
+    },
+    /** A rest. kind 'short' | 'long'. Returns a plain-words summary of what came back (the screen shows it and offers Undo from a snapshot). */
+    rest(id, kind) {
+      const c = find(id); if (!c) return { ok: false, errors: ['No such character'] }; const long = kind === 'long', bits = [], patch = {};
+      if (hasSlots(c) && (long || casterKind(c) === 'pact') && slotsUsed(c).some(n => n)) { patch.slots = { ...(c.slots || {}), used: {} }; bits.push(casterKind(c) === 'pact' ? 'pact slots' : 'spell slots'); }
+      if (long && c.hp && (c.hp.cur ?? c.hp.max) < c.hp.max) { patch.hp = { max: c.hp.max, cur: c.hp.max }; bits.push('HP'); }
+      if (long && (c.hdUsed || 0) > 0) { const give = Math.max(1, Math.floor(levelOf(c) / 2)); patch.hdUsed = Math.max(0, c.hdUsed - give); bits.push(`${c.hdUsed - patch.hdUsed} hit dice`); }
+      const its = (c.items || []).map(i => ((i.recharge === 'long' && long) || i.recharge === 'short') && Number.isInteger(i.usesMax) && (i.uses ?? i.usesMax) < i.usesMax ? { ...i, uses: i.usesMax } : i), nItems = its.filter((i, k) => i !== c.items[k]).length;
+      if (nItems) { patch.items = its; bits.push(nItems === 1 ? '1 item' : nItems + ' items'); }
+      if (Object.keys(patch).length) { const r = this.edit(id, patch); if (!r.ok) return r; }
+      const text = `${long ? 'Long' : 'Short'} rest: ${bits.length ? bits.join(', ') + ' back' : 'nothing to restore'}`; this.event(id, 'rest', text, { kind, restored: bits });
+      return { ok: true, text, restored: bits };
+    },
+    /** Spend a hit die on a short rest: `roll` is the die result; heals roll + Con modifier (at least 1), never past max. */
+    spendHitDie(id, roll) {
+      const c = find(id); if (!c || !c.hp) return { ok: false, errors: ['No such character'] }; if (hitDiceLeft(c) <= 0) return { ok: false, errors: ['No hit dice left'] };
+      const heal = Math.max(1, (roll | 0) + modOf(c, 'con')), cur = c.hp.cur ?? c.hp.max, to = Math.min(c.hp.max, cur + heal);
+      const r = this.edit(id, { hdUsed: (c.hdUsed || 0) + 1, hp: { max: c.hp.max, cur: to } }); if (!r.ok) return r;
+      this.event(id, 'rest', `Spent a hit die: healed ${to - cur} (${to}/${c.hp.max})`, { kind: 'hitdie', roll, from: cur }); return { ok: true, healed: to - cur };
+    },
     /** Items (stage 6). Every change goes through edit() so the whole character is validated; the bag-wide library remembers each saved item. */
     addItem(id, item) {
       const c = find(id); if (!c) return { ok: false, errors: ['No such character'] };
-      const it = { id: 'i' + Date.now().toString(36) + (seq++).toString(36), name: String(item.name || '').trim(), type: item.type || 'generic', uses: item.uses === undefined ? null : item.uses, equipped: !!item.equipped, ...(item.notes ? { notes: item.notes } : {}) };
+      const it = { id: 'i' + Date.now().toString(36) + (seq++).toString(36), name: String(item.name || '').trim(), type: item.type || 'generic', uses: item.uses === undefined ? null : item.uses, equipped: !!item.equipped, ...(item.recharge === 'short' || item.recharge === 'long' ? { recharge: item.recharge, ...(Number.isInteger(item.usesMax) ? { usesMax: item.usesMax } : {}) } : {}), ...(item.notes ? { notes: item.notes } : {}) };
       if (!it.name) return { ok: false, errors: ['An item needs a name'] };
       const r = this.edit(id, { items: [...(c.items || []), it] }); if (!r.ok) return r;
       getBag().itemLibrary = libraryAdd(getBag().itemLibrary, it); this.event(id, 'item', `Added ${it.name}`, { kind: 'add', item: it.id }); return { ok: true, item: it };
     },
     editItem(id, itemId, patch) {
       const c = find(id); if (!c) return { ok: false, errors: ['No such character'] }; const cur = (c.items || []).find(i => i.id === itemId); if (!cur) return { ok: false, errors: ['No such item'] };
-      const next = { ...cur, ...patch }; if (patch.notes === '' || patch.notes === undefined && 'notes' in patch) delete next.notes;
+      const next = { ...cur, ...patch }; if (patch.notes === '' || patch.notes === undefined && 'notes' in patch) delete next.notes; if (!next.recharge) { delete next.recharge; delete next.usesMax; }
       if (!String(next.name || '').trim()) return { ok: false, errors: ['An item needs a name'] };
       const r = this.edit(id, { items: c.items.map(i => i.id === itemId ? next : i) }); if (r.ok) { getBag().itemLibrary = libraryAdd(getBag().itemLibrary, next); save(); } return r;
     },
@@ -227,6 +261,22 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
       for (const id of c.traits || []) { const tr = TRAITS[id]; if (tr && tr.toggle) tog(id, tr.name, tr.summary + ' Stays on until you switch it off.'); }
       wrap.append(strip);
     }
+    {   // owner 2026-12-12: spell slots (tap a pip to spend it, tap a spent one to give it back) and Rest (short or long, with an Undo bar)
+      const box = el('div', 'ch-slots'), max = slotMax(c), used = slotsUsed(c); box.id = 'chslots';
+      max.forEach((n, i) => { if (!n) return; const row = el('div', 'ch-slotrow'); row.append(el('span', 'ch-slotl', `Level ${i + 1}`));
+        for (let k = 0; k < n; k++) { const spent = k >= n - used[i], b = el('button', 'ch-pip' + (spent ? ' spent' : '')); b.type = 'button'; b.dataset.lv = i + 1; b.setAttribute('aria-pressed', !spent); b.setAttribute('aria-label', `Level ${i + 1} slot ${k + 1} of ${n}: ${spent ? 'spent, tap to give back' : 'available, tap to spend'}`);
+          b.onclick = () => { if (ops.setSlotsUsed(c.id, i + 1, used[i] + (spent ? -1 : 1)).ok) go('sheet', c.id); }; row.append(b); }
+        row.append(el('small', 'ch-slotn', `${n - used[i]} / ${n}`)); box.append(row); });
+      if (box.childNodes.length) { box.prepend(el('div', 'ch-lbl', casterKind(c) === 'pact' ? 'Pact slots (back on a short rest)' : 'Spell slots')); wrap.append(box); }
+      const rr = el('div', 'ch-acts ch-restrow'); rr.id = 'chrest'; const rbox = el('div', 'ch-restbox'); rbox.id = 'chrestbox'; rbox.hidden = true;
+      const close = () => { rbox.hidden = true; rbox.replaceChildren(); };
+      const apply = (kind) => { const snap = ops.snapshot(c.id), r = ops.rest(c.id, kind); if (!r.ok) { rbox.replaceChildren(el('div', 'ch-errs', r.errors.join('; '))); return; } go('sheet', c.id); offerUndo(r.text + '.', () => { ops.restore(snap); go('sheet', c.id); }); };
+      const openRest = kind => { const long = kind === 'long'; rbox.hidden = false; rbox.dataset.k = kind; rbox.replaceChildren(el('div', 'ch-hint', long ? 'Long rest: spell slots, HP, half your hit dice (at least one) and items that come back on a rest. Exhaustion levels are not tracked, lower them yourself.' : (casterKind(c) === 'pact' ? 'Short rest: pact slots and items that come back on a short rest. You can also spend hit dice to heal.' : 'Short rest: items that come back on a short rest. You can also spend hit dice to heal.')));
+        const row = el('div', 'ch-acts'); row.append(btn(long ? 'Take a long rest' : 'Take a short rest', 'pri', () => apply(kind)));
+        if (!long && c.hp && c.hitDie && hitDiceLeft(c) > 0) row.append(btn(`Spend a hit die (${hitDiceLeft(c)} left)`, '', () => { rollDie(c.id, c.hitDie, 'Short rest hit die', v => { ops.spendHitDie(c.id, v); go('sheet', c.id); }); }));
+        row.append(btn('Cancel', '', close)); rbox.append(row); };
+      const sb = btn('Short rest', '', () => openRest('short')), lb = btn('Long rest', '', () => openRest('long')); sb.id = 'chshort'; lb.id = 'chlong'; rr.append(sb, lb); wrap.append(rr, rbox);
+    }
     const own = getBag().sets.filter(s => s.character === c.id);
     if (own.length) { wrap.append(el('div', 'ch-lbl', `${c.name}'s sets`)); for (const s of own) { const r = el('div', 'ch-row'); r.append(el('div', 'ch-grow', s.name)); wrap.append(r); } }
     wrap.append(el('div', 'ch-lbl', `From ${c.name}'s sheet`));
@@ -335,14 +385,17 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     name.oninput = () => { hits.replaceChildren(); if (it) return; for (const e of librarySearch(getBag().itemLibrary, name.value)) { const h = el('button', 'ch-hit'); h.type = 'button'; h.append(itemIcon(e.type, 18), el('span', '', e.name), el('small', '', e.uses === null ? 'durable' : e.uses + (e.uses === 1 ? ' use' : ' uses'))); h.onclick = () => { name.value = e.name; draft.type = e.type; uses.value = e.uses === null ? '' : e.uses; durable.checked = e.uses === null; notes.value = e.notes || ''; sync(); paintTypes(); hits.replaceChildren(); }; hits.append(h); } };
     paintTypes(); sync();
     const err = el('div', 'ch-errs'); err.setAttribute('role', 'alert');
-    const save = btn('Save item', 'pri', () => { const patch = { name: name.value.trim(), type: draft.type, uses: durable.checked || uses.value === '' ? null : +uses.value, notes: notes.value, equipped: eqBox.checked };
+    const save = btn('Save item', 'pri', () => { const patch = { name: name.value.trim(), type: draft.type, uses: durable.checked || uses.value === '' ? null : +uses.value, notes: notes.value, equipped: eqBox.checked, recharge: rcSel.value, usesMax: rcSel.value ? (rcMax.value === '' ? (uses.value === '' ? undefined : +uses.value) : +rcMax.value) : undefined };
       const r = it ? ops.editItem(c.id, it.id, patch) : ops.addItem(c.id, patch); if (r.ok) { view.editItem = null; render(); } else err.textContent = r.errors.join('; '); }); save.id = 'chisave';
     const del = it ? btn('Remove', 'danger', () => { const snap = ops.snapshot(c.id), nm = it.name; ops.removeItem(c.id, it.id); view.editItem = null; render(); offerUndo(`${nm} removed.`, () => { const cur = ops.find(c.id); if (cur && snap) { const back = snap.c.items.find(x => x.id === it.id), at = snap.c.items.findIndex(x => x.id === it.id), items = cur.items.filter(x => x.id !== it.id); items.splice(Math.min(at, items.length), 0, back); ops.edit(c.id, { items }); render(); } }); }) : null; if (del) del.id = 'chidel';
     const lab = (t, n) => { const l = el('label', 'ch-field'); l.append(el('span', '', t), n); return l; };
     const durLab = el('label', 'ch-field'); durLab.append(el('span', '', 'Durable (no uses to count)'), durable);
     const eqBox = el('input'); eqBox.type = 'checkbox'; eqBox.id = 'chiequipped'; eqBox.checked = !!draft.equipped; const eqLab = el('label', 'ch-field'); eqLab.append(el('span', '', 'Equipped (weapons that are equipped get attack and damage rows)'), eqBox);
+    const rcSel = el('select'); rcSel.id = 'chirecharge'; for (const [v, t] of [['', 'Never'], ['short', 'Short rest'], ['long', 'Long rest']]) rcSel.append(new Option(t, v)); rcSel.value = draft.recharge || '';
+    const rcMax = el('input'); rcMax.type = 'number'; rcMax.min = 1; rcMax.max = 999; rcMax.id = 'chiusesmax'; rcMax.inputMode = 'numeric'; rcMax.placeholder = 'uses'; rcMax.value = draft.usesMax ?? ''; rcMax.setAttribute('aria-label', 'Uses it comes back to');
+    const rcLab = el('label', 'ch-field'); rcLab.append(el('span', '', 'Comes back on a rest'), rcSel, rcMax);
     const acts = el('div', 'ch-acts'); acts.append(btn('Cancel', '', () => { view.editItem = null; render(); }), ...(del ? [del] : []), save);
-    f.append(lab('Name', name), hits, el('div', 'ch-lbl', 'Type'), typeRow, lab('Uses left', uses), durLab, eqLab, lab('Notes', notes), err, acts); return f;
+    f.append(lab('Name', name), hits, el('div', 'ch-lbl', 'Type'), typeRow, lab('Uses left', uses), durLab, rcLab, eqLab, lab('Notes', notes), err, acts); return f;
   }
 
   const combo = (input, options, label) => { const cw = el('div', 'ch-combo'), pop = el('div', 'ch-pop'), arrow = el('button', 'ch-arrow', '\u25BE'); arrow.type = 'button'; arrow.setAttribute('aria-label', label); pop.hidden = true;
@@ -451,6 +504,9 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     const ac = field('Armor class', num(c.ac, 0, 40)); ac.id = 'chac';
     const hp = field('Max HP', num(c.hp && c.hp.max, 1, 9999)); hp.id = 'chhp';
     const castSel = el('select'); castSel.id = 'chcast'; castSel.append(new Option('From the class', '')); for (const a of ABILITIES) castSel.append(new Option(ABILITY_NAMES[a] || a, a)); castSel.value = c.castAbility || ''; field('Spellcasting ability', castSel);   // PD-142.14.15
+    const slotIn = {}; { const row = el('div', 'ch-slotedit'), tbl = slotMax({ ...c, slots: undefined }); row.append(el('div', 'ch-lbl', 'Spell slots per level (blank: from the class)'));
+      const g = el('div', 'ch-statgrid'); for (let l = 1; l <= 9; l++) { const cell = el('div', 'ch-sg'); cell.append(el('small', '', 'L' + l)); const inp = el('input'); inp.type = 'number'; inp.min = 0; inp.max = 9; inp.id = 'chsl-' + l; inp.inputMode = 'numeric'; inp.placeholder = String(tbl[l - 1] || 0); inp.value = c.slots && c.slots.max && Number.isInteger(c.slots.max[l]) ? c.slots.max[l] : ''; inp.setAttribute('aria-label', 'Level ' + l + ' slots'); slotIn[l] = inp; cell.append(inp); g.append(cell); }
+      row.append(g); f.append(row); }
     const hpHint = el('div', 'ch-hint'); hpHint.id = 'chhphint'; f.append(hpHint);   // a typed max HP always wins; this only shows what 5e would give
     const showHint = () => { const g = hpGuide({ ...c, level: +lvl.value || 1, hitDie: hd.value ? +hd.value : undefined, stats: Object.fromEntries(ABILITIES.map(a => [a, { base: +(base[a] || { value: 10 }).value || 10, bonus: +((bonus[a] || { value: 0 }).value) || 0 }])) }); hpHint.textContent = g ? `5e would give ${g.total} (first level ${g.first}, then ${g.perLevel} a level on average). Your number is used as typed.` : 'Pick a hit die to see what 5e would give.'; };
     const hd = el('select'); hd.id = 'chhd'; hd.append(new Option('none', '')); for (const d of sys.hitDice || HIT_DICE) hd.append(new Option('d' + d, d)); hd.value = c.hitDie || (CLASS_DIE[c.class] ? String(CLASS_DIE[c.class]) : ''); field('Hit die', hd);   // round 10: a standard class opens with its hit die
@@ -489,7 +545,8 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
       const patch = { name: name.value.trim() || c.name, class: cls.value.trim() || undefined, species: species.value.trim() || undefined, background: background.value.trim() || undefined, level: +lvl.value || 1, xp: xpF.value === '' ? 0 : +xpF.value, ac: ac.value === '' ? undefined : +ac.value,
         hitDie: hd.value ? +hd.value : undefined, hp: hp.value === '' ? undefined : { max: +hp.value, cur: (c.hp && c.hp.cur !== undefined && c.hp.cur < c.hp.max) ? Math.min(c.hp.cur, +hp.value) : +hp.value },
         stats: Object.fromEntries(ABILITIES.map(a => [a, +bonus[a].value ? { base: +base[a].value, bonus: +bonus[a].value } : { base: +base[a].value }])),
-        proficient: { skills, saves: [...saves] }, traits: [...traits], freeform: ruleBox.checked ? undefined : true, design: design || undefined, castAbility: castSel.value || undefined };
+        proficient: { skills, saves: [...saves] }, traits: [...traits], freeform: ruleBox.checked ? undefined : true, design: design || undefined, castAbility: castSel.value || undefined,
+        slots: (() => { const mx = {}; for (let l = 1; l <= 9; l++) if (slotIn[l].value !== '') mx[l] = +slotIn[l].value; const cur = { ...(c.slots || {}) }; if (Object.keys(mx).length) cur.max = mx; else delete cur.max; return Object.keys(cur).length ? cur : undefined; })() };
       if (ruleBox.checked && patch.species !== c.species) for (const k of traitsForSpecies(patch.species)) if (!patch.traits.includes(k)) patch.traits.push(k);   // changing species to Halfling adds Halfling Lucky (it can be switched off again)
       const problems = []; if (!name.value.trim()) problems.push('Give the character a name.'); if (hp.value !== '' && !(+hp.value >= 1)) problems.push('Max HP must be 1 or more.');   // round 12: say it plainly, next to the Save the player just pressed
       if (problems.length) { errs.replaceChildren(...problems.map(e => el('div', '', e))); errs.scrollIntoView({ block: 'center' }); return; }

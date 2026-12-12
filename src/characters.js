@@ -183,6 +183,29 @@ export function sheetRolls(ch, ref = null) {
 /* Pack-backed rows (spike, DM kit packs): an equipped item named like a pack weapon gets attack and damage rows; an item named like a pack
  * spell (or "Scroll of <spell>") gets spell attack / damage rows. ref = { weapon(name), spell(name) } returning the pack record or null. */
 const CAST_AB = { bard: 'cha', paladin: 'cha', sorcerer: 'cha', warlock: 'cha', cleric: 'wis', druid: 'wis', ranger: 'wis', wizard: 'int', artificer: 'int' };
+/* Spell slots (SRD 5.1 class tables). Full casters, half casters (slots from level 2) and the Warlock's pact slots (all one level, back on a short rest). Third-casters are not in the SRD: type the slots in Edit. */
+export const CASTER_KIND = { bard: 'full', cleric: 'full', druid: 'full', sorcerer: 'full', wizard: 'full', paladin: 'half', ranger: 'half', warlock: 'pact' };
+const SLOTS_FULL = [[2], [3], [4, 2], [4, 3], [4, 3, 2], [4, 3, 3], [4, 3, 3, 1], [4, 3, 3, 2], [4, 3, 3, 3, 1], [4, 3, 3, 3, 2], [4, 3, 3, 3, 2, 1], [4, 3, 3, 3, 2, 1], [4, 3, 3, 3, 2, 1, 1], [4, 3, 3, 3, 2, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1, 1], [4, 3, 3, 3, 3, 1, 1, 1, 1], [4, 3, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 3, 2, 2, 1, 1]];
+const SLOTS_HALF = [[], [2], [3], [3], [4, 2], [4, 2], [4, 3], [4, 3], [4, 3, 2], [4, 3, 2], [4, 3, 3], [4, 3, 3], [4, 3, 3, 1], [4, 3, 3, 1], [4, 3, 3, 2], [4, 3, 3, 2], [4, 3, 3, 3, 1], [4, 3, 3, 3, 1], [4, 3, 3, 3, 2], [4, 3, 3, 3, 2]];
+const PACT = [[1, 1], [2, 1], [2, 2], [2, 2], [2, 3], [2, 3], [2, 4], [2, 4], [2, 5], [2, 5], [3, 5], [3, 5], [3, 5], [3, 5], [3, 5], [3, 5], [4, 5], [4, 5], [4, 5], [4, 5]];   // [slots, their level] by character level
+export const casterKind = ch => CASTER_KIND[String((ch && ch.class) || '').trim().toLowerCase()] || null;
+/** Slots per spell level 1..9 (array of 9): what the class table gives, then anything typed in Edit (`slots.max`) on top. Only the 5e sheet has slots. */
+export function slotMax(ch) {
+  const out = Array(9).fill(0); if (!ch || (ch.system && ch.system !== '5e')) return out;
+  const k = casterKind(ch), L = Math.max(1, Math.min(20, levelOf(ch)));
+  if (k === 'full') SLOTS_FULL[L - 1].forEach((n, i) => { out[i] = n; });
+  else if (k === 'half') SLOTS_HALF[L - 1].forEach((n, i) => { out[i] = n; });
+  else if (k === 'pact') { const [n, lv] = PACT[L - 1]; out[lv - 1] = n; }
+  const o = ch.slots && ch.slots.max; if (o && typeof o === 'object') for (let i = 1; i <= 9; i++) if (isInt(o[i], 0, 9)) out[i - 1] = o[i];
+  return out;
+}
+export const slotsUsed = ch => { const m = slotMax(ch), u = (ch && ch.slots && ch.slots.used) || {}; return m.map((n, i) => isInt(u[i + 1], 0, 9) ? Math.min(u[i + 1], n) : 0); };
+export const slotsLeft = ch => { const m = slotMax(ch), u = slotsUsed(ch); return m.map((n, i) => n - u[i]); };
+export const hasSlots = ch => slotMax(ch).some(n => n > 0);
+/** The slot a spell of `level` would use: its own level if one is left, else the next level up that has one. null when none is left. */
+export function slotFor(ch, level) { const l = slotsLeft(ch); for (let i = Math.max(1, level | 0); i <= 9; i++) if (l[i - 1] > 0) return i; return null; }
+/** Hit dice: one per level, spent on a short rest. A long rest gives back half the total (at least one). */
+export const hitDiceLeft = ch => Math.max(0, levelOf(ch) - (ch && isInt(ch.hdUsed, 0, 20) ? ch.hdUsed : 0));
 /** The ability spells use for this character, and where it came from ('set' | 'class' | 'guess'); null when it cannot be told. */
 export function castingAbility(ch) { if (ch && ch.castAbility) return { ab: ch.castAbility, from: 'set' }; const k = CAST_AB[String((ch && ch.class) || '').toLowerCase()]; return k ? { ab: k, from: 'class' } : null; }
 const DICE = /(\d+)d(\d+)/;
@@ -203,8 +226,9 @@ function refRows(ch, ref) {
     if (!sp) continue;
     const cab = ch.castAbility || CAST_AB[String(ch.class || '').toLowerCase()] || (sp.classes || []).map(c => CAST_AB[String(c).toLowerCase()]).find(Boolean) || 'int', cm = modOf(ch, cab) + profOf(ch);
     const dm = /(\d+d\d+)[^.]{0,40}?\bdamage\b/.exec(sp.text || '');
-    if (/spell attack/i.test(sp.text || '')) out.push({ key: 'satk:' + it.id, kind: 'ATTACK', label: `${sp.name} spell attack (${cab.toUpperCase()})`, tags: ['attack', 'spell'], ability: cab, bonus: cm, terms: d20 });
-    if (dm) out.push({ key: 'sdmg:' + it.id, kind: 'DAMAGE', label: `${sp.name} damage (${dm[1]})`, tags: ['damage', 'spell'], ability: cab, bonus: 0, terms: diceTerms(dm[1]) });
+    const ownCharges = /^(scroll|wand|staff) of /i.test(it.name || ''), lvl = isInt(sp.level, 1, 9) && !ownCharges ? sp.level : 0, hasAtk = /spell attack/i.test(sp.text || ''), castTag = (isCast) => lvl && isCast ? { spell: { name: sp.name, level: lvl } } : {};   // the roll that stands for casting spends a slot: the attack, else the damage
+    if (/spell attack/i.test(sp.text || '')) out.push({ key: 'satk:' + it.id, kind: 'ATTACK', label: `${sp.name} spell attack (${cab.toUpperCase()})`, tags: ['attack', 'spell'], ability: cab, bonus: cm, terms: d20, ...castTag(true) });
+    if (dm) out.push({ key: 'sdmg:' + it.id, kind: 'DAMAGE', label: `${sp.name} damage (${dm[1]})`, tags: ['damage', 'spell'], ability: cab, bonus: 0, terms: diceTerms(dm[1]), ...castTag(!hasAtk) });
     if (/saving throw/i.test(sp.text || '') && !/spell attack/i.test(sp.text || '')) out.push({ key: 'sdc:' + it.id, kind: 'DC', label: `${sp.name} save DC ${8 + cm} (${cab.toUpperCase()})`, tags: ['spell'], ability: cab, bonus: 0, terms: [] , info: true });
   }
   return out;
@@ -225,6 +249,8 @@ function checkItem(it) {
   if (!it || typeof it !== 'object' || typeof it.id !== 'string' || !it.id || typeof it.name !== 'string') return null;
   const out = { id: it.id.slice(0, 40), name: it.name.slice(0, LIMITS.itemName), type: ITEM_TYPES.includes(it.type) ? it.type : 'generic', uses: cleanUses(it.uses), equipped: !!it.equipped };
   if (typeof it.notes === 'string' && it.notes) out.notes = it.notes.slice(0, LIMITS.itemNotes);
+  if (it.recharge === 'short' || it.recharge === 'long') out.recharge = it.recharge;   // comes back on a short or long rest, up to usesMax
+  if (isInt(it.usesMax, 0, 999)) out.usesMax = it.usesMax;
   if (it.effect && typeof it.effect === 'object' && typeof it.effect.note === 'string') out.effect = { note: it.effect.note.slice(0, 200), turns: isInt(it.effect.turns, 1, 999) ? it.effect.turns : null };
   return out;
 }
@@ -252,6 +278,8 @@ export function normalizeCharacter(raw) {
   if ('class' in c && typeof c.class !== 'string') drop('class', 'must be text');
   else if (typeof c.class === 'string') c.class = c.class.slice(0, 40);
   if ('conditions' in c) { if (Array.isArray(c.conditions)) c.conditions = cleanConds(c.conditions); else drop('conditions', 'must be a list'); }   // Frightened, Poisoned... shown on the sheet and in the tracker
+  if ('slots' in c) { const sl = c.slots; if (!sl || typeof sl !== 'object' || Array.isArray(sl)) drop('slots', 'is not an object'); else { for (const f of ['max', 'used']) if (f in sl) { const o = sl[f]; if (!o || typeof o !== 'object' || Array.isArray(o)) { delete sl[f]; dropped.push(`character ${label}: slots.${f} is not an object`); } else for (const [k, v] of Object.entries(o)) if (!/^[1-9]$/.test(k) || !isInt(v, 0, 9)) { delete o[k]; dropped.push(`character ${label}: slots.${f}.${k} is not 0 to 9`); } } } }
+  if ('hdUsed' in c && !isInt(c.hdUsed, 0, 20)) drop('hdUsed', 'must be 0 to 20');
   if ('castAbility' in c && c.castAbility !== '' && c.castAbility !== undefined && !ABILITIES.includes(c.castAbility)) drop('castAbility', 'must be one of the six abilities');   // PD-142.14.15: which ability spell attacks and save DCs use; empty = from the class
   if ('active' in c) { if (c.active && typeof c.active === 'object' && !Array.isArray(c.active)) { const o = {}; for (const [k, v] of Object.entries(c.active)) if (v === true && typeof k === 'string' && k.length <= 40) o[k] = true; c.active = o; } else drop('active', 'must be a set of switches'); }   // PD-142.14.52: adv, dis and the situational traits that are switched on
   if ('freeform' in c && typeof c.freeform !== 'boolean') drop('freeform', 'must be true or false');   // true = the Standard rules switch is off for this character
