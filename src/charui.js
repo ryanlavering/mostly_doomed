@@ -349,7 +349,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     const clL = line('Class', text('cls', 40), () => { cr.cls = randomOption(rng, 'class', sys, lean); cr.gen.cls = true; again(); }, 'chcrclass'); combo(clL.input, Object.keys(sh.classes || {}), 'Standard classes'); clL.dice();
     const bgL = line('Background', text('background', 40), () => { cr.background = randomOption(rng, 'background', sys); cr.gen.background = true; again(); }, 'chcrbg'); combo(bgL.input, sh.backgrounds || [], 'Standard backgrounds'); bgL.dice();
     { const li = el('input'); li.type = 'number'; li.min = 1; li.max = sh.maxLevel || 20; li.value = cr.level || 1; li.id = 'chcrlevel'; li.inputMode = 'numeric'; li.onkeydown = e => e.stopPropagation(); li.oninput = () => { cr.level = Math.max(1, Math.min(sh.maxLevel || 20, Math.floor(+li.value) || 1)); }; line('Level', li); w.append(el('div', 'ch-hint', 'Starting XP is set to the level. Max HP is set in Edit, which shows what 5e would give.')); }
-    { const l = el('div', 'ch-lbl', 'Dice design'); w.append(l, designPicker(cr.design, d => { cr.design = d; })); }
+    { const l = el('div', 'ch-lbl', 'Dice design'); w.append(l, designPicker(cr.design, d => { cr.design = d; })); w.append(el('div', 'ch-hint', 'Default: no design of its own; the dice look like whatever is on the mat.')); }
     const ls = el('select'); ls.id = 'chcrlean'; for (const [k, v] of Object.entries(LEANINGS)) ls.append(new Option(v.label, k)); ls.value = cr.leaning; ls.onchange = () => { cr.leaning = ls.value; again(); };
     const lL = el('label', 'ch-field'); lL.append(el('span', '', 'Leaning'), ls); w.append(lL);
     const abbr = a => (ABILITY_NAMES[a] || a).slice(0, 3).toUpperCase(), rules = a => diceRule(lean, a);

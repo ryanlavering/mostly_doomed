@@ -21,10 +21,14 @@ Open the **Bag** and choose the **Characters** tab (next to Designs and Sets).
 - The top shows your **last roll** as a chip, then **HP**, **AC** and **XP**. Tap HP to take damage, heal or set it. The latest HP change shows beside it with **Undo**; every change is also written to the character's Log.
 - **Tap a row** (a skill, save or ability) to put its dice on the mat, so you throw them. The **lightning** button on the row rolls it at once and shows the result without leaving the sheet. After a mat roll a **Back to NAME** chip returns to the sheet.
 - **Traits** change rolls: Halfling Lucky rerolls a natural 1, Alert adds to initiative, Feral Instinct gives advantage on initiative, Jack of All Trades adds half your proficiency to untrained skills. A trait shows a tick when it is on (toggle them in Edit), and a roll shows a note saying what it did.
-- **Initiative:** rolling Initiative from the sheet adds the character to the initiative tracker. On a phone the tracker is in the table pane (the cube button, **Show pane**, then the **Log** tab).
+- **Initiative:** rolling Initiative from the sheet adds the character to the initiative tracker. The tracker is at the top of the **Log** tab of the table pane. In Play mode the Bag has its own **Table** and **Log** buttons that close it and switch the pane; in Design mode the cube button opens Utilities, so use **Switch to Play** first (the Log tab only exists in Play).
 - **Weapon rows:** an **Equipped** melee, ranged or two-hand item whose name matches a weapon in the SRD pack (Longsword, Shortbow, Dagger and so on) adds an **Attack** row (d20 + Strength or Dexterity + proficiency) and a **Damage** row (the weapon's dice + the same modifier). Finesse and ranged weapons use Dexterity when it is higher. Unequipped items add no rows. Tick **Equipped** in the Add item form or on the item's card.
 - **Spell rows:** an item named like an SRD spell (for example **Fire Bolt**, or **Scroll of Sacred Flame**) adds a **spell attack** row when the spell has an attack roll, a **Damage** row when its text gives damage dice, and a **save DC** line (8 + proficiency + casting modifier) when it asks for a saving throw. The casting ability comes from the class (Wizard Intelligence, Cleric Wisdom, Bard Charisma and so on); a class with no known casting ability falls back to Intelligence. The spell attack and save DC rows name the ability used, for example **(INT)**.
 - Sheet rows use stat names (`d20+dex+prof`, `d20+str+level`) behind the scenes. Sets and the dock roll box take plain numbers: a set such as `d20+5` is fine, `d20+int+prof` is not yet (it says so when you try).
+
+- **Dice design:** *Default* means the character has no design of its own, so its dice look like whatever is on the mat. Choose one of your bag's designs and **Use** puts it on the mat. The header chip in the Bag picks which character is rolling.
+- **Actions and folds:** attack, damage and spell lines come first as **Actions**, then Initiative, then **Saving throws** and **Skills**, which fold up (tap the heading; the choice is remembered on this device).
+- **Starting scores** in the creator explain themselves: a short line under the method chips says what rolling, the standard array and point buy do.
 
 ## Items, notes and log
 
@@ -34,5 +38,5 @@ Open the **Bag** and choose the **Characters** tab (next to Designs and Sets).
 
 ## Edit and level up
 
-- **Edit** changes every field. **Max HP** is whatever you type; a hint shows what the standard rules would give. Save and Cancel stay at the bottom. **Delete** asks for a second tap.
+- **Edit** changes every field. **Max HP** is whatever you type; a hint shows what the standard rules would give. **Delete**, **Cancel** and **Save** sit beside the heading at the top (a copy stays at the bottom while you scroll). **Delete** asks for a second tap. **Spellcasting ability** picks the score spell attacks and save DCs use; leave it on *From the class* unless your character differs. **Standard rules** (on by default) fills in class saves and limits skills to the class picks plus the background's; turn it off to choose freely.
 - Tap **XP** then **Level up…**. The level-up screen offers **To the mat** (throw the hit die yourself) or **Take the average**, shows the new Max HP, and asks for an ability score improvement at the levels that have one (+2 to one score or +1 to two, 20 at most). **Apply** is final.
