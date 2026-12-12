@@ -23,7 +23,11 @@ export default defineConfig({
     // --disable-accelerated-2d-canvas (4.1 baseline, docs/design/v41-baseline.md): with software GL, Chrome rasterises every 2D canvas
     // (the number atlases, design pictures) in the swiftshader GPU process too; that work queues up unseen while the page is paused
     // (about 5 s per design build) and the next WebGL sync call waits for all of it, which froze tests for up to 90 s. On the CPU it takes milliseconds.
-    launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required', '--disable-accelerated-2d-canvas'] },
+    // PD_GPU=1 (PD-142.14.44, experiment): WSL2 GPU through Mesa d3d12 instead of SwiftShader. Never for goldens or other pixel specs (docs/design/gpu-testing-experiment.md).
+    launchOptions: process.env.PD_GPU
+      ? { args: ['--use-gl=angle', '--use-angle=gl', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required', '--disable-accelerated-2d-canvas'],
+          env: { ...process.env, GALLIUM_DRIVER: 'd3d12', LD_LIBRARY_PATH: '/usr/lib/wsl/lib:' + (process.env.LD_LIBRARY_PATH || ''), MESA_D3D12_DEFAULT_ADAPTER_NAME: 'NVIDIA' } }
+      : { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required', '--disable-accelerated-2d-canvas'] },
   },
   // Shared-page specs and fresh-page specs live in separate projects, so they run in separate workers and browsers:
   // in a browser that also holds the paused shared page, a new page's WebGL context takes ~18 s to create (PD-20.7).
