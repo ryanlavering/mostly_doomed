@@ -1,6 +1,6 @@
 # Traits model (PD-142.14.52): design note
 
-Status: proposal, owner reads confirmed 2026-12-11; two questions open (end of this note). Nothing is built.
+Status: approved (decisions at the end). Not built yet.
 
 ## Today
 - `src/traits.js` `TRAITS` is a fixed table (halfling-lucky, feral-instinct, alert, jack-of-all-trades). Each has `tags` (which rolls it touches), an optional `rule` (a dice rewrite such as `d20 -> d20r1`) or `bonus`, a `summary` and a `note`.
@@ -26,6 +26,7 @@ Status: proposal, owner reads confirmed 2026-12-11; two questions open (end of t
 ## Tests when built
 Pure: requires-filter, adv + dis cancel, toggle off means no effect. UI: toggle survives reload, picker filter changes with Standard rules.
 
-## Open questions (on the board)
-1. Does Adv/Dis clear after one roll? Lean **yes** (matches how it is used at the table; a sticky toggle is easy to forget). A pin option could be added later.
-2. Does Rage share the permanent list with a toggle, or sit apart? Lean **same list**, toggle shown only for traits flagged `toggle`.
+## Decisions (owner, 2026-12-12, board 13 and 14)
+1. **Adv/Dis clear after one roll.** Tap again for the next roll.
+2. **Rage-like traits share the one trait list**; a switch shows only for traits flagged `toggle`.
+Status: approved, build queued after the full test run.
