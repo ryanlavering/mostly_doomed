@@ -21,7 +21,7 @@ ordinal: 475000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Owner 2026-12-12. A large-screen view of the game table: the mat shows a rolling tray for each player, spaced around the table, and a common playfield in the middle for player models, enemy models, a movement grid, terrain and so on, added over time. Two layouts: Sparse (player trays separate from each other and from the common area) and Dense (one common area; each player rolls from their side and rolls may spill over the common area under physics; anything knocked over is picked up, righted and set back down, like bumped dice on a reroll). Design: docs/design/game-table-integration.md, section Large-screen mode. Cards: PD-271 replayable rolls, PD-272 Sparse layout, PD-273 Dense shared area + knocked-over reset, PD-274 playfield scaffold.
+Owner 2026-12-12. A large-screen view of the game table: the mat shows a rolling tray for each player, spaced around the table, and a common playfield in the middle for player models, enemy models, a movement grid, terrain and so on, added over time. Two layouts: Sparse (player trays separate from each other and from the common area) and Dense (one common area; each player rolls from their side and rolls may spill over the common area under physics; anything knocked over is picked up, righted and set back down, like bumped dice on a reroll). Design: docs/design/game-table-integration.md, section Large-screen mode. Cards: PD-273 replayable rolls, PD-275 Sparse layout, PD-276 Dense shared area + knocked-over reset, PD-274 playfield scaffold.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
