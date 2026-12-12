@@ -282,12 +282,11 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     if (own.length) { wrap.append(el('div', 'ch-lbl', `${c.name}'s sets`)); for (const s of own) { const r = el('div', 'ch-row'); r.append(el('div', 'ch-grow', s.name)); wrap.append(r); } }
     wrap.append(el('div', 'ch-lbl', `From ${c.name}'s sheet`));
     const mkRow = r => {
-      if (r.info) { const ir = el('div', 'ch-row'); ir.dataset.key = r.key; ir.append(el('span', 'ch-tag ' + r.kind, r.kind), el('div', 'ch-grow', r.label)); return ir; }
-      const row = el('div', 'ch-row go'); row.dataset.key = r.key; row.tabIndex = 0; row.setAttribute('role', 'button'); row.title = 'Set the dice out on the mat';
-      const zap = el('button', 'ch-zap', '⚡'); zap.type = 'button'; zap.title = 'Quick roll'; zap.setAttribute('aria-label', 'Quick roll ' + r.label);
+      const row = el('div', 'ch-row go'); row.dataset.key = r.key; row.tabIndex = 0; row.setAttribute('role', 'button'); row.title = r.noRoll ? 'Post the DC to the roll log' : 'Set the dice out on the mat';
+      const zap = el('button', 'ch-zap', '⚡'); zap.type = 'button'; zap.title = r.noRoll ? 'Post the DC to the roll log' : 'Quick roll'; if (r.noRoll) { zap.textContent = 'Log'; zap.classList.add('ch-logbtn'); } zap.setAttribute('aria-label', 'Quick roll ' + r.label);
       zap.onclick = e => { e.stopPropagation(); if (rollRow(c.id, r.key, 'quick') && view.mode === 'sheet') render(); };   // the last-roll chip follows a quick roll
-      row.onclick = () => rollRow(c.id, r.key, 'mat'); row.onkeydown = e => { if (e.target === row && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); rollRow(c.id, r.key, 'mat'); } };
-      row.append(el('span', 'ch-tag ' + r.kind, r.kind), el('div', 'ch-grow', r.label), el('span', 'ch-bonus', signed(r.bonus)), zap); return row; };
+      row.onclick = () => rollRow(c.id, r.key, r.noRoll ? 'quick' : 'mat'); row.onkeydown = e => { if (e.target === row && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); rollRow(c.id, r.key, 'mat'); } };
+      row.append(el('span', 'ch-tag ' + r.kind, r.kind), el('div', 'ch-grow', r.label), r.noRoll ? el('span', 'ch-bonus', 'DC ' + r.dc) : el('span', 'ch-bonus', signed(r.bonus)), zap); return row; };
     // PD-142.14.32 / .42: Actions (weapon and spell rows) first, then initiative, then saves and skills that fold up (the choice is remembered on this device)
     const rolls = sheetRolls(c, packRef), isAct = r => ['ATTACK', 'DAMAGE', 'DC'].includes(r.kind);
     const FOLD = 'prettydice.sheetFolded', folded = () => { try { return JSON.parse(localStorage.getItem(FOLD) || '{}'); } catch { return {}; } };

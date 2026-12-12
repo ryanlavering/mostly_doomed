@@ -57,3 +57,5 @@ Open the **Bag** and choose the **Characters** tab (next to Designs and Sets).
 ## Links that open a screen
 
 Add these to the page address to land somewhere specific: `?room=play` or `?room=design`; `?char=Mira` (a name, an id or a 1-based number) with `&view=items`, `notes`, `log`, `edit` or `rest`; `?pane=table`, `games` or `log`; and `?demo=wizard` or `?demo=dm` to add a clearly named sample (Demo Wizard, or three tracker rows and an attack) so a link has something to show. `?notation=d4` sets the dice on the mat. They only press the controls you would.
+
+A save spell's DC row (for example "Burning Hands save DC 13 (INT)") sits above that spell's damage row. Tap it, or its Log button, to post the DC to the roll log with nothing rolled; it spends the spell slot like an attack does, with Undo. The damage row does not spend a slot for a save spell.
