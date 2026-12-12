@@ -25,11 +25,11 @@ Owner request: see monsters "on the table" (DM first, players too), show other g
 3. Table sharing (PD-259): the DM device publishes the *player-visible projection* of session state; players subscribe. The projection function (filter hidden rows, convert HP to bands, drop secret rolls) is written in step 2 so sharing only needs a transport.
 4. DM writes player HP/conditions (needs sharing and permissions).
 
-## Open questions
-- Does pausing a session also pause timers (durations of conditions/spells)? Not tracked yet; proposed: no timers in v1.
-- One session at a time, or several (campaigns)? Proposed: several saved, one active.
-- Should ended sessions be deletable? Proposed: yes with confirm; export first is suggested.
-- Health bands: fixed thresholds (≥ 100%, > 50%, ≤ 50% bloodied, ≤ 25% near death, 0 defeated) or DM-configurable? Proposed fixed in v1.
+## Open questions (answered by the owner, 2026-12-11)
+- Timers: pause when the app is closed; timers count only time with the app open. (Timers themselves are still not tracked in v1.)
+- Sessions: several saved sessions, not just one active; they can run in parallel.
+- Ended sessions are deletable (confirm; export first is suggested).
+- Health bands: fixed thresholds: Healthy > 50%, Bloodied <= 50%, Critical <= 25%, 0 defeated. Not DM-configurable in v1.
 
 ## Money and item costs
 Players have no money yet. Proposal: a **purse** on the character (`cp/sp/ep/gp/pp`, integers, with a "convert/make change" helper) and an optional party purse in the session. Item costs come from pack `cost` strings (e.g. "15 gp"), parsed to copper for compare/buy/sell. A character item can remember its source pack entry so the cost is shown on the sheet. Buying = subtract from purse (Undo supported like healing items); selling = add at a configurable fraction (default half). Treasure from encounters adds to the party purse. Not built; cards filed.
