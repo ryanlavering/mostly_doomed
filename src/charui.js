@@ -3,7 +3,7 @@
 import { castingAbility, ABILITIES, ABILITY_NAMES, HIT_DICE, LIMITS, SHEETS, ALIGNMENT_NAMES, ALIGNMENT_LINES, ALIGNMENTS, normalizeCharacter, newCharacter, scoreOf, modOf, profOf, levelOf, levelUpReady, passivePerception, initiativeBonus,
   skillLevel, saveProficient, sheetRolls, signed, hpGuide, changeHp, levelUp, applyAsi, libraryAdd, librarySearch, useItem, healingDice, traitsForSpecies, xpForNext, classRules, proficiencyReport } from './characters.js';
 import { CONDITIONS, cleanConds, toggleCond } from './dmkit.js';
-import { TRAITS } from './traits.js';
+import { TRAITS, traitFits } from './traits.js';
 import { LEANINGS, STANDARD_ARRAY, POINT_BUY, pointBuyCost, diceRule, rollScore, arrayByLeaning, randomName, randomOption, pickAlignment, quickCharacter } from './creator.js';
 import { genBackstory, renderBackstory } from './backstory.js';
 import { itemIcon, ITEM_ICONS, ITEM_LABELS } from './itemicons.js';
@@ -212,6 +212,14 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     if (c.alignment) { const a = el('span', 'ch-chip', ALIGNMENT_NAMES[c.alignment]); a.title = ALIGNMENT_LINES[c.alignment]; chips.append(a); }
     for (const id of c.traits || []) { const tr = TRAITS[id]; const t = el('span', 'ch-chip trait', tr ? tr.name : id); if (tr) t.title = tr.summary; chips.append(t); }
     wrap.append(stats, chips);
+    {   // PD-142.14.52: Advantage and Disadvantage for every character (they clear after one roll), plus the situational traits the character has (Rage)
+      const act = c.active || {}, strip = el('div', 'ch-chips ch-sit'); strip.id = 'chsituation'; strip.append(el('span', 'ch-sitl', 'Situation:'));
+      const tog = (id, label, title) => { const b = el('button', 'ch-chip' + (act[id] ? ' trait' : ''), label); b.type = 'button'; b.dataset.sit = id; b.setAttribute('aria-pressed', !!act[id]); b.title = title;
+        b.onclick = () => { const n = { ...(c.active || {}) }; if (n[id]) delete n[id]; else n[id] = true; if (ops.edit(c.id, { active: n }).ok) go('sheet', c.id); }; strip.append(b); };
+      tog('adv', 'Advantage', 'Your next d20 roll is made with advantage (two dice, keep the higher), then this switches off'); tog('dis', 'Disadvantage', 'Your next d20 roll is made with disadvantage (two dice, keep the lower), then this switches off');
+      for (const id of c.traits || []) { const tr = TRAITS[id]; if (tr && tr.toggle) tog(id, tr.name, tr.summary + ' Stays on until you switch it off.'); }
+      wrap.append(strip);
+    }
     const own = getBag().sets.filter(s => s.character === c.id);
     if (own.length) { wrap.append(el('div', 'ch-lbl', `${c.name}'s sets`)); for (const s of own) { const r = el('div', 'ch-row'); r.append(el('div', 'ch-grow', s.name)); wrap.append(r); } }
     wrap.append(el('div', 'ch-lbl', `From ${c.name}'s sheet`));
@@ -465,7 +473,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
       k => classSkill(k));
     chipRow('Saving throws', ABILITIES.map(k => ({ k, label: k })), k => saves.has(k), k => { const r = rules(); if (r && r.saves.includes(k)) return; if (saves.has(k)) { saves.delete(k); return; } if (r && [...saves].filter(a => !r.saves.includes(a)).length >= r.extraSaves) { ruleNote.textContent = `Only ${r.extraSaves} save beyond the class pair; untick the extra one first.`; return; } saves.add(k); },
       k => { const r = rules(); return !!r && r.saves.includes(k); });
-    chipRow('Traits', Object.entries(TRAITS).map(([k, t]) => ({ k, label: t.name })), k => traits.has(k), k => { traits.has(k) ? traits.delete(k) : traits.add(k); });
+    chipRow('Traits', Object.entries(TRAITS).filter(([k, t]) => c.freeform || traits.has(k) || traitFits(t, c)).map(([k, t]) => ({ k, label: t.name })), k => traits.has(k), k => { traits.has(k) ? traits.delete(k) : traits.add(k); });
     refreshRules(); showHint();
     for (const e of [lvl, hd, ...Object.values(base), ...Object.values(bonus)]) { e.addEventListener('input', showHint); e.addEventListener('change', showHint); }
     const save1 = () => {

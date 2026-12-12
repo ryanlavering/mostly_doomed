@@ -252,6 +252,7 @@ export function normalizeCharacter(raw) {
   else if (typeof c.class === 'string') c.class = c.class.slice(0, 40);
   if ('conditions' in c) { if (Array.isArray(c.conditions)) c.conditions = cleanConds(c.conditions); else drop('conditions', 'must be a list'); }   // Frightened, Poisoned... shown on the sheet and in the tracker
   if ('castAbility' in c && c.castAbility !== '' && c.castAbility !== undefined && !ABILITIES.includes(c.castAbility)) drop('castAbility', 'must be one of the six abilities');   // PD-142.14.15: which ability spell attacks and save DCs use; empty = from the class
+  if ('active' in c) { if (c.active && typeof c.active === 'object' && !Array.isArray(c.active)) { const o = {}; for (const [k, v] of Object.entries(c.active)) if (v === true && typeof k === 'string' && k.length <= 40) o[k] = true; c.active = o; } else drop('active', 'must be a set of switches'); }   // PD-142.14.52: adv, dis and the situational traits that are switched on
   if ('freeform' in c && typeof c.freeform !== 'boolean') drop('freeform', 'must be true or false');   // true = the Standard rules switch is off for this character
   for (const k of ['species', 'background']) { if (k in c && typeof c[k] !== 'string') drop(k, 'must be text'); else if (typeof c[k] === 'string') c[k] = c[k].slice(0, 40); }   // pick-or-type text, no rules yet
   if ('design' in c && typeof c.design !== 'string') drop('design', 'must be a design id');

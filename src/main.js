@@ -1307,7 +1307,8 @@ const setOps={
 { const open=setOps.open; setOps.open=function(...a){ if(lobbyHold()){ lobbyOff(); setPane('table'); } return open.apply(this,a); }; }   // PD-206 I9: a set pick in the lobby releases the hold first (the player's dice back), then the set's dice go on the mat
 /* characters spike stage 4: a row of a character's sheet. Resolved for the character (bonus in, traits applied), then either set out on the mat to be rolled by the player, or rolled in place (the lightning button). */
 function sheetRoll(cid,key,mode){ const c=chars.ops.find(cid); if(!c||gameRun()) return false; const row=sheetRolls(c,packRef()).find(r=>r.key===key); if(!row) return false;
-  const res=resolveRoll({terms:row.terms,mod:row.bonus},c,row.tags); if(res.error) return false;
+  const res=resolveRoll({terms:row.terms,mod:row.bonus,ability:row.ability},c,row.tags); if(res.error) return false;
+  if(c.active&&(c.active.adv||c.active.dis)&&res.notes.some(n=>['adv','dis','advdis'].includes(n.trait))) chars.ops.edit(cid,{active:Object.fromEntries(Object.entries(c.active).filter(([k])=>k!=='adv'&&k!=='dis'))});   /* decision 13: Advantage and Disadvantage clear after the roll they were used on */
   const label=`${row.label} · ${c.name}`, notation=fmtNotation(res.terms,res.mod);
   if(mode==='quick'){ return setOps.quickOf({name:label,terms:res.terms,mod:res.mod,logExtra:(detail,total)=>{ const notes=traitReports(res.notes,detail); chars.ops.event(cid,'roll',`${row.label} ${total} (quick) ${notes.length?'('+notes.join('; ')+')':''}`.trim(),{key,detail}); initFromRoll(cid,key,total); return {character:cid,tags:row.tags,...(notes.length?{notes}:{})}; }})!==null; }
   checkpoint(); { const bx=$('rollbox'); if(bx){ bx.value=''; bx.classList.remove('bad'); bx.title=DOCK_TIP; } }

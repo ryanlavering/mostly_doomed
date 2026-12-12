@@ -39,7 +39,7 @@ test('the Characters tab: add, edit, see the sheet and the card, and it all surv
   await page.click('#charlist .ch-chip[data-k="stealth"]'); await page.click('#charlist .ch-chip[data-k="stealth"]');   // proficient, then expertise
   await page.click('#charlist .ch-chip[data-k="perception"]');
   await page.click('#charlist .ch-chip[data-k="dex"]');                  // saving throws share keys with the ability names: the dex save chip
-  await page.click('#charlist .ch-chip[data-k="halfling-lucky"]');
+  await page.click('#charlist .ch-chip[data-k="alert"]');
   await page.click('#charlist .ch-acts:not(.ch-acts-top) .btn.pri');                       // Save: back to the sheet
   const dex = page.locator('#charlist .ch-stat[data-ab="dex"]');
   await expect(dex.locator('b')).toHaveText('17'); await expect(dex.locator('u')).toHaveText('14+3'); await expect(dex.locator('i')).toHaveText('+3');
@@ -48,7 +48,7 @@ test('the Characters tab: add, edit, see the sheet and the card, and it all surv
   await expect(page.locator('#charlist .ch-row[data-key="skill:perception"] .ch-bonus')).toHaveText('+4');
   await expect(page.locator('#charlist .ch-row[data-key="save:dex"] .ch-bonus')).toHaveText('+5');
   await expect(page.locator('#charlist .ch-row[data-key="init"] .ch-bonus')).toHaveText('+3');
-  await expect(page.locator('#charlist .ch-chip.trait')).toHaveText('Halfling Lucky');
+  await expect(page.locator('#charlist .ch-chip.trait')).toHaveText("Alert");
   await expect(page.locator('#charlist .ch-sheet .ch-q.hp')).toContainText('24 / 24');
   await page.click('#charlist .ch-back');                                // back to the list: one card with its quick stats
   const card = page.locator('#charlist .ch-card');
@@ -60,7 +60,7 @@ test('the Characters tab: add, edit, see the sheet and the card, and it all surv
   await expect(page.locator('#charlist .ch-card .ch-nm')).toContainText('Vex');
   /* the id was made when the character was added and stays put when it is renamed */
   const saved = await app.run(pd => pd.bagToJSON().characters[0]);
-  expect(saved).toMatchObject({ id: 'new-character', name: 'Vex', class: 'Rogue', level: 3, ac: 15, hp: { max: 24, cur: 24 }, hitDie: 8, traits: ['halfling-lucky'],
+  expect(saved).toMatchObject({ id: 'new-character', name: 'Vex', class: 'Rogue', level: 3, ac: 15, hp: { max: 24, cur: 24 }, hitDie: 8, traits: ['alert'],
     stats: { dex: { base: 14, bonus: 3 }, wis: { base: 14 }, str: { base: 8 } }, proficient: { skills: { stealth: 2, perception: 1 }, saves: ['dex', 'int'] } });   // a standard class (Rogue, typed) sets its two saves: dex and int
 });
 

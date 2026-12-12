@@ -18,10 +18,11 @@ export function applyRule(rule, terms) {
 }
 const luckyReport = detail => { const m = String(detail).match(/\b1→\d+/g); return m ? 'Lucky: ' + m.join(', ') : null; };   // nothing to report when no 1 came up   // read back from the roll's own detail text (the engine's log line)
 export const TRAITS = {
-  'halfling-lucky': { name: 'Halfling Lucky', tags: ['attack', 'check', 'save'], rule: 'd20 -> d20r1', summary: 'When you roll a 1 on a d20 for an attack, check or save, reroll the die and use the new roll.', note: 'Lucky: a natural 1 is rerolled', report: luckyReport },
-  'feral-instinct': { name: 'Feral Instinct', tags: ['initiative'], rule: 'd20 -> d20adv', summary: 'Barbarian: you have advantage on initiative rolls.', note: 'Feral Instinct: advantage on initiative' },
+  'halfling-lucky': { requires: { species: 'halfling' }, name: 'Halfling Lucky', tags: ['attack', 'check', 'save'], rule: 'd20 -> d20r1', summary: 'When you roll a 1 on a d20 for an attack, check or save, reroll the die and use the new roll.', note: 'Lucky: a natural 1 is rerolled', report: luckyReport },
+  'feral-instinct': { requires: { class: 'barbarian' }, name: 'Feral Instinct', tags: ['initiative'], rule: 'd20 -> d20adv', summary: 'Barbarian: you have advantage on initiative rolls.', note: 'Feral Instinct: advantage on initiative' },
+  rage: { requires: { class: 'barbarian' }, toggle: true, abilities: ['str'], name: 'Rage', tags: ['check', 'save'], rule: 'd20 -> d20adv', summary: 'Barbarian, while raging (switch it on in the sheet): advantage on Strength checks and Strength saving throws.', note: 'Rage: advantage on Strength' },
   alert: { name: 'Alert', tags: ['initiative'], bonus: () => 5, summary: 'Feat: +5 to initiative.', note: 'Alert: +5 to initiative' },
-  'jack-of-all-trades': { name: 'Jack of All Trades', tags: ['untrained'], bonus: ch => Math.floor(profOf(ch) / 2), summary: 'Bard: add half your proficiency bonus (rounded down) to any skill check you are not proficient in.', note: 'Jack of All Trades: half proficiency added' },
+  'jack-of-all-trades': { requires: { class: 'bard' }, name: 'Jack of All Trades', tags: ['untrained'], bonus: ch => Math.floor(profOf(ch) / 2), summary: 'Bard: add half your proficiency bonus (rounded down) to any skill check you are not proficient in.', note: 'Jack of All Trades: half proficiency added' },
 };
 
 /**
@@ -39,14 +40,21 @@ export function resolveRoll(roll, character, tags = [], table = TRAITS) {
     if (v === null) return { error: `${s.name} is not a stat` };
     mod += s.sign * v; applied.push({ name: s.name, sign: s.sign, value: v });
   }
+  const act = (character && character.active) || {};
   for (const id of (character && character.traits) || []) {
     const tr = table[id];
     if (!tr || !tr.tags.some(t => tags.includes(t))) continue;
+    if (tr.toggle && !act[id]) continue;                                   // a situational trait (Rage) works only while it is switched on
+    if (tr.abilities && !tr.abilities.includes(roll.ability)) continue;      // and only for the abilities it names
     let used = false;
     if (tr.rule) { const next = applyRule(tr.rule, terms); if (next) { terms = next; used = true; } }
     if (tr.bonus) { const b = tr.bonus(character); if (b) { mod += b; used = true; } }
     if (tr.transform) { const next = tr.transform(terms); if (next) { terms = next; used = true; } }
     if (used) notes.push({ trait: id, name: tr.name, text: tr.note });
+  }
+  if ((act.adv || act.dis) && ['attack', 'check', 'save', 'initiative'].some(t => tags.includes(t))) {   // universal toggles (PD-142.14.52): they cancel each other, and clear after one roll (main.js)
+    if (act.adv && act.dis) notes.push({ trait: 'advdis', name: 'Advantage and disadvantage', text: 'Advantage and disadvantage cancel: a straight roll' });
+    else { const next = applyRule(act.adv ? 'd20 -> d20adv' : 'd20 -> d20dis', terms); if (next) { terms = next; notes.push({ trait: act.adv ? 'adv' : 'dis', name: act.adv ? 'Advantage' : 'Disadvantage', text: act.adv ? 'Advantage (switched on)' : 'Disadvantage (switched on)' }); } }
   }
   const modText = applied.map(a => `${signed(a.sign * a.value)} ${a.name}`).join(' ');
   return { terms, mod, ...(roll.group > 1 ? { group: roll.group } : {}), applied, notes, modText };
@@ -55,4 +63,11 @@ export function resolveRoll(roll, character, tags = [], table = TRAITS) {
 /** What the traits did to a finished roll, one line each, for the result and the log. `notes` is resolveRoll's notes. */
 export function traitReports(notes, detail, table = TRAITS) {
   return notes.map(n => { const tr = table[n.trait]; return tr && tr.report ? tr.report(detail) : n.text; }).filter(Boolean);
+}
+
+/** Does a trait fit this character? Used to filter the Edit list when the standard rules are on. A trait with no `requires` fits everyone. */
+export function traitFits(tr, ch) {
+  const r = tr && tr.requires; if (!r) return true;
+  const eq = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+  return (!r.species || eq(ch.species, r.species)) && (!r.class || eq(ch.class, r.class));
 }
