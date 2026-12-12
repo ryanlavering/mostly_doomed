@@ -59,7 +59,7 @@ test('an attack line has Target; choosing a row shows hit or miss against its AC
   await app.nav.openLog(); await app.run(pd => pd.renderLog());
   const t = page.locator('#logpanel .tgt'); await expect(t).toHaveCount(3);
   await expect(page.locator('#cardmenu')).toBeHidden();
-  await t.nth(2).click(); await expect(page.locator('#cardmenu button')).toHaveCount(1); await page.locator('#cardmenu button', { hasText: 'Goblin' }).click();   // newest first: Spear (nat 1)
+  await t.nth(0).click(); await expect(page.locator('#cardmenu button')).toHaveCount(1); await page.locator('#cardmenu button', { hasText: 'Goblin' }).click();   // newest first: Spear (nat 1)
   await expect(page.locator('#logpanel .lvs').first()).toContainText('MISS'); await expect(page.locator('#logpanel .lvs').first()).toContainText('natural 1');
   await page.locator('#logpanel .tgt').nth(1).click(); await page.locator('#cardmenu button', { hasText: 'Goblin' }).click(); await expect(page.locator('#logpanel .lvs').nth(1)).toContainText('MISS');
   await page.locator('#logpanel .tgt').nth(2).click(); await page.locator('#cardmenu button', { hasText: 'Goblin' }).click(); await expect(page.locator('#logpanel .lvs').nth(2)).toContainText('HIT');
