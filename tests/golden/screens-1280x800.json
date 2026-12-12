@@ -1466,6 +1466,41 @@
     "cls": "",
     "shown": false
    },
+   "bagctx": {
+    "tag": "span",
+    "cls": "",
+    "shown": false
+   },
+   "bagsetchip": {
+    "tag": "span",
+    "cls": "bagslot dim",
+    "shown": false
+   },
+   "bagchar": {
+    "tag": "span",
+    "cls": "bagslot dim",
+    "shown": false
+   },
+   "bagcharbtn": {
+    "tag": "button",
+    "cls": "",
+    "shown": false
+   },
+   "bagcharth": {
+    "tag": "span",
+    "cls": "th",
+    "shown": false
+   },
+   "bagcharname": {
+    "tag": "span",
+    "cls": "",
+    "shown": false
+   },
+   "bagcharx": {
+    "tag": "button",
+    "cls": "",
+    "shown": false
+   },
    "bagact": {
     "tag": "div",
     "cls": "",
@@ -3192,6 +3227,41 @@
     "cls": "",
     "shown": false
    },
+   "bagctx": {
+    "tag": "span",
+    "cls": "",
+    "shown": false
+   },
+   "bagsetchip": {
+    "tag": "span",
+    "cls": "bagslot dim",
+    "shown": false
+   },
+   "bagchar": {
+    "tag": "span",
+    "cls": "bagslot dim",
+    "shown": false
+   },
+   "bagcharbtn": {
+    "tag": "button",
+    "cls": "",
+    "shown": false
+   },
+   "bagcharth": {
+    "tag": "span",
+    "cls": "th",
+    "shown": false
+   },
+   "bagcharname": {
+    "tag": "span",
+    "cls": "",
+    "shown": false
+   },
+   "bagcharx": {
+    "tag": "button",
+    "cls": "",
+    "shown": false
+   },
    "bagact": {
     "tag": "div",
     "cls": "",
@@ -4823,9 +4893,9 @@
     "shown": true,
     "box": [
      460,
-     208,
+     766,
      360,
-     28
+     20
     ]
    },
    "cardmenu": {
@@ -4940,7 +5010,7 @@
      276,
      75,
      728,
-     68
+     101
     ]
    },
    "bagrow": {
@@ -4951,7 +5021,7 @@
      283,
      82,
      714,
-     54
+     87
     ]
    },
    "bagopen": {
@@ -5005,6 +5075,73 @@
     "cls": "",
     "shown": false
    },
+   "bagctx": {
+    "tag": "span",
+    "cls": "",
+    "shown": true,
+    "box": [
+     283,
+     144,
+     714,
+     25
+    ]
+   },
+   "bagsetchip": {
+    "tag": "span",
+    "cls": "bagslot dim",
+    "shown": true,
+    "box": [
+     283,
+     144,
+     56,
+     25
+    ],
+    "text": "No set"
+   },
+   "bagchar": {
+    "tag": "span",
+    "cls": "bagslot dim",
+    "shown": true,
+    "box": [
+     345,
+     144,
+     95,
+     25
+    ]
+   },
+   "bagcharbtn": {
+    "tag": "button",
+    "cls": "",
+    "shown": true,
+    "box": [
+     355,
+     148,
+     75,
+     17
+    ]
+   },
+   "bagcharth": {
+    "tag": "span",
+    "cls": "th",
+    "shown": false
+   },
+   "bagcharname": {
+    "tag": "span",
+    "cls": "",
+    "shown": true,
+    "box": [
+     355,
+     148,
+     75,
+     17
+    ],
+    "text": "No character"
+   },
+   "bagcharx": {
+    "tag": "button",
+    "cls": "",
+    "shown": false
+   },
    "bagact": {
     "tag": "div",
     "cls": "",
@@ -5041,7 +5178,7 @@
     "shown": true,
     "box": [
      260,
-     143,
+     175,
      760,
      43
     ]
@@ -5052,9 +5189,9 @@
     "shown": true,
     "box": [
      260,
-     185,
+     218,
      760,
-     615
+     582
     ]
    },
    "setlist": {
@@ -5106,6 +5243,7 @@
    "#sheetcopy ",
    "#sheetclose Close",
    "#bagopen Design 11 of 1 in My bag",
+   "#bagcharbtn No character",
    "Designs",
    "Sets",
    "Characters",
@@ -6383,6 +6521,41 @@
    },
    "modbadge": {
     "tag": "span",
+    "cls": "",
+    "shown": false
+   },
+   "bagctx": {
+    "tag": "span",
+    "cls": "",
+    "shown": false
+   },
+   "bagsetchip": {
+    "tag": "span",
+    "cls": "bagslot dim",
+    "shown": false
+   },
+   "bagchar": {
+    "tag": "span",
+    "cls": "bagslot dim",
+    "shown": false
+   },
+   "bagcharbtn": {
+    "tag": "button",
+    "cls": "",
+    "shown": false
+   },
+   "bagcharth": {
+    "tag": "span",
+    "cls": "th",
+    "shown": false
+   },
+   "bagcharname": {
+    "tag": "span",
+    "cls": "",
+    "shown": false
+   },
+   "bagcharx": {
+    "tag": "button",
     "cls": "",
     "shown": false
    },
