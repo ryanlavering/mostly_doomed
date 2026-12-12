@@ -64,7 +64,7 @@ test('round 9 decisions 7 and 12: a creator Level field sets XP to the threshold
   let changed = false;
   for (let k = 0; k < 8 && !changed; k++) { await page.click('#chcrall-in'); const now = await page.evaluate(() => ['chcrname', 'chcrspecies', 'chcrclass', 'chcrbg'].map(i => document.getElementById(i).value)); expect(now[0]).toBe('Pip'); changed = now.slice(1).some((v, i) => v !== first[i + 1]); }
   expect(changed, 'generated values are rerolled on a repeat press').toBe(true);
-  await page.fill('#chcrlevel', '3'); await page.locator('.ch-acts .btn.pri', { hasText: 'Create' }).click();
+  await page.fill('#chcrlevel', '3'); await page.click('#chcrfinish');
   await expect(page.locator('#chxppill')).toContainText('900');
   expect(await page.evaluate(() => { const o = window.__pd.charOps; const c = o.list().find(x => x.name === 'Pip'); return [c.level, c.xp]; })).toEqual([3, 900]);
 });

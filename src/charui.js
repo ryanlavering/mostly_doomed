@@ -478,7 +478,9 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     }); finish.id = 'chcrfinish';
     const acts = el('div', 'ch-acts'); acts.append(btn('Cancel', '', cancel), everything, btn('Fill in by hand', '', () => { const p = {}; if (cr.name.trim()) p.name = cr.name.trim(); if (cr.species.trim()) p.species = cr.species.trim(); if (cr.cls.trim()) p.class = cr.cls.trim(); if (cr.background.trim()) p.background = cr.background.trim(); if (String(cr.ac ?? '').trim() !== '') p.ac = +cr.ac; if (cr.design) p.design = cr.design; if ((cr.level || 1) > 1) { p.level = cr.level; p.xp = (sh.xp || [])[cr.level - 1] || 0; } if (Object.keys(p).length) ops.edit(c.id, p); go('edit', c.id); })   /* PD-142.14.12: what was typed in the creator carries into the Edit form */, finish); acts.querySelectorAll('.btn')[2].id = 'chcrhand';
     if (cr.filled) { const fh = el('div', 'ch-hint'); fh.id = 'chcrfilled'; fh.textContent = cr.filled; w.append(fh); }
-    w.append(err, acts); root.replaceChildren(bar('New character', cancel), w);
+    w.append(err, acts);
+    const topActs = el('div', 'ch-acts ch-acts-top'); topActs.append(btn('Cancel', '', cancel), btn('Fill it all in for me', '', () => everything.click()), btn('Fill in by hand', '', () => acts.querySelectorAll('.btn')[2].click()), btn('Create', 'pri', () => finish.click()));   // owner 2026-12-12 (card .12): the creator's controls are at the top as well, like Edit; the buttons below are the same ones
+    root.replaceChildren(bar('New character', cancel), topActs, w);
   }
 
   function edit(c) {
