@@ -1,8 +1,8 @@
 // Characters tab of the bag panel (spike stage 3, docs/design/characters-spike.md, mock-ups 1 to 3): the store ops, the card list, the Sheet view and the edit form.
 // Everything draws into one container; the bag, save and DOM helpers come in through mountCharacters so this file knows nothing about the rest of the app.
 import { castingAbility, ABILITIES, ABILITY_NAMES, HIT_DICE, LIMITS, SHEETS, ALIGNMENT_NAMES, ALIGNMENT_LINES, ALIGNMENTS, normalizeCharacter, newCharacter, scoreOf, modOf, profOf, levelOf, levelUpReady, passivePerception, initiativeBonus,
-  skillLevel, saveProficient, sheetRolls, signed, hpGuide, changeHp, levelUp, applyAsi, slotMax, slotsUsed, slotsLeft, hasSlots, slotFor, casterKind, hitDiceLeft, libraryAdd, librarySearch, useItem, healingDice, traitsForSpecies, xpForNext, classRules, proficiencyReport } from './characters.js';
-import { CONDITIONS, cleanConds, toggleCond } from './dmkit.js';
+  skillLevel, saveProficient, sheetRolls, signed, hpGuide, changeHp, levelUp, applyAsi, slotMax, speedOf, slotsUsed, slotsLeft, hasSlots, slotFor, casterKind, hitDiceLeft, libraryAdd, librarySearch, useItem, healingDice, traitsForSpecies, xpForNext, classRules, proficiencyReport } from './characters.js';
+import { CONDITIONS, cleanConds, toggleCond, speedAdvice } from './dmkit.js';
 import { TRAITS, traitFits } from './traits.js';
 import { LEANINGS, STANDARD_ARRAY, POINT_BUY, pointBuyCost, diceRule, rollScore, arrayByLeaning, randomName, randomOption, pickAlignment, quickCharacter } from './creator.js';
 import { genBackstory, renderBackstory } from './backstory.js';
@@ -231,8 +231,9 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
         else { act('Add XP', 'pri', n => ops.addXp(c.id, n)); if (levelOf(c) < SHEETS[c.system || '5e'].maxLevel) act('Level up…', levelUpReady(c) ? 'pri' : '', () => { view.lvRoll = undefined; go('levelup', c.id); return { ok: true, stay: true }; }); } };
       if (c.hp) { const p = pill('HP', `${c.hp.cur ?? c.hp.max} / ${c.hp.max}`, 'hp wide'); p.id = 'chhppill'; p.tabIndex = 0; p.setAttribute('role', 'button'); p.title = 'Tap to take damage or heal'; const f = el('i'); f.style.width = Math.max(0, Math.min(100, 100 * (c.hp.cur ?? c.hp.max) / c.hp.max)) + '%'; p.prepend(f); p.onclick = () => open('hp'); r.append(p); }
       if (typeof c.ac === 'number') r.append(pill('AC', c.ac, 'wide2'));
+      if (!c.system || c.system === '5e') { const sp = pill('Speed', `${speedOf(c)} ft`, 'wide2'); sp.id = 'chspeed'; sp.title = [c.moves, ...speedAdvice(c.conditions)].filter(Boolean).join(' · '); r.append(sp); }   // card .72
       const nx = xpForNext(c), xp = pill('XP', `${c.xp || 0}${nx ? ' / ' + nx : ''}`, levelUpReady(c) ? 'on wide2' : 'wide2'); xp.id = 'chxppill'; xp.tabIndex = 0; xp.setAttribute('role', 'button'); xp.title = 'Tap to add XP or level up'; xp.onclick = () => open('xp'); r.append(xp);
-      wrap.append(r, panel); if (view.panel === 'hp' && c.hp || view.panel === 'xp') open(view.panel);
+      wrap.append(r, panel); { const adv = speedAdvice(c.conditions); if (adv.length && (!c.system || c.system === '5e')) { const h = el('div', 'ch-hint'); h.id = 'chspeedadv'; h.textContent = adv.join(' '); wrap.append(h); } } if (view.panel === 'hp' && c.hp || view.panel === 'xp') open(view.panel);
       {   // conditions (round 7: Frightened and Poisoned had nowhere to live): chips for the active ones, a palette to turn more on or off
         const cr = el('div', 'ch-conds'); cr.id = 'chconds'; const act = cleanConds(c.conditions);
         for (const n of act) { const ch = el('button', 'ch-chip trait', n + ' ✕'); ch.type = 'button'; ch.dataset.cond = n; ch.setAttribute('aria-label', `${n}: tap to remove`); ch.onclick = () => { ops.setCondition(c.id, n, false); fresh(); }; cr.append(ch); }
@@ -501,6 +502,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
       const d = btn('🎲', '', () => { inp.value = make(); inp.dispatchEvent(new Event('input')); inp.dispatchEvent(new Event('change')); }); d.className = 'btn dice'; d.id = id + '-dice'; d.setAttribute('aria-label', 'Random ' + id.slice(2)); inp.closest('label').append(d); }
     const lvl = field('Level', num(levelOf(c), 1, 20)); lvl.id = 'chlevel';
     const xpF = field('XP', num(c.xp || 0, 0, 9999999)); xpF.id = 'chxp';
+    const spd = field('Speed (feet)', num(c.speed, 0, 120)); spd.id = 'chspeedin'; spd.placeholder = String(speedOf({ species: c.species })); const mvF = field('Other movement', text(c.moves, 120)); mvF.id = 'chmoves'; mvF.placeholder = 'fly 30, swim 20';
     const ac = field('Armor class', num(c.ac, 0, 40)); ac.id = 'chac';
     const hp = field('Max HP', num(c.hp && c.hp.max, 1, 9999)); hp.id = 'chhp';
     const castSel = el('select'); castSel.id = 'chcast'; castSel.append(new Option('From the class', '')); for (const a of ABILITIES) castSel.append(new Option(ABILITY_NAMES[a] || a, a)); castSel.value = c.castAbility || ''; field('Spellcasting ability', castSel);   // PD-142.14.15
@@ -545,7 +547,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
       const patch = { name: name.value.trim() || c.name, class: cls.value.trim() || undefined, species: species.value.trim() || undefined, background: background.value.trim() || undefined, level: +lvl.value || 1, xp: xpF.value === '' ? 0 : +xpF.value, ac: ac.value === '' ? undefined : +ac.value,
         hitDie: hd.value ? +hd.value : undefined, hp: hp.value === '' ? undefined : { max: +hp.value, cur: (c.hp && c.hp.cur !== undefined && c.hp.cur < c.hp.max) ? Math.min(c.hp.cur, +hp.value) : +hp.value },
         stats: Object.fromEntries(ABILITIES.map(a => [a, +bonus[a].value ? { base: +base[a].value, bonus: +bonus[a].value } : { base: +base[a].value }])),
-        proficient: { skills, saves: [...saves] }, traits: [...traits], freeform: ruleBox.checked ? undefined : true, design: design || undefined, castAbility: castSel.value || undefined,
+        proficient: { skills, saves: [...saves] }, traits: [...traits], freeform: ruleBox.checked ? undefined : true, design: design || undefined, castAbility: castSel.value || undefined, speed: spd.value === '' ? undefined : +spd.value, moves: mvF.value.trim() || undefined,
         slots: (() => { const mx = {}; for (let l = 1; l <= 9; l++) if (slotIn[l].value !== '') mx[l] = +slotIn[l].value; const cur = { ...(c.slots || {}) }; if (Object.keys(mx).length) cur.max = mx; else delete cur.max; return Object.keys(cur).length ? cur : undefined; })() };
       if (ruleBox.checked && patch.species !== c.species) for (const k of traitsForSpecies(patch.species)) if (!patch.traits.includes(k)) patch.traits.push(k);   // changing species to Halfling adds Halfling Lucky (it can be switched off again)
       const problems = []; if (!name.value.trim()) problems.push('Give the character a name.'); if (hp.value !== '' && !(+hp.value >= 1)) problems.push('Max HP must be 1 or more.');   // round 12: say it plainly, next to the Save the player just pressed

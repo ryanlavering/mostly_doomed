@@ -89,3 +89,15 @@ test('Edit: typed slots override the class table; an item can be set to come bac
   const it = await app.run((pd, id) => pd.charOps.find(id).items[0], id);
   expect(it).toMatchObject({ recharge: 'long', usesMax: 3, uses: 3 });
 });
+
+test('movement: species speed, a typed speed wins, conditions add advisory lines (card .72)', async ({ app, page }) => {
+  await app.open({ seed: 5 });
+  const id = await app.run(pd => { const o = pd.charOps; o.list().slice().forEach(c => o.remove(c.id)); const id = o.create('Brann'); o.edit(id, { class: 'Fighter', species: 'Dwarf', hp: { max: 10, cur: 10 } }); return id; });
+  await page.click('#bagbtn'); await page.click('#sheettabs button[data-tab="characters"]'); await page.click('#charlist .ch-card');
+  await expect(page.locator('#chspeed')).toContainText('25 ft');
+  await page.click('#charlist .ch-bar .btn:not(.ch-use)'); await page.fill('#chspeedin', '35'); await page.fill('#chmoves', 'swim 20'); await page.locator('.ch-acts:not(.ch-acts-top) .btn.pri').click();
+  await expect(page.locator('#chspeed')).toContainText('35 ft'); await expect(page.locator('#chspeed')).toHaveAttribute('title', /swim 20/);
+  await app.run((pd, id) => { pd.charOps.setCondition(id, 'Prone', true); pd.charOps.setCondition(id, 'Grappled', true); }, id);
+  await page.click('.ch-bar .ch-back'); await page.click('#charlist .ch-card');
+  await expect(page.locator('#chspeedadv')).toContainText('speed is 0'); await expect(page.locator('#chspeedadv')).toContainText('Prone');
+});

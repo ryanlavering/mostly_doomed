@@ -96,6 +96,15 @@ export const publicLog = log => (Array.isArray(log) ? log : []).filter(e => !isS
 
 /** Advisory notes for a roll made by a character who has conditions (PD-142.14.40). Nothing is changed in the roll: the player and DM decide.
  *  tags: the roll's tags ('attack' | 'check' | 'save' ...). Rules paraphrase the SRD 5.1 (CC-BY-4.0). Returns a list of short sentences. */
+/** What the character's conditions do to movement, as plain advisory lines (never changes the speed shown). */
+export function speedAdvice(conds) {
+  const has = n => (conds || []).some(c => String(c.name || c).toLowerCase() === n.toLowerCase()), out = [];
+  const zero = ['Grappled', 'Restrained', 'Paralyzed', 'Petrified', 'Stunned', 'Unconscious'].filter(has);
+  if (zero.length) out.push(`${zero.join(', ')}: speed is 0.`);
+  if (has('Prone')) out.push('Prone: crawling costs 1 extra foot per foot; standing up costs half your movement.');
+  if (has('Exhausted')) out.push('Exhausted: speed is halved from level 2 and 0 at level 5 (levels are not tracked).');
+  return out;
+}
 export function conditionAdvice(conds, tags = []) {
   const has = new Set(cleanConds(conds || [])), atk = tags.includes('attack'), chk = tags.includes('check'), sv = tags.includes('save'), out = [];
   const dis = (c, what) => { if (has.has(c)) out.push(`${c}: disadvantage on ${what} (advisory)`); };

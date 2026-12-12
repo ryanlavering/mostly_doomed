@@ -188,6 +188,9 @@ export const CASTER_KIND = { bard: 'full', cleric: 'full', druid: 'full', sorcer
 const SLOTS_FULL = [[2], [3], [4, 2], [4, 3], [4, 3, 2], [4, 3, 3], [4, 3, 3, 1], [4, 3, 3, 2], [4, 3, 3, 3, 1], [4, 3, 3, 3, 2], [4, 3, 3, 3, 2, 1], [4, 3, 3, 3, 2, 1], [4, 3, 3, 3, 2, 1, 1], [4, 3, 3, 3, 2, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1, 1], [4, 3, 3, 3, 3, 1, 1, 1, 1], [4, 3, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 3, 2, 2, 1, 1]];
 const SLOTS_HALF = [[], [2], [3], [3], [4, 2], [4, 2], [4, 3], [4, 3], [4, 3, 2], [4, 3, 2], [4, 3, 3], [4, 3, 3], [4, 3, 3, 1], [4, 3, 3, 1], [4, 3, 3, 2], [4, 3, 3, 2], [4, 3, 3, 3, 1], [4, 3, 3, 3, 1], [4, 3, 3, 3, 2], [4, 3, 3, 3, 2]];
 const PACT = [[1, 1], [2, 1], [2, 2], [2, 2], [2, 3], [2, 3], [2, 4], [2, 4], [2, 5], [2, 5], [3, 5], [3, 5], [3, 5], [3, 5], [3, 5], [3, 5], [4, 5], [4, 5], [4, 5], [4, 5]];   // [slots, their level] by character level
+/* Movement (card .72): feet per turn. The species table is the SRD walking speed; a typed speed wins. Fly, swim and the like go in the free-text `moves` field. */
+const SPECIES_SPEED = { human: 30, elf: 30, 'high elf': 30, 'wood elf': 35, dwarf: 25, 'hill dwarf': 25, 'mountain dwarf': 25, halfling: 25, 'lightfoot halfling': 25, 'stout halfling': 25, gnome: 25, 'half-elf': 30, 'half-orc': 30, tiefling: 30, dragonborn: 30 };
+export const speedOf = ch => (ch && isInt(ch.speed, 0, 120)) ? ch.speed : (SPECIES_SPEED[String((ch && ch.species) || '').trim().toLowerCase()] ?? 30);
 export const casterKind = ch => CASTER_KIND[String((ch && ch.class) || '').trim().toLowerCase()] || null;
 /** Slots per spell level 1..9 (array of 9): what the class table gives, then anything typed in Edit (`slots.max`) on top. Only the 5e sheet has slots. */
 export function slotMax(ch) {
@@ -279,6 +282,8 @@ export function normalizeCharacter(raw) {
   else if (typeof c.class === 'string') c.class = c.class.slice(0, 40);
   if ('conditions' in c) { if (Array.isArray(c.conditions)) c.conditions = cleanConds(c.conditions); else drop('conditions', 'must be a list'); }   // Frightened, Poisoned... shown on the sheet and in the tracker
   if ('slots' in c) { const sl = c.slots; if (!sl || typeof sl !== 'object' || Array.isArray(sl)) drop('slots', 'is not an object'); else { for (const f of ['max', 'used']) if (f in sl) { const o = sl[f]; if (!o || typeof o !== 'object' || Array.isArray(o)) { delete sl[f]; dropped.push(`character ${label}: slots.${f} is not an object`); } else for (const [k, v] of Object.entries(o)) if (!/^[1-9]$/.test(k) || !isInt(v, 0, 9)) { delete o[k]; dropped.push(`character ${label}: slots.${f}.${k} is not 0 to 9`); } } } }
+  if ('speed' in c && !isInt(c.speed, 0, 120)) drop('speed', 'must be 0 to 120 feet');
+  if ('moves' in c && (typeof c.moves !== 'string' || c.moves.length > 120)) drop('moves', 'must be text of at most 120 characters');
   if ('hdUsed' in c && !isInt(c.hdUsed, 0, 20)) drop('hdUsed', 'must be 0 to 20');
   if ('castAbility' in c && c.castAbility !== '' && c.castAbility !== undefined && !ABILITIES.includes(c.castAbility)) drop('castAbility', 'must be one of the six abilities');   // PD-142.14.15: which ability spell attacks and save DCs use; empty = from the class
   if ('active' in c) { if (c.active && typeof c.active === 'object' && !Array.isArray(c.active)) { const o = {}; for (const [k, v] of Object.entries(c.active)) if (v === true && typeof k === 'string' && k.length <= 40) o[k] = true; c.active = o; } else drop('active', 'must be a set of switches'); }   // PD-142.14.52: adv, dis and the situational traits that are switched on
