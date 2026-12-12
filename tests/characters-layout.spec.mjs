@@ -11,3 +11,21 @@ for (const [w, h] of [[1100, 800], [390, 800]]) test(`Edit: dice-button rows lin
   expect(new Set(rows.filter(r => r.arrow).map(r => r.arrow)).size).toBe(1);
   for (const r of rows) { expect(r.ta).toBe('left'); expect(r.dice - (r.arrow || r.input)).toBeLessThan(60); }
 });
+
+test('the Bag has its own Table and Log buttons that close it (PD-142.14.38)', async ({ app, page }) => {
+  await page.setViewportSize({ width: 390, height: 800 }); await app.open();
+  await page.evaluate(() => document.body.classList.remove('design'));
+  await page.click('#bagbtn'); await expect(page.locator('#sheetgo')).toBeVisible();
+  await page.click('#sheetgo [data-go="log"]'); await expect(page.locator('#bagsheet')).toBeHidden(); await expect(page.locator('#logpanel')).toBeVisible();
+  await page.click('#bagbtn'); await page.click('#sheetgo [data-go="table"]'); await expect(page.locator('#bagsheet')).toBeHidden(); await expect(page.locator('#logpanel')).toBeHidden();
+});
+
+test('phone: the Bag header keeps design, set and character on one row (PD-142.14.36)', async ({ app, page }) => {
+  await page.setViewportSize({ width: 390, height: 800 }); await app.open();
+  const id = await page.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); return o.create('Brunhilde the Long-Named Wanderer'); });
+  await page.click('#bagbtn'); await page.click('#sheettabs button[data-tab="characters"]'); await page.locator(`.ch-use[data-use="${id}"]`).first().click().catch(() => {});
+  const g = await page.evaluate(() => { const r = s => document.querySelector(s).getBoundingClientRect(); return { open: r('#bagopen'), set: r('#bagsetchip'), ch: r('#bagchar'), tabs: r('#sheettabs'), w: innerWidth }; });
+  expect(g.tabs.top).toBeLessThan(200);                       // was about 245
+  expect(g.set.left).toBeGreaterThanOrEqual(g.open.right - 1); // set chip to the right of the design card
+  expect(g.ch.right).toBeLessThanOrEqual(g.w); expect(g.ch.left).toBeGreaterThanOrEqual(g.open.right - 1);
+});
