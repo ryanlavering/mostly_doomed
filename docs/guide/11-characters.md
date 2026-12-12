@@ -14,7 +14,7 @@ Open the **Bag** and choose the **Characters** tab (next to Designs and Sets).
   - **Standard array** (15, 14, 13, 12, 10, 8): pick a value for each ability from its dropdown, or **Fill by leaning**.
   - **Point buy:** 27 points, scores 8 to 15.
 - **Class, Species and Background** are lists you can pick from or type over. With **Standard rules** on, a standard class sets its hit die and two saving throws and limits your skill choices; switch it off to pick freely.
-- **Fill in by hand** skips the creator and opens the plain Edit form, with the name, species, class, background and armor class you already typed carried over. A write-in class (one that is not on the standard list) gets no skills or saves marked for you: pick them in the Edit form.
+- **Skip to the full form** (it used to be called Fill in by hand) skips the creator and opens the plain Edit form, with the name, species, class, background and armor class you already typed carried over. A write-in class (one that is not on the standard list) gets no skills or saves marked for you: pick them in the Edit form.
 
 ## The sheet
 

@@ -6,6 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-12-12T23:25:00Z'
+updated_date: '2026-12-12T23:41:00Z'
 labels:
   - characters
 dependencies: []
@@ -15,5 +16,5 @@ ordinal: 563000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Owner 2026-12-12 approving .12: 'I don't really understand what that button does. The form already allows fill by hand and this seems to just save and exit. Consider removing? Also controls should be at top of this portion of UI.' Controls at top: done (e910263). The unclear button is one of the creator's Fill in by hand or Create; Fill in by hand opens Edit with the typed values, Create makes the character with generated scores and goes to the sheet. Needs the owner to say which, then remove or rename. Separately found while checking .40: a Frightened advisory note is stored on the Longsword attack log entry but is not visible on the log line at 390 px; check.
+Owner (2026-12-12): the unclear button is the one at the bottom of the creator, 'Fill in by hand'. Tried removing it: Create always generates things (alignment, skills, background) so removal also removes the only way to make a bare character and broke 5 specs. Instead renamed it 'Skip to the full form' with a tooltip (and at the top as well). Open: the Frightened advisory is saved on the attack log entry but not visible on the log line at 390 px.
 <!-- SECTION:DESCRIPTION:END -->
