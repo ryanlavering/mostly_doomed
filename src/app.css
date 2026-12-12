@@ -481,3 +481,8 @@ body:has(#bagsheet:not([hidden])) #toast{position:fixed;top:auto;bottom:calc(14p
 #logpanel .linit.compact .litie{display:none}#logpanel .linit.compact .liscore{width:50px}#logpanel .linit.compact .lir{gap:4px}#logpanel .linit.compact .lir input[aria-label="Initiative name"]{min-width:5em}
 #logpanel .who .lithumb{width:16px;height:16px;vertical-align:middle;margin-right:4px;display:inline-block}
 #logpanel .lidown{flex:none;font-size:10px;letter-spacing:.06em;text-transform:uppercase;border:1px solid #e07a6a;color:#e07a6a;border-radius:999px;padding:0 6px}
+
+/* undo bar (offerUndo) */
+#undotoast{position:fixed;left:50%;bottom:calc(14px + 132px);transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:12px;max-width:min(92vw,420px);padding:8px 8px 8px 14px;border-radius:12px;font-size:14px;font-weight:600;color:var(--ink);background:rgba(20,23,30,.94);border:1px solid var(--line,#444);box-shadow:0 6px 24px rgba(0,0,0,.4)}
+#undotoast[hidden]{display:none}
+#undotoast .btn{min-height:36px}

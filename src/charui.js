@@ -6,6 +6,7 @@ import { CONDITIONS, cleanConds, toggleCond } from './dmkit.js';
 import { TRAITS, traitFits } from './traits.js';
 import { LEANINGS, STANDARD_ARRAY, POINT_BUY, pointBuyCost, diceRule, rollScore, arrayByLeaning, randomName, randomOption, pickAlignment, quickCharacter } from './creator.js';
 import { genBackstory, renderBackstory } from './backstory.js';
+import { offerUndo } from './undotoast.js';
 import { itemIcon, ITEM_ICONS, ITEM_LABELS } from './itemicons.js';
 
 /* The store: every change to a character goes through here so it is validated, logged when it should be, and saved. */
@@ -31,6 +32,10 @@ export function makeCharOps({ getBag, save, slug, uniqueId, uniqueName }) {
       put(id, r.character); return { ok: true };
     },
     rename(id, name) { name = String(name || '').trim().slice(0, LIMITS.name); const c = find(id); if (!c || !name) return false; return this.edit(id, { name: uniqueName(list().filter(x => x !== c).map(x => x.name), name) }).ok; },
+    /** Undo support for removals (owner rule: every destructive change has a way back): a copy of the character, its place in the list and the bag sets that pointed at it. */
+    snapshot(id) { const k = list().findIndex(c => c.id === id); return k < 0 ? null : { c: structuredClone(list()[k]), k, sets: getBag().sets.filter(st => st.character === id).map(st => st.id ?? st) }; },
+    restore(snap) { if (!snap) return false; const k = list().findIndex(c => c.id === snap.c.id); if (k >= 0) list()[k] = snap.c; else list().splice(Math.min(snap.k, list().length), 0, snap.c);
+      for (const st of getBag().sets) if (snap.sets.includes(st.id ?? st)) st.character = snap.c.id; save(); return true; },
     remove(id) { const k = list().findIndex(c => c.id === id); if (k < 0) return false; list().splice(k, 1); for (const st of getBag().sets) if (st.character === id) delete st.character; save(); return true; },
     move(id, to) { const a = list(), k = a.findIndex(c => c.id === id); if (k < 0) return false; to = Math.max(0, Math.min(a.length - 1, to)); const [x] = a.splice(k, 1); a.splice(to, 0, x); save(); return true; },
     /** Damage, heal or set current HP (kind 'damage' | 'heal' | 'set'); one `hp` line in the character log. */
@@ -332,7 +337,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     const err = el('div', 'ch-errs'); err.setAttribute('role', 'alert');
     const save = btn('Save item', 'pri', () => { const patch = { name: name.value.trim(), type: draft.type, uses: durable.checked || uses.value === '' ? null : +uses.value, notes: notes.value, equipped: eqBox.checked };
       const r = it ? ops.editItem(c.id, it.id, patch) : ops.addItem(c.id, patch); if (r.ok) { view.editItem = null; render(); } else err.textContent = r.errors.join('; '); }); save.id = 'chisave';
-    const del = it ? btn('Remove', 'danger', () => { ops.removeItem(c.id, it.id); view.editItem = null; render(); }) : null; if (del) del.id = 'chidel';
+    const del = it ? btn('Remove', 'danger', () => { const snap = ops.snapshot(c.id), nm = it.name; ops.removeItem(c.id, it.id); view.editItem = null; render(); offerUndo(`${nm} removed.`, () => { const cur = ops.find(c.id); if (cur && snap) { const back = snap.c.items.find(x => x.id === it.id), at = snap.c.items.findIndex(x => x.id === it.id), items = cur.items.filter(x => x.id !== it.id); items.splice(Math.min(at, items.length), 0, back); ops.edit(c.id, { items }); render(); } }); }) : null; if (del) del.id = 'chidel';
     const lab = (t, n) => { const l = el('label', 'ch-field'); l.append(el('span', '', t), n); return l; };
     const durLab = el('label', 'ch-field'); durLab.append(el('span', '', 'Durable (no uses to count)'), durable);
     const eqBox = el('input'); eqBox.type = 'checkbox'; eqBox.id = 'chiequipped'; eqBox.checked = !!draft.equipped; const eqLab = el('label', 'ch-field'); eqLab.append(el('span', '', 'Equipped (weapons that are equipped get attack and damage rows)'), eqBox);
@@ -493,7 +498,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     // PD-142.14.46: Delete / Cancel / Save sit at the top beside the heading (controls default to the top); a sticky copy stays at the bottom for long scrolls.
     let delArmed = false, delT; const dels = [];
     const mkActs = top => {
-      const del = btn('Delete', 'danger', () => { if (!delArmed) { delArmed = true; for (const d of dels) d.textContent = d.dataset.top ? 'Sure?' : `Really delete ${c.name}?`; delT = setTimeout(() => { delArmed = false; for (const d of dels) d.textContent = 'Delete'; }, 5000); return; } clearTimeout(delT); ops.remove(c.id); go('list'); });   // PD-142.14.4.1.6: an in-page two-tap confirm (a native confirm is invisible to some drivers)
+      const del = btn('Delete', 'danger', () => { if (!delArmed) { delArmed = true; for (const d of dels) d.textContent = d.dataset.top ? 'Sure?' : `Really delete ${c.name}?`; delT = setTimeout(() => { delArmed = false; for (const d of dels) d.textContent = 'Delete'; }, 5000); return; } clearTimeout(delT); const snap = ops.snapshot(c.id), nm = c.name; ops.remove(c.id); go('list'); offerUndo(`${nm} deleted.`, () => { ops.restore(snap); go('sheet', snap.c.id); }); });   // PD-142.14.4.1.6: an in-page two-tap confirm (a native confirm is invisible to some drivers)
       if (top) del.dataset.top = '1'; dels.push(del);
       const acts = el('div', top ? 'ch-acts ch-acts-top' : 'ch-acts'); acts.append(del, btn('Cancel', '', () => go('sheet', c.id)), btn('Save', 'pri', save1)); return acts;
     };
@@ -515,7 +520,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     const mat = btn('To the mat', 'pri', () => { rollDie(c.id, d, `Level ${next} hit die`, v => { view.lvRoll = v; go('levelup', c.id); }); });
     mat.id = 'chlvmat'; mat.title = `Puts a d${d} on the mat; you roll it`; mat.textContent = `To the mat (you throw the d${d})`;
     const avgB = btn(`Take the average (${avg})`, '', () => { view.lvRoll = null; show(); }); avgB.id = 'chlvavg';
-    const apply = btn('Apply level ' + next, 'pri', () => { const r = ops.levelUp(c.id, view.lvRoll === undefined ? NaN : view.lvRoll, isAsi && Object.values(picks).some(v => v) ? { ...picks } : null); if (r.ok) { view.lvRoll = undefined; view.asi = undefined; go('sheet', c.id); } else res.textContent = r.errors.join('; '); }); apply.id = 'chlvapply';
+    const apply = btn('Apply level ' + next, 'pri', () => { const snap = ops.snapshot(c.id); const r = ops.levelUp(c.id, view.lvRoll === undefined ? NaN : view.lvRoll, isAsi && Object.values(picks).some(v => v) ? { ...picks } : null); if (r.ok) { view.lvRoll = undefined; view.asi = undefined; go('sheet', c.id); offerUndo(`Level ${next} applied.`, () => { ops.restore(snap); go('sheet', c.id); }); } else res.textContent = r.errors.join('; '); }); apply.id = 'chlvapply';
     const row = el('div', 'ch-acts'); if (!flatHp) row.append(mat, avgB); w.append(row, res);
     const sheetSys = SHEETS[c.system || '5e'], isAsi = (sheetSys.asiLevels || []).includes(next), picks = view.asi || (view.asi = {});
     if (isAsi) {
