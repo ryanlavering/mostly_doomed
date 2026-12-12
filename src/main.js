@@ -3150,4 +3150,16 @@ window.__pd={logText,bagFileJSON,charOps:chars.ops,chars,sheetRoll,matDie,matRol
       dice:settled?readResult().map((p,i)=>({name:dice[i].name,label:p.label,flat:p.flat,pos:bodies[i].position.toArray()})):[]}; },
   reseed(n){ rng=mulberry32(n); rollOrderNo=0; },                                                    // restart the app RNG without a reload (shared-page tests)
   memory(){ return {...renderer.info.memory, programs:(renderer.info.programs||[]).length, calls:renderer.info.render.calls, triangles:renderer.info.render.triangles}; }, buildDice, makeAtlas, get sfx(){ return sfx; }, audioInit, SB, playImpactNow, makeLimiter, hardnessFor, MAT_HARD, ringFor, RING, GLASS_FM, makeSpatial, rollTick, setSoundBackend, get soundBackend(){ return sfx.bk; }};
+/* Deep links (owner 2026-12-12): ?room=play|design  ?char=<name, id or 1-based number>  &view=items|notes|log|edit|rest  ?pane=table|games|log  ?demo=wizard|dm. They only click the controls a player would, once the page is up; ?demo seeds an obviously named sample (Demo Wizard, or three tracker rows and an attack in the log) so a review link has something to show. Not saved unless you act on it. */
+{ const q=new URLSearchParams(location.search), room=q.get('room'), ch=q.get('char'), vw=q.get('view'), pane=q.get('pane'), demo=q.get('demo');
+  if(room||ch||vw||pane||demo) setTimeout(()=>{ try{
+    const o=chars.ops, clickSub=t=>{ const b=[...document.querySelectorAll('#charlist .ch-subtab')].find(x=>x.textContent.trim().toLowerCase().startsWith(t)); if(b) b.click(); };
+    if(demo==='wizard'&&!o.list().some(c=>c.name==='Demo Wizard')){ const id=o.create('Demo Wizard'); o.edit(id,{class:'Wizard',species:'Elf',level:3,hitDie:6,hp:{max:14,cur:6}}); o.castSpell(id,1,'Magic Missile'); o.castSpell(id,2,'Scorching Ray'); }
+    if(demo==='dm'&&!(bag.init&&bag.init.rows&&bag.init.rows.some(r=>r.name==='Orc'))){ bag.init={round:1,turn:0,rows:[{name:'Goblin',total:12,kind:'npc',ac:13,cover:50},{name:'Orc',total:8,kind:'npc',ac:12,cover:100},{name:'Imp',total:5,kind:'npc',ac:10,cover:75,conds:['Prone']}]}; bag.log.push({ts:Date.now(),notation:'d20+5',label:'Longsword attack',total:'15',detail:'',items:[{sides:20,text:'1d20: 10'}]}); save(); }
+    if(room==='design'||(room==null&&ch==null&&!pane&&!demo)){ if(roomNow()!=='design') $('back').click(); }
+    if(room==='play'||pane||demo==='dm'){ if(roomNow()!=='play') $('roll').click(); }
+    const p=pane||(demo==='dm'?'log':null); if(p){ const t=document.querySelector(`#paneltabs [data-pane="${p}"]`); if(t) t.click(); if(p==='log'&&typeof renderLog==='function') renderLog(); }
+    const want=ch||(demo==='wizard'?'Demo Wizard':null);
+    if(want){ const L=o.list(), c=L.find(x=>x.id===want)||L.find(x=>x.name.toLowerCase()===want.toLowerCase())||L[+want-1]; if(c){ sheetTab='characters'; openSheet(); chars.go(vw==='edit'?'edit':'sheet',c.id); if(vw&&vw!=='edit'&&vw!=='rest') clickSub(vw); if(vw==='rest'){ const b=document.getElementById('chlong'); if(b) b.click(); } } }
+  }catch(e){ console.warn('deep link',e); } },500); }
 window.__dice=window.__pd;   // old name
