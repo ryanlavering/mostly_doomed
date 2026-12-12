@@ -41,3 +41,11 @@ test('condition chips carry a one-line rule reminder (.19)', async ({ app, page 
   await page.locator('#logpanel .liopenrow').click();
   await expect(page.locator('#logpanel [data-cond="Frightened"]')).toHaveAttribute('title', /source of fear/);
 });
+
+test('the empty monster search opens the Packs reference search with the same words (.16)', async ({ app, page }) => {
+  await rolled(app, page);
+  await page.locator('#logpanel .liopen').click();
+  await page.fill('#lipacksearch', 'Magic Missile'); await page.click('#lipackopen');
+  await expect(page.locator('#lirefq')).toHaveValue('Magic Missile');
+  await expect(page.locator('#lipackspanel')).toContainText('Magic Missile');
+});
