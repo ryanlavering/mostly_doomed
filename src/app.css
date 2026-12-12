@@ -465,3 +465,8 @@ body:has(#bagsheet:not([hidden])) #toast{position:fixed;top:auto;bottom:calc(14p
   #bagsheet #bagctx .bagslot button{min-width:0;max-width:100%}
   #bagsheet #bagsetchip,#bagsheet #bagcharname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 }
+/* PD-142.14.33: tracker layout: room for two-digit scores and the HP amount, and a compact one-line-per-row mode */
+#logpanel .liscore{width:58px;-moz-appearance:textfield;appearance:textfield}#logpanel .liscore::-webkit-inner-spin-button,#logpanel .liscore::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+#logpanel .linum.liamt{width:86px}
+#logpanel .lih .lhr{display:flex;gap:8px}
+#logpanel .linit.compact .lir{flex-wrap:nowrap}#logpanel .linit.compact .lir input[aria-label="Initiative name"]{flex:1 1 0;min-width:3em}#logpanel .linit.compact .liac,#logpanel .linit.compact .licond{display:none}

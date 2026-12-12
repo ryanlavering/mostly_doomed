@@ -1,0 +1,26 @@
+// DM tracker (PD-142.14.33, .34): + init only on initiative or labelled lines, a wider score box, and a compact mode.
+import { test, expect } from './helpers/app.mjs';
+async function rolled(app, page) {
+  await app.open();
+  await app.run(pd => { pd.state.notation = '3x d20+1'; pd.state.shape = 'custom'; pd.buildDice(); pd.startRoll(false, false); pd.simRoll(); });
+  await app.nav.openLog(); await app.run(pd => pd.renderLog());
+}
+test('+ init shows on labelled lines; unlabelled lines keep it in a small menu (.34)', async ({ app, page }) => {
+  await rolled(app, page);
+  await expect(page.locator('#logpanel .ini:not(.more)')).toHaveCount(0); await expect(page.locator('#logpanel .ini.more')).toHaveCount(1);
+  await app.run(pd => { pd.bag.log.at(-1).label = 'Goblins'; pd.renderLog(); });
+  await expect(page.locator('#logpanel .ini:not(.more)')).toHaveCount(1); await expect(page.locator('#logpanel .ini.more')).toHaveCount(0);
+});
+test('tracker rows: the score box fits two digits, and Compact keeps one line per row and persists (.33)', async ({ app, page }) => {
+  await page.setViewportSize({ width: 390, height: 800 }); await rolled(app, page);
+  await page.locator('#logpanel .ini.more').first().click(); await page.locator('#cardmenu button', { hasText: 'Add to initiative' }).click();
+  await expect(page.locator('#logpanel .lir')).toHaveCount(3);
+  const w = await page.locator('#logpanel .liscore').first().evaluate(e => e.getBoundingClientRect().width); expect(w).toBeGreaterThanOrEqual(56);
+  await app.run(pd => { const r = pd.bag.init.rows[0]; r.ac = 15; r.conds = ['Poisoned', 'Prone']; pd.renderLog(); });
+  const open = await page.locator('#logpanel .lir').first().evaluate(e => e.getBoundingClientRect().height);
+  await page.locator('#logpanel [data-act="compact"]').click();
+  await expect(page.locator('#logpanel .linit.compact')).toHaveCount(1);
+  const hs = await page.locator('#logpanel .lir').evaluateAll(a => a.map(e => e.getBoundingClientRect().height));
+  for (const h of hs) expect(h).toBeLessThan(44); expect(open).toBeGreaterThanOrEqual(hs[0]);
+  await page.reload(); await app.nav.openLog(); await expect(page.locator('#logpanel .linit.compact')).toHaveCount(1);
+});
