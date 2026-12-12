@@ -53,3 +53,18 @@ test('round 9: choosing Scroll, Potion or Food on a new item defaults it to one 
   await expect(page.locator('#chidurable')).not.toBeChecked(); await expect(page.locator('#chiuses')).toHaveValue('1');
   await page.click('#chiform .ch-type[data-t="melee"]'); await page.check('#chidurable'); await page.click('#chiform .ch-type[data-t="generic"]'); await expect(page.locator('#chidurable')).toBeChecked();
 });
+test('round 9 decisions 7 and 12: a creator Level field sets XP to the threshold; Fill it all in again rerolls generated values and keeps typed ones', async ({ app, page }) => {
+  await setup(page, app);
+  await page.click('#bagbtn'); await page.click('#sheettabs button[data-tab="characters"]');
+  await page.click('#charlist .ch-top .btn.pri');
+  await page.fill('#chcrname', 'Pip');
+  await page.click('#chcrall-in');
+  const first = await page.evaluate(() => ['chcrname', 'chcrspecies', 'chcrclass', 'chcrbg'].map(i => document.getElementById(i).value));
+  expect(first[0]).toBe('Pip');
+  let changed = false;
+  for (let k = 0; k < 8 && !changed; k++) { await page.click('#chcrall-in'); const now = await page.evaluate(() => ['chcrname', 'chcrspecies', 'chcrclass', 'chcrbg'].map(i => document.getElementById(i).value)); expect(now[0]).toBe('Pip'); changed = now.slice(1).some((v, i) => v !== first[i + 1]); }
+  expect(changed, 'generated values are rerolled on a repeat press').toBe(true);
+  await page.fill('#chcrlevel', '3'); await page.locator('.ch-acts .btn.pri', { hasText: 'Create' }).click();
+  await expect(page.locator('#chxppill')).toContainText('900');
+  expect(await page.evaluate(() => { const o = window.__pd.charOps; const c = o.list().find(x => x.name === 'Pip'); return [c.level, c.xp]; })).toEqual([3, 900]);
+});
