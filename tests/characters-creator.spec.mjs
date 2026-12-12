@@ -115,3 +115,12 @@ utest('the creator asks for Armor class and has a Standard rules switch (PD-142.
   await page.click('#chcrall-in'); await page.fill('#chcrac', '16'); await page.uncheck('#chcrrules'); await page.click('#chcrfinish');
   const [c] = await chars(page); uexpect(c.ac).toBe(16); uexpect(c.freeform).toBe(true);
 });
+
+utest('each score method explains itself in the creator (PD-142.14.49)', async ({ app, page }) => {
+  await openCreator(page, app);
+  const hint = page.locator('#chcrmethods + .ch-hint');
+  await uexpect(hint).toContainText('4d6');
+  await page.click('#chcrmethods [data-m="array"]'); await uexpect(hint).toContainText('15, 14, 13, 12, 10, 8');
+  await page.click('#chcrmethods [data-m="buy"]'); await uexpect(hint).toContainText('27 points');
+  await page.click('#chcrmethods [data-m="type"]'); await uexpect(hint).toContainText('Edit');
+});

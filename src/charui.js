@@ -346,7 +346,12 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     // how to make the scores
     const METHODS = [['roll', 'Roll'], ['array', 'Standard array'], ['buy', 'Point buy'], ['type', 'Type them later']], mrow = el('div', 'ch-chips'); mrow.id = 'chcrmethods';
     for (const [k, t] of METHODS) { const b = el('button', 'ch-chip' + (cr.method === k ? ' trait' : ''), t); b.type = 'button'; b.dataset.m = k; b.setAttribute('aria-pressed', cr.method === k); b.onclick = () => { if (cr.method !== k) { cr.method = k; cr.scores = k === 'buy' ? Object.fromEntries(AB.map(a => [a, { total: 8 }])) : {}; } again(); }; mrow.append(b); }
-    w.append(el('div', 'ch-lbl', 'Starting scores'), mrow);
+    w.append(el('div', 'ch-lbl', 'Starting scores'), mrow);   // PD-142.14.49: the per-method hint follows
+    { const H = { roll: 'Each score is thrown as dice; the rule is shown beside it (the classic is 4d6, drop the lowest die). "To the mat" throws real dice, ⚡ rolls instantly, ⇄ swaps a score with the next ability.',
+        array: `Hand out ${STANDARD_ARRAY.join(', ')} once each, one per ability. Every character gets the same total; "Fill by leaning" puts the high ones where your leaning favours.`,
+        buy: `Every score starts at ${POINT_BUY.min} and you spend ${POINT_BUY.budget} points raising them (up to ${POINT_BUY.max}). Each step costs 1 point up to 13, then 2 points per step (14 costs 7 in all, 15 costs 9).`,
+        type: 'Scores stay at 10 for now; set them in Edit whenever you like (for example from a paper sheet).' };
+      w.append(el('div', 'ch-hint', H[cr.method] || '')); }
     const val = a => cr.scores[a] ? cr.scores[a].total : null, panel = el('div', 'ch-scores'); panel.id = 'chcrscores';
     const setScore = (a, r) => { cr.scores[a] = r; again(); };
     const swap = (i) => { const a = AB[i], b = AB[i + 1], t = cr.scores[a]; if (cr.scores[b]) cr.scores[a] = cr.scores[b]; else delete cr.scores[a]; if (t) cr.scores[b] = t; else delete cr.scores[b]; again(); };
