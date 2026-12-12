@@ -496,9 +496,19 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
       go('sheet', c.id);
     };
     // PD-142.14.46: Delete / Cancel / Save sit at the top beside the heading (controls default to the top); a sticky copy stays at the bottom for long scrolls.
-    let delArmed = false, delT; const dels = [];
+    // owner 2026-12-12: deleting a character must be hard to do. Delete opens a panel; only typing the exact name enables "Delete forever", and an Undo bar follows.
+    const openDelete = () => {
+      let box = f.querySelector('#chdelbox'); if (box) { box.remove(); return; }
+      box = el('div', 'ch-delbox'); box.id = 'chdelbox'; box.setAttribute('role', 'alertdialog');
+      const need = c.name, nm = el('input'); nm.id = 'chdelname'; nm.type = 'text'; nm.autocomplete = 'off'; nm.setAttribute('aria-label', `Type ${need} to confirm`);
+      const go1 = btn('Delete forever', 'danger', () => { if (nm.value.trim() !== need) return; const snap = ops.snapshot(c.id), who = c.name; ops.remove(c.id); go('list'); offerUndo(`${who} deleted.`, () => { ops.restore(snap); go('sheet', snap.c.id); }); }); go1.id = 'chdelgo'; go1.disabled = true;
+      nm.oninput = () => { go1.disabled = nm.value.trim() !== need; };
+      box.append(el('div', 'ch-delwarn', `Deleting ${need} removes the character with the whole log and every item. To confirm, type the name exactly: ${need}. You get a short Undo afterwards; saving the bag to a file first is the safe backup.`), nm, el('div', 'ch-acts'));
+      box.lastChild.append(go1, btn('Keep ' + need, '', () => box.remove())); f.prepend(box); nm.focus(); box.scrollIntoView({ block: 'nearest' });
+    };
+    const dels = [];
     const mkActs = top => {
-      const del = btn('Delete', 'danger', () => { if (!delArmed) { delArmed = true; for (const d of dels) d.textContent = d.dataset.top ? 'Sure?' : `Really delete ${c.name}?`; delT = setTimeout(() => { delArmed = false; for (const d of dels) d.textContent = 'Delete'; }, 5000); return; } clearTimeout(delT); const snap = ops.snapshot(c.id), nm = c.name; ops.remove(c.id); go('list'); offerUndo(`${nm} deleted.`, () => { ops.restore(snap); go('sheet', snap.c.id); }); });   // PD-142.14.4.1.6: an in-page two-tap confirm (a native confirm is invisible to some drivers)
+      const del = btn('Delete', 'danger', openDelete);
       if (top) del.dataset.top = '1'; dels.push(del);
       const acts = el('div', top ? 'ch-acts ch-acts-top' : 'ch-acts'); acts.append(del, btn('Cancel', '', () => go('sheet', c.id)), btn('Save', 'pri', save1)); return acts;
     };

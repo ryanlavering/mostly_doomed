@@ -44,8 +44,8 @@ test('@quick level-up is ready when XP passes the next threshold', () => {
 
 test('@quick sheet rolls: initiative, 18 skills, 6 saves, unique keys, tags for traits, the character\'s design on the d20', () => {
   const rows = C.sheetRolls({ ...vex(), design: 'amethyst' });
-  expect(rows).toHaveLength(25);
-  expect(new Set(rows.map(r => r.key)).size).toBe(25);
+  expect(rows).toHaveLength(31);
+  expect(new Set(rows.map(r => r.key)).size).toBe(31);
   const by = k => rows.find(r => r.key === k);
   expect(by('skill:stealth')).toMatchObject({ kind: 'SKILL', label: 'Stealth', bonus: 7, tags: ['check', 'skill'] });
   expect(by('save:dex')).toMatchObject({ kind: 'SAVE', label: 'Dex save', bonus: 5, tags: ['save'] });
@@ -146,7 +146,7 @@ test('@quick a second rules system is a SHEETS entry: ranks, a skill initiative 
   C.enableDebugSystems();
   try {
     const ch = { id: 't', name: 'T', system: 'toy', level: 2, stats: { dex: { base: 14 }, wis: { base: 12 }, int: 10 }, hp: { max: 8, cur: 8 }, proficient: { skills: { noticing: 3, fixing: 1 }, saves: ['wis'] } };
-    expect(C.sheetRolls(ch).map(r => r.key)).toEqual(['init', 'skill:fixing', 'skill:hauling', 'skill:hiding', 'skill:noticing', 'save:dex', 'save:wis']);   // only this system's skills and saves
+    expect(C.sheetRolls(ch).map(r => r.key)).toEqual(['init', 'skill:fixing', 'skill:hauling', 'skill:hiding', 'skill:noticing', 'ability:str', 'ability:dex', 'ability:con', 'ability:int', 'ability:wis', 'ability:cha', 'save:dex', 'save:wis']);   // only this system's skills and saves
     expect(C.rankMax(ch)).toBe(3);
     expect(C.skillBonus(ch, 'noticing')).toBe(1 + (2 + 6));   // wis +1, master: level 2 + 2*3
     expect(C.skillBonus(ch, 'fixing')).toBe(0 + (2 + 2));     // int +0, trained: level 2 + 2
