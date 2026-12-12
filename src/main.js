@@ -1256,6 +1256,7 @@ const SHEETTAB_KEY='prettydice.sheettab';   // PD-213: the Bag reopens on the ta
 let sheetTab='designs'; try{ if(localStorage.getItem(SHEETTAB_KEY)==='sets') sheetTab='sets'; }catch{}
 const packRef=()=>({weapon:n=>{ const t=String(n||'').trim().toLowerCase(); for(const p of allPacks()) for(const w of p.weapons||[]) if(w.name.toLowerCase()===t) return w; return null; },spell:n=>{ const t=String(n||'').trim().toLowerCase(); for(const p of allPacks()) for(const w of p.spells||[]) if(w.name.toLowerCase()===t) return w; return null; }});
 const designThumb=id=>{ if(!bag) return null; const e=(id&&entryOf(id))||bag.designs[0]; if(!e) return null; const t=el('span','th'); t.style.backgroundImage=thumbStyle(bag.pending[e.id]||e.design,e.id); t.title=e.name; return t; };
+const charThumb=cid=>{ const c=cid&&chars&&chars.ops.find(cid); if(!c) return null; const t=designThumb(c.design||null); if(t){ t.classList.add('lithumb'); t.title=`${c.name}: ${t.title}`; } return t; };   /* design chip for roll-log lines and initiative rows */
 const selChar=()=>{ const id=bag&&bag.active&&bag.active.character; return id?(chars.ops.find(id)||null):null; };
 /* PD-142.14.27: a character is selected with its own Use action (looking at a card never selects); selecting puts their dice design on the mat and logs dock rolls to them */
 function selectChar(id){ if(!bag) return; if(id){ const c=chars.ops.find(id); if(!c) return; bag.active.character=id; if(c.design&&entryOf(c.design)&&bag.active.design!==c.design&&!gameRun()) activate(c.design); } else delete bag.active.character; save(); renderBag(); }
@@ -1597,7 +1598,7 @@ function renderInit(p){ let I=bag.init;
     if(ac!==undefined){ const c=el('small','liac','AC '+ac); chips.push(c); }
     for(const k of conds.slice(0,3)){ const c=el('small','licond',k); chips.push(c); } if(conds.length>3) chips.push(el('small','licond','+'+(conds.length-3)));
     const open=el('button','linkbtn liopenrow',initOpenRow===row?'▴':'▾'); open.type='button'; open.setAttribute('aria-label','Details for '+row.name); open.setAttribute('aria-expanded',initOpenRow===row); open.onclick=()=>{ initOpenRow=initOpenRow===row?null:row; renderLog(); };
-    d.append(sc,n,...chips,open,x); w.append(d); if(initOpenRow===row) w.append(rowDetail(row,i,I)); box.append(w); });
+    const th=charThumb(row.cid); d.append(sc,...(th?[th]:[]),n,...chips,open,x); w.append(d); if(initOpenRow===row) w.append(rowDetail(row,i,I)); box.append(w); });
   if(initFormOpen) box.append(initAddForm()); else { const a=el('button','linkbtn liopen','+ Add by hand'); a.type='button'; a.onclick=()=>{ initFormOpen=true; renderLog(); const nn=document.querySelector('#logpanel .liadd input'); if(nn) nn.focus(); }; box.append(a); }
   p.append(box); }
 function toast(msg){ const t=$('toast'); if(!t) return; t.textContent=msg; t.hidden=false; clearTimeout(toast.t); toast.t=setTimeout(()=>{ t.hidden=true; },2600); }
@@ -1614,6 +1615,7 @@ function renderLog(){ const p=$('logpanel'); if(p.hidden||!bag) return; p.replac
   for(const e of bag.log.slice(-60).reverse()){ const d=el('div','le'), t=new Date(e.ts), body=el('div','lb'), head=el('div','lt');
     if(e.note){ d.className='le note'; d.append(el('small','tm',`${String(t.getHours()).padStart(2,'0')}:${String(t.getMinutes()).padStart(2,'0')}`),el('span','lnote',e.note)); p.append(d); continue; }   // PD-142.14.3.1.15: audit lines (a peek at a cup) carry no roll
     head.append(el('small','tm',`${String(t.getHours()).padStart(2,'0')}:${String(t.getMinutes()).padStart(2,'0')}`),el('span','ttl',`${e.set||e.notation}${e.quick?' ⚡':''}`));
+    { const th=charThumb(e.character); if(th) head.prepend(th); }
     if(isSecret(e)){ const sb=el('small','lisec','secret'); sb.title='Secret roll: only on this device. It is left out of copies and bag files.'; head.append(sb); }
     { const lb=el('button','lbl',e.label||'+ label'); lb.type='button'; lb.title='Name this roll (attack, damage, check...)'; if(!e.label) lb.classList.add('empty');
       lb.onclick=()=>{ const i=el('input','lbi'); i.type='text'; i.maxLength=30; i.value=e.label||''; i.setAttribute('aria-label','Roll label'); let done=false; const fin=ok=>{ if(done) return; done=true; if(ok){ const v=i.value.trim().slice(0,30); if(v) e.label=v; else delete e.label; save(); } renderLog(); }; i.onkeydown=ev=>{ ev.stopPropagation(); if(ev.key==='Enter') fin(true); else if(ev.key==='Escape') fin(false); }; i.onblur=()=>fin(true); lb.replaceWith(i); i.focus(); i.select(); };

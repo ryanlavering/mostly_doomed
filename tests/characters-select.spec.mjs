@@ -23,3 +23,11 @@ test('a character can be given a bag design; the card shows it and Use puts it o
   await page.locator(`.ch-use[data-use="${a}"]`).first().click();
   await expect.poll(() => page.evaluate(() => window.__pd.bag.active.design)).toBe(pick);
 });
+test('the character design chip shows on their roll-log lines and initiative row', async ({ app, page }) => {
+  const [a] = await setup(page, app);
+  await page.evaluate(id => { const b = window.__pd.bag; window.__pd.charOps.edit(id, { design: b.designs[0].id }); b.log.push({ ts: Date.now(), set: 'Test', notation: 'd20', total: '12', character: id }); b.init = { rows: [{ name: 'Anya', total: 12, kind: 'pc', cid: id }], turn: 0, round: 1 }; }, a);
+  await page.click('#bagbtn'); await page.click('#sheettabs button[data-tab="characters"]'); // open bag to be sure state is live
+  await page.evaluate(() => document.querySelector('#paneltabs [data-pane="log"]').click());
+  await expect(page.locator('#logpanel .le .lithumb')).toHaveCount(1);
+  await expect(page.locator('#logpanel .lir .lithumb')).toHaveCount(1);
+});

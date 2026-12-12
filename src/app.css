@@ -438,3 +438,4 @@ body:has(#bagsheet:not([hidden])) #toast{position:fixed;top:auto;bottom:calc(14p
 .ch-dz.on{border-color:var(--accent);background:rgba(255,255,255,.12)}
 .ch-dz .th{width:28px;height:28px;border-radius:50%;background-size:cover;background-position:center}
 .ch-use{margin-left:auto;font-size:12px;padding:4px 10px} .ch-use.on{background:#2a7;color:#fff;border-color:#2a7}
+#logpanel .lithumb{width:18px;height:18px;border-radius:50%;background-size:cover;background-position:center;flex:none;display:inline-block;vertical-align:middle}
