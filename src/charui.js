@@ -1,6 +1,6 @@
 // Characters tab of the bag panel (spike stage 3, docs/design/characters-spike.md, mock-ups 1 to 3): the store ops, the card list, the Sheet view and the edit form.
 // Everything draws into one container; the bag, save and DOM helpers come in through mountCharacters so this file knows nothing about the rest of the app.
-import { ABILITIES, ABILITY_NAMES, HIT_DICE, LIMITS, SHEETS, ALIGNMENT_NAMES, ALIGNMENT_LINES, ALIGNMENTS, normalizeCharacter, newCharacter, scoreOf, modOf, profOf, levelOf, levelUpReady, passivePerception, initiativeBonus,
+import { castingAbility, ABILITIES, ABILITY_NAMES, HIT_DICE, LIMITS, SHEETS, ALIGNMENT_NAMES, ALIGNMENT_LINES, ALIGNMENTS, normalizeCharacter, newCharacter, scoreOf, modOf, profOf, levelOf, levelUpReady, passivePerception, initiativeBonus,
   skillLevel, saveProficient, sheetRolls, signed, hpGuide, changeHp, levelUp, applyAsi, libraryAdd, librarySearch, useItem, healingDice, traitsForSpecies, xpForNext, classRules, proficiencyReport } from './characters.js';
 import { CONDITIONS, cleanConds, toggleCond } from './dmkit.js';
 import { TRAITS } from './traits.js';
@@ -215,13 +215,24 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     const own = getBag().sets.filter(s => s.character === c.id);
     if (own.length) { wrap.append(el('div', 'ch-lbl', `${c.name}'s sets`)); for (const s of own) { const r = el('div', 'ch-row'); r.append(el('div', 'ch-grow', s.name)); wrap.append(r); } }
     wrap.append(el('div', 'ch-lbl', `From ${c.name}'s sheet`));
-    for (const r of sheetRolls(c, packRef)) {
-      if (r.info) { const ir = el('div', 'ch-row'); ir.dataset.key = r.key; ir.append(el('span', 'ch-tag ' + r.kind, r.kind), el('div', 'ch-grow', r.label)); wrap.append(ir); continue; }
+    const mkRow = r => {
+      if (r.info) { const ir = el('div', 'ch-row'); ir.dataset.key = r.key; ir.append(el('span', 'ch-tag ' + r.kind, r.kind), el('div', 'ch-grow', r.label)); return ir; }
       const row = el('div', 'ch-row go'); row.dataset.key = r.key; row.tabIndex = 0; row.setAttribute('role', 'button'); row.title = 'Set the dice out on the mat';
       const zap = el('button', 'ch-zap', '⚡'); zap.type = 'button'; zap.title = 'Quick roll'; zap.setAttribute('aria-label', 'Quick roll ' + r.label);
       zap.onclick = e => { e.stopPropagation(); if (rollRow(c.id, r.key, 'quick') && view.mode === 'sheet') render(); };   // the last-roll chip follows a quick roll
       row.onclick = () => rollRow(c.id, r.key, 'mat'); row.onkeydown = e => { if (e.target === row && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); rollRow(c.id, r.key, 'mat'); } };
-      row.append(el('span', 'ch-tag ' + r.kind, r.kind), el('div', 'ch-grow', r.label), el('span', 'ch-bonus', signed(r.bonus)), zap); wrap.append(row); }
+      row.append(el('span', 'ch-tag ' + r.kind, r.kind), el('div', 'ch-grow', r.label), el('span', 'ch-bonus', signed(r.bonus)), zap); return row; };
+    // PD-142.14.32 / .42: Actions (weapon and spell rows) first, then initiative, then saves and skills that fold up (the choice is remembered on this device)
+    const rolls = sheetRolls(c, packRef), isAct = r => ['ATTACK', 'DAMAGE', 'DC'].includes(r.kind);
+    const FOLD = 'prettydice.sheetFolded', folded = () => { try { return JSON.parse(localStorage.getItem(FOLD) || '{}'); } catch { return {}; } };
+    const section = (id, title, rows) => { if (!rows.length) return; const fo = folded(), shut = !!fo[id], h = el('button', 'ch-fold', `${shut ? '▸' : '▾'} ${title} (${rows.length})`); h.type = 'button'; h.dataset.fold = id; h.setAttribute('aria-expanded', !shut);
+      const body = el('div', 'ch-foldbody'); body.hidden = shut; for (const r of rows) body.append(mkRow(r));
+      h.onclick = () => { const f = folded(); f[id] = !f[id]; try { localStorage.setItem(FOLD, JSON.stringify(f)); } catch {} body.hidden = !!f[id]; h.textContent = `${f[id] ? '▸' : '▾'} ${title} (${rows.length})`; h.setAttribute('aria-expanded', !f[id]); }; wrap.append(h, body); };
+    const acts = rolls.filter(isAct);
+    if (acts.length) { const ca = castingAbility(c); wrap.append(el('div', 'ch-lbl', 'Actions')); if (acts.some(r => /spell|save DC/.test(r.label)) && ca) { const n = el('div', 'ch-hint', `Spellcasting ability: ${(ABILITY_NAMES[ca.ab] || ca.ab)} (${ca.from === 'set' ? 'set in Edit' : 'from the class'}). Change it in Edit.`); n.id = 'chcastnote'; wrap.append(n); } for (const r of acts) wrap.append(mkRow(r)); }
+    for (const r of rolls.filter(r => r.kind === 'INIT')) wrap.append(mkRow(r));
+    section('save', 'Saving throws', rolls.filter(r => r.kind === 'SAVE'));
+    section('skill', 'Skills', rolls.filter(r => r.kind === 'SKILL'));
     root.replaceChildren(bar(c.name, () => go('list'), [c.species, c.class].filter(Boolean).join(' ') + ` · level ${levelOf(c)}`, useBtn(c), btn('Edit', '', () => go('edit', c.id))), wrap);
   }
 
@@ -422,6 +433,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     const xpF = field('XP', num(c.xp || 0, 0, 9999999)); xpF.id = 'chxp';
     const ac = field('Armor class', num(c.ac, 0, 40)); ac.id = 'chac';
     const hp = field('Max HP', num(c.hp && c.hp.max, 1, 9999)); hp.id = 'chhp';
+    const castSel = el('select'); castSel.id = 'chcast'; castSel.append(new Option('From the class', '')); for (const a of ABILITIES) castSel.append(new Option(ABILITY_NAMES[a] || a, a)); castSel.value = c.castAbility || ''; field('Spellcasting ability', castSel);   // PD-142.14.15
     const hpHint = el('div', 'ch-hint'); hpHint.id = 'chhphint'; f.append(hpHint);   // a typed max HP always wins; this only shows what 5e would give
     const showHint = () => { const g = hpGuide({ ...c, level: +lvl.value || 1, hitDie: hd.value ? +hd.value : undefined, stats: Object.fromEntries(ABILITIES.map(a => [a, { base: +(base[a] || { value: 10 }).value || 10, bonus: +((bonus[a] || { value: 0 }).value) || 0 }])) }); hpHint.textContent = g ? `5e would give ${g.total} (first level ${g.first}, then ${g.perLevel} a level on average). Your number is used as typed.` : 'Pick a hit die to see what 5e would give.'; };
     const hd = el('select'); hd.id = 'chhd'; hd.append(new Option('none', '')); for (const d of sys.hitDice || HIT_DICE) hd.append(new Option('d' + d, d)); hd.value = c.hitDie || ''; field('Hit die', hd);
@@ -460,7 +472,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
       const patch = { name: name.value.trim() || c.name, class: cls.value.trim() || undefined, species: species.value.trim() || undefined, background: background.value.trim() || undefined, level: +lvl.value || 1, xp: xpF.value === '' ? 0 : +xpF.value, ac: ac.value === '' ? undefined : +ac.value,
         hitDie: hd.value ? +hd.value : undefined, hp: hp.value === '' ? undefined : { max: +hp.value, cur: (c.hp && c.hp.cur !== undefined && c.hp.cur < c.hp.max) ? Math.min(c.hp.cur, +hp.value) : +hp.value },
         stats: Object.fromEntries(ABILITIES.map(a => [a, +bonus[a].value ? { base: +base[a].value, bonus: +bonus[a].value } : { base: +base[a].value }])),
-        proficient: { skills, saves: [...saves] }, traits: [...traits], freeform: ruleBox.checked ? undefined : true, design: design || undefined };
+        proficient: { skills, saves: [...saves] }, traits: [...traits], freeform: ruleBox.checked ? undefined : true, design: design || undefined, castAbility: castSel.value || undefined };
       if (ruleBox.checked && patch.species !== c.species) for (const k of traitsForSpecies(patch.species)) if (!patch.traits.includes(k)) patch.traits.push(k);   // changing species to Halfling adds Halfling Lucky (it can be switched off again)
       const r = ops.edit(c.id, patch);
       if (!r.ok) { errs.replaceChildren(...r.errors.map(e => el('div', '', e))); return; }

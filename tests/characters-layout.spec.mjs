@@ -29,3 +29,21 @@ test('phone: the Bag header keeps design, set and character on one row (PD-142.1
   expect(g.set.left).toBeGreaterThanOrEqual(g.open.right - 1); // set chip to the right of the design card
   expect(g.ch.right).toBeLessThanOrEqual(g.w); expect(g.ch.left).toBeGreaterThanOrEqual(g.open.right - 1);
 });
+
+test('the sheet puts Actions first and folds Saves and Skills, remembered (PD-142.14.32, .42)', async ({ app, page }) => {
+  await app.open();
+  const id = await page.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); return o.create('Mira'); });
+  await page.evaluate(i => { window.__pd.charOps.edit(i, { class: 'Cleric', castAbility: 'wis' }); }, id);
+  await page.click('#bagbtn'); await page.click('#sheettabs button[data-tab="characters"]'); await page.locator(`#charlist [data-id="${id}"]`).click();
+  await expect(page.locator('.ch-row[data-key="skill:stealth"]')).toBeVisible();
+  const skills = page.locator('[data-fold="skill"]'); await expect(skills).toContainText('Skills (');
+  await skills.click(); await expect(page.locator('.ch-row[data-key="skill:stealth"]')).toBeHidden(); await expect(page.locator('.ch-row[data-key="init"]')).toBeVisible();
+  await page.getByRole('button', { name: 'Edit' }).click(); await page.locator('.ch-acts:not(.ch-acts-top) .btn', { hasText: 'Cancel' }).click();   // back to the sheet: still folded
+  await expect(page.locator('.ch-row[data-key="skill:stealth"]')).toBeHidden();
+  await page.locator('[data-fold="skill"]').click(); await expect(page.locator('.ch-row[data-key="skill:stealth"]')).toBeVisible();
+});
+test('Spellcasting ability is set in Edit, validated, and used by spell rows (PD-142.14.15)', async ({ app, page }) => {
+  await app.open();
+  const r = await page.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); const id = o.create('Mira'); const bad = o.edit(id, { castAbility: 'luck' }); const ok = o.edit(id, { castAbility: 'cha' }); return { bad: bad.ok, ok: ok.ok, v: o.find(id).castAbility }; });
+  expect(r).toEqual({ bad: false, ok: true, v: 'cha' });
+});

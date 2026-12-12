@@ -470,3 +470,5 @@ body:has(#bagsheet:not([hidden])) #toast{position:fixed;top:auto;bottom:calc(14p
 #logpanel .linum.liamt{width:86px}
 #logpanel .lih .lhr{display:flex;gap:8px}
 #logpanel .linit.compact .lir{flex-wrap:nowrap}#logpanel .linit.compact .lir input[aria-label="Initiative name"]{flex:1 1 0;min-width:3em}#logpanel .linit.compact .liac,#logpanel .linit.compact .licond{display:none}
+/* PD-142.14.32/.42: sheet sections that fold */
+.ch-fold{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);color:var(--dim);font:inherit;font-size:12px;letter-spacing:.06em;text-transform:uppercase;padding:8px 2px;margin-top:8px;cursor:pointer}.ch-foldbody[hidden]{display:none}

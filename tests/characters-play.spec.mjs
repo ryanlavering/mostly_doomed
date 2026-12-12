@@ -50,7 +50,7 @@ test('Max HP: the form shows what 5e would give and uses what you type', async (
   await openSheet(page, app);
   await page.getByRole('button', { name: 'Edit' }).click();
   await expect(page.locator('#chhphint')).toContainText('5e would give');
-  await page.fill('#chhp', '50'); await page.locator('#charlist .btn.pri', { hasText: 'Save' }).click();
+  await page.fill('#chhp', '50'); await page.locator('#charlist .ch-acts:not(.ch-acts-top) .btn.pri', { hasText: 'Save' }).click();
   await expect(page.locator('#chhppill')).toContainText('/ 50');
 });
 
@@ -83,7 +83,7 @@ test('after a sheet row is rolled on the mat, a chip leads back to that sheet; X
   const chip = page.locator('#backtosheet'); await expect(chip).toBeVisible(); await expect(chip).toHaveText('Back to Brann');
   await chip.click(); await expect(page.locator('#chxppill')).toBeVisible();
   await page.evaluate(i => window.__pd.chars.go('edit', i), id); await page.fill('#chxp', '2750');
-  await page.locator('#charlist .btn.pri').click();
+  await page.locator('#charlist .ch-acts:not(.ch-acts-top) .btn.pri').click();
   expect(await page.evaluate(i => window.__pd.charOps.find(i).xp, id)).toBe(2750);
 });
 

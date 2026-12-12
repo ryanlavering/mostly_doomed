@@ -182,6 +182,8 @@ export function sheetRolls(ch, ref = null) {
 /* Pack-backed rows (spike, DM kit packs): an equipped item named like a pack weapon gets attack and damage rows; an item named like a pack
  * spell (or "Scroll of <spell>") gets spell attack / damage rows. ref = { weapon(name), spell(name) } returning the pack record or null. */
 const CAST_AB = { bard: 'cha', paladin: 'cha', sorcerer: 'cha', warlock: 'cha', cleric: 'wis', druid: 'wis', ranger: 'wis', wizard: 'int', artificer: 'int' };
+/** The ability spells use for this character, and where it came from ('set' | 'class' | 'guess'); null when it cannot be told. */
+export function castingAbility(ch) { if (ch && ch.castAbility) return { ab: ch.castAbility, from: 'set' }; const k = CAST_AB[String((ch && ch.class) || '').toLowerCase()]; return k ? { ab: k, from: 'class' } : null; }
 const DICE = /(\d+)d(\d+)/;
 const diceTerms = txt => { const m = DICE.exec(txt || ''); return m ? [{ count: +m[1], sides: +m[2] }] : null; };
 function refRows(ch, ref) {
@@ -198,7 +200,7 @@ function refRows(ch, ref) {
     }
     const sp = ['scroll', 'generic', 'tool', 'jewelry'].includes(it.type) || /^(scroll|wand|staff) of /i.test(it.name || '') ? ref.spell(base) : null;
     if (!sp) continue;
-    const cab = CAST_AB[String(ch.class || '').toLowerCase()] || (sp.classes || []).map(c => CAST_AB[String(c).toLowerCase()]).find(Boolean) || 'int', cm = modOf(ch, cab) + profOf(ch);
+    const cab = ch.castAbility || CAST_AB[String(ch.class || '').toLowerCase()] || (sp.classes || []).map(c => CAST_AB[String(c).toLowerCase()]).find(Boolean) || 'int', cm = modOf(ch, cab) + profOf(ch);
     const dm = /(\d+d\d+)[^.]{0,40}?\bdamage\b/.exec(sp.text || '');
     if (/spell attack/i.test(sp.text || '')) out.push({ key: 'satk:' + it.id, kind: 'ATTACK', label: `${sp.name} spell attack (${cab.toUpperCase()})`, tags: ['attack', 'spell'], ability: cab, bonus: cm, terms: d20 });
     if (dm) out.push({ key: 'sdmg:' + it.id, kind: 'DAMAGE', label: `${sp.name} damage (${dm[1]})`, tags: ['damage', 'spell'], ability: cab, bonus: 0, terms: diceTerms(dm[1]) });
@@ -249,6 +251,7 @@ export function normalizeCharacter(raw) {
   if ('class' in c && typeof c.class !== 'string') drop('class', 'must be text');
   else if (typeof c.class === 'string') c.class = c.class.slice(0, 40);
   if ('conditions' in c) { if (Array.isArray(c.conditions)) c.conditions = cleanConds(c.conditions); else drop('conditions', 'must be a list'); }   // Frightened, Poisoned... shown on the sheet and in the tracker
+  if ('castAbility' in c && c.castAbility !== '' && c.castAbility !== undefined && !ABILITIES.includes(c.castAbility)) drop('castAbility', 'must be one of the six abilities');   // PD-142.14.15: which ability spell attacks and save DCs use; empty = from the class
   if ('freeform' in c && typeof c.freeform !== 'boolean') drop('freeform', 'must be true or false');   // true = the Standard rules switch is off for this character
   for (const k of ['species', 'background']) { if (k in c && typeof c[k] !== 'string') drop(k, 'must be text'); else if (typeof c[k] === 'string') c[k] = c[k].slice(0, 40); }   // pick-or-type text, no rules yet
   if ('design' in c && typeof c.design !== 'string') drop('design', 'must be a design id');

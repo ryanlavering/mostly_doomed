@@ -22,7 +22,7 @@ test('Species and Background: pick or type, saved on the character', async ({ ap
   await page.locator('.ch-combo:has(#chspecies) .ch-opt', { hasText: 'Halfling' }).click();
   await page.fill('#chbackground', 'Ship\'s cat');   // write-in
   await page.fill('#chname', 'Pip');
-  await page.locator('#charlist .btn.pri', { hasText: 'Save' }).click();
+  await page.locator('#charlist .ch-acts:not(.ch-acts-top) .btn.pri', { hasText: 'Save' }).click();
   const c = await page.evaluate(() => window.__pd.charOps.list().find(x => x.name === 'Pip'));
   expect(c.species).toBe('Halfling'); expect(c.background).toBe("Ship's cat");
 });
