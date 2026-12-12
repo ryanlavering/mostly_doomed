@@ -55,3 +55,11 @@ test('the sheet and Edit headings show the character\'s dice chip beside the nam
   await expect(page.locator('.ch-bar .ch-t .ch-barthumb')).toHaveCount(1);
   await page.getByRole('button', { name: 'Edit' }).click(); await expect(page.locator('.ch-bar .ch-t .ch-barthumb')).toHaveCount(1);
 });
+
+for (const [w, h] of [[1280, 800], [390, 780]]) test(`Back to NAME is centred on the mat, not the screen, at ${w}px`, async ({ app, page }) => {
+  await page.setViewportSize({ width: w, height: h }); await app.open();
+  await page.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); o.create('Tamsin'); });
+  await app.run(pd => { const id = pd.charOps.list()[0].id; pd.backToSheet(id); });
+  const g = await page.evaluate(() => { const b = document.getElementById('backtosheet'); if (!b) return null; const s = document.getElementById('stage').getBoundingClientRect(), r = b.getBoundingClientRect(); return { bc: r.left + r.width / 2, sc: s.left + s.width / 2, inside: b.parentElement.id }; });
+  expect(g).not.toBeNull(); expect(g.inside).toBe('stage'); expect(Math.abs(g.bc - g.sc)).toBeLessThan(2);
+});
