@@ -453,3 +453,5 @@ body:has(#bagsheet:not([hidden])) #toast{position:fixed;top:auto;bottom:calc(14p
 /* PD-142.14.46: Edit actions beside the heading; on a narrow screen the bar wraps and they sit on their own right-aligned line */
 .ch-acts-top{margin:0;flex:none} .ch-acts-top .btn{padding:4px 10px;font-size:12px}
 @media (max-width:520px){ .ch-bar:has(.ch-acts-top){flex-wrap:wrap} .ch-bar:has(.ch-acts-top) .ch-acts-top{flex-basis:100%;justify-content:flex-end} }
+/* PD-142.14.47: dice-button rows (Name, Class, Species, Background): the value starts at one left edge and the ▾ and dice buttons line up in one column, instead of ragged right-aligned text */
+.ch-field:has(>.btn.dice) input{text-align:left}.ch-field:has(>.btn.dice)>input,.ch-field:has(>.btn.dice)>.ch-combo{flex:1 1 0;width:auto!important;min-width:0}.ch-field:has(>.btn.dice)>.btn.dice{flex:none}
