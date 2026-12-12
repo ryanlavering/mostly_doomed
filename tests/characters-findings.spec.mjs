@@ -26,7 +26,11 @@ test('the sheet last-roll chip skips creator and level-up die throws; HP changes
   await page.click('#bagbtn'); await page.click('#sheettabs button[data-tab="characters"]'); await page.click('#charlist .ch-card');
   await expect(page.locator('#chlast')).toContainText('Arcana'); await expect(page.locator('#chlast')).toContainText('13');
   await expect(page.locator('#chhpundo')).toHaveCount(0);
-  await page.click('#chhppill'); await page.fill('#chamt', '4'); await page.getByRole('button', { name: 'Damage' }).click();
+  await page.click('#chhppill');
+  await expect(page.locator('#chamt')).toBeFocused();   // decision 3: amount first
+  const cls = await page.locator('#chamt ~ .btn').evaluateAll(bs => bs.map(b => b.className));
+  expect(new Set(cls).size).toBe(1); expect(cls[0]).not.toMatch(/pri|danger/);   // no highlighted default
+  await page.fill('#chamt', '4'); await page.getByRole('button', { name: 'Damage' }).click();
   await expect(page.locator('#chhpundo')).toContainText('Took 4'); await expect(page.locator('#chhppill')).toContainText('6 / 10');
   await page.click('#chhpundo .btn'); await expect(page.locator('#chhppill')).toContainText('10 / 10'); await expect(page.locator('#chhpundo')).toHaveCount(0);
   expect(id).toBeTruthy();

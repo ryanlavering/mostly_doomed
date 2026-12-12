@@ -15,7 +15,7 @@ test('HP: damage and heal from the sheet, clamped, each one a character log line
   await expect(page.locator('#chamt')).toBeVisible();   // the panel stays open for the next change
   await expect(page.locator('#chhppill')).toContainText('28 / 28');
   const log = await page.evaluate(i => window.__pd.charOps.find(i).log.map(e => e.type + ':' + e.text), id);
-  expect(log).toEqual(['hp:Took 9 (19/28)', 'hp:Healed 99 (28/28)']);
+  expect(log).toEqual(['hp:Took 9 (19/28)', 'hp:Healed 9 (28/28)']);
 });
 test('XP adds, shows the level-up threshold, and Level up with the average applies once and is final', async ({ app, page }) => {
   const id = await openSheet(page, app);

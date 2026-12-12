@@ -37,7 +37,7 @@ export function makeCharOps({ getBag, save, slug, uniqueId, uniqueName }) {
     hp(id, kind, n) {
       const c = find(id); if (!c) return { ok: false, errors: ['No such character'] };
       const r = changeHp(c, kind, n); if (r.error) return { ok: false, errors: [r.error] };
-      const from = c.hp.cur ?? c.hp.max; c.hp = r.hp; this.event(id, 'hp', `${kind === 'set' ? 'HP set to ' + r.hp.cur : (kind === 'damage' ? 'Took ' : 'Healed ') + n} (${r.hp.cur}/${r.hp.max})`, { kind, n, from, cur: r.hp.cur, max: r.hp.max }); return { ok: true, hp: r.hp };
+      const from = c.hp.cur ?? c.hp.max; c.hp = r.hp; this.event(id, 'hp', `${kind === 'set' ? 'HP set to ' + r.hp.cur : (kind === 'damage' ? 'Took ' : 'Healed ') + Math.abs(r.hp.cur - from)} (${r.hp.cur}/${r.hp.max})`, { kind, n, from, cur: r.hp.cur, max: r.hp.max }); return { ok: true, hp: r.hp };
     },
     /** Turn a condition on or off (Frightened, Poisoned...); one `cond` line in the log. */
     setCondition(id, name, on) {
@@ -186,9 +186,9 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
       const r = el('div', 'ch-qs ch-top2'), panel = el('div', 'ch-panel'); panel.hidden = true;
       const amt = el('input'); amt.type = 'number'; amt.min = 0; amt.inputMode = 'numeric'; amt.id = 'chamt'; amt.placeholder = 'amount';
       const msg = el('div', 'ch-hint'); const fresh = () => go('sheet', c.id);
-      const open = (kind) => { panel.hidden = panel.dataset.k === kind && !panel.hidden ? true : false; panel.dataset.k = kind; view.panel = panel.hidden ? null : kind;   /* the panel stays open across a damage / heal / XP change so several can be entered in a row */ amt.value = ''; panel.replaceChildren(amt);
+      const open = (kind) => { panel.hidden = panel.dataset.k === kind && !panel.hidden ? true : false; panel.dataset.k = kind; view.panel = panel.hidden ? null : kind;   /* the panel stays open across a damage / heal / XP change so several can be entered in a row */ amt.value = ''; panel.replaceChildren(amt); if (!panel.hidden) setTimeout(() => amt.focus(), 0);   /* decision 3: amount first */
         const act = (t, cls, fn) => panel.append(btn(t, cls, () => { const n = amt.value === '' ? NaN : +amt.value; const res = fn(n); if (res && !res.ok) { msg.textContent = res.errors.join('; '); panel.append(msg); } else if (!(res && res.stay)) fresh(); }));
-        if (kind === 'hp') { act('Damage', 'danger', n => ops.hp(c.id, 'damage', n)); act('Heal', 'pri', n => ops.hp(c.id, 'heal', n)); act('Set', '', n => ops.hp(c.id, 'set', n)); }
+        if (kind === 'hp') { act('Damage', '', n => ops.hp(c.id, 'damage', n)); act('Heal', '', n => ops.hp(c.id, 'heal', n));   /* decision 3: no highlighted default */ act('Set', '', n => ops.hp(c.id, 'set', n)); }
         else { act('Add XP', 'pri', n => ops.addXp(c.id, n)); if (levelOf(c) < SHEETS[c.system || '5e'].maxLevel) act('Level up…', levelUpReady(c) ? 'pri' : '', () => { view.lvRoll = undefined; go('levelup', c.id); return { ok: true, stay: true }; }); } };
       if (c.hp) { const p = pill('HP', `${c.hp.cur ?? c.hp.max} / ${c.hp.max}`, 'hp wide'); p.id = 'chhppill'; p.tabIndex = 0; p.setAttribute('role', 'button'); p.title = 'Tap to take damage or heal'; const f = el('i'); f.style.width = Math.max(0, Math.min(100, 100 * (c.hp.cur ?? c.hp.max) / c.hp.max)) + '%'; p.prepend(f); p.onclick = () => open('hp'); r.append(p); }
       if (typeof c.ac === 'number') r.append(pill('AC', c.ac, 'wide2'));
