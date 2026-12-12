@@ -12,6 +12,7 @@ Rules: CPU run is the authority for qualifying a card; GPU run is data only. Pix
 |---|---|---|---|---|---|
 | 2026-12-11 | 2 (baseline) | characters-select (6 tests) | 14 s | 17 s | none (6/6 both) |
 | 2026-12-11 | 2 | characters-select (7 tests, header picker added) | 19.5 s | 16.6 s | none (7/7 both) |
+| 2026-12-11 | 2 | characters-select (8 tests, log-line test added) | 20.3 s | 16.9 s | none (8/8 both; one earlier run failed on both modes with a boot timeout and console errors, not reproduced in 3 later runs) |
 
 Notes: wall time of the npm test call included waiting on the test lock, so the table uses Playwright's own run time.
 
