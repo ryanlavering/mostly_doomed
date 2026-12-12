@@ -93,3 +93,35 @@ export function savePreset(list, p) { const cur = cleanPresets(list), k = clean(
 /** Secret rolls: one place decides what leaves the device (copy, bag file, a future share). A DM screen later can widen this (hide by default, reveal on tap). */
 export const isSecret = e => !!(e && e.secret);
 export const publicLog = log => (Array.isArray(log) ? log : []).filter(e => !isSecret(e));
+
+/** Advisory notes for a roll made by a character who has conditions (PD-142.14.40). Nothing is changed in the roll: the player and DM decide.
+ *  tags: the roll's tags ('attack' | 'check' | 'save' ...). Rules paraphrase the SRD 5.1 (CC-BY-4.0). Returns a list of short sentences. */
+export function conditionAdvice(conds, tags = []) {
+  const has = new Set(cleanConds(conds || [])), atk = tags.includes('attack'), chk = tags.includes('check'), sv = tags.includes('save'), out = [];
+  const dis = (c, what) => { if (has.has(c)) out.push(`${c}: disadvantage on ${what} (advisory)`); };
+  if (atk) { dis('Blinded', 'attack rolls'); dis('Poisoned', 'attack rolls'); dis('Prone', 'attack rolls'); dis('Restrained', 'attack rolls'); dis('Frightened', 'attack rolls while the source of fear is in sight'); }
+  if (chk) { dis('Poisoned', 'ability checks'); dis('Frightened', 'ability checks while the source of fear is in sight'); dis('Exhausted', 'ability checks'); }
+  if (sv) { if (has.has('Restrained')) out.push('Restrained: disadvantage on Dexterity saves (advisory)'); for (const c of ['Paralyzed', 'Stunned', 'Unconscious']) if (has.has(c)) out.push(`${c}: automatically fails Strength and Dexterity saves (advisory)`); }
+  if (atk || chk) for (const c of ['Incapacitated', 'Paralyzed', 'Stunned', 'Unconscious']) if (has.has(c)) out.push(`${c}: cannot take actions or reactions (advisory)`);
+  return out;
+}
+
+/** One-line rule reminders for each condition (paraphrasing SRD 5.1, CC-BY-4.0), shown as the chip tooltip in the tracker (PD-142.14.19). */
+export const CONDITION_TEXT = {
+  Blinded: "Can't see; fails sight checks. Attacks against it have advantage, its attacks have disadvantage.",
+  Charmed: "Can't attack the charmer or target it with harmful effects; the charmer has advantage on social checks against it.",
+  Deafened: "Can't hear; fails checks that need hearing.",
+  Exhausted: 'Levels 1-6: disadvantage on checks, speed halved, disadvantage on attacks and saves, HP maximum halved, speed 0, death.',
+  Frightened: 'Disadvantage on checks and attacks while the source of fear is in sight; cannot move closer to it.',
+  Grappled: 'Speed 0. Ends if the grappler is incapacitated or it is moved out of reach.',
+  Incapacitated: "Can't take actions or reactions.",
+  Invisible: "Can't be seen without magic. Its attacks have advantage, attacks against it have disadvantage.",
+  Paralyzed: "Incapacitated, can't move or speak. Fails Str and Dex saves; attacks against it have advantage, and hits within 5 ft are critical.",
+  Petrified: 'Turned to stone: incapacitated, unaware, resistant to all damage, fails Str and Dex saves, attacks against it have advantage.',
+  Poisoned: 'Disadvantage on attack rolls and ability checks.',
+  Prone: 'Can only crawl. Disadvantage on its attacks; attacks against it have advantage within 5 ft, disadvantage from farther.',
+  Restrained: 'Speed 0. Its attacks and Dex saves have disadvantage; attacks against it have advantage.',
+  Stunned: "Incapacitated, can't move, speaks falteringly. Fails Str and Dex saves; attacks against it have advantage.",
+  Unconscious: 'Incapacitated, drops what it holds, falls prone. Fails Str and Dex saves; attacks against it have advantage, and hits within 5 ft are critical.',
+  Concentrating: 'Holding a spell. Taking damage needs a Constitution save (DC 10 or half the damage, whichever is higher) or the spell ends.',
+};

@@ -134,7 +134,7 @@ import { STONES, STONE_KEYS, SUBSTRATES, bindState, hsl, pickPaint } from './sub
 import { STAT_NAMES, sheetRolls, enableDebugSystems } from './characters.js';
 import { PACK_SRD51 } from './pack-srd51.js';
 import { normalizePack, searchRef, REF_SECTIONS, searchMonsters, findMonster, monsterForm, attackRolls, conditionRules, loadUserPacks, saveUserPack, removeUserPack } from './packs.js';
-import { CONDITIONS, cleanConds, toggleCond, cleanRow, rowHp, nextTurn, groupRows, moveTie, isTie, cleanPresets, savePreset, isSecret, publicLog } from './dmkit.js';
+import { CONDITIONS, cleanConds, toggleCond, cleanRow, rowHp, nextTurn, groupRows, moveTie, isTie, cleanPresets, savePreset, isSecret, publicLog, conditionAdvice, CONDITION_TEXT } from './dmkit.js';
 if(DBG_ON) enableDebugSystems();   // ?debug adds the toy rules system to the character list (a sandbox for trying one mechanic at a time)
 import { resolveRoll, traitReports } from './traits.js';
 import { mountCharacters } from './charui.js';
@@ -1457,7 +1457,7 @@ function addLog(e){ if(!bag) return;
 function logRoll(total,detail,items,modText,story,noTotal){ if(!bag) return; const st=rollSetId&&setOps.find(rollSetId)&&state.shape==='custom'&&setNotation(setOps.find(rollSetId))===state.notation?setOps.find(rollSetId):null;
   if(st) st.last={total:Number.isNaN(+total)?total:+total,at:Date.now()};
   const look=st&&st.table?lookupTable(st.table,total):null;
-  const cx=rollCtx&&state.shape==='custom'&&state.notation===rollCtx.notation?rollCtx:null, reports=cx?traitReports(cx.notes,detail||''):[]; rollNotes=reports;   /* characters: a sheet roll carries its character, tags, the numbers used and what the traits did */
+  const cx=rollCtx&&state.shape==='custom'&&state.notation===rollCtx.notation?rollCtx:null, reports=cx?[...traitReports(cx.notes,detail||''),...(cx.character&&chars&&chars.ops.find(cx.character)?conditionAdvice(chars.ops.find(cx.character).conditions,cx.tags||[]):[])]:[]; rollNotes=reports;   /* PD-142.14.40: conditions add advisory lines, never change the roll */   /* characters: a sheet roll carries its character, tags, the numbers used and what the traits did */
   addLog({set:cx?cx.label:st?st.name:null,...(st?{setId:st.id}:{}),notation:state.shape==='custom'?state.notation.replace(/(~d\d+)(?![\w])/gi,'$1 (mapped)'):state.shape==='set7'?'Standard 7':state.shape+mappedTag(SHAPES,state.shape),total:noTotal?'':String(total),detail:detail||'',...(items?{items,modText}:{}),...(story?{story}:{}),...(look?{lookup:look}:{}),...(cx?{character:cx.character,tags:cx.tags,...(reports.length?{notes:reports}:{})}:selChar()?{character:selChar().id}:{})});
   if(cx) chars.ops.event(cx.character,'roll',`${cx.label.split(' · ')[0]} ${total}${reports.length?' ('+reports.join('; ')+')':''}`,{at:bag.log.at(-1).ts,key:cx.key,detail:detail||''});
   if(cx) initFromRoll(cx.character,cx.key,total);
@@ -1532,7 +1532,7 @@ function rowDetail(row,i,I){ const d=el('div','lidet'), hp=rowHpOf(row), ac=rowA
       const roll=(label,notation)=>{ const pr=parseNotation(notation); if(pr.error) return; setOps.quickOf({name:`${row.name}: ${label}`,terms:pr.terms,mod:pr.mod}); };
       for(const a of atk){ const h=el('button','linkbtn',`${a.label} ${a.hit.replace('d20','')}`); h.type='button'; h.dataset.act='hit'; h.title=`Roll ${a.hit} to hit`; h.onclick=()=>roll(a.label+' to hit',a.hit); const d=el('button','linkbtn',a.dmg+(a.type?' '+a.type:'')); d.type='button'; d.dataset.act='dmg'; d.title=`Roll ${a.dmg} damage`; d.onclick=()=>roll(a.label+' damage',a.dmg); const g=el('span','liatk'); g.append(h,d); ar2.append(g); }
       d.append(ar2); } }
-  const cr=el('div','lidc'), on=rowCondsOf(row); for(const n of CONDITIONS){ const act=on.some(x=>x.toLowerCase()===n.toLowerCase()), ch=el('button','ch-chip'+(act?' trait':''),n); ch.type='button'; ch.dataset.cond=n; ch.setAttribute('aria-pressed',act); ch.onclick=()=>{ rowCond(row,n,!act); renderLog(); }; cr.append(ch); }
+  const cr=el('div','lidc'), on=rowCondsOf(row); for(const n of CONDITIONS){ const act=on.some(x=>x.toLowerCase()===n.toLowerCase()), ch=el('button','ch-chip'+(act?' trait':''),n); ch.type='button'; ch.dataset.cond=n; ch.setAttribute('aria-pressed',act); if(CONDITION_TEXT[n]) ch.title=CONDITION_TEXT[n]; ch.onclick=()=>{ rowCond(row,n,!act); renderLog(); }; cr.append(ch); }
   d.append(cr); return d; }
 let refSec='spells', refQ='', refLv='';
 const REF_LABELS={spells:'Spells',weapons:'Weapons',armor:'Armor',gear:'Gear',magicItems:'Magic items',conditions:'Conditions'};
@@ -1599,7 +1599,7 @@ function renderInit(p){ let I=bag.init;
     if(isTie(I.rows,i)) chips.push(Object.assign(el('small','litie','tie'),{title:'Same score as a neighbour: open the row to set the order'}));
     if(hp){ const c=el('small','lihp'+(hp.cur<=hp.max/4?' low':''),`${hp.cur}/${hp.max}`); c.title='Hit points'; chips.push(c); }
     if(ac!==undefined){ const c=el('small','liac','AC '+ac); chips.push(c); }
-    for(const k of conds.slice(0,3)){ const c=el('small','licond',k); chips.push(c); } if(conds.length>3) chips.push(el('small','licond','+'+(conds.length-3)));
+    for(const k of conds.slice(0,3)){ const c=el('small','licond',k); if(CONDITION_TEXT[k]) c.title=CONDITION_TEXT[k]; chips.push(c); } if(conds.length>3) chips.push(el('small','licond','+'+(conds.length-3)));
     const open=el('button','linkbtn liopenrow',initOpenRow===row?'▴':'▾'); open.type='button'; open.setAttribute('aria-label','Details for '+row.name); open.setAttribute('aria-expanded',initOpenRow===row); open.onclick=()=>{ initOpenRow=initOpenRow===row?null:row; renderLog(); };
     const th=charThumb(row.cid); d.append(sc,...(th?[th]:[]),n,...chips,open,x); w.append(d); if(initOpenRow===row) w.append(rowDetail(row,i,I)); box.append(w); });
   if(initFormOpen) box.append(initAddForm()); else { const a=el('button','linkbtn liopen','+ Add by hand'); a.type='button'; a.onclick=()=>{ initFormOpen=true; renderLog(); const nn=document.querySelector('#logpanel .liadd input'); if(nn) nn.focus(); }; box.append(a); }
@@ -1628,6 +1628,8 @@ function renderLog(){ const p=$('logpanel'); if(p.hidden||!bag) return; p.replac
     { const ok=String(e.total).split(' · ').every(x=>x!==''&&Number.isFinite(+x)); if(ok){ const addInit=()=>{ initOps.add(initOps.fromEntry(e)); renderLog(); };
         if((e.tags||[]).includes('initiative')||e.label||/init/i.test(String(e.set||''))){ const ib=el('button','ini','+ init'); ib.type='button'; ib.title='Add to the initiative order'; ib.onclick=addInit; head.append(ib); }
         else { const mb=el('button','ini more','⋯'); mb.type='button'; mb.setAttribute('aria-label','More for this roll'); mb.title='More: add to the initiative order'; mb.onclick=()=>openMenu(mb,[{label:'Add to initiative',run:addInit}]); head.append(mb); } } }   /* PD-142.14.34 (decision 2): + init only on initiative rolls and labelled lines; other lines get it from this small menu */
+    { const tot=+e.total; if(Number.isFinite(tot)&&tot>0&&/dam/i.test(String(e.label||e.set||''))&&bag.init&&bag.init.rows.some(rowHpOf)){ const ap=el('button','ini apply','Apply'); ap.type='button'; ap.dataset.act='apply'; ap.title=`Apply ${tot} damage to a combatant in the initiative order`;   /* PD-142.14.40: damage lines apply to a row, no retyping */
+        ap.onclick=()=>openMenu(ap,[{head:`${tot} damage to…`},...bag.init.rows.filter(rowHpOf).map(r=>{ const h=rowHpOf(r); return {label:`${r.name} (${h.cur}/${h.max})`,run:()=>{ const x=rowDamage(r,'damage',tot); if(x.error) toast(x.error); else { toast(`${r.name} took ${tot}`); renderLog(); } }}; })]); head.append(ap); } }
     const rows=el('div','lr'); if(e.lookup) rows.append(el('div','llook','→ '+e.lookup)); if(e.items) rows.append(rollItemsEl(e.items,e.modText)); else if(e.detail) rows.append(e.detail);
     if(e.story) rows.append(el('div','lstory','Story order: '+e.story));
     body.append(head,rows); d.append(el('b','',e.total),body); p.append(d); } }

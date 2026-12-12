@@ -124,3 +124,11 @@ utest('each score method explains itself in the creator (PD-142.14.49)', async (
   await page.click('#chcrmethods [data-m="buy"]'); await uexpect(hint).toContainText('27 points');
   await page.click('#chcrmethods [data-m="type"]'); await uexpect(hint).toContainText('Edit');
 });
+
+import * as D from '../src/dmkit.js';
+test('@quick conditions give advisory lines for the matching roll tags only (.40)', async () => {
+  expect(D.conditionAdvice(['Poisoned'], ['attack'])).toEqual(['Poisoned: disadvantage on attack rolls (advisory)']);
+  expect(D.conditionAdvice(['Frightened'], ['check'])[0]).toMatch(/ability checks while the source of fear/);
+  expect(D.conditionAdvice(['Prone'], ['check'])).toEqual([]); expect(D.conditionAdvice([], ['attack'])).toEqual([]);
+  expect(D.conditionAdvice(['Paralyzed'], ['save'])[0]).toMatch(/fails Strength and Dexterity/);
+});

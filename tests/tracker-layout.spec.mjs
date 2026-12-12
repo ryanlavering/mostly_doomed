@@ -24,3 +24,20 @@ test('tracker rows: the score box fits two digits, and Compact keeps one line pe
   for (const h of hs) expect(h).toBeLessThan(44); expect(open).toBeGreaterThanOrEqual(hs[0]);
   await page.reload(); await app.nav.openLog(); await expect(page.locator('#logpanel .linit.compact')).toHaveCount(1);
 });
+
+test('a labelled damage line has Apply, which damages a chosen row; conditions add advisory lines (.40)', async ({ app, page }) => {
+  await rolled(app, page);
+  await app.run(pd => { pd.bag.init = { round: 1, turn: 0, rows: [{ name: 'Goblin', total: 12, kind: 'npc', hp: { cur: 9, max: 9 } }, { name: 'Orc', total: 8, kind: 'npc' }] }; const e = pd.bag.log.at(-1); e.label = 'Damage'; e.total = '5'; pd.renderLog(); });
+  await page.locator('#logpanel .apply').first().click();
+  await expect(page.locator('#cardmenu button')).toHaveCount(1);               // only the row with HP is offered
+  await page.locator('#cardmenu button', { hasText: 'Goblin' }).click();
+  await expect(page.locator('#logpanel .lihp')).toHaveText('4/9');
+});
+
+test('condition chips carry a one-line rule reminder (.19)', async ({ app, page }) => {
+  await rolled(app, page);
+  await app.run(pd => { pd.bag.init = { round: 1, turn: 0, rows: [{ name: 'Goblin', total: 12, kind: 'npc', hp: { cur: 9, max: 9 }, conds: ['Poisoned'] }] }; pd.renderLog(); });
+  await expect(page.locator('#logpanel .licond').first()).toHaveAttribute('title', /disadvantage on attack rolls/i);
+  await page.locator('#logpanel .liopenrow').click();
+  await expect(page.locator('#logpanel [data-cond="Frightened"]')).toHaveAttribute('title', /source of fear/);
+});
