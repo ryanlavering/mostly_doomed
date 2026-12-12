@@ -72,3 +72,16 @@ test('a character name on a log line opens that character\'s sheet', async ({ ap
   await page.locator('#logpanel .who.go', { hasText: 'Tamsin' }).click();
   await expect(page.locator('#bagsheet')).toBeVisible(); await expect(page.locator('.ch-bar .ch-t')).toContainText('Tamsin');
 });
+
+test('round 10: Bag tab row fits Table and Log at 390px; Back chip hides when the Bag opens; log chip sits beside the name link', async ({ app, page }) => {
+  await page.setViewportSize({ width: 390, height: 780 }); await app.open();
+  await page.evaluate(() => document.body.classList.remove('design'));
+  const id = await page.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); return o.create('Tamsin'); });
+  await page.evaluate(i => window.__pd.backToSheet(i), id); await expect(page.locator('#backtosheet')).toBeVisible();
+  await page.click('#bagbtn'); await expect(page.locator('#backtosheet')).toBeHidden();
+  const r = await page.evaluate(() => { const g = document.querySelector('#sheetgo').getBoundingClientRect(), t = document.querySelector('#sheettabs').getBoundingClientRect(); return { right: g.right, tabs: t.right, w: innerWidth }; });
+  expect(r.right).toBeLessThanOrEqual(r.w); expect(r.right).toBeLessThanOrEqual(r.tabs + 1);
+  await page.evaluate(i => { window.__pd.bag.log.push({ ts: Date.now(), notation: 'd20', total: '12', detail: '', character: i }); }, id);
+  await page.click('#sheetgo [data-go="log"]'); await app.run(pd => pd.renderLog());
+  await expect(page.locator('#logpanel .who.go .lithumb')).toHaveCount(1);
+});

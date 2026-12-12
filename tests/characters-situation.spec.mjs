@@ -44,3 +44,24 @@ test('a Barbarian gets a Rage switch; Edit offers only traits that fit unless St
   await page.getByRole('button', { name: 'Edit' }).click();
   await expect(page.locator('[data-k="rage"]')).toBeVisible(); await expect(page.locator('[data-k="halfling-lucky"]')).toHaveCount(0);
 });
+
+nodeTest('@quick a Halfling with Lucky can still have advantage, disadvantage or Rage (round 10 bug)', () => {
+  const hl = (active, ability, tags) => resolveRoll({ terms: d20, mod: 0, ability }, mk({ traits: ['halfling-lucky', 'rage'], active }), tags);
+  const a = hl({ adv: true }, 'dex', ['check']); nodeExpect(a.terms[0]).toMatchObject({ count: 2, keep: { mode: 'h', n: 1 }, reroll: { op: '=', v: 1 } });
+  nodeExpect(hl({ dis: true }, 'dex', ['save']).terms[0].keep.mode).toBe('l');
+  nodeExpect(hl({ rage: true }, 'str', ['check']).terms[0].count).toBe(2);
+});
+
+test('round 10: Max HP starts at the 5e value for the starting level; ability checks are rolls; Standard rules note follows its state', async ({ app, page }) => {
+  await app.open();
+  await page.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); });
+  await page.click('#bagbtn'); await page.click('#sheettabs button[data-tab="characters"]'); await page.click('#charlist .ch-top .btn.pri');
+  await page.click('#chcrall-in'); await page.fill('#chcrlevel', '3'); await expect(page.locator('#chcrfilled')).toContainText('Filled in: scores');
+  const note = page.locator('#chcrrules + b + small, #chcrrules ~ small'); const before = await note.first().textContent();
+  await page.uncheck('#chcrrules'); expect(await note.first().textContent()).not.toBe(before); expect(await note.first().textContent()).toMatch(/^Off/);
+  await page.check('#chcrrules');
+  await page.click('#chcrfinish');
+  const c = await page.evaluate(() => window.__pd.charOps.list()[0]); expect(c.level).toBe(3); expect(c.hp.max).toBeGreaterThan(14 - 8);   // 3 levels, not one
+  const first = c.hitDie + Math.floor(((c.stats.con.base || c.stats.con) - 10) / 2); expect(c.hp.max).toBeGreaterThan(first);
+  await expect(page.locator('.ch-row[data-key="ability:str"]')).toBeVisible();
+});

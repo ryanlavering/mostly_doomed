@@ -10,8 +10,9 @@ export function applyRule(rule, terms) {
   const m = /^d20\s*->\s*d20(r(?:<=|>=|<|>)?\d+|adv|dis)$/.exec(rule || ''); if (!m) return null;
   const suf = m[1]; let changed = false;
   const out = terms.map(t => {
-    if (t.sides !== 20 || t.reroll || t.faces) return t;   // a d20 that already rerolls (or has custom faces) is left alone
-    if (suf === 'adv' || suf === 'dis') { if (t.count !== 1 || t.keep) return t; changed = true; return { ...t, count: 2, keep: { mode: suf === 'adv' ? 'h' : 'l', n: 1 } }; }   // advantage goes on one plain d20 only
+    if (t.sides !== 20 || t.faces) return t;   // custom faces are left alone
+    if (suf === 'adv' || suf === 'dis') { if (t.count !== 1 || t.keep) return t; changed = true; return { ...t, count: 2, keep: { mode: suf === 'adv' ? 'h' : 'l', n: 1 } }; }   // advantage goes on one plain d20 only; a reroll already on it (Halfling Lucky) stays, so a Halfling can still have advantage (round 10)
+    if (t.reroll) return t;   // a die that already rerolls is not given a second reroll rule
     changed = true; const r = /^r(<=|>=|<|>)?(\d+)$/.exec(suf); return { ...t, reroll: { op: r[1] || '=', v: +r[2] } };
   });
   return changed ? out : null;

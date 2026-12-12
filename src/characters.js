@@ -173,6 +173,7 @@ export function sheetRolls(ch, ref = null) {
   { const i = initiativeRow(ch); rows.push({ key: 'init', kind: 'INIT', label: i.label, tags: ['check', 'initiative'], ability: i.ability, bonus: i.bonus }); }
   for (const [skill, ab] of Object.entries(sh.skills).sort((a, b) => a[0].localeCompare(b[0])))
     rows.push({ key: 'skill:' + skill, kind: 'SKILL', label: skill.replace(/\b\w/g, c => c.toUpperCase()), tags: skillLevel(ch, skill) ? ['check', 'skill'] : ['check', 'skill', 'untrained'], ability: ab, bonus: skillBonus(ch, skill) });
+  for (const ab of sh.abilities || ABILITIES) rows.push({ key: 'ability:' + ab, kind: 'CHECK', label: (ABILITY_NAMES[ab] || ab) + ' check', tags: ['check'], ability: ab, bonus: modOf(ch, ab) });   // round 10: a plain ability check (Rage and the like work on these)
   for (const ab of sh.saves) rows.push({ key: 'save:' + ab, kind: 'SAVE', label: ab[0].toUpperCase() + ab.slice(1) + ' save', tags: ['save'], ability: ab, bonus: saveBonus(ch, ab) });
   for (const r of rows) r.terms = [{ count: 1, sides: 20, ...(ch && ch.design ? { design: ch.design } : {}) }];
   if (ref && ch && (ch.system || '5e') === '5e') rows.push(...refRows(ch, ref));

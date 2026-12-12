@@ -476,3 +476,7 @@ body:has(#bagsheet:not([hidden])) #toast{position:fixed;top:auto;bottom:calc(14p
 #logpanel .lvs{font-size:12px;font-weight:600;margin-top:2px}#logpanel .lvs.hit{color:#7bd88f}#logpanel .lvs.miss{color:#e07a6a}
 .ch-barthumb{width:28px;height:28px;border-radius:50%;background-size:cover;background-position:center;flex:none;display:inline-block;vertical-align:middle;margin-right:8px;border:1px solid var(--line)}
 #logpanel .who.go{cursor:pointer;text-decoration:underline dotted}#logpanel .who.go:hover{color:var(--accent)}
+/* round 10 fixes */
+@media (max-width:520px){ #sheettabs{gap:4px;padding-left:10px;padding-right:10px;flex-wrap:wrap} #sheettabs button{padding:7px 9px;font-size:13px} #sheettabs #sheetgo button{padding:7px 8px} }
+#logpanel .linit.compact .litie{display:none}#logpanel .linit.compact .liscore{width:50px}#logpanel .linit.compact .lir{gap:4px}#logpanel .linit.compact .lir input[aria-label="Initiative name"]{min-width:5em}
+#logpanel .who .lithumb{width:16px;height:16px;vertical-align:middle;margin-right:4px;display:inline-block}
