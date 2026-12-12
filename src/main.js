@@ -1587,6 +1587,8 @@ function initAddForm(){ const f=el('div','liadd'), mk=(type,ph,label,cls)=>{ con
   const r1=el('div','lia1'); r1.append(n,sc); const r2=el('div','lia2'); r2.append(cnt,hp,ac,md); const r3=el('div','lia3'); r3.append(ok,sv,done);
   f.append(r0,res,...(panel?[panel]:[]),...(pre.children.length?[pre]:[]),r1,r2,r3); return f; }
 const initCompact=()=>{ try{ return localStorage.getItem('prettydice.initCompact')==='1'; }catch{ return false; } };
+/** The natural d20 of a log entry when it is a single d20 (or a kept die of advantage), else null. */
+const naturalD20=e=>{ const it=(e.items||[]).find(x=>x.sides===20); if(!it) return null; const t=String(it.text||''), k=t.split('→')[1]; const nums=((k!==undefined?k:t.split(':')[1])||'').match(/\d+/g); return nums&&nums.length===1?+nums[0]:null; };
 function renderInit(p){ let I=bag.init;
   if((!I||!I.rows.length)&&!initFormOpen){ const a=el('button','linkbtn liopen','+ Initiative: add a name and score'); a.type='button'; a.onclick=()=>{ initFormOpen=true; renderLog(); const nn=document.querySelector('#logpanel .liadd input'); if(nn) nn.focus(); }; p.append(a); return; }
   I=initOps.get(); if(initOpenRow&&!I.rows.includes(initOpenRow)) initOpenRow=null;
@@ -1631,7 +1633,11 @@ function renderLog(){ const p=$('logpanel'); if(p.hidden||!bag) return; p.replac
         else { const mb=el('button','ini more','⋯'); mb.type='button'; mb.setAttribute('aria-label','More for this roll'); mb.title='More: add to the initiative order'; mb.onclick=()=>openMenu(mb,[{label:'Add to initiative',run:addInit}]); head.append(mb); } } }   /* PD-142.14.34 (decision 2): + init only on initiative rolls and labelled lines; other lines get it from this small menu */
     { const tot=+e.total; if(Number.isFinite(tot)&&tot>0&&/dam/i.test(String(e.label||e.set||''))&&bag.init&&bag.init.rows.some(rowHpOf)){ const ap=el('button','ini apply','Apply'); ap.type='button'; ap.dataset.act='apply'; ap.title=`Apply ${tot} damage to a combatant in the initiative order`;   /* PD-142.14.40: damage lines apply to a row, no retyping */
         ap.onclick=()=>openMenu(ap,[{head:`${tot} damage to…`},...bag.init.rows.filter(rowHpOf).map(r=>{ const h=rowHpOf(r); return {label:`${r.name} (${h.cur}/${h.max})`,run:()=>{ const x=rowDamage(r,'damage',tot); if(x.error) toast(x.error); else { toast(`${r.name} took ${tot}`); renderLog(); } }}; })]); head.append(ap); } }
+    { const tot=+e.total, atk=(e.tags||[]).includes('attack')||/attack|to hit/i.test(String(e.label||e.set||''));   /* PD-142.14.54 (decision 15): pick a target on an attack line, show hit or miss against its AC */
+      if(atk&&Number.isFinite(tot)&&bag.init&&bag.init.rows.some(r=>rowAcOf(r)!==undefined)){ const tg=el('button','ini tgt',e.vs?'Target ✓':'Target'); tg.type='button'; tg.dataset.act='target'; tg.title='Pick who this attack was against: hit or miss from its AC';
+        tg.onclick=()=>openMenu(tg,[{head:'Attack against…'},...bag.init.rows.filter(r=>rowAcOf(r)!==undefined).map(r=>({label:`${r.name} (AC ${rowAcOf(r)})`,run:()=>{ const ac=rowAcOf(r), nat=naturalD20(e); e.vs={name:r.name,ac,nat,hit:nat===20?true:nat===1?false:tot>=ac}; save(); renderLog(); }})),...(e.vs?[{label:'Clear target',run:()=>{ delete e.vs; save(); renderLog(); }}]:[])]); head.append(tg); } }
     const rows=el('div','lr'); if(e.lookup) rows.append(el('div','llook','→ '+e.lookup)); if(e.items) rows.append(rollItemsEl(e.items,e.modText)); else if(e.detail) rows.append(e.detail);
+    if(e.vs) rows.append(el('div','lvs'+(e.vs.hit?' hit':' miss'),`→ ${e.vs.name} (AC ${e.vs.ac}): ${e.vs.hit?'HIT':'MISS'}${e.vs.nat===20?' · natural 20':e.vs.nat===1?' · natural 1':''}`));
     if(e.story) rows.append(el('div','lstory','Story order: '+e.story));
     body.append(head,rows); d.append(el('b','',e.total),body); p.append(d); } }
 function setItems(id){ const k=bag.sets.findIndex(x=>x.id===id), last=bag.sets.length-1, st=bag.sets[k];

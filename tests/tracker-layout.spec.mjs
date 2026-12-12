@@ -49,3 +49,18 @@ test('the empty monster search opens the Packs reference search with the same wo
   await expect(page.locator('#lirefq')).toHaveValue('Magic Missile');
   await expect(page.locator('#lipackspanel')).toContainText('Magic Missile');
 });
+
+test('an attack line has Target; choosing a row shows hit or miss against its AC (.54)', async ({ app, page }) => {
+  await app.open();
+  await app.run(pd => { pd.bag.init = { round: 1, turn: 0, rows: [{ name: 'Goblin', total: 12, kind: 'npc', ac: 15 }, { name: 'Orc', total: 8, kind: 'npc' }] };
+    pd.bag.log.push({ ts: Date.now(), notation: 'd20+5', label: 'Longsword attack', total: '21', detail: '1d20: 16 · +5 = 21', items: [{ sides: 20, text: '1d20: 16' }], modText: '+5 = 21' },
+                     { ts: Date.now() + 1, notation: 'd20+1', label: 'Bow attack', total: '5', detail: '', items: [{ sides: 20, text: '1d20: 4' }] },
+                     { ts: Date.now() + 2, notation: 'd20+0', label: 'Spear attack', total: '20', detail: '', items: [{ sides: 20, text: '1d20: 1' }] }); });
+  await app.nav.openLog(); await app.run(pd => pd.renderLog());
+  const t = page.locator('#logpanel .tgt'); await expect(t).toHaveCount(3);
+  await expect(page.locator('#cardmenu')).toBeHidden();
+  await t.nth(2).click(); await expect(page.locator('#cardmenu button')).toHaveCount(1); await page.locator('#cardmenu button', { hasText: 'Goblin' }).click();   // newest first: Spear (nat 1)
+  await expect(page.locator('#logpanel .lvs').first()).toContainText('MISS'); await expect(page.locator('#logpanel .lvs').first()).toContainText('natural 1');
+  await page.locator('#logpanel .tgt').nth(1).click(); await page.locator('#cardmenu button', { hasText: 'Goblin' }).click(); await expect(page.locator('#logpanel .lvs').nth(1)).toContainText('MISS');
+  await page.locator('#logpanel .tgt').nth(2).click(); await page.locator('#cardmenu button', { hasText: 'Goblin' }).click(); await expect(page.locator('#logpanel .lvs').nth(2)).toContainText('HIT');
+});
