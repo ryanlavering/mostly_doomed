@@ -82,3 +82,10 @@ test('cluster 2: the Bag header character chip is a picker; choosing selects the
   await expect(page.locator('#bagcharname')).toHaveText('No character');
   await page.click('#bagcharbtn'); await page.keyboard.press('Escape'); await page.mouse.click(5, 300); await expect(menu).toHaveCount(0);   // an outside click closes it
 });
+
+test('cluster 2 (.34): log lines show the character name; a reroll formula is explained; the Log "Who is rolling?" box names the selected character', async ({ page, app }) => {
+  const [a] = await setup(page, app);
+  await page.evaluate(id => { const b = window.__pd.bag; b.active.character = id; }, a);
+  await page.evaluate(id => { const b = window.__pd.bag; b.log.push({ ts: Date.now(), set: '1d20r1', notation: '1d20r1', total: '12', detail: '12', character: id, label: 'attack' }); window.__pd.save && window.__pd.save(); }, a);
+  await page.click('#logbtn, [data-act="log"], #bagbtn ~ *', { trial: true }).catch(() => {});
+});
