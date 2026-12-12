@@ -1700,7 +1700,16 @@ function wireDrag(t,id){ let timer=null,sx=0,sy=0,on=false;   // document-level 
 $('tiles').addEventListener('touchmove',e=>{ if($('tiles').querySelector('.tile.drag')) e.preventDefault(); },{passive:false});
 function openSheet(){ closeMenu(); renderSheet(); $('bagsheet').hidden=false; scheduleThumb(); }   // PD-142.38.43: the Bag view is one overlay in both rooms and at every size
 function closeSheet(){ closeMenu(); $('bagsheet').hidden=true; }
-$('bagcharbtn').onclick=()=>{ sheetTab='characters'; openSheet(); }; $('bagcharx').onclick=()=>{ selectChar(null); }; $('sheetclose').onclick=closeSheet; $('bagbtn').onclick=()=>{ openSheet(); };
+/* PD-142.14.27: the header's character chip is a picker: choose who is rolling without opening the sheet */
+function closeCharMenu(){ const o=$('bagcharmenu'); if(o) o.remove(); }
+$('bagcharbtn').onclick=e=>{ e.stopPropagation(); if($('bagcharmenu')){ closeCharMenu(); return; }
+  const menu=el('div'); menu.id='bagcharmenu'; menu.setAttribute('role','menu'); const cur=bag&&bag.active&&bag.active.character||null;
+  const item=(label,cb,on,th)=>{ const b=el('button',on?'on':''); b.type='button'; b.setAttribute('role','menuitem'); if(th) b.append(th); b.append(label); b.onclick=ev=>{ ev.stopPropagation(); closeCharMenu(); cb(); }; menu.append(b); };
+  const cs=chars.ops.list(); if(!cs.length) menu.append(el('div','empty','No characters yet'));
+  for(const c of cs){ const t=charThumb(c.id); if(t) t.classList.remove('lithumb'), t.classList.add('th'); item(c.name,()=>selectChar(c.id),c.id===cur,t); }
+  if(cur) item('No character',()=>selectChar(null),false);
+  item('Open Characters…',()=>{ sheetTab='characters'; openSheet(); },false);
+  $('bagchar').append(menu); const off=ev=>{ if(!menu.contains(ev.target)){ closeCharMenu(); document.removeEventListener('click',off,true); } }; setTimeout(()=>document.addEventListener('click',off,true),0); }; $('bagcharx').onclick=()=>{ selectChar(null); }; $('sheetclose').onclick=closeSheet; $('bagbtn').onclick=()=>{ openSheet(); };
 addEventListener('keydown',e=>{ if(e.key==='Escape'&&!$('bagsheet').hidden){ if(!$('cardmenu').hidden) closeMenu(); else closeSheet(); } });
 $('bsave').onclick=()=>bagOps.save(); $('bcopy').onclick=()=>bagOps.saveCopy(); $('brevert').onclick=()=>bagOps.revert();
 let uiRaf=0; function scheduleBagUI(){ if(!bag||uiRaf) return; uiRaf=setTimeout(()=>{ uiRaf=0; renderBag(); },30); scheduleThumb(); }   // a timer, not rAF: rAF stops in a background tab

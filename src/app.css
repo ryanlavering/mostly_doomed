@@ -439,3 +439,11 @@ body:has(#bagsheet:not([hidden])) #toast{position:fixed;top:auto;bottom:calc(14p
 .ch-dz .th{width:28px;height:28px;border-radius:50%;background-size:cover;background-position:center}
 .ch-use{margin-left:auto;font-size:12px;padding:4px 10px} .ch-use.on{background:#2a7;color:#fff;border-color:#2a7}
 #logpanel .lithumb{width:18px;height:18px;border-radius:50%;background-size:cover;background-position:center;flex:none;display:inline-block;vertical-align:middle}
+
+/* PD-142.14.27: header character picker */
+#bagchar{position:relative}
+#bagcharmenu{position:absolute;left:0;top:calc(100% + 4px);z-index:60;min-width:180px;max-height:50vh;overflow:auto;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:4px;box-shadow:0 6px 20px rgba(0,0,0,.5)}
+#bagcharmenu button{display:flex;align-items:center;gap:8px;text-align:left;background:none;border:0;color:var(--ink);font:inherit;font-size:13px;padding:7px 8px;border-radius:6px;cursor:pointer;min-height:32px}
+#bagcharmenu button:hover,#bagcharmenu button.on{background:rgba(255,255,255,.1)} #bagcharmenu button.on{color:var(--accent)}
+#bagcharmenu .th{width:20px;height:20px;border-radius:50%;background-size:cover;background-position:center;flex:none}
+#bagcharmenu .empty{padding:7px 8px;opacity:.6;font-size:12px}

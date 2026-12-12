@@ -68,3 +68,17 @@ test('round 9 decisions 7 and 12: a creator Level field sets XP to the threshold
   await expect(page.locator('#chxppill')).toContainText('900');
   expect(await page.evaluate(() => { const o = window.__pd.charOps; const c = o.list().find(x => x.name === 'Pip'); return [c.level, c.xp]; })).toEqual([3, 900]);
 });
+
+test('cluster 2: the Bag header character chip is a picker; choosing selects the character without opening the sheet', async ({ page, app }) => {
+  const [a, b] = await setup(page, app);
+  await page.click('#bagbtn'); const tab0 = await page.locator('#sheettabs [aria-selected="true"]').getAttribute('data-tab');
+  await page.click('#bagcharbtn');
+  const menu = page.locator('#bagcharmenu'); await expect(menu).toBeVisible();
+  await menu.getByRole('menuitem', { name: 'Bram' }).click();
+  await expect(page.locator('#bagcharname')).toHaveText('Bram'); await expect(menu).toHaveCount(0);
+  expect(await page.evaluate(() => window.__pd.bag.active.character)).toBe(b);
+  await expect(page.locator('#sheettabs [aria-selected="true"]')).toHaveAttribute('data-tab', tab0);   // choosing did not switch tabs
+  await page.click('#bagcharbtn'); await page.getByRole('menuitem', { name: 'No character' }).click();
+  await expect(page.locator('#bagcharname')).toHaveText('No character');
+  await page.click('#bagcharbtn'); await page.keyboard.press('Escape'); await page.mouse.click(5, 300); await expect(menu).toHaveCount(0);   // an outside click closes it
+});
