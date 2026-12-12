@@ -63,3 +63,12 @@ for (const [w, h] of [[1280, 800], [390, 780]]) test(`Back to NAME is centred on
   const g = await page.evaluate(() => { const b = document.getElementById('backtosheet'); if (!b) return null; const s = document.getElementById('stage').getBoundingClientRect(), r = b.getBoundingClientRect(); return { bc: r.left + r.width / 2, sc: s.left + s.width / 2, inside: b.parentElement.id }; });
   expect(g).not.toBeNull(); expect(g.inside).toBe('stage'); expect(Math.abs(g.bc - g.sc)).toBeLessThan(2);
 });
+
+test('a character name on a log line opens that character\'s sheet', async ({ app, page }) => {
+  await app.open();
+  const id = await page.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); return o.create('Tamsin'); });
+  await app.run((pd, i) => { pd.bag.log.push({ ts: Date.now(), notation: 'd20', total: '12', detail: '', character: i }); }, id).catch(async () => { await page.evaluate(i => { window.__pd.bag.log.push({ ts: Date.now(), notation: 'd20', total: '12', detail: '', character: i }); }, id); });
+  await app.nav.openLog(); await app.run(pd => pd.renderLog());
+  await page.locator('#logpanel .who.go', { hasText: 'Tamsin' }).click();
+  await expect(page.locator('#bagsheet')).toBeVisible(); await expect(page.locator('.ch-bar .ch-t')).toContainText('Tamsin');
+});

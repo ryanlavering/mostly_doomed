@@ -475,3 +475,4 @@ body:has(#bagsheet:not([hidden])) #toast{position:fixed;top:auto;bottom:calc(14p
 .ch-sit{align-items:center}.ch-sitl{font-size:12px;color:var(--dim)}
 #logpanel .lvs{font-size:12px;font-weight:600;margin-top:2px}#logpanel .lvs.hit{color:#7bd88f}#logpanel .lvs.miss{color:#e07a6a}
 .ch-barthumb{width:28px;height:28px;border-radius:50%;background-size:cover;background-position:center;flex:none;display:inline-block;vertical-align:middle;margin-right:8px;border:1px solid var(--line)}
+#logpanel .who.go{cursor:pointer;text-decoration:underline dotted}#logpanel .who.go:hover{color:var(--accent)}
