@@ -83,9 +83,13 @@ test('cluster 2: the Bag header character chip is a picker; choosing selects the
   await page.click('#bagcharbtn'); await page.keyboard.press('Escape'); await page.mouse.click(5, 300); await expect(menu).toHaveCount(0);   // an outside click closes it
 });
 
-test('cluster 2 (.34): log lines show the character name; a reroll formula is explained; the Log "Who is rolling?" box names the selected character', async ({ page, app }) => {
+test('cluster 2 (.34): log lines name the character; a reroll formula is explained; the Log "Who is rolling?" box names the selected character', async ({ page, app }) => {
   const [a] = await setup(page, app);
-  await page.evaluate(id => { const b = window.__pd.bag; b.active.character = id; }, a);
-  await page.evaluate(id => { const b = window.__pd.bag; b.log.push({ ts: Date.now(), set: '1d20r1', notation: '1d20r1', total: '12', detail: '12', character: id, label: 'attack' }); window.__pd.save && window.__pd.save(); }, a);
-  await page.click('#logbtn, [data-act="log"], #bagbtn ~ *', { trial: true }).catch(() => {});
+  await page.evaluate(id => { const b = window.__pd.bag; b.active.character = id; b.log.push({ ts: Date.now(), set: '1d20r1', notation: '1d20r1', total: '12', detail: '12', character: id, label: 'attack' }); }, a);
+  await page.click('#bagbtn'); await page.click('#sheettabs button[data-tab="characters"]');
+  await page.evaluate(() => document.querySelector('#paneltabs [data-pane="log"]').click());
+  const line = page.locator('#logpanel .le').first();
+  await expect(line.locator('.who')).toHaveText('Anya');
+  await expect(line.locator('.ttl')).toHaveAttribute('title', /a die that shows 1 is rolled again/);
+  await expect(page.locator('#logpanel .lwho input')).toHaveAttribute('placeholder', /Rolling as Anya/);
 });
