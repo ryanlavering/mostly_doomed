@@ -18,7 +18,7 @@ test('a character can be given a bag design; the card shows it and Use puts it o
   const [a] = await setup(page, app);
   const pick = await page.evaluate(() => { const b = window.__pd.bag; if (b.designs.length < 2) b.designs.push({ ...structuredClone(b.designs[0]), id: 'dz-two', name: 'Second' }); return b.designs[1].id; });
   await page.click('#bagbtn'); await page.click('#sheettabs button[data-tab="characters"]'); await page.locator(`#charlist [data-id="${a}"]`).click();
-  await page.getByRole('button', { name: 'Edit' }).click(); await page.click(`#chdesigns [data-d="${pick}"]`); await page.locator('.ch-acts .btn.pri', { hasText: 'Save' }).click();
+  await page.getByRole('button', { name: 'Edit' }).click(); await page.click(`#chdesigns [data-d="${pick}"]`); await page.locator('.ch-acts:not(.ch-acts-top) .btn.pri', { hasText: 'Save' }).click();
   expect(await page.evaluate(id => window.__pd.charOps.find(id).design, a)).toBe(pick);
   await page.locator(`.ch-use[data-use="${a}"]`).first().click();
   await expect.poll(() => page.evaluate(() => window.__pd.bag.active.design)).toBe(pick);
@@ -92,4 +92,20 @@ test('cluster 2 (.34): log lines name the character; a reroll formula is explain
   await expect(line.locator('.who')).toHaveText('Anya');
   await expect(line.locator('.ttl')).toHaveAttribute('title', /a die that shows 1 is rolled again/);
   await expect(page.locator('#logpanel .lwho input')).toHaveAttribute('placeholder', /Rolling as Anya/);
+});
+
+test('PD-142.14.46: Edit has Delete, Cancel and Save beside the heading (and a copy at the bottom); the top ones work', async ({ page, app }) => {
+  const [a] = await setup(page, app);
+  await page.click('#bagbtn'); await page.click('#sheettabs button[data-tab="characters"]');
+  await page.locator(`#charlist [data-id="${a}"]`).click(); await page.getByRole('button', { name: 'Edit' }).click();
+  const top = page.locator('#charlist .ch-bar .ch-acts-top');
+  await expect(top.getByRole('button', { name: 'Delete' })).toBeVisible(); await expect(top.getByRole('button', { name: 'Cancel' })).toBeVisible(); await expect(top.getByRole('button', { name: 'Save' })).toBeVisible();
+  await expect(page.locator('#charlist .ch-form .ch-acts')).toHaveCount(1);   // the bottom copy
+  await page.fill('#chname', 'Anya Renamed'); await top.getByRole('button', { name: 'Save' }).click();
+  expect((await page.evaluate(() => window.__pd.charOps.list().map(c => c.name))).includes('Anya Renamed')).toBe(true);
+  await page.getByRole('button', { name: 'Edit' }).click();
+  await page.locator('#charlist .ch-bar .ch-acts-top').getByRole('button', { name: 'Delete' }).click();
+  await expect(page.locator('#charlist .ch-acts-top .btn.danger')).toHaveText('Sure?');   // two-tap confirm
+  await page.locator('#charlist .ch-acts:not(.ch-acts-top) .btn.danger').click();         // the bottom copy confirms too
+  expect((await page.evaluate(() => window.__pd.charOps.list().map(c => c.name))).includes('Anya Renamed')).toBe(false);
 });

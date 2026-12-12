@@ -461,10 +461,15 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
       if (!r.ok) { errs.replaceChildren(...r.errors.map(e => el('div', '', e))); return; }
       go('sheet', c.id);
     };
-    let delArmed = false, delT; const del = btn('Delete', 'danger', () => { if (!delArmed) { delArmed = true; del.textContent = `Really delete ${c.name}?`; delT = setTimeout(() => { delArmed = false; del.textContent = 'Delete'; }, 5000); return; } clearTimeout(delT); ops.remove(c.id); go('list'); });   // PD-142.14.4.1.6: an in-page two-tap confirm (a native confirm is invisible to some drivers)
-    const acts = el('div', 'ch-acts'); acts.append(del, btn('Cancel', '', () => go('sheet', c.id)), btn('Save', 'pri', save1));
-    f.append(errs, acts);
-    root.replaceChildren(bar('Edit ' + c.name, () => go('sheet', c.id)), f);
+    // PD-142.14.46: Delete / Cancel / Save sit at the top beside the heading (controls default to the top); a sticky copy stays at the bottom for long scrolls.
+    let delArmed = false, delT; const dels = [];
+    const mkActs = top => {
+      const del = btn('Delete', 'danger', () => { if (!delArmed) { delArmed = true; for (const d of dels) d.textContent = d.dataset.top ? 'Sure?' : `Really delete ${c.name}?`; delT = setTimeout(() => { delArmed = false; for (const d of dels) d.textContent = 'Delete'; }, 5000); return; } clearTimeout(delT); ops.remove(c.id); go('list'); });   // PD-142.14.4.1.6: an in-page two-tap confirm (a native confirm is invisible to some drivers)
+      if (top) del.dataset.top = '1'; dels.push(del);
+      const acts = el('div', top ? 'ch-acts ch-acts-top' : 'ch-acts'); acts.append(del, btn('Cancel', '', () => go('sheet', c.id)), btn('Save', 'pri', save1)); return acts;
+    };
+    f.append(errs, mkActs(false));
+    root.replaceChildren(bar('Edit ' + c.name, () => go('sheet', c.id), null, mkActs(true)), f);
   }
 
   function levelupScreen(c) {

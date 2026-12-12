@@ -40,7 +40,7 @@ test('the Characters tab: add, edit, see the sheet and the card, and it all surv
   await page.click('#charlist .ch-chip[data-k="perception"]');
   await page.click('#charlist .ch-chip[data-k="dex"]');                  // saving throws share keys with the ability names: the dex save chip
   await page.click('#charlist .ch-chip[data-k="halfling-lucky"]');
-  await page.click('#charlist .ch-acts .btn.pri');                       // Save: back to the sheet
+  await page.click('#charlist .ch-acts:not(.ch-acts-top) .btn.pri');                       // Save: back to the sheet
   const dex = page.locator('#charlist .ch-stat[data-ab="dex"]');
   await expect(dex.locator('b')).toHaveText('17'); await expect(dex.locator('u')).toHaveText('14+3'); await expect(dex.locator('i')).toHaveText('+3');
   await expect(page.locator('#charlist .ch-stat[data-ab="str"] i')).toHaveText('-1');
@@ -69,12 +69,12 @@ test('the edit form shows why a value is refused and keeps the character as it w
   await app.run(pd => { const id = pd.charOps.create('Mira'); pd.charOps.edit(id, { level: 2 }); });
   await page.click('#bagbtn'); await page.click('#sheettabs button[data-tab="characters"]');
   await page.click('#charlist .ch-card'); await page.click('#charlist .ch-bar .btn:not(.ch-use)');           // card, then Edit
-  await page.fill('#chlevel', '30'); await page.click('#charlist .ch-acts .btn.pri');
+  await page.fill('#chlevel', '30'); await page.click('#charlist .ch-acts:not(.ch-acts-top) .btn.pri');
   await expect(page.locator('#charlist .ch-errs')).toContainText('level');
   expect(await app.run(pd => pd.charOps.list()[0].level)).toBe(2);
   page.once('dialog', d => d.accept().catch(() => {}));                                             // the confirm for Delete (the fixture would fail on a dialog, so answer it first)
   await page.evaluate(() => { window.confirm = () => true; });
-  await page.click('#charlist .ch-acts .btn.danger'); await page.click('#charlist .ch-acts .btn.danger');   // two taps: Delete, then Really delete
+  await page.click('#charlist .ch-acts:not(.ch-acts-top) .btn.danger'); await page.click('#charlist .ch-acts:not(.ch-acts-top) .btn.danger');   // two taps: Delete, then Really delete
   await expect(page.locator('#charlist .ch-empty')).toBeVisible();
   expect(await app.run(pd => pd.charOps.list().length)).toBe(0);
 });

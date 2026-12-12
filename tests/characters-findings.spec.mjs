@@ -47,9 +47,9 @@ test('an empty bag still suggests starter items; the sheet names species and cla
   await expect(page.locator('#chihits .ch-hit').first()).toContainText('Healing potion');
   expect(id).toBeTruthy(); await page.click('.ch-bar .ch-back');
   await page.click('#charlist .ch-card'); await page.getByRole('button', { name: 'Edit' }).click();
-  await page.click('#charlist .ch-acts .btn.danger'); await expect(page.locator('#charlist .ch-acts .btn.danger')).toContainText('Really delete');
+  await page.click('#charlist .ch-acts:not(.ch-acts-top) .btn.danger'); await expect(page.locator('#charlist .ch-acts:not(.ch-acts-top) .btn.danger')).toContainText('Really delete');
   expect(await app.run(pd => pd.charOps.list().some(c => c.id === pd.charOps.list()[0].id))).toBe(true);   // still there after one tap
-  await page.click('#charlist .ch-acts .btn.danger'); await expect(page.locator('#charlist .ch-empty')).toBeVisible();
+  await page.click('#charlist .ch-acts:not(.ch-acts-top) .btn.danger'); await expect(page.locator('#charlist .ch-empty')).toBeVisible();
 });
 
 test('the standard-array score dropdowns have accessible names', async ({ app, page }) => {
@@ -71,10 +71,10 @@ test('a Halfling gets Halfling Lucky from the creator and from Edit; a stale HP 
   await app.run(pd => { pd.charOps.list().slice().forEach(c => pd.charOps.remove(c.id)); const id = pd.charOps.create('Pip'); pd.charOps.edit(id, { hp: { max: 9, cur: 9 }, class: 'Rogue', hitDie: 8, xp: 300 }); pd.charOps.hp(id, 'damage', 3); });
   await page.click('#bagbtn'); await page.click('#sheettabs button[data-tab="characters"]'); await page.click('#charlist .ch-card');
   await expect(page.locator('#chhpundo')).toBeVisible();
-  await page.getByRole('button', { name: 'Edit' }).click(); await page.fill('#chspecies', 'Halfling'); await page.click('#charlist .ch-acts .btn.pri');
+  await page.getByRole('button', { name: 'Edit' }).click(); await page.fill('#chspecies', 'Halfling'); await page.click('#charlist .ch-acts:not(.ch-acts-top) .btn.pri');
   expect(await app.run(pd => pd.charOps.list()[0].traits)).toContain('halfling-lucky');
   await app.run(pd => { const c = pd.charOps.list()[0]; pd.charOps.levelUp(c.id, null); });
-  await page.getByRole('button', { name: 'Edit' }).click(); await page.click('#charlist .ch-acts .btn:has-text("Cancel")');
+  await page.getByRole('button', { name: 'Edit' }).click(); await page.click('#charlist .ch-acts:not(.ch-acts-top) .btn:has-text("Cancel")');
   await expect(page.locator('#chhpundo')).toHaveCount(0);
 });
 
@@ -143,7 +143,7 @@ test('raising max HP on a character at full health raises current HP too; a hurt
   await page.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); const id = o.create('Thorn'); o.edit(id, { class: 'Fighter', hitDie: 10, hp: { max: 12, cur: 12 } }); });
   await page.click('#bagbtn'); await page.click('#sheettabs button[data-tab="characters"]'); await page.locator('#charlist .ch-card, #charlist [data-id]').first().click();
   await page.getByRole('button', { name: 'Edit' }).click();
-  await page.fill('#chhp', '28'); await page.locator('#charlist .btn.pri', { hasText: 'Save' }).click();
+  await page.fill('#chhp', '28'); await page.locator('#charlist .ch-acts:not(.ch-acts-top) .btn.pri', { hasText: 'Save' }).click();
   expect(await page.evaluate(() => window.__pd.charOps.list()[0].hp)).toEqual({ max: 28, cur: 28 });
 });
 
