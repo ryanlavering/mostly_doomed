@@ -19,3 +19,14 @@ test('@quick Report a bug is a new-tab link to the issue form with version and d
   for (const id of ['did', 'saw', 'expected', 'context']) expect(yml).toContain(`id: ${id}`);
   expect(yml).toContain('labels: ["bug"]');
 });
+test('Report a bug opens a small sheet: Copy debug info is optional, Open GitHub stays a new-tab link and says whether debug info was copied', async ({ app, page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await app.open({ seed: 5, query: 'demo=wizard' });
+  await page.locator('#bugbtn').dispatchEvent('click');   // the menu item sits in the drawer, whose slide-in never counts as stable in lite mode await expect(page.locator('#bugsheet')).toBeVisible();
+  const ctx0 = new URL(await page.locator('#bugopen').getAttribute('href')).searchParams.get('context'); expect(ctx0).toContain('Debug info: not included');
+  await page.locator('#bugcopy').click(); await expect(page.locator('#bugstat')).toContainText('Copied');
+  const ctx1 = new URL(await page.locator('#bugopen').getAttribute('href')).searchParams.get('context'); expect(ctx1).toContain('pasted in the form');
+  const clip = await page.evaluate(() => navigator.clipboard.readText()); const blob = JSON.parse(clip); expect(blob.fmt).toBe('pd-replay/1'); expect(blob.anon).toBe(true);
+  await expect(page.locator('#bugopen')).toHaveAttribute('target', '_blank');
+  await page.locator('#bugclose').click(); await expect(page.locator('#bugsheet')).toBeHidden();
+});

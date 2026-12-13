@@ -28,3 +28,10 @@ body:
     attributes:
       label: Filled in for you (edit or delete anything you like)
       description: Only the app version, the room, the screen size and the browser. No dice, names or email.
+  - type: textarea
+    id: debug
+    attributes:
+      label: Debug info (optional)
+      description: In the app, Report a bug has a Copy debug info button. Paste it here so the problem can be reproduced exactly. It includes your whole bag (names are replaced unless you turned that off).
+    validations:
+      required: false
