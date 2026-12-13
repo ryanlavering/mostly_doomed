@@ -56,6 +56,7 @@ function debugSection(dbg){
   const dl=el('button',{type:'button',id:'dbgdownload',className:'btn',textContent:'Download .json',onclick:async()=>{ const r=await make(), a=el('a',{href:URL.createObjectURL(new Blob([r.text],{type:'application/json'})),download:'pretty-dice-debug.json'}); document.body.append(a); a.click(); a.remove(); status.textContent=`Downloaded (${Math.max(1,Math.round(r.bytes/1024))} KB).`; }});
   return [el('p',null,'Debug info is a copy of your whole bag (designs, sets, characters, the tracker and the roll log) plus the screen you are on, so a problem can be reproduced exactly. Nothing is sent anywhere: it goes only where you paste it.'),
     lab,el('div',{className:'hlp-dbgrow'},copy,dl),status,tbl,
+    ...(dbg.trail?[(()=>{ const cb=el('input',{type:'checkbox',id:'dbgtrail',checked:dbg.trail.on,onchange:()=>{ dbg.trail.set(cb.checked); tcount.textContent=cb.checked?' (recording)':''; }}), tcount=el('small',null,dbg.trail.on?' (recording)':''); return el('label',{className:'hlp-dbgrow'},cb,' Keep a step trail for this session',tcount); })()]:[]),
     el('p',{className:'hlp-hint'},'This includes secret rolls and notes. Names are replaced when Anonymize is on; other text you typed is not reworded.')];
 }
 
