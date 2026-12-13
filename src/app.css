@@ -513,3 +513,5 @@ body:has(#bagsheet:not([hidden])) #toast{position:fixed;top:auto;bottom:calc(14p
 /* round 13 fixes */
 .ch-field.rc{flex-wrap:wrap}.ch-field.rc select,.ch-field.rc input{min-width:0}
 body:has(#bagsheet:not([hidden])) #undotoast{bottom:14px}
+.ch-top2 .ch-q{flex:none;max-width:100%;text-overflow:ellipsis}.ch-top2 .ch-q.wide{flex:1 0 auto;min-width:96px}   /* round 14: the Other moves pill must not squeeze the HP pill */
+body:has(#undotoast:not([hidden])) #charlist{padding-bottom:76px}#undotoast #undotoastx{min-width:36px;padding:0 10px}

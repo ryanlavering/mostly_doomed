@@ -6,7 +6,7 @@ import { CONDITIONS, cleanConds, toggleCond, speedAdvice } from './dmkit.js';
 import { TRAITS, traitFits } from './traits.js';
 import { LEANINGS, STANDARD_ARRAY, POINT_BUY, pointBuyCost, diceRule, rollScore, arrayByLeaning, randomName, randomOption, pickAlignment, quickCharacter } from './creator.js';
 import { genBackstory, renderBackstory } from './backstory.js';
-import { offerUndo } from './undotoast.js';
+import { offerUndo, showNote } from './undotoast.js';
 import { itemIcon, ITEM_ICONS, ITEM_LABELS } from './itemicons.js';
 
 /* The store: every change to a character goes through here so it is validated, logged when it should be, and saved. */
@@ -216,9 +216,9 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     {   // the character's most recent roll, big enough to read at a glance (the "Back to NAME" chip returns here)
       const e = [...(getBag().log || [])].reverse().find(x => x.character === c.id && !/ score · | hit die · /.test(String(x.set || '')));   // creator and level-up die throws are not sheet rolls (PD-142.14.4.1.2)
       if (e) { const chip = el('div', 'ch-last'); chip.id = 'chlast'; const head = el('div', 'ch-lastl');
-        head.append(el('span', 'ch-lastn', String(e.set || e.notation).split(' · ')[0] + (e.quick ? ' ⚡' : '')), el('b', 'ch-lastt', String(e.total)));
-        chip.append(head); const sub = [e.notation, ...(e.notes || [])].filter(Boolean).join(' · '); if (sub) chip.append(el('small', 'ch-lasts', sub));
-        if (e.detail) chip.append(el('small', 'ch-lastd', e.detail));
+        head.append(el('span', 'ch-lastn', String(e.set || e.label || e.notation).split(' · ')[0] + (e.quick ? ' ⚡' : '')), el('b', 'ch-lastt', String(e.total)));   // round 14: save-DC lines have a label, not a set name
+        chip.append(head); const sub = [e.notation === 'DC' ? '' : e.notation, ...(e.notes || [])].filter(Boolean).join(' · '); if (sub) chip.append(el('small', 'ch-lasts', sub));
+        const dtl = e.detail || (e.notation === 'DC' && e.items && e.items[0] && e.items[0].text) || ''; if (dtl) chip.append(el('small', 'ch-lastd', dtl));
         chip.title = 'Last roll for this character'; wrap.append(chip); }
     }
     {   // HP, AC and XP: tap HP or XP to change it (stage 5)
@@ -271,7 +271,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
       if (box.childNodes.length) { box.prepend(el('div', 'ch-lbl', casterKind(c) === 'pact' ? 'Pact slots (back on a short rest)' : 'Spell slots')); wrap.append(box); }
       const rr = el('div', 'ch-acts ch-restrow'); rr.id = 'chrest'; const rbox = el('div', 'ch-restbox'); rbox.id = 'chrestbox'; rbox.hidden = true;
       const close = () => { rbox.hidden = true; rbox.replaceChildren(); };
-      const apply = (kind) => { const snap = ops.snapshot(c.id), r = ops.rest(c.id, kind); if (!r.ok) { rbox.replaceChildren(el('div', 'ch-errs', r.errors.join('; '))); return; } go('sheet', c.id); offerUndo(r.text + '.', () => { ops.restore(snap); go('sheet', c.id); }); };
+      const apply = (kind) => { const snap = ops.snapshot(c.id), r = ops.rest(c.id, kind); if (!r.ok) { rbox.replaceChildren(el('div', 'ch-errs', r.errors.join('; '))); return; } go('sheet', c.id); if (r.restored && r.restored.length) offerUndo(r.text + '.', () => { ops.restore(snap); go('sheet', c.id); }); else showNote(r.text + '.'); };   // round 14: a rest that restored nothing has nothing to undo
       const openRest = kind => { const long = kind === 'long'; rbox.hidden = false; rbox.dataset.k = kind; rbox.replaceChildren(el('div', 'ch-hint', long ? 'Long rest: spell slots, HP, half your hit dice (at least one) and items that come back on a rest. Exhaustion levels are not tracked, lower them yourself.' : (casterKind(c) === 'pact' ? 'Short rest: pact slots and items that come back on a short rest. You can also spend hit dice to heal.' : 'Short rest: items that come back on a short rest. You can also spend hit dice to heal.')));
         const row = el('div', 'ch-acts'); row.append(btn(long ? 'Take a long rest' : 'Take a short rest', 'pri', () => apply(kind)));
         if (!long && c.hp && c.hitDie && hitDiceLeft(c) > 0) row.append(btn(`Spend a hit die (${hitDiceLeft(c)} left)`, '', () => { rollDie(c.id, c.hitDie, 'Short rest hit die', v => { ops.spendHitDie(c.id, v); go('sheet', c.id); }); }));
@@ -358,7 +358,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     items.forEach((it, idx) => {
       const row = el('div', 'ch-item' + (it.uses === 0 ? ' spent' : '') + (it.equipped ? ' eq' : '')); row.dataset.id = it.id;
       const ic = el('span', 'ch-ico'); ic.append(itemIcon(it.type)); ic.title = ITEM_LABELS[it.type] || 'Other';
-      const main = el('div', 'ch-grow'); main.append(el('b', '', it.name), el('small', '', it.uses === null ? 'Durable' : `${it.uses} use${it.uses === 1 ? '' : 's'} left`)); if (it.notes) main.append(el('small', 'ch-inotes', it.notes.split('\n')[0].slice(0, 80)));
+      const main = el('div', 'ch-grow'); main.append(el('b', '', it.name), el('small', '', it.uses === null ? 'Durable' : `${it.uses} use${it.uses === 1 ? '' : 's'} left` + (it.recharge ? ` · back on a ${it.recharge} rest` + (it.usesMax ? ` (to ${it.usesMax})` : '') : ''))); if (it.notes) main.append(el('small', 'ch-inotes', it.notes.split('\n')[0].slice(0, 80)));
       const eq = el('label', 'ch-eq'); const cb = el('input'); cb.type = 'checkbox'; cb.checked = it.equipped; cb.setAttribute('aria-label', 'Equipped ' + it.name); cb.onchange = () => { ops.editItem(c.id, it.id, { equipped: cb.checked }); render(); }; eq.append(cb, el('span', '', 'Equipped'));
       row.append(ic, main, eq);
       if (it.uses !== null) { const use = btn(it.uses === 0 ? 'Empty' : 'Use', 'use', () => {}); use.disabled = it.uses === 0; use.className = 'btn use';
@@ -385,7 +385,8 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     name.oninput = () => { hits.replaceChildren(); if (it) return; for (const e of librarySearch(getBag().itemLibrary, name.value)) { const h = el('button', 'ch-hit'); h.type = 'button'; h.append(itemIcon(e.type, 18), el('span', '', e.name), el('small', '', e.uses === null ? 'durable' : e.uses + (e.uses === 1 ? ' use' : ' uses'))); h.onclick = () => { name.value = e.name; draft.type = e.type; uses.value = e.uses === null ? '' : e.uses; durable.checked = e.uses === null; notes.value = e.notes || ''; sync(); paintTypes(); hits.replaceChildren(); }; hits.append(h); } };
     paintTypes(); sync();
     const err = el('div', 'ch-errs'); err.setAttribute('role', 'alert');
-    const save = btn('Save item', 'pri', () => { const patch = { name: name.value.trim(), type: draft.type, uses: durable.checked || uses.value === '' ? null : +uses.value, notes: notes.value, equipped: eqBox.checked, recharge: rcSel.value, usesMax: rcSel.value ? (rcMax.value === '' ? (uses.value === '' ? undefined : +uses.value) : +rcMax.value) : undefined };
+    const save = btn('Save item', 'pri', () => { if (rcSel.value && (durable.checked || uses.value === '')) { err.textContent = 'To come back on a rest the item needs a number of uses: untick Durable and fill in Uses left (or set Comes back on a rest to Never).'; return; }   // round 14: it used to save as Durable and drop the rest setting
+      const patch = { name: name.value.trim(), type: draft.type, uses: durable.checked || uses.value === '' ? null : +uses.value, notes: notes.value, equipped: eqBox.checked, recharge: rcSel.value, usesMax: rcSel.value ? (rcMax.value === '' ? (uses.value === '' ? undefined : +uses.value) : +rcMax.value) : undefined };
       const r = it ? ops.editItem(c.id, it.id, patch) : ops.addItem(c.id, patch); if (r.ok) { view.editItem = null; render(); } else err.textContent = r.errors.join('; '); }); save.id = 'chisave';
     const del = it ? btn('Remove', 'danger', () => { const snap = ops.snapshot(c.id), nm = it.name; ops.removeItem(c.id, it.id); view.editItem = null; render(); offerUndo(`${nm} removed.`, () => { const cur = ops.find(c.id); if (cur && snap) { const back = snap.c.items.find(x => x.id === it.id), at = snap.c.items.findIndex(x => x.id === it.id), items = cur.items.filter(x => x.id !== it.id); items.splice(Math.min(at, items.length), 0, back); ops.edit(c.id, { items }); render(); } }); }) : null; if (del) del.id = 'chidel';
     const lab = (t, n) => { const l = el('label', 'ch-field'); l.append(el('span', '', t), n); return l; };
@@ -393,7 +394,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     const eqBox = el('input'); eqBox.type = 'checkbox'; eqBox.id = 'chiequipped'; eqBox.checked = !!draft.equipped; const eqLab = el('label', 'ch-field'); eqLab.append(el('span', '', 'Equipped (weapons that are equipped get attack and damage rows)'), eqBox);
     const rcSel = el('select'); rcSel.id = 'chirecharge'; for (const [v, t] of [['', 'Never'], ['short', 'Short rest'], ['long', 'Long rest']]) rcSel.append(new Option(t, v)); rcSel.value = draft.recharge || '';
     const rcMax = el('input'); rcMax.type = 'number'; rcMax.min = 1; rcMax.max = 999; rcMax.id = 'chiusesmax'; rcMax.inputMode = 'numeric'; rcMax.placeholder = 'uses'; rcMax.value = draft.usesMax ?? ''; rcMax.setAttribute('aria-label', 'Uses it comes back to');
-    const rcLab = el('label', 'ch-field rc'); rcLab.append(el('span', '', 'Comes back on a rest'), rcSel, rcMax);
+    const rcLab = el('label', 'ch-field rc'); rcLab.append(el('span', '', 'Comes back on a rest'), rcSel, el('span', 'ch-sub', 'back to'), rcMax);
     const acts = el('div', 'ch-acts'); acts.append(btn('Cancel', '', () => { view.editItem = null; render(); }), ...(del ? [del] : []), save);
     f.append(lab('Name', name), hits, el('div', 'ch-lbl', 'Type'), typeRow, lab('Uses left', uses), durLab, rcLab, eqLab, lab('Notes', notes), err, acts); return f;
   }

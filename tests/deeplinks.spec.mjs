@@ -23,3 +23,11 @@ test('?room=play&char=Demo Wizard&view=rest opens the rest panel after the room 
   await app.open({ seed: 5, query: 'demo=wizard&room=play&char=Demo%20Wizard&view=rest' });
   await expect(page.locator('#chrestbox')).toBeVisible();
 });
+test('a saved character opens its rest panel from a reloaded ?room=play&char=Mira&view=rest link (round 14)', async ({ app, page }) => {
+  await app.open({ seed: 5 });
+  await app.run(pd => { const id = pd.charOps.create('Mira'); pd.charOps.edit(id, { class: 'Wizard', level: 3, hp: { max: 11, cur: 11 } }); });
+  const url = page.url().replace(/\?.*$/, '') + '?seed=5&lite&libs=local&room=play&char=Mira&view=rest';
+  await page.goto(url); await page.waitForFunction(() => window.__ready === true && window.__pd);
+  await expect(page.locator('#chrestbox')).toBeVisible({ timeout: 8000 });
+  await expect(page.locator('#chrestbox')).toBeInViewport();
+});
