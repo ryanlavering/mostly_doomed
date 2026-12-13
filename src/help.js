@@ -47,7 +47,19 @@ function packGrid(id){
   return g;
 }
 
-function sections(){
+function debugSection(dbg){
+  if(!dbg) return [el('p',null,'Debug info is not available in this build.')];
+  const status=el('p',{className:'hlp-dbgstat',role:'status'}), tbl=el('details',{className:'hlp-dbgmap'},el('summary',null,'Names used in the copy (only on this screen)'));
+  const anon=el('input',{type:'checkbox',id:'dbganon',checked:true}); const lab=el('label',{className:'hlp-dbgrow'},anon,' Anonymize names');
+  const make=async()=>{ const r=await dbg.info({anon:anon.checked}); tbl.replaceChildren(el('summary',null,'Names used in the copy (only on this screen)'),...(r.table.length?r.table.map(([f,t])=>el('div',null,`${f} → ${t}`)):[el('div',null,anon.checked?'No names to replace.':'Anonymize is off: names are in the copy.')])); return r; };
+  const copy=el('button',{type:'button',id:'dbgcopy',className:'btn pri',textContent:'Copy debug info',onclick:async()=>{ try{ const r=await make(); await navigator.clipboard.writeText(r.text); status.textContent=`Copied (${Math.max(1,Math.round(r.bytes/1024))} KB${r.compressed?', compressed':''}). Paste it into the bug report under Debug info.`; }catch(e){ status.textContent='Could not copy here: use Download instead. '+e.message; } }});
+  const dl=el('button',{type:'button',id:'dbgdownload',className:'btn',textContent:'Download .json',onclick:async()=>{ const r=await make(), a=el('a',{href:URL.createObjectURL(new Blob([r.text],{type:'application/json'})),download:'pretty-dice-debug.json'}); document.body.append(a); a.click(); a.remove(); status.textContent=`Downloaded (${Math.max(1,Math.round(r.bytes/1024))} KB).`; }});
+  return [el('p',null,'Debug info is a copy of your whole bag (designs, sets, characters, the tracker and the roll log) plus the screen you are on, so a problem can be reproduced exactly. Nothing is sent anywhere: it goes only where you paste it.'),
+    lab,el('div',{className:'hlp-dbgrow'},copy,dl),status,tbl,
+    el('p',{className:'hlp-hint'},'This includes secret rolls and notes. Names are replaced when Anonymize is on; other text you typed is not reworded.')];
+}
+
+function sections(dbg){
   return [
     ['roll','Rolling dice',[el('p',null,'Type a roll in the dock box and press Roll (or press R), or tap a preset chip. The Table tab sets up the dice; the Log tab keeps the history.'),
       el('h3',null,'Roll grammar'),dl(GRAMMAR),
@@ -57,13 +69,14 @@ function sections(){
       el('p',null,'Natural 20 / natural 1 effects are off for a glyph d20: its faces are not numbers.')]],
     ['keys','Keys and gestures',[el('h3',null,'Keyboard'),dl(KEYS),el('h3',null,'Mouse and touch'),dl(MOUSE)]],
     ['table','Table settings',[dl(TABLE),el('p',null,'More dice (under the shape buttons) opens a two-column picker: sides on the left, variants on the right. Tap selects; double-click or long press adds one to the formula.')]],
+    ['debug','Debug',debugSection(dbg)],
   ];
 }
 
-export function mountHelp(){
+export function mountHelp(dbg){
   let box=null, last=null;
   const build=()=>{
-    const secs=sections(), nav=el('nav',{className:'hlp-nav',role:'tablist','aria-label':'Help topics'}), body=el('div',{className:'hlp-body',tabIndex:0});
+    const secs=sections(dbg), nav=el('nav',{className:'hlp-nav',role:'tablist','aria-label':'Help topics'}), body=el('div',{className:'hlp-body',tabIndex:0});
     const show=id=>{ for(const b of nav.children) { const on=b.dataset.id===id; b.classList.toggle('on',on); b.setAttribute('aria-selected',String(on)); } body.replaceChildren(...secs.find(s=>s[0]===id)[2]); body.scrollTop=0; };
     for(const [id,title] of secs) nav.append(el('button',{type:'button',role:'tab',textContent:title,onclick:()=>show(id)},)), nav.lastChild.dataset.id=id;
     const close=el('button',{type:'button',className:'hlp-x','aria-label':'Close help',textContent:'×',onclick:()=>api.close()});

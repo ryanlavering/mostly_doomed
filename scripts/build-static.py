@@ -163,6 +163,10 @@ html = MAIN_TAG.sub(lambda m: '<script type="module">\n' + src_bundle(main_js) +
 def inline_css(html):   # <link rel="stylesheet" href="src/x.css"> -> the same CSS in a <style> element (both builds)
     return re.sub(r'<link rel="stylesheet" href="(src/[\w-]+\.css)">', lambda m: '<style>\n' + (root / m.group(1)).read_text() + '</style>', html)
 html = inline_css(html)
+import subprocess
+try: _sha = subprocess.run(['git', 'rev-parse', '--short', 'HEAD'], cwd=root, capture_output=True, text=True).stdout.strip() or 'dev'
+except Exception: _sha = 'dev'
+html = html.replace('<!--BOOTSTRAP-->', f"<script>window.__PD_SHA='{_sha}';</script>\n<!--BOOTSTRAP-->", 1)   # the debug-info blob names the build
 m = re.search(r'<!--BOOTSTRAP-->.*?<!--/BOOTSTRAP-->', html, re.S)
 if not m: sys.exit('bootstrap markers not found in index.html')
 

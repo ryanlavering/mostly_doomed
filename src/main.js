@@ -147,6 +147,7 @@ import { FACE_SIDES, dealError, dealTerms, faceName, fmtFaces, parseFaceBlock } 
 import { GLYPH_BY_ID, PACK_LIST, adLibFor, dealGlyphs, fingerprint, hintFor, poolFor, sentenceFor, setStorySecret } from './story.js';
 import { createStoryTray } from './storyui.js';
 import { offerUndo } from './undotoast.js';
+import { buildBlob, encodeBlob, decodeBlob } from './debuginfo.js';
 import { createRollHistory } from './rollhist.js';
 import { STORY_MAX, STORY_MIN, STORY_SIDES, draftError, draftFormula, draftOf, draftTerm, gameReady, isStorySet, newDraft, previewOf, summaryOf } from './storysets.js';
 let audioInit=audioInitM;   // reassigned by the lag monitor hook below (the sound module's own copy is wrapped through wrapAudioInit)
@@ -1766,7 +1767,9 @@ addEventListener('keydown',e=>{ if(e.key==='Escape'&&drawerEl.classList.contains
   if(want==='1'||(want!=='0'&&!q.has('seed')&&!seen)){ try{ sessionStorage.setItem('pd.drawerSeen','1'); }catch{} setTimeout(()=>{ openDrawer(); setTimeout(closeDrawer,3200); },600); } }
 $('layout').onclick=()=>{ toggleFull(); closeDrawer(); }; $('paneclose').onclick=()=>setFull(true); $('paneopen').onclick=()=>setFull(false);
 { let on=false; try{ on=localStorage.getItem('prettydice.full')==='1'; }catch{} if(new URLSearchParams(location.search).get('full')) on=new URLSearchParams(location.search).get('full')==='1'; setFull(on,true); }
-{ const hp=mountHelp(); window.__help=hp; const hb=$('helpbtn'); dset(hb,'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.2 1-1.2 1.8M12 16.6v.01"/></svg>','Help (F1)'); hb.onclick=()=>{ hp.open(); }; }   // issue #2: F1 or this button
+/* Debug info (docs/design/replay-and-audit.md, step 1): the whole bag plus the UI position as one blob; names replaced when anonymize is on (the table is returned for the Help screen only). */
+async function debugInfo({anon=true}={}){ const {blob,table}=buildBlob({ bag:bagToJSON(), ui:captureUi(), seed:SEED||null, anon, viewport:{ w:innerWidth, h:innerHeight, dpr:window.devicePixelRatio||1, pointer:matchMedia('(pointer:coarse)').matches?'coarse':'fine', lite:LITE }, build:{ app:'4.3.1', engine:ENGINE_VERSION, sha:window.__PD_SHA||'dev' } }); const enc=await encodeBlob(blob); return {...enc,table,blob}; }
+{ const hp=mountHelp({info:debugInfo}); window.__help=hp; const hb=$('helpbtn'); dset(hb,'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.2 1-1.2 1.8M12 16.6v.01"/></svg>','Help (F1)'); hb.onclick=()=>{ hp.open(); }; }   // issue #2: F1 or this button
 /* PD-248: Report a bug = a plain link (the artifact viewer only opens other sites by <a target=_blank>) to the GitHub issue form; the href is refreshed on hover/focus/touch so the prefilled context (version, room, screen, browser) is current. Nothing is sent until the user submits on GitHub. */
 { const BUG_URL='https://github.com/ryanlavering/pretty_dice/issues/new', APP_VERSION='4.3.1', a=$('bugbtn');
   dset(a,'<svg viewBox="0 0 24 24"><path d="M9 8V6.5a3 3 0 0 1 6 0V8M7 8h10v6a5 5 0 0 1-10 0zM12 11v8M7 12H3.5M17 12h3.5M7.5 16.5 4.5 18.5M16.5 16.5l3 2M7.5 8.5 5 6.5M16.5 8.5 19 6.5"/></svg>','Report a bug');
@@ -3137,7 +3140,7 @@ function renderTurn(S,st,over){
   tb.append(body); GP.append(tb); }
 document.addEventListener('pd-open-games',()=>{ if(game){ game.setup=true; } if(roomNow()==='design') goPlay(); paneAuto=true; renderGame(); });   // the Games tab belongs to the Play room
 { const want=new URLSearchParams(location.search).get('game')||window.__PD_AUTOGAME; if(want&&keptGames().some(g=>g.id===want)){ gprefs.gameId=want; document.dispatchEvent(new CustomEvent('pd-open-games')); } }   // ?game=story opens the Games setup on that game (the shared artifact sets __PD_AUTOGAME)
-window.__pd={logText,bagFileJSON,charOps:chars.ops,chars,sheetRoll,matDie,matRoll,export3mf:async(o={})=>{ const r=await run3mf({index:0,...o},exportCtx); return {b64:stlBase64(r.bytes),filename:r.filename,count:r.count,objects:r.objects,warnings:r.warnings,items:r.items}; }, exportSolid:async(o={})=>{ const r=await runExport({index:0,...o},exportCtx); return {stats:r.stats,warnings:r.warnings,filename:r.filename,note:r.note,stl:o.stl?stlBase64(r.stl):undefined}; },
+window.__pd={captureUi,applyUi,debugInfo,decodeDebugInfo:decodeBlob,logText,bagFileJSON,charOps:chars.ops,chars,sheetRoll,matDie,matRoll,export3mf:async(o={})=>{ const r=await run3mf({index:0,...o},exportCtx); return {b64:stlBase64(r.bytes),filename:r.filename,count:r.count,objects:r.objects,warnings:r.warnings,items:r.items}; }, exportSolid:async(o={})=>{ const r=await runExport({index:0,...o},exportCtx); return {stats:r.stats,warnings:r.warnings,filename:r.filename,note:r.note,stl:o.stl?stlBase64(r.stl):undefined}; },
   poseDown(i,fi){ const d=dice[i], b=bodies[i], q=new THREE.Quaternion().setFromUnitVectors(d.faces[fi].n.clone().normalize(),new THREE.Vector3(0,-1,0)); b.quaternion.set(q.x,q.y,q.z,q.w); b.velocity.set(0,0,0); b.angularVelocity.set(0,0,0); b.position.x=0; b.position.z=0; },   // test/screenshot hook: rest die i on face fi (outward normal down)
   resetUiState, setGravity, gravityY, get worldGravityY(){ return world?world.gravity.y:null; }, gravFromPos, gravToPos, GRAV:{LO:GRAV_LO,HI:GRAV_HI,DEF:GRAV_DEF,REAL:GRAV_REAL,OLD:GRAV_OLD,U_PER_M:GRAV_U_PER_M},get faceFixes(){return faceFixes;}, faceCheck, nudgeDie(i){ const d=dice[i], b=bodies[i], cur=readResult()[i].label; const f=d.faces.find((f,k)=>d.labs[k]!==cur); const q=new THREE.Quaternion().setFromUnitVectors(f.n.clone().normalize(),new THREE.Vector3(0,d.faces.length===4?-1:1,0)); b.quaternion.set(q.x,q.y,q.z,q.w); b.velocity.set(0,0,0); b.angularVelocity.set(0,0,0); },   // test hook: turn a settled die onto another face
   engineVersion:ENGINE_VERSION, backToSheet, rerollLeans, debugCtl:dbgApi, SHAPES, variantList, canonShape, registerRound, corruptFace(i,v){ recFaces[i]=v; }, get recFaces(){return recFaces;},get gprefs(){return gprefs;},renderGame,ROLL_DROP,flickVel,startRoll,COIN_FLIP,coinFlipSpin,isCoin,flickLiftK,flickDepthFrac,flickLaunchVy,flickSpinScale,get rollHalf(){return rollHalf;},get rollWall(){return rollWall;},RING_COLORS,state,dockRoll,uScale:U.uScale,holdTop,get topBlend(){return topBlend;},get camera(){return camera;},key,BASE_KEY,SHAPES,SUBSTRATES,STONES,FONTS,views,orbit,canvas:cv,rig,fx,triggerFx,updateFx,rerollLeans,TABLE_Y,
@@ -3156,23 +3159,33 @@ window.__pd={logText,bagFileJSON,charOps:chars.ops,chars,sheetRoll,matDie,matRol
       dice:settled?readResult().map((p,i)=>({name:dice[i].name,label:p.label,flat:p.flat,pos:bodies[i].position.toArray()})):[]}; },
   reseed(n){ rng=mulberry32(n); rollOrderNo=0; },                                                    // restart the app RNG without a reload (shared-page tests)
   memory(){ return {...renderer.info.memory, programs:(renderer.info.programs||[]).length, calls:renderer.info.render.calls, triangles:renderer.info.render.triangles}; }, buildDice, makeAtlas, get sfx(){ return sfx; }, audioInit, SB, playImpactNow, makeLimiter, hardnessFor, MAT_HARD, ringFor, RING, GLASS_FM, makeSpatial, rollTick, setSoundBackend, get soundBackend(){ return sfx.bk; }};
+/* UI position (docs/design/replay-and-audit.md): captureUi() reads where the user is (room, pane, sheet, open panels, scroll); applyUi(spec) puts a page there by clicking what a player would. The deep links below and the debug-info blob share the one spec shape. */
+function captureUi(){ const sh=!$('bagsheet').hidden, subb=document.querySelector('#charlist .ch-subtab.on'), pt=document.querySelector('#paneltabs [data-pane][aria-selected="true"]'), rb=document.getElementById('chrestbox');
+  const open=[]; if(window.__help&&window.__help.isOpen) open.push('help'); if(rb&&!rb.hidden) open.push('restbox');
+  const scroll={}; for(const id of ['charlist','logpanel']){ const e=document.getElementById(id); if(e&&e.scrollTop) scroll[id]=Math.round(e.scrollTop); }
+  return { room:roomNow(), pane:pt?pt.dataset.pane:null, sheet:{ open:sh, tab:sheetTab, char:chars.view.id||null, view:chars.view.mode||null, sub:subb?subb.textContent.trim().replace(/\s*\d+$/,'').toLowerCase():null }, open, scroll, dock:{ notation:state.notation, secret:!!secretArmed } }; }
+function applyUi(spec,done){ spec=spec||{}; const o=chars.ops;
+  if(spec.room==='design'&&roomNow()!=='design') $('back').click(); if(spec.room==='play'&&roomNow()!=='play') $('roll').click();
+  if(spec.pane){ const t=document.querySelector(`#paneltabs [data-pane="${spec.pane}"]`); if(t) t.click(); if(spec.pane==='log'&&typeof renderLog==='function') renderLog(); }
+  const sh=spec.sheet, openSet=new Set(spec.open||[]); if(openSet.has('help')&&window.__help) window.__help.open();
+  if(!(sh&&sh.open&&sh.char!=null)){ if(sh&&sh.open===false&&!$('bagsheet').hidden) closeSheet(); if(done) done(true); return; }
+  /* a saved bag can be slower than 500 ms and the sheet tab or scroll can be reset after the first try, so retry a few times until the sheet shows the character and the rest panel is on screen */
+  const want=sh.char, vw=sh.view||'sheet'; let tries=0, subDone=!sh.sub;
+  const land=()=>{ const L=o.list(), c=L.find(x=>x.id===want)||L.find(x=>x.name.toLowerCase()===String(want).toLowerCase())||L[+want-1]; if(!c) return false;
+    const shown=!$('bagsheet').hidden&&sheetTab===(sh.tab||'characters')&&document.getElementById('charlist')&&document.querySelector('#charlist .ch-sheet,#charlist .ch-subtab');
+    if(!shown){ sheetTab=sh.tab||'characters'; openSheet(); chars.go(vw==='edit'?'edit':'sheet',c.id); }
+    if(!subDone){ const b0=[...document.querySelectorAll('#charlist .ch-subtab')].find(x=>x.textContent.trim().toLowerCase().startsWith(sh.sub)); if(b0){ b0.click(); subDone=true; } }
+    if(openSet.has('restbox')){ const b=document.getElementById('chlong'), bx=document.getElementById('chrestbox'); if(b&&(!bx||bx.hidden)) b.click(); const bx2=document.getElementById('chrestbox'); if(bx2&&!bx2.hidden){ try{ bx2.scrollIntoView({block:'center'}); }catch{} return true; } return false; }
+    return !!shown&&subDone; };
+  const tick=()=>{ let ok=false; try{ ok=land(); }catch(e){ console.warn('applyUi',e); } if(!ok&&++tries<12) setTimeout(tick,500); else if(done) done(ok); }; tick(); }
 /* Deep links (owner 2026-12-12): ?room=play|design  ?char=<name, id or 1-based number>  &view=items|notes|log|edit|rest  ?pane=table|games|log  ?demo=wizard|dm. They only click the controls a player would, once the page is up; ?demo seeds an obviously named sample (Demo Wizard, or three tracker rows and an attack in the log) so a review link has something to show. Not saved unless you act on it. */
 { const q=new URLSearchParams(location.search), room=q.get('room'), ch=q.get('char'), vw=q.get('view'), pane=q.get('pane'), demo=q.get('demo');
   if(room||ch||vw||pane||demo) setTimeout(()=>{ try{
     const o=chars.ops, clickSub=t=>{ const b=[...document.querySelectorAll('#charlist .ch-subtab')].find(x=>x.textContent.trim().toLowerCase().startsWith(t)); if(b) b.click(); };
     if(demo==='wizard'&&!o.list().some(c=>c.name==='Demo Wizard')){ const id=o.create('Demo Wizard'); o.edit(id,{class:'Wizard',species:'Elf',level:3,hitDie:6,hp:{max:14,cur:6}}); o.castSpell(id,1,'Magic Missile'); o.castSpell(id,2,'Scorching Ray'); }
     if(demo==='dm'&&!(bag.init&&bag.init.rows&&bag.init.rows.some(r=>r.name==='Orc'))){ bag.init={round:1,turn:0,rows:[{name:'Goblin',total:12,kind:'npc',ac:13,cover:50},{name:'Orc',total:8,kind:'npc',ac:12,cover:100},{name:'Imp',total:5,kind:'npc',ac:10,cover:75,conds:['Prone']}]}; bag.log.push({ts:Date.now(),notation:'d20+5',label:'Longsword attack',total:'15',detail:'',items:[{sides:20,text:'1d20: 10'}]}); save(); }
-    if(room==='design'||(room==null&&ch==null&&!pane&&!demo)){ if(roomNow()!=='design') $('back').click(); }
-    if(room==='play'||pane||demo==='dm'){ if(roomNow()!=='play') $('roll').click(); }
-    const p=pane||(demo==='dm'?'log':null); if(p){ const t=document.querySelector(`#paneltabs [data-pane="${p}"]`); if(t) t.click(); if(p==='log'&&typeof renderLog==='function') renderLog(); }
-    const want=ch||(demo==='wizard'?'Demo Wizard':null);
-    if(want){   /* round 14: a saved bag can be slower than 500 ms and the sheet tab or scroll can be reset after the first try, so retry a few times until the sheet shows the character and the rest panel is on screen */
-      const land=()=>{ const L=o.list(), c=L.find(x=>x.id===want)||L.find(x=>x.name.toLowerCase()===want.toLowerCase())||L[+want-1]; if(!c) return false;
-        const shown=!$('bagsheet').hidden&&sheetTab==='characters'&&document.getElementById('charlist')&&document.querySelector('#charlist .ch-sheet,#charlist .ch-subtab');
-        if(!shown){ sheetTab='characters'; openSheet(); chars.go(vw==='edit'?'edit':'sheet',c.id); }
-        if(vw&&vw!=='edit'&&vw!=='rest'&&!subDone){ const b0=[...document.querySelectorAll('#charlist .ch-subtab')].find(x=>x.textContent.trim().toLowerCase().startsWith(vw)); if(b0){ b0.click(); subDone=true; } }
-        if(vw==='rest'){ const b=document.getElementById('chlong'),bx=document.getElementById('chrestbox'); if(b&&(!bx||bx.hidden)) b.click(); const bx2=document.getElementById('chrestbox'); if(bx2&&!bx2.hidden){ try{ bx2.scrollIntoView({block:'center'}); }catch{} return true; } return false; }
-        return !!shown; };
-      let tries=0, subDone=false; const tick=()=>{ let ok=false; try{ ok=land(); }catch(e){ console.warn('deep link',e); } if(!ok&&++tries<12) setTimeout(tick,500); }; tick(); }
+    const sub=vw&&vw!=='edit'&&vw!=='rest'?vw:null, want=ch||(demo==='wizard'?'Demo Wizard':null);
+    applyUi({ room: room==='design'||(room==null&&ch==null&&!pane&&!demo)?'design':(room==='play'||pane||demo==='dm'?'play':null), pane: pane||(demo==='dm'?'log':null),
+      sheet: want?{ open:true, tab:'characters', char:want, view:vw==='edit'?'edit':'sheet', sub }:null, open: vw==='rest'?['restbox']:[] });
   }catch(e){ console.warn('deep link',e); } },500); }
 window.__dice=window.__pd;   // old name
