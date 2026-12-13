@@ -58,7 +58,7 @@ export function resolveTarget(tgt) {
 
 /** The recorder. start() adds capture-phase listeners; stop() removes them. steps() is a copy of the ring. */
 export function createRecorder() {
-  let on = false, buf = [], t0 = 0; const timers = new Map(); const SHORTCUTS = new Set(['r', 'h', 'f1']);
+  let on = false, buf = [], t0 = 0, snapFn = null, startSnap = null; const timers = new Map(); const SHORTCUTS = new Set(['r', 'h', 'f1']);
   const push = s => { buf.push({ t: Math.round(performance.now() - t0), ...s }); if (buf.length > RING) buf.shift(); };
   const fromEl = (k, e, extra) => { const r = targetFor(e); if (r) push({ k, tgt: r.tgt, ...(r.weak ? { weak: true } : {}), ...extra }); };
   const onClick = e => { if (e.target && e.target.id === 'stage') return; fromEl('tap', e.target); };
@@ -68,9 +68,11 @@ export function createRecorder() {
   const onResize = () => push({ k: 'resize', v: [innerWidth, innerHeight] });
   const api = {
     get on() { return on; },
-    start() { if (on) return api; on = true; t0 = performance.now(); document.addEventListener('click', onClick, true); document.addEventListener('change', onChange, true); document.addEventListener('keydown', onKey, true); document.addEventListener('scroll', onScroll, true); addEventListener('resize', onResize); return api; },
+    start(fn) { if (on) return api; on = true; t0 = performance.now(); if (fn) { snapFn = fn; try { startSnap = fn(); } catch { startSnap = null; } } document.addEventListener('click', onClick, true); document.addEventListener('change', onChange, true); document.addEventListener('keydown', onKey, true); document.addEventListener('scroll', onScroll, true); addEventListener('resize', onResize); return api; },
     stop() { if (!on) return api; on = false; document.removeEventListener('click', onClick, true); document.removeEventListener('change', onChange, true); document.removeEventListener('keydown', onKey, true); document.removeEventListener('scroll', onScroll, true); removeEventListener('resize', onResize); for (const t of timers.values()) clearTimeout(t); timers.clear(); return api; },
-    clear() { buf = []; t0 = performance.now(); return api; },
+    clear() { buf = []; t0 = performance.now(); if (snapFn) { try { startSnap = snapFn(); } catch { startSnap = null; } } return api; },
+    /** The bag and screen as they were when the trail began, so the steps can be replayed from there. */
+    startSnapshot() { return startSnap; },
     steps() { return buf.map(s => ({ ...s })); },
     weak() { return [...new Set(buf.filter(s => s.weak).map(s => s.tgt))]; },
     noteRoll(info) { if (on) push({ k: 'roll', ...info }); },

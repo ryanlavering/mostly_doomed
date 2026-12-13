@@ -20,8 +20,8 @@ export function nameTable(bag) {
 }
 
 /** Replace every name in every string of the bag (whole word, any case). Returns a copy and the table [[from, token], ...]; the table is for the user's screen only, never put it in a blob. */
-export function anonymize(bag) {
-  const table = nameTable(bag);
+export function anonymize(bag, tableIn) {
+  const table = tableIn || nameTable(bag);
   if (!table.length) return { bag: structuredClone(bag), table };
   const parts = [...table].sort((a, b) => b[0].length - a[0].length).map(([f]) => esc(f));
   const re = new RegExp(`(?<![\\p{L}\\p{N}_])(?:${parts.join('|')})(?![\\p{L}\\p{N}_])`, 'giu');
@@ -45,12 +45,16 @@ export function absoluteTimes(v, created) {
 
 /** ctx: { bag, ui, seed, viewport, build:{app,engine,sha}, anon, created? }. Returns { blob, table }. */
 export function buildBlob(ctx) {
-  const created = ctx.created || Date.now(); let bag = ctx.bag, table = [];
-  if (ctx.anon) { const a = anonymize(bag); bag = a.bag; table = a.table; }
-  bag = relativeTimes(bag, created);
+  const created = ctx.created || Date.now(); let bag = ctx.bag, table = [], cps = (ctx.checkpoints || []).map(c => ({ ...c, snapshot: { ...c.snapshot } }));
+  if (ctx.anon) {   // one name table for the snapshot and every checkpoint, so a name gets the same token everywhere
+    const uniq = (a, b) => [...a, ...b.filter(x => x && !a.some(y => y && y.id === x.id))], all = [bag, ...cps.map(c => c.snapshot.bag)];
+    const merged = { ...bag, characters: all.reduce((a, b) => uniq(a, b.characters || []), []), sets: all.reduce((a, b) => uniq(a, b.sets || []), []), designs: all.reduce((a, b) => uniq(a, b.designs || []), []) };
+    const t0 = nameTable(merged); const a = anonymize(bag, t0); bag = a.bag; table = a.table; cps.forEach(c => { c.snapshot.bag = anonymize(c.snapshot.bag, t0).bag; });
+  }
+  bag = relativeTimes(bag, created); cps.forEach(c => { c.snapshot.bag = relativeTimes(c.snapshot.bag, created); });
   const blob = { fmt: FMT, build: ctx.build, created, seed: ctx.seed ?? null, viewport: ctx.viewport, anon: !!ctx.anon, snapshot: { bag, ui: ctx.ui } };
   if (Array.isArray(ctx.steps) && ctx.steps.length) blob.steps = ctx.steps;
-  if (Array.isArray(ctx.checkpoints) && ctx.checkpoints.length) blob.checkpoints = ctx.checkpoints;
+  if (cps.length) blob.checkpoints = cps;
   return { blob, table };
 }
 
