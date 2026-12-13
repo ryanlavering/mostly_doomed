@@ -92,7 +92,7 @@
    {
     "step": 5,
     "tgt": "button:1d6+2 slashing@row:init/1",
-    "by": "#replaybar"
+    "by": "#paneltabs"
    }
   ],
   "weak": [],
@@ -166,13 +166,7 @@
   "panelSwitches": 6,
   "scrolls": 1,
   "scrollPx": 346,
-  "obscured": [
-   {
-    "step": 0,
-    "tgt": "#bagbtn",
-    "by": "#tiles"
-   }
-  ],
+  "obscured": [],
   "weak": [],
   "onMat": 4,
   "offMat": 4,

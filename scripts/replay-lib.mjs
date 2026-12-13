@@ -28,7 +28,7 @@ export async function runReplay(page, blob, { baseURL = '', vp = null, lenient =
   await page.setViewportSize({ width: v.w, height: v.h });
   await page.addInitScript(seedMath, blob.seed || 1);
   await page.addInitScript(t => { if (!sessionStorage.getItem('pd-replay-seeded')) { localStorage.setItem('prettydice.replayin', t); sessionStorage.setItem('pd-replay-seeded', '1'); } }, text);
-  await page.goto(`${baseURL}/index.html?libs=local&seed=${blob.seed || 1}&lite&replay=1&fair=0`);
+  await page.goto(`${baseURL}/index.html?libs=local&seed=${blob.seed || 1}&lite&replay=run&fair=0`);
   await page.waitForFunction(() => window.__ready === true && window.__pd, null, { timeout: 60000 });
   await page.waitForFunction(() => window.__replayDone === true, null, { timeout: 30000 });
   const steps = blob.steps || [], rep = { steps: steps.length, taps: 0, rollActions: 0, nonRollTaps: 0, roomSwitches: 0, panelSwitches: 0, scrolls: 0, scrollPx: 0, obscured: [], weak: [], onMat: 0, offMat: 0, failures: [], build: blob.build };
