@@ -7,6 +7,10 @@ import { STLLoader } from 'three/addons/loaders/STLLoader.js';
 import * as GAMES from 'pd-games';   // pure rules engine (docs/design/games-engine.md); the app rolls the dice, the engine scores them
 import { PHI, mulberry32, pick, range } from './util.js';
 import { SymGSSolver, permuteCollider, rollOrderRng } from './contact-order.js';
+/* Replay sandbox (docs/design/replay-and-audit.md, step 3): with ?replay every localStorage key lives under a 'replay:' prefix, so a loaded debug blob never touches the user's own bag. Only the hand-over key below passes through. Must run before any storage read, so it sits first. */
+const REPLAY=new URLSearchParams(location.search).has('replay'), REPLAY_IN='prettydice.replayin';
+if(REPLAY){ try{ const P=Storage.prototype, g=P.getItem, st=P.setItem, rm=P.removeItem, pre=k=>k===REPLAY_IN?k:'replay:'+k, me=function(t){ return t===localStorage; };
+  P.getItem=function(k){ return me(this)?g.call(this,pre(k)):g.call(this,k); }; P.setItem=function(k,v){ return me(this)?st.call(this,pre(k),v):st.call(this,k,v); }; P.removeItem=function(k){ return me(this)?rm.call(this,pre(k)):rm.call(this,k); }; }catch{} }
 import { ENGINE_VERSION, WALLS_DEFAULT, APRON_DEFAULT, WALLH_DEFAULT } from './engine-version.js';
 import { SHAPES, assignLabels, hull, canonShape, registerRound } from './polyhedra.js';
 import { effectiveMark, ambiguousLabels } from './faceink.js';
@@ -147,7 +151,7 @@ import { FACE_SIDES, dealError, dealTerms, faceName, fmtFaces, parseFaceBlock } 
 import { GLYPH_BY_ID, PACK_LIST, adLibFor, dealGlyphs, fingerprint, hintFor, poolFor, sentenceFor, setStorySecret } from './story.js';
 import { createStoryTray } from './storyui.js';
 import { offerUndo } from './undotoast.js';
-import { buildBlob, encodeBlob, decodeBlob } from './debuginfo.js';
+import { buildBlob, encodeBlob, decodeBlob, absoluteTimes } from './debuginfo.js';
 import { createRecorder, resolveTarget, targetFor } from './replay.js';
 import { createRollHistory } from './rollhist.js';
 import { STORY_MAX, STORY_MIN, STORY_SIDES, draftError, draftFormula, draftOf, draftTerm, gameReady, isStorySet, newDraft, previewOf, summaryOf } from './storysets.js';
@@ -1773,8 +1777,16 @@ $('layout').onclick=()=>{ toggleFull(); closeDrawer(); }; $('paneclose').onclick
 const recorder=createRecorder(), TRAIL_KEY='prettydice.trail';
 { let want=false; try{ want=new URLSearchParams(location.search).has('rec')||sessionStorage.getItem(TRAIL_KEY)==='1'; }catch{} if(want) recorder.start(); }
 const trail={ get on(){ return recorder.on; }, set(v){ if(v) recorder.start(); else recorder.stop(); try{ sessionStorage.setItem(TRAIL_KEY,v?'1':'0'); }catch{} }, count:()=>recorder.steps().length };
+async function loadDebugInfo(text){ const blob=await decodeBlob(text); try{ localStorage.setItem(REPLAY_IN,text.trim()); }catch(e){ throw new Error('Could not hand the debug info to the sandbox: '+e.message); }
+  const q=new URLSearchParams(location.search); for(const k of ['room','char','view','pane','demo','rec','replay']) q.delete(k); if(blob.seed&&!q.has('seed')) q.set('seed',String(blob.seed)); q.set('replay','1'); location.href=location.pathname+'?'+q.toString(); return blob; }
+/* The sandbox page (?replay): load the handed-over blob into the empty replay storage, put the page where it was, and say so. */
+if(REPLAY){ const banner=el('div'); banner.id='replaybar'; banner.setAttribute('role','status'); const msg=el('span','','Replay: your own bag is untouched.'), ex=el('button','btn','Exit'); ex.type='button'; ex.id='replayexit';
+  ex.onclick=()=>{ try{ const del=[]; for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k&&k.startsWith('replay:')) del.push(k); } del.forEach(k=>Storage.prototype.removeItem.call(localStorage,k.slice(7))); }catch{} const q=new URLSearchParams(location.search); q.delete('replay'); location.href=location.pathname+(q.toString()?'?'+q:''); };
+  banner.append(msg,ex); document.body.append(banner);
+  const boot=async()=>{ if(!window.__ready){ setTimeout(boot,200); return; } try{ const raw=localStorage.getItem(REPLAY_IN); if(!raw) return; localStorage.removeItem(REPLAY_IN); const blob=await decodeBlob(raw);
+      await importBag(absoluteTimes(blob.snapshot.bag,blob.created||0),{replace:true}); applyUi(blob.snapshot.ui,ok=>{ msg.textContent='Replay: your own bag is untouched.'+(blob.build&&blob.build.sha&&window.__PD_SHA&&blob.build.sha!==window.__PD_SHA?` Captured on build ${blob.build.sha}, this is ${window.__PD_SHA}.`:'')+(ok?'':' (The screen could not be fully restored.)'); }); }catch(e){ msg.textContent='Replay could not load: '+e.message; } }; boot(); }
 async function debugInfo({anon=true}={}){ const steps=recorder.steps(), {blob,table}=buildBlob({ steps, bag:bagToJSON(), ui:captureUi(), seed:SEED||null, anon, viewport:{ w:innerWidth, h:innerHeight, dpr:window.devicePixelRatio||1, pointer:matchMedia('(pointer:coarse)').matches?'coarse':'fine', lite:LITE }, build:{ app:'4.3.1', engine:ENGINE_VERSION, sha:window.__PD_SHA||'dev' } }); const enc=await encodeBlob(blob); return {...enc,table,blob}; }
-{ const hp=mountHelp({info:debugInfo,trail}); window.__help=hp; const hb=$('helpbtn'); dset(hb,'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.2 1-1.2 1.8M12 16.6v.01"/></svg>','Help (F1)'); hb.onclick=()=>{ hp.open(); }; }   // issue #2: F1 or this button
+{ const hp=mountHelp({info:debugInfo,trail,load:loadDebugInfo}); window.__help=hp; const hb=$('helpbtn'); dset(hb,'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.2 1-1.2 1.8M12 16.6v.01"/></svg>','Help (F1)'); hb.onclick=()=>{ hp.open(); }; }   // issue #2: F1 or this button
 /* PD-248: Report a bug = a plain link (the artifact viewer only opens other sites by <a target=_blank>) to the GitHub issue form; the href is refreshed on hover/focus/touch so the prefilled context (version, room, screen, browser) is current. Nothing is sent until the user submits on GitHub. */
 { const BUG_URL='https://github.com/ryanlavering/pretty_dice/issues/new', APP_VERSION='4.3.1', a=$('bugbtn');
   dset(a,'<svg viewBox="0 0 24 24"><path d="M9 8V6.5a3 3 0 0 1 6 0V8M7 8h10v6a5 5 0 0 1-10 0zM12 11v8M7 12H3.5M17 12h3.5M7.5 16.5 4.5 18.5M16.5 16.5l3 2M7.5 8.5 5 6.5M16.5 8.5 19 6.5"/></svg>','Report a bug');
@@ -2229,8 +2241,15 @@ function fireReroll(){ if(!rrPend||!rolling||!world||!settled) return; const {id
 
   const R=$('result'); R.querySelectorAll('.relean').forEach(e=>e.remove()); clearFx(); R.classList.remove('on'); settled=false; rerollPhase=true; fitArmed=true; fitTarget=null; rollT=0; restT=0; freeTries=0; document.body.classList.add('throwing'); dropIn(idx); }
 
+/* Replay rig (docs/design/replay-and-audit.md, step 3): __pd.rig([labels per die]) queues the faces for the next throw. When the throw settles, each die is turned in place so the queued face is up, then read as usual, so the log, traits and Apply see a normal roll. */
+const rigQ=[];
+function applyRig(){ const want=rigQ.shift(); if(!Array.isArray(want)) return;
+  dice.forEach((d,i)=>{ const b=bodies[i]; if(!b||want[i]===undefined||want[i]===null) return; const k=d.labs.findIndex(l=>String(l)===String(want[i])); if(k<0) return;
+    const q=new THREE.Quaternion().setFromUnitVectors(d.faces[k].n.clone().normalize(),new THREE.Vector3(0,d.down?-1:1,0));
+    b.quaternion.set(q.x,q.y,q.z,q.w); b.angularVelocity.set(0,0,0); b.velocity.set(0,0,0); if(b.previousQuaternion) b.previousQuaternion.copy(b.quaternion); if(b.interpolatedQuaternion) b.interpolatedQuaternion.copy(b.quaternion); }); }
 function finishRoll(){ restT=0; if(placing){ settled=true; return; }
   if(restoring) return;   // a held die is being put back: finishRoll runs again when it is down
+  if(rigQ.length&&dice.length) applyRig();   // replay: turn the dice to the recorded faces before they are read
   const parts=readResult(); logRest();
   { const bad=restoreTries<3?[...new Set([...held,...Object.keys(rrKeep).map(Number)])].filter(i=>bodies[i]&&(rrKeep[i]||heldPose[i])&&(parts[i].label!==(rrKeep[i]||heldPose[i]).label||isLean(i))):[];   // PD-212: the dice a reroll does not throw are treated like held dice that got bumped
     if(bad.length){ restoreTries++; startRestore(bad); return; } }
@@ -3145,7 +3164,7 @@ function renderTurn(S,st,over){
   tb.append(body); GP.append(tb); }
 document.addEventListener('pd-open-games',()=>{ if(game){ game.setup=true; } if(roomNow()==='design') goPlay(); paneAuto=true; renderGame(); });   // the Games tab belongs to the Play room
 { const want=new URLSearchParams(location.search).get('game')||window.__PD_AUTOGAME; if(want&&keptGames().some(g=>g.id===want)){ gprefs.gameId=want; document.dispatchEvent(new CustomEvent('pd-open-games')); } }   // ?game=story opens the Games setup on that game (the shared artifact sets __PD_AUTOGAME)
-window.__pd={captureUi,applyUi,debugInfo,rec:recorder,resolveTarget,targetFor,decodeDebugInfo:decodeBlob,logText,bagFileJSON,charOps:chars.ops,chars,sheetRoll,matDie,matRoll,export3mf:async(o={})=>{ const r=await run3mf({index:0,...o},exportCtx); return {b64:stlBase64(r.bytes),filename:r.filename,count:r.count,objects:r.objects,warnings:r.warnings,items:r.items}; }, exportSolid:async(o={})=>{ const r=await runExport({index:0,...o},exportCtx); return {stats:r.stats,warnings:r.warnings,filename:r.filename,note:r.note,stl:o.stl?stlBase64(r.stl):undefined}; },
+window.__pd={rigFaces:a=>{ rigQ.push(Array.isArray(a)&&Array.isArray(a[0])?a[0]:a); if(Array.isArray(a)&&Array.isArray(a[0])) for(const x of a.slice(1)) rigQ.push(x); },captureUi,applyUi,debugInfo,rec:recorder,resolveTarget,targetFor,decodeDebugInfo:decodeBlob,logText,bagFileJSON,charOps:chars.ops,chars,sheetRoll,matDie,matRoll,export3mf:async(o={})=>{ const r=await run3mf({index:0,...o},exportCtx); return {b64:stlBase64(r.bytes),filename:r.filename,count:r.count,objects:r.objects,warnings:r.warnings,items:r.items}; }, exportSolid:async(o={})=>{ const r=await runExport({index:0,...o},exportCtx); return {stats:r.stats,warnings:r.warnings,filename:r.filename,note:r.note,stl:o.stl?stlBase64(r.stl):undefined}; },
   poseDown(i,fi){ const d=dice[i], b=bodies[i], q=new THREE.Quaternion().setFromUnitVectors(d.faces[fi].n.clone().normalize(),new THREE.Vector3(0,-1,0)); b.quaternion.set(q.x,q.y,q.z,q.w); b.velocity.set(0,0,0); b.angularVelocity.set(0,0,0); b.position.x=0; b.position.z=0; },   // test/screenshot hook: rest die i on face fi (outward normal down)
   resetUiState, setGravity, gravityY, get worldGravityY(){ return world?world.gravity.y:null; }, gravFromPos, gravToPos, GRAV:{LO:GRAV_LO,HI:GRAV_HI,DEF:GRAV_DEF,REAL:GRAV_REAL,OLD:GRAV_OLD,U_PER_M:GRAV_U_PER_M},get faceFixes(){return faceFixes;}, faceCheck, nudgeDie(i){ const d=dice[i], b=bodies[i], cur=readResult()[i].label; const f=d.faces.find((f,k)=>d.labs[k]!==cur); const q=new THREE.Quaternion().setFromUnitVectors(f.n.clone().normalize(),new THREE.Vector3(0,d.faces.length===4?-1:1,0)); b.quaternion.set(q.x,q.y,q.z,q.w); b.velocity.set(0,0,0); b.angularVelocity.set(0,0,0); },   // test hook: turn a settled die onto another face
   engineVersion:ENGINE_VERSION, backToSheet, rerollLeans, debugCtl:dbgApi, SHAPES, variantList, canonShape, registerRound, corruptFace(i,v){ recFaces[i]=v; }, get recFaces(){return recFaces;},get gprefs(){return gprefs;},renderGame,ROLL_DROP,flickVel,startRoll,COIN_FLIP,coinFlipSpin,isCoin,flickLiftK,flickDepthFrac,flickLaunchVy,flickSpinScale,get rollHalf(){return rollHalf;},get rollWall(){return rollWall;},RING_COLORS,state,dockRoll,uScale:U.uScale,holdTop,get topBlend(){return topBlend;},get camera(){return camera;},key,BASE_KEY,SHAPES,SUBSTRATES,STONES,FONTS,views,orbit,canvas:cv,rig,fx,triggerFx,updateFx,rerollLeans,TABLE_Y,

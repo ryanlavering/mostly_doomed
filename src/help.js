@@ -57,6 +57,7 @@ function debugSection(dbg){
   return [el('p',null,'Debug info is a copy of your whole bag (designs, sets, characters, the tracker and the roll log) plus the screen you are on, so a problem can be reproduced exactly. Nothing is sent anywhere: it goes only where you paste it.'),
     lab,el('div',{className:'hlp-dbgrow'},copy,dl),status,tbl,
     ...(dbg.trail?[(()=>{ const cb=el('input',{type:'checkbox',id:'dbgtrail',checked:dbg.trail.on,onchange:()=>{ dbg.trail.set(cb.checked); tcount.textContent=cb.checked?' (recording)':''; }}), tcount=el('small',null,dbg.trail.on?' (recording)':''); return el('label',{className:'hlp-dbgrow'},cb,' Keep a step trail for this session',tcount); })()]:[]),
+    ...(dbg.load?[el('h3',null,'Load debug info'),el('p',null,'Paste debug info from a bug report to open it in a sandbox: the page reloads with that bag and screen, and your own bag is not touched. Exit puts you back.'),(()=>{ const ta=el('textarea',{id:'dbgpaste',rows:4,placeholder:'Paste debug info here',spellcheck:false}), go=el('button',{type:'button',id:'dbgload',className:'btn',textContent:'Load in a sandbox',onclick:async()=>{ try{ await dbg.load(ta.value); }catch(e){ st2.textContent=e.message; } }}), st2=el('p',{className:'hlp-dbgstat',role:'status'}); return el('div',null,ta,el('div',{className:'hlp-dbgrow'},go),st2); })()]:[]),
     el('p',{className:'hlp-hint'},'This includes secret rolls and notes. Names are replaced when Anonymize is on; other text you typed is not reworded.')];
 }
 

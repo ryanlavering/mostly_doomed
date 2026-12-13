@@ -112,7 +112,7 @@ Step kinds: `tap`, `fill` (final value of a field, not keystrokes), `select`, `k
 **Runner, Node (`scripts/replay.mjs blob.json --vp 390x844 [--lenient] [--shots]`).**
 - Starts Playwright with `?seed&lite&replay&rec` and the fixture's seeded `Math.random` (tests/helpers/app.mjs).
 - Loads the snapshot, then runs each step with **real input**: `locator.click()`, `fill`, `mouse.wheel` for scrolls, resolved from the same target grammar by a resolver exported from `src/replay.js`.
-- For `roll` steps it calls `__pd.rig()`, then taps the actual control that throws (dock Roll, sheet row, lightning).
+- For `roll` steps it calls `__pd.rigFaces()`, then taps the actual control that throws (dock Roll, sheet row, lightning).
 
 How it differs from `pw.mjs`: pw.mjs is one command per process for an agent that decides as it goes, and it screenshots. The runner is deterministic, batch, and asserts `expect`/checkpoints. It shares only the role/name addressing. Regression tests wrap the runner as a Playwright spec over `tests/replay/*.json`.
 
@@ -209,7 +209,7 @@ Fixtures: `party-l3` (Fighter Thorn, Wizard Mira, Rogue, Cleric), `party-l5`, an
 |---|---|---|
 | 1 | `captureSnapshot()` + `applyUi()` (deep-links refactor) + `fmt`/build sha + anonymizer; Help > Debug with Copy, the anonymize toggle and the local remap table | M (1 day) |
 | 2 | `src/replay.js` recorder: lazy load, `?rec`, ring buffer, target grammar, `data-key` on tracker/log/sheet rows, weak-target list | M |
-| 3 | Dice `__pd.rig()` + roll steps + `expect` signatures; sandbox `?replay` storage prefix; paste to load | M |
+| 3 | Dice `__pd.rigFaces()` + roll steps + `expect` signatures; sandbox `?replay` storage prefix; paste to load | M |
 | 4 | `scripts/replay.mjs` runner with real input, strict/lenient, metrics, shots; Playwright spec over `tests/replay/` | M |
 | 5 | Report a bug sheet + `bug.yml` field; three fixtures; record scenarios 1, 5, 17, 19, 20 (**first slice: steps 1-5 with these five scenarios**) | S-M |
 | 6 | The remaining 21 scenarios, first audit on 390 px + desktop, proposals artifact | L (mostly recording) |

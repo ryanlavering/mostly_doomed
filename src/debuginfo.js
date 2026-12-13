@@ -37,6 +37,12 @@ export function relativeTimes(v, created) {
   return walk(v);
 }
 
+/** The reverse of relativeTimes for loading: small or negative ts/at values get `created` added back, so the log shows real clock times again. */
+export function absoluteTimes(v, created) {
+  const walk = x => Array.isArray(x) ? x.map(walk) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, y]) => [k, (k === 'ts' || k === 'at') && typeof y === 'number' && y < 1e12 ? y + created : walk(y)])) : x;
+  return walk(v);
+}
+
 /** ctx: { bag, ui, seed, viewport, build:{app,engine,sha}, anon, created? }. Returns { blob, table }. */
 export function buildBlob(ctx) {
   const created = ctx.created || Date.now(); let bag = ctx.bag, table = [];

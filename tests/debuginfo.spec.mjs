@@ -1,6 +1,6 @@
 // Debug info blob (replay design, step 1). Node only.
 import { test, expect } from '@playwright/test';
-import { anonymize, nameTable, buildBlob, encodeBlob, decodeBlob, FMT, SIZE_LIMIT } from '../src/debuginfo.js';
+import { anonymize, nameTable, buildBlob, encodeBlob, decodeBlob, absoluteTimes, FMT, SIZE_LIMIT } from '../src/debuginfo.js';
 const bag = () => ({ format: 'pretty-dice-bag', name: 'Ryan Bag', roller: 'Ryan', designs: [{ id: 'd1', name: 'Mira Blue' }], sets: [{ id: 's1', name: 'Thorn Set' }],
   characters: [{ id: 'c1', name: 'Thorn', notes: 'thorn hates Mira. Mirage is not her.', log: [{ ts: 1_800_000_000_500, text: 'Thorn hit' }] }, { id: 'c2', name: 'Mira' }],
   init: { rows: [{ name: 'Goblin', cid: null }, { name: 'Thorn', cid: 'c1' }] }, log: [{ ts: 1_800_000_001_000, label: 'Longsword attack · Thorn', total: '15' }] });
@@ -28,4 +28,8 @@ test('@quick small blobs stay plain JSON, big ones round-trip through gzip, bad 
   expect(JSON.stringify(bb).length).toBeGreaterThan(SIZE_LIMIT); expect(e2.compressed).toBe(true); expect(e2.text.startsWith('pd1z:')).toBe(true); expect(e2.bytes).toBeLessThan(JSON.stringify(bb).length);
   expect((await decodeBlob(e2.text)).snapshot.bag.log.length).toBe(3000);
   await expect(decodeBlob('{"fmt":"pd-replay/2"}')).rejects.toThrow(/format pd-replay\/2/); await expect(decodeBlob('nope')).rejects.toThrow(/not debug info/); await expect(decodeBlob('{"a":1}')).rejects.toThrow(/not Pretty Dice/);
+});
+test('@quick absoluteTimes puts the clock back', () => {
+  const created = 1_800_000_002_000, { blob } = buildBlob({ bag: bag(), ui: {}, viewport: {}, build: {}, anon: false, created });
+  expect(absoluteTimes(blob.snapshot.bag, created).log[0].ts).toBe(1_800_000_001_000);
 });
