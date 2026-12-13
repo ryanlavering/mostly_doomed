@@ -19,3 +19,7 @@ test('?room=design lands in Design', async ({ app }) => {
   await app.open({ seed: 5, query: 'room=design' });
   await expect.poll(() => app.run(pd => document.body.classList.contains('design'))).toBe(true);
 });
+test('?room=play&char=Demo Wizard&view=rest opens the rest panel after the room switch', async ({ app, page }) => {
+  await app.open({ seed: 5, query: 'demo=wizard&room=play&char=Demo%20Wizard&view=rest' });
+  await expect(page.locator('#chrestbox')).toBeVisible();
+});

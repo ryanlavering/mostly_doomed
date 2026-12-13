@@ -231,7 +231,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
         else { act('Add XP', 'pri', n => ops.addXp(c.id, n)); if (levelOf(c) < SHEETS[c.system || '5e'].maxLevel) act('Level up…', levelUpReady(c) ? 'pri' : '', () => { view.lvRoll = undefined; go('levelup', c.id); return { ok: true, stay: true }; }); } };
       if (c.hp) { const p = pill('HP', `${c.hp.cur ?? c.hp.max} / ${c.hp.max}`, 'hp wide'); p.id = 'chhppill'; p.tabIndex = 0; p.setAttribute('role', 'button'); p.title = 'Tap to take damage or heal'; const f = el('i'); f.style.width = Math.max(0, Math.min(100, 100 * (c.hp.cur ?? c.hp.max) / c.hp.max)) + '%'; p.prepend(f); p.onclick = () => open('hp'); r.append(p); }
       if (typeof c.ac === 'number') r.append(pill('AC', c.ac, 'wide2'));
-      if (!c.system || c.system === '5e') { const sp = pill('Speed', `${speedOf(c)} ft`, 'wide2'); sp.id = 'chspeed'; sp.title = [c.moves, ...speedAdvice(c.conditions)].filter(Boolean).join(' · '); r.append(sp); }   // card .72
+      if (!c.system || c.system === '5e') { const sp = pill('Speed', `${speedOf(c)} ft`, 'wide2'); sp.id = 'chspeed'; sp.title = [c.moves, ...speedAdvice(c.conditions)].filter(Boolean).join(' · '); r.append(sp); if (c.moves) { const mv = pill('Other moves', c.moves, 'wide2'); mv.id = 'chmovespill'; r.append(mv); } }   // card .72
       const nx = xpForNext(c), xp = pill('XP', `${c.xp || 0}${nx ? ' / ' + nx : ''}`, levelUpReady(c) ? 'on wide2' : 'wide2'); xp.id = 'chxppill'; xp.tabIndex = 0; xp.setAttribute('role', 'button'); xp.title = 'Tap to add XP or level up'; xp.onclick = () => open('xp'); r.append(xp);
       wrap.append(r, panel); { const adv = speedAdvice(c.conditions); if (adv.length && (!c.system || c.system === '5e')) { const h = el('div', 'ch-hint'); h.id = 'chspeedadv'; h.textContent = adv.join(' '); wrap.append(h); } } if (view.panel === 'hp' && c.hp || view.panel === 'xp') open(view.panel);
       {   // conditions (round 7: Frightened and Poisoned had nowhere to live): chips for the active ones, a palette to turn more on or off
@@ -393,7 +393,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     const eqBox = el('input'); eqBox.type = 'checkbox'; eqBox.id = 'chiequipped'; eqBox.checked = !!draft.equipped; const eqLab = el('label', 'ch-field'); eqLab.append(el('span', '', 'Equipped (weapons that are equipped get attack and damage rows)'), eqBox);
     const rcSel = el('select'); rcSel.id = 'chirecharge'; for (const [v, t] of [['', 'Never'], ['short', 'Short rest'], ['long', 'Long rest']]) rcSel.append(new Option(t, v)); rcSel.value = draft.recharge || '';
     const rcMax = el('input'); rcMax.type = 'number'; rcMax.min = 1; rcMax.max = 999; rcMax.id = 'chiusesmax'; rcMax.inputMode = 'numeric'; rcMax.placeholder = 'uses'; rcMax.value = draft.usesMax ?? ''; rcMax.setAttribute('aria-label', 'Uses it comes back to');
-    const rcLab = el('label', 'ch-field'); rcLab.append(el('span', '', 'Comes back on a rest'), rcSel, rcMax);
+    const rcLab = el('label', 'ch-field rc'); rcLab.append(el('span', '', 'Comes back on a rest'), rcSel, rcMax);
     const acts = el('div', 'ch-acts'); acts.append(btn('Cancel', '', () => { view.editItem = null; render(); }), ...(del ? [del] : []), save);
     f.append(lab('Name', name), hits, el('div', 'ch-lbl', 'Type'), typeRow, lab('Uses left', uses), durLab, rcLab, eqLab, lab('Notes', notes), err, acts); return f;
   }

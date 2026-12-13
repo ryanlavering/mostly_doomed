@@ -1310,6 +1310,7 @@ const setOps={
 function sheetRoll(cid,key,mode){ const c=chars.ops.find(cid); if(!c||gameRun()) return false; const row=sheetRolls(c,packRef()).find(r=>r.key===key); if(!row) return false;
   if(row.noRoll){ const snap=row.spell?chars.ops.snapshot(cid):null, sp=row.spell, r=sp?chars.ops.castSpell(cid,sp.level,sp.name):null, slot=sp?(r&&r.none?` No level ${sp.level}+ slot left (advisory).`:r?` Spent a level ${r.level} slot, ${r.left} left.`:''):'';   /* owner 2026-12-12 (card .41): a save spell's DC is its cast, like an attack: tapping posts the DC to the log (nothing rolled) and spends the slot, with Undo */
     bag.log.push({ts:Date.now(),notation:'DC',label:`${row.label} · ${c.name}`,total:'DC '+row.dc,detail:'',items:[{text:`Targets save against DC ${row.dc}.${slot}`}],character:cid,tags:row.tags}); chars.ops.event(cid,'roll',`${row.label}: DC ${row.dc}${slot}`,{key}); save(); try{ renderLog(); }catch(e){}
+    try{ showQuick(`${row.label} · ${c.name}`,'DC '+row.dc,[{text:`Targets save against DC ${row.dc}.${slot}`}],''); if(r&&r.none) toast(`No level ${sp.level}+ slot left for ${sp.name}. Cast anyway (advisory).`); }catch(e){}
     if(r&&!r.none&&snap) offerUndo(`${sp.name}: level ${r.level} slot spent.`,()=>{ chars.ops.restore(snap); if(typeof renderSheet==='function') try{ renderSheet(); }catch(e){} }); return true; }
   const res=resolveRoll({terms:row.terms,mod:row.bonus,ability:row.ability},c,row.tags); if(res.error) return false;
   if(c.active&&(c.active.adv||c.active.dis)&&['attack','check','save','initiative'].some(t=>row.tags.includes(t))) chars.ops.edit(cid,{active:Object.fromEntries(Object.entries(c.active).filter(([k])=>k!=='adv'&&k!=='dis'))});   /* decision 13: Advantage and Disadvantage clear after the roll they were used on */
@@ -1725,7 +1726,7 @@ function wireDrag(t,id){ let timer=null,sx=0,sy=0,on=false;   // document-level 
   t.addEventListener('pointerdown',e=>{ if(e.target.closest('.dots')) return; sx=e.clientX; sy=e.clientY; dragMoved=false; on=false;
     document.addEventListener('pointermove',mv); document.addEventListener('pointerup',end); document.addEventListener('pointercancel',end); if(e.pointerType!=='mouse') timer=setTimeout(begin,350); }); }
 $('tiles').addEventListener('touchmove',e=>{ if($('tiles').querySelector('.tile.drag')) e.preventDefault(); },{passive:false});
-function openSheet(){ closeMenu(); { const bs=$('backtosheet'); if(bs) bs.hidden=true; }   /* the chip leads back to the sheet: no need while the sheet is open */ renderSheet(); $('bagsheet').hidden=false; scheduleThumb(); }   // PD-142.38.43: the Bag view is one overlay in both rooms and at every size
+function openSheet(){ closeMenu(); { const R=$('result'); if(R&&!rolling) R.classList.remove('on'); { const q=$('quickres'); if(q) q.classList.remove('on'); } }   /* round 13: a settled result card does not sit over the sheet's slot pips */ { const bs=$('backtosheet'); if(bs) bs.hidden=true; }   /* the chip leads back to the sheet: no need while the sheet is open */ renderSheet(); $('bagsheet').hidden=false; scheduleThumb(); }   // PD-142.38.43: the Bag view is one overlay in both rooms and at every size
 function closeSheet(){ closeMenu(); $('bagsheet').hidden=true; }
 /* PD-142.14.27: the header's character chip is a picker: choose who is rolling without opening the sheet */
 function closeCharMenu(){ const o=$('bagcharmenu'); if(o) o.remove(); }
@@ -3163,6 +3164,6 @@ window.__pd={logText,bagFileJSON,charOps:chars.ops,chars,sheetRoll,matDie,matRol
     if(room==='play'||pane||demo==='dm'){ if(roomNow()!=='play') $('roll').click(); }
     const p=pane||(demo==='dm'?'log':null); if(p){ const t=document.querySelector(`#paneltabs [data-pane="${p}"]`); if(t) t.click(); if(p==='log'&&typeof renderLog==='function') renderLog(); }
     const want=ch||(demo==='wizard'?'Demo Wizard':null);
-    if(want){ const L=o.list(), c=L.find(x=>x.id===want)||L.find(x=>x.name.toLowerCase()===want.toLowerCase())||L[+want-1]; if(c){ sheetTab='characters'; openSheet(); chars.go(vw==='edit'?'edit':'sheet',c.id); if(vw&&vw!=='edit'&&vw!=='rest') clickSub(vw); if(vw==='rest'){ const b=document.getElementById('chlong'); if(b) b.click(); } } }
+    if(want){ const L=o.list(), c=L.find(x=>x.id===want)||L.find(x=>x.name.toLowerCase()===want.toLowerCase())||L[+want-1]; if(c){ sheetTab='characters'; openSheet(); chars.go(vw==='edit'?'edit':'sheet',c.id); const apply=()=>{ if(vw&&vw!=='edit'&&vw!=='rest') clickSub(vw); if(vw==='rest'){ const b=document.getElementById('chlong'),bx=document.getElementById('chrestbox'); if(b&&(!bx||bx.hidden)) b.click(); } }; apply(); if(room==='play'||pane) setTimeout(()=>{ try{ if(vw==='rest'&&!document.getElementById('chrestbox')){ chars.go('sheet',c.id); } apply(); }catch(e){} },700); } }
   }catch(e){ console.warn('deep link',e); } },500); }
 window.__dice=window.__pd;   // old name

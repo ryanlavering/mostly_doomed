@@ -33,7 +33,7 @@ Tap **+ init** on any roll with a number total to add it to the **initiative lis
 
 Open a row with ▾ to track what a fight needs:
 
-- **HP and AC:** type an amount and press **Damage**, **Heal** or **Set**; **Undo** takes back the last change. A monster at 0 HP is marked **Defeated** (the row shows a red **DOWN** pill and a strikethrough; Heal or Undo brings it back) (greyed, and **Next** skips it); healing brings it back. A row with no HP has **Add HP**.
+- **HP and AC:** type an amount and press **Damage**, **Heal** or **Set**; **Undo** takes back the last change. A monster at 0 HP is marked **Defeated** (the row shows a red **DOWN** pill and a strikethrough, and **Next** skips it); Heal or Undo brings it back. A row with no HP has **Add HP**.
 - **Conditions:** tap the condition chips (Frightened, Poisoned, Prone…). The first three show on the row; hover or long-press a chip for the one-line rule. Conditions are reminders, not automation: when a *character* with Poisoned, Frightened, Prone and similar conditions rolls an attack, check or save, the log line adds an advisory note (for example "Poisoned: disadvantage on attack rolls") and the dice are not changed.
 - **Damage lines:** a roll labelled *Damage* has an **Apply** button (it reads *Applied ✓* afterwards) that lists the combatants with HP; pick one to take the damage off. **Undo** works as for typed damage.
 - **Target:** a line with a d20 (a sheet attack, a roll labelled attack, or any d20 roll from the dock) has **Target** when any combatant has an AC. Pick who it was against and the line shows **HIT** or **MISS** from that AC (a natural 20 always hits, a natural 1 always misses). **Clear target** removes it.

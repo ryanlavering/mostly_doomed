@@ -491,7 +491,7 @@ body:has(#bagsheet:not([hidden])) #toast{position:fixed;top:auto;bottom:calc(14p
 
 /* round 12 phone and clarity fixes */
 @media (max-width:520px){
-  .ch-conds .ch-chip,#logpanel .lidc button{min-height:36px;padding:6px 12px}
+  .ch-conds .ch-chip,.ch-chips .ch-chip,#logpanel .lidc button{min-height:36px;padding:6px 12px}
   #logpanel .lidr .linkbtn,#logpanel .row .linkbtn{min-height:36px;min-width:36px}
 }
 .ch-types>*{min-width:0}.ch-iform{overflow-x:hidden}
@@ -509,3 +509,7 @@ body:has(#bagsheet:not([hidden])) #toast{position:fixed;top:auto;bottom:calc(14p
 .ch-restrow{margin:2px 0}.ch-restbox{border:1px solid var(--line);border-radius:10px;padding:10px;display:grid;gap:8px}.ch-restbox[hidden]{display:none}
 .licover .lidl{font-size:12px;color:var(--dim);align-self:center}
 .ch-row .ch-logbtn{font-size:12px;width:auto;padding:0 10px;border-radius:14px}
+
+/* round 13 fixes */
+.ch-field.rc{flex-wrap:wrap}.ch-field.rc select,.ch-field.rc input{min-width:0}
+body:has(#bagsheet:not([hidden])) #undotoast{bottom:14px}
