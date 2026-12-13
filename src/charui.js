@@ -194,7 +194,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     const top = el('div', 'ch-top'), sysKeys = Object.keys(SHEETS), sysSel = el('select'); sysSel.id = 'chsystem'; sysSel.setAttribute('aria-label', 'Rules system'); for (const k of sysKeys) sysSel.append(new Option(SHEETS[k].name, k));
     top.append(btn('+ Add character', 'pri', () => { const id = ops.create('New character', sysSel.value || '5e'); go('create', id); })); if (sysKeys.length > 1) top.append(sysSel);
     const cards = cs.map(c => {
-      const card = el('div', 'ch-card'); card.dataset.id = c.id; card.tabIndex = 0; card.setAttribute('role', 'button');
+      const card = el('div', 'ch-card'); card.dataset.id = c.id; card.dataset.key = 'char:' + c.id; card.tabIndex = 0; card.setAttribute('role', 'button');
       let d = designThumb(c.design || null); if (d) d.classList.add('ch-dthumb'); else { d = el('div', 'ch-die', initials(c)); d.style.background = `radial-gradient(circle at 35% 30%, hsl(${hue(c.id)} 70% 75%), hsl(${hue(c.id)} 55% 40%) 70%)`; }
       const body = el('div', 'ch-body'), nm = el('div', 'ch-nm', c.name);
       nm.append(el('small', '', [c.species, c.class, `lvl ${levelOf(c)}`].filter(Boolean).join(' · ')));

@@ -35,24 +35,33 @@ export async function runReplay(page, blob, { baseURL = '', vp = null, lenient =
   if (shotsDir) fs.mkdirSync(shotsDir, { recursive: true });
   let prevSig = await uiSig(page), prevRoom = await page.evaluate(() => window.__pd.captureUi().room);
   for (let i = 0; i < steps.length; i++) {
-    const s = steps[i], next = steps[i + 1], isRoll = s.k === 'tap' && next && next.k === 'roll';
+    const s = steps[i], next = steps[i + 1], isRoll = (s.k === 'tap' || s.k === 'key') && next && next.k === 'roll';
     if (s.k === 'roll') continue;   // the preceding tap made it happen
     try {
       if ((await matShare(page)) >= 0.5) rep.onMat++; else rep.offMat++;
       if (isRoll && Array.isArray(next.faces)) await page.evaluate(f => window.__pd.rigFaces([f]), next.faces);
       if (s.k === 'resize') { await page.setViewportSize({ width: s.v[0], height: s.v[1] }); continue; }
-      if (s.k === 'key') { await page.keyboard.press(String(s.v).replace(/^Ctrl\+/, 'Control+')); }
+      if (s.k === 'key' && !s.tgt) { await page.keyboard.press(String(s.v).replace(/^Ctrl\+/, 'Control+')); }
       else {
-        let p = null; const t0 = Date.now(); while (!(p = await probe(page, s.tgt)) && Date.now() - t0 < stepTimeout) await page.waitForTimeout(100);
-        if (!p) throw new Error(`no ${s.tgt}`);
+        let p = null, lastErr = null;
+        for (let attempt = 0; attempt < 4; attempt++) {   // the app re-renders lists now and then, which drops the mark between probe and click: probe again
+          const t0 = Date.now(); while (!(p = await probe(page, s.tgt)) && Date.now() - t0 < stepTimeout) await page.waitForTimeout(100);
+          if (!p) throw new Error(`no ${s.tgt}`);
+          const loc = page.locator('[data-pd-run="1"]').first();
+          try {
+            if (s.k === 'tap') { if (p.obscured) await loc.evaluate(e => e.click()); else await loc.click({ timeout: 1500, force: true }); }   // hit-testing is done above; force skips the stability wait that endless CSS animations never satisfy
+            else if (s.k === 'fill') await loc.fill(String(s.v ?? ''), { timeout: 1500 });
+            else if (s.k === 'select') await loc.selectOption(String(s.v ?? ''), { timeout: 1500 });
+            else if (s.k === 'key') await loc.press(String(s.v), { timeout: 1500 });
+            else if (s.k === 'scroll') { await loc.evaluate((e, y) => { e.scrollTop = y; }, s.v); }
+            lastErr = null; break;
+          } catch (e) { lastErr = e; }
+        }
+        if (lastErr) throw lastErr;
         if (s.weak) rep.weak.push(s.tgt);
         if (p.moved) { rep.scrolls++; rep.scrollPx += p.moved; }
         if (p.obscured) rep.obscured.push({ step: i, tgt: s.tgt, by: p.by });
-        const loc = page.locator('[data-pd-run="1"]').first();
-        if (s.k === 'tap') { if (p.obscured) await loc.evaluate(e => e.click()); else await loc.click({ timeout: 3000 }); }
-        else if (s.k === 'fill') await loc.fill(String(s.v ?? ''));
-        else if (s.k === 'select') await loc.selectOption(String(s.v ?? ''));
-        else if (s.k === 'scroll') { await loc.evaluate((e, y) => { e.scrollTop = y; }, s.v); rep.scrolls++; rep.scrollPx += Math.abs(s.v || 0); }
+        if (s.k === 'scroll') { rep.scrolls++; rep.scrollPx += Math.abs(s.v || 0); }
       }
       if (isRoll) { rep.rollActions++; await settle(page); } else if (s.k !== 'scroll') rep.nonRollTaps++;
       if (s.k === 'tap') rep.taps++;

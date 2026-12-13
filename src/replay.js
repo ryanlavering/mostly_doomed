@@ -62,8 +62,10 @@ export function createRecorder() {
   const push = s => { buf.push({ t: Math.round(performance.now() - t0), ...s }); if (buf.length > RING) buf.shift(); };
   const fromEl = (k, e, extra) => { const r = targetFor(e); if (r) push({ k, tgt: r.tgt, ...(r.weak ? { weak: true } : {}), ...extra }); };
   const onClick = e => { if (e.target && e.target.id === 'stage') return; fromEl('tap', e.target); };
-  const onChange = e => { const t = e.target; if (!t || !t.tagName) return; if (t.tagName === 'SELECT') fromEl('select', t, { v: t.value }); else if (t.type === 'checkbox' || t.type === 'radio') fromEl('tap', t); else fromEl('fill', t, { v: t.value }); };
-  const onKey = e => { const k = e.key.toLowerCase(); if ((SHORTCUTS.has(k) && !e.ctrlKey && !e.metaKey && !/^(input|textarea|select)$/i.test((e.target && e.target.tagName) || '')) || ((e.ctrlKey || e.metaKey) && (k === 'z' || k === 'y'))) push({ k: 'key', v: (e.ctrlKey || e.metaKey ? 'Ctrl+' : '') + e.key }); };
+  const onChange = e => { const t = e.target; if (!t || !t.tagName) return; if (t.tagName === 'SELECT') fromEl('select', t, { v: t.value }); else if (t.type === 'checkbox' || t.type === 'radio') fromEl('tap', t); else { const last = buf[buf.length - 2]; if (buf.length && last && last.k === 'fill' && last.enter && last.v === t.value && buf[buf.length - 1].k === 'key') return; fromEl('fill', t, { v: t.value }); } };
+  const onKey = e => { const k = e.key.toLowerCase();
+    if (k === 'enter' && e.target && /^(input)$/i.test(e.target.tagName) && e.target.type !== 'checkbox') {   // Enter commits a field (the quick roll box, tracker forms): the final value first, then the key
+      const r = targetFor(e.target); if (r) { push({ k: 'fill', tgt: r.tgt, ...(r.weak ? { weak: true } : {}), v: e.target.value, enter: true }); push({ k: 'key', tgt: r.tgt, v: 'Enter' }); } return; } if ((SHORTCUTS.has(k) && !e.ctrlKey && !e.metaKey && !/^(input|textarea|select)$/i.test((e.target && e.target.tagName) || '')) || ((e.ctrlKey || e.metaKey) && (k === 'z' || k === 'y'))) push({ k: 'key', v: (e.ctrlKey || e.metaKey ? 'Ctrl+' : '') + e.key }); };
   const onScroll = e => { const t = e.target; if (!t || t === document || !t.id) return; clearTimeout(timers.get(t)); timers.set(t, setTimeout(() => { const r = targetFor(t); if (r) push({ k: 'scroll', tgt: r.tgt, v: Math.round(t.scrollTop) }); }, 250)); };
   const onResize = () => push({ k: 'resize', v: [innerWidth, innerHeight] });
   const api = {
