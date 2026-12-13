@@ -1,0 +1,260 @@
+[
+ {
+  "id": "dm-3rounds",
+  "vp": "390x844",
+  "steps": 69,
+  "taps": 24,
+  "rollActions": 15,
+  "nonRollTaps": 39,
+  "roomSwitches": 0,
+  "panelSwitches": 0,
+  "scrolls": 0,
+  "scrollPx": 0,
+  "obscured": [],
+  "weak": [],
+  "onMat": 54,
+  "offMat": 0,
+  "failures": [],
+  "build": {
+   "app": "4.3.1",
+   "engine": "e7",
+   "sha": "dev"
+  },
+  "tapsPerRoll": 2.6,
+  "matShare": 1
+ },
+ {
+  "id": "dm-3rounds",
+  "vp": "1280x800",
+  "steps": 69,
+  "taps": 24,
+  "rollActions": 15,
+  "nonRollTaps": 39,
+  "roomSwitches": 0,
+  "panelSwitches": 0,
+  "scrolls": 0,
+  "scrollPx": 0,
+  "obscured": [],
+  "weak": [],
+  "onMat": 54,
+  "offMat": 0,
+  "failures": [],
+  "build": {
+   "app": "4.3.1",
+   "engine": "e7",
+   "sha": "dev"
+  },
+  "tapsPerRoll": 2.6,
+  "matShare": 1
+ },
+ {
+  "id": "dm-mattack",
+  "vp": "390x844",
+  "steps": 9,
+  "taps": 7,
+  "rollActions": 2,
+  "nonRollTaps": 5,
+  "roomSwitches": 0,
+  "panelSwitches": 0,
+  "scrolls": 1,
+  "scrollPx": 639,
+  "obscured": [
+   {
+    "step": 5,
+    "tgt": "button:1d6+2 slashing@row:init/1",
+    "by": "canvas"
+   }
+  ],
+  "weak": [],
+  "onMat": 7,
+  "offMat": 0,
+  "failures": [],
+  "build": {
+   "app": "4.3.1",
+   "engine": "e7",
+   "sha": "dev"
+  },
+  "tapsPerRoll": 2.5,
+  "matShare": 1
+ },
+ {
+  "id": "dm-mattack",
+  "vp": "1280x800",
+  "steps": 9,
+  "taps": 7,
+  "rollActions": 2,
+  "nonRollTaps": 5,
+  "roomSwitches": 0,
+  "panelSwitches": 0,
+  "scrolls": 1,
+  "scrollPx": 473,
+  "obscured": [
+   {
+    "step": 5,
+    "tgt": "button:1d6+2 slashing@row:init/1",
+    "by": "#replaybar"
+   }
+  ],
+  "weak": [],
+  "onMat": 7,
+  "offMat": 0,
+  "failures": [],
+  "build": {
+   "app": "4.3.1",
+   "engine": "e7",
+   "sha": "dev"
+  },
+  "tapsPerRoll": 2.5,
+  "matShare": 1
+ },
+ {
+  "id": "dm-setup",
+  "vp": "390x844",
+  "steps": 11,
+  "taps": 7,
+  "rollActions": 0,
+  "nonRollTaps": 11,
+  "roomSwitches": 0,
+  "panelSwitches": 0,
+  "scrolls": 2,
+  "scrollPx": 206,
+  "obscured": [],
+  "weak": [],
+  "onMat": 11,
+  "offMat": 0,
+  "failures": [],
+  "build": {
+   "app": "4.3.1",
+   "engine": "e7",
+   "sha": "dev"
+  },
+  "tapsPerRoll": null,
+  "matShare": 1
+ },
+ {
+  "id": "dm-setup",
+  "vp": "1280x800",
+  "steps": 11,
+  "taps": 7,
+  "rollActions": 0,
+  "nonRollTaps": 11,
+  "roomSwitches": 0,
+  "panelSwitches": 0,
+  "scrolls": 1,
+  "scrollPx": 96,
+  "obscured": [],
+  "weak": [],
+  "onMat": 11,
+  "offMat": 0,
+  "failures": [],
+  "build": {
+   "app": "4.3.1",
+   "engine": "e7",
+   "sha": "dev"
+  },
+  "tapsPerRoll": null,
+  "matShare": 1
+ },
+ {
+  "id": "p-attack",
+  "vp": "390x844",
+  "steps": 10,
+  "taps": 8,
+  "rollActions": 2,
+  "nonRollTaps": 6,
+  "roomSwitches": 0,
+  "panelSwitches": 6,
+  "scrolls": 1,
+  "scrollPx": 346,
+  "obscured": [
+   {
+    "step": 0,
+    "tgt": "#bagbtn",
+    "by": "#tiles"
+   }
+  ],
+  "weak": [],
+  "onMat": 4,
+  "offMat": 4,
+  "failures": [],
+  "build": {
+   "app": "4.3.1",
+   "engine": "e7",
+   "sha": "dev"
+  },
+  "tapsPerRoll": 3,
+  "matShare": 0.5
+ },
+ {
+  "id": "p-attack",
+  "vp": "1280x800",
+  "steps": 10,
+  "taps": 8,
+  "rollActions": 2,
+  "nonRollTaps": 6,
+  "roomSwitches": 0,
+  "panelSwitches": 6,
+  "scrolls": 1,
+  "scrollPx": 366,
+  "obscured": [],
+  "weak": [],
+  "onMat": 4,
+  "offMat": 4,
+  "failures": [],
+  "build": {
+   "app": "4.3.1",
+   "engine": "e7",
+   "sha": "dev"
+  },
+  "tapsPerRoll": 3,
+  "matShare": 0.5
+ },
+ {
+  "id": "p-skill",
+  "vp": "390x844",
+  "steps": 6,
+  "taps": 5,
+  "rollActions": 1,
+  "nonRollTaps": 4,
+  "roomSwitches": 0,
+  "panelSwitches": 4,
+  "scrolls": 1,
+  "scrollPx": 1764,
+  "obscured": [],
+  "weak": [],
+  "onMat": 2,
+  "offMat": 3,
+  "failures": [],
+  "build": {
+   "app": "4.3.1",
+   "engine": "e7",
+   "sha": "dev"
+  },
+  "tapsPerRoll": 4,
+  "matShare": 0.4
+ },
+ {
+  "id": "p-skill",
+  "vp": "1280x800",
+  "steps": 6,
+  "taps": 5,
+  "rollActions": 1,
+  "nonRollTaps": 4,
+  "roomSwitches": 0,
+  "panelSwitches": 4,
+  "scrolls": 1,
+  "scrollPx": 1732,
+  "obscured": [],
+  "weak": [],
+  "onMat": 2,
+  "offMat": 3,
+  "failures": [],
+  "build": {
+   "app": "4.3.1",
+   "engine": "e7",
+   "sha": "dev"
+  },
+  "tapsPerRoll": 4,
+  "matShare": 0.4
+ }
+]

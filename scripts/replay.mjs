@@ -16,7 +16,7 @@ if (scenDir) {
   const vps = (vpS || '390x844,1280x800').split(','), files = fs.readdirSync(scenDir).filter(f => f.endsWith('.json')).sort(), rows = [], out = opt('out', null);
   for (const f of files) { const blob = await decodeBlob(fs.readFileSync(`${scenDir}/${f}`, 'utf8')); for (const v of vps) {
     const ctx = await browser.newContext(), page = await ctx.newPage(); let rep;
-    try { rep = await runReplay(page, blob, { baseURL: base, vp: parseVp(v), lenient: flag('lenient'), shotsDir: out ? `${out}/shots/${blob.id}-${v}` : null }); } catch (e) { rep = { failures: [{ step: -1, tgt: 'load', msg: e.message }], steps: 0 }; }
+    try { rep = await runReplay(page, blob, { baseURL: base, vp: parseVp(v), lenient: flag('lenient'), shotsDir: flag('shots') && out ? `${out}/shots/${blob.id}-${v}` : null }); } catch (e) { rep = { failures: [{ step: -1, tgt: 'load', msg: e.message }], steps: 0 }; }
     await ctx.close(); rows.push({ id: blob.id || f, vp: v, ...rep, finalUi: undefined }); console.log(`${blob.id || f} @ ${v}: ${rep.failures.length ? 'FAILED ' + rep.failures[0].msg : `taps/roll ${rep.tapsPerRoll ?? '-'}, non-roll taps ${rep.nonRollTaps}, panel ${rep.panelSwitches}, scrolls ${rep.scrolls}, obscured ${rep.obscured.length}, mat ${rep.matShare}`}`); } }
   await browser.close();
   if (out) { fs.mkdirSync(out, { recursive: true }); fs.writeFileSync(`${out}/churn.json`, JSON.stringify(rows, null, 1));
