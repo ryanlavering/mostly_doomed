@@ -38,17 +38,17 @@ const GOLDEN = [
   ["d12~rhombic", "1d12~rhombic"],
   ["5d12{noto#1}", "5d12{noto#1}"],
   ["5d12{ Noto #1 }", "5d12{noto#1}"],
-  ["5d12{noto!ordered}", "5d12{noto!ordered}"],
-  ["4d6kh2{noto#1!same}", "4d6kh2{noto#1!same}"],
+  ["5d12{noto;same}", "5d12{noto;same}"],
+  ["4d6kh2{noto#1; same}", "4d6kh2{noto#1;same}"],
   ["3d6{noto&memes#2}@bone+2", "3d6{memes&noto#2}+2"],
   ["3d6{noto#4}+3d6{memes#4}", "3d6{noto#4}+3d6{memes#4}"],
   ["2x 5d12{noto#1}", "2x 5d12{noto#1}"],
-  ["d6{noto}", "1d6{noto#1}"],
+  ["d6{noto}", "1d6{noto}"],
   ["d6{xyz#1}", "ERR No glyph pack \"xyz\""],
   ["d6{", "ERR Can't read \"d6{\""],
   ["d6}", "ERR Can't read \"d6}\""],
   ["d6{noto#1}}", "ERR Can't read \"d6{noto#1}}\""],
-  ["d6{}", "ERR Can't read the face block \"{}\"; write {pack#1}, e.g. 5d12{noto#1}"],
+  ["d6{}", "ERR The face block is empty; write {noto#1} or {\"a\",\"b\"}"],
   ["d%{noto#1}", "ERR Custom faces don't work on d% (two dice); use d10"],
   ["d20{noto#1}", "1d20{noto#1}"],
   ["4d6+-3", "4d6-3"],
@@ -66,8 +66,8 @@ test('golden: every notation string parses exactly as before the tokenizer @quic
   expect(got).toEqual(GOLDEN);
 });
 
-test('quoted labels reach the parser intact but are not supported yet; a block keeps its case through parseNotation @quick', async ({ shared: app }) => {
+test('quoted labels reach the parser intact and print back; a block keeps its case through parseNotation @quick', async ({ shared: app }) => {
   await app.reset(1);
-  const r = await app.run(pd => ({ q: pd.parseNotation('d6{"Red","Blue sky"}').error, open: pd.parseNotation('d6{"Red}').error, mixed: (() => { const p = pd.parseNotation('5d12{ NOTO #1 }+2'); return p.error ? p.error : pd.fmtNotation(p.terms, p.mod); })() }));
-  expect(r.q).toMatch(/not supported yet/); expect(r.open).toMatch(/quote/); expect(r.mixed).toBe('5d12{noto#1}+2');
+  const r = await app.run(pd => ({ q: (() => { const p = pd.parseNotation('d6{"Red","Blue sky"}'); return p.error ? p.error : pd.fmtNotation(p.terms, p.mod, p.group); })(), open: pd.parseNotation('d6{"Red}').error, mixed: (() => { const p = pd.parseNotation('5d12{ NOTO #1 }+2'); return p.error ? p.error : pd.fmtNotation(p.terms, p.mod); })() }));
+  expect(r.q).toBe('1d6{"Red","Blue sky"}'); expect(r.open).toMatch(/quote/); expect(r.mixed).toBe('5d12{noto#1}+2');
 });
