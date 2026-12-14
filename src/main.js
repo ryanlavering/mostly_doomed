@@ -283,6 +283,9 @@ const keepLine=(t,vals,ks,names,noSum,orig=[])=>`${t.count}d${t.sides===100?'%':
 const isMulti=()=>state.shape==='set7'||state.shape==='custom';
 function gridLayout(n){ const cols=n===1?1:Math.ceil(Math.sqrt(n*1.5)), rows=Math.ceil(n/cols), sp=2.5;
   return {pos:i=>[(i%cols-(Math.min(cols,n)-1)/2)*sp, ((rows-1)/2-Math.floor(i/cols))*sp], halfW:((Math.min(cols,n)-1)*sp)/2+1.4, zoom:Math.max(5.4,1.45*((Math.min(cols,n)-1)*sp+2),2.6*((rows-1)*sp+2))}; }
+/* WORD SPIKE: ?words=Red|Green|Blue sky puts those words on every die with that many logical sides */
+const SPIKE_WORDS=(new URLSearchParams(location.search).get('words')||'').split('|').map(w=>w.trim()).filter(Boolean).map(w=>({id:'w:'+w,name:w,text:w}));
+const spikeWords=n=>SPIKE_WORDS.length&&SPIKE_WORDS.length===n?SPIKE_WORDS:null;
 function specsFor(shape){
   if(shape==='custom'){
     const p=parseNotation(state.notation), list=[];
@@ -290,7 +293,7 @@ function specsFor(shape){
     const dealt=dealTerms(p.terms);   // PD-167: glyph faces from the set's face blocks (a group's copies share them)
     for(let cp=0;cp<(p.group||1);cp++) p.terms.forEach((t,ti)=>{ for(let c=0;c<t.count;c++){
       if(t.sides===100){ list.push({id:'d10',labels:TENS,name:'d%',term:ti,copy:cp,part:'tens',design:t.design}, {id:'d10',labels:null,name:'d10',term:ti,copy:cp,part:'ones',design:t.design}); }
-      else { const vid=t.variant&&SHAPES[SIDES[t.sides]+'~'+t.variant]?SIDES[t.sides]+'~'+t.variant:SIDES[t.sides]; list.push({id:vid,labels:null,name:vid,term:ti,copy:cp,design:t.design,setGlyphs:dealt[ti]?dealt[ti][c]:null}); } } });
+      else { const vid=t.variant&&SHAPES[SIDES[t.sides]+'~'+t.variant]?SIDES[t.sides]+'~'+t.variant:SIDES[t.sides]; list.push({id:vid,labels:null,name:vid,term:ti,copy:cp,design:t.design,setGlyphs:dealt[ti]?dealt[ti][c]:spikeWords(t.sides)}); } } });
     const L=gridLayout(list.length); customZoom=L.zoom; customHalfW=L.halfW;
     return list.map((d,i)=>({id:d.id,verts:SHAPES[d.id].verts(),labels:d.labels||SHAPES[d.id].labels,x:L.pos(i)[0],y:L.pos(i)[1],name:d.name,term:d.term,copy:d.copy,part:d.part,design:d.design,glyphs:d.setGlyphs||(storyDeal&&storyDeal.glyphs[i]&&storyDeal.glyphs[i].length===SHAPES[d.id].labels.length?storyDeal.glyphs[i]:null)}));
   }

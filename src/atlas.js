@@ -78,6 +78,17 @@ export function makeAtlas(N, labels, fontKey, soft, pad2, opts={}){      // pad2
   labels.forEach((lab,i)=>{
     const cx=(i%cols+.5)*cell, cy=(Math.floor(i/cols)+.5)*cell;
     if(lab==null){ info.push({halfDiag:1}); return; }      // a void face (oddball dice) stays blank
+    if(lab&&typeof lab==='object'&&lab.text){            // WORD SPIKE (face grammar v2): a text label {id,text} is fitted to the face box (one line, or two split at a space) and drawn like a numeral
+      const side=px*1.5, R=px*1.0, ref=100; mg.font=`${weight} ${ref}px ${F.css}`; mg.textAlign='center';   // R: radius of the circle the whole text block must fit in (a triangle face's incircle is the tight case)
+      const cap=(()=>{ const m=mg.measureText('H'); return m.actualBoundingBoxAscent+m.actualBoundingBoxDescent; })(), wid=t=>{ const m=mg.measureText(t); return m.actualBoundingBoxLeft+m.actualBoundingBoxRight; };
+      const words=String(lab.text).split(' ').filter(Boolean), cands=[];
+      const splits=(from,k)=>{ if(k===1) return [[words.slice(from).join(' ')]]; const out=[]; for(let e=from+1;e<=words.length-(k-1);e++) for(const rest of splits(e,k-1)) out.push([words.slice(from,e).join(' '),...rest]); return out; };
+      for(let k=1;k<=Math.min(3,words.length);k++){ let best=null; for(const ls of splits(0,k)){ const w=Math.max(...ls.map(wid)); if(!best||w<best.w) best={w,ls}; } cands.push(best.ls); }
+      let pick=null; for(const ls of cands){ const w=Math.max(...ls.map(wid)), step=cap*1.45, h=cap+(ls.length-1)*step, f=Math.min(px*1.5/ref,R/Math.hypot(w*1.15/2,h/2)); if(!pick||f>pick.f*1.02) pick={ls,f,step,w,h}; }
+      const fpx=ref*pick.f, step=pick.step*pick.f, items=pick.ls.map((t,j)=>({txt:t,x:0,y:(j-(pick.ls.length-1)/2)*step,rot:0,css:F.css,weight,px:fpx,stroke:0,underline:false}));
+      const inf={halfDiag:Math.hypot(pick.w*pick.f*1.15/2,pick.h*pick.f/2),keep:[]}; info.push(inf); inf.items=items;
+      for(const [pass,[g,fill,blur]] of [[bg,'#000',soft],[mg,'#fff',0.6]].entries()){ g.filter=blur?`blur(${blur}px)`:'none'; const keep=drawFaceInk(g,cx,cy,items,fill,cell); if(pass===0) inf.keep=keep; g.filter='none'; }
+      return; }
     if(lab&&typeof lab==='object'&&lab.path){            // story dice (PD-160): a glyph label {id,path} is a 100x100 SVG path painted like a numeral (same bump and mask passes)
       /* the stroke after the fill adds a little weight: thin outline glyphs have to read at phone size */ const [vx,vy,gw,gh]=(lab.vb||'0 0 100 100').split(/[ ,]+/).map(Number), side=px*1.5, kk=side/Math.max(gw,gh), p2=lab._p2||(lab._p2=new Path2D(lab.path)); info.push({halfDiag:Math.hypot(side,side)/2});
       for(const [g,fill,blur] of [[bg,'#000',soft],[mg,'#fff',0.6]]){ g.save(); if(LITE_CLIP){ g.beginPath(); g.rect(cx-cell/2-8,cy-cell/2-8,cell+16,cell+16); g.clip(); } /* ?lite only (test-only profile): clipped to its cell, the blur's temporary layer is cell-sized instead of atlas-sized (seconds per build in software rendering). Not for production: it changes a few blur-edge values by 1 level, so the real render path is untouched */ g.fillStyle=fill; g.filter=blur?`blur(${blur}px)`:'none'; g.translate(cx-side/2+(side-gw*kk)/2,cy-side/2+(side-gh*kk)/2); g.scale(kk,kk); g.translate(-vx,-vy); g.fill(p2,'nonzero'); g.lineJoin='round'; g.lineWidth=Math.max(gw,gh)*.035; g.strokeStyle=fill; g.stroke(p2); g.restore(); g.filter='none'; }
