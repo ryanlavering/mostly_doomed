@@ -133,18 +133,18 @@ function planWords(labels,W,cell,css,weight,px0){
     return sl; };
   const bestPos=(pr,c,fs)=>{ let best={sl:-1e9,x:0,y:0}; const st=cell/16;
     for(let x=-half;x<=half;x+=st) for(let y=-half;y<=half;y+=st){ const sl=slackAt(pr,c,fs,x,y); if(sl>best.sl) best={sl,x,y}; }
-    for(let d=st/2;d>=1;d/=2){ for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[1,-1],[-1,1]]){ const sl=slackAt(pr,c,fs,best.x+dx*d,best.y+dy*d); if(sl>best.sl) best={sl,x:best.x+dx*d,y:best.y+dy*d}; } }
+    for(let d=st/2;d>=.5;d/=2){ for(let it=0;it<40;it++){ let moved=false; for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[1,-1],[-1,1]]){ const sl=slackAt(pr,c,fs,best.x+dx*d,best.y+dy*d); if(sl>best.sl+1e-9){ best={sl,x:best.x+dx*d,y:best.y+dy*d}; moved=true; } } if(!moved) break; } }   // converge at each step size: the slack is concave, so this climbs to its peak (a single pass undershot the true maximum size)
     return best; };
   /* Size and wrap are settled; now sit as close to the face centre (0,0) as the outline allows. The feasible centres form a convex set (every constraint is linear in the block centre), so: take the feasible grid point nearest the centre, then slide it toward the centre in shrinking steps while it stays feasible. */
   const nearest=(pr,c,fs)=>{ const st=cell/32, N=Math.floor(half/st); let best=null;
     for(let i=-N;i<=N;i++) for(let j=-N;j<=N;j++){ const x=i*st, y=j*st; if(slackAt(pr,c,fs,x,y)>=0){ const d=Math.hypot(x,y); if(!best||d<best.d) best={d,x,y}; } }
-    if(!best) return null;
+    if(!best){ const b=bestPos(pr,c,fs); if(b.sl<-1e-6) return null; best={d:Math.hypot(b.x,b.y),x:b.x,y:b.y}; }   // at the exact largest size the feasible set is a sliver the grid can miss: take the max-clearance point instead
     for(let d=st/2;d>=.5;d/=2){ for(let it=0;it<8;it++){ let moved=false; for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[1,-1],[-1,1]]){ const x=best.x+dx*d, y=best.y+dy*d, dd=Math.hypot(x,y); if(dd<best.d-1e-6&&slackAt(pr,c,fs,x,y)>=0){ best={d:dd,x,y}; moved=true; } } if(!moved) break; } }
     return best; };
   const maxFs=(pr,c)=>{ let lo=.05, hi=fmaxS; if(bestPos(pr,c,hi).sl>=0) return hi; for(let it=0;it<9;it++){ const mid=(lo+hi)/2; if(bestPos(pr,c,mid).sl>=0) lo=mid; else hi=mid; } return lo; };
-  const each=prep.map(pr=>pr?Math.max(...pr.cands.map(c=>maxFs(pr,c))):0); let fs=Math.min(fmaxS,...each.filter(Boolean)); const fsOf=i=>W.each?each[i]:fs;
+  const each=prep.map(pr=>pr?Math.max(...pr.cands.map(c=>maxFs(pr,c))):0); let fs=Math.min(fmaxS,...each.filter(Boolean)); const fsOf=i=>W.each?each[i]*(W.eachK||.92):fs;   /* per-answer size: each word at 92% of the largest size that fits its face, which leaves room to sit it at the centre */
   const plan=[]; plan.Hw=Hw;
-  prep.forEach((pr,i)=>{ if(!pr) return; const fs=fsOf(i); let pick=null; for(const c of pr.cands){ const n=nearest(pr,c,fs); if(!n) continue; const sc=-(n.d+6*(c.ls.length-1)); if(!pick||sc>pick.sc) pick={sc,b:n,c}; } if(!pick){ const c=pr.cands[0], b=bestPos(pr,c,fs); pick={b,c}; }
+  prep.forEach((pr,i)=>{ if(!pr) return; const fs=fsOf(i); let pick=null; for(const c of pr.cands){ const n=nearest(pr,c,fs); if(!n) continue; const sc=-(n.d+6*(c.ls.length-1)); if(!pick||sc>pick.sc) pick={sc,b:n,c}; } if(!pick){ let bb=null; for(const c of pr.cands){ const b=bestPos(pr,c,fs); if(!bb||b.sl>bb.b.sl) bb={b,c}; } pick=bb; }
     const K=pick.c.ls.length, step=cap*1.35*fs;
     plan[i]={items:pick.c.ls.map((t,j)=>({txt:t,x:pick.b.x,y:-(pick.b.y+((K-1)/2-j)*step),rot:0,css,weight,px:ref*fs,stroke:0,underline:false})),fs}; });
   return plan;
