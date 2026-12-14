@@ -59,6 +59,7 @@ Observation: roughly nine sigils or suffix styles (`x ~ @ { } # ! : $`), each ad
 ## 6. Tensions to resolve
 
 - `{...}` is the face block today; per-instance overrides want a bracket too. One bracket with typed contents, or two kinds?
+  - Face block syntax decided 2026-12-13 (owner): `;` clauses, `,` list items, bare name = set, quoted = label, `#seed`, `[n]` index, `*count`, `=value`, `;same`; `!` flags dropped. See the Revision section of `custom-set-grammar.md`. The question of one bracket for overrides stays open.
 - `@` (whole design) next to `key=value` overrides: is `@name` just sugar for a bundle of overrides on a base?
 - `:` means triggers; choices use `:choices(set)`. Same clause family, or a separate word?
 - `~` variants versus shape parameters (`shape=`, `round=`): one mechanism?
