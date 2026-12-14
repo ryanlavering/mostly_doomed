@@ -125,5 +125,5 @@ Quick rolls and item use commit at once and use the same single-snapshot Undo.
 - One snapshot (`bagSnap`: characters + roll log + tracker) per commit; `offerCommit` / `undoCommit` in `src/main.js`; latest commit only, no expiry (the bar stays until dismissed or replaced). Strip item use shares it.
 - Cast commits on tap (log line "Cast <spell> (L<n>)", `cast:true`); `#castbar` offers Failed (slot stays, log line marked failed, dice picked up) and Undo cast (snapshot restore). Save spells put nothing on the mat.
 - Fourth chip: Attacks, Spells (Abilities for non-casters), Items, Checks. The per-chip ⚡ was replaced by the Adv/Dis/Quick toggles in each list.
-- Not yet: the sheet's own item-use rows and rests in `charui.js` still use closure undos; Failed toggle from the log row; death-save model.
+- Not yet: the sheet's own item-use rows and rests in `charui.js` keep their own `#chundo` undo (logged on the character); Failed toggle from the log row; death-save model.
 - Specs: `tests/sheet-commit.spec.mjs`.
