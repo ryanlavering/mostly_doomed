@@ -37,6 +37,8 @@ Prompted by the d3~d6 words die (`d3~d6{"Red","Green","Blue sky"}`), where `{mem
 
 **Built (PD-294, 2026-12-14).** Tokenizer, parser/printer (`src/faces.js`), label lists on any die including mapped ones, word as the result, face values in totals. Choices made while building: the label cap is 32 characters and a list holds 20 entries (16 was too short for real 8-ball answers); unlisted faces of a partial list are drawn as one-word number labels (`{num:true}`); a single word die shows the word as its result, but a list with `=value` shows the total; the printed form puts the variant before the block (`1d3~d6{...}`, owner 2026-12-14; both orders parse). Not built yet: edge-layout shapes, d4/d10 word layouts, set-editor UI for lists.
 
+**Variant spelling (owner 2026-12-14).** A `~variant` may be the shortest unique prefix (`d6~tr` = `d6~trapezohedron`; an ambiguous prefix is an error listing the candidates), and `#` may stand for `~` (`d6#tr`, easier to type on a phone). Both normalise to the full name with `~` when printed. `#` inside a face block is still the seed.
+
 **Build plan.** Tokenizer (strings, `*`, `[ ]`, `;`, `key=value`, curly quotes) then label lists and glyph picks in `src/faces.js`, d3 and mapped dice allowed (lift `FACE_SIDES`), then text-cell rendering in the atlas (fit and shrink), then results and log. Slice 1 migration rides with the tokenizer. Estimate 4 to 5 days; the word-rendering spike on the d3~d6 cube comes first.
 
 ## Problem

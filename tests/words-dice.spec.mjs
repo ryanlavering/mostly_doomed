@@ -58,3 +58,10 @@ test('the variant prints before the face block, and both orders read @quick', as
   const r = await app.run(pd => { const f = s => { const p = pd.parseNotation(s, true); return p.error ? 'ERR ' + p.error : pd.fmtNotation(p.terms, p.mod, p.group); }; return [f('d3~d6{"Red","Green","Blue sky"}'), f('d3{"Red","Green","Blue sky"}~d6'), f('d6~trapezohedron{noto#1}')]; });
   expect(r).toEqual(['1d3~d6{"Red","Green","Blue sky"}', '1d3~d6{"Red","Green","Blue sky"}', '1d6~trapezohedron{noto#1}']);
 });
+
+test('a variant can be a unique prefix, and # works like ~ and prints as ~ @quick', async ({ shared: app }) => {
+  await app.reset(1);
+  const r = await app.run(pd => { const f = s => { const p = pd.parseNotation(s, true); return p.error ? 'ERR ' + p.error : pd.fmtNotation(p.terms, p.mod, p.group); }; return [f('d6~tr'), f('d6#tr'), f('d6#tr{noto#1}'), f('d3#d6{"a","b"}'), f('d6~trapezohedron'), f('d7#lon'), f('d6~zzz'), f('d12~r')]; });
+  expect(r.slice(0, 6)).toEqual(['1d6~trapezohedron', '1d6~trapezohedron', '1d6~trapezohedron{noto#1}', '1d3~d6{"a","b"}', '1d6~trapezohedron', '1d7~long']);
+  expect(r[6]).toMatch(/^ERR/); console.log(r[7]);
+});
