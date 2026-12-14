@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sheet pane mock-ups</title>
+<meta name="claude:search" content="Static mock-ups of a character sheet that lives in the side panel of a 3D dice-rolling app: phone bottom panel as strip, panel or hidden, throw flow, desktop side panel, and a DM look-ups in the same tab with hotkeys.">
+<style>
+:root{--bg:#0e1015;--panel:#161922;--line:#262a36;--ink:#e8e9ee;--dim:#8b90a0;--accent:#e2b85c;--atk:#e0715c;--skl:#6fb3e0;--sav:#8fd19a;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,sans-serif}
+main{max-width:1320px;margin:0 auto;padding:28px 16px 60px}
+h1{font:600 28px Georgia,serif;margin:0 0 6px} h2{font:600 20px Georgia,serif;margin:38px 0 4px}
+.lede{color:var(--dim);max-width:72ch;margin:0 0 14px}
+.row{display:flex;flex-wrap:wrap;gap:26px;align-items:flex-start}
+figure{margin:0;width:290px} figure.wide{width:760px}
+figcaption{margin-top:10px;color:var(--dim);font-size:13px} figcaption b{display:block;color:var(--ink);font-size:14px;margin-bottom:2px}
+.phone{width:290px;height:560px;border:1px solid var(--line);border-radius:26px;background:#0a0c11;overflow:hidden;display:flex;flex-direction:column;position:relative}
+.desk{width:760px;height:420px;border:1px solid var(--line);border-radius:12px;background:#0a0c11;overflow:hidden;display:flex}
+.mat{flex:1;position:relative;background:radial-gradient(ellipse at 50% 55%,#1c3a2c,#0d1a14 70%);min-height:0}
+.die{position:absolute;width:46px;height:46px;border-radius:12px;background:#e8e9ee;color:#10121a;font:700 18px Georgia,serif;display:grid;place-items:center;transform:rotate(12deg);box-shadow:0 4px 10px #0008}
+.rollbtn{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);background:var(--accent);color:#14171f;border-radius:99px;padding:9px 24px;font-weight:700;font-size:14px}
+.dmgchip{position:absolute;left:50%;bottom:54px;transform:translateX(-50%);border:2px solid var(--accent);background:var(--panel);border-radius:99px;padding:8px 16px;font-weight:600;font-size:13px;white-space:nowrap}
+.res{position:absolute;left:0;right:0;top:12px;text-align:center;font:700 40px Georgia,serif;color:var(--accent);text-shadow:0 2px 14px #000} .res small{display:block;font:500 12px system-ui;color:var(--ink);opacity:.8}
+.panel{background:var(--panel);border-top:1px solid var(--line);display:flex;flex-direction:column;overflow:hidden;position:relative}
+.handle{height:14px;display:grid;place-items:center;flex:none}.handle::after{content:'';width:44px;height:4px;border-radius:4px;background:#3a4052}
+.tabs{display:flex;gap:6px;padding:4px 12px 6px;flex:none} .tabs span{font-size:12px;padding:3px 10px;border-radius:99px;color:var(--dim);border:1px solid transparent} .tabs span.on{color:var(--ink);border-color:var(--line);background:#1d2130}
+.who{display:flex;align-items:center;gap:8px;padding:2px 12px 6px;flex:none} .who b{font:600 16px Georgia,serif;flex:1} .who i{font-style:normal;color:var(--dim)}
+.pill{border:1px solid var(--line);border-radius:99px;padding:2px 9px;font-size:12px;background:#1a1e2a;white-space:nowrap} .pill.hp{border-color:#5a8f68;color:#9be0ad}
+.strip{display:flex;gap:6px;padding:0 12px 8px;flex:none;overflow:hidden}
+.q{border:1px solid var(--line);border-radius:10px;padding:5px 9px;font-size:12px;background:#1a1e2a;white-space:nowrap;display:flex;gap:6px;align-items:center}.q em{font-style:normal;color:var(--accent)}
+.body{padding:2px 12px 10px;overflow:hidden;flex:1;min-height:0;display:flex;flex-direction:column;gap:5px}
+.r{display:flex;align-items:center;gap:7px;border:1px solid var(--line);border-radius:10px;padding:7px 9px;background:#1a1e2a;font-size:13px}.r .g{flex:1}
+.tag{font-size:9px;font-weight:700;letter-spacing:.06em;padding:2px 5px;border-radius:5px;color:#10121a;flex:none}.tag.a{background:var(--atk)}.tag.s{background:var(--skl)}.tag.v{background:var(--sav)}
+.z{color:var(--accent)} .lbl{font-size:11px;color:var(--dim);letter-spacing:.08em;text-transform:uppercase;margin-top:3px}
+.hint{font-size:11px;color:var(--dim)} .dm .r small{color:var(--dim)}
+.side{width:300px;border-left:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;flex:none;overflow:hidden}
+kbd{border:1px solid #3a4052;border-bottom-width:2px;border-radius:5px;padding:0 6px;font:600 11px system-ui;background:#1a1e2a}
+.keys{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:12px;color:var(--dim);padding:8px 12px;border-top:1px solid var(--line)}
+.sw{position:absolute;right:10px;top:6px;border:1px solid var(--line);background:#1d2130;border-radius:10px;padding:4px;font-size:12px;z-index:3;width:140px}.sw div{padding:5px 8px;border-radius:7px}.sw .on{color:var(--accent)}
+.q{height:30px}.up{margin-left:auto;border:1px solid var(--line);border-radius:8px;width:30px;height:30px;display:grid;place-items:center;color:var(--accent);background:#1d2130;flex:none}
+.pill.cond{border-color:#a07a3a;color:#e9c37a}.sub{display:flex;gap:10px;padding:0 12px 6px;font-size:12px;color:var(--dim);flex:none}.sub .on{color:var(--ink);border-bottom:2px solid var(--accent)}
+.lnk{color:var(--accent);font-size:12px}.badge{font-size:10px;letter-spacing:.06em;text-transform:uppercase;border:1px solid #6ea8ff;color:#9cc4ff;border-radius:5px;padding:1px 5px}
+.openbtn{position:absolute;left:50%;bottom:0;transform:translateX(-50%);width:56px;height:16px;border:1px solid var(--line);border-bottom:0;border-radius:10px 10px 0 0;background:var(--panel);display:grid;place-items:center;font-size:10px;color:var(--dim)}
+.dock{position:absolute;left:40px;right:40px;bottom:8px;height:26px;border:1px solid var(--line);border-radius:99px;background:#14171fd0;display:flex;align-items:center;justify-content:flex-end;padding:0 3px;font-size:11px;color:var(--dim)}.dock b{background:var(--accent);color:#14171f;border-radius:99px;padding:3px 12px;margin-left:auto}
+.og{font-size:10px;color:var(--dim);letter-spacing:.08em;text-transform:uppercase;padding:6px 8px 2px}
+</style>
+</head>
+<body>
+<main>
+<h1>The sheet lives beside the mat</h1>
+<p class="lede">Rev 2. Phone frames are 390×844 scaled down: mat on top with the dock (gold Roll) at its bottom edge, the panel below. Static; nothing is wired up. Companion doc: <b>docs/design/sheet-pane.md</b>. The pane is for playing and reading; anything you type (Notes, Edit, item form, + Event) opens the full-screen bag.</p>
+
+<h2>Phone: Strip, Panel, Hidden</h2>
+<p class="lede">The handle (v) always means down: Panel → Strip → Hidden. The ^ on the strip means up and returns to the Panel where you left it. Tapping a row drops to the Strip so you throw on a big mat; nothing rises by itself.</p>
+<div class="row">
+<figure><div class="phone"><div class="mat"><div class="die" style="left:90px;top:150px">20</div><div class="die" style="left:150px;top:240px;transform:rotate(-20deg)">8</div><div class="dock">2d6+3 <b>Roll</b></div></div>
+ <div class="panel" style="height:86px"><div class="handle"></div>
+  <div class="who"><b>Thorn ▾</b><span class="pill hp">HP 34/34</span><span class="pill">AC 16</span><span class="pill cond">1 cond</span><span class="up">^</span></div>
+  <div class="strip"><span class="q">Longsword <em>+5</em></span><span class="q">Dmg <em>1d8+3</em></span><span class="q">⚡ Init <em>+1</em></span></div></div></div>
+ <figcaption><b>1 · Strip (Sheet tab)</b>About 104 px plus safe area; the mat gets about 88% of the screen. Name (chooser), HP, AC, a condition count, ^. Three 44 px chips: most-used rows, in sheet order so they never jump. No tab row, no last roll (it is on the mat).</figcaption></figure>
+
+<figure><div class="phone"><div class="mat"><div class="die" style="left:110px;top:80px">20</div><div class="dock">2d6+3 <b>Roll</b></div></div>
+ <div class="panel" style="height:258px"><div class="handle"></div>
+  <div class="tabs"><span>Table</span><span>Games</span><span class="on">Sheet</span><span>Log</span></div>
+  <div class="who"><b>Thorn ▾</b><span class="pill hp">HP 34/34</span><span class="pill">AC 16</span><span class="lnk">Edit ↗</span></div>
+  <div class="sub"><span class="on">Sheet</span><span>Items 3</span><span>Log</span><span class="lnk">Notes ↗</span></div>
+  <div class="body"><div class="r"><span class="tag a">ATK</span><span class="g">Longsword attack</span><b class="z">+5</b><span class="z">⚡</span></div>
+   <div class="r"><span class="tag a">DMG</span><span class="g">Longsword damage</span><b class="z">1d8+3</b><span class="z">⚡</span></div>
+   <div class="lbl">Jump to: Checks · Saves · Skills</div><div class="hint">Slots · Rest · Situation below (scrolls)</div></div></div></div>
+ <figcaption><b>2 · Panel (today's 46%)</b>The whole play sheet, scrolling. Items is for use and quantities (a potion mid-fight); ↗ links open the bag for writing. Table, Games and Log always use this height.</figcaption></figure>
+
+<figure><div class="phone"><div class="mat"><div class="res">19<small>Longsword attack · Thorn</small></div><div class="die" style="left:100px;top:190px">19</div><div class="dmgchip" style="bottom:46px">Roll damage</div><div class="dock">1d20+5 <b>Roll</b></div></div>
+ <div class="panel" style="height:86px"><div class="handle"></div>
+  <div class="who"><b>Thorn ▾</b><span class="pill hp">HP 34/34</span><span class="pill">AC 16</span><span class="pill cond">1 cond</span><span class="up">^</span></div>
+  <div class="strip"><span class="q">Longsword <em>+5</em></span><span class="q">Dmg <em>1d8+3</em></span><span class="q">⚡ Init <em>+1</em></span></div></div></div>
+ <figcaption><b>3 · After a throw</b>Row tap in the Panel placed the dice and dropped to the Strip; Roll threw them. Result and Roll damage are on the mat. Next: Roll damage, a chip, or ^ back to the Panel (one tap). No "Back to sheet", no bag.</figcaption></figure>
+
+<figure><div class="phone"><div class="mat"><div class="die" style="left:100px;top:230px">19</div><div class="dock" style="bottom:22px">1d20+5 <b>Roll</b></div><div class="openbtn">^</div></div></div>
+ <figcaption><b>4 · Hidden (today's Full view)</b>Handle down from the Strip, or H. The bottom ^ tab brings back the Strip. Nothing new to learn: this state exists today.</figcaption></figure>
+</div>
+
+<h2>Choosing: play as, or look up</h2>
+<div class="row">
+<figure><div class="phone" style="height:360px"><div class="mat" style="flex:0 0 70px"></div>
+ <div class="panel" style="flex:1"><div class="handle"></div><div class="tabs"><span>Table</span><span>Games</span><span class="on">Sheet</span><span>Log</span></div>
+  <div class="who" style="position:relative"><b>Thorn ▾</b><span class="pill hp">HP 34/34</span></div>
+  <div class="sw" style="top:62px;left:12px;right:auto;width:170px"><div class="og">Play as</div><div class="on">Thorn</div><div>Mira</div><div>Pip</div><div class="og">Look up (tracker)</div><div>Goblin 1</div><div>Hobgoblin</div><div class="hint">Open the bag…</div></div></div></div>
+ <figcaption><b>Chooser</b>A native select (the phone's own picker). <i>Play as</i> = Use: the dock rolls for them. <i>Look up</i> only views; it never changes who the dock rolls for.</figcaption></figure>
+</div>
+
+<h2>Desktop: a Sheet tab in the side panel</h2>
+<div class="row"><figure class="wide"><div class="desk">
+ <div class="mat"><div class="res">19<small>Longsword attack · Thorn</small></div><div class="die" style="left:280px;top:190px">19</div><div class="dmgchip">Roll damage</div><div class="rollbtn" style="opacity:.35">Roll</div></div>
+ <div class="side"><div class="tabs" style="padding-top:8px"><span>Table</span><span>Games</span><span class="on">Sheet</span><span>Log</span></div>
+  <div class="who"><b>Thorn ▾</b><span class="pill hp">HP 34/34</span><span class="pill">AC 16</span><span class="lnk">Edit ↗</span></div>
+  <div class="sub"><span class="on">Sheet</span><span>Items 3</span><span>Log</span><span class="lnk">Notes ↗</span></div>
+  <div class="body"><div class="r"><span class="tag a">ATK</span><span class="g">Longsword attack</span><b class="z">+5</b><span class="z">⚡</span></div>
+   <div class="r"><span class="tag a">DMG</span><span class="g">Longsword damage</span><b class="z">1d8+3</b><span class="z">⚡</span></div>
+   <div class="lbl">Jump to: Checks · Saves · Skills</div>
+   <div class="r"><span class="tag s">SKL</span><span class="g">Perception</span><b class="z">+2</b><span class="z">⚡</span></div></div></div></div>
+ <figcaption><b>Desktop</b>The panel never closes for a throw: row, Roll, Roll damage, Roll. No heights.</figcaption></figure></div>
+
+<h2>DM: a look-up in the same Sheet tab</h2>
+<p class="lede">The DM has no character. Tapping a name in the tracker or the log opens it here as a look-up, with a link back to the tracker. <kbd>r</kbd> already rolls and <kbd>h</kbd>/<kbd>t</kbd>/Esc are taken, so the keys are only these; next turn stays a button.</p>
+<div class="row"><figure class="wide"><div class="desk dm">
+ <div class="mat"><div class="res">17<small>Scimitar attack · Goblin 1</small></div><div class="die" style="left:280px;top:190px">17</div></div>
+ <div class="side"><div class="tabs" style="padding-top:8px"><span>Table</span><span>Games</span><span class="on">Sheet</span><span>Log</span></div>
+  <div class="who"><b>Goblin 1 ▾</b><span class="badge">Look-up</span><span class="pill hp">HP 7/7</span><span class="pill">AC 15</span></div>
+  <div class="body"><div class="hint">Round 2 · Goblin 1's turn · next: Thorn · <span class="lnk">↩ tracker</span></div>
+   <div class="r"><span class="tag a">ATK</span><span class="g">Scimitar <small>+4, 1d6+2 slashing</small></span><span class="z">⚡</span></div>
+   <div class="r"><span class="tag a">ATK</span><span class="g">Shortbow <small>+4, 1d6+2</small></span><span class="z">⚡</span></div>
+   <div class="hint">Recent: Goblin 1 · Thorn · Hobgoblin</div></div>
+  <div class="keys"><span><kbd>g</kbd> whose turn it is</span><span><kbd>[</kbd> <kbd>]</kbd> prev / next row (look only)</span><span><kbd>/</kbd> find by name</span></div></div></div>
+ <figcaption><b>DM look-up</b>Pack monsters get a small stat-block view; tracker PCs in this bag open their real sheet. On a phone the strip shows name, HP and AC, and the tracker header has a "Current ▸" button for <kbd>g</kbd>.</figcaption></figure></div>
+</main>
+</body>
+</html>
