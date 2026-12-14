@@ -103,3 +103,19 @@ Targets on 390x844, starting with the character active and the Sheet tab open: p
 3. **DM keys**: `g`, `[` `]`, `/` only, and next turn stays a button. Or do you want a next-turn key with a modifier (Shift+N)?
 4. **Strip chips**: most-used, in sheet order (proposed), or fixed "Attack · Damage · Initiative"? Pinning comes later either way.
 5. **Look-ups in the Sheet tab** (one tab, a *Look up* group in the chooser) instead of a separate Reference tab. OK?
+
+## Strip lists, pending actions and undo (owner 2026-12-13, rev 3)
+
+**Strip chips are press-and-drag lists** (built, `src/stripmenu.js`): Attacks, Spells, Checks (skills in a second column), tap repeats the last row, Adv / Dis / Quick toggles in every list, grayed rows stay in place and say why (death save needs 0 HP). **A fourth chip is wanted: Items** split out of Spells (potions mid-fight), so Attacks, Spells, Items, Checks. A non-caster's Spells chip reads Abilities.
+
+**Nothing is written when dice are only on the mat.** A tapped row creates a *pending roll*. Picking the dice up (a ✕ on the mat title, Esc, or tapping another row) discards it: no state to revert, by construction. Damage dice are never put out automatically after a spell (the Roll damage chip is for weapon attacks only); a spell's damage row is a deliberate tap.
+
+**Two kinds of commit, each with ONE snapshot and ONE Undo** (snapshot = characters + roll log + initiative tracker, taken just before the commit; Undo restores that snapshot, so slots, items, log lines and tracker entries revert together without per-effect rules; Undo is offered only for the latest commit and does not expire after 12 s):
+1. **A roll** commits when its result lands (log line, character event, initiative entry). Before that it can be picked up for free.
+2. **A cast** commits when the spell row is tapped: the slot is spent and a "Cast <spell> (L<n>)" line is logged. There is no local roll for a save spell (the DM and targets roll); a spell *attack* puts only the attack die on the mat.
+
+**After a cast the player has two different ways to take it back**, shown on a bar that stays until the next action:
+- **Undo cast**: the spell never happened (the DM says it cannot be cast). Restores the snapshot: the slot returns, the log line goes, any dice on the mat are picked up.
+- **Failed**: the spell was cast and did nothing (a remote DC check, a counterspell, a miss that ends it). The slot **stays spent**, the dice on the mat are picked up, and the log line is marked "failed". It is an outcome on the cast, so it can also be set later from the roll-log row (Cast, Failed) while that cast is the latest.
+
+Quick rolls and item use commit at once and use the same single-snapshot Undo.
