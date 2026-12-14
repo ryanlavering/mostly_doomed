@@ -2,7 +2,7 @@
 //   1 Attacks (attacks and their damage)   2 Spells and items (spell rows, slots, items with uses)   3 Checks (Initiative, saves, ability checks, death save; skills in a second column)
 // A tap repeats the last row used in that list; a press that holds or moves opens the list above the finger, drag to a row and release to roll it.
 // A release on the chip itself keeps the list open (tap a row), and so does Enter on the chip. Rows that cannot be used now stay in place, grayed, with a reason.
-import { sheetRolls, slotMax, slotsLeft, slotFor, hasSlots } from './characters.js';
+import { sheetRolls, slotMax, slotsLeft, slotFor, hasSlots, deathOf } from './characters.js';
 
 export function stripBuckets(c, ref) {
   const rows = sheetRolls(c, ref), has = k => rows.filter(r => k.test(r.key));
@@ -14,7 +14,7 @@ export function stripBuckets(c, ref) {
   const checks = [
     ...rows.filter(r => r.kind === 'INIT').map(r => row(r)),
     ...rows.filter(r => r.kind === 'SAVE').map(r => row(r)),
-    { key: 'death', kind: 'SAVE', label: 'Death save', ...(atZero ? {} : { off: 'Needs 0 HP' }) },
+    ...(atZero && rows.some(r => r.key === 'death') ? [] : [{ key: 'death', kind: 'SAVE', label: 'Death save', off: atZero ? (deathOf(c).dead ? 'Dead' : 'Stable') : 'Needs 0 HP' }]),   // the real row (sheetRolls) is there only at 0 HP and not stable or dead
     ...rows.filter(r => r.kind === 'CHECK').map(r => row(r)),
   ];
   const skills = rows.filter(r => r.kind === 'SKILL').map(r => row(r));

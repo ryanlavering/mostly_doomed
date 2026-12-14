@@ -1329,7 +1329,7 @@ function sheetRoll(cid,key,mode){ const c=chars.ops.find(cid); if(!c||gameRun())
     else if(r) res.notes.push({trait:'slot',name:'Spell slot',text:`Spent a level ${r.level} slot${r.upcast?` (upcast from ${sp.level})`:''}, ${r.left} left.`});
     bag.log.push({ts:Date.now(),notation:'Cast',label:`Cast ${sp.name} (L${r&&!r.none?r.level:sp.level}) · ${c.name}`,total:'',detail:'',character:cid,tags:row.tags,cast:true}); save(); try{ renderLog(); }catch(e){} }   /* rev 3: a cast commits when the row is tapped */
   const label=`${row.label} · ${c.name}`, notation=fmtNotation(res.terms,res.mod);
-  if(mode==='quick'){ const ok=setOps.quickOf({name:label,terms:res.terms,mod:res.mod,logExtra:(detail,total)=>{ const notes=traitReports(res.notes,detail); chars.ops.event(cid,'roll',`${row.label} ${total} (quick) ${notes.length?'('+notes.join('; ')+')':''}`.trim(),{key,detail}); initFromRoll(cid,key,total); return {character:cid,tags:row.tags,...(notes.length?{notes}:{})}; }})!==null; if(ok) offerCommit(`${row.label} rolled.`,snap,{cast:!!sp}); return ok; }
+  if(mode==='quick'){ const ok=setOps.quickOf({name:label,terms:res.terms,mod:res.mod,logExtra:(detail,total)=>{ const notes=traitReports(res.notes,detail); chars.ops.event(cid,'roll',`${row.label} ${total} (quick) ${notes.length?'('+notes.join('; ')+')':''}`.trim(),{key,detail}); initFromRoll(cid,key,total); return {character:cid,tags:row.tags,...(notes.length?{notes}:{})}; }})!==null; if(ok&&key==='death') deathFromEntry(cid,bag.log.at(-1)); if(ok) offerCommit(`${row.label} rolled.`,snap,{cast:!!sp}); return ok; }
   checkpoint(); { const bx=$('rollbox'); if(bx){ bx.value=''; bx.classList.remove('bad'); bx.title=DOCK_TIP; } }
   rollCtx={label,character:cid,key,tags:row.tags,notes:res.notes,notation,prev}; state.notation=notation; state.shape='custom'; bag.active.set=null; rollSetId=null; closeSheet(); buildDice(); startRoll(false,true); syncUI(); save(); showPickup(); if(sp) offerCommit(`${sp.name}: cast.`,snap,{cast:true,ctx:rollCtx}); if(phoneMQ.matches&&roomNow()==='play'&&roomTab.play==='sheet'&&sheetH==='panel'&&$('sheetpane').contains($('charlist'))){ stripScroll=document.querySelector('aside').scrollTop; sheetH='strip'; syncStrip(); } return true; }   /* drop on place: a row tapped in Panel puts the dice out and drops to the Strip; ^ comes back to the same scroll */
 /* sheet pane rev 3 (docs/design/sheet-pane.md): dice set out on the mat are only PENDING (pick-up changes nothing); a roll commits when its result lands, a cast when its row is tapped. Each commit takes one snapshot and the one Undo restores it, for the latest commit only. */
@@ -1496,6 +1496,7 @@ function logRoll(total,detail,items,modText,story,noTotal){ if(!bag) return; con
   addLog({set:cx?cx.label:st?st.name:null,...(st?{setId:st.id}:{}),notation:state.shape==='custom'?state.notation.replace(/(~d\d+)(?![\w])/gi,'$1 (mapped)'):state.shape==='set7'?'Standard 7':state.shape+mappedTag(SHAPES,state.shape),total:noTotal?'':String(total),detail:detail||'',...(items?{items,modText}:{}),...(story?{story}:{}),...(look?{lookup:look}:{}),...(cx?{character:cx.character,tags:cx.tags,...(reports.length?{notes:reports}:{})}:selChar()?{character:selChar().id}:{})});
   if(cx) chars.ops.event(cx.character,'roll',`${cx.label.split(' · ')[0]} ${total}${reports.length?' ('+reports.join('; ')+')':''}`,{at:bag.log.at(-1).ts,key:cx.key,detail:detail||''});
   if(cx) initFromRoll(cx.character,cx.key,total);
+  if(cx&&cx.key==='death') deathFromEntry(cx.character,bag.log.at(-1));
   if(cx&&!cx.onResult){ backToSheet(cx.character,cx.key); { const p=$('pickup'); if(p) p.hidden=true; } if(commitSnap&&!(lastCommit&&lastCommit.ctx===cx&&lastCommit.cast)) offerCommit(`${cx.label.split(' · ')[0]} ${total}.`,commitSnap,{ctx:cx}); }
   if(cx&&cx.onResult){ const done=cx.onResult; rollCtx=null; setTimeout(()=>{ done(+total); sheetTab='characters'; openSheet(); },600); }   /* the die has settled: back to the character screen with the number */
   return look; }
@@ -1523,6 +1524,8 @@ const initOps={
   remove(i){ const I=this.get(); I.rows.splice(i,1); if(I.turn>i||I.turn>=I.rows.length) I.turn=Math.max(0,Math.min(I.turn-(I.turn>i?1:0),I.rows.length-1)); save(); },
   clear(){ bag.init={rows:[],turn:0,round:1}; save(); } };
 /* characters: an Initiative roll from a sheet puts that character in the tracker (replacing their earlier row) */
+/* death saves (docs/design/sheet-pane.md): the roll landed, so the tally moves; the same commit snapshot undoes the log line, the pips and any revive together */
+function deathFromEntry(cid,e){ if(!e) return; const tot=+e.total, nat=naturalD20(e), r=chars.ops.deathSave(cid,Number.isFinite(nat)&&nat!==null?nat:tot,tot); if(r.ok){ toast('Death save: '+r.text); try{ renderSheet(); }catch{} syncStrip(); } else toast(r.errors.join('; ')); }
 function initFromRoll(cid,key,total){ if(key!=='init'||!Number.isFinite(+total)) return; const c=chars.ops.find(cid), name=(c&&c.name)||'Character', I=initOps.get(), i=I.rows.findIndex(r=>r.name===name);
   if(i>=0) I.rows.splice(i,1); initOps.add([{name,total:+total,kind:'pc',cid}]); toast(`${name} added to initiative (${+total}). It is in the Log tab of the table pane.`);   /* PD-142.14.4.1.11: say where the tracker is */ }
 /* after a sheet row has been rolled on the mat the sheet is closed: a chip brings the player back to that character's sheet */
@@ -2761,7 +2764,7 @@ function drawSheetStrip(){ if($('ssmenu')) return; const c=sheetChar(), box=$('s
   const mode=drawSheetStrip.mode||(drawSheetStrip.mode={quick:false});
   const r2=buildStripChips(c,{el,ref:packRef(),mode,toast,closed:()=>drawSheetStrip(),
     adjust:(cc,k)=>{ const n={ ...((chars.ops.find(cc.id)||cc).active||{}) }, was=!!n[k]; delete n.adv; delete n.dis; if(!was) n[k]=true; chars.ops.edit(cc.id,{active:n}); },
-    run:(cc,r,quick)=>{ if(r.key==='death'){ matRoll(cc.id,'1d20','Death save',()=>{}); return; }
+    run:(cc,r,quick)=>{
       if(r.item){ const snap=bagSnap(), u=chars.ops.useItem(cc.id,r.item); if(u.ok){ toast(`Used ${r.label.replace(/\s*\(\d+\)$/,'')}`); offerCommit(`Used ${r.label.replace(/\s*\(\d+\)$/,'')}.`,snap); } else toast(u.errors.join('; ')); drawSheetStrip(); return; }
       sheetRoll(cc.id,r.key,quick||r.noRoll?'quick':'mat'); drawSheetStrip(); }});
   box.replaceChildren(r1,r2); }

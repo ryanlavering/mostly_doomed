@@ -127,6 +127,22 @@ export function changeHp(ch, kind, n) {
   const to = Math.max(0, Math.min(max, next));
   return { ok: true, hp: { max, cur: to }, change: to - cur };
 }
+/* Death saves (5e SRD): at 0 HP a roll of 10+ is a success, under 10 a failure, a natural 1 two failures, a natural 20 brings you back at 1 HP. Three of either ends it (stable / dead). Damage at 0 HP adds a failure (a crit two) and breaks stability; any healing clears the tally. Stored as ch.death = {s, f, stable}, absent when empty. */
+const clamp3 = v => Number.isInteger(v) ? Math.max(0, Math.min(3, v)) : 0;
+export function deathOf(ch) { const d = (ch && ch.death) || {}, s = clamp3(d.s), f = clamp3(d.f); return { s, f, dead: f >= 3, stable: f < 3 && (s >= 3 || !!d.stable) }; }
+export const atZeroHp = ch => !!(ch && ch.hp && (ch.hp.cur ?? ch.hp.max) === 0);
+/** One death save. nat = the natural d20, total = the whole roll. Returns {death, outcome: success|fail|crit-fail|stable|dead|revive} or {error}. */
+export function deathSave(ch, nat, total = nat) {
+  const d = deathOf(ch); if (d.dead) return { error: 'already dead' }; if (d.stable) return { error: 'already stable' };
+  if (nat === 20) return { death: { s: 0, f: 0, stable: false }, outcome: 'revive' };
+  let { s, f } = d, outcome;
+  if (nat === 1) { f += 2; outcome = 'crit-fail'; } else if (total >= 10) { s += 1; outcome = 'success'; } else { f += 1; outcome = 'fail'; }
+  s = Math.min(3, s); f = Math.min(3, f); const stable = s >= 3 && f < 3;
+  return { death: { s, f, stable }, outcome: f >= 3 ? 'dead' : stable ? 'stable' : outcome };
+}
+/** Damage taken while already at 0 HP: a failure (two for a crit), and a stable character is unstable again. */
+export function deathDamage(ch, crit = false) { const d = deathOf(ch), f = Math.min(3, d.f + (crit ? 2 : 1)); return { s: d.s, f, stable: false }; }
+export function deathText(d) { return d.dead ? 'dead' : d.stable ? 'stable' : `${d.s} ${d.s === 1 ? 'success' : 'successes'}, ${d.f} ${d.f === 1 ? 'failure' : 'failures'}`; }
 /** Level up by one. roll = the number rolled on the hit die, or null/undefined for the fixed average. Returns {ok, character, gain, level, asi, usedAverage} or {error}.
  *  Gain is the die plus the Con modifier, never under 1. Ability score increases at 4/8/12/16/19 are flagged (asi:true) but not applied: the player chooses. The input is not changed. */
 export function levelUp(ch, roll) {
@@ -175,6 +191,7 @@ export function sheetRolls(ch, ref = null) {
     rows.push({ key: 'skill:' + skill, kind: 'SKILL', label: skill.replace(/\b\w/g, c => c.toUpperCase()), tags: skillLevel(ch, skill) ? ['check', 'skill'] : ['check', 'skill', 'untrained'], ability: ab, bonus: skillBonus(ch, skill) });
   for (const ab of sh.abilities || ABILITIES) rows.push({ key: 'ability:' + ab, kind: 'CHECK', label: (ABILITY_NAMES[ab] || ab) + ' check', tags: ['check'], ability: ab, bonus: modOf(ch, ab) });   // round 10: a plain ability check (Rage and the like work on these)
   for (const ab of sh.saves) rows.push({ key: 'save:' + ab, kind: 'SAVE', label: ab[0].toUpperCase() + ab.slice(1) + ' save', tags: ['save'], ability: ab, bonus: saveBonus(ch, ab) });
+  if (atZeroHp(ch) && (ch.system || '5e') === '5e' && !deathOf(ch).dead && !deathOf(ch).stable) rows.push({ key: 'death', kind: 'SAVE', label: 'Death save', tags: ['save', 'death'], ability: null, bonus: 0 });   // only at 0 HP
   for (const r of rows) r.terms = [{ count: 1, sides: 20, ...(ch && ch.design ? { design: ch.design } : {}) }];
   if (ref && ch && (ch.system || '5e') === '5e') rows.push(...refRows(ch, ref));
   return rows;
@@ -282,6 +299,7 @@ export function normalizeCharacter(raw) {
   else if (typeof c.class === 'string') c.class = c.class.slice(0, 40);
   if ('conditions' in c) { if (Array.isArray(c.conditions)) c.conditions = cleanConds(c.conditions); else drop('conditions', 'must be a list'); }   // Frightened, Poisoned... shown on the sheet and in the tracker
   if ('slots' in c) { const sl = c.slots; if (!sl || typeof sl !== 'object' || Array.isArray(sl)) drop('slots', 'is not an object'); else { for (const f of ['max', 'used']) if (f in sl) { const o = sl[f]; if (!o || typeof o !== 'object' || Array.isArray(o)) { delete sl[f]; dropped.push(`character ${label}: slots.${f} is not an object`); } else for (const [k, v] of Object.entries(o)) if (!/^[1-9]$/.test(k) || !isInt(v, 0, 9)) { delete o[k]; dropped.push(`character ${label}: slots.${f}.${k} is not 0 to 9`); } } } }
+  if ('death' in c) { const d = c.death; if (!d || typeof d !== 'object' || Array.isArray(d)) drop('death', 'is not an object'); else { const s0 = clamp3(d.s), f0 = clamp3(d.f); if (!s0 && !f0 && !d.stable) delete c.death; else c.death = { s: s0, f: f0, stable: !!d.stable && f0 < 3 }; } }
   if ('speed' in c && !isInt(c.speed, 0, 120)) drop('speed', 'must be 0 to 120 feet');
   if ('moves' in c && (typeof c.moves !== 'string' || c.moves.length > 120)) drop('moves', 'must be text of at most 120 characters');
   if ('hdUsed' in c && !isInt(c.hdUsed, 0, 20)) drop('hdUsed', 'must be 0 to 20');

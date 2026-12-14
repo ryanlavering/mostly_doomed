@@ -592,3 +592,7 @@ body:has(#undotoast:not([hidden])) #charlist{padding-bottom:76px}#undotoast #und
 #lookup{padding:8px 10px}.lk-bar .ch-t{position:relative}.lk-facts{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.lk-fact{padding:3px 9px;border-radius:12px;background:var(--panel2,#2a2a33);font-size:14px}.lk-fact.low{color:#ff8a8a}.lk-fact.cond{color:#f2c46d}.lk-fact.dim{color:var(--dim)}
 .lk-act{display:flex;align-items:center;gap:6px;padding:4px 0}.lk-act .ch-rl{flex:1}.lk-act .btn{min-height:36px}.lk-links{margin:4px 0}.lk-res{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}#lkfind{width:100%;box-sizing:border-box;font-size:16px;padding:6px}
 .lilook{padding:0 4px}
+
+/* death saves */
+.ch-death{margin:8px 0;padding:6px 8px;border:1px solid var(--line,#444);border-radius:8px}.ch-dpips{display:flex;align-items:center;gap:4px;margin:2px 0}.ch-dl{width:84px;font-size:14px;color:var(--dim)}
+.ch-dpip{background:none;border:0;color:inherit;font-size:24px;line-height:1;min-width:36px;min-height:36px;cursor:pointer}.ch-dpips[data-k=f] .ch-dpip.on{color:#ff8a8a}.ch-dpips[data-k=s] .ch-dpip.on{color:#7fd88f}

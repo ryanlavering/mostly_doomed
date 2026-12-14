@@ -1,7 +1,7 @@
 // Characters tab of the bag panel (spike stage 3, docs/design/characters-spike.md, mock-ups 1 to 3): the store ops, the card list, the Sheet view and the edit form.
 // Everything draws into one container; the bag, save and DOM helpers come in through mountCharacters so this file knows nothing about the rest of the app.
 import { castingAbility, ABILITIES, ABILITY_NAMES, HIT_DICE, LIMITS, SHEETS, ALIGNMENT_NAMES, ALIGNMENT_LINES, ALIGNMENTS, normalizeCharacter, newCharacter, scoreOf, modOf, profOf, levelOf, levelUpReady, passivePerception, initiativeBonus,
-  skillLevel, saveProficient, sheetRolls, signed, hpGuide, changeHp, levelUp, applyAsi, slotMax, speedOf, slotsUsed, slotsLeft, hasSlots, slotFor, casterKind, hitDiceLeft, libraryAdd, librarySearch, useItem, healingDice, traitsForSpecies, xpForNext, classRules, proficiencyReport } from './characters.js';
+  skillLevel, saveProficient, sheetRolls, signed, hpGuide, changeHp, deathOf, deathSave, deathDamage, deathText, atZeroHp, levelUp, applyAsi, slotMax, speedOf, slotsUsed, slotsLeft, hasSlots, slotFor, casterKind, hitDiceLeft, libraryAdd, librarySearch, useItem, healingDice, traitsForSpecies, xpForNext, classRules, proficiencyReport } from './characters.js';
 import { CONDITIONS, cleanConds, toggleCond, speedAdvice } from './dmkit.js';
 import { TRAITS, traitFits } from './traits.js';
 import { LEANINGS, STANDARD_ARRAY, POINT_BUY, pointBuyCost, diceRule, rollScore, arrayByLeaning, randomName, randomOption, pickAlignment, quickCharacter } from './creator.js';
@@ -42,7 +42,26 @@ export function makeCharOps({ getBag, save, slug, uniqueId, uniqueName }) {
     hp(id, kind, n) {
       const c = find(id); if (!c) return { ok: false, errors: ['No such character'] };
       const r = changeHp(c, kind, n); if (r.error) return { ok: false, errors: [r.error] };
-      const from = c.hp.cur ?? c.hp.max; c.hp = r.hp; this.event(id, 'hp', `${kind === 'set' ? 'HP set to ' + r.hp.cur : (kind === 'damage' ? 'Took ' : 'Healed ') + Math.abs(r.hp.cur - from)} (${r.hp.cur}/${r.hp.max})`, { kind, n, from, cur: r.hp.cur, max: r.hp.max }); return { ok: true, hp: r.hp };
+      const from = c.hp.cur ?? c.hp.max; c.hp = r.hp; this.event(id, 'hp', `${kind === 'set' ? 'HP set to ' + r.hp.cur : (kind === 'damage' ? 'Took ' : 'Healed ') + Math.abs(r.hp.cur - from)} (${r.hp.cur}/${r.hp.max})`, { kind, n, from, cur: r.hp.cur, max: r.hp.max });
+      if (from === 0 && r.hp.cur > 0 && c.death) { delete c.death; this.event(id, 'death', 'Death saves cleared (back above 0 HP)', { clear: true }); }   /* any healing clears the tally */
+      else if (from === 0 && kind === 'damage' && n > 0 && !deathOf(c).dead) { c.death = deathDamage(c); const d = deathOf(c); this.event(id, 'death', `Damage at 0 HP: a failure (${deathText(d)})`, { damage: true, death: c.death }); }   /* damage at 0 HP is a failure */
+      save(); return { ok: true, hp: r.hp, death: c.death || null };
+    },
+    /** A death save from its natural d20 and total (only at 0 HP). A natural 20 brings the character back at 1 HP. One `death` line in the log. */
+    deathSave(id, nat, total) {
+      const c = find(id); if (!c) return { ok: false, errors: ['No such character'] }; if (!atZeroHp(c)) return { ok: false, errors: ['Death saves are only for 0 HP'] };
+      const r = deathSave(c, nat, total === undefined ? nat : total); if (r.error) return { ok: false, errors: [r.error] };
+      if (r.outcome === 'revive') { delete c.death; c.hp = { max: c.hp.max, cur: 1 }; } else c.death = r.death;
+      const d = deathOf(c), tail = r.outcome === 'revive' ? 'natural 20: back at 1 HP' : r.outcome === 'dead' ? 'dead' : r.outcome === 'stable' ? 'stable' : deathText(d);
+      this.event(id, 'death', `Death save ${total === undefined ? nat : total}: ${({ success: 'success', fail: 'failure', 'crit-fail': 'natural 1, two failures', stable: 'success', dead: 'failure', revive: 'natural 20' })[r.outcome]} (${tail})`, { nat, total, outcome: r.outcome }); save();
+      return { ok: true, outcome: r.outcome, death: c.death || null, text: tail };
+    },
+    /** Set the tally by hand (a table ruling). s and f are 0 to 3; one `death` line in the log. */
+    deathSet(id, s, f, stable) {
+      const c = find(id); if (!c) return { ok: false, errors: ['No such character'] };
+      const next = { s: Math.max(0, Math.min(3, s | 0)), f: Math.max(0, Math.min(3, f | 0)), stable: !!stable };
+      if (!next.s && !next.f && !next.stable) delete c.death; else c.death = { ...next, stable: next.f < 3 && (next.s >= 3 || next.stable) };
+      this.event(id, 'death', `Death saves set by hand: ${deathText(deathOf(c))}`, { manual: true, death: c.death || null }); save(); return { ok: true, death: c.death || null };
     },
     /** Turn a condition on or off (Frightened, Poisoned...); one `cond` line in the log. */
     setCondition(id, name, on) {
@@ -88,6 +107,7 @@ export function makeCharOps({ getBag, save, slug, uniqueId, uniqueName }) {
       if (long && (c.hdUsed || 0) > 0) { const give = Math.max(1, Math.floor(levelOf(c) / 2)); patch.hdUsed = Math.max(0, c.hdUsed - give); bits.push(`${c.hdUsed - patch.hdUsed} hit dice`); }
       const its = (c.items || []).map(i => ((i.recharge === 'long' && long) || i.recharge === 'short') && Number.isInteger(i.usesMax) && (i.uses ?? i.usesMax) < i.usesMax ? { ...i, uses: i.usesMax } : i), nItems = its.filter((i, k) => i !== c.items[k]).length;
       if (nItems) { patch.items = its; bits.push(nItems === 1 ? '1 item' : nItems + ' items'); }
+      if (c.death) { delete c.death; bits.push('death saves'); }
       if (Object.keys(patch).length) { const r = this.edit(id, patch); if (!r.ok) return r; }
       const text = `${long ? 'Long' : 'Short'} rest: ${bits.length ? bits.join(', ') + ' back' : 'nothing to restore'}`; this.event(id, 'rest', text, { kind, restored: bits });
       return { ok: true, text, restored: bits };
@@ -303,6 +323,13 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
       const body = el('div', 'ch-foldbody'); body.hidden = shut; for (const r of rows) body.append(mkRow(r));
       h.onclick = () => { const f = folded(); f[id] = !f[id]; try { localStorage.setItem(FOLD, JSON.stringify(f)); } catch {} body.hidden = !!f[id]; h.textContent = `${f[id] ? '▸' : '▾'} ${title} (${rows.length})`; h.setAttribute('aria-expanded', !f[id]); }; wrap.append(h, body); };
     const acts = rolls.filter(isAct);
+    { const dstate = deathOf(c); if (atZeroHp(c) || c.death) {   // death saves: pips for successes and failures (tap one to set it by hand), the roll row, and the state in words
+        const box = el('div', 'ch-death'); box.id = 'chdeath'; box.append(el('div', 'ch-lbl', 'Death saves'));
+        const pips = (k, n, label) => { const r = el('div', 'ch-dpips'); r.dataset.k = k; r.append(el('span', 'ch-dl', label)); for (let i = 1; i <= 3; i++) { const b = el('button', 'ch-dpip' + (i <= n ? ' on' : ''), i <= n ? '●' : '○'); b.type = 'button'; b.dataset.n = i; b.setAttribute('aria-label', `${label} ${i}`); b.setAttribute('aria-pressed', i <= n);
+            b.onclick = () => { const to = n === i ? i - 1 : i; ops.deathSet(c.id, k === 's' ? to : dstate.s, k === 'f' ? to : dstate.f, dstate.stable && k === 's'); go('sheet', c.id); }; r.append(b); } return r; };
+        box.append(pips('s', dstate.s, 'Successes'), pips('f', dstate.f, 'Failures'));
+        const st = el('div', 'ch-hint ch-dstate', dstate.dead ? 'Dead.' : dstate.stable ? 'Stable at 0 HP. Healing brings them back.' : atZeroHp(c) ? `At 0 HP: ${deathText(dstate)}. Three of either ends it.` : `${deathText(dstate)} (not at 0 HP; healing clears this)`); st.id = 'chdeathstate'; box.append(st);
+        const dr = rolls.find(r => r.key === 'death'); if (dr) box.append(mkRow(dr)); wrap.append(box); } }
     {   // audit 2 (PD-285): Checks, Saves and Skills sit 1,700 px down a phone sheet, so a jump row opens the fold and scrolls to it
       const jumps = [['ability', 'Checks'], ['save', 'Saves'], ['skill', 'Skills']].filter(([id]) => rolls.some(r => ({ ability: 'CHECK', save: 'SAVE', skill: 'SKILL' })[id] === r.kind));
       if (jumps.length) { const js = el('div', 'ch-chips ch-sit ch-jump'); js.id = 'chjump'; js.append(el('span', 'ch-sitl', 'Jump to:'));
@@ -312,7 +339,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     if (acts.length) { const ca = castingAbility(c); wrap.append(el('div', 'ch-lbl', 'Actions')); if (acts.some(r => /spell|save DC/.test(r.label)) && ca) { const n = el('div', 'ch-hint', `Spellcasting ability: ${(ABILITY_NAMES[ca.ab] || ca.ab)} (${ca.from === 'set' ? 'set in Edit' : 'from the class'}). Change it in Edit.`); n.id = 'chcastnote'; wrap.append(n); } for (const r of acts) wrap.append(mkRow(r)); }
     for (const r of rolls.filter(r => r.kind === 'INIT')) wrap.append(mkRow(r));
     section('ability', 'Ability checks', rolls.filter(r => r.kind === 'CHECK'));
-    section('save', 'Saving throws', rolls.filter(r => r.kind === 'SAVE'));
+    section('save', 'Saving throws', rolls.filter(r => r.kind === 'SAVE' && r.key !== 'death'));
     section('skill', 'Skills', rolls.filter(r => r.kind === 'SKILL'));
     const topBar = withChip(bar(c.name, () => go('list'), [c.species, c.class].filter(Boolean).join(' ') + ` · level ${levelOf(c)}`, useBtn(c), btn('Edit', '', () => go('edit', c.id))), c);
     const others = ops.list().filter(x => x.id !== c.id);
