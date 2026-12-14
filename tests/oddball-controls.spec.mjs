@@ -39,7 +39,7 @@ test('@quick grammar: collisions with counts, modifiers, keep, rerolls, designs,
   });
   expect(r.count).toBe('3d7~long+2'); expect(r.mod).toBe('1d7~long+1d3~d6-1'); expect(r.keep).toBe('4d7kh2~long'); expect(r.keepAfter).toContain('ERR');
   expect(r.reroll).toBe('1d7r1~long'); expect(r.rerollNo).toContain('ERR'); expect(r.rerollNum).toBe('4d12r<=2~rhombic'); expect(r.rd12r).toBe('1d12r1~rhombic'); expect(r.group).toBe('2x 3d7~long');
-  expect(r.d20adv).toBe('2d20kh1+1d7~long'); expect(r.faces).toBe('1d6{noto#1}~trapezohedron');   // issue #1: custom faces on oddball variants too
+  expect(r.d20adv).toBe('2d20kh1+1d7~long'); expect(r.faces).toBe('1d6~trapezohedron{noto#1}');   // issue #1: custom faces on oddball variants too
    expect(r.rerollAll).toContain('ERR'); expect(r.minus).toBe('1d12~rhombic-3');
   expect(r.early).toMatch(/^1d7@?.*~long$|^ERR No design/); expect(r.dash).toContain('not a variant');
 });

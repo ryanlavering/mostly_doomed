@@ -52,3 +52,9 @@ test('a saved word set rolls from the bag with a word in the log @quick', async 
   });
   expect(r.detail).toMatch(/(Red|Green|Blue sky)=\d/); expect(r.detail).toMatch(/[a-f]=\d0/);
 });
+
+test('the variant prints before the face block, and both orders read @quick', async ({ shared: app }) => {
+  await app.reset(1);
+  const r = await app.run(pd => { const f = s => { const p = pd.parseNotation(s, true); return p.error ? 'ERR ' + p.error : pd.fmtNotation(p.terms, p.mod, p.group); }; return [f('d3~d6{"Red","Green","Blue sky"}'), f('d3{"Red","Green","Blue sky"}~d6'), f('d6~trapezohedron{noto#1}')]; });
+  expect(r).toEqual(['1d3~d6{"Red","Green","Blue sky"}', '1d3~d6{"Red","Green","Blue sky"}', '1d6~trapezohedron{noto#1}']);
+});
