@@ -51,6 +51,11 @@ async function makeFixture(browser, id, { level = 3, monsters = false } = {}) {
 /** ---- scenarios: scripted with real clicks on a ?rec page that starts from a fixture ---- */
 const tap = async (page, loc) => { const e = loc.first(); await e.waitFor({ state: 'attached', timeout: 4000 }); await e.evaluate(x => x.click()); };   // a programmatic click: a result card can sit over a control (the runner reports that as an obscured event on replay)
 const fillc = async (loc, v) => { await loc.fill(v); await loc.evaluate(e => e.dispatchEvent(new Event('change', { bubbles: true }))); };   // a real blur fires change; the programmatic taps below do not blur
+
+const toChar = async (page, name) => { if (!(await page.locator('#sheettabs button[data-tab=characters]').first().isVisible().catch(() => false))) await tap(page, page.locator('#bagbtn')); await tap(page, page.locator('#sheettabs button[data-tab=characters]')); await tap(page, page.locator('#charlist .ch-card').filter({ hasText: name })); };
+const row = (page, key, text) => page.locator(`#charlist [data-key^="${key}"]`).filter({ hasText: text });
+const PSTART = { room: 'play', pane: 'table', sheet: { open: false } };
+const P = (goal, watch, fixture = 'party-l3', vp = [390, 844], devices = ['390x844']) => ({ role: 'player', fixture, vp, devices, goal, watch, start: PSTART });
 const SCEN = {
   'p-attack': { role: 'player', fixture: 'party-l3', vp: [390, 844], devices: ['390x844', '1280x800'], goal: 'Fighter hits with a longsword and deals damage', watch: 'the sheet closes for the throw, then reopening it to find the damage row',
     start: { room: 'play', pane: 'table', sheet: { open: false } },
@@ -105,6 +110,28 @@ const SCEN = {
       await tap(page, page.locator('#logpanel .le').first().locator('button[data-act="apply"]'));
       await tap(page, page.locator('#cardmenu button').filter({ hasText: /Thorn/ }));
     } },
+  'p-save-spell': { ...P('Wizard posts the Burning Hands save DC, then rolls its damage', 'DC card and damage row far apart'),
+    async run(page) { await toChar(page, 'Mira'); await tap(page, row(page, 'sdc:', 'Burning Hands')); await tap(page, row(page, 'sdmg:', 'Burning Hands')); await tap(page, page.locator('#rollbtn')); await settle(page); } },
+  'p-adv': { ...P('Rogue attacks with advantage from the sheet toggle', 'Advantage control placement versus the attack row'),
+    async run(page) { await toChar(page, 'Pip'); await tap(page, page.locator('#charlist button').filter({ hasText: /^Advantage$/ })); await tap(page, row(page, 'atk:', 'Shortsword')); await tap(page, page.locator('#rollbtn')); await settle(page); } },
+  'p-lightning': { ...P('Fighter attacks and damages using only the lightning quick-roll buttons', 'mat never used; mat share is a low bound'),
+    async run(page) { await toChar(page, 'Thorn'); await tap(page, page.locator('#charlist button[aria-label^="Quick roll Longsword attack"]')); await page.waitForTimeout(200); await tap(page, page.locator('#charlist button[aria-label^="Quick roll Longsword damage"]')); await page.waitForTimeout(200); } },
+  'p-short': { ...P('Fighter takes a short rest and spends a hit die', 'rest panel scroll; hit die to the mat and back'),
+    async run(page) { await toChar(page, 'Thorn'); await tap(page, page.locator('#chshort')); await tap(page, page.locator('#charlist button').filter({ hasText: /Spend a hit die/ })); await tap(page, page.locator('#rollbtn')); await settle(page); } },
+  'p-long': { ...P('Wizard takes a long rest, then checks slots', 'confirm step and slot check'),
+    async run(page) { await toChar(page, 'Mira'); await tap(page, page.locator('#chlong')); await tap(page, page.locator('#charlist button').filter({ hasText: /Take a long rest/ })); await page.waitForTimeout(250); } },
+  'p-potion': { ...P('Fighter drinks a Potion of Healing mid-fight', 'Items sub-tab to use, then HP to heal: two places'),
+    async run(page) { await toChar(page, 'Thorn'); await tap(page, page.locator('#charlist button').filter({ hasText: /^Items/ })); await tap(page, page.locator('#charlist [data-key], #charlist li, #charlist .ch-item').filter({ hasText: 'Potion of Healing' }).locator('button').filter({ hasText: /^Use$/ })); await page.waitForTimeout(250); } },
+  'p-switch': { ...P('One device, two characters: Thorn attacks, then Mira casts', 'switching the active character; right name on the log', 'party-l3', [1280, 800], ['1280x800']),
+    async run(page) { await toChar(page, 'Thorn'); await tap(page, row(page, 'atk:', 'Longsword')); await tap(page, page.locator('#rollbtn')); await settle(page);
+      await tap(page, page.locator('#charlist [aria-label="Back"]'));
+      await toChar(page, 'Mira'); await tap(page, row(page, 'sdmg:', 'Burning Hands')); await tap(page, page.locator('#rollbtn')); await settle(page); } },
+  'dm-clear': { role: 'dm', fixture: 'dm-goblins', vp: [1280, 800], devices: ['1280x800'], goal: 'DM ends the encounter: clears the tracker, keeps the log', watch: 'Clear in the tracker versus Clear in the log (destructive mix-up)',
+    start: { room: 'play', pane: 'log', sheet: { open: false } },
+    async run(page) { await tap(page, page.locator('#logpanel button').filter({ hasText: /^Next$/ }).locator('xpath=following-sibling::button[normalize-space()="Clear"]')); await page.waitForTimeout(250); } },
+  'dm-secret': { role: 'dm', fixture: 'dm-goblins', vp: [390, 844], devices: ['390x844'], goal: 'DM rolls a secret Perception check for a player', watch: 'Secret switch resets itself; check it stayed hidden',
+    start: { room: 'play', pane: 'log', sheet: { open: false } },
+    async run(page) { await tap(page, page.locator('[data-secret]')); await page.locator('#rollbox').fill('d20+2'); await page.locator('#rollbox').press('Enter'); await page.waitForTimeout(150); await settle(page); } },
 };
 
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
