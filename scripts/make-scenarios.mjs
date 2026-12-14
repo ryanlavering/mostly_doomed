@@ -132,6 +132,11 @@ const SCEN = {
   'dm-secret': { role: 'dm', fixture: 'dm-goblins', vp: [390, 844], devices: ['390x844'], goal: 'DM rolls a secret Perception check for a player', watch: 'Secret switch resets itself; check it stayed hidden',
     start: { room: 'play', pane: 'log', sheet: { open: false } },
     async run(page) { await tap(page, page.locator('[data-secret]')); await page.locator('#rollbox').fill('d20+2'); await page.locator('#rollbox').press('Enter'); await page.waitForTimeout(150); await settle(page); } },
+  'p-attack-offer': { ...P('Fighter hits with a longsword, then rolls damage from the Roll damage offer (after PD-287)', 'the offer replaces Back to sheet plus finding the damage row', 'party-l3', [390, 844], ['390x844', '1280x800']),
+    async run(page) { await toChar(page, 'Thorn'); await tap(page, row(page, 'atk:', 'Longsword')); await tap(page, page.locator('#rollbtn')); await settle(page);
+      await tap(page, page.locator('#dmgnext')); await tap(page, page.locator('#rollbtn')); await settle(page); } },
+  'p-skill-jump': { ...P('Rogue rolls Perception using the Jump to Skills chip (after PD-285)', 'one tap to the Skills fold instead of a long scroll', 'party-l3', [390, 844], ['390x844', '1280x800']),
+    async run(page) { await toChar(page, 'Pip'); await tap(page, page.locator('#chjump [data-jump="skill"]')); await tap(page, row(page, 'skill:', 'Perception')); await tap(page, page.locator('#rollbtn')); await settle(page); } },
 };
 
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
