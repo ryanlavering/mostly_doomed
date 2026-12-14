@@ -1,7 +1,7 @@
 ---
 id: PD-290
 title: 'Log pane: roll-log Clear has no Undo and sits beside the tracker Clear'
-status: To Do
+status: Needs Review
 assignee: []
 created_date: '2026-12-14T00:30:00Z'
 labels:

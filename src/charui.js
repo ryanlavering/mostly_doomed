@@ -294,6 +294,12 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
       const body = el('div', 'ch-foldbody'); body.hidden = shut; for (const r of rows) body.append(mkRow(r));
       h.onclick = () => { const f = folded(); f[id] = !f[id]; try { localStorage.setItem(FOLD, JSON.stringify(f)); } catch {} body.hidden = !!f[id]; h.textContent = `${f[id] ? '▸' : '▾'} ${title} (${rows.length})`; h.setAttribute('aria-expanded', !f[id]); }; wrap.append(h, body); };
     const acts = rolls.filter(isAct);
+    {   // audit 2 (PD-285): Checks, Saves and Skills sit 1,700 px down a phone sheet, so a jump row opens the fold and scrolls to it
+      const jumps = [['ability', 'Checks'], ['save', 'Saves'], ['skill', 'Skills']].filter(([id]) => rolls.some(r => ({ ability: 'CHECK', save: 'SAVE', skill: 'SKILL' })[id] === r.kind));
+      if (jumps.length) { const js = el('div', 'ch-chips ch-sit ch-jump'); js.id = 'chjump'; js.append(el('span', 'ch-sitl', 'Jump to:'));
+        for (const [id, label] of jumps) { const b = el('button', 'ch-chip', label); b.type = 'button'; b.dataset.jump = id; b.setAttribute('aria-label', 'Jump to ' + label);
+          b.onclick = () => { const h = wrap.querySelector(`[data-fold="${id}"]`); if (!h) return; if (h.getAttribute('aria-expanded') === 'false') h.click(); if (h.scrollIntoView) h.scrollIntoView({ block: 'start' }); }; js.append(b); }
+        wrap.append(js); } }
     if (acts.length) { const ca = castingAbility(c); wrap.append(el('div', 'ch-lbl', 'Actions')); if (acts.some(r => /spell|save DC/.test(r.label)) && ca) { const n = el('div', 'ch-hint', `Spellcasting ability: ${(ABILITY_NAMES[ca.ab] || ca.ab)} (${ca.from === 'set' ? 'set in Edit' : 'from the class'}). Change it in Edit.`); n.id = 'chcastnote'; wrap.append(n); } for (const r of acts) wrap.append(mkRow(r)); }
     for (const r of rolls.filter(r => r.kind === 'INIT')) wrap.append(mkRow(r));
     section('ability', 'Ability checks', rolls.filter(r => r.kind === 'CHECK'));

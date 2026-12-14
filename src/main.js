@@ -1477,7 +1477,7 @@ function logRoll(total,detail,items,modText,story,noTotal){ if(!bag) return; con
   addLog({set:cx?cx.label:st?st.name:null,...(st?{setId:st.id}:{}),notation:state.shape==='custom'?state.notation.replace(/(~d\d+)(?![\w])/gi,'$1 (mapped)'):state.shape==='set7'?'Standard 7':state.shape+mappedTag(SHAPES,state.shape),total:noTotal?'':String(total),detail:detail||'',...(items?{items,modText}:{}),...(story?{story}:{}),...(look?{lookup:look}:{}),...(cx?{character:cx.character,tags:cx.tags,...(reports.length?{notes:reports}:{})}:selChar()?{character:selChar().id}:{})});
   if(cx) chars.ops.event(cx.character,'roll',`${cx.label.split(' · ')[0]} ${total}${reports.length?' ('+reports.join('; ')+')':''}`,{at:bag.log.at(-1).ts,key:cx.key,detail:detail||''});
   if(cx) initFromRoll(cx.character,cx.key,total);
-  if(cx&&!cx.onResult) backToSheet(cx.character);
+  if(cx&&!cx.onResult) backToSheet(cx.character,cx.key);
   if(cx&&cx.onResult){ const done=cx.onResult; rollCtx=null; setTimeout(()=>{ done(+total); sheetTab='characters'; openSheet(); },600); }   /* the die has settled: back to the character screen with the number */
   return look; }
 let rollCtx=null, rollNotes=[];   /* characters spike stage 4: set by sheetRoll just before the dice go on the mat; logRoll uses it only while the dice on the mat are still that roll */
@@ -1507,8 +1507,13 @@ const initOps={
 function initFromRoll(cid,key,total){ if(key!=='init'||!Number.isFinite(+total)) return; const c=chars.ops.find(cid), name=(c&&c.name)||'Character', I=initOps.get(), i=I.rows.findIndex(r=>r.name===name);
   if(i>=0) I.rows.splice(i,1); initOps.add([{name,total:+total,kind:'pc',cid}]); toast(`${name} added to initiative (${+total}). It is in the Log tab of the table pane.`);   /* PD-142.14.4.1.11: say where the tracker is */ }
 /* after a sheet row has been rolled on the mat the sheet is closed: a chip brings the player back to that character's sheet */
-function backToSheet(cid){ const c=chars.ops.find(cid); if(!c) return; let b=$('backtosheet'); if(!b){ b=el('button','btn','' ); b.id='backtosheet'; b.type='button'; ($('stage')||document.body).append(b); }   /* centred in the mat area (the stage), not the whole screen */
-  b.textContent=`Back to ${c.name}`; b.hidden=false; b.onclick=()=>{ b.hidden=true; chars.go('sheet',cid); sheetTab='characters'; openSheet(); }; clearTimeout(backToSheet.t); backToSheet.t=setTimeout(()=>{ b.hidden=true; },20000); }
+function backToSheet(cid,key){ const c=chars.ops.find(cid); if(!c) return; let b=$('backtosheet'); if(!b){ b=el('button','btn','' ); b.id='backtosheet'; b.type='button'; ($('stage')||document.body).append(b); }   /* centred in the mat area (the stage), not the whole screen */
+  b.textContent=`Back to ${c.name}`; b.hidden=false; b.onclick=()=>{ b.hidden=true; chars.go('sheet',cid); sheetTab='characters'; openSheet(); }; clearTimeout(backToSheet.t); backToSheet.t=setTimeout(()=>{ b.hidden=true; const d=$('dmgnext'); if(d) d.hidden=true; },20000);
+  /* audit 2 (PD-287): an attack offers its damage roll right here, so attack then damage is two throws and no trip through the sheet */
+  { let d=$('dmgnext'); const dk=key&&/^atk:/.test(key)?key.replace(/^atk:/,'dmg:'):null, row=dk?sheetRolls(c,packRef()).find(r=>r.key===dk):null;
+    if(!row){ if(d) d.hidden=true; return; }
+    if(!d){ d=el('button','btn',''); d.id='dmgnext'; d.type='button'; ($('stage')||document.body).append(d); }
+    d.textContent=`Roll damage`; d.title=row.label; d.hidden=false; d.onclick=()=>{ d.hidden=true; b.hidden=true; sheetRoll(cid,dk,'mat'); }; b.addEventListener('click',()=>{ d.hidden=true; },{once:true}); } }
 let initFormOpen=false;
 /* PD-142.14.2.1.6: add a named entry by hand (scores from physical dice or another device) */
 const BUILTIN_PACKS=[PACK_SRD51];
@@ -1631,7 +1636,7 @@ function renderInit(p){ let I=bag.init;
 function toast(msg){ const t=$('toast'); if(!t) return; t.textContent=msg; t.hidden=false; clearTimeout(toast.t); toast.t=setTimeout(()=>{ t.hidden=true; },2600); }
 function logFlash(btn,txt){ const old=btn.textContent; btn.textContent=txt; setTimeout(()=>{ btn.textContent=old; },1500); toast(txt==='Copied'?'Roll log copied to the clipboard':txt==='Use Save'?'Copy is blocked here: use Save':txt); }
 function renderLog(){ const p=$('logpanel'); if(p.hidden||!bag) return; p.replaceChildren();
-  const h=el('div','lh'); h.append(el('span','',`Roll log · ${bag.log.length}`)); const c=el('button','linkbtn','Clear'); c.type='button'; c.disabled=!bag.log.length; c.onclick=()=>{ bag.log=[]; save(); renderLog(); }; const x=el('button','linkbtn','✕'); x.type='button'; x.setAttribute('aria-label','Close the roll log'); x.onclick=()=>{ setPane('table'); }; const cp=el('button','linkbtn','Copy'); cp.type='button'; cp.disabled=!bag.log.length; cp.title='Copy the roll log as plain text';
+  const h=el('div','lh'); h.append(el('span','',`Roll log · ${bag.log.length}`)); const c=el('button','linkbtn','Clear'); c.type='button'; c.disabled=!bag.log.length; c.onclick=()=>{ const before=bag.log.slice(); bag.log=[]; save(); renderLog(); if(before.length) offerUndo('Roll log cleared.',()=>{ bag.log=before; save(); renderLog(); }); };   /* audit 2 (PD-290): the tracker Clear had an Undo, this one did not */ const x=el('button','linkbtn','✕'); x.type='button'; x.setAttribute('aria-label','Close the roll log'); x.onclick=()=>{ setPane('table'); }; const cp=el('button','linkbtn','Copy'); cp.type='button'; cp.disabled=!bag.log.length; cp.title='Copy the roll log as plain text';
   cp.onclick=async()=>{ const txt=logText(); try{ await navigator.clipboard.writeText(txt); logFlash(cp,'Copied'); }catch{ const ta=el('textarea'); ta.value=txt; ta.style.cssText='position:fixed;opacity:0'; document.body.append(ta); ta.select(); let ok=false; try{ ok=document.execCommand('copy'); }catch{} ta.remove(); logFlash(cp,ok?'Copied':'Use Save'); } window.__lastLogCopy=txt; };
   const sv=el('button','linkbtn','Save'); sv.type='button'; sv.disabled=!bag.log.length; sv.title='Save the roll log as a .txt file';
   sv.onclick=()=>{ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([logText()+'\n'],{type:'text/plain'})); a.download=(bag.name||'dice').replace(/[^\w.-]+/g,'_')+'-roll-log.txt'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000); };
@@ -1734,7 +1739,7 @@ function wireDrag(t,id){ let timer=null,sx=0,sy=0,on=false;   // document-level 
   t.addEventListener('pointerdown',e=>{ if(e.target.closest('.dots')) return; sx=e.clientX; sy=e.clientY; dragMoved=false; on=false;
     document.addEventListener('pointermove',mv); document.addEventListener('pointerup',end); document.addEventListener('pointercancel',end); if(e.pointerType!=='mouse') timer=setTimeout(begin,350); }); }
 $('tiles').addEventListener('touchmove',e=>{ if($('tiles').querySelector('.tile.drag')) e.preventDefault(); },{passive:false});
-function openSheet(){ closeMenu(); { const R=$('result'); if(R&&!rolling) R.classList.remove('on'); { const q=$('quickres'); if(q) q.classList.remove('on'); } }   /* round 13: a settled result card does not sit over the sheet's slot pips */ { const bs=$('backtosheet'); if(bs) bs.hidden=true; }   /* the chip leads back to the sheet: no need while the sheet is open */ renderSheet(); $('bagsheet').hidden=false; scheduleThumb(); }   // PD-142.38.43: the Bag view is one overlay in both rooms and at every size
+function openSheet(){ closeMenu(); { const R=$('result'); if(R&&!rolling) R.classList.remove('on'); { const q=$('quickres'); if(q) q.classList.remove('on'); } }   /* round 13: a settled result card does not sit over the sheet's slot pips */ { const bs=$('backtosheet'); if(bs) bs.hidden=true; const dn=$('dmgnext'); if(dn) dn.hidden=true; }   /* the chip leads back to the sheet: no need while the sheet is open */ renderSheet(); $('bagsheet').hidden=false; scheduleThumb(); }   // PD-142.38.43: the Bag view is one overlay in both rooms and at every size
 function closeSheet(){ closeMenu(); $('bagsheet').hidden=true; }
 /* PD-142.14.27: the header's character chip is a picker: choose who is rolling without opening the sheet */
 function closeCharMenu(){ const o=$('bagcharmenu'); if(o) o.remove(); }
