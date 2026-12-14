@@ -30,6 +30,7 @@ export const navFor = page => {
       const cards = page.locator('#charlist .ch-card, #charlist [data-id]'), card = name ? cards.filter({ hasText: name }).first() : cards.first();
       const use = card.locator('.ch-usec'); const on = await use.evaluate(b => b.classList.contains('on') || b.getAttribute('aria-pressed') === 'true').catch(() => false);
       if (!on) await use.click(); else await click('#bagsheet #sheetclose');
+      if (phone() && await page.locator('#ssup').count()) await click('#ssup');   // sheet-pane stage 2: on a phone the sheet lands on the Strip; ^ brings the Panel
       await page.locator('#sheetpane:not([hidden]) #charlist .ch-sheet, #sheetpane:not([hidden]) #charlist .ch-subtab').first().waitFor();
     },
     async openGames() { await this.toPlay(); await click('#gamestab'); },   // the Games tab belongs to the Play room (slice 5)

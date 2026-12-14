@@ -530,3 +530,22 @@ body:has(#undotoast:not([hidden])) #charlist{padding-bottom:76px}#undotoast #und
 #sheetpane .ch-last{top:44px}
 #sheetnone{color:var(--dim);font-size:13px} #sheetnone .btn{margin-top:6px}
 @media (max-width:760px){ #sheetpane .ch-last{top:58px} }
+
+/* sheet-pane stage 2 (phone): Strip height for the Sheet tab. Handles: #paneclose = down, #ssup (^) = up, #paneopen = from Hidden to the Strip */
+#sheetstrip{display:none}
+@media (max-width:760px){
+  body.sstrip aside{height:calc(120px + env(safe-area-inset-bottom,0px));overflow:hidden;padding:8px 10px calc(6px + env(safe-area-inset-bottom,0px));box-sizing:border-box;touch-action:none}
+  body.sstrip aside>*:not(#sheetstrip){display:none!important}
+  body.sstrip #sheetstrip{display:flex;flex-direction:column;gap:8px;padding-top:14px}
+  body.sstrip #paneclose{bottom:calc(120px + env(safe-area-inset-bottom,0px) - 20px)}
+  #sheetstrip .ss-top{display:flex;align-items:center;gap:6px;min-width:0}
+  #sheetstrip select{min-width:0;max-width:34%;height:34px;font:inherit;font-weight:700;color:var(--ink);background:#1d212c;border:1px solid var(--line);border-radius:8px;padding:0 6px}
+  #sheetstrip .ss-pill{flex:none;font-size:12px;border:1px solid var(--line);border-radius:999px;padding:4px 9px;color:var(--ink);background:transparent;white-space:nowrap;min-height:34px;display:inline-flex;align-items:center;font-family:inherit}
+  #sheetstrip .ss-pill.hp{background:#1f3a2a}
+  #sheetstrip .ss-up{margin-left:auto;flex:none;width:44px;height:44px;margin-top:-4px;margin-bottom:-4px;border:1px solid var(--line);border-radius:10px;background:#1d212c;color:var(--ink);touch-action:none;display:grid;place-items:center} #sheetstrip .ss-up svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+  #sheetstrip .ss-chips{display:flex;gap:6px}
+  #sheetstrip .ss-chip{flex:1 1 0;min-width:0;display:flex;height:44px;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#1d212c}
+  #sheetstrip .ss-main{flex:1;min-width:0;border:0;background:none;color:var(--ink);font:inherit;font-size:12px;font-weight:600;padding:0 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
+  #sheetstrip .ss-zap{flex:none;width:36px;border:0;border-left:1px solid var(--line);background:none;color:var(--accent,#e8c45a);font-size:14px}
+}
+@media (max-width:760px){ #sheetstrip .ss-main{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:0;line-height:1.15} #sheetstrip .ss-main small{font-size:9px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim);font-weight:600} #sheetstrip .ss-main span{max-width:100%;overflow:hidden;text-overflow:ellipsis}}
