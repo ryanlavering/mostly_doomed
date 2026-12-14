@@ -90,12 +90,9 @@ export function bestFaceCenter(P,n,C){
   if(!(bd>base*1.03)) return C;
   return C.clone().addScaledVector(e1,bx).addScaledVector(e2,by);
 }
-export function buildGeometry(faces, atlas, radius, numSize, numRot, opts={}){
-  const pos=[],nor=[],uv=[],cb=[],rc=[]; let curRC=0; const panelF=opts.panel||0;
-  let curCell=[0,0,1,1]; const frameOf=new Map();
-  const maxHD=Math.max(...atlas.info.map(i=>i.halfDiag));   // one scale for every label so 8 and 10 print at the same size
-  const push=(p,n,u,v)=>{pos.push(p.x,p.y,p.z); nor.push(n.x,n.y,n.z); uv.push(u,v); cb.push(...curCell); rc.push(curRC);};
-  let R=0, SV=null;                                   // R: clamped radius, SV: shrunk vertex per original vertex id
+/** Corner rounding: every face pulled in by the clamped radius R (SV: shrunk vertex per original vertex id). */
+export function shrinkFaces(faces, radius){
+  let R=0, SV=null;
   if(radius>0){
     R=Math.min(radius, 0.3*Math.min(...faces.map(f=>f.d)));
     const byV=new Map(); faces.forEach(f=>f.idx.forEach(v=>{if(!byV.has(v))byV.set(v,[]); byV.get(v).push(f);}));
@@ -106,20 +103,44 @@ export function buildGeometry(faces, atlas, radius, numSize, numRot, opts={}){
     }
     faces=faces.map(f=>({...f, pts:f.idx.map(v=>SV.get(v).p.clone().addScaledVector(f.n,R))}));
   }
-  // flat faces
-  faces.forEach((f,i)=>{
-    const P=f.pts, n=f.n, m=P.length, p0=P[0], C=new THREE.Vector3(); let A=0;
+  return {faces,R,SV};
+}
+/** The frame of a (shrunk) face: C = where the numeral sits, up/right = its axes, r = inradius about C. Shared by buildGeometry and the word fit. */
+export function faceFrame(f, numRot, layout){
+    const P=f.pts, n=f.n, m=P.length;
+    const p0=P[0], C=new THREE.Vector3(); let A=0;
     for(let k=1;k<m-1;k++){const a=new THREE.Vector3().subVectors(P[k],p0).cross(new THREE.Vector3().subVectors(P[k+1],p0)).length();
       C.add(new THREE.Vector3().add(p0).add(P[k]).add(P[k+1]).multiplyScalar(a/3)); A+=a;}
-    C.multiplyScalar(1/A); if(!atlas.layout&&!f.smooth) C.copy(bestFaceCenter(P,n,C));   /* face-centred numerals sit at the point with the most room (owner 2026-12-08) */
+    C.multiplyScalar(1/A); if(!layout&&!f.smooth) C.copy(bestFaceCenter(P,n,C));   /* face-centred numerals sit at the point with the most room (owner 2026-12-08) */
     let far=P[0]; P.forEach(p=>{if(p.distanceTo(C)>far.distanceTo(C)+1e-6) far=p;});
     const equi=P.every(p=>Math.abs(p.distanceTo(C)-far.distanceTo(C))<1e-4*far.distanceTo(C)+1e-6);
-    const up=atlas.layout==='edges'?(Math.abs(n.z)>.999?new THREE.Vector3(1,0,0):new THREE.Vector3(0,0,1).addScaledVector(n,-n.z).normalize()):new THREE.Vector3().subVectors(far,C).normalize();   // 'edges' (long dice): up is the die's long axis
-    if(m===4&&equi&&atlas.layout!=='edges'){ up.copy(new THREE.Vector3().subVectors(P[1],P[0]).cross(n).normalize()); }   // squares: edge-aligned, like real d6 pips
-    if(atlas.layout!=='tips'&&atlas.layout!=='edges') up.applyAxisAngle(n,THREE.MathUtils.degToRad(numRot));   // corner numbers must keep pointing at their vertices
+    const up=layout==='edges'?(Math.abs(n.z)>.999?new THREE.Vector3(1,0,0):new THREE.Vector3(0,0,1).addScaledVector(n,-n.z).normalize()):new THREE.Vector3().subVectors(far,C).normalize();   // 'edges' (long dice): up is the die's long axis
+    if(m===4&&equi&&layout!=='edges'){ up.copy(new THREE.Vector3().subVectors(P[1],P[0]).cross(n).normalize()); }   // squares: edge-aligned, like real d6 pips
+    if(layout!=='tips'&&layout!=='edges') up.applyAxisAngle(n,THREE.MathUtils.degToRad(numRot));   // corner numbers must keep pointing at their vertices
     const right=new THREE.Vector3().crossVectors(up,n);
     let r=1e9; for(let k=0;k<m;k++){const a=P[k],b=P[(k+1)%m],o=new THREE.Vector3().subVectors(b,a).cross(n).normalize();
       r=Math.min(r,-new THREE.Vector3().subVectors(C,a).dot(o));}
+  return {C,up,right,r};
+}
+/** WORD SPIKE: per face, the outline for fitting text, in object units about the numeral point C with x = right, y = up: edges as outward half-planes [nx,ny,c] (inside: nx*x+ny*y <= c), the inradius r, the corner rounding R and rho = farthest corner / r. Same shrink and frame as buildGeometry, so the text lands where the numeral would. */
+export function wordFrames(faces, radius, numRot){
+  const {faces:sf,R}=shrinkFaces(faces,radius);
+  return sf.map(f=>{
+    const {C,up,right,r}=faceFrame(f,numRot,null), P=f.pts.map(p=>{ const d=p.clone().sub(C); return [d.dot(right),d.dot(up)]; });
+    const cx=P.reduce((a,q)=>a+q[0],0)/P.length, cy=P.reduce((a,q)=>a+q[1],0)/P.length;
+    const edges=P.map((a,i)=>{ const b=P[(i+1)%P.length]; let nx=b[1]-a[1], ny=a[0]-b[0]; const l=Math.hypot(nx,ny)||1; nx/=l; ny/=l; let c=nx*a[0]+ny*a[1]; if(nx*cx+ny*cy>c){ nx=-nx; ny=-ny; c=-c; } return [nx,ny,c]; });
+    return {r,R,edges,rho:Math.max(...P.map(q=>Math.hypot(q[0],q[1])))/r};
+  });
+}
+export function buildGeometry(faces, atlas, radius, numSize, numRot, opts={}){
+  const pos=[],nor=[],uv=[],cb=[],rc=[]; let curRC=0; const panelF=opts.panel||0;
+  let curCell=[0,0,1,1]; const frameOf=new Map();
+  const maxHD=Math.max(...atlas.info.map(i=>i.halfDiag));   // one scale for every label so 8 and 10 print at the same size
+  const push=(p,n,u,v)=>{pos.push(p.x,p.y,p.z); nor.push(n.x,n.y,n.z); uv.push(u,v); cb.push(...curCell); rc.push(curRC);};
+  let R=0, SV=null; ({faces,R,SV}=shrinkFaces(faces,radius));   // R: clamped radius, SV: shrunk vertex per original vertex id
+  // flat faces
+  faces.forEach((f,i)=>{
+    const P=f.pts, n=f.n, m=P.length, {C,up,right,r}=faceFrame(f,numRot,atlas.layout);
     const ic=opts.cellCap!=null?Math.min(i,opts.cellCap):i, col=ic%atlas.cols, row=Math.floor(ic/atlas.cols), cu=(col+.5)/atlas.cols, cv=1-(row+.5)/atlas.rows;
     const opx=atlas.layout?(atlas.layout==='tips'?Math.max(1,numSize/.65):atlas.layout==='pips'&&numSize>.65?Math.sqrt(numSize/.65):numSize/.65)*r/(atlas.unit||LAYOUT_UNIT[atlas.layout]):atlas.shrink?SMALL_FACE_FILL*numSize*r/(atlas.info[ic].halfDiag||maxHD):numSize*r/maxHD;                      // object units per atlas pixel: text box fits numSize * inradius
     curCell=[col/atlas.cols,1-(row+1)/atlas.rows,(col+1)/atlas.cols,1-row/atlas.rows];
