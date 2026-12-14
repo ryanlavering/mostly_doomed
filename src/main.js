@@ -12,6 +12,7 @@ import { SHAPES, assignLabels, hull, canonShape, registerRound } from './polyhed
 import { effectiveMark, ambiguousLabels } from './faceink.js';
 import { resolveVariant, variantList, defaultVariant, setFairMin, getFairMin, supportedSides, describeShape, faceHint, mappedTag, parseRoundId, roundId, hasRound, ROUND_MIN, dreidelStem, DREIDEL_LETTERS, DREIDEL_NAMES, dreidelInertia, dreidelCollider } from './oddball.js';
 import { FONTS, makeAtlas, LAYOUT_UNIT } from './atlas.js';
+import { splitBlocks } from './notation-split.js';
 import { buildGeometry, edgesFrames, wordFrames } from './geometry.js';
 import { mountExportPanel, runExport, run3mf, stlBase64 } from './export-ui.js';
 /* Stale-cache guard: the page (index.html) and these modules are separate files, and GitHub Pages lets browsers keep each for ~10 min, so right after a
@@ -234,6 +235,7 @@ const designByRef=r=>bag&&bag.designs.find(d=>designRef(d.id)===r);
 /* "4d6 + 6d10@bone + 3" -> {terms:[{count,sides,design?}], mod}. strict: an @design that is not in the bag is an error (typed text); stored text just drops it. */
 function parseNotation(str,strict=false){
   const terms=[]; let mod=0, n=0, group=1, note=null;
+  const sp=splitBlocks(str); if(sp.error) return {error:sp.error}; str=sp.text; const blocks=sp.blocks;   /* PD-294.1: face blocks {...} (case, spaces and quoted labels) are set aside before the text is lower-cased and split */
   { const gm=String(str).toLowerCase().match(/^\s*(\d+)\s*[x×]\s*(.*)$/); if(gm){ group=+gm[1]; str=gm[2]; if(group<2) return {error:'A group needs 2 or more rolls, e.g. 4x d20+2'}; } }   /* PD-142.14.1.2: "4x d20+2" = four separate rolls of d20+2 */
   { const am=String(str).toLowerCase().match(/^(.*[+-]\s*\d+)\s*(adv|dis)\s*$/); if(am&&/(^|[^\d])d20(?!\d)/.test(am[1])) str=am[1].replace(/(^|[^\d])d20(?!\d)/,'$1d20'+am[2]); }   /* PD-142.14.2.1.1: "d20+5 adv" = "d20adv+5" */
   const toks=String(str).toLowerCase().replace(/\s+/g,'').replace(/-/g,'+-').split('+').filter(Boolean);
@@ -252,14 +254,15 @@ function parseNotation(str,strict=false){
       if(m[7]){ const e=designByRef(m[7]); if(e) design=e.id; else if(strict&&bag) return {error:`No design "@${m[7]}" in the bag`}; }
       let faces=null;   /* PD-167: a face block {pack#n!flags} puts glyphs from a pack on the faces (docs/design/custom-set-grammar.md) */
       if(m[6]!==undefined){ if(sides===100) return {error:"Custom faces don't work on d% (two dice); use d10"}; 
-        const fb=parseFaceBlock(m[6]); if(fb.error) return fb; faces=fb.faces; }
+        const raw=blocks[+m[6]]; if(raw===undefined) return {error:`Can't read "${t}"`}; if(raw.includes('"')) return {error:'Quoted face labels are not supported yet'};   /* label lists arrive with PD-294.2 and .3 */
+        const fb=parseFaceBlock(raw.toLowerCase().replace(/\s+/g,'')); if(fb.error) return fb; faces=fb.faces; }
       if(!(sides in SIDES)&&sides!==100) return {error:sides===1?'d1 is parked (a one-sided die is not available yet); use d2 to d120':sides<1||sides>120?`d${m[2]} is out of range: any N from 2 to 120 works`:`d${m[2]} not supported${nearSides(sides)?' (nearest: '+nearSides(sides)+')':''} (use ${SIDE_LIST()})`};
       let variant=null; if(vname!==null){ const rv=resolveVariant(SHAPES,sides,vname); if(rv.error) return {error:rv.error}; variant=rv.variant===null?defaultVariant(SHAPES,sides):rv.variant; /* ~gem (the die plain dN means) drops to null in resolveVariant: build it as the gem, not the plain barrel (owner: a set of 10d9~gem loaded 10d9~barrel) */ if(rv.note) note=rv.note; if(rv.round) registerRound('d'+sides+'~'+variant); } else if(sides!==100) variant=defaultVariant(SHAPES,sides);   /* plain dN = the gem die only where no natural die exists and its record passes the fairness setting */   /* ~variant: aliases resolve to the canonical name, a default alias (d7~sphere) drops it (src/oddball.js) */
       if(reroll){ if(sides===100) return {error:"Reroll (r) doesn't work on d% (two dice); use d10"}; if(faces) return {error:"Reroll (r) doesn't work with custom faces"};
         const hit=range(1,sides).filter(v=>rerollHit(reroll,v)).length, txt=rerollTxt({reroll}); if(hit===sides) return {error:`${txt} would reroll every face of a d${sides}`}; if(!hit) return {error:`${txt} never matches a face of a d${sides}`}; }
       if(count<1) return {error:'Dice count must be at least 1'}; n+=count*(sides===100?2:1); terms.push({count,sides,...(design?{design}:{}),...(reroll?{reroll}:{}),...(keep?{keep}:{}),...(faces?{faces}:{}),...(variant?{variant}:{})}); }
     else if(/^-?\d+$/.test(t)) mod+=+t;
-    else return {error:`Can't read "${t}"`};
+    else return {error:`Can't read "${t.replace(/\{(\d+)\}/g,(_,i)=>blocks[+i]===undefined?_:'{'+(blocks[+i].includes('"')?blocks[+i]:blocks[+i].toLowerCase().replace(/\s+/g,''))+'}')}"`};   // show the block as typed (lower-cased and unspaced as before, unless it holds quoted labels)
   }
   if(!terms.length) return {error:'Add at least one die'};
   if(n*group>MAXDICE) return {error:`Too many dice (${n*group}); max ${MAXDICE}`};
