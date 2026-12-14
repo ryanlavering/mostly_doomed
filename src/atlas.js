@@ -28,7 +28,7 @@ export function makeAtlas(N, labels, fontKey, soft, pad2, opts={}){      // pad2
     let hd=1; for(const l of labels){ if(l==null) continue; if(l&&typeof l==='object'){ hd=Math.max(hd,80); continue; } const t=(pad2?String(l).padStart(2,'0'):String(l))+(mark==='dot'&&amb.has(pad2?String(l).padStart(2,'0'):String(l))&&(pad2?String(l).padStart(2,'0'):String(l)).length===1?'.':''), b=m.measureText(t); hd=Math.max(hd,Math.hypot(b.actualBoundingBoxLeft+b.actualBoundingBoxRight,b.actualBoundingBoxAscent+b.actualBoundingBoxDescent)/2); }
     const need=2*2.1*hd/opts.numSize;                       // cell side so the farthest corner (2.1 x inradius, a little margin) stays inside
     cell=Math.min(Math.floor(4096/cols), 768, Math.max(384, Math.ceil(need/32)*32)); }
-  if(opts.words&&labels.some(l=>l&&l.text)) cell=Math.min(Math.floor(4096/cols),512);   // WORD SPIKE: words need texture resolution; the cell holds the whole face outline
+  if(opts.words&&labels.some(l=>l&&l.text)) cell=Math.min(Math.floor(4096/cols),512);   // Word labels: words need texture resolution; the cell holds the whole face outline
   const ks=opts.shrink||1; if(ks!==1&&!opts.layout) cell=Math.round(cell*ks);   // many-faced oddballs (d120): a smaller cell and print keep the atlas texture small (software GL needed ~40 s for a 2816 px atlas)
   if(opts.layout){
     const kS=opts.layout==='edges'&&opts.shrink||1, kC=opts.layout==='edges'?(opts.cellK||1):1; if(kS!==1||kC!==1) cell=Math.round(cell*kS*kC);   // many-faced read-down dice (tuned d61 and up): half-size cells, numerals and unit scaled to match (a 2560 px atlas took 49 s to boot on software GL)
@@ -80,11 +80,11 @@ export function makeAtlas(N, labels, fontKey, soft, pad2, opts={}){      // pad2
   labels.forEach((lab,i)=>{
     const cx=(i%cols+.5)*cell, cy=(Math.floor(i/cols)+.5)*cell;
     if(lab==null){ info.push({halfDiag:1}); return; }      // a void face (oddball dice) stays blank
-    if(lab&&typeof lab==='object'&&lab.text&&wplan&&wplan[i]){            // WORD SPIKE: placed by the polygon fit (wplan), one font size for the whole die
+    if(lab&&typeof lab==='object'&&lab.text&&wplan&&wplan[i]){            // Word labels: placed by the polygon fit (wplan), one font size for the whole die
       const pl=wplan[i], inf={halfDiag:wplan.Hw,keep:[]}; info.push(inf); inf.items=pl.items;
       for(const [pass,[g,fill,blur]] of [[bg,'#000',soft],[mg,'#fff',0.6]].entries()){ g.filter=blur?`blur(${blur}px)`:'none'; const keep=drawFaceInk(g,cx,cy,pl.items,fill,cell); if(pass===0) inf.keep=keep; g.filter='none'; }
       return; }
-    if(lab&&typeof lab==='object'&&lab.text){            // WORD SPIKE (face grammar v2): a text label {id,text} is fitted to the face box (one line, or two split at a space) and drawn like a numeral
+    if(lab&&typeof lab==='object'&&lab.text){            // Word labels (face grammar v2): a text label {id,text} is fitted to the face box (one line, or two split at a space) and drawn like a numeral
       const side=px*1.5, R=px*1.0, ref=100; mg.font=`${weight} ${ref}px ${F.css}`; mg.textAlign='center';   // R: radius of the circle the whole text block must fit in (a triangle face's incircle is the tight case)
       const cap=(()=>{ const m=mg.measureText('H'); return m.actualBoundingBoxAscent+m.actualBoundingBoxDescent; })(), wid=t=>{ const m=mg.measureText(t); return m.actualBoundingBoxLeft+m.actualBoundingBoxRight; };
       const words=String(lab.text).split(' ').filter(Boolean), cands=[];
@@ -114,7 +114,7 @@ export function makeAtlas(N, labels, fontKey, soft, pad2, opts={}){      // pad2
 }
 
 
-/* WORD SPIKE (face grammar v2): lay every word label out inside its own face outline. Atlas px per object unit is k_i = Hw/(numSize*r_i), because the geometry scales a label by numSize*r/maxHD and every word reports halfDiag = Hw. One font size for the whole die: the largest size at which the worst word still fits its face. Returns plan[i] = {items} (+ plan.Hw), or null without face frames. */
+/* Word labels (face grammar v2): lay every word label out inside its own face outline. Atlas px per object unit is k_i = Hw/(numSize*r_i), because the geometry scales a label by numSize*r/maxHD and every word reports halfDiag = Hw. One font size for the whole die: the largest size at which the worst word still fits its face. Returns plan[i] = {items} (+ plan.Hw), or null without face frames. */
 function planWords(labels,W,cell,css,weight,px0){
   const fr=W.frames; if(!fr||fr.length<labels.length) return null;
   const g=document.createElement('canvas').getContext('2d'), ref=100; g.font=`${weight} ${ref}px ${css}`; g.textAlign='center';

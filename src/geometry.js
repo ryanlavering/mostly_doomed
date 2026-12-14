@@ -122,7 +122,7 @@ export function faceFrame(f, numRot, layout){
       r=Math.min(r,-new THREE.Vector3().subVectors(C,a).dot(o));}
   return {C,up,right,r};
 }
-/** WORD SPIKE: per face, the outline for fitting text, in object units about the numeral point C with x = right, y = up: edges as outward half-planes [nx,ny,c] (inside: nx*x+ny*y <= c), the inradius r, the corner rounding R and rho = farthest corner / r. Same shrink and frame as buildGeometry, so the text lands where the numeral would. */
+/** Word labels: per face, the outline for fitting text, in object units about the numeral point C with x = right, y = up: edges as outward half-planes [nx,ny,c] (inside: nx*x+ny*y <= c), the inradius r, the corner rounding R and rho = farthest corner / r. Same shrink and frame as buildGeometry, so the text lands where the numeral would. */
 export function wordFrames(faces, radius, numRot){
   const {faces:sf,R}=shrinkFaces(faces,radius);
   return sf.map(f=>{
