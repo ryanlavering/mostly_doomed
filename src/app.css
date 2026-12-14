@@ -585,3 +585,6 @@ body:has(#undotoast:not([hidden])) #charlist{padding-bottom:76px}#undotoast #und
 #ssmenu .ssm-h{font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim);padding:6px 6px 2px} #ssmenu .ssm-empty{color:var(--dim);font-size:12px;padding:10px 8px}
 #ssmenu .ssm-item{display:flex;align-items:center;width:100%;min-height:40px;text-align:left;border:0;border-radius:8px;background:none;color:var(--ink);font:inherit;font-size:13.5px;padding:2px 10px} #ssmenu .ssm-item.sub{padding-left:22px;color:var(--dim)}
 #ssmenu .ssm-item.hot{background:#2d3550;outline:1px solid var(--accent)} #ssmenu .ssm-item.off{opacity:.38}
+/* sheet pane rev 3: pick-up chip and cast bar */
+#pickup{position:absolute;left:50%;transform:translateX(-50%);top:34px;z-index:30;padding:5px 12px;font-size:12px;min-height:0}#pickup[hidden]{display:none}
+#castbar{position:absolute;left:50%;transform:translateX(-50%);bottom:84px;z-index:31;display:flex;gap:8px;align-items:center;background:var(--panel);color:var(--ink);border:1px solid var(--accent,#d9a441);border-radius:12px;padding:8px 10px;font-size:13px;box-shadow:0 3px 14px rgba(0,0,0,.55);max-width:calc(100% - 16px)}#castbar[hidden]{display:none}#castbar span{flex:1;min-width:0}

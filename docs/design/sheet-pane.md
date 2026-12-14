@@ -119,3 +119,11 @@ Targets on 390x844, starting with the character active and the Sheet tab open: p
 - **Failed**: the spell was cast and did nothing (a remote DC check, a counterspell, a miss that ends it). The slot **stays spent**, the dice on the mat are picked up, and the log line is marked "failed". It is an outcome on the cast, so it can also be set later from the roll-log row (Cast, Failed) while that cast is the latest.
 
 Quick rolls and item use commit at once and use the same single-snapshot Undo.
+
+### Built (rev 3, 2026-12-13)
+- Pending roll: `#pickup` (✕ Pick up, or Esc, or tapping another row) restores the dice from before; nothing was written.
+- One snapshot (`bagSnap`: characters + roll log + tracker) per commit; `offerCommit` / `undoCommit` in `src/main.js`; latest commit only, no expiry (the bar stays until dismissed or replaced). Strip item use shares it.
+- Cast commits on tap (log line "Cast <spell> (L<n>)", `cast:true`); `#castbar` offers Failed (slot stays, log line marked failed, dice picked up) and Undo cast (snapshot restore). Save spells put nothing on the mat.
+- Fourth chip: Attacks, Spells (Abilities for non-casters), Items, Checks. The per-chip ⚡ was replaced by the Adv/Dis/Quick toggles in each list.
+- Not yet: the sheet's own item-use rows and rests in `charui.js` still use closure undos; Failed toggle from the log row; death-save model.
+- Specs: `tests/sheet-commit.spec.mjs`.

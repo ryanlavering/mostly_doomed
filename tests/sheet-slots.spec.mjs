@@ -68,7 +68,7 @@ test('rolling a leveled spell row spends a slot with Undo; running out only warn
   const key = await app.run((pd, id) => pd.charOps.find(id).items[0].id, id);
   await app.run((pd, a) => { pd.bag.log.length = 0; return pd.sheetRoll(a.id, 'sdc:' + a.key, 'quick'); }, { id, key });
   expect(await app.run((pd, id) => pd.charOps.find(id).slots.used[1], id)).toBe(1);
-  await expect(page.locator('#undotoast')).toContainText('slot spent');
+  await expect(page.locator('#castbar')).toContainText('cast');
   await app.run((pd, a) => { pd.sheetRoll(a.id, 'sdc:' + a.key, 'quick'); pd.sheetRoll(a.id, 'sdc:' + a.key, 'quick'); }, { id, key });
   const out = await app.run((pd, id) => ({ used: pd.charOps.find(id).slots.used[1], text: pd.bag.log.slice(-1)[0] && JSON.stringify(pd.bag.log.slice(-1)[0]) }), id);
   expect(out.used).toBe(2); expect(out.text).toMatch(/No level 1\+ slot left/);

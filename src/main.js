@@ -151,7 +151,7 @@ import { mountHelp } from './help.js';
 import { FACE_SIDES, dealError, dealTerms, faceName, fmtFaces, parseFaceBlock } from './faces.js';
 import { GLYPH_BY_ID, PACK_LIST, adLibFor, dealGlyphs, fingerprint, hintFor, poolFor, sentenceFor, setStorySecret } from './story.js';
 import { createStoryTray } from './storyui.js';
-import { offerUndo } from './undotoast.js';
+import { offerUndo, hideUndo, showNote } from './undotoast.js';
 import { buildBlob, encodeBlob, decodeBlob, absoluteTimes } from './debuginfo.js';
 import { createRecorder, resolveTarget, targetFor } from './replay.js';
 import { createRollHistory } from './rollhist.js';
@@ -1315,25 +1315,42 @@ const setOps={
 { const open=setOps.open; setOps.open=function(...a){ if(lobbyHold()){ lobbyOff(); setPane('table'); } return open.apply(this,a); }; }   // PD-206 I9: a set pick in the lobby releases the hold first (the player's dice back), then the set's dice go on the mat
 /* characters spike stage 4: a row of a character's sheet. Resolved for the character (bonus in, traits applied), then either set out on the mat to be rolled by the player, or rolled in place (the lightning button). */
 function sheetRoll(cid,key,mode){ const c=chars.ops.find(cid); if(!c||gameRun()) return false; const row=sheetRolls(c,packRef()).find(r=>r.key===key); if(!row) return false;
-  if(row.noRoll){ const snap=row.spell?chars.ops.snapshot(cid):null, sp=row.spell, r=sp?chars.ops.castSpell(cid,sp.level,sp.name):null, slot=sp?(r&&r.none?` No level ${sp.level}+ slot left (advisory).`:r?` Spent a level ${r.level} slot, ${r.left} left.`:''):'';   /* owner 2026-12-12 (card .41): a save spell's DC is its cast, like an attack: tapping posts the DC to the log (nothing rolled) and spends the slot, with Undo */
-    bag.log.push({ts:Date.now(),notation:'DC',label:`${row.label} · ${c.name}`,total:'DC '+row.dc,detail:'',items:[{text:`Targets save against DC ${row.dc}.${slot}`}],character:cid,tags:row.tags}); chars.ops.event(cid,'roll',`${row.label}: DC ${row.dc}${slot}`,{key}); save(); try{ renderLog(); }catch(e){}
+  const snap=bagSnap(), prev=pendingPrev(); hideCastBar(); { const d=$('dmgnext'); if(d) d.hidden=true; }   /* sheet pane rev 3: ONE snapshot of characters + log + tracker before anything commits; the next action clears the cast bar */
+  if(row.noRoll){ const sp=row.spell, r=sp?chars.ops.castSpell(cid,sp.level,sp.name):null, slot=sp?(r&&r.none?` No level ${sp.level}+ slot left (advisory).`:r?` Spent a level ${r.level} slot, ${r.left} left.`:''):'';   /* owner 2026-12-12 (card .41): a save spell's DC is its cast, like an attack: tapping posts the DC to the log (nothing rolled) and spends the slot */
+    bag.log.push({ts:Date.now(),notation:'DC',label:`${row.label} · ${c.name}`,total:'DC '+row.dc,detail:'',items:[{text:`Targets save against DC ${row.dc}.${slot}`}],character:cid,tags:row.tags,...(sp?{cast:true}:{})}); chars.ops.event(cid,'roll',`${row.label}: DC ${row.dc}${slot}`,{key}); save(); try{ renderLog(); }catch(e){}
     try{ showQuick(`${row.label} · ${c.name}`,'DC '+row.dc,[{text:`Targets save against DC ${row.dc}.${slot}`}],''); if(r&&r.none) toast(`No level ${sp.level}+ slot left for ${sp.name}. Cast anyway (advisory).`); }catch(e){}
-    if(r&&!r.none&&typeof renderSheet==='function'){ try{ renderSheet(); }catch(e){} }   /* round 14: the pips repaint at once (the first tap used to leave them stale) */
-    if(r&&!r.none&&snap) offerUndo(`${sp.name}: level ${r.level} slot spent.`,()=>{ chars.ops.restore(snap); if(typeof renderSheet==='function') try{ renderSheet(); }catch(e){} }); return true; }
+    if(typeof renderSheet==='function'){ try{ renderSheet(); }catch(e){} }   /* round 14: the pips repaint at once (the first tap used to leave them stale) */
+    offerCommit(sp?`${sp.name}: cast${r&&!r.none?` (level ${r.level} slot spent)`:''}.`:`${row.label}: DC ${row.dc}.`,snap,{cast:!!sp}); return true; }
   const res=resolveRoll({terms:row.terms,mod:row.bonus,ability:row.ability},c,row.tags); if(res.error) return false;
   if(c.active&&(c.active.adv||c.active.dis)&&['attack','check','save','initiative'].some(t=>row.tags.includes(t))) chars.ops.edit(cid,{active:Object.fromEntries(Object.entries(c.active).filter(([k])=>k!=='adv'&&k!=='dis'))});   /* decision 13: Advantage and Disadvantage clear after the roll they were used on */
   for(const t of conditionAdvice(c.conditions,row.tags)) res.notes.push({trait:'cond',name:'Condition',text:t});   /* round 11: advisory condition lines on every sheet roll (quick and mat), never changing the dice */
-  { const sp=row.spell; if(sp){ const snap=chars.ops.snapshot(cid), r=chars.ops.castSpell(cid,sp.level,sp.name); if(r&&r.none) res.notes.push({trait:'slot',name:'Spell slot',text:`No level ${sp.level}+ slot left for ${sp.name}. Cast anyway (advisory): a rest or the pips on the sheet fix it.`});   /* owner 2026-12-12: casting spends a slot, with Undo; running out only warns */
-    else if(r){ res.notes.push({trait:'slot',name:'Spell slot',text:`Spent a level ${r.level} slot${r.upcast?` (upcast from ${sp.level})`:''}, ${r.left} left.`}); offerUndo(`${sp.name}: level ${r.level} slot spent.`,()=>{ chars.ops.restore(snap); if(typeof renderSheet==='function') try{ renderSheet(); }catch(e){} }); } } }
+  const sp=row.spell; if(sp){ const r=chars.ops.castSpell(cid,sp.level,sp.name); if(r&&r.none) res.notes.push({trait:'slot',name:'Spell slot',text:`No level ${sp.level}+ slot left for ${sp.name}. Cast anyway (advisory): a rest or the pips on the sheet fix it.`});   /* owner 2026-12-12: casting spends a slot; running out only warns */
+    else if(r) res.notes.push({trait:'slot',name:'Spell slot',text:`Spent a level ${r.level} slot${r.upcast?` (upcast from ${sp.level})`:''}, ${r.left} left.`});
+    bag.log.push({ts:Date.now(),notation:'Cast',label:`Cast ${sp.name} (L${r&&!r.none?r.level:sp.level}) · ${c.name}`,total:'',detail:'',character:cid,tags:row.tags,cast:true}); save(); try{ renderLog(); }catch(e){} }   /* rev 3: a cast commits when the row is tapped */
   const label=`${row.label} · ${c.name}`, notation=fmtNotation(res.terms,res.mod);
-  if(mode==='quick'){ return setOps.quickOf({name:label,terms:res.terms,mod:res.mod,logExtra:(detail,total)=>{ const notes=traitReports(res.notes,detail); chars.ops.event(cid,'roll',`${row.label} ${total} (quick) ${notes.length?'('+notes.join('; ')+')':''}`.trim(),{key,detail}); initFromRoll(cid,key,total); return {character:cid,tags:row.tags,...(notes.length?{notes}:{})}; }})!==null; }
+  if(mode==='quick'){ const ok=setOps.quickOf({name:label,terms:res.terms,mod:res.mod,logExtra:(detail,total)=>{ const notes=traitReports(res.notes,detail); chars.ops.event(cid,'roll',`${row.label} ${total} (quick) ${notes.length?'('+notes.join('; ')+')':''}`.trim(),{key,detail}); initFromRoll(cid,key,total); return {character:cid,tags:row.tags,...(notes.length?{notes}:{})}; }})!==null; if(ok) offerCommit(`${row.label} rolled.`,snap,{cast:!!sp}); return ok; }
   checkpoint(); { const bx=$('rollbox'); if(bx){ bx.value=''; bx.classList.remove('bad'); bx.title=DOCK_TIP; } }
-  rollCtx={label,character:cid,key,tags:row.tags,notes:res.notes,notation}; state.notation=notation; state.shape='custom'; bag.active.set=null; rollSetId=null; closeSheet(); buildDice(); startRoll(false,true); syncUI(); save(); if(phoneMQ.matches&&roomNow()==='play'&&roomTab.play==='sheet'&&sheetH==='panel'&&$('sheetpane').contains($('charlist'))){ stripScroll=document.querySelector('aside').scrollTop; sheetH='strip'; syncStrip(); } return true; }   /* drop on place: a row tapped in Panel puts the dice out and drops to the Strip; ^ comes back to the same scroll */
+  rollCtx={label,character:cid,key,tags:row.tags,notes:res.notes,notation,prev}; state.notation=notation; state.shape='custom'; bag.active.set=null; rollSetId=null; closeSheet(); buildDice(); startRoll(false,true); syncUI(); save(); showPickup(); if(sp) offerCommit(`${sp.name}: cast.`,snap,{cast:true,ctx:rollCtx}); if(phoneMQ.matches&&roomNow()==='play'&&roomTab.play==='sheet'&&sheetH==='panel'&&$('sheetpane').contains($('charlist'))){ stripScroll=document.querySelector('aside').scrollTop; sheetH='strip'; syncStrip(); } return true; }   /* drop on place: a row tapped in Panel puts the dice out and drops to the Strip; ^ comes back to the same scroll */
+/* sheet pane rev 3 (docs/design/sheet-pane.md): dice set out on the mat are only PENDING (pick-up changes nothing); a roll commits when its result lands, a cast when its row is tapped. Each commit takes one snapshot and the one Undo restores it, for the latest commit only. */
+let lastCommit=null;
+function bagSnap(){ return {chars:structuredClone(bag.characters),log:structuredClone(bag.log),init:bag.init?structuredClone(bag.init):undefined}; }
+function offerCommit(text,snap,{cast=false,ctx=null}={}){ lastCommit={snap,cast,ctx}; if(cast){ hideUndo(); showCastBar(text); } else { hideCastBar(); offerUndo(text,undoCommit,2**30); } }
+function undoCommit(){ const c=lastCommit; if(!c||!bag) return; lastCommit=null; hideCastBar(); hideUndo(); bag.characters.splice(0,bag.characters.length,...c.snap.chars); bag.log=c.snap.log; bag.init=c.snap.init; if(c.ctx&&rollCtx===c.ctx) pickUp(); save(); try{ renderLog(); }catch(e){} try{ renderSheet(); }catch(e){} if(document.body.classList.contains('sstrip')) drawSheetStrip(); }
+function showCastBar(text){ let b=$('castbar'); if(!b){ b=el('div',''); b.id='castbar'; b.setAttribute('role','status'); ($('stage')||document.body).append(b); }
+  const f=el('button','btn','Failed'); f.id='castfailed'; f.type='button'; f.title='The cast happened but did nothing (a failed check on the DM\'s side): the slot stays spent'; f.onclick=castFailed;
+  const u=el('button','btn pri','Undo cast'); u.id='castundo'; u.type='button'; u.title='It never happened: the slot comes back'; u.onclick=undoCommit;
+  b.replaceChildren(el('span','',text),f,u); b.hidden=false; }
+function hideCastBar(){ const b=$('castbar'); if(b) b.hidden=true; }
+function castFailed(){ const c=lastCommit; if(!c||!c.cast) return; const e=[...bag.log].reverse().find(x=>x.cast); if(e){ e.failed=true; e.detail=(e.detail?e.detail+' ':'')+'Failed: the slot stays spent.'; } if(c.ctx&&rollCtx===c.ctx) pickUp(); lastCommit=null; hideCastBar(); save(); try{ renderLog(); }catch(er){} showNote('Cast failed. The slot stays spent.'); }
+function pendingPrev(){ return rollCtx&&placed&&rollCtx.prev?rollCtx.prev:{shape:state.shape,notation:state.notation,setId:rollSetId,set:bag.active.set}; }   /* tapping another row while one is pending replaces it: the way back is still the dice from before the first */
+function showPickup(){ let p=$('pickup'); if(!p){ p=el('button','btn','\u2715 Pick up'); p.id='pickup'; p.type='button'; p.title='Pick the dice up without rolling (Esc)'; p.onclick=()=>pickUp(); ($('stage')||document.body).append(p); } p.hidden=false; }
+function pickUp(){ const p=$('pickup'); if(p) p.hidden=true; const cx=rollCtx; if(!cx||!cx.prev) return; rollCtx=null; const pv=cx.prev; state.shape=pv.shape; state.notation=pv.notation; rollSetId=pv.setId; if(pv.set!==undefined) bag.active.set=pv.set; buildDice(); startRoll(false,true); syncUI(); save(); }
+addEventListener('keydown',e=>{ if(e.key==='Escape'){ const p=$('pickup'); if(p&&!p.hidden&&rollCtx&&placed&&!document.querySelector('#bagsheet:not([hidden])')){ pickUp(); } } });
 /* characters spike stage 5: one die on the mat for a screen of the character UI (the level-up hit die). The player throws it; the result goes to onResult and the sheet reopens on the character screen. */
 function matDie(cid,sides,label,onResult){ return matRoll(cid,'1d'+sides,label,onResult); }
 function matRoll(cid,notation,label,onResult){ const c=chars.ops.find(cid); if(!c||gameRun()) return false; if(parseNotation(notation).error) return false;
   checkpoint(); { const bx=$('rollbox'); if(bx){ bx.value=''; bx.classList.remove('bad'); bx.title=DOCK_TIP; } }
-  rollCtx={label:`${label} · ${c.name}`,character:cid,key:'die',tags:[],notes:[],notation,onResult}; state.notation=notation; state.shape='custom'; bag.active.set=null; rollSetId=null; closeSheet(); buildDice(); startRoll(false,true); syncUI(); save(); return true; }
+  const prev=onResult?null:pendingPrev(); rollCtx={label:`${label} · ${c.name}`,character:cid,key:'die',tags:[],notes:[],notation,onResult,prev}; state.notation=notation; state.shape='custom'; bag.active.set=null; rollSetId=null; closeSheet(); buildDice(); startRoll(false,true); syncUI(); save(); if(!onResult) showPickup(); return true; }
 /* roll lines: a mini die chip in front of each term's text, like the set list */
 const designChipJ=id=>{ const e=id&&entryOf(id); return e?(bag.pending[e.id]||e.design):liveChipJ(); };
 /* a group roll (PD-142.14.1.2): the same terms rolled N separate times, each with the modifier added; one line per roll */
@@ -1471,14 +1488,14 @@ let secretArmed=false;
 function syncSecret(){ document.querySelectorAll('[data-secret]').forEach(b=>{ b.classList.toggle('on',secretArmed); b.setAttribute('aria-pressed',secretArmed); }); }
 function addLog(e){ if(!bag) return;
   if(secretArmed&&!e.note&&(e.total!==undefined||e.items)){ e={...e,secret:true}; secretArmed=false; syncSecret(); }   /* the armed roll is marked secret as it lands, then the switch resets */ bag.log.push({ts:Date.now(),...(bag.roller?{roller:bag.roller}:{}),...e}); if(bag.log.length>LOG_MAX) bag.log=bag.log.slice(-LOG_MAX); save(); renderLog(); }
-function logRoll(total,detail,items,modText,story,noTotal){ if(!bag) return; const st=rollSetId&&setOps.find(rollSetId)&&state.shape==='custom'&&setNotation(setOps.find(rollSetId))===state.notation?setOps.find(rollSetId):null;
+function logRoll(total,detail,items,modText,story,noTotal){ if(!bag) return; const cx0=rollCtx&&state.shape==='custom'&&state.notation===rollCtx.notation?rollCtx:null, commitSnap=cx0&&!cx0.onResult?bagSnap():null; const st=rollSetId&&setOps.find(rollSetId)&&state.shape==='custom'&&setNotation(setOps.find(rollSetId))===state.notation?setOps.find(rollSetId):null;
   if(st) st.last={total:Number.isNaN(+total)?total:+total,at:Date.now()};
   const look=st&&st.table?lookupTable(st.table,total):null;
   const cx=rollCtx&&state.shape==='custom'&&state.notation===rollCtx.notation?rollCtx:null, reports=cx?traitReports(cx.notes,detail||''):[]; rollNotes=reports;   /* PD-142.14.40: conditions add advisory lines, never change the roll */   /* characters: a sheet roll carries its character, tags, the numbers used and what the traits did */
   addLog({set:cx?cx.label:st?st.name:null,...(st?{setId:st.id}:{}),notation:state.shape==='custom'?state.notation.replace(/(~d\d+)(?![\w])/gi,'$1 (mapped)'):state.shape==='set7'?'Standard 7':state.shape+mappedTag(SHAPES,state.shape),total:noTotal?'':String(total),detail:detail||'',...(items?{items,modText}:{}),...(story?{story}:{}),...(look?{lookup:look}:{}),...(cx?{character:cx.character,tags:cx.tags,...(reports.length?{notes:reports}:{})}:selChar()?{character:selChar().id}:{})});
   if(cx) chars.ops.event(cx.character,'roll',`${cx.label.split(' · ')[0]} ${total}${reports.length?' ('+reports.join('; ')+')':''}`,{at:bag.log.at(-1).ts,key:cx.key,detail:detail||''});
   if(cx) initFromRoll(cx.character,cx.key,total);
-  if(cx&&!cx.onResult) backToSheet(cx.character,cx.key);
+  if(cx&&!cx.onResult){ backToSheet(cx.character,cx.key); { const p=$('pickup'); if(p) p.hidden=true; } if(commitSnap&&!(lastCommit&&lastCommit.ctx===cx&&lastCommit.cast)) offerCommit(`${cx.label.split(' · ')[0]} ${total}.`,commitSnap,{ctx:cx}); }
   if(cx&&cx.onResult){ const done=cx.onResult; rollCtx=null; setTimeout(()=>{ done(+total); sheetTab='characters'; openSheet(); },600); }   /* the die has settled: back to the character screen with the number */
   return look; }
 let rollCtx=null, rollNotes=[];   /* characters spike stage 4: set by sheetRoll just before the dice go on the mat; logRoll uses it only while the dice on the mat are still that roll */
@@ -2082,7 +2099,7 @@ cv.addEventListener('pointermove',e=>{ if(dieLP&&Math.hypot(e.clientX-dieLP.x,e.
 for(const ev of ['pointerup','pointercancel']) cv.addEventListener(ev,dieLPclear);
 cv.addEventListener('contextmenu',e=>{ if(!rolling) return; const hi=pickDie(e.clientX,e.clientY); if(hi>=0) dieMenu(hi); });
 function startRoll(launch=false,place=false,vel=null){        // launch: re-roll from the dice's current spots (shake / flick) instead of dropping them from above
-  if(!dice.length) return; if(game&&!place&&!gameBeforeRoll()) return; if(state.sound) audioInit();
+  if(!dice.length) return; if(game&&!place&&!gameBeforeRoll()) return; if(state.sound) audioInit(); if(!place){ const pk=$('pickup'); if(pk) pk.hidden=true; }   /* thrown: no longer pending */
   if(rrPend&&rrPend.manual&&settled&&rolling){ rrAccept=true; rrQuiet=true; try{ finishRoll(); }finally{ rrAccept=false; rrQuiet=false; } }   /* PD-212: a new roll while a manual reroll is waiting: the first values stand and are logged (quietly), the reroll is dropped */
   const prev=launch&&rolling&&bodies.length===dice.length?bodies.map(b=>({p:b.position.clone(),q:b.quaternion.clone()})):null;
   gameCallout=null; placed=false; rollKey=state.shape+'|'+state.notation; clearFx(); clearLeans(); const wasRolling=rolling; rolling=true; settled=false; rerollPhase=false; fitArmed=true; fitTarget=null; camManual=false; document.body.classList.add('throwing'); rollT=0; restT=0; retries=0; freeTries=0; clearReroll(); $('result').classList.remove('on'); designRoom=false; syncMode(); syncDock();
@@ -2723,7 +2740,7 @@ function drawSheetStrip(){ if($('ssmenu')) return; const c=sheetChar(), box=$('s
   const r2=buildStripChips(c,{el,ref:packRef(),mode,toast,closed:()=>drawSheetStrip(),
     adjust:(cc,k)=>{ const n={ ...((chars.ops.find(cc.id)||cc).active||{}) }, was=!!n[k]; delete n.adv; delete n.dis; if(!was) n[k]=true; chars.ops.edit(cc.id,{active:n}); },
     run:(cc,r,quick)=>{ if(r.key==='death'){ matRoll(cc.id,'1d20','Death save',()=>{}); return; }
-      if(r.item){ const snap=chars.ops.snapshot(cc.id), u=chars.ops.useItem(cc.id,r.item); if(u.ok){ toast(`Used ${r.label.replace(/\s*\(\d+\)$/,'')}`); offerUndo(`Used ${r.label.replace(/\s*\(\d+\)$/,'')}.`,()=>{ chars.ops.restore(snap); drawSheetStrip(); }); } else toast(u.errors.join('; ')); drawSheetStrip(); return; }
+      if(r.item){ const snap=bagSnap(), u=chars.ops.useItem(cc.id,r.item); if(u.ok){ toast(`Used ${r.label.replace(/\s*\(\d+\)$/,'')}`); offerCommit(`Used ${r.label.replace(/\s*\(\d+\)$/,'')}.`,snap); } else toast(u.errors.join('; ')); drawSheetStrip(); return; }
       sheetRoll(cc.id,r.key,quick||r.noRoll?'quick':'mat'); drawSheetStrip(); }});
   box.replaceChildren(r1,r2); }
 phoneMQ.addEventListener&&phoneMQ.addEventListener('change',()=>{ syncStrip(); });

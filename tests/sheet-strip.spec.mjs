@@ -7,10 +7,10 @@ async function setup(page, app) {
 }
 const useFirst = async (page, app) => { await app.nav.openBag(); await page.locator('#sheettabs button[data-tab="characters"]').click(); await page.locator('#charlist .ch-card').first().locator('.ch-usec').click(); };
 const asideH = page => page.locator('aside').evaluate(e => Math.round(e.getBoundingClientRect().height));
-test('Use lands on the Strip: name, HP, AC, three chips, and a big mat', async ({ app, page }) => {
+test('Use lands on the Strip: name, HP, AC, four chips, and a big mat', async ({ app, page }) => {
   await setup(page, app); await useFirst(page, app);
   await expect(page.locator('#sheetstrip')).toBeVisible(); expect(await asideH(page)).toBeLessThan(140);
-  await expect(page.locator('#sshp')).toContainText('28/28'); await expect(page.locator('#sheetstrip .ss-chip')).toHaveCount(3);
+  await expect(page.locator('#sshp')).toContainText('28/28'); await expect(page.locator('#sheetstrip .ss-chip')).toHaveCount(4);
   expect(await page.locator('#stage').evaluate(e => e.getBoundingClientRect().height)).toBeGreaterThan(680);
   await page.evaluate(() => window.__pd.renderOnce && window.__pd.renderOnce()); await page.waitForTimeout(300); await page.screenshot({ path: '/tmp/claude-1000/s/895256348926/scratchpad/strip-390.png' });
 });
@@ -25,7 +25,7 @@ test('^ opens the Panel, a row tap drops back to the Strip, v goes Strip then Hi
 });
 test('the three Strip chips are lists: a tap repeats the last row, a drag picks a row, grayed rows explain themselves, skills sit in a second column', async ({ app, page }) => {
   await setup(page, app); await useFirst(page, app);
-  await expect(page.locator('#sheetstrip .ss-chip')).toHaveText([/Attacks/, /Items/, /Checks/]);
+  await expect(page.locator('#sheetstrip .ss-chip')).toHaveText([/Attacks/, /Abilities/, /Items/, /Checks/]);
   await page.locator('#sheetstrip .ss-chip[data-list=attacks]').click({ position: { x: 20, y: 20 } });   // a tap: the last (here the first) attack goes on the mat
   await expect(page.locator('#sheetstrip')).toBeVisible(); await expect(page.locator('#name')).toContainText(/longsword/i);
   const chip = page.locator('#sheetstrip .ss-chip[data-list=checks]'), bb = await chip.boundingBox(); const cx = bb.x + bb.width / 2, cy = bb.y + bb.height / 2;

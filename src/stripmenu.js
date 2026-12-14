@@ -1,4 +1,4 @@
-// Sheet pane stage 2b (phone Strip): three press-and-drag lists in place of the roll chips (docs/design/sheet-pane.md).
+// Sheet pane stage 2b (phone Strip): four press-and-drag lists in place of the roll chips (docs/design/sheet-pane.md).
 //   1 Attacks (attacks and their damage)   2 Spells and items (spell rows, slots, items with uses)   3 Checks (Initiative, saves, ability checks, death save; skills in a second column)
 // A tap repeats the last row used in that list; a press that holds or moves opens the list above the finger, drag to a row and release to roll it.
 // A release on the chip itself keeps the list open (tap a row), and so does Enter on the chip. Rows that cannot be used now stay in place, grayed, with a reason.
@@ -18,7 +18,7 @@ export function stripBuckets(c, ref) {
     ...rows.filter(r => r.kind === 'CHECK').map(r => row(r)),
   ];
   const skills = rows.filter(r => r.kind === 'SKILL').map(r => row(r));
-  return { attacks: { name: 'Attacks', cols: [att] }, spells: { name: hasSlots(c) || sp.length ? 'Spells' : 'Items', cols: [[...sp, ...items]] }, checks: { name: 'Checks', cols: [checks, skills] } };
+  return { attacks: { name: 'Attacks', cols: [att] }, spells: { name: hasSlots(c) || sp.length ? 'Spells' : 'Abilities', cols: [sp] }, items: { name: 'Items', cols: [items] }, checks: { name: 'Checks', cols: [checks, skills] } };
 }
 
 /** The last row of this list the character rolled (from the character log), else the first usable row. */
@@ -29,7 +29,7 @@ function lastOf(c, list) {
 }
 const usedMost = (c, list) => { const n = {}; for (const e of c.log || []) if (e.type === 'roll' && e.data && e.data.key) n[e.data.key] = (n[e.data.key] || 0) + 1; return list.filter(r => n[r.key] && !r.off).sort((a, b) => n[b.key] - n[a.key]).slice(0, 3); };
 
-/** Build the three chips. deps: { el, ref, mode:{quick}, run(c,row,quick), ops, toast, adjust(c,'adv'|'dis') } */
+/** Build the four chips. deps: { el, ref, mode:{quick}, run(c,row,quick), ops, toast, adjust(c,'adv'|'dis') } */
 export function buildStripChips(c, deps) {
   const { el, ref, run, toast, mode } = deps, B = stripBuckets(c, ref), box = el('div', 'ss-chips');
   let menu = null, hot = null, scrollTimer = 0;
@@ -63,7 +63,7 @@ export function buildStripChips(c, deps) {
   }
   const under = (x, y) => { const e = document.elementFromPoint(x, y); return e && e.closest && e.closest('.ssm-item'); };
   const toggleAt = (x, y) => { const e = document.elementFromPoint(x, y); return e && e.closest && e.closest('.ssm-tog'); };
-  for (const [id, bucket] of [['attacks', B.attacks], ['spells', B.spells], ['checks', B.checks]]) {
+  for (const [id, bucket] of [['attacks', B.attacks], ['spells', B.spells], ['items', B.items], ['checks', B.checks]]) {
     const list = bucket.cols.flat(), last = lastOf(c, list);
     const chip = el('button', 'ss-chip'); chip.type = 'button'; chip.dataset.list = id; chip.setAttribute('aria-haspopup', 'menu');
     chip.append(el('small', '', bucket.name + ' ▴'), el('span', '', last ? last.label.replace(/\s*(attack|damage|save)?\s*\(.*\)$/i, '').replace(/\s*attack$/i, '') : 'None')); if (!list.length) chip.classList.add('off');
