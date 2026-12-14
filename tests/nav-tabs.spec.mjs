@@ -2,12 +2,12 @@
 import { test, expect } from './helpers/app.mjs';
 test.beforeEach(async ({ shared }) => { await shared.reset(7); await shared.run(pd => pd.endGame()); });
 test.describe('room tabs', () => {
-  test('Design shows no tabs (just Undo / Redo); Play shows Table, Games, Log (PD-142.38.41)', async ({ shared: app }) => {
+  test('Design shows no tabs (just Undo / Redo); Play shows Table, Sheet, Games, Log (PD-142.38.41)', async ({ shared: app }) => {
     const p = app.page; await app.nav.toDesign();
     const vis = () => p.$$eval('#paneltabs button[data-pane]', bs => bs.filter(b => getComputedStyle(b).display !== 'none').map(b => b.dataset.pane));
     expect(await vis()).toEqual([]);
     await app.nav.toPlay();
-    expect(await vis()).toEqual(['table', 'games', 'log']);
+    expect(await vis()).toEqual(['table', 'sheet', 'games', 'log']);
   });
   test('Look holds the design controls, Table the dice chips and roll feel; the last tab per room is kept', async ({ shared: app }) => {
     const p = app.page; await app.nav.toDesign();
