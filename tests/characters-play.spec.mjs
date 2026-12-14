@@ -4,7 +4,7 @@ const HERO = { class: 'Fighter', level: 3, xp: 1000, hitDie: 10, ac: 16, hp: { m
 async function openSheet(page, app) {
   await app.open();
   const id = await page.evaluate(h => { for (const c of [...window.__pd.charOps.list()]) window.__pd.charOps.remove(c.id); const id = window.__pd.charOps.create('Brann'); window.__pd.charOps.edit(id, h); return id; }, HERO);
-  await page.click('#bagbtn'); await page.click('#sheettabs button[data-tab="characters"]'); await page.locator('#charlist .ch-card, #charlist [data-id]').first().click();
+  await app.nav.openSheet();
   return id;
 }
 test('HP: damage and heal from the sheet, clamped, each one a character log line', async ({ app, page }) => {

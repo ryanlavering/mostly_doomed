@@ -55,7 +55,7 @@ import { test as utest, expect as uexpect } from './helpers/app.mjs';
 utest('a character can have conditions: chips on the sheet, a palette, a log line, and they survive a reload', async ({ app, page }) => {
   await app.open();
   const id = await page.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); const i = o.create('Mira'); o.edit(i, { class: 'Wizard', hp: { max: 16, cur: 16 } }); return i; });
-  await page.click('#bagbtn'); await page.click('#sheettabs button[data-tab="characters"]'); await page.locator('#charlist .ch-card, #charlist [data-id]').first().click();
+  await app.nav.openSheet();
   await page.click('#chcondmore'); await page.click('#chcondpal [data-cond="Frightened"]');
   await uexpect(page.locator('#chconds [data-cond="Frightened"]')).toBeVisible();
   let c = await page.evaluate(i => window.__pd.charOps.find(i), id); uexpect(c.conditions).toEqual(['Frightened']); uexpect(c.log.at(-1)).toMatchObject({ type: 'cond', text: 'Frightened on' });

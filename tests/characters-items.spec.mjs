@@ -3,7 +3,7 @@ import { test, expect } from './helpers/app.mjs';
 async function openItems(page, app) {
   await app.open();
   const id = await page.evaluate(() => { const pd = window.__pd; for (const c of [...pd.charOps.list()]) pd.charOps.remove(c.id); pd.bag.itemLibrary = []; const id = pd.charOps.create('Brann'); pd.charOps.edit(id, { class: 'Fighter' }); return id; }); 
-  await page.click('#bagbtn'); await page.click('#sheettabs button[data-tab="characters"]'); await page.locator('#charlist .ch-card, #charlist [data-id]').first().click();
+  await app.nav.openSheet();
   await page.click('.ch-subtab[data-sub="items"]'); return id;
 }
 const addItem = async (page, name, { type, uses, notes } = {}) => {

@@ -46,7 +46,7 @@ test('ops: castSpell spends and upcasts, runs out without blocking, rests restor
 test('the sheet shows pips; a tap spends and gives back; Long rest restores with an Undo bar', async ({ app, page }) => {
   await app.open({ seed: 5 });
   const id = await app.run(pd => { const o = pd.charOps; o.list().slice().forEach(c => o.remove(c.id)); const id = o.create('Mira'); o.edit(id, { class: 'Wizard', level: 1, hp: { max: 8, cur: 3 } }); return id; });
-  await page.click('#bagbtn'); await page.click('#sheettabs button[data-tab="characters"]'); await page.click('#charlist .ch-card');
+  await app.nav.openSheet();
   await expect(page.locator('#chslots .ch-pip')).toHaveCount(2);
   await page.locator('#chslots .ch-pip[data-lv="1"]').first().click();
   await expect(page.locator('#chslots .ch-pip.spent')).toHaveCount(1);
@@ -78,7 +78,7 @@ test('rolling a leveled spell row spends a slot with Undo; running out only warn
 test('Edit: typed slots override the class table; an item can be set to come back on a rest', async ({ app, page }) => {
   await app.open({ seed: 5 });
   const id = await app.run(pd => { const o = pd.charOps; o.list().slice().forEach(c => o.remove(c.id)); const id = o.create('Brann'); o.edit(id, { class: 'Fighter', level: 3, hp: { max: 10, cur: 10 } }); return id; });
-  await page.click('#bagbtn'); await page.click('#sheettabs button[data-tab="characters"]'); await page.click('#charlist .ch-card');
+  await app.nav.openSheet();
   await expect(page.locator('#chslots')).toHaveCount(0);   // a fighter has none
   await page.click('#charlist .ch-bar .btn:not(.ch-use)');
   await page.fill('#chsl-1', '2'); await page.locator('.ch-acts:not(.ch-acts-top) .btn.pri').click();
@@ -93,7 +93,7 @@ test('Edit: typed slots override the class table; an item can be set to come bac
 test('movement: species speed, a typed speed wins, conditions add advisory lines (card .72)', async ({ app, page }) => {
   await app.open({ seed: 5 });
   const id = await app.run(pd => { const o = pd.charOps; o.list().slice().forEach(c => o.remove(c.id)); const id = o.create('Brann'); o.edit(id, { class: 'Fighter', species: 'Dwarf', hp: { max: 10, cur: 10 } }); return id; });
-  await page.click('#bagbtn'); await page.click('#sheettabs button[data-tab="characters"]'); await page.click('#charlist .ch-card');
+  await app.nav.openSheet();
   await expect(page.locator('#chspeed')).toContainText('25 ft');
   await page.click('#charlist .ch-bar .btn:not(.ch-use)'); await page.fill('#chspeedin', '35'); await page.fill('#chmoves', 'swim 20'); await page.locator('.ch-acts:not(.ch-acts-top) .btn.pri').click();
   await expect(page.locator('#chspeed')).toContainText('35 ft'); await expect(page.locator('#chspeed')).toHaveAttribute('title', /swim 20/);

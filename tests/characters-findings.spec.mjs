@@ -23,7 +23,7 @@ test('the sheet last-roll chip skips creator and level-up die throws; HP changes
   await app.open({ seed: 5 });
   const id = await app.run(pd => { pd.charOps.list().slice().forEach(c => pd.charOps.remove(c.id)); const id = pd.charOps.create('Mira'); pd.charOps.edit(id, { hp: { max: 10, cur: 10 } });
     pd.bag.log.push({ ts: Date.now(), set: 'Dexterity score · Mira', notation: '4d6kh3', total: '10', character: id }); pd.bag.log.push({ ts: Date.now(), set: 'Arcana · Mira', notation: '1d20+2', total: '13', character: id }); pd.bag.log.push({ ts: Date.now(), set: 'Level 2 hit die · Mira', notation: '1d8', total: '5', character: id }); return id; });
-  await page.click('#bagbtn'); await page.click('#sheettabs button[data-tab="characters"]'); await page.click('#charlist .ch-card');
+  await app.nav.openSheet();
   await expect(page.locator('#chlast')).toContainText('Arcana'); await expect(page.locator('#chlast')).toContainText('13');
   await expect(page.locator('#chhpundo')).toHaveCount(0);
   await page.click('#chhppill');
@@ -45,7 +45,7 @@ test('a stat name typed in the dock box says why it did not roll', async ({ app,
 test('an empty bag still suggests starter items; the sheet names species and class; score dropdowns are labelled; Delete takes two taps', async ({ app, page }) => {
   await app.open({ seed: 3 });
   const id = await app.run(pd => { pd.charOps.list().slice().forEach(c => pd.charOps.remove(c.id)); const id = pd.charOps.create('Pip'); pd.charOps.edit(id, { species: 'Halfling', class: 'Rogue' }); return id; });
-  await page.click('#bagbtn'); await page.click('#sheettabs button[data-tab="characters"]'); await page.click('#charlist .ch-card');
+  await app.nav.openSheet();
   await expect(page.locator('#charlist .ch-bar .ch-tsub')).toContainText('Halfling Rogue · level 1');
   await page.click('.ch-subtab[data-sub="items"]'); await page.click('#chitemadd'); await page.fill('#chiname', 'heal');
   await expect(page.locator('#chihits .ch-hit').first()).toContainText('Healing potion');
@@ -65,7 +65,7 @@ test('the standard-array score dropdowns have accessible names', async ({ app, p
 test('a lightning roll updates the last-roll chip on the open sheet; the set editor explains stat names', async ({ app, page }) => {
   await app.open({ seed: 8 });
   await app.run(pd => { pd.charOps.list().slice().forEach(c => pd.charOps.remove(c.id)); const id = pd.charOps.create('Mira'); pd.charOps.edit(id, { class: 'Wizard', stats: { int: { base: 16 } } }); });
-  await page.click('#bagbtn'); await page.click('#sheettabs button[data-tab="characters"]'); await page.click('#charlist .ch-card');
+  await app.nav.openSheet();
   await expect(page.locator('#chlast')).toHaveCount(0);
   await page.click('#charlist .ch-row[data-key="skill:arcana"] .ch-zap');
   await expect(page.locator('#chlast')).toContainText('Arcana');
@@ -74,7 +74,7 @@ test('a lightning roll updates the last-roll chip on the open sheet; the set edi
 test('a Halfling gets Halfling Lucky from the creator and from Edit; a stale HP Undo disappears after a level-up', async ({ app, page }) => {
   await app.open({ seed: 9 });
   await app.run(pd => { pd.charOps.list().slice().forEach(c => pd.charOps.remove(c.id)); const id = pd.charOps.create('Pip'); pd.charOps.edit(id, { hp: { max: 9, cur: 9 }, class: 'Rogue', hitDie: 8, xp: 300 }); pd.charOps.hp(id, 'damage', 3); });
-  await page.click('#bagbtn'); await page.click('#sheettabs button[data-tab="characters"]'); await page.click('#charlist .ch-card');
+  await app.nav.openSheet();
   await expect(page.locator('#chhpundo')).toBeVisible();
   await page.getByRole('button', { name: 'Edit' }).click(); await page.fill('#chspecies', 'Halfling'); await page.click('#charlist .ch-acts:not(.ch-acts-top) .btn.pri');
   expect(await app.run(pd => pd.charOps.list()[0].traits)).toContain('halfling-lucky');
@@ -103,8 +103,7 @@ test('the two Log tabs have different accessible names (PD-142.14.5.1.11)', asyn
   await app.open();
   expect(await page.locator('#paneltabs [data-pane="log"]').getAttribute('aria-label')).toBe('Roll log');
   await page.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); o.create('Zed'); });
-  await page.click('#bagbtn'); await page.click('#sheettabs button[data-tab="characters"]');
-  await page.locator('#charlist .ch-card, #charlist [data-id]').first().click();
+  await app.nav.openSheet();
   expect(await page.locator('.ch-subtab[data-sub="log"]').textContent()).toBe('Character log');
 });
 
@@ -118,7 +117,7 @@ test('the last-roll chip stays visible while the sheet is scrolled (PD-142.14.6)
   await page.setViewportSize({ width: 390, height: 600 });
   await app.open();
   await page.evaluate(() => { const pd = window.__pd, o = pd.charOps; for (const c of [...o.list()]) o.remove(c.id); const id = o.create('Vex'); o.edit(id, { class: 'Rogue', level: 3 }); pd.sheetRoll(id, 'skill:stealth', 'quick'); });
-  await page.click('#bagbtn'); await page.click('#sheettabs button[data-tab="characters"]'); await page.locator('#charlist .ch-card, #charlist [data-id]').first().click();
+  await app.nav.openSheet();
   await expect(page.locator('#chlast')).toBeVisible();
   const top0 = await page.locator('#chlast').evaluate(e => e.getBoundingClientRect().top);
   await page.locator('#charlist .ch-row').last().scrollIntoViewIfNeeded();
@@ -146,7 +145,7 @@ test('renaming initiative rows by clicking from one name to the next keeps every
 test('raising max HP on a character at full health raises current HP too; a hurt one keeps its current (round 7)', async ({ app, page }) => {
   await app.open();
   await page.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); const id = o.create('Thorn'); o.edit(id, { class: 'Fighter', hitDie: 10, hp: { max: 12, cur: 12 } }); });
-  await page.click('#bagbtn'); await page.click('#sheettabs button[data-tab="characters"]'); await page.locator('#charlist .ch-card, #charlist [data-id]').first().click();
+  await app.nav.openSheet();
   await page.getByRole('button', { name: 'Edit' }).click();
   await page.fill('#chhp', '28'); await page.locator('#charlist .ch-acts:not(.ch-acts-top) .btn.pri', { hasText: 'Save' }).click();
   expect(await page.evaluate(() => window.__pd.charOps.list()[0].hp)).toEqual({ max: 28, cur: 28 });

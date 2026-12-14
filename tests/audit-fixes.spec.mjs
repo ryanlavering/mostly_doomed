@@ -3,7 +3,7 @@ import { test, expect } from './helpers/app.mjs';
 async function fighter(page, app, vp) {
   await app.open({ seed: 3 }); if (vp) await page.setViewportSize(vp);
   const id = await page.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); const id = o.create('Brann'); o.edit(id, { class: 'Fighter', level: 3, hitDie: 10, ac: 16, hp: { max: 28, cur: 28 }, stats: { str: { base: 16 } }, proficient: { skills: { perception: 1 } } }); o.addItem(id, { name: 'Longsword', type: 'melee', equipped: true, uses: null }); return id; });
-  await page.click('#bagbtn'); await page.click('#sheettabs button[data-tab="characters"]'); await page.locator('#charlist .ch-card').first().click();
+  await app.nav.openSheet();
   return id;
 }
 test('PD-285: the jump row opens a shut fold and brings the Skills heading into view', async ({ app, page }) => {

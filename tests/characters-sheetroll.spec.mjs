@@ -56,7 +56,7 @@ test('quick roll gives a result in place, logs it as quick with the character, a
 test('in the Characters tab a row puts the dice on the mat and its lightning button rolls in place', async ({ app, page }) => {
   await app.open();
   await app.run((pd, vex) => { const id = pd.charOps.create('Vex'); pd.charOps.edit(id, vex); }, VEX);
-  await page.click('#bagbtn'); await page.click('#sheettabs button[data-tab="characters"]'); await page.click('#charlist .ch-card');
+  await app.nav.openSheet();
   await page.click('#charlist .ch-row[data-key="save:dex"] .ch-zap');                              // lightning: stays on the sheet, logs a quick roll
   expect(await app.run(pd => ({ n: pd.bag.log.length, q: pd.bag.log.at(-1).quick, set: pd.bag.log.at(-1).set }))).toEqual({ n: 1, q: true, set: 'Dex save · Vex' });
   await expect(page.locator('#charlist .ch-sheet')).toBeVisible();

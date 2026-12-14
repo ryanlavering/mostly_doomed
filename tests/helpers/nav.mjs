@@ -3,6 +3,7 @@
 // navFor(page) works with any Playwright page; app.nav is navFor(app.page).
 //  toPlay()/toDesign()  the Play / Design rooms: a click of the Design | Play switch (never throws dice)
 //  toggleMode()         a plain tap of the other half of the switch, for tests of the switch itself
+//  openSheet(name?)    open a character's sheet: today the Bag > Characters > card; the sheet-pane design (docs/design/sheet-pane.md) changes only this body
 //  openBag() openGames() openLog()   open the bag sheet / games panel / roll log
 //  roll()               in a game (body.game) or with no panel, the dock's #rollbtn (slices 2-3); in the games setup panel, its Start game button
 //  sound() pauseSpin() layout() resetView()   the utility items: each opens the drawer first (slice 1); layout() = the Full view item
@@ -24,6 +25,7 @@ export const navFor = page => {
     async toPlay() { if (await page.locator('#back.on').count()) await room('#roll'); },
     async toDesign() { if (!(await page.locator('#back.on').count())) await room('#back'); },
     async openBag() { if (!(await page.locator('#bagsheet:not([hidden])').count())) await click('#bagbtn'); await page.locator('#bagsheet:not([hidden])').waitFor(); },   // PD-142.38.43: the round Bag button (both rooms) opens the Bag view overlay (Designs tab)
+    async openSheet(name) { await this.openBag(); await click('#sheettabs button[data-tab="characters"]'); const cards = page.locator('#charlist .ch-card, #charlist [data-id]'); await (name ? cards.filter({ hasText: name }).first() : cards.first()).click(); },   // stage 0 of the sheet-pane design: one place that knows how a sheet is opened
     async openGames() { await this.toPlay(); await click('#gamestab'); },   // the Games tab belongs to the Play room (slice 5)
     async openLog() { await this.toPlay(); await click('#paneltabs [data-pane=log]'); },   // the Log tab (Play room)
     async roll() { const inGame = await page.evaluate(() => document.body.classList.contains('game')); const g = page.locator('#gamepanel button.big:visible, #scorepane button.big:visible'); await ((!inGame && (await g.count())) ? g.first() : page.locator('#rollbtn')).click(); },

@@ -4,7 +4,7 @@ import { test, expect } from './helpers/app.mjs';
 test('deleting a character, removing an item and applying a level up each offer Undo', async ({ app, page }) => {
   await app.open({ seed: 5 });
   const id = await app.run(pd => { pd.charOps.list().slice().forEach(c => pd.charOps.remove(c.id)); const id = pd.charOps.create('Mira'); pd.charOps.edit(id, { class: 'Cleric', hp: { max: 10, cur: 10 } }); pd.charOps.addItem(id, { name: 'Lantern', kind: 'gear' }); return id; });
-  await page.click('#bagbtn'); await page.click('#sheettabs button[data-tab="characters"]'); await page.click('#charlist .ch-card');
+  await app.nav.openSheet();
   // item remove
   await page.click('.ch-subtab[data-sub="items"]');
   await page.locator('.ch-item').nth(0).locator('.ied').click(); await page.click('#chidel');
@@ -24,7 +24,7 @@ test('a level up can be undone through snapshot and restore', async ({ app }) =>
 test('Delete in Edit shows an Undo bar that brings the character back', async ({ app, page }) => {
   await app.open({ seed: 5 });
   const id = await app.run(pd => { pd.charOps.list().slice().forEach(c => pd.charOps.remove(c.id)); const id = pd.charOps.create('Mira'); pd.charOps.edit(id, { class: 'Cleric' }); return id; });
-  await page.click('#bagbtn'); await page.click('#sheettabs button[data-tab="characters"]'); await page.click('#charlist .ch-card');
+  await app.nav.openSheet();
   await page.getByRole('button', { name: 'Edit' }).first().click();
   await page.locator('.ch-acts-top .btn.danger').click(); await page.fill('#chdelname', 'Mira'); await expect(page.locator('#chdelgo')).toBeEnabled(); await page.click('#chdelgo');
   await expect(page.locator('#undotoast')).toContainText('Mira deleted');
@@ -36,7 +36,7 @@ test('Delete in Edit shows an Undo bar that brings the character back', async ({
 test('Edit says plainly when the name is blank or Max HP is under 1, and a stale HP message clears', async ({ app, page }) => {
   await app.open({ seed: 5 });
   await app.run(pd => { pd.charOps.list().slice().forEach(c => pd.charOps.remove(c.id)); const id = pd.charOps.create('Mira'); pd.charOps.edit(id, { class: 'Cleric', hp: { max: 10, cur: 10 } }); });
-  await page.click('#bagbtn'); await page.click('#sheettabs button[data-tab="characters"]'); await page.click('#charlist .ch-card');
+  await app.nav.openSheet();
   await page.getByRole('button', { name: 'Edit' }).first().click();
   await page.fill('#chhp', '0'); await page.locator('.ch-acts:not(.ch-acts-top) .btn.pri').click();
   await expect(page.locator('#charlist .ch-errs')).toContainText('Max HP must be 1 or more');
@@ -48,7 +48,7 @@ test('the Add item form does not scroll sideways on a phone', async ({ app, page
   await page.setViewportSize({ width: 390, height: 780 });
   await app.open({ seed: 5 });
   await app.run(pd => { pd.charOps.list().slice().forEach(c => pd.charOps.remove(c.id)); const id = pd.charOps.create('Brann'); pd.charOps.edit(id, { class: 'Fighter' }); });
-  await page.click('#bagbtn'); await page.click('#sheettabs button[data-tab="characters"]'); await page.click('#charlist .ch-card');
+  await app.nav.openSheet();
   await page.click('.ch-subtab[data-sub="items"]'); await page.getByRole('button', { name: /Add item/ }).first().click();
   const over = await page.evaluate(() => { const f = document.querySelector('.ch-iform'); return f ? f.scrollWidth - f.clientWidth : -1; });
   expect(over).toBeLessThanOrEqual(0);

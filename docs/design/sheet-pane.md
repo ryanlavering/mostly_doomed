@@ -1,6 +1,6 @@
 # The sheet lives beside the mat (design draft, rev 2)
 
-Status: draft for owner review, 2026-12-13 (rev 2 after a code read). Mock-ups: `sheet-pane-mockups.html` (static). Evidence: `docs/audit/2026-12-13*/`, `docs/design/replay-and-audit.md`.
+Status: ACCEPTED by the owner 2026-12-13 (pane to play and read, bag to type; two phone heights plus hidden; DM keys g [ ] / with next turn staying a button; remaining open questions take the proposed answers: strip chips most-used in sheet order, land on the Strip, hide the tab with no active character, tracker PCs open read-only). Stage 0 done (e.g. `app.nav.openSheet()`). Rev 2 after a code read. Mock-ups: `sheet-pane-mockups.html` (static). Evidence: `docs/audit/2026-12-13*/`, `docs/design/replay-and-audit.md`.
 Branch: `spike/characters`. Nothing here is built.
 
 ## Why
