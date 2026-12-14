@@ -588,3 +588,7 @@ body:has(#undotoast:not([hidden])) #charlist{padding-bottom:76px}#undotoast #und
 /* sheet pane rev 3: pick-up chip and cast bar */
 #pickup{position:absolute;left:50%;transform:translateX(-50%);top:34px;z-index:30;padding:5px 12px;font-size:12px;min-height:0}#pickup[hidden]{display:none}
 #castbar{position:absolute;left:50%;transform:translateX(-50%);bottom:84px;z-index:31;display:flex;gap:8px;align-items:center;background:var(--panel);color:var(--ink);border:1px solid var(--accent,#d9a441);border-radius:12px;padding:8px 10px;font-size:13px;box-shadow:0 3px 14px rgba(0,0,0,.55);max-width:calc(100% - 16px)}#castbar[hidden]{display:none}#castbar span{flex:1;min-width:0}
+/* sheet-pane stage 4: look-up view */
+#lookup{padding:8px 10px}.lk-bar .ch-t{position:relative}.lk-facts{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.lk-fact{padding:3px 9px;border-radius:12px;background:var(--panel2,#2a2a33);font-size:14px}.lk-fact.low{color:#ff8a8a}.lk-fact.cond{color:#f2c46d}.lk-fact.dim{color:var(--dim)}
+.lk-act{display:flex;align-items:center;gap:6px;padding:4px 0}.lk-act .ch-rl{flex:1}.lk-act .btn{min-height:36px}.lk-links{margin:4px 0}.lk-res{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}#lkfind{width:100%;box-sizing:border-box;font-size:16px;padding:6px}
+.lilook{padding:0 4px}

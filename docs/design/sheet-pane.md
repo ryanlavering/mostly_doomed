@@ -127,3 +127,10 @@ Quick rolls and item use commit at once and use the same single-snapshot Undo.
 - Fourth chip: Attacks, Spells (Abilities for non-casters), Items, Checks. The per-chip ⚡ was replaced by the Adv/Dis/Quick toggles in each list.
 - Not yet: the sheet's own item-use rows and rests in `charui.js` keep their own `#chundo` undo (logged on the character); Failed toggle from the log row; death-save model.
 - Specs: `tests/sheet-commit.spec.mjs`.
+
+## Built (stages 3 to 5, 2026-12-14)
+
+- **Stage 3.** The sheet title is now a native `<select>` (`#chchooser`, groups *Play as*, *Look up*, *More: Open the bag…*); it replaced the PD-292 switcher and only shows with another character or tracker creature to pick. `applyUi` lands a sheet in the pane (Use, Sheet tab, Panel height unless the spec says `strip`), except Edit and Notes, which open the bag. `captureUi` adds `sheet.height` and reports the active character for a pane sheet. Old blobs (`open:true, view:'sheet'`) map onto the pane. Scenario `p-switch-title` moved to `docs/scenarios/before/`; `p-switch-pane` (desktop only, hand-edited) replaces it in the replay net.
+- **Stage 4.** `src/lookup.js` renders the look-up in `#lookup` (inside `#sheetpane`): HP, AC, conditions, cover, a tracker line ("Round 2 · Goblin's turn · next: Orc · #2 of 3"), pack-monster actions with to-hit and damage buttons (logged as that creature through `quickOf`), "Play as" for a tracker PC, recent look-ups, and a find box. Entries: Current ▸ in the tracker header, 🔍 on each row, the creature name on a log line, the chooser, and keys `g` `[` `]` `/` (Play room, bag closed, not in a field). A look-up never changes `bag.active.character`.
+- **Left out on purpose.** The phone Strip does not show look-ups (a look-up forces the Panel height). Pack-search results do not link to look-ups. The Sheet tab still shows "No character is rolling yet" instead of hiding when empty (stage 1 choice). A character's name on a log line still opens the bag sheet.
+- **Stage 5.** `docs/guide/11-characters.md` has a "The sheet pane" section; Help lists `g [ ] /`; the hint line mentions the Sheet tab and the keys.

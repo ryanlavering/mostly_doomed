@@ -20,7 +20,7 @@ const EXAMPLES=[
   ex('d7~long','the long d7'), ex('d2{memes}','a coin with meme faces'), ex('5d12{noto#3}','five story dice from the "noto" pack, seed 3'),
 ];
 const KEYS=[
-  ['r','Roll (Play room)'],['Space','Randomize the look (Design room)'],['F1','This help'],['h','Full view: hide or show the side pane'],['t (hold)','Top-down look at the dice'],
+  ['r','Roll (Play room)'],['Space','Randomize the look (Design room)'],['F1','This help'],['h','Full view: hide or show the side pane'],['g','Look up whose turn it is (Sheet tab)'],['[ ]','Previous / next creature in the tracker (look-up)'],['/','Find a creature or character by name'],['t (hold)','Top-down look at the dice'],
   ['Ctrl+Z / Ctrl+Y','Undo / redo (Design room)'],['Esc','Close a menu, sheet or this help'],['Double-click','Reset the view'],
 ];
 const MOUSE=[

@@ -1,0 +1,47 @@
+// Sheet pane stage 4: DM look-ups in the Sheet tab, cross links and the g [ ] / keys.
+import { test, expect } from './helpers/app.mjs';
+async function setup(app, page) {
+  await app.open({ seed: 5, query: 'demo=dm' });
+  await app.run(pd => { const id = pd.charOps.create('Mira'); pd.charOps.edit(id, { class: 'Wizard', level: 3, hp: { max: 11, cur: 11 } }); });
+  await page.locator('#paneltabs [data-pane=log]').click(); await expect(page.locator('#logpanel .linit')).toBeVisible();
+}
+test('Current ▸ and the row look-up open a stat view in the Sheet tab; Tracker goes back; the dock character is untouched', async ({ app, page }) => {
+  await setup(app, page);
+  const before = await app.run(pd => pd.bag.active.character || null);
+  await page.locator('#logpanel [data-act=current]').click();
+  await expect(page.locator('#lookup')).toBeVisible(); await expect(page.locator('#lookup .ch-t')).toContainText('Goblin');
+  await expect(page.locator('#lkfacts')).toContainText('AC 13'); await expect(page.locator('#lkpos')).toContainText("Goblin's turn"); await expect(page.locator('#lkpos')).toContainText('next: Orc');
+  await page.locator('#lktracker').click(); await expect(page.locator('#logpanel .linit')).toBeVisible(); await expect(page.locator('#lookup')).toBeHidden();
+  await page.locator('#logpanel .lirw').nth(2).locator('.lilook').click(); await expect(page.locator('#lookup .ch-t')).toContainText('Imp'); await expect(page.locator('#lkfacts')).toContainText('Prone');
+  expect(await app.run(pd => pd.bag.active.character || null)).toBe(before);
+});
+test('keys: g looks up the turn, ] and [ step through the tracker without moving the turn, / finds by name', async ({ app, page }) => {
+  await setup(app, page);
+  await page.locator('#paneltabs [data-pane=table]').click(); await page.keyboard.press('g');
+  await expect(page.locator('#lookup .ch-t')).toContainText('Goblin');
+  await page.keyboard.press(']'); await expect(page.locator('#lookup .ch-t')).toContainText('Orc');
+  await page.keyboard.press('['); await page.keyboard.press('['); await expect(page.locator('#lookup .ch-t')).toContainText('Imp');   // wraps
+  expect(await app.run(pd => pd.bag.init.turn)).toBe(0);
+  await page.keyboard.press('/'); await expect(page.locator('#lkfind')).toBeFocused();
+  await page.keyboard.type('orc'); await page.keyboard.press('Enter'); await expect(page.locator('#lookup .ch-t')).toContainText('Orc');
+});
+test('the chooser has Play as and Look up groups; picking a character returns to the sheet, picking a creature opens its look-up', async ({ app, page }) => {
+  await setup(app, page);
+  await page.locator('#logpanel [data-act=current]').click();
+  await expect(page.locator('#lkchooser optgroup[label="Play as"] option')).toContainText(['Mira']); await expect(page.locator('#lkchooser optgroup[label="Look up"] option')).toHaveCount(3);
+  await page.locator('#lkchooser').selectOption({ label: 'Imp' }); await expect(page.locator('#lookup .ch-t')).toContainText('Imp');
+  await page.locator('#lkchooser').selectOption({ label: 'Mira' }); await expect(page.locator('#lookup')).toBeHidden(); await expect(page.locator('#charlist .ch-t')).toContainText('Mira');
+  expect(await app.run(pd => pd.charOps.find(pd.bag.active.character).name)).toBe('Mira');
+});
+test('a pack monster shows its actions in the look-up; rolling logs as that creature, and the log line name links back', async ({ app, page }) => {
+  await app.open(); await app.nav.toPlay(); await app.run(pd => pd.simRoll()); await app.nav.openLog(); await app.run(pd => { pd.bag.init = { rows: [], turn: 0, round: 1 }; pd.renderLog(); });
+  await page.click('#logpanel .liopen'); await page.fill('#lipacksearch', 'gobl'); await page.click('#logpanel .lires [data-monster="Goblin"]');
+  await page.click('#liaddgo'); await page.click('.liadd .linkbtn:has-text("Done")');
+  await page.locator('#logpanel .lirw').first().locator('.lilook').click();
+  await expect(page.locator('#lookup .lk-act').first()).toContainText('Scimitar');
+  const n = await app.run(pd => pd.bag.log.length); await page.locator('#lookup [aria-label="Roll Scimitar to hit"]').click();
+  await expect.poll(() => app.run(pd => pd.bag.log.length)).toBe(n + 1);
+  expect(await app.run(pd => pd.bag.log.at(-1).set)).toMatch(/^Goblin: Scimitar/);
+  await page.locator('#lktracker').click(); await page.locator('#logpanel .who.go[title^="Look up"]').first().click();
+  await expect(page.locator('#lookup .ch-t')).toContainText('Goblin');
+});

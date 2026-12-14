@@ -162,7 +162,7 @@ const initials = c => (c.class ? c.class[0] : c.name[0] || '?').toUpperCase();
 const hue = id => { let h = 0; for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) % 360; return h; };
 
 /** Mount the tab into `root`. Returns {render, ops, view}. */
-export function mountCharacters({ root, getBag, save, el, slug, uniqueId, uniqueName, setTitle, rollRow = () => false, rollDie = () => false, rollNotation = () => false, packRef = null, designThumb = () => null, selected = () => null, select = () => {}, docked = () => false, undock = () => {}, rng = Math.random, confirmDelete = n => confirm(`Delete ${n}?`) }) {
+export function mountCharacters({ root, getBag, save, el, slug, uniqueId, uniqueName, setTitle, rollRow = () => false, rollDie = () => false, rollNotation = () => false, packRef = null, designThumb = () => null, selected = () => null, select = () => {}, lookups = () => [], openLookup = () => {}, docked = () => false, undock = () => {}, rng = Math.random, confirmDelete = n => confirm(`Delete ${n}?`) }) {
   const ops = makeCharOps({ getBag, save, slug, uniqueId, uniqueName });
   const view = { mode: 'list', id: null };
   const go = (mode, id = null) => { if (mode !== 'sheet' && docked()) undock(); if (id !== view.id) { view.sub = 'sheet'; view.editItem = null; view.panel = null; } if (mode !== 'sheet') view.panel = null; if (mode !== 'create') view.cr = null; view.mode = mode; view.id = id; render(); for (let n = root; n; n = n.parentElement) if (n.scrollTop) n.scrollTop = 0; };   // PD-142.14.4.1.8: a new screen opens at its top
@@ -316,14 +316,16 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     section('skill', 'Skills', rolls.filter(r => r.kind === 'SKILL'));
     const topBar = withChip(bar(c.name, () => go('list'), [c.species, c.class].filter(Boolean).join(' ') + ` · level ${levelOf(c)}`, useBtn(c), btn('Edit', '', () => go('edit', c.id))), c);
     const others = ops.list().filter(x => x.id !== c.id);
-    if (others.length) {   // sheet-pane stage 3: the name is a native <select> (the OS picker on a phone). Group "Play as" = the bag's characters (picking one is Use); "Open the bag" leaves for the roster. Look-up creatures join in stage 4.
+    const looks = lookups();
+    if (others.length || looks.length) {   // sheet-pane stage 3: the name is a native <select> (the OS picker on a phone). Group "Play as" = the bag's characters (picking one is Use); "Open the bag" leaves for the roster. Look-up creatures join in stage 4.
       const t = topBar.querySelector('.ch-t'); t.classList.add('ch-switch'); t.append(el('span', 'ch-caret', ' ▾'));
       const sel = el('select', 'ch-pick'); sel.id = 'chchooser'; sel.setAttribute('aria-label', 'Switch character, now ' + c.name);
       const g1 = document.createElement('optgroup'); g1.label = 'Play as';
       for (const x of ops.list()) { const o = el('option', '', x.name); o.value = x.id; if (x.id === c.id) o.selected = true; g1.append(o); }
+      if (looks.length) { const gl = document.createElement('optgroup'); gl.label = 'Look up'; for (const n of looks) { const o = el('option', '', n); o.value = 'k:' + n; gl.append(o); } sel.append(g1, gl); }
       const g2 = document.createElement('optgroup'); g2.label = 'More'; const ob = el('option', '', 'Open the bag…'); ob.value = '__bag'; g2.append(ob);
-      sel.append(g1, g2); sel.onclick = e => e.stopPropagation();
-      sel.onchange = () => { if (sel.value === '__bag') { sel.value = c.id; go('list'); return; } select(sel.value); go('sheet', sel.value); };
+      if (!looks.length) sel.append(g1); sel.append(g2); sel.onclick = e => e.stopPropagation();
+      sel.onchange = () => { if (sel.value.startsWith('k:')) { const nm = sel.value.slice(2); sel.value = c.id; openLookup(nm); return; } if (sel.value === '__bag') { sel.value = c.id; go('list'); return; } select(sel.value); go('sheet', sel.value); };
       t.append(sel);
     }
     root.replaceChildren(topBar, wrap);
