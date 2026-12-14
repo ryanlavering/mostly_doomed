@@ -31,3 +31,13 @@ test('a saved character opens its rest panel from a reloaded ?room=play&char=Mir
   await expect(page.locator('#chrestbox')).toBeVisible({ timeout: 8000 });
   await expect(page.locator('#chrestbox')).toBeInViewport();
 });
+test('sheet-pane stage 3: ?char= lands in the side pane (Use + Sheet tab), ?view=notes opens the bag, and an old blob maps onto the pane', async ({ app, page }) => {
+  await app.open({ seed: 5, query: 'demo=wizard&char=Demo%20Wizard&view=items' });
+  await expect(page.locator('#sheetpane #charlist .ch-subtab.on')).toContainText('Items'); await expect(page.locator('#bagsheet')).toBeHidden();
+  expect(await app.run(pd => pd.charOps.find(pd.bag.active.character).name)).toBe('Demo Wizard');
+  await app.open({ seed: 5, query: 'demo=wizard&char=Demo%20Wizard&view=notes' });
+  await expect(page.locator('#bagsheet #charlist')).toBeVisible(); await expect(page.locator('#sheetpane')).toBeHidden();
+  await app.open({ seed: 5, query: 'demo=wizard' });
+  await app.run(pd => pd.applyUi({ room: 'play', pane: 'table', sheet: { open: true, tab: 'characters', char: 'Demo Wizard', view: 'sheet', sub: null } }));   // the old blob shape
+  await expect(page.locator('#sheetpane:not([hidden]) #charlist .ch-sheet')).toBeVisible(); await expect(page.locator('#bagsheet')).toBeHidden();
+});

@@ -45,19 +45,18 @@ test('Help > Debug hides Download inside an artifact (a plain download is never 
   await app.open({ seed: 3 });
   await page.evaluate(() => window.__help.open('debug')); await expect(page.locator('#dbgdownload')).toBeHidden(); await expect(page.locator('#dbgcopy')).toBeVisible();
 });
-test('PD-292: the sheet title switches character in two taps, and Roll-as follows when it was on', async ({ app, page }) => {
+test('PD-292 (sheet pane): the name is a chooser that switches character in two taps, and Roll-as follows when it was on', async ({ app, page }) => {
   const id = await fighter(page, app);
   const id2 = await page.evaluate(() => { const o = window.__pd.charOps; const i = o.create('Mira'); o.edit(i, { class: 'Wizard', level: 3 }); return i; });
   expect(await page.evaluate(() => window.__pd.bag.active.character)).toBe(id);   // sheet-pane stage 1: opening the sheet is Use, so Roll-as is already on
   await page.locator('#paneltabs [data-pane=table]').click(); await page.locator('#paneltabs [data-pane=sheet]').click();   // re-render so the new character is listed
-  await page.locator('#charlist .ch-t').click(); await expect(page.locator('#chswitch [data-switch-to]')).toHaveText(['Mira']);
-  await page.locator('#chswitch [data-switch-to]').click();
+  await expect(page.locator('#chchooser optgroup[label="Play as"] option')).toHaveCount(2);
+  await page.locator('#chchooser').selectOption({ label: 'Mira' });
   await expect(page.locator('#charlist .ch-t')).toContainText('Mira');
   expect(await page.evaluate(() => window.__pd.bag.active.character)).toBe(id2);
-  await expect(page.locator('#chswitch')).toHaveCount(0);
 });
 test('PD-292: a lone character has no switcher', async ({ app, page }) => {
-  await fighter(page, app); await expect(page.locator('#charlist .ch-t.ch-switch')).toHaveCount(0);
+  await fighter(page, app); await expect(page.locator('#chchooser')).toHaveCount(0);
 });
 test('PD-293: Shift-click and a hold on the quick-roll button roll with advantage', async ({ app, page }) => {
   await fighter(page, app);

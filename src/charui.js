@@ -316,13 +316,15 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     section('skill', 'Skills', rolls.filter(r => r.kind === 'SKILL'));
     const topBar = withChip(bar(c.name, () => go('list'), [c.species, c.class].filter(Boolean).join(' ') + ` · level ${levelOf(c)}`, useBtn(c), btn('Edit', '', () => go('edit', c.id))), c);
     const others = ops.list().filter(x => x.id !== c.id);
-    if (others.length) {   // audit 2 (PD-292): the title is a switcher, so changing character is two taps instead of Back, pick, and a fresh scroll
-      const t = topBar.querySelector('.ch-t'); t.classList.add('ch-switch'); t.setAttribute('role', 'button'); t.tabIndex = 0; t.setAttribute('aria-haspopup', 'true'); t.setAttribute('aria-expanded', 'false'); t.setAttribute('aria-label', 'Switch character, now ' + c.name); t.append(el('span', 'ch-caret', ' ▾'));
-      const toggle = () => { let m = wrap.querySelector('#chswitch'); if (m) { m.remove(); t.setAttribute('aria-expanded', 'false'); return; }
-        m = el('div', 'ch-chips ch-sit'); m.id = 'chswitch'; m.append(el('span', 'ch-sitl', 'Switch to:'));
-        for (const x of others) { const b = el('button', 'ch-chip', x.name); b.type = 'button'; b.dataset.switchTo = x.id; b.onclick = () => { if (selected() === c.id) select(x.id); go('sheet', x.id); }; m.append(b); }   // keep "Roll as" following the switch only when it was on this character
-        wrap.prepend(m); t.setAttribute('aria-expanded', 'true'); };
-      t.onclick = toggle; t.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } };
+    if (others.length) {   // sheet-pane stage 3: the name is a native <select> (the OS picker on a phone). Group "Play as" = the bag's characters (picking one is Use); "Open the bag" leaves for the roster. Look-up creatures join in stage 4.
+      const t = topBar.querySelector('.ch-t'); t.classList.add('ch-switch'); t.append(el('span', 'ch-caret', ' ▾'));
+      const sel = el('select', 'ch-pick'); sel.id = 'chchooser'; sel.setAttribute('aria-label', 'Switch character, now ' + c.name);
+      const g1 = document.createElement('optgroup'); g1.label = 'Play as';
+      for (const x of ops.list()) { const o = el('option', '', x.name); o.value = x.id; if (x.id === c.id) o.selected = true; g1.append(o); }
+      const g2 = document.createElement('optgroup'); g2.label = 'More'; const ob = el('option', '', 'Open the bag…'); ob.value = '__bag'; g2.append(ob);
+      sel.append(g1, g2); sel.onclick = e => e.stopPropagation();
+      sel.onchange = () => { if (sel.value === '__bag') { sel.value = c.id; go('list'); return; } select(sel.value); go('sheet', sel.value); };
+      t.append(sel);
     }
     root.replaceChildren(topBar, wrap);
   }

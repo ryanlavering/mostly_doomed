@@ -3252,19 +3252,22 @@ window.__pd={rigFaces:a=>{ rigQ.push(Array.isArray(a)&&Array.isArray(a[0])?a[0]:
 function captureUi(){ const sh=!$('bagsheet').hidden, subb=document.querySelector('#charlist .ch-subtab.on'), pt=document.querySelector('#paneltabs [data-pane][aria-selected="true"]'), rb=document.getElementById('chrestbox');
   const open=[]; if(window.__help&&window.__help.isOpen) open.push('help'); if(rb&&!rb.hidden) open.push('restbox');
   const scroll={}; for(const id of ['charlist','logpanel']){ const e=document.getElementById(id); if(e&&e.scrollTop) scroll[id]=Math.round(e.scrollTop); }
-  return { room:roomNow(), pane:pt?pt.dataset.pane:null, sheet:{ open:sh, tab:sheetTab, char:chars.view.id||null, view:chars.view.mode||null, sub:subb?subb.textContent.trim().replace(/\s*\d+$/,'').toLowerCase():null }, open, scroll, dock:{ notation:state.notation, secret:!!secretArmed } }; }
+  const paneSheet=!sh&&$('sheetpane')&&!$('sheetpane').hidden&&$('sheetpane').contains($('charlist'));
+  return { room:roomNow(), pane:pt?pt.dataset.pane:null, sheet:{ open:sh, tab:sheetTab, char:(paneSheet&&bag.active&&bag.active.character)||chars.view.id||null, view:chars.view.mode||null, sub:subb?subb.textContent.trim().replace(/\s*\d+$/,'').toLowerCase():null, height:paneSheet?sheetH:null }, open, scroll, dock:{ notation:state.notation, secret:!!secretArmed } }; }
 function applyUi(spec,done){ spec=spec||{}; const o=chars.ops;
   if(spec.room==='design'&&roomNow()!=='design') $('back').click(); if(spec.room==='play'&&roomNow()!=='play') $('roll').click();
   if(spec.pane){ const t=document.querySelector(`#paneltabs [data-pane="${spec.pane}"]`); if(t) t.click(); if(spec.pane==='log'&&typeof renderLog==='function') renderLog(); }
   const sh=spec.sheet, openSet=new Set(spec.open||[]); if(openSet.has('help')&&window.__help) window.__help.open();
-  if(!(sh&&sh.open&&sh.char!=null)){ if(sh&&sh.open===false&&!$('bagsheet').hidden) closeSheet(); if(done) done(true); return; }
+  if(!(sh&&sh.char!=null&&(sh.open||sh.height))){ if(sh&&sh.open===false&&!$('bagsheet').hidden) closeSheet(); if(done) done(true); return; }
   /* a saved bag can be slower than 500 ms and the sheet tab or scroll can be reset after the first try, so retry a few times until the sheet shows the character and the rest panel is on screen */
-  const want=sh.char, vw=sh.view||'sheet'; let tries=0, subDone=!sh.sub;
+  const want=sh.char, vw=sh.view||'sheet', toBag=vw==='edit'||sh.sub==='notes'; let tries=0, subDone=!sh.sub;
   const land=()=>{ const L=o.list(), c=L.find(x=>x.id===want)||L.find(x=>x.name.toLowerCase()===String(want).toLowerCase())||L[+want-1]; if(!c) return false;
-    const shown=!$('bagsheet').hidden&&sheetTab===(sh.tab||'characters')&&document.getElementById('charlist')&&document.querySelector('#charlist .ch-sheet,#charlist .ch-subtab');
-    if(!shown){ sheetTab=sh.tab||'characters'; openSheet(); chars.go(vw==='edit'?'edit':'sheet',c.id); }
+    const host=toBag?$('bagsheet'):$('sheetpane');
+    const shown=!host.hidden&&(toBag?sheetTab===(sh.tab||'characters'):true)&&document.getElementById('charlist')&&host.contains($('charlist'))&&document.querySelector('#charlist .ch-sheet,#charlist .ch-subtab');
+    if(!shown){ if(toBag){ sheetTab=sh.tab||'characters'; openSheet(); chars.go(vw==='edit'?'edit':'sheet',c.id); }
+      else{ if(!$('bagsheet').hidden) closeSheet(); selectChar(c.id); if(roomNow()!=='play') $('roll').click(); sheetH=sh.height==='strip'?'strip':'panel'; setPane('sheet'); chars.go('sheet',c.id); } }
     if(!subDone){ const b0=[...document.querySelectorAll('#charlist .ch-subtab')].find(x=>x.textContent.trim().toLowerCase().startsWith(sh.sub)); if(b0){ b0.click(); subDone=true; } }
-    if(openSet.has('restbox')){ const b=document.getElementById('chlong'), bx=document.getElementById('chrestbox'); if(b&&(!bx||bx.hidden)) b.click(); const bx2=document.getElementById('chrestbox'); if(bx2&&!bx2.hidden){ try{ bx2.scrollIntoView({block:'center'}); }catch{} return true; } return false; }
+    if(openSet.has('restbox')){ const b=document.getElementById('chlong'), bx=document.getElementById('chrestbox'); if(b&&(!bx||bx.hidden)) b.click(); const bx2=document.getElementById('chrestbox'); if(bx2&&!bx2.hidden){ const sc=()=>{ try{ bx2.scrollIntoView({block:'center'}); }catch{} }; sc(); setTimeout(sc,120); return true; }   /* setPane's next-frame scroll-to-top must not win */ return false; }
     return !!shown&&subDone; };
   const tick=()=>{ let ok=false; try{ ok=land(); }catch(e){ console.warn('applyUi',e); } if(!ok&&++tries<12) setTimeout(tick,500); else if(done) done(ok); }; tick(); }
 /* Deep links (owner 2026-12-12): ?room=play|design  ?char=<name, id or 1-based number>  &view=items|notes|log|edit|rest  ?pane=table|games|log  ?demo=wizard|dm. They only click the controls a player would, once the page is up; ?demo seeds an obviously named sample (Demo Wizard, or three tracker rows and an attack in the log) so a review link has something to show. Not saved unless you act on it. */
@@ -3275,6 +3278,6 @@ function applyUi(spec,done){ spec=spec||{}; const o=chars.ops;
     if(demo==='dm'&&!(bag.init&&bag.init.rows&&bag.init.rows.some(r=>r.name==='Orc'))){ bag.init={round:1,turn:0,rows:[{name:'Goblin',total:12,kind:'npc',ac:13,cover:50},{name:'Orc',total:8,kind:'npc',ac:12,cover:100},{name:'Imp',total:5,kind:'npc',ac:10,cover:75,conds:['Prone']}]}; bag.log.push({ts:Date.now(),notation:'d20+5',label:'Longsword attack',total:'15',detail:'',items:[{sides:20,text:'1d20: 10'}]}); save(); }
     const sub=vw&&vw!=='edit'&&vw!=='rest'?vw:null, want=ch||(demo==='wizard'?'Demo Wizard':null);
     applyUi({ room: room==='design'||(room==null&&ch==null&&!pane&&!demo)?'design':(room==='play'||pane||demo==='dm'?'play':null), pane: pane||(demo==='dm'?'log':null),
-      sheet: want?{ open:true, tab:'characters', char:want, view:vw==='edit'?'edit':'sheet', sub }:null, open: vw==='rest'?['restbox']:[] });
+      sheet: want?{ open:true, tab:'characters', char:want, view:vw==='edit'?'edit':'sheet', sub, height:'panel' }:null, open: vw==='rest'?['restbox']:[] });
   }catch(e){ console.warn('deep link',e); } },500); }
 window.__dice=window.__pd;   // old name
