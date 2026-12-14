@@ -1,6 +1,6 @@
 {
  "play": {
-  "body": "inroll",
+  "body": "dense inroll",
   "ids": {
    "app": {
     "tag": "div",
@@ -74,14 +74,26 @@
     "cls": "ico",
     "shown": false
    },
+   "sheettabbtn": {
+    "tag": "button",
+    "cls": "",
+    "shown": true,
+    "box": [
+     88,
+     88,
+     64,
+     38
+    ],
+    "text": "Sheet"
+   },
    "gamestab": {
     "tag": "button",
     "cls": "",
     "shown": true,
     "box": [
-     111,
+     158,
      88,
-     87,
+     64,
      38
     ],
     "text": "Games"
@@ -1078,6 +1090,36 @@
     "cls": "",
     "shown": false
    },
+   "sheetstrip": {
+    "tag": "div",
+    "cls": "",
+    "shown": false
+   },
+   "sheetpane": {
+    "tag": "div",
+    "cls": "",
+    "shown": false
+   },
+   "lookup": {
+    "tag": "div",
+    "cls": "",
+    "shown": false
+   },
+   "sheetnone": {
+    "tag": "div",
+    "cls": "",
+    "shown": false
+   },
+   "sheetnonebag": {
+    "tag": "button",
+    "cls": "btn",
+    "shown": false
+   },
+   "densebtn": {
+    "tag": "button",
+    "cls": "linkbtn",
+    "shown": false
+   },
    "logpanel": {
     "tag": "div",
     "cls": "",
@@ -1561,6 +1603,7 @@
    "#back Design",
    "#roll Play",
    "Table",
+   "#sheettabbtn Sheet",
    "#gamestab Games",
    "Log",
    "d4",
@@ -1593,7 +1636,7 @@
   ]
  },
  "design": {
-  "body": "design",
+  "body": "dense design",
   "ids": {
    "app": {
     "tag": "div",
@@ -1684,6 +1727,11 @@
      134,
      28
     ]
+   },
+   "sheettabbtn": {
+    "tag": "button",
+    "cls": "",
+    "shown": false
    },
    "gamestab": {
     "tag": "button",
@@ -2856,6 +2904,36 @@
    "scorepane": {
     "tag": "div",
     "cls": "",
+    "shown": false
+   },
+   "sheetstrip": {
+    "tag": "div",
+    "cls": "",
+    "shown": false
+   },
+   "sheetpane": {
+    "tag": "div",
+    "cls": "",
+    "shown": false
+   },
+   "lookup": {
+    "tag": "div",
+    "cls": "",
+    "shown": false
+   },
+   "sheetnone": {
+    "tag": "div",
+    "cls": "",
+    "shown": false
+   },
+   "sheetnonebag": {
+    "tag": "button",
+    "cls": "btn",
+    "shown": false
+   },
+   "densebtn": {
+    "tag": "button",
+    "cls": "linkbtn",
     "shown": false
    },
    "logpanel": {
@@ -3359,7 +3437,7 @@
   ]
  },
  "bag": {
-  "body": "design",
+  "body": "dense design",
   "ids": {
    "app": {
     "tag": "div",
@@ -3450,6 +3528,11 @@
      134,
      28
     ]
+   },
+   "sheettabbtn": {
+    "tag": "button",
+    "cls": "",
+    "shown": false
    },
    "gamestab": {
     "tag": "button",
@@ -4622,6 +4705,36 @@
    "scorepane": {
     "tag": "div",
     "cls": "",
+    "shown": false
+   },
+   "sheetstrip": {
+    "tag": "div",
+    "cls": "",
+    "shown": false
+   },
+   "sheetpane": {
+    "tag": "div",
+    "cls": "",
+    "shown": false
+   },
+   "lookup": {
+    "tag": "div",
+    "cls": "",
+    "shown": false
+   },
+   "sheetnone": {
+    "tag": "div",
+    "cls": "",
+    "shown": false
+   },
+   "sheetnonebag": {
+    "tag": "button",
+    "cls": "btn",
+    "shown": false
+   },
+   "densebtn": {
+    "tag": "button",
+    "cls": "linkbtn",
     "shown": false
    },
    "logpanel": {
@@ -5266,7 +5379,7 @@
   ]
  },
  "games": {
-  "body": "inroll",
+  "body": "dense inroll",
   "ids": {
    "app": {
     "tag": "div",
@@ -5340,14 +5453,26 @@
     "cls": "ico",
     "shown": false
    },
+   "sheettabbtn": {
+    "tag": "button",
+    "cls": "",
+    "shown": true,
+    "box": [
+     88,
+     88,
+     64,
+     38
+    ],
+    "text": "Sheet"
+   },
    "gamestab": {
     "tag": "button",
     "cls": "",
     "shown": true,
     "box": [
-     111,
+     158,
      88,
-     87,
+     64,
      38
     ],
     "text": "Games"
@@ -6151,6 +6276,36 @@
     "value": "on",
     "checked": true
    },
+   "sheetstrip": {
+    "tag": "div",
+    "cls": "",
+    "shown": false
+   },
+   "sheetpane": {
+    "tag": "div",
+    "cls": "",
+    "shown": false
+   },
+   "lookup": {
+    "tag": "div",
+    "cls": "",
+    "shown": false
+   },
+   "sheetnone": {
+    "tag": "div",
+    "cls": "",
+    "shown": false
+   },
+   "sheetnonebag": {
+    "tag": "button",
+    "cls": "btn",
+    "shown": false
+   },
+   "densebtn": {
+    "tag": "button",
+    "cls": "linkbtn",
+    "shown": false
+   },
    "logpanel": {
     "tag": "div",
     "cls": "",
@@ -6634,6 +6789,7 @@
    "#back Design",
    "#roll Play",
    "Table",
+   "#sheettabbtn Sheet",
    "#gamestab Games",
    "Log",
    "Close",
