@@ -25,7 +25,13 @@ export const navFor = page => {
     async toPlay() { if (await page.locator('#back.on').count()) await room('#roll'); },
     async toDesign() { if (!(await page.locator('#back.on').count())) await room('#back'); },
     async openBag() { if (!(await page.locator('#bagsheet:not([hidden])').count())) await click('#bagbtn'); await page.locator('#bagsheet:not([hidden])').waitFor(); },   // PD-142.38.43: the round Bag button (both rooms) opens the Bag view overlay (Designs tab)
-    async openSheet(name) { await this.openBag(); await click('#sheettabs button[data-tab="characters"]'); const cards = page.locator('#charlist .ch-card, #charlist [data-id]'); await (name ? cards.filter({ hasText: name }).first() : cards.first()).click(); },   // stage 0 of the sheet-pane design: one place that knows how a sheet is opened
+    async openSheet(name) {   // sheet-pane stage 1: choose the character with Use in the bag; that closes the bag and shows the Sheet tab beside the mat
+      await this.toPlay(); await this.openBag(); await click('#sheettabs button[data-tab="characters"]');
+      const cards = page.locator('#charlist .ch-card, #charlist [data-id]'), card = name ? cards.filter({ hasText: name }).first() : cards.first();
+      const use = card.locator('.ch-usec'); const on = await use.evaluate(b => b.classList.contains('on') || b.getAttribute('aria-pressed') === 'true').catch(() => false);
+      if (!on) await use.click(); else await click('#bagsheet #sheetclose');
+      await page.locator('#sheetpane:not([hidden]) #charlist .ch-sheet, #sheetpane:not([hidden]) #charlist .ch-subtab').first().waitFor();
+    },
     async openGames() { await this.toPlay(); await click('#gamestab'); },   // the Games tab belongs to the Play room (slice 5)
     async openLog() { await this.toPlay(); await click('#paneltabs [data-pane=log]'); },   // the Log tab (Play room)
     async roll() { const inGame = await page.evaluate(() => document.body.classList.contains('game')); const g = page.locator('#gamepanel button.big:visible, #scorepane button.big:visible'); await ((!inGame && (await g.count())) ? g.first() : page.locator('#rollbtn')).click(); },

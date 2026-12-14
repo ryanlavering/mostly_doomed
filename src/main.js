@@ -1266,8 +1266,8 @@ const designThumb=id=>{ if(!bag) return null; const e=(id&&entryOf(id))||bag.des
 const charThumb=cid=>{ const c=cid&&chars&&chars.ops.find(cid); if(!c) return null; const t=designThumb(c.design||null); if(t){ t.classList.add('lithumb'); t.title=`${c.name}: ${t.title}`; } return t; };   /* design chip for roll-log lines and initiative rows */
 const selChar=()=>{ const id=bag&&bag.active&&bag.active.character; return id?(chars.ops.find(id)||null):null; };
 /* PD-142.14.27: a character is selected with its own Use action (looking at a card never selects); selecting puts their dice design on the mat and logs dock rolls to them */
-function selectChar(id){ if(!bag) return; if(id){ const c=chars.ops.find(id); if(!c) return; bag.active.character=id; if(c.design&&entryOf(c.design)&&bag.active.design!==c.design&&!gameRun()) activate(c.design); } else delete bag.active.character; save(); renderBag(); }
-const chars=mountCharacters({root:$('charlist'),packRef:packRef(),designThumb,selected:()=>bag&&bag.active&&bag.active.character||null,select:selectChar,rng:()=>rng(),getBag:()=>bag,save,el,slug,uniqueId,uniqueName,setTitle:t=>setSheetTitle(t),rollRow:(cid,key,mode)=>sheetRoll(cid,key,mode),rollDie:(cid,sides,label,cb)=>matDie(cid,sides,label,cb),rollNotation:(cid,notation,label,cb)=>matRoll(cid,notation,label,cb)});   /* characters spike, stage 3 (src/charui.js) */
+function selectChar(id){ if(!bag) return; if(id){ const c=chars.ops.find(id); if(!c) return; bag.active.character=id; if(c.design&&entryOf(c.design)&&bag.active.design!==c.design&&!gameRun()) activate(c.design); } else delete bag.active.character; save(); renderBag(); if(id&&!$('bagsheet').hidden&&sheetTab==='characters'&&roomNow()==='play'){ closeSheet(); roomTab.play='sheet'; setPane('sheet'); } }   /* sheet-pane stage 1: Use in the bag shows the sheet beside the mat */
+const chars=mountCharacters({root:$('charlist'),packRef:packRef(),designThumb,selected:()=>bag&&bag.active&&bag.active.character||null,select:selectChar,docked:()=>$('sheetpane').contains($('charlist')),undock:undockSheet,rng:()=>rng(),getBag:()=>bag,save,el,slug,uniqueId,uniqueName,setTitle:t=>setSheetTitle(t),rollRow:(cid,key,mode)=>sheetRoll(cid,key,mode),rollDie:(cid,sides,label,cb)=>matDie(cid,sides,label,cb),rollNotation:(cid,notation,label,cb)=>matRoll(cid,notation,label,cb)});   /* characters spike, stage 3 (src/charui.js) */
 try{ if(localStorage.getItem(SHEETTAB_KEY)==='characters') sheetTab='characters'; }catch{}
 for(const b of document.querySelectorAll('#sheettabs button[data-go]')) b.onclick=()=>{ closeSheet(); setPane(b.dataset.go); };   /* PD-142.14.38: the Bag covers the side tabs on a phone, so Table and Log are reachable from the Bag's own tab row */
 for(const b of document.querySelectorAll('#sheettabs button[data-tab]')) b.onclick=()=>{ sheetTab=b.dataset.tab; try{ localStorage.setItem(SHEETTAB_KEY,sheetTab); }catch{} closeMenu(); renderSheet(); };
@@ -1739,8 +1739,8 @@ function wireDrag(t,id){ let timer=null,sx=0,sy=0,on=false;   // document-level 
   t.addEventListener('pointerdown',e=>{ if(e.target.closest('.dots')) return; sx=e.clientX; sy=e.clientY; dragMoved=false; on=false;
     document.addEventListener('pointermove',mv); document.addEventListener('pointerup',end); document.addEventListener('pointercancel',end); if(e.pointerType!=='mouse') timer=setTimeout(begin,350); }); }
 $('tiles').addEventListener('touchmove',e=>{ if($('tiles').querySelector('.tile.drag')) e.preventDefault(); },{passive:false});
-function openSheet(){ closeMenu(); { const R=$('result'); if(R&&!rolling) R.classList.remove('on'); { const q=$('quickres'); if(q) q.classList.remove('on'); } }   /* round 13: a settled result card does not sit over the sheet's slot pips */ { const bs=$('backtosheet'); if(bs) bs.hidden=true; const dn=$('dmgnext'); if(dn) dn.hidden=true; }   /* the chip leads back to the sheet: no need while the sheet is open */ renderSheet(); $('bagsheet').hidden=false; scheduleThumb(); }   // PD-142.38.43: the Bag view is one overlay in both rooms and at every size
-function closeSheet(){ closeMenu(); $('bagsheet').hidden=true; }
+function openSheet(){ closeMenu(); { const R=$('result'); if(R&&!rolling) R.classList.remove('on'); { const q=$('quickres'); if(q) q.classList.remove('on'); } }   /* round 13: a settled result card does not sit over the sheet's slot pips */ { const bs=$('backtosheet'); if(bs) bs.hidden=true; const dn=$('dmgnext'); if(dn) dn.hidden=true; }   /* the chip leads back to the sheet: no need while the sheet is open */ { const cl=$('charlist'); if($('sheetpane').contains(cl)) $('bagsheet').append(cl); } renderSheet(); $('bagsheet').hidden=false; scheduleThumb(); }   // PD-142.38.43: the Bag view is one overlay in both rooms and at every size
+function closeSheet(){ closeMenu(); $('bagsheet').hidden=true; if(roomNow()==='play'&&roomTab.play==='sheet') setPane('sheet'); }
 /* PD-142.14.27: the header's character chip is a picker: choose who is rolling without opening the sheet */
 function closeCharMenu(){ const o=$('bagcharmenu'); if(o) o.remove(); }
 $('bagcharbtn').onclick=e=>{ e.stopPropagation(); if($('bagcharmenu')){ closeCharMenu(); return; }
@@ -2683,16 +2683,24 @@ const GPstage=$('gamepanel'), SP=$('scorepane'), PT=$('paneltabs'), GKEY='pretty
 let GP=SP, paneAuto=false, paneKey='', paneSeen='', paneRaf=0;   // GP is where the full panel is drawn: the stage on desktop and landscape, the scorecard pane in the settings slot on phones
 const phoneMq=matchMedia('(max-width:760px)'), phoneUI=()=>phoneMq.matches;
 const roomTab={design:'look',play:'table'}, roomNow=()=>document.body.classList.contains('design')?'design':'play';   // PD-142.38 slice 5: the last tab per room is remembered
-const PANES=['look','table','games','log'];   // PD-142.38.41/.43: Design has no tabs (always Look; the strip holds Undo/Redo); Bag and Sets are the Bag view's tabs
+const PANES=['look','table','sheet','games','log'];   // PD-142.38.41/.43: Design has no tabs (always Look; the strip holds Undo/Redo); Bag and Sets are the Bag view's tabs
 function setPane(name){ const room=roomNow();
   if(name==='settings'||(name==='games'&&!game&&!SP.childNodes.length)){ name=roomTab[room]; if(name==='games'&&!game&&!lobbyHold()) name='table'; }   // PD-205: the Story Dice lobby (preview on) keeps Games when a roll re-syncs the panes
   if(name==='games'&&room==='design') name='look';
   if(!PANES.includes(name)) return; roomTab[room]=name;
-  const g=name==='games', lg=name==='log';
-  $('settingspane').hidden=g||lg; SP.hidden=!g; $('logpanel').hidden=!lg;
+  const g=name==='games', lg=name==='log', sp=name==='sheet';
+  $('settingspane').hidden=g||lg||sp; SP.hidden=!g; $('logpanel').hidden=!lg; dockSheet(sp);
   if(lg) renderLog();
   if(!(g||lg)) $('settingspane').dataset.tab=name;
   PT.querySelectorAll('button[data-pane]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.pane===name))); paneKey=room+':'+name; if(!paneRaf) paneRaf=requestAnimationFrame(()=>{ paneRaf=0; if(paneKey!==paneSeen){ paneSeen=paneKey; $('gamestab').closest('aside').scrollTop=0; } }); }   /* PD-142.38.55: syncMode re-applies the pane on every shape tap and mode sync (and a Play rebuild passes through the Design room for a moment), so only a room or tab that has really changed by the next frame goes back to the top */
+/* sheet-pane stage 1: ONE #charlist node lives in the bag (writing) or in the side pane (playing); the pane is for the Sheet, Items use and the Character log */
+function dockSheet(on){ const sp=$('sheetpane'), cl=$('charlist'), none=$('sheetnone'); sp.hidden=!on;
+  if(!on){ if(sp.contains(cl)){ $('bagsheet').append(cl); cl.hidden=sheetTab!=='characters'; } return; }
+  if(!$('bagsheet').hidden) return;   /* the bag is open: the node stays there until it closes */
+  const id=bag&&bag.active&&bag.active.character, c=id&&chars.ops.find(id); none.hidden=!!c; cl.hidden=!c; if(!c) return;
+  if(!sp.contains(cl)) sp.append(cl); if(chars.view.id!==c.id||chars.view.mode!=='sheet'||!['sheet','items','log'].includes(chars.view.sub||'sheet')) chars.go('sheet',c.id); else chars.render(); }
+function undockSheet(){ sheetTab='characters'; const sp=$('sheetpane'), cl=$('charlist'); if(sp.contains(cl)) $('bagsheet').append(cl); openSheet(); }
+$('sheetnonebag').onclick=()=>{ sheetTab='characters'; openSheet(); };
 function applyRoomPane(){ try{ setPane('settings'); }catch{} }
 function resetUiState(){ rollSetId=null; if(!game&&lobbyHold()){ bag.hold=null; if(bag.active.draft==='game') bag.active.draft=false; storyDeal=null; }   /* a Story preview or the set whose dice were on the mat must not outlive a test: its stale look snapshot got restored, or its roll was logged under that set, in the next test */
   roomTab.design='look'; roomTab.play='table'; editSet=null; sheetTab='designs'; try{ localStorage.removeItem(SHEETTAB_KEY); }catch{} applyRoomPane(); }   /* test hook (shared.reset), no use in the app: the remembered tab per room back to Look / Table, and no half-open Bag set editor */

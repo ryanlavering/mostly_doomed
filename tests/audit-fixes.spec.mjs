@@ -48,8 +48,8 @@ test('Help > Debug hides Download inside an artifact (a plain download is never 
 test('PD-292: the sheet title switches character in two taps, and Roll-as follows when it was on', async ({ app, page }) => {
   const id = await fighter(page, app);
   const id2 = await page.evaluate(() => { const o = window.__pd.charOps; const i = o.create('Mira'); o.edit(i, { class: 'Wizard', level: 3 }); return i; });
-  await page.locator('#charlist [aria-label="Back"]').click(); await page.locator('#charlist .ch-card', { hasText: 'Brann' }).click();
-  await page.locator('#charlist [data-use]').first().click();   // Roll as Brann
+  expect(await page.evaluate(() => window.__pd.bag.active.character)).toBe(id);   // sheet-pane stage 1: opening the sheet is Use, so Roll-as is already on
+  await page.locator('#paneltabs [data-pane=table]').click(); await page.locator('#paneltabs [data-pane=sheet]').click();   // re-render so the new character is listed
   await page.locator('#charlist .ch-t').click(); await expect(page.locator('#chswitch [data-switch-to]')).toHaveText(['Mira']);
   await page.locator('#chswitch [data-switch-to]').click();
   await expect(page.locator('#charlist .ch-t')).toContainText('Mira');

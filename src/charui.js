@@ -162,10 +162,10 @@ const initials = c => (c.class ? c.class[0] : c.name[0] || '?').toUpperCase();
 const hue = id => { let h = 0; for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) % 360; return h; };
 
 /** Mount the tab into `root`. Returns {render, ops, view}. */
-export function mountCharacters({ root, getBag, save, el, slug, uniqueId, uniqueName, setTitle, rollRow = () => false, rollDie = () => false, rollNotation = () => false, packRef = null, designThumb = () => null, selected = () => null, select = () => {}, rng = Math.random, confirmDelete = n => confirm(`Delete ${n}?`) }) {
+export function mountCharacters({ root, getBag, save, el, slug, uniqueId, uniqueName, setTitle, rollRow = () => false, rollDie = () => false, rollNotation = () => false, packRef = null, designThumb = () => null, selected = () => null, select = () => {}, docked = () => false, undock = () => {}, rng = Math.random, confirmDelete = n => confirm(`Delete ${n}?`) }) {
   const ops = makeCharOps({ getBag, save, slug, uniqueId, uniqueName });
   const view = { mode: 'list', id: null };
-  const go = (mode, id = null) => { if (id !== view.id) { view.sub = 'sheet'; view.editItem = null; view.panel = null; } if (mode !== 'sheet') view.panel = null; if (mode !== 'create') view.cr = null; view.mode = mode; view.id = id; render(); for (let n = root; n; n = n.parentElement) if (n.scrollTop) n.scrollTop = 0; };   // PD-142.14.4.1.8: a new screen opens at its top
+  const go = (mode, id = null) => { if (mode !== 'sheet' && docked()) undock(); if (id !== view.id) { view.sub = 'sheet'; view.editItem = null; view.panel = null; } if (mode !== 'sheet') view.panel = null; if (mode !== 'create') view.cr = null; view.mode = mode; view.id = id; render(); for (let n = root; n; n = n.parentElement) if (n.scrollTop) n.scrollTop = 0; };   // PD-142.14.4.1.8: a new screen opens at its top
   const btn = (txt, cls, fn) => { const b = el('button', 'btn ' + (cls || ''), txt); b.type = 'button'; b.onclick = fn; return b; };
   const pill = (label, value, extra) => { const p = el('span', 'ch-q' + (extra ? ' ' + extra : '')); if (label) p.append(el('b', '', label)); p.append(document.createTextNode(value)); return p; };
 
@@ -244,7 +244,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
       { const latest = (c.log || []).length && c.log[c.log.length - 1].type === 'hp' ? c.log[c.log.length - 1] : null;   // only while it is the newest thing in the log (a level-up makes it stale)   // PD-142.14.4.1.3: the last HP change can be undone right where it was made
         if (latest && !latest.undone && Number.isInteger(latest.data && latest.data.from)) { const u = el('div', 'ch-undo'); u.id = 'chhpundo'; u.append(el('span', '', latest.text), btn('Undo', '', () => { ops.undo(c.id, latest.id); fresh(); })); wrap.append(u); } } }
     const sub = view.sub || 'sheet', tabs = el('div', 'ch-subtabs'); tabs.setAttribute('role', 'tablist');
-    for (const [k, t] of [['sheet', 'Sheet'], ['items', `Items${(c.items || []).length ? ' ' + c.items.length : ''}`], ['notes', 'Notes'], ['log', 'Character log']]) { const b = el('button', 'ch-subtab' + (sub === k ? ' on' : ''), t); b.type = 'button'; b.dataset.sub = k; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', sub === k); b.onclick = () => { view.sub = k; view.editItem = null; render(); }; tabs.append(b); }
+    for (const [k, t] of [['sheet', 'Sheet'], ['items', `Items${(c.items || []).length ? ' ' + c.items.length : ''}`], ['notes', 'Notes'], ['log', 'Character log']]) { const b = el('button', 'ch-subtab' + (sub === k ? ' on' : ''), t); b.type = 'button'; b.dataset.sub = k; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', sub === k); b.onclick = () => { if (k === 'notes' && docked()) undock(); view.sub = k; view.editItem = null; render(); }; tabs.append(b); }
     wrap.append(tabs);
     if (sub !== 'sheet') { ({ items: itemsPanel, notes: notesPanel, log: logPanel })[sub](c, wrap); root.replaceChildren(withChip(bar(c.name, () => go('list'), [c.species, c.class].filter(Boolean).join(' ') + ` · level ${levelOf(c)}`, useBtn(c), btn('Edit', '', () => go('edit', c.id))), c), wrap); return; }
     const stats = el('div', 'ch-stats');
@@ -376,7 +376,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     const note = el('div', 'ch-hint'); note.id = 'chitemnote';
     const lastUse = [...(c.log || [])].reverse().find(e => e.type === 'item' && e.data && e.data.kind === 'use');
     const undoRow = () => { if (lastUse && !lastUse.undone) { const u = el('div', 'ch-undo'); u.id = 'chundo'; u.append(el('span', '', lastUse.text), btn('Undo', '', () => { ops.undoUse(c.id, lastUse.id); render(); })); wrap.append(u); } };
-    wrap.append(btn('+ Add item', 'pri', () => { view.editItem = 'new'; render(); })); wrap.lastChild.id = 'chitemadd';
+    wrap.append(btn('+ Add item', 'pri', () => { if (docked()) undock(); view.editItem = 'new'; render(); })); wrap.lastChild.id = 'chitemadd';
     if (view.editItem) { wrap.append(itemForm(c, view.editItem === 'new' ? null : items.find(i => i.id === view.editItem))); }
     undoRow();
     if (!items.length && !view.editItem) wrap.append(el('p', 'ch-empty', 'No items yet. Add what this character carries.'));
@@ -392,7 +392,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
         use.onclick = () => { if (!armed) { armed = true; use.textContent = 'Confirm use'; use.classList.add('armed'); cancel.hidden = false; timer = setTimeout(disarm, 6000); return; } const r = ops.useItem(c.id, it.id); if (r.ok) render(); else note.textContent = r.errors.join('; '); };
         row.append(use, cancel); }
       const mv = el('span', 'ch-mv'); const up = btn('▲', '', () => { ops.moveItem(c.id, it.id, -1); render(); }), dn = btn('▼', '', () => { ops.moveItem(c.id, it.id, 1); render(); }); up.disabled = idx === 0; dn.disabled = idx === items.length - 1; up.setAttribute('aria-label', 'Move up'); dn.setAttribute('aria-label', 'Move down'); mv.append(up, dn);
-      const ed = btn('Edit', '', () => { view.editItem = it.id; render(); }); ed.className = 'btn ied';
+      const ed = btn('Edit', '', () => { if (docked()) undock(); view.editItem = it.id; render(); }); ed.className = 'btn ied';
       row.append(mv, ed); wrap.append(row);
     });
     wrap.append(note);

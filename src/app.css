@@ -524,3 +524,9 @@ body:has(#undotoast:not([hidden])) #charlist{padding-bottom:76px}#undotoast #und
 
 /* audit 2 (PD-292): the sheet title is the character switcher */
 .ch-t.ch-switch{cursor:pointer}.ch-t .ch-caret{color:var(--dim);font-size:13px}
+
+/* sheet-pane stage 1: the character sheet docked in the side pane (docs/design/sheet-pane.md). The aside scrolls, not #charlist; the sticky last-roll chip sits under the sticky tab strip */
+#sheetpane #charlist{flex:none;overflow:visible;padding:0;margin:0 0 12px}
+#sheetpane .ch-last{top:44px}
+#sheetnone{color:var(--dim);font-size:13px} #sheetnone .btn{margin-top:6px}
+@media (max-width:760px){ #sheetpane .ch-last{top:58px} }
