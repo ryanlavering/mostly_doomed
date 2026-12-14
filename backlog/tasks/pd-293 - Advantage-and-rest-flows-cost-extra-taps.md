@@ -1,7 +1,7 @@
 ---
 id: PD-293
 title: 'Advantage toggle and rests cost 5 taps per roll (quick roll costs 1.5)'
-status: To Do
+status: Needs Review
 assignee: []
 created_date: '2026-12-14T00:30:00Z'
 labels:

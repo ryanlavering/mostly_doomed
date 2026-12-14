@@ -45,3 +45,36 @@ test('Help > Debug hides Download inside an artifact (a plain download is never 
   await app.open({ seed: 3 });
   await page.evaluate(() => window.__help.open('debug')); await expect(page.locator('#dbgdownload')).toBeHidden(); await expect(page.locator('#dbgcopy')).toBeVisible();
 });
+test('PD-292: the sheet title switches character in two taps, and Roll-as follows when it was on', async ({ app, page }) => {
+  const id = await fighter(page, app);
+  const id2 = await page.evaluate(() => { const o = window.__pd.charOps; const i = o.create('Mira'); o.edit(i, { class: 'Wizard', level: 3 }); return i; });
+  await page.locator('#charlist [aria-label="Back"]').click(); await page.locator('#charlist .ch-card', { hasText: 'Brann' }).click();
+  await page.locator('#charlist [data-use]').first().click();   // Roll as Brann
+  await page.locator('#charlist .ch-t').click(); await expect(page.locator('#chswitch [data-switch-to]')).toHaveText(['Mira']);
+  await page.locator('#chswitch [data-switch-to]').click();
+  await expect(page.locator('#charlist .ch-t')).toContainText('Mira');
+  expect(await page.evaluate(() => window.__pd.bag.active.character)).toBe(id2);
+  await expect(page.locator('#chswitch')).toHaveCount(0);
+});
+test('PD-292: a lone character has no switcher', async ({ app, page }) => {
+  await fighter(page, app); await expect(page.locator('#charlist .ch-t.ch-switch')).toHaveCount(0);
+});
+test('PD-293: Shift-click and a hold on the quick-roll button roll with advantage', async ({ app, page }) => {
+  await fighter(page, app);
+  const zap = page.locator('#charlist button[aria-label^="Quick roll Longsword attack"]');
+  await zap.click({ modifiers: ['Shift'] });
+  let last = await page.evaluate(() => window.__pd.bag.log.at(-1).detail + '|' + window.__pd.bag.log.at(-1).notation + '|' + window.__pd.bag.log.at(-1).label);
+  expect(last).toContain('2d20kh1');
+  const n1 = await page.evaluate(() => window.__pd.bag.log.length);
+  const box = await zap.boundingBox(); await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await page.mouse.down(); await page.waitForTimeout(800); await page.mouse.up();
+  const n2 = await page.evaluate(() => window.__pd.bag.log.length); expect(n2).toBe(n1 + 1);   // the hold rolled once, and the release did not roll again
+  expect(await page.evaluate(() => window.__pd.bag.log.at(-1).notation)).toBe('2d20kh1+5');   // the hold used advantage
+  expect(await page.evaluate(() => { const c = window.__pd.charOps.list()[0]; return !(c.active && (c.active.adv || c.active.dis)); })).toBe(true);   // the advantage cleared after the roll
+});
+test('PD-293: a plain tap on the quick-roll button is unchanged (one roll, no advantage)', async ({ app, page }) => {
+  await fighter(page, app);
+  const n1 = await page.evaluate(() => window.__pd.bag.log.length);
+  await page.locator('#charlist button[aria-label^="Quick roll Longsword attack"]').click();
+  expect(await page.evaluate(() => window.__pd.bag.log.length)).toBe(n1 + 1);
+  expect(await page.evaluate(() => window.__pd.bag.log.at(-1).notation)).toBe('1d20+5');
+});

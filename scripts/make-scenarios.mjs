@@ -137,6 +137,10 @@ const SCEN = {
       await tap(page, page.locator('#dmgnext')); await tap(page, page.locator('#rollbtn')); await settle(page); } },
   'p-skill-jump': { ...P('Rogue rolls Perception using the Jump to Skills chip (after PD-285)', 'one tap to the Skills fold instead of a long scroll', 'party-l3', [390, 844], ['390x844', '1280x800']),
     async run(page) { await toChar(page, 'Pip'); await tap(page, page.locator('#chjump [data-jump="skill"]')); await tap(page, row(page, 'skill:', 'Perception')); await tap(page, page.locator('#rollbtn')); await settle(page); } },
+  'p-switch-title': { ...P('One device, two characters, switching from the sheet title (after PD-292)', 'the title switcher replaces Back, pick and re-scroll', 'party-l3', [1280, 800], ['1280x800', '390x844']),
+    async run(page) { await toChar(page, 'Thorn'); await tap(page, row(page, 'atk:', 'Longsword')); await tap(page, page.locator('#rollbtn')); await settle(page);
+      await tap(page, page.locator('#bagbtn')); await tap(page, page.locator('#charlist .ch-t')); await tap(page, page.locator('#chswitch [data-switch-to]').filter({ hasText: 'Mira' }));
+      await tap(page, row(page, 'sdmg:', 'Burning Hands')); await tap(page, page.locator('#rollbtn')); await settle(page); } },
 };
 
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });

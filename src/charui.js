@@ -284,7 +284,16 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     const mkRow = r => {
       const row = el('div', 'ch-row go'); row.dataset.key = r.key; row.tabIndex = 0; row.setAttribute('role', 'button'); row.title = r.noRoll ? 'Post the DC to the roll log' : 'Set the dice out on the mat';
       const zap = el('button', 'ch-zap', '⚡'); zap.type = 'button'; zap.title = r.noRoll ? 'Post the DC to the roll log' : 'Quick roll'; if (r.noRoll) { zap.textContent = 'Log'; zap.classList.add('ch-logbtn'); } zap.setAttribute('aria-label', 'Quick roll ' + r.label);
-      zap.onclick = e => { e.stopPropagation(); if (rollRow(c.id, r.key, 'quick') && view.mode === 'sheet') render(); };   // the last-roll chip follows a quick roll
+      const d20row = !r.noRoll && ['ATTACK', 'CHECK', 'SAVE', 'SKILL', 'INIT'].includes(r.kind);
+      const quickAs = sit => { if (sit) { const n = { ...((ops.find(c.id) || c).active || {}) }; delete n.adv; delete n.dis; n[sit] = true; ops.edit(c.id, { active: n }); } if (rollRow(c.id, r.key, 'quick') && view.mode === 'sheet') render(); };
+      let held = false, holdT = 0; const stopHold = () => { clearTimeout(holdT); };
+      if (d20row) {   // audit 2 (PD-293): advantage from the quick-roll button itself: hold it (or Shift-click), Alt-click for disadvantage; no trip to the Situation chips
+        zap.title += '. Hold for advantage (Shift-click on a computer), Alt-click for disadvantage.';
+        zap.addEventListener('pointerdown', () => { held = false; stopHold(); holdT = setTimeout(() => { held = true; quickAs('adv'); }, 550); });
+        for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) zap.addEventListener(ev, stopHold);
+        zap.addEventListener('contextmenu', e => { if (held) e.preventDefault(); });
+      }
+      zap.onclick = e => { e.stopPropagation(); if (held) { held = false; return; } quickAs(d20row && e.shiftKey ? 'adv' : d20row && e.altKey ? 'dis' : null); };   // the last-roll chip follows a quick roll
       row.onclick = () => rollRow(c.id, r.key, r.noRoll ? 'quick' : 'mat'); row.onkeydown = e => { if (e.target === row && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); rollRow(c.id, r.key, 'mat'); } };
       row.append(el('span', 'ch-tag ' + r.kind, r.kind), el('div', 'ch-grow', r.label), r.noRoll ? el('span', 'ch-bonus', 'DC ' + r.dc) : el('span', 'ch-bonus', signed(r.bonus)), zap); return row; };
     // PD-142.14.32 / .42: Actions (weapon and spell rows) first, then initiative, then saves and skills that fold up (the choice is remembered on this device)
@@ -305,7 +314,17 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     section('ability', 'Ability checks', rolls.filter(r => r.kind === 'CHECK'));
     section('save', 'Saving throws', rolls.filter(r => r.kind === 'SAVE'));
     section('skill', 'Skills', rolls.filter(r => r.kind === 'SKILL'));
-    root.replaceChildren(withChip(bar(c.name, () => go('list'), [c.species, c.class].filter(Boolean).join(' ') + ` · level ${levelOf(c)}`, useBtn(c), btn('Edit', '', () => go('edit', c.id))), c), wrap);
+    const topBar = withChip(bar(c.name, () => go('list'), [c.species, c.class].filter(Boolean).join(' ') + ` · level ${levelOf(c)}`, useBtn(c), btn('Edit', '', () => go('edit', c.id))), c);
+    const others = ops.list().filter(x => x.id !== c.id);
+    if (others.length) {   // audit 2 (PD-292): the title is a switcher, so changing character is two taps instead of Back, pick, and a fresh scroll
+      const t = topBar.querySelector('.ch-t'); t.classList.add('ch-switch'); t.setAttribute('role', 'button'); t.tabIndex = 0; t.setAttribute('aria-haspopup', 'true'); t.setAttribute('aria-expanded', 'false'); t.setAttribute('aria-label', 'Switch character, now ' + c.name); t.append(el('span', 'ch-caret', ' ▾'));
+      const toggle = () => { let m = wrap.querySelector('#chswitch'); if (m) { m.remove(); t.setAttribute('aria-expanded', 'false'); return; }
+        m = el('div', 'ch-chips ch-sit'); m.id = 'chswitch'; m.append(el('span', 'ch-sitl', 'Switch to:'));
+        for (const x of others) { const b = el('button', 'ch-chip', x.name); b.type = 'button'; b.dataset.switchTo = x.id; b.onclick = () => { if (selected() === c.id) select(x.id); go('sheet', x.id); }; m.append(b); }   // keep "Roll as" following the switch only when it was on this character
+        wrap.prepend(m); t.setAttribute('aria-expanded', 'true'); };
+      t.onclick = toggle; t.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } };
+    }
+    root.replaceChildren(topBar, wrap);
   }
 
 

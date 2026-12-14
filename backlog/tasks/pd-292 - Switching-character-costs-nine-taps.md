@@ -1,7 +1,7 @@
 ---
 id: PD-292
 title: 'Switching character mid-session costs about 5 taps'
-status: To Do
+status: Needs Review
 assignee: []
 created_date: '2026-12-14T00:30:00Z'
 labels:

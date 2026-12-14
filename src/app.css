@@ -521,3 +521,6 @@ body:has(#undotoast:not([hidden])) #charlist{padding-bottom:76px}#undotoast #und
 
 /* audit 2 (PD-287): the damage offer sits above the Back to sheet chip */
 #dmgnext{position:absolute;left:50%;transform:translateX(-50%);bottom:136px;z-index:30;background:var(--panel);color:var(--ink);border:2px solid var(--accent,#d9a441);border-radius:999px;padding:10px 18px;font:600 14px/1 inherit;font-family:inherit;cursor:pointer;box-shadow:0 3px 14px rgba(0,0,0,.55)}#dmgnext[hidden]{display:none}
+
+/* audit 2 (PD-292): the sheet title is the character switcher */
+.ch-t.ch-switch{cursor:pointer}.ch-t .ch-caret{color:var(--dim);font-size:13px}
