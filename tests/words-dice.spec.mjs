@@ -30,3 +30,25 @@ test('list length is checked against the logical sides; face values reach the to
   expect(r.tooMany).toBe('4 faces listed for a d3'); expect(r.d6many).toBe('7 faces listed for a d6'); expect(r.ok).toBeNull(); expect(r.big).toMatch(/at most 20/);
   for (const [total, detail] of r.rolls) { const m = /: ([a-f])=(\d+)$/.exec(detail); expect(m, detail).toBeTruthy(); expect(+m[2]).toBe('abcdef'.indexOf(m[1]) * 10 + 10); expect(+total).toBe(+m[2], detail); }
 });
+
+test('a word die saves as a bag set, reloads from its text and stays out of the Story editor @quick', async ({ shared: app }) => {
+  await app.reset(1);
+  const r = await app.run(async pd => {
+    const text = 'd3~d6{"Red","Green","Blue sky"}';
+    const p = pd.parseNotation(text, true), again = pd.parseNotation(pd.fmtNotation(p.terms, p.mod, p.group), true);
+    return { same: JSON.stringify(p.terms) === JSON.stringify(again.terms), printed: pd.fmtNotation(p.terms, p.mod, p.group), faces: p.terms[0].faces.kind };
+  });
+  expect(r.same).toBe(true); expect(r.faces).toBe('list'); expect(r.printed).toContain('"Blue sky"');
+  const { isStorySet } = await import('../src/storysets.js');
+  expect(isStorySet({ terms: [{ count: 1, sides: 6, faces: { kind: 'list', items: [{ label: 'a', count: 1 }], dice: 'same' } }] })).toBe(false);
+});
+
+test('a saved word set rolls from the bag with a word in the log @quick', async ({ shared: app }) => {
+  await app.reset(1);
+  const r = await app.run(pd => {
+    const p = pd.parseNotation('d3~d6{"Red","Green","Blue sky"}+d6{"a"=10,"b"=20,"c"=30,"d"=40,"e"=50,"f"=60}', true);
+    const id = pd.setOps.create({ name: 'Words', terms: p.terms, mod: p.mod }); pd.setOps.quick(id);
+    const e = pd.bag.log.at(-1); return { id, detail: e.detail, total: e.total };
+  });
+  expect(r.detail).toMatch(/(Red|Green|Blue sky)=\d/); expect(r.detail).toMatch(/[a-f]=\d0/);
+});

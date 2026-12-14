@@ -6,7 +6,7 @@ export const STORY_SIDES=FACE_SIDES;
 export const STORY_MIN=MIN_DICE;
 export const STORY_MAX=MAX_DICE;
 /* a bag set the Story editor can show: one term with glyph faces, no modifier, not a group */
-export const isStorySet=st=>!!st&&Array.isArray(st.terms)&&st.terms.length===1&&!!st.terms[0].faces&&!st.mod&&!(st.group>1)&&FACE_SIDES.includes(st.terms[0].sides);
+export const isStorySet=st=>!!st&&Array.isArray(st.terms)&&st.terms.length===1&&!!st.terms[0].faces&&st.terms[0].faces.kind==='deal'&&!st.mod&&!(st.group>1)&&FACE_SIDES.includes(st.terms[0].sides);
 /* set -> editor draft */
 export const draftOf=st=>{ const t=st.terms[0], f=t.faces; return {name:st.name,count:Math.max(STORY_MIN,Math.min(STORY_MAX,t.count)),sides:t.sides,packs:[...f.packs],seed:f.seed||1,dice:f.dice,order:f.order,...(t.design?{design:t.design}:{})}; };
 export const newDraft=(name,seed)=>({name,count:5,sides:12,packs:['noto'],seed,dice:'different',order:'shuffled'});
