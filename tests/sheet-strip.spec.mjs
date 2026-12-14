@@ -30,3 +30,10 @@ test('a strip chip puts its dice on the mat, ⚡ rolls in place, HP opens the Pa
   await page.locator('#sshp').click(); await expect(page.locator('#sheetstrip')).toBeHidden(); await expect(page.locator('#charlist #chhppill')).toBeVisible();
   await page.locator('#paneltabs [data-pane=table]').click(); expect(await asideH(page)).toBeGreaterThan(350);
 });
+test('the dense profile (on by default on a phone) shows more of the Panel, and #densebtn turns it off', async ({ app, page }) => {
+  await setup(page, app); await useFirst(page, app); await page.locator('#ssup').click();
+  const top = () => page.locator('#charlist .ch-row').first().evaluate(e => Math.round(e.getBoundingClientRect().top));
+  await expect(page.locator('body')).toHaveClass(/dense/); const dense = await top();
+  await page.locator('#densebtn').scrollIntoViewIfNeeded(); await page.locator('#densebtn').click(); await expect(page.locator('body')).not.toHaveClass(/dense/);
+  await page.locator('aside').evaluate(e => { e.scrollTop = 0; }); expect(await top()).toBeGreaterThan(dense + 40);
+});

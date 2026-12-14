@@ -2698,7 +2698,9 @@ function dockSheet(on){ const sp=$('sheetpane'), cl=$('charlist'), none=$('sheet
   if(!on){ if(sp.contains(cl)){ $('bagsheet').append(cl); cl.hidden=sheetTab!=='characters'; } return; }
   if(!$('bagsheet').hidden) return;   /* the bag is open: the node stays there until it closes */
   const id=bag&&bag.active&&bag.active.character, c=id&&chars.ops.find(id); none.hidden=!!c; cl.hidden=!c; if(!c) return;
-  if(!sp.contains(cl)) sp.append(cl); if(chars.view.id!==c.id||chars.view.mode!=='sheet'||!['sheet','items','log'].includes(chars.view.sub||'sheet')) chars.go('sheet',c.id); else chars.render(); }
+  if(!sp.contains(cl)) sp.insertBefore(cl,$('densebtn')); if(chars.view.id!==c.id||chars.view.mode!=='sheet'||!['sheet','items','log'].includes(chars.view.sub||'sheet')) chars.go('sheet',c.id); else chars.render(); }
+const DENSE_KEY='prettydice.sheetdense'; function setDense(on,keep){ document.body.classList.toggle('dense',on); $('densebtn').textContent='Compact sheet: '+(on?'on':'off'); if(!keep) try{ localStorage.setItem(DENSE_KEY,on?'1':'0'); }catch{} }
+{ let d=true; try{ d=localStorage.getItem(DENSE_KEY)!=='0'; }catch{} setDense(d,true); } $('densebtn').onclick=()=>setDense(!document.body.classList.contains('dense'));   /* the dense profile (phone only, CSS): more of the sheet in the 46% panel */
 function undockSheet(){ sheetTab='characters'; document.body.classList.remove('sstrip'); $('sheetstrip').hidden=true; const sp=$('sheetpane'), cl=$('charlist'); if(sp.contains(cl)) $('bagsheet').append(cl); openSheet(); }
 $('sheetnonebag').onclick=()=>{ sheetTab='characters'; openSheet(); };
 
