@@ -142,6 +142,7 @@ import { CONDITIONS, cleanConds, toggleCond, cleanRow, rowHp, nextTurn, groupRow
 if(DBG_ON) enableDebugSystems();   // ?debug adds the toy rules system to the character list (a sandbox for trying one mechanic at a time)
 import { resolveRoll, traitReports } from './traits.js';
 import { mountCharacters } from './charui.js';
+import { buildStripChips } from './stripmenu.js';
 const STAT_RE=new RegExp('^(-?)('+STAT_NAMES.join('|')+')$');
 import { LOG_MAX, canonD, designOK, emptyBag, parseBag, slug, thumbKey, uniqueId, uniqueName } from './bagmodel.js';
 import { GLASS_FM, MAT_HARD, RING } from './sound-tables.js';
@@ -2710,11 +2711,7 @@ function sheetChar(){ const id=bag&&bag.active&&bag.active.character; return id&
 function stripWanted(){ return phoneMQ.matches&&sheetH==='strip'&&roomNow()==='play'&&roomTab.play==='sheet'&&!document.body.classList.contains('full')&&$('bagsheet').hidden&&!!sheetChar(); }
 function syncStrip(){ const on=stripWanted(), was=document.body.classList.contains('sstrip'); document.body.classList.toggle('sstrip',on); $('sheetstrip').hidden=!on; if(on) drawSheetStrip(); if(on!==was){ try{ refit(); requestAnimationFrame(refit); }catch{} } }
 function setSheetH(h){ if(h==='panel'&&sheetH==='strip'){} sheetH=h; syncStrip(); if(h==='panel'){ dockSheet(roomTab.play==='sheet'); const a=document.querySelector('aside'); if(a) a.scrollTop=stripScroll; } }
-function stripChips(c){ const rows=sheetRolls(c,packRef()), cnt={}; for(const e of c.log||[]) if(e.type==='roll'&&e.data&&e.data.key) cnt[e.data.key]=(cnt[e.data.key]||0)+1;
-  let pick=rows.filter(r=>cnt[r.key]).sort((a,b)=>cnt[b.key]-cnt[a.key]).slice(0,3).map(r=>r.key);
-  if(pick.length<3){ const atk=rows.find(r=>r.kind==='ATTACK'), dmg=atk&&rows.find(r=>r.key===String(atk.key).replace(/^atk:/,'dmg:')), ini=rows.find(r=>r.kind==='INIT'); for(const r of [atk,dmg,ini]) if(r&&!pick.includes(r.key)&&pick.length<3) pick.push(r.key); }
-  return rows.filter(r=>pick.includes(r.key)); }   /* the most-used rows, in sheet order so a chip does not move after a tap; no history: first attack, its damage, Initiative */
-function drawSheetStrip(){ const c=sheetChar(), box=$('sheetstrip'); if(!c){ box.replaceChildren(); return; }
+function drawSheetStrip(){ if($('ssmenu')) return; const c=sheetChar(), box=$('sheetstrip'); if(!c){ box.replaceChildren(); return; }
   const r1=el('div','ss-top'), sel=document.createElement('select'); sel.id='ssname'; sel.setAttribute('aria-label','Character');
   for(const x of chars.ops.list()){ const o=document.createElement('option'); o.value=x.id; o.textContent=x.name; if(x.id===c.id) o.selected=true; sel.append(o); } { const o=document.createElement('option'); o.value='__bag'; o.textContent='Open the bag…'; sel.append(o); }
   sel.onchange=()=>{ if(sel.value==='__bag'){ undockSheet(); return; } selectChar(sel.value); chars.go('sheet',sel.value); syncStrip(); };
@@ -2722,7 +2719,12 @@ function drawSheetStrip(){ const c=sheetChar(), box=$('sheetstrip'); if(!c){ box
   r1.append(sel); if(c.hp) r1.append(mk(`HP ${c.hp.cur??c.hp.max}/${c.hp.max}`,'sshp',()=>{ chars.view.panel='hp'; chars.view.id=c.id; stripScroll=0; setSheetH('panel'); },'hp'));
   if(typeof c.ac==='number') r1.append(el('span','ss-pill ss-ac','AC '+c.ac)); const nc=(c.conditions||[]).length; if(nc){ const k=el('span','ss-pill ss-cond',nc+(nc>1?' conditions':' condition')); k.title=(c.conditions||[]).join(', '); r1.append(k); }
   const up=el('button','ss-up'); up.id='ssup'; up.type='button'; up.setAttribute('aria-label','Show the sheet panel'); up.title='Show the sheet panel'; up.innerHTML='<svg viewBox="0 0 24 24"><path d="M5 15l7-7 7 7"/></svg>'; up.onclick=()=>setSheetH('panel'); r1.append(up);
-  const r2=el('div','ss-chips'); for(const r of stripChips(c)){ const g=el('div','ss-chip'); g.dataset.key=r.key; const m=el('button','ss-main'); m.append(el('small','',({ATTACK:'Attack',DAMAGE:'Damage',INIT:'Initiative'})[r.kind]||String(r.kind||'').toLowerCase()),el('span','',String(r.label).replace(/\s*(attack|damage)\s*$/i,'').replace(/^Initiative$/,'Roll'))); m.type='button'; m.title='Set the dice out on the mat'; m.onclick=()=>sheetRoll(c.id,r.key,r.noRoll?'quick':'mat'); const z=el('button','ss-zap',r.noRoll?'Log':'⚡'); z.type='button'; z.setAttribute('aria-label','Quick roll '+r.label); z.onclick=()=>{ sheetRoll(c.id,r.key,'quick'); drawSheetStrip(); }; g.append(m,z); r2.append(g); }
+  const mode=drawSheetStrip.mode||(drawSheetStrip.mode={quick:false});
+  const r2=buildStripChips(c,{el,ref:packRef(),mode,toast,closed:()=>drawSheetStrip(),
+    adjust:(cc,k)=>{ const n={ ...((chars.ops.find(cc.id)||cc).active||{}) }, was=!!n[k]; delete n.adv; delete n.dis; if(!was) n[k]=true; chars.ops.edit(cc.id,{active:n}); },
+    run:(cc,r,quick)=>{ if(r.key==='death'){ matRoll(cc.id,'1d20','Death save',()=>{}); return; }
+      if(r.item){ const snap=chars.ops.snapshot(cc.id), u=chars.ops.useItem(cc.id,r.item); if(u.ok){ toast(`Used ${r.label.replace(/\s*\(\d+\)$/,'')}`); offerUndo(`Used ${r.label.replace(/\s*\(\d+\)$/,'')}.`,()=>{ chars.ops.restore(snap); drawSheetStrip(); }); } else toast(u.errors.join('; ')); drawSheetStrip(); return; }
+      sheetRoll(cc.id,r.key,quick||r.noRoll?'quick':'mat'); drawSheetStrip(); }});
   box.replaceChildren(r1,r2); }
 phoneMQ.addEventListener&&phoneMQ.addEventListener('change',()=>{ syncStrip(); });
 function applyRoomPane(){ try{ setPane('settings'); }catch{} }

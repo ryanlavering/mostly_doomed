@@ -571,3 +571,17 @@ body:has(#undotoast:not([hidden])) #charlist{padding-bottom:76px}#undotoast #und
   body.dense #sheetpane .ch-chip,body.dense #sheetpane #chcondmore{min-height:26px} body.dense #sheetpane .ch-prof,body.dense #sheetpane .ch-sheet>.ch-chips{gap:4px}
 }
 @media (max-width:760px){ body.dense #sheetpane .btn{min-height:32px;padding-top:3px;padding-bottom:3px} body.dense #sheetpane .ch-acts{gap:6px} }
+
+/* sheet-pane stage 2b: the Strip's three press-and-drag lists (src/stripmenu.js) */
+@media (max-width:760px){
+  #sheetstrip .ss-chip{flex:1 1 0;min-width:0;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:0;height:44px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:#1d212c;color:var(--ink);font:inherit;line-height:1.15;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  #sheetstrip .ss-chip small{font-size:9px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim);font-weight:600} #sheetstrip .ss-chip span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px;font-weight:600}
+  #sheetstrip .ss-chip.off{opacity:.5}
+}
+#ssmenu{position:fixed;z-index:40;display:flex;flex-direction:column;background:rgba(20,23,31,.98);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.6);overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
+#ssmenu .ssm-head{display:flex;gap:6px;padding:6px;border-bottom:1px solid var(--line)} #ssmenu .ssm-tog{flex:1;min-height:34px;border:1px solid var(--line);border-radius:8px;background:#1d212c;color:var(--ink);font:inherit;font-size:12px} #ssmenu .ssm-tog.on{border-color:var(--accent);color:var(--accent);background:#2a2618}
+#ssmenu .ssm-slots{font-size:11px;color:var(--dim);padding:4px 10px;border-bottom:1px solid var(--line)}
+#ssmenu .ssm-cols{display:flex;min-height:0;flex:1} #ssmenu .ssm-col{flex:1 1 0;min-width:0;overflow-y:auto;overscroll-behavior:contain;padding:4px} #ssmenu .ssm-col+.ssm-col{border-left:1px solid var(--line)}
+#ssmenu .ssm-h{font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim);padding:6px 6px 2px} #ssmenu .ssm-empty{color:var(--dim);font-size:12px;padding:10px 8px}
+#ssmenu .ssm-item{display:flex;align-items:center;width:100%;min-height:40px;text-align:left;border:0;border-radius:8px;background:none;color:var(--ink);font:inherit;font-size:13.5px;padding:2px 10px} #ssmenu .ssm-item.sub{padding-left:22px;color:var(--dim)}
+#ssmenu .ssm-item.hot{background:#2d3550;outline:1px solid var(--accent)} #ssmenu .ssm-item.off{opacity:.38}

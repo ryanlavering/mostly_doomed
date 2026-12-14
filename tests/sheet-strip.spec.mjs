@@ -23,10 +23,32 @@ test('^ opens the Panel, a row tap drops back to the Strip, v goes Strip then Hi
   await page.locator('#paneclose').click(); await expect(page.locator('body')).toHaveClass(/full/); await expect(page.locator('#sheetstrip')).toBeHidden();
   await page.locator('#paneopen').click(); await expect(page.locator('#sheetstrip')).toBeVisible();
 });
-test('a strip chip puts its dice on the mat, ⚡ rolls in place, HP opens the Panel on the HP form, other tabs use the Panel', async ({ app, page }) => {
+test('the three Strip chips are lists: a tap repeats the last row, a drag picks a row, grayed rows explain themselves, skills sit in a second column', async ({ app, page }) => {
   await setup(page, app); await useFirst(page, app);
-  await page.locator('#sheetstrip .ss-chip .ss-main').first().click(); await expect(page.locator('#sheetstrip')).toBeVisible();
-  const n0 = await page.evaluate(() => window.__pd.bag.log.length); await page.locator('#sheetstrip .ss-chip .ss-zap').first().click(); await expect.poll(() => page.evaluate(() => window.__pd.bag.log.length)).toBe(n0 + 1);
+  await expect(page.locator('#sheetstrip .ss-chip')).toHaveText([/Attacks/, /Items/, /Checks/]);
+  await page.locator('#sheetstrip .ss-chip[data-list=attacks]').click({ position: { x: 20, y: 20 } });   // a tap: the last (here the first) attack goes on the mat
+  await expect(page.locator('#sheetstrip')).toBeVisible(); await expect(page.locator('#name')).toContainText(/longsword/i);
+  const chip = page.locator('#sheetstrip .ss-chip[data-list=checks]'), bb = await chip.boundingBox(); const cx = bb.x + bb.width / 2, cy = bb.y + bb.height / 2;
+  await page.mouse.move(cx, cy); await page.mouse.down(); await page.mouse.move(cx, cy - 40, { steps: 4 }); await expect(page.locator('#ssmenu')).toBeVisible();
+  await page.screenshot({ path: '/tmp/claude-1000/s/895256348926/scratchpad/menu-checks.png' }); await expect(page.locator('#ssmenu .ssm-col')).toHaveCount(2); await expect(page.locator('#ssmenu .ssm-col').nth(1).locator('.ssm-item[data-key="skill:stealth"]')).toHaveCount(1);
+  const death = page.locator('#ssmenu .ssm-item[data-key=death]'); await expect(death).toHaveClass(/off/);
+  const sv = await page.locator('#ssmenu .ssm-item[data-key="save:str"]').boundingBox(); await page.mouse.move(sv.x + 20, sv.y + sv.height / 2, { steps: 6 }); await expect(page.locator('#ssmenu .ssm-item.hot')).toHaveAttribute('data-key', 'save:str');
+  await page.mouse.up(); await expect(page.locator('#ssmenu')).toHaveCount(0);
+  await expect(page.locator('#name')).toContainText(/str save/i);
+});
+test('a release on the chip keeps the list open to tap a row; ⚡ Quick rolls in place; a grayed row says why', async ({ app, page }) => {
+  await setup(page, app); await useFirst(page, app);
+  const chip = page.locator('#sheetstrip .ss-chip[data-list=checks]'), bb = await chip.boundingBox(); const cx = bb.x + bb.width / 2, cy = bb.y + bb.height / 2;
+  await page.mouse.move(cx, cy); await page.mouse.down(); await page.waitForTimeout(350); await expect(page.locator('#ssmenu')).toBeVisible(); await page.mouse.up(); await expect(page.locator('#ssmenu')).toBeVisible();
+  await page.locator('#ssmenu .ssm-item[data-key=death]').evaluate(e => { e.scrollIntoView({ block: 'nearest' }); e.click(); }); await expect(page.locator('#toast')).toContainText('Needs 0 HP');
+  await chip.dispatchEvent('click', { detail: 0 }).catch(() => {}); await page.keyboard.press('Escape').catch(() => {});
+  const n0 = await page.evaluate(() => window.__pd.bag.log.length);
+  await page.locator('#sheetstrip .ss-chip[data-list=checks]').focus(); await page.keyboard.press('Enter'); await expect(page.locator('#ssmenu')).toBeVisible();
+  await page.locator('#ssmenu .ssm-tog[data-tog=quick]').click(); await page.locator('#ssmenu .ssm-item[data-key=init]').click();
+  await expect.poll(() => page.evaluate(() => window.__pd.bag.log.length)).toBe(n0 + 1);
+});
+test('HP opens the Panel on the HP form, and other tabs use the Panel', async ({ app, page }) => {
+  await setup(page, app); await useFirst(page, app);
   await page.locator('#sshp').click(); await expect(page.locator('#sheetstrip')).toBeHidden(); await expect(page.locator('#charlist #chhppill')).toBeVisible();
   await page.locator('#paneltabs [data-pane=table]').click(); expect(await asideH(page)).toBeGreaterThan(350);
 });
