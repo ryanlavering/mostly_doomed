@@ -1,0 +1,32 @@
+// Words on faces (PD-294.3/.4): a label list puts words on any die, mapped dice included; the word is the result; a face's own value feeds the total.
+import { test, expect } from './helpers/app.mjs';
+
+const EIGHT = ['It is certain', 'Without a doubt', 'Yes definitely', 'You may rely on it', 'As I see it, yes', 'Most likely', 'Outlook good', 'Yes', 'Signs point to yes', 'Reply hazy', 'Ask again later', 'Better not tell', 'Cannot predict', 'Concentrate', 'Do not count on it', 'My reply is no', 'My sources say no', 'Outlook not so good', 'Very doubtful', 'Not a chance'];
+
+test('a d3~d6 word cube and the d20 8-ball build, roll and read as words @quick', async ({ shared: app }) => {
+  await app.reset(1);
+  const r = await app.run((pd, eight) => {
+    const out = {};
+    const roll = n => { pd.state.notation = n; pd.state.shape = 'custom'; pd.buildDice(); const seen = new Set(); for (let i = 0; i < 40; i++) { pd.startRoll(false, false); pd.simRoll(); seen.add(document.querySelector('#result .tot').textContent); } return { n: pd.state.notation, glyphs: pd.dice.map(d => d.glyphs.map(g => g.name)), faces: pd.dice[0].labs.length, seen: [...seen].sort() }; };
+    out.cube = roll('d3~d6{"Red","Green","Blue sky"}');
+    out.ball = roll('d20{' + eight.map(w => `"${w}"`).join(',') + '}');
+    return out;
+  }, EIGHT);
+  expect(r.cube.n).toBe('d3~d6{"Red","Green","Blue sky"}');
+  expect(r.cube.glyphs).toEqual([['Red', 'Green', 'Blue sky']]); expect(r.cube.faces).toBe(6);   // 3 words on 6 faces
+  expect(r.cube.seen).toEqual(['Blue sky', 'Green', 'Red']);
+  expect(r.ball.glyphs[0]).toEqual(EIGHT); expect(r.ball.seen.every(w => EIGHT.includes(w))).toBe(true); expect(r.ball.seen.length).toBeGreaterThan(8);
+});
+
+test('list length is checked against the logical sides; face values reach the total @quick', async ({ shared: app }) => {
+  await app.reset(1);
+  const r = await app.run(pd => {
+    const err = s => pd.parseNotation(s, true).error || null;
+    const out = { tooMany: err('d3~d6{"a","b","c","d"}'), d6many: err('d6{"a"*7}'), ok: err('d3~d6{"a","b"*2}'), big: err('d20{' + Array.from({ length: 21 }, (_, i) => `"w${i}"`).join(',') + '}') };
+    pd.state.notation = 'd6{"a"=10,"b"=20,"c"=30,"d"=40,"e"=50,"f"=60}'; pd.state.shape = 'custom'; pd.buildDice();
+    out.rolls = []; for (let i = 0; i < 12; i++) { pd.startRoll(false, false); pd.simRoll(); const e = pd.bag.log.at(-1); out.rolls.push([e.total, e.detail]); }
+    return out;
+  });
+  expect(r.tooMany).toBe('4 faces listed for a d3'); expect(r.d6many).toBe('7 faces listed for a d6'); expect(r.ok).toBeNull(); expect(r.big).toMatch(/at most 20/);
+  for (const [total, detail] of r.rolls) { const m = /: ([a-f])=(\d+)$/.exec(detail); expect(m, detail).toBeTruthy(); expect(+m[2]).toBe('abcdef'.indexOf(m[1]) * 10 + 10); expect(+total).toBe(+m[2], detail); }
+});

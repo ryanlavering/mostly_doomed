@@ -73,14 +73,14 @@ test('label lists and glyph picks parse, print and deal @quick', () => {
   expect(parseFaceBlock('"b"=7*2').error).toMatch(/count before the value/);
   const g = faces('memes[2:3],noto:sun=5'); expect(g.items.map(i => i.g)).toEqual(['memes:dead', 'memes:clown', 'noto:sun']);
   expect(faces('pack=memes; pick=[2:3]').items.length).toBe(2);
-  const row = dealTerms([{ count: 2, sides: 6, faces: faces('"a","b"*2=7') }]);   // partial list: the rest keep their numbers (null)
-  expect(row[0][0].map(x => x && [x.id, x.value])).toEqual([['w:a', undefined], ['w:b', 7], ['w:b', 7], null, null, null]);
+  const row = dealTerms([{ count: 2, sides: 6, faces: faces('"a","b"*2=7') }]);   // partial list: the rest keep their numbers
+  expect(row[0][0].map(x => [x.id, x.value])).toEqual([['w:a', undefined], ['w:b', 7], ['w:b', 7], ['n:4', undefined], ['n:5', undefined], ['n:6', undefined]]);
   expect(row[0][1]).toEqual(row[0][0]);                                          // every die shares a literal list
   expect(listError(faces('"a","b"*2'), 3)).toBeNull(); expect(listError(faces('"a","b"*3'), 3)).toBe('4 faces listed for a d3');
 });
 
 test('face list errors are plain @quick', () => {
-  expect(parseFaceBlock('"abcdefghijklmnopqrstu"').error).toMatch(/21 characters; the most is 16/);
+  expect(parseFaceBlock('"abcdefghijklmnopqrstuvwxyz0123456789"').error).toMatch(/36 characters; the most is 32/);
   expect(parseFaceBlock('"a').error).toMatch(/not closed/);
   expect(parseFaceBlock('cat').error).toMatch(/No glyph pack "cat"/);
   expect(parseFaceBlock('"a",b').error).toMatch(/Write a label in quotes: "b"/);

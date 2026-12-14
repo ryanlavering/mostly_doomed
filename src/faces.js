@@ -6,7 +6,7 @@ export const FACE_SIDES=[6,8,12,20];   // dice with a glyph layout (d4 corner nu
 export const MAX_SEED=999999;
 const PACK_IDS=new Set(PACK_LIST.map(p=>p.id));
 
-export const MAX_LABEL=16;   // caps: characters per word label
+export const MAX_LABEL=32;   // caps: characters per word label
 export const MAX_ITEMS=20;   // entries in a face list
 const RESERVED=new Set(['same','seed','pack','faces','pick']);
 /* split on a separator outside quotes and brackets */
@@ -81,11 +81,12 @@ function poolOrder(f){
   if(ORDERS.size>64) ORDERS.clear(); ORDERS.set(k,o); return o;
 }
 /* terms -> per term (null without faces) an array per physical die of glyph objects, one per face. Terms with the same deal identity share one pool and, in 'different' mode, take consecutive runs in term order, so adding a die at the end keeps the earlier dice. Throws Error when the pool is too small. */
-/* a face list -> one glyph object per logical face (null = no label, the face keeps its number). Words are {id:'w:label', name, text}; the id is the label, so equal labels are one face. */
+/* a face list -> one glyph object per logical face (unlisted faces get {num:true} number labels). Words are {id:'w:label', name, text}; the id is the label, so equal labels are one face. */
 function listFaces(f,sides){
   const row=[]; for(const i of f.items) for(let c=0;c<i.count;c++) row.push(i.label!==undefined?{id:'w:'+i.label,name:i.label,text:i.label,...(i.value!==undefined?{value:i.value}:{})}:{...GLYPH_BY_ID.get(i.g),...(i.value!==undefined?{value:i.value}:{})});
   if(row.length>sides) throw new Error(listError(f,sides));
-  while(row.length<sides) row.push(null); return row;
+  while(row.length<sides){ const k=row.length+1; row.push({id:'n:'+k,name:String(k),text:String(k),num:true}); }   // unlisted faces keep their index number, drawn as a one-word label
+  return row;
 }
 export function dealTerms(terms){
   const used=new Map();
