@@ -20,7 +20,7 @@ test('@quick only the DM sets the map, places and unplaces; bad input is ignored
   op('p1', 'g/place', { key: 'c:c1', x: 1, y: 1, sz: 1 }); expect(G().pos).toEqual({});
   op('dm', 'g/place', { key: 'c:c1', x: 5, y: 5, sz: 1 }); expect(G().pos).toEqual({});   // a wall
   op('dm', 'g/place', { key: 'bad', x: 1, y: 1 }); expect(G().pos).toEqual({});
-  op('dm', 'g/place', { key: 'c:c1', x: 1, y: 1 }); expect(G().pos['c:c1']).toEqual({ x: 1, y: 1, sz: 1 });
+  op('dm', 'g/place', { key: 'c:c1', x: 1, y: 1 }); expect(G().pos['c:c1']).toEqual({ x: 1, y: 1, sz: 1, reach: 5 });
   op('p1', 'g/unplace', { key: 'c:c1' }); expect(G().pos['c:c1']).toBeDefined();
   op('dm', 'g/unplace', { key: 'c:c1' }); expect(G().pos).toEqual({});
 });
@@ -80,4 +80,37 @@ test('@quick projectMap hides unrevealed cells and secret doors and leaks no ext
   const out = projectMap(full), back = decode(out.enc);
   expect(back.cells[2 * 6 + 2]).toBe('s'); expect(back.cells[5 * 6 + 5]).toBe('u'); expect(back.cells[5 * 6 + 4]).toBe('u');
   expect(Object.keys(out).sort()).toEqual(['enc', 'label']); expect(JSON.stringify(out)).not.toContain('needle');
+});
+
+test('@quick leaving a hostile reach prompts the reactor; Disengage, a spent reaction, or an incapacitated reactor do not', () => {
+  fresh(); op('dm', 'g/mode', { move: 'any' });
+  op('dm', 'g/place', { key: 'c:c1', x: 2, y: 2 }); op('dm', 'g/place', { key: 'm:Goblin', x: 3, y: 2 });
+  op('p1', 'g/move', { key: 'c:c1', from: { x: 2, y: 2 }, path: [{ x: 1, y: 2 }] });   // adjacent -> two away: provokes
+  expect(G().oa.map(o => o.reactor)).toEqual(['m:Goblin']);
+  const id = G().oa[0].id;
+  op('p2', 'g/react', { id, take: true }); expect(G().oa.length).toBe(1);   // a player who does not own the reactor cannot resolve it
+  op('dm', 'g/react', { id, take: true }); expect(G().oa.length).toBe(0); expect(G().reacted['m:Goblin']).toBe(0);
+  // reaction spent this round: walking back and out again does not prompt
+  op('p1', 'g/move', { key: 'c:c1', from: { x: 1, y: 2 }, path: [{ x: 2, y: 3 }, { x: 1, y: 3 }, { x: 0, y: 3 }] });
+  expect(G().oa.length).toBe(0);
+});
+
+test('@quick Disengage and incapacitated reactors skip the prompt; moving within reach does not provoke; a Pass leaves the reaction available', () => {
+  fresh(); op('dm', 'g/mode', { move: 'any' });
+  op('dm', 'g/place', { key: 'c:c1', x: 2, y: 2 }); op('dm', 'g/place', { key: 'm:Goblin', x: 3, y: 2 });
+  op('p1', 'g/move', { key: 'c:c1', from: { x: 2, y: 2 }, path: [{ x: 2, y: 3 }] });   // still adjacent (diagonal)
+  expect(G().oa.length).toBe(0);
+  op('p1', 'g/act', { key: 'c:c1', act: 'disengage' });
+  op('p1', 'g/move', { key: 'c:c1', from: { x: 2, y: 3 }, path: [{ x: 1, y: 4 }] });
+  expect(G().oa.length).toBe(0);
+  fresh(); op('dm', 'g/mode', { move: 'any' });
+  op('dm', 'g/place', { key: 'c:c1', x: 2, y: 2 }); op('dm', 'g/place', { key: 'm:Goblin', x: 3, y: 2 });
+  op('dm', 'g/proj', { proj: { round: 1, rows: [{ name: 'Goblin', conds: ['Stunned'] }] } });
+  op('p1', 'g/move', { key: 'c:c1', from: { x: 2, y: 2 }, path: [{ x: 1, y: 2 }] });
+  expect(G().oa.length).toBe(0);
+  fresh(); op('dm', 'g/mode', { move: 'any' });
+  op('dm', 'g/place', { key: 'c:c1', x: 2, y: 2 }); op('dm', 'g/place', { key: 'm:Goblin', x: 3, y: 2, reach: 10 });   // a reach-10 monster: stepping 1 away is still inside
+  op('p1', 'g/move', { key: 'c:c1', from: { x: 2, y: 2 }, path: [{ x: 1, y: 2 }] }); expect(G().oa.length).toBe(0);
+  op('p1', 'g/move', { key: 'c:c1', from: { x: 1, y: 2 }, path: [{ x: 0, y: 2 }] }); expect(G().oa.length).toBe(1);
+  op('dm', 'g/react', { id: G().oa[0].id, take: false }); expect(G().reacted).toEqual({});
 });

@@ -2,6 +2,7 @@
    Everything here is public to every member: private data never becomes an op (see project.js). */
 import { decode } from '../map/grid.js';
 import { pathCost, fits } from '../map/path.js';
+import { provokes } from '../map/oa.js';
 export const FEED_MAX = 200, IMG_MAX = 12000;
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
 const TOKEN_KINDS = ['disc', 'standee'];
@@ -12,16 +13,18 @@ const cleanToken = t => {
   return o;
 };
 
+const condsOf = (g, key) => { const r = g.proj && g.proj.rows.find(x => key[0] === 'c' ? x.cid === key.slice(2) : x.name === key.slice(2)); return (r && r.conds) || []; };
+const roundOf = g => g.proj ? g.proj.round : 0;
 const keyOk = k => typeof k === 'string' && /^[cm]:.{1,38}$/.test(k);
 const tidOf = g => g.proj ? g.proj.round * 100 + Math.max(0, g.proj.rows.findIndex(r => r.active)) : 0;
 const activeCid = g => { const r = g.proj && g.proj.rows.find(x => x.active); return r && r.cid; };
-const tokenOf = (g, key) => g.pos[key] && {x: g.pos[key].x, y: g.pos[key].y, sz: g.pos[key].sz};
+const tokenOf = (g, key) => g.pos[key] && {...g.pos[key]};
 const othersOf = (g, key) => Object.entries(g.pos).filter(([k]) => k !== key).map(([k, p]) => ({...p, hostile: k[0] !== key[0]}));
 const freshUse = (g, key) => { const u = g.use[key], tid = tidOf(g); return u && u.tid === tid ? u : {tid, ft: 0, dash: false, dis: false, diagN: 0}; };
 const owns = (g, a, key) => key[0] === 'c' && g.cards[a] && g.cards[a].card.cid === key.slice(2);
 export const game = {
   id: 'pretty-dice',
-  init: () => ({dm: null, cards: {}, proj: null, projV: 0, feed: [], tokens: {}, reqs: [], claims: [], released: {}, map: null, pos: {}, use: {}, mode: {move: 'turn', diag: '555'}}),
+  init: () => ({dm: null, cards: {}, proj: null, projV: 0, feed: [], tokens: {}, reqs: [], claims: [], released: {}, map: null, pos: {}, use: {}, oa: [], reacted: {}, mode: {move: 'turn', diag: '555'}}),
 
   reduce(g, op, ctx) {
     const d = isObj(op.d) ? op.d : {}, a = op.a;
@@ -86,7 +89,8 @@ export const game = {
       case 'g/place': {
         const sz = Number.isInteger(d.sz) && d.sz >= 1 && d.sz <= 4 ? d.sz : 1;
         if (a !== dm || !g.map || !keyOk(d.key) || !Number.isInteger(d.x) || !Number.isInteger(d.y) || !fits(g.map, d.x, d.y, sz)) return g;
-        return {...g, pos: {...g.pos, [d.key]: {x: d.x, y: d.y, sz}}};
+        const reach = Number.isInteger(d.reach) && d.reach >= 5 && d.reach <= 30 ? d.reach : 5;
+        return {...g, pos: {...g.pos, [d.key]: {x: d.x, y: d.y, sz, reach}}};
       }
       case 'g/unplace': {
         if (a !== dm || !g.pos[d.key]) return g;
@@ -102,7 +106,15 @@ export const game = {
         if (forced) { if (!Number.isInteger(last.x) || !Number.isInteger(last.y) || !fits(g.map, last.x, last.y, tok.sz)) return g; return {...g, pos: {...g.pos, [key]: {...tok, x: last.x, y: last.y}}}; }
         const r = pathCost(g.map, tok, d.path, othersOf(g, key), g.mode.diag, u.diagN);
         if (r.error) return g;
-        return {...g, pos: {...g.pos, [key]: {...tok, x: last.x, y: last.y}}, use: {...g.use, [key]: {...u, ft: u.ft + r.ft, diagN: r.diagN}}};
+        const reactors = Object.entries(g.pos).filter(([k]) => k !== key).map(([k, p]) => ({key: k, ...p, hostile: k[0] !== key[0], reacted: g.reacted[k] === roundOf(g), conds: condsOf(g, k)}));
+        const fresh = provokes(tok, d.path, reactors, {disengaged: u.dis}).map(k => ({id: a + ':' + op.s + ':' + k, reactor: k, mover: key, tid: u.tid}));
+        const oa = [...g.oa.filter(o => o.tid === u.tid), ...fresh].slice(-20);
+        return {...g, oa, pos: {...g.pos, [key]: {...tok, x: last.x, y: last.y}}, use: {...g.use, [key]: {...u, ft: u.ft + r.ft, diagN: r.diagN}}};
+      }
+      case 'g/react': {   // resolve an opportunity-attack prompt: the reactor's owner or the DM; take = the reaction was used
+        const o = g.oa.find(x => x.id === d.id);
+        if (!o || !(a === dm || owns(g, a, o.reactor))) return g;
+        return {...g, oa: g.oa.filter(x => x.id !== d.id), reacted: d.take ? {...g.reacted, [o.reactor]: roundOf(g)} : g.reacted};
       }
       case 'g/act': {
         if (!g.pos[d.key] || !['dash', 'disengage'].includes(d.act) || !(a === dm || owns(g, a, d.key))) return g;

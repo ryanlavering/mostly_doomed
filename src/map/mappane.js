@@ -2,6 +2,7 @@
    the DM edits the FULL map, stored on this device only (localStorage, never an op) and publishes projectMap() as g/map. Tap-tap movement with a priced path preview. */
 import { makeMap, setKind, kindAt, encode, decode } from './grid.js';
 import { findPath } from './path.js';
+import { provokes } from './oa.js';
 import { projectMap } from '../table/project.js';
 
 const COLORS = { o: '#2a2f3a', d: '#5a4a2a', s: '#0b0c0f', D: '#8a6a2a', L: '#9a3a3a', O: '#3f6a45', h: '#33506b', t: '#2b4560', w: '#1f4f7a', u: '#000' };
@@ -104,6 +105,11 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
     $('div', { class: 'row' }, $('select', { 'aria-label': 'Movement mode', onchange: e => t.submit('g/mode', { move: e.target.value }) }, ...[['turn', 'Players move on their turn'], ['any', 'Players move any time'], ['dm', 'Only the DM moves']].map(([v, l]) => $('option', Object.assign({ value: v }, g.mode.move === v ? { selected: '' } : {}), l)))));
   }
   const info = [];
+  if (st.sel && g.pos[st.sel] && st.dest && st.dest.path) {
+    const u = g.use[st.sel], rnd = g.proj ? g.proj.round : 0, tok = g.pos[st.sel];
+    const hits = provokes(tok, st.dest.path, Object.entries(g.pos).filter(([k]) => k !== st.sel).map(([k, p]) => ({ key: k, ...p, hostile: k[0] !== st.sel[0], reacted: g.reacted[k] === rnd, conds: [] })), { disengaged: !!(u && u.dis) });
+    if (hits.length) info.push($('div', { class: 'row' }, $('span', { class: 'muted' }, `Leaving ${hits.map(k => keyName(g, k)).join(', ')}'s reach provokes an opportunity attack.`), $('button', { class: 'small', onclick: () => { t.submit('g/act', { key: st.sel, act: 'disengage' }); } }, 'Disengage')));
+  }
   if (st.sel && g.pos[st.sel]) { const b = budget(g, st.sel); info.push($('p', {}, `${keyName(g, st.sel)}: ${b.used}/${b.max} ft used.`, st.dest ? (st.dest.path ? ` Tap again to move ${st.dest.ft} ft${b.used + st.dest.ft > b.max ? ' (over budget)' : ''}.` : (isDM && st.free ? ' Tap again to move freely.' : ' No way there.')) : ' Tap a destination.')); }
   const zoom = $('div', { class: 'row' }, $('button', { class: 'small', onclick: () => { st.cell = Math.max(24, st.cell - 8); redo(); } }, 'Zoom −'), $('button', { class: 'small', onclick: () => { st.cell = Math.min(72, st.cell + 8); redo(); } }, 'Zoom +'));
   return $('div', { class: 'card' }, $('h2', {}, m.label || 'Map'), ...kids, $('div', { style: 'overflow:auto;max-height:70vh;border-radius:8px' }, cv), ...info, zoom);

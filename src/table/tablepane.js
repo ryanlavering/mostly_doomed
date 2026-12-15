@@ -65,6 +65,14 @@ function renderGame({ table: t, view, $ }) {
         r.hp ? $('span', { class: 'st' }, `${r.hp.cur}/${r.hp.max}`) : null, $('span', { class: 'band ' + r.band }, r.band)))));
   } else kids.push($('div', { class: 'card' }, $('p', { class: 'muted' }, isDM ? 'Add rows in the Log tab tracker; they appear here for players (hidden rows stay hidden).' : 'Waiting for the DM to start an encounter.')));
   kids.push(renderMap({ table: t, view, $, isDM, onChange: () => t.emit('state') }));
+  /* opportunity-attack prompts: the reactor's player and the DM; the game offers, never rolls (JC-131) */
+  { const tidNow = g.proj ? g.proj.round * 100 + Math.max(0, g.proj.rows.findIndex(r => r.active)) : 0;
+    const mineKey = k => k[0] === 'c' && g.cards[me] && g.cards[me].card.cid === k.slice(2);
+    const nameKey = k => k[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {}).card || {}).name || '?' : k.slice(2);
+    const mine = g.oa.filter(o => o.tid === tidNow && (isDM || mineKey(o.reactor)));
+    if (mine.length) kids.push($('div', { class: 'card' }, $('h2', {}, 'Opportunity attacks'), inbox.hint ? $('p', { class: 'muted' }, inbox.hint) : null, ...mine.map(o => $('div', { class: 'prow' }, $('div', { class: 'nm' }, `${nameKey(o.reactor)} can attack ${nameKey(o.mover)}`),
+      $('button', { class: 'small', onclick: () => { const p = pd(); if (p && typeof p.rollAttack === 'function') { try { p.rollAttack({ actor: o.reactor[0] === 'c' ? { cid: o.reactor.slice(2) } : { row: o.reactor.slice(2) }, target: o.mover[0] === 'c' ? { cid: o.mover.slice(2) } : { row: o.mover.slice(2) }, tag: 'oa' }); } catch {} } else inbox.hint = 'Roll that attack on the sheet or tracker; the reaction is marked used.'; t.submit('g/react', { id: o.id, take: true }); } }, 'Attack'),
+      $('button', { class: 'small', onclick: () => t.submit('g/react', { id: o.id, take: false }) }, 'Pass'))))); }
   /* party */
   const cards = Object.entries(g.cards);
   kids.push($('div', { class: 'card' }, $('h2', {}, 'Party'),

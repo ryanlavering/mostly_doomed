@@ -37,3 +37,26 @@ test('DM builds a room, places a token; the player previews and commits a move; 
   expect(await b.evaluate(() => JSON.stringify(window.__pdTable.view().game))).not.toContain('"o"');
   await b.screenshot({ path: 'test-results/shots/map-player-fog.png' });
 });
+
+test('leaving a hostile reach warns the mover, then prompts the DM; Pass clears it on both pages', async ({ app, page, context }) => {
+  const b = await twoPlayers(app, page, context);
+  await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
+  await page.getByRole('button', { name: 'Create map' }).click();
+  await until(b, () => !!window.__pdTable.view().game.map);
+  await page.getByRole('button', { name: 'Place token' }).click();
+  await page.locator('#tabledrawer select[aria-label="Token to place"]').selectOption({ label: 'Thorn' }); await cell(page, 2, 2);
+  await page.evaluate(() => { window.__pd.bag.init = { round: 1, turn: 0, rows: [{ name: 'Goblin', total: 12, kind: 'npc', hp: { cur: 7, max: 7 } }] }; });
+  await page.getByRole('button', { name: 'Place token' }).click();
+  await page.locator('#tabledrawer select[aria-label="Token to place"]').selectOption({ label: 'Goblin' }); await cell(page, 3, 2);
+  await page.locator('#tabledrawer select[aria-label="Movement mode"]').selectOption('any');
+  await until(b, () => { const g = window.__pdTable.view().game; return Object.keys(g.pos).length === 2 && g.mode.move === 'any'; });
+  const cb = b.locator('#tabledrawer canvas');
+  await cb.click({ position: { x: 2 * 40 + 20, y: 2 * 40 + 20 } }); await cb.click({ position: { x: 0 * 40 + 20, y: 2 * 40 + 20 } });
+  await expect(b.locator('#tabledrawer')).toContainText("provokes an opportunity attack");
+  await b.screenshot({ path: 'test-results/shots/map-oa-warning.png' });
+  await cb.click({ position: { x: 0 * 40 + 20, y: 2 * 40 + 20 } });   // move anyway
+  await expect(page.locator('#tabledrawer')).toContainText('Goblin can attack Thorn');
+  await page.screenshot({ path: 'test-results/shots/map-oa-prompt.png' });
+  await page.getByRole('button', { name: 'Pass' }).click();
+  await until(b, () => window.__pdTable.view().game.oa.length === 0);
+});
