@@ -66,3 +66,29 @@ test('replay: a map tap is recorded as a cell step (not a pixel tap) and the run
   const pos = await page.evaluate(() => { const e = document.querySelector('#tabledrawer canvas'), r = e.getBoundingClientRect(); return { x: (3 + .5) * r.width / +e.dataset.w, y: (1 + .5) * r.height / +e.dataset.h }; });
   expect(pos).toEqual({ x: 140, y: 60 });
 });
+
+test('hidden tokens: a staged token is DM-local until Reveal; tokens in unknown fog are not seen by players', async ({ app, page, context }) => {
+  const b = await twoPlayers(app, page, context);
+  await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
+  await page.getByRole('button', { name: 'Create map' }).click();
+  await until(b, () => !!window.__pdTable.view().game.map);
+  await page.getByRole('button', { name: 'Place token' }).click();
+  await page.locator('#tabledrawer select[aria-label="Token to place"]').selectOption({ label: 'Thorn' });
+  await page.getByLabel('Place hidden').check();
+  await page.locator('#tabledrawer canvas').click({ position: { x: 2 * 40 + 20, y: 2 * 40 + 20 } });
+  await page.waitForTimeout(800);
+  expect(await b.evaluate(() => Object.keys(window.__pdTable.view().game.pos).length)).toBe(0);   // nothing in the log
+  expect(await page.evaluate(() => Object.keys(window.__pdTable.view().game.pos).length)).toBe(0);
+  expect(await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('pd.table.map.' + window.__pdTable.meta.roomId)).staged).length)).toBe(1);
+  await page.screenshot({ path: 'test-results/shots/map-hidden-staged.png' });
+  await page.getByRole('button', { name: 'Move', exact: true }).click();
+  await page.locator('#tabledrawer canvas').click({ position: { x: 2 * 40 + 20, y: 2 * 40 + 20 } });
+  await page.getByRole('button', { name: 'Reveal token' }).click();
+  await until(b, () => Object.keys(window.__pdTable.view().game.pos).length === 1);
+  expect(await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('pd.table.map.' + window.__pdTable.meta.roomId)).staged).length)).toBe(0);
+});
+
+test('seen(): a token is hidden from players only when its whole footprint is unknown fog', async () => {
+  const { seen } = await import('../src/map/grid.js'); const m = makeMap(4, 4); m.cells = m.cells.map(() => 'u'); m.cells[0] = 'o';
+  expect(seen(m, { x: 3, y: 3, sz: 1 })).toBe(false); expect(seen(m, { x: 0, y: 0, sz: 1 })).toBe(true); expect(seen(m, { x: 0, y: 0, sz: 2 })).toBe(true); expect(seen(m, { x: 2, y: 2, sz: 2 })).toBe(false);
+});

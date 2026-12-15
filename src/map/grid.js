@@ -28,3 +28,10 @@ export function decode(s) {
   for (const [, n, k] of mt[3].matchAll(/(\d+)([odsDLOhtwu])/g)) { if (cells.length + +n > w * h) return null; for (let i = 0; i < +n; i++) cells.push(k); }
   return cells.length === w * h ? {w, h, cells} : null;
 }
+
+/** A token is seen by players unless every cell of its footprint is unknown fog ('u'). Cosmetic (the position is public); real secrecy is a staged token. */
+export function seen(map, p) {
+  if (!map) return true;
+  for (let j = 0; j < p.sz; j++) for (let i = 0; i < p.sz; i++) if (kindAt(map, p.x + i, p.y + j) !== 'u') return true;
+  return false;
+}
