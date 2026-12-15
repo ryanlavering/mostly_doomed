@@ -47,7 +47,7 @@ test('the Characters tab: add, edit, see the sheet and the card, and it all surv
   await expect(page.locator('#charlist .ch-row[data-key="skill:stealth"] .ch-bonus')).toHaveText('+7');       // dex +3, expertise 2 x prof 2
   await expect(page.locator('#charlist .ch-row[data-key="skill:perception"] .ch-bonus')).toHaveText('+4');
   await expect(page.locator('#charlist .ch-row[data-key="save:dex"] .ch-bonus')).toHaveText('+5');
-  await expect(page.locator('#charlist .ch-row[data-key="init"] .ch-bonus')).toHaveText('+3');
+  await expect(page.locator('#charlist .ch-row[data-key="init"] .ch-bonus')).toHaveText('+8');   // v5.0: Alert's +5 is in the number the sheet shows (+3 Dex)
   await expect(page.locator('#charlist .ch-chip.trait')).toHaveText("Alert");
   await expect(page.locator('#charlist .ch-sheet .ch-q.hp')).toContainText('24 / 24');
   await page.click('#charlist .ch-back');                                // back to the list: one card with its quick stats

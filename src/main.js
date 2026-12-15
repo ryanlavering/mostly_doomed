@@ -1324,8 +1324,8 @@ function sheetRoll(cid,key,mode){ const c=chars.ops.find(cid); if(!c||gameRun())
     try{ showQuick(`${row.label} · ${c.name}`,'DC '+row.dc,[{text:`Targets save against DC ${row.dc}.${slot}`}],''); if(r&&r.none) toast(`No level ${sp.level}+ slot left for ${sp.name}. Cast anyway (advisory).`); }catch(e){}
     if(typeof renderSheet==='function'){ try{ renderSheet(); }catch(e){} }   /* round 14: the pips repaint at once (the first tap used to leave them stale) */
     offerCommit(sp?`${sp.name}: cast${r&&!r.none?` (level ${r.level} slot spent)`:''}.`:`${row.label}: DC ${row.dc}.`,snap,{cast:!!sp}); return true; }
-  const res=resolveRoll({terms:row.terms,mod:row.bonus,ability:row.ability},c,row.tags); if(res.error) return false;
-  if(c.active&&(c.active.adv||c.active.dis)&&['attack','check','save','initiative'].some(t=>row.tags.includes(t))) chars.ops.edit(cid,{active:Object.fromEntries(Object.entries(c.active).filter(([k])=>k!=='adv'&&k!=='dis'))});   /* decision 13: Advantage and Disadvantage clear after the roll they were used on */
+  const res=resolveRoll({terms:row.terms,mod:row.bonus,ability:row.ability,sheet:true},c,row.tags); if(res.error) return false;
+  if(c.active&&res.consumed&&res.consumed.length) chars.ops.edit(cid,{active:Object.fromEntries(Object.entries(c.active).filter(([k])=>!res.consumed.includes(k)))});   /* decision 13: Advantage and Disadvantage clear after the roll they were used on */
   for(const t of conditionNotes(c.conditions,row.tags)) res.notes.push({trait:'cond',name:'Condition',text:t});   /* round 11: advisory condition lines on every sheet roll (quick and mat), never changing the dice */
   const sp=row.spell; if(sp){ const r=chars.ops.castSpell(cid,sp.level,sp.name); if(r&&r.none) res.notes.push({trait:'slot',name:'Spell slot',text:`No level ${sp.level}+ slot left for ${sp.name}. Cast anyway (advisory): a rest or the pips on the sheet fix it.`});   /* owner 2026-12-12: casting spends a slot; running out only warns */
     else if(r) res.notes.push({trait:'slot',name:'Spell slot',text:`Spent a level ${r.level} slot${r.upcast?` (upcast from ${sp.level})`:''}, ${r.left} left.`});

@@ -345,7 +345,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
       }
       zap.onclick = e => { e.stopPropagation(); if (held) { held = false; return; } quickAs(d20row && e.shiftKey ? 'adv' : d20row && e.altKey ? 'dis' : null); };   // the last-roll chip follows a quick roll
       row.onclick = () => rollRow(c.id, r.key, r.noRoll ? 'quick' : 'mat'); row.onkeydown = e => { if (e.target === row && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); rollRow(c.id, r.key, 'mat'); } };
-      row.append(el('span', 'ch-tag ' + r.kind, r.kind), el('div', 'ch-grow', r.label), r.noRoll ? el('span', 'ch-bonus', 'DC ' + r.dc) : el('span', 'ch-bonus', signed(r.bonus)), zap); return row; };
+      row.append(el('span', 'ch-tag ' + r.kind, r.kind), el('div', 'ch-grow', r.label), r.noRoll ? el('span', 'ch-bonus', 'DC ' + r.dc) : whyBonus(r), zap); return row; };
     // PD-142.14.32 / .42: Actions (weapon and spell rows) first, then initiative, then saves and skills that fold up (the choice is remembered on this device)
     const rolls = sheetRolls(c, packRef), isAct = r => ['ATTACK', 'DAMAGE', 'DC'].includes(r.kind);
     const FOLD = 'prettydice.sheetFolded', folded = () => { try { return JSON.parse(localStorage.getItem(FOLD) || '{}'); } catch { return {}; } };
@@ -431,6 +431,8 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     }
   }
 
+  /** The number on a roll row, with its "why" (v5.0 effects): the title lists the parts, e.g. "Dexterity modifier +2, Jack of All Trades +1". */
+  function whyBonus(r) { const b = el('span', 'ch-bonus', signed(r.bonus)); if (r.parts && r.parts.length) { b.title = r.parts.map(p => `${p.src} ${signed(p.value)}`).join(', '); b.dataset.parts = b.title; } return b; }
   /* v5.0 economy: coins, exchange and a store over the pack's priced weapons, armor and gear. Every change is one coin log line with Undo. */
   function pursePanel(c) {
     const box = el('div', 'ch-purse'); box.id = 'chpurse'; const q = c.purse || {}, total = COINS.reduce((t, k) => t + (q[k] || 0) * COIN_CP[k], 0);

@@ -2,6 +2,7 @@
 // Pure: works on the parsed roll model {terms, mod, stats, group}, never on text, so the grammar pass can change the spelling without touching this.
 import { statValue, signed, profOf } from './characters.js';
 import { conditionDice } from './dmkit.js';
+import { FEATURES, effectsOf, isStatic } from './effects.js';
 
 /* A trait is a named bundle that edits the roll for rolls whose tags overlap its own. transform(terms) returns the new terms, or null when it has nothing to do. */
 /* Traits as rewrite rules (owner 2026-12-11): most always-on traits are "a plain d20 becomes a d20 with a suffix", written the way a player would type it:
@@ -19,13 +20,10 @@ export function applyRule(rule, terms) {
   return changed ? out : null;
 }
 const luckyReport = detail => { const m = String(detail).match(/\b1→\d+/g); return m ? 'Lucky: ' + m.join(', ') : null; };   // nothing to report when no 1 came up   // read back from the roll's own detail text (the engine's log line)
-export const TRAITS = {
-  'halfling-lucky': { requires: { species: 'halfling' }, name: 'Halfling Lucky', tags: ['attack', 'check', 'save'], rule: 'd20 -> d20r1', summary: 'When you roll a 1 on a d20 for an attack, check or save, reroll the die and use the new roll.', note: 'Lucky: a natural 1 is rerolled', report: luckyReport },
-  'feral-instinct': { requires: { class: 'barbarian' }, name: 'Feral Instinct', tags: ['initiative'], rule: 'd20 -> d20adv', summary: 'Barbarian: you have advantage on initiative rolls.', note: 'Feral Instinct: advantage on initiative' },
-  rage: { requires: { class: 'barbarian' }, toggle: true, abilities: ['str'], name: 'Rage', tags: ['check', 'save'], rule: 'd20 -> d20adv', summary: 'Barbarian, while raging (switch it on in the sheet): advantage on Strength checks and Strength saving throws.', note: 'Rage: advantage on Strength' },
-  alert: { name: 'Alert', tags: ['initiative'], bonus: () => 5, summary: 'Feat: +5 to initiative.', note: 'Alert: +5 to initiative' },
-  'jack-of-all-trades': { requires: { class: 'bard' }, name: 'Jack of All Trades', tags: ['untrained'], bonus: ch => Math.floor(profOf(ch) / 2), summary: 'Bard: add half your proficiency bonus (rounded down) to any skill check you are not proficient in.', note: 'Jack of All Trades: half proficiency added' },
-};
+/* The trait table the sheet UI reads (name, summary, requires, toggle, tags), built from the feature data in effects.js. */
+const tagsOf = f => [...new Set(f.effects.flatMap(e => e.on || (e.kind === 'prof' && e.what === 'untrained' ? ['untrained'] : [])))];
+export const TRAITS = Object.fromEntries(Object.values(FEATURES).map(f => [f.id, { ...(f.requires ? { requires: f.requires } : {}), ...(f.toggle ? { toggle: true } : {}), name: f.name, tags: tagsOf(f), summary: f.summary, note: f.note, ...(f.id === 'halfling-lucky' ? { report: luckyReport } : {}) }]));
+
 
 /**
  * Resolve a roll for a character: stat names become numbers and the character's traits edit the dice.
@@ -33,36 +31,61 @@ export const TRAITS = {
  * Returns {terms, mod, group?, applied:[{name,sign,value}], notes:[{trait,text}], modText} or {error}.
  * Nothing in `roll` or `character` is changed; `applied` is what the log keeps, so a later sheet edit cannot rewrite history.
  */
-export function resolveRoll(roll, character, tags = [], table = TRAITS) {
+export function resolveRoll(roll, character, tags = [], effects = null) {
   let mod = roll.mod || 0, terms = structuredClone(roll.terms);
-  const applied = [], notes = [];
+  const applied = [], notes = [], consumed = [];
   for (const s of roll.stats || []) {
     if (!character) return { error: `${s.name} needs a character` };
     const v = statValue(character, s.name);
     if (v === null) return { error: `${s.name} is not a stat` };
     mod += s.sign * v; applied.push({ name: s.name, sign: s.sign, value: v });
   }
-  const act = (character && character.active) || {};
-  for (const id of (character && character.traits) || []) {
-    const tr = table[id];
-    if (!tr || !tr.tags.some(t => tags.includes(t))) continue;
-    if (tr.toggle && !act[id]) continue;                                   // a situational trait (Rage) works only while it is switched on
-    if (tr.abilities && !tr.abilities.includes(roll.ability)) continue;      // and only for the abilities it names
-    let used = false;
-    if (tr.rule) { const next = applyRule(tr.rule, terms); if (next) { terms = next; used = true; } }
-    if (tr.bonus) { const b = tr.bonus(character); if (b) { mod += b; used = true; } }
-    if (tr.transform) { const next = tr.transform(terms); if (next) { terms = next; used = true; } }
-    if (used) notes.push({ trait: id, name: tr.name, text: tr.note });
+  const act = (character && character.active) || {}, fx = Array.isArray(effects) ? effects : effectsOf(character);
+  const advS = [], disS = [];   // advantage and disadvantage sources, from features, switches and conditions: they cancel as a whole (v5.0)
+  for (const e of fx) {
+    if (!(e.on || e.kind === 'prof') || (e.on && !e.on.some(t => tags.includes(t)))) continue;
+    if (e.kind === 'prof' && !(e.what === 'untrained' && tags.includes('untrained'))) continue;
+    if (!gateOk(e.when, act, roll.ability)) continue;
+    if (roll.sheet && isStatic(e)) {   // a sheet row already carries its static effects in its number: only name the source in the roll's notes
+      if ((e.kind === 'bonus' && e.amount) || (e.kind === 'prof' && Math.floor(profOf(character) * e.rank))) notes.push({ trait: e.featureId, name: e.src, text: e.note });
+      continue;
+    }
+    if (e.kind === 'adv') advS.push({ label: e.src, id: e.featureId, text: e.note });
+    else if (e.kind === 'dis') disS.push({ label: e.src, id: e.featureId, text: e.note });
+    else if (e.kind === 'reroll' && e.die === 'd20') { const next = applyRule(`d20 -> d20r${e.at}`, terms); if (next) { terms = next; notes.push({ trait: e.featureId, name: e.src, text: e.note }); } }
+    else if (e.kind === 'bonus' && e.amount) { mod += e.amount; notes.push({ trait: e.featureId, name: e.src, text: e.note }); }
+    else if (e.kind === 'prof') { const b = Math.floor(profOf(character) * e.rank); if (b) { mod += b; notes.push({ trait: e.featureId, name: e.src, text: e.note }); } }
   }
-  if (['attack', 'check', 'save', 'initiative'].some(t => tags.includes(t))) {   // universal toggles (PD-142.14.52) and, since v5.0, conditions: all sources are collected, then advantage and disadvantage cancel each other. Toggles clear after one roll (main.js)
-    const cd = conditionDice(character && character.conditions, tags, roll.ability), adv = [...(act.adv ? ['switched on'] : []), ...cd.adv], dis = [...(act.dis ? ['switched on'] : []), ...cd.dis];
-    const why = l => l.map(x => x === 'switched on' ? 'switched on' : x).join(', ');
-    if (adv.length && dis.length) notes.push({ trait: 'advdis', name: 'Advantage and disadvantage', text: `Advantage (${why(adv)}) and disadvantage (${why(dis)}) cancel: a straight roll` });
-    else if (adv.length || dis.length) { const isAdv = adv.length > 0, src = isAdv ? adv : dis, next = applyRule(isAdv ? 'd20 -> d20adv' : 'd20 -> d20dis', terms);
-      if (next) { terms = next; const toggleOnly = src.length === 1 && src[0] === 'switched on'; notes.push({ trait: isAdv ? 'adv' : 'dis', name: isAdv ? 'Advantage' : 'Disadvantage', text: toggleOnly ? (isAdv ? 'Advantage (switched on)' : 'Disadvantage (switched on)') : `${isAdv ? 'Advantage' : 'Disadvantage'}: ${why(src)}` }); } }
+  if (['attack', 'check', 'save', 'initiative'].some(t => tags.includes(t))) {   // universal toggles (PD-142.14.52) and conditions join the same pool; toggles clear after the roll that used them (consumed)
+    const cd = conditionDice(character && character.conditions, tags, roll.ability), others = [];
+    if (act.adv) { advS.push({ label: 'switched on', toggle: 'adv' }); consumed.push('adv'); }
+    if (act.dis) { disS.push({ label: 'switched on', toggle: 'dis' }); consumed.push('dis'); }
+    for (const c of cd.adv) advS.push({ label: c, cond: true }); for (const c of cd.dis) disS.push({ label: c, cond: true });
+    const names = l => l.map(x => x.label).join(', ');
+    if (advS.length && disS.length) notes.push({ trait: 'advdis', name: 'Advantage and disadvantage', text: `Advantage (${names(advS)}) and disadvantage (${names(disS)}) cancel: a straight roll` });
+    else if (advS.length || disS.length) {
+      const isAdv = advS.length > 0, src = isAdv ? advS : disS, next = applyRule(isAdv ? 'd20 -> d20adv' : 'd20 -> d20dis', terms);
+      if (next) {
+        terms = next;
+        for (const x of src) if (x.id) notes.push({ trait: x.id, name: x.label, text: x.text });   // a feature keeps its own note ("Rage: advantage on Strength")
+        const generic = src.filter(x => !x.id);
+        if (generic.length) { const only = generic.length === 1 && generic[0].toggle; notes.push({ trait: isAdv ? 'adv' : 'dis', name: isAdv ? 'Advantage' : 'Disadvantage', text: only ? (isAdv ? 'Advantage (switched on)' : 'Disadvantage (switched on)') : `${isAdv ? 'Advantage' : 'Disadvantage'}: ${names(generic)}` }); }
+      }
+    }
   }
   const modText = applied.map(a => `${signed(a.sign * a.value)} ${a.name}`).join(' ');
-  return { terms, mod, ...(roll.group > 1 ? { group: roll.group } : {}), applied, notes, modText };
+  return { terms, mod, ...(roll.group > 1 ? { group: roll.group } : {}), applied, notes, modText, consumed };
+}
+/** Does an effect's gate hold? Slice 1 knows toggle, ability and offer; gates for later slices (armor, weapon...) do not hold yet, so those effects stay off. */
+function gateOk(when, act, ability) {
+  if (!when) return true;
+  for (const [k, v] of Object.entries(when)) {
+    if (k === 'toggle') { if (!act[v]) return false; }
+    else if (k === 'offer') { if (!act['offer:' + v]) return false; }
+    else if (k === 'ability') { if (!v.includes(ability)) return false; }
+    else return false;
+  }
+  return true;
 }
 
 /** What the traits did to a finished roll, one line each, for the result and the log. `notes` is resolveRoll's notes. */

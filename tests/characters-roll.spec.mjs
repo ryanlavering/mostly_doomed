@@ -87,8 +87,8 @@ test('@quick rule traits: advantage on initiative, Alert +5, Jack of All Trades 
   const { sheetRolls } = await import('../src/characters.js');
   const bard = { id: 'b', name: 'B', level: 5, stats: { dex: { base: 14 } }, proficient: { skills: { stealth: 1 }, saves: [] }, traits: ['feral-instinct', 'alert', 'jack-of-all-trades'] };   // prof +3
   const rows = Object.fromEntries(sheetRolls(bard).map(r => [r.key, r]));
-  const roll = r => resolveRoll({ terms: r.terms, mod: r.bonus }, bard, r.tags);
-  const init = roll(rows.init); nodeExpect(init.terms[0]).toMatchObject({ count: 2, sides: 20, keep: { mode: 'h', n: 1 } }); nodeExpect(init.mod).toBe(2 + 5); nodeExpect(init.notes.map(n => n.trait)).toEqual(['feral-instinct', 'alert']);
+  const roll = r => resolveRoll({ terms: r.terms, mod: r.bonus, sheet: true }, bard, r.tags);   // v5.0: the row's number already holds Alert and Jack of All Trades; the roll only names them
+  const init = roll(rows.init); nodeExpect(init.terms[0]).toMatchObject({ count: 2, sides: 20, keep: { mode: 'h', n: 1 } }); nodeExpect(init.mod).toBe(2 + 5); nodeExpect(init.notes.map(n => n.trait).sort()).toEqual(['alert', 'feral-instinct']);
   const untrained = roll(rows['skill:arcana']); nodeExpect(untrained.mod).toBe(0 + 1); nodeExpect(untrained.notes.map(n => n.trait)).toEqual(['jack-of-all-trades']);   // half of +3, rounded down
   nodeExpect(rows['skill:stealth'].tags).not.toContain('untrained'); nodeExpect(roll(rows['skill:stealth']).notes).toEqual([]);
   nodeExpect(roll(rows['save:dex']).notes).toEqual([]);

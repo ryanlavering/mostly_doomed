@@ -2,6 +2,7 @@
 // Pure: no DOM, no app state, no imports, so it runs in node and in the page. A character is stored as typed; every derived number is computed here and never saved.
 
 import { cleanPurse, purseEmpty } from './economy.js';
+import { effectsOf, isStatic } from './effects.js';
 export const ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 export const ABILITY_NAMES = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };
 export const ALIGNMENTS = ['lg', 'ng', 'cg', 'ln', 'n', 'cn', 'le', 'ne', 'ce'];   // grid order: law to chaos across, good to evil down
@@ -193,6 +194,18 @@ export function sheetRolls(ch, ref = null) {
   for (const ab of sh.abilities || ABILITIES) rows.push({ key: 'ability:' + ab, kind: 'CHECK', label: (ABILITY_NAMES[ab] || ab) + ' check', tags: ['check'], ability: ab, bonus: modOf(ch, ab) });   // round 10: a plain ability check (Rage and the like work on these)
   for (const ab of sh.saves) rows.push({ key: 'save:' + ab, kind: 'SAVE', label: ab[0].toUpperCase() + ab.slice(1) + ' save', tags: ['save'], ability: ab, bonus: saveBonus(ch, ab) });
   if (atZeroHp(ch) && (ch.system || '5e') === '5e' && !deathOf(ch).dead && !deathOf(ch).stable) rows.push({ key: 'death', kind: 'SAVE', label: 'Death save', tags: ['save', 'death'], ability: null, bonus: 0 });   // only at 0 HP
+  /* v5.0: static effects (Alert, Jack of All Trades...) are part of the number on the row, with a `parts` breakdown that answers "why"; resolveRoll skips them for sheet rows (roll.sheet). */
+  const fx = effectsOf(ch).filter(isStatic);
+  for (const r of rows) {
+    const parts = [];
+    if (r.ability) parts.push({ src: (ABILITY_NAMES[r.ability] || r.ability) + ' modifier', value: modOf(ch, r.ability) });
+    const rest = r.bonus - (r.ability ? modOf(ch, r.ability) : 0); if (rest) parts.push({ src: r.kind === 'SAVE' ? 'Proficiency' : 'Proficiency / expertise', value: rest });
+    for (const e of fx) {
+      if (e.kind === 'bonus' && e.on.some(t => r.tags.includes(t)) && !e.when && e.amount) { r.bonus += e.amount; parts.push({ src: e.src, value: e.amount }); }
+      else if (e.kind === 'prof' && e.what === 'untrained' && r.tags.includes('untrained') && !e.when) { const v = Math.floor(profOf(ch) * e.rank); if (v) { r.bonus += v; parts.push({ src: e.src, value: v }); } }
+    }
+    r.parts = parts;
+  }
   for (const r of rows) r.terms = [{ count: 1, sides: 20, ...(ch && ch.design ? { design: ch.design } : {}) }];
   if (ref && ch && (ch.system || '5e') === '5e') rows.push(...refRows(ch, ref));
   return rows;
