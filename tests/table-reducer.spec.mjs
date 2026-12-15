@@ -111,3 +111,13 @@ test('@quick bands use the fixed thresholds; cards and rolls are allow-listed', 
   expect(publicRoll({ secret: true, faces: [1], total: 1 })).toBeNull();
   expect(publicRoll({ label: 'x', faces: [4], total: 4, hidden: 'no' })).toEqual({ label: 'x', notation: '', faces: [4], total: 4, detail: '', notes: [] });
 });
+
+test('@quick a character id belongs to its first publisher; a second device takes it once the holder has left', () => {
+  fresh();
+  op('p1', 'g/card', { card: { cid: 'c1', name: 'Thorn' } });
+  op('p2', 'g/card', { card: { cid: 'c1', name: 'Thorn (copy)' } });
+  expect(state().game.cards.p2).toBeUndefined();
+  op('p1', 'leave', {});
+  op('p2', 'g/card', { card: { cid: 'c1', name: 'Thorn (new device)' } });
+  expect(state().game.cards.p2.card.name).toBe('Thorn (new device)');
+});

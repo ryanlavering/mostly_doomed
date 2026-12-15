@@ -21,6 +21,8 @@ export const game = {
         return a === dm && ctx.isActive(d.to) ? {...g, dm: d.to} : g;
       case 'g/card': {   // own public card only
         if (!isObj(d.card)) return g;
+        const cid = d.card.cid;   // a character belongs to the first member to publish it; a second claimant is ignored until the holder leaves (JC-11: the DM confirms a takeover with g/claim)
+        if (cid && Object.entries(g.cards).some(([u, c]) => u !== a && !c.away && c.card.cid === cid)) return g;
         const cur = g.cards[a];   // last write wins by fold order (no client version: a cleared storage must not freeze the card)
         return {...g, cards: {...g.cards, [a]: {card: d.card, away: false, token: cur && cur.token}}};
       }

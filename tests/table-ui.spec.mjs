@@ -49,3 +49,19 @@ test('a roll from the player lands in the DM feed; a request reaches the DM inbo
   await until(page, () => window.__pdTable.view().game.reqs.length === 0);
   await page.screenshot({ path: 'test-results/shots/table-dm-feed.png' });
 });
+
+test('a player who joins mid-encounter sees the current tracker and party; phone layout', async ({ app, page, context }) => {
+  const b = await twoPlayers(app, page, context);
+  await page.evaluate(() => { window.__pd.bag.init = { round: 4, turn: 1, rows: [{ name: 'Orc', total: 14, kind: 'monster', hp: { cur: 5, max: 30 } }, { name: 'Thorn', total: 11, kind: 'pc', hp: { cur: 14, max: 20 } }] }; });
+  await until(b, () => window.__pdTable.view().game.proj && window.__pdTable.view().game.proj.round === 4);
+  const c = await context.newPage(); await c.setViewportSize({ width: 390, height: 844 });
+  await c.goto(page.url()); await c.waitForFunction(() => window.__pd && window.__pd.bag);
+  const meta = await page.evaluate(() => window.__pdTable.meta);
+  await c.evaluate(() => import('/src/table/tablepane.js').then(m => m.toggleTable()));
+  await c.evaluate(async m => { const t = window.__pdTable; t.meta = m; await t.enter(); }, meta);
+  await until(c, () => window.__pdTable.view().ready);
+  await c.evaluate(() => window.__pdTable.submit('join', { name: 'Cy' }));
+  await until(c, () => { const p = window.__pdTable.view().game.proj; return p && p.round === 4 && p.rows.length === 2; });
+  await expect(c.locator('#tabledrawer')).toContainText('Round 4'); await expect(c.locator('#tabledrawer')).toContainText('critical');
+  await c.screenshot({ path: 'test-results/shots/table-phone-latejoin.png' });
+});

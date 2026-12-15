@@ -15,7 +15,7 @@ h1{font-size:1.3rem;margin:.2em 0}h2{font-size:1rem;color:var(--mut);margin:1.6e
 .c p{margin:.35em 0}.k{color:var(--mut)}code{font-size:.85em}
 </style></head><body>
 <h1>Pretty Dice v5.1+ judgement calls</h1>
-<div class="how">Running list, newest section first. I keep working without waiting. To review: <b>comment</b> on a call to change it, or <b>resolve</b> its thread to approve it. Calls marked <span class="tag rec">decided</span> are in effect until you say otherwise; <span class="tag new">your call</span> means a true 50/50 I worked around. Last updated: 2026-12-15 (through JC-21).</div>
+<div class="how">Running list, newest section first. I keep working without waiting. To review: <b>comment</b> on a call to change it, or <b>resolve</b> its thread to approve it. Calls marked <span class="tag rec">decided</span> are in effect until you say otherwise; <span class="tag new">your call</span> means a true 50/50 I worked around. Last updated: 2026-12-15 (through JC-22).</div>
 
 <h2>Table, stage 5.1b (the Party drawer)</h2>
 
@@ -39,6 +39,9 @@ h1{font-size:1.3rem;margin:.2em 0}h2{font-size:1rem;color:var(--mut);margin:1.6e
 
 <div class="c" id="jc-21"><h3><span class="id">JC-21</span>Tests run two pages of one browser on a loopback net <span class="tag rec">decided</span></h3>
 <p>Public Nostr relays are too flaky for CI, so scenarios use the library's loopback transport. Real-relay runs are manual (5.1e).</p></div>
+
+<div class="c" id="jc-22"><h3><span class="id">JC-22</span>First publisher owns a character; takeover once they leave <span class="tag rec">decided</span></h3>
+<p>If two devices share one character, the second is ignored until the first leaves the table (JC-11). The DM-confirmed takeover while the first device is still online (<code>g/claim</code>) is not built yet.</p></div>
 
 <h2>Table, stage 5.1a (library and design)</h2>
 
