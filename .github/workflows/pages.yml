@@ -1,9 +1,9 @@
-# GitHub Pages: main at the root, every v* tag in its own folder, /versions/ as the index (scripts/build-pages.sh).
+# GitHub Pages: main under /main/, previews under /<branch>/, every v* tag in its own folder, /versions/ as the index (scripts/build-pages.sh).
 # One-time repo setting: Settings > Pages > Source = GitHub Actions (build_type "workflow").
 name: pages
 on:
   push:
-    branches: [main]
+    branches: [main, v5.0-dev]   # v5.0-dev is a preview (scripts/build-pages.sh PREVIEWS); the github-pages environment must allow it
     tags: ['v*']
   workflow_dispatch:
 permissions:

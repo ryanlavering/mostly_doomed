@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Assembles the GitHub Pages site into $1 (default _site): the newest release tag at the root, main (pre-release) under /main/,
-# every release tag (v1.0, v4.3, ...) in its own folder, and /versions/ listing them. Runs from a full clone (fetch-depth 0). The app is plain static files, so a tag
+# every release tag (v1.0, v4.3, ...) in its own folder, preview branches (PREVIEWS, e.g. v5.0-dev) under /<branch>/, and /versions/ listing them. Runs from a full clone (fetch-depth 0). The app is plain static files, so a tag
 # is served exactly as it was released; nothing is built.
 set -euo pipefail
 SITE="${1:-_site}"; rm -rf "$SITE"; mkdir -p "$SITE"
@@ -24,6 +24,17 @@ PY
 # Build id for the stale-cache guard (src/main.js PD_BUILD vs index.html __PD_BUILD): stamped into index.html and src/main.js of every copy that has the placeholders.
 stamp() { local id="$2"; [ -f "$1/index.html" ] && sed -i "s/__PD_BUILD='dev'/__PD_BUILD='$id'/" "$1/index.html"; [ -f "$1/src/main.js" ] && sed -i "s/^const PD_BUILD='dev';/const PD_BUILD='$id';/" "$1/src/main.js"; return 0; }
 mkdir -p "$SITE/main"; git archive "$MAIN" | tar -x -C "$SITE/main"; rm -f "$SITE/main/.gitignore"; stamp "$SITE/main" "main-$(git rev-parse --short "$MAIN")"; shim "$SITE/main/index.html" main   # pre-release: the whole current tree
+# Preview branches (owner 2026-12-15): published under /<branch>/ next to main, served from the branch tip, own localStorage namespace.
+PREVIEWS="v5.0-dev"; PLINKS=""; PNOTE=""
+for br in $PREVIEWS; do
+  if ref=$(git rev-parse --verify -q "origin/$br^{commit}") || ref=$(git rev-parse --verify -q "$br^{commit}"); then
+    files=$(for p in index.html src vendor sounds games; do git ls-tree --name-only "$ref" -- "$p" ; done)
+    echo "$files" | grep -qx index.html || { echo "skip preview $br: no index.html"; continue; }
+    mkdir -p "$SITE/$br"; echo "$files" | xargs git archive "$ref" -- | tar -x -C "$SITE/$br"
+    stamp "$SITE/$br" "$br-$(git rev-parse --short "$ref")"; shim "$SITE/$br/index.html" "$br"
+    PLINKS="$PLINKS &middot; <a href=\"../$br/\">Preview: $br</a>"; PNOTE="$PNOTE<br><small>Preview $br: built from the branch tip ($(git rev-parse --short "$ref"), $(git log -1 --format=%cs "$ref")), may change or break. Its settings and bags are kept separate.</small>"
+  else echo "skip preview $br: no such branch"; fi
+done
 ROWS=""
 for tag in $(git tag -l 'v[0-9]*' | sort -rV); do
   ref="refs/tags/$tag"
@@ -43,7 +54,7 @@ mkdir -p "$SITE/versions"
 cat > "$SITE/versions/index.html" <<HTML
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pretty Dice versions</title>
 <style>body{font:15px/1.5 system-ui,sans-serif;background:#14171f;color:#e8e6e1;max-width:760px;margin:32px auto;padding:0 16px}a{color:#e6b85c}td{padding:4px 14px 4px 0;vertical-align:top}h1{font-size:20px}small{color:#9aa0ab}</style></head>
-<body><h1>Pretty Dice versions</h1><p><a href="../">Current release ($LATEST)</a> &middot; <a href="../main/">Main (pre-release)</a><br><small>Each release is served exactly as tagged. Its settings and bags are kept separate from the current version's.</small></p>
+<body><h1>Pretty Dice versions</h1><p><a href="../">Current release ($LATEST)</a> &middot; <a href="../main/">Main (pre-release)</a>$PLINKS<br><small>Each release is served exactly as tagged. Its settings and bags are kept separate from the current version's.</small>$PNOTE</p>
 <table>$ROWS</table></body></html>
 HTML
 echo "root = $LATEST; built $SITE: $(ls "$SITE" | wc -l) root entries, tags: $(git tag -l 'v[0-9]*' | wc -l)"
