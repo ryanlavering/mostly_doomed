@@ -29,3 +29,9 @@ Owner 2026-12-13: a custom die whose faces show words, not numerals. Worked exam
 - [ ] #2 A 20-answer d20 (8-ball) types, rolls and shows legible words
 - [ ] #3 Old !same / !ordered give a clear error naming the new spelling
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-15 4.4 cut list (proposal, owner to confirm): 4.4 = words only. In: .1-.4 and .7 (Needs Review), .5 renderer follow-ups (mostly done; real-phone check of a 20-face word die open), .8 tests. Out: .6 list editor UI moves to 4.5 (lists are typed in the custom set box; saved sets, reload, roll, export all work). Before the tag: owner review, owner answers on the 32-char label cap and number-word fill, full npm test, phone check, release steps.
+<!-- SECTION:NOTES:END -->
