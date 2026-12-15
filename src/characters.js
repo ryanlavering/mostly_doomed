@@ -4,6 +4,7 @@
 import { cleanPurse, purseEmpty } from './economy.js';
 import { effectsOf, isStatic } from './effects.js';
 import { armorRollEffects, bonusOf } from './armor.js';
+import { itemRollEffects } from './magicitems.js';
 import { wieldOf, weaponAbility, trainedWith, styleFx, martialDie } from './weapons.js';
 import { ABILITIES as _ABILITIES, isInt, scoreOf as _scoreOf, abilityMod as _abilityMod, modOf as _modOf, profFor as _profFor, levelOf as _levelOf, profOf as _profOf } from './sheetmath.js';
 /* the pure derived-number helpers live in sheetmath.js so effects.js can use them without an import cycle; src/ modules may not re-export, so these are thin declarations */
@@ -205,7 +206,7 @@ export function sheetRolls(ch, ref = null) {
   }
   for (const r of rows) r.terms = [{ count: 1, sides: 20, ...(ch && ch.design ? { design: ch.design } : {}) }];
   if (ref && ch && (ch.system || '5e') === '5e') rows.push(...refRows(ch, ref));
-  if (ref && ref.armor && ch) for (const r of rows) { const afx = armorRollEffects(ch, ref, r.key); if (afx.length) r.fx = afx; }   /* v5.0 slice 4: stealth and training disadvantage ride with the row; main.js hands them to resolveRoll */
+  if (ch) for (const r of rows) { const afx = [...(ref && ref.armor ? armorRollEffects(ch, ref, r.key) : []), ...itemRollEffects(ch, r.key)]; if (afx.length) r.fx = afx; }   /* v5.0 slice 4: stealth and training disadvantage ride with the row; main.js hands them to resolveRoll */
   return rows;
 }
 
@@ -324,6 +325,7 @@ function checkItem(it) {
   if (typeof it.notes === 'string' && it.notes) out.notes = it.notes.slice(0, LIMITS.itemNotes);
   if (it.recharge === 'short' || it.recharge === 'long') out.recharge = it.recharge;   // comes back on a short or long rest, up to usesMax
   if (isInt(it.usesMax, 0, 999)) out.usesMax = it.usesMax;
+  if (it.attuned === true) out.attuned = true;   // attunement to a magic item (at most 3 count)
   if (it.ability === 'str' || it.ability === 'dex') out.ability = it.ability;   // which ability a finesse weapon uses (the player's choice)
   if (isInt(it.bonus, 0, 3)) out.bonus = it.bonus;   // the +N of a magic weapon, armor or shield
   if (isInt(it.cost, 0, 1e9)) out.cost = it.cost;   // list price in copper (v5.0 economy): a sale pays half of it

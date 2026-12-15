@@ -5,6 +5,7 @@ import { castingAbility, ABILITIES, ABILITY_NAMES, HIT_DICE, LIMITS, SHEETS, ALI
 import { CONDITIONS, cleanConds, toggleCond, speedAdvice } from './dmkit.js';
 import { TRAITS, SWITCHES, traitFits } from './traits.js';
 import { acOf } from './armor.js';
+import { magicOf, attunedCount, ATTUNE_MAX } from './magicitems.js';
 import { poolsOf, restPools } from './resources.js';
 import { COINS, COIN_CP, addCoins, spend, earn, exchange, formatCopper, formatPurse, sellPrice } from './economy.js';
 import { LEANINGS, STANDARD_ARRAY, POINT_BUY, pointBuyCost, diceRule, rollScore, arrayByLeaning, randomName, randomOption, pickAlignment, quickCharacter } from './creator.js';
@@ -550,6 +551,11 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
       const main = el('div', 'ch-grow'); main.append(el('b', '', it.name), el('small', '', it.uses === null ? 'Durable' : `${it.uses} use${it.uses === 1 ? '' : 's'} left` + (it.recharge ? ` · back on a ${it.recharge} rest` + (it.usesMax ? ` (to ${it.usesMax})` : '') : ''))); if (it.notes) main.append(el('small', 'ch-inotes', it.notes.split('\n')[0].slice(0, 80)));
       const eq = el('label', 'ch-eq'); const cb = el('input'); cb.type = 'checkbox'; cb.checked = it.equipped; cb.setAttribute('aria-label', 'Equipped ' + it.name); cb.onchange = () => { ops.editItem(c.id, it.id, { equipped: cb.checked }); render(); }; eq.append(cb, el('span', '', 'Equipped'));
       row.append(ic, main, eq);
+      { const mg = magicOf(it.name);   // slice 10: a magic item that needs attunement does nothing until it is equipped AND attuned (three at a time)
+        if (mg && mg.attune) { const at = el('label', 'ch-eq ch-att'); const ab = el('input'); ab.type = 'checkbox'; ab.checked = !!it.attuned; ab.setAttribute('aria-label', 'Attuned ' + it.name);
+          ab.onchange = () => { if (ab.checked && attunedCount(c) >= ATTUNE_MAX) { ab.checked = false; showNote(`You can be attuned to ${ATTUNE_MAX} items at once. Un-attune another first.`); return; } ops.editItem(c.id, it.id, { attuned: ab.checked ? true : undefined }); render(); };
+          at.title = `Needs attunement (${mg.note}). Counts only while equipped and attuned.`; at.append(ab, el('span', '', 'Attuned')); row.append(at); }
+        else if (mg) { main.append(el('small', 'ch-hint', ` ${mg.note}`)); } }
       if (it.uses !== null) { const use = btn(it.uses === 0 ? 'Empty' : 'Use', 'use', () => {}); use.disabled = it.uses === 0; use.className = 'btn use';
         let armed = false, timer = null; const disarm = () => { armed = false; use.textContent = 'Use'; use.classList.remove('armed'); cancel.hidden = true; clearTimeout(timer); };
         const cancel = btn('Cancel', '', disarm); cancel.hidden = true; cancel.className = 'btn cancel';

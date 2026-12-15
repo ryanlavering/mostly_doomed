@@ -2,6 +2,7 @@
 // Effects are the only thing the code interprets, from a closed vocabulary; text is advisory. Pure: no DOM, no app state.
 // Slice 1 builds the validator, the formula evaluator, the built-in features (the five hand-coded traits, ported) and effectsOf/isStatic.
 import { levelOf, profOf, modOf, ABILITIES } from './sheetmath.js';
+import { activeItems } from './magicitems.js';
 
 export const KINDS = ['adv', 'dis', 'bonus', 'dice', 'prof', 'reroll', 'min', 'crit', 'ac', 'speed', 'pool', 'toggle', 'offer', 'row', 'resist', 'set', 'sense', 'note'];
 export const GATES = ['level', 'class', 'subclass', 'species', 'subspecies', 'toggle', 'offer', 'armor', 'shield', 'weapon', 'ability', 'proficient', 'choice'];
@@ -131,9 +132,10 @@ export const isStatic = e => !(e.when && (e.when.toggle !== undefined || e.when.
 /** The effects of a character: its features' effects, each tagged with where it came from, with formulas evaluated. `table` defaults to the built-in features. */
 export function effectsOf(ch, table = FEATURES) {
   const out = [], ctx = ch ? ctxOf(ch) : {};
-  const ids = ch ? [...Object.keys(UNIVERSAL), ...(ch.traits || [])] : [];
-  for (const id of ids) {
-    const f = table[id] || UNIVERSAL[id]; if (!f) continue;
+  const feats = (ch ? [...Object.keys(UNIVERSAL), ...(ch.traits || [])] : []).map(id => [id, table[id] || UNIVERSAL[id]]);
+  if (ch) for (const { it, m } of activeItems(ch)) feats.push(['item:' + it.id, { name: it.name, note: `${it.name}: ${m.note}`, effects: m.effects }]);   // magic items count like features while they are equipped (and attuned)
+  for (const [id, f] of feats) {
+    if (!f) continue;
     for (const e of f.effects) {
       const x = { ...e, src: f.name, featureId: id, note: e.note || f.note };
       if (e.kind === 'bonus') { try { x.amount = evalFormula(e.value, ctx); } catch { continue; } }
