@@ -140,7 +140,7 @@
 <div id="app">
   <aside>
     <div id="modesw" role="group" aria-label="View"><button id="back" type="button" title="Design room: the look of the dice">Design</button><button id="roll" type="button" title="Play room: put the dice on the mat">Play</button></div>
-    <div id="paneltabs" role="tablist" aria-label="Panel"><div id="histrow" data-room="design" role="group" aria-label="History"><button id="undo" class="ico" type="button" title="Undo (Ctrl+Z)" aria-label="Undo"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button><button id="redo" class="ico" type="button" title="Redo (Ctrl+Shift+Z / Ctrl+Y)" aria-label="Redo"><svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg></button></div><button type="button" role="tab" data-pane="table" data-room="play">Table</button><button type="button" role="tab" data-pane="sheet" data-room="play" id="sheettabbtn">Sheet</button><button type="button" role="tab" data-pane="games" data-room="play" id="gamestab">Games</button><button type="button" role="tab" data-pane="log" data-room="play" aria-label="Roll log">Log</button></div>
+    <div id="paneltabs" role="tablist" aria-label="Panel"><div id="histrow" data-room="design" role="group" aria-label="History"><button id="undo" class="ico" type="button" title="Undo (Ctrl+Z)" aria-label="Undo"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button><button id="redo" class="ico" type="button" title="Redo (Ctrl+Shift+Z / Ctrl+Y)" aria-label="Redo"><svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg></button></div><button type="button" role="tab" data-pane="table" data-room="play">Table</button><button type="button" role="tab" data-pane="sheet" data-room="play" id="sheettabbtn">Sheet</button><button type="button" role="tab" data-pane="games" data-room="play" id="gamestab">Games</button><button type="button" role="tab" data-pane="log" data-room="play" aria-label="Roll log">Log</button><button type="button" id="partybtn" data-room="play" aria-label="Table: play with others">Party</button></div>
     <div id="settingspane" data-tab="look">
     <h1>PRETTY DICE</h1>
     <div class="sub">Procedural polyhedral dice. Drag to turn, Space to randomize.</div>
@@ -277,5 +277,6 @@
 <div id="cardmenu" hidden></div>
 
 <script type="text/plain" id="main-src">/* placeholder: the dev page loads src/main.js (see the bootstrap); the builds put the module here. The id stays because the golden screens record it. */</script>
+<script type="module">document.getElementById('partybtn')?.addEventListener('click',()=>import('./src/table/tablepane.js').then(m=>m.toggleTable()).catch(e=>{console.error(e);alert('The networked table needs the hosted page (it cannot run in an artifact).')}));</script>
 </body>
 </html>

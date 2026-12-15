@@ -1,0 +1,51 @@
+// v5.1b: the Party drawer on two pages of one browser over the loopback net: DM tracker projection, party cards, roll feed, request inbox, privacy. Screenshots go to test-results for owner review.
+import { test, expect } from './helpers/app.mjs';
+const until = (page, fn, arg) => page.waitForFunction(fn, arg, { timeout: 8000 });
+
+async function twoPlayers(app, page, context) {
+  await app.open({ query: 'tablenet=loopback' });
+  await page.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); });
+  await app.nav.toPlay(); await page.click('#partybtn'); await expect(page.locator('#tabledrawer')).toBeVisible();
+  await page.evaluate(() => window.__pdTable.start('Dana'));   // the DM starts the table
+  await until(page, () => window.__pdTable.view().ready);
+  const meta = await page.evaluate(() => window.__pdTable.meta);
+  const b = await context.newPage();
+  await b.goto(page.url()); await b.waitForFunction(() => window.__pd && window.__pd.bag);
+  await b.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); const id = o.create('Thorn'); o.edit(id, { hp: { max: 20, cur: 14 }, ac: 16, class: 'Fighter', level: 3 }); localStorage.setItem('pd.table.cid', id); });
+  await b.evaluate(() => import('/src/table/tablepane.js').then(m => m.toggleTable()));
+  await b.evaluate(async m => { const t = window.__pdTable; t.meta = m; await t.enter(); }, meta);
+  await until(b, () => window.__pdTable.view().ready);
+  await b.evaluate(() => window.__pdTable.submit('join', { name: 'Ben' }));
+  await until(page, () => window.__pdTable.view().members.length === 2);
+  return b;
+}
+
+test('DM shares a tracker projection; the player sees bands, no hidden rows, and their own card', async ({ app, page, context }) => {
+  const b = await twoPlayers(app, page, context);
+  await page.evaluate(() => { window.__pd.bag.init = { round: 2, turn: 0, rows: [
+    { name: 'Goblin 1', total: 15, kind: 'monster', hp: { cur: 3, max: 7 }, ac: 15 },
+    { name: 'Assassin', total: 12, kind: 'monster', hp: { cur: 30, max: 30 }, vis: 'hidden' },
+    { name: 'Dana the Wise', total: 9, kind: 'pc', hp: { cur: 8, max: 20 } }] }; });
+  await until(b, () => { const p = window.__pdTable.view().game.proj; return p && p.rows.length === 2; });
+  const txt = await b.locator('#tabledrawer').innerText();
+  expect(txt).toContain('Goblin 1'); expect(txt).toContain('bloodied'); expect(txt).not.toContain('Assassin'); expect(txt).not.toContain('3/7');
+  // the player's own card reaches the DM
+  await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
+  await expect(page.locator('#tabledrawer')).toContainText('Thorn'); await expect(page.locator('#tabledrawer')).toContainText('HP 14/20');
+  expect(await page.evaluate(() => JSON.stringify(window.__pdTable.view().game))).not.toContain('Assassin');
+  await page.screenshot({ path: 'test-results/shots/table-dm.png' }); await b.screenshot({ path: 'test-results/shots/table-player.png' });
+});
+
+test('a roll from the player lands in the DM feed; a request reaches the DM inbox and Done clears it', async ({ app, page, context }) => {
+  const b = await twoPlayers(app, page, context);
+  await b.waitForTimeout(700);   // let the poller note the log start
+  await b.evaluate(() => { window.__pd.bag.log.push({ ts: Date.now(), notation: '1d20+5', label: 'Athletics · Thorn', total: '17', detail: '12 + 5' }); window.__pd.bag.log.push({ ts: Date.now() + 1, notation: '1d20', label: 'Secret', total: '4', secret: true }); });
+  await until(page, () => window.__pdTable.view().game.feed.length >= 1);
+  await expect(page.locator('#tabledrawer .feed')).toContainText('Athletics · Thorn');
+  expect(await page.evaluate(() => JSON.stringify(window.__pdTable.view().game.feed))).not.toContain('Secret');
+  await b.fill('#tabledrawer input[type=text]', 'I deal 5 to Goblin 1'); await b.getByRole('button', { name: 'Send to DM' }).click();
+  await expect(page.locator('#tabledrawer')).toContainText('I deal 5 to Goblin 1');
+  await page.getByRole('button', { name: 'Done' }).click();
+  await until(page, () => window.__pdTable.view().game.reqs.length === 0);
+  await page.screenshot({ path: 'test-results/shots/table-dm-feed.png' });
+});

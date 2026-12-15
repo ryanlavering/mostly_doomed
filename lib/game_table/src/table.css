@@ -31,3 +31,8 @@
 .gt video.scan{width:100%;border-radius:10px;margin-top:8px;background:#000}
 .gt.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#000d;padding:10px 16px;border-radius:10px;z-index:20}
 .gt *{box-sizing:border-box}
+/* Resets for host-page rules that reuse these generic class names (a library should not inherit .card/.row/.dot from the app around it) */
+.gt .card{display:block;position:static;width:auto;flex:none;gap:0;align-items:stretch;scroll-snap-align:none;text-align:left;font-size:inherit}
+.gt .row{align-items:flex-start}
+.gt h2{text-transform:none;letter-spacing:normal;color:inherit;font-weight:700}
+.gt .dot{position:static;border:0;flex:none}

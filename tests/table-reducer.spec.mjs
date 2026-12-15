@@ -10,7 +10,7 @@ const seqs = {};
 const op = (a, k, d) => { const o = { a, s: seqs[a] = (seqs[a] || 0) + 1, l: ++L, k, d }; ops.push(o); return o; };
 const fresh = () => { ops.length = 0; L = 0; for (const k in seqs) delete seqs[k]; op('dm', 'create', { title: 'T', name: 'DM' }); op('p1', 'join', { name: 'Thorn' }); op('p2', 'join', { name: 'Wren' }); };
 const state = (list = ops) => reduce(list, game);
-const card = (name, v) => ({ card: { name, ac: 15, hp: { cur: 10, max: 10 } }, v });
+const card = (name) => ({ card: { name, ac: 15, hp: { cur: 10, max: 10 } } });
 
 test('@quick host is DM by default; only the DM publishes the tracker projection', () => {
   fresh();
@@ -31,14 +31,13 @@ test('@quick DM handoff moves the projection right; a player cannot take the rol
   expect(state().game.proj.round).toBe(2);
 });
 
-test('@quick a member writes only their own card, stale versions are ignored, leaving greys the card', () => {
+test('@quick a member writes only their own card (last write wins), leaving greys the card', () => {
   fresh();
   op('p1', 'g/card', card('Thorn', 1));
   op('p2', 'g/card', card('Wren', 1));
-  op('p1', 'g/card', card('Thorn old', 1));
   let g = state().game;
   expect(g.cards.p1.card.name).toBe('Thorn'); expect(g.cards.p2.card.name).toBe('Wren');
-  op('p1', 'g/card', card('Thorn 2', 2));
+  op('p1', 'g/card', card('Thorn 2'));
   expect(state().game.cards.p1.card.name).toBe('Thorn 2');
   op('p2', 'leave', {});
   expect(state().game.cards.p2.away).toBe(true);
@@ -110,5 +109,5 @@ test('@quick bands use the fixed thresholds; cards and rolls are allow-listed', 
   const c = publicCard({ id: 'c1', name: 'Thorn', class: 'Fighter', level: 3, items: [1, 2], notes: 'x', backstory: 'y' }, { ac: 17, hp: { cur: 5, max: 30 }, pp: 12, inventory: ['z'] });
   expect(Object.keys(c).sort()).toEqual(['ac', 'cid', 'conds', 'cls', 'hp', 'level', 'name', 'pp', 'species'].sort());
   expect(publicRoll({ secret: true, faces: [1], total: 1 })).toBeNull();
-  expect(publicRoll({ label: 'x', faces: [4], total: 4, hidden: 'no' })).toEqual({ label: 'x', notation: '', faces: [4], total: 4, notes: [] });
+  expect(publicRoll({ label: 'x', faces: [4], total: 4, hidden: 'no' })).toEqual({ label: 'x', notation: '', faces: [4], total: 4, detail: '', notes: [] });
 });

@@ -19,18 +19,18 @@ export const game = {
     switch (op.k) {
       case 'g/dm':   // the DM (default: the host) hands the role to an active member
         return a === dm && ctx.isActive(d.to) ? {...g, dm: d.to} : g;
-      case 'g/card': {   // own public card only; stale versions ignored
+      case 'g/card': {   // own public card only
         if (!isObj(d.card)) return g;
-        const cur = g.cards[a];
-        if (cur && Number.isInteger(d.v) && d.v <= cur.v) return g;
-        return {...g, cards: {...g.cards, [a]: {card: d.card, v: Number.isInteger(d.v) ? d.v : (cur ? cur.v + 1 : 1), away: false, token: cur && cur.token}}};
+        const cur = g.cards[a];   // last write wins by fold order (no client version: a cleared storage must not freeze the card)
+        return {...g, cards: {...g.cards, [a]: {card: d.card, away: false, token: cur && cur.token}}};
       }
       case 'g/roll': {
         const r = d.roll;
-        if (!isObj(r) || !Array.isArray(r.faces) || !r.faces.every(Number.isInteger) || !Number.isFinite(r.total) || r.secret) return g;
+        const faces = r && r.faces === undefined ? [] : r && r.faces;   // faces are optional (the roll log keeps a text detail)
+        if (!isObj(r) || !Array.isArray(faces) || !faces.every(Number.isInteger) || r.secret || !(Number.isFinite(r.total) || (typeof r.total === 'string' && r.total.length <= 40))) return g;
         const id = a + ':' + op.s;
         if (g.feed.some(e => e.id === id)) return g;
-        return {...g, feed: [...g.feed, {id, a, label: String(r.label || '').slice(0, 60), notation: String(r.notation || '').slice(0, 40), faces: r.faces.slice(0, 40), total: r.total, notes: (r.notes || []).slice(0, 6).map(n => String(n).slice(0, 80)), ts: op.l}].slice(-FEED_MAX)};
+        return {...g, feed: [...g.feed, {id, a, label: String(r.label || '').slice(0, 60), notation: String(r.notation || '').slice(0, 40), faces: faces.slice(0, 40), total: typeof r.total === 'string' ? r.total : r.total, detail: String(r.detail || '').slice(0, 120), notes: (r.notes || []).slice(0, 6).map(n => String(n).slice(0, 80)), at: Number.isFinite(d.at) ? d.at : 0}].slice(-FEED_MAX)};
       }
       case 'g/proj': {   // tracker projection: the DM only
         if (a !== dm || !isObj(d.proj) || !Array.isArray(d.proj.rows)) return g;

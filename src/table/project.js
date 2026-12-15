@@ -39,5 +39,5 @@ export function publicCard(ch, derived = {}) {
 /** A roll log entry to a public roll event, or null when secret. */
 export function publicRoll(e) {
   if (!e || e.secret) return null;
-  return {label: str(e.label, 60), notation: str(e.notation, 40), faces: Array.isArray(e.faces) ? e.faces.slice(0, 40).map(f => int(f, -999, 9999, 0)) : [], total: int(e.total, -9999, 99999, 0), notes: Array.isArray(e.notes) ? e.notes.slice(0, 6).map(n => str(n, 80)) : []};
+  return {label: str(e.label, 60), notation: str(e.notation, 40), faces: Array.isArray(e.faces) ? e.faces.slice(0, 40).map(f => int(f, -999, 9999, 0)) : [], total: typeof e.total === 'string' ? str(e.total, 40) : int(e.total, -9999, 99999, 0), detail: str(e.detail, 120), notes: Array.isArray(e.notes) ? e.notes.slice(0, 6).map(n => str(n, 80)) : []};
 }
