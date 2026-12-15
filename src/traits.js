@@ -2,7 +2,7 @@
 // Pure: works on the parsed roll model {terms, mod, stats, group}, never on text, so the grammar pass can change the spelling without touching this.
 import { statValue, signed, profOf } from './characters.js';
 import { conditionDice } from './dmkit.js';
-import { FEATURES, effectsOf, isStatic } from './effects.js';
+import { UNIVERSAL, FEATURES, effectsOf, isStatic } from './effects.js';
 
 /* A trait is a named bundle that edits the roll for rolls whose tags overlap its own. transform(terms) returns the new terms, or null when it has nothing to do. */
 /* Traits as rewrite rules (owner 2026-12-11): most always-on traits are "a plain d20 becomes a d20 with a suffix", written the way a player would type it:
@@ -22,6 +22,9 @@ export function applyRule(rule, terms) {
 const luckyReport = detail => { const m = String(detail).match(/\b1→\d+/g); return m ? 'Lucky: ' + m.join(', ') : null; };   // nothing to report when no 1 came up   // read back from the roll's own detail text (the engine's log line)
 /* The trait table the sheet UI reads (name, summary, requires, toggle, tags), built from the feature data in effects.js. */
 const tagsOf = f => [...new Set(f.effects.flatMap(e => e.on || (e.kind === 'prof' && e.what === 'untrained' ? ['untrained'] : [])))];
+const traitOf = f => ({ ...(f.requires ? { requires: f.requires } : {}), ...(f.toggle ? { toggle: true } : {}), name: f.name, tags: tagsOf(f), summary: f.summary, note: f.note, ...(f.id === 'halfling-lucky' ? { report: luckyReport } : {}) });
+/* switches anyone can receive (Bless, Bane, Guidance): the sheet shows them for every character; they are not traits to pick */
+export const SWITCHES = Object.fromEntries(Object.values(UNIVERSAL).map(f => [f.id, traitOf(f)]));
 export const TRAITS = Object.fromEntries(Object.values(FEATURES).map(f => [f.id, { ...(f.requires ? { requires: f.requires } : {}), ...(f.toggle ? { toggle: true } : {}), name: f.name, tags: tagsOf(f), summary: f.summary, note: f.note, ...(f.id === 'halfling-lucky' ? { report: luckyReport } : {}) }]));
 
 
@@ -41,6 +44,7 @@ export function resolveRoll(roll, character, tags = [], effects = null) {
     mod += s.sign * v; applied.push({ name: s.name, sign: s.sign, value: v });
   }
   const act = (character && character.active) || {}, fx = Array.isArray(effects) ? effects : effectsOf(character);
+  const extra = [], scope = {}; for (const e of fx) if (e.kind === 'toggle') scope[e.id] = e.scope || 'sticky';
   const advS = [], disS = [];   // advantage and disadvantage sources, from features, switches and conditions: they cancel as a whole (v5.0)
   for (const e of fx) {
     if (!(e.on || e.kind === 'prof') || (e.on && !e.on.some(t => tags.includes(t)))) continue;
@@ -50,14 +54,17 @@ export function resolveRoll(roll, character, tags = [], effects = null) {
       if ((e.kind === 'bonus' && e.amount) || (e.kind === 'prof' && Math.floor(profOf(character) * e.rank))) notes.push({ trait: e.featureId, name: e.src, text: e.note });
       continue;
     }
+    if (e.when && e.when.toggle !== undefined && scope[e.when.toggle] === 'roll' && !consumed.includes(e.when.toggle)) consumed.push(e.when.toggle);   // a one-roll switch (Guidance) is used up by the roll it fed
     if (e.kind === 'adv') advS.push({ label: e.src, id: e.featureId, text: e.note });
     else if (e.kind === 'dis') disS.push({ label: e.src, id: e.featureId, text: e.note });
     else if (e.kind === 'reroll' && e.die === 'd20') { const next = applyRule(`d20 -> d20r${e.at}`, terms); if (next) { terms = next; notes.push({ trait: e.featureId, name: e.src, text: e.note }); } }
+    else if (e.kind === 'dice') { extra.push({ count: 1, sides: +String(e.die).slice(1), ...(e.sign < 0 ? { neg: true } : {}), src: e.src }); notes.push({ trait: e.featureId, name: e.src, text: e.note }); }
     else if (e.kind === 'bonus' && e.amount) { mod += e.amount; notes.push({ trait: e.featureId, name: e.src, text: e.note }); }
     else if (e.kind === 'prof') { const b = Math.floor(profOf(character) * e.rank); if (b) { mod += b; notes.push({ trait: e.featureId, name: e.src, text: e.note }); } }
   }
   if (['attack', 'check', 'save', 'initiative'].some(t => tags.includes(t))) {   // universal toggles (PD-142.14.52) and conditions join the same pool; toggles clear after the roll that used them (consumed)
-    const cd = conditionDice(character && character.conditions, tags, roll.ability), others = [];
+    const sight = !!act.notinsight, cd = conditionDice(character && sight ? (character.conditions || []).filter(x => String(x.name || x).toLowerCase() !== 'frightened') : character && character.conditions, tags, roll.ability, character && character.exhaustion), others = [];
+    if (sight && cleanHas(character && character.conditions, 'frightened')) { consumed.push('notinsight'); notes.push({ trait: 'cond', name: 'Frightened', text: 'Frightened: the source is not in sight this roll' }); }
     if (act.adv) { advS.push({ label: 'switched on', toggle: 'adv' }); consumed.push('adv'); }
     if (act.dis) { disS.push({ label: 'switched on', toggle: 'dis' }); consumed.push('dis'); }
     for (const c of cd.adv) advS.push({ label: c, cond: true }); for (const c of cd.dis) disS.push({ label: c, cond: true });
@@ -73,9 +80,11 @@ export function resolveRoll(roll, character, tags = [], effects = null) {
       }
     }
   }
+  terms = [...terms, ...extra];
   const modText = applied.map(a => `${signed(a.sign * a.value)} ${a.name}`).join(' ');
   return { terms, mod, ...(roll.group > 1 ? { group: roll.group } : {}), applied, notes, modText, consumed };
 }
+const cleanHas = (conds, n) => (conds || []).some(x => String(x.name || x).toLowerCase() === n);
 /** Does an effect's gate hold? Slice 1 knows toggle, ability and offer; gates for later slices (armor, weapon...) do not hold yet, so those effects stay off. */
 function gateOk(when, act, ability) {
   if (!when) return true;

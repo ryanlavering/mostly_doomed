@@ -58,6 +58,8 @@ export function validateEffect(e) {
   if (e.kind === 'prof' && ![0.5, 1, 2].includes(e.rank)) return 'prof rank must be 0.5, 1 or 2';
   if (e.kind === 'prof' && typeof e.what !== 'string') return 'prof needs "what"';
   if (e.kind === 'toggle' && (typeof e.id !== 'string' || !e.id)) return 'toggle needs an id';
+  if (e.kind === 'dice' && !/^d\d{1,3}$/.test(String(e.die))) return 'dice needs a die like d4';
+  if (e.kind === 'toggle' && e.scope !== undefined && !['roll', 'turn', 'sticky'].includes(e.scope)) return 'toggle scope must be roll, turn or sticky';
   return null;
 }
 export function validateFeature(f) {
@@ -75,11 +77,24 @@ export const FEATURES = {
   'feral-instinct': { id: 'feral-instinct', name: 'Feral Instinct', source: 'Barbarian', requires: { class: 'barbarian' }, summary: 'Barbarian: you have advantage on initiative rolls.', note: 'Feral Instinct: advantage on initiative',
     effects: [{ kind: 'adv', on: ['initiative'] }] },
   rage: { id: 'rage', name: 'Rage', source: 'Barbarian', requires: { class: 'barbarian' }, toggle: true, summary: 'Barbarian, while raging (switch it on in the sheet): advantage on Strength checks and Strength saving throws.', note: 'Rage: advantage on Strength',
-    effects: [{ kind: 'toggle', id: 'rage', label: 'Rage', scope: 'sticky' }, { kind: 'adv', on: ['check', 'save'], when: { toggle: 'rage', ability: ['str'] } }] },
+    effects: [{ kind: 'toggle', id: 'rage', label: 'Rage', scope: 'sticky' }, { kind: 'adv', on: ['check', 'save'], when: { toggle: 'rage', ability: ['str'] } },
+      { kind: 'bonus', on: ['damage'], value: '2+min(1,floor(level/9))+min(1,floor(level/16))', when: { toggle: 'rage', ability: ['str'] }, note: 'Rage: bonus damage with a Strength weapon' }] },
+  'reckless-attack': { id: 'reckless-attack', name: 'Reckless Attack', source: 'Barbarian', requires: { class: 'barbarian' }, toggle: true, summary: 'Barbarian: advantage on your Strength melee attacks this turn; attacks against you have advantage until your next turn. Clears when the tracker moves on.', note: 'Reckless Attack: advantage on Strength attacks (attacks against you have advantage)',
+    effects: [{ kind: 'toggle', id: 'reckless-attack', label: 'Reckless', scope: 'turn' }, { kind: 'adv', on: ['attack'], when: { toggle: 'reckless-attack', ability: ['str'] } }] },
   alert: { id: 'alert', name: 'Alert', source: 'House (not SRD 5.1)', summary: 'Feat: +5 to initiative.', note: 'Alert: +5 to initiative',
     effects: [{ kind: 'bonus', on: ['initiative'], value: '5' }] },
   'jack-of-all-trades': { id: 'jack-of-all-trades', name: 'Jack of All Trades', source: 'Bard', requires: { class: 'bard' }, summary: 'Bard: add half your proficiency bonus (rounded down) to any skill check you are not proficient in.', note: 'Jack of All Trades: half proficiency added',
     effects: [{ kind: 'prof', what: 'untrained', rank: 0.5 }] },
+};
+
+/* Switches anyone can receive from someone else's spell (no feature needed): they sit on every sheet, inert until switched on. Bless and Bane last while concentration holds (sticky); Guidance is used up by the next check (roll). */
+export const UNIVERSAL = {
+  bless: { id: 'bless', name: 'Bless', source: 'Spell (cast on you)', toggle: true, summary: 'Bless: add 1d4 to your attack rolls and saving throws while it lasts.', note: 'Bless: +1d4',
+    effects: [{ kind: 'toggle', id: 'bless', label: 'Bless', scope: 'sticky' }, { kind: 'dice', on: ['attack', 'save'], die: 'd4', sign: 1, when: { toggle: 'bless' } }] },
+  bane: { id: 'bane', name: 'Bane', source: 'Spell (cast on you)', toggle: true, summary: 'Bane: subtract 1d4 from your attack rolls and saving throws while it lasts.', note: 'Bane: -1d4',
+    effects: [{ kind: 'toggle', id: 'bane', label: 'Bane', scope: 'sticky' }, { kind: 'dice', on: ['attack', 'save'], die: 'd4', sign: -1, when: { toggle: 'bane' } }] },
+  guidance: { id: 'guidance', name: 'Guidance', source: 'Spell (cast on you)', toggle: true, summary: 'Guidance: add 1d4 to one ability check; used up by the next check.', note: 'Guidance: +1d4',
+    effects: [{ kind: 'toggle', id: 'guidance', label: 'Guidance', scope: 'roll' }, { kind: 'dice', on: ['check'], die: 'd4', sign: 1, when: { toggle: 'guidance' } }] },
 };
 
 /** Formula context for a character: ability modifiers, prof, level (class columns arrive with the class tables). */
@@ -91,10 +106,11 @@ export const isStatic = e => !(e.when && (e.when.toggle !== undefined || e.when.
 /** The effects of a character: its features' effects, each tagged with where it came from, with formulas evaluated. `table` defaults to the built-in features. */
 export function effectsOf(ch, table = FEATURES) {
   const out = [], ctx = ch ? ctxOf(ch) : {};
-  for (const id of (ch && ch.traits) || []) {
-    const f = table[id]; if (!f) continue;
+  const ids = ch ? [...Object.keys(UNIVERSAL), ...(ch.traits || [])] : [];
+  for (const id of ids) {
+    const f = table[id] || UNIVERSAL[id]; if (!f) continue;
     for (const e of f.effects) {
-      const x = { ...e, src: f.name, featureId: id, note: f.note };
+      const x = { ...e, src: f.name, featureId: id, note: e.note || f.note };
       if (e.kind === 'bonus') { try { x.amount = evalFormula(e.value, ctx); } catch { continue; } }
       out.push(x);
     }
