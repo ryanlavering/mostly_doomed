@@ -280,10 +280,11 @@ function refRows(ch, ref) {
     if (!sp) continue;
     const cab = ch.castAbility || CAST_AB[String(ch.class || '').toLowerCase()] || (sp.classes || []).map(c => CAST_AB[String(c).toLowerCase()]).find(Boolean) || 'int', cm = modOf(ch, cab) + profOf(ch);
     const dm = /(\d+d\d+)[^.]{0,40}?\bdamage\b/.exec(sp.text || '');
-    const ownCharges = /^(scroll|wand|staff) of /i.test(it.name || ''), lvl = isInt(sp.level, 1, 9) && !ownCharges ? sp.level : 0, hasAtk = /spell attack/i.test(sp.text || ''), hasSave = /saving throw/i.test(sp.text || '') && !hasAtk, castTag = (isCast) => lvl && isCast ? { spell: { name: sp.name, level: lvl } } : {};   // the roll that stands for casting spends a slot: the attack, else the damage
+    const ownCharges = /^(scroll|wand|staff) of /i.test(it.name || ''), lvl = isInt(sp.level, 1, 9) && !ownCharges ? sp.level : 0, hasAtk = /spell attack/i.test(sp.text || ''), hasSave = /saving throw/i.test(sp.text || '') && !hasAtk, castTag = (isCast) => lvl && isCast ? { spell: { name: sp.name, level: lvl, ...(sp.concentration ? { conc: true } : {}) } } : {};   // the roll that stands for casting spends a slot: the attack, else the damage
     if (/spell attack/i.test(sp.text || '')) out.push({ key: 'satk:' + it.id, kind: 'ATTACK', label: `${sp.name} spell attack (${cab.toUpperCase()})`, tags: ['attack', 'spell'], ability: cab, bonus: cm, terms: d20, ...castTag(true) });
     if (/saving throw/i.test(sp.text || '') && !/spell attack/i.test(sp.text || '')) out.push({ key: 'sdc:' + it.id, kind: 'DC', label: `${sp.name} save DC ${8 + cm} (${cab.toUpperCase()})`, tags: ['spell'], ability: cab, bonus: 0, terms: [], noRoll: true, dc: 8 + cm, ...castTag(true) });
-    if (dm) out.push({ key: 'sdmg:' + it.id, kind: 'DAMAGE', label: `${sp.name} damage (${dm[1]})`, tags: ['damage', 'spell'], ability: cab, bonus: 0, terms: diceTerms(dm[1]), ...castTag(!hasAtk && !hasSave) });
+    if (dm) { const tiers = sp.level === 0 && !/^eldritch blast$/i.test(sp.name) ? 1 + (levelOf(ch) >= 5) + (levelOf(ch) >= 11) + (levelOf(ch) >= 17) : 1, dt0 = diceTerms(dm[1]), scaled = tiers > 1 ? dt0.map(t => ({ ...t, count: t.count * tiers })) : dt0;   // cantrips add a die at levels 5, 11 and 17
+      out.push({ key: 'sdmg:' + it.id, kind: 'DAMAGE', label: `${sp.name} damage (${tiers > 1 ? tiers + dm[1].slice(dm[1].indexOf('d')) : dm[1]})`, tags: ['damage', 'spell'], ability: cab, bonus: 0, terms: scaled, ...castTag(!hasAtk && !hasSave) }); }
   }
   return out;
 }

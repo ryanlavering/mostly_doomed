@@ -48,7 +48,9 @@ export function makeCharOps({ getBag, save, slug, uniqueId, uniqueName }) {
       const from = c.hp.cur ?? c.hp.max; c.hp = r.hp; this.event(id, 'hp', `${kind === 'set' ? 'HP set to ' + r.hp.cur : (kind === 'damage' ? 'Took ' : 'Healed ') + Math.abs(r.hp.cur - from)} (${r.hp.cur}/${r.hp.max})`, { kind, n, from, cur: r.hp.cur, max: r.hp.max });
       if (from === 0 && r.hp.cur > 0 && c.death) { delete c.death; this.event(id, 'death', 'Death saves cleared (back above 0 HP)', { clear: true }); }   /* any healing clears the tally */
       else if (from === 0 && kind === 'damage' && n > 0 && !deathOf(c).dead) { c.death = deathDamage(c); const d = deathOf(c); this.event(id, 'death', `Damage at 0 HP: a failure (${deathText(d)})`, { damage: true, death: c.death }); }   /* damage at 0 HP is a failure */
-      save(); return { ok: true, hp: r.hp, death: c.death || null };
+      let conc = null; { const k = Object.keys(c.active || {}).find(x => x.startsWith('conc:'));   // damage while concentrating: a Constitution save, DC 10 or half the damage; at 0 HP it simply ends
+        if (k && kind === 'damage' && n > 0) { if (r.hp.cur <= 0) { const a2 = { ...c.active }; delete a2[k]; c.active = Object.keys(a2).length ? a2 : undefined; if (!c.active) delete c.active; this.event(id, 'conc', `Concentration on ${k.slice(5)} ended (0 HP)`, { ended: k.slice(5) }); } else conc = { spell: k.slice(5), dc: Math.max(10, Math.floor(n / 2)) }; } }
+      save(); return { ok: true, hp: r.hp, death: c.death || null, conc };
     },
     /** A death save from its natural d20 and total (only at 0 HP). A natural 20 brings the character back at 1 HP. One `death` line in the log. */
     deathSave(id, nat, total) {
@@ -80,6 +82,17 @@ export function makeCharOps({ getBag, save, slug, uniqueId, uniqueName }) {
       const conds = toggleCond(cleanConds(c.conditions), 'Exhausted', n > 0); const patch = { conditions: conds }; if (n > 0) patch.exhaustion = n;
       const r = this.edit(id, patch); if (!r.ok) return r; if (n === 0 && find(id).exhaustion !== undefined) delete find(id).exhaustion;
       this.event(id, 'cond', n ? `Exhaustion level ${n}` : 'Exhaustion cleared', { name: 'Exhausted', on: n > 0, level: n }); return { ok: true, level: n };
+    },
+    /** Start concentrating on a spell (ends the previous one); name '' ends it. The switch is `active['conc:<spell>']`. Returns the spell that ended, if any. */
+    setConcentration(id, name) {
+      const c = find(id); if (!c) return { ok: false, errors: ['No such character'] };
+      const act = { ...(c.active || {}) }, prev = Object.keys(act).find(k => k.startsWith('conc:')); if (prev) delete act[prev];
+      const key = name ? 'conc:' + String(name).slice(0, 34) : null; if (key) act[key] = true;
+      const r = this.edit(id, { active: act }); if (!r.ok) return r;
+      const ended = prev && prev !== key ? prev.slice(5) : null;
+      if (key && key !== prev) this.event(id, 'conc', `Concentrating on ${name}${ended ? ` (${ended} ended)` : ''}`, { spell: name, ended });
+      else if (!key && prev) this.event(id, 'conc', `Concentration on ${prev.slice(5)} ended`, { ended: prev.slice(5) });
+      return { ok: true, ended };
     },
     /** Spend or give back a class resource (Rage, Ki, Second Wind...): set `used` (clamped to 0..max); one `pool` line in the log. */
     setPoolUsed(id, pool, used) {
@@ -300,7 +313,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
       const msg = el('div', 'ch-hint'); const fresh = () => go('sheet', c.id);
       const open = (kind) => { panel.hidden = panel.dataset.k === kind && !panel.hidden ? true : false; panel.dataset.k = kind; view.panel = panel.hidden ? null : kind;   /* the panel stays open across a damage / heal / XP change so several can be entered in a row */ amt.value = ''; panel.replaceChildren(amt); if (!panel.hidden) setTimeout(() => amt.focus(), 0);   /* decision 3: amount first */
         const act = (t, cls, fn) => panel.append(btn(t, cls, () => { msg.textContent = ''; msg.remove(); const n = amt.value === '' ? NaN : +amt.value; const res = fn(n); if (res && !res.ok) { msg.textContent = res.errors.join('; '); panel.append(msg); } else if (!(res && res.stay)) fresh(); }));
-        if (kind === 'hp') { act('Damage', '', n => ops.hp(c.id, 'damage', n)); act('Heal', '', n => ops.hp(c.id, 'heal', n));   /* decision 3: no highlighted default */ act('Set', '', n => ops.hp(c.id, 'set', n)); }
+        if (kind === 'hp') { act('Damage', '', n => { const r0 = ops.hp(c.id, 'damage', n); if (r0 && r0.ok && r0.conc) showNote(`Concentrating on ${r0.conc.spell}: Constitution save DC ${r0.conc.dc} or it ends.`); return r0; }); act('Heal', '', n => ops.hp(c.id, 'heal', n));   /* decision 3: no highlighted default */ act('Set', '', n => ops.hp(c.id, 'set', n)); }
         else { act('Add XP', 'pri', n => ops.addXp(c.id, n)); if (levelOf(c) < SHEETS[c.system || '5e'].maxLevel) act('Level up…', levelUpReady(c) ? 'pri' : '', () => { view.lvRoll = undefined; go('levelup', c.id); return { ok: true, stay: true }; }); } };
       if (c.hp) { const p = pill('HP', `${c.hp.cur ?? c.hp.max} / ${c.hp.max}`, 'hp wide'); p.id = 'chhppill'; p.tabIndex = 0; p.setAttribute('role', 'button'); p.title = 'Tap to take damage or heal'; const f = el('i'); f.style.width = Math.max(0, Math.min(100, 100 * (c.hp.cur ?? c.hp.max) / c.hp.max)) + '%'; p.prepend(f); p.onclick = () => open('hp'); r.append(p); }
       const acr = (!c.system || c.system === '5e') ? acOf(c, packRef) : null;
@@ -343,6 +356,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
       tog('adv', 'Advantage', 'Your next d20 roll is made with advantage (two dice, keep the higher), then this switches off'); tog('dis', 'Disadvantage', 'Your next d20 roll is made with disadvantage (two dice, keep the lower), then this switches off');
       for (const id of c.traits || []) { const tr = TRAITS[id]; if (tr && tr.toggle) tog(id, tr.name, tr.summary + (id === 'reckless-attack' ? '' : ' Stays on until you switch it off.')); }
       if (cleanConds(c.conditions).some(x => x.toLowerCase() === 'frightened')) tog('notinsight', 'Not in sight', 'Frightened: the source of your fear is out of sight for your next roll, so Frightened gives no disadvantage on it. Switches off after one roll.');
+      for (const k of Object.keys(act)) if (k.startsWith('conc:')) tog(k, 'Concentrating: ' + k.slice(5), 'You are concentrating on ' + k.slice(5) + '. Casting another concentration spell ends it; damage asks for a Constitution save. Tap to end it.');
       for (const k of Object.keys(act)) if (k.startsWith('crit:')) tog(k, 'Critical: next damage ×2', 'A natural 20 on the attack: the next damage roll for it doubles its dice, then this switches off. Tap to cancel.');
       for (const [id, sw] of Object.entries(SWITCHES)) tog(id, sw.name, sw.summary + (id === 'guidance' ? ' Switches off after one check.' : ' Stays on until you switch it off.'));   // received from someone else's spell: every sheet has them
       wrap.append(strip);
