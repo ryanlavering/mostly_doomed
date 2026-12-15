@@ -1,0 +1,30 @@
+/* v5.2 map grid (docs/design/v5.2-map.md section 2): square 5 ft cells, one kind letter per cell, run-length string encoding. Pure, no DOM. */
+export const MAX = 80;
+/** o open, d difficult, s solid, D door closed, L door locked, O door open, h half cover, t three-quarters cover, w water, u unknown (players only: not yet revealed). */
+export const KINDS = 'odsDLOhtwu';
+export const blocks = k => k === 's' || k === 'D' || k === 'L' || k === 'u';
+export const rough = k => k === 'd' || k === 'w';   // each foot costs 2
+
+export function makeMap(w, h, fill = 'o') {
+  if (!(Number.isInteger(w) && Number.isInteger(h) && w >= 1 && h >= 1 && w <= MAX && h <= MAX)) throw new Error('bad map size');
+  return {w, h, cells: new Array(w * h).fill(fill)};
+}
+export const kindAt = (m, x, y) => (x >= 0 && y >= 0 && x < m.w && y < m.h) ? m.cells[y * m.w + x] : 's';   // off the map reads as a wall
+export const setKind = (m, x, y, k) => { if (KINDS.includes(k) && x >= 0 && y >= 0 && x < m.w && y < m.h) m.cells[y * m.w + x] = k; };
+
+/** '40x30:12o3d...' run-length: a count then a kind letter, row-major. */
+export function encode(m) {
+  let out = `${m.w}x${m.h}:`, i = 0;
+  while (i < m.cells.length) { let j = i; while (j < m.cells.length && m.cells[j] === m.cells[i]) j++; out += (j - i) + m.cells[i]; i = j; }
+  return out;
+}
+/** Strict: returns null for anything malformed rather than a half map (ops come from other devices). */
+export function decode(s) {
+  const mt = /^(\d{1,2})x(\d{1,2}):((?:\d+[odsDLOhtwu])*)$/.exec(String(s));
+  if (!mt) return null;
+  const w = +mt[1], h = +mt[2];
+  if (w < 1 || h < 1 || w > MAX || h > MAX) return null;
+  const cells = [];
+  for (const [, n, k] of mt[3].matchAll(/(\d+)([odsDLOhtwu])/g)) { if (cells.length + +n > w * h) return null; for (let i = 0; i < +n; i++) cells.push(k); }
+  return cells.length === w * h ? {w, h, cells} : null;
+}
