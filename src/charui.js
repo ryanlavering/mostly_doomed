@@ -5,6 +5,7 @@ import { castingAbility, ABILITIES, ABILITY_NAMES, HIT_DICE, LIMITS, SHEETS, ALI
 import { CONDITIONS, cleanConds, toggleCond, speedAdvice } from './dmkit.js';
 import { TRAITS, SWITCHES, traitFits } from './traits.js';
 import { acOf } from './armor.js';
+import { poolsOf, restPools } from './resources.js';
 import { COINS, COIN_CP, addCoins, spend, earn, exchange, formatCopper, formatPurse, sellPrice } from './economy.js';
 import { LEANINGS, STANDARD_ARRAY, POINT_BUY, pointBuyCost, diceRule, rollScore, arrayByLeaning, randomName, randomOption, pickAlignment, quickCharacter } from './creator.js';
 import { genBackstory, renderBackstory } from './backstory.js';
@@ -80,6 +81,14 @@ export function makeCharOps({ getBag, save, slug, uniqueId, uniqueName }) {
       const r = this.edit(id, patch); if (!r.ok) return r; if (n === 0 && find(id).exhaustion !== undefined) delete find(id).exhaustion;
       this.event(id, 'cond', n ? `Exhaustion level ${n}` : 'Exhaustion cleared', { name: 'Exhausted', on: n > 0, level: n }); return { ok: true, level: n };
     },
+    /** Spend or give back a class resource (Rage, Ki, Second Wind...): set `used` (clamped to 0..max); one `pool` line in the log. */
+    setPoolUsed(id, pool, used) {
+      const c = find(id); if (!c) return { ok: false, errors: ['No such character'] }; const p = poolsOf(c).find(x => x.id === pool); if (!p) return { ok: false, errors: ['No such resource'] };
+      const n = Math.max(0, Math.min(p.max, used | 0)); if (n === p.used) return { ok: true, left: p.max - n };
+      const next = { ...(c.pools || {}) }; if (n) next[pool] = n; else delete next[pool];
+      const r = this.edit(id, { pools: Object.keys(next).length ? next : undefined }); if (!r.ok) return r;
+      this.event(id, 'pool', `${n > p.used ? 'Spent' : 'Got back'} ${p.name}: ${p.max - n}${p.unit ? ' ' + p.unit : ''} of ${p.max} left`, { pool, from: p.used, to: n }); return { ok: true, left: p.max - n };
+    },
     /** Add XP (0 or more); one `xp` line in the log. */
     addXp(id, n) {
       const c = find(id); if (!c) return { ok: false, errors: ['No such character'] };
@@ -117,6 +126,7 @@ export function makeCharOps({ getBag, save, slug, uniqueId, uniqueName }) {
       if (long && (c.hdUsed || 0) > 0) { const give = Math.max(1, Math.floor(levelOf(c) / 2)); patch.hdUsed = Math.max(0, c.hdUsed - give); bits.push(`${c.hdUsed - patch.hdUsed} hit dice`); }
       const its = (c.items || []).map(i => ((i.recharge === 'long' && long) || i.recharge === 'short') && Number.isInteger(i.usesMax) && (i.uses ?? i.usesMax) < i.usesMax ? { ...i, uses: i.usesMax } : i), nItems = its.filter((i, k) => i !== c.items[k]).length;
       if (nItems) { patch.items = its; bits.push(nItems === 1 ? '1 item' : nItems + ' items'); }
+      { const rp = restPools(c, kind); if (rp) { patch.pools = Object.keys(rp.pools).length ? rp.pools : undefined; bits.push(rp.restored.join(', ')); } }
       if (c.death) { delete c.death; bits.push('death saves'); }
       const exLv = long && Number.isInteger(c.exhaustion) ? c.exhaustion : (long && cleanConds(c.conditions).some(x => x.toLowerCase() === 'exhausted') ? 1 : 0);
       if (Object.keys(patch).length) { const r = this.edit(id, patch); if (!r.ok) return r; }
@@ -326,7 +336,10 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     {   // PD-142.14.52: Advantage and Disadvantage for every character (they clear after one roll), plus the situational traits the character has (Rage)
       const act = c.active || {}, strip = el('div', 'ch-chips ch-sit'); strip.id = 'chsituation'; strip.append(el('span', 'ch-sitl', 'Situation:'));
       const tog = (id, label, title) => { const b = el('button', 'ch-chip' + (act[id] ? ' trait' : ''), label); b.type = 'button'; b.dataset.sit = id; b.setAttribute('aria-pressed', !!act[id]); b.title = title;
-        b.onclick = () => { const n = { ...(c.active || {}) }; if (n[id]) delete n[id]; else n[id] = true; if (ops.edit(c.id, { active: n }).ok) go('sheet', c.id); }; strip.append(b); };
+        b.onclick = () => { const n = { ...(c.active || {}) };
+          if (n[id]) delete n[id]; else { n[id] = true;
+            if (id === 'rage') { const rg = poolsOf(c).find(x => x.id === 'rage'); if (rg) { if (!rg.left) { showNote('No rages left until a long rest. (Switch it on anyway from Edit if the DM allows it.)'); return; } ops.setPoolUsed(c.id, 'rage', rg.used + 1); } } }   /* slice 8: raging spends one of the day's rages */
+          if (ops.edit(c.id, { active: n }).ok) go('sheet', c.id); }; strip.append(b); };
       tog('adv', 'Advantage', 'Your next d20 roll is made with advantage (two dice, keep the higher), then this switches off'); tog('dis', 'Disadvantage', 'Your next d20 roll is made with disadvantage (two dice, keep the lower), then this switches off');
       for (const id of c.traits || []) { const tr = TRAITS[id]; if (tr && tr.toggle) tog(id, tr.name, tr.summary + (id === 'reckless-attack' ? '' : ' Stays on until you switch it off.')); }
       if (cleanConds(c.conditions).some(x => x.toLowerCase() === 'frightened')) tog('notinsight', 'Not in sight', 'Frightened: the source of your fear is out of sight for your next roll, so Frightened gives no disadvantage on it. Switches off after one roll.');
@@ -341,6 +354,14 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
           b.onclick = () => { if (ops.setSlotsUsed(c.id, i + 1, used[i] + (spent ? -1 : 1)).ok) go('sheet', c.id); }; row.append(b); }
         row.append(el('small', 'ch-slotn', `${n - used[i]} / ${n}`)); box.append(row); });
       if (box.childNodes.length) { box.prepend(el('div', 'ch-lbl', casterKind(c) === 'pact' ? 'Pact slots (back on a short rest)' : 'Spell slots')); wrap.append(box); }
+      {   // slice 8: class resources (Rage, Ki, Second Wind...): pips to spend, back on the rest their recharge names
+        const pools = poolsOf(c); if (pools.length) {
+          const pb = el('div', 'ch-slots ch-pools'); pb.id = 'chpools'; pb.append(el('div', 'ch-lbl', 'Class resources'));
+          for (const p of pools) { const row = el('div', 'ch-slotrow'); row.dataset.pool = p.id; const l = el('span', 'ch-slotl', p.name); l.title = p.summary + (p.recharge === 'short' ? ' Back on a short or long rest.' : ' Back on a long rest.'); row.append(l);
+            if (p.max <= 12) for (let k = 0; k < p.max; k++) { const spent = k >= p.max - p.used, b = el('button', 'ch-pip' + (spent ? ' spent' : '')); b.type = 'button'; b.setAttribute('aria-pressed', !spent); b.setAttribute('aria-label', `${p.name} ${k + 1} of ${p.max}: ${spent ? 'spent, tap to give back' : 'available, tap to spend'}`); b.onclick = () => { if (ops.setPoolUsed(c.id, p.id, p.used + (spent ? -1 : 1)).ok) go('sheet', c.id); }; row.append(b); }
+            else for (const d of [-5, -1, 1, 5]) { const b = btn(`${d > 0 ? '+' : '−'}${Math.abs(d)}`, '', () => { if (ops.setPoolUsed(c.id, p.id, p.used - d).ok) go('sheet', c.id); }); b.className = 'btn ch-pooldelta'; b.title = d < 0 ? `Spend ${-d}` : `Get back ${d}`; row.append(b); }
+            row.append(el('small', 'ch-slotn', `${p.left}${p.unit ? ' ' + p.unit : ''} / ${p.max}`)); pb.append(row); }
+          wrap.append(pb); } }
       const rr = el('div', 'ch-acts ch-restrow'); rr.id = 'chrest'; const rbox = el('div', 'ch-restbox'); rbox.id = 'chrestbox'; rbox.hidden = true;
       const close = () => { rbox.hidden = true; rbox.replaceChildren(); };
       const apply = (kind) => { const snap = ops.snapshot(c.id), r = ops.rest(c.id, kind); if (!r.ok) { rbox.replaceChildren(el('div', 'ch-errs', r.errors.join('; '))); return; } go('sheet', c.id); if (r.restored && r.restored.length) offerUndo(r.text + '.', () => { ops.restore(snap); go('sheet', c.id); }); else showNote(r.text + '.'); };   // round 14: a rest that restored nothing has nothing to undo
