@@ -4,6 +4,7 @@ import { castingAbility, ABILITIES, ABILITY_NAMES, HIT_DICE, LIMITS, SHEETS, ALI
   skillLevel, saveProficient, sheetRolls, signed, hpGuide, changeHp, deathOf, deathSave, deathDamage, deathText, atZeroHp, levelUp, applyAsi, slotMax, speedOf, slotsUsed, slotsLeft, hasSlots, slotFor, casterKind, hitDiceLeft, libraryAdd, librarySearch, useItem, healingDice, traitsForSpecies, xpForNext, classRules, proficiencyReport } from './characters.js';
 import { CONDITIONS, cleanConds, toggleCond, speedAdvice } from './dmkit.js';
 import { TRAITS, traitFits } from './traits.js';
+import { COINS, COIN_CP, addCoins, spend, earn, exchange, formatCopper, formatPurse, sellPrice } from './economy.js';
 import { LEANINGS, STANDARD_ARRAY, POINT_BUY, pointBuyCost, diceRule, rollScore, arrayByLeaning, randomName, randomOption, pickAlignment, quickCharacter } from './creator.js';
 import { genBackstory, renderBackstory } from './backstory.js';
 import { offerUndo, showNote } from './undotoast.js';
@@ -123,9 +124,38 @@ export function makeCharOps({ getBag, save, slug, uniqueId, uniqueName }) {
     addItem(id, item) {
       const c = find(id); if (!c) return { ok: false, errors: ['No such character'] };
       const it = { id: 'i' + Date.now().toString(36) + (seq++).toString(36), name: String(item.name || '').trim(), type: item.type || 'generic', uses: item.uses === undefined ? null : item.uses, equipped: !!item.equipped, ...(item.recharge === 'short' || item.recharge === 'long' ? { recharge: item.recharge, ...(Number.isInteger(item.usesMax) ? { usesMax: item.usesMax } : {}) } : {}), ...(item.notes ? { notes: item.notes } : {}) };
+      if (Number.isInteger(item.cost) && item.cost >= 0) it.cost = item.cost;   // list price in copper (economy)
       if (!it.name) return { ok: false, errors: ['An item needs a name'] };
       const r = this.edit(id, { items: [...(c.items || []), it] }); if (!r.ok) return r;
       getBag().itemLibrary = libraryAdd(getBag().itemLibrary, it); this.event(id, 'item', `Added ${it.name}`, { kind: 'add', item: it.id }); return { ok: true, item: it };
+    },
+    /** Money (v5.0 economy). Each op is one `coin` log line; the UI offers Undo with snapshot/restore. */
+    coin(id, coin, n) {   // a manual change of one coin kind (loot, a tip, a fine): no change is made
+      const c = find(id); if (!c) return { ok: false, errors: ['No such character'] };
+      const r = addCoins(c.purse, coin, n); if (!r.ok) return { ok: false, errors: [r.error] };
+      const e = this.edit(id, { purse: r.purse }); if (!e.ok) return e; this.event(id, 'coin', `${n >= 0 ? 'Gained' : 'Spent'} ${Math.abs(n)} ${coin}`, { kind: 'coin', coin, n }); return { ok: true, purse: r.purse };
+    },
+    swap(id, from, to, n) {   // exchange coins at the SRD rates
+      const c = find(id); if (!c) return { ok: false, errors: ['No such character'] };
+      const r = exchange(c.purse, from, to, n); if (!r.ok) return { ok: false, errors: [r.error] };
+      const e = this.edit(id, { purse: r.purse }); if (!e.ok) return e; this.event(id, 'coin', `Exchanged ${n} ${from} for ${r.got} ${to}`, { kind: 'swap', from, to, n }); return { ok: true, purse: r.purse, got: r.got };
+    },
+    /** Buy an item: pays `cp` copper (change comes back), adds the item with its list price. free:true adds it without paying (found, gifted). */
+    buy(id, item, cp, opts = {}) {
+      const c = find(id); if (!c) return { ok: false, errors: ['No such character'] };
+      let purse = c.purse, paid = null;
+      if (!opts.free) { const r = spend(c.purse, cp); if (!r.ok) return { ok: false, errors: [r.error] }; purse = r.purse; paid = r; }
+      const a = this.addItem(id, { ...item, cost: cp }); if (!a.ok) return a;
+      const e = this.edit(id, { purse }); if (!e.ok) return e;
+      this.event(id, 'coin', opts.free ? `Took ${item.name} (free)` : `Bought ${item.name} for ${formatCopper(cp)}`, { kind: 'buy', item: a.item.id, cp }); return { ok: true, item: a.item, purse, paid };
+    },
+    /** Sell an item for half its list price (or `cp` if given); the item leaves the sheet and the coins arrive as gp, sp, cp. */
+    sell(id, itemId, cp) {
+      const c = find(id); if (!c) return { ok: false, errors: ['No such character'] };
+      const it = (c.items || []).find(i => i.id === itemId); if (!it) return { ok: false, errors: ['No such item'] };
+      const price = Number.isInteger(cp) ? cp : sellPrice(it.cost || 0), r = earn(c.purse, price); if (!r.ok) return { ok: false, errors: [r.error] };
+      const e = this.edit(id, { items: c.items.filter(i => i.id !== itemId), purse: r.purse }); if (!e.ok) return e;
+      this.event(id, 'coin', `Sold ${it.name} for ${formatCopper(price)}`, { kind: 'sell', cp: price }); return { ok: true, price, purse: r.purse };
     },
     editItem(id, itemId, patch) {
       const c = find(id); if (!c) return { ok: false, errors: ['No such character'] }; const cur = (c.items || []).find(i => i.id === itemId); if (!cur) return { ok: false, errors: ['No such item'] };
@@ -401,12 +431,34 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     }
   }
 
+  /* v5.0 economy: coins, exchange and a store over the pack's priced weapons, armor and gear. Every change is one coin log line with Undo. */
+  function pursePanel(c) {
+    const box = el('div', 'ch-purse'); box.id = 'chpurse'; const q = c.purse || {}, total = COINS.reduce((t, k) => t + (q[k] || 0) * COIN_CP[k], 0);
+    const undoable = (text, fn) => { const snap = ops.snapshot(c.id), r = fn(); if (!r.ok) { err.textContent = r.errors.join('; '); return r; } err.textContent = ''; render(); offerUndo(text, () => { ops.restore(snap); render(); }); return r; };
+    const err = el('div', 'ch-errs'); err.id = 'chpurseerr';
+    const row = el('div', 'ch-coins');
+    for (const k of COINS) { const cell = el('label', 'ch-coin'); const inp = el('input'); inp.type = 'number'; inp.min = '0'; inp.step = '1'; inp.value = String(q[k] || 0); inp.id = 'chcoin-' + k; inp.setAttribute('aria-label', k + ' coins');
+      inp.onchange = () => { const n = Math.floor(Number(inp.value)); if (!Number.isFinite(n) || n < 0) { inp.value = String(q[k] || 0); return; } const d = n - (q[k] || 0); if (d) undoable(`${d > 0 ? '+' : ''}${d} ${k}`, () => ops.coin(c.id, k, d)); };
+      cell.append(inp, el('span', '', k)); row.append(cell); }
+    const sum = el('div', 'ch-hint', `Purse: ${formatPurse(q)} (about ${formatCopper(total)})`); sum.id = 'chpursesum';
+    const ex = el('div', 'ch-exch'); const mk = (id, v) => { const s = el('select'); s.id = id; for (const k of COINS) { const o = el('option', '', k); o.value = k; s.append(o); } s.value = v; return s; };
+    const from = mk('chexfrom', 'gp'), to = mk('chexto', 'sp'), n = el('input'); n.type = 'number'; n.min = '1'; n.value = '1'; n.id = 'chexn'; n.setAttribute('aria-label', 'How many coins to exchange');
+    ex.append(el('span', '', 'Exchange'), n, from, el('span', '', 'into'), to, btn('Swap', '', () => undoable(`Exchanged ${n.value} ${from.value}`, () => ops.swap(c.id, from.value, to.value, Math.floor(Number(n.value))))));
+    const shop = el('details', 'ch-shop'); shop.id = 'chshop'; shop.append(el('summary', '', 'Store: buy from the standard price list'));
+    const sq = el('input'); sq.type = 'search'; sq.id = 'chshopq'; sq.placeholder = 'Search weapons, armor, gear (rope, longsword, shield)'; const res = el('div', 'ch-shopres'); res.id = 'chshopres';
+    const draw = () => { res.replaceChildren(); if (!packRef || !packRef.shop) return; const list = packRef.shop(sq.value, 8); if (!list.length) { res.append(el('div', 'ch-hint', sq.value.trim() ? 'Nothing priced matches.' : 'Type to search.')); return; }
+      for (const it of list) { const r = el('div', 'ch-shopitem'); r.dataset.name = it.name; const buy = btn('Buy', 'pri', () => undoable(`Bought ${it.name}`, () => ops.buy(c.id, { name: it.name, type: it.type, notes: it.weight ? `Weight ${it.weight}` : '' }, it.cp))); buy.disabled = it.cp > total; buy.title = buy.disabled ? 'Not enough coin' : `Pay ${it.cost}`;
+        r.append(el('span', 'ch-grow', `${it.name} · ${it.cost}`), buy, btn('Take free', '', () => undoable(`Took ${it.name}`, () => ops.buy(c.id, { name: it.name, type: it.type, notes: it.weight ? `Weight ${it.weight}` : '' }, it.cp, { free: true })))); res.append(r); } };
+    sq.value = view.shopQ || ''; shop.open = !!view.shopOpen; shop.ontoggle = () => { view.shopOpen = shop.open; };   // a buy or Undo redraws the tab: the store keeps its search and stays open
+    sq.oninput = () => { view.shopQ = sq.value; draw(); }; draw(); shop.append(sq, res); box.append(sum, row, ex, shop, err); return box;
+  }
   /* ---- stage 6: the Items subtab ---- */
   function itemsPanel(c, wrap) {
     const items = c.items || [], bagLib = () => getBag().itemLibrary || [];
     const note = el('div', 'ch-hint'); note.id = 'chitemnote';
     const lastUse = [...(c.log || [])].reverse().find(e => e.type === 'item' && e.data && e.data.kind === 'use');
     const undoRow = () => { if (lastUse && !lastUse.undone) { const u = el('div', 'ch-undo'); u.id = 'chundo'; u.append(el('span', '', lastUse.text), btn('Undo', '', () => { ops.undoUse(c.id, lastUse.id); render(); })); wrap.append(u); } };
+    wrap.append(pursePanel(c));
     wrap.append(btn('+ Add item', 'pri', () => { if (docked()) undock(); view.editItem = 'new'; render(); })); wrap.lastChild.id = 'chitemadd';
     if (view.editItem) { wrap.append(itemForm(c, view.editItem === 'new' ? null : items.find(i => i.id === view.editItem))); }
     undoRow();
@@ -424,6 +476,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
         row.append(use, cancel); }
       const mv = el('span', 'ch-mv'); const up = btn('▲', '', () => { ops.moveItem(c.id, it.id, -1); render(); }), dn = btn('▼', '', () => { ops.moveItem(c.id, it.id, 1); render(); }); up.disabled = idx === 0; dn.disabled = idx === items.length - 1; up.setAttribute('aria-label', 'Move up'); dn.setAttribute('aria-label', 'Move down'); mv.append(up, dn);
       const ed = btn('Edit', '', () => { if (docked()) undock(); view.editItem = it.id; render(); }); ed.className = 'btn ied';
+      if (it.cost) { const sl = btn(`Sell ${formatCopper(sellPrice(it.cost))}`, '', () => { const snap = ops.snapshot(c.id), r = ops.sell(c.id, it.id); if (r.ok) { render(); offerUndo(`Sold ${it.name} for ${formatCopper(r.price)}.`, () => { ops.restore(snap); render(); }); } }); sl.className = 'btn isell'; sl.title = 'Sell at half the list price'; row.append(mv, ed, sl); wrap.append(row); return; }
       row.append(mv, ed); wrap.append(row);
     });
     wrap.append(note);

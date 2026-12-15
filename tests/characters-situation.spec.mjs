@@ -66,12 +66,27 @@ test('round 10: Max HP starts at the 5e value for the starting level; ability ch
   await expect(page.locator('.ch-row[data-key="ability:str"]')).toBeVisible();
 });
 
-test('round 11: a lightning attack roll carries the advisory condition note; level up brings XP to the threshold', async ({ app, page }) => {
+test('round 11: a lightning attack roll carries the applied condition note; level up brings XP to the threshold', async ({ app, page }) => {
   await app.open();
   const id = await page.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); const i = o.create('Mira'); o.edit(i, { class: 'Cleric', hitDie: 8, hp: { max: 10, cur: 10 }, conditions: ['Poisoned'] }); o.addItem(i, { name: 'Mace', type: 'melee', equipped: true }); return i; });
   await page.click('#bagbtn'); await page.click('#sheettabs button[data-tab="characters"]'); await page.locator(`#charlist [data-id="${id}"]`).click();
   await page.locator('.ch-row[data-key^="atk:"] .ch-zap').click();
-  await expect.poll(() => page.evaluate(() => JSON.stringify(window.__pd.bag.log.at(-1)))).toMatch(/Poisoned: disadvantage on attack rolls/);
+  await expect.poll(() => page.evaluate(() => JSON.stringify(window.__pd.bag.log.at(-1)))).toMatch(/Disadvantage: Poisoned/);
   const r = await page.evaluate(i => { const o = window.__pd.charOps; const x = o.levelUp(i, null, null); const c = o.find(i); return { ok: x.ok, level: c.level, xp: c.xp }; }, id);
   expect(r).toEqual({ ok: true, level: 2, xp: 300 });
+});
+
+nodeTest('@quick conditions change the d20: disadvantage and advantage by roll kind, cancelling with the toggles', () => {
+  const r = (conditions, tags, o = {}, ability) => resolveRoll({ terms: d20, mod: 0, ability }, mk({ conditions, ...o }), tags);
+  const mode = res => res.terms[0].keep ? res.terms[0].keep.mode : 'n';
+  nodeExpect(mode(r(['Poisoned'], ['attack']))).toBe('l'); nodeExpect(mode(r(['Poisoned'], ['check', 'skill']))).toBe('l'); nodeExpect(mode(r(['Poisoned'], ['save']))).toBe('n');
+  nodeExpect(mode(r(['Prone'], ['attack']))).toBe('l'); nodeExpect(mode(r(['Prone'], ['check']))).toBe('n');
+  nodeExpect(mode(r(['Exhausted'], ['check']))).toBe('l'); nodeExpect(mode(r(['Exhausted'], ['attack']))).toBe('n');
+  nodeExpect(mode(r(['Restrained'], ['save'], {}, 'dex'))).toBe('l'); nodeExpect(mode(r(['Restrained'], ['save'], {}, 'wis'))).toBe('n');
+  nodeExpect(mode(r(['Restrained'], ['save', 'death']))).toBe('n');                     // a death save is no Dexterity save
+  nodeExpect(mode(r(['Invisible'], ['attack']))).toBe('h');
+  const c = r(['Poisoned'], ['attack']); nodeExpect(c.notes[0].text).toBe('Disadvantage: Poisoned');
+  const cancel = r(['Poisoned'], ['attack'], { active: { adv: true } }); nodeExpect(mode(cancel)).toBe('n'); nodeExpect(cancel.notes[0].trait).toBe('advdis');
+  nodeExpect(mode(r(['Poisoned', 'Prone'], ['attack']))).toBe('l'); nodeExpect(r(['Poisoned', 'Prone'], ['attack']).terms[0].count).toBe(2);   // two sources never stack
+  nodeExpect(mode(r(['Invisible', 'Poisoned'], ['attack']))).toBe('n');
 });

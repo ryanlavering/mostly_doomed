@@ -604,3 +604,13 @@ body:has(#undotoast:not([hidden])) #charlist{padding-bottom:76px}#undotoast #und
 .ch-death{margin:8px 0;padding:6px 8px;border:1px solid var(--line,#444);border-radius:8px}.ch-dpips{display:flex;align-items:center;gap:4px;margin:2px 0}.ch-dl{width:84px;font-size:14px;color:var(--dim)}
 .ch-dpip{background:none;border:0;color:inherit;font-size:24px;line-height:1;min-width:36px;min-height:36px;cursor:pointer}.ch-dpips[data-k=f] .ch-dpip.on{color:#ff8a8a}.ch-dpips[data-k=s] .ch-dpip.on{color:#7fd88f}
 #densebtn[hidden]{display:none!important}
+/* v5.0 economy: purse, exchange and store (Items tab) */
+.ch-purse{display:flex;flex-direction:column;gap:6px;margin:6px 0 10px;padding:8px;border:1px solid var(--line,#ffffff22);border-radius:10px}
+.ch-coins{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.ch-coin{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;opacity:.95}
+.ch-coin input{width:100%;min-width:0;text-align:center;padding:6px 2px;font-size:15px}
+.ch-exch{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px}
+.ch-exch input{width:56px}
+.ch-shop summary{cursor:pointer;font-size:13px;padding:4px 0}
+.ch-shop input[type=search]{width:100%;box-sizing:border-box;margin:4px 0}
+.ch-shopitem{display:flex;gap:6px;align-items:center;padding:4px 0;border-top:1px solid #ffffff14;font-size:13px}

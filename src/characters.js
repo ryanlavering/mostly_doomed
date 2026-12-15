@@ -1,6 +1,7 @@
 // Characters in the bag (spike, docs/design/characters-spike.md): the 5e sheet table, derived numbers, validation and generated sheet rolls.
 // Pure: no DOM, no app state, no imports, so it runs in node and in the page. A character is stored as typed; every derived number is computed here and never saved.
 
+import { cleanPurse, purseEmpty } from './economy.js';
 export const ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 export const ABILITY_NAMES = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };
 export const ALIGNMENTS = ['lg', 'ng', 'cg', 'ln', 'n', 'cn', 'le', 'ne', 'ce'];   // grid order: law to chaos across, good to evil down
@@ -271,6 +272,7 @@ function checkItem(it) {
   if (typeof it.notes === 'string' && it.notes) out.notes = it.notes.slice(0, LIMITS.itemNotes);
   if (it.recharge === 'short' || it.recharge === 'long') out.recharge = it.recharge;   // comes back on a short or long rest, up to usesMax
   if (isInt(it.usesMax, 0, 999)) out.usesMax = it.usesMax;
+  if (isInt(it.cost, 0, 1e9)) out.cost = it.cost;   // list price in copper (v5.0 economy): a sale pays half of it
   if (it.effect && typeof it.effect === 'object' && typeof it.effect.note === 'string') out.effect = { note: it.effect.note.slice(0, 200), turns: isInt(it.effect.turns, 1, 999) ? it.effect.turns : null };
   return out;
 }
@@ -302,6 +304,7 @@ export function normalizeCharacter(raw) {
   if ('death' in c) { const d = c.death; if (!d || typeof d !== 'object' || Array.isArray(d)) drop('death', 'is not an object'); else { const s0 = clamp3(d.s), f0 = clamp3(d.f); if (!s0 && !f0 && !d.stable) delete c.death; else c.death = { s: s0, f: f0, stable: !!d.stable && f0 < 3 }; } }
   if ('speed' in c && !isInt(c.speed, 0, 120)) drop('speed', 'must be 0 to 120 feet');
   if ('moves' in c && (typeof c.moves !== 'string' || c.moves.length > 120)) drop('moves', 'must be text of at most 120 characters');
+  if ('purse' in c) { const p = c.purse; if (!p || typeof p !== 'object' || Array.isArray(p)) drop('purse', 'is not an object'); else { const q = cleanPurse(p); if (purseEmpty(q)) delete c.purse; else c.purse = q; } }   // coins (v5.0 economy); absent = no coins
   if ('hdUsed' in c && !isInt(c.hdUsed, 0, 20)) drop('hdUsed', 'must be 0 to 20');
   if ('castAbility' in c && c.castAbility !== '' && c.castAbility !== undefined && !ABILITIES.includes(c.castAbility)) drop('castAbility', 'must be one of the six abilities');   // PD-142.14.15: which ability spell attacks and save DCs use; empty = from the class
   if ('active' in c) { if (c.active && typeof c.active === 'object' && !Array.isArray(c.active)) { const o = {}; for (const [k, v] of Object.entries(c.active)) if (v === true && typeof k === 'string' && k.length <= 40) o[k] = true; c.active = o; } else drop('active', 'must be a set of switches'); }   // PD-142.14.52: adv, dis and the situational traits that are switched on

@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pretty Dice 5.0: judgement calls</title>
+<meta name="claude:search" content="A running review list of design decisions made while building a dice-rolling app's 5.0 release. Each card shows a decision, the alternative, and buttons to approve or send back a change; a Copy button gathers all answers as text. Dark card list with filters, also known as a decision log or review checklist.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:dark;--bg:#14161c;--card:#1d2029;--line:#2c3140;--fg:#e8e6df;--mute:#9aa0ae;--gold:#e0b050;--ok:#5fb878;--chg:#e07a5f}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 system-ui,sans-serif;padding:14px;max-width:760px;margin-inline:auto}
+h1{font-size:20px;margin:4px 0}p.sub{color:var(--mute);margin:0 0 12px}
+.bar{display:flex;gap:6px;flex-wrap:wrap;position:sticky;top:0;background:var(--bg);padding:8px 0;z-index:2;border-bottom:1px solid var(--line)}
+button{font:inherit;color:var(--fg);background:#262a36;border:1px solid var(--line);border-radius:8px;padding:6px 10px;cursor:pointer}
+button.on{border-color:var(--gold);color:var(--gold)}button.ok.on{border-color:var(--ok);color:var(--ok)}button.chg.on{border-color:var(--chg);color:var(--chg)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0}
+.card h2{font-size:16px;margin:0 0 4px}.id{color:var(--gold);font-weight:700;margin-right:6px}
+.tag{font-size:11px;border-radius:99px;padding:1px 8px;border:1px solid var(--line);color:var(--mute);margin-left:6px;white-space:nowrap}
+.tag.call{color:var(--gold);border-color:var(--gold)}
+.row{margin:4px 0}.row b{color:var(--mute);font-weight:600}
+.act{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+textarea{width:100%;min-height:54px;margin-top:6px;background:#12141a;color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:6px;font:inherit}
+.sec{color:var(--mute);margin:16px 0 0;font-size:13px;text-transform:uppercase;letter-spacing:.06em}
+#out{white-space:pre-wrap;background:#12141a;border:1px solid var(--line);border-radius:8px;padding:8px;margin-top:8px;display:none}
+.added{color:var(--mute);font-size:12px}
+</style>
+</head>
+<body>
+<h1>Pretty Dice 5.0: judgement calls</h1>
+<p class="sub">A running list. Cards marked <i>Your call</i> are real 50/50s; I am working forward on my recommendation meanwhile. Approve, or tap Change and say what you want, then Copy answers and paste them back to me any time. Newest items are at the top of each section.</p>
+<div class="bar"><button data-f="all" class="on">All</button><button data-f="open">Not answered</button><button data-f="call">Your call</button><button data-f="chg">Changes</button><button id="copy">Copy answers</button></div>
+<div id="out"></div>
+<div id="list"></div>
+<script>
+const ITEMS=[
+/* section, id, title, call(bool), chose, alt, why, added */
+["Sheet rules (design pass, Opus)","JC-1","SRD 5.1 (2014 rules) or SRD 5.2 (2024) for v5.0",true,"SRD 5.1 for v5.0; the schema can hold a 5.2 pack later as a second ruleset. Never mix them on one sheet.","SRD 5.2: what new players learn (weapon mastery, backgrounds give ability scores).","Everything built so far (spells, monsters, conditions, slot tables) is 5.1.","2026-12-15"],
+["Sheet rules (design pass, Opus)","JC-2","Frightened: automatic disadvantage, with a one-roll 'source not in sight' switch",true,"Keep it automatic, plus a one-shot 'not in sight this roll' on the roll that removes only that source. (Today it applies automatically and the Advantage toggle cancels it, which also cancels real disadvantage.)","Advisory only, or the toggle as is.","Matches the rubric (we handle what affects a roll) without a wrong roll when the source is out of sight.","2026-12-15"],
+["Sheet rules (design pass, Opus)","JC-3","Track exhaustion levels 0 to 6",true,"Track a level on the Exhausted chip: L1 checks, L2 speed halved, L3 attacks and saves, L4 HP max halved, L5 speed 0, a long rest lowers it by one. Until built, plain 'Exhausted' = level 1 (disadvantage on checks).","Keep 'Exhausted' as a plain on/off.","Levels 2 to 4 change rolls and speed, so they count under the rubric.","2026-12-15"],
+["Sheet rules (design pass, Opus)","JC-4","Alert (+5 initiative) is not in SRD 5.1",true,"Keep it as a labelled 'house feature' any character can add; not shipped as an SRD feat.","Drop it so the built-in set is strictly SRD.","It exists in saved characters already; removing it would break them.","2026-12-15"],
+["Sheet rules (design pass, Opus)","JC-5","Multiclassing",true,"Out of 5.0, in 5.1. Data shape is ready for it; the UI stays single-class.","Include it in 5.0 (builder and slot-combining work).","Cost is mostly builder UX and slot rules; no roll is wrong without it.","2026-12-15"],
+["Sheet rules (design pass, Opus)","JC-6","Reckless Attack lasts the turn",true,"Scope 'turn', cleared by the tracker's Next or an 'End turn' tap, so Extra Attack gets the advantage on every swing.","Clear after one attack (simple, but breaks Extra Attack).","Matches the rule.","2026-12-15"],
+["Sheet rules (design pass, Opus)","JC-7","Opus design decisions I treated as clear winners",false,"Effects are data in a closed vocabulary (no per-feature code); static effects live in the sheet number and switched ones in the roll so they always agree; Bardic Inspiration added after the d20 is seen; a natural 20 arms a crit on the matching damage row; resistance is a one-tap Halve; typed AC and speed still win ('set by hand'); over-preparing spells warns, never blocks; effects data is a separate hand-reviewed file. Full text: docs/design/v5-roll-features.md section 7 on branch v5.0-dev.","See the doc for alternatives.","Each had one clearly better option.","2026-12-15"],
+["Built and pushed","JC-8","Conditions change the d20 automatically",false,"Poisoned (attacks, checks), Prone (attacks), Blinded (attacks), Restrained (attacks, Dex saves), Frightened (attacks, checks), Exhausted (checks) give disadvantage; Invisible gives advantage on attacks. Sources are named in the roll note; advantage and disadvantage cancel; auto-fail and lost-action conditions stay advice.","Advisory text only (what it was).","Your rubric: if it affects a roll, handle it.","2026-12-15"],
+["Built and pushed","JC-9","Store and purse rules",false,"Prices are copper integers. Paying spends the lowest coins first, then the smallest coin that covers the gap; change comes back as gp, sp, cp. Selling pays half the list price, rounded down. 'Take free' adds an item without paying. Electrum is supported in the purse.","Always-exact change; selling at full price; no electrum.","Follows the SRD (sell at half; 5 sp per ep); simple to explain at the table.","2026-12-15"],
+["Built and pushed","JC-10","No coin weight, no carrying capacity yet",true,"Not tracked. Items carry a weight note from the pack only.","Track 50 coins = 1 lb and a carrying capacity total.","It rarely changes a roll (only variant encumbrance does), so it is below the rubric line for now.","2026-12-15"],
+["UX audit","JC-11","Phone Panel shows Actions first",false,"On a phone the Panel now lists the header, Situation and death saves, then Actions, then ability scores, jump chips and folds, with rest buttons last.","Keep the old order (scores first).","The first Attack row used to sit below the fold.","2026-12-15"],
+["UX audit","JC-12","Empty Strip chips ('None')",true,"Open question: hide Abilities and Items chips when empty. I have not changed it.","Keep them (stable layout, discoverable).","Saves Strip space but moves chips around between characters.","2026-12-15"],
+["UX audit","JC-13","A failed spell attack keeps its d20 in the log",false,"Yes, kept (assumed).","Hide the die on a miss.","Players expect the roll shown.","2026-12-14"],
+["Process","JC-14","Repo settings and branches",false,"v5.0-dev is not merged to main. I added a 'v5.0-dev' deployment-branch policy to the github-pages environment so the preview publishes; v5.1 and later work moved to a second session with a handoff checkpoint.","Merge as 4.4 first (my earlier suggestion, since superseded).","You asked for a preview alongside main and no merge for now.","2026-12-15"]
+];
+const KEY='pd5-jc-v1';let st={};try{st=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){}
+let filter='all';const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
+const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+function draw(){const L=document.getElementById('list');L.innerHTML='';let sec='';
+ for(const [s,id,title,call,chose,alt,why,added] of ITEMS){const a=st[id]||{};
+  if(filter==='open'&&a.v)continue;if(filter==='call'&&!call)continue;if(filter==='chg'&&a.v!=='chg')continue;
+  if(s!==sec){sec=s;const h=document.createElement('div');h.className='sec';h.textContent=s;L.append(h)}
+  const c=document.createElement('div');c.className='card';c.innerHTML=`<h2><span class="id">${id}</span>${esc(title)}${call?'<span class="tag call">Your call</span>':'<span class="tag">I decided</span>'}</h2>
+  <div class="row"><b>I chose:</b> ${esc(chose)}</div><div class="row"><b>Alternative:</b> ${esc(alt)}</div><div class="row"><b>Why:</b> ${esc(why)}</div><div class="added">added ${added}</div>
+  <div class="act"><button class="ok ${a.v==='ok'?'on':''}">Approve</button><button class="chg ${a.v==='chg'?'on':''}">Change…</button></div>`;
+  const [bo,bc]=c.querySelectorAll('button');bo.onclick=()=>{st[id]={v:a.v==='ok'?'':'ok',t:''};save();draw()};
+  bc.onclick=()=>{st[id]={v:'chg',t:a.t||''};save();draw()};
+  if(a.v==='chg'){const t=document.createElement('textarea');t.placeholder='What should it be?';t.value=a.t||'';t.oninput=()=>{st[id].t=t.value;save()};c.append(t)}
+  L.append(c)}}
+document.querySelectorAll('.bar [data-f]').forEach(b=>b.onclick=()=>{filter=b.dataset.f;document.querySelectorAll('.bar [data-f]').forEach(x=>x.classList.toggle('on',x===b));draw()});
+document.getElementById('copy').onclick=async()=>{const lines=ITEMS.filter(i=>st[i[1]]&&st[i[1]].v).map(i=>{const a=st[i[1]];return a.v==='ok'?`${i[1]} approved`:`${i[1]} change: ${a.t||'(no text)'}`});
+ const txt=lines.length?lines.join('\n'):'No answers yet.';const o=document.getElementById('out');o.style.display='block';o.textContent=txt;try{await navigator.clipboard.writeText(txt)}catch(e){}};
+draw();
+</script>
+</body>
+</html>

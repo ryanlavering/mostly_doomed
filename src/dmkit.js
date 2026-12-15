@@ -119,6 +119,21 @@ export function conditionAdvice(conds, tags = []) {
   return out;
 }
 
+/** Conditions that change the d20 itself (SRD 5.1), applied automatically since v5.0: { adv: [names], dis: [names] } for a roll with these tags.
+ *  tags: 'attack' | 'check' | 'save' ('death' = a death save, which is no ability save). ability: the roll's ability key ('dex'...) or null.
+ *  Frightened is applied as if the source of fear is in sight; the player cancels it with the Advantage toggle (they cancel each other). */
+export function conditionDice(conds, tags = [], ability = null) {
+  const has = new Set(cleanConds(conds || [])), atk = tags.includes('attack'), chk = tags.includes('check'), sv = tags.includes('save') && !tags.includes('death'), adv = [], dis = [];
+  const d = (c, on) => { if (on && has.has(c)) dis.push(c); };
+  d('Blinded', atk); d('Poisoned', atk || chk); d('Prone', atk); d('Restrained', atk || (sv && ability === 'dex')); d('Frightened', atk || chk); d('Exhausted', chk);
+  if (atk && has.has('Invisible')) adv.push('Invisible');
+  return { adv, dis };
+}
+/** The condition lines that stay advice after conditionDice has taken the d20 effects (auto-fails and lost actions). */
+export function conditionNotes(conds, tags = []) {
+  return conditionAdvice(conds, tags).filter(t => /automatically fails|cannot take actions/.test(t));
+}
+
 /** One-line rule reminders for each condition (paraphrasing SRD 5.1, CC-BY-4.0), shown as the chip tooltip in the tracker (PD-142.14.19). */
 export const CONDITION_TEXT = {
   Blinded: "Can't see; fails sight checks. Attacks against it have advantage, its attacks have disadvantage.",
