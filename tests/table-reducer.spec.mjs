@@ -107,7 +107,7 @@ test('@quick projection: hidden rows absent, monster HP only as a band, pcs exac
 test('@quick bands use the fixed thresholds; cards and rolls are allow-listed', () => {
   expect([bandOf({ cur: 11, max: 20 }), bandOf({ cur: 10, max: 20 }), bandOf({ cur: 5, max: 20 }), bandOf({ cur: 0, max: 20 }), bandOf({ cur: 9, max: 9 }, true)]).toEqual(['healthy', 'bloodied', 'critical', 'defeated', 'defeated']);
   const c = publicCard({ id: 'c1', name: 'Thorn', class: 'Fighter', level: 3, items: [1, 2], notes: 'x', backstory: 'y' }, { ac: 17, hp: { cur: 5, max: 30 }, pp: 12, inventory: ['z'] });
-  expect(Object.keys(c).sort()).toEqual(['ac', 'cid', 'conds', 'cls', 'hp', 'level', 'name', 'pp', 'species'].sort());
+  expect(Object.keys(c).sort()).toEqual(['ac', 'cid', 'conds', 'cls', 'hp', 'level', 'name', 'pp', 'species', 'speed'].sort());
   expect(publicRoll({ secret: true, faces: [1], total: 1 })).toBeNull();
   expect(publicRoll({ label: 'x', faces: [4], total: 4, hidden: 'no' })).toEqual({ label: 'x', notation: '', faces: [4], total: 4, detail: '', notes: [] });
 });
