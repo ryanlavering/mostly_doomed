@@ -1,6 +1,7 @@
 // Character traits and the one place a roll meets its character (docs/design/characters-spike.md, "The one seam").
 // Pure: works on the parsed roll model {terms, mod, stats, group}, never on text, so the grammar pass can change the spelling without touching this.
 import { statValue, signed, profOf } from './characters.js';
+import { conditionDice } from './dmkit.js';
 
 /* A trait is a named bundle that edits the roll for rolls whose tags overlap its own. transform(terms) returns the new terms, or null when it has nothing to do. */
 /* Traits as rewrite rules (owner 2026-12-11): most always-on traits are "a plain d20 becomes a d20 with a suffix", written the way a player would type it:
@@ -53,9 +54,12 @@ export function resolveRoll(roll, character, tags = [], table = TRAITS) {
     if (tr.transform) { const next = tr.transform(terms); if (next) { terms = next; used = true; } }
     if (used) notes.push({ trait: id, name: tr.name, text: tr.note });
   }
-  if ((act.adv || act.dis) && ['attack', 'check', 'save', 'initiative'].some(t => tags.includes(t))) {   // universal toggles (PD-142.14.52): they cancel each other, and clear after one roll (main.js)
-    if (act.adv && act.dis) notes.push({ trait: 'advdis', name: 'Advantage and disadvantage', text: 'Advantage and disadvantage cancel: a straight roll' });
-    else { const next = applyRule(act.adv ? 'd20 -> d20adv' : 'd20 -> d20dis', terms); if (next) { terms = next; notes.push({ trait: act.adv ? 'adv' : 'dis', name: act.adv ? 'Advantage' : 'Disadvantage', text: act.adv ? 'Advantage (switched on)' : 'Disadvantage (switched on)' }); } }
+  if (['attack', 'check', 'save', 'initiative'].some(t => tags.includes(t))) {   // universal toggles (PD-142.14.52) and, since v5.0, conditions: all sources are collected, then advantage and disadvantage cancel each other. Toggles clear after one roll (main.js)
+    const cd = conditionDice(character && character.conditions, tags, roll.ability), adv = [...(act.adv ? ['switched on'] : []), ...cd.adv], dis = [...(act.dis ? ['switched on'] : []), ...cd.dis];
+    const why = l => l.map(x => x === 'switched on' ? 'switched on' : x).join(', ');
+    if (adv.length && dis.length) notes.push({ trait: 'advdis', name: 'Advantage and disadvantage', text: `Advantage (${why(adv)}) and disadvantage (${why(dis)}) cancel: a straight roll` });
+    else if (adv.length || dis.length) { const isAdv = adv.length > 0, src = isAdv ? adv : dis, next = applyRule(isAdv ? 'd20 -> d20adv' : 'd20 -> d20dis', terms);
+      if (next) { terms = next; const toggleOnly = src.length === 1 && src[0] === 'switched on'; notes.push({ trait: isAdv ? 'adv' : 'dis', name: isAdv ? 'Advantage' : 'Disadvantage', text: toggleOnly ? (isAdv ? 'Advantage (switched on)' : 'Disadvantage (switched on)') : `${isAdv ? 'Advantage' : 'Disadvantage'}: ${why(src)}` }); } }
   }
   const modText = applied.map(a => `${signed(a.sign * a.value)} ${a.name}`).join(' ');
   return { terms, mod, ...(roll.group > 1 ? { group: roll.group } : {}), applied, notes, modText };
