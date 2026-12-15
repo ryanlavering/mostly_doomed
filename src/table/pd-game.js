@@ -1,7 +1,8 @@
 /* v5.1 game module for game_table (seam: {id, init, reduce(g, op, ctx), onLeave}). Design: docs/design/v5.1-table.md.
    Everything here is public to every member: private data never becomes an op (see project.js). */
 import { decode } from '../map/grid.js';
-import { pathCost, fits } from '../map/path.js';
+import { cleanCard } from './project.js';
+import { pathCost, fits, overlaps } from '../map/path.js';
 import { provokes } from '../map/oa.js';
 export const FEED_MAX = 200, IMG_MAX = 12000;
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
@@ -39,7 +40,7 @@ export const game = {
         if (cid && g.released[cid] && g.released[cid] !== a) return g;   // released by the DM to a named claimant only
         const released = cid && g.released[cid] === a ? Object.fromEntries(Object.entries(g.released).filter(([k]) => k !== cid)) : g.released;
         const cur = g.cards[a];   // last write wins by fold order (no client version: a cleared storage must not freeze the card)
-        return {...g, released, claims: cid ? g.claims.filter(c => !(c.a === a && c.cid === cid)) : g.claims, cards: {...g.cards, [a]: {card: d.card, away: false, token: cur && cur.token}}};
+        return {...g, released, claims: cid ? g.claims.filter(c => !(c.a === a && c.cid === cid)) : g.claims, cards: {...g.cards, [a]: {card: cleanCard(d.card), away: false, token: cur && cur.token}}};
       }
       case 'g/roll': {
         const r = d.roll;
@@ -80,7 +81,8 @@ export const game = {
       case 'g/map': {   // the DM's projected map (full replace); the DM keeps the real map locally (JC-133)
         const m = a === dm && decode(d.enc);
         const b = d.bg && typeof d.bg.hash === 'string' && /^[0-9a-f]{32}$/.test(d.bg.hash) ? {hash: d.bg.hash, w: Math.min(4000, Math.max(1, d.bg.w | 0)), h: Math.min(4000, Math.max(1, d.bg.h | 0))} : null;   // the image itself is never an op (whispered, 5.2e)
-        return m ? {...g, map: {...m, label: String(d.label || '').slice(0, 40), ...(b ? {bg: b} : {})}} : g;
+        const pos = m ? Object.fromEntries(Object.entries(g.pos).filter(([, p]) => fits(m, p.x, p.y, p.sz))) : g.pos;   // a new map drops tokens that no longer stand on open floor
+        return m ? {...g, pos, map: {...m, label: String(d.label || '').slice(0, 40), ...(b ? {bg: b} : {})}} : g;
       }
       case 'g/mode': {
         if (a !== dm) return g;
@@ -89,7 +91,7 @@ export const game = {
       }
       case 'g/place': {
         const sz = Number.isInteger(d.sz) && d.sz >= 1 && d.sz <= 4 ? d.sz : 1;
-        if (a !== dm || !g.map || !keyOk(d.key) || !Number.isInteger(d.x) || !Number.isInteger(d.y) || !fits(g.map, d.x, d.y, sz)) return g;
+        if (a !== dm || !g.map || !keyOk(d.key) || !Number.isInteger(d.x) || !Number.isInteger(d.y) || !fits(g.map, d.x, d.y, sz) || othersOf(g, d.key).some(o => overlaps(d.x, d.y, sz, o))) return g;   // the DM clears a cell before putting a token on it
         const reach = Number.isInteger(d.reach) && d.reach >= 5 && d.reach <= 30 ? d.reach : 5;
         return {...g, pos: {...g.pos, [d.key]: {x: d.x, y: d.y, sz, reach}}};
       }
@@ -104,7 +106,7 @@ export const game = {
         if (!forced && !(d.from && d.from.x === tok.x && d.from.y === tok.y)) return g;
         if (!isDM) { if (!owns(g, a, key) || g.mode.move === 'dm' || (g.mode.move === 'turn' && activeCid(g) !== key.slice(2))) return g; }
         const last = d.path[d.path.length - 1], u = freshUse(g, key);
-        if (forced) { if (!Number.isInteger(last.x) || !Number.isInteger(last.y) || !fits(g.map, last.x, last.y, tok.sz)) return g; return {...g, pos: {...g.pos, [key]: {...tok, x: last.x, y: last.y}}}; }
+        if (forced) { if (!Number.isInteger(last.x) || !Number.isInteger(last.y) || !fits(g.map, last.x, last.y, tok.sz) || othersOf(g, key).some(o => overlaps(last.x, last.y, tok.sz, o))) return g; return {...g, pos: {...g.pos, [key]: {...tok, x: last.x, y: last.y}}}; }
         const r = pathCost(g.map, tok, d.path, othersOf(g, key), g.mode.diag, u.diagN);
         if (r.error) return g;
         const reactors = Object.entries(g.pos).filter(([k]) => k !== key).map(([k, p]) => ({key: k, ...p, hostile: k[0] !== key[0], reacted: g.reacted[k] === roundOf(g), conds: condsOf(g, k)}));

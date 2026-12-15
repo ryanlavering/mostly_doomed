@@ -5,7 +5,7 @@ import { kindAt, blocks, rough } from './grid.js';
 const CAT = {1: 2, 2: 3, 3: 4, 4: 5};   // footprint side -> size category (medium 2 ... gargantuan 5) when a token has no explicit cat
 const catOf = t => t.cat ?? CAT[t.sz || 1] ?? 2;
 const cellsOf = (x, y, sz) => { const o = []; for (let j = 0; j < sz; j++) for (let i = 0; i < sz; i++) o.push([x + i, y + j]); return o; };
-const overlaps = (x, y, sz, t) => x < t.x + (t.sz || 1) && t.x < x + sz && y < t.y + (t.sz || 1) && t.y < y + sz;
+export const overlaps = (x, y, sz, t) => x < t.x + (t.sz || 1) && t.x < x + sz && y < t.y + (t.sz || 1) && t.y < y + sz;
 
 /** Can a footprint stand here: all cells in the map and not blocked (walls, closed doors, unknown)? */
 export const fits = (m, x, y, sz) => cellsOf(x, y, sz).every(([cx, cy]) => !blocks(kindAt(m, cx, cy)));

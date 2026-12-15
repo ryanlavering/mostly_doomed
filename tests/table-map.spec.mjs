@@ -114,3 +114,15 @@ test('@quick Disengage and incapacitated reactors skip the prompt; moving within
   op('p1', 'g/move', { key: 'c:c1', from: { x: 1, y: 2 }, path: [{ x: 0, y: 2 }] }); expect(G().oa.length).toBe(1);
   op('dm', 'g/react', { id: G().oa[0].id, take: false }); expect(G().reacted).toEqual({});
 });
+
+// v5.3b fuzz findings (regressions)
+test('@quick place and a forced move never stack two tokens; a new map drops tokens that no longer fit; cards keep only public fields', () => {
+  fresh(); op('dm', 'g/place', { key: 'c:c1', x: 1, y: 1 }); op('dm', 'g/place', { key: 'c:c2', x: 1, y: 1 });
+  expect(G().pos['c:c2']).toBeUndefined();
+  op('dm', 'g/place', { key: 'c:c2', x: 2, y: 1 }); op('dm', 'g/move', { key: 'c:c2', path: [{ x: 1, y: 1 }], forced: true });
+  expect(G().pos['c:c2']).toMatchObject({ x: 2, y: 1 });
+  const small = makeMap(2, 2); op('dm', 'g/map', { enc: encode(small) });
+  expect(G().pos['c:c1']).toBeDefined(); expect(G().pos['c:c2']).toBeUndefined();   // (2,1) is off the 2x2 map
+  op('p1', 'g/card', { card: { cid: 'c1', name: 'Thorn', notes: 'CANARY-note', extra: { a: 1 } } });
+  expect(JSON.stringify(G().cards)).not.toContain('CANARY'); expect(G().cards.p1.card.name).toBe('Thorn');
+});

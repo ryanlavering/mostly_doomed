@@ -36,6 +36,8 @@ export function publicCard(ch, derived = {}) {
     conds: Array.isArray(derived.conds) ? derived.conds.slice(0, 12).map(c => str(c, 24)) : [], pp: int(derived.pp, 0, 40), speed: int(derived.speed, 0, 120, 30)
   };
 }
+/** The reducer's own allow-list for a published card (a client may send extra fields; they are never stored). */
+export const cleanCard = c => publicCard({id: c.cid, name: c.name, species: c.species, class: c.cls, level: c.level}, {ac: c.ac, hp: c.hp, conds: c.conds, pp: c.pp, speed: c.speed});
 /** A roll log entry to a public roll event, or null when secret. */
 export function publicRoll(e) {
   if (!e || e.secret) return null;
