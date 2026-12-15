@@ -1,0 +1,164 @@
+// Generic table UI: start / join / add players / leave / close, plus a slot for the game panel. No game knowledge beyond the panel callback.
+import {Table, parseInvite} from './table.js'
+import {drawQR, decodeBlob, cameraAvailable, startScan} from './qr.js'
+
+const $ = (tag, props = {}, ...kids) => {
+  const e = document.createElement(tag)
+  for (const [k, v] of Object.entries(props || {})) {
+    if (k === 'class') e.className = v
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v)
+    else if (v !== false && v != null) e.setAttribute(k, v === true ? '' : v)
+  }
+  for (const c of kids.flat()) if (c != null && c !== false) e.append(c.nodeType ? c : document.createTextNode(c))
+  return e
+}
+
+export function mountTable({root, appId, game, renderGame, base = location.origin + location.pathname}) {
+  const table = new Table({appId, game, base})
+  const modals = []
+  let nameVal = (() => { try { return localStorage.getItem('game_table/name') || '' } catch { return '' } })()
+  const saveName = n => { nameVal = n; try { localStorage.setItem('game_table/name', n) } catch {} }
+
+  // ---- modal helper ----
+  function modal(content, {onClose} = {}) {
+    const back = $('div', {class: 'modal-back'})
+    const box = $('div', {class: 'modal'}, content)
+    back.append(box); document.body.append(back)
+    const m = {close() { back.remove(); modals.splice(modals.indexOf(m), 1); onClose?.() }}
+    modals.push(m)
+    return m
+  }
+  const toast = msg => { const t = $('div', {class: 'toast'}, msg); document.body.append(t); setTimeout(() => t.remove(), 3500) }
+
+  // ---- actions ----
+  async function doStart() {
+    const name = nameVal.trim() || 'Host'
+    try { await table.start(name); showInvite() } catch (e) { toast(e.message) }
+  }
+
+  async function showInvite() {
+    let invite = null, m
+    const canvas = $('canvas', {class: 'qr'})
+    const text = $('textarea', {readonly: true, rows: 3, class: 'code', 'aria-label': 'Invite code'})
+    const note = $('div', {class: 'muted'}, 'Preparing invite…')
+    const copy = async what => {
+      try {
+        if (what === 'text') await navigator.clipboard.writeText(text.value)
+        else await navigator.clipboard.write([new ClipboardItem({'image/png': new Promise(r => canvas.toBlob(r, 'image/png'))})])
+        toast('Copied')
+      } catch { toast(what === 'text' ? 'Select the text and copy it.' : 'Press and hold the image to save or copy it.') }
+    }
+    const share = navigator.share ? $('button', {onclick: () => navigator.share({title: 'Join my table', url: invite.url}).catch(() => {})}, 'Share…') : null
+    m = modal([
+      $('h2', {}, 'Add players'),
+      $('p', {class: 'muted'}, 'Have them scan this with their phone camera, or choose Join table and paste the code. You will be asked to confirm each person.'),
+      canvas, note, text,
+      $('div', {class: 'row'}, $('button', {onclick: () => copy('text')}, 'Copy code'), $('button', {onclick: () => copy('image')}, 'Copy image'), share),
+      $('div', {class: 'row'}, $('button', {class: 'primary', onclick: () => m.close()}, 'Done'))
+    ], {onClose: () => invite?.close()})
+    try {
+      invite = await table.createInvite()
+      if (!modals.includes(m)) { invite.close(); return }
+      drawQR(canvas, invite.url); text.value = invite.url; note.textContent = 'Invite is open while this window is open.'
+    } catch (e) { note.textContent = 'Could not open an invite: ' + e.message }
+  }
+
+  function showJoin(prefill = '') {
+    let stopScan = null, busy = false
+    const name = $('input', {type: 'text', placeholder: 'Your name', value: nameVal, maxlength: 24, autocomplete: 'nickname'})
+    const code = $('textarea', {rows: 3, class: 'code', placeholder: 'Paste the invite code or link here'})
+    const status = $('div', {class: 'muted', 'aria-live': 'polite'})
+    const video = $('video', {class: 'scan', hidden: true})
+    const stop = () => { stopScan?.(); stopScan = null; video.hidden = true }
+    const go = async text => {
+      if (busy) return
+      if (!parseInvite(text)) { status.textContent = 'No table invite found in that.'; return }
+      if (!name.value.trim()) { status.textContent = 'Enter your name first.'; name.focus(); return }
+      busy = true; stop(); saveName(name.value.trim())
+      status.textContent = 'Contacting the table…'
+      const off = table.on('state', () => { if (table.status) status.textContent = table.status })
+      try { await table.join(text, name.value.trim()); history.replaceState(null, '', location.pathname); m.close() } catch (e) { status.textContent = e.message; busy = false } finally { off() }
+    }
+    const fromImage = async blob => {
+      status.textContent = 'Reading image…'
+      try { const t = await decodeBlob(blob); t && parseInvite(t) ? (code.value = t, go(t)) : (status.textContent = 'Could not find a QR code in that image.') }
+      catch { status.textContent = 'Could not read that image.' }
+    }
+    const file = $('input', {type: 'file', accept: 'image/*', hidden: true, onchange: () => file.files[0] && fromImage(file.files[0])})
+    const scanBtn = cameraAvailable() ? $('button', {onclick: async () => {
+      if (stopScan) return stop()
+      try { video.hidden = false; stopScan = await startScan(video, t => { stop(); code.value = t; go(t) }); status.textContent = 'Point the camera at the QR code.' }
+      catch { video.hidden = true; status.textContent = 'Camera not available. Use a photo or paste instead.' }
+    }}, 'Scan with camera') : null
+    const onPaste = e => {
+      const f = [...(e.clipboardData?.files || [])].find(x => x.type.startsWith('image/'))
+      if (f) { e.preventDefault(); fromImage(f) }
+    }
+    document.addEventListener('paste', onPaste)
+    code.addEventListener('input', () => parseInvite(code.value) && go(code.value))
+    const m = modal([
+      $('h2', {}, 'Join table'), name, 
+      $('div', {class: 'row'}, scanBtn, $('button', {onclick: () => file.click()}, 'Choose photo'), file),
+      video, code,
+      $('p', {class: 'muted'}, 'You can also paste a screenshot of the QR code anywhere in this window.'),
+      status,
+      $('div', {class: 'row'}, $('button', {onclick: () => go(code.value)}, 'Join'), $('button', {onclick: () => { m.close() }}, 'Cancel'))
+    ], {onClose: () => { stop(); document.removeEventListener('paste', onPaste)}})
+    if (prefill) { code.value = prefill; if (name.value.trim()) go(prefill); else status.textContent = 'Enter your name, then press Join.' }
+    return m
+  }
+
+  function confirmDialog(title, body, yes, {danger = false} = {}) {
+    return new Promise(res => {
+      const m = modal([$('h2', {}, title), $('p', {}, body), $('div', {class: 'row'},
+        $('button', {class: danger ? 'danger' : 'primary', onclick: () => { m.close(); res(true) }}, yes),
+        $('button', {onclick: () => { m.close(); res(false) }}, 'Cancel'))])
+    })
+  }
+
+  table.on('join-request', req => {
+    const m = modal([$('h2', {}, 'Join request'), $('p', {}, `${req.name} wants to join. Confirm?`), $('div', {class: 'row'},
+      $('button', {class: 'primary', onclick: () => { req.approve(); m.close(); toast(`${req.name} confirmed`) }}, 'Confirm'),
+      $('button', {onclick: () => { req.deny(); m.close() }}, 'Decline'))])
+  })
+
+  // ---- render ----
+  function render() {
+    const v = table.view()
+    root.replaceChildren()
+    if (!table.active) return root.append(home())
+    if (!v.ready) return root.append($('div', {class: 'card'}, $('p', {}, 'Connecting and syncing…'), $('p', {class: 'muted'}, 'If this stays here, nobody else from the table is online right now.'), $('button', {onclick: leave}, 'Leave')))
+    if (v.closed) return root.append($('div', {class: 'card'}, $('h2', {}, v.title), $('p', {}, 'This table has been closed.'), $('button', {class: 'primary', onclick: () => table.forget()}, 'Done')))
+    root.append(
+      $('div', {class: 'card'},
+        $('div', {class: 'between'}, $('h2', {}, v.title), $('span', {class: 'badge'}, v.iAmHost ? 'You are the host' : 'Player')),
+        $('ul', {class: 'members'}, v.members.map(m => $('li', {},
+          $('span', {class: 'dot ' + (m.online ? 'on' : 'off'), title: m.online ? 'connected' : 'not connected'}),
+          $('span', {class: 'who'}, m.name + (m.me ? ' (you)' : '')),
+          m.host ? $('span', {class: 'badge host'}, 'host') : null,
+          v.iAmHost && !m.me ? $('button', {class: 'small', onclick: async () => { if (await confirmDialog('Hand over host?', `${m.name} will become the host and can close the table.`, 'Hand over')) table.submit('handoff', {to: m.uid}) }}, 'Make host') : null))),
+        $('div', {class: 'row'}, $('button', {onclick: showInvite}, 'Add players'), $('button', {onclick: leave}, 'Leave'),
+          v.iAmHost ? $('button', {class: 'danger', onclick: async () => { if (await confirmDialog('Close table?', 'This ends the table for everyone.', 'Close table', {danger: true})) table.submit('close') }}, 'Close table') : null)),
+      renderGame ? renderGame({table, view: v, $}) : null)
+  }
+
+  async function leave() {
+    if (await confirmDialog('Leave table?', 'Others stay at the table. You can rejoin with a new invite.', 'Leave')) table.leave()
+  }
+
+  function home() {
+    const name = $('input', {type: 'text', placeholder: 'Your name', value: nameVal, maxlength: 24, autocomplete: 'nickname', oninput: () => saveName(name.value)})
+    return $('div', {class: 'card'}, $('h2', {}, 'Table'), $('p', {class: 'muted'}, 'Start a table on this device, or join one that someone else started. No account and no server of ours.'),
+      name,
+      $('div', {class: 'row'}, $('button', {class: 'primary', onclick: () => { saveName(name.value.trim()); doStart() }}, 'Start table'), $('button', {onclick: () => { saveName(name.value.trim()); showJoin() }}, 'Join table')))
+  }
+
+  table.on('state', render)
+  render()
+  table.resume().then(ok => { if (!ok) fromHash() }).catch(e => { console.error(e); toast('Could not resume the table: ' + e.message) })
+  function fromHash() {
+    if (parseInvite(location.hash) && !table.active) showJoin(decodeURIComponent(location.hash.slice(1)))
+  }
+  addEventListener('hashchange', fromHash)
+  return table
+}

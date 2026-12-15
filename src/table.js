@@ -1,0 +1,212 @@
+// Table core: no DOM. Invites + admission over a throwaway lobby room, then a full mesh table room where every device holds the whole op log.
+import {openRoom} from './net.js'
+import {reduce, opKey, opOrder} from './reducer.js'
+
+const sleep = ms => new Promise(r => setTimeout(r, ms))
+const b64u = {
+  enc: s => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''),
+  dec: s => decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/'))))
+}
+export function randomId(n = 16) {
+  const b = crypto.getRandomValues(new Uint8Array(n))
+  return btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+}
+
+// An invite code is the lobby secret + the inviter's peer id + the app id. It carries no table credentials: those are only sent after "Confirm".
+export function parseInvite(text) {
+  const m = /TBL1\.([A-Za-z0-9_-]+)/.exec(text || '')
+  if (!m) return null
+  try {
+    const o = JSON.parse(b64u.dec(m[1]))
+    return o && o.l && o.p ? o : null
+  } catch { return null }
+}
+
+export class Table {
+  constructor({appId, base = '', game, storage = globalThis.localStorage, key = 'game_table/v1', lobbyTtlMs = 15 * 60e3}) {
+    Object.assign(this, {appId, base, game, storage, key, lobbyTtlMs})
+    this.h = {}
+    this.ops = new Map(); this.lamport = 0
+    this.meta = null; this.room = null; this.uid = null
+    this.peers = new Set(); this.online = new Set()
+    this.status = ''
+    this.st = reduce([], game)
+  }
+
+  on(ev, fn) { (this.h[ev] ||= new Set()).add(fn); return () => this.h[ev].delete(fn) }
+  emit(ev, ...a) { (this.h[ev] || []).forEach(fn => { try { fn(...a) } catch (e) { console.error(e) } }) }
+  setStatus(s) { this.status = s; this.emit('state') }
+
+  get active() { return !!this.meta }
+  get iAmHost() { return this.st.host === this.uid }
+
+  // ---- lifecycle ----
+  async start(name) {
+    this.meta = {tableId: randomId(8), roomId: 'T' + randomId(), password: randomId()}
+    await this.enter()
+    this.submit('create', {title: `${name}'s table`, name})
+  }
+
+  async resume() {
+    let saved
+    try { saved = JSON.parse(this.storage.getItem(this.key) || 'null') } catch { saved = null }
+    if (!saved || !saved.meta) return false
+    this.meta = saved.meta; this.lamport = saved.lamport || 0
+    for (const op of saved.ops || []) this.ops.set(opKey(op), op)
+    this.recompute()
+    await this.enter()
+    return true
+  }
+
+  async join(code, name, {timeoutMs = 3 * 60e3} = {}) {
+    const inv = parseInvite(code)
+    if (!inv) throw new Error('That does not look like a table invite.')
+    this.setStatus('Contacting the table…')
+    const lobby = openRoom({appId: inv.a || this.appId, roomId: 'L' + inv.l.slice(0, 12), password: inv.l})
+    let timer, poll
+    try {
+      const admit = new Promise((resolve, reject) => {
+        timer = setTimeout(() => reject(new Error('Nobody confirmed in time. Ask for a fresh invite.')), timeoutMs)
+        lobby.onMessage((m, ctx) => {
+          if (ctx.peerId !== inv.p) return // only the inviter named in the code may admit us
+          if (m.t === 'admit') resolve({m, inviter: ctx.userId})
+          else if (m.t === 'deny') reject(new Error('The table declined your request.'))
+        })
+        let sent = false
+        poll = setInterval(async () => {
+          try {
+            if (!(await lobbyPeers(lobby)).includes(inv.p)) return
+            await lobby.send({t: 'hello', name: String(name).slice(0, 24)}, inv.p)
+            if (!sent) { sent = true; this.setStatus('Waiting for them to confirm…') }
+          } catch (e) { console.warn(e) }
+        }, 1500)
+      })
+      const {m, inviter} = await admit
+      this.meta = {tableId: m.tableId, roomId: m.roomId, password: m.password}
+      this.lamport = Math.max(this.lamport, m.lamport || 0) // our join must sort after everything the inviter had seen
+      await this.enter()
+      for (let i = 0; i < 80 && !this.st.created; i++) await sleep(250) // let the first sync land before announcing ourselves
+      this.submit('join', {name, by: inviter})
+    } catch (e) {
+      this.meta = null
+      throw e
+    } finally {
+      clearTimeout(timer); clearInterval(poll)
+      lobby.leave().catch(() => {})
+      this.setStatus('')
+    }
+  }
+
+  // Open an invite lobby. Anyone at the table can do this; whoever's invite is scanned gets the "Confirm?" prompt.
+  async createInvite() {
+    if (!this.meta) throw new Error('No table')
+    const secret = randomId()
+    const lobby = openRoom({appId: this.appId, roomId: 'L' + secret.slice(0, 12), password: secret})
+    const self = await lobby.self()
+    const code = 'TBL1.' + b64u.enc(JSON.stringify({l: secret, p: self.peerId, a: this.appId}))
+    const seen = new Set()
+    let approved = false
+    lobby.onMessage((m, ctx) => {
+      if (m.t !== 'hello' || seen.has(ctx.peerId)) return
+      seen.add(ctx.peerId)
+      const reply = d => lobby.send(d, ctx.peerId).catch(() => {})
+      this.emit('join-request', {
+        name: String(m.name || 'Someone').slice(0, 24),
+        approve: () => { approved = true; reply({t: 'admit', ...this.meta, lamport: this.lamport}) },
+        deny: () => reply({t: 'deny'})
+      })
+    })
+    const ttl = setTimeout(() => close(), this.lobbyTtlMs)
+    // After an approval, keep the lobby up a few seconds so the admit message is delivered even if the dialog is closed at once.
+    const close = () => { clearTimeout(ttl); setTimeout(() => lobby.leave().catch(() => {}), approved ? 8000 : 0) }
+    return {code, url: this.base ? `${this.base}#${code}` : code, close}
+  }
+
+  async leave() {
+    if (this.room) { this.submit('leave'); await sleep(500) }
+    await this.forget()
+  }
+
+  async forget() {
+    try { await this.room?.leave() } catch {}
+    this.room = null; this.meta = null; this.uid = null
+    this.ops = new Map(); this.lamport = 0; this.peers = new Set(); this.online = new Set()
+    this.st = reduce([], this.game)
+    try { this.storage.removeItem(this.key) } catch {}
+    this.emit('state')
+  }
+
+  // ---- table room ----
+  async enter() {
+    const room = this.room = openRoom({appId: this.appId, roomId: this.meta.roomId, password: this.meta.password})
+    this.uid = (await room.self()).userId
+    const refreshPresence = () => { this.online = new Set([...room.users(), this.uid]); this.emit('state') }
+    room.onMessage((m, ctx) => {
+      if (m.t === 'vv') this.sendMissing(ctx.peerId, m.vv)
+      else if (m.t === 'ops' && Array.isArray(m.ops)) this.add(m.ops, ctx.peerId)
+    })
+    room.onPeerJoin(c => { this.peers.add(c.peerId); room.send({t: 'vv', vv: this.vv()}, c.peerId).catch(() => {}) })
+    room.onPeerLeave(c => { this.peers.delete(c.peerId) })
+    room.onUserJoin(refreshPresence); room.onUserLeave(refreshPresence)
+    refreshPresence()
+    this.persist()
+  }
+
+  vv() {
+    const by = {}
+    for (const op of this.ops.values()) (by[op.a] ||= new Set()).add(op.s)
+    const vv = {}
+    for (const [a, set] of Object.entries(by)) { let n = 0; while (set.has(n + 1)) n++; vv[a] = n }
+    return vv
+  }
+
+  sendMissing(peerId, theirs) {
+    const missing = [...this.ops.values()].filter(o => o.s > ((theirs || {})[o.a] || 0))
+    if (missing.length) this.room?.send({t: 'ops', ops: missing}, peerId).catch(() => {})
+  }
+
+  submit(k, d = {}) {
+    let s = 0
+    for (const op of this.ops.values()) if (op.a === this.uid && op.s > s) s = op.s
+    const op = {a: this.uid, s: s + 1, l: ++this.lamport, k, d}
+    this.add([op], null)
+  }
+
+  add(ops, from) {
+    const fresh = []
+    for (const op of ops) {
+      if (!op || typeof op.a !== 'string' || !Number.isInteger(op.s) || !Number.isInteger(op.l) || typeof op.k !== 'string') continue
+      const key = opKey(op)
+      if (this.ops.has(key)) continue
+      this.ops.set(key, op); this.lamport = Math.max(this.lamport, op.l); fresh.push(op)
+    }
+    if (!fresh.length) return
+    this.persist(); this.recompute()
+    // Forward what was new to everyone but the sender (originals go to all peers).
+    const targets = [...this.peers].filter(p => p !== from)
+    if (targets.length) this.room?.send({t: 'ops', ops: fresh}, from ? targets : undefined).catch(() => {})
+  }
+
+  recompute() {
+    this.st = reduce([...this.ops.values()].sort(opOrder), this.game)
+    this.emit('state')
+  }
+
+  persist() {
+    if (!this.meta) return
+    try { this.storage.setItem(this.key, JSON.stringify({meta: this.meta, lamport: this.lamport, ops: [...this.ops.values()]})) } catch {}
+  }
+
+  // What the UI renders.
+  view() {
+    const st = this.st
+    return {
+      ready: st.created, title: st.title, closed: st.closed, status: this.status,
+      me: this.uid, host: st.host, iAmHost: this.iAmHost,
+      members: st.order.map(u => ({uid: u, name: st.members[u].name, host: u === st.host, me: u === this.uid, online: this.online.has(u)})),
+      game: st.game
+    }
+  }
+}
+
+async function lobbyPeers(lobby) { return lobby.peerIds() }
