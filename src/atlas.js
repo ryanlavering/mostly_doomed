@@ -119,7 +119,7 @@ function planWords(labels,W,cell,css,weight,px0){
   const fr=W.frames; if(!fr||fr.length<labels.length) return null;
   const g=document.createElement('canvas').getContext('2d'), ref=100; g.font=`${weight} ${ref}px ${css}`; g.textAlign='center';
   const ink=t=>{ const m=g.measureText(t); return {w:m.actualBoundingBoxLeft+m.actualBoundingBoxRight,h:m.actualBoundingBoxAscent+m.actualBoundingBoxDescent}; };
-  const cap=ink('H').h, rho=Math.max(...fr.map(f=>f.rho)), Hw=W.numSize*cell*.47/rho, sReg=Math.min(1,W.numSize/.65)*(1-(W.panel||0));
+  const cap=ink('H').h, rho=Math.max(...fr.filter((f,i)=>labels[i]&&labels[i].text).map(f=>f.rho)),   /* only faces that carry a word: the tiny unlabelled filler facets of a barrel have rho 13 and would shrink every word to 5 px */ Hw=W.numSize*cell*.47/rho, sReg=Math.min(1,W.numSize/.65)*(1-(W.panel||0));
   const half=cell/2-3, fmaxS=px0*1.2/ref;
   const splitsOf=words=>{ const out=[]; const rec=(from,k,acc)=>{ if(k===1){ out.push([...acc,words.slice(from).join(' ')]); return; } for(let e=from+1;e<=words.length-(k-1);e++) rec(e,k-1,[...acc,words.slice(from,e).join(' ')]); }; for(let k=1;k<=Math.min(3,words.length);k++) rec(0,k,[]); return out; };
   const prep=labels.map((lab,i)=>{ if(!(lab&&lab.text)) return null; const f=fr[i], k=Hw/(W.numSize*f.r), mg=(f.R*(W.axis?.4:1)+.07*f.r)*k;
