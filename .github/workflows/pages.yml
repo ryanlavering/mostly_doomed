@@ -3,7 +3,7 @@
 name: pages
 on:
   push:
-    branches: [main, v5.0-dev]   # v5.0-dev is a preview (scripts/build-pages.sh PREVIEWS); the github-pages environment must allow it
+    branches: [main, v5.0-dev, v5.1-table]   # v5.0-dev is a preview (scripts/build-pages.sh PREVIEWS); the github-pages environment must allow it
     tags: ['v*']
   workflow_dispatch:
 permissions:
