@@ -65,3 +65,21 @@ test('DM-confirmed takeover of a character held by another online device', async
   const g = await page.evaluate(() => window.__pdTable.view().game);
   expect(Object.values(g.cards).filter(x => !x.away).length).toBe(1);
 });
+
+test('a player token picture is resized under the cap and reaches the DM; Remove restores the disc', async ({ app, page, context }) => {
+  const b = await twoPlayers(app, page, context);
+  await until(b, () => { const v = window.__pdTable.view(); return v.game.cards[v.me]; });
+  const png = await b.evaluate(async () => {   // a big noisy picture, so the quality loop is exercised
+    const c = document.createElement('canvas'); c.width = 600; c.height = 400; const x = c.getContext('2d');
+    for (let i = 0; i < 4000; i++) { x.fillStyle = `hsl(${(i * 37) % 360} 70% ${20 + (i % 60)}%)`; x.fillRect((i * 53) % 600, (i * 91) % 400, 30, 30); }
+    const blob = await new Promise(r => c.toBlob(r, 'image/png')); return Array.from(new Uint8Array(await blob.arrayBuffer()));
+  });
+  await b.setInputFiles('#tabledrawer input[type=file]', { name: 'pic.png', mimeType: 'image/png', buffer: Buffer.from(png) });
+  await until(page, () => Object.values(window.__pdTable.view().game.cards).some(c => c.token && c.token.img));
+  const len = await page.evaluate(() => Object.values(window.__pdTable.view().game.cards).find(c => c.token && c.token.img).token.img.length);
+  expect(len).toBeLessThanOrEqual(12000); expect(len).toBeGreaterThan(500);
+  await expect(page.locator('#tabledrawer img.tok')).toBeVisible();
+  await page.screenshot({ path: 'test-results/shots/table-token-picture.png' });
+  await b.getByRole('button', { name: 'Remove picture' }).click();
+  await until(page, () => Object.values(window.__pdTable.view().game.cards).every(c => !(c.token && c.token.img)));
+});

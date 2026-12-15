@@ -33,7 +33,20 @@ const LS = k => { try { return localStorage.getItem(k); } catch { return null; }
 let table = null, drawer = null, timer = 0, last = {}, inbox = {secrets: [], offer: null};   // inbox: private whispers (not in the op log)
 const applyInit = init => { const b = pd().bag; b.init = init; try { pd().save(); } catch {} try { if (typeof pd().renderLog === 'function') pd().renderLog(); } catch {} };
 
+
+/** Resize a picked image to a small square data URL under the library's 12 KB token cap (JC-128): center-crop, 96 px, JPEG quality stepped down. */
+export async function tokenImage(file) {
+  const bmp = await createImageBitmap(file), side = Math.min(bmp.width, bmp.height), cv = document.createElement('canvas');
+  for (const px of [96, 72, 56]) {
+    cv.width = cv.height = px; const x = cv.getContext('2d'); x.clearRect(0, 0, px, px);
+    x.drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, px, px);
+    for (const q of [0.8, 0.6, 0.4]) { const u = cv.toDataURL('image/jpeg', q); if (u.length <= 12000) return u; }
+  }
+  return null;
+}
+
 function tokenOf(card, token, $) {
+  if (token && token.img) return $('img', { class: 'tok', src: token.img, alt: '', style: 'object-fit:cover' });
   const nm = card && card.name || '?';
   return $('span', { class: 'tok', style: `background:${(token && token.color) || hexOf(nm)}` }, (token && token.initial) || initialOf(nm));
 }
@@ -59,7 +72,10 @@ function renderGame({ table: t, view, $ }) {
       $('span', { class: 'st' }, `${c.card.hp ? 'HP ' + c.card.hp.cur + '/' + c.card.hp.max : ''}${c.card.ac != null ? ' · AC ' + c.card.ac : ''}${c.card.pp != null ? ' · PP ' + c.card.pp : ''}`))) : $('p', { class: 'muted' }, 'No characters shared yet.'),
     (() => { const chars = (pd() && pd().bag && pd().bag.characters) || [], cur = LS('pd.table.cid') || '';
       const sel = $('select', { 'aria-label': 'My character', onchange: () => { try { localStorage.setItem('pd.table.cid', sel.value); } catch {} last.card = ''; } }, $('option', { value: '' }, 'Share a character…'), ...chars.map(c => $('option', Object.assign({ value: c.id }, c.id === cur ? { selected: '' } : {}), c.name)));
-      return sel; })()));
+      return sel; })(),
+    (() => { const mine = g.cards[me]; if (!mine) return null;
+      const f = $('input', { type: 'file', accept: 'image/*', hidden: '', 'aria-label': 'Token picture', onchange: async () => { const u = f.files[0] && await tokenImage(f.files[0]).catch(() => null); if (u) t.submit('g/token', { token: { ...(mine.token || {}), kind: (mine.token && mine.token.kind) || 'disc', img: u } }); else if (f.files[0]) alert('That picture could not be made small enough.'); } });
+      return $('div', { class: 'row' }, f, $('button', { class: 'small', onclick: () => f.click() }, 'Token picture'), mine.token && mine.token.img ? $('button', { class: 'small', onclick: () => t.submit('g/token', { token: { kind: mine.token.kind || 'disc', color: mine.token.color, initial: mine.token.initial } }) }, 'Remove picture') : null); })()));
   /* my character is held by someone else: ask the DM */
   { const want = LS('pd.table.cid'), mine = g.cards[me], held = want && Object.entries(g.cards).find(([u, c]) => u !== me && !c.away && c.card.cid === want);
     if (held && !(mine && mine.card.cid === want)) kids.push($('div', { class: 'card' }, $('p', { class: 'muted' }, `${held[1].card.name} is already played by ${nameOf(held[0])} on another device.`),
