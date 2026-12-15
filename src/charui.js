@@ -1,7 +1,7 @@
 // Characters tab of the bag panel (spike stage 3, docs/design/characters-spike.md, mock-ups 1 to 3): the store ops, the card list, the Sheet view and the edit form.
 // Everything draws into one container; the bag, save and DOM helpers come in through mountCharacters so this file knows nothing about the rest of the app.
 import { castingAbility, ABILITIES, ABILITY_NAMES, HIT_DICE, LIMITS, SHEETS, ALIGNMENT_NAMES, ALIGNMENT_LINES, ALIGNMENTS, normalizeCharacter, newCharacter, scoreOf, modOf, profOf, levelOf, levelUpReady, passivePerception, initiativeBonus,
-  skillLevel, saveProficient, sheetRolls, signed, hpGuide, changeHp, deathOf, deathSave, deathDamage, deathText, atZeroHp, levelUp, applyAsi, slotMax, speedOf, slotsUsed, slotsLeft, hasSlots, slotFor, casterKind, hitDiceLeft, libraryAdd, librarySearch, useItem, healingDice, traitsForSpecies, xpForNext, classRules, proficiencyReport } from './characters.js';
+  skillLevel, saveProficient, sheetRolls, spellLimits, signed, hpGuide, changeHp, deathOf, deathSave, deathDamage, deathText, atZeroHp, levelUp, applyAsi, slotMax, speedOf, slotsUsed, slotsLeft, hasSlots, slotFor, casterKind, hitDiceLeft, libraryAdd, librarySearch, useItem, healingDice, traitsForSpecies, xpForNext, classRules, proficiencyReport } from './characters.js';
 import { CONDITIONS, cleanConds, toggleCond, speedAdvice } from './dmkit.js';
 import { TRAITS, SWITCHES, traitFits } from './traits.js';
 import { acOf } from './armor.js';
@@ -48,7 +48,9 @@ export function makeCharOps({ getBag, save, slug, uniqueId, uniqueName }) {
       const from = c.hp.cur ?? c.hp.max; c.hp = r.hp; this.event(id, 'hp', `${kind === 'set' ? 'HP set to ' + r.hp.cur : (kind === 'damage' ? 'Took ' : 'Healed ') + Math.abs(r.hp.cur - from)} (${r.hp.cur}/${r.hp.max})`, { kind, n, from, cur: r.hp.cur, max: r.hp.max });
       if (from === 0 && r.hp.cur > 0 && c.death) { delete c.death; this.event(id, 'death', 'Death saves cleared (back above 0 HP)', { clear: true }); }   /* any healing clears the tally */
       else if (from === 0 && kind === 'damage' && n > 0 && !deathOf(c).dead) { c.death = deathDamage(c); const d = deathOf(c); this.event(id, 'death', `Damage at 0 HP: a failure (${deathText(d)})`, { damage: true, death: c.death }); }   /* damage at 0 HP is a failure */
-      save(); return { ok: true, hp: r.hp, death: c.death || null };
+      let conc = null; { const k = Object.keys(c.active || {}).find(x => x.startsWith('conc:'));   // damage while concentrating: a Constitution save, DC 10 or half the damage; at 0 HP it simply ends
+        if (k && kind === 'damage' && n > 0) { if (r.hp.cur <= 0) { const a2 = { ...c.active }; delete a2[k]; c.active = Object.keys(a2).length ? a2 : undefined; if (!c.active) delete c.active; this.event(id, 'conc', `Concentration on ${k.slice(5)} ended (0 HP)`, { ended: k.slice(5) }); } else conc = { spell: k.slice(5), dc: Math.max(10, Math.floor(n / 2)) }; } }
+      save(); return { ok: true, hp: r.hp, death: c.death || null, conc };
     },
     /** A death save from its natural d20 and total (only at 0 HP). A natural 20 brings the character back at 1 HP. One `death` line in the log. */
     deathSave(id, nat, total) {
@@ -80,6 +82,29 @@ export function makeCharOps({ getBag, save, slug, uniqueId, uniqueName }) {
       const conds = toggleCond(cleanConds(c.conditions), 'Exhausted', n > 0); const patch = { conditions: conds }; if (n > 0) patch.exhaustion = n;
       const r = this.edit(id, patch); if (!r.ok) return r; if (n === 0 && find(id).exhaustion !== undefined) delete find(id).exhaustion;
       this.event(id, 'cond', n ? `Exhaustion level ${n}` : 'Exhaustion cleared', { name: 'Exhausted', on: n > 0, level: n }); return { ok: true, level: n };
+    },
+    /** The slot level a cast of `spellLevel` would spend (the lowest free one at or above it), or null. Spends nothing. */
+    peekSlot(id, spellLevel) { const c = find(id); return c && hasSlots(c) ? (slotFor(c, spellLevel) || null) : null; },
+    /** Sorcery points (SRD 5.1 Flexible Casting): 'slot' makes a slot of `level` (1-5) for 2/3/5/6/7 points; 'points' burns a free slot for its level in points. */
+    convertSorcery(id, how, level) {
+      const c = find(id); if (!c) return { ok: false, errors: ['No such character'] }; const p = poolsOf(c).find(x => x.id === 'sorcery'); if (!p) return { ok: false, errors: ['No sorcery points'] };
+      const COST = { 1: 2, 2: 3, 3: 5, 4: 6, 5: 7 }; if (!COST[level]) return { ok: false, errors: ['Levels 1 to 5'] };
+      if (how === 'slot') { if (p.left < COST[level]) return { ok: false, errors: [`Needs ${COST[level]} sorcery points`] }; if (!(slotsUsed(c)[level - 1] > 0)) return { ok: false, errors: [`No spent level ${level} slot to refill`] };
+        const a = this.setPoolUsed(id, 'sorcery', p.used + COST[level]); if (!a.ok) return a; return this.setSlotsUsed(id, level, slotsUsed(find(id))[level - 1] - 1, `Created (${COST[level]} sorcery points)`); }
+      if (how === 'points') { const max = slotMax(c)[level - 1]; if (!(max > 0) || slotsUsed(c)[level - 1] >= max) return { ok: false, errors: [`No free level ${level} slot`] };
+        const a = this.setSlotsUsed(id, level, slotsUsed(c)[level - 1] + 1, `Burned (${level} sorcery points)`); if (!a.ok) return a; return this.setPoolUsed(id, 'sorcery', Math.max(0, p.used - level)); }
+      return { ok: false, errors: ['slot or points'] };
+    },
+    /** Start concentrating on a spell (ends the previous one); name '' ends it. The switch is `active['conc:<spell>']`. Returns the spell that ended, if any. */
+    setConcentration(id, name) {
+      const c = find(id); if (!c) return { ok: false, errors: ['No such character'] };
+      const act = { ...(c.active || {}) }, prev = Object.keys(act).find(k => k.startsWith('conc:')); if (prev) delete act[prev];
+      const key = name ? 'conc:' + String(name).slice(0, 34) : null; if (key) act[key] = true;
+      const r = this.edit(id, { active: act }); if (!r.ok) return r;
+      const ended = prev && prev !== key ? prev.slice(5) : null;
+      if (key && key !== prev) this.event(id, 'conc', `Concentrating on ${name}${ended ? ` (${ended} ended)` : ''}`, { spell: name, ended });
+      else if (!key && prev) this.event(id, 'conc', `Concentration on ${prev.slice(5)} ended`, { ended: prev.slice(5) });
+      return { ok: true, ended };
     },
     /** Spend or give back a class resource (Rage, Ki, Second Wind...): set `used` (clamped to 0..max); one `pool` line in the log. */
     setPoolUsed(id, pool, used) {
@@ -126,6 +151,7 @@ export function makeCharOps({ getBag, save, slug, uniqueId, uniqueName }) {
       if (long && (c.hdUsed || 0) > 0) { const give = Math.max(1, Math.floor(levelOf(c) / 2)); patch.hdUsed = Math.max(0, c.hdUsed - give); bits.push(`${c.hdUsed - patch.hdUsed} hit dice`); }
       const its = (c.items || []).map(i => ((i.recharge === 'long' && long) || i.recharge === 'short') && Number.isInteger(i.usesMax) && (i.uses ?? i.usesMax) < i.usesMax ? { ...i, uses: i.usesMax } : i), nItems = its.filter((i, k) => i !== c.items[k]).length;
       if (nItems) { patch.items = its; bits.push(nItems === 1 ? '1 item' : nItems + ' items'); }
+      if (Object.keys(c.active || {}).some(k => k.startsWith('up:'))) patch.active = Object.fromEntries(Object.entries(c.active).filter(([k]) => !k.startsWith('up:')));   // a remembered upcast does not survive a rest
       { const rp = restPools(c, kind); if (rp) { patch.pools = Object.keys(rp.pools).length ? rp.pools : undefined; bits.push(rp.restored.join(', ')); } }
       if (c.death) { delete c.death; bits.push('death saves'); }
       const exLv = long && Number.isInteger(c.exhaustion) ? c.exhaustion : (long && cleanConds(c.conditions).some(x => x.toLowerCase() === 'exhausted') ? 1 : 0);
@@ -300,7 +326,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
       const msg = el('div', 'ch-hint'); const fresh = () => go('sheet', c.id);
       const open = (kind) => { panel.hidden = panel.dataset.k === kind && !panel.hidden ? true : false; panel.dataset.k = kind; view.panel = panel.hidden ? null : kind;   /* the panel stays open across a damage / heal / XP change so several can be entered in a row */ amt.value = ''; panel.replaceChildren(amt); if (!panel.hidden) setTimeout(() => amt.focus(), 0);   /* decision 3: amount first */
         const act = (t, cls, fn) => panel.append(btn(t, cls, () => { msg.textContent = ''; msg.remove(); const n = amt.value === '' ? NaN : +amt.value; const res = fn(n); if (res && !res.ok) { msg.textContent = res.errors.join('; '); panel.append(msg); } else if (!(res && res.stay)) fresh(); }));
-        if (kind === 'hp') { act('Damage', '', n => ops.hp(c.id, 'damage', n)); act('Heal', '', n => ops.hp(c.id, 'heal', n));   /* decision 3: no highlighted default */ act('Set', '', n => ops.hp(c.id, 'set', n)); }
+        if (kind === 'hp') { act('Damage', '', n => { const r0 = ops.hp(c.id, 'damage', n); if (r0 && r0.ok && r0.conc) showNote(`Concentrating on ${r0.conc.spell}: Constitution save DC ${r0.conc.dc} or it ends.`); return r0; }); act('Heal', '', n => ops.hp(c.id, 'heal', n));   /* decision 3: no highlighted default */ act('Set', '', n => ops.hp(c.id, 'set', n)); }
         else { act('Add XP', 'pri', n => ops.addXp(c.id, n)); if (levelOf(c) < SHEETS[c.system || '5e'].maxLevel) act('Level up…', levelUpReady(c) ? 'pri' : '', () => { view.lvRoll = undefined; go('levelup', c.id); return { ok: true, stay: true }; }); } };
       if (c.hp) { const p = pill('HP', `${c.hp.cur ?? c.hp.max} / ${c.hp.max}`, 'hp wide'); p.id = 'chhppill'; p.tabIndex = 0; p.setAttribute('role', 'button'); p.title = 'Tap to take damage or heal'; const f = el('i'); f.style.width = Math.max(0, Math.min(100, 100 * (c.hp.cur ?? c.hp.max) / c.hp.max)) + '%'; p.prepend(f); p.onclick = () => open('hp'); r.append(p); }
       const acr = (!c.system || c.system === '5e') ? acOf(c, packRef) : null;
@@ -343,6 +369,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
       tog('adv', 'Advantage', 'Your next d20 roll is made with advantage (two dice, keep the higher), then this switches off'); tog('dis', 'Disadvantage', 'Your next d20 roll is made with disadvantage (two dice, keep the lower), then this switches off');
       for (const id of c.traits || []) { const tr = TRAITS[id]; if (tr && tr.toggle) tog(id, tr.name, tr.summary + (id === 'reckless-attack' ? '' : ' Stays on until you switch it off.')); }
       if (cleanConds(c.conditions).some(x => x.toLowerCase() === 'frightened')) tog('notinsight', 'Not in sight', 'Frightened: the source of your fear is out of sight for your next roll, so Frightened gives no disadvantage on it. Switches off after one roll.');
+      for (const k of Object.keys(act)) if (k.startsWith('conc:')) tog(k, 'Concentrating: ' + k.slice(5), 'You are concentrating on ' + k.slice(5) + '. Casting another concentration spell ends it; damage asks for a Constitution save. Tap to end it.');
       for (const k of Object.keys(act)) if (k.startsWith('crit:')) tog(k, 'Critical: next damage ×2', 'A natural 20 on the attack: the next damage roll for it doubles its dice, then this switches off. Tap to cancel.');
       for (const [id, sw] of Object.entries(SWITCHES)) tog(id, sw.name, sw.summary + (id === 'guidance' ? ' Switches off after one check.' : ' Stays on until you switch it off.'));   // received from someone else's spell: every sheet has them
       wrap.append(strip);
@@ -361,6 +388,9 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
             if (p.max <= 12) for (let k = 0; k < p.max; k++) { const spent = k >= p.max - p.used, b = el('button', 'ch-pip' + (spent ? ' spent' : '')); b.type = 'button'; b.setAttribute('aria-pressed', !spent); b.setAttribute('aria-label', `${p.name} ${k + 1} of ${p.max}: ${spent ? 'spent, tap to give back' : 'available, tap to spend'}`); b.onclick = () => { if (ops.setPoolUsed(c.id, p.id, p.used + (spent ? -1 : 1)).ok) go('sheet', c.id); }; row.append(b); }
             else for (const d of [-5, -1, 1, 5]) { const b = btn(`${d > 0 ? '+' : '−'}${Math.abs(d)}`, '', () => { if (ops.setPoolUsed(c.id, p.id, p.used - d).ok) go('sheet', c.id); }); b.className = 'btn ch-pooldelta'; b.title = d < 0 ? `Spend ${-d}` : `Get back ${d}`; row.append(b); }
             row.append(el('small', 'ch-slotn', `${p.left}${p.unit ? ' ' + p.unit : ''} / ${p.max}`)); pb.append(row); }
+          if (pools.some(p => p.id === 'sorcery') && slotMax(c).some(n => n)) { const cv = el('div', 'ch-hint ch-conv'); cv.id = 'chconv'; cv.append(el('span', '', 'Flexible Casting: '));
+            for (let lv = 1; lv <= 5; lv++) if (slotMax(c)[lv - 1]) { const mk = btn(`L${lv} slot ← ${[0, 2, 3, 5, 6, 7][lv]} pts`, '', () => { const r = ops.convertSorcery(c.id, 'slot', lv); if (r.ok) go('sheet', c.id); else showNote(r.errors.join('; ')); }), bn = btn(`L${lv} slot → ${lv} pts`, '', () => { const r = ops.convertSorcery(c.id, 'points', lv); if (r.ok) go('sheet', c.id); else showNote(r.errors.join('; ')); }); mk.className = bn.className = 'btn ch-convbtn'; mk.dataset.conv = `slot${lv}`; bn.dataset.conv = `points${lv}`; mk.title = 'Spend sorcery points to get a spent slot back'; bn.title = 'Burn a free slot for sorcery points'; cv.append(mk, bn); }
+            pb.append(cv); }
           wrap.append(pb); } }
       const rr = el('div', 'ch-acts ch-restrow'); rr.id = 'chrest'; const rbox = el('div', 'ch-restbox'); rbox.id = 'chrestbox'; rbox.hidden = true;
       const close = () => { rbox.hidden = true; rbox.replaceChildren(); };
@@ -504,6 +534,12 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     const lastUse = [...(c.log || [])].reverse().find(e => e.type === 'item' && e.data && e.data.kind === 'use');
     const undoRow = () => { if (lastUse && !lastUse.undone) { const u = el('div', 'ch-undo'); u.id = 'chundo'; u.append(el('span', '', lastUse.text), btn('Undo', '', () => { ops.undoUse(c.id, lastUse.id); render(); })); wrap.append(u); } };
     wrap.append(pursePanel(c));
+    {   // slice 9: how many spells the class allows: a count and a warning, never a block (the spells are items the pack knows)
+      const lim = spellLimits(c), sr = packRef && packRef.spell ? packRef.spell : null;
+      if (lim && sr) { let cant = 0, lev = 0; for (const it of items) { const sp = sr(String(it.name || '').replace(/^\s*(scroll|wand|staff) of\s+/i, '').trim()); if (sp) { if (sp.level === 0) cant++; else lev++; } }
+        const bits = []; if (lim.cantrips !== undefined) bits.push(`Cantrips ${cant} of ${lim.cantrips}`); if (lim.known !== undefined) bits.push(`Spells known ${lev} of ${lim.known}`); if (lim.prepared !== undefined) bits.push(`You can prepare ${lim.prepared} spells (your spellbook or list may hold more)`);
+        const over = (lim.cantrips !== undefined && cant > lim.cantrips) || (lim.known !== undefined && lev > lim.known);
+        if (cant || lev || lim.prepared !== undefined) { const h = el('div', 'ch-hint' + (over ? ' warn' : '')); h.id = 'chspelllim'; h.textContent = bits.join(' · ') + (over ? '. Over the class limit: check your list.' : '.'); wrap.append(h); } } }
     wrap.append(btn('+ Add item', 'pri', () => { if (docked()) undock(); view.editItem = 'new'; render(); })); wrap.lastChild.id = 'chitemadd';
     if (view.editItem) { wrap.append(itemForm(c, view.editItem === 'new' ? null : items.find(i => i.id === view.editItem))); }
     undoRow();
