@@ -121,3 +121,33 @@ test('@quick a character id belongs to its first publisher; a second device take
   op('p2', 'g/card', { card: { cid: 'c1', name: 'Thorn (new device)' } });
   expect(state().game.cards.p2.card.name).toBe('Thorn (new device)');
 });
+
+test('@quick DM-confirmed takeover: claim, grant, only the claimant can publish the freed character', () => {
+  fresh();
+  op('p1', 'g/card', { card: { cid: 'c1', name: 'Thorn' } });
+  op('p2', 'g/card', { card: { cid: 'c1', name: 'Thorn' } });
+  expect(state().game.cards.p2).toBeUndefined();
+  const c = op('p2', 'g/claim', { cid: 'c1' });
+  expect(state().game.claims.length).toBe(1);
+  op('p2', 'g/claim', { cid: 'c1' });   // duplicate ignored
+  expect(state().game.claims.length).toBe(1);
+  op('p1', 'g/claimdone', { id: 'p2:' + c.s, ok: true });   // not the DM
+  expect(state().game.claims.length).toBe(1);
+  op('dm', 'g/claimdone', { id: 'p2:' + c.s, ok: true });
+  let g = state().game;
+  expect(g.claims.length).toBe(0); expect(g.cards.p1.away).toBe(true);
+  op('p1', 'g/card', { card: { cid: 'c1', name: 'Thorn' } });   // the old device polls again: must not retake it
+  expect(state().game.cards.p1.away).toBe(true);
+  op('p2', 'g/card', { card: { cid: 'c1', name: 'Thorn' } });
+  g = state().game;
+  expect(g.cards.p2.card.cid).toBe('c1'); expect(g.released.c1).toBeUndefined();
+});
+
+test('@quick a denied claim changes nothing', () => {
+  fresh();
+  op('p1', 'g/card', { card: { cid: 'c1', name: 'Thorn' } });
+  const c = op('p2', 'g/claim', { cid: 'c1' });
+  op('dm', 'g/claimdone', { id: 'p2:' + c.s, ok: false });
+  const g = state().game;
+  expect(g.claims.length).toBe(0); expect(g.cards.p1.away).toBe(false); expect(g.released).toEqual({});
+});

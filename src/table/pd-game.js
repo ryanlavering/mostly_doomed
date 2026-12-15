@@ -11,7 +11,7 @@ const cleanToken = t => {
 };
 export const game = {
   id: 'pretty-dice',
-  init: () => ({dm: null, cards: {}, proj: null, projV: 0, feed: [], tokens: {}, reqs: []}),
+  init: () => ({dm: null, cards: {}, proj: null, projV: 0, feed: [], tokens: {}, reqs: [], claims: [], released: {}}),
 
   reduce(g, op, ctx) {
     const d = isObj(op.d) ? op.d : {}, a = op.a;
@@ -23,8 +23,10 @@ export const game = {
         if (!isObj(d.card)) return g;
         const cid = d.card.cid;   // a character belongs to the first member to publish it; a second claimant is ignored until the holder leaves (JC-11: the DM confirms a takeover with g/claim)
         if (cid && Object.entries(g.cards).some(([u, c]) => u !== a && !c.away && c.card.cid === cid)) return g;
+        if (cid && g.released[cid] && g.released[cid] !== a) return g;   // released by the DM to a named claimant only
+        const released = cid && g.released[cid] === a ? Object.fromEntries(Object.entries(g.released).filter(([k]) => k !== cid)) : g.released;
         const cur = g.cards[a];   // last write wins by fold order (no client version: a cleared storage must not freeze the card)
-        return {...g, cards: {...g.cards, [a]: {card: d.card, away: false, token: cur && cur.token}}};
+        return {...g, released, claims: cid ? g.claims.filter(c => !(c.a === a && c.cid === cid)) : g.claims, cards: {...g.cards, [a]: {card: d.card, away: false, token: cur && cur.token}}};
       }
       case 'g/roll': {
         const r = d.roll;
@@ -48,6 +50,19 @@ export const game = {
       case 'g/req': {   // player request to the DM; applied only if the DM accepts (separate DM-local step)
         const text = String(d.text || '').slice(0, 120);
         return text ? {...g, reqs: [...g.reqs, {id: a + ':' + op.s, a, text}].slice(-50)} : g;
+      }
+      case 'g/claim': {   // ask the DM for a character another online device holds (JC-111)
+        const cid = String(d.cid || '').slice(0, 40);
+        const holder = Object.keys(g.cards).find(u => u !== a && !g.cards[u].away && g.cards[u].card.cid === cid);
+        if (!cid || !holder || g.claims.some(c => c.a === a && c.cid === cid)) return g;
+        return {...g, claims: [...g.claims, {id: a + ':' + op.s, a, cid, holder}].slice(-20)};
+      }
+      case 'g/claimdone': {   // the DM grants (frees the character for that claimant) or denies
+        const c = a === dm && g.claims.find(x => x.id === d.id);
+        if (!c) return g;
+        const claims = g.claims.filter(x => x.id !== d.id);
+        if (!d.ok || !g.cards[c.holder] || g.cards[c.holder].card.cid !== c.cid) return {...g, claims};
+        return {...g, claims, released: {...g.released, [c.cid]: c.a}, cards: {...g.cards, [c.holder]: {...g.cards[c.holder], away: true}}};
       }
       case 'g/reqdone':
         return a === dm ? {...g, reqs: g.reqs.filter(r => r.id !== d.id)} : g;

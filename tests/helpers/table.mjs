@@ -1,0 +1,20 @@
+// shared two-page table setup for the v5.1 table specs (loopback net)
+import { expect } from '@playwright/test';
+export const until = (page, fn, arg) => page.waitForFunction(fn, arg, { timeout: 8000 });
+export async function twoPlayers(app, page, context) {
+  await app.open({ query: 'tablenet=loopback' });
+  await page.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); });
+  await app.nav.toPlay(); await page.click('#partybtn'); await expect(page.locator('#tabledrawer')).toBeVisible();
+  await page.evaluate(() => window.__pdTable.start('Dana'));   // the DM starts the table
+  await until(page, () => window.__pdTable.view().ready);
+  const meta = await page.evaluate(() => window.__pdTable.meta);
+  const b = await context.newPage();
+  await b.goto(page.url()); await b.waitForFunction(() => window.__pd && window.__pd.bag);
+  await b.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); const id = o.create('Thorn'); o.edit(id, { hp: { max: 20, cur: 14 }, ac: 16, class: 'Fighter', level: 3 }); localStorage.setItem('pd.table.cid', id); });
+  await b.evaluate(() => import('/src/table/tablepane.js').then(m => m.toggleTable()));
+  await b.evaluate(async m => { const t = window.__pdTable; t.meta = m; await t.enter(); }, meta);
+  await until(b, () => window.__pdTable.view().ready);
+  await b.evaluate(() => window.__pdTable.submit('join', { name: 'Ben' }));
+  await until(page, () => window.__pdTable.view().members.length === 2);
+  return b;
+}

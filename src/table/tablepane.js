@@ -3,7 +3,7 @@
 import { mountTable } from '../../lib/game_table/src/ui.js';
 import { openLoopbackRoom } from '../../lib/game_table/src/net-loopback.js';
 import { game } from './pd-game.js';
-import { projectTracker, publicCard, publicRoll } from './project.js';
+import { projectTracker, publicCard, publicRoll, rebuildTracker } from './project.js';
 import { passivePerception } from '../characters.js';
 
 const POLL_MS = 500;
@@ -30,7 +30,8 @@ const initialOf = n => (String(n || '?').trim().match(/\b\w/g) || ['?']).slice(0
 const pd = () => window.__pd;
 const LS = k => { try { return localStorage.getItem(k); } catch { return null; } };
 
-let table = null, drawer = null, timer = 0, last = {};
+let table = null, drawer = null, timer = 0, last = {}, inbox = {secrets: [], offer: null};   // inbox: private whispers (not in the op log)
+const applyInit = init => { const b = pd().bag; b.init = init; try { pd().save(); } catch {} try { if (typeof pd().renderLog === 'function') pd().renderLog(); } catch {} };
 
 function tokenOf(card, token, $) {
   const nm = card && card.name || '?';
@@ -59,7 +60,24 @@ function renderGame({ table: t, view, $ }) {
     (() => { const chars = (pd() && pd().bag && pd().bag.characters) || [], cur = LS('pd.table.cid') || '';
       const sel = $('select', { 'aria-label': 'My character', onchange: () => { try { localStorage.setItem('pd.table.cid', sel.value); } catch {} last.card = ''; } }, $('option', { value: '' }, 'Share a character…'), ...chars.map(c => $('option', Object.assign({ value: c.id }, c.id === cur ? { selected: '' } : {}), c.name)));
       return sel; })()));
+  /* my character is held by someone else: ask the DM */
+  { const want = LS('pd.table.cid'), mine = g.cards[me], held = want && Object.entries(g.cards).find(([u, c]) => u !== me && !c.away && c.card.cid === want);
+    if (held && !(mine && mine.card.cid === want)) kids.push($('div', { class: 'card' }, $('p', { class: 'muted' }, `${held[1].card.name} is already played by ${nameOf(held[0])} on another device.`),
+      g.claims.some(c => c.a === me && c.cid === want) ? $('p', {}, 'Waiting for the DM to confirm…') : $('button', { onclick: () => t.submit('g/claim', { cid: want }) }, 'Ask the DM to move it here'))); }
+  if (inbox.offer) kids.push($('div', { class: 'card' }, $('p', {}, `${nameOf(inbox.offer.from)} wants to hand you the DM role, with the tracker.`),
+    $('div', { class: 'row' }, $('button', { onclick: () => { const o = inbox.offer; inbox.offer = null; applyInit(o.init); t.whisper(o.from, { t: 'ack' }); t.emit('state'); } }, 'Accept'), $('button', { class: 'small', onclick: () => { inbox.offer = null; t.emit('state'); } }, 'Decline'))));
   /* requests */
+  if (isDM) {
+    if (g.claims.length) kids.push($('div', { class: 'card' }, $('h2', {}, 'Character claims'), ...g.claims.map(c => $('div', { class: 'prow' }, $('div', { class: 'nm' }, $('div', {}, `${nameOf(c.a)} asks to play ${(g.cards[c.holder] && g.cards[c.holder].card.name) || 'a character'}`), $('div', { class: 'st' }, `now on ${nameOf(c.holder)}'s device`)),
+      $('button', { class: 'small', onclick: () => t.submit('g/claimdone', { id: c.id, ok: true }) }, 'Move'), $('button', { class: 'small', onclick: () => t.submit('g/claimdone', { id: c.id, ok: false }) }, 'No')))));
+    if (inbox.secrets.length) kids.push($('div', { class: 'card' }, $('h2', {}, 'Secret rolls'), ...inbox.secrets.slice(-10).reverse().map(r => $('div', { class: 'prow' }, $('div', { class: 'nm' }, `${r.who} · ${r.roll.label || r.roll.notation}: `, $('b', {}, String(r.roll.total)), r.roll.detail ? ` (${r.roll.detail})` : '')))));
+    const others = view.members.filter(m => !m.me && m.online);
+    const bagInit = pd() && pd().bag && pd().bag.init;
+    if (g.proj && g.proj.rows.length && !(bagInit && bagInit.rows && bagInit.rows.length)) kids.push($('div', { class: 'card' }, $('p', { class: 'muted' }, 'This device has no tracker, but the table shows an encounter.'),
+      $('button', { onclick: () => { applyInit(rebuildTracker(g.proj)); last.proj = ''; } }, 'Rebuild from table'), $('p', { class: 'muted' }, 'Approximate: monsters shown only as a band get a ≈band tag and no HP.')));
+    if (others.length) { const sel = $('select', { 'aria-label': 'Hand over DM role' }, $('option', { value: '' }, 'Hand over the DM role to…'), ...others.map(m => $('option', { value: m.uid }, m.name)));
+      kids.push($('div', { class: 'card' }, sel, $('div', { class: 'row' }, $('button', { class: 'small', onclick: () => { if (!sel.value) return; const to = sel.value; if (t.whisper(to, { t: 'offer', init: (pd().bag.init) || { rows: [], turn: 0, round: 1 } })) { inbox.pendingTo = to; t.emit('state'); } } }, 'Hand over')), inbox.pendingTo ? $('p', { class: 'muted' }, `Waiting for ${nameOf(inbox.pendingTo)} to accept…`) : null)); }
+  }
   if (isDM) {
     if (g.reqs.length) kids.push($('div', { class: 'card' }, $('h2', {}, 'Requests'), ...g.reqs.map(r => $('div', { class: 'prow' }, $('div', { class: 'nm' }, $('div', {}, r.text), $('div', { class: 'st' }, nameOf(r.a))), $('button', { class: 'small', onclick: () => t.submit('g/reqdone', { id: r.id }) }, 'Done')))));
   } else {
@@ -72,6 +90,17 @@ function renderGame({ table: t, view, $ }) {
   return $('div', {}, ...kids.map(k => k));
 }
 
+function wireWhispers(table) {
+  table.on('whisper', (from, d) => {
+    if (!d || typeof d !== 'object') return;
+    const v2 = table.view(), who = (v2.members.find(m => m.uid === from) || {}).name || 'Player', dm2 = v2.game.dm || v2.host;
+    if (d.t === 'secret' && dm2 === v2.me) inbox.secrets.push({ who, roll: publicRoll({ ...d.roll, secret: false }) || {} });   // only the DM keeps these
+    else if (d.t === 'offer' && from === dm2 && d.init && Array.isArray(d.init.rows)) inbox.offer = { from, init: d.init };
+    else if (d.t === 'ack' && inbox.pendingTo === from && dm2 === v2.me) { inbox.pendingTo = null; table.submit('g/dm', { to: from }); }
+    table.emit('state');
+  });
+}
+
 /* poll the bag and publish what changed (JC-13: no hooks in the sheet or tracker code) */
 function tick() {
   if (!table || !table.active) return;
@@ -80,13 +109,15 @@ function tick() {
   if (v.iAmHost && !g.dm) { table.submit('g/dm', { to: me }); return; }   // the creator becomes the DM (JC-8)
   const cid = LS('pd.table.cid'), ch = cid && (bag.characters || []).find(c => c.id === cid);
   if (ch) {
+    const mine = g.cards[me], busy = Object.entries(g.cards).some(([u, c]) => u !== me && !c.away && c.card.cid === cid);
+    if (!busy && !(mine && mine.card.cid === cid && !mine.away)) last.card = '';   // the character was freed for us (leave or DM-granted claim): publish again
     const card = publicCard(ch, { ac: ch.ac, hp: ch.hp && { cur: ch.hp.cur ?? ch.hp.max, max: ch.hp.max }, conds: ch.conditions, pp: passivePerception(ch) }), sig = JSON.stringify(card);
     if (sig !== last.card) { last.card = sig; table.submit('g/card', { card }); if (!(g.cards[me] && g.cards[me].token)) table.submit('g/token', { token: { kind: 'disc', color: hexOf(card.name), initial: initialOf(card.name) } }); }
   }
   const log = bag.log || [];
   if (last.ts === undefined) last.ts = log.length ? log[log.length - 1].ts : Date.now();   // only rolls made after joining
-  for (const e of log) if (e.ts > last.ts) { last.ts = e.ts; const r = publicRoll(e); if (r) table.submit('g/roll', { roll: { ...r, at: e.ts } }); }
-  if (dm === me) { const I = bag.init || { rows: [] }, sig = JSON.stringify(projectTracker({ rows: I.rows, round: I.round, turn: I.turn })); if (sig !== last.proj) { last.proj = sig; table.submit('g/proj', { proj: JSON.parse(sig) }); } }
+  for (const e of log) if (e.ts > last.ts) { last.ts = e.ts; const r = publicRoll(e); if (r) table.submit('g/roll', { roll: { ...r, at: e.ts } }); else if (e.secret && dm !== me) { const sr = publicRoll({ ...e, secret: false }); if (sr) table.whisper(dm, { t: 'secret', roll: sr }); } }   // a secret roll goes to the DM only (JC-117)
+  if (dm === me) { const I = bag.init || { rows: [] }, sig = JSON.stringify(projectTracker({ rows: I.rows, round: I.round, turn: I.turn })); const rows = JSON.parse(sig).rows.length; if (rows) last.hadRows = true; if (sig !== last.proj && (rows || last.hadRows)) { last.proj = sig; table.submit('g/proj', { proj: JSON.parse(sig) }); } }   // a new DM device with an empty tracker must not wipe the table's last projection: it offers Rebuild instead
 }
 
 export function toggleTable(force) {
@@ -99,7 +130,7 @@ export function toggleTable(force) {
     const root = document.createElement('div'); drawer.append(head, root); document.body.append(drawer);
     const loop = /[?&]tablenet=loopback/.test(location.search);
     table = mountTable({ root, appId: 'pretty-dice', game, renderGame, net: loop ? openLoopbackRoom : undefined, base: location.origin + location.pathname });
-    window.__pdTable = table;
+    wireWhispers(table); window.__pdTable = table; table.pdInbox = inbox;   // tests read the private inbox
     timer = setInterval(() => { tick(); const b = document.getElementById('partybtn'); if (b) { if (table.active) b.dataset.live = '1'; else delete b.dataset.live; } }, POLL_MS);
     drawer.hidden = false; return table;
   }

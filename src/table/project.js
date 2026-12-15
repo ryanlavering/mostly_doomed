@@ -41,3 +41,20 @@ export function publicRoll(e) {
   if (!e || e.secret) return null;
   return {label: str(e.label, 60), notation: str(e.notation, 40), faces: Array.isArray(e.faces) ? e.faces.slice(0, 40).map(f => int(f, -999, 9999, 0)) : [], total: typeof e.total === 'string' ? str(e.total, 40) : int(e.total, -9999, 99999, 0), detail: str(e.detail, 120), notes: Array.isArray(e.notes) ? e.notes.slice(0, 6).map(n => str(n, 80)) : []};
 }
+
+/** DM rebuild (JC-109/JC-123): a tracker seeded from the last projection when the old DM device is gone. Exact HP survives only for rows that were shown exactly;
+    a monster known only by its band gets a '≈band' condition and no HP, never a made-up number. */
+export function rebuildTracker(proj) {
+  const rows = ((proj && proj.rows) || []).map(r => {
+    const o = {name: r.name, total: r.total, kind: r.kind === 'pc' ? 'pc' : 'npc'};
+    if (r.hp) o.hp = {cur: r.hp.cur, max: r.hp.max};
+    const conds = [...(r.conds || [])];
+    if (!r.hp && r.band && r.band !== 'healthy') conds.push('≈' + r.band);
+    if (conds.length) o.conds = conds;
+    if (r.dead || r.band === 'defeated') o.dead = true;
+    if (r.cid) o.cid = r.cid;
+    return o;
+  });
+  const turn = Math.max(0, ((proj && proj.rows) || []).findIndex(r => r.active));
+  return {round: (proj && proj.round) || 1, turn, rows};
+}
