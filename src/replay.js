@@ -1,5 +1,5 @@
 // Step trail recorder and target grammar (docs/design/replay-and-audit.md, step 2). Off by default: no listeners and no buffer until start().
-// A step is { t, k, tgt, v?, weak? }: k is tap | fill | select | key | scroll | resize | roll. Targets are named, in order: #id, role:Name@scope, row:key.
+// A step is { t, k, tgt, v?, weak? }: k is tap | fill | select | key | scroll | resize | roll | cell (a map tap, v = [x, y] in cells). Targets are named, in order: #id, role:Name@scope, row:key.
 const GENERATED = /\d{3,}|^[a-z]{1,2}\d+$/i;
 export const RING = 500;
 
@@ -62,7 +62,8 @@ export function createRecorder() {
   const push = s => { buf.push({ t: Math.round(performance.now() - t0), ...s }); if (buf.length > RING) buf.shift(); };
   const fromEl = (k, e, extra) => { const r = targetFor(e); if (r) push({ k, tgt: r.tgt, ...(r.weak ? { weak: true } : {}), ...extra }); };
   const onChipTap = e => fromEl('tap', e.target);   // a tap on a Strip chip (the chip's pointer handlers leave no click)
-  const onClick = e => { if (e.target && e.target.id === 'stage') return; fromEl('tap', e.target); };
+  const onMapTap = e => { const c = e.target, d = e.detail || {}; if (!Number.isInteger(d.x) || !Number.isInteger(d.y)) return; const r = targetFor(c); if (r) push({ k: 'cell', tgt: r.tgt, ...(r.weak ? { weak: true } : {}), v: [d.x, d.y] }); };   // a tap on a map cell (v5.2e): the cell, not the pixel
+  const onClick = e => { if (e.target && (e.target.id === 'stage' || (e.target.dataset && e.target.dataset.map))) return; fromEl('tap', e.target); };
   const onChange = e => { const t = e.target; if (!t || !t.tagName) return; if (t.tagName === 'SELECT') fromEl('select', t, { v: t.value }); else if (t.type === 'checkbox' || t.type === 'radio') fromEl('tap', t); else { const last = buf[buf.length - 2]; if (buf.length && last && last.k === 'fill' && last.enter && last.v === t.value && buf[buf.length - 1].k === 'key') return; fromEl('fill', t, { v: t.value }); } };
   const onKey = e => { const k = e.key.toLowerCase();
     if (k === 'enter' && e.target && /^(input)$/i.test(e.target.tagName) && e.target.type !== 'checkbox') {   // Enter commits a field (the quick roll box, tracker forms): the final value first, then the key
@@ -71,8 +72,8 @@ export function createRecorder() {
   const onResize = () => push({ k: 'resize', v: [innerWidth, innerHeight] });
   const api = {
     get on() { return on; },
-    start(fn) { if (on) return api; on = true; t0 = performance.now(); if (fn) { snapFn = fn; try { startSnap = fn(); } catch { startSnap = null; } } document.addEventListener('click', onClick, true); document.addEventListener('pd-chip-tap', onChipTap, true); document.addEventListener('change', onChange, true); document.addEventListener('keydown', onKey, true); document.addEventListener('scroll', onScroll, true); addEventListener('resize', onResize); return api; },
-    stop() { if (!on) return api; on = false; document.removeEventListener('click', onClick, true); document.removeEventListener('pd-chip-tap', onChipTap, true); document.removeEventListener('change', onChange, true); document.removeEventListener('keydown', onKey, true); document.removeEventListener('scroll', onScroll, true); removeEventListener('resize', onResize); for (const t of timers.values()) clearTimeout(t); timers.clear(); return api; },
+    start(fn) { if (on) return api; on = true; t0 = performance.now(); if (fn) { snapFn = fn; try { startSnap = fn(); } catch { startSnap = null; } } document.addEventListener('click', onClick, true); document.addEventListener('pd-chip-tap', onChipTap, true); document.addEventListener('pd-map-tap', onMapTap, true); document.addEventListener('change', onChange, true); document.addEventListener('keydown', onKey, true); document.addEventListener('scroll', onScroll, true); addEventListener('resize', onResize); return api; },
+    stop() { if (!on) return api; on = false; document.removeEventListener('click', onClick, true); document.removeEventListener('pd-chip-tap', onChipTap, true); document.removeEventListener('pd-map-tap', onMapTap, true); document.removeEventListener('change', onChange, true); document.removeEventListener('keydown', onKey, true); document.removeEventListener('scroll', onScroll, true); removeEventListener('resize', onResize); for (const t of timers.values()) clearTimeout(t); timers.clear(); return api; },
     clear() { buf = []; t0 = performance.now(); if (snapFn) { try { startSnap = snapFn(); } catch { startSnap = null; } } return api; },
     /** The bag and screen as they were when the trail began, so the steps can be replayed from there. */
     startSnapshot() { return startSnap; },

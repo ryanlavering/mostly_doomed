@@ -56,6 +56,7 @@ export async function runReplay(page, blob, { baseURL = '', vp = null, lenient =
             else if (s.k === 'fill') await loc.fill(String(s.v ?? ''), { timeout: 1500 });
             else if (s.k === 'select') await loc.selectOption(String(s.v ?? ''), { timeout: 1500 });
             else if (s.k === 'key') await loc.press(String(s.v), { timeout: 1500 });
+            else if (s.k === 'cell') { const pos = await loc.evaluate((e, c) => { const r = e.getBoundingClientRect(), w = +e.dataset.w, h = +e.dataset.h; return { x: (c[0] + .5) * r.width / w, y: (c[1] + .5) * r.height / h }; }, s.v); await loc.click({ position: pos, timeout: 1500, force: true }); }
             else if (s.k === 'scroll') { await loc.evaluate((e, y) => { e.scrollTop = y; }, s.v); }
             lastErr = null; break;
           } catch (e) { lastErr = e; }

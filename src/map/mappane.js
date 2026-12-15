@@ -54,7 +54,7 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
     kids.push($('div', { class: 'row' }, sz, $('button', { class: 'small', onclick: () => { const n = +sz.value, nm = makeMap(n, n); nm.unrevealed = []; nm.secret = []; nm.label = ''; st.local = nm; saveLocal(t, nm); redo(); } }, m ? 'New map' : 'Create map')));
   }
   if (!m) return $('div', { class: 'card' }, $('h2', {}, 'Map'), ...kids, $('p', { class: 'muted' }, isDM ? 'Create a map to start. It stays on this device; players see only what you reveal.' : 'The DM has not shared a map yet.'));
-  const C = st.cell, cv = $('canvas', { width: m.w * C, height: m.h * C, 'aria-label': 'Map', style: 'touch-action:manipulation;max-width:none;background:#000;border-radius:8px' });
+  const C = st.cell, cv = $('canvas', { width: m.w * C, height: m.h * C, 'aria-label': 'Map', 'data-map': '1', 'data-w': m.w, 'data-h': m.h, style: 'touch-action:manipulation;max-width:none;background:#000;border-radius:8px' });
   const tokens = Object.entries(g.pos);
   const draw = () => {
     const x = cv.getContext('2d'); x.clearRect(0, 0, cv.width, cv.height);
@@ -89,6 +89,7 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
   };
   cv.addEventListener('pointerdown', e => {
     const c = at(e); if (c.x < 0 || c.y < 0 || c.x >= m.w || c.y >= m.h) return;
+    cv.dispatchEvent(new CustomEvent('pd-map-tap', { bubbles: true, detail: c }));   // the replay recorder records the cell
     const hit = tokenAt(c);
     if (isDM && st.tool === 'place') { if (st.placeKey) { t.submit('g/place', { key: st.placeKey, x: c.x, y: c.y, sz: 1 }); st.placeKey = ''; st.tool = 'move'; } return redo(); }
     if (isDM && st.tool === 'remove') { if (hit) t.submit('g/unplace', { key: hit[0] }); return; }
