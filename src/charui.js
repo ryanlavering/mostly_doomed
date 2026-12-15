@@ -71,6 +71,14 @@ export function makeCharOps({ getBag, save, slug, uniqueId, uniqueName }) {
       const before = cleanConds(c.conditions), next = toggleCond(before, name, on); if (next.length === before.length && next.every((x, i) => x === before[i])) return { ok: true, conditions: next };
       c.conditions = next; const now = next.some(x => x.toLowerCase() === name.toLowerCase()); this.event(id, 'cond', `${name} ${now ? 'on' : 'off'}`, { name, on: now }); return { ok: true, conditions: next };
     },
+    /** Exhaustion level 0 to 6 (SRD 5.1): 0 removes the Exhausted condition; level 6 is death (advisory). One `cond` line in the log. */
+    setExhaustion(id, n) {
+      const c = find(id); if (!c) return { ok: false, errors: ['No such character'] }; n = Math.max(0, Math.min(6, n | 0));
+      const had = Number.isInteger(c.exhaustion) ? c.exhaustion : cleanConds(c.conditions).some(x => x.toLowerCase() === 'exhausted') ? 1 : 0; if (had === n) return { ok: true, level: n };
+      const conds = toggleCond(cleanConds(c.conditions), 'Exhausted', n > 0); const patch = { conditions: conds }; if (n > 0) patch.exhaustion = n;
+      const r = this.edit(id, patch); if (!r.ok) return r; if (n === 0 && find(id).exhaustion !== undefined) delete find(id).exhaustion;
+      this.event(id, 'cond', n ? `Exhaustion level ${n}` : 'Exhaustion cleared', { name: 'Exhausted', on: n > 0, level: n }); return { ok: true, level: n };
+    },
     /** Add XP (0 or more); one `xp` line in the log. */
     addXp(id, n) {
       const c = find(id); if (!c) return { ok: false, errors: ['No such character'] };
@@ -109,7 +117,9 @@ export function makeCharOps({ getBag, save, slug, uniqueId, uniqueName }) {
       const its = (c.items || []).map(i => ((i.recharge === 'long' && long) || i.recharge === 'short') && Number.isInteger(i.usesMax) && (i.uses ?? i.usesMax) < i.usesMax ? { ...i, uses: i.usesMax } : i), nItems = its.filter((i, k) => i !== c.items[k]).length;
       if (nItems) { patch.items = its; bits.push(nItems === 1 ? '1 item' : nItems + ' items'); }
       if (c.death) { delete c.death; bits.push('death saves'); }
+      const exLv = long && Number.isInteger(c.exhaustion) ? c.exhaustion : (long && cleanConds(c.conditions).some(x => x.toLowerCase() === 'exhausted') ? 1 : 0);
       if (Object.keys(patch).length) { const r = this.edit(id, patch); if (!r.ok) return r; }
+      if (exLv) { this.setExhaustion(id, exLv - 1); bits.push('1 exhaustion level'); }
       const text = `${long ? 'Long' : 'Short'} rest: ${bits.length ? bits.join(', ') + ' back' : 'nothing to restore'}`; this.event(id, 'rest', text, { kind, restored: bits });
       return { ok: true, text, restored: bits };
     },
@@ -281,15 +291,15 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
         else { act('Add XP', 'pri', n => ops.addXp(c.id, n)); if (levelOf(c) < SHEETS[c.system || '5e'].maxLevel) act('Level up…', levelUpReady(c) ? 'pri' : '', () => { view.lvRoll = undefined; go('levelup', c.id); return { ok: true, stay: true }; }); } };
       if (c.hp) { const p = pill('HP', `${c.hp.cur ?? c.hp.max} / ${c.hp.max}`, 'hp wide'); p.id = 'chhppill'; p.tabIndex = 0; p.setAttribute('role', 'button'); p.title = 'Tap to take damage or heal'; const f = el('i'); f.style.width = Math.max(0, Math.min(100, 100 * (c.hp.cur ?? c.hp.max) / c.hp.max)) + '%'; p.prepend(f); p.onclick = () => open('hp'); r.append(p); }
       if (typeof c.ac === 'number') r.append(pill('AC', c.ac, 'wide2'));
-      if (!c.system || c.system === '5e') { const sp = pill('Speed', `${speedOf(c)} ft`, 'wide2'); sp.id = 'chspeed'; sp.title = [c.moves, ...speedAdvice(c.conditions)].filter(Boolean).join(' · '); r.append(sp); if (c.moves) { const mv = pill('Other moves', c.moves, 'wide2'); mv.id = 'chmovespill'; r.append(mv); } }   // card .72
+      if (!c.system || c.system === '5e') { const sp = pill('Speed', `${speedOf(c)} ft`, 'wide2'); sp.id = 'chspeed'; sp.title = [c.moves, ...speedAdvice(c.conditions, c.exhaustion)].filter(Boolean).join(' · '); r.append(sp); if (c.moves) { const mv = pill('Other moves', c.moves, 'wide2'); mv.id = 'chmovespill'; r.append(mv); } }   // card .72
       const nx = xpForNext(c), xp = pill('XP', `${c.xp || 0}${nx ? ' / ' + nx : ''}`, levelUpReady(c) ? 'on wide2' : 'wide2'); xp.id = 'chxppill'; xp.tabIndex = 0; xp.setAttribute('role', 'button'); xp.title = 'Tap to add XP or level up'; xp.onclick = () => open('xp'); r.append(xp);
       wrap.append(r, panel); { const adv = speedAdvice(c.conditions); if (adv.length && (!c.system || c.system === '5e')) { const h = el('div', 'ch-hint'); h.id = 'chspeedadv'; h.textContent = adv.join(' '); wrap.append(h); } } if (view.panel === 'hp' && c.hp || view.panel === 'xp') open(view.panel);
       {   // conditions (round 7: Frightened and Poisoned had nowhere to live): chips for the active ones, a palette to turn more on or off
         const cr = el('div', 'ch-conds'); cr.id = 'chconds'; const act = cleanConds(c.conditions);
-        for (const n of act) { const ch = el('button', 'ch-chip trait', n + ' ✕'); ch.type = 'button'; ch.dataset.cond = n; ch.setAttribute('aria-label', `${n}: tap to remove`); ch.onclick = () => { ops.setCondition(c.id, n, false); fresh(); }; cr.append(ch); }
+        for (const n of act) { const ex = n.toLowerCase() === 'exhausted' ? (c.exhaustion || 1) : 0, ch = el('button', 'ch-chip trait', (ex ? `${n} ${ex}` : n) + ' ✕'); ch.type = 'button'; ch.dataset.cond = n; ch.setAttribute('aria-label', `${n}: tap to remove`); ch.onclick = () => { if (ex) ops.setExhaustion(c.id, 0); else ops.setCondition(c.id, n, false); fresh(); }; cr.append(ch); }
         const more = el('button', 'ch-chip', view.condOpen ? 'Done' : act.length ? '+' : '+ Condition'); more.type = 'button'; more.id = 'chcondmore'; more.setAttribute('aria-label', 'Conditions'); more.onclick = () => { view.condOpen = !view.condOpen; fresh(); }; cr.append(more);
         wrap.append(cr);
-        if (view.condOpen) { const pal = el('div', 'ch-chips'); pal.id = 'chcondpal'; for (const n of CONDITIONS) { const on = act.some(x => x.toLowerCase() === n.toLowerCase()), ch = el('button', 'ch-chip' + (on ? ' trait' : ''), n); ch.type = 'button'; ch.dataset.cond = n; ch.setAttribute('aria-pressed', on); ch.onclick = () => { ops.setCondition(c.id, n, !on); fresh(); }; pal.append(ch); } wrap.append(pal); }
+        if (view.condOpen) { const pal = el('div', 'ch-chips'); pal.id = 'chcondpal'; for (const n of CONDITIONS) { const on = act.some(x => x.toLowerCase() === n.toLowerCase()), lv = n === 'Exhausted' && on ? (c.exhaustion || 1) : 0, ch = el('button', 'ch-chip' + (on ? ' trait' : ''), lv ? `${n} ${lv}` : n); ch.type = 'button'; ch.dataset.cond = n; ch.setAttribute('aria-pressed', on); ch.onclick = () => { if (n === 'Exhausted') ops.setExhaustion(c.id, on ? (lv >= 6 ? 0 : lv + 1) : 1); else ops.setCondition(c.id, n, !on); fresh(); }; if (n === 'Exhausted') ch.title = 'Exhaustion levels 0 to 6: each tap raises it by one, past 6 clears it. A long rest lowers it by one.'; pal.append(ch); } wrap.append(pal); }
       }
       { const latest = (c.log || []).length && c.log[c.log.length - 1].type === 'hp' ? c.log[c.log.length - 1] : null;   // only while it is the newest thing in the log (a level-up makes it stale)   // PD-142.14.4.1.3: the last HP change can be undone right where it was made
         if (latest && !latest.undone && Number.isInteger(latest.data && latest.data.from)) { const u = el('div', 'ch-undo'); u.id = 'chhpundo'; u.append(el('span', '', latest.text), btn('Undo', '', () => { ops.undo(c.id, latest.id); fresh(); })); wrap.append(u); } } }
@@ -310,6 +320,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
         b.onclick = () => { const n = { ...(c.active || {}) }; if (n[id]) delete n[id]; else n[id] = true; if (ops.edit(c.id, { active: n }).ok) go('sheet', c.id); }; strip.append(b); };
       tog('adv', 'Advantage', 'Your next d20 roll is made with advantage (two dice, keep the higher), then this switches off'); tog('dis', 'Disadvantage', 'Your next d20 roll is made with disadvantage (two dice, keep the lower), then this switches off');
       for (const id of c.traits || []) { const tr = TRAITS[id]; if (tr && tr.toggle) tog(id, tr.name, tr.summary + (id === 'reckless-attack' ? '' : ' Stays on until you switch it off.')); }
+      if (cleanConds(c.conditions).some(x => x.toLowerCase() === 'frightened')) tog('notinsight', 'Not in sight', 'Frightened: the source of your fear is out of sight for your next roll, so Frightened gives no disadvantage on it. Switches off after one roll.');
       for (const [id, sw] of Object.entries(SWITCHES)) tog(id, sw.name, sw.summary + (id === 'guidance' ? ' Switches off after one check.' : ' Stays on until you switch it off.'));   // received from someone else's spell: every sheet has them
       wrap.append(strip);
     }
@@ -323,7 +334,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
       const rr = el('div', 'ch-acts ch-restrow'); rr.id = 'chrest'; const rbox = el('div', 'ch-restbox'); rbox.id = 'chrestbox'; rbox.hidden = true;
       const close = () => { rbox.hidden = true; rbox.replaceChildren(); };
       const apply = (kind) => { const snap = ops.snapshot(c.id), r = ops.rest(c.id, kind); if (!r.ok) { rbox.replaceChildren(el('div', 'ch-errs', r.errors.join('; '))); return; } go('sheet', c.id); if (r.restored && r.restored.length) offerUndo(r.text + '.', () => { ops.restore(snap); go('sheet', c.id); }); else showNote(r.text + '.'); };   // round 14: a rest that restored nothing has nothing to undo
-      const openRest = kind => { const long = kind === 'long'; rbox.hidden = false; rbox.dataset.k = kind; rbox.replaceChildren(el('div', 'ch-hint', long ? 'Long rest: spell slots, HP, half your hit dice (at least one) and items that come back on a rest. Exhaustion levels are not tracked, lower them yourself.' : (casterKind(c) === 'pact' ? 'Short rest: pact slots and items that come back on a short rest. You can also spend hit dice to heal.' : 'Short rest: items that come back on a short rest. You can also spend hit dice to heal.')));
+      const openRest = kind => { const long = kind === 'long'; rbox.hidden = false; rbox.dataset.k = kind; rbox.replaceChildren(el('div', 'ch-hint', long ? 'Long rest: spell slots, HP, half your hit dice (at least one) and items that come back on a rest. A long rest also lowers exhaustion by one level.' : (casterKind(c) === 'pact' ? 'Short rest: pact slots and items that come back on a short rest. You can also spend hit dice to heal.' : 'Short rest: items that come back on a short rest. You can also spend hit dice to heal.')));
         const row = el('div', 'ch-acts'); row.append(btn(long ? 'Take a long rest' : 'Take a short rest', 'pri', () => apply(kind)));
         if (!long && c.hp && c.hitDie && hitDiceLeft(c) > 0) row.append(btn(`Spend a hit die (${hitDiceLeft(c)} left)`, '', () => { rollDie(c.id, c.hitDie, 'Short rest hit die', v => { ops.spendHitDie(c.id, v); go('sheet', c.id); }); }));
         row.append(btn('Cancel', '', close)); rbox.append(row); };

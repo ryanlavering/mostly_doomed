@@ -101,12 +101,12 @@ export const publicLog = log => (Array.isArray(log) ? log : []).filter(e => !isS
 /** Advisory notes for a roll made by a character who has conditions (PD-142.14.40). Nothing is changed in the roll: the player and DM decide.
  *  tags: the roll's tags ('attack' | 'check' | 'save' ...). Rules paraphrase the SRD 5.1 (CC-BY-4.0). Returns a list of short sentences. */
 /** What the character's conditions do to movement, as plain advisory lines (never changes the speed shown). */
-export function speedAdvice(conds) {
+export function speedAdvice(conds, exhaustion = 0) {
   const has = n => (conds || []).some(c => String(c.name || c).toLowerCase() === n.toLowerCase()), out = [];
   const zero = ['Grappled', 'Restrained', 'Paralyzed', 'Petrified', 'Stunned', 'Unconscious'].filter(has);
   if (zero.length) out.push(`${zero.join(', ')}: speed is 0.`);
   if (has('Prone')) out.push('Prone: crawling costs 1 extra foot per foot; standing up costs half your movement.');
-  if (has('Exhausted')) out.push('Exhausted: speed is halved from level 2 and 0 at level 5 (levels are not tracked).');
+  if (has('Exhausted')) { const lv = Math.max(1, exhaustion | 0); out.push(`Exhausted level ${lv}: ` + [lv >= 2 ? 'speed halved' : '', lv >= 4 ? 'hit point maximum halved' : '', lv >= 5 ? 'speed 0' : '', lv >= 6 ? 'death' : ''].filter(Boolean).join(', ').replace(/^$/, 'disadvantage on ability checks') + '.'); }
   return out;
 }
 export function conditionAdvice(conds, tags = []) {
@@ -122,10 +122,11 @@ export function conditionAdvice(conds, tags = []) {
 /** Conditions that change the d20 itself (SRD 5.1), applied automatically since v5.0: { adv: [names], dis: [names] } for a roll with these tags.
  *  tags: 'attack' | 'check' | 'save' ('death' = a death save, which is no ability save). ability: the roll's ability key ('dex'...) or null.
  *  Frightened is applied as if the source of fear is in sight; the player cancels it with the Advantage toggle (they cancel each other). */
-export function conditionDice(conds, tags = [], ability = null) {
+export function conditionDice(conds, tags = [], ability = null, exhaustion = 0) {
   const has = new Set(cleanConds(conds || [])), atk = tags.includes('attack'), chk = tags.includes('check'), sv = tags.includes('save') && !tags.includes('death'), adv = [], dis = [];
   const d = (c, on) => { if (on && has.has(c)) dis.push(c); };
-  d('Blinded', atk); d('Poisoned', atk || chk); d('Prone', atk); d('Restrained', atk || (sv && ability === 'dex')); d('Frightened', atk || chk); d('Exhausted', chk);
+  d('Blinded', atk); d('Poisoned', atk || chk); d('Prone', atk); d('Restrained', atk || (sv && ability === 'dex')); d('Frightened', atk || chk);
+  { const lv = has.has('Exhausted') ? Math.max(1, exhaustion | 0) : 0; if (lv >= 1 && chk) dis.push(lv > 1 || exhaustion ? `Exhausted ${lv}` : 'Exhausted'); if (lv >= 3 && (atk || sv)) dis.push(`Exhausted ${lv}`); }   /* SRD 5.1: level 1 checks, level 3 attacks and saves; a bare Exhausted chip counts as level 1 */
   if (atk && has.has('Invisible')) adv.push('Invisible');
   return { adv, dis };
 }

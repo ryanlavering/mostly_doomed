@@ -58,3 +58,32 @@ utest('Bless shows on the sheet for anyone, adds 1d4 to a quick attack roll and 
   const r = await app.run(pd => { pd.initOps.add([{ name: 'Brun', total: 15, cid: pd.charOps.list()[0].id }, { name: 'Orc', total: 10 }]); pd.initOps.next(); return pd.charOps.list()[0].active; });
   uexpect(r['reckless-attack']).toBeUndefined(); uexpect(r.bless).toBe(true);
 });
+
+import { conditionDice } from '../src/dmkit.js';
+test('@quick exhaustion levels: 1 checks, 3 attacks and saves; a bare Exhausted chip is level 1', () => {
+  const dis = (lv, tags) => conditionDice(['Exhausted'], tags, null, lv).dis.length;
+  expect(dis(0, ['check'])).toBe(1); expect(dis(0, ['attack'])).toBe(0);   // a bare chip
+  expect(dis(1, ['check'])).toBe(1); expect(dis(2, ['attack'])).toBe(0); expect(dis(2, ['save'])).toBe(0);
+  expect(dis(3, ['attack'])).toBe(1); expect(dis(3, ['save'])).toBe(1); expect(dis(4, ['check'])).toBe(2 - 1 || 1);
+  expect(conditionDice([], ['check'], null, 4).dis.length).toBe(0);   // no condition, no effect
+});
+test('@quick Frightened: a one-roll "not in sight" switch removes only that source and is used up', () => {
+  const ch = mk({ conditions: ['Frightened', 'Poisoned'], active: { notinsight: true } });
+  const r = go(ch, ['attack'], 'str'); expect(r.terms[0].keep).toEqual({ mode: 'l', n: 1 }); expect(r.consumed).toContain('notinsight');
+  expect(r.notes.map(n => n.text).join()).toMatch(/Poisoned/); expect(r.notes.map(n => n.text).join()).not.toMatch(/Disadvantage: Frightened/);
+  const only = go(mk({ conditions: ['Frightened'], active: { notinsight: true } }), ['check'], 'wis'); expect(only.terms[0].keep).toBeUndefined();
+  expect(go(mk({ conditions: ['Frightened'] }), ['check'], 'wis').terms[0].keep).toEqual({ mode: 'l', n: 1 });
+});
+utest('exhaustion levels on the sheet: the palette raises the level, it changes the d20 at level 3, a long rest lowers it', async ({ app, page }) => {
+  await app.open({ seed: 4 });
+  const id = await app.run(pd => { const o = pd.charOps; o.list().slice().forEach(c => o.remove(c.id)); return o.create('Tir'); });
+  await app.nav.openSheet();
+  await page.locator('#chcondmore').click();
+  for (let i = 0; i < 3; i++) await page.locator('#chcondpal [data-cond="Exhausted"]').click();
+  await uexpect(page.locator('#chconds [data-cond="Exhausted"]')).toContainText('Exhausted 3');
+  expect(await app.run(pd => pd.charOps.list()[0].exhaustion)).toBe(3);
+  const r = await app.run(pd => { const o = pd.charOps; const c = o.list()[0]; o.rest(c.id, 'long'); return o.list()[0].exhaustion; });
+  expect(r).toBe(2);
+  await app.run(pd => { const o = pd.charOps, c = o.list()[0]; o.setExhaustion(c.id, 0); });
+  expect(await app.run(pd => ({ e: pd.charOps.list()[0].exhaustion, c: pd.charOps.list()[0].conditions }))).toEqual({ e: undefined, c: [] });
+});

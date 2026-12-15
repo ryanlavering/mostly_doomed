@@ -63,7 +63,8 @@ export function resolveRoll(roll, character, tags = [], effects = null) {
     else if (e.kind === 'prof') { const b = Math.floor(profOf(character) * e.rank); if (b) { mod += b; notes.push({ trait: e.featureId, name: e.src, text: e.note }); } }
   }
   if (['attack', 'check', 'save', 'initiative'].some(t => tags.includes(t))) {   // universal toggles (PD-142.14.52) and conditions join the same pool; toggles clear after the roll that used them (consumed)
-    const cd = conditionDice(character && character.conditions, tags, roll.ability), others = [];
+    const sight = !!act.notinsight, cd = conditionDice(character && sight ? (character.conditions || []).filter(x => String(x.name || x).toLowerCase() !== 'frightened') : character && character.conditions, tags, roll.ability, character && character.exhaustion), others = [];
+    if (sight && cleanHas(character && character.conditions, 'frightened')) { consumed.push('notinsight'); notes.push({ trait: 'cond', name: 'Frightened', text: 'Frightened: the source is not in sight this roll' }); }
     if (act.adv) { advS.push({ label: 'switched on', toggle: 'adv' }); consumed.push('adv'); }
     if (act.dis) { disS.push({ label: 'switched on', toggle: 'dis' }); consumed.push('dis'); }
     for (const c of cd.adv) advS.push({ label: c, cond: true }); for (const c of cd.dis) disS.push({ label: c, cond: true });
@@ -83,6 +84,7 @@ export function resolveRoll(roll, character, tags = [], effects = null) {
   const modText = applied.map(a => `${signed(a.sign * a.value)} ${a.name}`).join(' ');
   return { terms, mod, ...(roll.group > 1 ? { group: roll.group } : {}), applied, notes, modText, consumed };
 }
+const cleanHas = (conds, n) => (conds || []).some(x => String(x.name || x).toLowerCase() === n);
 /** Does an effect's gate hold? Slice 1 knows toggle, ability and offer; gates for later slices (armor, weapon...) do not hold yet, so those effects stay off. */
 function gateOk(when, act, ability) {
   if (!when) return true;
