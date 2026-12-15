@@ -136,6 +136,7 @@ import { straddlePlan, decalPieces, decalScale, STRADDLE_FAMILIES } from './stra
 import { U, makeMaterial, makeUniforms } from './material.js';
 import { STONES, STONE_KEYS, SUBSTRATES, bindState, hsl, pickPaint } from './substrates.js';
 import { STAT_NAMES, sheetRolls, enableDebugSystems } from './characters.js';
+import { effectsOf } from './effects.js';
 import { PACK_SRD51 } from './pack-srd51.js';
 import { renderLookup, chooserSelect } from './lookup.js';
 import { normalizePack, searchRef, REF_SECTIONS, searchMonsters, findMonster, monsterForm, attackRolls, conditionRules, loadUserPacks, saveUserPack, removeUserPack } from './packs.js';
@@ -1270,7 +1271,7 @@ function renderSheet(){ $('sheetgo').hidden=roomNow()!=='play'; for(const b of d
     (()=>{ const t=el('div','tile plus'); t.append(el('div','th','+'),el('div','nm','Add')); t.onclick=()=>openMenu(t,addItems()); return t; })()); }
 const SHEETTAB_KEY='prettydice.sheettab';   // PD-213: the Bag reopens on the tab last used (per device; not part of the bag file)
 let sheetTab='designs'; try{ if(localStorage.getItem(SHEETTAB_KEY)==='sets') sheetTab='sets'; }catch{}
-const packRef=()=>({weapon:n=>{ const t=String(n||'').trim().toLowerCase(); for(const p of allPacks()) for(const w of p.weapons||[]) if(w.name.toLowerCase()===t) return w; return null; },spell:n=>{ const t=String(n||'').trim().toLowerCase(); for(const p of allPacks()) for(const w of p.spells||[]) if(w.name.toLowerCase()===t) return w; return null; },
+const packRef=()=>({armor:n=>{ const t=String(n||'').trim().toLowerCase(); for(const p of allPacks()) for(const w of p.armor||[]) if(w.name.toLowerCase()===t) return w; return null; },weapon:n=>{ const t=String(n||'').trim().toLowerCase(); for(const p of allPacks()) for(const w of p.weapons||[]) if(w.name.toLowerCase()===t) return w; return null; },spell:n=>{ const t=String(n||'').trim().toLowerCase(); for(const p of allPacks()) for(const w of p.spells||[]) if(w.name.toLowerCase()===t) return w; return null; },
   shop:(q,max=8)=>{ const t=String(q||'').trim().toLowerCase(), out=[]; for(const p of allPacks()) for(const [sec,list] of [['weapons',p.weapons],['armor',p.armor],['gear',p.gear]]) for(const w of list||[]){ const cp=parseCost(w.cost); if(cp===null||(t&&!w.name.toLowerCase().includes(t))) continue; out.push({name:w.name,section:sec,cp,cost:w.cost,type:sec==='armor'?(/shield/i.test(w.name)?'shield':'armor'):sec==='weapons'?(/ranged/i.test(w.category||'')?'ranged':(/two-handed/i.test(w.properties||'')?'twohand':'melee')):'generic',weight:w.weight||''}); } out.sort((a,b)=>(a.name.toLowerCase().startsWith(t)?0:1)-(b.name.toLowerCase().startsWith(t)?0:1)||a.name.localeCompare(b.name)); return out.slice(0,max); }});
 const designThumb=id=>{ if(!bag) return null; const e=(id&&entryOf(id))||bag.designs[0]; if(!e) return null; const t=el('span','th'); t.style.backgroundImage=thumbStyle(bag.pending[e.id]||e.design,e.id); t.title=e.name; return t; };
 const charThumb=cid=>{ const c=cid&&chars&&chars.ops.find(cid); if(!c) return null; const t=designThumb(c.design||null); if(t){ t.classList.add('lithumb'); t.title=`${c.name}: ${t.title}`; } return t; };   /* design chip for roll-log lines and initiative rows */
@@ -1331,7 +1332,7 @@ function sheetRoll(cid,key,mode){ const c=chars.ops.find(cid); if(!c||gameRun())
     if(typeof renderSheet==='function'){ try{ renderSheet(); }catch(e){} }   /* round 14: the pips repaint at once (the first tap used to leave them stale) */
     offerCommit(sp?`${sp.name}: cast${r&&!r.none?` (level ${r.level} slot spent)`:''}.`:`${row.label}: DC ${row.dc}.`,snap,{cast:!!sp}); return true; }
   const critKey='crit:'+key, crit=row.tags.includes('damage')&&c.active&&c.active[critKey];
-  const res=resolveRoll({terms:crit?row.terms.map(t=>({...t,count:t.count*2})):row.terms,mod:row.bonus,ability:row.ability,sheet:true},c,row.tags); if(res.error) return false;
+  const res=resolveRoll({terms:crit?row.terms.map(t=>({...t,count:t.count*2})):row.terms,mod:row.bonus,ability:row.ability,sheet:true},c,row.tags,row.fx?[...effectsOf(c),...row.fx]:null); if(res.error) return false;
   if(crit){ res.consumed.push(critKey); res.notes.push({trait:'crit',name:'Critical hit',text:'Critical hit: the dice are doubled'}); }
   if(c.active&&res.consumed&&res.consumed.length) chars.ops.edit(cid,{active:Object.fromEntries(Object.entries(c.active).filter(([k])=>!res.consumed.includes(k)))});   /* decision 13: Advantage and Disadvantage clear after the roll they were used on */
   for(const t of conditionNotes(c.conditions,row.tags)) res.notes.push({trait:'cond',name:'Condition',text:t});   /* round 11: advisory condition lines on every sheet roll (quick and mat), never changing the dice */

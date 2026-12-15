@@ -59,6 +59,8 @@ export function validateEffect(e) {
   if (e.kind === 'prof' && typeof e.what !== 'string') return 'prof needs "what"';
   if (e.kind === 'toggle' && (typeof e.id !== 'string' || !e.id)) return 'toggle needs an id';
   if (e.kind === 'dice' && !/^d\d{1,3}$/.test(String(e.die))) return 'dice needs a die like d4';
+  if (e.kind === 'ac') { if ((e.base === undefined) === (e.bonus === undefined)) return 'ac needs a base or a bonus formula'; const bad = checkFormula(e.base ?? e.bonus); if (bad) return `ac formula: ${bad}`; }
+  if (e.when && e.when.shield !== undefined && !['none', 'any'].includes(e.when.shield)) return `unknown shield gate "${e.when.shield}"`;
   if (e.kind === 'toggle' && e.scope !== undefined && !['roll', 'turn', 'sticky'].includes(e.scope)) return 'toggle scope must be roll, turn or sticky';
   return null;
 }
@@ -81,6 +83,10 @@ export const FEATURES = {
       { kind: 'bonus', on: ['damage'], value: '2+min(1,floor(level/9))+min(1,floor(level/16))', when: { toggle: 'rage', ability: ['str'] }, note: 'Rage: bonus damage with a Strength weapon' }] },
   'reckless-attack': { id: 'reckless-attack', name: 'Reckless Attack', source: 'Barbarian', requires: { class: 'barbarian' }, toggle: true, summary: 'Barbarian: advantage on your Strength melee attacks this turn; attacks against you have advantage until your next turn. Clears when the tracker moves on.', note: 'Reckless Attack: advantage on Strength attacks (attacks against you have advantage)',
     effects: [{ kind: 'toggle', id: 'reckless-attack', label: 'Reckless', scope: 'turn' }, { kind: 'adv', on: ['attack'], when: { toggle: 'reckless-attack', ability: ['str'] } }] },
+  'unarmored-defense-barbarian': { id: 'unarmored-defense-barbarian', name: 'Unarmored Defense (Barbarian)', source: 'Barbarian', requires: { class: 'barbarian' }, summary: 'Barbarian, wearing no armor: AC is 10 + Dexterity + Constitution (a shield still counts).', note: 'Unarmored Defense: 10 + Dex + Con',
+    effects: [{ kind: 'ac', base: '10+dex+con', when: { armor: 'none' } }] },
+  'unarmored-defense-monk': { id: 'unarmored-defense-monk', name: 'Unarmored Defense (Monk)', source: 'Monk', requires: { class: 'monk' }, summary: 'Monk, wearing no armor and no shield: AC is 10 + Dexterity + Wisdom.', note: 'Unarmored Defense: 10 + Dex + Wis',
+    effects: [{ kind: 'ac', base: '10+dex+wis', when: { armor: 'none', shield: 'none' } }] },
   alert: { id: 'alert', name: 'Alert', source: 'House (not SRD 5.1)', summary: 'Feat: +5 to initiative.', note: 'Alert: +5 to initiative',
     effects: [{ kind: 'bonus', on: ['initiative'], value: '5' }] },
   'jack-of-all-trades': { id: 'jack-of-all-trades', name: 'Jack of All Trades', source: 'Bard', requires: { class: 'bard' }, summary: 'Bard: add half your proficiency bonus (rounded down) to any skill check you are not proficient in.', note: 'Jack of All Trades: half proficiency added',
@@ -93,6 +99,8 @@ export const UNIVERSAL = {
     effects: [{ kind: 'toggle', id: 'bless', label: 'Bless', scope: 'sticky' }, { kind: 'dice', on: ['attack', 'save'], die: 'd4', sign: 1, when: { toggle: 'bless' } }] },
   bane: { id: 'bane', name: 'Bane', source: 'Spell (cast on you)', toggle: true, summary: 'Bane: subtract 1d4 from your attack rolls and saving throws while it lasts.', note: 'Bane: -1d4',
     effects: [{ kind: 'toggle', id: 'bane', label: 'Bane', scope: 'sticky' }, { kind: 'dice', on: ['attack', 'save'], die: 'd4', sign: -1, when: { toggle: 'bane' } }] },
+  'mage-armor': { id: 'mage-armor', name: 'Mage Armor', source: 'Spell (cast on you)', toggle: true, summary: 'Mage Armor: with no armor on, your AC is 13 + Dexterity for 8 hours.', note: 'Mage Armor: 13 + Dex',
+    effects: [{ kind: 'toggle', id: 'mage-armor', label: 'Mage Armor', scope: 'sticky' }, { kind: 'ac', base: '13+dex', when: { toggle: 'mage-armor', armor: 'none' } }] },
   guidance: { id: 'guidance', name: 'Guidance', source: 'Spell (cast on you)', toggle: true, summary: 'Guidance: add 1d4 to one ability check; used up by the next check.', note: 'Guidance: +1d4',
     effects: [{ kind: 'toggle', id: 'guidance', label: 'Guidance', scope: 'roll' }, { kind: 'dice', on: ['check'], die: 'd4', sign: 1, when: { toggle: 'guidance' } }] },
 };
