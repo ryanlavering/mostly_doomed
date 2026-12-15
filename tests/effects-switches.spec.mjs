@@ -82,6 +82,7 @@ utest('exhaustion levels on the sheet: the palette raises the level, it changes 
   for (let i = 0; i < 3; i++) await page.locator('#chcondpal [data-cond="Exhausted"]').click();
   await uexpect(page.locator('#chconds [data-cond="Exhausted"]')).toContainText('Exhausted 3');
   expect(await app.run(pd => pd.charOps.list()[0].exhaustion)).toBe(3);
+  await uexpect(page.locator('#chspeedadv')).toContainText('Exhausted level 3: speed halved');
   const r = await app.run(pd => { const o = pd.charOps; const c = o.list()[0]; o.rest(c.id, 'long'); return o.list()[0].exhaustion; });
   expect(r).toBe(2);
   await app.run(pd => { const o = pd.charOps, c = o.list()[0]; o.setExhaustion(c.id, 0); });
