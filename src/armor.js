@@ -70,9 +70,9 @@ export function acOf(ch, ref) {
   if (worn.shield) { const v = worn.shield.value + worn.shield.bonus; ac += v; parts.push({ src: worn.shield.item.name, value: v }); }
   for (const e of fx) if (e.bonus !== undefined && gateHolds(e.when, ch, worn)) { let v; try { v = evalFormula(e.bonus, ctx); } catch { continue; } if (v) { ac += v; parts.push({ src: e.src, value: v }); } }
   for (const n of worn.unknown) warnings.push(`${n} is not in the pack, so its AC is not counted.`);
-  for (const w of [worn.body, worn.shield]) if (w && !trainedIn(ch, w.category)) warnings.push(`Not trained with ${w.category === 'shield' ? 'shields' : w.category + ' armor'} (${w.item.name}): disadvantage on Strength and Dexterity attacks, checks and saves, and no spellcasting.`);
+  { const un = [worn.body, worn.shield].filter(w => w && !trainedIn(ch, w.category)).map(w => w.item.name); if (un.length) warnings.push(`Not trained with ${un.join(' and ')}: disadvantage on Str and Dex rolls, no spellcasting.`); }
   let speed = null;
-  if (worn.body) { const need = strNeeded(worn.body.rec.strength); if (need && scoreOf(ch, 'str') < need) { speed = { penalty: 10, src: `${worn.body.item.name} (Str ${need})` }; warnings.push(`${worn.body.item.name} needs Str ${need}: speed is 10 ft lower.`); } }
+  if (worn.body) { const need = strNeeded(worn.body.rec.strength); if (need && scoreOf(ch, 'str') < need) { speed = { penalty: 10, src: `${worn.body.item.name} (Str ${need})` }; } }
   const typed = ch && Number.isInteger(ch.ac);
   return { ac: typed ? ch.ac : ac, worked: ac, typed: !!typed, parts, warnings, worn, speed };
 }
