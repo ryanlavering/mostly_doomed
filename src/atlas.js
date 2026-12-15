@@ -122,7 +122,7 @@ function planWords(labels,W,cell,css,weight,px0){
   const cap=ink('H').h, rho=Math.max(...fr.map(f=>f.rho)), Hw=W.numSize*cell*.47/rho, sReg=Math.min(1,W.numSize/.65)*(1-(W.panel||0));
   const half=cell/2-3, fmaxS=px0*1.2/ref;
   const splitsOf=words=>{ const out=[]; const rec=(from,k,acc)=>{ if(k===1){ out.push([...acc,words.slice(from).join(' ')]); return; } for(let e=from+1;e<=words.length-(k-1);e++) rec(e,k-1,[...acc,words.slice(from,e).join(' ')]); }; for(let k=1;k<=Math.min(3,words.length);k++) rec(0,k,[]); return out; };
-  const prep=labels.map((lab,i)=>{ if(!(lab&&lab.text)) return null; const f=fr[i], k=Hw/(W.numSize*f.r), mg=(f.R+.07*f.r)*k;
+  const prep=labels.map((lab,i)=>{ if(!(lab&&lab.text)) return null; const f=fr[i], k=Hw/(W.numSize*f.r), mg=(f.R*(W.axis?.4:1)+.07*f.r)*k;
     const edges=f.edges.map(([nx,ny,c])=>[nx,ny,c*k*sReg-mg]);
     const cands=splitsOf(String(lab.text).split(' ').filter(Boolean)).map(ls=>({ls,m:ls.map(ink)}));
     return {edges,cands}; });

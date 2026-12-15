@@ -106,7 +106,7 @@ export function shrinkFaces(faces, radius){
   return {faces,R,SV};
 }
 /** The frame of a (shrunk) face: C = where the numeral sits, up/right = its axes, r = inradius about C. Shared by buildGeometry and the word fit. */
-export function faceFrame(f, numRot, layout){
+export function faceFrame(f, numRot, layout, wordAxis){
     const P=f.pts, n=f.n, m=P.length;
     const p0=P[0], C=new THREE.Vector3(); let A=0;
     for(let k=1;k<m-1;k++){const a=new THREE.Vector3().subVectors(P[k],p0).cross(new THREE.Vector3().subVectors(P[k+1],p0)).length();
@@ -117,16 +117,17 @@ export function faceFrame(f, numRot, layout){
     const up=layout==='edges'?(Math.abs(n.z)>.999?new THREE.Vector3(1,0,0):new THREE.Vector3(0,0,1).addScaledVector(n,-n.z).normalize()):new THREE.Vector3().subVectors(far,C).normalize();   // 'edges' (long dice): up is the die's long axis
     if(m===4&&equi&&layout!=='edges'){ up.copy(new THREE.Vector3().subVectors(P[1],P[0]).cross(n).normalize()); }   // squares: edge-aligned, like real d6 pips
     if(layout!=='tips'&&layout!=='edges') up.applyAxisAngle(n,THREE.MathUtils.degToRad(numRot));   // corner numbers must keep pointing at their vertices
-    const right=new THREE.Vector3().crossVectors(up,n);
+    let right=new THREE.Vector3().crossVectors(up,n);
+    if(wordAxis&&Math.abs(n.z)<.999){ right=new THREE.Vector3(0,0,1).addScaledVector(n,-n.z).normalize(); up.crossVectors(n,right); }   /* words on long-axis dice (PD-294.5): the text runs along the die's long axis, which is horizontal on the table once a side face is up */
     let r=1e9; for(let k=0;k<m;k++){const a=P[k],b=P[(k+1)%m],o=new THREE.Vector3().subVectors(b,a).cross(n).normalize();
       r=Math.min(r,-new THREE.Vector3().subVectors(C,a).dot(o));}
   return {C,up,right,r};
 }
 /** Word labels: per face, the outline for fitting text, in object units about the numeral point C with x = right, y = up: edges as outward half-planes [nx,ny,c] (inside: nx*x+ny*y <= c), the inradius r, the corner rounding R and rho = farthest corner / r. Same shrink and frame as buildGeometry, so the text lands where the numeral would. */
-export function wordFrames(faces, radius, numRot){
+export function wordFrames(faces, radius, numRot, wordAxis){
   const {faces:sf,R}=shrinkFaces(faces,radius);
   return sf.map(f=>{
-    const {C,up,right,r}=faceFrame(f,numRot,null), P=f.pts.map(p=>{ const d=p.clone().sub(C); return [d.dot(right),d.dot(up)]; });
+    const {C,up,right,r}=faceFrame(f,numRot,null,wordAxis), P=f.pts.map(p=>{ const d=p.clone().sub(C); return [d.dot(right),d.dot(up)]; });
     const cx=P.reduce((a,q)=>a+q[0],0)/P.length, cy=P.reduce((a,q)=>a+q[1],0)/P.length;
     const edges=P.map((a,i)=>{ const b=P[(i+1)%P.length]; let nx=b[1]-a[1], ny=a[0]-b[0]; const l=Math.hypot(nx,ny)||1; nx/=l; ny/=l; let c=nx*a[0]+ny*a[1]; if(nx*cx+ny*cy>c){ nx=-nx; ny=-ny; c=-c; } return [nx,ny,c]; });
     return {r,R,edges,rho:Math.max(...P.map(q=>Math.hypot(q[0],q[1])))/r};
@@ -140,7 +141,7 @@ export function buildGeometry(faces, atlas, radius, numSize, numRot, opts={}){
   let R=0, SV=null; ({faces,R,SV}=shrinkFaces(faces,radius));   // R: clamped radius, SV: shrunk vertex per original vertex id
   // flat faces
   faces.forEach((f,i)=>{
-    const P=f.pts, n=f.n, m=P.length, {C,up,right,r}=faceFrame(f,numRot,atlas.layout);
+    const P=f.pts, n=f.n, m=P.length, {C,up,right,r}=faceFrame(f,numRot,atlas.layout,opts.wordAxis);
     const ic=opts.cellCap!=null?Math.min(i,opts.cellCap):i, col=ic%atlas.cols, row=Math.floor(ic/atlas.cols), cu=(col+.5)/atlas.cols, cv=1-(row+.5)/atlas.rows;
     const opx=atlas.layout?(atlas.layout==='tips'?Math.max(1,numSize/.65):atlas.layout==='pips'&&numSize>.65?Math.sqrt(numSize/.65):numSize/.65)*r/(atlas.unit||LAYOUT_UNIT[atlas.layout]):atlas.shrink?SMALL_FACE_FILL*numSize*r/(atlas.info[ic].halfDiag||maxHD):numSize*r/maxHD;                      // object units per atlas pixel: text box fits numSize * inradius
     curCell=[col/atlas.cols,1-(row+1)/atlas.rows,(col+1)/atlas.cols,1-row/atlas.rows];

@@ -65,3 +65,14 @@ test('a variant can be a unique prefix, and # works like ~ and prints as ~ @quic
   expect(r.slice(0, 6)).toEqual(['1d6~trapezohedron', '1d6~trapezohedron', '1d6~trapezohedron{noto#1}', '1d3~d6{"a","b"}', '1d6~trapezohedron', '1d7~long']);
   expect(r[6]).toMatch(/^ERR/); console.log(r[7]);
 });
+
+test('words on a long-axis die run along the long axis and fill the face (PD-294.5) @quick', async ({ shared: app }) => {
+  await app.reset(1);
+  const r = await app.run(pd => {
+    pd.state.notation = 'd7~long{"Red","Green","Blue sky","Yellow","Orange","Pink","Teal"}'; pd.state.shape = 'custom'; pd.buildDice();
+    const a = pd.dice[0].atlas, px = a.info.filter(i => i.items).map(i => i.items[0].px);
+    return { n: px.length, min: Math.min(...px), max: Math.max(...px) };
+  });
+  expect(r.n).toBe(7);
+  expect(r.min).toBeGreaterThan(50);   // was 22-27 px in a 512 px cell when the text was set on the diagonal frame with a full corner-rounding margin
+});
