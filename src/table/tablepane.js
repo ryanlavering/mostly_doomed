@@ -4,7 +4,8 @@ import { mountTable } from '../../lib/game_table/src/ui.js';
 import { openLoopbackRoom } from '../../lib/game_table/src/net-loopback.js';
 import { game } from './pd-game.js';
 import { projectTracker, publicCard, publicRoll, rebuildTracker } from './project.js';
-import { passivePerception } from '../characters.js';
+import { passivePerception, speedOf } from '../characters.js';
+import { renderMap, publishMap } from '../map/mappane.js';
 
 const POLL_MS = 500;
 const CSS = `
@@ -63,6 +64,7 @@ function renderGame({ table: t, view, $ }) {
         $('div', { class: 'nm' }, $('div', {}, r.name), r.conds && r.conds.length ? $('div', { class: 'st' }, r.conds.join(', ')) : null),
         r.hp ? $('span', { class: 'st' }, `${r.hp.cur}/${r.hp.max}`) : null, $('span', { class: 'band ' + r.band }, r.band)))));
   } else kids.push($('div', { class: 'card' }, $('p', { class: 'muted' }, isDM ? 'Add rows in the Log tab tracker; they appear here for players (hidden rows stay hidden).' : 'Waiting for the DM to start an encounter.')));
+  kids.push(renderMap({ table: t, view, $, isDM, onChange: () => t.emit('state') }));
   /* party */
   const cards = Object.entries(g.cards);
   kids.push($('div', { class: 'card' }, $('h2', {}, 'Party'),
@@ -127,13 +129,13 @@ function tick() {
   if (ch) {
     const mine = g.cards[me], busy = Object.entries(g.cards).some(([u, c]) => u !== me && !c.away && c.card.cid === cid);
     if (!busy && !(mine && mine.card.cid === cid && !mine.away)) last.card = '';   // the character was freed for us (leave or DM-granted claim): publish again
-    const card = publicCard(ch, { ac: ch.ac, hp: ch.hp && { cur: ch.hp.cur ?? ch.hp.max, max: ch.hp.max }, conds: ch.conditions, pp: passivePerception(ch) }), sig = JSON.stringify(card);
+    const card = publicCard(ch, { ac: ch.ac, hp: ch.hp && { cur: ch.hp.cur ?? ch.hp.max, max: ch.hp.max }, conds: ch.conditions, pp: passivePerception(ch), speed: speedOf(ch) }), sig = JSON.stringify(card);
     if (sig !== last.card) { last.card = sig; table.submit('g/card', { card }); if (!(g.cards[me] && g.cards[me].token)) table.submit('g/token', { token: { kind: 'disc', color: hexOf(card.name), initial: initialOf(card.name) } }); }
   }
   const log = bag.log || [];
   if (last.ts === undefined) last.ts = log.length ? log[log.length - 1].ts : Date.now();   // only rolls made after joining
   for (const e of log) if (e.ts > last.ts) { last.ts = e.ts; const r = publicRoll(e); if (r) table.submit('g/roll', { roll: { ...r, at: e.ts } }); else if (e.secret && dm !== me) { const sr = publicRoll({ ...e, secret: false }); if (sr) table.whisper(dm, { t: 'secret', roll: sr }); } }   // a secret roll goes to the DM only (JC-117)
-  if (dm === me) { const I = bag.init || { rows: [] }, sig = JSON.stringify(projectTracker({ rows: I.rows, round: I.round, turn: I.turn })); const rows = JSON.parse(sig).rows.length; if (rows) last.hadRows = true; if (sig !== last.proj && (rows || last.hadRows)) { last.proj = sig; table.submit('g/proj', { proj: JSON.parse(sig) }); } }   // a new DM device with an empty tracker must not wipe the table's last projection: it offers Rebuild instead
+  if (dm === me) { publishMap(table, g); const I = bag.init || { rows: [] }, sig = JSON.stringify(projectTracker({ rows: I.rows, round: I.round, turn: I.turn })); const rows = JSON.parse(sig).rows.length; if (rows) last.hadRows = true; if (sig !== last.proj && (rows || last.hadRows)) { last.proj = sig; table.submit('g/proj', { proj: JSON.parse(sig) }); } }   // a new DM device with an empty tracker must not wipe the table's last projection: it offers Rebuild instead
 }
 
 export function toggleTable(force) {

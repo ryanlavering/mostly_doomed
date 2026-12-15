@@ -33,7 +33,7 @@ export function publicCard(ch, derived = {}) {
   return {
     cid: str(ch && ch.id, 40), name: str(ch && ch.name, 40), species: str(ch && ch.species, 30), cls: str(ch && ch.class, 30), level: int(ch && ch.level, 1, 20, 1),
     ac: int(derived.ac, 0, 40), hp: derived.hp ? {cur: int(derived.hp.cur, -9999, 9999, 0), max: int(derived.hp.max, 1, 9999, 1)} : null,
-    conds: Array.isArray(derived.conds) ? derived.conds.slice(0, 12).map(c => str(c, 24)) : [], pp: int(derived.pp, 0, 40)
+    conds: Array.isArray(derived.conds) ? derived.conds.slice(0, 12).map(c => str(c, 24)) : [], pp: int(derived.pp, 0, 40), speed: int(derived.speed, 0, 120, 30)
   };
 }
 /** A roll log entry to a public roll event, or null when secret. */

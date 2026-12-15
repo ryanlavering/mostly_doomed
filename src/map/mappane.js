@@ -1,0 +1,110 @@
+/* v5.2 map pane: a 2D canvas in the Table drawer (docs/design/v5.2-map.md, JC-129). Players see the projected map from the op log;
+   the DM edits the FULL map, stored on this device only (localStorage, never an op) and publishes projectMap() as g/map. Tap-tap movement with a priced path preview. */
+import { makeMap, setKind, kindAt, encode, decode } from './grid.js';
+import { findPath } from './path.js';
+import { projectMap } from '../table/project.js';
+
+const COLORS = { o: '#2a2f3a', d: '#5a4a2a', s: '#0b0c0f', D: '#8a6a2a', L: '#9a3a3a', O: '#3f6a45', h: '#33506b', t: '#2b4560', w: '#1f4f7a', u: '#000' };
+const TOOLS = [['move', 'Move'], ['o', 'Floor'], ['s', 'Wall'], ['d', 'Rough'], ['w', 'Water'], ['D', 'Door'], ['O', 'Open door'], ['L', 'Locked'], ['h', 'Half cover'], ['t', '¾ cover'], ['reveal', 'Reveal'], ['hide', 'Hide'], ['secret', 'Secret door'], ['place', 'Place token'], ['remove', 'Remove token']];
+const st = { cell: 40, tool: 'move', sel: null, dest: null, placeKey: '', free: false, local: null, localSig: '' };
+const imgs = new Map();
+const hueOf = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) % 360; return `hsl(${h} 50% 50%)`; };
+const keyName = (g, key) => key[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === key.slice(2)) || {}).card || {}).name || '?' : key.slice(2);
+const tokenFor = (g, key) => key[0] === 'c' ? (Object.values(g.cards).find(c => c.card.cid === key.slice(2)) || {}).token : g.tokens[key];
+const lsKey = t => 'pd.table.map.' + ((t.meta && t.meta.roomId) || 'x');
+
+/** The DM's full map, from this device's storage. */
+export function loadLocal(t) { try { const j = JSON.parse(localStorage.getItem(lsKey(t))); if (j && j.enc) { const m = decode(j.enc); if (m) return { ...m, unrevealed: j.unrevealed || [], secret: j.secret || [], label: j.label || '' }; } } catch {} return null; }
+function saveLocal(t, m) { try { localStorage.setItem(lsKey(t), JSON.stringify({ enc: encode(m), unrevealed: m.unrevealed, secret: m.secret, label: m.label })); } catch {} }
+/** Called from the poll: the DM publishes the projection when it changes. */
+export function publishMap(t, g) {
+  if (!st.local) st.local = loadLocal(t);
+  if (!st.local) return;
+  const p = projectMap(st.local), sig = p.enc + '|' + p.label;
+  if (sig !== st.localSig) { st.localSig = sig; t.submit('g/map', p); }
+}
+
+function speedOf(g, key) { const c = key[0] === 'c' && Object.values(g.cards).find(x => x.card.cid === key.slice(2)); return (c && c.card.speed) || 30; }
+function budget(g, key) { const u = g.use[key], used = u && u.tid === (g.proj ? g.proj.round * 100 + Math.max(0, g.proj.rows.findIndex(r => r.active)) : 0) ? u : { ft: 0, dash: false };
+  return { used: used.ft, max: speedOf(g, key) * (used.dash ? 2 : 1) }; }
+
+export function renderMap({ table: t, view, $, isDM, onChange }) {
+  const g = view.game, me = view.me, redo = () => onChange && onChange();
+  const m = isDM ? st.local || (st.local = loadLocal(t)) : g.map, kids = [];
+  const mine = key => isDM || (key[0] === 'c' && g.cards[me] && g.cards[me].card.cid === key.slice(2));
+  if (isDM) {
+    const sz = $('select', { 'aria-label': 'New map size' }, ...[10, 15, 20, 30, 40].map(n => $('option', { value: n }, `${n}x${n}`)));
+    kids.push($('div', { class: 'row' }, sz, $('button', { class: 'small', onclick: () => { const n = +sz.value, nm = makeMap(n, n); nm.unrevealed = []; nm.secret = []; nm.label = ''; st.local = nm; saveLocal(t, nm); redo(); } }, m ? 'New map' : 'Create map')));
+  }
+  if (!m) return $('div', { class: 'card' }, $('h2', {}, 'Map'), ...kids, $('p', { class: 'muted' }, isDM ? 'Create a map to start. It stays on this device; players see only what you reveal.' : 'The DM has not shared a map yet.'));
+  const C = st.cell, cv = $('canvas', { width: m.w * C, height: m.h * C, 'aria-label': 'Map', style: 'touch-action:manipulation;max-width:none;background:#000;border-radius:8px' });
+  const tokens = Object.entries(g.pos);
+  const draw = () => {
+    const x = cv.getContext('2d'); x.clearRect(0, 0, cv.width, cv.height);
+    const hid = new Set(isDM ? m.unrevealed : []), sec = new Set(isDM ? m.secret : []);
+    for (let j = 0; j < m.h; j++) for (let i = 0; i < m.w; i++) {
+      const k = m.cells[j * m.w + i]; x.fillStyle = COLORS[k] || '#222'; x.fillRect(i * C, j * C, C, C);
+      x.strokeStyle = '#ffffff14'; x.strokeRect(i * C + .5, j * C + .5, C - 1, C - 1);
+      if (hid.has(i + ',' + j)) { x.fillStyle = '#000a'; x.fillRect(i * C, j * C, C, C); }
+      if (sec.has(i + ',' + j)) { x.fillStyle = '#ffd166'; x.font = `${C * .5}px system-ui`; x.fillText('S', i * C + C * .3, j * C + C * .65); }
+      if (k === 'D' || k === 'L' || k === 'O') { x.strokeStyle = '#d8b36a'; x.lineWidth = 2; x.strokeRect(i * C + 5, j * C + 5, C - 10, C - 10); x.lineWidth = 1; }
+    }
+    if (st.sel && st.dest && st.dest.path) { x.fillStyle = '#7cc4ff66'; for (const p of st.dest.path) x.fillRect(p.x * C + 3, p.y * C + 3, C - 6, C - 6); }
+    for (const [key, p] of tokens) {
+      const tk = tokenFor(g, key), r = p.sz * C, cx = p.x * C + r / 2, cy = p.y * C + r / 2;
+      x.save(); x.beginPath(); x.arc(cx, cy, r / 2 - 3, 0, 7); x.clip();
+      if (tk && tk.img) { let im = imgs.get(tk.img); if (!im) { im = new Image(); im.onload = draw; im.src = tk.img; imgs.set(tk.img, im); } if (im.complete && im.naturalWidth) x.drawImage(im, cx - r / 2, cy - r / 2, r, r); else { x.fillStyle = '#555'; x.fillRect(cx - r / 2, cy - r / 2, r, r); } }
+      else { x.fillStyle = (tk && tk.color) || hueOf(key); x.fillRect(cx - r / 2, cy - r / 2, r, r); x.fillStyle = '#fff'; x.font = `700 ${C * .42}px system-ui`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText((tk && tk.initial) || keyName(g, key).slice(0, 2).toUpperCase(), cx, cy); }
+      x.restore(); x.strokeStyle = st.sel === key ? '#ffd166' : '#000'; x.lineWidth = st.sel === key ? 3 : 1.5; x.beginPath(); x.arc(cx, cy, r / 2 - 3, 0, 7); x.stroke(); x.lineWidth = 1;
+    }
+  };
+  const at = e => { const r = cv.getBoundingClientRect(); return { x: Math.floor((e.clientX - r.left) / (r.width / m.w)), y: Math.floor((e.clientY - r.top) / (r.height / m.h)) }; };
+  const tokenAt = c => tokens.find(([, p]) => c.x >= p.x && c.x < p.x + p.sz && c.y >= p.y && c.y < p.y + p.sz);
+  const paint = c => {
+    if (c.x < 0 || c.y < 0 || c.x >= m.w || c.y >= m.h) return;
+    const id = c.x + ',' + c.y, tool = st.tool;
+    if (tool === 'reveal') m.unrevealed = m.unrevealed.filter(s => s !== id);
+    else if (tool === 'hide') { if (!m.unrevealed.includes(id)) m.unrevealed.push(id); }
+    else if (tool === 'secret') m.secret = m.secret.includes(id) ? m.secret.filter(s => s !== id) : [...m.secret, id];
+    else setKind(m, c.x, c.y, tool);
+  };
+  cv.addEventListener('pointerdown', e => {
+    const c = at(e); if (c.x < 0 || c.y < 0 || c.x >= m.w || c.y >= m.h) return;
+    const hit = tokenAt(c);
+    if (isDM && st.tool === 'place') { if (st.placeKey) { t.submit('g/place', { key: st.placeKey, x: c.x, y: c.y, sz: 1 }); st.placeKey = ''; st.tool = 'move'; } return redo(); }
+    if (isDM && st.tool === 'remove') { if (hit) t.submit('g/unplace', { key: hit[0] }); return; }
+    if (isDM && st.tool !== 'move') { st.painting = true; paint(c); draw(); cv.setPointerCapture(e.pointerId); return; }
+    // movement: select own token, then tap a destination (preview), tap the same cell again to commit
+    if (hit && mine(hit[0]) && st.sel !== hit[0]) { st.sel = hit[0]; st.dest = null; return redo(); }
+    if (st.sel && g.pos[st.sel]) {
+      const key = st.sel, tok = g.pos[key], others = Object.entries(g.pos).filter(([k]) => k !== key).map(([k, p]) => ({ ...p, hostile: k[0] !== key[0] }));
+      if (st.dest && st.dest.x === c.x && st.dest.y === c.y) {   // commit
+        if (st.dest.path) { t.submit('g/move', { key, from: { x: tok.x, y: tok.y }, path: st.dest.path }); }
+        else if (isDM && st.free) t.submit('g/move', { key, from: { x: tok.x, y: tok.y }, path: [{ x: c.x, y: c.y }], forced: true });
+        st.sel = null; st.dest = null; return redo();
+      }
+      const r = findPath(g.map || m, tok, c, others, g.mode.diag, (g.use[key] || {}).diagN || 0);
+      st.dest = { x: c.x, y: c.y, path: r && r.path, ft: r && r.ft }; return redo();
+    }
+  });
+  cv.addEventListener('pointermove', e => { if (st.painting) { paint(at(e)); draw(); } });
+  const endPaint = () => { if (st.painting) { st.painting = false; saveLocal(t, m); redo(); } };
+  cv.addEventListener('pointerup', endPaint); cv.addEventListener('pointercancel', endPaint);
+  draw();
+  if (isDM) {
+    kids.push($('div', { class: 'row', style: 'flex-wrap:wrap' }, ...TOOLS.map(([k, label]) => $('button', { class: 'small' + (st.tool === k ? ' primary' : ''), onclick: () => { st.tool = k; st.sel = null; redo(); } }, label))));
+    if (st.tool === 'place') {
+      const free = [...Object.values(g.cards).filter(c => c.card.cid).map(c => ['c:' + c.card.cid, c.card.name]), ...(((window.__pd && window.__pd.bag && window.__pd.bag.init && window.__pd.bag.init.rows) || []).filter(r => r.kind !== 'pc').map(r => ['m:' + r.name, r.name]))].filter(([k]) => !g.pos[k]);
+      const sel = $('select', { 'aria-label': 'Token to place', onchange: () => { st.placeKey = sel.value; } }, $('option', { value: '' }, 'Pick a token, then tap the map…'), ...free.map(([k, n]) => $('option', Object.assign({ value: k }, k === st.placeKey ? { selected: '' } : {}), n)));
+      kids.push(sel);
+    }
+    kids.push($('div', { class: 'row' }, $('button', { class: 'small', onclick: () => { m.unrevealed = []; saveLocal(t, m); redo(); } }, 'Reveal all'), $('button', { class: 'small', onclick: () => { m.unrevealed = Array.from({ length: m.w * m.h }, (_, i) => (i % m.w) + ',' + Math.floor(i / m.w)); saveLocal(t, m); redo(); } }, 'Hide all'),
+      $('label', { class: 'muted' }, $('input', Object.assign({ type: 'checkbox', onchange: e => { st.free = e.target.checked; } }, st.free ? { checked: '' } : {})), ' Free move (no rules)'),
+      ),
+    $('div', { class: 'row' }, $('select', { 'aria-label': 'Movement mode', onchange: e => t.submit('g/mode', { move: e.target.value }) }, ...[['turn', 'Players move on their turn'], ['any', 'Players move any time'], ['dm', 'Only the DM moves']].map(([v, l]) => $('option', Object.assign({ value: v }, g.mode.move === v ? { selected: '' } : {}), l)))));
+  }
+  const info = [];
+  if (st.sel && g.pos[st.sel]) { const b = budget(g, st.sel); info.push($('p', {}, `${keyName(g, st.sel)}: ${b.used}/${b.max} ft used.`, st.dest ? (st.dest.path ? ` Tap again to move ${st.dest.ft} ft${b.used + st.dest.ft > b.max ? ' (over budget)' : ''}.` : (isDM && st.free ? ' Tap again to move freely.' : ' No way there.')) : ' Tap a destination.')); }
+  const zoom = $('div', { class: 'row' }, $('button', { class: 'small', onclick: () => { st.cell = Math.max(24, st.cell - 8); redo(); } }, 'Zoom −'), $('button', { class: 'small', onclick: () => { st.cell = Math.min(72, st.cell + 8); redo(); } }, 'Zoom +'));
+  return $('div', { class: 'card' }, $('h2', {}, m.label || 'Map'), ...kids, $('div', { style: 'overflow:auto;max-height:70vh;border-radius:8px' }, cv), ...info, zoom);
+}
