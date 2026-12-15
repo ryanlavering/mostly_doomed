@@ -257,9 +257,11 @@ function parseNotation(str,strict=false,opts){   /* opts.stats: allow character 
   const toks=String(str).toLowerCase().replace(/\s+/g,'').replace(/-/g,'+-').split('+').filter(Boolean);
   if(!toks.length) return {error:'Enter some dice, e.g. 4d6+2d10+3'};
   for(let t of toks){
-    let m, reroll=null, vname=null;
+    let m, reroll=null, vname=null, neg=false, minv=0;
+    if(/^-\d*d/.test(t)){ neg=true; t=t.slice(1); }   /* slice 2: a signed die, -1d4 (Bane, a penalty die) subtracts its total */
     if(/^\d*rd12(?!\d)/.test(t)){ t=t.replace(/^(\d*)rd12/,'$1d12'); vname='rhombic'; }   /* rd12 = d12~rhombic (old name, keeps working) */
     { const vm=t.match(/^(\d*d(?:\d+|%))~([a-z0-9]+?(?:=[a-z0-9.]*)?)(?=@|\{|$)/); if(vm){ if(vname) return {error:'Give one ~variant per die (rd12 already means d12~rhombic)'}; vname=vm[2]; t=vm[1]+t.slice(vm[0].length); } }   /* ~variant straight after dN: d7~long, d7~long@bone */
+    { const hi=t.search(/[{@~]/), head=hi<0?t:t.slice(0,hi), tail=hi<0?'':t.slice(hi), mm=head.match(/m(\d+)(?!\d)/); if(mm&&/^\d*d(\d+|%)/.test(head)){ minv=+mm[1]; if(minv<2) return {error:'m needs 2 or more, e.g. 2d6m2'}; t=head.replace(mm[0],'')+tail; } }   /* slice 2: m2 = no die counts below 2 (a floor, like Elemental Adept) */
     { const hi=t.search(/[{@~]/), head=hi<0?t:t.slice(0,hi), tail=hi<0?'':t.slice(hi), rm=head.match(/r(<=|>=|<|>)?(\d*)(?!\d)/);   /* PD-142.42.1: r1 r<N r<=N r>N r>=N, once per die, before keep/drop; may sit before or after kh/kl/adv */
       if(rm&&/^\d*d(\d+|%)/.test(head)){ if(rm[2]==='') return {error:'r needs a number, e.g. d20r1 or 4d6r<=2'}; reroll={op:rm[1]||'=',v:+rm[2]}; t=head.replace(rm[0],'')+tail; } }
     if((m=t.match(/^(\d*)d(\d+|%)(?:(kh|kl|dh|dl)(\d*)|(adv|dis))?(?:\{([^{}]*)\})?(?:@([a-z0-9_]+))?(?:~([a-z0-9]+(?:=[a-z0-9.]*)?))?$/))){ if(m[8]){ if(vname) return {error:'Give one ~variant per die'}; vname=m[8]; } let count=m[1]===''?1:+m[1]; const sides=m[2]==='%'?100:+m[2]; let design=null, keep=null;
@@ -275,7 +277,7 @@ function parseNotation(str,strict=false,opts){   /* opts.stats: allow character 
       let variant=null; if(vname!==null){ const rv=resolveVariant(SHAPES,sides,vname); if(rv.error) return {error:rv.error}; variant=rv.variant===null?defaultVariant(SHAPES,sides):rv.variant; /* ~gem (the die plain dN means) drops to null in resolveVariant: build it as the gem, not the plain barrel (owner: a set of 10d9~gem loaded 10d9~barrel) */ if(rv.note) note=rv.note; if(rv.round) registerRound('d'+sides+'~'+variant); } else if(sides!==100) variant=defaultVariant(SHAPES,sides);   /* plain dN = the gem die only where no natural die exists and its record passes the fairness setting */   /* ~variant: aliases resolve to the canonical name, a default alias (d7~sphere) drops it (src/oddball.js) */
       if(reroll){ if(sides===100) return {error:"Reroll (r) doesn't work on d% (two dice); use d10"}; if(faces) return {error:"Reroll (r) doesn't work with custom faces"};
         const hit=range(1,sides).filter(v=>rerollHit(reroll,v)).length, txt=rerollTxt({reroll}); if(hit===sides) return {error:`${txt} would reroll every face of a d${sides}`}; if(!hit) return {error:`${txt} never matches a face of a d${sides}`}; }
-      if(count<1) return {error:'Dice count must be at least 1'}; n+=count*(sides===100?2:1); terms.push({count,sides,...(design?{design}:{}),...(reroll?{reroll}:{}),...(keep?{keep}:{}),...(faces?{faces}:{}),...(variant?{variant}:{})}); }
+      if(count<1) return {error:'Dice count must be at least 1'}; n+=count*(sides===100?2:1); terms.push({count,sides,...(neg?{neg:true}:{}),...(minv?{min:minv}:{}),...(design?{design}:{}),...(reroll?{reroll}:{}),...(keep?{keep}:{}),...(faces?{faces}:{}),...(variant?{variant}:{})}); }
     else if(/^-?\d+$/.test(t)) mod+=+t;
     else if((m=t.match(STAT_RE))){ if(!(opts&&opts.stats)) return {error:`${m[2]} needs a character`}; stats.push({name:m[2],sign:m[1]==='-'?-1:1}); }
     else return {error:`Can't read "${t}"`};
@@ -289,16 +291,20 @@ const keepTxt=t=>t.keep?`k${t.keep.mode}${t.keep.n}`:'';
 const rerollTxt=t=>t.reroll?`r${t.reroll.op==='='?'':t.reroll.op}${t.reroll.v}`:'';   // normal form puts r before any keep: 2d20r1kh1
 const rerollHit=(r,v)=>r.op==='<'?v<r.v:r.op==='<='?v<=r.v:r.op==='>'?v>r.v:r.op==='>='?v>=r.v:v===r.v;
 /* PD-142.42.1 per-die reroll: each die matching the condition is re-evaluated ONCE (the new value stands) before keep/drop; draw() supplies the new value. Returns the final values and the originals (undefined where a die kept its value). */
-function applyReroll(vals,t,draw){ const orig=[]; if(!t.reroll) return {vals,orig}; const out=vals.map((v,i)=>{ if(!rerollHit(t.reroll,v)) return v; orig[i]=v; return draw(i,v); }); return {vals:out,orig}; }
+function applyReroll(vals,t,draw){ const orig=[]; if(!t.reroll&&!t.min) return {vals,orig}; const out=vals.map((v,i)=>{ if(t.reroll&&rerollHit(t.reroll,v)){ orig[i]=v; v=draw(i,v); } return v; }); return minDie(out,orig,t); }
+/* slice 2: a floor per die (m2): applied after any reroll; the first value shows as 1→2 */
+function minDie(vals,orig,t){ if(!t.min) return {vals,orig}; const o=orig.slice(); return {vals:vals.map((v,i)=>{ if(v<t.min){ if(o[i]===undefined) o[i]=v; return t.min; } return v; }),orig:o}; }
+const sgn=t=>t.neg?-1:1;
 const dieTxt=(v,o)=>o!==undefined?`${o}→${v}`:v;
 /* the values of one term in a simulated roll (quick roll / group): rerolls come from the same stream, after the first throw of the term */
 function drawTerm(t,rnd){ const raw=[]; for(let i=0;i<t.count;i++) raw.push(1+Math.floor(rnd()*t.sides)); return applyReroll(raw,t,()=>1+Math.floor(rnd()*t.sides)); }
-const fmtNotation=(terms,mod,group)=>(group>1?group+'x ':'')+terms.map(t=>`${t.count}d${t.sides===100?'%':t.sides}${rerollTxt(t)}${keepTxt(t)}${t.faces?fmtFaces(t.faces):''}${t.design?'@'+designRef(t.design):''}${t.variant?'~'+t.variant:''}`).join('+')+(mod?(mod>0?'+':'')+mod:'');
+const minTxt=t=>t.min?`m${t.min}`:'';
+const fmtNotation=(terms,mod,group)=>(group>1?group+'x ':'')+terms.map(t=>`${t.neg?'-':''}${t.count}d${t.sides===100?'%':t.sides}${rerollTxt(t)}${minTxt(t)}${keepTxt(t)}${t.faces?fmtFaces(t.faces):''}${t.design?'@'+designRef(t.design):''}${t.variant?'~'+t.variant:''}`).join('+').replace(/\+-/g,'-')+(mod?(mod>0?'+':'')+mod:'');
 /* keep-highest / keep-lowest (PD-142.2): the dice that count and the ones set aside; ties keep the earlier die */
 function keepSum(vals,keep){ const idx=vals.map((_,i)=>i); if(keep&&keep.n<vals.length) idx.sort((a,b)=>keep.mode==='h'?vals[b]-vals[a]||a-b:vals[a]-vals[b]||a-b);
   const kept=new Set(keep&&keep.n<vals.length?idx.slice(0,keep.n):idx); return {sum:vals.reduce((a,v,i)=>a+(kept.has(i)?v:0),0),kept}; }
 const termTag=t=>t.variant?`~${t.variant}${mappedTag(SHAPES,'d'+t.sides+'~'+t.variant)}`:'';   // the die as typed, mapped dice labelled
-const keepLine=(t,vals,ks,names,noSum,orig=[])=>`${t.count}d${t.sides===100?'%':t.sides}${rerollTxt(t)}${keepTxt(t)}${termTag(t)}: ${vals.map((v,i)=>{ const s=names&&names[i]?names[i]+'='+v:dieTxt(v,orig[i]); return ks.kept.has(i)?s:`(${s})`; }).join(names?' + ':'+')}${vals.length>1&&!noSum?' = '+ks.sum:''}`;   // noSum: glyph-only dice have no meaningful total. names: glyph names beside the values (PD-167)
+const keepLine=(t,vals,ks,names,noSum,orig=[])=>`${t.neg?'−':''}${t.count}d${t.sides===100?'%':t.sides}${rerollTxt(t)}${minTxt(t)}${keepTxt(t)}${termTag(t)}${t.src?' ('+t.src+')':''}: ${vals.map((v,i)=>{ const s=names&&names[i]?names[i]+'='+v:dieTxt(v,orig[i]); return ks.kept.has(i)?s:`(${s})`; }).join(names?' + ':'+')}${vals.length>1&&!noSum?' = '+(t.neg?'−':'')+ks.sum:''}`;   // noSum: glyph-only dice have no meaningful total. names: glyph names beside the values (PD-167)
 const isMulti=()=>state.shape==='set7'||state.shape==='custom';
 function gridLayout(n){ const cols=n===1?1:Math.ceil(Math.sqrt(n*1.5)), rows=Math.ceil(n/cols), sp=2.5;
   return {pos:i=>[(i%cols-(Math.min(cols,n)-1)/2)*sp, ((rows-1)/2-Math.floor(i/cols))*sp], halfW:((Math.min(cols,n)-1)*sp)/2+1.4, zoom:Math.max(5.4,1.45*((Math.min(cols,n)-1)*sp+2),2.6*((rows-1)*sp+2))}; }
@@ -767,9 +773,9 @@ function shapeSelSync(){ const sel=selShape(); document.querySelectorAll('#shape
 const curNotation=()=>{ if(playRoom()){ const v=$('rollbox').value.trim(); if(v&&!parseNotation(v,true).error) return v; } return state.notation; };
 let stepDesign=null;   // the design the + / − buttons add dice of (null = the live design)
 const sameDesign=(a,b)=>(a||null)===(b||null);
-function counts(){ const p=parseNotation(curNotation()), c={}; STEP_TYPES.forEach(t=>c[t]=0); if(!p.error) p.terms.filter(t=>!t.faces&&sameDesign(t.design,stepDesign)).forEach(t=>c[t.sides]+=t.count); return {c,mod:p.error?0:p.mod}; }
-function setCounts(c,mod){ const play=playRoom(); if(!play) checkpoint(); const p=parseNotation(curNotation()), others=p.error?[]:p.terms.filter(t=>t.faces||!sameDesign(t.design,stepDesign));
-  const oldKeep=t=>{ const o=p.error?null:p.terms.find(x=>x.sides===t&&!x.faces&&sameDesign(x.design,stepDesign)&&(x.keep||x.reroll)); return o?{...(o.reroll?{reroll:o.reroll}:{}),...(o.keep&&o.keep.n<c[t]?{keep:o.keep}:{})}:{}; };   // the + / − buttons keep an existing keep-highest/lowest while it still makes sense
+function counts(){ const p=parseNotation(curNotation()), c={}; STEP_TYPES.forEach(t=>c[t]=0); if(!p.error) p.terms.filter(t=>!t.faces&&!t.neg&&sameDesign(t.design,stepDesign)).forEach(t=>c[t.sides]+=t.count); return {c,mod:p.error?0:p.mod}; }
+function setCounts(c,mod){ const play=playRoom(); if(!play) checkpoint(); const p=parseNotation(curNotation()), others=p.error?[]:p.terms.filter(t=>t.faces||t.neg||!sameDesign(t.design,stepDesign));
+  const oldKeep=t=>{ const o=p.error?null:p.terms.find(x=>x.sides===t&&!x.faces&&!x.neg&&sameDesign(x.design,stepDesign)&&(x.keep||x.reroll||x.min)); return o?{...(o.reroll?{reroll:o.reroll}:{}),...(o.min?{min:o.min}:{}),...(o.keep&&o.keep.n<c[t]?{keep:o.keep}:{})}:{}; };   // the + / − buttons keep an existing keep-highest/lowest while it still makes sense
   const mine=STEP_TYPES.filter(t=>c[t]>0).map(t=>stepDesign?{count:c[t],sides:t,design:stepDesign,...oldKeep(t)}:{count:c[t],sides:t,...oldKeep(t)}), terms=stepDesign?[...others,...mine]:[...mine,...others]; if(!terms.length) return;
   const n=fmtNotation(terms,mod,p.error?1:p.group); if(parseNotation(n).error){ $('noterr').textContent=statHint(parseNotation(n).error); return; }
   if(play){ $('rollbox').value=n; $('rollbox').classList.remove('bad'); formulaSync(); return; }   // Play: edit the formula only; Roll throws it
@@ -1311,7 +1317,7 @@ const setOps={
     let total=st.mod||0;
     if(st.group>1){ const g=rollGroup(st.terms,st.mod||0,st.group,()=>rng()), shown=g.totals.join(' · '); st.last={total:shown,at:Date.now()};
       addLog({set:st.name,notation:setNotation(st),total:shown,items:g.items,modText:'',quick:true}); showQuick(st.name,shown,g.items,''); return shown; }
-    const dealt=dealTerms(st.terms), glyphOnly=!st.mod&&st.terms.every((t,ti)=>dealt[ti]), items=st.terms.map((t,ti)=>{ const {vals:r,orig}=drawTerm(t,()=>rng()); const ks=keepSum(r,t.keep); total+=ks.sum; return {sides:t.sides,design:t.design,text:keepLine({count:t.count,sides:t.sides,keep:t.keep,reroll:t.reroll},r,ks,dealt[ti]?r.map((v,i)=>faceName(dealt[ti][i][v-1])):null,glyphOnly,orig).replace(/^\d+d\d+/,m=>t.count+dieName(t.sides))}; });
+    const dealt=dealTerms(st.terms), glyphOnly=!st.mod&&st.terms.every((t,ti)=>dealt[ti]), items=st.terms.map((t,ti)=>{ const {vals:r,orig}=drawTerm(t,()=>rng()); const ks=keepSum(r,t.keep); total+=sgn(t)*ks.sum; return {sides:t.sides,design:t.design,text:keepLine({count:t.count,sides:t.sides,keep:t.keep,reroll:t.reroll,neg:t.neg,min:t.min,src:t.src},r,ks,dealt[ti]?r.map((v,i)=>faceName(dealt[ti][i][v-1])):null,glyphOnly,orig).replace(/^\d+d\d+/,m=>t.count+dieName(t.sides))}; });
     const modText=st.mod?`${st.mod>0?'+':''}${st.mod}`:'', detail=items.map(i=>i.text).join('  ·  ')+(modText?'  ·  '+modText:''); st.last={total,at:Date.now()};
     const look=st.table?lookupTable(st.table,total):null; const ex=typeof st.logExtra==='function'?st.logExtra(detail,total):{}; addLog({set:st.name,notation:setNotation(st),total:glyphOnly?'':String(total),detail,items,modText,quick:true,...(look?{lookup:look}:{}),...ex}); if(ex.notes&&ex.notes.length) st.onNotes&&st.onNotes(ex.notes); showQuick(st.name,total,items,modText,look||(ex.notes&&ex.notes.join(' · '))); return total; }
 };
@@ -1333,7 +1339,7 @@ function sheetRoll(cid,key,mode){ const c=chars.ops.find(cid); if(!c||gameRun())
   const label=`${row.label} · ${c.name}`, notation=fmtNotation(res.terms,res.mod);
   if(mode==='quick'){ const ok=setOps.quickOf({name:label,terms:res.terms,mod:res.mod,logExtra:(detail,total)=>{ const notes=traitReports(res.notes,detail); chars.ops.event(cid,'roll',`${row.label} ${total} (quick) ${notes.length?'('+notes.join('; ')+')':''}`.trim(),{key,detail}); initFromRoll(cid,key,total); return {character:cid,tags:row.tags,...(notes.length?{notes}:{})}; }})!==null; if(ok&&key==='death') deathFromEntry(cid,bag.log.at(-1)); if(ok) offerCommit(`${row.label} rolled.`,snap,{cast:!!sp}); return ok; }
   checkpoint(); { const bx=$('rollbox'); if(bx){ bx.value=''; bx.classList.remove('bad'); bx.title=DOCK_TIP; } }
-  rollCtx={label,character:cid,key,tags:row.tags,notes:res.notes,notation,prev}; state.notation=notation; state.shape='custom'; bag.active.set=null; rollSetId=null; closeSheet(); buildDice(); startRoll(false,true); syncUI(); save(); showPickup(); if(sp) offerCommit(`${sp.name}: cast.`,snap,{cast:true,ctx:rollCtx}); if(phoneMQ.matches&&roomNow()==='play'&&roomTab.play==='sheet'&&sheetH==='panel'&&$('sheetpane').contains($('charlist'))){ stripScroll=document.querySelector('aside').scrollTop; sheetH='strip'; syncStrip(); } return true; }   /* drop on place: a row tapped in Panel puts the dice out and drops to the Strip; ^ comes back to the same scroll */
+  rollCtx={label,character:cid,key,tags:row.tags,notes:res.notes,notation,prev,srcs:res.terms.map(t=>t.src||null)}; state.notation=notation; state.shape='custom'; bag.active.set=null; rollSetId=null; closeSheet(); buildDice(); startRoll(false,true); syncUI(); save(); showPickup(); if(sp) offerCommit(`${sp.name}: cast.`,snap,{cast:true,ctx:rollCtx}); if(phoneMQ.matches&&roomNow()==='play'&&roomTab.play==='sheet'&&sheetH==='panel'&&$('sheetpane').contains($('charlist'))){ stripScroll=document.querySelector('aside').scrollTop; sheetH='strip'; syncStrip(); } return true; }   /* drop on place: a row tapped in Panel puts the dice out and drops to the Strip; ^ comes back to the same scroll */
 /* sheet pane rev 3 (docs/design/sheet-pane.md): dice set out on the mat are only PENDING (pick-up changes nothing); a roll commits when its result lands, a cast when its row is tapped. Each commit takes one snapshot and the one Undo restores it, for the latest commit only. */
 let lastCommit=null;
 function bagSnap(){ return {chars:structuredClone(bag.characters),log:structuredClone(bag.log),init:bag.init?structuredClone(bag.init):undefined}; }
@@ -1357,8 +1363,8 @@ function matRoll(cid,notation,label,onResult){ const c=chars.ops.find(cid); if(!
 /* roll lines: a mini die chip in front of each term's text, like the set list */
 const designChipJ=id=>{ const e=id&&entryOf(id); return e?(bag.pending[e.id]||e.design):liveChipJ(); };
 /* a group roll (PD-142.14.1.2): the same terms rolled N separate times, each with the modifier added; one line per roll */
-function groupLine(terms,mod,vals,n,origs=[]){ const ks=terms.map((t,i)=>keepSum(vals[i],t.keep)), total=ks.reduce((a,k)=>a+k.sum,0)+mod;
-  const parts=terms.map((t,i)=>vals[i].map((v,j)=>{ const s=dieTxt(v,(origs[i]||[])[j]); return ks[i].kept.has(j)?s:`(${s})`; }).join('+')).join(' + ');
+function groupLine(terms,mod,vals,n,origs=[]){ const ks=terms.map((t,i)=>keepSum(vals[i],t.keep)), total=ks.reduce((a,k,i)=>a+sgn(terms[i])*k.sum,0)+mod;
+  const parts=terms.map((t,i)=>vals[i].map((v,j)=>{ const s=dieTxt(v,(origs[i]||[])[j]); return ks[i].kept.has(j)?s:`(${s})`; }).join('+')).map((x,i)=>terms[i].neg?'−'+x:x).join(' + ');
   return {total,item:{sides:terms[0].sides,design:terms[0].design,text:`#${n}: ${parts}${mod?` ${mod>0?'+':'−'} ${Math.abs(mod)}`:''}${vals.flat().length>1||mod?' = '+total:''}`}}; }
 function rollGroup(terms,mod,group,rnd){ const totals=[], items=[];
   for(let g=0;g<group;g++){ const dr=terms.map(t=>drawTerm(t,rnd)), vals=dr.map(d=>d.vals), l=groupLine(terms,mod,vals,g+1,dr.map(d=>d.orig)); totals.push(l.total); items.push(l.item); }
@@ -2315,20 +2321,20 @@ function finishRoll(){ restT=0; if(placing){ settled=true; return; }
     const P=parseNotation(state.notation), G=P.group||1;
     if(G>1){ const per=Array.from({length:G},()=>P.terms.map(()=>[])), perI=Array.from({length:G},()=>P.terms.map(()=>[]));
       dice.forEach((d,i)=>{ if(d.part==='tens'){ const t=parts[i].label+parts[i+1].label; per[d.copy][d.term].push(t===0?100:t); perI[d.copy][d.term].push(i); } else if(d.part!=='ones'){ per[d.copy][d.term].push(fmt(d,parts[i])); perI[d.copy][d.term].push(i); } });
-      const rr=per.map((v,c)=>v.map((vals,ti)=>rrInfo(vals,perI[c][ti])));
+      const rr=per.map((v,c)=>v.map((vals,ti)=>{ const r=rrInfo(vals,perI[c][ti]); return minDie(r.vals,r.orig,P.terms[ti]); }));
       per.forEach((v,c)=>v.forEach((vals,ti)=>{ const k=keepSum(rr[c][ti].vals,P.terms[ti].keep).kept; perI[c][ti].forEach((di,j)=>{ if(!k.has(j)) droppedDice.add(di); }); }));
       const ls=per.map((v,c)=>groupLine(P.terms,P.mod,rr[c].map(r=>r.vals),c+1,rr[c].map(r=>r.orig))); main=ls.map(l=>l.total).join(' · '); subItems=ls.map(l=>l.item); sub=subItems.map(i=>i.text).join('  ·  '); }
     else {
     const groups=P.terms.map(()=>[]);
     const gI=P.terms.map(()=>[]), gN=P.terms.map(()=>[]);
     dice.forEach((d,i)=>{ if(d.part==='tens'){ const t=parts[i].label+parts[i+1].label; groups[d.term].push(t===0?100:t); gI[d.term].push(i); gN[d.term].push(null); } else if(d.part!=='ones'){ groups[d.term].push(fmt(d,parts[i])); gI[d.term].push(i); gN[d.term].push(d.glyphs?faceName(d.glyphs[parts[i].label-1]):null); } });
-    const rr=groups.map((g,i)=>rrInfo(g,gI[i])), origs=rr.map(r=>r.orig);
+    const rr=groups.map((g,i)=>{ const r=rrInfo(g,gI[i]); return minDie(r.vals,r.orig,P.terms[i]); }), origs=rr.map(r=>r.orig);
     groups.forEach((g,i)=>{ groups[i]=rr[i].vals; });
-    const ks=groups.map((g,i)=>keepSum(g,P.terms[i].keep)), sums=ks.map(k=>k.sum), total=sums.reduce((a,b)=>a+b,0)+P.mod;
+    const ks=groups.map((g,i)=>keepSum(g,P.terms[i].keep)), sums=ks.map((k,i)=>sgn(P.terms[i])*k.sum), total=sums.reduce((a,b)=>a+b,0)+P.mod;
     ks.forEach((k,ti)=>gI[ti].forEach((di,j)=>{ if(!k.kept.has(j)) droppedDice.add(di); }));   // dice dropped by keep/drop/adv/dis: they do not count, so no nat 20 / nat 1 effect for them
     main=String(total); const glyphOnly=G===1&&!P.mod&&gN.every(a=>a.length&&a.every(Boolean)); glyphLog=glyphOnly;
     if(P.terms.some(t=>t.faces)){ const ids=[]; dice.forEach((d,i)=>{ if(d.glyphs&&P.terms[d.term].faces&&!droppedDice.has(i)) ids.push(d.glyphs[parts[i].label-1].id); }); if(ids.length&&(state.storyLine||game)) storyText=sentenceFor(ids,0).text; }   // owner 2026-12-07: no story sentence in a regular roll unless the Play option is on (a game keeps it)   // PD-167: a set with glyph faces reads as a sentence
-    if(P.terms.length>1||P.terms[0].count>1||P.mod||P.terms[0].keep||P.terms[0].reroll||P.terms.some(t=>t.faces||(t.variant&&mappedTag(SHAPES,'d'+t.sides+'~'+t.variant)))){ subItems=P.terms.map((t,i)=>({sides:t.sides,design:t.design,text:keepLine(t,groups[i],ks[i],gN[i].some(Boolean)?gN[i]:null,glyphOnly,origs[i])})); subMod=(P.mod?`${P.mod>0?'+':''}${P.mod}`:'')+(P.mod||(P.terms.length>1&&!glyphOnly)?` = ${total}`:'');   /* PD-142.14.2.1.4: a modifier or a second term ends in '= total', like 3d6 does */
+    if(P.terms.length>1||P.terms[0].count>1||P.mod||P.terms[0].keep||P.terms[0].reroll||P.terms.some(t=>t.faces||(t.variant&&mappedTag(SHAPES,'d'+t.sides+'~'+t.variant)))){ subItems=P.terms.map((t,i)=>({sides:t.sides,design:t.design,text:keepLine(rollCtx&&rollCtx.srcs&&rollCtx.srcs[i]?{...t,src:rollCtx.srcs[i]}:t,groups[i],ks[i],gN[i].some(Boolean)?gN[i]:null,glyphOnly,origs[i])})); subMod=(P.mod?`${P.mod>0?'+':''}${P.mod}`:'')+(P.mod||(P.terms.length>1&&!glyphOnly)?` = ${total}`:'');   /* PD-142.14.2.1.4: a modifier or a second term ends in '= total', like 3d6 does */
       sub=subItems.map(i=>i.text).join('  ·  ')+(subMod?'  ·  '+subMod:''); }
     }
   }

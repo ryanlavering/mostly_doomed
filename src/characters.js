@@ -3,7 +3,15 @@
 
 import { cleanPurse, purseEmpty } from './economy.js';
 import { effectsOf, isStatic } from './effects.js';
-export const ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
+import { ABILITIES as _ABILITIES, isInt, scoreOf as _scoreOf, abilityMod as _abilityMod, modOf as _modOf, profFor as _profFor, levelOf as _levelOf, profOf as _profOf } from './sheetmath.js';
+/* the pure derived-number helpers live in sheetmath.js so effects.js can use them without an import cycle; src/ modules may not re-export, so these are thin declarations */
+export const ABILITIES = _ABILITIES;
+export const scoreOf = _scoreOf;
+export const abilityMod = _abilityMod;
+export const modOf = _modOf;
+export const profFor = _profFor;
+export const levelOf = _levelOf;
+export const profOf = _profOf;
 export const ABILITY_NAMES = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };
 export const ALIGNMENTS = ['lg', 'ng', 'cg', 'ln', 'n', 'cn', 'le', 'ne', 'ce'];   // grid order: law to chaos across, good to evil down
 export const ALIGNMENT_NAMES = { lg: 'Lawful good', ng: 'Neutral good', cg: 'Chaotic good', ln: 'Lawful neutral', n: 'True neutral', cn: 'Chaotic neutral', le: 'Lawful evil', ne: 'Neutral evil', ce: 'Chaotic evil' };
@@ -73,23 +81,10 @@ export function proficiencyReport(rules, skills, saves) {
 }
 const sheetOf = ch => SHEETS[(ch && ch.system) || '5e'] || SHEETS['5e'];
 
-const isInt = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
 /* uses: a count, or null for durable (unlimited). A missing value reads as durable; a broken one reads as 0 so a damaged file never hands out unlimited use. */
 const cleanUses = u => (u === undefined || u === null) ? null : isInt(u, 0, 9999) ? u : 0;
 
 /* ---- derived numbers ---- */
-/** The score for one ability: a plain number (older files) or {base, bonus}. */
-export function scoreOf(ch, key) {
-  const v = ch && ch.stats ? ch.stats[key] : undefined;
-  if (typeof v === 'number') return v;
-  if (v && typeof v === 'object') return (+v.base || 0) + (+v.bonus || 0);
-  return 10;
-}
-export const abilityMod = score => Math.floor((score - 10) / 2);
-export const modOf = (ch, key) => abilityMod(scoreOf(ch, key));
-export const profFor = level => 2 + Math.floor((Math.max(1, Math.min(20, level | 0)) - 1) / 4);
-export const levelOf = ch => (ch && isInt(ch.level, 1, 20)) ? ch.level : 1;
-export const profOf = ch => (ch && isInt(ch.prof, 0, 10)) ? ch.prof : profFor(levelOf(ch));
 /** Level that a total XP reaches. */
 export function levelForXp(xp, system = '5e') { const t = SHEETS[system].xp; let l = 1; for (let i = 1; i < t.length; i++) if (xp >= t[i]) l = i + 1; return l; }
 /** XP needed for the next level, or null at the top. */

@@ -1,7 +1,7 @@
 // Rules as data (v5.0 slice 1, docs/design/v5-roll-features.md): a feature is {id, name, source, summary, note, requires?, toggle?, effects:[...]}.
 // Effects are the only thing the code interprets, from a closed vocabulary; text is advisory. Pure: no DOM, no app state.
 // Slice 1 builds the validator, the formula evaluator, the built-in features (the five hand-coded traits, ported) and effectsOf/isStatic.
-import { levelOf, profOf, modOf, ABILITIES } from './characters.js';
+import { levelOf, profOf, modOf, ABILITIES } from './sheetmath.js';
 
 export const KINDS = ['adv', 'dis', 'bonus', 'dice', 'prof', 'reroll', 'min', 'crit', 'ac', 'speed', 'pool', 'toggle', 'offer', 'row', 'resist', 'set', 'sense', 'note'];
 export const GATES = ['level', 'class', 'subclass', 'species', 'subspecies', 'toggle', 'offer', 'armor', 'shield', 'weapon', 'ability', 'proficient', 'choice'];
