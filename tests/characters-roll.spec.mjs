@@ -43,7 +43,7 @@ nodeTest('@quick resolving never changes the roll or the character; unknown trai
   nodeExpect(JSON.stringify([roll, vex])).toBe(before);
   nodeExpect(resolveRoll({ terms: d20, mod: 0 }, { ...vex, traits: ['no-such-trait'] }, ['attack']).notes).toEqual([]);
   nodeExpect(resolveRoll({ terms: d20, mod: 0 }, { ...vex, traits: undefined }, ['attack']).terms).toEqual(d20);
-  nodeExpect(Object.keys(TRAITS)).toEqual(['halfling-lucky', 'feral-instinct', 'rage', 'alert', 'jack-of-all-trades']);
+  nodeExpect(Object.keys(TRAITS)).toEqual(['halfling-lucky', 'feral-instinct', 'rage', 'reckless-attack', 'alert', 'jack-of-all-trades']);
 });
 
 test('@quick the notation box reads stat names only when a caller asks for them, and says what is missing otherwise', async ({ app }) => {

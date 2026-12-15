@@ -247,8 +247,8 @@ function refRows(ch, ref) {
     if (w) {
       const props = String(w.properties || '').toLowerCase(), ranged = /ranged/.test(w.category || '') || it.type === 'ranged';
       const ab = ranged ? 'dex' : /finesse/.test(props) && modOf(ch, 'dex') > modOf(ch, 'str') ? 'dex' : 'str', m = modOf(ch, ab), dt = diceTerms(w.damage);
-      out.push({ key: 'atk:' + it.id, kind: 'ATTACK', label: w.name + ' attack', tags: ['attack'], ability: ab, bonus: m + profOf(ch), terms: d20 });
-      if (dt) out.push({ key: 'dmg:' + it.id, kind: 'DAMAGE', label: `${w.name} damage (${w.damage}${w.damageType ? ' ' + w.damageType : ''})`, tags: ['damage'], ability: ab, bonus: m, terms: dt });
+      out.push({ key: 'atk:' + it.id, kind: 'ATTACK', label: w.name + ' attack', tags: ['attack', ranged ? 'ranged' : 'melee'], ability: ab, bonus: m + profOf(ch), terms: d20 });
+      if (dt) out.push({ key: 'dmg:' + it.id, kind: 'DAMAGE', label: `${w.name} damage (${w.damage}${w.damageType ? ' ' + w.damageType : ''})`, tags: ['damage', ranged ? 'ranged' : 'melee'], ability: ab, bonus: m, terms: dt });
       continue;
     }
     const sp = ['scroll', 'generic', 'tool', 'jewelry'].includes(it.type) || /^(scroll|wand|staff) of /i.test(it.name || '') ? ref.spell(base) : null;

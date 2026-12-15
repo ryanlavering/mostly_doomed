@@ -1526,7 +1526,8 @@ const initOps={
   add(rows){ const I=this.get(); for(const r of rows){ const c=cleanRow({...r,name:String(r.name||'Roll')}); if(c) I.rows.push(c); } this.sorted(); I.turn=Math.min(I.turn,Math.max(0,I.rows.length-1)); save(); },
   fromEntry(e){ const parts=String(e.total).split(' · ').map(Number), base=e.label||e.roller||e.set||'Roll';
     return parts.map((t,i)=>({name:parts.length>1?`${e.label||e.set||'Roll'} ${i+1}`:base,total:t,...(parts.length===1?{ts:e.ts}:{})})); },   // a single-roll row remembers its log entry (PD-142.14.1.8.1)
-  next(){ const I=this.get(); if(!I.rows.length) return; const t=nextTurn(I.rows,I.turn,I.round); I.turn=t.turn; I.round=t.round; save(); },   // skips the defeated
+  next(){ const I=this.get(); if(!I.rows.length) return; { const cur=I.rows[I.turn], c=cur&&cur.cid?chars.ops.find(cur.cid):null; if(c&&c.active&&c.active['reckless-attack']){ const n={...c.active}; delete n['reckless-attack']; chars.ops.edit(c.id,{active:n}); } }   /* slice 3: turn-scoped switches (Reckless Attack) end when the tracker moves past that character */
+  const t=nextTurn(I.rows,I.turn,I.round); I.turn=t.turn; I.round=t.round; save(); },   // skips the defeated
   move(row,dir){ const I=this.get(), i=I.rows.indexOf(row), cur=I.rows[I.turn], j=moveTie(I.rows,i,dir); if(j<0) return false; I.turn=Math.max(0,I.rows.indexOf(cur)); save(); return true; },   // ties only: the order within a tie is the DM's call
   patch(row,p){ Object.assign(row,p); for(const k of Object.keys(row)) if(row[k]===undefined) delete row[k]; save(); },
   remove(i){ const I=this.get(); I.rows.splice(i,1); if(I.turn>i||I.turn>=I.rows.length) I.turn=Math.max(0,Math.min(I.turn-(I.turn>i?1:0),I.rows.length-1)); save(); },
