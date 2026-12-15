@@ -4,6 +4,7 @@ import { castingAbility, ABILITIES, ABILITY_NAMES, HIT_DICE, LIMITS, SHEETS, ALI
   skillLevel, saveProficient, sheetRolls, signed, hpGuide, changeHp, deathOf, deathSave, deathDamage, deathText, atZeroHp, levelUp, applyAsi, slotMax, speedOf, slotsUsed, slotsLeft, hasSlots, slotFor, casterKind, hitDiceLeft, libraryAdd, librarySearch, useItem, healingDice, traitsForSpecies, xpForNext, classRules, proficiencyReport } from './characters.js';
 import { CONDITIONS, cleanConds, toggleCond, speedAdvice } from './dmkit.js';
 import { TRAITS, SWITCHES, traitFits } from './traits.js';
+import { acOf } from './armor.js';
 import { COINS, COIN_CP, addCoins, spend, earn, exchange, formatCopper, formatPurse, sellPrice } from './economy.js';
 import { LEANINGS, STANDARD_ARRAY, POINT_BUY, pointBuyCost, diceRule, rollScore, arrayByLeaning, randomName, randomOption, pickAlignment, quickCharacter } from './creator.js';
 import { genBackstory, renderBackstory } from './backstory.js';
@@ -222,6 +223,8 @@ const initials = c => (c.class ? c.class[0] : c.name[0] || '?').toUpperCase();
 const hue = id => { let h = 0; for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) % 360; return h; };
 
 /** Mount the tab into `root`. Returns {render, ops, view}. */
+/** 'AC 18 = Chain mail 16, Shield +2' (or '... (set by hand)') for the pill's tooltip. */
+const acWhy = a => `AC ${a.ac}${a.typed ? ' (set by hand)' : ' = ' + a.parts.map((p, i) => i ? `${p.src} ${p.value >= 0 ? '+' : ''}${p.value}` : `${p.src} ${p.value}`).join(', ')}`;
 export function mountCharacters({ root, getBag, save, el, slug, uniqueId, uniqueName, setTitle, rollRow = () => false, rollDie = () => false, rollNotation = () => false, packRef = null, designThumb = () => null, selected = () => null, select = () => {}, lookups = () => [], openLookup = () => {}, docked = () => false, undock = () => {}, rng = Math.random, confirmDelete = n => confirm(`Delete ${n}?`) }) {
   const ops = makeCharOps({ getBag, save, slug, uniqueId, uniqueName });
   const view = { mode: 'list', id: null };
@@ -242,7 +245,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
   function quickPills(c) {
     const l1 = el('div', 'ch-qs'), l2 = el('div', 'ch-qs');
     if (c.hp) { const p = pill('HP', `${c.hp.cur ?? c.hp.max}/${c.hp.max}`, 'hp'); const f = el('i'); f.style.width = Math.max(0, Math.min(100, 100 * (c.hp.cur ?? c.hp.max) / c.hp.max)) + '%'; p.prepend(f); l1.append(p); }
-    if (typeof c.ac === 'number') l1.append(pill('AC', c.ac));
+    if (!c.system || c.system === '5e') { const a = acOf(c, packRef), p = pill('AC', a.ac); p.title = acWhy(a); l1.append(p); } else if (typeof c.ac === 'number') l1.append(pill('AC', c.ac));
     l1.append(pill('Init', signed(initiativeBonus(c))));
     l2.append(pill('Prof', signed(profOf(c))), pill('Perc', passivePerception(c)));
     if (levelUpReady(c)) l2.append(pill('XP', `level ${levelOf(c) + 1} ready`, 'on'));
@@ -290,10 +293,16 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
         if (kind === 'hp') { act('Damage', '', n => ops.hp(c.id, 'damage', n)); act('Heal', '', n => ops.hp(c.id, 'heal', n));   /* decision 3: no highlighted default */ act('Set', '', n => ops.hp(c.id, 'set', n)); }
         else { act('Add XP', 'pri', n => ops.addXp(c.id, n)); if (levelOf(c) < SHEETS[c.system || '5e'].maxLevel) act('Level up…', levelUpReady(c) ? 'pri' : '', () => { view.lvRoll = undefined; go('levelup', c.id); return { ok: true, stay: true }; }); } };
       if (c.hp) { const p = pill('HP', `${c.hp.cur ?? c.hp.max} / ${c.hp.max}`, 'hp wide'); p.id = 'chhppill'; p.tabIndex = 0; p.setAttribute('role', 'button'); p.title = 'Tap to take damage or heal'; const f = el('i'); f.style.width = Math.max(0, Math.min(100, 100 * (c.hp.cur ?? c.hp.max) / c.hp.max)) + '%'; p.prepend(f); p.onclick = () => open('hp'); r.append(p); }
-      if (typeof c.ac === 'number') r.append(pill('AC', c.ac, 'wide2'));
+      const acr = (!c.system || c.system === '5e') ? acOf(c, packRef) : null;
+      if (acr) { const p = pill('AC', acr.ac, 'wide2'); p.id = 'chacpill'; p.title = acWhy(acr); r.append(p); } else if (typeof c.ac === 'number') r.append(pill('AC', c.ac, 'wide2'));
       if (!c.system || c.system === '5e') { const sp = pill('Speed', `${speedOf(c)} ft`, 'wide2'); sp.id = 'chspeed'; sp.title = [c.moves, ...speedAdvice(c.conditions, c.exhaustion)].filter(Boolean).join(' · '); r.append(sp); if (c.moves) { const mv = pill('Other moves', c.moves, 'wide2'); mv.id = 'chmovespill'; r.append(mv); } }   // card .72
       const nx = xpForNext(c), xp = pill('XP', `${c.xp || 0}${nx ? ' / ' + nx : ''}`, levelUpReady(c) ? 'on wide2' : 'wide2'); xp.id = 'chxppill'; xp.tabIndex = 0; xp.setAttribute('role', 'button'); xp.title = 'Tap to add XP or level up'; xp.onclick = () => open('xp'); r.append(xp);
-      wrap.append(r, panel); { const adv = speedAdvice(c.conditions, c.exhaustion); if (adv.length && (!c.system || c.system === '5e')) { const h = el('div', 'ch-hint'); h.id = 'chspeedadv'; h.textContent = adv.join(' '); wrap.append(h); } } if (view.panel === 'hp' && c.hp || view.panel === 'xp') open(view.panel);
+      wrap.append(r, panel);
+      if (acr && (acr.warnings.length || (acr.typed && acr.worked !== acr.ac))) {   // slice 4: what the gear says that the number does not
+        const h = el('div', 'ch-hint'); h.id = 'chacadv'; h.append(el('span', '', [acr.typed && acr.worked !== acr.ac ? `AC ${acr.ac} is set by hand; your gear works out to ${acr.worked} (${acWhy({ ...acr, ac: acr.worked, typed: false })}).` : '', ...acr.warnings].filter(Boolean).join(' ') + ' '));
+        if (acr.typed && acr.worked !== acr.ac) { const u = btn(`Use worked-out AC (${acr.worked})`, '', () => { if (ops.edit(c.id, { ac: undefined }).ok) go('sheet', c.id); }); u.id = 'chacuse'; h.append(u); }
+        wrap.append(h); }
+      { const adv = speedAdvice(c.conditions, c.exhaustion); if (acr && acr.speed) adv.push(`${acr.speed.src}: speed is ${acr.speed.penalty} ft lower (set your speed by hand to apply it).`); if (adv.length && (!c.system || c.system === '5e')) { const h = el('div', 'ch-hint'); h.id = 'chspeedadv'; h.textContent = adv.join(' '); wrap.append(h); } } if (view.panel === 'hp' && c.hp || view.panel === 'xp') open(view.panel);
       {   // conditions (round 7: Frightened and Poisoned had nowhere to live): chips for the active ones, a palette to turn more on or off
         const cr = el('div', 'ch-conds'); cr.id = 'chconds'; const act = cleanConds(c.conditions);
         for (const n of act) { const ex = n.toLowerCase() === 'exhausted' ? (c.exhaustion || 1) : 0, ch = el('button', 'ch-chip trait', (ex ? `${n} ${ex}` : n) + ' ✕'); ch.type = 'button'; ch.dataset.cond = n; ch.setAttribute('aria-label', `${n}: tap to remove`); ch.onclick = () => { if (ex) ops.setExhaustion(c.id, 0); else ops.setCondition(c.id, n, false); fresh(); }; cr.append(ch); }
