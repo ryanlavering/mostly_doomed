@@ -60,6 +60,7 @@ export function validateEffect(e) {
   if (e.kind === 'toggle' && (typeof e.id !== 'string' || !e.id)) return 'toggle needs an id';
   if (e.kind === 'dice' && !/^d\d{1,3}$/.test(String(e.die))) return 'dice needs a die like d4';
   if (e.kind === 'ac') { if ((e.base === undefined) === (e.bonus === undefined)) return 'ac needs a base or a bonus formula'; const bad = checkFormula(e.base ?? e.bonus); if (bad) return `ac formula: ${bad}`; }
+  if (e.when && e.when.weapon !== undefined && !['ranged', 'melee', 'one-handed', 'two-handed'].includes(e.when.weapon)) return `unknown weapon gate "${e.when.weapon}"`;
   if (e.when && e.when.shield !== undefined && !['none', 'any'].includes(e.when.shield)) return `unknown shield gate "${e.when.shield}"`;
   if (e.kind === 'toggle' && e.scope !== undefined && !['roll', 'turn', 'sticky'].includes(e.scope)) return 'toggle scope must be roll, turn or sticky';
   return null;
@@ -87,6 +88,18 @@ export const FEATURES = {
     effects: [{ kind: 'ac', base: '10+dex+con', when: { armor: 'none' } }] },
   'unarmored-defense-monk': { id: 'unarmored-defense-monk', name: 'Unarmored Defense (Monk)', source: 'Monk', requires: { class: 'monk' }, summary: 'Monk, wearing no armor and no shield: AC is 10 + Dexterity + Wisdom.', note: 'Unarmored Defense: 10 + Dex + Wis',
     effects: [{ kind: 'ac', base: '10+dex+wis', when: { armor: 'none', shield: 'none' } }] },
+  'style-archery': { id: 'style-archery', name: 'Fighting Style: Archery', source: 'Fighting style', requires: { class: ['fighter', 'ranger'] }, summary: 'You gain +2 to attack rolls you make with ranged weapons.', note: 'Archery: +2 to ranged attacks',
+    effects: [{ kind: 'bonus', on: ['attack'], value: '2', when: { weapon: 'ranged' } }] },
+  'style-defense': { id: 'style-defense', name: 'Fighting Style: Defense', source: 'Fighting style', requires: { class: ['fighter', 'paladin', 'ranger'] }, summary: 'While you are wearing armor, you gain +1 to AC.', note: 'Defense: +1 AC in armor',
+    effects: [{ kind: 'ac', bonus: '1', when: { armor: 'any' } }] },
+  'style-dueling': { id: 'style-dueling', name: 'Fighting Style: Dueling', source: 'Fighting style', requires: { class: ['fighter', 'paladin', 'ranger'] }, summary: 'When you wield a melee weapon in one hand and no other weapons, you gain +2 to damage rolls with it.', note: 'Dueling: +2 damage',
+    effects: [{ kind: 'bonus', on: ['damage'], value: '2', when: { weapon: 'one-handed' } }] },
+  'style-gwf': { id: 'style-gwf', name: 'Fighting Style: Great Weapon Fighting', source: 'Fighting style', requires: { class: ['fighter', 'paladin'] }, summary: 'When you roll a 1 or 2 on a damage die with a two-handed melee weapon, you can reroll the die and must use the new roll.', note: 'Great Weapon Fighting: reroll 1s and 2s',
+    effects: [{ kind: 'reroll', on: ['damage'], die: 'damage', at: '<=2', when: { weapon: 'two-handed' } }] },
+  'style-protection': { id: 'style-protection', name: 'Fighting Style: Protection', source: 'Fighting style', requires: { class: ['fighter', 'paladin'] }, summary: 'With a shield, use your reaction to impose disadvantage on an attack against a creature next to you.', note: 'Protection: a reaction on an ally\'s attack',
+    effects: [{ kind: 'note', text: 'Reaction: impose disadvantage on an attack against an adjacent ally (you need a shield).' }] },
+  'style-twf': { id: 'style-twf', name: 'Fighting Style: Two-Weapon Fighting', source: 'Fighting style', requires: { class: ['fighter', 'ranger'] }, summary: 'When you fight with two weapons, you add your ability modifier to the damage of the second attack.', note: 'Two-Weapon Fighting: off-hand keeps the modifier',
+    effects: [{ kind: 'note', text: 'Off-hand damage keeps your ability modifier.' }] },
   alert: { id: 'alert', name: 'Alert', source: 'House (not SRD 5.1)', summary: 'Feat: +5 to initiative.', note: 'Alert: +5 to initiative',
     effects: [{ kind: 'bonus', on: ['initiative'], value: '5' }] },
   'jack-of-all-trades': { id: 'jack-of-all-trades', name: 'Jack of All Trades', source: 'Bard', requires: { class: 'bard' }, summary: 'Bard: add half your proficiency bonus (rounded down) to any skill check you are not proficient in.', note: 'Jack of All Trades: half proficiency added',

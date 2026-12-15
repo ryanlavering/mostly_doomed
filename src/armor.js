@@ -21,7 +21,7 @@ const ALL = ['light', 'medium', 'heavy', 'shield'];
 export const ARMOR_TRAINING = { barbarian: ['light', 'medium', 'shield'], bard: ['light'], cleric: ['light', 'medium', 'shield'], druid: ['light', 'medium', 'shield'], fighter: ALL, monk: [], paladin: ALL, ranger: ['light', 'medium', 'shield'], rogue: ['light'], sorcerer: [], warlock: ['light'], wizard: [], artificer: ['light', 'medium', 'shield'] };
 export const trainedIn = (ch, category) => { const t = ARMOR_TRAINING[String((ch && ch.class) || '').trim().toLowerCase()]; return !t || t.includes(category); };
 
-const bonusOf = it => Number.isInteger(it.bonus) ? it.bonus : ((/\+\s*(\d)\b/.exec(it.name || '') || [])[1] | 0);
+export const bonusOf = it => Number.isInteger(it.bonus) ? it.bonus : ((/\+\s*(\d)\b/.exec(it.name || '') || [])[1] | 0);
 const lookup = (ref, name) => { if (!ref || !ref.armor) return null; const base = String(name || '').replace(/\s*\+\s*\d\b/, '').replace(/\s+armor$/i, '').trim(); return ref.armor(name) || ref.armor(base) || null; };
 
 /** The armor and shield actually worn: the first equipped body armor and the first equipped shield that the pack knows. `unknown` lists worn ones it does not. */
