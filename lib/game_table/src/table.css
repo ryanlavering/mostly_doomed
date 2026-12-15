@@ -1,0 +1,33 @@
+/* game_table styles, scoped under .gt so a host app's own CSS is untouched. Theme with --gt-* variables on any ancestor (defaults below). */
+:root{--gt-bg:#14161a;--gt-card:#1d2026;--gt-line:#2d323b;--gt-fg:#e8eaee;--gt-mut:#9aa1ad;--gt-acc:#6aa9ff;--gt-ok:#5ad08a;--gt-bad:#ff6b6b;--gt-ctl:#252932;--gt-radius:14px}
+.gt{color:var(--gt-fg);font:16px/1.4 system-ui,-apple-system,sans-serif}
+.gt h2{margin:0 0 8px;font-size:20px}
+.gt .card{background:var(--gt-card);border:1px solid var(--gt-line);border-radius:14px;padding:14px}
+.gt .muted{color:var(--gt-mut);font-size:14px}
+.gt .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.gt .between{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.gt button,.gt input,.gt textarea{font:inherit;color:inherit;background:var(--gt-ctl);border:1px solid var(--gt-line);border-radius:10px;padding:10px 14px}
+.gt button{cursor:pointer;min-height:44px}
+.gt button:disabled{opacity:.45;cursor:default}
+.gt button.primary{background:var(--gt-acc);color:#07101f;border-color:var(--gt-acc);font-weight:600}
+.gt button.danger{background:#3a2024;border-color:#6a2c33;color:#ffb4b4}
+.gt button.small{min-height:32px;padding:4px 10px;font-size:13px}
+.gt button.big{font-size:22px;padding:12px 32px}
+.gt input[type=text]{width:100%;margin-top:8px}
+.gt textarea.code{width:100%;font:12px/1.3 ui-monospace,monospace;word-break:break-all;margin-top:8px;resize:vertical}
+.gt .members{list-style:none;padding:0;margin:8px 0}
+.gt .members li{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--gt-line)}
+.gt .members .who{flex:1}
+.gt .dot{width:10px;height:10px;border-radius:50%}.dot.on{background:var(--gt-ok)}.dot.off{background:#555}
+.gt .badge{font-size:12px;padding:2px 8px;border-radius:99px;background:#2b3140;color:var(--gt-mut)}.badge.host{background:#33405e;color:#cfe0ff}
+.gt .dice{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}
+.gt .die{text-align:center;padding:6px 10px;border:1px solid var(--gt-line);border-radius:10px;min-width:72px}
+.gt .die .face{font-size:44px;line-height:1.1}.die .dn{font-size:12px;color:var(--gt-mut)}
+.gt .die.win{border-color:var(--gt-ok);background:#1b2e24}
+.gt .winner{font-size:20px;font-weight:700;color:var(--gt-ok);margin:4px 0}
+.gt.modal-back{position:fixed;inset:0;background:#000a;display:grid;place-items:center;padding:12px;z-index:10;overflow:auto}
+.gt .modal{background:var(--gt-card);border:1px solid var(--gt-line);border-radius:14px;padding:16px;width:min(460px,100%);max-height:100%;overflow:auto}
+.gt .qr{display:block;width:min(100%,300px);height:auto;margin:8px auto;background:#fff;border-radius:8px;image-rendering:pixelated}
+.gt video.scan{width:100%;border-radius:10px;margin-top:8px;background:#000}
+.gt.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#000d;padding:10px 16px;border-radius:10px;z-index:20}
+.gt *{box-sizing:border-box}
