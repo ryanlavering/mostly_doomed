@@ -45,3 +45,21 @@ test('a pack monster shows its actions in the look-up; rolling logs as that crea
   await page.locator('#lktracker').click(); await page.locator('#logpanel .who.go[title^="Look up"]').first().click();
   await expect(page.locator('#lookup .ch-t')).toContainText('Goblin');
 });
+test('touch controls: Prev and Next step through the tracker, Next turn advances the turn and the view follows it', async ({ app, page }) => {
+  await setup(app, page);
+  await page.locator('#logpanel [data-act=current]').click(); await expect(page.locator('#lookup .ch-t')).toContainText('Goblin');
+  await page.locator('#lknext').click(); await expect(page.locator('#lookup .ch-t')).toContainText('Orc');
+  await page.locator('#lkprev').click(); await page.locator('#lkprev').click(); await expect(page.locator('#lookup .ch-t')).toContainText('Imp');   // wraps
+  expect(await app.run(pd => pd.bag.init.turn)).toBe(0);
+  await page.locator('#lknextturn').click(); await expect(page.locator('#lookup .ch-t')).toContainText('Orc');
+  expect(await app.run(pd => pd.bag.init.turn)).toBe(1); await expect(page.locator('#lkpos')).toContainText("Orc's turn");
+  await expect(page.locator('#densebtn')).toBeHidden();
+});
+test('the commit Undo bar sits above the roll dock instead of over the Roll button', async ({ app, page }) => {
+  await app.open({ seed: 5 });
+  const id = await app.run(pd => { const o = pd.charOps; o.list().slice().forEach(c => o.remove(c.id)); const id = o.create('Thorn'); o.edit(id, { class: 'Fighter', level: 3, hp: { max: 20, cur: 20 } }); return id; });
+  await app.nav.toPlay(); await app.run((pd, id) => pd.sheetRoll(id, 'init', 'quick'), id);
+  await expect(page.locator('#undotoast')).toBeVisible();
+  const bar = await page.locator('#undotoast').boundingBox(), dock = await page.locator('#rollbtn').boundingBox();
+  expect(bar.y + bar.height).toBeLessThanOrEqual(dock.y + 1);
+});

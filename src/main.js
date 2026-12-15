@@ -152,7 +152,7 @@ import { mountHelp } from './help.js';
 import { FACE_SIDES, dealError, dealTerms, faceName, fmtFaces, parseFaceBlock } from './faces.js';
 import { GLYPH_BY_ID, PACK_LIST, adLibFor, dealGlyphs, fingerprint, hintFor, poolFor, sentenceFor, setStorySecret } from './story.js';
 import { createStoryTray } from './storyui.js';
-import { offerUndo, hideUndo, showNote } from './undotoast.js';
+import { offerUndo, hideUndo, showNote, placeUndo } from './undotoast.js';
 import { buildBlob, encodeBlob, decodeBlob, absoluteTimes } from './debuginfo.js';
 import { createRecorder, resolveTarget, targetFor } from './replay.js';
 import { createRollHistory } from './rollhist.js';
@@ -2724,6 +2724,7 @@ function setPane(name){ const room=roomNow();
   PT.querySelectorAll('button[data-pane]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.pane===name))); syncStrip(); paneKey=room+':'+name; if(!paneRaf) paneRaf=requestAnimationFrame(()=>{ paneRaf=0; if(paneKey!==paneSeen){ paneSeen=paneKey; $('gamestab').closest('aside').scrollTop=0; } }); }   /* PD-142.38.55: syncMode re-applies the pane on every shape tap and mode sync (and a Play rebuild passes through the Design room for a moment), so only a room or tab that has really changed by the next frame goes back to the top */
 /* sheet-pane stage 1: ONE #charlist node lives in the bag (writing) or in the side pane (playing); the pane is for the Sheet, Items use and the Character log */
 function dockSheet(on){ const sp=$('sheetpane'), cl=$('charlist'), none=$('sheetnone'), lkp=$('lookup'); sp.hidden=!on; lkp.hidden=true;
+  $('densebtn').hidden=!!(on&&lookup&&$('bagsheet').hidden);
   if(on&&lookup&&$('bagsheet').hidden){ none.hidden=true; if(sp.contains(cl)) cl.hidden=true; lkp.hidden=false; drawLookup(); return; }   /* stage 4: a look-up takes the tab while it is on */
   if(sp.contains(cl)&&on) cl.hidden=false;
   if(!on){ if(sp.contains(cl)){ $('bagsheet').append(cl); cl.hidden=sheetTab!=='characters'; } return; }
@@ -2741,6 +2742,8 @@ function drawLookup(){ if(!lookup||!bag) return; const root=$('lookup'), rows=(b
   if(lookup.find!==undefined){ renderLookup(root,el,{find:lookup.find,names:[...rows.map(r=>({name:r.name,kind:'k',go:()=>openLookup({name:r.name})})),...L.map(c=>({name:c.name,kind:'c',go:()=>playAs(c.id)}))],chooser:chooser(null),onBack:back}); return; }
   const row=rows.find(r=>r.name===lookup.name)||null, c=row&&rowChar(row), mon=row&&row.pk&&findMonster(allPacks(),row.pk.p,row.pk.n), cv=row&&coverOf(row);
   renderLookup(root,el,{row,init:bag.init,hp:row&&rowHpOf(row),ac:row&&rowAcOf(row),conds:row&&rowCondsOf(row),cover:cv?cv.name.toLowerCase():null,mon,attacks:mon?attackRolls(mon):[],charName:c&&c.name,hist:lookHist.filter(n=>n!==lookup.name&&rows.some(r=>r.name===n)),chooser:chooser(lookup.name),onBack:back,onCreature:n=>openLookup({name:n}),onPlayAs:()=>playAs(c.id),
+    onStep:dir=>{ const i=rows.findIndex(r=>r.name===lookup.name), n=rows.length; if(n) openLookup({name:rows[((i<0?0:i)+dir+n)%n].name}); },
+    onNextTurn:()=>{ initOps.next(); const I=bag.init, w=I&&(I.rows[I.turn]||I.rows[0]); if(w) openLookup({name:w.name}); else drawLookup(); },
     onRoll:(label,n)=>{ const pr=parseNotation(n); if(pr.error) return; setOps.quickOf({name:`${row.name}: ${label}`,terms:pr.terms,mod:pr.mod}); }}); }
 const DENSE_KEY='prettydice.sheetdense'; function setDense(on,keep){ document.body.classList.toggle('dense',on); $('densebtn').textContent='Compact sheet: '+(on?'on':'off'); if(!keep) try{ localStorage.setItem(DENSE_KEY,on?'1':'0'); }catch{} }
 { let d=true; try{ d=localStorage.getItem(DENSE_KEY)!=='0'; }catch{} setDense(d,true); } $('densebtn').onclick=()=>setDense(!document.body.classList.contains('dense'));   /* the dense profile (phone only, CSS): more of the sheet in the 46% panel */
@@ -2751,7 +2754,7 @@ $('sheetnonebag').onclick=()=>{ sheetTab='characters'; openSheet(); };
 let sheetH='strip', stripScroll=0; const phoneMQ=matchMedia('(max-width:760px)');
 function sheetChar(){ const id=bag&&bag.active&&bag.active.character; return id&&chars.ops.find(id)||null; }
 function stripWanted(){ return !lookup&&phoneMQ.matches&&sheetH==='strip'&&roomNow()==='play'&&roomTab.play==='sheet'&&!document.body.classList.contains('full')&&$('bagsheet').hidden&&!!sheetChar(); }
-function syncStrip(){ const on=stripWanted(), was=document.body.classList.contains('sstrip'); document.body.classList.toggle('sstrip',on); $('sheetstrip').hidden=!on; if(on) drawSheetStrip(); if(on!==was){ try{ refit(); requestAnimationFrame(refit); }catch{} } }
+function syncStrip(){ const on=stripWanted(), was=document.body.classList.contains('sstrip'); document.body.classList.toggle('sstrip',on); $('sheetstrip').hidden=!on; if(on) drawSheetStrip(); if(on!==was){ try{ refit(); requestAnimationFrame(refit); }catch{} } requestAnimationFrame(()=>placeUndo()); }
 function setSheetH(h){ if(h==='panel'&&sheetH==='strip'){} sheetH=h; syncStrip(); if(h==='panel'){ dockSheet(roomTab.play==='sheet'); const a=document.querySelector('aside'); if(a) a.scrollTop=stripScroll; } }
 function drawSheetStrip(){ if($('ssmenu')) return; const c=sheetChar(), box=$('sheetstrip'); if(!c){ box.replaceChildren(); return; }
   const r1=el('div','ss-top'), sel=document.createElement('select'); sel.id='ssname'; sel.setAttribute('aria-label','Character');

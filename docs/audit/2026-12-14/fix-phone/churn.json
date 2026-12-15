@@ -1,0 +1,89 @@
+[
+ {
+  "id": "pp-attack-panel",
+  "vp": "390x844",
+  "steps": 6,
+  "taps": 4,
+  "rollActions": 2,
+  "nonRollTaps": 2,
+  "roomSwitches": 0,
+  "panelSwitches": 0,
+  "scrolls": 0,
+  "scrollPx": 0,
+  "obscured": [
+   {
+    "step": 0,
+    "tgt": "row:atk:imxmdsqrl0",
+    "by": "canvas"
+   }
+  ],
+  "weak": [],
+  "onMat": 4,
+  "offMat": 0,
+  "failures": [],
+  "build": {
+   "app": "4.3.1",
+   "engine": "e7",
+   "sha": "dev"
+  },
+  "tapsPerRoll": 1,
+  "stagePx": 0.86,
+  "matShare": 1
+ },
+ {
+  "id": "pp-attack-strip",
+  "vp": "390x844",
+  "steps": 6,
+  "taps": 4,
+  "rollActions": 2,
+  "nonRollTaps": 2,
+  "roomSwitches": 0,
+  "panelSwitches": 0,
+  "scrolls": 0,
+  "scrollPx": 0,
+  "obscured": [],
+  "weak": [],
+  "onMat": 4,
+  "offMat": 0,
+  "failures": [],
+  "build": {
+   "app": "4.3.1",
+   "engine": "e7",
+   "sha": "dev"
+  },
+  "tapsPerRoll": 1,
+  "stagePx": 0.86,
+  "matShare": 1
+ },
+ {
+  "id": "pp-death-panel",
+  "vp": "390x844",
+  "steps": 6,
+  "taps": 4,
+  "rollActions": 1,
+  "nonRollTaps": 4,
+  "roomSwitches": 0,
+  "panelSwitches": 0,
+  "scrolls": 0,
+  "scrollPx": 0,
+  "obscured": [
+   {
+    "step": 0,
+    "tgt": "row:death",
+    "by": "canvas"
+   }
+  ],
+  "weak": [],
+  "onMat": 5,
+  "offMat": 0,
+  "failures": [],
+  "build": {
+   "app": "4.3.1",
+   "engine": "e7",
+   "sha": "dev"
+  },
+  "tapsPerRoll": 4,
+  "stagePx": 0.73,
+  "matShare": 1
+ }
+]

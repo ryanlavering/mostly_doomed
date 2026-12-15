@@ -34,6 +34,8 @@ export function renderLookup(root, el, d) {
   const links = el('div', 'ch-acts lk-links');
   const tr = el('button', 'linkbtn', '‹ Tracker'); tr.type = 'button'; tr.id = 'lktracker'; tr.onclick = d.onBack; links.append(tr);
   if (d.charName) { const pl = el('button', 'linkbtn', 'Play as ' + d.charName); pl.type = 'button'; pl.id = 'lkplay'; pl.onclick = d.onPlayAs; links.append(pl); }
+  { const mk = (t, id, label, fn) => { const b = el('button', 'linkbtn', t); b.type = 'button'; b.id = id; b.setAttribute('aria-label', label); b.onclick = fn; return b; };   // touch has no [ ] keys: step buttons, and the turn button so a round never leaves this view
+    links.append(mk('‹ Prev', 'lkprev', 'Previous creature in the tracker', () => d.onStep(-1)), mk('Next ›', 'lknext', 'Next creature in the tracker', () => d.onStep(1)), mk('Next turn ▸', 'lknextturn', 'End this turn and look up whose turn is next', d.onNextTurn)); }
   root.append(links);
   if (d.mon && d.attacks && d.attacks.length) {
     root.append(el('div', 'ch-lbl', 'Actions'));

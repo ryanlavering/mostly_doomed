@@ -75,7 +75,7 @@ export function buildStripChips(c, deps) {
       clearInterval(scrollTimer); if (col) { const r = col.getBoundingClientRect(); const dy = e.clientY < r.top + 30 ? -8 : e.clientY > r.bottom - 30 ? 8 : 0; if (dy && e.clientY > r.top - 40 && e.clientY < r.bottom + 40) scrollTimer = setInterval(() => { col.scrollTop += dy; }, 30); } });
     const end = e => { clearTimeout(timer); clearInterval(scrollTimer); if (!down) return; const d = down; down = null;
       if (e.type === 'pointercancel') { close(); return; }
-      if (!d.opened) { const r = lastOf(c, list); if (r) activate(r); else toast('Nothing here yet'); return; }   /* a tap: repeat the last row used from this list */
+      if (!d.opened) { chip.dispatchEvent(new CustomEvent('pd-chip-tap', { bubbles: true })); const r = lastOf(c, list); if (r) activate(r); else toast('Nothing here yet'); return; }   /* pd-chip-tap: the pointer handlers swallow the click, so the replay recorder listens for this instead */   /* a tap: repeat the last row used from this list */
       const it = under(e.clientX, e.clientY), tg = toggleAt(e.clientX, e.clientY), onChip = chip.contains(document.elementFromPoint(e.clientX, e.clientY));
       if (tg) { tg.click(); if (menu) document.addEventListener('pointerdown', onOutside, true); return; }
       if (it) { activate(it._row); close(); return; }

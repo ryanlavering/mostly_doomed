@@ -1,0 +1,89 @@
+[
+ {
+  "id": "pp-attack-strip",
+  "vp": "390x844",
+  "steps": 6,
+  "taps": 4,
+  "rollActions": 2,
+  "nonRollTaps": 2,
+  "roomSwitches": 0,
+  "panelSwitches": 0,
+  "scrolls": 0,
+  "scrollPx": 0,
+  "obscured": [
+   {
+    "step": 4,
+    "tgt": "#rollbtn",
+    "by": "#undotoast"
+   }
+  ],
+  "weak": [],
+  "onMat": 4,
+  "offMat": 0,
+  "failures": [],
+  "build": {
+   "app": "4.3.1",
+   "engine": "e7",
+   "sha": "dev"
+  },
+  "tapsPerRoll": 1,
+  "stagePx": 0.86,
+  "matShare": 1
+ },
+ {
+  "id": "pp-potion-strip",
+  "vp": "390x844",
+  "steps": 1,
+  "taps": 1,
+  "rollActions": 0,
+  "nonRollTaps": 1,
+  "roomSwitches": 0,
+  "panelSwitches": 0,
+  "scrolls": 0,
+  "scrollPx": 0,
+  "obscured": [],
+  "weak": [],
+  "onMat": 1,
+  "offMat": 0,
+  "failures": [],
+  "build": {
+   "app": "4.3.1",
+   "engine": "e7",
+   "sha": "dev"
+  },
+  "tapsPerRoll": null,
+  "stagePx": 0.86,
+  "matShare": 1
+ },
+ {
+  "id": "pp-switch-strip",
+  "vp": "390x844",
+  "steps": 7,
+  "taps": 4,
+  "rollActions": 2,
+  "nonRollTaps": 3,
+  "roomSwitches": 0,
+  "panelSwitches": 0,
+  "scrolls": 0,
+  "scrollPx": 0,
+  "obscured": [
+   {
+    "step": 5,
+    "tgt": "row:sdc:imxmdsqro8",
+    "by": "canvas"
+   }
+  ],
+  "weak": [],
+  "onMat": 5,
+  "offMat": 0,
+  "failures": [],
+  "build": {
+   "app": "4.3.1",
+   "engine": "e7",
+   "sha": "dev"
+  },
+  "tapsPerRoll": 1.5,
+  "stagePx": 0.86,
+  "matShare": 1
+ }
+]

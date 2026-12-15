@@ -20,6 +20,8 @@ const probe = (page, tgt) => page.evaluate(tgt => {
 const uiSig = page => page.evaluate(() => { const u = window.__pd.captureUi(); return JSON.stringify({ room: u.room, pane: u.pane, so: u.sheet.open, st: u.sheet.tab, sv: u.sheet.view, ss: u.sheet.sub, open: u.open.filter(x => x !== 'restbox') }); });
 /** Share of the mat (the canvas) that a tap would still reach: a coarse hit-test grid. */
 const matShare = page => page.evaluate(() => { const c = window.__pd.canvas; if (!c) return 0; const r = c.getBoundingClientRect(); let ok = 0, n = 0; for (let i = 1; i < 8; i++) for (let j = 1; j < 8; j++) { const x = r.left + r.width * i / 8, y = r.top + r.height * j / 8; if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) continue; n++; if (document.elementFromPoint(x, y) === c) ok++; } return n ? ok / n : 0; });
+/** Height of the canvas that is on screen and not under the docked pane or Strip, as a share of the viewport height (a docked pane shrinks the stage; matShare cannot see that). */
+const stagePx = page => page.evaluate(() => { const c = window.__pd.canvas; if (!c) return 0; const r = c.getBoundingClientRect(); let top = Math.max(0, r.top), bot = Math.min(innerHeight, r.bottom); for (const id of ['sheetstrip']) { const e = document.getElementById(id); if (e && !e.hidden) { const b = e.getBoundingClientRect(); if (b.top > top) bot = Math.min(bot, b.top); } } return Math.max(0, bot - top) / innerHeight; });
 const settle = async page => { for (let i = 0; i < 6; i++) { const done = await page.evaluate(() => { const pd = window.__pd; if (!pd.rolling || pd.settled) return true; pd.step(1800); return !pd.rolling || pd.settled; }); if (done) return; } };
 
 export async function runReplay(page, blob, { baseURL = '', vp = null, lenient = false, shotsDir = null, stepTimeout = 2000 } = {}) {
@@ -39,6 +41,7 @@ export async function runReplay(page, blob, { baseURL = '', vp = null, lenient =
     if (s.k === 'roll') continue;   // the preceding tap made it happen
     try {
       if ((await matShare(page)) >= 0.5) rep.onMat++; else rep.offMat++;
+      { const sp = await stagePx(page); rep.stageSum = (rep.stageSum || 0) + sp; rep.stageN = (rep.stageN || 0) + 1; }   // sheet-pane stage px share: the dice area's height as a share of the screen, before each step
       if (isRoll && Array.isArray(next.faces)) await page.evaluate(f => window.__pd.rigFaces([f]), next.faces);
       if (s.k === 'resize') { await page.setViewportSize({ width: s.v[0], height: s.v[1] }); continue; }
       if (s.k === 'key' && !s.tgt) { await page.keyboard.press(String(s.v).replace(/^Ctrl\+/, 'Control+')); }
@@ -75,6 +78,7 @@ export async function runReplay(page, blob, { baseURL = '', vp = null, lenient =
   }
   rep.rollActions = steps.filter(s => s.k === 'roll').length;
   rep.tapsPerRoll = rep.rollActions ? +(rep.nonRollTaps / rep.rollActions).toFixed(2) : null;
+  rep.stagePx = rep.stageN ? +(rep.stageSum / rep.stageN).toFixed(2) : null; delete rep.stageSum; delete rep.stageN;
   rep.matShare = rep.onMat + rep.offMat ? +(rep.onMat / (rep.onMat + rep.offMat)).toFixed(2) : null;
   rep.finalUi = await page.evaluate(() => window.__pd.captureUi());
   return rep;
