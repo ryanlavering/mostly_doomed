@@ -1,5 +1,7 @@
 /* v5.1 game module for game_table (seam: {id, init, reduce(g, op, ctx), onLeave}). Design: docs/design/v5.1-table.md.
    Everything here is public to every member: private data never becomes an op (see project.js). */
+import { decode } from '../map/grid.js';
+import { pathCost, fits } from '../map/path.js';
 export const FEED_MAX = 200, IMG_MAX = 12000;
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
 const TOKEN_KINDS = ['disc', 'standee'];
@@ -9,9 +11,17 @@ const cleanToken = t => {
   if (typeof t.img === 'string' && t.img.startsWith('data:image/') && t.img.length <= IMG_MAX) o.img = t.img;
   return o;
 };
+
+const keyOk = k => typeof k === 'string' && /^[cm]:.{1,38}$/.test(k);
+const tidOf = g => g.proj ? g.proj.round * 100 + Math.max(0, g.proj.rows.findIndex(r => r.active)) : 0;
+const activeCid = g => { const r = g.proj && g.proj.rows.find(x => x.active); return r && r.cid; };
+const tokenOf = (g, key) => g.pos[key] && {x: g.pos[key].x, y: g.pos[key].y, sz: g.pos[key].sz};
+const othersOf = (g, key) => Object.entries(g.pos).filter(([k]) => k !== key).map(([k, p]) => ({...p, hostile: k[0] !== key[0]}));
+const freshUse = (g, key) => { const u = g.use[key], tid = tidOf(g); return u && u.tid === tid ? u : {tid, ft: 0, dash: false, dis: false, diagN: 0}; };
+const owns = (g, a, key) => key[0] === 'c' && g.cards[a] && g.cards[a].card.cid === key.slice(2);
 export const game = {
   id: 'pretty-dice',
-  init: () => ({dm: null, cards: {}, proj: null, projV: 0, feed: [], tokens: {}, reqs: [], claims: [], released: {}}),
+  init: () => ({dm: null, cards: {}, proj: null, projV: 0, feed: [], tokens: {}, reqs: [], claims: [], released: {}, map: null, pos: {}, use: {}, mode: {move: 'turn', diag: '555'}}),
 
   reduce(g, op, ctx) {
     const d = isObj(op.d) ? op.d : {}, a = op.a;
@@ -63,6 +73,41 @@ export const game = {
         const claims = g.claims.filter(x => x.id !== d.id);
         if (!d.ok || !g.cards[c.holder] || g.cards[c.holder].card.cid !== c.cid) return {...g, claims};
         return {...g, claims, released: {...g.released, [c.cid]: c.a}, cards: {...g.cards, [c.holder]: {...g.cards[c.holder], away: true}}};
+      }
+      case 'g/map': {   // the DM's projected map (full replace); the DM keeps the real map locally (JC-133)
+        const m = a === dm && decode(d.enc);
+        return m ? {...g, map: {...m, label: String(d.label || '').slice(0, 40)}} : g;
+      }
+      case 'g/mode': {
+        if (a !== dm) return g;
+        const mv = ['turn', 'any', 'dm'].includes(d.move) ? d.move : g.mode.move, dg = ['555', '5105'].includes(d.diag) ? d.diag : g.mode.diag;
+        return {...g, mode: {move: mv, diag: dg}};
+      }
+      case 'g/place': {
+        const sz = Number.isInteger(d.sz) && d.sz >= 1 && d.sz <= 4 ? d.sz : 1;
+        if (a !== dm || !g.map || !keyOk(d.key) || !Number.isInteger(d.x) || !Number.isInteger(d.y) || !fits(g.map, d.x, d.y, sz)) return g;
+        return {...g, pos: {...g.pos, [d.key]: {x: d.x, y: d.y, sz}}};
+      }
+      case 'g/unplace': {
+        if (a !== dm || !g.pos[d.key]) return g;
+        const {[d.key]: _gone, ...pos} = g.pos; return {...g, pos};
+      }
+      case 'g/move': {   // compare-and-set on `from`; the reducer prices the path itself; the budget is soft (a warning in the UI, never a refusal)
+        const key = d.key, tok = g.map && keyOk(key) && tokenOf(g, key), isDM = a === dm;
+        if (!tok || !Array.isArray(d.path) || !d.path.length) return g;
+        const forced = isDM && d.forced === true;
+        if (!forced && !(d.from && d.from.x === tok.x && d.from.y === tok.y)) return g;
+        if (!isDM) { if (!owns(g, a, key) || g.mode.move === 'dm' || (g.mode.move === 'turn' && activeCid(g) !== key.slice(2))) return g; }
+        const last = d.path[d.path.length - 1], u = freshUse(g, key);
+        if (forced) { if (!Number.isInteger(last.x) || !Number.isInteger(last.y) || !fits(g.map, last.x, last.y, tok.sz)) return g; return {...g, pos: {...g.pos, [key]: {...tok, x: last.x, y: last.y}}}; }
+        const r = pathCost(g.map, tok, d.path, othersOf(g, key), g.mode.diag, u.diagN);
+        if (r.error) return g;
+        return {...g, pos: {...g.pos, [key]: {...tok, x: last.x, y: last.y}}, use: {...g.use, [key]: {...u, ft: u.ft + r.ft, diagN: r.diagN}}};
+      }
+      case 'g/act': {
+        if (!g.pos[d.key] || !['dash', 'disengage'].includes(d.act) || !(a === dm || owns(g, a, d.key))) return g;
+        const u = freshUse(g, d.key);
+        return {...g, use: {...g.use, [d.key]: {...u, ...(d.act === 'dash' ? {dash: true} : {dis: true})}}};
       }
       case 'g/reqdone':
         return a === dm ? {...g, reqs: g.reqs.filter(r => r.id !== d.id)} : g;

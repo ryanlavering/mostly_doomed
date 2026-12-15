@@ -58,3 +58,13 @@ export function rebuildTracker(proj) {
   const turn = Math.max(0, ((proj && proj.rows) || []).findIndex(r => r.active));
   return {round: (proj && proj.round) || 1, turn, rows};
 }
+
+/** The DM's full map to what players may see (JC-133): unrevealed cells read as unknown ('u'), secret doors as solid ('s'), traps and notes are not copied.
+    full = {w, h, cells[], unrevealed?: ['x,y'...], secret?: ['x,y'...], label?}. Allow-list: only w, h, cells and the label leave. */
+import { encode } from '../map/grid.js';
+export function projectMap(full) {
+  const cells = full.cells.slice(), at = s => { const [x, y] = String(s).split(',').map(Number); return Number.isInteger(x) && Number.isInteger(y) && x >= 0 && y >= 0 && x < full.w && y < full.h ? y * full.w + x : -1; };
+  for (const s of full.secret || []) { const i = at(s); if (i >= 0) cells[i] = 's'; }
+  for (const s of full.unrevealed || []) { const i = at(s); if (i >= 0) cells[i] = 'u'; }
+  return {enc: encode({w: full.w, h: full.h, cells}), label: str(full.label, 40)};
+}
