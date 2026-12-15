@@ -5,7 +5,7 @@ import { openLoopbackRoom } from '../../lib/game_table/src/net-loopback.js';
 import { game } from './pd-game.js';
 import { projectTracker, publicCard, publicRoll, rebuildTracker } from './project.js';
 import { passivePerception, speedOf } from '../characters.js';
-import { renderMap, publishMap } from '../map/mappane.js';
+import { renderMap, publishMap, bgWhisper } from '../map/mappane.js';
 
 const POLL_MS = 500;
 const CSS = `
@@ -120,6 +120,7 @@ function wireWhispers(table) {
   table.on('whisper', (from, d) => {
     if (!d || typeof d !== 'object') return;
     const v2 = table.view(), who = (v2.members.find(m => m.uid === from) || {}).name || 'Player', dm2 = v2.game.dm || v2.host;
+    if (d.t === 'bgreq' || d.t === 'bg') { bgWhisper(table, from, d, dm2, v2.me); return; }
     if (d.t === 'secret' && dm2 === v2.me) inbox.secrets.push({ who, roll: publicRoll({ ...d.roll, secret: false }) || {} });   // only the DM keeps these
     else if (d.t === 'offer' && from === dm2 && d.init && Array.isArray(d.init.rows)) inbox.offer = { from, init: d.init };
     else if (d.t === 'ack' && inbox.pendingTo === from && dm2 === v2.me) { inbox.pendingTo = null; table.submit('g/dm', { to: from }); }

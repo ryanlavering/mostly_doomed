@@ -66,5 +66,6 @@ export function projectMap(full) {
   const cells = full.cells.slice(), at = s => { const [x, y] = String(s).split(',').map(Number); return Number.isInteger(x) && Number.isInteger(y) && x >= 0 && y >= 0 && x < full.w && y < full.h ? y * full.w + x : -1; };
   for (const s of full.secret || []) { const i = at(s); if (i >= 0) cells[i] = 's'; }
   for (const s of full.unrevealed || []) { const i = at(s); if (i >= 0) cells[i] = 'u'; }
-  return {enc: encode({w: full.w, h: full.h, cells}), label: str(full.label, 40)};
+  const bg = full.bg && /^[0-9a-f]{32}$/.test(full.bg.hash) ? {hash: full.bg.hash, w: int(full.bg.w, 1, 4000, 1), h: int(full.bg.h, 1, 4000, 1)} : null;
+  return {enc: encode({w: full.w, h: full.h, cells}), label: str(full.label, 40), ...(bg ? {bg} : {})};
 }

@@ -4,6 +4,7 @@ import { makeMap, setKind, kindAt, encode, decode } from './grid.js';
 import { findPath } from './path.js';
 import { provokes } from './oa.js';
 import { projectMap } from '../table/project.js';
+import * as bgm from './bg.js';
 
 const COLORS = { o: '#2a2f3a', d: '#5a4a2a', s: '#0b0c0f', D: '#8a6a2a', L: '#9a3a3a', O: '#3f6a45', h: '#33506b', t: '#2b4560', w: '#1f4f7a', u: '#000' };
 const TOOLS = [['move', 'Move'], ['o', 'Floor'], ['s', 'Wall'], ['d', 'Rough'], ['w', 'Water'], ['D', 'Door'], ['O', 'Open door'], ['L', 'Locked'], ['h', 'Half cover'], ['t', '¾ cover'], ['reveal', 'Reveal'], ['hide', 'Hide'], ['secret', 'Secret door'], ['place', 'Place token'], ['remove', 'Remove token']];
@@ -12,16 +13,31 @@ const imgs = new Map();
 const hueOf = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) % 360; return `hsl(${h} 50% 50%)`; };
 const keyName = (g, key) => key[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === key.slice(2)) || {}).card || {}).name || '?' : key.slice(2);
 const tokenFor = (g, key) => key[0] === 'c' ? (Object.values(g.cards).find(c => c.card.cid === key.slice(2)) || {}).token : g.tokens[key];
+const bgImgs = new Map();
+/** The decoded background for a hash, or null while it is still loading or being whispered to us. */
+function bgImage(t, hash, dm, redraw) {
+  const hit = bgImgs.get(hash); if (hit) return hit.complete && hit.naturalWidth ? hit : null;
+  bgImgs.set(hash, new Image());   // placeholder so the load starts once
+  bgm.loadBg(hash).then(url => { if (!url) { bgImgs.delete(hash); bgm.request(t, dm, hash); setTimeout(redraw, 5000); return; } const im = new Image(); im.onload = redraw; im.src = url; bgImgs.set(hash, im); });
+  return null;
+}
+/** A whisper about backgrounds ('bgreq' to the DM, 'bg' chunks to a player); true if consumed. */
+export async function bgWhisper(t, from, d, dm, me) {
+  if (!d || typeof d !== 'object') return false;
+  if (d.t === 'bgreq' && dm === me && bgm.validHash(d.hash) && st.local && st.local.bg && st.local.bg.hash === d.hash) { await bgm.serve(t, from, d.hash); return true; }
+  if (d.t === 'bg' && from === dm) { const url = await bgm.take(d); if (url) { bgImgs.delete(d.hash); t.emit('state'); } return true; }
+  return false;
+}
 const lsKey = t => 'pd.table.map.' + ((t.meta && t.meta.roomId) || 'x');
 
 /** The DM's full map, from this device's storage. */
-export function loadLocal(t) { try { const j = JSON.parse(localStorage.getItem(lsKey(t))); if (j && j.enc) { const m = decode(j.enc); if (m) return { ...m, unrevealed: j.unrevealed || [], secret: j.secret || [], label: j.label || '' }; } } catch {} return null; }
-function saveLocal(t, m) { try { localStorage.setItem(lsKey(t), JSON.stringify({ enc: encode(m), unrevealed: m.unrevealed, secret: m.secret, label: m.label })); } catch {} }
+export function loadLocal(t) { try { const j = JSON.parse(localStorage.getItem(lsKey(t))); if (j && j.enc) { const m = decode(j.enc); if (m) return { ...m, unrevealed: j.unrevealed || [], secret: j.secret || [], label: j.label || '', bg: j.bg || null }; } } catch {} return null; }
+function saveLocal(t, m) { try { localStorage.setItem(lsKey(t), JSON.stringify({ enc: encode(m), unrevealed: m.unrevealed, secret: m.secret, label: m.label, bg: m.bg || null })); } catch {} }
 /** Called from the poll: the DM publishes the projection when it changes. */
 export function publishMap(t, g) {
   if (!st.local) st.local = loadLocal(t);
   if (!st.local) return;
-  const p = projectMap(st.local), sig = p.enc + '|' + p.label;
+  const p = projectMap(st.local), sig = p.enc + '|' + p.label + '|' + (p.bg ? p.bg.hash : '');
   if (sig !== st.localSig) { st.localSig = sig; t.submit('g/map', p); }
 }
 
@@ -43,8 +59,10 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
   const draw = () => {
     const x = cv.getContext('2d'); x.clearRect(0, 0, cv.width, cv.height);
     const hid = new Set(isDM ? m.unrevealed : []), sec = new Set(isDM ? m.secret : []);
+    const bim = m.bg && bgImage(t, m.bg.hash, view.game.dm || view.host, () => cv.isConnected && draw()); if (bim) x.drawImage(bim, 0, 0, m.w * C, m.h * C);
+    else if (m.bg) { x.fillStyle = '#111'; x.fillRect(0, 0, cv.width, cv.height); x.fillStyle = '#9aa'; x.font = '14px system-ui'; x.fillText('Loading the map picture…', 12, 24); }
     for (let j = 0; j < m.h; j++) for (let i = 0; i < m.w; i++) {
-      const k = m.cells[j * m.w + i]; x.fillStyle = COLORS[k] || '#222'; x.fillRect(i * C, j * C, C, C);
+      const k = m.cells[j * m.w + i]; if (!(m.bg && (k === 'o' || k === 'd'))) { x.fillStyle = COLORS[k] || '#222'; x.fillRect(i * C, j * C, C, C); }   // a picture shows through floor
       x.strokeStyle = '#ffffff14'; x.strokeRect(i * C + .5, j * C + .5, C - 1, C - 1);
       if (hid.has(i + ',' + j)) { x.fillStyle = '#000a'; x.fillRect(i * C, j * C, C, C); }
       if (sec.has(i + ',' + j)) { x.fillStyle = '#ffd166'; x.font = `${C * .5}px system-ui`; x.fillText('S', i * C + C * .3, j * C + C * .65); }
@@ -93,6 +111,8 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
   cv.addEventListener('pointerup', endPaint); cv.addEventListener('pointercancel', endPaint);
   draw();
   if (isDM) {
+    const pick = $('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', 'aria-label': 'Map picture', style: 'display:none', onchange: async e => { const f = e.target.files[0]; if (!f) return; try { const r = await bgm.prepare(f); await bgm.saveBg(r.hash, r.url); m.bg = { hash: r.hash, w: r.w, h: r.h }; saveLocal(t, m); bgImgs.delete(r.hash); redo(); } catch { st.note = 'That picture could not be used (2 MB limit).'; redo(); } } });
+    kids.push($('div', { class: 'row' }, pick, $('button', { class: 'small', onclick: () => pick.click() }, m.bg ? 'Change map picture' : 'Map picture'), m.bg ? $('button', { class: 'small', onclick: () => { m.bg = null; saveLocal(t, m); redo(); } }, 'Remove picture') : '', st.note ? $('span', { class: 'muted' }, st.note) : ''));
     kids.push($('div', { class: 'row', style: 'flex-wrap:wrap' }, ...TOOLS.map(([k, label]) => $('button', { class: 'small' + (st.tool === k ? ' primary' : ''), onclick: () => { st.tool = k; st.sel = null; redo(); } }, label))));
     if (st.tool === 'place') {
       const free = [...Object.values(g.cards).filter(c => c.card.cid).map(c => ['c:' + c.card.cid, c.card.name]), ...(((window.__pd && window.__pd.bag && window.__pd.bag.init && window.__pd.bag.init.rows) || []).filter(r => r.kind !== 'pc').map(r => ['m:' + r.name, r.name]))].filter(([k]) => !g.pos[k]);
