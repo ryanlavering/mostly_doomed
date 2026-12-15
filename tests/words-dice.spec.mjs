@@ -76,3 +76,19 @@ test('words on a long-axis die run along the long axis and fill the face (PD-294
   expect(r.n).toBe(7);
   expect(r.min).toBeGreaterThan(50);   // was 22-27 px in a 512 px cell when the text was set on the diagonal frame with a full corner-rounding margin
 });
+
+test('word atlases stay within ~4 M px per texture, and the Size slider enlarges words (PD-294.5) @quick', async ({ shared: app }) => {
+  await app.reset(1);
+  const r = await app.run(async pd => {
+    const out = {}; pd.state.shape = 'custom';
+    pd.state.notation = 'd20{"It is certain","Yes","Reply hazy","Ask again later"}'; await pd.buildDice(); const a = pd.dice[0].atlas; out.px = a.cols * a.cell * a.rows * a.cell;
+    const px = () => Math.max(...pd.dice[0].atlas.info.filter(i => i.items).map(i => i.items[0].px));
+    pd.state.notation = 'd3~d6{"Red","Green","Blue sky"}';
+    pd.state.numSize = .65; await pd.buildDice(); out.def = px();
+    pd.state.numSize = .95; await pd.buildDice(); out.big = px();
+    pd.state.numSize = .4; await pd.buildDice(); out.small = px();
+    return out;
+  });
+  expect(r.px).toBeLessThanOrEqual(2048 * 2048);
+  expect(r.big).toBeGreaterThan(r.def * 1.1); expect(r.small).toBeLessThan(r.def * .8);
+});

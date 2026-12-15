@@ -28,7 +28,7 @@ export function makeAtlas(N, labels, fontKey, soft, pad2, opts={}){      // pad2
     let hd=1; for(const l of labels){ if(l==null) continue; if(l&&typeof l==='object'){ hd=Math.max(hd,80); continue; } const t=(pad2?String(l).padStart(2,'0'):String(l))+(mark==='dot'&&amb.has(pad2?String(l).padStart(2,'0'):String(l))&&(pad2?String(l).padStart(2,'0'):String(l)).length===1?'.':''), b=m.measureText(t); hd=Math.max(hd,Math.hypot(b.actualBoundingBoxLeft+b.actualBoundingBoxRight,b.actualBoundingBoxAscent+b.actualBoundingBoxDescent)/2); }
     const need=2*2.1*hd/opts.numSize;                       // cell side so the farthest corner (2.1 x inradius, a little margin) stays inside
     cell=Math.min(Math.floor(4096/cols), 768, Math.max(384, Math.ceil(need/32)*32)); }
-  if(opts.words&&labels.some(l=>l&&l.text)) cell=Math.min(Math.floor(4096/cols),512);   // Word labels: words need texture resolution; the cell holds the whole face outline
+  if(opts.words&&labels.some(l=>l&&l.text)) cell=Math.min(Math.floor(4096/cols),512,Math.max(256,Math.floor(Math.sqrt(WORD_ATLAS_PX/(cols*Math.ceil(labels.length/cols)))/32)*32));   // texture memory (PD-294.5): at most ~4.2 M px per atlas texture (a d20 was 2560x2048, twice), so a 20-face word die is 448 px cells   // Word labels: words need texture resolution; the cell holds the whole face outline
   const ks=opts.shrink||1; if(ks!==1&&!opts.layout) cell=Math.round(cell*ks);   // many-faced oddballs (d120): a smaller cell and print keep the atlas texture small (software GL needed ~40 s for a 2816 px atlas)
   if(opts.layout){
     const kS=opts.layout==='edges'&&opts.shrink||1, kC=opts.layout==='edges'?(opts.cellK||1):1; if(kS!==1||kC!==1) cell=Math.round(cell*kS*kC);   // many-faced read-down dice (tuned d61 and up): half-size cells, numerals and unit scaled to match (a 2560 px atlas took 49 s to boot on software GL)
@@ -115,12 +115,13 @@ export function makeAtlas(N, labels, fontKey, soft, pad2, opts={}){      // pad2
 
 
 /* Word labels (face grammar v2): lay every word label out inside its own face outline. Atlas px per object unit is k_i = Hw/(numSize*r_i), because the geometry scales a label by numSize*r/maxHD and every word reports halfDiag = Hw. One font size for the whole die: the largest size at which the worst word still fits its face. Returns plan[i] = {items} (+ plan.Hw), or null without face frames. */
+const WORD_ATLAS_PX=2048*2048;
 function planWords(labels,W,cell,css,weight,px0){
   const fr=W.frames; if(!fr||fr.length<labels.length) return null;
   const g=document.createElement('canvas').getContext('2d'), ref=100; g.font=`${weight} ${ref}px ${css}`; g.textAlign='center';
   const ink=t=>{ const m=g.measureText(t); return {w:m.actualBoundingBoxLeft+m.actualBoundingBoxRight,h:m.actualBoundingBoxAscent+m.actualBoundingBoxDescent}; };
-  const cap=ink('H').h, rho=Math.max(...fr.filter((f,i)=>labels[i]&&labels[i].text).map(f=>f.rho)),   /* only faces that carry a word: the tiny unlabelled filler facets of a barrel have rho 13 and would shrink every word to 5 px */ Hw=W.numSize*cell*.47/rho, sReg=Math.min(1,W.numSize/.65)*(1-(W.panel||0));
-  const half=cell/2-3, fmaxS=px0*1.2/ref;
+  const cap=ink('H').h, rho=Math.max(...fr.filter((f,i)=>labels[i]&&labels[i].text).map(f=>f.rho)),   /* only faces that carry a word: the tiny unlabelled filler facets of a barrel have rho 13 and would shrink every word to 5 px */ Hw=W.numSize*cell*.47/rho, sReg=Math.min(1.5,W.numSize/.65)*(1-(W.panel||0));   /* Size above the default now grows words (up to 1.5x the face outline); below it shrinks them */
+  const half=cell/2-3, fmaxS=px0*1.2*Math.max(1,Math.min(1.5,W.numSize/.65))/ref;
   const splitsOf=words=>{ const out=[]; const rec=(from,k,acc)=>{ if(k===1){ out.push([...acc,words.slice(from).join(' ')]); return; } for(let e=from+1;e<=words.length-(k-1);e++) rec(e,k-1,[...acc,words.slice(from,e).join(' ')]); }; for(let k=1;k<=Math.min(3,words.length);k++) rec(0,k,[]); return out; };
   const prep=labels.map((lab,i)=>{ if(!(lab&&lab.text)) return null; const f=fr[i], k=Hw/(W.numSize*f.r), mg=(f.R*(W.axis?.4:1)+.07*f.r)*k;
     const edges=f.edges.map(([nx,ny,c])=>[nx,ny,c*k*sReg-mg]);
