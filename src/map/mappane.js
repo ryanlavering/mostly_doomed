@@ -137,5 +137,5 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
   }
   if (st.sel && g.pos[st.sel]) { const b = budget(g, st.sel); info.push($('p', {}, `${keyName(g, st.sel)}: ${b.used}/${b.max} ft used.`, st.dest ? (st.dest.path ? ` Tap again to move ${st.dest.ft} ft${b.used + st.dest.ft > b.max ? ' (over budget)' : ''}.` : (isDM && st.free ? ' Tap again to move freely.' : ' No way there.')) : ' Tap a destination.')); }
   const zoom = $('div', { class: 'row' }, $('button', { class: 'small', onclick: () => { st.cell = Math.max(24, st.cell - 8); redo(); } }, 'Zoom −'), $('button', { class: 'small', onclick: () => { st.cell = Math.min(72, st.cell + 8); redo(); } }, 'Zoom +'));
-  return $('div', { class: 'card' }, $('h2', {}, m.label || 'Map'), ...kids, $('div', { style: 'overflow:auto;max-height:70vh;border-radius:8px' }, cv), ...info, zoom);
+  return $('div', { class: 'card' }, $('h2', {}, m.label || 'Map'), ...kids, $('div', { style: 'overflow:auto;max-height:70vh;border-radius:8px;width:0;min-width:100%' }, cv), ...info, zoom);
 }
