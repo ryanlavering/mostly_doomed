@@ -87,3 +87,24 @@ utest('exhaustion levels on the sheet: the palette raises the level, it changes 
   await app.run(pd => { const o = pd.charOps, c = o.list()[0]; o.setExhaustion(c.id, 0); });
   expect(await app.run(pd => ({ e: pd.charOps.list()[0].exhaustion, c: pd.charOps.list()[0].conditions }))).toEqual({ e: undefined, c: [] });
 });
+
+utest('a natural 20 on an attack arms a critical hit: the next damage roll doubles its dice once', async ({ app, page }) => {
+  await app.open({ seed: 1 });
+  await page.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); const i = o.create('Brun'); o.edit(i, { class: 'Barbarian', level: 5, hitDie: 12, hp: { max: 40, cur: 40 }, stats: { str: { base: 16 } } }); o.addItem(i, { name: 'Greataxe', type: 'melee', equipped: true }); });
+  await page.click('#bagbtn'); await page.click('#sheettabs button[data-tab="characters"]'); await page.locator('#charlist [data-id]').first().click();
+  let found = false;
+  for (let seed = 1; seed <= 200 && !found; seed++) {
+    await app.run((pd, s) => pd.reseed(s), seed);
+    const n = await app.run(pd => pd.bag.log.length);
+    await page.locator('.ch-row[data-key^="atk:"] .ch-zap').click();
+    await expect.poll(() => app.run(pd => pd.bag.log.length)).toBe(n + 1);
+    if (/^1d20: 20\b/.test(await app.run(pd => pd.bag.log.at(-1).detail))) found = true;
+  }
+  uexpect(found).toBe(true);
+  uexpect((await app.run(pd => Object.keys(pd.charOps.list()[0].active || {}))).some(k => /^crit:dmg:/.test(k))).toBe(true);
+  await page.locator('.ch-row[data-key^="dmg:"] .ch-zap').click();
+  uexpect(await app.run(pd => pd.bag.log.at(-1).detail)).toMatch(/^2d12/);
+  uexpect((await app.run(pd => Object.keys(pd.charOps.list()[0].active || {}))).some(k => /^crit:/.test(k))).toBe(false);
+  await page.locator('.ch-row[data-key^="dmg:"] .ch-zap').click();
+  uexpect(await app.run(pd => pd.bag.log.at(-1).detail)).toMatch(/^1d12/);
+});

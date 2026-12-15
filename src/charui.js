@@ -321,6 +321,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
       tog('adv', 'Advantage', 'Your next d20 roll is made with advantage (two dice, keep the higher), then this switches off'); tog('dis', 'Disadvantage', 'Your next d20 roll is made with disadvantage (two dice, keep the lower), then this switches off');
       for (const id of c.traits || []) { const tr = TRAITS[id]; if (tr && tr.toggle) tog(id, tr.name, tr.summary + (id === 'reckless-attack' ? '' : ' Stays on until you switch it off.')); }
       if (cleanConds(c.conditions).some(x => x.toLowerCase() === 'frightened')) tog('notinsight', 'Not in sight', 'Frightened: the source of your fear is out of sight for your next roll, so Frightened gives no disadvantage on it. Switches off after one roll.');
+      for (const k of Object.keys(act)) if (k.startsWith('crit:')) tog(k, 'Critical: next damage ×2', 'A natural 20 on the attack: the next damage roll for it doubles its dice, then this switches off. Tap to cancel.');
       for (const [id, sw] of Object.entries(SWITCHES)) tog(id, sw.name, sw.summary + (id === 'guidance' ? ' Switches off after one check.' : ' Stays on until you switch it off.'));   // received from someone else's spell: every sheet has them
       wrap.append(strip);
     }
