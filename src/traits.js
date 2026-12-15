@@ -106,5 +106,5 @@ export function traitReports(notes, detail, table = TRAITS) {
 export function traitFits(tr, ch) {
   const r = tr && tr.requires; if (!r) return true;
   const eq = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
-  return (!r.species || eq(ch.species, r.species)) && (!r.class || eq(ch.class, r.class));
+  return (!r.species || eq(ch.species, r.species)) && (!r.class || [].concat(r.class).some(c => eq(ch.class, c)));
 }

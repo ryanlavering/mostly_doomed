@@ -500,6 +500,8 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
         row.append(use, cancel); }
       const mv = el('span', 'ch-mv'); const up = btn('▲', '', () => { ops.moveItem(c.id, it.id, -1); render(); }), dn = btn('▼', '', () => { ops.moveItem(c.id, it.id, 1); render(); }); up.disabled = idx === 0; dn.disabled = idx === items.length - 1; up.setAttribute('aria-label', 'Move up'); dn.setAttribute('aria-label', 'Move down'); mv.append(up, dn);
       const ed = btn('Edit', '', () => { if (docked()) undock(); view.editItem = it.id; render(); }); ed.className = 'btn ied';
+      { const wr = ['melee', 'ranged', 'twohand'].includes(it.type) && packRef && packRef.weapon ? packRef.weapon(it.name) : null;   // slice 5: a finesse weapon uses the better of Str and Dex unless the player picks
+        if (wr && /finesse/i.test(wr.properties || '')) { const nxt = { '': 'str', str: 'dex', dex: undefined }, cur = it.ability || '', ab = btn(`Uses ${cur ? cur.toUpperCase() : 'best of Str/Dex'}`, '', () => { ops.editItem(c.id, it.id, { ability: nxt[cur] }); render(); }); ab.className = 'btn iab'; ab.title = 'Finesse: tap to choose Strength or Dexterity for this weapon, or the better of the two'; row.append(ab); } }
       if (it.cost) { const sl = btn(`Sell ${formatCopper(sellPrice(it.cost))}`, '', () => { const snap = ops.snapshot(c.id), r = ops.sell(c.id, it.id); if (r.ok) { render(); offerUndo(`Sold ${it.name} for ${formatCopper(r.price)}.`, () => { ops.restore(snap); render(); }); } }); sl.className = 'btn isell'; sl.title = 'Sell at half the list price'; row.append(mv, ed, sl); wrap.append(row); return; }
       row.append(mv, ed); wrap.append(row);
     });

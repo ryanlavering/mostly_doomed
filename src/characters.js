@@ -3,7 +3,8 @@
 
 import { cleanPurse, purseEmpty } from './economy.js';
 import { effectsOf, isStatic } from './effects.js';
-import { armorRollEffects } from './armor.js';
+import { armorRollEffects, bonusOf } from './armor.js';
+import { wieldOf, weaponAbility, trainedWith, styleFx, martialDie } from './weapons.js';
 import { ABILITIES as _ABILITIES, isInt, scoreOf as _scoreOf, abilityMod as _abilityMod, modOf as _modOf, profFor as _profFor, levelOf as _levelOf, profOf as _profOf } from './sheetmath.js';
 /* the pure derived-number helpers live in sheetmath.js so effects.js can use them without an import cycle; src/ modules may not re-export, so these are thin declarations */
 export const ABILITIES = _ABILITIES;
@@ -203,8 +204,8 @@ export function sheetRolls(ch, ref = null) {
     r.parts = parts;
   }
   for (const r of rows) r.terms = [{ count: 1, sides: 20, ...(ch && ch.design ? { design: ch.design } : {}) }];
-  if (ref && ref.armor && ch) for (const r of rows) { const afx = armorRollEffects(ch, ref, r.key); if (afx.length) r.fx = afx; }   /* v5.0 slice 4: stealth and training disadvantage ride with the row; main.js hands them to resolveRoll */
   if (ref && ch && (ch.system || '5e') === '5e') rows.push(...refRows(ch, ref));
+  if (ref && ref.armor && ch) for (const r of rows) { const afx = armorRollEffects(ch, ref, r.key); if (afx.length) r.fx = afx; }   /* v5.0 slice 4: stealth and training disadvantage ride with the row; main.js hands them to resolveRoll */
   return rows;
 }
 
@@ -242,15 +243,37 @@ export function castingAbility(ch) { if (ch && ch.castAbility) return { ab: ch.c
 const DICE = /(\d+)d(\d+)/;
 const diceTerms = txt => { const m = DICE.exec(txt || ''); return m ? [{ count: +m[1], sides: +m[2] }] : null; };
 function refRows(ch, ref) {
-  const out = [], design = ch.design ? { design: ch.design } : {}, d20 = [{ count: 1, sides: 20, ...design }];
+  const out = [], design = ch.design ? { design: ch.design } : {}, d20 = [{ count: 1, sides: 20, ...design }], wield = wieldOf(ch, ref);
+  if (!wield.list.length || /^monk$/i.test(String(ch.class || '').trim())) {   // unarmed strike: shown when no weapon is equipped (and always for a Monk); always trained; a Monk uses the better of Str and Dex and the martial arts die
+    const mk = /^monk$/i.test(String(ch.class || '').trim()), ab = mk && modOf(ch, 'dex') > modOf(ch, 'str') ? 'dex' : 'str', m = modOf(ch, ab), P = [{ src: (ABILITY_NAMES[ab] || ab) + ' modifier', value: m }];
+    out.push({ key: 'atk:unarmed', kind: 'ATTACK', label: 'Unarmed strike attack', tags: ['attack', 'melee'], ability: ab, bonus: m + profOf(ch), terms: d20, parts: [...P, { src: 'Proficiency', value: profOf(ch) }], notes: [] });
+    if (mk) out.push({ key: 'dmg:unarmed', kind: 'DAMAGE', label: `Unarmed strike damage (1d${martialDie(levelOf(ch))} Martial Arts)`, tags: ['damage', 'melee'], ability: ab, bonus: m, terms: [{ count: 1, sides: martialDie(levelOf(ch)) }], parts: P, notes: [] });
+  }
   for (const it of ch.items || []) {
+
     const base = String(it.name || '').replace(/^\s*(scroll|wand|staff) of\s+/i, '').trim();
-    const w = it.equipped && ['melee', 'ranged', 'twohand'].includes(it.type) ? ref.weapon(it.name) : null;
+    const wx = wield.list.find(x => x.it.id === it.id), w = wx ? wx.w : null;
     if (w) {
-      const props = String(w.properties || '').toLowerCase(), ranged = /ranged/.test(w.category || '') || it.type === 'ranged';
-      const ab = ranged ? 'dex' : /finesse/.test(props) && modOf(ch, 'dex') > modOf(ch, 'str') ? 'dex' : 'str', m = modOf(ch, ab), dt = diceTerms(w.damage);
-      out.push({ key: 'atk:' + it.id, kind: 'ATTACK', label: w.name + ' attack', tags: ['attack', ranged ? 'ranged' : 'melee'], ability: ab, bonus: m + profOf(ch), terms: d20 });
-      if (dt) out.push({ key: 'dmg:' + it.id, kind: 'DAMAGE', label: `${w.name} damage (${w.damage}${w.damageType ? ' ' + w.damageType : ''})`, tags: ['damage', ranged ? 'ranged' : 'melee'], ability: ab, bonus: m, terms: dt });
+      const ab = weaponAbility(ch, wx), m = modOf(ch, ab), dt = diceTerms(w.damage), trained = trainedWith(ch, w), plus = bonusOf(it), isOff = wield.off === it.id, tag = wx.ranged ? 'ranged' : 'melee';
+      const ctx = { ranged: wx.ranged, twoHanded: wx.twoRaw, lone: wield.others(it.id) === 0 };
+      const notes = [], atkParts = [{ src: (ABILITY_NAMES[ab] || ab) + ' modifier', value: m }];
+      let ab2 = m;
+      if (trained) { atkParts.push({ src: 'Proficiency', value: profOf(ch) }); ab2 += profOf(ch); }
+      else { notes.push({ trait: 'weapon', name: 'Not proficient', text: `Not proficient with ${w.name}: proficiency bonus not added` }); atkParts.push({ src: 'Not proficient', value: 0 }); }
+      if (plus) { ab2 += plus; atkParts.push({ src: `+${plus} weapon`, value: plus }); }
+      for (const f of styleFx(ch, 'attack', ctx)) if (f.kind === 'bonus') { ab2 += f.amount; atkParts.push({ src: f.src, value: f.amount }); notes.push({ trait: 'style', name: f.src, text: `${f.src}: ${f.amount > 0 ? '+' : ''}${f.amount} to this attack` }); }
+      out.push({ key: 'atk:' + it.id, kind: 'ATTACK', label: w.name + ' attack', tags: ['attack', tag], ability: ab, bonus: ab2, terms: d20, parts: atkParts, notes });
+      const dmgRow = (key, label, dice, c2, offhand) => {
+        const terms = diceTerms(dice); if (!terms) return;
+        let dm = m, parts = [{ src: (ABILITY_NAMES[ab] || ab) + ' modifier', value: m }]; const dn = [];
+        if (offhand && m > 0 && !(ch.traits || []).includes('style-twf')) { dm = 0; parts = [{ src: 'Off-hand: no ability modifier', value: 0 }]; dn.push({ trait: 'weapon', name: 'Off-hand', text: 'Off-hand attack: the ability modifier is not added to damage' }); }
+        if (plus) { dm += plus; parts.push({ src: `+${plus} weapon`, value: plus }); }
+        let rr = null;
+        for (const f of styleFx(ch, 'damage', c2)) { if (f.kind === 'bonus') { dm += f.amount; parts.push({ src: f.src, value: f.amount }); dn.push({ trait: 'style', name: f.src, text: `${f.src}: ${f.amount > 0 ? '+' : ''}${f.amount} damage` }); } else if (f.kind === 'reroll') { rr = f; dn.push({ trait: 'style', name: f.src, text: `${f.src}: low damage dice are rerolled once` }); } }
+        out.push({ key, kind: 'DAMAGE', label, tags: ['damage', tag], ability: ab, bonus: dm, terms: rr ? terms.map(t => ({ ...t, reroll: rr.reroll })) : terms, parts, notes: dn });
+      };
+      if (dt) dmgRow('dmg:' + it.id, `${w.name}${isOff ? ' (off-hand)' : ''} damage (${w.damage}${w.damageType ? ' ' + w.damageType : ''})`, w.damage, ctx, isOff);
+      if (wx.versatile && !wield.shield) dmgRow('dmg2:' + it.id, `${w.name} two-handed damage (${wx.versatile}${w.damageType ? ' ' + w.damageType : ''})`, wx.versatile, { ...ctx, twoHanded: true }, false);
       continue;
     }
     const sp = ['scroll', 'generic', 'tool', 'jewelry'].includes(it.type) || /^(scroll|wand|staff) of /i.test(it.name || '') ? ref.spell(base) : null;
@@ -282,6 +305,7 @@ function checkItem(it) {
   if (typeof it.notes === 'string' && it.notes) out.notes = it.notes.slice(0, LIMITS.itemNotes);
   if (it.recharge === 'short' || it.recharge === 'long') out.recharge = it.recharge;   // comes back on a short or long rest, up to usesMax
   if (isInt(it.usesMax, 0, 999)) out.usesMax = it.usesMax;
+  if (it.ability === 'str' || it.ability === 'dex') out.ability = it.ability;   // which ability a finesse weapon uses (the player's choice)
   if (isInt(it.bonus, 0, 3)) out.bonus = it.bonus;   // the +N of a magic weapon, armor or shield
   if (isInt(it.cost, 0, 1e9)) out.cost = it.cost;   // list price in copper (v5.0 economy): a sale pays half of it
   if (it.effect && typeof it.effect === 'object' && typeof it.effect.note === 'string') out.effect = { note: it.effect.note.slice(0, 200), turns: isInt(it.effect.turns, 1, 999) ? it.effect.turns : null };

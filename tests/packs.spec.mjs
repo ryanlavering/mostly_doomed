@@ -88,7 +88,7 @@ test('@quick pack weapons and spells give sheet rows: weapon attack/damage, spel
   const c = C.newCharacter('Tess'); c.class = 'Wizard'; c.stats.str.base = 16; c.stats.int.base = 16;
   c.items = [{ id: 'w', name: 'Longsword', type: 'melee', uses: null, equipped: true }, { id: 'u', name: 'Dagger', type: 'melee', uses: null, equipped: false }, { id: 's', name: 'Fire Bolt', type: 'scroll', uses: 1, equipped: false }, { id: 't', name: 'Scroll of Sacred Flame', type: 'scroll', uses: 1, equipped: false }];
   const rows = C.sheetRolls(c, ref), by = k => rows.find(r => r.key === k);
-  expect(by('atk:w').bonus).toBe(3 + 2); expect(by('dmg:w').terms).toEqual([{ count: 1, sides: 8 }]); expect(by('dmg:w').bonus).toBe(3);
+  expect(by('atk:w').bonus).toBe(3);   /* a Wizard is not trained with a Longsword (slice 5): no proficiency bonus */ expect(by('dmg:w').terms).toEqual([{ count: 1, sides: 8 }]); expect(by('dmg:w').bonus).toBe(3);
   expect(by('atk:u')).toBeUndefined();   // not equipped
   expect(by('satk:s').bonus).toBe(3 + 2); expect(by('sdmg:s').terms).toEqual([{ count: 1, sides: 10 }]);
   expect(by('sdc:t').label).toMatch(/DC 13 \(INT\)/); expect(C.sheetRolls(c).some(r => /^(atk|satk)/.test(r.key))).toBe(false);   // no ref: unchanged
