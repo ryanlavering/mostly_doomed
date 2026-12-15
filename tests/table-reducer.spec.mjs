@@ -1,6 +1,6 @@
 // v5.1 table: the game module reducer, permissions, convergence, and projection privacy (docs/design/v5.1-table.md). Pure, no browser.
 import { test, expect } from '@playwright/test';
-import { reduce } from '../src/table/reducer.js';
+import { reduce } from '../lib/game_table/src/reducer.js';
 import { game } from '../src/table/pd-game.js';
 import { projectTracker, publicCard, publicRoll, bandOf } from '../src/table/project.js';
 
