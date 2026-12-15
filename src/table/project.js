@@ -1,0 +1,43 @@
+/* v5.1 projection (docs/design/v5.1-table.md): the only functions that turn private state into what the table may see.
+   Allow-lists, not deny-lists: a new private field cannot leak because nothing copies it unless named here. */
+export const BANDS = ['healthy', 'bloodied', 'critical', 'defeated'];
+/** Fixed thresholds (sessions-and-table-state.md): healthy > 50%, bloodied <= 50%, critical <= 25%, 0 defeated. */
+export function bandOf(hp, dead) {
+  if (dead) return 'defeated';
+  if (!hp || !(hp.max > 0)) return 'healthy';
+  if (hp.cur <= 0) return 'defeated';
+  const f = hp.cur / hp.max;
+  return f <= 0.25 ? 'critical' : f <= 0.5 ? 'bloodied' : 'healthy';
+}
+const str = (s, n) => String(s == null ? '' : s).slice(0, n);
+const int = (v, lo, hi, d = null) => Number.isInteger(+v) && v !== null && v !== '' && +v >= lo && +v <= hi ? +v : d;
+
+/** Tracker rows (DM, private) to what players see. row.vis: 'hidden' | 'band' | 'exact' (default: pc exact, monster band). */
+export function projectTracker({rows = [], round = 1, turn = 0} = {}) {
+  const out = [];
+  rows.forEach((r, i) => {
+    if (!r || r.vis === 'hidden') return;
+    const pc = r.kind === 'pc', vis = r.vis || (pc ? 'exact' : 'band');
+    const o = {name: str(r.name, 30), total: int(r.total, -99, 999, 0), active: i === turn, band: bandOf(r.hp, r.dead), kind: pc ? 'pc' : 'monster'};
+    if (vis === 'exact' && r.hp) o.hp = {cur: int(r.hp.cur, -9999, 9999, 0), max: int(r.hp.max, 1, 9999, 1)};
+    if (Array.isArray(r.conds)) o.conds = r.conds.slice(0, 12).map(c => str(c, 24));
+    if (r.dead) o.dead = true;
+    if (typeof r.cid === 'string') o.cid = str(r.cid, 40);
+    out.push(o);
+  });
+  return {round: int(round, 1, 9999, 1), rows: out};
+}
+
+/** A character sheet (private) to its public card. Names only the fields the table may see. */
+export function publicCard(ch, derived = {}) {
+  return {
+    cid: str(ch && ch.id, 40), name: str(ch && ch.name, 40), species: str(ch && ch.species, 30), cls: str(ch && ch.class, 30), level: int(ch && ch.level, 1, 20, 1),
+    ac: int(derived.ac, 0, 40), hp: derived.hp ? {cur: int(derived.hp.cur, -9999, 9999, 0), max: int(derived.hp.max, 1, 9999, 1)} : null,
+    conds: Array.isArray(derived.conds) ? derived.conds.slice(0, 12).map(c => str(c, 24)) : [], pp: int(derived.pp, 0, 40)
+  };
+}
+/** A roll log entry to a public roll event, or null when secret. */
+export function publicRoll(e) {
+  if (!e || e.secret) return null;
+  return {label: str(e.label, 60), notation: str(e.notation, 40), faces: Array.isArray(e.faces) ? e.faces.slice(0, 40).map(f => int(f, -999, 9999, 0)) : [], total: int(e.total, -9999, 99999, 0), notes: Array.isArray(e.notes) ? e.notes.slice(0, 6).map(n => str(n, 80)) : []};
+}

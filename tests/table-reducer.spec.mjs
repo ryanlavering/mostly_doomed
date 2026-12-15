@@ -1,0 +1,114 @@
+// v5.1 table: the game module reducer, permissions, convergence, and projection privacy (docs/design/v5.1-table.md). Pure, no browser.
+import { test, expect } from '@playwright/test';
+import { reduce } from '../src/table/reducer.js';
+import { game } from '../src/table/pd-game.js';
+import { projectTracker, publicCard, publicRoll, bandOf } from '../src/table/project.js';
+
+let L = 0;
+const ops = [];
+const seqs = {};
+const op = (a, k, d) => { const o = { a, s: seqs[a] = (seqs[a] || 0) + 1, l: ++L, k, d }; ops.push(o); return o; };
+const fresh = () => { ops.length = 0; L = 0; for (const k in seqs) delete seqs[k]; op('dm', 'create', { title: 'T', name: 'DM' }); op('p1', 'join', { name: 'Thorn' }); op('p2', 'join', { name: 'Wren' }); };
+const state = (list = ops) => reduce(list, game);
+const card = (name, v) => ({ card: { name, ac: 15, hp: { cur: 10, max: 10 } }, v });
+
+test('@quick host is DM by default; only the DM publishes the tracker projection', () => {
+  fresh();
+  op('p1', 'g/proj', { proj: { round: 1, rows: [{ name: 'forged' }] } });
+  expect(state().game.proj).toBeNull();
+  op('dm', 'g/proj', { proj: { round: 1, rows: [{ name: 'Goblin' }] } });
+  expect(state().game.proj.rows[0].name).toBe('Goblin');
+});
+
+test('@quick DM handoff moves the projection right; a player cannot take the role', () => {
+  fresh();
+  op('p1', 'g/dm', { to: 'p1' });
+  expect(state().game.dm).toBeNull();
+  op('dm', 'g/dm', { to: 'p2' });
+  op('dm', 'g/proj', { proj: { round: 1, rows: [] } });
+  expect(state().game.proj).toBeNull();
+  op('p2', 'g/proj', { proj: { round: 2, rows: [] } });
+  expect(state().game.proj.round).toBe(2);
+});
+
+test('@quick a member writes only their own card, stale versions are ignored, leaving greys the card', () => {
+  fresh();
+  op('p1', 'g/card', card('Thorn', 1));
+  op('p2', 'g/card', card('Wren', 1));
+  op('p1', 'g/card', card('Thorn old', 1));
+  let g = state().game;
+  expect(g.cards.p1.card.name).toBe('Thorn'); expect(g.cards.p2.card.name).toBe('Wren');
+  op('p1', 'g/card', card('Thorn 2', 2));
+  expect(state().game.cards.p1.card.name).toBe('Thorn 2');
+  op('p2', 'leave', {});
+  expect(state().game.cards.p2.away).toBe(true);
+});
+
+test('@quick roll events: dedup, secret and malformed rejected, feed capped', () => {
+  fresh();
+  const good = { label: 'Athletics', notation: '1d20+3', faces: [14], total: 17, notes: [] };
+  op('p1', 'g/roll', { roll: good });
+  op('p1', 'g/roll', { roll: { ...good, secret: true } });
+  op('p1', 'g/roll', { roll: { ...good, faces: ['x'] } });
+  expect(state().game.feed.length).toBe(1);
+  for (let i = 0; i < 230; i++) op('p2', 'g/roll', { roll: good });
+  expect(state().game.feed.length).toBe(200);
+});
+
+test('@quick tokens: players set their own, only the DM sets monster tokens, oversize images are dropped', () => {
+  fresh();
+  op('p1', 'g/card', card('Thorn', 1));
+  op('p1', 'g/token', { token: { kind: 'disc', color: '#aa3300', initial: 'T' } });
+  op('p2', 'g/token', { key: 'm:Goblin', token: { color: '#00ff00' } });
+  op('dm', 'g/token', { key: 'm:Goblin', token: { color: '#00ff00', initial: 'G2' } });
+  op('p1', 'g/token', { token: { color: '#112233', img: 'data:image/png;base64,' + 'A'.repeat(13000) } });
+  const g = state().game;
+  expect(g.cards.p1.token.img).toBeUndefined();
+  expect(g.tokens['m:Goblin'].initial).toBe('G2');
+  expect(Object.keys(g.tokens)).toEqual(['m:Goblin']);
+});
+
+test('@quick requests go to the DM and only the DM clears them', () => {
+  fresh();
+  const r = op('p1', 'g/req', { text: 'Apply 5 damage to Goblin 2' });
+  op('p2', 'g/reqdone', { id: 'p1:' + r.s });
+  expect(state().game.reqs.length).toBe(1);
+  op('dm', 'g/reqdone', { id: 'p1:' + r.s });
+  expect(state().game.reqs.length).toBe(0);
+});
+
+test('@quick any ordering and duplication of the same ops gives the same state', () => {
+  fresh();
+  op('p1', 'g/card', card('Thorn', 1)); op('dm', 'g/proj', { proj: { round: 1, rows: [] } });
+  for (let i = 0; i < 6; i++) op(i % 2 ? 'p1' : 'p2', 'g/roll', { roll: { label: 'r' + i, notation: '1d6', faces: [i + 1], total: i + 1 } });
+  op('dm', 'g/token', { key: 'm:Orc', token: { color: '#010101' } });
+  const want = JSON.stringify(state().game);
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let t = 0; t < 25; t++) {
+    const shuffled = [...ops, ...ops.filter(() => rnd() < 0.5)].sort(() => rnd() - 0.5);
+    const m = new Map(shuffled.map(o => [o.a + ':' + o.s, o]));   // the table stores ops by key, so duplicates collapse
+    expect(JSON.stringify(state([...m.values()]).game)).toBe(want);
+  }
+});
+
+test('@quick projection: hidden rows absent, monster HP only as a band, pcs exact, no extra fields leak', () => {
+  const p = projectTracker({ round: 3, turn: 1, rows: [
+    { name: 'Thorn', kind: 'pc', total: 15, hp: { cur: 8, max: 20 }, ac: 16, cid: 'c1', notes: 'secret plan' },
+    { name: 'Goblin 1', kind: 'monster', total: 12, hp: { cur: 3, max: 7 }, ac: 15, pk: { p: 'srd', n: 'Goblin' } },
+    { name: 'Assassin', kind: 'monster', total: 20, hp: { cur: 30, max: 30 }, vis: 'hidden' },
+    { name: 'Boss', kind: 'monster', total: 9, hp: { cur: 90, max: 100 }, vis: 'exact' } ] });
+  expect(p.rows.map(r => r.name)).toEqual(['Thorn', 'Goblin 1', 'Boss']);
+  expect(p.rows[0].hp).toEqual({ cur: 8, max: 20 }); expect(p.rows[0].active).toBe(false); expect(p.rows[1].active).toBe(true);
+  expect(p.rows[1].hp).toBeUndefined(); expect(p.rows[1].band).toBe('bloodied');
+  expect(p.rows[2].hp).toEqual({ cur: 90, max: 100 });
+  const json = JSON.stringify(p);
+  for (const leak of ['secret plan', 'Assassin', 'srd', 'ac']) expect(json).not.toContain(leak === 'ac' ? '"ac"' : leak);
+});
+
+test('@quick bands use the fixed thresholds; cards and rolls are allow-listed', () => {
+  expect([bandOf({ cur: 11, max: 20 }), bandOf({ cur: 10, max: 20 }), bandOf({ cur: 5, max: 20 }), bandOf({ cur: 0, max: 20 }), bandOf({ cur: 9, max: 9 }, true)]).toEqual(['healthy', 'bloodied', 'critical', 'defeated', 'defeated']);
+  const c = publicCard({ id: 'c1', name: 'Thorn', class: 'Fighter', level: 3, items: [1, 2], notes: 'x', backstory: 'y' }, { ac: 17, hp: { cur: 5, max: 30 }, pp: 12, inventory: ['z'] });
+  expect(Object.keys(c).sort()).toEqual(['ac', 'cid', 'conds', 'cls', 'hp', 'level', 'name', 'pp', 'species'].sort());
+  expect(publicRoll({ secret: true, faces: [1], total: 1 })).toBeNull();
+  expect(publicRoll({ label: 'x', faces: [4], total: 4, hidden: 'no' })).toEqual({ label: 'x', notation: '', faces: [4], total: 4, notes: [] });
+});
