@@ -1,7 +1,7 @@
 /* v5.1 game module for game_table (seam: {id, init, reduce(g, op, ctx), onLeave}). Design: docs/design/v5.1-table.md.
    Everything here is public to every member: private data never becomes an op (see project.js). */
 import { decode } from '../map/grid.js';
-import { cleanCard } from './project.js';
+import { cleanCard, rowCid } from './project.js';
 import { pathCost, fits, stands, overlaps } from '../map/path.js';
 import { provokes } from '../map/oa.js';
 import { targets, clean as cleanTpl, ABILITIES } from '../map/template.js';
@@ -15,11 +15,11 @@ const cleanToken = t => {
   return o;
 };
 
-const condsOf = (g, key) => { const r = g.proj && g.proj.rows.find(x => key[0] === 'c' ? x.cid === key.slice(2) : x.name === key.slice(2)); return (r && r.conds) || []; };
+const condsOf = (g, key) => { const r = g.proj && g.proj.rows.find(x => key[0] === 'c' ? rowCid(Object.values(g.cards), x) === key.slice(2) : x.name === key.slice(2)); return (r && r.conds) || []; };
 const roundOf = g => g.proj ? g.proj.round : 0;
 const keyOk = k => typeof k === 'string' && /^[cm]:.{1,38}$/.test(k);
 const tidOf = g => g.proj ? g.proj.round * 100 + Math.max(0, g.proj.rows.findIndex(r => r.active)) : 0;
-const activeCid = g => { const r = g.proj && g.proj.rows.find(x => x.active); return r && r.cid; };
+const activeCid = g => { const r = g.proj && g.proj.rows.find(x => x.active); return r && rowCid(Object.values(g.cards), r); };
 const tokenOf = (g, key) => g.pos[key] && {...g.pos[key]};
 const othersOf = (g, key) => Object.entries(g.pos).filter(([k]) => k !== key).map(([k, p]) => ({...p, hostile: k[0] !== key[0]}));
 const freshUse = (g, key) => { const u = g.use[key], tid = tidOf(g); return u && u.tid === tid ? u : {tid, ft: 0, dash: false, dis: false, diagN: 0}; };

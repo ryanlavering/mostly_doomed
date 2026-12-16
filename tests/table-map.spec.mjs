@@ -129,3 +129,12 @@ test('@quick place and a forced move never stack two tokens; a new map drops tok
   op('p1', 'g/card', { card: { cid: 'c1', name: 'Thorn', notes: 'CANARY-note', extra: { a: 1 } } });
   expect(JSON.stringify(G().cards)).not.toContain('CANARY'); expect(G().cards.p1.card.name).toBe('Thorn');
 });
+
+test('@quick a hand-typed tracker row (no cid) named like a table character gates that player\'s turn (playtest run 6 P1)', () => {
+  fresh(); op('dm', 'g/place', { key: 'c:c1', x: 1, y: 1 }); op('dm', 'g/place', { key: 'c:c2', x: 1, y: 3 });
+  op('dm', 'g/proj', { proj: { round: 1, rows: [{ name: 'thorn', active: true }, { name: 'Wren' }] } });   // typed by hand: no cid, different case
+  op('p2', 'g/move', { key: 'c:c2', from: { x: 1, y: 3 }, path: [{ x: 2, y: 3 }] }); expect(G().pos['c:c2']).toMatchObject({ x: 1, y: 3 });   // not Wren's turn
+  op('p1', 'g/move', { key: 'c:c1', from: { x: 1, y: 1 }, path: [{ x: 2, y: 1 }] }); expect(G().pos['c:c1']).toMatchObject({ x: 2, y: 1 });  // Thorn's turn
+  op('dm', 'g/proj', { proj: { round: 1, rows: [{ name: 'Thorn', active: true }, { name: 'Thorn' }] } });   // two rows, still one character: fine; but two CHARACTERS with one name stay unlinked
+  op('p1', 'g/card', { card: { cid: 'c3', name: 'Wren' } });
+});

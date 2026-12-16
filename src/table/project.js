@@ -71,3 +71,11 @@ export function projectMap(full) {
   const bg = full.bg && /^[0-9a-f]{32}$/.test(full.bg.hash) ? {hash: full.bg.hash, w: int(full.bg.w, 1, 4000, 1), h: int(full.bg.h, 1, 4000, 1)} : null;
   return {enc: encode({w: full.w, h: full.h, cells}), label: str(full.label, 40), ...(bg ? {bg} : {})};
 }
+
+/** The character a tracker row stands for: its cid, or (a row typed by hand in the tracker has none) the one table character with the same name (playtest run 6 P1: turn-gated moves were unusable for hand-typed PC rows). */
+export const rowCid = (cardList, r) => {
+  if (!r) return undefined; if (r.cid) return r.cid;
+  const nm = String(r.name || '').trim().toLowerCase(); if (!nm) return undefined;
+  const m = cardList.filter(c => c && c.card && c.card.cid && String(c.card.name || '').trim().toLowerCase() === nm);
+  return m.length === 1 ? m[0].card.cid : undefined;
+};

@@ -3,7 +3,7 @@
 import { makeMap, setKind, kindAt, encode, decode, seen } from './grid.js';
 import { findPath, stands } from './path.js';
 import { provokes } from './oa.js';
-import { projectMap } from '../table/project.js';
+import { projectMap, rowCid } from '../table/project.js';
 import * as bgm from './bg.js';
 import { cellsOf, targets, snap45, SHAPES, ABILITIES } from './template.js';
 
@@ -57,7 +57,7 @@ export function renderMap({ table: t, view, $, isDM, onChange, waiting = [] }) {
   { const tn = g.proj ? g.proj.round * 100 + Math.max(0, g.proj.rows.findIndex(r => r.active)) : 0; if (st.tid !== tn) { if (st.tid !== undefined && !isDM) { st.sel = null; st.dest = null; } st.tid = tn; } }   // a new turn drops a stale selection
   /* why a player cannot move this token right now; the reducer drops such moves silently, so the UI says so before the player plans one (5.4 session playtest) */
   const blockReason = key => { if (isDM) return ''; if (g.mode.move === 'dm') return 'The DM moves the tokens at this table.'; if (g.mode.move !== 'turn') return '';
-    const act = g.proj && g.proj.rows.find(r => r.active); if (!act) return 'Movement opens when the encounter starts (or the DM allows moving any time).'; return act.cid === key.slice(2) ? '' : `It is ${act.name}'s turn, not yours yet.`; };
+    const act = g.proj && g.proj.rows.find(r => r.active); if (!act) return 'Movement opens when the encounter starts (or the DM allows moving any time).'; return rowCid(Object.values(g.cards), act) === key.slice(2) ? '' : `It is ${act.name}'s turn, not yours yet.`; };
   if (isDM) {
     const sz = $('select', { 'aria-label': 'New map size' }, ...[10, 15, 20, 30, 40].map(n => $('option', { value: n }, `${n}x${n}`)));
     kids.push($('div', { class: 'row' }, sz, $('button', { class: 'small', onclick: () => { if (m && !st.confirmNew) { st.confirmNew = true; setTimeout(() => { st.confirmNew = false; redo(); }, 5000); return redo(); } st.confirmNew = false; const n = +sz.value, nm = makeMap(n, n); nm.unrevealed = []; nm.secret = []; nm.label = ''; st.local = nm; saveLocal(t, nm); redo(); } }, m ? (st.confirmNew ? 'Replace this map? Tap again' : 'New map') : 'Create map')));
@@ -150,7 +150,7 @@ export function renderMap({ table: t, view, $, isDM, onChange, waiting = [] }) {
     const paint = $('select', { 'aria-label': 'Paint tool', style: 'flex:1;min-width:120px', class: paintNow ? 'primary' : '', onchange: e => { if (e.target.value) { st.tool = e.target.value; st.sel = null; redo(); } } }, $('option', { value: '' }, paintNow ? 'Painting: ' + (TOOLS.find(x => x[0] === st.tool) || [0, st.tool])[1] : 'Paint…'), ...TOOLS.filter(([k]) => !MAIN.includes(k)).map(([k, label]) => $('option', { value: k }, label)));
     kids.push($('div', { class: 'row', style: 'flex-wrap:wrap' }, ...TOOLS.filter(([k]) => MAIN.includes(k)).map(([k, label]) => $('button', { class: 'small' + (st.tool === k ? ' primary' : ''), onclick: () => { st.tool = k; st.sel = null; redo(); } }, label)), paint));
     if (st.tool === 'place') {
-      const free = [...Object.values(g.cards).filter(c => c.card.cid).map(c => ['c:' + c.card.cid, c.card.name]), ...(((window.__pd && window.__pd.bag && window.__pd.bag.init && window.__pd.bag.init.rows) || []).filter(r => r.kind !== 'pc').map(r => ['m:' + r.name, r.name]))].filter(([k]) => !g.pos[k]);
+      const free = [...Object.values(g.cards).filter(c => c.card.cid).map(c => ['c:' + c.card.cid, c.card.name]), ...(((window.__pd && window.__pd.bag && window.__pd.bag.init && window.__pd.bag.init.rows) || []).filter(r => r.kind !== 'pc' && !rowCid(Object.values(g.cards), r)).map(r => ['m:' + r.name, r.name]))].filter(([k]) => !g.pos[k]);
       const sel = $('select', { 'aria-label': 'Token to place', onchange: () => { st.placeKey = sel.value; } }, $('option', { value: '' }, 'Pick a token, then tap the map…'), ...free.map(([k, n]) => $('option', Object.assign({ value: k }, k === st.placeKey ? { selected: '' } : {}), n)));
       kids.push($('div', { class: 'row' }, sel, $('label', { class: 'muted' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': 'Place hidden', onchange: e => { st.hidden = e.target.checked; } }, st.hidden ? { checked: '' } : {})), ' Hidden (only you see it until revealed)')));
     }
@@ -186,7 +186,7 @@ export function renderMap({ table: t, view, $, isDM, onChange, waiting = [] }) {
   const zoom = $('div', { class: 'row' }, $('button', { class: 'small', onclick: () => { st.cell = Math.max(24, st.cell - 8); redo(); } }, 'Zoom −'), $('button', { class: 'small', onclick: () => { st.cell = Math.min(72, st.cell + 8); redo(); } }, 'Zoom +'));
   /* the status strip sits ABOVE the board with a reserved height, so move feedback is never below the fold and the board does not jump between taps (5.4 session playtest) */
   if (!info.length && !st.aim && !isDM && g.mode.move === 'dm') info.push($('p', { class: 'muted' }, 'The DM moves the tokens at this table.'));
-  if (!info.length && !st.aim) { const act = g.proj && g.proj.rows.find(r => r.active); if (act) { const mine = g.cards[me] && g.cards[me].card.cid && act.cid === g.cards[me].card.cid; info.push($('p', { class: 'muted' }, mine ? `Your turn, ${act.name}. Tap your token, then where it goes.` : `${act.name}'s turn.`)); } }
+  if (!info.length && !st.aim) { const act = g.proj && g.proj.rows.find(r => r.active); if (act) { const mine = g.cards[me] && g.cards[me].card.cid && rowCid(Object.values(g.cards), act) === g.cards[me].card.cid; info.push($('p', { class: 'muted' }, mine ? `Your turn, ${act.name}. Tap your token, then where it goes.` : `${act.name}'s turn.`)); } }
   if (isDM) { const vis = new Set(((g.proj && g.proj.rows) || []).map(r => 'm:' + r.name)); const leaks = Object.keys(m.staged || {}).filter(k => vis.has(k)); if (leaks.length) info.push($('p', { class: 'muted' }, `${leaks.map(k => k.slice(2)).join(', ')} ${leaks.length > 1 ? 'are' : 'is'} hidden on the map but still listed in the initiative; hide the row in the Log tracker too.`)); }   // playtest F8
   if (st.hint) info.unshift($('p', { class: 'muted' }, st.hint));
   /* things waiting on me sit in cards below the board, off screen on a phone: say so here, with a jump (5.4 session playtest) */

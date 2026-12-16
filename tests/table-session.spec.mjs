@@ -183,3 +183,19 @@ test('DM places a visible monster into a fogged room (playtest run 5 P2): it is 
   expect(m).toBe('sssssss');
   await converged(page, b); expect(errs).toEqual([]);
 });
+
+test('Roll all monster saves works for pack copies named "Goblin 2" and says so when a roll fails (playtest run 6 P2)', async ({ app, page, context }) => {
+  const errs = watchErrors(page); const b = await twoPlayers(app, page, context); watchErrors(b);
+  await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
+  await page.getByRole('button', { name: 'Create map' }).click(); await until(b, () => !!window.__pdTable.view().game.map);
+  await page.evaluate(() => { window.__pd.bag.init = { round: 1, turn: 0, rows: [{ name: 'Goblin 2', total: 12, kind: 'npc', hp: { cur: 7, max: 7 } }, { name: 'Ghost 1', total: 5, kind: 'npc', hp: { cur: 7, max: 7 } }] }; });
+  await until(b, () => window.__pdTable.view().game.proj && window.__pdTable.view().game.proj.rows.length === 2);
+  for (const [n, x] of [['Goblin 2', 4], ['Ghost 1', 4]]) { await page.getByRole('button', { name: 'Place token' }).click(); await page.locator('#tabledrawer select[aria-label="Token to place"]').selectOption({ label: n }); await cellAt(page, x, n === 'Ghost 1' ? 5 : 4); }
+  await page.evaluate(() => { const real = window.__pd.rollSave; window.__pd.rollSave = (t, a, o) => t === 'Goblin' ? { ok: true, total: 4, die: 4, pass: false } : (t === 'Goblin 2' ? { ok: false, error: 'no such character or monster' } : { ok: false, error: 'no such character or monster' }); });
+  await page.getByRole('button', { name: 'Cast area' }).click(); await page.locator('#tabledrawer select[aria-label="Area shape"]').selectOption('sphere'); await page.locator('#tabledrawer select[aria-label="Area size"]').selectOption({ index: 2 }); await page.locator('#tabledrawer select[aria-label="Save"]').selectOption({ index: 1 });
+  await cellAt(page, 4, 5); await page.getByRole('button', { name: 'Cast', exact: true }).click(); await until(page, () => window.__pdTable.view().game.tpl.length === 1);
+  await page.getByRole('button', { name: 'Roll all monster saves' }).click();
+  await until(page, () => window.__pdTable.view().game.tpl[0].saves['m:Goblin 2'] === false);
+  await expect(page.locator('#tabledrawer')).toContainText("Could not roll Ghost 1's save");
+  await converged(page, b); expect(errs).toEqual([]);
+});
