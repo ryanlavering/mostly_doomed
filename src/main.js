@@ -136,7 +136,7 @@ import { LOG_MAX, canonD, designOK, emptyBag, parseBag, slug, thumbKey, uniqueId
 import { GLASS_FM, MAT_HARD, RING } from './sound-tables.js';
 import { SB, audioInit as audioInitM, audioStatus, hardnessFor, makeLimiter, makeSpatial, onImpact, playBlip, playChime, playFumble, playImpactNow, ringFor, rollTick, setSoundBackend, setVolume, sfx, tone, initSound, updateRolling, wrapAudioInit } from './sound.js';
 import { mountHelp } from './help.js';
-import { FACE_SIDES, dealError, dealTerms, faceName, fmtFaces, listError, parseFaceBlock } from './faces.js';
+import { FACE_SIDES, MAGIC_8_NOTATION, dealError, dealTerms, faceName, fmtFaces, listError, parseFaceBlock } from './faces.js';
 import { GLYPH_BY_ID, PACK_LIST, adLibFor, dealGlyphs, fingerprint, hintFor, poolFor, sentenceFor, setStorySecret } from './story.js';
 import { createStoryTray } from './storyui.js';
 import { createRollHistory } from './rollhist.js';
@@ -493,7 +493,8 @@ function applyLook(){
   const S=SUBSTRATES[state.substrate];
   paintLook(state,U,dice.filter(d=>!d.look).map(d=>d.mat));
   for(const f of foreign.values()) paintLook(f.look,f.uni,dice.filter(d=>d.look===f.look).map(d=>d.mat));
-  $('name').textContent = (state.shape==='custom'?currentDice().name:SHAPES[state.shape].label).toUpperCase()+' · '+(state.substrate==='marble'?STONES[state.stone].label:S.label).toUpperCase();
+  { const full=(state.shape==='custom'?currentDice().name:SHAPES[state.shape].label), short=full.replace(/\{[^}]{24,}\}/g,'{…}');   // a long face block (the 20-answer Magic 8 is 385 characters) shows as {…} in the title; the full text is the tooltip
+    $('name').textContent = short.toUpperCase()+' · '+(state.substrate==='marble'?STONES[state.stone].label:S.label).toUpperCase(); $('name').title=short!==full?full:''; }
   setVolume(); updateInclusions(); syncUI(); save(); scheduleCheckpoint();
 }
 const repaint=r=>{ if(state.paintMode!=='custom'&&state.substrate==='marble'&&STONES[state.stone]&&STONES[state.stone].paint) state.paint=STONES[state.stone].paint; else if(state.paintMode!=='custom') state.paint=pickPaint(state.colors,state.substrate,r||mulberry32(state.seed),state.paintMode); };
@@ -1345,6 +1346,9 @@ function dockFail(inp,err){ inp.classList.toggle('bad',!!err); inp.title=err||DO
 function syncDock(){ const inp=$('rollbox'); if(!inp) return; const hb=$('qbar')&&$('qbar').querySelector('.rbhist'); if(hb) hb.hidden=!rollHist.entries().length; const st=rollSetId&&bag&&setOps.find(rollSetId); inp.placeholder=(state.shape==='custom'?state.notation:SHAPES[state.shape].label)+(st?' · '+st.name:''); }   // the placeholder says what is loaded
 const dockTerms=(inp,base)=>{ const v=inp.value.trim()||base||'', p=v?parseNotation(v,true):{terms:[],mod:0,group:1}; if(p.error){ inp.classList.add('bad'); inp.title=p.error; return null; } inp.classList.remove('bad'); inp.title=DOCK_TIP; return p; };
 function dockLoad(n,add=false,variant=null){ const inp=$('rollbox'); if(!inp) return; if(!add){ inp.classList.remove('bad'); inp.title=DOCK_TIP; inp.value='1d'+n+(variant?'~'+variant:''); formulaSync(); dockPlace(); return; } const p=dockTerms(inp); if(!p) return; const t=p.terms.find(t=>t.sides===n&&(t.variant||null)===variant&&!t.keep&&!t.reroll&&!t.design&&!t.faces); if(t) t.count++; else p.terms.push({count:1,sides:n,...(variant?{variant}:{})}); inp.value=fmtNotation(p.terms,p.mod,p.group); formulaSync(); dockPlace(); }   // PD-142.38.11: a tap REPLACES the box with one die; a double-click or long press ADDS one to the formula; it never throws
+function dockText(text,add=false){ const inp=$('rollbox'); if(!inp) return; const q=parseNotation(text,true); if(q.error) return;   // PD-294 (owner 2026-12-15): a built-in chip such as Magic 8: a tap REPLACES the box with the text, a double-click or long press ADDS its term to the formula; it never throws
+  if(!add){ inp.classList.remove('bad'); inp.title=DOCK_TIP; inp.value=fmtNotation(q.terms,q.mod,q.group); formulaSync(); dockPlace(); return; }
+  const p=dockTerms(inp,state.shape==='custom'?state.notation:''); if(!p) return; p.terms.push(...q.terms); inp.value=fmtNotation(p.terms,p.mod,p.group); formulaSync(); dockPlace(); }
 function dockAdv(mode,add=false){ const inp=$('rollbox'); if(!inp) return; const one={count:2,sides:20,keep:{mode,n:1}};   // PD-142.38.46: like the Custom set Adv/Dis chips: a tap REPLACES the box with d20adv / d20dis; double-click or long press ADDS that term to the formula (never modifies an existing die)
   if(!add){ inp.classList.remove('bad'); inp.title=DOCK_TIP; inp.value=fmtNotation([one],0,1); formulaSync(); dockPlace(); return; }
   const p=dockTerms(inp,state.shape==='custom'?state.notation:''); if(!p) return; p.terms.push(one); inp.value=fmtNotation(p.terms,p.mod,p.group); formulaSync(); dockPlace(); }
@@ -1400,6 +1404,7 @@ function renderQBar(){ const bar=$('qbar'), chips=$('dicechips'); if(!bag||!bar)
   const mk=()=>{ const kids=[]; for(const n of [4,6,8,10,12,20,100]){ const b=el('button','',dieName(n)); b.type='button'; b.title='Tap: roll box = one '+dieName(n)+'. Double-click or long press: add one'; b.dataset.die=n; tapOrAdd(b,{single:()=>dockLoad(n,false),add:()=>dockLoad(n,true),snap:()=>$('rollbox').value,restore:v=>{ $('rollbox').value=v; }});
     kids.push(b); }
   for(const [m,t,tip] of [['h','Adv','Advantage: 2d20, keep the highest'],['l','Dis','Disadvantage: 2d20, keep the lowest']]){ const b=el('button','',t); b.type='button'; b.title=tip+'. Tap: roll box = d20'+(m==='h'?'adv':'dis')+'. Double-click or long press: add it'; b.dataset.adv=m; tapOrAdd(b,{single:()=>dockAdv(m,false),add:()=>dockAdv(m,true),snap:()=>$('rollbox').value,restore:v=>{ $('rollbox').value=v; }}); kids.push(b); }
+  { const b=el('button','','Magic 8'); b.type='button'; b.title='A magic 8-ball: a d20 whose faces are the 20 classic answers. Tap: roll box = the 8-ball. Double-click or long press: add it'; b.dataset.preset='magic8'; tapOrAdd(b,{single:()=>dockText(MAGIC_8_NOTATION,false),add:()=>dockText(MAGIC_8_NOTATION,true),snap:()=>$('rollbox').value,restore:v=>{ $('rollbox').value=v; }}); kids.push(b); }
   if(bag.sets.length){ kids.push(el('span','qsep')); for(const st of bag.sets){ const b=el('button','',st.name); b.type='button'; b.title='Load '+setNotation(st); b.dataset.set=st.id; b.onclick=()=>{ const bx=$('rollbox'); if(bx){ bx.value=''; bx.classList.remove('bad'); bx.title=DOCK_TIP; } setOps.open(st.id); syncDock(); }; kids.push(b);   // PD-142.14.3.1.3: the chip replaces whatever was typed, so Roll throws the set
  } }
   return kids; };

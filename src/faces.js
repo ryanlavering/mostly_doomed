@@ -103,3 +103,7 @@ export function dealError(terms){
     const bad=terms.find(t=>t.faces&&t.faces.kind!=='list'&&need.get(dealKey(t.faces))>poolOrder(t.faces).length);
     return `Set needs ${need.get(dealKey(bad.faces))} faces; ${bad.faces.packs.join('&')} holds ${poolOrder(bad.faces).length}${bad.faces.dice==='same'?'':' (use fewer dice or add packs)'}`; }
 }
+
+/* The classic 20 Magic 8-Ball answers (10 yes, 5 maybe, 5 no), in the traditional order. The built-in "Magic 8" chip in the dock and the Design chips loads this as a d20 label list; every label is under the 32 character cap. */
+export const MAGIC_8=['It is certain','It is decidedly so','Without a doubt','Yes definitely','You may rely on it','As I see it, yes','Most likely','Outlook good','Yes','Signs point to yes','Reply hazy, try again','Ask again later','Better not tell you now','Cannot predict now','Concentrate and ask again',"Don't count on it",'My reply is no','My sources say no','Outlook not so good','Very doubtful'];
+export const MAGIC_8_NOTATION='d20{'+MAGIC_8.map(w=>'"'+w+'"').join(',')+'}';
