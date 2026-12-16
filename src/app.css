@@ -585,7 +585,8 @@ body.dense #sheetpane #chsituation .ch-chip{min-height:32px}   /* the switches a
 @media (max-width:760px){
   #sheetstrip .ss-chip{flex:1 1 0;min-width:0;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:0;height:44px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:#1d212c;color:var(--ink);font:inherit;line-height:1.15;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
   #sheetstrip .ss-chip small{font-size:9px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim);font-weight:600} #sheetstrip .ss-chip span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px;font-weight:600}
-  #sheetstrip .ss-chip.off{opacity:.5}
+  #sheetstrip .ss-chip.off{opacity:.5} #sheetstrip .ss-chip.off.empty{display:none}   /* an empty list gives its room to the others, so names stop truncating (audit 2026-12-14) */
+  #sheetstrip .ss-chip{flex:1 1 auto} #sheetstrip .ss-chips:not(:has(.ss-chip:not(.empty))) .ss-chip.empty{display:flex}   /* a brand new character still sees all four */
 }
 #ssmenu{position:fixed;z-index:40;display:flex;flex-direction:column;background:rgba(20,23,31,.98);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.6);overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
 #ssmenu .ssm-head{display:flex;gap:6px;padding:6px;border-bottom:1px solid var(--line)} #ssmenu .ssm-tog{flex:1;min-height:34px;border:1px solid var(--line);border-radius:8px;background:#1d212c;color:var(--ink);font:inherit;font-size:12px} #ssmenu .ssm-tog.on{border-color:var(--accent);color:var(--accent);background:#2a2618}
@@ -596,6 +597,7 @@ body.dense #sheetpane #chsituation .ch-chip{min-height:32px}   /* the switches a
 #ssmenu .ssm-item.hot{background:#2d3550;outline:1px solid var(--accent)} #ssmenu .ssm-item.off{opacity:.38}
 /* sheet pane rev 3: pick-up chip and cast bar */
 #pickup{position:absolute;left:50%;transform:translateX(-50%);top:34px;z-index:30;padding:5px 12px;font-size:12px;min-height:0}#pickup[hidden]{display:none}
+@media (max-width:760px){#pickup{top:84px}}   /* phone: below the title and the Ready line (audit 2026-12-14: it sat on top of both) */
 #castbar{position:absolute;left:50%;transform:translateX(-50%);bottom:84px;z-index:31;display:flex;gap:8px;align-items:center;background:var(--panel);color:var(--ink);border:1px solid var(--accent,#d9a441);border-radius:12px;padding:8px 10px;font-size:13px;box-shadow:0 3px 14px rgba(0,0,0,.55);max-width:calc(100% - 16px)}#castbar[hidden]{display:none}#castbar span{flex:1;min-width:0}
 /* sheet-pane stage 4: look-up view */
 #lookup{padding:8px 10px}.lk-bar .ch-t{position:relative}.lk-facts{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.lk-fact{padding:3px 9px;border-radius:12px;background:var(--panel2,#2a2a33);font-size:14px}.lk-fact.low{color:#ff8a8a}.lk-fact.cond{color:#f2c46d}.lk-fact.dim{color:var(--dim)}

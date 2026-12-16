@@ -56,3 +56,15 @@ for (const [cls, kit] of Object.entries(KITS)) {
     }
   });
 }
+
+test('UX scenario: after tapping an attack on a phone, the Pick up chip sits clear of the title and the Ready line, and the Strip chips show full names', async ({ app, page }) => {
+  await page.setViewportSize({ width: 390, height: 844 }); await app.open({ seed: 5 });
+  await app.run(pd => { const o = pd.charOps; o.list().slice().forEach(c => o.remove(c.id)); const id = o.create('Larry'); o.edit(id, { class: 'Fighter', level: 5, stats: { str: { base: 16 } } }); o.addItem(id, { name: 'Longsword', type: 'melee', equipped: true }); });
+  await app.nav.openSheet();
+  const chips = await page.evaluate(() => [...document.querySelectorAll('#sheetstrip .ss-chip')].filter(e => e.offsetParent).map(e => { const s = e.querySelector('span'); return { list: e.dataset.list, text: s.textContent, clipped: s.scrollWidth > s.clientWidth + 1 }; }));
+  expect(chips.filter(c => c.clipped), 'Strip chip names clipped').toEqual([]); expect(chips.some(c => c.text === 'None'), 'empty chips hidden').toBe(false);
+  await page.locator('.ch-row[data-key^="atk:"]').first().click(); await page.waitForTimeout(500);
+  const clash = await page.evaluate(() => { const p = document.getElementById('pickup'); if (!p || p.hidden) return ['no pickup chip']; const q = p.getBoundingClientRect(), out = [];
+    for (const e of document.querySelectorAll('#stage *')) { if (p.contains(e) || e === p || !e.offsetParent || e.children.length || e.tagName === 'CANVAS' || !e.textContent.trim()) continue; const b = e.getBoundingClientRect(); if (b.width && b.left < q.right && b.right > q.left && b.top < q.bottom && b.bottom > q.top) out.push(e.textContent.trim().slice(0, 30)); } return out; });
+  expect(clash, 'Pick up overlaps').toEqual([]);
+});

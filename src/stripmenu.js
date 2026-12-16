@@ -66,7 +66,7 @@ export function buildStripChips(c, deps) {
   for (const [id, bucket] of [['attacks', B.attacks], ['spells', B.spells], ['items', B.items], ['checks', B.checks]]) {
     const list = bucket.cols.flat(), last = lastOf(c, list);
     const chip = el('button', 'ss-chip'); chip.type = 'button'; chip.dataset.list = id; chip.setAttribute('aria-haspopup', 'menu');
-    chip.append(el('small', '', bucket.name + ' ▴'), el('span', '', last ? last.label.replace(/\s*(attack|damage|save)?\s*\(.*\)$/i, '').replace(/\s*attack$/i, '') : 'None')); if (!list.length) chip.classList.add('off');
+    chip.append(el('small', '', bucket.name + ' ▴'), el('span', '', last ? last.label.replace(/\s*(attack|damage|save)?\s*\(.*\)$/i, '').replace(/\s*attack$/i, '') : 'None')); if (!list.length) chip.classList.add('off', 'empty');
     let down = null, timer = 0;
     chip.addEventListener('pointerdown', e => { if (e.button) return; e.preventDefault(); chip.setPointerCapture(e.pointerId); down = { x: e.clientX, y: e.clientY, opened: false, t: Date.now() }; clearTimeout(timer); timer = setTimeout(() => { if (down) { down.opened = true; open(chip, bucket, false); } }, 220); });
     chip.addEventListener('pointermove', e => { if (!down) return; if (!down.opened && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 10) { clearTimeout(timer); down.opened = true; open(chip, bucket, false); }
