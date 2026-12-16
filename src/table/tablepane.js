@@ -7,7 +7,7 @@ import { projectTracker, publicCard, publicRoll, rebuildTracker } from './projec
 import { passivePerception, speedOf } from '../characters.js';
 import { acOf } from '../armor.js';
 const acNow = ch => { try { const a = (!ch.system || ch.system === '5e') && acOf(ch, null); return a && Number.isFinite(a.ac) ? a.ac : ch.ac; } catch { return ch.ac; } };   // the sheet's worked-out AC (armor, Unarmored Defense...), the typed AC as fallback
-import { renderMap, publishMap, bgWhisper, exportLocal, importLocal, loadLocal } from '../map/mappane.js';
+import { renderMap, publishMap, bgWhisper, exportLocal, importLocal, loadLocal, hiddenRowsOf } from '../map/mappane.js';
 import { targets as areaTargets } from '../map/template.js';
 
 const POLL_MS = 500;
@@ -169,7 +169,7 @@ function tick() {
   const log = bag.log || [];
   if (last.ts === undefined) last.ts = log.length ? log[log.length - 1].ts : Date.now();   // only rolls made after joining
   for (const e of log) if (e.ts > last.ts) { last.ts = e.ts; const r = publicRoll(e); if (r) table.submit('g/roll', { roll: { ...r, at: e.ts } }); else if (e.secret && dm !== me) { const sr = publicRoll({ ...e, secret: false }); if (sr) table.whisper(dm, { t: 'secret', roll: sr }); } }   // a secret roll goes to the DM only (JC-117)
-  if (dm === me) { publishMap(table, g); const I = bag.init || { rows: [] }, sig = JSON.stringify(projectTracker({ rows: I.rows, round: I.round, turn: I.turn })); const rows = JSON.parse(sig).rows.length; if (rows) last.hadRows = true; if (sig !== last.proj && (rows || last.hadRows)) { last.proj = sig; table.submit('g/proj', { proj: JSON.parse(sig) }); } }   // a new DM device with an empty tracker must not wipe the table's last projection: it offers Rebuild instead
+  if (dm === me) { publishMap(table, g); const I = bag.init || { rows: [] }, hr = hiddenRowsOf(), sig = JSON.stringify(projectTracker({ rows: (I.rows || []).map(r => hr.includes(r.name) ? { ...r, vis: 'hidden' } : r), round: I.round, turn: I.turn })); const rows = JSON.parse(sig).rows.length; if (rows) last.hadRows = true; if (sig !== last.proj && (rows || last.hadRows)) { last.proj = sig; table.submit('g/proj', { proj: JSON.parse(sig) }); } }   // a new DM device with an empty tracker must not wipe the table's last projection: it offers Rebuild instead
 }
 
 export function toggleTable(force) {
