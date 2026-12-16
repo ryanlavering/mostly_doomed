@@ -50,3 +50,20 @@ test('phone: casting a spell area takes at most 5 taps (open, origin, direction,
   expect(taps).toBeLessThanOrEqual(5);
   expect([...f, ...f2].filter(x => x.kind !== 'small-target' || x.h < 40), 'layout and targets').toEqual([]);
 });
+
+test('desktop: DM and player at 1280x800 through the map flow have no clipping, sideways scroll or tiny targets', async ({ app, page, context }) => {
+  const b = await twoPlayers(app, page, context);
+  await page.setViewportSize({ width: 1280, height: 800 }); await b.setViewportSize({ width: 1280, height: 800 });
+  await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
+  const fs = [];
+  fs.push(...await audit(page, { min: 24 })); await page.screenshot({ path: 'test-results/friction/dm-d1-nomap.png' });
+  await page.getByRole('button', { name: 'Create map' }).click(); await until(b, () => !!window.__pdTable.view().game.map);
+  fs.push(...await audit(page, { min: 24 }), ...await audit(b, { min: 24 }));
+  await page.screenshot({ path: 'test-results/friction/dm-d2-map.png' }); await b.screenshot({ path: 'test-results/friction/pl-d1-map.png' });
+  await page.getByRole('button', { name: 'Place token' }).click(); await page.locator('#tabledrawer select[aria-label="Token to place"]').selectOption({ label: 'Thorn' }); await cell(page, 1, 1);
+  await until(b, () => Object.keys(window.__pdTable.view().game.pos).length === 1);
+  await b.getByRole('button', { name: 'Cast area' }).click(); fs.push(...await audit(b, { min: 24 })); await b.screenshot({ path: 'test-results/friction/pl-d2-aim.png' });
+  console.log('FRICTION desktop', JSON.stringify(fs));
+  expect(fs.filter(f => f.kind !== 'small-target'), 'layout').toEqual([]);
+  expect(fs.filter(f => f.kind === 'small-target'), 'targets under 24px').toEqual([]);
+});
