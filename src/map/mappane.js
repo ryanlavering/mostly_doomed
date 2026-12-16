@@ -54,6 +54,10 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
   const g = view.game, me = view.me, redo = () => onChange && onChange();
   const m = isDM ? st.local || (st.local = loadLocal(t)) : g.map, kids = [];
   const mine = key => isDM || (key[0] === 'c' && g.cards[me] && g.cards[me].card.cid === key.slice(2));
+  { const tn = g.proj ? g.proj.round * 100 + Math.max(0, g.proj.rows.findIndex(r => r.active)) : 0; if (st.tid !== tn) { if (st.tid !== undefined && !isDM) { st.sel = null; st.dest = null; } st.tid = tn; } }   // a new turn drops a stale selection
+  /* why a player cannot move this token right now; the reducer drops such moves silently, so the UI says so before the player plans one (5.4 session playtest) */
+  const blockReason = key => { if (isDM) return ''; if (g.mode.move === 'dm') return 'The DM moves the tokens at this table.'; if (g.mode.move !== 'turn') return '';
+    const act = g.proj && g.proj.rows.find(r => r.active); if (!act) return 'Movement opens when the encounter starts (or the DM allows moving any time).'; return act.cid === key.slice(2) ? '' : `It is ${act.name}'s turn, not yours yet.`; };
   if (isDM) {
     const sz = $('select', { 'aria-label': 'New map size' }, ...[10, 15, 20, 30, 40].map(n => $('option', { value: n }, `${n}x${n}`)));
     kids.push($('div', { class: 'row' }, sz, $('button', { class: 'small', onclick: () => { const n = +sz.value, nm = makeMap(n, n); nm.unrevealed = []; nm.secret = []; nm.label = ''; st.local = nm; saveLocal(t, nm); redo(); } }, m ? 'New map' : 'Create map')));
@@ -121,6 +125,7 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
     // movement: select own token, then tap a destination (preview), tap the same cell again to commit
     if (hit && mine(hit[0]) && st.sel !== hit[0]) { st.sel = hit[0]; st.dest = null; return redo(); }
     if (st.sel && g.pos[st.sel]) {
+      if (blockReason(st.sel)) return;
       const key = st.sel, tok = g.pos[key], others = Object.entries(g.pos).filter(([k]) => k !== key).map(([k, p]) => ({ ...p, hostile: k[0] !== key[0] }));
       if (st.dest && st.dest.x === c.x && st.dest.y === c.y) {   // commit
         if (st.dest.path) { t.submit('g/move', { key, from: { x: tok.x, y: tok.y }, path: st.dest.path }); }
@@ -173,7 +178,14 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
     const hits = provokes(tok, st.dest.path, Object.entries(g.pos).filter(([k]) => k !== st.sel).map(([k, p]) => ({ key: k, ...p, hostile: k[0] !== st.sel[0], reacted: g.reacted[k] === rnd, conds: [] })), { disengaged: !!(u && u.dis) });
     if (hits.length) info.push($('div', { class: 'row' }, $('span', { class: 'muted' }, `Leaving ${hits.map(k => keyName(g, k)).join(', ')}'s reach provokes an opportunity attack.`), $('button', { class: 'small', onclick: () => { t.submit('g/act', { key: st.sel, act: 'disengage' }); } }, 'Disengage')));
   }
-  if (st.sel && g.pos[st.sel]) { const b = budget(g, st.sel); info.push($('p', {}, `${keyName(g, st.sel)}: ${b.used}/${b.max} ft used.`, st.dest ? (st.dest.path ? ` Tap again to move ${st.dest.ft} ft${b.used + st.dest.ft > b.max ? ' (over budget)' : ''}.` : (isDM && st.free ? ' Tap again to move freely.' : ' No way there.')) : ' Tap a destination.')); }
+  if (st.sel && g.pos[st.sel] && blockReason(st.sel)) info.push($('p', { class: 'muted' }, `${keyName(g, st.sel)}: ${blockReason(st.sel)}`));
+  else if (st.sel && g.pos[st.sel]) { const b = budget(g, st.sel); info.push($('p', {}, `${keyName(g, st.sel)}: ${b.used}/${b.max} ft used.`, st.dest ? (st.dest.path ? ` Tap again to move ${st.dest.ft} ft${b.used + st.dest.ft > b.max ? ' (over budget)' : ''}.` : (isDM && st.free ? ' Tap again to move freely.' : ' No way there.')) : ' Tap a destination.')); }
   const zoom = $('div', { class: 'row' }, $('button', { class: 'small', onclick: () => { st.cell = Math.max(24, st.cell - 8); redo(); } }, 'Zoom −'), $('button', { class: 'small', onclick: () => { st.cell = Math.min(72, st.cell + 8); redo(); } }, 'Zoom +'));
-  return $('div', { class: 'card' }, $('h2', {}, m.label || 'Map'), ...kids, $('div', { style: 'overflow:auto;max-height:70vh;border-radius:8px;width:0;min-width:100%' }, cv), ...info, zoom);
+  /* the status strip sits ABOVE the board with a reserved height, so move feedback is never below the fold and the board does not jump between taps (5.4 session playtest) */
+  if (!info.length) { const act = g.proj && g.proj.rows.find(r => r.active); if (act) { const mine = g.cards[me] && g.cards[me].card.cid && act.cid === g.cards[me].card.cid; info.push($('p', { class: 'muted' }, mine ? `Your turn, ${act.name}. Tap your token, then where it goes.` : `${act.name}'s turn.`)); } }
+  /* things waiting on me sit in cards below the board, off screen on a phone: say so here, with a jump (5.4 session playtest) */
+  { const tidNow = g.proj ? g.proj.round * 100 + Math.max(0, g.proj.rows.findIndex(r => r.active)) : 0, myK = g.cards[me] && g.cards[me].card.cid ? 'c:' + g.cards[me].card.cid : null;
+    const oaN = g.oa.filter(o => o.tid === tidNow && (isDM || o.reactor === myK)).length, saveN = g.tpl.filter(e => e.save).reduce((n, e) => n + e.hits.filter(k => e.saves[k] === undefined && (isDM || k === myK)).length, 0), N = oaN + saveN;
+    if (N) info.unshift($('div', { class: 'row' }, $('span', {}, `Waiting for you: ${[oaN ? `${oaN} reaction${oaN > 1 ? 's' : ''}` : '', saveN ? `${saveN} save${saveN > 1 ? 's' : ''}` : ''].filter(Boolean).join(', ')}.`), $('button', { class: 'small primary', onclick: () => { const e = document.querySelector('#tabledrawer [data-pending]'); if (e) e.scrollIntoView({ block: 'center', behavior: 'smooth' }); } }, 'Show'))); }
+  return $('div', { class: 'card' }, $('h2', {}, m.label || 'Map'), ...kids, $('div', { class: 'mapstatus', 'aria-live': 'polite' }, ...info), $('div', { style: 'overflow:auto;max-height:70vh;border-radius:8px;width:0;min-width:100%' }, cv), zoom);
 }

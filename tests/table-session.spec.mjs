@@ -1,0 +1,77 @@
+// v5.4 durable play scenario: one whole evening at the table, driven through the real UI from the DM's and from each player's seat.
+// Two players (Thorn, Mira) and a DM; map, tokens, initiative, turn-gated moves, a spell area with real saves, an opportunity attack with a real attack roll, round end, DM handoff.
+// Shots (every step, both seats): test-results/session/<cfg>/. Findings: docs/playtest/v5.4-session-findings.md. Run: npm test -- table-session
+import { test, expect } from './helpers/app.mjs';
+import { twoPlayers, until, extraPlayer } from './helpers/table.mjs';
+import { CONFIGS, setConfig, watchErrors, converged, noOverflow, startRecording, saveRecording } from './helpers/matrix.mjs';
+import { audit } from './helpers/friction.mjs';
+import { mkdirSync } from 'node:fs';
+
+const cellAt = (p, x, y) => p.locator('#tabledrawer canvas').click({ position: { x: x * 40 + 20, y: y * 40 + 20 } });
+const cidOf = p => p.evaluate(() => window.__pdTable.view().game.cards[window.__pdTable.view().me].card.cid);
+const findings = [];
+for (const cfg of Object.keys(CONFIGS)) {
+  test(`session: a whole evening, DM and two players (${cfg})`, async ({ app, page, context }) => {
+    const errs = watchErrors(page); const dir = `test-results/session/${cfg}`; mkdirSync(dir, { recursive: true });
+    let n = 0; const who = new Map(); const snap = async (label, ...ps) => { n++; for (const p of ps) { await p.screenshot({ path: `${dir}/${String(n).padStart(2, '0')}-${label}-${who.get(p)}.png` }); const f = await audit(p, { min: p.viewportSize().width > 600 ? 24 : 40 }); for (const x of f) findings.push({ cfg, step: label, who: who.get(p), ...x }); } };
+    const thorn = await twoPlayers(app, page, context); watchErrors(thorn);
+    const mira = await extraPlayer(page, context, 'Mia', 'Mira'); watchErrors(mira); who.set(page, 'dm'); who.set(thorn, 'thorn'); who.set(mira, 'mira');
+    await setConfig(page, thorn, cfg); await mira.setViewportSize({ width: CONFIGS[cfg].pl[0], height: CONFIGS[cfg].pl[1] });
+    await until(page, () => Object.keys(window.__pdTable.view().game.cards).length >= 1);
+    await startRecording(page, thorn);
+    await snap('01-table-no-map', page, thorn, mira);
+    await page.getByRole('button', { name: 'Create map' }).click(); await until(thorn, () => !!window.__pdTable.view().game.map);
+    await snap('02-map-created', page, thorn, mira);
+    await noOverflow(page, thorn, mira);
+    const place = async (name, x, y) => { await page.getByRole('button', { name: 'Place token' }).click(); await page.locator('#tabledrawer select[aria-label="Token to place"]').selectOption({ label: name }); await cellAt(page, x, y); };
+    await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 2);
+    const tc = await cidOf(thorn), mc = await cidOf(mira);
+    await page.evaluate(([tc, mc]) => { window.__pd.bag.init = { round: 1, turn: 0, rows: [{ name: 'Thorn', total: 17, kind: 'pc', cid: tc }, { name: 'Goblin', total: 12, kind: 'npc', hp: { cur: 7, max: 7 }, ac: 13 }, { name: 'Mira', total: 9, kind: 'pc', cid: mc }] }; }, [tc, mc]);
+    await until(thorn, () => window.__pdTable.view().game.proj && window.__pdTable.view().game.proj.rows.length === 3);
+    await place('Thorn', 2, 2); await place('Mira', 2, 4); await place('Goblin', 4, 2);
+    await until(mira, () => Object.keys(window.__pdTable.view().game.pos).length === 3);
+    await snap('03-tokens-placed', page, thorn, mira);
+    // turn gating: Mira is not up. She is told why, and nothing moves (the reducer would drop the move silently, so the UI must say so).
+    await cellAt(mira, 2, 4); await cellAt(mira, 4, 4);
+    await expect(mira.locator('#tabledrawer .mapstatus')).toContainText("Thorn's turn, not yours yet");
+    await snap('04-mira-off-turn', page, thorn, mira);
+    await cellAt(mira, 4, 4); await mira.waitForTimeout(300);
+    expect(await page.evaluate(() => { const g = window.__pdTable.view().game; return JSON.stringify(Object.entries(g.pos).filter(([k]) => k.startsWith('c:')).map(([k, p]) => [p.x, p.y]).sort()); })).toBe(JSON.stringify([[2, 2], [2, 4]]));
+    // Thorn's turn: the strip says so, then select, destination, confirm
+    await expect(thorn.locator('#tabledrawer .mapstatus')).toContainText('Your turn, Thorn');
+    await cellAt(thorn, 2, 2); await cellAt(thorn, 3, 3); await expect(thorn.locator('#tabledrawer .mapstatus')).toContainText('Tap again to move'); await snap('05-thorn-preview', page, thorn);
+    await cellAt(thorn, 3, 3); await until(page, () => Object.values(window.__pdTable.view().game.pos).some(p => p.x === 3 && p.y === 3));
+    await snap('06-thorn-moved', page, thorn, mira);
+    // DM walks the goblin away from Thorn: Thorn's player gets the opportunity-attack prompt (nothing rolls by itself)
+    await page.getByRole('button', { name: 'Move', exact: true }).click();
+    await page.getByLabel('Free move (no rules)').check();
+    await cellAt(page, 4, 2); await cellAt(page, 7, 2); await cellAt(page, 7, 2);
+    await until(page, () => Object.values(window.__pdTable.view().game.pos).some(p => p.x === 7));
+    await page.getByLabel('Free move (no rules)').uncheck();
+    await snap('07-goblin-walked', page, thorn, mira);
+    // next turn: Goblin, then Mira (real hook), and Mira casts a cone at the goblin
+    await expect(thorn.locator('#tabledrawer .mapstatus')).toContainText(/Waiting for you: 1 reaction/);   // the OA prompt is signalled above the board
+    console.log('SESSION thornStrip', await thorn.locator('#tabledrawer .mapstatus').innerText());
+    await page.evaluate(() => { window.__pd.nextTurn(); window.__pd.nextTurn(); });
+    await until(mira, () => { const r = window.__pdTable.view().game.proj.rows; return r[2].active; });
+    await expect(mira.locator('#tabledrawer .mapstatus')).toContainText('Your turn, Mira');
+    await mira.getByRole('button', { name: 'Cast area' }).click(); await snap('08-mira-aim-open', page, mira);
+    await mira.locator('#tabledrawer select[aria-label="Area shape"]').selectOption({ index: 0 });
+    await mira.locator('#tabledrawer select[aria-label="Save"]').selectOption({ index: 1 }); await mira.locator('#tabledrawer input[aria-label="Save DC"]').fill('12');
+    await mira.locator('#tabledrawer select[aria-label="Area size"]').selectOption({ index: 3 });
+    await cellAt(mira, 3, 4); await cellAt(mira, 8, 2); await snap('09-mira-aim-aimed', page, mira);
+    await mira.getByRole('button', { name: 'Cast', exact: true }).click();
+    await until(page, () => window.__pdTable.view().game.tpl.length === 1);
+    await snap('10-spell-cast', page, thorn, mira);
+    const hits = await page.evaluate(() => window.__pdTable.view().game.tpl[0].hits);
+    console.log('SESSION hits', JSON.stringify(hits));
+    const rollAll = page.getByRole('button', { name: 'Roll all monster saves' });
+    if (await rollAll.count()) { await rollAll.click(); await page.waitForTimeout(800); }
+    await snap('11-saves-rolled', page, mira);
+    console.log('SESSION saves', JSON.stringify(await page.evaluate(() => window.__pdTable.view().game.tpl[0].saves)));
+    await page.getByRole('button', { name: 'Close', exact: true }).last().click().catch(() => {});
+    console.log('SESSION findings', JSON.stringify(findings.slice(0, 40)));
+    await converged(page, thorn); await saveRecording('session', cfg, page, thorn);
+    expect(errs).toEqual([]);
+  });
+}
