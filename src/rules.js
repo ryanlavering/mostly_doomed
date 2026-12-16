@@ -12,7 +12,8 @@ export const slugOf = s => String(s || '').toLowerCase().replace(/['’]/g, '').
 /** A subclass id from what the player typed or picked ("Champion", "path of the berserker", "berserker"), for this class only. */
 export function subclassOf(ch) {
   const cls = slugOf(ch && ch.class), want = slugOf(ch && ch.subclass); if (!cls || !want) return null;
-  return Object.values(RULES.subclasses).find(s => s.class === cls && (s.id === want || slugOf(s.name) === want || s.id.replace(/^(path-of-the|college-of|circle-of-the|way-of-the|oath-of|school-of|the)-/, '') === want.replace(/^(path-of-the|college-of|circle-of-the|way-of-the|oath-of|school-of|the)-/, ''))) || null;
+  const has = (id, w) => ('-' + id + '-').includes('-' + w + '-');   // 'life' finds life-domain, 'open hand' finds way-of-the-open-hand
+  return Object.values(RULES.subclasses).find(s => s.class === cls && (s.id === want || slugOf(s.name) === want)) || Object.values(RULES.subclasses).find(s => s.class === cls && (has(s.id, want) || has(slugOf(s.name), want))) || null;
 }
 export const subclassesFor = className => Object.values(RULES.subclasses).filter(s => s.class === slugOf(className));
 /** Species and sub-race records for the character's species text ("Hill Dwarf" gives dwarf + hill-dwarf). */
