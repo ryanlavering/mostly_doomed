@@ -146,3 +146,41 @@ test('@quick features and backgrounds hand out proficiencies: Keen Senses, Menac
   const dmg = lvl => resolveRoll({ terms: [{ count: 1, sides: 8 }], mod: 0, ability: 'str' }, mk({ class: 'Cleric', level: lvl, subclass: 'Life', active: { 'offer:divine-strike': true } }), ['damage']).terms.at(-1);
   expect(dmg(8)).toMatchObject({ count: 1, sides: 8 }); expect(dmg(14)).toMatchObject({ count: 2, sides: 8 });
 });
+
+test('@quick Bardic Inspiration held: the next d20 roll adds the die and uses it up; a damage roll does not', () => {
+  const ch = die => mk({ class: 'Fighter', active: { ['inspired:' + die]: true } });
+  const r = resolveRoll({ terms: d20, mod: 0, ability: 'str' }, ch('d8'), ['attack']); expect(r.terms.at(-1)).toMatchObject({ count: 1, sides: 8, src: 'Bardic Inspiration' }); expect(r.consumed).toContain('inspired:d8');
+  expect(resolveRoll({ terms: [{ count: 1, sides: 8 }], mod: 0, ability: 'str' }, ch('d8'), ['damage']).consumed).not.toContain('inspired:d8');
+  expect(resolveRoll({ terms: d20, mod: 0, ability: 'dex' }, mk({ active: {} }), ['save']).terms.length).toBe(1);
+});
+
+apptest('the Inspired chip cycles the die on a phone: off, d6, d8, d10, d12, off', async ({ app, page }) => {
+  await page.setViewportSize({ width: 390, height: 844 }); await app.open({ seed: 5 });
+  await app.run(pd => { const o = pd.charOps; o.list().slice().forEach(c => o.remove(c.id)); const id = o.create('Pip'); o.edit(id, { class: 'Fighter', level: 2 }); });
+  await app.nav.openSheet();
+  const chip = () => page.locator('#chsituation [data-sit="inspired"]');
+  expect((await chip().boundingBox()).height).toBeGreaterThanOrEqual(32);
+  for (const t of ['Inspired d6', 'Inspired d8', 'Inspired d10', 'Inspired d12', 'Inspired']) { await chip().click(); await appexpect(chip()).toHaveText(t); }
+  await appexpect(chip()).toHaveAttribute('aria-pressed', 'false');
+});
+
+apptest('To decide: one tap picks a Fighting Style', async ({ app, page }) => {
+  await page.setViewportSize({ width: 390, height: 844 }); await app.open({ seed: 5 });
+  await app.run(pd => { const o = pd.charOps; o.list().slice().forEach(c => o.remove(c.id)); const id = o.create('Fi'); o.edit(id, { class: 'Fighter', level: 1, stats: { str: { base: 16 } } }); });
+  await app.nav.openSheet();
+  await appexpect(page.locator('#chdue')).toContainText('Fighting Style');
+  await page.locator('#chdue [data-pick="fighting-style"] [data-id="style-dueling"]').click();
+  await appexpect(page.locator('#chdue')).toHaveCount(0);
+  expect(await app.run(pd => pd.charOps.list()[0].traits)).toContain('style-dueling');
+});
+
+apptest('To decide: one tap doubles a proficient skill for Expertise, two picks finish it', async ({ app, page }) => {
+  await page.setViewportSize({ width: 390, height: 844 }); await app.open({ seed: 5 });
+  await app.run(pd => { const o = pd.charOps; o.list().slice().forEach(c => o.remove(c.id)); const id = o.create('Ro'); o.edit(id, { class: 'Rogue', level: 1, proficient: { skills: { stealth: 1, acrobatics: 1, perception: 1 }, saves: [] } }); });
+  await app.nav.openSheet();
+  await appexpect(page.locator('#chdue')).toContainText('Expertise');
+  await page.locator('#chdue [data-skill="stealth"]').click();
+  await page.locator('#chdue [data-skill="acrobatics"]').click();
+  await appexpect(page.locator('#chdue')).toHaveCount(0);
+  expect(await app.run(pd => pd.charOps.list()[0].proficient.skills)).toMatchObject({ stealth: 2, acrobatics: 2, perception: 1 });
+});

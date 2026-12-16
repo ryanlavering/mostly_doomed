@@ -82,6 +82,9 @@ export function resolveRoll(roll, character, tags = [], effects = null) {
       }
     }
   }
+  if (['attack', 'check', 'save'].some(t => tags.includes(t))) for (const k of Object.keys(act)) {   // Bardic Inspiration held (JC-31): the die is added to the next d20 roll, then used up
+    const m = /^inspired:d(6|8|10|12)$/.exec(k); if (!m) continue;
+    extra.push({ count: 1, sides: +m[1], src: 'Bardic Inspiration' }); consumed.push(k); notes.push({ trait: 'inspired', name: 'Bardic Inspiration', text: `Bardic Inspiration: +1d${m[1]}` }); break; }
   terms = [...terms, ...extra];
   const modText = applied.map(a => `${signed(a.sign * a.value)} ${a.name}`).join(' ');
   return { terms, mod, ...(roll.group > 1 ? { group: roll.group } : {}), applied, notes, modText, consumed };
