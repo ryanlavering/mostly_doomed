@@ -201,7 +201,7 @@ export function sheetRolls(ch, ref = null) {
     const rest = r.bonus - (r.ability ? modOf(ch, r.ability) : 0); if (rest) parts.push({ src: r.kind === 'SAVE' ? 'Proficiency' : 'Proficiency / expertise', value: rest });
     for (const e of fx) {
       if (e.kind === 'bonus' && e.on.some(t => r.tags.includes(t)) && !e.when && e.amount) { r.bonus += e.amount; parts.push({ src: e.src, value: e.amount }); }
-      else if (e.kind === 'prof' && e.what === 'untrained' && r.tags.includes('untrained') && !e.when) { const v = Math.floor(profOf(ch) * e.rank); if (v) { r.bonus += v; parts.push({ src: e.src, value: v }); } }
+      else if (e.kind === 'prof' && e.what === 'untrained' && r.tags.includes('untrained') && (!e.when || (e.when.ability && Object.keys(e.when).length === 1 && e.when.ability.includes(r.ability)))) { const v = (e.round === 'up' ? Math.ceil : Math.floor)(profOf(ch) * e.rank); if (v) { r.bonus += v; parts.push({ src: e.src, value: v }); } }
     }
     r.parts = parts;
   }

@@ -23447,7 +23447,23 @@
    "subclass": "champion",
    "level": 7,
    "text": "Starting at 7th level, you can add half your proficiency bonus (round up) to any Strength, Dexterity, or Constitution check you make that doesn't already use your proficiency bonus. In addition, when you make a running long jump, the distance you can cover increases by a number of feet equal to your Strength modifier.",
-   "review": "text"
+   "effects": [
+    {
+     "kind": "prof",
+     "what": "untrained",
+     "rank": 0.5,
+     "round": "up",
+     "when": {
+      "ability": [
+       "str",
+       "dex",
+       "con"
+      ]
+     },
+     "note": "Remarkable Athlete: half proficiency (rounded up) on Str, Dex and Con checks"
+    }
+   ],
+   "review": "ok"
   },
   {
    "id": "additional-fighting-style",
@@ -24083,7 +24099,20 @@
    "class": "rogue",
    "level": 11,
    "text": "By 11th level, you have refined your chosen skills until they approach perfection. Whenever you make an ability check that lets you add your proficiency bonus, you can treat a d20 roll of 9 or lower as a 10.",
-   "review": "text"
+   "effects": [
+    {
+     "kind": "min",
+     "on": [
+      "check"
+     ],
+     "value": 10,
+     "when": {
+      "proficient": true
+     },
+     "note": "Reliable Talent: a d20 of 9 or lower counts as 10"
+    }
+   ],
+   "review": "ok"
   },
   {
    "id": "blindsense",

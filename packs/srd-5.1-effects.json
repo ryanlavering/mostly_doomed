@@ -296,5 +296,40 @@
     "note": "Brutal Critical: extra weapon dice on a critical hit"
    }
   ]
+ },
+ "remarkable-athlete": {
+  "review": "ok",
+  "effects": [
+   {
+    "kind": "prof",
+    "what": "untrained",
+    "rank": 0.5,
+    "round": "up",
+    "when": {
+     "ability": [
+      "str",
+      "dex",
+      "con"
+     ]
+    },
+    "note": "Remarkable Athlete: half proficiency (rounded up) on Str, Dex and Con checks"
+   }
+  ]
+ },
+ "reliable-talent": {
+  "review": "ok",
+  "effects": [
+   {
+    "kind": "min",
+    "on": [
+     "check"
+    ],
+    "value": 10,
+    "when": {
+     "proficient": true
+    },
+    "note": "Reliable Talent: a d20 of 9 or lower counts as 10"
+   }
+  ]
  }
 }

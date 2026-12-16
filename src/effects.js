@@ -58,6 +58,8 @@ export function validateEffect(e) {
   if (e.kind === 'reroll' && e.die !== 'd20' && e.die !== 'damage') return 'reroll die must be d20 or damage';
   if (e.kind === 'reroll' && !/^(<=|>=|<|>)?\d+$/.test(String(e.at))) return 'reroll "at" must look like 1 or <=2';
   if (e.kind === 'prof' && ![0.5, 1, 2].includes(e.rank)) return 'prof rank must be 0.5, 1 or 2';
+  if (e.kind === 'min' && !(Number.isInteger(e.value) && e.value >= 2 && e.value <= 20)) return 'min needs an integer value 2 to 20';
+  if (e.kind === 'prof' && e.round !== undefined && e.round !== 'up' && e.round !== 'down') return 'prof round must be up or down';
   if (e.kind === 'prof' && typeof e.what !== 'string') return 'prof needs "what"';
   if (e.kind === 'crit') { if (e.range === undefined && e.extra === undefined) return 'crit needs a range or extra dice'; if (e.range !== undefined && !(Number.isInteger(e.range) && e.range >= 2 && e.range <= 20)) return 'crit range must be 2 to 20'; if (e.extra !== undefined) { if (typeof e.extra !== 'string') return 'crit extra must be a formula string'; const bad = checkFormula(e.extra); if (bad) return `crit extra formula: ${bad}`; } }
   if (e.kind === 'offer' && (typeof e.id !== 'string' || !e.id || typeof e.label !== 'string' || !e.label)) return 'offer needs an id and a label';
