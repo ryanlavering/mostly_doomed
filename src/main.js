@@ -139,7 +139,7 @@ import { STAT_NAMES, sheetRolls, enableDebugSystems } from './characters.js';
 import { acOf } from './armor.js';
 import { levelOf } from './sheetmath.js';
 import { effectsOf } from './effects.js';
-import { attacksOf as hookAttacksOf, monsterInfo, saveModOf } from './hooks.js';
+import { attacksOf as hookAttacksOf, monsterInfo, saveModOf, resistancesOf, damageTaken, spellAreaOf } from './hooks.js';
 import { PACK_SRD51 } from './pack-srd51.js';
 import { renderLookup, chooserSelect } from './lookup.js';
 import { normalizePack, searchRef, REF_SECTIONS, searchMonsters, findMonster, monsterForm, attackRolls, conditionRules, loadUserPacks, saveUserPack, removeUserPack } from './packs.js';
@@ -3352,4 +3352,23 @@ window.__pd.rollSave=(target,ability,opts={})=>{ const ab=String(ability||'').to
   const detail=`d20${adv?' adv':dis?' dis':''}: ${adv||dis?`${a}, ${b2} → ${die}`:die}${mod?` ${mod<0?'-':'+'} ${Math.abs(mod)}`:''} = ${total}`;
   addLog({set:`${m.name} ${ab.toUpperCase()} save`,notation:'d20',total,items:[{text:detail}],modText:'',quick:true}); try{ save(); renderLog(); }catch(e){}
   return {ok:true,name:m.name,ability:ab,total,die,mod,nat20:die===20,nat1:die===1,dc,pass:dc===null?null:total>=dc,detail}; };
+/* H6: damage to several targets as one Undo step. items: [{target:{cid}|{row: name or index}, amount, type}]. The amount is final (a passed save is halved by the caller); resistance, vulnerability and immunity are applied here by type, then each target takes the normal damage path (temp HP, death tally, concentration, downed). A bad target is an error entry; the rest still apply. */
+window.__pd.applyDamage=(items,opts={})=>{ const list=Array.isArray(items)?items:[], undo=[], results=[];
+  for(const it of list){ const t=it&&it.target||{}, amount=Math.floor(+it.amount), res0={target:t};
+    if(!Number.isFinite(amount)||amount<0){ results.push({...res0,ok:false,error:'amount must be a non-negative integer'}); continue; }
+    const I=bag.init||{rows:[]}, row=t.row!==undefined?(typeof t.row==='number'?I.rows[t.row]:I.rows.find(r=>String(r.name).toLowerCase()===String(t.row).trim().toLowerCase())):null, c=t.cid?chars.ops.find(t.cid):(row&&rowChar(row))||null;
+    if(!c&&!row){ results.push({...res0,ok:false,error:'no such character or tracker row'}); continue; }
+    const hp0=c?rowHpOf({cid:c.id}):rowHpOf(row); if(!hp0){ results.push({...res0,ok:false,error:'this target has no HP'}); continue; }
+    const {applied,why}=damageTaken(amount,it.type,resistancesOf(c||row)); let conc=null, ok=true, error;
+    if(c){ const r=chars.ops.hp(c.id,'damage',applied); ok=r.ok; if(!ok) error=(r.errors||[]).join('; '); else conc=r.conc||null; if(ok) undo.push(()=>chars.ops.hp(c.id,'set',hp0.cur)); }
+    else { const r=rowHp(row,'damage',applied); if(r.error){ ok=false; error=r.error; } else { initOps.patch(row,{hp:r.row.hp,dead:r.row.dead}); undo.push(()=>{ const b=rowHp(row,'set',hp0.cur); if(b.ok) initOps.patch(row,{hp:b.row.hp,dead:b.row.dead}); }); } }
+    if(!ok){ results.push({...res0,ok:false,error}); continue; }
+    const after=c?rowHpOf({cid:c.id}):rowHpOf(row), dead=c?!!(chars.ops.find(c.id).death&&chars.ops.find(c.id).death.dead):!!row.dead;
+    results.push({target:t,ok:true,applied,why,hpAfter:after?after.cur:null,downed:!!after&&after.cur<=0,dead,concentrationCheck:conc}); }
+  if(undo.length){ try{ save(); renderLog(); }catch(e){} offerUndo(`${opts.label||'Damage'}: ${results.filter(r=>r.ok).length} target${results.filter(r=>r.ok).length===1?'':'s'} hurt.`,()=>{ for(const u of undo.reverse()) u(); try{ save(); renderLog(); }catch(e){} }); }
+  return {ok:results.length>0&&results.every(r=>r.ok),results}; };
+/* H7: the area a character's spell covers, read from the spell text (shape, size in feet, save, caster DC, base damage); null if the sheet lacks the spell or it has no cone, line, sphere or cube. */
+window.__pd.spellArea=(cid,spellName)=>{ const c=chars.ops.find(cid); if(!c) return null; const n=String(spellName||'').trim().toLowerCase(); if(!n) return null;
+  const known=(c.items||[]).some(i=>String(i.name||'').toLowerCase().includes(n)); if(!known&&!(c.spells||[]).some(x=>String(x&&x.name||x).toLowerCase()===n)) return null;   /* the sheet has no spell list yet: a spell is an item (scroll, wand) named for it, or a name in c.spells */
+  for(const p of allPacks()) for(const sp of p.spells||[]) if(String(sp.name).toLowerCase()===n) return spellAreaOf(sp,c); return null; };
 window.__dice=window.__pd;   // old name

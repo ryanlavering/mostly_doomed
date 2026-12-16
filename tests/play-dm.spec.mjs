@@ -81,3 +81,15 @@ test('DM session: roll a saving throw for every monster against a DC through the
   expect(await app.run(pd => pd.bag.log.length)).toBe(n0 + 3);
   expect(app.errors).toEqual([]);
 });
+
+test('tracker on a phone: the score field shows two digits and Next / Clear are touch-sized and apart (5.1 playtest)', async ({ app, page }) => {
+  await page.setViewportSize({ width: 390, height: 844 }); await openTracker(page, app, 8);
+  await page.fill('.liadd input[aria-label="Initiative entry name"]', 'Goblin'); await page.fill('.liadd input[aria-label="Initiative score"]', '12'); await page.click('#liaddgo'); await page.click('.liadd .linkbtn:has-text("Done")');
+  const sc = page.locator('#logpanel .lir input.liscore').first(); await expect(sc).toHaveValue('12');
+  const w = await sc.evaluate(e => e.getBoundingClientRect().width); expect(w, 'score field wide enough for two digits').toBeGreaterThanOrEqual(40);
+  const next = page.locator('#logpanel .lih .linkbtn', { hasText: 'Next' }), clear = page.locator('#logpanel .lih .linkbtn', { hasText: 'Clear' });
+  const [a, b] = await Promise.all([next.boundingBox(), clear.boundingBox()]);
+  expect(a.height).toBeGreaterThanOrEqual(30); expect(b.height).toBeGreaterThanOrEqual(30);
+  expect(b.x - (a.x + a.width), 'Next and Clear are apart').toBeGreaterThanOrEqual(5);
+  await clear.click(); await expect(page.locator('#undotoast')).toContainText('Initiative cleared');   // not a confirm: Clear is one tap with an Undo
+});

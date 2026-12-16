@@ -1,6 +1,6 @@
 // PD-307: the hooks the 5.1 table and map call (docs in src/hooks.js).
 import { test, expect } from './helpers/app.mjs';
-import { walkSpeed, speedsOf, monsterInfo, attacksOf } from '../src/hooks.js';
+import { walkSpeed, speedsOf, monsterInfo, attacksOf, resistancesOf, damageTaken, spellAreaOf } from '../src/hooks.js';
 import { PACK_SRD51 } from '../src/pack-srd51.js';
 
 test('@quick speeds and monster info are plain feet', () => {
@@ -39,4 +39,30 @@ test('H1/H2/H5: rollAttack goes through the sheet and the log; rollSave works fo
   expect(rows.rows[0]).toMatchObject({ name: 'Goblin', size: 'Small', speed: 30, ac: 15 }); expect(rows.rows[1]).toMatchObject({ kind: 'pc', size: null });
   const after = await app.run(pd => { const t = pd.nextTurn(); return { t, ev: window.__turns }; });
   expect(after.t.turn).toBe(1); expect(after.ev).toEqual([{ round: 1, turn: 1, name: 'Hooky', cid }]);
+});
+
+test('@quick H6/H7 helpers: resistance by type (Rage, Dwarf, vulnerability cancels), spell areas read from the text', () => {
+  const rage = resistancesOf({ species: 'Hill Dwarf', active: { rage: true } });
+  expect(damageTaken(9, 'slashing', rage)).toEqual({ applied: 4, why: 'resistant' }); expect(damageTaken(9, 'poison', rage).applied).toBe(4); expect(damageTaken(9, 'fire', rage)).toEqual({ applied: 9, why: '' });
+  expect(damageTaken(9, 'fire', resistancesOf({ immune: ['Fire'] }))).toEqual({ applied: 0, why: 'immune' }); expect(damageTaken(5, 'cold', resistancesOf({ vulnerable: ['cold'] })).applied).toBe(10);
+  expect(damageTaken(8, 'cold', resistancesOf({ resist: ['cold'], vulnerable: ['cold'] })).applied).toBe(8); expect(damageTaken(7, '', rage).applied).toBe(7); expect(damageTaken(-3, 'fire', null).applied).toBe(0);
+  const sp = n => PACK_SRD51.spells.find(x => x.name === n), wiz = { class: 'Wizard', level: 5, stats: { int: { base: 16 } } };
+  expect(spellAreaOf(sp('Fireball'), wiz)).toEqual({ shape: 'sphere', size: 20, save: 'dex', dc: 8 + 3 + 3, damage: { dice: '8d6', type: 'fire' } });
+  expect(spellAreaOf(sp('Burning Hands'), wiz)).toMatchObject({ shape: 'cone', size: 15, save: 'dex' }); expect(spellAreaOf(sp('Lightning Bolt'), wiz)).toMatchObject({ shape: 'line', size: 100, save: 'dex' });
+  expect(spellAreaOf(sp('Magic Missile'), wiz)).toBeNull(); expect(spellAreaOf(null, wiz)).toBeNull();
+});
+
+test('H6 applyDamage: several targets, resistance by type, one Undo step, bad target reported, rest applied; H7 spellArea through the page', async ({ app, page }) => {
+  await app.open({ seed: 9 });
+  const cid = await app.run(pd => { const o = pd.charOps; o.list().slice().forEach(c => o.remove(c.id)); const id = o.create('Brun'); o.edit(id, { class: 'Barbarian', level: 3, species: 'Human', hp: { max: 30, cur: 30 }, active: { rage: true } }); return id; });
+  await app.run((pd, id) => { pd.bag.init = { rows: [{ name: 'Goblin', total: 12, kind: 'npc', hp: { cur: 7, max: 7 }, ac: 15 }, { name: 'Pit Fiend', total: 5, kind: 'npc' }], turn: 0, round: 1 }; pd.bag.init.rows.push({ name: 'Brun', total: 9, kind: 'pc', cid: id }); }, cid);
+  const r = await app.run((pd, id) => pd.applyDamage([{ target: { cid: id }, amount: 10, type: 'slashing' }, { target: { row: 'Goblin' }, amount: 4, type: 'fire' }, { target: { row: 'Pit Fiend' }, amount: 3, type: 'fire' }, { target: { row: 'Nobody' }, amount: 3, type: 'fire' }], { label: 'Fireball' }), cid);
+  expect(r.ok).toBe(false); expect(r.results.map(x => x.ok)).toEqual([true, true, false, false]);
+  expect(r.results[0]).toMatchObject({ applied: 5, why: 'resistant', hpAfter: 25, downed: false, dead: false, concentrationCheck: null }); expect(r.results[1]).toMatchObject({ applied: 4, hpAfter: 3 });
+  const hp = () => app.run((pd, id) => [pd.charOps.find(id).hp.cur, pd.bag.init.rows[0].hp.cur], cid); expect(await hp()).toEqual([25, 3]);
+  await page.click('#undotoastbtn'); expect(await hp()).toEqual([30, 7]);   // one Undo restores both
+  const kill = await app.run(pd => pd.applyDamage([{ target: { row: 0 }, amount: 99, type: 'fire' }])); expect(kill.results[0]).toMatchObject({ downed: true, hpAfter: 0 });
+  await app.run((pd, id) => { pd.charOps.edit(id, { items: [{ id: 'i9', name: 'Scroll of Fireball', type: 'generic', equipped: false }], class: 'Wizard', stats: { int: { base: 16 } }, level: 5 }); }, cid);
+  expect(await app.run((pd, id) => pd.spellArea(id, 'Fireball'), cid)).toMatchObject({ shape: 'sphere', size: 20, save: 'dex', damage: { dice: '8d6', type: 'fire' } });
+  expect(await app.run((pd, id) => pd.spellArea(id, 'Cone of Cold'), cid)).toBeNull();   // the sheet does not have it
 });

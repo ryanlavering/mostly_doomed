@@ -630,3 +630,7 @@ body.dense #sheetpane #chsituation .ch-chip{min-height:32px}   /* the switches a
 }
 .ch-form .ch-acts{box-shadow:0 -10px 8px -2px var(--panel,#171a22)}
 .lk-abil{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:4px 0 8px} .lk-ab{display:flex;justify-content:center;gap:6px;align-items:baseline} .lk-ab small{color:var(--dim);font-size:11px}
+/* playtest (5.1 session): the initiative score keeps its width on a phone (the generic row-input flex rule squeezed "12" to "1") and the header links are real touch targets */
+#logpanel .lir input.liscore{flex:none;min-width:46px;width:58px}
+@media (max-width:760px){ #logpanel .lih .lhr{gap:6px} #logpanel .lih .linkbtn{min-height:32px;padding:6px 8px} }
+#undotoast{min-width:min(92vw,300px)}   /* "Bought Rope, hempen (50 feet)" wrapped to four lines in a 190px toast on a phone */
