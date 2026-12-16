@@ -1,5 +1,7 @@
 // In-app help (issue #2): F1 or the ? button opens it, Esc closes. Plain data -> DOM, no innerHTML, so nothing in here can be an injection path. Keep the grammar sections in step with parseNotation (src/main.js) and parseFaceBlock (src/faces.js).
 import { PACK_LIST } from './story.js';
+import { PACK_SRD51 } from './pack-srd51.js';
+import { APP_NAME, APP_VERSION, APP_BLURB, CREDITS } from './credits.js';
 import { PACKS } from './story-packs.js';
 
 const ex=(code,says)=>({code,says});
@@ -63,6 +65,15 @@ function debugSection(dbg){
     el('p',{className:'hlp-hint'},'This includes secret rolls and notes. Names are replaced when Anonymize is on; other text you typed is not reworded.')];
 }
 
+function aboutSection(){
+  const lic=PACK_SRD51.license||{}, groups=[...new Set(CREDITS.map(c=>c.group))];
+  const line=c=>el('li',null,el('b',null,c.name),` by ${c.by}. ${c.license}.`,...(c.url?[' ',el('a',{href:c.url,target:'_blank',rel:'noopener',textContent:'Source'})]:[]));
+  return [el('h3',null,`${APP_NAME} ${APP_VERSION}`),el('p',null,APP_BLURB),
+    el('h3',null,'Rules text'),el('p',null,lic.attribution||''),...(lic.url?[el('p',null,el('a',{href:lic.url,target:'_blank',rel:'noopener',textContent:`${lic.name} licence`}))]:[]),
+    ...groups.flatMap(g=>[el('h3',null,g),el('ul',{className:'hlp-credits'},...CREDITS.filter(c=>c.group===g).map(line))]),
+    el('h3',null,'Glyph packs'),el('ul',{className:'hlp-credits'},...PACK_LIST.map(p=>el('li',null,el('b',null,p.name),`: ${p.credit}`)))];
+}
+
 function sections(dbg){
   return [
     ['roll','Rolling dice',[el('p',null,'Type a roll in the dock box and press Roll (or press R), or tap a preset chip. The Table tab sets up the dice; the Log tab keeps the history.'),
@@ -73,6 +84,7 @@ function sections(dbg){
       el('p',null,'Natural 20 / natural 1 effects are off for a glyph d20: its faces are not numbers.')]],
     ['keys','Keys and gestures',[el('h3',null,'Keyboard'),dl(KEYS),el('h3',null,'Mouse and touch'),dl(MOUSE)]],
     ['table','Table settings',[dl(TABLE),el('p',null,'More dice (under the shape buttons) opens a two-column picker: sides on the left, variants on the right. Tap selects; double-click or long press adds one to the formula.')]],
+    ['about','About and credits',aboutSection()],
     ['debug','Debug',debugSection(dbg)],
   ];
 }

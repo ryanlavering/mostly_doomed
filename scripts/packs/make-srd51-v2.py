@@ -2,7 +2,7 @@
 """SRD 5.1 pack v2 extraction (slice 6): classes, subclasses, species, backgrounds, feats, feature text.
    Usage: python3 scripts/packs/make-srd51-v2.py srd51.txt OUT.json
    srd51.txt comes from `node scripts/packs/pdf-to-text.mjs SRD_CC_v5.1.pdf srd51.txt` (see make-srd51-pack.py).
-   The owner keeps the generated pack outside the repo (~/code/local/srd-5.1-v2.pack.json); this script is the only thing committed.
+   Output goes to ~/code/local/srd-5.1-v2.pack.json; scripts/packs/merge-v2.mjs folds it into the bundled packs/srd-5.1.pack.json.
    Source: SRD 5.1, CC-BY-4.0 (attribution travels with the pack). Prints diagnostics for everything it could not parse; exit 1 on errors."""
 import re, json, sys, os
 SRC, OUT = sys.argv[1], sys.argv[2]

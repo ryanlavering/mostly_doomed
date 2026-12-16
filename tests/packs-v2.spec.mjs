@@ -1,6 +1,7 @@
 // v5.0 slice 6: pack format version 2 (rules sections) and the SRD extraction check.
 import { test, expect } from '@playwright/test';
-import fs from 'node:fs'; import os from 'node:os';
+import fs from 'node:fs';
+import { PACK_SRD51 } from '../src/pack-srd51.js';
 import { normalizePack } from '../src/packs.js';
 import { CLASS_RULES, slotMax, profOf } from '../src/characters.js';
 
@@ -15,10 +16,9 @@ test('@quick a version 2 pack keeps its rules sections, bounded and cloned; vers
   expect(normalizePack(mini({ classes: undefined, features: undefined })).error).toMatch(/no monsters/);
 });
 
-const FILE = os.homedir() + '/code/local/srd-5.1-v2.pack.json';
-test('the extracted SRD 5.1 v2 pack agrees with the hand-typed class tables (skipped when the pack is not on this machine)', () => {
-  test.skip(!fs.existsSync(FILE), 'pack lives in ~/code/local and is not in the repo');
-  const pack = JSON.parse(fs.readFileSync(FILE, 'utf8')); expect(normalizePack(pack).error).toBeUndefined();
+test('@quick the bundled SRD 5.1 pack carries the v2 rules sections and agrees with the hand-typed class tables', () => {
+  const pack = JSON.parse(fs.readFileSync(new URL('../packs/srd-5.1.pack.json', import.meta.url), 'utf8'));
+  expect(PACK_SRD51.version).toBe(2); expect(PACK_SRD51.classes.length).toBe(12); expect(PACK_SRD51.monsters.length).toBeGreaterThan(300); expect(normalizePack(pack).error).toBeUndefined();
   expect(pack.classes.length).toBe(12); expect(pack.species.length).toBe(9);
   const have = new Set(pack.features.map(f => f.id));
   for (const c of pack.classes) {
