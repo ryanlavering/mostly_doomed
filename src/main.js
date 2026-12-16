@@ -2761,7 +2761,7 @@ function dockSheet(on){ const sp=$('sheetpane'), cl=$('charlist'), none=$('sheet
   if(!on){ if(sp.contains(cl)){ $('bagsheet').append(cl); cl.hidden=sheetTab!=='characters'; } return; }
   if(!$('bagsheet').hidden) return;   /* the bag is open: the node stays there until it closes */
   const id=bag&&bag.active&&bag.active.character, c=id&&chars.ops.find(id); none.hidden=!!c; cl.hidden=!c; if(!c) return;
-  if(!sp.contains(cl)) sp.insertBefore(cl,$('densebtn')); if(chars.view.id!==c.id||chars.view.mode!=='sheet'||!['sheet','items','log'].includes(chars.view.sub||'sheet')) chars.go('sheet',c.id); else chars.render(); }
+  if(!sp.contains(cl)) sp.insertBefore(cl,$('densebtn')); if(chars.view.id!==c.id||chars.view.mode!=='sheet'||!['sheet','spells','items','log'].includes(chars.view.sub||'sheet')) chars.go('sheet',c.id); else chars.render(); }
 /* sheet-pane stage 4: DM look-ups in the Sheet tab (src/lookup.js). A look-up never changes who the dock rolls for. */
 let lookup=null, lookHist=[];
 function openLookup(spec){ if(roomNow()!=='play') $('roll').click(); if(!$('bagsheet').hidden) closeSheet(); lookup=spec; if(spec.name!=null) lookHist=[spec.name,...lookHist.filter(n=>n!==spec.name)].slice(0,6); sheetH='panel'; syncStrip(); if(roomTab.play==='sheet') dockSheet(true); else setPane('sheet'); }
