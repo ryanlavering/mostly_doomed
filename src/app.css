@@ -312,6 +312,7 @@ body #qbar.storyq .dact button.rbtn{flex:1 1 44px;max-width:72px;min-width:44px;
 #help .hlp-main{display:flex;min-height:0;flex:1} #help .hlp-nav{display:flex;flex-direction:column;gap:2px;padding:10px;border-right:1px solid var(--line);flex:none;min-width:150px}
 #help .hlp-nav button{text-align:left;background:none;border:0;color:var(--dim);padding:8px 10px;border-radius:8px;cursor:pointer;font:inherit} #help .hlp-nav button.on{background:rgba(255,255,255,.08);color:inherit}
 #help .hlp-body{overflow:auto;padding:14px 18px;flex:1;line-height:1.5;font-size:14px} #help h3{margin:16px 0 6px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim)} #help p{margin:0 0 10px}
+#help .hlp-credits{margin:4px 0 0;padding-left:18px} #help .hlp-credits li{margin:3px 0} #help .hlp-body a{color:inherit;text-decoration:underline}
 #help .hlp-dl{display:grid;grid-template-columns:max-content 1fr;gap:6px 14px;margin:0} #help .hlp-dl dt{font-weight:600} #help .hlp-dl dd{margin:0;color:#c9ccd3}
 #help .hlp-ex td{padding:3px 12px 3px 0;vertical-align:top} #help code{background:rgba(255,255,255,.08);padding:1px 6px;border-radius:5px;font-family:ui-monospace,monospace}
 @media (min-width:641px){ #help .hlp-box{height:min(640px,100%)} }   /* desktop: the box keeps one size whichever topic is selected on the left */
