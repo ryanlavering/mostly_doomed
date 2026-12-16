@@ -139,6 +139,7 @@ import { STAT_NAMES, sheetRolls, enableDebugSystems } from './characters.js';
 import { acOf } from './armor.js';
 import { levelOf } from './sheetmath.js';
 import { effectsOf } from './effects.js';
+import { attacksOf as hookAttacksOf, monsterInfo, saveModOf } from './hooks.js';
 import { PACK_SRD51 } from './pack-srd51.js';
 import { renderLookup, chooserSelect } from './lookup.js';
 import { normalizePack, searchRef, REF_SECTIONS, searchMonsters, findMonster, monsterForm, attackRolls, conditionRules, loadUserPacks, saveUserPack, removeUserPack } from './packs.js';
@@ -1539,7 +1540,7 @@ const initOps={
   fromEntry(e){ const parts=String(e.total).split(' · ').map(Number), base=e.label||e.roller||e.set||'Roll';
     return parts.map((t,i)=>({name:parts.length>1?`${e.label||e.set||'Roll'} ${i+1}`:base,total:t,...(parts.length===1?{ts:e.ts}:{})})); },   // a single-roll row remembers its log entry (PD-142.14.1.8.1)
   next(){ const I=this.get(); if(!I.rows.length) return; { const cur=I.rows[I.turn], c=cur&&cur.cid?chars.ops.find(cur.cid):null; if(c&&c.active&&c.active['reckless-attack']){ const n={...c.active}; delete n['reckless-attack']; chars.ops.edit(c.id,{active:n}); } }   /* slice 3: turn-scoped switches (Reckless Attack) end when the tracker moves past that character */
-  const t=nextTurn(I.rows,I.turn,I.round); I.turn=t.turn; I.round=t.round; save(); },   // skips the defeated
+  const t=nextTurn(I.rows,I.turn,I.round); I.turn=t.turn; I.round=t.round; save(); try{ window.dispatchEvent(new CustomEvent('pd:turn',{detail:{round:I.round,turn:I.turn,name:(I.rows[I.turn]||{}).name,cid:(I.rows[I.turn]||{}).cid||null}})); }catch(e){} },   /* PD-307 H4: the table and map hear the turn change */   // skips the defeated
   move(row,dir){ const I=this.get(), i=I.rows.indexOf(row), cur=I.rows[I.turn], j=moveTie(I.rows,i,dir); if(j<0) return false; I.turn=Math.max(0,I.rows.indexOf(cur)); save(); return true; },   // ties only: the order within a tie is the DM's call
   patch(row,p){ Object.assign(row,p); for(const k of Object.keys(row)) if(row[k]===undefined) delete row[k]; save(); },
   remove(i){ const I=this.get(); I.rows.splice(i,1); if(I.turn>i||I.turn>=I.rows.length) I.turn=Math.max(0,Math.min(I.turn-(I.turn>i?1:0),I.rows.length-1)); save(); },
@@ -3332,4 +3333,21 @@ function applyUi(spec,done){ spec=spec||{}; const o=chars.ops;
     applyUi({ room: room==='design'||(room==null&&ch==null&&!pane&&!demo)?'design':(room==='play'||pane||demo==='dm'?'play':null), pane: pane||(demo==='dm'?'log':null),
       sheet: want?{ open:true, tab:'characters', char:want, view:vw==='edit'?'edit':'sheet', sub, height:'panel' }:null, open: vw==='rest'?['restbox']:[] });
   }catch(e){ console.warn('deep link',e); } },500); }
+
+/* PD-307 hooks for the 5.1 table and map (docs in src/hooks.js). All plain data in, plain data out. */
+const monsterByName=n=>{ const t=String(n||'').trim().toLowerCase(); for(const p of allPacks()) for(const m of p.monsters||[]) if(String(m.name).toLowerCase()===t) return m; return null; };
+const lastRoll=before=>{ const e=bag.log.length>before?bag.log[bag.log.length-1]:null; return e?{ok:true,total:+e.total,detail:e.detail,label:e.label||e.set||'',nat20:nat20(e.detail),nat1:/^\d*d20[^:]*: 1\b/.test(String(e.detail))}:{ok:false}; };
+window.__pd.nextTurn=()=>{ initOps.next(); return window.__pd.trackerRows(); };   // H4: step the tracker (also fires the pd:turn event)
+window.__pd.attacksOf=cid=>hookAttacksOf(chars.ops.find(cid),packRef());   // H2: [{key,label,bonus,ranged,reach,damageKey}]
+window.__pd.rollAttack=(cid,key)=>{ const b=bag.log.length; if(!sheetRoll(cid,key,'quick')) return {ok:false,error:'no such attack or no character'}; return {key,...lastRoll(b)}; };   // H1: the normal roll pipeline (switches, crit arming, log)
+window.__pd.monsterInfo=name=>monsterInfo(monsterByName(name));   // H3: size, speed in feet, ability mods, attacks with reach
+window.__pd.trackerRows=()=>{ const I=bag.init||{rows:[],turn:0,round:1}; return {round:I.round,turn:I.turn,rows:I.rows.map(r=>{ const m=r.kind!=='pc'&&!r.cid?monsterInfo(monsterByName(r.name)):null; return {name:r.name,total:r.total,kind:r.kind||null,cid:r.cid||null,hp:r.hp||null,ac:r.ac??(m?m.ac:null),dead:!!r.dead,size:m?m.size:null,speed:m?m.speed:null}; })}; };
+/* H5: a saving throw for a character (by id: through the sheet, with every switch and feature) or a monster (by pack name: d20 + its ability modifier; the pack has no save proficiencies yet). opts: {dc, adv, dis} */
+window.__pd.rollSave=(target,ability,opts={})=>{ const ab=String(ability||'').toLowerCase(), dc=Number.isFinite(+opts.dc)?+opts.dc:null;
+  const c=chars.ops.find(target); if(c){ const b=bag.log.length; if(!sheetRoll(c.id,'save:'+ab,'quick')) return {ok:false,error:'no such save'}; const r=lastRoll(b); return {...r,name:c.name,ability:ab,dc,pass:dc===null||!r.ok?null:r.total>=dc}; }
+  const m=monsterByName(target); if(!m) return {ok:false,error:'no such character or monster'}; const mod=saveModOf(m,ab); let a=rng()*20|0, b2=rng()*20|0; a+=1; b2+=1;
+  const adv=!!opts.adv&&!opts.dis, dis=!!opts.dis&&!opts.adv, die=adv?Math.max(a,b2):dis?Math.min(a,b2):a, total=die+mod;
+  const detail=`d20${adv?' adv':dis?' dis':''}: ${adv||dis?`${a}, ${b2} → ${die}`:die}${mod?` ${mod<0?'-':'+'} ${Math.abs(mod)}`:''} = ${total}`;
+  addLog({set:`${m.name} ${ab.toUpperCase()} save`,notation:'d20',total,items:[{text:detail}],modText:'',quick:true}); try{ save(); renderLog(); }catch(e){}
+  return {ok:true,name:m.name,ability:ab,total,die,mod,nat20:die===20,nat1:die===1,dc,pass:dc===null?null:total>=dc,detail}; };
 window.__dice=window.__pd;   // old name

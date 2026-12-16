@@ -1,10 +1,10 @@
 ---
 id: PD-307
 title: Hooks for the 5.2 map's opportunity attacks (board JC-134)
-status: To Do
+status: Needs Review
 assignee: []
 created_date: '2026-12-15T19:21:00Z'
-updated_date: '2026-12-15T21:40:00Z'
+updated_date: '2026-12-16T06:15:00Z'
 labels:
   - v5.0
   - hooks
@@ -22,4 +22,6 @@ Requested by the 5.1 session, not urgent until 5.2d: H1 __pd.rollAttack(cid, att
 
 <!-- SECTION:NOTES:BEGIN -->
 5.1 board JC-139 (2026-12-15) adds hook H5: __pd.rollSave(...) so the DM can roll every monster's save against a template through the 5.0 roll code (monster saves from the pack, results pass/fail to players).
+
+2026-12-16: H1-H5 built (src/hooks.js, window.__pd, docs/design/table-hooks.md), tests/hooks.spec.mjs
 <!-- SECTION:NOTES:END -->
