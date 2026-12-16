@@ -59,3 +59,11 @@ utest('the sheet lists the features class, subclass and species give, switches R
   await page.locator('button:has-text("Edit")').first().click();
   await uexpect(page.locator('#chsubclass')).toHaveValue('Berserker');
 });
+
+test('@quick feature text is the feature, not a class table cell or the next feature (playtest 2026-12-16: Rage, Danger Sense, Sneak Attack, Thieves\' Cant)', () => {
+  const t = id => RULES.features[id].text;
+  expect(t('rage')).toMatch(/^In battle, you fight with primal ferocity/); expect(t('danger-sense')).toMatch(/^At 2nd level, you gain an uncanny sense/); expect(t('danger-sense')).not.toMatch(/\bRage\b.*\bRage\b/s);
+  expect(featureIdsOf(mk({ class: 'Rogue', level: 1 }))).toContain('thieves-cant'); expect(t('thieves-cant')).toMatch(/^During your rogue training/); expect(t('sneak-attack')).not.toMatch(/thieves' cant/i);
+  expect(featureIdsOf(mk({ class: 'Fighter', level: 17 }))).toContain('indomitable');
+  for (const f of PACK_SRD51.features) { expect(f.text, f.id).not.toMatch(/\b\d+(st|nd|rd|th) \+\d+ /); }
+});

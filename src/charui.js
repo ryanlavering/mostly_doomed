@@ -383,6 +383,10 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
         b.title = 'A bard gave you Bardic Inspiration: tap to set the die (d6 to d12). Your next attack, check or save adds it, then this switches off. Tap past d12 to clear it.';
         b.onclick = () => { const n = { ...(c.active || {}) }; if (cur) delete n[cur]; const nx = cur ? dice[dice.indexOf(cur.slice(9)) + 1] : 'd6'; if (nx) n['inspired:' + nx] = true; if (ops.edit(c.id, { active: n }).ok) go('sheet', c.id); }; strip.append(b); }
       for (const [id, sw] of Object.entries(SWITCHES)) tog(id, sw.name, sw.summary + (id === 'guidance' ? ' Switches off after one check.' : ' Stays on until you switch it off.'));   // received from someone else's spell: every sheet has them
+      {   // playtest 2026-12-16: Bless, Bane, Guidance, Mage Armor and Inspired are things other people cast on you; they filled three rows of a phone. They hide behind one chip until one is switched on.
+        const uni = [...strip.querySelectorAll('button[data-sit]')].filter(b => b.dataset.sit === 'inspired' || SWITCHES[b.dataset.sit]), idle = uni.filter(b => b.getAttribute('aria-pressed') !== 'true');
+        if (idle.length) { for (const b of idle) b.classList.add('ch-sit-more'); const open = !!view.sitMore, mb = el('button', 'ch-chip ch-sitmore', open ? 'Fewer ▴' : `+ ${idle.length} from spells`); mb.type = 'button'; mb.id = 'chsitmore'; mb.setAttribute('aria-expanded', open);
+          mb.title = 'Bless, Bane, Guidance, Mage Armor and Bardic Inspiration: tap when someone casts one on you'; mb.onclick = () => { view.sitMore = !view.sitMore; go('sheet', c.id); }; strip.append(mb); if (open) strip.classList.add('more-open'); } }
       wrap.append(strip);
     }
     {   // slice 7: what the class, subclass, species and background give, with the SRD text; the ones the app applies to your rolls say so
@@ -558,7 +562,6 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     const note = el('div', 'ch-hint'); note.id = 'chitemnote';
     const lastUse = [...(c.log || [])].reverse().find(e => e.type === 'item' && e.data && e.data.kind === 'use');
     const undoRow = () => { if (lastUse && !lastUse.undone) { const u = el('div', 'ch-undo'); u.id = 'chundo'; u.append(el('span', '', lastUse.text), btn('Undo', '', () => { ops.undoUse(c.id, lastUse.id); render(); })); wrap.append(u); } };
-    wrap.append(pursePanel(c));
     {   // slice 9: how many spells the class allows: a count and a warning, never a block (the spells are items the pack knows)
       const lim = spellLimits(c), sr = packRef && packRef.spell ? packRef.spell : null;
       if (lim && sr) { let cant = 0, lev = 0; for (const it of items) { const sp = sr(String(it.name || '').replace(/^\s*(scroll|wand|staff) of\s+/i, '').trim()); if (sp) { if (sp.level === 0) cant++; else lev++; } }
@@ -592,6 +595,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
       if (it.cost) { const sl = btn(`Sell ${formatCopper(sellPrice(it.cost))}`, '', () => { const snap = ops.snapshot(c.id), r = ops.sell(c.id, it.id); if (r.ok) { render(); offerUndo(`Sold ${it.name} for ${formatCopper(r.price)}.`, () => { ops.restore(snap); render(); }); } }); sl.className = 'btn isell'; sl.title = 'Sell at half the list price'; row.append(mv, ed, sl); wrap.append(row); return; }
       row.append(mv, ed); wrap.append(row);
     });
+    wrap.append(pursePanel(c));   /* playtest 2026-12-16: the items are what the tab is for; coins and the store come after them (the five coin boxes used to push the list off a phone) */
     wrap.append(note);
   }
   function itemForm(c, it) {

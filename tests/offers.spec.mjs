@@ -158,6 +158,7 @@ apptest('the Inspired chip cycles the die on a phone: off, d6, d8, d10, d12, off
   await page.setViewportSize({ width: 390, height: 844 }); await app.open({ seed: 5 });
   await app.run(pd => { const o = pd.charOps; o.list().slice().forEach(c => o.remove(c.id)); const id = o.create('Pip'); o.edit(id, { class: 'Fighter', level: 2 }); });
   await app.nav.openSheet();
+  await page.locator('#chsitmore').click();
   const chip = () => page.locator('#chsituation [data-sit="inspired"]');
   expect((await chip().boundingBox()).height).toBeGreaterThanOrEqual(32);
   for (const t of ['Inspired d6', 'Inspired d8', 'Inspired d10', 'Inspired d12', 'Inspired']) { await chip().click(); await appexpect(chip()).toHaveText(t); }

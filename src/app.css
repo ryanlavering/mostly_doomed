@@ -117,7 +117,7 @@
   .nfbox{position:fixed;z-index:41;width:min(300px,calc(100vw - 24px));box-sizing:border-box;background:#1d212c;border:1px solid var(--accent);border-radius:12px;padding:10px 12px;color:var(--ink);font-size:13px;line-height:1.4;box-shadow:0 8px 30px #000b} .nfbox[hidden]{display:none} .nfbox .nfh{display:flex;justify-content:space-between;gap:8px;cursor:pointer;font-weight:700;color:var(--accent);margin-bottom:4px} .nfbox .nfh small{font-weight:400;color:var(--dim)} .nfbox .nfgot{margin-top:8px;width:100%} .nfbox .nfclr{margin-top:6px;display:flex;align-items:center;gap:8px;font-size:11px;color:var(--dim)} .nfbox .nfclear{background:none;border:0;padding:4px 2px;color:var(--dim);font:inherit;text-decoration:underline;cursor:pointer;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none} .nfbox .nfnav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px} .nfbox .nfnav button{flex:0 0 auto;padding:4px 12px} .nfbox .nfcount{color:var(--dim);font-size:12px}
   #hint{white-space:pre-line;display:none} #hint.show{display:block}
   #hint{position:absolute;left:50%;transform:translateX(-50%);bottom:108px;width:min(360px,calc(100% - 140px));background:rgba(20,23,31,.94);border:1px solid var(--line);border-radius:12px;padding:12px 14px;color:var(--ink);font-size:13px;line-height:1.45;text-align:left;pointer-events:auto;cursor:pointer;z-index:6;box-shadow:0 8px 30px #000a;backdrop-filter:blur(8px)}   /* floating info panel: click it, or the i button, to dismiss */
-  #name{position:absolute;top:16px;left:0;right:0;text-align:center;font:600 13px Cinzel,serif;letter-spacing:.18em;color:var(--dim);pointer-events:none}
+  #name{position:absolute;top:16px;left:0;right:0;padding:0 46px;box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;font:600 13px Cinzel,serif;letter-spacing:.18em;color:var(--dim);pointer-events:none}
   /* dice bag: settings-pane row, shelf (carousel) and All-designs sheet */
   #bagbox #bagopen{border-color:transparent;background:transparent;padding:4px 6px} #bagbox #bagopen:hover{background:#1d212c}
   #bagbox{margin:12px 0 4px;padding:6px;display:flex;flex-direction:column;gap:6px;background:#12151c;border:1px solid var(--line);border-radius:12px} #bagrow{display:flex;align-items:center;gap:8px;margin:0} #bagopen{flex:1;min-width:0;text-align:left;padding:8px 10px;display:flex;align-items:center;gap:10px} #bagopen .bt{min-width:0;display:flex;flex-direction:column;gap:1px} #bagth{flex:none;width:44px;height:44px;border-radius:9px;border:2px solid var(--line);background:#1d212c center/cover no-repeat}
@@ -618,3 +618,7 @@ body.dense #sheetpane #chsituation .ch-chip{min-height:32px}   /* the switches a
 .ch-shop summary{cursor:pointer;font-size:13px;padding:4px 0}
 .ch-shop input[type=search]{width:100%;box-sizing:border-box;margin:4px 0}
 .ch-shopitem{display:flex;gap:6px;align-items:center;padding:4px 0;border-top:1px solid #ffffff14;font-size:13px}
+
+/* playtest 2026-12-16 */
+.ch-sit:not(.more-open) .ch-sit-more{display:none} .ch-sitmore{opacity:.85}
+.ch-fold .ch-feat p,#chfeatures .ch-feat{text-transform:none;letter-spacing:normal} #chfeatures .ch-feat b{color:var(--ink)} #chfeatures .ch-feat{margin:0 0 8px}
