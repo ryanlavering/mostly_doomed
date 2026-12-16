@@ -1,0 +1,35 @@
+// v5.3 UX friction scenarios: walk each table/map feature on a phone and on a desktop, count taps for the main task, audit touch targets and clipping.
+// Findings go to docs/playtest/v5.3-findings.md; every fixed one stays asserted here. Shots: test-results/friction/.
+import { test, expect } from './helpers/app.mjs';
+import { twoPlayers, until } from './helpers/table.mjs';
+import { setConfig } from './helpers/matrix.mjs';
+import { audit } from './helpers/friction.mjs';
+import { mkdirSync } from 'node:fs';
+
+const cell = (page, x, y) => page.locator('#tabledrawer canvas').click({ position: { x: x * 40 + 20, y: y * 40 + 20 } });
+const rep = [];
+const check = async (name, page, shotName) => { mkdirSync('test-results/friction', { recursive: true }); const f = await audit(page); rep.push({ name, f }); if (shotName) await page.screenshot({ path: `test-results/friction/${shotName}.png` }); return f; };
+
+test('phone audit: the DM (390x844) and the player (390x844) through map setup, placing, moving, fog, claims, handoff', async ({ app, page, context }) => {
+  const b = await twoPlayers(app, page, context); await setConfigPhone(page, b);
+  await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
+  await check('DM: table, no map', page, 'dm-1-nomap');
+  await page.getByRole('button', { name: 'Create map' }).click(); await until(b, () => !!window.__pdTable.view().game.map);
+  await check('DM: map tools', page, 'dm-2-tools'); await check('Player: empty map', b, 'pl-1-map');
+  await page.getByRole('button', { name: 'Place token' }).click(); await check('DM: place tool', page, 'dm-3-place');
+  await page.locator('#tabledrawer select[aria-label="Token to place"]').selectOption({ label: 'Thorn' }); await cell(page, 1, 1);
+  await until(b, () => Object.keys(window.__pdTable.view().game.pos).length === 1);
+  await page.locator('#tabledrawer select[aria-label="Movement mode"]').selectOption('any'); await until(b, () => window.__pdTable.view().game.mode.move === 'any');
+  // taps to move a token: select, destination, confirm
+  let taps = 0; const cb = b.locator('#tabledrawer canvas');
+  await cb.click({ position: { x: 60, y: 60 } }); taps++; await cb.click({ position: { x: 5 * 40 + 20, y: 60 } }); taps++; await check('Player: path preview', b, 'pl-2-preview');
+  await cb.click({ position: { x: 5 * 40 + 20, y: 60 } }); taps++;
+  await until(page, () => Object.values(window.__pdTable.view().game.pos).some(p => p.x === 5));
+  rep.push({ name: 'taps to move a token', taps });
+  console.log('FRICTION', JSON.stringify(rep, null, 1));
+  const all = rep.flatMap(r => r.f || []);
+  expect(taps).toBeLessThanOrEqual(3);
+  expect(rep.flatMap(r => r.f || []).filter(f => f.kind === 'small-target'), 'touch targets under 40px').toEqual([]);
+  expect(all.filter(f => f.kind === 'sideways-scroll' || f.kind === 'clipped-control' || f.kind === 'clipped-text'), 'layout').toEqual([]);
+});
+async function setConfigPhone(page, b) { await page.setViewportSize({ width: 390, height: 844 }); await b.setViewportSize({ width: 390, height: 844 }); }

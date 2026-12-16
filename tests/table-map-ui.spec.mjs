@@ -10,7 +10,7 @@ test('DM builds a room, places a token; the player previews and commits a move; 
   await page.getByRole('button', { name: 'Create map' }).click();
   await until(b, () => !!window.__pdTable.view().game.map);
   // paint a wall at (3,1) by the Wall tool
-  await page.getByRole('button', { name: 'Wall', exact: true }).click(); await cell(page, 3, 1);
+  await page.locator('#tabledrawer select[aria-label="Paint tool"]').selectOption({ label: 'Wall' }); await cell(page, 3, 1);
   await page.getByRole('button', { name: 'Move', exact: true }).click();
   await until(b, () => window.__pdTable.view().game.map.cells[1 * 10 + 3] === 's');
   // place Thorn at (1,1)

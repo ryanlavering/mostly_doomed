@@ -55,7 +55,7 @@ test('replay: a map tap is recorded as a cell step (not a pixel tap) and the run
   const b = await twoPlayers(app, page, context);
   await page.getByRole('button', { name: 'Create map' }).click();
   await page.evaluate(() => window.__pd.rec.start());
-  await page.getByRole('button', { name: 'Wall', exact: true }).click();
+  await page.locator('#tabledrawer select[aria-label="Paint tool"]').selectOption({ label: 'Wall' });
   await page.locator('#tabledrawer canvas').click({ position: { x: 3 * 40 + 20, y: 1 * 40 + 20 } });
   const steps = await page.evaluate(() => window.__pd.rec.steps());
   const cells = steps.filter(s => s.k === 'cell');

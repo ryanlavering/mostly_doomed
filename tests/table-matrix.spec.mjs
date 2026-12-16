@@ -29,7 +29,7 @@ for (const cfg of Object.keys(CONFIGS)) {
       await page.getByRole('button', { name: 'Hide all' }).click();
       await until(b, () => window.__pdTable.view().game.map.cells.every(c => c === 'u'));
       await shot('M6-fog', cfg, '01-hidden', page, b);
-      await page.getByRole('button', { name: 'Reveal', exact: true }).click(); await cellAt(page, 4, 4); await page.getByRole('button', { name: 'Move', exact: true }).click();
+      await page.locator('#tabledrawer select[aria-label="Paint tool"]').selectOption({ label: 'Reveal' }); await cellAt(page, 4, 4); await page.getByRole('button', { name: 'Move', exact: true }).click();
       await until(b, () => window.__pdTable.view().game.map.cells[4 * 10 + 4] === 'o');
       expect(await b.evaluate(() => window.__pdTable.view().game.map.cells.filter(c => c === 'o').length)).toBe(1);
       await shot('M6-fog', cfg, '02-revealed', page, b);

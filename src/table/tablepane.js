@@ -13,6 +13,7 @@ const POLL_MS = 500;
 const CSS = `
 #tabledrawer{position:fixed;top:0;right:0;bottom:0;width:min(420px,100vw);z-index:60;background:var(--gt-bg);color:var(--gt-fg);overflow:auto;padding:max(10px,env(safe-area-inset-top)) 10px 16px;border-left:1px solid var(--gt-line);box-shadow:-8px 0 24px #0008}
 #tabledrawer[hidden]{display:none}
+@media (max-width:600px),(pointer:coarse){#tabledrawer button,#tabledrawer select{min-height:44px}#tabledrawer button.small{padding:0 12px}#tabledrawer .row{gap:8px}}   /* phone touch targets (v5.3 friction F-7) */
 #tabledrawer .tdhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
 #tabledrawer .tdhead b{font-size:14px;letter-spacing:.05em;text-transform:uppercase;color:var(--gt-mut)}
 #tabledrawer .gt{display:grid;gap:10px}
@@ -66,7 +67,7 @@ function renderGame({ table: t, view, $ }) {
         $('div', { class: 'nm' }, $('div', {}, r.name), r.conds && r.conds.length ? $('div', { class: 'st' }, r.conds.join(', ')) : null),
         r.hp ? $('span', { class: 'st' }, `${r.hp.cur}/${r.hp.max}`) : null, $('span', { class: 'band ' + r.band }, r.band)))));
   } else kids.push($('div', { class: 'card' }, $('p', { class: 'muted' }, isDM ? 'Add rows in the Log tab tracker; they appear here for players (hidden rows stay hidden).' : 'Waiting for the DM to start an encounter.')));
-  kids.push(renderMap({ table: t, view, $, isDM, onChange: () => t.emit('state') }));
+  kids.unshift(renderMap({ table: t, view, $, isDM, onChange: () => t.emit('state') }));   // the board comes first: it is what a table looks at (F-8)
   /* opportunity-attack prompts: the reactor's player and the DM; the game offers, never rolls (JC-131) */
   { const tidNow = g.proj ? g.proj.round * 100 + Math.max(0, g.proj.rows.findIndex(r => r.active)) : 0;
     const mineKey = k => k[0] === 'c' && g.cards[me] && g.cards[me].card.cid === k.slice(2);
