@@ -25,7 +25,7 @@
 .gt .die .face{font-size:44px;line-height:1.1}.die .dn{font-size:12px;color:var(--gt-mut)}
 .gt .die.win{border-color:var(--gt-ok);background:#1b2e24}
 .gt .winner{font-size:20px;font-weight:700;color:var(--gt-ok);margin:4px 0}
-.gt.modal-back{position:fixed;inset:0;background:#000a;display:grid;place-items:center;padding:12px;z-index:10;overflow:auto}
+.gt.modal-back{position:fixed;inset:0;background:#000a;display:grid;place-items:center;padding:12px;z-index:80;overflow:auto}
 .gt .modal{background:var(--gt-card);border:1px solid var(--gt-line);border-radius:14px;padding:16px;width:min(460px,100%);max-height:100%;overflow:auto}
 .gt .qr{display:block;width:min(100%,300px);height:auto;margin:8px auto;background:#fff;border-radius:8px;image-rendering:pixelated}
 .gt video.scan{width:100%;border-radius:10px;margin-top:8px;background:#000}

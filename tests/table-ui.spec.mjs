@@ -65,3 +65,14 @@ test('a player who joins mid-encounter sees the current tracker and party; phone
   await expect(c.locator('#tabledrawer')).toContainText('Round 4'); await expect(c.locator('#tabledrawer')).toContainText('critical');
   await c.screenshot({ path: 'test-results/shots/table-phone-latejoin.png' });
 });
+
+test('Make host confirm opens above the full-screen drawer on a phone (run 9 P2)', async ({ app, page, context }) => {
+  await twoPlayers(app, page, context);
+  await page.setViewportSize({ width: 390, height: 780 });
+  await page.evaluate(() => { document.querySelectorAll('details.roster').forEach(d => { d.open = true; }); });
+  await page.getByRole('button', { name: 'Make host' }).first().click();
+  const yes = page.locator('.gt.modal-back button.primary');
+  await expect(yes).toBeVisible();
+  const top = await yes.evaluate(el => { const r = el.getBoundingClientRect(); const t = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return el === t || el.contains(t); });
+  expect(top).toBe(true);
+});
