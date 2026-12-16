@@ -116,7 +116,7 @@ function renderGame({ table: t, view, $ }) {
     $('div', { class: 'row' }, $('button', { onclick: () => { const o = inbox.offer; inbox.offer = null; applyInit(o.init); importLocal(t, o.map); t.whisper(o.from, { t: 'ack' }); t.emit('state'); } }, 'Accept'), $('button', { class: 'small', onclick: () => { inbox.offer = null; t.emit('state'); } }, 'Decline'))));
   /* requests */
   if (isDM) {
-    if (g.claims.length) kids.push($('div', { class: 'card' }, $('h2', {}, 'Character claims'), ...g.claims.map(c => $('div', { class: 'prow' }, $('div', { class: 'nm' }, $('div', {}, `${nameOf(c.a)} asks to play ${(g.cards[c.holder] && g.cards[c.holder].card.name) || 'a character'}`), $('div', { class: 'st' }, `now on ${nameOf(c.holder)}'s device`)),
+    if (g.claims.length) kids.push($('div', { class: 'card', 'data-pending': '' }, $('h2', {}, 'Character claims'), ...g.claims.map(c => $('div', { class: 'prow' }, $('div', { class: 'nm' }, $('div', {}, `${nameOf(c.a)} asks to play ${(g.cards[c.holder] && g.cards[c.holder].card.name) || 'a character'}`), $('div', { class: 'st' }, `now on ${nameOf(c.holder)}'s device`)),
       $('button', { class: 'small', onclick: () => t.submit('g/claimdone', { id: c.id, ok: true }) }, 'Move'), $('button', { class: 'small', onclick: () => t.submit('g/claimdone', { id: c.id, ok: false }) }, 'No')))));
     if (inbox.secrets.length) kids.push($('div', { class: 'card' }, $('h2', {}, 'Secret rolls'), ...inbox.secrets.slice(-10).reverse().map(r => $('div', { class: 'prow' }, $('div', { class: 'nm' }, `${r.who} · ${r.roll.label || r.roll.notation}: `, $('b', {}, String(r.roll.total)), r.roll.detail ? ` (${r.roll.detail})` : '')))));
     const others = view.members.filter(m => !m.me && m.online);
@@ -127,7 +127,7 @@ function renderGame({ table: t, view, $ }) {
       kids.push($('div', { class: 'card' }, sel, $('div', { class: 'row' }, $('button', { class: 'small', onclick: () => { if (!sel.value) return; const to = sel.value; if (t.whisper(to, { t: 'offer', map: exportLocal(t), init: (pd().bag.init) || { rows: [], turn: 0, round: 1 } })) { inbox.pendingTo = to; t.emit('state'); } } }, 'Hand over')), inbox.pendingTo ? $('p', { class: 'muted' }, `Waiting for ${nameOf(inbox.pendingTo)} to accept…`) : null)); }
   }
   if (isDM) {
-    if (g.reqs.length) kids.push($('div', { class: 'card' }, $('h2', {}, 'Requests'), ...g.reqs.map(r => $('div', { class: 'prow' }, $('div', { class: 'nm' }, $('div', {}, r.text), $('div', { class: 'st' }, nameOf(r.a))), $('button', { class: 'small', onclick: () => t.submit('g/reqdone', { id: r.id }) }, 'Done')))));
+    if (g.reqs.length) kids.push($('div', { class: 'card', 'data-pending': '' }, $('h2', {}, 'Requests'), ...g.reqs.map(r => $('div', { class: 'prow' }, $('div', { class: 'nm' }, $('div', {}, r.text), $('div', { class: 'st' }, nameOf(r.a))), $('button', { class: 'small', onclick: () => t.submit('g/reqdone', { id: r.id }) }, 'Done')))));
   } else {
     const inp = $('input', { type: 'text', placeholder: 'Ask the DM… (e.g. I deal 5 to Goblin 2)', maxlength: 120 });
     kids.push($('div', { class: 'card' }, inp, $('div', { class: 'row' }, $('button', { onclick: () => { if (inp.value.trim()) { t.submit('g/req', { text: inp.value.trim() }); inp.value = ''; } } }, 'Send to DM'))));

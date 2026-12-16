@@ -144,3 +144,23 @@ test('DM spell area over a hidden token (playtest run 3 P2): the card says who i
   expect(await turn()).toBe((before + 1) % 3);
   await converged(page, b); expect(errs).toEqual([]);
 });
+
+test('DM safety and signals (playtest run 4): New map needs a second tap; a character claim or request shows in the board strip', async ({ app, page, context }) => {
+  const errs = watchErrors(page); const b = await twoPlayers(app, page, context); watchErrors(b);
+  await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
+  await page.getByRole('button', { name: 'Create map' }).click(); await until(b, () => !!window.__pdTable.view().game.map);
+  await page.getByRole('button', { name: 'Place token' }).click(); await page.locator('#tabledrawer select[aria-label="Token to place"]').selectOption({ label: 'Thorn' }); await cellAt(page, 2, 2);
+  await page.locator('#tabledrawer select[aria-label="Paint tool"]').selectOption({ label: 'Wall' }); await cellAt(page, 5, 5); await page.getByRole('button', { name: 'Move', exact: true }).click();
+  const walls = () => page.evaluate(() => JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => k.startsWith('pd.table.map.')))).enc);
+  const before = await walls();
+  await page.getByRole('button', { name: 'New map' }).click();                      // first tap only asks
+  await expect(page.getByRole('button', { name: 'Replace this map? Tap again' })).toBeVisible();
+  expect(await walls()).toBe(before);
+  await page.getByRole('button', { name: 'Replace this map? Tap again' }).click();
+  expect(await walls()).not.toBe(before);
+  // a claim for a character someone else holds reaches the DM's board strip, not only the card at the bottom
+  const cid = await b.evaluate(() => { const g = window.__pdTable.view().game; return Object.values(g.cards).map(c => c.card.cid)[0]; });
+  await page.evaluate(c => window.__pdTable.submit('g/claim', { cid: c }), cid);
+  await expect(page.locator('#tabledrawer .mapstatus')).toContainText(/Waiting for you: .*player request/);
+  await converged(page, b); expect(errs).toEqual([]);
+});
