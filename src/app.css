@@ -622,3 +622,10 @@ body.dense #sheetpane #chsituation .ch-chip{min-height:32px}   /* the switches a
 /* playtest 2026-12-16 */
 .ch-sit:not(.more-open) .ch-sit-more{display:none} .ch-sitmore{opacity:.85}
 .ch-fold .ch-feat p,#chfeatures .ch-feat{text-transform:none;letter-spacing:normal} #chfeatures .ch-feat b{color:var(--ink)} #chfeatures .ch-feat{margin:0 0 8px}
+/* playtest round 2: the sheet header keeps the character's whole name (two lines, then an ellipsis) and the Edit form's bottom Save bar reads as a footer instead of cutting through a field */
+@media (min-width:761px){
+#sheetpane .ch-t{white-space:normal;overflow-wrap:anywhere;line-height:1.15;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;min-width:70px;flex:1 1 calc(100% - 100px)}
+#sheetpane .ch-bar{flex-wrap:wrap;row-gap:6px} #sheetpane .ch-bar .ch-t~.btn:first-of-type,#sheetpane .ch-bar .ch-t~.ch-use{margin-left:auto}
+#sheetpane .ch-t small{display:block;margin-left:0;font-size:12px;font-weight:400;line-height:1.25}
+}
+.ch-form .ch-acts{box-shadow:0 -10px 8px -2px var(--panel,#171a22)}
