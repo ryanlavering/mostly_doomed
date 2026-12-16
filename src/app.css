@@ -634,3 +634,4 @@ body.dense #sheetpane #chsituation .ch-chip{min-height:32px}   /* the switches a
 #logpanel .lir input.liscore{flex:none;min-width:46px;width:58px}
 @media (max-width:760px){ #logpanel .lih .lhr{gap:6px} #logpanel .lih .linkbtn{min-height:32px;padding:6px 8px} }
 #undotoast{min-width:min(92vw,300px)}   /* "Bought Rope, hempen (50 feet)" wrapped to four lines in a 190px toast on a phone */
+#logpanel .le.note .lundo,#logpanel .le.note .lundoask .linkbtn{margin-left:8px;min-height:28px} #logpanel .lundone{color:var(--dim)} #logpanel .lundoask{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px}

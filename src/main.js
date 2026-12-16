@@ -157,7 +157,7 @@ import { mountHelp } from './help.js';
 import { FACE_SIDES, dealError, dealTerms, faceName, fmtFaces, parseFaceBlock } from './faces.js';
 import { GLYPH_BY_ID, PACK_LIST, adLibFor, dealGlyphs, fingerprint, hintFor, poolFor, sentenceFor, setStorySecret } from './story.js';
 import { createStoryTray } from './storyui.js';
-import { offerUndo, hideUndo, showNote, placeUndo } from './undotoast.js';
+import { offerUndo, hideUndo, showNote, placeUndo, setUndoLog, liveUndoId, undoById } from './undotoast.js';
 import { buildBlob, encodeBlob, decodeBlob, absoluteTimes } from './debuginfo.js';
 import { createRecorder, resolveTarget, targetFor } from './replay.js';
 import { createRollHistory } from './rollhist.js';
@@ -1355,7 +1355,7 @@ function sheetRoll(cid,key,mode){ const c=chars.ops.find(cid); if(!c||gameRun())
 /* sheet pane rev 3 (docs/design/sheet-pane.md): dice set out on the mat are only PENDING (pick-up changes nothing); a roll commits when its result lands, a cast when its row is tapped. Each commit takes one snapshot and the one Undo restores it, for the latest commit only. */
 let lastCommit=null;
 function bagSnap(){ return {chars:structuredClone(bag.characters),log:structuredClone(bag.log),init:bag.init?structuredClone(bag.init):undefined}; }
-function offerCommit(text,snap,{cast=false,ctx=null}={}){ lastCommit={snap,cast,ctx}; if(cast){ hideUndo(); showCastBar(text); } else { hideCastBar(); offerUndo(text,undoCommit,2**30); } }
+function offerCommit(text,snap,{cast=false,ctx=null}={}){ lastCommit={snap,cast,ctx}; if(cast){ hideUndo(); showCastBar(text); } else { hideCastBar(); offerUndo(text,undoCommit,2**30,true); } }
 function undoCommit(){ const c=lastCommit; if(!c||!bag) return; lastCommit=null; hideCastBar(); hideUndo(); bag.characters.splice(0,bag.characters.length,...c.snap.chars); bag.log=c.snap.log; bag.init=c.snap.init; if(c.ctx&&rollCtx===c.ctx) pickUp(); save(); try{ renderLog(); }catch(e){} try{ renderSheet(); }catch(e){} if(document.body.classList.contains('sstrip')) drawSheetStrip(); }
 function showCastBar(text){ let b=$('castbar'); if(!b){ b=el('div',''); b.id='castbar'; b.setAttribute('role','status'); ($('stage')||document.body).append(b); }
   const f=el('button','btn','Failed'); f.id='castfailed'; f.type='button'; f.title='The cast happened but did nothing (a failed check on the DM\'s side): the slot stays spent'; f.onclick=castFailed;
@@ -1509,6 +1509,7 @@ let secretArmed=false;
 function syncSecret(){ document.querySelectorAll('[data-secret]').forEach(b=>{ b.classList.toggle('on',secretArmed); b.setAttribute('aria-pressed',secretArmed); }); }
 function addLog(e){ if(!bag) return;
   if(secretArmed&&!e.note&&(e.total!==undefined||e.items)){ e={...e,secret:true}; secretArmed=false; syncSecret(); }   /* the armed roll is marked secret as it lands, then the switch resets */ bag.log.push({ts:Date.now(),...(bag.roller?{roller:bag.roller}:{}),...e}); if(bag.log.length>LOG_MAX) bag.log=bag.log.slice(-LOG_MAX); save(); renderLog(); }
+setUndoLog((text,id)=>{ addLog({note:text,action:id}); },(id,text)=>{ const e=bag&&bag.log.find(x=>x.action===id); if(e) e.undone=true; addLog({note:`Undone: ${text}`}); });   /* owner 2026-12-16: every undoable change leaves a log line; the newest one can be undone from the log (with a confirm) after the toast has gone */
 function logRoll(total,detail,items,modText,story,noTotal){ if(!bag) return; const cx0=rollCtx&&state.shape==='custom'&&state.notation===rollCtx.notation?rollCtx:null, commitSnap=cx0&&!cx0.onResult?bagSnap():null; const st=rollSetId&&setOps.find(rollSetId)&&state.shape==='custom'&&setNotation(setOps.find(rollSetId))===state.notation?setOps.find(rollSetId):null;
   if(st) st.last={total:Number.isNaN(+total)?total:+total,at:Date.now()};
   const look=st&&st.table?lookupTable(st.table,total):null;
@@ -1684,7 +1685,7 @@ function renderInit(p){ let I=bag.init;
 function toast(msg){ const t=$('toast'); if(!t) return; t.textContent=msg; t.hidden=false; clearTimeout(toast.t); toast.t=setTimeout(()=>{ t.hidden=true; },2600); }
 function logFlash(btn,txt){ const old=btn.textContent; btn.textContent=txt; setTimeout(()=>{ btn.textContent=old; },1500); toast(txt==='Copied'?'Roll log copied to the clipboard':txt==='Use Save'?'Copy is blocked here: use Save':txt); }
 function renderLog(){ const p=$('logpanel'); if(lookup&&lookup.find===undefined&&$('lookup')&&!$('lookup').hidden) drawLookup(); if(p.hidden||!bag) return; p.replaceChildren();
-  const h=el('div','lh'); h.append(el('span','',`Roll log · ${bag.log.length}`)); const c=el('button','linkbtn','Clear'); c.type='button'; c.disabled=!bag.log.length; c.onclick=()=>{ const before=bag.log.slice(); bag.log=[]; save(); renderLog(); if(before.length) offerUndo('Roll log cleared.',()=>{ bag.log=before; save(); renderLog(); }); };   /* audit 2 (PD-290): the tracker Clear had an Undo, this one did not */ const x=el('button','linkbtn','✕'); x.type='button'; x.setAttribute('aria-label','Close the roll log'); x.onclick=()=>{ setPane('table'); }; const cp=el('button','linkbtn','Copy'); cp.type='button'; cp.disabled=!bag.log.length; cp.title='Copy the roll log as plain text';
+  const h=el('div','lh'); h.append(el('span','',`Roll log · ${bag.log.length}`)); const c=el('button','linkbtn','Clear'); c.type='button'; c.disabled=!bag.log.length; c.onclick=()=>{ const before=bag.log.slice(); bag.log=[]; save(); renderLog(); if(before.length) offerUndo('Roll log cleared.',()=>{ bag.log=before; save(); renderLog(); },12000,true); };   /* audit 2 (PD-290): the tracker Clear had an Undo, this one did not */ const x=el('button','linkbtn','✕'); x.type='button'; x.setAttribute('aria-label','Close the roll log'); x.onclick=()=>{ setPane('table'); }; const cp=el('button','linkbtn','Copy'); cp.type='button'; cp.disabled=!bag.log.length; cp.title='Copy the roll log as plain text';
   cp.onclick=async()=>{ const txt=logText(); try{ await navigator.clipboard.writeText(txt); logFlash(cp,'Copied'); }catch{ const ta=el('textarea'); ta.value=txt; ta.style.cssText='position:fixed;opacity:0'; document.body.append(ta); ta.select(); let ok=false; try{ ok=document.execCommand('copy'); }catch{} ta.remove(); logFlash(cp,ok?'Copied':'Use Save'); } window.__lastLogCopy=txt; };
   const sv=el('button','linkbtn','Save'); sv.type='button'; sv.disabled=!bag.log.length; sv.title='Save the roll log as a .txt file';
   sv.onclick=()=>{ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([logText()+'\n'],{type:'text/plain'})); a.download=(bag.name||'dice').replace(/[^\w.-]+/g,'_')+'-roll-log.txt'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000); };
@@ -1693,7 +1694,11 @@ function renderLog(){ const p=$('logpanel'); if(lookup&&lookup.find===undefined&
   renderInit(p);
   if(!bag.log.length) p.append(el('div','setempty','No rolls yet.'));
   let _ln=0; for(const e of bag.log.slice(-60).reverse()){ const d=el('div','le'), dkey=(d.dataset.key='log/-'+(++_ln)), t=new Date(e.ts), body=el('div','lb'), head=el('div','lt');
-    if(e.note){ d.className='le note'; d.append(el('small','tm',`${String(t.getHours()).padStart(2,'0')}:${String(t.getMinutes()).padStart(2,'0')}`),el('span','lnote',e.note)); p.append(d); continue; }   // PD-142.14.3.1.15: audit lines (a peek at a cup) carry no roll
+    if(e.note){ d.className='le note'; d.append(el('small','tm',`${String(t.getHours()).padStart(2,'0')}:${String(t.getMinutes()).padStart(2,'0')}`),el('span','lnote',e.note));
+      if(e.action){ const live=liveUndoId()===e.action; if(e.undone) d.append(el('small','lundone',' · undone')); else if(live){ const u=el('button','linkbtn lundo','Undo…'); u.type='button'; u.dataset.act='log-undo'; u.title='Take this change back (asks first)';
+          u.onclick=()=>{ const ask=el('span','lundoask'); const yes=el('button','linkbtn','Yes, undo'); yes.type='button'; yes.dataset.act='log-undo-yes'; yes.onclick=()=>{ undoById(e.action); }; const no=el('button','linkbtn','Keep'); no.type='button'; no.onclick=()=>renderLog(); ask.append(el('small','',' Undo this change? '),yes,no); u.replaceWith(ask); };
+          d.append(u); } else d.append(el('small','lundone',' · undo expired')); }
+      p.append(d); continue; }   // PD-142.14.3.1.15: audit lines (a peek at a cup) carry no roll
     head.append(el('small','tm',`${String(t.getHours()).padStart(2,'0')}:${String(t.getMinutes()).padStart(2,'0')}`),el('span','ttl',`${e.set||e.notation}${e.quick?' ⚡':''}`));
     { const th=charThumb(e.character); if(th){ if(e.roller||!(e.character&&chars&&chars.ops.find(e.character))) head.prepend(th); else head._chip=th; } }   /* round 10: with the character's name link on the line, the chip goes beside the name */
     { const rr=/r<?=?(\d+)/.exec(String(e.set||e.notation||'')); if(rr){ const tt=head.querySelector('.ttl'); if(tt&&!tt.title) tt.title=`r${rr[1]}: a die that shows ${rr[1]} is rolled again (a reroll, for example the halfling Lucky trait)`; } }   /* PD-142.14.34: 1d20r1 explained */
