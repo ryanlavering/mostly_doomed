@@ -3,7 +3,7 @@
 // Slice 1 builds the validator, the formula evaluator, the built-in features (the five hand-coded traits, ported) and effectsOf/isStatic.
 import { levelOf, profOf, modOf, ABILITIES } from './sheetmath.js';
 import { activeItems } from './magicitems.js';
-import { RULES, featureIdsOf } from './rules.js';
+import { RULES, featureIdsOf, classColsOf } from './rules.js';
 
 export const KINDS = ['adv', 'dis', 'bonus', 'dice', 'prof', 'reroll', 'min', 'crit', 'ac', 'speed', 'pool', 'toggle', 'offer', 'row', 'resist', 'set', 'sense', 'note'];
 export const GATES = ['level', 'class', 'subclass', 'species', 'subspecies', 'toggle', 'offer', 'armor', 'shield', 'weapon', 'ability', 'proficient', 'choice'];
@@ -59,8 +59,10 @@ export function validateEffect(e) {
   if (e.kind === 'reroll' && !/^(<=|>=|<|>)?\d+$/.test(String(e.at))) return 'reroll "at" must look like 1 or <=2';
   if (e.kind === 'prof' && ![0.5, 1, 2].includes(e.rank)) return 'prof rank must be 0.5, 1 or 2';
   if (e.kind === 'prof' && typeof e.what !== 'string') return 'prof needs "what"';
+  if (e.kind === 'offer' && (typeof e.id !== 'string' || !e.id || typeof e.label !== 'string' || !e.label)) return 'offer needs an id and a label';
   if (e.kind === 'toggle' && (typeof e.id !== 'string' || !e.id)) return 'toggle needs an id';
   if (e.kind === 'dice' && !/^d\d{1,3}$/.test(String(e.die))) return 'dice needs a die like d4';
+  if (e.kind === 'dice' && e.count !== undefined) { if (typeof e.count !== 'string') return 'dice count must be a formula string'; const bad = checkFormula(e.count); if (bad) return `dice count formula: ${bad}`; }
   if (e.kind === 'ac') { if ((e.base === undefined) === (e.bonus === undefined)) return 'ac needs a base or a bonus formula'; const bad = checkFormula(e.base ?? e.bonus); if (bad) return `ac formula: ${bad}`; }
   if (e.when && e.when.weapon !== undefined && !['ranged', 'melee', 'one-handed', 'two-handed'].includes(e.when.weapon)) return `unknown weapon gate "${e.when.weapon}"`;
   if (e.when && e.when.shield !== undefined && !['none', 'any'].includes(e.when.shield)) return `unknown shield gate "${e.when.shield}"`;
@@ -125,7 +127,7 @@ export const UNIVERSAL = {
 };
 
 /** Formula context for a character: ability modifiers, prof, level (class columns arrive with the class tables). */
-export function ctxOf(ch) { const c = { prof: profOf(ch), level: levelOf(ch), classLevel: levelOf(ch) }; for (const a of ABILITIES) c[a] = modOf(ch, a); return c; }
+export function ctxOf(ch) { const c = { prof: profOf(ch), level: levelOf(ch), classLevel: levelOf(ch) }; for (const a of ABILITIES) c[a] = modOf(ch, a); for (const [k, v] of Object.entries(classColsOf(ch))) c['col.' + k] = v; return c; }
 
 /** A static effect depends on nothing the player switches (no toggle or offer gate): it is part of the sheet number. Everything else is applied in resolveRoll. */
 export const isStatic = e => !(e.when && (e.when.toggle !== undefined || e.when.offer !== undefined)) && e.kind !== 'adv' && e.kind !== 'dis' && e.kind !== 'reroll' && e.kind !== 'dice' && e.kind !== 'min';
@@ -142,6 +144,7 @@ export function effectsOf(ch, table = FEATURES) {
     if (!f) continue;
     for (const e of f.effects) {
       const x = { ...e, src: f.name, featureId: id, note: e.note || f.note };
+      if (e.kind === 'dice' && e.count !== undefined) { try { x.n = Math.max(0, evalFormula(e.count, ctx)); } catch { continue; } }
       if (e.kind === 'bonus') { try { x.amount = evalFormula(e.value, ctx); } catch { continue; } }
       out.push(x);
     }

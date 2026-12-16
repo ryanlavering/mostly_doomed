@@ -1,17 +1,257 @@
 {
  "_about": "Hand-entered rules data for SRD 5.1 features (v5.0 slice 7), keyed by feature id in srd-5.1.pack.json. Merged into the pack by scripts/packs/merge-v2.mjs, which validates every effect. review: ok = the engine applies it; engine = written down, waits for engine support (offers, speed, crit range, sneak dice); owner-review marks nothing yet. Features with no entry here are text only.",
- "danger-sense": { "review": "ok", "effects": [{ "kind": "adv", "on": ["save"], "when": { "ability": ["dex"] }, "note": "Danger Sense: advantage on Dexterity saves you can see coming (not while blinded, deafened or incapacitated)" }] },
- "aura-of-protection": { "review": "ok", "effects": [{ "kind": "bonus", "on": ["save"], "value": "max(cha,1)", "note": "Aura of Protection: your Charisma modifier to saves" }] },
- "lucky": { "review": "ok", "effects": [{ "kind": "reroll", "on": ["attack", "check", "save"], "die": "d20", "at": "1", "note": "Lucky: a natural 1 is rerolled" }] },
- "draconic-resilience": { "review": "ok", "effects": [{ "kind": "ac", "base": "13+dex", "when": { "armor": "none" } }] },
- "dwarven-resilience": { "review": "engine", "effects": [{ "kind": "note", "text": "Offer on saves: against poison, advantage (and resistance to poison damage)." }] },
- "brave": { "review": "engine", "effects": [{ "kind": "note", "text": "Offer on saves: against being frightened, advantage." }] },
- "fey-ancestry-elf": { "review": "engine", "effects": [{ "kind": "note", "text": "Offer on saves: against being charmed, advantage." }] },
- "fey-ancestry-half-elf": { "review": "engine", "effects": [{ "kind": "note", "text": "Offer on saves: against being charmed, advantage." }] },
- "gnome-cunning": { "review": "engine", "effects": [{ "kind": "note", "text": "Offer on Int, Wis and Cha saves: against magic, advantage." }] },
- "evasion-monk": { "review": "engine", "effects": [{ "kind": "note", "text": "Dex saves for half damage: none on a success, half on a failure." }] },
- "evasion-rogue": { "review": "engine", "effects": [{ "kind": "note", "text": "Dex saves for half damage: none on a success, half on a failure." }] },
- "savage-attacks": { "review": "engine", "effects": [{ "kind": "note", "text": "On a critical hit with a melee weapon, roll one extra damage die." }] },
- "relentless-endurance": { "review": "engine", "effects": [{ "kind": "note", "text": "Once per long rest, dropped to 0 HP, you drop to 1 HP instead." }] },
- "sneak-attack": { "review": "engine", "effects": [{ "kind": "note", "text": "Once per turn, extra damage dice from the Sneak Attack column when you have advantage or an ally is next to the target." }] }
+ "danger-sense": {
+  "review": "ok",
+  "effects": [
+   {
+    "kind": "adv",
+    "on": [
+     "save"
+    ],
+    "when": {
+     "ability": [
+      "dex"
+     ]
+    },
+    "note": "Danger Sense: advantage on Dexterity saves you can see coming (not while blinded, deafened or incapacitated)"
+   }
+  ]
+ },
+ "aura-of-protection": {
+  "review": "ok",
+  "effects": [
+   {
+    "kind": "bonus",
+    "on": [
+     "save"
+    ],
+    "value": "max(cha,1)",
+    "note": "Aura of Protection: your Charisma modifier to saves"
+   }
+  ]
+ },
+ "lucky": {
+  "review": "ok",
+  "effects": [
+   {
+    "kind": "reroll",
+    "on": [
+     "attack",
+     "check",
+     "save"
+    ],
+    "die": "d20",
+    "at": "1",
+    "note": "Lucky: a natural 1 is rerolled"
+   }
+  ]
+ },
+ "draconic-resilience": {
+  "review": "ok",
+  "effects": [
+   {
+    "kind": "ac",
+    "base": "13+dex",
+    "when": {
+     "armor": "none"
+    }
+   }
+  ]
+ },
+ "dwarven-resilience": {
+  "review": "ok",
+  "effects": [
+   {
+    "kind": "offer",
+    "id": "vs-poison",
+    "label": "vs poison",
+    "text": "advantage on a saving throw against poison"
+   },
+   {
+    "kind": "adv",
+    "on": [
+     "save"
+    ],
+    "when": {
+     "offer": "vs-poison"
+    },
+    "note": "Dwarven Resilience: advantage against poison"
+   }
+  ]
+ },
+ "brave": {
+  "review": "ok",
+  "effects": [
+   {
+    "kind": "offer",
+    "id": "vs-frightened",
+    "label": "vs frightened",
+    "text": "advantage on a saving throw against being frightened"
+   },
+   {
+    "kind": "adv",
+    "on": [
+     "save"
+    ],
+    "when": {
+     "offer": "vs-frightened"
+    },
+    "note": "Brave: advantage against being frightened"
+   }
+  ]
+ },
+ "fey-ancestry-elf": {
+  "review": "ok",
+  "effects": [
+   {
+    "kind": "offer",
+    "id": "vs-charmed",
+    "label": "vs charmed",
+    "text": "advantage on a saving throw against being charmed"
+   },
+   {
+    "kind": "adv",
+    "on": [
+     "save"
+    ],
+    "when": {
+     "offer": "vs-charmed"
+    },
+    "note": "Fey Ancestry: advantage against being charmed"
+   }
+  ]
+ },
+ "fey-ancestry-half-elf": {
+  "review": "ok",
+  "effects": [
+   {
+    "kind": "offer",
+    "id": "vs-charmed",
+    "label": "vs charmed",
+    "text": "advantage on a saving throw against being charmed"
+   },
+   {
+    "kind": "adv",
+    "on": [
+     "save"
+    ],
+    "when": {
+     "offer": "vs-charmed"
+    },
+    "note": "Fey Ancestry: advantage against being charmed"
+   }
+  ]
+ },
+ "gnome-cunning": {
+  "review": "ok",
+  "effects": [
+   {
+    "kind": "offer",
+    "id": "vs-magic",
+    "label": "vs magic",
+    "text": "advantage on an Intelligence, Wisdom or Charisma saving throw against magic"
+   },
+   {
+    "kind": "adv",
+    "on": [
+     "save"
+    ],
+    "when": {
+     "offer": "vs-magic",
+     "ability": [
+      "int",
+      "wis",
+      "cha"
+     ]
+    },
+    "note": "Gnome Cunning: advantage against magic"
+   }
+  ]
+ },
+ "evasion-monk": {
+  "review": "engine",
+  "effects": [
+   {
+    "kind": "note",
+    "text": "Dex saves for half damage: none on a success, half on a failure."
+   }
+  ]
+ },
+ "evasion-rogue": {
+  "review": "engine",
+  "effects": [
+   {
+    "kind": "note",
+    "text": "Dex saves for half damage: none on a success, half on a failure."
+   }
+  ]
+ },
+ "savage-attacks": {
+  "review": "engine",
+  "effects": [
+   {
+    "kind": "note",
+    "text": "On a critical hit with a melee weapon, roll one extra damage die."
+   }
+  ]
+ },
+ "relentless-endurance": {
+  "review": "engine",
+  "effects": [
+   {
+    "kind": "note",
+    "text": "Once per long rest, dropped to 0 HP, you drop to 1 HP instead."
+   }
+  ]
+ },
+ "sneak-attack": {
+  "review": "ok",
+  "effects": [
+   {
+    "kind": "offer",
+    "id": "sneak",
+    "label": "Sneak Attack",
+    "text": "once per turn, with advantage or an ally next to the target, your finesse or ranged weapon deals extra damage"
+   },
+   {
+    "kind": "dice",
+    "on": [
+     "damage"
+    ],
+    "die": "d6",
+    "count": "col.sneakAttack",
+    "when": {
+     "offer": "sneak"
+    },
+    "note": "Sneak Attack: extra d6s from the Rogue table"
+   }
+  ]
+ },
+ "fast-movement": {
+  "review": "ok",
+  "effects": [
+   {
+    "kind": "speed",
+    "value": "10",
+    "when": {
+     "armor": "not-heavy"
+    },
+    "note": "Fast Movement: +10 ft"
+   }
+  ]
+ },
+ "unarmored-movement": {
+  "review": "ok",
+  "effects": [
+   {
+    "kind": "speed",
+    "value": "col.unarmoredMovement",
+    "when": {
+     "armor": "none",
+     "shield": "none"
+    },
+    "note": "Unarmored Movement"
+   }
+  ]
+ }
 }

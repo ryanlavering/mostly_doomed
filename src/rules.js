@@ -33,6 +33,13 @@ export function featureIdsOf(ch) {
   for (const f of ch.feats || []) if (RULES.feats[f]) out.push(...RULES.feats[f].features);
   return [...new Set(out)].filter(id => RULES.features[id]);
 }
+/** The class table row for the character's level, as numbers a formula can read: {sneakAttack: 3 (the dice count of "3d6"), rages: 3, ...}. Dashes and words become 0. */
+export function classColsOf(ch) {
+  const cl = ch && RULES.classes[slugOf(ch.class)], L = levelOf(ch); if (!cl) return {};
+  const row = [...cl.table].reverse().find(r => r.level <= L), out = {};
+  for (const [k, v] of Object.entries((row && row.cols) || {})) { const m = /^\+?(\d+)/.exec(String(v)); out[k] = m ? +m[1] : 0; }
+  return out;
+}
 /** True when the character has the feature, either picked by hand (traits) or derived from class, level, species and so on. */
 export const hasFeature = (ch, id) => !!ch && ((ch.traits || []).includes(id) || featureIdsOf(ch).includes(id));
 /** The character's pack features with their names, source and SRD text, in the order they arrive (for the sheet's Features fold). */

@@ -22922,7 +22922,17 @@
    "class": "barbarian",
    "level": 5,
    "text": "Starting at 5th level, your speed increases by 10 feet while you aren't wearing heavy armor.",
-   "review": "text"
+   "effects": [
+    {
+     "kind": "speed",
+     "value": "10",
+     "when": {
+      "armor": "not-heavy"
+     },
+     "note": "Fast Movement: +10 ft"
+    }
+   ],
+   "review": "ok"
   },
   {
    "id": "feral-instinct",
@@ -23480,7 +23490,18 @@
    "class": "monk",
    "level": 2,
    "text": "Starting at 2nd level, your speed increases by 10 feet while you are not wearing armor or wielding a shield. This bonus increases when you reach certain monk levels, as shown in the Monk table. At 9th level, you gain the ability to move along vertical surfaces and across liquids on your turn without falling during the move.",
-   "review": "text"
+   "effects": [
+    {
+     "kind": "speed",
+     "value": "col.unarmoredMovement",
+     "when": {
+      "armor": "none",
+      "shield": "none"
+     },
+     "note": "Unarmored Movement"
+    }
+   ],
+   "review": "ok"
   },
   {
    "id": "monastic-tradition",
@@ -23966,11 +23987,25 @@
    "text": "Beginning at 1st level, you know how to strike subtly and exploit a foe's distraction. Once per turn, you can deal an extra 1d6 damage to one creature you hit with an attack if you have advantage on the attack roll. The attack must use a finesse or a ranged weapon. You don't need advantage on the attack roll if another enemy of the target is within 5 feet of it, that enemy isn't incapacitated, and you don't have disadvantage on the attack roll. The amount of the extra damage increases as you gain levels in this class, as shown in the Sneak Attack column of the Rogue table. Thieves' Cant During your rogue training you learned thieves' cant, a secret mix of dialect, jargon, and code that allows you to hide messages in seemingly normal conversation. Only another creature that knows thieves' cant understands such messages. It takes four times longer to convey such a message than it does to speak the same idea plainly. In addition, you understand a set of secret signs and symbols used to convey short, simple messages, such as whether an area is dangerous or the territory of a thieves' guild, whether loot is nearby, or whether the people in an area are easy marks or will provide a safe house for thieves on the run.",
    "effects": [
     {
-     "kind": "note",
-     "text": "Once per turn, extra damage dice from the Sneak Attack column when you have advantage or an ally is next to the target."
+     "kind": "offer",
+     "id": "sneak",
+     "label": "Sneak Attack",
+     "text": "once per turn, with advantage or an ally next to the target, your finesse or ranged weapon deals extra damage"
+    },
+    {
+     "kind": "dice",
+     "on": [
+      "damage"
+     ],
+     "die": "d6",
+     "count": "col.sneakAttack",
+     "when": {
+      "offer": "sneak"
+     },
+     "note": "Sneak Attack: extra d6s from the Rogue table"
     }
    ],
-   "review": "engine"
+   "review": "ok"
   },
   {
    "id": "cunning-action",
@@ -24399,11 +24434,23 @@
    "text": "You have advantage on saving throws against poison, and you have resistance against poison damage.",
    "effects": [
     {
-     "kind": "note",
-     "text": "Offer on saves: against poison, advantage (and resistance to poison damage)."
+     "kind": "offer",
+     "id": "vs-poison",
+     "label": "vs poison",
+     "text": "advantage on a saving throw against poison"
+    },
+    {
+     "kind": "adv",
+     "on": [
+      "save"
+     ],
+     "when": {
+      "offer": "vs-poison"
+     },
+     "note": "Dwarven Resilience: advantage against poison"
     }
    ],
-   "review": "engine"
+   "review": "ok"
   },
   {
    "id": "dwarven-combat-training",
@@ -24470,11 +24517,23 @@
    "text": "You have advantage on saving throws against being charmed, and magic can't put you to sleep.",
    "effects": [
     {
-     "kind": "note",
-     "text": "Offer on saves: against being charmed, advantage."
+     "kind": "offer",
+     "id": "vs-charmed",
+     "label": "vs charmed",
+     "text": "advantage on a saving throw against being charmed"
+    },
+    {
+     "kind": "adv",
+     "on": [
+      "save"
+     ],
+     "when": {
+      "offer": "vs-charmed"
+     },
+     "note": "Fey Ancestry: advantage against being charmed"
     }
    ],
-   "review": "engine"
+   "review": "ok"
   },
   {
    "id": "trance",
@@ -24548,11 +24607,23 @@
    "text": "You have advantage on saving throws against being frightened.",
    "effects": [
     {
-     "kind": "note",
-     "text": "Offer on saves: against being frightened, advantage."
+     "kind": "offer",
+     "id": "vs-frightened",
+     "label": "vs frightened",
+     "text": "advantage on a saving throw against being frightened"
+    },
+    {
+     "kind": "adv",
+     "on": [
+      "save"
+     ],
+     "when": {
+      "offer": "vs-frightened"
+     },
+     "note": "Brave: advantage against being frightened"
     }
    ],
-   "review": "engine"
+   "review": "ok"
   },
   {
    "id": "halfling-nimbleness",
@@ -24635,11 +24706,28 @@
    "text": "You have advantage on all Intelligence, Wisdom, and Charisma saving throws against magic.",
    "effects": [
     {
-     "kind": "note",
-     "text": "Offer on Int, Wis and Cha saves: against magic, advantage."
+     "kind": "offer",
+     "id": "vs-magic",
+     "label": "vs magic",
+     "text": "advantage on an Intelligence, Wisdom or Charisma saving throw against magic"
+    },
+    {
+     "kind": "adv",
+     "on": [
+      "save"
+     ],
+     "when": {
+      "offer": "vs-magic",
+      "ability": [
+       "int",
+       "wis",
+       "cha"
+      ]
+     },
+     "note": "Gnome Cunning: advantage against magic"
     }
    ],
-   "review": "engine"
+   "review": "ok"
   },
   {
    "id": "gnome-languages",
@@ -24710,11 +24798,23 @@
    "text": "You have advantage on saving throws against being charmed, and magic can't put you to sleep.",
    "effects": [
     {
-     "kind": "note",
-     "text": "Offer on saves: against being charmed, advantage."
+     "kind": "offer",
+     "id": "vs-charmed",
+     "label": "vs charmed",
+     "text": "advantage on a saving throw against being charmed"
+    },
+    {
+     "kind": "adv",
+     "on": [
+      "save"
+     ],
+     "when": {
+      "offer": "vs-charmed"
+     },
+     "note": "Fey Ancestry: advantage against being charmed"
     }
    ],
-   "review": "engine"
+   "review": "ok"
   },
   {
    "id": "skill-versatility",
