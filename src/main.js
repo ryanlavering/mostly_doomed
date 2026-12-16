@@ -1644,6 +1644,7 @@ function initAddForm(){ const f=el('div','liadd'), mk=(type,ph,label,cls)=>{ con
     const hasScore=sc.value!==''&&Number.isFinite(+sc.value), hasMod=md.value!==''&&Number.isFinite(+md.value);
     if(!hasScore&&!hasMod){ sc.classList.add('bad'); sc.focus(); return; }
     const rows=groupRows({pk:picked,name:name||'Entry',count,score:hasScore?sc.value:undefined,mod:hasMod?+md.value:0,hp:hp.value===''?undefined:+hp.value,ac:ac.value===''?undefined:+ac.value},()=>rng());
+    if(rows.length===1&&!rows[0].cid){ const nm=String(rows[0].name||'').trim().toLowerCase(), hit=nm?chars.ops.list().filter(c=>String(c.name).trim().toLowerCase()===nm):[]; if(hit.length===1){ rows[0].cid=hit[0].id; rows[0].kind='pc'; } }   /* 5.1 playtest: a PC typed by hand is linked to the one character with that name, so tracker damage reaches the sheet */
     initOps.add(rows); initFormOpen=true; renderLog(); const nn=document.querySelector('#logpanel .liadd input'); if(nn) nn.focus(); };
   for(const i of [n,sc,cnt,hp,ac,md]){ i.onkeydown=ev=>{ ev.stopPropagation(); if(ev.key==='Enter') go(); }; i.oninput=()=>sc.classList.remove('bad'); }
   ok.onclick=go; const done=el('button','linkbtn','Done'); done.type='button'; done.onclick=()=>{ initFormOpen=false; renderLog(); };
@@ -3344,7 +3345,7 @@ function applyUi(spec,done){ spec=spec||{}; const o=chars.ops;
 /* PD-307 hooks for the 5.1 table and map (docs in src/hooks.js). All plain data in, plain data out. */
 const monsterByName=n=>{ const t=String(n||'').trim().toLowerCase(); for(const p of allPacks()) for(const m of p.monsters||[]) if(String(m.name).toLowerCase()===t) return m; return null; };
 const lastRoll=before=>{ const e=bag.log.length>before?bag.log[bag.log.length-1]:null; return e?{ok:true,total:+e.total,detail:e.detail,label:e.label||e.set||'',nat20:nat20(e.detail),nat1:/^\d*d20[^:]*: 1\b/.test(String(e.detail))}:{ok:false}; };
-window.__pd.nextTurn=()=>{ initOps.next(); return window.__pd.trackerRows(); };   // H4: step the tracker (also fires the pd:turn event)
+window.__pd.nextTurn=()=>{ initOps.next(); try{ renderLog(); }catch(e){} return window.__pd.trackerRows(); };   // H4: step the tracker (also fires the pd:turn event)
 window.__pd.attacksOf=cid=>hookAttacksOf(chars.ops.find(cid),packRef());   // H2: [{key,label,bonus,ranged,reach,damageKey}]
 window.__pd.rollAttack=(cid,key)=>{ const b=bag.log.length; if(!sheetRoll(cid,key,'quick')) return {ok:false,error:'no such attack or no character'}; return {key,...lastRoll(b)}; };   // H1: the normal roll pipeline (switches, crit arming, log)
 window.__pd.monsterInfo=name=>monsterInfo(monsterByName(name));   // H3: size, speed in feet, ability mods, attacks with reach
