@@ -9,6 +9,8 @@ export const overlaps = (x, y, sz, t) => x < t.x + (t.sz || 1) && t.x < x + sz &
 
 /** Can a footprint stand here: all cells in the map and not blocked (walls, closed doors, unknown)? */
 export const fits = (m, x, y, sz) => cellsOf(x, y, sz).every(([cx, cy]) => !blocks(kindAt(m, cx, cy)));
+/** Is a footprint still on the map and off walls and closed doors? Fog ('u') is not terrain: a token standing in fog stays (playtest F7: Hide all deleted every token). */
+export const stands = (m, x, y, sz) => cellsOf(x, y, sz).every(([cx, cy]) => { const k = kindAt(m, cx, cy); return k === 'u' || !blocks(k); });
 /** The other token you would be passing through at (x, y), or undefined. SRD: not through a hostile unless sizes differ by two or more. */
 const passThrough = (mover, x, y, others) => {
   let soft = false;

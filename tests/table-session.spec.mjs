@@ -75,3 +75,25 @@ for (const cfg of Object.keys(CONFIGS)) {
     expect(errs).toEqual([]);
   });
 }
+
+test('DM fog and hidden tokens (playtest F7/F8/F9): Hide all keeps tokens, a hidden monster with a visible initiative row is flagged, Place hidden is one-shot', async ({ app, page, context }) => {
+  const errs = watchErrors(page); const b = await twoPlayers(app, page, context); watchErrors(b);
+  await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
+  await page.getByRole('button', { name: 'Create map' }).click(); await until(b, () => !!window.__pdTable.view().game.map);
+  await page.evaluate(() => { window.__pd.bag.init = { round: 1, turn: 0, rows: [{ name: 'Goblin', total: 12, kind: 'npc', hp: { cur: 7, max: 7 } }] }; });
+  await until(b, () => window.__pdTable.view().game.proj && window.__pdTable.view().game.proj.rows.length === 1);
+  const place = async (name, x, y, hidden) => { await page.getByRole('button', { name: 'Place token' }).click(); await page.locator('#tabledrawer select[aria-label="Token to place"]').selectOption({ label: name }); if (hidden) await page.getByLabel('Place hidden').check(); await cellAt(page, x, y); };
+  await place('Goblin', 5, 5, true);
+  await expect(page.locator('#tabledrawer .mapstatus')).toContainText('Goblin is hidden on the map but still listed in the initiative');   // F8
+  await page.getByRole('button', { name: 'Place token' }).click(); await expect(page.getByLabel('Place hidden')).not.toBeChecked();   // F9: one-shot
+  await place('Thorn', 1, 1, false); await until(b, () => Object.keys(window.__pdTable.view().game.pos).length === 1);
+  await page.getByRole('button', { name: 'Hide all' }).click(); await until(b, () => window.__pdTable.view().game.map.cells.every(c => c === 'u'));
+  expect(await b.evaluate(() => Object.keys(window.__pdTable.view().game.pos).length)).toBe(1);   // F7: Thorn is still on the board
+  await page.getByRole('button', { name: 'Reveal all' }).click(); await until(b, () => window.__pdTable.view().game.map.cells.every(c => c !== 'u'));
+  expect(await b.evaluate(() => Object.keys(window.__pdTable.view().game.pos).length)).toBe(1);
+  // the DM's tools and the board share a phone screen: the rarely used controls sit under the board (F16)
+  await page.setViewportSize({ width: 390, height: 844 });
+  const y = await page.evaluate(() => ({ cv: document.querySelector('#tabledrawer canvas').getBoundingClientRect().top, hide: [...document.querySelectorAll('#tabledrawer button')].find(x => x.textContent === 'Hide all').getBoundingClientRect().top }));
+  expect(y.hide).toBeGreaterThan(y.cv);
+  await converged(page, b); expect(errs).toEqual([]);
+});

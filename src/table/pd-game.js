@@ -2,7 +2,7 @@
    Everything here is public to every member: private data never becomes an op (see project.js). */
 import { decode } from '../map/grid.js';
 import { cleanCard } from './project.js';
-import { pathCost, fits, overlaps } from '../map/path.js';
+import { pathCost, fits, stands, overlaps } from '../map/path.js';
 import { provokes } from '../map/oa.js';
 import { targets, clean as cleanTpl, ABILITIES } from '../map/template.js';
 export const FEED_MAX = 200, IMG_MAX = 12000;
@@ -82,7 +82,7 @@ export const game = {
       case 'g/map': {   // the DM's projected map (full replace); the DM keeps the real map locally (JC-133)
         const m = a === dm && decode(d.enc);
         const b = d.bg && typeof d.bg.hash === 'string' && /^[0-9a-f]{32}$/.test(d.bg.hash) ? {hash: d.bg.hash, w: Math.min(4000, Math.max(1, d.bg.w | 0)), h: Math.min(4000, Math.max(1, d.bg.h | 0))} : null;   // the image itself is never an op (whispered, 5.2e)
-        const pos = m ? Object.fromEntries(Object.entries(g.pos).filter(([, p]) => fits(m, p.x, p.y, p.sz))) : g.pos;   // a new map drops tokens that no longer stand on open floor
+        const pos = m ? Object.fromEntries(Object.entries(g.pos).filter(([, p]) => stands(m, p.x, p.y, p.sz))) : g.pos;   // a new map drops tokens that no longer stand on open floor; fog does not count (Hide all keeps them)
         return m ? {...g, pos, map: {...m, label: String(d.label || '').slice(0, 40), ...(b ? {bg: b} : {})}} : g;
       }
       case 'g/mode': {

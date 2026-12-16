@@ -123,6 +123,9 @@ test('@quick place and a forced move never stack two tokens; a new map drops tok
   expect(G().pos['c:c2']).toMatchObject({ x: 2, y: 1 });
   const small = makeMap(2, 2); op('dm', 'g/map', { enc: encode(small) });
   expect(G().pos['c:c1']).toBeDefined(); expect(G().pos['c:c2']).toBeUndefined();   // (2,1) is off the 2x2 map
+  // playtest F7: Hide all (every cell unknown fog) must keep the tokens, and Reveal all must show them again
+  const fogged = makeMap(10, 10); fogged.cells = fogged.cells.map(() => 'u'); op('dm', 'g/map', { enc: encode(makeMap(10, 10)) }); op('dm', 'g/place', { key: 'c:c1', x: 4, y: 4 }); op('dm', 'g/map', { enc: encode(fogged) });
+  expect(G().pos['c:c1']).toMatchObject({ x: 4, y: 4 });
   op('p1', 'g/card', { card: { cid: 'c1', name: 'Thorn', notes: 'CANARY-note', extra: { a: 1 } } });
   expect(JSON.stringify(G().cards)).not.toContain('CANARY'); expect(G().cards.p1.card.name).toBe('Thorn');
 });
