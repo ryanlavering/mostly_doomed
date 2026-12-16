@@ -258,13 +258,17 @@ export function spellLimits(ch) {
   else if (PREPARED[k]) { const [ab, f] = PREPARED[k]; out.prepared = Math.max(1, modOf(ch, ab) + Math.floor(L * f)); }
   return Object.keys(out).length ? out : null;
 }
-/** The spell list: c.spells entries {id, name, mode: 'known'|'book'|'prepared'|'always', prepared?, src?}. Spells carried as items (scrolls, wands, older sheets) are not here; sheetRolls still resolves those from items, so nothing is migrated. */
+/** The spell list: c.spells entries {id, name, mode: 'known'|'book'|'class'|'always', prepared?, src?}. `mode` is where the spell comes from; `prepared` says it is ready today (known and always are always ready; cantrips too). A plain string is read as a known spell. One entry per spell name. Spells carried as items (scrolls, wands, older sheets) are not here; sheetRolls resolves those from items, so nothing is migrated. */
 export function spellEntries(ch) {
-  const out = [], seen = new Set();
-  for (const e of (ch && Array.isArray(ch.spells) ? ch.spells : [])) {
-    if (!e || typeof e !== 'object' || typeof e.name !== 'string' || !e.name.trim() || typeof e.id !== 'string' || !e.id || seen.has(e.id)) continue;
-    seen.add(e.id);
-    out.push({ id: e.id.slice(0, 40), name: e.name.trim().slice(0, 60), mode: ['book', 'prepared', 'always'].includes(e.mode) ? e.mode : 'known', ...(e.prepared === true ? { prepared: true } : {}), ...(typeof e.src === 'string' && e.src ? { src: e.src.slice(0, 40) } : {}) });
+  const out = [], ids = new Set(), names = new Set();
+  for (let e of (ch && Array.isArray(ch.spells) ? ch.spells : [])) {
+    if (typeof e === 'string' && e.trim()) e = { id: 'sp-' + e.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''), name: e };
+    if (!e || typeof e !== 'object' || typeof e.name !== 'string' || !e.name.trim() || typeof e.id !== 'string' || !e.id) continue;
+    const name = e.name.trim().slice(0, 60), nk = name.toLowerCase(), id = e.id.slice(0, 40);
+    if (ids.has(id) || names.has(nk)) continue;
+    ids.add(id); names.add(nk);
+    const legacyPrepared = e.mode === 'prepared';   // draft-era value: a class-list spell that is prepared
+    out.push({ id, name, mode: legacyPrepared ? 'class' : ['book', 'class', 'always'].includes(e.mode) ? e.mode : 'known', ...(e.prepared === true || legacyPrepared ? { prepared: true } : {}), ...(typeof e.src === 'string' && e.src ? { src: e.src.slice(0, 40) } : {}) });
   }
   return out;
 }
@@ -275,6 +279,7 @@ function refRows(ch, ref) {
     out.push({ key: 'atk:unarmed', kind: 'ATTACK', label: 'Unarmed strike attack', tags: ['attack', 'melee'], ability: ab, bonus: m + profOf(ch), terms: d20, parts: [...P, { src: 'Proficiency', value: profOf(ch) }], notes: [] });
     if (mk) out.push({ key: 'dmg:unarmed', kind: 'DAMAGE', label: `Unarmed strike damage (1d${martialDie(levelOf(ch))} Martial Arts)`, tags: ['damage', 'melee'], ability: ab, bonus: m, terms: [{ count: 1, sides: martialDie(levelOf(ch)) }], parts: P, notes: [] });
   }
+  const listed = new Set(spellEntries(ch).map(e => e.name.toLowerCase()));
   const addSpell = (sid, sp, ownCharges) => {
     const cab = ch.castAbility || CAST_AB[String(ch.class || '').toLowerCase()] || (sp.classes || []).map(c => CAST_AB[String(c).toLowerCase()]).find(Boolean) || 'int', cm = modOf(ch, cab) + profOf(ch);
     const dm = /(\d+d\d+)[^.]{0,40}?\bdamage\b/.exec(sp.text || '');
@@ -317,9 +322,11 @@ function refRows(ch, ref) {
     }
     const sp = ['scroll', 'generic', 'tool', 'jewelry'].includes(it.type) || /^(scroll|wand|staff) of /i.test(it.name || '') ? ref.spell(base) : null;
     if (!sp) continue;
-    addSpell(it.id, sp, /^(scroll|wand|staff) of /i.test(it.name || ''));
+    const charged = /^(scroll|wand|staff) of /i.test(it.name || '');
+    if (!charged && listed.has(String(sp.name).toLowerCase())) continue;   // the list entry carries this spell
+    addSpell(it.id, sp, charged);
   }
-  for (const e of spellEntries(ch)) { const sp = ref.spell(e.name); if (sp && (e.mode !== 'book' || e.prepared || sp.level === 0)) addSpell(e.id, sp, false); }   // list spells (c.spells) share the rows of item spells; row keys use the entry id; a spellbook spell has rows only when prepared (or a cantrip)
+  for (const e of spellEntries(ch)) { const sp = ref.spell(e.name); if (sp && (e.mode === 'known' || e.mode === 'always' || e.prepared || sp.level === 0)) addSpell(e.id, sp, false); }   // list spells (c.spells) share the rows of item spells; row keys use the entry id; a spellbook spell has rows only when prepared (or a cantrip)
   return out;
 }
 

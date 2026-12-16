@@ -24,10 +24,17 @@ test('@quick a spellbook spell has rows only when prepared (cantrips always); in
   expect(book(false).filter(k => /^s/.test(k))).toEqual(expect.arrayContaining(['satk:b2']));
   expect(book(false).some(k => k.endsWith(':b1'))).toBe(false);
   expect(book(true).some(k => k.endsWith(':b1'))).toBe(true);
-  expect(spellEntries({ spells: [null, { id: '', name: 'X' }, { id: 'a', name: '  ' }, { id: 'a', name: 'Bless', mode: 'weird' }, { id: 'a', name: 'Dup' }] })).toEqual([{ id: 'a', name: 'Bless', mode: 'known' }]);
+  expect(spellEntries({ spells: [null, { id: '', name: 'X' }, { id: 'a', name: '  ' }, { id: 'a', name: 'Bless', mode: 'weird' }, { id: 'a', name: 'Dup' }, { id: 'c', name: 'bless' }, 'Shield', { id: 'd', name: 'Aid', mode: 'prepared' }] })).toEqual([{ id: 'a', name: 'Bless', mode: 'known' }, { id: 'sp-shield', name: 'Shield', mode: 'known' }, { id: 'd', name: 'Aid', mode: 'class', prepared: true }]);
 });
 test('@quick saved characters keep a cleaned spell list', () => {
-  const c = { ...base, spells: [{ id: 's1', name: 'Shield', mode: 'prepared', prepared: true, junk: 1 }, 'bad'] };
+  const c = { ...base, spells: [{ id: 's1', name: 'Shield', mode: 'class', prepared: true, junk: 1 }, 'Bless'] };
   const out = normalizeCharacter(c).character;
-  expect(out.spells).toEqual([{ id: 's1', name: 'Shield', mode: 'prepared', prepared: true }]);
+  expect(out.spells).toEqual([{ id: 's1', name: 'Shield', mode: 'class', prepared: true }, { id: 'sp-bless', name: 'Bless', mode: 'known' }]);
+});
+test('@quick an item and a list entry for one spell give one set of rows (the entry); scrolls stay items', () => {
+  const ch = { ...base, items: [{ id: 'i1', name: 'Fireball', type: 'generic', uses: 1, equipped: false }, { id: 'i2', name: 'Scroll of Fireball', type: 'scroll', uses: 1, equipped: false }], spells: [{ id: 'sp-fireball', name: 'Fireball', mode: 'known' }] };
+  const keys = sheetRolls(ch, ref).map(r => r.key).filter(k => /^s/.test(k));
+  expect(keys.some(k => k.endsWith(':i1'))).toBe(false);
+  expect(keys.some(k => k.endsWith(':sp-fireball'))).toBe(true);
+  expect(keys.some(k => k.endsWith(':i2'))).toBe(true);
 });

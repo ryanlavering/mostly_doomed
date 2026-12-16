@@ -1,4 +1,4 @@
-# Spell list on the sheet (draft, 2026-12-16)
+# Spell list on the sheet (approved JC-37, Opus-reviewed 2026-12-16)
 
 Status: design draft by the 5.0 session (Sonnet). An Opus review pass is available before building. Owner request: "Start on the wizard spell list design". Visual: `docs/design/spell-list-mockup.html`.
 
@@ -55,3 +55,18 @@ Same as the rest of v5.0: the player says what they cast; we handle slots, DC, a
 - Row keys are in saved logs and golden screenshots: S1 must prove identical keys. Golden re-records need the owner's go.
 - 5.1 uses `spellArea` and `attacksOf`: keep both working through S1 and S5.
 - A phone sheet already carries Sheet / Items / Notes / Character log: Spells is a fifth tab; check the tab strip at 390px (could fold Notes and Character log under "More").
+
+## Decisions and Opus review (2026-12-16)
+Owner (JC-37): own list; scrolls/wands stay items and the end of the Spells tab links to them in Items; Wizard prepared-outside-book warns; domain spells in S6; spell text unfolded on phone; ritual button skips the slot with a note; Notes may fold under More (Diary-in-log is PD-321).
+
+**Data model, as built (S1 and S1.5):** `mode` = where the spell comes from: `known | book | class | always`; `prepared: true` = ready today (known/always/cantrips are always ready; a `class` or `book` entry without the flag has no rows). One entry per spell name; a plain string reads as a known spell; the old draft value `prepared` reads as `class` + prepared. `spellEntries` does not include item spells: `sheetRolls` still resolves those from items, and skips a plain (non scroll/wand/staff) item whose spell name is on the list, so no double rows. New entry ids are `sp-<slug>`; converting an item keeps the item's id so old log keys still resolve. Saved log lines keep their own label and total; nothing looks up a current row for an old line.
+
+**Review items taken into the plan**
+- Ritual rules (SRD): Wizard any ritual in the book, prepared or not; Cleric/Druid only if prepared; Bard only if known; Sorcerer, Warlock, Paladin, Ranger cannot. The Ritual button follows this and warns instead of blocking. Fixes the earlier "unprepared book ritual gets rows" line: it gets a Ritual button, not roll rows. (S4)
+- Counters: cantrips, always-prepared and racial spells do not count against Prepared/Known. S3 offers a manual "always prepared" toggle until S6 data exists. (S2/S3)
+- Optional entry fields, added when needed: `uses`/`recharge` (racial spells, Warlock Mystic Arcanum 6th-9th once per long rest, no slot), `ab` (casting ability override), `cls` (multiclass later). Warlock Cast uses the pact level and has no slot choice. (S4)
+- Class-list filter: Fiend expanded list and Bard Magical Secrets (10/14/18) count as on-list; Devotion's Sanctuary is always prepared though off the Paladin list. S6 data: Life, Land (8 terrains), Devotion, Fiend. Warn when preparing above the highest slot level; Paladin/Ranger level 1 has no spells. Level-up lines ("+2 book spells", "swap one known spell", "prepared count now N"); "Add to book" notes 50 gp and 2 hours per spell level (warning only). (S3)
+- Slot choice only when it can matter (spell has "At higher levels" text, or the lowest slot is spent). A Cast with no slot left shows "no slot left" and still casts on confirm (warn, never block). (S4)
+- The Spells tab shows when `c.spells` is non-empty, not only for caster classes. (S2)
+- Phone, 390px: drop the school chip from the row (shown when unfolded); checkbox area about 44px wide, Cast at least 40px tall; one line per spell level for slots ("3rd ●●○"); DC and attack merged into one pill; Strip Actions caps spell rows (concentration and damage first, then "+N more"). (S2)
+- Nice-to-have: Bard/Sorcerer "swap one known spell" as one action; a "cast as ritual (+10 min)" log line.
