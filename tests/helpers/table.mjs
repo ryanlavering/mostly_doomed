@@ -18,3 +18,14 @@ export async function twoPlayers(app, page, context) {
   await until(page, () => window.__pdTable.view().members.length === 2);
   return b;
 }
+/** A further player page (v5.3c): joins the running table with its own character. */
+export async function extraPlayer(page, context, name, charName) {
+  const meta = await page.evaluate(() => window.__pdTable.meta);
+  const c = await context.newPage(); await c.goto(page.url()); await c.waitForFunction(() => window.__pd && window.__pd.bag);
+  await c.evaluate(cn => { const o = window.__pd.charOps; for (const x of [...o.list()]) o.remove(x.id); const id = o.create(cn); o.edit(id, { hp: { max: 12, cur: 12 }, ac: 13, class: 'Rogue', level: 2 }); localStorage.setItem('pd.table.cid', id); }, charName);
+  await c.evaluate(() => import('/src/table/tablepane.js').then(m => m.toggleTable()));
+  await c.evaluate(async m => { const t = window.__pdTable; t.meta = m; await t.enter(); }, meta);
+  await until(c, () => window.__pdTable.view().ready);
+  await c.evaluate(n => window.__pdTable.submit('join', { name: n }), name);
+  return c;
+}
