@@ -6,6 +6,7 @@ title: >-
 status: Needs Review
 assignee: []
 created_date: '2026-12-16T20:50:00Z'
+updated_date: '2026-12-16T20:51:00Z'
 labels:
   - v5.0
 dependencies: []
@@ -23,3 +24,9 @@ From the 5.1 agent playtest run 7. (1) window.__pd.nextTurn() now re-renders the
 - [ ] #1 nextTurn() updates the Log tab highlight and round
 - [ ] #2 Hand-typed row linked to its unique character; unmatched names stay plain
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Bug found in 5.1 playtest run 7, tied to the hooks card PD-307 (H4 nextTurn) and the tracker (PD-290 area).
+<!-- SECTION:NOTES:END -->
