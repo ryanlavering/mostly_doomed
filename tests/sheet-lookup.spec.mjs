@@ -63,3 +63,18 @@ test('the commit Undo bar sits above the roll dock instead of over the Roll butt
   const bar = await page.locator('#undotoast').boundingBox(), dock = await page.locator('#rollbtn').boundingBox();
   expect(bar.y + bar.height).toBeLessThanOrEqual(dock.y + 1);
 });
+
+test('a player character in the tracker shows its attack rows in the look-up; hit and damage roll through the sheet', async ({ app, page }) => {
+  await app.open({ seed: 5, query: 'demo=dm' });
+  const cid = await app.run(pd => { const o = pd.charOps; o.list().slice().forEach(c => o.remove(c.id)); const id = o.create('Brun'); o.edit(id, { class: 'Fighter', level: 5, stats: { str: { base: 16 } } }); o.addItem(id, { name: 'Longsword', type: 'melee', equipped: true }); return id; });
+  await page.locator('#paneltabs [data-pane=log]').click(); await expect(page.locator('#logpanel .linit')).toBeVisible();
+  await app.run((pd, id) => { pd.bag.init.rows.push({ name: 'Brun', total: 1, kind: 'pc', cid: id }); pd.renderLog(); }, cid);
+  await page.locator('[aria-label="Look up Brun"]').click();
+  const act = page.locator('#lookup .lk-act'); await expect(act.first()).toContainText('Longsword');
+  await expect(page.locator('#lookup [aria-label="Roll Longsword to hit"]')).toContainText('+6 to hit'); await expect(page.locator('#lookup [aria-label="Roll Longsword damage"]')).toContainText('1d8');
+  const n = await app.run(pd => pd.bag.log.length); await page.locator('#lookup [aria-label="Roll Longsword to hit"]').click();
+  await expect.poll(() => app.run(pd => pd.bag.log.length)).toBe(n + 1);
+  expect(await app.run(pd => pd.bag.log.at(-1).detail)).toMatch(/d20/);
+  await page.locator('#lookup [aria-label="Roll Longsword damage"]').click();
+  await expect.poll(() => app.run(pd => pd.bag.log.length)).toBe(n + 2);
+});

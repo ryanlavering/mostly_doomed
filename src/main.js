@@ -2760,13 +2760,15 @@ function dockSheet(on){ const sp=$('sheetpane'), cl=$('charlist'), none=$('sheet
 let lookup=null, lookHist=[];
 function openLookup(spec){ if(roomNow()!=='play') $('roll').click(); if(!$('bagsheet').hidden) closeSheet(); lookup=spec; if(spec.name!=null) lookHist=[spec.name,...lookHist.filter(n=>n!==spec.name)].slice(0,6); sheetH='panel'; syncStrip(); if(roomTab.play==='sheet') dockSheet(true); else setPane('sheet'); }
 function closeLookup(){ lookup=null; dockSheet(roomTab.play==='sheet'); syncStrip(); }
+/* a PC's weapon attacks for the look-up: attack row (+bonus) and its damage row (notation from the row label), both rolled through the sheet */
+const pcActionsOf=c=>{ const rows=sheetRolls(c,packRef()); return rows.filter(r=>r.kind==='ATTACK').map(r=>{ const dk=r.key.replace(/^(s?)atk:/,'$1dmg:'), d=rows.find(x=>x.key===dk), m=d&&/\(([^)]*)\)\s*$/.exec(d.label); return {label:r.label.replace(/ attack$/i,''),hitKey:r.key,bonus:r.bonus,dmgKey:d?d.key:null,dmg:m?m[1]:'damage'}; }); };
 function drawLookup(){ if(!lookup||!bag) return; const root=$('lookup'), rows=(bag.init&&bag.init.rows)||[], L=chars.ops.list();
   const playAs=id=>{ lookup=null; selectChar(id); chars.go('sheet',id); dockSheet(true); syncStrip(); };
   const back=()=>{ lookup=null; setPane('log'); };
   const chooser=cur=>chooserSelect(el,{chars:L,creatures:rows.map(r=>r.name),current:cur,onChar:playAs,onCreature:n=>openLookup({name:n})});
   if(lookup.find!==undefined){ renderLookup(root,el,{find:lookup.find,names:[...rows.map(r=>({name:r.name,kind:'k',go:()=>openLookup({name:r.name})})),...L.map(c=>({name:c.name,kind:'c',go:()=>playAs(c.id)}))],chooser:chooser(null),onBack:back}); return; }
   const row=rows.find(r=>r.name===lookup.name)||null, c=row&&rowChar(row), mon=row&&row.pk&&findMonster(allPacks(),row.pk.p,row.pk.n), cv=row&&coverOf(row);
-  renderLookup(root,el,{row,init:bag.init,hp:row&&rowHpOf(row),ac:row&&rowAcOf(row),conds:row&&rowCondsOf(row),cover:cv?cv.name.toLowerCase():null,mon,attacks:mon?attackRolls(mon):[],charName:c&&c.name,hist:lookHist.filter(n=>n!==lookup.name&&rows.some(r=>r.name===n)),chooser:chooser(lookup.name),onBack:back,onCreature:n=>openLookup({name:n}),onPlayAs:()=>playAs(c.id),
+  renderLookup(root,el,{row,init:bag.init,hp:row&&rowHpOf(row),ac:row&&rowAcOf(row),conds:row&&rowCondsOf(row),cover:cv?cv.name.toLowerCase():null,mon,attacks:mon?attackRolls(mon):[],pcActions:c&&!mon?pcActionsOf(c):[],onSheetRoll:key=>{ if(c) sheetRoll(c.id,key,'quick'); },charName:c&&c.name,hist:lookHist.filter(n=>n!==lookup.name&&rows.some(r=>r.name===n)),chooser:chooser(lookup.name),onBack:back,onCreature:n=>openLookup({name:n}),onPlayAs:()=>playAs(c.id),
     onStep:dir=>{ const i=rows.findIndex(r=>r.name===lookup.name), n=rows.length; if(n) openLookup({name:rows[((i<0?0:i)+dir+n)%n].name}); },
     onNextTurn:()=>{ initOps.next(); const I=bag.init, w=I&&(I.rows[I.turn]||I.rows[0]); if(w) openLookup({name:w.name}); else drawLookup(); },
     onRoll:(label,n)=>{ const pr=parseNotation(n); if(pr.error) return; setOps.quickOf({name:`${row.name}: ${label}`,terms:pr.terms,mod:pr.mod}); }}); }
