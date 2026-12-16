@@ -166,3 +166,28 @@ for (const cfg of Object.keys(CONFIGS)) {
     });
   });
 }
+
+for (const cfg of Object.keys(CONFIGS)) test(`M12 spell area: a player casts a cone over two monsters, saves are marked, the hidden one stays out of the log (${cfg})`, async ({ app, page, context }) => {
+  const { b, errs, id } = await setup(app, page, context, cfg, 'M12');
+  await page.evaluate(() => { window.__pd.bag.init = { round: 1, turn: 0, rows: [{ name: 'Goblin', total: 12, kind: 'npc', hp: { cur: 7, max: 7 } }, { name: 'Imp', total: 10, kind: 'npc', hp: { cur: 9, max: 9 } }, { name: 'Hidden-CANARY', total: 5, kind: 'npc', vis: 'hidden', hp: { cur: 9, max: 9 } }] }; });
+  await place(page, 'Thorn', 1, 5); await place(page, 'Goblin', 3, 5); await place(page, 'Imp', 4, 5); await place(page, 'Hidden-CANARY', 3, 4, true);
+  await until(b, () => Object.keys(window.__pdTable.view().game.pos).length === 3);
+  await b.getByRole('button', { name: 'Cast area' }).click();
+  await b.locator('#tabledrawer select[aria-label="Area size"]').selectOption('30'); await b.locator('#tabledrawer input[aria-label="Spell name"]').fill('Burning Hands');
+  const cv = b.locator('#tabledrawer canvas');
+  await cv.click({ position: { x: 2 * 40, y: 5 * 40 + 20 } });   // origin: the corner east of Thorn
+  await cv.click({ position: { x: 6 * 40, y: 5 * 40 + 20 } });   // point east
+  await expect(b.locator('#tabledrawer')).toContainText('Hits Goblin, Imp'); await shot('M12-template', cfg, '01-aim', page, b);
+  await b.getByRole('button', { name: 'Cast', exact: true }).click();
+  await until(page, () => window.__pdTable.view().game.tpl.length === 1);
+  expect(await page.evaluate(() => window.__pdTable.view().game.tpl[0].hits)).toEqual(['m:Goblin', 'm:Imp']);
+  await expect(page.locator('#tabledrawer')).toContainText('Burning Hands'); await shot('M12-template', cfg, '02-listed', page, b);
+  const card = page.locator('#tabledrawer .card', { hasText: 'Burning Hands' });
+  await card.locator('.row', { hasText: 'Goblin' }).getByRole('button', { name: 'Failed' }).click();
+  await card.locator('.row', { hasText: 'Imp' }).getByRole('button', { name: 'Saved' }).click();
+  await until(b, () => { const e = window.__pdTable.view().game.tpl[0]; return e.saves['m:Goblin'] === false && e.saves['m:Imp'] === true; });
+  expect(await b.locator('#tabledrawer').innerText()).not.toContain('Hidden-CANARY');
+  await logClean(['Hidden-CANARY'], page, b); await shot('M12-template', cfg, '03-saves', page, b);
+  await card.getByRole('button', { name: 'Close' }).click(); await until(b, () => window.__pdTable.view().game.tpl.length === 0);
+  await finish(page, b, { errs, id, cfg });
+});

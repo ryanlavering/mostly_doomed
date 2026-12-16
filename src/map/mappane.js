@@ -5,10 +5,11 @@ import { findPath } from './path.js';
 import { provokes } from './oa.js';
 import { projectMap } from '../table/project.js';
 import * as bgm from './bg.js';
+import { cellsOf, targets, snap45, SHAPES, ABILITIES } from './template.js';
 
 const COLORS = { o: '#2a2f3a', d: '#5a4a2a', s: '#0b0c0f', D: '#8a6a2a', L: '#9a3a3a', O: '#3f6a45', h: '#33506b', t: '#2b4560', w: '#1f4f7a', u: '#000' };
 const TOOLS = [['move', 'Move'], ['o', 'Floor'], ['s', 'Wall'], ['d', 'Rough'], ['w', 'Water'], ['D', 'Door'], ['O', 'Open door'], ['L', 'Locked'], ['h', 'Half cover'], ['t', '¾ cover'], ['reveal', 'Reveal'], ['hide', 'Hide'], ['secret', 'Secret door'], ['place', 'Place token'], ['remove', 'Remove token']];
-const st = { cell: 40, tool: 'move', sel: null, dest: null, placeKey: '', free: false, local: null, localSig: '' };
+const st = { cell: 40, tool: 'move', sel: null, dest: null, placeKey: '', free: false, local: null, localSig: '', aim: null };
 const imgs = new Map();
 const hueOf = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) % 360; return `hsl(${h} 50% 50%)`; };
 const keyName = (g, key) => key[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === key.slice(2)) || {}).card || {}).name || '?' : key.slice(2);
@@ -81,7 +82,19 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
       x.restore(); x.strokeStyle = st.sel === key ? '#ffd166' : '#000'; x.lineWidth = st.sel === key ? 3 : 1.5; x.beginPath(); x.arc(cx, cy, r / 2 - 3, 0, 7); x.stroke(); x.lineWidth = 1;
     }
     for (const [key, p] of staged) { const r = p.sz * C, cx = p.x * C + r / 2, cy = p.y * C + r / 2; x.save(); x.setLineDash([5, 4]); x.strokeStyle = st.sel === key ? '#ffd166' : '#c9a0ff'; x.fillStyle = '#c9a0ff33'; x.lineWidth = 2; x.beginPath(); x.arc(cx, cy, r / 2 - 3, 0, 7); x.fill(); x.stroke(); x.restore(); x.fillStyle = '#e6d4ff'; x.font = `700 ${C * .36}px system-ui`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(keyName(g, key).slice(0, 2).toUpperCase(), cx, cy); }
+    const areaOf = tp => cellsOf(tp, m.w, m.h);
+    for (const tp of g.tpl || []) { x.fillStyle = '#ff7a3d33'; for (const [i, j] of areaOf(tp)) x.fillRect(i * C + 1, j * C + 1, C - 2, C - 2); for (const k of tp.hits) { const p = g.pos[k]; if (p) { x.strokeStyle = tp.saves[k] === true ? '#6bd48a' : tp.saves[k] === false ? '#ff5d5d' : '#ff7a3d'; x.lineWidth = 3; x.strokeRect(p.x * C + 2, p.y * C + 2, p.sz * C - 4, p.sz * C - 4); x.lineWidth = 1; } } }
+    const aim = aimTpl(); if (aim) {
+      x.fillStyle = '#ffd16655'; for (const [i, j] of areaOf(aim)) x.fillRect(i * C + 1, j * C + 1, C - 2, C - 2);
+      x.fillStyle = '#ffd166'; x.beginPath(); x.arc(aim.x * C, aim.y * C, 5, 0, 7); x.fill();
+      if (aim.shape !== 'sphere') { const rd = aim.dir * Math.PI / 180; x.strokeStyle = '#ffd166'; x.lineWidth = 2; x.beginPath(); x.moveTo(aim.x * C, aim.y * C); x.lineTo(aim.x * C + Math.cos(rd) * C * 1.5, aim.y * C + Math.sin(rd) * C * 1.5); x.stroke(); x.lineWidth = 1; }
+      for (const k of aimHits(aim)) { const p = g.pos[k] || (m.staged || {})[k]; if (p) { x.strokeStyle = '#ffd166'; x.lineWidth = 3; x.strokeRect(p.x * C + 2, p.y * C + 2, p.sz * C - 4, p.sz * C - 4); x.lineWidth = 1; } }
+    }
   };
+  /* aiming (5.3e): tap the origin (nearest grid corner), tap again to point it (snaps to 45 degrees on a phone), Cast */
+  const aimTpl = () => st.aim && st.aim.x != null ? { shape: st.aim.shape, x: st.aim.x, y: st.aim.y, dir: st.aim.dir, size: st.aim.size, ...(st.aim.shape === 'line' ? { w: 5 } : {}) } : null;
+  const aimHits = a => targets(a, { ...g.pos, ...(isDM ? m.staged || {} : {}) });   // the DM's preview includes hidden tokens; the op never does
+  const corner = e => { const r = cv.getBoundingClientRect(), k = r.width / m.w; return { x: Math.max(0, Math.min(m.w, Math.round((e.clientX - r.left) / k))), y: Math.max(0, Math.min(m.h, Math.round((e.clientY - r.top) / k))), px: (e.clientX - r.left) / k, py: (e.clientY - r.top) / k }; };
   const at = e => { const r = cv.getBoundingClientRect(); return { x: Math.floor((e.clientX - r.left) / (r.width / m.w)), y: Math.floor((e.clientY - r.top) / (r.height / m.h)) }; };
   const stagedAt = c => staged.find(([, p]) => c.x >= p.x && c.x < p.x + p.sz && c.y >= p.y && c.y < p.y + p.sz);
   const tokenAt = c => tokens.find(([, p]) => c.x >= p.x && c.x < p.x + p.sz && c.y >= p.y && c.y < p.y + p.sz);
@@ -94,6 +107,10 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
     else setKind(m, c.x, c.y, tool);
   };
   cv.addEventListener('pointerdown', e => {
+    if (st.aim) { const k = corner(e); cv.dispatchEvent(new CustomEvent('pd-map-tap', { bubbles: true, detail: { x: Math.floor(k.px), y: Math.floor(k.py) } }));
+      if (st.aim.x == null || st.aim.shape === 'sphere') { st.aim.x = k.x; st.aim.y = k.y; st.aim.pointed = false; }
+      else { let d = Math.atan2(k.py - st.aim.y, k.px - st.aim.x) * 180 / Math.PI; d = Math.round(((d % 360) + 360) % 360); st.aim.dir = innerWidth < 600 ? snap45(d) : d; st.aim.pointed = true; }
+      return redo(); }
     const c = at(e); if (c.x < 0 || c.y < 0 || c.x >= m.w || c.y >= m.h) return;
     cv.dispatchEvent(new CustomEvent('pd-map-tap', { bubbles: true, detail: c }));   // the replay recorder records the cell
     const hit = tokenAt(c);
@@ -135,6 +152,21 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
     $('div', { class: 'row' }, $('select', { 'aria-label': 'Movement mode', onchange: e => t.submit('g/mode', { move: e.target.value }) }, ...[['turn', 'Players move on their turn'], ['any', 'Players move any time'], ['dm', 'Only the DM moves']].map(([v, l]) => $('option', Object.assign({ value: v }, g.mode.move === v ? { selected: '' } : {}), l)))));
   }
   const info = [];
+  const myKey = (g.cards[me] && g.cards[me].card.cid && g.pos['c:' + g.cards[me].card.cid]) ? 'c:' + g.cards[me].card.cid : null;
+  if (isDM || myKey) {
+    if (!st.aim) kids.push($('div', { class: 'row' }, $('button', { class: 'small', onclick: () => { st.aim = { shape: 'cone', size: 15, save: 'dex', dc: 13, spell: '', x: null, y: null, dir: 0 }; st.sel = null; redo(); } }, 'Cast area')));
+    else {
+      const A = st.aim, num = (v, f) => { A[f] = v; };
+      kids.push($('div', { class: 'card' }, $('h2', {}, 'Spell area'),
+        $('div', { class: 'row' }, $('select', { 'aria-label': 'Area shape', onchange: e => { A.shape = e.target.value; redo(); } }, ...SHAPES.map(sh => $('option', Object.assign({ value: sh }, A.shape === sh ? { selected: '' } : {}), sh[0].toUpperCase() + sh.slice(1)))),
+          $('select', { 'aria-label': 'Area size', onchange: e => { A.size = +e.target.value; redo(); } }, ...[5, 10, 15, 20, 25, 30, 40, 60, 90, 120].map(n => $('option', Object.assign({ value: n }, A.size === n ? { selected: '' } : {}), n + ' ft')))),
+        $('div', { class: 'row' }, $('select', { 'aria-label': 'Save', onchange: e => { A.save = e.target.value; } }, ...ABILITIES.map(a => $('option', Object.assign({ value: a }, A.save === a ? { selected: '' } : {}), a.toUpperCase() + ' save'))),
+          $('input', { type: 'number', 'aria-label': 'Save DC', min: 1, max: 30, value: A.dc, style: 'width:70px', oninput: e => num(+e.target.value, 'dc') }),
+          $('input', { type: 'text', 'aria-label': 'Spell name', placeholder: 'Spell', maxlength: 40, value: A.spell, oninput: e => num(e.target.value, 'spell') })),
+        $('p', { class: 'muted' }, A.x == null ? 'Tap the map where the area starts.' : (A.shape === 'sphere' ? 'Tap to move the centre.' : `Tap again to point it (${A.dir}°).`) + (aimTpl() ? ` Hits ${aimHits(aimTpl()).map(k => keyName(g, k)).join(', ') || 'nobody'}.` : '')),
+        $('div', { class: 'row' }, $('button', { class: 'primary', onclick: () => { const a = aimTpl(); if (!a) return; t.submit('g/tpl', { ...a, by: isDM ? undefined : myKey, spell: A.spell, save: A.save, dc: A.dc }); st.aim = null; redo(); } }, 'Cast'), $('button', { onclick: () => { st.aim = null; redo(); } }, 'Cancel'))));
+    }
+  }
   if (isDM && st.sel && (m.staged || {})[st.sel]) { const key = st.sel; info.push($('div', { class: 'row' }, $('span', { class: 'muted' }, `${keyName(g, key)} is hidden from players.`), $('button', { class: 'small primary', onclick: () => { const p = m.staged[key], { [key]: _, ...rest } = m.staged; m.staged = rest; saveLocal(t, m); t.submit('g/place', { key, x: p.x, y: p.y, sz: p.sz }); st.sel = null; redo(); } }, 'Reveal token'))); }
   if (st.sel && g.pos[st.sel] && st.dest && st.dest.path) {
     const u = g.use[st.sel], rnd = g.proj ? g.proj.round : 0, tok = g.pos[st.sel];

@@ -68,6 +68,22 @@ function renderGame({ table: t, view, $ }) {
         r.hp ? $('span', { class: 'st' }, `${r.hp.cur}/${r.hp.max}`) : null, $('span', { class: 'band ' + r.band }, r.band)))));
   } else kids.push($('div', { class: 'card' }, $('p', { class: 'muted' }, isDM ? 'Add rows in the Log tab tracker; they appear here for players (hidden rows stay hidden).' : 'Waiting for the DM to start an encounter.')));
   kids.unshift(renderMap({ table: t, view, $, isDM, onChange: () => t.emit('state') }));   // the board comes first: it is what a table looks at (F-8)
+  /* spell areas (5.3e): who is hit, who has saved. Rolling goes through the 5.0 hook when it exists, never automatically (JC-138/139); until then the owner or DM marks pass/fail by hand */
+  if (g.tpl.length) {
+    const nameKey = k => k[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {}).card || {}).name || '?' : k.slice(2);
+    const mineKey = k => k[0] === 'c' && g.cards[me] && g.cards[me].card.cid === k.slice(2);
+    const hasRoll = typeof (pd() || {}).rollSave === 'function';
+    const rollOne = async (e, k) => { try { const r = await pd().rollSave({ actor: k[0] === 'c' ? { cid: k.slice(2) } : { row: k.slice(2) }, ability: e.save, dc: e.dc, tag: 'tpl', label: e.spell }); if (r && typeof r.ok === 'boolean') t.submit('g/tplsave', { id: e.id, key: k, ok: r.ok }); } catch {} };
+    kids.splice(1, 0, ...g.tpl.map(e => $('div', { class: 'card', 'data-key': 'tpl:' + e.id },
+      $('div', { class: 'between' }, $('h2', {}, `${e.spell || 'Area'} · ${e.shape} ${e.size} ft`), $('span', { class: 'badge' }, e.save ? `${e.save.toUpperCase()} DC ${e.dc || '?'}` : 'no save')),
+      $('p', { class: 'muted' }, `Placed by ${e.by ? nameKey(e.by) : 'the DM'}.`),
+      ...(e.hits.length ? e.hits.map(k => { const st0 = e.saves[k], can = isDM || mineKey(k);
+        return $('div', { class: 'row' }, $('span', { class: 'who' }, nameKey(k)), $('span', { class: 'badge' }, st0 === true ? 'saved' : st0 === false ? 'failed' : 'pending'),
+          ...(st0 === undefined && can && e.save ? [hasRoll ? $('button', { class: 'small', onclick: () => rollOne(e, k) }, 'Roll save') : null, $('button', { class: 'small', onclick: () => t.submit('g/tplsave', { id: e.id, key: k, ok: true }) }, 'Saved'), $('button', { class: 'small', onclick: () => t.submit('g/tplsave', { id: e.id, key: k, ok: false }) }, 'Failed')] : [])); }) : [$('p', { class: 'muted' }, 'Nobody is in the area.')]),
+      isDM && hasRoll && e.save && e.hits.some(k => k[0] === 'm' && e.saves[k] === undefined) ? $('button', { onclick: async () => { for (const k of e.hits.filter(k => k[0] === 'm' && e.saves[k] === undefined)) await rollOne(e, k); } }, 'Roll all monster saves') : null,
+      (isDM || e.a === me) ? $('div', { class: 'row' }, $('button', { class: 'small', onclick: () => t.submit('g/tplclose', { id: e.id }) }, 'Close')) : null,
+      isDM ? $('p', { class: 'muted' }, 'Apply damage in the tracker; the hits and saves are listed here.') : null)));
+  }
   /* opportunity-attack prompts: the reactor's player and the DM; the game offers, never rolls (JC-131) */
   { const tidNow = g.proj ? g.proj.round * 100 + Math.max(0, g.proj.rows.findIndex(r => r.active)) : 0;
     const mineKey = k => k[0] === 'c' && g.cards[me] && g.cards[me].card.cid === k.slice(2);

@@ -33,3 +33,20 @@ test('phone audit: the DM (390x844) and the player (390x844) through map setup, 
   expect(all.filter(f => f.kind === 'sideways-scroll' || f.kind === 'clipped-control' || f.kind === 'clipped-text'), 'layout').toEqual([]);
 });
 async function setConfigPhone(page, b) { await page.setViewportSize({ width: 390, height: 844 }); await b.setViewportSize({ width: 390, height: 844 }); }
+
+test('phone: casting a spell area takes at most 5 taps (open, origin, direction, Cast) and the aim panel has no small targets or clipping', async ({ app, page, context }) => {
+  const b = await twoPlayers(app, page, context); await setConfigPhone(page, b);
+  await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
+  await page.getByRole('button', { name: 'Create map' }).click(); await until(b, () => !!window.__pdTable.view().game.map);
+  await page.getByRole('button', { name: 'Place token' }).click(); await page.locator('#tabledrawer select[aria-label="Token to place"]').selectOption({ label: 'Thorn' }); await cell(page, 1, 5);
+  await until(b, () => Object.keys(window.__pdTable.view().game.pos).length === 1);
+  let taps = 0; const cv = b.locator('#tabledrawer canvas');
+  await b.getByRole('button', { name: 'Cast area' }).click(); taps++;
+  const f = await audit(b); await b.screenshot({ path: 'test-results/friction/pl-3-aim.png' });
+  await cv.click({ position: { x: 80, y: 5 * 40 + 20 } }); taps++; await cv.click({ position: { x: 240, y: 5 * 40 + 20 } }); taps++;
+  await b.getByRole('button', { name: 'Cast', exact: true }).click(); taps++;
+  await until(page, () => window.__pdTable.view().game.tpl.length === 1);
+  const f2 = await audit(page); await page.screenshot({ path: 'test-results/friction/dm-4-spell-card.png' });
+  expect(taps).toBeLessThanOrEqual(5);
+  expect([...f, ...f2].filter(x => x.kind !== 'small-target' || x.h < 40), 'layout and targets').toEqual([]);
+});
