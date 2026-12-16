@@ -258,6 +258,16 @@ export function spellLimits(ch) {
   else if (PREPARED[k]) { const [ab, f] = PREPARED[k]; out.prepared = Math.max(1, modOf(ch, ab) + Math.floor(L * f)); }
   return Object.keys(out).length ? out : null;
 }
+/** The spell list: c.spells entries {id, name, mode: 'known'|'book'|'prepared'|'always', prepared?, src?}. Spells carried as items (scrolls, wands, older sheets) are not here; sheetRolls still resolves those from items, so nothing is migrated. */
+export function spellEntries(ch) {
+  const out = [], seen = new Set();
+  for (const e of (ch && Array.isArray(ch.spells) ? ch.spells : [])) {
+    if (!e || typeof e !== 'object' || typeof e.name !== 'string' || !e.name.trim() || typeof e.id !== 'string' || !e.id || seen.has(e.id)) continue;
+    seen.add(e.id);
+    out.push({ id: e.id.slice(0, 40), name: e.name.trim().slice(0, 60), mode: ['book', 'prepared', 'always'].includes(e.mode) ? e.mode : 'known', ...(e.prepared === true ? { prepared: true } : {}), ...(typeof e.src === 'string' && e.src ? { src: e.src.slice(0, 40) } : {}) });
+  }
+  return out;
+}
 function refRows(ch, ref) {
   const out = [], design = ch.design ? { design: ch.design } : {}, d20 = [{ count: 1, sides: 20, ...design }], wield = wieldOf(ch, ref);
   if (!wield.list.length || /^monk$/i.test(String(ch.class || '').trim())) {   // unarmed strike: shown when no weapon is equipped (and always for a Monk); always trained; a Monk uses the better of Str and Dex and the martial arts die
@@ -265,6 +275,19 @@ function refRows(ch, ref) {
     out.push({ key: 'atk:unarmed', kind: 'ATTACK', label: 'Unarmed strike attack', tags: ['attack', 'melee'], ability: ab, bonus: m + profOf(ch), terms: d20, parts: [...P, { src: 'Proficiency', value: profOf(ch) }], notes: [] });
     if (mk) out.push({ key: 'dmg:unarmed', kind: 'DAMAGE', label: `Unarmed strike damage (1d${martialDie(levelOf(ch))} Martial Arts)`, tags: ['damage', 'melee'], ability: ab, bonus: m, terms: [{ count: 1, sides: martialDie(levelOf(ch)) }], parts: P, notes: [] });
   }
+  const addSpell = (sid, sp, ownCharges) => {
+    const cab = ch.castAbility || CAST_AB[String(ch.class || '').toLowerCase()] || (sp.classes || []).map(c => CAST_AB[String(c).toLowerCase()]).find(Boolean) || 'int', cm = modOf(ch, cab) + profOf(ch);
+    const dm = /(\d+d\d+)[^.]{0,40}?\bdamage\b/.exec(sp.text || '');
+    const lvl = isInt(sp.level, 1, 9) && !ownCharges ? sp.level : 0, hasAtk = /spell attack/i.test(sp.text || ''), hasSave = /saving throw/i.test(sp.text || '') && !hasAtk, castTag = (isCast) => lvl && isCast ? { spell: { name: sp.name, level: lvl, ...(sp.concentration ? { conc: true } : {}) } } : {};   // the roll that stands for casting spends a slot: the attack, else the damage
+    if (/spell attack/i.test(sp.text || '')) out.push({ key: 'satk:' + sid, kind: 'ATTACK', label: `${sp.name} spell attack (${cab.toUpperCase()})`, tags: ['attack', 'spell'], ability: cab, bonus: cm, terms: d20, ...castTag(true) });
+    if (/saving throw/i.test(sp.text || '') && !/spell attack/i.test(sp.text || '')) out.push({ key: 'sdc:' + sid, kind: 'DC', label: `${sp.name} save DC ${8 + cm} (${cab.toUpperCase()})`, tags: ['spell'], ability: cab, bonus: 0, terms: [], noRoll: true, dc: 8 + cm, ...castTag(true) });
+    const uc = upcastOf(sp), ucRow = uc && lvl ? { uc: { name: sp.name, base: sp.level, ...uc } } : {}, empowered = hasFeature(ch, 'empowered-evocation') && /evocation/i.test(sp.school || '');
+    if (dm) { const tiers = sp.level === 0 && !/^eldritch blast$/i.test(sp.name) ? 1 + (levelOf(ch) >= 5) + (levelOf(ch) >= 11) + (levelOf(ch) >= 17) : 1, dt0 = diceTerms(dm[1]), scaled = tiers > 1 ? dt0.map(t => ({ ...t, count: t.count * tiers })) : dt0;   // cantrips add a die at levels 5, 11 and 17
+      out.push({ key: 'sdmg:' + sid, kind: 'DAMAGE', label: `${sp.name} damage (${tiers > 1 ? tiers + dm[1].slice(dm[1].indexOf('d')) : dm[1]})`, tags: ['damage', 'spell'], ability: cab, bonus: empowered ? modOf(ch, 'int') : 0, terms: scaled, ...(empowered ? { notes: [{ trait: 'empowered', name: 'Empowered Evocation', text: 'Empowered Evocation: + Intelligence modifier to the damage' }] } : {}), ...ucRow, ...castTag(!hasAtk && !hasSave) }); }
+    const hm = /(\d+d\d+)\s*\+\s*your spellcasting ability modifier/.exec(sp.text || '');
+    if (hm && /regains? a number of hit points/i.test(sp.text || '')) { const disciple = hasFeature(ch, 'disciple-of-life') && lvl ? 2 + sp.level : 0;
+      out.push({ key: 'sheal:' + sid, kind: 'DAMAGE', label: `${sp.name} healing (${hm[1]})`, tags: ['heal', 'spell'], ability: cab, bonus: modOf(ch, cab) + disciple, terms: diceTerms(hm[1]), parts: [{ src: (ABILITY_NAMES[cab] || cab) + ' modifier', value: modOf(ch, cab) }, ...(disciple ? [{ src: 'Disciple of Life', value: disciple }] : [])], ...(disciple ? { notes: [{ trait: 'disciple', name: 'Disciple of Life', text: `Disciple of Life: +${disciple} healing` }] } : {}), ...ucRow, ...castTag(!hasAtk && !hasSave && !dm) }); }
+  };
   for (const it of ch.items || []) {
 
     const base = String(it.name || '').replace(/^\s*(scroll|wand|staff) of\s+/i, '').trim();
@@ -294,18 +317,9 @@ function refRows(ch, ref) {
     }
     const sp = ['scroll', 'generic', 'tool', 'jewelry'].includes(it.type) || /^(scroll|wand|staff) of /i.test(it.name || '') ? ref.spell(base) : null;
     if (!sp) continue;
-    const cab = ch.castAbility || CAST_AB[String(ch.class || '').toLowerCase()] || (sp.classes || []).map(c => CAST_AB[String(c).toLowerCase()]).find(Boolean) || 'int', cm = modOf(ch, cab) + profOf(ch);
-    const dm = /(\d+d\d+)[^.]{0,40}?\bdamage\b/.exec(sp.text || '');
-    const ownCharges = /^(scroll|wand|staff) of /i.test(it.name || ''), lvl = isInt(sp.level, 1, 9) && !ownCharges ? sp.level : 0, hasAtk = /spell attack/i.test(sp.text || ''), hasSave = /saving throw/i.test(sp.text || '') && !hasAtk, castTag = (isCast) => lvl && isCast ? { spell: { name: sp.name, level: lvl, ...(sp.concentration ? { conc: true } : {}) } } : {};   // the roll that stands for casting spends a slot: the attack, else the damage
-    if (/spell attack/i.test(sp.text || '')) out.push({ key: 'satk:' + it.id, kind: 'ATTACK', label: `${sp.name} spell attack (${cab.toUpperCase()})`, tags: ['attack', 'spell'], ability: cab, bonus: cm, terms: d20, ...castTag(true) });
-    if (/saving throw/i.test(sp.text || '') && !/spell attack/i.test(sp.text || '')) out.push({ key: 'sdc:' + it.id, kind: 'DC', label: `${sp.name} save DC ${8 + cm} (${cab.toUpperCase()})`, tags: ['spell'], ability: cab, bonus: 0, terms: [], noRoll: true, dc: 8 + cm, ...castTag(true) });
-    const uc = upcastOf(sp), ucRow = uc && lvl ? { uc: { name: sp.name, base: sp.level, ...uc } } : {}, empowered = hasFeature(ch, 'empowered-evocation') && /evocation/i.test(sp.school || '');
-    if (dm) { const tiers = sp.level === 0 && !/^eldritch blast$/i.test(sp.name) ? 1 + (levelOf(ch) >= 5) + (levelOf(ch) >= 11) + (levelOf(ch) >= 17) : 1, dt0 = diceTerms(dm[1]), scaled = tiers > 1 ? dt0.map(t => ({ ...t, count: t.count * tiers })) : dt0;   // cantrips add a die at levels 5, 11 and 17
-      out.push({ key: 'sdmg:' + it.id, kind: 'DAMAGE', label: `${sp.name} damage (${tiers > 1 ? tiers + dm[1].slice(dm[1].indexOf('d')) : dm[1]})`, tags: ['damage', 'spell'], ability: cab, bonus: empowered ? modOf(ch, 'int') : 0, terms: scaled, ...(empowered ? { notes: [{ trait: 'empowered', name: 'Empowered Evocation', text: 'Empowered Evocation: + Intelligence modifier to the damage' }] } : {}), ...ucRow, ...castTag(!hasAtk && !hasSave) }); }
-    const hm = /(\d+d\d+)\s*\+\s*your spellcasting ability modifier/.exec(sp.text || '');
-    if (hm && /regains? a number of hit points/i.test(sp.text || '')) { const disciple = hasFeature(ch, 'disciple-of-life') && lvl ? 2 + sp.level : 0;
-      out.push({ key: 'sheal:' + it.id, kind: 'DAMAGE', label: `${sp.name} healing (${hm[1]})`, tags: ['heal', 'spell'], ability: cab, bonus: modOf(ch, cab) + disciple, terms: diceTerms(hm[1]), parts: [{ src: (ABILITY_NAMES[cab] || cab) + ' modifier', value: modOf(ch, cab) }, ...(disciple ? [{ src: 'Disciple of Life', value: disciple }] : [])], ...(disciple ? { notes: [{ trait: 'disciple', name: 'Disciple of Life', text: `Disciple of Life: +${disciple} healing` }] } : {}), ...ucRow, ...castTag(!hasAtk && !hasSave && !dm) }); }
+    addSpell(it.id, sp, /^(scroll|wand|staff) of /i.test(it.name || ''));
   }
+  for (const e of spellEntries(ch)) { const sp = ref.spell(e.name); if (sp && (e.mode !== 'book' || e.prepared || sp.level === 0)) addSpell(e.id, sp, false); }   // list spells (c.spells) share the rows of item spells; row keys use the entry id; a spellbook spell has rows only when prepared (or a cantrip)
   return out;
 }
 
@@ -381,6 +395,7 @@ export function normalizeCharacter(raw) {
     }
   }
   if ('traits' in c) { if (Array.isArray(c.traits)) c.traits = [...new Set(c.traits.filter(t => typeof t === 'string' && t))].slice(0, LIMITS.traits); else drop('traits', 'must be a list'); }
+  if ('spells' in c) { if (Array.isArray(c.spells)) { c.spells = spellEntries(c).slice(0, 200); if (!c.spells.length) delete c.spells; } else drop('spells', 'must be a list'); }   // v5.0 spell list; see docs/design/spell-list.md
   if ('items' in c) {
     if (!Array.isArray(c.items)) drop('items', 'must be a list');
     else { const ids = new Set(), out = []; for (const it of c.items.slice(0, LIMITS.items)) { const ok = checkItem(it); if (!ok || ids.has(ok.id)) { dropped.push(`character ${label}: an item was not valid`); continue; } ids.add(ok.id); out.push(ok); } c.items = out; }
