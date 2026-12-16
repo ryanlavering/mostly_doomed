@@ -45,6 +45,11 @@ export function renderLookup(root, el, d) {
       hit.type = dmg.type = 'button'; hit.onclick = () => d.onRoll(a.label + ' to hit', a.hit); dmg.onclick = () => d.onRoll(a.label + ' damage', a.dmg); hit.setAttribute('aria-label', `Roll ${a.label} to hit`); dmg.setAttribute('aria-label', `Roll ${a.label} damage`);
       row.append(nm, hit, dmg); root.append(row);
     }
+    if (d.mon.abilities) {   // DM ease: a monster's saves and checks are one tap (no proficiency data in the pack, so a save is the ability modifier)
+      root.append(el('div', 'ch-lbl', 'Saves and checks')); const ab = el('div', 'lk-abil'); ab.id = 'lkabil';
+      for (const k of ['str', 'dex', 'con', 'int', 'wis', 'cha']) { const sc = d.mon.abilities[k]; if (sc === undefined) continue; const m = Math.floor(sc / 2 - 5), t = (m >= 0 ? '+' : '') + m, b = el('button', 'btn lk-ab', ''); b.type = 'button'; b.dataset.ab = k; b.append(el('small', '', k.toUpperCase()), document.createTextNode(' ' + t)); b.setAttribute('aria-label', `Roll ${k.toUpperCase()} ${t} (check or save)`); b.onclick = () => d.onRoll(k.toUpperCase() + ' check or save', 'd20' + (m ? t : '')); ab.append(b); }
+      root.append(ab);
+    }
   } else if (d.pcActions && d.pcActions.length) {   // a player character: its weapon attacks, rolled through the sheet (every switch and feature counts)
     root.append(el('div', 'ch-lbl', 'Actions'));
     for (const a of d.pcActions) {

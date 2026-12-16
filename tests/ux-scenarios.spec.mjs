@@ -68,3 +68,12 @@ test('UX scenario: after tapping an attack on a phone, the Pick up chip sits cle
     for (const e of document.querySelectorAll('#stage *')) { if (p.contains(e) || e === p || !e.offsetParent || e.children.length || e.tagName === 'CANVAS' || !e.textContent.trim()) continue; const b = e.getBoundingClientRect(); if (b.width && b.left < q.right && b.right > q.left && b.top < q.bottom && b.bottom > q.top) out.push(e.textContent.trim().slice(0, 30)); } return out; });
   expect(clash, 'Pick up overlaps').toEqual([]);
 });
+
+test('playtest round 2: the docked sheet header shows a long character name in full (wraps, no "Thor…")', async ({ app, page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 }); await app.open({ seed: 5 });
+  await app.run(pd => { const o = pd.charOps; o.list().slice().forEach(c => o.remove(c.id)); const id = o.create('Thorin Stonehammer'); o.edit(id, { class: 'Rogue', level: 5, species: 'Hill Dwarf', hitDie: 8, hp: { max: 38, cur: 38 } }); });
+  await app.nav.openSheet();
+  const t = page.locator('#sheetpane .ch-t').first(); await expect(t).toContainText('Thorin Stonehammer');
+  const fits = await t.evaluate(e => e.scrollHeight <= e.clientHeight + 1 && e.scrollWidth <= e.clientWidth + 1);
+  expect(fits, 'name fits its box without clipping').toBe(true);
+});
