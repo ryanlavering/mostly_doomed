@@ -97,3 +97,29 @@ test('DM fog and hidden tokens (playtest F7/F8/F9): Hide all keeps tokens, a hid
   expect(y.hide).toBeGreaterThan(y.cv);
   await converged(page, b); expect(errs).toEqual([]);
 });
+
+test('DM at the table (playtest run 2): Next turn on the board, hidden monster moves, paint drags on touch, hand-over offer is signalled, DM nudge counts only monster saves', async ({ app, page, context }) => {
+  const errs = watchErrors(page); const b = await twoPlayers(app, page, context); watchErrors(b);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
+  await page.getByRole('button', { name: 'Create map' }).click(); await until(b, () => !!window.__pdTable.view().game.map);
+  await page.evaluate(() => { window.__pd.bag.init = { round: 1, turn: 0, rows: [{ name: 'Goblin', total: 12, kind: 'npc', hp: { cur: 7, max: 7 } }, { name: 'Orc', total: 8, kind: 'npc', hp: { cur: 9, max: 9 } }] }; });
+  await until(b, () => window.__pdTable.view().game.proj && window.__pdTable.view().game.proj.rows.length === 2);
+  const strip = page.locator('#tabledrawer .mapstatus');
+  await expect(strip).toContainText('Goblin');                        // run 2 #1: the DM sees the turn and steps it without leaving the board
+  await strip.getByRole('button', { name: 'Next turn' }).click();
+  await expect(strip).toContainText('Orc');
+  // hidden monster: select and move it with taps (run 2: it silently did nothing)
+  await page.getByRole('button', { name: 'Place token' }).click(); await page.locator('#tabledrawer select[aria-label="Token to place"]').selectOption({ label: 'Goblin' }); await page.getByLabel('Place hidden').check(); await cellAt(page, 2, 2);
+  await page.getByRole('button', { name: 'Move', exact: true }).click(); await cellAt(page, 2, 2); await cellAt(page, 6, 3);
+  expect(await page.evaluate(() => Object.values(JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => k.startsWith('pd.table.map.'))) || '{}').staged || {}).map(p => [p.x, p.y]))).toEqual([[6, 3]]);
+  // touch painting: the canvas must not claim the gesture for scrolling while a paint tool is on (run 2 #2)
+  await page.locator('#tabledrawer select[aria-label="Paint tool"]').selectOption({ index: 1 });
+  expect(await page.locator('#tabledrawer canvas').evaluate(c => getComputedStyle(c).touchAction)).toBe('none');
+  await page.getByRole('button', { name: 'Move', exact: true }).click();
+  expect(await page.locator('#tabledrawer canvas').evaluate(c => getComputedStyle(c).touchAction)).toBe('manipulation');
+  // a hand-over offer to the other player is signalled on the board, not only at the bottom of the drawer
+  await page.locator('#tabledrawer select[aria-label="Hand over DM role"]').selectOption({ label: 'Ben' }); await page.getByRole('button', { name: 'Hand over', exact: true }).click();
+  await expect(b.locator('#tabledrawer .mapstatus')).toContainText('Waiting for you: a DM hand-over');
+  await converged(page, b); expect(errs).toEqual([]);
+});

@@ -1,7 +1,7 @@
 /* v5.2 map pane: a 2D canvas in the Table drawer (docs/design/v5.2-map.md, JC-129). Players see the projected map from the op log;
    the DM edits the FULL map, stored on this device only (localStorage, never an op) and publishes projectMap() as g/map. Tap-tap movement with a priced path preview. */
 import { makeMap, setKind, kindAt, encode, decode, seen } from './grid.js';
-import { findPath } from './path.js';
+import { findPath, stands } from './path.js';
 import { provokes } from './oa.js';
 import { projectMap } from '../table/project.js';
 import * as bgm from './bg.js';
@@ -50,7 +50,7 @@ function speedOf(g, key) { const c = key[0] === 'c' && Object.values(g.cards).fi
 function budget(g, key) { const u = g.use[key], used = u && u.tid === (g.proj ? g.proj.round * 100 + Math.max(0, g.proj.rows.findIndex(r => r.active)) : 0) ? u : { ft: 0, dash: false };
   return { used: used.ft, max: speedOf(g, key) * (used.dash ? 2 : 1) }; }
 
-export function renderMap({ table: t, view, $, isDM, onChange }) {
+export function renderMap({ table: t, view, $, isDM, onChange, waiting = [] }) {
   const g = view.game, me = view.me, redo = () => onChange && onChange();
   const m = isDM ? st.local || (st.local = loadLocal(t)) : g.map, kids = [];
   const mine = key => isDM || (key[0] === 'c' && g.cards[me] && g.cards[me].card.cid === key.slice(2));
@@ -63,7 +63,7 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
     kids.push($('div', { class: 'row' }, sz, $('button', { class: 'small', onclick: () => { const n = +sz.value, nm = makeMap(n, n); nm.unrevealed = []; nm.secret = []; nm.label = ''; st.local = nm; saveLocal(t, nm); redo(); } }, m ? 'New map' : 'Create map')));
   }
   if (!m) return $('div', { class: 'card' }, $('h2', {}, 'Map'), ...kids, $('p', { class: 'muted' }, isDM ? 'Create a map to start. It stays on this device; players see only what you reveal.' : 'The DM has not shared a map yet.'));
-  const C = st.cell, cv = $('canvas', { width: m.w * C, height: m.h * C, 'aria-label': 'Map', 'data-map': '1', 'data-w': m.w, 'data-h': m.h, style: 'touch-action:manipulation;max-width:none;background:#000;border-radius:8px' });
+  const C = st.cell, cv = $('canvas', { width: m.w * C, height: m.h * C, 'aria-label': 'Map', 'data-map': '1', 'data-w': m.w, 'data-h': m.h, style: `touch-action:${isDM && !['move', 'place', 'remove'].includes(st.tool) ? 'none' : 'manipulation'};max-width:none;background:#000;border-radius:8px` });
   const staged = isDM ? Object.entries(m.staged || {}) : [], tokens = Object.entries(g.pos).filter(([k, p]) => isDM || mine(k) || seen(g.map, p));   // players do not see tokens standing in unknown fog
   const draw = () => {
     const x = cv.getContext('2d'); x.clearRect(0, 0, cv.width, cv.height);
@@ -121,6 +121,8 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
     if (isDM && st.tool === 'place') { if (st.placeKey) { if (st.hidden) { m.staged = { ...(m.staged || {}), [st.placeKey]: { x: c.x, y: c.y, sz: 1 } }; saveLocal(t, m); st.hidden = false; /* one-shot: the next token is visible again (playtest F9) */ } else t.submit('g/place', { key: st.placeKey, x: c.x, y: c.y, sz: 1 }); st.placeKey = ''; st.tool = 'move'; } return redo(); }
     if (isDM && st.tool === 'remove') { const sg = stagedAt(c); if (sg) { const { [sg[0]]: _, ...rest } = m.staged; m.staged = rest; saveLocal(t, m); return redo(); } if (hit) t.submit('g/unplace', { key: hit[0] }); return; }
     if (isDM && st.tool === 'move' && !hit && stagedAt(c)) { st.sel = stagedAt(c)[0]; st.dest = null; return redo(); }
+    // a hidden (staged) token moves with one tap, no rules: it is not on the public board yet (playtest run 2)
+    if (isDM && st.tool === 'move' && st.sel && (m.staged || {})[st.sel] && !hit && !stagedAt(c) && stands(m, c.x, c.y, m.staged[st.sel].sz || 1)) { m.staged = { ...m.staged, [st.sel]: { ...m.staged[st.sel], x: c.x, y: c.y } }; saveLocal(t, m); return redo(); }
     if (isDM && st.tool !== 'move') { st.painting = true; paint(c); draw(); cv.setPointerCapture(e.pointerId); return; }
     // movement: select own token, then tap a destination (preview), tap the same cell again to commit
     if (hit && mine(hit[0]) && st.sel !== hit[0]) { st.sel = hit[0]; st.dest = null; return redo(); }
@@ -150,7 +152,7 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
     if (st.tool === 'place') {
       const free = [...Object.values(g.cards).filter(c => c.card.cid).map(c => ['c:' + c.card.cid, c.card.name]), ...(((window.__pd && window.__pd.bag && window.__pd.bag.init && window.__pd.bag.init.rows) || []).filter(r => r.kind !== 'pc').map(r => ['m:' + r.name, r.name]))].filter(([k]) => !g.pos[k]);
       const sel = $('select', { 'aria-label': 'Token to place', onchange: () => { st.placeKey = sel.value; } }, $('option', { value: '' }, 'Pick a token, then tap the map…'), ...free.map(([k, n]) => $('option', Object.assign({ value: k }, k === st.placeKey ? { selected: '' } : {}), n)));
-      kids.push(sel, $('label', { class: 'muted' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': 'Place hidden', onchange: e => { st.hidden = e.target.checked; } }, st.hidden ? { checked: '' } : {})), ' Place hidden (only you see it until revealed)'));
+      kids.push($('div', { class: 'row' }, sel, $('label', { class: 'muted' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': 'Place hidden', onchange: e => { st.hidden = e.target.checked; } }, st.hidden ? { checked: '' } : {})), ' Hidden (only you see it until revealed)')));
     }
     below.push($('div', { class: 'row' }, $('button', { class: 'small', onclick: () => { m.unrevealed = []; saveLocal(t, m); redo(); } }, 'Reveal all'), $('button', { class: 'small', onclick: () => { m.unrevealed = Array.from({ length: m.w * m.h }, (_, i) => (i % m.w) + ',' + Math.floor(i / m.w)); saveLocal(t, m); redo(); } }, 'Hide all'),
       $('label', { class: 'muted' }, $('input', Object.assign({ type: 'checkbox', onchange: e => { st.free = e.target.checked; } }, st.free ? { checked: '' } : {})), ' Free move (no rules)'),
@@ -160,7 +162,7 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
   const info = [];
   const myKey = (g.cards[me] && g.cards[me].card.cid && g.pos['c:' + g.cards[me].card.cid]) ? 'c:' + g.cards[me].card.cid : null;
   if (isDM || myKey) {
-    if (!st.aim) kids.push($('div', { class: 'row' }, $('button', { class: 'small', onclick: () => { st.aim = { shape: 'cone', size: 15, save: 'dex', dc: 13, spell: '', x: null, y: null, dir: 0 }; st.sel = null; redo(); } }, 'Cast area')));
+    if (!st.aim) (isDM ? below : kids).push($('div', { class: 'row' }, $('button', { class: 'small', onclick: () => { st.aim = { shape: 'cone', size: 15, save: 'dex', dc: 13, spell: '', x: null, y: null, dir: 0 }; st.sel = null; redo(); } }, 'Cast area')));
     else {
       const A = st.aim, num = (v, f) => { A[f] = v; };
       kids.push($('div', { class: 'card' }, $('h2', {}, 'Spell area'),
@@ -173,7 +175,7 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
         $('div', { class: 'row' }, $('button', { class: 'primary', onclick: () => { const a = aimTpl(); if (!a) return; t.submit('g/tpl', { ...a, by: isDM ? undefined : myKey, spell: A.spell, save: A.save, dc: A.dc }); st.aim = null; redo(); } }, 'Cast'), $('button', { onclick: () => { st.aim = null; redo(); } }, 'Cancel'))));
     }
   }
-  if (isDM && st.sel && (m.staged || {})[st.sel]) { const key = st.sel; info.push($('div', { class: 'row' }, $('span', { class: 'muted' }, `${keyName(g, key)} is hidden from players.`), $('button', { class: 'small primary', onclick: () => { const p = m.staged[key], { [key]: _, ...rest } = m.staged; m.staged = rest; saveLocal(t, m); t.submit('g/place', { key, x: p.x, y: p.y, sz: p.sz }); st.sel = null; redo(); } }, 'Reveal token'))); }
+  if (isDM && st.sel && (m.staged || {})[st.sel]) { const key = st.sel; info.push($('div', { class: 'row' }, $('span', { class: 'muted' }, `${keyName(g, key)} is hidden from players. Tap a cell to move it.`), $('button', { class: 'small primary', onclick: () => { const p = m.staged[key], { [key]: _, ...rest } = m.staged; m.staged = rest; saveLocal(t, m); t.submit('g/place', { key, x: p.x, y: p.y, sz: p.sz }); st.sel = null; redo(); } }, 'Reveal token'))); }
   if (st.sel && g.pos[st.sel] && st.dest && st.dest.path) {
     const u = g.use[st.sel], rnd = g.proj ? g.proj.round : 0, tok = g.pos[st.sel];
     const hits = provokes(tok, st.dest.path, Object.entries(g.pos).filter(([k]) => k !== st.sel).map(([k, p]) => ({ key: k, ...p, hostile: k[0] !== st.sel[0], reacted: g.reacted[k] === rnd, conds: [] })), { disengaged: !!(u && u.dis) });
@@ -183,11 +185,11 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
   else if (st.sel && g.pos[st.sel]) { const b = budget(g, st.sel); info.push($('p', {}, `${keyName(g, st.sel)}: ${b.used}/${b.max} ft used.`, st.dest ? (st.dest.path ? ` Tap again to move ${st.dest.ft} ft${b.used + st.dest.ft > b.max ? ' (over budget)' : ''}.` : (isDM && st.free ? ' Tap again to move freely.' : ' No way there.')) : ' Tap a destination.')); }
   const zoom = $('div', { class: 'row' }, $('button', { class: 'small', onclick: () => { st.cell = Math.max(24, st.cell - 8); redo(); } }, 'Zoom −'), $('button', { class: 'small', onclick: () => { st.cell = Math.min(72, st.cell + 8); redo(); } }, 'Zoom +'));
   /* the status strip sits ABOVE the board with a reserved height, so move feedback is never below the fold and the board does not jump between taps (5.4 session playtest) */
-  if (!info.length) { const act = g.proj && g.proj.rows.find(r => r.active); if (act) { const mine = g.cards[me] && g.cards[me].card.cid && act.cid === g.cards[me].card.cid; info.push($('p', { class: 'muted' }, mine ? `Your turn, ${act.name}. Tap your token, then where it goes.` : `${act.name}'s turn.`)); } }
+  if (!info.length && !st.aim) { const act = g.proj && g.proj.rows.find(r => r.active); if (act) { const mine = g.cards[me] && g.cards[me].card.cid && act.cid === g.cards[me].card.cid; info.push($('p', { class: 'muted' }, mine ? `Your turn, ${act.name}. Tap your token, then where it goes.` : `${act.name}'s turn.`)); } }
   if (isDM) { const vis = new Set(((g.proj && g.proj.rows) || []).map(r => 'm:' + r.name)); const leaks = Object.keys(m.staged || {}).filter(k => vis.has(k)); if (leaks.length) info.push($('p', { class: 'muted' }, `${leaks.map(k => k.slice(2)).join(', ')} ${leaks.length > 1 ? 'are' : 'is'} hidden on the map but still listed in the initiative; hide the row in the Log tracker too.`)); }   // playtest F8
   /* things waiting on me sit in cards below the board, off screen on a phone: say so here, with a jump (5.4 session playtest) */
   { const tidNow = g.proj ? g.proj.round * 100 + Math.max(0, g.proj.rows.findIndex(r => r.active)) : 0, myK = g.cards[me] && g.cards[me].card.cid ? 'c:' + g.cards[me].card.cid : null;
-    const oaN = g.oa.filter(o => o.tid === tidNow && (isDM || o.reactor === myK)).length, saveN = g.tpl.filter(e => e.save).reduce((n, e) => n + e.hits.filter(k => e.saves[k] === undefined && (isDM || k === myK)).length, 0), N = oaN + saveN;
-    if (N) info.unshift($('div', { class: 'row' }, $('span', {}, `Waiting for you: ${[oaN ? `${oaN} reaction${oaN > 1 ? 's' : ''}` : '', saveN ? `${saveN} save${saveN > 1 ? 's' : ''}` : ''].filter(Boolean).join(', ')}.`), $('button', { class: 'small primary', onclick: () => { const e = document.querySelector('#tabledrawer [data-pending]'); if (e) e.scrollIntoView({ block: 'center', behavior: 'smooth' }); } }, 'Show'))); }
-  return $('div', { class: 'card' }, $('h2', {}, m.label || 'Map'), ...kids, $('div', { class: 'mapstatus', 'aria-live': 'polite' }, ...info), $('div', { style: 'overflow:auto;max-height:70vh;border-radius:8px;width:0;min-width:100%' }, cv), zoom, ...below);
+    const offerN = waiting.length, oaN = g.oa.filter(o => o.tid === tidNow && (isDM || o.reactor === myK)).length, saveN = g.tpl.filter(e => e.save).reduce((n, e) => n + e.hits.filter(k => e.saves[k] === undefined && (isDM ? k[0] === 'm' : k === myK)).length, 0), N = oaN + saveN + offerN;
+    if (N) info.unshift($('div', { class: 'row' }, $('span', {}, `Waiting for you: ${[oaN ? `${oaN} reaction${oaN > 1 ? 's' : ''}` : '', saveN ? `${saveN} save${saveN > 1 ? 's' : ''}` : '', ...waiting].filter(Boolean).join(', ')}.`), $('button', { class: 'small primary', onclick: () => { const e = document.querySelector('#tabledrawer [data-pending]'); if (e) e.scrollIntoView({ block: 'center', behavior: 'smooth' }); } }, 'Show'))); }
+  return $('div', { class: 'card' }, $('h2', {}, m.label || 'Map'), ...kids, $('div', { class: 'mapstatus' + (isDM ? ' dm' : ''), 'aria-live': 'polite' }, ...(isDM && g.proj && g.proj.rows.length ? [$('div', { class: 'row' }, $('span', { class: 'muted' }, `Round ${g.proj.round}${(g.proj.rows.find(r => r.active) || {}).name ? ' · ' + g.proj.rows.find(r => r.active).name : ''}`), $('button', { class: 'small', onclick: () => { const p = window.__pd; if (p && typeof p.nextTurn === 'function') p.nextTurn(); } }, 'Next turn'))] : []), ...info), $('div', { style: 'overflow:auto;max-height:70vh;border-radius:8px;width:0;min-width:100%' }, cv), zoom, ...below);
 }
