@@ -3,7 +3,7 @@
 // Shots (every step, both seats): test-results/session/<cfg>/. Findings: docs/playtest/v5.4-session-findings.md. Run: npm test -- table-session
 import { test, expect } from './helpers/app.mjs';
 import { twoPlayers, until, extraPlayer } from './helpers/table.mjs';
-import { CONFIGS, setConfig, watchErrors, converged, noOverflow, startRecording, saveRecording } from './helpers/matrix.mjs';
+import { CONFIGS, setConfig, watchErrors, converged, noOverflow, startRecording, saveRecording, logClean } from './helpers/matrix.mjs';
 import { audit } from './helpers/friction.mjs';
 import { mkdirSync } from 'node:fs';
 
@@ -121,5 +121,26 @@ test('DM at the table (playtest run 2): Next turn on the board, hidden monster m
   // a hand-over offer to the other player is signalled on the board, not only at the bottom of the drawer
   await page.locator('#tabledrawer select[aria-label="Hand over DM role"]').selectOption({ label: 'Ben' }); await page.getByRole('button', { name: 'Hand over', exact: true }).click();
   await expect(b.locator('#tabledrawer .mapstatus')).toContainText('Waiting for you: a DM hand-over');
+  await converged(page, b); expect(errs).toEqual([]);
+});
+
+test('DM spell area over a hidden token (playtest run 3 P2): the card says who is hidden in it; nothing about it enters the shared state; Cast needs an aim; Next turn ignores a double tap', async ({ app, page, context }) => {
+  const errs = watchErrors(page); const b = await twoPlayers(app, page, context); watchErrors(b);
+  await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
+  await page.getByRole('button', { name: 'Create map' }).click(); await until(b, () => !!window.__pdTable.view().game.map);
+  await page.evaluate(() => { window.__pd.bag.init = { round: 1, turn: 0, rows: [{ name: 'Goblin', total: 12, kind: 'npc', hp: { cur: 7, max: 7 } }, { name: 'Orc', total: 8, kind: 'npc', vis: 'hidden', hp: { cur: 9, max: 9 } }, { name: 'Imp', total: 5, kind: 'npc', hp: { cur: 3, max: 3 } }] }; });
+  await until(b, () => window.__pdTable.view().game.proj && window.__pdTable.view().game.proj.rows.length === 2);
+  await page.getByRole('button', { name: 'Place token' }).click(); await page.locator('#tabledrawer select[aria-label="Token to place"]').selectOption({ label: 'Orc' }); await page.getByLabel('Place hidden').check(); await cellAt(page, 4, 4);
+  await page.getByRole('button', { name: 'Cast area' }).click();
+  await expect(page.getByRole('button', { name: 'Cast', exact: true })).toBeDisabled();
+  await page.locator('#tabledrawer select[aria-label="Area shape"]').selectOption('sphere'); await page.locator('#tabledrawer select[aria-label="Save"]').selectOption({ index: 1 });
+  await cellAt(page, 4, 4); await expect(page.getByRole('button', { name: 'Cast', exact: true })).toBeEnabled(); await page.getByRole('button', { name: 'Cast', exact: true }).click();
+  await until(page, () => window.__pdTable.view().game.tpl.length === 1);
+  await expect(page.locator('#tabledrawer')).toContainText('hidden from players and not tracked here: Orc');
+  await logClean(['Orc'], b);   // the player's op log never names the hidden token
+  expect(await b.evaluate(() => JSON.stringify(window.__pdTable.view().game.tpl))).not.toContain('Orc');
+  const turn = () => page.evaluate(() => window.__pd.bag.init.turn);
+  const before = await turn(); await page.getByRole('button', { name: 'Next turn' }).dblclick(); await page.waitForTimeout(500);
+  expect(await turn()).toBe((before + 1) % 3);
   await converged(page, b); expect(errs).toEqual([]);
 });

@@ -7,7 +7,8 @@ import { projectTracker, publicCard, publicRoll, rebuildTracker } from './projec
 import { passivePerception, speedOf } from '../characters.js';
 import { acOf } from '../armor.js';
 const acNow = ch => { try { const a = (!ch.system || ch.system === '5e') && acOf(ch, null); return a && Number.isFinite(a.ac) ? a.ac : ch.ac; } catch { return ch.ac; } };   // the sheet's worked-out AC (armor, Unarmored Defense...), the typed AC as fallback
-import { renderMap, publishMap, bgWhisper, exportLocal, importLocal } from '../map/mappane.js';
+import { renderMap, publishMap, bgWhisper, exportLocal, importLocal, loadLocal } from '../map/mappane.js';
+import { targets as areaTargets } from '../map/template.js';
 
 const POLL_MS = 500;
 const CSS = `
@@ -83,6 +84,7 @@ function renderGame({ table: t, view, $ }) {
           ...(st0 === undefined && can && e.save ? [hasRoll ? $('button', { class: 'small', onclick: () => rollOne(e, k) }, 'Roll save') : null, $('button', { class: 'small', onclick: () => t.submit('g/tplsave', { id: e.id, key: k, ok: true }) }, 'Saved'), $('button', { class: 'small', onclick: () => t.submit('g/tplsave', { id: e.id, key: k, ok: false }) }, 'Failed')] : [])); }) : [$('p', { class: 'muted' }, 'Nobody is in the area.')]),
       isDM && hasRoll && e.save && e.hits.some(k => k[0] === 'm' && e.saves[k] === undefined) ? $('button', { onclick: async () => { for (const k of e.hits.filter(k => k[0] === 'm' && e.saves[k] === undefined)) await rollOne(e, k); } }, 'Roll all monster saves') : null,
       (isDM || e.a === me) ? $('div', { class: 'row' }, $('button', { class: 'small', onclick: () => t.submit('g/tplclose', { id: e.id }) }, 'Close')) : null,
+      ...(isDM ? (() => { const lm = loadLocal(t), hid = lm && lm.staged ? areaTargets(e, lm.staged) : []; return hid.length ? [$('p', { class: 'muted' }, `Also in this area, hidden from players and not tracked here: ${hid.map(nameKey).join(', ')}. Roll ${hid.length > 1 ? 'their' : 'its'} save yourself.`)] : []; })() : []),
       isDM ? $('p', { class: 'muted' }, 'Apply damage in the tracker; the hits and saves are listed here.') : null)));
   }
   /* opportunity-attack prompts: the reactor's player and the DM; the game offers, never rolls (JC-131) */
