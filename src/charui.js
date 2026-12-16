@@ -386,7 +386,16 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
       wrap.append(strip);
     }
     {   // slice 7: what the class, subclass, species and background give, with the SRD text; the ones the app applies to your rolls say so
-      const due = choicesDue(c); if (due.length) { const box = el('div', 'ch-hint ch-due'); box.id = 'chdue'; box.append(el('b', '', 'To decide: '), document.createTextNode(due.map(x => x.text).join(' '))); wrap.append(box); }
+      const due = choicesDue(c); if (due.length) { const box = el('div', 'ch-hint ch-due'); box.id = 'chdue'; box.append(el('b', '', 'To decide: '), document.createTextNode(due.map(x => x.text).join(' ')));
+        const pick = (label, fn) => { const b = btn(label, '', () => { fn(); go('sheet', c.id); }); b.classList.add('ch-chip'); b.style.minHeight = '34px'; return b; };
+        if (due.some(x => x.id === 'fighting-style')) { const row = el('div', 'ch-chips'); row.dataset.pick = 'fighting-style';   // slice 7c: one tap picks the style (it is a trait, so Edit can still change it)
+          for (const [id, tr] of Object.entries(TRAITS)) if (/^style-/.test(id) && traitFits(tr, c)) { const b = pick(tr.name.replace(/^Fighting Style: /, ''), () => ops.edit(c.id, { traits: [...(c.traits || []), id] })); b.title = tr.summary; b.dataset.id = id; row.append(b); }
+          box.append(row); }
+        if (due.some(x => x.id === 'expertise')) { const row = el('div', 'ch-chips'); row.dataset.pick = 'expertise';   // tap a skill you are proficient in to double it
+          for (const [sk, v] of Object.entries((c.proficient && c.proficient.skills) || {})) if (v === 1) { const b = pick(sk.replace(/\b\w/g, m => m.toUpperCase()), () => ops.edit(c.id, { proficient: { ...c.proficient, skills: { ...c.proficient.skills, [sk]: 2 } } })); b.dataset.skill = sk; row.append(b); }
+          if (!row.childNodes.length) row.append(el('small', 'ch-hint', 'Tick your skill proficiencies in Edit first, then pick here.'));
+          box.append(row); }
+        wrap.append(box); }
       const fl = featureListOf(c); if (fl.length) { const d = el('details', 'ch-fold'); d.id = 'chfeatures'; const sm = el('summary', '', `Features (${fl.length})`); d.append(sm);
         for (const f of fl) { const row = el('div', 'ch-feat'); row.dataset.id = f.id; row.append(el('b', '', f.name), el('small', '', ` ${f.source}${f.applied ? ' · applied to your rolls' : ''}`), el('p', 'ch-hint', f.text)); d.append(row); } wrap.append(d); }
     }

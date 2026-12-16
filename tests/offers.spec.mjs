@@ -163,3 +163,24 @@ apptest('the Inspired chip cycles the die on a phone: off, d6, d8, d10, d12, off
   for (const t of ['Inspired d6', 'Inspired d8', 'Inspired d10', 'Inspired d12', 'Inspired']) { await chip().click(); await appexpect(chip()).toHaveText(t); }
   await appexpect(chip()).toHaveAttribute('aria-pressed', 'false');
 });
+
+apptest('To decide: one tap picks a Fighting Style', async ({ app, page }) => {
+  await page.setViewportSize({ width: 390, height: 844 }); await app.open({ seed: 5 });
+  await app.run(pd => { const o = pd.charOps; o.list().slice().forEach(c => o.remove(c.id)); const id = o.create('Fi'); o.edit(id, { class: 'Fighter', level: 1, stats: { str: { base: 16 } } }); });
+  await app.nav.openSheet();
+  await appexpect(page.locator('#chdue')).toContainText('Fighting Style');
+  await page.locator('#chdue [data-pick="fighting-style"] [data-id="style-dueling"]').click();
+  await appexpect(page.locator('#chdue')).toHaveCount(0);
+  expect(await app.run(pd => pd.charOps.list()[0].traits)).toContain('style-dueling');
+});
+
+apptest('To decide: one tap doubles a proficient skill for Expertise, two picks finish it', async ({ app, page }) => {
+  await page.setViewportSize({ width: 390, height: 844 }); await app.open({ seed: 5 });
+  await app.run(pd => { const o = pd.charOps; o.list().slice().forEach(c => o.remove(c.id)); const id = o.create('Ro'); o.edit(id, { class: 'Rogue', level: 1, proficient: { skills: { stealth: 1, acrobatics: 1, perception: 1 }, saves: [] } }); });
+  await app.nav.openSheet();
+  await appexpect(page.locator('#chdue')).toContainText('Expertise');
+  await page.locator('#chdue [data-skill="stealth"]').click();
+  await page.locator('#chdue [data-skill="acrobatics"]').click();
+  await appexpect(page.locator('#chdue')).toHaveCount(0);
+  expect(await app.run(pd => pd.charOps.list()[0].proficient.skills)).toMatchObject({ stealth: 2, acrobatics: 2, perception: 1 });
+});
