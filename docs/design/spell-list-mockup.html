@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Spell list mockup (draft)</title>
+<style>
+:root{--bg:#12151c;--panel:#171a22;--line:#2a2f3b;--ink:#e8eaf0;--dim:#8b93a5;--accent:#e6b85c}
+*{box-sizing:border-box}body{margin:0;background:#0b0d12;color:var(--ink);font:14px/1.35 system-ui,sans-serif;display:flex;gap:28px;flex-wrap:wrap;padding:24px;justify-content:center}
+.phone{width:390px;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px;position:relative}
+h1{font:600 12px/1 system-ui;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);margin:0 0 10px}
+.tabs{display:flex;gap:6px;margin-bottom:10px}.tabs b{flex:1;text-align:center;padding:8px 4px;border:1px solid var(--line);border-radius:10px;font-weight:600;font-size:13px}.tabs b.on{border-color:var(--accent);color:var(--accent);background:#2a2619}
+.hd{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}.pill{border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:12px;background:#1d212c}.pill b{color:var(--dim);font-weight:600;margin-right:4px}.pill.warn{border-color:#c0603a;color:#f0b090}
+.pips{display:flex;gap:10px;align-items:center;margin:2px 0 10px;font-size:12px;color:var(--dim)}.pip{display:inline-block;width:14px;height:14px;border-radius:50%;border:1.5px solid var(--accent);margin-right:3px}.pip.f{background:var(--accent)}
+.lv{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);margin:12px 0 4px}
+.row{display:flex;align-items:center;gap:8px;min-height:34px;padding:2px 0;border-top:1px solid #20242f}
+.row .nm{flex:1;font-weight:600}.chip{font-size:10px;letter-spacing:.06em;text-transform:uppercase;border:1px solid var(--line);border-radius:6px;padding:1px 5px;color:var(--dim)}
+.mk{width:18px;height:18px;border-radius:50%;border:1px solid var(--line);display:inline-flex;align-items:center;justify-content:center;font-size:10px;color:var(--dim)}
+.btn{border:1px solid var(--line);background:#1d212c;color:var(--ink);border-radius:8px;padding:5px 12px;font-weight:600;font-size:13px}.btn.pri{background:var(--accent);color:#1b1608;border-color:var(--accent)}
+.chk{width:18px;height:18px;border:1.5px solid var(--dim);border-radius:4px;display:inline-block}.chk.on{background:var(--accent);border-color:var(--accent)}
+.open{background:#1b1f29;border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:2px 0 6px;font-size:12px;color:#c5cad6}.open small{color:var(--dim)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#1c202b;border-top:1px solid var(--accent);border-radius:16px 16px 18px 18px;padding:12px 14px}
+input{width:100%;background:#12151c;border:1px solid var(--line);border-radius:8px;color:var(--ink);padding:7px 10px;font:inherit;margin-bottom:8px}
+.fl{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}.fl .pill.on{border-color:var(--accent);color:var(--accent)}
+.note{max-width:390px;color:var(--dim);font-size:12px}
+</style>
+<body>
+<div class="phone"><h1>1 · Spells tab (Wizard 5)</h1>
+ <div class="tabs"><b>Sheet</b><b>Items 4</b><b class="on">Spells</b><b>More</b></div>
+ <div class="hd"><span class="pill"><b>Int</b>spell DC 14</span><span class="pill"><b>Attack</b>+6</span><span class="pill"><b>Prepared</b>7 of 8</span><span class="pill"><b>Cantrips</b>4 of 4</span></div>
+ <div class="pips"><span>1st <i class="pip f"></i><i class="pip f"></i><i class="pip"></i><i class="pip"></i></span><span>2nd <i class="pip f"></i><i class="pip f"></i><i class="pip"></i></span><span>3rd <i class="pip f"></i><i class="pip"></i></span></div>
+ <div class="lv">Cantrips</div>
+ <div class="row"><span class="nm">Fire Bolt</span><span class="chip">evocation</span><button class="btn">Cast</button></div>
+ <div class="row"><span class="nm">Mage Hand</span><span class="chip">conjuration</span><button class="btn">Cast</button></div>
+ <div class="lv">1st level</div>
+ <div class="row"><span class="chk on"></span><span class="nm">Shield</span><span class="chip">abjuration</span><button class="btn">Cast</button></div>
+ <div class="row"><span class="chk on"></span><span class="nm">Detect Magic</span><span class="mk" title="concentration">C</span><span class="mk" title="ritual">R</span><button class="btn">Cast</button></div>
+ <div class="row"><span class="chk"></span><span class="nm" style="color:var(--dim)">Find Familiar</span><span class="mk">R</span><span class="chip">in book</span></div>
+ <div class="lv">3rd level</div>
+ <div class="row"><span class="chk on"></span><span class="nm">Fireball</span><span class="chip">evocation</span><button class="btn pri">Cast</button></div>
+ <div class="open"><b>Fireball</b> · 1 action · 150 ft · V S M · Instantaneous<br>8d6 fire in a 20-foot sphere, Dex save (DC 14).<br><small>At higher levels: +1d6 per slot level above 3rd.</small><div style="margin-top:8px;display:flex;gap:6px"><button class="btn pri">Cast at 3rd</button><button class="btn">at 4th</button><button class="btn">at 5th</button></div></div>
+ <div style="margin-top:12px"><button class="btn">+ Add spells</button></div>
+</div>
+<div class="phone"><h1>2 · Add spells (class list, can cast now)</h1>
+ <div class="tabs"><b>Sheet</b><b>Items 4</b><b class="on">Spells</b><b>More</b></div>
+ <div style="opacity:.35"><div class="lv">Cantrips</div><div class="row"><span class="nm">Fire Bolt</span></div><div class="lv">1st level</div><div class="row"><span class="nm">Shield</span></div></div>
+ <div class="sheet" style="position:static;margin-top:6px;border-radius:12px;border:1px solid var(--accent)">
+  <input value="fire" aria-label="Search spells">
+  <div class="fl"><span class="pill on">Wizard list</span><span class="pill on">Can cast now</span><span class="pill">Level ▾</span><span class="pill">School ▾</span></div>
+  <div class="row"><span class="nm">Burning Hands</span><span class="chip">1st</span><button class="btn">Add to book</button></div>
+  <div class="row"><span class="nm">Fire Bolt</span><span class="chip">cantrip</span><span class="chip">known</span></div>
+  <div class="row"><span class="nm">Fireball</span><span class="chip">3rd</span><span class="chip">in book</span></div>
+  <div class="row"><span class="nm">Wall of Fire</span><span class="chip">4th</span><span style="color:var(--dim);font-size:11px">no 4th slot yet</span></div>
+  <div class="open" style="margin-top:8px"><small>Not on your class list? Turn the filter off: it warns, and still adds.</small></div>
+ </div></div>
+<div class="phone"><h1>3 · DM look-up of a PC</h1>
+ <div style="font-weight:700;font-size:18px;margin-bottom:6px">‹ Mira ▾</div>
+ <div class="hd"><span class="pill"><b>HP</b>18/22</span><span class="pill"><b>AC</b>13</span><span class="pill"><b>Concentrating</b>Detect Magic</span></div>
+ <div class="lv">Actions</div>
+ <div class="row"><span class="nm">Quarterstaff</span><button class="btn">+2 to hit</button><button class="btn">1d6</button></div>
+ <div class="row"><span class="nm">Fire Bolt</span><button class="btn">+6 to hit</button><button class="btn">2d10 fire</button></div>
+ <div class="row"><span class="nm">Fireball</span><button class="btn">DC 14 Dex</button><button class="btn">8d6 fire</button></div>
+ <div class="open"><small>Slots: 1st 2 left · 2nd 2 left · 3rd 1 left. Cast spends a slot (the table can pick which).</small></div>
+</div>
+<p class="note">Draft mockup for the spell list design (docs/design/spell-list.md). Static, not the real app; the tab names and chips follow the current sheet styling.</p>
+</body></html>
