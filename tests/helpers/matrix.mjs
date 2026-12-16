@@ -1,5 +1,5 @@
 // v5.3c matrix helpers (docs/design/v5.3-polish.md section 1): configs, screenshots, convergence, log-leak and console-error checks.
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { expect } from '@playwright/test';
 import { until } from './table.mjs';
 
@@ -15,3 +15,12 @@ export async function logClean(canaries, ...pages) { for (const p of pages) { co
 /** The Table drawer never scrolls sideways (F-1: a 400 px map canvas pushed every card 40 px past a phone screen). */
 export async function noOverflow(...pages) { for (const p of pages) { const o = await p.evaluate(() => { const d = document.querySelector('#tabledrawer'); return d.scrollWidth - d.clientWidth; }); expect(o, 'drawer scrolls sideways').toBeLessThanOrEqual(1); } }
 export { until };
+
+/** Record a scenario for later rerunning: the step trail on both pages, saved as debug blobs next to the shots (v5.3c). */
+export async function startRecording(...pages) { for (const p of pages) await p.evaluate(() => { window.__pd.rec.start(); window.__pd.rec.clear(); }); }
+export async function saveRecording(id, cfg, page, b) {
+  const dir = `test-results/matrix/${id}/${cfg}`; mkdirSync(dir, { recursive: true });
+  for (const [who, p] of [['dm', page], ['pl', b]]) { const blob = await p.evaluate(async () => (await window.__pd.debugInfo({ anon: false })).blob); writeFileSync(`${dir}/${who}.blob.json`, JSON.stringify(blob)); }
+}
+/** The end of every scenario: both pages agree, nothing broke, the recording is saved. */
+export async function finish(page, b, { errs, id, cfg }) { await converged(page, b); expect(errs).toEqual([]); await saveRecording(id, cfg, page, b); }

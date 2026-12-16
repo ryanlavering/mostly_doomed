@@ -7,7 +7,7 @@ import { projectTracker, publicCard, publicRoll, rebuildTracker } from './projec
 import { passivePerception, speedOf } from '../characters.js';
 import { acOf } from '../armor.js';
 const acNow = ch => { try { const a = (!ch.system || ch.system === '5e') && acOf(ch, null); return a && Number.isFinite(a.ac) ? a.ac : ch.ac; } catch { return ch.ac; } };   // the sheet's worked-out AC (armor, Unarmored Defense...), the typed AC as fallback
-import { renderMap, publishMap, bgWhisper } from '../map/mappane.js';
+import { renderMap, publishMap, bgWhisper, exportLocal, importLocal } from '../map/mappane.js';
 
 const POLL_MS = 500;
 const CSS = `
@@ -93,7 +93,7 @@ function renderGame({ table: t, view, $ }) {
     if (held && !(mine && mine.card.cid === want)) kids.push($('div', { class: 'card' }, $('p', { class: 'muted' }, `${held[1].card.name} is already played by ${nameOf(held[0])} on another device.`),
       g.claims.some(c => c.a === me && c.cid === want) ? $('p', {}, 'Waiting for the DM to confirm…') : $('button', { onclick: () => t.submit('g/claim', { cid: want }) }, 'Ask the DM to move it here'))); }
   if (inbox.offer) kids.push($('div', { class: 'card' }, $('p', {}, `${nameOf(inbox.offer.from)} wants to hand you the DM role, with the tracker.`),
-    $('div', { class: 'row' }, $('button', { onclick: () => { const o = inbox.offer; inbox.offer = null; applyInit(o.init); t.whisper(o.from, { t: 'ack' }); t.emit('state'); } }, 'Accept'), $('button', { class: 'small', onclick: () => { inbox.offer = null; t.emit('state'); } }, 'Decline'))));
+    $('div', { class: 'row' }, $('button', { onclick: () => { const o = inbox.offer; inbox.offer = null; applyInit(o.init); importLocal(t, o.map); t.whisper(o.from, { t: 'ack' }); t.emit('state'); } }, 'Accept'), $('button', { class: 'small', onclick: () => { inbox.offer = null; t.emit('state'); } }, 'Decline'))));
   /* requests */
   if (isDM) {
     if (g.claims.length) kids.push($('div', { class: 'card' }, $('h2', {}, 'Character claims'), ...g.claims.map(c => $('div', { class: 'prow' }, $('div', { class: 'nm' }, $('div', {}, `${nameOf(c.a)} asks to play ${(g.cards[c.holder] && g.cards[c.holder].card.name) || 'a character'}`), $('div', { class: 'st' }, `now on ${nameOf(c.holder)}'s device`)),
@@ -104,7 +104,7 @@ function renderGame({ table: t, view, $ }) {
     if (g.proj && g.proj.rows.length && !(bagInit && bagInit.rows && bagInit.rows.length)) kids.push($('div', { class: 'card' }, $('p', { class: 'muted' }, 'This device has no tracker, but the table shows an encounter.'),
       $('button', { onclick: () => { applyInit(rebuildTracker(g.proj)); last.proj = ''; } }, 'Rebuild from table'), $('p', { class: 'muted' }, 'Approximate: monsters shown only as a band get a ≈band tag and no HP.')));
     if (others.length) { const sel = $('select', { 'aria-label': 'Hand over DM role' }, $('option', { value: '' }, 'Hand over the DM role to…'), ...others.map(m => $('option', { value: m.uid }, m.name)));
-      kids.push($('div', { class: 'card' }, sel, $('div', { class: 'row' }, $('button', { class: 'small', onclick: () => { if (!sel.value) return; const to = sel.value; if (t.whisper(to, { t: 'offer', init: (pd().bag.init) || { rows: [], turn: 0, round: 1 } })) { inbox.pendingTo = to; t.emit('state'); } } }, 'Hand over')), inbox.pendingTo ? $('p', { class: 'muted' }, `Waiting for ${nameOf(inbox.pendingTo)} to accept…`) : null)); }
+      kids.push($('div', { class: 'card' }, sel, $('div', { class: 'row' }, $('button', { class: 'small', onclick: () => { if (!sel.value) return; const to = sel.value; if (t.whisper(to, { t: 'offer', map: exportLocal(t), init: (pd().bag.init) || { rows: [], turn: 0, round: 1 } })) { inbox.pendingTo = to; t.emit('state'); } } }, 'Hand over')), inbox.pendingTo ? $('p', { class: 'muted' }, `Waiting for ${nameOf(inbox.pendingTo)} to accept…`) : null)); }
   }
   if (isDM) {
     if (g.reqs.length) kids.push($('div', { class: 'card' }, $('h2', {}, 'Requests'), ...g.reqs.map(r => $('div', { class: 'prow' }, $('div', { class: 'nm' }, $('div', {}, r.text), $('div', { class: 'st' }, nameOf(r.a))), $('button', { class: 'small', onclick: () => t.submit('g/reqdone', { id: r.id }) }, 'Done')))));
@@ -124,7 +124,7 @@ function wireWhispers(table) {
     const v2 = table.view(), who = (v2.members.find(m => m.uid === from) || {}).name || 'Player', dm2 = v2.game.dm || v2.host;
     if (d.t === 'bgreq' || d.t === 'bg') { bgWhisper(table, from, d, dm2, v2.me); return; }
     if (d.t === 'secret' && dm2 === v2.me) inbox.secrets.push({ who, roll: publicRoll({ ...d.roll, secret: false }) || {} });   // only the DM keeps these
-    else if (d.t === 'offer' && from === dm2 && d.init && Array.isArray(d.init.rows)) inbox.offer = { from, init: d.init };
+    else if (d.t === 'offer' && from === dm2 && d.init && Array.isArray(d.init.rows)) inbox.offer = { from, init: d.init, map: d.map };
     else if (d.t === 'ack' && inbox.pendingTo === from && dm2 === v2.me) { inbox.pendingTo = null; table.submit('g/dm', { to: from }); }
     table.emit('state');
   });

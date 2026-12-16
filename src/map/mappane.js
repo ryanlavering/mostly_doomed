@@ -33,6 +33,10 @@ const lsKey = t => 'pd.table.map.' + ((t.meta && t.meta.roomId) || 'x');
 /** The DM's full map, from this device's storage. */
 export function loadLocal(t) { try { const j = JSON.parse(localStorage.getItem(lsKey(t))); if (j && j.enc) { const m = decode(j.enc); if (m) return { ...m, unrevealed: j.unrevealed || [], secret: j.secret || [], label: j.label || '', bg: j.bg || null, staged: j.staged || {} }; } } catch {} return null; }
 function saveLocal(t, m) { try { localStorage.setItem(lsKey(t), JSON.stringify({ enc: encode(m), unrevealed: m.unrevealed, secret: m.secret, label: m.label, bg: m.bg || null, staged: m.staged || {} })); } catch {} }
+/** The DM's whole local map record (cells, fog, secret doors, hidden tokens, picture hash) for a DM handoff, or null. */
+export function exportLocal(t) { try { if (st.local) saveLocal(t, st.local); const j = JSON.parse(localStorage.getItem(lsKey(t))); return j && j.enc ? j : null; } catch { return null; } }
+/** A new DM adopts the previous DM's map record; the next poll republishes the projection. */
+export function importLocal(t, j) { if (!j || typeof j.enc !== 'string' || !decode(j.enc)) return; try { localStorage.setItem(lsKey(t), JSON.stringify({ enc: j.enc, unrevealed: Array.isArray(j.unrevealed) ? j.unrevealed : [], secret: Array.isArray(j.secret) ? j.secret : [], label: String(j.label || '').slice(0, 40), bg: j.bg && bgm.validHash(j.bg.hash) ? j.bg : null, staged: j.staged && typeof j.staged === 'object' ? j.staged : {} })); } catch {} st.local = null; st.localSig = ''; }
 /** Called from the poll: the DM publishes the projection when it changes. */
 export function publishMap(t, g) {
   if (!st.local) st.local = loadLocal(t);
