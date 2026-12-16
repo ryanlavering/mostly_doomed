@@ -1,6 +1,7 @@
 // Hooks the 5.1 table and its map call through window.__pd (PD-307, board JC-134, JC-139). Pure helpers: main.js wires them to the live app.
 // Reach, speed and size are plain numbers in feet so a map can use them without parsing text.
-import { sheetRolls, saveBonus } from './characters.js';
+import { sheetRolls, saveBonus, castingAbility } from './characters.js';
+import { modOf, profOf } from './sheetmath.js';
 
 const bigWeapon = w => /\breach\b/i.test((w && w.properties) || '');
 /** Feet a creature's speed text gives for walking: "30 ft., swim 40 ft." -> 30; "fly 60 ft." only -> 0. */
@@ -32,4 +33,38 @@ export function monsterInfo(m) {
 export function saveModOf(target, ability) {
   if (target && target.stats) return saveBonus(target, ability);
   const info = target && target.mods ? target : monsterInfo(target); return info ? info.mods[ability] ?? 0 : 0;
+}
+
+const PHYSICAL = ['bludgeoning', 'piercing', 'slashing'];
+/** Damage types a character resists, is vulnerable to or is immune to: Rage (physical) while raging, a Dwarf's poison, a Tiefling's fire. Pack monsters carry no resistance data yet, so a creature row has none unless the row says (resist / vulnerable / immune arrays). */
+export function resistancesOf(who) {
+  const out = { resist: new Set(), vulnerable: new Set(), immune: new Set() }; if (!who) return out;
+  for (const k of ['resist', 'vulnerable', 'immune']) for (const t of Array.isArray(who[k]) ? who[k] : []) out[k].add(String(t).toLowerCase());
+  const sp = String(who.species || '').toLowerCase();
+  if (/dwarf/.test(sp)) out.resist.add('poison'); if (/tiefling/.test(sp)) out.resist.add('fire');
+  if (who.active && who.active.rage) for (const t of PHYSICAL) out.resist.add(t);
+  return out;
+}
+/** What a hit of this type finally does: immunity 0, resistance half (rounded down), vulnerability double; resistance and vulnerability cancel. */
+export function damageTaken(amount, type, res) {
+  const n = Math.max(0, Math.floor(+amount || 0)), t = String(type || '').toLowerCase();
+  if (!t || !res) return { applied: n, why: '' };
+  if (res.immune.has(t)) return { applied: 0, why: 'immune' };
+  const r = res.resist.has(t), v = res.vulnerable.has(t);
+  if (r && !v) return { applied: Math.floor(n / 2), why: 'resistant' }; if (v && !r) return { applied: n * 2, why: 'vulnerable' };
+  return { applied: n, why: '' };
+}
+const ABN = { strength: 'str', dexterity: 'dex', constitution: 'con', intelligence: 'int', wisdom: 'wis', charisma: 'cha' };
+/** The area a spell covers, read from its text: {shape, size (feet), save, dc, damage:{dice,type}} or null when it has no cone, line, sphere or cube. The base-level damage; dc is the caster's spell save DC. */
+export function spellAreaOf(spell, ch) {
+  if (!spell) return null; const t = String(spell.text || '').replace(/\s+/g, ' ');
+  let shape = null, size = null, m;
+  if ((m = /(\d+)[- ]foot[- ]radius sphere/i.exec(t))) { shape = 'sphere'; size = +m[1]; }
+  else if ((m = /(\d+)[- ]foot cone/i.exec(t))) { shape = 'cone'; size = +m[1]; }
+  else if ((m = /(\d+)[- ]foot[- ]cube|(\d+)[- ]foot cube/i.exec(t))) { shape = 'cube'; size = +(m[1] || m[2]); }
+  else if ((m = /(\d+)[- ]foot line|line (\d+) feet long|(\d+) feet long and/i.exec(t))) { shape = 'line'; size = +(m[1] || m[2] || m[3]); }
+  if (!shape) return null;
+  const sv = /(Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) saving throw/i.exec(t), save = sv ? ABN[sv[1].toLowerCase()] : null;
+  const dm = /(\d+d\d+)(?:\s*\+\s*\d+)?\s+([a-z]+)\s+damage/i.exec(t), ca = ch ? castingAbility(ch) : null;
+  return { shape, size, save, dc: save && ca ? 8 + profOf(ch) + modOf(ch, ca.ab) : null, damage: dm ? { dice: dm[1], type: dm[2].toLowerCase() } : null };
 }
