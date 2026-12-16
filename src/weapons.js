@@ -58,6 +58,7 @@ export function styleFx(ch, tag, c) {
   for (const e of effectsOf(ch)) {
     if (!e.when || e.when.weapon === undefined || !(e.on || []).includes(tag) || !weaponGateOk(e.when.weapon, c)) continue;
     if (e.kind === 'bonus' && e.amount) out.push({ kind: 'bonus', amount: e.amount, src: e.src, note: e.note });
+    else if (e.kind === 'crit' && e.n) out.push({ kind: 'critdice', n: e.n, src: e.src, note: e.note });
     else if (e.kind === 'reroll' && e.die === 'damage') { const m = /^(<=|>=|<|>)?(\d+)$/.exec(String(e.at)); if (m) out.push({ kind: 'reroll', reroll: { op: m[1] || '=', v: +m[2] }, src: e.src, note: e.note }); }
   }
   return out;

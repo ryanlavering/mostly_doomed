@@ -59,6 +59,7 @@ export function validateEffect(e) {
   if (e.kind === 'reroll' && !/^(<=|>=|<|>)?\d+$/.test(String(e.at))) return 'reroll "at" must look like 1 or <=2';
   if (e.kind === 'prof' && ![0.5, 1, 2].includes(e.rank)) return 'prof rank must be 0.5, 1 or 2';
   if (e.kind === 'prof' && typeof e.what !== 'string') return 'prof needs "what"';
+  if (e.kind === 'crit') { if (e.range === undefined && e.extra === undefined) return 'crit needs a range or extra dice'; if (e.range !== undefined && !(Number.isInteger(e.range) && e.range >= 2 && e.range <= 20)) return 'crit range must be 2 to 20'; if (e.extra !== undefined) { if (typeof e.extra !== 'string') return 'crit extra must be a formula string'; const bad = checkFormula(e.extra); if (bad) return `crit extra formula: ${bad}`; } }
   if (e.kind === 'offer' && (typeof e.id !== 'string' || !e.id || typeof e.label !== 'string' || !e.label)) return 'offer needs an id and a label';
   if (e.kind === 'toggle' && (typeof e.id !== 'string' || !e.id)) return 'toggle needs an id';
   if (e.kind === 'dice' && !/^d\d{1,3}$/.test(String(e.die))) return 'dice needs a die like d4';
@@ -145,6 +146,7 @@ export function effectsOf(ch, table = FEATURES) {
     for (const e of f.effects) {
       const x = { ...e, src: f.name, featureId: id, note: e.note || f.note };
       if (e.kind === 'dice' && e.count !== undefined) { try { x.n = Math.max(0, evalFormula(e.count, ctx)); } catch { continue; } }
+      if (e.kind === 'crit' && e.extra !== undefined) { try { x.n = Math.max(0, evalFormula(e.extra, ctx)); } catch { continue; } }
       if (e.kind === 'bonus') { try { x.amount = evalFormula(e.value, ctx); } catch { continue; } }
       out.push(x);
     }

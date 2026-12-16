@@ -63,3 +63,28 @@ test('@quick Fast Movement and Unarmored Movement add speed by what is worn; a t
   expect(speedBonusOf(mk({ class: 'Monk', level: 9 }), ref).bonus).toBe(15);
   expect(speedBonusOf(mk({ class: 'Fighter', level: 20 }), ref).bonus).toBe(0);
 });
+
+test('@quick critical hits: Champion range, Brutal Critical and Savage Attacks dice for melee only, Sneak Attack dice double', async () => {
+  const { styleFx } = await import('../src/weapons.js');
+  const crit = ch => Math.min(20, ...effectsOf(ch).filter(e => e.kind === 'crit' && e.range).map(e => e.range));
+  expect(crit(mk({ class: 'Fighter', level: 3, subclass: 'Champion' }))).toBe(19); expect(crit(mk({ class: 'Fighter', level: 15, subclass: 'Champion' }))).toBe(18);
+  expect(crit(mk({ class: 'Fighter', level: 15 }))).toBe(20);
+  const n = (ch, c) => styleFx(ch, 'damage', c).filter(f => f.kind === 'critdice').reduce((a, f) => a + f.n, 0);
+  expect(n(mk({ class: 'Barbarian', level: 9 }), { ranged: false })).toBe(1); expect(n(mk({ class: 'Barbarian', level: 17 }), { ranged: false })).toBe(3);
+  expect(n(mk({ class: 'Barbarian', level: 17 }), { ranged: true })).toBe(0); expect(n(mk({ class: 'Barbarian', level: 8 }), { ranged: false })).toBe(0);
+  expect(n(mk({ class: 'Fighter', level: 5, species: 'Half-Orc' }), { ranged: false })).toBe(1);
+  const r = resolveRoll({ terms: [{ count: 2, sides: 6 }], crit: true, mod: 0, ability: 'dex' }, mk({ class: 'Rogue', level: 5, active: { 'offer:sneak': true } }), ['damage']);
+  expect(r.terms.at(-1)).toMatchObject({ count: 6, sides: 6 });
+});
+
+apptest('a Barbarian level 9 with a critical armed rolls doubled dice plus the Brutal Critical die on the sheet, then it is used up', async ({ app, page }) => {
+  await app.open({ seed: 1 });
+  await page.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); const i = o.create('Brun'); o.edit(i, { class: 'Barbarian', level: 9, hitDie: 12, hp: { max: 90, cur: 90 }, stats: { str: { base: 16 } } }); o.addItem(i, { name: 'Greataxe', type: 'melee', equipped: true }); });
+  await page.click('#bagbtn'); await page.click('#sheettabs button[data-tab="characters"]'); await page.locator('#charlist [data-id]').first().click();
+  const key = await page.locator('.ch-row[data-key^="dmg:"]').first().getAttribute('data-key');
+  await app.run((pd, k) => { const o = pd.charOps, c = o.list()[0]; o.edit(c.id, { active: { ...(c.active || {}), ['crit:' + k]: true } }); }, key);
+  await page.locator('.ch-row[data-key^="dmg:"] .ch-zap').click();
+  const d = await app.run(pd => pd.bag.log.at(-1).detail);
+  appexpect(d).toMatch(/^3d12|^2d12.*\+.*1d12/);
+  appexpect((await app.run(pd => Object.keys(pd.charOps.list()[0].active || {}))).some(k => /^crit:/.test(k))).toBe(false);
+});

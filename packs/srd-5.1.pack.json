@@ -22950,7 +22950,20 @@
    "class": "barbarian",
    "level": 9,
    "text": "Beginning at 9th level, you can roll one additional weapon damage die when determining the extra damage for a critical hit with a melee attack. This increases to two additional dice at 13th level and three additional dice at 17th level.",
-   "review": "text"
+   "effects": [
+    {
+     "kind": "crit",
+     "on": [
+      "damage"
+     ],
+     "extra": "min(1,floor(level/9))+min(1,floor(level/13))+min(1,floor(level/17))",
+     "when": {
+      "weapon": "melee"
+     },
+     "note": "Brutal Critical: extra weapon dice on a critical hit"
+    }
+   ],
+   "review": "ok"
   },
   {
    "id": "relentless-rage",
@@ -23418,7 +23431,14 @@
    "subclass": "champion",
    "level": 3,
    "text": "Beginning when you choose this archetype at 3rd level, your weapon attacks score a critical hit on a roll of 19 or 20.",
-   "review": "text"
+   "effects": [
+    {
+     "kind": "crit",
+     "range": 19,
+     "note": "Improved Critical: 19 or 20 is a critical hit"
+    }
+   ],
+   "review": "ok"
   },
   {
    "id": "remarkable-athlete",
@@ -23445,7 +23465,14 @@
    "subclass": "champion",
    "level": 15,
    "text": "Starting at 15th level, your weapon attacks score a critical hit on a roll of 18–20.",
-   "review": "text"
+   "effects": [
+    {
+     "kind": "crit",
+     "range": 18,
+     "note": "Superior Critical: 18 to 20 is a critical hit"
+    }
+   ],
+   "review": "ok"
   },
   {
    "id": "survivor",
@@ -24870,11 +24897,18 @@
    "text": "When you score a critical hit with a melee weapon attack, you can roll one of the weapon's damage dice one additional time and add it to the extra damage of the critical hit.",
    "effects": [
     {
-     "kind": "note",
-     "text": "On a critical hit with a melee weapon, roll one extra damage die."
+     "kind": "crit",
+     "on": [
+      "damage"
+     ],
+     "extra": "1",
+     "when": {
+      "weapon": "melee"
+     },
+     "note": "Savage Attacks: one extra weapon die on a melee critical hit"
     }
    ],
-   "review": "engine"
+   "review": "ok"
   },
   {
    "id": "half-orc-languages",

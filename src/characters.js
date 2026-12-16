@@ -284,9 +284,9 @@ function refRows(ch, ref) {
         let dm = m, parts = [{ src: (ABILITY_NAMES[ab] || ab) + ' modifier', value: m }]; const dn = [];
         if (offhand && m > 0 && !hasFeature(ch, 'style-twf')) { dm = 0; parts = [{ src: 'Off-hand: no ability modifier', value: 0 }]; dn.push({ trait: 'weapon', name: 'Off-hand', text: 'Off-hand attack: the ability modifier is not added to damage' }); }
         if (plus) { dm += plus; parts.push({ src: `+${plus} weapon`, value: plus }); }
-        let rr = null;
-        for (const f of styleFx(ch, 'damage', c2)) { if (f.kind === 'bonus') { dm += f.amount; parts.push({ src: f.src, value: f.amount }); dn.push({ trait: 'style', name: f.src, text: `${f.src}: ${f.amount > 0 ? '+' : ''}${f.amount} damage` }); } else if (f.kind === 'reroll') { rr = f; dn.push({ trait: 'style', name: f.src, text: `${f.src}: low damage dice are rerolled once` }); } }
-        out.push({ key, kind: 'DAMAGE', label, tags: ['damage', tag], ability: ab, bonus: dm, terms: rr ? terms.map(t => ({ ...t, reroll: rr.reroll })) : terms, parts, notes: dn });
+        let rr = null, cdice = 0; const cnotes = [];
+        for (const f of styleFx(ch, 'damage', c2)) { if (f.kind === 'critdice') { cdice += f.n; cnotes.push({ trait: 'crit', name: f.src, text: f.note || f.src }); } else if (f.kind === 'bonus') { dm += f.amount; parts.push({ src: f.src, value: f.amount }); dn.push({ trait: 'style', name: f.src, text: `${f.src}: ${f.amount > 0 ? '+' : ''}${f.amount} damage` }); } else if (f.kind === 'reroll') { rr = f; dn.push({ trait: 'style', name: f.src, text: `${f.src}: low damage dice are rerolled once` }); } }
+        out.push({ key, kind: 'DAMAGE', label, tags: ['damage', tag], ability: ab, bonus: dm, terms: rr ? terms.map(t => ({ ...t, reroll: rr.reroll })) : terms, parts, notes: dn, ...(cdice ? { critDice: cdice, critNotes: cnotes } : {}) });
       };
       if (dt) dmgRow('dmg:' + it.id, `${w.name}${isOff ? ' (off-hand)' : ''} damage (${w.damage}${w.damageType ? ' ' + w.damageType : ''})`, w.damage, ctx, isOff);
       if (wx.versatile && !wield.shield) dmgRow('dmg2:' + it.id, `${w.name} two-handed damage (${wx.versatile}${w.damageType ? ' ' + w.damageType : ''})`, wx.versatile, { ...ctx, twoHanded: true }, false);
