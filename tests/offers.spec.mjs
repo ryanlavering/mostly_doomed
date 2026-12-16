@@ -121,3 +121,28 @@ for (const [sub, shown] of [[undefined, true], ['Life', false]]) apptest(`the sh
   await app.nav.openSheet();
   if (shown) await appexpect(page.locator('#chdue')).toContainText('Divine Domain'); else { await appexpect(page.locator('#chfeatures')).toBeVisible(); await appexpect(page.locator('#chdue')).toHaveCount(0); }
 });
+
+apptest('Resist ½ takes half the typed amount rounded down (resistance), and says raging when Rage is on', async ({ app, page }) => {
+  await page.setViewportSize({ width: 390, height: 844 }); await app.open({ seed: 5 });
+  await app.run(pd => { const o = pd.charOps; o.list().slice().forEach(c => o.remove(c.id)); const id = o.create('Brun'); o.edit(id, { class: 'Barbarian', level: 3, hp: { max: 40, cur: 40 }, stats: { str: { base: 16 } }, active: { rage: true } }); });
+  await app.nav.openSheet();
+  await page.locator('#chhppill').click(); await page.locator('#chamt').fill('15');
+  const halve = page.locator('#charlist [data-act="halve"]'); await appexpect(halve).toHaveText('Resist ½ (raging)'); expect((await halve.boundingBox()).height).toBeGreaterThanOrEqual(32);
+  await halve.click();
+  expect(await app.run(pd => pd.charOps.list()[0].hp.cur)).toBe(33);
+});
+
+test('@quick features and backgrounds hand out proficiencies: Keen Senses, Menacing, Acolyte, Slippery Mind, Diamond Soul; a ticked skill keeps its rank', async () => {
+  const { skillLevel, saveProficient, sheetRolls } = await import('../src/characters.js');
+  const elf = mk({ species: 'Elf', background: 'Acolyte' });
+  expect(skillLevel(elf, 'perception')).toBe(1); expect(skillLevel(elf, 'insight')).toBe(1); expect(skillLevel(elf, 'religion')).toBe(1); expect(skillLevel(elf, 'stealth')).toBe(0);
+  expect(skillLevel(mk({ species: 'Half-Orc' }), 'intimidation')).toBe(1); expect(skillLevel(mk({ species: 'Human' }), 'intimidation')).toBe(0);
+  expect(skillLevel(mk({ species: 'Elf', proficient: { skills: { perception: 2 }, saves: [] } }), 'perception')).toBe(2);
+  expect(saveProficient(mk({ class: 'Rogue', level: 15 }), 'wis')).toBe(true); expect(saveProficient(mk({ class: 'Rogue', level: 14 }), 'wis')).toBe(false);
+  expect(['str', 'dex', 'con', 'int', 'wis', 'cha'].every(a => saveProficient(mk({ class: 'Monk', level: 14 }), a))).toBe(true);
+  const row = sheetRolls(elf, null).find(r => r.key === 'skill:perception'); expect(row.tags).not.toContain('untrained');
+  expect(skillLevel(mk({ species: 'Elf', freeform: true }), 'perception')).toBe(0);
+  // Divine Strike: Life cleric 8 and 14
+  const dmg = lvl => resolveRoll({ terms: [{ count: 1, sides: 8 }], mod: 0, ability: 'str' }, mk({ class: 'Cleric', level: lvl, subclass: 'Life', active: { 'offer:divine-strike': true } }), ['damage']).terms.at(-1);
+  expect(dmg(8)).toMatchObject({ count: 1, sides: 8 }); expect(dmg(14)).toMatchObject({ count: 2, sides: 8 });
+});

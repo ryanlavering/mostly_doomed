@@ -1,10 +1,10 @@
 ---
 id: PD-307
 title: Hooks for the 5.2 map's opportunity attacks (board JC-134)
-status: Needs Review
+status: Review Complete
 assignee: []
 created_date: '2026-12-15T19:21:00Z'
-updated_date: '2026-12-16T06:15:00Z'
+updated_date: '2026-12-16T06:17:00Z'
 labels:
   - v5.0
   - hooks

@@ -40,6 +40,14 @@ export function classColsOf(ch) {
   for (const [k, v] of Object.entries((row && row.cols) || {})) { const m = /^\+?(\d+)/.exec(String(v)); out[k] = m ? +m[1] : 0; }
   return out;
 }
+/** Proficiencies the character's features and background hand out on their own: {skills:[names], saves:[abilities]}. A skill the player also ticked keeps its rank; this only lifts untrained skills to proficient. */
+export function grantsOf(ch) {
+  const out = { skills: [], saves: [] }; if (!ch || (ch.system && ch.system !== '5e') || ch.freeform) return out;
+  const bg = RULES.backgrounds[slugOf(ch.background)]; if (bg) out.skills.push(...(bg.skills || []));
+  for (const id of featureIdsOf(ch)) for (const e of (RULES.features[id].effects || [])) if (e.kind === 'set') {
+    if (e.what === 'skill') out.skills.push(e.value); else if (e.what === 'save') out.saves.push(...(e.value === 'all' ? ['str', 'dex', 'con', 'int', 'wis', 'cha'] : [e.value])); }
+  return out;
+}
 /** True when the character has the feature, either picked by hand (traits) or derived from class, level, species and so on. */
 export const hasFeature = (ch, id) => !!ch && ((ch.traits || []).includes(id) || featureIdsOf(ch).includes(id));
 /** Decisions the character still has to make for its class and level (slice 7c): subclass, fighting style, expertise. [{id, text}]; empty for a freeform sheet. Nothing here changes a roll until the player decides. */
