@@ -378,6 +378,10 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
       if (cleanConds(c.conditions).some(x => x.toLowerCase() === 'frightened')) tog('notinsight', 'Not in sight', 'Frightened: the source of your fear is out of sight for your next roll, so Frightened gives no disadvantage on it. Switches off after one roll.');
       for (const k of Object.keys(act)) if (k.startsWith('conc:')) tog(k, 'Concentrating: ' + k.slice(5), 'You are concentrating on ' + k.slice(5) + '. Casting another concentration spell ends it; damage asks for a Constitution save. Tap to end it.');
       for (const k of Object.keys(act)) if (k.startsWith('crit:')) tog(k, 'Critical: next damage ×2', 'A natural 20 on the attack: the next damage roll for it doubles its dice, then this switches off. Tap to cancel.');
+      {   // JC-31: Bardic Inspiration held. Tap to cycle the die you were given: off, d6, d8, d10, d12, off. The next d20 roll adds it and it switches off.
+        const cur = Object.keys(act).find(k => /^inspired:d\d+$/.test(k)), dice = ['d6', 'd8', 'd10', 'd12'], b = el('button', 'ch-chip' + (cur ? ' trait' : ''), cur ? `Inspired ${cur.slice(9)}` : 'Inspired'); b.type = 'button'; b.dataset.sit = 'inspired'; b.setAttribute('aria-pressed', !!cur);
+        b.title = 'A bard gave you Bardic Inspiration: tap to set the die (d6 to d12). Your next attack, check or save adds it, then this switches off. Tap past d12 to clear it.';
+        b.onclick = () => { const n = { ...(c.active || {}) }; if (cur) delete n[cur]; const nx = cur ? dice[dice.indexOf(cur.slice(9)) + 1] : 'd6'; if (nx) n['inspired:' + nx] = true; if (ops.edit(c.id, { active: n }).ok) go('sheet', c.id); }; strip.append(b); }
       for (const [id, sw] of Object.entries(SWITCHES)) tog(id, sw.name, sw.summary + (id === 'guidance' ? ' Switches off after one check.' : ' Stays on until you switch it off.'));   // received from someone else's spell: every sheet has them
       wrap.append(strip);
     }
