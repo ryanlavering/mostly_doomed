@@ -4,6 +4,7 @@ import { decode } from '../map/grid.js';
 import { cleanCard } from './project.js';
 import { pathCost, fits, overlaps } from '../map/path.js';
 import { provokes } from '../map/oa.js';
+import { targets, clean as cleanTpl, ABILITIES } from '../map/template.js';
 export const FEED_MAX = 200, IMG_MAX = 12000;
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
 const TOKEN_KINDS = ['disc', 'standee'];
@@ -25,7 +26,7 @@ const freshUse = (g, key) => { const u = g.use[key], tid = tidOf(g); return u &&
 const owns = (g, a, key) => key[0] === 'c' && g.cards[a] && g.cards[a].card.cid === key.slice(2);
 export const game = {
   id: 'pretty-dice',
-  init: () => ({dm: null, cards: {}, proj: null, projV: 0, feed: [], tokens: {}, reqs: [], claims: [], released: {}, map: null, pos: {}, use: {}, oa: [], reacted: {}, mode: {move: 'turn', diag: '555'}}),
+  init: () => ({dm: null, cards: {}, proj: null, projV: 0, feed: [], tokens: {}, reqs: [], claims: [], released: {}, map: null, pos: {}, use: {}, oa: [], tpl: [], reacted: {}, mode: {move: 'turn', diag: '555'}}),
 
   reduce(g, op, ctx) {
     const d = isObj(op.d) ? op.d : {}, a = op.a;
@@ -123,6 +124,22 @@ export const game = {
         if (!g.pos[d.key] || !['dash', 'disengage'].includes(d.act) || !(a === dm || owns(g, a, d.key))) return g;
         const u = freshUse(g, d.key);
         return {...g, use: {...g.use, [d.key]: {...u, ...(d.act === 'dash' ? {dash: true} : {dis: true})}}};
+      }
+      case 'g/tpl': {   // a spell template: the reducer works out who is hit from the PUBLIC positions (hidden tokens are never here); saves are recorded separately
+        const t = g.map && cleanTpl(d, g.map.w, g.map.h), by = typeof d.by === 'string' && keyOk(d.by) ? d.by : null;
+        if (!t || (a !== dm && !(by && owns(g, a, by)))) return g;
+        const save = ABILITIES.includes(d.save) ? d.save : null, dc = Number.isInteger(d.dc) && d.dc >= 1 && d.dc <= 30 ? d.dc : null;
+        const e = {id: a + ':' + op.s, a, by, ...t, spell: String(d.spell || '').slice(0, 40), save, dc, hits: targets(t, g.pos), saves: {}};
+        return {...g, tpl: [...g.tpl, e].slice(-10)};
+      }
+      case 'g/tplsave': {   // pass or fail for one target: its owner or the DM. Monster saves are pass/fail only (no totals in the log)
+        const e = g.tpl.find(x => x.id === d.id);
+        if (!e || typeof d.ok !== 'boolean' || !e.hits.includes(d.key) || !(a === dm || owns(g, a, d.key))) return g;
+        return {...g, tpl: g.tpl.map(x => x === e ? {...e, saves: {...e.saves, [d.key]: d.ok}} : x)};
+      }
+      case 'g/tplclose': {
+        const e = g.tpl.find(x => x.id === d.id);
+        return e && (a === dm || a === e.a) ? {...g, tpl: g.tpl.filter(x => x !== e)} : g;
       }
       case 'g/reqdone':
         return a === dm ? {...g, reqs: g.reqs.filter(r => r.id !== d.id)} : g;

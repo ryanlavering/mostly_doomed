@@ -20,7 +20,7 @@ export function makeRun(seed, n = 80) {
   push('dm', 'g/map', { enc: encode(randMap()), label: 'x', bg: { hash: 'z', w: 1, h: 1 } });
   const junk = () => pick([null, [], 'str', 7, NaN, { x: 'a' }, 'A'.repeat(10000), { key: 'c:c1', x: 2 ** 53, y: -1, sz: 9 }]);
   for (let i = 0; i < n; i++) {
-    const G = stateOf(ops).game, a = pick(r() < .6 ? ['dm', 'p1', 'p2'] : ACTORS), legal = r() < .7, kind = pick(['card', 'roll', 'proj', 'token', 'req', 'map', 'place', 'move', 'move', 'move', 'act', 'react', 'mode', 'unplace', 'dm', 'leave', 'claim']);
+    const G = stateOf(ops).game, a = pick(r() < .6 ? ['dm', 'p1', 'p2'] : ACTORS), legal = r() < .7, kind = pick(['card', 'roll', 'proj', 'token', 'req', 'map', 'place', 'move', 'move', 'move', 'act', 'react', 'mode', 'unplace', 'dm', 'leave', 'claim', 'tpl', 'tpl', 'tplsave', 'tplclose']);
     if (!legal && r() < .5) { push(a, pick(['g/card', 'g/roll', 'g/place', 'g/move', 'g/map', 'g/nope', 'g/proj']), junk()); continue; }
     const cur = pick(Object.keys(G.pos).length ? Object.keys(G.pos) : ['c:c1']), tok = G.pos[cur];
     switch (kind) {
@@ -43,6 +43,9 @@ export function makeRun(seed, n = 80) {
       case 'mode': push(a, 'g/mode', { move: pick(['turn', 'any', 'dm', 'x']), diag: pick(['555', '5105']) }); break;
       case 'dm': push(a, 'g/dm', { to: pick(['dm', 'p1', 'p2', 'x']) }); break;
       case 'leave': if (r() < .15) push(a, 'leave', {}); break;
+      case 'tpl': push(a, 'g/tpl', { by: pick(['c:c1', 'c:c2', undefined]), shape: pick(['cone', 'line', 'sphere', 'cube', 'bad']), x: int(-1, 15), y: int(-1, 15), dir: int(-400, 400), size: pick([5, 15, 20, 30, 17, 500]), w: pick([5, 10, 7]), spell: r() < .1 ? 'A'.repeat(100) : 'Fireball', save: pick(['dex', 'wis', 'nope']), dc: int(0, 40), hits: ['CANARY-hidden'] }); break;
+      case 'tplsave': { const e = G.tpl.length ? pick(G.tpl) : null; push(a, 'g/tplsave', { id: e ? e.id : 'none', key: e && e.hits.length ? pick(e.hits) : pick(KEYS), ok: r() < .5 ? true : pick([false, 'yes', 1]), total: 17 }); break; }
+      case 'tplclose': push(a, 'g/tplclose', { id: G.tpl.length ? pick(G.tpl).id : 'none' }); break;
       case 'claim': push(a, 'g/claim', { cid: pick(['c1', 'c2']) }); break;
     }
   }
@@ -81,6 +84,8 @@ export function check(ops, seed = 1) {
       }
     }
     // 7 caps
+    if (g.tpl.length > 10) fail(7, `templates over cap after ${i} ${o.k}`);
+    for (const e of g.tpl) { if (JSON.stringify(e).includes('CANARY') || e.hits.some(k => !/^[cm]:/.test(k)) || Object.values(e.saves).some(v => typeof v !== 'boolean')) fail(5, `bad template ${e.id}`); }
     if (g.feed.length > 200 || g.reqs.length > 50 || g.oa.length > 20 || g.claims.length > 20) fail(7, `cap exceeded after ${i} ${o.k}`);
     for (const [k, u] of Object.entries(g.use)) if (!(u.ft >= 0 && u.ft % 5 === 0)) fail(7, `use ${k} ft ${u.ft}`);
     prev = s;
