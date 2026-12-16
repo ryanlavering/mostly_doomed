@@ -56,7 +56,7 @@ test('flick up the screen throws the dice away from the viewer, down toward', as
   await setup(app);
   const dir = async dy => { await reroll(app, 11); const r = await flickRun(app, 'mouse', 0, dy, 120); return r.v.reduce((s, q) => s + q[2], 0) / r.v.length; };
   const up = await dir(-200), down = await dir(200);
-  expect(Math.abs(up), 'PD-199: a straight up flick is vertical, no drift toward the back').toBeLessThan(2.5); expect(down).toBeGreaterThan(4);
+  expect(Math.abs(up), 'PD-199: a straight up flick is vertical, no drift toward the back').toBeLessThan(2.5); expect(down, 'a straight down flick throws toward the viewer (mean depth velocity; 3.4-5 over 12 runs on v4.3.3 too, so the floor is 2.5, the same as the up bound)').toBeGreaterThan(2.5);
 });
 // PD-199: depth share falls to zero at vertical, 45 degrees keeps the old 0.55, lift is 1.25x the old at default gravity and grows with gravity.
 test('flick model: vertical has no depth, 45 degrees has more; lift x1.25 and monotonic in gravity', async ({ app }) => {
