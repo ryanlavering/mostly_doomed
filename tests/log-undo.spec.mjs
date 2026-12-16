@@ -22,18 +22,18 @@ test('an undoable change is in the log; after the toast is gone the log can undo
   await expect(page.locator('#logpanel [data-act="log-undo"]')).toHaveCount(0);
 });
 
-test('only the newest change can be undone from the log; older lines say the undo expired, and so does a reload', async ({ app, page }) => {
+test('only the newest change can be undone from the log; older lines and every line after a reload simply have no Undo link', async ({ app, page }) => {
   await app.open({ seed: 3 }); const id = await setup(app); await app.nav.openSheet();
   await page.locator('#charlist .ch-subtab', { hasText: /^Items/ }).first().click(); await page.locator('#chshop summary').click();
   await buy(page, 'rope'); await buy(page, 'torch'); await page.click('#undotoastx');
   await app.nav.openLog();
   await expect(page.locator('#logpanel .le.note', { hasText: /Bought/ })).toHaveCount(2);
   await expect(page.locator('#logpanel [data-act="log-undo"]')).toHaveCount(1);
-  await expect(item(page, 'Rope')).toContainText('undo expired'); await expect(item(page, 'Torch').locator('[data-act="log-undo"]')).toBeVisible();
+  await expect(item(page, 'Rope')).not.toContainText('expired'); await expect(item(page, 'Rope').locator('[data-act="log-undo"]')).toHaveCount(0); await expect(item(page, 'Torch').locator('[data-act="log-undo"]')).toBeVisible();
   await page.locator('[data-act="log-undo"]').click(); await page.locator('[data-act="log-undo-yes"]').click();
   expect((await state(app, id)).items.length).toBe(1);   // only the torch went back
   await page.reload(); await app.ready(); await app.nav.openLog();
-  await expect(page.locator('#logpanel [data-act="log-undo"]')).toHaveCount(0); await expect(item(page, 'Rope')).toContainText('undo expired');
+  await expect(page.locator('#logpanel [data-act="log-undo"]')).toHaveCount(0); await expect(item(page, 'Rope')).not.toContainText('expired'); await expect(item(page, 'Rope').locator('[data-act="log-undo"]')).toHaveCount(0);
 });
 
 test('the toast Undo and the log agree: undoing from the toast marks the log line undone', async ({ app, page }) => {

@@ -1698,7 +1698,7 @@ function renderLog(){ const p=$('logpanel'); if(lookup&&lookup.find===undefined&
     if(e.note){ d.className='le note'; d.append(el('small','tm',`${String(t.getHours()).padStart(2,'0')}:${String(t.getMinutes()).padStart(2,'0')}`),el('span','lnote',e.note));
       if(e.action){ const live=liveUndoId()===e.action; if(e.undone) d.append(el('small','lundone',' · undone')); else if(live){ const u=el('button','linkbtn lundo','Undo…'); u.type='button'; u.dataset.act='log-undo'; u.title='Take this change back (asks first)';
           u.onclick=()=>{ const ask=el('span','lundoask'); const yes=el('button','linkbtn','Yes, undo'); yes.type='button'; yes.dataset.act='log-undo-yes'; yes.onclick=()=>{ undoById(e.action); }; const no=el('button','linkbtn','Keep'); no.type='button'; no.onclick=()=>renderLog(); ask.append(el('small','',' Undo this change? '),yes,no); u.replaceWith(ask); };
-          d.append(u); } else d.append(el('small','lundone',' · undo expired')); }
+          d.append(u); } }
       p.append(d); continue; }   // PD-142.14.3.1.15: audit lines (a peek at a cup) carry no roll
     head.append(el('small','tm',`${String(t.getHours()).padStart(2,'0')}:${String(t.getMinutes()).padStart(2,'0')}`),el('span','ttl',`${e.set||e.notation}${e.quick?' ⚡':''}`));
     { const th=charThumb(e.character); if(th){ if(e.roller||!(e.character&&chars&&chars.ops.find(e.character))) head.prepend(th); else head._chip=th; } }   /* round 10: with the character's name link on the line, the chip goes beside the name */
