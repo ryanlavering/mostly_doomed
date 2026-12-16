@@ -45,6 +45,14 @@ export function renderLookup(root, el, d) {
       hit.type = dmg.type = 'button'; hit.onclick = () => d.onRoll(a.label + ' to hit', a.hit); dmg.onclick = () => d.onRoll(a.label + ' damage', a.dmg); hit.setAttribute('aria-label', `Roll ${a.label} to hit`); dmg.setAttribute('aria-label', `Roll ${a.label} damage`);
       row.append(nm, hit, dmg); root.append(row);
     }
+  } else if (d.pcActions && d.pcActions.length) {   // a player character: its weapon attacks, rolled through the sheet (every switch and feature counts)
+    root.append(el('div', 'ch-lbl', 'Actions'));
+    for (const a of d.pcActions) {
+      const row = el('div', 'ch-roll lk-act'); row.dataset.key = 'pc/' + a.hitKey;
+      const nm = el('span', 'ch-rl', a.label), hit = el('button', 'btn lk-hit', `${a.bonus >= 0 ? '+' : ''}${a.bonus} to hit`); hit.type = 'button'; hit.onclick = () => d.onSheetRoll(a.hitKey); hit.setAttribute('aria-label', `Roll ${a.label} to hit`); row.append(nm, hit);
+      if (a.dmgKey) { const dmg = el('button', 'btn lk-dmg', a.dmg); dmg.type = 'button'; dmg.onclick = () => d.onSheetRoll(a.dmgKey); dmg.setAttribute('aria-label', `Roll ${a.label} damage`); row.append(dmg); }
+      root.append(row);
+    }
   } else if (!d.charName) root.append(el('div', 'ch-hint', 'No stat block for this one. Add a monster from a pack in the Log tab to get its actions here.'));
   if (d.hist && d.hist.length) { root.append(el('div', 'ch-lbl', 'Recent')); const h = el('div', 'ch-chips'); h.id = 'lkhist'; for (const n of d.hist) { const b = el('button', 'ch-chip', n); b.type = 'button'; b.onclick = () => d.onCreature(n); h.append(b); } root.append(h); }
 }
