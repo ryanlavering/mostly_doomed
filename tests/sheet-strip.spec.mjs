@@ -59,3 +59,10 @@ test('the dense profile (on by default on a phone) shows more of the Panel, and 
   await page.locator('#densebtn').scrollIntoViewIfNeeded(); await page.locator('#densebtn').click(); await expect(page.locator('body')).not.toHaveClass(/dense/);
   await page.locator('aside').evaluate(e => { e.scrollTop = 0; }); expect(await top()).toBeGreaterThan(dense + 40);
 });
+test('the Strip names the class and level, and shows worked-out AC when none is typed', async ({ app, page }) => {
+  await setup(page, app);
+  await page.evaluate(() => { const o = window.__pd.charOps, c = o.list()[0]; o.edit(c.id, { ac: undefined, stats: { dex: { base: 14 } } }); o.addItem(c.id, { name: 'Chain mail', type: 'armor', equipped: true }); });
+  await useFirst(page, app);
+  await expect(page.locator('#ssname option:checked')).toHaveText('Brann · Fighter 3');
+  await expect(page.locator('#sheetstrip .ss-ac')).toHaveText('AC 16');
+});
