@@ -159,7 +159,8 @@ test('an initiative score can be edited in place, the row re-sorts, and equal sc
   const scores = page.locator('#logpanel .liscore');
   await scores.nth(1).fill('14'); await scores.nth(1).press('Enter');   // Thorn: 11 -> 14, ties with Pip
   await expect(page.locator('#logpanel .litie')).toHaveCount(2);
-  expect(await page.locator('#logpanel .lir input[aria-label="Initiative name"]').evaluateAll(a => a.map(x => x.value))).toEqual(['Pip', 'Thorn', 'Mira']);
+  const order = () => page.locator('#logpanel .lir input[aria-label="Initiative name"]').evaluateAll(a => a.map(x => x.value));   // a tie is broken at random, so the tied pair may come either way round
+  { const o = await order(); expect(o.slice(0, 2).sort()).toEqual(['Pip', 'Thorn']); expect(o[2]).toBe('Mira'); }
   await page.locator('#logpanel .liscore').last().fill('20'); await page.locator('#logpanel .liscore').last().press('Enter');
-  expect(await page.locator('#logpanel .lir input[aria-label="Initiative name"]').evaluateAll(a => a.map(x => x.value))).toEqual(['Mira', 'Pip', 'Thorn']);
+  { const o = await order(); expect(o[0]).toBe('Mira'); expect(o.slice(1).sort()).toEqual(['Pip', 'Thorn']); }
 });
