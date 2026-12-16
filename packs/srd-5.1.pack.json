@@ -23242,7 +23242,27 @@
    "subclass": "life-domain",
    "level": 8,
    "text": "At 8th level, you gain the ability to infuse your weapon strikes with divine energy. Once on each of your turns when you hit a creature with a weapon attack, you can cause the attack to deal an extra 1d8 radiant damage to the target. When you reach 14th level, the extra damage increases to 2d8.",
-   "review": "text"
+   "effects": [
+    {
+     "kind": "offer",
+     "id": "divine-strike",
+     "label": "Divine Strike",
+     "text": "once on your turn, a weapon hit deals extra radiant damage (1d8, 2d8 from level 14)"
+    },
+    {
+     "kind": "dice",
+     "on": [
+      "damage"
+     ],
+     "die": "d8",
+     "count": "1+min(1,floor(level/14))",
+     "when": {
+      "offer": "divine-strike"
+     },
+     "note": "Divine Strike: extra radiant damage"
+    }
+   ],
+   "review": "ok"
   },
   {
    "id": "supreme-healing",
@@ -23649,7 +23669,15 @@
    "class": "monk",
    "level": 14,
    "text": "Beginning at 14th level, your mastery of ki grants you proficiency in all saving throws. Additionally, whenever you make a saving throw and fail, you can spend 1 ki point to reroll it and take the second result.",
-   "review": "text"
+   "effects": [
+    {
+     "kind": "set",
+     "what": "save",
+     "value": "all",
+     "note": "Diamond Soul: proficiency in all saves"
+    }
+   ],
+   "review": "ok"
   },
   {
    "id": "timeless-body-monk",
@@ -24130,7 +24158,15 @@
    "class": "rogue",
    "level": 15,
    "text": "By 15th level, you have acquired greater mental strength. You gain proficiency in Wisdom saving throws.",
-   "review": "text"
+   "effects": [
+    {
+     "kind": "set",
+     "what": "save",
+     "value": "wis",
+     "note": "Slippery Mind: proficiency in Wisdom saves"
+    }
+   ],
+   "review": "ok"
   },
   {
    "id": "elusive",
@@ -24563,7 +24599,15 @@
    "source": "Elf",
    "species": "elf",
    "text": "You have proficiency in the Perception skill.",
-   "review": "text"
+   "effects": [
+    {
+     "kind": "set",
+     "what": "skill",
+     "value": "perception",
+     "note": "Keen Senses: proficiency in Perception"
+    }
+   ],
+   "review": "ok"
   },
   {
    "id": "fey-ancestry-elf",
@@ -24902,7 +24946,15 @@
    "source": "Half-Orc",
    "species": "half-orc",
    "text": "You gain proficiency in the Intimidation skill.",
-   "review": "text"
+   "effects": [
+    {
+     "kind": "set",
+     "what": "skill",
+     "value": "intimidation",
+     "note": "Menacing: proficiency in Intimidation"
+    }
+   ],
+   "review": "ok"
   },
   {
    "id": "relentless-endurance",

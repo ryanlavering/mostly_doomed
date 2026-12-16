@@ -58,6 +58,7 @@ export function validateEffect(e) {
   if (e.kind === 'reroll' && e.die !== 'd20' && e.die !== 'damage') return 'reroll die must be d20 or damage';
   if (e.kind === 'reroll' && !/^(<=|>=|<|>)?\d+$/.test(String(e.at))) return 'reroll "at" must look like 1 or <=2';
   if (e.kind === 'prof' && ![0.5, 1, 2].includes(e.rank)) return 'prof rank must be 0.5, 1 or 2';
+  if (e.kind === 'set' && !((e.what === 'skill' || e.what === 'save') && typeof e.value === 'string' && e.value)) return 'set needs what (skill or save) and a value';
   if (e.kind === 'min' && !(Number.isInteger(e.value) && e.value >= 2 && e.value <= 20)) return 'min needs an integer value 2 to 20';
   if (e.kind === 'prof' && e.round !== undefined && e.round !== 'up' && e.round !== 'down') return 'prof round must be up or down';
   if (e.kind === 'prof' && typeof e.what !== 'string') return 'prof needs "what"';

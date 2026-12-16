@@ -331,5 +331,72 @@
     "note": "Reliable Talent: a d20 of 9 or lower counts as 10"
    }
   ]
+ },
+ "keen-senses": {
+  "review": "ok",
+  "effects": [
+   {
+    "kind": "set",
+    "what": "skill",
+    "value": "perception",
+    "note": "Keen Senses: proficiency in Perception"
+   }
+  ]
+ },
+ "menacing": {
+  "review": "ok",
+  "effects": [
+   {
+    "kind": "set",
+    "what": "skill",
+    "value": "intimidation",
+    "note": "Menacing: proficiency in Intimidation"
+   }
+  ]
+ },
+ "slippery-mind": {
+  "review": "ok",
+  "effects": [
+   {
+    "kind": "set",
+    "what": "save",
+    "value": "wis",
+    "note": "Slippery Mind: proficiency in Wisdom saves"
+   }
+  ]
+ },
+ "diamond-soul": {
+  "review": "ok",
+  "effects": [
+   {
+    "kind": "set",
+    "what": "save",
+    "value": "all",
+    "note": "Diamond Soul: proficiency in all saves"
+   }
+  ]
+ },
+ "divine-strike": {
+  "review": "ok",
+  "effects": [
+   {
+    "kind": "offer",
+    "id": "divine-strike",
+    "label": "Divine Strike",
+    "text": "once on your turn, a weapon hit deals extra radiant damage (1d8, 2d8 from level 14)"
+   },
+   {
+    "kind": "dice",
+    "on": [
+     "damage"
+    ],
+    "die": "d8",
+    "count": "1+min(1,floor(level/14))",
+    "when": {
+     "offer": "divine-strike"
+    },
+    "note": "Divine Strike: extra radiant damage"
+   }
+  ]
  }
 }

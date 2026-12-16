@@ -5,7 +5,7 @@ import { cleanPurse, purseEmpty } from './economy.js';
 import { effectsOf, isStatic } from './effects.js';
 import { armorRollEffects, bonusOf } from './armor.js';
 import { itemRollEffects } from './magicitems.js';
-import { hasFeature } from './rules.js';
+import { hasFeature, grantsOf } from './rules.js';
 import { wieldOf, weaponAbility, trainedWith, styleFx, martialDie } from './weapons.js';
 import { ABILITIES as _ABILITIES, isInt, scoreOf as _scoreOf, abilityMod as _abilityMod, modOf as _modOf, profFor as _profFor, levelOf as _levelOf, profOf as _profOf } from './sheetmath.js';
 /* the pure derived-number helpers live in sheetmath.js so effects.js can use them without an import cycle; src/ modules may not re-export, so these are thin declarations */
@@ -96,10 +96,10 @@ export function xpForNext(ch) { const t = sheetOf(ch).xp, l = levelOf(ch); retur
 export const levelUpReady = ch => !!ch && typeof ch.xp === 'number' && levelForXp(ch.xp, ch.system || '5e') > levelOf(ch);
 /** A skill's proficiency rank: 0 = untrained; 5e has 1 = proficient, 2 = expertise; a system with more ranks lists them in rankNames (index = rank). */
 export const rankMax = ch => ((sheetOf(ch).rankNames || ['', 'proficient', 'expert']).length - 1);
-export const skillLevel = (ch, skill) => { const v = ch && ch.proficient && ch.proficient.skills && ch.proficient.skills[skill]; return Number.isInteger(v) && v > 0 ? Math.min(v, rankMax(ch)) : 0; };
+export const skillLevel = (ch, skill) => { const v = ch && ch.proficient && ch.proficient.skills && ch.proficient.skills[skill], own = Number.isInteger(v) && v > 0 ? Math.min(v, rankMax(ch)) : 0; return own || (ch && grantsOf(ch).skills.includes(skill) ? 1 : 0); };   /* slice 7: a feature or background can hand out the proficiency */
 /** What a rank adds to a roll: the system's rankBonus(ch, rank), else rank times the proficiency bonus (5e). */
 export const rankBonus = (ch, rank) => { const f = sheetOf(ch).rankBonus; return f ? f(ch, rank) : rank * profOf(ch); };
-export const saveProficient = (ch, ab) => !!(ch && ch.proficient && Array.isArray(ch.proficient.saves) && ch.proficient.saves.includes(ab));
+export const saveProficient = (ch, ab) => !!(ch && ((ch.proficient && Array.isArray(ch.proficient.saves) && ch.proficient.saves.includes(ab)) || grantsOf(ch).saves.includes(ab)));
 export const skillBonus = (ch, skill) => modOf(ch, sheetOf(ch).skills[skill]) + rankBonus(ch, skillLevel(ch, skill));
 export const saveBonus = (ch, ab) => modOf(ch, ab) + (saveProficient(ch, ab) ? rankBonus(ch, 1) : 0);
 export const passivePerception = ch => 10 + skillBonus(ch, 'perception');
