@@ -54,11 +54,12 @@ export function resolveRoll(roll, character, tags = [], effects = null) {
       if ((e.kind === 'bonus' && e.amount) || (e.kind === 'prof' && Math.floor(profOf(character) * e.rank))) notes.push({ trait: e.featureId, name: e.src, text: e.note });
       continue;
     }
+    if (e.when && e.when.offer !== undefined && !consumed.includes('offer:' + e.when.offer)) consumed.push('offer:' + e.when.offer);   // an offer (Dwarven Resilience vs poison) is used up by the roll it fed
     if (e.when && e.when.toggle !== undefined && scope[e.when.toggle] === 'roll' && !consumed.includes(e.when.toggle)) consumed.push(e.when.toggle);   // a one-roll switch (Guidance) is used up by the roll it fed
     if (e.kind === 'adv') advS.push({ label: e.src, id: e.featureId, text: e.note });
     else if (e.kind === 'dis') disS.push({ label: e.src, id: e.featureId, text: e.note });
     else if (e.kind === 'reroll' && e.die === 'd20') { const next = applyRule(`d20 -> d20r${e.at}`, terms); if (next) { terms = next; notes.push({ trait: e.featureId, name: e.src, text: e.note }); } }
-    else if (e.kind === 'dice') { extra.push({ count: 1, sides: +String(e.die).slice(1), ...(e.sign < 0 ? { neg: true } : {}), src: e.src }); notes.push({ trait: e.featureId, name: e.src, text: e.note }); }
+    else if (e.kind === 'dice') { const n = e.n === undefined ? 1 : e.n; if (!n) continue; extra.push({ count: n, sides: +String(e.die).slice(1), ...(e.sign < 0 ? { neg: true } : {}), src: e.src }); notes.push({ trait: e.featureId, name: e.src, text: e.note }); }
     else if (e.kind === 'bonus' && e.amount) { mod += e.amount; notes.push({ trait: e.featureId, name: e.src, text: e.note }); }
     else if (e.kind === 'prof') { const b = Math.floor(profOf(character) * e.rank); if (b) { mod += b; notes.push({ trait: e.featureId, name: e.src, text: e.note }); } }
   }

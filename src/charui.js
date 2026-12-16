@@ -4,7 +4,8 @@ import { castingAbility, ABILITIES, ABILITY_NAMES, HIT_DICE, LIMITS, SHEETS, ALI
   skillLevel, saveProficient, sheetRolls, spellLimits, signed, hpGuide, changeHp, deathOf, deathSave, deathDamage, deathText, atZeroHp, levelUp, applyAsi, slotMax, speedOf, slotsUsed, slotsLeft, hasSlots, slotFor, casterKind, hitDiceLeft, libraryAdd, librarySearch, useItem, healingDice, traitsForSpecies, xpForNext, classRules, proficiencyReport } from './characters.js';
 import { CONDITIONS, cleanConds, toggleCond, speedAdvice } from './dmkit.js';
 import { TRAITS, SWITCHES, traitFits } from './traits.js';
-import { acOf } from './armor.js';
+import { effectsOf } from './effects.js';
+import { acOf, speedBonusOf } from './armor.js';
 import { magicOf, attunedCount, ATTUNE_MAX } from './magicitems.js';
 import { poolsOf, restPools } from './resources.js';
 import { featureIdsOf, featureListOf, subclassesFor } from './rules.js';
@@ -333,7 +334,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
       if (c.hp) { const p = pill('HP', `${c.hp.cur ?? c.hp.max} / ${c.hp.max}`, 'hp wide'); p.id = 'chhppill'; p.tabIndex = 0; p.setAttribute('role', 'button'); p.title = 'Tap to take damage or heal'; const f = el('i'); f.style.width = Math.max(0, Math.min(100, 100 * (c.hp.cur ?? c.hp.max) / c.hp.max)) + '%'; p.prepend(f); p.onclick = () => open('hp'); r.append(p); }
       const acr = (!c.system || c.system === '5e') ? acOf(c, packRef) : null;
       if (acr) { const p = pill('AC', acr.ac, 'wide2'); p.id = 'chacpill'; p.title = acWhy(acr); r.append(p); } else if (typeof c.ac === 'number') r.append(pill('AC', c.ac, 'wide2'));
-      if (!c.system || c.system === '5e') { const sp = pill('Speed', `${speedOf(c)} ft`, 'wide2'); sp.id = 'chspeed'; sp.title = [c.moves, ...speedAdvice(c.conditions, c.exhaustion)].filter(Boolean).join(' · '); r.append(sp); if (c.moves) { const mv = pill('Other moves', c.moves, 'wide2'); mv.id = 'chmovespill'; r.append(mv); } }   // card .72
+      if (!c.system || c.system === '5e') { const sb = Number.isInteger(c.speed) ? { bonus: 0, parts: [] } : speedBonusOf(c, packRef), sp = pill('Speed', `${speedOf(c) + sb.bonus} ft`, 'wide2'); sp.id = 'chspeed'; sp.title = [c.moves, ...sb.parts.map(x => `${x.src} +${x.value} ft`), ...speedAdvice(c.conditions, c.exhaustion)].filter(Boolean).join(' · '); r.append(sp); if (c.moves) { const mv = pill('Other moves', c.moves, 'wide2'); mv.id = 'chmovespill'; r.append(mv); } }   // card .72
       const nx = xpForNext(c), xp = pill('XP', `${c.xp || 0}${nx ? ' / ' + nx : ''}`, levelUpReady(c) ? 'on wide2' : 'wide2'); xp.id = 'chxppill'; xp.tabIndex = 0; xp.setAttribute('role', 'button'); xp.title = 'Tap to add XP or level up'; xp.onclick = () => open('xp'); r.append(xp);
       wrap.append(r, panel);
       if (acr && (acr.warnings.length || (acr.typed && acr.worked !== acr.ac))) {   // slice 4: what the gear says that the number does not
@@ -371,6 +372,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
           if (ops.edit(c.id, { active: n }).ok) go('sheet', c.id); }; strip.append(b); };
       tog('adv', 'Advantage', 'Your next d20 roll is made with advantage (two dice, keep the higher), then this switches off'); tog('dis', 'Disadvantage', 'Your next d20 roll is made with disadvantage (two dice, keep the lower), then this switches off');
       for (const id of traitIds) { const tr = TRAITS[id]; if (tr && tr.toggle) tog(id, tr.name, tr.summary + (id === 'reckless-attack' ? '' : ' Stays on until you switch it off.')); }
+      for (const e of effectsOf(c)) if (e.kind === 'offer') tog('offer:' + e.id, e.label, `${e.src}: ${e.text || e.label}. Applies to your next roll only, then switches off.`);   // slice 7b: situational features the app cannot know (against poison, against being charmed)
       if (cleanConds(c.conditions).some(x => x.toLowerCase() === 'frightened')) tog('notinsight', 'Not in sight', 'Frightened: the source of your fear is out of sight for your next roll, so Frightened gives no disadvantage on it. Switches off after one roll.');
       for (const k of Object.keys(act)) if (k.startsWith('conc:')) tog(k, 'Concentrating: ' + k.slice(5), 'You are concentrating on ' + k.slice(5) + '. Casting another concentration spell ends it; damage asks for a Constitution save. Tap to end it.');
       for (const k of Object.keys(act)) if (k.startsWith('crit:')) tog(k, 'Critical: next damage ×2', 'A natural 20 on the attack: the next damage roll for it doubles its dice, then this switches off. Tap to cancel.');

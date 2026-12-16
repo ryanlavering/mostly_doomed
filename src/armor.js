@@ -77,6 +77,13 @@ export function acOf(ch, ref) {
   return { ac: typed ? ch.ac : ac, worked: ac, typed: !!typed, parts, warnings, worn, speed };
 }
 
+/** Speed the character's features add (Fast Movement, Unarmored Movement): {bonus, parts:[{src,value}]}. A typed speed on the sheet still wins, so the caller adds this only to the species speed. */
+export function speedBonusOf(ch, ref) {
+  const worn = wornOf(ch, ref), ctx = ch ? ctxOf(ch) : {}, parts = []; let bonus = 0;
+  for (const e of effectsOf(ch)) if (e.kind === 'speed' && e.value !== undefined && gateHolds(e.when, ch, worn)) { let v; try { v = evalFormula(e.value, ctx); } catch { continue; } if (v) { bonus += v; parts.push({ src: e.src, value: v }); } }
+  return { bonus, parts };
+}
+
 /** Effects the worn armor puts on rolls, in the shape resolveRoll takes: stealth disadvantage, and no training. */
 export function armorRollEffects(ch, ref, key = null) {
   const worn = wornOf(ch, ref), out = [];
