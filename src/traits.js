@@ -49,9 +49,9 @@ export function resolveRoll(roll, character, tags = [], effects = null) {
   for (const e of fx) {
     if (!(e.on || e.kind === 'prof') || (e.on && !e.on.some(t => tags.includes(t)))) continue;
     if (e.kind === 'prof' && !(e.what === 'untrained' && tags.includes('untrained'))) continue;
-    if (!gateOk(e.when, act, roll.ability)) continue;
+    if (!gateOk(e.when, act, roll.ability, tags)) continue;
     if (roll.sheet && isStatic(e)) {   // a sheet row already carries its static effects in its number: only name the source in the roll's notes
-      if ((e.kind === 'bonus' && e.amount) || (e.kind === 'prof' && Math.floor(profOf(character) * e.rank))) notes.push({ trait: e.featureId, name: e.src, text: e.note });
+      if ((e.kind === 'bonus' && e.amount) || (e.kind === 'prof' && (e.round === 'up' ? Math.ceil : Math.floor)(profOf(character) * e.rank))) notes.push({ trait: e.featureId, name: e.src, text: e.note });
       continue;
     }
     if (e.when && e.when.offer !== undefined && !consumed.includes('offer:' + e.when.offer)) consumed.push('offer:' + e.when.offer);   // an offer (Dwarven Resilience vs poison) is used up by the roll it fed
@@ -59,9 +59,10 @@ export function resolveRoll(roll, character, tags = [], effects = null) {
     if (e.kind === 'adv') advS.push({ label: e.src, id: e.featureId, text: e.note });
     else if (e.kind === 'dis') disS.push({ label: e.src, id: e.featureId, text: e.note });
     else if (e.kind === 'reroll' && e.die === 'd20') { const next = applyRule(`d20 -> d20r${e.at}`, terms); if (next) { terms = next; notes.push({ trait: e.featureId, name: e.src, text: e.note }); } }
-    else if (e.kind === 'dice') { const n = e.n === undefined ? 1 : e.n; if (!n) continue; extra.push({ count: n, sides: +String(e.die).slice(1), ...(e.sign < 0 ? { neg: true } : {}), src: e.src }); notes.push({ trait: e.featureId, name: e.src, text: e.note }); }
+    else if (e.kind === 'dice') { const n = (e.n === undefined ? 1 : e.n) * (roll.crit ? 2 : 1); if (!n) continue; extra.push({ count: n, sides: +String(e.die).slice(1), ...(e.sign < 0 ? { neg: true } : {}), src: e.src }); notes.push({ trait: e.featureId, name: e.src, text: e.note }); }
     else if (e.kind === 'bonus' && e.amount) { mod += e.amount; notes.push({ trait: e.featureId, name: e.src, text: e.note }); }
-    else if (e.kind === 'prof') { const b = Math.floor(profOf(character) * e.rank); if (b) { mod += b; notes.push({ trait: e.featureId, name: e.src, text: e.note }); } }
+    else if (e.kind === 'min') { let hit = false; terms = terms.map(t => { if (t.sides !== 20 || t.faces || (t.min || 0) >= e.value) return t; hit = true; return { ...t, min: e.value }; }); if (hit) notes.push({ trait: e.featureId, name: e.src, text: e.note }); }
+    else if (e.kind === 'prof') { const b = (e.round === 'up' ? Math.ceil : Math.floor)(profOf(character) * e.rank); if (b) { mod += b; notes.push({ trait: e.featureId, name: e.src, text: e.note }); } }
   }
   if (['attack', 'check', 'save', 'initiative'].some(t => tags.includes(t))) {   // universal toggles (PD-142.14.52) and conditions join the same pool; toggles clear after the roll that used them (consumed)
     const sight = !!act.notinsight, cd = conditionDice(character && sight ? (character.conditions || []).filter(x => String(x.name || x).toLowerCase() !== 'frightened') : character && character.conditions, tags, roll.ability, character && character.exhaustion), others = [];
@@ -87,11 +88,12 @@ export function resolveRoll(roll, character, tags = [], effects = null) {
 }
 const cleanHas = (conds, n) => (conds || []).some(x => String(x.name || x).toLowerCase() === n);
 /** Does an effect's gate hold? Slice 1 knows toggle, ability and offer; gates for later slices (armor, weapon...) do not hold yet, so those effects stay off. */
-function gateOk(when, act, ability) {
+function gateOk(when, act, ability, tags = []) {
   if (!when) return true;
   for (const [k, v] of Object.entries(when)) {
     if (k === 'toggle') { if (!act[v]) return false; }
     else if (k === 'offer') { if (!act['offer:' + v]) return false; }
+    else if (k === 'proficient') { if ((!tags.includes('untrained') && tags.includes('skill')) !== !!v) return false; }   // a skill you are trained in (not untrained)
     else if (k === 'ability') { if (!v.includes(ability)) return false; }
     else return false;
   }

@@ -42,5 +42,17 @@ export function classColsOf(ch) {
 }
 /** True when the character has the feature, either picked by hand (traits) or derived from class, level, species and so on. */
 export const hasFeature = (ch, id) => !!ch && ((ch.traits || []).includes(id) || featureIdsOf(ch).includes(id));
+/** Decisions the character still has to make for its class and level (slice 7c): subclass, fighting style, expertise. [{id, text}]; empty for a freeform sheet. Nothing here changes a roll until the player decides. */
+export function choicesDue(ch) {
+  if (!ch || (ch.system && ch.system !== '5e') || ch.freeform) return [];
+  const cl = RULES.classes[slugOf(ch.class)]; if (!cl) return []; const L = levelOf(ch), out = [], ids = featureIdsOf(ch);
+  const firstSub = Math.min(...subclassesFor(ch.class).flatMap(s => s.table.map(r => r.level)));
+  if (Number.isFinite(firstSub) && L >= firstSub && !subclassOf(ch)) out.push({ id: 'subclass', text: `Choose your ${cl.subclassLabel || 'subclass'} (Edit, Subclass). Its features arrive once it is set.` });
+  if (ids.some(i => /^fighting-style/.test(i)) && !(ch.traits || []).some(t => /^style-/.test(t))) out.push({ id: 'fighting-style', text: 'Pick a Fighting Style (Edit, Traits).' });
+  const grants = cl.table.filter(r => r.level <= L).reduce((n, r) => n + r.features.filter(f => /^expertise/.test(f)).length * 2, 0);
+  const skills = (ch.proficient && ch.proficient.skills) || {}, have = Object.values(skills).filter(v => v >= 2).length;
+  if (grants > have) out.push({ id: 'expertise', text: `Expertise: double your proficiency on ${grants - have} more skill${grants - have > 1 ? 's' : ''} (Edit, Skills).` });
+  return out;
+}
 /** The character's pack features with their names, source and SRD text, in the order they arrive (for the sheet's Features fold). */
 export const featureListOf = ch => featureIdsOf(ch).map(id => RULES.features[id]).map(f => ({ id: f.id, name: f.name, source: f.source || '', text: f.text || '', applied: Array.isArray(f.effects) && f.effects.length > 0 && f.review === 'ok' }));

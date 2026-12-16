@@ -8,7 +8,7 @@ import { effectsOf } from './effects.js';
 import { acOf, speedBonusOf } from './armor.js';
 import { magicOf, attunedCount, ATTUNE_MAX } from './magicitems.js';
 import { poolsOf, restPools } from './resources.js';
-import { featureIdsOf, featureListOf, subclassesFor } from './rules.js';
+import { featureIdsOf, featureListOf, subclassesFor, choicesDue } from './rules.js';
 import { COINS, COIN_CP, addCoins, spend, earn, exchange, formatCopper, formatPurse, sellPrice } from './economy.js';
 import { LEANINGS, STANDARD_ARRAY, POINT_BUY, pointBuyCost, diceRule, rollScore, arrayByLeaning, randomName, randomOption, pickAlignment, quickCharacter } from './creator.js';
 import { genBackstory, renderBackstory } from './backstory.js';
@@ -380,6 +380,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
       wrap.append(strip);
     }
     {   // slice 7: what the class, subclass, species and background give, with the SRD text; the ones the app applies to your rolls say so
+      const due = choicesDue(c); if (due.length) { const box = el('div', 'ch-hint ch-due'); box.id = 'chdue'; box.append(el('b', '', 'To decide: '), document.createTextNode(due.map(x => x.text).join(' '))); wrap.append(box); }
       const fl = featureListOf(c); if (fl.length) { const d = el('details', 'ch-fold'); d.id = 'chfeatures'; const sm = el('summary', '', `Features (${fl.length})`); d.append(sm);
         for (const f of fl) { const row = el('div', 'ch-feat'); row.dataset.id = f.id; row.append(el('b', '', f.name), el('small', '', ` ${f.source}${f.applied ? ' · applied to your rolls' : ''}`), el('p', 'ch-hint', f.text)); d.append(row); } wrap.append(d); }
     }

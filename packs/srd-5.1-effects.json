@@ -187,11 +187,18 @@
   ]
  },
  "savage-attacks": {
-  "review": "engine",
+  "review": "ok",
   "effects": [
    {
-    "kind": "note",
-    "text": "On a critical hit with a melee weapon, roll one extra damage die."
+    "kind": "crit",
+    "on": [
+     "damage"
+    ],
+    "extra": "1",
+    "when": {
+     "weapon": "melee"
+    },
+    "note": "Savage Attacks: one extra weapon die on a melee critical hit"
    }
   ]
  },
@@ -251,6 +258,77 @@
      "shield": "none"
     },
     "note": "Unarmored Movement"
+   }
+  ]
+ },
+ "improved-critical": {
+  "review": "ok",
+  "effects": [
+   {
+    "kind": "crit",
+    "range": 19,
+    "note": "Improved Critical: 19 or 20 is a critical hit"
+   }
+  ]
+ },
+ "superior-critical": {
+  "review": "ok",
+  "effects": [
+   {
+    "kind": "crit",
+    "range": 18,
+    "note": "Superior Critical: 18 to 20 is a critical hit"
+   }
+  ]
+ },
+ "brutal-critical": {
+  "review": "ok",
+  "effects": [
+   {
+    "kind": "crit",
+    "on": [
+     "damage"
+    ],
+    "extra": "min(1,floor(level/9))+min(1,floor(level/13))+min(1,floor(level/17))",
+    "when": {
+     "weapon": "melee"
+    },
+    "note": "Brutal Critical: extra weapon dice on a critical hit"
+   }
+  ]
+ },
+ "remarkable-athlete": {
+  "review": "ok",
+  "effects": [
+   {
+    "kind": "prof",
+    "what": "untrained",
+    "rank": 0.5,
+    "round": "up",
+    "when": {
+     "ability": [
+      "str",
+      "dex",
+      "con"
+     ]
+    },
+    "note": "Remarkable Athlete: half proficiency (rounded up) on Str, Dex and Con checks"
+   }
+  ]
+ },
+ "reliable-talent": {
+  "review": "ok",
+  "effects": [
+   {
+    "kind": "min",
+    "on": [
+     "check"
+    ],
+    "value": 10,
+    "when": {
+     "proficient": true
+    },
+    "note": "Reliable Talent: a d20 of 9 or lower counts as 10"
    }
   ]
  }

@@ -63,3 +63,61 @@ test('@quick Fast Movement and Unarmored Movement add speed by what is worn; a t
   expect(speedBonusOf(mk({ class: 'Monk', level: 9 }), ref).bonus).toBe(15);
   expect(speedBonusOf(mk({ class: 'Fighter', level: 20 }), ref).bonus).toBe(0);
 });
+
+test('@quick critical hits: Champion range, Brutal Critical and Savage Attacks dice for melee only, Sneak Attack dice double', async () => {
+  const { styleFx } = await import('../src/weapons.js');
+  const crit = ch => Math.min(20, ...effectsOf(ch).filter(e => e.kind === 'crit' && e.range).map(e => e.range));
+  expect(crit(mk({ class: 'Fighter', level: 3, subclass: 'Champion' }))).toBe(19); expect(crit(mk({ class: 'Fighter', level: 15, subclass: 'Champion' }))).toBe(18);
+  expect(crit(mk({ class: 'Fighter', level: 15 }))).toBe(20);
+  const n = (ch, c) => styleFx(ch, 'damage', c).filter(f => f.kind === 'critdice').reduce((a, f) => a + f.n, 0);
+  expect(n(mk({ class: 'Barbarian', level: 9 }), { ranged: false })).toBe(1); expect(n(mk({ class: 'Barbarian', level: 17 }), { ranged: false })).toBe(3);
+  expect(n(mk({ class: 'Barbarian', level: 17 }), { ranged: true })).toBe(0); expect(n(mk({ class: 'Barbarian', level: 8 }), { ranged: false })).toBe(0);
+  expect(n(mk({ class: 'Fighter', level: 5, species: 'Half-Orc' }), { ranged: false })).toBe(1);
+  const r = resolveRoll({ terms: [{ count: 2, sides: 6 }], crit: true, mod: 0, ability: 'dex' }, mk({ class: 'Rogue', level: 5, active: { 'offer:sneak': true } }), ['damage']);
+  expect(r.terms.at(-1)).toMatchObject({ count: 6, sides: 6 });
+});
+
+apptest('a Barbarian level 9 with a critical armed rolls doubled dice plus the Brutal Critical die on the sheet, then it is used up', async ({ app, page }) => {
+  await app.open({ seed: 1 });
+  await page.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); const i = o.create('Brun'); o.edit(i, { class: 'Barbarian', level: 9, hitDie: 12, hp: { max: 90, cur: 90 }, stats: { str: { base: 16 } } }); o.addItem(i, { name: 'Greataxe', type: 'melee', equipped: true }); });
+  await page.click('#bagbtn'); await page.click('#sheettabs button[data-tab="characters"]'); await page.locator('#charlist [data-id]').first().click();
+  const key = await page.locator('.ch-row[data-key^="dmg:"]').first().getAttribute('data-key');
+  await app.run((pd, k) => { const o = pd.charOps, c = o.list()[0]; o.edit(c.id, { active: { ...(c.active || {}), ['crit:' + k]: true } }); }, key);
+  await page.locator('.ch-row[data-key^="dmg:"] .ch-zap').click();
+  const d = await app.run(pd => pd.bag.log.at(-1).detail);
+  appexpect(d).toMatch(/^3d12|^2d12.*\+.*1d12/);
+  appexpect((await app.run(pd => Object.keys(pd.charOps.list()[0].active || {}))).some(k => /^crit:/.test(k))).toBe(false);
+});
+
+test('@quick Reliable Talent floors the d20 at 10 on trained skills only; Remarkable Athlete adds half proficiency rounded up on Str, Dex, Con checks', async () => {
+  const { sheetRolls } = await import('../src/characters.js');
+  const rogue = mk({ class: 'Rogue', level: 11, proficient: { skills: { stealth: 1 }, saves: [] } });
+  const stealth = sheetRolls(rogue, null).find(r => r.key === 'skill:stealth'), arc = sheetRolls(rogue, null).find(r => r.key === 'skill:arcana');
+  const go = r => resolveRoll({ terms: d20, mod: r.bonus, ability: r.ability, sheet: true }, rogue, r.tags);
+  expect(go(stealth).terms[0].min).toBe(10); expect(go(arc).terms[0].min).toBeUndefined();
+  const low = mk({ class: 'Rogue', level: 10, proficient: { skills: { stealth: 1 }, saves: [] } });
+  expect(resolveRoll({ terms: d20, mod: 0, ability: 'dex' }, low, ['check', 'skill']).terms[0].min).toBeUndefined();
+  const fighter = lvl => mk({ class: 'Fighter', level: lvl, subclass: 'Champion', proficient: { skills: {}, saves: [] } });
+  const ath = (ch, key) => sheetRolls(ch, null).find(r => r.key === key).bonus;
+  expect(ath(fighter(7), 'skill:athletics') - ath(fighter(6), 'skill:athletics')).toBe(2);   // proficiency 3: half rounded up is 2; Jack of All Trades would round down to 1
+  expect(ath(fighter(7), 'skill:arcana') - ath(fighter(6), 'skill:arcana')).toBe(0);   // Int is not in the list
+});
+
+test('@quick choices to make: subclass when due, Fighting Style, Expertise; each goes away once decided', async () => {
+  const { choicesDue } = await import('../src/rules.js'); const ids = ch => choicesDue(ch).map(x => x.id);
+  expect(ids(mk({ class: 'Fighter', level: 1 }))).toEqual(['fighting-style']);
+  expect(ids(mk({ class: 'Fighter', level: 3 }))).toEqual(['subclass', 'fighting-style']);
+  expect(ids(mk({ class: 'Fighter', level: 3, subclass: 'Champion', traits: ['style-dueling'] }))).toEqual([]);
+  expect(ids(mk({ class: 'Rogue', level: 1 }))).toEqual(['expertise']);
+  expect(ids(mk({ class: 'Rogue', level: 1, proficient: { skills: { stealth: 2, thieves: 2 }, saves: [] } }))).toEqual([]);
+  expect(ids(mk({ class: 'Rogue', level: 6, proficient: { skills: { stealth: 2, acrobatics: 2 }, saves: [] }, subclass: 'Thief' }))).toEqual(['expertise']);
+  expect(ids(mk({ class: 'Cleric', level: 1 }))).toEqual(['subclass']); expect(ids(mk({ class: 'Wizard', level: 1 }))).toEqual([]);
+  expect(ids(mk({ class: 'Fighter', level: 5, freeform: true }))).toEqual([]);
+});
+
+for (const [sub, shown] of [[undefined, true], ['Life', false]]) apptest(`the sheet ${shown ? 'says what is left to decide' : 'has no decide note once the subclass is set'}`, async ({ app, page }) => {
+  await page.setViewportSize({ width: 390, height: 844 }); await app.open({ seed: 5 });
+  await app.run((pd, sub) => { const o = pd.charOps; o.list().slice().forEach(c => o.remove(c.id)); const id = o.create('Cleo'); o.edit(id, { class: 'Cleric', level: 3, stats: { wis: { base: 16 } }, subclass: sub }); }, sub);
+  await app.nav.openSheet();
+  if (shown) await appexpect(page.locator('#chdue')).toContainText('Divine Domain'); else { await appexpect(page.locator('#chfeatures')).toBeVisible(); await appexpect(page.locator('#chdue')).toHaveCount(0); }
+});
