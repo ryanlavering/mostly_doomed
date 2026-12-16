@@ -3,6 +3,7 @@
 // Slice 1 builds the validator, the formula evaluator, the built-in features (the five hand-coded traits, ported) and effectsOf/isStatic.
 import { levelOf, profOf, modOf, ABILITIES } from './sheetmath.js';
 import { activeItems } from './magicitems.js';
+import { RULES, featureIdsOf } from './rules.js';
 
 export const KINDS = ['adv', 'dis', 'bonus', 'dice', 'prof', 'reroll', 'min', 'crit', 'ac', 'speed', 'pool', 'toggle', 'offer', 'row', 'resist', 'set', 'sense', 'note'];
 export const GATES = ['level', 'class', 'subclass', 'species', 'subspecies', 'toggle', 'offer', 'armor', 'shield', 'weapon', 'ability', 'proficient', 'choice'];
@@ -132,7 +133,10 @@ export const isStatic = e => !(e.when && (e.when.toggle !== undefined || e.when.
 /** The effects of a character: its features' effects, each tagged with where it came from, with formulas evaluated. `table` defaults to the built-in features. */
 export function effectsOf(ch, table = FEATURES) {
   const out = [], ctx = ch ? ctxOf(ch) : {};
-  const feats = (ch ? [...Object.keys(UNIVERSAL), ...(ch.traits || [])] : []).map(id => [id, table[id] || UNIVERSAL[id]]);
+  // pack features the character has by class, level, subclass, species, background and feats (rules.js); a hand-picked trait with the same meaning wins
+  const picked = ch ? ch.traits || [] : [], derived = ch ? featureIdsOf(ch).filter(id => !(id === 'lucky' && picked.includes('halfling-lucky'))) : [];
+  const packFx = id => { const f = RULES.features[id]; return f && Array.isArray(f.effects) && f.effects.length ? { name: f.name, note: '', effects: f.effects } : null; };
+  const feats = (ch ? [...new Set([...Object.keys(UNIVERSAL), ...picked, ...derived])] : []).map(id => [id, table[id] || UNIVERSAL[id] || packFx(id)]);
   if (ch) for (const { it, m } of activeItems(ch)) feats.push(['item:' + it.id, { name: it.name, note: `${it.name}: ${m.note}`, effects: m.effects }]);   // magic items count like features while they are equipped (and attuned)
   for (const [id, f] of feats) {
     if (!f) continue;

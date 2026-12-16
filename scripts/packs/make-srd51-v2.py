@@ -18,7 +18,7 @@ L = [clean(l) for l in RAW]
 # drop page furniture
 L = [l for l in L if not l.startswith('=====PAGE') and not re.match(r'^System Reference Document 5\.1\s+\d+$', l)]
 
-def slug(n): return re.sub(r'[^a-z0-9]+', '-', n.lower()).strip('-')
+def slug(n): return re.sub(r'[^a-z0-9]+', '-', n.lower().replace("'", '')).strip('-')
 
 CLASSES = ['Barbarian', 'Bard', 'Cleric', 'Druid', 'Fighter', 'Monk', 'Paladin', 'Ranger', 'Rogue', 'Sorcerer', 'Warlock', 'Wizard']
 # Non-slot columns of each class table (hand-listed: they are the SRD table headers, short and stable).
@@ -273,6 +273,20 @@ if __name__ == '__main__':
         subclasses.append({'id': sub_id, 'class': slug(c), 'name': SUBCLASS[c], 'intro': ' '.join(intro), 'table': [{'level': lv, 'features': [slug(n)]} for n, lv, _ in sublist if lv]})
         for n, lv, text in sublist: features.append({'id': slug(n), 'name': n, 'source': f'{SUBCLASS[c]} {lv or "?"}', 'subclass': sub_id, 'level': lv, 'text': text})
     species = build_species(features); backgrounds = build_background(features); feats = build_feats(features)
+    # a name that two classes or species share (Unarmored Defense, Extra Attack, Darkvision...) gets the owner appended, so ids are unique
+    from collections import Counter
+    cnt = Counter(f['id'] for f in features); dups = {i for i, n in cnt.items() if n > 1}
+    def owner_of(f): return f.get('class') or f.get('species') or f.get('subclass') or f.get('background') or f.get('feat')
+    for f in features:
+        if f['id'] in dups: f['_old'] = f['id']; f['id'] = f['id'] + '-' + owner_of(f)
+    for c in classes:
+        for r in c['table']: r['features'] = [(f + '-' + c['id'] if f in dups else f) for f in r['features']]
+    for sp in species:
+        sp['features'] = [(f + '-' + sp['id'] if f in dups else f) for f in sp['features']]
+        for sb in sp.get('sub', []): sb['features'] = [(f + '-' + sp['id'] if f in dups else f) for f in sb['features']]
+    for sc in subclasses:
+        for r in sc['table']: r['features'] = [(f + '-' + sc['id'] if f in dups else f) for f in r['features']]
+    for f in features: f.pop('_old', None)
     v1 = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'packs', 'srd-5.1.pack.json')))   # id, name and the attribution come from the v1 pack
     out = {'format': 'pretty-dice-pack', 'version': 2, 'id': v1['id'] + '-v2', 'name': v1['name'] + ' (rules v2)', 'license': v1['license'], 'classes': classes, 'subclasses': subclasses, 'species': species, 'backgrounds': backgrounds, 'feats': feats, 'features': features}
     open(OUT, 'w', encoding='utf-8').write(json.dumps(out, ensure_ascii=False, indent=1).replace('\\u0001', ' '))

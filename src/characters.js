@@ -5,6 +5,7 @@ import { cleanPurse, purseEmpty } from './economy.js';
 import { effectsOf, isStatic } from './effects.js';
 import { armorRollEffects, bonusOf } from './armor.js';
 import { itemRollEffects } from './magicitems.js';
+import { hasFeature } from './rules.js';
 import { wieldOf, weaponAbility, trainedWith, styleFx, martialDie } from './weapons.js';
 import { ABILITIES as _ABILITIES, isInt, scoreOf as _scoreOf, abilityMod as _abilityMod, modOf as _modOf, profFor as _profFor, levelOf as _levelOf, profOf as _profOf } from './sheetmath.js';
 /* the pure derived-number helpers live in sheetmath.js so effects.js can use them without an import cycle; src/ modules may not re-export, so these are thin declarations */
@@ -281,7 +282,7 @@ function refRows(ch, ref) {
       const dmgRow = (key, label, dice, c2, offhand) => {
         const terms = diceTerms(dice); if (!terms) return;
         let dm = m, parts = [{ src: (ABILITY_NAMES[ab] || ab) + ' modifier', value: m }]; const dn = [];
-        if (offhand && m > 0 && !(ch.traits || []).includes('style-twf')) { dm = 0; parts = [{ src: 'Off-hand: no ability modifier', value: 0 }]; dn.push({ trait: 'weapon', name: 'Off-hand', text: 'Off-hand attack: the ability modifier is not added to damage' }); }
+        if (offhand && m > 0 && !hasFeature(ch, 'style-twf')) { dm = 0; parts = [{ src: 'Off-hand: no ability modifier', value: 0 }]; dn.push({ trait: 'weapon', name: 'Off-hand', text: 'Off-hand attack: the ability modifier is not added to damage' }); }
         if (plus) { dm += plus; parts.push({ src: `+${plus} weapon`, value: plus }); }
         let rr = null;
         for (const f of styleFx(ch, 'damage', c2)) { if (f.kind === 'bonus') { dm += f.amount; parts.push({ src: f.src, value: f.amount }); dn.push({ trait: 'style', name: f.src, text: `${f.src}: ${f.amount > 0 ? '+' : ''}${f.amount} damage` }); } else if (f.kind === 'reroll') { rr = f; dn.push({ trait: 'style', name: f.src, text: `${f.src}: low damage dice are rerolled once` }); } }
@@ -298,11 +299,11 @@ function refRows(ch, ref) {
     const ownCharges = /^(scroll|wand|staff) of /i.test(it.name || ''), lvl = isInt(sp.level, 1, 9) && !ownCharges ? sp.level : 0, hasAtk = /spell attack/i.test(sp.text || ''), hasSave = /saving throw/i.test(sp.text || '') && !hasAtk, castTag = (isCast) => lvl && isCast ? { spell: { name: sp.name, level: lvl, ...(sp.concentration ? { conc: true } : {}) } } : {};   // the roll that stands for casting spends a slot: the attack, else the damage
     if (/spell attack/i.test(sp.text || '')) out.push({ key: 'satk:' + it.id, kind: 'ATTACK', label: `${sp.name} spell attack (${cab.toUpperCase()})`, tags: ['attack', 'spell'], ability: cab, bonus: cm, terms: d20, ...castTag(true) });
     if (/saving throw/i.test(sp.text || '') && !/spell attack/i.test(sp.text || '')) out.push({ key: 'sdc:' + it.id, kind: 'DC', label: `${sp.name} save DC ${8 + cm} (${cab.toUpperCase()})`, tags: ['spell'], ability: cab, bonus: 0, terms: [], noRoll: true, dc: 8 + cm, ...castTag(true) });
-    const uc = upcastOf(sp), ucRow = uc && lvl ? { uc: { name: sp.name, base: sp.level, ...uc } } : {}, empowered = (ch.traits || []).includes('empowered-evocation') && /evocation/i.test(sp.school || '');
+    const uc = upcastOf(sp), ucRow = uc && lvl ? { uc: { name: sp.name, base: sp.level, ...uc } } : {}, empowered = hasFeature(ch, 'empowered-evocation') && /evocation/i.test(sp.school || '');
     if (dm) { const tiers = sp.level === 0 && !/^eldritch blast$/i.test(sp.name) ? 1 + (levelOf(ch) >= 5) + (levelOf(ch) >= 11) + (levelOf(ch) >= 17) : 1, dt0 = diceTerms(dm[1]), scaled = tiers > 1 ? dt0.map(t => ({ ...t, count: t.count * tiers })) : dt0;   // cantrips add a die at levels 5, 11 and 17
       out.push({ key: 'sdmg:' + it.id, kind: 'DAMAGE', label: `${sp.name} damage (${tiers > 1 ? tiers + dm[1].slice(dm[1].indexOf('d')) : dm[1]})`, tags: ['damage', 'spell'], ability: cab, bonus: empowered ? modOf(ch, 'int') : 0, terms: scaled, ...(empowered ? { notes: [{ trait: 'empowered', name: 'Empowered Evocation', text: 'Empowered Evocation: + Intelligence modifier to the damage' }] } : {}), ...ucRow, ...castTag(!hasAtk && !hasSave) }); }
     const hm = /(\d+d\d+)\s*\+\s*your spellcasting ability modifier/.exec(sp.text || '');
-    if (hm && /regains? a number of hit points/i.test(sp.text || '')) { const disciple = (ch.traits || []).includes('disciple-of-life') && lvl ? 2 + sp.level : 0;
+    if (hm && /regains? a number of hit points/i.test(sp.text || '')) { const disciple = hasFeature(ch, 'disciple-of-life') && lvl ? 2 + sp.level : 0;
       out.push({ key: 'sheal:' + it.id, kind: 'DAMAGE', label: `${sp.name} healing (${hm[1]})`, tags: ['heal', 'spell'], ability: cab, bonus: modOf(ch, cab) + disciple, terms: diceTerms(hm[1]), parts: [{ src: (ABILITY_NAMES[cab] || cab) + ' modifier', value: modOf(ch, cab) }, ...(disciple ? [{ src: 'Disciple of Life', value: disciple }] : [])], ...(disciple ? { notes: [{ trait: 'disciple', name: 'Disciple of Life', text: `Disciple of Life: +${disciple} healing` }] } : {}), ...ucRow, ...castTag(!hasAtk && !hasSave && !dm) }); }
   }
   return out;
@@ -367,6 +368,7 @@ export function normalizeCharacter(raw) {
   if ('castAbility' in c && c.castAbility !== '' && c.castAbility !== undefined && !ABILITIES.includes(c.castAbility)) drop('castAbility', 'must be one of the six abilities');   // PD-142.14.15: which ability spell attacks and save DCs use; empty = from the class
   if ('active' in c) { if (c.active && typeof c.active === 'object' && !Array.isArray(c.active)) { const o = {}; for (const [k, v] of Object.entries(c.active)) if (v === true && typeof k === 'string' && k.length <= 40) o[k] = true; c.active = o; } else drop('active', 'must be a set of switches'); }   // PD-142.14.52: adv, dis and the situational traits that are switched on
   if ('freeform' in c && typeof c.freeform !== 'boolean') drop('freeform', 'must be true or false');   // true = the Standard rules switch is off for this character
+  if ('subclass' in c) { if (typeof c.subclass !== 'string') drop('subclass', 'must be text'); else c.subclass = c.subclass.slice(0, 40); }
   for (const k of ['species', 'background']) { if (k in c && typeof c[k] !== 'string') drop(k, 'must be text'); else if (typeof c[k] === 'string') c[k] = c[k].slice(0, 40); }   // pick-or-type text, no rules yet
   if ('design' in c && typeof c.design !== 'string') drop('design', 'must be a design id');
   if ('proficient' in c) {

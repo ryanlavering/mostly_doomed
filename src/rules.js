@@ -1,0 +1,38 @@
+// Rules from the bundled SRD pack (v5.0 slice 7): which features a character has by class, level, subclass, species, background and feats.
+// Pure: reads the built pack once. No imports from effects.js or characters.js (they import this).
+import { PACK_SRD51 } from './pack-srd51.js';
+import { levelOf } from './sheetmath.js';
+
+const byId = list => Object.fromEntries((list || []).map(x => [x.id, x]));
+export const RULES = {
+  classes: byId(PACK_SRD51.classes), subclasses: byId(PACK_SRD51.subclasses), species: byId(PACK_SRD51.species),
+  backgrounds: byId(PACK_SRD51.backgrounds), feats: byId(PACK_SRD51.feats), features: byId(PACK_SRD51.features),
+};
+export const slugOf = s => String(s || '').toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+/** A subclass id from what the player typed or picked ("Champion", "path of the berserker", "berserker"), for this class only. */
+export function subclassOf(ch) {
+  const cls = slugOf(ch && ch.class), want = slugOf(ch && ch.subclass); if (!cls || !want) return null;
+  return Object.values(RULES.subclasses).find(s => s.class === cls && (s.id === want || slugOf(s.name) === want || s.id.replace(/^(path-of-the|college-of|circle-of-the|way-of-the|oath-of|school-of|the)-/, '') === want.replace(/^(path-of-the|college-of|circle-of-the|way-of-the|oath-of|school-of|the)-/, ''))) || null;
+}
+export const subclassesFor = className => Object.values(RULES.subclasses).filter(s => s.class === slugOf(className));
+/** Species and sub-race records for the character's species text ("Hill Dwarf" gives dwarf + hill-dwarf). */
+export function speciesOf(ch) {
+  const want = slugOf(ch && ch.species); if (!want) return { sp: null, sub: null };
+  for (const sp of Object.values(RULES.species)) { if (sp.id === want) return { sp, sub: null }; const sub = (sp.sub || []).find(s => s.id === want || slugOf(s.name) === want); if (sub) return { sp, sub }; }
+  return { sp: null, sub: null };
+}
+/** Feature ids the character has from the pack: class table rows up to its level, the picked subclass, species and sub-race, background, feats. */
+export function featureIdsOf(ch) {
+  if (!ch || (ch.system && ch.system !== '5e')) return [];
+  const out = [], L = levelOf(ch), cl = RULES.classes[slugOf(ch.class)];
+  if (cl) for (const row of cl.table) if (row.level <= L) out.push(...row.features);
+  const sc = subclassOf(ch); if (sc) for (const row of sc.table) if (row.level <= L) out.push(...row.features);
+  const { sp, sub } = speciesOf(ch); if (sp) out.push(...sp.features); if (sub) out.push(...sub.features);
+  const bg = RULES.backgrounds[slugOf(ch.background)]; if (bg) out.push(...bg.features);
+  for (const f of ch.feats || []) if (RULES.feats[f]) out.push(...RULES.feats[f].features);
+  return [...new Set(out)].filter(id => RULES.features[id]);
+}
+/** True when the character has the feature, either picked by hand (traits) or derived from class, level, species and so on. */
+export const hasFeature = (ch, id) => !!ch && ((ch.traits || []).includes(id) || featureIdsOf(ch).includes(id));
+/** The character's pack features with their names, source and SRD text, in the order they arrive (for the sheet's Features fold). */
+export const featureListOf = ch => featureIdsOf(ch).map(id => RULES.features[id]).map(f => ({ id: f.id, name: f.name, source: f.source || '', text: f.text || '', applied: Array.isArray(f.effects) && f.effects.length > 0 && f.review === 'ok' }));
