@@ -136,6 +136,8 @@ import { straddlePlan, decalPieces, decalScale, STRADDLE_FAMILIES } from './stra
 import { U, makeMaterial, makeUniforms } from './material.js';
 import { STONES, STONE_KEYS, SUBSTRATES, bindState, hsl, pickPaint } from './substrates.js';
 import { STAT_NAMES, sheetRolls, enableDebugSystems } from './characters.js';
+import { acOf } from './armor.js';
+import { levelOf } from './sheetmath.js';
 import { effectsOf } from './effects.js';
 import { PACK_SRD51 } from './pack-srd51.js';
 import { renderLookup, chooserSelect } from './lookup.js';
@@ -2779,11 +2781,11 @@ function syncStrip(){ const on=stripWanted(), was=document.body.classList.contai
 function setSheetH(h){ if(h==='panel'&&sheetH==='strip'){} sheetH=h; syncStrip(); if(h==='panel'){ dockSheet(roomTab.play==='sheet'); const a=document.querySelector('aside'); if(a) a.scrollTop=stripScroll; } }
 function drawSheetStrip(){ if($('ssmenu')) return; const c=sheetChar(), box=$('sheetstrip'); if(!c){ box.replaceChildren(); return; }
   const r1=el('div','ss-top'), sel=document.createElement('select'); sel.id='ssname'; sel.setAttribute('aria-label','Character');
-  for(const x of chars.ops.list()){ const o=document.createElement('option'); o.value=x.id; o.textContent=x.name; if(x.id===c.id) o.selected=true; sel.append(o); } { const o=document.createElement('option'); o.value='__bag'; o.textContent='Open the bag…'; sel.append(o); }
+  for(const x of chars.ops.list()){ const o=document.createElement('option'); o.value=x.id; o.textContent=x.name+(x.class?` · ${x.class} ${levelOf(x)}`:` · L${levelOf(x)}`); if(x.id===c.id) o.selected=true; sel.append(o); } { const o=document.createElement('option'); o.value='__bag'; o.textContent='Open the bag…'; sel.append(o); }
   sel.onchange=()=>{ if(sel.value==='__bag'){ undockSheet(); return; } selectChar(sel.value); chars.go('sheet',sel.value); syncStrip(); };
   const mk=(txt,id,fn,cls)=>{ const b=el('button','ss-pill'+(cls?' '+cls:''),txt); b.type='button'; if(id) b.id=id; b.onclick=fn; return b; };
   r1.append(sel); if(c.hp) r1.append(mk(`HP ${c.hp.cur??c.hp.max}/${c.hp.max}`,'sshp',()=>{ chars.view.panel='hp'; chars.view.id=c.id; stripScroll=0; setSheetH('panel'); },'hp'));
-  if(typeof c.ac==='number') r1.append(el('span','ss-pill ss-ac','AC '+c.ac)); const nc=(c.conditions||[]).length; if(nc){ const k=el('span','ss-pill ss-cond',nc+(nc>1?' conditions':' condition')); k.title=(c.conditions||[]).join(', '); r1.append(k); }
+  { const ar=acOf(c,packRef()), acv=typeof c.ac==='number'?c.ac:(ar?ar.ac:null); if(acv!=null) r1.append(el('span','ss-pill ss-ac','AC '+acv)); } const nc=(c.conditions||[]).length; if(nc){ const k=el('span','ss-pill ss-cond',nc+(nc>1?' conditions':' condition')); k.title=(c.conditions||[]).join(', '); r1.append(k); }
   const up=el('button','ss-up'); up.id='ssup'; up.type='button'; up.setAttribute('aria-label','Show the sheet panel'); up.title='Show the sheet panel'; up.innerHTML='<svg viewBox="0 0 24 24"><path d="M5 15l7-7 7 7"/></svg>'; up.onclick=()=>setSheetH('panel'); r1.append(up);
   const mode=drawSheetStrip.mode||(drawSheetStrip.mode={quick:false});
   const r2=buildStripChips(c,{el,ref:packRef(),mode,toast,closed:()=>drawSheetStrip(),
