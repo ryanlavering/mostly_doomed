@@ -17,6 +17,7 @@ const CSS = `
 #tabledrawer .mapstatus{min-height:8.6em;display:flow-root}@media (max-width:600px),(pointer:coarse){#tabledrawer input[type=checkbox]{width:22px;height:22px;vertical-align:middle}}#tabledrawer .mapstatus.dm{min-height:11.4em}@media(min-width:601px){#tabledrawer .mapstatus{min-height:6em}#tabledrawer .mapstatus.dm{min-height:7.4em}}#tabledrawer details.roster>summary{list-style:none;cursor:pointer;min-height:44px;display:flex;align-items:center}#tabledrawer details.roster>summary::-webkit-details-marker{display:none}#tabledrawer details.roster>summary>.between{display:flex;width:100%;justify-content:space-between;align-items:center;gap:8px}#tabledrawer details.roster>summary::after{content:'\\25BE';margin-left:8px}#tabledrawer details.roster[open]>summary::after{content:'\\25B4'}
 @media (max-width:600px),(pointer:coarse){#tabledrawer button,#tabledrawer select{min-height:44px}#tabledrawer button.small{padding:0 12px}#tabledrawer .row{gap:8px}}   /* phone touch targets (v5.3 friction F-7) */
 #tabledrawer .tdhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+#tabledrawer .lanbox{margin:0 0 8px;font-size:12px;color:var(--gt-mut)}#tabledrawer .lanbox input{display:block;width:100%;box-sizing:border-box;min-height:44px;margin-top:4px;font-size:16px}
 #tabledrawer .tdhead b{font-size:14px;letter-spacing:.05em;text-transform:uppercase;color:var(--gt-mut)}
 #tabledrawer .gt{display:grid;gap:10px}
 #tabledrawer .tok{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;font:700 12px/1 system-ui;color:#fff;text-shadow:0 1px 2px #0008;flex:none}
@@ -172,6 +173,16 @@ function tick() {
   if (dm === me) { publishMap(table, g); const I = bag.init || { rows: [] }, hr = hiddenRowsOf(), sig = JSON.stringify(projectTracker({ rows: (I.rows || []).map(r => hr.includes(r.name) ? { ...r, vis: 'hidden' } : r), round: I.round, turn: I.turn })); const rows = JSON.parse(sig).rows.length; if (rows) last.hadRows = true; if (sig !== last.proj && (rows || last.hadRows)) { last.proj = sig; table.submit('g/proj', { proj: JSON.parse(sig) }); } }   // a new DM device with an empty tracker must not wipe the table's last projection: it offers Rebuild instead
 }
 
+// Invite links must not point at localhost: a phone cannot reach it. The browser cannot learn the PC's LAN address, so the DM types it once (host:port, e.g. 192.168.1.20:8123) and it is remembered.
+export const isLocalHost = h => /^(localhost|127\.\d+\.\d+\.\d+|\[::1\]|::1)$/.test(h);
+export function inviteBase(loc = location, saved = '') {
+  const lan = String(saved || '').trim().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+  if (isLocalHost(loc.hostname) && /^[\w.-]+(:\d+)?$/.test(lan)) return loc.protocol + '//' + lan + loc.pathname;
+  return loc.origin + loc.pathname;
+}
+const LAN_KEY = 'pd.table.lan';
+const savedLan = () => { try { const m = /[?&]lan=([^&]+)/.exec(location.search); if (m) localStorage.setItem(LAN_KEY, decodeURIComponent(m[1])); return localStorage.getItem(LAN_KEY) || ''; } catch { return ''; } };
+
 export function toggleTable(force) {
   if (!drawer) {
     const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
@@ -179,9 +190,17 @@ export function toggleTable(force) {
     drawer = document.createElement('div'); drawer.id = 'tabledrawer'; drawer.setAttribute('role', 'complementary'); drawer.setAttribute('aria-label', 'Table');
     const head = document.createElement('div'); head.className = 'tdhead'; head.innerHTML = '<b>Table</b>';
     const x = document.createElement('button'); x.type = 'button'; x.textContent = 'Close'; x.className = 'gt'; x.onclick = () => toggleTable(false); head.append(x);
-    const root = document.createElement('div'); drawer.append(head, root); document.body.append(drawer);
+    const root = document.createElement('div'); drawer.append(head);
+    if (isLocalHost(location.hostname)) {   // invite links built from localhost do not work on other devices
+      const box = document.createElement('div'); box.className = 'lanbox'; box.dataset.lan = '1';
+      const lab = document.createElement('label'); lab.textContent = 'Invite link address (this page is on localhost; phones need your PC\u2019s LAN address, e.g. 192.168.1.20:' + (location.port || '80') + ')';
+      const inp = document.createElement('input'); inp.type = 'text'; inp.placeholder = '192.168.1.20:' + (location.port || '80'); inp.value = savedLan(); inp.setAttribute('aria-label', 'LAN address for invite links');
+      inp.onchange = () => { try { localStorage.setItem(LAN_KEY, inp.value.trim()); } catch {} if (table) table.base = inviteBase(location, inp.value); };
+      lab.append(inp); box.append(lab); drawer.append(box);
+    }
+    drawer.append(root); document.body.append(drawer);
     const loop = /[?&]tablenet=loopback/.test(location.search);
-    table = mountTable({ root, appId: 'pretty-dice', game, renderGame, net: loop ? openLoopbackRoom : undefined, base: location.origin + location.pathname });
+    table = mountTable({ root, appId: 'pretty-dice', game, renderGame, net: loop ? openLoopbackRoom : undefined, base: inviteBase(location, savedLan()) });
     wireWhispers(table); window.__pdTable = table; table.pdInbox = inbox;   // tests read the private inbox
     timer = setInterval(() => { tick(); const b = document.getElementById('partybtn'); if (b) { if (table.active) b.dataset.live = '1'; else delete b.dataset.live; } }, POLL_MS);
     drawer.hidden = false; return table;

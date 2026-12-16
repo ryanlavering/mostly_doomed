@@ -69,10 +69,26 @@ test('a player who joins mid-encounter sees the current tracker and party; phone
 test('Make host confirm opens above the full-screen drawer on a phone (run 9 P2)', async ({ app, page, context }) => {
   await twoPlayers(app, page, context);
   await page.setViewportSize({ width: 390, height: 780 });
-  await page.evaluate(() => { document.querySelectorAll('details.roster').forEach(d => { d.open = true; }); });
-  await page.getByRole('button', { name: 'Make host' }).first().click();
+  const mk = page.getByRole('button', { name: 'Make host' }).first();
+  await expect(async () => { await page.evaluate(() => { document.querySelectorAll('details.roster').forEach(d => { d.open = true; }); }); await expect(mk).toBeVisible({ timeout: 500 }); }).toPass({ timeout: 10000 });   // a re-render can fold the roster again
+  await mk.click();
   const yes = page.locator('.gt.modal-back button.primary');
   await expect(yes).toBeVisible();
   const top = await yes.evaluate(el => { const r = el.getBoundingClientRect(); const t = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return el === t || el.contains(t); });
   expect(top).toBe(true);
+});
+
+test('invite link never uses localhost when a LAN address is set; the drawer asks for it on localhost', async ({ app, page }) => {
+  await app.open({ query: 'tablenet=loopback' });
+  const r = await page.evaluate(async () => {
+    const m = await import('/src/table/tablepane.js');
+    const loc = { hostname: 'localhost', protocol: 'http:', origin: 'http://localhost:8123', pathname: '/index.html' };
+    return [m.inviteBase(loc, '192.168.1.20:8123'), m.inviteBase(loc, 'http://192.168.1.20:8123/x'), m.inviteBase(loc, ''), m.inviteBase(loc, 'bad host!'),
+      m.inviteBase({ ...loc, hostname: '192.168.1.5', origin: 'http://192.168.1.5:8123' }, '10.0.0.1:1')];
+  });
+  expect(r).toEqual(['http://192.168.1.20:8123/index.html', 'http://192.168.1.20:8123/index.html', 'http://localhost:8123/index.html', 'http://localhost:8123/index.html', 'http://192.168.1.5:8123/index.html']);
+  await app.nav.toPlay(); await page.click('#partybtn');
+  const box = page.locator('#tabledrawer .lanbox input'); await expect(box).toBeVisible();
+  await box.fill('192.168.1.20:8123'); await box.dispatchEvent('change');
+  expect(await page.evaluate(() => window.__pdTable.base)).toBe('http://192.168.1.20:8123' + new URL(page.url()).pathname);
 });
