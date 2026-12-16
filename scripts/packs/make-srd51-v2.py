@@ -67,12 +67,12 @@ def parse_class(name):
     # table rows: an ordinal line starts a row; the row runs to the next ordinal line (row 20: at most 6 more lines)
     t0 = next((k for k, l in enumerate(body) if (l == f'The {name}' or l.startswith(f'The {name} ')) and k < 80 and not l.endswith('table.')), None)
     rows, cur = [], None
-    k = t0 + 1 if t0 is not None else 0
+    k = t0 + 1 if t0 is not None else 0; tend = -1; s20 = -1
     while k < len(body):
         m = ORD.match(body[k])
         if m:
             if cur: rows.append(cur)
-            cur = {'level': int(m.group(1)), 'prof': int(m.group(2)), 'rest': [m.group(3)]}
+            cur = {'level': int(m.group(1)), 'prof': int(m.group(2)), 'rest': [m.group(3)], 'at': k}
         elif cur and len(cur['rest']) < (7 if cur['level'] == 20 else 12): cur['rest'].append(body[k])
         k += 1
         if cur and cur['level'] == 20 and len(cur['rest']) >= 7: break
@@ -97,7 +97,8 @@ TOK2 = re.compile(r'^(?:\d+d\d+|\+\d+|\d+|—|-|Unlimited|\d+(?:st|nd|rd|th))$')
 
 def split_features(words, hs, subname):
     """Greedy: consume words as known feature names (by normalized key); 'X improvement(s)' and 'X feature' are table-only pseudo features."""
-    known = {nkey(h): h for h in hs}
+    known = {}
+    for h in sorted(hs, key=len): known[nkey(h)] = h   # the longer spelling wins: the class table lost the apostrophe ("Thieves Cant"), the heading keeps it ("Thieves' Cant")
     for h in ('Ability Score Improvement', subname + ' feature', 'Path feature'): known[nkey(h)] = h
     out, i = [], 0
     while i < len(words):
@@ -118,6 +119,7 @@ def finish_rows(name, p):
         lines = r['rest']; best = None
         for n in range(1, min(len(lines), 8) + 1):
             joined = ' '.join(lines[:n]).replace('--', '-').replace('\x01', ' ')
+            if joined.rstrip().endswith(',') and n < len(lines): continue   # a trailing comma means the feature list goes on (Rogue 1: 'Expertise, Sneak Attack,' / "Thieves' Cant")
             notes = re.findall(r'\(([^)]*)\)', joined)
             joined = re.sub(r'\s*\([^)]*\)', '', joined)
             joined = re.sub(r'(\+\d+) ft\.', r'\1ft', joined)
@@ -127,9 +129,9 @@ def finish_rows(name, p):
             words = [t for t in toks if not (TOK2.match(t) or re.match(r'^\+\d+ft$', t))]
             feats, left = split_features(words, hs, sub)
             if left or len(cols) < MINCOLS.get(name, 0): continue
-            best = (feats, [c.replace('ft', ' ft.') if c.endswith('ft') else c for c in cols], notes); break
+            best = (feats, [c.replace('ft', ' ft.') if c.endswith('ft') else c for c in cols], notes); best_n = n; break
         if best is None: ERR.append(f"{name} {r['level']}: not resolved from {' / '.join(lines[:4])!r}"); continue
-        r['features'], r['cols'], r['notes'] = best
+        r['features'], r['cols'], r['notes'] = best; r['nlines'] = best_n
         levels.append(r)
     return hs, levels
 
@@ -141,12 +143,15 @@ LEVEL_OVERRIDE = {'Circle Spells': 3}   # the text lists 3rd, 5th, 7th and 9th l
 
 def build_class(name):
     p = parse_class(name); hs, rows = finish_rows(name, p); body = p['body']
+    p['tend'] = rows[-1]['at'] + rows[-1]['nlines'] if rows else -1
+    for r in rows: r.pop('at', None); r.pop('nlines', None)
     table_feats = {f for r in rows for f in r['features'] if not f.endswith(' feature') and not re.search(r'improvements?$', f) and f != 'Ability Score Improvement'}
     sub_i = next((i for i, l in enumerate(body) if l == SUBCLASS[name]), None)
     if sub_i is None: ERR.append(f'{name}: subclass heading {SUBCLASS[name]!r} not found')
+    t_a, t_b = (p['t0'] or 0), p['tend']   # the class table's lines: row 20 start plus the lines its features used
     marks = []   # (line index, name, owner)
     for i, l in enumerate(body):
-        if l in table_feats and (sub_i is None or i < sub_i) and not any(m[1] == l for m in marks): marks.append((i, l, 'class'))
+        if l in table_feats and not (t_a <= i < t_b) and (sub_i is None or i < sub_i) and not any(m[1] == l for m in marks): marks.append((i, l, 'class'))   # not inside the class table: its wrapped cells (Barbarian 'Rage') are not headings
         elif sub_i is not None and i > sub_i and l in hs and not any(m[1] == l for m in marks) and not re.match(r'^(Hit|Proficienc|Equipment)', l): marks.append((i, l, 'sub'))
     marks.sort()
     feats = {}
