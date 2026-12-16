@@ -83,7 +83,7 @@ export const game = {
         const m = a === dm && decode(d.enc);
         const b = d.bg && typeof d.bg.hash === 'string' && /^[0-9a-f]{32}$/.test(d.bg.hash) ? {hash: d.bg.hash, w: Math.min(4000, Math.max(1, d.bg.w | 0)), h: Math.min(4000, Math.max(1, d.bg.h | 0))} : null;   // the image itself is never an op (whispered, 5.2e)
         const pos = m ? Object.fromEntries(Object.entries(g.pos).filter(([, p]) => stands(m, p.x, p.y, p.sz))) : g.pos;   // a new map drops tokens that no longer stand on open floor; fog does not count (Hide all keeps them)
-        return m ? {...g, pos, map: {...m, label: String(d.label || '').slice(0, 40), ...(b ? {bg: b} : {})}} : g;
+        return m ? {...g, pos, oa: g.oa.filter(o => pos[o.mover] && pos[o.reactor]), map: {...m, label: String(d.label || '').slice(0, 40), ...(b ? {bg: b} : {})}} : g;
       }
       case 'g/mode': {
         if (a !== dm) return g;

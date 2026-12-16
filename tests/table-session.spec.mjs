@@ -202,3 +202,49 @@ test('Roll all monster saves works for pack copies named "Goblin 2" and says so 
   await expect(page.locator('#tabledrawer')).toContainText("Could not roll Ghost 1's save");
   await converged(page, b); expect(errs).toEqual([]);
 });
+
+test('conditions show as halos and in text; tapping a token names its conditions (owner request)', async ({ app, page, context }) => {
+  const errs = watchErrors(page); const b = await twoPlayers(app, page, context); watchErrors(b);
+  await b.setViewportSize({ width: 390, height: 844 });
+  await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
+  await page.getByRole('button', { name: 'Create map' }).click(); await until(b, () => !!window.__pdTable.view().game.map);
+  await page.evaluate(() => { window.__pd.bag.init = { round: 1, turn: 0, rows: [{ name: 'Goblin', total: 12, kind: 'npc', hp: { cur: 7, max: 7 }, conds: ['Poisoned', 'Marked'] }, { name: 'Orc', total: 8, kind: 'npc', hp: { cur: 9, max: 9 }, conds: ['Blinded', 'Stunned', 'Prone'] }, { name: 'Imp', total: 5, kind: 'npc', hp: { cur: 3, max: 3 }, conds: ['Concentrating'] }] }; });
+  await until(b, () => window.__pdTable.view().game.proj && window.__pdTable.view().game.proj.rows[0].conds);
+  await page.getByRole('button', { name: 'Place token' }).click(); await page.locator('#tabledrawer select[aria-label="Token to place"]').selectOption({ label: 'Goblin' }); await cellAt(page, 4, 4);
+  for (const [n, x] of [['Orc', 6], ['Imp', 8]]) { await page.getByRole('button', { name: 'Place token' }).click(); await page.locator('#tabledrawer select[aria-label="Token to place"]').selectOption({ label: n }); await cellAt(page, x, 4); }
+  await until(b, () => Object.keys(window.__pdTable.view().game.pos).length === 3);
+  mkdirSync('test-results/session', { recursive: true }); await b.screenshot({ path: 'test-results/session/halos-phone.png' });
+  await expect(b.locator('#tabledrawer [aria-label="Condition colours"]')).toContainText('Poisoned'); await expect(b.locator('#tabledrawer [aria-label="Condition colours"]')).toContainText('Marked');
+  const green = await b.locator('#tabledrawer canvas').evaluate(c => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - 0x43) < 10 && Math.abs(d[i + 1] - 0xa0) < 10 && Math.abs(d[i + 2] - 0x47) < 10) return true; return false; });
+  expect(green, 'a green (poisoned) arc is drawn').toBe(true);
+  await b.locator('#tabledrawer canvas').click({ position: { x: 4 * 40 + 20, y: 4 * 40 + 20 } });
+  await expect(b.locator('#tabledrawer .mapstatus')).toContainText('Goblin: Poisoned, Marked.');   // also: tapping a monster is no longer silent
+  await converged(page, b); expect(errs).toEqual([]);
+});
+
+test('the board does not move under a finger (run 8 P2), a wall is never painted under a token, and a lost race says so', async ({ app, page, context }) => {
+  const errs = watchErrors(page); const b = await twoPlayers(app, page, context); watchErrors(b);
+  await b.setViewportSize({ width: 390, height: 844 });
+  await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
+  await page.getByRole('button', { name: 'Create map' }).click(); await until(b, () => !!window.__pdTable.view().game.map);
+  await page.evaluate(() => { window.__pd.bag.init = { round: 1, turn: 0, rows: [{ name: 'Goblin', total: 12, kind: 'npc', hp: { cur: 7, max: 7 } }] }; });
+  await page.locator('#tabledrawer select[aria-label="Movement mode"]').selectOption('any');
+  const place = async (n, x, y) => { await page.getByRole('button', { name: 'Place token' }).click(); await page.locator('#tabledrawer select[aria-label="Token to place"]').selectOption({ label: n }); await cellAt(page, x, y); };
+  await place('Thorn', 2, 2); await place('Goblin', 3, 2);
+  await until(b, () => { const g = window.__pdTable.view().game; return Object.keys(g.pos).length === 2 && g.mode.move === 'any'; });
+  const top = () => b.evaluate(() => { const c = document.querySelector('#tabledrawer canvas'); return Math.round(c.getBoundingClientRect().top - c.closest('.card').getBoundingClientRect().top); });   // the board's offset inside its card: immune to scrolling
+  const t0 = await top(); const cb = b.locator('#tabledrawer canvas');
+  await cb.click({ position: { x: 2 * 40 + 20, y: 2 * 40 + 20 } }); const t1 = await top();
+  await cb.click({ position: { x: 0 * 40 + 20, y: 2 * 40 + 20 } }); await expect(b.locator('#tabledrawer .mapstatus')).toContainText('opportunity attack'); const t2 = await top();
+  expect([t0, t1, t2]).toEqual([t0, t0, t0]);   // selecting and previewing a move that provokes an attack must not move the board
+  // lost race: the DM drops the goblin onto the destination before the player confirms
+  await page.getByRole('button', { name: 'Move', exact: true }).click();
+  await page.evaluate(() => window.__pdTable.submit('g/place', { key: 'm:Goblin', x: 0, y: 2, sz: 1 }));   // forced onto the destination; refused (occupied or not): the player's move must now fail or land, and say which
+  await cb.click({ position: { x: 0 * 40 + 20, y: 2 * 40 + 20 } });
+  await expect(b.locator('#tabledrawer .mapstatus')).toContainText('could not move there', { timeout: 8000 });
+  // a wall under a token is refused with a reason, and the token stays
+  await page.locator('#tabledrawer select[aria-label="Paint tool"]').selectOption({ label: 'Wall' }); await cellAt(page, 2, 2);
+  await expect(page.locator('#tabledrawer .mapstatus')).toContainText('A token is standing there');
+  expect(await page.evaluate(() => Object.keys(window.__pdTable.view().game.pos).length)).toBe(2);
+  await converged(page, b); expect(errs).toEqual([]);
+});
