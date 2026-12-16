@@ -629,3 +629,4 @@ body.dense #sheetpane #chsituation .ch-chip{min-height:32px}   /* the switches a
 #sheetpane .ch-t small{display:block;margin-left:0;font-size:12px;font-weight:400;line-height:1.25}
 }
 .ch-form .ch-acts{box-shadow:0 -10px 8px -2px var(--panel,#171a22)}
+.lk-abil{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:4px 0 8px} .lk-ab{display:flex;justify-content:center;gap:6px;align-items:baseline} .lk-ab small{color:var(--dim);font-size:11px}
