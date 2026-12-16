@@ -568,7 +568,8 @@ body:has(#undotoast:not([hidden])) #charlist{padding-bottom:76px}#undotoast #und
   body.dense #sheetpane .ch-q.wide,body.dense #sheetpane .ch-q.wide2{font-size:12px;padding:1px 8px}
   body.dense #sheetpane .ch-stats{gap:3px} body.dense #sheetpane .ch-stat{padding:2px 0;border-radius:7px} body.dense #sheetpane .ch-stat small{font-size:9px} body.dense #sheetpane .ch-stat b{font-size:14px}
   body.dense #sheetpane .ch-subtabs{margin:3px 0;gap:4px} body.dense #sheetpane .ch-subtab{padding:2px 2px;font-size:12px;border-radius:7px;line-height:1.15}
-  body.dense #sheetpane .ch-row{padding:2px 8px;gap:6px;border-radius:8px;min-height:34px} body.dense #sheetpane .ch-row .ch-zap{width:28px;height:28px}
+  body.dense #sheetpane .ch-row{padding:2px 8px;gap:6px;border-radius:8px;min-height:38px} body.dense #sheetpane .ch-row .ch-zap{width:34px;height:34px}   /* UX scenarios 2026-12-16: the quick-roll button was 28px, too small for a thumb */
+body.dense #sheetpane #chsituation .ch-chip{min-height:32px}   /* the switches are tapped mid-fight: Rage, Advantage */
   body.dense #sheetpane .ch-lbl{margin-top:0;font-size:10px} body.dense #sheetpane .ch-fold{padding:3px 2px;margin-top:3px}
   body.dense #sheetpane .ch-conds{margin:0 0 2px;gap:4px} body.dense #sheetpane .ch-chip{padding:1px 8px;font-size:11.5px}
   body.dense #sheetpane .ch-hint{margin:0 2px 2px;font-size:11.5px} body.dense #sheetpane .ch-last{padding-top:3px;padding-bottom:3px}

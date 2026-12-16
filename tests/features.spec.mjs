@@ -24,6 +24,11 @@ test('@quick features follow class and level; per class at 1, 5, 11 and 20 the l
   expect(featureIdsOf(mk({ class: 'Fighter', level: 20 })).filter(i => i === 'extra-attack-fighter').length).toBe(1);
 });
 
+test('@quick a subclass typed the short way finds its record: Life, Open Hand, Devotion, Fiend, Draconic', () => {
+  for (const [cls, typed, id] of [['Barbarian', 'Berserker', 'path-of-the-berserker'], ['Bard', 'Lore', 'college-of-lore'], ['Cleric', 'Life', 'life-domain'], ['Druid', 'Circle of the Land', 'circle-of-the-land'], ['Fighter', 'champion', 'champion'], ['Monk', 'Open Hand', 'way-of-the-open-hand'], ['Paladin', 'Devotion', 'oath-of-devotion'], ['Ranger', 'Hunter', 'hunter'], ['Rogue', 'Thief', 'thief'], ['Sorcerer', 'Draconic', 'draconic-bloodline'], ['Warlock', 'Fiend', 'the-fiend'], ['Wizard', 'Evocation', 'school-of-evocation']])
+    expect(subclassOf(mk({ class: cls, subclass: typed }))?.id, `${cls} ${typed}`).toBe(id);
+});
+
 test('@quick subclass, species, sub-race and background add their features', () => {
   expect(subclassOf(mk({ class: 'Fighter', subclass: 'Champion' })).id).toBe('champion'); expect(subclassOf(mk({ class: 'Wizard', subclass: 'evocation' })).id).toBe('school-of-evocation'); expect(subclassOf(mk({ class: 'Fighter', subclass: 'Thief' }))).toBeNull();
   expect(featureIdsOf(mk({ class: 'Fighter', level: 3, subclass: 'Champion' }))).toContain('improved-critical');

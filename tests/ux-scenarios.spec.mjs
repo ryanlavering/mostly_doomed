@@ -35,14 +35,16 @@ for (const [cls, kit] of Object.entries(KITS)) {
     expect(over.doc, 'page scrolls sideways').toBeLessThanOrEqual(1); expect(over.body).toBeLessThanOrEqual(1);
 
     // 2. tap targets: roll rows, quick-roll buttons and switch chips are comfortable to hit
-    const small = await page.evaluate(() => [...document.querySelectorAll('#charlist .ch-row.go, #charlist .ch-zap, #charlist #chsituation button')].filter(e => e.offsetParent).map(e => { const r = e.getBoundingClientRect(); return { cls: e.className, w: Math.round(r.width), h: Math.round(r.height), t: (e.textContent || '').slice(0, 20) }; }).filter(r => r.h < 30 || r.w < 30));
-    expect(small, 'targets under 30px').toEqual([]);
+    const small = await page.evaluate(() => [...document.querySelectorAll('#charlist .ch-row.go, #charlist .ch-zap, #charlist #chsituation button')].filter(e => e.offsetParent).map(e => { const r = e.getBoundingClientRect(); return { cls: e.className, w: Math.round(r.width), h: Math.round(r.height), t: (e.textContent || '').slice(0, 20) }; }).filter(r => r.h < 32 || r.w < 32));
+    expect(small, 'targets under 32px').toEqual([]);
 
     // 3. the Features fold opens and every feature has text
     await page.locator('#chfeatures summary').click();
     const feats = await page.locator('#chfeatures .ch-feat').evaluateAll(es => es.map(e => ({ id: e.dataset.id, text: e.querySelector('p').textContent.length })));
     expect(feats.length).toBeGreaterThan(5); for (const f of feats) expect(f.text, `${f.id} has text`).toBeGreaterThan(10);
     await page.locator('#chfeatures summary').click();
+
+    await page.evaluate(() => { for (const e of document.querySelectorAll('#sheetpane, #charlist, .ch-sheet')) e.scrollTop = 0; window.scrollTo(0, 0); }); await page.screenshot({ path: `docs/audit/2026-12-16/ux-${cls.toLowerCase()}.png` });
 
     // 4. every roll row rolls once, without a page error (the fixture fails on any); the log grows by one entry each
     const keys = await page.locator('#charlist .ch-row.go[data-key]').evaluateAll(es => es.map(e => e.dataset.key));
@@ -52,6 +54,5 @@ for (const [cls, kit] of Object.entries(KITS)) {
       await page.locator(`#charlist .ch-row.go[data-key="${key}"] .ch-zap`).click({ timeout: 5000 }).catch(async () => { await page.locator(`#charlist .ch-row.go[data-key="${key}"]`).first().scrollIntoViewIfNeeded(); await page.locator(`#charlist .ch-row.go[data-key="${key}"] .ch-zap`).click({ timeout: 5000 }); });
       await expect.poll(() => app.run(pd => pd.bag.log.length), { message: `${cls}: ${key} logs a roll`, timeout: 8000 }).toBeGreaterThan(before);
     }
-    await page.evaluate(() => window.scrollTo(0, 0)); await page.screenshot({ path: `docs/audit/2026-12-16/ux-${cls.toLowerCase()}.png` });
   });
 }
