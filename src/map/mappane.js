@@ -117,13 +117,13 @@ export function renderMap({ table: t, view, $, isDM, onChange, waiting = [] }) {
       return redo(); }
     const c = at(e); if (c.x < 0 || c.y < 0 || c.x >= m.w || c.y >= m.h) return;
     cv.dispatchEvent(new CustomEvent('pd-map-tap', { bubbles: true, detail: c }));   // the replay recorder records the cell
-    const hit = tokenAt(c);
-    if (isDM && st.tool === 'place') { if (st.placeKey) { if (st.hidden) { m.staged = { ...(m.staged || {}), [st.placeKey]: { x: c.x, y: c.y, sz: 1 } }; saveLocal(t, m); st.hidden = false; /* one-shot: the next token is visible again (playtest F9) */ } else t.submit('g/place', { key: st.placeKey, x: c.x, y: c.y, sz: 1 }); st.placeKey = ''; st.tool = 'move'; } return redo(); }
+    const hit = tokenAt(c); const hint0 = st.hint; st.hint = '';
+    if (isDM && st.tool === 'place') { if (st.placeKey) { if (st.hidden) { m.staged = { ...(m.staged || {}), [st.placeKey]: { x: c.x, y: c.y, sz: 1 } }; saveLocal(t, m); st.hidden = false; /* one-shot: the next token is visible again (playtest F9) */ } else if (kindAt(g.map || m, c.x, c.y) === 'u') { m.staged = { ...(m.staged || {}), [st.placeKey]: { x: c.x, y: c.y, sz: 1 } }; saveLocal(t, m); st.hint = 'That room is still fogged, so the token is placed hidden. Select it and tap Reveal token when the party gets there.'; } else t.submit('g/place', { key: st.placeKey, x: c.x, y: c.y, sz: 1 }); st.placeKey = ''; st.tool = 'move'; } return redo(); }
     if (isDM && st.tool === 'remove') { const sg = stagedAt(c); if (sg) { const { [sg[0]]: _, ...rest } = m.staged; m.staged = rest; saveLocal(t, m); return redo(); } if (hit) t.submit('g/unplace', { key: hit[0] }); return; }
     if (isDM && st.tool === 'move' && !hit && stagedAt(c)) { st.sel = stagedAt(c)[0]; st.dest = null; return redo(); }
     // a hidden (staged) token moves with one tap, no rules: it is not on the public board yet (playtest run 2)
     if (isDM && st.tool === 'move' && st.sel && (m.staged || {})[st.sel] && !hit && !stagedAt(c) && stands(m, c.x, c.y, m.staged[st.sel].sz || 1)) { m.staged = { ...m.staged, [st.sel]: { ...m.staged[st.sel], x: c.x, y: c.y } }; saveLocal(t, m); return redo(); }
-    if (isDM && st.tool !== 'move') { st.painting = true; paint(c); draw(); cv.setPointerCapture(e.pointerId); return; }
+    if (isDM && st.tool !== 'move') { st.painting = true; st.lastCell = c; paint(c); draw(); cv.setPointerCapture(e.pointerId); return; }
     // movement: select own token, then tap a destination (preview), tap the same cell again to commit
     if (hit && mine(hit[0]) && st.sel !== hit[0]) { st.sel = hit[0]; st.dest = null; return redo(); }
     if (st.sel && g.pos[st.sel]) {
@@ -138,8 +138,8 @@ export function renderMap({ table: t, view, $, isDM, onChange, waiting = [] }) {
       st.dest = { x: c.x, y: c.y, path: r && r.path, ft: r && r.ft }; return redo();
     }
   });
-  cv.addEventListener('pointermove', e => { if (st.painting) { paint(at(e)); draw(); } });
-  const endPaint = () => { if (st.painting) { st.painting = false; saveLocal(t, m); redo(); } };
+  cv.addEventListener('pointermove', e => { if (st.painting) { const c = at(e), l = st.lastCell || c, n = Math.max(Math.abs(c.x - l.x), Math.abs(c.y - l.y)); for (let i = 1; i <= n; i++) paint({ x: Math.round(l.x + (c.x - l.x) * i / n), y: Math.round(l.y + (c.y - l.y) * i / n) }); if (!n) paint(c); st.lastCell = c; draw(); } });   // fast strokes fill the cells between events (playtest run 5)
+  const endPaint = () => { if (st.painting) { st.painting = false; st.lastCell = null; saveLocal(t, m); redo(); } };
   cv.addEventListener('pointerup', endPaint); cv.addEventListener('pointercancel', endPaint);
   draw();
   const below = [];   // rarely used DM controls go under the board so the everyday tools and the board share the screen on a phone (playtest F16)
@@ -188,6 +188,7 @@ export function renderMap({ table: t, view, $, isDM, onChange, waiting = [] }) {
   if (!info.length && !st.aim && !isDM && g.mode.move === 'dm') info.push($('p', { class: 'muted' }, 'The DM moves the tokens at this table.'));
   if (!info.length && !st.aim) { const act = g.proj && g.proj.rows.find(r => r.active); if (act) { const mine = g.cards[me] && g.cards[me].card.cid && act.cid === g.cards[me].card.cid; info.push($('p', { class: 'muted' }, mine ? `Your turn, ${act.name}. Tap your token, then where it goes.` : `${act.name}'s turn.`)); } }
   if (isDM) { const vis = new Set(((g.proj && g.proj.rows) || []).map(r => 'm:' + r.name)); const leaks = Object.keys(m.staged || {}).filter(k => vis.has(k)); if (leaks.length) info.push($('p', { class: 'muted' }, `${leaks.map(k => k.slice(2)).join(', ')} ${leaks.length > 1 ? 'are' : 'is'} hidden on the map but still listed in the initiative; hide the row in the Log tracker too.`)); }   // playtest F8
+  if (st.hint) info.unshift($('p', { class: 'muted' }, st.hint));
   /* things waiting on me sit in cards below the board, off screen on a phone: say so here, with a jump (5.4 session playtest) */
   { const tidNow = g.proj ? g.proj.round * 100 + Math.max(0, g.proj.rows.findIndex(r => r.active)) : 0, myK = g.cards[me] && g.cards[me].card.cid ? 'c:' + g.cards[me].card.cid : null;
     const askN = isDM ? g.claims.length + g.reqs.length : 0, offerN = waiting.length, oaN = g.oa.filter(o => o.tid === tidNow && (isDM || o.reactor === myK)).length, saveN = g.tpl.filter(e => e.save).reduce((n, e) => n + e.hits.filter(k => e.saves[k] === undefined && (isDM ? k[0] === 'm' : k === myK)).length, 0), N = oaN + saveN + offerN + askN;

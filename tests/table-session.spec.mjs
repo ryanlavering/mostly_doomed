@@ -164,3 +164,22 @@ test('DM safety and signals (playtest run 4): New map needs a second tap; a char
   await expect(page.locator('#tabledrawer .mapstatus')).toContainText(/Waiting for you: .*player request/);
   await converged(page, b); expect(errs).toEqual([]);
 });
+
+test('DM places a visible monster into a fogged room (playtest run 5 P2): it is placed hidden with an explanation, never a silent no-op; fast paint strokes leave no gaps', async ({ app, page, context }) => {
+  const errs = watchErrors(page); const b = await twoPlayers(app, page, context); watchErrors(b);
+  await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
+  await page.getByRole('button', { name: 'Create map' }).click(); await until(b, () => !!window.__pdTable.view().game.map);
+  await page.evaluate(() => { window.__pd.bag.init = { round: 1, turn: 0, rows: [{ name: 'Goblin', total: 12, kind: 'npc', hp: { cur: 7, max: 7 } }] }; });
+  await page.getByRole('button', { name: 'Hide all' }).click(); await until(b, () => window.__pdTable.view().game.map.cells.every(c => c === 'u'));
+  await page.getByRole('button', { name: 'Place token' }).click(); await page.locator('#tabledrawer select[aria-label="Token to place"]').selectOption({ label: 'Goblin' }); await cellAt(page, 6, 6);
+  await expect(page.locator('#tabledrawer .mapstatus')).toContainText('still fogged, so the token is placed hidden');
+  expect(await b.evaluate(() => Object.keys(window.__pdTable.view().game.pos).length)).toBe(0);
+  // a fast stroke: pointer moves three cells at a time must still paint every cell in between
+  await page.locator('#tabledrawer select[aria-label="Paint tool"]').selectOption({ label: 'Wall' });
+  const box = await page.locator('#tabledrawer canvas').boundingBox();
+  await page.mouse.move(box.x + 20, box.y + 20 * 1 + 2 * 40); await page.mouse.down(); await page.mouse.move(box.x + 20 + 3 * 40, box.y + 20 + 2 * 40); await page.mouse.move(box.x + 20 + 6 * 40, box.y + 20 + 2 * 40); await page.mouse.up();
+  const walls = await page.evaluate(() => { const j = JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => k.startsWith('pd.table.map.')))); return j.enc; });
+  const m = await page.evaluate(async enc => { const g = await import('/src/map/grid.js'); const d = g.decode(enc); return [0, 1, 2, 3, 4, 5, 6].map(x => d.cells[2 * d.w + x]).join(''); }, walls);
+  expect(m).toBe('sssssss');
+  await converged(page, b); expect(errs).toEqual([]);
+});
