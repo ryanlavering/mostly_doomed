@@ -4,6 +4,7 @@ title: Undo history in the roll log (last action, confirm)
 status: Needs Review
 assignee: []
 created_date: '2026-12-16T19:32:00Z'
+updated_date: '2026-12-16T22:25:00Z'
 labels:
   - v5.0
 dependencies: []
@@ -22,3 +23,9 @@ Owner request 2026-12-16: every undoable change leaves a roll-log line; the newe
 - [ ] #2 Newest line undoes with a confirm; Keep cancels
 - [ ] #3 Toast and log agree; older and post-reload lines say undo expired
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Owner answered JC-36 with change (2026-12-16): the label 'undo expired' is removed (no Undo link says it) in this card; the diff-based undo stack is split to a new v5.1 card.
+<!-- SECTION:NOTES:END -->
