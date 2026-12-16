@@ -67,3 +67,20 @@ test('desktop: DM and player at 1280x800 through the map flow have no clipping, 
   expect(fs.filter(f => f.kind !== 'small-target'), 'layout').toEqual([]);
   expect(fs.filter(f => f.kind === 'small-target'), 'targets under 24px').toEqual([]);
 });
+
+test('Roll save uses the 5.0 hook (target, ability, {dc}) and records its pass flag', async ({ app, page, context }) => {
+  const b = await twoPlayers(app, page, context); await setConfigPhone(page, b);
+  await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
+  await page.getByRole('button', { name: 'Create map' }).click(); await until(b, () => !!window.__pdTable.view().game.map);
+  await page.getByRole('button', { name: 'Place token' }).click(); await page.locator('#tabledrawer select[aria-label="Token to place"]').selectOption({ label: 'Thorn' }); await cell(page, 1, 5);
+  await until(b, () => Object.keys(window.__pdTable.view().game.pos).length === 1);
+  await page.evaluate(() => { window.__calls = []; window.__pd.rollSave = (t, a, o) => { window.__calls.push([t, a, o]); return { ok: true, total: 3, die: 3, pass: false }; }; });
+  await b.getByRole('button', { name: 'Cast area' }).click();
+  await b.locator('#tabledrawer select[aria-label="Save"]').selectOption({ index: 1 }); await b.locator('#tabledrawer input[aria-label="Save DC"]').fill('12');
+  const cv = b.locator('#tabledrawer canvas'); await cv.click({ position: { x: 2, y: 5 * 40 + 2 } }); await cv.click({ position: { x: 240, y: 5 * 40 + 2 } });
+  await b.getByRole('button', { name: 'Cast', exact: true }).click(); await until(b, () => window.__pdTable.view().game.tpl.length === 1);
+  await page.getByRole('button', { name: 'Roll save' }).first().click();
+  await until(page, () => Object.values(window.__pdTable.view().game.tpl[0].saves).includes(false));
+  const calls = await page.evaluate(() => window.__calls); expect(calls.length).toBe(1);
+  expect(typeof calls[0][0]).toBe('string'); expect(calls[0][2]).toEqual({ dc: 12 });
+});
