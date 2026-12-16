@@ -93,3 +93,19 @@ test('tracker on a phone: the score field shows two digits and Next / Clear are 
   expect(b.x - (a.x + a.width), 'Next and Clear are apart').toBeGreaterThanOrEqual(5);
   await clear.click(); await expect(page.locator('#undotoast')).toContainText('Initiative cleared');   // not a confirm: Clear is one tap with an Undo
 });
+
+test('5.1 playtest: nextTurn() redraws the tracker (highlight and round), and a hand-typed PC row links to the one character of that name so damage reaches the sheet', async ({ app, page }) => {
+  await openTracker(page, app, 9);
+  const mira = await mkPc(app, 'Mira', { class: 'Wizard', level: 3, species: 'High Elf', hitDie: 6, hp: { max: 20, cur: 20 } });
+  for (const [n, s] of [['Mira', '15'], ['Goblin', '10']]) { await page.fill('.liadd input[aria-label="Initiative entry name"]', n); await page.fill('.liadd input[aria-label="Initiative score"]', s); await page.click('#liaddgo'); }
+  await page.click('.liadd .linkbtn:has-text("Done")');
+  expect((await init(app)).rows.find(r => r.name === 'Mira').cid).toBe(mira);   // linked when added by hand
+  await page.locator('#logpanel .liopenrow').first().click(); await page.fill('.lidet input[aria-label="HP amount"]', '6'); await page.click('.lidet [data-act="damage"]');
+  expect(await app.run((pd, id) => pd.charOps.find(id).hp.cur, mira)).toBe(14);
+  // the board's Next turn button calls the hook: the Log tab must follow without another render
+  await expect(page.locator('#logpanel .lir.now input[aria-label="Initiative name"]')).toHaveValue('Mira');
+  await app.run(pd => pd.nextTurn()); await expect(page.locator('#logpanel .lir.now input[aria-label="Initiative name"]')).toHaveValue('Goblin');
+  await app.run(pd => pd.nextTurn()); await expect(page.locator('#logpanel .linit')).toContainText('round 2');
+  // a name no character has stays a plain row
+  expect((await init(app)).rows.find(r => r.name === 'Goblin').cid).toBeFalsy();
+});
