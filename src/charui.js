@@ -7,6 +7,7 @@ import { TRAITS, SWITCHES, traitFits } from './traits.js';
 import { acOf } from './armor.js';
 import { magicOf, attunedCount, ATTUNE_MAX } from './magicitems.js';
 import { poolsOf, restPools } from './resources.js';
+import { featureIdsOf, featureListOf, subclassesFor } from './rules.js';
 import { COINS, COIN_CP, addCoins, spend, earn, exchange, formatCopper, formatPurse, sellPrice } from './economy.js';
 import { LEANINGS, STANDARD_ARRAY, POINT_BUY, pointBuyCost, diceRule, rollScore, arrayByLeaning, randomName, randomOption, pickAlignment, quickCharacter } from './creator.js';
 import { genBackstory, renderBackstory } from './backstory.js';
@@ -358,6 +359,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
       t.append(el('small', '', a), el('b', '', scoreOf(c, a)), el('u', '', bonus ? `${v.base}${signed(bonus)}` : ' '), el('i', '', signed(modOf(c, a)))); stats.append(t); }
     const chips = el('div', 'ch-chips');     chips.append(el('span', 'ch-chip', `Prof ${signed(profOf(c))}`));
     if (c.alignment) { const a = el('span', 'ch-chip', ALIGNMENT_NAMES[c.alignment]); a.title = ALIGNMENT_LINES[c.alignment]; chips.append(a); }
+    const derived = featureIdsOf(c), traitIds = [...new Set([...(c.traits || []), ...derived.filter(id => TRAITS[id])])];   // slice 7: class, subclass, species and background features count without being picked
     for (const id of c.traits || []) { const tr = TRAITS[id]; const t = el('span', 'ch-chip trait', tr ? tr.name : id); if (tr) t.title = tr.summary; chips.append(t); }
     wrap.append(stats, chips);
     {   // PD-142.14.52: Advantage and Disadvantage for every character (they clear after one roll), plus the situational traits the character has (Rage)
@@ -368,12 +370,16 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
             if (id === 'rage') { const rg = poolsOf(c).find(x => x.id === 'rage'); if (rg) { if (!rg.left) { showNote('No rages left until a long rest. (Switch it on anyway from Edit if the DM allows it.)'); return; } ops.setPoolUsed(c.id, 'rage', rg.used + 1); } } }   /* slice 8: raging spends one of the day's rages */
           if (ops.edit(c.id, { active: n }).ok) go('sheet', c.id); }; strip.append(b); };
       tog('adv', 'Advantage', 'Your next d20 roll is made with advantage (two dice, keep the higher), then this switches off'); tog('dis', 'Disadvantage', 'Your next d20 roll is made with disadvantage (two dice, keep the lower), then this switches off');
-      for (const id of c.traits || []) { const tr = TRAITS[id]; if (tr && tr.toggle) tog(id, tr.name, tr.summary + (id === 'reckless-attack' ? '' : ' Stays on until you switch it off.')); }
+      for (const id of traitIds) { const tr = TRAITS[id]; if (tr && tr.toggle) tog(id, tr.name, tr.summary + (id === 'reckless-attack' ? '' : ' Stays on until you switch it off.')); }
       if (cleanConds(c.conditions).some(x => x.toLowerCase() === 'frightened')) tog('notinsight', 'Not in sight', 'Frightened: the source of your fear is out of sight for your next roll, so Frightened gives no disadvantage on it. Switches off after one roll.');
       for (const k of Object.keys(act)) if (k.startsWith('conc:')) tog(k, 'Concentrating: ' + k.slice(5), 'You are concentrating on ' + k.slice(5) + '. Casting another concentration spell ends it; damage asks for a Constitution save. Tap to end it.');
       for (const k of Object.keys(act)) if (k.startsWith('crit:')) tog(k, 'Critical: next damage ×2', 'A natural 20 on the attack: the next damage roll for it doubles its dice, then this switches off. Tap to cancel.');
       for (const [id, sw] of Object.entries(SWITCHES)) tog(id, sw.name, sw.summary + (id === 'guidance' ? ' Switches off after one check.' : ' Stays on until you switch it off.'));   // received from someone else's spell: every sheet has them
       wrap.append(strip);
+    }
+    {   // slice 7: what the class, subclass, species and background give, with the SRD text; the ones the app applies to your rolls say so
+      const fl = featureListOf(c); if (fl.length) { const d = el('details', 'ch-fold'); d.id = 'chfeatures'; const sm = el('summary', '', `Features (${fl.length})`); d.append(sm);
+        for (const f of fl) { const row = el('div', 'ch-feat'); row.dataset.id = f.id; row.append(el('b', '', f.name), el('small', '', ` ${f.source}${f.applied ? ' · applied to your rolls' : ''}`), el('p', 'ch-hint', f.text)); d.append(row); } wrap.append(d); }
     }
     {   // owner 2026-12-12: spell slots (tap a pip to spend it, tap a spent one to give it back) and Rest (short or long, with an Undo bar)
       const box = el('div', 'ch-slots'), max = slotMax(c), used = slotsUsed(c); box.id = 'chslots';
@@ -695,6 +701,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     // a styled list in the page's own look (a native datalist popup cannot be styled): the arrow opens it, a pick fills the field, typing still works
     // a styled list in the page's own look (a native datalist popup cannot be styled): the arrow opens it, a pick fills the field, typing still works
     // "Species" is the 2024 Player's Handbook's word for what earlier editions called race; write-in is always allowed
+    const subOpts = subclassesFor(c.class).map(x => x.name), subclass = field('Subclass', text(c.subclass, 40)); subclass.id = 'chsubclass'; combo(subclass, subOpts, 'SRD subclass');
     const species = field('Species', text(c.species, 40)); species.id = 'chspecies'; combo(species, sys.species || [], 'Standard species');
     const background = field('Background', text(c.background, 40)); background.id = 'chbackground'; combo(background, sys.backgrounds || [], 'Standard backgrounds');
     combo(cls, Object.keys(CLASS_DIE), 'Standard classes');
@@ -744,7 +751,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     refreshRules(); showHint();
     for (const e of [lvl, hd, ...Object.values(base), ...Object.values(bonus)]) { e.addEventListener('input', showHint); e.addEventListener('change', showHint); }
     const save1 = () => {
-      const patch = { name: name.value.trim() || c.name, class: cls.value.trim() || undefined, species: species.value.trim() || undefined, background: background.value.trim() || undefined, level: +lvl.value || 1, xp: xpF.value === '' ? 0 : +xpF.value, ac: ac.value === '' ? undefined : +ac.value,
+      const patch = { name: name.value.trim() || c.name, class: cls.value.trim() || undefined, subclass: subclass.value.trim() || undefined, species: species.value.trim() || undefined, background: background.value.trim() || undefined, level: +lvl.value || 1, xp: xpF.value === '' ? 0 : +xpF.value, ac: ac.value === '' ? undefined : +ac.value,
         hitDie: hd.value ? +hd.value : undefined, hp: hp.value === '' ? undefined : { max: +hp.value, cur: (c.hp && c.hp.cur !== undefined && c.hp.cur < c.hp.max) ? Math.min(c.hp.cur, +hp.value) : +hp.value },
         stats: Object.fromEntries(ABILITIES.map(a => [a, +bonus[a].value ? { base: +base[a].value, bonus: +bonus[a].value } : { base: +base[a].value }])),
         proficient: { skills, saves: [...saves] }, traits: [...traits], freeform: ruleBox.checked ? undefined : true, design: design || undefined, castAbility: castSel.value || undefined, speed: spd.value === '' ? undefined : +spd.value, moves: mvF.value.trim() || undefined,
