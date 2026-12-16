@@ -34,3 +34,8 @@ Export a CSV with one row per entry, then script it into the JSON above (any lan
 ## Attribution
 
 This work includes material taken from the System Reference Document 5.1 ("SRD 5.1") by Wizards of the Coast LLC and available at https://dnd.wizards.com/resources/systems-reference-document. The SRD 5.1 is licensed under the Creative Commons Attribution 4.0 International License available at https://creativecommons.org/licenses/by/4.0/legalcode.
+
+## Version 2: rules sections (v5.0 slice 6)
+
+`"version": 2` packs may also carry `classes`, `subclasses`, `species`, `backgrounds`, `feats` and `features` (lists of plain JSON records, each with an `id`; shape in docs/design/v5-roll-features.md section 4). Version 1 packs load unchanged and ignore these sections.
+The SRD 5.1 v2 data is extracted from the official PDF text by `scripts/packs/make-srd51-v2.py` (usage in its header) and checked by `scripts/packs/check-srd51-v2.mjs` against the hand-typed tables in `characters.js`. The generated pack is kept outside the repo (`~/code/local/srd-5.1-v2.pack.json`); `tests/packs-v2.spec.mjs` checks it when present and skips otherwise.

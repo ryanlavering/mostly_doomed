@@ -4,6 +4,10 @@
    imported from a file and kept in this browser only (localStorage), never in a bag file. Format: docs/packs/FORMAT.md. */
 export const PACK_FORMAT = 'pretty-dice-pack';
 export const PACK_VERSION = 1;
+export const PACK_VERSION_RULES = 2;   // version 2 adds the rules sections below (slice 6); version 1 packs load as before
+/* Rules sections of a version 2 pack: lists of plain JSON records (the extraction script writes them, tests check them). Bounded and cloned, nothing executable. */
+export const RULE_SECTIONS = ['classes', 'subclasses', 'species', 'backgrounds', 'feats', 'features'];
+const plain = (v, d = 0) => d > 7 ? undefined : typeof v === 'string' ? v.slice(0, 8000) : typeof v === 'number' ? (Number.isFinite(v) ? v : undefined) : typeof v === 'boolean' || v === null ? v : Array.isArray(v) ? v.slice(0, 400).map(x => plain(x, d + 1)).filter(x => x !== undefined) : (v && typeof v === 'object') ? Object.fromEntries(Object.entries(v).slice(0, 60).map(([k, x]) => [String(k).slice(0, 60), plain(x, d + 1)]).filter(([, x]) => x !== undefined)) : undefined;
 export const PACK_LIMITS = { monsters: 2000, conditions: 40, attacks: 12, rules: 20, ref: 1500, store: 3_000_000 };
 /* Reference sections (spells, weapons, armor, gear, magic items): list of {name, ...text fields}; each field has a max length. cost is a free string like "15 gp". */
 export const REF_SECTIONS = {
@@ -44,16 +48,17 @@ function cleanMonster(m) {
 /** Validate a pack from any source. Returns {pack, dropped:[text]} or {error}. A pack must name its licence; `redistributable` defaults to false. */
 export function normalizePack(raw) {
   if (!raw || typeof raw !== 'object' || raw.format !== PACK_FORMAT) return { error: 'Not a Pretty Dice data pack (format must be "pretty-dice-pack")' };
-  if (raw.version !== PACK_VERSION) return { error: `Unsupported pack version ${raw.version} (this app reads version ${PACK_VERSION})` };
+  if (raw.version !== PACK_VERSION && raw.version !== PACK_VERSION_RULES) return { error: `Unsupported pack version ${raw.version} (this app reads versions ${PACK_VERSION} and ${PACK_VERSION_RULES})` };
   const id = str(raw.id, 40).toLowerCase().replace(/[^a-z0-9._-]+/g, '-').replace(/^-+|-+$/g, ''), name = str(raw.name, 80);
   if (!id || !name) return { error: 'A pack needs an id and a name' };
   const lic = raw.license && typeof raw.license === 'object' ? raw.license : null;
   if (!lic || !str(lic.name, 60)) return { error: 'A pack must say what licence its content is under (license.name)' };
-  const dropped = [], pack = { format: PACK_FORMAT, version: PACK_VERSION, id, name, license: { name: str(lic.name, 60), ...(str(lic.url, 300) ? { url: str(lic.url, 300) } : {}), ...(str(lic.attribution, 1500) ? { attribution: str(lic.attribution, 1500) } : {}), redistributable: lic.redistributable === true } };
+  const dropped = [], pack = { format: PACK_FORMAT, version: raw.version, id, name, license: { name: str(lic.name, 60), ...(str(lic.url, 300) ? { url: str(lic.url, 300) } : {}), ...(str(lic.attribution, 1500) ? { attribution: str(lic.attribution, 1500) } : {}), redistributable: lic.redistributable === true } };
   if (Array.isArray(raw.monsters)) { const out = [], seen = new Set(); for (const m of raw.monsters.slice(0, PACK_LIMITS.monsters)) { const c = cleanMonster(m); if (!c) { dropped.push('a monster entry was not valid'); continue; } const k = c.name.toLowerCase(); if (seen.has(k)) { dropped.push(`duplicate monster ${c.name}`); continue; } seen.add(k); out.push(c); } if (out.length) pack.monsters = out; }
   if (Array.isArray(raw.conditions)) { const out = []; for (const c of raw.conditions.slice(0, PACK_LIMITS.conditions)) { const n = str(c && c.name, 40); if (!n) { dropped.push('a condition without a name'); continue; } out.push({ name: n, rules: (Array.isArray(c.rules) ? c.rules : []).slice(0, PACK_LIMITS.rules).map(r => str(r, 1500)).filter(Boolean) }); } if (out.length) pack.conditions = out; }
   for (const sec of Object.keys(REF_SECTIONS)) if (Array.isArray(raw[sec])) { const out = [], seen = new Set(); for (const r of raw[sec].slice(0, PACK_LIMITS.ref)) { const c = cleanRef(sec, r); if (!c) { dropped.push(`a ${REF_SECTIONS[sec].label.toLowerCase()} entry was not valid`); continue; } const k = c.name.toLowerCase(); if (seen.has(k)) continue; seen.add(k); out.push(c); } if (out.length) pack[sec] = out; }
-  if (!pack.monsters && !pack.conditions && !Object.keys(REF_SECTIONS).some(k => pack[k])) return { error: 'The pack has no monsters, conditions or reference tables' };
+  if (raw.version === PACK_VERSION_RULES) for (const sec of RULE_SECTIONS) if (Array.isArray(raw[sec])) { const out = raw[sec].slice(0, 1500).map(r => (r && typeof r === 'object' && !Array.isArray(r) && typeof r.id === 'string' && r.id) ? plain(r) : (dropped.push(`a ${sec} entry without an id`), null)).filter(Boolean); if (out.length) pack[sec] = out; }
+  if (!pack.monsters && !pack.conditions && !Object.keys(REF_SECTIONS).some(k => pack[k]) && !RULE_SECTIONS.some(k => pack[k])) return { error: 'The pack has no monsters, conditions or reference tables' };
   return { pack, dropped };
 }
 
