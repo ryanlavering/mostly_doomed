@@ -79,9 +79,9 @@
     "cls": "",
     "shown": true,
     "box": [
+     72,
      88,
-     88,
-     64,
+     49,
      38
     ],
     "text": "Sheet"
@@ -91,12 +91,24 @@
     "cls": "",
     "shown": true,
     "box": [
-     158,
+     127,
      88,
-     64,
+     57,
      38
     ],
     "text": "Games"
+   },
+   "partybtn": {
+    "tag": "button",
+    "cls": "",
+    "shown": true,
+    "box": [
+     243,
+     88,
+     48,
+     38
+    ],
+    "text": "Party"
    },
    "settingspane": {
     "tag": "div",
@@ -1606,6 +1618,7 @@
    "#sheettabbtn Sheet",
    "#gamestab Games",
    "Log",
+   "#partybtn Party",
    "d4",
    "d6",
    "d8",
@@ -1734,6 +1747,11 @@
     "shown": false
    },
    "gamestab": {
+    "tag": "button",
+    "cls": "",
+    "shown": false
+   },
+   "partybtn": {
     "tag": "button",
     "cls": "",
     "shown": false
@@ -3535,6 +3553,11 @@
     "shown": false
    },
    "gamestab": {
+    "tag": "button",
+    "cls": "",
+    "shown": false
+   },
+   "partybtn": {
     "tag": "button",
     "cls": "",
     "shown": false
@@ -5458,9 +5481,9 @@
     "cls": "",
     "shown": true,
     "box": [
+     72,
      88,
-     88,
-     64,
+     49,
      38
     ],
     "text": "Sheet"
@@ -5470,12 +5493,24 @@
     "cls": "",
     "shown": true,
     "box": [
-     158,
+     127,
      88,
-     64,
+     57,
      38
     ],
     "text": "Games"
+   },
+   "partybtn": {
+    "tag": "button",
+    "cls": "",
+    "shown": true,
+    "box": [
+     243,
+     88,
+     48,
+     38
+    ],
+    "text": "Party"
    },
    "settingspane": {
     "tag": "div",
@@ -6792,6 +6827,7 @@
    "#sheettabbtn Sheet",
    "#gamestab Games",
    "Log",
+   "#partybtn Party",
    "Close",
    "Start game",
    "#paneclose ",
