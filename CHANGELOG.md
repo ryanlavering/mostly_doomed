@@ -2,6 +2,11 @@
 
 User-facing changes. Versions are git tags.
 
+## 4.5.1
+
+### Changed
+- The What's new menu item leaves the menu once you have opened it, until the next release. Help > New! stays.
+
 ## 4.5
 
 ### Added
