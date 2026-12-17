@@ -34,6 +34,9 @@ const lsKey = t => 'pd.table.map.' + ((t.meta && t.meta.roomId) || 'x');
 
 /** Tracker rows the DM keeps from players (for hidden monsters), read from the already-loaded local record. */
 export const hiddenRowsOf = () => (st.local && st.local.hiddenRows) || [];
+/** Once a map exists, a monster's initiative row stays private until its token stands on the board for players; a row added before placement used to be published (and kept in the public op log) (playtest run 10 P1). */
+export const monsterWithheld = (g, r) => !!(st.local && r && r.kind !== 'pc' && r.vis !== 'band' && r.vis !== 'exact' && !(g.pos && g.pos['m:' + r.name]));
+export const noteWithheld = n => { st.withheld = n; };
 const rowLabel = (g, r) => { const id = rowCid(Object.values(g.cards), r), c = id && Object.values(g.cards).find(x => x.card.cid === id); return c ? c.card.name : r.name; };
 /** The DM's full map, from this device's storage. */
 export function loadLocal(t) { try { const j = JSON.parse(localStorage.getItem(lsKey(t))); if (j && j.enc) { const m = decode(j.enc); if (m) return { ...m, unrevealed: j.unrevealed || [], secret: j.secret || [], label: j.label || '', bg: j.bg || null, staged: j.staged || {}, hiddenRows: Array.isArray(j.hiddenRows) ? j.hiddenRows : [] }; } } catch {} return null; }
@@ -54,6 +57,17 @@ function speedOf(g, key) { const c = key[0] === 'c' && Object.values(g.cards).fi
 function budget(g, key) { const u = g.use[key], used = u && u.tid === (g.proj ? g.proj.round * 100 + Math.max(0, g.proj.rows.findIndex(r => r.active)) : 0) ? u : { ft: 0, dash: false };
   return { used: used.ft, max: speedOf(g, key) * (used.dash ? 2 : 1) }; }
 
+/* The board scroller keeps its scroll position across re-renders (every op rebuilds the card); it resets only when the map size changes (run 10 P2). */
+function scroller(cv, m) {
+  const key = m ? m.w + 'x' + m.h : '';
+  if (st.scrollKey !== key) { st.scrollKey = key; st.scroll = { l: 0, t: 0 }; }
+  const d = document.createElement('div'); d.style.cssText = 'overflow:auto;max-height:70vh;border-radius:8px;width:0;min-width:100%'; d.className = 'mapscroll';
+  d.append(cv); d.addEventListener('scroll', () => { st.scroll = { l: d.scrollLeft, t: d.scrollTop }; }, { passive: true });
+  const want = st.scroll || { l: 0, t: 0 }, set = () => { if (d.isConnected) { d.scrollLeft = want.l; d.scrollTop = want.t; } };
+  requestAnimationFrame(() => { set(); requestAnimationFrame(set); });
+  return d;
+}
+
 export function renderMap({ table: t, view, $, isDM, onChange, waiting = [] }) {
   const g = view.game, me = view.me, redo = () => onChange && onChange();
   const m = isDM ? st.local || (st.local = loadLocal(t)) : g.map, kids = [];
@@ -66,7 +80,7 @@ export function renderMap({ table: t, view, $, isDM, onChange, waiting = [] }) {
   const blockReason = key => { if (isDM) return ''; if (g.mode.move === 'dm') return 'The DM moves the tokens at this table.'; if (g.mode.move !== 'turn') return '';
     const act = g.proj && g.proj.rows.find(r => r.active); if (!act) return 'Movement opens when the encounter starts (or the DM allows moving any time).'; return rowCid(Object.values(g.cards), act) === key.slice(2) ? '' : `It is ${rowLabel(g, act)}'s turn, not yours yet.`; };
   if (isDM) {
-    const sz = $('select', { 'aria-label': 'New map size' }, ...[10, 15, 20, 30, 40].map(n => $('option', { value: n }, `${n}x${n}`)));
+    const sz = $('select', { 'aria-label': 'New map size', onchange: () => { st.newSize = +sz.value; } }, ...[10, 15, 20, 30, 40].map(n => $('option', { value: n, ...(n === (st.newSize || 10) ? { selected: true } : {}) }, `${n}x${n}`))); sz.value = String(st.newSize || 10);   /* a re-render must not snap the size back to 10 (run 10 P2) */
     kids.push($('div', { class: 'row' }, sz, $('button', { class: 'small', onclick: () => { if (m && !st.confirmNew) { st.confirmNew = true; setTimeout(() => { st.confirmNew = false; redo(); }, 5000); return redo(); } st.confirmNew = false; const n = +sz.value, nm = makeMap(n, n); nm.unrevealed = []; nm.secret = []; nm.label = ''; st.local = nm; saveLocal(t, nm); redo(); } }, m ? (st.confirmNew ? 'Replace this map? Tap again' : 'New map') : 'Create map')));
   }
   if (!m) return $('div', { class: 'card' }, $('h2', {}, 'Map'), ...kids, $('p', { class: 'muted' }, isDM ? 'Create a map to start. It stays on this device; players see only what you reveal.' : 'The DM has not shared a map yet.'));
@@ -126,6 +140,15 @@ export function renderMap({ table: t, view, $, isDM, onChange, waiting = [] }) {
     else if (blocks(tool) && (tokenAt(c) || stagedAt(c))) st.hint = 'A token is standing there; move it first, then paint the wall.';   // painting a wall under a token used to delete the token silently (run 8)
     else setKind(m, c.x, c.y, tool);
   };
+  /* Two-finger drag pans the board while a paint tool has the one-finger swipe (touch-action:none disables native panning) (run 10 P2). */
+  const pts = new Map(); let panAt = null;
+  const centre = () => { const v = [...pts.values()]; return { x: (v[0].x + v[1].x) / 2, y: (v[0].y + v[1].y) / 2 }; };
+  cv.addEventListener('pointerdown', e => { if (e.pointerType !== 'touch') return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pts.size === 2) { if (st.painting) { st.painting = false; st.lastCell = null; saveLocal(t, m); } panAt = centre(); e.stopImmediatePropagation(); e.preventDefault(); } else if (pts.size > 2) e.stopImmediatePropagation(); }, true);
+  cv.addEventListener('pointermove', e => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pts.size >= 2 && panAt) { const c = centre(), sc = cv.parentElement; if (sc) { sc.scrollLeft -= c.x - panAt.x; sc.scrollTop -= c.y - panAt.y; } panAt = c; e.stopImmediatePropagation(); } }, true);
+  const liftPt = e => { const was = pts.size >= 2; pts.delete(e.pointerId); if (pts.size < 2) panAt = null; if (was) e.stopImmediatePropagation(); };
+  cv.addEventListener('pointerup', liftPt, true); cv.addEventListener('pointercancel', liftPt, true);
   cv.addEventListener('pointerdown', e => {
     if (st.aim) { const k = corner(e); cv.dispatchEvent(new CustomEvent('pd-map-tap', { bubbles: true, detail: { x: Math.floor(k.px), y: Math.floor(k.py) } }));
       if (st.aim.x == null || st.aim.shape === 'sphere') { st.aim.x = k.x; st.aim.y = k.y; st.aim.pointed = false; }
@@ -178,6 +201,7 @@ export function renderMap({ table: t, view, $, isDM, onChange, waiting = [] }) {
   }
   st.g = g;   // the freshest game state, for timers that check what happened to a move
   const info = [];
+  if (isDM && st.withheld > 0) info.push($('p', { class: 'muted', 'data-withheld': st.withheld }, `${st.withheld} monster row${st.withheld > 1 ? 's' : ''} in the tracker ${st.withheld > 1 ? 'are' : 'is'} private: players see ${st.withheld > 1 ? 'them' : 'it'} once the token is placed visible on the map.`));
   const myKey = (g.cards[me] && g.cards[me].card.cid && g.pos['c:' + g.cards[me].card.cid]) ? 'c:' + g.cards[me].card.cid : null;
   if (isDM || myKey) {
     if (!st.aim) (isDM ? below : kids).push($('div', { class: 'row' }, $('button', { class: 'small', onclick: () => { st.aim = { shape: 'cone', size: 15, save: 'dex', dc: 13, spell: '', x: null, y: null, dir: 0 }; st.sel = null; redo(); } }, 'Cast area')));
@@ -214,5 +238,5 @@ export function renderMap({ table: t, view, $, isDM, onChange, waiting = [] }) {
   { const tidNow = g.proj ? g.proj.round * 100 + Math.max(0, g.proj.rows.findIndex(r => r.active)) : 0, myK = g.cards[me] && g.cards[me].card.cid ? 'c:' + g.cards[me].card.cid : null;
     const askN = isDM ? g.claims.length + g.reqs.length : 0, offerN = waiting.length, oaN = g.oa.filter(o => o.tid === tidNow && (isDM || o.reactor === myK)).length, saveN = g.tpl.filter(e => e.save).reduce((n, e) => n + e.hits.filter(k => e.saves[k] === undefined && (isDM ? k[0] === 'm' : k === myK)).length, 0), N = oaN + saveN + offerN + askN;
     if (N) info.unshift($('div', { class: 'row' }, $('span', {}, `Waiting for you: ${[oaN ? `${oaN} reaction${oaN > 1 ? 's' : ''}` : '', saveN ? `${saveN} save${saveN > 1 ? 's' : ''}` : '', askN ? `${askN} player request${askN > 1 ? 's' : ''}` : '', ...waiting].filter(Boolean).join(', ')}.`), $('button', { class: 'small primary', onclick: () => { const e = document.querySelector('#tabledrawer [data-pending]'); if (e) e.scrollIntoView({ block: 'center', behavior: 'smooth' }); } }, 'Show'))); }
-  return $('div', { class: 'card' }, $('h2', {}, m.label || 'Map'), ...kids, $('div', { class: 'mapstatus' + (isDM ? ' dm' : ''), 'aria-live': 'polite' }, ...(isDM && g.proj && g.proj.rows.length ? [$('div', { class: 'row' }, $('span', { class: 'muted' }, `Round ${g.proj.round}${(g.proj.rows.find(r => r.active) || {}).name ? ' · ' + rowLabel(g, g.proj.rows.find(r => r.active)) : ''}`), $('button', { class: 'small', onclick: ev => { const p = window.__pd, now = Date.now(); if (st.lastNext && now - st.lastNext < 600) return; st.lastNext = now; if (p && typeof p.nextTurn === 'function') p.nextTurn(); } }, 'Next turn'))] : []), ...info), $('div', { style: 'overflow:auto;max-height:70vh;border-radius:8px;width:0;min-width:100%' }, cv), zoom, legend(), ...below);
+  return $('div', { class: 'card' }, $('h2', {}, m.label || 'Map'), ...kids, $('div', { class: 'mapstatus' + (isDM ? ' dm' : ''), 'aria-live': 'polite' }, ...(isDM && g.proj && g.proj.rows.length ? [$('div', { class: 'row' }, $('span', { class: 'muted' }, `Round ${g.proj.round}${(g.proj.rows.find(r => r.active) || {}).name ? ' · ' + rowLabel(g, g.proj.rows.find(r => r.active)) : ''}`), $('button', { class: 'small', onclick: ev => { const p = window.__pd, now = Date.now(); if (st.lastNext && now - st.lastNext < 600) return; st.lastNext = now; if (p && typeof p.nextTurn === 'function') p.nextTurn(); } }, 'Next turn'))] : []), ...info), scroller(cv, m), zoom, legend(), ...below);
 }

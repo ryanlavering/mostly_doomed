@@ -26,7 +26,7 @@ for (const cfg of Object.keys(CONFIGS)) {
     const place = async (name, x, y) => { await page.getByRole('button', { name: 'Place token' }).click(); await page.locator('#tabledrawer select[aria-label="Token to place"]').selectOption({ label: name }); await cellAt(page, x, y); };
     await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 2);
     const tc = await cidOf(thorn), mc = await cidOf(mira);
-    await page.evaluate(([tc, mc]) => { window.__pd.bag.init = { round: 1, turn: 0, rows: [{ name: 'Thorn', total: 17, kind: 'pc', cid: tc }, { name: 'Goblin', total: 12, kind: 'npc', hp: { cur: 7, max: 7 }, ac: 13 }, { name: 'Mira', total: 9, kind: 'pc', cid: mc }] }; }, [tc, mc]);
+    await page.evaluate(([tc, mc]) => { window.__pd.bag.init = { round: 1, turn: 0, rows: [{ name: 'Thorn', total: 17, kind: 'pc', cid: tc }, { name: 'Goblin', total: 12, kind: 'npc', vis: 'band', hp: { cur: 7, max: 7 }, ac: 13 }, { name: 'Mira', total: 9, kind: 'pc', cid: mc }] }; }, [tc, mc]);
     await until(thorn, () => window.__pdTable.view().game.proj && window.__pdTable.view().game.proj.rows.length === 3);
     await place('Thorn', 2, 2); await place('Mira', 2, 4); await place('Goblin', 4, 2);
     await until(mira, () => Object.keys(window.__pdTable.view().game.pos).length === 3);
@@ -80,7 +80,7 @@ test('DM fog and hidden tokens (playtest F7/F8/F9): Hide all keeps tokens, a hid
   const errs = watchErrors(page); const b = await twoPlayers(app, page, context); watchErrors(b);
   await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
   await page.getByRole('button', { name: 'Create map' }).click(); await until(b, () => !!window.__pdTable.view().game.map);
-  await page.evaluate(() => { window.__pd.bag.init = { round: 1, turn: 0, rows: [{ name: 'Goblin', total: 12, kind: 'npc', hp: { cur: 7, max: 7 } }] }; });
+  await page.evaluate(() => { window.__pd.bag.init = { round: 1, turn: 0, rows: [{ name: 'Goblin', total: 12, kind: 'npc', vis: 'band', hp: { cur: 7, max: 7 } }] }; });
   await until(b, () => window.__pdTable.view().game.proj && window.__pdTable.view().game.proj.rows.length === 1);
   const place = async (name, x, y, hidden) => { await page.getByRole('button', { name: 'Place token' }).click(); await page.locator('#tabledrawer select[aria-label="Token to place"]').selectOption({ label: name }); if (hidden) await page.getByLabel('Place hidden').check(); await cellAt(page, x, y); };
   await place('Goblin', 5, 5, true);
@@ -106,7 +106,7 @@ test('DM at the table (playtest run 2): Next turn on the board, hidden monster m
   await page.setViewportSize({ width: 390, height: 844 });
   await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
   await page.getByRole('button', { name: 'Create map' }).click(); await until(b, () => !!window.__pdTable.view().game.map);
-  await page.evaluate(() => { window.__pd.bag.init = { round: 1, turn: 0, rows: [{ name: 'Goblin', total: 12, kind: 'npc', hp: { cur: 7, max: 7 } }, { name: 'Orc', total: 8, kind: 'npc', hp: { cur: 9, max: 9 } }] }; });
+  await page.evaluate(() => { window.__pd.bag.init = { round: 1, turn: 0, rows: [{ name: 'Goblin', total: 12, kind: 'npc', vis: 'band', hp: { cur: 7, max: 7 } }, { name: 'Orc', total: 8, kind: 'npc', vis: 'band', hp: { cur: 9, max: 9 } }] }; });
   await until(b, () => window.__pdTable.view().game.proj && window.__pdTable.view().game.proj.rows.length === 2);
   const strip = page.locator('#tabledrawer .mapstatus');
   await expect(strip).toContainText('Goblin');                        // run 2 #1: the DM sees the turn and steps it without leaving the board
@@ -131,7 +131,7 @@ test('DM spell area over a hidden token (playtest run 3 P2): the card says who i
   const errs = watchErrors(page); const b = await twoPlayers(app, page, context); watchErrors(b);
   await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
   await page.getByRole('button', { name: 'Create map' }).click(); await until(b, () => !!window.__pdTable.view().game.map);
-  await page.evaluate(() => { window.__pd.bag.init = { round: 1, turn: 0, rows: [{ name: 'Goblin', total: 12, kind: 'npc', hp: { cur: 7, max: 7 } }, { name: 'Orc', total: 8, kind: 'npc', vis: 'hidden', hp: { cur: 9, max: 9 } }, { name: 'Imp', total: 5, kind: 'npc', hp: { cur: 3, max: 3 } }] }; });
+  await page.evaluate(() => { window.__pd.bag.init = { round: 1, turn: 0, rows: [{ name: 'Goblin', total: 12, kind: 'npc', vis: 'band', hp: { cur: 7, max: 7 } }, { name: 'Orc', total: 8, kind: 'npc', vis: 'hidden', hp: { cur: 9, max: 9 } }, { name: 'Imp', total: 5, kind: 'npc', vis: 'band', hp: { cur: 3, max: 3 } }] }; });
   await until(b, () => window.__pdTable.view().game.proj && window.__pdTable.view().game.proj.rows.length === 2);
   await page.getByRole('button', { name: 'Place token' }).click(); await page.locator('#tabledrawer select[aria-label="Token to place"]').selectOption({ label: 'Orc' }); await page.getByLabel('Place hidden').check(); await cellAt(page, 4, 4);
   await page.getByRole('button', { name: 'Cast area' }).click();
@@ -172,7 +172,7 @@ test('DM places a visible monster into a fogged room (playtest run 5 P2): it is 
   const errs = watchErrors(page); const b = await twoPlayers(app, page, context); watchErrors(b);
   await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
   await page.getByRole('button', { name: 'Create map' }).click(); await until(b, () => !!window.__pdTable.view().game.map);
-  await page.evaluate(() => { window.__pd.bag.init = { round: 1, turn: 0, rows: [{ name: 'Goblin', total: 12, kind: 'npc', hp: { cur: 7, max: 7 } }] }; });
+  await page.evaluate(() => { window.__pd.bag.init = { round: 1, turn: 0, rows: [{ name: 'Goblin', total: 12, kind: 'npc', vis: 'band', hp: { cur: 7, max: 7 } }] }; });
   await page.getByRole('button', { name: 'Hide all' }).click(); await until(b, () => window.__pdTable.view().game.map.cells.every(c => c === 'u'));
   await page.getByRole('button', { name: 'Place token' }).click(); await page.locator('#tabledrawer select[aria-label="Token to place"]').selectOption({ label: 'Goblin' }); await cellAt(page, 6, 6);
   await expect(page.locator('#tabledrawer .mapstatus')).toContainText('still fogged, so the token is placed hidden');
@@ -191,7 +191,7 @@ test('Roll all monster saves works for pack copies named "Goblin 2" and says so 
   const errs = watchErrors(page); const b = await twoPlayers(app, page, context); watchErrors(b);
   await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
   await page.getByRole('button', { name: 'Create map' }).click(); await until(b, () => !!window.__pdTable.view().game.map);
-  await page.evaluate(() => { window.__pd.bag.init = { round: 1, turn: 0, rows: [{ name: 'Goblin 2', total: 12, kind: 'npc', hp: { cur: 7, max: 7 } }, { name: 'Ghost 1', total: 5, kind: 'npc', hp: { cur: 7, max: 7 } }] }; });
+  await page.evaluate(() => { window.__pd.bag.init = { round: 1, turn: 0, rows: [{ name: 'Goblin 2', total: 12, kind: 'npc', vis: 'band', hp: { cur: 7, max: 7 } }, { name: 'Ghost 1', total: 5, kind: 'npc', vis: 'band', hp: { cur: 7, max: 7 } }] }; });
   await until(b, () => window.__pdTable.view().game.proj && window.__pdTable.view().game.proj.rows.length === 2);
   for (const [n, x] of [['Goblin 2', 4], ['Ghost 1', 4]]) { await page.getByRole('button', { name: 'Place token' }).click(); await page.locator('#tabledrawer select[aria-label="Token to place"]').selectOption({ label: n }); await cellAt(page, x, n === 'Ghost 1' ? 5 : 4); }
   await page.evaluate(() => { const real = window.__pd.rollSave; window.__pd.rollSave = (t, a, o) => t === 'Goblin' ? { ok: true, total: 4, die: 4, pass: false } : (t === 'Goblin 2' ? { ok: false, error: 'no such character or monster' } : { ok: false, error: 'no such character or monster' }); });
@@ -208,7 +208,7 @@ test('conditions show as halos and in text; tapping a token names its conditions
   await b.setViewportSize({ width: 390, height: 844 });
   await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
   await page.getByRole('button', { name: 'Create map' }).click(); await until(b, () => !!window.__pdTable.view().game.map);
-  await page.evaluate(() => { window.__pd.bag.init = { round: 1, turn: 0, rows: [{ name: 'Goblin', total: 12, kind: 'npc', hp: { cur: 7, max: 7 }, conds: ['Poisoned', 'Marked'] }, { name: 'Orc', total: 8, kind: 'npc', hp: { cur: 9, max: 9 }, conds: ['Blinded', 'Stunned', 'Prone'] }, { name: 'Imp', total: 5, kind: 'npc', hp: { cur: 3, max: 3 }, conds: ['Concentrating'] }] }; });
+  await page.evaluate(() => { window.__pd.bag.init = { round: 1, turn: 0, rows: [{ name: 'Goblin', total: 12, kind: 'npc', vis: 'band', hp: { cur: 7, max: 7 }, conds: ['Poisoned', 'Marked'] }, { name: 'Orc', total: 8, kind: 'npc', vis: 'band', hp: { cur: 9, max: 9 }, conds: ['Blinded', 'Stunned', 'Prone'] }, { name: 'Imp', total: 5, kind: 'npc', vis: 'band', hp: { cur: 3, max: 3 }, conds: ['Concentrating'] }] }; });
   await until(b, () => window.__pdTable.view().game.proj && window.__pdTable.view().game.proj.rows[0].conds);
   await page.getByRole('button', { name: 'Place token' }).click(); await page.locator('#tabledrawer select[aria-label="Token to place"]').selectOption({ label: 'Goblin' }); await cellAt(page, 4, 4);
   for (const [n, x] of [['Orc', 6], ['Imp', 8]]) { await page.getByRole('button', { name: 'Place token' }).click(); await page.locator('#tabledrawer select[aria-label="Token to place"]').selectOption({ label: n }); await cellAt(page, x, 4); }
@@ -227,7 +227,7 @@ test('the board does not move under a finger (run 8 P2), a wall is never painted
   await b.setViewportSize({ width: 390, height: 844 });
   await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
   await page.getByRole('button', { name: 'Create map' }).click(); await until(b, () => !!window.__pdTable.view().game.map);
-  await page.evaluate(() => { window.__pd.bag.init = { round: 1, turn: 0, rows: [{ name: 'Goblin', total: 12, kind: 'npc', hp: { cur: 7, max: 7 } }] }; });
+  await page.evaluate(() => { window.__pd.bag.init = { round: 1, turn: 0, rows: [{ name: 'Goblin', total: 12, kind: 'npc', vis: 'band', hp: { cur: 7, max: 7 } }] }; });
   await page.locator('#tabledrawer select[aria-label="Movement mode"]').selectOption('any');
   const place = async (n, x, y) => { await page.getByRole('button', { name: 'Place token' }).click(); await page.locator('#tabledrawer select[aria-label="Token to place"]').selectOption({ label: n }); await cellAt(page, x, y); };
   await place('Thorn', 2, 2); await place('Goblin', 3, 2);

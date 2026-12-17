@@ -43,7 +43,7 @@ test('a roll from the player lands in the DM feed; a request reaches the DM inbo
   await until(page, () => window.__pdTable.view().game.feed.length >= 1);
   await expect(page.locator('#tabledrawer .feed')).toContainText('Athletics · Thorn');
   expect(await page.evaluate(() => JSON.stringify(window.__pdTable.view().game.feed))).not.toContain('Secret');
-  await b.fill('#tabledrawer input[type=text]', 'I deal 5 to Goblin 1'); await b.getByRole('button', { name: 'Send to DM' }).click();
+  await b.fill('#tabledrawer input[type=text]:not([aria-label^="LAN"])', 'I deal 5 to Goblin 1'); await b.getByRole('button', { name: 'Send to DM' }).click();
   await expect(page.locator('#tabledrawer')).toContainText('I deal 5 to Goblin 1');
   await page.getByRole('button', { name: 'Done' }).click();
   await until(page, () => window.__pdTable.view().game.reqs.length === 0);
@@ -70,10 +70,12 @@ test('Make host confirm opens above the full-screen drawer on a phone (run 9 P2)
   await twoPlayers(app, page, context);
   await page.setViewportSize({ width: 390, height: 780 });
   const mk = page.getByRole('button', { name: 'Make host' }).first();
-  await expect(async () => { await page.evaluate(() => { document.querySelectorAll('details.roster').forEach(d => { d.open = true; }); }); await expect(mk).toBeVisible({ timeout: 500 }); }).toPass({ timeout: 10000 });   // a re-render can fold the roster again
-  await mk.click();
   const yes = page.locator('.gt.modal-back button.primary');
-  await expect(yes).toBeVisible();
+  await expect(async () => {   // the poll re-renders the roster (and folds it); retry the whole open-and-tap under load
+    await page.evaluate(() => { document.querySelectorAll('details.roster').forEach(d => { d.open = true; }); });
+    if (!(await yes.count())) await mk.click({ timeout: 2500 });
+    await expect(yes).toBeVisible({ timeout: 1500 });
+  }).toPass({ timeout: 40000 });
   const top = await yes.evaluate(el => { const r = el.getBoundingClientRect(); const t = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return el === t || el.contains(t); });
   expect(top).toBe(true);
 });
@@ -91,4 +93,57 @@ test('invite link never uses localhost when a LAN address is set; the drawer ask
   const box = page.locator('#tabledrawer .lanbox input'); await expect(box).toBeVisible();
   await box.fill('192.168.1.20:8123'); await box.dispatchEvent('change');
   expect(await page.evaluate(() => window.__pdTable.base)).toBe('http://192.168.1.20:8123' + new URL(page.url()).pathname);
+});
+
+// playtest run 10 P1: a monster row added to the tracker before its token must not be published
+test('monster rows stay private until the token stands visible; New map keeps the chosen size; scroll survives re-render', async ({ app, page }) => {
+  await app.open({ query: 'tablenet=loopback' });
+  await app.nav.toPlay(); await page.click('#partybtn'); await expect(page.locator('#tabledrawer')).toBeVisible();
+  await page.evaluate(() => window.__pdTable.start('Dana'));
+  await page.waitForFunction(() => window.__pdTable.view().ready);
+  await page.evaluate(() => { window.__pd.bag.init = { round: 1, turn: 0, rows: [{ name: 'Troll', total: 12, kind: 'monster', hp: { cur: 40, max: 40 }, ac: 15 }] }; });
+  // no map yet: behaves as before (row is public)
+  await page.waitForFunction(() => { const p = window.__pdTable.view().game.proj; return p && p.rows.some(r => r.name === 'Troll'); });
+  // create a map from the UI, choosing 20x20
+  const card = page.locator('#tabledrawer').getByLabel('New map size');
+  await card.selectOption('20');
+  await page.getByRole('button', { name: 'Create map' }).click();
+  await page.waitForFunction(() => window.__pdTable.view().game.map);
+  expect(await page.evaluate(() => window.__pdTable.view().game.map.w)).toBe(20);
+  // with a map and no token, a new monster row is withheld
+  await page.evaluate(() => { window.__pd.bag.init.rows.push({ name: 'Orc', total: 9, kind: 'monster', hp: { cur: 15, max: 15 }, ac: 13 }); });
+  await page.waitForFunction(() => { const p = window.__pdTable.view().game.proj; return p && !p.rows.some(r => r.name === 'Orc'); });
+  await expect(page.locator('#tabledrawer [data-withheld]')).toBeVisible();
+  // the board's scroll position survives a re-render
+  await page.setViewportSize({ width: 390, height: 780 });
+  await page.evaluate(() => { const d = document.querySelector('#tabledrawer .mapscroll'); d.scrollLeft = 150; d.scrollTop = 120; });
+  await page.waitForTimeout(100);
+  await page.evaluate(() => { window.__pd.bag.init.rows.push({ name: 'Imp', total: 3, kind: 'monster', hp: { cur: 5, max: 5 }, ac: 12 }); window.__pdTable.submit('g/mode', { move: 'any' }); });
+  await page.waitForTimeout(1500);
+  const sc = await page.evaluate(() => { const d = document.querySelector('#tabledrawer .mapscroll'); return [d.scrollLeft, d.scrollTop]; });
+  expect(sc).toEqual([150, 120]);
+});
+
+test('with a paint tool on, a two-finger drag pans the board and does not paint (run 10 P2)', async ({ app, page }) => {
+  await app.open({ query: 'tablenet=loopback' });
+  await page.setViewportSize({ width: 390, height: 780 });
+  await app.nav.toPlay(); await page.click('#partybtn'); await expect(page.locator('#tabledrawer')).toBeVisible();
+  await page.evaluate(() => window.__pdTable.start('Dana'));
+  await page.waitForFunction(() => window.__pdTable.view().ready);
+  await page.locator('#tabledrawer').getByLabel('New map size').selectOption('20');
+  await page.getByRole('button', { name: 'Create map' }).click();
+  await page.waitForFunction(() => window.__pdTable.view().game.map);
+  await page.locator('#tabledrawer select[aria-label="Paint tool"]').selectOption({ label: 'Wall' });
+  const r = await page.evaluate(() => {
+    const cv = document.querySelector('#tabledrawer canvas[data-map]'), sc = cv.parentElement, b = cv.getBoundingClientRect();
+    const ev = (type, id, x, y) => cv.dispatchEvent(new PointerEvent(type, { pointerId: id, pointerType: 'touch', clientX: x, clientY: y, bubbles: true, cancelable: true, isPrimary: id === 1 }));
+    const before = sc.scrollLeft, x0 = b.left + 100, y0 = b.top + 100;
+    ev('pointerdown', 1, x0, y0); ev('pointerdown', 2, x0 + 40, y0);
+    ev('pointermove', 1, x0 - 60, y0); ev('pointermove', 2, x0 - 20, y0);
+    ev('pointerup', 2, x0 - 20, y0); ev('pointerup', 1, x0 - 60, y0);
+    return { before, after: sc.scrollLeft };
+  });
+  expect(r.after).toBeGreaterThan(r.before);
+  const walls = await page.evaluate(() => (window.__pdTable.view().game.map.enc || '').match(/[Ww#]/g)?.length || 0);
+  expect(walls).toBe(0);
 });

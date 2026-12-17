@@ -49,7 +49,7 @@ for (const cfg of Object.keys(CONFIGS)) {
     test(`M5 move with opportunity attack: warning, DM prompt, Pass clears both (${cfg})`, async ({ app, page, context }) => {
       const { b, errs, id } = await setup(app, page, context, cfg, 'M5');
       await place(page, 'Thorn', 2, 2);
-      await page.evaluate(() => { window.__pd.bag.init = { round: 1, turn: 0, rows: [{ name: 'Goblin', total: 12, kind: 'npc', hp: { cur: 7, max: 7 } }] }; });
+      await page.evaluate(() => { window.__pd.bag.init = { round: 1, turn: 0, rows: [{ name: 'Goblin', total: 12, kind: 'npc', vis: 'band', hp: { cur: 7, max: 7 } }] }; });
       await place(page, 'Goblin', 3, 2);
       await page.locator('#tabledrawer select[aria-label="Movement mode"]').selectOption('any');
       await until(b, () => { const g = window.__pdTable.view().game; return Object.keys(g.pos).length === 2 && g.mode.move === 'any'; });
@@ -65,7 +65,7 @@ for (const cfg of Object.keys(CONFIGS)) {
     test(`M1 join mid-fight: a late page sees the same map, positions and tracker, not the hidden goblin (${cfg})`, async ({ app, page, context }) => {
       const { b, errs, id } = await setup(app, page, context, cfg, 'M1');
       await place(page, 'Thorn', 2, 2);
-      await page.evaluate(() => { window.__pd.bag.init = { round: 2, turn: 0, rows: [{ name: 'Goblin', total: 12, kind: 'npc', hp: { cur: 7, max: 7 } }, { name: 'Hidden-CANARY', total: 5, kind: 'npc', vis: 'hidden', hp: { cur: 9, max: 9 } }] }; });
+      await page.evaluate(() => { window.__pd.bag.init = { round: 2, turn: 0, rows: [{ name: 'Goblin', total: 12, kind: 'npc', vis: 'band', hp: { cur: 7, max: 7 } }, { name: 'Hidden-CANARY', total: 5, kind: 'npc', vis: 'hidden', hp: { cur: 9, max: 9 } }] }; });
       await place(page, 'Goblin', 4, 4);
       await until(b, () => Object.keys(window.__pdTable.view().game.pos).length === 2);
       const c = await extraPlayer(page, context, 'Cleo', 'Cleo');
@@ -104,7 +104,7 @@ for (const cfg of Object.keys(CONFIGS)) {
 
     test(`M3 DM handoff: the new DM gets the tracker and the full map, hidden token included, and can reveal it (${cfg})`, async ({ app, page, context }) => {
       const { b, errs, id } = await setup(app, page, context, cfg, 'M3');
-      await page.evaluate(() => { window.__pd.bag.init = { round: 2, turn: 0, rows: [{ name: 'Orc', total: 14, kind: 'npc', hp: { cur: 5, max: 30 } }] }; });
+      await page.evaluate(() => { window.__pd.bag.init = { round: 2, turn: 0, rows: [{ name: 'Orc', total: 14, kind: 'npc', vis: 'band', hp: { cur: 5, max: 30 } }] }; });
       await place(page, 'Orc', 5, 5, true);
       await page.getByRole('button', { name: 'Hide all' }).click(); await page.getByRole('button', { name: 'Reveal all' }).click();
       await page.locator('#tabledrawer select[aria-label="Hand over DM role"]').selectOption({ label: 'Ben' });
@@ -169,7 +169,7 @@ for (const cfg of Object.keys(CONFIGS)) {
 
 for (const cfg of Object.keys(CONFIGS)) test(`M12 spell area: a player casts a cone over two monsters, saves are marked, the hidden one stays out of the log (${cfg})`, async ({ app, page, context }) => {
   const { b, errs, id } = await setup(app, page, context, cfg, 'M12');
-  await page.evaluate(() => { window.__pd.bag.init = { round: 1, turn: 0, rows: [{ name: 'Goblin', total: 12, kind: 'npc', hp: { cur: 7, max: 7 } }, { name: 'Imp', total: 10, kind: 'npc', hp: { cur: 9, max: 9 } }, { name: 'Hidden-CANARY', total: 5, kind: 'npc', vis: 'hidden', hp: { cur: 9, max: 9 } }] }; });
+  await page.evaluate(() => { window.__pd.bag.init = { round: 1, turn: 0, rows: [{ name: 'Goblin', total: 12, kind: 'npc', vis: 'band', hp: { cur: 7, max: 7 } }, { name: 'Imp', total: 10, kind: 'npc', vis: 'band', hp: { cur: 9, max: 9 } }, { name: 'Hidden-CANARY', total: 5, kind: 'npc', vis: 'hidden', hp: { cur: 9, max: 9 } }] }; });
   await place(page, 'Thorn', 1, 5); await place(page, 'Goblin', 3, 5); await place(page, 'Imp', 4, 5); await place(page, 'Hidden-CANARY', 3, 4, true);
   await until(b, () => Object.keys(window.__pdTable.view().game.pos).length === 3);
   await b.getByRole('button', { name: 'Cast area' }).click();
