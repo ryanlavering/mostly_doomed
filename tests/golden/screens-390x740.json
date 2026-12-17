@@ -1248,6 +1248,21 @@
     "cls": "",
     "shown": false
    },
+   "newbtn": {
+    "tag": "button",
+    "cls": "di",
+    "shown": false
+   },
+   "helpbtn": {
+    "tag": "button",
+    "cls": "di",
+    "shown": false
+   },
+   "bugbtn": {
+    "tag": "a",
+    "cls": "di",
+    "shown": false
+   },
    "snd": {
     "tag": "button",
     "cls": "di off",
@@ -1260,16 +1275,6 @@
    },
    "layout": {
     "tag": "button",
-    "cls": "di",
-    "shown": false
-   },
-   "helpbtn": {
-    "tag": "button",
-    "cls": "di",
-    "shown": false
-   },
-   "bugbtn": {
-    "tag": "a",
     "cls": "di",
     "shown": false
    },
@@ -2958,6 +2963,21 @@
     "cls": "",
     "shown": false
    },
+   "newbtn": {
+    "tag": "button",
+    "cls": "di",
+    "shown": false
+   },
+   "helpbtn": {
+    "tag": "button",
+    "cls": "di",
+    "shown": false
+   },
+   "bugbtn": {
+    "tag": "a",
+    "cls": "di",
+    "shown": false
+   },
    "snd": {
     "tag": "button",
     "cls": "di off",
@@ -2970,16 +2990,6 @@
    },
    "layout": {
     "tag": "button",
-    "cls": "di",
-    "shown": false
-   },
-   "helpbtn": {
-    "tag": "button",
-    "cls": "di",
-    "shown": false
-   },
-   "bugbtn": {
-    "tag": "a",
     "cls": "di",
     "shown": false
    },
@@ -4669,6 +4679,21 @@
     "cls": "",
     "shown": false
    },
+   "newbtn": {
+    "tag": "button",
+    "cls": "di",
+    "shown": false
+   },
+   "helpbtn": {
+    "tag": "button",
+    "cls": "di",
+    "shown": false
+   },
+   "bugbtn": {
+    "tag": "a",
+    "cls": "di",
+    "shown": false
+   },
    "snd": {
     "tag": "button",
     "cls": "di off",
@@ -4681,16 +4706,6 @@
    },
    "layout": {
     "tag": "button",
-    "cls": "di",
-    "shown": false
-   },
-   "helpbtn": {
-    "tag": "button",
-    "cls": "di",
-    "shown": false
-   },
-   "bugbtn": {
-    "tag": "a",
     "cls": "di",
     "shown": false
    },
@@ -6121,6 +6136,21 @@
     "cls": "",
     "shown": false
    },
+   "newbtn": {
+    "tag": "button",
+    "cls": "di",
+    "shown": false
+   },
+   "helpbtn": {
+    "tag": "button",
+    "cls": "di",
+    "shown": false
+   },
+   "bugbtn": {
+    "tag": "a",
+    "cls": "di",
+    "shown": false
+   },
    "snd": {
     "tag": "button",
     "cls": "di off",
@@ -6133,16 +6163,6 @@
    },
    "layout": {
     "tag": "button",
-    "cls": "di",
-    "shown": false
-   },
-   "helpbtn": {
-    "tag": "button",
-    "cls": "di",
-    "shown": false
-   },
-   "bugbtn": {
-    "tag": "a",
     "cls": "di",
     "shown": false
    },
