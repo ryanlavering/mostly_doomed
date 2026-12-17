@@ -1,6 +1,6 @@
 // Characters tab of the bag panel (spike stage 3, docs/design/characters-spike.md, mock-ups 1 to 3): the store ops, the card list, the Sheet view and the edit form.
 // Everything draws into one container; the bag, save and DOM helpers come in through mountCharacters so this file knows nothing about the rest of the app.
-import { castingAbility, ABILITIES, ABILITY_NAMES, HIT_DICE, LIMITS, SHEETS, ALIGNMENT_NAMES, ALIGNMENT_LINES, ALIGNMENTS, normalizeCharacter, newCharacter, scoreOf, modOf, profOf, levelOf, levelUpReady, passivePerception, initiativeBonus,
+import { castingAbility, spellEntries, ABILITIES, ABILITY_NAMES, HIT_DICE, LIMITS, SHEETS, ALIGNMENT_NAMES, ALIGNMENT_LINES, ALIGNMENTS, normalizeCharacter, newCharacter, scoreOf, modOf, profOf, levelOf, levelUpReady, passivePerception, initiativeBonus,
   skillLevel, saveProficient, sheetRolls, spellLimits, signed, hpGuide, changeHp, deathOf, deathSave, deathDamage, deathText, atZeroHp, levelUp, applyAsi, slotMax, speedOf, slotsUsed, slotsLeft, hasSlots, slotFor, casterKind, hitDiceLeft, libraryAdd, librarySearch, useItem, healingDice, traitsForSpecies, xpForNext, classRules, proficiencyReport } from './characters.js';
 import { CONDITIONS, cleanConds, toggleCond, speedAdvice } from './dmkit.js';
 import { TRAITS, SWITCHES, traitFits } from './traits.js';
@@ -354,9 +354,9 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
       { const latest = (c.log || []).length && c.log[c.log.length - 1].type === 'hp' ? c.log[c.log.length - 1] : null;   // only while it is the newest thing in the log (a level-up makes it stale)   // PD-142.14.4.1.3: the last HP change can be undone right where it was made
         if (latest && !latest.undone && Number.isInteger(latest.data && latest.data.from)) { const u = el('div', 'ch-undo'); u.id = 'chhpundo'; u.append(el('span', '', latest.text), btn('Undo', '', () => { ops.undo(c.id, latest.id); fresh(); })); wrap.append(u); } } }
     const sub = view.sub || 'sheet', tabs = el('div', 'ch-subtabs'); tabs.setAttribute('role', 'tablist');
-    for (const [k, t] of [['sheet', 'Sheet'], ['items', `Items${(c.items || []).length ? ' ' + c.items.length : ''}`], ['notes', 'Notes'], ['log', 'Character log']]) { const b = el('button', 'ch-subtab' + (sub === k ? ' on' : ''), t); b.type = 'button'; b.dataset.sub = k; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', sub === k); b.onclick = () => { if (k === 'notes' && docked()) undock(); view.sub = k; view.editItem = null; render(); }; tabs.append(b); }
+    for (const [k, t] of [['sheet', 'Sheet'], ...(hasSpellTab(c) ? [['spells', 'Spells']] : []), ['items', `Items${(c.items || []).length ? ' ' + c.items.length : ''}`], ['notes', 'Notes'], ['log', 'Character log']]) { const b = el('button', 'ch-subtab' + (sub === k ? ' on' : ''), t); b.type = 'button'; b.dataset.sub = k; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', sub === k); b.onclick = () => { if (k === 'notes' && docked()) undock(); view.sub = k; view.editItem = null; render(); }; tabs.append(b); }
     wrap.append(tabs);
-    if (sub !== 'sheet') { ({ items: itemsPanel, notes: notesPanel, log: logPanel })[sub](c, wrap); root.replaceChildren(withChip(bar(c.name, () => go('list'), [c.species, c.class].filter(Boolean).join(' ') + ` · level ${levelOf(c)}`, useBtn(c), btn('Edit', '', () => go('edit', c.id))), c), wrap); return; }
+    if (sub !== 'sheet') { ({ items: itemsPanel, spells: spellsPanel, notes: notesPanel, log: logPanel })[sub](c, wrap); root.replaceChildren(withChip(bar(c.name, () => go('list'), [c.species, c.class].filter(Boolean).join(' ') + ` · level ${levelOf(c)}`, useBtn(c), btn('Edit', '', () => go('edit', c.id))), c), wrap); return; }
     const stats = el('div', 'ch-stats');
     for (const a of ABILITIES) { const t = el('div', 'ch-stat'); t.dataset.ab = a; const v = c.stats && c.stats[a], bonus = v && typeof v === 'object' ? (v.bonus || 0) : 0;
       t.append(el('small', '', a), el('b', '', scoreOf(c, a)), el('u', '', bonus ? `${v.base}${signed(bonus)}` : ' '), el('i', '', signed(modOf(c, a)))); stats.append(t); }
@@ -557,6 +557,46 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     sq.oninput = () => { view.shopQ = sq.value; draw(); }; draw(); shop.append(sq, res); box.append(sum, row, ex, shop, err); return box;
   }
   /* ---- stage 6: the Items subtab ---- */
+  /* v5.0 spell list (S2, docs/design/spell-list.md): spells grouped by level with counters, the pack text unfolded one at a time, and a prepare box. Read-only apart from preparing. */
+  function hasSpellTab(c) { return spellEntries(c).length > 0 || !!spellLimits(c) || slotMax(c).some(n => n); }
+  const ORD = ['Cantrips', '1st level', '2nd level', '3rd level', '4th level', '5th level', '6th level', '7th level', '8th level', '9th level'];
+  function spellsPanel(c, wrap) {
+    const sr = packRef && packRef.spell ? packRef.spell : null, lim = spellLimits(c), cab = castingAbility(c), ents = spellEntries(c), listed = new Set(ents.map(e => e.name.toLowerCase()));
+    const rows = ents.map(e => ({ e, sp: sr ? sr(e.name) : null, own: true }));
+    for (const it of c.items || []) { if (/^\s*(scroll|wand|staff) of /i.test(it.name || '')) continue; const sp = sr ? sr(String(it.name || '').trim()) : null; if (sp && !listed.has(sp.name.toLowerCase())) rows.push({ e: { id: it.id, name: sp.name, mode: 'known' }, sp, own: false }); }   // older sheets: a spell carried as an item shows here too
+    const lv = r => (r.sp && Number.isInteger(r.sp.level) ? r.sp.level : 0), isPrep = r => r.own && (r.e.mode === 'class' || r.e.mode === 'book') && lv(r) > 0;
+    const head = el('div', 'ch-spellhead'); head.id = 'chspellhead';
+    if (cab) { const cm = modOf(c, cab.ab) + profOf(c); head.append(el('span', 'ch-chip', `${ABILITY_NAMES[cab.ab] || cab.ab} · DC ${8 + cm} · attack ${signed(cm)}`)); }
+    const mx = slotMax(c), left = slotsLeft(c);
+    for (let i = 0; i < 9; i++) if (mx[i]) { const row = el('span', 'ch-spellslot', `${i + 1}${['st', 'nd', 'rd'][i] || 'th'} `); row.append(el('span', 'ch-pips', '●'.repeat(left[i]) + '○'.repeat(mx[i] - left[i]))); row.title = `${left[i]} of ${mx[i]} level ${i + 1} slots left`; head.append(row); }
+    wrap.append(head);
+    const cant = rows.filter(r => lv(r) === 0).length, known = rows.filter(r => lv(r) > 0 && !isPrep(r) && r.e.mode !== 'always').length, prep = rows.filter(r => isPrep(r) && r.e.prepared).length, bits = []; let over = false;
+    if (lim && lim.cantrips !== undefined) { bits.push(`Cantrips ${cant} of ${lim.cantrips}`); over = over || cant > lim.cantrips; }
+    if (lim && lim.known !== undefined) { bits.push(`Spells known ${known} of ${lim.known}`); over = over || known > lim.known; }
+    if (lim && lim.prepared !== undefined) { bits.push(`Prepared ${prep} of ${lim.prepared}`); over = over || prep > lim.prepared; }
+    if (bits.length) { const h = el('div', 'ch-hint' + (over ? ' warn' : '')); h.id = 'chspellcount'; h.textContent = bits.join(' · ') + (over ? '. Over the class limit: check your list.' : '.'); wrap.append(h); }
+    if (!rows.length) wrap.append(el('p', 'ch-empty', 'No spells on this sheet yet.'));
+    const open = view.spellOpen;
+    for (let L = 0; L <= 9; L++) {
+      const grp = rows.filter(r => lv(r) === L).sort((a, b) => a.e.name.localeCompare(b.e.name)); if (!grp.length) continue;
+      const g = el('div', 'ch-spellgrp'); g.dataset.level = L; g.append(el('h4', '', ORD[L]));
+      for (const r of grp) {
+        const row = el('div', 'ch-spell' + (open === r.e.id ? ' open' : '')); row.dataset.id = r.e.id;
+        const nm = el('button', 'ch-spellname', r.e.name); nm.type = 'button'; nm.setAttribute('aria-expanded', open === r.e.id); nm.onclick = () => { view.spellOpen = open === r.e.id ? null : r.e.id; render(); };
+        row.append(nm);
+        if (r.sp && r.sp.concentration) { const m = el('span', 'ch-mark', 'C'); m.title = 'Concentration'; row.append(m); }
+        if (r.sp && r.sp.ritual) { const m = el('span', 'ch-mark', 'R'); m.title = 'Ritual'; row.append(m); }
+        if (r.e.mode === 'always') row.append(el('span', 'ch-mark', 'always'));
+        if (isPrep(r)) { const lab = el('label', 'ch-prep'); const cb = el('input'); cb.type = 'checkbox'; cb.checked = !!r.e.prepared; cb.setAttribute('aria-label', 'Prepared ' + r.e.name);
+          cb.onchange = () => { const next = spellEntries(c).map(x => x.id === r.e.id ? { ...x, ...(cb.checked ? { prepared: true } : { prepared: undefined }) } : x).map(x => { if (x.prepared === undefined) { const { prepared, ...rest } = x; return rest; } return x; }); ops.edit(c.id, { spells: next }); render(); };
+          lab.append(cb, el('span', '', 'Prepared')); row.append(lab); }
+        if (open === r.e.id) { const d = el('div', 'ch-spelltext'); if (r.sp) { const meta = [r.sp.school, r.sp.castingTime, r.sp.range, r.sp.components, r.sp.duration].filter(Boolean).join(' · '); d.append(el('small', '', meta), el('p', '', r.sp.text || '')); if (r.sp.higher) d.append(el('p', '', 'At higher levels: ' + r.sp.higher)); } else d.append(el('p', '', 'This spell is not in the loaded packs.')); row.append(d); }
+        g.append(row);
+      }
+      wrap.append(g);
+    }
+    const foot = el('div', 'ch-hint'); foot.id = 'chspellfoot'; foot.append('Scrolls, wands and staffs live in '); const lk = el('button', 'linkbtn', 'Items'); lk.type = 'button'; lk.onclick = () => { view.sub = 'items'; render(); }; foot.append(lk, '.'); wrap.append(foot);
+  }
   function itemsPanel(c, wrap) {
     const items = c.items || [], bagLib = () => getBag().itemLibrary || [];
     const note = el('div', 'ch-hint'); note.id = 'chitemnote';
