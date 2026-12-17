@@ -10,6 +10,7 @@ labels:
   - grammar
   - design
   - v4.4
+  - v4.5
 dependencies:
   - PD-251
 priority: medium

@@ -10,6 +10,7 @@ updated_date: '2026-11-12T23:42:00Z'
 labels:
   - dice-bag
   - feature
+  - v5.x
 milestone: m-1
 dependencies:
   - PD-102

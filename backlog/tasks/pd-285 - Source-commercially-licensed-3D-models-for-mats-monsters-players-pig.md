@@ -8,6 +8,7 @@ labels:
   - research
   - feature
   - v5.0
+  - v5.x
 dependencies: []
 priority: medium
 ordinal: 482000

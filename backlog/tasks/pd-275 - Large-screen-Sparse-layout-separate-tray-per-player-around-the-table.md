@@ -8,6 +8,7 @@ labels:
   - v5.0
   - game-table
   - large-screen
+  - v5.x
 milestone: m-3
 dependencies:
   - PD-273

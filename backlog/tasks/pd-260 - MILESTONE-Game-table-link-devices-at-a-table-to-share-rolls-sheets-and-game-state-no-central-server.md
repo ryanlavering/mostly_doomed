@@ -11,6 +11,7 @@ labels:
   - milestone
   - v5.0
   - game-table
+  - v5.x
 milestone: m-3
 dependencies: []
 ordinal: 465000

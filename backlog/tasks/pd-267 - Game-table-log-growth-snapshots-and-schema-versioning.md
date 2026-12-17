@@ -7,6 +7,7 @@ created_date: '2026-12-12T21:34:00Z'
 labels:
   - v5.0
   - game-table
+  - v5.x
 milestone: m-3
 dependencies: []
 ordinal: 472000
