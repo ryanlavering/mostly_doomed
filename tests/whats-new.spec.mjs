@@ -63,17 +63,17 @@ test('Help > New! lists the current release with Show me links, above the earlie
 test('Show me closes Help, fills the roll box without rolling, and says what to look at', async ({ app, page }) => {
   await app.open({ storage: OLD, plain: true }); await app.nav.toPlay();
   const n0 = await page.evaluate(() => { window.__help.open('new'); return window.__pd.bag.log.length; });
-  await page.locator('#help .hlp-new', { hasText: 'Magic 8-ball' }).locator('.hlp-show').click();
+  await page.locator('#help .hlp-new', { hasText: 'Reroll until it sticks' }).locator('.hlp-show').click();
   await expect(page.locator('#help')).toBeHidden();
-  await expect(page.locator('#rollbox')).toHaveValue('magic8');
-  await expect(page.locator('.hlp-say')).toContainText('magic8');
+  await expect(page.locator('#rollbox')).toHaveValue('4d6rr1');
+  await expect(page.locator('.hlp-say')).toContainText('4d6rr1');
   expect(await page.evaluate(() => window.__pd.bag.log.length)).toBe(n0);   // laid on the mat, not thrown: nothing was logged
 });
 
 test('Show me that cannot be done says why and stays in Help', async ({ app, page }) => {
   await app.open({ storage: OLD, plain: true }); await app.nav.toPlay();
   await page.evaluate(() => { document.getElementById('rollbox').disabled = true; window.__help.open('new'); });   // the roll box is unavailable
-  await page.locator('#help .hlp-new', { hasText: 'Magic 8-ball' }).locator('.hlp-show').click();
+  await page.locator('#help .hlp-new', { hasText: 'Reroll until it sticks' }).locator('.hlp-show').click();
   await expect(page.locator('#help')).toBeVisible();
   await expect(page.locator('#help .hlp-nomsg:not([hidden])')).toContainText("Can't show this right now");
 });
