@@ -54,7 +54,7 @@ export function renderLookup(root, el, d) {
     root.append(el('div', 'ch-lbl', 'Actions'));
     for (const a of d.pcActions) {
       const row = el('div', 'ch-roll lk-act'); row.dataset.key = 'pc/' + a.hitKey;
-      const nm = el('span', 'ch-rl', a.label), hit = el('button', 'btn lk-hit', `${a.bonus >= 0 ? '+' : ''}${a.bonus} to hit`); hit.type = 'button'; hit.onclick = () => d.onSheetRoll(a.hitKey); hit.setAttribute('aria-label', `Roll ${a.label} to hit`); row.append(nm, hit);
+      const nm = el('span', 'ch-rl', a.label), hit = el('button', 'btn lk-hit', a.dc !== undefined ? `Save DC ${a.dc}` : `${a.bonus >= 0 ? '+' : ''}${a.bonus} to hit`); hit.type = 'button'; hit.onclick = () => d.onSheetRoll(a.hitKey); hit.setAttribute('aria-label', a.dc !== undefined ? `Cast ${a.label}: save DC ${a.dc}` : `Roll ${a.label} to hit`); row.append(nm, hit);
       if (a.dmgKey) { const dmg = el('button', 'btn lk-dmg', a.dmg); dmg.type = 'button'; dmg.onclick = () => d.onSheetRoll(a.dmgKey); dmg.setAttribute('aria-label', `Roll ${a.label} damage`); row.append(dmg); }
       root.append(row);
     }
