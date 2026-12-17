@@ -2,6 +2,18 @@
 
 User-facing changes. Versions are git tags.
 
+## 4.4
+
+### Added
+- **Words on faces.** A label list puts words on any die: `d3~d6{"Red","Green","Blue sky"}` is a six-sided die showing three words; the word is the result and a face value (`"Yes"=7`) feeds the total. Works on every die shape (words run along the long axis of long dice), in the bag and bag sets, in the log, and in the 3MF/STL export. Any script works if the device has a font for it (Cyrillic, Greek, Hebrew, Arabic, Chinese, Japanese, Thai, emoji); long unspaced text wraps between words.
+- **`magic8`** in the roll box: the classic 20-answer 8-ball (`3magic8`, `d6+magic8`).
+- **Face block options:** `;fixed` sets every word at the size of the smallest, `;variable` (default) fits each word to its face; `;same`, `#seed`, picks and slices have a clearer grammar.
+- **`rr`** keeps rerolling while a die matches (`4d6rr1`, up to 100 throws, the log shows each discarded value); `ro` is accepted as `r`.
+- **Help > New!** and one menu tingle per release replace the release tour; the menu opens by itself only on a first visit.
+
+### Changed
+- The Size slider enlarges words as well as shrinking them; the Help and What's new items sit together at the far end of the menu.
+
 ## 4.3.1
 
 ### Added
