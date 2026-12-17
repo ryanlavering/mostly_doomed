@@ -22,3 +22,5 @@ Owner question 2026-11-24 on Dev v29: r is once per die today (PD-142.42.1, half
 ## Implementation Notes
 
 Built 2026-12-17: `rr<cond>` (4d6rr1, 4d6rr<=2kh3): keeps rerolling while the die matches, capped at 100 throws; breakdown shows each discarded value (1→3→14). Works in quick rolls and in the physics re-throw (ring, then throw, repeated). Prints back as typed. Not added: Roll20 aliases (ro). Tests: notation-reroll.spec (rr parse and chain, physics rr).
+
+Roll20 alias added 2026-12-17: ro = r (reroll once); prints back as r.

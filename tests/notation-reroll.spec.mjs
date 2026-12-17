@@ -214,6 +214,7 @@ test('@quick rr keeps rerolling while the die matches, with a cap, and prints ba
   const r = await app.run(pd => {
     const P = s => pd.parseNotation(s), out = {};
     out.parsed = P('4d6rr1').terms[0].reroll; out.round = pd.fmtNotation(P('4d6rr<=2kh3').terms, 0, 1); out.once = pd.fmtNotation(P('4d6r1').terms, 0, 1);
+    out.ro = pd.fmtNotation(P('4d6ro<=2kh3').terms, 0, 1); out.roSame = JSON.stringify(P('4d6ro1').terms) === JSON.stringify(P('4d6r1').terms);
     out.every = P('d6rr<=6').error; out.none = P('d6rr7').error; out.bare = P('d6rr').error;
     const t = { count: 2, sides: 6, reroll: { op: '=', v: 1, repeat: true } }; const seq = [1, 1, 4]; let k = 0;
     out.a = pd.applyReroll([1, 5], t, () => seq[k++]);                                  // the die shows 1, then draws 1, 1, 4: three discards, 4 stands
@@ -221,6 +222,7 @@ test('@quick rr keeps rerolling while the die matches, with a cap, and prints ba
     return out;
   });
   expect(r.parsed).toEqual({ op: '=', v: 1, repeat: true }); expect(r.round).toBe('4d6rr<=2kh3'); expect(r.once).toBe('4d6r1');
+  expect(r.ro).toBe('4d6r<=2kh3'); expect(r.roSame).toBe(true);   // ro is Roll20's once-only reroll: the same as r, printed as r
   expect(r.every).toMatch(/every face/); expect(r.none).toMatch(/never matches/); expect(r.bare).toMatch(/needs a number/);
   expect(r.a.vals).toEqual([4, 5]); expect(r.a.orig[0]).toBe('1→1→1'); expect(r.a.orig[1]).toBeUndefined();
   expect(r.capped.vals).toEqual([1]); expect(r.capped.orig[0].split('→').length).toBe(100);
