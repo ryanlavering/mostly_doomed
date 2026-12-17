@@ -575,6 +575,35 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     if (lim && lim.known !== undefined) { bits.push(`Spells known ${known} of ${lim.known}`); over = over || known > lim.known; }
     if (lim && lim.prepared !== undefined) { bits.push(`Prepared ${prep} of ${lim.prepared}`); over = over || prep > lim.prepared; }
     if (bits.length) { const h = el('div', 'ch-hint' + (over ? ' warn' : '')); h.id = 'chspellcount'; h.textContent = bits.join(' · ') + (over ? '. Over the class limit: check your list.' : '.'); wrap.append(h); }
+    const klass = String(c.class || '').trim().toLowerCase(), topSlot = mx.reduce((m, n, i) => n ? i + 1 : m, 0);
+    const setSpells = (next, msg) => { const prev = spellEntries(c); if (!ops.edit(c.id, { spells: next }).ok) return; if (msg) offerUndo(msg, () => { ops.edit(c.id, { spells: prev }); render(); }); render(); };
+    const addBtn = btn(view.spellAdd ? 'Done adding' : '+ Add spells', 'pri', () => { view.spellAdd = !view.spellAdd; render(); }); addBtn.id = 'chspelladd'; wrap.append(addBtn);
+    if (view.spellAdd && sr && packRef.spells) {
+      const box = el('div', 'ch-spelladd'); box.id = 'chspellbox';
+      const q = el('input'); q.type = 'text'; q.id = 'chspellq'; q.placeholder = 'Search spells'; q.value = view.spellQ || ''; q.setAttribute('aria-label', 'Search spells'); q.onkeydown = ev => ev.stopPropagation();
+      const lvl = el('select'); lvl.id = 'chspelllvl'; lvl.setAttribute('aria-label', 'Spell level'); for (const [v, t] of [['all', 'Any level'], ...ORD.map((t, i) => [String(i), i ? t : 'Cantrips'])]) { const o = el('option', '', t); o.value = v; lvl.append(o); } lvl.value = view.spellLvl || 'all';
+      const mk = (id, text, key, def) => { const l = el('label', 'ch-spellf'); const cb = el('input'); cb.type = 'checkbox'; cb.id = id; cb.checked = view[key] === undefined ? def : view[key]; cb.onchange = () => { view[key] = cb.checked; draw(); }; l.append(cb, el('span', '', text)); return l; };
+      const res = el('div', 'ch-spellres'); res.id = 'chspellres';
+      const have = new Set(spellEntries(c).map(e => e.name.toLowerCase()).concat(rows.map(r => r.e.name.toLowerCase())));
+      const onList = sp => !klass || (sp.classes || []).some(x => String(x).toLowerCase() === klass);
+      const addSpell = sp => {
+        const warn = [], item = (c.items || []).find(i => String(i.name || '').trim().toLowerCase() === sp.name.toLowerCase()), id = item ? item.id : 'sp-' + sp.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+        const mode = sp.level === 0 ? 'known' : klass === 'wizard' ? 'book' : ['cleric', 'druid', 'paladin'].includes(klass) ? 'class' : 'known';
+        if (!onList(sp)) { warn.push(`${sp.name} is not on the ${c.class} list (added anyway)`); }
+        if (sp.level > 0 && sp.level > topSlot) warn.push(topSlot ? `no level ${sp.level} slots yet (your highest is ${topSlot})` : 'no spell slots yet');
+        if (mode === 'book') warn.push('copying into a spellbook costs 50 gp and 2 hours per spell level, if the DM asks for it');
+        setSpells([...spellEntries(c), { id, name: sp.name, mode }]); if (warn.length) showNote(warn.join('; ') + '.');
+      };
+      const draw = () => { view.spellQ = q.value; view.spellLvl = lvl.value; res.replaceChildren();
+        const t = q.value.trim().toLowerCase(), cl = view.spellClass === undefined ? true : view.spellClass, now = !!view.spellNow;
+        const list = packRef.spells().filter(sp => !have.has(sp.name.toLowerCase()) && (!t || sp.name.toLowerCase().includes(t)) && (lvl.value === 'all' || sp.level === +lvl.value) && (!cl || onList(sp)) && (!now || sp.level === 0 || sp.level <= topSlot)).sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
+        if (!list.length) res.append(el('p', 'ch-empty', 'No spells match.'));
+        for (const sp of list.slice(0, 40)) { const r = el('div', 'ch-spellres-row'); r.dataset.name = sp.name; r.append(el('span', 'ch-grow', sp.name), el('small', '', sp.level ? `L${sp.level}` : 'Cantrip'), btn('Add', '', () => addSpell(sp))); res.append(r); }
+        if (list.length > 40) res.append(el('small', 'ch-hint', `${list.length - 40} more: narrow the search.`)); };
+      q.oninput = draw; lvl.onchange = draw;
+      const fl = el('div', 'ch-spellfilters'); fl.append(mk('chspellclass', klass ? `${c.class} list` : 'Class list', 'spellClass', true), mk('chspellnow', 'Can cast now', 'spellNow', false));
+      box.append(q, lvl, fl, res); wrap.append(box); draw();
+    }
     if (!rows.length) wrap.append(el('p', 'ch-empty', 'No spells on this sheet yet.'));
     const open = view.spellOpen;
     for (let L = 0; L <= 9; L++) {
@@ -590,7 +619,10 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
         if (isPrep(r)) { const lab = el('label', 'ch-prep'); const cb = el('input'); cb.type = 'checkbox'; cb.checked = !!r.e.prepared; cb.setAttribute('aria-label', 'Prepared ' + r.e.name);
           cb.onchange = () => { const next = spellEntries(c).map(x => x.id === r.e.id ? { ...x, ...(cb.checked ? { prepared: true } : { prepared: undefined }) } : x).map(x => { if (x.prepared === undefined) { const { prepared, ...rest } = x; return rest; } return x; }); ops.edit(c.id, { spells: next }); render(); };
           lab.append(cb, el('span', '', 'Prepared')); row.append(lab); }
-        if (open === r.e.id) { const d = el('div', 'ch-spelltext'); if (r.sp) { const meta = [r.sp.school, r.sp.castingTime, r.sp.range, r.sp.components, r.sp.duration].filter(Boolean).join(' · '); d.append(el('small', '', meta), el('p', '', r.sp.text || '')); if (r.sp.higher) d.append(el('p', '', 'At higher levels: ' + r.sp.higher)); } else d.append(el('p', '', 'This spell is not in the loaded packs.')); row.append(d); }
+        if (open === r.e.id) { const d = el('div', 'ch-spelltext');
+          if (r.own) { const acts = el('div', 'ch-spellacts');
+            if (r.e.mode !== 'known') { const ap = btn(r.e.mode === 'always' ? 'Always prepared: on' : 'Always prepared', '', () => setSpells(spellEntries(c).map(x => x.id === r.e.id ? { ...x, mode: x.mode === 'always' ? (klass === 'wizard' ? 'book' : 'class') : 'always' } : x))); ap.setAttribute('aria-pressed', r.e.mode === 'always'); ap.title = 'Domain, oath or racial spells are always prepared and do not count against the limit'; ap.dataset.act = 'spell-always'; acts.append(ap); }
+            const rm = btn('Remove', '', () => setSpells(spellEntries(c).filter(x => x.id !== r.e.id), `Removed ${r.e.name} from the list.`)); rm.dataset.act = 'spell-remove'; acts.append(rm); d.append(acts); } if (r.sp) { const meta = [r.sp.school, r.sp.castingTime, r.sp.range, r.sp.components, r.sp.duration].filter(Boolean).join(' · '); d.append(el('small', '', meta), el('p', '', r.sp.text || '')); if (r.sp.higher) d.append(el('p', '', 'At higher levels: ' + r.sp.higher)); } else d.append(el('p', '', 'This spell is not in the loaded packs.')); row.append(d); }
         g.append(row);
       }
       wrap.append(g);
