@@ -3,7 +3,7 @@ id: PD-294
 title: >-
   Words on faces: custom label lists and the face block v2 grammar (d3~d6 words
   die, 8-ball d20)
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-14T07:19:00Z'
 updated_date: '2026-12-14T07:26:00Z'

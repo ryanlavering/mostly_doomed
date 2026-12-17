@@ -1,7 +1,7 @@
 ---
 id: PD-142
 title: 'MILESTONE: v4.0 Game table - built-in dice games with scoring, then characters'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-11-13T18:25:00Z'
 labels:
