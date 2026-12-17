@@ -245,8 +245,8 @@ function parseNotation(str,strict=false){
     let m, reroll=null, vname=null;
     if(/^\d*rd12(?!\d)/.test(t)){ t=t.replace(/^(\d*)rd12/,'$1d12'); vname='rhombic'; }   /* rd12 = d12~rhombic (old name, keeps working) */
     { const vm=t.match(/^(\d*d(?:\d+|%))[~#]([a-z0-9]+?(?:=[a-z0-9.]*)?)(?=@|\{|$)/); if(vm){ if(vname) return {error:'Give one ~variant per die (rd12 already means d12~rhombic)'}; vname=vm[2]; t=vm[1]+t.slice(vm[0].length); } }   /* ~variant straight after dN: d7~long, d7~long@bone */
-    { const hi=t.search(/[{@~]/), head=hi<0?t:t.slice(0,hi), tail=hi<0?'':t.slice(hi), rm=head.match(/r(<=|>=|<|>)?(\d*)(?!\d)/);   /* PD-142.42.1: r1 r<N r<=N r>N r>=N, once per die, before keep/drop; may sit before or after kh/kl/adv */
-      if(rm&&/^\d*d(\d+|%)/.test(head)){ if(rm[2]==='') return {error:'r needs a number, e.g. d20r1 or 4d6r<=2'}; reroll={op:rm[1]||'=',v:+rm[2]}; t=head.replace(rm[0],'')+tail; } }
+    { const hi=t.search(/[{@~]/), head=hi<0?t:t.slice(0,hi), tail=hi<0?'':t.slice(hi), rm=head.match(/r(r)?(<=|>=|<|>)?(\d*)(?!\d)/);   /* PD-142.42.1: r1 r<N r<=N r>N r>=N, once per die, before keep/drop; may sit before or after kh/kl/adv */
+      if(rm&&/^\d*d(\d+|%)/.test(head)){ if(rm[3]==='') return {error:'r needs a number, e.g. d20r1 or 4d6r<=2 (rr keeps rerolling while it matches: 4d6rr1)'}; reroll={op:rm[2]||'=',v:+rm[3],...(rm[1]?{repeat:true}:{})}; t=head.replace(rm[0],'')+tail; } }
     if((m=t.match(/^(\d*)d(\d+|%)(?:(kh|kl|dh|dl)(\d*)|(adv|dis))?(?:\{([^{}]*)\})?(?:@([a-z0-9_]+))?(?:[~#]([a-z0-9]+(?:=[a-z0-9.]*)?))?$/))){ if(m[8]){ if(vname) return {error:'Give one ~variant per die'}; vname=m[8]; } let count=m[1]===''?1:+m[1]; const sides=m[2]==='%'?100:+m[2]; let design=null, keep=null;
       if(m[5]){ if(count>1||sides!==20) return {error:`"${m[5]}" goes on a single d20, e.g. d20${m[5]}`}; count=2; keep={mode:m[5]==='adv'?'h':'l',n:1}; }   /* PD-142.2: d20adv = 2d20kh1, d20dis = 2d20kl1 */
       else if(m[3]){ const q=m[4]===''?1:+m[4], dropping=m[3][0]==='d', n=dropping?count-q:q;
@@ -271,10 +271,11 @@ function parseNotation(str,strict=false){
   return {terms,mod,...(group>1?{group}:{}),...(note?{note}:{})};
 }
 const keepTxt=t=>t.keep?`k${t.keep.mode}${t.keep.n}`:'';
-const rerollTxt=t=>t.reroll?`r${t.reroll.op==='='?'':t.reroll.op}${t.reroll.v}`:'';   // normal form puts r before any keep: 2d20r1kh1
+const rerollTxt=t=>t.reroll?`r${t.reroll.repeat?'r':''}${t.reroll.op==='='?'':t.reroll.op}${t.reroll.v}`:'';   // normal form puts r before any keep: 2d20r1kh1
 const rerollHit=(r,v)=>r.op==='<'?v<r.v:r.op==='<='?v<=r.v:r.op==='>'?v>r.v:r.op==='>='?v>=r.v:v===r.v;
 /* PD-142.42.1 per-die reroll: each die matching the condition is re-evaluated ONCE (the new value stands) before keep/drop; draw() supplies the new value. Returns the final values and the originals (undefined where a die kept its value). */
-function applyReroll(vals,t,draw){ const orig=[]; if(!t.reroll) return {vals,orig}; const out=vals.map((v,i)=>{ if(!rerollHit(t.reroll,v)) return v; orig[i]=v; return draw(i,v); }); return {vals:out,orig}; }
+function applyReroll(vals,t,draw){ const orig=[]; if(!t.reroll) return {vals,orig}; const out=vals.map((v,i)=>{ if(!rerollHit(t.reroll,v)) return v; let chain=String(v), cur=draw(i,v); if(t.reroll.repeat) for(let n=1;n<RR_CAP&&rerollHit(t.reroll,cur);n++){ chain+='→'+cur; cur=draw(i,cur); } orig[i]=chain===String(v)?v:chain; return cur; }); return {vals:out,orig}; }   // rr: keep throwing while the die matches (at most RR_CAP throws); orig is the chain of discarded values, 1→3
+const RR_CAP=100;
 const dieTxt=(v,o)=>o!==undefined?`${o}→${v}`:v;
 /* the values of one term in a simulated roll (quick roll / group): rerolls come from the same stream, after the first throw of the term */
 function drawTerm(t,rnd){ const raw=[]; for(let i=0;i<t.count;i++) raw.push(1+Math.floor(rnd()*t.sides)); return applyReroll(raw,t,()=>1+Math.floor(rnd()*t.sides)); }
@@ -2032,7 +2033,7 @@ function faceCheck(why){ if(!rolling||!world||!settled||!recFaces||restoring||pl
   if(!bad.length) return false;
   bad.forEach(i=>faceWarn(i,recFaces[i],now[i].label,why)); recFaces=now.map(p=>p.label); finishRoll(); return true; }
 function reconcileParts(parts,why){ const now=readResult(); now.forEach((p,i)=>{ if(parts[i]&&p.label!==parts[i].label){ faceWarn(i,parts[i].label,p.label,why); parts[i]=p; } }); return parts; }
-/* PD-212 physics reroll (the r modifier): after the dice settle, those whose FINAL face matches the condition get a green ring for RR_HOLD s and are then re-thrown alone, like leaning dice. Once per die: rrOrig holds the first value of a die already re-thrown (it is final even if it matches again). rrPend: the dice waiting (auto: for the ring time; manual: for the chip). */
+/* PD-212 physics reroll (the r modifier): after the dice settle, those whose FINAL face matches the condition get a green ring for RR_HOLD s and are then re-thrown alone, like leaning dice. Once per die: rrOrig holds the discarded values of a die already re-thrown ("1" or, with rr, "1→3"); with r it is final even if it matches again. rrPend: the dice waiting (auto: for the ring time; manual: for the chip). */
 const RR_HOLD=1; let rrPend=null, rrOrig=new Map(), rrKeep={}, rrRings=[], rrAccept=false, rrQuiet=false;
 const rrInfo=(vals,ids)=>({vals,orig:ids.map(i=>rrOrig.get(i))});   // the values as read now (re-thrown dice show the new face) and the first values, for the 1\u219214 text
 function dropRrRings(){ for(const m of rrRings){ m.parent&&m.parent.remove(m); m.geometry.dispose(); m.material.dispose(); } rrRings=[]; }
@@ -2043,7 +2044,7 @@ function holdForReroll(idx,vals){ const t=rrPend?rrPend.t:0; dropRrRings(); rrPe
     m.rotation.x=-Math.PI/2; m.userData={i,y:TABLE_Y+.03}; m.position.set(bodies[i].position.x,m.userData.y,bodies[i].position.z); rig.add(m); rrRings.push(m); }
   const R=$('result'); R.textContent=''; R.classList.remove('on','crit','fumble'); if(rrPend.manual) document.body.classList.remove('throwing'); updateLeanUI(); if(rrPend.manual) R.classList.add('on'); }   // the result is held until the reroll has settled (like a lean chip, but the total is not shown yet)
 function pulseReroll(dt){ const o=.8+.2*Math.sin(performance.now()/1000*4.5); for(const m of rrRings) m.material.opacity=o; if(rrPend&&!rrPend.manual){ rrPend.t+=dt; if(rrPend.t>=RR_HOLD) fireReroll(); } }
-function fireReroll(){ if(!rrPend||!rolling||!world||!settled) return; const {idx,vals}=rrPend; rrPend=null; dropRrRings(); for(const i of idx) rrOrig.set(i,vals.get(i));
+function fireReroll(){ if(!rrPend||!rolling||!world||!settled) return; const {idx,vals}=rrPend; rrPend=null; dropRrRings(); for(const i of idx) rrOrig.set(i,rrOrig.has(i)?rrOrig.get(i)+'→'+vals.get(i):vals.get(i));   /* rr: a die thrown again adds its discarded value to the chain, 1→3 */
   rrKeep={}; bodies.forEach((b,i)=>{ if(idx.includes(i)) return; const q=new THREE.Quaternion(b.quaternion.x,b.quaternion.y,b.quaternion.z,b.quaternion.w); rrKeep[i]={q,y:b.position.y,label:faceLabel(i,q)}; }); restoreTries=0;   /* PD-212: every die not thrown is held in place: if the thrown dice bump it, it is put back on its face (the hold routine) and it never rings or rerolls */
 
   const R=$('result'); R.querySelectorAll('.relean').forEach(e=>e.remove()); clearFx(); R.classList.remove('on'); settled=false; rerollPhase=true; fitArmed=true; fitTarget=null; rollT=0; restT=0; freeTries=0; document.body.classList.add('throwing'); dropIn(idx); }
@@ -2062,7 +2063,7 @@ function finishRoll(){ restT=0; if(placing){ settled=true; return; }
   const fmt=(d,p)=>{ const g=d.glyphs&&d.glyphs[p.label-1]; if(g&&g.value!==undefined) return g.value; return fmt0(d,p); }, fmt0=(d,p)=> d.name==='d10'&&p.label===0 ? 10 : d.name==='d%' ? String(p.label).padStart(2,'0') : p.label;
   droppedDice=new Set();
   if(!game&&!rrAccept&&state.shape==='custom'&&!leanDice.some(Boolean)){ const P0=parseNotation(state.notation), pend=[], vals=new Map();   // PD-212: dice whose final face matches r get the ring, then a real re-throw (once per die)
-    if(!P0.error&&P0.terms.some(t=>t.reroll)) dice.forEach((d,i)=>{ const t=P0.terms[d.term]; if(!t||!t.reroll||d.part||rrOrig.size) return; const v=fmt(d,parts[i]); if(rerollHit(t.reroll,v)){ pend.push(i); vals.set(i,v); } });
+    if(!P0.error&&P0.terms.some(t=>t.reroll)) dice.forEach((d,i)=>{ const t=P0.terms[d.term]; if(!t||!t.reroll||d.part) return; if(rrOrig.has(i)&&!(t.reroll.repeat&&String(rrOrig.get(i)).split('→').length<RR_CAP)) return;   /* r: once per die; rr: again while it still matches (at most RR_CAP throws) */ const v=fmt(d,parts[i]); if(rerollHit(t.reroll,v)){ pend.push(i); vals.set(i,v); } });
     if(pend.length){ holdForReroll(pend,vals); return; } }
   if(rrPend){ dropRrRings(); rrPend=null; }
   let main, sub='', subItems=null, subMod='', storyText='', glyphLog=false;
