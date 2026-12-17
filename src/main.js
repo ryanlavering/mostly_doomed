@@ -136,6 +136,8 @@ import { LOG_MAX, canonD, designOK, emptyBag, parseBag, slug, thumbKey, uniqueId
 import { GLASS_FM, MAT_HARD, RING } from './sound-tables.js';
 import { SB, audioInit as audioInitM, audioStatus, hardnessFor, makeLimiter, makeSpatial, onImpact, playBlip, playChime, playFumble, playImpactNow, ringFor, rollTick, setSoundBackend, setVolume, sfx, tone, initSound, updateRolling, wrapAudioInit } from './sound.js';
 import { mountHelp } from './help.js';
+import { RELEASES } from './release-notes.js';
+const FIRST_RUN=(()=>{ try{ return !Object.keys(localStorage).some(k=>k.startsWith('prettydice')); }catch{ return false; } })();   // read before the app saves anything: a browser with no Pretty Dice memory is a first visit (the menu opens once)
 import { FACE_SIDES, MAGIC_8_BODY, dealError, dealTerms, faceName, fmtFaces, isMagic8, listError, parseFaceBlock } from './faces.js';
 import { GLYPH_BY_ID, PACK_LIST, adLibFor, dealGlyphs, fingerprint, hintFor, poolFor, sentenceFor, setStorySecret } from './story.js';
 import { createStoryTray } from './storyui.js';
@@ -1579,13 +1581,33 @@ dset($('resetview'),'<svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7M4
 for(const id of ['snd','spinbtn']) $(id).addEventListener('click',closeDrawer);
 document.addEventListener('pointerdown',e=>{ if(drawerEl.classList.contains('open')&&!drawerEl.contains(e.target)) closeDrawer(); },true);
 addEventListener('keydown',e=>{ if(e.key==='Escape'&&drawerEl.classList.contains('open')) closeDrawer(); });
-{ const q=new URLSearchParams(location.search), want=q.get('pill'); let seen=false; try{ seen=sessionStorage.getItem('pd.drawerSeen')==='1'; }catch{}
-  if(want==='1'||(want!=='0'&&!q.has('seed')&&!seen)){ try{ sessionStorage.setItem('pd.drawerSeen','1'); }catch{} setTimeout(()=>{ openDrawer(); setTimeout(closeDrawer,3200); },600); } }
+{ const q=new URLSearchParams(location.search), want=q.get('pill'); const show=want==='1'||(want!=='0'&&!q.has('seed')&&FIRST_RUN);   /* the menu opens by itself once, on a first visit (no stored memory); never on later loads. ?pill=1 forces it, ?pill=0 or ?seed suppresses it */
+  try{ localStorage.setItem('prettydice.menuShown','1'); }catch{}
+  if(show) setTimeout(()=>{ openDrawer(); setTimeout(closeDrawer,3200); },600); }
 $('layout').onclick=()=>{ toggleFull(); closeDrawer(); }; $('paneclose').onclick=()=>setFull(true); $('paneopen').onclick=()=>setFull(false);
 { let on=false; try{ on=localStorage.getItem('prettydice.full')==='1'; }catch{} if(new URLSearchParams(location.search).get('full')) on=new URLSearchParams(location.search).get('full')==='1'; setFull(on,true); }
-{ const hp=mountHelp(); window.__help=hp; const hb=$('helpbtn'); dset(hb,'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.2 1-1.2 1.8M12 16.6v.01"/></svg>','Help (F1)'); hb.onclick=()=>{ hp.open(); }; }   // issue #2: F1 or this button
+/* Help > New! "Show me" (src/release-notes.js go spec): switch room and tab, fill the roll box if asked (no roll), pulse the control. Returns {ok} or {ok:false,reason}: Help then says why and stays open. */
+async function helpGo(g){
+  const wantDesign=g.room==='design', inDesign=document.body.classList.contains('design');
+  if(g.room&&wantDesign!==inDesign){ const sw=$('roomsw'); if(!sw||sw.disabled) return {ok:false,reason:'The '+(wantDesign?'Design':'Play')+' room is not available right now.'}; sw.click(); }
+  if(g.pane){ const pt=document.querySelector('#paneltabs [data-pane='+g.pane+']'); if(pt&&pt.offsetParent) pt.click(); }
+  let t=null; for(let n=0;n<25;n++){ t=[...document.querySelectorAll(g.anchor)].find(nfShown); if(t) break; await new Promise(r=>setTimeout(r,80)); }
+  if(!t) return {ok:false,reason:game&&!game.setup?'A game is running, so that control is hidden. Finish or leave the game, then try again.':'That control is not on screen here (it may be hidden by the layout or a setting).'};
+  if(g.fill){ const inp=$('rollbox'); if(!inp||inp.disabled) return {ok:false,reason:'The roll box is not available right now.'}; const p=parseNotation(g.fill,true); if(p.error) return {ok:false,reason:'That example cannot be loaded here: '+p.error};
+    inp.classList.remove('bad'); inp.value=g.fill; formulaSync(); dockPlace(); try{ inp.focus(); }catch{} }
+  t.classList.add('hlp-pulse'); setTimeout(()=>t.classList.remove('hlp-pulse'),2600); return {ok:true,say:g.say||''};
+}
+{ const hp=mountHelp({go:helpGo}); window.__help=hp; const hb=$('helpbtn'); dset(hb,'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.2 1-1.2 1.8M12 16.6v.01"/></svg>','Help (F1)'); hb.onclick=()=>{ hp.open(); };   // issue #2: F1 or this button
+  /* What's new: one tingle per release (the id is the release number), on the menu button while the menu is shut and on the What's new item while it is open. Opening Help > New! (from the item, or any way) retires it for this release; the next release re-arms it. */
+  const WN_KEY='prettydice.whatsnew', CUR=RELEASES[0].ver, nb=$('newbtn'); let wnSeen=null; try{ wnSeen=localStorage.getItem(WN_KEY); }catch{}
+  if(FIRST_RUN&&wnSeen==null){ wnSeen=CUR; try{ localStorage.setItem(WN_KEY,CUR); }catch{} }   // a first-time visitor has nothing to catch up on
+  const wnSync=()=>{ const on=wnSeen!==CUR; for(const e of [nb,$('drawerbtn')]) e.toggleAttribute('data-new',on); };
+  dset(nb,'<svg viewBox="0 0 24 24"><path d="M12 3l2.1 5.2 5.4.4-4.1 3.5 1.3 5.4L12 14.6 7.3 17.5l1.3-5.4-4.1-3.5 5.4-.4z"/></svg>',"What's new");
+  nb.onclick=()=>{ closeDrawer(); hp.open('new'); };
+  hp.onTab=id=>{ if(id==='new'&&wnSeen!==CUR){ wnSeen=CUR; try{ localStorage.setItem(WN_KEY,CUR); }catch{} wnSync(); } };
+  wnSync(); window.__wn={ seen:()=>wnSeen, cur:CUR }; }
 /* PD-248: Report a bug = a plain link (the artifact viewer only opens other sites by <a target=_blank>) to the GitHub issue form; the href is refreshed on hover/focus/touch so the prefilled context (version, room, screen, browser) is current. Nothing is sent until the user submits on GitHub. */
-{ const BUG_URL='https://github.com/ryanlavering/pretty_dice/issues/new', APP_VERSION='4.3.1', a=$('bugbtn');
+{ const BUG_URL='https://github.com/ryanlavering/pretty_dice/issues/new', APP_VERSION=RELEASES[0].ver, a=$('bugbtn');
   dset(a,'<svg viewBox="0 0 24 24"><path d="M9 8V6.5a3 3 0 0 1 6 0V8M7 8h10v6a5 5 0 0 1-10 0zM12 11v8M7 12H3.5M17 12h3.5M7.5 16.5 4.5 18.5M16.5 16.5l3 2M7.5 8.5 5 6.5M16.5 8.5 19 6.5"/></svg>','Report a bug');
   const href=()=>{ const room=document.body.classList.contains('design')?'Design':'Play', ua=(navigator.userAgent.match(/(Firefox|Edg|Chrome|Version)\/[\d.]+/)||['unknown'])[0], touch=matchMedia('(pointer:coarse)').matches?'touch':'mouse', dev=touch==='touch'?'mobile':'desktop';
     const ctx=`Version: ${APP_VERSION} (engine ${ENGINE_VERSION})\nDevice: ${dev}\nRoom: ${room}\nScreen: ${innerWidth}x${innerHeight}, ${touch}\nBrowser: ${ua}`;
@@ -1627,15 +1649,10 @@ const NF_ALL=[
   {id:'PD-215', rev:1, room:'play', pane:'table', anchor:'#rollbox', text:'The mat follows the quick roll formula. Tapping a chip such as d20 lays its dice on the mat without throwing; a typed formula puts its dice down when you click out of the box, but not when you press Roll. Check: tap the d20 chip (one d20 appears, no throw); type 3d6, click the mat: three d6 appear.', card:'PD-215'}
 ];
 // PD-164: release tour. build-static.py --artifact --release-tour (the release build: no review flag) injects window.__PD_RELEASE_TOUR='4.1'; the same dot/box/Prev/Next machinery then walks NF_RELEASE instead of NF_ALL, remembered per version under its own key. Never active in a review build or the plain app. pane = Play tab to open first.
-const NF_TOUR=window.__PD_REVIEW?null:(window.__PD_RELEASE_TOUR||null);
-const NF_RELEASE=[
-  {id:'T1', rev:3, room:'design', anchor:'#mdbtn', text:'More dice: oddball dice for almost every N from d2 to d120, with barrel, long, gem and gum variants. Plain dN picks the best fair version; Approx. dice at least X% fair sets the bar. Even N barrels read the face on top, centred.'},
-  {id:'T2', rev:1, room:'play', anchor:'#rollbox', text:'The camera fits all the dice once, when the last one stops, and leaves you alone after you orbit or zoom.'},
-  {id:'T3', rev:3, room:'design', anchor:'#exp3d', text:'Save & export > Export STL (3D print): STL or 3MF in mm, flat or tip down with supports, number depth and grow; a whole set lays out on one plate.'},
-].map(f=>({...f, card:"What's new in "+NF_TOUR}));
-const NEW_FEATURES=NF_TOUR?NF_RELEASE:NF_ALL.filter(f=>!(window.__PD_RETIRED||[]).includes(f.id));
+const NF_TOUR=null;   // the release tour is gone: a release is announced by Help > New! and one menu tingle (src/release-notes.js)
+const NEW_FEATURES=NF_ALL.filter(f=>!(window.__PD_RETIRED||[]).includes(f.id));
 
-const NF_ON=!!(window.__PD_REVIEW||NF_TOUR||new URLSearchParams(location.search).get('new')==='1'), NFKEY=NF_TOUR?'prettydice.tour.'+NF_TOUR:'prettydice.seen';
+const NF_ON=!!(window.__PD_REVIEW||new URLSearchParams(location.search).get('new')==='1'), NFKEY=NF_TOUR?'prettydice.tour.'+NF_TOUR:'prettydice.seen';
 let nfSeen=new Set(); try{ nfSeen=new Set(JSON.parse(localStorage.getItem(NFKEY)||'[]')); }catch{}
 const nfKey=f=>f.id+'@'+f.rev, nfUnseen=()=>NEW_FEATURES.filter(f=>!nfSeen.has(nfKey(f)));
 const nfSave=()=>{ try{ localStorage.setItem(NFKEY,JSON.stringify([...nfSeen])); }catch{} };

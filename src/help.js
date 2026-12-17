@@ -1,6 +1,7 @@
 // In-app help (issue #2): F1 or the ? button opens it, Esc closes. Plain data -> DOM, no innerHTML, so nothing in here can be an injection path. Keep the grammar sections in step with parseNotation (src/main.js) and parseFaceBlock (src/faces.js).
 import { PACK_LIST } from './story.js';
 import { PACKS } from './story-packs.js';
+import { RELEASES } from './release-notes.js';
 
 const ex=(code,says)=>({code,says});
 const GRAMMAR=[
@@ -47,8 +48,22 @@ function packGrid(id){
   return g;
 }
 
-function sections(){
+/* The New! tab: the current release (short descriptions, each with an optional Show me link) and, below it, the notes of earlier releases. Screenshots come later. */
+function newSection(go,close){
+  const [cur,...older]=RELEASES, out=[el('h3',null,'New in '+cur.ver)];
+  for(const it of cur.items){ const row=el('div',{className:'hlp-new'},el('h4',null,it.title),el('p',null,it.text));
+    if(it.go&&go){ const msg=el('p',{className:'hlp-nomsg',hidden:true,role:'status'}), btn=el('button',{type:'button',className:'hlp-show',textContent:'Show me'});
+      btn.onclick=async()=>{ msg.hidden=true; btn.disabled=true; let r; try{ r=await go(it.go); }catch(e){ r={ok:false,reason:'Something went wrong: '+(e&&e.message||e)}; } btn.disabled=false;
+        if(r&&r.ok){ close(r.say); } else { msg.textContent="Can't show this right now. "+((r&&r.reason)||''); msg.hidden=false; } };
+      row.append(btn,msg); }
+    out.push(row); }
+  out.push(el('h3',null,'Earlier releases'));
+  for(const rel of older) out.push(el('div',{className:'hlp-old'},el('h4',null,rel.ver),el('ul',null,...rel.items.map(it=>el('li',null,el('b',null,it.title+'. '),it.text)))));
+  return out;
+}
+function sections(go,close){
   return [
+    ['new','New!',newSection(go,close)],
     ['roll','Rolling dice',[el('p',null,'Type a roll in the dock box and press Roll (or press R), or tap a preset chip. The Table tab sets up the dice; the Log tab keeps the history.'),
       el('h3',null,'Roll grammar'),dl(GRAMMAR),
       el('h3',null,'Examples'),el('table',{className:'hlp-ex'},...EXAMPLES.map(x=>el('tr',null,el('td',null,el('code',null,x.code)),el('td',null,x.says))))]],
@@ -61,11 +76,12 @@ function sections(){
   ];
 }
 
-export function mountHelp(){
-  let box=null, last=null;
+export function mountHelp(opts={}){
+  let box=null, last=null, say=null, sayT=0;
+  const closeWithNote=text=>{ api.close(); if(!text) return; if(!say){ say=el('div',{className:'hlp-say',role:'status'}); document.body.append(say); } say.textContent=text; say.hidden=false; clearTimeout(sayT); sayT=setTimeout(()=>{ say.hidden=true; },7000); };   // Show me: Help steps aside and a short note says what you are looking at
   const build=()=>{
-    const secs=sections(), nav=el('nav',{className:'hlp-nav',role:'tablist','aria-label':'Help topics'}), body=el('div',{className:'hlp-body',tabIndex:0});
-    const show=id=>{ for(const b of nav.children) { const on=b.dataset.id===id; b.classList.toggle('on',on); b.setAttribute('aria-selected',String(on)); } body.replaceChildren(...secs.find(s=>s[0]===id)[2]); body.scrollTop=0; };
+    const secs=sections(opts.go,closeWithNote), nav=el('nav',{className:'hlp-nav',role:'tablist','aria-label':'Help topics'}), body=el('div',{className:'hlp-body',tabIndex:0});
+    const show=id=>{ for(const b of nav.children) { const on=b.dataset.id===id; b.classList.toggle('on',on); b.setAttribute('aria-selected',String(on)); } body.replaceChildren(...secs.find(s=>s[0]===id)[2]); body.scrollTop=0; if(api.onTab) api.onTab(id); };
     for(const [id,title] of secs) nav.append(el('button',{type:'button',role:'tab',textContent:title,onclick:()=>show(id)},)), nav.lastChild.dataset.id=id;
     const close=el('button',{type:'button',className:'hlp-x','aria-label':'Close help',textContent:'×',onclick:()=>api.close()});
     box=el('div',{id:'help',hidden:true},el('div',{className:'hlp-box',role:'dialog','aria-modal':'true','aria-labelledby':'hlp-t'},el('div',{className:'hlp-head'},el('b',{id:'hlp-t',textContent:'Help'}),el('span',{className:'hlp-k',textContent:'F1'}),close),el('div',{className:'hlp-main'},nav,body)));
