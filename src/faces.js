@@ -23,7 +23,7 @@ function parseItem(t){
     return {error:`Can't read the face "${t}"; a face is "label", pack[n] or pack:glyph, then *count and =value`}; }
   const count=m[6]===undefined?1:+m[6], value=m[7]===undefined?undefined:+m[7]; if(count<1||count>MAX_ITEMS) return {error:`A face count is 1 to ${MAX_ITEMS}, not ${count}`};
   const tail={count,...(value===undefined?{}:{value})};
-  if(m[1]!==undefined){ if(!m[1].trim()) return {error:'A face label can\'t be empty'}; if(m[1].length>MAX_LABEL) return {error:`The label "${m[1]}" is ${m[1].length} characters; the most is ${MAX_LABEL}`}; return {items:[{label:m[1],...tail}]}; }
+  if(m[1]!==undefined){ if(!m[1].trim()) return {error:'A face label can\'t be empty'}; if([...m[1]].length>MAX_LABEL) return {error:`The label "${m[1]}" is ${[...m[1]].length} characters; the most is ${MAX_LABEL}`}; return {items:[{label:m[1],...tail}]}; }
   if(!PACK_IDS.has(m[2])) return {error:`No glyph pack "${m[2]}"`};
   if(m[3]!==undefined){ const g=GLYPH_BY_ID.get(m[2]+':'+m[3]); if(!g) return {error:`No glyph "${m[2]}:${m[3]}"`}; return {items:[{g:g.id,...tail}]}; }
   const pool=poolFor([m[2]]), a=+m[4], b=m[5]===undefined?a:+m[5];

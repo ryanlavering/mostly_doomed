@@ -122,10 +122,12 @@ function planWords(labels,W,cell,css,weight,px0){
   const ink=t=>{ const m=g.measureText(t); return {w:m.actualBoundingBoxLeft+m.actualBoundingBoxRight,h:m.actualBoundingBoxAscent+m.actualBoundingBoxDescent}; };
   const cap=ink('H').h, rho=Math.max(...fr.filter((f,i)=>labels[i]&&labels[i].text).map(f=>f.rho)),   /* only faces that carry a word: the tiny unlabelled filler facets of a barrel have rho 13 and would shrink every word to 5 px */ Hw=W.numSize*cell*.47/rho, sReg=Math.min(1.5,W.numSize/.65)*(1-(W.panel||0));   /* Size above the default now grows words (up to 1.5x the face outline); below it shrinks them */
   const half=cell/2-3, fmaxS=px0*1.2*Math.max(1,Math.min(1.5,W.numSize/.65))/ref;
-  const splitsOf=words=>{ const out=[]; const rec=(from,k,acc)=>{ if(k===1){ out.push([...acc,words.slice(from).join(' ')]); return; } for(let e=from+1;e<=words.length-(k-1);e++) rec(e,k-1,[...acc,words.slice(from,e).join(' ')]); }; for(let k=1;k<=Math.min(3,words.length);k++) rec(0,k,[]); return out; };
+  /* Scripts written without spaces (Chinese, Japanese, Thai): the line breaks go between words the browser's segmenter finds, joined with nothing, so a long phrase can take two or three lines like spaced text does. */
+  const NOSPACE=/[\u0E00-\u0E7F\u3040-\u30FF\u3400-\u9FFF\uF900-\uFAFF]/, tokensOf=text=>{ if(NOSPACE.test(text)&&typeof Intl!=='undefined'&&Intl.Segmenter){ const out=[]; for(const sg of new Intl.Segmenter(undefined,{granularity:'word'}).segment(text)){ if(!sg.isWordLike&&out.length&&!/^\s+$/.test(sg.segment)) out[out.length-1]+=sg.segment; else if(!/^\s+$/.test(sg.segment)) out.push(sg.segment); } if(out.length) return {words:out,join:''}; } return {words:String(text).split(' ').filter(Boolean),join:' '}; };
+  const splitsOf=(words,join=' ')=>{ const out=[]; const rec=(from,k,acc)=>{ if(k===1){ out.push([...acc,words.slice(from).join(join)]); return; } for(let e=from+1;e<=words.length-(k-1);e++) rec(e,k-1,[...acc,words.slice(from,e).join(join)]); }; for(let k=1;k<=Math.min(3,words.length);k++) rec(0,k,[]); return out; };
   const prep=labels.map((lab,i)=>{ if(!(lab&&lab.text)) return null; const f=fr[i], k=Hw/(W.numSize*f.r), mg=(f.R*(W.axis?.4:1)+.07*f.r)*k;
     const edges=f.edges.map(([nx,ny,c])=>[nx,ny,c*k*sReg-mg]);
-    const cands=splitsOf(String(lab.text).split(' ').filter(Boolean)).map(ls=>({ls,m:ls.map(ink)}));
+    const tk=tokensOf(String(lab.text)), cands=splitsOf(tk.words,tk.join).map(ls=>({ls,m:ls.map(ink)}));
     return {edges,cands}; });
   /* does the block of lines (ink boxes scaled by fs) fit with its centre at (cx,cy)? returns the slack in px (>=0 fits) */
   const slackAt=(pr,c,fs,cx,cy)=>{ const K=c.ls.length, step=cap*1.35*fs; let sl=1e9;

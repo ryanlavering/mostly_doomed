@@ -109,3 +109,21 @@ test(';fixed sizes every word like the smallest, ;variable is the default, and i
   expect(r.parsed.error).toBeUndefined(); expect(r.parsed.terms[0].faces.fixed).toBe(true);
   expect(r.same).toBe(true); expect(r.both).toMatch(/either fixed or variable/); expect(r.bad).toMatch(/fixed and variable go with a label list/);
 });
+
+test('non-Latin labels: quotes keep case and script, long unspaced text wraps between words, length counts characters (PD-294.5) @quick', async ({ shared: app }) => {
+  await app.reset(1);
+  const r = await app.run(async pd => {
+    const out = {}; pd.state.shape = 'custom';
+    const lines = async n => { pd.state.notation = n; await pd.buildDice(); return pd.dice[0].atlas.info.filter(i => i.items).map(i => i.items.map(x => x.txt)); };
+    out.cjk = await lines('d3~d6{"日本語のテキストです","Привет мир","שלום עולם"}');
+    out.parsed = pd.parseNotation('d6{"Привет","Ελληνικά","שלום","مرحبا","你好","😀 Yes"}');
+    out.emoji32 = pd.parseNotation('d3~d6{"' + '😀'.repeat(32) + '","a","b"}').error; out.emoji33 = pd.parseNotation('d3~d6{"' + '😀'.repeat(33) + '","a","b"}').error;
+    out.round = pd.fmtNotation(out.parsed.terms, 0, 1);
+    return out;
+  });
+  expect(r.cjk[0].length).toBeGreaterThanOrEqual(2);              // the long unspaced phrase breaks into lines (it was one tiny line)
+  expect(r.cjk[0].join('')).toBe('日本語のテキストです');           // and loses nothing
+  expect(r.cjk[1]).toEqual(['Привет', 'мир']); expect(r.cjk[2]).toEqual(['שלום', 'עולם']);
+  expect(r.parsed.error).toBeUndefined(); expect(r.round).toBe('1d6{"Привет","Ελληνικά","שלום","مرحبا","你好","😀 Yes"}');
+  expect(r.emoji32).toBeUndefined(); expect(r.emoji33).toMatch(/33 characters/);
+});
