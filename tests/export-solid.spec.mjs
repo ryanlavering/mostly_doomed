@@ -92,3 +92,16 @@ for (const [shape, labs] of [['d6', [2, 3, 5, 6]], ['d20', [2, 3, 6, 9]]]) {
     for (const lab of labs) { const o = res[lab]; expect(o.glyph, `label ${lab} glyph samples`).toBeGreaterThan(20); expect(o.mir).toBeGreaterThan(20); expect(o.voidFrac, `label ${lab} glyph points cut`).toBeGreaterThan(.8); expect(o.matFrac, `label ${lab} mirror-only points material`).toBeGreaterThan(.6); }
   });
 }
+
+test('word die export: watertight, and the cut matches the on-screen ink (PD-294.5)', async ({ shared: app }) => {
+  await app.reset(1);
+  const r = await app.run(async pd => {
+    pd.state.notation = 'd3~d6{"Red","Green","Blue sky"}'; pd.state.shape = 'custom'; pd.state.numRaised = false; pd.state.filigree = 'none'; pd.state.panel = 0; pd.state.radius = 0;
+    await pd.buildDice();
+    const d = pd.dice[0], a = d.atlas, g = a.mask.image.getContext('2d'), e = await pd.exportSolid({ stl: true, grow: 0, depth: 1 }), k = e.stats.k;
+    let mm2 = 0;
+    a.info.forEach((inf, i) => { if (!inf.items || !d.frames[i]) return; const id = g.getImageData((i % a.cols) * a.cell, Math.floor(i / a.cols) * a.cell, a.cell, a.cell).data; let cnt = 0; for (let q = 0; q < id.length; q += 4) if (id[q] > 127) cnt++; mm2 += cnt * (d.frames[i].opx * k) ** 2; });
+    return { wt: e.stats.watertight, ratio: e.stats.cutVolume / mm2 };   // depth 1 mm, no grow: cut volume = ink area x depth
+  });
+  expect(r.wt).toBe(true); expect(r.ratio).toBeGreaterThan(.9); expect(r.ratio).toBeLessThan(1.1);
+});

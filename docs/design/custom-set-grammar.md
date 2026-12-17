@@ -3,6 +3,44 @@
 Status: owner decisions folded in, 2026-11-19 (see "Owner decisions" at the end; the body below follows them). Brief: `custom-set-grammar-brief.md`. Extends the roll language in `roll-triggers.md` (PD-142.42); touches PD-127 (custom faces) and PD-160 (Story Dice).
 Checked against the source: `parseNotation` / `fmtNotation` (`src/main.js` ~96-120), `fingerprint` / `dealGlyphs` / `poolFor` (`src/story.js`), `makeStoryDeal` (`src/main.js` ~2071), `loadBag` version check (`src/bagmodel.js` line 24). `r1` and triggers are not implemented yet; only today's notation is live.
 
+## Revision 2026-12-13: face block v2 (owner decisions; supersedes the face-block syntax below)
+
+Prompted by the d3~d6 words die (`d3~d6{"Red","Green","Blue sky"}`), where `{memes}` (a set) and `{"memes"}` (a word) had to be told apart. Everything below this section that conflicts with it (the EBNF `facesblk` rules, `!same`/`!ordered`, `deal(...)`, bare-word list labels, `#` as the only seed spelling) is **superseded**; the rest (model, values, results, deal hashing, designs vs faces, caps) stands. The clean-slate grammar pass (`grammar-design-pass.md`, tension "face block bracket") takes this as its starting point for the face block.
+
+**Clauses.** The block is `{clause; clause; ...}`. `;` separates clauses, `,` separates list items and nothing else. The first clause is the **source**; later clauses are **options**.
+
+**Source.** Bare word = a name (preset or pack); quoted text = a literal label. Two spellings of one thing:
+
+| Shortcut | Full form | Meaning |
+|---|---|---|
+| `{memes}` | `{pack=memes}` | faces from pack `memes`, natural order (no seed = no scramble) |
+| `{memes#3}` | `{pack=memes; seed=3}` | scrambled by seed 3 |
+| `{memes[12]}` | `{pack=memes; pick=[12]}` | glyph 12 of the pack (1-based, natural order, before any scramble) |
+| `{"a","b"}` | `{faces=["a","b"]}` | literal labels |
+| `{memes[12], "cat"*2, noto[3]=5}` | `{faces=[memes[12], "cat"*2, noto[3]=5]}` | list items may mix glyph picks and labels |
+| `{noto&memes#3}` | `{pack=noto&memes; seed=3}` | pack union (as today) |
+
+- **Item** = `source [*count] [=value]`, in that order (`"b"*2=7`: two b faces, each worth 7). The value applies to every copy. `"b"=7*2` is an error.
+- A partial list is legal: listed faces take faces 1..k, the rest keep their index numbers. `d6{"a","b"*2=7}` = a, b, b, 4, 5, 6 with values 1, 7, 7, 4, 5, 6. A list longer than the die's **logical** sides is an error (`4 faces listed for a d3`). On a mapped die (d3~d6) the list covers the logical faces; mapping puts each on `mult` physical faces (`d3~d6{"a","b"*2=7}`: b twice as likely as a).
+- `memes[a:b]` is a slice (1-based, inclusive): `{memes[1:6]}` the first six.
+- Duplicate labels share one `id` (the label), so `:shows="b"` and result tables match either face.
+- A bare name resolves preset, then pack, then (later) user sets; unknown = error naming the lookup order. `same`, `seed`, `pack`, `faces`, `pick` are reserved words, not pack names.
+- Labels keep their case; curly quotes typed on a phone are read as straight quotes.
+
+**Options** (clauses after the source). `same`: every die of the term carries the same faces (default: each die takes its own run of the pool). `seed=N` is the full-form spelling of `#N`. Later: `each`, `repeat` (the old dice axis, as bare words after `;`). A literal list is the same on every die, so `;same` is accepted and redundant there.
+
+**Dropped.** `!` flags are gone. `!ordered` is removed outright: no seed means natural order, a seed means scrambled; "scrambled then in order" has no use. `!same` is now `;same`. The old forms give an error that names the new spelling (`!same is now ;same: {noto#1;same}`; `!ordered: leave the seed off`). `deal(...)` longhand is replaced by the full form above. Per-glyph value overrides move from the `;` clause (`{noto#1;noto:cat=7}`) into the list (`{noto#1}` stays a pool deal; to give a glyph a value use a list item `noto:cat=7` or `noto[n]=7`; pool-deal overrides get an option clause `;value(noto:cat)=7`, later).
+
+**Behaviour change to migrate.** `{noto}` used to mean shuffled with seed 1; it now means natural order. Saved text, bags and the Story Dice set editor print `{noto#1}`, which is unchanged. Only `!same`/`!ordered` and the implicit seed change. Slice 1 code to update: `parseFaceBlock`, `fmtFaces` in `src/faces.js`, the Story set editor text (`src/storysets.js`), and the grammar specs.
+
+**Worked examples.** `d6{memes}` · `3d6{memes#3;same}` · `d6{"memes"}` (face 1 reads "memes", 2 to 6 are numbers) · `d6{"memes"*3,"cat"*3}` · `d3~d6{"Red","Green","Blue sky"}` · `d6{"a","b"*2=7}`.
+
+**Built (PD-294, 2026-12-14).** Tokenizer, parser/printer (`src/faces.js`), label lists on any die including mapped ones, word as the result, face values in totals. Choices made while building: the label cap is 32 characters and a list holds 20 entries (16 was too short for real 8-ball answers); unlisted faces of a partial list are drawn as one-word number labels (`{num:true}`); a single word die shows the word as its result, but a list with `=value` shows the total; the printed form puts the variant before the block (`1d3~d6{...}`, owner 2026-12-14; both orders parse). Not built yet: edge-layout shapes, d4/d10 word layouts, set-editor UI for lists.
+
+**Variant spelling (owner 2026-12-14).** A `~variant` may be the shortest unique prefix (`d6~tr` = `d6~trapezohedron`; an ambiguous prefix is an error listing the candidates), and `#` may stand for `~` (`d6#tr`, easier to type on a phone). Both normalise to the full name with `~` when printed. `#` inside a face block is still the seed.
+
+**Build plan.** Tokenizer (strings, `*`, `[ ]`, `;`, `key=value`, curly quotes) then label lists and glyph picks in `src/faces.js`, d3 and mapped dice allowed (lift `FACE_SIDES`), then text-cell rendering in the atlas (fit and shrink), then results and log. Slice 1 migration rides with the tokenizer. Estimate 4 to 5 days; the word-rendering spike on the d3~d6 cube comes first.
+
 ## Problem
 
 Story dice exist only inside the game: `makeStoryDeal` builds a global `storyDeal` from game options, and `specsFor` paints it onto whatever `state.notation` holds (`5d12`). Nothing in the notation, the set, or the bag says "these dice have glyph faces". The owner wants a set anyone can build and roll in normal mode; the game should only add arrangement and rating on top.

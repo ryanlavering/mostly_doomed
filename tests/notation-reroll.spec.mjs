@@ -208,3 +208,42 @@ test('reroll: over 20 seeds the dice that were not re-thrown keep their values; 
   }
   expect(rerolled).toBeGreaterThan(0);
 });
+
+test('@quick rr keeps rerolling while the die matches, with a cap, and prints back (PD-223)', async ({ shared: app }) => {
+  await app.reset(1);
+  const r = await app.run(pd => {
+    const P = s => pd.parseNotation(s), out = {};
+    out.parsed = P('4d6rr1').terms[0].reroll; out.round = pd.fmtNotation(P('4d6rr<=2kh3').terms, 0, 1); out.once = pd.fmtNotation(P('4d6r1').terms, 0, 1);
+    out.ro = pd.fmtNotation(P('4d6ro<=2kh3').terms, 0, 1); out.roSame = JSON.stringify(P('4d6ro1').terms) === JSON.stringify(P('4d6r1').terms);
+    out.every = P('d6rr<=6').error; out.none = P('d6rr7').error; out.bare = P('d6rr').error;
+    const t = { count: 2, sides: 6, reroll: { op: '=', v: 1, repeat: true } }; const seq = [1, 1, 4]; let k = 0;
+    out.a = pd.applyReroll([1, 5], t, () => seq[k++]);                                  // the die shows 1, then draws 1, 1, 4: three discards, 4 stands
+    out.capped = pd.applyReroll([1], t, () => 1);                                       // always matches: stops at the cap, no hang
+    return out;
+  });
+  expect(r.parsed).toEqual({ op: '=', v: 1, repeat: true }); expect(r.round).toBe('4d6rr<=2kh3'); expect(r.once).toBe('4d6r1');
+  expect(r.ro).toBe('4d6r<=2kh3'); expect(r.roSame).toBe(true);   // ro is Roll20's once-only reroll: the same as r, printed as r
+  expect(r.every).toMatch(/every face/); expect(r.none).toMatch(/never matches/); expect(r.bare).toMatch(/needs a number/);
+  expect(r.a.vals).toEqual([4, 5]); expect(r.a.orig[0]).toBe('1→1→1'); expect(r.a.orig[1]).toBeUndefined();
+  expect(r.capped.vals).toEqual([1]); expect(r.capped.orig[0].split('→').length).toBe(100);
+});
+
+// PD-223: rr is the same real re-throw, but a die that lands on a matching face again rings and is thrown again, until none match
+test('physics rr: dice keep being re-thrown until none match; the log shows each discarded value', async ({ shared: app }) => {
+  let seen = 0;
+  for (const seed of [21, 22, 23, 24, 25, 26]) {
+    await app.reset(seed);
+    const a = await app.run(pd => {
+      pd.state.autoReroll = true; pd.state.notation = '6d6rr<=3'; pd.state.shape = 'custom'; pd.buildDice(); pd.startRoll(false, false);
+      pd.step(1500); const first = pd.faces.slice(), leaning = pd.leans.some(Boolean);
+      for (let k = 0; k < 40 && !(pd.settled && !pd.rrPending); k++) pd.settleRoll();
+      const e = pd.bag.log.at(-1); return { first, leaning, final: pd.faces.slice(), detail: e && e.detail, total: e && +e.total, pend: pd.rrPending }; });
+    if (a.leaning || !a.detail) continue;
+    seen++; expect(a.pend).toBeNull();
+    const m = a.detail.match(/^6d6rr<=3: (.+) = (\d+)$/); expect(m, a.detail).toBeTruthy();
+    const dice = m[1].split('+').map(x => x.split('→').map(Number));
+    for (const d of dice) { expect(d.at(-1)).toBeGreaterThan(3); for (const v of d.slice(0, -1)) expect(v).toBeLessThanOrEqual(3); }   // only the last value is allowed to be above 3
+    expect(dice.map(d => d.at(-1))).toEqual(a.final); expect(a.total).toBe(+m[2]);
+  }
+  expect(seen).toBeGreaterThan(0);
+});
