@@ -9,8 +9,7 @@ created_date: '2026-12-10T20:50:00Z'
 labels:
   - grammar
   - design
-  - v4.4
-  - v4.5
+  - v5.x
 dependencies:
   - PD-251
 priority: medium
@@ -34,3 +33,5 @@ Scope for the design pass: (1) list every style property a design carries today 
 - [ ] #3 The example works: a green die with face 6 extra large and face 1 as a pip
 - [ ] #4 Help (src/help.js GRAMMAR) and specs updated
 <!-- AC:END -->
+
+Owner 2026-12-17: the real solution is the ability to override ANY option, which means naming all the options, then reviewing and adjusting them. That is 5.x (or when needed), not 4.5.
