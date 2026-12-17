@@ -42,7 +42,7 @@ test('@quick grammar: collisions with counts, modifiers, keep, rerolls, designs,
   expect(r.reroll).toBe('1d7r1~long'); expect(r.rerollNo).toContain('ERR'); expect(r.rerollNum).toBe('4d12r<=2~rhombic'); expect(r.rd12r).toBe('1d12r1~rhombic'); expect(r.group).toBe('2x 3d7~long');
   expect(r.d20adv).toBe('2d20kh1+1d7~long'); expect(r.faces).toBe('1d6~trapezohedron{noto#1}');   // issue #1: custom faces on oddball variants too
    expect(r.rerollAll).toContain('ERR'); expect(r.minus).toBe('1d12~rhombic-3');
-  expect(r.early).toMatch(/^1d7@?.*~long$|^ERR No design/); expect(r.dash).toContain('not a variant');
+  expect(r.early).toMatch(/^1d7~long(@.*)?$|^ERR No design/); expect(r.dash).toContain('not a variant');
 });
 
 test('@quick registry: the standard row is standard only; every oddball is reachable in More dice under its N', async ({ shared: app }) => {
