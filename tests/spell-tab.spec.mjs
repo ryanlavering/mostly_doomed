@@ -30,3 +30,32 @@ test('a spell item on an older sheet shows in the list', async ({ app, page }) =
   await app.nav.openSheet(); await page.locator('#charlist .ch-subtab', { hasText: /^Spells/ }).click();
   await expect(page.locator('.ch-spell[data-id="i1"]')).toContainText('Magic Missile');
 });
+
+test('S3: add spells from the class list with warnings, remove with undo, always-prepared stops counting', async ({ app, page }) => {
+  await app.open({ seed: 3 });
+  const id = await make(app, { class: 'Wizard', level: 3, stats: { int: { base: 16 } }, spells: [{ id: 'sp-shield', name: 'Shield', mode: 'book' }] });
+  await app.nav.openSheet();
+  await page.locator('#charlist .ch-subtab', { hasText: /^Spells/ }).click();
+  const names = () => app.run((pd, id) => pd.charOps.find(id).spells.map(s => s.name + ':' + s.mode), id);
+  await page.click('#chspelladd');
+  await page.fill('#chspellq', 'magic missile');
+  await page.locator('#chspellres .ch-spellres-row[data-name="Magic Missile"] button').click();
+  expect(await names()).toEqual(['Shield:book', 'Magic Missile:book']);   // a wizard's leveled spell goes to the book
+  await expect(page.locator('#notetoast, .toast, #undotoast').first()).toContainText(/spellbook costs 50 gp/);
+  // the class filter hides spells off the Wizard list; turning it off lets one in with a warning
+  await page.fill('#chspellq', 'cure wounds'); await expect(page.locator('#chspellres')).toContainText('No spells match');
+  await page.uncheck('#chspellclass'); await page.locator('#chspellres .ch-spellres-row[data-name="Cure Wounds"] button').click();
+  expect((await names()).includes('Cure Wounds:known')).toBe(false);   // level 1 off-list spell on a wizard still goes to the book
+  await expect(page.locator('#notetoast, .toast, #undotoast').first()).toContainText(/not on the Wizard list/);
+  // a level-5 spell with no level-5 slots warns about slots
+  await page.fill('#chspellq', 'cone of cold'); await page.check('#chspellclass'); await page.locator('#chspellres .ch-spellres-row[data-name="Cone of Cold"] button').click();
+  await expect(page.locator('#notetoast, .toast, #undotoast').first()).toContainText(/no level 5 slots yet/);
+  // always prepared: out of the Prepared count; remove with undo
+  await page.locator('.ch-spell[data-id="sp-shield"] .ch-spellname').click();
+  await page.locator('.ch-spell[data-id="sp-shield"] [data-act="spell-always"]').click();
+  expect((await names()).includes('Shield:always')).toBe(true);
+  await page.locator('.ch-spell[data-id="sp-shield"] [data-act="spell-remove"]').click();
+  expect((await names()).some(n => n.startsWith('Shield'))).toBe(false);
+  await page.locator('#undotoast').getByRole('button', { name: /Undo/ }).first().click();
+  expect((await names()).includes('Shield:always')).toBe(true);   // undo brings it back as it was
+});
