@@ -9,13 +9,13 @@ const cellAt = (p, x, y) => p.locator('#tabledrawer canvas').click({ position: {
 const TOOLS = ['Floor', 'Wall', 'Door', 'Locked', 'Reveal'];
 
 async function step(page, b, r, log) {
-  const x = Math.floor(r() * 10), y = Math.floor(r() * 10), pick = r();
+  const x = Math.floor(r() * 4), y = Math.floor(r() * 4), pick = r();   // a small area so hidden tokens, walls and walkers collide often
   const btn = n => page.getByRole('button', { name: n, exact: true });
   const tryDo = async (what, fn) => { log.push(what); try { await fn(); } catch { /* a control that is not on screen right now is part of the fuzz */ } };
   if (pick < 0.30) {
     await tryDo('place', async () => { await btn('Place token').click({ timeout: 800 }); const sel = page.locator('#tabledrawer select[aria-label="Token to place"]'); const opts = await sel.locator('option').allInnerTexts(); await sel.selectOption({ label: opts[Math.floor(r() * opts.length)] }); if (r() < 0.5) await page.getByLabel('Place hidden').check({ timeout: 800 }); await cellAt(page, x, y); });
   } else if (pick < 0.50) {
-    await tryDo('move', async () => { await btn('Move').click({ timeout: 800 }); await cellAt(page, x, y); await cellAt(page, Math.floor(r() * 10), Math.floor(r() * 10)); if (r() < 0.6) await cellAt(page, x, y); });
+    await tryDo('move', async () => { await btn('Move').click({ timeout: 800 }); await cellAt(page, x, y); await cellAt(page, Math.floor(r() * 4), Math.floor(r() * 4)); if (r() < 0.6) await cellAt(page, x, y); });
   } else if (pick < 0.62) {
     await tryDo('reveal-token', async () => { await btn('Move').click({ timeout: 800 }); await cellAt(page, x, y); await btn('Reveal token').click({ timeout: 800 }); });
   } else if (pick < 0.76) {
@@ -33,7 +33,7 @@ async function step(page, b, r, log) {
   await page.waitForTimeout(120);
 }
 
-for (const seed of [11, 22, 33]) {
+for (const seed of [11, 22, 33, 44, 55]) {
   test(`UI leak fuzz seed ${seed}: no canary reaches a player without a public token`, async ({ app, page, context }) => {
     test.setTimeout(240000);
     const b = await twoPlayers(app, page, context);
@@ -44,7 +44,7 @@ for (const seed of [11, 22, 33]) {
     await page.getByRole('button', { name: 'Place token', exact: true }).click();
     await page.locator('#tabledrawer select[aria-label="Token to place"]').selectOption({ label: 'Thorn' }); await cellAt(page, 0, 0);
     const r = rng(seed), log = [];
-    for (let i = 0; i < 45; i++) {
+    for (let i = 0; i < 60; i++) {
       await step(page, b, r, log);
       const leaks = await findLeaks([b], CANARIES);
       expect(leaks, `after step ${i} (${log.slice(-6).join(' > ')})`).toEqual([]);
