@@ -2,7 +2,7 @@
    the DM edits the FULL map, stored on this device only (localStorage, never an op) and publishes projectMap() as g/map. Tap-tap movement with a priced path preview. */
 import { makeMap, setKind, kindAt, encode, decode, seen, blocks } from './grid.js';
 import { haloConds, colorMap, arcs } from './halo.js';
-import { findPath, stands } from './path.js';
+import { findPath, stands, fits, overlaps } from './path.js';
 import { provokes } from './oa.js';
 import { projectMap, rowCid } from '../table/project.js';
 import * as bgm from './bg.js';
@@ -129,6 +129,13 @@ export function renderMap({ table: t, view, $, isDM, onChange, waiting = [] }) {
   const aimHits = a => targets(a, { ...g.pos, ...(isDM ? m.staged || {} : {}) });   // the DM's preview includes hidden tokens; the op never does
   const corner = e => { const r = cv.getBoundingClientRect(), k = r.width / m.w; return { x: Math.max(0, Math.min(m.w, Math.round((e.clientX - r.left) / k))), y: Math.max(0, Math.min(m.h, Math.round((e.clientY - r.top) / k))), px: (e.clientX - r.left) / k, py: (e.clientY - r.top) / k }; };
   const at = e => { const r = cv.getBoundingClientRect(); return { x: Math.floor((e.clientX - r.left) / (r.width / m.w)), y: Math.floor((e.clientY - r.top) / (r.height / m.h)) }; };
+  /* Why the public board would refuse a token at (x,y): a refused op still lands in every player's log with the token's name (runs 11/12 P1), so the DM's UI checks first. Returns '' when fine. */
+  const refusal = (key, x, y, sz, hidden) => { const pub = g.map || m;
+    if (!fits(m, x, y, sz)) return 'That spot is a wall or off the board.';   /* the DM's own map is ahead of the published one by up to a poll */
+    if (!fits(pub, x, y, sz) && !(hidden && kindAt(pub, x, y) === 'u')) return kindAt(pub, x, y) === 'u' ? 'Reveal the fog on that spot first (Paint menu, Reveal).' : 'That spot is a wall or off the board.';
+    if (Object.entries(g.pos).some(([k, o]) => k !== key && overlaps(x, y, sz, o))) return 'Someone is standing there.';
+    if (Object.entries(m.staged || {}).some(([k, o]) => k !== key && overlaps(x, y, sz, o))) return 'A hidden token is standing there.';
+    return ''; };
   const stagedAt = c => staged.find(([, p]) => c.x >= p.x && c.x < p.x + p.sz && c.y >= p.y && c.y < p.y + p.sz);
   const tokenAt = c => tokens.find(([, p]) => c.x >= p.x && c.x < p.x + p.sz && c.y >= p.y && c.y < p.y + p.sz);
   const paint = c => {
@@ -157,7 +164,7 @@ export function renderMap({ table: t, view, $, isDM, onChange, waiting = [] }) {
     const c = at(e); if (c.x < 0 || c.y < 0 || c.x >= m.w || c.y >= m.h) return;
     cv.dispatchEvent(new CustomEvent('pd-map-tap', { bubbles: true, detail: c }));   // the replay recorder records the cell
     const hit = tokenAt(c); const hint0 = st.hint; st.hint = ''; st.peek = null;
-    if (isDM && st.tool === 'place') { if (st.placeKey) { if (st.hidden) { m.staged = { ...(m.staged || {}), [st.placeKey]: { x: c.x, y: c.y, sz: 1 } }; hideRow(st.placeKey); saveLocal(t, m); st.hidden = false; /* one-shot: the next token is visible again (playtest F9) */ } else if (kindAt(g.map || m, c.x, c.y) === 'u') { m.staged = { ...(m.staged || {}), [st.placeKey]: { x: c.x, y: c.y, sz: 1 } }; hideRow(st.placeKey); saveLocal(t, m); st.hint = 'That room is still fogged, so the token is placed hidden. Select it and tap Reveal token when the party gets there.'; } else t.submit('g/place', { key: st.placeKey, x: c.x, y: c.y, sz: 1 }); st.placeKey = ''; st.tool = 'move'; } return redo(); }
+    if (isDM && st.tool === 'place') { if (st.placeKey) { if (st.hidden) { const why = refusal(st.placeKey, c.x, c.y, 1, true); if (why) { st.hint = why; return redo(); } m.staged = { ...(m.staged || {}), [st.placeKey]: { x: c.x, y: c.y, sz: 1 } }; hideRow(st.placeKey); saveLocal(t, m); st.hidden = false; /* one-shot: the next token is visible again (playtest F9) */ } else if (kindAt(g.map || m, c.x, c.y) === 'u') { const why = refusal(st.placeKey, c.x, c.y, 1, true); if (why) { st.hint = why; return redo(); } m.staged = { ...(m.staged || {}), [st.placeKey]: { x: c.x, y: c.y, sz: 1 } }; hideRow(st.placeKey); saveLocal(t, m); st.hint = 'That room is still fogged, so the token is placed hidden. Select it and tap Reveal token when the party gets there.'; } else { const why = refusal(st.placeKey, c.x, c.y, 1); if (why) { st.hint = why; return redo(); } t.submit('g/place', { key: st.placeKey, x: c.x, y: c.y, sz: 1 }); } st.placeKey = ''; st.tool = 'move'; } return redo(); }
     if (isDM && st.tool === 'remove') { const sg = stagedAt(c); if (sg) { const { [sg[0]]: _, ...rest } = m.staged; m.staged = rest; saveLocal(t, m); return redo(); } if (hit) t.submit('g/unplace', { key: hit[0] }); return; }
     if (isDM && st.tool === 'move' && !hit && stagedAt(c)) { st.sel = stagedAt(c)[0]; st.dest = null; return redo(); }
     // a hidden (staged) token moves with one tap, no rules: it is not on the public board yet (playtest run 2)
@@ -171,7 +178,7 @@ export function renderMap({ table: t, view, $, isDM, onChange, waiting = [] }) {
       const key = st.sel, tok = g.pos[key], others = Object.entries(g.pos).filter(([k]) => k !== key).map(([k, p]) => ({ ...p, hostile: k[0] !== key[0] }));
       if (st.dest && st.dest.x === c.x && st.dest.y === c.y) {   // commit
         if (st.dest.path) { t.submit('g/move', { key, from: { x: tok.x, y: tok.y }, path: st.dest.path }); const from0 = { x: tok.x, y: tok.y }, want = st.dest; setTimeout(() => { const cur = st.g && st.g.pos[key]; if (cur && cur.x === from0.x && cur.y === from0.y) { st.hint = `${keyName(g, key)} could not move there: the cell was taken, or it is no longer ${keyName(g, key)}'s turn. Tap your token to try again.`; onChange(); } }, 1600); }
-        else if (isDM && st.free) t.submit('g/move', { key, from: { x: tok.x, y: tok.y }, path: [{ x: c.x, y: c.y }], forced: true });
+        else if (isDM && st.free) { const why = refusal(key, c.x, c.y, tok.sz || 1); if (why) { st.hint = why; st.sel = null; st.dest = null; return redo(); } t.submit('g/move', { key, from: { x: tok.x, y: tok.y }, path: [{ x: c.x, y: c.y }], forced: true }); }
         st.sel = null; st.dest = null; return redo();
       }
       const r = findPath(g.map || m, tok, c, others, g.mode.diag, (g.use[key] || {}).diagN || 0);
@@ -217,7 +224,7 @@ export function renderMap({ table: t, view, $, isDM, onChange, waiting = [] }) {
         $('div', { class: 'row' }, $('button', Object.assign({ class: 'primary', onclick: () => { const a = aimTpl(); if (!a) return; t.submit('g/tpl', { ...a, by: isDM ? undefined : myKey, spell: A.spell, save: A.save, dc: A.dc }); st.aim = null; redo(); } }, aimTpl() ? {} : { disabled: '' }), 'Cast'), $('button', { onclick: () => { st.aim = null; redo(); } }, 'Cancel'))));
     }
   }
-  if (isDM && st.sel && (m.staged || {})[st.sel]) { const key = st.sel; info.push($('div', { class: 'row' }, $('span', { class: 'muted' }, `${keyName(g, key)} is hidden from players. Tap a cell to move it.`), $('button', { class: 'small primary', onclick: () => { const p = m.staged[key]; if (kindAt(g.map || m, p.x, p.y) === 'u' || !stands(g.map || m, p.x, p.y, p.sz)) { st.hint = 'Reveal the fog on that spot first (Paint menu, Reveal), then tap Reveal token.'; return redo(); }   /* the reducer refuses a token on fog; the old click lost the token and logged the refused op (run 11 P1) */
+  if (isDM && st.sel && (m.staged || {})[st.sel]) { const key = st.sel; info.push($('div', { class: 'row' }, $('span', { class: 'muted' }, `${keyName(g, key)} is hidden from players. Tap a cell to move it.`), $('button', { class: 'small primary', onclick: () => { const p = m.staged[key]; const why = Object.entries(g.pos).some(([k, o]) => k !== key && overlaps(p.x, p.y, p.sz, o)) ? 'Someone is standing there; move them or this token first.' : refusal(key, p.x, p.y, p.sz); if (why) { st.hint = why; return redo(); }   /* the reducer refuses a token on fog; the old click lost the token and logged the refused op (run 11 P1) */
       const { [key]: _, ...rest } = m.staged; m.staged = rest; showRow(key); saveLocal(t, m); t.submit('g/place', { key, x: p.x, y: p.y, sz: p.sz }); st.sel = null; redo(); } }, 'Reveal token'))); }
   if (st.sel && g.pos[st.sel] && st.dest && st.dest.path) {
     const u = g.use[st.sel], rnd = g.proj ? g.proj.round : 0, tok = g.pos[st.sel];

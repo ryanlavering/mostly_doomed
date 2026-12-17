@@ -266,3 +266,31 @@ test('Reveal token on a fogged cell is refused and the token stays staged; hand-
   // the hand-typed PC row (no kind) links to Thorn's card by name and is published; the Troll row stays private
   await until(b, () => { const p = window.__pdTable.view().game.proj; return p && p.rows.some(r => r.name === 'Thorn') && !p.rows.some(r => r.name === 'Troll'); });
 });
+
+test('the DM UI never submits a placement the board will refuse: wall, occupied, hidden-occupied, reveal onto a walked-on cell (playtest run 12 P1/P2)', async ({ app, page, context }) => {
+  const b = await twoPlayers(app, page, context);
+  await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
+  await page.getByRole('button', { name: 'Create map' }).click(); await until(b, () => !!window.__pdTable.view().game.map);
+  await page.evaluate(() => { window.__pd.bag.init = { round: 1, turn: 0, rows: [{ name: 'Wraith', total: 12, kind: 'npc', vis: 'band', hp: { cur: 7, max: 7 } }, { name: 'Gorbag', total: 9, kind: 'npc', vis: 'band', hp: { cur: 7, max: 7 } }, { name: 'Orc', total: 8, kind: 'npc', vis: 'band', hp: { cur: 7, max: 7 } }] }; });
+  const place = async (name, x, y, hidden) => { await page.getByRole('button', { name: 'Place token' }).click(); await page.locator('#tabledrawer select[aria-label="Token to place"]').selectOption({ label: name }); if (hidden) await page.getByLabel('Hidden').check(); await cellAt(page, x, y); };
+  const logHas = n => b.evaluate(s => (localStorage.getItem('game_table/v1') || '').includes(s), n);
+  // a wall cell
+  await page.locator('#tabledrawer select[aria-label="Paint tool"]').selectOption({ label: 'Wall' }); await cellAt(page, 5, 5); await page.getByRole('button', { name: 'Move', exact: true }).click();
+  await place('Wraith', 5, 5, false);
+  await expect(page.locator('#tabledrawer .mapstatus')).toContainText('wall');
+  // an occupied cell
+  await place('Orc', 2, 2, false); await until(b, () => !!window.__pdTable.view().game.pos['m:Orc']);
+  await place('Wraith', 2, 2, false);
+  await expect(page.locator('#tabledrawer .mapstatus')).toContainText('Someone is standing there');
+  await page.waitForTimeout(600); expect(await logHas('m:Wraith')).toBe(false);
+  // hidden token staged, then a visible token onto its cell is refused; a walked-on cell refuses Reveal
+  await place('Gorbag', 8, 8, true);
+  await place('Wraith', 8, 8, false);
+  await expect(page.locator('#tabledrawer .mapstatus')).toContainText('hidden token');
+  await page.evaluate(() => window.__pdTable.submit('g/place', { key: 'm:Orc', x: 8, y: 8, sz: 1 }));   // the board accepts something onto the hidden token's cell (a player could walk there)
+  await until(b, () => { const o = window.__pdTable.view().game.pos['m:Orc']; return o && o.x === 8; });
+  await page.getByRole('button', { name: 'Move', exact: true }).click(); await cellAt(page, 8, 8);
+  const rv = page.getByRole('button', { name: 'Reveal token' });
+  if (await rv.count()) { await rv.click(); await expect(page.locator('#tabledrawer .mapstatus')).toContainText('standing there'); }
+  await page.waitForTimeout(600); expect(await logHas('m:Gorbag')).toBe(false);
+});

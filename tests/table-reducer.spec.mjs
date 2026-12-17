@@ -151,3 +151,18 @@ test('@quick a denied claim changes nothing', () => {
   const g = state().game;
   expect(g.claims.length).toBe(0); expect(g.cards.p1.away).toBe(false); expect(g.released).toEqual({});
 });
+
+test('@quick a refused game op is never published when the game opts in (dropRefused); accepted ops and library ops still are', async () => {
+  const { Table } = await import('../lib/game_table/src/table.js');
+  const mk = g => { const t = new Table({ appId: 'x', game: g, net: () => {}, storage: { getItem: () => null, setItem() {}, removeItem() {} } }); t.uid = 'dm'; t.submit('create', { title: 'T', name: 'DM' }); return t; };
+  const t = mk(game), refused = [];
+  t.on('refused', r => refused.push(r.k));
+  expect(t.submit('g/place', { key: 'm:Troll', x: 1, y: 1, sz: 1 })).toBe(false);   // no map yet: the reducer would refuse
+  expect([...t.ops.values()].some(o => o.k === 'g/place')).toBe(false);
+  expect(refused).toEqual(['g/place']);
+  expect(t.submit('g/proj', { proj: { round: 1, rows: [] } })).toBe(true);
+  expect([...t.ops.values()].map(o => o.k)).toEqual(['create', 'g/proj']);
+  // a game that does not opt in keeps the old behaviour
+  const t2 = mk({ ...game, dropRefused: false });
+  expect(t2.submit('g/place', { key: 'm:Troll', x: 1, y: 1, sz: 1 })).toBe(true);
+});

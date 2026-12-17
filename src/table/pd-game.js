@@ -26,6 +26,7 @@ const freshUse = (g, key) => { const u = g.use[key], tid = tidOf(g); return u &&
 const owns = (g, a, key) => key[0] === 'c' && g.cards[a] && g.cards[a].card.cid === key.slice(2);
 export const game = {
   id: 'pretty-dice',
+  dropRefused: true,   // a refused op is never published: the log is public (see lib/game_table Table.submit)
   init: () => ({dm: null, cards: {}, proj: null, projV: 0, feed: [], tokens: {}, reqs: [], claims: [], released: {}, map: null, pos: {}, use: {}, oa: [], tpl: [], reacted: {}, mode: {move: 'turn', diag: '555'}}),
 
   reduce(g, op, ctx) {
