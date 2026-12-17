@@ -1,6 +1,6 @@
 // Characters tab of the bag panel (spike stage 3, docs/design/characters-spike.md, mock-ups 1 to 3): the store ops, the card list, the Sheet view and the edit form.
 // Everything draws into one container; the bag, save and DOM helpers come in through mountCharacters so this file knows nothing about the rest of the app.
-import { castingAbility, spellEntries, ABILITIES, ABILITY_NAMES, HIT_DICE, LIMITS, SHEETS, ALIGNMENT_NAMES, ALIGNMENT_LINES, ALIGNMENTS, normalizeCharacter, newCharacter, scoreOf, modOf, profOf, levelOf, levelUpReady, passivePerception, initiativeBonus,
+import { castingAbility, spellEntries, listedSpells, ABILITIES, ABILITY_NAMES, HIT_DICE, LIMITS, SHEETS, ALIGNMENT_NAMES, ALIGNMENT_LINES, ALIGNMENTS, normalizeCharacter, newCharacter, scoreOf, modOf, profOf, levelOf, levelUpReady, passivePerception, initiativeBonus,
   skillLevel, saveProficient, sheetRolls, spellLimits, signed, hpGuide, changeHp, deathOf, deathSave, deathDamage, deathText, atZeroHp, levelUp, applyAsi, slotMax, speedOf, slotsUsed, slotsLeft, hasSlots, slotFor, casterKind, hitDiceLeft, libraryAdd, librarySearch, useItem, healingDice, traitsForSpecies, xpForNext, classRules, proficiencyReport } from './characters.js';
 import { CONDITIONS, cleanConds, toggleCond, speedAdvice } from './dmkit.js';
 import { TRAITS, SWITCHES, traitFits } from './traits.js';
@@ -13,6 +13,7 @@ import { COINS, COIN_CP, addCoins, spend, earn, exchange, formatCopper, formatPu
 import { LEANINGS, STANDARD_ARRAY, POINT_BUY, pointBuyCost, diceRule, rollScore, arrayByLeaning, randomName, randomOption, pickAlignment, quickCharacter } from './creator.js';
 import { genBackstory, renderBackstory } from './backstory.js';
 import { offerUndo, showNote } from './undotoast.js';
+import { expandedNames } from './spellgrants.js';
 import { itemIcon, ITEM_ICONS, ITEM_LABELS } from './itemicons.js';
 
 /* The store: every change to a character goes through here so it is validated, logged when it should be, and saved. */
@@ -558,11 +559,11 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
   }
   /* ---- stage 6: the Items subtab ---- */
   /* v5.0 spell list (S2, docs/design/spell-list.md): spells grouped by level with counters, the pack text unfolded one at a time, and a prepare box. Read-only apart from preparing. */
-  function hasSpellTab(c) { return spellEntries(c).length > 0 || !!spellLimits(c) || slotMax(c).some(n => n); }
+  function hasSpellTab(c) { return listedSpells(c).length > 0 || !!spellLimits(c) || slotMax(c).some(n => n); }
   const ORD = ['Cantrips', '1st level', '2nd level', '3rd level', '4th level', '5th level', '6th level', '7th level', '8th level', '9th level'];
   function spellsPanel(c, wrap) {
-    const sr = packRef && packRef.spell ? packRef.spell : null, lim = spellLimits(c), cab = castingAbility(c), ents = spellEntries(c), listed = new Set(ents.map(e => e.name.toLowerCase()));
-    const rows = ents.map(e => ({ e, sp: sr ? sr(e.name) : null, own: true }));
+    const sr = packRef && packRef.spell ? packRef.spell : null, lim = spellLimits(c), cab = castingAbility(c), ents = listedSpells(c), listed = new Set(ents.map(e => e.name.toLowerCase()));
+    const rows = ents.map(e => ({ e, sp: sr ? sr(e.name) : null, own: !e.granted, granted: !!e.granted }));
     for (const it of c.items || []) { if (/^\s*(scroll|wand|staff) of /i.test(it.name || '')) continue; const sp = sr ? sr(String(it.name || '').trim()) : null; if (sp && !listed.has(sp.name.toLowerCase())) rows.push({ e: { id: it.id, name: sp.name, mode: 'known' }, sp, own: false }); }   // older sheets: a spell carried as an item shows here too
     const lv = r => (r.sp && Number.isInteger(r.sp.level) ? r.sp.level : 0), isPrep = r => r.own && (r.e.mode === 'class' || r.e.mode === 'book') && lv(r) > 0;
     const head = el('div', 'ch-spellhead'); head.id = 'chspellhead';
@@ -584,8 +585,8 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
       const lvl = el('select'); lvl.id = 'chspelllvl'; lvl.setAttribute('aria-label', 'Spell level'); for (const [v, t] of [['all', 'Any level'], ...ORD.map((t, i) => [String(i), i ? t : 'Cantrips'])]) { const o = el('option', '', t); o.value = v; lvl.append(o); } lvl.value = view.spellLvl || 'all';
       const mk = (id, text, key, def) => { const l = el('label', 'ch-spellf'); const cb = el('input'); cb.type = 'checkbox'; cb.id = id; cb.checked = view[key] === undefined ? def : view[key]; cb.onchange = () => { view[key] = cb.checked; draw(); }; l.append(cb, el('span', '', text)); return l; };
       const res = el('div', 'ch-spellres'); res.id = 'chspellres';
-      const have = new Set(spellEntries(c).map(e => e.name.toLowerCase()).concat(rows.map(r => r.e.name.toLowerCase())));
-      const onList = sp => !klass || (sp.classes || []).some(x => String(x).toLowerCase() === klass);
+      const have = new Set(rows.map(r => r.e.name.toLowerCase())), wide = expandedNames(c);
+      const onList = sp => !klass || wide.has(sp.name.toLowerCase()) || (sp.classes || []).some(x => String(x).toLowerCase() === klass);
       const addSpell = sp => {
         const warn = [], item = (c.items || []).find(i => String(i.name || '').trim().toLowerCase() === sp.name.toLowerCase()), id = item ? item.id : 'sp-' + sp.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
         const mode = sp.level === 0 ? 'known' : klass === 'wizard' ? 'book' : ['cleric', 'druid', 'paladin'].includes(klass) ? 'class' : 'known';
@@ -615,7 +616,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
         row.append(nm);
         if (r.sp && r.sp.concentration) { const m = el('span', 'ch-mark', 'C'); m.title = 'Concentration'; row.append(m); }
         if (r.sp && r.sp.ritual) { const m = el('span', 'ch-mark', 'R'); m.title = 'Ritual'; row.append(m); }
-        if (r.e.mode === 'always') row.append(el('span', 'ch-mark', 'always'));
+        if (r.e.mode === 'always') { const m = el('span', 'ch-mark', 'always'); if (r.e.src) m.title = 'Always prepared: ' + r.e.src; row.append(m); }
         if (r.sp) {   // S4: Cast (slot choice only when it can matter), Ritual (no slot; class rules warn, never block)
           const avail = []; for (let L = Math.max(1, r.sp.level); L <= 9; L++) if (left[L - 1] > 0) avail.push(L);
           const notPrep = r.own && (r.e.mode === 'class' || r.e.mode === 'book') && !r.e.prepared && lv(r) > 0, pick = view.castPick === r.e.id;
@@ -627,6 +628,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
           cb.onchange = () => { const next = spellEntries(c).map(x => x.id === r.e.id ? { ...x, ...(cb.checked ? { prepared: true } : { prepared: undefined }) } : x).map(x => { if (x.prepared === undefined) { const { prepared, ...rest } = x; return rest; } return x; }); ops.edit(c.id, { spells: next }); render(); };
           lab.append(cb, el('span', '', 'Prepared')); row.append(lab); }
         if (open === r.e.id) { const d = el('div', 'ch-spelltext');
+          if (r.granted) d.append(el('small', 'ch-hint', `Always prepared (${r.e.src}); it does not count against your limit.`));
           if (r.own) { const acts = el('div', 'ch-spellacts');
             if (r.e.mode !== 'known') { const ap = btn(r.e.mode === 'always' ? 'Always prepared: on' : 'Always prepared', '', () => setSpells(spellEntries(c).map(x => x.id === r.e.id ? { ...x, mode: x.mode === 'always' ? (klass === 'wizard' ? 'book' : 'class') : 'always' } : x))); ap.setAttribute('aria-pressed', r.e.mode === 'always'); ap.title = 'Domain, oath or racial spells are always prepared and do not count against the limit'; ap.dataset.act = 'spell-always'; acts.append(ap); }
             const rm = btn('Remove', '', () => setSpells(spellEntries(c).filter(x => x.id !== r.e.id), `Removed ${r.e.name} from the list.`)); rm.dataset.act = 'spell-remove'; acts.append(rm); d.append(acts); } if (r.sp) { const meta = [r.sp.school, r.sp.castingTime, r.sp.range, r.sp.components, r.sp.duration].filter(Boolean).join(' · '); d.append(el('small', '', meta), el('p', '', r.sp.text || '')); if (r.sp.higher) d.append(el('p', '', 'At higher levels: ' + r.sp.higher)); } else d.append(el('p', '', 'This spell is not in the loaded packs.')); row.append(d); }
