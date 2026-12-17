@@ -59,3 +59,35 @@ test('S3: add spells from the class list with warnings, remove with undo, always
   await page.locator('#undotoast').getByRole('button', { name: /Undo/ }).first().click();
   expect((await names()).includes('Shield:always')).toBe(true);   // undo brings it back as it was
 });
+
+test('S4: Cast spends the lowest slot, offers a slot choice only when it can matter, rituals spend none', async ({ app, page }) => {
+  await app.open({ seed: 3 });
+  const id = await make(app, { class: 'Wizard', level: 5, stats: { int: { base: 16 } }, spells: [{ id: 'sp-shield', name: 'Shield', mode: 'book', prepared: true }, { id: 'sp-sleep', name: 'Sleep', mode: 'book', prepared: true }, { id: 'sp-detect-magic', name: 'Detect Magic', mode: 'book' }] });
+  await app.nav.openSheet();
+  await page.locator('#charlist .ch-subtab', { hasText: /^Spells/ }).click();
+  const used = () => app.run((pd, id) => pd.charOps.find(id).slots?.used || {}, id);
+  const lastLog = () => app.run((pd, id) => { const l = pd.charOps.find(id).log; return l[l.length - 1].text; }, id);
+  const cast = sid => page.locator(`.ch-spell[data-id="${sid}"] [data-act="spell-cast"]`);
+  await cast('sp-shield').click();                                  // no "higher levels" text: casts at once, lowest slot
+  expect(await used()).toEqual({ 1: 1 }); expect(await lastLog()).toMatch(/Cast Shield \(L1\)/);
+  await cast('sp-sleep').click();                                   // has higher levels and 1st-3rd are free: choose
+  await expect(page.locator('.ch-castpick [data-at]')).toHaveText(['1st', '2nd', '3rd']);
+  await page.locator('.ch-castpick [data-at="2"]').click();
+  expect(await used()).toEqual({ 1: 1, 2: 1 }); expect(await lastLog()).toMatch(/Cast Sleep \(L2\)/);
+  await page.locator('.ch-spell[data-id="sp-detect-magic"] [data-act="spell-ritual"]').click();   // a wizard can ritual-cast a book spell without preparing it
+  expect(await used()).toEqual({ 1: 1, 2: 1 }); expect(await lastLog()).toMatch(/ritual/);
+  expect(await app.run((pd, id) => Object.keys(pd.charOps.find(id).active || {}), id)).toContain('conc:Detect Magic');
+});
+
+test('S5: the DM look-up of a caster lists prepared spell attacks and save spells (DC, damage), not unprepared ones; spellArea reads the list', async ({ app, page }) => {
+  await app.open({ seed: 5 });
+  const id = await make(app, { class: 'Wizard', level: 5, stats: { int: { base: 16 } }, spells: [{ id: 'sp-fire-bolt', name: 'Fire Bolt', mode: 'known' }, { id: 'sp-fireball', name: 'Fireball', mode: 'book', prepared: true }, { id: 'sp-ice-knife', name: 'Cone of Cold', mode: 'book' }] });
+  await app.nav.toPlay(); await app.run(pd => pd.simRoll()); await app.nav.openLog();
+  await app.run((pd, id) => { pd.bag.init = { rows: [{ name: 'Mira', kind: 'pc', cid: id, init: 12 }], turn: 0, round: 1 }; pd.renderLog(); }, id);
+  await page.click('#logpanel .liopen');
+  await page.locator('[aria-label^="Look up Mira"]').first().click();
+  await expect(page.locator('#lookup [aria-label="Roll Fire Bolt spell to hit"]')).toBeVisible();
+  const dc = page.locator('#lookup [aria-label^="Cast Fireball"]'); await expect(dc).toContainText('Save DC 14');
+  await expect(page.locator('#lookup [aria-label^="Cast Cone of Cold"]')).toHaveCount(0);   // in the book, not prepared
+  const area = await app.run((pd, id) => pd.spellArea(id, 'Fireball'), id); expect(area && area.save).toBeTruthy();
+});

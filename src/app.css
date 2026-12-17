@@ -648,3 +648,5 @@ body.dense #sheetpane #chsituation .ch-chip{min-height:32px}   /* the switches a
 .ch-spellfilters{display:flex;flex-wrap:wrap;gap:4px 14px}.ch-spellf{display:flex;align-items:center;gap:6px;min-height:36px}.ch-spellf input{width:20px;height:20px}
 .ch-spellres{max-height:260px;overflow:auto}.ch-spellres-row{display:flex;align-items:center;gap:8px;min-height:40px;border-bottom:1px solid var(--line,#444)}.ch-spellres-row button{min-height:38px;min-width:56px}
 .ch-spellacts{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}.ch-spellacts button{min-height:40px}
+.ch-castbtn{min-height:40px;min-width:48px;padding:0 10px}.ch-castbtn.dim{opacity:.6}.ch-castpick{flex:1 1 100%;display:flex;align-items:center;gap:6px;padding:2px 0 6px}
+@media (max-width:760px){.ch-prep span{display:none}}
