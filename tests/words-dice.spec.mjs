@@ -93,19 +93,19 @@ test('word atlases stay within ~4 M px per texture, and the Size slider enlarges
   expect(r.big).toBeGreaterThan(r.def * 1.1); expect(r.small).toBeLessThan(r.def * .8);
 });
 
-test('the even option sizes every word like the smallest, and it round-trips (PD-294.9) @quick', async ({ shared: app }) => {
+test(';fixed sizes every word like the smallest, ;variable is the default, and it round-trips (PD-294.9) @quick', async ({ shared: app }) => {
   await app.reset(1);
   const r = await app.run(async pd => {
     const out = {}; pd.state.shape = 'custom';
     const px = () => pd.dice[0].atlas.info.filter(i => i.items).map(i => i.items[0].px);
     pd.state.notation = 'd3~d6{"Red","Green","Blue sky"}'; await pd.buildDice(); out.fit = px();
-    pd.state.notation = 'd3~d6{"Red","Green","Blue sky";even}'; await pd.buildDice(); out.even = px();
-    out.parsed = pd.parseNotation('d3~d6{"Red","Green","Blue sky";even}'); out.bad = pd.parseNotation('d6{noto#1;even}').error;
+    pd.state.notation = 'd3~d6{"Red","Green","Blue sky";fixed}'; await pd.buildDice(); out.fixed = px();
+    out.same = JSON.stringify(pd.parseNotation('d3~d6{"Red","Green","Blue sky";variable}').terms[0].faces) === JSON.stringify(pd.parseNotation('d3~d6{"Red","Green","Blue sky"}').terms[0].faces); out.both = pd.parseNotation('d3~d6{"a","b","c";fixed;variable}').error; out.parsed = pd.parseNotation('d3~d6{"Red","Green","Blue sky";fixed}'); out.bad = pd.parseNotation('d6{noto#1;fixed}').error;
     return out;
   });
   expect(Math.max(...r.fit) - Math.min(...r.fit)).toBeGreaterThan(2);       // default: each word fits its own face
-  expect(Math.max(...r.even) - Math.min(...r.even)).toBeLessThanOrEqual(1);  // even: one size for the die
-  expect(Math.min(...r.even)).toBeGreaterThan(Math.min(...r.fit) * .8);      // and it is the smallest fit, not smaller
-  expect(r.parsed.error).toBeUndefined(); expect(r.parsed.terms[0].faces.even).toBe(true);
-  expect(r.bad).toMatch(/even goes with a label list/);
+  expect(Math.max(...r.fixed) - Math.min(...r.fixed)).toBeLessThanOrEqual(1);  // fixed: one size for the die
+  expect(Math.min(...r.fixed)).toBeGreaterThan(Math.min(...r.fit) * .8);      // and it is the smallest fit, not smaller
+  expect(r.parsed.error).toBeUndefined(); expect(r.parsed.terms[0].faces.fixed).toBe(true);
+  expect(r.same).toBe(true); expect(r.both).toMatch(/either fixed or variable/); expect(r.bad).toMatch(/fixed and variable go with a label list/);
 });

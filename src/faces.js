@@ -40,7 +40,7 @@ export function parseFaceBlock(raw){
   const n=normalise(raw); if(n.open) return {error:'A quote in the face block is not closed (every " needs a closing ")'};
   const clauses=splitTop(n.text,';'), head=clauses[0], opts=clauses.slice(1);
   if(/![a-z]/.test(head.replace(/"[^"]*"/g,'')) || opts.some(o=>/^![a-z]/.test(o))) return {error:OLD_FLAGS};
-  let faces=null, pick=null, seed, same=false, even=false, fullPack=null;
+  let faces=null, pick=null, seed, same=false, fixed=false, variable=false, fullPack=null;
   const mfull=/^(pack|faces)=(.*)$/.exec(head);
   if(mfull&&mfull[1]==='faces'){ const mm=/^\[(.*)\]$/.exec(mfull[2]); if(!mm) return {error:'faces= takes a list in square brackets: faces=["a","b"]'}; const r=parseList(mm[1]); if(r.error) return r; faces=r.faces; }
   else {
@@ -53,23 +53,25 @@ export function parseFaceBlock(raw){
   }
   for(const o of opts){
     if(o==='same') same=true;
-    else if(o==='even') even=true;   // PD-294.9: every word on the die at the size of the smallest (the default fits each word to its own face)
+    else if(o==='fixed') fixed=true;   // PD-294.9: every word on the die at the size of the smallest
+    else if(o==='variable') variable=true;   // the default, made explicit: each word is sized to fill its own face
     else if(/^seed=\d+$/.test(o)){ if(seed!==undefined) return {error:'The seed is given twice'}; seed=+o.slice(5); }
     else if(/^pick=\[[0-9:]+\]$/.test(o)){ if(!fullPack) return {error:'pick= goes with a pack'}; pick=o.slice(5); }
     else if(!o) return {error:'There is an empty option after ";"'};
-    else return {error:`Unknown face option "${o.replace(/^"|"$/g,'')}" (use same, even or seed=N)`}; }
-  if(even&&(fullPack||faces.kind!=='list')) return {error:'even goes with a label list, e.g. {"Red","Green";even}'};
+    else return {error:`Unknown face option "${o.replace(/^"|"$/g,'')}" (use same, fixed, variable or seed=N)`}; }
+  if(fixed&&variable) return {error:'Choose either fixed or variable, not both'};
+  if((fixed||variable)&&(fullPack||faces.kind!=='list')) return {error:'fixed and variable go with a label list, e.g. {"Red","Green";fixed}'};
   if(fullPack){
     if(pick){ if(fullPack.length>1) return {error:'pick= takes one pack'}; const r=parseList(`${fullPack[0]}${pick}`); if(r.error) return r; faces=r.faces; }
     else { if(seed!==undefined&&seed>MAX_SEED) return {error:`Seed ${seed} is too large (max ${MAX_SEED})`};
       const uniq=[...new Set(fullPack)], shuffled=seed!==undefined;   // shuffled: pack order never matters; natural order: as written
       return {faces:{kind:'deal',packs:shuffled?uniq.sort():uniq,...(shuffled?{seed}:{}),dice:same?'same':'different',order:shuffled?'shuffled':'ordered'}}; } }
   if(seed!==undefined) return {error:'A seed scrambles a whole pack; it does not go with a face list or pick'};
-  return {faces:even?{...faces,even:true}:faces};
+  return {faces:fixed?{...faces,fixed:true}:faces};
 }
 /* The normal form: {pack#n} or {"a","b"*2=7,noto:cat}, then ;same when it is not the default. */
 const fmtItem=i=>(i.label!==undefined?'"'+i.label+'"':i.g)+(i.count>1?'*'+i.count:'')+(i.value!==undefined?'='+i.value:'');
-export const fmtFaces=f=>f.kind==='list'?'{'+f.items.map(fmtItem).join(',')+(f.even?';even':'')+'}':'{'+f.packs.join('&')+(f.order==='shuffled'?'#'+f.seed:'')+(f.dice==='same'?';same':'')+'}';
+export const fmtFaces=f=>f.kind==='list'?'{'+f.items.map(fmtItem).join(',')+(f.fixed?';fixed':'')+'}':'{'+f.packs.join('&')+(f.order==='shuffled'?'#'+f.seed:'')+(f.dice==='same'?';same':'')+'}';
 /* a face list longer than the die's logical sides -> message, else null */
 export const listError=(f,sides)=>{ if(f.kind!=='list') return null; const n=f.items.reduce((a,i)=>a+i.count,0); return n>sides?`${n} faces listed for a d${sides}`:null; };
 const dealKey=f=>[f.packs.join('&'),f.seed,f.dice,f.order].join('|');
