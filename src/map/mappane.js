@@ -35,7 +35,7 @@ const lsKey = t => 'pd.table.map.' + ((t.meta && t.meta.roomId) || 'x');
 /** Tracker rows the DM keeps from players (for hidden monsters), read from the already-loaded local record. */
 export const hiddenRowsOf = () => (st.local && st.local.hiddenRows) || [];
 /** Once a map exists, a monster's initiative row stays private until its token stands on the board for players; a row added before placement used to be published (and kept in the public op log) (playtest run 10 P1). */
-export const monsterWithheld = (g, r) => !!(st.local && r && r.kind !== 'pc' && r.vis !== 'band' && r.vis !== 'exact' && !(g.pos && g.pos['m:' + r.name]));
+export const monsterWithheld = (g, r) => !!(st.local && r && r.kind !== 'pc' && !rowCid(Object.values(g.cards || {}), r) && r.vis !== 'band' && r.vis !== 'exact' && !(g.pos && g.pos['m:' + r.name]));
 export const noteWithheld = n => { st.withheld = n; };
 const rowLabel = (g, r) => { const id = rowCid(Object.values(g.cards), r), c = id && Object.values(g.cards).find(x => x.card.cid === id); return c ? c.card.name : r.name; };
 /** The DM's full map, from this device's storage. */
@@ -217,7 +217,8 @@ export function renderMap({ table: t, view, $, isDM, onChange, waiting = [] }) {
         $('div', { class: 'row' }, $('button', Object.assign({ class: 'primary', onclick: () => { const a = aimTpl(); if (!a) return; t.submit('g/tpl', { ...a, by: isDM ? undefined : myKey, spell: A.spell, save: A.save, dc: A.dc }); st.aim = null; redo(); } }, aimTpl() ? {} : { disabled: '' }), 'Cast'), $('button', { onclick: () => { st.aim = null; redo(); } }, 'Cancel'))));
     }
   }
-  if (isDM && st.sel && (m.staged || {})[st.sel]) { const key = st.sel; info.push($('div', { class: 'row' }, $('span', { class: 'muted' }, `${keyName(g, key)} is hidden from players. Tap a cell to move it.`), $('button', { class: 'small primary', onclick: () => { const p = m.staged[key], { [key]: _, ...rest } = m.staged; m.staged = rest; showRow(key); saveLocal(t, m); t.submit('g/place', { key, x: p.x, y: p.y, sz: p.sz }); st.sel = null; redo(); } }, 'Reveal token'))); }
+  if (isDM && st.sel && (m.staged || {})[st.sel]) { const key = st.sel; info.push($('div', { class: 'row' }, $('span', { class: 'muted' }, `${keyName(g, key)} is hidden from players. Tap a cell to move it.`), $('button', { class: 'small primary', onclick: () => { const p = m.staged[key]; if (kindAt(g.map || m, p.x, p.y) === 'u' || !stands(g.map || m, p.x, p.y, p.sz)) { st.hint = 'Reveal the fog on that spot first (Paint menu, Reveal), then tap Reveal token.'; return redo(); }   /* the reducer refuses a token on fog; the old click lost the token and logged the refused op (run 11 P1) */
+      const { [key]: _, ...rest } = m.staged; m.staged = rest; showRow(key); saveLocal(t, m); t.submit('g/place', { key, x: p.x, y: p.y, sz: p.sz }); st.sel = null; redo(); } }, 'Reveal token'))); }
   if (st.sel && g.pos[st.sel] && st.dest && st.dest.path) {
     const u = g.use[st.sel], rnd = g.proj ? g.proj.round : 0, tok = g.pos[st.sel];
     const hits = provokes(tok, st.dest.path, Object.entries(g.pos).filter(([k]) => k !== st.sel).map(([k, p]) => ({ key: k, ...p, hostile: k[0] !== st.sel[0], reacted: g.reacted[k] === rnd, conds: [] })), { disengaged: !!(u && u.dis) });

@@ -248,3 +248,21 @@ test('the board does not move under a finger (run 8 P2), a wall is never painted
   expect(await page.evaluate(() => Object.keys(window.__pdTable.view().game.pos).length)).toBe(2);
   await converged(page, b); expect(errs).toEqual([]);
 });
+
+test('Reveal token on a fogged cell is refused and the token stays staged; hand-typed PC rows are not withheld (playtest run 11 P1/P2)', async ({ app, page, context }) => {
+  const b = await twoPlayers(app, page, context);
+  await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
+  await page.getByRole('button', { name: 'Create map' }).click(); await until(b, () => !!window.__pdTable.view().game.map);
+  await page.evaluate(() => { window.__pd.bag.init = { round: 1, turn: 0, rows: [{ name: 'Troll', total: 12, kind: 'npc', hp: { cur: 7, max: 7 } }, { name: 'Thorn', total: 15, hp: { cur: 14, max: 20 } }] }; });
+  await page.getByRole('button', { name: 'Hide all' }).click(); await until(b, () => window.__pdTable.view().game.map.cells.every(c => c === 'u'));
+  await page.getByRole('button', { name: 'Place token' }).click(); await page.locator('#tabledrawer select[aria-label="Token to place"]').selectOption({ label: 'Troll' }); await cellAt(page, 6, 6);
+  await page.getByRole('button', { name: 'Move', exact: true }).click(); await cellAt(page, 6, 6);
+  await page.getByRole('button', { name: 'Reveal token' }).click();
+  await expect(page.locator('#tabledrawer .mapstatus')).toContainText('Reveal the fog');
+  const stagedLeft = await page.evaluate(() => { const j = JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => k.startsWith('pd.table.map.')))); return Object.keys(j.staged || {}); });
+  expect(stagedLeft).toEqual(['m:Troll']);
+  await page.waitForTimeout(800);
+  expect(await b.evaluate(() => (localStorage.getItem('game_table/v1') || '').includes('m:Troll'))).toBe(false);   // no refused op in the public log
+  // the hand-typed PC row (no kind) links to Thorn's card by name and is published; the Troll row stays private
+  await until(b, () => { const p = window.__pdTable.view().game.proj; return p && p.rows.some(r => r.name === 'Thorn') && !p.rows.some(r => r.name === 'Troll'); });
+});
