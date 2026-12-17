@@ -38,3 +38,23 @@ test('@quick an item and a list entry for one spell give one set of rows (the en
   expect(keys.some(k => k.endsWith(':sp-fireball'))).toBe(true);
   expect(keys.some(k => k.endsWith(':i2'))).toBe(true);
 });
+
+import { grantedSpells, expandedNames, DOMAIN_SPELLS, EXPANDED_LISTS, SPECIES_CANTRIPS } from '../src/spellgrants.js';
+import { listedSpells } from '../src/characters.js';
+test('@quick every granted and expanded spell name is in the pack', () => {
+  const names = [...Object.values(DOMAIN_SPELLS), ...Object.values(EXPANDED_LISTS)].flatMap(t => t.flatMap(([, n]) => n)).concat(Object.values(SPECIES_CANTRIPS).flat());
+  const gaps = ['Blindness/Deafness'];   // in the SRD but missing from the bundled pack text (pack extraction gap): the Fiend list names it anyway
+  for (const n of names) if (!gaps.includes(n)) expect(ref.spell(n), n).toBeTruthy();
+});
+test('@quick domain and oath spells arrive by level, are always prepared and give rows; the Fiend list widens the pick list; a Tiefling knows Thaumaturgy', () => {
+  const life = (level) => ({ id: 'c', name: 'C', class: 'Cleric', subclass: 'Life Domain', level, stats: { wis: { base: 16 } }, items: [] });
+  expect(grantedSpells(life(1)).map(e => e.name)).toEqual(['Bless', 'Cure Wounds']);
+  expect(grantedSpells(life(5)).map(e => e.name)).toEqual(['Bless', 'Cure Wounds', 'Lesser Restoration', 'Spiritual Weapon', 'Beacon of Hope', 'Revivify']);
+  expect(grantedSpells(life(1)).every(e => e.mode === 'always' && e.granted && e.src === 'Life Domain')).toBe(true);
+  expect(sheetRolls(life(1), ref).some(r => r.key === 'sheal:sp-cure-wounds')).toBe(true);
+  expect(listedSpells({ ...life(1), spells: [{ id: 'sp-bless', name: 'Bless', mode: 'class', prepared: true }] }).filter(e => e.name === 'Bless')).toHaveLength(1);   // a stored entry wins, no duplicate
+  expect(grantedSpells({ id: 'p', name: 'P', class: 'Paladin', subclass: 'Oath of Devotion', level: 2 })).toEqual([]);
+  expect(grantedSpells({ id: 'p', name: 'P', class: 'Paladin', subclass: 'Oath of Devotion', level: 3 }).map(e => e.name)).toEqual(['Protection from Evil and Good', 'Sanctuary']);
+  expect([...expandedNames({ id: 'w', name: 'W', class: 'Warlock', subclass: 'The Fiend', level: 5 })].sort()).toEqual(['blindness/deafness', 'burning hands', 'command', 'fireball', 'scorching ray', 'stinking cloud']);
+  expect(grantedSpells({ id: 't', name: 'T', class: 'Fighter', species: 'Tiefling', level: 1 }).map(e => e.name)).toEqual(['Thaumaturgy']);
+});

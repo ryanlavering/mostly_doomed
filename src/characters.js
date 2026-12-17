@@ -6,6 +6,7 @@ import { effectsOf, isStatic } from './effects.js';
 import { armorRollEffects, bonusOf } from './armor.js';
 import { itemRollEffects } from './magicitems.js';
 import { hasFeature, grantsOf } from './rules.js';
+import { grantedSpells } from './spellgrants.js';
 import { wieldOf, weaponAbility, trainedWith, styleFx, martialDie } from './weapons.js';
 import { ABILITIES as _ABILITIES, isInt, scoreOf as _scoreOf, abilityMod as _abilityMod, modOf as _modOf, profFor as _profFor, levelOf as _levelOf, profOf as _profOf } from './sheetmath.js';
 /* the pure derived-number helpers live in sheetmath.js so effects.js can use them without an import cycle; src/ modules may not re-export, so these are thin declarations */
@@ -272,6 +273,11 @@ export function spellEntries(ch) {
   }
   return out;
 }
+/** The spell list as the sheet uses it: the stored entries plus the spells the subclass and species give (always prepared, not stored, not removable). */
+export function listedSpells(ch) {
+  const mine = spellEntries(ch), names = new Set(mine.map(e => e.name.toLowerCase()));
+  return [...mine, ...grantedSpells(ch).filter(g => !names.has(g.name.toLowerCase()))];
+}
 function refRows(ch, ref) {
   const out = [], design = ch.design ? { design: ch.design } : {}, d20 = [{ count: 1, sides: 20, ...design }], wield = wieldOf(ch, ref);
   if (!wield.list.length || /^monk$/i.test(String(ch.class || '').trim())) {   // unarmed strike: shown when no weapon is equipped (and always for a Monk); always trained; a Monk uses the better of Str and Dex and the martial arts die
@@ -279,7 +285,7 @@ function refRows(ch, ref) {
     out.push({ key: 'atk:unarmed', kind: 'ATTACK', label: 'Unarmed strike attack', tags: ['attack', 'melee'], ability: ab, bonus: m + profOf(ch), terms: d20, parts: [...P, { src: 'Proficiency', value: profOf(ch) }], notes: [] });
     if (mk) out.push({ key: 'dmg:unarmed', kind: 'DAMAGE', label: `Unarmed strike damage (1d${martialDie(levelOf(ch))} Martial Arts)`, tags: ['damage', 'melee'], ability: ab, bonus: m, terms: [{ count: 1, sides: martialDie(levelOf(ch)) }], parts: P, notes: [] });
   }
-  const listed = new Set(spellEntries(ch).map(e => e.name.toLowerCase()));
+  const listed = new Set(listedSpells(ch).map(e => e.name.toLowerCase()));
   const addSpell = (sid, sp, ownCharges) => {
     const cab = ch.castAbility || CAST_AB[String(ch.class || '').toLowerCase()] || (sp.classes || []).map(c => CAST_AB[String(c).toLowerCase()]).find(Boolean) || 'int', cm = modOf(ch, cab) + profOf(ch);
     const dm = /(\d+d\d+)[^.]{0,40}?\bdamage\b/.exec(sp.text || '');
@@ -326,7 +332,7 @@ function refRows(ch, ref) {
     if (!charged && listed.has(String(sp.name).toLowerCase())) continue;   // the list entry carries this spell
     addSpell(it.id, sp, charged);
   }
-  for (const e of spellEntries(ch)) { const sp = ref.spell(e.name); if (sp && (e.mode === 'known' || e.mode === 'always' || e.prepared || sp.level === 0)) addSpell(e.id, sp, false); }   // list spells (c.spells) share the rows of item spells; row keys use the entry id; a spellbook spell has rows only when prepared (or a cantrip)
+  for (const e of listedSpells(ch)) { const sp = ref.spell(e.name); if (sp && (e.mode === 'known' || e.mode === 'always' || e.prepared || sp.level === 0)) addSpell(e.id, sp, false); }   // list spells (c.spells) share the rows of item spells; row keys use the entry id; a spellbook spell has rows only when prepared (or a cantrip)
   return out;
 }
 

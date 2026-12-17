@@ -91,3 +91,21 @@ test('S5: the DM look-up of a caster lists prepared spell attacks and save spell
   await expect(page.locator('#lookup [aria-label^="Cast Cone of Cold"]')).toHaveCount(0);   // in the book, not prepared
   const area = await app.run((pd, id) => pd.spellArea(id, 'Fireball'), id); expect(area && area.save).toBeTruthy();
 });
+
+test('S6: a Life cleric sees the domain spells as always prepared (no remove, not counted); a Fiend warlock finds the expanded list on the class filter', async ({ app, page }) => {
+  await app.open({ seed: 3 });
+  const id = await make(app, { class: 'Cleric', subclass: 'Life Domain', level: 3, stats: { wis: { base: 16 } } });
+  await app.nav.openSheet(); await page.locator('#charlist .ch-subtab', { hasText: /^Spells/ }).click();
+  await expect(page.locator('.ch-spell[data-id="sp-bless"] .ch-mark', { hasText: 'always' })).toBeVisible();
+  await expect(page.locator('#chspellcount')).toContainText('Prepared 0 of 6');
+  await page.locator('.ch-spell[data-id="sp-spiritual-weapon"] .ch-spellname').click();
+  await expect(page.locator('.ch-spelltext')).toContainText('Life Domain'); await expect(page.locator('.ch-spell[data-id="sp-spiritual-weapon"] [data-act="spell-remove"]')).toHaveCount(0);
+  expect((await app.run((pd, id) => pd.charOps.find(id).spells, id)) ?? []).toEqual([]);   // nothing stored: it is derived from the subclass
+});
+test('S6: a Fiend warlock can add Burning Hands with the class filter on', async ({ app, page }) => {
+  await app.open({ seed: 3 });
+  await make(app, { class: 'Warlock', subclass: 'The Fiend', level: 3, stats: { cha: { base: 16 } } });
+  await app.nav.openSheet(); await page.locator('#charlist .ch-subtab', { hasText: /^Spells/ }).click();
+  await page.click('#chspelladd'); await page.fill('#chspellq', 'burning hands');
+  await expect(page.locator('#chspellres .ch-spellres-row[data-name="Burning Hands"]')).toBeVisible();
+});
