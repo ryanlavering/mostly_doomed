@@ -650,3 +650,4 @@ body.dense #sheetpane #chsituation .ch-chip{min-height:32px}   /* the switches a
 .ch-spellacts{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}.ch-spellacts button{min-height:40px}
 .ch-castbtn{min-height:40px;min-width:48px;padding:0 10px}.ch-castbtn.dim{opacity:.6}.ch-castpick{flex:1 1 100%;display:flex;align-items:center;gap:6px;padding:2px 0 6px}
 @media (max-width:760px){.ch-prep span{display:none}}
+#charlist .ch-castbtn,#charlist .ch-spellacts .btn{min-height:40px;min-width:48px;padding:0 10px}#charlist .ch-spellres-row .btn,#charlist #chspelladd{min-height:40px}   /* #charlist .btn sets its own padding: match its weight so the 40px tap targets hold */
