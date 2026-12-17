@@ -51,6 +51,9 @@ for (const cfg of Object.keys(CONFIGS)) {
     await snap('07-goblin-walked', page, thorn, mira);
     // next turn: Goblin, then Mira (real hook), and Mira casts a cone at the goblin
     await expect(thorn.locator('#tabledrawer .mapstatus')).toContainText(/Waiting for you: 1 reaction/);   // the OA prompt is signalled above the board
+    // run 13 P2: taking the opportunity attack shows its total in the strip above the board, not only in a feed at the bottom of the drawer
+    await thorn.locator('#tabledrawer [data-pending]').getByRole('button', { name: 'Attack' }).click();
+    await expect(thorn.locator('#tabledrawer .mapstatus')).toContainText(/attacks Goblin: \d+/);
     console.log('SESSION thornStrip', await thorn.locator('#tabledrawer .mapstatus').innerText());
     await page.evaluate(() => { window.__pd.nextTurn(); window.__pd.nextTurn(); });
     await until(mira, () => { const r = window.__pdTable.view().game.proj.rows; return r[2].active; });

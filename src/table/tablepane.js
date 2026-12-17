@@ -7,7 +7,7 @@ import { projectTracker, publicCard, publicRoll, rebuildTracker } from './projec
 import { passivePerception, speedOf } from '../characters.js';
 import { acOf } from '../armor.js';
 const acNow = ch => { try { const a = (!ch.system || ch.system === '5e') && acOf(ch, null); return a && Number.isFinite(a.ac) ? a.ac : ch.ac; } catch { return ch.ac; } };   // the sheet's worked-out AC (armor, Unarmored Defense...), the typed AC as fallback
-import { renderMap, publishMap, bgWhisper, exportLocal, importLocal, loadLocal, hiddenRowsOf, monsterWithheld, noteWithheld } from '../map/mappane.js';
+import { renderMap, publishMap, bgWhisper, exportLocal, importLocal, loadLocal, hiddenRowsOf, monsterWithheld, noteWithheld, mapNote } from '../map/mappane.js';
 import { targets as areaTargets } from '../map/template.js';
 
 const POLL_MS = 500;
@@ -97,7 +97,7 @@ function renderGame({ table: t, view, $ }) {
     const nameKey = k => k[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {}).card || {}).name || '?' : k.slice(2);
     const mine = g.oa.filter(o => o.tid === tidNow && (isDM || mineKey(o.reactor)));
     if (mine.length) kids.push($('div', { class: 'card', 'data-pending': '' }, $('h2', {}, 'Opportunity attacks'), inbox.hint ? $('p', { class: 'muted' }, inbox.hint) : null, ...mine.map(o => $('div', { class: 'prow' }, $('div', { class: 'nm' }, `${nameKey(o.reactor)} can attack ${nameKey(o.mover)}`),
-      $('button', { class: 'small', onclick: () => { const p = pd(), atk = o.reactor[0] === 'c' && p && typeof p.attacksOf === 'function' ? (p.attacksOf(o.reactor.slice(2)) || []).find(x => !x.ranged) : null; if (atk && typeof p.rollAttack === 'function') { try { p.rollAttack(o.reactor.slice(2), atk.key); } catch {} } else inbox.hint = 'Roll that attack on the sheet or tracker; the reaction is marked used.'; t.submit('g/react', { id: o.id, take: true }); } }, 'Attack'),
+      $('button', { class: 'small', onclick: () => { const p = pd(), atk = o.reactor[0] === 'c' && p && typeof p.attacksOf === 'function' ? (p.attacksOf(o.reactor.slice(2)) || []).find(x => !x.ranged) : null; if (atk && typeof p.rollAttack === 'function') { try { const r = p.rollAttack(o.reactor.slice(2), atk.key); mapNote(r && r.ok ? `${nameKey(o.reactor)} attacks ${nameKey(o.mover)}: ${r.total}${r.nat20 ? ' (natural 20!)' : r.nat1 ? ' (natural 1)' : ''}. Compare with their AC.` : 'Attack rolled.'); } catch {} } else { inbox.hint = 'Roll that attack on the sheet or tracker; the reaction is marked used.'; mapNote('Roll that attack on the sheet; the reaction is marked used.'); } t.submit('g/react', { id: o.id, take: true }); } }, 'Attack'),
       $('button', { class: 'small', onclick: () => t.submit('g/react', { id: o.id, take: false }) }, 'Pass'))))); }
   /* party */
   const cards = Object.entries(g.cards);

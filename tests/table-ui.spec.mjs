@@ -147,3 +147,21 @@ test('with a paint tool on, a two-finger drag pans the board and does not paint 
   const walls = await page.evaluate(() => (window.__pdTable.view().game.map.enc || '').match(/[Ww#]/g)?.length || 0);
   expect(walls).toBe(0);
 });
+
+test('phone: Create map and Cast area bring the board and the spell form into view (run 13 P2)', async ({ app, page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await app.open({ query: 'tablenet=loopback' });
+  await app.nav.toPlay(); await page.click('#partybtn'); await expect(page.locator('#tabledrawer')).toBeVisible();
+  await page.evaluate(() => window.__pdTable.start('Dana'));
+  await page.waitForFunction(() => window.__pdTable.view().ready);
+  const inView = sel => page.evaluate(s => { const e = document.querySelector('#tabledrawer ' + s); if (!e) return false; const r = e.getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight - 60; }, sel);
+  await page.getByRole('button', { name: 'Create map' }).click();
+  await page.waitForFunction(() => window.__pdTable.view().game.map);
+  await expect.poll(() => inView('.mapscroll'), { timeout: 5000 }).toBe(true);
+  // scroll down to the Cast area button, tap it: the form must be on screen afterwards
+  await page.getByRole('button', { name: 'Cast area' }).scrollIntoViewIfNeeded();
+  await page.getByRole('button', { name: 'Cast area' }).click();
+  await expect.poll(() => inView('[data-spellform]'), { timeout: 5000 }).toBe(true);
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect.poll(() => inView('.mapscroll'), { timeout: 5000 }).toBe(true);
+});
