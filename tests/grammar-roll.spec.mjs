@@ -5,16 +5,16 @@ test('parseNotation reads, prints and rejects face blocks; ordinary strings are 
   await app.reset(1);
   const r = await app.run(pd => {
     const f = s => { const p = pd.parseNotation(s, true); return p.error ? 'ERR ' + p.error : pd.fmtNotation(p.terms, p.mod, p.group); };
-    return { story: f('5d12{noto#1}'), spaced: f('5D12 { NOTO # 1 } + 2'), two: f('3d6{noto&memes#2}+2d8'), same: f('4d6{noto#1!same}'), ord: f('3d8{noto!ordered}'), kh: f('4d12kh2{noto#1}'),
+    return { story: f('5d12{noto#1}'), spaced: f('5D12 { NOTO # 1 } + 2'), two: f('3d6{noto&memes#2}+2d8'), same: f('4d6{noto#1;same}'), ord: f('3d8{noto}'), oldSame: f('d6{noto#1!same}'), kh: f('4d12kh2{noto#1}'),
       group: f('2x 2d6{noto#1}'), plain: ['4d6+2d10+3', 'd20adv+5', '2d20kl', '3d6kh2+1'].map(f),
       d4: f('d4{noto#1}'), d10: f('d10{noto#1}'), pct: f('d%{noto#1}'), nopack: f('d6{zzz#1}'), seed: f('d6{noto#2!ordered}'), big: f('9d20{symbols#1}'), junk: f('d6{noto#1'), cap: f('25d12{noto#1}') };
   });
   expect(r.story).toBe('5d12{noto#1}'); expect(r.spaced).toBe('5d12{noto#1}+2'); expect(r.two).toBe('3d6{memes&noto#2}+2d8');
-  expect(r.same).toBe('4d6{noto#1!same}'); expect(r.ord).toBe('3d8{noto!ordered}'); expect(r.kh).toBe('4d12kh2{noto#1}'); expect(r.group).toBe('2x 2d6{noto#1}');
+  expect(r.same).toBe('4d6{noto#1;same}'); expect(r.ord).toBe('3d8{noto}'); expect(r.oldSame).toMatch(/^ERR The old ! flags.*!same is now ;same/); expect(r.kh).toBe('4d12kh2{noto#1}'); expect(r.group).toBe('2x 2d6{noto#1}');
   expect(r.plain).toEqual(['4d6+2d10+3', '2d20kh1+5', '2d20kl1', '3d6kh2+1']);
   expect(r.d4).toBe('1d4{noto#1}'); expect(r.d10).toMatch(/^1d10\{noto#1\}/);   // issue #1: custom faces on every die, not just d6/d8/d12/d20
    expect(r.pct).toMatch(/^ERR.*d%/); expect(r.nopack).toBe('ERR No glyph pack "zzz"');
-  expect(r.seed).toMatch(/^ERR.*no seed/); expect(r.big).toMatch(/^ERR Set needs 180 faces; symbols holds 13/); expect(r.junk).toMatch(/^ERR/); expect(r.cap).toMatch(/^ERR Too many dice/);
+  expect(r.seed).toMatch(/^ERR.*!ordered is dropped/); expect(r.big).toMatch(/^ERR Set needs 180 faces; symbols holds 13/); expect(r.junk).toMatch(/^ERR/); expect(r.cap).toMatch(/^ERR Too many dice/);
 });
 
 test('rolling 5d12{noto#1} in normal mode paints glyphs, totals by index, and reads as a sentence once the Play option is on', async ({ shared: app }) => {

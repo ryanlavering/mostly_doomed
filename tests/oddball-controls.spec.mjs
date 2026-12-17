@@ -7,14 +7,15 @@ test('@quick grammar: canonical form, aliases, case and spacing', async ({ share
   await app.reset(1);
   const r = await app.run(pd => {
     const f = s => { const p = pd.parseNotation(s, true); return p.error ? 'ERR ' + p.error : pd.fmtNotation(p.terms, p.mod, p.group); };
-    const o = {}; for (const s of ['d7~long', '3d7~long', ' 3 D7 ~ LONG ', 'd7~barrel', 'd7~sphere', 'd7~round', 'd7', 'rd12', '2rd12', 'RD12', 'd12~rhombic', 'd12~rhomb', 'd12~RHOMBIC', 'd14', 'd16', 'd3~d6', 'd2~square', 'd2~flat', 'd2~bevel', 'd12~sphere', 'd12~barrel',
-      'd12~pentagonal', 'd24~pentagonal', 'd24~pent', 'd24~scal', 'd8~scalenohedron', 'd8~scal', 'd6~trap', 'd7~pointed', 'd7~prism', 'd7~prismatic', 'd7~longface', 'd7~gem', 'd7~faced', 'd5~faceted', 'd5~d10', 'd7~d14']) o[s] = f(s);
+    const o = {}; for (const s of ['d7~long', 'd6~trap', '3d7~long', ' 3 D7 ~ LONG ', 'd7~barrel', 'd7~sphere', 'd7~round', 'd7', 'rd12', '2rd12', 'RD12', 'd12~rhombic', 'd12~rhomb', 'd12~RHOMBIC', 'd14', 'd16', 'd3~d6', 'd2~square', 'd2~flat', 'd2~bevel', 'd12~sphere', 'd12~barrel',
+      'd12~pentagonal', 'd24~pentagonal', 'd24~pent', 'd24~scal', 'd8~scalenohedron', 'd7~pointed', 'd7~prism', 'd7~prismatic', 'd7~longface', 'd7~gem', 'd7~faced', 'd5~faceted', 'd5~d10', 'd7~d14']) o[s] = f(s);
     return o;
   });
   expect(r['d7~long']).toBe('1d7~long'); expect(r['3d7~long']).toBe('3d7~long'); expect(r[' 3 D7 ~ LONG ']).toBe('3d7~long');
   // Pass 3 item 1 / Pass 5b: no legacy aliases; only rd12 (saved settings) and the default's own name ~barrel survive (~sphere, ~longface and ~tuned are retired)
   expect(r['d7~barrel']).toBe('1d7'); expect(r['d7']).toBe('1d7'); expect(r['d12~barrel']).toBe('1d12~barrel'); expect(r['d7~sphere']).toMatch(/^ERR/); expect(r['d12~sphere']).toMatch(/^ERR/); expect(r['d7~longface']).toMatch(/^ERR/); expect(r['d7~gem']).toBe('1d7~gem');
-  for (const s of ['d7~round', 'd2~bevel', 'd2~flat', 'd12~rhomb', 'd12~pentagonal', 'd24~pentagonal', 'd8~scal', 'd6~trap', 'd7~pointed', 'd7~prismatic', 'd7~faced', 'd5~faceted']) expect(r[s], s).toMatch(/^ERR/);
+  for (const s of ['d7~round', 'd2~bevel', 'd2~flat', 'd12~pentagonal', 'd24~pentagonal', 'd7~pointed', 'd7~prismatic', 'd7~faced', 'd5~faceted']) expect(r[s], s).toMatch(/^ERR/);
+  expect(r['d12~rhomb']).toBe('1d12~rhombic'); expect(r['d6~trap']).toBe('1d6~trapezohedron');   // owner 2026-12-14: the shortest unique prefix of a variant is accepted
   for (const s of ['rd12', 'RD12', 'd12~rhombic', 'd12~RHOMBIC']) expect(r[s], s).toBe('1d12~rhombic');
   expect(r['2rd12']).toBe('2d12~rhombic'); expect(r['d14']).toBe('1d14'); expect(r['d16']).toBe('1d16'); expect(r['d3~d6']).toBe('1d3~d6'); expect(r['d2~square']).toBe('1d2~square');
   expect(r['d24~pent']).toBe('1d24~pent'); expect(r['d24~scal']).toMatch(/^ERR/);   // d24 has no scalenohedron
@@ -39,7 +40,7 @@ test('@quick grammar: collisions with counts, modifiers, keep, rerolls, designs,
   });
   expect(r.count).toBe('3d7~long+2'); expect(r.mod).toBe('1d7~long+1d3~d6-1'); expect(r.keep).toBe('4d7kh2~long'); expect(r.keepAfter).toContain('ERR');
   expect(r.reroll).toBe('1d7r1~long'); expect(r.rerollNo).toContain('ERR'); expect(r.rerollNum).toBe('4d12r<=2~rhombic'); expect(r.rd12r).toBe('1d12r1~rhombic'); expect(r.group).toBe('2x 3d7~long');
-  expect(r.d20adv).toBe('2d20kh1+1d7~long'); expect(r.faces).toBe('1d6{noto#1}~trapezohedron');   // issue #1: custom faces on oddball variants too
+  expect(r.d20adv).toBe('2d20kh1+1d7~long'); expect(r.faces).toBe('1d6~trapezohedron{noto#1}');   // issue #1: custom faces on oddball variants too
    expect(r.rerollAll).toContain('ERR'); expect(r.minus).toBe('1d12~rhombic-3');
   expect(r.early).toMatch(/^1d7@?.*~long$|^ERR No design/); expect(r.dash).toContain('not a variant');
 });

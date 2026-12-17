@@ -2,6 +2,32 @@
 
 User-facing changes. Versions are git tags.
 
+## 4.5.1
+
+### Changed
+- The What's new menu item leaves the menu once you have opened it, until the next release. Help > New! stays.
+
+## 4.5
+
+### Added
+- **`;fixed` / `;variable`** on a word list: `;fixed` sets every word at the size of the smallest; `;variable` (the default) fits each word to its own face.
+- **`rr`** keeps rerolling while a die matches (`4d6rr1`, up to 100 throws, the log shows each discarded value); `ro` is accepted as a spelling of `r`.
+- **Any script on a word die** (needs a device font); long unspaced text (Chinese, Japanese, Thai) wraps between words and the 32-character limit counts characters.
+- **Help > New!** with a Show me link per feature, one menu tingle per release, and the menu opens by itself only on a first visit. The release tour is gone.
+
+### Changed
+- The Help, What's new and Report a bug items sit together at the far end of the menu.
+
+## 4.4
+
+### Added
+- **Words on faces.** A label list puts words on any die: `d3~d6{"Red","Green","Blue sky"}` is a six-sided die showing three words; the word is the result and a face value (`"Yes"=7`) feeds the total. Works on every die shape (words run along the long axis of long dice), in the bag and bag sets, in the log, and in the 3MF/STL export. Any script works if the device has a font for it (Cyrillic, Greek, Hebrew, Arabic, Chinese, Japanese, Thai, emoji); long unspaced text wraps between words.
+- **`magic8`** in the roll box: the classic 20-answer 8-ball (`3magic8`, `d6+magic8`).
+- Face block grammar: `;same`, `#seed`, picks and slices.
+
+### Changed
+- The Size slider enlarges words as well as shrinking them; the Help and What's new items sit together at the far end of the menu.
+
 ## 4.3.1
 
 ### Added

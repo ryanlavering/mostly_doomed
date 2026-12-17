@@ -7,6 +7,7 @@ created_date: '2026-11-10T16:20:00Z'
 updated_date: '2026-11-12T23:15:00Z'
 labels:
   - epic
+  - v5.x
 milestone: m-1
 dependencies:
   - PD-68

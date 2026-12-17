@@ -529,7 +529,10 @@ export function resolveVariant(shapes,N,raw){
       if(!rm||!/^\d+$/.test(rm[2])) return {error:`${shown} needs a number: ${rname==='round'?'d'+N+'~round':'d'+N+'~'+rname}=${ROUND_MIN[base]} to 100`};
       const pct=+rm[2], lo=ROUND_MIN[base]; if(pct>100||pct<lo) return {error:`${shown} is out of range: ${base} roundness runs from ${lo} to 100`};
       return pct===100?{variant:base.includes('~')?base.split('~')[1]:null}:{variant:base.includes('~')?base.split('~')[1]+'='+pct:'round='+pct,round:true}; } }
-  const key=Object.prototype.hasOwnProperty.call(VARIANT_ALIASES,name)?VARIANT_ALIASES[name]:name;
+  let key=Object.prototype.hasOwnProperty.call(VARIANT_ALIASES,name)?VARIANT_ALIASES[name]:name;
+  if(key&&!vs.some(v=>v.variant===key)&&/^[a-z]+$/.test(key)){   // shortest unique prefix: d6~tr = d6~trapezohedron (an exact name or alias always wins)
+    const pre=[...new Set(vs.map(v=>v.variant).filter(x=>x&&x.startsWith(key)))];
+    if(pre.length===1) key=pre[0]; else if(pre.length>1) return {error:`d${N}~${name} could be ${pre.map(v=>'d'+N+'~'+v).join(', ')}; type a few more letters`}; }
   if(key==='') return {variant:null};
   if(key==='barrel'&&N%2&&shapes['d'+N].curved&&!defaultVariant(shapes,N)) return {variant:null};   // d7~barrel is the default barrel die; the canonical form drops it
   { const dv=defaultVariant(shapes,N); if(dv&&key===dv) return {variant:null}; }   // the die plain dN means at this threshold

@@ -32,9 +32,9 @@ test('create, edit, save, reload, delete a Story Dice set; the set text is the g
   await page.click('.ssreseed'); const f2 = await formula(page); expect(f2).not.toBe(f1);
   await page.fill('.ssseed', '42'); await page.locator('.ssseed').dispatchEvent('change'); expect(await formula(page)).toBe(f1);
   expect(await page.locator('.sssent').textContent()).toBe(preview1);   // same seed, same faces, same sentence
-  await page.selectOption('.ssdice', 'same'); expect(await formula(page)).toBe(f1.replace('}', '!same}'));
+  await page.selectOption('.ssdice', 'same'); expect(await formula(page)).toBe(f1.replace('}', ';same}'));
   await expect(page.locator('.ssuse')).toBeDisabled();   // the game only deals shuffled, different dice
-  await page.selectOption('.ssorder', 'ordered'); expect(await formula(page)).toMatch(/!same!ordered\}$/); await expect(page.locator('.ssseed')).toBeDisabled();
+  await page.selectOption('.ssorder', 'ordered'); expect(await formula(page)).toMatch(/;same\}$/); await expect(page.locator('.ssseed')).toBeDisabled();
   await page.selectOption('.ssdice', 'different'); await page.selectOption('.ssorder', 'shuffled');
   await page.fill('.ssseed', '42'); await page.locator('.ssseed').dispatchEvent('change');
   expect(await formula(page)).toBe(f1);

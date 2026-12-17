@@ -3,6 +3,7 @@ import { PACK_LIST } from './story.js';
 import { PACK_SRD51 } from './pack-srd51.js';
 import { APP_NAME, APP_VERSION, APP_BLURB, CREDITS } from './credits.js';
 import { PACKS } from './story-packs.js';
+import { RELEASES } from './release-notes.js';
 
 const ex=(code,says)=>({code,says});
 const GRAMMAR=[
@@ -10,7 +11,7 @@ const GRAMMAR=[
   ['Modifiers','Add or subtract numbers and other dice: 2d6+3, d20-1, 4d6+2d10+3.'],
   ['Keep or drop','kh keeps the highest, kl the lowest, dh drops the highest, dl drops the lowest. A number says how many (default 1).'],
   ['Advantage','d20adv rolls two d20 and keeps the higher; d20dis keeps the lower. "d20+5 adv" works too.'],
-  ['Reroll','r1 rerolls a 1 once per die; r<=2 rerolls 2 or less. Also r<N, r>N, r>=N. It goes before keep/drop.'],
+  ['Reroll','r1 rerolls a 1 once per die (ro1 means the same); r<=2 rerolls 2 or less. Also r<N, r>N, r>=N. It goes before keep/drop. rr keeps rerolling while the die still matches (4d6rr1: no 1s), up to 100 throws; the log shows each discarded value, like 1\u21923\u219214.'],
   ['Groups','3x d20+2 is three separate rolls of d20+2.'],
   ['Variants','d7~long picks a variant of an oddball die (More dice lists them for each N). d48~round=90 sets roundness (only the big round-able dice: d48, d60, d120 and a few d24 and d60 variants).'],
   ['Designs','d20@name uses the die design called "name" from your bag.'],
@@ -74,13 +75,28 @@ function aboutSection(){
     el('h3',null,'Glyph packs'),el('ul',{className:'hlp-credits'},...PACK_LIST.map(p=>el('li',null,el('b',null,p.name),`: ${p.credit}`)))];
 }
 
-function sections(dbg){
+/* The New! tab: the current release (short descriptions, each with an optional Show me link) and, below it, the notes of earlier releases. Screenshots come later. */
+function newSection(go,close){
+  const [cur,...older]=RELEASES, out=[el('h3',null,'New in '+cur.ver)];
+  for(const it of cur.items){ const row=el('div',{className:'hlp-new'},el('h4',null,it.title),el('p',null,it.text));
+    if(it.go&&go){ const msg=el('p',{className:'hlp-nomsg',hidden:true,role:'status'}), btn=el('button',{type:'button',className:'hlp-show',textContent:'Show me'});
+      btn.onclick=async()=>{ msg.hidden=true; btn.disabled=true; let r; try{ r=await go(it.go); }catch(e){ r={ok:false,reason:'Something went wrong: '+(e&&e.message||e)}; } btn.disabled=false;
+        if(r&&r.ok){ close(r.say); } else { msg.textContent="Can't show this right now. "+((r&&r.reason)||''); msg.hidden=false; } };
+      row.append(btn,msg); }
+    out.push(row); }
+  out.push(el('h3',null,'Earlier releases'));
+  for(const rel of older) out.push(el('div',{className:'hlp-old'},el('h4',null,rel.ver),el('ul',null,...rel.items.map(it=>el('li',null,el('b',null,it.title+'. '),it.text)))));
+  return out;
+}
+function sections(go,close,dbg){
   return [
+    ['new','New!',newSection(go,close)],
     ['roll','Rolling dice',[el('p',null,'Type a roll in the dock box and press Roll (or press R), or tap a preset chip. The Table tab sets up the dice; the Log tab keeps the history.'),
       el('h3',null,'Roll grammar'),dl(GRAMMAR),
       el('h3',null,'Examples'),el('table',{className:'hlp-ex'},...EXAMPLES.map(x=>el('tr',null,el('td',null,el('code',null,x.code)),el('td',null,x.says))))]],
-    ['faces','Custom faces and packs',[el('p',null,'A face block goes right after the dice: 5d12{noto#1}. It replaces the numbers with pictures. The roll result reads as the glyph names.'),dl([['{noto}','Pack name. Join packs with &: {noto&memes}.'],['#3','Shuffle seed: the same text gives the same faces on every device. Leave it out for a random deal.'],['!ordered','Faces in pack order (the small numbers below); no seed.'],['!same','Every die gets the same faces.'],['Limits','Works on every die except d%. Reroll (r) does not combine with it.']]),
-      el('h3',null,'Glyph packs'),el('p',null,'Small numbers are the position in the pack (what !ordered uses).'),...PACK_LIST.flatMap(p=>[el('h4',null,`${p.id}: ${p.name} (${p.count} glyphs)`),packGrid(p.id)]),
+    ['faces','Custom faces and packs',[el('p',null,'A face block goes right after the dice: 5d12{noto#1}. It replaces the numbers with pictures. The roll result reads as the glyph names.'),dl([['{noto}','Pack name: the faces in pack order (the small numbers below). Join packs with &: {noto&memes}.'],['#3','Shuffle seed: the same text gives the same scrambled faces on every device.'],[';same','After the pack: every die gets the same faces, e.g. {noto#1;same}.'],['{"Yes","No"}','Words instead of pictures: quoted labels, up to 32 characters, up to 20 of them. d6{"a","b"*2} puts b on two faces.'],['d3~d6{"Red","Green","Blue sky"}','A cube with three words, each on two faces. The word is the result.'],['d6{"a","b"*2=7}','*2 puts b on two faces, =7 makes b count 7 in the total. Faces you do not list keep their numbers.'],['d20{"Yes","No",...}','Up to 20 answers on a d20: a magic 8-ball. Quotes keep spaces and commas in a label.'],['{"a","b";fixed}','Add ;fixed to a word list so every word on the die is set at the size of the smallest one. The default is ;variable (you can write it): each word is sized to fill its own face.'],
+      ['magic8','Type magic8 in the roll box for the classic 20-answer 8-ball (a d20 with the 20 answers on its faces). 3magic8 rolls three; it combines with other dice, e.g. d6+magic8.'],['Limits','Words and packs work on every die except d%. You type the list, and a word die saves as a bag set like any other. Words fit every die shape; long answers get small on small faces. Any script works if your device has a font for it (Cyrillic, Greek, Hebrew, Arabic, Chinese, Japanese, Thai, emoji); long unspaced text wraps between words. Reroll (r) does not combine with custom faces.']]),
+      el('h3',null,'Glyph packs'),el('p',null,'Small numbers are the position in the pack (what {noto[12]} picks).'),...PACK_LIST.flatMap(p=>[el('h4',null,`${p.id}: ${p.name} (${p.count} glyphs)`),packGrid(p.id)]),
       el('p',null,'Natural 20 / natural 1 effects are off for a glyph d20: its faces are not numbers.')]],
     ['keys','Keys and gestures',[el('h3',null,'Keyboard'),dl(KEYS),el('h3',null,'Mouse and touch'),dl(MOUSE)]],
     ['table','Table settings',[dl(TABLE),el('p',null,'More dice (under the shape buttons) opens a two-column picker: sides on the left, variants on the right. Tap selects; double-click or long press adds one to the formula.')]],
@@ -89,11 +105,12 @@ function sections(dbg){
   ];
 }
 
-export function mountHelp(dbg){
-  let box=null, last=null;
+export function mountHelp(opts={}){
+  let box=null, last=null, say=null, sayT=0;
+  const closeWithNote=text=>{ api.close(); if(!text) return; if(!say){ say=el('div',{className:'hlp-say',role:'status'}); document.body.append(say); } say.textContent=text; say.hidden=false; clearTimeout(sayT); sayT=setTimeout(()=>{ say.hidden=true; },7000); };   // Show me: Help steps aside and a short note says what you are looking at
   const build=()=>{
-    const secs=sections(dbg), nav=el('nav',{className:'hlp-nav',role:'tablist','aria-label':'Help topics'}), body=el('div',{className:'hlp-body',tabIndex:0});
-    const show=id=>{ for(const b of nav.children) { const on=b.dataset.id===id; b.classList.toggle('on',on); b.setAttribute('aria-selected',String(on)); } body.replaceChildren(...secs.find(s=>s[0]===id)[2]); body.scrollTop=0; };
+    const secs=sections(opts.go,closeWithNote,opts.debug), nav=el('nav',{className:'hlp-nav',role:'tablist','aria-label':'Help topics'}), body=el('div',{className:'hlp-body',tabIndex:0});
+    const show=id=>{ for(const b of nav.children) { const on=b.dataset.id===id; b.classList.toggle('on',on); b.setAttribute('aria-selected',String(on)); } body.replaceChildren(...secs.find(s=>s[0]===id)[2]); body.scrollTop=0; if(api.onTab) api.onTab(id); };
     for(const [id,title] of secs) nav.append(el('button',{type:'button',role:'tab',textContent:title,onclick:()=>show(id)},)), nav.lastChild.dataset.id=id;
     const close=el('button',{type:'button',className:'hlp-x','aria-label':'Close help',textContent:'×',onclick:()=>api.close()});
     box=el('div',{id:'help',hidden:true},el('div',{className:'hlp-box',role:'dialog','aria-modal':'true','aria-labelledby':'hlp-t'},el('div',{className:'hlp-head'},el('b',{id:'hlp-t',textContent:'Help'}),el('span',{className:'hlp-k',textContent:'F1'}),close),el('div',{className:'hlp-main'},nav,body)));

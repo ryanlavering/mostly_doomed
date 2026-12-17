@@ -7,6 +7,7 @@ created_date: '2026-11-10T16:20:00Z'
 labels:
   - feature
   - camera
+  - whenever
 dependencies:
   - PD-67
 priority: low

@@ -16,7 +16,8 @@ import { SHAPES, assignLabels, hull, canonShape, registerRound } from './polyhed
 import { effectiveMark, ambiguousLabels } from './faceink.js';
 import { resolveVariant, variantList, defaultVariant, setFairMin, getFairMin, supportedSides, describeShape, faceHint, mappedTag, parseRoundId, roundId, hasRound, ROUND_MIN, dreidelStem, DREIDEL_LETTERS, DREIDEL_NAMES, dreidelInertia, dreidelCollider } from './oddball.js';
 import { FONTS, makeAtlas, LAYOUT_UNIT } from './atlas.js';
-import { buildGeometry, edgesFrames } from './geometry.js';
+import { splitBlocks } from './notation-split.js';
+import { buildGeometry, edgesFrames, wordFrames } from './geometry.js';
 import { mountExportPanel, runExport, run3mf, stlBase64 } from './export-ui.js';
 /* Stale-cache guard: the page (index.html) and these modules are separate files, and GitHub Pages lets browsers keep each for ~10 min, so right after a
    release a phone can pair an old index.html with new modules (missing elements: 'null is not an object'). Both carry the build id that scripts/build-pages.sh
@@ -154,7 +155,9 @@ import { LOG_MAX, canonD, designOK, emptyBag, parseBag, slug, thumbKey, uniqueId
 import { GLASS_FM, MAT_HARD, RING } from './sound-tables.js';
 import { SB, audioInit as audioInitM, audioStatus, hardnessFor, makeLimiter, makeSpatial, onImpact, playBlip, playChime, playFumble, playImpactNow, ringFor, rollTick, setSoundBackend, setVolume, sfx, tone, initSound, updateRolling, wrapAudioInit } from './sound.js';
 import { mountHelp } from './help.js';
-import { FACE_SIDES, dealError, dealTerms, faceName, fmtFaces, parseFaceBlock } from './faces.js';
+import { RELEASES } from './release-notes.js';
+const FIRST_RUN=(()=>{ try{ return !Object.keys(localStorage).some(k=>k.startsWith('prettydice')); }catch{ return false; } })();   // read before the app saves anything: a browser with no Pretty Dice memory is a first visit (the menu opens once)
+import { FACE_SIDES, MAGIC_8_BODY, dealError, dealTerms, faceName, fmtFaces, isMagic8, listError, parseFaceBlock } from './faces.js';
 import { GLYPH_BY_ID, PACK_LIST, adLibFor, dealGlyphs, fingerprint, hintFor, poolFor, sentenceFor, setStorySecret } from './story.js';
 import { createStoryTray } from './storyui.js';
 import { offerUndo, hideUndo, showNote, placeUndo, setUndoLog, liveUndoId, undoById } from './undotoast.js';
@@ -256,6 +259,8 @@ const designByRef=r=>bag&&bag.designs.find(d=>designRef(d.id)===r);
 /* "4d6 + 6d10@bone + 3" -> {terms:[{count,sides,design?}], mod}. strict: an @design that is not in the bag is an error (typed text); stored text just drops it. */
 function parseNotation(str,strict=false,opts){   /* opts.stats: allow character stat names (+dex, -str, +prof, +level) and return them as stats:[{name,sign}] for resolveRoll; without it a stat name is an error, so no other caller can drop one silently */
   const terms=[], stats=[]; let mod=0, n=0, group=1, note=null;
+  const sp=splitBlocks(str); if(sp.error) return {error:sp.error}; str=sp.text; const blocks=sp.blocks;
+  str=str.replace(/(?<![a-z0-9])(\d*)magic[ _-]?8(?![a-z0-9])/gi,(m,c)=>{ blocks.push(MAGIC_8_BODY); return c+'d20{'+(blocks.length-1)+'}'; });   /* owner 2026-12-15: typing magic8 (or 3magic8) is the 20-answer d20 (faces.js MAGIC_8); the face blocks are already set aside, so a quoted label "magic8" is untouched */   /* PD-294.1: face blocks {...} (case, spaces and quoted labels) are set aside before the text is lower-cased and split */
   { const gm=String(str).toLowerCase().match(/^\s*(\d+)\s*[x×]\s*(.*)$/); if(gm){ group=+gm[1]; str=gm[2]; if(group<2) return {error:'A group needs 2 or more rolls, e.g. 4x d20+2'}; } }   /* PD-142.14.1.2: "4x d20+2" = four separate rolls of d20+2 */
   { const am=String(str).toLowerCase().match(/^(.*[+-]\s*\d+)\s*(adv|dis)\s*$/); if(am&&/(^|[^\d])d20(?!\d)/.test(am[1])) str=am[1].replace(/(^|[^\d])d20(?!\d)/,'$1d20'+am[2]); }   /* PD-142.14.2.1.1: "d20+5 adv" = "d20adv+5" */
   const toks=String(str).toLowerCase().replace(/\s+/g,'').replace(/-/g,'+-').split('+').filter(Boolean);
@@ -264,11 +269,11 @@ function parseNotation(str,strict=false,opts){   /* opts.stats: allow character 
     let m, reroll=null, vname=null, neg=false, minv=0;
     if(/^-\d*d/.test(t)){ neg=true; t=t.slice(1); }   /* slice 2: a signed die, -1d4 (Bane, a penalty die) subtracts its total */
     if(/^\d*rd12(?!\d)/.test(t)){ t=t.replace(/^(\d*)rd12/,'$1d12'); vname='rhombic'; }   /* rd12 = d12~rhombic (old name, keeps working) */
-    { const vm=t.match(/^(\d*d(?:\d+|%))~([a-z0-9]+?(?:=[a-z0-9.]*)?)(?=@|\{|$)/); if(vm){ if(vname) return {error:'Give one ~variant per die (rd12 already means d12~rhombic)'}; vname=vm[2]; t=vm[1]+t.slice(vm[0].length); } }   /* ~variant straight after dN: d7~long, d7~long@bone */
+    { const vm=t.match(/^(\d*d(?:\d+|%))[~#]([a-z0-9]+?(?:=[a-z0-9.]*)?)(?=@|\{|$)/); if(vm){ if(vname) return {error:'Give one ~variant per die (rd12 already means d12~rhombic)'}; vname=vm[2]; t=vm[1]+t.slice(vm[0].length); } }   /* ~variant straight after dN: d7~long, d7~long@bone */
     { const hi=t.search(/[{@~]/), head=hi<0?t:t.slice(0,hi), tail=hi<0?'':t.slice(hi), mm=head.match(/m(\d+)(?!\d)/); if(mm&&/^\d*d(\d+|%)/.test(head)){ minv=+mm[1]; if(minv<2) return {error:'m needs 2 or more, e.g. 2d6m2'}; t=head.replace(mm[0],'')+tail; } }   /* slice 2: m2 = no die counts below 2 (a floor, like Elemental Adept) */
-    { const hi=t.search(/[{@~]/), head=hi<0?t:t.slice(0,hi), tail=hi<0?'':t.slice(hi), rm=head.match(/r(<=|>=|<|>)?(\d*)(?!\d)/);   /* PD-142.42.1: r1 r<N r<=N r>N r>=N, once per die, before keep/drop; may sit before or after kh/kl/adv */
-      if(rm&&/^\d*d(\d+|%)/.test(head)){ if(rm[2]==='') return {error:'r needs a number, e.g. d20r1 or 4d6r<=2'}; reroll={op:rm[1]||'=',v:+rm[2]}; t=head.replace(rm[0],'')+tail; } }
-    if((m=t.match(/^(\d*)d(\d+|%)(?:(kh|kl|dh|dl)(\d*)|(adv|dis))?(?:\{([^{}]*)\})?(?:@([a-z0-9_]+))?(?:~([a-z0-9]+(?:=[a-z0-9.]*)?))?$/))){ if(m[8]){ if(vname) return {error:'Give one ~variant per die'}; vname=m[8]; } let count=m[1]===''?1:+m[1]; const sides=m[2]==='%'?100:+m[2]; let design=null, keep=null;
+    { const hi=t.search(/[{@~]/), head=hi<0?t:t.slice(0,hi), tail=hi<0?'':t.slice(hi), rm=head.match(/r([ro])?(<=|>=|<|>)?(\d*)(?!\d)/);   /* ro = r (Roll20's spelling of reroll once); it prints back as r */   /* PD-142.42.1: r1 r<N r<=N r>N r>=N, once per die, before keep/drop; may sit before or after kh/kl/adv */
+      if(rm&&/^\d*d(\d+|%)/.test(head)){ if(rm[3]==='') return {error:'r needs a number, e.g. d20r1 or 4d6r<=2 (rr keeps rerolling while it matches: 4d6rr1)'}; reroll={op:rm[2]||'=',v:+rm[3],...(rm[1]==='r'?{repeat:true}:{})}; t=head.replace(rm[0],'')+tail; } }
+    if((m=t.match(/^(\d*)d(\d+|%)(?:(kh|kl|dh|dl)(\d*)|(adv|dis))?(?:\{([^{}]*)\})?(?:@([a-z0-9_]+))?(?:[~#]([a-z0-9]+(?:=[a-z0-9.]*)?))?$/))){ if(m[8]){ if(vname) return {error:'Give one ~variant per die'}; vname=m[8]; } let count=m[1]===''?1:+m[1]; const sides=m[2]==='%'?100:+m[2]; let design=null, keep=null;
       if(m[5]){ if(count>1||sides!==20) return {error:`"${m[5]}" goes on a single d20, e.g. d20${m[5]}`}; count=2; keep={mode:m[5]==='adv'?'h':'l',n:1}; }   /* PD-142.2: d20adv = 2d20kh1, d20dis = 2d20kl1 */
       else if(m[3]){ const q=m[4]===''?1:+m[4], dropping=m[3][0]==='d', n=dropping?count-q:q;
         if(q<1||n<1||n>count) return {error:dropping?`Can't drop ${q} of ${count} dice`:`Can't keep ${q} of ${count} dice`};
@@ -276,7 +281,8 @@ function parseNotation(str,strict=false,opts){   /* opts.stats: allow character 
       if(m[7]){ const e=designByRef(m[7]); if(e) design=e.id; else if(strict&&bag) return {error:`No design "@${m[7]}" in the bag`}; }
       let faces=null;   /* PD-167: a face block {pack#n!flags} puts glyphs from a pack on the faces (docs/design/custom-set-grammar.md) */
       if(m[6]!==undefined){ if(sides===100) return {error:"Custom faces don't work on d% (two dice); use d10"}; 
-        const fb=parseFaceBlock(m[6]); if(fb.error) return fb; faces=fb.faces; }
+        const raw=blocks[+m[6]]; if(raw===undefined) return {error:`Can't read "${t}"`};
+        const fb=parseFaceBlock(raw); if(fb.error) return fb; faces=fb.faces; const le=listError(faces,sides); if(le) return {error:le}; }
       if(!(sides in SIDES)&&sides!==100) return {error:sides===1?'d1 is parked (a one-sided die is not available yet); use d2 to d120':sides<1||sides>120?`d${m[2]} is out of range: any N from 2 to 120 works`:`d${m[2]} not supported${nearSides(sides)?' (nearest: '+nearSides(sides)+')':''} (use ${SIDE_LIST()})`};
       let variant=null; if(vname!==null){ const rv=resolveVariant(SHAPES,sides,vname); if(rv.error) return {error:rv.error}; variant=rv.variant===null?defaultVariant(SHAPES,sides):rv.variant; /* ~gem (the die plain dN means) drops to null in resolveVariant: build it as the gem, not the plain barrel (owner: a set of 10d9~gem loaded 10d9~barrel) */ if(rv.note) note=rv.note; if(rv.round) registerRound('d'+sides+'~'+variant); } else if(sides!==100) variant=defaultVariant(SHAPES,sides);   /* plain dN = the gem die only where no natural die exists and its record passes the fairness setting */   /* ~variant: aliases resolve to the canonical name, a default alias (d7~sphere) drops it (src/oddball.js) */
       if(reroll){ if(sides===100) return {error:"Reroll (r) doesn't work on d% (two dice); use d10"}; if(faces) return {error:"Reroll (r) doesn't work with custom faces"};
@@ -284,7 +290,7 @@ function parseNotation(str,strict=false,opts){   /* opts.stats: allow character 
       if(count<1) return {error:'Dice count must be at least 1'}; n+=count*(sides===100?2:1); terms.push({count,sides,...(neg?{neg:true}:{}),...(minv?{min:minv}:{}),...(design?{design}:{}),...(reroll?{reroll}:{}),...(keep?{keep}:{}),...(faces?{faces}:{}),...(variant?{variant}:{})}); }
     else if(/^-?\d+$/.test(t)) mod+=+t;
     else if((m=t.match(STAT_RE))){ if(!(opts&&opts.stats)) return {error:`${m[2]} needs a character`}; stats.push({name:m[2],sign:m[1]==='-'?-1:1}); }
-    else return {error:`Can't read "${t}"`};
+    else return {error:`Can't read "${t.replace(/\{(\d+)\}/g,(_,i)=>blocks[+i]===undefined?_:'{'+(blocks[+i].includes('"')?blocks[+i]:blocks[+i].toLowerCase().replace(/\s+/g,''))+'}')}"`};   // show the block as typed (lower-cased and unspaced as before, unless it holds quoted labels)
   }
   if(!terms.length) return {error:'Add at least one die'};
   if(n*group>MAXDICE) return {error:`Too many dice (${n*group}); max ${MAXDICE}`};
@@ -292,22 +298,24 @@ function parseNotation(str,strict=false,opts){   /* opts.stats: allow character 
   return {terms,mod,...(group>1?{group}:{}),...(note?{note}:{}),...(stats.length?{stats}:{})};
 }
 const keepTxt=t=>t.keep?`k${t.keep.mode}${t.keep.n}`:'';
-const rerollTxt=t=>t.reroll?`r${t.reroll.op==='='?'':t.reroll.op}${t.reroll.v}`:'';   // normal form puts r before any keep: 2d20r1kh1
+const rerollTxt=t=>t.reroll?`r${t.reroll.repeat?'r':''}${t.reroll.op==='='?'':t.reroll.op}${t.reroll.v}`:'';   // normal form puts r before any keep: 2d20r1kh1
 const rerollHit=(r,v)=>r.op==='<'?v<r.v:r.op==='<='?v<=r.v:r.op==='>'?v>r.v:r.op==='>='?v>=r.v:v===r.v;
 /* PD-142.42.1 per-die reroll: each die matching the condition is re-evaluated ONCE (the new value stands) before keep/drop; draw() supplies the new value. Returns the final values and the originals (undefined where a die kept its value). */
-function applyReroll(vals,t,draw){ const orig=[]; if(!t.reroll&&!t.min) return {vals,orig}; const out=vals.map((v,i)=>{ if(t.reroll&&rerollHit(t.reroll,v)){ orig[i]=v; v=draw(i,v); } return v; }); return minDie(out,orig,t); }
+function applyReroll(vals,t,draw){ const orig=[]; if(!t.reroll&&!t.min) return {vals,orig}; const out=vals.map((v,i)=>{ if(!t.reroll||!rerollHit(t.reroll,v)) return v; let chain=String(v), cur=draw(i,v); if(t.reroll.repeat) for(let n=1;n<RR_CAP&&rerollHit(t.reroll,cur);n++){ chain+='→'+cur; cur=draw(i,cur); } orig[i]=chain===String(v)?v:chain; return cur; }); return minDie(out,orig,t); }   // rr: keep throwing while the die matches (at most RR_CAP throws); orig is the chain of discarded values, 1→3
 /* slice 2: a floor per die (m2): applied after any reroll; the first value shows as 1→2 */
 function minDie(vals,orig,t){ if(!t.min) return {vals,orig}; const o=orig.slice(); return {vals:vals.map((v,i)=>{ if(v<t.min){ if(o[i]===undefined) o[i]=v; return t.min; } return v; }),orig:o}; }
 const sgn=t=>t.neg?-1:1;
+const RR_CAP=100;
 const dieTxt=(v,o)=>o!==undefined?`${o}→${v}`:v;
 /* the values of one term in a simulated roll (quick roll / group): rerolls come from the same stream, after the first throw of the term */
 function drawTerm(t,rnd){ const raw=[]; for(let i=0;i<t.count;i++) raw.push(1+Math.floor(rnd()*t.sides)); return applyReroll(raw,t,()=>1+Math.floor(rnd()*t.sides)); }
 const minTxt=t=>t.min?`m${t.min}`:'';
-const fmtNotation=(terms,mod,group)=>(group>1?group+'x ':'')+terms.map(t=>`${t.neg?'-':''}${t.count}d${t.sides===100?'%':t.sides}${rerollTxt(t)}${minTxt(t)}${keepTxt(t)}${t.faces?fmtFaces(t.faces):''}${t.design?'@'+designRef(t.design):''}${t.variant?'~'+t.variant:''}`).join('+').replace(/\+-/g,'-')+(mod?(mod>0?'+':'')+mod:'');
+const fmtNotation=(terms,mod,group)=>(group>1?group+'x ':'')+terms.map(t=>(t.neg?'-':'')+(t.sides===20&&!t.variant&&!t.keep&&!t.reroll&&isMagic8(t.faces)?(t.count>1?t.count:'')+'magic8':`${t.count}d${t.sides===100?'%':t.sides}${rerollTxt(t)}${minTxt(t)}${keepTxt(t)}${t.variant?'~'+t.variant:''}${t.faces?fmtFaces(t.faces):''}`)+(t.design?'@'+designRef(t.design):'')).join('+').replace(/\+-/g,'-')+(mod?(mod>0?'+':'')+mod:'');
 /* keep-highest / keep-lowest (PD-142.2): the dice that count and the ones set aside; ties keep the earlier die */
 function keepSum(vals,keep){ const idx=vals.map((_,i)=>i); if(keep&&keep.n<vals.length) idx.sort((a,b)=>keep.mode==='h'?vals[b]-vals[a]||a-b:vals[a]-vals[b]||a-b);
   const kept=new Set(keep&&keep.n<vals.length?idx.slice(0,keep.n):idx); return {sum:vals.reduce((a,v,i)=>a+(kept.has(i)?v:0),0),kept}; }
 const termTag=t=>t.variant?`~${t.variant}${mappedTag(SHAPES,'d'+t.sides+'~'+t.variant)}`:'';   // the die as typed, mapped dice labelled
+const hasFaceVals=rows=>rows.some(row=>row.some(g=>g&&g.value!==undefined));
 const keepLine=(t,vals,ks,names,noSum,orig=[])=>`${t.neg?'−':''}${t.count}d${t.sides===100?'%':t.sides}${rerollTxt(t)}${minTxt(t)}${keepTxt(t)}${termTag(t)}${t.src?' ('+t.src+')':''}: ${vals.map((v,i)=>{ const s=names&&names[i]?names[i]+'='+v:dieTxt(v,orig[i]); return ks.kept.has(i)?s:`(${s})`; }).join(names?' + ':'+')}${vals.length>1&&!noSum?' = '+(t.neg?'−':'')+ks.sum:''}`;   // noSum: glyph-only dice have no meaningful total. names: glyph names beside the values (PD-167)
 const isMulti=()=>state.shape==='set7'||state.shape==='custom';
 function gridLayout(n){ const cols=n===1?1:Math.ceil(Math.sqrt(n*1.5)), rows=Math.ceil(n/cols), sp=2.5;
@@ -319,9 +327,9 @@ function specsFor(shape){
     const dealt=dealTerms(p.terms);   // PD-167: glyph faces from the set's face blocks (a group's copies share them)
     for(let cp=0;cp<(p.group||1);cp++) p.terms.forEach((t,ti)=>{ for(let c=0;c<t.count;c++){
       if(t.sides===100){ list.push({id:'d10',labels:TENS,name:'d%',term:ti,copy:cp,part:'tens',design:t.design}, {id:'d10',labels:null,name:'d10',term:ti,copy:cp,part:'ones',design:t.design}); }
-      else { const vid=t.variant&&SHAPES[SIDES[t.sides]+'~'+t.variant]?SIDES[t.sides]+'~'+t.variant:SIDES[t.sides]; list.push({id:vid,labels:null,name:vid,term:ti,copy:cp,design:t.design,setGlyphs:dealt[ti]?dealt[ti][c]:null}); } } });
+      else { const vid=t.variant&&SHAPES[SIDES[t.sides]+'~'+t.variant]?SIDES[t.sides]+'~'+t.variant:SIDES[t.sides]; list.push({id:vid,labels:null,name:vid,term:ti,copy:cp,design:t.design,setGlyphs:dealt[ti]?dealt[ti][c]:null,wordFixed:!!(t.faces&&t.faces.fixed)}); } } });
     const L=gridLayout(list.length); customZoom=L.zoom; customHalfW=L.halfW;
-    return list.map((d,i)=>({id:d.id,verts:SHAPES[d.id].verts(),labels:d.labels||SHAPES[d.id].labels,x:L.pos(i)[0],y:L.pos(i)[1],name:d.name,term:d.term,copy:d.copy,part:d.part,design:d.design,glyphs:d.setGlyphs||(storyDeal&&storyDeal.glyphs[i]&&storyDeal.glyphs[i].length===SHAPES[d.id].labels.length?storyDeal.glyphs[i]:null)}));
+    return list.map((d,i)=>({id:d.id,verts:SHAPES[d.id].verts(),labels:d.labels||SHAPES[d.id].labels,x:L.pos(i)[0],y:L.pos(i)[1],name:d.name,term:d.term,copy:d.copy,part:d.part,design:d.design,fixed:d.wordFixed,glyphs:d.setGlyphs||(storyDeal&&storyDeal.glyphs[i]&&storyDeal.glyphs[i].length===SHAPES[d.id].labels.length?storyDeal.glyphs[i]:null)}));
   }
   const mk=(id,x,y,labels,name)=>({id,verts:SHAPES[id].verts(),labels:labels||SHAPES[id].labels,x,y,name:name||id});
   if(shape==='set7') return SET7.map(([id,x,y])=>id==='dpct'?mk('d10',x,y,TENS,'d%'):mk(id,x,y));
@@ -456,7 +464,7 @@ function buildDiceNow(keepRoll){
   specs.forEach(s=>{
     const own=s.design?lookFor(s.design):null, L=own||state;   // the look this die is made from
     const R=Math.max(...s.verts.map(v=>v.length())); s.verts.forEach(v=>v.multiplyScalar(1/R));
-    const key=[s.name,s.labels.join(','),L.font,L.numSoft,L.numMark,L.numStraddle,L.d4Style,L.d6Style,L.radius,L.numSize,L.numRot,L.panel,L.panelDepth,L.filigree,(SHAPES[s.id]||{}).dreidel?DRD.tip+'/'+DRD.bevel:'',NUMK_VER,s.glyphs?s.glyphs.map(g=>g.id).join(','):''].join('|');
+    const key=[s.name,s.labels.join(','),L.font,L.numSoft,L.numMark,L.numStraddle,L.d4Style,L.d6Style,L.radius,L.numSize,L.numRot,L.panel,L.panelDepth,L.filigree,(SHAPES[s.id]||{}).dreidel?DRD.tip+'/'+DRD.bevel:'',NUMK_VER,s.glyphs?s.glyphs.map(g=>g.id).join(','):'',s.fixed?'fixed':''].join('|');
     let part=nextParts.get(key)||partCache.get(key);
     if(!part){
       const SH=SHAPES[s.id]||{}, NN=SH.sides||s.labels.length, SK=shapeK(s.id,L.numSize,L.d6Style==='pips'&&s.labels.length===6&&!s.glyphs), NS=Math.max(L.numSize*(NN>24?Math.max(.8,1-.1*(NN-24)/36):1)*SK,NN>20?.45*Math.min(2,Math.sqrt(NN/20))*Math.min(1,SK):0);   /* legibility floor: faces shrink as the face count grows, so the smallest Size on a many-faced die prints at least .45 x sqrt(N/20) (x2 at most): d60 at the slider minimum is .78, not .45 (owner 2026-12-08) */ /* per-shape print size factor: the Size slider then means the same visual size on every shape */ let faces=hull(SH.displayVerts?SH.displayVerts().map(v=>v.clone().multiplyScalar(1/R)):s.verts), labs=SH.labelFaces?SH.labelFaces(faces):assignLabels(faces,s.labels), cellCap=null;
@@ -472,7 +480,7 @@ function buildDiceNow(keepRoll){
           const nCell=cellCap!=null?cellCap+1:faces.length, plan=straddlePlan(faces,labs,decalScale(NS),NSg/.65,L.font), fr=edgesFrames(faces,SH.smooth&&SH.sides<3?0:L.radius,NSg,{cols:Math.ceil(Math.sqrt(nCell)),unit:LAYOUT_UNIT.edges*(faces.length>60?.5:1)*opts.cellK,cellCap}), fb=new Set(plan.fallback.map(String));
           opts.edges=opts.edges.map(arr=>arr&&arr.filter(it=>fb.has(String(it.txt)))); opts.decals=decalPieces(plan,fr); opts.numScale=decalScale(NS); { const hRef=opts.decals.length?opts.decals[0].h:plan.refH; if(hRef>0){ const ox=fr.filter((F,k)=>labs[k]!=null).map(F=>F.opx).sort((a,b)=>a-b); opts.fbCap=hRef*opts.numScale/ox[ox.length>>1]; } }   opts.fbPoly=fr.map(F=>F?F.pts.map(P=>{ const v=P.clone().sub(F.C); return [v.dot(F.right)/F.opx,-v.dot(F.up)/F.opx]; }):null);   /* fbCap: the decals' cap height in atlas px, so the in-face (fallback) numerals print at the same size */   /* the Number size setting scales the decals like the in-face numerals */ opts.straddle={fallback:plan.fallback,n:plan.decals.length,hDie:plan.hDie}; } }   // long dice: numbers near the long edges, read the face that is down
       if(faces.length>60) opts={...opts,shrink:.5};
-      const atlasLabs=s.glyphs?labs.map(l=>s.glyphs[l-1]):labs, atlas=makeAtlas(cellCap!=null?cellCap+1:faces.length,cellCap!=null?[...atlasLabs.slice(0,cellCap),null]:atlasLabs,L.font,L.numSoft,s.name==='d%',L.filigree!=='none'?{...opts,hebrew:!!SH.dreidel,big:true,numSize:NS,mark:effectiveMark(L.numMark,opts.layout),amb:ambiguousLabels(atlasLabs,s.name==='d%')}:{...opts,hebrew:!!SH.dreidel,mark:effectiveMark(L.numMark,opts.layout),amb:ambiguousLabels(atlasLabs,s.name==='d%')}), frames=[], geo=buildGeometry(faces,atlas,SH.smooth&&SH.sides<3?0:SH.dreidel?L.radius*DRD.bevel:L.radius,NSg,L.numRot,{panel:L.panel,panelDepth:L.panelDepth,filigree:L.filigree,soft:L.numSoft,cellCap,frames});
+      const wf=s.glyphs&&s.glyphs.some(g=>g&&g.text)?wordFrames(faces,L.radius,L.numRot,SH.layout==='edges'):null, wopts=wf?{frames:wf,numSize:NSg,panel:L.panel,each:!s.fixed,axis:SH.layout==='edges'}:null, atlasLabs=s.glyphs?labs.map(l=>s.glyphs[l-1]):labs, atlas=makeAtlas(cellCap!=null?cellCap+1:faces.length,cellCap!=null?[...atlasLabs.slice(0,cellCap),null]:atlasLabs,L.font,L.numSoft,s.name==='d%',L.filigree!=='none'?{...opts,words:wopts,hebrew:!!SH.dreidel,big:true,numSize:NS,mark:effectiveMark(L.numMark,opts.layout),amb:ambiguousLabels(atlasLabs,s.name==='d%')}:{...opts,words:wopts,hebrew:!!SH.dreidel,mark:effectiveMark(L.numMark,opts.layout),amb:ambiguousLabels(atlasLabs,s.name==='d%')}), frames=[], geo=buildGeometry(faces,atlas,SH.smooth&&SH.sides<3?0:SH.dreidel?L.radius*DRD.bevel:L.radius,NSg,L.numRot,{panel:L.panel,panelDepth:L.panelDepth,filigree:L.filigree,soft:L.numSoft,cellCap,frames,wordAxis:!!wopts&&SH.layout==='edges'});
       part={faces,labs,atlas,geo,frames,panel:L.panel,straddle:opts.straddle||null};
     }
     nextParts.set(key,part);
@@ -518,8 +526,8 @@ function applyLook(){
   const S=SUBSTRATES[state.substrate];
   paintLook(state,U,dice.filter(d=>!d.look).map(d=>d.mat));
   for(const f of foreign.values()) paintLook(f.look,f.uni,dice.filter(d=>d.look===f.look).map(d=>d.mat));
-  { const cx=rollCtx&&state.shape==='custom'&&state.notation===rollCtx.notation?rollCtx:null;   /* a character's roll is titled by what it is (Athletics · Thorn), not only the formula (PD-142.14.6) */
-    $('name').textContent = ((cx?`${cx.label} (${cx.notation})`:state.shape==='custom'?currentDice().name:SHAPES[state.shape].label)+' · '+(state.substrate==='marble'?STONES[state.stone].label:S.label)).toUpperCase(); }
+  { const cx=rollCtx&&state.shape==='custom'&&state.notation===rollCtx.notation?rollCtx:null, full=(state.shape==='custom'?currentDice().name:SHAPES[state.shape].label), short=full.replace(/\{[^}]{24,}\}/g,'{…}');   // a long face block (the 20-answer Magic 8 is 385 characters) shows as {…} in the title; the full text is the tooltip
+    $('name').textContent = (cx?`${cx.label} (${cx.notation})`:short).toUpperCase()+' · '+(state.substrate==='marble'?STONES[state.stone].label:S.label).toUpperCase(); $('name').title=short!==full?full:''; }
   setVolume(); updateInclusions(); syncUI(); save(); scheduleCheckpoint();
 }
 const repaint=r=>{ if(state.paintMode!=='custom'&&state.substrate==='marble'&&STONES[state.stone]&&STONES[state.stone].paint) state.paint=STONES[state.stone].paint; else if(state.paintMode!=='custom') state.paint=pickPaint(state.colors,state.substrate,r||mulberry32(state.seed),state.paintMode); };
@@ -1321,7 +1329,7 @@ const setOps={
     let total=st.mod||0;
     if(st.group>1){ const g=rollGroup(st.terms,st.mod||0,st.group,()=>rng()), shown=g.totals.join(' · '); st.last={total:shown,at:Date.now()};
       addLog({set:st.name,notation:setNotation(st),total:shown,items:g.items,modText:'',quick:true}); showQuick(st.name,shown,g.items,''); return shown; }
-    const dealt=dealTerms(st.terms), glyphOnly=!st.mod&&st.terms.every((t,ti)=>dealt[ti]), items=st.terms.map((t,ti)=>{ const {vals:r,orig}=drawTerm(t,()=>rng()); const ks=keepSum(r,t.keep); total+=sgn(t)*ks.sum; return {sides:t.sides,design:t.design,text:keepLine({count:t.count,sides:t.sides,keep:t.keep,reroll:t.reroll,neg:t.neg,min:t.min,src:t.src},r,ks,dealt[ti]?r.map((v,i)=>faceName(dealt[ti][i][v-1])):null,glyphOnly,orig).replace(/^\d+d\d+/,m=>t.count+dieName(t.sides))}; });
+    const dealt=dealTerms(st.terms), glyphOnly=!st.mod&&st.terms.every((t,ti)=>dealt[ti]&&!hasFaceVals(dealt[ti])), items=st.terms.map((t,ti)=>{ const {vals:r0,orig}=drawTerm(t,()=>rng()), r=dealt[ti]?r0.map((v,i)=>{ const g=dealt[ti][i][v-1]; return g&&g.value!==undefined?g.value:v; }):r0;   /* a face's own value (list item =7) replaces its index in the total */ const ks=keepSum(r,t.keep); total+=sgn(t)*ks.sum; return {sides:t.sides,design:t.design,text:keepLine({count:t.count,sides:t.sides,keep:t.keep,reroll:t.reroll,neg:t.neg,min:t.min,src:t.src},r,ks,dealt[ti]?r0.map((v,i)=>faceName(dealt[ti][i][v-1])):null,glyphOnly,orig).replace(/^\d+d\d+/,m=>t.count+dieName(t.sides))}; });
     const modText=st.mod?`${st.mod>0?'+':''}${st.mod}`:'', detail=items.map(i=>i.text).join('  ·  ')+(modText?'  ·  '+modText:''); st.last={total,at:Date.now()};
     const look=st.table?lookupTable(st.table,total):null; const ex=typeof st.logExtra==='function'?st.logExtra(detail,total):{}; addLog({set:st.name,notation:setNotation(st),total:glyphOnly?'':String(total),detail,items,modText,quick:true,...(look?{lookup:look}:{}),...ex}); if(ex.notes&&ex.notes.length) st.onNotes&&st.onNotes(ex.notes); showQuick(st.name,total,items,modText,look||(ex.notes&&ex.notes.join(' · '))); return total; }
 };
@@ -1840,8 +1848,9 @@ dset($('resetview'),'<svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7M4
 for(const id of ['snd','spinbtn']) $(id).addEventListener('click',closeDrawer);
 document.addEventListener('pointerdown',e=>{ if(drawerEl.classList.contains('open')&&!drawerEl.contains(e.target)) closeDrawer(); },true);
 addEventListener('keydown',e=>{ if(e.key==='Escape'&&drawerEl.classList.contains('open')) closeDrawer(); });
-{ const q=new URLSearchParams(location.search), want=q.get('pill'); let seen=false; try{ seen=sessionStorage.getItem('pd.drawerSeen')==='1'; }catch{}
-  if(want==='1'||(want!=='0'&&!q.has('seed')&&!seen)){ try{ sessionStorage.setItem('pd.drawerSeen','1'); }catch{} setTimeout(()=>{ openDrawer(); setTimeout(closeDrawer,3200); },600); } }
+{ const q=new URLSearchParams(location.search), want=q.get('pill'); const show=want==='1'||(want!=='0'&&!q.has('seed')&&FIRST_RUN);   /* the menu opens by itself once, on a first visit (no stored memory); never on later loads. ?pill=1 forces it, ?pill=0 or ?seed suppresses it */
+  try{ localStorage.setItem('prettydice.menuShown','1'); }catch{}
+  if(show) setTimeout(()=>{ openDrawer(); setTimeout(closeDrawer,3200); },600); }
 $('layout').onclick=()=>{ toggleFull(); closeDrawer(); }; $('paneclose').onclick=()=>{ if(phoneMQ.matches&&roomNow()==='play'&&roomTab.play==='sheet'&&sheetChar()&&sheetH==='panel'){ stripScroll=document.querySelector('aside').scrollTop; setSheetH('strip'); } else setFull(true); }; $('paneopen').onclick=()=>{ if(phoneMQ.matches&&roomNow()==='play'&&roomTab.play==='sheet'&&sheetChar()) sheetH='strip'; setFull(false); syncStrip(); };
 { let on=false; try{ on=localStorage.getItem('prettydice.full')==='1'; }catch{} if(new URLSearchParams(location.search).get('full')) on=new URLSearchParams(location.search).get('full')==='1'; setFull(on,true); }
 /* Debug info (docs/design/replay-and-audit.md, step 1): the whole bag plus the UI position as one blob; names replaced when anonymize is on (the table is returned for the Help screen only). */
@@ -1858,9 +1867,28 @@ if(REPLAY){ const banner=el('div'); banner.id='replaybar'; banner.setAttribute('
   const boot=async()=>{ if(!window.__ready){ setTimeout(boot,200); return; } try{ const raw=localStorage.getItem(REPLAY_IN); if(!raw){ window.__replayDone=true; return; } localStorage.removeItem(REPLAY_IN); const blob=await decodeBlob(raw);
       await importBag(absoluteTimes(blob.snapshot.bag,blob.created||0),{replace:true}); applyUi(blob.snapshot.ui,ok=>{ msg.textContent='Replay: your own bag is untouched.'+(blob.build&&blob.build.sha&&window.__PD_SHA&&blob.build.sha!==window.__PD_SHA?` Captured on build ${blob.build.sha}, this is ${window.__PD_SHA}.`:'')+(ok?'':' (The screen could not be fully restored.)'); window.__replayDone=true; }); }catch(e){ msg.textContent='Replay could not load: '+e.message; window.__replayDone=true; } }; boot(); }
 async function debugInfo({anon=true}={}){ const steps=recorder.steps(), ss=recorder.startSnapshot(), {blob,table}=buildBlob({ steps, checkpoints:steps.length&&ss?[{at:0,snapshot:ss}]:[], bag:bagToJSON(), ui:captureUi(), seed:SEED||null, anon, viewport:{ w:innerWidth, h:innerHeight, dpr:window.devicePixelRatio||1, pointer:matchMedia('(pointer:coarse)').matches?'coarse':'fine', lite:LITE }, build:{ app:'4.3.1', engine:ENGINE_VERSION, sha:window.__PD_SHA||'dev' } }); const enc=await encodeBlob(blob); return {...enc,table,blob}; }
-{ const hp=mountHelp({info:debugInfo,trail,load:loadDebugInfo}); window.__help=hp; const hb=$('helpbtn'); dset(hb,'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.2 1-1.2 1.8M12 16.6v.01"/></svg>','Help (F1)'); hb.onclick=()=>{ hp.open(); }; }   // issue #2: F1 or this button
+/* Help > New! "Show me" (src/release-notes.js go spec): switch room and tab, fill the roll box if asked (no roll), pulse the control. Returns {ok} or {ok:false,reason}: Help then says why and stays open. */
+async function helpGo(g){
+  const wantDesign=g.room==='design', inDesign=document.body.classList.contains('design');
+  if(g.room&&wantDesign!==inDesign){ const sw=$('roomsw'); if(!sw||sw.disabled) return {ok:false,reason:'The '+(wantDesign?'Design':'Play')+' room is not available right now.'}; sw.click(); }
+  if(g.pane){ const pt=document.querySelector('#paneltabs [data-pane='+g.pane+']'); if(pt&&pt.offsetParent) pt.click(); }
+  let t=null; for(let n=0;n<25;n++){ t=[...document.querySelectorAll(g.anchor)].find(nfShown); if(t) break; await new Promise(r=>setTimeout(r,80)); }
+  if(!t) return {ok:false,reason:game&&!game.setup?'A game is running, so that control is hidden. Finish or leave the game, then try again.':'That control is not on screen here (it may be hidden by the layout or a setting).'};
+  if(g.fill){ const inp=$('rollbox'); if(!inp||inp.disabled) return {ok:false,reason:'The roll box is not available right now.'}; const p=parseNotation(g.fill,true); if(p.error) return {ok:false,reason:'That example cannot be loaded here: '+p.error};
+    inp.classList.remove('bad'); inp.value=g.fill; formulaSync(); dockPlace(); try{ inp.focus(); }catch{} }
+  t.classList.add('hlp-pulse'); setTimeout(()=>t.classList.remove('hlp-pulse'),2600); return {ok:true,say:g.say||''};
+}
+{ const hp=mountHelp({go:helpGo,debug:{info:debugInfo,trail,load:loadDebugInfo}}); window.__help=hp; const hb=$('helpbtn'); dset(hb,'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.2 1-1.2 1.8M12 16.6v.01"/></svg>','Help (F1)'); hb.onclick=()=>{ hp.open(); };   // issue #2: F1 or this button
+  /* What's new: one tingle per release (the id is the release number), on the menu button while the menu is shut and on the What's new item while it is open. Opening Help > New! (from the item, or any way) retires it for this release; the next release re-arms it. */
+  const WN_KEY='prettydice.whatsnew', CUR=RELEASES[0].ver, nb=$('newbtn'); let wnSeen=null; try{ wnSeen=localStorage.getItem(WN_KEY); }catch{}
+  if(FIRST_RUN&&wnSeen==null){ wnSeen=CUR; try{ localStorage.setItem(WN_KEY,CUR); }catch{} }   // a first-time visitor has nothing to catch up on
+  const wnSync=()=>{ const on=wnSeen!==CUR; for(const e of [nb,$('drawerbtn')]) e.toggleAttribute('data-new',on); nb.hidden=!on; };   // the item leaves the menu once seen, until the next release re-arms it (Help still has the New! tab)
+  dset(nb,'<svg viewBox="0 0 24 24"><path d="M12 3l2.1 5.2 5.4.4-4.1 3.5 1.3 5.4L12 14.6 7.3 17.5l1.3-5.4-4.1-3.5 5.4-.4z"/></svg>',"What's new");
+  nb.onclick=()=>{ closeDrawer(); hp.open('new'); };
+  hp.onTab=id=>{ if(id==='new'&&wnSeen!==CUR){ wnSeen=CUR; try{ localStorage.setItem(WN_KEY,CUR); }catch{} wnSync(); } };
+  wnSync(); window.__wn={ seen:()=>wnSeen, cur:CUR }; }
 /* PD-248: Report a bug = a plain link (the artifact viewer only opens other sites by <a target=_blank>) to the GitHub issue form; the href is refreshed on hover/focus/touch so the prefilled context (version, room, screen, browser) is current. Nothing is sent until the user submits on GitHub. */
-{ const BUG_URL='https://github.com/ryanlavering/pretty_dice/issues/new', APP_VERSION='4.3.1', a=$('bugbtn');
+{ const BUG_URL='https://github.com/ryanlavering/pretty_dice/issues/new', APP_VERSION=RELEASES[0].ver, a=$('bugbtn');
   dset(a,'<svg viewBox="0 0 24 24"><path d="M9 8V6.5a3 3 0 0 1 6 0V8M7 8h10v6a5 5 0 0 1-10 0zM12 11v8M7 12H3.5M17 12h3.5M7.5 16.5 4.5 18.5M16.5 16.5l3 2M7.5 8.5 5 6.5M16.5 8.5 19 6.5"/></svg>','Report a bug');
   const href=()=>{ const room=document.body.classList.contains('design')?'Design':'Play', ua=(navigator.userAgent.match(/(Firefox|Edg|Chrome|Version)\/[\d.]+/)||['unknown'])[0], touch=matchMedia('(pointer:coarse)').matches?'touch':'mouse', dev=touch==='touch'?'mobile':'desktop';
     const ctx=`Version: ${APP_VERSION} (engine ${ENGINE_VERSION})\nDevice: ${dev}\nRoom: ${room}\nScreen: ${innerWidth}x${innerHeight}, ${touch}\nBrowser: ${ua}`;
@@ -1900,15 +1928,10 @@ const NF_ALL=[
   {id:'CH-10', rev:1, room:'play', pane:'table', anchor:'#rollbox', text:'Stage 8, the creator: + Add character now opens a creator. Type or press the dice for a name, species, class and background, choose a leaning (Brute, Sneak, Scholar, Paladin, Charmer, Goblin), then make the six scores: Roll (each row To the mat, or the lightning bolt; favoured abilities roll 5d6 keep 3, others 4d6 keep 3, against 3d6), Standard array, Point buy (27 points) or type them later. Fill it all in for me does everything at once; Create makes the character. Edit also has a dice button on name, species, class and background, and Notes has one for alignment. Check: pick Sneak, tap Fill it all in for me, then Create.', card:'Characters 10: creator'}
 ];
 // PD-164: release tour. build-static.py --artifact --release-tour (the release build: no review flag) injects window.__PD_RELEASE_TOUR='4.1'; the same dot/box/Prev/Next machinery then walks NF_RELEASE instead of NF_ALL, remembered per version under its own key. Never active in a review build or the plain app. pane = Play tab to open first.
-const NF_TOUR=window.__PD_REVIEW?null:(window.__PD_RELEASE_TOUR||null);
-const NF_RELEASE=[
-  {id:'T1', rev:3, room:'design', anchor:'#mdbtn', text:'More dice: oddball dice for almost every N from d2 to d120, with barrel, long, gem and gum variants. Plain dN picks the best fair version; Approx. dice at least X% fair sets the bar. Even N barrels read the face on top, centred.'},
-  {id:'T2', rev:1, room:'play', anchor:'#rollbox', text:'The camera fits all the dice once, when the last one stops, and leaves you alone after you orbit or zoom.'},
-  {id:'T3', rev:3, room:'design', anchor:'#exp3d', text:'Save & export > Export STL (3D print): STL or 3MF in mm, flat or tip down with supports, number depth and grow; a whole set lays out on one plate.'},
-].map(f=>({...f, card:"What's new in "+NF_TOUR}));
-const NEW_FEATURES=NF_TOUR?NF_RELEASE:NF_ALL.filter(f=>!(window.__PD_RETIRED||[]).includes(f.id));
+const NF_TOUR=null;   // the release tour is gone: a release is announced by Help > New! and one menu tingle (src/release-notes.js)
+const NEW_FEATURES=NF_ALL.filter(f=>!(window.__PD_RETIRED||[]).includes(f.id));
 
-const NF_ON=!!(window.__PD_REVIEW||NF_TOUR||new URLSearchParams(location.search).get('new')==='1'), NFKEY=NF_TOUR?'prettydice.tour.'+NF_TOUR:'prettydice.seen';
+const NF_ON=!!(window.__PD_REVIEW||new URLSearchParams(location.search).get('new')==='1'), NFKEY=NF_TOUR?'prettydice.tour.'+NF_TOUR:'prettydice.seen';
 let nfSeen=new Set(); try{ nfSeen=new Set(JSON.parse(localStorage.getItem(NFKEY)||'[]')); }catch{}
 const nfKey=f=>f.id+'@'+f.rev, nfUnseen=()=>NEW_FEATURES.filter(f=>!nfSeen.has(nfKey(f)));
 const nfSave=()=>{ try{ localStorage.setItem(NFKEY,JSON.stringify([...nfSeen])); }catch{} };
@@ -2311,7 +2334,7 @@ function faceCheck(why){ if(!rolling||!world||!settled||!recFaces||restoring||pl
   if(!bad.length) return false;
   bad.forEach(i=>faceWarn(i,recFaces[i],now[i].label,why)); recFaces=now.map(p=>p.label); finishRoll(); return true; }
 function reconcileParts(parts,why){ const now=readResult(); now.forEach((p,i)=>{ if(parts[i]&&p.label!==parts[i].label){ faceWarn(i,parts[i].label,p.label,why); parts[i]=p; } }); return parts; }
-/* PD-212 physics reroll (the r modifier): after the dice settle, those whose FINAL face matches the condition get a green ring for RR_HOLD s and are then re-thrown alone, like leaning dice. Once per die: rrOrig holds the first value of a die already re-thrown (it is final even if it matches again). rrPend: the dice waiting (auto: for the ring time; manual: for the chip). */
+/* PD-212 physics reroll (the r modifier): after the dice settle, those whose FINAL face matches the condition get a green ring for RR_HOLD s and are then re-thrown alone, like leaning dice. Once per die: rrOrig holds the discarded values of a die already re-thrown ("1" or, with rr, "1→3"); with r it is final even if it matches again. rrPend: the dice waiting (auto: for the ring time; manual: for the chip). */
 const RR_HOLD=1; let rrPend=null, rrOrig=new Map(), rrKeep={}, rrRings=[], rrAccept=false, rrQuiet=false;
 const rrInfo=(vals,ids)=>({vals,orig:ids.map(i=>rrOrig.get(i))});   // the values as read now (re-thrown dice show the new face) and the first values, for the 1\u219214 text
 function dropRrRings(){ for(const m of rrRings){ m.parent&&m.parent.remove(m); m.geometry.dispose(); m.material.dispose(); } rrRings=[]; }
@@ -2322,7 +2345,7 @@ function holdForReroll(idx,vals){ const t=rrPend?rrPend.t:0; dropRrRings(); rrPe
     m.rotation.x=-Math.PI/2; m.userData={i,y:TABLE_Y+.03}; m.position.set(bodies[i].position.x,m.userData.y,bodies[i].position.z); rig.add(m); rrRings.push(m); }
   const R=$('result'); R.textContent=''; R.classList.remove('on','crit','fumble'); if(rrPend.manual) document.body.classList.remove('throwing'); updateLeanUI(); if(rrPend.manual) R.classList.add('on'); }   // the result is held until the reroll has settled (like a lean chip, but the total is not shown yet)
 function pulseReroll(dt){ const o=.8+.2*Math.sin(performance.now()/1000*4.5); for(const m of rrRings) m.material.opacity=o; if(rrPend&&!rrPend.manual){ rrPend.t+=dt; if(rrPend.t>=RR_HOLD) fireReroll(); } }
-function fireReroll(){ if(!rrPend||!rolling||!world||!settled) return; const {idx,vals}=rrPend; rrPend=null; dropRrRings(); for(const i of idx) rrOrig.set(i,vals.get(i));
+function fireReroll(){ if(!rrPend||!rolling||!world||!settled) return; const {idx,vals}=rrPend; rrPend=null; dropRrRings(); for(const i of idx) rrOrig.set(i,rrOrig.has(i)?rrOrig.get(i)+'→'+vals.get(i):vals.get(i));   /* rr: a die thrown again adds its discarded value to the chain, 1→3 */
   rrKeep={}; bodies.forEach((b,i)=>{ if(idx.includes(i)) return; const q=new THREE.Quaternion(b.quaternion.x,b.quaternion.y,b.quaternion.z,b.quaternion.w); rrKeep[i]={q,y:b.position.y,label:faceLabel(i,q)}; }); restoreTries=0;   /* PD-212: every die not thrown is held in place: if the thrown dice bump it, it is put back on its face (the hold routine) and it never rings or rerolls */
 
   const R=$('result'); R.querySelectorAll('.relean').forEach(e=>e.remove()); clearFx(); R.classList.remove('on'); settled=false; rerollPhase=true; fitArmed=true; fitTarget=null; rollT=0; restT=0; freeTries=0; document.body.classList.add('throwing'); dropIn(idx); }
@@ -2345,10 +2368,10 @@ function finishRoll(){ restT=0; if(placing){ settled=true; return; }
   alone.forEach((a,i)=>{ if(a&&tiltInfo(i).void) alone[i]=false; });   // void rests are not touched by the gentle-wake step below
   if(alone.some(Boolean)&&freeTries<2){ freeTries++; rollT=Math.min(rollT,4); bodies.forEach((b,i)=>{ if(!alone[i]) return; b.free=true; b.angularDamping=.05; b.linearDamping=.02; b.wakeUp(); b.slowT=-1.2; }); leanDice=[]; return; }   // no kick (owner 2026-12-07: nothing may add energy to a die at rest): wake it with light damping and let gravity alone finish the job; if it still lies leaning after two waits it is read as it lies and flagged
   settled=true; showLeans(); recFaces=parts.map(p=>p.label); if(recorder.on) recorder.noteRoll({n:state.notation,faces:recFaces.slice()});
-  const fmt=(d,p)=> d.name==='d10'&&p.label===0 ? 10 : d.name==='d%' ? String(p.label).padStart(2,'0') : p.label;
+  const fmt=(d,p)=>{ const g=d.glyphs&&d.glyphs[p.label-1]; if(g&&g.value!==undefined) return g.value; return fmt0(d,p); }, fmt0=(d,p)=> d.name==='d10'&&p.label===0 ? 10 : d.name==='d%' ? String(p.label).padStart(2,'0') : p.label;
   droppedDice=new Set();
   if(!game&&!rrAccept&&state.shape==='custom'&&!leanDice.some(Boolean)){ const P0=parseNotation(state.notation), pend=[], vals=new Map();   // PD-212: dice whose final face matches r get the ring, then a real re-throw (once per die)
-    if(!P0.error&&P0.terms.some(t=>t.reroll)) dice.forEach((d,i)=>{ const t=P0.terms[d.term]; if(!t||!t.reroll||d.part||rrOrig.size) return; const v=fmt(d,parts[i]); if(rerollHit(t.reroll,v)){ pend.push(i); vals.set(i,v); } });
+    if(!P0.error&&P0.terms.some(t=>t.reroll)) dice.forEach((d,i)=>{ const t=P0.terms[d.term]; if(!t||!t.reroll||d.part) return; if(rrOrig.has(i)&&!(t.reroll.repeat&&String(rrOrig.get(i)).split('→').length<RR_CAP)) return;   /* r: once per die; rr: again while it still matches (at most RR_CAP throws) */ const v=fmt(d,parts[i]); if(rerollHit(t.reroll,v)){ pend.push(i); vals.set(i,v); } });
     if(pend.length){ holdForReroll(pend,vals); return; } }
   if(rrPend){ dropRrRings(); rrPend=null; }
   let main, sub='', subItems=null, subMod='', storyText='', glyphLog=false;
@@ -2367,7 +2390,7 @@ function finishRoll(){ restT=0; if(placing){ settled=true; return; }
     groups.forEach((g,i)=>{ groups[i]=rr[i].vals; });
     const ks=groups.map((g,i)=>keepSum(g,P.terms[i].keep)), sums=ks.map((k,i)=>sgn(P.terms[i])*k.sum), total=sums.reduce((a,b)=>a+b,0)+P.mod;
     ks.forEach((k,ti)=>gI[ti].forEach((di,j)=>{ if(!k.kept.has(j)) droppedDice.add(di); }));   // dice dropped by keep/drop/adv/dis: they do not count, so no nat 20 / nat 1 effect for them
-    main=String(total); const glyphOnly=G===1&&!P.mod&&gN.every(a=>a.length&&a.every(Boolean)); glyphLog=glyphOnly;
+    main=String(total); const hasVal=dice.some(d=>d.glyphs&&d.glyphs.some(g=>g&&g.value!==undefined)), glyphOnly=G===1&&!P.mod&&!hasVal&&gN.every(a=>a.length&&a.every(Boolean));   /* face values given in the list make the total real again */ glyphLog=glyphOnly;
     if(P.terms.some(t=>t.faces)){ const ids=[]; dice.forEach((d,i)=>{ if(d.glyphs&&P.terms[d.term].faces&&!droppedDice.has(i)) ids.push(d.glyphs[parts[i].label-1].id); }); if(ids.length&&(state.storyLine||game)) storyText=sentenceFor(ids,0).text; }   // owner 2026-12-07: no story sentence in a regular roll unless the Play option is on (a game keeps it)   // PD-167: a set with glyph faces reads as a sentence
     if(P.terms.length>1||P.terms[0].count>1||P.mod||P.terms[0].keep||P.terms[0].reroll||P.terms.some(t=>t.faces||(t.variant&&mappedTag(SHAPES,'d'+t.sides+'~'+t.variant)))){ subItems=P.terms.map((t,i)=>({sides:t.sides,design:t.design,text:keepLine(rollCtx&&rollCtx.srcs&&rollCtx.srcs[i]?{...t,src:rollCtx.srcs[i]}:t,groups[i],ks[i],gN[i].some(Boolean)?gN[i]:null,glyphOnly,origs[i])})); subMod=(P.mod?`${P.mod>0?'+':''}${P.mod}`:'')+(P.mod||(P.terms.length>1&&!glyphOnly)?` = ${total}`:'');   /* PD-142.14.2.1.4: a modifier or a second term ends in '= total', like 3d6 does */
       sub=subItems.map(i=>i.text).join('  ·  ')+(subMod?'  ·  '+subMod:''); }
@@ -2376,6 +2399,7 @@ function finishRoll(){ restT=0; if(placing){ settled=true; return; }
   else if(state.shape==='set7'){ main=parts.map((p,i)=>fmt(dice[i],p)).join(' · '); sub=dice.map(d=>d.name).join('  ·  '); }   // sub line labels each value
   else if(SHAPES[state.shape].pair){ const t=parts[0].label+parts[1].label; main=String(t===0?100:t); }
   else { main=String(fmt(dice[0],parts[0])); if(mappedTag(SHAPES,state.shape)) sub=state.shape+mappedTag(SHAPES,state.shape); }   // a single mapped die says so under the number
+  if(dice.length===1&&state.shape==='custom'&&!parseNotation(state.notation).mod){ const g=dice[0].glyphs&&dice[0].glyphs[parts[0].label-1]; if(g&&g.text&&!g.num&&g.value===undefined) { main=g.text; sub=sub||`value ${fmt(dice[0],parts[0])}`; } }   // one word die: the word is the result (the 8-ball answer, the colour)
   if(dice.length===1&&dice[0].dreidel&&parts[0].label>=1&&parts[0].label<=4){ const v=parts[0].label; main=DREIDEL_LETTERS[v-1]+' '+DREIDEL_NAMES[v-1]; sub='value '+v; subItems=null; }   // dreidel: the letter on top is the result
   const R=$('result'); R.textContent=''; const m=document.createElement('div'); m.className='tot'; m.title='Hold for a top-down view'; m.textContent=main; m.style.fontSize=state.shape==='set7'||main.length>6?'30px':''; R.append(m);
   for(const ev of ['pointerup','pointercancel','lostpointercapture']) m.addEventListener(ev,()=>holdTop(false));
