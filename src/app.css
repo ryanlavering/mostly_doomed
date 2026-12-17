@@ -55,6 +55,7 @@
   #drawer.open #dmenu{transform:none;opacity:1;visibility:visible;pointer-events:auto;transition:opacity .22s,transform .22s,visibility 0s}
   #tools #drawer .di{pointer-events:auto;display:flex;align-items:center;gap:10px;width:auto;height:40px;border-radius:20px;padding:0 14px 0 8px;border:0;background:none;color:var(--ink);font:inherit;font-size:14px;text-align:left;backdrop-filter:none;white-space:nowrap}
   #tools #drawer a.di{text-decoration:none;cursor:pointer}
+  #tools #drawer .di[hidden]{display:none}
   #tools #drawer .di:hover,#tools #drawer .di:focus-visible{background:#2a2f3d;color:var(--ink)} #tools #drawer .di svg{width:22px;height:22px;flex:none} #tools #drawer #info.on{color:var(--accent)} #tools #drawer #snd.off{color:var(--dim)}
   body.inroll #tools #drawer #spinbtn{display:none}   /* PD-142.38.28: the drawer always carries Design | Play, in every view */
   /* full view handles: one on the pane's edge, one on the screen edge once the pane is hidden */

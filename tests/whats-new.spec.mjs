@@ -25,9 +25,11 @@ test('one tingle per release: on the menu button while shut, on the item while o
   await item.click();
   await expect(page.locator('#help')).toBeVisible(); await expect(page.locator('#help .hlp-nav button.on')).toHaveText('New!');
   await expect(btn).not.toHaveAttribute('data-new', ''); await expect(item).not.toHaveAttribute('data-new', '');
+  await expect(item).toBeHidden();                                            // the item leaves the menu until the next release
   expect(await page.evaluate(() => localStorage.getItem('prettydice.whatsnew'))).toBe(await cur(page));
   await page.reload(); await page.waitForFunction(() => window.__wn);
   await expect(page.locator('#drawerbtn')).not.toHaveAttribute('data-new', '');   // retired for this release
+  await expect(page.locator('#newbtn')).toBeHidden();
 });
 
 test('a new release re-arms the tingle; opening Help on another tab does not retire it', async ({ app, page }) => {

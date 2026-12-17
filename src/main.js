@@ -1601,7 +1601,7 @@ async function helpGo(g){
   /* What's new: one tingle per release (the id is the release number), on the menu button while the menu is shut and on the What's new item while it is open. Opening Help > New! (from the item, or any way) retires it for this release; the next release re-arms it. */
   const WN_KEY='prettydice.whatsnew', CUR=RELEASES[0].ver, nb=$('newbtn'); let wnSeen=null; try{ wnSeen=localStorage.getItem(WN_KEY); }catch{}
   if(FIRST_RUN&&wnSeen==null){ wnSeen=CUR; try{ localStorage.setItem(WN_KEY,CUR); }catch{} }   // a first-time visitor has nothing to catch up on
-  const wnSync=()=>{ const on=wnSeen!==CUR; for(const e of [nb,$('drawerbtn')]) e.toggleAttribute('data-new',on); };
+  const wnSync=()=>{ const on=wnSeen!==CUR; for(const e of [nb,$('drawerbtn')]) e.toggleAttribute('data-new',on); nb.hidden=!on; };   // the item leaves the menu once seen, until the next release re-arms it (Help still has the New! tab)
   dset(nb,'<svg viewBox="0 0 24 24"><path d="M12 3l2.1 5.2 5.4.4-4.1 3.5 1.3 5.4L12 14.6 7.3 17.5l1.3-5.4-4.1-3.5 5.4-.4z"/></svg>',"What's new");
   nb.onclick=()=>{ closeDrawer(); hp.open('new'); };
   hp.onTab=id=>{ if(id==='new'&&wnSeen!==CUR){ wnSeen=CUR; try{ localStorage.setItem(WN_KEY,CUR); }catch{} wnSync(); } };
