@@ -87,7 +87,7 @@ export function makeCharOps({ getBag, save, slug, uniqueId, uniqueName }) {
       this.event(id, 'cond', n ? `Exhaustion level ${n}` : 'Exhaustion cleared', { name: 'Exhausted', on: n > 0, level: n }); return { ok: true, level: n };
     },
     /** The slot level a cast of `spellLevel` would spend (the lowest free one at or above it), or null. Spends nothing. */
-    peekSlot(id, spellLevel) { const c = find(id); return c && hasSlots(c) ? (slotFor(c, spellLevel) || null) : null; },
+    peekSlot(id, spellLevel, at) { const c = find(id); return c && hasSlots(c) ? (at >= spellLevel && at <= 9 && slotsLeft(c)[at - 1] > 0 ? at : slotFor(c, spellLevel) || null) : null; },
     /** Sorcery points (SRD 5.1 Flexible Casting): 'slot' makes a slot of `level` (1-5) for 2/3/5/6/7 points; 'points' burns a free slot for its level in points. */
     convertSorcery(id, how, level) {
       const c = find(id); if (!c) return { ok: false, errors: ['No such character'] }; const p = poolsOf(c).find(x => x.id === 'sorcery'); if (!p) return { ok: false, errors: ['No sorcery points'] };
@@ -141,9 +141,9 @@ export function makeCharOps({ getBag, save, slug, uniqueId, uniqueName }) {
       this.event(id, 'slot', `${why || (n > from ? 'Spent' : 'Gave back')} a level ${level} slot (${max - n} of ${max} left)`, { level, from, to: n }); return { ok: true, level, left: max - n };
     },
     /** The slot a spell of this level would use, spent. null when none is left. */
-    castSpell(id, spellLevel, name) {
+    castSpell(id, spellLevel, name, at) {   // at: the slot level the player chose (only when one is free and not below the spell's level)
       const c = find(id); if (!c || !(spellLevel >= 1) || !hasSlots(c)) return null;
-      const lv = slotFor(c, spellLevel); if (!lv) return { none: true };
+      const lv = at >= spellLevel && at <= 9 && slotsLeft(c)[at - 1] > 0 ? at : slotFor(c, spellLevel); if (!lv) return { none: true };
       const r = this.setSlotsUsed(id, lv, slotsUsed(c)[lv - 1] + 1, `Cast ${name || 'a spell'}: spent`); return r.ok ? { level: lv, left: r.left, upcast: lv > spellLevel } : null;
     },
     /** A rest. kind 'short' | 'long'. Returns a plain-words summary of what came back (the screen shows it and offers Undo from a snapshot). */
@@ -264,7 +264,7 @@ const hue = id => { let h = 0; for (const ch of id) h = (h * 31 + ch.charCodeAt(
 /** Mount the tab into `root`. Returns {render, ops, view}. */
 /** 'AC 18 = Chain mail 16, Shield +2' (or '... (set by hand)') for the pill's tooltip. */
 const acWhy = a => `AC ${a.ac}${a.typed ? ' (set by hand)' : ' = ' + a.parts.map((p, i) => i ? `${p.src} ${p.value >= 0 ? '+' : ''}${p.value}` : `${p.src} ${p.value}`).join(', ')}`;
-export function mountCharacters({ root, getBag, save, el, slug, uniqueId, uniqueName, setTitle, rollRow = () => false, rollDie = () => false, rollNotation = () => false, packRef = null, designThumb = () => null, selected = () => null, select = () => {}, lookups = () => [], openLookup = () => {}, docked = () => false, undock = () => {}, rng = Math.random, confirmDelete = n => confirm(`Delete ${n}?`) }) {
+export function mountCharacters({ root, getBag, save, el, slug, uniqueId, uniqueName, setTitle, rollRow = () => false, castSpell = () => false, rollDie = () => false, rollNotation = () => false, packRef = null, designThumb = () => null, selected = () => null, select = () => {}, lookups = () => [], openLookup = () => {}, docked = () => false, undock = () => {}, rng = Math.random, confirmDelete = n => confirm(`Delete ${n}?`) }) {
   const ops = makeCharOps({ getBag, save, slug, uniqueId, uniqueName });
   const view = { mode: 'list', id: null };
   const go = (mode, id = null) => { if (mode !== 'sheet' && docked()) undock(); if (id !== view.id) { view.sub = 'sheet'; view.editItem = null; view.panel = null; } if (mode !== 'sheet') view.panel = null; if (mode !== 'create') view.cr = null; view.mode = mode; view.id = id; render(); for (let n = root; n; n = n.parentElement) if (n.scrollTop) n.scrollTop = 0; };   // PD-142.14.4.1.8: a new screen opens at its top
@@ -616,6 +616,13 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
         if (r.sp && r.sp.concentration) { const m = el('span', 'ch-mark', 'C'); m.title = 'Concentration'; row.append(m); }
         if (r.sp && r.sp.ritual) { const m = el('span', 'ch-mark', 'R'); m.title = 'Ritual'; row.append(m); }
         if (r.e.mode === 'always') row.append(el('span', 'ch-mark', 'always'));
+        if (r.sp) {   // S4: Cast (slot choice only when it can matter), Ritual (no slot; class rules warn, never block)
+          const avail = []; for (let L = Math.max(1, r.sp.level); L <= 9; L++) if (left[L - 1] > 0) avail.push(L);
+          const notPrep = r.own && (r.e.mode === 'class' || r.e.mode === 'book') && !r.e.prepared && lv(r) > 0, pick = view.castPick === r.e.id;
+          const choose = r.sp.level >= 1 && avail.length > 1 && (!!r.sp.higher || left[r.sp.level - 1] === 0), note = notPrep ? `${r.e.name} is not prepared (cast anyway).` : '';
+          const cb = btn(r.sp.level >= 1 && !avail.length && mx.some(n => n) ? 'Cast (no slot)' : 'Cast', 'ch-castbtn' + (notPrep ? ' dim' : ''), () => { if (choose) { view.castPick = pick ? null : r.e.id; render(); } else { view.castPick = null; castSpell(c.id, r.e.id, r.e.name, { note }); render(); } }); cb.dataset.act = 'spell-cast'; cb.title = notPrep ? 'Not prepared: it still casts, with a note in the log' : 'Cast it: spends a slot, sets concentration, rolls what it rolls'; row.append(cb);
+          if (r.sp.ritual) { const ritOk = klass === 'wizard' || klass === 'bard' || ((klass === 'cleric' || klass === 'druid') && (r.e.prepared || r.e.mode === 'always')); const rb = btn('Ritual', 'ch-castbtn' + (ritOk ? '' : ' dim'), () => { view.castPick = null; castSpell(c.id, r.e.id, r.e.name, { ritual: true, note: ritOk ? '' : `${c.class || 'This class'} cannot normally cast rituals this way (the DM may allow it).` }); render(); }); rb.dataset.act = 'spell-ritual'; rb.title = 'Cast as a ritual: no slot, takes 10 minutes longer'; row.append(rb); }
+          if (pick && choose) { const ch = el('div', 'ch-castpick'); ch.append(el('small', '', 'Cast at')); for (const L of avail) { const b = btn(`${L}${['st', 'nd', 'rd'][L - 1] || 'th'}`, 'ch-castbtn', () => { view.castPick = null; castSpell(c.id, r.e.id, r.e.name, { at: L, note }); render(); }); b.dataset.at = L; ch.append(b); } row.append(ch); } }
         if (isPrep(r)) { const lab = el('label', 'ch-prep'); const cb = el('input'); cb.type = 'checkbox'; cb.checked = !!r.e.prepared; cb.setAttribute('aria-label', 'Prepared ' + r.e.name);
           cb.onchange = () => { const next = spellEntries(c).map(x => x.id === r.e.id ? { ...x, ...(cb.checked ? { prepared: true } : { prepared: undefined }) } : x).map(x => { if (x.prepared === undefined) { const { prepared, ...rest } = x; return rest; } return x; }); ops.edit(c.id, { spells: next }); render(); };
           lab.append(cb, el('span', '', 'Prepared')); row.append(lab); }
