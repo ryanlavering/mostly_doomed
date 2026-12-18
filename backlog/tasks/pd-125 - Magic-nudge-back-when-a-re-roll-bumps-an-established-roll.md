@@ -4,7 +4,8 @@ title: Magic "nudge back" when a re-roll bumps an established roll
 status: To Do
 assignee: []
 created_date: '2026-11-12T17:46:00Z'
-labels: []
+labels:
+  - whenever
 dependencies: []
 ordinal: 129000
 ---

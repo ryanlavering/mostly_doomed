@@ -8,6 +8,7 @@ labels:
   - feature
   - interaction
   - mobile
+  - verify
 dependencies: []
 priority: medium
 ordinal: 64000
