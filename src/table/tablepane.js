@@ -69,7 +69,7 @@ function renderGame({ table: t, view, $ }) {
         tokenOf({ name: r.name }, g.tokens['m:' + r.name], $),
         $('div', { class: 'nm' }, $('div', {}, r.name), r.conds && r.conds.length ? $('div', { class: 'st' }, r.conds.join(', ')) : null),
         r.hp ? $('span', { class: 'st' }, `${r.hp.cur}/${r.hp.max}`) : null, $('span', { class: 'band ' + r.band }, r.band)))));
-  } else kids.push($('div', { class: 'card' }, $('p', { class: 'muted' }, isDM ? 'Add rows in the Log tab tracker; they appear here for players (hidden rows stay hidden).' : 'Waiting for the DM to start an encounter.')));
+  } else kids.push($('div', { class: 'card' }, $('p', { class: 'muted' }, isDM ? 'Add rows in the Log tab tracker. Players appear when a row carries their character\'s exact name. Monsters stay private until their token is on the board (or, before a map exists, tick Show monsters).' : 'Waiting for the DM to start an encounter.')));
   kids.unshift(renderMap({ table: t, view, $, isDM, onChange: () => t.emit('state'), waiting: inbox.offer ? ['a DM hand-over'] : [] }));   // the board comes first: it is what a table looks at (F-8)
   /* spell areas (5.3e): who is hit, who has saved. Rolling goes through the 5.0 hook when it exists, never automatically (JC-138/139); until then the owner or DM marks pass/fail by hand */
   if (g.tpl.length) {

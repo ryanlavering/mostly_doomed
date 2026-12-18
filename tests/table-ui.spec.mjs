@@ -78,6 +78,7 @@ test('Make host confirm opens above the full-screen drawer on a phone (run 9 P2)
   }).toPass({ timeout: 40000 });
   const top = await yes.evaluate(el => { const r = el.getBoundingClientRect(); const t = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return el === t || el.contains(t); });
   expect(top).toBe(true);
+  await expect(page.locator('.gt.modal-back')).toContainText('Hand over the DM role');   // run 15 P2: host and DM are different roles; the dialog says where the DM role moves
 });
 
 test('invite link never uses localhost when a LAN address is set; the drawer asks for it on localhost', async ({ app, page }) => {
