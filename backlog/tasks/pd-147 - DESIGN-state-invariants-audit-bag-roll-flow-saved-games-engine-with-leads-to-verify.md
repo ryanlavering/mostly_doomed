@@ -10,6 +10,7 @@ labels:
   - fable 5.2
   - testing
   - design
+  - whenever
 dependencies: []
 priority: medium
 ordinal: 222000

@@ -7,6 +7,7 @@ created_date: '2026-11-18T07:44:00Z'
 updated_date: '2026-11-22T17:18:00Z'
 labels:
   - v4.3
+  - v5.x
 dependencies: []
 priority: medium
 ordinal: 335000
@@ -30,3 +31,5 @@ Lighting lab (2026-11-21): artifact https://claude.ai/artifact/2Vsxbh3Fvcz9XFMBu
 Owner 2026-11-22: slips to 4.3. Revert of bb146a6 + 9874851 on v4.2 in progress. Resume from the lighting lab (v42-lighttune 6605c6b, suggested top lights recorded earlier).
 PARKED by owner 2026-12-10: no further lighting tuning round; not scheduled. The lighting lab (branch v42-lighttune) stays as is.
 <!-- SECTION:NOTES:END -->
+
+<!-- verified 2026-12-17 (4.x close-out): v5.x: glare fix was reverted (0cc5ecf) and never redone; still open -->

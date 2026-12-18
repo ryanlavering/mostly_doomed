@@ -3,7 +3,7 @@ id: PD-212
 title: >-
   Reroll (r) as a physics reroll: highlight ring 0.5 s, then re-throw like
   leaning dice; optional manual reroll chip
-status: Review Complete
+status: Done
 assignee: []
 created_date: '2026-11-22T05:53:00Z'
 updated_date: '2026-11-25T00:03:00Z'

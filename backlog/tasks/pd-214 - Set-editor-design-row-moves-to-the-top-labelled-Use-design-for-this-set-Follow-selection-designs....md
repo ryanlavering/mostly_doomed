@@ -3,7 +3,7 @@ id: PD-214
 title: >-
   Set editor: design row moves to the top, labelled 'Use design for this set:'
   (Follow selection, designs...)
-status: Review Complete
+status: Done
 assignee: []
 created_date: '2026-11-22T06:10:00Z'
 updated_date: '2026-11-25T00:26:00Z'

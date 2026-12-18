@@ -10,6 +10,7 @@ labels:
   - fable 5.2
   - games
   - design
+  - whenever
 dependencies: []
 priority: medium
 ordinal: 220000

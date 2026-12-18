@@ -3,7 +3,7 @@ id: PD-236
 title: >-
   Export panel controls do not track the dice on the table (stale until hidden
   and shown)
-status: Needs Review
+status: Done
 assignee: []
 created_date: '2026-12-05T04:53:00Z'
 labels:
