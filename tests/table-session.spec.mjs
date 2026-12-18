@@ -234,6 +234,7 @@ test('the board does not move under a finger (run 8 P2), a wall is never painted
   await page.locator('#tabledrawer select[aria-label="Movement mode"]').selectOption('any');
   const place = async (n, x, y) => { await page.getByRole('button', { name: 'Place token' }).click(); await page.locator('#tabledrawer select[aria-label="Token to place"]').selectOption({ label: n }); await cellAt(page, x, y); };
   await place('Thorn', 2, 2); await place('Goblin', 3, 2);
+  await until(b, () => { const p = window.__pdTable.view().game.proj; return p && p.rows.some(r => r.name === 'Goblin'); });   // CI race: a late turn publication would drop the player's selection
   await until(b, () => { const g = window.__pdTable.view().game; return Object.keys(g.pos).length === 2 && g.mode.move === 'any'; });
   const top = () => b.evaluate(() => { const c = document.querySelector('#tabledrawer canvas'); return Math.round(c.getBoundingClientRect().top - c.closest('.card').getBoundingClientRect().top); });   // the board's offset inside its card: immune to scrolling
   const t0 = await top(); const cb = b.locator('#tabledrawer canvas');

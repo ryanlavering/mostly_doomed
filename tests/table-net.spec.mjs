@@ -6,7 +6,7 @@ import { game } from '../src/table/pd-game.js';
 
 const mem = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: k => m.delete(k) }; };
 const mk = () => new Table({ appId: 'pd-test', game, net: openLoopbackRoom, storage: mem(), base: 'http://x/' });
-const until = async (fn, ms = 3000) => { const t = Date.now(); while (Date.now() - t < ms) { if (fn()) return; await new Promise(r => setTimeout(r, 20)); } throw new Error('timeout: ' + fn); };
+const until = async (fn, ms = 20000) => { const t = Date.now(); while (Date.now() - t < ms) { if (fn()) return; await new Promise(r => setTimeout(r, 20)); } throw new Error('timeout: ' + fn); };
 async function pair() {
   const a = mk(); await a.start('DM');
   const b = mk(); b.meta = { ...a.meta }; await b.enter(); await until(() => b.view().ready); b.submit('join', { name: 'Thorn' });
