@@ -76,6 +76,8 @@ function scroller(cv, m) {
 
 export function renderMap({ table: t, view, $, isDM, onChange, waiting = [] }) {
   st.onWithheld = onChange;
+  /* a stroke in progress must keep its canvas: a re-render (a published map, a poll) replaces the element under the finger, and iOS Safari then stops delivering the touch (owner report: painting locked up Safari) */
+  if (st.painting && st.card && Date.now() - (st.paintTs || 0) < 4000) return st.card;
   const g = view.game, me = view.me, redo = () => onChange && onChange();
   const m = isDM ? st.local || (st.local = loadLocal(t)) : g.map, kids = [];
   const mine = key => isDM || (key[0] === 'c' && g.cards[me] && g.cards[me].card.cid === key.slice(2));
@@ -176,7 +178,7 @@ export function renderMap({ table: t, view, $, isDM, onChange, waiting = [] }) {
     if (isDM && st.tool === 'move' && !hit && stagedAt(c)) { st.sel = stagedAt(c)[0]; st.dest = null; return redo(); }
     // a hidden (staged) token moves with one tap, no rules: it is not on the public board yet (playtest run 2)
     if (isDM && st.tool === 'move' && st.sel && (m.staged || {})[st.sel] && !hit && !stagedAt(c) && stands(m, c.x, c.y, m.staged[st.sel].sz || 1)) { m.staged = { ...m.staged, [st.sel]: { ...m.staged[st.sel], x: c.x, y: c.y } }; saveLocal(t, m); return redo(); }
-    if (isDM && st.tool !== 'move') { st.painting = true; st.lastCell = c; paint(c); draw(); cv.setPointerCapture(e.pointerId); return; }
+    if (isDM && st.tool !== 'move') { st.painting = true; st.paintTs = Date.now(); st.lastCell = c; paint(c); draw(); cv.setPointerCapture(e.pointerId); return; }
     // movement: select own token, then tap a destination (preview), tap the same cell again to commit
     if (hit && mine(hit[0]) && st.sel !== hit[0]) { st.sel = hit[0]; st.dest = null; return redo(); }
     if (hit && !mine(hit[0]) && !st.sel) { st.peek = hit[0]; return redo(); }   // tapping someone else's token tells you who it is and what is on them
@@ -192,7 +194,7 @@ export function renderMap({ table: t, view, $, isDM, onChange, waiting = [] }) {
       st.dest = { x: c.x, y: c.y, path: r && r.path, ft: r && r.ft }; return redo();
     }
   });
-  cv.addEventListener('pointermove', e => { if (st.painting) { const c = at(e), l = st.lastCell || c, n = Math.max(Math.abs(c.x - l.x), Math.abs(c.y - l.y)); for (let i = 1; i <= n; i++) paint({ x: Math.round(l.x + (c.x - l.x) * i / n), y: Math.round(l.y + (c.y - l.y) * i / n) }); if (!n) paint(c); st.lastCell = c; draw(); } });   // fast strokes fill the cells between events (playtest run 5)
+  cv.addEventListener('pointermove', e => { if (st.painting) { st.paintTs = Date.now(); const c = at(e), l = st.lastCell || c, n = Math.max(Math.abs(c.x - l.x), Math.abs(c.y - l.y)); for (let i = 1; i <= n; i++) paint({ x: Math.round(l.x + (c.x - l.x) * i / n), y: Math.round(l.y + (c.y - l.y) * i / n) }); if (!n) paint(c); st.lastCell = c; draw(); } });   // fast strokes fill the cells between events (playtest run 5)
   const endPaint = () => { if (st.painting) { st.painting = false; st.lastCell = null; saveLocal(t, m); redo(); } };
   cv.addEventListener('pointerup', endPaint); cv.addEventListener('pointercancel', endPaint);
   draw();
@@ -254,5 +256,5 @@ export function renderMap({ table: t, view, $, isDM, onChange, waiting = [] }) {
   { const tidNow = g.proj ? g.proj.round * 100 + Math.max(0, g.proj.rows.findIndex(r => r.active)) : 0, myK = g.cards[me] && g.cards[me].card.cid ? 'c:' + g.cards[me].card.cid : null;
     const askN = isDM ? g.claims.length + g.reqs.length : 0, offerN = waiting.length, oaN = g.oa.filter(o => o.tid === tidNow && (isDM || o.reactor === myK)).length, saveN = g.tpl.filter(e => e.save).reduce((n, e) => n + e.hits.filter(k => e.saves[k] === undefined && (isDM ? k[0] === 'm' : k === myK)).length, 0), N = oaN + saveN + offerN + askN;
     if (N) info.unshift($('div', { class: 'row' }, $('span', {}, `Waiting for you: ${[oaN ? `${oaN} reaction${oaN > 1 ? 's' : ''}` : '', saveN ? `${saveN} save${saveN > 1 ? 's' : ''}` : '', askN ? `${askN} player request${askN > 1 ? 's' : ''}` : '', ...waiting].filter(Boolean).join(', ')}.`), $('button', { class: 'small primary', onclick: () => { const e = document.querySelector('#tabledrawer [data-pending]'); if (e) e.scrollIntoView({ block: 'center', behavior: 'smooth' }); } }, 'Show'))); }
-  return $('div', { class: 'card' }, $('h2', {}, m.label || 'Map'), ...kids, $('div', { class: 'mapstatus' + (isDM ? ' dm' : ''), 'aria-live': 'polite' }, ...(isDM && g.proj && g.proj.rows.length ? [$('div', { class: 'row' }, $('span', { class: 'muted' }, `Round ${g.proj.round}${(g.proj.rows.find(r => r.active) || {}).name ? ' · ' + rowLabel(g, g.proj.rows.find(r => r.active)) : ''}`), $('button', { class: 'small', onclick: ev => { const p = window.__pd, now = Date.now(); if (st.lastNext && now - st.lastNext < 600) return; st.lastNext = now; if (p && typeof p.nextTurn === 'function') p.nextTurn(); } }, 'Next turn'))] : []), ...info), scroller(cv, m), zoom, legend(), ...below);
+  return st.card = $('div', { class: 'card' }, $('h2', {}, m.label || 'Map'), ...kids, $('div', { class: 'mapstatus' + (isDM ? ' dm' : ''), 'aria-live': 'polite' }, ...(isDM && g.proj && g.proj.rows.length ? [$('div', { class: 'row' }, $('span', { class: 'muted' }, `Round ${g.proj.round}${(g.proj.rows.find(r => r.active) || {}).name ? ' · ' + rowLabel(g, g.proj.rows.find(r => r.active)) : ''}`), $('button', { class: 'small', onclick: ev => { const p = window.__pd, now = Date.now(); if (st.lastNext && now - st.lastNext < 600) return; st.lastNext = now; if (p && typeof p.nextTurn === 'function') p.nextTurn(); } }, 'Next turn'))] : []), ...info), scroller(cv, m), zoom, legend(), ...below);
 }
