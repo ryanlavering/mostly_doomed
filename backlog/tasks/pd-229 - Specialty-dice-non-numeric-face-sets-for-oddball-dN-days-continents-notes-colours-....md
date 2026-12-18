@@ -3,7 +3,7 @@ id: PD-229
 title: >-
   Specialty dice: non-numeric face sets for oddball dN (days, continents, notes,
   colours, ...)
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-03T22:26:00Z'
 updated_date: '2026-12-03T22:33:00Z'

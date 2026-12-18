@@ -3,7 +3,7 @@ id: PD-223
 title: >-
   Repeating reroll: rr (reroll until the die no longer matches, capped)
   alongside r (once)
-status: Needs Review
+status: Done
 assignee: []
 created_date: '2026-11-24T23:37:00Z'
 labels:

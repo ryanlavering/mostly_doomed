@@ -7,6 +7,7 @@ created_date: '2026-11-09T21:28:00Z'
 updated_date: '2026-11-10T16:20:00Z'
 labels:
   - view
+  - whenever
 dependencies: []
 priority: low
 ordinal: 18000

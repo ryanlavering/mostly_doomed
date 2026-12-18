@@ -1,7 +1,7 @@
 ---
 id: PD-201
 title: Residual micro-hops at default gravity (lone d20 17 hops, pile 27)
-status: Review Complete
+status: Done
 assignee: []
 created_date: '2026-11-21T00:20:00Z'
 updated_date: '2026-11-22T07:00:00Z'

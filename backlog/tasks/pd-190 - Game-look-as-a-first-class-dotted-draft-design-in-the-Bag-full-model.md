@@ -1,7 +1,7 @@
 ---
 id: PD-190
 title: Game look as a dotted draft design in the Bag (editable, Save as design + set)
-status: Review Complete
+status: Done
 assignee: []
 created_date: '2026-11-20T17:58:00Z'
 updated_date: '2026-11-22T06:12:00Z'

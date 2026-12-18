@@ -3,7 +3,7 @@ id: PD-230
 title: >-
   Oddball dice: fair and credible odd dN, Catalans and isohedra (branch
   oddball-spike)
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-03T22:28:00Z'
 updated_date: '2026-12-03T22:37:00Z'
