@@ -1,14 +1,13 @@
 ---
 id: PD-64
 title: Flick to roll (finger or mouse)
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-11-10T16:19:00Z'
 labels:
   - feature
   - interaction
   - mobile
-  - verify
 dependencies: []
 priority: medium
 ordinal: 64000
@@ -25,3 +24,5 @@ Roll force follows swipe direction and is proportional to swipe vector, plus ran
 - [ ] #1 Flick direction and speed drive the roll
 - [ ] #2 Works with touch and mouse
 <!-- AC:END -->
+
+<!-- verified 2026-12-17 (4.x close-out): done: flick to roll shipped (tests/flick.spec.mjs) -->
