@@ -1,6 +1,7 @@
 // v5.0 slice 8: class resources (pools). Pure: maxima come from the class table and level, `ch.pools` holds what is spent (never derived values).
 // Recharge: 'long' comes back on a long rest, 'short' on a short or long rest. SRD 5.1.
 import { levelOf, modOf } from './sheetmath.js';
+import { innatePools } from './spellgrants.js';
 
 const step = (level, table) => { let v = 0; for (const [at, n] of table) if (level >= at) v = n; return v; };   // [[levelFrom, value], ...] ascending
 /* each: { id, name, unit?, max(ch), recharge(ch), summary } ; max 0 hides the pool */
@@ -30,6 +31,7 @@ export function poolsOf(ch) {
     const used = Math.max(0, Math.min(max, Number.isInteger(ch.pools && ch.pools[p.id]) ? ch.pools[p.id] : 0));
     out.push({ id: p.id, name: p.name, unit: p.unit || '', max, used, left: max - used, recharge: p.recharge(ch), summary: p.summary });
   }
+  for (const p of innatePools(ch)) { const used = Math.max(0, Math.min(1, Number.isInteger(ch.pools && ch.pools[p.id]) ? ch.pools[p.id] : 0)); out.push({ id: p.id, name: p.name, unit: '', max: 1, used, left: 1 - used, recharge: 'long', summary: p.summary }); }   // innate spells: one use per long rest
   return out;
 }
 /** The `pools` patch for a rest: 'short' restores the short-rest pools, 'long' restores everything. Returns {pools, restored:[names]} or null when nothing changes. */

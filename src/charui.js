@@ -8,12 +8,12 @@ import { effectsOf } from './effects.js';
 import { acOf, speedBonusOf } from './armor.js';
 import { magicOf, attunedCount, ATTUNE_MAX } from './magicitems.js';
 import { poolsOf, restPools } from './resources.js';
-import { featureIdsOf, featureListOf, subclassesFor, choicesDue } from './rules.js';
+import { featureIdsOf, featureListOf, subclassesFor, subclassOf, choicesDue } from './rules.js';
 import { COINS, COIN_CP, addCoins, spend, earn, exchange, formatCopper, formatPurse, sellPrice } from './economy.js';
 import { LEANINGS, STANDARD_ARRAY, POINT_BUY, pointBuyCost, diceRule, rollScore, arrayByLeaning, randomName, randomOption, pickAlignment, quickCharacter } from './creator.js';
 import { genBackstory, renderBackstory } from './backstory.js';
 import { offerUndo, showNote } from './undotoast.js';
-import { expandedNames } from './spellgrants.js';
+import { expandedNames, TERRAINS } from './spellgrants.js';
 import { itemIcon, ITEM_ICONS, ITEM_LABELS } from './itemicons.js';
 
 /* The store: every change to a character goes through here so it is validated, logged when it should be, and saved. */
@@ -120,6 +120,8 @@ export function makeCharOps({ getBag, save, slug, uniqueId, uniqueName }) {
       const r = this.edit(id, { pools: Object.keys(next).length ? next : undefined }); if (!r.ok) return r;
       this.event(id, 'pool', `${n > p.used ? 'Spent' : 'Got back'} ${p.name}: ${p.max - n}${p.unit ? ' ' + p.unit : ''} of ${p.max} left`, { pool, from: p.used, to: n }); return { ok: true, left: p.max - n };
     },
+    /** An innate spell's once-per-long-rest use (PD-324): spends the pool; `none` when it is already spent (the caller only warns). */
+    castInnate(id, pool, name) { const c = find(id), p = c && poolsOf(c).find(x => x.id === pool); if (!p) return null; if (p.left < 1) return { ok: true, none: true, left: 0 }; const r = this.setPoolUsed(id, pool, p.used + 1); return r.ok ? { ok: true, left: p.left - 1 } : null; },
     /** Add XP (0 or more); one `xp` line in the log. */
     addXp(id, n) {
       const c = find(id); if (!c) return { ok: false, errors: ['No such character'] };
@@ -593,6 +595,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     if (lim && lim.known !== undefined) { bits.push(`Spells known ${known} of ${lim.known}`); over = over || known > lim.known; }
     if (lim && lim.prepared !== undefined) { bits.push(`Prepared ${prep} of ${lim.prepared}`); over = over || prep > lim.prepared; }
     if (bits.length) { const h = el('div', 'ch-hint' + (over ? ' warn' : '')); h.id = 'chspellcount'; h.textContent = bits.join(' · ') + (over ? '. Over the class limit: check your list.' : '.'); wrap.append(h); }
+    { const sc = subclassOf(c); if (sc && sc.id === 'circle-of-the-land') { const row = el('label', 'ch-terrain'), sel = el('select'); sel.id = 'chterrain'; sel.append(new Option('Choose a land…', '')); for (const [k, t] of Object.entries(TERRAINS)) sel.append(new Option(t.label, k)); sel.value = c.terrain || ''; sel.onchange = () => { if (ops.edit(c.id, { terrain: sel.value || undefined }).ok) render(); }; row.append(el('span', '', 'Circle land: '), sel); wrap.append(row); if (!c.terrain && levelOf(c) >= 3) wrap.append(el('div', 'ch-hint warn', 'Pick your land to get its circle spells (always prepared).')); } }   // PD-324: Circle of the Land terrain
     const klass = String(c.class || '').trim().toLowerCase(), topSlot = mx.reduce((m, n, i) => n ? i + 1 : m, 0);
     const setSpells = (next, msg) => { const prev = spellEntries(c); if (!ops.edit(c.id, { spells: next }).ok) return; if (msg) offerUndo(msg, () => { ops.edit(c.id, { spells: prev }); render(); }); render(); };
     const addBtn = btn(view.spellAdd ? 'Done adding' : '+ Add spells', 'pri', () => { view.spellAdd = !view.spellAdd; render(); }); addBtn.id = 'chspelladd'; wrap.append(addBtn);
@@ -633,12 +636,13 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
         row.append(nm);
         if (r.sp && r.sp.concentration) { const m = el('span', 'ch-mark', 'C'); m.title = 'Concentration'; row.append(m); }
         if (r.sp && r.sp.ritual) { const m = el('span', 'ch-mark', 'R'); m.title = 'Ritual'; row.append(m); }
+        if (r.e.innate) { const ip = poolsOf(c).find(x => x.id === r.e.innate.pool), m = el('span', 'ch-mark', ip && !ip.left ? 'used' : '1/rest'); m.title = `Cast once per long rest, no slot, at level ${r.e.innate.level}`; row.append(m); }
         if (r.e.mode === 'always') { const m = el('span', 'ch-mark', 'always'); if (r.e.src) m.title = 'Always prepared: ' + r.e.src; row.append(m); }
         if (r.sp) {   // S4: Cast (slot choice only when it can matter), Ritual (no slot; class rules warn, never block)
           const avail = []; for (let L = Math.max(1, r.sp.level); L <= 9; L++) if (left[L - 1] > 0) avail.push(L);
           const notPrep = r.own && (r.e.mode === 'class' || r.e.mode === 'book') && !r.e.prepared && lv(r) > 0, pick = view.castPick === r.e.id;
-          const choose = r.sp.level >= 1 && avail.length > 1 && (!!r.sp.higher || left[r.sp.level - 1] === 0), note = notPrep ? `${r.e.name} is not prepared (cast anyway).` : '';
-          const cb = btn(r.sp.level >= 1 && !avail.length && mx.some(n => n) ? 'Cast (no slot)' : 'Cast', 'ch-castbtn' + (notPrep ? ' dim' : ''), () => { if (choose) { view.castPick = pick ? null : r.e.id; render(); } else { view.castPick = null; castSpell(c.id, r.e.id, r.e.name, { note }); render(); } }); cb.dataset.act = 'spell-cast'; cb.title = notPrep ? 'Not prepared: it still casts, with a note in the log' : 'Cast it: spends a slot, sets concentration, rolls what it rolls'; row.append(cb);
+          const inn = r.e.innate, ip = inn ? poolsOf(c).find(x => x.id === inn.pool) : null, choose = !inn && r.sp.level >= 1 && avail.length > 1 && (!!r.sp.higher || left[r.sp.level - 1] === 0), note = notPrep ? `${r.e.name} is not prepared (cast anyway).` : '';
+          const cb = btn(inn ? (ip && ip.left ? 'Cast (innate)' : 'Cast (used)') : r.sp.level >= 1 && !avail.length && mx.some(n => n) ? 'Cast (no slot)' : 'Cast', 'ch-castbtn' + (notPrep ? ' dim' : ''), () => { if (choose) { view.castPick = pick ? null : r.e.id; render(); } else { view.castPick = null; castSpell(c.id, r.e.id, r.e.name, { note }); render(); } }); cb.dataset.act = 'spell-cast'; cb.title = notPrep ? 'Not prepared: it still casts, with a note in the log' : 'Cast it: spends a slot, sets concentration, rolls what it rolls'; row.append(cb);
           if (r.sp.ritual) { const ritOk = klass === 'wizard' || klass === 'bard' || ((klass === 'cleric' || klass === 'druid') && (r.e.prepared || r.e.mode === 'always')); const rb = btn('Ritual', 'ch-castbtn' + (ritOk ? '' : ' dim'), () => { view.castPick = null; castSpell(c.id, r.e.id, r.e.name, { ritual: true, note: ritOk ? '' : `${c.class || 'This class'} cannot normally cast rituals this way (the DM may allow it).` }); render(); }); rb.dataset.act = 'spell-ritual'; rb.title = 'Cast as a ritual: no slot, takes 10 minutes longer'; row.append(rb); }
           if (pick && choose) { const ch = el('div', 'ch-castpick'); ch.append(el('small', '', 'Cast at')); for (const L of avail) { const b = btn(`${L}${['st', 'nd', 'rd'][L - 1] || 'th'}`, 'ch-castbtn', () => { view.castPick = null; castSpell(c.id, r.e.id, r.e.name, { at: L, note }); render(); }); b.dataset.at = L; ch.append(b); } row.append(ch); } }
         if (isPrep(r)) { const lab = el('label', 'ch-prep'); const cb = el('input'); cb.type = 'checkbox'; cb.checked = !!r.e.prepared; cb.setAttribute('aria-label', 'Prepared ' + r.e.name);
