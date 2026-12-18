@@ -56,3 +56,10 @@ test('@quick a reduce that throws is skipped, not fatal', async () => {
   const ops = [{ a: 'u', s: 1, l: 1, k: 'create', d: {} }, { a: 'u', s: 2, l: 2, k: 'g/x', d: { boom: 1 } }, { a: 'u', s: 3, l: 3, k: 'g/x', d: {} }];
   expect(reduce(ops, bad).game.n).toBe(1);
 });
+
+test('@quick two loopback rooms in one process see each other even when sessionStorage is process-wide (Node 26 on CI)', async () => {
+  const had = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage');
+  Object.defineProperty(globalThis, 'sessionStorage', { value: mem(), configurable: true, writable: true });
+  try { const { a, b } = await pair(); expect(b.view().members.length).toBe(2); close(a, b); }
+  finally { if (had) Object.defineProperty(globalThis, 'sessionStorage', had); else delete globalThis.sessionStorage; }
+});
