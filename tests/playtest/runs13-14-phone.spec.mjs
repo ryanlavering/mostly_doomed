@@ -22,3 +22,15 @@ test('run 14 P2: a note for the player (opportunity attack total) lands with the
   await expect(page.locator('#tabledrawer .mapstatus')).toContainText('attacks Goblin: 17');
   await expect.poll(() => page.evaluate(() => { const r = document.querySelector('#tabledrawer .mapstatus').getBoundingClientRect(); return r.bottom > 20 && r.top < innerHeight - 60; }), { timeout: 5000 }).toBe(true);
 });
+
+test('run 13 P3: Place, Remove and Paint say what the tool does in the strip', async ({ app, page }) => {
+  await startTable(app, page, { phone: true });
+  await createMap(page);
+  const strip = page.locator('#tabledrawer .mapstatus');
+  await page.getByRole('button', { name: 'Remove token' }).click();
+  await expect(strip).toContainText('take it off the board');
+  await page.getByRole('button', { name: 'Place token' }).click();
+  await expect(strip).toContainText('Pick a token');
+  await page.getByLabel('Paint tool').selectOption({ label: 'Wall' });
+  await expect(strip).toContainText('Painting Wall');
+});

@@ -18,4 +18,4 @@ export async function createMap(page) {
 }
 
 /** True when the first element matching sel inside the drawer starts on screen (not under the bottom edge). */
-export const inView = (page, sel) => page.evaluate(s => { const e = document.querySelector('#tabledrawer ' + s); if (!e) return false; const r = e.getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight - 60; }, sel);
+export const inView = (page, sel) => page.evaluate(s => { const e = document.querySelector('#tabledrawer ' + s); if (!e) return false; const r = e.getBoundingClientRect(); return r.bottom > 20 && r.top < innerHeight - 60; }, sel);
