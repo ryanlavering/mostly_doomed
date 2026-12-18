@@ -106,7 +106,7 @@ utest('every option has a dice button: Edit fields and the alignment square', as
   for (const f of ['chname', 'chspecies', 'chclass', 'chbackground']) await page.click(`#${f}-dice`);
   for (const f of ['chname', 'chspecies', 'chclass', 'chbackground']) uexpect((await page.inputValue('#' + f)).length).toBeGreaterThan(1);
   await uexpect(page.locator('#chhd')).not.toHaveValue('');   // a random standard class set the hit die
-  await page.evaluate(i => window.__pd.chars.go('sheet', i), id); await page.click('.ch-subtab[data-sub="notes"]'); await page.click('#chalignrnd');
+  await page.evaluate(i => window.__pd.chars.go('sheet', i), id); await page.click('.ch-subtab[data-sub="log"]'); await page.click('#chnotesbox > summary'); await page.click('#chalignrnd');
   uexpect(await page.evaluate(i => window.__pd.charOps.find(i).alignment, id)).toMatch(/^(lg|ng|cg|ln|n|cn|le|ne|ce)$/);
 });
 

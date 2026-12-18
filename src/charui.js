@@ -1,7 +1,7 @@
 // Characters tab of the bag panel (spike stage 3, docs/design/characters-spike.md, mock-ups 1 to 3): the store ops, the card list, the Sheet view and the edit form.
 // Everything draws into one container; the bag, save and DOM helpers come in through mountCharacters so this file knows nothing about the rest of the app.
 import { castingAbility, spellEntries, listedSpells, ABILITIES, ABILITY_NAMES, HIT_DICE, LIMITS, SHEETS, ALIGNMENT_NAMES, ALIGNMENT_LINES, ALIGNMENTS, normalizeCharacter, newCharacter, scoreOf, modOf, profOf, levelOf, levelUpReady, passivePerception, initiativeBonus,
-  skillLevel, saveProficient, sheetRolls, spellLimits, signed, hpGuide, changeHp, deathOf, deathSave, deathDamage, deathText, atZeroHp, levelUp, applyAsi, slotMax, speedOf, slotsUsed, slotsLeft, hasSlots, slotFor, casterKind, hitDiceLeft, libraryAdd, librarySearch, useItem, healingDice, traitsForSpecies, xpForNext, classRules, proficiencyReport } from './characters.js';
+  skillLevel, saveProficient, diaryDiff, sheetRolls, spellLimits, signed, hpGuide, changeHp, deathOf, deathSave, deathDamage, deathText, atZeroHp, levelUp, applyAsi, slotMax, speedOf, slotsUsed, slotsLeft, hasSlots, slotFor, casterKind, hitDiceLeft, libraryAdd, librarySearch, useItem, healingDice, traitsForSpecies, xpForNext, classRules, proficiencyReport } from './characters.js';
 import { CONDITIONS, cleanConds, toggleCond, speedAdvice } from './dmkit.js';
 import { TRAITS, SWITCHES, traitFits } from './traits.js';
 import { effectsOf } from './effects.js';
@@ -36,7 +36,9 @@ export function makeCharOps({ getBag, save, slug, uniqueId, uniqueName }) {
       for (const k of Object.keys(patch)) if (patch[k] === undefined) delete next[k];
       const r = normalizeCharacter(next);
       if (!r || r.dropped.length) return { ok: false, errors: r ? r.dropped : ['Not a valid character'] };
-      put(id, r.character); return { ok: true };
+      put(id, r.character);
+      if ('notes' in patch && (cur.notes || '') !== (r.character.notes || '')) { const d = diaryDiff(cur.notes, r.character.notes); if (d) this.event(id, 'note', d.text, { kind: 'diary', add: d.add, del: d.del }); }   // Notes is the durable freeform log: an edit leaves the first snippet of what changed (owner 2026-12-16, PD-321)
+      return { ok: true };
     },
     rename(id, name) { name = String(name || '').trim().slice(0, LIMITS.name); const c = find(id); if (!c || !name) return false; return this.edit(id, { name: uniqueName(list().filter(x => x !== c).map(x => x.name), name) }).ok; },
     /** Undo support for removals (owner rule: every destructive change has a way back): a copy of the character, its place in the list and the bag sets that pointed at it. */
@@ -354,8 +356,9 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
       }
       { const latest = (c.log || []).length && c.log[c.log.length - 1].type === 'hp' ? c.log[c.log.length - 1] : null;   // only while it is the newest thing in the log (a level-up makes it stale)   // PD-142.14.4.1.3: the last HP change can be undone right where it was made
         if (latest && !latest.undone && Number.isInteger(latest.data && latest.data.from)) { const u = el('div', 'ch-undo'); u.id = 'chhpundo'; u.append(el('span', '', latest.text), btn('Undo', '', () => { ops.undo(c.id, latest.id); fresh(); })); wrap.append(u); } } }
+    if (view.sub === 'notes') { view.sub = 'log'; view.notesOpen = true; }   // the old Notes tab now lives under Notes & log
     const sub = view.sub || 'sheet', tabs = el('div', 'ch-subtabs'); tabs.setAttribute('role', 'tablist');
-    for (const [k, t] of [['sheet', 'Sheet'], ...(hasSpellTab(c) ? [['spells', 'Spells']] : []), ['items', `Items${(c.items || []).length ? ' ' + c.items.length : ''}`], ['notes', 'Notes'], ['log', 'Character log']]) { const b = el('button', 'ch-subtab' + (sub === k ? ' on' : ''), t); b.type = 'button'; b.dataset.sub = k; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', sub === k); b.onclick = () => { if (k === 'notes' && docked()) undock(); view.sub = k; view.editItem = null; render(); }; tabs.append(b); }
+    for (const [k, t] of [['sheet', 'Sheet'], ...(hasSpellTab(c) ? [['spells', 'Spells']] : []), ['items', `Items${(c.items || []).length ? ' ' + c.items.length : ''}`], ['log', 'Notes & log']]) { const b = el('button', 'ch-subtab' + (sub === k ? ' on' : ''), t); b.type = 'button'; b.dataset.sub = k; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', sub === k); b.onclick = () => { view.sub = k; view.editItem = null; render(); }; tabs.append(b); }
     wrap.append(tabs);
     if (sub !== 'sheet') { ({ items: itemsPanel, spells: spellsPanel, notes: notesPanel, log: logPanel })[sub](c, wrap); root.replaceChildren(withChip(bar(c.name, () => go('list'), [c.species, c.class].filter(Boolean).join(' ') + ` · level ${levelOf(c)}`, useBtn(c), btn('Edit', '', () => go('edit', c.id))), c), wrap); return; }
     const stats = el('div', 'ch-stats');
@@ -493,7 +496,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
 
 
   /* ---- stage 7: Notes (alignment, backstory generator, notes) and the character Log ---- */
-  function notesPanel(c, wrap) {
+  function notesPanel(c, wrap, onLog) {
     const sv = patch => ops.edit(c.id, patch);
     wrap.append(el('div', 'ch-lbl', 'Alignment'));
     const grid = el('div', 'ch-align'), line = el('div', 'ch-hint'); grid.id = 'chalign'; line.id = 'chalignline';
@@ -513,25 +516,38 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     const make = btn('Make up a backstory', '', () => { view.gen = null; view.locks = {}; Object.keys(locks).forEach(k => delete locks[k]); view.gen = genBackstory(rng, c); drawGen(); }); make.id = 'chgenbtn';
     wrap.append(bs, make, gen); drawGen();
     wrap.append(el('div', 'ch-lbl', 'Notes'));
-    const nt = el('textarea'); nt.id = 'chnotes'; nt.rows = 8; nt.maxLength = LIMITS.text; nt.value = c.notes || ''; nt.placeholder = 'Anything else'; nt.onkeydown = e => e.stopPropagation(); nt.onchange = () => sv({ notes: nt.value }); wrap.append(nt);
+    const nt = el('textarea'); nt.id = 'chnotes'; nt.rows = 8; nt.maxLength = LIMITS.text; nt.value = c.notes || ''; nt.placeholder = 'Anything else'; nt.onkeydown = e => e.stopPropagation(); nt.onchange = () => { const r = sv({ notes: nt.value }); if (r.ok && onLog) onLog(); }; wrap.append(nt);
   }
   const LOG_TYPES = [['all', 'All'], ['roll', 'Rolls'], ['hp', 'HP'], ['item', 'Items'], ['xp', 'XP'], ['level', 'Levels'], ['note', 'Notes']];
   function logPanel(c, wrap) {
     const f = view.logFilter || 'all', bar2 = el('div', 'ch-chips'); bar2.id = 'chlogfilter';
+    const entriesBox = el('div', 'ch-logbox'); entriesBox.id = 'chloglist';
+    /* Notes (alignment, backstory, the diary notes) fold above the log until needed (owner 2026-12-16). */
+    const nb = el('details', 'ch-notesbox'); nb.id = 'chnotesbox'; nb.open = !!view.notesOpen; nb.ontoggle = () => { view.notesOpen = nb.open; };
+    nb.append(el('summary', '', 'Notes: alignment, backstory, diary')); nb.firstChild.onclick = () => { if (!nb.open && docked()) { view.notesOpen = true; undock(); } };   // the log reads in the pane; opening Notes (typing) goes to the bag's keyboard room
+    const nbody = el('div', 'ch-notesbody'); nb.append(nbody); notesPanel(c, nbody, () => paintEntries());
     for (const [k, t] of LOG_TYPES) { const b = el('button', 'ch-chip' + (f === k ? ' trait' : ''), t); b.type = 'button'; b.dataset.f = k; b.setAttribute('aria-pressed', f === k); b.onclick = () => { view.logFilter = k; render(); }; bar2.append(b); }
     const add = el('div', 'ch-evrow'), ev = el('input'); ev.type = 'text'; ev.id = 'chevtext'; ev.placeholder = 'Event: what happened?'; ev.maxLength = 300; ev.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') post.click(); };
     const post = btn('+ Event', '', () => { const r = ops.note(c.id, ev.value); if (r.ok) { view.logFilter = 'all'; render(); } else ev.classList.add('bad'); }); post.id = 'chevadd'; add.append(ev, post);
-    wrap.append(bar2, add);
-    const entries = [...(c.log || [])].reverse().filter(e => f === 'all' || e.type === f);
-    if (!entries.length) wrap.append(el('p', 'ch-empty', 'Nothing here yet.'));
-    const latestHp = [...(c.log || [])].reverse().find(x => x.type === 'hp' && !x.undone);
-    for (const e of entries) {
-      const row = el('div', 'ch-le ch-le-' + e.type + (e.undone ? ' undone' : '')), d = new Date(e.t);
-      row.append(el('small', 'ch-lt', `${d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`), el('span', 'ch-ltype', e.type), el('span', 'ch-grow', e.text + (e.undone ? ' (undone)' : '')));
-      const canUndo = !e.undone && e.data && ((e.type === 'item' && e.data.kind === 'use') || (e.type === 'hp' && Number.isInteger(e.data.from) && latestHp && latestHp.id === e.id));
-      if (canUndo) { const u = btn('Undo', '', () => { ops.undo(c.id, e.id); render(); }); u.className = 'btn lundo'; row.append(u); }
-      wrap.append(row);
-    }
+    wrap.append(nb, bar2, add, entriesBox);
+    const paintEntries = () => {
+      const cur = ops.find(c.id) || c; entriesBox.replaceChildren();
+      const entries = [...(cur.log || [])].reverse().filter(e => f === 'all' || e.type === f);
+      if (!entries.length) entriesBox.append(el('p', 'ch-empty', 'Nothing here yet.'));
+      const latestHp = [...(cur.log || [])].reverse().find(x => x.type === 'hp' && !x.undone);
+      for (const e of entries) {
+        const row = el('div', 'ch-le ch-le-' + e.type + (e.undone ? ' undone' : '')), d = new Date(e.t), body = el('span', 'ch-grow');
+        if (e.data && e.data.kind === 'diary') {   // Diary: "added…" with what was cut shown struck through
+          body.append('Diary: '); if (e.data.add) body.append(`"${e.data.add}"`); if (e.data.add && e.data.del) body.append(' '); if (e.data.del) { const s2 = el('s', 'ch-diarydel', `"${e.data.del}"`); s2.title = 'Removed'; body.append(s2); }
+        } else body.textContent = e.text;
+        if (e.undone) body.append(' (undone)');
+        row.append(el('small', 'ch-lt', `${d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`), el('span', 'ch-ltype', e.type), body);
+        const canUndo = !e.undone && e.data && ((e.type === 'item' && e.data.kind === 'use') || (e.type === 'hp' && Number.isInteger(e.data.from) && latestHp && latestHp.id === e.id));
+        if (canUndo) { const u = btn('Undo', '', () => { ops.undo(c.id, e.id); render(); }); u.className = 'btn lundo'; row.append(u); }
+        entriesBox.append(row);
+      }
+    };
+    paintEntries();
   }
 
   /** The number on a roll row, with its "why" (v5.0 effects): the title lists the parts, e.g. "Dexterity modifier +2, Jack of All Trades +1". */

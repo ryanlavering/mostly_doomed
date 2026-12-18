@@ -3357,7 +3357,7 @@ function applyUi(spec,done){ spec=spec||{}; const o=chars.ops;
   const sh=spec.sheet, openSet=new Set(spec.open||[]); if(openSet.has('help')&&window.__help) window.__help.open();
   if(!(sh&&sh.char!=null&&(sh.open||sh.height))){ if(sh&&sh.open===false&&!$('bagsheet').hidden) closeSheet(); if(done) done(true); return; }
   /* a saved bag can be slower than 500 ms and the sheet tab or scroll can be reset after the first try, so retry a few times until the sheet shows the character and the rest panel is on screen */
-  const want=sh.char, vw=sh.view||'sheet', toBag=vw==='edit'||sh.sub==='notes'; let tries=0, subDone=!sh.sub;
+  const want=sh.char, vw=sh.view||'sheet', toBag=vw==='edit'||(sh.sub==='notes'||sh.sub==='log'); let tries=0, subDone=!sh.sub;
   const land=()=>{ const L=o.list(), c=L.find(x=>x.id===want)||L.find(x=>x.name.toLowerCase()===String(want).toLowerCase())||L[+want-1]; if(!c) return false;
     const host=toBag?$('bagsheet'):$('sheetpane');
     const shown=!host.hidden&&(toBag?sheetTab===(sh.tab||'characters'):true)&&document.getElementById('charlist')&&host.contains($('charlist'))&&document.querySelector('#charlist .ch-sheet,#charlist .ch-subtab');

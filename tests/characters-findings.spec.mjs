@@ -104,7 +104,7 @@ test('the two Log tabs have different accessible names (PD-142.14.5.1.11)', asyn
   expect(await page.locator('#paneltabs [data-pane="log"]').getAttribute('aria-label')).toBe('Roll log');
   await page.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); o.create('Zed'); });
   await app.nav.openSheet();
-  expect(await page.locator('.ch-subtab[data-sub="log"]').textContent()).toBe('Character log');
+  expect(await page.locator('.ch-subtab[data-sub="log"]').textContent()).toBe('Notes & log');
 });
 
 test('a sheet roll on the mat is titled by the skill and character, not only the formula (PD-142.14.6)', async ({ app, page }) => {
