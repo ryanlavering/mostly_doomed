@@ -38,10 +38,12 @@ export function publicCard(ch, derived = {}) {
 }
 /** The reducer's own allow-list for a published card (a client may send extra fields; they are never stored). */
 export const cleanCard = c => publicCard({id: c.cid, name: c.name, species: c.species, class: c.cls, level: c.level}, {ac: c.ac, hp: c.hp, conds: c.conds, pp: c.pp, speed: c.speed});
+/** A long notation (a word die's list, magic8) is cut with an ellipsis, never silently mid-word (PD-294.11). */
+const shortNotation = n => { const t = String(n == null ? '' : n); return t.length <= 40 ? t : t.slice(0, 39) + '…'; };
 /** A roll log entry to a public roll event, or null when secret. */
 export function publicRoll(e) {
   if (!e || e.secret) return null;
-  return {label: str(e.label, 60), notation: str(e.notation, 40), faces: Array.isArray(e.faces) ? e.faces.slice(0, 40).map(f => int(f, -999, 9999, 0)) : [], total: typeof e.total === 'string' ? str(e.total, 40) : int(e.total, -9999, 99999, 0), detail: str(e.detail, 120), notes: Array.isArray(e.notes) ? e.notes.slice(0, 6).map(n => str(n, 80)) : []};
+  return {label: str(e.label, 60), notation: shortNotation(e.notation), faces: Array.isArray(e.faces) && e.faces.every(f => typeof f === 'number' && Number.isFinite(f)) ? e.faces.slice(0, 40).map(f => int(f, -999, 9999, 0)) : [], total: typeof e.total === 'string' ? str(e.total, 40) : int(e.total, -9999, 99999, 0), detail: str(e.detail, 120), notes: Array.isArray(e.notes) ? e.notes.slice(0, 6).map(n => str(n, 80)) : []};
 }
 
 /** DM rebuild (JC-109/JC-123): a tracker seeded from the last projection when the old DM device is gone. Exact HP survives only for rows that were shown exactly;

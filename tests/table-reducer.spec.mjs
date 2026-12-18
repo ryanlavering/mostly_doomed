@@ -109,6 +109,9 @@ test('@quick bands use the fixed thresholds; cards and rolls are allow-listed', 
   const c = publicCard({ id: 'c1', name: 'Thorn', class: 'Fighter', level: 3, items: [1, 2], notes: 'x', backstory: 'y' }, { ac: 17, hp: { cur: 5, max: 30 }, pp: 12, inventory: ['z'] });
   expect(Object.keys(c).sort()).toEqual(['ac', 'cid', 'conds', 'cls', 'hp', 'level', 'name', 'pp', 'species', 'speed'].sort());
   expect(publicRoll({ secret: true, faces: [1], total: 1 })).toBeNull();
+  // PD-294.11: a word die rolls words; faces that are not numbers are dropped (not shown as 0), the word total survives, a long notation is cut with an ellipsis
+  const w = publicRoll({ label: 'Magic 8', notation: 'd20{' + 'Outlook good,'.repeat(20) + '}', faces: ['Outlook good'], total: 'Outlook good', detail: 'd20: Outlook good' });
+  expect(w.faces).toEqual([]); expect(w.total).toBe('Outlook good'); expect(w.notation.length).toBe(40); expect(w.notation.endsWith('…')).toBe(true);
   expect(publicRoll({ label: 'x', faces: [4], total: 4, hidden: 'no' })).toEqual({ label: 'x', notation: '', faces: [4], total: 4, detail: '', notes: [] });
 });
 
