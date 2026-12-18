@@ -10,7 +10,7 @@ test('@quick Report a bug is a new-tab link to the issue form with version and d
   expect(u.origin + u.pathname).toBe('https://github.com/ryanlavering/pretty_dice/issues/new');
   expect(u.searchParams.get('template')).toBe('bug.yml');
   const ctx = u.searchParams.get('context');
-  expect(ctx).toMatch(/Version: 4\.5 \(engine e\d+\)/);
+  expect(ctx).toMatch(/Version: 5\.0 \(engine e\d+\)/);
   expect(ctx).toMatch(/Device: (desktop|mobile)/);
   expect(ctx).toMatch(/Room: (Design|Play)/);
   expect(ctx).toMatch(/Screen: \d+x\d+/);

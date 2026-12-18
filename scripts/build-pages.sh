@@ -25,7 +25,7 @@ PY
 stamp() { local id="$2"; [ -f "$1/index.html" ] && sed -i "s/__PD_BUILD='dev'/__PD_BUILD='$id'/" "$1/index.html"; [ -f "$1/src/main.js" ] && sed -i "s/^const PD_BUILD='dev';/const PD_BUILD='$id';/" "$1/src/main.js"; return 0; }
 mkdir -p "$SITE/main"; git archive "$MAIN" | tar -x -C "$SITE/main"; rm -f "$SITE/main/.gitignore"; stamp "$SITE/main" "main-$(git rev-parse --short "$MAIN")"; shim "$SITE/main/index.html" main   # pre-release: the whole current tree
 # Preview branches (owner 2026-12-15): published under /<branch>/ next to main, served from the branch tip, own localStorage namespace.
-PREVIEWS="v5.0-dev"; PLINKS=""; PNOTE=""
+PREVIEWS="v5.0-dev v5.1-dev"; PLINKS=""; PNOTE=""
 for br in $PREVIEWS; do
   if ref=$(git rev-parse --verify -q "origin/$br^{commit}") || ref=$(git rev-parse --verify -q "$br^{commit}"); then
     files=$(for p in index.html src vendor sounds games; do git ls-tree --name-only "$ref" -- "$p" ; done)
