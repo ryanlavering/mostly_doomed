@@ -65,17 +65,17 @@ test('Help > New! lists the current release with Show me links, above the earlie
 test('Show me closes Help, fills the roll box without rolling, and says what to look at', async ({ app, page }) => {
   await app.open({ storage: OLD, plain: true }); await app.nav.toPlay();
   const n0 = await page.evaluate(() => { window.__help.open('new'); return window.__pd.bag.log.length; });
-  await page.locator('#help .hlp-new', { hasText: 'Reroll until it sticks' }).locator('.hlp-show').click();
+  await page.locator('#help .hlp-new', { hasText: 'Signed dice and minimums' }).locator('.hlp-show').click();
   await expect(page.locator('#help')).toBeHidden();
-  await expect(page.locator('#rollbox')).toHaveValue('4d6rr1');
-  await expect(page.locator('.hlp-say')).toContainText('4d6rr1');
+  await expect(page.locator('#rollbox')).toHaveValue('2d6m2+3');
+  await expect(page.locator('.hlp-say')).toContainText('2d6m2+3');
   expect(await page.evaluate(() => window.__pd.bag.log.length)).toBe(n0);   // laid on the mat, not thrown: nothing was logged
 });
 
 test('Show me that cannot be done says why and stays in Help', async ({ app, page }) => {
   await app.open({ storage: OLD, plain: true }); await app.nav.toPlay();
   await page.evaluate(() => { document.getElementById('rollbox').disabled = true; window.__help.open('new'); });   // the roll box is unavailable
-  await page.locator('#help .hlp-new', { hasText: 'Reroll until it sticks' }).locator('.hlp-show').click();
+  await page.locator('#help .hlp-new', { hasText: 'Signed dice and minimums' }).locator('.hlp-show').click();
   await expect(page.locator('#help')).toBeVisible();
   await expect(page.locator('#help .hlp-nomsg:not([hidden])')).toContainText("Can't show this right now");
 });
@@ -93,4 +93,15 @@ test('build-static: --release-tour still writes its flag (ignored by the app); -
   expect(rel).not.toContain('<script>window.__PD_REVIEW=1');
   run(['--artifact']);
   expect(readFileSync('dist/pretty-dice-artifact.html', 'utf8')).toContain('<script>window.__PD_REVIEW=1;');
+});
+
+test('5.0 notes lead Help > New! and their Show me links point at the Sheet and Log tabs', async ({ app, page }) => {
+  await app.open({ storage: OLD });
+  expect(await cur(page)).toBe('5.0');
+  await page.evaluate(() => window.__help.open('new'));
+  await expect(page.locator('#help .hlp-body h3').first()).toHaveText('New in 5.0');
+  await expect(page.locator('#help .hlp-new h4')).toContainText(['Characters and the Sheet tab', 'Spell list', 'Notes, log and Diary']);
+  await page.locator('#help .hlp-new').first().locator('.hlp-show').click();
+  await expect(page.locator('#help')).toBeHidden(); await expect(page.locator('.hlp-say')).toContainText('Sheet tab');
+  await expect(page.locator('#paneltabs [data-pane=sheet]')).toHaveClass(/hlp-pulse/);
 });
