@@ -449,6 +449,16 @@ export const STARTER_ITEMS = [
 ];
 export function librarySearch(lib, text, max = 6) { const t = String(text || '').trim().toLowerCase(); if (!t) return []; const own = (lib || []).filter(e => e.name.toLowerCase().includes(t)), seen = new Set(own.map(e => e.name.toLowerCase())); return [...own, ...STARTER_ITEMS.filter(e => e.name.toLowerCase().includes(t) && !seen.has(e.name.toLowerCase()))].slice(0, max); }
 /** Use one charge of an item: {ok, item} or {error}. Durable items (uses null) are never used up. */
+/** What changed between two versions of the Notes text (PD-321 Diary): the common start and end are skipped; `add` is the first snippet of what went in, `del` the first snippet of what came out (each cut to 40 characters with an ellipsis). `text` is the plain log line. Null when nothing changed. */
+export function diaryDiff(before, after) {
+  const a = String(before || ''), b = String(after || ''); if (a === b) return null;
+  let i = 0; while (i < a.length && i < b.length && a[i] === b[i]) i++;
+  let j = 0; while (j < a.length - i && j < b.length - i && a[a.length - 1 - j] === b[b.length - 1 - j]) j++;
+  const snip = t => { t = t.replace(/\s+/g, ' ').trim(); return t.length > 40 ? t.slice(0, 40).trimEnd() + '…' : t; };
+  const add = snip(b.slice(i, b.length - j)), del = snip(a.slice(i, a.length - j));
+  if (!add && !del) return { add: '', del: '', text: 'Diary: edited' };
+  return { add, del, text: 'Diary:' + (add ? ` "${add}"` : '') + (del ? ` struck "${del}"` : '') };
+}
 /** Healing dice in an item's notes ("Heals 2d4+2 HP") as {n,d,mod}, or null. */
 export function healingDice(item) { const m = item && /\bheals?\s+(\d+)d(\d+)\s*([+-]\s*\d+)?/i.exec(item.notes || ''); return m ? { n: Math.min(+m[1], 50), d: Math.max(+m[2], 1), mod: m[3] ? +m[3].replace(/\s+/g, '') : 0 } : null; }
 export function useItem(item) { if (!item || item.uses === null || item.uses === undefined) return { error: 'this item is durable' }; if (item.uses <= 0) return { error: 'no uses left' }; return { ok: true, item: { ...item, uses: item.uses - 1 } }; }
