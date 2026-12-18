@@ -61,7 +61,7 @@ function budget(g, key) { const u = g.use[key], used = u && u.tid === (g.proj ? 
 /* The board scroller keeps its scroll position across re-renders (every op rebuilds the card); it resets only when the map size changes (run 10 P2). */
 /* a phone drawer is long: after an action that adds or removes a card, bring the named part into view (run 13 P2s) */
 function bring(sel, block = 'center') { requestAnimationFrame(() => requestAnimationFrame(() => { const e = document.querySelector('#tabledrawer ' + sel); if (e && e.scrollIntoView) e.scrollIntoView({ block, behavior: 'smooth' }); })); }
-export function mapNote(text) { st.hint = String(text || ''); bring('.mapscroll', 'start'); }
+export function mapNote(text) { st.hint = String(text || ''); bring('.mapstatus', 'start'); }   // the strip (with the note) sits above the board: scroll to it, not to the board (run 14 P2)
 function scroller(cv, m) {
   const key = m ? m.w + 'x' + m.h : '';
   if (st.scrollKey !== key) { st.scrollKey = key; st.scroll = { l: 0, t: 0 }; }

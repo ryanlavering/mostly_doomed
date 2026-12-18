@@ -12,3 +12,13 @@ test('run 13 P2: Create map and Cast area bring the board and the spell form int
   await page.getByRole('button', { name: 'Cancel' }).click();
   await expect.poll(() => inView(page, '.mapscroll'), { timeout: 5000 }).toBe(true);
 });
+
+test('run 14 P2: a note for the player (opportunity attack total) lands with the strip on screen, not above it (390x844)', async ({ app, page }) => {
+  await startTable(app, page, { phone: true });
+  await createMap(page);
+  await page.evaluate(() => { const d = document.querySelector('#tabledrawer'); d.scrollTop = d.scrollHeight; });
+  await page.evaluate(() => import('/src/map/mappane.js').then(m => m.mapNote('Thorn attacks Goblin: 17.')));
+  await page.evaluate(() => window.__pdTable.submit('g/mode', { move: 'any' }));   // any re-render shows the note
+  await expect(page.locator('#tabledrawer .mapstatus')).toContainText('attacks Goblin: 17');
+  await expect.poll(() => page.evaluate(() => { const r = document.querySelector('#tabledrawer .mapstatus').getBoundingClientRect(); return r.bottom > 20 && r.top < innerHeight - 60; }), { timeout: 5000 }).toBe(true);
+});
