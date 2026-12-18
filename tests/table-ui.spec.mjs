@@ -23,7 +23,7 @@ async function twoPlayers(app, page, context) {
 test('DM shares a tracker projection; the player sees bands, no hidden rows, and their own card', async ({ app, page, context }) => {
   const b = await twoPlayers(app, page, context);
   await page.evaluate(() => { window.__pd.bag.init = { round: 2, turn: 0, rows: [
-    { name: 'Goblin 1', total: 15, kind: 'monster', hp: { cur: 3, max: 7 }, ac: 15 },
+    { name: 'Goblin 1', total: 15, kind: 'monster', vis: 'band', hp: { cur: 3, max: 7 }, ac: 15 },
     { name: 'Assassin', total: 12, kind: 'monster', hp: { cur: 30, max: 30 }, vis: 'hidden' },
     { name: 'Dana the Wise', total: 9, kind: 'pc', hp: { cur: 8, max: 20 } }] }; });
   await until(b, () => { const p = window.__pdTable.view().game.proj; return p && p.rows.length === 2; });
@@ -52,7 +52,7 @@ test('a roll from the player lands in the DM feed; a request reaches the DM inbo
 
 test('a player who joins mid-encounter sees the current tracker and party; phone layout', async ({ app, page, context }) => {
   const b = await twoPlayers(app, page, context);
-  await page.evaluate(() => { window.__pd.bag.init = { round: 4, turn: 1, rows: [{ name: 'Orc', total: 14, kind: 'monster', hp: { cur: 5, max: 30 } }, { name: 'Thorn', total: 11, kind: 'pc', hp: { cur: 14, max: 20 } }] }; });
+  await page.evaluate(() => { window.__pd.bag.init = { round: 4, turn: 1, rows: [{ name: 'Orc', total: 14, kind: 'monster', vis: 'band', hp: { cur: 5, max: 30 } }, { name: 'Thorn', total: 11, kind: 'pc', hp: { cur: 14, max: 20 } }] }; });
   await until(b, () => window.__pdTable.view().game.proj && window.__pdTable.view().game.proj.round === 4);
   const c = await context.newPage(); await c.setViewportSize({ width: 390, height: 844 });
   await c.goto(page.url()); await c.waitForFunction(() => window.__pd && window.__pd.bag);
@@ -102,7 +102,10 @@ test('monster rows stay private until the token stands visible; New map keeps th
   await page.evaluate(() => window.__pdTable.start('Dana'));
   await page.waitForFunction(() => window.__pdTable.view().ready);
   await page.evaluate(() => { window.__pd.bag.init = { round: 1, turn: 0, rows: [{ name: 'Troll', total: 12, kind: 'monster', hp: { cur: 40, max: 40 }, ac: 15 }] }; });
-  // no map yet: behaves as before (row is public)
+  // no map yet: a monster row is private by default (playtest run 11); the DM's checkbox publishes it
+  await expect(page.locator('#tabledrawer [data-withheld]')).toBeVisible();
+  expect(await page.evaluate(() => { const p = window.__pdTable.view().game.proj; return !p || !p.rows.some(r => r.name === 'Troll'); })).toBe(true);
+  await page.getByLabel('Show monsters to players').check();
   await page.waitForFunction(() => { const p = window.__pdTable.view().game.proj; return p && p.rows.some(r => r.name === 'Troll'); });
   // create a map from the UI, choosing 20x20
   const card = page.locator('#tabledrawer').getByLabel('New map size');

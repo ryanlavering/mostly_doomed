@@ -15,7 +15,7 @@ test('a player secret roll reaches the DM by whisper and never enters the shared
 
 test('DM handoff is two-phase: the tracker moves, then the role', async ({ app, page, context }) => {
   const b = await twoPlayers(app, page, context);
-  await page.evaluate(() => { window.__pd.bag.init = { round: 3, turn: 0, rows: [{ name: 'Orc', total: 14, kind: 'npc', hp: { cur: 5, max: 30 } }] }; });
+  await page.evaluate(() => { window.__pd.bag.init = { round: 3, turn: 0, rows: [{ name: 'Orc', total: 14, kind: 'npc', vis: 'band', hp: { cur: 5, max: 30 } }] }; });
   await until(b, () => window.__pdTable.view().game.proj && window.__pdTable.view().game.proj.round === 3);
   await page.locator('#tabledrawer select[aria-label="Hand over DM role"]').selectOption({ label: 'Ben' });
   await page.getByRole('button', { name: 'Hand over' }).click();
@@ -31,7 +31,7 @@ test('DM handoff is two-phase: the tracker moves, then the role', async ({ app, 
 
 test('Rebuild from table seeds a tracker from the projection, approximate for monsters', async ({ app, page, context }) => {
   const b = await twoPlayers(app, page, context);
-  await page.evaluate(() => { window.__pd.bag.init = { round: 2, turn: 1, rows: [{ name: 'Orc', total: 14, kind: 'npc', hp: { cur: 5, max: 30 } }, { name: 'Dana', total: 9, kind: 'pc', hp: { cur: 8, max: 20 } }] }; });
+  await page.evaluate(() => { window.__pd.bag.init = { round: 2, turn: 1, rows: [{ name: 'Orc', total: 14, kind: 'npc', vis: 'band', hp: { cur: 5, max: 30 } }, { name: 'Dana', total: 9, kind: 'pc', hp: { cur: 8, max: 20 } }] }; });
   await until(b, () => window.__pdTable.view().game.proj && window.__pdTable.view().game.proj.round === 2);
   const to = await b.evaluate(() => window.__pdTable.view().me);
   await page.evaluate(t => window.__pdTable.submit('g/dm', { to: t }), to);   // the DM role moves to a device with no tracker (the old one is gone)
