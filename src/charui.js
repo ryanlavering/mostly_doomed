@@ -1,7 +1,7 @@
 // Characters tab of the bag panel (spike stage 3, docs/design/characters-spike.md, mock-ups 1 to 3): the store ops, the card list, the Sheet view and the edit form.
 // Everything draws into one container; the bag, save and DOM helpers come in through mountCharacters so this file knows nothing about the rest of the app.
 import { castingAbility, spellEntries, listedSpells, ABILITIES, ABILITY_NAMES, HIT_DICE, LIMITS, SHEETS, ALIGNMENT_NAMES, ALIGNMENT_LINES, ALIGNMENTS, normalizeCharacter, newCharacter, scoreOf, modOf, profOf, levelOf, levelUpReady, passivePerception, initiativeBonus,
-  skillLevel, saveProficient, diaryDiff, sheetRolls, spellLimits, signed, hpGuide, changeHp, deathOf, deathSave, deathDamage, deathText, atZeroHp, levelUp, applyAsi, slotMax, speedOf, slotsUsed, slotsLeft, hasSlots, slotFor, casterKind, hitDiceLeft, libraryAdd, librarySearch, useItem, healingDice, traitsForSpecies, xpForNext, classRules, proficiencyReport } from './characters.js';
+  skillLevel, saveProficient, diaryDiff, levelSpellLines, sheetRolls, spellLimits, signed, hpGuide, changeHp, deathOf, deathSave, deathDamage, deathText, atZeroHp, levelUp, applyAsi, slotMax, speedOf, slotsUsed, slotsLeft, hasSlots, slotFor, casterKind, hitDiceLeft, libraryAdd, librarySearch, useItem, healingDice, traitsForSpecies, xpForNext, classRules, proficiencyReport } from './characters.js';
 import { CONDITIONS, cleanConds, toggleCond, speedAdvice } from './dmkit.js';
 import { TRAITS, SWITCHES, traitFits } from './traits.js';
 import { effectsOf } from './effects.js';
@@ -270,7 +270,7 @@ const acWhy = a => `AC ${a.ac}${a.typed ? ' (set by hand)' : ' = ' + a.parts.map
 export function mountCharacters({ root, getBag, save, el, slug, uniqueId, uniqueName, setTitle, rollRow = () => false, castSpell = () => false, rollDie = () => false, rollNotation = () => false, packRef = null, designThumb = () => null, selected = () => null, select = () => {}, lookups = () => [], openLookup = () => {}, docked = () => false, undock = () => {}, rng = Math.random, confirmDelete = n => confirm(`Delete ${n}?`) }) {
   const ops = makeCharOps({ getBag, save, slug, uniqueId, uniqueName });
   const view = { mode: 'list', id: null };
-  const go = (mode, id = null) => { if (mode !== 'sheet' && docked()) undock(); if (id !== view.id) { view.sub = 'sheet'; view.editItem = null; view.panel = null; } if (mode !== 'sheet') view.panel = null; if (mode !== 'create') view.cr = null; view.mode = mode; view.id = id; render(); for (let n = root; n; n = n.parentElement) if (n.scrollTop) n.scrollTop = 0; };   // PD-142.14.4.1.8: a new screen opens at its top
+  const go = (mode, id = null) => { if (mode !== 'sheet' && docked()) undock(); if (id !== view.id) { view.sub = 'sheet'; view.editItem = null; view.panel = null; view.lvSpells = null; } if (mode !== 'sheet') view.panel = null; if (mode !== 'create') view.cr = null; view.mode = mode; view.id = id; render(); for (let n = root; n; n = n.parentElement) if (n.scrollTop) n.scrollTop = 0; };   // PD-142.14.4.1.8: a new screen opens at its top
   const btn = (txt, cls, fn) => { const b = el('button', 'btn ' + (cls || ''), txt); b.type = 'button'; b.onclick = fn; return b; };
   const pill = (label, value, extra) => { const p = el('span', 'ch-q' + (extra ? ' ' + extra : '')); if (label) p.append(el('b', '', label)); p.append(document.createTextNode(value)); return p; };
 
@@ -582,6 +582,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     const rows = ents.map(e => ({ e, sp: sr ? sr(e.name) : null, own: !e.granted, granted: !!e.granted }));
     for (const it of c.items || []) { if (/^\s*(scroll|wand|staff) of /i.test(it.name || '')) continue; const sp = sr ? sr(String(it.name || '').trim()) : null; if (sp && !listed.has(sp.name.toLowerCase())) rows.push({ e: { id: it.id, name: sp.name, mode: 'known' }, sp, own: false }); }   // older sheets: a spell carried as an item shows here too
     const lv = r => (r.sp && Number.isInteger(r.sp.level) ? r.sp.level : 0), isPrep = r => r.own && (r.e.mode === 'class' || r.e.mode === 'book') && lv(r) > 0;
+    if (view.lvSpells) { const lb = el('div', 'ch-lvspells'); lb.id = 'chlvbanner'; const ul = el('ul', ''); for (const t of view.lvSpells.lines) ul.append(el('li', '', t)); lb.append(el('b', '', 'Level ' + view.lvSpells.level + ' spells'), ul); const dm = btn('Done', '', () => { view.lvSpells = null; render(); }); dm.id = 'chlvbannerdone'; lb.append(dm); wrap.append(lb); }
     const head = el('div', 'ch-spellhead'); head.id = 'chspellhead';
     if (cab) { const cm = modOf(c, cab.ab) + profOf(c); head.append(el('span', 'ch-chip', `${ABILITY_NAMES[cab.ab] || cab.ab} · DC ${8 + cm} · attack ${signed(cm)}`)); }
     const mx = slotMax(c), left = slotsLeft(c);
@@ -917,7 +918,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     const mat = btn('To the mat', 'pri', () => { rollDie(c.id, d, `Level ${next} hit die`, v => { view.lvRoll = v; go('levelup', c.id); }); });
     mat.id = 'chlvmat'; mat.title = `Puts a d${d} on the mat; you roll it`; mat.textContent = `To the mat (you throw the d${d})`;
     const avgB = btn(`Take the average (${avg})`, '', () => { view.lvRoll = null; show(); }); avgB.id = 'chlvavg';
-    const apply = btn('Apply level ' + next, 'pri', () => { const snap = ops.snapshot(c.id); const r = ops.levelUp(c.id, view.lvRoll === undefined ? NaN : view.lvRoll, isAsi && Object.values(picks).some(v => v) ? { ...picks } : null); if (r.ok) { view.lvRoll = undefined; view.asi = undefined; go('sheet', c.id); offerUndo(`Level ${next} applied.`, () => { ops.restore(snap); go('sheet', c.id); }); } else res.textContent = r.errors.join('; '); }); apply.id = 'chlvapply';
+    const apply = btn('Apply level ' + next, 'pri', () => { const snap = ops.snapshot(c.id); const r = ops.levelUp(c.id, view.lvRoll === undefined ? NaN : view.lvRoll, isAsi && Object.values(picks).some(v => v) ? { ...picks } : null); if (r.ok) { view.lvRoll = undefined; view.asi = undefined; if (spellLines.length) { view.sub = 'spells'; view.lvSpells = { level: next, lines: spellLines }; } go('sheet', c.id); offerUndo(`Level ${next} applied.`, () => { ops.restore(snap); go('sheet', c.id); }); } else res.textContent = r.errors.join('; '); }); apply.id = 'chlvapply';
     const row = el('div', 'ch-acts'); if (!flatHp) row.append(mat, avgB); w.append(row, res);
     const sheetSys = SHEETS[c.system || '5e'], isAsi = (sheetSys.asiLevels || []).includes(next), picks = view.asi || (view.asi = {});
     if (isAsi) {
@@ -929,6 +930,8 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
         box.querySelector('.ch-asileft').textContent = `${2 - spent()} point${2 - spent() === 1 ? '' : 's'} left`; };
       const grid = el('div', 'ch-asigrid'); box.append(el('div', 'ch-asileft'), grid); w.append(box); draw();
     }
+    const spellLines = levelSpellLines(c);   // PD-322: what this level changes for spells (prompts only)
+    if (spellLines.length) { const sb = el('div', 'ch-lvspells'); sb.id = 'chlvspells'; const ul = el('ul', ''); for (const t of spellLines) ul.append(el('li', '', t)); sb.append(el('b', '', 'Spells at level ' + next), ul); w.append(sb); }
     let guideEl = null; if (guide) { guideEl = el('div', 'ch-hint'); guideEl.id = 'chlvguide'; w.append(guideEl); }
     const acts = el('div', 'ch-acts'); acts.append(btn('Cancel', '', () => { view.lvRoll = undefined; view.asi = undefined; go('sheet', c.id); }), apply); w.append(acts); show();
     root.replaceChildren(bar('Level up', () => go('sheet', c.id)), w);

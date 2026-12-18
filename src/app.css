@@ -667,3 +667,4 @@ body.dense #sheetpane #chsituation .ch-chip{min-height:32px}   /* the switches a
 /* Notes & log (PD-321): Notes fold above the log until needed; a Diary line strikes what was cut */
 .ch-notesbox{margin:6px 0 10px;border:1px solid var(--line);border-radius:10px;padding:2px 10px} .ch-notesbox>summary{cursor:pointer;padding:8px 0;font-weight:600;min-height:32px}
 .ch-notesbody{padding:2px 0 10px} .ch-diarydel{opacity:.7}
+.ch-lvspells{margin:8px 0;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:rgba(255,207,90,.07)} .ch-lvspells ul{margin:4px 0 6px;padding-left:18px} .ch-lvspells li{margin:2px 0}

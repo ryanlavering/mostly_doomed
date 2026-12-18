@@ -259,6 +259,25 @@ export function spellLimits(ch) {
   else if (PREPARED[k]) { const [ab, f] = PREPARED[k]; out.prepared = Math.max(1, modOf(ch, ab) + Math.floor(L * f)); }
   return Object.keys(out).length ? out : null;
 }
+/** What a level-up changes for a caster (PD-322): short plain lines for the level-up screen and the Spells tab, [] for a non-caster. Prompts only, nothing is blocked or changed: the owner adds and swaps on the Spells tab. */
+export function levelSpellLines(ch) {
+  if (!ch || (ch.system && ch.system !== '5e')) return [];
+  const lim = spellLimits(ch), lv = levelOf(ch), nx = { ...ch, level: lv + 1 }, lim2 = spellLimits(nx), k = String(ch.class || '').trim().toLowerCase(), out = [];
+  if (!lim2 && !hasSlots(nx)) return [];
+  if (lim && lim2) {
+    if (lim2.cantrips > (lim.cantrips || 0)) out.push(`+${lim2.cantrips - (lim.cantrips || 0)} cantrip (${lim2.cantrips} known)`);
+    if (lim2.known !== undefined && lim.known !== undefined) {
+      if (lim2.known > lim.known) out.push(`Spells known ${lim.known} → ${lim2.known}: learn ${lim2.known - lim.known} more`);
+      if (k !== 'ranger' || lv >= 2) out.push('You may swap one known spell for another from the class list (Remove it, then Add the new one)');
+    }
+    if (lim2.prepared !== undefined && lim.prepared !== undefined && lim2.prepared !== lim.prepared) out.push(`Prepared spells ${lim.prepared} → ${lim2.prepared}`);
+  }
+  if (k === 'wizard') out.push('Add 2 spells to your spellbook (copy cost 50 gp and 2 hours per spell level)');
+  const a = slotMax(ch), b = slotMax(nx), ord = ['1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th'], ch2 = [];
+  for (let i = 0; i < 9; i++) if (b[i] !== a[i]) ch2.push(`${ord[i]} ${a[i]} → ${b[i]}`);
+  if (ch2.length) out.push('Spell slots: ' + ch2.join(', '));
+  return out;
+}
 /** The spell list: c.spells entries {id, name, mode: 'known'|'book'|'class'|'always', prepared?, src?}. `mode` is where the spell comes from; `prepared` says it is ready today (known and always are always ready; cantrips too). A plain string is read as a known spell. One entry per spell name. Spells carried as items (scrolls, wands, older sheets) are not here; sheetRolls resolves those from items, so nothing is migrated. */
 export function spellEntries(ch) {
   const out = [], ids = new Set(), names = new Set();
