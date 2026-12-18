@@ -53,6 +53,7 @@ for (const cfg of Object.keys(CONFIGS)) {
       await place(page, 'Goblin', 3, 2);
       await page.locator('#tabledrawer select[aria-label="Movement mode"]').selectOption('any');
       await until(b, () => { const g = window.__pdTable.view().game; return Object.keys(g.pos).length === 2 && g.mode.move === 'any'; });
+      await until(b, () => { const p = window.__pdTable.view().game.proj; return p && p.rows.some(r => r.name === 'Goblin'); });
       const cb = b.locator('#tabledrawer canvas');
       await cb.click({ position: { x: 2 * 40 + 20, y: 2 * 40 + 20 } }); await cb.click({ position: { x: 0 * 40 + 20, y: 2 * 40 + 20 } });
       await expect(b.locator('#tabledrawer')).toContainText('provokes an opportunity attack'); await shot('M5-oa', cfg, '01-warning', page, b);

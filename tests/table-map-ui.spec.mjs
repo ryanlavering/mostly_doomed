@@ -50,6 +50,7 @@ test('leaving a hostile reach warns the mover, then prompts the DM; Pass clears 
   await page.locator('#tabledrawer select[aria-label="Token to place"]').selectOption({ label: 'Goblin' }); await cell(page, 3, 2);
   await page.locator('#tabledrawer select[aria-label="Movement mode"]').selectOption('any');
   await until(b, () => { const g = window.__pdTable.view().game; return Object.keys(g.pos).length === 2 && g.mode.move === 'any'; });
+  await until(b, () => { const p = window.__pdTable.view().game.proj; return p && p.rows.some(r => r.name === 'Goblin'); });   // the turn is published once the token is visible; a later turn change would drop the player's selection
   const cb = b.locator('#tabledrawer canvas');
   await cb.click({ position: { x: 2 * 40 + 20, y: 2 * 40 + 20 } }); await cb.click({ position: { x: 0 * 40 + 20, y: 2 * 40 + 20 } });
   await expect(b.locator('#tabledrawer')).toContainText("provokes an opportunity attack");
