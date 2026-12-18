@@ -136,7 +136,7 @@ const shapeK=(id,n,pips)=>{ const k=numkEnsure(numkKey(id,pips)); if(!k) return 
 import { straddlePlan, decalPieces, decalScale, STRADDLE_FAMILIES } from './straddle.js';
 import { U, makeMaterial, makeUniforms } from './material.js';
 import { STONES, STONE_KEYS, SUBSTRATES, bindState, hsl, pickPaint } from './substrates.js';
-import { STAT_NAMES, sheetRolls, enableDebugSystems } from './characters.js';
+import { STAT_NAMES, sheetRolls, listedSpells, enableDebugSystems } from './characters.js';
 import { acOf } from './armor.js';
 import { levelOf } from './sheetmath.js';
 import { effectsOf } from './effects.js';
@@ -1336,12 +1336,14 @@ const setOps={
 { const open=setOps.open; setOps.open=function(...a){ if(lobbyHold()){ lobbyOff(); setPane('table'); } return open.apply(this,a); }; }   // PD-206 I9: a set pick in the lobby releases the hold first (the player's dice back), then the set's dice go on the mat
 /* characters spike stage 4: a row of a character's sheet. Resolved for the character (bonus in, traits applied), then either set out on the mat to be rolled by the player, or rolled in place (the lightning button). */
 /* v5.0 spell list S4: Cast from the Spells tab. A spell with a roll row (attack, save DC, damage, healing) goes through that row, so the roll, slot, upcast and concentration are exactly what tapping the row does; a spell with no roll (Bless, Shield) spends the slot, sets concentration and logs the cast. A ritual spends no slot. `at` = the slot level the player chose. */
+/* Innate spells (Tiefling Hellish Rebuke, Darkness): one use per long rest, no slot; running out only warns (PD-324). Returns the line for the log. */
+function spendInnate(cid,inn){ const r=chars.ops.castInnate(cid,inn.pool,inn.name); return r&&r.none?`No ${inn.name} use left until a long rest (advisory).`:`${inn.name} cast (innate, once per long rest), ${r?r.left:0} left.`; }
 function castFromList(cid,id,name,opt){ opt=opt||{}; const c=chars.ops.find(cid), sp=packRef().spell(name); if(!c||!sp||gameRun()) return false;
   if(!opt.ritual){ const rows=sheetRolls(c,packRef()).filter(r=>/^s(atk|dc|dmg|heal):/.test(r.key)&&r.key.endsWith(':'+id)), row=['satk:','sdc:','sdmg:','sheal:'].map(k=>rows.find(r=>r.key.startsWith(k))).find(Boolean); if(row) return sheetRoll(cid,row.key,row.noRoll?'quick':'mat',{at:opt.at}); }
   const snap=bagSnap(); hideCastBar();
-  const r=!opt.ritual&&sp.level>=1?chars.ops.castSpell(cid,sp.level,sp.name,opt.at):null, conc=sp.concentration?chars.ops.setConcentration(cid,sp.name):null;
-  const slot=opt.ritual?' Ritual: no slot spent (+10 minutes).':r&&r.none?` No level ${sp.level}+ slot left (advisory).`:r?` Spent a level ${r.level} slot, ${r.left} left.`:'', warn=opt.note?` ${opt.note}`:'', cc=conc&&conc.ended?` Concentration on ${conc.ended} ended.`:conc?` Concentrating on ${sp.name}.`:'';
-  const lvlTxt=opt.ritual?'ritual':'L'+(r&&!r.none?r.level:sp.level);
+  const inn=((listedSpells(c).find(e=>e.id===id)||{}).innate)||null, innNote=inn?spendInnate(cid,{...inn,name:sp.name}):'', r=!opt.ritual&&!inn&&sp.level>=1?chars.ops.castSpell(cid,sp.level,sp.name,opt.at):null, conc=sp.concentration?chars.ops.setConcentration(cid,sp.name):null;
+  const slot=inn?` ${innNote}`:opt.ritual?' Ritual: no slot spent (+10 minutes).':r&&r.none?` No level ${sp.level}+ slot left (advisory).`:r?` Spent a level ${r.level} slot, ${r.left} left.`:'', warn=opt.note?` ${opt.note}`:'', cc=conc&&conc.ended?` Concentration on ${conc.ended} ended.`:conc?` Concentrating on ${sp.name}.`:'';
+  const lvlTxt=opt.ritual?'ritual':inn?'innate L'+inn.level:'L'+(r&&!r.none?r.level:sp.level);
   bag.log.push({ts:Date.now(),notation:'Cast',label:`Cast ${sp.name} (${lvlTxt}) · ${c.name}`,total:'',detail:'',items:[{text:(slot+cc+warn).trim()}].filter(x=>x.text),character:cid,tags:['spell'],cast:true});
   chars.ops.event(cid,'roll',`Cast ${sp.name} (${lvlTxt}).${slot}${cc}`,{key:'cast:'+sp.name}); save(); try{ renderLog(); }catch(e){}
   try{ showQuick(`Cast ${sp.name} · ${c.name}`,'',[{text:(slot+cc+warn).trim()||'Cast.'}],''); if(r&&r.none) toast(`No level ${sp.level}+ slot left for ${sp.name}. Cast anyway (advisory).`); }catch(e){}
@@ -1349,7 +1351,8 @@ function castFromList(cid,id,name,opt){ opt=opt||{}; const c=chars.ops.find(cid)
   offerCommit(`${sp.name}: ${opt.ritual?'cast as a ritual':'cast'}${r&&!r.none?` (level ${r.level} slot spent)`:''}.`,snap,{cast:true}); return true; }
 function sheetRoll(cid,key,mode,opts){ const c=chars.ops.find(cid); if(!c||gameRun()) return false; const row=sheetRolls(c,packRef()).find(r=>r.key===key); if(!row) return false;
   const snap=bagSnap(), prev=pendingPrev(); hideCastBar(); { const d=$('dmgnext'); if(d) d.hidden=true; }   /* sheet pane rev 3: ONE snapshot of characters + log + tracker before anything commits; the next action clears the cast bar */
-  if(row.noRoll){ const sp=row.spell, r=sp?chars.ops.castSpell(cid,sp.level,sp.name,opts&&opts.at):null, slot=sp?(r&&r.none?` No level ${sp.level}+ slot left (advisory).`:r?` Spent a level ${r.level} slot, ${r.left} left.`:''):''; if(sp&&sp.conc) chars.ops.setConcentration(cid,sp.name); if(r&&r.upcast) chars.ops.edit(cid,{active:{...(chars.ops.find(cid).active||{}),[`up:${sp.name}:${r.level}`]:true}});   /* owner 2026-12-12 (card .41): a save spell's DC is its cast, like an attack: tapping posts the DC to the log (nothing rolled) and spends the slot */
+  const innNote=row.innate?` ${spendInnate(cid,row.innate)}`:'';
+  if(row.noRoll){ const sp=row.spell, r=sp?chars.ops.castSpell(cid,sp.level,sp.name,opts&&opts.at):null, slot=sp?(r&&r.none?` No level ${sp.level}+ slot left (advisory).`:r?` Spent a level ${r.level} slot, ${r.left} left.`:''):innNote; if(sp&&sp.conc) chars.ops.setConcentration(cid,sp.name); if(r&&r.upcast) chars.ops.edit(cid,{active:{...(chars.ops.find(cid).active||{}),[`up:${sp.name}:${r.level}`]:true}});   /* owner 2026-12-12 (card .41): a save spell's DC is its cast, like an attack: tapping posts the DC to the log (nothing rolled) and spends the slot */
     bag.log.push({ts:Date.now(),notation:'DC',label:`${row.label} · ${c.name}`,total:'DC '+row.dc,detail:'',items:[{text:`Targets save against DC ${row.dc}.${slot}`}],character:cid,tags:row.tags,...(sp?{cast:true}:{})}); chars.ops.event(cid,'roll',`${row.label}: DC ${row.dc}${slot}`,{key}); save(); try{ renderLog(); }catch(e){}
     try{ showQuick(`${row.label} · ${c.name}`,'DC '+row.dc,[{text:`Targets save against DC ${row.dc}.${slot}`}],''); if(r&&r.none) toast(`No level ${sp.level}+ slot left for ${sp.name}. Cast anyway (advisory).`); }catch(e){}
     if(typeof renderSheet==='function'){ try{ renderSheet(); }catch(e){} }   /* round 14: the pips repaint at once (the first tap used to leave them stale) */
@@ -1365,6 +1368,7 @@ function sheetRoll(cid,key,mode,opts){ const c=chars.ops.find(cid); if(!c||gameR
   if(crit){ res.consumed.push(critKey); res.notes.push({trait:'crit',name:'Critical hit',text:'Critical hit: the dice are doubled'+(critExtra?`, plus ${critExtra} more ${'d'+die0}`:'')}); for(const n of row.critNotes||[]) res.notes.push(n); }
   if(c.active&&res.consumed&&res.consumed.length) chars.ops.edit(cid,{active:Object.fromEntries(Object.entries(c.active).filter(([k])=>!res.consumed.includes(k)))});   /* decision 13: Advantage and Disadvantage clear after the roll they were used on */
   for(const t of conditionNotes(c.conditions,row.tags)) res.notes.push({trait:'cond',name:'Condition',text:t});   /* round 11: advisory condition lines on every sheet roll (quick and mat), never changing the dice */
+  if(row.innate) res.notes.push({trait:'slot',name:'Innate spell',text:innNote.trim()});
   const sp=row.spell; if(sp){ const r=chars.ops.castSpell(cid,sp.level,sp.name,opts&&opts.at); if(r&&r.upcast&&!row.uc) chars.ops.edit(cid,{active:{...(chars.ops.find(cid).active||{}),[`up:${sp.name}:${r.level}`]:true}}); if(sp.conc){ const cc=chars.ops.setConcentration(cid,sp.name); if(cc&&cc.ended) res.notes.push({trait:'conc',name:'Concentration',text:`Concentration on ${cc.ended} ended`}); else res.notes.push({trait:'conc',name:'Concentration',text:`Concentrating on ${sp.name}`}); } if(r&&r.none) res.notes.push({trait:'slot',name:'Spell slot',text:`No level ${sp.level}+ slot left for ${sp.name}. Cast anyway (advisory): a rest or the pips on the sheet fix it.`});   /* owner 2026-12-12: casting spends a slot; running out only warns */
     else if(r) res.notes.push({trait:'slot',name:'Spell slot',text:`Spent a level ${r.level} slot${r.upcast?` (upcast from ${sp.level})`:''}, ${r.left} left.`});
     bag.log.push({ts:Date.now(),notation:'Cast',label:`Cast ${sp.name} (L${r&&!r.none?r.level:sp.level}) · ${c.name}`,total:'',detail:'',character:cid,tags:row.tags,cast:true}); save(); try{ renderLog(); }catch(e){} }   /* rev 3: a cast commits when the row is tapped */

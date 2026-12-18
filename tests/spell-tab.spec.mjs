@@ -109,3 +109,53 @@ test('S6: a Fiend warlock can add Burning Hands with the class filter on', async
   await page.click('#chspelladd'); await page.fill('#chspellq', 'burning hands');
   await expect(page.locator('#chspellres .ch-spellres-row[data-name="Burning Hands"]')).toBeVisible();
 });
+
+// PD-322: level-up lines for casters
+test('levelSpellLines: cantrips, known or prepared counts, wizard book spells, swap prompt, slot changes; a fighter gets none', async ({ app }) => {
+  await app.open({ seed: 3 });
+  const r = await app.run(async () => { const m = await import('/src/characters.js'); const mk = (cls, level, stats = {}) => ({ ...m.newCharacter('T', '5e'), class: cls, level, stats: { ...m.newCharacter('T', '5e').stats, ...stats } });
+    return { wiz: m.levelSpellLines(mk('Wizard', 3, { int: { base: 16 } })), bard: m.levelSpellLines(mk('Bard', 3)), fighter: m.levelSpellLines(mk('Fighter', 3)), ranger1: m.levelSpellLines(mk('Ranger', 1)), warlock: m.levelSpellLines(mk('Warlock', 2)) }; });
+  expect(r.wiz).toEqual(expect.arrayContaining([expect.stringContaining('+1 cantrip (4 known)'), 'Prepared spells 6 → 7', expect.stringContaining('Add 2 spells to your spellbook'), 'Spell slots: 2nd 2 → 3']));
+  expect(r.bard).toEqual(expect.arrayContaining([expect.stringContaining('+1 cantrip'), 'Spells known 6 → 7: learn 1 more', expect.stringContaining('swap one known spell')]));
+  expect(r.fighter).toEqual([]); expect(r.ranger1.join('|')).not.toContain('swap'); expect(r.ranger1.join('|')).toContain('Spells known 0 → 2');
+  expect(r.warlock.join('|')).toContain('Spell slots');
+});
+
+test('Level up shows the spell lines for a wizard, and after applying the Spells tab carries them until Done', async ({ app, page }) => {
+  await app.open({ seed: 3 });
+  const id = await make(app, { class: 'Wizard', level: 3, hitDie: 6, hp: { max: 20, cur: 20 }, xp: 2700, stats: { int: { base: 16 } } });
+  await app.nav.openSheet();
+  await page.click('#chxppill'); await page.getByRole('button', { name: 'Level up…' }).click();
+  await expect(page.locator('#chlvspells')).toContainText('Spells at level 4'); await expect(page.locator('#chlvspells')).toContainText('Prepared spells 6 → 7'); await expect(page.locator('#chlvspells')).toContainText('2nd 2 → 3');
+  await page.click('#chlvavg'); await page.click('#chlvapply');
+  await expect(page.locator('#chlvbanner')).toContainText('Level 4 spells'); await expect(page.locator('#chlvbanner')).toContainText('Prepared spells 6 → 7');
+  await page.click('#chlvbannerdone'); await expect(page.locator('#chlvbanner')).toHaveCount(0);
+  expect(await app.run((pd, id) => pd.charOps.find(id).level, id)).toBe(4);
+});
+
+// PD-324: innate racial spells and Circle of the Land terrain
+test('a Tiefling casts Hellish Rebuke from the list: no slot spent, one use per long rest, a second cast only warns, a long rest brings it back', async ({ app, page }) => {
+  await app.open({ seed: 3 });
+  const id = await make(app, { class: 'Warlock', species: 'Tiefling', level: 3, stats: { cha: { base: 16 } }, spells: [] });
+  await app.nav.openSheet(); await page.locator('#charlist .ch-subtab', { hasText: /^Spells/ }).click();
+  const row = page.locator('.ch-spell[data-id="sp-hellish-rebuke"]'); await expect(row).toBeVisible(); await expect(row).toContainText('1/rest');
+  await row.locator('[data-act="spell-cast"]').click();
+  await expect(row).toContainText('used'); await expect(row.locator('[data-act="spell-cast"]')).toHaveText('Cast (used)');
+  const st = await app.run((pd, id) => { const c = pd.charOps.find(id); return { pools: c.pools, slots: c.slots }; }, id);
+  expect(st.pools).toEqual({ 'innate-hellish-rebuke': 1 }); expect(JSON.stringify(st.slots || {})).not.toContain('"used":{"1"');
+  await row.locator('[data-act="spell-cast"]').click();   // advisory only: still casts
+  expect(await app.run((pd, id) => pd.charOps.find(id).log.filter(e => /No Hellish Rebuke use left/.test(e.text) || /Hellish Rebuke/.test(e.text)).length > 0, id)).toBe(true);
+  await app.run((pd, id) => pd.charOps.rest(id, 'long'), id);
+  expect(await app.run((pd, id) => pd.charOps.find(id).pools, id)).toBeUndefined();
+});
+
+test('a Circle of the Land druid picks a terrain on the Spells tab and its spells appear always prepared', async ({ app, page }) => {
+  await app.open({ seed: 3 });
+  const id = await make(app, { class: 'Druid', subclass: 'Circle of the Land', level: 5, stats: { wis: { base: 16 } }, spells: [] });
+  await app.nav.openSheet(); await page.locator('#charlist .ch-subtab', { hasText: /^Spells/ }).click();
+  await expect(page.locator('#chterrain')).toBeVisible(); await expect(page.locator('.ch-spell[data-id="sp-barkskin"]')).toHaveCount(0);
+  await page.selectOption('#chterrain', 'forest');
+  for (const n of ['sp-barkskin', 'sp-spider-climb', 'sp-call-lightning', 'sp-plant-growth']) await expect(page.locator(`.ch-spell[data-id="${n}"]`)).toBeVisible();
+  await expect(page.locator('.ch-spell[data-id="sp-barkskin"]')).toContainText('always');
+  expect(await app.run((pd, id) => pd.charOps.find(id).terrain, id)).toBe('forest');
+});

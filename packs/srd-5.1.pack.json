@@ -12085,6 +12085,23 @@
    ]
   },
   {
+   "name": "Blindness/Deafness",
+   "level": 2,
+   "school": "necromancy",
+   "castingTime": "1 action",
+   "range": "30 feet",
+   "components": "V",
+   "duration": "1 minute",
+   "text": "You can blind or deafen a foe. Choose one creature that you can see within range to make a Constitution saving throw. If it fails, the target is either blinded or deafened (your choice) for the duration. At the end of each of its turns, the target can make a Constitution saving throw. On a success, the spell ends.",
+   "higher": "When you cast this spell using a spell slot of 3rd level or higher, you can target one additional creature for each slot level above 2nd.",
+   "classes": [
+    "Bard",
+    "Cleric",
+    "Sorcerer",
+    "Wizard"
+   ]
+  },
+  {
    "name": "Blur",
    "level": 2,
    "school": "illusion",
@@ -12358,6 +12375,24 @@
     "Bard",
     "Cleric",
     "Druid",
+    "Sorcerer",
+    "Warlock",
+    "Wizard"
+   ]
+  },
+  {
+   "name": "Invisibility",
+   "level": 2,
+   "school": "illusion",
+   "castingTime": "1 action",
+   "range": "Touch",
+   "components": "V, S, M (an eyelash encased in gum arabic)",
+   "duration": "Concentration, up to 1 hour",
+   "text": "A creature you touch becomes invisible until the spell ends. Anything the target is wearing or carrying is invisible as long as it is on the target’s person. The spell ends for a target that attacks or casts a spell.",
+   "concentration": true,
+   "higher": "When you cast this spell using a spell slot of 3rd level or higher, you can target one additional creature for each slot level above 2nd.",
+   "classes": [
+    "Bard",
     "Sorcerer",
     "Warlock",
     "Wizard"
@@ -13065,7 +13100,7 @@
    ]
   },
   {
-   "name": "Magic Circl e",
+   "name": "Magic Circle",
    "level": 3,
    "school": "abjuration",
    "castingTime": "1 minute",
@@ -13734,7 +13769,7 @@
    ]
   },
   {
-   "name": "Ice S torm",
+   "name": "Ice Storm",
    "level": 4,
    "school": "evocation",
    "castingTime": "1 action",
@@ -15389,7 +15424,7 @@
    ]
   },
   {
-   "name": "Astral Projectio n",
+   "name": "Astral Projection",
    "level": 9,
    "school": "necromancy",
    "castingTime": "1 hour",

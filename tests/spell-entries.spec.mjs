@@ -39,11 +39,11 @@ test('@quick an item and a list entry for one spell give one set of rows (the en
   expect(keys.some(k => k.endsWith(':i2'))).toBe(true);
 });
 
-import { grantedSpells, expandedNames, DOMAIN_SPELLS, EXPANDED_LISTS, SPECIES_CANTRIPS } from '../src/spellgrants.js';
+import { grantedSpells, expandedNames, innatePools, DOMAIN_SPELLS, EXPANDED_LISTS, SPECIES_CANTRIPS, TERRAINS, INNATE_SPELLS } from '../src/spellgrants.js';
 import { listedSpells } from '../src/characters.js';
 test('@quick every granted and expanded spell name is in the pack', () => {
-  const names = [...Object.values(DOMAIN_SPELLS), ...Object.values(EXPANDED_LISTS)].flatMap(t => t.flatMap(([, n]) => n)).concat(Object.values(SPECIES_CANTRIPS).flat());
-  const gaps = ['Blindness/Deafness'];   // in the SRD but missing from the bundled pack text (pack extraction gap): the Fiend list names it anyway
+  const names = [...Object.values(DOMAIN_SPELLS), ...Object.values(EXPANDED_LISTS), ...Object.values(TERRAINS).map(t => t.spells)].flatMap(t => t.flatMap(([, n]) => n)).concat(Object.values(SPECIES_CANTRIPS).flat(), Object.values(INNATE_SPELLS).flat().filter(x => typeof x === 'string'));
+  const gaps = [];   // Blindness/Deafness was a pack gap until PD-324 added it
   for (const n of names) if (!gaps.includes(n)) expect(ref.spell(n), n).toBeTruthy();
 });
 test('@quick domain and oath spells arrive by level, are always prepared and give rows; the Fiend list widens the pick list; a Tiefling knows Thaumaturgy', () => {
@@ -57,4 +57,25 @@ test('@quick domain and oath spells arrive by level, are always prepared and giv
   expect(grantedSpells({ id: 'p', name: 'P', class: 'Paladin', subclass: 'Oath of Devotion', level: 3 }).map(e => e.name)).toEqual(['Protection from Evil and Good', 'Sanctuary']);
   expect([...expandedNames({ id: 'w', name: 'W', class: 'Warlock', subclass: 'The Fiend', level: 5 })].sort()).toEqual(['blindness/deafness', 'burning hands', 'command', 'fireball', 'scorching ray', 'stinking cloud']);
   expect(grantedSpells({ id: 't', name: 'T', class: 'Fighter', species: 'Tiefling', level: 1 }).map(e => e.name)).toEqual(['Thaumaturgy']);
+});
+
+test('@quick Circle of the Land spells follow the chosen terrain by druid level; no terrain, no spells', () => {
+  const dru = (level, terrain) => ({ id: 'd', name: 'D', class: 'Druid', subclass: 'Circle of the Land', level, ...(terrain ? { terrain } : {}), items: [] });
+  expect(grantedSpells(dru(5))).toEqual([]);
+  expect(grantedSpells(dru(3, 'forest')).map(e => e.name)).toEqual(['Barkskin', 'Spider Climb']);
+  expect(grantedSpells(dru(5, 'forest')).map(e => e.name)).toEqual(['Barkskin', 'Spider Climb', 'Call Lightning', 'Plant Growth']);
+  expect(grantedSpells(dru(5, 'forest')).every(e => e.mode === 'always' && e.granted && e.src === 'Circle of the Land: Forest')).toBe(true);
+  expect(Object.keys(TERRAINS)).toHaveLength(8); expect(grantedSpells(dru(5, 'nowhere'))).toEqual([]);
+  expect(grantedSpells({ ...dru(5, 'forest'), class: 'Fighter', subclass: 'Champion' })).toEqual([]);
+});
+test('@quick a Tiefling gets Hellish Rebuke at 3 and Darkness at 5 as innate spells: one use per long rest, no slot, damage at level 2', () => {
+  const t = (level, pools) => ({ id: 't', name: 'T', class: 'Warlock', species: 'Tiefling', level, ...(pools ? { pools } : {}), items: [], stats: { cha: { base: 16 } } });
+  expect(grantedSpells(t(2)).map(e => e.name)).toEqual(['Thaumaturgy']);
+  expect(grantedSpells(t(3)).map(e => e.name)).toEqual(['Thaumaturgy', 'Hellish Rebuke']);
+  expect(grantedSpells(t(5)).map(e => e.name)).toEqual(['Thaumaturgy', 'Hellish Rebuke', 'Darkness']);
+  expect(grantedSpells(t(3)).find(e => e.name === 'Hellish Rebuke').innate).toEqual({ pool: 'innate-hellish-rebuke', level: 2 });
+  expect(innatePools(t(5)).map(p => p.id)).toEqual(['innate-hellish-rebuke', 'innate-darkness']);
+  const rows = sheetRolls(t(3), ref), dc = rows.find(r => r.key === 'sdc:sp-hellish-rebuke'), dmg = rows.find(r => r.key === 'sdmg:sp-hellish-rebuke');
+  expect(dc.innate).toEqual({ pool: 'innate-hellish-rebuke', name: 'Hellish Rebuke', level: 2 }); expect(dc.spell).toBeUndefined();   // no slot is spent
+  expect(dmg.terms[0]).toMatchObject({ count: 3, sides: 10 }); expect(dmg.label).toContain('3d10');   // 2d10 at level 1 + 1d10 for casting it at level 2
 });
