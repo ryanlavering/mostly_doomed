@@ -1,6 +1,7 @@
 /* PD-342 E5: the DM device plays bot turns. Reads the table state, asks bots.js for a plan, turns steps into ops and rolls.
    pd = window.__pd (bag, save, attacksOf, rollAttack, monsterInfo). Humans' characters are never edited here: a hit on one is a note for its player. */
 import { plan } from './bots.js';
+import { newMem, freeMove } from './botfree.js';
 import { activeKey, isMonsterKey } from './encounter.js';
 
 const rollDice = (expr, rng = Math.random) => { const m = /^\s*(\d+)d(\d+)\s*([+-]\s*\d+)?\s*$/.exec(String(expr || '')); if (!m) return Math.max(1, Math.floor(+expr) || 1); let t = +(m[3] || '0').replace(/\s/g, ''); for (let i = 0; i < +m[1]; i++) t += 1 + Math.floor(rng() * +m[2]); return Math.max(0, t); };
@@ -24,7 +25,7 @@ export function meOf(g, key, pd) {
   const cid = key.slice(2), ch = (pd.bag.characters || []).find(c => c.id === cid), card = (entryOf(g, key) || [0, {}])[1].card || {};
   const at = (pd.attacksOf(cid) || []).map(a => ({ ...a, range: a.ranged ? 60 : 0 }));
   const cls = String(card.cls || (ch && ch.class) || ''), ranged = at.some(a => a.ranged);
-  return { key, hp: ch && ch.hp ? ch.hp.cur : card.hp ? card.hp.cur : 10, maxHp: ch && ch.hp ? ch.hp.max : card.hp ? card.hp.max : 10, speed: card.speed || 30, role: RANGED.test(cls) && ranged ? 'ranged' : SUPPORT.test(cls) && ranged ? 'ranged' : 'melee', attacks: at.length ? at : [{ key: 'improv', label: 'Improvised attack', reach: 5, bonus: 4 + Math.floor(((card.level || 1) - 1) / 4), dmg: '1d8+2' }] };
+  return { key, hp: ch && ch.hp ? ch.hp.cur : card.hp ? card.hp.cur : 10, maxHp: ch && ch.hp ? ch.hp.max : card.hp ? card.hp.max : 10, speed: card.speed || 30, stance: SUPPORT.test(cls) ? 'stick' : RANGED.test(cls) ? 'trail' : 'lead', role: RANGED.test(cls) && ranged ? 'ranged' : SUPPORT.test(cls) && ranged ? 'ranged' : 'melee', attacks: at.length ? at : [{ key: 'improv', label: 'Improvised attack', reach: 5, bonus: 4 + Math.floor(((card.level || 1) - 1) / 4), dmg: '1d8+2' }] };
 }
 
 const hpFractions = (g, pd) => { const f = {}; for (const r of (pd.bag.init || {}).rows || []) if (r.hp && r.hp.max) f['m:' + r.name] = r.hp.cur / r.hp.max; for (const c of Object.values(g.cards)) if (c.bot) { const id = 'c:' + c.card.cid, ch = (pd.bag.characters || []).find(x => x.id === c.card.cid); if (ch && ch.hp) f[id] = ch.hp.cur / ch.hp.max; } return f; };
@@ -65,10 +66,26 @@ export function playTurn(t, g, key, pd, { rng = Math.random, say: say0 = () => {
 
 /** Called from the DM's poll: plays the active token's turn once if it is a bot's. `state` remembers the turn already played. */
 export function tickBots(t, g, pd, state, opts = {}) {
+  if (g.enc && g.enc.phase === 'free') { tickFree(t, g, pd, state, opts); return; }
   const k = activeKey(g);
   if (!k || !g.enc || g.enc.phase !== 'combat') { state.done = ''; return; }
   const id = `${g.enc.round}:${g.enc.turn}:${k}`;
   const v = t.view(); if (state.done === id || !botKey(g, k, opts.autoMonsters, v.me, v.me === (g.dm || v.host))) return;
   state.done = id;
   setTimeout(() => { try { playTurn(t, t.view().game, k, pd, opts); } catch (e) { console.warn('bot turn', e); t.submit('g/endturn', {}); } }, opts.delay ?? 700);   // a beat, so the table can see what happened
+}
+
+/** Free movement: each bot-played character watches the party and queues a move when its private roll says it is time (see botfree.js). */
+function tickFree(t, g, pd, state, opts) {
+  const v = t.view(), isDM = v.me === (g.dm || v.host), free = state.free || (state.free = {}), rng = opts.rng || Math.random;
+  for (const k of Object.keys(g.pos)) {
+    if (k[0] !== 'c' || !botKey(g, k, false, v.me, isDM)) continue;
+    const mem = free[k] || (free[k] = { mem: newMem(rng), busy: false });
+    if (mem.busy) continue;
+    const me = meOf(g, k, pd), path = freeMove(g, k, me, mem.mem, rng);   // observes, decides, and re-rolls its private initiative when it goes
+    if (!path) continue;
+    mem.busy = true;
+    const wait = (opts.freeDelay ?? 400) + (20 - mem.mem.init) * 40 + Math.floor(rng() * 500);   // the (new) private roll also scatters who goes first
+    setTimeout(() => { mem.busy = false; try { const cur = t.view().game; if (cur.enc && cur.enc.phase === 'free' && !cur.enc.queue.some(q => q.key === k)) t.submit('g/queue', { key: k, path }); } catch (e) { console.warn('free bot', e); } }, wait);
+  }
 }

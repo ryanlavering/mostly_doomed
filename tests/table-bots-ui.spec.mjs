@@ -93,3 +93,16 @@ test('Pass the device covers the screen until a double tap', async ({ app, page,
   await page.locator('#passcover').dblclick();
   await expect(page.locator('#passcover')).toHaveCount(0);
 });
+
+test('bots in free movement follow the party: they queue after a human moves', async ({ app, page, context }) => {
+  const b = await twoPlayers(app, page, context);
+  await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
+  await page.getByRole('button', { name: 'Create map' }).click();
+  await until(b, () => !!window.__pdTable.view().game.map);
+  await addBots(page, 1);
+  const cid = await page.evaluate(() => Object.values(window.__pdTable.view().game.cards).find(c => c.bot).card.cid);
+  await page.evaluate(c => { const t = window.__pdTable; t.submit('g/place', { key: 'c:' + c, x: 1, y: 8 }); t.submit('g/place', { key: 'c:thorn', x: 1, y: 1 }); t.submit('g/enc', {}); }, cid);
+  await until(page, () => window.__pdTable.view().game.enc.phase === 'free');
+  await page.evaluate(() => { const t = window.__pdTable; t.submit('g/queue', { key: 'c:thorn', path: [{ x: 2, y: 1 }, { x: 3, y: 1 }, { x: 4, y: 1 }] }); });
+  await page.waitForFunction(c => window.__pdTable.view().game.enc.queue.some(q => q.key === 'c:' + c), cid, { timeout: 15000 });
+});
