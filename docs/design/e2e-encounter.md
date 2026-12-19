@@ -34,4 +34,4 @@ Goal (owner): on a phone, with no stored data, open a branch preview and run a w
 E0 and E1 first (smallest, fix the front door), E3 next (the real gap and the riskiest: rules and sync), E2 and E4 in parallel with it, E5 as soon as E3 plays. Needs from the library: see the game_table watch list (private-state projection, large-payload whisper, log growth).
 
 ## Naming
-Branch `spike/encounter-e2e` off v5.1-dev, worktree `~/code/pretty_dice-e2e`; backlog parent PD-342 (label v5.1, spike) with children PD-342.1 to .5 for E0 to E5. Merge into v5.1-dev slice by slice when the owner accepts a slice.
+Branch `spike/encounter-e2e` off v5.1-dev, worktree `~/code/pretty_dice-e2e`; backlog parent PD-342 (label v5.1, spike) with children PD-342.1 to PD-342.6 for E0 to E5. Merge into v5.1-dev slice by slice when the owner accepts a slice.
