@@ -2,7 +2,8 @@
 import { combatants } from './encounter.js';
 import { playTurn } from './botrun.js';
 import { pickMonsters, place, rewardSpot, rewardFor } from '../map/scene.js';
-import { hideInScene } from '../map/mappane.js';
+import { hideInScene, loadMapRecord } from '../map/mappane.js';
+import { fits } from '../map/path.js';
 
 const nameOf = (g, k) => k[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {}).card || {}).name || '?' : k.slice(2);
 const mineKey = (g, me, k) => k[0] === 'c' && g.cards[me] && g.cards[me].card.cid === k.slice(2);
@@ -36,7 +37,20 @@ export function populate(t, g, pd, rng = Math.random) {
   return `Hid ${rows.length} monster${rows.length === 1 ? '' : 's'} (${Object.entries(counts).map(([n, c]) => c + ' ' + n).join(', ')}); they appear when their cell is revealed.${r ? ` Reward: ${what} at ${r.x},${r.y}, the far room.` : ''}${cap ? ` A captive lies at ${cap.x},${cap.y}.` : ''}`;
 }
 
-const state = { note: '' };
+const state = { note: '', entering: null };
+/** Move the party to another saved map: leave this one, load the other, and once it is published put the party inside the entry (the first open cells from the top left). */
+export function enterMap(t, g, rec) {
+  const party = Object.keys(g.pos).filter(k => k[0] === 'c');
+  t.submit('g/leave', {}); if (!loadMapRecord(t, rec)) return false;
+  state.entering = { party, label: rec.name }; return true;
+}
+export function tickEntry(t, g) {
+  const e = state.entering; if (!e || !g.map) return;
+  if (g.map.label !== e.label || Object.keys(g.pos).length) return;
+  const taken = [];
+  for (const k of e.party) { let spot = null; for (let y = 0; y < g.map.h && !spot; y++) for (let x = 0; x < g.map.w && !spot; x++) if (fits(g.map, x, y, 1) && g.map.cells[y * g.map.w + x] !== 'u' && !taken.some(o => o.x === x && o.y === y)) spot = { x, y }; if (spot) { taken.push(spot); t.submit('g/place', { key: k, ...spot }); } }
+  state.entering = null; state.note = `The party enters ${e.label}.`; t.emit('state');
+}
 export const autopilotOn = () => { try { return localStorage.getItem('pd.table.automon') !== '0'; } catch { return true; } };
 export function renderEnc({ table: t, g, me, isDM, $ }) {
   const e = g.enc;
@@ -71,6 +85,7 @@ export function renderEnc({ table: t, g, me, isDM, $ }) {
     }
   }
   kids.push(...lootRows, ...foundRows);
-  if (isDM) kids.push($('button', { class: 'small', onclick: () => t.submit('g/leave', {}) }, 'Leave this map'));
+  if (isDM) { const saved = (window.__pd && window.__pd.savedMaps) ? window.__pd.savedMaps() : [], sel = $('select', { 'aria-label': 'Next map' }, $('option', { value: '' }, saved.length ? 'Move the party to…' : 'No saved maps to move to'), ...saved.map(x => $('option', { value: x.id }, x.name)));
+    kids.push($('div', { class: 'row' }, sel, $('button', { class: 'small', onclick: () => { const r = saved.find(x => x.id === sel.value); if (r) enterMap(t, g, r); } }, 'Go')), $('button', { class: 'small', onclick: () => t.submit('g/leave', {}) }, 'Leave to no map')); }
   return $('div', { class: 'card', 'data-key': 'enc' }, ...kids);
 }

@@ -20,3 +20,17 @@ test('save a map in the bag, change the board, load the saved one back', async (
   await page.getByRole('button', { name: 'Load', exact: true }).click();
   await until(page, () => window.__pdTable.view().game.map && window.__pdTable.view().game.map.cells[3 * 10 + 3] === 's');
 });
+
+test('move the party to another saved map: they arrive inside the entry', async ({ app, page, context }) => {
+  await twoPlayers(app, page, context);
+  await page.getByRole('button', { name: 'Create map' }).click();
+  await until(page, () => !!window.__pdTable.view().game.map);
+  await page.getByRole('button', { name: 'Save map' }).click();
+  await until(page, () => window.__pd.savedMaps().length === 1);
+  await page.evaluate(() => { const id = window.__pd.savedMaps()[0].id; window.__pd.saveMap('Cellar', { enc: '12x6:72o' }); });
+  await page.evaluate(() => { const t = window.__pdTable; t.submit('g/place', { key: 'c:thorn', x: 5, y: 5 }); t.submit('g/enc', {}); });
+  await until(page, () => window.__pdTable.view().game.enc);
+  await page.locator('#tabledrawer select[aria-label="Next map"]').selectOption({ label: 'Cellar' });
+  await page.getByRole('button', { name: 'Go', exact: true }).click();
+  await page.waitForFunction(() => { const g = window.__pdTable.view().game; return g.map && g.map.w === 12 && g.pos['c:thorn'] && g.pos['c:thorn'].x === 0; }, null, { timeout: 8000 });
+});
