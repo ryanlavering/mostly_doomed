@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-12-19T01:08:00Z'
-updated_date: '2026-12-19T01:20:00Z'
+updated_date: '2026-12-19T03:43:00Z'
 labels:
   - dm-kit
   - idea
@@ -25,4 +25,6 @@ Owner feedback 2026-12-18. One-button scenario: generates the map/room, party ch
 
 <!-- SECTION:NOTES:BEGIN -->
 Owner 2026-12-18: the monster maker (new card) feeds this generator along with the encounter planner.
+
+Clarified 2026-12-18: PD-336 is the simple monster picker from the SRD tables; a custom monster maker is a separate later card.
 <!-- SECTION:NOTES:END -->

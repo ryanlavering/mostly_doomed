@@ -1,11 +1,12 @@
 ---
 id: PD-336
 title: >-
-  Monster maker: build custom monsters (stats, attacks, traits) for the tracker,
-  planner and map
+  Simple monster picker: add monsters from the SRD tables to the tracker and map
+  in a few taps
 status: To Do
 assignee: []
 created_date: '2026-12-19T01:20:00Z'
+updated_date: '2026-12-19T03:43:00Z'
 labels:
   - dm-kit
   - idea
@@ -17,5 +18,5 @@ ordinal: 620000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Owner request 2026-12-18. We do not appear to have a monster maker yet (monsters come from the SRD pack or are hand-typed tracker rows; the v5 roadmap lists homebrew as pack/item forms and a stretch feature editor). Add a monster maker: name, size, type, CR/XP, HP, AC, speed, ability scores, attacks (to-hit, damage, reach/range), traits and actions, saved to a custom pack so it can be added to the tracker, placed on the map (token picture and footprint size), used by the encounter planner (PD-142.14.21) and the scenario generator (PD-331), and shared in handoff. Include a 'start from an SRD monster and tweak' path and a quick random/scale-to-CR option. Content must be original or SRD/CC-licensed. Related: PD-329 (NPC generator), PD-254 (monster models), PD-285 (3D monster models).
+Owner clarification 2026-12-18: what was wanted is a simple way to add monsters picked from the tables (the SRD monster pack), not a full maker yet. Pick by name/CR/type from the pack list, set a count, and add straight to the tracker (group add) and, optionally, place on the map with the right footprint size. Reuse the existing pack search and tracker group-add where they exist; make it reachable from the table/DM view without hunting. Feeds the encounter planner (PD-142.14.21) and scenario generator (PD-331). Custom monsters are the separate, later card for the full maker.
 <!-- SECTION:DESCRIPTION:END -->
