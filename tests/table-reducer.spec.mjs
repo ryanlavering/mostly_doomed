@@ -201,3 +201,15 @@ test('@quick shared characters: a member offers their own, only they or the DM w
   op('p1', 'g/share', { card: { cid: 'c', name: 'Cass' } }); op('p1', 'leave', {});
   expect(state().game.pool.c).toBeUndefined();
 });
+
+test('@quick loot: the DM puts it on the board, only a character within reach (or the DM) takes it', () => {
+  fresh();
+  op('dm', 'g/map', { enc: '10x10:100o' }); op('p1', 'g/card', { card: { cid: 'c1', name: 'Thorn' } });
+  op('dm', 'g/place', { key: 'c:c1', x: 2, y: 2 });
+  op('p1', 'g/loot', { id: 'x', x: 3, y: 3, label: 'forged' }); expect(state().game.loot.length).toBe(0);
+  op('dm', 'g/loot', { id: 'r', x: 6, y: 6, label: 'a gem' }); op('dm', 'g/loot', { id: 'n', x: 3, y: 3, kind: 'npc', label: 'Mira' });
+  expect(state().game.loot.length).toBe(2);
+  op('p1', 'g/take', { id: 'r', key: 'c:c1' }); expect(state().game.loot.length).toBe(2);   // too far
+  op('p1', 'g/take', { id: 'n', key: 'c:c1' });
+  expect(state().game.loot.map(l => l.id)).toEqual(['r']); expect(state().game.found[0]).toMatchObject({ id: 'n', kind: 'npc', by: 'Thorn' });
+});

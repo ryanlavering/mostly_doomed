@@ -46,6 +46,10 @@ test('populate scene puts monsters and a reward line on the board for the DM', a
   await page.locator('#tabledrawer select[aria-label="Token to place"]').selectOption({ label: 'Thorn' });
   await page.locator('#tabledrawer canvas').click({ position: { x: 1 * 40 + 20, y: 1 * 40 + 20 } });
   await page.getByRole('button', { name: 'Populate scene' }).click();
-  await until(page, () => Object.keys(window.__pdTable.view().game.pos).some(k => k[0] === 'm'));
   await expect(page.locator('#tabledrawer')).toContainText('Reward:');
+  await until(page, () => Object.keys(window.__pdTable.view().game.pos).some(k => k[0] === 'm') && window.__pdTable.view().game.loot.some(l => l.id === 'reward'));   // hidden until revealed: the new map is all open, so they arrive at once
+  const l = await page.evaluate(() => window.__pdTable.view().game.loot.find(q => q.id === 'reward'));
+  await page.evaluate(([x, y]) => window.__pdTable.submit('g/place', { key: 'c:thorn', x: Math.max(0, x - 1), y }), [l.x, l.y]).catch(() => {});
+  await page.evaluate(id => window.__pdTable.submit('g/take', { id, key: 'c:thorn' }), 'reward');
+  await until(page, () => window.__pdTable.view().game.found.some(f => f.id === 'reward'));
 });

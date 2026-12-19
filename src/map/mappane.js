@@ -43,12 +43,29 @@ export const monsterWithheld = (g, r) => !!((st.local || !showMon()) && r && r.k
 export const noteWithheld = n => { const was = st.withheld; st.withheld = n; if (was !== n && st.onWithheld) setTimeout(st.onWithheld, 0); return n; };   // the note and the checkbox must appear without another change
 const rowLabel = (g, r) => { const id = rowCid(Object.values(g.cards), r), c = id && Object.values(g.cards).find(x => x.card.cid === id); return c ? c.card.name : r.name; };
 /** The DM's full map, from this device's storage. */
-export function loadLocal(t) { try { const j = JSON.parse(localStorage.getItem(lsKey(t))); if (j && j.enc) { const m = decode(j.enc); if (m) return { ...m, unrevealed: j.unrevealed || [], secret: j.secret || [], label: j.label || '', bg: j.bg || null, staged: j.staged || {}, hiddenRows: Array.isArray(j.hiddenRows) ? j.hiddenRows : [] }; } } catch {} return null; }
-function saveLocal(t, m) { try { localStorage.setItem(lsKey(t), JSON.stringify({ enc: encode(m), unrevealed: m.unrevealed, secret: m.secret, label: m.label, bg: m.bg || null, staged: m.staged || {}, hiddenRows: m.hiddenRows || [] })); } catch {} }
+export function loadLocal(t) { try { const j = JSON.parse(localStorage.getItem(lsKey(t))); if (j && j.enc) { const m = decode(j.enc); if (m) return { ...m, unrevealed: j.unrevealed || [], secret: j.secret || [], label: j.label || '', bg: j.bg || null, staged: j.staged || {}, loot: Array.isArray(j.loot) ? j.loot : [], hiddenRows: Array.isArray(j.hiddenRows) ? j.hiddenRows : [] }; } } catch {} return null; }
+function saveLocal(t, m) { try { localStorage.setItem(lsKey(t), JSON.stringify({ enc: encode(m), unrevealed: m.unrevealed, secret: m.secret, label: m.label, bg: m.bg || null, staged: m.staged || {}, loot: m.loot || [], hiddenRows: m.hiddenRows || [] })); } catch {} }
 /** The DM's whole local map record (cells, fog, secret doors, hidden tokens, picture hash) for a DM handoff, or null. */
 export function exportLocal(t) { try { if (st.local) saveLocal(t, st.local); const j = JSON.parse(localStorage.getItem(lsKey(t))); return j && j.enc ? j : null; } catch { return null; } }
 /** A new DM adopts the previous DM's map record; the next poll republishes the projection. */
 export function importLocal(t, j) { if (!j || typeof j.enc !== 'string' || !decode(j.enc)) return; try { localStorage.setItem(lsKey(t), JSON.stringify({ enc: j.enc, unrevealed: Array.isArray(j.unrevealed) ? j.unrevealed : [], secret: Array.isArray(j.secret) ? j.secret : [], label: String(j.label || '').slice(0, 40), bg: j.bg && bgm.validHash(j.bg.hash) ? j.bg : null, staged: j.staged && typeof j.staged === 'object' ? j.staged : {}, hiddenRows: Array.isArray(j.hiddenRows) ? j.hiddenRows.map(x => String(x).slice(0, 40)).slice(0, 60) : [] })); } catch {} st.local = null; st.localSig = ''; }
+/** PD-342 E2: the DM hides things in the scene (monsters as staged tokens, rewards and captives as hidden loot); they join the board when their cell is revealed. */
+export function hideInScene(t, { monsters = [], loot = [] }) {
+  if (!st.local) st.local = loadLocal(t); const m = st.local; if (!m) return false;
+  m.staged = { ...(m.staged || {}) }; for (const q of monsters) { m.staged[q.key] = { x: q.x, y: q.y, sz: q.sz || 1, reach: 5 }; m.hiddenRows = [...new Set([...(m.hiddenRows || []), q.key.slice(2)])]; }
+  m.loot = [...(m.loot || []), ...loot]; saveLocal(t, m); return true;
+}
+/** Called from the DM's poll: anything hidden whose cell players can now see comes onto the board. */
+export function revealDue(t, g) {
+  if (!st.local) st.local = loadLocal(t); const m = st.local; if (!m || !g.map) return 0;
+  const shown = (x, y, sz = 1) => { for (let j = 0; j < sz; j++) for (let i = 0; i < sz; i++) if (kindAt(g.map, x + i, y + j) !== 'u') return true; return false; };
+  let n = 0;
+  for (const [key, p] of Object.entries(m.staged || {})) if (key[0] === 'm' && shown(p.x, p.y, p.sz || 1)) {
+    t.submit('g/place', { key, x: p.x, y: p.y, sz: p.sz || 1, reach: p.reach || 5 }); const { [key]: _s, ...rest } = m.staged; m.staged = rest; m.hiddenRows = (m.hiddenRows || []).filter(r => r !== key.slice(2)); n++;
+  }
+  const left = []; for (const l of m.loot || []) { if (shown(l.x, l.y)) { t.submit('g/loot', l); n++; } else left.push(l); } m.loot = left;
+  if (n) saveLocal(t, m); return n;
+}
 /** Called from the poll: the DM publishes the projection when it changes. */
 export function publishMap(t, g) {
   if (!st.local) st.local = loadLocal(t);
@@ -125,6 +142,7 @@ export function renderMap({ table: t, view, $, isDM, onChange, waiting = [] }) {
       if (k === 'D' || k === 'L' || k === 'O') { x.strokeStyle = '#d8b36a'; x.lineWidth = 2; x.strokeRect(i * C + 5, j * C + 5, C - 10, C - 10); x.lineWidth = 1; }
     }
     if (st.sel && st.dest && st.dest.path) { x.fillStyle = '#7cc4ff66'; for (const p of st.dest.path) x.fillRect(p.x * C + 3, p.y * C + 3, C - 6, C - 6); }
+    for (const l of g.loot || []) { const cx = l.x * C + C / 2, cy = l.y * C + C / 2; x.save(); x.fillStyle = l.kind === 'npc' ? '#9ad1ff' : '#ffd166'; x.strokeStyle = '#000'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(cx, cy - C * .32); x.lineTo(cx + C * .28, cy); x.lineTo(cx, cy + C * .32); x.lineTo(cx - C * .28, cy); x.closePath(); x.fill(); x.stroke(); x.fillStyle = '#000'; x.font = `700 ${C * .3}px system-ui`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(l.kind === 'npc' ? 'N' : '$', cx, cy); x.restore(); }
     const HD = haloData();
     for (const [key, p] of tokens) {
       const tk = tokenFor(g, key), r = p.sz * C, cx = p.x * C + r / 2, cy = p.y * C + r / 2;

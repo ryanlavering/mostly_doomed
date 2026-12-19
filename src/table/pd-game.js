@@ -28,7 +28,7 @@ const owns = (g, a, key) => key[0] === 'c' && g.cards[a] && g.cards[a].card.cid 
 export const game = {
   id: 'pretty-dice',
   dropRefused: true, hostNote: 'The host runs the connection only. The DM role stays where it is; to change the DM use "Hand over the DM role" at the bottom of this panel.',   // a refused op is never published: the log is public (see lib/game_table Table.submit)
-  init: () => ({dm: null, cards: {}, proj: null, projV: 0, feed: [], tokens: {}, reqs: [], claims: [], released: {}, map: null, pos: {}, use: {}, oa: [], tpl: [], pool: {}, enc: null, reacted: {}, mode: {move: 'turn', diag: '555'}}),
+  init: () => ({dm: null, cards: {}, proj: null, projV: 0, feed: [], tokens: {}, reqs: [], claims: [], released: {}, map: null, pos: {}, use: {}, oa: [], tpl: [], pool: {}, loot: [], found: [], enc: null, reacted: {}, mode: {move: 'turn', diag: '555'}}),
 
   reduce(g, op, ctx) {
     const e = reduceEnc(g, op, ctx, {dm: g.dm || ctx.host, owns, keyOk});
@@ -51,6 +51,20 @@ export const game = {
         const released = cid && g.released[cid] === a ? Object.fromEntries(Object.entries(g.released).filter(([k]) => k !== cid)) : g.released;
         const cur = g.cards[a];   // last write wins by fold order (no client version: a cleared storage must not freeze the card)
         return {...g, released, claims: cid ? g.claims.filter(c => !(c.a === a && c.cid === cid)) : g.claims, cards: {...g.cards, [a]: {card: cleanCard(d.card), away: false, token: cur && cur.token, ...(cur && cur.bot ? {bot: true} : {})}}};
+      }
+      case 'g/loot': {   // PD-342 E2: the DM puts a reward or a captive on the board (it appears when its cell is revealed)
+        const x = d.x, y = d.y, kind = d.kind === 'npc' ? 'npc' : 'loot';
+        if (a !== dm || !g.map || !Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0 || x >= g.map.w || y >= g.map.h) return g;
+        const id = String(d.id || a + ':' + op.s).slice(0, 30);
+        if (g.loot.some(l => l.id === id)) return g;
+        return {...g, loot: [...g.loot, {id, x, y, kind, label: String(d.label || '').slice(0, 60)}].slice(-20)};
+      }
+      case 'g/take': {   // a character next to it (or the DM) takes the reward or frees the captive
+        const l = g.loot.find(q => q.id === d.id); if (!l) return g;
+        const key = typeof d.key === 'string' ? d.key : '', tok = g.pos[key];
+        if (a !== dm && !(tok && owns(g, a, key) && Math.max(Math.abs(tok.x - l.x), Math.abs(tok.y - l.y)) <= (tok.sz || 1))) return g;
+        const who = key[0] === 'c' ? (Object.values(g.cards).find(c => c.card.cid === key.slice(2)) || {card: {}}).card.name || '' : '';
+        return {...g, loot: g.loot.filter(q => q !== l), found: [...g.found, {id: l.id, kind: l.kind, label: l.label, by: who}].slice(-20)};
       }
       case 'g/share': {   // PD-332: a member offers one of their bag characters to the table (a public card, nothing private); the DM can seat it
         if (!isObj(d.card) || !d.card.cid) return g;
