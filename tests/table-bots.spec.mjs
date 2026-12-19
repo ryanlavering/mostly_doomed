@@ -42,3 +42,22 @@ test('seeded: three bots beat three goblins end to end, deterministically', () =
   expect(a.ok, a.log.slice(-6).join('\n')).toBe(true);
   expect(a.log).toEqual(b.log);
 });
+
+import { playTurn } from '../src/table/botrun.js';
+test('@quick a hurt monster runs two turns, then leaves the map; a support bot heals a wounded ally', () => {
+  const room = makeMap(14, 8), subs = [];
+  const t = { view: () => ({ me: 'dm', host: 'dm', game: {} }), submit: (k, d) => subs.push([k, d]) };
+  const g = { dm: 'dm', map: room, mode: { diag: '555' }, cards: {}, pos: { 'c:f': { x: 3, y: 3, sz: 1 }, 'm:Goblin 1': { x: 4, y: 3, sz: 1 } }, enc: { phase: 'combat', order: ['m:Goblin 1', 'c:f'], down: {} } };
+  const pd = { bag: { init: { rows: [{ name: 'Goblin 1', ac: 15, hp: { cur: 1, max: 7 } }] }, characters: [] }, save() {}, monsterInfo: () => ({ speed: 30, ac: 15, attacks: [{ name: 'Scimitar', toHit: 4, damage: '1d6+2' }] }), attacksOf: () => [], rollAttack: () => ({ ok: false }) };
+  playTurn(t, g, 'm:Goblin 1', pd, {}); expect(subs.some(s => s[0] === 'g/unplace')).toBe(false);
+  playTurn(t, g, 'm:Goblin 1', pd, {});
+  expect(subs.filter(s => s[0] === 'g/down' || s[0] === 'g/unplace').map(s => s[0])).toEqual(['g/down', 'g/unplace']);
+  // support healer: a wounded ally in reach is healed
+  subs.length = 0;
+  const g2 = { dm: 'dm', map: room, mode: { diag: '555' }, cards: { p1: { card: { cid: 'c', name: 'Cleric', cls: 'Cleric', hp: { cur: 8, max: 8 } }, bot: true }, p2: { card: { cid: 'f', name: 'Fighter', hp: { cur: 2, max: 20 } } } }, pos: { 'c:c': { x: 3, y: 3, sz: 1 }, 'c:f': { x: 4, y: 3, sz: 1 }, 'm:Goblin 1': { x: 9, y: 3, sz: 1 } }, enc: { phase: 'combat', order: ['c:c'], down: {} } };
+  const pd2 = { ...pd, bag: { init: { rows: [] }, characters: [{ id: 'c', hp: { cur: 8, max: 8 } }] }, attacksOf: () => [{ key: 'mace', reach: 5, bonus: 3, damageKey: 'dmg' }] };
+  const said = [];
+  playTurn({ ...t, view: () => ({ me: 'p1', host: 'dm', game: {} }) }, g2, 'c:c', pd2, { say: n => said.push(n) });
+  expect(said.join(' ')).toMatch(/Cleric heals Fighter for \d+/);
+  expect(subs.some(s => s[0] === 'g/eact')).toBe(true); expect(subs.some(s => s[0] === 'g/endturn')).toBe(true);
+});

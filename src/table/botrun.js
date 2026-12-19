@@ -7,7 +7,7 @@ import { activeKey, isMonsterKey } from './encounter.js';
 const rollDice = (expr, rng = Math.random) => { const m = /^\s*(\d+)d(\d+)\s*([+-]\s*\d+)?\s*$/.exec(String(expr || '')); if (!m) return Math.max(1, Math.floor(+expr) || 1); let t = +(m[3] || '0').replace(/\s/g, ''); for (let i = 0; i < +m[1]; i++) t += 1 + Math.floor(rng() * +m[2]); return Math.max(0, t); };
 const d20 = (rng = Math.random) => 1 + Math.floor(rng() * 20);
 const baseName = n => String(n).replace(/\s+\d+$/, '');
-const loose = {};   // hit points of monsters that have no tracker row
+const loose = {}, fled = {}, healUses = {};   // loose: hp of monsters with no tracker row; fled: turns a monster has run; healUses: heals a support bot has used this fight   // hit points of monsters that have no tracker row
 const SUPPORT = /cleric|druid|bard/i, RANGED = /ranger|wizard|sorcerer|warlock|rogue/i;
 
 /** Is this the key of a token the DM device should play (a bot seat, or a monster when autoMonsters is on)? */
@@ -25,10 +25,11 @@ export function meOf(g, key, pd) {
   const cid = key.slice(2), ch = (pd.bag.characters || []).find(c => c.id === cid), card = (entryOf(g, key) || [0, {}])[1].card || {};
   const at = (pd.attacksOf(cid) || []).map(a => ({ ...a, range: a.ranged ? 60 : 0 }));
   const cls = String(card.cls || (ch && ch.class) || ''), ranged = at.some(a => a.ranged);
-  return { key, hp: ch && ch.hp ? ch.hp.cur : card.hp ? card.hp.cur : 10, maxHp: ch && ch.hp ? ch.hp.max : card.hp ? card.hp.max : 10, speed: card.speed || 30, stance: SUPPORT.test(cls) ? 'stick' : RANGED.test(cls) ? 'trail' : 'lead', role: RANGED.test(cls) && ranged ? 'ranged' : SUPPORT.test(cls) && ranged ? 'ranged' : 'melee', attacks: at.length ? at : [{ key: 'improv', label: 'Improvised attack', reach: 5, bonus: 4 + Math.floor(((card.level || 1) - 1) / 4), dmg: '1d8+2' }] };
+  const supports = SUPPORT.test(cls) && (healUses[key] || 0) < 3;
+  return { key, heal: supports ? { key: 'cure', range: 5 } : null, hp: ch && ch.hp ? ch.hp.cur : card.hp ? card.hp.cur : 10, maxHp: ch && ch.hp ? ch.hp.max : card.hp ? card.hp.max : 10, speed: card.speed || 30, stance: SUPPORT.test(cls) ? 'stick' : RANGED.test(cls) ? 'trail' : 'lead', role: SUPPORT.test(cls) ? 'support' : RANGED.test(cls) && ranged ? 'ranged' : 'melee', attacks: at.length ? at : [{ key: 'improv', label: 'Improvised attack', reach: 5, bonus: 4 + Math.floor(((card.level || 1) - 1) / 4), dmg: '1d8+2' }] };
 }
 
-const hpFractions = (g, pd) => { const f = {}; for (const r of (pd.bag.init || {}).rows || []) if (r.hp && r.hp.max) f['m:' + r.name] = r.hp.cur / r.hp.max; for (const c of Object.values(g.cards)) if (c.bot) { const id = 'c:' + c.card.cid, ch = (pd.bag.characters || []).find(x => x.id === c.card.cid); if (ch && ch.hp) f[id] = ch.hp.cur / ch.hp.max; } return f; };
+const hpFractions = (g, pd) => { const f = {}; for (const r of (pd.bag.init || {}).rows || []) if (r.hp && r.hp.max) f['m:' + r.name] = r.hp.cur / r.hp.max; for (const c of Object.values(g.cards)) if (!c.away && c.card.hp && c.card.hp.max) f['c:' + c.card.cid] = c.card.hp.cur / c.card.hp.max; for (const c of Object.values(g.cards)) if (c.bot) { const ch = (pd.bag.characters || []).find(x => x.id === c.card.cid); if (ch && ch.hp) f['c:' + c.card.cid] = ch.hp.cur / ch.hp.max; } return f; };
 const acOfKey = (g, k, pd) => { if (isMonsterKey(k)) { const r = ((pd.bag.init || {}).rows || []).find(x => x.name === k.slice(2)); if (r && r.ac) return +r.ac; const i = pd.monsterInfo(baseName(k.slice(2))); return i && i.ac ? +i.ac : 12; } const c = Object.values(g.cards).find(x => x.card.cid === k.slice(2)); return c && c.card.ac != null ? +c.card.ac : 12; };
 
 /** Apply damage to a target: a tracker row (monster) or a bot's own character; a human PC only gets a note. Returns {down, note}. */
@@ -60,11 +61,25 @@ export function playTurn(t, g, key, pd, { rng = Math.random, say: say0 = () => {
       const h = hurt(g, s.target, dmg, pd, t, isDM);
       say(`${name(key)} hits ${name(s.target)}${nat20 ? ' (critical)' : ''} for ${dmg}${h.note || ''}.`);
       if (h.down && isDM) t.submit('g/down', { key: s.target });
+    } else if (s.t === 'heal') {   // a stand-in for Cure Wounds: 1d8+2, three times a fight; applied to a character on this device, else announced
+      t.submit('g/eact', { key, act: 'action' }); healUses[key] = (healUses[key] || 0) + 1;
+      const amt = rollDice('1d8+2', rng), e = entryOf(g, s.target), ch = (pd.bag.characters || []).find(c => c.id === s.target.slice(2)), local = e && ch && ch.hp && (e[1].seat ? isDM : e[0] === t.view().me);
+      if (local) { ch.hp.cur = Math.min(ch.hp.max, ch.hp.cur + amt); pd.save(); }
+      say(`${name(key)} heals ${name(s.target)} for ${amt}${local ? '' : ' (they take it on their sheet)'}.`);
     } else if (s.t === 'endturn') t.submit('g/endturn', {});
   }
+  fleeCheck(t, g, key, steps, say, isDM);
 }
 
 /** Called from the DM's poll: plays the active token's turn once if it is a bot's. `state` remembers the turn already played. */
+/** After a monster's turn: one that has run for two turns leaves the map (fled), which can end the fight. */
+function fleeCheck(t, g, key, steps, say, isDM) {
+  if (!isMonsterKey(key) || !isDM) return;
+  if (!steps.some(x => x.t === 'disengage')) { fled[key] = 0; return; }
+  fled[key] = (fled[key] || 0) + 1;
+  if (fled[key] >= 2) { t.submit('g/down', { key }); t.submit('g/unplace', { key }); say(`${key.slice(2)} flees.`); }
+}
+
 export function tickBots(t, g, pd, state, opts = {}) {
   if (g.enc && g.enc.phase === 'free') { tickFree(t, g, pd, state, opts); return; }
   const k = activeKey(g);
