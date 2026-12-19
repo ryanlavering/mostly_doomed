@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-12-19T01:08:00Z'
-updated_date: '2026-12-19T03:43:00Z'
+updated_date: '2026-12-19T18:41:00Z'
 labels:
   - dm-kit
   - idea
@@ -27,4 +27,6 @@ Owner feedback 2026-12-18. One-button scenario: generates the map/room, party ch
 Owner 2026-12-18: the monster maker (new card) feeds this generator along with the encounter planner.
 
 Clarified 2026-12-18: PD-336 is the simple monster picker from the SRD tables; a custom monster maker is a separate later card.
+
+Owner 2026-12-19: placement tools on the map (PD-338) are how features, NPCs, rewards, monsters and sample-map contents get onto the map; party starts just inside the entry door by default.
 <!-- SECTION:NOTES:END -->
