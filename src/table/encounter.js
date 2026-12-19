@@ -1,0 +1,103 @@
+/* PD-342 E3: the encounter state machine for the table game. Pure (no DOM, no pretty_dice imports beyond the map helpers) so it can move to lib/game_table.
+   g.enc = null | {phase: 'free' | 'rolling' | 'combat', queue: [{id, a, key, path}], order: [key], init: {key: total}, turn, round, acts: {key: {action, bonus}}, down: {key: true}}
+   free: players queue moves, the DM releases them one at a time (untracked); a visible monster flips to 'rolling'; the DM's g/init sets the order and starts combat;
+   combat ends when every monster in the order is down or fled, then back to 'free'. */
+import { seen } from '../map/grid.js';
+import { fits, overlaps } from '../map/path.js';
+
+export const isMonsterKey = k => typeof k === 'string' && k[0] === 'm';
+export const QUEUE_MAX = 12;
+const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
+
+export const fresh = () => ({phase: 'free', queue: [], order: [], init: {}, turn: 0, round: 0, acts: {}, down: {}});
+/** The key whose turn it is in combat, else null. */
+export const activeKey = g => g.enc && g.enc.phase === 'combat' ? g.enc.order[g.enc.turn] || null : null;
+/** Monster tokens a player can see right now (revealed cells, until line of sight lands: PD-339) and that are still up. */
+export const visibleMonsters = g => Object.entries(g.pos).filter(([k, p]) => isMonsterKey(k) && seen(g.map, p) && !(g.enc && g.enc.down[k])).map(([k]) => k);
+/** Every token that rolls initiative when a fight starts: the party on the map plus the visible monsters (hidden ones stay out until they show). */
+export const combatants = g => Object.keys(g.pos).filter(k => !isMonsterKey(k) || visibleMonsters(g).includes(k));
+
+/** After any change to tokens or the map: a visible monster in the free phase asks for initiative. */
+export function afterChange(g) {
+  const e = g.enc;
+  if (!e) return g;
+  if (e.phase === 'free' && visibleMonsters(g).length) return {...g, enc: {...e, phase: 'rolling', queue: []}};
+  if (e.phase === 'combat') return checkEnd(g);
+  return g;
+}
+/** Combat ends when every monster that fights is down or fled: back to free movement. */
+export function checkEnd(g) {
+  const e = g.enc;
+  if (!e || e.phase !== 'combat') return g;
+  const foes = e.order.filter(isMonsterKey);
+  if (foes.every(k => e.down[k] || !g.pos[k])) return {...g, enc: {...fresh(), down: e.down}};
+  return g;
+}
+const nextLive = (e, from, pos) => {   // the next index after `from` whose token is still on the map and not down; wrapping bumps the round
+  const n = e.order.length;
+  for (let i = 1; i <= n; i++) { const j = (from + i) % n, k = e.order[j]; if (pos[k] && !e.down[k]) return {turn: j, wrapped: from + i >= n}; }
+  return null;
+};
+
+/** Reduce an encounter op. Returns the new g, or undefined when the op is not an encounter op. */
+export function reduceEnc(g, op, ctx, h) {   // h: {dm, owns(g, a, key), keyOk}
+  const d = isObj(op.d) ? op.d : {}, a = op.a, e = g.enc, isDM = a === h.dm;
+  switch (op.k) {
+    case 'g/enc': {   // the DM starts or stops the encounter
+      if (!isDM) return g;
+      if (d.stop) return {...g, enc: null};
+      return g.map ? afterChange({...g, enc: fresh()}) : g;
+    }
+    case 'g/queue': {   // a player queues a move for a token they own (free phase only)
+      if (!e || e.phase !== 'free' || !h.keyOk(d.key) || !(isDM || h.owns(g, a, d.key)) || !g.pos[d.key] || !Array.isArray(d.path) || !d.path.length || d.path.length > 80) return g;
+      const last = d.path[d.path.length - 1];
+      if (!isObj(last) || !Number.isInteger(last.x) || !Number.isInteger(last.y)) return g;
+      if (e.queue.filter(q => q.a === a).length >= QUEUE_MAX) return g;
+      return {...g, enc: {...e, queue: [...e.queue, {id: a + ':' + op.s, a, key: d.key, path: d.path.map(p => ({x: p.x | 0, y: p.y | 0}))}]}};
+    }
+    case 'g/unqueue': {   // retract: the submitter or the DM
+      const q = e && e.queue.find(x => x.id === d.id);
+      return q && (isDM || q.a === a) ? {...g, enc: {...e, queue: e.queue.filter(x => x !== q)}} : g;
+    }
+    case 'g/qgo': {   // the DM says the next move is available: the head of the queue runs (untracked); an illegal one is dropped
+      if (!isDM || !e || e.phase !== 'free' || !e.queue.length) return g;
+      const [q, ...rest] = e.queue, tok = g.pos[q.key], last = q.path[q.path.length - 1];
+      let pos = g.pos;
+      if (tok && g.map && fits(g.map, last.x, last.y, tok.sz) && !Object.entries(g.pos).some(([k, o]) => k !== q.key && overlaps(last.x, last.y, tok.sz, o))) pos = {...g.pos, [q.key]: {...tok, x: last.x, y: last.y}};
+      return afterChange({...g, pos, enc: {...e, queue: rest}});
+    }
+    case 'g/init': {   // the DM submits the rolls: [{key, total}] for exactly the combatants; starts combat
+      if (!isDM || !e || e.phase !== 'rolling' || !Array.isArray(d.rolls)) return g;
+      const ok = new Set(combatants(g)), seenK = new Set(), rows = [];
+      for (const r of d.rolls) if (isObj(r) && ok.has(r.key) && !seenK.has(r.key) && Number.isFinite(r.total)) { seenK.add(r.key); rows.push({key: r.key, total: r.total}); }
+      if (!rows.length) return g;
+      rows.sort((x, y) => y.total - x.total);   // stable: ties keep submitted order (the DM breaks them)
+      return {...g, enc: {...e, phase: 'combat', order: rows.map(r => r.key), init: Object.fromEntries(rows.map(r => [r.key, r.total])), turn: 0, round: 1, acts: {}, queue: []}};
+    }
+    case 'g/eact': {   // spend the action or bonus action; only the token whose turn it is
+      if (!e || e.phase !== 'combat' || !['action', 'bonus'].includes(d.act) || activeKey(g) !== d.key || !(isDM || h.owns(g, a, d.key))) return g;
+      const cur = e.acts[d.key] || {action: false, bonus: false};
+      if (cur[d.act]) return g;
+      return {...g, enc: {...e, acts: {...e.acts, [d.key]: {...cur, [d.act]: true}}}};
+    }
+    case 'g/endturn': {
+      const k = activeKey(g);
+      if (!k || !(isDM || h.owns(g, a, k))) return g;
+      const nx = nextLive(e, e.turn, g.pos);
+      if (!nx) return g;
+      return {...g, enc: {...e, turn: nx.turn, round: e.round + (nx.wrapped ? 1 : 0), acts: {}}};
+    }
+    case 'g/down': {   // the DM marks a token down (or fled); the active token going down passes the turn; the last foe ends the fight
+      if (!isDM || !e || e.phase !== 'combat' || !g.pos[d.key] || !e.order.includes(d.key)) return g;
+      const wasActive = activeKey(g) === d.key;
+      let e2 = {...e, down: {...e.down, [d.key]: true}}, g2 = {...g, enc: e2};
+      if (wasActive) { const nx = nextLive(e2, e2.turn, g.pos); if (nx) g2 = {...g2, enc: {...e2, turn: nx.turn, round: e2.round + (nx.wrapped ? 1 : 0), acts: {}}}; }
+      return checkEnd(g2);
+    }
+    case 'g/leave': {   // the DM leaves the map: to no map (to: null) or on to another one (g/map follows); tokens are cleared, the party is placed again
+      if (!isDM) return g;
+      return {...g, enc: null, map: d.keep ? g.map : null, pos: {}, oa: [], tpl: []};
+    }
+    default: return undefined;
+  }
+}

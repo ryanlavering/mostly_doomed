@@ -1,0 +1,99 @@
+/* PD-342 E5: lite scripted player brains. Pure: a brain reads the public table state plus what a seat knows about its own character and returns a plan (a list of steps);
+   the caller turns steps into ops and rolls. An LLM brain can replace `plan` later behind the same call (bring-your-own key, JC-103).
+   me: {key, hp, maxHp, speed (ft), role: 'melee'|'ranged'|'support', attacks: [{key, reach (ft), range (ft, ranged only), ranged}], heal: {key, range} | null}
+   Steps: {t:'move', path}, {t:'dash'}, {t:'disengage'}, {t:'attack', target, attack}, {t:'heal', target, heal}, {t:'endturn'} */
+import { findPath } from '../map/path.js';
+import { isMonsterKey } from './encounter.js';
+
+const cheb = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) * 5;   // feet, 5-ft cells
+const gap = (a, b) => Math.max(0, Math.max(Math.abs(a.x - b.x) - ((a.x < b.x ? (a.sz || 1) : (b.sz || 1)) - 1), Math.abs(a.y - b.y) - ((a.y < b.y ? (a.sz || 1) : (b.sz || 1)) - 1))) * 5;
+const live = g => k => g.pos[k] && !(g.enc && g.enc.down[k]);
+
+export function foesOf(g, key) { return Object.keys(g.pos).filter(k => isMonsterKey(k) !== isMonsterKey(key) && live(g)(k)); }
+export function alliesOf(g, key) { return Object.keys(g.pos).filter(k => k !== key && isMonsterKey(k) === isMonsterKey(key) && live(g)(k)); }
+const nearest = (g, key, list) => list.map(k => ({k, d: gap(g.pos[key], g.pos[k])})).sort((a, b) => a.d - b.d || (a.k < b.k ? -1 : 1))[0] || null;
+const others = (g, key) => Object.entries(g.pos).filter(([k]) => k !== key).map(([k, p]) => ({...p, hostile: isMonsterKey(k) !== isMonsterKey(key)}));
+
+/** The cells within `reach` feet of the target's edge, nearest first by path cost: where a mover wants to end. */
+function approach(g, key, target, reach, budgetFt, diag) {
+  const me = g.pos[key], t = g.pos[target], oth = others(g, key), best = [];
+  const r = Math.max(1, Math.round(reach / 5));
+  for (let y = t.y - r - (me.sz || 1) + 1; y <= t.y + (t.sz || 1) + r - 1; y++) for (let x = t.x - r - (me.sz || 1) + 1; x <= t.x + (t.sz || 1) + r - 1; x++) {
+    if (gap({x, y, sz: me.sz}, t) > reach) continue;
+    const p = findPath(g.map, me, {x, y}, oth, diag);
+    if (p) best.push(p);
+  }
+  best.sort((a, b) => a.ft - b.ft);
+  return best[0] || null;
+}
+/** Trim a path to the feet we may spend (steps cost 5, difficult 10: re-sum with the cheap rule that a path's ft is the total, so walk it by prefix). */
+function trim(g, key, p, budgetFt, diag) {
+  const me = g.pos[key], oth = others(g, key);
+  let best = [];
+  for (let n = 1; n <= p.path.length; n++) { const sub = findPath(g.map, me, p.path[n - 1], oth, diag); if (sub && sub.ft <= budgetFt) best = p.path.slice(0, n); else break; }
+  return best;
+}
+/** The farthest reachable cell from the foes within budget (a retreat). */
+function away(g, key, foes, budgetFt, diag) {
+  const me = g.pos[key], oth = others(g, key); let best = null, bd = cheb(me, g.pos[foes[0]]) / 5 * 0;
+  const r = Math.max(1, Math.floor(budgetFt / 5));
+  for (let y = me.y - r; y <= me.y + r; y++) for (let x = me.x - r; x <= me.x + r; x++) {
+    if (x < 0 || y < 0 || x >= g.map.w || y >= g.map.h || (x === me.x && y === me.y)) continue;
+    const dist = Math.min(...foes.map(f => gap({x, y, sz: me.sz}, g.pos[f])));
+    if (best && dist <= bd) continue;
+    const p = findPath(g.map, me, {x, y}, oth, diag);
+    if (p && p.ft <= budgetFt) { best = p; bd = dist; }
+  }
+  return best;
+}
+
+export function plan(g, me, opts = {}) {
+  const key = me.key, steps = [], diag = (g.mode && g.mode.diag) || '555', pos = g.pos[key];
+  if (!pos || !g.map) return [{t: 'endturn'}];
+  const foes = foesOf(g, key), role = me.role || 'melee', hurt = me.hp <= Math.ceil(me.maxHp / 4);
+  if (!foes.length) return [{t: 'endturn'}];
+  const atk = [...(me.attacks || [])].sort((a, b) => (role === 'ranged' ? (b.range || 0) - (a.range || 0) : (b.reach || 5) - (a.reach || 5)))[0] || null;
+  let speed = me.speed || 30, here = {...pos}, state = g;
+  const move = (p, ft) => { const path = trim(state, key, p, ft, diag); if (!path.length) return 0; steps.push({t: 'move', path}); const last = path[path.length - 1]; here = {...here, x: last.x, y: last.y}; state = {...state, pos: {...state.pos, [key]: here}}; return p.ft; };
+  const near = () => nearest(state, key, foesOf(state, key));
+  const strike = () => { const n = near(); if (!n || !atk) return false; const reach = atk.ranged ? (atk.range || 30) : (atk.reach || 5); if (n.d > reach) return false; steps.push({t: 'attack', target: n.k, attack: atk.key}); return true; };
+
+  // 1. Badly hurt and not a lone last stand: break away (disengage, then run); a support with a heal tries that first.
+  if (hurt && opts.retreat !== false) {
+    const w = away(state, key, foes, speed, diag);
+    if (w) { steps.push({t: 'disengage'}); move(w, speed); return [...steps, {t: 'endturn'}]; }
+  }
+  // 2. Support: a wounded ally in heal range (or reachable) gets the action.
+  if (role === 'support' && me.heal) {
+    const wounded = alliesOf(state, key).map(k => ({k, f: (opts.hp && opts.hp[k]) ?? 1})).filter(a => a.f <= 0.5).sort((a, b) => a.f - b.f)[0];
+    if (wounded) {
+      const gapNow = gap(here, state.pos[wounded.k]);
+      if (gapNow > me.heal.range) { const p = approach(state, key, wounded.k, me.heal.range, speed, diag); if (p) move(p, speed); }
+      if (gap(here, state.pos[wounded.k]) <= me.heal.range) { steps.push({t: 'heal', target: wounded.k, heal: me.heal.key}); return [...steps, {t: 'endturn'}]; }
+    }
+  }
+  const n0 = near(), reach = atk ? (atk.ranged ? (atk.range || 30) : (atk.reach || 5)) : 5;
+  // 3. Ranged: do not stand in melee; step back first (disengage), then shoot.
+  if (role === 'ranged' && atk && n0 && n0.d <= 5) {
+    const w = away(state, key, foesOf(state, key), Math.min(speed, 15), diag);
+    if (w) { steps.push({t: 'disengage'}); move(w, 15); }
+  }
+  // 4. Close the distance: walk, and dash when a normal move would not arrive.
+  const n1 = near();
+  if (n1 && atk && n1.d > reach) {
+    const p = approach(state, key, n1.k, reach, speed, diag);
+    if (p) {
+      if (p.ft > speed && p.ft <= speed * 2) { steps.push({t: 'dash'}); speed *= 2; }
+      move(p, speed);
+    }
+  }
+  strike();
+  return [...steps, {t: 'endturn'}];
+}
+
+/** Free-movement phase (no tracked turns): a bot queues one step toward the nearest hidden or visible point of interest `goal` ({x, y}), if any. */
+export function wander(g, key, goal, diag = '555') {
+  const me = g.pos[key]; if (!me || !goal || !g.map) return null;
+  const p = findPath(g.map, me, goal, others(g, key), diag);
+  return p ? p.path.slice(0, 6) : null;
+}

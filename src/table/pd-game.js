@@ -4,6 +4,7 @@ import { decode } from '../map/grid.js';
 import { cleanCard, rowCid } from './project.js';
 import { pathCost, fits, stands, overlaps } from '../map/path.js';
 import { provokes } from '../map/oa.js';
+import { reduceEnc, afterChange, activeKey } from './encounter.js';
 import { targets, clean as cleanTpl, ABILITIES } from '../map/template.js';
 export const FEED_MAX = 200, IMG_MAX = 12000;
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
@@ -18,7 +19,7 @@ const cleanToken = t => {
 const condsOf = (g, key) => { const r = g.proj && g.proj.rows.find(x => key[0] === 'c' ? rowCid(Object.values(g.cards), x) === key.slice(2) : x.name === key.slice(2)); return (r && r.conds) || []; };
 const roundOf = g => g.proj ? g.proj.round : 0;
 const keyOk = k => typeof k === 'string' && /^[cm]:.{1,38}$/.test(k);
-const tidOf = g => g.proj ? g.proj.round * 100 + Math.max(0, g.proj.rows.findIndex(r => r.active)) : 0;
+const tidOf = g => g.enc && g.enc.phase === 'combat' ? g.enc.round * 100 + g.enc.turn : g.proj ? g.proj.round * 100 + Math.max(0, g.proj.rows.findIndex(r => r.active)) : 0;
 const activeCid = g => { const r = g.proj && g.proj.rows.find(x => x.active); return r && rowCid(Object.values(g.cards), r); };
 const tokenOf = (g, key) => g.pos[key] && {...g.pos[key]};
 const othersOf = (g, key) => Object.entries(g.pos).filter(([k]) => k !== key).map(([k, p]) => ({...p, hostile: k[0] !== key[0]}));
@@ -27,9 +28,16 @@ const owns = (g, a, key) => key[0] === 'c' && g.cards[a] && g.cards[a].card.cid 
 export const game = {
   id: 'pretty-dice',
   dropRefused: true, hostNote: 'The host runs the connection only. The DM role stays where it is; to change the DM use "Hand over the DM role" at the bottom of this panel.',   // a refused op is never published: the log is public (see lib/game_table Table.submit)
-  init: () => ({dm: null, cards: {}, proj: null, projV: 0, feed: [], tokens: {}, reqs: [], claims: [], released: {}, map: null, pos: {}, use: {}, oa: [], tpl: [], reacted: {}, mode: {move: 'turn', diag: '555'}}),
+  init: () => ({dm: null, cards: {}, proj: null, projV: 0, feed: [], tokens: {}, reqs: [], claims: [], released: {}, map: null, pos: {}, use: {}, oa: [], tpl: [], enc: null, reacted: {}, mode: {move: 'turn', diag: '555'}}),
 
   reduce(g, op, ctx) {
+    const e = reduceEnc(g, op, ctx, {dm: g.dm || ctx.host, owns, keyOk});
+    if (e !== undefined) return e;
+    const out = game.reduceBase(g, op, ctx);
+    return out !== g && ['g/map', 'g/place', 'g/unplace', 'g/move'].includes(op.k) ? afterChange(out) : out;
+  },
+
+  reduceBase(g, op, ctx) {
     const d = isObj(op.d) ? op.d : {}, a = op.a;
     const dm = g.dm || ctx.host;
     switch (op.k) {
@@ -106,7 +114,7 @@ export const game = {
         if (!tok || !Array.isArray(d.path) || !d.path.length) return g;
         const forced = isDM && d.forced === true;
         if (!forced && !(d.from && d.from.x === tok.x && d.from.y === tok.y)) return g;
-        if (!isDM) { if (!owns(g, a, key) || g.mode.move === 'dm' || (g.mode.move === 'turn' && activeCid(g) !== key.slice(2))) return g; }
+        if (!isDM) { if (!owns(g, a, key) || g.mode.move === 'dm' || (g.mode.move === 'turn' && (g.enc && g.enc.phase === 'combat' ? activeKey(g) !== key : activeCid(g) !== key.slice(2)))) return g; }
         const last = d.path[d.path.length - 1], u = freshUse(g, key);
         if (forced) { if (!Number.isInteger(last.x) || !Number.isInteger(last.y) || !fits(g.map, last.x, last.y, tok.sz) || othersOf(g, key).some(o => overlaps(last.x, last.y, tok.sz, o))) return g; return {...g, pos: {...g.pos, [key]: {...tok, x: last.x, y: last.y}}}; }
         const r = pathCost(g.map, tok, d.path, othersOf(g, key), g.mode.diag, u.diagN);
