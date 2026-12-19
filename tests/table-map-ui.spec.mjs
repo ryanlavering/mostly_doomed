@@ -61,3 +61,18 @@ test('leaving a hostile reach warns the mover, then prompts the DM; Pass clears 
   await page.getByRole('button', { name: 'Pass' }).click();
   await until(b, () => window.__pdTable.view().game.oa.length === 0);
 });
+
+test('DM picks a sample map; the player sees it, and replacing an existing map asks first (PD-335)', async ({ app, page, context }) => {
+  const b = await twoPlayers(app, page, context);
+  await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
+  await page.locator('#tabledrawer select[aria-label="Sample map"]').selectOption('tavern');
+  await page.getByRole('button', { name: 'Use sample map' }).click();
+  await until(b, () => { const m = window.__pdTable.view().game.map; return !!m && m.w === 24 && m.h === 14; });
+  await page.screenshot({ path: 'test-results/shots/map-sample-tavern.png' });
+  await page.locator('#tabledrawer select[aria-label="Sample map"]').selectOption('bridge');
+  await page.getByRole('button', { name: 'Use sample map' }).click();
+  await expect(page.getByRole('button', { name: 'Use sample map' })).toContainText('Replace this map? Tap again');
+  await page.getByRole('button', { name: 'Use sample map' }).click();
+  await until(b, () => { const m = window.__pdTable.view().game.map; return !!m && m.h === 18; });
+  await b.screenshot({ path: 'test-results/shots/map-sample-bridge-player.png' });
+});

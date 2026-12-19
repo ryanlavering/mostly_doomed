@@ -7,6 +7,7 @@ import { provokes } from './oa.js';
 import { planPlace, planReveal, planFreeMove, refusal } from './actions.js';
 import { projectMap, rowCid } from '../table/project.js';
 import * as bgm from './bg.js';
+import { SAMPLES, sampleMap } from './samples.js';
 import { cellsOf, targets, snap45, SHAPES, ABILITIES } from './template.js';
 
 const COLORS = { o: '#2a2f3a', d: '#5a4a2a', s: '#0b0c0f', D: '#8a6a2a', L: '#9a3a3a', O: '#3f6a45', h: '#33506b', t: '#2b4560', w: '#1f4f7a', u: '#000' };
@@ -91,6 +92,12 @@ export function renderMap({ table: t, view, $, isDM, onChange, waiting = [] }) {
   if (isDM) {
     const sz = $('select', { 'aria-label': 'New map size', onchange: () => { st.newSize = +sz.value; } }, ...[10, 15, 20, 30, 40].map(n => $('option', { value: n, ...(n === (st.newSize || 10) ? { selected: true } : {}) }, `${n}x${n}`))); sz.value = String(st.newSize || 10);   /* a re-render must not snap the size back to 10 (run 10 P2) */
     kids.push($('div', { class: 'row' }, sz, $('button', { class: 'small', onclick: () => { if (m && !st.confirmNew) { st.confirmNew = true; setTimeout(() => { st.confirmNew = false; redo(); }, 5000); return redo(); } st.confirmNew = false; const n = +sz.value, nm = makeMap(n, n); nm.unrevealed = []; nm.secret = []; nm.label = ''; st.local = nm; saveLocal(t, nm); redo(); bring('.mapscroll'); } }, m ? (st.confirmNew ? 'Replace this map? Tap again' : 'New map') : 'Create map')));
+    /* premade sample maps (PD-335): three indoor, three outdoor; same replace-confirm as New map */
+    { const sp = $('select', { 'aria-label': 'Sample map', onchange: () => { st.sampleId = sp.value; redo(); } }, $('option', { value: '' }, 'Sample map…'), ...['indoor', 'outdoor'].map(w => $('optgroup', { label: w === 'indoor' ? 'Indoor' : 'Outdoor' }, ...SAMPLES.filter(x => x.where === w).map(x => $('option', { value: x.id }, x.name)))));
+      sp.value = st.sampleId || '';
+      const smp = SAMPLES.find(x => x.id === st.sampleId);
+      kids.push($('div', { class: 'row' }, sp, $('button', { class: 'small', 'aria-label': 'Use sample map', onclick: () => { const smp = SAMPLES.find(x => x.id === st.sampleId); if (!smp) return; if (m && !st.confirmSample) { st.confirmSample = true; setTimeout(() => { st.confirmSample = false; redo(); }, 5000); return redo(); } st.confirmSample = false; st.local = sampleMap(smp); saveLocal(t, st.local); st.hint = smp.note; redo(); bring('.mapscroll'); } }, m && st.confirmSample ? 'Replace this map? Tap again' : 'Use sample')));
+      if (smp) kids.push($('p', { class: 'muted' }, smp.note)); }
   }
   if (!m && isDM) kids.push($('div', { class: 'row' }, $('label', { class: 'muted' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': 'Show monsters to players', onchange: e => { try { localStorage.setItem(SHOWMON, e.target.checked ? '1' : '0'); } catch {} redo(); } }, showMon() ? { checked: '' } : {})), ' Show monsters in the players\' initiative until a map exists (shown names cannot be taken back)')));   // playtest run 11: monsters added before any map were published by default
   if (!m && isDM && st.withheld > 0) kids.push($('p', { class: 'muted', 'data-withheld': st.withheld }, `${st.withheld} monster row${st.withheld > 1 ? 's' : ''} in the tracker ${st.withheld > 1 ? 'are' : 'is'} private. Tick the box above to show monsters in the players' initiative.`));
