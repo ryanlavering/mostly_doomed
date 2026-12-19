@@ -35,3 +35,8 @@ E0 and E1 first (smallest, fix the front door), E3 next (the real gap and the ri
 
 ## Naming
 Branch `spike/encounter-e2e` off v5.1-dev, worktree `~/code/pretty_dice-e2e`; backlog parent PD-342 (label v5.1, spike) with children PD-342.1 to PD-342.6 for E0 to E5. Merge into v5.1-dev slice by slice when the owner accepts a slice.
+
+## Status (2026-12-19, branch spike/encounter-e2e)
+Built, with tests: E0 first visit opens in Play with the table (automation keeps Design unless `?freshplay`; button reads Start game). E1 Random characters x3 and Add a bot seat (`g/seat`, `window.__pd.randomCharacter`). E2 `src/map/scene.js` (budget, picks, placement rules, reward spot) and a Populate scene button (monsters become public tokens on plain floor, tracker rows added, reward named for the DM). E3 `src/table/encounter.js` (free-move queue and retract, DM release, auto initiative on a visible monster, turns, action and bonus, end, leave map) and the Encounter card. E5 `src/table/bots.js` (melee rush and dash, ranged keep-away, hurt retreat, support heal intent), `botrun.js` (the DM device plays bot seats and monsters), `harness.js` (seeded reducer playthrough).
+Not done: E1 chooser of shared sheets and return from the creator; `public` flag in the bag; E4 Pass / Got it overlay and human PC + bot mix polish (the heal step has no spell hook yet, so support bots attack); rewards are a DM note, not a map object; monsters placed by Populate are public positions (secrecy needs staged tokens); saved maps in the bag; Start game is a relabel, not yet a Just me / Table menu.
+Test port: set `PD_PORT=8125` for this worktree; 8124 may be another checkout's server.

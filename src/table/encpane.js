@@ -1,5 +1,6 @@
 /* PD-342 E3: the Encounter card for the table drawer: start, free-movement queue, initiative, turns, end. Pure view over g.enc (see encounter.js). */
 import { combatants } from './encounter.js';
+import { pickMonsters, place, rewardSpot, rewardFor } from '../map/scene.js';
 
 const nameOf = (g, k) => k[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {}).card || {}).name || '?' : k.slice(2);
 const mineKey = (g, me, k) => k[0] === 'c' && g.cards[me] && g.cards[me].card.cid === k.slice(2);
@@ -14,11 +15,26 @@ export function rollInitiative(g, monsterMod = () => 0) {
   });
 }
 
+const SIZE = {Tiny: 1, Small: 1, Medium: 1, Large: 2, Huge: 3, Gargantuan: 4};
+/** Fill the scene (DM): monsters sized to the party on plain floor away from the party, tracker rows for them, a reward in the far room. Returns a note for the DM. */
+export function populate(t, g, pd, rng = Math.random) {
+  const party = Object.keys(g.pos).filter(k => k[0] === 'c'); if (!party.length || !g.map) return 'Place at least one character on the map first.';
+  const levels = Object.values(g.cards).filter(c => !c.away).map(c => Number(c.card.level) || 1), lv = levels.length ? levels : [1];
+  const start = { x: Math.round(party.reduce((n, k) => n + g.pos[k].x, 0) / party.length), y: Math.round(party.reduce((n, k) => n + g.pos[k].y, 0) / party.length) };
+  const picks = pickMonsters(pd.monsterPool(), lv, rng), taken = Object.values(g.pos);
+  const spots = place(g.map, picks.map(m => ({ sz: SIZE[m.size] || 1 })), start, rng, { taken }), counts = {}, rows = [];
+  picks.forEach((m, i) => { if (!spots[i]) return; const n = counts[m.name] = (counts[m.name] || 0) + 1, name = `${m.name} ${n}`; t.submit('g/place', { key: 'm:' + name, x: spots[i].x, y: spots[i].y, sz: SIZE[m.size] || 1 }); rows.push({ name, total: 0, kind: 'npc', ac: m.ac, hp: { cur: m.hp, max: m.hp } }); });
+  const init = pd.bag.init || (pd.bag.init = { round: 1, turn: 0, rows: [] }); init.rows = [...(init.rows || []), ...rows]; try { pd.save(); } catch {}
+  const r = rewardSpot(g.map, start, Object.values(g.pos).concat(spots.filter(Boolean))), what = rewardFor(lv, rng);
+  return `Placed ${rows.length} monster${rows.length === 1 ? '' : 's'} (${Object.entries(counts).map(([n, c]) => c + ' ' + n).join(', ')}).${r ? ` Reward: ${what} at ${r.x},${r.y}, the far room.` : ''}`;
+}
+
+const state = { note: '' };
 export function renderEnc({ table: t, g, me, isDM, $ }) {
   const e = g.enc;
   if (!g.map) return null;
   if (!e) return isDM ? $('div', { class: 'card', 'data-key': 'enc' }, $('h2', {}, 'Encounter'), $('p', { class: 'muted' }, 'Sends the map to players and opens free movement. A visible monster starts initiative.'),
-    $('button', { onclick: () => t.submit('g/enc', {}) }, 'Start encounter')) : null;
+    $('div', { class: 'row' }, $('button', { onclick: () => t.submit('g/enc', {}) }, 'Start encounter'), typeof (window.__pd || {}).monsterPool === 'function' ? $('button', { class: 'small', onclick: () => { const n = populate(t, g, window.__pd); try { window.__pdMapNote && window.__pdMapNote(n); } catch {} state.note = n; t.emit('state'); } }, 'Populate scene') : null), state.note ? $('p', { class: 'muted', role: 'status' }, state.note) : null) : null;
   const who = k => nameOf(g, k);
   const kids = [$('div', { class: 'between' }, $('h2', {}, e.phase === 'combat' ? `Round ${e.round}` : 'Encounter'), $('span', { class: 'badge' }, e.phase === 'free' ? 'free movement' : e.phase === 'rolling' ? 'rolling initiative' : 'combat'))];
   if (e.phase === 'free') {

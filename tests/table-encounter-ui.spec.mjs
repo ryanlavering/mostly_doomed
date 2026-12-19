@@ -36,3 +36,16 @@ test('encounter: queue, retract, release, monster appears, initiative, turn, end
   await until(b, () => window.__pdTable.view().game.enc.phase === 'free');
   await b.screenshot({ path: 'test-results/shots/enc-free-again.png' });
 });
+
+test('populate scene puts monsters and a reward line on the board for the DM', async ({ app, page, context }) => {
+  const b = await twoPlayers(app, page, context);
+  await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
+  await page.getByRole('button', { name: 'Create map' }).click();
+  await until(b, () => !!window.__pdTable.view().game.map);
+  await page.getByRole('button', { name: 'Place token' }).click();
+  await page.locator('#tabledrawer select[aria-label="Token to place"]').selectOption({ label: 'Thorn' });
+  await page.locator('#tabledrawer canvas').click({ position: { x: 1 * 40 + 20, y: 1 * 40 + 20 } });
+  await page.getByRole('button', { name: 'Populate scene' }).click();
+  await until(page, () => Object.keys(window.__pdTable.view().game.pos).some(k => k[0] === 'm'));
+  await expect(page.locator('#tabledrawer')).toContainText('Reward:');
+});
