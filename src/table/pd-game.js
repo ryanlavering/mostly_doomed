@@ -52,6 +52,16 @@ export const game = {
         const cur = g.cards[a];   // last write wins by fold order (no client version: a cleared storage must not freeze the card)
         return {...g, released, claims: cid ? g.claims.filter(c => !(c.a === a && c.cid === cid)) : g.claims, cards: {...g.cards, [a]: {card: cleanCard(d.card), away: false, token: cur && cur.token}}};
       }
+      case 'g/seat': {   // PD-342 E4: the DM seats a bot character (a card with no member behind it); the DM plays its turns
+        if (a !== dm || !isObj(d.card) || !d.card.cid) return g;
+        const id = 'bot:' + String(d.card.cid).slice(0, 30);
+        if (Object.values(g.cards).some(c => !c.away && c.card.cid === d.card.cid) && !g.cards[id]) return g;
+        return {...g, cards: {...g.cards, [id]: {card: cleanCard(d.card), away: false, bot: true, token: g.cards[id] ? g.cards[id].token : cleanToken(d.token) || undefined}}};
+      }
+      case 'g/unseat': {
+        if (a !== dm || !g.cards[d.id] || !g.cards[d.id].bot) return g;
+        const {[d.id]: _x, ...cards} = g.cards; return {...g, cards};
+      }
       case 'g/roll': {
         const r = d.roll;
         const faces = r && r.faces === undefined ? [] : r && r.faces;   // faces are optional (the roll log keeps a text detail)
