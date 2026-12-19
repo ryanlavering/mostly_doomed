@@ -143,6 +143,7 @@ import { effectsOf } from './effects.js';
 import { attacksOf as hookAttacksOf, monsterInfo, saveModOf, resistancesOf, damageTaken, spellAreaOf } from './hooks.js';
 import { PACK_SRD51 } from './pack-srd51.js';
 import { renderLookup, chooserSelect } from './lookup.js';
+import { BANDS, kinds as monsterKinds, browse as browseMonsters } from './monsterbrowse.js';
 import { normalizePack, searchRef, REF_SECTIONS, searchMonsters, findMonster, monsterForm, attackRolls, conditionRules, loadUserPacks, saveUserPack, removeUserPack } from './packs.js';
 import { CONDITIONS, cleanConds, toggleCond, cleanRow, rowHp, nextTurn, groupRows, moveTie, isTie, cleanPresets, savePreset, isSecret, publicLog, conditionNotes, CONDITION_TEXT, COVER, coverOf } from './dmkit.js';
 if(DBG_ON) enableDebugSystems();   // ?debug adds the toy rules system to the character list (a sandbox for trying one mechanic at a time)
@@ -1591,6 +1592,7 @@ let initFormOpen=false;
 const BUILTIN_PACKS=[PACK_SRD51];
 const allPacks=()=>{ let u=[]; try{ u=loadUserPacks(localStorage); }catch{} return [...BUILTIN_PACKS,...u]; };
 let packsOpen=false, packMsg='';
+let browseOpen=false, browseAdded='', browseSt={band:'all',kind:'',q:'',n:1};   // PD-336 monster browser state
 let initOpenRow=null, lastRowHp=null;
 const initLeft=()=>{ const f=document.activeElement; return !(f&&f.closest&&f.closest('.lirw,.liadd')); };   // redraw only once focus has left the tracker (a redraw per edit threw away the next click)
 const redrawSoon=()=>setTimeout(()=>{ if(initLeft()) renderLog(); },0);
@@ -1679,10 +1681,18 @@ function initAddForm(){ const f=el('div','liadd'), mk=(type,ph,label,cls)=>{ con
   const showRes=()=>{ res.replaceChildren(); { const t=q.value.trim(); if(t&&!searchMonsters(allPacks(),t,1).length){ const e=el('small','lino','No monster matches "'+t+'". Spells, weapons, items and conditions are searched under Packs.'); e.id='lipacknone'; const op=el('button','linkbtn','Open Packs'); op.type='button'; op.id='lipackopen'; op.onclick=()=>{ packsOpen=true; initFormOpen=true; renderLog(); const rq=document.getElementById('lirefq'); if(rq){ rq.value=q.value; rq.dispatchEvent(new Event('input')); rq.focus(); } }; /* PD-142.14.16: from the empty message straight to the reference search with the same words */ e.append(' ',op); res.append(e); } } for(const h of searchMonsters(allPacks(),q.value,8)){ const m=h.monster, b=el('button','linkbtn',`${m.name} · CR ${m.cr||'?'} · AC ${m.ac} · HP ${m.hp}`); b.type='button'; b.dataset.monster=m.name; b.onclick=()=>{ const f=monsterForm(h.pack,m); n.value=f.name; hp.value=f.hp; ac.value=f.ac; md.value=f.mod; picked=f.pk; sc.value=''; q.value=''; res.replaceChildren(); (cnt.value===''?cnt:sc).focus(); }; res.append(b); } };
   q.oninput=showRes; q.onkeydown=ev=>{ ev.stopPropagation(); }; n.addEventListener('input',()=>{ picked=null; });
   const pk=el('button','linkbtn','Packs'); pk.type='button'; pk.id='lipacks'; pk.setAttribute('aria-expanded',packsOpen); pk.onclick=()=>{ packsOpen=!packsOpen; initFormOpen=true; renderLog(); };
-  const r0=el('div','lia1'); r0.append(q,pk);
+  const bw=el('button','linkbtn','Browse'); bw.type='button'; bw.id='librowse'; bw.setAttribute('aria-expanded',browseOpen); bw.title='Pick monsters from the tables by challenge rating and add them in one tap (PD-336)'; bw.onclick=()=>{ browseOpen=!browseOpen; initFormOpen=true; renderLog(); };
+  const browsePanel=()=>{ const w=el('div','libr'); w.id='libpanel'; const band=el('select'); band.setAttribute('aria-label','Challenge band'); for(const b of BANDS){ const o=el('option','',b.label); o.value=b.id; if(b.id===browseSt.band) o.selected=true; band.append(o); }
+    const kd=el('select'); kd.setAttribute('aria-label','Monster kind'); { const o=el('option','','Any kind'); o.value=''; kd.append(o); } for(const k of monsterKinds(allPacks())){ const o=el('option','',k[0].toUpperCase()+k.slice(1)); o.value=k; if(k===browseSt.kind) o.selected=true; kd.append(o); }
+    const nm=mk('text','Filter by name','Filter monsters by name'); nm.value=browseSt.q; const ct=mk('number','How many to add','How many to add'); ct.min='1'; ct.max='20'; ct.value=browseSt.n; ct.className='libn'; const lst=el('div','libl'); lst.setAttribute('role','list');
+    const draw=()=>{ lst.replaceChildren(); const hits=browseMonsters(allPacks(),browseSt); if(!hits.length){ lst.append(el('small','lino','No monster matches those filters.')); return; } for(const h of hits){ const m=h.monster, b=el('button','linkbtn',`+ ${m.name} · CR ${m.cr||'?'} · AC ${m.ac} · HP ${m.hp}`); b.type='button'; b.dataset.addmonster=m.name; b.title='Add '+(browseSt.n>1?browseSt.n+' of ':'')+m.name+' to the initiative'; b.onclick=()=>{ const f=monsterForm(h.pack,m); initOps.add(groupRows({pk:f.pk,name:f.name,count:browseSt.n,mod:f.mod,hp:f.hp,ac:f.ac,kind:'monster'},()=>rng())); initFormOpen=true; browseAdded=`Added ${browseSt.n>1?browseSt.n+' ':''}${m.name}.`; renderLog(); }; lst.append(b); } };
+    band.onchange=()=>{ browseSt.band=band.value; draw(); }; kd.onchange=()=>{ browseSt.kind=kd.value; draw(); }; nm.oninput=()=>{ browseSt.q=nm.value; draw(); }; nm.onkeydown=ev=>ev.stopPropagation(); ct.onkeydown=ev=>ev.stopPropagation(); ct.oninput=()=>{ browseSt.n=Math.max(1,Math.min(20,Math.floor(+ct.value)||1)); };
+    const top=el('div','lia1'); top.append(band,kd); const mid=el('div','lia1'); mid.append(nm,ct); w.append(top,mid); if(browseAdded){ const a=el('small','libadded',browseAdded); a.setAttribute('role','status'); w.append(a); browseAdded=''; } w.append(lst); draw(); return w; };
+  const r0=el('div','lia1'); r0.append(q,bw,pk);
+  const bpanel=browseOpen?browsePanel():null;
   const panel=packsOpen?packsPanel():null;
   const r1=el('div','lia1'); r1.append(n,sc); const r2=el('div','lia2'); r2.append(cnt,hp,ac,md); const r3=el('div','lia3'); r3.append(ok,sv,done);
-  f.append(r0,res,...(panel?[panel]:[]),...(pre.children.length?[pre]:[]),r1,r2,r3); return f; }
+  f.append(r0,res,...(bpanel?[bpanel]:[]),...(panel?[panel]:[]),...(pre.children.length?[pre]:[]),r1,r2,r3); return f; }
 const initCompact=()=>{ try{ return localStorage.getItem('prettydice.initCompact')==='1'; }catch{ return false; } };
 /** The natural d20 of a log entry when it is a single d20 (or a kept die of advantage), else null. */
 const naturalD20=e=>{ const it=(e.items||[]).find(x=>x.sides===20); if(!it) return null; const t=String(it.text||''), k=t.split('→')[1]; const nums=((k!==undefined?k:t.split(':')[1])||'').match(/\d+/g); return nums&&nums.length===1?+nums[0]:null; };

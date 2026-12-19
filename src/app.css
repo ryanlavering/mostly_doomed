@@ -669,3 +669,5 @@ body.dense #sheetpane #chsituation .ch-chip{min-height:32px}   /* the switches a
 .ch-notesbody{padding:2px 0 10px} .ch-diarydel{opacity:.7}
 .ch-lvspells{margin:8px 0;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:rgba(255,207,90,.07)} .ch-lvspells ul{margin:4px 0 6px;padding-left:18px} .ch-lvspells li{margin:2px 0}
 .ch-terrain{display:block;margin:6px 0}.ch-terrain select{min-height:36px}
+/* PD-336 monster browser in the tracker add form */
+#logpanel .libr{border:1px solid var(--line);border-radius:8px;padding:8px;display:flex;flex-direction:column;gap:6px}#logpanel .libl{display:flex;flex-direction:column;align-items:flex-start;gap:2px;max-height:220px;overflow-y:auto}#logpanel .libn{width:64px;flex:0 0 64px}#logpanel .libadded{color:var(--accent,#e3b95a)}
