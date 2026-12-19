@@ -17,7 +17,7 @@ export function meOf(g, key, pd) {
   if (isMonsterKey(key)) {
     const row = ((pd.bag.init || {}).rows || []).find(r => r.name === key.slice(2)), info = pd.monsterInfo(baseName(key.slice(2))) || {};
     const at = (info.attacks || []).filter(a => a.damage).map((a, i) => ({ key: 'm' + i, label: a.name, reach: a.reach || 5, ranged: !!a.ranged, range: a.ranged ? 60 : 0, bonus: a.toHit, dmg: a.damage }));
-    return { key, hp: row && row.hp ? row.hp.cur : (loose[key] ?? 7), maxHp: row && row.hp ? row.hp.max : 7, speed: info.speed || 30, role: 'melee', attacks: at.length ? at : [{ key: 'm0', label: 'Strike', reach: 5, bonus: 3, dmg: '1d6' }] };
+    return { key, hp: row && row.hp ? row.hp.cur : (loose[key] ?? 7), maxHp: row && row.hp ? row.hp.max : 7, speed: info.speed || 30, role: at.length && at.every(x => x.ranged) ? 'ranged' : 'melee', attacks: at.length ? at : [{ key: 'm0', label: 'Strike', reach: 5, bonus: 3, dmg: '1d6' }] };
   }
   const cid = key.slice(2), ch = (pd.bag.characters || []).find(c => c.id === cid), card = (g.cards['bot:' + cid] || {}).card || {};
   const at = (pd.attacksOf(cid) || []).map(a => ({ ...a, range: a.ranged ? 60 : 0 }));

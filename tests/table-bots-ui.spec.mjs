@@ -20,3 +20,22 @@ test('two bot seats and an auto goblin play rounds of a fight on the DM device w
   const note = await page.locator('#tabledrawer .mapstatus').innerText();
   expect(note.length).toBeGreaterThan(0);
 });
+
+test('autopilot off: the DM plays a monster turn with one button', async ({ app, page, context }) => {
+  const b = await twoPlayers(app, page, context);
+  await page.addInitScript(() => localStorage.setItem('pd.table.automon', '0'));
+  await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
+  await page.evaluate(() => localStorage.setItem('pd.table.automon', '0'));
+  await page.getByRole('button', { name: 'Create map' }).click();
+  await until(b, () => !!window.__pdTable.view().game.map);
+  await page.getByRole('button', { name: 'Add a bot seat' }).click();
+  await until(page, () => Object.values(window.__pdTable.view().game.cards).some(c => c.bot));
+  const cid = await page.evaluate(() => Object.values(window.__pdTable.view().game.cards).find(c => c.bot).card.cid);
+  await page.evaluate(c => { const t = window.__pdTable; t.submit('g/place', { key: 'c:' + c, x: 1, y: 1 }); t.submit('g/place', { key: 'm:Goblin', x: 6, y: 1 }); t.submit('g/enc', {}); }, cid);
+  await until(page, () => window.__pdTable.view().game.enc.phase === 'combat');
+  // make it the goblin's turn if the bot is first: the bot plays itself, then the goblin waits for the button
+  await page.waitForFunction(() => { const e = window.__pdTable.view().game.enc; return e.order[e.turn] === 'm:Goblin'; }, null, { timeout: 20000 });
+  const before = await page.evaluate(() => JSON.stringify(window.__pdTable.view().game.pos['m:Goblin']));
+  await page.getByRole('button', { name: /Play Goblin/ }).click();
+  await page.waitForFunction(() => { const e = window.__pdTable.view().game.enc; return e.order[e.turn] !== 'm:Goblin' || e.round > 1; }, null, { timeout: 10000 });
+});

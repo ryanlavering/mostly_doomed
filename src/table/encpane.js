@@ -1,5 +1,6 @@
 /* PD-342 E3: the Encounter card for the table drawer: start, free-movement queue, initiative, turns, end. Pure view over g.enc (see encounter.js). */
 import { combatants } from './encounter.js';
+import { playTurn } from './botrun.js';
 import { pickMonsters, place, rewardSpot, rewardFor } from '../map/scene.js';
 
 const nameOf = (g, k) => k[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {}).card || {}).name || '?' : k.slice(2);
@@ -30,6 +31,7 @@ export function populate(t, g, pd, rng = Math.random) {
 }
 
 const state = { note: '' };
+export const autopilotOn = () => { try { return localStorage.getItem('pd.table.automon') !== '0'; } catch { return true; } };
 export function renderEnc({ table: t, g, me, isDM, $ }) {
   const e = g.enc;
   if (!g.map) return null;
@@ -52,7 +54,12 @@ export function renderEnc({ table: t, g, me, isDM, $ }) {
     if (mine) kids.push($('div', { class: 'row' }, $('button', { class: 'small', disabled: u.action ? '' : null, onclick: () => t.submit('g/eact', { key: act, act: 'action' }) }, u.action ? 'Action used' : 'Use action'),
       $('button', { class: 'small', disabled: u.bonus ? '' : null, onclick: () => t.submit('g/eact', { key: act, act: 'bonus' }) }, u.bonus ? 'Bonus used' : 'Use bonus action'), $('button', { onclick: () => t.submit('g/endturn', {}) }, 'End turn')));
     else kids.push($('p', { class: 'muted' }, `${who(act)} is up.`));
-    if (isDM) kids.push($('button', { class: 'small', onclick: () => t.submit('g/enc', { stop: true }) }, 'End encounter'));
+    if (isDM) {
+      const auto = autopilotOn();
+      kids.push($('label', { class: 'row' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': 'Monster autopilot', onchange: ev => { try { localStorage.setItem('pd.table.automon', ev.target.checked ? '1' : '0'); } catch {} t.emit('state'); } }, auto ? { checked: '' } : {})), ' Monster autopilot (close in, keep range if archers, retreat when hurt)'));
+      if (!auto && act[0] === 'm' && window.__pd) kids.push($('button', { onclick: () => playTurn(t, g, act, window.__pd, { say: n => { state.note = n; } }) }, `Play ${who(act)}'s turn`));
+      kids.push($('button', { class: 'small', onclick: () => t.submit('g/enc', { stop: true }) }, 'End encounter'));
+    }
   }
   if (isDM) kids.push($('button', { class: 'small', onclick: () => t.submit('g/leave', {}) }, 'Leave this map'));
   return $('div', { class: 'card', 'data-key': 'enc' }, ...kids);
