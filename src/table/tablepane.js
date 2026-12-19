@@ -228,11 +228,18 @@ export function toggleTable(force) {
       inp.onchange = () => { try { localStorage.setItem(LAN_KEY, inp.value.trim()); } catch {} if (table) table.base = inviteBase(location, inp.value); };
       lab.append(inp); box.append(lab); drawer.append(box);
     }
+    const menu = document.createElement('div'); menu.className = 'startmenu'; menu.style.cssText = 'display:grid;gap:8px;margin:0 0 12px';   // PD-342 E0: Start game -> Just me | Table (New | Join)
+    const mk = (label, sub, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'primary'; b.dataset.start = label; b.innerHTML = `<b></b><br><small></small>`; b.querySelector('b').textContent = label; b.querySelector('small').textContent = sub; b.onclick = fn; return b; };
+    const lobbyBtn = txt => [...root.querySelectorAll('button')].find(b => b.textContent.trim() === txt);
+    menu.append(mk('Just me', 'Set up and play a scene on this device, no invites', async () => { let n = ''; try { n = localStorage.getItem('game_table/name') || ''; } catch {} try { await table.start(n.trim() || 'Me'); } catch (e) { console.warn(e); } }),
+      mk('New table', 'Invite other players to your table', () => { const b = lobbyBtn('Start table'); if (b) b.click(); }),
+      mk('Join a table', 'Paste or scan an invite', () => { const b = lobbyBtn('Join table'); if (b) b.click(); }));
+    drawer.append(menu); drawer.menu = menu;
     drawer.append(root); document.body.append(drawer);
     const loop = /[?&]tablenet=loopback/.test(location.search);
     table = mountTable({ root, appId: 'pretty-dice', game, renderGame, net: loop ? openLoopbackRoom : undefined, base: inviteBase(location, savedLan()) });
     wireWhispers(table); window.__pdTable = table; table.pdInbox = inbox;   // tests read the private inbox
-    timer = setInterval(() => { tick(); const lb = drawer.querySelector('.lanbox'); if (lb) { const v = table.view(); lb.hidden = !!(table.active && v && v.me && !v.iAmHost); }   /* only the host makes invite links */ const b = document.getElementById('partybtn'); if (b) { if (table.active) b.dataset.live = '1'; else delete b.dataset.live; } }, POLL_MS);
+    timer = setInterval(() => { if (drawer.menu) drawer.menu.hidden = !!(table.active || (table.view && table.view().ready)); tick(); const lb = drawer.querySelector('.lanbox'); if (lb) { const v = table.view(); lb.hidden = !!(table.active && v && v.me && !v.iAmHost); }   /* only the host makes invite links */ const b = document.getElementById('partybtn'); if (b) { if (table.active) b.dataset.live = '1'; else delete b.dataset.live; } }, POLL_MS);
     drawer.hidden = false; return table;
   }
   drawer.hidden = force === undefined ? !drawer.hidden : !force; return table;
