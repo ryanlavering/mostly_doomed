@@ -10,6 +10,8 @@ const acNow = ch => { try { const a = (!ch.system || ch.system === '5e') && acOf
 import { renderMap, publishMap, bgWhisper, exportLocal, importLocal, loadLocal, hiddenRowsOf, monsterWithheld, noteWithheld, mapNote } from '../map/mappane.js';
 import { renderEnc, rollInitiative } from './encpane.js';
 import { tickBots } from './botrun.js';
+import { showCover } from './passcover.js';
+import { activeKey } from './encounter.js';
 import { targets as areaTargets } from '../map/template.js';
 
 const POLL_MS = 500;
@@ -127,6 +129,8 @@ function renderGame({ table: t, view, $ }) {
         $('label', { class: 'st', title: 'Shared automatically whenever you join a table' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': `${c.name} is public`, onchange: ev => { try { pd().setPublic(c.id, ev.target.checked); } catch {} } }, c.public ? { checked: '' } : {})), ' public')));
       return $('div', {}, $('div', { class: 'row' },
           typeof pd().newCharacter === 'function' ? $('button', { class: 'small', onclick: async () => { toggleTable(false); try { await pd().newCharacter(); } finally { toggleTable(true); } } }, 'New character') : null,
+          $('button', { class: 'small', onclick: () => showCover('Pass the device') }, 'Pass the device'),
+          $('label', { class: 'st' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': 'Pass the device after my turn', onchange: ev => { try { localStorage.setItem('pd.table.passafter', ev.target.checked ? '1' : '0'); } catch {} } }, LS('pd.table.passafter') === '1' ? { checked: '' } : {})), ' after my turn'),
           $('button', { class: 'small', onclick: async () => { const id = await pd().randomCharacter(), ch = pd().bag.characters.find(c => c.id === id); mapNote(`${ch ? ch.name : 'A character'} is in your bag (Bag > Characters).`); t.emit('state'); } }, 'Random character')),
         bagChars.length ? $('details', { class: 'mychars' }, $('summary', {}, $('div', { class: 'between' }, $('span', {}, 'My characters'), $('span', { class: 'st' }, `${bagChars.length}`))), ...mineRows) : null,
         isDM ? $('div', { class: 'row' }, sel, $('label', { class: 'st' }, botBox, ' played by a bot'), $('button', { class: 'small', onclick: add }, 'Add to party')) : null); })(),
@@ -192,6 +196,8 @@ function tick() {
   const log = bag.log || [];
   if (last.ts === undefined) last.ts = log.length ? log[log.length - 1].ts : Date.now();   // only rolls made after joining
   for (const e of log) if (e.ts > last.ts) { last.ts = e.ts; const r = publicRoll(e); if (r) table.submit('g/roll', { roll: { ...r, at: e.ts } }); else if (e.secret && dm !== me) { const sr = publicRoll({ ...e, secret: false }); if (sr) table.whisper(dm, { t: 'secret', roll: sr }); } }   // a secret roll goes to the DM only (JC-117)
+  { const ak = activeKey(g), prev = last.active; last.active = ak;   // PD-342 E4: after my turn, cover the screen for the next person (opt-in: 'Pass the device after my turn')
+    if (prev && ak !== prev && LS('pd.table.passafter') === '1' && g.cards[me] && prev === 'c:' + g.cards[me].card.cid) showCover(`Pass the device${ak ? ': ' + (ak[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === ak.slice(2)) || {}).card || {}).name || '' : ak.slice(2)) + ' is up' : ''}`); }
   tickBots(table, g, pd(), last.bots = last.bots || {}, { autoMonsters: LS('pd.table.automon') !== '0', say: mapNote });   // PD-342: a character flagged as bot-played is played by the device that holds it (its player's, or the DM's for a seat); the DM device plays monsters
   if (dm === me && g.enc && g.enc.phase === 'rolling') { if (!last.rolling) { last.rolling = true; const mi = n => { try { const i = pd().monsterInfo(n.replace(/\s+\d+$/, '')); return i ? i.mods.dex : 0; } catch { return 0; } }; table.submit('g/init', { rolls: rollInitiative(g, mi) }); } } else last.rolling = false;   // PD-342: a visible monster starts initiative by itself
   if (dm === me) { publishMap(table, g); const I = bag.init || { rows: [] }, hr = hiddenRowsOf(), wn = noteWithheld((I.rows || []).filter(r => monsterWithheld(g, r)).length), sig = JSON.stringify(projectTracker({ rows: (I.rows || []).map(r => hr.includes(r.name) || monsterWithheld(g, r) ? { ...r, vis: 'hidden' } : r), round: I.round, turn: I.turn })); const rows = JSON.parse(sig).rows.length; if (rows) last.hadRows = true; if (sig !== last.proj && (rows || last.hadRows)) { last.proj = sig; table.submit('g/proj', { proj: JSON.parse(sig) }); } }   // a new DM device with an empty tracker must not wipe the table's last projection: it offers Rebuild instead

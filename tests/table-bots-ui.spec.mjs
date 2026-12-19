@@ -81,3 +81,15 @@ test('a player shares a character; the DM adds it to the party as a bot; a publi
   await b.evaluate(async () => { const i = await window.__pd.randomCharacter(); window.__pd.setPublic(i, true); });
   await until(page, () => Object.keys(window.__pdTable.view().game.pool).length === 2);
 });
+
+test('Pass the device covers the screen until a double tap', async ({ app, page, context }) => {
+  await twoPlayers(app, page, context);
+  await page.getByRole('button', { name: 'Pass the device', exact: true }).click();
+  await expect(page.locator('#passcover')).toBeVisible();
+  await page.locator('#passcover').click();
+  await page.waitForTimeout(900);
+  await page.locator('#passcover').click();   // two single taps too far apart do not reveal
+  await expect(page.locator('#passcover')).toBeVisible();
+  await page.locator('#passcover').dblclick();
+  await expect(page.locator('#passcover')).toHaveCount(0);
+});
