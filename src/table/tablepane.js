@@ -8,6 +8,7 @@ import { passivePerception, speedOf } from '../characters.js';
 import { acOf } from '../armor.js';
 const acNow = ch => { try { const a = (!ch.system || ch.system === '5e') && acOf(ch, null); return a && Number.isFinite(a.ac) ? a.ac : ch.ac; } catch { return ch.ac; } };   // the sheet's worked-out AC (armor, Unarmored Defense...), the typed AC as fallback
 import { renderMap, publishMap, bgWhisper, exportLocal, importLocal, loadLocal, hiddenRowsOf, monsterWithheld, noteWithheld, mapNote } from '../map/mappane.js';
+import { renderEnc, rollInitiative } from './encpane.js';
 import { targets as areaTargets } from '../map/template.js';
 
 const POLL_MS = 500;
@@ -71,6 +72,7 @@ function renderGame({ table: t, view, $ }) {
         r.hp ? $('span', { class: 'st' }, `${r.hp.cur}/${r.hp.max}`) : null, $('span', { class: 'band ' + r.band }, r.band)))));
   } else kids.push($('div', { class: 'card' }, $('p', { class: 'muted' }, isDM ? 'Add rows in the Log tab tracker. Players appear when a row carries their character\'s exact name. Monsters stay private until their token is on the board (or, before a map exists, tick Show monsters).' : 'Waiting for the DM to start an encounter.')));
   kids.unshift(renderMap({ table: t, view, $, isDM, onChange: () => t.emit('state'), waiting: inbox.offer ? ['a DM hand-over'] : [] }));   // the board comes first: it is what a table looks at (F-8)
+  { const ec = renderEnc({ table: t, g, me, isDM, $ }); if (ec) kids.splice(1, 0, ec); }
   /* spell areas (5.3e): who is hit, who has saved. Rolling goes through the 5.0 hook when it exists, never automatically (JC-138/139); until then the owner or DM marks pass/fail by hand */
   if (g.tpl.length) {
     const nameKey = k => k[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {}).card || {}).name || '?' : k.slice(2);
@@ -170,6 +172,7 @@ function tick() {
   const log = bag.log || [];
   if (last.ts === undefined) last.ts = log.length ? log[log.length - 1].ts : Date.now();   // only rolls made after joining
   for (const e of log) if (e.ts > last.ts) { last.ts = e.ts; const r = publicRoll(e); if (r) table.submit('g/roll', { roll: { ...r, at: e.ts } }); else if (e.secret && dm !== me) { const sr = publicRoll({ ...e, secret: false }); if (sr) table.whisper(dm, { t: 'secret', roll: sr }); } }   // a secret roll goes to the DM only (JC-117)
+  if (dm === me && g.enc && g.enc.phase === 'rolling') { if (!last.rolling) { last.rolling = true; const mi = n => { try { const i = pd().monsterInfo(n.replace(/\s+\d+$/, '')); return i ? i.mods.dex : 0; } catch { return 0; } }; table.submit('g/init', { rolls: rollInitiative(g, mi) }); } } else last.rolling = false;   // PD-342: a visible monster starts initiative by itself
   if (dm === me) { publishMap(table, g); const I = bag.init || { rows: [] }, hr = hiddenRowsOf(), wn = noteWithheld((I.rows || []).filter(r => monsterWithheld(g, r)).length), sig = JSON.stringify(projectTracker({ rows: (I.rows || []).map(r => hr.includes(r.name) || monsterWithheld(g, r) ? { ...r, vis: 'hidden' } : r), round: I.round, turn: I.turn })); const rows = JSON.parse(sig).rows.length; if (rows) last.hadRows = true; if (sig !== last.proj && (rows || last.hadRows)) { last.proj = sig; table.submit('g/proj', { proj: JSON.parse(sig) }); } }   // a new DM device with an empty tracker must not wipe the table's last projection: it offers Rebuild instead
 }
 

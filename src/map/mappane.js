@@ -87,7 +87,10 @@ export function renderMap({ table: t, view, $, isDM, onChange, waiting = [] }) {
   const hideRow = key => { if (key[0] !== 'm') return; m.hiddenRows = [...new Set([...(m.hiddenRows || []), key.slice(2)])]; };
   const showRow = key => { if (key[0] === 'm') m.hiddenRows = (m.hiddenRows || []).filter(n => n !== key.slice(2)); };
   /* why a player cannot move this token right now; the reducer drops such moves silently, so the UI says so before the player plans one (5.4 session playtest) */
-  const blockReason = key => { if (isDM) return ''; if (g.mode.move === 'dm') return 'The DM moves the tokens at this table.'; if (g.mode.move !== 'turn') return '';
+  const blockReason = key => { if (isDM) return ''; if (g.mode.move === 'dm') return 'The DM moves the tokens at this table.'; if (g.enc && g.enc.phase === 'free') return '';   // PD-342: free movement queues moves for the DM to release
+    if (g.enc && g.enc.phase === 'rolling') return 'Initiative is being rolled.';
+    if (g.enc && g.enc.phase === 'combat') return g.enc.order[g.enc.turn] === key ? '' : `It is ${keyName(g, g.enc.order[g.enc.turn])}'s turn, not yours yet.`;
+    if (g.mode.move !== 'turn') return '';
     const act = g.proj && g.proj.rows.find(r => r.active); if (!act) return 'Movement opens when the encounter starts (or the DM allows moving any time).'; return rowCid(Object.values(g.cards), act) === key.slice(2) ? '' : `It is ${rowLabel(g, act)}'s turn, not yours yet.`; };
   if (isDM) {
     const sz = $('select', { 'aria-label': 'New map size', onchange: () => { st.newSize = +sz.value; } }, ...[10, 15, 20, 30, 40].map(n => $('option', { value: n, ...(n === (st.newSize || 10) ? { selected: true } : {}) }, `${n}x${n}`))); sz.value = String(st.newSize || 10);   /* a re-render must not snap the size back to 10 (run 10 P2) */
@@ -193,7 +196,8 @@ export function renderMap({ table: t, view, $, isDM, onChange, waiting = [] }) {
       if (blockReason(st.sel)) return;
       const key = st.sel, tok = g.pos[key], others = Object.entries(g.pos).filter(([k]) => k !== key).map(([k, p]) => ({ ...p, hostile: k[0] !== key[0] }));
       if (st.dest && st.dest.x === c.x && st.dest.y === c.y) {   // commit
-        if (st.dest.path) { t.submit('g/move', { key, from: { x: tok.x, y: tok.y }, path: st.dest.path }); const from0 = { x: tok.x, y: tok.y }, want = st.dest; setTimeout(() => { const cur = st.g && st.g.pos[key]; if (cur && cur.x === from0.x && cur.y === from0.y) { st.hint = `${keyName(g, key)} could not move there: the cell was taken, or it is no longer ${keyName(g, key)}'s turn. Tap your token to try again.`; onChange(); } }, 1600); }
+        if (st.dest.path && g.enc && g.enc.phase === 'free' && key[0] === 'c') { t.submit('g/queue', { key, path: st.dest.path }); st.hint = 'Move queued. The DM releases it; you can take it back below the board.'; }
+        else if (st.dest.path) { t.submit('g/move', { key, from: { x: tok.x, y: tok.y }, path: st.dest.path }); const from0 = { x: tok.x, y: tok.y }, want = st.dest; setTimeout(() => { const cur = st.g && st.g.pos[key]; if (cur && cur.x === from0.x && cur.y === from0.y) { st.hint = `${keyName(g, key)} could not move there: the cell was taken, or it is no longer ${keyName(g, key)}'s turn. Tap your token to try again.`; onChange(); } }, 1600); }
         else if (isDM && st.free) { const plan = planFreeMove(actx(), key, tok, c.x, c.y, tok.sz || 1); if (plan.do === 'refuse') { st.hint = plan.hint; st.sel = null; st.dest = null; return redo(); } t.submit(plan.op.k, plan.op.d); }
         st.sel = null; st.dest = null; return redo();
       }
