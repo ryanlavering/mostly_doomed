@@ -50,16 +50,22 @@ export const game = {
         if (cid && g.released[cid] && g.released[cid] !== a) return g;   // released by the DM to a named claimant only
         const released = cid && g.released[cid] === a ? Object.fromEntries(Object.entries(g.released).filter(([k]) => k !== cid)) : g.released;
         const cur = g.cards[a];   // last write wins by fold order (no client version: a cleared storage must not freeze the card)
-        return {...g, released, claims: cid ? g.claims.filter(c => !(c.a === a && c.cid === cid)) : g.claims, cards: {...g.cards, [a]: {card: cleanCard(d.card), away: false, token: cur && cur.token}}};
+        return {...g, released, claims: cid ? g.claims.filter(c => !(c.a === a && c.cid === cid)) : g.claims, cards: {...g.cards, [a]: {card: cleanCard(d.card), away: false, token: cur && cur.token, ...(cur && cur.bot ? {bot: true} : {})}}};
       }
-      case 'g/seat': {   // PD-342 E4: the DM seats a bot character (a card with no member behind it); the DM plays its turns
+      case 'g/seat': {   // PD-342: the DM adds a character to the party with no member behind it; `bot` says whether a bot plays it (changeable later with g/autoplay)
         if (a !== dm || !isObj(d.card) || !d.card.cid) return g;
         const id = 'bot:' + String(d.card.cid).slice(0, 30);
         if (Object.values(g.cards).some(c => !c.away && c.card.cid === d.card.cid) && !g.cards[id]) return g;
-        return {...g, cards: {...g.cards, [id]: {card: cleanCard(d.card), away: false, bot: true, token: g.cards[id] ? g.cards[id].token : cleanToken(d.token) || undefined}}};
+        return {...g, cards: {...g.cards, [id]: {card: cleanCard(d.card), away: false, seat: true, ...(d.bot === false ? {} : {bot: true}), token: g.cards[id] ? g.cards[id].token : cleanToken(d.token) || undefined}}};
+      }
+      case 'g/autoplay': {   // a character is played by a bot (or not): its player (AFK) or the DM
+        const cid = String(d.cid || ''), e = Object.entries(g.cards).find(([, c]) => !c.away && c.card.cid === cid);
+        if (!e || typeof d.on !== 'boolean' || !(a === dm || a === e[0])) return g;
+        const {bot: _b, ...rest} = e[1];
+        return {...g, cards: {...g.cards, [e[0]]: d.on ? {...rest, bot: true} : rest}};
       }
       case 'g/unseat': {
-        if (a !== dm || !g.cards[d.id] || !g.cards[d.id].bot) return g;
+        if (a !== dm || !g.cards[d.id] || !g.cards[d.id].seat) return g;
         const {[d.id]: _x, ...cards} = g.cards; return {...g, cards};
       }
       case 'g/roll': {

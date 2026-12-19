@@ -2,14 +2,24 @@
 import { test, expect } from './helpers/app.mjs';
 import { twoPlayers, until } from './helpers/table.mjs';
 
+const addBots = async (page, n) => {   // a bag character joins the party, flagged as bot-played
+  for (let i = 0; i < n; i++) {
+    await page.getByRole('button', { name: 'Random character', exact: true }).click();
+    const sel = page.locator('#tabledrawer select[aria-label="Add a character to the party"]');
+    await page.waitForFunction(() => document.querySelector('#tabledrawer select[aria-label="Add a character to the party"]').options.length > 1);
+    await sel.selectOption({ index: 1 });
+    await page.getByRole('button', { name: 'Add to party' }).click();
+    await page.waitForFunction(k => Object.values(window.__pdTable.view().game.cards).filter(c => c.bot).length === k, i + 1);
+  }
+};
+
 test('two bot seats and an auto goblin play rounds of a fight on the DM device without anyone touching the board', async ({ app, page, context }) => {
   test.setTimeout(120000);
   const b = await twoPlayers(app, page, context);
   await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
   await page.getByRole('button', { name: 'Create map' }).click();
   await until(b, () => !!window.__pdTable.view().game.map);
-  await page.getByRole('button', { name: 'Add a bot seat' }).click(); await page.getByRole('button', { name: 'Add a bot seat' }).click();
-  await until(page, () => Object.values(window.__pdTable.view().game.cards).filter(c => c.bot).length === 2);
+  await addBots(page, 2);
   const cids = await page.evaluate(() => Object.values(window.__pdTable.view().game.cards).filter(c => c.bot).map(c => c.card.cid));
   await page.evaluate(([a, c]) => { const t = window.__pdTable; t.submit('g/place', { key: 'c:' + a, x: 1, y: 1 }); t.submit('g/place', { key: 'c:' + c, x: 1, y: 3 }); }, cids);
   await page.getByRole('button', { name: 'Start encounter' }).click();
@@ -28,8 +38,7 @@ test('autopilot off: the DM plays a monster turn with one button', async ({ app,
   await page.evaluate(() => localStorage.setItem('pd.table.automon', '0'));
   await page.getByRole('button', { name: 'Create map' }).click();
   await until(b, () => !!window.__pdTable.view().game.map);
-  await page.getByRole('button', { name: 'Add a bot seat' }).click();
-  await until(page, () => Object.values(window.__pdTable.view().game.cards).some(c => c.bot));
+  await addBots(page, 1);
   const cid = await page.evaluate(() => Object.values(window.__pdTable.view().game.cards).find(c => c.bot).card.cid);
   await page.evaluate(c => { const t = window.__pdTable; t.submit('g/place', { key: 'c:' + c, x: 1, y: 1 }); t.submit('g/place', { key: 'm:Goblin', x: 6, y: 1 }); t.submit('g/enc', {}); }, cid);
   await until(page, () => window.__pdTable.view().game.enc.phase === 'combat');
@@ -46,4 +55,13 @@ test('Random character adds exactly one character per click', async ({ app, page
   const btn = page.getByRole('button', { name: 'Random character', exact: true });
   await btn.click(); await page.waitForFunction(n => window.__pd.bag.characters.length === n + 1, n0);
   await btn.click(); await btn.click(); await page.waitForFunction(n => window.__pd.bag.characters.length === n + 3, n0);
+});
+
+test('a player goes AFK: the bot flag is on their own character and they can turn it off again', async ({ app, page, context }) => {
+  const b = await twoPlayers(app, page, context);
+  await until(b, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
+  await b.getByLabel(/Bot plays Thorn/).check();
+  await until(page, () => Object.values(window.__pdTable.view().game.cards).some(c => c.bot && !c.seat));
+  await b.getByLabel(/Bot plays Thorn/).uncheck();
+  await until(page, () => !Object.values(window.__pdTable.view().game.cards).some(c => c.bot));
 });

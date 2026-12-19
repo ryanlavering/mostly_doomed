@@ -169,3 +169,21 @@ test('@quick a refused game op is never published when the game opts in (dropRef
   const t2 = mk({ ...game, dropRefused: false });
   expect(t2.submit('g/place', { key: 'm:Troll', x: 1, y: 1, sz: 1 })).toBe(true);
 });
+
+test('@quick bot flag: owner or DM sets it on a character, it survives republishing, a stranger cannot', () => {
+  fresh();
+  op('p1', 'g/card', card('Thorn')); op('p2', 'g/card', { card: { cid: 'w', name: 'Wren', ac: 12, hp: { cur: 5, max: 5 } } });
+  const cidOf = u => state().game.cards[u].card.cid;
+  op('p2', 'g/autoplay', { cid: cidOf('p1'), on: true });
+  expect(state().game.cards.p1.bot).toBeUndefined();
+  op('p1', 'g/autoplay', { cid: cidOf('p1'), on: true });
+  expect(state().game.cards.p1.bot).toBe(true);
+  op('p1', 'g/card', card('Thorn 2'));
+  expect(state().game.cards.p1.bot).toBe(true); expect(state().game.cards.p1.card.name).toBe('Thorn 2');
+  op('dm', 'g/autoplay', { cid: cidOf('p1'), on: false });
+  expect(state().game.cards.p1.bot).toBeUndefined();
+  op('dm', 'g/seat', { card: { cid: 'z', name: 'Zed' }, bot: false });
+  expect(state().game.cards['bot:z'].seat).toBe(true); expect(state().game.cards['bot:z'].bot).toBeUndefined();
+  op('dm', 'g/autoplay', { cid: 'z', on: true });
+  expect(state().game.cards['bot:z'].bot).toBe(true);
+});
