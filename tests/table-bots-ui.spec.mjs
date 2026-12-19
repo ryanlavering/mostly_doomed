@@ -65,3 +65,19 @@ test('a player goes AFK: the bot flag is on their own character and they can tur
   await b.getByLabel(/Bot plays Thorn/).uncheck();
   await until(page, () => !Object.values(window.__pdTable.view().game.cards).some(c => c.bot));
 });
+
+test('a player shares a character; the DM adds it to the party as a bot; a public one offers itself on joining', async ({ app, page, context }) => {
+  const b = await twoPlayers(app, page, context);
+  await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
+  const nm = await b.evaluate(async () => { const i = await window.__pd.randomCharacter(); return window.__pd.bag.characters.find(c => c.id === i).name; });
+  await b.evaluate(() => window.__pdTable.emit('state'));
+  await b.locator('#tabledrawer details.mychars summary').click();
+  await b.getByLabel(`Share ${nm} with the table`, { exact: true }).check();
+  await until(page, () => Object.keys(window.__pdTable.view().game.pool).length === 1);
+  await page.locator('#tabledrawer select[aria-label="Add a character to the party"]').selectOption({ index: 1 });
+  await page.getByRole('button', { name: 'Add to party' }).click();
+  await until(page, () => Object.values(window.__pdTable.view().game.cards).some(c => c.seat && c.bot));
+  // public: the flag makes a character offer itself without a click
+  await b.evaluate(async () => { const i = await window.__pd.randomCharacter(); window.__pd.setPublic(i, true); });
+  await until(page, () => Object.keys(window.__pdTable.view().game.pool).length === 2);
+});

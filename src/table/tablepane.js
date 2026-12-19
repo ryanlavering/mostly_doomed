@@ -113,12 +113,22 @@ function renderGame({ table: t, view, $ }) {
     (() => { const chars = (pd() && pd().bag && pd().bag.characters) || [], cur = LS('pd.table.cid') || '';
       const sel = $('select', { 'aria-label': 'My character', onchange: () => { try { localStorage.setItem('pd.table.cid', sel.value); } catch {} last.card = ''; } }, $('option', { value: '' }, 'Share a character…'), ...chars.map(c => $('option', Object.assign({ value: c.id }, c.id === cur ? { selected: '' } : {}), c.name)));
       return sel; })(),
-    (() => { if (!pd() || typeof pd().randomCharacter !== 'function') return null;   // PD-334/342: quick characters; the DM adds bag characters to the party, played by a bot or not (the flag changes later)
-      const inParty = new Set(Object.values(g.cards).filter(c => !c.away).map(c => c.card.cid)), free = ((pd().bag && pd().bag.characters) || []).filter(c => !inParty.has(c.id));
-      const sel = isDM ? $('select', { 'aria-label': 'Add a character to the party' }, $('option', { value: '' }, 'Add a character to the party…'), ...free.map(c => $('option', { value: c.id }, c.name))) : null;
+    (() => { if (!pd() || typeof pd().randomCharacter !== 'function') return null;   // PD-332/334/342: my characters (share, public), a creator round trip, quick random ones, and the DM's add-to-party chooser
+      const bagChars = (pd().bag && pd().bag.characters) || [], inParty = new Set(Object.values(g.cards).filter(c => !c.away).map(c => c.card.cid));
+      const cardOf = ch => publicCard(ch, { ac: acNow(ch), hp: ch.hp && { cur: ch.hp.cur ?? ch.hp.max, max: ch.hp.max }, conds: ch.conditions, pp: passivePerception(ch), speed: speedOf(ch) });
+      const offers = Object.entries(g.pool || {}).filter(([cid]) => !inParty.has(cid)).map(([cid, p]) => ({ cid, name: p.card.name, card: p.card, from: nameOf(p.a), mine: p.a === me }));
+      const mineLocal = bagChars.filter(c => !inParty.has(c.id) && !(g.pool && g.pool[c.id])).map(c => ({ cid: c.id, name: c.name, card: cardOf(c), from: 'my bag', mine: true }));
+      const choices = isDM ? [...offers, ...mineLocal] : [];
+      const sel = isDM ? $('select', { 'aria-label': 'Add a character to the party' }, $('option', { value: '' }, 'Add a character to the party…'), ...choices.map(c => $('option', { value: c.cid }, `${c.name} (${c.from})`))) : null;
       const botBox = isDM ? $('input', { type: 'checkbox', checked: '', 'aria-label': 'Played by a bot' }) : null;
-      const add = () => { const ch = sel && free.find(c => c.id === sel.value); if (!ch) return; t.submit('g/seat', { bot: botBox.checked, card: publicCard(ch, { ac: acNow(ch), hp: ch.hp && { cur: ch.hp.cur ?? ch.hp.max, max: ch.hp.max }, conds: ch.conditions, pp: passivePerception(ch), speed: speedOf(ch) }), token: { kind: 'disc', color: hexOf(ch.name), initial: initialOf(ch.name) } }); };
-      return $('div', {}, $('div', { class: 'row' }, $('button', { class: 'small', onclick: async () => { const id = await pd().randomCharacter(), ch = pd().bag.characters.find(c => c.id === id); mapNote(`${ch ? ch.name : 'A character'} is in your bag (Bag > Characters).`); t.emit('state'); } }, 'Random character')),
+      const add = () => { const c = sel && choices.find(x => x.cid === sel.value); if (!c) return; t.submit('g/seat', { bot: botBox.checked, card: c.card, token: { kind: 'disc', color: hexOf(c.name), initial: initialOf(c.name) } }); };
+      const mineRows = bagChars.map(c => $('div', { class: 'prow' }, $('div', { class: 'nm' }, c.name),
+        $('label', { class: 'st', title: 'Offer this character to the table so the DM (or a bot seat) can use it' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': `Share ${c.name} with the table`, onchange: ev => ev.target.checked ? t.submit('g/share', { card: cardOf(c) }) : t.submit('g/unshare', { cid: c.id }) }, g.pool && g.pool[c.id] ? { checked: '' } : {})), ' share'),
+        $('label', { class: 'st', title: 'Shared automatically whenever you join a table' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': `${c.name} is public`, onchange: ev => { try { pd().setPublic(c.id, ev.target.checked); } catch {} } }, c.public ? { checked: '' } : {})), ' public')));
+      return $('div', {}, $('div', { class: 'row' },
+          typeof pd().newCharacter === 'function' ? $('button', { class: 'small', onclick: async () => { toggleTable(false); try { await pd().newCharacter(); } finally { toggleTable(true); } } }, 'New character') : null,
+          $('button', { class: 'small', onclick: async () => { const id = await pd().randomCharacter(), ch = pd().bag.characters.find(c => c.id === id); mapNote(`${ch ? ch.name : 'A character'} is in your bag (Bag > Characters).`); t.emit('state'); } }, 'Random character')),
+        bagChars.length ? $('details', { class: 'mychars' }, $('summary', {}, $('div', { class: 'between' }, $('span', {}, 'My characters'), $('span', { class: 'st' }, `${bagChars.length}`))), ...mineRows) : null,
         isDM ? $('div', { class: 'row' }, sel, $('label', { class: 'st' }, botBox, ' played by a bot'), $('button', { class: 'small', onclick: add }, 'Add to party')) : null); })(),
     (() => { const mine = g.cards[me]; if (!mine) return null;
       const f = $('input', { type: 'file', accept: 'image/*', hidden: '', 'aria-label': 'Token picture', onchange: async () => { const u = f.files[0] && await tokenImage(f.files[0]).catch(() => null); if (u) t.submit('g/token', { token: { ...(mine.token || {}), kind: (mine.token && mine.token.kind) || 'disc', img: u } }); else if (f.files[0]) alert('That picture could not be made small enough.'); } });
@@ -178,6 +188,7 @@ function tick() {
     const card = publicCard(ch, { ac: acNow(ch), hp: ch.hp && { cur: ch.hp.cur ?? ch.hp.max, max: ch.hp.max }, conds: ch.conditions, pp: passivePerception(ch), speed: speedOf(ch) }), sig = JSON.stringify(card);
     if (sig !== last.card) { last.card = sig; table.submit('g/card', { card }); if (!(g.cards[me] && g.cards[me].token)) table.submit('g/token', { token: { kind: 'disc', color: hexOf(card.name), initial: initialOf(card.name) } }); }
   }
+  for (const c of bag.characters || []) if (c.public && !(g.pool && g.pool[c.id]) && !Object.values(g.cards).some(x => !x.away && x.card.cid === c.id) && !(last.shared || (last.shared = {}))[c.id]) { last.shared[c.id] = 1; table.submit('g/share', { card: publicCard(c, { ac: acNow(c), hp: c.hp && { cur: c.hp.cur ?? c.hp.max, max: c.hp.max }, conds: c.conditions, pp: passivePerception(c), speed: speedOf(c) }) }); }   // PD-332: public characters offer themselves on joining
   const log = bag.log || [];
   if (last.ts === undefined) last.ts = log.length ? log[log.length - 1].ts : Date.now();   // only rolls made after joining
   for (const e of log) if (e.ts > last.ts) { last.ts = e.ts; const r = publicRoll(e); if (r) table.submit('g/roll', { roll: { ...r, at: e.ts } }); else if (e.secret && dm !== me) { const sr = publicRoll({ ...e, secret: false }); if (sr) table.whisper(dm, { t: 'secret', roll: sr }); } }   // a secret roll goes to the DM only (JC-117)

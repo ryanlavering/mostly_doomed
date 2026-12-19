@@ -24,7 +24,7 @@ export function meOf(g, key, pd) {
   const cid = key.slice(2), ch = (pd.bag.characters || []).find(c => c.id === cid), card = (entryOf(g, key) || [0, {}])[1].card || {};
   const at = (pd.attacksOf(cid) || []).map(a => ({ ...a, range: a.ranged ? 60 : 0 }));
   const cls = String(card.cls || (ch && ch.class) || ''), ranged = at.some(a => a.ranged);
-  return { key, hp: ch && ch.hp ? ch.hp.cur : card.hp ? card.hp.cur : 10, maxHp: ch && ch.hp ? ch.hp.max : card.hp ? card.hp.max : 10, speed: card.speed || 30, role: RANGED.test(cls) && ranged ? 'ranged' : SUPPORT.test(cls) && ranged ? 'ranged' : 'melee', attacks: at.length ? at : [{ key: 'improv', label: 'Improvised attack', reach: 5, bonus: 4, dmg: '1d6+2' }] };
+  return { key, hp: ch && ch.hp ? ch.hp.cur : card.hp ? card.hp.cur : 10, maxHp: ch && ch.hp ? ch.hp.max : card.hp ? card.hp.max : 10, speed: card.speed || 30, role: RANGED.test(cls) && ranged ? 'ranged' : SUPPORT.test(cls) && ranged ? 'ranged' : 'melee', attacks: at.length ? at : [{ key: 'improv', label: 'Improvised attack', reach: 5, bonus: 4 + Math.floor(((card.level || 1) - 1) / 4), dmg: '1d8+2' }] };
 }
 
 const hpFractions = (g, pd) => { const f = {}; for (const r of (pd.bag.init || {}).rows || []) if (r.hp && r.hp.max) f['m:' + r.name] = r.hp.cur / r.hp.max; for (const c of Object.values(g.cards)) if (c.bot) { const id = 'c:' + c.card.cid, ch = (pd.bag.characters || []).find(x => x.id === c.card.cid); if (ch && ch.hp) f[id] = ch.hp.cur / ch.hp.max; } return f; };

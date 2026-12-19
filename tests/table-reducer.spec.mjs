@@ -187,3 +187,17 @@ test('@quick bot flag: owner or DM sets it on a character, it survives republish
   op('dm', 'g/autoplay', { cid: 'z', on: true });
   expect(state().game.cards['bot:z'].bot).toBe(true);
 });
+
+test('@quick shared characters: a member offers their own, only they or the DM withdraw, a leaver\'s offers go', () => {
+  fresh();
+  op('p1', 'g/share', { card: { cid: 'a', name: 'Aldo', hp: { cur: 5, max: 5 } } });
+  expect(Object.keys(state().game.pool)).toEqual(['a']);
+  op('p2', 'g/share', { card: { cid: 'a', name: 'Forged' } });
+  expect(state().game.pool.a.card.name).toBe('Aldo');
+  op('p2', 'g/unshare', { cid: 'a' }); expect(state().game.pool.a).toBeTruthy();
+  op('p1', 'g/unshare', { cid: 'a' }); expect(state().game.pool.a).toBeUndefined();
+  op('p1', 'g/share', { card: { cid: 'b', name: 'Bree' } }); op('dm', 'g/unshare', { cid: 'b' });
+  expect(state().game.pool.b).toBeUndefined();
+  op('p1', 'g/share', { card: { cid: 'c', name: 'Cass' } }); op('p1', 'leave', {});
+  expect(state().game.pool.c).toBeUndefined();
+});

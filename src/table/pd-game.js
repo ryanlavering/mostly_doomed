@@ -28,7 +28,7 @@ const owns = (g, a, key) => key[0] === 'c' && g.cards[a] && g.cards[a].card.cid 
 export const game = {
   id: 'pretty-dice',
   dropRefused: true, hostNote: 'The host runs the connection only. The DM role stays where it is; to change the DM use "Hand over the DM role" at the bottom of this panel.',   // a refused op is never published: the log is public (see lib/game_table Table.submit)
-  init: () => ({dm: null, cards: {}, proj: null, projV: 0, feed: [], tokens: {}, reqs: [], claims: [], released: {}, map: null, pos: {}, use: {}, oa: [], tpl: [], enc: null, reacted: {}, mode: {move: 'turn', diag: '555'}}),
+  init: () => ({dm: null, cards: {}, proj: null, projV: 0, feed: [], tokens: {}, reqs: [], claims: [], released: {}, map: null, pos: {}, use: {}, oa: [], tpl: [], pool: {}, enc: null, reacted: {}, mode: {move: 'turn', diag: '555'}}),
 
   reduce(g, op, ctx) {
     const e = reduceEnc(g, op, ctx, {dm: g.dm || ctx.host, owns, keyOk});
@@ -51,6 +51,18 @@ export const game = {
         const released = cid && g.released[cid] === a ? Object.fromEntries(Object.entries(g.released).filter(([k]) => k !== cid)) : g.released;
         const cur = g.cards[a];   // last write wins by fold order (no client version: a cleared storage must not freeze the card)
         return {...g, released, claims: cid ? g.claims.filter(c => !(c.a === a && c.cid === cid)) : g.claims, cards: {...g.cards, [a]: {card: cleanCard(d.card), away: false, token: cur && cur.token, ...(cur && cur.bot ? {bot: true} : {})}}};
+      }
+      case 'g/share': {   // PD-332: a member offers one of their bag characters to the table (a public card, nothing private); the DM can seat it
+        if (!isObj(d.card) || !d.card.cid) return g;
+        const cid = String(d.card.cid).slice(0, 40), cur = g.pool[cid];
+        if (cur && cur.a !== a) return g;
+        if (!cur && Object.keys(g.pool).length >= 30) return g;
+        return {...g, pool: {...g.pool, [cid]: {a, card: cleanCard(d.card)}}};
+      }
+      case 'g/unshare': {
+        const cid = String(d.cid || ''), cur = g.pool[cid];
+        if (!cur || !(a === dm || a === cur.a)) return g;
+        const {[cid]: _p, ...pool} = g.pool; return {...g, pool};
       }
       case 'g/seat': {   // PD-342: the DM adds a character to the party with no member behind it; `bot` says whether a bot plays it (changeable later with g/autoplay)
         if (a !== dm || !isObj(d.card) || !d.card.cid) return g;
@@ -173,6 +185,7 @@ export const game = {
   },
 
   onLeave(g, uid, ctx) {
+    g = {...g, pool: Object.fromEntries(Object.entries(g.pool || {}).filter(([, p]) => p.a !== uid))};   // a leaver's offered characters stay only while they are here
     const cards = g.cards[uid] ? {...g.cards, [uid]: {...g.cards[uid], away: true}} : g.cards;
     const dm = g.dm === uid ? null : g.dm;   // falls back to the host
     return {...g, cards, dm};
