@@ -39,3 +39,11 @@ test('autopilot off: the DM plays a monster turn with one button', async ({ app,
   await page.getByRole('button', { name: /Play Goblin/ }).click();
   await page.waitForFunction(() => { const e = window.__pdTable.view().game.enc; return e.order[e.turn] !== 'm:Goblin' || e.round > 1; }, null, { timeout: 10000 });
 });
+
+test('Random character adds exactly one character per click', async ({ app, page, context }) => {
+  await twoPlayers(app, page, context);
+  const n0 = await page.evaluate(() => window.__pd.bag.characters.length);
+  const btn = page.getByRole('button', { name: 'Random character', exact: true });
+  await btn.click(); await page.waitForFunction(n => window.__pd.bag.characters.length === n + 1, n0);
+  await btn.click(); await btn.click(); await page.waitForFunction(n => window.__pd.bag.characters.length === n + 3, n0);
+});

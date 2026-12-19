@@ -114,7 +114,7 @@ function renderGame({ table: t, view, $ }) {
       return sel; })(),
     (() => { if (!pd() || typeof pd().randomCharacter !== 'function') return null;   // PD-334/342: quick characters, and bot seats the DM plays
       const seatOne = async () => { const id = await pd().randomCharacter(), ch = pd().bag.characters.find(c => c.id === id); if (!ch) return; t.submit('g/seat', { card: publicCard(ch, { ac: acNow(ch), hp: ch.hp && { cur: ch.hp.cur ?? ch.hp.max, max: ch.hp.max }, conds: ch.conditions, pp: passivePerception(ch), speed: speedOf(ch) }), token: { kind: 'disc', color: hexOf(ch.name), initial: initialOf(ch.name) } }); };
-      return $('div', { class: 'row' }, $('button', { class: 'small', onclick: async () => { for (let i = 0; i < 3; i++) await pd().randomCharacter(); mapNote('Three random characters are in your bag (Bag > Characters).'); } }, 'Random characters ×3'),
+      return $('div', { class: 'row' }, $('button', { class: 'small', onclick: async () => { const id = await pd().randomCharacter(), ch = pd().bag.characters.find(c => c.id === id); mapNote(`${ch ? ch.name : 'A character'} is in your bag (Bag > Characters).`); } }, 'Random character'),
         isDM ? $('button', { class: 'small', onclick: () => seatOne() }, 'Add a bot seat') : null); })(),
     (() => { const mine = g.cards[me]; if (!mine) return null;
       const f = $('input', { type: 'file', accept: 'image/*', hidden: '', 'aria-label': 'Token picture', onchange: async () => { const u = f.files[0] && await tokenImage(f.files[0]).catch(() => null); if (u) t.submit('g/token', { token: { ...(mine.token || {}), kind: (mine.token && mine.token.kind) || 'disc', img: u } }); else if (f.files[0]) alert('That picture could not be made small enough.'); } });
