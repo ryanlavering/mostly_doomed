@@ -6,6 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-12-19T18:41:00Z'
+updated_date: '2026-12-19T18:53:00Z'
 labels:
   - dm-kit
   - v5.1
@@ -28,3 +29,9 @@ Design sketch (draft, to settle before building):
 6. UI: a 'Place' menu beside the Paint menu on a phone-sized toolbar: pick a category, pick an item, tap cells to drop; tap a thing to edit label/note/secret/delete; drag to move. Sample maps (PD-335) ship with their props and monsters pre-placed as the tutorial.
 Related: PD-336, PD-335, PD-327 (generator output = the same things layer), PD-328, PD-329, PD-330, PD-331, PD-259.6, PD-142.14.21, PD-265 (hidden info).
 <!-- SECTION:DESCRIPTION:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Owner 2026-12-19: visibility is key. Sample maps start with unexplored areas hidden; DM 'auto unhide' by player line of sight (see the map visibility card).
+<!-- SECTION:NOTES:END -->
