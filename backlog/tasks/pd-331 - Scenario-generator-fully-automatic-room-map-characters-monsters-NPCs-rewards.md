@@ -1,0 +1,21 @@
+---
+id: PD-331
+title: >-
+  Scenario generator: fully automatic room/map + characters + monsters + NPCs +
+  rewards
+status: To Do
+assignee: []
+created_date: '2026-12-19T01:08:00Z'
+labels:
+  - dm-kit
+  - idea
+  - owner-feedback
+dependencies: []
+ordinal: 615000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+Owner feedback 2026-12-18. One-button scenario: generates the map/room, party characters, monsters, NPCs and rewards in one go, seeded and rerollable per part. Umbrella over the map generator, room features, NPC generator, rewards and encounter planner (PD-142.14.21) cards filed 2026-12-18. Stretch tie-in: PD-259.7 autopilot.
+<!-- SECTION:DESCRIPTION:END -->
