@@ -54,7 +54,7 @@ export function loadMapRecord(t, r) { const mm = r && decode(r.enc); if (!mm) re
 /** PD-342 E2: the DM hides things in the scene (monsters as staged tokens, rewards and captives as hidden loot); they join the board when their cell is revealed. */
 export function hideInScene(t, { monsters = [], loot = [] }) {
   if (!st.local) st.local = loadLocal(t); const m = st.local; if (!m) return false;
-  m.staged = { ...(m.staged || {}) }; for (const q of monsters) { m.staged[q.key] = { x: q.x, y: q.y, sz: q.sz || 1, reach: 5 }; m.hiddenRows = [...new Set([...(m.hiddenRows || []), q.key.slice(2)])]; }
+  m.staged = { ...(m.staged || {}) }; for (const q of monsters) { m.staged[q.key] = { x: q.x, y: q.y, sz: q.sz || 1, reach: 5, auto: true };   /* auto: Populate scene may reveal it by itself; a token the DM hid by hand never does */ m.hiddenRows = [...new Set([...(m.hiddenRows || []), q.key.slice(2)])]; }
   m.loot = [...(m.loot || []), ...loot]; saveLocal(t, m); return true;
 }
 /** Called from the DM's poll: anything hidden whose cell players can now see comes onto the board. */
@@ -62,7 +62,7 @@ export function revealDue(t, g) {
   if (!st.local) st.local = loadLocal(t); const m = st.local; if (!m || !g.map) return 0;
   const shown = (x, y, sz = 1) => { for (let j = 0; j < sz; j++) for (let i = 0; i < sz; i++) if (kindAt(g.map, x + i, y + j) !== 'u') return true; return false; };
   let n = 0;
-  for (const [key, p] of Object.entries(m.staged || {})) if (key[0] === 'm' && shown(p.x, p.y, p.sz || 1)) {
+  for (const [key, p] of Object.entries(m.staged || {})) if (key[0] === 'm' && p.auto && shown(p.x, p.y, p.sz || 1)) {
     t.submit('g/place', { key, x: p.x, y: p.y, sz: p.sz || 1, reach: p.reach || 5 }); const { [key]: _s, ...rest } = m.staged; m.staged = rest; m.hiddenRows = (m.hiddenRows || []).filter(r => r !== key.slice(2)); n++;
   }
   const left = []; for (const l of m.loot || []) { if (shown(l.x, l.y)) { t.submit('g/loot', l); n++; } else left.push(l); } m.loot = left;

@@ -82,9 +82,9 @@ test('a player shares a character; the DM adds it to the party as a bot; a publi
   await until(page, () => Object.keys(window.__pdTable.view().game.pool).length === 2);
 });
 
-test('Pass the device covers the screen until a double tap', async ({ app, page, context }) => {
+test('Hand-off cover hides the screen until a double tap', async ({ app, page, context }) => {
   await twoPlayers(app, page, context);
-  await page.getByRole('button', { name: 'Pass the device', exact: true }).click();
+  await page.getByRole('button', { name: 'Hand-off cover', exact: true }).click();
   await expect(page.locator('#passcover')).toBeVisible();
   await page.locator('#passcover').click();
   await page.waitForTimeout(900);

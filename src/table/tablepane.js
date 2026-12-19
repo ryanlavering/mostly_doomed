@@ -129,8 +129,8 @@ function renderGame({ table: t, view, $ }) {
         $('label', { class: 'st', title: 'Shared automatically whenever you join a table' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': `${c.name} is public`, onchange: ev => { try { pd().setPublic(c.id, ev.target.checked); } catch {} } }, c.public ? { checked: '' } : {})), ' public')));
       return $('div', {}, $('div', { class: 'row' },
           typeof pd().newCharacter === 'function' ? $('button', { class: 'small', onclick: async () => { toggleTable(false); try { await pd().newCharacter(); } finally { toggleTable(true); } } }, 'New character') : null,
-          $('button', { class: 'small', onclick: () => showCover('Pass the device') }, 'Pass the device'),
-          $('label', { class: 'st' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': 'Pass the device after my turn', onchange: ev => { try { localStorage.setItem('pd.table.passafter', ev.target.checked ? '1' : '0'); } catch {} } }, LS('pd.table.passafter') === '1' ? { checked: '' } : {})), ' after my turn'),
+          $('button', { class: 'small', onclick: () => showCover('Pass the device') }, 'Hand-off cover'),
+          $('label', { class: 'st' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': 'Cover the screen after my turn', onchange: ev => { try { localStorage.setItem('pd.table.passafter', ev.target.checked ? '1' : '0'); } catch {} } }, LS('pd.table.passafter') === '1' ? { checked: '' } : {})), ' after my turn'),
           $('button', { class: 'small', onclick: async () => { const id = await pd().randomCharacter(), ch = pd().bag.characters.find(c => c.id === id); mapNote(`${ch ? ch.name : 'A character'} is in your bag (Bag > Characters).`); t.emit('state'); } }, 'Random character')),
         bagChars.length ? $('details', { class: 'mychars' }, $('summary', {}, $('div', { class: 'between' }, $('span', {}, 'My characters'), $('span', { class: 'st' }, `${bagChars.length}`))), ...mineRows) : null,
         isDM ? $('div', { class: 'row' }, sel, $('label', { class: 'st' }, botBox, ' played by a bot'), $('button', { class: 'small', onclick: add }, 'Add to party')) : null); })(),
