@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-12-19T18:41:00Z'
-updated_date: '2026-12-19T18:53:00Z'
+updated_date: '2026-12-19T18:54:00Z'
 labels:
   - dm-kit
   - v5.1
@@ -34,4 +34,6 @@ Related: PD-336, PD-335, PD-327 (generator output = the same things layer), PD-3
 
 <!-- SECTION:NOTES:BEGIN -->
 Owner 2026-12-19: visibility is key. Sample maps start with unexplored areas hidden; DM 'auto unhide' by player line of sight (see the map visibility card).
+
+Owner 2026-12-19: paint tools also need line/rectangle/ellipse shapes (see the map paint shapes card); placement could reuse the same drag shapes for rows of trees or furniture.
 <!-- SECTION:NOTES:END -->
