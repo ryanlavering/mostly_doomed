@@ -6,6 +6,8 @@ Why: the spike playtest showed a drawer with many overlapping controls and no se
 
 ## 1. The model
 
+Picture: [encounter-flow.html](encounter-flow.html), drawn from the data by `node scripts/flow-diagram.mjs`.
+
 Machine-readable form: [src/table/flow.js](../../src/table/flow.js) (`STAGES`, `STEPS`, `stageNow(g)`, `openSteps(g, role)`). Pure data and two pure functions, so it can move to `lib/game_table`. [tests/table-flow.spec.mjs](../../tests/table-flow.spec.mjs) keeps it honest: every reducer op (`case 'g/…'`) must appear in some step, every step's op must exist, every step must be reachable from entry, and `stageNow` must follow `g.enc.phase`.
 
 It uses the vocabulary of [game-script-language.md](game-script-language.md) (turn structure, verbs, conditions, information), so a later step can lift this graph into that script language: a stage is a phase, a step is a verb with an actor and a guard, `then` is the transition.
