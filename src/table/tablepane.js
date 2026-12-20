@@ -7,8 +7,8 @@ import { projectTracker, publicCard, publicRoll, rebuildTracker } from './projec
 import { passivePerception, speedOf } from '../characters.js';
 import { acOf } from '../armor.js';
 const acNow = ch => { try { const a = (!ch.system || ch.system === '5e') && acOf(ch, null); return a && Number.isFinite(a.ac) ? a.ac : ch.ac; } catch { return ch.ac; } };   // the sheet's worked-out AC (armor, Unarmored Defense...), the typed AC as fallback
-import { renderMap, publishMap, revealDue, autoReveal, bgWhisper, exportLocal, importLocal, loadLocal, hiddenRowsOf, monsterWithheld, noteWithheld, mapNote } from '../map/mappane.js';
-import { renderEnc, renderFx, rollInitiative, tickEntry } from './encpane.js';
+import { renderMap, publishMap, revealDue, autoReveal, resolveDoors, bgWhisper, exportLocal, importLocal, loadLocal, hiddenRowsOf, monsterWithheld, noteWithheld, mapNote } from '../map/mappane.js';
+import { renderEnc, renderFx, renderDoors, rollInitiative, tickEntry } from './encpane.js';
 import { tickBots } from './botrun.js';
 import { showCover } from './passcover.js';
 import { activeKey } from './encounter.js';
@@ -39,6 +39,7 @@ const hue = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCod
 const hexOf = s => { const h = hue(s), f = n => { const k = (n + h / 30) % 12, v = 0.5 - 0.25 * Math.max(-1, Math.min(k - 3, 9 - k, 1)); return Math.round(v * 255).toString(16).padStart(2, '0'); }; return '#' + f(0) + f(8) + f(4); };   // HSL(h, .5, .5)
 const initialOf = n => (String(n || '?').trim().match(/\b\w/g) || ['?']).slice(0, 2).join('').toUpperCase();
 const pd = () => window.__pd;
+const ec_idx = kids => Math.min(kids.length, 2);   // right after the board and the encounter card
 const LS = k => { try { return localStorage.getItem(k); } catch { return null; } };
 
 let table = null, drawer = null, timer = 0, last = {}, inbox = {secrets: [], offer: null};   // inbox: private whispers (not in the op log)
@@ -77,6 +78,7 @@ function renderGame({ table: t, view, $ }) {
   kids.unshift(renderMap({ table: t, view, $, isDM, onChange: () => t.emit('state'), waiting: inbox.offer ? ['a DM hand-over'] : [] }));   // the board comes first: it is what a table looks at (F-8)
   { const fx = renderFx({ table: t, g, me, isDM, pd: pd(), $ }); if (fx) kids.splice(1, 0, fx); }
   { const ec = renderEnc({ table: t, g, me, isDM, $ }); if (ec) kids.splice(1, 0, ec); }
+  { const dc = renderDoors({ table: t, g, me, isDM, $ }); if (dc) kids.splice(ec_idx(kids), 0, dc); }
   /* spell areas (5.3e): who is hit, who has saved. Rolling goes through the 5.0 hook when it exists, never automatically (JC-138/139); until then the owner or DM marks pass/fail by hand */
   if (g.tpl.length) {
     const nameKey = k => k[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {}).card || {}).name || '?' : k.slice(2);
@@ -205,6 +207,7 @@ function tick() {
     if (e && e.bot && last.rel !== q.id) { last.rel = q.id; setTimeout(() => { try { const cur = table.view().game; if (cur.enc && cur.enc.queue[0] && cur.enc.queue[0].id === q.id) table.submit('g/qgo', {}); } catch {} }, 600); }
   }
   if (dm === me) tickEntry(table, g);
+  if (dm === me && resolveDoors(table, g)) table.emit('state');   // PD-346: doors opened, closed, unlocked or found
   if (dm === me && autoReveal(table, g)) table.emit('state');   // PD-345: sight reveals the map first, then what stood in it
   if (dm === me) revealDue(table, g);   // PD-342: hidden monsters, rewards and captives join the board when their cell is revealed
   if (dm === me && g.enc && g.enc.phase === 'rolling') { if (!last.rolling) { last.rolling = true; const mi = n => { try { const i = pd().monsterInfo(n.replace(/\s+\d+$/, '')); return i ? i.mods.dex : 0; } catch { return 0; } }; table.submit('g/init', { rolls: rollInitiative(g, mi) }); } } else last.rolling = false;   // PD-342: a visible monster starts initiative by itself

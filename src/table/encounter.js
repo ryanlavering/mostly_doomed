@@ -3,7 +3,7 @@
    free: players queue moves, the DM releases them one at a time (untracked); a visible monster flips to 'rolling'; the DM's g/init sets the order and starts combat;
    combat ends when every monster in the order is down or fled, then back to 'free'. */
 import { seen } from '../map/grid.js';
-import { fits, overlaps } from '../map/path.js';
+import { fits, overlaps, pathCost } from '../map/path.js';
 
 export const isMonsterKey = k => typeof k === 'string' && k[0] === 'm';
 export const QUEUE_MAX = 12;
@@ -63,7 +63,8 @@ export function reduceEnc(g, op, ctx, h) {   // h: {dm, owns(g, a, key), keyOk}
       if (!isDM || !e || e.phase !== 'free' || !e.queue.length) return g;
       const [q, ...rest] = e.queue, tok = g.pos[q.key], last = q.path[q.path.length - 1];
       let pos = g.pos;
-      if (tok && g.map && fits(g.map, last.x, last.y, tok.sz) && !Object.entries(g.pos).some(([k, o]) => k !== q.key && overlaps(last.x, last.y, tok.sz, o))) pos = {...g.pos, [q.key]: {...tok, x: last.x, y: last.y}};
+      const others = Object.entries(g.pos).filter(([k]) => k !== q.key).map(([k, o]) => ({...o, hostile: isMonsterKey(k) !== isMonsterKey(q.key)}));
+      if (tok && g.map && fits(g.map, last.x, last.y, tok.sz) && !pathCost(g.map, tok, q.path, others, (g.mode && g.mode.diag) || '555').error) pos = {...g.pos, [q.key]: {...tok, x: last.x, y: last.y}};   // the whole path is walked: a closed door in the way stops it
       return afterChange({...g, pos, enc: {...e, queue: rest}});
     }
     case 'g/init': {   // the DM submits the rolls: [{key, total}] for exactly the combatants; starts combat

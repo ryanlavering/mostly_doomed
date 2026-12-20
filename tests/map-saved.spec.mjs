@@ -48,3 +48,19 @@ test('reveal by sight: the scene starts dark, the party sees up to a wall and no
   await page.waitForFunction(() => { const m = window.__pdTable.view().game.map; return m && m.cells[3 * 20 + 11] === 'u' && m.cells[3 * 20 + 5] !== 'u' && m.cells[3 * 20 + 10] === 's'; }, null, { timeout: 10000 });
   await expect(page.locator('#tabledrawer input[aria-label="Reveal by sight"]')).toBeChecked();
 });
+
+test('doors: a player asks to open a door, the DM device opens it; the log says so', async ({ app, page, context }) => {
+  const b = await twoPlayers(app, page, context);
+  await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
+  await page.getByRole('button', { name: 'Create map' }).click();
+  await until(b, () => !!window.__pdTable.view().game.map);
+  await page.evaluate(() => { window.__pd.saveMap('Doors', { enc: '10x5:' + '3o1D2o1L3o'.repeat(5) }); window.__pdTable.emit('state'); });
+  await page.locator('#tabledrawer select[aria-label="Saved map"]').selectOption({ label: 'Doors' });
+  await page.getByRole('button', { name: 'Load', exact: true }).click();
+  await until(b, () => window.__pdTable.view().game.map && window.__pdTable.view().game.map.cells[2 * 10 + 3] === 'D');
+  await page.evaluate(() => window.__pdTable.submit('g/place', { key: 'c:thorn', x: 2, y: 2 }));
+  await page.evaluate(() => window.__pdTable.emit('state')); await b.evaluate(() => window.__pdTable.emit('state'));
+  await b.getByRole('button', { name: 'Open', exact: true }).first().click();
+  await until(b, () => window.__pdTable.view().game.map.cells.some(c => c === 'O'));
+  await expect(b.locator('#tabledrawer')).toContainText('opens the door');
+});

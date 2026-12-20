@@ -60,20 +60,27 @@ export function freeMove(g, key, me, mem, rng = Math.random) {
   return best.path.slice(0, limit);
 }
 
-/** A pure-bot party with nothing to follow: head for a visible reward, else the nearest edge of the unrevealed map. Returns a path (trimmed to the bot's speed) or null. */
-export function exploreGoal(g, key, me) {
+/** A bot with nothing to follow: head for a visible reward, else the nearest edge of the unrevealed map. Doors on the way are planned through: the result is
+    {path, door, search}: walk `path` (trimmed to speed); `door` {x, y, act} when the next step is a closed or locked door to open or unlock; `search` when there is nowhere left to go. */
+export function explorePlan(g, key, me) {
   if (!g.map || !g.pos[key]) return null;
-  const pos = g.pos[key], oth = Object.entries(g.pos).filter(([o]) => o !== key).map(([o, p]) => ({...p, hostile: isMonsterKey(o)})), diag = (g.mode && g.mode.diag) || '555';
+  const pos = g.pos[key], diag = (g.mode && g.mode.diag) || '555', real = g.map;
+  const open = {...real, cells: real.cells.map(c => c === 'D' || c === 'L' ? 'o' : c)};   // plan as if the doors were open
+  const oth = Object.entries(g.pos).filter(([o]) => o !== key).map(([o, p]) => ({...p, hostile: isMonsterKey(o)}));
   const goals = (g.loot || []).map(l => ({x: l.x, y: l.y}));
   if (!goals.length) {   // the frontier: open revealed cells that touch an unrevealed one
-    const {w, h, cells} = g.map, at = (x, y) => (x < 0 || y < 0 || x >= w || y >= h) ? 's' : cells[y * w + x];
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if ('od'.includes(at(x, y)) && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => at(x + dx, y + dy) === 'u')) goals.push({x, y});
+    const {w, h, cells} = real, at = (x, y) => (x < 0 || y < 0 || x >= w || y >= h) ? 's' : cells[y * w + x];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if ('odDLO'.includes(at(x, y)) && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => at(x + dx, y + dy) === 'u')) goals.push({x, y});
   }
   let best = null;
   for (const gl of goals.sort((a, b) => Math.hypot(a.x - pos.x, a.y - pos.y) - Math.hypot(b.x - pos.x, b.y - pos.y)).slice(0, 6)) {
-    const adj = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => ({x: gl.x + dx, y: gl.y + dy}));
-    for (const c of adj) { if (c.x === pos.x && c.y === pos.y) continue; const p = findPath(g.map, pos, c, oth, diag); if (p && (!best || p.ft < best.ft)) best = p; }
+    for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) { const c = {x: gl.x + dx, y: gl.y + dy}; if (c.x === pos.x && c.y === pos.y) continue; const p = findPath(open, pos, c, oth, diag); if (p && (!best || p.ft < best.ft)) best = p; }
   }
-  if (!best || !best.path.length) return null;
-  return best.path.slice(0, Math.max(1, Math.floor(((me && me.speed) || 30) / 5)));
+  if (!best || !best.path.length) return real.cells.includes('u') ? {path: [], door: null, search: true} : null;   // search only where something is still hidden
+  const k = best.path.findIndex(c => 'DL'.includes(real.cells[c.y * real.w + c.x]));
+  const limit = Math.max(1, Math.floor(((me && me.speed) || 30) / 5));
+  if (k === 0) { const c = best.path[0]; return {path: [], door: {x: c.x, y: c.y, act: real.cells[c.y * real.w + c.x] === 'D' ? 'open' : 'unlock'}, search: false}; }
+  return {path: (k < 0 ? best.path : best.path.slice(0, k)).slice(0, limit), door: null, search: false};
 }
+/** The walk part only (null when there is nothing to walk). */
+export function exploreGoal(g, key, me) { const p = explorePlan(g, key, me); return p && p.path.length ? p.path : null; }

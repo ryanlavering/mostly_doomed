@@ -52,6 +52,28 @@ export function exportLocal(t) { try { if (st.local) saveLocal(t, st.local); con
 export function importLocal(t, j) { if (!j || typeof j.enc !== 'string' || !decode(j.enc)) return; try { localStorage.setItem(lsKey(t), JSON.stringify({ enc: j.enc, unrevealed: Array.isArray(j.unrevealed) ? j.unrevealed : [], secret: Array.isArray(j.secret) ? j.secret : [], label: String(j.label || '').slice(0, 40), bg: j.bg && bgm.validHash(j.bg.hash) ? j.bg : null, staged: j.staged && typeof j.staged === 'object' ? j.staged : {}, hiddenRows: Array.isArray(j.hiddenRows) ? j.hiddenRows.map(x => String(x).slice(0, 40)).slice(0, 60) : [] })); } catch {} st.local = null; st.localSig = ''; }
 /** PD-342 E3: the DM's local map becomes a saved record (a move to the next map); the next poll publishes it. */
 export function loadMapRecord(t, r) { const mm = r && decode(r.enc); if (!mm) return false; st.local = { ...mm, unrevealed: r.unrevealed || [], secret: r.secret || [], label: r.name || r.label || '', bg: null, staged: {}, loot: [], hiddenRows: [] }; saveLocal(t, st.local); st.localSig = ''; return true; }
+/** PD-346: the DM's device settles door requests against the real map (open, close, unlock, search), then the next poll republishes the new state. */
+export function resolveDoors(t, g, rng = Math.random) {
+  if (!g.dreq || !g.dreq.length) return 0;
+  if (!st.local) st.local = loadLocal(t); const m = st.local; if (!m) return 0;
+  const nameOf = k => ((Object.values(g.cards).find(c => 'c:' + c.card.cid === k) || {}).card || {}).name || 'Someone', d20 = () => 1 + Math.floor(rng() * 20);
+  let n = 0; const done = st.doorsDone || (st.doorsDone = new Set());
+  for (const r of g.dreq) {
+    if (done.has(r.id)) continue; done.add(r.id);
+    const who = nameOf(r.key), kind = kindAt(m, r.x, r.y), isSecret = (m.secret || []).includes(r.x + ',' + r.y), tok = g.pos[r.key]; let msg;
+    if (!tok) msg = `${who} is not on the board.`;
+    else if (r.act === 'open') msg = isSecret ? `${who} finds no door there.` : kind === 'D' ? (setKind(m, r.x, r.y, 'O'), n++, `${who} opens the door.`) : kind === 'L' ? `${who} finds the door locked.` : kind === 'O' ? 'The door is already open.' : `${who} finds no door there.`;
+    else if (r.act === 'close') msg = kind === 'O' ? (Object.values(g.pos).some(p => r.x >= p.x && r.x < p.x + (p.sz || 1) && r.y >= p.y && r.y < p.y + (p.sz || 1)) ? `${who} cannot close the door: someone is in it.` : (setKind(m, r.x, r.y, 'D'), n++, `${who} closes the door.`)) : 'There is no open door there.';
+    else if (r.act === 'unlock') { if (kind !== 'L' || isSecret) msg = 'That door is not locked.'; else { const roll = d20(); if (roll + 3 >= 13) { setKind(m, r.x, r.y, 'D'); n++; msg = `${who} picks the lock (${roll + 3} against 13).`; } else msg = `${who} fails to pick the lock (${roll + 3} against 13); try again.`; } }
+    else {   // search: one roll for every secret within 10 ft
+      const near = (m.secret || []).filter(c => { const [x, y] = c.split(',').map(Number); return Math.max(Math.abs(tok.x - x), Math.abs(tok.y - y)) <= 2; });
+      if (!near.length) msg = `${who} searches and finds nothing.`; else { const roll = d20(); if (roll + 2 >= 12) { m.secret = m.secret.filter(c => !near.includes(c)); n++; msg = `${who} finds a hidden door (${roll + 2} against 12).`; } else msg = `${who} searches and finds nothing (${roll + 2} against 12).`; }
+    }
+    t.submit('g/dres', { id: r.id, msg });
+  }
+  if (n) { saveLocal(t, m); st.localSig = ''; st.losSig = ''; }
+  return n;
+}
 const LOS_KEY = 'pd.table.los';
 export const sightOn = () => { try { return localStorage.getItem(LOS_KEY) === '1'; } catch { return false; } };
 export const setSight = on => { try { localStorage.setItem(LOS_KEY, on ? '1' : '0'); } catch {} st.losSig = ''; };
@@ -61,7 +83,7 @@ export function autoReveal(t, g) {
   if (!sightOn()) return 0;
   if (!st.local) st.local = loadLocal(t); const m = st.local; if (!m || !g.map) return 0;
   const viewers = Object.entries(g.pos).filter(([k]) => k[0] === 'c').map(([, p]) => p); if (!viewers.length) return 0;
-  const sig = viewers.map(v => v.x + ',' + v.y).join(';') + '|' + (m.unrevealed || []).length + '|' + (m.secret || []).length; if (sig === st.losSig) return 0; st.losSig = sig;
+  const sig = viewers.map(v => v.x + ',' + v.y).join(';') + '|' + (m.unrevealed || []).length + '|' + (m.secret || []).length + '|' + m.cells.reduce((n, c) => n + (c === 'O' ? 1 : 0), 0); if (sig === st.losSig) return 0; st.losSig = sig;
   const seenSet = seenByAll(m, viewers, { secret: new Set(m.secret || []) }), before = m.unrevealed.length;
   m.unrevealed = m.unrevealed.filter(c => !seenSet.has(c));
   if (m.unrevealed.length === before) return 0;

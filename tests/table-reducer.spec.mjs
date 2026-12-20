@@ -225,3 +225,21 @@ test('@quick effects on a character: anyone may post damage or healing, only its
   op('dm', 'g/init', { rolls: [{ key: 'c:c1', total: 9 }, { key: 'm:Rat', total: 5 }] }); op('dm', 'g/down', { key: 'm:Rat' });
   expect(state().game.enc.report).toMatchObject({ foes: ['Rat'], party: 0 });
 });
+
+test('@quick doors: a character next to one may ask, the DM answers; a queued move cannot pass a closed door', () => {
+  fresh();
+  op('dm', 'g/map', { enc: '10x5:' + '5o1D4o'.repeat(5) });
+  op('p1', 'g/card', { card: { cid: 'c1', name: 'Thorn' } }); op('dm', 'g/place', { key: 'c:c1', x: 4, y: 2 });
+  op('p1', 'g/dreq', { key: 'c:c1', act: 'open', x: 5, y: 2 }); expect(state().game.dreq.length).toBe(1);
+  op('p1', 'g/dreq', { key: 'c:c1', act: 'open', x: 5, y: 2 }); expect(state().game.dreq.length).toBe(1);   // no duplicates
+  op('p1', 'g/dreq', { key: 'c:c1', act: 'open', x: 8, y: 2 }); expect(state().game.dreq.length).toBe(1);   // too far
+  op('p2', 'g/dreq', { key: 'c:c1', act: 'search' }); expect(state().game.dreq.length).toBe(1);   // not theirs
+  op('p1', 'g/dres', { id: state().game.dreq[0].id, msg: 'x' }); expect(state().game.dreq.length).toBe(1);   // only the DM answers
+  op('dm', 'g/dres', { id: state().game.dreq[0].id, msg: 'Thorn opens the door.' });
+  expect(state().game.dreq.length).toBe(0); expect(state().game.dlog[0].msg).toMatch(/opens/);
+  op('dm', 'g/enc', {});
+  op('p1', 'g/queue', { key: 'c:c1', path: [{ x: 5, y: 2 }, { x: 6, y: 2 }] }); op('dm', 'g/qgo', {});
+  expect(state().game.pos['c:c1'].x).toBe(4);   // the closed door stopped it
+  op('dm', 'g/queue', { key: 'c:c1', path: [{ x: 4, y: 3 }, { x: 3, y: 3 }] }); op('dm', 'g/qgo', {});
+  expect(state().game.pos['c:c1'].x).toBe(3);
+});

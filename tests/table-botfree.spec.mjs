@@ -53,3 +53,14 @@ test('@quick a party of bots with nothing to follow heads for a reward, else the
   const q = exploreGoal(g, 'c:bot', { speed: 30 }); expect(q).not.toBeNull(); expect(q[q.length - 1].x).toBeGreaterThan(2);
   g.map.cells = g.map.cells.map(() => 'o'); expect(exploreGoal(g, 'c:bot', { speed: 30 })).toBeNull();   // nothing left to find
 });
+
+import { explorePlan } from '../src/table/botfree.js';
+test('@quick exploring bots plan through doors: walk up, ask to open or unlock, search when stuck', () => {
+  const g = world(); g.pos = { 'c:bot': { x: 2, y: 5, sz: 1 } }; g.loot = [{ id: 'r', x: 12, y: 5, kind: 'loot', label: 'gem' }];
+  for (let y = 0; y < 10; y++) g.map.cells[y * g.map.w + 8] = 's'; g.map.cells[5 * g.map.w + 8] = 'D';
+  let p = explorePlan(g, 'c:bot', { speed: 60 }); expect(p.door).toBeNull(); expect(p.path[p.path.length - 1].x).toBe(7);   // walks to the door
+  g.pos['c:bot'] = { x: 7, y: 5, sz: 1 }; p = explorePlan(g, 'c:bot', { speed: 60 }); expect(p.door).toEqual({ x: 8, y: 5, act: 'open' });
+  g.map.cells[5 * g.map.w + 8] = 'L'; p = explorePlan(g, 'c:bot', { speed: 60 }); expect(p.door.act).toBe('unlock');
+  g.loot = []; g.map.cells[0] = 'u'; for (let i = 0; i < g.map.cells.length; i++) if (i !== 0) g.map.cells[i] = 'o';
+  g.pos['c:bot'] = { x: 3, y: 3, sz: 1 }; expect(explorePlan(g, 'c:bot', { speed: 60 })).not.toBeNull();
+});

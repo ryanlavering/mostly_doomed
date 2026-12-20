@@ -28,7 +28,7 @@ const owns = (g, a, key) => key[0] === 'c' && g.cards[a] && g.cards[a].card.cid 
 export const game = {
   id: 'pretty-dice',
   dropRefused: true, hostNote: 'The host runs the connection only. The DM role stays where it is; to change the DM use "Hand over the DM role" at the bottom of this panel.',   // a refused op is never published: the log is public (see lib/game_table Table.submit)
-  init: () => ({dm: null, cards: {}, proj: null, projV: 0, feed: [], tokens: {}, reqs: [], claims: [], released: {}, map: null, pos: {}, use: {}, oa: [], tpl: [], pool: {}, loot: [], found: [], fx: [], enc: null, reacted: {}, mode: {move: 'turn', diag: '555'}}),
+  init: () => ({dm: null, cards: {}, proj: null, projV: 0, feed: [], tokens: {}, reqs: [], claims: [], released: {}, map: null, pos: {}, use: {}, oa: [], tpl: [], pool: {}, loot: [], found: [], fx: [], dreq: [], dlog: [], enc: null, reacted: {}, mode: {move: 'turn', diag: '555'}}),
 
   reduce(g, op, ctx) {
     const e = reduceEnc(g, op, ctx, {dm: g.dm || ctx.host, owns, keyOk});
@@ -51,6 +51,18 @@ export const game = {
         const released = cid && g.released[cid] === a ? Object.fromEntries(Object.entries(g.released).filter(([k]) => k !== cid)) : g.released;
         const cur = g.cards[a];   // last write wins by fold order (no client version: a cleared storage must not freeze the card)
         return {...g, released, claims: cid ? g.claims.filter(c => !(c.a === a && c.cid === cid)) : g.claims, cards: {...g.cards, [a]: {card: cleanCard(d.card), away: false, token: cur && cur.token, ...(cur && cur.bot ? {bot: true} : {})}}};
+      }
+      case 'g/dreq': {   // PD-346: a character next to a door asks to open, close or unlock it, or to search for secret doors; the DM's device resolves it against the real map
+        const key = d.key, tok = keyOk(key) && g.pos[key], act = d.act;
+        if (!tok || !g.map || key[0] !== 'c' || !['open', 'close', 'unlock', 'search'].includes(act) || !(a === dm || owns(g, a, key))) return g;
+        const x = act === 'search' ? tok.x : d.x, y = act === 'search' ? tok.y : d.y;
+        if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0 || x >= g.map.w || y >= g.map.h || (act !== 'search' && Math.max(Math.abs(tok.x - x), Math.abs(tok.y - y)) > (tok.sz || 1))) return g;
+        if (g.dreq.some(r => r.key === key && r.act === act && r.x === x && r.y === y)) return g;
+        return {...g, dreq: [...g.dreq, {id: a + ':' + op.s, key, act, x, y}].slice(-10)};
+      }
+      case 'g/dres': {   // the DM's device reports the outcome
+        const r = g.dreq.find(q => q.id === d.id);
+        return a === dm && r ? {...g, dreq: g.dreq.filter(q => q !== r), dlog: [...g.dlog, {id: r.id, msg: String(d.msg || '').slice(0, 100)}].slice(-6)} : g;
       }
       case 'g/fx': {   // PD-342: damage or healing that lands on a character whose sheet is on another device; its player applies it with one tap
         const key = d.key, amt = d.dmg ?? d.heal;

@@ -1,7 +1,7 @@
 /* PD-342 E5: the DM device plays bot turns. Reads the table state, asks bots.js for a plan, turns steps into ops and rolls.
    pd = window.__pd (bag, save, attacksOf, rollAttack, monsterInfo). Humans' characters are never edited here: a hit on one is a note for its player. */
 import { plan } from './bots.js';
-import { newMem, freeMove, exploreGoal } from './botfree.js';
+import { newMem, freeMove, explorePlan } from './botfree.js';
 import { activeKey, isMonsterKey } from './encounter.js';
 
 const rollDice = (expr, rng = Math.random) => { const m = /^\s*(\d+)d(\d+)\s*([+-]\s*\d+)?\s*$/.exec(String(expr || '')); if (!m) return Math.max(1, Math.floor(+expr) || 1); let t = +(m[3] || '0').replace(/\s/g, ''); for (let i = 0; i < +m[1]; i++) t += 1 + Math.floor(rng() * +m[2]); return Math.max(0, t); };
@@ -119,9 +119,12 @@ function tickFree(t, g, pd, state, opts) {
   if (sig !== state.sig) { state.sig = sig; state.quiet = now; }
   const humans = Object.values(g.cards).some(c => !c.away && !c.bot && !c.seat);   // a person at the table is who the bots follow
   if (!humans && mine.length && !g.enc.queue.length && now - (state.quiet || now) > (opts.exploreAfter ?? 2500) && !state.exploring) {
-    const k = mine[0], path = exploreGoal(g, k, meOf(g, k, pd));
-    if (path) { state.exploring = true; setTimeout(() => { state.exploring = false; state.quiet = Date.now(); try { const cur = t.view().game; if (cur.enc && cur.enc.phase === 'free' && !cur.enc.queue.length) t.submit('g/queue', { key: k, path }); } catch (e) { console.warn('explore', e); } }, 300 + Math.floor(rng() * 600)); }
+    const k = mine[0], plan2 = explorePlan(g, k, meOf(g, k, pd)), asked = state.asked || (state.asked = {});
+    if (plan2 && plan2.door) { const tag = k + plan2.door.act + plan2.door.x + plan2.door.y; if (!asked[tag] || now - asked[tag] > 6000) { asked[tag] = now; state.quiet = now; t.submit('g/dreq', { key: k, ...plan2.door }); } }   // a door in the way: ask to open it or try the lock
+    else if (plan2 && plan2.search) { const p = g.pos[k], tag = 'search' + p.x + ',' + p.y; if ((asked[tag] || 0) < 3 && now - (asked.last || 0) > 6000) { asked[tag] = (asked[tag] || 0) + 1; asked.last = now; state.quiet = now; t.submit('g/dreq', { key: k, act: 'search' }); } }   // nowhere left to go: look for a secret door (three tries a spot)
+    else if (plan2 && plan2.path.length) { const path = plan2.path; state.exploring = true; setTimeout(() => { state.exploring = false; state.quiet = Date.now(); try { const cur = t.view().game; if (cur.enc && cur.enc.phase === 'free' && !cur.enc.queue.length) t.submit('g/queue', { key: k, path }); } catch (e) { console.warn('explore', e); } }, 300 + Math.floor(rng() * 600)); }
   }
+  if (!humans) return;   // nobody to follow: the explorer above is the only mover
   for (const k of mine) {
     const mem = free[k] || (free[k] = { mem: newMem(rng), busy: false });
     if (mem.busy) continue;

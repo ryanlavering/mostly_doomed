@@ -101,3 +101,22 @@ export function renderFx({ table: t, g, me, isDM, pd, $ }) {
     mineKey(g, me, f.key) ? $('button', { class: 'small', onclick: () => { try { pd.charOps.hp(f.key.slice(2), f.kind, f.n); pd.save(); } catch {} t.submit('g/fxdone', { id: f.id }); } }, f.kind === 'heal' ? `Heal ${f.n}` : `Take ${f.n}`) : null,
     $('button', { class: 'small', onclick: () => t.submit('g/fxdone', { id: f.id }) }, 'Dismiss'))));
 }
+
+/** PD-346: doors next to my characters (open, close, try the lock) and a search for secret doors; the DM's device settles each request. */
+export function renderDoors({ table: t, g, me, isDM, $ }) {
+  if (!g.map) return null;
+  const toks = Object.keys(g.pos).filter(k => k[0] === 'c' && (isDM || mineKey(g, me, k))), rows = [], pending = new Set((g.dreq || []).map(r => r.key + r.act + r.x + r.y));
+  for (const k of toks) {
+    const p = g.pos[k], who = nameOf(g, k);
+    for (let y = p.y - 1; y <= p.y + (p.sz || 1); y++) for (let x = p.x - 1; x <= p.x + (p.sz || 1); x++) {
+      if (x < 0 || y < 0 || x >= g.map.w || y >= g.map.h) continue;
+      const kind = g.map.cells[y * g.map.w + x], act = kind === 'D' ? 'open' : kind === 'O' ? 'close' : kind === 'L' ? 'unlock' : null; if (!act) continue;
+      rows.push($('div', { class: 'prow' }, $('div', { class: 'nm' }, `${who}: ${kind === 'D' ? 'closed door' : kind === 'O' ? 'open door' : 'locked door'} at ${x},${y}`),
+        $('button', { class: 'small', disabled: pending.has(k + act + x + y) ? '' : null, onclick: () => t.submit('g/dreq', { key: k, act, x, y }) }, act === 'open' ? 'Open' : act === 'close' ? 'Close' : 'Try the lock')));
+    }
+  }
+  const search = toks.length ? $('div', { class: 'row' }, ...toks.map(k => $('button', { class: 'small', disabled: pending.has(k + 'search' + g.pos[k].x + g.pos[k].y) ? '' : null, onclick: () => t.submit('g/dreq', { key: k, act: 'search' }) }, toks.length > 1 ? `${nameOf(g, k)} searches` : 'Search for secret doors'))) : null;
+  const log = (g.dlog || []).slice(-3).map(l => $('div', { class: 'st' }, l.msg));
+  if (!rows.length && !log.length && !search) return null;
+  return $('div', { class: 'card', 'data-key': 'doors' }, $('h2', {}, 'Doors'), ...rows, search, ...log);
+}

@@ -48,6 +48,13 @@ Branch `v5.1-e2e` off v5.1-dev (renamed from `spike/encounter-e2e`: a slash woul
 - **Line of sight (PD-345, PD-339):** `src/map/los.js` (walls, closed, locked and secret doors block; open doors and cover do not; 12-cell radius). Populate scene starts the board dark and turns on "Reveal the map by line of sight": cells any party token sees are revealed for good, and monsters, rewards and captives appear when their cell does. The toggle is in the Encounter card; it is off for maps the DM runs by hand.
 - **Healing allies (PD-344):** support bots with slots cast Healing Word (bonus action, 60 ft) on a badly hurt ally and keep their action; any bot with a healing potion hands it to a badly hurt ally next to it.
 
+## Doors (2026-12-19)
+Cell kinds `L` (locked), `D` (closed), `O` (open); a secret door is a cell in the DM-local `secret` overlay that players see as wall. Transitions in play: secret -> found by a **search** (d20+2 vs 12, reveals secrets within 2 cells); `L` -> `D` by **unlock** (d20+3 vs 13); `D` -> `O` by **open**; `O` -> `D` by **close** (refused while a token stands in it).
+- A player (or bot) submits `g/dreq {key, act, x, y}` (needs an owned token, adjacent for open/close/unlock; one open request per door). The DM device resolves it (`resolveDoors` in mappane.js) and answers with `g/dres`, which logs the outcome in `g.dlog` (last 6). Players never edit terrain.
+- `g/qgo` walks the whole queued path and stops at a closed door; line of sight is recomputed when a door changes.
+- Bots: `explorePlan` plans as if doors were open, walks up to the door, asks to open or unlock (6s rate limit per door), and searches (3 tries a spot) only when the map still has unrevealed cells. An all-bot party has no one to follow, so free-follow is off and exploring is the only mover.
+- Not done: keys, door HP/break, trapped doors, a visible attempt log for players.
+
 ## Not done
 Several players per device with separate characters (PD-343); a potion thrown or Healing Word at an ally beyond the first level choice; secret positions for tokens the DM places by hand (the rest of PD-345); rewards as items on the character sheet; an LLM bot brain (bring-your-own key, JC-103); phone playtest by the owner.
 

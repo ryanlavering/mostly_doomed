@@ -132,3 +132,22 @@ test('damage aimed at a human character is a one-tap prompt on their device that
   await b.waitForFunction(h => window.__pd.bag.characters.find(c => c.id === 'thorn').hp.cur === h - 4, hp0);
   await until(page, () => window.__pdTable.view().game.fx.length === 0);
 });
+
+test('a party of only bots gets through a closed door to the reward', async ({ app, page, context }) => {
+  test.setTimeout(150000);
+  await app.open({ query: 'tablenet=loopback' });
+  await page.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); });
+  await app.nav.toPlay(); await page.click('#partybtn');
+  await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
+  await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
+  await page.getByRole('button', { name: 'Create map' }).click();
+  await page.waitForFunction(() => !!window.__pdTable.view().game.map);
+  await page.evaluate(() => { window.__pd.saveMap('Door room', { enc: '12x5:' + '5o1s6o5o1s6o5o1D6o5o1s6o5o1s6o'.replace(/^(.*)$/, '$1') }); window.__pdTable.emit('state'); });
+  await page.locator('#tabledrawer select[aria-label="Saved map"]').selectOption({ label: 'Door room' });
+  await page.getByRole('button', { name: 'Load', exact: true }).click();
+  await page.waitForFunction(() => { const m = window.__pdTable.view().game.map; return m && m.cells[2 * 12 + 5] === 'D'; }, null, { timeout: 8000 });
+  await addBots(page, 2);
+  await page.evaluate(() => { const t = window.__pdTable, cs = Object.values(t.view().game.cards).filter(c => c.bot); cs.forEach((c, i) => t.submit('g/place', { key: 'c:' + c.card.cid, x: 1, y: 1 + i })); t.submit('g/loot', { id: 'gem', x: 9, y: 2, label: 'a gem' }); t.submit('g/enc', {}); });
+    await page.waitForFunction(() => window.__pdTable.view().game.found.some(f => f.id === 'gem'), null, { timeout: 120000 });
+  expect(await page.evaluate(() => window.__pdTable.view().game.map.cells[2 * 12 + 5])).toBe('O');
+});
