@@ -1,0 +1,156 @@
+/* PD-347: what the table drawer says about the present moment. Pure (no DOM): built from the flow graph (flow.js) and the game state, so a spec can check every stage and role,
+   and the UI only has to draw the result. See docs/design/encounter-ui-design.md section 3.
+   nowState(g, me, opts) -> {stage, chip, text, actions: [{id, label, disabled, reason}], waiting: {you: [{kind, n, label}], table: [string]}} */
+import { STEPS, stageNow, openSteps, STAGES } from './flow.js';
+import { activeKey, tidOf } from './encounter.js';
+
+const isMonster = k => typeof k === 'string' && k[0] === 'm';
+const cardEntry = (g, key) => Object.entries(g.cards || {}).find(([, c]) => c.card.cid === String(key).slice(2));
+export const nameOf = (g, k) => k[0] === 'c' ? ((cardEntry(g, k) || [])[1] || {card: {}}).card.name || '?' : String(k).slice(2);
+const ownKey = (g, me, k) => k[0] === 'c' && !!g.cards[me] && g.cards[me].card.cid === k.slice(2);
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+const ordinal = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10 < 4 ? n % 10 : 0]);
+
+/** Who plays a token for this device: 'me' (I act for it), 'bot' (a bot or monster autopilot does), 'other' (another member's character). */
+export function plays(g, key, me, {isDM = false, autoMon = true} = {}) {
+  if (isMonster(key)) return isDM ? (autoMon ? 'bot' : 'me') : 'other';
+  const e = cardEntry(g, key); if (!e) return 'other';
+  const [uid, c] = e;
+  if (c.bot) return 'bot';
+  if (uid === me || (isDM && c.seat)) return 'me';
+  return 'other';
+}
+
+/** Turns until this key is up in combat: 0 when it is the active token, counting only tokens still on the map and not down; null outside combat or not in the order. */
+export function turnsUntil(g, key) {
+  const e = g.enc; if (!e || e.phase !== 'combat') return null;
+  const i = e.order.indexOf(key); if (i < 0) return null;
+  const n = e.order.length; let count = 0;
+  for (let step = 0; step < n; step++) {
+    const k = e.order[(e.turn + step) % n];
+    if (k === key) return count;
+    if (g.pos[k] && !e.down[k]) count++;
+  }
+  return null;
+}
+
+/** What is waiting on this person (`you`: each with a count and a label), and what the table is waiting on (`table`: plain strings). */
+export function waitingFor(g, me, {isDM = false, offer = false} = {}) {
+  const you = [], table = [], add = (kind, n, label) => { if (n) you.push({kind, n, label}); };
+  const mine = k => isDM || ownKey(g, me, k);
+  add('react', (g.oa || []).filter(o => o.tid === tidOf(g) && mine(o.reactor)).length, 'opportunity attack');
+  let saves = 0;
+  for (const t of g.tpl || []) if (t.save) saves += t.hits.filter(k => t.saves[k] === undefined && (isDM ? true : ownKey(g, me, k))).length;
+  add('save', saves, 'save to roll');
+  add('fx', (g.fx || []).filter(f => mine(f.key)).length, 'damage or healing to apply');
+  if (offer) add('offer', 1, 'DM hand-over offer');
+  if (isDM) { add('req', (g.reqs || []).length, 'request'); add('claim', (g.claims || []).length, 'character claim'); }
+  const q = g.enc && g.enc.queue || [], myQ = q.filter(x => x.a === me);
+  if (!isDM && myQ.length) table.push(`the DM to release your move (${ordinal(q.findIndex(x => x.a === me) + 1)} in line)`);
+  const myDoors = (g.dreq || []).filter(r => mine(r.key)).length;
+  if (myDoors && !isDM) table.push(`the DM device: ${plural(myDoors, 'door request')}`);
+  if (isDM && (g.dreq || []).length) table.push(`the DM device: ${plural(g.dreq.length, 'door request')}`);
+  if (!isDM && g.claims && g.claims.some(c => c.a === me)) table.push('the DM to confirm your claim');
+  return {you, table};
+}
+
+const feet = (g, key) => {
+  const u = g.use && g.use[key], c = key[0] === 'c' && (cardEntry(g, key) || [])[1], sp = c && c.card.speed;
+  return u && u.tid === tidOf(g) && sp ? ` · ${u.ft || 0}/${sp} ft` : '';
+};
+
+/** The Now strip: stage chip, one line of text, up to three buttons for the next step. `opts`: {isDM, autoMon, offer, rollingMs, memberName(uid)}. */
+export function nowState(g, me, opts = {}) {
+  const isDM = !!opts.isDM, role = isDM ? 'dm' : 'player', stage = stageNow(g), e = g.enc, open = new Set(openSteps(g, role).map(s => s.id));
+  const chars = Object.values(g.cards || {}).filter(c => !c.away), bots = chars.filter(c => c.bot).length, mineCard = g.cards[me];
+  const waiting = waitingFor(g, me, {isDM, offer: opts.offer});
+  const out = {stage, chip: STAGES.find(s => s.id === stage).title, text: '', actions: [], waiting};
+  const act = (id, label, extra = {}) => out.actions.push({id, label, ...extra});
+  const q = e && e.queue || [], myQ = q.filter(x => x.a === me);
+  const rows = g.proj && g.proj.rows || [], legacy = !e && rows.find(r => r.active);
+  if (legacy) {   // a DM running a fight from the Log tab: no table encounter
+    out.chip = 'Tracker';
+    out.text = `Round ${g.proj.round} · ${isDM ? legacy.name : legacy.name + '\'s turn'}`;
+    if (isDM) act('tracker-next', 'Next turn');
+    return out;
+  }
+  if (stage === 'party') {
+    if (isDM) out.text = chars.length ? `${plural(chars.length, 'character')}${bots ? ` (${bots} bot${bots === 1 ? '' : 's'})` : ''}. Then choose a map.` : 'No characters yet. Add some, then choose a map.';
+    else out.text = mineCard ? `You play ${mineCard.card.name || 'your character'}` : 'Pick the character you play';
+  } else if (stage === 'scene') {
+    const party = Object.keys(g.pos).filter(k => k[0] === 'c').length;
+    if (isDM) { out.text = `${g.map.label || 'Map'} · ${party} of ${chars.length} placed`; act('open-enc', 'Start encounter'); }
+    else out.text = 'The DM is setting the scene.';
+  } else if (stage === 'explore' || stage === 'after') {
+    const lead = stage === 'after' ? `Fight over${e.report ? ` · ${plural(e.report.rounds, 'round')}` : ''}` : '';
+    if (isDM) {
+      const n = q.length;
+      out.text = stage === 'after' ? `${lead} · explore on, or move to the next map` : n ? `${plural(n, 'move')} queued` : 'Nothing queued';
+      if (open.has('release-move') && (n || stage === 'explore')) act('release-move', `Next move${n ? ` (${n})` : ''}`, n ? {} : {disabled: true, reason: 'No moves are waiting'});
+    } else {
+      out.text = myQ.length ? `${stage === 'after' ? lead + ' · ' : ''}Your move is queued (${ordinal(q.findIndex(x => x.a === me) + 1)})` : stage === 'after' ? lead : 'Tap your token, then a cell';
+      if (myQ.length) act('unqueue', 'Retract', {qid: myQ[myQ.length - 1].id});
+    }
+  } else if (stage === 'initiative') {
+    out.text = isDM ? 'Rolling initiative…' : 'A monster is in view: rolling initiative.';
+    if (isDM && (opts.rollingMs || 0) >= 2000 && open.has('auto-init')) act('auto-init', 'Roll initiative');
+  } else if (stage === 'combat') {
+    const key = activeKey(g), who = key ? plays(g, key, me, opts) : 'other', nm = key ? nameOf(g, key) : '?', u = key && e.acts[key] || {}, rnd = `Round ${e.round}`;
+    out.chip = rnd;
+    if (who === 'me') {
+      out.text = `${isMonster(key) ? `${nm}: you play it` : `Your turn: ${nm}`}${feet(g, key)}`;
+      if (isMonster(key)) act('play-turn', `Play ${nm}'s turn`);
+      else {
+        act('use-action', u.action ? 'Action used' : 'Use action', u.action ? {disabled: true, reason: 'Already used this turn'} : {});
+        act('use-bonus', u.bonus ? 'Bonus used' : 'Use bonus action', u.bonus ? {disabled: true, reason: 'Already used this turn'} : {});
+      }
+      act('end-turn', 'End turn');
+    } else if (who === 'bot') out.text = `${nm}${isMonster(key) ? '' : ' (bot)'} is taking its turn…`;
+    else { const uid = (cardEntry(g, key) || [])[0], who2 = uid && opts.memberName ? opts.memberName(uid) : ''; out.text = `Waiting for ${nm}${who2 ? ` (${who2})` : ''}`; }
+    if (!isDM && who !== 'me') {
+      const myKeys = e.order.filter(k => ownKey(g, me, k)), n = myKeys.length ? Math.min(...myKeys.map(k => turnsUntil(g, k)).filter(v => v != null)) : null;
+      out.text = `${nm}'s turn${n === 1 ? ' · you are next' : n > 1 ? ` · ${n} turns until you` : ''}`;
+    }
+  }
+  return out;
+}
+
+/** The registry that ties each graph step to a control home. A spec asserts every step a person can take has one, so a new step cannot ship without a place on screen.
+    Homes: strip | card (the stage card) | board | needs (the Needs you band) | more:<section> | menu (the library's start menu). */
+export const STEP_UI = {
+  'enter': 'menu', 'bring-char': 'card', 'share-char': 'card', 'seat-char': 'card', 'claim-char': 'card',
+  'pick-map': 'card', 'place-party': 'card', 'populate': 'card', 'rules': 'more:tools', 'move-free': 'board', 'open-enc': 'strip',
+  'queue-move': 'board', 'release-move': 'strip', 'reveal-manual': 'more:tools', 'door': 'card', 'take-loot': 'card', 'end-enc': 'card',
+  'roll-init': 'strip', 'auto-init': 'strip',
+  'turn-move': 'board', 'turn-action': 'strip', 'turn-bonus': 'strip', 'opp-attack': 'needs', 'apply-effect': 'needs', 'area': 'needs',
+  'down': 'card', 'bot-turn': 'strip', 'turn-end': 'strip', 'end-fight': 'card',
+  'report': 'card', 'rest': 'card', 'next-map': 'card',
+  'bot-toggle': 'card', 'dm-role': 'more:device', 'ask-dm': 'card', 'check-roll': 'more:rolls', 'secret-roll': 'more:rolls', 'tracker': 'more:tracker', 'dm-fix': 'card',
+};
+/** Steps a person can take that have no home yet (the spec expects none). */
+export const homeless = () => STEPS.filter(s => s.status !== 'missing' && (s.actor !== 'system' || s.fallback) && !STEP_UI[s.id]).map(s => s.id);
+
+/** The More sections shown for this stage and role, in order, each with its default open state. Party is the stage card itself while the party is being assembled (never twice). */
+export function moreSections(g, role, stage = stageNow(g)) {
+  const rows = g.proj && g.proj.rows || [], n = Object.values(g.cards || {}).filter(c => !c.away).length, out = [];
+  if (stage !== 'party') out.push({id: 'party', open: stage === 'scene' && n === 0});
+  if (role === 'dm' && g.map) out.push({id: 'tools', open: stage === 'scene'});
+  if (rows.length && !g.enc) out.push({id: 'tracker', open: rows.some(r => r.active)});
+  out.push({id: 'rolls', open: false}, {id: 'device', open: false});
+  return out;
+}
+/** The person's own choice holds until the stage changes; then the stage's default applies again. `saved` is {id: {stage, open}} from session storage. */
+export const moreOpen = (id, stage, dflt, saved = {}) => saved[id] && saved[id].stage === stage ? !!saved[id].open : dflt;
+
+/** The Set the scene checklist, in graph order. `local` is the DM-local record {staged, loot} and `sight` whether reveal-by-sight is on. */
+export function sceneChecklist(g, local = {}, sight = false) {
+  const chars = Object.values(g.cards || {}).filter(c => !c.away).length, placed = Object.keys(g.pos).filter(k => k[0] === 'c').length;
+  const hidden = (local.staged || []).length, shown = Object.keys(g.pos).filter(k => k[0] === 'm').length, loot = (local.loot || []).length + (g.loot || []).length;
+  return [
+    {id: 'map', ok: !!g.map, text: g.map ? `Map: ${g.map.label || 'Map'} (${g.map.w}×${g.map.h})` : 'No map yet'},
+    {id: 'party', ok: chars > 0 && placed >= chars, text: `Party on the map: ${placed} of ${chars}`},
+    {id: 'populate', ok: hidden + shown + loot > 0, text: `Monsters and rewards: ${hidden + shown ? plural(hidden + shown, 'monster') : 'no monsters'}${hidden ? ` (${hidden} hidden)` : ''}, ${loot ? plural(loot, 'reward') : 'no rewards'}`},
+    {id: 'sight', ok: true, text: `Players see: ${sight ? 'by line of sight' : 'what you reveal'}`},
+    {id: 'rules', ok: true, text: `Movement: ${{turn: 'players move on their turn', any: 'players move any time', dm: 'only the DM moves tokens'}[g.mode && g.mode.move] || 'players move on their turn'}`},
+  ];
+}

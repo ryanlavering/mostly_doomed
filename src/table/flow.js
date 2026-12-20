@@ -1,67 +1,79 @@
 /* PD-347: the action sequence graph of a D&D encounter, as data. Pure (no DOM, no imports) so it can move to lib/game_table with the rest of the table.
-   It describes the game, not the screen: stages in order, the steps inside each stage, who may take a step, the table op that records it (null = not modelled yet), and where each step leads.
-   The UI is judged against it: at any moment the controls a person needs should be the ones for the steps that are open to them (see docs/design/encounter-flow.md).
+   It describes the game, not the screen: stages in order, the steps inside each stage, who may take a step, the table op that records it ([] = none), and where each step leads.
+   The UI is judged against it: at any moment the controls a person needs are the ones for the steps that are open to them (docs/design/encounter-flow.md, encounter-ui-design.md).
    Vocabulary follows docs/design/game-script-language.md: a step is a verb, a stage is a phase of the turn structure, `guard` is a condition, `then` is the transition.
-   actor: 'dm' | 'player' (the owner of the acting character; a bot plays that seat when the character is flagged) | 'any' | 'system' (the reducer, on a state change)
-   status: 'built' | 'partial' | 'manual' (the table does it by hand, outside the game state) | 'missing' */
+   actor:    'dm' | 'player' (the owner of the acting character; a bot plays a flagged seat) | 'any' | 'system' (the reducer, or an automation on the DM or holding device)
+   fallback: 'dm' on a system step: the DM can do it by hand when the automation is off or stuck.
+   also:     stage ids where the step is open besides its own (explore controls stay usable in the aftermath, doors work in combat).
+   status:   'built' | 'partial' | 'manual' (done outside the game state) | 'missing' */
 
 export const STAGES = [
-  {id: 'arrive', title: 'Arrive',        who: 'everyone', about: 'Open the app, pick Just me or a Table, join or create it.'},
-  {id: 'party',  title: 'Assemble party', who: 'everyone', about: 'Characters on the table, who plays each (a person or a bot), who is DM.'},
-  {id: 'scene',  title: 'Set the scene',  who: 'dm',       about: 'The map and everything on it: terrain, doors, monsters, NPCs, rewards, secrets.'},
+  {id: 'party',  title: 'Assemble party', who: 'everyone', about: 'Open the app, pick Just me or a Table, bring characters, say who plays each (a person or a bot).'},
+  {id: 'scene',  title: 'Set the scene',  who: 'dm',       about: 'The map and everything on it: party, monsters, NPCs, rewards, secrets, then Start.'},
   {id: 'explore', title: 'Explore',       who: 'everyone', about: 'Free movement and interaction until something forces initiative.'},
-  {id: 'initiative', title: 'Initiative', who: 'dm',       about: 'A monster is in view: everyone rolls and the order is set.'},
+  {id: 'initiative', title: 'Initiative', who: 'everyone', about: 'A monster is in view: each human rolls their own, bots and monsters are rolled for, then the order is set.'},
   {id: 'combat', title: 'Combat',         who: 'everyone', about: 'Rounds of turns: move, action, bonus action, reaction, until one side is done.'},
-  {id: 'after',  title: 'Aftermath',      who: 'everyone', about: 'The fight report, rewards, rest, then the next map or the end of the session.'},
+  {id: 'after',  title: 'Aftermath',      who: 'everyone', about: 'The fight report, rewards, rest, then the next map. Exploring stays open.'},
 ];
 
-/** Steps in the order a table would meet them. `ops` are table reducer ops (src/table/pd-game.js, encounter.js); `ui` names the control that offers the step today (null = none). */
+/** Steps in the order a table would meet them. `ops` are table reducer ops (src/table/pd-game.js, encounter.js). */
 export const STEPS = [
-  // arrive
-  {id: 'enter',      stage: 'arrive', actor: 'any',    does: 'Choose Just me or a Table; join or create it', ops: [], status: 'built', then: ['share-char']},
-  // party
-  {id: 'share-char', stage: 'party', actor: 'player', does: 'Offer a character from my bag to the table', ops: ['g/share', 'g/unshare'], status: 'built', then: ['seat-char', 'claim-char']},
-  {id: 'seat-char',  stage: 'party', actor: 'dm',     does: 'Add a shared or fresh character to the party; say whether a bot plays it', ops: ['g/seat', 'g/unseat', 'g/card', 'g/token'], status: 'built', then: ['pick-map']},
-  {id: 'claim-char', stage: 'party', actor: 'player', does: 'Ask to take over a character another device holds', ops: ['g/claim', 'g/claimdone'], status: 'built', then: []},
-  {id: 'bot-toggle', stage: 'party', actor: 'player', does: 'Hand a character to a bot, or take it back (AFK)', ops: ['g/autoplay'], status: 'built', then: [], any_time: true},
-  {id: 'dm-role',    stage: 'party', actor: 'dm',     does: 'Hand the DM role to another member', ops: ['g/dm'], status: 'built', then: [], any_time: true},
+  // party (arriving is part of it: the person is at the table or about to be)
+  {id: 'enter',       stage: 'party', actor: 'any',    does: 'Choose Just me or a Table; join or create it', ops: [], status: 'built', then: ['bring-char', 'share-char']},
+  {id: 'bring-char',  stage: 'party', actor: 'player', does: 'Publish my own character card and token to the table', ops: ['g/card', 'g/token'], status: 'built', then: ['place-party']},
+  {id: 'share-char',  stage: 'party', actor: 'player', does: 'Offer a character from my bag so the DM or a bot seat can use it', ops: ['g/share', 'g/unshare'], status: 'built', then: ['seat-char', 'claim-char']},
+  {id: 'seat-char',   stage: 'party', actor: 'dm',     does: 'Add a shared or fresh character to the party; say whether a bot plays it', ops: ['g/seat', 'g/unseat'], status: 'built', then: ['pick-map']},
+  {id: 'claim-char',  stage: 'party', actor: 'player', does: 'Ask to take over a character another device holds', ops: ['g/claim', 'g/claimdone'], status: 'built', then: []},
   // scene
-  {id: 'pick-map',   stage: 'scene', actor: 'dm',     does: 'Create, generate or load the map (terrain, doors, secrets)', ops: ['g/map'], status: 'built', then: ['populate']},
-  {id: 'populate',   stage: 'scene', actor: 'dm',     does: 'Put monsters, NPCs and rewards on it, hidden or shown', ops: ['g/loot', 'g/token'], status: 'built', then: ['place-party']},
-  {id: 'place-party', stage: 'scene', actor: 'dm',    does: 'Set where each character starts', ops: ['g/place', 'g/unplace'], status: 'built', then: ['rules', 'open-enc']},
-  {id: 'rules',      stage: 'scene', actor: 'dm',     does: 'Choose movement rules (diagonals, who may move)', ops: ['g/mode'], status: 'built', then: ['open-enc', 'move-free']},
-  {id: 'open-enc',   stage: 'scene', actor: 'dm',     does: 'Start the encounter: send the map to the players, open free movement', ops: ['g/enc'], status: 'built', then: ['queue-move']},
+  {id: 'pick-map',    stage: 'scene', actor: 'dm',     does: 'Create, generate or load the map (terrain, doors, secrets)', ops: ['g/map'], status: 'built', then: ['place-party']},
+  {id: 'place-party', stage: 'scene', actor: 'dm',     does: 'Set where each character starts', ops: ['g/place', 'g/unplace'], status: 'built', then: ['populate', 'rules', 'open-enc']},
+  {id: 'populate',    stage: 'scene', actor: 'dm',     does: 'Put monsters, NPCs and rewards on the map, hidden or shown (needs a placed character)', ops: ['g/loot', 'g/token'], status: 'built', then: ['rules', 'open-enc']},
+  {id: 'rules',       stage: 'scene', actor: 'dm',     does: 'Choose movement rules (diagonals, who may move)', ops: ['g/mode'], status: 'built', then: ['open-enc', 'move-free']},
+  {id: 'move-free',   stage: 'scene', actor: 'any',    does: 'Move without a queue (modes: any, turn, dm)', ops: ['g/move'], status: 'built', then: ['reveal-sight', 'monster-seen'], also: ['explore', 'after'], note: 'players: only with no encounter; in mode turn the guard is the legacy tracker\'s active row'},
+  {id: 'open-enc',    stage: 'scene', actor: 'dm',     does: 'Start the encounter: send the map to the players, open free movement', ops: ['g/enc'], status: 'built', then: ['queue-move']},
   // explore (phase 'free')
-  {id: 'queue-move', stage: 'explore', actor: 'player', does: 'Queue a move for my character (retract it, or wait for release)', ops: ['g/queue', 'g/unqueue'], status: 'built', then: ['release-move', 'door', 'take-loot', 'search-loot']},
-  {id: 'release-move', stage: 'explore', actor: 'dm',  does: 'Release queued moves one at a time (bots are released by the DM device)', ops: ['g/qgo'], status: 'built', then: ['reveal', 'monster-seen', 'queue-move']},
-  {id: 'move-free',  stage: 'explore', actor: 'any',   does: 'Move without a queue (modes: any, turn, dm)', ops: ['g/move'], status: 'built', then: ['reveal', 'monster-seen', 'move-free']},
-  {id: 'reveal',     stage: 'explore', actor: 'system', does: 'Cells come into view (sight) or the DM reveals them', ops: ['g/map'], status: 'built', then: ['monster-seen']},
-  {id: 'door',       stage: 'explore', actor: 'player', does: 'Open, close, unlock or search at a door; the DM resolves', ops: ['g/dreq', 'g/dres'], status: 'built', then: ['reveal']},
-  {id: 'take-loot',  stage: 'explore', actor: 'player', does: 'Take a reward or free a captive within reach', ops: ['g/take'], status: 'built', then: []},
-  {id: 'ask-dm',     stage: 'explore', actor: 'player', does: 'Ask the DM for something that needs a ruling', ops: ['g/req', 'g/reqdone'], status: 'built', then: [], any_time: true},
-  {id: 'check-roll', stage: 'explore', actor: 'any',    does: 'Roll a check or a secret roll', ops: ['g/roll'], status: 'built', then: [], any_time: true},
-  {id: 'search-loot', stage: 'explore', actor: 'player', does: 'Search for hidden loot or hand-placed secrets', ops: [], status: 'missing', then: ['take-loot'], note: 'PD-345'},
-  {id: 'monster-seen', stage: 'explore', actor: 'system', does: 'A monster comes into view: free movement stops', ops: [], status: 'built', then: ['surprise', 'roll-init'], guard: 'visibleMonsters(g).length > 0'},
-  {id: 'surprise',   stage: 'initiative', actor: 'dm', does: 'Decide who is surprised', ops: [], status: 'missing', then: ['roll-init']},
+  {id: 'queue-move',  stage: 'explore', actor: 'player', does: 'Queue a move for my character (retract it, or wait for release)', ops: ['g/queue', 'g/unqueue'], status: 'built', then: ['release-move', 'door', 'take-loot', 'search-loot'], also: ['after']},
+  {id: 'release-move', stage: 'explore', actor: 'dm',   does: 'Release queued moves one at a time', ops: ['g/qgo'], status: 'built', then: ['reveal-sight', 'reveal-manual', 'monster-seen', 'queue-move', 'door', 'take-loot', 'end-enc'], also: ['after'], note: 'a bot\'s queued move is released by the DM device'},
+  {id: 'reveal-sight', stage: 'explore', actor: 'system', does: 'Cells come into view by line of sight (DM device setting)', ops: ['g/map'], status: 'built', then: ['monster-seen', 'join-init'], also: ['after'], guard: 'Reveal by sight is on'},
+  {id: 'reveal-manual', stage: 'explore', actor: 'dm', does: 'Reveal or hide cells and tokens by hand', ops: ['g/place'], status: 'built', then: ['monster-seen'], also: ['after', 'combat']},
+  {id: 'door',        stage: 'explore', actor: 'player', does: 'Open, close, unlock or search at a door (bots ask too)', ops: ['g/dreq'], status: 'built', then: ['door-resolve'], also: ['combat', 'after']},
+  {id: 'door-resolve', stage: 'explore', actor: 'system', does: 'The DM device settles the request (d20 against a fixed number) and logs it', ops: ['g/dres'], status: 'built', then: ['reveal-sight'], also: ['combat', 'after']},
+  {id: 'take-loot',   stage: 'explore', actor: 'player', does: 'Take a reward or free a captive within reach', ops: ['g/take', 'g/loot'], status: 'built', then: [], also: ['combat', 'after']},
+  {id: 'search-loot', stage: 'explore', actor: 'player', does: 'Search for hidden loot or hand-placed secrets', ops: [], status: 'missing', then: ['take-loot'], also: ['after'], note: 'PD-345'},
+  {id: 'monster-seen', stage: 'explore', actor: 'system', does: 'A monster comes into view: free movement stops', ops: [], status: 'built', then: ['surprise', 'roll-init', 'auto-init'], guard: 'visibleMonsters(g).length > 0'},
+  {id: 'end-enc',     stage: 'explore', actor: 'dm',     does: 'Stop the encounter and go back to setting the scene on the same map', ops: ['g/enc'], status: 'built', then: [], also: ['after']},
   // initiative (phase 'rolling')
-  {id: 'roll-init',  stage: 'initiative', actor: 'dm', does: 'Roll initiative for the party and the monsters in view', ops: ['g/init'], status: 'built', then: ['turn-start']},
+  {id: 'surprise',    stage: 'initiative', actor: 'dm',     does: 'Decide who is surprised', ops: [], status: 'missing', then: ['roll-init', 'auto-init']},
+  {id: 'roll-init',   stage: 'initiative', actor: 'player', does: 'Roll my own character\'s initiative', ops: ['g/init'], status: 'partial', then: ['turn-start'], note: 'owner decision 2026-12-20 (W8): humans roll their own; today the DM device submits one g/init for everyone'},
+  {id: 'auto-init',   stage: 'initiative', actor: 'system', fallback: 'dm', does: 'Roll for bots and monsters; the DM can roll for anyone who is away', ops: [], status: 'built', then: ['turn-start'], note: 'today: for everyone, as soon as the phase flips to rolling'},
   // combat (phase 'combat'); a turn is a loop over the order
-  {id: 'turn-start', stage: 'combat', actor: 'system', does: 'The next living token in order is up (a new round when the order wraps)', ops: ['g/endturn'], status: 'built', then: ['turn-move', 'turn-action', 'turn-end']},
-  {id: 'turn-move',  stage: 'combat', actor: 'player', does: 'Move up to speed; leaving reach offers opportunity attacks', ops: ['g/move'], status: 'built', then: ['opp-attack', 'turn-action']},
-  {id: 'turn-action', stage: 'combat', actor: 'player', does: 'Spend the action (attack, cast, dash, disengage, dodge, help, hide, use)', ops: ['g/eact', 'g/act'], status: 'partial', then: ['apply-effect', 'area', 'turn-bonus'], note: 'the table tracks that it was spent, not which action; attack and cast go through the sheet'},
-  {id: 'turn-bonus', stage: 'combat', actor: 'player', does: 'Spend the bonus action', ops: ['g/eact'], status: 'built', then: ['turn-end']},
-  {id: 'opp-attack', stage: 'combat', actor: 'player', does: 'A reactor takes or passes an opportunity attack', ops: ['g/react'], status: 'built', then: []},
-  {id: 'apply-effect', stage: 'combat', actor: 'any',   does: 'Damage, healing or a condition lands on a character', ops: ['g/fx', 'g/fxdone', 'g/proj'], status: 'built', then: ['down']},
-  {id: 'area',       stage: 'combat', actor: 'any',    does: 'A spell area is placed; saves are rolled per target', ops: ['g/tpl', 'g/tplsave', 'g/tplclose'], status: 'built', then: ['apply-effect']},
-  {id: 'down',       stage: 'combat', actor: 'dm',     does: 'Mark a token down or fled', ops: ['g/down'], status: 'built', then: ['death-saves', 'turn-end', 'fight-over']},
+  {id: 'turn-start',  stage: 'combat', actor: 'system', does: 'The next living token in order is up (a new round when the order wraps)', ops: [], status: 'built', then: ['turn-move', 'turn-action', 'turn-bonus', 'turn-end', 'bot-turn', 'join-init', 'end-fight'], note: 'entered by g/endturn or g/down'},
+  {id: 'turn-move',   stage: 'combat', actor: 'player', does: 'Move up to speed; leaving reach offers opportunity attacks', ops: ['g/move'], status: 'built', then: ['opp-attack', 'turn-action', 'turn-end']},
+  {id: 'turn-action', stage: 'combat', actor: 'player', does: 'Spend the action (attack, cast, dash, disengage, dodge, help, hide, use)', ops: ['g/eact', 'g/act'], status: 'partial', then: ['apply-effect', 'area', 'turn-bonus', 'turn-move', 'turn-end'], note: 'the table tracks that it was spent, not which one; g/act (dash, disengage) does not spend it (W3); attack and cast go through the sheet'},
+  {id: 'turn-bonus',  stage: 'combat', actor: 'player', does: 'Spend the bonus action', ops: [], status: 'built', then: ['apply-effect', 'area', 'turn-move', 'turn-end'], note: 'g/eact with act bonus'},
+  {id: 'opp-attack',  stage: 'combat', actor: 'player', does: 'A reactor takes or passes an opportunity attack', ops: ['g/react'], status: 'partial', then: [], note: 'reactions reset by the legacy tracker\'s round, not g.enc.round (W2)'},
+  {id: 'apply-effect', stage: 'combat', actor: 'any',   does: 'Damage or healing lands on a character', ops: ['g/fx', 'g/fxdone'], status: 'partial', then: ['down', 'revive', 'turn-end'], also: ['explore', 'after'], note: 'HP only, PCs only, and only bots send it today (W7)'},
+  {id: 'area',        stage: 'combat', actor: 'any',    does: 'A spell area is placed; saves are rolled per target', ops: ['g/tpl', 'g/tplsave', 'g/tplclose'], status: 'built', then: ['apply-effect'], also: ['explore', 'after']},
+  {id: 'down',        stage: 'combat', actor: 'dm',     does: 'Mark a token down or fled', ops: ['g/down'], status: 'built', then: ['death-saves', 'turn-end', 'turn-start', 'fight-over']},
+  {id: 'revive',      stage: 'combat', actor: 'dm',     does: 'Bring a downed character back into the order', ops: [], status: 'missing', then: ['turn-start'], note: 'W6: nothing clears e.down today'},
   {id: 'death-saves', stage: 'combat', actor: 'player', does: 'A character at 0 HP makes death saves', ops: [], status: 'missing', then: []},
-  {id: 'turn-end',   stage: 'combat', actor: 'player', does: 'End the turn (a bot ends its own; the DM device plays monsters)', ops: ['g/endturn'], status: 'built', then: ['turn-start']},
-  {id: 'fight-over', stage: 'combat', actor: 'system', does: 'Every foe in the order is down or fled: back to free movement with a report', ops: [], status: 'built', then: ['report']},
+  {id: 'join-init',   stage: 'combat', actor: 'system', does: 'A monster placed or revealed mid-fight joins the order', ops: [], status: 'missing', then: ['turn-start'], note: 'W4: combatants are fixed at g/init'},
+  {id: 'bot-turn',    stage: 'combat', actor: 'system', fallback: 'dm', does: 'A bot plays its seat; monsters are played on the DM device', ops: ['g/act', 'g/unplace'], status: 'built', then: ['turn-start', 'fight-over'], note: 'uses move, act, eact, endturn, down, unplace and fx; bot seats on the holding device, monsters with autopilot; "Play X\'s turn" is the DM fallback'},
+  {id: 'turn-end',    stage: 'combat', actor: 'player', does: 'End the turn', ops: ['g/endturn'], status: 'built', then: ['turn-start', 'fight-over']},
+  {id: 'end-fight',   stage: 'combat', actor: 'dm',     does: 'End the fight now: mark every remaining foe down or fled', ops: [], status: 'partial', then: ['fight-over'], note: 'a composite of g/down; no outcome (won, fled, truce, wipe) yet (W5)'},
+  {id: 'fight-over',  stage: 'combat', actor: 'system', does: 'Every foe in the order is down or fled: back to free movement with a report', ops: [], status: 'built', then: ['report'], note: 'also reached when the last foe is removed (g/unplace)'},
   // after
-  {id: 'report',     stage: 'after', actor: 'system',  does: 'Show the fight report (rounds, foes, party down)', ops: [], status: 'built', then: ['take-loot', 'rest', 'next-map']},
-  {id: 'rest',       stage: 'after', actor: 'any',     does: 'Short or long rest', ops: [], status: 'manual', then: ['next-map'], note: 'on the sheet'},
-  {id: 'next-map',   stage: 'after', actor: 'dm',      does: 'Move the party to another saved map, or leave the map', ops: ['g/leave'], status: 'built', then: ['place-party']},
-  {id: 'end-enc',    stage: 'after', actor: 'dm',      does: 'Stop the encounter (any time)', ops: ['g/enc'], status: 'built', then: [], any_time: true},
+  {id: 'report',      stage: 'after', actor: 'system',  does: 'Show the fight report (rounds, foes, party down)', ops: [], status: 'built', then: ['take-loot', 'rest', 'next-map']},
+  {id: 'rest',        stage: 'after', actor: 'any',     does: 'Short or long rest', ops: [], status: 'manual', then: [], also: ['explore', 'scene'], note: 'on the sheet'},
+  {id: 'next-map',    stage: 'after', actor: 'dm',      does: 'Move the party to another saved map, or clear the map', ops: ['g/leave'], status: 'built', then: ['place-party']},
+  // any time
+  {id: 'bot-toggle',  stage: 'party', actor: 'player', does: 'Hand a character to a bot, or take it back (AFK)', ops: ['g/autoplay'], status: 'built', then: [], any_time: true},
+  {id: 'dm-role',     stage: 'party', actor: 'dm',     does: 'Hand the DM role to another member', ops: ['g/dm'], status: 'built', then: [], any_time: true, note: 'the DM-local map record moves by whisper (exportLocal/importLocal); the host takes over if the DM leaves'},
+  {id: 'ask-dm',      stage: 'explore', actor: 'player', does: 'Ask the DM for something that needs a ruling', ops: ['g/req', 'g/reqdone'], status: 'built', then: [], any_time: true},
+  {id: 'check-roll',  stage: 'explore', actor: 'any',    does: 'Roll a check (public)', ops: ['g/roll'], status: 'built', then: [], any_time: true},
+  {id: 'secret-roll', stage: 'explore', actor: 'player', does: 'Roll in secret: whispered to the DM, never an op', ops: [], status: 'built', then: [], any_time: true},
+  {id: 'tracker',     stage: 'explore', actor: 'dm',     does: 'Log-tab tracker projection: monster HP bands, conditions, legacy turns', ops: ['g/proj'], status: 'built', then: [], any_time: true},
+  {id: 'dm-fix',      stage: 'combat', actor: 'dm',      does: 'Free move (forced), remove a token, mark down', ops: ['g/place', 'g/unplace', 'g/down'], status: 'built', then: [], any_time: true},
 ];
 
 /** Every table op that should appear in some step (or in OPS_ELSEWHERE). The spec fails when a new op is added without a place in the flow. */
@@ -69,11 +81,12 @@ export const OPS_ELSEWHERE = [];
 
 export const stageOf = id => STAGES.find(s => s.id === id);
 export const stepsIn = stage => STEPS.filter(s => s.stage === stage);
+export const stepOf = id => STEPS.find(s => s.id === id);
 export const opsInFlow = () => new Set([...STEPS.flatMap(s => s.ops), ...OPS_ELSEWHERE]);
 
-/** Which stage the table is in, from the game state alone. Mirrors the phases of g.enc. */
+/** Which stage the table is in, from the game state alone. Mirrors the phases of g.enc. No map means the party is still being assembled, however many characters are seated. */
 export function stageNow(g) {
-  if (!g.map) return Object.keys(g.cards || {}).length ? 'scene' : 'party';
+  if (!g.map) return 'party';
   const e = g.enc;
   if (!e) return 'scene';
   if (e.phase === 'rolling') return 'initiative';
@@ -81,9 +94,11 @@ export function stageNow(g) {
   return e.report ? 'after' : 'explore';
 }
 
-/** The steps open to this person right now: in the current stage, for their role, plus the any-time steps. `role` is 'dm' or 'player'. */
+/** The steps open to this person right now: in the current stage (or listing it in `also`), for their role, plus the any-time steps. `role` is 'dm' or 'player'.
+    A system step is open only to the DM and only when it has a DM fallback. */
 export function openSteps(g, role) {
   const st = stageNow(g);
-  const mine = s => s.actor === 'any' || s.actor === role || (role === 'dm' && s.actor === 'player');   // the DM can act for any seat
-  return STEPS.filter(s => s.status !== 'missing' && s.actor !== 'system' && (s.any_time || s.stage === st) && mine(s));
+  const here = s => s.any_time || s.stage === st || (s.also || []).includes(st);
+  const mine = s => s.actor === 'any' || s.actor === role || (role === 'dm' && s.actor === 'player') || (s.actor === 'system' && s.fallback === role);
+  return STEPS.filter(s => s.status !== 'missing' && here(s) && mine(s));
 }

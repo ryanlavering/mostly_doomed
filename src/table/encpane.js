@@ -1,7 +1,7 @@
 /* PD-342 E3: the Encounter card for the table drawer: start, free-movement queue, initiative, turns, end. Pure view over g.enc (see encounter.js). */
 import { combatants } from './encounter.js';
 import { playTurn } from './botrun.js';
-import { pickMonsters, place, rewardSpot, rewardFor } from '../map/scene.js';
+import { pickMonsters, place, rewardSpot, rewardFor, entrySpots } from '../map/scene.js';
 import { hideInScene, loadMapRecord, sightOn, setSight, darken } from '../map/mappane.js';
 import { fits } from '../map/path.js';
 
@@ -47,8 +47,7 @@ export function enterMap(t, g, rec) {
 export function tickEntry(t, g) {
   const e = state.entering; if (!e || !g.map) return;
   if (g.map.label !== e.label || Object.keys(g.pos).length) return;
-  const taken = [];
-  for (const k of e.party) { let spot = null; for (let y = 0; y < g.map.h && !spot; y++) for (let x = 0; x < g.map.w && !spot; x++) if (fits(g.map, x, y, 1) && g.map.cells[y * g.map.w + x] !== 'u' && !taken.some(o => o.x === x && o.y === y)) spot = { x, y }; if (spot) { taken.push(spot); t.submit('g/place', { key: k, ...spot }); } }
+  for (const sp of entrySpots(g.map, e.party)) t.submit('g/place', sp);
   state.entering = null; state.note = `The party enters ${e.label}.`; t.emit('state');
 }
 export const autopilotOn = () => { try { return localStorage.getItem('pd.table.automon') !== '0'; } catch { return true; } };

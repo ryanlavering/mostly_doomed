@@ -1,6 +1,7 @@
 /* PD-342 E2: scene population. Pure (no DOM, no pretty_dice imports): a rough challenge budget, monster picks, and placement on open floor with simple incompatibility rules
    (nothing in walls, doors, water or rough ground; not next to the party start; spread out), plus a reward spot in the farthest room. Liftable into lib/game_table. */
 import { kindAt, blocks } from './grid.js';
+import { fits } from './path.js';
 
 const MEDIUM_XP = {1: 50, 2: 100, 3: 150, 4: 250, 5: 500, 6: 600, 7: 750, 8: 1000, 9: 1100, 10: 1200};   // per-character medium encounter budget (SRD 5.1 thresholds)
 const CR_XP = {0: 10, 0.125: 25, 0.25: 50, 0.5: 100, 1: 200, 2: 450, 3: 700, 4: 1100, 5: 1800};
@@ -63,3 +64,14 @@ export function rewardSpot(map, start, taken = []) {
 }
 const LOOT = ['a pouch of 40 gp', 'a potion of healing', 'a silvered dagger', 'a scroll of Shield', 'a jeweled cup worth 100 gp', 'a +1 shield', '2 potions of healing'];
 export const rewardFor = (levels, rng = Math.random) => LOOT[Math.min(LOOT.length - 1, Math.floor(rng() * LOOT.length))];
+
+/** Where the party starts: for each key in turn, the first open, seen cell from the top left that fits a Medium token and is not already taken. Keys with no room are left out. */
+export function entrySpots(map, keys, taken = []) {
+  const used = taken.map(o => ({x: o.x, y: o.y})), out = [];
+  for (const key of keys) {
+    let spot = null;
+    for (let y = 0; y < map.h && !spot; y++) for (let x = 0; x < map.w && !spot; x++) if (fits(map, x, y, 1) && map.cells[y * map.w + x] !== 'u' && !used.some(o => o.x === x && o.y === y)) spot = {x, y};
+    if (spot) { used.push(spot); out.push({key, ...spot}); }
+  }
+  return out;
+}
