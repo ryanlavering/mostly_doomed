@@ -34,6 +34,17 @@ test('stage cards and More sections follow the stage; a choice holds until the s
   await page.evaluate(() => window.__pdTable.emit('state'));
   await expect(more(page, 'tools')).toHaveJSProperty('open', true);
   await expect(page.getByRole('button', { name: 'Reveal all' })).toBeVisible();
+  // the DM reaches Map tools from the map itself: Edit map opens the fold and brings it into view
+  await more(page, 'tools').locator('summary').click(); await expect(more(page, 'tools')).toHaveJSProperty('open', false);
+  await page.getByRole('button', { name: 'Edit map' }).click();
+  await expect(more(page, 'tools')).toHaveJSProperty('open', true);
+  await expect(more(page, 'tools').locator('summary')).toBeInViewport({ timeout: 5000 });
+  // Cast area opens its controls below the map, where the button is (PD-348.4)
+  await page.getByRole('button', { name: 'Cast area' }).click();
+  await expect(page.locator('#tabledrawer [data-spellform]')).toBeVisible();
+  const cvB = await page.locator('#tabledrawer canvas[data-map]').boundingBox(), fm = await page.locator('#tabledrawer [data-spellform]').boundingBox();
+  expect(fm.y, 'the form is below the board').toBeGreaterThan(cvB.y + cvB.height - 4);
+  await page.getByRole('button', { name: 'Cancel' }).click();
   // back to the scene: the stage changed, so the default applies again
   await page.getByRole('button', { name: 'End encounter' }).click();
   await expect(page.locator('#tabledrawer h2', { hasText: 'Set the scene' })).toBeVisible();

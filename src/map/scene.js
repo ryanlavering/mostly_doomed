@@ -11,9 +11,12 @@ export const xpOf = cr => CR_XP[crNum(cr)] ?? 0;
 export const budgetOf = levels => levels.reduce((n, l) => n + (MEDIUM_XP[Math.max(1, Math.min(10, l | 0))] || 50), 0);
 const mult = n => n <= 1 ? 1 : n === 2 ? 1.5 : n <= 6 ? 2 : n <= 10 ? 2.5 : 3;
 
+/** Domestic animals are in the monster list but are not foes (a Draft Horse is not an encounter). */
+export const LIVESTOCK = /^(draft horse|riding horse|mule|pony|donkey|camel|cow|ox|goat|sheep|pig|chicken)s?$/i;
+
 /** Pick monsters that fit the budget: random from the pool within reach of the party level, repeating until the adjusted XP would pass the budget. */
 export function pickMonsters(pool, levels, rng = Math.random, {maxCount = 6} = {}) {
-  const top = Math.max(...levels, 1), budget = budgetOf(levels), cands = pool.filter(m => { const c = crNum(m.cr); return xpOf(m.cr) > 0 && c <= top + 1 && c >= 0.125; });
+  const top = Math.max(...levels, 1), budget = budgetOf(levels), cands = pool.filter(m => { const c = crNum(m.cr); return xpOf(m.cr) > 0 && c <= top + 1 && c >= 0.125 && !LIVESTOCK.test(m.name || ''); });
   if (!cands.length) return [];
   const pick = []; let raw = 0;
   for (let guard = 0; guard < 40 && pick.length < maxCount; guard++) {

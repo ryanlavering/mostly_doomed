@@ -146,7 +146,8 @@ export const moreOpen = (id, stage, dflt, saved = {}) => saved[id] && saved[id].
 /** The Set the scene checklist, in graph order. `local` is the DM-local record {staged, loot} and `sight` whether reveal-by-sight is on. */
 export function sceneChecklist(g, local = {}, sight = false) {
   const chars = Object.values(g.cards || {}).filter(c => !c.away).length, placed = Object.keys(g.pos).filter(k => k[0] === 'c').length;
-  const hidden = (local.staged || []).length, shown = Object.keys(g.pos).filter(k => k[0] === 'm').length, loot = (local.loot || []).length + (g.loot || []).length;
+  const count = v => Array.isArray(v) ? v.length : v && typeof v === 'object' ? Object.keys(v).length : 0;   // staged tokens are an object keyed by token key; loot is a list
+  const hidden = count(local.staged), shown = Object.keys(g.pos).filter(k => k[0] === 'm').length, loot = count(local.loot) + count(g.loot);
   return [
     {id: 'map', ok: !!g.map, text: g.map ? `Map: ${g.map.label || 'Map'} (${g.map.w}×${g.map.h})` : 'No map yet'},
     {id: 'party', ok: chars > 0 && placed >= chars, text: `Party on the map: ${placed} of ${chars}`},

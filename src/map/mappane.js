@@ -297,10 +297,10 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
   if (isDM && st.withheld > 0) info.push($('p', { class: 'muted', 'data-withheld': st.withheld }, `${st.withheld} monster row${st.withheld > 1 ? 's' : ''} in the tracker ${st.withheld > 1 ? 'are' : 'is'} private: players see ${st.withheld > 1 ? 'them' : 'it'} once the token is placed visible on the map.`));
   const myKey = (g.cards[me] && g.cards[me].card.cid && g.pos['c:' + g.cards[me].card.cid]) ? 'c:' + g.cards[me].card.cid : null;
   if (isDM || myKey) {
-    if (!st.aim) (isDM ? below : kids).push($('div', { class: 'row' }, $('button', { class: 'small', onclick: () => { st.aim = { shape: 'cone', size: 15, save: 'dex', dc: 13, spell: '', x: null, y: null, dir: 0 }; st.sel = null; redo(); bring('[data-spellform]', 'start'); } }, 'Cast area')));
+    if (!st.aim) below.push($('div', { class: 'row' }, $('button', { class: 'small', onclick: () => { st.aim = { shape: 'cone', size: 15, save: 'dex', dc: 13, spell: '', x: null, y: null, dir: 0 }; st.sel = null; redo(); bring('[data-spellform]', 'start'); } }, 'Cast area')));
     else {
       const A = st.aim, num = (v, f) => { A[f] = v; };
-      kids.push($('div', { class: 'card', 'data-spellform': '' }, $('h2', {}, 'Spell area'),
+      below.push($('div', { class: 'card', 'data-spellform': '' }, $('h2', {}, 'Spell area'),
         $('div', { class: 'row' }, $('select', { 'aria-label': 'Area shape', onchange: e => { A.shape = e.target.value; redo(); } }, ...SHAPES.map(sh => $('option', Object.assign({ value: sh }, A.shape === sh ? { selected: '' } : {}), sh[0].toUpperCase() + sh.slice(1)))),
           $('select', { 'aria-label': 'Area size', onchange: e => { A.size = +e.target.value; redo(); } }, ...[5, 10, 15, 20, 25, 30, 40, 60, 90, 120].map(n => $('option', Object.assign({ value: n }, A.size === n ? { selected: '' } : {}), n + ' ft')))),
         $('div', { class: 'row' }, $('select', { 'aria-label': 'Save', onchange: e => { A.save = e.target.value; } }, ...ABILITIES.map(a => $('option', Object.assign({ value: a }, A.save === a ? { selected: '' } : {}), a.toUpperCase() + ' save'))),
@@ -319,7 +319,10 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
   }
   if (st.sel && g.pos[st.sel] && blockReason(st.sel)) info.push($('p', { class: 'muted' }, `${keyName(g, st.sel)}: ${blockReason(st.sel)}`));
   else if (st.sel && g.pos[st.sel]) { const b = budget(g, st.sel); info.push($('p', {}, `${keyName(g, st.sel)}: ${b.used}/${b.max} ft used.`, st.dest ? (st.dest.path ? ` Tap again to move ${st.dest.ft} ft${b.used + st.dest.ft > b.max ? ' (over budget)' : ''}.` : (isDM && st.free ? (' ' + (refusal(actx(), st.sel, st.dest.x, st.dest.y, g.pos[st.sel].sz || 1) || 'Tap again to move freely.')) : ' No way there.')) : ' Tap a destination.')); }
-  const zoom = $('div', { class: 'row' }, $('button', { class: 'small', onclick: () => { st.cell = Math.max(24, st.cell - 8); redo(); } }, 'Zoom −'), $('button', { class: 'small', onclick: () => { st.cell = Math.min(72, st.cell + 8); redo(); } }, 'Zoom +'));
+  const MINC = 6, step = c => c > 24 ? 8 : 4;   // zoom out far enough to see any map whole; below 24 px a cell is small, so the steps get finer
+  const fit = () => { const d = document.querySelector('#tabledrawer .mapscroll'); if (!d) return; const mh = parseFloat(getComputedStyle(d).maxHeight) || innerHeight * 0.7, w = d.clientWidth || 300;
+    st.cell = Math.max(MINC, Math.min(72, Math.floor(Math.min(w / m.w, mh / m.h)))); st.scroll = { l: 0, t: 0 }; redo(); };
+  const zoom = $('div', { class: 'row' }, $('button', { class: 'small', onclick: () => { st.cell = Math.max(MINC, st.cell - step(st.cell)); redo(); } }, 'Zoom −'), $('button', { class: 'small', onclick: () => { st.cell = Math.min(72, st.cell + step(st.cell)); redo(); } }, 'Zoom +'), $('button', { class: 'small', title: 'Zoom so the whole map is in view', onclick: fit }, 'Fit'));
   const legend = () => { const hd = haloData(); const used = [...new Set([...hd.per.values()].flat().map(l => l.toLowerCase()))].map(n => [[...hd.per.values()].flat().find(l => l.toLowerCase() === n), hd.cmap.get(n)]);
     return used.length ? $('div', { class: 'row muted', 'aria-label': 'Condition colours' }, ...used.map(([n, c]) => $('span', { style: 'display:inline-flex;align-items:center;gap:4px;font-size:.85rem' }, $('span', { style: `width:12px;height:12px;border-radius:50%;background:${c};border:1px solid #fff8;display:inline-block` }), n))) : ''; };
   /* the status strip sits ABOVE the board with a reserved height, so move feedback is never below the fold and the board does not jump between taps (5.4 session playtest) */

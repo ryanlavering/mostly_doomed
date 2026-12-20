@@ -134,7 +134,7 @@ test('@quick More sections follow the stage and role, and a choice holds until t
 });
 
 test('@quick sceneChecklist reports map, party, scene contents and the rules in graph order', () => {
-  const g = base(), c = sceneChecklist(g, { staged: [{}, {}], loot: [{}] }, true);
+  const g = base(), c = sceneChecklist(g, { staged: { 'm:Orc 1': {}, 'm:Orc 2': {} }, loot: [{}] }, true);   // staged is an object keyed by token (a Populate scene played back as "no monsters" when it was counted as a list)
   expect(c.map(i => i.id)).toEqual(['map', 'party', 'populate', 'sight', 'rules']);
   expect(c[0].text).toBe('Map: Map (10×8)');
   expect(c[1]).toMatchObject({ ok: false, text: 'Party on the map: 3 of 4' });
@@ -153,4 +153,11 @@ test('@quick entrySpots picks the same cells the party-entry loop used before', 
   }
   expect(entrySpots(makeMap(2, 1), ['c:a', 'c:b', 'c:c']).length, 'no room: the last key is left out').toBe(2);
   expect(entrySpots(makeMap(3, 1), ['c:a'], [{ x: 0, y: 0 }])[0]).toMatchObject({ x: 1, y: 0 });
+});
+
+test('@quick Populate scene never picks livestock as a foe', async () => {
+  const { pickMonsters, LIVESTOCK } = await import('../src/map/scene.js');
+  expect(LIVESTOCK.test('Draft Horse')).toBe(true); expect(LIVESTOCK.test('Wolf')).toBe(false); expect(LIVESTOCK.test('Warhorse')).toBe(false);
+  const pool = [{ name: 'Draft Horse', cr: '1/4' }, { name: 'Goblin', cr: '1/4' }];
+  for (let i = 0; i < 30; i++) for (const m of pickMonsters(pool, [1, 1], () => Math.random())) expect(m.name).not.toBe('Draft Horse');
 });
