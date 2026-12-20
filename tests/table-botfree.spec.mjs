@@ -19,23 +19,29 @@ test('@quick a bot waits until the party has started to move, then leads, sticks
   }
   expect(ends.lead).toBeGreaterThan(ends.stick); expect(ends.stick).toBeGreaterThan(ends.trail);
 });
-test('@quick a bot reacts to queued moves, and does not queue a second until more than half have moved again', () => {
+test('@quick a bot reacts to queued moves and moves again only after at least half the humans have moved since', () => {
   const g = world(), mem = newMem(seeded(3)); mem.init = 10;
   g.enc.queue.push({ id: 'p1:1', a: 'p1', key: 'c:a', path: [{ x: 9, y: 5 }] });
-  const p = freeMove(g, 'c:bot', { stance: 'stick', speed: 60 }, mem, seeded(4));
-  expect(p).not.toBeNull();
-  g.enc.queue = [];   // released
-  g.pos['c:a'] = { x: 9, y: 5, sz: 1 };   // one of two moved: not more than half (need 2 of 2 with a middling roll)
-  mem.init = 10; expect(need(mem, 2)).toBe(2);
-  expect(freeMove(g, 'c:bot', { stance: 'stick', speed: 60 }, mem, seeded(5))).toBeNull();
+  expect(freeMove(g, 'c:bot', { stance: 'stick', speed: 60 }, mem, seeded(4))).not.toBeNull();   // 1 of 2 humans is half
+  g.enc.queue = []; mem.init = 10;
+  expect(freeMove(g, 'c:bot', { stance: 'stick', speed: 60 }, mem, seeded(5))).toBeNull();   // nobody has moved since its own move
   g.pos['c:b'] = { x: 9, y: 6, sz: 1 };
-  mem.init = 10; expect(freeMove(g, 'c:bot', { stance: 'stick', speed: 60 }, mem, seeded(5))).not.toBeNull();
+  expect(freeMove(g, 'c:bot', { stance: 'stick', speed: 60 }, mem, seeded(5))).not.toBeNull();
+});
+test('@quick bots answer to the humans, not to each other', () => {
+  const g = world(); g.cards = { p1: { card: { cid: 'a' } }, p2: { card: { cid: 'b' } }, p3: { card: { cid: 'bot' }, bot: true } };
+  const mem = newMem(seeded(1)); mem.init = 10;
+  const other = { ...g.pos['c:bot'] }; g.pos['c:x'] = { x: 20, y: 2, sz: 1 }; g.cards.p4 = { card: { cid: 'x' }, bot: true };
+  observe(g, 'c:bot', mem); g.pos['c:x'] = { x: 24, y: 2, sz: 1 };   // another bot moves
+  expect(freeMove(g, 'c:bot', { stance: 'stick', speed: 60 }, mem, seeded(2))).toBeNull();
+  moveParty(g, 4);   // both humans move
+  expect(freeMove(g, 'c:bot', { stance: 'stick', speed: 60 }, mem, seeded(2))).not.toBeNull();
 });
 test('@quick the private roll shifts the threshold: high goes sooner, low later', () => {
   const m = newMem(seeded(1)); m.moves = 1;
   m.init = 18; const hi = need(m, 4); m.init = 10; const mid = need(m, 4); m.init = 2; const lo = need(m, 4);
-  expect(hi).toBeLessThan(mid); expect(mid).toBeLessThan(lo);
-  m.moves = 0; m.init = 10; expect(need(m, 4)).toBe(1);
+  expect(hi).toBeLessThan(mid); expect(mid).toBeLessThan(lo);   // 1, 2, 3 of 4
+  m.init = 10; expect(need(m, 4)).toBe(2); expect(need(m, 1)).toBe(1); expect(need(m, 3)).toBe(2);
 });
 
 import { exploreGoal } from '../src/table/botfree.js';

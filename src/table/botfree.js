@@ -1,33 +1,38 @@
 /* PD-342 E5: bots during free movement. Pure. A bot watches the other party members (their positions and queued moves), keeps a private "relative initiative" roll,
    and queues its own move after the party starts moving: leaders aim ahead of the party's average, sticklers at it, trailers behind it.
-   First move: once enough of the others have moved (a high roll needs fewer). Later moves: once more than half the party has moved again, nudged by the new roll. */
+   First move: once enough of the others have moved (a high roll needs fewer). Always: once at least half of the human players have moved since this bot last moved, nudged by its private roll. */
 import { findPath } from '../map/path.js';
 import { isMonsterKey } from './encounter.js';
 
 const d20 = rng => 1 + Math.floor(rng() * 20);
 export const newMem = rng => ({init: d20(rng), moved: new Set(), seenQ: new Set(), last: {}, dir: {x: 0, y: 0}, moves: 0});
 const party = (g, key) => Object.keys(g.pos).filter(k => k !== key && !isMonsterKey(k));
+/** Whose movement the bots answer: the human players (party entries no bot plays). A party of only bots answers to its own members. */
+export function leaders(g, key) {
+  const others = party(g, key), cards = Object.values(g.cards || {}), human = k => { const c = cards.find(x => !x.away && 'c:' + x.card.cid === k); return !c || (!c.bot && !c.seat); };   // a token with no card is treated as a person
+  const hs = others.filter(human); return hs.length ? hs : others;
+}
 const centroid = (ps) => ps.length ? {x: ps.reduce((n, p) => n + p.x, 0) / ps.length, y: ps.reduce((n, p) => n + p.y, 0) / ps.length} : null;
 
 /** Fold the table's latest state into the bot's memory: who moved, and which way the party is heading. */
 export function observe(g, key, mem) {
-  const others = party(g, key);
+  const others = leaders(g, key), lead = new Set(others);
   for (const k of others) {
     const p = g.pos[k], l = mem.last[k];
     if (l && (l.x !== p.x || l.y !== p.y)) { mem.moved.add(k); mem.dir.x += p.x - l.x; mem.dir.y += p.y - l.y; }
     mem.last[k] = {x: p.x, y: p.y};
   }
   for (const q of (g.enc && g.enc.queue) || []) {
-    if (q.key === key || isMonsterKey(q.key) || mem.seenQ.has(q.id) || !g.pos[q.key]) continue;
+    if (q.key === key || isMonsterKey(q.key) || !lead.has(q.key) || mem.seenQ.has(q.id) || !g.pos[q.key]) continue;
     mem.seenQ.add(q.id); mem.moved.add(q.key);
     const e = q.path[q.path.length - 1]; mem.dir.x += e.x - g.pos[q.key].x; mem.dir.y += e.y - g.pos[q.key].y;
   }
   return mem;
 }
-/** How many other members must have (re)moved before this bot goes. */
+/** How many of the human players must have moved since this bot last moved: at least half, nudged by its private roll. */
 export function need(mem, othersN) {
   if (othersN <= 0) return 0;
-  const base = mem.moves === 0 ? 1 : Math.floor(othersN / 2) + 1;   // first: the party has started; after: more than half moved again
+  const base = Math.ceil(othersN / 2);
   const adj = mem.init >= 16 ? -1 : mem.init <= 5 ? 1 : 0;           // a high private roll goes sooner, a low one later
   return Math.max(1, Math.min(othersN, base + adj));
 }
@@ -37,7 +42,7 @@ export function freeMove(g, key, me, mem, rng = Math.random) {
   if (!g.map || !g.enc || g.enc.phase !== 'free' || !g.pos[key]) return null;
   if (g.enc.queue.some(q => q.key === key)) return null;   // one pending move at a time
   observe(g, key, mem);
-  const others = party(g, key);
+  const others = leaders(g, key);
   if (!others.length || mem.moved.size < need(mem, others.length)) return null;
   const c = centroid(others.map(k => g.pos[k])), len = Math.hypot(mem.dir.x, mem.dir.y), ux = len ? mem.dir.x / len : 0, uy = len ? mem.dir.y / len : 0;
   const k = STANCE[me.stance || 'stick'] ?? 0, goal = {x: Math.round(c.x + ux * k), y: Math.round(c.y + uy * k)}, pos = g.pos[key];
