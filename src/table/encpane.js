@@ -84,8 +84,18 @@ export function renderEnc({ table: t, g, me, isDM, $ }) {
       kids.push($('button', { class: 'small', onclick: () => t.submit('g/enc', { stop: true }) }, 'End encounter'));
     }
   }
+  if (e.phase === 'free' && e.report) kids.push($('p', { class: 'muted', role: 'status' }, `Encounter over after ${e.report.rounds} round${e.report.rounds === 1 ? '' : 's'}: ${e.report.foes.join(', ')} down or fled${e.report.party ? `; ${e.report.party} of the party fell` : ''}.`));
   kids.push(...lootRows, ...foundRows);
   if (isDM) { const saved = (window.__pd && window.__pd.savedMaps) ? window.__pd.savedMaps() : [], sel = $('select', { 'aria-label': 'Next map' }, $('option', { value: '' }, saved.length ? 'Move the party to…' : 'No saved maps to move to'), ...saved.map(x => $('option', { value: x.id }, x.name)));
     kids.push($('div', { class: 'row' }, sel, $('button', { class: 'small', onclick: () => { const r = saved.find(x => x.id === sel.value); if (r) enterMap(t, g, r); } }, 'Go')), $('button', { class: 'small', onclick: () => t.submit('g/leave', {}) }, 'Leave to no map')); }
   return $('div', { class: 'card', 'data-key': 'enc' }, ...kids);
+}
+
+/** Damage or healing waiting for the characters on this device: one tap applies it to the sheet. */
+export function renderFx({ table: t, g, me, isDM, pd, $ }) {
+  const mine = (g.fx || []).filter(f => isDM || mineKey(g, me, f.key)); if (!mine.length) return null;
+  const name = k => nameOf(g, k);
+  return $('div', { class: 'card', 'data-pending': '', 'data-key': 'fx' }, $('h2', {}, 'For your character'), ...mine.map(f => $('div', { class: 'prow' }, $('div', { class: 'nm' }, f.label || `${name(f.key)}: ${f.kind} ${f.n}`),
+    mineKey(g, me, f.key) ? $('button', { class: 'small', onclick: () => { try { pd.charOps.hp(f.key.slice(2), f.kind, f.n); pd.save(); } catch {} t.submit('g/fxdone', { id: f.id }); } }, f.kind === 'heal' ? `Heal ${f.n}` : `Take ${f.n}`) : null,
+    $('button', { class: 'small', onclick: () => t.submit('g/fxdone', { id: f.id }) }, 'Dismiss'))));
 }

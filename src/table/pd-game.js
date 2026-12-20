@@ -28,7 +28,7 @@ const owns = (g, a, key) => key[0] === 'c' && g.cards[a] && g.cards[a].card.cid 
 export const game = {
   id: 'pretty-dice',
   dropRefused: true, hostNote: 'The host runs the connection only. The DM role stays where it is; to change the DM use "Hand over the DM role" at the bottom of this panel.',   // a refused op is never published: the log is public (see lib/game_table Table.submit)
-  init: () => ({dm: null, cards: {}, proj: null, projV: 0, feed: [], tokens: {}, reqs: [], claims: [], released: {}, map: null, pos: {}, use: {}, oa: [], tpl: [], pool: {}, loot: [], found: [], enc: null, reacted: {}, mode: {move: 'turn', diag: '555'}}),
+  init: () => ({dm: null, cards: {}, proj: null, projV: 0, feed: [], tokens: {}, reqs: [], claims: [], released: {}, map: null, pos: {}, use: {}, oa: [], tpl: [], pool: {}, loot: [], found: [], fx: [], enc: null, reacted: {}, mode: {move: 'turn', diag: '555'}}),
 
   reduce(g, op, ctx) {
     const e = reduceEnc(g, op, ctx, {dm: g.dm || ctx.host, owns, keyOk});
@@ -51,6 +51,15 @@ export const game = {
         const released = cid && g.released[cid] === a ? Object.fromEntries(Object.entries(g.released).filter(([k]) => k !== cid)) : g.released;
         const cur = g.cards[a];   // last write wins by fold order (no client version: a cleared storage must not freeze the card)
         return {...g, released, claims: cid ? g.claims.filter(c => !(c.a === a && c.cid === cid)) : g.claims, cards: {...g.cards, [a]: {card: cleanCard(d.card), away: false, token: cur && cur.token, ...(cur && cur.bot ? {bot: true} : {})}}};
+      }
+      case 'g/fx': {   // PD-342: damage or healing that lands on a character whose sheet is on another device; its player applies it with one tap
+        const key = d.key, amt = d.dmg ?? d.heal;
+        if (!keyOk(key) || key[0] !== 'c' || !Number.isInteger(amt) || amt < 0 || amt > 999 || !g.pos[key]) return g;
+        return {...g, fx: [...g.fx, {id: a + ':' + op.s, key, kind: d.heal !== undefined ? 'heal' : 'damage', n: amt, label: String(d.label || '').slice(0, 80)}].slice(-10)};
+      }
+      case 'g/fxdone': {
+        const f = g.fx.find(x => x.id === d.id);
+        return f && (a === dm || owns(g, a, f.key)) ? {...g, fx: g.fx.filter(x => x !== f)} : g;
       }
       case 'g/loot': {   // PD-342 E2: the DM puts a reward or a captive on the board (it appears when its cell is revealed)
         const x = d.x, y = d.y, kind = d.kind === 'npc' ? 'npc' : 'loot';

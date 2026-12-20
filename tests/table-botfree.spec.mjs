@@ -37,3 +37,13 @@ test('@quick the private roll shifts the threshold: high goes sooner, low later'
   expect(hi).toBeLessThan(mid); expect(mid).toBeLessThan(lo);
   m.moves = 0; m.init = 10; expect(need(m, 4)).toBe(1);
 });
+
+import { exploreGoal } from '../src/table/botfree.js';
+test('@quick a party of bots with nothing to follow heads for a reward, else the edge of the unrevealed map', () => {
+  const g = world(); g.pos = { 'c:bot': { x: 2, y: 5, sz: 1 } };
+  g.loot = [{ id: 'r', x: 20, y: 5, kind: 'loot', label: 'gem' }];
+  const p = exploreGoal(g, 'c:bot', { speed: 30 }); expect(p.length).toBe(6); expect(p[p.length - 1].x).toBeGreaterThan(2);
+  g.loot = []; g.map.cells = g.map.cells.map((c, i) => (i % g.map.w) >= 15 ? 'u' : c);
+  const q = exploreGoal(g, 'c:bot', { speed: 30 }); expect(q).not.toBeNull(); expect(q[q.length - 1].x).toBeGreaterThan(2);
+  g.map.cells = g.map.cells.map(() => 'o'); expect(exploreGoal(g, 'c:bot', { speed: 30 })).toBeNull();   // nothing left to find
+});

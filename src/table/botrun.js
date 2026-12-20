@@ -1,7 +1,7 @@
 /* PD-342 E5: the DM device plays bot turns. Reads the table state, asks bots.js for a plan, turns steps into ops and rolls.
    pd = window.__pd (bag, save, attacksOf, rollAttack, monsterInfo). Humans' characters are never edited here: a hit on one is a note for its player. */
 import { plan } from './bots.js';
-import { newMem, freeMove } from './botfree.js';
+import { newMem, freeMove, exploreGoal } from './botfree.js';
 import { activeKey, isMonsterKey } from './encounter.js';
 
 const rollDice = (expr, rng = Math.random) => { const m = /^\s*(\d+)d(\d+)\s*([+-]\s*\d+)?\s*$/.exec(String(expr || '')); if (!m) return Math.max(1, Math.floor(+expr) || 1); let t = +(m[3] || '0').replace(/\s/g, ''); for (let i = 0; i < +m[1]; i++) t += 1 + Math.floor(rng() * +m[2]); return Math.max(0, t); };
@@ -25,12 +25,19 @@ export function meOf(g, key, pd) {
   const cid = key.slice(2), ch = (pd.bag.characters || []).find(c => c.id === cid), card = (entryOf(g, key) || [0, {}])[1].card || {};
   const at = (pd.attacksOf(cid) || []).map(a => ({ ...a, range: a.ranged ? 60 : 0 }));
   const cls = String(card.cls || (ch && ch.class) || ''), ranged = at.some(a => a.ranged);
-  const supports = SUPPORT.test(cls) && (healUses[key] || 0) < 3;
-  return { key, heal: supports ? { key: 'cure', range: 5 } : null, hp: ch && ch.hp ? ch.hp.cur : card.hp ? card.hp.cur : 10, maxHp: ch && ch.hp ? ch.hp.max : card.hp ? card.hp.max : 10, speed: card.speed || 30, stance: SUPPORT.test(cls) ? 'stick' : RANGED.test(cls) ? 'trail' : 'lead', role: SUPPORT.test(cls) ? 'support' : RANGED.test(cls) && ranged ? 'ranged' : 'melee', attacks: at.length ? at : [{ key: 'improv', label: 'Improvised attack', reach: 5, bonus: 4 + Math.floor(((card.level || 1) - 1) / 4), dmg: '1d8+2' }] };
+  const hf = pd.healFor ? pd.healFor(cid) : { kind: 'standin' }, supports = SUPPORT.test(cls) && (hf.kind === 'slot' ? hf.left > 0 : hf.kind === 'standin' && (healUses[key] || 0) < 3), potion = !!(pd.hasPotion && pd.hasPotion(cid));
+  return { key, potion, heal: supports ? { key: 'cure', range: 5, kind: hf.kind } : null, hp: ch && ch.hp ? ch.hp.cur : card.hp ? card.hp.cur : 10, maxHp: ch && ch.hp ? ch.hp.max : card.hp ? card.hp.max : 10, speed: card.speed || 30, stance: SUPPORT.test(cls) ? 'stick' : RANGED.test(cls) ? 'trail' : 'lead', role: SUPPORT.test(cls) ? 'support' : RANGED.test(cls) && ranged ? 'ranged' : 'melee', attacks: at.length ? at : [{ key: 'improv', label: 'Improvised attack', reach: 5, bonus: 4 + Math.floor(((card.level || 1) - 1) / 4), dmg: '1d8+2' }] };
 }
 
 const hpFractions = (g, pd) => { const f = {}; for (const r of (pd.bag.init || {}).rows || []) if (r.hp && r.hp.max) f['m:' + r.name] = r.hp.cur / r.hp.max; for (const c of Object.values(g.cards)) if (!c.away && c.card.hp && c.card.hp.max) f['c:' + c.card.cid] = c.card.hp.cur / c.card.hp.max; for (const c of Object.values(g.cards)) if (c.bot) { const ch = (pd.bag.characters || []).find(x => x.id === c.card.cid); if (ch && ch.hp) f['c:' + c.card.cid] = ch.hp.cur / ch.hp.max; } return f; };
 const acOfKey = (g, k, pd) => { if (isMonsterKey(k)) { const r = ((pd.bag.init || {}).rows || []).find(x => x.name === k.slice(2)); if (r && r.ac) return +r.ac; const i = pd.monsterInfo(baseName(k.slice(2))); return i && i.ac ? +i.ac : 12; } const c = Object.values(g.cards).find(x => x.card.cid === k.slice(2)); return c && c.card.ac != null ? +c.card.ac : 12; };
+
+/** Healing (or damage) on a character: edited here when its sheet is on this device, otherwise offered to its player as a one-tap prompt. */
+function applyEffect(t, g, target, eff, pd, text, say, isDM) {
+  const e = entryOf(g, target), cid = target.slice(2), local = e && (pd.bag.characters || []).some(c => c.id === cid) && (e[1].seat ? isDM : e[0] === t.view().me);
+  if (local && pd.healChar && eff.heal !== undefined) { pd.healChar(cid, eff.heal); say(text + '.'); return; }
+  t.submit('g/fx', { key: target, ...eff, label: text }); say(text + ' (their player taps Heal).');
+}
 
 /** Apply damage to a target: a tracker row (monster) or a bot's own character; a human PC only gets a note. Returns {down, note}. */
 function hurt(g, k, dmg, pd, t, isDM) {
@@ -38,13 +45,15 @@ function hurt(g, k, dmg, pd, t, isDM) {
   if (isMonsterKey(k)) { const r = ((pd.bag.init || {}).rows || []).find(x => x.name === k.slice(2)); if (r && r.hp) { r.hp.cur = Math.max(0, r.hp.cur - dmg); if (r.hp.cur <= 0) { r.dead = true; pd.save(); return { down: true }; } pd.save(); return { down: false }; } loose[k] = (loose[k] ?? 7) - dmg; return loose[k] <= 0 ? { down: true } : { down: false }; }   // no tracker row: a loose 7 hp (a goblin) keeps the fight honest
   const cid = k.slice(2), mine = entryOf(g, k), ch = (pd.bag.characters || []).find(c => c.id === cid);
   if (mine && ch && ch.hp && (mine[1].seat ? isDM : mine[0] === t.view().me)) { ch.hp.cur = Math.max(0, ch.hp.cur - dmg); pd.save(); return { down: ch.hp.cur <= 0 }; }
-  return { down: false, note: ` (that is ${dmg} damage: take it on the sheet)` };
+  t.submit('g/fx', { key: k, dmg, label: `${(Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || { card: {} }).card.name || 'Your character'} takes ${dmg} damage` }); return { down: false, note: ' (their player taps Take)' };
 }
 
 /** Play one bot turn. Returns the list of notes for the DM strip. Safe to call once per turn (the caller guards). */
 export function playTurn(t, g, key, pd, { rng = Math.random, say: say0 = () => {} } = {}) {
   const isDM = t.view().me === (g.dm || t.view().host), say = n => { say0(n); if (!isDM) { try { t.submit('g/roll', { roll: { label: n.slice(0, 60), notation: 'bot', total: 0, faces: [], detail: n.slice(0, 120) } }); } catch {} } };   // a player's bot reports in the roll feed: the DM keeps the tracker
-  const me = meOf(g, key, pd), steps = plan(g, me, { hp: hpFractions(g, pd) }), name = k => k[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {}).card || {}).name || '?' : k.slice(2);
+  const me = meOf(g, key, pd);
+  if (me.potion && me.hp <= Math.ceil(me.maxHp * 0.4) && pd.drinkPotion) { const r = pd.drinkPotion(key.slice(2)); if (r && r.ok) { t.submit('g/eact', { key, act: 'action' }); say(`${(g.cards && (entryOf(g, key) || [0, { card: {} }])[1].card.name) || key} drinks a healing potion.`); t.submit('g/endturn', {}); return; } }
+  const steps = plan(g, me, { hp: hpFractions(g, pd) }), name = k => k[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {}).card || {}).name || '?' : k.slice(2);
   let pos = { ...g.pos[key] };
   for (const s of steps) {
     if (s.t === 'move') { t.submit('g/move', { key, from: { x: pos.x, y: pos.y }, path: s.path }); const l = s.path[s.path.length - 1]; pos = { ...pos, x: l.x, y: l.y }; }
@@ -61,11 +70,12 @@ export function playTurn(t, g, key, pd, { rng = Math.random, say: say0 = () => {
       const h = hurt(g, s.target, dmg, pd, t, isDM);
       say(`${name(key)} hits ${name(s.target)}${nat20 ? ' (critical)' : ''} for ${dmg}${h.note || ''}.`);
       if (h.down && isDM) t.submit('g/down', { key: s.target });
-    } else if (s.t === 'heal') {   // a stand-in for Cure Wounds: 1d8+2, three times a fight; applied to a character on this device, else announced
-      t.submit('g/eact', { key, act: 'action' }); healUses[key] = (healUses[key] || 0) + 1;
-      const amt = rollDice('1d8+2', rng), e = entryOf(g, s.target), ch = (pd.bag.characters || []).find(c => c.id === s.target.slice(2)), local = e && ch && ch.hp && (e[1].seat ? isDM : e[0] === t.view().me);
-      if (local) { ch.hp.cur = Math.min(ch.hp.max, ch.hp.cur + amt); pd.save(); }
-      say(`${name(key)} heals ${name(s.target)} for ${amt}${local ? '' : ' (they take it on their sheet)'}.`);
+    } else if (s.t === 'heal') {   // Cure Wounds from a real slot when the sheet has slots, else a stand-in (1d8+2, three a fight)
+      t.submit('g/eact', { key, act: 'action' });
+      let amt = rollDice('1d8+2', rng), how = '';
+      if (me.heal && me.heal.kind === 'slot' && pd.castHeal) { const r = pd.castHeal(key.slice(2)); if (r && r.ok) { amt += (r.level - 1) * rollDice('1d8', rng); how = ` (Cure Wounds, level ${r.level} slot)`; } else { say(`${name(key)} is out of spell slots.`); continue; } }
+      else healUses[key] = (healUses[key] || 0) + 1;
+      applyEffect(t, g, s.target, { heal: amt }, pd, `${name(key)} heals ${name(s.target)} for ${amt}${how}`, say, isDM);
     } else if (s.t === 'endturn') t.submit('g/endturn', {});
   }
   fleeCheck(t, g, key, steps, say, isDM);
@@ -90,11 +100,21 @@ export function tickBots(t, g, pd, state, opts = {}) {
   setTimeout(() => { try { playTurn(t, t.view().game, k, pd, opts); } catch (e) { console.warn('bot turn', e); t.submit('g/endturn', {}); } }, opts.delay ?? 700);   // a beat, so the table can see what happened
 }
 
-/** Free movement: each bot-played character watches the party and queues a move when its private roll says it is time (see botfree.js). */
+/** Free movement: each bot-played character watches the party and queues a move when its private roll says it is time (see botfree.js); a party of only bots has no one to follow, so after a quiet moment one of them explores toward a reward or the unrevealed edge. A bot next to a reward takes it. */
 function tickFree(t, g, pd, state, opts) {
-  const v = t.view(), isDM = v.me === (g.dm || v.host), free = state.free || (state.free = {}), rng = opts.rng || Math.random;
-  for (const k of Object.keys(g.pos)) {
-    if (k[0] !== 'c' || !botKey(g, k, false, v.me, isDM)) continue;
+  const v = t.view(), isDM = v.me === (g.dm || v.host), free = state.free || (state.free = {}), rng = opts.rng || Math.random, now = Date.now();
+  const mine = Object.keys(g.pos).filter(k => k[0] === 'c' && botKey(g, k, false, v.me, isDM));
+  for (const k of mine) {   // a reward within reach is picked up (once per reward)
+    for (const l of g.loot || []) { const p = g.pos[k], tag = k + '>' + l.id; if (Math.max(Math.abs(p.x - l.x), Math.abs(p.y - l.y)) <= (p.sz || 1) && !(state.took || (state.took = {}))[tag]) { state.took[tag] = 1; t.submit('g/take', { id: l.id, key: k }); } }
+  }
+  const sig = JSON.stringify([g.enc.queue.map(q => q.id), Object.entries(g.pos).map(([k, p]) => k + p.x + ',' + p.y)]);
+  if (sig !== state.sig) { state.sig = sig; state.quiet = now; }
+  const humans = Object.values(g.cards).some(c => !c.away && !c.bot && !c.seat);   // a person at the table is who the bots follow
+  if (!humans && mine.length && !g.enc.queue.length && now - (state.quiet || now) > (opts.exploreAfter ?? 2500) && !state.exploring) {
+    const k = mine[0], path = exploreGoal(g, k, meOf(g, k, pd));
+    if (path) { state.exploring = true; setTimeout(() => { state.exploring = false; state.quiet = Date.now(); try { const cur = t.view().game; if (cur.enc && cur.enc.phase === 'free' && !cur.enc.queue.length) t.submit('g/queue', { key: k, path }); } catch (e) { console.warn('explore', e); } }, 300 + Math.floor(rng() * 600)); }
+  }
+  for (const k of mine) {
     const mem = free[k] || (free[k] = { mem: newMem(rng), busy: false });
     if (mem.busy) continue;
     const me = meOf(g, k, pd), path = freeMove(g, k, me, mem.mem, rng);   // observes, decides, and re-rolls its private initiative when it goes

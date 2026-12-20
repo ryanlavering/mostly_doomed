@@ -213,3 +213,15 @@ test('@quick loot: the DM puts it on the board, only a character within reach (o
   op('p1', 'g/take', { id: 'n', key: 'c:c1' });
   expect(state().game.loot.map(l => l.id)).toEqual(['r']); expect(state().game.found[0]).toMatchObject({ id: 'n', kind: 'npc', by: 'Thorn' });
 });
+
+test('@quick effects on a character: anyone may post damage or healing, only its owner or the DM clears it; a fight summary is kept', () => {
+  fresh();
+  op('dm', 'g/map', { enc: '10x10:100o' }); op('p1', 'g/card', { card: { cid: 'c1', name: 'Thorn' } }); op('dm', 'g/place', { key: 'c:c1', x: 2, y: 2 });
+  op('dm', 'g/fx', { key: 'c:c1', dmg: 5, label: 'Goblin hits Thorn for 5' }); op('dm', 'g/fx', { key: 'c:c1', heal: 4 }); op('dm', 'g/fx', { key: 'c:nobody', dmg: 1 });
+  expect(state().game.fx.map(f => [f.kind, f.n])).toEqual([['damage', 5], ['heal', 4]]);
+  op('p2', 'g/fxdone', { id: state().game.fx[0].id }); expect(state().game.fx.length).toBe(2);
+  op('p1', 'g/fxdone', { id: state().game.fx[0].id }); expect(state().game.fx.length).toBe(1);
+  op('dm', 'g/place', { key: 'm:Rat', x: 5, y: 5 }); op('dm', 'g/enc', {});
+  op('dm', 'g/init', { rolls: [{ key: 'c:c1', total: 9 }, { key: 'm:Rat', total: 5 }] }); op('dm', 'g/down', { key: 'm:Rat' });
+  expect(state().game.enc.report).toMatchObject({ foes: ['Rat'], party: 0 });
+});

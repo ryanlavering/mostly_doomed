@@ -9,7 +9,7 @@ export const isMonsterKey = k => typeof k === 'string' && k[0] === 'm';
 export const QUEUE_MAX = 12;
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
 
-export const fresh = () => ({phase: 'free', queue: [], order: [], init: {}, turn: 0, round: 0, acts: {}, down: {}});
+export const fresh = () => ({phase: 'free', queue: [], order: [], init: {}, turn: 0, round: 0, acts: {}, down: {}, report: null});
 /** The key whose turn it is in combat, else null. */
 export const activeKey = g => g.enc && g.enc.phase === 'combat' ? g.enc.order[g.enc.turn] || null : null;
 /** Monster tokens a player can see right now (revealed cells, until line of sight lands: PD-339) and that are still up. */
@@ -30,7 +30,7 @@ export function checkEnd(g) {
   const e = g.enc;
   if (!e || e.phase !== 'combat') return g;
   const foes = e.order.filter(isMonsterKey);
-  if (foes.every(k => e.down[k] || !g.pos[k])) return {...g, enc: {...fresh(), down: e.down}};
+  if (foes.every(k => e.down[k] || !g.pos[k])) return {...g, enc: {...fresh(), down: e.down, report: {rounds: e.round, foes: foes.map(k => k.slice(2)), party: e.order.filter(k => !isMonsterKey(k) && e.down[k]).length}}};   // the summary the card shows
   return g;
 }
 const nextLive = (e, from, pos) => {   // the next index after `from` whose token is still on the map and not down; wrapping bumps the round

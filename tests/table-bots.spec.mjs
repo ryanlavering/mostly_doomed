@@ -61,3 +61,16 @@ test('@quick a hurt monster runs two turns, then leaves the map; a support bot h
   expect(said.join(' ')).toMatch(/Cleric heals Fighter for \d+/);
   expect(subs.some(s => s[0] === 'g/eact')).toBe(true); expect(subs.some(s => s[0] === 'g/endturn')).toBe(true);
 });
+
+test('@quick a monster hit on a character whose sheet is elsewhere becomes a one-tap prompt; a slot caster heals with Cure Wounds', () => {
+  const room = makeMap(14, 8), subs = [], t = { view: () => ({ me: 'dm', host: 'dm', game: {} }), submit: (k, d) => subs.push([k, d]) };
+  const g = { dm: 'dm', map: room, mode: { diag: '555' }, cards: { p1: { card: { cid: 'h', name: 'Hana', hp: { cur: 9, max: 9 }, ac: 5 } } }, pos: { 'c:h': { x: 3, y: 3, sz: 1 }, 'm:Goblin 1': { x: 4, y: 3, sz: 1 } }, enc: { phase: 'combat', order: ['m:Goblin 1'], down: {} } };
+  const pd = { bag: { init: { rows: [] }, characters: [] }, save() {}, monsterInfo: () => ({ speed: 30, ac: 15, attacks: [{ name: 'Scimitar', toHit: 9, damage: '1d6+2' }] }), attacksOf: () => [], rollAttack: () => ({ ok: false }) };
+  playTurn(t, g, 'm:Goblin 1', pd, { rng: () => 0.99 });
+  expect(subs.find(s => s[0] === 'g/fx')[1]).toMatchObject({ key: 'c:h' });
+  subs.length = 0;
+  const g2 = { dm: 'dm', map: room, mode: { diag: '555' }, cards: { p1: { card: { cid: 'c', name: 'Cleric', cls: 'Cleric', hp: { cur: 8, max: 8 } }, bot: true }, p2: { card: { cid: 'f', name: 'Fighter', hp: { cur: 2, max: 20 } } } }, pos: { 'c:c': { x: 3, y: 3, sz: 1 }, 'c:f': { x: 4, y: 3, sz: 1 }, 'm:Goblin 1': { x: 9, y: 3, sz: 1 } }, enc: { phase: 'combat', order: ['c:c'], down: {} } };
+  const cast = []; const pd2 = { ...pd, bag: { init: { rows: [] }, characters: [{ id: 'c', hp: { cur: 8, max: 8 } }] }, attacksOf: () => [{ key: 'mace', reach: 5, bonus: 3, damageKey: 'dmg' }], healFor: () => ({ kind: 'slot', left: 2 }), castHeal: id => { cast.push(id); return { ok: true, level: 1 }; } };
+  const said = []; playTurn({ ...t, view: () => ({ me: 'p1', host: 'dm', game: {} }) }, g2, 'c:c', pd2, { say: n => said.push(n) });
+  expect(cast).toEqual(['c']); expect(said.join(' ')).toMatch(/Cure Wounds/); expect(subs.some(s => s[0] === 'g/fx' && s[1].heal)).toBe(true);
+});

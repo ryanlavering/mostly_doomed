@@ -8,7 +8,7 @@ import { passivePerception, speedOf } from '../characters.js';
 import { acOf } from '../armor.js';
 const acNow = ch => { try { const a = (!ch.system || ch.system === '5e') && acOf(ch, null); return a && Number.isFinite(a.ac) ? a.ac : ch.ac; } catch { return ch.ac; } };   // the sheet's worked-out AC (armor, Unarmored Defense...), the typed AC as fallback
 import { renderMap, publishMap, revealDue, bgWhisper, exportLocal, importLocal, loadLocal, hiddenRowsOf, monsterWithheld, noteWithheld, mapNote } from '../map/mappane.js';
-import { renderEnc, rollInitiative, tickEntry } from './encpane.js';
+import { renderEnc, renderFx, rollInitiative, tickEntry } from './encpane.js';
 import { tickBots } from './botrun.js';
 import { showCover } from './passcover.js';
 import { activeKey } from './encounter.js';
@@ -75,6 +75,7 @@ function renderGame({ table: t, view, $ }) {
         r.hp ? $('span', { class: 'st' }, `${r.hp.cur}/${r.hp.max}`) : null, $('span', { class: 'band ' + r.band }, r.band)))));
   } else kids.push($('div', { class: 'card' }, $('p', { class: 'muted' }, isDM ? 'Add rows in the Log tab tracker. Players appear when a row carries their character\'s exact name. Monsters stay private until their token is on the board (or, before a map exists, tick Show monsters).' : 'Waiting for the DM to start an encounter.')));
   kids.unshift(renderMap({ table: t, view, $, isDM, onChange: () => t.emit('state'), waiting: inbox.offer ? ['a DM hand-over'] : [] }));   // the board comes first: it is what a table looks at (F-8)
+  { const fx = renderFx({ table: t, g, me, isDM, pd: pd(), $ }); if (fx) kids.splice(1, 0, fx); }
   { const ec = renderEnc({ table: t, g, me, isDM, $ }); if (ec) kids.splice(1, 0, ec); }
   /* spell areas (5.3e): who is hit, who has saved. Rolling goes through the 5.0 hook when it exists, never automatically (JC-138/139); until then the owner or DM marks pass/fail by hand */
   if (g.tpl.length) {
@@ -199,6 +200,10 @@ function tick() {
   { const ak = activeKey(g), prev = last.active; last.active = ak;   // PD-342 E4: after my turn, cover the screen for the next person (opt-in: 'Pass the device after my turn')
     if (prev && ak !== prev && LS('pd.table.passafter') === '1' && g.cards[me] && prev === 'c:' + g.cards[me].card.cid) showCover(`Pass the device${ak ? ': ' + (ak[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === ak.slice(2)) || {}).card || {}).name || '' : ak.slice(2)) + ' is up' : ''}`); }
   tickBots(table, g, pd(), last.bots = last.bots || {}, { autoMonsters: LS('pd.table.automon') !== '0', say: mapNote });   // PD-342: a character flagged as bot-played is played by the device that holds it (its player's, or the DM's for a seat); the DM device plays monsters
+  if (dm === me && g.enc && g.enc.phase === 'free' && g.enc.queue.length && LS('pd.table.autorelease') !== '0') {   // PD-342: a bot's queued move is released for the DM (a person's is the DM's to release)
+    const q = g.enc.queue[0], e = Object.values(g.cards).find(c => !c.away && 'c:' + c.card.cid === q.key);
+    if (e && e.bot && last.rel !== q.id) { last.rel = q.id; setTimeout(() => { try { const cur = table.view().game; if (cur.enc && cur.enc.queue[0] && cur.enc.queue[0].id === q.id) table.submit('g/qgo', {}); } catch {} }, 600); }
+  }
   if (dm === me) tickEntry(table, g);
   if (dm === me) revealDue(table, g);   // PD-342: hidden monsters, rewards and captives join the board when their cell is revealed
   if (dm === me && g.enc && g.enc.phase === 'rolling') { if (!last.rolling) { last.rolling = true; const mi = n => { try { const i = pd().monsterInfo(n.replace(/\s+\d+$/, '')); return i ? i.mods.dex : 0; } catch { return 0; } }; table.submit('g/init', { rolls: rollInitiative(g, mi) }); } } else last.rolling = false;   // PD-342: a visible monster starts initiative by itself

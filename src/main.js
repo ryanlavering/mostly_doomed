@@ -136,7 +136,7 @@ const shapeK=(id,n,pips)=>{ const k=numkEnsure(numkKey(id,pips)); if(!k) return 
 import { straddlePlan, decalPieces, decalScale, STRADDLE_FAMILIES } from './straddle.js';
 import { U, makeMaterial, makeUniforms } from './material.js';
 import { STONES, STONE_KEYS, SUBSTRATES, bindState, hsl, pickPaint } from './substrates.js';
-import { STAT_NAMES, sheetRolls, listedSpells, enableDebugSystems } from './characters.js';
+import { STAT_NAMES, sheetRolls, listedSpells, enableDebugSystems, hasSlots, slotsLeft } from './characters.js';
 import { acOf } from './armor.js';
 import { levelOf } from './sheetmath.js';
 import { effectsOf } from './effects.js';
@@ -3406,6 +3406,12 @@ window.__pd.newCharacter=()=>new Promise(res=>{ const id=chars.ops.create('New c
 window.__pd.savedMaps=()=>(bag.maps||[]).map(m=>({...m}));   // PD-342 E2: maps saved in the bag
 window.__pd.saveMap=(name,rec)=>{ if(!rec||typeof rec.enc!=='string') return null; bag.maps=bag.maps||[]; const nm=String(name||rec.label||'Map').slice(0,40), cur=bag.maps.find(m=>m.name===nm), id=cur?cur.id:('map-'+Date.now().toString(36)), o={id,name:nm,enc:rec.enc,unrevealed:rec.unrevealed||[],secret:rec.secret||[]}; if(cur) Object.assign(cur,o); else bag.maps.push(o); save(); return id; };
 window.__pd.deleteMap=id=>{ bag.maps=(bag.maps||[]).filter(m=>m.id!==id); save(); };
+window.__pd.healFor=cid=>{ const c=chars.ops.find(cid); if(!c) return {kind:'none'}; return hasSlots(c)?{kind:'slot',left:slotsLeft(c).reduce((a,b)=>a+b,0)}:{kind:'standin'}; };   // PD-342: where a support bot's heal comes from
+window.__pd.castHeal=cid=>{ const r=chars.ops.castSpell(cid,1,'Cure Wounds'); return r&&!r.none?{ok:true,level:r.level}:{ok:false}; };
+window.__pd.healChar=(cid,n)=>{ const r=chars.ops.hp(cid,'heal',n); return !!(r&&r.ok); };
+const potionOf=cid=>{ const c=chars.ops.find(cid); return c&&(c.items||[]).find(i=>/healing/i.test(i.name)&&!(i.uses===0)); };
+window.__pd.hasPotion=cid=>!!potionOf(cid);
+window.__pd.drinkPotion=cid=>{ const it=potionOf(cid); if(!it) return {ok:false}; const r=chars.ops.useItem(cid,it.id); save(); return {ok:!!(r&&r.ok)}; };
 window.__pd.monsterPool=()=>allPacks().flatMap(p=>p.monsters||[]);   // PD-342 E2: every monster record, for scene population
 window.__pd.monsterInfo=name=>monsterInfo(monsterByName(name));   // H3: size, speed in feet, ability mods, attacks with reach
 window.__pd.trackerRows=()=>{ const I=bag.init||{rows:[],turn:0,round:1}; return {round:I.round,turn:I.turn,rows:I.rows.map(r=>{ const m=r.kind!=='pc'&&!r.cid?monsterInfo(monsterByName(r.name)):null; return {name:r.name,total:r.total,kind:r.kind||null,cid:r.cid||null,hp:r.hp||null,ac:r.ac??(m?m.ac:null),dead:!!r.dead,size:m?m.size:null,speed:m?m.speed:null}; })}; };

@@ -54,3 +54,21 @@ export function freeMove(g, key, me, mem, rng = Math.random) {
   const limit = Math.max(1, Math.floor((me.speed || 30) / 5));
   return best.path.slice(0, limit);
 }
+
+/** A pure-bot party with nothing to follow: head for a visible reward, else the nearest edge of the unrevealed map. Returns a path (trimmed to the bot's speed) or null. */
+export function exploreGoal(g, key, me) {
+  if (!g.map || !g.pos[key]) return null;
+  const pos = g.pos[key], oth = Object.entries(g.pos).filter(([o]) => o !== key).map(([o, p]) => ({...p, hostile: isMonsterKey(o)})), diag = (g.mode && g.mode.diag) || '555';
+  const goals = (g.loot || []).map(l => ({x: l.x, y: l.y}));
+  if (!goals.length) {   // the frontier: open revealed cells that touch an unrevealed one
+    const {w, h, cells} = g.map, at = (x, y) => (x < 0 || y < 0 || x >= w || y >= h) ? 's' : cells[y * w + x];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if ('od'.includes(at(x, y)) && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => at(x + dx, y + dy) === 'u')) goals.push({x, y});
+  }
+  let best = null;
+  for (const gl of goals.sort((a, b) => Math.hypot(a.x - pos.x, a.y - pos.y) - Math.hypot(b.x - pos.x, b.y - pos.y)).slice(0, 6)) {
+    const adj = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => ({x: gl.x + dx, y: gl.y + dy}));
+    for (const c of adj) { if (c.x === pos.x && c.y === pos.y) continue; const p = findPath(g.map, pos, c, oth, diag); if (p && (!best || p.ft < best.ft)) best = p; }
+  }
+  if (!best || !best.path.length) return null;
+  return best.path.slice(0, Math.max(1, Math.floor(((me && me.speed) || 30) / 5)));
+}

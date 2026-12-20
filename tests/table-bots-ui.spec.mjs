@@ -106,3 +106,29 @@ test('bots in free movement follow the party: they queue after a human moves', a
   await page.evaluate(() => { const t = window.__pdTable; t.submit('g/queue', { key: 'c:thorn', path: [{ x: 2, y: 1 }, { x: 3, y: 1 }, { x: 4, y: 1 }] }); });
   await page.waitForFunction(c => window.__pdTable.view().game.enc.queue.some(q => q.key === 'c:' + c), cid, { timeout: 15000 });
 });
+
+test('a party of only bots walks to a reward on its own and takes it', async ({ app, page, context }) => {
+  test.setTimeout(120000);
+  await app.open({ query: 'tablenet=loopback' });
+  await page.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); });
+  await app.nav.toPlay(); await page.click('#partybtn');
+  await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
+  await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
+  await page.getByRole('button', { name: 'Create map' }).click();
+  await page.waitForFunction(() => !!window.__pdTable.view().game.map);
+  await addBots(page, 2);
+  await page.evaluate(() => { const t = window.__pdTable, cs = Object.values(t.view().game.cards).filter(c => c.bot); cs.forEach((c, i) => t.submit('g/place', { key: 'c:' + c.card.cid, x: 1, y: 1 + i })); t.submit('g/loot', { id: 'gem', x: 8, y: 8, label: 'a gem' }); t.submit('g/enc', {}); });
+  await page.waitForFunction(() => window.__pdTable.view().game.found.some(f => f.id === 'gem'), null, { timeout: 90000 });
+});
+
+test('damage aimed at a human character is a one-tap prompt on their device that edits their sheet', async ({ app, page, context }) => {
+  const b = await twoPlayers(app, page, context);
+  await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
+  await page.getByRole('button', { name: 'Create map' }).click();
+  await until(b, () => !!window.__pdTable.view().game.map);
+  await page.evaluate(() => { const t = window.__pdTable; t.submit('g/place', { key: 'c:thorn', x: 1, y: 1 }); t.submit('g/fx', { key: 'c:thorn', dmg: 4, label: 'Goblin hits Thorn for 4' }); });
+  const hp0 = await b.evaluate(() => window.__pd.bag.characters.find(c => c.id === 'thorn').hp.cur);
+  await b.getByRole('button', { name: 'Take 4' }).click();
+  await b.waitForFunction(h => window.__pd.bag.characters.find(c => c.id === 'thorn').hp.cur === h - 4, hp0);
+  await until(page, () => window.__pdTable.view().game.fx.length === 0);
+});
