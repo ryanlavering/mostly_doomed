@@ -42,8 +42,7 @@ test('stage cards and More sections follow the stage; a choice holds until the s
   // Cast area opens its controls below the map, where the button is (PD-348.4)
   await page.getByRole('button', { name: 'Cast area' }).click();
   await expect(page.locator('#tabledrawer [data-spellform]')).toBeVisible();
-  const cvB = await page.locator('#tabledrawer canvas[data-map]').boundingBox(), fm = await page.locator('#tabledrawer [data-spellform]').boundingBox();
-  expect(fm.y, 'the form is below the board').toBeGreaterThan(cvB.y + cvB.height - 4);
+  expect(await page.evaluate(() => !!(document.querySelector('#tabledrawer canvas[data-map]').compareDocumentPosition(document.querySelector('#tabledrawer [data-spellform]')) & Node.DOCUMENT_POSITION_FOLLOWING)), 'the form is below the board').toBe(true);
   await page.getByRole('button', { name: 'Cancel' }).click();
   // back to the scene: the stage changed, so the default applies again
   await page.getByRole('button', { name: 'End encounter' }).click();

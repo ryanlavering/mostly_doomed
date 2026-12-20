@@ -7,7 +7,7 @@ import { projectTracker, publicCard, publicRoll, rebuildTracker } from './projec
 import { passivePerception, speedOf } from '../characters.js';
 import { acOf } from '../armor.js';
 const acNow = ch => { try { const a = (!ch.system || ch.system === '5e') && acOf(ch, null); return a && Number.isFinite(a.ac) ? a.ac : ch.ac; } catch { return ch.ac; } };   // the sheet's worked-out AC (armor, Unarmored Defense...), the typed AC as fallback
-import { renderMap, publishMap, revealDue, autoReveal, resolveDoors, bgWhisper, exportLocal, importLocal, loadLocal, hiddenRowsOf, monsterWithheld, noteWithheld, mapNote } from '../map/mappane.js';
+import { renderMap, publishMap, revealDue, autoReveal, resolveDoors, bgWhisper, exportLocal, importLocal, loadLocal, hiddenRowsOf, clearLocal, monsterWithheld, noteWithheld, mapNote } from '../map/mappane.js';
 import { renderEnc, renderFx, renderDoors, rollInitiative, tickEntry, autopilotOn } from './encpane.js';
 import { renderNow } from './nowpane.js';
 import { stageNow } from './flow.js';
@@ -83,7 +83,12 @@ function assemble({ t, g, me, isDM, $, B, board, tools, nowOpts }) {
     const edit = $('button', { class: 'small', 'aria-label': 'Edit map', title: 'Open Map tools: new map, sample, saved maps, picture, what players see', onclick: () => {
       saveMore('tools', stage, true); t.emit('state');
       setTimeout(() => { const d = document.querySelector('#tabledrawer details[data-more="tools"]'); if (d) { d.open = true; d.scrollIntoView({ block: 'start', behavior: 'smooth' }); } }, 80); } }, 'Edit map');
-    if (h) { h.replaceWith(row); row.append(h, edit); }
+    const over = $('button', { class: 'small', 'aria-label': 'Start over', title: 'End the encounter and clear the map for everyone', onclick: () => { inbox.confirmOver = true; t.emit('state'); } }, 'Start over');
+    if (h) { h.replaceWith(row); row.append(h, $('div', { class: 'row' }, edit, over)); }
+    if (inbox.confirmOver) out.push($('div', { class: 'card', role: 'alertdialog', 'aria-label': 'Start over?', 'data-confirm-over': '' }, $('h2', {}, 'Start over?'),
+      $('p', {}, 'This ends the encounter and clears the map, tokens and hidden monsters for everyone. Your saved maps and characters stay.'),
+      $('div', { class: 'row' }, $('button', { onclick: () => { inbox.confirmOver = false; t.submit('g/leave', {}); clearLocal(t); applyInit({ rows: [], turn: 0, round: 1 }); t.emit('state'); } }, 'Start over'),
+        $('button', { class: 'small', onclick: () => { inbox.confirmOver = false; t.emit('state'); } }, 'Cancel'))));
   }
   out.push(...B.needs);
   if (stage === 'party') {   // the party is the stage card until a map exists; choosing a map is its last step
