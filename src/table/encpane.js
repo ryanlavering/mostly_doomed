@@ -2,6 +2,7 @@
 import { combatants } from './encounter.js';
 import { nowState, sceneChecklist } from './now.js';
 import { playTurn } from './botrun.js';
+import { unpopulate } from '../map/mappane.js';
 import { pickMonsters, place, rewardSpot, rewardFor, entrySpots } from '../map/scene.js';
 import { hideInScene, loadMapRecord, sightOn, setSight, darken, loadLocal } from '../map/mappane.js';
 import { fits } from '../map/path.js';
@@ -22,12 +23,16 @@ export function rollInitiative(g, monsterMod = () => 0) {
 const CAPTIVES = ['Mira the cartographer', 'Old Bram', 'A young squire', 'Sister Odalys'];
 const SIZE = {Tiny: 1, Small: 1, Medium: 1, Large: 2, Huge: 3, Gargantuan: 4};
 /** Fill the scene (DM): monsters sized to the party on plain floor away from the party, tracker rows for them, a reward in the far room. Returns a note for the DM. */
+const recent = [];   // names picked lately: the next Populate steers away from them
 export function populate(t, g, pd, rng = Math.random) {
   const party = Object.keys(g.pos).filter(k => k[0] === 'c'); if (!party.length || !g.map) return 'Place at least one character on the map first.';
   const levels = Object.values(g.cards).filter(c => !c.away).map(c => Number(c.card.level) || 1), lv = levels.length ? levels : [1];
   const start = { x: Math.round(party.reduce((n, k) => n + g.pos[k].x, 0) / party.length), y: Math.round(party.reduce((n, k) => n + g.pos[k].y, 0) / party.length) };
-  const picks = pickMonsters(pd.monsterPool(), lv, rng), taken = Object.values(g.pos);
+  const gone = unpopulate(t);   // Populate again starts over instead of piling on
+  { const rows0 = (pd.bag.init && pd.bag.init.rows) || []; if (gone.length && pd.bag.init) pd.bag.init.rows = rows0.filter(r => !gone.some(n => r.name === n)); }
+  const picks = pickMonsters(pd.monsterPool(), lv, rng, { avoid: recent }), taken = Object.values(g.pos);
   const spots = place(g.map, picks.map(m => ({ sz: SIZE[m.size] || 1 })), start, rng, { taken }), counts = {}, rows = [], hidden = [];
+  recent.push(...picks.map(m => m.name)); recent.splice(0, Math.max(0, recent.length - 6));
   picks.forEach((m, i) => { if (!spots[i]) return; const n = counts[m.name] = (counts[m.name] || 0) + 1, name = `${m.name} ${n}`; hidden.push({ key: 'm:' + name, x: spots[i].x, y: spots[i].y, sz: SIZE[m.size] || 1 }); rows.push({ name, total: 0, kind: 'npc', ac: m.ac, hp: { cur: m.hp, max: m.hp } }); });
   const init = pd.bag.init || (pd.bag.init = { round: 1, turn: 0, rows: [] }); init.rows = [...(init.rows || []), ...rows]; try { pd.save(); } catch {}
   const used = Object.values(g.pos).concat(spots.filter(Boolean)), r = rewardSpot(g.map, start, used), what = rewardFor(lv, rng), loot = [];
@@ -64,7 +69,7 @@ export function renderScene({ table: t, g, $ }) {
   return $('div', { class: 'card', 'data-key': 'enc', 'data-stage': 'scene' }, $('h2', {}, 'Set the scene'),
     row(by.map),
     row(by.party, unplaced.length ? $('button', { class: 'small', title: 'Put every unplaced character on the first open cells', onclick: placeParty }, 'Place party') : null),
-    row(by.populate, canPop ? $('button', Object.assign({ class: 'small', title: placed ? '' : 'Place someone first', onclick: () => { const n = populate(t, g, window.__pd); try { window.__pdMapNote && window.__pdMapNote(n); } catch {} state.note = n; t.emit('state'); } }, placed ? {} : { disabled: '' }), 'Populate scene') : null),
+    row(by.populate, canPop ? $('button', Object.assign({ class: 'small', title: placed ? '' : 'Place someone first', onclick: () => { const n = populate(t, g, window.__pd); try { window.__pdMapNote && window.__pdMapNote(n); } catch {} state.note = n; t.emit('state'); } }, placed ? {} : { disabled: '' }), by.populate.ok ? 'Populate again' : 'Populate scene') : null),
     $('div', { class: 'prow' }, sightBox($, t)),
     row(by.rules),
     $('p', { class: 'muted' }, 'Start encounter (above) sends the map to players and opens free movement. A visible monster starts initiative.'),

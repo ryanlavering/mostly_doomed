@@ -15,12 +15,13 @@ const mult = n => n <= 1 ? 1 : n === 2 ? 1.5 : n <= 6 ? 2 : n <= 10 ? 2.5 : 3;
 export const LIVESTOCK = /^(draft horse|riding horse|mule|pony|donkey|camel|cow|ox|goat|sheep|pig|chicken)s?$/i;
 
 /** Pick monsters that fit the budget: random from the pool within reach of the party level, repeating until the adjusted XP would pass the budget. */
-export function pickMonsters(pool, levels, rng = Math.random, {maxCount = 6} = {}) {
+export function pickMonsters(pool, levels, rng = Math.random, {maxCount = 6, avoid = []} = {}) {
   const top = Math.max(...levels, 1), budget = budgetOf(levels), cands = pool.filter(m => { const c = crNum(m.cr); return xpOf(m.cr) > 0 && c <= top + 1 && c >= 0.125 && !LIVESTOCK.test(m.name || ''); });
   if (!cands.length) return [];
+  const fresh = cands.filter(m => !avoid.includes(m.name)), from = fresh.length >= 3 ? fresh : cands;   // vary between runs when there is room to
   const pick = []; let raw = 0;
   for (let guard = 0; guard < 40 && pick.length < maxCount; guard++) {
-    const m = cands[Math.floor(rng() * cands.length)], next = raw + xpOf(m.cr);
+    const m = from[Math.floor(rng() * from.length)], next = raw + xpOf(m.cr);
     if (next * mult(pick.length + 1) > budget * 1.1) { if (pick.length) break; else continue; }
     pick.push(m); raw = next;
     if (raw * mult(pick.length) >= budget * 0.8) break;

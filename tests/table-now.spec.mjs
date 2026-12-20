@@ -161,3 +161,10 @@ test('@quick Populate scene never picks livestock as a foe', async () => {
   const pool = [{ name: 'Draft Horse', cr: '1/4' }, { name: 'Goblin', cr: '1/4' }];
   for (let i = 0; i < 30; i++) for (const m of pickMonsters(pool, [1, 1], () => Math.random())) expect(m.name).not.toBe('Draft Horse');
 });
+
+test('pickMonsters steers away from recently picked names when there is room', async () => {
+  const { pickMonsters } = await import('../src/map/scene.js');
+  const pool = ['A', 'B', 'C', 'D', 'E'].map(name => ({ name, cr: '1/4', size: 'Medium' }));
+  let n = 0; const rng = () => ((n++ * 0.37) % 1);
+  for (let i = 0; i < 20; i++) for (const m of pickMonsters(pool, [1], rng, { avoid: ['A', 'B'] })) expect(['A', 'B']).not.toContain(m.name);
+});

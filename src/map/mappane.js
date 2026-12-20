@@ -98,6 +98,14 @@ export function hideInScene(t, { monsters = [], loot = [] }) {
   m.staged = { ...(m.staged || {}) }; for (const q of monsters) { m.staged[q.key] = { x: q.x, y: q.y, sz: q.sz || 1, reach: 5, auto: true };   /* auto: Populate scene may reveal it by itself; a token the DM hid by hand never does */ m.hiddenRows = [...new Set([...(m.hiddenRows || []), q.key.slice(2)])]; }
   m.loot = [...(m.loot || []), ...loot]; saveLocal(t, m); return true;
 }
+/** Populate again starts over: forget the hidden auto monsters and the generated reward and captive; returns the monster names removed (their tracker rows go too). */
+export function unpopulate(t) {
+  if (!st.local) st.local = loadLocal(t); const m = st.local; if (!m) return [];
+  const gone = Object.entries(m.staged || {}).filter(([k, p]) => k[0] === 'm' && p.auto).map(([k]) => k.slice(2));
+  m.staged = Object.fromEntries(Object.entries(m.staged || {}).filter(([k, p]) => !(k[0] === 'm' && p.auto)));
+  m.hiddenRows = (m.hiddenRows || []).filter(r => !gone.includes(r));
+  m.loot = (m.loot || []).filter(l => l.id !== 'reward' && l.id !== 'captive'); saveLocal(t, m); return gone;
+}
 /** Called from the DM's poll: anything hidden whose cell players can now see comes onto the board. */
 export function revealDue(t, g) {
   if (!st.local) st.local = loadLocal(t); const m = st.local; if (!m || !g.map) return 0;

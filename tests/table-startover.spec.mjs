@@ -21,3 +21,27 @@ test('DM Start over asks first, Cancel keeps the map, confirm clears it', async 
   await page.waitForFunction(() => !window.__pdTable.view().game.map, null, { timeout: 5000 });
   await expect(page.locator('#tabledrawer h2', { hasText: 'Assemble party' })).toBeVisible();
 });
+
+test('Populate again replaces the hidden monsters and rewards instead of adding to them', async ({ app, page }) => {
+  test.setTimeout(90000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await app.open({ query: 'tablenet=loopback&seed=11' });
+  await app.nav.toPlay(); await page.click('#partybtn');
+  await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
+  await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
+  await page.getByRole('button', { name: 'Random character', exact: true }).click();
+  await page.waitForFunction(() => document.querySelector('#tabledrawer select[aria-label="Add a character to the party"]').options.length > 1);
+  await page.locator('#tabledrawer select[aria-label="Add a character to the party"]').selectOption({ index: 1 });
+  await page.getByRole('button', { name: 'Add to party' }).click();
+  await page.getByRole('button', { name: 'Create map' }).click();
+  await page.waitForFunction(() => !!window.__pdTable.view().game.map);
+  await page.getByRole('button', { name: 'Place party' }).click();
+  const rec = () => page.evaluate(() => { const k = Object.keys(localStorage).find(x => x.startsWith('pd.table.map.')); const j = JSON.parse(localStorage[k]); return { mons: Object.keys(j.staged || {}).length, rows: (window.__pd.bag.init.rows || []).filter(r => r.kind === 'npc').length, loot: (j.loot || []).length }; });
+  await page.getByRole('button', { name: 'Populate scene' }).click();
+  const one = await rec(); expect(one.mons).toBeGreaterThan(0);
+  await page.getByRole('button', { name: 'Populate again' }).click();
+  const two = await rec();
+  expect(two.rows, 'tracker rows are replaced, not added').toBeLessThanOrEqual(6);
+  expect(two.loot, 'one reward (and at most one captive)').toBeLessThanOrEqual(2);
+  expect(two.mons).toBeLessThanOrEqual(6);
+});
