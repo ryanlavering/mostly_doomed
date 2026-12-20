@@ -44,8 +44,12 @@ Branch `v5.1-e2e` off v5.1-dev (renamed from `spike/encounter-e2e`: a slash woul
 - **E4 Seats:** a bot is a flag on the party entry (`g/seat`, `g/autoplay`), changeable so a player can go AFK; the device holding the character plays its bot turns. Hand-off cover (`passcover.js`, double-tap to reveal, optional after my turn). Damage and healing aimed at a character on another device is a one-tap prompt (`g/fx`).
 - **E5 Bots and playtest:** `bots.js` (combat plans: melee rush and dash, ranged keep-away, hurt retreat, support heal), `botfree.js` (free movement: lead, stick or trail by role; a bot moves once at least half the human players have moved since its last move, nudged by a private roll; a bot-only party explores toward a reward or the unrevealed edge), `botrun.js` (plays turns; Cure Wounds from real slots, potions, stand-in heal), `harness.js` (seeded reducer playthrough), `tests/e2e-encounter-run.spec.mjs` (UI playthrough with replay).
 
+## Added after the first round
+- **Line of sight (PD-345, PD-339):** `src/map/los.js` (walls, closed, locked and secret doors block; open doors and cover do not; 12-cell radius). Populate scene starts the board dark and turns on "Reveal the map by line of sight": cells any party token sees are revealed for good, and monsters, rewards and captives appear when their cell does. The toggle is in the Encounter card; it is off for maps the DM runs by hand.
+- **Healing allies (PD-344):** support bots with slots cast Healing Word (bonus action, 60 ft) on a badly hurt ally and keep their action; any bot with a healing potion hands it to a badly hurt ally next to it.
+
 ## Not done
-Several players per device with separate characters (PD-343); healing for allies by potion or Healing Word (PD-344); line-of-sight reveal and secret hand-placed tokens (PD-345); rewards as items on the character sheet; an LLM bot brain (bring-your-own key, JC-103); phone playtest by the owner.
+Several players per device with separate characters (PD-343); a potion thrown or Healing Word at an ally beyond the first level choice; secret positions for tokens the DM places by hand (the rest of PD-345); rewards as items on the character sheet; an LLM bot brain (bring-your-own key, JC-103); phone playtest by the owner.
 
 ## Testing notes
 Set `PD_PORT=8125` for this worktree (8124 may be another checkout's server). Golden files are re-recorded with `PD_GOLDEN=record`.
