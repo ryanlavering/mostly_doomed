@@ -472,3 +472,11 @@ Game work W1-W6 (section 2b) is separate cards, each with a reducer spec in `tes
 6. The Pass the device overlay still covers the strip (z-index 200 versus the strip's 5).
 
 **Not verified (read only):** the player device was not walked live (as in encounter-flow.md); D13 is by reading; the sticky behaviour and the 55dvh height are untested on hardware. Pixel positions in the mockups are estimates scaled from the walk dump (board ≈ 1,200 px card today).
+
+## Owner decisions after review (2026-12-20)
+
+- **Human players roll their own initiative** (comment on the wireframes, DM > Initiative). This replaces today's single `g/init` that the DM device auto-submits for everyone, and it changes the Initiative frames: the DM no longer has a "Roll initiative" button as the main action.
+  - Proposed game change (W8, needs game work): during phase 'rolling', `g/init` takes a roll for one key. Its owner or the DM may submit it. Bots roll on the device that holds them; the DM device rolls the monsters; humans roll their own character from the Now strip ("Roll initiative" button, using the sheet's initiative modifier). Combat starts when every combatant has a roll.
+  - The Now strip waits on names: "Waiting for Sam, Ottoline". The DM gets "Roll for the rest" (rolls for anyone absent or AFK) and can start without them.
+  - Flow graph: 'roll-init' becomes a player step (ops g/init) with a system 'auto-init' for bots and monsters, then 'init-complete' (system) leads to turn-start.
+  - Affects R-slices: initiative frames in the mockups, `now.js` (waiting list), the reducer, bot play, and `tests/table-encounter.spec.mjs` and the e2e run.
