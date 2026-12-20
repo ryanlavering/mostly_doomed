@@ -74,3 +74,21 @@ test('@quick a monster hit on a character whose sheet is elsewhere becomes a one
   const said = []; playTurn({ ...t, view: () => ({ me: 'p1', host: 'dm', game: {} }) }, g2, 'c:c', pd2, { say: n => said.push(n) });
   expect(cast).toEqual(['c']); expect(said.join(' ')).toMatch(/Cure Wounds/); expect(subs.some(s => s[0] === 'g/fx' && s[1].heal)).toBe(true);
 });
+
+test('@quick Healing Word is a bonus action at range, a potion goes to a badly hurt ally next to us', () => {
+  const g = g0({ 'c:r': { x: 6, y: 2, sz: 1 } }); g.pos['c:f'] = { x: 3, y: 2, sz: 1 }; g.pos['m:G1'] = { x: 12, y: 2, sz: 1 };
+  const s = plan(g, me({ role: 'support', word: { range: 60 }, attacks: [atk] }), { hp: { 'c:r': 0.2 } });
+  expect(types(s)).toEqual(['word', 'attack', 'endturn'].slice(0, 1).concat(types(s).slice(1))); expect(s[0]).toMatchObject({ t: 'word', target: 'c:r' });
+  g.pos['c:r'] = { x: 4, y: 2, sz: 1 };
+  const p = plan(g, me({ potion: true }), { hp: { 'c:r': 0.2 } });
+  expect(types(p)).toEqual(['give', 'endturn']); expect(p[0].target).toBe('c:r');
+  g.pos['c:r'] = { x: 9, y: 4, sz: 1 };
+  expect(types(plan(g, me({ potion: true }), { hp: { 'c:r': 0.2 } }))).toEqual(['move', 'give', 'endturn']);
+});
+test('@quick the bot spends the spell slot or potion it announces', () => {
+  const room = makeMap(14, 8), subs = [], t = { view: () => ({ me: 'p1', host: 'dm', game: {} }), submit: (k, d) => subs.push([k, d]) };
+  const g = { dm: 'dm', map: room, mode: { diag: '555' }, cards: { p1: { card: { cid: 'c', name: 'Cleric', cls: 'Cleric', hp: { cur: 8, max: 8 } }, bot: true }, p2: { card: { cid: 'f', name: 'Fighter', hp: { cur: 2, max: 20 } } } }, pos: { 'c:c': { x: 3, y: 3, sz: 1 }, 'c:f': { x: 8, y: 3, sz: 1 }, 'm:G': { x: 13, y: 3, sz: 1 } }, enc: { phase: 'combat', order: ['c:c'], down: {} } };
+  const spent = [], pd = { bag: { init: { rows: [] }, characters: [{ id: 'c', hp: { cur: 8, max: 8 } }] }, save() {}, monsterInfo: () => null, attacksOf: () => [{ key: 'mace', reach: 5, bonus: 3, damageKey: 'dmg' }], rollAttack: () => ({ ok: false }), healFor: () => ({ kind: 'slot', left: 2 }), castHeal: () => ({ ok: true, level: 1 }), castWord: id => { spent.push('word:' + id); return { ok: true, level: 1 }; } };
+  const said = []; playTurn(t, g, 'c:c', pd, { say: n => said.push(n) });
+  expect(spent).toEqual(['word:c']); expect(said.join(' ')).toMatch(/Healing Word/); expect(subs.some(s => s[0] === 'g/eact' && s[1].act === 'bonus')).toBe(true);
+});

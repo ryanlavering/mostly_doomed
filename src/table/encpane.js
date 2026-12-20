@@ -2,7 +2,7 @@
 import { combatants } from './encounter.js';
 import { playTurn } from './botrun.js';
 import { pickMonsters, place, rewardSpot, rewardFor } from '../map/scene.js';
-import { hideInScene, loadMapRecord } from '../map/mappane.js';
+import { hideInScene, loadMapRecord, sightOn, setSight, darken } from '../map/mappane.js';
 import { fits } from '../map/path.js';
 
 const nameOf = (g, k) => k[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {}).card || {}).name || '?' : k.slice(2);
@@ -33,7 +33,7 @@ export function populate(t, g, pd, rng = Math.random) {
   if (r) loot.push({ id: 'reward', x: r.x, y: r.y, kind: 'loot', label: what });
   const cap = rng() < 0.5 ? place(g.map, [{}], start, rng, { taken: used.concat(r ? [r] : []), minFar: 4 })[0] : null;   // sometimes a captive lies unconscious somewhere along the way
   if (cap) loot.push({ id: 'captive', x: cap.x, y: cap.y, kind: 'npc', label: `${CAPTIVES[Math.floor(rng() * CAPTIVES.length)]} (unconscious captive)` });
-  hideInScene(t, { monsters: hidden, loot });
+  hideInScene(t, { monsters: hidden, loot }); setSight(true); darken(t);   // the scene starts dark: the party sees by line of sight
   return `Hid ${rows.length} monster${rows.length === 1 ? '' : 's'} (${Object.entries(counts).map(([n, c]) => c + ' ' + n).join(', ')}); they appear when their cell is revealed.${r ? ` Reward: ${what} at ${r.x},${r.y}, the far room.` : ''}${cap ? ` A captive lies at ${cap.x},${cap.y}.` : ''}`;
 }
 
@@ -52,11 +52,12 @@ export function tickEntry(t, g) {
   state.entering = null; state.note = `The party enters ${e.label}.`; t.emit('state');
 }
 export const autopilotOn = () => { try { return localStorage.getItem('pd.table.automon') !== '0'; } catch { return true; } };
+const sightBox = ($, t) => $('label', { class: 'row' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': 'Reveal by sight', onchange: ev => { setSight(ev.target.checked); t.emit('state'); } }, sightOn() ? { checked: '' } : {})), ' Reveal the map by line of sight');
 export function renderEnc({ table: t, g, me, isDM, $ }) {
   const e = g.enc;
   if (!g.map) return null;
   if (!e) return isDM ? $('div', { class: 'card', 'data-key': 'enc' }, $('h2', {}, 'Encounter'), $('p', { class: 'muted' }, 'Sends the map to players and opens free movement. A visible monster starts initiative.'),
-    $('div', { class: 'row' }, $('button', { onclick: () => t.submit('g/enc', {}) }, 'Start encounter'), typeof (window.__pd || {}).monsterPool === 'function' ? $('button', { class: 'small', onclick: () => { const n = populate(t, g, window.__pd); try { window.__pdMapNote && window.__pdMapNote(n); } catch {} state.note = n; t.emit('state'); } }, 'Populate scene') : null), state.note ? $('p', { class: 'muted', role: 'status' }, state.note) : null) : null;
+    sightBox($, t), $('div', { class: 'row' }, $('button', { onclick: () => t.submit('g/enc', {}) }, 'Start encounter'), typeof (window.__pd || {}).monsterPool === 'function' ? $('button', { class: 'small', onclick: () => { const n = populate(t, g, window.__pd); try { window.__pdMapNote && window.__pdMapNote(n); } catch {} state.note = n; t.emit('state'); } }, 'Populate scene') : null), state.note ? $('p', { class: 'muted', role: 'status' }, state.note) : null) : null;
   const who = k => nameOf(g, k);
   const mineTok = Object.keys(g.pos).filter(k => k[0] === 'c' && (isDM || mineKey(g, me, k))), near = l => mineTok.find(k => Math.max(Math.abs(g.pos[k].x - l.x), Math.abs(g.pos[k].y - l.y)) <= (g.pos[k].sz || 1));
   const lootRows = (g.loot || []).map(l => { const k = near(l); return $('div', { class: 'prow' }, $('div', { class: 'nm' }, `${l.kind === 'npc' ? 'Captive' : 'Reward'}: ${l.label}`), k ? $('button', { class: 'small', onclick: () => t.submit('g/take', { id: l.id, key: k }) }, l.kind === 'npc' ? 'Free' : 'Take') : $('span', { class: 'st' }, 'not within reach')); });
@@ -86,6 +87,7 @@ export function renderEnc({ table: t, g, me, isDM, $ }) {
   }
   if (e.phase === 'free' && e.report) kids.push($('p', { class: 'muted', role: 'status' }, `Encounter over after ${e.report.rounds} round${e.report.rounds === 1 ? '' : 's'}: ${e.report.foes.join(', ')} down or fled${e.report.party ? `; ${e.report.party} of the party fell` : ''}.`));
   kids.push(...lootRows, ...foundRows);
+  if (isDM) kids.push(sightBox($, t));
   if (isDM) { const saved = (window.__pd && window.__pd.savedMaps) ? window.__pd.savedMaps() : [], sel = $('select', { 'aria-label': 'Next map' }, $('option', { value: '' }, saved.length ? 'Move the party to…' : 'No saved maps to move to'), ...saved.map(x => $('option', { value: x.id }, x.name)));
     kids.push($('div', { class: 'row' }, sel, $('button', { class: 'small', onclick: () => { const r = saved.find(x => x.id === sel.value); if (r) enterMap(t, g, r); } }, 'Go')), $('button', { class: 'small', onclick: () => t.submit('g/leave', {}) }, 'Leave to no map')); }
   return $('div', { class: 'card', 'data-key': 'enc' }, ...kids);

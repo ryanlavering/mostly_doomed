@@ -1,7 +1,7 @@
 /* PD-342 E5: lite scripted player brains. Pure: a brain reads the public table state plus what a seat knows about its own character and returns a plan (a list of steps);
    the caller turns steps into ops and rolls. An LLM brain can replace `plan` later behind the same call (bring-your-own key, JC-103).
    me: {key, hp, maxHp, speed (ft), role: 'melee'|'ranged'|'support', attacks: [{key, reach (ft), range (ft, ranged only), ranged}], heal: {key, range} | null}
-   Steps: {t:'move', path}, {t:'dash'}, {t:'disengage'}, {t:'attack', target, attack}, {t:'heal', target, heal}, {t:'endturn'} */
+   Steps: {t:'move', path}, {t:'dash'}, {t:'disengage'}, {t:'attack', target, attack}, {t:'heal', target, heal}, {t:'word', target} (bonus action), {t:'give', target} (a healing potion to an ally), {t:'endturn'} */
 import { findPath } from '../map/path.js';
 import { isMonsterKey } from './encounter.js';
 
@@ -58,6 +58,9 @@ export function plan(g, me, opts = {}) {
   const near = () => nearest(state, key, foesOf(state, key));
   const strike = () => { const n = near(); if (!n || !atk) return false; const reach = atk.ranged ? (atk.range || 30) : (atk.reach || 5); if (n.d > reach) return false; steps.push({t: 'attack', target: n.k, attack: atk.key}); return true; };
 
+  const woundedAlly = alliesOf(state, key).map(k => ({k, f: (opts.hp && opts.hp[k]) ?? 1})).filter(x => x.f <= 0.35).sort((x, y) => x.f - y.f)[0];
+  // 0. Healing Word is a bonus action at range: spend it on a badly hurt ally before anything else, the action stays free.
+  if (woundedAlly && me.word && gap(here, state.pos[woundedAlly.k]) <= (me.word.range || 60)) steps.push({t: 'word', target: woundedAlly.k});
   // 1. Badly hurt and not a lone last stand: break away (disengage, then run); a support with a heal tries that first.
   if (hurt && opts.retreat !== false) {
     const w = away(state, key, foes, speed, diag);
@@ -71,6 +74,11 @@ export function plan(g, me, opts = {}) {
       if (gapNow > me.heal.range) { const p = approach(state, key, wounded.k, me.heal.range, speed, diag); if (p) move(p, speed); }
       if (gap(here, state.pos[wounded.k]) <= me.heal.range) { steps.push({t: 'heal', target: wounded.k, heal: me.heal.key}); return [...steps, {t: 'endturn'}]; }
     }
+  }
+  // 2b. A healing potion in the pack goes to a badly hurt ally next to us (or one we can walk up to), unless we are in trouble ourselves.
+  if (me.potion && woundedAlly && !hurt) {
+    if (gap(here, state.pos[woundedAlly.k]) > 5) { const p = approach(state, key, woundedAlly.k, 5, speed, diag); if (p) move(p, speed); }
+    if (gap(here, state.pos[woundedAlly.k]) <= 5) { steps.push({t: 'give', target: woundedAlly.k}); return [...steps, {t: 'endturn'}]; }
   }
   const n0 = near(), reach = atk ? (atk.ranged ? (atk.range || 30) : (atk.reach || 5)) : 5;
   // 3. Ranged: do not stand in melee; step back first (disengage), then shoot.

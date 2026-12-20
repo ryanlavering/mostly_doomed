@@ -25,8 +25,8 @@ export function meOf(g, key, pd) {
   const cid = key.slice(2), ch = (pd.bag.characters || []).find(c => c.id === cid), card = (entryOf(g, key) || [0, {}])[1].card || {};
   const at = (pd.attacksOf(cid) || []).map(a => ({ ...a, range: a.ranged ? 60 : 0 }));
   const cls = String(card.cls || (ch && ch.class) || ''), ranged = at.some(a => a.ranged);
-  const hf = pd.healFor ? pd.healFor(cid) : { kind: 'standin' }, supports = SUPPORT.test(cls) && (hf.kind === 'slot' ? hf.left > 0 : hf.kind === 'standin' && (healUses[key] || 0) < 3), potion = !!(pd.hasPotion && pd.hasPotion(cid));
-  return { key, potion, heal: supports ? { key: 'cure', range: 5, kind: hf.kind } : null, hp: ch && ch.hp ? ch.hp.cur : card.hp ? card.hp.cur : 10, maxHp: ch && ch.hp ? ch.hp.max : card.hp ? card.hp.max : 10, speed: card.speed || 30, stance: SUPPORT.test(cls) ? 'stick' : RANGED.test(cls) ? 'trail' : 'lead', role: SUPPORT.test(cls) ? 'support' : RANGED.test(cls) && ranged ? 'ranged' : 'melee', attacks: at.length ? at : [{ key: 'improv', label: 'Improvised attack', reach: 5, bonus: 4 + Math.floor(((card.level || 1) - 1) / 4), dmg: '1d8+2' }] };
+  const hf = pd.healFor ? pd.healFor(cid) : { kind: 'standin' }, supports = SUPPORT.test(cls) && (hf.kind === 'slot' ? hf.left > 0 : hf.kind === 'standin' && (healUses[key] || 0) < 3), potion = !!(pd.hasPotion && pd.hasPotion(cid)), word = SUPPORT.test(cls) && hf.kind === 'slot' && hf.left > 0 && pd.castWord ? { range: 60 } : null;
+  return { key, potion, word, heal: supports ? { key: 'cure', range: 5, kind: hf.kind } : null, hp: ch && ch.hp ? ch.hp.cur : card.hp ? card.hp.cur : 10, maxHp: ch && ch.hp ? ch.hp.max : card.hp ? card.hp.max : 10, speed: card.speed || 30, stance: SUPPORT.test(cls) ? 'stick' : RANGED.test(cls) ? 'trail' : 'lead', role: SUPPORT.test(cls) ? 'support' : RANGED.test(cls) && ranged ? 'ranged' : 'melee', attacks: at.length ? at : [{ key: 'improv', label: 'Improvised attack', reach: 5, bonus: 4 + Math.floor(((card.level || 1) - 1) / 4), dmg: '1d8+2' }] };
 }
 
 const hpFractions = (g, pd) => { const f = {}; for (const r of (pd.bag.init || {}).rows || []) if (r.hp && r.hp.max) f['m:' + r.name] = r.hp.cur / r.hp.max; for (const c of Object.values(g.cards)) if (!c.away && c.card.hp && c.card.hp.max) f['c:' + c.card.cid] = c.card.hp.cur / c.card.hp.max; for (const c of Object.values(g.cards)) if (c.bot) { const ch = (pd.bag.characters || []).find(x => x.id === c.card.cid); if (ch && ch.hp) f['c:' + c.card.cid] = ch.hp.cur / ch.hp.max; } return f; };
@@ -76,6 +76,14 @@ export function playTurn(t, g, key, pd, { rng = Math.random, say: say0 = () => {
       if (me.heal && me.heal.kind === 'slot' && pd.castHeal) { const r = pd.castHeal(key.slice(2)); if (r && r.ok) { amt += (r.level - 1) * rollDice('1d8', rng); how = ` (Cure Wounds, level ${r.level} slot)`; } else { say(`${name(key)} is out of spell slots.`); continue; } }
       else healUses[key] = (healUses[key] || 0) + 1;
       applyEffect(t, g, s.target, { heal: amt }, pd, `${name(key)} heals ${name(s.target)} for ${amt}${how}`, say, isDM);
+    } else if (s.t === 'word' && pd.castWord) {   // Healing Word: a bonus action, 1d4+2 (+1d4 a level higher), 60 ft
+      const r = pd.castWord(key.slice(2)); if (!(r && r.ok)) continue;
+      t.submit('g/eact', { key, act: 'bonus' });
+      applyEffect(t, g, s.target, { heal: rollDice('1d4+2', rng) + (r.level - 1) * rollDice('1d4', rng) }, pd, `${name(key)} speaks Healing Word to ${name(s.target)}`, say, isDM);
+    } else if (s.t === 'give' && pd.giveAwayPotion) {   // a healing potion handed to an ally: 2d4+2
+      if (!(pd.giveAwayPotion(key.slice(2)) || {}).ok) continue;
+      t.submit('g/eact', { key, act: 'action' });
+      applyEffect(t, g, s.target, { heal: rollDice('2d4+2', rng) }, pd, `${name(key)} gives ${name(s.target)} a healing potion`, say, isDM);
     } else if (s.t === 'endturn') t.submit('g/endturn', {});
   }
   fleeCheck(t, g, key, steps, say, isDM);

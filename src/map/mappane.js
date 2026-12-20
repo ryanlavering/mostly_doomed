@@ -1,6 +1,7 @@
 /* v5.2 map pane: a 2D canvas in the Table drawer (docs/design/v5.2-map.md, JC-129). Players see the projected map from the op log;
    the DM edits the FULL map, stored on this device only (localStorage, never an op) and publishes projectMap() as g/map. Tap-tap movement with a priced path preview. */
 import { makeMap, setKind, kindAt, encode, decode, seen, blocks } from './grid.js';
+import { seenByAll } from './los.js';
 import { haloConds, colorMap, arcs } from './halo.js';
 import { findPath, stands } from './path.js';
 import { provokes } from './oa.js';
@@ -51,6 +52,21 @@ export function exportLocal(t) { try { if (st.local) saveLocal(t, st.local); con
 export function importLocal(t, j) { if (!j || typeof j.enc !== 'string' || !decode(j.enc)) return; try { localStorage.setItem(lsKey(t), JSON.stringify({ enc: j.enc, unrevealed: Array.isArray(j.unrevealed) ? j.unrevealed : [], secret: Array.isArray(j.secret) ? j.secret : [], label: String(j.label || '').slice(0, 40), bg: j.bg && bgm.validHash(j.bg.hash) ? j.bg : null, staged: j.staged && typeof j.staged === 'object' ? j.staged : {}, hiddenRows: Array.isArray(j.hiddenRows) ? j.hiddenRows.map(x => String(x).slice(0, 40)).slice(0, 60) : [] })); } catch {} st.local = null; st.localSig = ''; }
 /** PD-342 E3: the DM's local map becomes a saved record (a move to the next map); the next poll publishes it. */
 export function loadMapRecord(t, r) { const mm = r && decode(r.enc); if (!mm) return false; st.local = { ...mm, unrevealed: r.unrevealed || [], secret: r.secret || [], label: r.name || r.label || '', bg: null, staged: {}, loot: [], hiddenRows: [] }; saveLocal(t, st.local); st.localSig = ''; return true; }
+const LOS_KEY = 'pd.table.los';
+export const sightOn = () => { try { return localStorage.getItem(LOS_KEY) === '1'; } catch { return false; } };
+export const setSight = on => { try { localStorage.setItem(LOS_KEY, on ? '1' : '0'); } catch {} st.losSig = ''; };
+/** PD-345: with "reveal by sight" on, the board starts dark and every cell a party token can see is revealed for good (what players have seen stays shown). */
+export function darken(t) { if (!st.local) st.local = loadLocal(t); const m = st.local; if (!m) return false; const all = []; for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) all.push(x + ',' + y); m.unrevealed = all; saveLocal(t, m); st.losSig = ''; st.localSig = ''; return true; }
+export function autoReveal(t, g) {
+  if (!sightOn()) return 0;
+  if (!st.local) st.local = loadLocal(t); const m = st.local; if (!m || !g.map) return 0;
+  const viewers = Object.entries(g.pos).filter(([k]) => k[0] === 'c').map(([, p]) => p); if (!viewers.length) return 0;
+  const sig = viewers.map(v => v.x + ',' + v.y).join(';') + '|' + (m.unrevealed || []).length + '|' + (m.secret || []).length; if (sig === st.losSig) return 0; st.losSig = sig;
+  const seenSet = seenByAll(m, viewers, { secret: new Set(m.secret || []) }), before = m.unrevealed.length;
+  m.unrevealed = m.unrevealed.filter(c => !seenSet.has(c));
+  if (m.unrevealed.length === before) return 0;
+  saveLocal(t, m); st.localSig = ''; return before - m.unrevealed.length;
+}
 /** PD-342 E2: the DM hides things in the scene (monsters as staged tokens, rewards and captives as hidden loot); they join the board when their cell is revealed. */
 export function hideInScene(t, { monsters = [], loot = [] }) {
   if (!st.local) st.local = loadLocal(t); const m = st.local; if (!m) return false;

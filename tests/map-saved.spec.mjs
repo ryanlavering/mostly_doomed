@@ -34,3 +34,17 @@ test('move the party to another saved map: they arrive inside the entry', async 
   await page.getByRole('button', { name: 'Go', exact: true }).click();
   await page.waitForFunction(() => { const g = window.__pdTable.view().game; return g.map && g.map.w === 12 && g.pos['c:thorn'] && g.pos['c:thorn'].x === 0; }, null, { timeout: 8000 });
 });
+
+test('reveal by sight: the scene starts dark, the party sees up to a wall and no further', async ({ app, page, context }) => {
+  await twoPlayers(app, page, context);
+  await page.getByRole('button', { name: 'Create map' }).click();
+  await until(page, () => !!window.__pdTable.view().game.map);
+  await page.evaluate(() => { window.__pd.saveMap('Walled', { enc: '20x6:' + '10o1s9o'.repeat(6) }); window.__pdTable.emit('state'); });
+  await page.locator('#tabledrawer select[aria-label="Saved map"]').selectOption({ label: 'Walled' });
+  await page.getByRole('button', { name: 'Load', exact: true }).click();
+  await until(page, () => window.__pdTable.view().game.map && window.__pdTable.view().game.map.w === 20);
+  await page.evaluate(() => window.__pdTable.submit('g/place', { key: 'c:thorn', x: 2, y: 3 }));
+  await page.getByRole('button', { name: 'Populate scene' }).click();
+  await page.waitForFunction(() => { const m = window.__pdTable.view().game.map; return m && m.cells[3 * 20 + 11] === 'u' && m.cells[3 * 20 + 5] !== 'u' && m.cells[3 * 20 + 10] === 's'; }, null, { timeout: 10000 });
+  await expect(page.locator('#tabledrawer input[aria-label="Reveal by sight"]')).toBeChecked();
+});

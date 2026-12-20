@@ -3410,6 +3410,8 @@ window.__pd.healFor=cid=>{ const c=chars.ops.find(cid); if(!c) return {kind:'non
 window.__pd.castHeal=cid=>{ const r=chars.ops.castSpell(cid,1,'Cure Wounds'); return r&&!r.none?{ok:true,level:r.level}:{ok:false}; };
 window.__pd.healChar=(cid,n)=>{ const r=chars.ops.hp(cid,'heal',n); return !!(r&&r.ok); };
 const potionOf=cid=>{ const c=chars.ops.find(cid); return c&&(c.items||[]).find(i=>/healing/i.test(i.name)&&!(i.uses===0)); };
+window.__pd.castWord=cid=>{ const r=chars.ops.castSpell(cid,1,'Healing Word'); return r&&!r.none?{ok:true,level:r.level}:{ok:false}; };   // PD-344: a bonus-action heal at range
+window.__pd.giveAwayPotion=cid=>{ const it=potionOf(cid); if(!it||typeof it.uses!=='number'||it.uses<1) return {ok:false}; const c=chars.ops.find(cid), r=chars.ops.edit(cid,{items:c.items.map(i=>i.id===it.id?{...i,uses:i.uses-1}:i)}); save(); return {ok:!!(r&&r.ok)}; };   // a potion handed to someone else: spends a use without healing its owner
 window.__pd.hasPotion=cid=>!!potionOf(cid);
 window.__pd.drinkPotion=cid=>{ const it=potionOf(cid); if(!it) return {ok:false}; const r=chars.ops.useItem(cid,it.id); save(); return {ok:!!(r&&r.ok)}; };
 window.__pd.monsterPool=()=>allPacks().flatMap(p=>p.monsters||[]);   // PD-342 E2: every monster record, for scene population
