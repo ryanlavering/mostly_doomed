@@ -1,6 +1,6 @@
 // PD-342 E5: bot seats and auto monsters play a whole fight on the DM device; the DM only starts it. Browser.
 import { test, expect } from './helpers/app.mjs';
-import { twoPlayers, until } from './helpers/table.mjs';
+import { twoPlayers, until, openMore } from './helpers/table.mjs';
 
 const addBots = async (page, n) => {   // a bag character joins the party, flagged as bot-played
   for (let i = 0; i < n; i++) {
@@ -84,6 +84,7 @@ test('a player shares a character; the DM adds it to the party as a bot; a publi
 
 test('Hand-off cover hides the screen until a double tap', async ({ app, page, context }) => {
   await twoPlayers(app, page, context);
+  await openMore(page, 'device');
   await page.getByRole('button', { name: 'Hand-off cover', exact: true }).click();
   await expect(page.locator('#passcover')).toBeVisible();
   await page.locator('#passcover').click();

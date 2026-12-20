@@ -4,7 +4,7 @@ import { decode } from '../map/grid.js';
 import { cleanCard, rowCid } from './project.js';
 import { pathCost, fits, stands, overlaps } from '../map/path.js';
 import { provokes } from '../map/oa.js';
-import { reduceEnc, afterChange, activeKey, tidOf } from './encounter.js';
+import { reduceEnc, afterChange, activeKey, tidOf, roundOf } from './encounter.js';
 import { targets, clean as cleanTpl, ABILITIES } from '../map/template.js';
 export const FEED_MAX = 200, IMG_MAX = 12000;
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
@@ -17,7 +17,6 @@ const cleanToken = t => {
 };
 
 const condsOf = (g, key) => { const r = g.proj && g.proj.rows.find(x => key[0] === 'c' ? rowCid(Object.values(g.cards), x) === key.slice(2) : x.name === key.slice(2)); return (r && r.conds) || []; };
-const roundOf = g => g.proj ? g.proj.round : 0;
 const keyOk = k => typeof k === 'string' && /^[cm]:.{1,38}$/.test(k);
 const activeCid = g => { const r = g.proj && g.proj.rows.find(x => x.active); return r && rowCid(Object.values(g.cards), r); };
 const tokenOf = (g, key) => g.pos[key] && {...g.pos[key]};
@@ -33,7 +32,8 @@ export const game = {
     const e = reduceEnc(g, op, ctx, {dm: g.dm || ctx.host, owns, keyOk});
     if (e !== undefined) return e;
     const out = game.reduceBase(g, op, ctx);
-    return out !== g && ['g/map', 'g/place', 'g/unplace', 'g/move'].includes(op.k) ? afterChange(out) : out;
+    const done = out !== g && ['g/map', 'g/place', 'g/unplace', 'g/move'].includes(op.k) ? afterChange(out) : out;
+    return op.k === 'g/move' && done !== g && done.enc && done.enc.phase === 'free' && done.enc.report ? {...done, enc: {...done.enc, report: null}} : done;   // a move after the fight ends the aftermath
   },
 
   reduceBase(g, op, ctx) {

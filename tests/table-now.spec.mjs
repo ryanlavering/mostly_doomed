@@ -54,7 +54,9 @@ test('@quick waitingFor: reactions at the current turn, saves, damage, requests 
   const dm = waitingFor(g, 'D', { isDM: true, offer: true }).you;
   expect(dm.find(x => x.kind === 'react').n).toBe(2);
   expect(dm.find(x => x.kind === 'save').n).toBe(2);
-  expect(dm.map(x => x.kind)).toEqual(expect.arrayContaining(['offer', 'req', 'claim']));
+  expect(dm.map(x => x.kind)).toEqual(expect.arrayContaining(['offer', 'request']));
+  expect(dm.find(x => x.kind === 'request').n, 'a claim counts as a request').toBe(2);
+  expect(dm.find(x => x.kind === 'offer').text).toBe('a DM hand-over');
   const f = { ...base(), enc: { phase: 'free', queue: [{ id: 'q1', a: 'B', key: 'c:ott', path: [{ x: 2, y: 2 }] }, { id: 'q2', a: 'P', key: 'c:vex', path: [{ x: 2, y: 1 }] }], report: null }, dreq: [{ id: 'P:1', key: 'c:vex', act: 'open', x: 2, y: 1 }] };
   expect(waitingFor(f, 'P').table).toEqual(['the DM to release your move (2nd in line)', 'the DM device: 1 door request']);
 });
@@ -103,6 +105,7 @@ test('@quick nowState: a legacy tracker round with no table encounter shows Next
   const g = { ...base(), proj: { round: 2, rows: [{ name: 'Thorn', active: true }, { name: 'Imp' }] } };
   expect(nowState(g, 'D', { isDM: true })).toMatchObject({ chip: 'Tracker', text: 'Round 2 · Thorn', actions: [{ id: 'tracker-next' }] });
   expect(nowState(g, 'P')).toMatchObject({ chip: 'Tracker', text: "Round 2 · Thorn's turn", actions: [] });
+  expect(nowState({ ...g, proj: { round: 1, rows: [{ name: 'Thorn' }] } }, 'D', { isDM: true }).text, 'rows but nobody active yet: the DM can start').toBe('Round 1 · not started');
 });
 
 test('@quick every step a person can take has a home on screen, and the registry names only real steps', () => {
@@ -118,6 +121,9 @@ test('@quick More sections follow the stage and role, and a choice holds until t
   expect(ids(g, 'dm', 'scene')).toEqual(['party', 'tools', 'rolls', 'device']);
   expect(moreSections(g, 'dm', 'scene').find(s => s.id === 'tools').open).toBe(true);
   expect(moreSections({ ...g, cards: {} }, 'dm', 'scene').find(s => s.id === 'party').open).toBe(true);
+  expect(moreSections(g, 'dm', 'scene').find(s => s.id === 'party').open, 'a character is still off the map').toBe(true);
+  const placedAll = { ...g, cards: { P: g.cards.P }, pos: { 'c:vex': { x: 1, y: 1, sz: 1 } } };
+  expect(moreSections(placedAll, 'dm', 'scene').find(s => s.id === 'party').open, 'everyone is placed: folded').toBe(false);
   expect(ids(g, 'player', 'explore')).toEqual(['party', 'rolls', 'device']);
   const t = { ...g, proj: { round: 1, rows: [{ name: 'Thorn', active: true }] } };
   expect(moreSections(t, 'dm', 'explore').find(s => s.id === 'tracker')).toEqual({ id: 'tracker', open: true });

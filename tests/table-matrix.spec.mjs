@@ -1,7 +1,7 @@
 // v5.3c: the table/map matrix, each scenario in config A (DM desktop, player phone) and B (reverse). Ends with convergence, a log-leak check and no console errors.
 // Run at stage ends: npm test -- table-matrix. Shots: test-results/matrix/<scenario>/<cfg>/.
 import { test, expect } from './helpers/app.mjs';
-import { twoPlayers, until, extraPlayer } from './helpers/table.mjs';
+import { twoPlayers, until, extraPlayer, openMore } from './helpers/table.mjs';
 import { CONFIGS, setConfig, watchErrors, shot, converged, logClean, noOverflow, startRecording, finish } from './helpers/matrix.mjs';
 
 const cellAt = (page, x, y) => page.locator('#tabledrawer canvas').click({ position: { x: x * 40 + 20, y: y * 40 + 20 } });
@@ -108,6 +108,7 @@ for (const cfg of Object.keys(CONFIGS)) {
       await page.evaluate(() => { window.__pd.bag.init = { round: 2, turn: 0, rows: [{ name: 'Orc', total: 14, kind: 'npc', vis: 'band', hp: { cur: 5, max: 30 } }] }; });
       await place(page, 'Orc', 5, 5, true);
       await page.getByRole('button', { name: 'Hide all' }).click(); await page.getByRole('button', { name: 'Reveal all' }).click();
+      await openMore(page, 'device');
       await page.locator('#tabledrawer select[aria-label="Hand over DM role"]').selectOption({ label: 'Ben' });
       await page.getByRole('button', { name: 'Hand over' }).click();
       await b.getByRole('button', { name: 'Accept' }).click();

@@ -1,0 +1,32 @@
+/* PD-347 R1: the Now strip at the top of the table drawer. A view over nowState (now.js): stage chip, one line, up to three buttons, what is waiting. */
+import { nowState, nameOf } from './now.js';
+import { activeKey } from './encounter.js';
+import { playTurn } from './botrun.js';
+import { rollInitiative } from './encpane.js';
+
+const mem = { rollingAt: 0, lastNext: 0, timer: null };
+
+/** Build the strip. `opts`: {autoMon, offer, memberName, say}. Returns a DOM node, or null when there is nothing to say yet. */
+export function renderNow({ table: t, g, me, isDM, $, opts = {} }) {
+  const e = g.enc;
+  if (e && e.phase === 'rolling') { if (!mem.rollingAt) { mem.rollingAt = Date.now(); clearTimeout(mem.timer); mem.timer = setTimeout(() => { try { t.emit('state'); } catch {} }, 2100); } } else mem.rollingAt = 0;
+  const now = nowState(g, me, { isDM, autoMon: opts.autoMon, offer: opts.offer, memberName: opts.memberName, rollingMs: mem.rollingAt ? Date.now() - mem.rollingAt : 0 });
+  const act = activeKey(g), run = {
+    'open-enc': () => t.submit('g/enc', {}),
+    'release-move': () => t.submit('g/qgo', {}),
+    'unqueue': a => t.submit('g/unqueue', { id: a.qid }),
+    'auto-init': () => t.submit('g/init', { rolls: rollInitiative(g) }),
+    'use-action': () => t.submit('g/eact', { key: act, act: 'action' }),
+    'use-bonus': () => t.submit('g/eact', { key: act, act: 'bonus' }),
+    'end-turn': () => t.submit('g/endturn', {}),
+    'play-turn': () => playTurn(t, g, act, window.__pd, { say: opts.say || (() => {}) }),
+    'tracker-next': () => { const p = window.__pd, n = Date.now(); if (n - mem.lastNext < 600) return; mem.lastNext = n; if (p && typeof p.nextTurn === 'function') p.nextTurn(); },
+  };
+  const you = now.waiting.you, line2 = [];
+  if (now.actions.length) line2.push($('div', { class: 'nowbtns' }, ...now.actions.map(a => $('button', Object.assign({ class: a.id === 'end-turn' || a.id === 'open-enc' || a.id === 'release-move' ? 'primary' : '', title: a.reason || '', onclick: () => run[a.id] && run[a.id](a) }, a.disabled ? { disabled: '' } : {}), a.label))));
+  if (you.length) line2.push($('div', { class: 'row nowwait' }, $('span', {}, `Waiting for you: ${you.map(w => w.text).join(', ')}.`), $('button', { class: 'small primary', onclick: () => { const el = document.querySelector('#tabledrawer [data-pending]'); if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } }, 'Show')));
+  if (now.waiting.table.length) line2.push($('p', { class: 'muted nowtable' }, `Waiting on ${now.waiting.table.join('; ')}.`));
+  return $('div', { 'data-now': '', 'data-stage': now.stage, role: 'region', 'aria-label': 'Now' },
+    $('div', { class: 'nowline' }, $('span', { class: 'badge' }, now.chip), $('span', { class: 'nowtext', title: now.text }, now.text), $('span', { class: 'badge muted' }, isDM ? 'DM' : 'Player')), ...line2);
+}
+export { nameOf };

@@ -1,6 +1,6 @@
 // v5.1d: DM-only secret rolls by whisper, two-phase DM handoff, Rebuild from table, DM-confirmed character takeover. Loopback net; screenshots for owner review.
 import { test, expect } from './helpers/app.mjs';
-import { twoPlayers, until } from './helpers/table.mjs';
+import { twoPlayers, until, openMore } from './helpers/table.mjs';
 
 test('a player secret roll reaches the DM by whisper and never enters the shared log', async ({ app, page, context }) => {
   const b = await twoPlayers(app, page, context);
@@ -17,6 +17,7 @@ test('DM handoff is two-phase: the tracker moves, then the role', async ({ app, 
   const b = await twoPlayers(app, page, context);
   await page.evaluate(() => { window.__pd.bag.init = { round: 3, turn: 0, rows: [{ name: 'Orc', total: 14, kind: 'npc', vis: 'band', hp: { cur: 5, max: 30 } }] }; });
   await until(b, () => window.__pdTable.view().game.proj && window.__pdTable.view().game.proj.round === 3);
+  await openMore(page, 'device');
   await page.locator('#tabledrawer select[aria-label="Hand over DM role"]').selectOption({ label: 'Ben' });
   await page.getByRole('button', { name: 'Hand over' }).click();
   await expect(b.locator('#tabledrawer')).toContainText('wants to hand you the DM role');
@@ -24,8 +25,8 @@ test('DM handoff is two-phase: the tracker moves, then the role', async ({ app, 
   await b.getByRole('button', { name: 'Accept' }).click();
   await until(page, () => window.__pdTable.view().game.dm !== window.__pdTable.view().me);
   expect(await b.evaluate(() => window.__pd.bag.init.rows[0].name)).toBe('Orc');   // the tracker arrived
-  await expect(b.locator('#tabledrawer')).toContainText('You are the DM');
-  await expect(page.locator('#tabledrawer')).toContainText('You are a player');
+  await expect(b.locator('#tabledrawer [data-now]')).toContainText('DM');   // the role chip in the Now strip says who is the DM
+  await expect(page.locator('#tabledrawer [data-now]')).toContainText('Player');
   await b.screenshot({ path: 'test-results/shots/table-handoff.png' });
 });
 
@@ -39,6 +40,7 @@ test('Rebuild from table seeds a tracker from the projection, approximate for mo
   await until(b, () => { const v = window.__pdTable.view(); return v.game.dm === v.me; });
   await b.waitForTimeout(1200);
   expect(await b.evaluate(() => window.__pdTable.view().game.proj.rows.length)).toBe(2);   // the empty tracker did not wipe the table's projection
+  await openMore(b, 'device');
   await b.getByRole('button', { name: 'Rebuild from table' }).click();
   const init = await b.evaluate(() => window.__pd.bag.init);
   expect(init.round).toBe(2); expect(init.turn).toBe(1);

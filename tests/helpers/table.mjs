@@ -29,3 +29,11 @@ export async function extraPlayer(page, context, name, charName) {
   await c.evaluate(n => window.__pdTable.submit('join', { name: n }), name);
   return c;
 }
+
+/** Open a folded More section of the drawer (party, tools, tracker, rolls, device). The choice is remembered for the stage, so a later re-render keeps it open. */
+export async function openMore(page, id) {
+  const d = page.locator(`#tabledrawer details[data-more="${id}"]`);
+  await d.first().waitFor({ state: 'attached', timeout: 8000 });
+  if (!(await d.first().evaluate(e => e.open))) await d.first().locator('summary').click();
+  await expect(d.first()).toHaveJSProperty('open', true);
+}

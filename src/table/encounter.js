@@ -12,6 +12,8 @@ const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
 export const fresh = () => ({phase: 'free', queue: [], order: [], init: {}, turn: 0, round: 0, acts: {}, down: {}, report: null});
 /** The id of the current turn, for per-turn bookkeeping (movement used, reactions): the encounter's round and turn in combat, else the legacy tracker's round and active row. */
 export const tidOf = g => g.enc && g.enc.phase === 'combat' ? g.enc.round * 100 + g.enc.turn : g.proj ? g.proj.round * 100 + Math.max(0, g.proj.rows.findIndex(r => r.active)) : 0;
+/** The round for once-per-round bookkeeping (reactions): the encounter's own round in combat, else the legacy tracker's. */
+export const roundOf = g => g.enc && g.enc.phase === 'combat' ? g.enc.round : g.proj ? g.proj.round : 0;
 /** The key whose turn it is in combat, else null. */
 export const activeKey = g => g.enc && g.enc.phase === 'combat' ? g.enc.order[g.enc.turn] || null : null;
 /** Monster tokens a player can see right now (revealed cells, until line of sight lands: PD-339) and that are still up. */
@@ -55,7 +57,7 @@ export function reduceEnc(g, op, ctx, h) {   // h: {dm, owns(g, a, key), keyOk}
       const last = d.path[d.path.length - 1];
       if (!isObj(last) || !Number.isInteger(last.x) || !Number.isInteger(last.y)) return g;
       if (e.queue.filter(q => q.a === a).length >= QUEUE_MAX) return g;
-      return {...g, enc: {...e, queue: [...e.queue, {id: a + ':' + op.s, a, key: d.key, path: d.path.map(p => ({x: p.x | 0, y: p.y | 0}))}]}};
+      return {...g, enc: {...e, report: null, queue: [...e.queue, {id: a + ':' + op.s, a, key: d.key, path: d.path.map(p => ({x: p.x | 0, y: p.y | 0}))}]}};   // the party is on the move again: the fight report (the aftermath) is over
     }
     case 'g/unqueue': {   // retract: the submitter or the DM
       const q = e && e.queue.find(x => x.id === d.id);
@@ -67,7 +69,7 @@ export function reduceEnc(g, op, ctx, h) {   // h: {dm, owns(g, a, key), keyOk}
       let pos = g.pos;
       const others = Object.entries(g.pos).filter(([k]) => k !== q.key).map(([k, o]) => ({...o, hostile: isMonsterKey(k) !== isMonsterKey(q.key)}));
       if (tok && g.map && fits(g.map, last.x, last.y, tok.sz) && !pathCost(g.map, tok, q.path, others, (g.mode && g.mode.diag) || '555').error) pos = {...g.pos, [q.key]: {...tok, x: last.x, y: last.y}};   // the whole path is walked: a closed door in the way stops it
-      return afterChange({...g, pos, enc: {...e, queue: rest}});
+      return afterChange({...g, pos, enc: {...e, queue: rest, report: null}});
     }
     case 'g/init': {   // the DM submits the rolls: [{key, total}] for exactly the combatants; starts combat
       if (!isDM || !e || e.phase !== 'rolling' || !Array.isArray(d.rolls)) return g;

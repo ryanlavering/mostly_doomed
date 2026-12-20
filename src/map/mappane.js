@@ -7,6 +7,7 @@ import { findPath, stands } from './path.js';
 import { provokes } from './oa.js';
 import { planPlace, planReveal, planFreeMove, refusal } from './actions.js';
 import { projectMap, rowCid } from '../table/project.js';
+import { tidOf, roundOf } from '../table/encounter.js';
 import * as bgm from './bg.js';
 import { SAMPLES, sampleMap } from './samples.js';
 import { cellsOf, targets, snap45, SHAPES, ABILITIES } from './template.js';
@@ -115,7 +116,7 @@ export function publishMap(t, g) {
 }
 
 function speedOf(g, key) { const c = key[0] === 'c' && Object.values(g.cards).find(x => x.card.cid === key.slice(2)); return (c && c.card.speed) || 30; }
-function budget(g, key) { const u = g.use[key], used = u && u.tid === (g.proj ? g.proj.round * 100 + Math.max(0, g.proj.rows.findIndex(r => r.active)) : 0) ? u : { ft: 0, dash: false };
+function budget(g, key) { const u = g.use[key], used = u && u.tid === tidOf(g) ? u : { ft: 0, dash: false };
   return { used: used.ft, max: speedOf(g, key) * (used.dash ? 2 : 1) }; }
 
 /* The board scroller keeps its scroll position across re-renders (every op rebuilds the card); it resets only when the map size changes (run 10 P2). */
@@ -125,21 +126,22 @@ export function mapNote(text) { st.hint = String(text || ''); bring('.mapstatus'
 function scroller(cv, m) {
   const key = m ? m.w + 'x' + m.h : '';
   if (st.scrollKey !== key) { st.scrollKey = key; st.scroll = { l: 0, t: 0 }; }
-  const d = document.createElement('div'); d.style.cssText = 'overflow:auto;max-height:70vh;border-radius:8px;width:0;min-width:100%'; d.className = 'mapscroll';
+  const d = document.createElement('div'); d.style.cssText = 'overflow:auto;max-height:var(--board-max,70vh);border-radius:8px;width:0;min-width:100%'; d.className = 'mapscroll';
   d.append(cv); d.addEventListener('scroll', () => { st.scroll = { l: d.scrollLeft, t: d.scrollTop }; }, { passive: true });
   const want = st.scroll || { l: 0, t: 0 }, set = () => { if (d.isConnected) { d.scrollLeft = want.l; d.scrollTop = want.t; } };
   requestAnimationFrame(() => { set(); requestAnimationFrame(set); });
   return d;
 }
 
-export function renderMap({ table: t, view, $, isDM, onChange, waiting = [] }) {
+/** The map for the drawer: {board, tools}. `board` is the card with the canvas, its everyday toolbar and the status line (null before a map exists); `tools` are the DM's map files, picture, visibility and rules rows. */
+export function renderMap({ table: t, view, $, isDM, onChange }) {
   st.onWithheld = onChange;
   /* a stroke in progress must keep its canvas: a re-render (a published map, a poll) replaces the element under the finger, and iOS Safari then stops delivering the touch (owner report: painting locked up Safari) */
   if (st.painting && st.card && Date.now() - (st.paintTs || 0) < 4000) return st.card;
   const g = view.game, me = view.me, redo = () => onChange && onChange();
-  const m = isDM ? st.local || (st.local = loadLocal(t)) : g.map, kids = [];
+  const m = isDM ? st.local || (st.local = loadLocal(t)) : g.map, kids = [], tools = [];   // kids: the board's own band; tools: map files, picture, what players see, rules (the drawer puts them in Map tools, or in the party card before a map exists)
   const mine = key => isDM || (key[0] === 'c' && g.cards[me] && g.cards[me].card.cid === key.slice(2));
-  { const tn = g.proj ? g.proj.round * 100 + Math.max(0, g.proj.rows.findIndex(r => r.active)) : 0; if (st.tid !== tn) { if (st.tid !== undefined && !isDM) { st.sel = null; st.dest = null; } st.tid = tn; } }   // a new turn drops a stale selection
+  { const tn = tidOf(g); if (st.tid !== tn) { if (st.tid !== undefined && !isDM) { st.sel = null; st.dest = null; } st.tid = tn; } }   // a new turn drops a stale selection
   /* a hidden monster's initiative row is hidden from players too, on the DM's device only (the tracker has no such control; the published projection drops the row) (playtest run 7 P1) */
   const hideRow = key => { if (key[0] !== 'm') return; m.hiddenRows = [...new Set([...(m.hiddenRows || []), key.slice(2)])]; };
   const showRow = key => { if (key[0] === 'm') m.hiddenRows = (m.hiddenRows || []).filter(n => n !== key.slice(2)); };
@@ -151,23 +153,23 @@ export function renderMap({ table: t, view, $, isDM, onChange, waiting = [] }) {
     const act = g.proj && g.proj.rows.find(r => r.active); if (!act) return 'Movement opens when the encounter starts (or the DM allows moving any time).'; return rowCid(Object.values(g.cards), act) === key.slice(2) ? '' : `It is ${rowLabel(g, act)}'s turn, not yours yet.`; };
   if (isDM) {
     const sz = $('select', { 'aria-label': 'New map size', onchange: () => { st.newSize = +sz.value; } }, ...[10, 15, 20, 30, 40].map(n => $('option', { value: n, ...(n === (st.newSize || 10) ? { selected: true } : {}) }, `${n}x${n}`))); sz.value = String(st.newSize || 10);   /* a re-render must not snap the size back to 10 (run 10 P2) */
-    kids.push($('div', { class: 'row' }, sz, $('button', { class: 'small', onclick: () => { if (m && !st.confirmNew) { st.confirmNew = true; setTimeout(() => { st.confirmNew = false; redo(); }, 5000); return redo(); } st.confirmNew = false; const n = +sz.value, nm = makeMap(n, n); nm.unrevealed = []; nm.secret = []; nm.label = ''; st.local = nm; saveLocal(t, nm); redo(); bring('.mapscroll'); } }, m ? (st.confirmNew ? 'Replace this map? Tap again' : 'New map') : 'Create map')));
+    tools.push($('div', { class: 'row' }, sz, $('button', { class: 'small', onclick: () => { if (m && !st.confirmNew) { st.confirmNew = true; setTimeout(() => { st.confirmNew = false; redo(); }, 5000); return redo(); } st.confirmNew = false; const n = +sz.value, nm = makeMap(n, n); nm.unrevealed = []; nm.secret = []; nm.label = ''; st.local = nm; saveLocal(t, nm); redo(); bring('.mapscroll'); } }, m ? (st.confirmNew ? 'Replace this map? Tap again' : 'New map') : 'Create map')));
     /* premade sample maps (PD-335): three indoor, three outdoor; same replace-confirm as New map */
     { const sp = $('select', { 'aria-label': 'Sample map', onchange: () => { st.sampleId = sp.value; redo(); } }, $('option', { value: '' }, 'Sample map…'), ...['indoor', 'outdoor'].map(w => $('optgroup', { label: w === 'indoor' ? 'Indoor' : 'Outdoor' }, ...SAMPLES.filter(x => x.where === w).map(x => $('option', { value: x.id }, x.name)))));
       sp.value = st.sampleId || '';
       const smp = SAMPLES.find(x => x.id === st.sampleId);
-      kids.push($('div', { class: 'row' }, sp, $('button', { class: 'small', 'aria-label': 'Use sample map', onclick: () => { const smp = SAMPLES.find(x => x.id === st.sampleId); if (!smp) return; if (m && !st.confirmSample) { st.confirmSample = true; setTimeout(() => { st.confirmSample = false; redo(); }, 5000); return redo(); } st.confirmSample = false; st.local = sampleMap(smp); saveLocal(t, st.local); st.hint = smp.note; redo(); bring('.mapscroll'); } }, m && st.confirmSample ? 'Replace this map? Tap again' : 'Use sample')));
+      tools.push($('div', { class: 'row' }, sp, $('button', { class: 'small', 'aria-label': 'Use sample map', onclick: () => { const smp = SAMPLES.find(x => x.id === st.sampleId); if (!smp) return; if (m && !st.confirmSample) { st.confirmSample = true; setTimeout(() => { st.confirmSample = false; redo(); }, 5000); return redo(); } st.confirmSample = false; st.local = sampleMap(smp); saveLocal(t, st.local); st.hint = smp.note; redo(); bring('.mapscroll'); } }, m && st.confirmSample ? 'Replace this map? Tap again' : 'Use sample')));
       { const pdx = window.__pd, saved = pdx && pdx.savedMaps ? pdx.savedMaps() : [];   // PD-342 E2: saved maps live in the bag
         const sm = $('select', { 'aria-label': 'Saved map', onchange: () => { st.savedId = sm.value; } }, $('option', { value: '' }, saved.length ? 'Saved map…' : 'No saved maps'), ...saved.map(x => $('option', Object.assign({ value: x.id }, x.id === st.savedId ? { selected: '' } : {}), x.name)));
-        kids.push($('div', { class: 'row' }, sm,
+        tools.push($('div', { class: 'row' }, sm,
           $('button', { class: 'small', onclick: () => { const r = saved.find(x => x.id === st.savedId); const mm = r && decode(r.enc); if (!mm) return; st.local = { ...mm, unrevealed: r.unrevealed || [], secret: r.secret || [], label: r.name, bg: null, staged: {}, loot: [], hiddenRows: [] }; saveLocal(t, st.local); st.hint = `Loaded ${r.name}.`; redo(); bring('.mapscroll'); } }, 'Load'),
           m ? $('button', { class: 'small', onclick: () => { const id = pdx.saveMap(m.label || `Map ${saved.length + 1}`, { enc: encode(m), unrevealed: m.unrevealed, secret: m.secret, label: m.label }); st.savedId = id; st.hint = 'Saved in your bag.'; redo(); } }, 'Save map') : null,
           st.savedId ? $('button', { class: 'small', onclick: () => { pdx.deleteMap(st.savedId); st.savedId = ''; redo(); } }, 'Delete') : null)); }
-      if (smp) kids.push($('p', { class: 'muted' }, smp.note)); }
+      if (smp) tools.push($('p', { class: 'muted' }, smp.note)); }
   }
-  if (!m && isDM) kids.push($('div', { class: 'row' }, $('label', { class: 'muted' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': 'Show monsters to players', onchange: e => { try { localStorage.setItem(SHOWMON, e.target.checked ? '1' : '0'); } catch {} redo(); } }, showMon() ? { checked: '' } : {})), ' Show monsters in the players\' initiative until a map exists (shown names cannot be taken back)')));   // playtest run 11: monsters added before any map were published by default
-  if (!m && isDM && st.withheld > 0) kids.push($('p', { class: 'muted', 'data-withheld': st.withheld }, `${st.withheld} monster row${st.withheld > 1 ? 's' : ''} in the tracker ${st.withheld > 1 ? 'are' : 'is'} private. Tick the box above to show monsters in the players' initiative.`));
-  if (!m) return $('div', { class: 'card' }, $('h2', {}, 'Map'), ...kids, $('p', { class: 'muted' }, isDM ? 'Create a map to start. It stays on this device; players see only what you reveal.' : 'The DM has not shared a map yet.'));
+  if (!m && isDM) tools.push($('div', { class: 'row' }, $('label', { class: 'muted' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': 'Show monsters to players', onchange: e => { try { localStorage.setItem(SHOWMON, e.target.checked ? '1' : '0'); } catch {} redo(); } }, showMon() ? { checked: '' } : {})), ' Show monsters in the players\' initiative until a map exists (shown names cannot be taken back)')));   // playtest run 11: monsters added before any map were published by default
+  if (!m && isDM && st.withheld > 0) tools.push($('p', { class: 'muted', 'data-withheld': st.withheld }, `${st.withheld} monster row${st.withheld > 1 ? 's' : ''} in the tracker ${st.withheld > 1 ? 'are' : 'is'} private. Tick the box above to show monsters in the players' initiative.`));
+  if (!m) return st.card = { board: null, tools: [...tools, $('p', { class: 'muted' }, isDM ? 'Create a map to start. It stays on this device; players see only what you reveal.' : 'The DM has not shared a map yet.')] };
   const C = st.cell, cv = $('canvas', { width: m.w * C, height: m.h * C, 'aria-label': 'Map', 'data-map': '1', 'data-w': m.w, 'data-h': m.h, style: `touch-action:${isDM && !['move', 'place', 'remove'].includes(st.tool) ? 'none' : 'manipulation'};max-width:none;background:#000;border-radius:8px` });
   const staged = isDM ? Object.entries(m.staged || {}) : [], tokens = Object.entries(g.pos).filter(([k, p]) => isDM || mine(k) || seen(g.map, p));   // players do not see tokens standing in unknown fog
   /* condition halos (owner request): a ring of coloured arcs per token; fixed colours for the standard conditions, a rotating palette for anything else */
@@ -276,7 +278,7 @@ export function renderMap({ table: t, view, $, isDM, onChange, waiting = [] }) {
   const below = [];   // rarely used DM controls go under the board so the everyday tools and the board share the screen on a phone (playtest F16)
   if (isDM) {
     const pick = $('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', 'aria-label': 'Map picture', style: 'display:none', onchange: async e => { const f = e.target.files[0]; if (!f) return; try { const r = await bgm.prepare(f); await bgm.saveBg(r.hash, r.url); st.note = ''; m.bg = { hash: r.hash, w: r.w, h: r.h }; saveLocal(t, m); bgImgs.delete(r.hash); redo(); } catch { st.note = 'That picture could not be used (2 MB limit).'; redo(); } } });
-    below.push($('div', { class: 'row' }, pick, $('button', { class: 'small', onclick: () => pick.click() }, m.bg ? 'Change map picture' : 'Map picture'), m.bg ? $('button', { class: 'small', onclick: () => { m.bg = null; saveLocal(t, m); redo(); } }, 'Remove picture') : '', st.note ? $('span', { class: 'muted' }, st.note) : ''));
+    tools.push($('div', { class: 'row' }, pick, $('button', { class: 'small', onclick: () => pick.click() }, m.bg ? 'Change map picture' : 'Map picture'), m.bg ? $('button', { class: 'small', onclick: () => { m.bg = null; saveLocal(t, m); redo(); } }, 'Remove picture') : '', st.note ? $('span', { class: 'muted' }, st.note) : ''));
     const MAIN = ['move', 'place', 'remove'], paintNow = !MAIN.includes(st.tool);   // terrain and fog tools live in one menu; the three everyday tools stay as buttons (F-8)
     const paint = $('select', { 'aria-label': 'Paint tool', style: 'flex:1;min-width:120px', class: paintNow ? 'primary' : '', onchange: e => { if (e.target.value) { st.tool = e.target.value; st.sel = null; redo(); } } }, $('option', { value: '' }, paintNow ? 'Painting: ' + (TOOLS.find(x => x[0] === st.tool) || [0, st.tool])[1] : 'Paint…'), ...TOOLS.filter(([k]) => !MAIN.includes(k)).map(([k, label]) => $('option', { value: k }, label)));
     kids.push($('div', { class: 'row', style: 'flex-wrap:wrap' }, ...TOOLS.filter(([k]) => MAIN.includes(k)).map(([k, label]) => $('button', { class: 'small' + (st.tool === k ? ' primary' : ''), onclick: () => { st.tool = k; st.sel = null; redo(); } }, label)), paint));
@@ -285,7 +287,7 @@ export function renderMap({ table: t, view, $, isDM, onChange, waiting = [] }) {
       const sel = $('select', { 'aria-label': 'Token to place', onchange: () => { st.placeKey = sel.value; } }, $('option', { value: '' }, 'Pick a token, then tap the map…'), ...free.map(([k, n]) => $('option', Object.assign({ value: k }, k === st.placeKey ? { selected: '' } : {}), n)));
       kids.push($('div', { class: 'row' }, sel, $('label', { class: 'muted' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': 'Place hidden', onchange: e => { st.hidden = e.target.checked; } }, st.hidden ? { checked: '' } : {})), ' Hidden (only you see it until revealed)')));
     }
-    below.push($('div', { class: 'row' }, $('button', { class: 'small', onclick: () => { m.unrevealed = []; saveLocal(t, m); redo(); } }, 'Reveal all'), $('button', { class: 'small', onclick: () => { m.unrevealed = Array.from({ length: m.w * m.h }, (_, i) => (i % m.w) + ',' + Math.floor(i / m.w)); saveLocal(t, m); redo(); } }, 'Hide all'),
+    tools.push($('div', { class: 'row' }, $('button', { class: 'small', onclick: () => { m.unrevealed = []; saveLocal(t, m); redo(); } }, 'Reveal all'), $('button', { class: 'small', onclick: () => { m.unrevealed = Array.from({ length: m.w * m.h }, (_, i) => (i % m.w) + ',' + Math.floor(i / m.w)); saveLocal(t, m); redo(); } }, 'Hide all'),
       $('label', { class: 'muted' }, $('input', Object.assign({ type: 'checkbox', onchange: e => { st.free = e.target.checked; } }, st.free ? { checked: '' } : {})), ' Free move (no rules)'),
       ),
     $('div', { class: 'row' }, $('select', { 'aria-label': 'Movement mode', onchange: e => t.submit('g/mode', { move: e.target.value }) }, ...[['turn', 'Players move on their turn'], ['any', 'Players move any time'], ['dm', 'Only the DM moves']].map(([v, l]) => $('option', Object.assign({ value: v }, g.mode.move === v ? { selected: '' } : {}), l)))));
@@ -311,7 +313,7 @@ export function renderMap({ table: t, view, $, isDM, onChange, waiting = [] }) {
   if (isDM && st.sel && (m.staged || {})[st.sel]) { const key = st.sel; info.push($('div', { class: 'row' }, $('span', { class: 'muted' }, `${keyName(g, key)} is hidden from players. Tap a cell to move it.`), $('button', { class: 'small primary', onclick: () => { const plan = planReveal(actx(), key); if (plan.do === 'refuse') { st.hint = plan.hint; return redo(); }
       const { [key]: _, ...rest } = m.staged; m.staged = rest; showRow(key); saveLocal(t, m); t.submit(plan.op.k, plan.op.d); st.sel = null; redo(); } }, 'Reveal token'))); }
   if (st.sel && g.pos[st.sel] && st.dest && st.dest.path) {
-    const u = g.use[st.sel], rnd = g.proj ? g.proj.round : 0, tok = g.pos[st.sel];
+    const u = g.use[st.sel], rnd = roundOf(g), tok = g.pos[st.sel];
     const hits = provokes(tok, st.dest.path, Object.entries(g.pos).filter(([k]) => k !== st.sel).map(([k, p]) => ({ key: k, ...p, hostile: k[0] !== st.sel[0], reacted: g.reacted[k] === rnd, conds: [] })), { disengaged: !!(u && u.dis) });
     if (hits.length) info.push($('div', { class: 'row', style: 'flex-wrap:nowrap' }, $('span', { class: 'muted', style: 'flex:1;min-width:0' }, `Leaving ${hits.map(k => keyName(g, k)).join(', ')}'s reach provokes an opportunity attack.`), $('button', { class: 'small', onclick: () => { t.submit('g/act', { key: st.sel, act: 'disengage' }); } }, 'Disengage')));
   }
@@ -323,13 +325,10 @@ export function renderMap({ table: t, view, $, isDM, onChange, waiting = [] }) {
   /* the status strip sits ABOVE the board with a reserved height, so move feedback is never below the fold and the board does not jump between taps (5.4 session playtest) */
   if (isDM && !st.aim && !st.sel && !st.hint && st.tool !== 'move') info.push($('p', { class: 'muted' }, st.tool === 'place' ? (st.placeKey ? 'Tap a cell to put the token there.' : 'Pick a token, then tap a cell.') : st.tool === 'remove' ? 'Tap a token to take it off the board (hidden ones too).' : `Painting ${(TOOLS.find(x => x[0] === st.tool) || [0, st.tool])[1]}: tap or drag across cells.`));   // run 13 P3: say what the tool does
   if (!info.length && !st.aim && !isDM && g.mode.move === 'dm') info.push($('p', { class: 'muted' }, 'The DM moves the tokens at this table.'));
-  if (!info.length && !st.aim) { const act = g.proj && g.proj.rows.find(r => r.active); if (act) { const mine = g.cards[me] && g.cards[me].card.cid && rowCid(Object.values(g.cards), act) === g.cards[me].card.cid; info.push($('p', { class: 'muted' }, mine ? `Your turn, ${rowLabel(g, act)}. Tap your token, then where it goes.` : `${rowLabel(g, act)}'s turn.`)); } }
+  if (!info.length && !st.aim && !g.enc) { const act = g.proj && g.proj.rows.find(r => r.active); if (act) { const mine = g.cards[me] && g.cards[me].card.cid && rowCid(Object.values(g.cards), act) === g.cards[me].card.cid; info.push($('p', { class: 'muted' }, mine ? `Your turn, ${rowLabel(g, act)}. Tap your token, then where it goes.` : `${rowLabel(g, act)}'s turn.`)); } }
   if (isDM) { const vis = new Set(((g.proj && g.proj.rows) || []).map(r => 'm:' + r.name)); const leaks = Object.keys(m.staged || {}).filter(k => vis.has(k)); if (leaks.length) info.push($('div', { class: 'row' }, $('span', { class: 'muted' }, `${leaks.map(k => k.slice(2)).join(', ')} ${leaks.length > 1 ? 'are' : 'is'} hidden on the map but still listed in the initiative.`), $('button', { class: 'small', onclick: () => { leaks.forEach(hideRow); saveLocal(t, m); redo(); } }, 'Hide the row'))); }   // playtest F8
   { const k = st.sel || st.peek; if (k && g.pos[k]) { const l = condsFor(k); if (st.peek || l.length) info.push($('p', { class: 'muted' }, `${keyName(g, k)}: ${l.length ? l.join(', ') : 'no conditions'}.`)); } }
   if (st.hint) info.unshift($('p', { class: 'muted' }, st.hint));
-  /* things waiting on me sit in cards below the board, off screen on a phone: say so here, with a jump (5.4 session playtest) */
-  { const tidNow = g.proj ? g.proj.round * 100 + Math.max(0, g.proj.rows.findIndex(r => r.active)) : 0, myK = g.cards[me] && g.cards[me].card.cid ? 'c:' + g.cards[me].card.cid : null;
-    const askN = isDM ? g.claims.length + g.reqs.length : 0, offerN = waiting.length, oaN = g.oa.filter(o => o.tid === tidNow && (isDM || o.reactor === myK)).length, saveN = g.tpl.filter(e => e.save).reduce((n, e) => n + e.hits.filter(k => e.saves[k] === undefined && (isDM ? k[0] === 'm' : k === myK)).length, 0), N = oaN + saveN + offerN + askN;
-    if (N) info.unshift($('div', { class: 'row' }, $('span', {}, `Waiting for you: ${[oaN ? `${oaN} reaction${oaN > 1 ? 's' : ''}` : '', saveN ? `${saveN} save${saveN > 1 ? 's' : ''}` : '', askN ? `${askN} player request${askN > 1 ? 's' : ''}` : '', ...waiting].filter(Boolean).join(', ')}.`), $('button', { class: 'small primary', onclick: () => { const e = document.querySelector('#tabledrawer [data-pending]'); if (e) e.scrollIntoView({ block: 'center', behavior: 'smooth' }); } }, 'Show'))); }
-  return st.card = $('div', { class: 'card' }, $('h2', {}, m.label || 'Map'), ...kids, $('div', { class: 'mapstatus' + (isDM ? ' dm' : ''), 'aria-live': 'polite' }, ...(isDM && g.proj && g.proj.rows.length ? [$('div', { class: 'row' }, $('span', { class: 'muted' }, `Round ${g.proj.round}${(g.proj.rows.find(r => r.active) || {}).name ? ' · ' + rowLabel(g, g.proj.rows.find(r => r.active)) : ''}`), $('button', { class: 'small', onclick: ev => { const p = window.__pd, now = Date.now(); if (st.lastNext && now - st.lastNext < 600) return; st.lastNext = now; if (p && typeof p.nextTurn === 'function') p.nextTurn(); } }, 'Next turn'))] : []), ...info), scroller(cv, m), zoom, legend(), ...below);
+  /* what is waiting on me now lives in the Now strip at the top of the drawer (PD-347 R1) */
+  return st.card = { tools, board: $('div', { class: 'card', 'data-board': '' }, $('h2', {}, m.label || 'Map'), ...kids, $('div', { class: 'mapstatus' + (isDM ? ' dm' : ''), 'aria-live': 'polite' }, ...info), scroller(cv, m), zoom, legend(), ...below) };
 }

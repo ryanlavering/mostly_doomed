@@ -2,7 +2,7 @@
 // Two players (Thorn, Mira) and a DM; map, tokens, initiative, turn-gated moves, a spell area with real saves, an opportunity attack with a real attack roll, round end, DM handoff.
 // Shots (every step, both seats): test-results/session/<cfg>/. Findings: docs/playtest/v5.4-session-findings.md. Run: npm test -- table-session
 import { test, expect } from './helpers/app.mjs';
-import { twoPlayers, until, extraPlayer } from './helpers/table.mjs';
+import { twoPlayers, until, extraPlayer, openMore } from './helpers/table.mjs';
 import { CONFIGS, setConfig, watchErrors, converged, noOverflow, startRecording, saveRecording, logClean } from './helpers/matrix.mjs';
 import { audit } from './helpers/friction.mjs';
 import { mkdirSync } from 'node:fs';
@@ -50,7 +50,7 @@ for (const cfg of Object.keys(CONFIGS)) {
     await page.getByLabel('Free move (no rules)').uncheck();
     await snap('07-goblin-walked', page, thorn, mira);
     // next turn: Goblin, then Mira (real hook), and Mira casts a cone at the goblin
-    await expect(thorn.locator('#tabledrawer .mapstatus')).toContainText(/Waiting for you: 1 reaction/);   // the OA prompt is signalled above the board
+    await expect(thorn.locator('#tabledrawer [data-now]')).toContainText(/Waiting for you: 1 reaction/);   // the OA prompt is signalled above the board
     // run 13 P2: taking the opportunity attack shows its total in the strip above the board, not only in a feed at the bottom of the drawer
     await thorn.locator('#tabledrawer [data-pending]').getByRole('button', { name: 'Attack' }).click();
     await expect(thorn.locator('#tabledrawer .mapstatus')).toContainText(/attacks Goblin: \d+/);
@@ -111,7 +111,7 @@ test('DM at the table (playtest run 2): Next turn on the board, hidden monster m
   await page.getByRole('button', { name: 'Create map' }).click(); await until(b, () => !!window.__pdTable.view().game.map);
   await page.evaluate(() => { window.__pd.bag.init = { round: 1, turn: 0, rows: [{ name: 'Goblin', total: 12, kind: 'npc', vis: 'band', hp: { cur: 7, max: 7 } }, { name: 'Orc', total: 8, kind: 'npc', vis: 'band', hp: { cur: 9, max: 9 } }] }; });
   await until(b, () => window.__pdTable.view().game.proj && window.__pdTable.view().game.proj.rows.length === 2);
-  const strip = page.locator('#tabledrawer .mapstatus');
+  const strip = page.locator('#tabledrawer [data-now]');
   await expect(strip).toContainText('Goblin');                        // run 2 #1: the DM sees the turn and steps it without leaving the board
   await strip.getByRole('button', { name: 'Next turn' }).click();
   await expect(strip).toContainText('Orc');
@@ -125,8 +125,9 @@ test('DM at the table (playtest run 2): Next turn on the board, hidden monster m
   await page.getByRole('button', { name: 'Move', exact: true }).click();
   expect(await page.locator('#tabledrawer canvas').evaluate(c => getComputedStyle(c).touchAction)).toBe('manipulation');
   // a hand-over offer to the other player is signalled on the board, not only at the bottom of the drawer
+  await openMore(page, 'device');
   await page.locator('#tabledrawer select[aria-label="Hand over DM role"]').selectOption({ label: 'Ben' }); await page.getByRole('button', { name: 'Hand over', exact: true }).click();
-  await expect(b.locator('#tabledrawer .mapstatus')).toContainText('Waiting for you: a DM hand-over');
+  await expect(b.locator('#tabledrawer [data-now]')).toContainText('Waiting for you: a DM hand-over');
   await converged(page, b); expect(errs).toEqual([]);
 });
 
@@ -167,7 +168,7 @@ test('DM safety and signals (playtest run 4): New map needs a second tap; a char
   // a claim for a character someone else holds reaches the DM's board strip, not only the card at the bottom
   const cid = await b.evaluate(() => { const g = window.__pdTable.view().game; return Object.values(g.cards).map(c => c.card.cid)[0]; });
   await page.evaluate(c => window.__pdTable.submit('g/claim', { cid: c }), cid);
-  await expect(page.locator('#tabledrawer .mapstatus')).toContainText(/Waiting for you: .*player request/);
+  await expect(page.locator('#tabledrawer [data-now]')).toContainText(/Waiting for you: .*player request/);
   await converged(page, b); expect(errs).toEqual([]);
 });
 

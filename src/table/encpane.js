@@ -1,8 +1,9 @@
 /* PD-342 E3: the Encounter card for the table drawer: start, free-movement queue, initiative, turns, end. Pure view over g.enc (see encounter.js). */
 import { combatants } from './encounter.js';
+import { nowState, sceneChecklist } from './now.js';
 import { playTurn } from './botrun.js';
 import { pickMonsters, place, rewardSpot, rewardFor, entrySpots } from '../map/scene.js';
-import { hideInScene, loadMapRecord, sightOn, setSight, darken } from '../map/mappane.js';
+import { hideInScene, loadMapRecord, sightOn, setSight, darken, loadLocal } from '../map/mappane.js';
 import { fits } from '../map/path.js';
 
 const nameOf = (g, k) => k[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {}).card || {}).name || '?' : k.slice(2);
@@ -52,11 +53,28 @@ export function tickEntry(t, g) {
 }
 export const autopilotOn = () => { try { return localStorage.getItem('pd.table.automon') !== '0'; } catch { return true; } };
 const sightBox = ($, t) => $('label', { class: 'row' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': 'Reveal by sight', onchange: ev => { setSight(ev.target.checked); t.emit('state'); } }, sightOn() ? { checked: '' } : {})), ' Reveal the map by line of sight');
+/** Set the scene (DM, no encounter yet): a checklist in graph order, with the buttons that fill each line. Start encounter is in the Now strip. */
+export function renderScene({ table: t, g, $ }) {
+  let local = {}; try { local = loadLocal(t) || {}; } catch {}
+  const list = sceneChecklist(g, local, sightOn()), by = Object.fromEntries(list.map(i => [i.id, i]));
+  const chars = Object.values(g.cards).filter(c => !c.away), unplaced = chars.map(c => 'c:' + c.card.cid).filter(k => !g.pos[k]);
+  const placeParty = () => { for (const sp of entrySpots(g.map, unplaced, Object.values(g.pos))) t.submit('g/place', sp); };
+  const row = (item, ...extra) => $('div', { class: 'prow', 'data-scene': item.id }, $('span', { class: 'st', 'aria-hidden': 'true' }, item.ok ? '✓' : '○'), $('div', { class: 'nm' }, item.text), ...extra);
+  const canPop = typeof (window.__pd || {}).monsterPool === 'function', placed = chars.length - unplaced.length;
+  return $('div', { class: 'card', 'data-key': 'enc', 'data-stage': 'scene' }, $('h2', {}, 'Set the scene'),
+    row(by.map),
+    row(by.party, unplaced.length ? $('button', { class: 'small', title: 'Put every unplaced character on the first open cells', onclick: placeParty }, 'Place party') : null),
+    row(by.populate, canPop ? $('button', Object.assign({ class: 'small', title: placed ? '' : 'Place someone first', onclick: () => { const n = populate(t, g, window.__pd); try { window.__pdMapNote && window.__pdMapNote(n); } catch {} state.note = n; t.emit('state'); } }, placed ? {} : { disabled: '' }), 'Populate scene') : null),
+    $('div', { class: 'prow' }, sightBox($, t)),
+    row(by.rules),
+    $('p', { class: 'muted' }, 'Start encounter (above) sends the map to players and opens free movement. A visible monster starts initiative.'),
+    state.note ? $('p', { class: 'muted', role: 'status' }, state.note) : null);
+}
+
 export function renderEnc({ table: t, g, me, isDM, $ }) {
   const e = g.enc;
   if (!g.map) return null;
-  if (!e) return isDM ? $('div', { class: 'card', 'data-key': 'enc' }, $('h2', {}, 'Encounter'), $('p', { class: 'muted' }, 'Sends the map to players and opens free movement. A visible monster starts initiative.'),
-    sightBox($, t), $('div', { class: 'row' }, $('button', { onclick: () => t.submit('g/enc', {}) }, 'Start encounter'), typeof (window.__pd || {}).monsterPool === 'function' ? $('button', { class: 'small', onclick: () => { const n = populate(t, g, window.__pd); try { window.__pdMapNote && window.__pdMapNote(n); } catch {} state.note = n; t.emit('state'); } }, 'Populate scene') : null), state.note ? $('p', { class: 'muted', role: 'status' }, state.note) : null) : null;
+  if (!e) return isDM ? renderScene({ table: t, g, $ }) : null;
   const who = k => nameOf(g, k);
   const mineTok = Object.keys(g.pos).filter(k => k[0] === 'c' && (isDM || mineKey(g, me, k))), near = l => mineTok.find(k => Math.max(Math.abs(g.pos[k].x - l.x), Math.abs(g.pos[k].y - l.y)) <= (g.pos[k].sz || 1));
   const lootRows = (g.loot || []).map(l => { const k = near(l); return $('div', { class: 'prow' }, $('div', { class: 'nm' }, `${l.kind === 'npc' ? 'Captive' : 'Reward'}: ${l.label}`), k ? $('button', { class: 'small', onclick: () => t.submit('g/take', { id: l.id, key: k }) }, l.kind === 'npc' ? 'Free' : 'Take') : $('span', { class: 'st' }, 'not within reach')); });
@@ -65,22 +83,22 @@ export function renderEnc({ table: t, g, me, isDM, $ }) {
   if (e.phase === 'free') {
     kids.push($('p', { class: 'muted' }, e.queue.length ? 'Queued moves, oldest first:' : 'Move your token on the board; the DM releases each move in turn.'));
     for (const q of e.queue) kids.push($('div', { class: 'prow' }, $('div', { class: 'nm' }, `${who(q.key)} to ${q.path[q.path.length - 1].x},${q.path[q.path.length - 1].y}`),
-      isDM || q.a === me ? $('button', { class: 'small', onclick: () => t.submit('g/unqueue', { id: q.id }) }, 'Retract') : null));
-    if (isDM) kids.push($('div', { class: 'row' }, $('button', { disabled: e.queue.length ? null : '', onclick: () => t.submit('g/qgo', {}) }, 'Next move'), $('button', { class: 'small', onclick: () => t.submit('g/enc', { stop: true }) }, 'End encounter')));
+      isDM ? $('button', { class: 'small', onclick: () => t.submit('g/unqueue', { id: q.id }) }, 'Retract') : null));   // a player retracts from the Now strip
+    if (isDM) kids.push($('div', { class: 'row' }, $('button', { class: 'small', onclick: () => t.submit('g/enc', { stop: true }) }, 'End encounter')));   // Next move is in the Now strip
   } else if (e.phase === 'rolling') {
     kids.push($('p', { class: 'muted' }, isDM ? 'Rolling initiative for the party and the monsters in view…' : 'The DM is rolling initiative.'));
-    if (isDM) kids.push($('button', { onclick: () => t.submit('g/init', { rolls: rollInitiative(g) }) }, 'Roll initiative'));
   } else {
     const act = e.order[e.turn], mine = isDM || mineKey(g, me, act), u = e.acts[act] || {};
     for (const k of e.order) kids.push($('div', { class: 'prow' + (k === act ? ' act' : '') + (e.down[k] ? ' away' : '') }, $('div', { class: 'nm' }, who(k)), $('span', { class: 'st' }, String(e.init[k])),
       isDM && !e.down[k] ? $('button', { class: 'small', onclick: () => t.submit('g/down', { key: k }) }, k[0] === 'm' ? 'Down / fled' : 'Down') : null));
-    if (mine) kids.push($('div', { class: 'row' }, $('button', { class: 'small', disabled: u.action ? '' : null, onclick: () => t.submit('g/eact', { key: act, act: 'action' }) }, u.action ? 'Action used' : 'Use action'),
+    const stripHas = new Set(nowState(g, me, { isDM, autoMon: autopilotOn() }).actions.map(a => a.id));   // the Now strip owns the buttons it offers; the card keeps only the DM's override for a seat the strip does not play
+    if (stripHas.has('end-turn')) { /* in the Now strip */ } else if (mine) kids.push($('div', { class: 'row' }, $('button', { class: 'small', disabled: u.action ? '' : null, onclick: () => t.submit('g/eact', { key: act, act: 'action' }) }, u.action ? 'Action used' : 'Use action'),
       $('button', { class: 'small', disabled: u.bonus ? '' : null, onclick: () => t.submit('g/eact', { key: act, act: 'bonus' }) }, u.bonus ? 'Bonus used' : 'Use bonus action'), $('button', { onclick: () => t.submit('g/endturn', {}) }, 'End turn')));
     else kids.push($('p', { class: 'muted' }, `${who(act)} is up.`));
     if (isDM) {
       const auto = autopilotOn();
       kids.push($('label', { class: 'row' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': 'Monster autopilot', onchange: ev => { try { localStorage.setItem('pd.table.automon', ev.target.checked ? '1' : '0'); } catch {} t.emit('state'); } }, auto ? { checked: '' } : {})), ' Monster autopilot (close in, keep range if archers, retreat when hurt)'));
-      if (!auto && act[0] === 'm' && window.__pd) kids.push($('button', { onclick: () => playTurn(t, g, act, window.__pd, { say: n => { state.note = n; } }) }, `Play ${who(act)}'s turn`));
+      if (!auto && act[0] === 'm' && window.__pd && !stripHas.has('play-turn')) kids.push($('button', { onclick: () => playTurn(t, g, act, window.__pd, { say: n => { state.note = n; } }) }, `Play ${who(act)}'s turn`));
       kids.push($('button', { class: 'small', onclick: () => t.submit('g/enc', { stop: true }) }, 'End encounter'));
     }
   }

@@ -36,15 +36,15 @@ export function turnsUntil(g, key) {
 
 /** What is waiting on this person (`you`: each with a count and a label), and what the table is waiting on (`table`: plain strings). */
 export function waitingFor(g, me, {isDM = false, offer = false} = {}) {
-  const you = [], table = [], add = (kind, n, label) => { if (n) you.push({kind, n, label}); };
+  const you = [], table = [], add = (kind, n, label, text) => { if (n) you.push({kind, n, label, text: text || `${n} ${label}${n > 1 ? 's' : ''}`}); };
   const mine = k => isDM || ownKey(g, me, k);
-  add('react', (g.oa || []).filter(o => o.tid === tidOf(g) && mine(o.reactor)).length, 'opportunity attack');
+  add('react', (g.oa || []).filter(o => o.tid === tidOf(g) && mine(o.reactor)).length, 'reaction');
   let saves = 0;
   for (const t of g.tpl || []) if (t.save) saves += t.hits.filter(k => t.saves[k] === undefined && (isDM ? true : ownKey(g, me, k))).length;
-  add('save', saves, 'save to roll');
-  add('fx', (g.fx || []).filter(f => mine(f.key)).length, 'damage or healing to apply');
-  if (offer) add('offer', 1, 'DM hand-over offer');
-  if (isDM) { add('req', (g.reqs || []).length, 'request'); add('claim', (g.claims || []).length, 'character claim'); }
+  add('save', saves, 'save');
+  { const n = (g.fx || []).filter(f => mine(f.key)).length; add('fx', n, 'hit', `${n} damage or healing to apply`); }
+  if (offer) add('offer', 1, 'hand-over', 'a DM hand-over');
+  if (isDM) add('request', (g.reqs || []).length + (g.claims || []).length, 'player request');
   const q = g.enc && g.enc.queue || [], myQ = q.filter(x => x.a === me);
   if (!isDM && myQ.length) table.push(`the DM to release your move (${ordinal(q.findIndex(x => x.a === me) + 1)} in line)`);
   const myDoors = (g.dreq || []).filter(r => mine(r.key)).length;
@@ -67,10 +67,10 @@ export function nowState(g, me, opts = {}) {
   const out = {stage, chip: STAGES.find(s => s.id === stage).title, text: '', actions: [], waiting};
   const act = (id, label, extra = {}) => out.actions.push({id, label, ...extra});
   const q = e && e.queue || [], myQ = q.filter(x => x.a === me);
-  const rows = g.proj && g.proj.rows || [], legacy = !e && rows.find(r => r.active);
+  const rows = g.proj && g.proj.rows || [], legacy = !e && rows.length ? (rows.find(r => r.active) || {name: ''}) : null;
   if (legacy) {   // a DM running a fight from the Log tab: no table encounter
     out.chip = 'Tracker';
-    out.text = `Round ${g.proj.round} · ${isDM ? legacy.name : legacy.name + '\'s turn'}`;
+    out.text = `Round ${g.proj.round}${legacy.name ? ` · ${isDM ? legacy.name : legacy.name + '\'s turn'}` : ' · not started'}`;
     if (isDM) act('tracker-next', 'Next turn');
     return out;
   }
@@ -133,7 +133,8 @@ export const homeless = () => STEPS.filter(s => s.status !== 'missing' && (s.act
 /** The More sections shown for this stage and role, in order, each with its default open state. Party is the stage card itself while the party is being assembled (never twice). */
 export function moreSections(g, role, stage = stageNow(g)) {
   const rows = g.proj && g.proj.rows || [], n = Object.values(g.cards || {}).filter(c => !c.away).length, out = [];
-  if (stage !== 'party') out.push({id: 'party', open: stage === 'scene' && n === 0});
+  const unplaced = Object.values(g.cards || {}).some(c => !c.away && !(g.pos || {})['c:' + c.card.cid]);
+  if (stage !== 'party') out.push({id: 'party', open: stage === 'scene' && (n === 0 || unplaced)});   // open while the party is still being set up: seating a second character must not fold it away
   if (role === 'dm' && g.map) out.push({id: 'tools', open: stage === 'scene'});
   if (rows.length && !g.enc) out.push({id: 'tracker', open: rows.some(r => r.active)});
   out.push({id: 'rolls', open: false}, {id: 'device', open: false});

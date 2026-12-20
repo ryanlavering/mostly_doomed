@@ -66,3 +66,29 @@ test('@quick a down token is skipped; leaving the map clears tokens', () => {
   op('dm', 'g/leave', {});
   expect(G().map).toBeNull(); expect(G().enc).toBeNull(); expect(Object.keys(G().pos).length).toBe(0);
 });
+
+test('@quick the fight report (the aftermath) ends when the party moves again: queue, release or a free move', () => {
+  for (const how of ['queue', 'qgo', 'move']) {
+    fresh();
+    const g = G(); expect(g.enc.phase).toBe('free');
+    // fake an ended fight: report set, free phase
+    ops.push(op('dm', 'g/enc', { stop: true })); op('dm', 'g/enc', {});
+    const with_report = { ...G(), enc: { ...G().enc, report: { rounds: 2, foes: ['Goblin'], party: 0 } } };
+    expect(with_report.enc.report).toBeTruthy();
+    const step = (gg, o) => game.reduce(gg, o, { host: 'dm' });
+    const q = o => ({ ...o, l: ++L });
+    let out;
+    if (how === 'queue') out = step(with_report, q({ a: 'p1', s: 90, k: 'g/queue', d: { key: 'c:c1', path: path(2, 1) } }));
+    if (how === 'qgo') { const withQ = step(with_report, q({ a: 'p1', s: 91, k: 'g/queue', d: { key: 'c:c1', path: path(2, 1) } })); expect(withQ.enc.report, 'queue clears it already').toBe(null); const again = { ...withQ, enc: { ...withQ.enc, report: { rounds: 1, foes: [], party: 0 } } }; out = step(again, q({ a: 'dm', s: 92, k: 'g/qgo', d: {} })); }
+    if (how === 'move') out = step({ ...with_report, mode: { ...with_report.mode, move: 'any' } }, q({ a: 'p1', s: 93, k: 'g/move', d: { key: 'c:c1', from: { x: 1, y: 1 }, path: path(2, 1) } }));
+    expect(out.enc.report, how).toBe(null);
+  }
+});
+
+test('@quick reactions reset by the encounter round in combat, by the tracker round otherwise (W2)', async () => {
+  const { roundOf, tidOf } = await import('../src/table/encounter.js');
+  expect(roundOf({ enc: { phase: 'combat', round: 3, turn: 1 }, proj: { round: 1, rows: [] } })).toBe(3);
+  expect(roundOf({ enc: { phase: 'free' }, proj: { round: 4, rows: [] } })).toBe(4);
+  expect(roundOf({ enc: null, proj: null })).toBe(0);
+  expect(tidOf({ enc: { phase: 'combat', round: 3, turn: 1 }, proj: { round: 1, rows: [{ active: true }] } })).toBe(301);
+});

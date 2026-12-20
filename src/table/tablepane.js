@@ -8,10 +8,13 @@ import { passivePerception, speedOf } from '../characters.js';
 import { acOf } from '../armor.js';
 const acNow = ch => { try { const a = (!ch.system || ch.system === '5e') && acOf(ch, null); return a && Number.isFinite(a.ac) ? a.ac : ch.ac; } catch { return ch.ac; } };   // the sheet's worked-out AC (armor, Unarmored Defense...), the typed AC as fallback
 import { renderMap, publishMap, revealDue, autoReveal, resolveDoors, bgWhisper, exportLocal, importLocal, loadLocal, hiddenRowsOf, monsterWithheld, noteWithheld, mapNote } from '../map/mappane.js';
-import { renderEnc, renderFx, renderDoors, rollInitiative, tickEntry } from './encpane.js';
+import { renderEnc, renderFx, renderDoors, rollInitiative, tickEntry, autopilotOn } from './encpane.js';
+import { renderNow } from './nowpane.js';
+import { stageNow } from './flow.js';
+import { moreSections, moreOpen } from './now.js';
 import { tickBots } from './botrun.js';
 import { showCover } from './passcover.js';
-import { activeKey } from './encounter.js';
+import { activeKey, tidOf } from './encounter.js';
 import { targets as areaTargets } from '../map/template.js';
 
 const POLL_MS = 500;
@@ -20,10 +23,12 @@ const CSS = `
 #tabledrawer[hidden]{display:none}
 @media(max-width:340px){#tabledrawer select{font-size:.85rem;padding-inline:4px}#tabledrawer .prow button.small{padding-inline:6px;font-size:.85rem}}#tabledrawer .mapstatus{min-height:8.6em;display:flow-root}@media (max-width:600px),(pointer:coarse){#tabledrawer input[type=checkbox]{width:22px;height:22px;vertical-align:middle}}#tabledrawer .mapstatus.dm{min-height:11.4em}@media(min-width:601px){#tabledrawer .mapstatus{min-height:6em}#tabledrawer .mapstatus.dm{min-height:7.4em}}#tabledrawer details.roster>summary{list-style:none;cursor:pointer;min-height:44px;display:flex;align-items:center}#tabledrawer details.roster>summary::-webkit-details-marker{display:none}#tabledrawer details.roster>summary>.between{display:flex;width:100%;justify-content:space-between;align-items:center;gap:8px}#tabledrawer details.roster>summary::after{content:'\\25BE';margin-left:8px}#tabledrawer details.roster[open]>summary::after{content:'\\25B4'}
 @media (max-width:600px),(pointer:coarse){#tabledrawer button,#tabledrawer select{min-height:44px}#tabledrawer button.small{padding:0 12px}#tabledrawer .row{gap:8px}}   /* phone touch targets (v5.3 friction F-7) */
+#tabledrawer [data-now]{position:sticky;top:0;z-index:5;background:var(--gt-bg);border-bottom:1px solid var(--gt-line);padding:6px 0 8px;margin-bottom:8px}#tabledrawer .nowline{display:flex;align-items:center;gap:8px}#tabledrawer .nowtext{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}#tabledrawer .nowbtns{display:flex;gap:8px;margin-top:6px}#tabledrawer .nowbtns button{flex:1 1 0;min-height:44px}#tabledrawer .nowwait{margin-top:6px}#tabledrawer .nowtable{margin:4px 0 0}#tabledrawer .mapstatus,#tabledrawer .card,#tabledrawer canvas{scroll-margin-top:140px}   /* scrolled-to things must land below the sticky strip */
+#tabledrawer details.more{border:1px solid var(--gt-line);border-radius:10px;margin:0 0 10px;padding:0 10px}#tabledrawer details.more>summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600}#tabledrawer details.more[open]>summary{border-bottom:1px solid var(--gt-line);margin-bottom:8px}#tabledrawer details.more .card{border:0;padding-left:0;padding-right:0}
 #tabledrawer .tdhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
 #tabledrawer .lanbox{margin:0 0 8px;font-size:12px;color:var(--gt-mut)}#tabledrawer .lanbox input{display:block;width:100%;box-sizing:border-box;min-height:44px;margin-top:4px;font-size:16px}
 #tabledrawer .tdhead b{font-size:14px;letter-spacing:.05em;text-transform:uppercase;color:var(--gt-mut)}
-#tabledrawer .gt{display:grid;gap:10px}
+#tabledrawer .gt{display:grid;gap:10px}#tabledrawer .gt>*,#tabledrawer [data-now]{min-width:0}   /* a grid item's minimum is its widest unbreakable text: the strip's one-line text must not widen the drawer */
 #tabledrawer .tok{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;font:700 12px/1 system-ui;color:#fff;text-shadow:0 1px 2px #0008;flex:none}
 #tabledrawer .prow{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--gt-line)}
 #tabledrawer .prow.away{opacity:.5}#tabledrawer .prow.act{background:#ffd16622;margin:0 -6px;padding:6px}
@@ -63,22 +68,54 @@ function tokenOf(card, token, $) {
   return $('span', { class: 'tok', style: `background:${(token && token.color) || hexOf(nm)}` }, (token && token.initial) || initialOf(nm));
 }
 
+/* PD-347 R2: the drawer has five bands in every stage: the Now strip, the board, what needs this person, the stage card, and folded More sections.
+   The person's open/closed choice for a More section holds until the stage changes (moreOpen in now.js); it lives in sessionStorage because the drawer is rebuilt on every op. */
+const MORE_KEY = 'pd.table.more';
+const loadMore = () => { try { return JSON.parse(sessionStorage.getItem(MORE_KEY) || '{}') || {}; } catch { return {}; } };
+const saveMore = (id, stage, open) => { try { const m = loadMore(); m[id] = { stage, open }; sessionStorage.setItem(MORE_KEY, JSON.stringify(m)); } catch {} };
+const MORE_TITLE = { party: 'Party', tools: 'Map tools', tracker: 'Log tab tracker', rolls: 'Rolls', device: 'This device' };
+function assemble({ t, g, me, isDM, $, B, board, tools, nowOpts }) {
+  const stage = stageNow(g), role = isDM ? 'dm' : 'player', saved = loadMore();
+  const out = [renderNow({ table: t, g, me, isDM, $, opts: nowOpts })];
+  if (board) { board.style.setProperty('--board-max', stage === 'party' || stage === 'scene' ? '70dvh' : '55dvh'); out.push(board); }
+  out.push(...B.needs);
+  if (stage === 'party') {   // the party is the stage card until a map exists; choosing a map is its last step
+    for (const c of B.party) { const h = c.querySelector && c.querySelector('h2'); if (h) h.textContent = 'Assemble party'; }
+    out.push(...B.party, ...B.held);
+    if (tools.length) out.push($('div', { class: 'card', 'data-stage': 'party', 'data-key': 'maps' }, $('h2', {}, 'Then choose a map'), ...tools));
+  } else out.push(...B.stage);
+  out.push(...B.ask);
+  const secs = moreSections(g, role, stage);
+  if (B.tracker.length && g.enc) secs.splice(Math.max(0, secs.findIndex(x => x.id === 'rolls')), 0, { id: 'tracker', open: false });   // until the Order list shows bands (R3), the tracker stays reachable during a table encounter
+  const cards = Object.values(g.cards).filter(c => !c.away), bots = cards.filter(c => c.bot).length, last = g.feed[g.feed.length - 1];
+  const nodes = { party: [...B.party, ...B.held], tools, tracker: B.tracker, rolls: B.rolls, device: B.device };
+  const sum = { party: `${cards.length}${bots ? ` (${bots} bot${bots === 1 ? '' : 's'})` : ''}`, tools: (g.map && g.map.label) || '', tracker: g.proj ? `Round ${g.proj.round}` : '', rolls: last ? `${last.label || last.notation}: ${last.total}` : '', device: '' };
+  const more = [];
+  for (const sec of secs) {
+    const n = nodes[sec.id]; if (!n || !n.length) continue;
+    more.push($('details', Object.assign({ class: 'more', 'data-more': sec.id, ontoggle: ev => saveMore(sec.id, stage, ev.target.open) }, moreOpen(sec.id, stage, sec.open, saved) ? { open: '' } : {}),
+      $('summary', {}, $('span', {}, MORE_TITLE[sec.id]), sum[sec.id] ? $('span', { class: 'st' }, ' · ' + sum[sec.id]) : null), ...n));
+  }
+  return $('div', {}, ...out, ...more);
+}
+
 function renderGame({ table: t, view, $ }) {
   const g = view.game, me = view.me, dm = g.dm || view.host, isDM = dm === me;
   const nameOf = u => (view.members.find(m => m.uid === u) || {}).name || 'Former player';
-  const kids = [];
+  const kids = [], B = { tracker: [], needs: [], stage: [], party: [], held: [], rolls: [], device: [], ask: [] };   // PD-347 R2: every card goes into the band it belongs to; the bands are assembled at the end
+  let board = null, tools = [];
   /* tracker strip (the DM's projection) */
   if (g.proj && g.proj.rows.length) {
-    kids.push($('div', { class: 'card' }, $('div', { class: 'between' }, $('h2', {}, `Round ${g.proj.round}`), $('span', { class: 'muted' }, 'Initiative')),
+    B.tracker.push($('div', { class: 'card' }, $('div', { class: 'between' }, $('h2', {}, `Round ${g.proj.round}`), $('span', { class: 'muted' }, 'Initiative')),
       ...g.proj.rows.map(r => $('div', { class: 'prow' + (r.active ? ' act' : '') },
         tokenOf({ name: r.name }, g.tokens['m:' + r.name], $),
         $('div', { class: 'nm' }, $('div', {}, r.name), r.conds && r.conds.length ? $('div', { class: 'st' }, r.conds.join(', ')) : null),
         r.hp ? $('span', { class: 'st' }, `${r.hp.cur}/${r.hp.max}`) : null, $('span', { class: 'band ' + r.band }, r.band)))));
-  } else kids.push($('div', { class: 'card' }, $('p', { class: 'muted' }, isDM ? 'Add rows in the Log tab tracker. Players appear when a row carries their character\'s exact name. Monsters stay private until their token is on the board (or, before a map exists, tick Show monsters).' : 'Waiting for the DM to start an encounter.')));
-  kids.unshift(renderMap({ table: t, view, $, isDM, onChange: () => t.emit('state'), waiting: inbox.offer ? ['a DM hand-over'] : [] }));   // the board comes first: it is what a table looks at (F-8)
-  { const fx = renderFx({ table: t, g, me, isDM, pd: pd(), $ }); if (fx) kids.splice(1, 0, fx); }
-  { const ec = renderEnc({ table: t, g, me, isDM, $ }); if (ec) kids.splice(1, 0, ec); }
-  { const dc = renderDoors({ table: t, g, me, isDM, $ }); if (dc) kids.splice(ec_idx(kids), 0, dc); }
+  }   // no tracker rows: nothing to show (the old 'Add rows in the Log tab tracker' hint card is gone)
+  { const mp = renderMap({ table: t, view, $, isDM, onChange: () => t.emit('state') }); board = mp.board; tools = mp.tools; }   // the board comes first: it is what a table looks at (F-8)
+  { const fx = renderFx({ table: t, g, me, isDM, pd: pd(), $ }); if (fx) B.needs.push(fx); }
+  { const ec = renderEnc({ table: t, g, me, isDM, $ }); if (ec) B.stage.push(ec); }
+  { const dc = renderDoors({ table: t, g, me, isDM, $ }); if (dc) B.stage.push(dc); }
   /* spell areas (5.3e): who is hit, who has saved. Rolling goes through the 5.0 hook when it exists, never automatically (JC-138/139); until then the owner or DM marks pass/fail by hand */
   if (g.tpl.length) {
     const nameKey = k => k[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {}).card || {}).name || '?' : k.slice(2);
@@ -87,7 +124,7 @@ function renderGame({ table: t, view, $ }) {
     const rollOne = async (e, k) => { try { const nm = k.slice(2); let r = await pd().rollSave(nm, e.save, { dc: e.dc });
       if (r && !r.ok && k[0] === 'm' && /\s+\d+$/.test(nm)) r = await pd().rollSave(nm.replace(/\s+\d+$/, ''), e.save, { dc: e.dc });   // pack copies are "Goblin 1", "Goblin 2": roll as the base monster (run 6 P2)
       if (r && r.ok && typeof r.pass === 'boolean') { t.submit('g/tplsave', { id: e.id, key: k, ok: r.pass }); } else { inbox.hint = `Could not roll ${nameKey(k)}'s save${r && r.error ? ' (' + r.error + ')' : ''}; mark Saved or Failed by hand.`; t.emit('state'); } } catch (er) { inbox.hint = `Could not roll ${nameKey(k)}'s save; mark Saved or Failed by hand.`; t.emit('state'); } };
-    kids.splice(1, 0, ...g.tpl.map(e => $('div', Object.assign({ class: 'card', 'data-key': 'tpl:' + e.id }, e.save && e.hits.some(k => e.saves[k] === undefined) ? { 'data-pending': '' } : {}),
+    B.needs.push(...g.tpl.map(e => $('div', Object.assign({ class: 'card', 'data-key': 'tpl:' + e.id }, e.save && e.hits.some(k => e.saves[k] === undefined) ? { 'data-pending': '' } : {}),
       $('div', { class: 'between' }, $('h2', {}, `${e.spell || 'Area'} · ${e.shape} ${e.size} ft`), $('span', { class: 'badge' }, e.save ? `${e.save.toUpperCase()} DC ${e.dc || '?'}` : 'no save')),
       $('p', { class: 'muted' }, `Placed by ${e.by ? nameKey(e.by) : 'the DM'}.`),
       ...(e.hits.length ? e.hits.map(k => { const st0 = e.saves[k], can = isDM || mineKey(k);
@@ -100,16 +137,16 @@ function renderGame({ table: t, view, $ }) {
       isDM ? $('p', { class: 'muted' }, 'Apply damage in the tracker; the hits and saves are listed here.') : null)));
   }
   /* opportunity-attack prompts: the reactor's player and the DM; the game offers, never rolls (JC-131) */
-  { const tidNow = g.proj ? g.proj.round * 100 + Math.max(0, g.proj.rows.findIndex(r => r.active)) : 0;
+  { const tidNow = tidOf(g);
     const mineKey = k => k[0] === 'c' && g.cards[me] && g.cards[me].card.cid === k.slice(2);
     const nameKey = k => k[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {}).card || {}).name || '?' : k.slice(2);
     const mine = g.oa.filter(o => o.tid === tidNow && (isDM || mineKey(o.reactor)));
-    if (mine.length) kids.push($('div', { class: 'card', 'data-pending': '' }, $('h2', {}, 'Opportunity attacks'), inbox.hint ? $('p', { class: 'muted' }, inbox.hint) : null, ...mine.map(o => $('div', { class: 'prow' }, $('div', { class: 'nm' }, `${nameKey(o.reactor)} can attack ${nameKey(o.mover)}`),
+    if (mine.length) B.needs.push($('div', { class: 'card', 'data-pending': '' }, $('h2', {}, 'Opportunity attacks'), inbox.hint ? $('p', { class: 'muted' }, inbox.hint) : null, ...mine.map(o => $('div', { class: 'prow' }, $('div', { class: 'nm' }, `${nameKey(o.reactor)} can attack ${nameKey(o.mover)}`),
       $('button', { class: 'small', onclick: () => { const p = pd(), atk = o.reactor[0] === 'c' && p && typeof p.attacksOf === 'function' ? (p.attacksOf(o.reactor.slice(2)) || []).find(x => !x.ranged) : null; if (atk && typeof p.rollAttack === 'function') { try { const r = p.rollAttack(o.reactor.slice(2), atk.key); mapNote(r && r.ok ? `${nameKey(o.reactor)} attacks ${nameKey(o.mover)}: ${r.total}${r.nat20 ? ' (natural 20!)' : r.nat1 ? ' (natural 1)' : ''}. Compare with their AC.` : 'Attack rolled.'); } catch {} } else { inbox.hint = 'Roll that attack on the sheet or tracker; the reaction is marked used.'; mapNote('Roll that attack on the sheet; the reaction is marked used.'); } t.submit('g/react', { id: o.id, take: true }); } }, 'Attack'),
       $('button', { class: 'small', onclick: () => t.submit('g/react', { id: o.id, take: false }) }, 'Pass'))))); }
   /* party */
   const cards = Object.entries(g.cards);
-  kids.push($('div', { class: 'card' }, $('h2', {}, 'Party'),
+  B.party.push($('div', { class: 'card' }, $('h2', {}, 'Party'),
     cards.length ? cards.map(([u, c]) => $('div', { class: 'prow' + (c.away ? ' away' : '') }, tokenOf(c.card, c.token, $),
       $('div', { class: 'nm' }, $('div', {}, c.card.name || nameOf(u)), $('div', { class: 'st' }, `${c.seat ? 'DM-held' : nameOf(u)}${c.bot ? ' · bot plays' : ''}${c.card.cls ? ' · ' + c.card.species + ' ' + c.card.cls + ' ' + c.card.level : ''}`),
         c.card.conds && c.card.conds.length ? $('div', { class: 'st' }, c.card.conds.join(', ')) : null),
@@ -130,10 +167,11 @@ function renderGame({ table: t, view, $ }) {
       const mineRows = bagChars.map(c => $('div', { class: 'prow' }, $('div', { class: 'nm' }, c.name),
         $('label', { class: 'st', title: 'Offer this character to the table so the DM (or a bot seat) can use it' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': `Share ${c.name} with the table`, onchange: ev => ev.target.checked ? t.submit('g/share', { card: cardOf(c) }) : t.submit('g/unshare', { cid: c.id }) }, g.pool && g.pool[c.id] ? { checked: '' } : {})), ' share'),
         $('label', { class: 'st', title: 'Shared automatically whenever you join a table' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': `${c.name} is public`, onchange: ev => { try { pd().setPublic(c.id, ev.target.checked); } catch {} } }, c.public ? { checked: '' } : {})), ' public')));
+      B.device.push($('div', { class: 'row' },
+          $('button', { class: 'small', onclick: () => showCover('Pass the device') }, 'Hand-off cover'),
+          $('label', { class: 'st' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': 'Cover the screen after my turn', onchange: ev => { try { localStorage.setItem('pd.table.passafter', ev.target.checked ? '1' : '0'); } catch {} } }, LS('pd.table.passafter') === '1' ? { checked: '' } : {})), ' after my turn')));
       return $('div', {}, $('div', { class: 'row' },
           typeof pd().newCharacter === 'function' ? $('button', { class: 'small', onclick: async () => { toggleTable(false); try { await pd().newCharacter(); } finally { toggleTable(true); } } }, 'New character') : null,
-          $('button', { class: 'small', onclick: () => showCover('Pass the device') }, 'Hand-off cover'),
-          $('label', { class: 'st' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': 'Cover the screen after my turn', onchange: ev => { try { localStorage.setItem('pd.table.passafter', ev.target.checked ? '1' : '0'); } catch {} } }, LS('pd.table.passafter') === '1' ? { checked: '' } : {})), ' after my turn'),
           $('button', { class: 'small', onclick: async () => { const id = await pd().randomCharacter(), ch = pd().bag.characters.find(c => c.id === id); mapNote(`${ch ? ch.name : 'A character'} is in your bag (Bag > Characters).`); t.emit('state'); } }, 'Random character')),
         bagChars.length ? $('details', { class: 'mychars' }, $('summary', {}, $('div', { class: 'between' }, $('span', {}, 'My characters'), $('span', { class: 'st' }, `${bagChars.length}`))), ...mineRows) : null,
         isDM ? $('div', { class: 'row' }, sel, $('label', { class: 'st' }, botBox, ' played by a bot'), $('button', { class: 'small', onclick: add }, 'Add to party')) : null); })(),
@@ -142,32 +180,31 @@ function renderGame({ table: t, view, $ }) {
       return $('div', { class: 'row' }, f, $('button', { class: 'small', onclick: () => f.click() }, 'Token picture'), mine.token && mine.token.img ? $('button', { class: 'small', onclick: () => t.submit('g/token', { token: { kind: mine.token.kind || 'disc', color: mine.token.color, initial: mine.token.initial } }) }, 'Remove picture') : null); })()));
   /* my character is held by someone else: ask the DM */
   { const want = LS('pd.table.cid'), mine = g.cards[me], held = want && Object.entries(g.cards).find(([u, c]) => u !== me && !c.away && c.card.cid === want);
-    if (held && !(mine && mine.card.cid === want)) kids.push($('div', { class: 'card' }, $('p', { class: 'muted' }, `${held[1].card.name} is already played by ${nameOf(held[0])} on another device.`),
+    if (held && !(mine && mine.card.cid === want)) B.held.push($('div', { class: 'card' }, $('p', { class: 'muted' }, `${held[1].card.name} is already played by ${nameOf(held[0])} on another device.`),
       g.claims.some(c => c.a === me && c.cid === want) ? $('p', {}, 'Waiting for the DM to confirm…') : $('button', { onclick: () => t.submit('g/claim', { cid: want }) }, 'Ask the DM to move it here'))); }
-  if (inbox.offer) kids.push($('div', { class: 'card', 'data-pending': '' }, $('p', {}, `${nameOf(inbox.offer.from)} wants to hand you the DM role, with the tracker.`),
+  if (inbox.offer) B.needs.push($('div', { class: 'card', 'data-pending': '' }, $('p', {}, `${nameOf(inbox.offer.from)} wants to hand you the DM role, with the tracker.`),
     $('div', { class: 'row' }, $('button', { onclick: () => { const o = inbox.offer; inbox.offer = null; applyInit(o.init); importLocal(t, o.map); t.whisper(o.from, { t: 'ack' }); t.emit('state'); } }, 'Accept'), $('button', { class: 'small', onclick: () => { inbox.offer = null; t.emit('state'); } }, 'Decline'))));
   /* requests */
   if (isDM) {
-    if (g.claims.length) kids.push($('div', { class: 'card', 'data-pending': '' }, $('h2', {}, 'Character claims'), ...g.claims.map(c => $('div', { class: 'prow' }, $('div', { class: 'nm' }, $('div', {}, `${nameOf(c.a)} asks to play ${(g.cards[c.holder] && g.cards[c.holder].card.name) || 'a character'}`), $('div', { class: 'st' }, `now on ${nameOf(c.holder)}'s device`)),
+    if (g.claims.length) B.needs.push($('div', { class: 'card', 'data-pending': '' }, $('h2', {}, 'Character claims'), ...g.claims.map(c => $('div', { class: 'prow' }, $('div', { class: 'nm' }, $('div', {}, `${nameOf(c.a)} asks to play ${(g.cards[c.holder] && g.cards[c.holder].card.name) || 'a character'}`), $('div', { class: 'st' }, `now on ${nameOf(c.holder)}'s device`)),
       $('button', { class: 'small', onclick: () => t.submit('g/claimdone', { id: c.id, ok: true }) }, 'Move'), $('button', { class: 'small', onclick: () => t.submit('g/claimdone', { id: c.id, ok: false }) }, 'No')))));
-    if (inbox.secrets.length) kids.push($('div', { class: 'card' }, $('h2', {}, 'Secret rolls'), ...inbox.secrets.slice(-10).reverse().map(r => $('div', { class: 'prow' }, $('div', { class: 'nm' }, `${r.who} · ${r.roll.label || r.roll.notation}: `, $('b', {}, String(r.roll.total)), r.roll.detail ? ` (${r.roll.detail})` : '')))));
+    if (inbox.secrets.length) B.rolls.push($('div', { class: 'card' }, $('h2', {}, 'Secret rolls'), ...inbox.secrets.slice(-10).reverse().map(r => $('div', { class: 'prow' }, $('div', { class: 'nm' }, `${r.who} · ${r.roll.label || r.roll.notation}: `, $('b', {}, String(r.roll.total)), r.roll.detail ? ` (${r.roll.detail})` : '')))));
     const others = view.members.filter(m => !m.me && m.online);
     const bagInit = pd() && pd().bag && pd().bag.init;
-    if (g.proj && g.proj.rows.length && !(bagInit && bagInit.rows && bagInit.rows.length)) kids.push($('div', { class: 'card' }, $('p', { class: 'muted' }, 'This device has no tracker, but the table shows an encounter.'),
+    if (g.proj && g.proj.rows.length && !(bagInit && bagInit.rows && bagInit.rows.length)) B.device.push($('div', { class: 'card' }, $('p', { class: 'muted' }, 'This device has no tracker, but the table shows an encounter.'),
       $('button', { onclick: () => { applyInit(rebuildTracker(g.proj)); last.proj = ''; } }, 'Rebuild from table'), $('p', { class: 'muted' }, 'Approximate: monsters shown only as a band get a ≈band tag and no HP.')));
     if (others.length) { const sel = $('select', { 'aria-label': 'Hand over DM role' }, $('option', { value: '' }, 'Hand over the DM role to…'), ...others.map(m => $('option', { value: m.uid }, m.name)));
-      kids.push($('div', { class: 'card' }, sel, $('div', { class: 'row' }, $('button', { class: 'small', onclick: () => { if (!sel.value) return; const to = sel.value; if (t.whisper(to, { t: 'offer', map: exportLocal(t), init: (pd().bag.init) || { rows: [], turn: 0, round: 1 } })) { inbox.pendingTo = to; t.emit('state'); } } }, 'Hand over')), inbox.pendingTo ? $('p', { class: 'muted' }, `Waiting for ${nameOf(inbox.pendingTo)} to accept…`) : null)); }
+      B.device.push($('div', { class: 'card' }, sel, $('div', { class: 'row' }, $('button', { class: 'small', onclick: () => { if (!sel.value) return; const to = sel.value; if (t.whisper(to, { t: 'offer', map: exportLocal(t), init: (pd().bag.init) || { rows: [], turn: 0, round: 1 } })) { inbox.pendingTo = to; t.emit('state'); } } }, 'Hand over')), inbox.pendingTo ? $('p', { class: 'muted' }, `Waiting for ${nameOf(inbox.pendingTo)} to accept…`) : null)); }
   }
   if (isDM) {
-    if (g.reqs.length) kids.push($('div', { class: 'card', 'data-pending': '' }, $('h2', {}, 'Requests'), ...g.reqs.map(r => $('div', { class: 'prow' }, $('div', { class: 'nm' }, $('div', {}, r.text), $('div', { class: 'st' }, nameOf(r.a))), $('button', { class: 'small', onclick: () => t.submit('g/reqdone', { id: r.id }) }, 'Done')))));
+    if (g.reqs.length) B.needs.push($('div', { class: 'card', 'data-pending': '' }, $('h2', {}, 'Requests'), ...g.reqs.map(r => $('div', { class: 'prow' }, $('div', { class: 'nm' }, $('div', {}, r.text), $('div', { class: 'st' }, nameOf(r.a))), $('button', { class: 'small', onclick: () => t.submit('g/reqdone', { id: r.id }) }, 'Done')))));
   } else {
     const inp = $('input', { type: 'text', placeholder: 'Ask the DM… (e.g. I deal 5 to Goblin 2)', maxlength: 120 });
-    kids.push($('div', { class: 'card' }, inp, $('div', { class: 'row' }, $('button', { onclick: () => { if (inp.value.trim()) { t.submit('g/req', { text: inp.value.trim() }); inp.value = ''; } } }, 'Send to DM'))));
+    B.ask.push($('div', { class: 'card' }, inp, $('div', { class: 'row' }, $('button', { onclick: () => { if (inp.value.trim()) { t.submit('g/req', { text: inp.value.trim() }); inp.value = ''; } } }, 'Send to DM'))));
   }
   /* feed */
-  kids.push($('div', { class: 'card' }, $('h2', {}, 'Rolls'), $('div', { class: 'feed' }, g.feed.length ? [...g.feed].reverse().slice(0, 30).map(e => $('div', {}, `${nameOf(e.a)} · ${e.label || e.notation}: `, $('b', {}, String(e.total)), e.detail ? ` (${e.detail})` : '')) : $('span', { class: 'muted' }, 'Nothing rolled yet.'))));
-  kids.push($('p', { class: 'muted' }, `You are ${isDM ? 'the DM' : 'a player'}.`));
-  return $('div', {}, ...kids.map(k => k));
+  B.rolls.push($('div', { class: 'card' }, $('h2', {}, 'Rolls'), $('div', { class: 'feed' }, g.feed.length ? [...g.feed].reverse().slice(0, 30).map(e => $('div', {}, `${nameOf(e.a)} · ${e.label || e.notation}: `, $('b', {}, String(e.total)), e.detail ? ` (${e.detail})` : '')) : $('span', { class: 'muted' }, 'Nothing rolled yet.'))));
+  return assemble({ t, g, me, isDM, $, view, B, board, tools, nowOpts: { autoMon: autopilotOn(), offer: !!inbox.offer, memberName: nameOf, say: n => mapNote(n) } });
 }
 
 function wireWhispers(table) {
