@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Encounter UI wireframes (PD-347)</title>
+<style>
+:root{--bg:#f3f3f1;--fr:#ffffff;--fg:#1d1d1f;--mut:#6b6b70;--line:#c9c9cc;--box:#e6e6e8;--box2:#d6d6da;--pri:#3d3d42;--prifg:#fff;--now:#ececef;--pend:#fff3cf;--act:#e9e2c8}
+@media (prefers-color-scheme:dark){:root{--bg:#121315;--fr:#1b1c1f;--fg:#e8e8ea;--mut:#9a9aa2;--line:#3a3b40;--box:#2a2b30;--box2:#34353b;--pri:#d8d8dc;--prifg:#111;--now:#25262b;--pend:#3a3420;--act:#3a3626}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.35 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{padding:16px 20px 4px;max-width:1100px}
+header h1{font-size:18px;margin:0 0 6px}
+header p{margin:4px 0;color:var(--mut)}
+.rowscroll{display:flex;gap:24px;overflow-x:auto;padding:16px 20px 40px;align-items:flex-start}
+.frame{flex:none;width:390px;background:var(--fr);border:1px solid var(--line);border-radius:14px;position:relative;padding:0 10px 14px}
+.label{position:sticky;left:0;font-weight:700;font-size:13px;padding:10px 0 6px;color:var(--fg)}
+.label small{display:block;font-weight:400;color:var(--mut)}
+.tbl{border:1px dashed var(--line);border-radius:10px;padding:8px 10px;margin:4px 0 8px;color:var(--mut);font-size:12px;display:flex;justify-content:space-between}
+.now{background:var(--now);border:1px solid var(--line);border-radius:10px;padding:6px 8px;margin:0 0 8px;position:relative}
+.now .l1{display:flex;gap:6px;align-items:center;white-space:nowrap;overflow:hidden}
+.now .txt{flex:1;overflow:hidden;text-overflow:ellipsis}
+.now .l2{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap;align-items:center}
+.now .l2 .btn{flex:1 1 0;min-width:88px}
+.tag{font-size:10px;letter-spacing:.04em;text-transform:uppercase;color:var(--mut);position:absolute;right:8px;top:-8px;background:var(--fr);padding:0 4px}
+.chip{display:inline-block;font-size:11px;border:1px solid var(--line);border-radius:99px;padding:1px 8px;background:var(--box)}
+.chip.stage{background:var(--pri);color:var(--prifg);border-color:var(--pri)}
+.chip.wait{background:var(--pend)}
+.board{border:2px dashed var(--box2);border-radius:10px;background:repeating-linear-gradient(45deg,var(--box),var(--box) 10px,var(--fr) 10px,var(--fr) 20px);display:grid;place-items:center;color:var(--mut);font-size:12px;text-align:center;margin:0 0 6px}
+.mapcard{border:1px solid var(--line);border-radius:10px;padding:8px;margin:0 0 8px}
+.mapcard h3,.card h3{margin:0 0 6px;font-size:14px}
+.status{border:1px dotted var(--line);border-radius:6px;padding:4px 6px;color:var(--mut);font-size:12px;min-height:44px;margin:0 0 6px}
+.card{border:1px solid var(--line);border-radius:10px;padding:8px;margin:0 0 8px}
+.card.stage{border-width:2px;border-color:var(--pri)}
+.card.pend{background:var(--pend)}
+.row{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:4px 0}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:0 10px;border:1px solid var(--box2);background:var(--box);border-radius:8px;font-size:13px;white-space:nowrap}
+.btn.p{background:var(--pri);color:var(--prifg);border-color:var(--pri);font-weight:600}
+.btn.w{width:100%}
+.btn.off{opacity:.45}
+.sel{display:inline-flex;align-items:center;min-height:36px;padding:0 10px;border:1px solid var(--box2);border-radius:8px;font-size:13px;flex:1;color:var(--mut)}
+.sel::after{content:'\25BE';margin-left:auto;padding-left:8px}
+.cb::before{content:'\2610';margin-right:4px}
+.cb.on::before{content:'\2611'}
+.cb{font-size:13px}
+.muted{color:var(--mut);font-size:12px}
+.li{display:flex;gap:6px;align-items:center;padding:5px 0;border-bottom:1px solid var(--line);font-size:13px}
+.li:last-child{border-bottom:0}
+.li .nm{flex:1;min-width:0}
+.li.act{background:var(--act);margin:0 -8px;padding:5px 8px}
+.li.down .nm{text-decoration:line-through;color:var(--mut)}
+.tok{width:20px;height:20px;border-radius:50%;background:var(--box2);flex:none;display:grid;place-items:center;font-size:9px;font-weight:700}
+.ck{width:18px;text-align:center;color:var(--mut)}
+.ok{color:inherit}
+.fold{border:1px dashed var(--line);border-radius:8px;padding:6px 8px;margin:6px 0 0;font-size:13px;color:var(--mut)}
+.fold::before{content:'\25B8  '}
+.more{border:1px solid var(--line);border-radius:10px;padding:0 8px;margin:0 0 6px;min-height:44px;display:flex;align-items:center;justify-content:space-between;font-size:13px}
+.more b{font-weight:600}
+.more::after{content:'\25BE';color:var(--mut)}
+.more.open{display:block;padding:8px}
+.more.open::after{content:none}
+.more.open .hd{display:flex;justify-content:space-between;margin-bottom:4px}
+.more.open .hd::after{content:'\25B4';color:var(--mut)}
+.sub{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);margin:8px 0 2px}
+.foldline{position:absolute;left:0;right:0;border-top:2px dashed #d0453a;pointer-events:none}
+.foldline span{position:absolute;right:6px;top:-16px;font-size:10px;color:#d0453a;background:var(--fr);padding:0 3px}
+.turn{border:1px solid var(--line);border-radius:8px;padding:6px 8px;margin:0 0 6px}
+.turn .row .btn{flex:1 1 0}
+.fake{flex:1;min-height:36px;border:1px solid var(--box2);border-radius:8px;padding:0 10px;color:var(--mut);font-size:13px;display:flex;align-items:center}
+.legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:6px 18px;max-width:1100px;padding:0 20px;color:var(--mut);font-size:12px}
+</style>
+</head>
+<body>
+<header>
+<h1>Encounter UI wireframes: one stage card at a time (PD-347)</h1>
+<p>Companion to <code>encounter-ui-design.md</code>. Phone width 390 px, drawer content top to bottom. The red dashed line is roughly the bottom of an 844 px phone screen with the drawer scrolled to the top (the frame label above each frame is not on the phone; heights are estimates). The Now strip is sticky: it stays at the top while everything else scrolls.</p>
+<p>Grey boxes and real words; not a visual design. Scroll sideways for all ten frames.</p>
+</header>
+<div class="legend">
+<div><span class="chip stage">Stage</span> stage chip in the Now strip</div>
+<div><span class="btn p">Primary</span> the next step (from <code>openSteps</code>)</div>
+<div><span class="chip wait">Waiting for you: 1</span> chip + Show</div>
+<div><span class="fold" style="display:inline-block;margin:0">Fold</span> collapsed details inside the stage card</div>
+<div><span class="more" style="display:inline-flex;width:180px;margin:0"><b>More section</b></span> collapsed More section with summary</div>
+</div>
+
+<div class="rowscroll">
+
+<!-- 1 DM party -->
+<section class="frame" aria-label="DM, Assemble party">
+<div class="label">1 · DM · Assemble party<small>No map yet: no board. Map pickers sit at the foot of the stage card.</small></div>
+<div class="tbl"><span>▸ Me's table · Host · 1 here</span><span>library card (folded)</span></div>
+<div class="now"><span class="tag">Now (sticky)</span>
+ <div class="l1"><span class="chip stage">Assemble party</span><span class="txt">3 characters (2 bots). Then choose a map.</span><span class="chip">DM</span></div>
+</div>
+<div class="card stage"><h3>Assemble party</h3>
+ <div class="li"><span class="tok">OH</span><span class="nm">Ottoline Hollowell<br><span class="muted">bot plays · Halfling Rogue 3</span></span><span class="cb on">Bot</span><span class="btn">Remove</span></div>
+ <div class="li"><span class="tok">VP</span><span class="nm">Vex Pennywhistle<br><span class="muted">bot plays · Gnome Wizard 3</span></span><span class="cb on">Bot</span><span class="btn">Remove</span></div>
+ <div class="li"><span class="tok">BR</span><span class="nm">Brun<br><span class="muted">you play it by hand · Dwarf Cleric 3</span></span><span class="cb">Bot</span><span class="btn">Remove</span></div>
+ <div class="row"><span class="sel">Add a character to the party…</span></div>
+ <div class="row"><span class="cb on">played by a bot</span><span class="btn p" style="margin-left:auto">Add to party</span></div>
+ <div class="row"><span class="btn">Random character</span><span class="btn">New character</span></div>
+ <div class="sub">Then choose a map</div>
+ <div class="row"><span class="sel">10x10</span><span class="btn">Create map</span></div>
+ <div class="row"><span class="sel">Sample map…</span><span class="btn">Use sample</span></div>
+ <div class="row"><span class="sel">Saved map…</span><span class="btn">Load</span></div>
+</div>
+<div class="more"><b>Rolls</b><span class="muted">nothing rolled yet</span></div>
+<div class="more"><b>This device</b><span class="muted">pass after turn: off</span></div>
+<div class="foldline" style="top:896px"><span>844 px</span></div>
+</section>
+
+<!-- 2 DM scene -->
+<section class="frame" aria-label="DM, Set the scene">
+<div class="label">2 · DM · Set the scene<small>Map tools open by default in this stage. Board 70dvh.</small></div>
+<div class="tbl"><span>▸ Me's table · Host · 1 here</span><span>library card</span></div>
+<div class="now"><span class="tag">Now (sticky)</span>
+ <div class="l1"><span class="chip stage">Set the scene</span><span class="txt">Cellar · 2 of 3 placed</span><span class="chip">DM</span></div>
+ <div class="l2"><span class="btn p">Start encounter</span></div>
+</div>
+<div class="mapcard"><h3>Cellar</h3>
+ <div class="status">Pick a token, then tap a cell.</div>
+ <div class="row"><span class="btn">Move</span><span class="btn p">Place token</span><span class="btn">Remove token</span><span class="sel">Paint…</span></div>
+ <div class="row"><span class="sel">Brun</span><span class="cb">Hidden</span></div>
+ <div class="board" style="height:520px">BOARD (canvas)<br>max-height 70dvh ≈ 590 px</div>
+ <div class="row"><span class="btn">Zoom −</span><span class="btn">Zoom +</span></div>
+</div>
+<div class="card stage"><h3>Set the scene</h3>
+ <div class="li"><span class="ck">✓</span><span class="nm">Map: Cellar (20×20)</span><span class="muted">change in Map tools ▾</span></div>
+ <div class="li"><span class="ck">○</span><span class="nm">Party on the map: 2 of 3<br><span class="muted">or use Place token above the board</span></span><span class="btn">Place party</span></div>
+ <div class="li"><span class="ck">○</span><span class="nm">Monsters and rewards: none yet</span><span class="btn">Populate scene</span></div>
+ <div class="li"><span class="ck">✓</span><span class="nm">Players see: what you reveal</span></div>
+ <div class="li"><span class="ck">✓</span><span class="nm">Movement: players move on their turn</span></div>
+ <div class="row"><span class="btn p w">Start encounter</span></div>
+ <div class="muted">Sends the map to players and opens free movement. A visible monster starts initiative.</div>
+ <div class="fold">DM fixes</div>
+</div>
+<div class="more open"><div class="hd"><b>Map tools</b><span class="muted">Cellar 20×20 · sight off</span></div>
+ <div class="sub">Map</div>
+ <div class="row"><span class="sel">20x20</span><span class="btn">New map</span></div>
+ <div class="row"><span class="sel">Sample map…</span><span class="btn">Use sample</span></div>
+ <div class="row"><span class="sel">Saved map…</span><span class="btn">Load</span><span class="btn">Save map</span></div>
+ <div class="sub">Picture</div>
+ <div class="row"><span class="btn">Map picture</span></div>
+ <div class="sub">What players see</div>
+ <div class="row"><span class="btn">Reveal all</span><span class="btn">Hide all</span></div>
+ <div class="row"><span class="cb">Reveal the map by line of sight</span></div>
+ <div class="sub">Rules</div>
+ <div class="row"><span class="sel">Players move on their turn</span></div>
+ <div class="sub">Leave</div>
+ <div class="row"><span class="btn">Clear the map</span></div>
+</div>
+<div class="more"><b>Party</b><span class="muted">3 (2 bots)</span></div>
+<div class="more"><b>Rolls</b><span class="muted">—</span></div>
+<div class="more"><b>This device</b><span class="muted">pass after turn: off</span></div>
+<div class="foldline" style="top:896px"><span>844 px</span></div>
+</section>
+
+<!-- 3 DM explore -->
+<section class="frame" aria-label="DM, Explore">
+<div class="label">3 · DM · Explore<small>Board 55dvh. Doors and loot only when in reach.</small></div>
+<div class="tbl"><span>▸ Me's table · Host · 1 here</span><span>library card</span></div>
+<div class="now"><span class="tag">Now (sticky)</span>
+ <div class="l1"><span class="chip stage">Explore</span><span class="txt">2 moves queued</span><span class="chip">DM</span></div>
+ <div class="l2"><span class="btn p">Next move (2)</span></div>
+</div>
+<div class="mapcard"><h3>Cellar</h3>
+ <div class="status">&nbsp;</div>
+ <div class="row"><span class="btn p">Move</span><span class="btn">Place token</span><span class="btn">Remove token</span><span class="sel">Paint…</span></div>
+ <div class="board" style="height:464px">BOARD (canvas)<br>max-height 55dvh ≈ 464 px</div>
+ <div class="row"><span class="btn">Zoom −</span><span class="btn">Zoom +</span></div>
+</div>
+<div class="card stage"><h3>Explore</h3>
+ <div class="muted">Queued moves, oldest first</div>
+ <div class="li"><span class="nm">Brun → 4,7</span><span class="btn">Retract</span></div>
+ <div class="li"><span class="nm">Ottoline → 5,7</span><span class="btn">Retract</span></div>
+ <div class="row"><span class="btn p w">Next move (2)</span></div>
+ <div class="sub">Near your characters</div>
+ <div class="li"><span class="nm">Brun: closed door at 3,4</span><span class="btn">Open</span></div>
+ <div class="li"><span class="nm">Brun: search for secret doors</span><span class="btn">Search</span></div>
+ <div class="muted">Recent: Ottoline opens the door. · Vex took Silver ring.</div>
+ <div class="row"><span class="btn">Cast area</span></div>
+ <div class="fold">Encounter (next map, stop)</div>
+ <div class="fold">DM fixes</div>
+</div>
+<div class="more"><b>Party</b><span class="muted">3 (2 bots)</span></div>
+<div class="more"><b>Map tools</b><span class="muted">Cellar · sight on</span></div>
+<div class="more"><b>Rolls</b><span class="muted">Vex: Perception 14</span></div>
+<div class="more"><b>This device</b><span class="muted">pass after turn: off</span></div>
+<div class="foldline" style="top:896px"><span>844 px</span></div>
+</section>
+
+<!-- 4 DM initiative -->
+<section class="frame" aria-label="DM, Initiative">
+<div class="label">4 · DM · Initiative<small>Lasts about half a second; the button shows only if the auto-roll did not land within 2 s.</small></div>
+<div class="tbl"><span>▸ Me's table · Host · 1 here</span><span>library card</span></div>
+<div class="now"><span class="tag">Now (sticky)</span>
+ <div class="l1"><span class="chip stage">Initiative</span><span class="txt">Rolling initiative for 5…</span><span class="chip">DM</span></div>
+ <div class="l2"><span class="btn p">Roll initiative</span><span class="muted">(after 2 s)</span></div>
+</div>
+<div class="mapcard"><h3>Cellar</h3>
+ <div class="status">&nbsp;</div>
+ <div class="row"><span class="btn p">Move</span><span class="btn">Place token</span><span class="btn">Remove token</span><span class="sel">Paint…</span></div>
+ <div class="board" style="height:464px">BOARD<br>Goblin 1 just came into view</div>
+ <div class="row"><span class="btn">Zoom −</span><span class="btn">Zoom +</span></div>
+</div>
+<div class="card stage"><h3>Initiative</h3>
+ <div class="muted">Rolling for Brun, Ottoline, Vex, Goblin 1, Goblin 2.</div>
+ <div class="row"><span class="btn p">Roll initiative</span></div>
+</div>
+<div class="more"><b>Party</b><span class="muted">3 (2 bots)</span></div>
+<div class="more"><b>Map tools</b><span class="muted">Cellar · sight on</span></div>
+<div class="more"><b>Rolls</b><span class="muted">—</span></div>
+<div class="more"><b>This device</b><span class="muted">pass after turn: off</span></div>
+<div class="foldline" style="top:896px"><span>844 px</span></div>
+</section>
+
+<!-- 5 DM combat, PC turn (hand-played seat) -->
+<section class="frame" aria-label="DM, Combat, a PC's turn">
+<div class="label">5 · DM · Combat · Brun's turn (a seat the DM plays by hand)<small>Turn buttons are in the sticky strip: always on screen.</small></div>
+<div class="tbl"><span>▸ Me's table · Host · 1 here</span><span>library card</span></div>
+<div class="now"><span class="tag">Now (sticky)</span>
+ <div class="l1"><span class="chip stage">Round 2</span><span class="txt">Your turn: Brun · 10/30 ft</span><span class="chip">DM</span></div>
+ <div class="l2"><span class="btn p">Use action</span><span class="btn">Use bonus action</span><span class="btn">End turn</span></div>
+</div>
+<div class="mapcard"><h3>Cellar</h3>
+ <div class="status">Brun: 10/30 ft used. Tap a destination.</div>
+ <div class="row"><span class="btn p">Move</span><span class="btn">Place token</span><span class="btn">Remove token</span><span class="sel">Paint…</span></div>
+ <div class="board" style="height:464px">BOARD<br>Brun selected</div>
+ <div class="row"><span class="btn">Zoom −</span><span class="btn">Zoom +</span><span class="muted">● Poisoned</span></div>
+</div>
+<div class="card stage"><h3>Round 2</h3>
+ <div class="turn"><b>Brun</b> <span class="muted">· you play it by hand</span>
+  <div class="row"><span class="chip">Action ○</span><span class="chip">Bonus ○</span><span class="chip">Move 10/30 ft</span></div>
+  <div class="row"><span class="btn p">Use action</span><span class="btn">Use bonus action</span><span class="btn">End turn</span></div>
+ </div>
+ <div class="sub">Order</div>
+ <div class="li"><span class="ck">18</span><span class="tok">VP</span><span class="nm">Vex</span><span class="chip">healthy</span></div>
+ <div class="li act"><span class="ck">▶15</span><span class="tok">BR</span><span class="nm">Brun · Poisoned</span><span class="chip">bloodied 12/24</span></div>
+ <div class="li"><span class="ck">12</span><span class="tok">G1</span><span class="nm">Goblin 1 <span class="muted">next</span></span><span class="chip">critical</span></div>
+ <div class="li"><span class="ck">9</span><span class="tok">OH</span><span class="nm">Ottoline</span><span class="chip">healthy</span></div>
+ <div class="li down"><span class="ck">4</span><span class="tok">G2</span><span class="nm">Goblin 2</span><span class="chip">defeated</span></div>
+ <div class="row"><span class="btn">Cast area</span></div>
+ <div class="fold">Fight (autopilot, end the fight)</div>
+ <div class="fold">DM fixes (free move, Down, end a turn)</div>
+</div>
+<div class="more"><b>Party</b><span class="muted">3 (2 bots)</span></div>
+<div class="more"><b>Map tools</b><span class="muted">Cellar · sight on</span></div>
+<div class="more"><b>Rolls</b><span class="muted">Brun: Mace 14</span></div>
+<div class="more"><b>This device</b><span class="muted">pass after turn: off</span></div>
+<div class="foldline" style="top:896px"><span>844 px</span></div>
+</section>
+
+<!-- 6 DM combat, monster turn -->
+<section class="frame" aria-label="DM, Combat, a monster's turn">
+<div class="label">6 · DM · Combat · Goblin 1's turn (autopilot off)<small>With autopilot on, the strip reads "Goblin 1 (autopilot) is taking its turn…" with no buttons.</small></div>
+<div class="tbl"><span>▸ Me's table · Host · 1 here</span><span>library card</span></div>
+<div class="now"><span class="tag">Now (sticky)</span>
+ <div class="l1"><span class="chip stage">Round 2</span><span class="txt">Goblin 1: you play it</span><span class="chip">DM</span></div>
+ <div class="l2"><span class="btn p">Play Goblin 1's turn</span><span class="btn">End turn</span><span class="chip wait">Waiting for you: 1 request</span><span class="btn">Show</span></div>
+</div>
+<div class="mapcard"><h3>Cellar</h3>
+ <div class="status">&nbsp;</div>
+ <div class="row"><span class="btn p">Move</span><span class="btn">Place token</span><span class="btn">Remove token</span><span class="sel">Paint…</span></div>
+ <div class="board" style="height:464px">BOARD</div>
+ <div class="row"><span class="btn">Zoom −</span><span class="btn">Zoom +</span></div>
+</div>
+<div class="card pend"><h3>Requests</h3>
+ <div class="li"><span class="nm">I deal 5 to Goblin 1<br><span class="muted">Sam</span></span><span class="btn">Done</span></div>
+</div>
+<div class="card stage"><h3>Round 2</h3>
+ <div class="turn"><b>Goblin 1</b> <span class="muted">· monster, autopilot off</span>
+  <div class="row"><span class="chip">Action ○</span><span class="chip">Bonus ○</span></div>
+  <div class="row"><span class="btn p">Play Goblin 1's turn</span></div>
+  <div class="row"><span class="btn">Use action</span><span class="btn">Use bonus action</span><span class="btn">End turn</span></div>
+ </div>
+ <div class="sub">Order</div>
+ <div class="li"><span class="ck">18</span><span class="tok">VP</span><span class="nm">Vex</span><span class="chip">healthy</span></div>
+ <div class="li"><span class="ck">15</span><span class="tok">BR</span><span class="nm">Brun</span><span class="chip">bloodied</span></div>
+ <div class="li act"><span class="ck">▶12</span><span class="tok">G1</span><span class="nm">Goblin 1</span><span class="chip">critical</span></div>
+ <div class="li"><span class="ck">9</span><span class="tok">OH</span><span class="nm">Ottoline <span class="muted">next</span></span><span class="chip">healthy</span></div>
+ <div class="row"><span class="btn">Cast area</span></div>
+ <div class="fold">Fight (autopilot, end the fight)</div>
+ <div class="fold">DM fixes (free move, Down, end a turn)</div>
+</div>
+<div class="more"><b>Party</b><span class="muted">3 (2 bots)</span></div>
+<div class="more"><b>Map tools</b><span class="muted">Cellar · sight on</span></div>
+<div class="more"><b>Rolls</b><span class="muted">—</span></div>
+<div class="more"><b>This device</b><span class="muted">pass after turn: off</span></div>
+<div class="foldline" style="top:896px"><span>844 px</span></div>
+</section>
+
+<!-- 7 DM aftermath -->
+<section class="frame" aria-label="DM, Aftermath">
+<div class="label">7 · DM · Aftermath<small>Explore steps stay open; the next move returns the stage to Explore (W1).</small></div>
+<div class="tbl"><span>▸ Me's table · Host · 1 here</span><span>library card</span></div>
+<div class="now"><span class="tag">Now (sticky)</span>
+ <div class="l1"><span class="chip stage">Fight over</span><span class="txt">3 rounds · explore on, or move to the next map</span><span class="chip">DM</span></div>
+</div>
+<div class="mapcard"><h3>Cellar</h3>
+ <div class="status">&nbsp;</div>
+ <div class="row"><span class="btn p">Move</span><span class="btn">Place token</span><span class="btn">Remove token</span><span class="sel">Paint…</span></div>
+ <div class="board" style="height:464px">BOARD</div>
+ <div class="row"><span class="btn">Zoom −</span><span class="btn">Zoom +</span></div>
+</div>
+<div class="card stage"><h3>Fight over</h3>
+ <div class="muted" style="color:inherit">After 3 rounds: Goblin 1, Goblin 2 down or fled; 1 of the party fell.</div>
+ <div class="li"><span class="nm">Reward: Silver ring</span><span class="btn">Take</span></div>
+ <div class="li"><span class="nm">Captive: Old Bram (unconscious)</span><span class="muted">not within reach</span></div>
+ <div class="muted">Rest: short or long rest on each character's sheet.</div>
+ <div class="row"><span class="sel">Move the party to…</span><span class="btn p">Go</span></div>
+ <div class="sub">Carry on exploring</div>
+ <div class="muted">No moves waiting. Bots' moves are released by themselves.</div>
+ <div class="row"><span class="btn off w">Next move (0)</span></div>
+ <div class="row"><span class="btn">Cast area</span></div>
+ <div class="fold">Encounter (stop)</div>
+ <div class="fold">DM fixes</div>
+</div>
+<div class="more"><b>Party</b><span class="muted">3 (2 bots) · Brun down</span></div>
+<div class="more"><b>Map tools</b><span class="muted">Cellar · sight on</span></div>
+<div class="more"><b>Rolls</b><span class="muted">—</span></div>
+<div class="more"><b>This device</b><span class="muted">pass after turn: off</span></div>
+<div class="foldline" style="top:896px"><span>844 px</span></div>
+</section>
+
+<!-- 8 Player explore -->
+<section class="frame" aria-label="Player, Explore">
+<div class="label">8 · Player (Sam, plays Vex) · Explore<small>No map tools. Ask the DM is the last item of the stage card.</small></div>
+<div class="tbl"><span>▸ Me's table · Player · 3 here</span><span>library card</span></div>
+<div class="now"><span class="tag">Now (sticky)</span>
+ <div class="l1"><span class="chip stage">Explore</span><span class="txt">Your move is queued (2nd)</span><span class="chip">Player</span></div>
+ <div class="l2"><span class="btn">Retract</span><span class="muted">waiting on the DM to release it</span></div>
+</div>
+<div class="mapcard"><h3>Cellar</h3>
+ <div class="status">Move queued. The DM releases it; you can take it back.</div>
+ <div class="board" style="height:464px">BOARD (fogged)<br>Vex's path preview</div>
+ <div class="row"><span class="btn">Zoom −</span><span class="btn">Zoom +</span></div>
+</div>
+<div class="card stage"><h3>Explore</h3>
+ <div class="muted">Tap Vex on the board, tap a cell, tap it again to queue the move. The DM releases moves in turn.</div>
+ <div class="li"><span class="nm">Vex → 6,2 (2nd in line)</span><span class="btn">Retract</span></div>
+ <div class="sub">Near you</div>
+ <div class="li"><span class="nm">Vex: locked door at 7,2</span><span class="btn">Try the lock</span></div>
+ <div class="row"><span class="btn">Search for secret doors</span></div>
+ <div class="muted">Recent: Ottoline opens the door.</div>
+ <div class="row"><span class="btn">Cast area</span></div>
+ <div class="row"><span class="fake">Ask the DM… (e.g. I deal 5 to Goblin 2)</span></div>
+ <div class="row"><span class="btn">Send to DM</span></div>
+</div>
+<div class="more"><b>Party</b><span class="muted">You play Vex</span></div>
+<div class="more"><b>Rolls</b><span class="muted">Brun: Mace 14</span></div>
+<div class="more"><b>This device</b><span class="muted">pass after turn: off</span></div>
+<div class="foldline" style="top:896px"><span>844 px</span></div>
+</section>
+
+<!-- 9 Player combat, my turn -->
+<section class="frame" aria-label="Player, Combat, my turn">
+<div class="label">9 · Player · Combat · Vex's turn<small>Reaction and damage prompts land in Needs you, under the board.</small></div>
+<div class="tbl"><span>▸ Me's table · Player · 3 here</span><span>library card</span></div>
+<div class="now"><span class="tag">Now (sticky)</span>
+ <div class="l1"><span class="chip stage">Round 3</span><span class="txt">Your turn: Vex · 0/30 ft</span><span class="chip">Player</span></div>
+ <div class="l2"><span class="btn p">Use action</span><span class="btn">Use bonus action</span><span class="btn">End turn</span><span class="chip wait">Waiting for you: 1 damage</span><span class="btn">Show</span></div>
+</div>
+<div class="mapcard"><h3>Cellar</h3>
+ <div class="status">Vex: 0/30 ft used. Tap a destination.</div>
+ <div class="board" style="height:464px">BOARD</div>
+ <div class="row"><span class="btn">Zoom −</span><span class="btn">Zoom +</span></div>
+</div>
+<div class="card pend"><h3>For your character</h3>
+ <div class="li"><span class="nm">Vex takes 4 damage</span><span class="btn p">Take 4</span><span class="btn">Dismiss</span></div>
+</div>
+<div class="card stage"><h3>Round 3 · Your turn</h3>
+ <div class="turn"><b>Vex</b>
+  <div class="row"><span class="chip">Action ○</span><span class="chip">Bonus ○</span><span class="chip">Move 0/30 ft</span></div>
+  <div class="row"><span class="btn p">Use action</span><span class="btn">Use bonus action</span><span class="btn">End turn</span></div>
+  <div class="muted">Tap Vex, then a cell, tap again to move. Attack and cast on your sheet.</div>
+ </div>
+ <div class="row"><span class="btn">Cast area</span></div>
+ <div class="sub">Near you</div>
+ <div class="muted">Nothing in reach.</div>
+ <div class="sub">Order</div>
+ <div class="li act"><span class="ck">▶18</span><span class="tok">VP</span><span class="nm">Vex (you)</span><span class="chip">healthy</span></div>
+ <div class="li"><span class="ck">15</span><span class="tok">BR</span><span class="nm">Brun <span class="muted">next</span></span><span class="chip">bloodied</span></div>
+ <div class="li"><span class="ck">12</span><span class="tok">G1</span><span class="nm">Goblin 1</span><span class="chip">critical</span></div>
+ <div class="li"><span class="ck">9</span><span class="tok">OH</span><span class="nm">Ottoline</span><span class="chip">healthy</span></div>
+ <div class="row"><span class="fake">Ask the DM… (e.g. I deal 5 to Goblin 2)</span></div>
+ <div class="row"><span class="btn">Send to DM</span></div>
+</div>
+<div class="more"><b>Party</b><span class="muted">You play Vex</span></div>
+<div class="more"><b>Rolls</b><span class="muted">—</span></div>
+<div class="more"><b>This device</b><span class="muted">pass after turn: off</span></div>
+<div class="foldline" style="top:896px"><span>844 px</span></div>
+</section>
+
+<!-- 10 Player combat, not my turn -->
+<section class="frame" aria-label="Player, Combat, not my turn">
+<div class="label">10 · Player · Combat · not my turn<small>An opportunity attack prompt is waiting on Vex.</small></div>
+<div class="tbl"><span>▸ Me's table · Player · 3 here</span><span>library card</span></div>
+<div class="now"><span class="tag">Now (sticky)</span>
+ <div class="l1"><span class="chip stage">Round 3</span><span class="txt">Goblin 1's turn · 2 turns until you</span><span class="chip">Player</span></div>
+ <div class="l2"><span class="chip wait">Waiting for you: 1 reaction</span><span class="btn">Show</span></div>
+</div>
+<div class="mapcard"><h3>Cellar</h3>
+ <div class="status">&nbsp;</div>
+ <div class="board" style="height:464px">BOARD</div>
+ <div class="row"><span class="btn">Zoom −</span><span class="btn">Zoom +</span></div>
+</div>
+<div class="card pend"><h3>Opportunity attacks</h3>
+ <div class="li"><span class="nm">Vex can attack Goblin 1</span><span class="btn p">Attack</span><span class="btn">Pass</span></div>
+</div>
+<div class="card stage"><h3>Round 3</h3>
+ <div class="muted" style="color:inherit">Goblin 1's turn. You go in 2 turns.</div>
+ <div class="sub">Order</div>
+ <div class="li"><span class="ck">18</span><span class="tok">VP</span><span class="nm">Vex (you)</span><span class="chip">healthy</span></div>
+ <div class="li"><span class="ck">15</span><span class="tok">BR</span><span class="nm">Brun</span><span class="chip">bloodied</span></div>
+ <div class="li act"><span class="ck">▶12</span><span class="tok">G1</span><span class="nm">Goblin 1</span><span class="chip">critical</span></div>
+ <div class="li"><span class="ck">9</span><span class="tok">OH</span><span class="nm">Ottoline <span class="muted">next</span></span><span class="chip">healthy</span></div>
+ <div class="row"><span class="fake">Ask the DM… (e.g. I deal 5 to Goblin 2)</span></div>
+ <div class="row"><span class="btn">Send to DM</span></div>
+</div>
+<div class="more"><b>Party</b><span class="muted">You play Vex</span></div>
+<div class="more"><b>Rolls</b><span class="muted">Goblin 1 attacks Brun: 9 misses</span></div>
+<div class="more"><b>This device</b><span class="muted">pass after turn: on</span></div>
+<div class="foldline" style="top:896px"><span>844 px</span></div>
+</section>
+
+</div>
+</body>
+</html>
