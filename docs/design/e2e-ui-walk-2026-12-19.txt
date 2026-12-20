@@ -1,0 +1,51 @@
+
+=== A: table open, no map, no party
+  152 startmenu (3): [Just meSet up and play a scene on this device, no invites] [New tableInvite other players to your table] [Join a tablePaste or scan an invite]
+  351 Me's table (4): ▸Me's tableHost · 1 h [Add players] [Leave] [Close table]
+  435 Map (7): <New map size> [Create map] <Sample map> [Use sample] <Saved map> [Load] ☐Show monsters to players
+  800 (untitled) (0): 
+  956 Party (8): <My character> [New character] [Hand-off cover] ☐Cover the screen after my turn [Random character] <Add a character to the party> ☐Played by a bot [Add to party]
+ 1284 Rolls (0): 
+
+=== B: map made, no party
+ -564 Me's table (4): ▸Me's tableHost · 1 h [Add players] [Leave] [Close table]
+ -480 Map (19): <New map size> [New map] <Sample map> [Use sample] <Saved map> [Load] [Save map] [Move] [Place token] [Remove token] <Paint tool> [Zoom −] [Zoom +] [Map picture] [Reveal all] [Hide all] ☐? <Movement mode> [Cast area]
+  720 Encounter (3): ☐Reveal by sight [Start encounter] [Populate scene]
+  934 (untitled) (0): 
+ 1090 Party (8): <My character> [New character] [Hand-off cover] ☐Cover the screen after my turn [Random character] <Add a character to the party> ☐Played by a bot [Add to party]
+ 1418 Rolls (0): 
+
+=== C: map + 2 bot characters, not placed
+-1230 Me's table (4): ▸Me's tableHost · 1 h [Add players] [Leave] [Close table]
+-1146 Map (19): <New map size> [New map] <Sample map> [Use sample] <Saved map> [Load] [Save map] [Move] [Place token] [Remove token] <Paint tool> [Zoom −] [Zoom +] [Map picture] [Reveal all] [Hide all] ☐? <Movement mode> [Cast area]
+   54 Encounter (3): ☐Reveal by sight [Start encounter] [Populate scene]
+  268 (untitled) (0): 
+  424 Party (15): ☐Bot plays Ottoline Hollowell ☐Bot plays Vex Pennywhistle <My character> [New character] [Hand-off cover] ☐Cover the screen after my turn [Random character] ▸My characters2 ☐Share Ottoline Hollowell with the table ☐Ottoline Hollowell is public ☐Share Vex Pennywhistle with the table ☐Vex Pennywhistle is public <Add a character to the party> ☐Played by a bot [Add to party]
+  996 Rolls (0): 
+
+=== D: placed + populated, encounter not started
+-1230 Me's table (4): ▸Me's tableHost · 1 h [Add players] [Leave] [Close table]
+-1146 Map (19): <New map size> [New map] <Sample map> [Use sample] <Saved map> [Load] [Save map] [Move] [Place token] [Remove token] <Paint tool> [Zoom −] [Zoom +] [Map picture] [Reveal all] [Hide all] ☐? <Movement mode> [Cast area]
+   54 Encounter (3): ☐Reveal by sight [Start encounter] [Populate scene]
+  348 Doors (2): [Ottoline Hollowell searches] [Vex Pennywhistle searches]
+  518 (untitled) (0): 
+  674 Party (15): ☐Bot plays Ottoline Hollowell ☐Bot plays Vex Pennywhistle <My character> [New character] [Hand-off cover] ☐Cover the screen after my turn [Random character] ▸My characters2 ☐Share Ottoline Hollowell with the table ☐Ottoline Hollowell is public ☐Share Vex Pennywhistle with the table ☐Vex Pennywhistle is public <Add a character to the party> ☐Played by a bot [Add to party]
+ 1247 Rolls (0): 
+
+=== E: rolling or combat start
+-1230 Me's table (4): ▸Me's tableHost · 1 h [Add players] [Leave] [Close table]
+-1146 Map (19): <New map size> [New map] <Sample map> [Use sample] <Saved map> [Load] [Save map] [Move] [Place token] [Remove token] <Paint tool> [Zoom −] [Zoom +] [Map picture] [Reveal all] [Hide all] ☐? <Movement mode> [Cast area]
+   54 Encounter (5): [Roll initiative] ☐Reveal by sight <Next map> [Go] [Leave to no map]
+  467 Doors (2): [Ottoline Hollowell searches] [Vex Pennywhistle searches]
+  637 (untitled) (0): 
+  793 Party (15): ☐Bot plays Ottoline Hollowell ☐Bot plays Vex Pennywhistle <My character> [New character] [Hand-off cover] ☐Cover the screen after my turn [Random character] ▸My characters2 ☐Share Ottoline Hollowell with the table ☐Ottoline Hollowell is public ☐Share Vex Pennywhistle with the table ☐Vex Pennywhistle is public <Add a character to the party> ☐Played by a bot [Add to party]
+ 1365 Rolls (0): 
+
+=== F: combat under way
+ -401 Me's table (4): ▸Me's tableHost · 1 h [Add players] [Leave] [Close table]
+ -317 Map (20): <New map size> [New map] <Sample map> [Use sample] <Saved map> [Load] [Save map] [Move] [Place token] [Remove token] <Paint tool> [Next turn] [Zoom −] [Zoom +] [Map picture] [Reveal all] [Hide all] ☐? <Movement mode> [Cast area]
+  883 Round 3 (11): [Down / fled] [Down] [Use action] [Use bonus action] [End turn] ☐Monster autopilot [End encounter] ☐Reveal by sight <Next map> [Go] [Leave to no map]
+ 1581 Doors (2): [Ottoline Hollowell searches] [Vex Pennywhistle searches]
+ 1751 Round 1 (0): 
+ 1856 Party (15): ☐Bot plays Ottoline Hollowell ☐Bot plays Vex Pennywhistle <My character> [New character] [Hand-off cover] ☐Cover the screen after my turn [Random character] ▸My characters2 ☐Share Ottoline Hollowell with the table ☐Ottoline Hollowell is public ☐Share Vex Pennywhistle with the table ☐Vex Pennywhistle is public <Add a character to the party> ☐Played by a bot [Add to party]
+ 2428 Rolls (0): 
