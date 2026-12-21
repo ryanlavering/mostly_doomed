@@ -3,6 +3,7 @@ import { nowState, nameOf } from './now.js';
 import { activeKey } from './encounter.js';
 import { playTurn } from './botrun.js';
 import { rollInitiative } from './encpane.js';
+import { startEncounter } from './snapctl.js';
 
 const mem = { rollingAt: 0, lastNext: 0, timer: null };
 
@@ -12,7 +13,7 @@ export function renderNow({ table: t, g, me, isDM, $, opts = {} }) {
   if (e && e.phase === 'rolling') { if (!mem.rollingAt) { mem.rollingAt = Date.now(); clearTimeout(mem.timer); mem.timer = setTimeout(() => { try { t.emit('state'); } catch {} }, 2100); } } else mem.rollingAt = 0;
   const now = nowState(g, me, { isDM, autoMon: opts.autoMon, offer: opts.offer, memberName: opts.memberName, rollingMs: mem.rollingAt ? Date.now() - mem.rollingAt : 0 });
   const act = activeKey(g), run = {
-    'open-enc': () => t.submit('g/enc', {}),
+    'open-enc': () => startEncounter(t, g),
     'release-move': () => t.submit('g/qgo', {}),
     'unqueue': a => t.submit('g/unqueue', { id: a.qid }),
     'auto-init': () => t.submit('g/init', { rolls: rollInitiative(g) }),

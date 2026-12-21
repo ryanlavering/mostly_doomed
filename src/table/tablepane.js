@@ -10,6 +10,7 @@ const acNow = ch => { try { const a = (!ch.system || ch.system === '5e') && acOf
 import { renderMap, publishMap, revealDue, autoReveal, resolveDoors, bgWhisper, exportLocal, importLocal, loadLocal, hiddenRowsOf, clearLocal, monsterWithheld, noteWithheld, mapNote } from '../map/mappane.js';
 import { renderEnc, renderFx, renderDoors, rollInitiative, tickEntry, autopilotOn } from './encpane.js';
 import { renderNow } from './nowpane.js';
+import { loadStore, restoreSnap } from './snapctl.js';
 import { stageNow } from './flow.js';
 import { moreSections, moreOpen } from './now.js';
 import { tickBots } from './botrun.js';
@@ -87,10 +88,11 @@ function assemble({ t, g, me, isDM, $, B, board, tools, nowOpts }) {
       setTimeout(() => { const d = document.querySelector('#tabledrawer details[data-more="tools"]'); if (d) { d.open = true; d.scrollIntoView({ block: 'start', behavior: 'smooth' }); } }, 80); } }, 'Edit map');
     const over = $('button', { class: 'small', 'aria-label': 'Start over', title: 'End the encounter and clear the map for everyone', onclick: () => { inbox.confirmOver = true; t.emit('state'); } }, 'Start over');
     if (h) { h.replaceWith(row); row.append(h, $('div', { class: 'row' }, edit, over)); }
-    if (inbox.confirmOver) out.push($('div', { class: 'card', role: 'alertdialog', 'aria-label': 'Start over?', 'data-confirm-over': '' }, $('h2', {}, 'Start over?'),
-      $('p', {}, 'This ends the encounter and clears the map, tokens and hidden monsters for everyone. Your saved maps and characters stay.'),
-      $('div', { class: 'row' }, $('button', { onclick: () => { inbox.confirmOver = false; t.submit('g/leave', {}); clearLocal(t); applyInit({ rows: [], turn: 0, round: 1 }); t.emit('state'); } }, 'Start over'),
-        $('button', { class: 'small', onclick: () => { inbox.confirmOver = false; t.emit('state'); } }, 'Cancel'))));
+    if (inbox.confirmOver) { const init = loadStore(t).initial;   // PD-348.10: Start over goes back to how the encounter started; with no start on record it clears the table
+      out.push($('div', { class: 'card', role: 'alertdialog', 'aria-label': 'Start over?', 'data-confirm-over': '' }, $('h2', {}, 'Start over?'),
+        $('p', {}, init ? `Go back to how this encounter started (${init.pub.map ? init.pub.map.label || 'the map' : 'no map'}, ${Object.keys(init.pub.pos).length} tokens). Everything since is discarded, for everyone.` : 'No starting point is saved for this table, so this clears the encounter, the map, tokens and hidden monsters for everyone. Your saved maps and characters stay.'),
+        $('div', { class: 'row' }, $('button', { onclick: () => { inbox.confirmOver = false; if (init) restoreSnap(t, g, init); else { t.submit('g/leave', {}); clearLocal(t); applyInit({ rows: [], turn: 0, round: 1 }); } t.emit('state'); } }, 'Start over'),
+          $('button', { class: 'small', onclick: () => { inbox.confirmOver = false; t.emit('state'); } }, 'Cancel')))); }
   }
   out.push(...B.needs);
   if (stage === 'party') {   // the party is the stage card until a map exists; choosing a map is its last step

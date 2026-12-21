@@ -119,7 +119,7 @@ export function nowState(g, me, opts = {}) {
     Homes: strip | card (the stage card) | board | needs (the Needs you band) | more:<section> | menu (the library's start menu). */
 export const STEP_UI = {
   'enter': 'menu', 'bring-char': 'card', 'share-char': 'card', 'seat-char': 'card', 'claim-char': 'card',
-  'pick-map': 'card', 'place-party': 'card', 'populate': 'card', 'rules': 'more:tools', 'move-free': 'board', 'open-enc': 'strip',
+  'pick-map': 'card', 'place-party': 'card', 'populate': 'card', 'rules': 'more:tools', 'move-free': 'board', 'open-enc': 'strip', 'rewind': 'board',
   'queue-move': 'board', 'release-move': 'strip', 'reveal-manual': 'more:tools', 'door': 'card', 'take-loot': 'card', 'end-enc': 'card',
   'roll-init': 'strip', 'auto-init': 'strip',
   'turn-move': 'board', 'turn-action': 'strip', 'turn-bonus': 'strip', 'opp-attack': 'needs', 'apply-effect': 'needs', 'area': 'needs',

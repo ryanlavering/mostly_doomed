@@ -45,6 +45,9 @@ export const monsterWithheld = (g, r) => !!((st.local || !showMon()) && r && r.k
 export const noteWithheld = n => { const was = st.withheld; st.withheld = n; if (was !== n && st.onWithheld) setTimeout(st.onWithheld, 0); return n; };   // the note and the checkbox must appear without another change
 const rowLabel = (g, r) => { const id = rowCid(Object.values(g.cards), r), c = id && Object.values(g.cards).find(x => x.card.cid === id); return c ? c.card.name : r.name; };
 /** The DM's full map, from this device's storage. */
+/** The DM-local record exactly as stored (terrain, fog, hidden monsters, loot), for a snapshot; and its inverse. */
+export function rawLocal(t) { try { if (st.local) saveLocal(t, st.local); return localStorage.getItem(lsKey(t)); } catch { return null; } }
+export function putRawLocal(t, raw) { try { if (raw) localStorage.setItem(lsKey(t), raw); else localStorage.removeItem(lsKey(t)); } catch {} st.local = null; st.localSig = ''; }
 /** Forget this room's DM-local map record (terrain, hidden monsters, loot): Start over. */
 export function clearLocal(t) { try { localStorage.removeItem(lsKey(t)); } catch {} st.local = null; st.localSig = ''; }
 export function loadLocal(t) { try { const j = JSON.parse(localStorage.getItem(lsKey(t))); if (j && j.enc) { const m = decode(j.enc); if (m) return { ...m, unrevealed: j.unrevealed || [], secret: j.secret || [], label: j.label || '', bg: j.bg || null, staged: j.staged || {}, loot: Array.isArray(j.loot) ? j.loot : [], hiddenRows: Array.isArray(j.hiddenRows) ? j.hiddenRows : [] }; } } catch {} return null; }

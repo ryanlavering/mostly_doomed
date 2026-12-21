@@ -73,6 +73,7 @@ export const STEPS = [
   {id: 'check-roll',  stage: 'explore', actor: 'any',    does: 'Roll a check (public)', ops: ['g/roll'], status: 'built', then: [], any_time: true},
   {id: 'secret-roll', stage: 'explore', actor: 'player', does: 'Roll in secret: whispered to the DM, never an op', ops: [], status: 'built', then: [], any_time: true},
   {id: 'tracker',     stage: 'explore', actor: 'dm',     does: 'Log-tab tracker projection: monster HP bands, conditions, legacy turns', ops: ['g/proj'], status: 'built', then: [], any_time: true},
+  {id: 'rewind',      stage: 'explore', actor: 'dm',     does: 'Go back to how the encounter started (Start over) or to a DM snapshot, map, tokens, turn and HP', ops: ['g/restore'], status: 'partial', then: [], any_time: true, note: 'PD-348.10: initial taken at Start encounter, final at End; snapshots in S3, HP in S4'},
   {id: 'dm-fix',      stage: 'combat', actor: 'dm',      does: 'Free move (forced), remove a token, mark down', ops: ['g/place', 'g/unplace', 'g/down'], status: 'built', then: [], any_time: true},
 ];
 

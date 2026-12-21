@@ -156,6 +156,18 @@ export const game = {
         const pos = m ? Object.fromEntries(Object.entries(g.pos).filter(([, p]) => stands(m, p.x, p.y, p.sz))) : g.pos;   // a new map drops tokens that no longer stand on open floor; fog does not count (Hide all keeps them)
         return m ? {...g, pos, oa: g.oa.filter(o => pos[o.mover] && pos[o.reactor]), map: {...m, label: String(d.label || '').slice(0, 40), ...(b ? {bg: b} : {})}} : g;
       }
+      case 'g/restore': {   // PD-348.10: the DM puts the public layer back to a snapshot (design: docs/design/encounter-snapshots.md). Validated like g/map and g/place; a bad payload changes nothing
+        const p = d.pub, arr = (v, n) => Array.isArray(v) ? v.slice(-n) : [], obj = v => isObj(v) ? v : {};
+        if (a !== dm || !isObj(p)) return g;
+        const m = p.map === null ? null : (isObj(p.map) ? decode(p.map.enc) : null);
+        if (p.map !== null && !m) return g;
+        const b = m && p.map.bg && typeof p.map.bg.hash === 'string' && /^[0-9a-f]{32}$/.test(p.map.bg.hash) ? {hash: p.map.bg.hash, w: Math.min(4000, Math.max(1, p.map.bg.w | 0)), h: Math.min(4000, Math.max(1, p.map.bg.h | 0))} : null;
+        const e = p.enc === null ? null : isObj(p.enc) && ['free', 'rolling', 'combat'].includes(p.enc.phase) && Array.isArray(p.enc.order) ? {...p.enc, queue: arr(p.enc.queue, 12), order: arr(p.enc.order, 60), init: obj(p.enc.init), acts: obj(p.enc.acts), down: obj(p.enc.down), turn: p.enc.turn | 0, round: p.enc.round | 0} : undefined;
+        if (e === undefined) return g;
+        const pos = m ? Object.fromEntries(Object.entries(obj(p.pos)).filter(([k, q]) => keyOk(k) && isObj(q) && Number.isInteger(q.x) && Number.isInteger(q.y) && stands(m, q.x, q.y, q.sz || 1)).map(([k, q]) => [k, {x: q.x, y: q.y, sz: q.sz || 1, reach: q.reach || 5}])) : {};
+        const mv = ['turn', 'any', 'dm'].includes(obj(p.mode).move) ? p.mode.move : g.mode.move, dg = ['555', '5105'].includes(obj(p.mode).diag) ? p.mode.diag : g.mode.diag;
+        return {...g, map: m ? {...m, label: String(p.map.label || '').slice(0, 40), ...(b ? {bg: b} : {})} : null, pos, enc: e, loot: arr(p.loot, 20), found: arr(p.found, 40), tpl: arr(p.tpl, 10), oa: arr(p.oa, 20), reacted: obj(p.reacted), use: obj(p.use), mode: {move: mv, diag: dg}, fx: [], dreq: [], reqs: []};
+      }
       case 'g/mode': {
         if (a !== dm) return g;
         const mv = ['turn', 'any', 'dm'].includes(d.move) ? d.move : g.mode.move, dg = ['555', '5105'].includes(d.diag) ? d.diag : g.mode.diag;

@@ -1,0 +1,92 @@
+// PD-348.10 S1: snapshots capture the public layer and the party's HP, and g/restore puts them back.
+import { test, expect } from '@playwright/test';
+import { game } from '../src/table/pd-game.js';
+import { capture, addSnap, hpDeltas, labelOf, pubOf, SNAP_MAX } from '../src/table/snapshot.js';
+import { encode, decode } from '../src/map/grid.js';
+
+const ctx = { host: 'dm', isActive: () => true };
+const op = (k, d, a = 'dm', s = 1) => ({ k, d, a, s });
+const red = (g, o) => game.reduce(g, o, ctx);
+const cells = (w, h) => Array.from({ length: w * h }, () => 'o');
+function table() {
+  let g = game.init();
+  g = { ...g, dm: 'dm' };
+  const m = { w: 6, h: 6, cells: cells(6, 6) };
+  g = red(g, op('g/map', { enc: encode(m), label: 'Cellar' }));
+  g = { ...g, cards: { dm: { card: { cid: 'thorn', name: 'Thorn', hp: { cur: 12, max: 12 }, conds: [] } } } };
+  g = red(g, op('g/place', { key: 'c:thorn', x: 1, y: 1 }));
+  g = red(g, op('g/place', { key: 'm:Orc 1', x: 4, y: 4 }));
+  return g;
+}
+
+test('a snapshot round-trips the map, tokens, loot and turn through g/restore', () => {
+  let g = table();
+  g = red(g, op('g/loot', { id: 'reward', x: 3, y: 3, label: 'a cup' }));
+  const snap = capture(g, { kind: 'initial' });
+  expect(snap.label).toBe('Before the encounter');
+  g = red(g, op('g/enc', {}));
+  g = red(g, op('g/move', { key: 'c:thorn', from: { x: 1, y: 1 }, path: [{ x: 2, y: 1 }] }));
+  g = red(g, op('g/place', { key: 'c:thorn', x: 2, y: 2 }));
+  g = red(g, op('g/unplace', { key: 'm:Orc 1' }));
+  expect(g.enc).not.toBeNull();
+  const back = red(g, op('g/restore', { pub: snap.pub }));
+  expect(back.enc).toBeNull();
+  expect(back.pos['c:thorn']).toMatchObject({ x: 1, y: 1 });
+  expect(back.pos['m:Orc 1']).toMatchObject({ x: 4, y: 4 });
+  expect(back.loot.map(l => l.id)).toEqual(['reward']);
+  expect(back.map.label).toBe('Cellar');
+  expect(back.map.w).toBe(6);
+});
+
+test('a mid-fight snapshot resumes on the same turn and round', () => {
+  let g = table();
+  g = red(g, op('g/enc', {}));
+  g = { ...g, enc: { ...g.enc, phase: 'combat', order: ['c:thorn', 'm:Orc 1'], init: { 'c:thorn': 15, 'm:Orc 1': 9 }, turn: 1, round: 3, acts: { 'm:Orc 1': { action: true } } } };
+  const snap = capture(g, { kind: 'snap', nameOf: k => k.slice(2) });
+  expect(snap.label).toBe("Round 3, Orc 1's turn");
+  const later = { ...g, enc: { ...g.enc, turn: 0, round: 5, acts: {} } };
+  const back = red(later, op('g/restore', { pub: snap.pub }));
+  expect(back.enc).toMatchObject({ phase: 'combat', turn: 1, round: 3 });
+  expect(back.enc.acts['m:Orc 1']).toEqual({ action: true });
+});
+
+test('g/restore is DM only and refuses a bad payload without changing anything', () => {
+  const g = table(), snap = capture(g);
+  expect(red(g, op('g/restore', { pub: snap.pub }, 'p2'))).toBe(g);
+  expect(red(g, op('g/restore', { pub: { ...snap.pub, map: { enc: 'nonsense' } } }))).toBe(g);
+  expect(red(g, op('g/restore', { pub: { ...snap.pub, enc: { phase: 'bogus', order: [] } } }))).toBe(g);
+  expect(red(g, op('g/restore', {}))).toBe(g);
+});
+
+test('restored tokens that no longer stand on the restored map are dropped', () => {
+  const g = table(), snap = capture(g);
+  const m = decode(snap.pub.map.enc); m.cells[4 * 6 + 4] = 's';
+  const pub = { ...snap.pub, map: { ...snap.pub.map, enc: encode(m) } };
+  const back = red(g, op('g/restore', { pub }));
+  expect(back.pos['m:Orc 1']).toBeUndefined();
+  expect(back.pos['c:thorn']).toBeDefined();
+});
+
+test('the public layer never carries DM-only data, and the store keeps one initial, one final and a ring of snaps', () => {
+  const g = table();
+  expect(Object.keys(pubOf(g)).sort()).toEqual(['enc', 'found', 'loot', 'map', 'mode', 'oa', 'pos', 'reacted', 'tpl', 'use']);
+  let s = null;
+  s = addSnap(s, capture(g, { kind: 'initial', label: 'a' })); s = addSnap(s, capture(g, { kind: 'initial', label: 'b' })); s = addSnap(s, capture(g, { kind: 'final' }));
+  for (let i = 0; i < SNAP_MAX + 4; i++) s = addSnap(s, capture(g, { kind: 'snap', now: i }));
+  expect(s.initial.label).toBe('b'); expect(s.final.kind).toBe('final'); expect(s.snaps.length).toBe(SNAP_MAX); expect(s.snaps[0].at).toBe(4);
+});
+
+test('hpDeltas lists only the characters whose HP differs, as heal or damage', () => {
+  let g = table();
+  g = { ...g, cards: { ...g.cards, p2: { card: { cid: 'mira', name: 'Mira', hp: { cur: 8, max: 8 } } } } };
+  const snap = capture(g);
+  g = { ...g, cards: { dm: { card: { ...g.cards.dm.card, hp: { cur: 5, max: 12 } } }, p2: { card: { ...g.cards.p2.card, hp: { cur: 9, max: 9 } } } } };
+  expect(hpDeltas(g, snap).sort((a, b) => a.cid.localeCompare(b.cid))).toEqual([{ cid: 'mira', dmg: 1 }, { cid: 'thorn', heal: 7 }]);
+});
+
+test('labelOf names the moment', () => {
+  const g = table();
+  expect(labelOf(g)).toBe('Before the encounter');
+  expect(labelOf({ ...g, enc: { phase: 'free' } })).toBe('Exploring');
+  expect(labelOf({ ...g, enc: { phase: 'rolling' } })).toBe('Rolling initiative');
+});

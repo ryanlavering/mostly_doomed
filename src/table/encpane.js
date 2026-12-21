@@ -3,6 +3,7 @@ import { combatants } from './encounter.js';
 import { nowState, sceneChecklist } from './now.js';
 import { playTurn } from './botrun.js';
 import { unpopulate } from '../map/mappane.js';
+import { endEncounter } from './snapctl.js';
 import { pickMonsters, place, rewardSpot, rewardFor, entrySpots } from '../map/scene.js';
 import { hideInScene, loadMapRecord, sightOn, setSight, darken, loadLocal } from '../map/mappane.js';
 import { fits } from '../map/path.js';
@@ -89,7 +90,7 @@ export function renderEnc({ table: t, g, me, isDM, $ }) {
     kids.push($('p', { class: 'muted' }, e.queue.length ? 'Queued moves, oldest first:' : 'Move your token on the board; the DM releases each move in turn.'));
     for (const q of e.queue) kids.push($('div', { class: 'prow' }, $('div', { class: 'nm' }, `${who(q.key)} to ${q.path[q.path.length - 1].x},${q.path[q.path.length - 1].y}`),
       isDM ? $('button', { class: 'small', onclick: () => t.submit('g/unqueue', { id: q.id }) }, 'Retract') : null));   // a player retracts from the Now strip
-    if (isDM) kids.push($('div', { class: 'row' }, $('button', { class: 'small', onclick: () => t.submit('g/enc', { stop: true }) }, 'End encounter')));   // Next move is in the Now strip
+    if (isDM) kids.push($('div', { class: 'row' }, $('button', { class: 'small', onclick: () => endEncounter(t, g) }, 'End encounter')));   // Next move is in the Now strip
   } else if (e.phase === 'rolling') {
     kids.push($('p', { class: 'muted' }, isDM ? 'Rolling initiative for the party and the monsters in view…' : 'The DM is rolling initiative.'));
   } else {
@@ -104,7 +105,7 @@ export function renderEnc({ table: t, g, me, isDM, $ }) {
       const auto = autopilotOn();
       kids.push($('label', { class: 'row' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': 'Monster autopilot', onchange: ev => { try { localStorage.setItem('pd.table.automon', ev.target.checked ? '1' : '0'); } catch {} t.emit('state'); } }, auto ? { checked: '' } : {})), ' Monster autopilot (close in, keep range if archers, retreat when hurt)'));
       if (!auto && act[0] === 'm' && window.__pd && !stripHas.has('play-turn')) kids.push($('button', { onclick: () => playTurn(t, g, act, window.__pd, { say: n => { state.note = n; } }) }, `Play ${who(act)}'s turn`));
-      kids.push($('button', { class: 'small', onclick: () => t.submit('g/enc', { stop: true }) }, 'End encounter'));
+      kids.push($('button', { class: 'small', onclick: () => endEncounter(t, g) }, 'End encounter'));
     }
   }
   if (e.phase === 'free' && e.report) kids.push($('p', { class: 'muted', role: 'status' }, `Encounter over after ${e.report.rounds} round${e.report.rounds === 1 ? '' : 's'}: ${e.report.foes.join(', ')} down or fled${e.report.party ? `; ${e.report.party} of the party fell` : ''}.`));
