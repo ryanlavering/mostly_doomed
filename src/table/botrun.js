@@ -109,7 +109,7 @@ export function tickBots(t, g, pd, state, opts = {}) {
     }
     for (const [k, x] of Object.entries(g.dying || {})) {
       const hp = (entryOf(g, k) || [0, { card: {} }])[1].card.hp;
-      if (isDM0 && hp && hp.cur > 0) { t.submit('g/revive', { key: k }); continue; }
+      if (isDM0 && hp && hp.cur > 0 && !(g.fx || []).some(f => f.key === k && f.kind === 'damage')) { t.submit('g/revive', { key: k }); continue; }
       const tag = k + '|' + x.s + '|' + x.f + '|' + (g.enc ? g.enc.round : 0);
       if (x.st === 'dying' && x.due && botKey(g, k, false, v.me, isDM0) && !done[tag]) { done[tag] = 1; t.submit('g/dsave', { key: k, n: d20(rng0) }); }
     } }
