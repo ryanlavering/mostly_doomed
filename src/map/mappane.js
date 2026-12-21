@@ -18,6 +18,7 @@ const TOOLS = [['move', 'Move'], ['o', 'Floor'], ['s', 'Wall'], ['d', 'Rough'], 
 const st = { cell: 40, tool: 'move', sel: null, dest: null, placeKey: '', free: false, local: null, localSig: '', aim: null };
 const imgs = new Map();
 const hueOf = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) % 360; return `hsl(${h} 50% 50%)`; };
+import { host } from '../table/host.js';
 const keyName = (g, key) => key[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === key.slice(2)) || {}).card || {}).name || '?' : key.slice(2);
 const tokenFor = (g, key) => key[0] === 'c' ? (Object.values(g.cards).find(c => c.card.cid === key.slice(2)) || {}).token : g.tokens[key];
 const bgImgs = new Map();
@@ -196,12 +197,12 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
       sp.value = st.sampleId || '';
       const smp = SAMPLES.find(x => x.id === st.sampleId);
       tools.push($('div', { class: 'row' }, sp, $('button', { class: 'small', 'aria-label': 'Use sample map', onclick: () => { const smp = SAMPLES.find(x => x.id === st.sampleId); if (!smp) return; if (m && !st.confirmSample) { st.confirmSample = true; setTimeout(() => { st.confirmSample = false; redo(); }, 5000); return redo(); } st.confirmSample = false; st.local = sampleMap(smp); saveLocal(t, st.local); st.hint = smp.note; redo(); bring('.mapscroll'); } }, m && st.confirmSample ? 'Replace this map? Tap again' : 'Use sample')));
-      { const pdx = window.__pd, saved = pdx && pdx.savedMaps ? pdx.savedMaps() : [];   // PD-342 E2: saved maps live in the bag
+      { const pd = host(), saved = pd && pd.savedMaps ? pd.savedMaps() : [];   // PD-342 E2: saved maps live in the bag
         const sm = $('select', { 'aria-label': 'Saved map', onchange: () => { st.savedId = sm.value; } }, $('option', { value: '' }, saved.length ? 'Saved map…' : 'No saved maps'), ...saved.map(x => $('option', Object.assign({ value: x.id }, x.id === st.savedId ? { selected: '' } : {}), x.name)));
         tools.push($('div', { class: 'row' }, sm,
           $('button', { class: 'small', onclick: () => { const r = saved.find(x => x.id === st.savedId); const mm = r && decode(r.enc); if (!mm) return; st.local = { ...mm, unrevealed: r.unrevealed || [], secret: r.secret || [], label: r.name, bg: null, staged: {}, loot: [], hiddenRows: [] }; saveLocal(t, st.local); st.hint = `Loaded ${r.name}.`; redo(); bring('.mapscroll'); } }, 'Load'),
-          m ? $('button', { class: 'small', onclick: () => { const id = pdx.saveMap(m.label || `Map ${saved.length + 1}`, { enc: encode(m), unrevealed: m.unrevealed, secret: m.secret, label: m.label }); st.savedId = id; st.hint = 'Saved in your bag.'; redo(); } }, 'Save map') : null,
-          st.savedId ? $('button', { class: 'small', onclick: () => { pdx.deleteMap(st.savedId); st.savedId = ''; redo(); } }, 'Delete') : null)); }
+          m ? $('button', { class: 'small', onclick: () => { const id = pd.saveMap(m.label || `Map ${saved.length + 1}`, { enc: encode(m), unrevealed: m.unrevealed, secret: m.secret, label: m.label }); st.savedId = id; st.hint = 'Saved in your bag.'; redo(); } }, 'Save map') : null,
+          st.savedId ? $('button', { class: 'small', onclick: () => { pd.deleteMap(st.savedId); st.savedId = ''; redo(); } }, 'Delete') : null)); }
       if (smp) tools.push($('p', { class: 'muted' }, smp.note)); }
   }
   if (!m && isDM) tools.push($('div', { class: 'row' }, $('label', { class: 'muted' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': 'Show monsters to players', onchange: e => { try { localStorage.setItem(SHOWMON, e.target.checked ? '1' : '0'); } catch {} redo(); } }, showMon() ? { checked: '' } : {})), ' Show monsters in the players\' initiative until a map exists (shown names cannot be taken back)')));   // playtest run 11: monsters added before any map were published by default
@@ -320,7 +321,7 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
     const paint = $('select', { 'aria-label': 'Paint tool', style: 'flex:1;min-width:120px', class: paintNow ? 'primary' : '', onchange: e => { if (e.target.value) { st.tool = e.target.value; st.sel = null; redo(); } } }, $('option', { value: '' }, paintNow ? 'Painting: ' + (TOOLS.find(x => x[0] === st.tool) || [0, st.tool])[1] : 'Paint…'), ...TOOLS.filter(([k]) => !MAIN.includes(k)).map(([k, label]) => $('option', { value: k }, label)));
     kids.push($('div', { class: 'row', style: 'flex-wrap:wrap' }, ...TOOLS.filter(([k]) => MAIN.includes(k)).map(([k, label]) => $('button', { class: 'small' + (st.tool === k ? ' primary' : ''), onclick: () => { st.tool = k; st.sel = null; redo(); } }, label)), paint));
     if (st.tool === 'place') {
-      const free = [...Object.values(g.cards).filter(c => c.card.cid).map(c => ['c:' + c.card.cid, c.card.name]), ...(((window.__pd && window.__pd.bag && window.__pd.bag.init && window.__pd.bag.init.rows) || []).filter(r => r.kind !== 'pc' && !rowCid(Object.values(g.cards), r)).map(r => ['m:' + r.name, r.name]))].filter(([k]) => !g.pos[k]);
+      const free = [...Object.values(g.cards).filter(c => c.card.cid).map(c => ['c:' + c.card.cid, c.card.name]), ...(((host() && host().bag && host().bag.init && host().bag.init.rows) || []).filter(r => r.kind !== 'pc' && !rowCid(Object.values(g.cards), r)).map(r => ['m:' + r.name, r.name]))].filter(([k]) => !g.pos[k]);
       const sel = $('select', { 'aria-label': 'Token to place', onchange: () => { st.placeKey = sel.value; } }, $('option', { value: '' }, 'Pick a token, then tap the map…'), ...free.map(([k, n]) => $('option', Object.assign({ value: k }, k === st.placeKey ? { selected: '' } : {}), n)));
       kids.push($('div', { class: 'row' }, sel, $('label', { class: 'muted' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': 'Place hidden', onchange: e => { st.hidden = e.target.checked; } }, st.hidden ? { checked: '' } : {})), ' Hidden (only you see it until revealed)')));
     }

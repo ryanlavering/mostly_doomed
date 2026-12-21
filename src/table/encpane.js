@@ -1,4 +1,5 @@
 /* PD-342 E3: the Encounter card for the table drawer: start, free-movement queue, initiative, turns, end. Pure view over g.enc (see encounter.js). */
+import { host } from './host.js';
 import { combatants } from './encounter.js';
 import { nowState, sceneChecklist } from './now.js';
 import { playTurn } from './botrun.js';
@@ -67,11 +68,11 @@ export function renderScene({ table: t, g, $ }) {
   const chars = Object.values(g.cards).filter(c => !c.away), unplaced = chars.map(c => 'c:' + c.card.cid).filter(k => !g.pos[k]);
   const placeParty = () => { for (const sp of entrySpots(g.map, unplaced, Object.values(g.pos))) t.submit('g/place', sp); };
   const row = (item, ...extra) => $('div', { class: 'prow', 'data-scene': item.id }, $('span', { class: 'st', 'aria-hidden': 'true' }, item.ok ? '✓' : '○'), $('div', { class: 'nm' }, item.text), ...extra);
-  const canPop = typeof (window.__pd || {}).monsterPool === 'function', placed = chars.length - unplaced.length;
+  const canPop = typeof (host() || {}).monsterPool === 'function', placed = chars.length - unplaced.length;
   return $('div', { class: 'card', 'data-key': 'enc', 'data-stage': 'scene' }, $('h2', {}, 'Set the scene'),
     row(by.map),
     row(by.party, unplaced.length ? $('button', { class: 'small', title: 'Put every unplaced character on the first open cells', onclick: placeParty }, 'Place party') : null),
-    row(by.populate, canPop ? $('button', Object.assign({ class: 'small', title: placed ? '' : 'Place someone first', onclick: () => { const n = populate(t, g, window.__pd); try { window.__pdMapNote && window.__pdMapNote(n); } catch {} state.note = n; t.emit('state'); } }, placed ? {} : { disabled: '' }), by.populate.ok ? 'Populate again' : 'Populate scene') : null),
+    row(by.populate, canPop ? $('button', Object.assign({ class: 'small', title: placed ? '' : 'Place someone first', onclick: () => { const n = populate(t, g, host()); try { window.__pdMapNote && window.__pdMapNote(n); } catch {} state.note = n; t.emit('state'); } }, placed ? {} : { disabled: '' }), by.populate.ok ? 'Populate again' : 'Populate scene') : null),
     $('div', { class: 'prow' }, sightBox($, t)),
     row(by.rules),
     $('p', { class: 'muted' }, 'Start encounter (above) sends the map to players and opens free movement. A visible monster starts initiative.'),
@@ -107,7 +108,7 @@ export function renderEnc({ table: t, g, me, isDM, $ }) {
     if (isDM) {
       const auto = autopilotOn(g);
       kids.push($('label', { class: 'row' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': 'Monster autopilot', onchange: ev => { try { localStorage.setItem('pd.table.automon', ev.target.checked ? '1' : '0'); } catch {} t.emit('state'); } }, auto ? { checked: '' } : {})), ' Monster autopilot (close in, keep range if archers, retreat when hurt)'));
-      if (!auto && act[0] === 'm' && window.__pd && !stripHas.has('play-turn')) kids.push($('button', { onclick: () => playTurn(t, g, act, window.__pd, { say: n => { state.note = n; } }) }, `Play ${who(act)}'s turn`));
+      if (!auto && act[0] === 'm' && host() && !stripHas.has('play-turn')) kids.push($('button', { onclick: () => playTurn(t, g, act, host(), { say: n => { state.note = n; } }) }, `Play ${who(act)}'s turn`));
       kids.push($('button', { class: 'small', onclick: () => endEncounter(t, g) }, 'End encounter'));
     }
   }
@@ -115,7 +116,7 @@ export function renderEnc({ table: t, g, me, isDM, $ }) {
   kids.push(...lootRows, ...foundRows);
   if ((g.elog || []).length) kids.push($('div', { class: 'card-log', 'data-elog': '' }, $('div', { class: 'st' }, 'Recent events'), ...(g.elog || []).slice(-6).map(l => $('div', { class: 'st' }, l))));
   if (isDM) kids.push(sightBox($, t));
-  if (isDM) { const saved = (window.__pd && window.__pd.savedMaps) ? window.__pd.savedMaps() : [], sel = $('select', { 'aria-label': 'Next map' }, $('option', { value: '' }, saved.length ? 'Move the party to…' : 'No saved maps to move to'), ...saved.map(x => $('option', { value: x.id }, x.name)));
+  if (isDM) { const saved = (host() && host().savedMaps) ? host().savedMaps() : [], sel = $('select', { 'aria-label': 'Next map' }, $('option', { value: '' }, saved.length ? 'Move the party to…' : 'No saved maps to move to'), ...saved.map(x => $('option', { value: x.id }, x.name)));
     kids.push($('div', { class: 'row' }, sel, $('button', { class: 'small', onclick: () => { const r = saved.find(x => x.id === sel.value); if (r) enterMap(t, g, r); } }, 'Go')), $('button', { class: 'small', onclick: () => t.submit('g/leave', {}) }, 'Leave to no map')); }
   return $('div', { class: 'card', 'data-key': 'enc' }, ...kids);
 }
