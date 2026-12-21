@@ -45,3 +45,18 @@ test('Populate again replaces the hidden monsters and rewards instead of adding 
   expect(two.loot, 'one reward (and at most one captive)').toBeLessThanOrEqual(2);
   expect(two.mons).toBeLessThanOrEqual(6);
 });
+
+test('the drawer shows Design until the encounter starts, then Play', async ({ app, page }) => {
+  test.setTimeout(90000);
+  await app.open({ query: 'tablenet=loopback&seed=11' });
+  await app.nav.toPlay(); await page.click('#partybtn');
+  await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
+  await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
+  await expect(page.locator('#tabledrawer')).toHaveAttribute('data-mode', 'design');
+  await expect(page.locator('#tabledrawer [data-now] .modebadge')).toHaveText('Design');
+  await page.getByRole('button', { name: 'Create map' }).click();
+  await page.waitForFunction(() => !!window.__pdTable.view().game.map);
+  await page.evaluate(() => window.__pdTable.submit('g/enc', {}));
+  await expect(page.locator('#tabledrawer')).toHaveAttribute('data-mode', 'play');
+  await expect(page.locator('#tabledrawer [data-now] .modebadge')).toHaveText('Play');
+});

@@ -27,6 +27,6 @@ export function renderNow({ table: t, g, me, isDM, $, opts = {} }) {
   if (you.length) line2.push($('div', { class: 'row nowwait' }, $('span', {}, `Waiting for you: ${you.map(w => w.text).join(', ')}.`), $('button', { class: 'small primary', onclick: () => { const el = document.querySelector('#tabledrawer [data-pending]'); if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } }, 'Show')));
   if (now.waiting.table.length) line2.push($('p', { class: 'muted nowtable' }, `Waiting on ${now.waiting.table.join('; ')}.`));
   return $('div', { 'data-now': '', 'data-stage': now.stage, role: 'region', 'aria-label': 'Now' },
-    $('div', { class: 'nowline' }, $('span', { class: 'badge' }, now.chip), $('span', { class: 'nowtext', title: now.text }, now.text), $('span', { class: 'badge muted' }, isDM ? 'DM' : 'Player')), ...line2);
+    $('div', { class: 'nowline' }, $('span', { class: 'badge modebadge', title: e ? 'An encounter is running: changes are live' : 'Designing the scene: players are not in a fight yet' }, e ? 'Play' : 'Design'), $('span', { class: 'badge' }, now.chip), $('span', { class: 'nowtext', title: now.text }, now.text), $('span', { class: 'badge muted' }, isDM ? 'DM' : 'Player')), ...line2);
 }
 export { nameOf };

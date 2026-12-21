@@ -38,7 +38,7 @@ test('the strip follows the stage on a solo table: party, scene, explore, then t
   await page.getByRole('button', { name: 'Populate scene' }).click();
   await page.waitForFunction(() => Object.keys(window.__pdTable.view().game.pos).some(k => k[0] === 'm') || true);
   await now(page).getByRole('button', { name: 'Start encounter' }).click();
-  await expect(now(page).locator('.badge').first()).toHaveText(/Initiative|Round \d/, { timeout: 20000 });
+  await expect(now(page).locator('.badge:not(.modebadge)').first()).toHaveText(/Initiative|Round \d/, { timeout: 20000 });
   await expect(now(page)).toContainText(/bot|initiative|Round/i);
 });
 
