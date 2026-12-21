@@ -7,6 +7,7 @@ import { provokes } from '../map/oa.js';
 import { reduceEnc, afterChange, activeKey, tidOf, roundOf, isOut } from './encounter.js';
 import { reduceXp } from './xp.js';
 import { reduceRest } from './rest.js';
+import { reduceVote } from './vote.js';
 import { targets, clean as cleanTpl, ABILITIES } from '../map/template.js';
 export const FEED_MAX = 200, IMG_MAX = 12000;
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
@@ -41,7 +42,7 @@ export const game = {
     return dm === v.me && typeof this.leaveHandoff === 'function' ? (v.members || []).filter(m => !m.me && m.online).map(m => ({uid: m.uid, name: m.name})) : [];
   },
   dropRefused: true, hostNote: 'The host runs the connection only. The DM role stays where it is; to change the DM use "Hand over the DM role" at the bottom of this panel.',   // a refused op is never published: the log is public (see lib/game_table Table.submit)
-  init: () => ({dm: null, cards: {}, proj: null, projV: 0, feed: [], tokens: {}, reqs: [], claims: [], released: {}, map: null, pos: {}, use: {}, oa: [], tpl: [], pool: {}, loot: [], found: [], exams: [], elog: [], dying: {}, fx: [], dreq: [], dlog: [], enc: null, award: null, fights: 0, rest: null, reacted: {}, mode: {move: 'turn', diag: '555'}}),
+  init: () => ({dm: null, cards: {}, proj: null, projV: 0, feed: [], tokens: {}, reqs: [], claims: [], released: {}, map: null, pos: {}, use: {}, oa: [], tpl: [], pool: {}, loot: [], found: [], exams: [], elog: [], dying: {}, fx: [], dreq: [], dlog: [], enc: null, award: null, fights: 0, rest: null, vote: null, reacted: {}, mode: {move: 'turn', diag: '555'}}),
 
   reduce(g, op, ctx) {
     const e = reduceEnc(g, op, ctx, {dm: g.dm || ctx.host, owns, keyOk});
@@ -50,6 +51,8 @@ export const game = {
     if (x !== undefined) return x;
     const rs = reduceRest(g, op, ctx, {dm: g.dm || ctx.host});   // PD-361
     if (rs !== undefined) return rs;
+    const vt = reduceVote(g, op, ctx, {dm: g.dm || ctx.host});   // PD-362
+    if (vt !== undefined) return vt;
     const out = game.reduceBase(g, op, ctx);
     const done = out !== g && ['g/map', 'g/place', 'g/unplace', 'g/move'].includes(op.k) ? afterChange(out) : out;
     return op.k === 'g/move' && done !== g && done.enc && done.enc.phase === 'free' && done.enc.report ? {...done, enc: {...done.enc, report: null}} : done;   // a move after the fight ends the aftermath
