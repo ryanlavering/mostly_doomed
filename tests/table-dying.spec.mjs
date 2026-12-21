@@ -2,6 +2,7 @@
 import { test, expect } from '@playwright/test';
 import { game } from '../src/table/pd-game.js';
 import { encode } from '../src/map/grid.js';
+import { tickBots } from '../src/table/botrun.js';
 
 const ctx = { host: 'dm', isActive: () => true }, op = (k, d, a = 'dm', s = 1) => ({ k, d, a, s }), red = (g, o) => game.reduce(g, o, ctx);
 function fight() {
@@ -42,4 +43,14 @@ test('the DM stabilises or revives; victory stabilises; the unconscious cannot m
   g = red(g, op('g/loot', { id: 'cap', x: 1, y: 1, kind: 'npc', label: 'Odalys' }));
   expect(red(g, op('g/exam', { id: 'cap', key: 'c:a' }, 'p1', 6)).exams).toHaveLength(0);
   expect(red(g, op('g/queue', { key: 'c:a', path: [{ x: 1, y: 2 }] }, 'p1', 7)).enc.queue).toHaveLength(0);
+});
+
+test('the clock holds while a person\'s death save is waiting (run-6 friction 016)', async () => {
+  let g = wrap(fight());   // Rook (a person, no bot flag) is dying with a save due; Orc 1 is next
+  g = { ...g, enc: { ...g.enc, turn: 2, round: 2 }, dm: 'dm' };
+  const sent = [], t = { view: () => ({ me: 'dm', host: 'dm', game: g }), submit: (k, d) => sent.push(k) };
+  expect(g.dying['c:a'].due).toBe(true);
+  tickBots(t, g, null, {}, { autoMonsters: true, delay: 0 });
+  await new Promise(r => setTimeout(r, 50));
+  expect(sent.filter(k => k === 'g/endturn' || k === 'g/act')).toEqual([]);
 });

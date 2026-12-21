@@ -117,6 +117,7 @@ export function tickBots(t, g, pd, state, opts = {}) {
   const k = activeKey(g);
   if (!k || !g.enc || g.enc.phase !== 'combat') { state.done = ''; return; }
   if (g.enc.defeat) return;   // the party is down: nobody takes a turn until the DM chooses
+  if (Object.entries(g.dying || {}).some(([dk, x]) => x.st === 'dying' && x.due && !((entryOf(g, dk) || [0, {}])[1].bot))) return;   // a person's death save is waiting: the clock holds until it is rolled (run 6 friction 016)
   const id = `${g.enc.round}:${g.enc.turn}:${k}`;
   const v = t.view(); if (state.done === id || !botKey(g, k, opts.autoMonsters, v.me, v.me === (g.dm || v.host))) return;
   state.done = id;
