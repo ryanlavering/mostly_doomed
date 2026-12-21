@@ -208,8 +208,7 @@ function renderGame({ table: t, view, $ }) {
     const offerRow = c => $('div', { class: 'prow', 'data-offer': c.card.name }, $('div', { class: 'nm' }, $('div', {}, c.card.name), $('div', { class: 'st' }, `offered by ${c.from} · ${line(c)}`)),
       isDM ? $('button', { class: 'small', 'data-bag-add': '', 'aria-label': `Add ${c.card.name} to the party`, onclick: () => seat(c) }, 'Add') : null);
     const mineRows = bagChars.map(c => $('div', { class: 'prow' }, $('div', { class: 'nm' }, c.name),
-      $('label', { class: 'st', title: 'Offer this character to the table so the DM (or a bot seat) can use it' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': `Share ${c.name} with the table`, onchange: ev => ev.target.checked ? t.submit('g/share', { card: cardOf(c) }) : t.submit('g/unshare', { cid: c.id }) }, g.pool && g.pool[c.id] ? { checked: '' } : {})), ' share'),
-      $('label', { class: 'st', title: 'Shared automatically whenever you join a table' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': `${c.name} is public`, onchange: ev => { try { pd().setPublic(c.id, ev.target.checked); } catch {} } }, c.public ? { checked: '' } : {})), ' public')));
+      $('label', { class: 'st', title: 'Offer this character to tables: the DM (or a bot seat) can use it here, and it is offered automatically whenever you join a table' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': `Offer ${c.name} to tables`, onchange: ev => { try { pd().setPublic(c.id, ev.target.checked); } catch {} ev.target.checked ? t.submit('g/share', { card: cardOf(c) }) : t.submit('g/unshare', { cid: c.id }); } }, (g.pool && g.pool[c.id]) || c.public ? { checked: '' } : {})), ' offer')));
     B.device.push($('div', { class: 'row' },
         $('button', { class: 'small', onclick: () => showCover('Pass the device') }, 'Hand-off cover'),
         $('label', { class: 'st' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': 'Cover the screen after my turn', onchange: ev => { try { localStorage.setItem('pd.table.passafter', ev.target.checked ? '1' : '0'); } catch {} } }, LS('pd.table.passafter') === '1' ? { checked: '' } : {})), ' after my turn')));
@@ -251,7 +250,7 @@ function renderGame({ table: t, view, $ }) {
   }
   /* feed */
   B.rolls.push($('div', { class: 'card' }, $('h2', {}, 'Rolls'), $('div', { class: 'feed' }, g.feed.length ? [...g.feed].reverse().slice(0, 30).map(e => $('div', {}, `${nameOf(e.a)} · ${e.label || e.notation}: `, $('b', {}, String(e.total)), e.detail ? ` (${e.detail})` : '')) : $('span', { class: 'muted' }, 'Nothing rolled yet.'))));
-  return assemble({ t, g, me, isDM, $, view, B, board, tools, nowOpts: { autoMon: autopilotOn(), offer: !!inbox.offer, memberName: nameOf, say: n => { mapNote(n); if (isDM && g.enc) t.submit('g/elog', { text: n }); } } });
+  return assemble({ t, g, me, isDM, $, view, B, board, tools, nowOpts: { autoMon: autopilotOn(g), offer: !!inbox.offer, memberName: nameOf, say: n => { mapNote(n); if (isDM && g.enc) t.submit('g/elog', { text: n }); } } });
 }
 
 function wireWhispers(table) {
@@ -304,7 +303,7 @@ function tick() {
   for (const e of log) if (e.ts > last.ts) { last.ts = e.ts; const r = publicRoll(e); if (r) table.submit('g/roll', { roll: { ...r, at: e.ts } }); else if (e.secret && dm !== me) { const sr = publicRoll({ ...e, secret: false }); if (sr) table.whisper(dm, { t: 'secret', roll: sr }); } }   // a secret roll goes to the DM only (JC-117)
   { const ak = activeKey(g), prev = last.active; last.active = ak;   // PD-342 E4: after my turn, cover the screen for the next person (opt-in: 'Pass the device after my turn')
     if (prev && ak !== prev && LS('pd.table.passafter') === '1' && g.cards[me] && prev === 'c:' + g.cards[me].card.cid) showCover(`Pass the device${ak ? ': ' + (ak[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === ak.slice(2)) || {}).card || {}).name || '' : ak.slice(2)) + ' is up' : ''}`); }
-  tickBots(table, g, pd(), last.bots = last.bots || {}, { autoMonsters: LS('pd.table.automon') !== '0', say: n => { mapNote(n); if (dm === me && g.enc) table.submit('g/elog', { text: n }); } });   // PD-342: a character flagged as bot-played is played by the device that holds it (its player's, or the DM's for a seat); the DM device plays monsters
+  tickBots(table, g, pd(), last.bots = last.bots || {}, { autoMonsters: autopilotOn(g), say: n => { mapNote(n); if (dm === me && g.enc) table.submit('g/elog', { text: n }); } });   // PD-342: a character flagged as bot-played is played by the device that holds it (its player's, or the DM's for a seat); the DM device plays monsters
   if (dm === me && g.enc && g.enc.phase === 'free' && g.enc.queue.length && LS('pd.table.autorelease') !== '0') {   // PD-342: a bot's queued move is released for the DM (a person's is the DM's to release)
     const q = g.enc.queue[0], e = Object.values(g.cards).find(c => !c.away && 'c:' + c.card.cid === q.key);
     if (e && e.bot && last.rel !== q.id) { last.rel = q.id; setTimeout(() => { try { const cur = table.view().game; if (cur.enc && cur.enc.queue[0] && cur.enc.queue[0].id === q.id) table.submit('g/qgo', {}); } catch {} }, 600); }

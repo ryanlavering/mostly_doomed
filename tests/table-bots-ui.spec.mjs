@@ -12,6 +12,7 @@ const addBots = async (page, n) => {   // a bag character joins the party, flagg
 test('two bot seats and an auto goblin play rounds of a fight on the DM device without anyone touching the board', async ({ app, page, context }) => {
   test.setTimeout(120000);
   const b = await twoPlayers(app, page, context);
+  await page.evaluate(() => localStorage.setItem('pd.table.automon', '1'));   // with a person playing, autopilot is off unless the DM turns it on
   await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
   await page.getByRole('button', { name: 'Create map' }).click();
   await until(b, () => !!window.__pdTable.view().game.map);
@@ -69,7 +70,7 @@ test('a player shares a character; the DM adds it to the party as a bot; a publi
   await b.evaluate(() => window.__pdTable.emit('state'));
   await openBag(b);
   await b.locator('#tabledrawer details.mychars summary').click();
-  await b.getByLabel(`Share ${nm} with the table`, { exact: true }).check();
+  await b.getByLabel(`Offer ${nm} to tables`, { exact: true }).check();
   await until(page, () => Object.keys(window.__pdTable.view().game.pool).length === 1);
   await openBag(page);
   await page.locator('#tabledrawer [data-offer] [data-bag-add]').first().click();
@@ -148,4 +149,17 @@ test('a party of only bots gets through a closed door to the reward', async ({ a
   await page.evaluate(() => { const t = window.__pdTable, cs = Object.values(t.view().game.cards).filter(c => c.bot); cs.forEach((c, i) => t.submit('g/place', { key: 'c:' + c.card.cid, x: 1, y: 1 + i })); t.submit('g/loot', { id: 'gem', x: 9, y: 2, label: 'a gem' }); t.submit('g/enc', {}); });
     await page.waitForFunction(() => window.__pdTable.view().game.found.some(f => f.id === 'gem'), null, { timeout: 120000 });
   expect(await page.evaluate(() => window.__pdTable.view().game.map.cells[2 * 12 + 5])).toBe('O');
+});
+
+test('with a person playing a character, monster autopilot starts off; the DM can turn it on (owner call)', async ({ app, page, context }) => {
+  test.setTimeout(90000);
+  const b = await twoPlayers(app, page, context);
+  await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
+  await page.getByRole('button', { name: 'Create map' }).click();
+  await until(b, () => !!window.__pdTable.view().game.map);
+  await addBots(page, 1);
+  const cid = await page.evaluate(() => Object.values(window.__pdTable.view().game.cards).find(c => c.bot).card.cid);
+  await page.evaluate(c => { const t = window.__pdTable; t.submit('g/place', { key: 'c:' + c, x: 1, y: 1 }); t.submit('g/place', { key: 'm:Goblin', x: 6, y: 1 }); t.submit('g/enc', {}); }, cid);
+  await until(page, () => window.__pdTable.view().game.enc.phase === 'combat');
+  await expect(page.getByLabel('Monster autopilot')).not.toBeChecked();
 });

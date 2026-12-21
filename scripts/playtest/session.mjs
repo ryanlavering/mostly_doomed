@@ -74,6 +74,8 @@ const cmds = {
   async wait({ ms }) { await page.waitForTimeout(+ms || 1000); return { ok: true }; },
   async eval({ js }) { return { value: await page.evaluate(js) }; },
   async note({ kind, text }) { const k = ['narrate', 'expect', 'observe', 'bug', 'idea'].includes(kind) ? kind : 'narrate'; fs.appendFileSync(path.join(run, 'journal.md'), `- [cmd ${seq}, ${((Date.now() - T0) / 1000).toFixed(0)}s] **${k}**: ${text}\n`); log({ kind: 'note', noteKind: k, text }); return { ok: true, note: k }; },
+  /** Save the browser's whole localStorage as a scenario fixture (same shape as scenarios/*.json): copy it to scripts/playtest/scenarios/ and start a later run from this exact story point. */
+  async savefixture({ name }) { const storage = await page.evaluate(() => { const o = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k !== '__pt_init') o[k] = localStorage.getItem(k); } return o; }); const out = { ...scen, name: String(name || 'fixture'), about: `Fixture saved at command ${seq} of ${scenarioName}`, storage }; const f = path.join(run, `fixture-${String(name || 'fixture').replace(/[^\w-]+/g, '_')}.json`); fs.writeFileSync(f, JSON.stringify(out)); return { file: f, keys: Object.keys(storage).length }; },
   async reload() { await page.reload(); await page.waitForTimeout(scen.settleMs || 2500); return { ok: true }; },
   async end() { setTimeout(async () => { await browser.close(); web.kill(); server.close(); logf.end(); process.exit(0); }, 200); return { ok: true, run }; },
 };

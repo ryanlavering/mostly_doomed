@@ -57,7 +57,8 @@ export function tickEntry(t, g) {
   for (const sp of entrySpots(g.map, e.party)) t.submit('g/place', sp);
   state.entering = null; state.note = `The party enters ${e.label}.`; t.emit('state');
 }
-export const autopilotOn = () => { try { return localStorage.getItem('pd.table.automon') !== '0'; } catch { return true; } };
+/** Monster autopilot: the DM's own choice when set; unset, it is on only while every character is played by a bot or a seat (nobody at the table is playing one), so a table with people playing leaves the monsters to the DM (run 4/5). */
+export const autopilotOn = g => { let v = null; try { v = localStorage.getItem('pd.table.automon'); } catch {} if (v === '0') return false; if (v === '1') return true; return !(g && Object.values(g.cards || {}).some(c => !c.away && !c.bot && !c.seat)); };
 const sightBox = ($, t) => $('label', { class: 'row' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': 'Reveal by sight', onchange: ev => { setSight(ev.target.checked); t.emit('state'); } }, sightOn() ? { checked: '' } : {})), ' Reveal the map by line of sight');
 /** Set the scene (DM, no encounter yet): a checklist in graph order, with the buttons that fill each line. Start encounter is in the Now strip. */
 export function renderScene({ table: t, g, $ }) {
@@ -99,12 +100,12 @@ export function renderEnc({ table: t, g, me, isDM, $ }) {
     const act = e.order[e.turn], mine = isDM || mineKey(g, me, act), u = e.acts[act] || {};
     for (const k of e.order) kids.push($('div', { class: 'prow' + (k === act ? ' act' : '') + (e.down[k] ? ' away' : '') }, $('div', { class: 'nm' }, who(k)), $('span', { class: 'st' }, String(e.init[k])),
       isDM && !e.down[k] ? $('button', { class: 'small', onclick: () => t.submit('g/down', { key: k }) }, k[0] === 'm' ? 'Down / fled' : 'Down') : null));
-    const stripHas = new Set(nowState(g, me, { isDM, autoMon: autopilotOn() }).actions.map(a => a.id));   // the Now strip owns the buttons it offers; the card keeps only the DM's override for a seat the strip does not play
+    const stripHas = new Set(nowState(g, me, { isDM, autoMon: autopilotOn(g) }).actions.map(a => a.id));   // the Now strip owns the buttons it offers; the card keeps only the DM's override for a seat the strip does not play
     if (stripHas.has('end-turn')) { /* in the Now strip */ } else if (mine) kids.push($('div', { class: 'row' }, $('button', { class: 'small', disabled: u.action ? '' : null, onclick: () => t.submit('g/eact', { key: act, act: 'action' }) }, u.action ? 'Action used' : 'Use action'),
       $('button', { class: 'small', disabled: u.bonus ? '' : null, onclick: () => t.submit('g/eact', { key: act, act: 'bonus' }) }, u.bonus ? 'Bonus used' : 'Use bonus action'), $('button', { onclick: () => t.submit('g/endturn', {}) }, 'End turn')));
     else kids.push($('p', { class: 'muted' }, `${who(act)} is up.`));
     if (isDM) {
-      const auto = autopilotOn();
+      const auto = autopilotOn(g);
       kids.push($('label', { class: 'row' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': 'Monster autopilot', onchange: ev => { try { localStorage.setItem('pd.table.automon', ev.target.checked ? '1' : '0'); } catch {} t.emit('state'); } }, auto ? { checked: '' } : {})), ' Monster autopilot (close in, keep range if archers, retreat when hurt)'));
       if (!auto && act[0] === 'm' && window.__pd && !stripHas.has('play-turn')) kids.push($('button', { onclick: () => playTurn(t, g, act, window.__pd, { say: n => { state.note = n; } }) }, `Play ${who(act)}'s turn`));
       kids.push($('button', { class: 'small', onclick: () => endEncounter(t, g) }, 'End encounter'));

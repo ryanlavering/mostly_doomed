@@ -102,6 +102,11 @@ function fleeCheck(t, g, key, steps, say, isDM) {
 
 export function tickBots(t, g, pd, state, opts = {}) {
   { const v = t.view(), isDM0 = v.me === (g.dm || v.host), rng0 = opts.rng || Math.random, done = state.dsaved || (state.dsaved = {});   // death saves: a bot's or a DM-held seat's is rolled by the device that plays it; a healed character is brought back by the DM's device
+    if (isDM0 && g.enc && g.enc.phase === 'combat' && !g.enc.defeat) for (const k of g.enc.order) {   // a character whose sheet reaches 0 HP is marked down by the DM's device (so a person's character becomes dying too)
+      if (k[0] !== 'c' || g.enc.down[k] || !g.pos[k]) continue;
+      const hp0 = (entryOf(g, k) || [0, { card: {} }])[1].card.hp;
+      if (hp0 && hp0.max > 0 && hp0.cur <= 0) t.submit('g/down', { key: k });
+    }
     for (const [k, x] of Object.entries(g.dying || {})) {
       const hp = (entryOf(g, k) || [0, { card: {} }])[1].card.hp;
       if (isDM0 && hp && hp.cur > 0) { t.submit('g/revive', { key: k }); continue; }
