@@ -64,7 +64,7 @@ export function plan(g, me, opts = {}) {
   // 1. Badly hurt and not a lone last stand: break away (disengage, then run); a support with a heal tries that first.
   if (hurt && opts.retreat !== false) {
     const w = away(state, key, foes, speed, diag);
-    if (w) { steps.push({t: 'disengage'}); move(w, speed); return [...steps, {t: 'endturn'}]; }
+    if (w) { const nr = near(); if (nr && nr.d <= 5) steps.push({t: 'disengage'}); move(w, speed); return [...steps, {t: 'endturn'}]; }   // disengage only when a foe is actually within reach of us (run 6 friction 014)
   }
   // 2. Support: a wounded ally in heal range (or reachable) gets the action.
   if (role === 'support' && me.heal) {

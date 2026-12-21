@@ -92,3 +92,9 @@ test('@quick the bot spends the spell slot or potion it announces', () => {
   const said = []; playTurn(t, g, 'c:c', pd, { say: n => said.push(n) });
   expect(spent).toEqual(['word:c']); expect(said.join(' ')).toMatch(/Healing Word/); expect(subs.some(s => s[0] === 'g/eact' && s[1].act === 'bonus')).toBe(true);
 });
+
+test('@quick a badly hurt bot already out of reach does not waste a Disengage (run-6 friction 014)', () => {
+  const g = g0({}); g.pos['c:f'] = { x: 3, y: 2, sz: 1 };   // goblin at 10,2: far away
+  const s = plan(g, me({ hp: 3 }));
+  expect(types(s)).not.toContain('disengage');
+});
