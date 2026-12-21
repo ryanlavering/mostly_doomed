@@ -137,6 +137,7 @@ export function moreSections(g, role, stage = stageNow(g)) {
   if (stage !== 'party') out.push({id: 'party', open: stage === 'scene' && (n === 0 || unplaced)});   // open while the party is still being set up: seating a second character must not fold it away
   if (role === 'dm' && g.map) out.push({id: 'tools', open: stage === 'scene'});
   if (rows.length && !g.enc) out.push({id: 'tracker', open: rows.some(r => r.active)});
+  if (role === 'dm' && g.map) out.push({id: 'snaps', open: false});
   out.push({id: 'rolls', open: false}, {id: 'device', open: false});
   return out;
 }

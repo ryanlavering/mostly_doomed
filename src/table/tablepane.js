@@ -10,7 +10,7 @@ const acNow = ch => { try { const a = (!ch.system || ch.system === '5e') && acOf
 import { renderMap, publishMap, revealDue, autoReveal, resolveDoors, bgWhisper, exportLocal, importLocal, loadLocal, hiddenRowsOf, clearLocal, monsterWithheld, noteWithheld, mapNote } from '../map/mappane.js';
 import { renderEnc, renderFx, renderDoors, rollInitiative, tickEntry, autopilotOn } from './encpane.js';
 import { renderNow } from './nowpane.js';
-import { loadStore, restoreSnap } from './snapctl.js';
+import { loadStore, restoreSnap, captureNow, autoSnapshot, deleteSnap } from './snapctl.js';
 import { stageNow } from './flow.js';
 import { moreSections, moreOpen } from './now.js';
 import { tickBots } from './botrun.js';
@@ -75,7 +75,7 @@ function tokenOf(card, token, $) {
 const MORE_KEY = 'pd.table.more';
 const loadMore = () => { try { return JSON.parse(sessionStorage.getItem(MORE_KEY) || '{}') || {}; } catch { return {}; } };
 const saveMore = (id, stage, open) => { try { const m = loadMore(); m[id] = { stage, open }; sessionStorage.setItem(MORE_KEY, JSON.stringify(m)); } catch {} };
-const MORE_TITLE = { party: 'Party', tools: 'Map tools', tracker: 'Log tab tracker', rolls: 'Rolls', device: 'This device' };
+const MORE_TITLE = { party: 'Party', tools: 'Map tools', tracker: 'Log tab tracker', snaps: 'Snapshots', rolls: 'Rolls', device: 'This device' };
 function assemble({ t, g, me, isDM, $, B, board, tools, nowOpts }) {
   const stage = stageNow(g), role = isDM ? 'dm' : 'player', saved = loadMore();
   const mode = g.enc ? 'play' : 'design'; if (drawer) drawer.dataset.mode = mode;   // design (setting the scene, no encounter running) and play look different, at all times
@@ -104,7 +104,8 @@ function assemble({ t, g, me, isDM, $, B, board, tools, nowOpts }) {
   const secs = moreSections(g, role, stage);
   if (B.tracker.length && g.enc) secs.splice(Math.max(0, secs.findIndex(x => x.id === 'rolls')), 0, { id: 'tracker', open: false });   // until the Order list shows bands (R3), the tracker stays reachable during a table encounter
   const cards = Object.values(g.cards).filter(c => !c.away), bots = cards.filter(c => c.bot).length, last = g.feed[g.feed.length - 1];
-  const nodes = { party: [...B.party, ...B.held], tools, tracker: B.tracker, rolls: B.rolls, device: B.device };
+  const nodes = { party: [...B.party, ...B.held], tools, tracker: B.tracker, snaps: B.snaps, rolls: B.rolls, device: B.device };
+  if (role === 'dm' && g.map) nodes.snaps = [snapCard(t, g, $)];
   const sum = { party: `${cards.length}${bots ? ` (${bots} bot${bots === 1 ? '' : 's'})` : ''}`, tools: (g.map && g.map.label) || '', tracker: g.proj ? `Round ${g.proj.round}` : '', rolls: last ? `${last.label || last.notation}: ${last.total}` : '', device: '' };
   const more = [];
   for (const sec of secs) {
@@ -235,6 +236,22 @@ function wireWhispers(table) {
   });
 }
 
+/** PD-348.10 S3: the DM's Snapshots card: take one now, and put the table back to the start, a snapshot, or the final state (asks first: it rewinds everyone). */
+function snapCard(t, g, $) {
+  const st = loadStore(t), time = at => new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), ask = inbox.confirmSnap;
+  const row = (s, kind, del) => $('div', { class: 'prow', 'data-snap': kind }, $('div', { class: 'nm' }, $('div', {}, s.label), $('div', { class: 'st' }, `${kind === 'initial' ? 'Start of the encounter' : kind === 'final' ? 'Final state' : s.auto ? 'Automatic' : 'Snapshot'} · ${time(s.at)}`)),
+    $('button', { class: 'small', onclick: () => { inbox.confirmSnap = s.at; t.emit('state'); } }, 'Restore'), del ? $('button', { class: 'small', 'aria-label': 'Delete snapshot', onclick: () => { deleteSnap(t, s.at); t.emit('state'); } }, 'Delete') : null);
+  const all = [st.initial, ...st.snaps, st.final].filter(Boolean), target = ask && all.find(x => x.at === ask);
+  const inp = $('input', { type: 'text', 'aria-label': 'Snapshot label', placeholder: 'Label (optional)', maxlength: '40' });
+  return $('div', { class: 'card', 'data-snaps': '' },
+    $('div', { class: 'row' }, inp, $('button', { onclick: () => { captureNow(t, g, 'snap', inp.value.trim() || undefined); t.emit('state'); } }, 'Snapshot now')),
+    target ? $('div', { class: 'card', role: 'alertdialog', 'aria-label': 'Restore?', 'data-confirm-snap': '' }, $('h2', {}, 'Restore this?'),
+      $('p', {}, `Put the table back to "${target.label}": map, tokens, turn, loot and hidden monsters. Play since then is discarded, for everyone.`),
+      $('div', { class: 'row' }, $('button', { onclick: () => { inbox.confirmSnap = null; restoreSnap(t, g, target); t.emit('state'); } }, 'Restore'), $('button', { class: 'small', onclick: () => { inbox.confirmSnap = null; t.emit('state'); } }, 'Cancel'))) : null,
+    st.initial ? row(st.initial, 'initial') : null, ...st.snaps.slice().reverse().map(x => row(x, 'snap', true)), st.final ? row(st.final, 'final') : null,
+    all.length ? null : $('p', { class: 'muted' }, 'Nothing saved yet. Start encounter saves the beginning; a snapshot is saved at the start of every combat round.'));
+}
+
 /* poll the bag and publish what changed (JC-13: no hooks in the sheet or tracker code) */
 function tick() {
   if (!table || !table.active) return;
@@ -259,7 +276,7 @@ function tick() {
     const q = g.enc.queue[0], e = Object.values(g.cards).find(c => !c.away && 'c:' + c.card.cid === q.key);
     if (e && e.bot && last.rel !== q.id) { last.rel = q.id; setTimeout(() => { try { const cur = table.view().game; if (cur.enc && cur.enc.queue[0] && cur.enc.queue[0].id === q.id) table.submit('g/qgo', {}); } catch {} }, 600); }
   }
-  if (dm === me) tickEntry(table, g);
+  if (dm === me) { tickEntry(table, g); const rk = g.enc && g.enc.phase === 'combat' ? g.enc.round : 0; if (rk && rk !== last.autoRound) { last.autoRound = rk; try { autoSnapshot(table, g); } catch {} } else if (!rk) last.autoRound = 0; }
   if (dm === me && resolveDoors(table, g)) table.emit('state');   // PD-346: doors opened, closed, unlocked or found
   if (dm === me && autoReveal(table, g)) table.emit('state');   // PD-345: sight reveals the map first, then what stood in it
   if (dm === me) revealDue(table, g);   // PD-342: hidden monsters, rewards and captives join the board when their cell is revealed

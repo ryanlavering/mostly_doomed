@@ -118,7 +118,7 @@ test('@quick every step a person can take has a home on screen, and the registry
 test('@quick More sections follow the stage and role, and a choice holds until the stage changes', () => {
   const g = base(), ids = (gg, role, st) => moreSections(gg, role, st).map(s => s.id);
   expect(ids({ ...g, map: null }, 'dm', 'party'), 'no Party section while the party is the stage card').toEqual(['rolls', 'device']);
-  expect(ids(g, 'dm', 'scene')).toEqual(['party', 'tools', 'rolls', 'device']);
+  expect(ids(g, 'dm', 'scene')).toEqual(['party', 'tools', 'snaps', 'rolls', 'device']);
   expect(moreSections(g, 'dm', 'scene').find(s => s.id === 'tools').open).toBe(true);
   expect(moreSections({ ...g, cards: {} }, 'dm', 'scene').find(s => s.id === 'party').open).toBe(true);
   expect(moreSections(g, 'dm', 'scene').find(s => s.id === 'party').open, 'a character is still off the map').toBe(true);

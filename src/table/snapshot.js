@@ -2,7 +2,7 @@
    Design: docs/design/encounter-snapshots.md. A snapshot is {kind: 'initial'|'snap'|'final', label, at, round, pub, party, local, tracker, rules}. */
 import { encode } from '../map/grid.js';
 
-export const SNAP_MAX = 12;
+export const SNAP_MAX = 12, AUTO_MAX = 3;
 const copy = v => v === undefined ? v : JSON.parse(JSON.stringify(v));
 
 /** The public layer: everything every device rebuilds from the op log that a restore has to put back. */
@@ -27,15 +27,17 @@ export function labelOf(g, nameOf = k => String(k).slice(2)) {
   return e.phase === 'rolling' ? 'Rolling initiative' : 'Exploring';
 }
 /** `local` (the DM's private map record, as the string the device stores), `tracker` (bag.init) and `rules` ({key: value}) are the caller's, kept opaque. */
-export function capture(g, {kind = 'snap', label, local = null, tracker = null, rules = {}, now = Date.now(), nameOf} = {}) {
-  return {kind, label: String(label || labelOf(g, nameOf)).slice(0, 60), at: now, round: g.enc && g.enc.round || 0, pub: pubOf(g), party: partyOf(g), local, tracker: copy(tracker), rules: copy(rules)};
+export function capture(g, {kind = 'snap', label, local = null, tracker = null, rules = {}, now = Date.now(), nameOf, auto = false} = {}) {
+  return {...(auto ? {auto: true} : {}), kind, label: String(label || labelOf(g, nameOf)).slice(0, 60), at: now, round: g.enc && g.enc.round || 0, pub: pubOf(g), party: partyOf(g), local, tracker: copy(tracker), rules: copy(rules)};
 }
 /** The store is {initial, final, snaps[]}. initial and final replace; snaps keep the newest SNAP_MAX. */
 export function addSnap(store, snap) {
   const s = {initial: null, final: null, snaps: [], ...(store || {})};
   if (snap.kind === 'initial') return {...s, initial: snap};
   if (snap.kind === 'final') return {...s, final: snap};
-  return {...s, snaps: [...s.snaps, snap].slice(-SNAP_MAX)};
+  let snaps = [...s.snaps, snap];
+  if (snap.auto) { let n = 0; snaps = snaps.slice().reverse().filter(x => !x.auto || ++n <= AUTO_MAX).reverse(); }   // automatic round-start snapshots keep the newest few so they do not crowd out the DM's own
+  return {...s, snaps: snaps.slice(-SNAP_MAX)};
 }
 export const dropSnap = (store, at) => ({...store, snaps: (store.snaps || []).filter(x => x.at !== at)});
 /** The payload for the DM-only g/restore op: the public layer only, so no secret ever travels. */

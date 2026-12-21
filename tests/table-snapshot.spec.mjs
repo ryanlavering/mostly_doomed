@@ -90,3 +90,11 @@ test('labelOf names the moment', () => {
   expect(labelOf({ ...g, enc: { phase: 'free' } })).toBe('Exploring');
   expect(labelOf({ ...g, enc: { phase: 'rolling' } })).toBe('Rolling initiative');
 });
+
+test('automatic round snapshots keep only the newest few and never push out the DM\'s own', () => {
+  const g = table();
+  let s = addSnap(null, capture(g, { kind: 'snap', label: 'mine', now: 1 }));
+  for (let r = 1; r <= 6; r++) s = addSnap(s, capture(g, { kind: 'snap', label: `Start of round ${r}`, auto: true, now: 10 + r }));
+  expect(s.snaps.filter(x => x.auto).map(x => x.label)).toEqual(['Start of round 4', 'Start of round 5', 'Start of round 6']);
+  expect(s.snaps.some(x => x.label === 'mine')).toBe(true);
+});

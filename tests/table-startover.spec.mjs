@@ -95,3 +95,35 @@ test('Start encounter saves the starting state; Start over returns to it; End en
   expect(await at()).toEqual(start);
   expect(await page.evaluate(() => !!window.__pdTable.view().game.map)).toBe(true);
 });
+
+test('Snapshots: take one, move on, restore it after confirming; delete removes it', async ({ app, page }) => {
+  test.setTimeout(90000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await app.open({ query: 'tablenet=loopback&seed=11' });
+  await app.nav.toPlay(); await page.click('#partybtn');
+  await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
+  await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
+  await page.getByRole('button', { name: 'Random character', exact: true }).click();
+  await page.waitForFunction(() => document.querySelector('#tabledrawer select[aria-label="Add a character to the party"]').options.length > 1);
+  await page.locator('#tabledrawer select[aria-label="Add a character to the party"]').selectOption({ index: 1 });
+  await page.getByRole('button', { name: 'Add to party' }).click();
+  await page.getByRole('button', { name: 'Create map' }).click();
+  await page.waitForFunction(() => !!window.__pdTable.view().game.map);
+  await page.getByRole('button', { name: 'Place party' }).click({ timeout: 8000 }).catch(() => {});
+  const key = await page.evaluate(() => Object.keys(window.__pdTable.view().game.pos).find(k => k[0] === 'c'));
+  const at = () => page.evaluate(k => { const p = window.__pdTable.view().game.pos[k]; return [p.x, p.y]; }, key);
+  const start = await at();
+  await page.evaluate(() => { const d = document.querySelector('#tabledrawer details[data-more="snaps"]'); if (d) d.open = true; });
+  await page.locator('#tabledrawer input[aria-label="Snapshot label"]').fill('Before the bridge');
+  await page.getByRole('button', { name: 'Snapshot now' }).click();
+  await expect(page.locator('#tabledrawer [data-snap="snap"]')).toContainText('Before the bridge');
+  await page.evaluate(([k, x, y]) => window.__pdTable.submit('g/place', { key: k, x, y }), [key, start[0] + 3, start[1] + 2]);
+  await page.waitForFunction(([k, x]) => window.__pdTable.view().game.pos[k].x === x, [key, start[0] + 3]);
+  await page.locator('#tabledrawer [data-snap="snap"]').getByRole('button', { name: 'Restore' }).click();
+  await expect(page.locator('[data-confirm-snap]')).toContainText('Before the bridge');
+  await page.locator('[data-confirm-snap]').getByRole('button', { name: 'Restore' }).click();
+  await page.waitForFunction(([k, x]) => window.__pdTable.view().game.pos[k].x === x, [key, start[0]]);
+  expect(await at()).toEqual(start);
+  await page.getByRole('button', { name: 'Delete snapshot' }).click();
+  await expect(page.locator('#tabledrawer [data-snap="snap"]')).toHaveCount(0);
+});
