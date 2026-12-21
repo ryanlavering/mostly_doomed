@@ -19,12 +19,16 @@ test('encounter: queue, retract, release, monster appears, initiative, turn, end
   await cv.click(at(1, 1)); await cv.click(at(3, 1)); await cv.click(at(3, 1));
   await until(page, () => window.__pdTable.view().game.enc.queue.length === 1);
   await expect(b.locator('#tabledrawer')).toContainText('Retract');
+  const note = b.locator('#tabledrawer').getByText('Move queued. The DM releases it');   // the note lasts as long as the move waits (run 7 friction 002)
+  await expect(note).toBeVisible();
   await b.getByRole('button', { name: 'Retract' }).click();
   await until(page, () => window.__pdTable.view().game.enc.queue.length === 0);
+  await expect(note).toHaveCount(0);
   await cv.click(at(1, 1)); await cv.click(at(3, 1)); await cv.click(at(3, 1));
   await until(page, () => window.__pdTable.view().game.enc.queue.length === 1);
   await page.getByRole('button', { name: 'Next move' }).click();
   await until(b, () => Object.values(window.__pdTable.view().game.pos).some(p => p.x === 3 && p.y === 1));
+  await expect(note).toHaveCount(0);
   // a monster shows up: initiative rolls by itself
   await page.evaluate(() => window.__pdTable.submit('g/place', { key: 'm:Goblin', x: 6, y: 1 }));
   await until(b, () => window.__pdTable.view().game.enc.phase === 'combat');

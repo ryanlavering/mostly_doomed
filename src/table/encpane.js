@@ -90,7 +90,7 @@ export function renderEnc({ table: t, g, me, isDM, $ }) {
   const foundRows = (g.found || []).slice(-4).map(f => $('div', { class: 'st' }, `${f.by || 'Someone'} ${f.kind === 'npc' ? 'freed' : 'took'} ${f.label}`));
   const kids = [$('div', { class: 'between' }, $('h2', {}, e.phase === 'combat' ? `Round ${e.round}` : 'Encounter'), $('span', { class: 'badge' }, e.phase === 'free' ? 'free movement' : e.phase === 'rolling' ? 'rolling initiative' : 'combat'))];
   if (e.phase === 'free') {
-    kids.push($('p', { class: 'muted' }, e.queue.length ? 'Queued moves, oldest first:' : 'Move your token on the board; the DM releases each move in turn.'));
+    kids.push($('p', { class: 'muted' }, e.queue.length ? 'Queued moves, oldest first:' : 'Move your token on the board; the DM releases each move. Bots move by themselves.'));
     for (const q of e.queue) kids.push($('div', { class: 'prow' }, $('div', { class: 'nm' }, `${who(q.key)} to ${q.path[q.path.length - 1].x},${q.path[q.path.length - 1].y}`),
       isDM ? $('button', { class: 'small', onclick: () => t.submit('g/unqueue', { id: q.id }) }, 'Retract') : null));   // a player retracts from the Now strip
     if (isDM) kids.push($('div', { class: 'row' }, $('button', { class: 'small', onclick: () => endEncounter(t, g) }, 'End encounter')));   // Next move is in the Now strip
