@@ -6,6 +6,8 @@ import { encode } from '../src/map/grid.js';
 import { foeXp } from '../src/table/xppane.js';
 import { twoPlayers, until, randomIntoParty } from './helpers/table.mjs';
 
+/** The drawer is rebuilt on every op, so a locator screenshot can lose its element mid-capture: clip the page to the box instead. */
+const shot = async (loc, path) => { const bb = await loc.boundingBox(), pg = loc.page(); await pg.screenshot({ path, clip: bb }); };
 const ctx = { host: 'dm', isActive: () => true };
 let S = 0;
 const op = (k, d, a = 'dm') => ({ k, d, a, s: ++S }), red = (g, o) => game.reduce(g, o, ctx);
@@ -130,7 +132,7 @@ test('the DM awards XP in one tap; the other device and the seat take their shar
   await card.locator('input').fill('120');
   await expect(card.locator('[data-xp-split]')).toHaveText('120 XP, 60 each (2 characters)');
   await card.scrollIntoViewIfNeeded();
-  await card.screenshot({ path: 'test-results/shots/xp-card-dm-390.png' });
+  await shot(card, 'test-results/shots/xp-card-dm-390.png');
   await card.getByRole('button', { name: 'Award XP' }).click();
   await until(page, () => !window.__pdTable.view().game.award);
   expect(await page.evaluate(() => window.__pdTable.submit('g/award', { id: 'x1', total: 120 }))).toBe(false);   // a second tap is refused before it is published
@@ -141,7 +143,7 @@ test('the DM awards XP in one tap; the other device and the seat take their shar
   const fx = b.locator('#tabledrawer [data-key="fx"]');
   await expect(fx).toContainText('+60 XP');
   await fx.scrollIntoViewIfNeeded();
-  await fx.screenshot({ path: 'test-results/shots/xp-prompt-player-390.png' });
+  await shot(fx, 'test-results/shots/xp-prompt-player-390.png');
   await fx.getByRole('button', { name: 'Take 60 XP' }).click();
   await until(b, () => window.__pd.charOps.list().some(c => c.name === 'Thorn' && c.xp === 60));
   await until(b, () => !window.__pdTable.view().game.fx.length);

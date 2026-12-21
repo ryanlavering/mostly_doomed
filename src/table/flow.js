@@ -73,7 +73,7 @@ export const STEPS = [
   // after
   {id: 'report',      stage: 'after', actor: 'system',  does: 'Show the fight report (rounds, foes, party down)', ops: [], status: 'built', then: ['take-loot', 'award-xp', 'rest', 'next-map']},
   {id: 'award-xp',   stage: 'after', actor: 'dm',      does: 'Award the fight\'s XP, split evenly between the party; the offer stays until awarded or dismissed', ops: ['g/award'], status: 'built', then: ['next-map'], also: ['explore', 'scene'], note: 'PD-360; each character takes it with one tap (g/fx kind xp); a seat or bot takes it by itself'},
-  {id: 'rest',        stage: 'after', actor: 'any',     does: 'Short or long rest', ops: [], status: 'manual', then: [], also: ['explore', 'scene'], note: 'on the sheet'},
+  {id: 'rest',        stage: 'after', actor: 'dm',      does: 'Offer a short or long rest to the table (not in a fight); each person takes it or says not now; seats and bots rest at once', ops: ['g/rest', 'g/restans'], status: 'built', then: [], also: ['explore', 'scene'], note: 'PD-361; the sheet still has its own Rest buttons'},
   {id: 'next-map',    stage: 'after', actor: 'dm',      does: 'Move the party to another saved map, or clear the map', ops: ['g/leave'], status: 'built', then: ['place-party']},
   // any time
   {id: 'bot-toggle',  stage: 'party', actor: 'player', does: 'Hand a character to a bot, or take it back (AFK)', ops: ['g/autoplay'], status: 'built', then: [], any_time: true},
