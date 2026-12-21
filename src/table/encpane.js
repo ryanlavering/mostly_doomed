@@ -1,5 +1,5 @@
 /* PD-342 E3: the Encounter card for the table drawer: start, free-movement queue, initiative, turns, end. Pure view over g.enc (see encounter.js). */
-import { combatants } from './encounter.js';
+import { combatants, isOut } from './encounter.js';
 import { nowState, sceneChecklist } from './now.js';
 import { playTurn } from './botrun.js';
 import { unpopulate } from '../map/mappane.js';
@@ -132,14 +132,15 @@ export function renderFx({ table: t, g, me, isDM, pd, $ }) {
 /** PD-346: doors next to my characters (open, close, try the lock) and a search for secret doors; the DM's device settles each request. */
 export function renderDoors({ table: t, g, me, isDM, $ }) {
   if (!g.map) return null;
-  const toks = Object.keys(g.pos).filter(k => k[0] === 'c' && (isDM || mineKey(g, me, k))), rows = [], pending = new Set((g.dreq || []).map(r => r.key + r.act + r.x + r.y));
+  const toks = Object.keys(g.pos).filter(k => k[0] === 'c' && !isOut(g, k) && (isDM || mineKey(g, me, k))), rows = [], pending = new Set((g.dreq || []).map(r => r.key + r.act + r.x + r.y));
   for (const k of toks) {
     const p = g.pos[k], who = nameOf(g, k);
     for (let y = p.y - 1; y <= p.y + (p.sz || 1); y++) for (let x = p.x - 1; x <= p.x + (p.sz || 1); x++) {
       if (x < 0 || y < 0 || x >= g.map.w || y >= g.map.h) continue;
       const kind = g.map.cells[y * g.map.w + x], act = kind === 'D' ? 'open' : kind === 'O' ? 'close' : kind === 'L' ? 'unlock' : null; if (!act) continue;
+      const blocked = act === 'close' && Object.values(g.pos).some(q => x >= q.x && x < q.x + (q.sz || 1) && y >= q.y && y < q.y + (q.sz || 1));   // someone stands in the doorway: it cannot be shut
       rows.push($('div', { class: 'prow' }, $('div', { class: 'nm' }, `${who}: ${kind === 'D' ? 'closed door' : kind === 'O' ? 'open door' : 'locked door'} at ${x},${y}`),
-        $('button', { class: 'small', disabled: pending.has(k + act + x + y) ? '' : null, onclick: () => t.submit('g/dreq', { key: k, act, x, y }) }, act === 'open' ? 'Open' : act === 'close' ? 'Close' : 'Try the lock')));
+        $('button', { class: 'small', disabled: blocked || pending.has(k + act + x + y) ? '' : null, title: blocked ? 'Someone is standing in the doorway' : null, onclick: () => t.submit('g/dreq', { key: k, act, x, y }) }, act === 'open' ? 'Open' : act === 'close' ? (blocked ? 'Close (occupied)' : 'Close') : 'Try the lock')));
     }
   }
   const search = toks.length ? $('div', { class: 'row' }, ...toks.map(k => $('button', { class: 'small', disabled: pending.has(k + 'search' + g.pos[k].x + g.pos[k].y) ? '' : null, onclick: () => t.submit('g/dreq', { key: k, act: 'search' }) }, toks.length > 1 ? `${nameOf(g, k)} searches` : 'Search for secret doors'))) : null;
