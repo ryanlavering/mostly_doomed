@@ -37,7 +37,7 @@ export const game = {
     return dm === v.me && typeof this.leaveHandoff === 'function' ? (v.members || []).filter(m => !m.me && m.online).map(m => ({uid: m.uid, name: m.name})) : [];
   },
   dropRefused: true, hostNote: 'The host runs the connection only. The DM role stays where it is; to change the DM use "Hand over the DM role" at the bottom of this panel.',   // a refused op is never published: the log is public (see lib/game_table Table.submit)
-  init: () => ({dm: null, cards: {}, proj: null, projV: 0, feed: [], tokens: {}, reqs: [], claims: [], released: {}, map: null, pos: {}, use: {}, oa: [], tpl: [], pool: {}, loot: [], found: [], exams: [], elog: [], fx: [], dreq: [], dlog: [], enc: null, reacted: {}, mode: {move: 'turn', diag: '555'}}),
+  init: () => ({dm: null, cards: {}, proj: null, projV: 0, feed: [], tokens: {}, reqs: [], claims: [], released: {}, map: null, pos: {}, use: {}, oa: [], tpl: [], pool: {}, loot: [], found: [], exams: [], elog: [], dying: {}, fx: [], dreq: [], dlog: [], enc: null, reacted: {}, mode: {move: 'turn', diag: '555'}}),
 
   reduce(g, op, ctx) {
     const e = reduceEnc(g, op, ctx, {dm: g.dm || ctx.host, owns, keyOk});
@@ -92,6 +92,7 @@ export const game = {
       }
       case 'g/exam': {   // PD-348 F11: a character within reach of a captive or reward looks it over; the DM decides what check, if any, that takes
         const l = g.loot.find(q => q.id === d.id), key = typeof d.key === 'string' ? d.key : '', tok = g.pos[key];
+        if (g.dying && g.dying[key]) return g;   // an unconscious character cannot look things over
         if (!l || !tok || key[0] !== 'c' || !(a === dm || owns(g, a, key)) || Math.max(Math.abs(tok.x - l.x), Math.abs(tok.y - l.y)) > (tok.sz || 1)) return g;
         if (g.exams.some(x => x.item === l.id && x.st !== 'fail')) return g;   // one open look per item; a failed one is dismissed before another starts
         return {...g, exams: [...g.exams, {id: a + ':' + op.s, item: l.id, key, st: 'ask'}].slice(-6)};
@@ -126,6 +127,7 @@ export const game = {
       case 'g/take': {   // a character next to it (or the DM) takes the reward or frees the captive
         const l = g.loot.find(q => q.id === d.id); if (!l) return g;
         const key = typeof d.key === 'string' ? d.key : '', tok = g.pos[key];
+        if (g.dying && g.dying[key]) return g;   // nor take or free anything
         if (a !== dm && !(tok && owns(g, a, key) && Math.max(Math.abs(tok.x - l.x), Math.abs(tok.y - l.y)) <= (tok.sz || 1))) return g;
         const who = key[0] === 'c' ? (Object.values(g.cards).find(c => c.card.cid === key.slice(2)) || {card: {}}).card.name || '' : '';
         return {...g, exams: g.exams.filter(x => x.item !== l.id), loot: g.loot.filter(q => q !== l), found: [...g.found, {id: l.id, kind: l.kind, label: l.label, by: who}].slice(-20)};
@@ -210,7 +212,7 @@ export const game = {
         if (e === undefined) return g;
         const pos = m ? Object.fromEntries(Object.entries(obj(p.pos)).filter(([k, q]) => keyOk(k) && isObj(q) && Number.isInteger(q.x) && Number.isInteger(q.y) && stands(m, q.x, q.y, q.sz || 1)).map(([k, q]) => [k, {x: q.x, y: q.y, sz: q.sz || 1, reach: q.reach || 5}])) : {};
         const mv = ['turn', 'any', 'dm'].includes(obj(p.mode).move) ? p.mode.move : g.mode.move, dg = ['555', '5105'].includes(obj(p.mode).diag) ? p.mode.diag : g.mode.diag;
-        return {...g, map: m ? {...m, label: String(p.map.label || '').slice(0, 40), ...(b ? {bg: b} : {})} : null, pos, enc: e, loot: arr(p.loot, 20), found: arr(p.found, 40), tpl: arr(p.tpl, 10), oa: arr(p.oa, 20), reacted: obj(p.reacted), use: obj(p.use), mode: {move: mv, diag: dg}, fx: [], dreq: [], dlog: [], reqs: [], exams: [], elog: [], restored: {label: String(d.label || 'an earlier moment').slice(0, 60), at: op.s}};
+        return {...g, map: m ? {...m, label: String(p.map.label || '').slice(0, 40), ...(b ? {bg: b} : {})} : null, pos, enc: e, loot: arr(p.loot, 20), found: arr(p.found, 40), tpl: arr(p.tpl, 10), oa: arr(p.oa, 20), reacted: obj(p.reacted), use: obj(p.use), mode: {move: mv, diag: dg}, fx: [], dreq: [], dlog: [], reqs: [], exams: [], elog: [], dying: obj(p.dying), restored: {label: String(d.label || 'an earlier moment').slice(0, 60), at: op.s}};
       }
       case 'g/mode': {
         if (a !== dm) return g;

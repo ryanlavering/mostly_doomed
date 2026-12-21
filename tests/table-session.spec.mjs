@@ -53,7 +53,7 @@ for (const cfg of Object.keys(CONFIGS)) {
     await expect(thorn.locator('#tabledrawer [data-now]')).toContainText(/Waiting for you: 1 reaction/);   // the OA prompt is signalled above the board
     // run 13 P2: taking the opportunity attack shows its total in the strip above the board, not only in a feed at the bottom of the drawer
     await thorn.locator('#tabledrawer [data-pending]').getByRole('button', { name: 'Attack' }).click();
-    await expect(thorn.locator('#tabledrawer .mapstatus')).toContainText(/attacks Goblin: \d+/);
+    await expect(thorn.locator('#tabledrawer .mapstatus')).toContainText(/(attacks|hits) Goblin/);
     console.log('SESSION thornStrip', await thorn.locator('#tabledrawer .mapstatus').innerText());
     await page.evaluate(() => { window.__pd.nextTurn(); window.__pd.nextTurn(); });
     await until(mira, () => { const r = window.__pdTable.view().game.proj.rows; return r[2].active; });

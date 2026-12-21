@@ -101,6 +101,13 @@ function fleeCheck(t, g, key, steps, say, isDM) {
 }
 
 export function tickBots(t, g, pd, state, opts = {}) {
+  { const v = t.view(), isDM0 = v.me === (g.dm || v.host), rng0 = opts.rng || Math.random, done = state.dsaved || (state.dsaved = {});   // death saves: a bot's or a DM-held seat's is rolled by the device that plays it; a healed character is brought back by the DM's device
+    for (const [k, x] of Object.entries(g.dying || {})) {
+      const hp = (entryOf(g, k) || [0, { card: {} }])[1].card.hp;
+      if (isDM0 && hp && hp.cur > 0) { t.submit('g/revive', { key: k }); continue; }
+      const tag = k + '|' + x.s + '|' + x.f + '|' + (g.enc ? g.enc.round : 0);
+      if (x.st === 'dying' && x.due && botKey(g, k, false, v.me, isDM0) && !done[tag]) { done[tag] = 1; t.submit('g/dsave', { key: k, n: d20(rng0) }); }
+    } }
   if (g.enc && g.enc.phase === 'free') { tickFree(t, g, pd, state, opts); return; }
   const k = activeKey(g);
   if (!k || !g.enc || g.enc.phase !== 'combat') { state.done = ''; return; }
@@ -114,7 +121,7 @@ export function tickBots(t, g, pd, state, opts = {}) {
 /** Free movement: each bot-played character watches the party and queues a move when its private roll says it is time (see botfree.js); a party of only bots has no one to follow, so after a quiet moment one of them explores toward a reward or the unrevealed edge. A bot next to a reward takes it. */
 function tickFree(t, g, pd, state, opts) {
   const v = t.view(), isDM = v.me === (g.dm || v.host), free = state.free || (state.free = {}), rng = opts.rng || Math.random, now = Date.now();
-  const mine = Object.keys(g.pos).filter(k => k[0] === 'c' && botKey(g, k, false, v.me, isDM));
+  const mine = Object.keys(g.pos).filter(k => k[0] === 'c' && !(g.dying && g.dying[k]) && botKey(g, k, false, v.me, isDM));   // an unconscious bot does nothing
   for (const k of mine) {   // a reward within reach is picked up (once per reward); a captive is looked over first, and freed only by the DM or a player (F11: the DM has a say)
     for (const l of g.loot || []) { const p = g.pos[k], tag = k + '>' + l.id; if (Math.max(Math.abs(p.x - l.x), Math.abs(p.y - l.y)) <= (p.sz || 1) && !(state.took || (state.took = {}))[tag]) { state.took[tag] = 1; t.submit(l.kind === 'npc' ? 'g/exam' : 'g/take', { id: l.id, key: k }); } }
     for (const x of g.exams || []) if (x.key === k && x.st === 'roll' && !(state.rolled || (state.rolled = {}))[x.id]) { state.rolled[x.id] = 1; t.submit('g/checkres', { id: x.id, total: rollCheck(pd && pd.bag, k, x.skill, rng).total }); }   // a bot rolls its own check

@@ -43,6 +43,7 @@ export function waitingFor(g, me, {isDM = false, offer = false} = {}) {
   for (const t of g.tpl || []) if (t.save) saves += t.hits.filter(k => t.saves[k] === undefined && (isDM ? true : ownKey(g, me, k))).length;
   add('save', saves, 'save');
   { const n = (g.fx || []).filter(f => mine(f.key)).length; add('fx', n, 'hit', `${n} damage or healing to apply`); }
+  { const n = Object.entries(g.dying || {}).filter(([k, x]) => x.st === 'dying' && x.due && mine(k)).length; add('death', n, 'death save'); }
   if (offer) add('offer', 1, 'hand-over', 'a DM hand-over');
   { const ex = (g.exams || []).filter(x => isDM ? true : ownKey(g, me, x.key)); const n = ex.filter(x => isDM ? x.st !== 'roll' : x.st === 'roll').length; add('look', n, isDM ? 'look to rule on' : 'check to roll', isDM ? `${n} look${n > 1 ? 's' : ''} at a captive or reward to rule on` : `${n} check${n > 1 ? 's' : ''} to roll`);
     if (!isDM && ex.some(x => x.st === 'ask')) table.push('the DM to call for a check'); }
@@ -129,7 +130,7 @@ export function nowState(g, me, opts = {}) {
 export const STEP_UI = {
   'enter': 'menu', 'bring-char': 'card', 'share-char': 'card', 'seat-char': 'card', 'claim-char': 'card',
   'pick-map': 'card', 'place-party': 'card', 'populate': 'card', 'rules': 'more:tools', 'move-free': 'board', 'open-enc': 'strip', 'rewind': 'board', 'defeat-choice': 'strip',
-  'queue-move': 'board', 'release-move': 'strip', 'reveal-manual': 'more:tools', 'door': 'card', 'take-loot': 'card', 'examine': 'card', 'request-check': 'needs', 'answer-check': 'card', 'reveal-fact': 'needs', 'end-enc': 'card',
+  'queue-move': 'board', 'release-move': 'strip', 'reveal-manual': 'more:tools', 'door': 'card', 'take-loot': 'card', 'death-saves': 'needs', 'stabilize': 'needs', 'revive': 'needs', 'examine': 'card', 'request-check': 'needs', 'answer-check': 'card', 'reveal-fact': 'needs', 'end-enc': 'card',
   'roll-init': 'strip', 'auto-init': 'strip',
   'turn-move': 'board', 'turn-action': 'strip', 'turn-bonus': 'strip', 'opp-attack': 'needs', 'apply-effect': 'needs', 'area': 'needs',
   'down': 'card', 'bot-turn': 'strip', 'turn-end': 'strip', 'end-fight': 'card',

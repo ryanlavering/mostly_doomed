@@ -6,6 +6,7 @@ test('Examine on a captive leads to a check, a result, and a fact the table can 
   test.setTimeout(90000);
   await page.setViewportSize({ width: 390, height: 844 });
   await app.open({ query: 'tablenet=loopback&seed=11' });
+  await page.evaluate(() => localStorage.setItem('pd.table.newbot', '0'));   // a person plays the character: a bot would roll its own check before the DM's button shows
   await app.nav.toPlay(); await page.click('#partybtn');
   await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });

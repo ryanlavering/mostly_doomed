@@ -1,0 +1,45 @@
+// PD-353 (run-5): a character marked down is dying: death saves each new round, stable at 3 successes, dead at 3 failures, natural 20 back at 1 HP, 1 counts two failures; victory stabilises, the DM can stabilise or revive; the unconscious do nothing.
+import { test, expect } from '@playwright/test';
+import { game } from '../src/table/pd-game.js';
+import { encode } from '../src/map/grid.js';
+
+const ctx = { host: 'dm', isActive: () => true }, op = (k, d, a = 'dm', s = 1) => ({ k, d, a, s }), red = (g, o) => game.reduce(g, o, ctx);
+function fight() {
+  let g = { ...game.init(), dm: 'dm' };
+  g = red(g, op('g/map', { enc: encode({ w: 8, h: 8, cells: Array.from({ length: 64 }, () => 'o') }), label: 'T' }));
+  g = { ...g, cards: { p1: { card: { cid: 'a', name: 'Rook', hp: { cur: 0, max: 8 }, conds: [] } }, p2: { card: { cid: 'b', name: 'Vex', hp: { cur: 9, max: 9 }, conds: [] } } } };
+  for (const [k, x, y] of [['c:a', 1, 1], ['c:b', 1, 2], ['m:Orc 1', 6, 6], ['m:Orc 2', 6, 7]]) g = red(g, op('g/place', { key: k, x, y }));
+  g = { ...g, enc: { phase: 'combat', order: ['c:a', 'c:b', 'm:Orc 1', 'm:Orc 2'], turn: 1, round: 1, init: {}, acts: {}, down: {}, queue: [], tid: 1 } };
+  return red(g, op('g/down', { key: 'c:a' }));
+}
+const wrap = g => { g = red(g, op('g/endturn', {}, 'dm', 5)); g = red(g, op('g/endturn', {}, 'dm', 6)); return red(g, op('g/endturn', {}, 'dm', 7)); };   // Vex, Orc 1, Orc 2 -> new round
+test('down makes a PC dying; a new round makes the save due; only the owner or the DM rolls it', () => {
+  let g = fight();
+  expect(g.dying['c:a']).toMatchObject({ st: 'dying', s: 0, f: 0, due: false });
+  expect(red(g, op('g/dsave', { key: 'c:a', n: 12 }, 'p1', 3))).toBe(g);   // not due yet
+  g = wrap(g); expect(g.enc.round).toBe(2); expect(g.dying['c:a'].due).toBe(true);
+  expect(red(g, op('g/dsave', { key: 'c:a', n: 12 }, 'p2', 8))).toBe(g);   // someone else's character
+  g = red(g, op('g/dsave', { key: 'c:a', n: 12 }, 'p1', 8));
+  expect(g.dying['c:a']).toMatchObject({ s: 1, f: 0, due: false }); expect(g.elog.at(-1)).toContain('Rook: death save 12');
+});
+test('three successes stabilise, three failures kill, a 1 is two failures, a 20 gets up', () => {
+  const save = (g, n, s) => red(red(g, op('g/endturn', {}, 'dm', s)), op('g/dsave', { key: 'c:a', n }, 'dm', s + 1));
+  let g = fight(); const due = x => ({ ...x, dying: { 'c:a': { ...x.dying['c:a'], due: true } } });
+  g = red(due(g), op('g/dsave', { key: 'c:a', n: 10 }, 'dm', 3)); g = red(due(g), op('g/dsave', { key: 'c:a', n: 15 }, 'dm', 4)); g = red(due(g), op('g/dsave', { key: 'c:a', n: 11 }, 'dm', 5));
+  expect(g.dying['c:a'].st).toBe('stable');
+  g = fight(); g = red(due(g), op('g/dsave', { key: 'c:a', n: 1 }, 'dm', 3)); expect(g.dying['c:a']).toMatchObject({ f: 2, st: 'dying' });
+  g = red(due(g), op('g/dsave', { key: 'c:a', n: 5 }, 'dm', 4)); expect(g.dying['c:a'].st).toBe('dead');
+  g = fight(); g = red(due(g), op('g/dsave', { key: 'c:a', n: 20 }, 'dm', 3));
+  expect(g.dying['c:a']).toBeUndefined(); expect(g.enc.down['c:a']).toBeUndefined(); expect(g.fx.at(-1)).toMatchObject({ key: 'c:a', kind: 'heal', n: 1 });
+});
+test('the DM stabilises or revives; victory stabilises; the unconscious cannot move or look things over', () => {
+  let g = fight();
+  expect(red(g, op('g/stabilize', { key: 'c:a' }, 'p1', 3))).toBe(g);
+  expect(red(g, op('g/stabilize', { key: 'c:a' }, 'dm', 3)).dying['c:a'].st).toBe('stable');
+  const r = red(g, op('g/revive', { key: 'c:a' }, 'dm', 3)); expect(r.dying['c:a']).toBeUndefined(); expect(r.enc.down['c:a']).toBeUndefined();
+  g = red(g, op('g/down', { key: 'm:Orc 1' }, 'dm', 4)); g = red(g, op('g/down', { key: 'm:Orc 2' }, 'dm', 5));
+  expect(g.enc.phase).toBe('free'); expect(g.dying['c:a'].st).toBe('stable');
+  g = red(g, op('g/loot', { id: 'cap', x: 1, y: 1, kind: 'npc', label: 'Odalys' }));
+  expect(red(g, op('g/exam', { id: 'cap', key: 'c:a' }, 'p1', 6)).exams).toHaveLength(0);
+  expect(red(g, op('g/queue', { key: 'c:a', path: [{ x: 1, y: 2 }] }, 'p1', 7)).enc.queue).toHaveLength(0);
+});
