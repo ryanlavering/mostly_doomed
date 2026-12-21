@@ -2,7 +2,7 @@
    and queues its own move after the party starts moving: leaders aim ahead of the party's average, sticklers at it, trailers behind it.
    First move: once enough of the others have moved (a high roll needs fewer). Always: once at least half of the human players have moved since this bot last moved, nudged by its private roll. */
 import { findPath } from '../map/path.js';
-import { isMonsterKey } from './encounter.js';
+import { isMonsterKey, isOut } from './encounter.js';
 
 const d20 = rng => 1 + Math.floor(rng() * 20);
 export const newMem = rng => ({init: d20(rng), moved: new Set(), seenQ: new Set(), last: {}, dir: {x: 0, y: 0}, moves: 0});
@@ -46,7 +46,7 @@ export function freeMove(g, key, me, mem, rng = Math.random) {
   if (!others.length || mem.moved.size < need(mem, others.length)) return null;
   const c = centroid(others.map(k => g.pos[k])), len = Math.hypot(mem.dir.x, mem.dir.y), ux = len ? mem.dir.x / len : 0, uy = len ? mem.dir.y / len : 0;
   const k = STANCE[me.stance || 'stick'] ?? 0, goal = {x: Math.round(c.x + ux * k), y: Math.round(c.y + uy * k)}, pos = g.pos[key];
-  const oth = Object.entries(g.pos).filter(([o]) => o !== key).map(([o, p]) => ({...p, hostile: isMonsterKey(o) !== isMonsterKey(key)}));
+  const oth = Object.entries(g.pos).filter(([o]) => o !== key).map(([o, p]) => ({...p, hostile: isMonsterKey(o) !== isMonsterKey(key) && !isOut(g, o)}));
   let best = null;   // the nearest cell to the goal we can reach, searched in rings
   for (let r = 0; r <= 4 && !best; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
     if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
@@ -66,7 +66,7 @@ export function explorePlan(g, key, me) {
   if (!g.map || !g.pos[key]) return null;
   const pos = g.pos[key], diag = (g.mode && g.mode.diag) || '555', real = g.map;
   const open = {...real, cells: real.cells.map(c => c === 'D' || c === 'L' ? 'o' : c)};   // plan as if the doors were open
-  const oth = Object.entries(g.pos).filter(([o]) => o !== key).map(([o, p]) => ({...p, hostile: isMonsterKey(o)}));
+  const oth = Object.entries(g.pos).filter(([o]) => o !== key).map(([o, p]) => ({...p, hostile: isMonsterKey(o) && !isOut(g, o)}));
   const goals = (g.loot || []).map(l => ({x: l.x, y: l.y}));
   if (!goals.length) {   // the frontier: open revealed cells that touch an unrevealed one
     const {w, h, cells} = real, at = (x, y) => (x < 0 || y < 0 || x >= w || y >= h) ? 's' : cells[y * w + x];

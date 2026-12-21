@@ -6,6 +6,8 @@ import { seen } from '../map/grid.js';
 import { fits, overlaps, pathCost } from '../map/path.js';
 
 export const isMonsterKey = k => typeof k === 'string' && k[0] === 'm';
+/** Down, dying, stable or dead: such a creature neither blocks the way (its space is difficult ground, SRD: moving through an incapacitated creature) nor takes opportunity attacks. */
+export const isOut = (g, k) => !!((g.enc && g.enc.down && g.enc.down[k]) || (g.dying && g.dying[k]));
 export const QUEUE_MAX = 12;
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
 
@@ -75,7 +77,7 @@ export function reduceEnc(g, op, ctx, h) {   // h: {dm, owns(g, a, key), keyOk}
       if (!isDM || !e || e.phase !== 'free' || !e.queue.length) return g;
       const [q, ...rest] = e.queue, tok = g.pos[q.key], last = q.path[q.path.length - 1];
       let pos = g.pos;
-      const others = Object.entries(g.pos).filter(([k]) => k !== q.key).map(([k, o]) => ({...o, hostile: isMonsterKey(k) !== isMonsterKey(q.key)}));
+      const others = Object.entries(g.pos).filter(([k]) => k !== q.key).map(([k, o]) => ({...o, hostile: isMonsterKey(k) !== isMonsterKey(q.key) && !isOut(g, k)}));
       if (tok && g.map && fits(g.map, last.x, last.y, tok.sz) && !pathCost(g.map, tok, q.path, others, (g.mode && g.mode.diag) || '555').error) pos = {...g.pos, [q.key]: {...tok, x: last.x, y: last.y}};   // the whole path is walked: a closed door in the way stops it
       return afterChange({...g, pos, enc: {...e, queue: rest, report: null}});
     }

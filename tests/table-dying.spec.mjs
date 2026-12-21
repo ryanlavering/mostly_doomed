@@ -3,6 +3,7 @@ import { test, expect } from '@playwright/test';
 import { game } from '../src/table/pd-game.js';
 import { encode } from '../src/map/grid.js';
 import { tickBots } from '../src/table/botrun.js';
+import { plan } from '../src/table/bots.js';
 
 const ctx = { host: 'dm', isActive: () => true }, op = (k, d, a = 'dm', s = 1) => ({ k, d, a, s }), red = (g, o) => game.reduce(g, o, ctx);
 function fight() {
@@ -53,4 +54,26 @@ test('the clock holds while a person\'s death save is waiting (run-6 friction 01
   tickBots(t, g, null, {}, { autoMonsters: true, delay: 0 });
   await new Promise(r => setTimeout(r, 50));
   expect(sent.filter(k => k === 'g/endturn' || k === 'g/act')).toEqual([]);
+});
+
+/** Run 6, round 7 on: the Magmin stood in the doorway with Vex and Thessaly down on both ways out, and Rook alive across the room. */
+function doorway() {
+  const w = 12, cells = Array.from({ length: w * 8 }, (_, i) => (i % w === 6 && Math.floor(i / w) !== 3) || Math.floor(i / w) >= 4 && i % w === 5 ? 'w' : 'o');
+  let g = { ...game.init(), dm: 'dm' };
+  g = red(g, op('g/map', { enc: encode({ w, h: 8, cells }), label: 'T' }));
+  g = { ...g, cards: { p1: { card: { cid: 'rook', name: 'Rook', hp: { cur: 1, max: 8 }, conds: [] } }, p2: { card: { cid: 'vex', name: 'Vex', hp: { cur: 0, max: 9 }, conds: [] } }, p3: { card: { cid: 'th', name: 'Thessaly', hp: { cur: 0, max: 9 }, conds: [] } } } };
+  for (const [k, x, y] of [['c:rook', 1, 1], ['c:vex', 5, 2], ['c:th', 5, 3], ['m:Magmin 1', 6, 3]]) g = red(g, op('g/place', { key: k, x, y }));
+  return { ...g, enc: { phase: 'combat', order: ['m:Magmin 1', 'c:rook', 'c:vex', 'c:th'], turn: 0, round: 7, init: {}, acts: {}, down: {}, queue: [], tid: 1 } };
+}
+const magmin = { key: 'm:Magmin 1', hp: 7, maxHp: 9, speed: 30, role: 'melee', attacks: [{ key: 't', reach: 5 }] };
+test('fallen characters do not wall a monster in: it steps over them and keeps fighting (run-6 friction 017)', () => {
+  let g = doorway();
+  expect(plan(g, magmin).filter(s => s.t === 'move')).toEqual([]);   // two standing foes do hold the door
+  g = red(red(g, op('g/down', { key: 'c:vex' })), op('g/down', { key: 'c:th' }));
+  const steps = plan(g, magmin), mv = steps.find(s => s.t === 'move');
+  expect(mv).toBeTruthy(); expect(steps.some(s => s.t === 'attack' && s.target === 'c:rook')).toBe(true);
+  const g2 = red(g, op('g/move', { key: 'm:Magmin 1', from: { x: 6, y: 3 }, path: mv.path }));
+  expect(g2.pos['m:Magmin 1']).toMatchObject(mv.path[mv.path.length - 1]);   // the reducer agrees with the planner
+  expect(g2.oa).toEqual([]);   // the fallen take no opportunity attacks
+  expect(red(g, op('g/move', { key: 'm:Magmin 1', from: { x: 6, y: 3 }, path: [{ x: 5, y: 3 }] }))).toBe(g);   // and nobody may stop on top of them
 });

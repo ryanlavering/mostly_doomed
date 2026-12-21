@@ -4,7 +4,7 @@ import { decode } from '../map/grid.js';
 import { cleanCard, rowCid } from './project.js';
 import { pathCost, fits, stands, overlaps } from '../map/path.js';
 import { provokes } from '../map/oa.js';
-import { reduceEnc, afterChange, activeKey, tidOf, roundOf } from './encounter.js';
+import { reduceEnc, afterChange, activeKey, tidOf, roundOf, isOut } from './encounter.js';
 import { targets, clean as cleanTpl, ABILITIES } from '../map/template.js';
 export const FEED_MAX = 200, IMG_MAX = 12000;
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
@@ -20,7 +20,7 @@ const condsOf = (g, key) => { const r = g.proj && g.proj.rows.find(x => key[0] =
 const keyOk = k => typeof k === 'string' && /^[cm]:.{1,38}$/.test(k);
 const activeCid = g => { const r = g.proj && g.proj.rows.find(x => x.active); return r && rowCid(Object.values(g.cards), r); };
 const tokenOf = (g, key) => g.pos[key] && {...g.pos[key]};
-const othersOf = (g, key) => Object.entries(g.pos).filter(([k]) => k !== key).map(([k, p]) => ({...p, hostile: k[0] !== key[0]}));
+const othersOf = (g, key) => Object.entries(g.pos).filter(([k]) => k !== key).map(([k, p]) => ({...p, hostile: k[0] !== key[0] && !isOut(g, k)}));
 const freshUse = (g, key) => { const u = g.use[key], tid = tidOf(g); return u && u.tid === tid ? u : {tid, ft: 0, dash: false, dis: false, diagN: 0}; };
 const owns = (g, a, key) => key[0] === 'c' && g.cards[a] && g.cards[a].card.cid === key.slice(2);
 export const CHECK_SKILLS = ['perception', 'investigation', 'medicine', 'insight', 'survival'];
@@ -239,7 +239,7 @@ export const game = {
         if (forced) { if (!Number.isInteger(last.x) || !Number.isInteger(last.y) || !fits(g.map, last.x, last.y, tok.sz) || othersOf(g, key).some(o => overlaps(last.x, last.y, tok.sz, o))) return g; return {...g, pos: {...g.pos, [key]: {...tok, x: last.x, y: last.y}}}; }
         const r = pathCost(g.map, tok, d.path, othersOf(g, key), g.mode.diag, u.diagN);
         if (r.error) return g;
-        const reactors = Object.entries(g.pos).filter(([k]) => k !== key).map(([k, p]) => ({key: k, ...p, hostile: k[0] !== key[0], reacted: g.reacted[k] === roundOf(g), conds: condsOf(g, k)}));
+        const reactors = Object.entries(g.pos).filter(([k]) => k !== key).map(([k, p]) => ({key: k, ...p, hostile: k[0] !== key[0] && !isOut(g, k), reacted: g.reacted[k] === roundOf(g), conds: condsOf(g, k)}));
         const fresh = provokes(tok, d.path, reactors, {disengaged: u.dis}).map(k => ({id: a + ':' + op.s + ':' + k, reactor: k, mover: key, tid: u.tid}));
         const oa = [...g.oa.filter(o => o.tid === u.tid), ...fresh].slice(-20);
         return {...g, oa, pos: {...g.pos, [key]: {...tok, x: last.x, y: last.y}}, use: {...g.use, [key]: {...u, ft: u.ft + r.ft, diagN: r.diagN}}};

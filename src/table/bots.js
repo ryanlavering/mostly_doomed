@@ -3,7 +3,7 @@
    me: {key, hp, maxHp, speed (ft), role: 'melee'|'ranged'|'support', attacks: [{key, reach (ft), range (ft, ranged only), ranged}], heal: {key, range} | null}
    Steps: {t:'move', path}, {t:'dash'}, {t:'disengage'}, {t:'attack', target, attack}, {t:'heal', target, heal}, {t:'word', target} (bonus action), {t:'give', target} (a healing potion to an ally), {t:'endturn'} */
 import { findPath } from '../map/path.js';
-import { isMonsterKey } from './encounter.js';
+import { isMonsterKey, isOut } from './encounter.js';
 
 const cheb = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) * 5;   // feet, 5-ft cells
 const gap = (a, b) => Math.max(0, Math.max(Math.abs(a.x - b.x) - ((a.x < b.x ? (a.sz || 1) : (b.sz || 1)) - 1), Math.abs(a.y - b.y) - ((a.y < b.y ? (a.sz || 1) : (b.sz || 1)) - 1))) * 5;
@@ -12,7 +12,7 @@ const live = g => k => g.pos[k] && !(g.enc && g.enc.down[k]);
 export function foesOf(g, key) { return Object.keys(g.pos).filter(k => isMonsterKey(k) !== isMonsterKey(key) && live(g)(k)); }
 export function alliesOf(g, key) { return Object.keys(g.pos).filter(k => k !== key && isMonsterKey(k) === isMonsterKey(key) && live(g)(k)); }
 const nearest = (g, key, list) => list.map(k => ({k, d: gap(g.pos[key], g.pos[k])})).sort((a, b) => a.d - b.d || (a.k < b.k ? -1 : 1))[0] || null;
-const others = (g, key) => Object.entries(g.pos).filter(([k]) => k !== key).map(([k, p]) => ({...p, hostile: isMonsterKey(k) !== isMonsterKey(key)}));
+const others = (g, key) => Object.entries(g.pos).filter(([k]) => k !== key).map(([k, p]) => ({...p, hostile: isMonsterKey(k) !== isMonsterKey(key) && !isOut(g, k)}));
 
 /** The cells within `reach` feet of the target's edge, nearest first by path cost: where a mover wants to end. */
 function approach(g, key, target, reach, budgetFt, diag) {
@@ -30,7 +30,7 @@ function approach(g, key, target, reach, budgetFt, diag) {
 function trim(g, key, p, budgetFt, diag) {
   const me = g.pos[key], oth = others(g, key);
   let best = [];
-  for (let n = 1; n <= p.path.length; n++) { const sub = findPath(g.map, me, p.path[n - 1], oth, diag); if (sub && sub.ft <= budgetFt) best = p.path.slice(0, n); else break; }
+  for (let n = 1; n <= p.path.length; n++) { const sub = findPath(g.map, me, p.path[n - 1], oth, diag); if (!sub) continue; if (sub.ft > budgetFt) break; best = p.path.slice(0, n); }   // a cell someone lies or stands in is walked through, never stopped on
   return best;
 }
 /** The farthest reachable cell from the foes within budget (a retreat). */

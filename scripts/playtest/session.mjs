@@ -37,7 +37,7 @@ await ctx.addInitScript(({ seed }) => {
 }, { seed: scen.randomSeed ?? 1 });
 await ctx.exposeBinding('__ptpush', (_src, o) => log({ kind: 'event', ...o }));
 const page = await ctx.newPage();
-try { const cdp = await ctx.newCDPSession(page); await cdp.send('Network.setCacheDisabled', { cacheDisabled: true }); } catch {}   // a fix swapped into the served build must show up on the next reload (run 5: a cached module made a new button do nothing)
+try { const cdp = await ctx.newCDPSession(page); await cdp.send('Network.enable'); await cdp.send('Network.setCacheDisabled', { cacheDisabled: true }); } catch {}   // a fix swapped into the served build must show up on the next reload (run 5: a cached module made a new button do nothing)
 page.on('console', m => { if (['error', 'warning'].includes(m.type())) log({ kind: 'console', type: m.type(), text: m.text().slice(0, 300) }); });
 page.on('pageerror', e => log({ kind: 'pageerror', text: String(e).slice(0, 300) }));
 for (const [k, v] of Object.entries(scen.storage || {})) await ctx.addInitScript(([k, v]) => { if (!localStorage.getItem('__pt_init')) localStorage.setItem(k, v); }, [k, typeof v === 'string' ? v : JSON.stringify(v)]);
