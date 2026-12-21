@@ -1,5 +1,6 @@
 /* PD-347 R1: the Now strip at the top of the table drawer. A view over nowState (now.js): stage chip, one line, up to three buttons, what is waiting. */
 import { attackNow } from './attack.js';
+import { host } from './host.js';
 import { nowState, nameOf } from './now.js';
 import { activeKey } from './encounter.js';
 import { playTurn } from './botrun.js';
@@ -21,12 +22,12 @@ export function renderNow({ table: t, g, me, isDM, $, opts = {} }) {
     'release-move': () => t.submit('g/qgo', {}),
     'unqueue': a => t.submit('g/unqueue', { id: a.qid }),
     'auto-init': () => t.submit('g/init', { rolls: rollInitiative(g) }),
-    'attack': () => attackNow(t, g, act, window.__pd, opts.say || (() => {})),
+    'attack': () => attackNow(t, g, act, host(), opts.say || (() => {})),
     'use-action': () => t.submit('g/eact', { key: act, act: 'action' }),
     'use-bonus': () => t.submit('g/eact', { key: act, act: 'bonus' }),
     'end-turn': () => t.submit('g/endturn', {}),
-    'play-turn': () => playTurn(t, g, act, window.__pd, { say: opts.say || (() => {}) }),
-    'tracker-next': () => { const p = window.__pd, n = Date.now(); if (n - mem.lastNext < 600) return; mem.lastNext = n; if (p && typeof p.nextTurn === 'function') p.nextTurn(); },
+    'play-turn': () => playTurn(t, g, act, host(), { say: opts.say || (() => {}) }),
+    'tracker-next': () => { const pd = host(), n = Date.now(); if (n - mem.lastNext < 600) return; mem.lastNext = n; if (pd && typeof pd.nextTurn === 'function') pd.nextTurn(); },
   };
   const you = now.waiting.you, line2 = [];
   if (now.actions.length) line2.push($('div', { class: 'nowbtns' }, ...now.actions.map(a => $('button', Object.assign({ class: a.id === 'end-turn' || a.id === 'open-enc' || a.id === 'release-move' ? 'primary' : '', title: a.reason || '', onclick: () => run[a.id] && run[a.id](a) }, a.disabled ? { disabled: '' } : {}), a.label))));

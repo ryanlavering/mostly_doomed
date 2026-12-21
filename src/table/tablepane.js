@@ -18,6 +18,7 @@ import { tickBots, meOf, playTurn, entryOf } from './botrun.js';
 import { showCover } from './passcover.js';
 import { activeKey, tidOf } from './encounter.js';
 import { targets as areaTargets } from '../map/template.js';
+import { host } from './host.js';
 
 const POLL_MS = 500;
 const CSS = `
@@ -47,7 +48,7 @@ const CSS = `
 const hue = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
 const hexOf = s => { const h = hue(s), f = n => { const k = (n + h / 30) % 12, v = 0.5 - 0.25 * Math.max(-1, Math.min(k - 3, 9 - k, 1)); return Math.round(v * 255).toString(16).padStart(2, '0'); }; return '#' + f(0) + f(8) + f(4); };   // HSL(h, .5, .5)
 const initialOf = n => (String(n || '?').trim().match(/\b\w/g) || ['?']).slice(0, 2).join('').toUpperCase();
-const pd = () => window.__pd;
+const pd = host;
 const ec_idx = kids => Math.min(kids.length, 2);   // right after the board and the encounter card
 const LS = k => { try { return localStorage.getItem(k); } catch { return null; } };
 
@@ -172,8 +173,8 @@ function renderGame({ table: t, view, $ }) {
     const nameKey = k => k[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {}).card || {}).name || '?' : k.slice(2);
     const mine = g.oa.filter(o => o.tid === tidNow && (isDM || mineKey(o.reactor)));
     if (mine.length) B.needs.push($('div', { class: 'card', 'data-pending': '' }, $('h2', {}, 'Opportunity attacks'), inbox.hint ? $('p', { class: 'muted' }, inbox.hint) : null, ...mine.map(o => $('div', { class: 'prow' }, $('div', { class: 'nm' }, `${nameKey(o.reactor)} can attack ${nameKey(o.mover)}`),
-      $('button', { class: 'small', onclick: () => { const p = pd(); let done = false;
-        try { const me = p && meOf(g, o.reactor, p), at = me && ((me.attacks || []).find(x => !x.ranged) || (me.attacks || [])[0]); if (at && g.pos[o.mover]) { playTurn(t, g, o.reactor, p, { say: n => { mapNote(n); if (isDM && g.enc) t.submit('g/elog', { text: n }); }, steps: [{ t: 'attack', target: o.mover, attack: at.key }], reaction: true }); done = true; } } catch (e) { console.warn('opportunity attack', e); }   // rolled against AC, damage applied, written to Recent events (run-5 friction 015)
+      $('button', { class: 'small', onclick: () => { const pd1 = pd(); let done = false;
+        try { const me = pd1 && meOf(g, o.reactor, pd1), at = me && ((me.attacks || []).find(x => !x.ranged) || (me.attacks || [])[0]); if (at && g.pos[o.mover]) { playTurn(t, g, o.reactor, pd1, { say: n => { mapNote(n); if (isDM && g.enc) t.submit('g/elog', { text: n }); }, steps: [{ t: 'attack', target: o.mover, attack: at.key }], reaction: true }); done = true; } } catch (e) { console.warn('opportunity attack', e); }   // rolled against AC, damage applied, written to Recent events (run-5 friction 015)
         if (!done) { inbox.hint = 'Roll that attack on the sheet or tracker; the reaction is marked used.'; mapNote('Roll that attack on the sheet; the reaction is marked used.'); }
         t.submit('g/react', { id: o.id, take: true }); } }, 'Attack'),
       $('button', { class: 'small', onclick: () => t.submit('g/react', { id: o.id, take: false }) }, 'Pass'))))); }

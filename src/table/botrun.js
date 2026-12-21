@@ -1,5 +1,5 @@
 /* PD-342 E5: the DM device plays bot turns. Reads the table state, asks bots.js for a plan, turns steps into ops and rolls.
-   pd = window.__pd (bag, save, attacksOf, rollAttack, monsterInfo). Humans' characters are never edited here: a hit on one is a note for its player. */
+   pd = host() (bag, save, attacksOf, rollAttack, monsterInfo). Humans' characters are never edited here: a hit on one is a note for its player. */
 import { rollCheck } from './exam.js';
 import { plan } from './bots.js';
 import { newMem, freeMove, explorePlan } from './botfree.js';

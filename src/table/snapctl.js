@@ -3,11 +3,11 @@
 import { capture, addSnap, dropSnap, restoreOp, hpDeltas } from './snapshot.js';
 import { rawLocal, putRawLocal } from '../map/mappane.js';
 import { nameOf } from './now.js';
+import { host } from './host.js';
 
 const RULES = ['pd.table.los', 'pd.table.automon', 'pd.table.showmon'];
 const room = t => (t.meta && t.meta.roomId) || 'x';
 const skey = t => 'pd.table.snap.' + room(t);
-const pdx = () => window.__pd;
 
 export function loadStore(t) { try { const j = JSON.parse(localStorage.getItem(skey(t))); if (j && typeof j === 'object') return { initial: j.initial || null, final: j.final || null, snaps: Array.isArray(j.snaps) ? j.snaps : [] }; } catch {} return { initial: null, final: null, snaps: [] }; }
 function saveStore(t, s) { try { localStorage.setItem(skey(t), JSON.stringify(s)); return true; } catch { return false; } }
@@ -15,22 +15,22 @@ export const clearStore = t => { try { localStorage.removeItem(skey(t)); } catch
 
 /** Capture the whole table now (public layer, the party's HP, the DM-local map record, the tracker, the local rules) and keep it. Returns the snapshot. */
 export function captureNow(t, g, kind, label, auto = false) {
-  const p = pdx(), rules = {};
+  const pd = host(), rules = {};
   for (const k of RULES) { try { rules[k] = localStorage.getItem(k); } catch { rules[k] = null; } }
-  const snap = capture(g, { kind, label, local: rawLocal(t), tracker: p && p.bag ? p.bag.init || null : null, rules, nameOf: k => nameOf(g, k), auto });
+  const snap = capture(g, { kind, label, local: rawLocal(t), tracker: pd && pd.bag ? pd.bag.init || null : null, rules, nameOf: k => nameOf(g, k), auto });
   saveStore(t, addSnap(loadStore(t), snap));
   return snap;
 }
 /** Put the table back as the snapshot had it: the DM-local record, tracker and rules here, then the public layer for everyone. */
 export function restoreSnap(t, g, snap) {
-  const p = pdx();
-  try { p && p.dropUndo && p.dropUndo(); } catch {}   // a sheet Undo from before the restore would undo the restore's characters
+  const pd = host();
+  try { pd && pd.dropUndo && pd.dropUndo(); } catch {}   // a sheet Undo from before the restore would undo the restore's characters
   putRawLocal(t, snap.local);
   for (const [k, v] of Object.entries(snap.rules || {})) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch {} }
-  if (p && p.bag) { p.bag.init = snap.tracker ? JSON.parse(JSON.stringify(snap.tracker)) : { rows: [], turn: 0, round: 1 }; try { p.save(); } catch {} try { if (typeof p.renderLog === 'function') p.renderLog(); } catch {} }
-  const mine = new Map(((p && p.charOps && p.charOps.list && p.charOps.list()) || []).map(c => [c.id, c])), remote = hpDeltas(g, snap).filter(d => !mine.has(d.cid));
-  for (const [cid, want] of Object.entries(snap.party || {})) { const c = mine.get(cid); if (c && want.hp && c.hp && c.hp.cur !== want.hp.cur) { try { p.charOps.hp(cid, 'set', want.hp.cur); } catch {} } }   // sheets on this device are set exactly (the public card of a seated character can lag); the rest get a one-tap card on their own device
-  if (p) { try { p.save(); } catch {} }
+  if (pd && pd.bag) { pd.bag.init = snap.tracker ? JSON.parse(JSON.stringify(snap.tracker)) : { rows: [], turn: 0, round: 1 }; try { pd.save(); } catch {} try { if (typeof pd.renderLog === 'function') pd.renderLog(); } catch {} }
+  const mine = new Map(((pd && pd.charOps && pd.charOps.list && pd.charOps.list()) || []).map(c => [c.id, c])), remote = hpDeltas(g, snap).filter(d => !mine.has(d.cid));
+  for (const [cid, want] of Object.entries(snap.party || {})) { const c = mine.get(cid); if (c && want.hp && c.hp && c.hp.cur !== want.hp.cur) { try { pd.charOps.hp(cid, 'set', want.hp.cur); } catch {} } }   // sheets on this device are set exactly (the public card of a seated character can lag); the rest get a one-tap card on their own device
+  if (pd) { try { pd.save(); } catch {} }
   t.submit('g/restore', restoreOp(snap));
   for (const d of remote) t.submit('g/fx', { key: 'c:' + d.cid, ...(d.heal ? { heal: d.heal } : { dmg: d.dmg }), label: `Back to "${snap.label}": ${d.heal ? 'heal ' + d.heal : 'take ' + d.dmg}` });   // after the restore, so the token is on the board
 }

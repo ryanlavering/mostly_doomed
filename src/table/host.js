@@ -1,0 +1,37 @@
+/* PD-355 step 1: the boundary between the D&D layer (src/table, src/map) and the dice app.
+   Everything the table and map need from the dice app arrives through host(), which is window.__pd (still the object tests and the
+   playtest harness use). Nothing under src/table or src/map other than this file may name window.__pd; tests/table-boundary.spec.mjs
+   enforces that, enforces an import allowlist, and fails if code uses a host member not declared here.
+   Groups: dice = the roll pipeline and roll UI; characters = the character store and sheet; storage = the saved bag;
+   rules = D&D rules (monsters, spells, potions, attacks, tracker) that merely live in the dice app today.
+   Members are called defensively (callers test presence); the host may be undefined before the dice app has booted. */
+
+export const HOST_MEMBERS = {
+  bag:             { group: 'storage',    doc: 'The live bag object (read and mutated in place): bag.characters, bag.init (tracker rows, round, turn), bag.maps.' },
+  save:            { group: 'storage',    doc: 'Persist the bag after the table mutated it.' },
+  savedMaps:       { group: 'storage',    doc: 'Copies of the maps saved in the bag: [{id, name, enc, unrevealed, secret}].' },
+  saveMap:         { group: 'storage',    doc: 'Save or overwrite a map record in the bag by name; returns its id.' },
+  deleteMap:       { group: 'storage',    doc: 'Remove a saved map from the bag by id.' },
+  charOps:         { group: 'characters', doc: 'The character store operations (list, hp, find, ...): HP changes and roster reads for snapshots and effects.' },
+  newCharacter:    { group: 'characters', doc: 'Open the bag creator; resolves with the new character id when the sheet closes.' },
+  randomCharacter: { group: 'characters', doc: 'Create a quick random 5e character in the bag; resolves with its id.' },
+  setPublic:       { group: 'characters', doc: 'Set the bag flag that shares a character automatically when its owner joins a table.' },
+  healChar:        { group: 'characters', doc: 'Heal a character by n HP through the character ops; returns true on success.' },
+  dropUndo:        { group: 'dice',       doc: 'Drop the sheet roll Undo, because the table replaced the state under it.' },
+  renderLog:       { group: 'dice',       doc: 'Redraw the roll log and tracker UI after the table changed the bag under it.' },
+  rollAttack:      { group: 'dice',       doc: 'Roll a character attack or damage key through the normal roll pipeline; returns {ok, total, nat20, nat1, ...}.' },
+  rollSave:        { group: 'rules',      doc: 'Roll a saving throw for a target (character or monster) against a DC.' },
+  attacksOf:       { group: 'rules',      doc: 'A character\'s attacks: [{key, label, bonus, ranged, reach, damageKey}].' },
+  monsterInfo:     { group: 'rules',      doc: 'Stat summary for a monster name: size, speed, ability mods, attacks, AC.' },
+  monsterPool:     { group: 'rules',      doc: 'Every monster record from the loaded packs, for scene population.' },
+  nextTurn:        { group: 'rules',      doc: 'Advance the initiative tracker one turn; returns the tracker rows.' },
+  healFor:         { group: 'rules',      doc: 'Where a support bot\'s heal comes from: {kind:"slot"|"standin"|"none"}.' },
+  castHeal:        { group: 'rules',      doc: 'Spend a level-1 slot on Cure Wounds; returns {ok, level}.' },
+  castWord:        { group: 'rules',      doc: 'Spend a level-1 slot on Healing Word; returns {ok, level}.' },
+  hasPotion:       { group: 'rules',      doc: 'Does the character carry a healing potion.' },
+  drinkPotion:     { group: 'rules',      doc: 'Drink the character\'s healing potion; returns {ok, ...}.' },
+  giveAwayPotion:  { group: 'rules',      doc: 'Hand the character\'s potion to an ally; returns {ok}.' },
+};
+
+/** The dice app's window.__pd, or undefined before it has booted (or under node). */
+export const host = () => (typeof window !== 'undefined' ? window.__pd : undefined);
