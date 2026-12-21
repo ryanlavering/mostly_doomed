@@ -58,7 +58,7 @@ export function playTurn(t, g, key, pd, { rng = Math.random, say: say0 = () => {
   let pos = { ...g.pos[key] };
   for (const s of steps) {
     if (s.t === 'move') { t.submit('g/move', { key, from: { x: pos.x, y: pos.y }, path: s.path }); const l = s.path[s.path.length - 1]; pos = { ...pos, x: l.x, y: l.y }; }
-    else if (s.t === 'dash' || s.t === 'disengage') t.submit('g/act', { key, act: s.t });
+    else if (s.t === 'dash' || s.t === 'disengage') { t.submit('g/act', { key, act: s.t }); say(`${name(key)} ${s.t === 'dash' ? 'dashes' : 'disengages (no opportunity attack)'}.`); }
     else if (s.t === 'attack') {
       t.submit('g/eact', { key, act: 'action' });
       const at = me.attacks.find(a => a.key === s.attack) || me.attacks[0], ac = acOfKey(g, s.target, pd);
