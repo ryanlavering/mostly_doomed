@@ -1174,18 +1174,6 @@
     "cls": "peekh",
     "shown": false
    },
-   "matstart": {
-    "tag": "button",
-    "cls": "",
-    "shown": true,
-    "box": [
-     733,
-     697,
-     124,
-     41
-    ],
-    "text": "Start game"
-   },
    "qbar": {
     "tag": "div",
     "cls": "",
@@ -1650,7 +1638,6 @@
    "#soundtest Test sound",
    "#sndaud Audition",
    "#paneclose ",
-   "#matstart Start game",
    "#rollbtn Roll",
    "d4",
    "d6",
@@ -3012,11 +2999,6 @@
    "stripmid": {
     "tag": "div",
     "cls": "peekh",
-    "shown": false
-   },
-   "matstart": {
-    "tag": "button",
-    "cls": "",
     "shown": false
    },
    "qbar": {
@@ -4830,11 +4812,6 @@
     "cls": "peekh",
     "shown": false
    },
-   "matstart": {
-    "tag": "button",
-    "cls": "",
-    "shown": false
-   },
    "qbar": {
     "tag": "div",
     "cls": "",
@@ -6421,18 +6398,6 @@
     "cls": "peekh",
     "shown": false
    },
-   "matstart": {
-    "tag": "button",
-    "cls": "",
-    "shown": true,
-    "box": [
-     733,
-     697,
-     124,
-     41
-    ],
-    "text": "Start game"
-   },
    "qbar": {
     "tag": "div",
     "cls": "",
@@ -6886,7 +6851,6 @@
    "Close",
    "Start game",
    "#paneclose ",
-   "#matstart Start game",
    "#rollbtn Roll",
    "d4",
    "d6",

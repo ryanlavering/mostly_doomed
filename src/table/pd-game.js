@@ -30,6 +30,11 @@ export const game = {
     const g = v.game || {}, dm = g.dm || v.host, others = (v.members || []).filter(m => !m.me && m.online);
     return dm === v.me && others.length ? `You are the DM and ${others.length} other${others.length === 1 ? ' is' : 's are'} here. If you leave, nobody can run the table and the map and hidden monsters go with you. Cancel and use "Hand over the DM role" under More > This device first.` : '';
   },
+  /** Leaving as the DM: who could take over (the people here). The hand-over itself is wired by tablepane (leaveHandoff). */
+  leaveChoices(v) {
+    const g = v.game || {}, dm = g.dm || v.host;
+    return dm === v.me && typeof this.leaveHandoff === 'function' ? (v.members || []).filter(m => !m.me && m.online).map(m => ({uid: m.uid, name: m.name})) : [];
+  },
   dropRefused: true, hostNote: 'The host runs the connection only. The DM role stays where it is; to change the DM use "Hand over the DM role" at the bottom of this panel.',   // a refused op is never published: the log is public (see lib/game_table Table.submit)
   init: () => ({dm: null, cards: {}, proj: null, projV: 0, feed: [], tokens: {}, reqs: [], claims: [], released: {}, map: null, pos: {}, use: {}, oa: [], tpl: [], pool: {}, loot: [], found: [], fx: [], dreq: [], dlog: [], enc: null, reacted: {}, mode: {move: 'turn', diag: '555'}}),
 

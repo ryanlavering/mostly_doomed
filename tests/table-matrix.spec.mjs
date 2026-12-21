@@ -120,6 +120,18 @@ for (const cfg of Object.keys(CONFIGS)) {
       await finish(page, b, { errs, id, cfg });
     });
 
+    test(`M3b the DM taps Leave: offered a hand-over, the new DM accepts, then the old DM leaves (${cfg})`, async ({ app, page, context }) => {
+      const { b, errs, id } = await setup(app, page, context, cfg, 'M3b');
+      await page.evaluate(() => { [...document.querySelectorAll('#tabledrawer button')].find(x => x.textContent.trim() === 'Leave').click(); });
+      await expect(page.getByRole('button', { name: /Hand over to Ben and leave/ })).toBeVisible();
+      await page.getByRole('button', { name: /Hand over to Ben and leave/ }).click();
+      await b.getByRole('button', { name: 'Accept' }).click();
+      await until(b, () => { const v = window.__pdTable.view(); return v.game.dm === v.me; });
+      await until(page, () => !window.__pdTable.active);
+      expect(await page.evaluate(() => !!window.__pdTable.active)).toBe(false);   // it left, so the two pages no longer converge; no finish() here
+      expect(errs).toEqual([]);
+    });
+
     test(`M4 character takeover: a third page asks, the DM grants, the old page is released (${cfg})`, async ({ app, page, context }) => {
       const { b, errs, id } = await setup(app, page, context, cfg, 'M4');
       await place(page, 'Thorn', 1, 1); await until(b, () => Object.keys(window.__pdTable.view().game.pos).length === 1);

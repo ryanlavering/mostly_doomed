@@ -17,12 +17,10 @@ test('a returning visitor (stored settings) stays where they were', async ({ pag
   await expect(page.locator('#tabledrawer')).toBeHidden();
 });
 
-test('the play mat offers Start game, which opens the start menu and then steps aside', async ({ page }) => {
+test('the play mat has no Start game button; the Start game tab opens the start menu', async ({ page }) => {
   await page.goto('/index.html?lite&freshplay');
   await expect(page.locator('body')).not.toHaveClass(/\bdesign\b/, { timeout: 15000 });
-  const b = page.locator('#matstart');
-  await expect(b).toBeVisible();
-  await b.click();
+  await expect(page.locator('#matstart')).toHaveCount(0);
+  await page.locator('#partybtn').click();
   await expect(page.locator('#tabledrawer .startmenu')).toBeVisible();
-  await expect(b).toBeHidden();
 });

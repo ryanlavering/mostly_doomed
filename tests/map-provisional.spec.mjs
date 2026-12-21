@@ -19,7 +19,7 @@ test('moving the party in design mode shows and hides a monster and the reward',
   await page.goto('/index.html?lite&freshplay&tablenet=loopback');
   await page.waitForFunction(() => window.__pd && window.__pd.state);
   await page.evaluate(() => localStorage.setItem('pd.table.los', '1'));
-  await page.click('#matstart');
+  await page.click('#partybtn');
   await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
   // two rooms and a door at 12,1; the party stands in the left room; the DM opens and closes the door (stand-in for the party moving: sight is worked out again either way)

@@ -175,7 +175,7 @@ test('a bot attack leaves no Undo toast, and Start over clears one (run-1 F9)', 
 test('a DM-held seat\'s HP reaches the table when it changes (run-1 F5)', async ({ app, page }) => {
   test.setTimeout(90000);
   await app.open({ query: 'tablenet=loopback&seed=11' });
-  await app.nav.toPlay(); await page.click('#matstart');
+  await app.nav.toPlay(); await page.click('#partybtn');
   await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
   await randomIntoParty(page);
@@ -188,14 +188,14 @@ test('a DM-held seat\'s HP reaches the table when it changes (run-1 F5)', async 
 test('a reload goes back to the play mat with the saved table, and a new table starts empty (run-1 F8)', async ({ app, page }) => {
   test.setTimeout(90000);
   await app.open({ query: 'tablenet=loopback&seed=11&freshplay' });
-  await app.nav.toPlay(); await page.click('#matstart');
+  await app.nav.toPlay(); await page.click('#partybtn');
   await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
   await randomIntoParty(page);
   await page.waitForFunction(() => { try { return (JSON.parse(localStorage.getItem('game_table/v1')).ops || []).length > 1; } catch { return false; } }, null, { timeout: 8000 });
   await page.reload();
   await expect(page.locator('body')).not.toHaveClass(/design/, { timeout: 15000 });
-  await page.click('#matstart');
+  await page.click('#partybtn');
   await page.waitForFunction(() => window.__pdTable && window.__pdTable.view().ready && Object.keys(window.__pdTable.view().game.cards).length === 1, null, { timeout: 15000 });
   // starting a table from scratch must not layer on the resumed one
   const n = await page.evaluate(async () => { await window.__pdTable.start('Fresh'); return Object.keys(window.__pdTable.view().game.cards).length; });
