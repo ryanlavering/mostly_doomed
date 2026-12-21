@@ -63,6 +63,12 @@ export function plan(g, me, opts = {}) {
   if (woundedAlly && me.word && gap(here, state.pos[woundedAlly.k]) <= (me.word.range || 60)) steps.push({t: 'word', target: woundedAlly.k});
   // 1. Badly hurt and not a lone last stand: break away (disengage, then run); a support with a heal tries that first.
   if (hurt && opts.retreat !== false) {
+    if (role === 'support' && me.heal && (nearest(state, key, foes) || {d: 99}).d > 5) {   // a healer nobody stands next to stays and heals whoever is lowest (a fallen ally, or itself), instead of running
+      const f = k => k === key ? me.hp / me.maxHp : isOut(state, k) ? 0 : (opts.hp && opts.hp[k]) ?? 1;
+      const pick = [key, ...Object.keys(state.pos).filter(k => k !== key && isMonsterKey(k) === isMonsterKey(key) && !(state.dying && state.dying[k] && state.dying[k].st === 'dead'))]
+        .filter(k => state.pos[k] && f(k) <= 0.35 && gap(here, state.pos[k]) <= me.heal.range).sort((a, b) => f(a) - f(b))[0];
+      if (pick) return [...steps, {t: 'heal', target: pick, heal: me.heal.key}, {t: 'endturn'}];
+    }
     const w = away(state, key, foes, speed, diag);
     if (w) { const nr = near(); if (nr && nr.d <= 5) steps.push({t: 'disengage'}); move(w, speed); return [...steps, {t: 'endturn'}]; }   // disengage only when a foe is actually within reach of us (run 6 friction 014)
   }

@@ -98,3 +98,15 @@ test('@quick a badly hurt bot already out of reach does not waste a Disengage (r
   const s = plan(g, me({ hp: 3 }));
   expect(types(s)).not.toContain('disengage');
 });
+
+test('@quick a badly hurt support bot heals a fallen ally or itself instead of running, unless a foe is next to it or the ally is dead', () => {
+  const heal = { key: 'cure', range: 5 }, cleric = hp => me({ role: 'support', heal, hp });
+  const world = (foeX, rook) => { const g = g0({ 'c:r': { x: 2, y: 2, sz: 1 } }); g.pos['c:f'] = { x: 3, y: 2, sz: 1 }; g.pos['m:G1'].x = foeX; g.enc = { down: { 'c:r': true } }; g.dying = { 'c:r': rook }; return g; };
+  const s = plan(world(10, { s: 0, f: 0, st: 'dying' }), cleric(3));
+  expect(types(s)).toEqual(['heal', 'endturn']); expect(s[0].target).toBe('c:r');   // the downed ally is the most hurt: healed, not abandoned
+  expect(types(plan(world(4, { s: 0, f: 0, st: 'dying' }), cleric(3)))).toContain('move');   // a foe within 5 ft of the healer: it still breaks away
+  expect(plan(world(10, { s: 0, f: 3, st: 'dead' }), cleric(3)).some(x => x.t === 'heal' && x.target === 'c:r')).toBe(false);   // never the dead
+  const gs = g0({}); gs.pos['c:f'] = { x: 3, y: 2, sz: 1 };   // alone and hurt: heal itself
+  expect(plan(gs, cleric(3))[0]).toMatchObject({ t: 'heal', target: 'c:f' });
+  expect(types(plan(gs, me({ hp: 3 })))).not.toContain('heal');   // a fighter without a heal still runs
+});

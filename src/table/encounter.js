@@ -58,7 +58,11 @@ export function reduceEnc(g, op, ctx, h) {   // h: {dm, owns(g, a, key), keyOk}
   switch (op.k) {
     case 'g/enc': {   // the DM starts or stops the encounter
       if (!isDM) return g;
-      if (d.stop) return {...g, enc: null};
+      if (d.stop) {
+        if (!e || e.phase !== 'combat') return {...g, enc: null};
+        const out = e.order.filter(k => e.down[k]).map(k => k[0] === 'c' ? cname(g, k) : k.slice(2));   // a fight ended by hand leaves no victory report: one line in the event list says how it went
+        return say({...g, enc: null}, `Encounter ended by the DM after ${e.round} round${e.round === 1 ? '' : 's'}; ${out.length ? 'down: ' + out.join(', ') : 'nobody is down'}.`);
+      }
       return g.map ? afterChange({...g, enc: fresh()}) : g;
     }
     case 'g/queue': {   // a player queues a move for a token they own (free phase only)

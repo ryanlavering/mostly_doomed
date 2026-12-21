@@ -1,6 +1,6 @@
 /* PD-342 E3: the Encounter card for the table drawer: start, free-movement queue, initiative, turns, end. Pure view over g.enc (see encounter.js). */
+import { combatants, isOut } from './encounter.js';
 import { host } from './host.js';
-import { combatants } from './encounter.js';
 import { nowState, sceneChecklist } from './now.js';
 import { playTurn } from './botrun.js';
 import { unpopulate } from '../map/mappane.js';
@@ -62,7 +62,7 @@ export function tickEntry(t, g) {
 export const autopilotOn = g => { let v = null; try { v = localStorage.getItem('pd.table.automon'); } catch {} if (v === '0') return false; if (v === '1') return true; return !(g && Object.values(g.cards || {}).some(c => !c.away && !c.bot && !c.seat)); };
 const sightBox = ($, t) => $('label', { class: 'row' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': 'Reveal by sight', onchange: ev => { setSight(ev.target.checked); t.emit('state'); } }, sightOn() ? { checked: '' } : {})), ' Reveal the map by line of sight');
 /** Set the scene (DM, no encounter yet): a checklist in graph order, with the buttons that fill each line. Start encounter is in the Now strip. */
-export function renderScene({ table: t, g, $ }) {
+export function renderScene({ table: t, g, $ }, extra = null) {
   let local = {}; try { local = loadLocal(t) || {}; } catch {}
   const list = sceneChecklist(g, local, sightOn()), by = Object.fromEntries(list.map(i => [i.id, i]));
   const chars = Object.values(g.cards).filter(c => !c.away), unplaced = chars.map(c => 'c:' + c.card.cid).filter(k => !g.pos[k]);
@@ -76,13 +76,15 @@ export function renderScene({ table: t, g, $ }) {
     $('div', { class: 'prow' }, sightBox($, t)),
     row(by.rules),
     $('p', { class: 'muted' }, 'Start encounter (above) sends the map to players and opens free movement. A visible monster starts initiative.'),
-    state.note ? $('p', { class: 'muted', role: 'status' }, state.note) : null);
+    state.note ? $('p', { class: 'muted', role: 'status' }, state.note) : null, extra);
 }
 
+/** The public Recent events list (bot and monster actions, how a fight was ended); null when empty. */
+const elogBox = ($, g) => (g.elog || []).length ? $('div', { class: 'card-log', 'data-elog': '' }, $('div', { class: 'st' }, 'Recent events'), ...g.elog.slice(-6).map(l => $('div', { class: 'st' }, l))) : null;
 export function renderEnc({ table: t, g, me, isDM, $ }) {
   const e = g.enc;
   if (!g.map) return null;
-  if (!e) return isDM ? renderScene({ table: t, g, $ }) : null;
+  if (!e) { const lg = elogBox($, g); return isDM ? renderScene({ table: t, g, $ }, lg) : lg ? $('div', { class: 'card', 'data-key': 'enc' }, lg) : null; }   // the list outlives the encounter, so a fight ended by hand is still told
   const who = k => nameOf(g, k);
   const mineTok = Object.keys(g.pos).filter(k => k[0] === 'c' && (isDM || mineKey(g, me, k))), near = l => mineTok.find(k => Math.max(Math.abs(g.pos[k].x - l.x), Math.abs(g.pos[k].y - l.y)) <= (g.pos[k].sz || 1));
   const openLook = l => (g.exams || []).some(x => x.item === l.id);
@@ -114,7 +116,7 @@ export function renderEnc({ table: t, g, me, isDM, $ }) {
   }
   if (e.phase === 'free' && e.report) kids.push($('p', { class: 'muted', role: 'status' }, `Encounter over after ${e.report.rounds} round${e.report.rounds === 1 ? '' : 's'}: ${e.report.foes.join(', ')} down or fled${e.report.party ? `; ${e.report.party} of the party fell` : ''}.`));
   kids.push(...lootRows, ...foundRows);
-  if ((g.elog || []).length) kids.push($('div', { class: 'card-log', 'data-elog': '' }, $('div', { class: 'st' }, 'Recent events'), ...(g.elog || []).slice(-6).map(l => $('div', { class: 'st' }, l))));
+  { const lg = elogBox($, g); if (lg) kids.push(lg); }
   if (isDM) kids.push(sightBox($, t));
   if (isDM) { const saved = (host() && host().savedMaps) ? host().savedMaps() : [], sel = $('select', { 'aria-label': 'Next map' }, $('option', { value: '' }, saved.length ? 'Move the party to…' : 'No saved maps to move to'), ...saved.map(x => $('option', { value: x.id }, x.name)));
     kids.push($('div', { class: 'row' }, sel, $('button', { class: 'small', onclick: () => { const r = saved.find(x => x.id === sel.value); if (r) enterMap(t, g, r); } }, 'Go')), $('button', { class: 'small', onclick: () => t.submit('g/leave', {}) }, 'Leave to no map')); }
@@ -133,14 +135,15 @@ export function renderFx({ table: t, g, me, isDM, pd, $ }) {
 /** PD-346: doors next to my characters (open, close, try the lock) and a search for secret doors; the DM's device settles each request. */
 export function renderDoors({ table: t, g, me, isDM, $ }) {
   if (!g.map) return null;
-  const toks = Object.keys(g.pos).filter(k => k[0] === 'c' && (isDM || mineKey(g, me, k))), rows = [], pending = new Set((g.dreq || []).map(r => r.key + r.act + r.x + r.y));
+  const toks = Object.keys(g.pos).filter(k => k[0] === 'c' && !isOut(g, k) && (isDM || mineKey(g, me, k))), rows = [], pending = new Set((g.dreq || []).map(r => r.key + r.act + r.x + r.y));
   for (const k of toks) {
     const p = g.pos[k], who = nameOf(g, k);
     for (let y = p.y - 1; y <= p.y + (p.sz || 1); y++) for (let x = p.x - 1; x <= p.x + (p.sz || 1); x++) {
       if (x < 0 || y < 0 || x >= g.map.w || y >= g.map.h) continue;
       const kind = g.map.cells[y * g.map.w + x], act = kind === 'D' ? 'open' : kind === 'O' ? 'close' : kind === 'L' ? 'unlock' : null; if (!act) continue;
+      const blocked = act === 'close' && Object.values(g.pos).some(q => x >= q.x && x < q.x + (q.sz || 1) && y >= q.y && y < q.y + (q.sz || 1));   // someone stands in the doorway: it cannot be shut
       rows.push($('div', { class: 'prow' }, $('div', { class: 'nm' }, `${who}: ${kind === 'D' ? 'closed door' : kind === 'O' ? 'open door' : 'locked door'} at ${x},${y}`),
-        $('button', { class: 'small', disabled: pending.has(k + act + x + y) ? '' : null, onclick: () => t.submit('g/dreq', { key: k, act, x, y }) }, act === 'open' ? 'Open' : act === 'close' ? 'Close' : 'Try the lock')));
+        $('button', { class: 'small', disabled: blocked || pending.has(k + act + x + y) ? '' : null, title: blocked ? 'Someone is standing in the doorway' : null, onclick: () => t.submit('g/dreq', { key: k, act, x, y }) }, act === 'open' ? 'Open' : act === 'close' ? (blocked ? 'Close (occupied)' : 'Close') : 'Try the lock')));
     }
   }
   const search = toks.length ? $('div', { class: 'row' }, ...toks.map(k => $('button', { class: 'small', disabled: pending.has(k + 'search' + g.pos[k].x + g.pos[k].y) ? '' : null, onclick: () => t.submit('g/dreq', { key: k, act: 'search' }) }, toks.length > 1 ? `${nameOf(g, k)} searches` : 'Search for secret doors'))) : null;
