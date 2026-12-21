@@ -21,6 +21,8 @@ const keyOk = k => typeof k === 'string' && /^[cm]:.{1,38}$/.test(k);
 const activeCid = g => { const r = g.proj && g.proj.rows.find(x => x.active); return r && rowCid(Object.values(g.cards), r); };
 const tokenOf = (g, key) => g.pos[key] && {...g.pos[key]};
 const othersOf = (g, key) => Object.entries(g.pos).filter(([k]) => k !== key).map(([k, p]) => ({...p, hostile: k[0] !== key[0] && !isOut(g, k)}));
+/** Everyone who could react to `key` moving, as map/oa.js provokes() wants them. */
+export const reactorsFor = (g, key) => Object.entries(g.pos).filter(([k]) => k !== key).map(([k, p]) => ({key: k, ...p, hostile: k[0] !== key[0] && !isOut(g, k), reacted: (g.reacted || {})[k] === roundOf(g), conds: condsOf(g, k)}));
 const freshUse = (g, key) => { const u = g.use[key], tid = tidOf(g); return u && u.tid === tid ? u : {tid, ft: 0, dash: false, dis: false, diagN: 0}; };
 const owns = (g, a, key) => key[0] === 'c' && g.cards[a] && g.cards[a].card.cid === key.slice(2);
 export const CHECK_SKILLS = ['perception', 'investigation', 'medicine', 'insight', 'survival'];
@@ -105,8 +107,9 @@ export const game = {
       case 'g/checkres': {   // the character's player (or bot) reports the total; pass or fail is worked out here, from the DM's DC
         const x = g.exams.find(q => q.id === d.id), total = d.total;
         if (!x || x.st !== 'roll' || !Number.isInteger(total) || total < -5 || total > 60 || !(a === dm || owns(g, a, x.key))) return g;
-        const pass = total >= x.dc;
-        return {...g, exams: g.exams.map(q => q === x ? {...q, st: pass ? 'pass' : 'fail', total} : q), loot: pass ? g.loot.map(l => l.id === x.item ? {...l, known: true} : l) : g.loot};
+        const pass = total >= x.dc, die = Number.isInteger(d.d20) && d.d20 >= 1 && d.d20 <= 20 && total - d.d20 === d.bonus, who = (Object.values(g.cards).find(c => c.card.cid === x.key.slice(2)) || {card: {}}).card.name || '?', mod = die && d.bonus ? (d.bonus > 0 ? '+' : '') + d.bonus : '';
+        const line = {id: a + ':' + op.s, a, label: `${who} · ${x.skill[0].toUpperCase() + x.skill.slice(1)}`.slice(0, 60), notation: '1d20' + mod, faces: die ? [d.d20] : [], total, detail: die ? `1d20: ${d.d20}${mod ? '  ·  ' + mod : ''}` : '', notes: [], at: 0};   // a check is a roll like any other: the table sees the die and the modifier (run 7, verdict 010)
+        return {...g, feed: [...g.feed, line].slice(-FEED_MAX), exams: g.exams.map(q => q === x ? {...q, st: pass ? 'pass' : 'fail', total} : q), loot: pass ? g.loot.map(l => l.id === x.item ? {...l, known: true} : l) : g.loot};
       }
       case 'g/know': {   // the DM tells the table what the successful look showed; a failed one changes nothing (the condition stays unknown)
         const l = g.loot.find(q => q.id === d.id);
@@ -243,8 +246,7 @@ export const game = {
         if (forced) { if (!Number.isInteger(last.x) || !Number.isInteger(last.y) || !fits(g.map, last.x, last.y, tok.sz) || othersOf(g, key).some(o => overlaps(last.x, last.y, tok.sz, o))) return g; return {...g, pos: {...g.pos, [key]: {...tok, x: last.x, y: last.y}}}; }
         const r = pathCost(g.map, tok, d.path, othersOf(g, key), g.mode.diag, u.diagN);
         if (r.error) return g;
-        const reactors = Object.entries(g.pos).filter(([k]) => k !== key).map(([k, p]) => ({key: k, ...p, hostile: k[0] !== key[0] && !isOut(g, k), reacted: g.reacted[k] === roundOf(g), conds: condsOf(g, k)}));
-        const fresh = provokes(tok, d.path, reactors, {disengaged: u.dis}).map(k => ({id: a + ':' + op.s + ':' + k, reactor: k, mover: key, tid: u.tid}));
+        const fresh = provokes(tok, d.path, reactorsFor(g, key), {disengaged: u.dis}).map(k => ({id: a + ':' + op.s + ':' + k, reactor: k, mover: key, tid: u.tid}));
         const oa = [...g.oa.filter(o => o.tid === u.tid), ...fresh].slice(-20);
         return {...g, oa, pos: {...g.pos, [key]: {...tok, x: last.x, y: last.y}}, use: {...g.use, [key]: {...u, ft: u.ft + r.ft, diagN: r.diagN}}};
       }

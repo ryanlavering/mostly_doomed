@@ -114,7 +114,7 @@ export function nowState(g, me, opts = {}) {
         act('use-action', u.action ? 'Action used' : 'Use action', u.action ? {disabled: true, reason: 'Already used this turn'} : {});
         act('use-bonus', u.bonus ? 'Bonus used' : 'Use bonus action', u.bonus ? {disabled: true, reason: 'Already used this turn'} : {});
       }
-      act('end-turn', 'End turn');
+      { const wait = (g.oa || []).some(o => o.tid === tidOf(g)); act('end-turn', 'End turn', wait ? {disabled: true, reason: 'An opportunity attack is waiting for its answer'} : {}); }   // the prompt lives only as long as the turn
     } else if (who === 'bot') out.text = `${nm}${isMonster(key) ? '' : ' (bot)'} is taking its turn…`;
     else { const uid = (cardEntry(g, key) || [])[0], who2 = uid && opts.memberName ? opts.memberName(uid) : ''; out.text = `Waiting for ${nm}${who2 ? ` (${who2})` : ''}`; }
     if (!isDM && who !== 'me') {

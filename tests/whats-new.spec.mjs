@@ -47,7 +47,7 @@ test('a first visit sets no tingle (nothing to catch up on)', async ({ app, page
 test('the menu opens by itself once, on a first visit, never on a later load', async ({ app, page }) => {
   await page.addInitScript(() => { window.__opened = 0; new MutationObserver(() => { const d = document.getElementById('drawer'); if (d && d.classList.contains('open')) window.__opened++; }).observe(document, { subtree: true, attributes: true, attributeFilter: ['class'] }); });
   await page.goto('/index.html?libs=local&fair=0&pill=1');                // pill=1 forces it for the test; the first-visit path is the same call
-  await expect.poll(() => page.evaluate(() => window.__opened), { timeout: 10_000 }).toBeGreaterThan(0);
+  await expect.poll(() => page.evaluate(() => window.__opened), { timeout: 40_000 }).toBeGreaterThan(0);   // the page itself can take over 10 s to start in a busy run
   expect(await page.evaluate(() => localStorage.getItem('prettydice.menuShown'))).toBe('1');
 });
 

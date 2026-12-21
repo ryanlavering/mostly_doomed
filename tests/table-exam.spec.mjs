@@ -51,3 +51,11 @@ test('freeing the captive or restoring drops its open look', () => {
   const freed = red(g, op('g/take', { id: 'cap', key: 'c:thorn' }, 'p1', 3));
   expect(freed.exams).toHaveLength(0);
 });
+
+test('a check shows in the Rolls list with its die and modifier, and never gives the DC away (run 7)', () => {
+  let g = { ...game.init(), dm: 'dm', cards: { p1: { card: { cid: 'v', name: 'Vex' } } }, exams: [{ id: 'e1', item: 'cap', key: 'c:v', st: 'roll', skill: 'medicine', dc: 13 }] };
+  const send = d => game.reduce(g, { k: 'g/checkres', d: { id: 'e1', ...d }, a: 'p1', s: 9 }, { host: 'dm', isActive: () => true });
+  expect(send({ total: 10, d20: 8, bonus: 2 }).feed).toEqual([{ id: 'p1:9', a: 'p1', label: 'Vex · Medicine', notation: '1d20+2', faces: [8], total: 10, detail: '1d20: 8  ·  +2', notes: [], at: 0 }]);
+  expect(send({ total: 10, d20: 20, bonus: 2 }).feed[0]).toMatchObject({ faces: [], total: 10, detail: '' });   // a die that does not add up is not shown
+  expect(JSON.stringify(send({ total: 10, d20: 8, bonus: 2 }).feed)).not.toContain('13');
+});

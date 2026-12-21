@@ -29,6 +29,7 @@ test('Examine on a captive leads to a check, a result, and a fact the table can 
       dcs: [...row.querySelector('select[aria-label="Check DC"]').options].map(o => +o.value) };
   });
   expect(lay.sels).toEqual([{ below: true, fits: true, inside: true }, { below: true, fits: true, inside: true }]);
+  expect(await page.evaluate(() => { const c = s => getComputedStyle(document.querySelector(s)).color; return c('#tabledrawer [data-exam="ask"] .nm') === c('#tabledrawer'); })).toBe(true);   // table text is full strength: the dice picker's .card colour used to leak in and dim it
   expect(lay.dcs).toEqual([5, 8, 10, 12, 15, 18, 20, 25, 30]);
   await page.screenshot({ path: 'test-results/shots/exam-ask-390.png' });
   await page.locator('#tabledrawer [data-exams]').getByRole('button', { name: 'Call for check' }).click();

@@ -32,7 +32,7 @@ export function renderExams({ table: t, g, me, isDM, pd, $ }) {
         rows.push($('div', { class: 'prow', 'data-exam': x.st }, $('div', { class: 'nm' }, `${who} looks over ${what}.`),
           $('div', { class: 'row' }, sk, dc, $('button', { class: 'small', onclick: () => t.submit('g/check', { id: x.id, skill: sk.value, dc: +dc.value }) }, 'Call for check'), $('button', { class: 'small', onclick: () => t.submit('g/exdone', { id: x.id }) }, 'Dismiss'))));
       } else if (x.st === 'roll') rows.push($('div', { class: 'prow', 'data-exam': x.st }, $('div', { class: 'nm' }, `Waiting for ${who} to roll ${cap(x.skill)} (DC ${x.dc}) on ${what}.`),
-        $('button', { class: 'small', onclick: () => { const r = rollCheck(pd && pd.bag, x.key, x.skill); t.submit('g/checkres', { id: x.id, total: r.total }); } }, 'Roll for them')));
+        $('button', { class: 'small', onclick: () => { const r = rollCheck(pd && pd.bag, x.key, x.skill); t.submit('g/checkres', { id: x.id, ...r }); } }, 'Roll for them')));
       else if (x.st === 'pass') {
         const inp = $('input', { type: 'text', 'aria-label': 'What they learn', placeholder: 'What do they learn?', maxlength: 120 });
         rows.push($('div', { class: 'prow', 'data-exam': x.st }, $('div', { class: 'nm' }, `${who} passed ${cap(x.skill)}: ${x.total} against DC ${x.dc}. Tell them what ${what} shows.`),
@@ -42,7 +42,7 @@ export function renderExams({ table: t, g, me, isDM, pd, $ }) {
     } else if (mineKey(g, me, x.key)) {
       if (x.st === 'ask') rows.push($('div', { class: 'prow', 'data-exam': x.st }, $('div', { class: 'nm' }, `You look over ${what}. Waiting for the DM.`)));
       else if (x.st === 'roll') rows.push($('div', { class: 'prow', 'data-exam': x.st }, $('div', { class: 'nm' }, `The DM asks for a ${cap(x.skill)} check.`),
-        $('button', { class: 'small', onclick: () => { const r = rollCheck(pd && pd.bag, x.key, x.skill); t.submit('g/checkres', { id: x.id, total: r.total }); } }, `Roll ${cap(x.skill)}`)));
+        $('button', { class: 'small', onclick: () => { const r = rollCheck(pd && pd.bag, x.key, x.skill); t.submit('g/checkres', { id: x.id, ...r }); } }, `Roll ${cap(x.skill)}`)));
       else rows.push($('div', { class: 'prow', 'data-exam': x.st }, $('div', { class: 'nm' }, x.st === 'pass' ? `You rolled ${x.total}: you notice something. The DM will tell you.` : `You rolled ${x.total}: you cannot tell its condition.`)));
     }
   }
