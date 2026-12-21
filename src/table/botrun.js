@@ -50,7 +50,7 @@ function hurt(g, k, dmg, pd, t, isDM) {
 }
 
 /** Play one bot turn. Returns the list of notes for the DM strip. Safe to call once per turn (the caller guards). */
-export function playTurn(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, steps: forced = null } = {}) {   // `steps` overrides the plan (a person's one Attack from the strip)
+export function playTurn(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, steps: forced = null, reaction = false } = {}) {   // `steps` overrides the plan (a person's one Attack from the strip)
   const isDM = t.view().me === (g.dm || t.view().host), say = n => { say0(n); if (!isDM) { try { t.submit('g/roll', { roll: { label: n.slice(0, 60), notation: 'bot', total: 0, faces: [], detail: n.slice(0, 120) } }); } catch {} } };   // a player's bot reports in the roll feed: the DM keeps the tracker
   const me = meOf(g, key, pd);
   if (!forced && me.potion && me.hp <= Math.ceil(me.maxHp * 0.4) && pd.drinkPotion) { const r = pd.drinkPotion(key.slice(2)); if (r && r.ok) { t.submit('g/eact', { key, act: 'action' }); say(`${(g.cards && (entryOf(g, key) || [0, { card: {} }])[1].card.name) || key} drinks a healing potion.`); t.submit('g/endturn', {}); return; } }
@@ -60,7 +60,7 @@ export function playTurn(t, g, key, pd, { rng = Math.random, say: say0 = () => {
     if (s.t === 'move') { t.submit('g/move', { key, from: { x: pos.x, y: pos.y }, path: s.path }); const l = s.path[s.path.length - 1]; pos = { ...pos, x: l.x, y: l.y }; }
     else if (s.t === 'dash' || s.t === 'disengage') { t.submit('g/act', { key, act: s.t }); say(`${name(key)} ${s.t === 'dash' ? 'dashes' : 'disengages (no opportunity attack)'}.`); }
     else if (s.t === 'attack') {
-      t.submit('g/eact', { key, act: 'action' });
+      if (!reaction) t.submit('g/eact', { key, act: 'action' });   // an opportunity attack costs the reaction, not the action
       const at = me.attacks.find(a => a.key === s.attack) || me.attacks[0], ac = acOfKey(g, s.target, pd);
       let total, nat20 = false, nat1 = false, dmg;
       if (key[0] === 'c' && at.damageKey) { const r = pd.rollAttack(key.slice(2), at.key); total = r && r.ok ? r.total : d20(rng) + (at.bonus || 0); nat20 = r && r.nat20; nat1 = r && r.nat1; }
