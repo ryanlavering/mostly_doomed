@@ -173,6 +173,7 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
   /* a stroke in progress must keep its canvas: a re-render (a published map, a poll) replaces the element under the finger, and iOS Safari then stops delivering the touch (owner report: painting locked up Safari) */
   if (st.painting && st.card && Date.now() - (st.paintTs || 0) < 4000) return st.card;
   const g = view.game, me = view.me, redo = () => onChange && onChange();
+  { const es = (g.enc ? g.enc.phase : '') + '|' + (g.restored ? g.restored.at : ''); if (st.encSig !== es) { if (st.encSig !== undefined) st.hint = ''; st.encSig = es; } }   // a note about the last fight or move does not outlive the phase change or a restore (run-4 R4-6/R4-9)
   const m = isDM ? st.local || (st.local = loadLocal(t)) : g.map, kids = [], tools = [];   // kids: the board's own band; tools: map files, picture, what players see, rules (the drawer puts them in Map tools, or in the party card before a map exists)
   const mine = key => isDM || (key[0] === 'c' && g.cards[me] && g.cards[me].card.cid === key.slice(2));
   { const tn = tidOf(g); if (st.tid !== tn) { if (st.tid !== undefined && !isDM) { st.sel = null; st.dest = null; } st.tid = tn; } }   // a new turn drops a stale selection

@@ -277,6 +277,7 @@ function snapCard(t, g, $) {
 function tick() {
   if (!table || !table.active) return;
   syncRoom(table);
+  { const pb = document.getElementById('partybtn'), want = table.active ? 'Table' : 'Start game'; if (pb && pb.textContent !== want) pb.textContent = want; }   // once a game exists the button is the way back to it (run-4 R4-4)
   const v = table.view(); if (!v.ready || !pd() || !pd().bag) return;
   const bag = pd().bag, g = v.game, me = v.me, dm = g.dm || v.host;
   if (v.iAmHost && !g.dm) { table.submit('g/dm', { to: me }); return; }   // the creator becomes the DM (JC-8)
