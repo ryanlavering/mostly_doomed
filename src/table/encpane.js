@@ -29,7 +29,7 @@ export function populate(t, g, pd, rng = Math.random) {
   const party = Object.keys(g.pos).filter(k => k[0] === 'c'); if (!party.length || !g.map) return 'Place at least one character on the map first.';
   const levels = Object.values(g.cards).filter(c => !c.away).map(c => Number(c.card.level) || 1), lv = levels.length ? levels : [1];
   const start = { x: Math.round(party.reduce((n, k) => n + g.pos[k].x, 0) / party.length), y: Math.round(party.reduce((n, k) => n + g.pos[k].y, 0) / party.length) };
-  const gone = unpopulate(t);   // Populate again starts over instead of piling on
+  const gone = unpopulate(t, g);   // Populate again starts over instead of piling on
   { const rows0 = (pd.bag.init && pd.bag.init.rows) || []; if (gone.length && pd.bag.init) pd.bag.init.rows = rows0.filter(r => !gone.some(n => r.name === n)); }
   const picks = pickMonsters(pd.monsterPool(), lv, rng, { avoid: recent }), taken = Object.values(g.pos);
   const spots = place(g.map, picks.map(m => ({ sz: SIZE[m.size] || 1 })), start, rng, { taken }), counts = {}, rows = [], hidden = [];

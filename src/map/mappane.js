@@ -50,8 +50,8 @@ export function rawLocal(t) { try { if (st.local) saveLocal(t, st.local); return
 export function putRawLocal(t, raw) { try { if (raw) localStorage.setItem(lsKey(t), raw); else localStorage.removeItem(lsKey(t)); } catch {} st.local = null; st.localSig = ''; }
 /** Forget this room's DM-local map record (terrain, hidden monsters, loot): Start over. */
 export function clearLocal(t) { try { localStorage.removeItem(lsKey(t)); } catch {} st.local = null; st.localSig = ''; }
-export function loadLocal(t) { try { const j = JSON.parse(localStorage.getItem(lsKey(t))); if (j && j.enc) { const m = decode(j.enc); if (m) return { ...m, unrevealed: j.unrevealed || [], secret: j.secret || [], label: j.label || '', bg: j.bg || null, staged: j.staged || {}, loot: Array.isArray(j.loot) ? j.loot : [], hiddenRows: Array.isArray(j.hiddenRows) ? j.hiddenRows : [] }; } } catch {} return null; }
-function saveLocal(t, m) { try { localStorage.setItem(lsKey(t), JSON.stringify({ enc: encode(m), unrevealed: m.unrevealed, secret: m.secret, label: m.label, bg: m.bg || null, staged: m.staged || {}, loot: m.loot || [], hiddenRows: m.hiddenRows || [] })); } catch {} }
+export function loadLocal(t) { try { const j = JSON.parse(localStorage.getItem(lsKey(t))); if (j && j.enc) { const m = decode(j.enc); if (m) return { ...m, unrevealed: j.unrevealed || [], secret: j.secret || [], label: j.label || '', bg: j.bg || null, staged: j.staged || {}, loot: Array.isArray(j.loot) ? j.loot : [], hiddenRows: Array.isArray(j.hiddenRows) ? j.hiddenRows : [], autoPlaced: Array.isArray(j.autoPlaced) ? j.autoPlaced : [] }; } } catch {} return null; }
+function saveLocal(t, m) { try { localStorage.setItem(lsKey(t), JSON.stringify({ enc: encode(m), unrevealed: m.unrevealed, secret: m.secret, label: m.label, bg: m.bg || null, staged: m.staged || {}, loot: m.loot || [], hiddenRows: m.hiddenRows || [], autoPlaced: m.autoPlaced || [] })); } catch {} }
 /** The DM's whole local map record (cells, fog, secret doors, hidden tokens, picture hash) for a DM handoff, or null. */
 export function exportLocal(t) { try { if (st.local) saveLocal(t, st.local); const j = JSON.parse(localStorage.getItem(lsKey(t))); return j && j.enc ? j : null; } catch { return null; } }
 /** A new DM adopts the previous DM's map record; the next poll republishes the projection. */
@@ -101,13 +101,16 @@ export function hideInScene(t, { monsters = [], loot = [] }) {
   m.staged = { ...(m.staged || {}) }; for (const q of monsters) { m.staged[q.key] = { x: q.x, y: q.y, sz: q.sz || 1, reach: 5, auto: true };   /* auto: Populate scene may reveal it by itself; a token the DM hid by hand never does */ m.hiddenRows = [...new Set([...(m.hiddenRows || []), q.key.slice(2)])]; }
   m.loot = [...(m.loot || []), ...loot]; saveLocal(t, m); return true;
 }
-/** Populate again starts over: forget the hidden auto monsters and the generated reward and captive; returns the monster names removed (their tracker rows go too). */
-export function unpopulate(t) {
+/** Populate again starts over: forget the hidden auto monsters, the monsters an earlier Populate already revealed (sight reveals are provisional while designing) and the generated reward and captive; returns the monster names removed (their tracker rows go too). */
+export function unpopulate(t, g) {
   if (!st.local) st.local = loadLocal(t); const m = st.local; if (!m) return [];
-  const gone = Object.entries(m.staged || {}).filter(([k, p]) => k[0] === 'm' && p.auto).map(([k]) => k.slice(2));
+  const hidden = Object.entries(m.staged || {}).filter(([k, p]) => k[0] === 'm' && p.auto).map(([k]) => k), placed = (m.autoPlaced || []).filter(k => g && g.pos && g.pos[k]);
+  for (const k of placed) t.submit('g/unplace', { key: k });
+  for (const l of (g && g.loot || [])) if (l.id === 'reward' || l.id === 'captive') t.submit('g/unloot', { id: l.id });
+  const gone = [...hidden, ...(m.autoPlaced || [])].map(k => k.slice(2));
   m.staged = Object.fromEntries(Object.entries(m.staged || {}).filter(([k, p]) => !(k[0] === 'm' && p.auto)));
-  m.hiddenRows = (m.hiddenRows || []).filter(r => !gone.includes(r));
-  m.loot = (m.loot || []).filter(l => l.id !== 'reward' && l.id !== 'captive'); saveLocal(t, m); return gone;
+  m.hiddenRows = (m.hiddenRows || []).filter(r => !gone.includes(r)); m.autoPlaced = [];
+  m.loot = (m.loot || []).filter(l => l.id !== 'reward' && l.id !== 'captive'); saveLocal(t, m); return [...new Set(gone)];
 }
 /** Called from the DM's poll: anything hidden whose cell players can now see comes onto the board. */
 export function revealDue(t, g) {
@@ -115,7 +118,7 @@ export function revealDue(t, g) {
   const shown = (x, y, sz = 1) => { for (let j = 0; j < sz; j++) for (let i = 0; i < sz; i++) if (kindAt(g.map, x + i, y + j) !== 'u') return true; return false; };
   let n = 0;
   for (const [key, p] of Object.entries(m.staged || {})) if (key[0] === 'm' && p.auto && shown(p.x, p.y, p.sz || 1)) {
-    t.submit('g/place', { key, x: p.x, y: p.y, sz: p.sz || 1, reach: p.reach || 5 }); const { [key]: _s, ...rest } = m.staged; m.staged = rest; m.hiddenRows = (m.hiddenRows || []).filter(r => r !== key.slice(2)); n++;
+    t.submit('g/place', { key, x: p.x, y: p.y, sz: p.sz || 1, reach: p.reach || 5 }); const { [key]: _s, ...rest } = m.staged; m.staged = rest; m.hiddenRows = (m.hiddenRows || []).filter(r => r !== key.slice(2)); m.autoPlaced = [...new Set([...(m.autoPlaced || []), key])]; n++;   /* remembered so Populate again can move it */
   }
   const left = []; for (const l of m.loot || []) { if (shown(l.x, l.y)) { t.submit('g/loot', l); n++; } else left.push(l); } m.loot = left;
   if (n) saveLocal(t, m); return n;

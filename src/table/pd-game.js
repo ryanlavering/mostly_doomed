@@ -79,6 +79,10 @@ export const game = {
         if (g.loot.some(l => l.id === id)) return g;
         return {...g, loot: [...g.loot, {id, x, y, kind, label: String(d.label || '').slice(0, 60)}].slice(-20)};
       }
+      case 'g/unloot': {   // the DM removes a reward or captive that was put on the board (Populate again starts over); nobody found it
+        if (a !== dm || !g.loot.some(q => q.id === d.id)) return g;
+        return {...g, loot: g.loot.filter(q => q.id !== d.id)};
+      }
       case 'g/take': {   // a character next to it (or the DM) takes the reward or frees the captive
         const l = g.loot.find(q => q.id === d.id); if (!l) return g;
         const key = typeof d.key === 'string' ? d.key : '', tok = g.pos[key];

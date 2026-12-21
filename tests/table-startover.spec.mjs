@@ -53,14 +53,17 @@ test('Populate again replaces the hidden monsters and rewards instead of adding 
   await page.getByRole('button', { name: 'Create map' }).click();
   await page.waitForFunction(() => !!window.__pdTable.view().game.map);
   await seat(page);   // already seated by the entry rule on a fast run
-  const rec = () => page.evaluate(() => { const k = Object.keys(localStorage).find(x => x.startsWith('pd.table.map.')); const j = JSON.parse(localStorage[k]); return { mons: Object.keys(j.staged || {}).length, rows: (window.__pd.bag.init.rows || []).filter(r => r.kind === 'npc').length, loot: (j.loot || []).length }; });
+  const rec = () => page.evaluate(() => { const k = Object.keys(localStorage).find(x => x.startsWith('pd.table.map.')); const j = JSON.parse(localStorage[k]); return { mons: Object.keys(j.staged || {}).length + Object.keys(window.__pdTable.view().game.pos).filter(k => k[0] === 'm').length, rows: (window.__pd.bag.init.rows || []).filter(r => r.kind === 'npc').length, loot: (j.loot || []).length }; });
   await page.getByRole('button', { name: 'Populate scene' }).click();
   const one = await rec(); expect(one.rows, 'populate adds tracker rows').toBeGreaterThan(0);   // monsters in sight are revealed at once, so the hidden count alone can be 0
   await page.getByRole('button', { name: 'Populate again' }).click();
   const two = await rec();
-  expect(two.rows, 'hidden tracker rows are replaced, not added (revealed ones stay)').toBeLessThanOrEqual(one.rows + 6);
+  expect(two.rows, 'tracker rows are replaced, not added').toBeLessThanOrEqual(6);
   expect(two.loot, 'one reward (and at most one captive)').toBeLessThanOrEqual(2);
-  expect(two.mons).toBeLessThanOrEqual(6);
+  expect(two.mons, 'monsters on the board and hidden together, revealed ones included').toBeLessThanOrEqual(6);
+  await page.getByRole('button', { name: 'Populate again' }).click(); await page.getByRole('button', { name: 'Populate again' }).click();
+  const three = await rec(); expect(three.mons).toBeLessThanOrEqual(6); expect(three.rows).toBeLessThanOrEqual(6); expect(three.loot).toBeLessThanOrEqual(2);
+  expect(await page.evaluate(() => window.__pdTable.view().game.loot.filter(l => l.id === 'reward').length)).toBeLessThanOrEqual(1);
 });
 
 test('the drawer shows Design until the encounter starts, then Play', async ({ app, page }) => {

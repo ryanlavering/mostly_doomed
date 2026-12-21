@@ -27,7 +27,7 @@ export const STEPS = [
   // scene
   {id: 'pick-map',    stage: 'scene', actor: 'dm',     does: 'Create, generate or load the map (terrain, doors, secrets)', ops: ['g/map'], status: 'built', then: ['place-party']},
   {id: 'place-party', stage: 'scene', actor: 'dm',     does: 'Set where each character starts', ops: ['g/place', 'g/unplace'], status: 'built', then: ['populate', 'rules', 'open-enc']},
-  {id: 'populate',    stage: 'scene', actor: 'dm',     does: 'Put monsters, NPCs and rewards on the map, hidden or shown (needs a placed character)', ops: ['g/loot', 'g/token'], status: 'built', then: ['rules', 'open-enc']},
+  {id: 'populate',    stage: 'scene', actor: 'dm',     does: 'Put monsters, NPCs and rewards on the map, hidden or shown (needs a placed character)', ops: ['g/loot', 'g/token', 'g/unloot'], status: 'built', then: ['rules', 'open-enc'], note: 'Populate again removes what an earlier one placed, revealed or not (design mode: sight reveals are provisional)'},
   {id: 'rules',       stage: 'scene', actor: 'dm',     does: 'Choose movement rules (diagonals, who may move)', ops: ['g/mode'], status: 'built', then: ['open-enc', 'move-free']},
   {id: 'move-free',   stage: 'scene', actor: 'any',    does: 'Move without a queue (modes: any, turn, dm)', ops: ['g/move'], status: 'built', then: ['reveal-sight', 'monster-seen'], also: ['explore', 'after'], note: 'players: only with no encounter; in mode turn the guard is the legacy tracker\'s active row'},
   {id: 'open-enc',    stage: 'scene', actor: 'dm',     does: 'Start the encounter: send the map to the players, open free movement', ops: ['g/enc'], status: 'built', then: ['queue-move']},
