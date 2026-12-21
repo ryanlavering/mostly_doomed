@@ -2,6 +2,7 @@
 import { test, expect } from '@playwright/test';
 import { game } from '../src/table/pd-game.js';
 import { encode } from '../src/map/grid.js';
+import { nowState } from '../src/table/now.js';
 import { tickBots } from '../src/table/botrun.js';
 import { plan } from '../src/table/bots.js';
 
@@ -15,14 +16,15 @@ function fight() {
   return red(g, op('g/down', { key: 'c:a' }));
 }
 const wrap = g => { g = red(g, op('g/endturn', {}, 'dm', 5)); g = red(g, op('g/endturn', {}, 'dm', 6)); return red(g, op('g/endturn', {}, 'dm', 7)); };   // Vex, Orc 1, Orc 2 -> new round
-test('down makes a PC dying; a new round makes the save due; only the owner or the DM rolls it', () => {
+test('down makes a PC dying; the save is due on their own turn, and the turn waits for it; only the owner or the DM rolls it', () => {
   let g = fight();
   expect(g.dying['c:a']).toMatchObject({ st: 'dying', s: 0, f: 0, due: false });
   expect(red(g, op('g/dsave', { key: 'c:a', n: 12 }, 'p1', 3))).toBe(g);   // not due yet
-  g = wrap(g); expect(g.enc.round).toBe(2); expect(g.dying['c:a'].due).toBe(true);
+  g = wrap(g); expect(g.enc.round).toBe(2); expect(g.dying['c:a'].due).toBe(true); expect(g.enc.turn).toBe(0);
+  expect(red(g, op('g/endturn', {}, 'p1', 8))).toBe(g);   // no skipping the save
   expect(red(g, op('g/dsave', { key: 'c:a', n: 12 }, 'p2', 8))).toBe(g);   // someone else's character
   g = red(g, op('g/dsave', { key: 'c:a', n: 12 }, 'p1', 8));
-  expect(g.dying['c:a']).toMatchObject({ s: 1, f: 0, due: false }); expect(g.elog.at(-1)).toContain('Rook: death save 12');
+  expect(g.dying['c:a']).toMatchObject({ s: 1, f: 0, due: false }); expect(g.elog.at(-1)).toContain('Rook: death save 12'); expect(g.enc.turn).toBe(1);   // and the turn passes on
 });
 test('three successes stabilise, three failures kill, a 1 is two failures, a 20 gets up', () => {
   const save = (g, n, s) => red(red(g, op('g/endturn', {}, 'dm', s)), op('g/dsave', { key: 'c:a', n }, 'dm', s + 1));
@@ -87,4 +89,22 @@ test('a hit that drops a character does not stand them up again while the publis
   };
   expect(tick(0, 8)).toEqual([]);                       // the sheet says 0, the card is a poll behind
   expect(tick(3, 0)).toEqual([['g/revive', 'c:a']]);    // really healed: up at once, without waiting for the card
+});
+
+test('death saves by the rules: due mid-round on the character\'s own turn; a natural 20 takes that turn; being made stable passes it on', () => {
+  const later = () => { let g = fight(); g = { ...g, dying: {}, enc: { ...g.enc, down: {}, turn: 0 } }; return red(g, op('g/down', { key: 'c:b' })); };   // Vex, second in the order, falls on Rook's turn
+  let g = later(); expect(g.dying['c:b'].due).toBe(false); g = red(g, op('g/endturn', {})); expect(g.enc).toMatchObject({ round: 1, turn: 1 }); expect(g.dying['c:b'].due).toBe(true);
+  const n20 = red(g, op('g/dsave', { key: 'c:b', n: 20 })); expect(n20.enc.turn).toBe(1); expect(n20.enc.down['c:b']).toBeUndefined(); expect(red(n20, op('g/eact', { key: 'c:b', act: 'action' }, 'p2')).enc.acts['c:b'].action).toBe(true);
+  expect(red(g, op('g/dsave', { key: 'c:b', n: 5 })).enc.turn).toBe(2); expect(red(g, op('g/stabilize', { key: 'c:b' })).enc.turn).toBe(2);
+  const st = red(g, op('g/stabilize', { key: 'c:b' })); let s = st; for (let i = 0; i < 3; i++) s = red(s, op('g/endturn', {}, 'dm', 20 + i)); expect(s.enc).toMatchObject({ round: 2, turn: 2 });   // a stable character has no turn
+  expect(red(g, op('g/endturn', {})).enc.turn).toBe(2);   // the DM may pass over it
+  const mine = nowState(g, 'p2', { isDM: false }), dm = nowState(g, 'dm', { isDM: true }); expect(mine.actions.map(a => a.id)).toEqual(['death-save']); expect(dm.actions.map(a => a.id)).toEqual(['death-save']);
+});
+
+test('a bot that rolls a natural 20 gets its 1 HP and is not marked down again', async () => {
+  let g = fight(), n = 50; g = { ...g, cards: { ...g.cards, p1: { ...g.cards.p1, bot: true, seat: true } } }; g = wrap(g);
+  const pd = { bag: { characters: [{ id: 'a', name: 'Rook', hp: { cur: 0, max: 8 } }], init: { rows: [] } }, save() {}, attacksOf: () => [], monsterInfo: () => ({}), healChar(id, k) { this.bag.characters[0].hp.cur += k; return true; } };
+  const sent = [], t = { view: () => ({ me: 'dm', host: 'dm', game: g }), submit: (k, d) => { sent.push(k); g = red(g, op(k, d, 'dm', ++n)); } }, state = {}, opts = { rng: () => 0.999, delay: 1e6 };
+  for (let i = 0; i < 4; i++) tickBots(t, g, pd, state, opts);
+  expect(pd.bag.characters[0].hp.cur).toBe(1); expect(g.dying['c:a']).toBeUndefined(); expect(g.enc.down['c:a']).toBeUndefined(); expect(g.fx).toEqual([]); expect(sent.filter(k => k === 'g/down')).toEqual([]); expect(g.enc.turn).toBe(0);
 });

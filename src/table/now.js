@@ -106,6 +106,13 @@ export function nowState(g, me, opts = {}) {
       if (isDM) { act('rewind-round', 'Rewind'); act('monsters-leave', 'Monsters leave'); act('end-enc', 'End encounter'); }
       return out;
     }
+    const dy = key && g.dying && g.dying[key];
+    if (dy && dy.st === 'dying') {   // a dying character's turn is its death save
+      const bot = who === 'bot', roll = !bot && (isDM || ownKey(g, me, key));
+      out.text = `${nm} is dying: ${bot ? 'rolling a death save…' : roll ? 'roll a death save' : 'waiting for a death save'}`;
+      if (roll) act('death-save', 'Roll death save');
+      return out;
+    }
     if (who === 'me') {
       out.text = `${isMonster(key) ? `${nm}: you play it` : `Your turn: ${nm}`}${feet(g, key)}`;
       if (isMonster(key)) act('play-turn', `Play ${nm}'s turn`);

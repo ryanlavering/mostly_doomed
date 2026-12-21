@@ -145,7 +145,7 @@ function renderGame({ table: t, view, $ }) {
     const dy = Object.entries(g.dying || {}).filter(([k]) => isDM || mineKey(k));   // PD-353: death saves, stabilise
     if (dy.length) B.needs.push($('div', { class: 'card', 'data-pending': dy.some(([, x]) => x.st === 'dying' && x.due) ? '' : null, 'data-dying': '' }, $('h2', {}, 'Dying'), ...dy.map(([k, x]) => {
       const c = (entryOf(g, k) || [0, { bot: false, seat: false }])[1], auto = c.bot || (c.seat && !isDM), tally = `${x.s} success${x.s === 1 ? '' : 'es'}, ${x.f} failure${x.f === 1 ? '' : 's'}`;
-      return $('div', { class: 'prow', 'data-dying-key': k }, $('div', { class: 'nm' }, x.st === 'stable' ? `${nameKey(k)} is stable (unconscious).` : x.st === 'dead' ? `${nameKey(k)} is dead.` : `${nameKey(k)} is dying: ${tally}.${x.due ? (auto ? ' Rolling…' : ' A death save is due.') : ' Next save next round.'}`),
+      return $('div', { class: 'prow', 'data-dying-key': k }, $('div', { class: 'nm' }, x.st === 'stable' ? `${nameKey(k)} is stable (unconscious).` : x.st === 'dead' ? `${nameKey(k)} is dead.` : `${nameKey(k)} is dying: ${tally}.${x.due ? (auto ? ' Rolling…' : ' A death save is due.') : ' Next save on their turn.'}`),
         x.st === 'dying' ? $('div', { class: 'row' }, x.due && !auto ? $('button', { class: 'small primary', onclick: () => t.submit('g/dsave', { key: k, n: 1 + Math.floor(Math.random() * 20) }) }, 'Roll death save') : null, isDM ? $('button', { class: 'small', onclick: () => t.submit('g/stabilize', { key: k }) }, 'Stabilise') : null) : null);
     }))); }
   { const ec = renderEnc({ table: t, g, me, isDM, $ }); if (ec) B.stage.push(ec); }

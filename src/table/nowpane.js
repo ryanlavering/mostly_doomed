@@ -25,6 +25,7 @@ export function renderNow({ table: t, g, me, isDM, $, opts = {} }) {
     'attack': () => attackNow(t, g, act, host(), opts.say || (() => {})),
     'use-action': () => t.submit('g/eact', { key: act, act: 'action' }),
     'use-bonus': () => t.submit('g/eact', { key: act, act: 'bonus' }),
+    'death-save': () => t.submit('g/dsave', { key: act, n: 1 + Math.floor(Math.random() * 20) }),
     'end-turn': () => t.submit('g/endturn', {}),
     'play-turn': () => playTurn(t, g, act, host(), { step: paceOf(g).step, say: opts.say || (() => {}) }),
     'tracker-next': () => { const pd = host(), n = Date.now(); if (n - mem.lastNext < 600) return; mem.lastNext = n; if (pd && typeof pd.nextTurn === 'function') pd.nextTurn(); },

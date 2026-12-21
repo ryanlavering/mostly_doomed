@@ -34,11 +34,18 @@ export function afterChange(g) {
   return g;
 }
 
-/** Death saves (PD-353, run-5): a character marked down is dying until stable, dead or healed. g.dying[key] = {s, f, st: 'dying'|'stable'|'dead', due}. A new round makes every dying character's save due. */
+/** Death saves (PD-353, run-5): a character marked down is dying until stable, dead or healed. g.dying[key] = {s, f, st: 'dying'|'stable'|'dead', due}. The save is due at the start of that character's own turn (owner, 2026-12-21: as in the rules): the turn stops there until it is rolled, then passes on; a natural 20 gets up and takes the turn. */
 const cname = (g, k) => ((Object.values(g.cards || {}).find(c => c.card && c.card.cid === k.slice(2)) || {card: {}}).card || {}).name || k.slice(2);
 const say = (g, text) => ({...g, elog: [...(g.elog || []), text].slice(-8)});
 export const isDying = (g, k) => !!(g.dying && g.dying[k] && g.dying[k].st === 'dying');
-const markDue = g => ({...g, dying: Object.fromEntries(Object.entries(g.dying || {}).map(([k, v]) => [k, v.st === 'dying' ? {...v, due: true} : v]))});
+/** After a dying character's save (or being made stable) on its own turn, the turn is over. */
+const onward = (g, key) => g.enc && g.enc.phase === 'combat' && !g.enc.defeat && activeKey(g) === key ? passTurn(g) : g;
+/** Pass the turn on from `e` (g's encounter, already updated): to the next creature that is up, or to a dying character, whose save is then due. */
+const passTurn = (g, e = g.enc) => {
+  const nx = nextLive(e, e.turn, g.pos, g.dying); if (!nx) return {...g, enc: e};
+  const k = e.order[nx.turn], x = g.dying && g.dying[k];
+  return {...g, enc: {...e, turn: nx.turn, round: e.round + (nx.wrapped ? 1 : 0), acts: {}}, ...(x && x.st === 'dying' ? {dying: {...g.dying, [k]: {...x, due: true}}} : {})};
+};
 /** Combat ends when every monster that fights is down or fled: back to free movement. Downed monsters leave the board (a fallen foe in a doorway must not block the way: run-3 R3-2). */
 export function checkEnd(g) {
   const e = g.enc;
@@ -48,9 +55,9 @@ export function checkEnd(g) {
   if (foes.every(k => e.down[k] || !g.pos[k])) return {...g, dying: Object.fromEntries(Object.entries(g.dying || {}).map(([k, v]) => [k, v.st === 'dying' ? {...v, st: 'stable', due: false} : v])), pos: Object.fromEntries(Object.entries(g.pos).filter(([k]) => !(isMonsterKey(k) && e.down[k]))), oa: (g.oa || []).filter(o => !(e.down[o.mover] && isMonsterKey(o.mover)) && !(e.down[o.reactor] && isMonsterKey(o.reactor))), enc: {...fresh(), down: e.down, report: {rounds: e.round, foes: foes.map(k => k.slice(2)), party: e.order.filter(k => !isMonsterKey(k) && e.down[k]).length}}};   // the summary the card shows
   return g;
 }
-const nextLive = (e, from, pos) => {   // the next index after `from` whose token is still on the map and not down; wrapping bumps the round
+const nextLive = (e, from, pos, dying) => {   // the next index after `from` whose token is still on the map and not down; wrapping bumps the round
   const n = e.order.length;
-  for (let i = 1; i <= n; i++) { const j = (from + i) % n, k = e.order[j]; if (pos[k] && !e.down[k]) return {turn: j, wrapped: from + i >= n}; }
+  for (let i = 1; i <= n; i++) { const j = (from + i) % n, k = e.order[j]; if (pos[k] && (!e.down[k] || (dying && dying[k] && dying[k].st === 'dying'))) return {turn: j, wrapped: from + i >= n}; }
   return null;
 };
 
@@ -104,17 +111,17 @@ export function reduceEnc(g, op, ctx, h) {   // h: {dm, owns(g, a, key), keyOk}
     case 'g/endturn': {
       const k = activeKey(g);
       if (!k || e.defeat || !(isDM || h.owns(g, a, k))) return g;
-      const nx = nextLive(e, e.turn, g.pos);
-      if (!nx) return g;
-      { const g3 = {...g, enc: {...e, turn: nx.turn, round: e.round + (nx.wrapped ? 1 : 0), acts: {}}}; return nx.wrapped ? markDue(g3) : g3; }
+      const x = g.dying && g.dying[k];
+      if (x && x.st === 'dying' && x.due && !isDM) return g;   // the save comes first; the DM may pass over it
+      return passTurn(x && x.due ? {...g, dying: {...g.dying, [k]: {...x, due: false}}} : g);
     }
     case 'g/down': {   // the DM marks a token down (or fled); the active token going down passes the turn; the last foe ends the fight
       if (!isDM || !e || e.phase !== 'combat' || !g.pos[d.key] || !e.order.includes(d.key)) return g;
       const wasActive = activeKey(g) === d.key;
       let e2 = {...e, down: {...e.down, [d.key]: true}}, g2 = {...g, enc: e2};
       if (d.key[0] === 'c' && !(g.dying && g.dying[d.key])) g2 = say({...g2, dying: {...(g.dying || {}), [d.key]: {s: 0, f: 0, st: 'dying', due: false}}}, `${cname(g, d.key)} is down and dying.`);
-      if (wasActive) { const nx = nextLive(e2, e2.turn, g.pos); if (nx) { g2 = {...g2, enc: {...g2.enc, turn: nx.turn, round: e2.round + (nx.wrapped ? 1 : 0), acts: {}}}; if (nx.wrapped) g2 = markDue(g2); } }
-      return checkEnd(g2);
+      const ended = checkEnd(g2); if (ended !== g2) return ended;   // the fight is over or lost: nobody's turn
+      return wasActive ? passTurn(g2) : g2;
     }
     case 'g/dsave': {   // a dying character's death saving throw: the roll (1-20) comes from its player, its bot, or the DM; the result is worked out here
       const x = g.dying && g.dying[d.key];
@@ -125,11 +132,11 @@ export function reduceEnc(g, op, ctx, h) {   // h: {dm, owns(g, a, key), keyOk}
         return say({...g, dying: rest, ...(e ? {enc: {...e, down}} : {}), fx: [...(g.fx || []), {id: a + ':' + op.s, key: d.key, kind: 'heal', n: 1, label: `${nm} rolled a natural 20 on a death save: back at 1 HP`}].slice(-10)}, `${nm}: death save 20. Back on their feet with 1 HP!`);
       }
       const s2 = x.s + (d.n >= 10 ? 1 : 0), f2 = x.f + (d.n === 1 ? 2 : d.n < 10 ? 1 : 0), st = s2 >= 3 ? 'stable' : f2 >= 3 ? 'dead' : 'dying';
-      return say({...g, dying: {...g.dying, [d.key]: {s: s2, f: f2, st, due: false}}}, `${nm}: death save ${d.n} (${s2} success${s2 === 1 ? '' : 'es'}, ${f2} failure${f2 === 1 ? '' : 's'})${st === 'stable' ? ': stable' : st === 'dead' ? ': dead' : ''}.`);
+      return onward(say({...g, dying: {...g.dying, [d.key]: {s: s2, f: f2, st, due: false}}}, `${nm}: death save ${d.n} (${s2} success${s2 === 1 ? '' : 'es'}, ${f2} failure${f2 === 1 ? '' : 's'})${st === 'stable' ? ': stable' : st === 'dead' ? ': dead' : ''}.`), d.key);
     }
     case 'g/stabilize': {   // the DM rules a dying character stable (a Medicine check, a spell, a potion)
       const x = g.dying && g.dying[d.key];
-      return isDM && x && x.st === 'dying' ? say({...g, dying: {...g.dying, [d.key]: {...x, st: 'stable', due: false}}}, `${cname(g, d.key)} is stabilised.`) : g;
+      return isDM && x && x.st === 'dying' ? onward(say({...g, dying: {...g.dying, [d.key]: {...x, st: 'stable', due: false}}}, `${cname(g, d.key)} is stabilised.`), d.key) : g;
     }
     case 'g/revive': {   // the DM brings a character back (healed above 0 HP): out of dying and back into the order
       if (!isDM || !g.dying || !g.dying[d.key]) return g;

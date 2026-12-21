@@ -137,7 +137,11 @@ export function tickBots(t, g, pd, state, opts = {}) {
     if (isDM0 && g.enc && g.enc.phase === 'combat' && !g.enc.defeat) for (const k of g.enc.order) {   // a character whose sheet reaches 0 HP is marked down by the DM's device (so a person's character becomes dying too)
       if (k[0] !== 'c' || g.enc.down[k] || !g.pos[k]) continue;
       const hp0 = hpNow(g, k, pd, v.me, isDM0);
-      if (hp0 && hp0.max > 0 && hp0.cur <= 0) t.submit('g/down', { key: k });
+      if (hp0 && hp0.max > 0 && hp0.cur <= 0 && !(g.fx || []).some(f => f.key === k && f.kind === 'heal')) t.submit('g/down', { key: k });   // a heal on its way (a natural 20 on a death save) is not a second fall
+    }
+    if (isDM0) for (const f of g.fx || []) {   // a heal for a bot this device holds has nobody to tap it: applied here, once
+      const e = entryOf(g, f.key); if (f.kind !== 'heal' || !e || !e[1].bot || !e[1].seat || done[f.id] || !pd || !pd.healChar || !((pd.bag && pd.bag.characters) || []).some(c => c.id === f.key.slice(2))) continue;
+      done[f.id] = 1; pd.healChar(f.key.slice(2), f.n); t.submit('g/fxdone', { id: f.id });
     }
     for (const [k, x] of Object.entries(g.dying || {})) {
       const hp = hpNow(g, k, pd, v.me, isDM0);
@@ -159,6 +163,7 @@ export function tickBots(t, g, pd, state, opts = {}) {
       if (Date.now() < h.due) continue;
       held.delete(key); setTimeout(() => { const g1 = t.view().game; if (tidOf(g1) === h.tid) playTurn(t, g1, key, pd, { ...h.opts, steps: h.rest, all: h.all }); }, h.oa ? opts.delay ?? 700 : 0);
     } }
+  if (g.dying && g.dying[k]) return;   // a dying character's turn is its death save, rolled above
   const id = `${g.enc.round}:${g.enc.turn}:${k}`;
   const v = t.view(); if (state.done === id || !botKey(g, k, opts.autoMonsters, v.me, v.me === (g.dm || v.host))) return;
   state.done = id;
