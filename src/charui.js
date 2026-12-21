@@ -51,12 +51,16 @@ export function makeCharOps({ getBag, save, slug, uniqueId, uniqueName }) {
     hp(id, kind, n) {
       const c = find(id); if (!c) return { ok: false, errors: ['No such character'] };
       const r = changeHp(c, kind, n); if (r.error) return { ok: false, errors: [r.error] };
-      const from = c.hp.cur ?? c.hp.max; c.hp = r.hp; this.event(id, 'hp', `${kind === 'set' ? 'HP set to ' + r.hp.cur : (kind === 'damage' ? 'Took ' : 'Healed ') + Math.abs(r.hp.cur - from)} (${r.hp.cur}/${r.hp.max})`, { kind, n, from, cur: r.hp.cur, max: r.hp.max });
+      const from = c.hp.cur ?? c.hp.max;
+      const relentless = kind === 'damage' && from > 0 && r.hp.cur <= 0 && n - from < c.hp.max && poolsOf(c).some(p => p.id === 'relentless' && p.left > 0);   // Half-Orc: 1 HP instead of 0, once per long rest, unless the blow kills outright (what is left over reaches the maximum)
+      if (relentless) { r.hp = { ...r.hp, cur: 1 }; c.pools = { ...(c.pools || {}), relentless: 1 }; }
+      c.hp = r.hp; this.event(id, 'hp', `${kind === 'set' ? 'HP set to ' + r.hp.cur : (kind === 'damage' ? 'Took ' : 'Healed ') + Math.abs(r.hp.cur - from)} (${r.hp.cur}/${r.hp.max})`, { kind, n, from, cur: r.hp.cur, max: r.hp.max });
+      if (relentless) this.event(id, 'trait', 'Relentless Endurance: 1 HP instead of 0', { pool: 'relentless' });
       if (from === 0 && r.hp.cur > 0 && c.death) { delete c.death; this.event(id, 'death', 'Death saves cleared (back above 0 HP)', { clear: true }); }   /* any healing clears the tally */
       else if (from === 0 && kind === 'damage' && n > 0 && !deathOf(c).dead) { c.death = deathDamage(c); const d = deathOf(c); this.event(id, 'death', `Damage at 0 HP: a failure (${deathText(d)})`, { damage: true, death: c.death }); }   /* damage at 0 HP is a failure */
       let conc = null; { const k = Object.keys(c.active || {}).find(x => x.startsWith('conc:'));   // damage while concentrating: a Constitution save, DC 10 or half the damage; at 0 HP it simply ends
         if (k && kind === 'damage' && n > 0) { if (r.hp.cur <= 0) { const a2 = { ...c.active }; delete a2[k]; c.active = Object.keys(a2).length ? a2 : undefined; if (!c.active) delete c.active; this.event(id, 'conc', `Concentration on ${k.slice(5)} ended (0 HP)`, { ended: k.slice(5) }); } else conc = { spell: k.slice(5), dc: Math.max(10, Math.floor(n / 2)) }; } }
-      save(); return { ok: true, hp: r.hp, death: c.death || null, conc };
+      save(); return { ok: true, hp: r.hp, death: c.death || null, conc, relentless };
     },
     /** A death save from its natural d20 and total (only at 0 HP). A natural 20 brings the character back at 1 HP. One `death` line in the log. */
     deathSave(id, nat, total) {
@@ -334,7 +338,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
       const msg = el('div', 'ch-hint'); const fresh = () => go('sheet', c.id);
       const open = (kind) => { panel.hidden = panel.dataset.k === kind && !panel.hidden ? true : false; panel.dataset.k = kind; view.panel = panel.hidden ? null : kind;   /* the panel stays open across a damage / heal / XP change so several can be entered in a row */ amt.value = ''; panel.replaceChildren(amt); if (!panel.hidden) setTimeout(() => amt.focus(), 0);   /* decision 3: amount first */
         const act = (t, cls, fn) => panel.append(btn(t, cls, () => { msg.textContent = ''; msg.remove(); const n = amt.value === '' ? NaN : +amt.value; const res = fn(n); if (res && !res.ok) { msg.textContent = res.errors.join('; '); panel.append(msg); } else if (!(res && res.stay)) fresh(); }));
-        if (kind === 'hp') { act('Damage', '', n => { const r0 = ops.hp(c.id, 'damage', n); if (r0 && r0.ok && r0.conc) showNote(`Concentrating on ${r0.conc.spell}: Constitution save DC ${r0.conc.dc} or it ends.`); return r0; }); { const hb = btn('Damage ½', '', () => 0); hb.remove(); }
+        if (kind === 'hp') { act('Damage', '', n => { const r0 = ops.hp(c.id, 'damage', n); if (r0 && r0.relentless) showNote('Relentless Endurance: 1 HP instead of 0 (back after a long rest).'); if (r0 && r0.ok && r0.conc) showNote(`Concentrating on ${r0.conc.spell}: Constitution save DC ${r0.conc.dc} or it ends.`); return r0; }); { const hb = btn('Damage ½', '', () => 0); hb.remove(); }
           act((c.active && c.active.rage) ? 'Resist ½ (raging)' : 'Resist ½', '', n => { const r0 = Number.isFinite(n) && n >= 0 ? ops.hp(c.id, 'damage', Math.floor(n / 2)) : ops.hp(c.id, 'damage', n); if (r0 && r0.ok && r0.conc) showNote(`Concentrating on ${r0.conc.spell}: Constitution save DC ${r0.conc.dc} or it ends.`); return r0; }); panel.lastChild.title = 'Resistance: take half the damage, rounded down'; panel.lastChild.dataset.act = 'halve';
           act('Heal', '', n => ops.hp(c.id, 'heal', n));   /* decision 3: no highlighted default */ act('Set', '', n => ops.hp(c.id, 'set', n)); }
         else { act('Add XP', 'pri', n => ops.addXp(c.id, n)); if (levelOf(c) < SHEETS[c.system || '5e'].maxLevel) act('Level up…', levelUpReady(c) ? 'pri' : '', () => { view.lvRoll = undefined; go('levelup', c.id); return { ok: true, stay: true }; }); } };

@@ -22,6 +22,15 @@ test('Examine on a captive leads to a check, a result, and a fact the table can 
   await page.waitForFunction(() => { const g = window.__pdTable.view().game; return g.enc && g.loot.length === 1; });
   await page.locator('#tabledrawer [data-loot="cap"]').getByRole('button', { name: 'Examine' }).click();
   await expect(page.locator('#tabledrawer [data-exams] [data-exam="ask"]')).toContainText('looks over the captive Odalys');
+  const lay = await page.evaluate(() => {   // run 7 friction 008: on a phone the menus lay over the sentence, cut to "Pe" and "DC"
+    const row = document.querySelector('#tabledrawer [data-exam="ask"]'), box = e => e.getBoundingClientRect(), nm = box(row.querySelector('.nm')), card = box(row);
+    const cx = document.createElement('canvas').getContext('2d');
+    return { sels: [...row.querySelectorAll('select')].map(e => { const cs = getComputedStyle(e); cx.font = cs.font; const longest = Math.max(...[...e.options].map(o => cx.measureText(o.textContent).width)); return { below: box(e).top >= nm.bottom - 1, fits: box(e).width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) >= longest, inside: box(e).right <= card.right + 1 }; }),
+      dcs: [...row.querySelector('select[aria-label="Check DC"]').options].map(o => +o.value) };
+  });
+  expect(lay.sels).toEqual([{ below: true, fits: true, inside: true }, { below: true, fits: true, inside: true }]);
+  expect(lay.dcs).toEqual([5, 8, 10, 12, 15, 18, 20, 25, 30]);
+  await page.screenshot({ path: 'test-results/shots/exam-ask-390.png' });
   await page.locator('#tabledrawer [data-exams]').getByRole('button', { name: 'Call for check' }).click();
   await expect(page.locator('#tabledrawer [data-exams] [data-exam="roll"]')).toContainText('Perception');
   await page.locator('#tabledrawer [data-exams]').getByRole('button', { name: 'Roll for them' }).click({ timeout: 1500 }).catch(() => {});   // a bot-played character rolls its own check, so the button may already be gone
