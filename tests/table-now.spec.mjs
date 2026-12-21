@@ -102,10 +102,10 @@ test('@quick nowState in combat: my turn, a bot, a monster by hand, someone else
 });
 
 test('@quick nowState: a legacy tracker round with no table encounter shows Next turn to the DM only', () => {
-  const g = { ...base(), proj: { round: 2, rows: [{ name: 'Thorn', active: true }, { name: 'Imp' }] } };
+  const g = { ...base(), proj: { round: 2, rows: [{ name: 'Thorn', total: 17, active: true }, { name: 'Imp', total: 9 }] } };
   expect(nowState(g, 'D', { isDM: true })).toMatchObject({ chip: 'Tracker', text: 'Round 2 · Thorn', actions: [{ id: 'tracker-next' }] });
   expect(nowState(g, 'P')).toMatchObject({ chip: 'Tracker', text: "Round 2 · Thorn's turn", actions: [] });
-  expect(nowState({ ...g, proj: { round: 1, rows: [{ name: 'Thorn' }] } }, 'D', { isDM: true }).text, 'rows but nobody active yet: the DM can start').toBe('Round 1 · not started');
+  expect(nowState({ ...g, proj: { round: 1, rows: [{ name: 'Thorn', total: 17 }] } }, 'D', { isDM: true }).text, 'rows but nobody active yet: the DM can start').toBe('Round 1 · not started');
 });
 
 test('@quick every step a person can take has a home on screen, and the registry names only real steps', () => {
@@ -167,4 +167,25 @@ test('pickMonsters steers away from recently picked names when there is room', a
   const pool = ['A', 'B', 'C', 'D', 'E'].map(name => ({ name, cr: '1/4', size: 'Medium' }));
   let n = 0; const rng = () => ((n++ * 0.37) % 1);
   for (let i = 0; i < 20; i++) for (const m of pickMonsters(pool, [1], rng, { avoid: ['A', 'B'] })) expect(['A', 'B']).not.toContain(m.name);
+});
+
+test('@quick Populate\'s monster rows (initiative 0) never take Start encounter away; rows with initiative do (run-1 F1)', () => {
+  const owl = { ...base(), proj: { round: 1, rows: [{ name: 'Giant Owl 1', total: 0, active: true, kind: 'monster' }] } };
+  const n = nowState(owl, 'D', { isDM: true });
+  expect(n.chip).not.toBe('Tracker'); expect(n.actions.map(a => a.id)).toContain('open-enc');
+  const fight = { ...base(), proj: { round: 1, rows: [{ name: 'Giant Owl 1', total: 14, active: true, kind: 'monster' }] } };
+  expect(nowState(fight, 'D', { isDM: true }).chip).toBe('Tracker');
+});
+
+test('@quick Populate plans through doors: every sample map gets monsters and a reward away from the start (run-1 F2)', async () => {
+  const { SAMPLES, sampleMap } = await import('../src/map/samples.js'), { place, rewardSpot, distances } = await import('../src/map/scene.js');
+  for (const s of SAMPLES) {
+    const m = sampleMap(s), start = { x: s.start[0], y: s.start[1] };
+    let n = 0; const rng = () => ((n++ * 0.61803) % 1);
+    const spots = place(m, [{ sz: 1 }, { sz: 1 }], start, rng, { taken: [start] });
+    expect(spots.filter(Boolean).length, `${s.id}: monsters placed`).toBeGreaterThan(0);
+    const r = rewardSpot(m, start, [start]), d = distances(m, start);
+    expect(r, `${s.id}: a reward spot`).not.toBeNull();
+    expect(d.get(r.y * m.w + r.x), `${s.id}: the reward is a real walk away`).toBeGreaterThanOrEqual(8);
+  }
 });

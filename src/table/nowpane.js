@@ -3,7 +3,7 @@ import { nowState, nameOf } from './now.js';
 import { activeKey } from './encounter.js';
 import { playTurn } from './botrun.js';
 import { rollInitiative } from './encpane.js';
-import { startEncounter } from './snapctl.js';
+import { startEncounter, endEncounter, lastRoundSnap, restoreSnap } from './snapctl.js';
 
 const mem = { rollingAt: 0, lastNext: 0, timer: null };
 
@@ -14,6 +14,9 @@ export function renderNow({ table: t, g, me, isDM, $, opts = {} }) {
   const now = nowState(g, me, { isDM, autoMon: opts.autoMon, offer: opts.offer, memberName: opts.memberName, rollingMs: mem.rollingAt ? Date.now() - mem.rollingAt : 0 });
   const act = activeKey(g), run = {
     'open-enc': () => startEncounter(t, g),
+    'end-enc': () => endEncounter(t, g),
+    'monsters-leave': () => { for (const k of (g.enc.order || []).filter(k => k[0] === 'm' && !g.enc.down[k] && g.pos[k])) t.submit('g/down', { key: k }); },
+    'rewind-round': () => { const r = lastRoundSnap(t); if (r) restoreSnap(t, g, r); else opts.say && opts.say('No round snapshot to rewind to.'); },
     'release-move': () => t.submit('g/qgo', {}),
     'unqueue': a => t.submit('g/unqueue', { id: a.qid }),
     'auto-init': () => t.submit('g/init', { rolls: rollInitiative(g) }),

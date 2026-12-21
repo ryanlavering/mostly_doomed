@@ -24,6 +24,7 @@ export function captureNow(t, g, kind, label, auto = false) {
 /** Put the table back as the snapshot had it: the DM-local record, tracker and rules here, then the public layer for everyone. */
 export function restoreSnap(t, g, snap) {
   const p = pdx();
+  try { p && p.dropUndo && p.dropUndo(); } catch {}   // a sheet Undo from before the restore would undo the restore's characters
   putRawLocal(t, snap.local);
   for (const [k, v] of Object.entries(snap.rules || {})) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch {} }
   if (p && p.bag) { p.bag.init = snap.tracker ? JSON.parse(JSON.stringify(snap.tracker)) : { rows: [], turn: 0, round: 1 }; try { p.save(); } catch {} try { if (typeof p.renderLog === 'function') p.renderLog(); } catch {} }
@@ -44,3 +45,5 @@ export function autoSnapshot(t, g) {
   return captureNow(t, g, 'snap', `Start of round ${e.round}`, true);
 }
 export function deleteSnap(t, at) { saveStore(t, dropSnap(loadStore(t), at)); }
+/** The newest automatic round snapshot (the DM's way back from a wipe), else the start of the encounter. */
+export function lastRoundSnap(t) { const st = loadStore(t), autos = st.snaps.filter(x => x.auto); return autos[autos.length - 1] || st.initial || null; }

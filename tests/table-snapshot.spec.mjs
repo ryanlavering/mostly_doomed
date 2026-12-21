@@ -124,3 +124,20 @@ test('leaveNote warns only the DM who still has others at the table', () => {
   expect(game.leaveNote(v({ me: 'p2' }))).toBe('');
   expect(game.leaveNote(v({ game: { dm: null }, host: 'dm' }))).toContain('DM');
 });
+
+test('defeat: when nobody on the party side is up the turns stop; monsters leaving ends it as a win (run-1 F3)', async () => {
+  const { nowState } = await import('../src/table/now.js');
+  let g = table();
+  g = red(g, op('g/enc', {}));
+  g = { ...g, enc: { ...g.enc, phase: 'combat', order: ['m:Orc 1', 'c:thorn'], init: { 'm:Orc 1': 12, 'c:thorn': 9 }, turn: 0, round: 3, acts: {}, down: {} } };
+  g = red(g, op('g/down', { key: 'c:thorn' }));
+  expect(g.enc.defeat).toEqual({ round: 3 });
+  const round = g.enc.round;
+  for (let i = 0; i < 5; i++) g = red(g, op('g/endturn', {}, 'dm', 10 + i));
+  expect(g.enc.round, 'no empty rounds after the party falls').toBe(round);
+  const dmStrip = nowState(g, 'dm', { isDM: true });
+  expect(dmStrip.text).toContain('party is down'); expect(dmStrip.actions.map(a => a.id)).toEqual(['rewind-round', 'monsters-leave', 'end-enc']);
+  expect(nowState(g, 'p2').actions).toEqual([]);
+  g = red(g, op('g/down', { key: 'm:Orc 1' }));
+  expect(g.enc.phase).toBe('free'); expect(g.enc.defeat).toBeUndefined();
+});

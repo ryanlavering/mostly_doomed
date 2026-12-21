@@ -102,6 +102,7 @@ export function tickBots(t, g, pd, state, opts = {}) {
   if (g.enc && g.enc.phase === 'free') { tickFree(t, g, pd, state, opts); return; }
   const k = activeKey(g);
   if (!k || !g.enc || g.enc.phase !== 'combat') { state.done = ''; return; }
+  if (g.enc.defeat) return;   // the party is down: nobody takes a turn until the DM chooses
   const id = `${g.enc.round}:${g.enc.turn}:${k}`;
   const v = t.view(); if (state.done === id || !botKey(g, k, opts.autoMonsters, v.me, v.me === (g.dm || v.host))) return;
   state.done = id;

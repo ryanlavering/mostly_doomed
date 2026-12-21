@@ -38,7 +38,7 @@ export function distances(map, start) {
       if (!dx && !dy) continue;
       const x = c.x + dx, y = c.y + dy, k = y * map.w + x;
       if (d.has(k) || x < 0 || y < 0 || x >= map.w || y >= map.h) continue;
-      const kind = kindAt(map, x, y); if (blocks(kind) && kind !== 'u') continue;
+      const kind = kindAt(map, x, y); if (blocks(kind) && kind !== 'u' && kind !== 'D' && kind !== 'L') continue;   // a closed or locked door is a way through for planning (run-1 F2: Crypt and Tavern had no cell beyond the entry room); it is never a place to put anything (plain())
       if (dx && dy && (blocks(kindAt(map, c.x + dx, c.y)) || blocks(kindAt(map, c.x, c.y + dy)))) continue;
       d.set(k, base + 1); q.push({x, y});
     }

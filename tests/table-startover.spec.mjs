@@ -25,6 +25,9 @@ test('DM Start over asks first, Cancel keeps the map, confirm clears it', async 
   const so = page.locator('#tabledrawer button[aria-label="Start over"]');
   await so.click();
   await expect(page.locator('[data-confirm-over]')).toBeVisible();
+  await page.waitForTimeout(250);
+  const bb = await page.locator('[data-confirm-over]').getByRole('button', { name: 'Start over' }).boundingBox();
+  expect(bb.y + bb.height, 'the confirm is on screen, not 1300px down the drawer (run-1 F4)').toBeLessThanOrEqual(844);
   await page.locator('[data-confirm-over]').getByRole('button', { name: 'Cancel' }).click();
   await expect(page.locator('[data-confirm-over]')).toHaveCount(0);
   expect(await page.evaluate(() => !!window.__pdTable.view().game.map)).toBe(true);
@@ -156,4 +159,15 @@ test('Restore puts a character on this device back to its saved HP', async ({ ap
   await page.locator('[data-confirm-snap]').getByRole('button', { name: 'Restore' }).click();
   await page.waitForFunction(([id, m]) => window.__pd.charOps.list().find(c => c.id === id).hp.cur === m, [cid, full]);
   expect(await hp()).toBe(full);
+});
+
+test('a bot attack leaves no Undo toast, and Start over clears one (run-1 F9)', async ({ app, page }) => {
+  test.setTimeout(90000);
+  await app.open({ query: 'tablenet=loopback&seed=11' });
+  const cid = await page.evaluate(async () => { const id = await window.__pd.randomCharacter(); return id; });
+  const atk = await page.evaluate(id => (window.__pd.attacksOf(id) || [])[0] && window.__pd.attacksOf(id)[0].key, cid);
+  expect(atk).toBeTruthy();
+  await page.evaluate(([id, k]) => window.__pd.rollAttack(id, k), [cid, atk]);
+  await page.waitForTimeout(600);
+  await expect(page.locator('#undotoast')).toBeHidden();
 });

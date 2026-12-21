@@ -67,7 +67,8 @@ export function nowState(g, me, opts = {}) {
   const out = {stage, chip: STAGES.find(s => s.id === stage).title, text: '', actions: [], waiting};
   const act = (id, label, extra = {}) => out.actions.push({id, label, ...extra});
   const q = e && e.queue || [], myQ = q.filter(x => x.a === me);
-  const rows = g.proj && g.proj.rows || [], legacy = !e && rows.length ? (rows.find(r => r.active) || {name: ''}) : null;
+  // A fight run from the Log tab: no table encounter, and either no map or rows with initiative rolled. Rows Populate adds (total 0) are scenery, not a fight: they must never take Start encounter away (playtest run 1, F1).
+  const rows = g.proj && g.proj.rows || [], legacy = !e && rows.length && (!g.map || rows.some(r => r.total > 0)) ? (rows.find(r => r.active) || {name: ''}) : null;
   if (legacy) {   // a DM running a fight from the Log tab: no table encounter
     out.chip = 'Tracker';
     out.text = `Round ${g.proj.round}${legacy.name ? ` · ${isDM ? legacy.name : legacy.name + '\'s turn'}` : ' · not started'}`;
@@ -97,6 +98,11 @@ export function nowState(g, me, opts = {}) {
   } else if (stage === 'combat') {
     const key = activeKey(g), who = key ? plays(g, key, me, opts) : 'other', nm = key ? nameOf(g, key) : '?', u = key && e.acts[key] || {}, rnd = `Round ${e.round}`;
     out.chip = rnd;
+    if (e.defeat) {   // run-1 F3: the party is down
+      out.text = isDM ? 'The party is down. Choose what happens.' : 'The party is down. Waiting for the DM.';
+      if (isDM) { act('rewind-round', 'Rewind'); act('monsters-leave', 'Monsters leave'); act('end-enc', 'End encounter'); }
+      return out;
+    }
     if (who === 'me') {
       out.text = `${isMonster(key) ? `${nm}: you play it` : `Your turn: ${nm}`}${feet(g, key)}`;
       if (isMonster(key)) act('play-turn', `Play ${nm}'s turn`);
@@ -119,7 +125,7 @@ export function nowState(g, me, opts = {}) {
     Homes: strip | card (the stage card) | board | needs (the Needs you band) | more:<section> | menu (the library's start menu). */
 export const STEP_UI = {
   'enter': 'menu', 'bring-char': 'card', 'share-char': 'card', 'seat-char': 'card', 'claim-char': 'card',
-  'pick-map': 'card', 'place-party': 'card', 'populate': 'card', 'rules': 'more:tools', 'move-free': 'board', 'open-enc': 'strip', 'rewind': 'board',
+  'pick-map': 'card', 'place-party': 'card', 'populate': 'card', 'rules': 'more:tools', 'move-free': 'board', 'open-enc': 'strip', 'rewind': 'board', 'defeat-choice': 'strip',
   'queue-move': 'board', 'release-move': 'strip', 'reveal-manual': 'more:tools', 'door': 'card', 'take-loot': 'card', 'end-enc': 'card',
   'roll-init': 'strip', 'auto-init': 'strip',
   'turn-move': 'board', 'turn-action': 'strip', 'turn-bonus': 'strip', 'opp-attack': 'needs', 'apply-effect': 'needs', 'area': 'needs',

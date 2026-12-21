@@ -33,6 +33,7 @@ export function afterChange(g) {
 export function checkEnd(g) {
   const e = g.enc;
   if (!e || e.phase !== 'combat') return g;
+  if (!e.defeat) { const party = e.order.filter(k => !isMonsterKey(k)); if (party.length && party.every(k => e.down[k] || !g.pos[k]) && !e.order.filter(isMonsterKey).every(k => e.down[k] || !g.pos[k])) return {...g, enc: {...e, defeat: {round: e.round}}}; }   // PD-348 run-1 F3: nobody on the party's side is up: the turns stop and the DM chooses (rewind, the monsters leave, end), instead of the rounds running on
   const foes = e.order.filter(isMonsterKey);
   if (foes.every(k => e.down[k] || !g.pos[k])) return {...g, enc: {...fresh(), down: e.down, report: {rounds: e.round, foes: foes.map(k => k.slice(2)), party: e.order.filter(k => !isMonsterKey(k) && e.down[k]).length}}};   // the summary the card shows
   return g;
@@ -87,7 +88,7 @@ export function reduceEnc(g, op, ctx, h) {   // h: {dm, owns(g, a, key), keyOk}
     }
     case 'g/endturn': {
       const k = activeKey(g);
-      if (!k || !(isDM || h.owns(g, a, k))) return g;
+      if (!k || e.defeat || !(isDM || h.owns(g, a, k))) return g;
       const nx = nextLive(e, e.turn, g.pos);
       if (!nx) return g;
       return {...g, enc: {...e, turn: nx.turn, round: e.round + (nx.wrapped ? 1 : 0), acts: {}}};

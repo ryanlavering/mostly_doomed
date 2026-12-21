@@ -90,10 +90,13 @@ function assemble({ t, g, me, isDM, $, B, board, tools, nowOpts }) {
     const over = $('button', { class: 'small', 'aria-label': 'Start over', title: 'End the encounter and clear the map for everyone', onclick: () => { inbox.confirmOver = true; t.emit('state'); } }, 'Start over');
     if (h) { h.replaceWith(row); row.append(h, $('div', { class: 'row' }, edit, over)); }
     if (inbox.confirmOver) { const init = loadStore(t).initial;   // PD-348.10: Start over goes back to how the encounter started; with no start on record it clears the table
-      out.push($('div', { class: 'card', role: 'alertdialog', 'aria-label': 'Start over?', 'data-confirm-over': '' }, $('h2', {}, 'Start over?'),
+      const cc = $('div', { class: 'card', role: 'alertdialog', 'aria-label': 'Start over?', 'data-confirm-over': '' }, $('h2', {}, 'Start over?'),
         $('p', {}, init ? `Go back to how this encounter started (${init.pub.map ? init.pub.map.label || 'the map' : 'no map'}, ${Object.keys(init.pub.pos).length} tokens). Everything since is discarded, for everyone.` : 'No starting point is saved for this table, so this clears the encounter, the map, tokens and hidden monsters for everyone. Your saved maps and characters stay.'),
         $('div', { class: 'row' }, $('button', { onclick: () => { inbox.confirmOver = false; if (init) restoreSnap(t, g, init); else { t.submit('g/leave', {}); clearLocal(t); applyInit({ rows: [], turn: 0, round: 1 }); } t.emit('state'); } }, 'Start over'),
-          $('button', { class: 'small', onclick: () => { inbox.confirmOver = false; t.emit('state'); } }, 'Cancel')))); }
+          $('button', { class: 'small', onclick: () => { inbox.confirmOver = false; t.emit('state'); } }, 'Cancel')));
+      out.splice(1, 0, cc);   // right under the Now strip, not after the board where it looked like a dead button (run-1 F4)
+      if (!inbox.overShown) { inbox.overShown = true; setTimeout(() => { try { cc.scrollIntoView({ block: 'nearest' }); } catch {} }, 60); } }
+    else inbox.overShown = false;
   }
   out.push(...B.needs);
   if (stage === 'party') {   // the party is the stage card until a map exists; choosing a map is its last step

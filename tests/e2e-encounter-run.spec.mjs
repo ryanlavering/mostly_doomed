@@ -25,6 +25,7 @@ test('solo table: start game, party of three bots, populate, start encounter, pl
   const done = await page.waitForFunction(() => {
     const g = window.__pdTable.view().game, e = g.enc; if (!e) return 'stopped';
     if (e.phase === 'free') return 'ended';
+    if (e.defeat) return 'defeat';   // the party fell: the turns stop and the DM chooses (run-1 F3)
     const live = Object.keys(g.pos).filter(k => k[0] === 'c' && !e.down[k]).length;
     return e.round > 12 ? 'rounds' : null;
   }, null, { timeout: 200000 }).then(h => h.jsonValue());
@@ -32,6 +33,6 @@ test('solo table: start game, party of three bots, populate, start encounter, pl
   fs.mkdirSync('test-results/replays', { recursive: true }); fs.writeFileSync('test-results/replays/e2e-solo.json', JSON.stringify(replay));
   await info.attach('replay', { path: 'test-results/replays/e2e-solo.json' });
   const kinds = new Set(replay.map(o => o.k));
-  expect(['ended', 'rounds']).toContain(done);
+  expect(['ended', 'rounds', 'defeat']).toContain(done);
   for (const k of ['g/enc', 'g/init', 'g/endturn', 'g/seat', 'g/move']) expect(kinds.has(k), k).toBe(true);
 });
