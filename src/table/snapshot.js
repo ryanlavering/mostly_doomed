@@ -41,7 +41,7 @@ export function addSnap(store, snap) {
 }
 export const dropSnap = (store, at) => ({...store, snaps: (store.snaps || []).filter(x => x.at !== at)});
 /** The payload for the DM-only g/restore op: the public layer only, so no secret ever travels. */
-export const restoreOp = snap => ({pub: snap.pub});
+export const restoreOp = snap => ({pub: snap.pub, label: snap.label});
 /** What to apply to each character to bring the table's HP back to the snapshot: [{cid, heal} | {cid, dmg}], only where it differs. */
 export function hpDeltas(g, snap) {
   const now = partyOf(g), out = [];

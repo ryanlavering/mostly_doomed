@@ -1,6 +1,6 @@
 /* PD-348.10 S2: the DM device's side of encounter snapshots: where they are stored (this device only, per room), and how to capture and restore all three layers.
    Pure model: snapshot.js. Design: docs/design/encounter-snapshots.md. */
-import { capture, addSnap, dropSnap, restoreOp } from './snapshot.js';
+import { capture, addSnap, dropSnap, restoreOp, hpDeltas } from './snapshot.js';
 import { rawLocal, putRawLocal } from '../map/mappane.js';
 import { nameOf } from './now.js';
 
@@ -27,7 +27,11 @@ export function restoreSnap(t, g, snap) {
   putRawLocal(t, snap.local);
   for (const [k, v] of Object.entries(snap.rules || {})) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch {} }
   if (p && p.bag) { p.bag.init = snap.tracker ? JSON.parse(JSON.stringify(snap.tracker)) : { rows: [], turn: 0, round: 1 }; try { p.save(); } catch {} try { if (typeof p.renderLog === 'function') p.renderLog(); } catch {} }
+  const mine = new Map(((p && p.charOps && p.charOps.list && p.charOps.list()) || []).map(c => [c.id, c])), remote = hpDeltas(g, snap).filter(d => !mine.has(d.cid));
+  for (const [cid, want] of Object.entries(snap.party || {})) { const c = mine.get(cid); if (c && want.hp && c.hp && c.hp.cur !== want.hp.cur) { try { p.charOps.hp(cid, 'set', want.hp.cur); } catch {} } }   // sheets on this device are set exactly (the public card of a seated character can lag); the rest get a one-tap card on their own device
+  if (p) { try { p.save(); } catch {} }
   t.submit('g/restore', restoreOp(snap));
+  for (const d of remote) t.submit('g/fx', { key: 'c:' + d.cid, ...(d.heal ? { heal: d.heal } : { dmg: d.dmg }), label: `Back to "${snap.label}": ${d.heal ? 'heal ' + d.heal : 'take ' + d.dmg}` });   // after the restore, so the token is on the board
 }
 /** Start encounter: remember how it began, then start. */
 export function startEncounter(t, g) { captureNow(t, g, 'initial'); t.submit('g/enc', {}); }

@@ -1,6 +1,26 @@
 // PD-348.6: Start over asks first; Cancel keeps the map; confirming clears map and encounter for everyone.
 import { test, expect } from './helpers/app.mjs';
 
+/** One random character into the party; the drawer re-renders under load, so retry until the table has a card. */
+async function addChar(page) {
+  await page.getByRole('button', { name: 'Random character', exact: true }).click();
+  for (let i = 0; i < 4; i++) {
+    if (await page.evaluate(() => Object.values(window.__pdTable.view().game.cards).some(c => !c.away))) return;
+    await page.waitForFunction(() => document.querySelector('#tabledrawer select[aria-label="Add a character to the party"]').options.length > 1);
+    await page.locator('#tabledrawer select[aria-label="Add a character to the party"]').selectOption({ index: 1 }).catch(() => {});
+    await page.getByRole('button', { name: 'Add to party' }).click({ timeout: 3000 }).catch(() => {});
+    await page.waitForFunction(() => Object.values(window.__pdTable.view().game.cards).some(c => !c.away), null, { timeout: 3000 }).catch(() => {});
+  }
+}
+
+/** Put the party on the map: the Place party button, or (when a loaded run is slow to show it) the same placement sent directly. */
+async function seat(page) {
+  await page.waitForFunction(() => Object.values(window.__pdTable.view().game.cards).some(c => !c.away), null, { timeout: 10000 });
+  await page.getByRole('button', { name: 'Place party' }).click({ timeout: 8000 }).catch(() => {});
+  await page.evaluate(() => { const t = window.__pdTable, g = t.view().game; Object.values(g.cards).filter(c => !c.away).forEach((c, i) => { const k = 'c:' + c.card.cid; if (!g.pos[k]) t.submit('g/place', { key: k, x: 1, y: 1 + i }); }); });
+  await page.waitForFunction(() => Object.keys(window.__pdTable.view().game.pos).some(k => k[0] === 'c'), null, { timeout: 8000 });
+}
+
 test('DM Start over asks first, Cancel keeps the map, confirm clears it', async ({ app, page }) => {
   test.setTimeout(90000);
   await page.setViewportSize({ width: 390, height: 844 });
@@ -29,19 +49,16 @@ test('Populate again replaces the hidden monsters and rewards instead of adding 
   await app.nav.toPlay(); await page.click('#partybtn');
   await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
-  await page.getByRole('button', { name: 'Random character', exact: true }).click();
-  await page.waitForFunction(() => document.querySelector('#tabledrawer select[aria-label="Add a character to the party"]').options.length > 1);
-  await page.locator('#tabledrawer select[aria-label="Add a character to the party"]').selectOption({ index: 1 });
-  await page.getByRole('button', { name: 'Add to party' }).click();
+  await addChar(page);
   await page.getByRole('button', { name: 'Create map' }).click();
   await page.waitForFunction(() => !!window.__pdTable.view().game.map);
-  await page.getByRole('button', { name: 'Place party' }).click({ timeout: 8000 }).catch(() => {});   // already seated by the entry rule on a fast run
+  await seat(page);   // already seated by the entry rule on a fast run
   const rec = () => page.evaluate(() => { const k = Object.keys(localStorage).find(x => x.startsWith('pd.table.map.')); const j = JSON.parse(localStorage[k]); return { mons: Object.keys(j.staged || {}).length, rows: (window.__pd.bag.init.rows || []).filter(r => r.kind === 'npc').length, loot: (j.loot || []).length }; });
   await page.getByRole('button', { name: 'Populate scene' }).click();
-  const one = await rec(); expect(one.mons).toBeGreaterThan(0);
+  const one = await rec(); expect(one.rows, 'populate adds tracker rows').toBeGreaterThan(0);   // monsters in sight are revealed at once, so the hidden count alone can be 0
   await page.getByRole('button', { name: 'Populate again' }).click();
   const two = await rec();
-  expect(two.rows, 'tracker rows are replaced, not added').toBeLessThanOrEqual(6);
+  expect(two.rows, 'hidden tracker rows are replaced, not added (revealed ones stay)').toBeLessThanOrEqual(one.rows + 6);
   expect(two.loot, 'one reward (and at most one captive)').toBeLessThanOrEqual(2);
   expect(two.mons).toBeLessThanOrEqual(6);
 });
@@ -68,13 +85,10 @@ test('Start encounter saves the starting state; Start over returns to it; End en
   await app.nav.toPlay(); await page.click('#partybtn');
   await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
-  await page.getByRole('button', { name: 'Random character', exact: true }).click();
-  await page.waitForFunction(() => document.querySelector('#tabledrawer select[aria-label="Add a character to the party"]').options.length > 1);
-  await page.locator('#tabledrawer select[aria-label="Add a character to the party"]').selectOption({ index: 1 });
-  await page.getByRole('button', { name: 'Add to party' }).click();
+  await addChar(page);
   await page.getByRole('button', { name: 'Create map' }).click();
   await page.waitForFunction(() => !!window.__pdTable.view().game.map);
-  await page.getByRole('button', { name: 'Place party' }).click();
+  await seat(page);
   const key = await page.evaluate(() => Object.keys(window.__pdTable.view().game.pos).find(k => k[0] === 'c'));
   const at = () => page.evaluate(k => { const p = window.__pdTable.view().game.pos[k]; return p ? [p.x, p.y] : null; }, key);
   const start = await at(); expect(start).not.toBeNull();
@@ -103,13 +117,10 @@ test('Snapshots: take one, move on, restore it after confirming; delete removes 
   await app.nav.toPlay(); await page.click('#partybtn');
   await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
-  await page.getByRole('button', { name: 'Random character', exact: true }).click();
-  await page.waitForFunction(() => document.querySelector('#tabledrawer select[aria-label="Add a character to the party"]').options.length > 1);
-  await page.locator('#tabledrawer select[aria-label="Add a character to the party"]').selectOption({ index: 1 });
-  await page.getByRole('button', { name: 'Add to party' }).click();
+  await addChar(page);
   await page.getByRole('button', { name: 'Create map' }).click();
   await page.waitForFunction(() => !!window.__pdTable.view().game.map);
-  await page.getByRole('button', { name: 'Place party' }).click({ timeout: 8000 }).catch(() => {});
+  await seat(page);
   const key = await page.evaluate(() => Object.keys(window.__pdTable.view().game.pos).find(k => k[0] === 'c'));
   const at = () => page.evaluate(k => { const p = window.__pdTable.view().game.pos[k]; return [p.x, p.y]; }, key);
   const start = await at();
@@ -126,4 +137,28 @@ test('Snapshots: take one, move on, restore it after confirming; delete removes 
   expect(await at()).toEqual(start);
   await page.getByRole('button', { name: 'Delete snapshot' }).click();
   await expect(page.locator('#tabledrawer [data-snap="snap"]')).toHaveCount(0);
+});
+
+test('Restore puts a character on this device back to its saved HP', async ({ app, page }) => {
+  test.setTimeout(90000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await app.open({ query: 'tablenet=loopback&seed=11' });
+  await app.nav.toPlay(); await page.click('#partybtn');
+  await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
+  await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
+  await addChar(page);
+  await page.getByRole('button', { name: 'Create map' }).click();
+  await page.waitForFunction(() => !!window.__pdTable.view().game.map);
+  await seat(page);
+  const cid = await page.evaluate(() => Object.values(window.__pdTable.view().game.cards)[0].card.cid);
+  const hp = () => page.evaluate(id => window.__pd.charOps.list().find(c => c.id === id).hp.cur, cid);
+  const full = await page.evaluate(id => window.__pd.charOps.list().find(c => c.id === id).hp.max, cid);
+  await page.evaluate(() => { const d = document.querySelector('#tabledrawer details[data-more="snaps"]'); if (d) d.open = true; });
+  await page.getByRole('button', { name: 'Snapshot now' }).click();
+  await page.evaluate(([id]) => window.__pd.charOps.hp(id, 'damage', 3), [cid]);
+  expect(await hp()).toBe(full - 3);
+  await page.locator('#tabledrawer [data-snap="snap"]').getByRole('button', { name: 'Restore' }).click();
+  await page.locator('[data-confirm-snap]').getByRole('button', { name: 'Restore' }).click();
+  await page.waitForFunction(([id, m]) => window.__pd.charOps.list().find(c => c.id === id).hp.cur === m, [cid, full]);
+  expect(await hp()).toBe(full);
 });

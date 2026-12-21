@@ -98,3 +98,21 @@ test('automatic round snapshots keep only the newest few and never push out the 
   expect(s.snaps.filter(x => x.auto).map(x => x.label)).toEqual(['Start of round 4', 'Start of round 5', 'Start of round 6']);
   expect(s.snaps.some(x => x.label === 'mine')).toBe(true);
 });
+
+test('g/restore carries its label for players, and a g/fx after it lands on the restored token', () => {
+  let g = table();
+  const snap = capture(g, { kind: 'snap', label: 'Before the bridge' });
+  g = red(g, op('g/place', { key: 'c:thorn', x: 3, y: 3 }));
+  g = red(g, op('g/restore', { pub: snap.pub, label: snap.label }, 'dm', 7));
+  expect(g.restored).toEqual({ label: 'Before the bridge', at: 7 });
+  g = red(g, op('g/fx', { key: 'c:thorn', heal: 7, label: 'Back to "Before the bridge": heal 7' }, 'dm', 8));
+  expect(g.fx.map(f => [f.key, f.kind, f.n])).toEqual([['c:thorn', 'heal', 7]]);
+});
+
+test('moving the party to another map keeps the characters and their HP (arrive as they left)', () => {
+  let g = table();
+  g = { ...g, cards: { dm: { card: { cid: 'thorn', name: 'Thorn', hp: { cur: 4, max: 12 }, conds: [] } } } };
+  const after = red(g, op('g/leave', {}));
+  expect(after.map).toBeNull(); expect(after.pos).toEqual({});
+  expect(after.cards.dm.card.hp).toEqual({ cur: 4, max: 12 });
+});
