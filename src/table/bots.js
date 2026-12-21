@@ -3,7 +3,7 @@
    me: {key, hp, maxHp, speed (ft), role: 'melee'|'ranged'|'support', attacks: [{key, reach (ft), range (ft, ranged only), ranged}], heal: {key, range} | null}
    Steps: {t:'move', path}, {t:'dash'}, {t:'disengage'}, {t:'attack', target, attack}, {t:'heal', target, heal}, {t:'word', target} (bonus action), {t:'give', target} (a healing potion to an ally), {t:'endturn'} */
 import { findPath } from '../map/path.js';
-import { isMonsterKey, isOut } from './encounter.js';
+import { isMonsterKey, isOut, captives } from './encounter.js';
 
 const cheb = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) * 5;   // feet, 5-ft cells
 const gap = (a, b) => Math.max(0, Math.max(Math.abs(a.x - b.x) - ((a.x < b.x ? (a.sz || 1) : (b.sz || 1)) - 1), Math.abs(a.y - b.y) - ((a.y < b.y ? (a.sz || 1) : (b.sz || 1)) - 1))) * 5;
@@ -12,7 +12,7 @@ const live = g => k => g.pos[k] && !(g.enc && g.enc.down[k]);
 export function foesOf(g, key) { return Object.keys(g.pos).filter(k => isMonsterKey(k) !== isMonsterKey(key) && live(g)(k)); }
 export function alliesOf(g, key) { return Object.keys(g.pos).filter(k => k !== key && isMonsterKey(k) === isMonsterKey(key) && live(g)(k)); }
 const nearest = (g, key, list) => list.map(k => ({k, d: gap(g.pos[key], g.pos[k])})).sort((a, b) => a.d - b.d || (a.k < b.k ? -1 : 1))[0] || null;
-const others = (g, key) => Object.entries(g.pos).filter(([k]) => k !== key).map(([k, p]) => ({...p, hostile: isMonsterKey(k) !== isMonsterKey(key) && !isOut(g, k)}));
+const others = (g, key) => Object.entries(g.pos).filter(([k]) => k !== key).map(([k, p]) => ({...p, hostile: isMonsterKey(k) !== isMonsterKey(key) && !isOut(g, k)})).concat(captives(g));
 
 /** The cells within `reach` feet of the target's edge, nearest first by path cost: where a mover wants to end. */
 function approach(g, key, target, reach, budgetFt, diag) {
@@ -53,7 +53,7 @@ export function plan(g, me, opts = {}) {
   const foes = foesOf(g, key), role = me.role || 'melee', hurt = me.hp <= Math.ceil(me.maxHp / 4);
   if (!foes.length) return [{t: 'endturn'}];
   const atk = [...(me.attacks || [])].sort((a, b) => (role === 'ranged' ? (b.range || 0) - (a.range || 0) : (b.reach || 5) - (a.reach || 5)))[0] || null;
-  let speed = me.speed || 30, here = {...pos}, state = g;
+  let dashed = false, speed = me.speed || 30, here = {...pos}, state = g;
   const move = (p, ft) => { const path = trim(state, key, p, ft, diag); if (!path.length) return 0; steps.push({t: 'move', path}); const last = path[path.length - 1]; here = {...here, x: last.x, y: last.y}; state = {...state, pos: {...state.pos, [key]: here}}; return p.ft; };
   const near = () => nearest(state, key, foesOf(state, key));
   const strike = () => { const n = near(); if (!n || !atk) return false; const reach = atk.ranged ? (atk.range || 30) : (atk.reach || 5); if (n.d > reach) return false; steps.push({t: 'attack', target: n.k, attack: atk.key}); return true; };
@@ -89,20 +89,22 @@ export function plan(g, me, opts = {}) {
   }
   const n0 = near(), reach = atk ? (atk.ranged ? (atk.range || 30) : (atk.reach || 5)) : 5;
   // 3. Ranged: do not stand in melee; step back first (disengage), then shoot.
-  if (role === 'ranged' && atk && n0 && n0.d <= 5) {
+  if (role === 'ranged' && atk && atk.ranged && n0 && n0.d <= 5) {   // Disengage is an action, so it cannot be followed by a shot: use a melee weapon when there is one, else step back (it may be hit for it) and shoot
+    const blade = (me.attacks || []).find(a => !a.ranged && n0.d <= (a.reach || 5));
+    if (blade) { steps.push({t: 'attack', target: n0.k, attack: blade.key}); return [...steps, {t: 'endturn'}]; }
     const w = away(state, key, foesOf(state, key), Math.min(speed, 15), diag);
-    if (w) { steps.push({t: 'disengage'}); move(w, 15); }
+    if (w) move(w, 15);
   }
   // 4. Close the distance: walk, and dash when a normal move would not arrive.
   const n1 = near();
   if (n1 && atk && n1.d > reach) {
     const p = approach(state, key, n1.k, reach, speed, diag);
     if (p) {
-      if (p.ft > speed && p.ft <= speed * 2) { steps.push({t: 'dash'}); speed *= 2; }
+      if (p.ft > speed && p.ft <= speed * 2) { steps.push({t: 'dash'}); speed *= 2; dashed = true; }
       move(p, speed);
     }
   }
-  strike();
+  if (!dashed) strike();   // Dash was the action
   return [...steps, {t: 'endturn'}];
 }
 

@@ -4,7 +4,7 @@ import { decode } from '../map/grid.js';
 import { cleanCard, rowCid } from './project.js';
 import { pathCost, fits, stands, overlaps } from '../map/path.js';
 import { provokes } from '../map/oa.js';
-import { reduceEnc, afterChange, activeKey, tidOf, roundOf, isOut } from './encounter.js';
+import { reduceEnc, afterChange, activeKey, tidOf, roundOf, isOut, captives } from './encounter.js';
 import { targets, clean as cleanTpl, ABILITIES } from '../map/template.js';
 export const FEED_MAX = 200, IMG_MAX = 12000;
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
@@ -20,11 +20,12 @@ const condsOf = (g, key) => { const r = g.proj && g.proj.rows.find(x => key[0] =
 const keyOk = k => typeof k === 'string' && /^[cm]:.{1,38}$/.test(k);
 const activeCid = g => { const r = g.proj && g.proj.rows.find(x => x.active); return r && rowCid(Object.values(g.cards), r); };
 const tokenOf = (g, key) => g.pos[key] && {...g.pos[key]};
-const othersOf = (g, key) => Object.entries(g.pos).filter(([k]) => k !== key).map(([k, p]) => ({...p, hostile: k[0] !== key[0] && !isOut(g, k)}));
+const othersOf = (g, key) => Object.entries(g.pos).filter(([k]) => k !== key).map(([k, p]) => ({...p, hostile: k[0] !== key[0] && !isOut(g, k)})).concat(captives(g));
 /** Everyone who could react to `key` moving, as map/oa.js provokes() wants them. */
 export const reactorsFor = (g, key) => Object.entries(g.pos).filter(([k]) => k !== key).map(([k, p]) => ({key: k, ...p, hostile: k[0] !== key[0] && !isOut(g, k), reacted: (g.reacted || {})[k] === roundOf(g), conds: condsOf(g, k)}));
 const freshUse = (g, key) => { const u = g.use[key], tid = tidOf(g); return u && u.tid === tid ? u : {tid, ft: 0, dash: false, dis: false, diagN: 0}; };
 const owns = (g, a, key) => key[0] === 'c' && g.cards[a] && g.cards[a].card.cid === key.slice(2);
+const PACE_IDS = ['fast', 'normal', 'slow'];
 export const CHECK_SKILLS = ['perception', 'investigation', 'medicine', 'insight', 'survival'];
 export const game = {
   id: 'pretty-dice',
@@ -39,7 +40,7 @@ export const game = {
     return dm === v.me && typeof this.leaveHandoff === 'function' ? (v.members || []).filter(m => !m.me && m.online).map(m => ({uid: m.uid, name: m.name})) : [];
   },
   dropRefused: true, hostNote: 'The host runs the connection only. The DM role stays where it is; to change the DM use "Hand over the DM role" at the bottom of this panel.',   // a refused op is never published: the log is public (see lib/game_table Table.submit)
-  init: () => ({dm: null, cards: {}, proj: null, projV: 0, feed: [], tokens: {}, reqs: [], claims: [], released: {}, map: null, pos: {}, use: {}, oa: [], tpl: [], pool: {}, loot: [], found: [], exams: [], elog: [], dying: {}, fx: [], dreq: [], dlog: [], enc: null, reacted: {}, mode: {move: 'turn', diag: '555'}}),
+  init: () => ({dm: null, cards: {}, proj: null, projV: 0, feed: [], tokens: {}, reqs: [], claims: [], released: {}, map: null, pos: {}, use: {}, oa: [], tpl: [], pool: {}, loot: [], found: [], exams: [], elog: [], dying: {}, fx: [], dreq: [], dlog: [], enc: null, reacted: {}, mode: {move: 'turn', diag: '555', pace: 'normal'}}),
 
   reduce(g, op, ctx) {
     const e = reduceEnc(g, op, ctx, {dm: g.dm || ctx.host, owns, keyOk});
@@ -218,13 +219,13 @@ export const game = {
         const e = p.enc === null ? null : isObj(p.enc) && ['free', 'rolling', 'combat'].includes(p.enc.phase) && Array.isArray(p.enc.order) ? {...p.enc, queue: arr(p.enc.queue, 12), order: arr(p.enc.order, 60), init: obj(p.enc.init), acts: obj(p.enc.acts), down: obj(p.enc.down), turn: p.enc.turn | 0, round: p.enc.round | 0} : undefined;
         if (e === undefined) return g;
         const pos = m ? Object.fromEntries(Object.entries(obj(p.pos)).filter(([k, q]) => keyOk(k) && isObj(q) && Number.isInteger(q.x) && Number.isInteger(q.y) && stands(m, q.x, q.y, q.sz || 1)).map(([k, q]) => [k, {x: q.x, y: q.y, sz: q.sz || 1, reach: q.reach || 5}])) : {};
-        const mv = ['turn', 'any', 'dm'].includes(obj(p.mode).move) ? p.mode.move : g.mode.move, dg = ['555', '5105'].includes(obj(p.mode).diag) ? p.mode.diag : g.mode.diag;
-        return {...g, map: m ? {...m, label: String(p.map.label || '').slice(0, 40), ...(b ? {bg: b} : {})} : null, pos, enc: e, loot: arr(p.loot, 20), found: arr(p.found, 40), tpl: arr(p.tpl, 10), oa: arr(p.oa, 20), reacted: obj(p.reacted), use: obj(p.use), mode: {move: mv, diag: dg}, fx: [], dreq: [], dlog: [], reqs: [], exams: [], elog: [], dying: obj(p.dying), restored: {label: String(d.label || 'an earlier moment').slice(0, 60), at: op.s}};
+        const mv = ['turn', 'any', 'dm'].includes(obj(p.mode).move) ? p.mode.move : g.mode.move, dg = ['555', '5105'].includes(obj(p.mode).diag) ? p.mode.diag : g.mode.diag, pace = PACE_IDS.includes(obj(p.mode).pace) ? p.mode.pace : g.mode.pace || 'normal';
+        return {...g, map: m ? {...m, label: String(p.map.label || '').slice(0, 40), ...(b ? {bg: b} : {})} : null, pos, enc: e, loot: arr(p.loot, 20), found: arr(p.found, 40), tpl: arr(p.tpl, 10), oa: arr(p.oa, 20), reacted: obj(p.reacted), use: obj(p.use), mode: {move: mv, diag: dg, pace}, fx: [], dreq: [], dlog: [], reqs: [], exams: [], elog: [], dying: obj(p.dying), restored: {label: String(d.label || 'an earlier moment').slice(0, 60), at: op.s}};
       }
       case 'g/mode': {
         if (a !== dm) return g;
-        const mv = ['turn', 'any', 'dm'].includes(d.move) ? d.move : g.mode.move, dg = ['555', '5105'].includes(d.diag) ? d.diag : g.mode.diag;
-        return {...g, mode: {move: mv, diag: dg}};
+        const mv = ['turn', 'any', 'dm'].includes(d.move) ? d.move : g.mode.move, dg = ['555', '5105'].includes(d.diag) ? d.diag : g.mode.diag, pace = PACE_IDS.includes(d.pace) ? d.pace : g.mode.pace || 'normal';   // pace: how fast bots play (PD-359)
+        return {...g, mode: {move: mv, diag: dg, pace}};
       }
       case 'g/place': {
         const sz = Number.isInteger(d.sz) && d.sz >= 1 && d.sz <= 4 ? d.sz : 1;
@@ -257,8 +258,9 @@ export const game = {
       }
       case 'g/act': {
         if (!g.pos[d.key] || !['dash', 'disengage'].includes(d.act) || !(a === dm || owns(g, a, d.key))) return g;
-        const u = freshUse(g, d.key);
-        return {...g, use: {...g.use, [d.key]: {...u, ...(d.act === 'dash' ? {dash: true} : {dis: true})}}};
+        const u = freshUse(g, d.key), e = g.enc, live = e && e.phase === 'combat' && activeKey(g) === d.key, cur = live && e.acts[d.key] || {action: false, bonus: false};
+        if (live && cur.action) return g;   // Dash and Disengage are the turn's action: none left, no dash (run 7 friction 017: bots dashed and then attacked)
+        return {...g, ...(live ? {enc: {...e, acts: {...e.acts, [d.key]: {...cur, action: true}}}} : {}), use: {...g.use, [d.key]: {...u, ...(d.act === 'dash' ? {dash: true} : {dis: true})}}};
       }
       case 'g/tpl': {   // a spell template: the reducer works out who is hit from the PUBLIC positions (hidden tokens are never here); saves are recorded separately
         const t = g.map && cleanTpl(d, g.map.w, g.map.h), by = typeof d.by === 'string' && keyOk(d.by) ? d.by : null;

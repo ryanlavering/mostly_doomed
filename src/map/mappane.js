@@ -8,7 +8,7 @@ import { findPath, stands } from './path.js';
 import { provokes } from './oa.js';
 import { planPlace, planReveal, planFreeMove, refusal } from './actions.js';
 import { projectMap, rowCid } from '../table/project.js';
-import { tidOf, roundOf, isOut } from '../table/encounter.js';
+import { tidOf, roundOf, isOut, captives } from '../table/encounter.js';
 import * as bgm from './bg.js';
 import { SAMPLES, sampleMap } from './samples.js';
 import { cellsOf, targets, snap45, SHAPES, ABILITIES } from './template.js';
@@ -298,7 +298,7 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
     if (hit && !mine(hit[0]) && !st.sel) { st.peek = hit[0]; return redo(); }   // tapping someone else's token tells you who it is and what is on them
     if (st.sel && g.pos[st.sel]) {
       if (blockReason(st.sel)) return;
-      const key = st.sel, tok = g.pos[key], others = Object.entries(g.pos).filter(([k]) => k !== key).map(([k, p]) => ({ ...p, hostile: k[0] !== key[0] && !isOut(g, k) }));
+      const key = st.sel, tok = g.pos[key], others = Object.entries(g.pos).filter(([k]) => k !== key).map(([k, p]) => ({ ...p, hostile: k[0] !== key[0] && !isOut(g, k) })).concat(captives(g));
       if (st.dest && st.dest.x === c.x && st.dest.y === c.y) {   // commit
         if (st.dest.path && g.enc && g.enc.phase === 'free' && key[0] === 'c') { t.submit('g/queue', { key, path: st.dest.path }); st.hint = QUEUED; st.queued = { key, seen: false }; }
         else if (st.dest.path) { t.submit('g/move', { key, from: { x: tok.x, y: tok.y }, path: st.dest.path }); const from0 = { x: tok.x, y: tok.y }, want = st.dest; setTimeout(() => { const cur = st.g && st.g.pos[key]; if (cur && cur.x === from0.x && cur.y === from0.y) { st.hint = `${keyName(g, key)} could not move there: the cell was taken, or it is no longer ${keyName(g, key)}'s turn. Tap your token to try again.`; onChange(); } }, 1600); }
@@ -353,7 +353,7 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
   if (st.sel && g.pos[st.sel] && st.dest && st.dest.path) {
     const u = g.use[st.sel], rnd = roundOf(g), tok = g.pos[st.sel];
     const hits = provokes(tok, st.dest.path, Object.entries(g.pos).filter(([k]) => k !== st.sel).map(([k, p]) => ({ key: k, ...p, hostile: k[0] !== st.sel[0] && !isOut(g, k), reacted: g.reacted[k] === rnd, conds: [] })), { disengaged: !!(u && u.dis) });
-    if (hits.length) info.push($('div', { class: 'row', style: 'flex-wrap:nowrap' }, $('span', { class: 'muted', style: 'flex:1;min-width:0' }, `Leaving ${hits.map(k => keyName(g, k)).join(', ')}'s reach provokes an opportunity attack.`), $('button', { class: 'small', onclick: () => { t.submit('g/act', { key: st.sel, act: 'disengage' }); } }, 'Disengage')));
+    if (hits.length) info.push($('div', { class: 'row', style: 'flex-wrap:nowrap' }, $('span', { class: 'muted', style: 'flex:1;min-width:0' }, `Leaving ${hits.map(k => keyName(g, k)).join(', ')}'s reach provokes an opportunity attack.`), $('button', Object.assign({ class: 'small', onclick: () => { t.submit('g/act', { key: st.sel, act: 'disengage' }); } }, g.enc && g.enc.phase === 'combat' && ((g.enc.acts || {})[st.sel] || {}).action ? { disabled: '', title: 'Disengage takes the action, and it is already used' } : { title: 'Uses the action' }), 'Disengage')));
   }
   if (st.sel && g.pos[st.sel] && blockReason(st.sel)) info.push($('p', { class: 'muted' }, `${keyName(g, st.sel)}: ${blockReason(st.sel)}`));
   else if (st.sel && g.pos[st.sel]) { const b = budget(g, st.sel); info.push($('p', {}, `${keyName(g, st.sel)}: ${b.used}/${b.max} ft used.`, st.dest ? (st.dest.path ? ` Tap again to move ${st.dest.ft} ft${b.used + st.dest.ft > b.max ? ' (over budget)' : ''}.` : (isDM && st.free ? (' ' + (refusal(actx(), st.sel, st.dest.x, st.dest.y, g.pos[st.sel].sz || 1) || 'Tap again to move freely.')) : ' No way there.')) : ' Tap a destination.')); }

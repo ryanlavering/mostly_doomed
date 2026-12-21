@@ -1,17 +1,21 @@
 /* PD-342 E5: bots during free movement. Pure. A bot watches the other party members (their positions and queued moves), keeps a private "relative initiative" roll,
    and queues its own move after the party starts moving: leaders aim ahead of the party's average, sticklers at it, trailers behind it.
    First move: once enough of the others have moved (a high roll needs fewer). Always: once at least half of the human players have moved since this bot last moved, nudged by its private roll. */
-import { findPath } from '../map/path.js';
-import { isMonsterKey, isOut } from './encounter.js';
+import { findPath, overlaps } from '../map/path.js';
+import { isMonsterKey, isOut, captives } from './encounter.js';
 
 const d20 = rng => 1 + Math.floor(rng() * 20);
 export const newMem = rng => ({init: d20(rng), moved: new Set(), seenQ: new Set(), last: {}, dir: {x: 0, y: 0}, moves: 0});
 const party = (g, key) => Object.keys(g.pos).filter(k => k !== key && !isMonsterKey(k));
-/** Whose movement the bots answer: the human players (party entries no bot plays). A party of only bots answers to its own members. */
+/** Whose movement the bots answer: the human players, else the characters the DM plays by hand (a seat no bot plays). A party of only bots answers to its explorer, the first one standing (PD-358): answering to each other would never settle. */
 export function leaders(g, key) {
-  const others = party(g, key), cards = Object.values(g.cards || {}), human = k => { const c = cards.find(x => !x.away && 'c:' + x.card.cid === k); return !c || (!c.bot && !c.seat); };   // a token with no card is treated as a person
-  const hs = others.filter(human); return hs.length ? hs : others;
+  const others = party(g, key), cards = Object.values(g.cards || {}), of = k => cards.find(x => !x.away && 'c:' + x.card.cid === k), human = k => { const c = of(k); return !c || (!c.bot && !c.seat); };   // a token with no card is treated as a person
+  const hs = others.filter(human); if (hs.length) return hs;
+  const byHand = others.filter(k => !of(k).bot); if (byHand.length) return byHand;
+  const first = Object.keys(g.pos).find(k => !isMonsterKey(k) && !(g.dying && g.dying[k])); return first && first !== key ? [first] : [];
 }
+/** The longest start of a path, at most `n` steps, that ends on a square nobody occupies. */
+const upTo = (path, n, oth, sz = 1) => { let k = Math.min(n, path.length); while (k > 0 && oth.some(o => overlaps(path[k - 1].x, path[k - 1].y, sz, o))) k--; return path.slice(0, k); };
 const centroid = (ps) => ps.length ? {x: ps.reduce((n, p) => n + p.x, 0) / ps.length, y: ps.reduce((n, p) => n + p.y, 0) / ps.length} : null;
 
 /** Fold the table's latest state into the bot's memory: who moved, and which way the party is heading. */
@@ -46,7 +50,7 @@ export function freeMove(g, key, me, mem, rng = Math.random) {
   if (!others.length || mem.moved.size < need(mem, others.length)) return null;
   const c = centroid(others.map(k => g.pos[k])), len = Math.hypot(mem.dir.x, mem.dir.y), ux = len ? mem.dir.x / len : 0, uy = len ? mem.dir.y / len : 0;
   const k = STANCE[me.stance || 'stick'] ?? 0, goal = {x: Math.round(c.x + ux * k), y: Math.round(c.y + uy * k)}, pos = g.pos[key];
-  const oth = Object.entries(g.pos).filter(([o]) => o !== key).map(([o, p]) => ({...p, hostile: isMonsterKey(o) !== isMonsterKey(key) && !isOut(g, o)}));
+  const oth = Object.entries(g.pos).filter(([o]) => o !== key).map(([o, p]) => ({...p, hostile: isMonsterKey(o) !== isMonsterKey(key) && !isOut(g, o)})).concat(captives(g));
   let best = null;   // the nearest cell to the goal we can reach, searched in rings
   for (let r = 0; r <= 4 && !best; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
     if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
@@ -57,17 +61,17 @@ export function freeMove(g, key, me, mem, rng = Math.random) {
   mem.moved = new Set(); mem.dir = {x: 0, y: 0}; mem.moves++; mem.init = d20(rng);
   if (!best || best.stay || !best.path.length) return null;
   const limit = Math.max(1, Math.floor((me.speed || 30) / 5));
-  return best.path.slice(0, limit);
+  const out = upTo(best.path, limit, oth, pos.sz); return out.length ? out : null;
 }
 
 /** A bot with nothing to follow: head for a visible reward, else the nearest edge of the unrevealed map. Doors on the way are planned through: the result is
     {path, door, search}: walk `path` (trimmed to speed); `door` {x, y, act} when the next step is a closed or locked door to open or unlock; `search` when there is nowhere left to go. */
-export function explorePlan(g, key, me) {
+export function explorePlan(g, key, me, seen = new Set()) {   // `seen`: ids of captives already looked over, no longer somewhere to go
   if (!g.map || !g.pos[key]) return null;
   const pos = g.pos[key], diag = (g.mode && g.mode.diag) || '555', real = g.map;
   const open = {...real, cells: real.cells.map(c => c === 'D' || c === 'L' ? 'o' : c)};   // plan as if the doors were open
-  const oth = Object.entries(g.pos).filter(([o]) => o !== key).map(([o, p]) => ({...p, hostile: isMonsterKey(o) && !isOut(g, o)}));
-  const goals = (g.loot || []).map(l => ({x: l.x, y: l.y}));
+  const oth = Object.entries(g.pos).filter(([o]) => o !== key).map(([o, p]) => ({...p, hostile: isMonsterKey(o) && !isOut(g, o)})).concat(captives(g));
+  const goals = (g.loot || []).filter(l => l.kind !== 'npc' || !(seen.has(l.id) || l.known)).map(l => ({x: l.x, y: l.y}));
   if (!goals.length) {   // the frontier: open revealed cells that touch an unrevealed one
     const {w, h, cells} = real, at = (x, y) => (x < 0 || y < 0 || x >= w || y >= h) ? 's' : cells[y * w + x];
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if ('odDLO'.includes(at(x, y)) && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => at(x + dx, y + dy) === 'u')) goals.push({x, y});
@@ -80,7 +84,7 @@ export function explorePlan(g, key, me) {
   const k = best.path.findIndex(c => 'DL'.includes(real.cells[c.y * real.w + c.x]));
   const limit = Math.max(1, Math.floor(((me && me.speed) || 30) / 5));
   if (k === 0) { const c = best.path[0]; return {path: [], door: {x: c.x, y: c.y, act: real.cells[c.y * real.w + c.x] === 'D' ? 'open' : 'unlock'}, search: false}; }
-  return {path: (k < 0 ? best.path : best.path.slice(0, k)).slice(0, limit), door: null, search: false};
+  return {path: upTo(k < 0 ? best.path : best.path.slice(0, k), limit, oth, pos.sz), door: null, search: false};
 }
 /** The walk part only (null when there is nothing to walk). */
 export function exploreGoal(g, key, me) { const p = explorePlan(g, key, me); return p && p.path.length ? p.path : null; }

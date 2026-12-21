@@ -2,7 +2,7 @@
 import { combatants, isOut } from './encounter.js';
 import { host } from './host.js';
 import { nowState, sceneChecklist } from './now.js';
-import { playTurn } from './botrun.js';
+import { playTurn, paceOf } from './botrun.js';
 import { unpopulate } from '../map/mappane.js';
 import { endEncounter } from './snapctl.js';
 import { pickMonsters, place, rewardSpot, rewardFor, entrySpots } from '../map/scene.js';
@@ -60,6 +60,8 @@ export function tickEntry(t, g) {
 }
 /** Monster autopilot: the DM's own choice when set; unset, it is on only while every character is played by a bot or a seat (nobody at the table is playing one), so a table with people playing leaves the monsters to the DM (run 4/5). */
 export const autopilotOn = g => { let v = null; try { v = localStorage.getItem('pd.table.automon'); } catch {} if (v === '0') return false; if (v === '1') return true; return !(g && Object.values(g.cards || {}).some(c => !c.away && !c.bot && !c.seat)); };
+/** PD-359: how fast bots and autopilot monsters play, for the whole table. */
+const paceBox = ($, t, g) => { const now = (g.mode && g.mode.pace) || 'normal'; return $('label', { class: 'row' }, 'Bot speed ', $('select', { 'aria-label': 'Bot speed', onchange: ev => t.submit('g/mode', { pace: ev.target.value }) }, ...[['fast', 'Fast'], ['normal', 'Normal'], ['slow', 'Slow: easy to follow']].map(([v, l]) => $('option', Object.assign({ value: v }, v === now ? { selected: '' } : {}), l)))); };
 const sightBox = ($, t) => $('label', { class: 'row' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': 'Reveal by sight', onchange: ev => { setSight(ev.target.checked); t.emit('state'); } }, sightOn() ? { checked: '' } : {})), ' Reveal the map by line of sight');
 /** Set the scene (DM, no encounter yet): a checklist in graph order, with the buttons that fill each line. Start encounter is in the Now strip. */
 export function renderScene({ table: t, g, $ }, extra = null) {
@@ -110,14 +112,14 @@ export function renderEnc({ table: t, g, me, isDM, $ }) {
     if (isDM) {
       const auto = autopilotOn(g);
       kids.push($('label', { class: 'row' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': 'Monster autopilot', onchange: ev => { try { localStorage.setItem('pd.table.automon', ev.target.checked ? '1' : '0'); } catch {} t.emit('state'); } }, auto ? { checked: '' } : {})), ' Monster autopilot (close in, keep range if archers, retreat when hurt)'));
-      if (!auto && act[0] === 'm' && host() && !stripHas.has('play-turn')) kids.push($('button', { onclick: () => playTurn(t, g, act, host(), { say: n => { state.note = n; } }) }, `Play ${who(act)}'s turn`));
+      if (!auto && act[0] === 'm' && host() && !stripHas.has('play-turn')) kids.push($('button', { onclick: () => playTurn(t, g, act, host(), { step: paceOf(g).step, say: n => { state.note = n; } }) }, `Play ${who(act)}'s turn`));
       kids.push($('button', { class: 'small', onclick: () => endEncounter(t, g) }, 'End encounter'));
     }
   }
   if (e.phase === 'free' && e.report) kids.push($('p', { class: 'muted', role: 'status' }, `Encounter over after ${e.report.rounds} round${e.report.rounds === 1 ? '' : 's'}: ${e.report.foes.join(', ')} down or fled${e.report.party ? `; ${e.report.party} of the party fell` : ''}.`));
   kids.push(...lootRows, ...foundRows);
   { const lg = elogBox($, g); if (lg) kids.push(lg); }
-  if (isDM) kids.push(sightBox($, t));
+  if (isDM) kids.push(paceBox($, t, g), sightBox($, t));
   if (isDM) { const saved = (host() && host().savedMaps) ? host().savedMaps() : [], sel = $('select', { 'aria-label': 'Next map', 'data-keep': 'nextmap' }, $('option', { value: '' }, saved.length ? 'Move the party to…' : 'No saved maps to move to'), ...saved.map(x => $('option', { value: x.id }, x.name)));
     kids.push($('div', { class: 'row' }, sel, $('button', { class: 'small', onclick: () => { const r = saved.find(x => x.id === sel.value); sel.value = ''; if (r) enterMap(t, g, r); } }, 'Go')), $('button', { class: 'small', onclick: () => t.submit('g/leave', {}) }, 'Leave to no map')); }
   return $('div', { class: 'card', 'data-key': 'enc' }, ...kids);

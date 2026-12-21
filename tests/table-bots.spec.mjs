@@ -15,16 +15,18 @@ const g0 = extra => ({ map: room(), mode: { diag: '555', move: 'turn' }, pos: { 
 const me = (o) => ({ key: 'c:f', hp: 30, maxHp: 30, speed: 30, role: 'melee', attacks: [atk], ...o });
 const types = s => s.map(x => x.t);
 
-test('@quick melee runs at the foe, dashing when a walk will not arrive, then strikes', () => {
+test('@quick melee runs at the foe, dashing when a walk will not arrive; the dash is the action, so no strike', () => {
   const g = g0({}); g.pos['m:G1'].x = 12;
   const s = plan(g, me());
-  expect(types(s)).toEqual(['dash', 'move', 'attack', 'endturn']);
-  expect(s[2].target).toBe('m:G1');
+  expect(types(s)).toEqual(['dash', 'move', 'endturn']);
+  g.pos['m:G1'].x = 6; const n = plan(g, me()); expect(types(n)).toEqual(['move', 'attack', 'endturn']); expect(n[1].target).toBe('m:G1');
 });
-test('@quick a ranged bot in melee disengages and steps back before shooting', () => {
+test('@quick a ranged bot in melee uses its blade, else steps back and shoots; never Disengage and a shot in one turn', () => {
   const g = g0({}); g.pos['c:f'] = { x: 9, y: 2, sz: 1 };
   const s = plan(g, me({ role: 'ranged', attacks: [{ key: 'bow', reach: 5, range: 80, ranged: true }] }));
-  expect(types(s)).toEqual(['disengage', 'move', 'attack', 'endturn']);
+  expect(types(s)).toEqual(['move', 'attack', 'endturn']);
+  const b = plan(g, me({ role: 'ranged', attacks: [{ key: 'bow', reach: 5, range: 80, ranged: true }, { key: 'dagger', reach: 5 }] }));
+  expect(types(b)).toEqual(['attack', 'endturn']); expect(b[0].attack).toBe('dagger');
 });
 test('@quick a badly hurt bot breaks away instead of attacking', () => {
   const g = g0({}); g.pos['c:f'] = { x: 9, y: 2, sz: 1 };

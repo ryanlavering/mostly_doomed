@@ -3,7 +3,7 @@ import { attackNow } from './attack.js';
 import { host } from './host.js';
 import { nowState, nameOf } from './now.js';
 import { activeKey } from './encounter.js';
-import { playTurn } from './botrun.js';
+import { playTurn, paceOf } from './botrun.js';
 import { rollInitiative } from './encpane.js';
 import { startEncounter, endEncounter, lastRoundSnap, restoreSnap } from './snapctl.js';
 
@@ -26,12 +26,13 @@ export function renderNow({ table: t, g, me, isDM, $, opts = {} }) {
     'use-action': () => t.submit('g/eact', { key: act, act: 'action' }),
     'use-bonus': () => t.submit('g/eact', { key: act, act: 'bonus' }),
     'end-turn': () => t.submit('g/endturn', {}),
-    'play-turn': () => playTurn(t, g, act, host(), { say: opts.say || (() => {}) }),
+    'play-turn': () => playTurn(t, g, act, host(), { step: paceOf(g).step, say: opts.say || (() => {}) }),
     'tracker-next': () => { const pd = host(), n = Date.now(); if (n - mem.lastNext < 600) return; mem.lastNext = n; if (pd && typeof pd.nextTurn === 'function') pd.nextTurn(); },
   };
   const you = now.waiting.you, line2 = [];
   if (now.actions.length) line2.push($('div', { class: 'nowbtns' }, ...now.actions.map(a => $('button', Object.assign({ class: a.id === 'end-turn' || a.id === 'open-enc' || a.id === 'release-move' ? 'primary' : '', title: a.reason || '', onclick: () => run[a.id] && run[a.id](a) }, a.disabled ? { disabled: '' } : {}), a.label))));
   if (you.length) line2.push($('div', { class: 'row nowwait' }, $('span', {}, `Waiting for you: ${you.map(w => w.text).join(', ')}.`), $('button', { class: 'small primary', onclick: () => { const el = document.querySelector('#tabledrawer [data-pending]'); if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } }, 'Show')));
+  if (e && e.phase === 'combat' && (g.elog || []).length) line2.unshift($('p', { class: 'muted nowlast', role: 'status' }, g.elog[g.elog.length - 1]));   // what just happened, in view without scrolling (PD-359)
   if (now.waiting.table.length) line2.push($('p', { class: 'muted nowtable' }, `Waiting on ${now.waiting.table.join('; ')}.`));
   return $('div', { 'data-now': '', 'data-stage': now.stage, role: 'region', 'aria-label': 'Now' },
     $('div', { class: 'nowline' }, $('span', { class: 'badge modebadge', title: e ? 'An encounter is running: changes are live' : 'Designing the scene: players are not in a fight yet' }, e ? 'Play' : 'Design'), $('span', { class: 'badge' }, now.chip), $('span', { class: 'nowtext', title: now.text }, now.text), $('span', { class: 'badge muted' }, isDM ? 'DM' : 'Player')), ...line2);

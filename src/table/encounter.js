@@ -11,6 +11,8 @@ export const isOut = (g, k) => !!((g.enc && g.enc.down && g.enc.down[k]) || (g.d
 export const QUEUE_MAX = 12;
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
 
+/** Captives on the board take up their square like anyone else: nobody ends a move there (owner, 2026-12-21). */
+export const captives = g => (g.loot || []).filter(l => l.kind === 'npc').map(l => ({x: l.x, y: l.y, sz: 1, hostile: false}));
 export const fresh = () => ({phase: 'free', queue: [], order: [], init: {}, turn: 0, round: 0, acts: {}, down: {}, report: null});
 /** The id of the current turn, for per-turn bookkeeping (movement used, reactions): the encounter's round and turn in combat, else the legacy tracker's round and active row. */
 export const tidOf = g => g.enc && g.enc.phase === 'combat' ? g.enc.round * 100 + g.enc.turn : g.proj ? g.proj.round * 100 + Math.max(0, g.proj.rows.findIndex(r => r.active)) : 0;
@@ -81,7 +83,7 @@ export function reduceEnc(g, op, ctx, h) {   // h: {dm, owns(g, a, key), keyOk}
       if (!isDM || !e || e.phase !== 'free' || !e.queue.length) return g;
       const [q, ...rest] = e.queue, tok = g.pos[q.key], last = q.path[q.path.length - 1];
       let pos = g.pos;
-      const others = Object.entries(g.pos).filter(([k]) => k !== q.key).map(([k, o]) => ({...o, hostile: isMonsterKey(k) !== isMonsterKey(q.key) && !isOut(g, k)}));
+      const others = Object.entries(g.pos).filter(([k]) => k !== q.key).map(([k, o]) => ({...o, hostile: isMonsterKey(k) !== isMonsterKey(q.key) && !isOut(g, k)})).concat(captives(g));
       if (tok && g.map && fits(g.map, last.x, last.y, tok.sz) && !pathCost(g.map, tok, q.path, others, (g.mode && g.mode.diag) || '555').error) pos = {...g.pos, [q.key]: {...tok, x: last.x, y: last.y}};   // the whole path is walked: a closed door in the way stops it
       return afterChange({...g, pos, enc: {...e, queue: rest, report: null}});
     }
