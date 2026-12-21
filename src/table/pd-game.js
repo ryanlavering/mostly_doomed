@@ -37,7 +37,7 @@ export const game = {
     return dm === v.me && typeof this.leaveHandoff === 'function' ? (v.members || []).filter(m => !m.me && m.online).map(m => ({uid: m.uid, name: m.name})) : [];
   },
   dropRefused: true, hostNote: 'The host runs the connection only. The DM role stays where it is; to change the DM use "Hand over the DM role" at the bottom of this panel.',   // a refused op is never published: the log is public (see lib/game_table Table.submit)
-  init: () => ({dm: null, cards: {}, proj: null, projV: 0, feed: [], tokens: {}, reqs: [], claims: [], released: {}, map: null, pos: {}, use: {}, oa: [], tpl: [], pool: {}, loot: [], found: [], exams: [], fx: [], dreq: [], dlog: [], enc: null, reacted: {}, mode: {move: 'turn', diag: '555'}}),
+  init: () => ({dm: null, cards: {}, proj: null, projV: 0, feed: [], tokens: {}, reqs: [], claims: [], released: {}, map: null, pos: {}, use: {}, oa: [], tpl: [], pool: {}, loot: [], found: [], exams: [], elog: [], fx: [], dreq: [], dlog: [], enc: null, reacted: {}, mode: {move: 'turn', diag: '555'}}),
 
   reduce(g, op, ctx) {
     const e = reduceEnc(g, op, ctx, {dm: g.dm || ctx.host, owns, keyOk});
@@ -110,6 +110,10 @@ export const game = {
       case 'g/know': {   // the DM tells the table what the successful look showed; a failed one changes nothing (the condition stays unknown)
         const l = g.loot.find(q => q.id === d.id);
         return a === dm && l && l.known ? {...g, loot: g.loot.map(q => q === l ? {...q, fact: String(d.text || '').slice(0, 120)} : q)} : g;
+      }
+      case 'g/elog': {   // PD-348 run 5: a short public line about what just happened (a bot's or monster's attack, a heal); the DM's device writes it so every device can read the last few
+        const text = typeof d.text === 'string' ? d.text.replace(/\s+/g, ' ').trim().slice(0, 140) : '';
+        return a === dm && text ? {...g, elog: [...(g.elog || []), text].slice(-8)} : g;
       }
       case 'g/exdone': {   // the DM closes a look (after telling what it showed, or after a failure)
         const x = g.exams.find(q => q.id === d.id);
@@ -206,7 +210,7 @@ export const game = {
         if (e === undefined) return g;
         const pos = m ? Object.fromEntries(Object.entries(obj(p.pos)).filter(([k, q]) => keyOk(k) && isObj(q) && Number.isInteger(q.x) && Number.isInteger(q.y) && stands(m, q.x, q.y, q.sz || 1)).map(([k, q]) => [k, {x: q.x, y: q.y, sz: q.sz || 1, reach: q.reach || 5}])) : {};
         const mv = ['turn', 'any', 'dm'].includes(obj(p.mode).move) ? p.mode.move : g.mode.move, dg = ['555', '5105'].includes(obj(p.mode).diag) ? p.mode.diag : g.mode.diag;
-        return {...g, map: m ? {...m, label: String(p.map.label || '').slice(0, 40), ...(b ? {bg: b} : {})} : null, pos, enc: e, loot: arr(p.loot, 20), found: arr(p.found, 40), tpl: arr(p.tpl, 10), oa: arr(p.oa, 20), reacted: obj(p.reacted), use: obj(p.use), mode: {move: mv, diag: dg}, fx: [], dreq: [], dlog: [], reqs: [], exams: [], restored: {label: String(d.label || 'an earlier moment').slice(0, 60), at: op.s}};
+        return {...g, map: m ? {...m, label: String(p.map.label || '').slice(0, 40), ...(b ? {bg: b} : {})} : null, pos, enc: e, loot: arr(p.loot, 20), found: arr(p.found, 40), tpl: arr(p.tpl, 10), oa: arr(p.oa, 20), reacted: obj(p.reacted), use: obj(p.use), mode: {move: mv, diag: dg}, fx: [], dreq: [], dlog: [], reqs: [], exams: [], elog: [], restored: {label: String(d.label || 'an earlier moment').slice(0, 60), at: op.s}};
       }
       case 'g/mode': {
         if (a !== dm) return g;

@@ -112,6 +112,7 @@ export function renderEnc({ table: t, g, me, isDM, $ }) {
   }
   if (e.phase === 'free' && e.report) kids.push($('p', { class: 'muted', role: 'status' }, `Encounter over after ${e.report.rounds} round${e.report.rounds === 1 ? '' : 's'}: ${e.report.foes.join(', ')} down or fled${e.report.party ? `; ${e.report.party} of the party fell` : ''}.`));
   kids.push(...lootRows, ...foundRows);
+  if ((g.elog || []).length) kids.push($('div', { class: 'card-log', 'data-elog': '' }, $('div', { class: 'st' }, 'Recent events'), ...(g.elog || []).slice(-6).map(l => $('div', { class: 'st' }, l))));
   if (isDM) kids.push(sightBox($, t));
   if (isDM) { const saved = (window.__pd && window.__pd.savedMaps) ? window.__pd.savedMaps() : [], sel = $('select', { 'aria-label': 'Next map' }, $('option', { value: '' }, saved.length ? 'Move the party to…' : 'No saved maps to move to'), ...saved.map(x => $('option', { value: x.id }, x.name)));
     kids.push($('div', { class: 'row' }, sel, $('button', { class: 'small', onclick: () => { const r = saved.find(x => x.id === sel.value); if (r) enterMap(t, g, r); } }, 'Go')), $('button', { class: 'small', onclick: () => t.submit('g/leave', {}) }, 'Leave to no map')); }

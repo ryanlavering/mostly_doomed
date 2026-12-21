@@ -16,3 +16,12 @@ test('the last foe down ends the fight and clears the fallen monsters off the bo
   expect(g.enc.phase).toBe('free'); expect(g.enc.report.foes).toEqual(['Orc 1', 'Orc 2']);
   expect(Object.keys(g.pos)).toEqual(['c:a']);
 });
+
+test('the event log keeps the DM\'s last lines and ignores anyone else (run-5)', () => {
+  let g = { ...game.init(), dm: 'dm' };
+  g = red(g, op('g/elog', { text: 'Rook hits the Magmin for 4' }));
+  expect(g.elog).toEqual(['Rook hits the Magmin for 4']);
+  expect(red(g, op('g/elog', { text: 'sneaky' }, 'p1', 2))).toBe(g);
+  for (let i = 0; i < 12; i++) g = red(g, op('g/elog', { text: 'line ' + i }, 'dm', 3 + i));
+  expect(g.elog).toHaveLength(8); expect(g.elog[7]).toBe('line 11');
+});

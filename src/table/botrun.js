@@ -76,7 +76,8 @@ export function playTurn(t, g, key, pd, { rng = Math.random, say: say0 = () => {
       let amt = rollDice('1d8+2', rng), how = '';
       if (me.heal && me.heal.kind === 'slot' && pd.castHeal) { const r = pd.castHeal(key.slice(2)); if (r && r.ok) { amt += (r.level - 1) * rollDice('1d8', rng); how = ` (Cure Wounds, level ${r.level} slot)`; } else { say(`${name(key)} is out of spell slots.`); continue; } }
       else healUses[key] = (healUses[key] || 0) + 1;
-      applyEffect(t, g, s.target, { heal: amt }, pd, `${name(key)} heals ${name(s.target)} for ${amt}${how}`, say, isDM);
+      const tc = (entryOf(g, s.target) || [0, {}])[1].card || {}, miss = tc.hp ? Math.max(0, tc.hp.max - tc.hp.cur) : amt, got = Math.min(amt, miss);   // say what was really restored, not the roll (run-5: "heals for 3" on a 1 HP wound)
+      applyEffect(t, g, s.target, { heal: amt }, pd, `${name(key)} heals ${name(s.target)}${got < amt ? ` for ${got} (rolled ${amt})` : ` for ${amt}`}${how}`, say, isDM);
     } else if (s.t === 'word' && pd.castWord) {   // Healing Word: a bonus action, 1d4+2 (+1d4 a level higher), 60 ft
       const r = pd.castWord(key.slice(2)); if (!(r && r.ok)) continue;
       t.submit('g/eact', { key, act: 'bonus' });
