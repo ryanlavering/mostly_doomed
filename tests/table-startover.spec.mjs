@@ -216,3 +216,31 @@ test('a new table does not show the old table\'s map (run-2 R2-4)', async ({ app
   await page.waitForFunction(() => window.__pdTable.view().ready && !window.__pdTable.view().game.map, null, { timeout: 8000 });
   await expect(page.locator('#tabledrawer canvas[data-map]')).toHaveCount(0);
 });
+
+test('Start over after Populate brings back the populated monsters and rewards (run-3 R3-4)', async ({ app, page }) => {
+  test.setTimeout(90000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await app.open({ query: 'tablenet=loopback&seed=11' });
+  await app.nav.toPlay(); await page.click('#partybtn');
+  await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
+  await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
+  await addChar(page);
+  await page.getByRole('button', { name: 'Create map' }).click();
+  await page.waitForFunction(() => !!window.__pdTable.view().game.map);
+  await seat(page);
+  await page.getByRole('button', { name: 'Populate scene' }).click();
+  const rec = () => page.evaluate(() => { const k = Object.keys(localStorage).find(x => x.startsWith('pd.table.map.')); const j = JSON.parse(localStorage[k]), g = window.__pdTable.view().game;
+    return { staged: Object.keys(j.staged || {}).sort(), loot: (j.loot || []).map(l => l.id).sort(), rows: ((window.__pd.bag.init || {}).rows || []).length, mons: Object.keys(g.pos).filter(x => x[0] === 'm').length, pub: g.loot.length }; });
+  await page.waitForFunction(() => ((window.__pd.bag.init || {}).rows || []).length > 0);
+  const before = await rec();
+  expect(before.staged.length + before.mons, 'populate placed monsters').toBeGreaterThan(0);
+  await page.locator('#tabledrawer [data-now]').getByRole('button', { name: 'Start encounter' }).click();
+  await page.waitForFunction(() => !!window.__pdTable.view().game.enc);
+  await page.locator('#tabledrawer button[aria-label="Start over"]').click();
+  await page.locator('[data-confirm-over]').getByRole('button', { name: 'Start over' }).click();
+  await page.waitForFunction(() => !window.__pdTable.view().game.enc);
+  const after = await rec();
+  expect(after.staged.length + after.mons, 'monsters come back').toBe(before.staged.length + before.mons);
+  expect(after.loot.length + after.pub, 'rewards and captive come back').toBe(before.loot.length + before.pub);
+  expect(after.rows).toBe(before.rows);
+});

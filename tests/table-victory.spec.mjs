@@ -1,0 +1,18 @@
+// PD-348 run-3 R3-2: when the last foe goes down the fight ends and the fallen monsters leave the board, so a body in a doorway cannot block the way on.
+import { test, expect } from '@playwright/test';
+import { game } from '../src/table/pd-game.js';
+import { encode } from '../src/map/grid.js';
+
+const ctx = { host: 'dm', isActive: () => true }, op = (k, d, a = 'dm', s = 1) => ({ k, d, a, s }), red = (g, o) => game.reduce(g, o, ctx);
+test('the last foe down ends the fight and clears the fallen monsters off the board', () => {
+  let g = { ...game.init(), dm: 'dm' };
+  g = red(g, op('g/map', { enc: encode({ w: 8, h: 8, cells: Array.from({ length: 64 }, () => 'o') }), label: 'T' }));
+  g = { ...g, cards: { p1: { card: { cid: 'a', name: 'A', hp: { cur: 9, max: 9 }, conds: [] } } } };
+  g = red(g, op('g/place', { key: 'c:a', x: 1, y: 1 })); g = red(g, op('g/place', { key: 'm:Orc 1', x: 6, y: 3 })); g = red(g, op('g/place', { key: 'm:Orc 2', x: 6, y: 5 }));
+  g = { ...g, enc: { phase: 'combat', order: ['c:a', 'm:Orc 1', 'm:Orc 2'], turn: 0, round: 1, init: { 'c:a': 15, 'm:Orc 1': 5, 'm:Orc 2': 4 }, acts: {}, down: {}, queue: [], tid: 1 } };
+  g = red(g, op('g/down', { key: 'm:Orc 1' }));
+  expect(g.enc.phase).toBe('combat'); expect(g.pos['m:Orc 1']).toBeTruthy();   // a fight with a foe left keeps the body on the board
+  g = red(g, op('g/down', { key: 'm:Orc 2' }));
+  expect(g.enc.phase).toBe('free'); expect(g.enc.report.foes).toEqual(['Orc 1', 'Orc 2']);
+  expect(Object.keys(g.pos)).toEqual(['c:a']);
+});

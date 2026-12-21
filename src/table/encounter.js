@@ -29,13 +29,13 @@ export function afterChange(g) {
   if (e.phase === 'combat') return checkEnd(g);
   return g;
 }
-/** Combat ends when every monster that fights is down or fled: back to free movement. */
+/** Combat ends when every monster that fights is down or fled: back to free movement. Downed monsters leave the board (a fallen foe in a doorway must not block the way: run-3 R3-2). */
 export function checkEnd(g) {
   const e = g.enc;
   if (!e || e.phase !== 'combat') return g;
   if (!e.defeat) { const party = e.order.filter(k => !isMonsterKey(k)); if (party.length && party.every(k => e.down[k] || !g.pos[k]) && !e.order.filter(isMonsterKey).every(k => e.down[k] || !g.pos[k])) return {...g, enc: {...e, defeat: {round: e.round}}}; }   // PD-348 run-1 F3: nobody on the party's side is up: the turns stop and the DM chooses (rewind, the monsters leave, end), instead of the rounds running on
   const foes = e.order.filter(isMonsterKey);
-  if (foes.every(k => e.down[k] || !g.pos[k])) return {...g, enc: {...fresh(), down: e.down, report: {rounds: e.round, foes: foes.map(k => k.slice(2)), party: e.order.filter(k => !isMonsterKey(k) && e.down[k]).length}}};   // the summary the card shows
+  if (foes.every(k => e.down[k] || !g.pos[k])) return {...g, pos: Object.fromEntries(Object.entries(g.pos).filter(([k]) => !(isMonsterKey(k) && e.down[k]))), oa: (g.oa || []).filter(o => !(e.down[o.mover] && isMonsterKey(o.mover)) && !(e.down[o.reactor] && isMonsterKey(o.reactor))), enc: {...fresh(), down: e.down, report: {rounds: e.round, foes: foes.map(k => k.slice(2)), party: e.order.filter(k => !isMonsterKey(k) && e.down[k]).length}}};   // the summary the card shows
   return g;
 }
 const nextLive = (e, from, pos) => {   // the next index after `from` whose token is still on the map and not down; wrapping bumps the round
