@@ -2,6 +2,7 @@
    pd = host() (bag, save, attacksOf, rollAttack, monsterInfo). Humans' characters are never edited here: a hit on one is a note for its player. */
 import { rollCheck } from './exam.js';
 import { plan } from './bots.js';
+import { whyNot } from './range.js';
 import { newMem, freeMove, explorePlan } from './botfree.js';
 import { activeKey, isMonsterKey, tidOf } from './encounter.js';
 import { reactorsFor } from './pd-game.js';
@@ -22,11 +23,11 @@ export const botKey = (g, k, autoMonsters, me, isDM) => { if (isMonsterKey(k)) r
 export function meOf(g, key, pd) {
   if (isMonsterKey(key)) {
     const row = ((pd.bag.init || {}).rows || []).find(r => r.name === key.slice(2)), info = pd.monsterInfo(baseName(key.slice(2))) || {};
-    const at = (info.attacks || []).filter(a => a.damage).map((a, i) => ({ key: 'm' + i, label: a.name, reach: a.reach || 5, ranged: !!a.ranged, range: a.ranged ? 60 : 0, bonus: a.toHit, dmg: a.damage }));
+    const at = (info.attacks || []).filter(a => a.damage).map((a, i) => ({ key: 'm' + i, label: a.name, reach: a.reach || 5, ranged: !!a.ranged, thrown: !!a.thrown, range: a.range || (a.ranged ? 60 : 0), bonus: a.toHit, dmg: a.damage }));
     return { key, hp: row && row.hp ? row.hp.cur : (loose[key] ?? 7), maxHp: row && row.hp ? row.hp.max : 7, speed: info.speed || 30, role: at.length && at.every(x => x.ranged) ? 'ranged' : 'melee', attacks: at.length ? at : [{ key: 'm0', label: 'Strike', reach: 5, bonus: 3, dmg: '1d6' }] };
   }
   const cid = key.slice(2), ch = (pd.bag.characters || []).find(c => c.id === cid), card = (entryOf(g, key) || [0, {}])[1].card || {};
-  const at = (pd.attacksOf(cid) || []).map(a => ({ ...a, range: a.ranged ? 60 : 0 }));
+  const at = (pd.attacksOf(cid) || []).map(a => ({ ...a, range: a.range || (a.ranged ? 60 : 0) }));
   const cls = String(card.cls || (ch && ch.class) || ''), ranged = at.some(a => a.ranged);
   const hf = pd.healFor ? pd.healFor(cid) : { kind: 'standin' }, supports = SUPPORT.test(cls) && (hf.kind === 'slot' ? hf.left > 0 : hf.kind === 'standin' && (healUses[key] || 0) < 3), potion = !!(pd.hasPotion && pd.hasPotion(cid)), word = SUPPORT.test(cls) && hf.kind === 'slot' && hf.left > 0 && pd.castWord ? { range: 60 } : null;
   return { key, potion, word, heal: supports ? { key: 'cure', range: 5, kind: hf.kind } : null, hp: ch && ch.hp ? ch.hp.cur : card.hp ? card.hp.cur : 10, maxHp: ch && ch.hp ? ch.hp.max : card.hp ? card.hp.max : 10, speed: card.speed || 30, stance: SUPPORT.test(cls) ? 'stick' : RANGED.test(cls) ? 'trail' : 'lead', role: SUPPORT.test(cls) ? 'support' : RANGED.test(cls) && ranged ? 'ranged' : 'melee', attacks: at.length ? at : [{ key: 'improv', label: 'Improvised attack', reach: 5, bonus: 4 + Math.floor(((card.level || 1) - 1) / 4), dmg: '1d8+2' }] };
@@ -60,7 +61,7 @@ function hurt(g, k, dmg, pd, t, isDM) {
 }
 
 /** How fast bots play, the DM's choice for the table (g.mode.pace): `start` = the wait before a turn, `step` = the wait after each step of it, in ms. */
-export const PACES = { fast: { start: 700, step: 0 }, normal: { start: 1200, step: 1500 }, slow: { start: 2500, step: 3500 } };
+export const PACES = { fast: { start: 700, step: 300 }, normal: { start: 1200, step: 1500 }, slow: { start: 2500, step: 3500 } };
 export const paceOf = g => PACES[g && g.mode && g.mode.pace] || PACES.normal;
 /** Turns that wait, for an opportunity attack to be answered or for the table to follow the last step: key -> {tid, rest, all, opts, at, seen, oa, due}. The prompt lives only as long as the turn, and a bot used to end its turn before anyone could answer (run 7 friction 014). */
 const held = new Map();
@@ -84,11 +85,12 @@ export function playTurn(t, g, key, pd, { rng = Math.random, say: say0 = () => {
     if (i && step && !reaction && !['dash', 'disengage'].includes(steps[i - 1].t)) { hold(i - 1, false); return; }   // one step at a time, so people can follow
     if (s.t === 'move') {
       const use = g.use && g.use[key], dis = (all || steps).some(x => x.t === 'disengage') || !!(use && use.tid === tidOf(g) && use.dis), hit = provokes(pos, s.path, reactorsFor(g, key), { disengaged: dis });
-      t.submit('g/move', { key, from: { x: pos.x, y: pos.y }, path: s.path }); const l = s.path[s.path.length - 1]; pos = { ...pos, x: l.x, y: l.y };
+      t.submit('g/move', { key, from: { x: pos.x, y: pos.y }, path: s.path }); if (isDM) say(`${name(key)} moves ${s.path.length} square${s.path.length === 1 ? '' : 's'}.`); const l = s.path[s.path.length - 1]; pos = { ...pos, x: l.x, y: l.y };
       if (hit.length && i < steps.length - 1) { hold(i, true); return; }   // the rest of the turn waits for the answer (tickBots picks it up)
     }
     else if (s.t === 'dash' || s.t === 'disengage') { t.submit('g/act', { key, act: s.t }); say(`${name(key)} ${s.t === 'dash' ? 'dashes' : 'disengages (no opportunity attack)'}.`); }
     else if (s.t === 'attack') {
+      if (!reaction && g.map && g.pos[s.target]) { const no = whyNot(g.map, pos, g.pos[s.target], me.attacks.find(a => a.key === s.attack) || me.attacks[0]); if (no) { say(`${name(key)} cannot attack ${name(s.target)}: ${no}.`); continue; } }   // the plan was made before the move: check again from where the attacker really stands
       if (!reaction) t.submit('g/eact', { key, act: 'action' });   // an opportunity attack costs the reaction, not the action
       const at = me.attacks.find(a => a.key === s.attack) || me.attacks[0], ac = acOfKey(g, s.target, pd);
       let total, nat20 = false, nat1 = false, dmg;

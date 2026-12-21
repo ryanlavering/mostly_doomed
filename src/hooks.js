@@ -20,14 +20,18 @@ export function attacksOf(ch, ref) {
   const rows = sheetRolls(ch, ref), items = new Map((ch.items || []).map(i => [i.id, i]));
   return rows.filter(r => r.kind === 'ATTACK').map(r => {
     const id = r.key.replace(/^s?atk:/, ''), it = items.get(id), rec = it && ref && ref.weapon ? ref.weapon(String(it.name || '').replace(/^\+\d\s+/, '')) : null;
-    return { key: r.key, label: r.label, bonus: r.bonus, ranged: r.tags.includes('ranged'), reach: bigWeapon(rec) ? 10 : 5, damageKey: r.key.replace(/^(s?)atk:/, '$1dmg:') };
+    return { key: r.key, label: r.label, bonus: r.bonus, ranged: r.tags.includes('ranged'), reach: bigWeapon(rec) ? 10 : 5, range: rangeIn(rec) || (r.tags.includes('ranged') ? 60 : 0), thrown: thrownIn(rec), damageKey: r.key.replace(/^(s?)atk:/, '$1dmg:') };
   });
 }
+/** A weapon record's normal range in feet ("thrown (range 20/60)" is 20), and whether it is a melee weapon that can be thrown. */
+const rangeIn = rec => { const m = rec && /range\s+(\d+)/i.exec(rec.properties || ''); return m ? +m[1] : 0; };
+const thrownIn = rec => !!rec && /thrown/i.test(rec.properties || '') && /melee/i.test(rec.category || '');
+const weaponNamed = (ref, n) => { if (!ref || !ref.weapon) return null; const w = ref.weapon(n); if (w) return w; const m = /^(light|heavy|hand)\s+crossbow$/i.exec(n || ''); return m ? ref.weapon(`Crossbow, ${m[1]}`) : null; };
 /** What a map needs from a monster record: size, speeds in feet, ability modifiers and its attacks with reach (reach 5 unless the record says). */
-export function monsterInfo(m) {
+export function monsterInfo(m, ref) {
   if (!m) return null;
   const mods = {}; for (const a of ['str', 'dex', 'con', 'int', 'wis', 'cha']) mods[a] = Math.floor(((m.abilities && m.abilities[a]) ?? 10) / 2 - 5);
-  return { name: m.name, size: m.size || 'Medium', speed: walkSpeed(m.speed), speeds: speedsOf(m.speed), ac: m.ac, mods, attacks: (m.attacks || []).map(a => ({ name: a.name, ranged: /ranged/i.test(a.kind || ''), toHit: a.toHit, damage: a.damage, reach: Number.isInteger(a.reach) ? a.reach : 5 })) };
+  return { name: m.name, size: m.size || 'Medium', speed: walkSpeed(m.speed), speeds: speedsOf(m.speed), ac: m.ac, mods, attacks: (m.attacks || []).map(a => ({ name: a.name, ranged: /^ranged/i.test(a.kind || ''), thrown: /melee or ranged/i.test(a.kind || ''), range: /ranged/i.test(a.kind || '') ? rangeIn(weaponNamed(ref, a.name)) || (/^ranged/i.test(a.kind) ? 60 : 20) : 0, toHit: a.toHit, damage: a.damage, reach: Number.isInteger(a.reach) ? a.reach : 5 })) };
 }
 /** The modifier a target adds to a saving throw: a character's sheet number, or a monster's ability modifier. */
 export function saveModOf(target, ability) {

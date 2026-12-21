@@ -3,10 +3,10 @@
    me: {key, hp, maxHp, speed (ft), role: 'melee'|'ranged'|'support', attacks: [{key, reach (ft), range (ft, ranged only), ranged}], heal: {key, range} | null}
    Steps: {t:'move', path}, {t:'dash'}, {t:'disengage'}, {t:'attack', target, attack}, {t:'heal', target, heal}, {t:'word', target} (bonus action), {t:'give', target} (a healing potion to an ally), {t:'endturn'} */
 import { findPath } from '../map/path.js';
+import { gap, clear, rangeOf, whyNot } from './range.js';
 import { isMonsterKey, isOut, captives } from './encounter.js';
 
 const cheb = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) * 5;   // feet, 5-ft cells
-const gap = (a, b) => Math.max(0, Math.max(Math.abs(a.x - b.x) - ((a.x < b.x ? (a.sz || 1) : (b.sz || 1)) - 1), Math.abs(a.y - b.y) - ((a.y < b.y ? (a.sz || 1) : (b.sz || 1)) - 1))) * 5;
 const live = g => k => g.pos[k] && !(g.enc && g.enc.down[k]);
 
 export function foesOf(g, key) { return Object.keys(g.pos).filter(k => isMonsterKey(k) !== isMonsterKey(key) && live(g)(k)); }
@@ -18,11 +18,13 @@ const others = (g, key) => Object.entries(g.pos).filter(([k]) => k !== key).map(
 function approach(g, key, target, reach, budgetFt, diag) {
   const me = g.pos[key], t = g.pos[target], oth = others(g, key), best = [];
   const r = Math.max(1, Math.round(reach / 5));
+  const spots = [];
   for (let y = t.y - r - (me.sz || 1) + 1; y <= t.y + (t.sz || 1) + r - 1; y++) for (let x = t.x - r - (me.sz || 1) + 1; x <= t.x + (t.sz || 1) + r - 1; x++) {
-    if (gap({x, y, sz: me.sz}, t) > reach) continue;
-    const p = findPath(g.map, me, {x, y}, oth, diag);
-    if (p) best.push(p);
+    const c = {x, y, sz: me.sz}; if (gap(c, t) <= reach && clear(g.map, c, t)) spots.push(c);
   }
+  spots.sort((a, b) => cheb(a, me) - cheb(b, me));
+  let tries = 0;
+  for (const c of spots) { if (best.length && cheb(c, me) >= Math.min(...best.map(p => p.ft)) || ++tries > 80) break; const p = findPath(g.map, me, c, oth, diag); if (p) best.push(p); }   // nearest spots first; no spot farther off than the best path can beat it
   best.sort((a, b) => a.ft - b.ft);
   return best[0] || null;
 }
@@ -52,11 +54,12 @@ export function plan(g, me, opts = {}) {
   if (!pos || !g.map) return [{t: 'endturn'}];
   const foes = foesOf(g, key), role = me.role || 'melee', hurt = me.hp <= Math.ceil(me.maxHp / 4);
   if (!foes.length) return [{t: 'endturn'}];
-  const atk = [...(me.attacks || [])].sort((a, b) => (role === 'ranged' ? (b.range || 0) - (a.range || 0) : (b.reach || 5) - (a.reach || 5)))[0] || null;
+  const atks = [...(me.attacks || [])].sort((a, b) => role === 'ranged' ? rangeOf(b) - rangeOf(a) : (!!a.ranged - !!b.ranged) || (b.reach || 5) - (a.reach || 5)), atk = atks[0] || null;   // the preferred attack first
   let dashed = false, speed = me.speed || 30, here = {...pos}, state = g;
   const move = (p, ft) => { const path = trim(state, key, p, ft, diag); if (!path.length) return 0; steps.push({t: 'move', path}); const last = path[path.length - 1]; here = {...here, x: last.x, y: last.y}; state = {...state, pos: {...state.pos, [key]: here}}; return p.ft; };
   const near = () => nearest(state, key, foesOf(state, key));
-  const strike = () => { const n = near(); if (!n || !atk) return false; const reach = atk.ranged ? (atk.range || 30) : (atk.reach || 5); if (n.d > reach) return false; steps.push({t: 'attack', target: n.k, attack: atk.key}); return true; };
+  const option = (from = here) => { const fs = foesOf(state, key).map(k => ({k, d: gap(from, state.pos[k])})).sort((a, b) => a.d - b.d || (a.k < b.k ? -1 : 1)); for (const at of atks) for (const f of fs) if (!whyNot(g.map, from, state.pos[f.k], at)) return {t: 'attack', target: f.k, attack: at.key}; return null; };   // in range and in sight
+  const strike = () => { const o = option(); if (!o) return false; steps.push(o); return true; };
 
   let worded = false;   // a spell cast as a bonus action leaves only a cantrip for the action (SRD), so no Cure Wounds after Healing Word (run 7, verdict 014)
   const woundedAlly = alliesOf(state, key).map(k => ({k, f: (opts.hp && opts.hp[k]) ?? 1})).filter(x => x.f <= 0.35).sort((x, y) => x.f - y.f)[0];
@@ -87,7 +90,7 @@ export function plan(g, me, opts = {}) {
     if (gap(here, state.pos[woundedAlly.k]) > 5) { const p = approach(state, key, woundedAlly.k, 5, speed, diag); if (p) move(p, speed); }
     if (gap(here, state.pos[woundedAlly.k]) <= 5) { steps.push({t: 'give', target: woundedAlly.k}); return [...steps, {t: 'endturn'}]; }
   }
-  const n0 = near(), reach = atk ? (atk.ranged ? (atk.range || 30) : (atk.reach || 5)) : 5;
+  const n0 = near();
   // 3. Ranged: do not stand in melee; step back first (disengage), then shoot.
   if (role === 'ranged' && atk && atk.ranged && n0 && n0.d <= 5) {   // Disengage is an action, so it cannot be followed by a shot: use a melee weapon when there is one, else step back (it may be hit for it) and shoot
     const blade = (me.attacks || []).find(a => !a.ranged && n0.d <= (a.reach || 5));
@@ -97,10 +100,10 @@ export function plan(g, me, opts = {}) {
   }
   // 4. Close the distance: walk, and dash when a normal move would not arrive.
   const n1 = near();
-  if (n1 && atk && n1.d > reach) {
-    const p = approach(state, key, n1.k, reach, speed, diag);
+  if (n1 && atk && whyNot(g.map, here, state.pos[n1.k], atk)) {
+    const p = approach(state, key, n1.k, rangeOf(atk.thrown ? {reach: atk.reach} : atk), speed, diag);
     if (p) {
-      if (p.ft > speed && p.ft <= speed * 2) { steps.push({t: 'dash'}); speed *= 2; dashed = true; }
+      if (p.ft > speed) { const cut = trim(state, key, p, speed, diag), end = cut.length ? {...here, ...cut[cut.length - 1]} : here; if (!option(end) && p.ft <= speed * 2) { steps.push({t: 'dash'}); speed *= 2; dashed = true; } }   // a javelin thrown on the way beats a dash
       move(p, speed);
     }
   }

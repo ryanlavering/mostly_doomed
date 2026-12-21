@@ -3419,7 +3419,7 @@ window.__pd.giveAwayPotion=cid=>{ const it=potionOf(cid); if(!it||typeof it.uses
 window.__pd.hasPotion=cid=>!!potionOf(cid);
 window.__pd.drinkPotion=cid=>{ const it=potionOf(cid); if(!it) return {ok:false}; const r=chars.ops.useItem(cid,it.id); save(); return {ok:!!(r&&r.ok)}; };
 window.__pd.monsterPool=()=>allPacks().flatMap(p=>p.monsters||[]);   // PD-342 E2: every monster record, for scene population
-window.__pd.monsterInfo=name=>monsterInfo(monsterByName(name));   // H3: size, speed in feet, ability mods, attacks with reach
+window.__pd.monsterInfo=name=>monsterInfo(monsterByName(name),packRef());   // H3: size, speed in feet, ability mods, attacks with reach
 window.__pd.trackerRows=()=>{ const I=bag.init||{rows:[],turn:0,round:1}; return {round:I.round,turn:I.turn,rows:I.rows.map(r=>{ const m=r.kind!=='pc'&&!r.cid?monsterInfo(monsterByName(r.name)):null; return {name:r.name,total:r.total,kind:r.kind||null,cid:r.cid||null,hp:r.hp||null,ac:r.ac??(m?m.ac:null),dead:!!r.dead,size:m?m.size:null,speed:m?m.speed:null}; })}; };
 /* H5: a saving throw for a character (by id: through the sheet, with every switch and feature) or a monster (by pack name: d20 + its ability modifier; the pack has no save proficiencies yet). opts: {dc, adv, dis} */
 window.__pd.rollSave=(target,ability,opts={})=>{ const ab=String(ability||'').toLowerCase(), dc=Number.isFinite(+opts.dc)?+opts.dc:null;

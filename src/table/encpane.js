@@ -3,7 +3,7 @@ import { combatants, isOut } from './encounter.js';
 import { host } from './host.js';
 import { nowState, sceneChecklist } from './now.js';
 import { playTurn, paceOf } from './botrun.js';
-import { unpopulate } from '../map/mappane.js';
+import { unpopulate, mapMonsters } from '../map/mappane.js';
 import { endEncounter } from './snapctl.js';
 import { pickMonsters, place, rewardSpot, rewardFor, entrySpots } from '../map/scene.js';
 import { hideInScene, loadMapRecord, sightOn, setSight, darken, loadLocal } from '../map/mappane.js';
@@ -46,10 +46,27 @@ export function populate(t, g, pd, rng = Math.random) {
 }
 
 const state = { note: '', entering: null };
+/** Take monsters out of the initiative tracker (a rewind brings them back: snapshots keep the tracker). */
+export function dropRows(names) {
+  const pd = host(), I = pd && pd.bag && pd.bag.init, gone = new Set(names); if (!I || !gone.size || !(I.rows || []).some(r => r.kind !== 'pc' && !r.cid && gone.has(r.name))) return 0;
+  const before = I.rows.length; I.rows = I.rows.filter(r => r.kind === 'pc' || r.cid || !gone.has(r.name)); I.turn = 0; if (!I.rows.length) I.round = 1;
+  try { pd.save(); } catch {} try { if (typeof pd.renderLog === 'function') pd.renderLog(); } catch {}
+  return before - I.rows.length;
+}
+const FIGHT = t => 'pd.table.fight.' + ((t.meta && t.meta.roomId) || 'x');
+/** DM poll: when a fight is over, however it ended, its defeated and fled monsters leave the tracker; one still standing on the board or hidden again by a rewind keeps its row. */
+export function tickTracker(t, g) {
+  let was = []; try { was = JSON.parse(localStorage.getItem(FIGHT(t)) || '[]'); } catch {}
+  if (g.enc && g.enc.phase === 'combat') { const now = [...new Set([...was, ...g.enc.order.filter(k => k[0] === 'm').map(k => k.slice(2))])]; if (now.length !== was.length) try { localStorage.setItem(FIGHT(t), JSON.stringify(now)); } catch {} return; }
+  if (!was.length) return;
+  try { localStorage.removeItem(FIGHT(t)); } catch {}
+  let hid = []; try { const m = loadLocal(t) || {}; hid = [...Object.keys(m.staged || {}).map(k => k.slice(2)), ...(m.hiddenRows || [])]; } catch {}
+  dropRows(was.filter(n => !hid.includes(n) && !(g.pos['m:' + n] && !(g.enc && g.enc.down && g.enc.down['m:' + n]))));
+}
 /** Move the party to another saved map: leave this one, load the other, and once it is published put the party inside the entry (the first open cells from the top left). */
 export function enterMap(t, g, rec) {
   const party = Object.keys(g.pos).filter(k => k[0] === 'c');
-  t.submit('g/leave', {}); if (!loadMapRecord(t, rec)) return false;
+  dropRows(mapMonsters(t, g)); t.submit('g/leave', {}); if (!loadMapRecord(t, rec)) return false;
   state.entering = { party, label: rec.name }; return true;
 }
 export function tickEntry(t, g) {
@@ -121,7 +138,7 @@ export function renderEnc({ table: t, g, me, isDM, $ }) {
   { const lg = elogBox($, g); if (lg) kids.push(lg); }
   if (isDM) kids.push(paceBox($, t, g), sightBox($, t));
   if (isDM) { const saved = (host() && host().savedMaps) ? host().savedMaps() : [], sel = $('select', { 'aria-label': 'Next map', 'data-keep': 'nextmap' }, $('option', { value: '' }, saved.length ? 'Move the party to…' : 'No saved maps to move to'), ...saved.map(x => $('option', { value: x.id }, x.name)));
-    kids.push($('div', { class: 'row' }, sel, $('button', { class: 'small', onclick: () => { const r = saved.find(x => x.id === sel.value); sel.value = ''; if (r) enterMap(t, g, r); } }, 'Go')), $('button', { class: 'small', onclick: () => t.submit('g/leave', {}) }, 'Leave to no map')); }
+    kids.push($('div', { class: 'row' }, sel, $('button', { class: 'small', onclick: () => { const r = saved.find(x => x.id === sel.value); sel.value = ''; if (r) enterMap(t, g, r); } }, 'Go')), $('button', { class: 'small', onclick: () => { dropRows(mapMonsters(t, g)); t.submit('g/leave', {}); } }, 'Leave to no map')); }
   return $('div', { class: 'card', 'data-key': 'enc' }, ...kids);
 }
 

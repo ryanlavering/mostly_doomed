@@ -2,8 +2,8 @@
    and applied, exactly as a bot's attack is (botrun.playTurn does the work), then the action is marked used. */
 import { foesOf } from './bots.js';
 import { meOf, playTurn } from './botrun.js';
+import { gap, whyNot } from './range.js';
 
-const gap = (a, b) => Math.max(0, Math.max(Math.abs(a.x - b.x) - ((a.x < b.x ? (a.sz || 1) : (b.sz || 1)) - 1), Math.abs(a.y - b.y) - ((a.y < b.y ? (a.sz || 1) : (b.sz || 1)) - 1))) * 5;
 
 /** The attack and target the Attack button would use, or {why} when there is none. */
 export function pickAttack(g, key, pd) {
@@ -11,7 +11,9 @@ export function pickAttack(g, key, pd) {
   const atks = (me.attacks || []).filter(a => a.damageKey);
   if (!atks.length) return { why: 'This character has no attack on the sheet.' };
   if (!foes.length) return { why: 'No foe to attack.' };
-  for (const f of foes) { const a = atks.find(x => f.d <= (x.reach || 5) && !x.ranged) || atks.find(x => x.ranged && f.d <= (x.range || 60)); if (a) return { attack: a, target: f.k }; }
+  const can = (f, x) => !whyNot(g.map, g.pos[key], g.pos[f.k], x);
+  for (const f of foes) { const a = atks.find(x => !x.ranged && f.d <= (x.reach || 5) && can(f, x)) || atks.find(x => can(f, x)); if (a) return { attack: a, target: f.k }; }
+  if (atks.some(x => /wall/.test(whyNot(g.map, g.pos[key], g.pos[foes[0].k], x) || ''))) return { why: 'No clear line to the nearest foe: a wall or a closed door is in the way.' };
   return { why: `Nothing in reach: the nearest foe is ${foes[0].d} ft away.` };
 }
 

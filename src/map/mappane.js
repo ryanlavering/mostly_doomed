@@ -123,6 +123,10 @@ export function unpopulate(t, g) {
   m.hiddenRows = (m.hiddenRows || []).filter(r => !gone.includes(r)); m.autoPlaced = [];
   m.loot = (m.loot || []).filter(l => l.id !== 'reward' && l.id !== 'captive'); saveLocal(t, m); return [...new Set(gone)];
 }
+/** The outline of every monster token. */
+export const FOE_RING = '#ff4040';
+/** Monster names this map holds: on the board, still hidden, or placed by Populate (their tracker rows go when the party leaves the map). */
+export function mapMonsters(t, g) { if (!st.local) st.local = loadLocal(t); const m = st.local || {}; return [...new Set([...Object.keys((g && g.pos) || {}), ...Object.keys(m.staged || {}), ...(m.autoPlaced || [])].filter(k => k[0] === 'm').map(k => k.slice(2)).concat(m.hiddenRows || []))]; }
 /** Called from the DM's poll: anything hidden whose cell players can now see comes onto the board. */
 export function revealDue(t, g) {
   if (!st.local) st.local = loadLocal(t); const m = st.local; if (!m || !g.map) return 0;
@@ -235,7 +239,8 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
       x.save(); x.beginPath(); x.arc(cx, cy, r / 2 - 3, 0, 7); x.clip();
       if (tk && tk.img) { let im = imgs.get(tk.img); if (!im) { im = new Image(); im.onload = draw; im.src = tk.img; imgs.set(tk.img, im); } if (im.complete && im.naturalWidth) x.drawImage(im, cx - r / 2, cy - r / 2, r, r); else { x.fillStyle = '#555'; x.fillRect(cx - r / 2, cy - r / 2, r, r); } }
       else { x.fillStyle = (tk && tk.color) || hueOf(key); x.fillRect(cx - r / 2, cy - r / 2, r, r); x.fillStyle = '#fff'; x.font = `700 ${C * .42}px system-ui`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText((tk && tk.initial) || keyName(g, key).slice(0, 2).toUpperCase(), cx, cy); }
-      x.restore(); x.strokeStyle = st.sel === key ? '#ffd166' : '#000'; x.lineWidth = st.sel === key ? 3 : 1.5; x.beginPath(); x.arc(cx, cy, r / 2 - 3, 0, 7); x.stroke(); x.lineWidth = 1;
+      x.restore(); const foe = key[0] === 'm', ring = (c, w) => { x.strokeStyle = c; x.lineWidth = w; x.beginPath(); x.arc(cx, cy, r / 2 - 3, 0, 7); x.stroke(); x.lineWidth = 1; };
+      if (foe) { ring('#000', 6); ring(st.sel === key ? '#ffd166' : FOE_RING, 3.5); } else ring(st.sel === key ? '#ffd166' : '#000', st.sel === key ? 3 : 1.5);   // monsters wear a red ring edged in black, so it shows on a red token too (owner, 2026-12-21)
       const hc = HD.per.get(key);
       if (hc) { const ar = arcs(hc.length), lw = Math.max(3, C * .09); x.lineWidth = lw + 2; x.strokeStyle = 'rgba(255,255,255,.35)'; x.beginPath(); x.arc(cx, cy, r / 2 - 1, 0, 7); x.stroke(); x.lineWidth = lw; hc.forEach((l, i) => { x.strokeStyle = HD.cmap.get(l.toLowerCase()); x.beginPath(); x.arc(cx, cy, r / 2 - 1, ar[i].from, ar[i].to); x.stroke(); }); x.lineWidth = 1; }
     }
