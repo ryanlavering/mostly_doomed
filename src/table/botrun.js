@@ -133,7 +133,7 @@ function tickFree(t, g, pd, state, opts) {
   }
   const sig = JSON.stringify([g.enc.queue.map(q => q.id), Object.entries(g.pos).map(([k, p]) => k + p.x + ',' + p.y)]);
   if (sig !== state.sig) { state.sig = sig; state.quiet = now; }
-  const humans = Object.values(g.cards).some(c => !c.away && !c.bot && !c.seat);   // a person at the table is who the bots follow
+  const humans = Object.values(g.cards).some(c => !c.away && !c.bot);   // a person-played character (held by its player or by the DM's seat) is who the bots follow; bots never explore ahead of one (run 6 friction 001)
   if (!humans && mine.length && !g.enc.queue.length && now - (state.quiet || now) > (opts.exploreAfter ?? 2500) && !state.exploring) {
     const k = mine[0], plan2 = explorePlan(g, k, meOf(g, k, pd)), asked = state.asked || (state.asked = {});
     if (plan2 && plan2.door) { const tag = k + plan2.door.act + plan2.door.x + plan2.door.y; if (!asked[tag] || now - asked[tag] > 6000) { asked[tag] = now; state.quiet = now; t.submit('g/dreq', { key: k, ...plan2.door }); } }   // a door in the way: ask to open it or try the lock
