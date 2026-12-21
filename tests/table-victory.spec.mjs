@@ -38,7 +38,7 @@ test('End encounter from combat leaves one line saying who ended it, after how m
   g = red(g, op('g/down', { key: 'c:a' }));
   const e = red(g, op('g/enc', { stop: true }, 'dm', 5));
   expect(e.enc).toBeNull();
-  expect(e.elog.at(-1)).toBe('Encounter ended by the DM after 3 rounds; down: Rook.');
+  expect(e.elog.slice(-2)).toEqual(['Encounter ended by the DM after 3 rounds; down: Rook.', 'The fight is over: Vex sees to Rook, who is stable.']);
   expect(red(g, op('g/enc', { stop: true }, 'p1', 5))).toBe(g);   // only the DM
   globalThis.window = globalThis.window || {};   // the DM's scene card reads window.__pd
   for (const isDM of [true, false]) expect(text(renderEnc({ table: { submit() {} }, g: e, me: 'p2', isDM, $ }))).toContain('Encounter ended by the DM after 3 rounds');

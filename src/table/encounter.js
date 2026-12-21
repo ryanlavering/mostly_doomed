@@ -61,13 +61,20 @@ const passTurn = (g, e = g.enc) => {
   const k = e.order[nx.turn], x = g.dying && g.dying[k];
   return {...g, enc: {...e, turn: nx.turn, round: e.round + (nx.wrapped ? 1 : 0), acts: {}}, ...(x && x.st === 'dying' ? {dying: {...g.dying, [k]: {...x, due: true}}} : {})};
 };
+/** The dying when a fight is over: anyone still standing sees to them (and the list says so); with nobody up, they go on rolling death saves, one after another, unless the DM steps in (run 7 friction 028: they were silently saved). */
+const tend = g => {
+  const down = Object.entries(g.dying || {}).filter(([, v]) => v.st === 'dying'); if (!down.length) return g;
+  const helper = Object.keys(g.pos).find(k => !isMonsterKey(k) && !isOut(g, k));
+  const next = {...g, dying: {...g.dying, ...Object.fromEntries(down.map(([k, v]) => [k, helper ? {...v, st: 'stable', due: false} : {...v, due: true}]))}};
+  return down.reduce((x, [k]) => say(x, helper ? `The fight is over: ${cname(g, helper)} sees to ${cname(g, k)}, who is stable.` : `The fight is over, but ${cname(g, k)} is still dying and nobody is up to help.`), next);
+};
 /** Combat ends when every monster that fights is down or fled: back to free movement. Downed monsters leave the board (a fallen foe in a doorway must not block the way: run-3 R3-2). */
 export function checkEnd(g) {
   const e = g.enc;
   if (!e || e.phase !== 'combat') return g;
   if (!e.defeat) { const party = e.order.filter(k => !isMonsterKey(k)); if (party.length && party.every(k => e.down[k] || !g.pos[k]) && !e.order.filter(isMonsterKey).every(k => e.down[k] || !g.pos[k])) return {...g, enc: {...e, defeat: {round: e.round}}}; }   // PD-348 run-1 F3: nobody on the party's side is up: the turns stop and the DM chooses (rewind, the monsters leave, end), instead of the rounds running on
   const foes = e.order.filter(isMonsterKey);
-  if (foes.every(k => e.down[k] || !g.pos[k])) return {...g, dying: Object.fromEntries(Object.entries(g.dying || {}).map(([k, v]) => [k, v.st === 'dying' ? {...v, st: 'stable', due: false} : v])), pos: Object.fromEntries(Object.entries(g.pos).filter(([k]) => !(isMonsterKey(k) && e.down[k]))), oa: (g.oa || []).filter(o => !(e.down[o.mover] && isMonsterKey(o.mover)) && !(e.down[o.reactor] && isMonsterKey(o.reactor))), enc: {...fresh(), down: e.down, report: {rounds: e.round, foes: foes.map(k => k.slice(2)), party: e.order.filter(k => !isMonsterKey(k) && e.down[k]).length}}};   // the summary the card shows
+  if (foes.every(k => e.down[k] || !g.pos[k])) return tend({...g, pos: Object.fromEntries(Object.entries(g.pos).filter(([k]) => !(isMonsterKey(k) && e.down[k]))), oa: (g.oa || []).filter(o => !(e.down[o.mover] && isMonsterKey(o.mover)) && !(e.down[o.reactor] && isMonsterKey(o.reactor))), enc: {...fresh(), down: e.down, report: {rounds: e.round, foes: foes.map(k => k.slice(2)), party: e.order.filter(k => !isMonsterKey(k) && e.down[k]).length}}});   // the summary the card shows
   return g;
 }
 const nextLive = (e, from, pos, dying) => {   // the next index after `from` whose token is still on the map and not down; wrapping bumps the round
@@ -85,7 +92,7 @@ export function reduceEnc(g, op, ctx, h) {   // h: {dm, owns(g, a, key), keyOk}
       if (d.stop) {
         if (!e || e.phase !== 'combat') return {...g, enc: null};
         const out = e.order.filter(k => e.down[k]).map(k => k[0] === 'c' ? cname(g, k) : k.slice(2));   // a fight ended by hand leaves no victory report: one line in the event list says how it went
-        return say({...g, enc: null, pos: Object.fromEntries(Object.entries(g.pos).filter(([k]) => !(isMonsterKey(k) && e.down[k])))}, `Encounter ended by the DM after ${e.round} round${e.round === 1 ? '' : 's'}; ${out.length ? 'down: ' + out.join(', ') : 'nobody is down'}.`);
+        return tend(say({...g, enc: null, pos: Object.fromEntries(Object.entries(g.pos).filter(([k]) => !(isMonsterKey(k) && e.down[k])))}, `Encounter ended by the DM after ${e.round} round${e.round === 1 ? '' : 's'}; ${out.length ? 'down: ' + out.join(', ') : 'nobody is down'}.`));
       }
       return g.map ? afterChange({...g, enc: fresh()}) : g;
     }
@@ -152,7 +159,7 @@ export function reduceEnc(g, op, ctx, h) {   // h: {dm, owns(g, a, key), keyOk}
         return say({...g, dying: rest, ...(e ? {enc: {...e, down}} : {}), fx: [...(g.fx || []), {id: a + ':' + op.s, key: d.key, kind: 'heal', n: 1, label: `${nm} rolled a natural 20 on a death save: back at 1 HP`}].slice(-10)}, `${nm}: death save 20. Back on their feet with 1 HP!`);
       }
       const s2 = x.s + (d.n >= 10 ? 1 : 0), f2 = x.f + (d.n === 1 ? 2 : d.n < 10 ? 1 : 0), st = s2 >= 3 ? 'stable' : f2 >= 3 ? 'dead' : 'dying';
-      return onward(say({...g, dying: {...g.dying, [d.key]: {s: s2, f: f2, st, due: false}}}, `${nm}: death save ${d.n} (${s2} success${s2 === 1 ? '' : 'es'}, ${f2} failure${f2 === 1 ? '' : 's'})${st === 'stable' ? ': stable' : st === 'dead' ? ': dead' : ''}.`), d.key);
+      return onward(say({...g, dying: {...g.dying, [d.key]: {s: s2, f: f2, st, due: st === 'dying' && !(e && e.phase === 'combat')}}}, `${nm}: death save ${d.n} (${s2} success${s2 === 1 ? '' : 'es'}, ${f2} failure${f2 === 1 ? '' : 's'})${st === 'stable' ? ': stable' : st === 'dead' ? ': dead' : ''}.`), d.key);
     }
     case 'g/stabilize': {   // the DM rules a dying character stable (a Medicine check, a spell, a potion)
       const x = g.dying && g.dying[d.key];

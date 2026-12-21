@@ -68,6 +68,10 @@ test('defeated monsters leave the tracker when the fight ends, by victory or by 
   await expect.poll(rows).toEqual(['By hand', 'Bat 2']);
   await page.evaluate(() => import('/src/table/encpane.js').then(m => { const t = window.__pdTable; m.enterMap(t, t.view().game, { name: 'Next', enc: '6x5:30o' }); }));
   await expect.poll(rows).toEqual(['By hand']);
+  await page.evaluate(() => { const t = window.__pdTable; t.submit('g/enc', {}); window.__pd.bag.log.push({ ts: Date.now() + 5, note: true, text: 'Long rest' }); });   // a rest in the log is not a roll
+  const sel = page.locator('#tabledrawer select[aria-label="Next map"]'); await sel.selectOption({ index: 1 }); await sel.locator('xpath=..').getByRole('button', { name: 'Go' }).click();   // a built-in sample, with nothing saved
+  await page.waitForFunction(() => { const g = window.__pdTable.view().game; return g.map && g.map.label !== 'Next' && g.pos['c:thorn']; });
+  await page.waitForTimeout(1200); expect(await page.evaluate(() => window.__pdTable.view().game.feed.length)).toBe(0);
 });
 
 test('monsters wear a red ring, characters do not; a sheet Undo bar never covers the table on a phone', async ({ app, page, context }) => {

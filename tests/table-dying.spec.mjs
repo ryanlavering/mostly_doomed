@@ -58,6 +58,17 @@ test('the clock holds while a person\'s death save is waiting (run-6 friction 01
   expect(sent.filter(k => k === 'g/endturn' || k === 'g/act')).toEqual([]);
 });
 
+test('when a fight ends the dying are tended only if somebody is up; otherwise the saves go on (run 7 friction 028)', () => {
+  const end = g => red(red(g, op('g/down', { key: 'm:Orc 1' }, 'dm', 4)), op('g/down', { key: 'm:Orc 2' }, 'dm', 5));
+  const won = end(fight()); expect(won.dying['c:a'].st).toBe('stable'); expect(won.elog.join()).toContain('Vex sees to Rook');
+  let g = red(fight(), op('g/down', { key: 'c:b' })); expect(g.enc.defeat).toBeTruthy(); g = end(g);
+  expect(g.enc.phase).toBe('free'); expect(g.dying['c:a']).toMatchObject({ st: 'dying', due: true }); expect(g.elog.join()).toContain('nobody is up to help');
+  g = red(g, op('g/dsave', { key: 'c:a', n: 4 })); expect(g.dying['c:a']).toMatchObject({ f: 1, due: true });
+  g = red(red(g, op('g/dsave', { key: 'c:a', n: 4 }, 'dm', 8)), op('g/dsave', { key: 'c:a', n: 4 }, 'dm', 9)); expect(g.dying['c:a'].st).toBe('dead');
+  expect(red(g, op('g/stabilize', { key: 'c:b' })).dying['c:b'].st).toBe('stable');
+  const stop = red(red(fight(), op('g/down', { key: 'c:b' })), op('g/enc', { stop: true })); expect(stop.enc).toBeNull(); expect(stop.dying['c:a'].due).toBe(true);
+});
+
 /** Run 6, round 7 on: the Magmin stood in the doorway with Vex and Thessaly down on both ways out, and Rook alive across the room. */
 function doorway() {
   const w = 12, cells = Array.from({ length: w * 8 }, (_, i) => (i % w === 6 && Math.floor(i / w) !== 3) || Math.floor(i / w) >= 4 && i % w === 5 ? 'w' : 'o');

@@ -42,7 +42,7 @@ export const cleanCard = c => publicCard({id: c.cid, name: c.name, species: c.sp
 const shortNotation = n => { const t = String(n == null ? '' : n); return t.length <= 40 ? t : t.slice(0, 39) + '…'; };
 /** A roll log entry to a public roll event, or null when secret. */
 export function publicRoll(e) {
-  if (!e || e.secret) return null;
+  if (!e || e.secret || (!e.notation && !e.label && (e.total === undefined || e.total === ''))) return null;   // a rest or a note in the log is not a roll (run 7 friction 029: "Rolls · : 0")
   return {label: str(e.label, 60), notation: shortNotation(e.notation), faces: Array.isArray(e.faces) && e.faces.every(f => typeof f === 'number' && Number.isFinite(f)) ? e.faces.slice(0, 40).map(f => int(f, -999, 9999, 0)) : [], total: typeof e.total === 'string' ? str(e.total, 40) : int(e.total, -9999, 99999, 0), detail: str(e.detail, 120), notes: Array.isArray(e.notes) ? e.notes.slice(0, 6).map(n => str(n, 80)) : []};
 }
 
