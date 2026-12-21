@@ -1,5 +1,6 @@
 // PD-347 R1: the Now strip in the drawer: it names the stage, says what to do next, and stays in view.
 import { test, expect } from './helpers/app.mjs';
+import { randomIntoParty } from './helpers/table.mjs';
 
 const open = async (app, page) => {
   await app.open({ query: 'tablenet=loopback&seed=11' });
@@ -20,10 +21,7 @@ test('the strip follows the stage on a solo table: party, scene, explore, then t
   await expect(now(page)).toContainText('Set the scene');
   await expect(now(page).getByRole('button', { name: 'Start encounter' })).toBeVisible();
   for (let i = 0; i < 2; i++) {
-    await page.getByRole('button', { name: 'Random character', exact: true }).click();
-    await page.waitForFunction(() => document.querySelector('#tabledrawer select[aria-label="Add a character to the party"]').options.length > 1);
-    await page.locator('#tabledrawer select[aria-label="Add a character to the party"]').selectOption({ index: 1 });
-    await page.getByRole('button', { name: 'Add to party' }).click();
+    await randomIntoParty(page);
     await page.waitForFunction(k => Object.values(window.__pdTable.view().game.cards).filter(c => c.bot).length === k, i + 1);
   }
   await expect(now(page)).toContainText('0 of 2 placed');

@@ -49,3 +49,18 @@ test('stage cards and More sections follow the stage; a choice holds until the s
   await expect(page.locator('#tabledrawer h2', { hasText: 'Set the scene' })).toBeVisible();
   await expect(more(page, 'tools')).toHaveJSProperty('open', true);
 });
+
+test('a state change keeps the drawer where the person scrolled it (the panel does not jump while painting)', async ({ app, page }) => {
+  test.setTimeout(90000);
+  await page.setViewportSize({ width: 390, height: 600 });
+  await app.open({ query: 'tablenet=loopback&seed=11' });
+  await app.nav.toPlay(); await page.click('#partybtn');
+  await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
+  await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
+  await page.getByRole('button', { name: 'Create map' }).click();
+  await page.waitForFunction(() => !!window.__pdTable.view().game.map);
+  const top = await page.evaluate(() => { const d = document.querySelector('#tabledrawer'); d.scrollTop = Math.min(300, d.scrollHeight - d.clientHeight); return d.scrollTop; });
+  expect(top).toBeGreaterThan(50);
+  for (let i = 0; i < 3; i++) { await page.evaluate(() => window.__pdTable.emit('state')); await page.waitForTimeout(150); }
+  expect(await page.evaluate(() => document.querySelector('#tabledrawer').scrollTop)).toBeGreaterThanOrEqual(top - 5);
+});

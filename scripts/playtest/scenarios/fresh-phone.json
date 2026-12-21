@@ -1,0 +1,9 @@
+{
+  "name": "fresh-phone",
+  "about": "A first visit on a 390x844 touch phone: empty storage, loopback table (one device, you are the DM), fixed Math.random so Populate, bots and monsters repeat.",
+  "query": "lite&tablenet=loopback&seed=11&freshplay",
+  "viewport": { "width": 390, "height": 844 },
+  "randomSeed": 20261220,
+  "storage": {},
+  "settleMs": 3000
+}

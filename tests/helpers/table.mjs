@@ -37,3 +37,12 @@ export async function openMore(page, id) {
   if (!(await d.first().evaluate(e => e.open))) await d.first().locator('summary').click();
   await expect(d.first()).toHaveJSProperty('open', true);
 }
+
+/** PD-348.14: open the Add from my bag fold (it remembers its state, so this is a no-op when it is already open). */
+export async function openBag(page) { await page.locator('#tabledrawer details.addbag').evaluate(d => { d.open = true; }); }
+/** A random bag character becomes a seat in the party: Random character, then the Add button on its row. */
+export async function randomIntoParty(page) {
+  await openBag(page);
+  await page.getByRole('button', { name: 'Random character', exact: true }).click();
+  await page.locator('#tabledrawer [data-bag-add]').first().click();
+}

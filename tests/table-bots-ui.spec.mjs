@@ -1,14 +1,10 @@
 // PD-342 E5: bot seats and auto monsters play a whole fight on the DM device; the DM only starts it. Browser.
 import { test, expect } from './helpers/app.mjs';
-import { twoPlayers, until, openMore } from './helpers/table.mjs';
+import { twoPlayers, until, openMore, randomIntoParty, openBag } from './helpers/table.mjs';
 
 const addBots = async (page, n) => {   // a bag character joins the party, flagged as bot-played
   for (let i = 0; i < n; i++) {
-    await page.getByRole('button', { name: 'Random character', exact: true }).click();
-    const sel = page.locator('#tabledrawer select[aria-label="Add a character to the party"]');
-    await page.waitForFunction(() => document.querySelector('#tabledrawer select[aria-label="Add a character to the party"]').options.length > 1);
-    await sel.selectOption({ index: 1 });
-    await page.getByRole('button', { name: 'Add to party' }).click();
+    await randomIntoParty(page);
     await page.waitForFunction(k => Object.values(window.__pdTable.view().game.cards).filter(c => c.bot).length === k, i + 1);
   }
 };
@@ -71,11 +67,12 @@ test('a player shares a character; the DM adds it to the party as a bot; a publi
   await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
   const nm = await b.evaluate(async () => { const i = await window.__pd.randomCharacter(); return window.__pd.bag.characters.find(c => c.id === i).name; });
   await b.evaluate(() => window.__pdTable.emit('state'));
+  await openBag(b);
   await b.locator('#tabledrawer details.mychars summary').click();
   await b.getByLabel(`Share ${nm} with the table`, { exact: true }).check();
   await until(page, () => Object.keys(window.__pdTable.view().game.pool).length === 1);
-  await page.locator('#tabledrawer select[aria-label="Add a character to the party"]').selectOption({ index: 1 });
-  await page.getByRole('button', { name: 'Add to party' }).click();
+  await openBag(page);
+  await page.locator('#tabledrawer [data-offer] [data-bag-add]').first().click();
   await until(page, () => Object.values(window.__pdTable.view().game.cards).some(c => c.seat && c.bot));
   // public: the flag makes a character offer itself without a click
   await b.evaluate(async () => { const i = await window.__pd.randomCharacter(); window.__pd.setPublic(i, true); });

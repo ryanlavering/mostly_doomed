@@ -25,6 +25,7 @@ const CSS = `
 @media(max-width:340px){#tabledrawer select{font-size:.85rem;padding-inline:4px}#tabledrawer .prow button.small{padding-inline:6px;font-size:.85rem}}#tabledrawer .mapstatus{min-height:8.6em;display:flow-root}@media (max-width:600px),(pointer:coarse){#tabledrawer input[type=checkbox]{width:22px;height:22px;vertical-align:middle}}#tabledrawer .mapstatus.dm{min-height:11.4em}@media(min-width:601px){#tabledrawer .mapstatus{min-height:6em}#tabledrawer .mapstatus.dm{min-height:7.4em}}#tabledrawer details.roster>summary{list-style:none;cursor:pointer;min-height:44px;display:flex;align-items:center}#tabledrawer details.roster>summary::-webkit-details-marker{display:none}#tabledrawer details.roster>summary>.between{display:flex;width:100%;justify-content:space-between;align-items:center;gap:8px}#tabledrawer details.roster>summary::after{content:'\\25BE';margin-left:8px}#tabledrawer details.roster[open]>summary::after{content:'\\25B4'}
 @media (max-width:600px),(pointer:coarse){#tabledrawer button,#tabledrawer select{min-height:44px}#tabledrawer button.small{padding:0 12px}#tabledrawer .row{gap:8px}}   /* phone touch targets (v5.3 friction F-7) */
 #tabledrawer[data-mode=design]{--gt-bg:#241d10;border-left-color:#c8963c}#tabledrawer[data-mode=design] [data-now]{border-bottom-color:#c8963c}#tabledrawer [data-now] .modebadge{font-weight:700;letter-spacing:.04em;text-transform:uppercase;font-size:11px}#tabledrawer[data-mode=design] [data-now] .modebadge{background:#c8963c;color:#1a1405}#tabledrawer[data-mode=play] [data-now] .modebadge{background:#2f6b4a;color:#fff}
+#tabledrawer details.addbag>summary{display:flex;align-items:center;gap:8px;cursor:pointer}#tabledrawer details.addbag>summary .between{flex:1}#tabledrawer details.addbag>summary h2{margin:0}#tabledrawer details.addbag .botrow{flex-basis:100%}
 #tabledrawer [data-now]{position:sticky;top:0;z-index:5;background:var(--gt-bg);border-bottom:1px solid var(--gt-line);padding:6px 0 8px;margin-bottom:8px}#tabledrawer .nowline{display:flex;align-items:center;gap:8px}#tabledrawer .nowtext{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}#tabledrawer .nowbtns{display:flex;gap:8px;margin-top:6px}#tabledrawer .nowbtns button{flex:1 1 0;min-height:44px}#tabledrawer .nowwait{margin-top:6px}#tabledrawer .nowtable{margin:4px 0 0}#tabledrawer .mapstatus,#tabledrawer .card,#tabledrawer canvas,#tabledrawer details.more{scroll-margin-top:140px}   /* scrolled-to things must land below the sticky strip */
 #tabledrawer details.more{border:1px solid var(--gt-line);border-radius:10px;margin:0 0 10px;padding:0 10px}#tabledrawer details.more>summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600}#tabledrawer details.more[open]>summary{border-bottom:1px solid var(--gt-line);margin-bottom:8px}#tabledrawer details.more .card{border:0;padding-left:0;padding-right:0}
 #tabledrawer .tdhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
@@ -96,7 +97,7 @@ function assemble({ t, g, me, isDM, $, B, board, tools, nowOpts }) {
   }
   out.push(...B.needs);
   if (stage === 'party') {   // the party is the stage card until a map exists; choosing a map is its last step
-    for (const c of B.party) { const h = c.querySelector && c.querySelector('h2'); if (h) h.textContent = 'Assemble party'; }
+    { const c = B.party[0], h = c && c.querySelector && c.querySelector('h2'); if (h) h.textContent = 'Assemble party'; }   // the first card is the party; Add from my bag keeps its own name
     out.push(...B.party, ...B.held);
     if (tools.length) out.push($('div', { class: 'card', 'data-stage': 'party', 'data-key': 'maps' }, $('h2', {}, 'Then choose a map'), ...tools));
   } else out.push(...B.stage);
@@ -161,40 +162,53 @@ function renderGame({ table: t, view, $ }) {
     if (mine.length) B.needs.push($('div', { class: 'card', 'data-pending': '' }, $('h2', {}, 'Opportunity attacks'), inbox.hint ? $('p', { class: 'muted' }, inbox.hint) : null, ...mine.map(o => $('div', { class: 'prow' }, $('div', { class: 'nm' }, `${nameKey(o.reactor)} can attack ${nameKey(o.mover)}`),
       $('button', { class: 'small', onclick: () => { const p = pd(), atk = o.reactor[0] === 'c' && p && typeof p.attacksOf === 'function' ? (p.attacksOf(o.reactor.slice(2)) || []).find(x => !x.ranged) : null; if (atk && typeof p.rollAttack === 'function') { try { const r = p.rollAttack(o.reactor.slice(2), atk.key); mapNote(r && r.ok ? `${nameKey(o.reactor)} attacks ${nameKey(o.mover)}: ${r.total}${r.nat20 ? ' (natural 20!)' : r.nat1 ? ' (natural 1)' : ''}. Compare with their AC.` : 'Attack rolled.'); } catch {} } else { inbox.hint = 'Roll that attack on the sheet or tracker; the reaction is marked used.'; mapNote('Roll that attack on the sheet; the reaction is marked used.'); } t.submit('g/react', { id: o.id, take: true }); } }, 'Attack'),
       $('button', { class: 'small', onclick: () => t.submit('g/react', { id: o.id, take: false }) }, 'Pass'))))); }
-  /* party */
+  /* party: PD-348.14, two stable pieces. "The party" is who is in and who plays them; "Add from my bag" is what I can bring in. No dropdowns: rows with buttons, and a fold that remembers whether it is open. */
   const cards = Object.entries(g.cards);
-  B.party.push($('div', { class: 'card' }, $('h2', {}, 'Party'),
+  const bagChars = (pd() && pd().bag && pd().bag.characters) || [], inParty = new Set(Object.values(g.cards).filter(c => !c.away).map(c => c.card.cid));
+  const cardOf = ch => publicCard(ch, { ac: acNow(ch), hp: ch.hp && { cur: ch.hp.cur ?? ch.hp.max, max: ch.hp.max }, conds: ch.conditions, pp: passivePerception(ch), speed: speedOf(ch) });
+  const playedBy = (u, c) => c.bot ? 'a bot' : c.seat ? 'the DM' : nameOf(u);
+  B.party.push($('div', { class: 'card', 'data-party': '' }, $('h2', {}, 'The party'),
     cards.length ? cards.map(([u, c]) => $('div', { class: 'prow' + (c.away ? ' away' : '') }, tokenOf(c.card, c.token, $),
-      $('div', { class: 'nm' }, $('div', {}, c.card.name || nameOf(u)), $('div', { class: 'st' }, `${c.seat ? 'DM-held' : nameOf(u)}${c.bot ? ' · bot plays' : ''}${c.card.cls ? ' · ' + c.card.species + ' ' + c.card.cls + ' ' + c.card.level : ''}`),
-        c.card.conds && c.card.conds.length ? $('div', { class: 'st' }, c.card.conds.join(', ')) : null),
+      $('div', { class: 'nm' }, $('div', {}, c.card.name || nameOf(u)), $('div', { class: 'st' }, `${c.card.cls ? c.card.species + ' ' + c.card.cls + ' ' + c.card.level + ' · ' : ''}played by ${playedBy(u, c)}${c.away ? ' (away)' : ''}`),
+        c.card.conds && c.card.conds.length ? $('div', { class: 'st' }, c.card.conds.join(', ')) : null,
+        $('div', { class: 'st' }, `${c.card.hp ? 'HP ' + c.card.hp.cur + '/' + c.card.hp.max : ''}${c.card.ac != null ? ' · AC ' + c.card.ac : ''}${c.card.pp != null ? ' · PP ' + c.card.pp : ''}`)),
       (isDM || u === me) && !c.away ? $('label', { class: 'st', title: 'A bot plays this character (AFK)' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': `Bot plays ${c.card.name || 'this character'}`, onchange: ev => t.submit('g/autoplay', { cid: c.card.cid, on: ev.target.checked }) }, c.bot ? { checked: '' } : {})), ' bot') : null,
-      $('span', { class: 'st' }, `${c.card.hp ? 'HP ' + c.card.hp.cur + '/' + c.card.hp.max : ''}${c.card.ac != null ? ' · AC ' + c.card.ac : ''}${c.card.pp != null ? ' · PP ' + c.card.pp : ''}`))) : $('p', { class: 'muted' }, 'No characters shared yet.'),
-    (() => { const chars = (pd() && pd().bag && pd().bag.characters) || [], cur = LS('pd.table.cid') || '';
-      const sel = $('select', { 'aria-label': 'My character', onchange: () => { try { localStorage.setItem('pd.table.cid', sel.value); } catch {} last.card = ''; } }, $('option', { value: '' }, 'Share a character…'), ...chars.map(c => $('option', Object.assign({ value: c.id }, c.id === cur ? { selected: '' } : {}), c.name)));
-      return sel; })(),
-    (() => { if (!pd() || typeof pd().randomCharacter !== 'function') return null;   // PD-332/334/342: my characters (share, public), a creator round trip, quick random ones, and the DM's add-to-party chooser
-      const bagChars = (pd().bag && pd().bag.characters) || [], inParty = new Set(Object.values(g.cards).filter(c => !c.away).map(c => c.card.cid));
-      const cardOf = ch => publicCard(ch, { ac: acNow(ch), hp: ch.hp && { cur: ch.hp.cur ?? ch.hp.max, max: ch.hp.max }, conds: ch.conditions, pp: passivePerception(ch), speed: speedOf(ch) });
-      const offers = Object.entries(g.pool || {}).filter(([cid]) => !inParty.has(cid)).map(([cid, p]) => ({ cid, name: p.card.name, card: p.card, from: nameOf(p.a), mine: p.a === me }));
-      const mineLocal = bagChars.filter(c => !inParty.has(c.id) && !(g.pool && g.pool[c.id])).map(c => ({ cid: c.id, name: c.name, card: cardOf(c), from: 'my bag', mine: true }));
-      const choices = isDM ? [...offers, ...mineLocal] : [];
-      const sel = isDM ? $('select', { 'aria-label': 'Add a character to the party' }, $('option', { value: '' }, 'Add a character to the party…'), ...choices.map(c => $('option', { value: c.cid }, `${c.name} (${c.from})`))) : null;
-      const botBox = isDM ? $('input', { type: 'checkbox', checked: '', 'aria-label': 'Played by a bot' }) : null;
-      const add = () => { const c = sel && choices.find(x => x.cid === sel.value); if (!c) return; t.submit('g/seat', { bot: botBox.checked, card: c.card, token: { kind: 'disc', color: hexOf(c.name), initial: initialOf(c.name) } }); };
-      const mineRows = bagChars.map(c => $('div', { class: 'prow' }, $('div', { class: 'nm' }, c.name),
-        $('label', { class: 'st', title: 'Offer this character to the table so the DM (or a bot seat) can use it' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': `Share ${c.name} with the table`, onchange: ev => ev.target.checked ? t.submit('g/share', { card: cardOf(c) }) : t.submit('g/unshare', { cid: c.id }) }, g.pool && g.pool[c.id] ? { checked: '' } : {})), ' share'),
-        $('label', { class: 'st', title: 'Shared automatically whenever you join a table' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': `${c.name} is public`, onchange: ev => { try { pd().setPublic(c.id, ev.target.checked); } catch {} } }, c.public ? { checked: '' } : {})), ' public')));
-      B.device.push($('div', { class: 'row' },
-          $('button', { class: 'small', onclick: () => showCover('Pass the device') }, 'Hand-off cover'),
-          $('label', { class: 'st' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': 'Cover the screen after my turn', onchange: ev => { try { localStorage.setItem('pd.table.passafter', ev.target.checked ? '1' : '0'); } catch {} } }, LS('pd.table.passafter') === '1' ? { checked: '' } : {})), ' after my turn')));
-      return $('div', {}, $('div', { class: 'row' },
-          typeof pd().newCharacter === 'function' ? $('button', { class: 'small', onclick: async () => { toggleTable(false); try { await pd().newCharacter(); } finally { toggleTable(true); } } }, 'New character') : null,
-          $('button', { class: 'small', onclick: async () => { const id = await pd().randomCharacter(), ch = pd().bag.characters.find(c => c.id === id); mapNote(`${ch ? ch.name : 'A character'} is in your bag (Bag > Characters).`); t.emit('state'); } }, 'Random character')),
-        bagChars.length ? $('details', { class: 'mychars' }, $('summary', {}, $('div', { class: 'between' }, $('span', {}, 'My characters'), $('span', { class: 'st' }, `${bagChars.length}`))), ...mineRows) : null,
-        isDM ? $('div', { class: 'row' }, sel, $('label', { class: 'st' }, botBox, ' played by a bot'), $('button', { class: 'small', onclick: add }, 'Add to party')) : null); })(),
+      isDM && c.seat ? $('button', { class: 'small', 'aria-label': `Remove ${c.card.name || 'this character'} from the party`, onclick: () => t.submit('g/unseat', { id: u }) }, 'Remove') : null)) : $('p', { class: 'muted' }, 'Nobody yet. Add someone from your bag below.'),
     (() => { const mine = g.cards[me]; if (!mine) return null;
       const f = $('input', { type: 'file', accept: 'image/*', hidden: '', 'aria-label': 'Token picture', onchange: async () => { const u = f.files[0] && await tokenImage(f.files[0]).catch(() => null); if (u) t.submit('g/token', { token: { ...(mine.token || {}), kind: (mine.token && mine.token.kind) || 'disc', img: u } }); else if (f.files[0]) alert('That picture could not be made small enough.'); } });
       return $('div', { class: 'row' }, f, $('button', { class: 'small', onclick: () => f.click() }, 'Token picture'), mine.token && mine.token.img ? $('button', { class: 'small', onclick: () => t.submit('g/token', { token: { kind: mine.token.kind || 'disc', color: mine.token.color, initial: mine.token.initial } }) }, 'Remove picture') : null); })()));
+  if (pd() && typeof pd().randomCharacter === 'function') {   // PD-332/334/342: my characters, a creator round trip, quick random ones, and what the DM can seat
+    const cur = LS('pd.table.cid') || '', botOn = LS('pd.table.newbot') !== '0';
+    const offers = Object.entries(g.pool || {}).filter(([cid]) => !inParty.has(cid)).map(([cid, p]) => ({ cid, card: p.card, from: nameOf(p.a) }));
+    const mineLocal = bagChars.filter(c => !inParty.has(c.id) && !(g.pool && g.pool[c.id])).map(c => ({ cid: c.id, card: cardOf(c), from: 'my bag' }));
+    const botBox = isDM ? $('input', Object.assign({ type: 'checkbox', 'aria-label': 'Played by a bot', onchange: ev => { try { localStorage.setItem('pd.table.newbot', ev.target.checked ? '1' : '0'); } catch {} } }, botOn ? { checked: '' } : {})) : null;
+    const seat = c => t.submit('g/seat', { bot: botBox.checked, card: c.card, token: { kind: 'disc', color: hexOf(c.card.name), initial: initialOf(c.card.name) } });
+    const line = c => `${c.card.species ? c.card.species + ' ' : ''}${c.card.class || c.card.cls || ''}${c.card.level ? ' ' + c.card.level : ''}`.trim();
+    const bagRow = c => { const mineNow = cur === c.id;
+      return $('div', { class: 'prow', 'data-bag': c.name }, $('div', { class: 'nm' }, $('div', {}, c.name), $('div', { class: 'st' }, `${[c.species, c.class || c.cls, c.level].filter(Boolean).join(' ')}`)),
+        inParty.has(c.id) ? $('span', { class: 'st' }, 'in the party')
+          : isDM ? $('button', { class: 'small', 'data-bag-add': '', 'aria-label': `Add ${c.name} to the party`, onclick: () => seat({ card: cardOf(c) }) }, 'Add')
+          : mineNow ? $('span', { class: 'st' }, 'you play this one')
+          : $('button', { class: 'small', 'aria-label': `Play ${c.name}`, onclick: () => { try { localStorage.setItem('pd.table.cid', c.id); } catch {} last.card = ''; t.emit('state'); } }, 'Play')); };
+    const offerRow = c => $('div', { class: 'prow', 'data-offer': c.card.name }, $('div', { class: 'nm' }, $('div', {}, c.card.name), $('div', { class: 'st' }, `offered by ${c.from} · ${line(c)}`)),
+      isDM ? $('button', { class: 'small', 'data-bag-add': '', 'aria-label': `Add ${c.card.name} to the party`, onclick: () => seat(c) }, 'Add') : null);
+    const mineRows = bagChars.map(c => $('div', { class: 'prow' }, $('div', { class: 'nm' }, c.name),
+      $('label', { class: 'st', title: 'Offer this character to the table so the DM (or a bot seat) can use it' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': `Share ${c.name} with the table`, onchange: ev => ev.target.checked ? t.submit('g/share', { card: cardOf(c) }) : t.submit('g/unshare', { cid: c.id }) }, g.pool && g.pool[c.id] ? { checked: '' } : {})), ' share'),
+      $('label', { class: 'st', title: 'Shared automatically whenever you join a table' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': `${c.name} is public`, onchange: ev => { try { pd().setPublic(c.id, ev.target.checked); } catch {} } }, c.public ? { checked: '' } : {})), ' public')));
+    B.device.push($('div', { class: 'row' },
+        $('button', { class: 'small', onclick: () => showCover('Pass the device') }, 'Hand-off cover'),
+        $('label', { class: 'st' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': 'Cover the screen after my turn', onchange: ev => { try { localStorage.setItem('pd.table.passafter', ev.target.checked ? '1' : '0'); } catch {} } }, LS('pd.table.passafter') === '1' ? { checked: '' } : {})), ' after my turn')));
+    const open = (() => { try { const v = sessionStorage.getItem('pd.table.addbag'); return v === null ? !cards.some(([, c]) => !c.away) : v === '1'; } catch { return true; } })();   // open while nobody is in the party; after that it stays as the person left it
+    B.party.push($('details', Object.assign({ class: 'card addbag', 'data-addbag': '', ontoggle: ev => { try { sessionStorage.setItem('pd.table.addbag', ev.target.open ? '1' : '0'); } catch {} } }, open ? { open: '' } : {}),
+      $('summary', {}, $('div', { class: 'between' }, $('h2', {}, 'Add from my bag'), $('span', { class: 'st' }, `${bagChars.filter(c => !inParty.has(c.id)).length + (isDM ? offers.length : 0)}`))),
+      $('div', { class: 'row' },
+        typeof pd().newCharacter === 'function' ? $('button', { class: 'small', onclick: async () => { toggleTable(false); try { await pd().newCharacter(); } finally { toggleTable(true); } } }, 'New character') : null,
+        $('button', { class: 'small', onclick: async () => { const id = await pd().randomCharacter(), ch = pd().bag.characters.find(c => c.id === id); mapNote(`${ch ? ch.name : 'A character'} is in your bag (Bag > Characters).`); t.emit('state'); } }, 'Random character'),
+        isDM ? $('label', { class: 'st botrow' }, botBox, ' new ones are played by a bot') : null),
+      bagChars.length ? bagChars.map(bagRow) : $('p', { class: 'muted' }, 'Your bag has no characters yet. Make one above.'),
+      isDM && offers.length ? $('div', {}, $('div', { class: 'st' }, 'Offered by players'), ...offers.map(offerRow)) : null,
+      bagChars.length ? $('details', { class: 'mychars' }, $('summary', {}, $('span', {}, 'Sharing')), ...mineRows) : null));
+  }
   /* my character is held by someone else: ask the DM */
   { const want = LS('pd.table.cid'), mine = g.cards[me], held = want && Object.entries(g.cards).find(([u, c]) => u !== me && !c.away && c.card.cid === want);
     if (held && !(mine && mine.card.cid === want)) B.held.push($('div', { class: 'card' }, $('p', { class: 'muted' }, `${held[1].card.name} is already played by ${nameOf(held[0])} on another device.`),

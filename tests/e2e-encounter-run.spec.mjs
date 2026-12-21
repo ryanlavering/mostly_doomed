@@ -1,5 +1,6 @@
 // PD-342 E5: one person, a table with no invites, three bot characters and the scene populated: the whole flow through the UI to the end of the fight, op log kept as a replay.
 import { test, expect } from './helpers/app.mjs';
+import { randomIntoParty } from './helpers/table.mjs';
 import fs from 'node:fs';
 
 test('solo table: start game, party of three bots, populate, start encounter, play to the end', async ({ app, page }, info) => {
@@ -12,10 +13,7 @@ test('solo table: start game, party of three bots, populate, start encounter, pl
   await page.getByRole('button', { name: 'Create map' }).click();
   await page.waitForFunction(() => !!window.__pdTable.view().game.map);
   for (let i = 0; i < 3; i++) {
-    await page.getByRole('button', { name: 'Random character', exact: true }).click();
-    await page.waitForFunction(() => document.querySelector('#tabledrawer select[aria-label="Add a character to the party"]').options.length > 1);
-    await page.locator('#tabledrawer select[aria-label="Add a character to the party"]').selectOption({ index: 1 });
-    await page.getByRole('button', { name: 'Add to party' }).click();
+    await randomIntoParty(page);
     await page.waitForFunction(k => Object.values(window.__pdTable.view().game.cards).filter(c => c.bot).length === k, i + 1);
   }
   await page.evaluate(() => { const t = window.__pdTable, cs = Object.values(t.view().game.cards).filter(c => c.bot); cs.forEach((c, i) => t.submit('g/place', { key: 'c:' + c.card.cid, x: 1, y: 1 + i * 2 })); });

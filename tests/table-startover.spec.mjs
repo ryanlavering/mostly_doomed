@@ -1,17 +1,9 @@
 // PD-348.6: Start over asks first; Cancel keeps the map; confirming clears map and encounter for everyone.
 import { test, expect } from './helpers/app.mjs';
+import { randomIntoParty } from './helpers/table.mjs';
 
-/** One random character into the party; the drawer re-renders under load, so retry until the table has a card. */
-async function addChar(page) {
-  await page.getByRole('button', { name: 'Random character', exact: true }).click();
-  for (let i = 0; i < 4; i++) {
-    if (await page.evaluate(() => Object.values(window.__pdTable.view().game.cards).some(c => !c.away))) return;
-    await page.waitForFunction(() => document.querySelector('#tabledrawer select[aria-label="Add a character to the party"]').options.length > 1);
-    await page.locator('#tabledrawer select[aria-label="Add a character to the party"]').selectOption({ index: 1 }).catch(() => {});
-    await page.getByRole('button', { name: 'Add to party' }).click({ timeout: 3000 }).catch(() => {});
-    await page.waitForFunction(() => Object.values(window.__pdTable.view().game.cards).some(c => !c.away), null, { timeout: 3000 }).catch(() => {});
-  }
-}
+/** One random character into the party. */
+async function addChar(page) { await randomIntoParty(page); await page.waitForFunction(() => Object.values(window.__pdTable.view().game.cards).some(c => !c.away), null, { timeout: 8000 }); }
 
 /** Put the party on the map: the Place party button, or (when a loaded run is slow to show it) the same placement sent directly. */
 async function seat(page) {
