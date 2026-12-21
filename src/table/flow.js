@@ -71,7 +71,8 @@ export const STEPS = [
   {id: 'end-fight',   stage: 'combat', actor: 'dm',     does: 'End the fight now: mark every remaining foe down or fled', ops: [], status: 'partial', then: ['fight-over'], note: 'a composite of g/down; no outcome (won, fled, truce, wipe) yet (W5)'},
   {id: 'fight-over',  stage: 'combat', actor: 'system', does: 'Every foe in the order is down or fled: back to free movement with a report', ops: [], status: 'built', then: ['report'], note: 'also reached when the last foe is removed (g/unplace)'},
   // after
-  {id: 'report',      stage: 'after', actor: 'system',  does: 'Show the fight report (rounds, foes, party down)', ops: [], status: 'built', then: ['take-loot', 'rest', 'next-map']},
+  {id: 'report',      stage: 'after', actor: 'system',  does: 'Show the fight report (rounds, foes, party down)', ops: [], status: 'built', then: ['take-loot', 'award-xp', 'rest', 'next-map']},
+  {id: 'award-xp',   stage: 'after', actor: 'dm',      does: 'Award the fight\'s XP, split evenly between the party; the offer stays until awarded or dismissed', ops: ['g/award'], status: 'built', then: ['next-map'], also: ['explore', 'scene'], note: 'PD-360; each character takes it with one tap (g/fx kind xp); a seat or bot takes it by itself'},
   {id: 'rest',        stage: 'after', actor: 'any',     does: 'Short or long rest', ops: [], status: 'manual', then: [], also: ['explore', 'scene'], note: 'on the sheet'},
   {id: 'next-map',    stage: 'after', actor: 'dm',      does: 'Move the party to another saved map, or clear the map', ops: ['g/leave'], status: 'built', then: ['place-party']},
   // any time

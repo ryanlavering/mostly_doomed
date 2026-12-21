@@ -1,0 +1,41 @@
+/* PD-360: the Award XP card (DM) and the device-side tick that applies XP to characters held by this device. Design: src/table/xp.js. */
+import { host } from './host.js';
+import { share, XP_MAX } from './xp.js';
+
+const baseName = n => String(n).replace(/\s+\d+$/, '');   // pack copies are "Goblin 1", "Goblin 2"
+/** The XP of the fight's foes from the monster records: {total, unknown: [names with no known XP, counted as 0]}. */
+export function foeXp(foes, pool) {
+  const by = new Map((pool || []).map(m => [m.name, m])), unknown = [];
+  let total = 0;
+  for (const f of foes) { const m = by.get(f) || by.get(baseName(f)), x = m && Number.isFinite(m.xp) && m.xp >= 0 ? Math.floor(m.xp) : null; if (x === null) unknown.push(f); else total += x; }
+  return {total, unknown};
+}
+
+/** The DM's card while an offer is open: foes, an editable total, the split, one tap to award. */
+export function renderXp({ table: t, g, isDM, $ }) {
+  const w = g.award; if (!isDM || !w) return null;
+  const pd = host() || {}, pool = typeof pd.monsterPool === 'function' ? (() => { try { return pd.monsterPool(); } catch { return []; } })() : [];
+  const {total, unknown} = foeXp(w.foes, pool), n = w.cids.length;
+  const inp = $('input', { type: 'number', inputmode: 'numeric', min: '0', max: String(XP_MAX), step: '1', 'aria-label': 'XP for the fight', 'data-keep': 'xp:' + w.id, value: String(total) });
+  const out = $('div', { class: 'st', role: 'status', 'data-xp-split': '' });
+  const upd = () => { const v = Number(inp.value); out.textContent = inp.value !== '' && Number.isInteger(v) && v >= 0 && v <= XP_MAX ? `${v} XP, ${share(v, n)} each (${n} character${n === 1 ? '' : 's'})` : `Type a whole number from 0 to ${XP_MAX}.`; };
+  inp.addEventListener('input', upd); upd(); setTimeout(upd, 0);   // after the drawer put a half-typed value back
+  const award = () => { const v = Number(inp.value); if (inp.value === '' || !Number.isInteger(v) || v < 0 || v > XP_MAX) { upd(); return; } inp.value = ''; t.submit('g/award', { id: w.id, total: v }); };
+  return $('div', { class: 'card', 'data-pending': '', 'data-key': 'xp' }, $('h2', {}, 'Award XP'),
+    $('p', { class: 'muted' }, `${w.foes.length > 4 ? w.foes.slice(0, 4).join(', ') + ` and ${w.foes.length - 4} more` : w.foes.join(', ')} down or fled.`),
+    unknown.length ? $('p', { class: 'muted' }, `No XP known for ${unknown.slice(0, 3).join(', ')}${unknown.length > 3 ? '…' : ''}: counted as 0. Type the total if you know it.`) : null,
+    $('div', { class: 'row' }, inp, $('span', { class: 'st' }, 'XP')), out,
+    $('div', { class: 'row' }, $('button', { class: 'primary', onclick: award }, 'Award XP'), $('button', { class: 'small', onclick: () => t.submit('g/award', { id: w.id, dismiss: true }) }, 'Dismiss')));
+}
+
+/** Characters this device holds without a person tapping (seats on the DM device, a bot-played character on its own device) take their prompts at once. The op goes first: only an accepted op applies, so nothing lands twice. */
+export function tickFx(t, g, me, isDM, pd) {
+  if (!pd || !pd.charOps || typeof pd.charOps.list !== 'function') return;
+  const mine = new Set(pd.charOps.list().map(c => c.id));
+  for (const f of g.fx || []) {
+    if (f.kind !== 'xp') continue;
+    const cid = String(f.key).slice(2), en = Object.values(g.cards).find(c => !c.away && c.card.cid === cid);
+    if (!en || !mine.has(cid) || !((en.seat && isDM) || (en.bot && g.cards[me] === en))) continue;
+    if (t.submit('g/fxdone', { id: f.id })) { try { pd.charOps.addXp(cid, f.n); pd.save(); } catch {} }
+  }
+}

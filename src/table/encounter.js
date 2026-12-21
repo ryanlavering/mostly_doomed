@@ -4,6 +4,7 @@
    combat ends when every monster in the order is down or fled, then back to 'free'. */
 import { seen } from '../map/grid.js';
 import { fits, overlaps, pathCost } from '../map/path.js';
+import { awardOf } from './xp.js';
 
 export const isMonsterKey = k => typeof k === 'string' && k[0] === 'm';
 /** Down, dying, stable or dead: such a creature neither blocks the way (its space is difficult ground, SRD: moving through an incapacitated creature) nor takes opportunity attacks. */
@@ -43,7 +44,7 @@ export function checkEnd(g) {
   if (!e || e.phase !== 'combat') return g;
   if (!e.defeat) { const party = e.order.filter(k => !isMonsterKey(k)); if (party.length && party.every(k => e.down[k] || !g.pos[k]) && !e.order.filter(isMonsterKey).every(k => e.down[k] || !g.pos[k])) return {...g, enc: {...e, defeat: {round: e.round}}}; }   // PD-348 run-1 F3: nobody on the party's side is up: the turns stop and the DM chooses (rewind, the monsters leave, end), instead of the rounds running on
   const foes = e.order.filter(isMonsterKey);
-  if (foes.every(k => e.down[k] || !g.pos[k])) return {...g, dying: Object.fromEntries(Object.entries(g.dying || {}).map(([k, v]) => [k, v.st === 'dying' ? {...v, st: 'stable', due: false} : v])), pos: Object.fromEntries(Object.entries(g.pos).filter(([k]) => !(isMonsterKey(k) && e.down[k]))), oa: (g.oa || []).filter(o => !(e.down[o.mover] && isMonsterKey(o.mover)) && !(e.down[o.reactor] && isMonsterKey(o.reactor))), enc: {...fresh(), down: e.down, report: {rounds: e.round, foes: foes.map(k => k.slice(2)), party: e.order.filter(k => !isMonsterKey(k) && e.down[k]).length}}};   // the summary the card shows
+  if (foes.every(k => e.down[k] || !g.pos[k])) return {...g, ...awardOf(g, e, foes), dying: Object.fromEntries(Object.entries(g.dying || {}).map(([k, v]) => [k, v.st === 'dying' ? {...v, st: 'stable', due: false} : v])), pos: Object.fromEntries(Object.entries(g.pos).filter(([k]) => !(isMonsterKey(k) && e.down[k]))), oa: (g.oa || []).filter(o => !(e.down[o.mover] && isMonsterKey(o.mover)) && !(e.down[o.reactor] && isMonsterKey(o.reactor))), enc: {...fresh(), down: e.down, report: {rounds: e.round, foes: foes.map(k => k.slice(2)), party: e.order.filter(k => !isMonsterKey(k) && e.down[k]).length}}};   // the summary the card shows
   return g;
 }
 const nextLive = (e, from, pos) => {   // the next index after `from` whose token is still on the map and not down; wrapping bumps the round
@@ -61,7 +62,7 @@ export function reduceEnc(g, op, ctx, h) {   // h: {dm, owns(g, a, key), keyOk}
       if (d.stop) {
         if (!e || e.phase !== 'combat') return {...g, enc: null};
         const out = e.order.filter(k => e.down[k]).map(k => k[0] === 'c' ? cname(g, k) : k.slice(2));   // a fight ended by hand leaves no victory report: one line in the event list says how it went
-        return say({...g, enc: null}, `Encounter ended by the DM after ${e.round} round${e.round === 1 ? '' : 's'}; ${out.length ? 'down: ' + out.join(', ') : 'nobody is down'}.`);
+        return say({...g, ...awardOf(g, e, e.order.filter(k => isMonsterKey(k) && e.down[k])), enc: null}, `Encounter ended by the DM after ${e.round} round${e.round === 1 ? '' : 's'}; ${out.length ? 'down: ' + out.join(', ') : 'nobody is down'}.`);
       }
       return g.map ? afterChange({...g, enc: fresh()}) : g;
     }
@@ -91,7 +92,7 @@ export function reduceEnc(g, op, ctx, h) {   // h: {dm, owns(g, a, key), keyOk}
       for (const r of d.rolls) if (isObj(r) && ok.has(r.key) && !seenK.has(r.key) && Number.isFinite(r.total)) { seenK.add(r.key); rows.push({key: r.key, total: r.total}); }
       if (!rows.length) return g;
       rows.sort((x, y) => y.total - x.total);   // stable: ties keep submitted order (the DM breaks them)
-      return {...g, enc: {...e, phase: 'combat', order: rows.map(r => r.key), init: Object.fromEntries(rows.map(r => [r.key, r.total])), turn: 0, round: 1, acts: {}, queue: []}};
+      return {...g, enc: {...e, phase: 'combat', order: rows.map(r => r.key), init: Object.fromEntries(rows.map(r => [r.key, r.total])), turn: 0, round: 1, acts: {}, queue: []}, award: null};   // the next fight starts: an unclaimed offer for the last one is gone
     }
     case 'g/eact': {   // spend the action or bonus action; only the token whose turn it is
       if (!e || e.phase !== 'combat' || !['action', 'bonus'].includes(d.act) || activeKey(g) !== d.key || !(isDM || h.owns(g, a, d.key))) return g;

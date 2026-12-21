@@ -134,7 +134,7 @@ export const STEP_UI = {
   'roll-init': 'strip', 'auto-init': 'strip',
   'turn-move': 'board', 'turn-action': 'strip', 'turn-bonus': 'strip', 'opp-attack': 'needs', 'apply-effect': 'needs', 'area': 'needs',
   'down': 'card', 'bot-turn': 'strip', 'turn-end': 'strip', 'end-fight': 'card',
-  'report': 'card', 'rest': 'card', 'next-map': 'card',
+  'report': 'card', 'award-xp': 'needs', 'rest': 'card', 'next-map': 'card',
   'bot-toggle': 'card', 'dm-role': 'more:device', 'ask-dm': 'card', 'check-roll': 'more:rolls', 'secret-roll': 'more:rolls', 'tracker': 'more:tracker', 'dm-fix': 'card',
 };
 /** Steps a person can take that have no home yet (the spec expects none). */
