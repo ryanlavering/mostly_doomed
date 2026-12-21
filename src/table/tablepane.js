@@ -7,7 +7,7 @@ import { projectTracker, publicCard, publicRoll, rebuildTracker } from './projec
 import { passivePerception, speedOf } from '../characters.js';
 import { acOf } from '../armor.js';
 const acNow = ch => { try { const a = (!ch.system || ch.system === '5e') && acOf(ch, null); return a && Number.isFinite(a.ac) ? a.ac : ch.ac; } catch { return ch.ac; } };   // the sheet's worked-out AC (armor, Unarmored Defense...), the typed AC as fallback
-import { renderMap, publishMap, revealDue, autoReveal, resolveDoors, bgWhisper, exportLocal, importLocal, loadLocal, hiddenRowsOf, clearLocal, monsterWithheld, noteWithheld, mapNote } from '../map/mappane.js';
+import { renderMap, publishMap, revealDue, autoReveal, resolveDoors, bgWhisper, exportLocal, importLocal, loadLocal, hiddenRowsOf, clearLocal, syncRoom, monsterWithheld, noteWithheld, mapNote } from '../map/mappane.js';
 import { renderEnc, renderFx, renderDoors, rollInitiative, tickEntry, autopilotOn } from './encpane.js';
 import { renderNow } from './nowpane.js';
 import { loadStore, restoreSnap, captureNow, autoSnapshot, deleteSnap } from './snapctl.js';
@@ -273,6 +273,7 @@ function snapCard(t, g, $) {
 /* poll the bag and publish what changed (JC-13: no hooks in the sheet or tracker code) */
 function tick() {
   if (!table || !table.active) return;
+  syncRoom(table);
   const v = table.view(); if (!v.ready || !pd() || !pd().bag) return;
   const bag = pd().bag, g = v.game, me = v.me, dm = g.dm || v.host;
   if (v.iAmHost && !g.dm) { table.submit('g/dm', { to: me }); return; }   // the creator becomes the DM (JC-8)

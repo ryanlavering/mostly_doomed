@@ -201,3 +201,18 @@ test('a reload goes back to the play mat with the saved table, and a new table s
   const n = await page.evaluate(async () => { await window.__pdTable.start('Fresh'); return Object.keys(window.__pdTable.view().game.cards).length; });
   expect(n).toBe(0);
 });
+
+test('a new table does not show the old table\'s map (run-2 R2-4)', async ({ app, page }) => {
+  test.setTimeout(90000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await app.open({ query: 'tablenet=loopback&seed=11' });
+  await app.nav.toPlay(); await page.click('#partybtn');
+  await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
+  await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
+  await page.getByRole('button', { name: 'Create map' }).click();
+  await page.waitForFunction(() => !!window.__pdTable.view().game.map);
+  await expect(page.locator('#tabledrawer canvas[data-map]').first()).toBeVisible();
+  await page.evaluate(async () => { await window.__pdTable.start('Fresh'); });
+  await page.waitForFunction(() => window.__pdTable.view().ready && !window.__pdTable.view().game.map, null, { timeout: 8000 });
+  await expect(page.locator('#tabledrawer canvas[data-map]')).toHaveCount(0);
+});

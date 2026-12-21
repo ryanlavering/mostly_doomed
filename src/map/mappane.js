@@ -36,6 +36,8 @@ export async function bgWhisper(t, from, d, dm, me) {
   return false;
 }
 const lsKey = t => 'pd.table.map.' + ((t.meta && t.meta.roomId) || 'x');
+/** The in-memory DM map belongs to one room: a new table (another roomId) must not show or save the old one's map (run-2 R2-4). The first key ('x', before the room exists) is not a room. */
+export function syncRoom(t) { const k = lsKey(t); if (st.roomKey !== k) { if (st.roomKey && st.roomKey !== 'pd.table.map.x') { st.local = null; st.localSig = ''; } st.roomKey = k; } }
 
 /** Tracker rows the DM keeps from players (for hidden monsters), read from the already-loaded local record. */
 export const hiddenRowsOf = () => (st.local && st.local.hiddenRows) || [];
@@ -166,6 +168,7 @@ function scroller(cv, m) {
 
 /** The map for the drawer: {board, tools}. `board` is the card with the canvas, its everyday toolbar and the status line (null before a map exists); `tools` are the DM's map files, picture, visibility and rules rows. */
 export function renderMap({ table: t, view, $, isDM, onChange }) {
+  syncRoom(t);
   st.onWithheld = onChange;
   /* a stroke in progress must keep its canvas: a re-render (a published map, a poll) replaces the element under the finger, and iOS Safari then stops delivering the touch (owner report: painting locked up Safari) */
   if (st.painting && st.card && Date.now() - (st.paintTs || 0) < 4000) return st.card;
