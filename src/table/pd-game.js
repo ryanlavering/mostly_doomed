@@ -4,7 +4,7 @@ import { decode } from '../map/grid.js';
 import { cleanCard, rowCid } from './project.js';
 import { pathCost, fits, stands, overlaps } from '../map/path.js';
 import { provokes } from '../map/oa.js';
-import { reduceEnc, afterChange, activeKey, tidOf, roundOf, isOut, captives } from './encounter.js';
+import { reduceEnc, afterChange, activeKey, tidOf, roundOf, isOut, captives, countQuiet } from './encounter.js';
 import { targets, clean as cleanTpl, ABILITIES } from '../map/template.js';
 export const FEED_MAX = 200, IMG_MAX = 12000;
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
@@ -42,7 +42,8 @@ export const game = {
   dropRefused: true, hostNote: 'The host runs the connection only. The DM role stays where it is; to change the DM use "Hand over the DM role" at the bottom of this panel.',   // a refused op is never published: the log is public (see lib/game_table Table.submit)
   init: () => ({dm: null, cards: {}, proj: null, projV: 0, feed: [], tokens: {}, reqs: [], claims: [], released: {}, map: null, pos: {}, use: {}, oa: [], tpl: [], pool: {}, loot: [], found: [], exams: [], elog: [], dying: {}, fx: [], dreq: [], dlog: [], enc: null, reacted: {}, mode: {move: 'turn', diag: '555', pace: 'normal'}}),
 
-  reduce(g, op, ctx) {
+  reduce(g, op, ctx) { return countQuiet(g, game.reduceAll(g, op, ctx), op); },
+  reduceAll(g, op, ctx) {
     const e = reduceEnc(g, op, ctx, {dm: g.dm || ctx.host, owns, keyOk});
     if (e !== undefined) return e;
     const out = game.reduceBase(g, op, ctx);

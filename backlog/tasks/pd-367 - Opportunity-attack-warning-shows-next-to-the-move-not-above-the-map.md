@@ -1,0 +1,23 @@
+---
+id: PD-367
+title: Opportunity attack warning shows next to the move, not above the map
+status: To Do
+assignee: []
+created_date: '2026-12-21T23:43:00Z'
+labels:
+  - v5.1
+dependencies: []
+priority: medium
+ordinal: 693000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+Run 7: the warning that a move provokes sits above the map and is out of view when scrolled to the board on a phone.
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 On a 390 px screen the warning and Disengage are visible with the previewed path
+<!-- AC:END -->

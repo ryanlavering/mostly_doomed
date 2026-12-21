@@ -4,7 +4,7 @@ import { rollCheck } from './exam.js';
 import { plan } from './bots.js';
 import { whyNot } from './range.js';
 import { newMem, freeMove, explorePlan } from './botfree.js';
-import { activeKey, isMonsterKey, tidOf } from './encounter.js';
+import { activeKey, isMonsterKey, tidOf, settled } from './encounter.js';
 import { reactorsFor } from './pd-game.js';
 import { provokes } from '../map/oa.js';
 
@@ -181,10 +181,14 @@ function tickFree(t, g, pd, state, opts) {
   const sig = JSON.stringify([g.enc.queue.map(q => q.id), Object.entries(g.pos).map(([k, p]) => k + p.x + ',' + p.y)]);
   if (sig !== state.sig) { state.sig = sig; state.quiet = now; }
   const humans = Object.values(g.cards).some(c => !c.away && !c.bot);   // a person-played character (held by its player or by the DM's seat) is who the bots follow; bots never explore ahead of one (run 6 friction 001)
+  const stop = settled(g); if (state.stopped && !stop) state.asked = {};   // told to keep exploring: every spot may be searched again
+  state.stopped = stop;
+  if (stop && !humans) return;   // three quiet rounds: the bots wait for the DM (PD-364)
   if (!humans && mine.length && !g.enc.queue.length && now - (state.quiet || now) > (opts.exploreAfter ?? 2500) && !state.exploring) {
     const k = mine[0], plan2 = explorePlan(g, k, meOf(g, k, pd), new Set(Object.keys(state.took || {}).map(x => x.slice(x.indexOf('>') + 1)))), asked = state.asked || (state.asked = {});
+    if (!plan2 && isDM && !(g.exams || []).some(x => x.st === 'ask' || x.st === 'roll')) t.submit('g/idle', { done: true });   // nothing left to find here
     if (plan2 && plan2.door) { const tag = k + plan2.door.act + plan2.door.x + plan2.door.y; if (!asked[tag] || now - asked[tag] > 6000) { asked[tag] = now; state.quiet = now; t.submit('g/dreq', { key: k, ...plan2.door }); } }   // a door in the way: ask to open it or try the lock
-    else if (plan2 && plan2.search) { const p = g.pos[k], tag = 'search' + p.x + ',' + p.y; if ((asked[tag] || 0) < 3 && now - (asked.last || 0) > 6000) { asked[tag] = (asked[tag] || 0) + 1; asked.last = now; state.quiet = now; t.submit('g/dreq', { key: k, act: 'search' }); } }   // nowhere left to go: look for a secret door (three tries a spot)
+    else if (plan2 && plan2.search) { const p = g.pos[k], tag = 'search' + p.x + ',' + p.y; if ((asked[tag] || 0) < 3 && now - (asked.last || 0) > 6000) { asked[tag] = (asked[tag] || 0) + 1; asked.last = now; state.quiet = now; t.submit('g/dreq', { key: k, act: 'search' }); } else if ((asked[tag] || 0) >= 3 && isDM && !(g.dreq || []).length) t.submit('g/idle', { done: true }); }   // nowhere left to go: look for a secret door (three tries a spot)
     else if (plan2 && plan2.path.length) { const path = plan2.path; state.exploring = true; setTimeout(() => { state.exploring = false; state.quiet = Date.now(); try { const cur = t.view().game; if (cur.enc && cur.enc.phase === 'free' && !cur.enc.queue.length) t.submit('g/queue', { key: k, path }); } catch (e) { console.warn('explore', e); } }, 300 + Math.floor(rng() * 600)); }
   }
   for (const k of mine) {   // with nobody playing, the first bot explores (above) and the others follow it

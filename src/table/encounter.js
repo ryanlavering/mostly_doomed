@@ -13,7 +13,22 @@ const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
 
 /** Captives on the board take up their square like anyone else: nobody ends a move there (owner, 2026-12-21). */
 export const captives = g => (g.loot || []).filter(l => l.kind === 'npc').map(l => ({x: l.x, y: l.y, sz: 1, hostile: false}));
-export const fresh = () => ({phase: 'free', queue: [], order: [], init: {}, turn: 0, round: 0, acts: {}, down: {}, report: null});
+export const fresh = () => ({phase: 'free', queue: [], order: [], init: {}, turn: 0, round: 0, acts: {}, down: {}, report: null, idle: 0});
+/** PD-364: how much of the scene is known; it only grows when something new turns up (ground, an opened door, a reward or captive, one taken, a monster). */
+const known = g => (g.map ? g.map.cells.reduce((n, c) => n + (c !== 'u') + (c === 'O'), 0) : 0) + (g.loot || []).length + 2 * (g.found || []).length + Object.keys(g.pos || {}).filter(isMonsterKey).length;
+const standing = g => Object.keys(g.pos || {}).filter(k => !isMonsterKey(k) && !isOut(g, k)).length;
+/** Rounds of free movement with nothing new: every standing character has had a move (or a search) since the last find, once per round. */
+export const quietRounds = g => g.enc && g.enc.phase === 'free' && standing(g) ? Math.floor((g.enc.idle || 0) / standing(g)) : 0;
+export const QUIET = 3;
+/** The party has seen what there is: three quiet rounds and no reward left lying in view. The bots stop exploring and the DM is asked where to go. */
+export const settled = g => quietRounds(g) >= QUIET && !(g.loot || []).some(l => l.kind !== 'npc');
+const QUIET_OPS = ['g/qgo', 'g/map', 'g/loot', 'g/place', 'g/take', 'g/dreq'];
+/** After any op in free movement: a find starts the count again, a move or a search adds to it. */
+export function countQuiet(was, g, op) {
+  if (g === was || !QUIET_OPS.includes(op.k) || !(g.enc && g.enc.phase === 'free' && was.enc && was.enc.phase === 'free')) return g;
+  const idle = known(g) > known(was) ? 0 : (g.enc.idle || 0) + (op.k === 'g/qgo' || (op.k === 'g/dreq' && op.d && op.d.act === 'search') ? 1 : 0);
+  return idle === (g.enc.idle || 0) ? g : {...g, enc: {...g.enc, idle}};
+}
 /** The id of the current turn, for per-turn bookkeeping (movement used, reactions): the encounter's round and turn in combat, else the legacy tracker's round and active row. */
 export const tidOf = g => g.enc && g.enc.phase === 'combat' ? g.enc.round * 100 + g.enc.turn : g.proj ? g.proj.round * 100 + Math.max(0, g.proj.rows.findIndex(r => r.active)) : 0;
 /** The round for once-per-round bookkeeping (reactions): the encounter's own round in combat, else the legacy tracker's. */
@@ -81,6 +96,11 @@ export function reduceEnc(g, op, ctx, h) {   // h: {dm, owns(g, a, key), keyOk}
       if (!isObj(last) || !Number.isInteger(last.x) || !Number.isInteger(last.y)) return g;
       if (e.queue.filter(q => q.a === a).length >= QUEUE_MAX) return g;
       return {...g, enc: {...e, report: null, queue: [...e.queue, {id: a + ':' + op.s, a, key: d.key, path: d.path.map(p => ({x: p.x | 0, y: p.y | 0}))}]}};   // the party is on the move again: the fight report (the aftermath) is over
+    }
+    case 'g/idle': {   // the DM: keep exploring (the count starts again), or the DM's device found nowhere left to go
+      if (!isDM || !e || e.phase !== 'free') return g;
+      const idle = d.done ? QUIET * Math.max(1, standing(g)) : 0;
+      return idle === (e.idle || 0) ? g : {...g, enc: {...e, idle}};
     }
     case 'g/unqueue': {   // retract: the submitter or the DM
       const q = e && e.queue.find(x => x.id === d.id);

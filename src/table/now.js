@@ -2,7 +2,7 @@
    and the UI only has to draw the result. See docs/design/encounter-ui-design.md section 3.
    nowState(g, me, opts) -> {stage, chip, text, actions: [{id, label, disabled, reason}], waiting: {you: [{kind, n, label}], table: [string]}} */
 import { STEPS, stageNow, openSteps, STAGES } from './flow.js';
-import { activeKey, tidOf } from './encounter.js';
+import { activeKey, tidOf, settled } from './encounter.js';
 
 const isMonster = k => typeof k === 'string' && k[0] === 'm';
 const cardEntry = (g, key) => Object.entries(g.cards || {}).find(([, c]) => c.card.cid === String(key).slice(2));
@@ -87,7 +87,10 @@ export function nowState(g, me, opts = {}) {
     else out.text = 'The DM is setting the scene.';
   } else if (stage === 'explore' || stage === 'after') {
     const lead = stage === 'after' ? `Fight over${e.report ? ` · ${plural(e.report.rounds, 'round')}` : ''}` : '';
-    if (isDM) {
+    if (settled(g) && !q.length) {   // PD-364: three rounds with nothing new
+      out.text = isDM ? 'Nothing new for 3 rounds. Where next?' : 'Nothing new here. The DM chooses where to go.';
+      if (isDM) { act('next-map', 'Next map'); act('keep-exploring', 'Keep exploring'); }
+    } else if (isDM) {
       const n = q.length;
       out.text = stage === 'after' ? `${lead} · explore on, or move to the next map` : n ? `${plural(n, 'move')} queued` : 'Nothing queued';
       if (open.has('release-move') && (n || stage === 'explore')) act('release-move', `Next move${n ? ` (${n})` : ''}`, n ? {} : {disabled: true, reason: 'No moves are waiting'});
