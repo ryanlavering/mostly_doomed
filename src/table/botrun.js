@@ -50,11 +50,11 @@ function hurt(g, k, dmg, pd, t, isDM) {
 }
 
 /** Play one bot turn. Returns the list of notes for the DM strip. Safe to call once per turn (the caller guards). */
-export function playTurn(t, g, key, pd, { rng = Math.random, say: say0 = () => {} } = {}) {
+export function playTurn(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, steps: forced = null } = {}) {   // `steps` overrides the plan (a person's one Attack from the strip)
   const isDM = t.view().me === (g.dm || t.view().host), say = n => { say0(n); if (!isDM) { try { t.submit('g/roll', { roll: { label: n.slice(0, 60), notation: 'bot', total: 0, faces: [], detail: n.slice(0, 120) } }); } catch {} } };   // a player's bot reports in the roll feed: the DM keeps the tracker
   const me = meOf(g, key, pd);
-  if (me.potion && me.hp <= Math.ceil(me.maxHp * 0.4) && pd.drinkPotion) { const r = pd.drinkPotion(key.slice(2)); if (r && r.ok) { t.submit('g/eact', { key, act: 'action' }); say(`${(g.cards && (entryOf(g, key) || [0, { card: {} }])[1].card.name) || key} drinks a healing potion.`); t.submit('g/endturn', {}); return; } }
-  const steps = plan(g, me, { hp: hpFractions(g, pd) }), name = k => k[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {}).card || {}).name || '?' : k.slice(2);
+  if (!forced && me.potion && me.hp <= Math.ceil(me.maxHp * 0.4) && pd.drinkPotion) { const r = pd.drinkPotion(key.slice(2)); if (r && r.ok) { t.submit('g/eact', { key, act: 'action' }); say(`${(g.cards && (entryOf(g, key) || [0, { card: {} }])[1].card.name) || key} drinks a healing potion.`); t.submit('g/endturn', {}); return; } }
+  const steps = forced || plan(g, me, { hp: hpFractions(g, pd) }), name = k => k[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {}).card || {}).name || '?' : k.slice(2);
   let pos = { ...g.pos[key] };
   for (const s of steps) {
     if (s.t === 'move') { t.submit('g/move', { key, from: { x: pos.x, y: pos.y }, path: s.path }); const l = s.path[s.path.length - 1]; pos = { ...pos, x: l.x, y: l.y }; }

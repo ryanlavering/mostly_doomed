@@ -109,6 +109,7 @@ export function nowState(g, me, opts = {}) {
       out.text = `${isMonster(key) ? `${nm}: you play it` : `Your turn: ${nm}`}${feet(g, key)}`;
       if (isMonster(key)) act('play-turn', `Play ${nm}'s turn`);
       else {
+        if (!u.action) act('attack', 'Attack');
         act('use-action', u.action ? 'Action used' : 'Use action', u.action ? {disabled: true, reason: 'Already used this turn'} : {});
         act('use-bonus', u.bonus ? 'Bonus used' : 'Use bonus action', u.bonus ? {disabled: true, reason: 'Already used this turn'} : {});
       }

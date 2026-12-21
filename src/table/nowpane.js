@@ -1,4 +1,5 @@
 /* PD-347 R1: the Now strip at the top of the table drawer. A view over nowState (now.js): stage chip, one line, up to three buttons, what is waiting. */
+import { attackNow } from './attack.js';
 import { nowState, nameOf } from './now.js';
 import { activeKey } from './encounter.js';
 import { playTurn } from './botrun.js';
@@ -20,6 +21,7 @@ export function renderNow({ table: t, g, me, isDM, $, opts = {} }) {
     'release-move': () => t.submit('g/qgo', {}),
     'unqueue': a => t.submit('g/unqueue', { id: a.qid }),
     'auto-init': () => t.submit('g/init', { rolls: rollInitiative(g) }),
+    'attack': () => attackNow(t, g, act, window.__pd, opts.say || (() => {})),
     'use-action': () => t.submit('g/eact', { key: act, act: 'action' }),
     'use-bonus': () => t.submit('g/eact', { key: act, act: 'bonus' }),
     'end-turn': () => t.submit('g/endturn', {}),

@@ -89,7 +89,7 @@ test('@quick nowState in combat: my turn, a bot, a monster by hand, someone else
   const g = combat(0); g.use = { 'c:vex': { tid: 200, ft: 10 } };
   const mine = nowState(g, 'P');
   expect(mine.chip).toBe('Round 2'); expect(mine.text).toBe('Your turn: Vex · 10/30 ft');
-  expect(mine.actions.map(a => a.label)).toEqual(['Use action', 'Use bonus action', 'End turn']);
+  expect(mine.actions.map(a => a.label)).toEqual(['Attack', 'Use action', 'Use bonus action', 'End turn']);
   g.enc.acts['c:vex'] = { action: true };
   expect(nowState(g, 'P').actions.map(a => [a.label, !!a.disabled])).toEqual([['Action used', true], ['Use bonus action', false], ['End turn', false]]);
   const other = nowState(combat(1), 'P'); expect(other.text).toBe("Goblin 1's turn · 3 turns until you"); expect(other.actions).toEqual([]);
