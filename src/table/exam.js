@@ -28,7 +28,7 @@ export function renderExams({ table: t, g, me, isDM, pd, $ }) {
     const l = itemOf(g, x.item), who = nameOf(g, x.key), what = l ? `${l.kind === 'npc' ? 'the captive' : 'the reward'} ${l.label}` : 'it';
     if (isDM) {
       if (x.st === 'ask') {
-        const sk = $('select', { 'aria-label': 'Check skill' }, ...CHECK_SKILLS.map(s => $('option', { value: s }, cap(s)))), dc = $('select', { 'aria-label': 'Check DC' }, ...[8, 10, 12, 15, 18, 20].map(n => $('option', Object.assign({ value: String(n) }, n === 12 ? { selected: '' } : {}), `DC ${n}`)));
+        const sk = $('select', { 'aria-label': 'Check skill' }, ...CHECK_SKILLS.map(s => $('option', { value: s }, cap(s)))), dc = $('select', { 'aria-label': 'Check DC' }, ...[5, 8, 10, 12, 15, 18, 20, 25, 30].map(n => $('option', Object.assign({ value: String(n) }, n === 12 ? { selected: '' } : {}), `DC ${n}`)));
         rows.push($('div', { class: 'prow', 'data-exam': x.st }, $('div', { class: 'nm' }, `${who} looks over ${what}.`),
           $('div', { class: 'row' }, sk, dc, $('button', { class: 'small', onclick: () => t.submit('g/check', { id: x.id, skill: sk.value, dc: +dc.value }) }, 'Call for check'), $('button', { class: 'small', onclick: () => t.submit('g/exdone', { id: x.id }) }, 'Dismiss'))));
       } else if (x.st === 'roll') rows.push($('div', { class: 'prow', 'data-exam': x.st }, $('div', { class: 'nm' }, `Waiting for ${who} to roll ${cap(x.skill)} (DC ${x.dc}) on ${what}.`),
