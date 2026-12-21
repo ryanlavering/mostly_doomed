@@ -241,8 +241,15 @@ function renderGame({ table: t, view, $ }) {
     const bagInit = pd() && pd().bag && pd().bag.init;
     if (g.proj && g.proj.rows.length && !(bagInit && bagInit.rows && bagInit.rows.length)) B.device.push($('div', { class: 'card' }, $('p', { class: 'muted' }, 'This device has no tracker, but the table shows an encounter.'),
       $('button', { onclick: () => { applyInit(rebuildTracker(g.proj)); last.proj = ''; } }, 'Rebuild from table'), $('p', { class: 'muted' }, 'Approximate: monsters shown only as a band get a ≈band tag and no HP.')));
-    if (others.length) { const sel = $('select', { 'aria-label': 'Hand over DM role' }, $('option', { value: '' }, 'Hand over the DM role to…'), ...others.map(m => $('option', { value: m.uid }, m.name)));
-      B.device.push($('div', { class: 'card' }, sel, $('div', { class: 'row' }, $('button', { class: 'small', onclick: () => { if (!sel.value) return; const to = sel.value; if (t.whisper(to, { t: 'offer', map: exportLocal(t), init: (pd().bag.init) || { rows: [], turn: 0, round: 1 } })) { inbox.pendingTo = to; t.emit('state'); } } }, 'Hand over')), inbox.pendingTo ? $('p', { class: 'muted' }, `Waiting for ${nameOf(inbox.pendingTo)} to accept…`) : null)); }
+    if (others.length) {   // the drawer is rebuilt on every op, so the chosen person is kept in inbox.handTo (a redraw between choosing and tapping used to blank the select and the tap did nothing)
+      const sel = $('select', { 'aria-label': 'Hand over DM role', onchange: () => { inbox.handTo = sel.value; inbox.handNote = ''; } }, $('option', { value: '' }, 'Hand over the DM role to…'), ...others.map(m => $('option', Object.assign({ value: m.uid }, m.uid === inbox.handTo ? { selected: '' } : {}), m.name)));
+      const send = to => { if (!to) { inbox.handNote = 'Choose who gets the DM role first.'; t.emit('state'); return; }
+        const ok = t.whisper(to, { t: 'offer', map: exportLocal(t), init: (pd().bag.init) || { rows: [], turn: 0, round: 1 } });
+        if (ok) { inbox.pendingTo = to; inbox.handNote = ''; } else inbox.handNote = `${nameOf(to)} is not reachable right now, so nothing was sent. Try again in a moment.`;
+        t.emit('state'); };
+      B.device.push($('div', { class: 'card' }, sel, $('div', { class: 'row' }, $('button', { class: 'small', onclick: () => send(sel.value || inbox.handTo) }, 'Hand over')),
+        inbox.handNote ? $('p', { class: 'muted', role: 'status', 'data-hand-note': '' }, inbox.handNote) : null,
+        inbox.pendingTo ? $('div', { class: 'row' }, $('p', { class: 'muted' }, `Waiting for ${nameOf(inbox.pendingTo)} to accept…`), $('button', { class: 'small', onclick: () => send(inbox.pendingTo) }, 'Send again')) : null)); }
   }
   if (isDM) {
     if (g.reqs.length) B.needs.push($('div', { class: 'card', 'data-pending': '' }, $('h2', {}, 'Requests'), ...g.reqs.map(r => $('div', { class: 'prow' }, $('div', { class: 'nm' }, $('div', {}, r.text), $('div', { class: 'st' }, nameOf(r.a))), $('button', { class: 'small', onclick: () => t.submit('g/reqdone', { id: r.id }) }, 'Done')))));
