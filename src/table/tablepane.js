@@ -146,7 +146,6 @@ function renderGame({ table: t, view, $ }) {
   { const rc = renderRest({ table: t, g, isDM, $ }); if (rc) B.needs.push(rc); }   // PD-361
   { const ro = renderRestOffer({ table: t, g, isDM, $ }); if (ro) B.ask.push(ro); }
   { const vc = renderVote({ table: t, g, view, $ }); if (vc) B.needs.push(vc); }   // PD-362
-  { const ak = renderAsk({ table: t, g, view, $ }); if (ak) B.ask.push(ak); }
   { const ex = renderExams({ table: t, g, me, isDM, pd: pd(), $ }); if (ex) B.needs.push(ex); }
   { const nameKey = k => k[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {}).card || {}).name || '?' : k.slice(2), mineKey = k => k[0] === 'c' && g.cards[me] && g.cards[me].card.cid === k.slice(2);
     const dy = Object.entries(g.dying || {}).filter(([k]) => isDM || mineKey(k));   // PD-353: death saves, stabilise
@@ -264,6 +263,7 @@ function renderGame({ table: t, view, $ }) {
     const inp = $('input', { type: 'text', 'data-keep': 'askdm', placeholder: 'Ask the DM… (e.g. I deal 5 to Goblin 2)', maxlength: 120 });
     B.ask.push($('div', { class: 'card' }, inp, $('div', { class: 'row' }, $('button', { onclick: () => { const text = inp.value.trim(); inp.value = ''; if (text) t.submit('g/req', { text }); } }, 'Send to DM'))));
   }
+  { const ak = renderAsk({ table: t, g, view, $ }); if (ak) B.ask.push(ak); }   // PD-362: after Ask the DM, which tests and habits find as the first text box
   /* feed */
   B.rolls.push($('div', { class: 'card' }, $('h2', {}, 'Rolls'), $('div', { class: 'feed' }, g.feed.length ? [...g.feed].reverse().slice(0, 30).map(e => $('div', e.undone ? { class: 'undone' } : {}, e.undone ? $('b', {}, 'Undone ') : null, `${nameOf(e.a)} · ${e.label || e.notation}: `, $('b', {}, String(e.total)), e.detail ? ` (${e.detail})` : '')) : $('span', { class: 'muted' }, 'Nothing rolled yet.'))));
   return assemble({ t, g, me, isDM, $, view, B, board, tools, nowOpts: { autoMon: autopilotOn(g), offer: !!inbox.offer, memberName: nameOf, say: n => { mapNote(n); if (isDM && g.enc) t.submit('g/elog', { text: n }); } } });
