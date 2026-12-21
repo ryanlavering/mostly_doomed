@@ -28,13 +28,13 @@ export function renderExams({ table: t, g, me, isDM, pd, $ }) {
     const l = itemOf(g, x.item), who = nameOf(g, x.key), what = l ? `${l.kind === 'npc' ? 'the captive' : 'the reward'} ${l.label}` : 'it';
     if (isDM) {
       if (x.st === 'ask') {
-        const sk = $('select', { 'aria-label': 'Check skill' }, ...CHECK_SKILLS.map(s => $('option', { value: s }, cap(s)))), dc = $('select', { 'aria-label': 'Check DC' }, ...[5, 8, 10, 12, 15, 18, 20, 25, 30].map(n => $('option', Object.assign({ value: String(n) }, n === 12 ? { selected: '' } : {}), `DC ${n}`)));
+        const sk = $('select', { 'aria-label': 'Check skill', 'data-keep': 'skill:' + x.id }, ...CHECK_SKILLS.map(s => $('option', { value: s }, cap(s)))), dc = $('select', { 'aria-label': 'Check DC', 'data-keep': 'dc:' + x.id }, ...[5, 8, 10, 12, 15, 18, 20, 25, 30].map(n => $('option', Object.assign({ value: String(n) }, n === 12 ? { selected: '' } : {}), `DC ${n}`)));
         rows.push($('div', { class: 'prow', 'data-exam': x.st }, $('div', { class: 'nm' }, `${who} looks over ${what}.`),
           $('div', { class: 'row' }, sk, dc, $('button', { class: 'small', onclick: () => t.submit('g/check', { id: x.id, skill: sk.value, dc: +dc.value }) }, 'Call for check'), $('button', { class: 'small', onclick: () => t.submit('g/exdone', { id: x.id }) }, 'Dismiss'))));
       } else if (x.st === 'roll') rows.push($('div', { class: 'prow', 'data-exam': x.st }, $('div', { class: 'nm' }, `Waiting for ${who} to roll ${cap(x.skill)} (DC ${x.dc}) on ${what}.`),
         $('button', { class: 'small', onclick: () => { const r = rollCheck(pd && pd.bag, x.key, x.skill); t.submit('g/checkres', { id: x.id, total: r.total }); } }, 'Roll for them')));
       else if (x.st === 'pass') {
-        const inp = $('input', { type: 'text', 'aria-label': 'What they learn', placeholder: 'What do they learn?', maxlength: 120 });
+        const inp = $('input', { type: 'text', 'aria-label': 'What they learn', 'data-keep': 'fact:' + x.id, placeholder: 'What do they learn?', maxlength: 120 });
         rows.push($('div', { class: 'prow', 'data-exam': x.st }, $('div', { class: 'nm' }, `${who} passed ${cap(x.skill)}: ${x.total} against DC ${x.dc}. Tell them what ${what} shows.`),
           $('div', { class: 'row' }, inp, $('button', { class: 'small', onclick: () => { if (inp.value.trim()) t.submit('g/know', { id: x.item, text: inp.value.trim() }); t.submit('g/exdone', { id: x.id }); } }, 'Tell them'))));
       } else rows.push($('div', { class: 'prow', 'data-exam': x.st }, $('div', { class: 'nm' }, `${who} failed ${cap(x.skill)}: ${x.total} against DC ${x.dc}. ${l ? l.label : 'It'}'s condition stays unknown.`),

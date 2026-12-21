@@ -31,8 +31,13 @@ test('Examine on a captive leads to a check, a result, and a fact the table can 
   expect(lay.sels).toEqual([{ below: true, fits: true, inside: true }, { below: true, fits: true, inside: true }]);
   expect(lay.dcs).toEqual([5, 8, 10, 12, 15, 18, 20, 25, 30]);
   await page.screenshot({ path: 'test-results/shots/exam-ask-390.png' });
+  // what the DM picked survives a redraw caused by anyone else at the table (the drawer is rebuilt on every op; it used to fall back to Perception DC 12)
+  await page.getByLabel('Check skill').selectOption('medicine'); await page.getByLabel('Check DC').selectOption('15');
+  await page.evaluate(() => { const old = document.querySelector('#tabledrawer [data-exams]'); window.__pdTable.submit('g/elog', { text: 'someone else did something' }); window.__rebuilt = old !== document.querySelector('#tabledrawer [data-exams]'); });
+  expect(await page.evaluate(() => window.__rebuilt)).toBe(true);
+  expect(await page.getByLabel('Check skill').inputValue()).toBe('medicine'); expect(await page.getByLabel('Check DC').inputValue()).toBe('15');
   await page.locator('#tabledrawer [data-exams]').getByRole('button', { name: 'Call for check' }).click();
-  await expect(page.locator('#tabledrawer [data-exams] [data-exam="roll"]')).toContainText('Perception');
+  await expect(page.locator('#tabledrawer [data-exams] [data-exam="roll"]')).toContainText('Medicine (DC 15)');
   await page.locator('#tabledrawer [data-exams]').getByRole('button', { name: 'Roll for them' }).click({ timeout: 1500 }).catch(() => {});   // a bot-played character rolls its own check, so the button may already be gone
   await page.waitForFunction(() => window.__pdTable.view().game.exams.some(x => x.st === 'pass' || x.st === 'fail'));
   const st = await page.evaluate(() => window.__pdTable.view().game.exams[0].st);

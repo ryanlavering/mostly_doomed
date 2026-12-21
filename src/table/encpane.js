@@ -118,8 +118,8 @@ export function renderEnc({ table: t, g, me, isDM, $ }) {
   kids.push(...lootRows, ...foundRows);
   { const lg = elogBox($, g); if (lg) kids.push(lg); }
   if (isDM) kids.push(sightBox($, t));
-  if (isDM) { const saved = (host() && host().savedMaps) ? host().savedMaps() : [], sel = $('select', { 'aria-label': 'Next map' }, $('option', { value: '' }, saved.length ? 'Move the party to…' : 'No saved maps to move to'), ...saved.map(x => $('option', { value: x.id }, x.name)));
-    kids.push($('div', { class: 'row' }, sel, $('button', { class: 'small', onclick: () => { const r = saved.find(x => x.id === sel.value); if (r) enterMap(t, g, r); } }, 'Go')), $('button', { class: 'small', onclick: () => t.submit('g/leave', {}) }, 'Leave to no map')); }
+  if (isDM) { const saved = (host() && host().savedMaps) ? host().savedMaps() : [], sel = $('select', { 'aria-label': 'Next map', 'data-keep': 'nextmap' }, $('option', { value: '' }, saved.length ? 'Move the party to…' : 'No saved maps to move to'), ...saved.map(x => $('option', { value: x.id }, x.name)));
+    kids.push($('div', { class: 'row' }, sel, $('button', { class: 'small', onclick: () => { const r = saved.find(x => x.id === sel.value); sel.value = ''; if (r) enterMap(t, g, r); } }, 'Go')), $('button', { class: 'small', onclick: () => t.submit('g/leave', {}) }, 'Leave to no map')); }
   return $('div', { class: 'card', 'data-key': 'enc' }, ...kids);
 }
 

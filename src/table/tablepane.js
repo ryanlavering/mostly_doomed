@@ -254,8 +254,8 @@ function renderGame({ table: t, view, $ }) {
   if (isDM) {
     if (g.reqs.length) B.needs.push($('div', { class: 'card', 'data-pending': '' }, $('h2', {}, 'Requests'), ...g.reqs.map(r => $('div', { class: 'prow' }, $('div', { class: 'nm' }, $('div', {}, r.text), $('div', { class: 'st' }, nameOf(r.a))), $('button', { class: 'small', onclick: () => t.submit('g/reqdone', { id: r.id }) }, 'Done')))));
   } else {
-    const inp = $('input', { type: 'text', placeholder: 'Ask the DM… (e.g. I deal 5 to Goblin 2)', maxlength: 120 });
-    B.ask.push($('div', { class: 'card' }, inp, $('div', { class: 'row' }, $('button', { onclick: () => { if (inp.value.trim()) { t.submit('g/req', { text: inp.value.trim() }); inp.value = ''; } } }, 'Send to DM'))));
+    const inp = $('input', { type: 'text', 'data-keep': 'askdm', placeholder: 'Ask the DM… (e.g. I deal 5 to Goblin 2)', maxlength: 120 });
+    B.ask.push($('div', { class: 'card' }, inp, $('div', { class: 'row' }, $('button', { onclick: () => { const text = inp.value.trim(); inp.value = ''; if (text) t.submit('g/req', { text }); } }, 'Send to DM'))));
   }
   /* feed */
   B.rolls.push($('div', { class: 'card' }, $('h2', {}, 'Rolls'), $('div', { class: 'feed' }, g.feed.length ? [...g.feed].reverse().slice(0, 30).map(e => $('div', e.undone ? { class: 'undone' } : {}, e.undone ? $('b', {}, 'Undone ') : null, `${nameOf(e.a)} · ${e.label || e.notation}: `, $('b', {}, String(e.total)), e.detail ? ` (${e.detail})` : '')) : $('span', { class: 'muted' }, 'Nothing rolled yet.'))));
@@ -281,9 +281,9 @@ function snapCard(t, g, $) {
   const row = (s, kind, del) => $('div', { class: 'prow', 'data-snap': kind }, $('div', { class: 'nm' }, $('div', {}, s.label), $('div', { class: 'st' }, `${kind === 'initial' ? 'Start of the encounter' : kind === 'final' ? 'Final state' : s.auto ? 'Automatic' : 'Snapshot'} · ${time(s.at)}`)),
     $('button', { class: 'small', onclick: () => { inbox.confirmSnap = s.at; t.emit('state'); } }, 'Restore'), del ? $('button', { class: 'small', 'aria-label': 'Delete snapshot', onclick: () => { deleteSnap(t, s.at); t.emit('state'); } }, 'Delete') : null);
   const all = [st.initial, ...st.snaps, st.final].filter(Boolean), target = ask && all.find(x => x.at === ask);
-  const inp = $('input', { type: 'text', 'aria-label': 'Snapshot label', placeholder: 'Label (optional)', maxlength: '40' });
+  const inp = $('input', { type: 'text', 'aria-label': 'Snapshot label', 'data-keep': 'snaplabel', placeholder: 'Label (optional)', maxlength: '40' });
   return $('div', { class: 'card', 'data-snaps': '' },
-    $('div', { class: 'row' }, inp, $('button', { onclick: () => { captureNow(t, g, 'snap', inp.value.trim() || undefined); t.emit('state'); } }, 'Snapshot now')),
+    $('div', { class: 'row' }, inp, $('button', { onclick: () => { const label = inp.value.trim(); inp.value = ''; captureNow(t, g, 'snap', label || undefined); t.emit('state'); } }, 'Snapshot now')),
     target ? $('div', { class: 'card', role: 'alertdialog', 'aria-label': 'Restore?', 'data-confirm-snap': '' }, $('h2', {}, 'Restore this?'),
       $('p', {}, `Put the table back to "${target.label}": map, tokens, turn, loot and hidden monsters. Play since then is discarded, for everyone.`),
       $('div', { class: 'row' }, $('button', { onclick: () => { inbox.confirmSnap = null; restoreSnap(t, g, target); t.emit('state'); } }, 'Restore'), $('button', { class: 'small', onclick: () => { inbox.confirmSnap = null; t.emit('state'); } }, 'Cancel'))) : null,
