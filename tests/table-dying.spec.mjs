@@ -77,3 +77,14 @@ test('fallen characters do not wall a monster in: it steps over them and keeps f
   expect(g2.oa).toEqual([]);   // the fallen take no opportunity attacks
   expect(red(g, op('g/move', { key: 'm:Magmin 1', from: { x: 6, y: 3 }, path: [{ x: 5, y: 3 }] }))).toBe(g);   // and nobody may stop on top of them
 });
+
+test('a hit that drops a character does not stand them up again while the published card still shows the old HP (run-7 friction 005)', () => {
+  const tick = (cur, cardCur) => {
+    let g = fight(); g = { ...g, cards: { s1: { seat: true, bot: true, card: { ...g.cards.p1.card, hp: { cur: cardCur, max: 8 } } }, p2: g.cards.p2 } };
+    const sent = [], pd = { bag: { characters: [{ id: 'a', name: 'Rook', hp: { max: 8, cur } }] }, save() {} };
+    tickBots({ view: () => ({ me: 'dm', host: 'dm', game: g }), submit: (k, d) => sent.push([k, d.key]) }, g, pd, { done: '1:1:c:b' }, { delay: 1e6 });
+    return sent.filter(([k]) => k === 'g/revive' || k === 'g/down');
+  };
+  expect(tick(0, 8)).toEqual([]);                       // the sheet says 0, the card is a poll behind
+  expect(tick(3, 0)).toEqual([['g/revive', 'c:a']]);    // really healed: up at once, without waiting for the card
+});

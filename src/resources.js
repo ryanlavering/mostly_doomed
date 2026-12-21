@@ -21,6 +21,8 @@ const POOLS = {
   sorcerer: [{ id: 'sorcery', name: 'Sorcery Points', max: ch => levelOf(ch) >= 2 ? levelOf(ch) : 0, recharge: () => 'long', summary: 'Sorcery points (Flexible Casting, Metamagic).' }],
   wizard: [{ id: 'arcanerecovery', name: 'Arcane Recovery', max: () => 1, recharge: () => 'long', summary: 'Once per day after a short rest: recover spell slots of combined level up to half your wizard level (rounded up).' }],
 };
+/* racial: by species, whatever the class */
+const RACIAL = [{ id: 'relentless', species: /half-?\s?orc/i, name: 'Relentless Endurance', summary: 'Damage that would drop you to 0 HP, but not kill you outright, leaves you at 1 HP instead. Applied by itself, once per long rest.' }];
 const cls = ch => String((ch && ch.class) || '').trim().toLowerCase();
 
 /** The pools this character has: [{id, name, unit, max, used, left, recharge, summary}], hidden when the maximum is 0. */
@@ -31,6 +33,7 @@ export function poolsOf(ch) {
     const used = Math.max(0, Math.min(max, Number.isInteger(ch.pools && ch.pools[p.id]) ? ch.pools[p.id] : 0));
     out.push({ id: p.id, name: p.name, unit: p.unit || '', max, used, left: max - used, recharge: p.recharge(ch), summary: p.summary });
   }
+  for (const p of RACIAL) if (p.species.test(String((ch && ch.species) || ''))) { const used = ch.pools && ch.pools[p.id] > 0 ? 1 : 0; out.push({ id: p.id, name: p.name, unit: '', max: 1, used, left: 1 - used, recharge: 'long', summary: p.summary }); }
   for (const p of innatePools(ch)) { const used = Math.max(0, Math.min(1, Number.isInteger(ch.pools && ch.pools[p.id]) ? ch.pools[p.id] : 0)); out.push({ id: p.id, name: p.name, unit: '', max: 1, used, left: 1 - used, recharge: 'long', summary: p.summary }); }   // innate spells: one use per long rest
   return out;
 }

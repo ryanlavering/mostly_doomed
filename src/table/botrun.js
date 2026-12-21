@@ -40,12 +40,20 @@ function applyEffect(t, g, target, eff, pd, text, say, isDM) {
   t.submit('g/fx', { key: target, ...eff, label: text }); say(text + ' (their player taps Heal).');
 }
 
+/** A character's HP right now: from the sheet when it lives on this device, else from the card its player published. The card lags the sheet by a poll, so a hit that dropped a character used to read as "healed" and stand them up again (run 7 friction 005). */
+function hpNow(g, k, pd, me, isDM) {
+  const e = entryOf(g, k), ch = e && (e[1].seat ? isDM : e[0] === me) && ((pd && pd.bag && pd.bag.characters) || []).find(c => c.id === k.slice(2));
+  return ch && ch.hp ? { max: ch.hp.max, cur: ch.hp.cur ?? ch.hp.max } : e ? e[1].card.hp : undefined;
+}
 /** Apply damage to a target: a tracker row (monster) or a bot's own character; a human PC only gets a note. Returns {down, note}. */
 function hurt(g, k, dmg, pd, t, isDM) {
   if (isMonsterKey(k) && !isDM) return { down: false, note: ' (the DM applies it)' };
   if (isMonsterKey(k)) { const r = ((pd.bag.init || {}).rows || []).find(x => x.name === k.slice(2)); if (r && r.hp) { r.hp.cur = Math.max(0, r.hp.cur - dmg); if (r.hp.cur <= 0) { r.dead = true; pd.save(); return { down: true }; } pd.save(); return { down: false }; } loose[k] = (loose[k] ?? 7) - dmg; return loose[k] <= 0 ? { down: true } : { down: false }; }   // no tracker row: a loose 7 hp (a goblin) keeps the fight honest
   const cid = k.slice(2), mine = entryOf(g, k), ch = (pd.bag.characters || []).find(c => c.id === cid);
-  if (mine && ch && ch.hp && (mine[1].seat ? isDM : mine[0] === t.view().me)) { ch.hp.cur = Math.max(0, ch.hp.cur - dmg); pd.save(); return { down: ch.hp.cur <= 0 }; }
+  if (mine && ch && ch.hp && (mine[1].seat ? isDM : mine[0] === t.view().me)) {   // through the sheet's own damage rules (concentration, Relentless Endurance, the character log)
+    const r = pd.charOps && pd.charOps.hp ? pd.charOps.hp(cid, 'damage', dmg) : null;
+    if (!(r && r.ok)) ch.hp.cur = Math.max(0, (ch.hp.cur ?? ch.hp.max) - dmg);
+    pd.save(); return { down: ch.hp.cur <= 0, note: r && r.relentless ? '; Relentless Endurance keeps them at 1 HP' : '' }; }
   t.submit('g/fx', { key: k, dmg, label: `${(Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || { card: {} }).card.name || 'Your character'} takes ${dmg} damage` }); return { down: false, note: ' (their player taps Take)' };
 }
 
@@ -104,11 +112,11 @@ export function tickBots(t, g, pd, state, opts = {}) {
   { const v = t.view(), isDM0 = v.me === (g.dm || v.host), rng0 = opts.rng || Math.random, done = state.dsaved || (state.dsaved = {});   // death saves: a bot's or a DM-held seat's is rolled by the device that plays it; a healed character is brought back by the DM's device
     if (isDM0 && g.enc && g.enc.phase === 'combat' && !g.enc.defeat) for (const k of g.enc.order) {   // a character whose sheet reaches 0 HP is marked down by the DM's device (so a person's character becomes dying too)
       if (k[0] !== 'c' || g.enc.down[k] || !g.pos[k]) continue;
-      const hp0 = (entryOf(g, k) || [0, { card: {} }])[1].card.hp;
+      const hp0 = hpNow(g, k, pd, v.me, isDM0);
       if (hp0 && hp0.max > 0 && hp0.cur <= 0) t.submit('g/down', { key: k });
     }
     for (const [k, x] of Object.entries(g.dying || {})) {
-      const hp = (entryOf(g, k) || [0, { card: {} }])[1].card.hp;
+      const hp = hpNow(g, k, pd, v.me, isDM0);
       if (isDM0 && hp && hp.cur > 0 && !(g.fx || []).some(f => f.key === k && f.kind === 'damage')) { t.submit('g/revive', { key: k }); continue; }
       const tag = k + '|' + x.s + '|' + x.f + '|' + (g.enc ? g.enc.round : 0);
       if (x.st === 'dying' && x.due && botKey(g, k, false, v.me, isDM0) && !done[tag]) { done[tag] = 1; t.submit('g/dsave', { key: k, n: d20(rng0) }); }
