@@ -674,3 +674,6 @@ body.dense #sheetpane #chsituation .ch-chip{min-height:32px}   /* the switches a
   /* the way into a game is an action, not a tab: it sits beside the tabs but is filled like the Roll button (owner phone review 2026-12-20) */
   #paneltabs #partybtn{background:var(--accent);color:#1a1405;border-color:var(--accent);font-weight:700}
   #paneltabs #partybtn:hover,#paneltabs #partybtn:focus-visible{filter:brightness(1.08)}
+
+#matstart{display:none;position:absolute;left:50%;transform:translateX(-50%);bottom:62px;z-index:7;padding:9px 20px;border-radius:999px;border:1px solid var(--accent);background:var(--accent);color:#1a1405;font-weight:700;font-size:15px;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.4)}
+body.inroll:not(.game):not(.lab):not(.design):not(.tableopen) #matstart{display:block}

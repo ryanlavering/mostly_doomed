@@ -224,6 +224,7 @@ function history_replace_clean(){ try{ window.history.replaceState(null,'',locat
 try{ const saved=JSON.parse(localStorage.getItem(STORE)||'{}');
   for(const k of Object.keys(DEFAULTS)) if(k in saved && typeof saved[k]===typeof DEFAULTS[k] && saved[k]!==null) state[k]=saved[k];   // ignore wrongly-typed or corrupt values
   if(!Array.isArray(state.off)||state.off.length!==3) state.off=[...DEFAULTS.off];
+  state.zoom=state.rollZoom=1;   // PD-348.8: where the camera was pinched or scrolled to is not a setting; a refresh starts at the default view (owner phone review: the page kept loading zoomed in)
   { const fq=new URLSearchParams(location.search).get('fair'); setFairMin(fq!==null&&fq!==''&&!isNaN(+fq)?+fq:state.fairMin); }   // ?fair=0 shows every approximate die (measurement tools), not saved; Pass 5b: the approximate-dice fairness threshold is a setting of the app, not of a die design
   if(Array.isArray(state.palettes)) state.palettes={};
 }catch{}

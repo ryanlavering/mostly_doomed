@@ -25,6 +25,11 @@ const freshUse = (g, key) => { const u = g.use[key], tid = tidOf(g); return u &&
 const owns = (g, a, key) => key[0] === 'c' && g.cards[a] && g.cards[a].card.cid === key.slice(2);
 export const game = {
   id: 'pretty-dice',
+  /** PD-348.7: leaving as the DM strands the table (the map and hidden monsters are on this device); say so and point at the handoff. */
+  leaveNote(v) {
+    const g = v.game || {}, dm = g.dm || v.host, others = (v.members || []).filter(m => !m.me && m.online);
+    return dm === v.me && others.length ? `You are the DM and ${others.length} other${others.length === 1 ? ' is' : 's are'} here. If you leave, nobody can run the table and the map and hidden monsters go with you. Cancel and use "Hand over the DM role" under More > This device first.` : '';
+  },
   dropRefused: true, hostNote: 'The host runs the connection only. The DM role stays where it is; to change the DM use "Hand over the DM role" at the bottom of this panel.',   // a refused op is never published: the log is public (see lib/game_table Table.submit)
   init: () => ({dm: null, cards: {}, proj: null, projV: 0, feed: [], tokens: {}, reqs: [], claims: [], released: {}, map: null, pos: {}, use: {}, oa: [], tpl: [], pool: {}, loot: [], found: [], fx: [], dreq: [], dlog: [], enc: null, reacted: {}, mode: {move: 'turn', diag: '555'}}),
 

@@ -116,3 +116,11 @@ test('moving the party to another map keeps the characters and their HP (arrive 
   expect(after.map).toBeNull(); expect(after.pos).toEqual({});
   expect(after.cards.dm.card.hp).toEqual({ cur: 4, max: 12 });
 });
+
+test('leaveNote warns only the DM who still has others at the table', () => {
+  const v = (over = {}) => ({ game: { dm: 'dm' }, host: 'dm', me: 'dm', members: [{ me: true, online: true }, { me: false, online: true }], ...over });
+  expect(game.leaveNote(v())).toContain('Hand over the DM role');
+  expect(game.leaveNote(v({ members: [{ me: true, online: true }] }))).toBe('');
+  expect(game.leaveNote(v({ me: 'p2' }))).toBe('');
+  expect(game.leaveNote(v({ game: { dm: null }, host: 'dm' }))).toContain('DM');
+});

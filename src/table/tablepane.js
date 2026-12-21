@@ -322,7 +322,7 @@ export function toggleTable(force) {
     table = mountTable({ root, appId: 'pretty-dice', game, renderGame, net: loop ? openLoopbackRoom : undefined, base: inviteBase(location, savedLan()) });
     wireWhispers(table); window.__pdTable = table; table.pdInbox = inbox;   // tests read the private inbox
     timer = setInterval(() => { if (drawer.menu) drawer.menu.hidden = !!(table.active || (table.view && table.view().ready)); tick(); const lb = drawer.querySelector('.lanbox'); if (lb) { const v = table.view(); lb.hidden = !!(table.active && v && v.me && !v.iAmHost); }   /* only the host makes invite links */ const b = document.getElementById('partybtn'); if (b) { if (table.active) b.dataset.live = '1'; else delete b.dataset.live; } }, POLL_MS);
-    drawer.hidden = false; return table;
+    drawer.hidden = false; document.body.classList.add('tableopen'); return table;
   }
-  drawer.hidden = force === undefined ? !drawer.hidden : !force; return table;
+  drawer.hidden = force === undefined ? !drawer.hidden : !force; document.body.classList.toggle('tableopen', !drawer.hidden); return table;
 }
