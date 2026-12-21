@@ -1,5 +1,6 @@
 /* v5.2 map pane: a 2D canvas in the Table drawer (docs/design/v5.2-map.md, JC-129). Players see the projected map from the op log;
    the DM edits the FULL map, stored on this device only (localStorage, never an op) and publishes projectMap() as g/map. Tap-tap movement with a priced path preview. */
+import { designFog } from './provisional.js';
 import { makeMap, setKind, kindAt, encode, decode, seen, blocks } from './grid.js';
 import { seenByAll } from './los.js';
 import { haloConds, colorMap, arcs } from './halo.js';
@@ -50,8 +51,8 @@ export function rawLocal(t) { try { if (st.local) saveLocal(t, st.local); return
 export function putRawLocal(t, raw) { try { if (raw) localStorage.setItem(lsKey(t), raw); else localStorage.removeItem(lsKey(t)); } catch {} st.local = null; st.localSig = ''; }
 /** Forget this room's DM-local map record (terrain, hidden monsters, loot): Start over. */
 export function clearLocal(t) { try { localStorage.removeItem(lsKey(t)); } catch {} st.local = null; st.localSig = ''; }
-export function loadLocal(t) { try { const j = JSON.parse(localStorage.getItem(lsKey(t))); if (j && j.enc) { const m = decode(j.enc); if (m) return { ...m, unrevealed: j.unrevealed || [], secret: j.secret || [], label: j.label || '', bg: j.bg || null, staged: j.staged || {}, loot: Array.isArray(j.loot) ? j.loot : [], hiddenRows: Array.isArray(j.hiddenRows) ? j.hiddenRows : [], autoPlaced: Array.isArray(j.autoPlaced) ? j.autoPlaced : [] }; } } catch {} return null; }
-function saveLocal(t, m) { try { localStorage.setItem(lsKey(t), JSON.stringify({ enc: encode(m), unrevealed: m.unrevealed, secret: m.secret, label: m.label, bg: m.bg || null, staged: m.staged || {}, loot: m.loot || [], hiddenRows: m.hiddenRows || [], autoPlaced: m.autoPlaced || [] })); } catch {} }
+export function loadLocal(t) { try { const j = JSON.parse(localStorage.getItem(lsKey(t))); if (j && j.enc) { const m = decode(j.enc); if (m) return { ...m, unrevealed: j.unrevealed || [], secret: j.secret || [], label: j.label || '', bg: j.bg || null, staged: j.staged || {}, loot: Array.isArray(j.loot) ? j.loot : [], hiddenRows: Array.isArray(j.hiddenRows) ? j.hiddenRows : [], autoPlaced: Array.isArray(j.autoPlaced) ? j.autoPlaced : [], losSeen: Array.isArray(j.losSeen) ? j.losSeen : [] }; } } catch {} return null; }
+function saveLocal(t, m) { try { localStorage.setItem(lsKey(t), JSON.stringify({ enc: encode(m), unrevealed: m.unrevealed, secret: m.secret, label: m.label, bg: m.bg || null, staged: m.staged || {}, loot: m.loot || [], hiddenRows: m.hiddenRows || [], autoPlaced: m.autoPlaced || [], losSeen: m.losSeen || [] })); } catch {} }
 /** The DM's whole local map record (cells, fog, secret doors, hidden tokens, picture hash) for a DM handoff, or null. */
 export function exportLocal(t) { try { if (st.local) saveLocal(t, st.local); const j = JSON.parse(localStorage.getItem(lsKey(t))); return j && j.enc ? j : null; } catch { return null; } }
 /** A new DM adopts the previous DM's map record; the next poll republishes the projection. */
@@ -88,9 +89,16 @@ export function darken(t) { if (!st.local) st.local = loadLocal(t); const m = st
 export function autoReveal(t, g) {
   if (!sightOn()) return 0;
   if (!st.local) st.local = loadLocal(t); const m = st.local; if (!m || !g.map) return 0;
+  const design = !g.enc;
+  if (!design && (m.losSeen || []).length) { m.losSeen = []; saveLocal(t, m); }   // the encounter has started: what sight showed is kept from now on
   const viewers = Object.entries(g.pos).filter(([k]) => k[0] === 'c').map(([, p]) => p); if (!viewers.length) return 0;
-  const sig = viewers.map(v => v.x + ',' + v.y).join(';') + '|' + (m.unrevealed || []).length + '|' + (m.secret || []).length + '|' + m.cells.reduce((n, c) => n + (c === 'O' ? 1 : 0), 0); if (sig === st.losSig) return 0; st.losSig = sig;
-  const seenSet = seenByAll(m, viewers, { secret: new Set(m.secret || []) }), before = m.unrevealed.length;
+  const sig = (design ? 'd' : 'p') + viewers.map(v => v.x + ',' + v.y).join(';') + '|' + (m.unrevealed || []).length + '|' + (m.losSeen || []).length + '|' + (m.secret || []).length + '|' + m.cells.reduce((n, c) => n + (c === 'O' ? 1 : 0), 0); if (sig === st.losSig) return 0; st.losSig = sig;
+  const seenSet = seenByAll(m, viewers, { secret: new Set(m.secret || []) });
+  if (design) {   // PD-348.13: provisional: the fog is worked out again from where the party stands now; the DM's manual reveals are not in losSeen, so they stay
+    const r = designFog(m.unrevealed, m.losSeen, seenSet); if (!r.changed) return 0;
+    m.unrevealed = r.unrevealed; m.losSeen = r.losSeen; saveLocal(t, m); st.localSig = ''; return 1;
+  }
+  const before = m.unrevealed.length;
   m.unrevealed = m.unrevealed.filter(c => !seenSet.has(c));
   if (m.unrevealed.length === before) return 0;
   saveLocal(t, m); st.localSig = ''; return before - m.unrevealed.length;
@@ -119,6 +127,13 @@ export function revealDue(t, g) {
   let n = 0;
   for (const [key, p] of Object.entries(m.staged || {})) if (key[0] === 'm' && p.auto && shown(p.x, p.y, p.sz || 1)) {
     t.submit('g/place', { key, x: p.x, y: p.y, sz: p.sz || 1, reach: p.reach || 5 }); const { [key]: _s, ...rest } = m.staged; m.staged = rest; m.hiddenRows = (m.hiddenRows || []).filter(r => r !== key.slice(2)); m.autoPlaced = [...new Set([...(m.autoPlaced || []), key])]; n++;   /* remembered so Populate again can move it */
+  }
+  if (!g.enc) {   // PD-348.13: while designing, a monster or generated reward that sight showed goes back into hiding when the party moves away
+    for (const key of (m.autoPlaced || []).slice()) {
+      const p = g.pos[key];
+      if (p && !shown(p.x, p.y, p.sz || 1)) { t.submit('g/unplace', { key }); m.staged = { ...(m.staged || {}), [key]: { x: p.x, y: p.y, sz: p.sz || 1, reach: p.reach || 5, auto: true } }; m.hiddenRows = [...new Set([...(m.hiddenRows || []), key.slice(2)])]; m.autoPlaced = m.autoPlaced.filter(k => k !== key); n++; }
+    }
+    for (const l of g.loot || []) if ((l.id === 'reward' || l.id === 'captive') && !shown(l.x, l.y)) { t.submit('g/unloot', { id: l.id }); m.loot = [...(m.loot || []), l]; n++; }
   }
   const left = []; for (const l of m.loot || []) { if (shown(l.x, l.y)) { t.submit('g/loot', l); n++; } else left.push(l); } m.loot = left;
   if (n) saveLocal(t, m); return n;
@@ -238,7 +253,7 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
   const paint = c => {
     if (c.x < 0 || c.y < 0 || c.x >= m.w || c.y >= m.h) return;
     const id = c.x + ',' + c.y, tool = st.tool;
-    if (tool === 'reveal') m.unrevealed = m.unrevealed.filter(s => s !== id);
+    if (tool === 'reveal') { m.unrevealed = m.unrevealed.filter(s => s !== id); m.losSeen = (m.losSeen || []).filter(s => s !== id); }   // a hand reveal is permanent, not sight's
     else if (tool === 'hide') { if (!m.unrevealed.includes(id)) m.unrevealed.push(id); }
     else if (tool === 'secret') m.secret = m.secret.includes(id) ? m.secret.filter(s => s !== id) : [...m.secret, id];
     else if (blocks(tool) && (tokenAt(c) || stagedAt(c))) st.hint = 'A token is standing there; move it first, then paint the wall.';   // painting a wall under a token used to delete the token silently (run 8)
@@ -303,7 +318,7 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
       const sel = $('select', { 'aria-label': 'Token to place', onchange: () => { st.placeKey = sel.value; } }, $('option', { value: '' }, 'Pick a token, then tap the map…'), ...free.map(([k, n]) => $('option', Object.assign({ value: k }, k === st.placeKey ? { selected: '' } : {}), n)));
       kids.push($('div', { class: 'row' }, sel, $('label', { class: 'muted' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': 'Place hidden', onchange: e => { st.hidden = e.target.checked; } }, st.hidden ? { checked: '' } : {})), ' Hidden (only you see it until revealed)')));
     }
-    tools.push($('div', { class: 'row' }, $('button', { class: 'small', onclick: () => { m.unrevealed = []; saveLocal(t, m); redo(); } }, 'Reveal all'), $('button', { class: 'small', onclick: () => { m.unrevealed = Array.from({ length: m.w * m.h }, (_, i) => (i % m.w) + ',' + Math.floor(i / m.w)); saveLocal(t, m); redo(); } }, 'Hide all'),
+    tools.push($('div', { class: 'row' }, $('button', { class: 'small', onclick: () => { m.unrevealed = []; m.losSeen = []; saveLocal(t, m); redo(); } }, 'Reveal all'), $('button', { class: 'small', onclick: () => { m.unrevealed = Array.from({ length: m.w * m.h }, (_, i) => (i % m.w) + ',' + Math.floor(i / m.w)); saveLocal(t, m); redo(); } }, 'Hide all'),
       $('label', { class: 'muted' }, $('input', Object.assign({ type: 'checkbox', onchange: e => { st.free = e.target.checked; } }, st.free ? { checked: '' } : {})), ' Free move (no rules)'),
       ),
     $('div', { class: 'row' }, $('select', { 'aria-label': 'Movement mode', onchange: e => t.submit('g/mode', { move: e.target.value }) }, ...[['turn', 'Players move on their turn'], ['any', 'Players move any time'], ['dm', 'Only the DM moves']].map(([v, l]) => $('option', Object.assign({ value: v }, g.mode.move === v ? { selected: '' } : {}), l)))));
