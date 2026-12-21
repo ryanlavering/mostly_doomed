@@ -1,0 +1,50 @@
+/* PD-348 F11: looking over a captive or reward. A character within reach examines it; the DM calls for a check (skill and DC); the player rolls; pass or fail is worked out
+   from the DM's DC. A pass lets the DM tell what it showed (the item becomes "known"); a failure leaves its condition unknown. Ops: g/exam, g/check, g/checkres, g/know, g/exdone. */
+import { skillBonus } from '../characters.js';
+import { CHECK_SKILLS } from './pd-game.js';
+
+const cap = s => String(s).replace(/\b\w/g, c => c.toUpperCase());
+const nameOf = (g, k) => k[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {}).card || {}).name || '?' : k.slice(2);
+const itemOf = (g, id) => (g.loot || []).find(l => l.id === id);
+const mineKey = (g, me, k) => k[0] === 'c' && !!g.cards[me] && g.cards[me].card.cid === k.slice(2);
+
+/** d20 plus the character's skill bonus (0 when the sheet is not on this device). */
+export function rollCheck(bag, key, skill, rng = Math.random) {
+  const ch = ((bag && bag.characters) || []).find(c => c.id === key.slice(2));
+  let bonus = 0; try { bonus = ch ? skillBonus(ch, skill) || 0 : 0; } catch {}
+  const d20 = 1 + Math.floor(rng() * 20);
+  return { total: d20 + bonus, d20, bonus };
+}
+
+/** The open looks that wait on this person, for the Needs band and the Now strip: the DM rules on each; a player rolls their own. */
+export function examsFor(g, me, isDM) {
+  return (g.exams || []).filter(x => isDM ? true : mineKey(g, me, x.key));
+}
+
+/** The Needs card (null when there is nothing to do). */
+export function renderExams({ table: t, g, me, isDM, pd, $ }) {
+  const rows = [];
+  for (const x of g.exams || []) {
+    const l = itemOf(g, x.item), who = nameOf(g, x.key), what = l ? `${l.kind === 'npc' ? 'the captive' : 'the reward'} ${l.label}` : 'it';
+    if (isDM) {
+      if (x.st === 'ask') {
+        const sk = $('select', { 'aria-label': 'Check skill' }, ...CHECK_SKILLS.map(s => $('option', { value: s }, cap(s)))), dc = $('select', { 'aria-label': 'Check DC' }, ...[8, 10, 12, 15, 18, 20].map(n => $('option', Object.assign({ value: String(n) }, n === 12 ? { selected: '' } : {}), `DC ${n}`)));
+        rows.push($('div', { class: 'prow', 'data-exam': x.st }, $('div', { class: 'nm' }, `${who} looks over ${what}.`),
+          $('div', { class: 'row' }, sk, dc, $('button', { class: 'small', onclick: () => t.submit('g/check', { id: x.id, skill: sk.value, dc: +dc.value }) }, 'Call for check'), $('button', { class: 'small', onclick: () => t.submit('g/exdone', { id: x.id }) }, 'Dismiss'))));
+      } else if (x.st === 'roll') rows.push($('div', { class: 'prow', 'data-exam': x.st }, $('div', { class: 'nm' }, `Waiting for ${who} to roll ${cap(x.skill)} (DC ${x.dc}) on ${what}.`),
+        $('button', { class: 'small', onclick: () => { const r = rollCheck(pd && pd.bag, x.key, x.skill); t.submit('g/checkres', { id: x.id, total: r.total }); } }, 'Roll for them')));
+      else if (x.st === 'pass') {
+        const inp = $('input', { type: 'text', 'aria-label': 'What they learn', placeholder: 'What do they learn?', maxlength: 120 });
+        rows.push($('div', { class: 'prow', 'data-exam': x.st }, $('div', { class: 'nm' }, `${who} passed ${cap(x.skill)}: ${x.total} against DC ${x.dc}. Tell them what ${what} shows.`),
+          $('div', { class: 'row' }, inp, $('button', { class: 'small', onclick: () => { if (inp.value.trim()) t.submit('g/know', { id: x.item, text: inp.value.trim() }); t.submit('g/exdone', { id: x.id }); } }, 'Tell them'))));
+      } else rows.push($('div', { class: 'prow', 'data-exam': x.st }, $('div', { class: 'nm' }, `${who} failed ${cap(x.skill)}: ${x.total} against DC ${x.dc}. ${l ? l.label : 'It'}'s condition stays unknown.`),
+        $('button', { class: 'small', onclick: () => t.submit('g/exdone', { id: x.id }) }, 'Dismiss')));
+    } else if (mineKey(g, me, x.key)) {
+      if (x.st === 'ask') rows.push($('div', { class: 'prow', 'data-exam': x.st }, $('div', { class: 'nm' }, `You look over ${what}. Waiting for the DM.`)));
+      else if (x.st === 'roll') rows.push($('div', { class: 'prow', 'data-exam': x.st }, $('div', { class: 'nm' }, `The DM asks for a ${cap(x.skill)} check.`),
+        $('button', { class: 'small', onclick: () => { const r = rollCheck(pd && pd.bag, x.key, x.skill); t.submit('g/checkres', { id: x.id, total: r.total }); } }, `Roll ${cap(x.skill)}`)));
+      else rows.push($('div', { class: 'prow', 'data-exam': x.st }, $('div', { class: 'nm' }, x.st === 'pass' ? `You rolled ${x.total}: you notice something. The DM will tell you.` : `You rolled ${x.total}: you cannot tell its condition.`)));
+    }
+  }
+  return rows.length ? $('div', { class: 'card', 'data-pending': '', 'data-exams': '' }, $('h2', {}, 'Looking things over'), ...rows) : null;
+}

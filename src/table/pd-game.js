@@ -23,6 +23,7 @@ const tokenOf = (g, key) => g.pos[key] && {...g.pos[key]};
 const othersOf = (g, key) => Object.entries(g.pos).filter(([k]) => k !== key).map(([k, p]) => ({...p, hostile: k[0] !== key[0]}));
 const freshUse = (g, key) => { const u = g.use[key], tid = tidOf(g); return u && u.tid === tid ? u : {tid, ft: 0, dash: false, dis: false, diagN: 0}; };
 const owns = (g, a, key) => key[0] === 'c' && g.cards[a] && g.cards[a].card.cid === key.slice(2);
+export const CHECK_SKILLS = ['perception', 'investigation', 'medicine', 'insight', 'survival'];
 export const game = {
   id: 'pretty-dice',
   /** PD-348.7: leaving as the DM strands the table (the map and hidden monsters are on this device); say so and point at the handoff. */
@@ -36,7 +37,7 @@ export const game = {
     return dm === v.me && typeof this.leaveHandoff === 'function' ? (v.members || []).filter(m => !m.me && m.online).map(m => ({uid: m.uid, name: m.name})) : [];
   },
   dropRefused: true, hostNote: 'The host runs the connection only. The DM role stays where it is; to change the DM use "Hand over the DM role" at the bottom of this panel.',   // a refused op is never published: the log is public (see lib/game_table Table.submit)
-  init: () => ({dm: null, cards: {}, proj: null, projV: 0, feed: [], tokens: {}, reqs: [], claims: [], released: {}, map: null, pos: {}, use: {}, oa: [], tpl: [], pool: {}, loot: [], found: [], fx: [], dreq: [], dlog: [], enc: null, reacted: {}, mode: {move: 'turn', diag: '555'}}),
+  init: () => ({dm: null, cards: {}, proj: null, projV: 0, feed: [], tokens: {}, reqs: [], claims: [], released: {}, map: null, pos: {}, use: {}, oa: [], tpl: [], pool: {}, loot: [], found: [], exams: [], fx: [], dreq: [], dlog: [], enc: null, reacted: {}, mode: {move: 'turn', diag: '555'}}),
 
   reduce(g, op, ctx) {
     const e = reduceEnc(g, op, ctx, {dm: g.dm || ctx.host, owns, keyOk});
@@ -89,16 +90,41 @@ export const game = {
         if (g.loot.some(l => l.id === id)) return g;
         return {...g, loot: [...g.loot, {id, x, y, kind, label: String(d.label || '').slice(0, 60)}].slice(-20)};
       }
+      case 'g/exam': {   // PD-348 F11: a character within reach of a captive or reward looks it over; the DM decides what check, if any, that takes
+        const l = g.loot.find(q => q.id === d.id), key = typeof d.key === 'string' ? d.key : '', tok = g.pos[key];
+        if (!l || !tok || key[0] !== 'c' || !(a === dm || owns(g, a, key)) || Math.max(Math.abs(tok.x - l.x), Math.abs(tok.y - l.y)) > (tok.sz || 1)) return g;
+        if (g.exams.some(x => x.item === l.id && x.st !== 'fail')) return g;   // one open look per item; a failed one is dismissed before another starts
+        return {...g, exams: [...g.exams, {id: a + ':' + op.s, item: l.id, key, st: 'ask'}].slice(-6)};
+      }
+      case 'g/check': {   // the DM calls for a skill check (the DC is the DM's to share)
+        const x = g.exams.find(q => q.id === d.id), dc = d.dc | 0;
+        if (a !== dm || !x || x.st !== 'ask' || !CHECK_SKILLS.includes(d.skill) || dc < 5 || dc > 30) return g;
+        return {...g, exams: g.exams.map(q => q === x ? {...q, st: 'roll', skill: d.skill, dc} : q)};
+      }
+      case 'g/checkres': {   // the character's player (or bot) reports the total; pass or fail is worked out here, from the DM's DC
+        const x = g.exams.find(q => q.id === d.id), total = d.total;
+        if (!x || x.st !== 'roll' || !Number.isInteger(total) || total < -5 || total > 60 || !(a === dm || owns(g, a, x.key))) return g;
+        const pass = total >= x.dc;
+        return {...g, exams: g.exams.map(q => q === x ? {...q, st: pass ? 'pass' : 'fail', total} : q), loot: pass ? g.loot.map(l => l.id === x.item ? {...l, known: true} : l) : g.loot};
+      }
+      case 'g/know': {   // the DM tells the table what the successful look showed; a failed one changes nothing (the condition stays unknown)
+        const l = g.loot.find(q => q.id === d.id);
+        return a === dm && l && l.known ? {...g, loot: g.loot.map(q => q === l ? {...q, fact: String(d.text || '').slice(0, 120)} : q)} : g;
+      }
+      case 'g/exdone': {   // the DM closes a look (after telling what it showed, or after a failure)
+        const x = g.exams.find(q => q.id === d.id);
+        return a === dm && x && (x.st === 'pass' || x.st === 'fail' || x.st === 'ask') ? {...g, exams: g.exams.filter(q => q !== x)} : g;
+      }
       case 'g/unloot': {   // the DM removes a reward or captive that was put on the board (Populate again starts over); nobody found it
         if (a !== dm || !g.loot.some(q => q.id === d.id)) return g;
-        return {...g, loot: g.loot.filter(q => q.id !== d.id)};
+        return {...g, exams: g.exams.filter(x => x.item !== d.id), loot: g.loot.filter(q => q.id !== d.id)};
       }
       case 'g/take': {   // a character next to it (or the DM) takes the reward or frees the captive
         const l = g.loot.find(q => q.id === d.id); if (!l) return g;
         const key = typeof d.key === 'string' ? d.key : '', tok = g.pos[key];
         if (a !== dm && !(tok && owns(g, a, key) && Math.max(Math.abs(tok.x - l.x), Math.abs(tok.y - l.y)) <= (tok.sz || 1))) return g;
         const who = key[0] === 'c' ? (Object.values(g.cards).find(c => c.card.cid === key.slice(2)) || {card: {}}).card.name || '' : '';
-        return {...g, loot: g.loot.filter(q => q !== l), found: [...g.found, {id: l.id, kind: l.kind, label: l.label, by: who}].slice(-20)};
+        return {...g, exams: g.exams.filter(x => x.item !== l.id), loot: g.loot.filter(q => q !== l), found: [...g.found, {id: l.id, kind: l.kind, label: l.label, by: who}].slice(-20)};
       }
       case 'g/share': {   // PD-332: a member offers one of their bag characters to the table (a public card, nothing private); the DM can seat it
         if (!isObj(d.card) || !d.card.cid) return g;
@@ -180,7 +206,7 @@ export const game = {
         if (e === undefined) return g;
         const pos = m ? Object.fromEntries(Object.entries(obj(p.pos)).filter(([k, q]) => keyOk(k) && isObj(q) && Number.isInteger(q.x) && Number.isInteger(q.y) && stands(m, q.x, q.y, q.sz || 1)).map(([k, q]) => [k, {x: q.x, y: q.y, sz: q.sz || 1, reach: q.reach || 5}])) : {};
         const mv = ['turn', 'any', 'dm'].includes(obj(p.mode).move) ? p.mode.move : g.mode.move, dg = ['555', '5105'].includes(obj(p.mode).diag) ? p.mode.diag : g.mode.diag;
-        return {...g, map: m ? {...m, label: String(p.map.label || '').slice(0, 40), ...(b ? {bg: b} : {})} : null, pos, enc: e, loot: arr(p.loot, 20), found: arr(p.found, 40), tpl: arr(p.tpl, 10), oa: arr(p.oa, 20), reacted: obj(p.reacted), use: obj(p.use), mode: {move: mv, diag: dg}, fx: [], dreq: [], dlog: [], reqs: [], restored: {label: String(d.label || 'an earlier moment').slice(0, 60), at: op.s}};
+        return {...g, map: m ? {...m, label: String(p.map.label || '').slice(0, 40), ...(b ? {bg: b} : {})} : null, pos, enc: e, loot: arr(p.loot, 20), found: arr(p.found, 40), tpl: arr(p.tpl, 10), oa: arr(p.oa, 20), reacted: obj(p.reacted), use: obj(p.use), mode: {move: mv, diag: dg}, fx: [], dreq: [], dlog: [], reqs: [], exams: [], restored: {label: String(d.label || 'an earlier moment').slice(0, 60), at: op.s}};
       }
       case 'g/mode': {
         if (a !== dm) return g;

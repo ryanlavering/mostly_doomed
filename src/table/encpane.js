@@ -83,7 +83,9 @@ export function renderEnc({ table: t, g, me, isDM, $ }) {
   if (!e) return isDM ? renderScene({ table: t, g, $ }) : null;
   const who = k => nameOf(g, k);
   const mineTok = Object.keys(g.pos).filter(k => k[0] === 'c' && (isDM || mineKey(g, me, k))), near = l => mineTok.find(k => Math.max(Math.abs(g.pos[k].x - l.x), Math.abs(g.pos[k].y - l.y)) <= (g.pos[k].sz || 1));
-  const lootRows = (g.loot || []).map(l => { const k = near(l); return $('div', { class: 'prow' }, $('div', { class: 'nm' }, `${l.kind === 'npc' ? 'Captive' : 'Reward'}: ${l.label}`), k ? $('button', { class: 'small', onclick: () => t.submit('g/take', { id: l.id, key: k }) }, l.kind === 'npc' ? 'Free' : 'Take') : $('span', { class: 'st' }, 'not within reach')); });
+  const openLook = l => (g.exams || []).some(x => x.item === l.id);
+  const lootRows = (g.loot || []).map(l => { const k = near(l); return $('div', { class: 'prow', 'data-loot': l.id }, $('div', { class: 'nm' }, `${l.kind === 'npc' ? 'Captive' : 'Reward'}: ${l.label}`, l.fact ? $('div', { class: 'st' }, l.fact) : l.known ? $('div', { class: 'st' }, 'looked over') : l.kind === 'npc' ? $('div', { class: 'st' }, 'condition unknown') : null),
+    k ? $('div', { class: 'row' }, !l.known && !openLook(l) ? $('button', { class: 'small', onclick: () => t.submit('g/exam', { id: l.id, key: k }) }, 'Examine') : null, $('button', { class: 'small', onclick: () => t.submit('g/take', { id: l.id, key: k }) }, l.kind === 'npc' ? 'Free' : 'Take')) : $('span', { class: 'st' }, 'not within reach')); });
   const foundRows = (g.found || []).slice(-4).map(f => $('div', { class: 'st' }, `${f.by || 'Someone'} ${f.kind === 'npc' ? 'freed' : 'took'} ${f.label}`));
   const kids = [$('div', { class: 'between' }, $('h2', {}, e.phase === 'combat' ? `Round ${e.round}` : 'Encounter'), $('span', { class: 'badge' }, e.phase === 'free' ? 'free movement' : e.phase === 'rolling' ? 'rolling initiative' : 'combat'))];
   if (e.phase === 'free') {

@@ -3,6 +3,7 @@
 import { mountTable } from '../../lib/game_table/src/ui.js';
 import { openLoopbackRoom } from '../../lib/game_table/src/net-loopback.js';
 import { game } from './pd-game.js';
+import { renderExams } from './exam.js';
 import { projectTracker, publicCard, publicRoll, rebuildTracker } from './project.js';
 import { passivePerception, speedOf } from '../characters.js';
 import { acOf } from '../armor.js';
@@ -135,6 +136,7 @@ function renderGame({ table: t, view, $ }) {
   }   // no tracker rows: nothing to show (the old 'Add rows in the Log tab tracker' hint card is gone)
   { const mp = renderMap({ table: t, view, $, isDM, onChange: () => t.emit('state') }); board = mp.board; tools = mp.tools; }   // the board comes first: it is what a table looks at (F-8)
   { const fx = renderFx({ table: t, g, me, isDM, pd: pd(), $ }); if (fx) B.needs.push(fx); }
+  { const ex = renderExams({ table: t, g, me, isDM, pd: pd(), $ }); if (ex) B.needs.push(ex); }
   { const ec = renderEnc({ table: t, g, me, isDM, $ }); if (ec) B.stage.push(ec); }
   { const dc = renderDoors({ table: t, g, me, isDM, $ }); if (dc) B.stage.push(dc); }
   /* spell areas (5.3e): who is hit, who has saved. Rolling goes through the 5.0 hook when it exists, never automatically (JC-138/139); until then the owner or DM marks pass/fail by hand */

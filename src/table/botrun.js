@@ -1,5 +1,6 @@
 /* PD-342 E5: the DM device plays bot turns. Reads the table state, asks bots.js for a plan, turns steps into ops and rolls.
    pd = window.__pd (bag, save, attacksOf, rollAttack, monsterInfo). Humans' characters are never edited here: a hit on one is a note for its player. */
+import { rollCheck } from './exam.js';
 import { plan } from './bots.js';
 import { newMem, freeMove, explorePlan } from './botfree.js';
 import { activeKey, isMonsterKey } from './encounter.js';
@@ -113,8 +114,9 @@ export function tickBots(t, g, pd, state, opts = {}) {
 function tickFree(t, g, pd, state, opts) {
   const v = t.view(), isDM = v.me === (g.dm || v.host), free = state.free || (state.free = {}), rng = opts.rng || Math.random, now = Date.now();
   const mine = Object.keys(g.pos).filter(k => k[0] === 'c' && botKey(g, k, false, v.me, isDM));
-  for (const k of mine) {   // a reward within reach is picked up (once per reward)
-    for (const l of g.loot || []) { const p = g.pos[k], tag = k + '>' + l.id; if (Math.max(Math.abs(p.x - l.x), Math.abs(p.y - l.y)) <= (p.sz || 1) && !(state.took || (state.took = {}))[tag]) { state.took[tag] = 1; t.submit('g/take', { id: l.id, key: k }); } }
+  for (const k of mine) {   // a reward within reach is picked up (once per reward); a captive is looked over first, and freed only by the DM or a player (F11: the DM has a say)
+    for (const l of g.loot || []) { const p = g.pos[k], tag = k + '>' + l.id; if (Math.max(Math.abs(p.x - l.x), Math.abs(p.y - l.y)) <= (p.sz || 1) && !(state.took || (state.took = {}))[tag]) { state.took[tag] = 1; t.submit(l.kind === 'npc' ? 'g/exam' : 'g/take', { id: l.id, key: k }); } }
+    for (const x of g.exams || []) if (x.key === k && x.st === 'roll' && !(state.rolled || (state.rolled = {}))[x.id]) { state.rolled[x.id] = 1; t.submit('g/checkres', { id: x.id, total: rollCheck(pd && pd.bag, k, x.skill, rng).total }); }   // a bot rolls its own check
   }
   const sig = JSON.stringify([g.enc.queue.map(q => q.id), Object.entries(g.pos).map(([k, p]) => k + p.x + ',' + p.y)]);
   if (sig !== state.sig) { state.sig = sig; state.quiet = now; }

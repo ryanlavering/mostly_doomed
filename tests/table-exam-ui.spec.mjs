@@ -1,0 +1,37 @@
+// PD-348 F11 in the drawer: the DM's own character examines a captive; the DM calls for a check, rolls, and tells what it shows.
+import { test, expect } from './helpers/app.mjs';
+import { randomIntoParty } from './helpers/table.mjs';
+
+test('Examine on a captive leads to a check, a result, and a fact the table can read', async ({ app, page }) => {
+  test.setTimeout(90000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await app.open({ query: 'tablenet=loopback&seed=11' });
+  await app.nav.toPlay(); await page.click('#partybtn');
+  await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
+  await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
+  await randomIntoParty(page);
+  await page.getByRole('button', { name: 'Create map' }).click();
+  await page.waitForFunction(() => !!window.__pdTable.view().game.map);
+  await page.evaluate(() => {
+    const t = window.__pdTable, g = t.view().game, c = Object.values(g.cards).find(x => !x.away);
+    t.submit('g/place', { key: 'c:' + c.card.cid, x: 1, y: 1 });
+    t.submit('g/loot', { id: 'cap', x: 2, y: 1, kind: 'npc', label: 'Odalys' });
+    t.submit('g/enc', {});
+  });
+  await page.waitForFunction(() => { const g = window.__pdTable.view().game; return g.enc && g.loot.length === 1; });
+  await page.locator('#tabledrawer [data-loot="cap"]').getByRole('button', { name: 'Examine' }).click();
+  await expect(page.locator('#tabledrawer [data-exams] [data-exam="ask"]')).toContainText('looks over the captive Odalys');
+  await page.locator('#tabledrawer [data-exams]').getByRole('button', { name: 'Call for check' }).click();
+  await expect(page.locator('#tabledrawer [data-exams] [data-exam="roll"]')).toContainText('Perception');
+  await page.locator('#tabledrawer [data-exams]').getByRole('button', { name: 'Roll for them' }).click({ timeout: 1500 }).catch(() => {});   // a bot-played character rolls its own check, so the button may already be gone
+  await page.waitForFunction(() => window.__pdTable.view().game.exams.some(x => x.st === 'pass' || x.st === 'fail'));
+  const st = await page.evaluate(() => window.__pdTable.view().game.exams[0].st);
+  if (st === 'pass') {
+    await page.getByLabel('What they learn').fill('Wounded but alive');
+    await page.locator('#tabledrawer [data-exams]').getByRole('button', { name: 'Tell them' }).click();
+    await expect(page.locator('#tabledrawer [data-loot="cap"]')).toContainText('Wounded but alive');
+  } else {
+    await page.locator('#tabledrawer [data-exams]').getByRole('button', { name: 'Dismiss' }).click();
+    await expect(page.locator('#tabledrawer [data-loot="cap"]')).toContainText('condition unknown');
+  }
+});

@@ -44,6 +44,8 @@ export function waitingFor(g, me, {isDM = false, offer = false} = {}) {
   add('save', saves, 'save');
   { const n = (g.fx || []).filter(f => mine(f.key)).length; add('fx', n, 'hit', `${n} damage or healing to apply`); }
   if (offer) add('offer', 1, 'hand-over', 'a DM hand-over');
+  { const ex = (g.exams || []).filter(x => isDM ? true : ownKey(g, me, x.key)); const n = ex.filter(x => isDM ? x.st !== 'roll' : x.st === 'roll').length; add('look', n, isDM ? 'look to rule on' : 'check to roll', isDM ? `${n} look${n > 1 ? 's' : ''} at a captive or reward to rule on` : `${n} check${n > 1 ? 's' : ''} to roll`);
+    if (!isDM && ex.some(x => x.st === 'ask')) table.push('the DM to call for a check'); }
   if (isDM) add('request', (g.reqs || []).length + (g.claims || []).length, 'player request');
   const q = g.enc && g.enc.queue || [], myQ = q.filter(x => x.a === me);
   if (!isDM && myQ.length) table.push(`the DM to release your move (${ordinal(q.findIndex(x => x.a === me) + 1)} in line)`);
@@ -126,7 +128,7 @@ export function nowState(g, me, opts = {}) {
 export const STEP_UI = {
   'enter': 'menu', 'bring-char': 'card', 'share-char': 'card', 'seat-char': 'card', 'claim-char': 'card',
   'pick-map': 'card', 'place-party': 'card', 'populate': 'card', 'rules': 'more:tools', 'move-free': 'board', 'open-enc': 'strip', 'rewind': 'board', 'defeat-choice': 'strip',
-  'queue-move': 'board', 'release-move': 'strip', 'reveal-manual': 'more:tools', 'door': 'card', 'take-loot': 'card', 'end-enc': 'card',
+  'queue-move': 'board', 'release-move': 'strip', 'reveal-manual': 'more:tools', 'door': 'card', 'take-loot': 'card', 'examine': 'card', 'request-check': 'needs', 'answer-check': 'card', 'reveal-fact': 'needs', 'end-enc': 'card',
   'roll-init': 'strip', 'auto-init': 'strip',
   'turn-move': 'board', 'turn-action': 'strip', 'turn-bonus': 'strip', 'opp-attack': 'needs', 'apply-effect': 'needs', 'area': 'needs',
   'down': 'card', 'bot-turn': 'strip', 'turn-end': 'strip', 'end-fight': 'card',
