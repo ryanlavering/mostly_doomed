@@ -40,7 +40,7 @@ const CSS = `
 #tabledrawer .prow .nm{flex:1;min-width:0;max-width:none;white-space:normal;overflow:visible;text-shadow:none;cursor:default}#tabledrawer .prow .st{font-size:12px;color:var(--gt-mut)}
 #tabledrawer .band{font-size:11px;padding:1px 8px;border-radius:99px;background:#2b3140}
 #tabledrawer .band.healthy{color:var(--gt-ok)}#tabledrawer .band.bloodied{color:#ffd166}#tabledrawer .band.critical{color:var(--gt-bad)}#tabledrawer .band.defeated{color:var(--gt-mut);text-decoration:line-through}
-#tabledrawer .feed{font-size:14px;max-height:220px;overflow:auto}#tabledrawer .feed div{padding:3px 0;border-bottom:1px solid var(--gt-line)}
+#tabledrawer .feed{font-size:14px;max-height:220px;overflow:auto}#tabledrawer .feed .undone{text-decoration:line-through;opacity:.65}#tabledrawer .feed div{padding:3px 0;border-bottom:1px solid var(--gt-line)}
 #tabledrawer .chip{font-size:11px;background:#33405e;border-radius:99px;padding:1px 7px;margin-left:4px}
 #tabledrawer select{width:100%;font:inherit;color:inherit;background:var(--gt-ctl);border:1px solid var(--gt-line);border-radius:10px;padding:10px}
 #partybtn[data-live]::after{content:'•';color:#6fcf97;margin-left:4px}`;
@@ -112,7 +112,7 @@ function assemble({ t, g, me, isDM, $, B, board, tools, nowOpts }) {
   const cards = Object.values(g.cards).filter(c => !c.away), bots = cards.filter(c => c.bot).length, last = g.feed[g.feed.length - 1];
   const nodes = { party: [...B.party, ...B.held], tools, tracker: B.tracker, snaps: B.snaps, rolls: B.rolls, device: B.device };
   if (role === 'dm' && g.map) nodes.snaps = [snapCard(t, g, $)];
-  const sum = { party: `${cards.length}${bots ? ` (${bots} bot${bots === 1 ? '' : 's'})` : ''}`, tools: (g.map && g.map.label) || '', tracker: g.proj ? `Round ${g.proj.round}` : '', rolls: last ? `${last.label || last.notation}: ${last.total}` : '', device: '' };
+  const sum = { party: `${cards.length}${bots ? ` (${bots} bot${bots === 1 ? '' : 's'})` : ''}`, tools: (g.map && g.map.label) || '', tracker: g.proj ? `Round ${g.proj.round}` : '', rolls: last ? `${last.label || last.notation}: ${last.total}${last.undone ? ' (undone)' : ''}` : '', device: '' };
   const more = [];
   for (const sec of secs) {
     const n = nodes[sec.id]; if (!n || !n.length) continue;
@@ -250,7 +250,7 @@ function renderGame({ table: t, view, $ }) {
     B.ask.push($('div', { class: 'card' }, inp, $('div', { class: 'row' }, $('button', { onclick: () => { if (inp.value.trim()) { t.submit('g/req', { text: inp.value.trim() }); inp.value = ''; } } }, 'Send to DM'))));
   }
   /* feed */
-  B.rolls.push($('div', { class: 'card' }, $('h2', {}, 'Rolls'), $('div', { class: 'feed' }, g.feed.length ? [...g.feed].reverse().slice(0, 30).map(e => $('div', {}, `${nameOf(e.a)} · ${e.label || e.notation}: `, $('b', {}, String(e.total)), e.detail ? ` (${e.detail})` : '')) : $('span', { class: 'muted' }, 'Nothing rolled yet.'))));
+  B.rolls.push($('div', { class: 'card' }, $('h2', {}, 'Rolls'), $('div', { class: 'feed' }, g.feed.length ? [...g.feed].reverse().slice(0, 30).map(e => $('div', e.undone ? { class: 'undone' } : {}, e.undone ? $('b', {}, 'Undone ') : null, `${nameOf(e.a)} · ${e.label || e.notation}: `, $('b', {}, String(e.total)), e.detail ? ` (${e.detail})` : '')) : $('span', { class: 'muted' }, 'Nothing rolled yet.'))));
   return assemble({ t, g, me, isDM, $, view, B, board, tools, nowOpts: { autoMon: autopilotOn(g), offer: !!inbox.offer, memberName: nameOf, say: n => { mapNote(n); if (isDM && g.enc) t.submit('g/elog', { text: n }); } } });
 }
 
@@ -283,6 +283,10 @@ function snapCard(t, g, $) {
     all.length ? null : $('p', { class: 'muted' }, 'Nothing saved yet. Start encounter saves the beginning; a snapshot is saved at the start of every combat round.'));
 }
 
+/* a sheet roll taken back with Undo is marked on the table too (run 7: the table never heard of it) */
+window.addEventListener('pd:undone', e => { if (table && table.active) for (const at of (e.detail && e.detail.ats) || []) table.submit('g/unroll', { at }); });
+/** Who rolled what, for a roll made from a character: "Vex · Perception". Other rolls keep their notation (a DM's set name could give away a hidden monster). */
+const rollLabel = (bag, e) => { const c = e.character && (bag.characters || []).find(x => x.id === e.character); return c ? [c.name, e.set && String(e.set).split(' · ')[0]].filter(Boolean).join(' · ') : e.label; };
 /* poll the bag and publish what changed (JC-13: no hooks in the sheet or tracker code) */
 function tick() {
   if (!table || !table.active) return;
@@ -301,7 +305,7 @@ function tick() {
   for (const c of bag.characters || []) if (c.public && !(g.pool && g.pool[c.id]) && !Object.values(g.cards).some(x => !x.away && x.card.cid === c.id) && !(last.shared || (last.shared = {}))[c.id]) { last.shared[c.id] = 1; table.submit('g/share', { card: publicCard(c, { ac: acNow(c), hp: c.hp && { cur: c.hp.cur ?? c.hp.max, max: c.hp.max }, conds: c.conditions, pp: passivePerception(c), speed: speedOf(c) }) }); }   // PD-332: public characters offer themselves on joining
   const log = bag.log || [];
   if (last.ts === undefined) last.ts = log.length ? log[log.length - 1].ts : Date.now();   // only rolls made after joining
-  for (const e of log) if (e.ts > last.ts) { last.ts = e.ts; const r = publicRoll(e); if (r) table.submit('g/roll', { roll: { ...r, at: e.ts } }); else if (e.secret && dm !== me) { const sr = publicRoll({ ...e, secret: false }); if (sr) table.whisper(dm, { t: 'secret', roll: sr }); } }   // a secret roll goes to the DM only (JC-117)
+  for (const e of log) if (e.ts > last.ts) { last.ts = e.ts; const r = publicRoll({ ...e, label: rollLabel(bag, e) }); if (r) table.submit('g/roll', { roll: { ...r, at: e.ts } }); else if (e.secret && dm !== me) { const sr = publicRoll({ ...e, label: rollLabel(bag, e), secret: false }); if (sr) table.whisper(dm, { t: 'secret', roll: sr }); } }   // a secret roll goes to the DM only (JC-117)
   { const ak = activeKey(g), prev = last.active; last.active = ak;   // PD-342 E4: after my turn, cover the screen for the next person (opt-in: 'Pass the device after my turn')
     if (prev && ak !== prev && LS('pd.table.passafter') === '1' && g.cards[me] && prev === 'c:' + g.cards[me].card.cid) showCover(`Pass the device${ak ? ': ' + (ak[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === ak.slice(2)) || {}).card || {}).name || '' : ak.slice(2)) + ' is up' : ''}`); }
   tickBots(table, g, pd(), last.bots = last.bots || {}, { autoMonsters: autopilotOn(g), say: n => { mapNote(n); if (dm === me && g.enc) table.submit('g/elog', { text: n }); } });   // PD-342: a character flagged as bot-played is played by the device that holds it (its player's, or the DM's for a seat); the DM device plays monsters

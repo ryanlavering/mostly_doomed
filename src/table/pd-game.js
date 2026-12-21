@@ -166,7 +166,11 @@ export const game = {
         if (!isObj(r) || !Array.isArray(faces) || !faces.every(Number.isInteger) || r.secret || !(Number.isFinite(r.total) || (typeof r.total === 'string' && r.total.length <= 40))) return g;
         const id = a + ':' + op.s;
         if (g.feed.some(e => e.id === id)) return g;
-        return {...g, feed: [...g.feed, {id, a, label: String(r.label || '').slice(0, 60), notation: String(r.notation || '').slice(0, 40), faces: faces.slice(0, 40), total: typeof r.total === 'string' ? r.total : r.total, detail: String(r.detail || '').slice(0, 120), notes: (r.notes || []).slice(0, 6).map(n => String(n).slice(0, 80)), at: Number.isFinite(d.at) ? d.at : 0}].slice(-FEED_MAX)};
+        return {...g, feed: [...g.feed, {id, a, label: String(r.label || '').slice(0, 60), notation: String(r.notation || '').slice(0, 40), faces: faces.slice(0, 40), total: typeof r.total === 'string' ? r.total : r.total, detail: String(r.detail || '').slice(0, 120), notes: (r.notes || []).slice(0, 6).map(n => String(n).slice(0, 80)), at: Number.isFinite(r.at) ? r.at : Number.isFinite(d.at) ? d.at : 0}].slice(-FEED_MAX)};
+      }
+      case 'g/unroll': {   // the roller took a roll back with Undo: it stays in the list, marked, so nobody can make a bad roll vanish
+        if (!Number.isFinite(d.at) || !d.at || !g.feed.some(e => e.a === a && e.at === d.at && !e.undone)) return g;
+        return {...g, feed: g.feed.map(e => e.a === a && e.at === d.at ? {...e, undone: true} : e)};
       }
       case 'g/proj': {   // tracker projection: the DM only
         if (a !== dm || !isObj(d.proj) || !Array.isArray(d.proj.rows)) return g;

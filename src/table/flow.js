@@ -78,7 +78,7 @@ export const STEPS = [
   {id: 'bot-toggle',  stage: 'party', actor: 'player', does: 'Hand a character to a bot, or take it back (AFK)', ops: ['g/autoplay'], status: 'built', then: [], any_time: true},
   {id: 'dm-role',     stage: 'party', actor: 'dm',     does: 'Hand the DM role to another member', ops: ['g/dm'], status: 'built', then: [], any_time: true, note: 'the DM-local map record moves by whisper (exportLocal/importLocal); the host takes over if the DM leaves'},
   {id: 'ask-dm',      stage: 'explore', actor: 'player', does: 'Ask the DM for something that needs a ruling', ops: ['g/req', 'g/reqdone'], status: 'built', then: [], any_time: true},
-  {id: 'check-roll',  stage: 'explore', actor: 'any',    does: 'Roll a check (public)', ops: ['g/roll'], status: 'built', then: [], any_time: true},
+  {id: 'check-roll',  stage: 'explore', actor: 'any',    does: 'Roll a check (public)', ops: ['g/roll', 'g/unroll'], status: 'built', then: [], any_time: true},
   {id: 'secret-roll', stage: 'explore', actor: 'player', does: 'Roll in secret: whispered to the DM, never an op', ops: [], status: 'built', then: [], any_time: true},
   {id: 'tracker',     stage: 'explore', actor: 'dm',     does: 'Log-tab tracker projection: monster HP bands, conditions, legacy turns', ops: ['g/proj'], status: 'built', then: [], any_time: true},
   {id: 'rewind',      stage: 'explore', actor: 'dm',     does: 'Go back to how the encounter started (Start over) or to a DM snapshot, map, tokens, turn and HP', ops: ['g/restore'], status: 'partial', then: [], any_time: true, note: 'PD-348.10: initial taken at Start encounter, final at End; snapshots in S3, HP in S4'},
