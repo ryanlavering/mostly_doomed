@@ -294,6 +294,11 @@ function tick() {
     const q = g.enc.queue[0], e = Object.values(g.cards).find(c => !c.away && 'c:' + c.card.cid === q.key);
     if (e && e.bot && last.rel !== q.id) { last.rel = q.id; setTimeout(() => { try { const cur = table.view().game; if (cur.enc && cur.enc.queue[0] && cur.enc.queue[0].id === q.id) table.submit('g/qgo', {}); } catch {} }, 600); }
   }
+  if (dm === me) for (const [id, c] of Object.entries(g.cards)) if (c.seat && !c.away) {   // run-1 F5: a seat held by this device is republished when its HP or conditions change, so the table, the strip and snapshots see them (they were frozen at the moment of seating)
+    const ch = (bag.characters || []).find(x => x.id === c.card.cid); if (!ch) continue;
+    const card = publicCard(ch, { ac: acNow(ch), hp: ch.hp && { cur: ch.hp.cur ?? ch.hp.max, max: ch.hp.max }, conds: ch.conditions, pp: passivePerception(ch), speed: speedOf(ch) }), sg = JSON.stringify(card), sl = last.seatSig || (last.seatSig = {});
+    if (sl[id] !== sg) { const first = sl[id] === undefined; sl[id] = sg; if (!first || JSON.stringify(c.card.hp) !== JSON.stringify(card.hp)) table.submit('g/seat', { bot: !!c.bot, card, token: c.token }); }
+  }
   if (dm === me) { tickEntry(table, g); const rk = g.enc && g.enc.phase === 'combat' ? g.enc.round : 0; if (rk && rk !== last.autoRound) { last.autoRound = rk; try { autoSnapshot(table, g); } catch {} } else if (!rk) last.autoRound = 0; }
   if (dm === me && resolveDoors(table, g)) table.emit('state');   // PD-346: doors opened, closed, unlocked or found
   if (dm === me && autoReveal(table, g)) table.emit('state');   // PD-345: sight reveals the map first, then what stood in it

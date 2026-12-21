@@ -102,7 +102,7 @@ export function reduceEnc(g, op, ctx, h) {   // h: {dm, owns(g, a, key), keyOk}
     }
     case 'g/leave': {   // the DM leaves the map: to no map (to: null) or on to another one (g/map follows); tokens are cleared, the party is placed again
       if (!isDM) return g;
-      return {...g, enc: null, map: d.keep ? g.map : null, pos: {}, oa: [], tpl: []};
+      return {...g, enc: null, map: d.keep ? g.map : null, pos: {}, oa: [], tpl: [], dlog: []};   // the door lines belong to the map left behind (run-1 F10)
     }
     default: return undefined;
   }

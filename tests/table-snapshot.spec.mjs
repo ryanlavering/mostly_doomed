@@ -141,3 +141,10 @@ test('defeat: when nobody on the party side is up the turns stop; monsters leavi
   g = red(g, op('g/down', { key: 'm:Orc 1' }));
   expect(g.enc.phase).toBe('free'); expect(g.enc.defeat).toBeUndefined();
 });
+
+test('the door log is cleared when the party leaves the map or the DM restores (run-1 F10)', () => {
+  let g = table();
+  g = { ...g, dlog: [{ id: 'x', msg: 'Thorn opens the door' }] };
+  expect(red(g, op('g/leave', {})).dlog).toEqual([]);
+  expect(red(g, op('g/restore', { pub: capture(g).pub })).dlog).toEqual([]);
+});
