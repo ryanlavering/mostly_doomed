@@ -3,7 +3,9 @@
 import { rollCheck } from './exam.js';
 import { plan } from './bots.js';
 import { newMem, freeMove, explorePlan } from './botfree.js';
-import { activeKey, isMonsterKey } from './encounter.js';
+import { activeKey, isMonsterKey, tidOf } from './encounter.js';
+import { reactorsFor } from './pd-game.js';
+import { provokes } from '../map/oa.js';
 
 const rollDice = (expr, rng = Math.random) => { const m = /^\s*(\d+)d(\d+)\s*([+-]\s*\d+)?\s*$/.exec(String(expr || '')); if (!m) return Math.max(1, Math.floor(+expr) || 1); let t = +(m[3] || '0').replace(/\s/g, ''); for (let i = 0; i < +m[1]; i++) t += 1 + Math.floor(rng() * +m[2]); return Math.max(0, t); };
 const d20 = (rng = Math.random) => 1 + Math.floor(rng() * 20);
@@ -57,15 +59,28 @@ function hurt(g, k, dmg, pd, t, isDM) {
   t.submit('g/fx', { key: k, dmg, label: `${(Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || { card: {} }).card.name || 'Your character'} takes ${dmg} damage` }); return { down: false, note: ' (their player taps Take)' };
 }
 
+/** Turns that wait for an opportunity attack to be answered: key -> {tid, rest, all, opts, at, seen}. The prompt lives only as long as the turn, and a bot used to end its turn before anyone could answer (run 7 friction 014). */
+const held = new Map();
+/** The reactor's opportunity attack: rolled against AC, damage applied, reaction spent. False when there is nothing to roll (the reaction is spent anyway). */
+export function takeOA(t, g, o, pd, opts = {}) {
+  let done = false;
+  try { const me = pd && meOf(g, o.reactor, pd), at = me && ((me.attacks || []).find(x => !x.ranged) || (me.attacks || [])[0]); if (at && g.pos[o.mover]) { playTurn(t, g, o.reactor, pd, { ...opts, steps: [{ t: 'attack', target: o.mover, attack: at.key }], reaction: true }); done = true; } } catch (e) { console.warn('opportunity attack', e); }
+  t.submit('g/react', { id: o.id, take: true });
+  return done;
+}
 /** Play one bot turn. Returns the list of notes for the DM strip. Safe to call once per turn (the caller guards). */
-export function playTurn(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, steps: forced = null, reaction = false } = {}) {   // `steps` overrides the plan (a person's one Attack from the strip)
+export function playTurn(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, steps: forced = null, reaction = false, all = null } = {}) {   // `steps` overrides the plan (a person's one Attack from the strip)
   const isDM = t.view().me === (g.dm || t.view().host), say = n => { say0(n); if (!isDM) { try { t.submit('g/roll', { roll: { label: n.slice(0, 60), notation: 'bot', total: 0, faces: [], detail: n.slice(0, 120) } }); } catch {} } };   // a player's bot reports in the roll feed: the DM keeps the tracker
   const me = meOf(g, key, pd);
   if (!forced && me.potion && me.hp <= Math.ceil(me.maxHp * 0.4) && pd.drinkPotion) { const r = pd.drinkPotion(key.slice(2)); if (r && r.ok) { t.submit('g/eact', { key, act: 'action' }); say(`${(g.cards && (entryOf(g, key) || [0, { card: {} }])[1].card.name) || key} drinks a healing potion.`); t.submit('g/endturn', {}); return; } }
   const steps = forced || plan(g, me, { hp: hpFractions(g, pd) }), name = k => k[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {}).card || {}).name || '?' : k.slice(2);
   let pos = { ...g.pos[key] };
-  for (const s of steps) {
-    if (s.t === 'move') { t.submit('g/move', { key, from: { x: pos.x, y: pos.y }, path: s.path }); const l = s.path[s.path.length - 1]; pos = { ...pos, x: l.x, y: l.y }; }
+  for (const [i, s] of steps.entries()) {
+    if (s.t === 'move') {
+      const use = g.use && g.use[key], dis = (all || steps).some(x => x.t === 'disengage') || !!(use && use.tid === tidOf(g) && use.dis), hit = provokes(pos, s.path, reactorsFor(g, key), { disengaged: dis });
+      t.submit('g/move', { key, from: { x: pos.x, y: pos.y }, path: s.path }); const l = s.path[s.path.length - 1]; pos = { ...pos, x: l.x, y: l.y };
+      if (hit.length && i < steps.length - 1) { held.set(key, { tid: tidOf(g), rest: steps.slice(i + 1), all: all || steps, opts: { rng, say: say0 }, at: Date.now(), seen: false }); return; }   // the rest of the turn waits for the answer (tickBots picks it up)
+    }
     else if (s.t === 'dash' || s.t === 'disengage') { t.submit('g/act', { key, act: s.t }); say(`${name(key)} ${s.t === 'dash' ? 'dashes' : 'disengages (no opportunity attack)'}.`); }
     else if (s.t === 'attack') {
       if (!reaction) t.submit('g/eact', { key, act: 'action' });   // an opportunity attack costs the reaction, not the action
@@ -84,19 +99,20 @@ export function playTurn(t, g, key, pd, { rng = Math.random, say: say0 = () => {
       let amt = rollDice('1d8+2', rng), how = '';
       if (me.heal && me.heal.kind === 'slot' && pd.castHeal) { const r = pd.castHeal(key.slice(2)); if (r && r.ok) { amt += (r.level - 1) * rollDice('1d8', rng); how = ` (Cure Wounds, level ${r.level} slot)`; } else { say(`${name(key)} is out of spell slots.`); continue; } }
       else healUses[key] = (healUses[key] || 0) + 1;
-      const tc = (entryOf(g, s.target) || [0, {}])[1].card || {}, miss = tc.hp ? Math.max(0, tc.hp.max - tc.hp.cur) : amt, got = Math.min(amt, miss);   // say what was really restored, not the roll (run-5: "heals for 3" on a 1 HP wound)
+      const th = hpNow(g, s.target, pd, t.view().me, isDM), miss = th ? Math.max(0, th.max - th.cur) : amt, got = Math.min(amt, miss);   // say what was really restored, not the roll (run-5: "heals for 3" on a 1 HP wound)
       applyEffect(t, g, s.target, { heal: amt }, pd, `${name(key)} heals ${name(s.target)}${got < amt ? ` for ${got} (rolled ${amt})` : ` for ${amt}`}${how}`, say, isDM);
     } else if (s.t === 'word' && pd.castWord) {   // Healing Word: a bonus action, 1d4+2 (+1d4 a level higher), 60 ft
       const r = pd.castWord(key.slice(2)); if (!(r && r.ok)) continue;
       t.submit('g/eact', { key, act: 'bonus' });
-      applyEffect(t, g, s.target, { heal: rollDice('1d4+2', rng) + (r.level - 1) * rollDice('1d4', rng) }, pd, `${name(key)} speaks Healing Word to ${name(s.target)}`, say, isDM);
+      const amt = rollDice('1d4+2', rng) + (r.level - 1) * rollDice('1d4', rng);
+      applyEffect(t, g, s.target, { heal: amt }, pd, `${name(key)} speaks Healing Word to ${name(s.target)} for ${amt}`, say, isDM);
     } else if (s.t === 'give' && pd.giveAwayPotion) {   // a healing potion handed to an ally: 2d4+2
       if (!(pd.giveAwayPotion(key.slice(2)) || {}).ok) continue;
       t.submit('g/eact', { key, act: 'action' });
       applyEffect(t, g, s.target, { heal: rollDice('2d4+2', rng) }, pd, `${name(key)} gives ${name(s.target)} a healing potion`, say, isDM);
     } else if (s.t === 'endturn') t.submit('g/endturn', {});
   }
-  fleeCheck(t, g, key, steps, say, isDM);
+  fleeCheck(t, g, key, all || steps, say, isDM);
 }
 
 /** Called from the DM's poll: plays the active token's turn once if it is a bot's. `state` remembers the turn already played. */
@@ -126,6 +142,14 @@ export function tickBots(t, g, pd, state, opts = {}) {
   if (!k || !g.enc || g.enc.phase !== 'combat') { state.done = ''; return; }
   if (g.enc.defeat) return;   // the party is down: nobody takes a turn until the DM chooses
   if (Object.entries(g.dying || {}).some(([dk, x]) => x.st === 'dying' && x.due && !((entryOf(g, dk) || [0, {}])[1].bot))) return;   // a person's death save is waiting: the clock holds until it is rolled (run 6 friction 016)
+  { const v = t.view(), isDM = v.me === (g.dm || v.host), tid = tidOf(g), open = (g.oa || []).filter(o => o.tid === tid), hit = state.reacted || (state.reacted = {});
+    for (const o of open) if (!hit[o.id] && botKey(g, o.reactor, opts.autoMonsters, v.me, isDM)) { hit[o.id] = 1; setTimeout(() => { const g1 = t.view().game; if ((g1.oa || []).some(x => x.id === o.id)) takeOA(t, g1, o, pd, opts); }, opts.delay ?? 700); }   // bots and autopilot monsters take theirs; a person is asked
+    for (const [key, h] of held) {
+      if (h.tid !== tid || !g.pos[key]) { held.delete(key); continue; }   // the turn moved on (the mover fell, or the DM ended it)
+      if (open.some(o => o.mover === key)) { h.seen = true; continue; }
+      if (!h.seen && Date.now() - h.at < 3000) continue;   // the prompt has not come back from the host yet
+      held.delete(key); setTimeout(() => { const g1 = t.view().game; if (tidOf(g1) === h.tid) playTurn(t, g1, key, pd, { ...h.opts, steps: h.rest, all: h.all }); }, opts.delay ?? 700);
+    } }
   const id = `${g.enc.round}:${g.enc.turn}:${k}`;
   const v = t.view(); if (state.done === id || !botKey(g, k, opts.autoMonsters, v.me, v.me === (g.dm || v.host))) return;
   state.done = id;
@@ -138,7 +162,7 @@ function tickFree(t, g, pd, state, opts) {
   const mine = Object.keys(g.pos).filter(k => k[0] === 'c' && !(g.dying && g.dying[k]) && botKey(g, k, false, v.me, isDM));   // an unconscious bot does nothing
   for (const k of mine) {   // a reward within reach is picked up (once per reward); a captive is looked over first, and freed only by the DM or a player (F11: the DM has a say)
     for (const l of g.loot || []) { const p = g.pos[k], tag = k + '>' + l.id; if (Math.max(Math.abs(p.x - l.x), Math.abs(p.y - l.y)) <= (p.sz || 1) && !(state.took || (state.took = {}))[tag]) { state.took[tag] = 1; t.submit(l.kind === 'npc' ? 'g/exam' : 'g/take', { id: l.id, key: k }); } }
-    for (const x of g.exams || []) if (x.key === k && x.st === 'roll' && !(state.rolled || (state.rolled = {}))[x.id]) { state.rolled[x.id] = 1; t.submit('g/checkres', { id: x.id, total: rollCheck(pd && pd.bag, k, x.skill, rng).total }); }   // a bot rolls its own check
+    for (const x of g.exams || []) if (x.key === k && x.st === 'roll' && !(state.rolled || (state.rolled = {}))[x.id]) { state.rolled[x.id] = 1; t.submit('g/checkres', { id: x.id, ...rollCheck(pd && pd.bag, k, x.skill, rng) }); }   // a bot rolls its own check
   }
   const sig = JSON.stringify([g.enc.queue.map(q => q.id), Object.entries(g.pos).map(([k, p]) => k + p.x + ',' + p.y)]);
   if (sig !== state.sig) { state.sig = sig; state.quiet = now; }

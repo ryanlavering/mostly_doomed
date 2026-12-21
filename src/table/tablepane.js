@@ -14,7 +14,7 @@ import { renderNow } from './nowpane.js';
 import { loadStore, restoreSnap, captureNow, autoSnapshot, deleteSnap } from './snapctl.js';
 import { stageNow } from './flow.js';
 import { moreSections, moreOpen } from './now.js';
-import { tickBots, meOf, playTurn, entryOf } from './botrun.js';
+import { tickBots, takeOA, meOf, playTurn, entryOf } from './botrun.js';
 import { showCover } from './passcover.js';
 import { activeKey, tidOf } from './encounter.js';
 import { targets as areaTargets } from '../map/template.js';
@@ -35,6 +35,7 @@ const CSS = `
 #tabledrawer .tdhead b{font-size:14px;letter-spacing:.05em;text-transform:uppercase;color:var(--gt-mut)}
 #tabledrawer .gt{display:grid;gap:10px}#tabledrawer .gt>*,#tabledrawer [data-now]{min-width:0}   /* a grid item's minimum is its widest unbreakable text: the strip's one-line text must not widen the drawer */
 #tabledrawer .tok{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;font:700 12px/1 system-ui;color:#fff;text-shadow:0 1px 2px #0008;flex:none}
+#tabledrawer .card{color:inherit;cursor:auto}
 #tabledrawer .prow{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--gt-line)}
 #tabledrawer [data-exams] .prow{flex-wrap:wrap}#tabledrawer [data-exams] .prow .nm,#tabledrawer [data-exams] .prow .row{flex:1 1 100%}#tabledrawer [data-exams] .row{flex-wrap:wrap}#tabledrawer [data-exams] select{flex:1 1 7.5em;min-width:7.5em}#tabledrawer [data-exams] input{flex:1 1 12em;min-width:0}
 #tabledrawer .prow.away{opacity:.5}#tabledrawer .prow.act{background:#ffd16622;margin:0 -6px;padding:6px}
@@ -174,10 +175,8 @@ function renderGame({ table: t, view, $ }) {
     const nameKey = k => k[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {}).card || {}).name || '?' : k.slice(2);
     const mine = g.oa.filter(o => o.tid === tidNow && (isDM || mineKey(o.reactor)));
     if (mine.length) B.needs.push($('div', { class: 'card', 'data-pending': '' }, $('h2', {}, 'Opportunity attacks'), inbox.hint ? $('p', { class: 'muted' }, inbox.hint) : null, ...mine.map(o => $('div', { class: 'prow' }, $('div', { class: 'nm' }, `${nameKey(o.reactor)} can attack ${nameKey(o.mover)}`),
-      $('button', { class: 'small', onclick: () => { const pd1 = pd(); let done = false;
-        try { const me = pd1 && meOf(g, o.reactor, pd1), at = me && ((me.attacks || []).find(x => !x.ranged) || (me.attacks || [])[0]); if (at && g.pos[o.mover]) { playTurn(t, g, o.reactor, pd1, { say: n => { mapNote(n); if (isDM && g.enc) t.submit('g/elog', { text: n }); }, steps: [{ t: 'attack', target: o.mover, attack: at.key }], reaction: true }); done = true; } } catch (e) { console.warn('opportunity attack', e); }   // rolled against AC, damage applied, written to Recent events (run-5 friction 015)
-        if (!done) { inbox.hint = 'Roll that attack on the sheet or tracker; the reaction is marked used.'; mapNote('Roll that attack on the sheet; the reaction is marked used.'); }
-        t.submit('g/react', { id: o.id, take: true }); } }, 'Attack'),
+      $('button', { class: 'small', onclick: () => {   // rolled against AC, damage applied, written to Recent events (run-5 friction 015)
+        if (!takeOA(t, g, o, pd(), { say: n => { mapNote(n); if (isDM && g.enc) t.submit('g/elog', { text: n }); } })) { inbox.hint = 'Roll that attack on the sheet or tracker; the reaction is marked used.'; mapNote('Roll that attack on the sheet; the reaction is marked used.'); } } }, 'Attack'),
       $('button', { class: 'small', onclick: () => t.submit('g/react', { id: o.id, take: false }) }, 'Pass'))))); }
   /* party: PD-348.14, two stable pieces. "The party" is who is in and who plays them; "Add from my bag" is what I can bring in. No dropdowns: rows with buttons, and a fold that remembers whether it is open. */
   const cards = Object.entries(g.cards);

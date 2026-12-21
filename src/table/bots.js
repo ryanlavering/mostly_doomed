@@ -58,12 +58,13 @@ export function plan(g, me, opts = {}) {
   const near = () => nearest(state, key, foesOf(state, key));
   const strike = () => { const n = near(); if (!n || !atk) return false; const reach = atk.ranged ? (atk.range || 30) : (atk.reach || 5); if (n.d > reach) return false; steps.push({t: 'attack', target: n.k, attack: atk.key}); return true; };
 
+  let worded = false;   // a spell cast as a bonus action leaves only a cantrip for the action (SRD), so no Cure Wounds after Healing Word (run 7, verdict 014)
   const woundedAlly = alliesOf(state, key).map(k => ({k, f: (opts.hp && opts.hp[k]) ?? 1})).filter(x => x.f <= 0.35).sort((x, y) => x.f - y.f)[0];
   // 0. Healing Word is a bonus action at range: spend it on a badly hurt ally before anything else, the action stays free.
-  if (woundedAlly && me.word && gap(here, state.pos[woundedAlly.k]) <= (me.word.range || 60)) steps.push({t: 'word', target: woundedAlly.k});
+  if (woundedAlly && me.word && gap(here, state.pos[woundedAlly.k]) <= (me.word.range || 60)) { steps.push({t: 'word', target: woundedAlly.k}); worded = true; }
   // 1. Badly hurt and not a lone last stand: break away (disengage, then run); a support with a heal tries that first.
   if (hurt && opts.retreat !== false) {
-    if (role === 'support' && me.heal && (nearest(state, key, foes) || {d: 99}).d > 5) {   // a healer nobody stands next to stays and heals whoever is lowest (a fallen ally, or itself), instead of running
+    if (role === 'support' && me.heal && !worded && (nearest(state, key, foes) || {d: 99}).d > 5) {   // a healer nobody stands next to stays and heals whoever is lowest (a fallen ally, or itself), instead of running
       const f = k => k === key ? me.hp / me.maxHp : isOut(state, k) ? 0 : (opts.hp && opts.hp[k]) ?? 1;
       const pick = [key, ...Object.keys(state.pos).filter(k => k !== key && isMonsterKey(k) === isMonsterKey(key) && !(state.dying && state.dying[k] && state.dying[k].st === 'dead'))]
         .filter(k => state.pos[k] && f(k) <= 0.35 && gap(here, state.pos[k]) <= me.heal.range).sort((a, b) => f(a) - f(b))[0];
@@ -73,7 +74,7 @@ export function plan(g, me, opts = {}) {
     if (w) { const nr = near(); if (nr && nr.d <= 5) steps.push({t: 'disengage'}); move(w, speed); return [...steps, {t: 'endturn'}]; }   // disengage only when a foe is actually within reach of us (run 6 friction 014)
   }
   // 2. Support: a wounded ally in heal range (or reachable) gets the action.
-  if (role === 'support' && me.heal) {
+  if (role === 'support' && me.heal && !worded) {
     const wounded = alliesOf(state, key).map(k => ({k, f: (opts.hp && opts.hp[k]) ?? 1})).filter(a => a.f <= 0.5).sort((a, b) => a.f - b.f)[0];
     if (wounded) {
       const gapNow = gap(here, state.pos[wounded.k]);
