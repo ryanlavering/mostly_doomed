@@ -7,7 +7,8 @@ import { monsterInfo } from '../src/hooks.js';
 import { normalizePack } from '../src/packs.js';
 import { edges, edgeText, stanceWords } from '../src/table/stance.js';
 import { legalActions } from '../src/table/palette.js';
-import { playTurn, meOf, baseName } from '../src/table/botrun.js';
+import { playTurn, meOf, baseName, tickBots } from '../src/table/botrun.js';
+import { missing, healFirst } from '../src/table/spellpane.js';
 
 const mon = n => P.monsters.find(m => m.name === n), atk = (n, a) => monsterInfo(mon(n)).attacks.find(x => x.name === a);
 let n = 0; const red = (g, k, d = {}, a = 'dm') => game.reduce(g, { k, d, a, s: ++n }, { host: 'dm', isActive: () => true });
@@ -49,4 +50,12 @@ test('@quick PD-421: speed 0 when held, no actions when stunned: the turn passes
   const T = table('Wolf', { conds: ['Grappled'] }); expect(meOf(T.g, 'c:a', T.pd).speed).toBe(0); expect(meOf(table('Wolf').g, 'c:a', T.pd).speed).toBe(30);
   const S = table('Wolf', { conds: ['Stunned'] }); S.g = red(S.g, 'g/endturn'); expect(legalActions(S.g, 'c:a', S.pd).find(a => a.id === 'dodge')).toMatchObject({ ok: false, why: 'You are stunned: no actions.' });
   playTurn(S.t, S.g, 'c:a', S.pd, { rng: () => 0.5, say: x => S.said.push(x) }); expect(S.said).toEqual(['Vex is stunned and can do nothing this turn.']); expect(S.g.enc.order[S.g.enc.turn]).toBe(S.key);
+});
+test('@quick run 15: the bots leave time for the save against a bite, but not for ever', async () => {
+  const go = async biteWait => { const T = table('Wolf'); T.g = { ...T.g, cards: { p1: { ...T.g.cards.p1, bot: true, seat: true } } }; T.hit(); T.g = red(T.g, 'g/endturn'); const was = T.g; for (let i = 0; i < 4; i++) { tickBots(T.t, T.g, T.pd, T.st || (T.st = {}), { rng: () => 0.5, say() {}, delay: 0, biteWait }); await new Promise(r => setTimeout(r, 15)); } return T.g.enc === was.enc; };
+  expect(await go(5000)).toBe(true); expect(await go(0)).toBe(false);
+});
+test('@quick run 15: healing starts on the fallen, then on whoever lost the most, not on a caster at full HP', () => {
+  const c = (cid, cur) => ({ card: { cid, hp: { cur, max: 9 } } }), g = { cards: { a: c('a', 9), b: c('b', 4), d: c('d', 7) }, dying: {} }, l = ['c:a', 'c:b', 'c:d'].map(k => ({ k })); expect(missing(g, 'c:a')).toBe(0); expect(healFirst(g, l)).toBe('c:b');
+  expect(healFirst({ ...g, dying: { 'c:d': { st: 'dying' } } }, l)).toBe('c:d'); expect(healFirst(g, [])).toBeUndefined();
 });

@@ -3,7 +3,7 @@ id: PD-418
 title: >-
   Spells that hit do more than damage: Ray of Frost, Shocking Grasp, Guiding
   Bolt, Chill Touch
-status: In Progress
+status: Needs Review
 assignee: []
 created_date: '2026-12-22T10:18:00Z'
 labels:
@@ -23,3 +23,9 @@ Found while fixing run 12 friction 004 (Vicious Mockery's disadvantage, now in s
 <!-- AC:BEGIN -->
 - [x] #1 Each rider works at the table, ends when the rules say, and the event list tells it
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-22: Ray of Frost seen working and ending on time in playtest 15; Chill Touch, Guiding Bolt and Shocking Grasp are covered by specs only (nobody in the test party has them).
+<!-- SECTION:NOTES:END -->

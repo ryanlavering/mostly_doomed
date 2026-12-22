@@ -228,7 +228,7 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
   { const es = (g.enc ? g.enc.phase : '') + '|' + (g.restored ? g.restored.at : ''); if (st.encSig !== es) { if (st.encSig !== undefined) st.hint = ''; st.encSig = es; } }   // a note about the last fight or move does not outlive the phase change or a restore (run-4 R4-6/R4-9)
   const m = isDM ? st.local || (st.local = loadLocal(t)) : g.map, kids = [], tools = [];   // kids: the board's own band; tools: map files, picture, what players see, rules (the drawer puts them in Map tools, or in the party card before a map exists)
   const mine = key => isDM || (key[0] === 'c' && g.cards[me] && g.cards[me].card.cid === key.slice(2));
-  { const tn = tidOf(g); if (st.tid !== tn) { if (st.tid !== undefined && !isDM) { st.sel = null; st.dest = null; } st.tid = tn; } }   // a new turn drops a stale selection
+  { const tn = tidOf(g); if (st.tid !== tn) { if (st.tid !== undefined && !isDM) st.sel = null; st.dest = null; st.tid = tn; } }   // a new turn drops a stale selection
   /* a hidden monster's initiative row is hidden from players too, on the DM's device only (the tracker has no such control; the published projection drops the row) (playtest run 7 P1) */
   const hideRow = key => { if (key[0] !== 'm') return; m.hiddenRows = [...new Set([...(m.hiddenRows || []), key.slice(2)])]; };
   const showRow = key => { if (key[0] === 'm') m.hiddenRows = (m.hiddenRows || []).filter(n => n !== key.slice(2)); };
@@ -381,6 +381,7 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
       const r = findPath(g.map || m, tok, c, others, g.mode.diag, (g.use[key] || {}).diagN || 0);
       if (!r && 'DL'.includes(kindAt(g.map || m, c.x, c.y))) st.hint = 'That door is closed: open it from Doors, below the map.';
       { const who = !r && (g.loot || []).find(l => l.kind === 'npc' && l.x === c.x && l.y === c.y); if (who) st.hint = `${plainName(who.label)} is on that square: stop next to them, then use Examine or Free below the map.`; }   // run 8: the tap did nothing and said nothing
+      if (r && g.enc && g.enc.phase === 'combat' && budget(g, key).max < 5 && !(isDM && st.free)) { st.dest = null; st.hint = `${keyName(g, key)} cannot move: speed 0.`; return redo(); }   // grappled, restrained, stunned (run 15, 026)
       st.dest = { x: c.x, y: c.y, path: r && r.path, ft: r && r.ft * (carriedBy(g, key) ? 2 : 1) }; return redo();
     }
   };

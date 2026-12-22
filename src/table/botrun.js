@@ -104,6 +104,7 @@ export function takeOA(t, g, o, pd, opts = {}) {
   t.submit('g/react', { id: o.id, take: true });
   return done;
 }
+export const BITE_WAIT = 20000;   // ms the bots leave for the save against a monster's hit
 /** What a monster's hit brings besides damage: a save becomes a card with its damage, and the words of the stat block are in the event list. */
 export function riderCard(t, g, key, target, at, say) {
   const s = at.save, who = target[0] === 'c' ? (((entryOf(g, target) || [0, {}])[1].card || {}).name || '?') : target.slice(2), text = String(at.rider || '');
@@ -236,6 +237,7 @@ export function tickBots(t, g, pd, state, opts = {}) {
   if (!g.enc.defeat) joinLate(t, g, pd, state, opts);
   if (g.enc.defeat) return;   // the party is down: nobody takes a turn until the DM chooses
   if (Object.entries(g.dying || {}).some(([dk, x]) => x.st === 'dying' && x.due && !((entryOf(g, dk) || [0, {}])[1].bot))) return;   // a person's death save is waiting: the clock holds until it is rolled (run 6 friction 016)
+  { const seen = state.bites || (state.bites = {}), wait = (g.tpl || []).filter(x => x.on && x.save && isMonsterKey(x.by || '') && g.pos[x.on] && !isOut(g, x.on) && x.saves[x.on] === undefined && Date.now() - (seen[x.id] || (seen[x.id] = Date.now())) < (opts.biteWait ?? BITE_WAIT)); if (wait.length) return; }   // the save against a bite comes before the next turn; a card nobody answers does not stop the table (run 15, 008)
   { const v = t.view(), isDM = v.me === (g.dm || v.host), tid = tidOf(g), open = (g.oa || []).filter(o => o.tid === tid), hit = state.reacted || (state.reacted = {});
     for (const o of open) if (!hit[o.id] && botKey(g, o.reactor, opts.autoMonsters, v.me, isDM)) { hit[o.id] = 1; setTimeout(() => { const g1 = t.view().game; if ((g1.oa || []).some(x => x.id === o.id)) takeOA(t, g1, o, pd, opts); }, opts.delay ?? 700); }   // bots and autopilot monsters take theirs; a person is asked
     for (const [key, h] of held) {

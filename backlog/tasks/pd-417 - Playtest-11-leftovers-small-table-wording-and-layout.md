@@ -18,6 +18,8 @@ Minor findings of run 11 still open (bugs.md R11-2, R11-5, R11-7): the More pane
 Done 2026-12-22: the DM can tick advantage in the answer.
 
 From run 14: no Perception check to call for in free movement (listen at a door); the panel's Close and a card's Close have the same name; the Undo toast of a save outlives an hour's rest; no way to give a potion to a companion outside a fight; a killing blow is told twice.
+
+From run 15: taking a row out of the tracker leaves its token on the map; Try the lock does not say it costs the action, and its result is only under Doors; settled save cards pile up; the Undo toast covers the sheet; long attack text is cut in the event list.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
