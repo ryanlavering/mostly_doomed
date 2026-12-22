@@ -63,7 +63,7 @@ test('DM session: look up a goblin and a player, roll their attacks from the loo
   expect(await app.run(pd => { const e = pd.bag.log.at(-1); return e.set + ' ' + e.detail; })).toMatch(/^Goblin: DEX check or save.*\+ ?2|^Goblin: DEX check or save/);
   // Next steps to the player: the look-up shows the rogue's own attacks, not nothing
   await page.locator('#lknext').click(); await expect(page.locator('#lookup .ch-t')).toContainText('Thorin');
-  await expect(page.locator('#lookup .lk-act')).toHaveCount(2); await expect(page.locator('#lookup [aria-label="Roll Rapier to hit"]')).toContainText('to hit');
+  await expect(page.locator('#lookup .lk-act')).toHaveCount(1); await expect(page.locator('#lookup [aria-label="Roll Rapier to hit"]')).toContainText('to hit');
   const n1 = await app.run(pd => pd.bag.log.length); await page.locator('#lookup [aria-label="Roll Rapier damage"]').click(); await expect.poll(() => app.run(pd => pd.bag.log.length)).toBe(n1 + 1);
   // Prev goes back; Play as opens the player's sheet and selects them
   await page.locator('#lkprev').click(); await expect(page.locator('#lookup .ch-t')).toContainText('Goblin');

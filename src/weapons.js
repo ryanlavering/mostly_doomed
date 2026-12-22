@@ -2,7 +2,7 @@
 // Pure: no DOM, no app state. characters.js turns the result into sheet rows.
 import { modOf } from './sheetmath.js';
 import { effectsOf } from './effects.js';
-import { bonusOf } from './armor.js';
+import { bonusOf } from './magicitems.js';
 
 const SIMPLE = 'simple', MARTIAL = 'martial';
 /* Weapon training by class (SRD 5.1): categories and named weapons. A class not listed (free-form) is taken as trained in everything. */

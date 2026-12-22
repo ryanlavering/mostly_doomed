@@ -39,3 +39,5 @@ export function itemRollEffects(ch, key) {
 }
 /** The ability score an item raises: the highest floor among the counted items for this ability, or 0. */
 export const floorFor = (ch, ab) => activeItems(ch).reduce((v, x) => (x.m.floor && x.m.floor.ab === ab ? Math.max(v, x.m.floor.v) : v), 0);
+/** An item's magic bonus: its own number, else the +N in its name. Kept in this leaf module because armor.js and weapons.js both need it and must not import each other in a circle. */
+export const bonusOf = it => Number.isInteger(it.bonus) ? it.bonus : ((/\+\s*(\d)\b/.exec(it.name || '') || [])[1] | 0);

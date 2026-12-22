@@ -1,6 +1,7 @@
 // v5.0 slice 4: armor-driven AC and armor effects on rolls (docs/design/v5-roll-features.md section 3). Pure: no DOM, no app state.
 // acOf(ch, ref) is the one place AC is worked out; the sheet, the roll rows and (later) the table's public card all read it.
 // ref = { armor(name) -> pack record or null }, the pack records look like { name, category: 'light'|'medium'|'heavy'|'shield', ac: '11 + Dex modifier', strength: 'Str 13', stealth: 'Disadvantage' }.
+import { bonusOf } from './magicitems.js';
 import { modOf, scoreOf } from './sheetmath.js';
 import { evalFormula, effectsOf, ctxOf } from './effects.js';
 import { handsOf } from './weapons.js';
@@ -22,7 +23,6 @@ const ALL = ['light', 'medium', 'heavy', 'shield'];
 export const ARMOR_TRAINING = { barbarian: ['light', 'medium', 'shield'], bard: ['light'], cleric: ['light', 'medium', 'shield'], druid: ['light', 'medium', 'shield'], fighter: ALL, monk: [], paladin: ALL, ranger: ['light', 'medium', 'shield'], rogue: ['light'], sorcerer: [], warlock: ['light'], wizard: [], artificer: ['light', 'medium', 'shield'] };
 export const trainedIn = (ch, category) => { const t = ARMOR_TRAINING[String((ch && ch.class) || '').trim().toLowerCase()]; return !t || t.includes(category); };
 
-export const bonusOf = it => Number.isInteger(it.bonus) ? it.bonus : ((/\+\s*(\d)\b/.exec(it.name || '') || [])[1] | 0);
 const lookup = (ref, name) => { if (!ref || !ref.armor) return null; const base = String(name || '').replace(/\s*\+\s*\d\b/, '').replace(/\s+armor$/i, '').trim(); return ref.armor(name) || ref.armor(base) || null; };
 
 /** The armor and shield actually worn: the first equipped body armor and the first equipped shield that the pack knows. `unknown` lists worn ones it does not. */

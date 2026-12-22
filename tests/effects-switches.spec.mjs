@@ -42,7 +42,7 @@ test('@quick Reckless advantage cancels against a disadvantage condition', () =>
 test('@quick weapon rows carry melee or ranged tags', () => {
   const ch = mk({ items: [{ id: 'a', name: 'Greataxe', type: 'melee', equipped: true }, { id: 'b', name: 'Longbow', type: 'ranged', equipped: true }] });
   const ref = { weapon: n => n === 'Greataxe' ? { name: 'Greataxe', damage: '1d12', damageType: 'slashing', properties: 'heavy, two-handed', category: 'Martial Melee' } : { name: 'Longbow', damage: '1d8', properties: 'ammunition', category: 'Martial Ranged' }, spell: () => null };
-  const rows = sheetRolls(ch, ref), by = k => rows.find(r => r.key === k);
+  const by = k => sheetRolls({ ...ch, items: ch.items.filter(i => k.endsWith(':' + i.id)) }, ref).find(r => r.key === k);   // each needs both hands, so one at a time (PD-365)
   expect(by('atk:a').tags).toEqual(['attack', 'melee']); expect(by('dmg:a').tags).toEqual(['damage', 'melee']);
   expect(by('atk:b').tags).toEqual(['attack', 'ranged']); expect(by('dmg:b').tags).toEqual(['damage', 'ranged']);
 });

@@ -3,8 +3,7 @@
 import { sheetRolls, saveBonus, castingAbility } from './characters.js';
 import { modOf, profOf } from './sheetmath.js';
 import { handsOf, weaponRec } from './weapons.js';
-import { bonusOf } from './armor.js';
-import { magicOf } from './magicitems.js';
+import { magicOf, bonusOf } from './magicitems.js';
 
 const bigWeapon = w => /\breach\b/i.test((w && w.properties) || '');
 /** Feet a creature's speed text gives for walking: "30 ft., swim 40 ft." -> 30; "fly 60 ft." only -> 0. */

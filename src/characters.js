@@ -3,7 +3,8 @@
 
 import { cleanPurse, purseEmpty } from './economy.js';
 import { effectsOf, isStatic } from './effects.js';
-import { armorRollEffects, bonusOf } from './armor.js';
+import { armorRollEffects } from './armor.js';
+import { bonusOf } from './magicitems.js';
 import { itemRollEffects } from './magicitems.js';
 import { hasFeature, grantsOf } from './rules.js';
 import { grantedSpells } from './spellgrants.js';
