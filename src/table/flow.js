@@ -71,8 +71,9 @@ export const STEPS = [
   {id: 'end-fight',   stage: 'combat', actor: 'dm',     does: 'End the fight now: mark every remaining foe down or fled', ops: [], status: 'partial', then: ['fight-over'], note: 'a composite of g/down; no outcome (won, fled, truce, wipe) yet (W5)'},
   {id: 'fight-over',  stage: 'combat', actor: 'system', does: 'Every foe in the order is down or fled: back to free movement with a report', ops: [], status: 'built', then: ['report'], note: 'also reached when the last foe is removed (g/unplace)'},
   // after
-  {id: 'report',      stage: 'after', actor: 'system',  does: 'Show the fight report (rounds, foes, party down)', ops: [], status: 'built', then: ['take-loot', 'rest', 'next-map']},
-  {id: 'rest',        stage: 'after', actor: 'any',     does: 'Short or long rest', ops: [], status: 'manual', then: [], also: ['explore', 'scene'], note: 'on the sheet'},
+  {id: 'report',      stage: 'after', actor: 'system',  does: 'Show the fight report (rounds, foes, party down)', ops: [], status: 'built', then: ['take-loot', 'award-xp', 'rest', 'next-map']},
+  {id: 'award-xp',   stage: 'after', actor: 'dm',      does: 'Award the fight\'s XP, split evenly between the party; the offer stays until awarded or dismissed', ops: ['g/award'], status: 'built', then: ['next-map'], also: ['explore', 'scene'], note: 'PD-360; each character takes it with one tap (g/fx kind xp); a seat or bot takes it by itself'},
+  {id: 'rest',        stage: 'after', actor: 'dm',      does: 'Offer a short or long rest to the table (not in a fight); each person takes it or says not now; seats and bots rest at once', ops: ['g/rest', 'g/restans'], status: 'built', then: [], also: ['explore', 'scene'], note: 'PD-361; the sheet still has its own Rest buttons'},
   {id: 'next-map',    stage: 'after', actor: 'dm',      does: 'Move the party to another saved map, or clear the map', ops: ['g/leave'], status: 'built', then: ['place-party']},
   // any time
   {id: 'bot-toggle',  stage: 'party', actor: 'player', does: 'Hand a character to a bot, or take it back (AFK)', ops: ['g/autoplay'], status: 'built', then: [], any_time: true},
@@ -80,6 +81,7 @@ export const STEPS = [
   {id: 'ask-dm',      stage: 'explore', actor: 'player', does: 'Ask the DM for something that needs a ruling', ops: ['g/req', 'g/reqdone'], status: 'built', then: [], any_time: true},
   {id: 'check-roll',  stage: 'explore', actor: 'any',    does: 'Roll a check (public)', ops: ['g/roll', 'g/unroll'], status: 'built', then: [], any_time: true},
   {id: 'secret-roll', stage: 'explore', actor: 'player', does: 'Roll in secret: whispered to the DM, never an op', ops: [], status: 'built', then: [], any_time: true},
+  {id: 'vote',        stage: 'explore', actor: 'any',    does: 'Ask the table a yes/no question; everyone votes once (changeable) and sees the tally; the asker or the DM closes it', ops: ['g/ask', 'g/vote', 'g/vclose'], status: 'built', then: [], any_time: true, note: 'PD-362; bots do not vote; a vote triggers nothing'},
   {id: 'tracker',     stage: 'explore', actor: 'dm',     does: 'Log-tab tracker projection: monster HP bands, conditions, legacy turns', ops: ['g/proj'], status: 'built', then: [], any_time: true},
   {id: 'rewind',      stage: 'explore', actor: 'dm',     does: 'Go back to how the encounter started (Start over) or to a DM snapshot, map, tokens, turn and HP', ops: ['g/restore'], status: 'partial', then: [], any_time: true, note: 'PD-348.10: initial taken at Start encounter, final at End; snapshots in S3, HP in S4'},
   {id: 'dm-fix',      stage: 'combat', actor: 'dm',      does: 'Free move (forced), remove a token, mark down', ops: ['g/place', 'g/unplace', 'g/down'], status: 'built', then: [], any_time: true},

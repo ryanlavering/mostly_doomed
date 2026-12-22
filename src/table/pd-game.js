@@ -5,6 +5,9 @@ import { cleanCard, rowCid } from './project.js';
 import { pathCost, fits, stands, overlaps } from '../map/path.js';
 import { provokes } from '../map/oa.js';
 import { reduceEnc, afterChange, activeKey, tidOf, roundOf, isOut, captives, countQuiet } from './encounter.js';
+import { reduceXp } from './xp.js';
+import { reduceRest } from './rest.js';
+import { reduceVote } from './vote.js';
 import { targets, clean as cleanTpl, ABILITIES } from '../map/template.js';
 export const FEED_MAX = 200, IMG_MAX = 12000;
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
@@ -40,12 +43,18 @@ export const game = {
     return dm === v.me && typeof this.leaveHandoff === 'function' ? (v.members || []).filter(m => !m.me && m.online).map(m => ({uid: m.uid, name: m.name})) : [];
   },
   dropRefused: true, hostNote: 'The host runs the connection only. The DM role stays where it is; to change the DM use "Hand over the DM role" at the bottom of this panel.',   // a refused op is never published: the log is public (see lib/game_table Table.submit)
-  init: () => ({dm: null, cards: {}, proj: null, projV: 0, feed: [], tokens: {}, reqs: [], claims: [], released: {}, map: null, pos: {}, use: {}, oa: [], tpl: [], pool: {}, loot: [], found: [], exams: [], elog: [], dying: {}, fx: [], dreq: [], dlog: [], enc: null, reacted: {}, mode: {move: 'turn', diag: '555', pace: 'normal'}}),
+  init: () => ({dm: null, cards: {}, proj: null, projV: 0, feed: [], tokens: {}, reqs: [], claims: [], released: {}, map: null, pos: {}, use: {}, oa: [], tpl: [], pool: {}, loot: [], found: [], exams: [], elog: [], dying: {}, fx: [], dreq: [], dlog: [], enc: null, award: null, fights: 0, rest: null, vote: null, reacted: {}, mode: {move: 'turn', diag: '555', pace: 'normal'}}),
 
   reduce(g, op, ctx) { return countQuiet(g, game.reduceAll(g, op, ctx), op); },
   reduceAll(g, op, ctx) {
     const e = reduceEnc(g, op, ctx, {dm: g.dm || ctx.host, owns, keyOk});
     if (e !== undefined) return e;
+    const x = reduceXp(g, op, ctx, {dm: g.dm || ctx.host});   // PD-360
+    if (x !== undefined) return x;
+    const rs = reduceRest(g, op, ctx, {dm: g.dm || ctx.host});   // PD-361
+    if (rs !== undefined) return rs;
+    const vt = reduceVote(g, op, ctx, {dm: g.dm || ctx.host});   // PD-362
+    if (vt !== undefined) return vt;
     const out = game.reduceBase(g, op, ctx);
     const done = out !== g && ['g/map', 'g/place', 'g/unplace', 'g/move'].includes(op.k) ? afterChange(out) : out;
     return op.k === 'g/move' && done !== g && done.enc && done.enc.phase === 'free' && done.enc.report ? {...done, enc: {...done.enc, report: null}} : done;   // a move after the fight ends the aftermath
@@ -81,11 +90,12 @@ export const game = {
       case 'g/fx': {   // PD-342: damage or healing that lands on a character whose sheet is on another device; its player applies it with one tap
         const key = d.key, amt = d.dmg ?? d.heal;
         if (!keyOk(key) || key[0] !== 'c' || !Number.isInteger(amt) || amt < 0 || amt > 999 || !g.pos[key]) return g;
-        return {...g, fx: [...g.fx, {id: a + ':' + op.s, key, kind: d.heal !== undefined ? 'heal' : 'damage', n: amt, label: String(d.label || '').slice(0, 80)}].slice(-10)};
+        return {...g, fx: [...g.fx, {id: a + ':' + op.s, key, kind: d.heal !== undefined ? 'heal' : 'damage', n: amt, label: String(d.label || '').slice(0, 80)}].slice(-30)};
       }
       case 'g/fxdone': {
         const f = g.fx.find(x => x.id === d.id);
-        return f && (a === dm || owns(g, a, f.key)) ? {...g, fx: g.fx.filter(x => x !== f)} : g;
+        return f && f.kind !== 'rest' && (a === dm || owns(g, a, f.key)) ?   // a rest prompt is answered with g/restans, never just dropped
+           {...g, fx: g.fx.filter(x => x !== f)} : g;
       }
       case 'g/loot': {   // PD-342 E2: the DM puts a reward or a captive on the board (it appears when its cell is revealed)
         const x = d.x, y = d.y, kind = d.kind === 'npc' ? 'npc' : 'loot';
@@ -221,7 +231,7 @@ export const game = {
         if (e === undefined) return g;
         const pos = m ? Object.fromEntries(Object.entries(obj(p.pos)).filter(([k, q]) => keyOk(k) && isObj(q) && Number.isInteger(q.x) && Number.isInteger(q.y) && stands(m, q.x, q.y, q.sz || 1)).map(([k, q]) => [k, {x: q.x, y: q.y, sz: q.sz || 1, reach: q.reach || 5}])) : {};
         const mv = ['turn', 'any', 'dm'].includes(obj(p.mode).move) ? p.mode.move : g.mode.move, dg = ['555', '5105'].includes(obj(p.mode).diag) ? p.mode.diag : g.mode.diag, pace = PACE_IDS.includes(obj(p.mode).pace) ? p.mode.pace : g.mode.pace || 'normal';
-        return {...g, map: m ? {...m, label: String(p.map.label || '').slice(0, 40), ...(b ? {bg: b} : {})} : null, pos, enc: e, loot: arr(p.loot, 20), found: arr(p.found, 40), tpl: arr(p.tpl, 10), oa: arr(p.oa, 20), reacted: obj(p.reacted), use: obj(p.use), mode: {move: mv, diag: dg, pace}, fx: [], dreq: [], dlog: [], reqs: [], exams: [], elog: [], dying: obj(p.dying), restored: {label: String(d.label || 'an earlier moment').slice(0, 60), at: op.s}};
+        return {...g, map: m ? {...m, label: String(p.map.label || '').slice(0, 40), ...(b ? {bg: b} : {})} : null, pos, enc: e, loot: arr(p.loot, 20), found: arr(p.found, 40), tpl: arr(p.tpl, 10), oa: arr(p.oa, 20), reacted: obj(p.reacted), use: obj(p.use), mode: {move: mv, diag: dg, pace}, fx: [], dreq: [], dlog: [], reqs: [], exams: [], elog: [], award: null, rest: null, dying: obj(p.dying), restored: {label: String(d.label || 'an earlier moment').slice(0, 60), at: op.s}};
       }
       case 'g/mode': {
         if (a !== dm) return g;

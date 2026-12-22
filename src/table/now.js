@@ -89,7 +89,7 @@ export function nowState(g, me, opts = {}) {
     const lead = stage === 'after' ? `Fight over${e.report ? ` · ${plural(e.report.rounds, 'round')}` : ''}` : '';
     if (settled(g) && !q.length) {   // PD-364: three rounds with nothing new
       out.text = isDM ? 'Nothing new for 3 rounds. Where next?' : 'Nothing new here. The DM chooses where to go.';
-      if (isDM) { act('next-map', 'Next map'); act('keep-exploring', 'Keep exploring'); }
+      if (isDM) { act('next-map', 'Next map'); act('offer-rest', 'Offer a rest'); act('keep-exploring', 'Keep exploring'); }
     } else if (isDM) {
       const n = q.length;
       out.text = stage === 'after' ? `${lead} · explore on, or move to the next map` : n ? `${plural(n, 'move')} queued` : 'Nothing queued';
@@ -144,7 +144,7 @@ export const STEP_UI = {
   'roll-init': 'strip', 'auto-init': 'strip',
   'turn-move': 'board', 'turn-action': 'strip', 'turn-bonus': 'strip', 'opp-attack': 'needs', 'apply-effect': 'needs', 'area': 'needs',
   'down': 'card', 'bot-turn': 'strip', 'turn-end': 'strip', 'end-fight': 'card',
-  'report': 'card', 'rest': 'card', 'next-map': 'card',
+  'report': 'card', 'award-xp': 'needs', 'vote': 'needs', 'rest': 'card', 'next-map': 'card',
   'bot-toggle': 'card', 'dm-role': 'more:device', 'ask-dm': 'card', 'check-roll': 'more:rolls', 'secret-roll': 'more:rolls', 'tracker': 'more:tracker', 'dm-fix': 'card',
 };
 /** Steps a person can take that have no home yet (the spec expects none). */

@@ -20,6 +20,7 @@ export function renderNow({ table: t, g, me, isDM, $, opts = {} }) {
     'monsters-leave': () => { for (const k of (g.enc.order || []).filter(k => k[0] === 'm' && !g.enc.down[k] && g.pos[k])) t.submit('g/down', { key: k }); },
     'rewind-round': () => { const r = lastRoundSnap(t); if (r) restoreSnap(t, g, r); else opts.say && opts.say('No round snapshot to rewind to.'); },
     'keep-exploring': () => t.submit('g/idle', {}),
+    'offer-rest': () => { const el = document.querySelector('#tabledrawer [data-key="restoffer"]'); if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); },
     'next-map': () => { const el = document.querySelector('#tabledrawer select[aria-label="Next map"]'); if (el) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.focus({ preventScroll: true }); } },
     'release-move': () => t.submit('g/qgo', {}),
     'unqueue': a => t.submit('g/unqueue', { id: a.qid }),

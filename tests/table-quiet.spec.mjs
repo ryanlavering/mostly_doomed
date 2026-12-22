@@ -20,7 +20,7 @@ test('three quiet rounds settle the party; any find starts the count again; the 
   const T = table(); T.round(); T.round(); expect(quietRounds(T.g())).toBe(2); expect(settled(T.g())).toBe(false);
   T.t.submit('g/map', { enc: enc(9), label: 'T' }); expect(quietRounds(T.g())).toBe(0);   // new ground
   T.round(); T.round(); T.round(); expect(settled(T.g())).toBe(true);
-  expect(nowState(T.g(), 'dm', { isDM: true })).toMatchObject({ text: 'Nothing new for 3 rounds. Where next?', actions: [{ id: 'next-map' }, { id: 'keep-exploring' }] });
+  expect(nowState(T.g(), 'dm', { isDM: true })).toMatchObject({ text: 'Nothing new for 3 rounds. Where next?', actions: [{ id: 'next-map' }, { id: 'offer-rest' }, { id: 'keep-exploring' }] });
   expect(nowState(T.g(), 'p', { isDM: false }).actions).toEqual([]);
   T.t.submit('g/queue', { key: 'c:a', path: [{ x: 3, y: 1 }] }); expect(nowState(T.g(), 'dm', { isDM: true }).actions[0].id).toBe('release-move');   // a person may still move
   T.t.submit('g/qgo', {}); T.t.submit('g/idle', {}); expect(settled(T.g())).toBe(false);
