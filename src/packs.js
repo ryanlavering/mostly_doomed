@@ -27,6 +27,14 @@ function cleanRef(sec, r) {
 const isInt = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
 const str = (v, n) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n) : '');
 const DICE = /^\d{1,3}d\d{1,3}([+-]\d{1,3})?$/;
+/** What an attack does beyond its first damage (PD-420): reach and range in feet, extra damage, the text of the rest, and a save. */
+const attackMore = a => {
+  const o = {}, dice = v => DICE.test(String(v || '')); for (const k of ['reach', 'range', 'long']) if (isInt(a[k], 5, 1000)) o[k] = a[k];
+  const plus = (Array.isArray(a.plus) ? a.plus : []).filter(p => p && dice(p.damage)).slice(0, 4).map(p => ({ damage: p.damage, type: str(p.type, 24) })); if (plus.length) o.plus = plus;
+  if (str(a.rider, 400)) o.rider = str(a.rider, 400);
+  const s = a.save; if (s && ['str', 'dex', 'con', 'int', 'wis', 'cha'].includes(s.ability) && isInt(s.dc, 1, 30)) o.save = { ability: s.ability, dc: s.dc, ...(dice(s.damage) ? { damage: s.damage, type: str(s.type, 24), half: s.half === true } : {}) };
+  return o;
+};
 
 function cleanMonster(m) {
   if (!m || typeof m !== 'object') return null;
@@ -40,7 +48,7 @@ function cleanMonster(m) {
   for (const k of ['resist', 'immune', 'vulnerable']) if (Array.isArray(m[k])) { const v = m[k].map(x => str(x, 48).toLowerCase()).filter(Boolean).slice(0, 13); if (v.length) o[k] = v; }   // damage types, some with a condition: "piercing (nonmagical, not silvered)" (PD-368)
   if (m.abilities && typeof m.abilities === 'object') { const a = {}; for (const k of ['str', 'dex', 'con', 'int', 'wis', 'cha']) if (isInt(m.abilities[k], 0, 40)) a[k] = m.abilities[k]; if (Object.keys(a).length) o.abilities = a; }
   if (Array.isArray(m.attacks)) {
-    const at = []; for (const a of m.attacks.slice(0, PACK_LIMITS.attacks)) { if (!a || !str(a.name, 40) || !isInt(a.toHit, -10, 30) || !DICE.test(String(a.damage || ''))) continue; at.push({ name: str(a.name, 40), kind: str(a.kind, 30), toHit: a.toHit, damage: a.damage, ...(str(a.type, 24) ? { type: str(a.type, 24) } : {}) }); }
+    const at = []; for (const a of m.attacks.slice(0, PACK_LIMITS.attacks)) { if (!a || !str(a.name, 40) || !isInt(a.toHit, -10, 30) || !DICE.test(String(a.damage || ''))) continue; at.push({ name: str(a.name, 40), kind: str(a.kind, 30), toHit: a.toHit, damage: a.damage, ...(str(a.type, 24) ? { type: str(a.type, 24) } : {}), ...attackMore(a) }); }
     if (at.length) o.attacks = at;
   }
   return o;

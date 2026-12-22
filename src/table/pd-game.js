@@ -305,9 +305,9 @@ export const game = {
         const e = g.tpl.find(x => x.id === d.id);
         if (!e || typeof d.ok !== 'boolean' || !e.hits.includes(d.key) || !(a === dm || owns(g, a, d.key))) return g;
         const e2 = {...e, saves: {...e.saves, [d.key]: d.ok}}, o = {...g, tpl: g.tpl.map(x => x === e ? e2 : x)};
-        if (e.hits.some(k => e2.saves[k] === undefined) || e.hits.every(k => e.saves[k] !== undefined)) return afterSave(o, d.key, e.spell, d.ok, e.saves[d.key]);   // told once, when the last save is in (run 11)
+        if (e.hits.some(k => e2.saves[k] === undefined) || e.hits.every(k => e.saves[k] !== undefined)) return afterSave(o, d.key, e.spell, d.ok, e.saves[d.key], e.prone);   // told once, when the last save is in (run 11)
         const nm = k => k[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {card: {}}).card.name || 'Someone') : k.slice(2), who = ok => e.hits.filter(k => e2.saves[k] === ok).map(nm).join(', '), y = who(true), n = who(false);
-        return afterSave({...o, elog: [...(g.elog || []), `${e.spell || 'Spell area'}: ${[y && `${y} saved`, n && `${n} failed`].filter(Boolean).join('; ')}.`.slice(0, 140)].slice(-8)}, d.key, e.spell, d.ok, e.saves[d.key]);
+        return afterSave({...o, elog: [...(g.elog || []), `${e.spell || 'Spell area'}: ${[y && `${y} saved`, n && `${n} failed`].filter(Boolean).join('; ')}.`.slice(0, 140)].slice(-8)}, d.key, e.spell, d.ok, e.saves[d.key], e.prone);
       }
       case 'g/tplclose': {
         const e = g.tpl.find(x => x.id === d.id);

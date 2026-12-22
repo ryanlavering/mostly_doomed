@@ -59,7 +59,7 @@ export function plan(g, me, opts = {}) {
   const foes = foesOf(g, key), role = me.role || 'melee', hurt = key[0] !== 'n' && me.hp <= Math.ceil(me.maxHp / 4);   // a rescued captive told to fight stands, however hurt: the DM decides when they run (run 13 friction 019)
   if (!foes.length) return [{t: 'endturn'}];
   if (me.flee) {   // a rescued captive who does not fight: away from every foe, by Disengage when one is next to it, else at a dash
-    const close = Math.min(...foes.map(f => gap(pos, g.pos[f]))) <= 5, sp = me.speed || 30, pals = alliesOf(g, key).filter(k => k[0] === 'c').map(k => g.pos[k]);
+    const close = Math.min(...foes.map(f => gap(pos, g.pos[f]))) <= 5, sp = me.speed ?? 30, pals = alliesOf(g, key).filter(k => k[0] === 'c').map(k => g.pos[k]);
     const w = wayOut(g.map, pos, foes.map(f => g.pos[f]), others(g, key), pals.length ? pals : null), path = w && w !== 'safe' ? trim(g, key, w, close ? sp : sp * 2, diag) : [];
     return path.length ? [{t: close ? 'disengage' : 'dash'}, {t: 'move', path}, {t: 'endturn'}] : [{t: 'endturn'}];
   }
@@ -73,7 +73,7 @@ export function plan(g, me, opts = {}) {
   let freeUsed = !!(g.enc && g.enc.acts && g.enc.acts[key] && g.enc.acts[key].free);
   const asAttack = h => ({key: h.key, label: h.name, reach: h.reach, range: h.range, ranged: h.ranged, thrown: h.thrown, bonus: 0});
   const names = (drop, draw) => ({drop: drop.map(h => h.name.toLowerCase()), draw: draw ? draw.name.toLowerCase() : ''});
-  let dashed = false, speed = me.speed || 30, here = {...pos}, state = g;
+  let dashed = false, speed = me.speed ?? 30, here = {...pos}, state = g;
   const move = (p, ft) => { const path = trim(state, key, p, ft, diag); if (!path.length) return 0; steps.push({t: 'move', path}); const last = path[path.length - 1]; here = {...here, x: last.x, y: last.y}; state = {...state, pos: {...state.pos, [key]: here}}; return p.ft; };
   const near = () => nearest(state, key, foesOf(state, key));
   const option = (from = here, far = false) => { const fs = foesOf(state, key).map(k => ({k, d: gap(from, state.pos[k])})).sort((a, b) => a.d - b.d || (a.k < b.k ? -1 : 1)); for (const at of atks) for (const f of fs) if (!(some.length && dud(f.k, at)) && !whyNot(g.map, from, state.pos[f.k], at, far && at.ranged)) return {t: 'attack', target: f.k, attack: at.key}; return null; };   // in range and in sight

@@ -22,8 +22,15 @@ const foes = (g, k) => Object.keys(g.pos).filter(o => monster(o) !== monster(k) 
 export const watchers = (g, k) => g.map && g.pos[k] ? foes(g, k).filter(o => clear(g.map, g.pos[o], g.pos[k])) : [];
 /** The foes right next to this creature: the ones it can Help an ally against. */
 export const beside = (g, k) => g.pos[k] ? foes(g, k).filter(o => gap(g.pos[k], g.pos[o]) <= 5) : [];
+/** The conditions everybody can see on a creature, in lower case: from the character's sheet and from the tracker (PD-421). */
+export const condsIn = (g, k) => { const c = k[0] === 'c' ? Object.values(g.cards || {}).find(q => q.card && q.card.cid === k.slice(2)) : null, r = ((g.proj && g.proj.rows) || []).find(x => x.name === (c ? c.card.name : k.slice(2))); return [...((c && c.card.conds) || []), ...((r && r.conds) || [])].map(x => String(x).toLowerCase()); };
+/** Prone by the sheet: the table cannot take that off, so nobody stands up by moving; "Stand up" does it. */
+export const sheetProne = (g, k) => k[0] === 'c' && !out(g, k) && !stanceOf(g, k).prone && condsIn(g, k).includes('prone') && !((g.use || {})[k] || {}).stood;
+/** Take Prone off the sheet, when it is on this device. */
+export const offSheet = (pd, k) => { try { pd.charOps.setCondition(k.slice(2), 'Prone', false); pd.save(); } catch {} };
 /** Lying on the ground, and what standing up costs: half the speed (0 when on its feet). */
-export const standCost = (g, k) => stanceOf(g, k).prone ? Math.floor((((Object.values(g.cards || {}).find(c => k[0] === 'c' && c.card && c.card.cid === k.slice(2)) || {card: {}}).card || {}).speed || 30) / 2) : 0;
+export const standCost = (g, k) => stanceOf(g, k).prone ? halfSpeed(g, k) : 0;
+export const halfSpeed = (g, k) => Math.floor((((Object.values(g.cards || {}).find(c => k[0] === 'c' && c.card && c.card.cid === k.slice(2)) || {card: {}}).card || {}).speed || 30) / 2);
 /** Awake again after 0 HP: still on the ground, in a fight. */
 export const lieProne = (g, k) => g.enc && g.enc.phase === 'combat' && g.pos[k] && !out(g, k) ? put(g, k, {...stanceOf(g, k), prone: true}) : g;
 /** On its feet; the caller charges the movement. */
@@ -33,8 +40,11 @@ const RIDERS = {'ray of frost': ['slow', 'is slowed: 10 ft less speed until PC\'
 export const riderOf = label => { const k = String(label || '').replace(/\s*\(.*\)$/, '').replace(/ (spell )?attack$/i, '').trim().toLowerCase(); return RIDERS[k] ? k : ''; };
 /** The DM grants advantage on the next attack. */
 export const grant = (g, k) => g.enc && g.enc.phase === 'combat' && g.pos[k] && !out(g, k) ? put(g, k, {...stanceOf(g, k), given: {}}) : g;
-/** Feet of speed a creature has lost. */
-export const slowed = (g, k) => stanceOf(g, k).slow ? 10 : 0;
+const HELD = ['grappled', 'restrained', 'paralyzed', 'petrified', 'stunned', 'unconscious'], LOST = ['incapacitated', 'paralyzed', 'petrified', 'stunned', 'unconscious'];
+/** The condition that leaves a creature without actions, or ''. */
+export const helpless = (g, k) => condsIn(g, k).find(c => LOST.includes(c)) || '';
+/** Feet of speed a creature has lost: all of it when it is held (SRD: speed 0). */
+export const slowed = (g, k) => condsIn(g, k).some(c => HELD.includes(c)) ? 1000 : stanceOf(g, k).slow ? 10 : 0;
 export const noHealing = (g, k) => !!stanceOf(g, k).chill;
 /** Falling ends whatever the creature was doing. */
 export const dropStance = (g, k) => g.enc && g.enc.stance && g.enc.stance[k] ? put(g, k, null) : g;
@@ -49,8 +59,11 @@ export function edges(g, key, target, why = '') {
   if (it.lit) adv.push(`${nameOf(g, target)} glimmers from Guiding Bolt`);
   if (target[0] === 'c' && g.dying && g.dying[target]) { adv.push(`${nameOf(g, target)} is unconscious`); if (g.pos[key] && g.pos[target] && gap(g.pos[key], g.pos[target]) > 5) dis.push('lying down, and not next to you'); }   // SRD: unconscious and prone
   if (it.dodge && !hidden) dis.push(`${nameOf(g, target)} is dodging`);   // dodging helps only against an attacker the target can see
-  if (it.prone && g.pos[key] && g.pos[target]) (gap(g.pos[key], g.pos[target]) <= 5 ? adv : dis).push(`${nameOf(g, target)} is prone${gap(g.pos[key], g.pos[target]) <= 5 ? '' : ', and not next to you'}`);
-  if (me.prone) dis.push(`${nameOf(g, key)} is prone`);
+  const mine = condsIn(g, key), its = condsIn(g, target), of = (list, c, name, why) => { if (list.includes(c)) why.push(`${name} is ${c}`); };   // PD-421: what the sheet or the tracker says counts too (SRD conditions)
+  for (const c of ['blinded', 'poisoned', 'restrained', 'frightened']) of(mine, c, nameOf(g, key), dis); of(mine, 'invisible', nameOf(g, key), adv);
+  for (const c of ['blinded', 'paralyzed', 'petrified', 'restrained', 'stunned']) of(its, c, nameOf(g, target), adv); of(its, 'invisible', nameOf(g, target), dis);
+  if ((it.prone || (!out(g, target) && its.includes('prone'))) && g.pos[key] && g.pos[target]) (gap(g.pos[key], g.pos[target]) <= 5 ? adv : dis).push(`${nameOf(g, target)} is prone${gap(g.pos[key], g.pos[target]) <= 5 ? '' : ', and not next to you'}`);
+  if (me.prone || mine.includes('prone')) dis.push(`${nameOf(g, key)} is prone`);
   if (me.mocked) dis.push(`${nameOf(g, key)} is stung by Vicious Mockery`);
   if (it.hide !== undefined) dis.push(`${nameOf(g, target)} is hidden`);
   return {adv, dis};
@@ -88,7 +101,8 @@ export function turnStance(g, k) {
 }
 
 /** A save against a spell was marked (g/tplsave): a failed one against Vicious Mockery leaves its sting, a corrected one takes it back (run 12 friction 004). */
-export function afterSave(g, k, spell, ok, was) {
+export function afterSave(g, k, spell, ok, was, prone = false) {
+  if (prone && was !== ok && g.enc && g.enc.phase === 'combat' && !out(g, k)) return ok ? standUp(g, k) : stanceOf(g, k).prone ? g : say(lieProne(g, k), `${nameOf(g, k)} is knocked prone.`);   // Wolf, Warhorse, ... (PD-420)
   if (!/^vicious mockery$/i.test(spell || '') || !g.enc || g.enc.phase !== 'combat' || out(g, k) || was === ok) return g;
   const cur = stanceOf(g, k); if (ok) return cur.mocked ? put(g, k, without(cur, 'mocked')) : g;
   return say(put(g, k, {...cur, mocked: {}}), `${nameOf(g, k)} has disadvantage on their next attack.`);
@@ -115,8 +129,8 @@ export function reduceStance(g, op, ctx, h) {   // h: {dm, owns, active, spent(g
     }
     case 'g/stance': {   // Dodge, Help, Hide, Ready: each is the turn's action
       if (d.act === 'stand') {   // no action, half the speed
-        if (!may || h.active(g) !== key || !cur.prone) return g; const cost = standCost(g, key), use = h.use(g, key);
-        return say({...standUp(g, key), use: {...g.use, [key]: {...use, ft: use.ft + cost}}}, `${nm} stands up (${cost} ft).`);
+        if (!may || h.active(g) !== key || !(cur.prone || sheetProne(g, key))) return g; const cost = halfSpeed(g, key), use = h.use(g, key);
+        return say({...standUp(g, key), use: {...g.use, [key]: {...use, ft: use.ft + cost, ...(cur.prone ? {} : {stood: true})}}}, `${nm} stands up (${cost} ft).`);
       }
       const u = (may && e.acts[key]) || {action: false, bonus: false}; if (!may || h.active(g) !== key || u.action || e.defeat) return g;
       const act = (v, text) => { const o = say(put(g, key, {...cur, ...v}), text); return {...o, enc: {...o.enc, acts: {...e.acts, [key]: {...u, action: true}}}}; };

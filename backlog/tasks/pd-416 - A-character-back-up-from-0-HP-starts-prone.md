@@ -1,7 +1,7 @@
 ---
 id: PD-416
 title: A character back up from 0 HP starts prone
-status: In Progress
+status: Needs Review
 assignee: []
 created_date: '2026-12-22T10:13:00Z'
 labels:
@@ -22,3 +22,9 @@ Playtest 11, action 010 (R11-2). By the rules a character who falls to 0 HP is p
 - [x] #1 After getting up from 0 HP in a fight, standing costs half the speed before the first move
 - [x] #2 Attacks on and by a prone creature get the right advantage or disadvantage, with the reason in the line
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-22: done in e7094fc, seen working in playtest 14 (disadvantage shown, Stand up cost 15 ft). Standing up by moving is covered by specs only.
+<!-- SECTION:NOTES:END -->

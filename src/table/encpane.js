@@ -117,6 +117,7 @@ const elogBox = ($, g) => (g.elog || []).length ? $('div', { class: 'card-log', 
 export function renderEnc({ table: t, g, me, isDM, $ }) {
   const e = g.enc;
   if (!g.map) return null;
+  if (e) state.note = '';   // what Populate hid is old news once the encounter has run (run 14, 039)
   if (!e) { const lg = elogBox($, g); return isDM ? renderScene({ table: t, g, $ }, lg) : lg ? $('div', { class: 'card', 'data-key': 'enc' }, lg) : null; }   // the list outlives the encounter, so a fight ended by hand is still told
   const who = k => nameOf(g, k);
   const mineTok = Object.keys(g.pos).filter(k => k[0] === 'c' && (isDM || mineKey(g, me, k))), near = l => mineTok.find(k => Math.max(Math.abs(g.pos[k].x - l.x), Math.abs(g.pos[k].y - l.y)) <= (g.pos[k].sz || 1));

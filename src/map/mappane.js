@@ -178,7 +178,8 @@ export function publishMap(t, g) {
   if (sig !== st.localSig) { st.localSig = sig; t.submit('g/map', p); }
 }
 
-function speedOf(g, key) { const c = key[0] === 'c' && Object.values(g.cards).find(x => x.card.cid === key.slice(2)); return Math.max(0, ((c && c.card.speed) || 30) - slowed(g, key)); }
+const monsterSpeed = key => { try { return (host().monsterInfo(key.slice(2).replace(/\s+\d+$/, '')) || {}).speed || 0; } catch { return 0; } };
+function speedOf(g, key) { const c = key[0] === 'c' && Object.values(g.cards).find(x => x.card.cid === key.slice(2)); return Math.max(0, ((c && c.card.speed) || (key[0] === 'm' && monsterSpeed(key)) || 30) - slowed(g, key)); }
 function budget(g, key) { const u = g.use[key], used = u && u.tid === tidOf(g) ? u : { ft: 0, dash: false };
   return { used: used.ft + standCost(g, key), max: speedOf(g, key) * (used.dash ? 2 : 1) }; }
 

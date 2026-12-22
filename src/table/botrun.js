@@ -3,9 +3,10 @@
 import { rollCheck } from './exam.js';
 import { plan, foesOf } from './bots.js';
 import { whyNot, gap, clear, hampered, coverOf } from './range.js';
-import { edges, edgeText, usesUp, readyFor, standCost, slowed, noHealing, riderOf, READY_WAIT } from './stance.js';
+import { edges, edgeText, usesUp, readyFor, standCost, sheetProne, halfSpeed, offSheet, condsIn, helpless, slowed, noHealing, riderOf, READY_WAIT } from './stance.js';
 import { isAlly, statsOf } from './npc.js';
 import { doHand } from './hands.js';
+import { areaFor } from './burst.js';
 import { newMem, freeMove, explorePlan } from './botfree.js';
 import { activeKey, isMonsterKey, tidOf, settled, combatants, isOut, reactionSpent } from './encounter.js';
 import { reactorsFor } from './pd-game.js';
@@ -27,10 +28,10 @@ export const botKey = (g, k, autoMonsters, me, isDM) => { if (isMonsterKey(k)) r
 
 /** What a bot knows about its own token, read from the DM's bag / the monster pack. */
 export function meOf(g, key, pd) {
-  if (isAlly(key)) { const n = (g.npcs || {})[key] || {}, st = statsOf(n); return { key, hp: n.hp ? n.hp.cur : 1, maxHp: n.hp ? n.hp.max : 1, speed: 30 - slowed(g, key), role: 'melee', flee: n.mode === 'flee', attacks: [st.atk] }; }
+  if (isAlly(key)) { const n = (g.npcs || {})[key] || {}, st = statsOf(n); return { key, hp: n.hp ? n.hp.cur : 1, maxHp: n.hp ? n.hp.max : 1, speed: Math.max(0, 30 - slowed(g, key)), role: 'melee', flee: n.mode === 'flee', attacks: [st.atk] }; }
   if (isMonsterKey(key)) {
     const row = ((pd.bag.init || {}).rows || []).find(r => r.name === key.slice(2)), info = pd.monsterInfo(baseName(key.slice(2))) || {};
-    const at = (info.attacks || []).filter(a => a.damage).map((a, i) => ({ key: 'm' + i, label: a.name, reach: a.reach || 5, ranged: !!a.ranged, thrown: !!a.thrown, range: a.range || (a.ranged ? 60 : 0), long: a.long || 0, type: a.type, how: { weapon: true }, bonus: a.toHit, dmg: a.damage }));
+    const at = (info.attacks || []).filter(a => a.damage).map((a, i) => ({ key: 'm' + i, label: a.name, reach: a.reach || 5, ranged: !!a.ranged, thrown: !!a.thrown, range: a.range || (a.ranged ? 60 : 0), long: a.long || 0, type: a.type, how: { weapon: true }, bonus: a.toHit, dmg: a.damage, plus: a.plus, rider: a.rider, save: a.save }));
     return { key, hp: row && row.hp ? row.hp.cur : (loose[key] ?? 7), maxHp: row && row.hp ? row.hp.max : 7, speed: Math.max(0, (info.speed || 30) - slowed(g, key)), role: at.length && at.every(x => x.ranged) ? 'ranged' : 'melee', attacks: at.length ? at : [{ key: 'm0', label: 'Strike', reach: 5, bonus: 3, dmg: '1d6' }] };
   }
   const cid = key.slice(2), ch = (pd.bag.characters || []).find(c => c.id === cid), card = (entryOf(g, key) || [0, {}])[1].card || {};
@@ -102,14 +103,21 @@ export function takeOA(t, g, o, pd, opts = {}) {
   t.submit('g/react', { id: o.id, take: true });
   return done;
 }
+/** What a monster's hit brings besides damage: a save becomes a card with its damage, and the words of the stat block are in the event list. */
+export function riderCard(t, g, key, target, at, say) {
+  const s = at.save, who = target[0] === 'c' ? (((entryOf(g, target) || [0, {}])[1].card || {}).name || '?') : target.slice(2), text = String(at.rider || '');
+  if (s && g.pos[target]) t.submit('g/tpl', { ...areaFor(g.pos[target], { r: 0 }), by: key, spell: at.label, save: s.ability, dc: s.dc, on: target, ...(s.damage ? { dmg: s.damage, type: s.type, half: !!s.half } : {}), ...(/knocked prone/i.test(text) ? { prone: true } : {}) });
+  if (text) say(`${at.label} on ${who}: ${text}`.replace(/^(.{0,136}\S)(\s.*)$/s, (m, a, b) => m.length > 140 ? a + '...' : m));
+}
 /** Play one bot turn. Returns the list of notes for the DM strip. Safe to call once per turn (the caller guards). */
 export function playTurn(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, steps: forced = null, reaction = false, all = null, step = 0 } = {}) {   // `steps` overrides the plan (a person's one Attack from the strip)
   { const h = held.get(key); if (!forced && h && h.tid === tidOf(g)) return; }   // this turn is already being played, step by step (a second tap on Play)
   const acted = () => { const e = t.view().game.enc; return !!(e && e.phase === 'combat' && (e.acts[key] || {}).action); };   // asked of the table as it is now, not as it was at the tap
   if (!forced && acted()) { t.submit('g/endturn', {}); return; }   // the action is spent: there is no second turn to play (run 13 friction 006)
   const isDM = t.view().me === (g.dm || t.view().host), say = n => { say0(n); if (!isDM) { try { t.submit('g/roll', { roll: { label: n.slice(0, 60), notation: 'bot', total: 0, faces: [], detail: n.slice(0, 120) } }); } catch {} } };   // a player's bot reports in the roll feed: the DM keeps the tracker
-  const up = forced ? 0 : standCost(g, key); if (up) { t.submit('g/stance', { key, act: 'stand' }); g = t.view().game; }   // back from 0 HP: on its feet first, for half its speed (PD-416)
-  let me = meOf(g, key, pd); if (up) me = { ...me, speed: Math.max(5, me.speed - up) };
+  { const h = !forced && helpless(g, key); if (h) { say(`${key[0] === 'c' ? ((entryOf(g, key) || [0, { card: {} }])[1].card || {}).name : key.slice(2)} is ${h} and can do nothing this turn.`); t.submit('g/endturn', {}); return; } }   // PD-421
+  const low = !forced && !slowed(g, key) && sheetProne(g, key), up = forced ? 0 : low ? halfSpeed(g, key) : standCost(g, key); if (up) { t.submit('g/stance', { key, act: 'stand' }); if (low) offSheet(pd, key); g = t.view().game; }   // back from 0 HP: on its feet first, for half its speed (PD-416)
+  let me = meOf(g, key, pd); if (up) me = { ...me, speed: Math.max(0, me.speed - up) };
   if (!forced && me.potion && me.hp <= Math.ceil(me.maxHp * 0.4) && pd.drinkPotion) { const r = pd.drinkPotion(key.slice(2)); if (r && r.ok) { t.submit('g/eact', { key, act: 'action' }); say(`${(g.cards && (entryOf(g, key) || [0, { card: {} }])[1].card.name) || key} drinks a healing potion.`); t.submit('g/endturn', {}); return; } }
   const steps = forced || plan(g, me, { hp: hpFractions(g, pd), immune: (k, type) => shrugs.has(kindOf(k) + '|' + type) }), name = k => k[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {}).card || {}).name || '?' : k.slice(2);
   let pos = { ...g.pos[key] };
@@ -143,16 +151,19 @@ export function playTurn(t, g, key, pd, { rng = Math.random, say: say0 = () => {
       else { const r1 = d20(rng), r2 = adv === dis ? r1 : d20(rng), n = Math[adv ? 'max' : 'min'](r1, r2); if (adv !== dis) two = `; d20: ${r1} and ${r2}`; total = n + (at.bonus || 0); nat20 = n === 20; nat1 = n === 1; }
       const cov = coverFor(g, key, pos, s.target), hit = nat20 || (!nat1 && total >= ac + cov.ac);
       if (hit && s.target[0] === 'c' && g.dying && g.dying[s.target] && g.pos[s.target] && gap(pos, g.pos[s.target]) <= 5) nat20 = true;   // a hit from next to somebody unconscious is a critical hit (SRD)
+      if (hit && condsIn(g, s.target).some(c => c === 'paralyzed' || c === 'unconscious') && g.pos[s.target] && gap(pos, g.pos[s.target]) <= 5) nat20 = true;
       const arm = at.label && at.key !== 'improv' ? ` with ${String(at.label).replace(/\s*\(.*\)$/, '').replace(/ attack$/i, '').slice(0, 24)}${s.off ? ' (off hand)' : ''}` : s.off ? ' (off hand)' : '', how = (s.ready ? ' (readied)' : reaction ? ' (opportunity attack)' : '') + (adv || dis ? ` (${edgeText(edge)}${two})` : ''), behind = cov.ac ? `, which has ${cov.by}` : '';
       if (!hit) { say(`${name(key)} attacks ${name(s.target)}${arm}${behind}${how}: ${total} misses.`); toss(); continue; }   // the AC stays the DM's (run 8)
       if (key[0] === 'c' && at.damageKey) { const r = pd.rollAttack(key.slice(2), at.damageKey, isMonsterKey(key) || !/^dmg:/.test(at.damageKey) ? {} : { offhand: !!s.off }); dmg = r && r.ok ? r.total : 1; } else dmg = rollDice(nat20 ? critDice(at.dmg) : at.dmg, rng);
       const tt = s.target, res = pd.damageFor && at.type && !isAlly(tt) ? pd.damageFor(isMonsterKey(tt) ? { monster: baseName(tt.slice(2)) } : { cid: tt.slice(2) }, dmg, at.type, at.how) : null;   // resistance, immunity, vulnerability (PD-368)
       const typed = res && res.why ? (res.why === 'immune' ? ` (immune to ${at.type})` : ` (${res.why} to ${at.type}: ${res.why === 'resistant' ? 'half' : 'double'} of ${dmg})`) : ''; if (res) dmg = res.applied; if (res && res.why === 'immune') shrugs.add(kindOf(tt) + '|' + at.type);
+      let extra = 0; const more = (at.plus || []).map(p => { let n = rollDice(nat20 ? critDice(p.damage) : p.damage, rng); const r = pd.damageFor && !isAlly(tt) ? pd.damageFor(isMonsterKey(tt) ? { monster: baseName(tt.slice(2)) } : { cid: tt.slice(2) }, n, p.type, {}) : null; if (r) n = r.applied; dmg += n; extra += n; return ` plus ${n} ${p.type}${r && r.why ? ` (${r.why})` : ''}`; }).join(''), base = dmg;   // a dragon's bite burns too (PD-420)
       const ally = isAlly(s.target), h = ally ? { down: false } : hurt(g, s.target, dmg, pd, t, isDM, !!nat20);
-      say(`${name(key)} hits ${name(s.target)}${arm}${nat20 ? ' (critical)' : ''}${how} for ${dmg}${typed}${h.note || ''}.`);
+      say(`${name(key)} hits ${name(s.target)}${arm}${nat20 ? ' (critical)' : ''}${how} for ${more ? `${base - extra}${typed}${more}, ${base} in all` : `${dmg}${typed}`}${h.note || ''}.`);
       if (ally) hurt(g, s.target, dmg, pd, t, isDM);   // the hit is told before what it does: the table itself says an ally falls (run 10, 029)
       toss();
       if (h.down && isDM) t.submit('g/down', { key: s.target, ...(h.dead ? { dead: true } : {}), ...(reaction && !s.ready ? { by: key } : {}) });
+      else if (!h.down && isDM && (at.rider || at.save) && !isOut(t.view().game, s.target)) riderCard(t, g, key, s.target, at, say);   // venom, a bite that knocks over: the save is on the table, the rest is told (PD-420)
       else if (!h.down && riderOf(at.label)) t.submit('g/rider', { key, target: s.target, spell: riderOf(at.label) });   // slowed, no reactions, ... (PD-418); the fallen are past caring
     } else if (s.t === 'heal') {   // Cure Wounds from a real slot when the sheet has slots, else a stand-in (1d8+2, three a fight)
       t.submit('g/eact', { key, act: 'action' });

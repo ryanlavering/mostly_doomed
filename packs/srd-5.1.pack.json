@@ -38,14 +38,21 @@
      "kind": "melee weapon",
      "toHit": 9,
      "damage": "2d6+5",
-     "type": "bludgeoning"
+     "type": "bludgeoning",
+     "reach": 10,
+     "rider": "If the target is a creature, it must succeed on a DC 14 Constitution saving throw or become diseased. The disease has no effect for 1 minute and can be removed by any magic that cures disease. After 1 minute, the diseased creature's skin becomes translucent and slimy, the creature can't regain hit points unless it is underwater, and the disease can be removed only by heal or another...",
+     "save": {
+      "ability": "con",
+      "dc": 14
+     }
     },
     {
      "name": "Tail",
      "kind": "melee weapon",
      "toHit": 9,
      "damage": "3d6+5",
-     "type": "bludgeoning"
+     "type": "bludgeoning",
+     "reach": 10
     }
    ]
   },
@@ -108,7 +115,14 @@
      "kind": "melee weapon",
      "toHit": 11,
      "damage": "2d10+6",
-     "type": "piercing"
+     "type": "piercing",
+     "reach": 10,
+     "plus": [
+      {
+       "damage": "1d8",
+       "type": "acid"
+      }
+     ]
     },
     {
      "name": "Claw",
@@ -122,7 +136,8 @@
      "kind": "melee weapon",
      "toHit": 11,
      "damage": "2d8+6",
-     "type": "bludgeoning"
+     "type": "bludgeoning",
+     "reach": 15
     }
    ],
    "immune": [
@@ -157,7 +172,14 @@
      "kind": "melee weapon",
      "toHit": 12,
      "damage": "2d10+7",
-     "type": "piercing"
+     "type": "piercing",
+     "reach": 10,
+     "plus": [
+      {
+       "damage": "1d10",
+       "type": "lightning"
+      }
+     ]
     },
     {
      "name": "Claw",
@@ -171,7 +193,8 @@
      "kind": "melee weapon",
      "toHit": 12,
      "damage": "2d8+7",
-     "type": "bludgeoning"
+     "type": "bludgeoning",
+     "reach": 15
     }
    ],
    "immune": [
@@ -206,7 +229,8 @@
      "kind": "melee weapon",
      "toHit": 11,
      "damage": "2d10+6",
-     "type": "piercing"
+     "type": "piercing",
+     "reach": 10
     },
     {
      "name": "Claw",
@@ -220,7 +244,8 @@
      "kind": "melee weapon",
      "toHit": 11,
      "damage": "2d8+6",
-     "type": "bludgeoning"
+     "type": "bludgeoning",
+     "reach": 15
     }
    ],
    "immune": [
@@ -255,7 +280,8 @@
      "kind": "melee weapon",
      "toHit": 12,
      "damage": "2d10+7",
-     "type": "piercing"
+     "type": "piercing",
+     "reach": 10
     },
     {
      "name": "Claw",
@@ -269,7 +295,8 @@
      "kind": "melee weapon",
      "toHit": 12,
      "damage": "2d8+7",
-     "type": "bludgeoning"
+     "type": "bludgeoning",
+     "reach": 15
     }
    ],
    "immune": [
@@ -304,7 +331,8 @@
      "kind": "melee weapon",
      "toHit": 11,
      "damage": "2d10+6",
-     "type": "piercing"
+     "type": "piercing",
+     "reach": 10
     },
     {
      "name": "Claw",
@@ -318,7 +346,8 @@
      "kind": "melee weapon",
      "toHit": 11,
      "damage": "2d8+6",
-     "type": "bludgeoning"
+     "type": "bludgeoning",
+     "reach": 15
     }
    ],
    "immune": [
@@ -353,7 +382,8 @@
      "kind": "melee weapon",
      "toHit": 14,
      "damage": "2d10+8",
-     "type": "piercing"
+     "type": "piercing",
+     "reach": 10
     },
     {
      "name": "Claw",
@@ -367,7 +397,8 @@
      "kind": "melee weapon",
      "toHit": 14,
      "damage": "2d8+8",
-     "type": "bludgeoning"
+     "type": "bludgeoning",
+     "reach": 15
     }
    ],
    "immune": [
@@ -402,7 +433,14 @@
      "kind": "melee weapon",
      "toHit": 11,
      "damage": "2d10+6",
-     "type": "piercing"
+     "type": "piercing",
+     "reach": 10,
+     "plus": [
+      {
+       "damage": "2d6",
+       "type": "poison"
+      }
+     ]
     },
     {
      "name": "Claw",
@@ -444,7 +482,14 @@
      "kind": "melee weapon",
      "toHit": 14,
      "damage": "2d10+8",
-     "type": "piercing"
+     "type": "piercing",
+     "reach": 10,
+     "plus": [
+      {
+       "damage": "2d6",
+       "type": "fire"
+      }
+     ]
     },
     {
      "name": "Claw",
@@ -458,7 +503,8 @@
      "kind": "melee weapon",
      "toHit": 14,
      "damage": "2d8+8",
-     "type": "bludgeoning"
+     "type": "bludgeoning",
+     "reach": 15
     }
    ],
    "immune": [
@@ -493,7 +539,8 @@
      "kind": "melee weapon",
      "toHit": 13,
      "damage": "2d10+8",
-     "type": "piercing"
+     "type": "piercing",
+     "reach": 10
     },
     {
      "name": "Claw",
@@ -507,7 +554,8 @@
      "kind": "melee weapon",
      "toHit": 13,
      "damage": "2d8+8",
-     "type": "bludgeoning"
+     "type": "bludgeoning",
+     "reach": 15
     }
    ],
    "immune": [
@@ -542,7 +590,14 @@
      "kind": "melee weapon",
      "toHit": 11,
      "damage": "2d10+6",
-     "type": "piercing"
+     "type": "piercing",
+     "reach": 10,
+     "plus": [
+      {
+       "damage": "1d8",
+       "type": "cold"
+      }
+     ]
     },
     {
      "name": "Claw",
@@ -556,7 +611,8 @@
      "kind": "melee weapon",
      "toHit": 11,
      "damage": "2d8+6",
-     "type": "bludgeoning"
+     "type": "bludgeoning",
+     "reach": 15
     }
    ],
    "immune": [
@@ -632,14 +688,16 @@
      "kind": "melee weapon",
      "toHit": 15,
      "damage": "2d6+8",
-     "type": "slashing"
+     "type": "slashing",
+     "reach": 10
     },
     {
      "name": "Tail",
      "kind": "melee weapon",
      "toHit": 15,
      "damage": "2d8+8",
-     "type": "bludgeoning"
+     "type": "bludgeoning",
+     "reach": 20
     }
    ],
    "immune": [
@@ -674,14 +732,22 @@
      "kind": "melee weapon",
      "toHit": 16,
      "damage": "2d10+9",
-     "type": "piercing"
+     "type": "piercing",
+     "reach": 15,
+     "plus": [
+      {
+       "damage": "2d10",
+       "type": "lightning"
+      }
+     ]
     },
     {
      "name": "Claw",
      "kind": "melee weapon",
      "toHit": 16,
      "damage": "2d8+9",
-     "type": "bludgeoning"
+     "type": "bludgeoning",
+     "reach": 10
     }
    ],
    "immune": [
@@ -716,21 +782,24 @@
      "kind": "melee weapon",
      "toHit": 14,
      "damage": "2d10+8",
-     "type": "piercing"
+     "type": "piercing",
+     "reach": 15
     },
     {
      "name": "Claw",
      "kind": "melee weapon",
      "toHit": 14,
      "damage": "2d6+8",
-     "type": "slashing"
+     "type": "slashing",
+     "reach": 10
     },
     {
      "name": "Tail",
      "kind": "melee weapon",
      "toHit": 14,
      "damage": "2d8+8",
-     "type": "bludgeoning"
+     "type": "bludgeoning",
+     "reach": 20
     }
    ],
    "immune": [
@@ -765,21 +834,24 @@
      "kind": "melee weapon",
      "toHit": 16,
      "damage": "2d10+9",
-     "type": "piercing"
+     "type": "piercing",
+     "reach": 15
     },
     {
      "name": "Claw",
      "kind": "melee weapon",
      "toHit": 16,
      "damage": "2d6+9",
-     "type": "slashing"
+     "type": "slashing",
+     "reach": 10
     },
     {
      "name": "Tail",
      "kind": "melee weapon",
      "toHit": 16,
      "damage": "2d8+9",
-     "type": "bludgeoning"
+     "type": "bludgeoning",
+     "reach": 20
     }
    ],
    "immune": [
@@ -814,21 +886,24 @@
      "kind": "melee weapon",
      "toHit": 15,
      "damage": "2d10+8",
-     "type": "piercing"
+     "type": "piercing",
+     "reach": 15
     },
     {
      "name": "Claw",
      "kind": "melee weapon",
      "toHit": 15,
      "damage": "2d6+8",
-     "type": "slashing"
+     "type": "slashing",
+     "reach": 10
     },
     {
      "name": "Tail",
      "kind": "melee weapon",
      "toHit": 15,
      "damage": "2d8+8",
-     "type": "bludgeoning"
+     "type": "bludgeoning",
+     "reach": 20
     }
    ],
    "immune": [
@@ -863,14 +938,16 @@
      "kind": "melee weapon",
      "toHit": 17,
      "damage": "2d10+10",
-     "type": "piercing"
+     "type": "piercing",
+     "reach": 15
     },
     {
      "name": "Tail",
      "kind": "melee weapon",
      "toHit": 17,
      "damage": "2d8+10",
-     "type": "bludgeoning"
+     "type": "bludgeoning",
+     "reach": 20
     }
    ],
    "immune": [
@@ -905,21 +982,30 @@
      "kind": "melee weapon",
      "toHit": 15,
      "damage": "2d10+8",
-     "type": "piercing"
+     "type": "piercing",
+     "reach": 15,
+     "plus": [
+      {
+       "damage": "3d6",
+       "type": "poison"
+      }
+     ]
     },
     {
      "name": "Claw",
      "kind": "melee weapon",
      "toHit": 15,
      "damage": "4d6+8",
-     "type": "slashing"
+     "type": "slashing",
+     "reach": 10
     },
     {
      "name": "Tail",
      "kind": "melee weapon",
      "toHit": 15,
      "damage": "2d8+8",
-     "type": "bludgeoning"
+     "type": "bludgeoning",
+     "reach": 20
     }
    ],
    "immune": [
@@ -954,21 +1040,30 @@
      "kind": "melee weapon",
      "toHit": 17,
      "damage": "2d10+10",
-     "type": "piercing"
+     "type": "piercing",
+     "reach": 15,
+     "plus": [
+      {
+       "damage": "4d6",
+       "type": "fire"
+      }
+     ]
     },
     {
      "name": "Claw",
      "kind": "melee weapon",
      "toHit": 17,
      "damage": "2d6+10",
-     "type": "slashing"
+     "type": "slashing",
+     "reach": 10
     },
     {
      "name": "Tail",
      "kind": "melee weapon",
      "toHit": 17,
      "damage": "2d8+10",
-     "type": "bludgeoning"
+     "type": "bludgeoning",
+     "reach": 20
     }
    ],
    "immune": [
@@ -1003,14 +1098,16 @@
      "kind": "melee weapon",
      "toHit": 17,
      "damage": "2d10+10",
-     "type": "piercing"
+     "type": "piercing",
+     "reach": 15
     },
     {
      "name": "Claw",
      "kind": "melee weapon",
      "toHit": 17,
      "damage": "2d6+10",
-     "type": "slashing"
+     "type": "slashing",
+     "reach": 10
     }
    ],
    "immune": [
@@ -1045,21 +1142,30 @@
      "kind": "melee weapon",
      "toHit": 14,
      "damage": "2d10+8",
-     "type": "piercing"
+     "type": "piercing",
+     "reach": 15,
+     "plus": [
+      {
+       "damage": "2d8",
+       "type": "cold"
+      }
+     ]
     },
     {
      "name": "Claw",
      "kind": "melee weapon",
      "toHit": 14,
      "damage": "2d6+8",
-     "type": "slashing"
+     "type": "slashing",
+     "reach": 10
     },
     {
      "name": "Tail",
      "kind": "melee weapon",
      "toHit": 14,
      "damage": "2d8+8",
-     "type": "bludgeoning"
+     "type": "bludgeoning",
+     "reach": 20
     }
    ],
    "immune": [
@@ -1168,7 +1274,14 @@
      "kind": "melee weapon",
      "toHit": 5,
      "damage": "2d6+3",
-     "type": "slashing"
+     "type": "slashing",
+     "plus": [
+      {
+       "damage": "1d6",
+       "type": "acid"
+      }
+     ],
+     "rider": "If the target is a Large or smaller creature, it is grappled (escape DC 13). Until this grapple ends, the ankheg can bite only the grappled creature and has advantage on attack rolls to do so."
     }
    ]
   },
@@ -1206,7 +1319,9 @@
      "kind": "ranged weapon",
      "toHit": 5,
      "damage": "1d6+3",
-     "type": "bludgeoning"
+     "type": "bludgeoning",
+     "range": 25,
+     "long": 50
     }
    ]
   },
@@ -1238,7 +1353,9 @@
      "kind": "melee or ranged weapon",
      "toHit": 6,
      "damage": "1d4+2",
-     "type": "piercing"
+     "type": "piercing",
+     "range": 20,
+     "long": 60
     }
    ]
   },
@@ -1270,14 +1387,32 @@
      "kind": "melee weapon",
      "toHit": 6,
      "damage": "1d6+3",
-     "type": "piercing"
+     "type": "piercing",
+     "rider": "The target must make a DC 15 Constitution saving throw, taking 24 (7d6) poison damage on a failed save, or half as much damage on a successful one.",
+     "save": {
+      "ability": "con",
+      "dc": 15,
+      "damage": "7d6",
+      "type": "poison",
+      "half": true
+     }
     },
     {
      "name": "Light Crossbow",
      "kind": "ranged weapon",
      "toHit": 6,
      "damage": "1d8+3",
-     "type": "piercing"
+     "type": "piercing",
+     "range": 80,
+     "long": 320,
+     "rider": "The target must make a DC 15 Constitution saving throw, taking 24 (7d6) poison damage on a failed save, or half as much damage on a successful one.",
+     "save": {
+      "ability": "con",
+      "dc": 15,
+      "damage": "7d6",
+      "type": "poison",
+      "half": true
+     }
     }
    ],
    "resist": [
@@ -1349,7 +1484,8 @@
      "kind": "melee weapon",
      "toHit": 6,
      "damage": "3d6+4",
-     "type": "bludgeoning"
+     "type": "bludgeoning",
+     "reach": 10
     }
    ],
    "resist": [
@@ -1419,7 +1555,8 @@
      "kind": "melee weapon",
      "toHit": 5,
      "damage": "1d8+3",
-     "type": "bludgeoning"
+     "type": "bludgeoning",
+     "rider": "Or 8 (1d10 + 3) bludgeoning damage if used with two hands to make a melee attack, plus 3 (1d6) fire damage."
     }
    ],
    "immune": [
@@ -1508,14 +1645,34 @@
      "kind": "melee weapon",
      "toHit": 14,
      "damage": "3d8+8",
-     "type": "slashing"
+     "type": "slashing",
+     "reach": 10,
+     "plus": [
+      {
+       "damage": "3d8",
+       "type": "lightning"
+      }
+     ],
+     "rider": "If the balor scores a critical hit, it rolls damage dice three times, instead of twice."
     },
     {
      "name": "Whip",
      "kind": "melee weapon",
      "toHit": 14,
      "damage": "2d6+8",
-     "type": "slashing"
+     "type": "slashing",
+     "reach": 30,
+     "plus": [
+      {
+       "damage": "3d6",
+       "type": "fire"
+      }
+     ],
+     "rider": "The target must succeed on a DC 20 Strength saving throw or be pulled up to 25 feet toward the balor.",
+     "save": {
+      "ability": "str",
+      "dc": 20
+     }
     }
    ],
    "resist": [
@@ -1565,7 +1722,8 @@
      "kind": "ranged weapon",
      "toHit": 3,
      "damage": "1d8+1",
-     "type": "piercing"
+     "type": "piercing",
+     "range": 80
     }
    ]
   },
@@ -1604,7 +1762,9 @@
      "kind": "melee or ranged weapon",
      "toHit": 5,
      "damage": "1d4+3",
-     "type": "piercing"
+     "type": "piercing",
+     "range": 20,
+     "long": 60
     }
    ]
   },
@@ -1650,7 +1810,9 @@
      "kind": "ranged spell",
      "toHit": 5,
      "damage": "3d6",
-     "type": "fire"
+     "type": "fire",
+     "range": 150,
+     "rider": "If the target is a flammable object that isn't being worn or carried, it also catches fire."
     }
    ],
    "resist": [
@@ -1736,14 +1898,25 @@
      "kind": "melee weapon",
      "toHit": 5,
      "damage": "1d8+2",
-     "type": "piercing"
+     "type": "piercing",
+     "rider": "The target must succeed on a DC 12 Constitution saving throw or be poisoned for 1 minute. While poisoned in this way, the target can't regain hit points. The target can repeat the saving throw at the end of each of its turns, ending the effect on itself on a success.",
+     "save": {
+      "ability": "con",
+      "dc": 12
+     }
     },
     {
      "name": "Glaive",
      "kind": "melee weapon",
      "toHit": 5,
      "damage": "1d10+3",
-     "type": "slashing"
+     "type": "slashing",
+     "reach": 10,
+     "rider": "If the target is a creature other than an undead or a construct, it must succeed on a DC 12 Constitution saving throw or lose 5 (1d10) hit points at the start of each of its turns due to an infernal wound. Each time the devil hits the wounded target with this attack, the damage dealt by the wound increases by 5 (1d10). Any creature can take an action to stanch the wound with a successful DC 12...",
+     "save": {
+      "ability": "con",
+      "dc": 12
+     }
     }
    ],
    "resist": [
@@ -1785,14 +1958,22 @@
      "kind": "melee weapon",
      "toHit": 10,
      "damage": "3d10+6",
-     "type": "piercing"
+     "type": "piercing",
+     "reach": 10
     },
     {
      "name": "Constrict",
      "kind": "melee weapon",
      "toHit": 10,
      "damage": "2d10+6",
-     "type": "bludgeoning"
+     "type": "bludgeoning",
+     "plus": [
+      {
+       "damage": "2d10+6",
+       "type": "slashing"
+      }
+     ],
+     "rider": "The target is grappled (escape DC 16) if the behir isn't already constricting a creature, and the target is restrained until this grapple ends."
     }
    ],
    "immune": [
@@ -1898,7 +2079,13 @@
      "kind": "melee weapon",
      "toHit": 4,
      "damage": "1d10+2",
-     "type": "piercing"
+     "type": "piercing",
+     "plus": [
+      {
+       "damage": "1d4",
+       "type": "acid"
+      }
+     ]
     }
    ],
    "immune": [
@@ -1932,7 +2119,14 @@
      "kind": "melee weapon",
      "toHit": 5,
      "damage": "1d6+3",
-     "type": "bludgeoning"
+     "type": "bludgeoning",
+     "plus": [
+      {
+       "damage": "4d8",
+       "type": "acid"
+      }
+     ],
+     "rider": "In addition, nonmagical armor worn by the target is partly dissolved and takes a permanent and cumulative -1 penalty to the AC it offers. The armor is destroyed if the penalty reduces its AC to 10."
     }
    ],
    "immune": [
@@ -2032,7 +2226,13 @@
      "kind": "melee weapon",
      "toHit": 5,
      "damage": "1d10+3",
-     "type": "piercing"
+     "type": "piercing",
+     "plus": [
+      {
+       "damage": "1d6",
+       "type": "lightning"
+      }
+     ]
     }
    ],
    "immune": [
@@ -2099,14 +2299,27 @@
      "kind": "melee weapon",
      "toHit": 8,
      "damage": "1d8+4",
-     "type": "slashing"
+     "type": "slashing",
+     "reach": 10
     },
     {
      "name": "Sting",
      "kind": "melee weapon",
      "toHit": 8,
      "damage": "2d8+4",
-     "type": "piercing"
+     "type": "piercing",
+     "reach": 10,
+     "plus": [
+      {
+       "damage": "5d6",
+       "type": "poison"
+      }
+     ],
+     "rider": "The target must succeed on a DC 14 Constitution saving throw or become poisoned for 1 minute. The target can repeat the saving throw at the end of each of its turns, ending the effect on itself on a success.",
+     "save": {
+      "ability": "con",
+      "dc": 14
+     }
     }
    ],
    "resist": [
@@ -2255,7 +2468,10 @@
      "kind": "melee or ranged weapon",
      "toHit": 4,
      "damage": "2d6+2",
-     "type": "piercing"
+     "type": "piercing",
+     "range": 30,
+     "long": 120,
+     "rider": "In melee or 5 (1d6 + 2) piercing damage at range."
     }
    ]
   },
@@ -2371,7 +2587,8 @@
      "kind": "melee weapon",
      "toHit": 6,
      "damage": "1d10+4",
-     "type": "piercing"
+     "type": "piercing",
+     "reach": 10
     },
     {
      "name": "Hooves",
@@ -2385,7 +2602,9 @@
      "kind": "ranged weapon",
      "toHit": 4,
      "damage": "1d8+2",
-     "type": "piercing"
+     "type": "piercing",
+     "range": 150,
+     "long": 600
     }
    ]
   },
@@ -2417,7 +2636,9 @@
      "kind": "melee weapon",
      "toHit": 8,
      "damage": "2d6+4",
-     "type": "slashing"
+     "type": "slashing",
+     "reach": 10,
+     "rider": "The target is grappled (escape DC 14) if the devil isn't already grappling a creature. Until this grapple ends, the target is restrained and takes 7 (2d6) piercing damage at the start of each of its turns. Animate Chains (Recharges after a Short or Long Rest). Up to four chains the devil can see within 60 feet of it magically sprout razor--edged barbs and animate under the devil's control,..."
     }
    ],
    "resist": [
@@ -2505,7 +2726,9 @@
      "kind": "melee weapon",
      "toHit": 6,
      "damage": "2d6+4",
-     "type": "bludgeoning"
+     "type": "bludgeoning",
+     "reach": 10,
+     "rider": "The target is grappled (escape DC 14) if it is a Large or smaller creature and the chuul doesn't have two other creatures grappled."
     }
    ],
    "immune": [
@@ -2540,7 +2763,12 @@
      "kind": "melee weapon",
      "toHit": 8,
      "damage": "2d10+5",
-     "type": "bludgeoning"
+     "type": "bludgeoning",
+     "rider": "If the target is a creature, it must succeed on a DC 15 Constitution saving throw or have its hit point maximum reduced by an amount equal to the damage taken. The target dies if this attack reduces its hit point maximum to 0. The reduction lasts until removed by the greater restoration spell or other magic.",
+     "save": {
+      "ability": "con",
+      "dc": 15
+     }
     }
    ],
    "immune": [
@@ -2580,14 +2808,16 @@
      "kind": "melee weapon",
      "toHit": 6,
      "damage": "2d6+3",
-     "type": "piercing"
+     "type": "piercing",
+     "rider": "If the target is Large or smaller, the cloaker attaches to it. If the cloaker has advantage against the target, the cloaker attaches to the target's head, and the target is blinded and unable to breathe while the cloaker is attached. While attached, the cloaker can make this attack only against the target and has advantage on the attack roll. The cloaker can detach itself by spending 5 feet of..."
     },
     {
      "name": "Tail",
      "kind": "melee weapon",
      "toHit": 6,
      "damage": "1d8+3",
-     "type": "slashing"
+     "type": "slashing",
+     "reach": 10
     }
    ]
   },
@@ -2619,14 +2849,17 @@
      "kind": "melee weapon",
      "toHit": 12,
      "damage": "3d8+8",
-     "type": "piercing"
+     "type": "piercing",
+     "reach": 10
     },
     {
      "name": "Rock",
      "kind": "ranged weapon",
      "toHit": 12,
      "damage": "4d10+8",
-     "type": "bludgeoning"
+     "type": "bludgeoning",
+     "range": 60,
+     "long": 240
     }
    ]
   },
@@ -2657,7 +2890,12 @@
      "kind": "melee weapon",
      "toHit": 3,
      "damage": "1d4+1",
-     "type": "piercing"
+     "type": "piercing",
+     "rider": "The target must succeed on a DC 11 Constitution saving throw against being magically petrified. On a failed save, the creature begins to turn to stone and is restrained. It must repeat the saving throw at the end of its next turn. On a success, the effect ends. On a failure, the creature is petrified for 24 hours.",
+     "save": {
+      "ability": "con",
+      "dc": 11
+     }
     }
    ]
   },
@@ -2726,7 +2964,8 @@
      "kind": "melee weapon",
      "toHit": 4,
      "damage": "1d8+2",
-     "type": "bludgeoning"
+     "type": "bludgeoning",
+     "rider": "The target is grappled (escape DC 14). Until this grapple ends, the creature is restrained, and the snake can't constrict another target."
     }
    ]
   },
@@ -2793,14 +3032,21 @@
      "kind": "melee weapon",
      "toHit": 8,
      "damage": "1d6+5",
-     "type": "piercing"
+     "type": "piercing",
+     "rider": "The target must succeed on a DC 13 Constitution saving throw or be poisoned for 24 hours. Until this poison ends, the target is unconscious. Another creature can use an action to shake the target awake.",
+     "save": {
+      "ability": "con",
+      "dc": 13
+     }
     },
     {
      "name": "Constrict",
      "kind": "melee weapon",
      "toHit": 6,
      "damage": "2d6+3",
-     "type": "bludgeoning"
+     "type": "bludgeoning",
+     "reach": 10,
+     "rider": "The target is grappled (escape DC 15). Until this grapple ends, the target is restrained, and the couatl can't constrict another target."
     }
    ],
    "resist": [
@@ -2864,7 +3110,8 @@
      "kind": "melee weapon",
      "toHit": 4,
      "damage": "1d10+2",
-     "type": "piercing"
+     "type": "piercing",
+     "rider": "The target is grappled (escape DC 12). Until this grapple ends, the target is restrained, and the crocodile can't bite another target."
     }
    ]
   },
@@ -2950,7 +3197,8 @@
      "kind": "melee weapon",
      "toHit": 5,
      "damage": "1d6+3",
-     "type": "bludgeoning"
+     "type": "bludgeoning",
+     "rider": "The darkmantle attaches to the target. If the target is Medium or smaller and the darkmantle has advantage on the attack roll, it attaches by engulfing the target's head, and the target is also blinded and unable to breathe while the darkmantle is attached in this way. While attached to the target, the darkmantle can attack no other creature except the target but has advantage on its attack..."
     }
    ]
   },
@@ -2981,7 +3229,12 @@
      "kind": "melee weapon",
      "toHit": 4,
      "damage": "1d6+2",
-     "type": "piercing"
+     "type": "piercing",
+     "rider": "If the target is a creature, it must succeed on a DC 12 Constitution saving throw against disease or become poisoned until the disease is cured. Every 24 hours that elapse, the creature must repeat the saving throw, reducing its hit point maximum by 5 (1d10) on a failure. This reduction lasts until the disease is cured. The creature dies if the disease reduces its hit point maximum to 0.",
+     "save": {
+      "ability": "con",
+      "dc": 12
+     }
     }
    ]
   },
@@ -3044,7 +3297,13 @@
      "kind": "melee weapon",
      "toHit": 8,
      "damage": "1d6+4",
-     "type": "bludgeoning"
+     "type": "bludgeoning",
+     "plus": [
+      {
+       "damage": "4d8",
+       "type": "radiant"
+      }
+     ]
     }
    ],
    "resist": [
@@ -3082,7 +3341,12 @@
      "kind": "melee weapon",
      "toHit": 5,
      "damage": "2d6+3",
-     "type": "piercing"
+     "type": "piercing",
+     "rider": "If the target is a creature, it must succeed on a DC 13 Strength saving throw or be knocked prone.",
+     "save": {
+      "ability": "str",
+      "dc": 13
+     }
     }
    ]
   },
@@ -3114,7 +3378,8 @@
      "kind": "melee weapon",
      "toHit": 9,
      "damage": "2d6+5",
-     "type": "slashing"
+     "type": "slashing",
+     "rider": "Plus 3 (1d6) lightning or thunder damage (djinni's choice)."
     }
    ],
    "immune": [
@@ -3212,21 +3477,29 @@
      "kind": "melee weapon",
      "toHit": 13,
      "damage": "3d12+7",
-     "type": "piercing"
+     "type": "piercing",
+     "reach": 15
     },
     {
      "name": "Claw",
      "kind": "melee weapon",
      "toHit": 13,
      "damage": "2d8+7",
-     "type": "slashing"
+     "type": "slashing",
+     "reach": 10
     },
     {
      "name": "Tail",
      "kind": "melee weapon",
      "toHit": 13,
      "damage": "3d12+7",
-     "type": "bludgeoning"
+     "type": "bludgeoning",
+     "reach": 15,
+     "rider": "If the target is a creature, it must succeed on a DC 20 Strength saving throw or be pushed up to 10 feet away from the dragon turtle and knocked prone.",
+     "save": {
+      "ability": "str",
+      "dc": 20
+     }
     }
    ],
    "resist": [
@@ -3308,21 +3581,36 @@
      "kind": "melee weapon",
      "toHit": 6,
      "damage": "1d4",
-     "type": "piercing"
+     "type": "piercing",
+     "plus": [
+      {
+       "damage": "2d8",
+       "type": "poison"
+      }
+     ]
     },
     {
      "name": "Longsword",
      "kind": "melee weapon",
      "toHit": 6,
      "damage": "1d8+3",
-     "type": "slashing"
+     "type": "slashing",
+     "rider": "Or 8 (1d10 + 3) slashing damage if used with two hands."
     },
     {
      "name": "Longbow",
      "kind": "ranged weapon",
      "toHit": 6,
      "damage": "1d8+3",
-     "type": "piercing"
+     "type": "piercing",
+     "range": 150,
+     "long": 600,
+     "plus": [
+      {
+       "damage": "1d8",
+       "type": "poison"
+      }
+     ]
     }
    ]
   },
@@ -3400,14 +3688,18 @@
      "kind": "melee weapon",
      "toHit": 4,
      "damage": "1d8+2",
-     "type": "piercing"
+     "type": "piercing",
+     "rider": "Or 11 (2d8 + 2) piercing damage while enlarged."
     },
     {
      "name": "Javelin",
      "kind": "melee or ranged weapon",
      "toHit": 4,
      "damage": "1d6+2",
-     "type": "piercing"
+     "type": "piercing",
+     "range": 30,
+     "long": 120,
+     "rider": "Or 9 (2d6 + 2) piercing damage while enlarged."
     }
    ],
    "resist": [
@@ -3510,7 +3802,8 @@
      "kind": "melee weapon",
      "toHit": 8,
      "damage": "2d8+5",
-     "type": "bludgeoning"
+     "type": "bludgeoning",
+     "reach": 10
     }
    ],
    "resist": [
@@ -3553,14 +3846,21 @@
      "kind": "melee weapon",
      "toHit": 10,
      "damage": "2d6+6",
-     "type": "slashing"
+     "type": "slashing",
+     "plus": [
+      {
+       "damage": "2d6",
+       "type": "fire"
+      }
+     ]
     },
     {
      "name": "Hurl Flame",
      "kind": "ranged spell",
      "toHit": 7,
      "damage": "5d6",
-     "type": "fire"
+     "type": "fire",
+     "range": 120
     }
    ],
    "immune": [
@@ -3641,7 +3941,14 @@
      "kind": "ranged weapon",
      "toHit": 4,
      "damage": "1d6+2",
-     "type": "piercing"
+     "type": "piercing",
+     "range": 30,
+     "long": 120,
+     "rider": "The target must succeed on a DC 13 Constitution saving throw or be poisoned for 1 hour. If the saving throw fails by 5 or more, the target is also unconscious while poisoned in this way. The target wakes up if it takes damage or if another creature takes an action to shake it awake.",
+     "save": {
+      "ability": "con",
+      "dc": 13
+     }
     }
    ]
   },
@@ -3711,14 +4018,28 @@
      "kind": "melee weapon",
      "toHit": 8,
      "damage": "1d8+4",
-     "type": "slashing"
+     "type": "slashing",
+     "rider": "Or 9 (1d10 + 4) slashing damage if used with two hands, plus 13 (3d8) poison damage."
     },
     {
      "name": "Longbow",
      "kind": "ranged weapon",
      "toHit": 7,
      "damage": "1d8+3",
-     "type": "piercing"
+     "type": "piercing",
+     "range": 150,
+     "long": 600,
+     "plus": [
+      {
+       "damage": "3d8",
+       "type": "poison"
+      }
+     ],
+     "rider": "The target must succeed on a DC 14 Constitution saving throw or be poisoned. The poison lasts until it is removed by the lesser restoration spell or similar magic.",
+     "save": {
+      "ability": "con",
+      "dc": 14
+     }
     }
    ],
    "resist": [
@@ -3760,7 +4081,18 @@
      "kind": "melee weapon",
      "toHit": 4,
      "damage": "1d8+2",
-     "type": "piercing"
+     "type": "piercing",
+     "plus": [
+      {
+       "damage": "1d8",
+       "type": "poison"
+      }
+     ],
+     "rider": "The target must succeed on a DC 11 Constitution saving throw or be poisoned for 1 minute. The creature can repeat the saving throw at the end of each of its turns, ending the effect on itself on a success.",
+     "save": {
+      "ability": "con",
+      "dc": 11
+     }
     },
     {
      "name": "Claws",
@@ -3837,7 +4169,8 @@
      "kind": "melee weapon",
      "toHit": 6,
      "damage": "2d6+3",
-     "type": "fire"
+     "type": "fire",
+     "rider": "If the target is a creature or a flammable object, it ignites. Until a creature takes an action to douse the fire, the target takes 5 (1d10) fire damage at the start of each of its turns. , swim 90 ft."
     }
    ],
    "resist": [
@@ -3878,14 +4211,17 @@
      "kind": "melee weapon",
      "toHit": 11,
      "damage": "6d6+7",
-     "type": "slashing"
+     "type": "slashing",
+     "reach": 10
     },
     {
      "name": "Rock",
      "kind": "ranged weapon",
      "toHit": 11,
      "damage": "4d10+7",
-     "type": "bludgeoning"
+     "type": "bludgeoning",
+     "range": 60,
+     "long": 240
     }
    ],
    "immune": [
@@ -4038,14 +4374,17 @@
      "kind": "melee weapon",
      "toHit": 9,
      "damage": "3d12+6",
-     "type": "slashing"
+     "type": "slashing",
+     "reach": 10
     },
     {
      "name": "Rock",
      "kind": "ranged weapon",
      "toHit": 9,
      "damage": "4d10+6",
-     "type": "bludgeoning"
+     "type": "bludgeoning",
+     "range": 60,
+     "long": 240
     }
    ],
    "immune": [
@@ -4157,7 +4496,12 @@
      "kind": "melee weapon",
      "toHit": 5,
      "damage": "2d6+3",
-     "type": "slashing"
+     "type": "slashing",
+     "rider": "If the target is a creature other than an undead, it must succeed on a DC 10 Constitution saving throw or be paralyzed for 1 minute. The target can repeat the saving throw at the end of each of its turns, ending the effect on itself on a success.",
+     "save": {
+      "ability": "con",
+      "dc": 10
+     }
     }
    ],
    "resist": [
@@ -4246,7 +4590,12 @@
      "kind": "melee weapon",
      "toHit": 4,
      "damage": "2d4+2",
-     "type": "slashing"
+     "type": "slashing",
+     "rider": "If the target is a creature other than an elf or undead, it must succeed on a DC 10 Constitution saving throw or be paralyzed for 1 minute. The target can repeat the saving throw at the end of each of its turns, ending the effect on itself on a success.",
+     "save": {
+      "ability": "con",
+      "dc": 10
+     }
     }
    ],
    "immune": [
@@ -4280,14 +4629,17 @@
      "kind": "melee weapon",
      "toHit": 9,
      "damage": "3d10+6",
-     "type": "bludgeoning"
+     "type": "bludgeoning",
+     "reach": 10
     },
     {
      "name": "Rock",
      "kind": "ranged weapon",
      "toHit": 9,
      "damage": "7d6+6",
-     "type": "bludgeoning"
+     "type": "bludgeoning",
+     "range": 50,
+     "long": 100
     }
    ]
   },
@@ -4420,7 +4772,15 @@
      "kind": "melee weapon",
      "toHit": 4,
      "damage": "1d4+2",
-     "type": "piercing"
+     "type": "piercing",
+     "rider": "The target must succeed on a DC 11 Constitution saving throw or take 10 (3d6) poison damage. If the poison damage reduces the target to 0 hit points, the target is stable but poisoned for 1 hour, even after regaining hit points, and is paralyzed while poisoned in this way.",
+     "save": {
+      "ability": "con",
+      "dc": 11,
+      "damage": "3d6",
+      "type": "poison",
+      "half": false
+     }
     }
    ]
   },
@@ -4451,14 +4811,16 @@
      "kind": "melee weapon",
      "toHit": 6,
      "damage": "2d6+4",
-     "type": "piercing"
+     "type": "piercing",
+     "reach": 10
     },
     {
      "name": "Constrict",
      "kind": "melee weapon",
      "toHit": 6,
      "damage": "2d8+4",
-     "type": "bludgeoning"
+     "type": "bludgeoning",
+     "rider": "The target is grappled (escape DC 16). Until this grapple ends, the creature is restrained, and the snake can't constrict another target."
     }
    ]
   },
@@ -4490,7 +4852,8 @@
      "kind": "melee weapon",
      "toHit": 3,
      "damage": "1d6+1",
-     "type": "bludgeoning"
+     "type": "bludgeoning",
+     "rider": "The target is grappled (escape DC 11). The crab has two claws, each of which can grapple only one target."
     }
    ]
   },
@@ -4522,14 +4885,21 @@
      "kind": "melee weapon",
      "toHit": 8,
      "damage": "3d10+5",
-     "type": "piercing"
+     "type": "piercing",
+     "rider": "The target is grappled (escape DC 16). Until this grapple ends, the target is restrained, and the crocodile can't bite another target."
     },
     {
      "name": "Tail",
      "kind": "melee weapon",
      "toHit": 8,
      "damage": "2d8+5",
-     "type": "bludgeoning"
+     "type": "bludgeoning",
+     "reach": 10,
+     "rider": "If the target is a creature, it must succeed on a DC 16 Strength saving throw or be knocked prone.",
+     "save": {
+      "ability": "str",
+      "dc": 16
+     }
     }
    ]
   },
@@ -4681,7 +5051,8 @@
      "kind": "melee weapon",
      "toHit": 3,
      "damage": "1d6+1",
-     "type": "piercing"
+     "type": "piercing",
+     "rider": "The target is grappled (escape DC 11). Until this grapple ends, the target is restrained, and the frog can't bite another target."
     }
    ]
   },
@@ -4807,7 +5178,9 @@
      "kind": "melee weapon",
      "toHit": 5,
      "damage": "2d6+3",
-     "type": "bludgeoning"
+     "type": "bludgeoning",
+     "reach": 15,
+     "rider": "If the target is a creature, it is grappled (escape DC 16). Until this grapple ends, the target is restrained, and the octopus can't use its tentacles on another target."
     }
    ]
   },
@@ -4869,7 +5242,16 @@
      "kind": "melee weapon",
      "toHit": 6,
      "damage": "1d4+4",
-     "type": "piercing"
+     "type": "piercing",
+     "reach": 10,
+     "rider": "The target must make a DC 11 Constitution saving throw, taking 10 (3d6) poison damage on a failed save, or half as much damage on a successful one.",
+     "save": {
+      "ability": "con",
+      "dc": 11,
+      "damage": "3d6",
+      "type": "poison",
+      "half": true
+     }
     }
    ]
   },
@@ -4900,7 +5282,12 @@
      "kind": "melee weapon",
      "toHit": 4,
      "damage": "1d4+2",
-     "type": "piercing"
+     "type": "piercing",
+     "rider": "If the target is a creature, it must succeed on a DC 10 Constitution saving throw or contract a disease. Until the disease is cured, the target can't regain hit points except by magical means, and the target's hit point maximum decreases by 3 (1d6) every 24 hours. If the target's hit point maximum drops to 0 as a result of this disease, the target dies.",
+     "save": {
+      "ability": "con",
+      "dc": 10
+     }
     }
    ]
   },
@@ -4932,14 +5319,23 @@
      "kind": "melee weapon",
      "toHit": 4,
      "damage": "1d8+2",
-     "type": "bludgeoning"
+     "type": "bludgeoning",
+     "rider": "The target is grappled (escape DC 12). The scorpion has two claws, each of which can grapple only one target."
     },
     {
      "name": "Sting",
      "kind": "melee weapon",
      "toHit": 4,
      "damage": "1d10+2",
-     "type": "piercing"
+     "type": "piercing",
+     "rider": "The target must make a DC 12 Constitution saving throw, taking 22 (4d10) poison damage on a failed save, or half as much damage on a successful one.",
+     "save": {
+      "ability": "con",
+      "dc": 12,
+      "damage": "4d10",
+      "type": "poison",
+      "half": true
+     }
     }
    ]
   },
@@ -5035,7 +5431,15 @@
      "kind": "melee weapon",
      "toHit": 5,
      "damage": "1d8+3",
-     "type": "piercing"
+     "type": "piercing",
+     "rider": "The target must make a DC 11 Constitution saving throw, taking 9 (2d8) poison damage on a failed save, or half as much damage on a successful one. If the poison damage reduces the target to 0 hit points, the target is stable but poisoned for 1 hour, even after regaining hit points, and is paralyzed while poisoned in this way.",
+     "save": {
+      "ability": "con",
+      "dc": 11,
+      "damage": "2d8",
+      "type": "poison",
+      "half": true
+     }
     }
    ]
   },
@@ -5066,7 +5470,14 @@
      "kind": "melee weapon",
      "toHit": 4,
      "damage": "1d10+2",
-     "type": "piercing"
+     "type": "piercing",
+     "plus": [
+      {
+       "damage": "1d10",
+       "type": "poison"
+      }
+     ],
+     "rider": "The target is grappled (escape DC 13). Until this grapple ends, the target is restrained, and the toad can't bite another target."
     }
    ]
   },
@@ -5135,7 +5546,15 @@
      "kind": "melee weapon",
      "toHit": 4,
      "damage": "1d6+2",
-     "type": "piercing"
+     "type": "piercing",
+     "rider": "The target must make a DC 11 Constitution saving throw, taking 10 (3d6) poison damage on a failed save, or half as much damage on a successful one. If the poison damage reduces the target to 0 hit points, the target is stable but poisoned for 1 hour, even after regaining hit points, and is paralyzed while poisoned in this way.",
+     "save": {
+      "ability": "con",
+      "dc": 11,
+      "damage": "3d6",
+      "type": "poison",
+      "half": true
+     }
     }
    ]
   },
@@ -5197,7 +5616,15 @@
      "kind": "melee weapon",
      "toHit": 3,
      "damage": "1d6+1",
-     "type": "piercing"
+     "type": "piercing",
+     "rider": "The target must make a DC 11 Constitution saving throw, taking 7 (2d6) poison damage on a failed save, or half as much damage on a successful one. If the poison damage reduces the target to 0 hit points, the target is stable but poisoned for 1 hour, even after regaining hit points, and is paralyzed while poisoned in this way.",
+     "save": {
+      "ability": "con",
+      "dc": 11,
+      "damage": "2d6",
+      "type": "poison",
+      "half": true
+     }
     }
    ]
   },
@@ -5228,7 +5655,12 @@
      "kind": "melee weapon",
      "toHit": 2,
      "damage": "5d6",
-     "type": "piercing"
+     "type": "piercing",
+     "rider": "If the target is Medium or smaller, it must succeed on a DC 10 Strength saving throw or be knocked prone. If the target is killed by this damage, it is absorbed into the mouther.",
+     "save": {
+      "ability": "str",
+      "dc": 10
+     }
     }
    ]
   },
@@ -5260,7 +5692,9 @@
      "kind": "melee weapon",
      "toHit": 9,
      "damage": "2d10+5",
-     "type": "bludgeoning"
+     "type": "bludgeoning",
+     "reach": 10,
+     "rider": "If the target is a Medium or smaller creature, it is grappled (escape DC 15). The glabrezu has two pincers, each of which can grapple only one target."
     },
     {
      "name": "Fist",
@@ -5310,14 +5744,22 @@
      "kind": "melee or ranged weapon",
      "toHit": 7,
      "damage": "2d6+4",
-     "type": "piercing"
+     "type": "piercing",
+     "range": 20,
+     "long": 60,
+     "rider": "Or 13 (2d8 + 4) piercing damage if used with two hands to make a melee attack."
     },
     {
      "name": "Shield Bash",
      "kind": "melee weapon",
      "toHit": 7,
      "damage": "2d4+4",
-     "type": "bludgeoning"
+     "type": "bludgeoning",
+     "rider": "If the target is a Medium or smaller creature, it must succeed on a DC 15 Strength saving throw or be knocked prone.",
+     "save": {
+      "ability": "str",
+      "dc": 15
+     }
     }
    ]
   },
@@ -5356,14 +5798,19 @@
      "kind": "melee or ranged weapon",
      "toHit": 4,
      "damage": "1d6+2",
-     "type": "piercing"
+     "type": "piercing",
+     "range": 20,
+     "long": 60,
+     "rider": "Or 6 (1d8 + 2) piercing damage if used with two hands to make a melee attack."
     },
     {
      "name": "Longbow",
      "kind": "ranged weapon",
      "toHit": 3,
      "damage": "1d8+1",
-     "type": "piercing"
+     "type": "piercing",
+     "range": 150,
+     "long": 600
     }
    ]
   },
@@ -5402,7 +5849,14 @@
      "kind": "ranged weapon",
      "toHit": 4,
      "damage": "1d4+2",
-     "type": "piercing"
+     "type": "piercing",
+     "range": 30,
+     "long": 120,
+     "rider": "The target must succeed on a DC 12 Constitution saving throw or be poisoned for 1 minute. The target can repeat the saving throw at the end of each of its turns, ending the effect on itself on a success.",
+     "save": {
+      "ability": "con",
+      "dc": 12
+     }
     }
    ]
   },
@@ -5472,7 +5926,9 @@
      "kind": "ranged weapon",
      "toHit": 4,
      "damage": "1d6+2",
-     "type": "piercing"
+     "type": "piercing",
+     "range": 80,
+     "long": 320
     }
    ]
   },
@@ -5577,7 +6033,14 @@
      "kind": "melee weapon",
      "toHit": 3,
      "damage": "1d6+1",
-     "type": "bludgeoning"
+     "type": "bludgeoning",
+     "plus": [
+      {
+       "damage": "2d6",
+       "type": "acid"
+      }
+     ],
+     "rider": "If the target is wearing nonmagical metal armor, its armor is partly corroded and takes a permanent and cumulative -1 penalty to the AC it offers. The armor is destroyed if the penalty reduces its AC to 10."
     },
     {
      "name": "Actions Pseudopod",
@@ -5621,7 +6084,13 @@
      "kind": "melee weapon",
      "toHit": 4,
      "damage": "1d10+2",
-     "type": "piercing"
+     "type": "piercing",
+     "plus": [
+      {
+       "damage": "1d6",
+       "type": "poison"
+      }
+     ]
     }
    ],
    "immune": [
@@ -5762,7 +6231,13 @@
      "kind": "melee weapon",
      "toHit": 5,
      "damage": "1d4+3",
-     "type": "bludgeoning"
+     "type": "bludgeoning",
+     "plus": [
+      {
+       "damage": "1d4",
+       "type": "piercing"
+      }
+     ]
     }
    ]
   },
@@ -5794,7 +6269,10 @@
      "kind": "melee or ranged weapon",
      "toHit": 3,
      "damage": "1d6+1",
-     "type": "piercing"
+     "type": "piercing",
+     "range": 20,
+     "long": 60,
+     "rider": "Or 5 (1d8 + 1) piercing damage if used with two hands to make a melee attack."
     }
    ]
   },
@@ -5826,7 +6304,16 @@
      "kind": "melee weapon",
      "toHit": 8,
      "damage": "1d8+4",
-     "type": "piercing"
+     "type": "piercing",
+     "reach": 10,
+     "rider": "The target must make a DC 15 Constitution saving throw, taking 45 (10d8) poison damage on a failed save, or half as much damage on a successful one.",
+     "save": {
+      "ability": "con",
+      "dc": 15,
+      "damage": "10d8",
+      "type": "poison",
+      "half": true
+     }
     }
    ],
    "immune": [
@@ -5901,7 +6388,8 @@
      "kind": "melee weapon",
      "toHit": 5,
      "damage": "1d8+3",
-     "type": "slashing"
+     "type": "slashing",
+     "rider": "Or 8 (1d10 + 3) slashing damage if used with two hands."
     },
     {
      "name": "Shortsword",
@@ -5915,7 +6403,9 @@
      "kind": "ranged weapon",
      "toHit": 3,
      "damage": "1d10+1",
-     "type": "piercing"
+     "type": "piercing",
+     "range": 100,
+     "long": 400
     }
    ],
    "resist": [
@@ -6017,7 +6507,13 @@
      "kind": "melee weapon",
      "toHit": 5,
      "damage": "1d8+3",
-     "type": "piercing"
+     "type": "piercing",
+     "plus": [
+      {
+       "damage": "2d6",
+       "type": "fire"
+      }
+     ]
     }
    ],
    "immune": [
@@ -6102,14 +6598,17 @@
      "kind": "melee weapon",
      "toHit": 8,
      "damage": "3d8+5",
-     "type": "bludgeoning"
+     "type": "bludgeoning",
+     "reach": 10
     },
     {
      "name": "Rock",
      "kind": "ranged weapon",
      "toHit": 8,
      "damage": "3d10+5",
-     "type": "bludgeoning"
+     "type": "bludgeoning",
+     "range": 60,
+     "long": 240
     }
    ]
   },
@@ -6172,14 +6671,17 @@
      "kind": "melee weapon",
      "toHit": 3,
      "damage": "1d8+1",
-     "type": "slashing"
+     "type": "slashing",
+     "rider": "Or 6 (1d10 + 1) slashing damage if used with two hands."
     },
     {
      "name": "Longbow",
      "kind": "ranged weapon",
      "toHit": 3,
      "damage": "1d8+1",
-     "type": "piercing"
+     "type": "piercing",
+     "range": 150,
+     "long": 600
     }
    ]
   },
@@ -6237,14 +6739,21 @@
      "kind": "melee weapon",
      "toHit": 10,
      "damage": "2d8+6",
-     "type": "piercing"
+     "type": "piercing",
+     "reach": 10
     },
     {
      "name": "Tail",
      "kind": "melee weapon",
      "toHit": 10,
      "damage": "4d6",
-     "type": "fire"
+     "type": "fire",
+     "reach": 10,
+     "rider": "If the target is a creature other than an undead or a construct, it must succeed on a DC 17 Constitution saving throw or lose 10 (3d6) hit points at the start of each of its turns due to an infernal wound. Each time the devil hits the wounded target with this attack, the damage dealt by the wound increases by 10 (3d6). Any creature can take an action to stanch the wound with a successful DC 12...",
+     "save": {
+      "ability": "con",
+      "dc": 17
+     }
     }
    ],
    "resist": [
@@ -6318,7 +6827,8 @@
      "kind": "melee weapon",
      "toHit": 8,
      "damage": "1d10+5",
-     "type": "piercing"
+     "type": "piercing",
+     "reach": 10
     }
    ]
   },
@@ -6381,21 +6891,40 @@
      "kind": "melee weapon",
      "toHit": 10,
      "damage": "2d6+5",
-     "type": "piercing"
+     "type": "piercing",
+     "plus": [
+      {
+       "damage": "3d6",
+       "type": "cold"
+      }
+     ]
     },
     {
      "name": "Claws",
      "kind": "melee weapon",
      "toHit": 10,
      "damage": "2d4+5",
-     "type": "slashing"
+     "type": "slashing",
+     "plus": [
+      {
+       "damage": "3d6",
+       "type": "cold"
+      }
+     ]
     },
     {
      "name": "Tail",
      "kind": "melee weapon",
      "toHit": 10,
      "damage": "2d6+5",
-     "type": "bludgeoning"
+     "type": "bludgeoning",
+     "reach": 10,
+     "plus": [
+      {
+       "damage": "3d6",
+       "type": "cold"
+      }
+     ]
     }
    ],
    "resist": [
@@ -6436,7 +6965,13 @@
      "kind": "melee weapon",
      "toHit": 3,
      "damage": "1d4+1",
-     "type": "slashing"
+     "type": "slashing",
+     "plus": [
+      {
+       "damage": "1d4",
+       "type": "cold"
+      }
+     ]
     }
    ],
    "immune": [
@@ -6475,7 +7010,15 @@
      "kind": "melee weapon",
      "toHit": 5,
      "damage": "1d4+3",
-     "type": "piercing"
+     "type": "piercing",
+     "rider": "The target must make on a DC 11 Constitution saving throw, taking 10 (3d6) poison damage on a failed save, or half as much damage on a successful one.",
+     "save": {
+      "ability": "con",
+      "dc": 11,
+      "damage": "3d6",
+      "type": "poison",
+      "half": true
+     }
     }
    ],
    "resist": [
@@ -6563,7 +7106,8 @@
      "kind": "melee weapon",
      "toHit": 13,
      "damage": "3d10+7",
-     "type": "slashing"
+     "type": "slashing",
+     "reach": 10
     }
    ],
    "immune": [
@@ -6673,7 +7217,9 @@
      "kind": "ranged weapon",
      "toHit": 2,
      "damage": "1d10",
-     "type": "piercing"
+     "type": "piercing",
+     "range": 100,
+     "long": 400
     }
    ]
   },
@@ -6711,7 +7257,9 @@
      "kind": "ranged weapon",
      "toHit": 4,
      "damage": "1d4+2",
-     "type": "bludgeoning"
+     "type": "bludgeoning",
+     "range": 30,
+     "long": 120
     }
    ]
   },
@@ -6743,14 +7291,21 @@
      "kind": "melee weapon",
      "toHit": 17,
      "damage": "3d8+10",
-     "type": "piercing"
+     "type": "piercing",
+     "rider": "If the target is a Large or smaller creature grappled by the kraken, that creature is swallowed, and the grapple ends. While swallowed, the creature is blinded and restrained, it has total cover against attacks and other effects outside the kraken, and it takes 42 (12d6) acid damage at the start of each of the kraken's turns. If the kraken takes 50 damage or more on a single turn from a...",
+     "save": {
+      "ability": "con",
+      "dc": 25
+     }
     },
     {
      "name": "Tentacle",
      "kind": "melee weapon",
      "toHit": 17,
      "damage": "3d6+10",
-     "type": "bludgeoning"
+     "type": "bludgeoning",
+     "reach": 30,
+     "rider": "The target is grappled (escape DC 18). Until this grapple ends, the target is restrained. The kraken has ten tentacles, each of which can grapple one target."
     }
    ],
    "immune": [
@@ -6858,7 +7413,12 @@
      "kind": "melee spell",
      "toHit": 12,
      "damage": "3d6",
-     "type": "cold"
+     "type": "cold",
+     "rider": "The target must succeed on a DC 18 Constitution saving throw or be paralyzed for 1 minute. The target can repeat the saving throw at the end of each of its turns, ending the effect on itself on a success.",
+     "save": {
+      "ability": "con",
+      "dc": 18
+     }
     }
    ],
    "resist": [
@@ -6975,7 +7535,9 @@
      "kind": "melee or ranged weapon",
      "toHit": 4,
      "damage": "1d6+2",
-     "type": "piercing"
+     "type": "piercing",
+     "range": 30,
+     "long": 120
     },
     {
      "name": "Spiked Shield",
@@ -7035,7 +7597,13 @@
      "kind": "melee weapon",
      "toHit": 3,
      "damage": "1d4+1",
-     "type": "slashing"
+     "type": "slashing",
+     "plus": [
+      {
+       "damage": "1d4",
+       "type": "fire"
+      }
+     ]
     }
    ],
    "immune": [
@@ -7074,7 +7642,8 @@
      "kind": "melee weapon",
      "toHit": 4,
      "damage": "2d6",
-     "type": "fire"
+     "type": "fire",
+     "rider": "If the target is a creature or a flammable object, it ignites. Until a creature takes an action to douse the fire, the target takes 3 (1d6) fire damage at the end of each of its turns."
     }
    ],
    "resist": [
@@ -7114,7 +7683,8 @@
      "kind": "melee weapon",
      "toHit": 10,
      "damage": "4d8+7",
-     "type": "piercing"
+     "type": "piercing",
+     "reach": 10
     },
     {
      "name": "Stomp",
@@ -7167,7 +7737,9 @@
      "kind": "ranged weapon",
      "toHit": 5,
      "damage": "1d8+3",
-     "type": "piercing"
+     "type": "piercing",
+     "range": 100,
+     "long": 200
     }
    ]
   },
@@ -7206,7 +7778,9 @@
      "kind": "melee weapon",
      "toHit": 9,
      "damage": "2d10+4",
-     "type": "bludgeoning"
+     "type": "bludgeoning",
+     "reach": 10,
+     "rider": "If the target is Medium or smaller, it is grappled (escape DC 19). Until this grapple ends, the target is restrained, the marilith can automatically hit the target with its tail, and the marilith can't make tail attacks against other targets."
     }
    ],
    "resist": [
@@ -7248,7 +7822,12 @@
      "kind": "melee weapon",
      "toHit": 3,
      "damage": "1d6+1",
-     "type": "piercing"
+     "type": "piercing",
+     "rider": "If the target is a creature, it must succeed on a DC 11 Strength saving throw or be knocked prone.",
+     "save": {
+      "ability": "str",
+      "dc": 11
+     }
     }
    ]
   },
@@ -7280,7 +7859,13 @@
      "kind": "melee weapon",
      "toHit": 5,
      "damage": "1d4+2",
-     "type": "piercing"
+     "type": "piercing",
+     "plus": [
+      {
+       "damage": "4d6",
+       "type": "poison"
+      }
+     ]
     },
     {
      "name": "Shortsword",
@@ -7294,7 +7879,15 @@
      "kind": "ranged weapon",
      "toHit": 5,
      "damage": "1d8+2",
-     "type": "piercing"
+     "type": "piercing",
+     "range": 150,
+     "long": 600,
+     "plus": [
+      {
+       "damage": "2d6",
+       "type": "poison"
+      }
+     ]
     }
    ]
   },
@@ -7325,7 +7918,10 @@
      "kind": "melee or ranged weapon",
      "toHit": 2,
      "damage": "1d6",
-     "type": "piercing"
+     "type": "piercing",
+     "range": 20,
+     "long": 60,
+     "rider": "Or 4 (1d8) piercing damage if used with two hands to make a melee attack."
     }
    ]
   },
@@ -7371,7 +7967,10 @@
      "kind": "melee or ranged weapon",
      "toHit": 6,
      "damage": "2d6+4",
-     "type": "piercing"
+     "type": "piercing",
+     "range": 20,
+     "long": 60,
+     "rider": "If the target is a Huge or smaller creature, it must succeed on a Strength contest against the merrow or be pulled up to 20 feet toward the merrow."
     }
    ]
   },
@@ -7403,14 +8002,21 @@
      "kind": "melee weapon",
      "toHit": 5,
      "damage": "1d8+3",
-     "type": "bludgeoning"
+     "type": "bludgeoning",
+     "rider": "If the mimic is in object form, the target is subjected to its Adhesive trait."
     },
     {
      "name": "Bite",
      "kind": "melee weapon",
      "toHit": 5,
      "damage": "1d8+3",
-     "type": "piercing"
+     "type": "piercing",
+     "plus": [
+      {
+       "damage": "1d8",
+       "type": "acid"
+      }
+     ]
     }
    ],
    "immune": [
@@ -7551,7 +8157,18 @@
      "kind": "melee weapon",
      "toHit": 5,
      "damage": "2d6+3",
-     "type": "bludgeoning"
+     "type": "bludgeoning",
+     "plus": [
+      {
+       "damage": "3d6",
+       "type": "necrotic"
+      }
+     ],
+     "rider": "If the target is a creature, it must succeed on a DC 12 Constitution saving throw or be cursed with mummy rot. The cursed target can't regain hit points, and its hit point maximum decreases by 10 (3d6) for every 24 hours that elapse. If the curse reduces the target's hit point maximum to 0, the target dies, and its body turns to dust. The curse lasts until removed by the remove curse spell or...",
+     "save": {
+      "ability": "con",
+      "dc": 12
+     }
     }
    ],
    "resist": [
@@ -7595,7 +8212,18 @@
      "kind": "melee weapon",
      "toHit": 9,
      "damage": "3d6+4",
-     "type": "bludgeoning"
+     "type": "bludgeoning",
+     "plus": [
+      {
+       "damage": "6d6",
+       "type": "necrotic"
+      }
+     ],
+     "rider": "If the target is a creature, it must succeed on a DC 16 Constitution saving throw or be cursed with mummy rot. The cursed target can't regain hit points, and its hit point maximum decreases by 10 (3d6) for every 24 hours that elapse. If the curse reduces the target's hit point maximum to 0, the target dies, and its body turns to dust. The curse lasts until removed by the remove curse spell or...",
+     "save": {
+      "ability": "con",
+      "dc": 16
+     }
     }
    ],
    "immune": [
@@ -7644,7 +8272,8 @@
      "kind": "melee weapon",
      "toHit": 10,
      "damage": "3d6+5",
-     "type": "slashing"
+     "type": "slashing",
+     "reach": 10
     }
    ],
    "resist": [
@@ -7726,7 +8355,13 @@
      "kind": "melee weapon",
      "toHit": 6,
      "damage": "2d8+4",
-     "type": "bludgeoning"
+     "type": "bludgeoning",
+     "plus": [
+      {
+       "damage": "2d6",
+       "type": "fire"
+      }
+     ]
     }
    ],
    "immune": [
@@ -7792,7 +8427,13 @@
      "kind": "melee weapon",
      "toHit": 4,
      "damage": "2d6+2",
-     "type": "bludgeoning"
+     "type": "bludgeoning",
+     "plus": [
+      {
+       "damage": "1d6",
+       "type": "acid"
+      }
+     ]
     }
    ],
    "resist": [
@@ -7860,7 +8501,9 @@
      "kind": "melee or ranged weapon",
      "toHit": 6,
      "damage": "2d6+4",
-     "type": "piercing"
+     "type": "piercing",
+     "range": 30,
+     "long": 120
     }
    ]
   },
@@ -7933,7 +8576,9 @@
      "kind": "melee weapon",
      "toHit": 7,
      "damage": "2d10+4",
-     "type": "slashing"
+     "type": "slashing",
+     "reach": 10,
+     "rider": "Or 9 (1d10 + 4) slashing damage in Small or Medium form."
     }
    ]
   },
@@ -7972,7 +8617,9 @@
      "kind": "melee or ranged weapon",
      "toHit": 5,
      "damage": "1d6+3",
-     "type": "piercing"
+     "type": "piercing",
+     "range": 30,
+     "long": 120
     }
    ]
   },
@@ -8004,14 +8651,27 @@
      "kind": "melee weapon",
      "toHit": 6,
      "damage": "2d8+3",
-     "type": "piercing"
+     "type": "piercing",
+     "rider": "If the target is a creature, it must succeed on a DC 15 Constitution saving throw against disease or become poisoned until the disease is cured. Every 24 hours that elapse, the target must repeat the saving throw, reducing its hit point maximum by 5 (1d10) on a failure. The disease is cured on a success. The target dies if the disease reduces its hit point maximum to 0. This reduction to the...",
+     "save": {
+      "ability": "con",
+      "dc": 15
+     }
     },
     {
      "name": "Tentacle",
      "kind": "melee weapon",
      "toHit": 6,
      "damage": "1d8+3",
-     "type": "bludgeoning"
+     "type": "bludgeoning",
+     "reach": 10,
+     "plus": [
+      {
+       "damage": "1d8",
+       "type": "piercing"
+      }
+     ],
+     "rider": "If the target is Medium or smaller, it is grappled (escape DC 13) and restrained until the grapple ends. The otyugh has two tentacles, each of which can grapple one target."
     }
    ]
   },
@@ -8173,7 +8833,15 @@
      "kind": "melee weapon",
      "toHit": 4,
      "damage": "1d10+2",
-     "type": "piercing"
+     "type": "piercing",
+     "rider": "The target must make a DC 11 Constitution saving throw, taking 18 (4d8) poison damage on a failed save, or half as much damage on a successful one. If the poison damage reduces the target to 0 hit points, the target is stable but poisoned for 1 hour, even after regaining hit points, and is paralyzed while poisoned in this way.",
+     "save": {
+      "ability": "con",
+      "dc": 11,
+      "damage": "4d8",
+      "type": "poison",
+      "half": true
+     }
     }
    ]
   },
@@ -8205,21 +8873,34 @@
      "kind": "melee weapon",
      "toHit": 14,
      "damage": "4d6+8",
-     "type": "piercing"
+     "type": "piercing",
+     "rider": "The target must succeed on a DC 21 Constitution saving throw or become poisoned. While poisoned in this way, the target can't regain hit points, and it takes 21 (6d6) poison damage at the start of each of its turns. The poisoned target can repeat the saving throw at the end of each of its turns, ending the effect on itself on a success.",
+     "save": {
+      "ability": "con",
+      "dc": 21
+     }
     },
     {
      "name": "Mace",
      "kind": "melee weapon",
      "toHit": 14,
      "damage": "2d6+8",
-     "type": "bludgeoning"
+     "type": "bludgeoning",
+     "reach": 10,
+     "plus": [
+      {
+       "damage": "6d6",
+       "type": "fire"
+      }
+     ]
     },
     {
      "name": "Tail",
      "kind": "melee weapon",
      "toHit": 14,
      "damage": "3d10+8",
-     "type": "bludgeoning"
+     "type": "bludgeoning",
+     "reach": 10
     }
    ],
    "resist": [
@@ -8261,7 +8942,13 @@
      "kind": "melee weapon",
      "toHit": 12,
      "damage": "4d6+7",
-     "type": "slashing"
+     "type": "slashing",
+     "plus": [
+      {
+       "damage": "5d8",
+       "type": "radiant"
+      }
+     ]
     }
    ],
    "resist": [
@@ -8299,7 +8986,8 @@
      "kind": "melee weapon",
      "toHit": 6,
      "damage": "3d6+4",
-     "type": "piercing"
+     "type": "piercing",
+     "reach": 10
     }
    ]
   },
@@ -8452,7 +9140,12 @@
      "kind": "melee weapon",
      "toHit": 4,
      "damage": "1d4+2",
-     "type": "piercing"
+     "type": "piercing",
+     "rider": "The target must succeed on a DC 11 Constitution saving throw or become poisoned for 1 hour. If the saving throw fails by 5 or more, the target falls unconscious for the same duration, or until it takes damage or another creature uses an action to shake it awake.",
+     "save": {
+      "ability": "con",
+      "dc": 11
+     }
     }
    ]
   },
@@ -8484,14 +9177,29 @@
      "kind": "melee weapon",
      "toHit": 9,
      "damage": "3d8+9",
-     "type": "piercing"
+     "type": "piercing",
+     "reach": 10,
+     "rider": "If the target is a Large or smaller creature, it must succeed on a DC 19 Dexterity saving throw or be swallowed by the worm. A swallowed creature is blinded and restrained, it has total cover against attacks and other effects outside the worm, and it takes 21 (6d6) acid damage at the start of each of the worm's turns. If the worm takes 30 damage or more on a single turn from a creature inside...",
+     "save": {
+      "ability": "dex",
+      "dc": 19
+     }
     },
     {
      "name": "Tail Stinger",
      "kind": "melee weapon",
      "toHit": 9,
      "damage": "3d6+9",
-     "type": "piercing"
+     "type": "piercing",
+     "reach": 10,
+     "rider": "The target must make a DC 19 Constitution saving throw, taking 42 (12d6) poison damage on a failed save, or half as much damage on a successful one.",
+     "save": {
+      "ability": "con",
+      "dc": 19,
+      "damage": "12d6",
+      "type": "poison",
+      "half": true
+     }
     }
    ]
   },
@@ -8522,7 +9230,15 @@
      "kind": "melee weapon",
      "toHit": 4,
      "damage": "1d4+3",
-     "type": "piercing"
+     "type": "piercing",
+     "rider": "The target must succeed on a DC 10 Constitution saving throw or take 5 (2d4) poison damage and become poisoned for 1 minute. The target can repeat the saving throw at the end of each of its turns, ending the effect on itself on a success.",
+     "save": {
+      "ability": "con",
+      "dc": 10,
+      "damage": "2d4",
+      "type": "poison",
+      "half": false
+     }
     }
    ],
    "resist": [
@@ -8587,7 +9303,8 @@
      "kind": "melee weapon",
      "toHit": 7,
      "damage": "2d6+2",
-     "type": "slashing"
+     "type": "slashing",
+     "rider": "The target is cursed if it is a creature. The magical curse takes effect whenever the target takes a short or long rest, filling the target's thoughts with horrible images and dreams. The cursed target gains no benefit from finishing a short or long rest. The curse lasts until it is lifted by a remove curse spell or similar magic."
     }
    ],
    "immune": [
@@ -8668,7 +9385,13 @@
      "kind": "melee weapon",
      "toHit": 6,
      "damage": "1d10+4",
-     "type": "piercing"
+     "type": "piercing",
+     "plus": [
+      {
+       "damage": "1d6",
+       "type": "fire"
+      }
+     ]
     }
    ],
    "immune": [
@@ -8735,7 +9458,15 @@
      "kind": "melee weapon",
      "toHit": 11,
      "damage": "6d10+7",
-     "type": "piercing"
+     "type": "piercing",
+     "reach": 10,
+     "plus": [
+      {
+       "damage": "3d6",
+       "type": "fire"
+      }
+     ],
+     "rider": "If the target is a creature, it is grappled (escape DC 17). Until this grapple ends, the target is restrained, and the remorhaz can't bite another target."
     }
    ],
    "immune": [
@@ -8834,14 +9565,16 @@
      "kind": "melee weapon",
      "toHit": 13,
      "damage": "4d8+9",
-     "type": "piercing"
+     "type": "piercing",
+     "reach": 10
     },
     {
      "name": "Talons",
      "kind": "melee weapon",
      "toHit": 13,
      "damage": "4d6+9",
-     "type": "slashing"
+     "type": "slashing",
+     "rider": "The target is grappled (escape DC 19). Until this grapple ends, the target is restrained, and the roc can't use its talons on another target."
     }
    ]
   },
@@ -9039,14 +9772,24 @@
      "kind": "melee or ranged weapon",
      "toHit": 7,
      "damage": "2d6+4",
-     "type": "piercing"
+     "type": "piercing",
+     "range": 20,
+     "rider": "Or 13 (2d8 + 4) piercing damage if used with two hands to make a melee attack, plus 3 (1d6) fire damage."
     },
     {
      "name": "Tail",
      "kind": "melee weapon",
      "toHit": 7,
      "damage": "2d6+4",
-     "type": "bludgeoning"
+     "type": "bludgeoning",
+     "reach": 10,
+     "plus": [
+      {
+       "damage": "2d6",
+       "type": "fire"
+      }
+     ],
+     "rider": "The target is grappled (escape DC 14). Until this grapple ends, the target is restrained, the salamander can automatically hit the target with its tail, and the salamander can't make tail attacks against other targets."
     }
    ],
    "resist": [
@@ -9103,7 +9846,9 @@
      "kind": "ranged weapon",
      "toHit": 5,
      "damage": "1d6+3",
-     "type": "piercing"
+     "type": "piercing",
+     "range": 80,
+     "long": 320
     }
    ]
   },
@@ -9250,7 +9995,8 @@
      "kind": "melee weapon",
      "toHit": 4,
      "damage": "2d6+2",
-     "type": "necrotic"
+     "type": "necrotic",
+     "rider": "The target's Strength score is reduced by 1d4. The target dies if this reduces its Strength to 0. Otherwise, the reduction lasts until the target finishes a short or long rest. If a non--evil humanoid dies from this attack, a new shadow rises from the corpse 1d4 hours later."
     }
    ],
    "resist": [
@@ -9437,7 +10183,9 @@
      "kind": "ranged weapon",
      "toHit": 4,
      "damage": "1d6+2",
-     "type": "piercing"
+     "type": "piercing",
+     "range": 80,
+     "long": 320
     }
    ],
    "immune": [
@@ -9475,14 +10223,33 @@
      "kind": "melee weapon",
      "toHit": 15,
      "damage": "4d6+8",
-     "type": "slashing"
+     "type": "slashing",
+     "plus": [
+      {
+       "damage": "6d8",
+       "type": "radiant"
+      }
+     ]
     },
     {
      "name": "Slaying Longbow",
      "kind": "ranged weapon",
      "toHit": 13,
      "damage": "2d8+6",
-     "type": "piercing"
+     "type": "piercing",
+     "range": 150,
+     "long": 600,
+     "plus": [
+      {
+       "damage": "6d8",
+       "type": "radiant"
+      }
+     ],
+     "rider": "If the target is a creature that has 100 hit points or fewer, it must succeed on a DC 15 Constitution saving throw or die.",
+     "save": {
+      "ability": "con",
+      "dc": 15
+     }
     }
    ],
    "resist": [
@@ -9523,7 +10290,12 @@
      "kind": "melee spell",
      "toHit": 4,
      "damage": "3d6",
-     "type": "necrotic"
+     "type": "necrotic",
+     "rider": "The target must succeed on a DC 10 Constitution saving throw or its hit point maximum is reduced by an amount equal to the damage taken. This reduction lasts until the creature finishes a long rest. The target dies if this effect reduces its hit point maximum to 0.",
+     "save": {
+      "ability": "con",
+      "dc": 10
+     }
     }
    ],
    "resist": [
@@ -9591,7 +10363,16 @@
      "kind": "melee weapon",
      "toHit": 7,
      "damage": "1d6+4",
-     "type": "piercing"
+     "type": "piercing",
+     "reach": 10,
+     "rider": "The target must make a DC 13 Constitution saving throw, taking 31 (7d8) poison damage on a failed save, or half as much damage on a successful one.",
+     "save": {
+      "ability": "con",
+      "dc": 13,
+      "damage": "7d8",
+      "type": "poison",
+      "half": true
+     }
     }
    ],
    "immune": [
@@ -9655,7 +10436,9 @@
      "kind": "ranged weapon",
      "toHit": 4,
      "damage": "1d6+2",
-     "type": "piercing"
+     "type": "piercing",
+     "range": 30,
+     "long": 120
     }
    ]
   },
@@ -9686,7 +10469,13 @@
      "kind": "melee weapon",
      "toHit": 2,
      "damage": "1d4",
-     "type": "slashing"
+     "type": "slashing",
+     "plus": [
+      {
+       "damage": "1d4",
+       "type": "fire"
+      }
+     ]
     }
    ],
    "immune": [
@@ -9722,7 +10511,8 @@
      "kind": "melee weapon",
      "toHit": 5,
      "damage": "1d4+3",
-     "type": "piercing"
+     "type": "piercing",
+     "rider": "The stirge attaches to the target. While attached, the stirge doesn't attack. Instead, at the start of each of the stirge's turns, the target loses 5 (1d4 + 3) hit points due to blood loss. The stirge can detach itself by spending 5 feet of its movement. It does so after it drains 10 hit points of blood from the target or the target dies. A creature, including the target, can use its action to..."
     }
    ]
   },
@@ -9754,14 +10544,22 @@
      "kind": "melee weapon",
      "toHit": 9,
      "damage": "3d8+6",
-     "type": "bludgeoning"
+     "type": "bludgeoning",
+     "reach": 15
     },
     {
      "name": "Rock",
      "kind": "ranged weapon",
      "toHit": 9,
      "damage": "4d10+6",
-     "type": "bludgeoning"
+     "type": "bludgeoning",
+     "range": 60,
+     "long": 240,
+     "rider": "If the target is a creature, it must succeed on a DC 17 Strength saving throw or be knocked prone.",
+     "save": {
+      "ability": "str",
+      "dc": 17
+     }
     }
    ]
   },
@@ -9846,14 +10644,17 @@
      "kind": "melee weapon",
      "toHit": 14,
      "damage": "6d6+9",
-     "type": "slashing"
+     "type": "slashing",
+     "reach": 10
     },
     {
      "name": "Rock",
      "kind": "ranged weapon",
      "toHit": 14,
      "damage": "4d12+9",
-     "type": "bludgeoning"
+     "type": "bludgeoning",
+     "range": 60,
+     "long": 240
     }
    ],
    "resist": [
@@ -9932,7 +10733,8 @@
      "kind": "melee weapon",
      "toHit": 4,
      "damage": "2d4",
-     "type": "piercing"
+     "type": "piercing",
+     "rider": "Or 2 (1d4) piercing damage if the swarm has half of its hit points or fewer."
     }
    ],
    "resist": [
@@ -9969,7 +10771,8 @@
      "kind": "melee weapon",
      "toHit": 3,
      "damage": "4d4",
-     "type": "piercing"
+     "type": "piercing",
+     "rider": "Or 5 (2d4) piercing damage if the swarm has half of its hit points or fewer."
     }
    ],
    "resist": [
@@ -10005,7 +10808,15 @@
      "kind": "melee weapon",
      "toHit": 6,
      "damage": "2d6",
-     "type": "piercing"
+     "type": "piercing",
+     "rider": "Or 3 (1d6) piercing damage if the swarm has half of its hit points or fewer. The target must make a DC 10 Constitution saving throw, taking 14 (4d6) poison damage on a failed save, or half as much damage on a successful one.",
+     "save": {
+      "ability": "con",
+      "dc": 10,
+      "damage": "4d6",
+      "type": "poison",
+      "half": true
+     }
     }
    ],
    "resist": [
@@ -10068,7 +10879,8 @@
      "kind": "melee weapon",
      "toHit": 2,
      "damage": "2d6",
-     "type": "piercing"
+     "type": "piercing",
+     "rider": "Or 3 (1d6) piercing damage if the swarm has half of its hit points or fewer."
     }
    ],
    "resist": [
@@ -10104,7 +10916,8 @@
      "kind": "melee weapon",
      "toHit": 4,
      "damage": "2d6",
-     "type": "piercing"
+     "type": "piercing",
+     "rider": "Or 3 (1d6) piercing damage if the swarm has half of its hit points or fewer. Variant: Insect Swarms Different kinds of insects can gather in swarms, and each swarm has the special characteristics described below."
     }
    ],
    "resist": [
@@ -10141,28 +10954,38 @@
      "kind": "melee weapon",
      "toHit": 19,
      "damage": "4d12+10",
-     "type": "piercing"
+     "type": "piercing",
+     "reach": 10,
+     "rider": "If the target is a creature, it is grappled (escape DC 20). Until this grapple ends, the target is restrained, and the tarrasque can't bite another target."
     },
     {
      "name": "Claw",
      "kind": "melee weapon",
      "toHit": 19,
      "damage": "4d8+10",
-     "type": "slashing"
+     "type": "slashing",
+     "reach": 15
     },
     {
      "name": "Horns",
      "kind": "melee weapon",
      "toHit": 19,
      "damage": "4d10+10",
-     "type": "piercing"
+     "type": "piercing",
+     "reach": 10
     },
     {
      "name": "Tail",
      "kind": "melee weapon",
      "toHit": 19,
      "damage": "4d6+10",
-     "type": "bludgeoning"
+     "type": "bludgeoning",
+     "reach": 20,
+     "rider": "If the target is a creature, it must succeed on a DC 20 Strength saving throw or be knocked prone.",
+     "save": {
+      "ability": "str",
+      "dc": 20
+     }
     }
    ],
    "immune": [
@@ -10208,7 +11031,9 @@
      "kind": "ranged weapon",
      "toHit": 2,
      "damage": "1d10",
-     "type": "piercing"
+     "type": "piercing",
+     "range": 100,
+     "long": 400
     }
    ]
   },
@@ -10285,7 +11110,9 @@
      "kind": "ranged weapon",
      "toHit": 10,
      "damage": "4d10+6",
-     "type": "bludgeoning"
+     "type": "bludgeoning",
+     "range": 60,
+     "long": 180
     }
    ],
    "resist": [
@@ -10324,7 +11151,10 @@
      "kind": "melee or ranged weapon",
      "toHit": 3,
      "damage": "1d6+1",
-     "type": "piercing"
+     "type": "piercing",
+     "range": 20,
+     "long": 60,
+     "rider": "Or 5 (1d8 + 1) piercing damage if used with two hands to make a melee attack."
     }
    ]
   },
@@ -10433,7 +11263,9 @@
      "kind": "melee weapon",
      "toHit": 10,
      "damage": "4d12+7",
-     "type": "piercing"
+     "type": "piercing",
+     "reach": 10,
+     "rider": "If the target is a Medium or smaller creature, it is grappled (escape DC 17). Until this grapple ends, the target is restrained, and the tyrannosaurus can't bite another target."
     }
    ]
   },
@@ -10506,7 +11338,8 @@
      "kind": "melee weapon",
      "toHit": 9,
      "damage": "1d8+4",
-     "type": "bludgeoning"
+     "type": "bludgeoning",
+     "rider": "Instead of dealing damage, the vampire can grapple the target (escape DC 18)."
     }
    ],
    "resist": [
@@ -10544,14 +11377,22 @@
      "kind": "melee weapon",
      "toHit": 6,
      "damage": "2d4+3",
-     "type": "slashing"
+     "type": "slashing",
+     "rider": "Instead of dealing damage, the vampire can grapple the target (escape DC 13)."
     },
     {
      "name": "Bite",
      "kind": "melee weapon",
      "toHit": 6,
      "damage": "1d6+3",
-     "type": "piercing"
+     "type": "piercing",
+     "plus": [
+      {
+       "damage": "2d6",
+       "type": "necrotic"
+      }
+     ],
+     "rider": "The target's hit point maximum is reduced by an amount equal to the necrotic damage taken, and the vampire regains hit points equal to that amount. The reduction lasts until the target finishes a long rest. The target dies if this effect reduces its hit point maximum to 0."
     }
    ],
    "resist": [
@@ -10589,7 +11430,8 @@
      "kind": "melee weapon",
      "toHit": 5,
      "damage": "1d8+3",
-     "type": "slashing"
+     "type": "slashing",
+     "rider": "Or 8 (1d10 + 3) slashing damage if used with two hands."
     },
     {
      "name": "Shortsword",
@@ -10603,7 +11445,9 @@
      "kind": "ranged weapon",
      "toHit": 3,
      "damage": "1d10+1",
-     "type": "piercing"
+     "type": "piercing",
+     "range": 100,
+     "long": 400
     }
    ]
   },
@@ -10634,7 +11478,8 @@
      "kind": "melee weapon",
      "toHit": 2,
      "damage": "1d8",
-     "type": "necrotic"
+     "type": "necrotic",
+     "reach": 10
     }
    ]
   },
@@ -10878,7 +11723,12 @@
      "kind": "melee weapon",
      "toHit": 7,
      "damage": "2d10+4",
-     "type": "piercing"
+     "type": "piercing",
+     "rider": "If the target is a humanoid, it must succeed on a DC 14 Constitution saving throw or be cursed with werebear lycanthropy.",
+     "save": {
+      "ability": "con",
+      "dc": 14
+     }
     },
     {
      "name": "Claw (Bear or Hybrid Form Only)",
@@ -10935,7 +11785,12 @@
      "kind": "melee weapon",
      "toHit": 5,
      "damage": "2d6+3",
-     "type": "slashing"
+     "type": "slashing",
+     "rider": "If the target is a humanoid, it must succeed on a DC 12 Constitution saving throw or be cursed with wereboar lycanthropy.",
+     "save": {
+      "ability": "con",
+      "dc": 12
+     }
     }
    ],
    "immune": [
@@ -10971,7 +11826,12 @@
      "kind": "melee weapon",
      "toHit": 4,
      "damage": "1d4+2",
-     "type": "piercing"
+     "type": "piercing",
+     "rider": "If the target is a humanoid, it must succeed on a DC 11 Constitution saving throw or be cursed with wererat lycanthropy.",
+     "save": {
+      "ability": "con",
+      "dc": 11
+     }
     },
     {
      "name": "Shortsword (Humanoid or Hybrid Form Only)",
@@ -11021,7 +11881,12 @@
      "kind": "melee weapon",
      "toHit": 5,
      "damage": "1d10+3",
-     "type": "piercing"
+     "type": "piercing",
+     "rider": "If the target is a humanoid, it must succeed on a DC 13 Constitution saving throw or be cursed with weretiger lycanthropy.",
+     "save": {
+      "ability": "con",
+      "dc": 13
+     }
     },
     {
      "name": "Claw (Tiger or Hybrid Form Only)",
@@ -11042,7 +11907,9 @@
      "kind": "ranged weapon",
      "toHit": 4,
      "damage": "1d8+2",
-     "type": "piercing"
+     "type": "piercing",
+     "range": 150,
+     "long": 600
     },
     {
      "name": "Bite (Wolf or Hybrid Form Only)",
@@ -11099,7 +11966,12 @@
      "kind": "melee weapon",
      "toHit": 4,
      "damage": "1d8+2",
-     "type": "piercing"
+     "type": "piercing",
+     "rider": "If the target is a humanoid, it must succeed on a DC 12 Constitution saving throw or be cursed with werewolf lycanthropy.",
+     "save": {
+      "ability": "con",
+      "dc": 12
+     }
     },
     {
      "name": "Claws (Hybrid Form Only)",
@@ -11113,7 +11985,10 @@
      "kind": "melee or ranged weapon",
      "toHit": 4,
      "damage": "1d6+2",
-     "type": "piercing"
+     "type": "piercing",
+     "range": 20,
+     "long": 60,
+     "rider": "Or 6 (1d8 + 2) piercing damage if used with two hands to make a melee attack."
     }
    ],
    "immune": [
@@ -11150,7 +12025,13 @@
      "kind": "melee weapon",
      "toHit": 4,
      "damage": "1d10+2",
-     "type": "piercing"
+     "type": "piercing",
+     "plus": [
+      {
+       "damage": "1d4",
+       "type": "cold"
+      }
+     ]
     }
    ],
    "immune": [
@@ -11185,21 +12066,29 @@
      "kind": "melee weapon",
      "toHit": 4,
      "damage": "1d6+2",
-     "type": "necrotic"
+     "type": "necrotic",
+     "rider": "The target must succeed on a DC 13 Constitution saving throw or its hit point maximum is reduced by an amount equal to the damage taken. This reduction lasts until the target finishes a long rest. The target dies if this effect reduces its hit point maximum to 0. A humanoid slain by this attack rises 24 hours later as a zombie under the wight's control, unless the humanoid is restored to life...",
+     "save": {
+      "ability": "con",
+      "dc": 13
+     }
     },
     {
      "name": "Longsword",
      "kind": "melee weapon",
      "toHit": 4,
      "damage": "1d8+2",
-     "type": "slashing"
+     "type": "slashing",
+     "rider": "Or 7 (1d10 + 2) slashing damage if used with two hands."
     },
     {
      "name": "Longbow",
      "kind": "ranged weapon",
      "toHit": 4,
      "damage": "1d8+2",
-     "type": "piercing"
+     "type": "piercing",
+     "range": 150,
+     "long": 600
     }
    ],
    "resist": [
@@ -11276,7 +12165,12 @@
      "kind": "melee weapon",
      "toHit": 6,
      "damage": "2d6+4",
-     "type": "piercing"
+     "type": "piercing",
+     "rider": "If the target is a creature, it must succeed on a DC 14 Strength saving throw or be knocked prone.",
+     "save": {
+      "ability": "str",
+      "dc": 14
+     }
     }
    ],
    "immune": [
@@ -11311,7 +12205,12 @@
      "kind": "melee weapon",
      "toHit": 4,
      "damage": "2d4+2",
-     "type": "piercing"
+     "type": "piercing",
+     "rider": "If the target is a creature, it must succeed on a DC 11 Strength saving throw or be knocked prone.",
+     "save": {
+      "ability": "str",
+      "dc": 11
+     }
     }
    ]
   },
@@ -11365,7 +12264,12 @@
      "kind": "melee weapon",
      "toHit": 6,
      "damage": "4d8+3",
-     "type": "necrotic"
+     "type": "necrotic",
+     "rider": "The target must succeed on a DC 14 Constitution saving throw or its hit point maximum is reduced by an amount equal to the damage taken. This reduction lasts until the target finishes a long rest. The target dies if this effect reduces its hit point maximum to 0.",
+     "save": {
+      "ability": "con",
+      "dc": 14
+     }
     }
    ],
    "resist": [
@@ -11411,7 +12315,8 @@
      "kind": "melee weapon",
      "toHit": 7,
      "damage": "2d6+4",
-     "type": "piercing"
+     "type": "piercing",
+     "reach": 10
     },
     {
      "name": "Claws",
@@ -11425,7 +12330,16 @@
      "kind": "melee weapon",
      "toHit": 7,
      "damage": "2d6+4",
-     "type": "piercing"
+     "type": "piercing",
+     "reach": 10,
+     "rider": "The target must make a DC 15 Constitution saving throw, taking 24 (7d6) poison damage on a failed save, or half as much damage on a successful one.",
+     "save": {
+      "ability": "con",
+      "dc": 15,
+      "damage": "7d6",
+      "type": "poison",
+      "half": true
+     }
     }
    ]
   },
@@ -11500,7 +12414,14 @@
      "kind": "melee weapon",
      "toHit": 7,
      "damage": "2d10+4",
-     "type": "piercing"
+     "type": "piercing",
+     "reach": 10,
+     "plus": [
+      {
+       "damage": "1d8",
+       "type": "acid"
+      }
+     ]
     },
     {
      "name": "Claw",
@@ -11542,7 +12463,14 @@
      "kind": "melee weapon",
      "toHit": 9,
      "damage": "2d10+5",
-     "type": "piercing"
+     "type": "piercing",
+     "reach": 10,
+     "plus": [
+      {
+       "damage": "1d10",
+       "type": "lightning"
+      }
+     ]
     },
     {
      "name": "Claw",
@@ -11584,7 +12512,8 @@
      "kind": "melee weapon",
      "toHit": 7,
      "damage": "2d10+4",
-     "type": "piercing"
+     "type": "piercing",
+     "reach": 10
     },
     {
      "name": "Claw",
@@ -11626,7 +12555,8 @@
      "kind": "melee weapon",
      "toHit": 8,
      "damage": "2d10+5",
-     "type": "piercing"
+     "type": "piercing",
+     "reach": 10
     },
     {
      "name": "Claw",
@@ -11668,7 +12598,8 @@
      "kind": "melee weapon",
      "toHit": 7,
      "damage": "2d10+4",
-     "type": "piercing"
+     "type": "piercing",
+     "reach": 10
     },
     {
      "name": "Claw",
@@ -11710,7 +12641,8 @@
      "kind": "melee weapon",
      "toHit": 10,
      "damage": "2d10+6",
-     "type": "piercing"
+     "type": "piercing",
+     "reach": 10
     },
     {
      "name": "Claw",
@@ -11752,7 +12684,14 @@
      "kind": "melee weapon",
      "toHit": 7,
      "damage": "2d10+4",
-     "type": "piercing"
+     "type": "piercing",
+     "reach": 10,
+     "plus": [
+      {
+       "damage": "2d6",
+       "type": "poison"
+      }
+     ]
     },
     {
      "name": "Claw",
@@ -11794,7 +12733,14 @@
      "kind": "melee weapon",
      "toHit": 10,
      "damage": "2d10+6",
-     "type": "piercing"
+     "type": "piercing",
+     "reach": 10,
+     "plus": [
+      {
+       "damage": "1d6",
+       "type": "fire"
+      }
+     ]
     },
     {
      "name": "Claw",
@@ -11836,7 +12782,8 @@
      "kind": "melee weapon",
      "toHit": 10,
      "damage": "2d10+6",
-     "type": "piercing"
+     "type": "piercing",
+     "reach": 10
     },
     {
      "name": "Claw",
@@ -11878,7 +12825,14 @@
      "kind": "melee weapon",
      "toHit": 7,
      "damage": "2d10+4",
-     "type": "piercing"
+     "type": "piercing",
+     "reach": 10,
+     "plus": [
+      {
+       "damage": "1d8",
+       "type": "cold"
+      }
+     ]
     },
     {
      "name": "Claw",

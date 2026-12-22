@@ -1,7 +1,7 @@
 /* PD-347 R1: the Now strip at the top of the table drawer. A view over nowState (now.js): stage chip, one line, up to three buttons, what is waiting. */
 import { attackNow, offHand, pickAttack } from './attack.js';
 import { host } from './host.js';
-import { stanceOf, READY_TEXT, READY_MAX } from './stance.js';
+import { stanceOf, offSheet, READY_TEXT, READY_MAX } from './stance.js';
 import { rollCheck } from './exam.js';
 import { lockBonus } from './locks.js';
 import { castForm } from './spellpane.js';
@@ -85,7 +85,7 @@ export function renderNow({ table: t, g, me, isDM, $, opts = {} }) {
     if (a.why) return note(a.why, true);
     if (a.id === 'dash' || a.id === 'disengage') t.submit('g/act', { key: act, act: a.id, tell: true });
     else if (a.id === 'dodge') t.submit('g/stance', { key: act, act: 'dodge' });
-    else if (a.id === 'stand') t.submit('g/stance', { key: act, act: 'stand' });
+    else if (a.id === 'stand') { t.submit('g/stance', { key: act, act: 'stand' }); offSheet(pd0, act); }
     else if (a.on) t.submit('g/stance', { key: act, act: 'help', on: a.on });
     else if (a.id === 'hide') { const foes = Object.keys(g.pos).filter(k => k[0] === 'm' && !(e.down || {})[k]).map(k => (pd0.monsterInfo(baseName(k.slice(2))) || {}).passive || 10); t.submit('g/stance', { key: act, act: 'hide', total: rollCheck(pd0.bag, act, 'stealth').total, dc: Math.max(...foes, 0) }); }
     else if (a.loot) t.submit('g/take', { id: a.loot, key: act });

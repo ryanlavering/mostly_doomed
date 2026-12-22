@@ -56,5 +56,5 @@ export function reduceSpells(g, op, ctx, h) {   // h: {dm, owns, active}
 /** The extra fields of a spell on the table (g/tpl): the damage it does and, for a single target, who. */
 export function cleanSpell(d, g) {
   const o = {}; if (typeof d.dmg === 'string' && /^\d{1,2}d\d{1,2}([+-]\d{1,2})?$/.test(d.dmg) && typeof d.type === 'string' && /^[a-z]{3,20}$/.test(d.type)) Object.assign(o, {dmg: d.dmg, type: d.type, half: d.half === true});
-  if (typeof d.on === 'string' && g.pos[d.on]) o.on = d.on; return o;
+  if (typeof d.on === 'string' && g.pos[d.on]) o.on = d.on; if (o.on && d.prone === true) o.prone = true; return o;
 }

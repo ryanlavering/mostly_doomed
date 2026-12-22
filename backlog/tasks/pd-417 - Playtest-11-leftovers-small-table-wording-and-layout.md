@@ -15,6 +15,9 @@ ordinal: 718000
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
 Minor findings of run 11 still open (bugs.md R11-2, R11-5, R11-7): the More panel covers the map on a phone; two buttons in one row are both called Table; the Undo bar of a save stays up for minutes; an advantage the DM grants in words is not applied (a tick box in the answer); no warning when Next map leaves a captive behind or when the XP card is dismissed; a natural 20 on a death save scrolls out of the 3-line strip.
+Done 2026-12-22: the DM can tick advantage in the answer.
+
+From run 14: no Perception check to call for in free movement (listen at a door); the panel's Close and a card's Close have the same name; the Undo toast of a save outlives an hour's rest; no way to give a potion to a companion outside a fight; a killing blow is told twice.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

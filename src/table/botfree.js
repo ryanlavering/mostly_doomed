@@ -61,7 +61,7 @@ export function freeMove(g, key, me, mem, rng = Math.random) {
   mem.moved = new Set(); mem.dir = {x: 0, y: 0}; mem.moves++; mem.init = d20(rng);
   if (!best || best.stay || !best.path.length) return null;
   const close = Math.max(Math.abs(pos.x - c.x), Math.abs(pos.y - c.y)) <= 3; if (close && (best.path.length > 4 || settled(g))) return null;   // already with the party: no long way round for a few feet, and no pacing once there is nothing left to find (run 8, action 027)
-  const limit = Math.max(1, Math.floor((me.speed || 30) / 5));
+  const limit = Math.max(1, Math.floor((me.speed ?? 30) / 5));
   const out = upTo(best.path, limit, oth, pos.sz); return out.length ? out : null;
 }
 
@@ -83,7 +83,7 @@ export function explorePlan(g, key, me, seen = new Set()) {   // `seen`: ids of 
   }
   if (!best || !best.path.length) return real.cells.includes('u') ? {path: [], door: null, search: true} : null;   // search only where something is still hidden
   const k = best.path.findIndex(c => 'DL'.includes(real.cells[c.y * real.w + c.x]));
-  const limit = Math.max(1, Math.floor(((me && me.speed) || 30) / 5));
+  const limit = Math.max(1, Math.floor(((me && me.speed) ?? 30) / 5));
   if (k === 0) { const c = best.path[0]; return {path: [], door: {x: c.x, y: c.y, act: real.cells[c.y * real.w + c.x] === 'D' ? 'open' : 'unlock'}, search: false}; }
   return {path: upTo(k < 0 ? best.path : best.path.slice(0, k), limit, oth, pos.sz), door: null, search: false};
 }

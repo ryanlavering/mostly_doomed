@@ -48,3 +48,7 @@ The bundled pack has every monster stat block of the SRD 5.1 PDF (318) except on
 - **Giant Fly** (the figurine text) is in, but the SRD gives it no Challenge line, so it has no `cr` or `xp`.
 
 Pack records are mended with `scripts/packs/add-missing-monsters.py` (add records the pack lacks, repair names the PDF text layer split such as "Awake ned Tree"); it leaves every other record alone. Known limits, left as they were on purpose (the card only adds records): Imp, Quasit, Wererat, Wereboar and Weretiger have a `type` cut at the comma inside the brackets and an `alignment` that starts with the rest of it; about 30 older records have attack lists that differ from a fresh parse of the PDF text (some picked up attacks from a neighbouring stat block that was missing at the time, for example Assassin, Merfolk and the Adult Black and Copper dragons). The parser now reads these correctly, so a full regeneration would fix them, with a diff to review.
+
+## Attack details (PD-420)
+
+An attack may also carry `reach` (feet, when it is not 5), `range` and `long` (feet), `plus` (`[{damage, type}]`, extra damage), `rider` (the rest of the text, up to 400 characters) and `save` (`{ability, dc, damage, type, half}`). For the SRD pack they come from `scripts/packs/add-attack-details.py`, which prints the attacks it could not match. All are optional.
