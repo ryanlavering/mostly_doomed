@@ -98,3 +98,14 @@ test('on a phone: Dodge, Ready with its trigger, and the readied attack on the m
   await page.evaluate(() => window.__pdTable.submit('g/place', { key: 'm:Orc 1', x: 2, y: 1 })); await expect(box.getByRole('button', { name: 'Attack now' })).toBeEnabled(); await expect(box).toContainText('reaction'); await inside(); await page.screenshot({ path: 'test-results/shots/pd413-ready-go.png' });
   await box.getByRole('button', { name: 'Attack now' }).click(); await expect(strip.locator('.nowlast')).toContainText('(readied)'); await expect(box).toHaveCount(0);
 });
+
+// Run 12, friction 004: a failed save against Vicious Mockery did damage and nothing else; the target's next attack then came up critical.
+test('@quick Vicious Mockery: disadvantage on the next attack only, gone at the end of its next turn, and with a corrected save', () => {
+  const mock = (g, ok = false) => { g = red(g, 'g/tpl', { shape: 'sphere', x: 2, y: 1, dir: 0, size: 5, spell: 'Vicious Mockery', save: 'wis', dc: 11, on: 'm:Orc 1', dmg: '1d4', type: 'psychic' }, 'dm'); const id = g.tpl.at(-1).id; return [red(g, 'g/tplsave', { id, key: 'm:Orc 1', ok }, 'dm'), id]; };
+  const [g, id] = mock(fight()); expect(g.enc.stance['m:Orc 1']).toEqual({ mocked: {} }); expect(g.elog.at(-1)).toBe('Orc 1 has disadvantage on their next attack.'); expect(mock(fight(), true)[0].enc.stance).toEqual({});
+  expect(red(g, 'g/tplsave', { id, key: 'm:Orc 1', ok: true }, 'dm').enc.stance).toEqual({});
+  let h = g; while (h.enc.order[h.enc.turn] !== 'm:Orc 1') h = end(h); expect(words(h, 'm:Orc 1', 'c:a')).toBe('disadvantage: Orc 1 is stung by Vicious Mockery');   // still there when its turn comes
+  expect(words(end(h), 'm:Orc 1', 'c:a')).toBe('');   // it did not attack: over with its turn
+  const T = tableOf(h), said = [], dice = [0.95, 0.1]; let i = 0; playTurn(T.t, T.g, 'm:Orc 1', pdOf(), { rng: () => dice[i++ % 2], say: x => said.push(x), steps: [{ t: 'attack', target: 'c:a', attack: 'm0' }] });
+  expect(said.join()).toMatch(/\(disadvantage: Orc 1 is stung by Vicious Mockery; d20: 20 and 3\): 8 misses/); expect(T.sent.some(([k]) => k === 'g/struck')).toBe(true); expect(words(T.g, 'm:Orc 1', 'c:a')).toBe('');
+});

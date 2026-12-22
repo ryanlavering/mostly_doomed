@@ -1,6 +1,7 @@
 /* PD-413, step 3: Dodge, Help, Hide and Ready: what each does until it ends (SRD 5.1), in one place. Pure (no DOM, no dice).
-   g.enc.stance = {key: {dodge: true, help: foeKey, hide: total, ready: {text, ft, hush}}}; it lives in the fight, so it ends with it.
+   g.enc.stance = {key: {dodge: true, help: foeKey, hide: total, ready: {text, ft, hush}, mocked: {on}}}; it lives in the fight, so it ends with it.
    Dodge, Help and Ready last until the start of the creature's own next turn; Hide until it attacks, or a turn ends with a foe in clear view of it. Falling ends all of them.
+   Mocked (a failed save against Vicious Mockery): disadvantage on its next attack, until the end of its next turn (`on`: that turn has begun).
    Ops: g/stance (the action), g/struck (an attack was made: a hiding place and a Help are used up), g/ready (use the readied attack, or let this one pass). */
 import { gap, clear } from './range.js';
 
@@ -28,19 +29,20 @@ export function edges(g, key, target, why = '') {
   if (by) adv.push(`${nameOf(g, by)} helps`);
   if (hidden) adv.push('unseen');
   if (it.dodge && !hidden) dis.push(`${nameOf(g, target)} is dodging`);   // dodging helps only against an attacker the target can see
+  if (me.mocked) dis.push(`${nameOf(g, key)} is stung by Vicious Mockery`);
   if (it.hide !== undefined) dis.push(`${nameOf(g, target)} is hidden`);
   return {adv, dis};
 }
 /** The same in words: '', 'advantage: ...', 'disadvantage: ...' or that they cancel. */
 export const edgeText = e => e.adv.length && e.dis.length ? `advantage (${e.adv.join(', ')}) and disadvantage (${e.dis.join(', ')}) cancel` : e.adv.length ? `advantage: ${e.adv.join(', ')}` : e.dis.length ? `disadvantage: ${e.dis.join(', ')}` : '';
 /** An attack by `key` on `target` would use something up (then the attacker's device sends g/struck). */
-export const usesUp = (g, key, target) => stanceOf(g, key).hide !== undefined || edges(g, key, target).adv.length > 0;
+export const usesUp = (g, key, target) => stanceOf(g, key).hide !== undefined || !!stanceOf(g, key).mocked || edges(g, key, target).adv.length > 0;
 /** Dodging gives advantage on Dexterity saves. */
 export const dodgesSave = (g, k, ability) => ability === 'dex' && !!stanceOf(g, k).dodge;
 /** What a creature is doing, for the turn order and Describe. */
 export function stanceWords(g, k) {
   const s = stanceOf(g, k);
-  return [s.dodge && 'dodging', s.hide !== undefined && 'hidden', s.help && `helping against ${nameOf(g, s.help)}`, s.ready && 'attack readied'].filter(Boolean);
+  return [s.dodge && 'dodging', s.hide !== undefined && 'hidden', s.help && `helping against ${nameOf(g, s.help)}`, s.ready && 'attack readied', s.mocked && 'disadvantage on the next attack'].filter(Boolean);
 }
 /** Someone with a readied attack who could use it on `mover` where it stands now. The monster's turn waits a little for them. */
 export const readyFor = (g, mover, reacted) => Object.keys((g.enc && g.enc.stance) || {}).find(k => { const r = stanceOf(g, k).ready; return r && !r.hush && !reacted(k) && monster(k) !== monster(mover) && g.pos[k] && g.pos[mover] && gap(g.pos[k], g.pos[mover]) <= r.ft && clear(g.map, g.pos[k], g.pos[mover]); }) || null;
@@ -48,12 +50,20 @@ export const readyFor = (g, mover, reacted) => Object.keys((g.enc && g.enc.stanc
 /** The turn has passed to `k` (g is already updated): what `k` did last round ends, a held "not now" is over, and whoever hides in clear view is found. */
 export function turnStance(g, k) {
   const was = (g.enc && g.enc.stance) || {}; if (!Object.keys(was).length) return g;
-  if (was[k]) g = put(g, k, was[k].hide !== undefined ? {hide: was[k].hide} : null);
+  for (const [o, s] of Object.entries(was)) if (o !== k && s.mocked && s.mocked.on) g = put(g, o, without(s, 'mocked'));   // its turn is over
+  if (was[k]) g = put(g, k, {...(was[k].hide !== undefined ? {hide: was[k].hide} : {}), ...(was[k].mocked && !was[k].mocked.on ? {mocked: {on: true}} : {})});
   for (const [o, s] of Object.entries(g.enc.stance)) {
     if (s.ready && s.ready.hush) g = put(g, o, {...s, ready: {text: s.ready.text, ft: s.ready.ft}});
     if (s.hide !== undefined) { const eyes = watchers(g, o); if (eyes.length) g = say(put(g, o, without(g.enc.stance[o], 'hide')), `${nameOf(g, eyes[0])} spots ${nameOf(g, o)}.`); }
   }
   return g;
+}
+
+/** A save against a spell was marked (g/tplsave): a failed one against Vicious Mockery leaves its sting, a corrected one takes it back (run 12 friction 004). */
+export function afterSave(g, k, spell, ok, was) {
+  if (!/^vicious mockery$/i.test(spell || '') || !g.enc || g.enc.phase !== 'combat' || out(g, k) || was === ok) return g;
+  const cur = stanceOf(g, k); if (ok) return cur.mocked ? put(g, k, without(cur, 'mocked')) : g;
+  return say(put(g, k, {...cur, mocked: {}}), `${nameOf(g, k)} has disadvantage on their next attack.`);
 }
 
 export function reduceStance(g, op, ctx, h) {   // h: {dm, owns, active, spent(g, key): reaction used, round}
@@ -62,7 +72,7 @@ export function reduceStance(g, op, ctx, h) {   // h: {dm, owns, active, spent(g
   switch (op.k) {
     case 'g/struck': {
       if (!may || typeof d.target !== 'string') return g;
-      const o = cur.hide !== undefined ? put(g, key, without(cur, 'hide')) : g, by = Object.keys(o.enc.stance || {}).find(k => k !== key && monster(k) === monster(key) && stanceOf(o, k).help === d.target);   // the first attack uses the Help up, hit or miss
+      const o = cur.hide !== undefined || cur.mocked ? put(g, key, without(without(cur, 'hide'), 'mocked')) : g, by = Object.keys(o.enc.stance || {}).find(k => k !== key && monster(k) === monster(key) && stanceOf(o, k).help === d.target);   // the first attack uses the Help up, hit or miss
       return by ? put(o, by, without(stanceOf(o, by), 'help')) : o;
     }
     case 'g/ready': {
