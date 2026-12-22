@@ -1386,7 +1386,9 @@ function sheetRoll(cid,key,mode,opts){ const c=chars.ops.find(cid); if(!c||gameR
 /* sheet pane rev 3 (docs/design/sheet-pane.md): dice set out on the mat are only PENDING (pick-up changes nothing); a roll commits when its result lands, a cast when its row is tapped. Each commit takes one snapshot and the one Undo restores it, for the latest commit only. */
 let lastCommit=null, throwNo=0, loggedThrow=null;   // loggedThrow: what the current throw logged, so reading the same dice again (a lean that settles) does not log or count the roll twice
 function bagSnap(){ return {chars:structuredClone(bag.characters),log:structuredClone(bag.log),init:bag.init?structuredClone(bag.init):undefined}; }
-function offerCommit(text,snap,{cast=false,ctx=null}={}){ lastCommit={snap,cast,ctx}; if(cast){ hideUndo(); showCastBar(text); } else { hideCastBar(); offerUndo(text,undoCommit,2**30,true); } }
+function offerCommit(text,snap,{cast=false,ctx=null}={}){ lastCommit={snap,cast,ctx}; if(cast){ hideUndo(); showCastBar(text); } else { hideCastBar(); if(bag.log.length<=snap.log.length&&bag.log.at(-1)?.ts===snap.log.at(-1)?.ts) addLog({note:text}); lastCommit.entry=bag.log.at(-1); offerUndo(text,undoCommit,12000,true); try{ renderLog(); }catch(e){} } }   /* the bar goes after 12 s like every other; the commit's log line keeps the Undo while it is the newest line (PD-417) */
+function commitUndoLink(){ const u=el('button','linkbtn lundo','Undo…'); u.type='button'; u.dataset.act='commit-undo'; u.title='Take this back (asks first)';
+  u.onclick=()=>{ const ask=el('span','lundoask'), yes=el('button','linkbtn','Yes, undo'), no=el('button','linkbtn','Keep'); yes.type=no.type='button'; yes.dataset.act='commit-undo-yes'; yes.onclick=undoCommit; no.onclick=()=>renderLog(); ask.append(el('small','',' Undo this, and every sheet change since? '),yes,no); u.replaceWith(ask); }; return u; }
 function undoCommit(){ const c=lastCommit; if(!c||!bag) return; lastCommit=null; hideCastBar(); hideUndo(); { const kept=new Set(c.snap.log.map(e=>e.ts)), ats=bag.log.filter(e=>!kept.has(e.ts)&&e.total!==undefined).map(e=>e.ts); if(ats.length) try{ window.dispatchEvent(new CustomEvent('pd:undone',{detail:{ats}})); }catch(e){} }   /* a table marks the roll it published as undone */ bag.characters.splice(0,bag.characters.length,...c.snap.chars); bag.log=c.snap.log; bag.init=c.snap.init; if(c.ctx&&rollCtx===c.ctx) pickUp(); save(); try{ renderLog(); }catch(e){} try{ renderSheet(); }catch(e){} if(document.body.classList.contains('sstrip')) drawSheetStrip(); }
 function showCastBar(text){ let b=$('castbar'); if(!b){ b=el('div',''); b.id='castbar'; b.setAttribute('role','status'); ($('stage')||document.body).append(b); }
   const f=el('button','btn','Failed'); f.id='castfailed'; f.type='button'; f.title='The cast happened but did nothing (a failed check on the DM\'s side): the slot stays spent'; f.onclick=castFailed;
@@ -1736,11 +1738,12 @@ function renderLog(){ const p=$('logpanel'); if(lookup&&lookup.find===undefined&
   renderInit(p);
   if(!bag.log.length) p.append(el('div','setempty','No rolls yet.'));
   let _ln=0; for(const e of bag.log.slice(-60).reverse()){ const d=el('div','le'), dkey=(d.dataset.key='log/-'+(++_ln)), t=new Date(e.ts), body=el('div','lb'), head=el('div','lt');
+    const cu=lastCommit&&!lastCommit.cast&&lastCommit.entry===e&&e===bag.log.at(-1)?commitUndoLink():null;   // only while nothing was logged after it: the undo puts the whole log back
     if(e.note){ d.className='le note'; d.append(el('small','tm',`${String(t.getHours()).padStart(2,'0')}:${String(t.getMinutes()).padStart(2,'0')}`),el('span','lnote',e.note));
       if(e.action){ const live=liveUndoId()===e.action; if(e.undone) d.append(el('small','lundone',' · undone')); else if(live){ const u=el('button','linkbtn lundo','Undo…'); u.type='button'; u.dataset.act='log-undo'; u.title='Take this change back (asks first)';
           u.onclick=()=>{ const ask=el('span','lundoask'); const yes=el('button','linkbtn','Yes, undo'); yes.type='button'; yes.dataset.act='log-undo-yes'; yes.onclick=()=>{ undoById(e.action); }; const no=el('button','linkbtn','Keep'); no.type='button'; no.onclick=()=>renderLog(); ask.append(el('small','',' Undo this change? '),yes,no); u.replaceWith(ask); };
           d.append(u); } }
-      p.append(d); continue; }   // PD-142.14.3.1.15: audit lines (a peek at a cup) carry no roll
+      if(cu) d.append(cu); p.append(d); continue; }   // PD-142.14.3.1.15: audit lines (a peek at a cup) carry no roll
     head.append(el('small','tm',`${String(t.getHours()).padStart(2,'0')}:${String(t.getMinutes()).padStart(2,'0')}`),el('span','ttl',`${e.set||e.notation}${e.quick?' ⚡':''}`));
     { const th=charThumb(e.character); if(th){ if(e.roller||!(e.character&&chars&&chars.ops.find(e.character))) head.prepend(th); else head._chip=th; } }   /* round 10: with the character's name link on the line, the chip goes beside the name */
     { const rr=/r<?=?(\d+)/.exec(String(e.set||e.notation||'')); if(rr){ const tt=head.querySelector('.ttl'); if(tt&&!tt.title) tt.title=`r${rr[1]}: a die that shows ${rr[1]} is rolled again (a reroll, for example the halfling Lucky trait)`; } }   /* PD-142.14.34: 1d20r1 explained */
@@ -1761,7 +1764,7 @@ function renderLog(){ const p=$('logpanel'); if(lookup&&lookup.find===undefined&
     const rows=el('div','lr'); if(e.lookup) rows.append(el('div','llook','→ '+e.lookup)); if(e.items) rows.append(rollItemsEl(e.items,e.modText)); else if(e.detail) rows.append(e.detail);
     if(e.vs) rows.append(el('div','lvs'+(e.vs.hit?' hit':' miss'),`→ ${e.vs.name} (AC ${e.vs.ac}${e.vs.cover?' with cover':''}): ${e.vs.hit?'HIT':'MISS'}${e.vs.nat===20?' · natural 20':e.vs.nat===1?' · natural 1':''}${e.vs.prone?' · target is prone: advantage within 5 ft, disadvantage from farther':''}`));
     if(e.story) rows.append(el('div','lstory','Story order: '+e.story));
-    body.append(head,rows); d.append(el('b','',e.total),body); p.append(d); } }
+    if(cu) rows.append(cu); body.append(head,rows); d.append(el('b','',e.total),body); p.append(d); } }
 function setItems(id){ const k=bag.sets.findIndex(x=>x.id===id), last=bag.sets.length-1, st=bag.sets[k];
   return [{label:'Edit…',run:()=>{ openSetEditor(id); }},{label:'Make a copy',run:()=>{ setOps.copy(id); renderSheet(); }},{label:'Open',run:()=>setOps.open(id)},
     {label:'Move up',disabled:k===0,run:()=>{ setOps.move(id,k-1); renderSheet(); }},{label:'Move down',disabled:k===last,run:()=>{ setOps.move(id,k+1); renderSheet(); }},

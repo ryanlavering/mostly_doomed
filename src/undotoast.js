@@ -21,9 +21,9 @@ export function offerUndo(text, fn, ms = 12000, silent = false) {
 }
 /** Keep the bar just above the roll dock (the dock moves with the pane height), so it never covers the Roll button (UX audit 2026-12-14). Falls back to the CSS position. */
 export function placeUndo() {
-  if (!bar || bar.hidden) return; const rb = document.getElementById('rollbtn'), host = rb && rb.parentElement; bar.style.bottom = '';
+  if (!bar || bar.hidden) return; const rb = document.getElementById('rollbtn'), host = rb && rb.parentElement; bar.style.removeProperty('--undo-bottom');
   if (!host || document.body.classList.contains('design') || !document.getElementById('bagsheet').hidden) return;
-  const r = host.getBoundingClientRect(); if (r.height && r.top > 40) bar.style.bottom = Math.round(innerHeight - r.top + 8) + 'px';
+  const r = host.getBoundingClientRect(); if (r.height && r.top > 40) bar.style.setProperty('--undo-bottom', Math.round(innerHeight - r.top + 8) + 'px');   // a variable, not bottom itself: with a sheet open the stylesheet's own place wins (R15 024: the bar lay over the HP row)
 }
 addEventListener('resize', () => placeUndo());
 export function hideUndo() { clearTimeout(timer); if (bar) bar.hidden = true; }

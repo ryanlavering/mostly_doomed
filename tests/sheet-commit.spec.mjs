@@ -44,3 +44,13 @@ test('Undo only reaches back one commit: a newer roll replaces the offer, the ol
   await expect(page.locator('#castbar')).toBeHidden(); await page.click('#undotoastbtn');
   const s = await state(app, id); expect(s.used).toBe(before.used + 1); expect(s.init).toBe(before.init);
 });
+
+test('PD-417: the Undo bar goes by itself and the log line keeps the Undo; with the sheet open the bar is at the bottom, not over the sheet', async ({ app, page }) => {
+  await page.clock.install(); await page.setViewportSize({ width: 390, height: 844 }); const { id } = await setup(app); const before = await state(app, id);
+  await app.run((pd, a) => pd.sheetRoll(a.id, 'init', 'quick'), { id }); const bar = page.locator('#undotoast'); await expect(bar).toBeVisible();
+  await app.nav.openBag(); const r = await bar.boundingBox(); expect(r.y + r.height).toBeGreaterThan(844 - 24);
+  await page.screenshot({ path: 'test-results/shots/pd417-undo-sheet.png' });
+  await page.clock.runFor(13000); await expect(bar).toBeHidden(); expect((await state(app, id)).log).toBe(before.log + 1);
+  await page.locator('#bagsheet').getByRole('button', { name: 'Close', exact: true }).click(); await app.nav.openLog(); const u = page.locator('#logpanel [data-act="commit-undo"]'); await expect(u).toHaveCount(1); await u.click(); await page.getByRole('button', { name: 'Keep' }).click(); await u.click(); await page.screenshot({ path: 'test-results/shots/pd417-undo-log.png' });
+  await page.locator('[data-act="commit-undo-yes"]').click(); expect(await state(app, id)).toEqual(before);
+});
