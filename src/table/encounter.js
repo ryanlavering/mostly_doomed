@@ -163,6 +163,8 @@ export function reduceEnc(g, op, ctx, h) {   // h: {dm, owns(g, a, key), keyOk}
       if (d.undo === true) return by.includes(d.act) ? {...g, enc: {...e, acts: {...e.acts, [d.key]: {...cur, [d.act]: false, byHand: by.filter(x => x !== d.act)}}}} : g;   // only a mark set by hand comes off: an attack, a dash or a shield really used it (run 10)
       if (cur[d.act]) return g;
       const atk = d.act === 'action' && typeof d.atk === 'string' && d.atk.length <= 60 ? {atk: d.atk} : {};   // which weapon the action attacked with: an off-hand attack needs to know (PD-370)
+      const n = Number.isInteger(d.n) && d.n > 0 && d.n < 1000 ? ` and regains ${d.n} HP` : '';
+      if (d.did === 'potion' && d.act === 'action') g = say(g, `${cname(g, d.key)} drinks a healing potion${n}.`);   // PD-413: what a person did with the action is told like a bot's
       return {...g, enc: {...e, acts: {...e.acts, [d.key]: {...cur, [d.act]: true, ...atk, ...(d.hand === true ? {byHand: [...by, d.act]} : {})}}}};
     }
     case 'g/hand': {   // PD-365: draw, stow or drop a weapon or shield; the reducer works out what it costs (handCost), so the free change is once a turn whoever sends it

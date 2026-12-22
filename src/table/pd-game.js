@@ -264,7 +264,9 @@ export const game = {
         if (r.error) return g;
         const fresh = provokes(tok, d.path, reactorsFor(g, key), {disengaged: u.dis}).map(k => ({id: a + ':' + op.s + ':' + k, reactor: k, mover: key, tid: u.tid}));
         const oa = [...g.oa.filter(o => o.tid === u.tid), ...fresh].slice(-20);
-        return {...g, oa, pos: {...g.pos, [key]: {...tok, x: last.x, y: last.y}}, use: {...g.use, [key]: {...u, ft: u.ft + r.ft * (carriedBy(g, key) ? 2 : 1), diagN: r.diagN}}};
+        const ft = u.ft + r.ft * (carriedBy(g, key) ? 2 : 1), inTurn = d.tell === true && g.enc && g.enc.phase === 'combat' && activeKey(g) === key;
+        const who = key[0] === 'c' ? (Object.values(g.cards).find(c => c.card.cid === key.slice(2)) || {card: {}}).card.name || '?' : key.slice(2), log = g.elog || [], head = `${who} moves `, again = log.length && log[log.length - 1].startsWith(head);   // PD-413: a person's own move is told too; steps one after another make one line
+        return {...g, ...(inTurn ? {elog: [...(again ? log.slice(0, -1) : log), `${head}${ft} ft.`].slice(-8)} : {}), oa, pos: {...g.pos, [key]: {...tok, x: last.x, y: last.y}}, use: {...g.use, [key]: {...u, ft, diagN: r.diagN}}};
       }
       case 'g/react': {   // resolve an opportunity-attack prompt: the reactor's owner or the DM; take = the reaction was used
         const o = g.oa.find(x => x.id === d.id);

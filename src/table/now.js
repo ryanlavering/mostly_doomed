@@ -122,10 +122,13 @@ export function nowState(g, me, opts = {}) {
       if (isMonster(key)) act('play-turn', `Play ${nm}'s turn`);
       else {
         const undoable = a => (u.byHand || []).includes(a);
+        if (opts.palette) { for (const a of opts.palette) act(a.id, a.label, {pal: a, reason: a.why || a.hint || ''}); act('more', 'More…', {reason: 'Everything you can do now, and what it costs'}); }   // PD-413: the likeliest few; the rest, and the marks by hand, are behind More
+        else {
         if (!u.action) act('attack', 'Attack');
         if (opts.offhand) act('offhand', `Off-hand: ${opts.offhand}`, {reason: 'A bonus action: the weapon in your other hand'});   // PD-370; takes the place of the spent Action button
         else act('use-action', undoable('action') ? 'Undo: action used' : u.action ? 'Action used' : 'Use action', undoable('action') ? {undo: true, reason: 'You marked it as used: take that back'} : u.action ? {disabled: true, reason: 'Already used this turn'} : {});
         act('use-bonus', undoable('bonus') ? 'Undo: bonus used' : u.bonus ? 'Bonus used' : 'Use bonus action', undoable('bonus') ? {undo: true, reason: 'You marked it as used: take that back'} : u.bonus ? {disabled: true, reason: 'Already used this turn'} : {});
+        }
       }
       { const wait = (g.oa || []).some(o => o.tid === tidOf(g)); act('end-turn', 'End turn', wait ? {disabled: true, reason: 'An opportunity attack is waiting for its answer'} : {}); }   // the prompt lives only as long as the turn
     } else if (who === 'bot') out.text = `${nm}${isMonster(key) ? '' : ' (bot)'} is taking its turn…`;

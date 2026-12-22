@@ -1,6 +1,7 @@
 /* PD-347 R1: the Now strip at the top of the table drawer. A view over nowState (now.js): stage chip, one line, up to three buttons, what is waiting. */
 import { attackNow, offHand, pickAttack } from './attack.js';
 import { host } from './host.js';
+import { legalActions, likeliest } from './palette.js';
 import { nowState, nameOf, plays } from './now.js';
 import { handsPlan, doHand } from './hands.js';
 import { activeKey, tidOf } from './encounter.js';
@@ -8,7 +9,7 @@ import { playTurn, paceOf } from './botrun.js';
 import { rollInitiative } from './encpane.js';
 import { startEncounter, endEncounter, lastRoundSnap, restoreSnap } from './snapctl.js';
 
-const mem = { rollingAt: 0, lastNext: 0, timer: null, handsOpen: false, pick: { tid: '' } };
+const mem = { rollingAt: 0, lastNext: 0, timer: null, handsOpen: false, more: false, allLog: false, pick: { tid: '' } };
 const short = l => String(l || '').replace(/ (spell )?attack\b.*$/i, '');
 const STATE = { held: 'in hand', carried: 'carried (hands full)', dropped: 'dropped', stowed: 'put away' };
 /** PD-365: the Weapons control on your own turn: what is in hand, and what each change costs. */
@@ -37,10 +38,11 @@ export function renderNow({ table: t, g, me, isDM, $, opts = {} }) {
   const e = g.enc;
   if (e && e.phase === 'rolling') { if (!mem.rollingAt) { mem.rollingAt = Date.now(); clearTimeout(mem.timer); mem.timer = setTimeout(() => { try { t.emit('state'); } catch {} }, 2100); } } else mem.rollingAt = 0;
   const act = activeKey(g), pd0 = host(), mine = !!act && act[0] === 'c' && e.phase === 'combat' && !e.defeat && !(g.dying && g.dying[act]) && plays(g, act, me, { isDM, autoMon: opts.autoMon }) === 'me', offs = mine ? offHand(g, act, pd0) : [];
-  if (mem.pick.tid !== tidOf(g)) mem.pick = { tid: tidOf(g) };   // a choice lasts for the turn
+  if (mem.pick.tid !== tidOf(g)) { mem.pick = { tid: tidOf(g) }; mem.more = false; }   // a choice lasts for the turn
   const spot = () => JSON.stringify([tidOf(g), g.pos[act], mem.pick]);   // a refusal is about this place and this choice: it goes when either changes
   const note = (n, own) => { if (own) { mem.note = { n, sig: spot(), until: Date.now() + 6000 }; setTimeout(() => { try { t.emit('state'); } catch {} }, 6100); t.emit('state'); } else (opts.say || (() => {}))(n); };   // a refusal is said right under the button (run 9: it was hidden behind the strip)
-  const now = nowState(g, me, { offhand: offs.length ? offs[0].name : '', isDM, autoMon: opts.autoMon, offer: opts.offer, memberName: opts.memberName, rollingMs: mem.rollingAt ? Date.now() - mem.rollingAt : 0 });
+  const pal = mine ? legalActions(g, act, pd0, mem.pick) : null;
+  const now = nowState(g, me, { palette: pal && likeliest(pal), offhand: offs.length ? offs[0].name : '', isDM, autoMon: opts.autoMon, offer: opts.offer, memberName: opts.memberName, rollingMs: mem.rollingAt ? Date.now() - mem.rollingAt : 0 });
   const run = {
     'open-enc': () => startEncounter(t, g),
     'end-enc': () => endEncounter(t, g),
@@ -61,12 +63,27 @@ export function renderNow({ table: t, g, me, isDM, $, opts = {} }) {
     'play-turn': () => playTurn(t, g, act, host(), { step: paceOf(g).step, say: opts.say || (() => {}) }),
     'tracker-next': () => { const pd = host(), n = Date.now(); if (n - mem.lastNext < 600) return; mem.lastNext = n; if (pd && typeof pd.nextTurn === 'function') pd.nextTurn(); },
   };
+  /* PD-413: do one thing from the palette. Everything goes through the same ops as the other controls; the reducer still has the last word. */
+  const doIt = a => { mem.more = false;
+    if (a.id === 'attack' || a.id === 'offhand') return run[a.id]();
+    if (a.why) return note(a.why, true);
+    if (a.id === 'dash' || a.id === 'disengage') t.submit('g/act', { key: act, act: a.id, tell: true });
+    else if (a.loot) t.submit('g/take', { id: a.loot, key: act });
+    else if (a.door) t.submit('g/dreq', { key: act, ...a.door });
+    else if (a.id === 'potion') { const cid = act.slice(2), hp = () => { const c = (pd0.bag.characters || []).find(x => x.id === cid); return c && c.hp ? c.hp.cur ?? c.hp.max : 0; }, was = hp(); if ((pd0.drinkPotion(cid) || {}).ok) t.submit('g/eact', { key: act, act: 'action', did: 'potion', n: Math.max(0, hp() - was) }); }
+    t.emit('state'); };
+  run.more = () => { mem.more = !mem.more; t.emit('state'); };
+  /** Everything the character can do, by what it costs; what cannot be done now is dimmed and says why. */
+  const moreBox = () => { const u = (e.acts || {})[act] || {}, hand = a => (u.byHand || []).includes(a), mark = (a, l) => $('button', Object.assign({ class: 'small', onclick: () => run['use-' + a]({ undo: hand(a) }) }, u[a] && !hand(a) ? { disabled: '' } : {}), hand(a) ? `Undo: ${l} used` : u[a] ? `${l[0].toUpperCase() + l.slice(1)} used` : `Use ${l} for something else`);
+    const group = (id, title, extra) => { const list = pal.filter(a => a.group === id); return !list.length && !extra ? null : $('div', { class: 'palgroup', 'data-group': id }, $('b', {}, title), $('div', { class: 'palbtns' }, ...list.map(a => $('button', Object.assign({ class: 'small', title: a.why || a.hint || '', onclick: () => doIt(a) }, a.ok ? {} : { disabled: '' }), a.label, a.why ? $('small', {}, a.why) : a.hint ? $('small', {}, a.hint) : null)), extra)); };
+    return $('div', { class: 'palette', 'data-palette': '' }, group('action', u.action ? 'Action (used)' : 'Action', mark('action', 'action')), group('bonus', u.bonus ? 'Bonus action (used)' : 'Bonus action', mark('bonus', 'bonus action')), group('free', 'Free')); };
   const you = now.waiting.you, line2 = [];
   if (mine && (!((e.acts || {})[act] || {}).action || offs.length)) { const ab = attackBox({ t, g, act, $, off: offs.length > 0 }); if (ab) line2.push(ab); }
-  if (now.actions.length) line2.push($('div', { class: 'nowbtns' }, ...now.actions.map(a => $('button', Object.assign({ class: a.id === 'end-turn' || a.id === 'open-enc' || a.id === 'release-move' ? 'primary' : '', title: a.reason || '', onclick: () => run[a.id] && run[a.id](a) }, a.disabled ? { disabled: '' } : {}), a.label))));
+  if (now.actions.length) line2.push($('div', { class: 'nowbtns' + (pal ? ' pal' : '') }, ...now.actions.map(a => $('button', Object.assign({ class: a.id === 'end-turn' || a.id === 'open-enc' || a.id === 'release-move' ? 'primary' : '', title: a.reason || '', onclick: () => a.pal ? doIt(a.pal) : run[a.id] && run[a.id](a), ...(a.id === 'more' ? { 'aria-expanded': mem.more ? 'true' : 'false' } : {}) }, a.disabled ? { disabled: '' } : {}), a.id === 'more' && mem.more ? 'Less' : a.label))));
+  if (mine && mem.more) line2.push(moreBox());
   if (mine) { const hb = handsBox({ t, g, act, $, say: opts.say }); if (hb) line2.push(hb); }
   if (you.length) line2.push($('div', { class: 'row nowwait' }, $('span', {}, `Waiting for you: ${you.map(w => w.text).join(', ')}.`), $('button', { class: 'small primary', onclick: () => { const el = document.querySelector('#tabledrawer [data-pending]'); if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } }, 'Show')));
-  if (e && e.phase === 'combat' && (g.elog || []).length) line2.unshift($('p', { class: 'muted nowlast', role: 'status' }, ...g.elog.slice(-2).map(l => $('span', { style: 'display:block' }, l))));   // what just happened, in view without scrolling (PD-359)
+  if (e && e.phase === 'combat' && (g.elog || []).length) line2.unshift($('div', { class: 'muted nowlast', role: 'status' }, ...g.elog.slice(mem.allLog ? -8 : -3).map(l => $('span', { style: 'display:block' }, l)), g.elog.length > 3 ? $('button', { class: 'linkbtn', onclick: () => { mem.allLog = !mem.allLog; t.emit('state'); } }, mem.allLog ? 'Show less' : 'What happened before') : null));   // what just happened, in view without scrolling (PD-359)
   if (mem.note && mem.note.until > Date.now() && mem.note.sig === spot()) line2.push($('p', { class: 'nownote', role: 'alert' }, mem.note.n));
   if (now.waiting.table.length) line2.push($('p', { class: 'muted nowtable' }, `Waiting on ${now.waiting.table.join('; ')}.`));
   return $('div', { 'data-now': '', 'data-stage': now.stage, role: 'region', 'aria-label': 'Now' },
