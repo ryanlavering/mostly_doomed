@@ -141,6 +141,12 @@ test('@quick a freed captive runs behind the party, not into unexplored rooms (r
   const s = plan(g, { key: 'n:odalys', hp: 1, maxHp: 4, speed: 30, flee: true, attacks: [] }), mv = s.find(x => x.t === 'move'), end = mv.path[mv.path.length - 1];
   expect(end.x).toBeLessThanOrEqual(6); expect(types(s)[0]).toBe('dash');
 });
+test('@quick a freed captive with a foe at their side runs, even from the middle of the party (run 16, 030)', () => {
+  const g = g0({}); g.map = makeMap(20, 7);
+  g.pos = { 'n:odalys': { x: 10, y: 3, sz: 1 }, 'm:G1': { x: 11, y: 3, sz: 1 }, 'c:f': { x: 10, y: 2, sz: 1 }, 'c:h': { x: 10, y: 4, sz: 1 } };
+  const s = plan(g, { key: 'n:odalys', hp: 4, maxHp: 4, speed: 30, flee: true, attacks: [] }), end = s.find(x => x.t === 'move').path.at(-1);
+  expect(types(s)).toEqual(['disengage', 'move', 'endturn']); expect(end.x).toBeLessThanOrEqual(6);
+});
 test('@quick a freed captive who is cornered dodges instead of standing there (run 16, 027)', () => {
   const g = g0({}); g.map = makeMap(8, 7); for (let y = 0; y < 7; y++) for (let x = 0; x < 8; x++) if (y !== 3) setKind(g.map, x, y, 's');
   g.pos = { 'n:odalys': { x: 0, y: 3, sz: 1 }, 'm:G1': { x: 1, y: 3, sz: 1 }, 'c:f': { x: 6, y: 3, sz: 1 } };

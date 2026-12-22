@@ -129,6 +129,7 @@ export const game = {
       }
       case 'g/check': {   // the DM calls for a skill check (the DC is the DM's to share)
         const x = g.exams.find(q => q.id === d.id), dc = d.dc | 0;
+        if (a === dm && x && x.st === 'roll' && d.back === true) return {...g, exams: g.exams.map(q => { if (q !== x) return q; const {skill: _s, dc: _d, ...o} = x; return {...o, st: 'ask'}; })};   // taken back before the roll, to ask again (run 16, 031)
         if (a !== dm || !x || x.st !== 'ask' || !CHECK_SKILLS.includes(d.skill) || dc < 5 || dc > 30) return g;
         return {...g, exams: g.exams.map(q => q === x ? {...q, st: 'roll', skill: d.skill, dc} : q)};
       }

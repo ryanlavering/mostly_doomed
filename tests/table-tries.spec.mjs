@@ -24,6 +24,15 @@ test('@quick an idea costs nothing until the DM rules; a check, a roll, what hap
   g = red(g, 'g/tryres', { id: id(g), act: 'tell', note: 'You land behind the orc.' }, 'dm'); expect(g.tries[0].st).toBe('told'); expect(g.elog.at(-1)).toBe('Vex: You land behind the orc.'); expect(red(g, 'g/tryclose', { id: id(g) }).tries).toEqual([]);
 });
 
+test('@quick the DM can take an unanswered check back and ask again; what it cost this turn is given back (run 16, 031)', () => {
+  let g = say(fight()); const ask = o => { g = red(g, 'g/tryres', { id: id(g), act: 'check', skill: 'athletics', dc: 15, cost: 'action', ...o }, 'dm'); }, back = (a = 'dm') => red(g, 'g/tryres', { id: id(g), act: 'back' }, a);
+  expect(back()).toBe(g); ask(); expect(back('p1')).toBe(g); g = back();
+  expect(g.tries[0]).toMatchObject({ st: 'ask', text: 'swing from the chandelier' }); expect(g.tries[0].skill).toBeUndefined(); expect(g.tries[0].dc).toBeUndefined(); expect(g.enc.acts['c:a'].action).toBe(false); expect(g.elog.at(-1)).toBe('The DM takes back the Athletics check for Vex.');
+  ask({ skill: 'intimidation', dc: 10 }); expect(g.tries[0]).toMatchObject({ st: 'roll', skill: 'intimidation', dc: 10 }); expect(g.enc.acts['c:a'].action).toBe(true);
+  g = red(g, 'g/tryroll', { id: id(g), total: 12 }); expect(back()).toBe(g);   // rolled: it stands
+  let u = red(fight(), 'g/eact', { key: 'c:a', act: 'action' }); g = say(u); ask(); g = back(); expect(g.enc.acts['c:a'].action).toBe(true);   // an action used before the idea is not given back
+});
+
 test('@quick the DM decides the cost; only the DM rules; no idea from the dying, for someone else or without words; a restore and the next map clear them', () => {
   const g = say(fight()), r = o => red(g, 'g/tryres', { id: id(g), ...o }, 'dm');
   expect(r({ act: 'yes', cost: 'bonus' }).enc.acts['c:a']).toMatchObject({ bonus: true, action: false }); expect(r({ act: 'yes', cost: 'none' }).enc.acts['c:a']).toBeUndefined(); expect(r({ act: 'yes' }).enc.acts['c:a']).toBeUndefined();

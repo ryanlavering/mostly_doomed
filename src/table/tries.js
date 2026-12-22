@@ -27,13 +27,17 @@ export function reduceTries(g, op, ctx, h) {   // h: {dm, owns}
       if (!isDM || !x) return g; const note = clean(d.note, 120), tail = note ? ` ${note}` : '';
       const gift = o => { const y = d.edge === true ? grant(o, x.key) : o; return y === o ? o : say(y, `${x.name} has advantage on their next attack.`); };   // PD-417: granted in words, and it counts
       if (x.st === 'pass' || x.st === 'fail') return d.act === 'tell' ? gift(note ? say(put({st: 'told', note}), `${x.name}: ${note}`) : put({st: 'told', note: ''})) : g;
+      if (d.act === 'back') {   // the DM takes an unanswered check back, to ask again; what it cost this turn is given back (run 16, 031)
+        if (x.st !== 'roll') return g; const e = g.enc, u = e && e.phase === 'combat' && x.paid === e.round + ':' + e.turn && e.acts[x.key], {skill: _s, dc: _d, paid: _p, cost, ...ask} = x;
+        return say({...g, tries: list.map(t => t === x ? {...ask, st: 'ask'} : t), ...(u ? {enc: {...e, acts: {...e.acts, [x.key]: {...u, [cost]: false}}}} : {})}, `The DM takes back the ${capital(x.skill)} check for ${x.name}.`);
+      }
       if (x.st !== 'ask' || !['yes', 'no', 'check'].includes(d.act)) return g;
       if (d.act === 'no') return say(put({st: 'no', note}), `The DM rules it out for ${x.name}.${tail}`);
       const cost = COSTS.includes(d.cost) ? d.cost : 'none', e = g.enc, u = e && e.phase === 'combat' && (e.acts[x.key] || {action: false, bonus: false}), mine = u && e.order[e.turn] === x.key;
       const paid = mine && cost !== 'none' && !u[cost] ? {enc: {...e, acts: {...e.acts, [x.key]: {...u, [cost]: true}}}} : {}, word = mine && cost !== 'none' ? ` (${cost === 'bonus' ? 'bonus action' : 'action'})` : '';
       if (d.act === 'yes') return gift({...say(put({st: 'yes', cost, note}), `The DM allows it for ${x.name}${word}.${tail}`), ...paid});
       if (!SKILLS.includes(d.skill) || !Number.isInteger(d.dc) || d.dc < 1 || d.dc > 40) return g;
-      return {...say(put({st: 'roll', cost, skill: d.skill, dc: d.dc}), `The DM asks ${x.name} for ${capital(d.skill)}${word}.`), ...paid};   // the DC is the DM's to share
+      return {...say(put({st: 'roll', cost, skill: d.skill, dc: d.dc, ...(paid.enc ? {paid: e.round + ':' + e.turn} : {})}), `The DM asks ${x.name} for ${capital(d.skill)}${word}.`), ...paid};   // the DC is the DM's to share
     }
     case 'g/tryroll': {
       const n = d.total; if (!x || x.st !== 'roll' || !Number.isInteger(n) || n < -10 || n > 80 || !(isDM || h.owns(g, a, x.key))) return g;

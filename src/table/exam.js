@@ -2,6 +2,7 @@
    from the DM's DC. A pass lets the DM tell what it showed (the item becomes "known"); a failure leaves its condition unknown. Ops: g/exam, g/check, g/checkres, g/know, g/exdone. */
 import { skillBonus } from '../characters.js';
 import { CHECK_SKILLS } from './pd-game.js';
+import { vitals } from './npc.js';
 
 const cap = s => String(s).replace(/\b\w/g, c => c.toUpperCase());
 const nameOf = (g, k) => k[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {}).card || {}).name || '?' : k.slice(2);
@@ -31,11 +32,12 @@ export function renderExams({ table: t, g, me, isDM, pd, $ }) {
     const l = itemOf(g, x.item), who = nameOf(g, x.key), what = l ? `${l.kind === 'npc' ? 'the captive' : 'the reward'} ${l.label}` : 'it';
     if (isDM) {
       if (x.st === 'ask') {
-        const sk = $('select', { 'aria-label': 'Check skill', 'data-keep': 'skill:' + x.id }, ...CHECK_SKILLS.map(s => $('option', { value: s }, cap(s)))), dc = $('select', { 'aria-label': 'Check DC', 'data-keep': 'dc:' + x.id }, ...[5, 8, 10, 12, 15, 18, 20, 25, 30].map(n => $('option', Object.assign({ value: String(n) }, n === 12 ? { selected: '' } : {}), `DC ${n}`)));
+        const first = l && l.kind === 'npc' && vitals(l).hp.cur < 1 ? 'medicine' : CHECK_SKILLS[0];   // somebody unconscious: Medicine (run 16, 024)
+        const sk = $('select', { 'aria-label': 'Check skill', 'data-keep': 'skill:' + x.id }, ...CHECK_SKILLS.map(s => $('option', Object.assign({ value: s }, s === first ? { selected: '' } : {}), cap(s)))), dc = $('select', { 'aria-label': 'Check DC', 'data-keep': 'dc:' + x.id }, ...[5, 8, 10, 12, 15, 18, 20, 25, 30].map(n => $('option', Object.assign({ value: String(n) }, n === 12 ? { selected: '' } : {}), `DC ${n}`)));
         rows.push($('div', { class: 'prow', 'data-exam': x.st }, $('div', { class: 'nm' }, `${who} looks over ${what}.`),
           $('div', { class: 'row' }, sk, dc, $('button', { class: 'small', onclick: () => t.submit('g/check', { id: x.id, skill: sk.value, dc: +dc.value }) }, 'Call for check'), $('button', { class: 'small', onclick: () => t.submit('g/exdone', { id: x.id }) }, 'Dismiss'))));
       } else if (x.st === 'roll') rows.push($('div', { class: 'prow', 'data-exam': x.st }, $('div', { class: 'nm' }, `Waiting for ${who} to roll ${cap(x.skill)} (DC ${x.dc}) on ${what}.`),
-        $('button', { class: 'small', onclick: () => { const r = rollCheck(pd && pd.bag, x.key, x.skill); t.submit('g/checkres', { id: x.id, ...r }); } }, 'Roll for them')));
+        $('button', { class: 'small', onclick: () => { const r = rollCheck(pd && pd.bag, x.key, x.skill); t.submit('g/checkres', { id: x.id, ...r }); } }, 'Roll for them'), $('button', { class: 'small', onclick: () => t.submit('g/check', { id: x.id, back: true }) }, 'Change the check')));
       else if (x.st === 'pass') {
         const inp = $('input', { type: 'text', 'aria-label': 'What they learn', 'data-keep': 'fact:' + x.id, placeholder: 'What do they learn?', maxlength: 120 });
         rows.push($('div', { class: 'prow', 'data-exam': x.st }, $('div', { class: 'nm' }, `${who} passed ${cap(x.skill)}: ${x.total} against DC ${x.dc}. Tell them what ${what} shows.`),

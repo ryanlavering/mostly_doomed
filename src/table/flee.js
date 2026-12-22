@@ -23,11 +23,11 @@ export function walks(map, mover, others = [], max = HORIZON) {
 const unseenNext = (map, c) => { for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const x = c.x + dx, y = c.y + dy; if (x >= 0 && y >= 0 && x < map.w && y < map.h && kindAt(map, x, y) === 'u') return true; } return false; };
 /** The way out for `me` (a footprint) from `foes` (footprints): {path, ft}, 'safe' when no foe can walk to it within two moves, or null when cornered (nowhere better by more than a square).
     Only cells it reaches before every foe count, so it does not run past one to a door behind it.
-    `friends` (footprints): for a rescued captive, who stays near the party and never heads for unexplored ground (run 9, 024). */
-export function wayOut(map, me, foes, others = [], friends = null) {
+    `friends` (footprints): for a rescued captive, who stays near the party and never heads for unexplored ground (run 9, 024); `pull`: how much each foot away from them counts. */
+export function wayOut(map, me, foes, others = [], friends = null, pull = 2) {
   const mine = walks(map, me, others), theirs = foes.map(f => walks(map, f, [], FAR));
   const reach = c => Math.min(...theirs.map((w, i) => { let d = FAR; for (const n of [c, {x: c.x + 1, y: c.y}, {x: c.x - 1, y: c.y}, {x: c.x, y: c.y + 1}, {x: c.x, y: c.y - 1}]) { const h = w.get(n.x + ',' + n.y); if (h) d = Math.min(d, h.ft + (n === c ? 0 : 5)); } return Math.max(d, gap({...c, sz: me.sz}, foes[i])); }));
-  const worth = c => reach(c) + (friends ? -2 * Math.min(...friends.map(f => gap({...c, sz: me.sz}, f)), FAR) : unseenNext(map, c) ? UNSEEN : 0), here = mine.get(me.x + ',' + me.y), now = worth(here);
+  const worth = c => reach(c) + (friends ? -pull * Math.min(...friends.map(f => gap({...c, sz: me.sz}, f)), FAR) : unseenNext(map, c) ? UNSEEN : 0), here = mine.get(me.x + ',' + me.y), now = worth(here);
   let best = null, bw = now + 5;
   for (const c of mine.values()) {
     if (c === here || others.some(o => overlaps(c.x, c.y, me.sz || 1, o))) continue;

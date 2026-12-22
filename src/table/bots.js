@@ -60,8 +60,8 @@ export function plan(g, me, opts = {}) {
   if (!foes.length) return [{t: 'endturn'}];
   if (me.flee) {   // a rescued captive who does not fight: away from every foe, by Disengage when one is next to it, else at a dash
     const close = Math.min(...foes.map(f => gap(pos, g.pos[f]))) <= 5, sp = me.speed ?? 30, pals = alliesOf(g, key).filter(k => k[0] === 'c').map(k => g.pos[k]);
-    const w = wayOut(g.map, pos, foes.map(f => g.pos[f]), others(g, key), pals.length ? pals : null), path = w && w !== 'safe' ? trim(g, key, w, close ? sp : sp * 2, diag) : [];
-    return path.length ? [{t: close ? 'disengage' : 'dash'}, {t: 'move', path}, {t: 'endturn'}] : close ? [{t: 'dodge'}, {t: 'endturn'}] : [{t: 'endturn'}];   // cornered with a foe at their side: they dodge, not stand there (run 16, 027)
+    const out = pull => wayOut(g.map, pos, foes.map(f => g.pos[f]), others(g, key), pals.length ? pals : null, pull), near = out(2), w = near || !close || !pals.length ? near : out(0.5), path = w && w !== 'safe' ? trim(g, key, w, close ? sp : sp * 2, diag) : [];
+    return path.length ? [{t: close ? 'disengage' : 'dash'}, {t: 'move', path}, {t: 'endturn'}] : close ? [{t: 'dodge'}, {t: 'endturn'}] : [{t: 'endturn'}];   // a foe at their side counts for more than staying close to the party (run 16, 030); cornered, they dodge (027)
   }
   const sortA = list => [...list].sort((a, b) => role === 'ranged' ? rangeOf(b) - rangeOf(a) : (!!a.ranged - !!b.ranged) || (b.reach || 5) - (a.reach || 5));
   const free = (me.attacks || []).filter(a => !a.slot);   // a bot does not spend spell slots on attacks

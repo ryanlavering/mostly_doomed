@@ -15,6 +15,12 @@ function table() {
   return g;
 }
 
+test('@quick the DM can take a check back before the roll (run 16, 031)', () => {
+  let g = red(table(), op('g/exam', { id: 'cap', key: 'c:thorn' }, 'p1', 2)); const id = g.exams[0].id, back = (g, a = 'dm') => red(g, op('g/check', { id, back: true }, a, 4)); expect(back(g)).toBe(g);
+  g = red(g, op('g/check', { id, skill: 'perception', dc: 12 }, 'dm', 3)); expect(back(g, 'p1')).toBe(g); g = back(g); expect(g.exams[0]).toEqual({ id, item: 'cap', key: 'c:thorn', st: 'ask' });
+  g = red(g, op('g/check', { id, skill: 'medicine', dc: 10 }, 'dm', 5)); expect(g.exams[0]).toMatchObject({ st: 'roll', skill: 'medicine', dc: 10 });
+});
+
 test('a pass makes the captive known and the DM tells what it shows; a fail leaves it unknown', () => {
   let g = table();
   g = red(g, op('g/exam', { id: 'cap', key: 'c:thorn' }, 'p1', 2));

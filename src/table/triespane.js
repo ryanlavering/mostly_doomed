@@ -27,7 +27,7 @@ export function renderTries({ table: t, g, me, isDM, pd, $ }) {
     } else if (isDM && (x.st === 'pass' || x.st === 'fail')) {
       const note = $('input', { type: 'text', 'aria-label': 'What happens', 'data-keep': 'trytell:' + x.id, maxlength: 120, placeholder: 'What happens?' }), edge = edgeBox(x);
       row(`${x.name}: ${x.text}. ${capital(x.skill)} ${x.total} against DC ${x.dc}: ${x.st === 'pass' ? 'a success' : 'a failure'}.`, note, edge && edge.row, $('button', { class: 'small primary', onclick: () => t.submit('g/tryres', { id: x.id, act: 'tell', note: note.value.trim(), ...(edge && edge.box.checked ? { edge: true } : {}) }) }, 'Tell everyone'));
-    } else if (x.st === 'roll' && (isDM || mine(x.key))) row(isDM && !mine(x.key) ? `Waiting for ${x.name} to roll ${capital(x.skill)} (DC ${x.dc}).` : `${x.text}: the DM asks for ${capital(x.skill)}.`, roll(isDM && !mine(x.key) ? 'Roll for them' : `Roll ${capital(x.skill)}`));
+    } else if (x.st === 'roll' && (isDM || mine(x.key))) row(isDM && !mine(x.key) ? `Waiting for ${x.name} to roll ${capital(x.skill)} (DC ${x.dc}).` : `${x.text}: the DM asks for ${capital(x.skill)}.`, roll(isDM && !mine(x.key) ? 'Roll for them' : `Roll ${capital(x.skill)}`), isDM ? $('button', { class: 'small', onclick: () => t.submit('g/tryres', { id: x.id, act: 'back' }) }, 'Change the check') : null);
     else if (!isDM && mine(x.key)) {
       if (x.st === 'ask') row(`You told the DM: ${x.text}`, close('Take it back'));
       else if (x.st === 'pass' || x.st === 'fail') row(`You rolled ${x.total}: ${x.st === 'pass' ? 'a success' : 'a failure'}. The DM says what happens.`);
