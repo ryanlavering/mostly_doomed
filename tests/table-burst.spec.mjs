@@ -1,0 +1,49 @@
+// PD-371: a monster with a death effect gives the DM a prompt with the area, the save and the damage. Nothing happens without a tap.
+import { test, expect } from './helpers/app.mjs';
+import { DEATHS, areaFor, newDeaths, sentence, takes, deathOf } from '../src/table/burst.js';
+import { targets, clean } from '../src/map/template.js';
+import { gap } from '../src/table/range.js';
+import { PACK_SRD51 as P } from '../src/pack-srd51.js';
+import { until } from './helpers/table.mjs';
+
+test('@quick every listed monster is in the pack, and numbered copies are found', () => {
+  for (const n of Object.keys(DEATHS)) expect(P.monsters.some(m => m.name === n), n).toBe(true);
+  expect(deathOf('Magmin 2').dc).toBe(11); expect(deathOf('Goblin 1')).toBeNull();
+  expect(sentence(DEATHS.Magmin)).toBe('Each creature within 10 ft makes a DC 11 Dexterity save: 2d6 fire damage on a failure, half on a success.');
+  expect(sentence(DEATHS['Dust Mephit'])).toMatch(/DC 10 Constitution save: blinded/);
+});
+test('@quick the area is every cell within the distance, for each size and at the map edges', () => {
+  for (const [p, e] of [[{ x: 9, y: 9, sz: 1 }, DEATHS.Magmin], [{ x: 0, y: 0, sz: 1 }, DEATHS.Magmin], [{ x: 19, y: 19, sz: 1 }, DEATHS.Magmin], [{ x: 1, y: 7, sz: 1 }, DEATHS['Ice Mephit']], [{ x: 8, y: 8, sz: 3 }, DEATHS.Balor], [{ x: 0, y: 9, sz: 3 }, DEATHS.Balor], [{ x: 9, y: 9, sz: 2 }, DEATHS.Magmin]]) {
+    const pos = {}, want = []; for (let y = 0; y < 20; y++) for (let x = 0; x < 20; x++) { const c = { x, y, sz: 1 }, k = `m:${x},${y}`; pos[k] = c; const inside = x >= p.x && x < p.x + p.sz && y >= p.y && y < p.y + p.sz; if (inside || gap(c, p) <= e.r) want.push(k); }
+    const t = clean(areaFor(p, e), 20, 20); expect(t, JSON.stringify(p)).not.toBeNull(); expect(targets(t, pos)).toEqual(want.sort());
+  }
+});
+test('@quick a death is announced once, not for one already dead at first sight, and again after a restore', () => {
+  const seen = {}, row = (n, cur) => ({ name: n, hp: { cur, max: 9 } });
+  expect(newDeaths([row('Magmin 1', 9), row('Magmin 2', 0), row('Goblin', 0)], seen)).toEqual([]);
+  expect(newDeaths([row('Magmin 1', 0), row('Magmin 2', 0)], seen)).toEqual(['Magmin 1']); expect(newDeaths([row('Magmin 1', 0)], seen)).toEqual([]);
+  newDeaths([row('Magmin 1', 9)], seen); expect(newDeaths([row('Magmin 1', 0)], seen)).toEqual(['Magmin 1']);
+  expect([takes(DEATHS.Magmin, 7, true), takes(DEATHS.Magmin, 7, false), takes(DEATHS['Steam Mephit'], 7, true)]).toEqual([3, 7, 0]);
+});
+test('the DM sees the prompt, places the area, marks the saves and applies the damage once', async ({ app, page }) => {
+  await app.open({ query: 'tablenet=loopback' }); await app.nav.toPlay(); await page.click('#partybtn'); await expect(page.locator('#tabledrawer')).toBeVisible(); await until(page, () => window.__pdTable);
+  await page.evaluate(() => window.__pdTable.start('Dana')); await until(page, () => window.__pdTable.view().ready && window.__pdTable.view().game.dm);
+  await page.evaluate(async () => {
+    const pd = window.__pd, t = window.__pdTable, { encode, makeMap } = await import('/src/map/grid.js');
+    pd.bag.init = { round: 1, turn: 0, rows: [{ name: 'Magmin 1', ac: 14, hp: { cur: 9, max: 9 } }, { name: 'Ogre 1', ac: 11, hp: { cur: 59, max: 59 } }, { name: 'Goblin 1', ac: 15, hp: { cur: 7, max: 7 } }] };
+    t.submit('g/map', { enc: encode(makeMap(20, 12)) });
+    t.submit('g/place', { key: 'm:Magmin 1', x: 5, y: 5, sz: 1 }); t.submit('g/place', { key: 'm:Ogre 1', x: 7, y: 5, sz: 1 }); t.submit('g/place', { key: 'm:Goblin 1', x: 12, y: 5, sz: 1 });
+  });
+  await until(page, () => window.__pdTable.view().game.pos['m:Goblin 1']); await page.waitForTimeout(1500);   // the poll has to see it alive
+  const card = page.locator('[data-burst="Magmin 1"]'); await expect(card).toHaveCount(0);
+  await page.evaluate(() => { window.__pd.bag.init.rows[0].hp.cur = 0; });
+  await expect(card).toContainText('Magmin 1 dies: Death Burst'); await expect(card).toContainText('DC 11 Dexterity save');
+  await card.getByRole('button', { name: 'Show who is hit' }).click();
+  await until(page, () => (window.__pdTable.view().game.tpl[0] || { hits: [] }).hits.includes('m:Ogre 1'));
+  expect(await page.evaluate(() => window.__pdTable.view().game.tpl[0].hits)).not.toContain('m:Goblin 1');
+  await expect(card.getByRole('button', { name: /Roll 2d6/ })).toBeDisabled();
+  await page.evaluate(() => { const t = window.__pdTable, e = t.view().game.tpl[0]; for (const k of e.hits) t.submit('g/tplsave', { id: e.id, key: k, ok: false }); });
+  await card.getByRole('button', { name: /Roll 2d6/ }).click(); await expect(card).toHaveCount(0);
+  const hp = await page.evaluate(() => window.__pd.bag.init.rows.map(r => r.hp.cur)); expect(hp[1]).toBeGreaterThanOrEqual(47); expect(hp[1]).toBeLessThanOrEqual(57); expect(hp[2]).toBe(7);
+  expect(await page.evaluate(() => window.__pdTable.view().game.tpl.length)).toBe(0);
+});
