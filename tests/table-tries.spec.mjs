@@ -4,6 +4,7 @@ import { twoPlayers, until } from './helpers/table.mjs';
 import { game } from '../src/table/pd-game.js';
 import { encode, makeMap } from '../src/map/grid.js';
 import { capture, restoreOp } from '../src/table/snapshot.js';
+import { edges, edgeText, usesUp } from '../src/table/stance.js';
 
 let n = 0; const red = (g, k, d, a = 'p1') => game.reduce(g, { k, d, a, s: ++n }, { host: 'dm', isActive: () => true });
 function fight() {
@@ -46,4 +47,12 @@ test('two devices: the player tells the DM from the palette, the DM asks for a c
   await dm.getByRole('button', { name: 'Ask for a check' }).click(); await pl.getByRole('button', { name: 'Roll Athletics' }).click(); await expect(pl).toContainText(/You rolled -?\d+: a (success|failure)/); expect(await b.evaluate(() => window.__pdTable.view().game.enc.acts['c:thorn'].action)).toBe(true);
   await dm.getByLabel('What happens').fill('Coals scatter around the orc.'); await dm.getByRole('button', { name: 'Tell everyone' }).click(); await expect(pl).toContainText('Coals scatter around the orc.'); await expect(strip.locator('.nowlast')).toContainText('Thorn: Coals scatter around the orc.');
   await pl.getByRole('button', { name: 'OK' }).click(); await expect(pl).toHaveCount(0);
+});
+
+test('@quick PD-417: the DM can grant advantage with the answer: it counts on the next attack, once, until the end of the next turn', () => {
+  const g = say(fight()), w = x => edgeText(edges(x, 'c:a', 'm:Orc')), end = (x, k) => { for (let i = 0; i < k; i++) x = red(x, 'g/endturn', {}, 'dm'); return x; };
+  const yes = red(g, 'g/tryres', { id: id(g), act: 'yes', cost: 'action', edge: true }, 'dm'); expect(w(yes)).toBe('advantage: the DM grants it'); expect(yes.elog.slice(-2)).toEqual(['The DM allows it for Vex (action).', 'Vex has advantage on their next attack.']); expect(usesUp(yes, 'c:a', 'm:Orc')).toBe(true);
+  expect(w(red(yes, 'g/struck', { key: 'c:a', target: 'm:Orc' }))).toBe(''); expect(w(end(yes, 3))).not.toBe(''); expect(w(end(yes, 4))).toBe('');
+  expect(w(red(g, 'g/tryres', { id: id(g), act: 'yes' }, 'dm'))).toBe(''); expect(w(red(g, 'g/tryres', { id: id(g), act: 'no', edge: true }, 'dm'))).toBe('');
+  let c = red(g, 'g/tryres', { id: id(g), act: 'check', skill: 'acrobatics', dc: 5 }, 'dm'); c = red(c, 'g/tryroll', { id: id(c), total: 12 }); expect(w(red(c, 'g/tryres', { id: id(c), act: 'tell', note: 'You land behind it.', edge: true }, 'dm'))).toBe('advantage: the DM grants it');
 });

@@ -4,6 +4,7 @@ import { hurt, entryOf } from './botrun.js';
 import { isMonsterKey } from './encounter.js';
 import { isAlly } from './npc.js';
 import { nameOf } from './now.js';
+import { noHealing } from './stance.js';
 
 const state = { open: null };
 const sheetOf = (g, k, pd, me, isDM) => { const e = entryOf(g, k); return e && (e[1].seat ? isDM : e[0] === me) ? ((pd && pd.bag && pd.bag.characters) || []).find(c => c.id === k.slice(2)) || null : null; };
@@ -20,6 +21,7 @@ export function changeHp(t, g, k, kind, n, pd, isDM) {
   const me = t.view().me; if (!Number.isInteger(n) || n < 1 || n > 999 || !['damage', 'heal'].includes(kind) || !mayChange(g, k, me, isDM)) return '';
   const who = nameOf(g, k), word = kind === 'heal' ? `regains ${n} HP` : `takes ${n} damage`, inOrder = g.enc && g.enc.phase === 'combat' && g.enc.order.includes(k), away = k[0] === 'c' && !sheetOf(g, k, pd, me, isDM);
   if (kind === 'heal' && ((g.dying || {})[k] || {}).st === 'dead') return `${who} is dead: healing does nothing.`;   // only the DM brings the dead back, on purpose (run 11 friction 025)
+  if (kind === 'heal' && noHealing(g, k)) return `${who} cannot regain HP yet (Chill Touch).`;
   if (away) { t.submit('g/fx', { key: k, ...(kind === 'heal' ? { heal: n } : { dmg: n }), label: `${who} ${word}` }); return `${who} ${word} (their player taps to apply it).`; }
   if (kind === 'heal') {
     if (isAlly(k)) t.submit('g/npc', { key: k, heal: n });

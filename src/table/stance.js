@@ -1,9 +1,11 @@
 /* PD-413, step 3: Dodge, Help, Hide and Ready: what each does until it ends (SRD 5.1), in one place. Pure (no DOM, no dice).
-   g.enc.stance = {key: {dodge: true, help: foeKey, hide: total, ready: {text, ft, hush}, mocked: {on}, prone: true}}; it lives in the fight, so it ends with it.
+   g.enc.stance = {key: {dodge: true, help: foeKey, hide: total, ready: {text, ft, hush}, mocked: {on}, prone: true, given: {on}}}; it lives in the fight, so it ends with it.
    Dodge, Help and Ready last until the start of the creature's own next turn; Hide until it attacks, or a turn ends with a foe in clear view of it. Falling ends all of them.
    Mocked (a failed save against Vicious Mockery): disadvantage on its next attack, until the end of its next turn (`on`: that turn has begun).
    Prone (PD-416: back up from 0 HP in a fight): until it stands, which costs half its speed (`act: 'stand'`, or by itself with the first move). Attacks from within 5 ft have advantage, from farther off disadvantage, and so has everything it attacks with.
-   Ops: g/stance (the action), g/struck (an attack was made: a hiding place and a Help are used up), g/ready (use the readied attack, or let this one pass). */
+   Given (PD-417: the DM allows something and grants advantage): on its next attack, until the end of its next turn.
+   What a spell that hit leaves behind (PD-418), {by: the caster, r: the round}: slow (Ray of Frost, 10 ft less) and chill (Chill Touch, no healing) until the caster's next turn starts, lit (Guiding Bolt) for the next attack on it, or until the caster's next turn ends. Shocking Grasp spends the target's reaction (g.reacted), which its own next turn gives back.
+   Ops: g/rider (a spell attack hit), g/stance (the action), g/struck (an attack was made: a hiding place and a Help are used up), g/ready (use the readied attack, or let this one pass). */
 import { gap, clear } from './range.js';
 
 export const READY_MAX = 80, READY_WAIT = 10000;   // how long a monster's turn waits for a readied attack to be used
@@ -26,6 +28,14 @@ export const standCost = (g, k) => stanceOf(g, k).prone ? Math.floor((((Object.v
 export const lieProne = (g, k) => g.enc && g.enc.phase === 'combat' && g.pos[k] && !out(g, k) ? put(g, k, {...stanceOf(g, k), prone: true}) : g;
 /** On its feet; the caller charges the movement. */
 export const standUp = (g, k) => stanceOf(g, k).prone ? put(g, k, without(stanceOf(g, k), 'prone')) : g;
+/** The spells that do more than damage when they hit, by the name of the attack. */
+const RIDERS = {'ray of frost': ['slow', 'is slowed: 10 ft less speed until PC\'s next turn'], 'chill touch': ['chill', 'cannot regain HP until PC\'s next turn'], 'guiding bolt': ['lit', 'glimmers: the next attack on them has advantage'], 'shocking grasp': ['jolt', 'cannot take reactions until their next turn']};
+export const riderOf = label => { const k = String(label || '').replace(/\s*\(.*\)$/, '').replace(/ (spell )?attack$/i, '').trim().toLowerCase(); return RIDERS[k] ? k : ''; };
+/** The DM grants advantage on the next attack. */
+export const grant = (g, k) => g.enc && g.enc.phase === 'combat' && g.pos[k] && !out(g, k) ? put(g, k, {...stanceOf(g, k), given: {}}) : g;
+/** Feet of speed a creature has lost. */
+export const slowed = (g, k) => stanceOf(g, k).slow ? 10 : 0;
+export const noHealing = (g, k) => !!stanceOf(g, k).chill;
 /** Falling ends whatever the creature was doing. */
 export const dropStance = (g, k) => g.enc && g.enc.stance && g.enc.stance[k] ? put(g, k, null) : g;
 
@@ -35,6 +45,8 @@ export function edges(g, key, target, why = '') {
   const by = Object.keys((g.enc && g.enc.stance) || {}).find(k => k !== key && monster(k) === monster(key) && stanceOf(g, k).help === target);
   if (by) adv.push(`${nameOf(g, by)} helps`);
   if (hidden) adv.push('unseen');
+  if (me.given) adv.push('the DM grants it');
+  if (it.lit) adv.push(`${nameOf(g, target)} glimmers from Guiding Bolt`);
   if (target[0] === 'c' && g.dying && g.dying[target]) { adv.push(`${nameOf(g, target)} is unconscious`); if (g.pos[key] && g.pos[target] && gap(g.pos[key], g.pos[target]) > 5) dis.push('lying down, and not next to you'); }   // SRD: unconscious and prone
   if (it.dodge && !hidden) dis.push(`${nameOf(g, target)} is dodging`);   // dodging helps only against an attacker the target can see
   if (it.prone && g.pos[key] && g.pos[target]) (gap(g.pos[key], g.pos[target]) <= 5 ? adv : dis).push(`${nameOf(g, target)} is prone${gap(g.pos[key], g.pos[target]) <= 5 ? '' : ', and not next to you'}`);
@@ -46,13 +58,13 @@ export function edges(g, key, target, why = '') {
 /** The same in words: '', 'advantage: ...', 'disadvantage: ...' or that they cancel. */
 export const edgeText = e => e.adv.length && e.dis.length ? `advantage (${e.adv.join(', ')}) and disadvantage (${e.dis.join(', ')}) cancel` : e.adv.length ? `advantage: ${e.adv.join(', ')}` : e.dis.length ? `disadvantage: ${e.dis.join(', ')}` : '';
 /** An attack by `key` on `target` would use something up (then the attacker's device sends g/struck). */
-export const usesUp = (g, key, target) => stanceOf(g, key).hide !== undefined || !!stanceOf(g, key).mocked || edges(g, key, target).adv.some(w => w.endsWith(' helps'));
+export const usesUp = (g, key, target) => stanceOf(g, key).hide !== undefined || !!stanceOf(g, key).mocked || !!stanceOf(g, key).given || !!stanceOf(g, target).lit || edges(g, key, target).adv.some(w => w.endsWith(' helps'));
 /** Dodging gives advantage on Dexterity saves. */
 export const dodgesSave = (g, k, ability) => ability === 'dex' && !!stanceOf(g, k).dodge;
 /** What a creature is doing, for the turn order and Describe. */
 export function stanceWords(g, k) {
   const s = stanceOf(g, k);
-  return [s.prone && 'prone', s.dodge && 'dodging', s.hide !== undefined && 'hidden', s.help && `helping against ${nameOf(g, s.help)}`, s.ready && 'attack readied', s.mocked && 'mocked'].filter(Boolean);
+  return [s.prone && 'prone', s.dodge && 'dodging', s.hide !== undefined && 'hidden', s.help && `helping against ${nameOf(g, s.help)}`, s.ready && 'attack readied', s.mocked && 'mocked', s.given && 'advantage on the next attack', s.slow && 'slowed', s.lit && 'glimmering', s.chill && 'no healing'].filter(Boolean);
 }
 /** Someone with a readied attack who could use it on `mover` where it stands now. The monster's turn waits a little for them. */
 export const readyFor = (g, mover, reacted) => Object.keys((g.enc && g.enc.stance) || {}).find(k => { const r = stanceOf(g, k).ready; return r && !r.hush && !reacted(k) && monster(k) !== monster(mover) && g.pos[k] && g.pos[mover] && gap(g.pos[k], g.pos[mover]) <= r.ft && clear(g.map, g.pos[k], g.pos[mover]); }) || null;
@@ -60,8 +72,14 @@ export const readyFor = (g, mover, reacted) => Object.keys((g.enc && g.enc.stanc
 /** The turn has passed to `k` (g is already updated): what `k` did last round ends, a held "not now" is over, and whoever hides in clear view is found. */
 export function turnStance(g, k) {
   const was = (g.enc && g.enc.stance) || {}; if (!Object.keys(was).length) return g;
-  for (const [o, s] of Object.entries(was)) if (o !== k && s.mocked && s.mocked.on) g = put(g, o, without(s, 'mocked'));   // its turn is over
-  if (was[k]) g = put(g, k, {...(was[k].hide !== undefined ? {hide: was[k].hide} : {}), ...(was[k].prone ? {prone: true} : {}), ...(was[k].mocked && !was[k].mocked.on ? {mocked: {on: true}} : {})});
+  for (const [o, s] of Object.entries(was)) if (o !== k) for (const m of ['mocked', 'given']) if (s[m] && s[m].on) g = put(g, o, without(g.enc.stance[o], m));   // its turn is over
+  const over = m => !!m && (g.enc.round > m.r + 1);   // the caster's turn never came (left the order): it ends all the same
+  for (const o of Object.keys(was)) for (const m of ['slow', 'chill', 'lit']) {
+    const s = g.enc.stance[o], x = s && s[m]; if (!x) continue;
+    if (over(x) || (m !== 'lit' && x.by === k) || (m === 'lit' && x.on && x.by !== k)) g = put(g, o, without(s, m)); else if (m === 'lit' && x.by === k) g = put(g, o, {...s, lit: {...x, on: true}});
+  }
+  const left = g.enc.stance[k] || {};
+  if (was[k]) g = put(g, k, {...(was[k].hide !== undefined ? {hide: was[k].hide} : {}), ...(was[k].prone ? {prone: true} : {}), ...Object.fromEntries(['slow', 'chill', 'lit'].filter(m => left[m]).map(m => [m, left[m]])), ...Object.fromEntries(['mocked', 'given'].filter(m => was[k][m] && !was[k][m].on).map(m => [m, {on: true}]))});
   for (const [o, s] of Object.entries(g.enc.stance)) {
     if (s.ready && s.ready.hush) g = put(g, o, {...s, ready: {text: s.ready.text, ft: s.ready.ft}});
     if (s.hide !== undefined) { const eyes = watchers(g, o); if (eyes.length) g = say(put(g, o, without(g.enc.stance[o], 'hide')), `${nameOf(g, eyes[0])} spots ${nameOf(g, o)}.`); }
@@ -82,8 +100,13 @@ export function reduceStance(g, op, ctx, h) {   // h: {dm, owns, active, spent(g
   switch (op.k) {
     case 'g/struck': {
       if (!may || typeof d.target !== 'string') return g;
-      const o = cur.hide !== undefined || cur.mocked ? put(g, key, without(without(cur, 'hide'), 'mocked')) : g, by = Object.keys(o.enc.stance || {}).find(k => k !== key && monster(k) === monster(key) && stanceOf(o, k).help === d.target);   // the first attack uses the Help up, hit or miss
+      const o0 = cur.hide !== undefined || cur.mocked || cur.given ? put(g, key, without(without(without(cur, 'hide'), 'mocked'), 'given')) : g, lit = stanceOf(o0, d.target), o = lit.lit ? put(o0, d.target, without(lit, 'lit')) : o0, by = Object.keys(o.enc.stance || {}).find(k => k !== key && monster(k) === monster(key) && stanceOf(o, k).help === d.target);   // the first attack uses the Help up, hit or miss
       return by ? put(o, by, without(stanceOf(o, by), 'help')) : o;
+    }
+    case 'g/rider': {   // what the spell that just hit leaves on its target
+      const k = riderOf(d.spell), on = d.target; if (!may || !k || typeof on !== 'string' || !g.pos[on] || on === key || out(g, on) || h.active(g) !== key || !(e.acts[key] || {}).action) return g;
+      const [m, text] = RIDERS[k], line = `${nameOf(g, on)} ${text.replace('PC', nm)}.`;
+      return m === 'jolt' ? say({...g, reacted: {...g.reacted, [on]: h.round(g)}, oa: (g.oa || []).filter(o => o.reactor !== on)}, line) : say(put(g, on, {...stanceOf(g, on), [m]: {by: key, r: e.round}}), line);
     }
     case 'g/ready': {
       if (!may || !cur.ready || h.active(g) === key) return g;

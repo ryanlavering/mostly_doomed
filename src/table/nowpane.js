@@ -3,6 +3,7 @@ import { attackNow, offHand, pickAttack } from './attack.js';
 import { host } from './host.js';
 import { stanceOf, READY_TEXT, READY_MAX } from './stance.js';
 import { rollCheck } from './exam.js';
+import { lockBonus } from './locks.js';
 import { castForm } from './spellpane.js';
 import { tryBox } from './triespane.js';
 import { legalActions, likeliest } from './palette.js';
@@ -88,7 +89,7 @@ export function renderNow({ table: t, g, me, isDM, $, opts = {} }) {
     else if (a.on) t.submit('g/stance', { key: act, act: 'help', on: a.on });
     else if (a.id === 'hide') { const foes = Object.keys(g.pos).filter(k => k[0] === 'm' && !(e.down || {})[k]).map(k => (pd0.monsterInfo(baseName(k.slice(2))) || {}).passive || 10); t.submit('g/stance', { key: act, act: 'hide', total: rollCheck(pd0.bag, act, 'stealth').total, dc: Math.max(...foes, 0) }); }
     else if (a.loot) t.submit('g/take', { id: a.loot, key: act });
-    else if (a.door) t.submit('g/dreq', { key: act, ...a.door });
+    else if (a.door) t.submit('g/dreq', { key: act, ...a.door, ...(a.door.act === 'unlock' ? { mod: lockBonus(pd0 && pd0.bag, act) } : {}) });
     else if (a.id === 'potion') { const cid = act.slice(2), hp = () => { const c = (pd0.bag.characters || []).find(x => x.id === cid); return c && c.hp ? c.hp.cur ?? c.hp.max : 0; }, was = hp(); if ((pd0.drinkPotion(cid) || {}).ok) t.submit('g/eact', { key: act, act: 'action', did: 'potion', n: Math.max(0, hp() - was) }); }
     t.emit('state'); };
   run.more = () => { mem.more = !mem.more; mem.cast = null; mem.ready = false; t.emit('state'); };

@@ -1,6 +1,6 @@
 /* v5.2 map pane: a 2D canvas in the Table drawer (docs/design/v5.2-map.md, JC-129). Players see the projected map from the op log;
    the DM edits the FULL map, stored on this device only (localStorage, never an op) and publishes projectMap() as g/map. Tap-tap movement with a priced path preview. */
-import { stanceWords, standCost } from '../table/stance.js';
+import { stanceWords, standCost, slowed } from '../table/stance.js';
 import { originOk } from '../table/spells.js';
 import { designFog } from './provisional.js';
 import * as hist from './undo.js';
@@ -26,6 +26,7 @@ const st = { cell: 40, tool: 'move', sel: null, dest: null, placeKey: '', free: 
 const imgs = new Map();
 const hueOf = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) % 360; return `hsl(${h} 50% 50%)`; };
 import { host } from '../table/host.js';
+import { lockBonus, cleanDc } from '../table/locks.js';
 const keyName = (g, key) => key[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === key.slice(2)) || {}).card || {}).name || '?' : key.slice(2);
 const tokenFor = (g, key) => key[0] === 'c' ? (Object.values(g.cards).find(c => c.card.cid === key.slice(2)) || {}).token : g.tokens[key];
 const bgImgs = new Map();
@@ -61,12 +62,12 @@ export function rawLocal(t) { try { if (st.local) saveLocal(t, st.local); return
 export function putRawLocal(t, raw) { try { if (raw) localStorage.setItem(lsKey(t), raw); else localStorage.removeItem(lsKey(t)); } catch {} st.local = null; st.localSig = ''; }
 /** Forget this room's DM-local map record (terrain, hidden monsters, loot): Start over. */
 export function clearLocal(t) { try { localStorage.removeItem(lsKey(t)); } catch {} st.local = null; st.localSig = ''; }
-export function loadLocal(t) { try { const j = JSON.parse(localStorage.getItem(lsKey(t))); if (j && j.enc) { const m = decode(j.enc); if (m) return { ...m, unrevealed: j.unrevealed || [], secret: j.secret || [], label: j.label || '', bg: j.bg || null, staged: j.staged || {}, loot: Array.isArray(j.loot) ? j.loot : [], hiddenRows: Array.isArray(j.hiddenRows) ? j.hiddenRows : [], autoPlaced: Array.isArray(j.autoPlaced) ? j.autoPlaced : [], losSeen: Array.isArray(j.losSeen) ? j.losSeen : [] }; } } catch {} return null; }
-function saveLocal(t, m) { try { localStorage.setItem(lsKey(t), JSON.stringify({ enc: encode(m), unrevealed: m.unrevealed, secret: m.secret, label: m.label, bg: m.bg || null, staged: m.staged || {}, loot: m.loot || [], hiddenRows: m.hiddenRows || [], autoPlaced: m.autoPlaced || [], losSeen: m.losSeen || [] })); } catch {} }
+export function loadLocal(t) { try { const j = JSON.parse(localStorage.getItem(lsKey(t))); if (j && j.enc) { const m = decode(j.enc); if (m) return { ...m, unrevealed: j.unrevealed || [], secret: j.secret || [], label: j.label || '', bg: j.bg || null, staged: j.staged || {}, loot: Array.isArray(j.loot) ? j.loot : [], hiddenRows: Array.isArray(j.hiddenRows) ? j.hiddenRows : [], autoPlaced: Array.isArray(j.autoPlaced) ? j.autoPlaced : [], losSeen: Array.isArray(j.losSeen) ? j.losSeen : [], ...(j.lockDc ? { lockDc: cleanDc(j.lockDc) } : {}) }; } } catch {} return null; }
+function saveLocal(t, m) { try { localStorage.setItem(lsKey(t), JSON.stringify({ enc: encode(m), unrevealed: m.unrevealed, secret: m.secret, label: m.label, bg: m.bg || null, staged: m.staged || {}, loot: m.loot || [], hiddenRows: m.hiddenRows || [], autoPlaced: m.autoPlaced || [], losSeen: m.losSeen || [], ...(m.lockDc ? { lockDc: m.lockDc } : {}) })); } catch {} }
 /** The DM's whole local map record (cells, fog, secret doors, hidden tokens, picture hash) for a DM handoff, or null. */
 export function exportLocal(t) { try { if (st.local) saveLocal(t, st.local); const j = JSON.parse(localStorage.getItem(lsKey(t))); return j && j.enc ? j : null; } catch { return null; } }
 /** A new DM adopts the previous DM's map record; the next poll republishes the projection. */
-export function importLocal(t, j) { if (!j || typeof j.enc !== 'string' || !decode(j.enc)) return; try { localStorage.setItem(lsKey(t), JSON.stringify({ enc: j.enc, unrevealed: Array.isArray(j.unrevealed) ? j.unrevealed : [], secret: Array.isArray(j.secret) ? j.secret : [], label: String(j.label || '').slice(0, 40), bg: j.bg && bgm.validHash(j.bg.hash) ? j.bg : null, staged: j.staged && typeof j.staged === 'object' ? j.staged : {}, hiddenRows: Array.isArray(j.hiddenRows) ? j.hiddenRows.map(x => String(x).slice(0, 40)).slice(0, 60) : [] })); } catch {} st.local = null; st.localSig = ''; }
+export function importLocal(t, j) { if (!j || typeof j.enc !== 'string' || !decode(j.enc)) return; try { localStorage.setItem(lsKey(t), JSON.stringify({ enc: j.enc, unrevealed: Array.isArray(j.unrevealed) ? j.unrevealed : [], secret: Array.isArray(j.secret) ? j.secret : [], label: String(j.label || '').slice(0, 40), bg: j.bg && bgm.validHash(j.bg.hash) ? j.bg : null, staged: j.staged && typeof j.staged === 'object' ? j.staged : {}, hiddenRows: Array.isArray(j.hiddenRows) ? j.hiddenRows.map(x => String(x).slice(0, 40)).slice(0, 60) : [], ...(j.lockDc ? { lockDc: cleanDc(j.lockDc) } : {}) })); } catch {} st.local = null; st.localSig = ''; }
 /** PD-342 E3: the DM's local map becomes a saved record (a move to the next map); the next poll publishes it. */
 export function loadMapRecord(t, r) { const mm = r && decode(r.enc); if (!mm) return false; st.local = { ...mm, unrevealed: r.unrevealed || [], secret: r.secret || [], label: r.name || r.label || '', bg: null, staged: {}, loot: [], hiddenRows: [] }; saveLocal(t, st.local); st.localSig = ''; return true; }
 /** PD-346: the DM's device settles door requests against the real map (open, close, unlock, search), then the next poll republishes the new state. */
@@ -81,7 +82,10 @@ export function resolveDoors(t, g, rng = Math.random) {
     if (!tok) msg = `${who} is not on the board.`;
     else if (r.act === 'open') msg = isSecret ? `${who} finds no door there.` : kind === 'D' ? (setKind(m, r.x, r.y, 'O'), n++, `${who} opens the door.`) : kind === 'L' ? `${who} finds the door locked.` : kind === 'O' ? 'The door is already open.' : `${who} finds no door there.`;
     else if (r.act === 'close') msg = kind === 'O' ? (Object.values(g.pos).some(p => r.x >= p.x && r.x < p.x + (p.sz || 1) && r.y >= p.y && r.y < p.y + (p.sz || 1)) ? `${who} cannot close the door: someone is in it.` : (setKind(m, r.x, r.y, 'D'), n++, `${who} closes the door.`)) : 'There is no open door there.';
-    else if (r.act === 'unlock') { if (kind !== 'L' || isSecret) msg = 'That door is not locked.'; else { const roll = d20(); if (roll + 3 >= 13) { setKind(m, r.x, r.y, 'D'); n++; msg = `${who} picks the lock (${roll + 3} against 13).`; } else msg = `${who} fails to pick the lock (${roll + 3} against 13); try again.`; } }
+    else if (r.act === 'unlock') { if (kind !== 'L' || isSecret) msg = 'That door is not locked.'; else {
+      const own = lockBonus((host() || {}).bag, r.key), mod = own ?? r.mod ?? 0, roll = d20(), total = roll + mod, ok = total >= cleanDc(m.lockDc); if (ok) { setKind(m, r.x, r.y, 'D'); n++; }
+      msg = ok ? `${who} picks the lock (${total}).` : `${who} fails to pick the lock (${total}).`;   // the DC stays the DM's
+      t.submit('g/roll', { roll: { label: `${who} tries the lock`, notation: `d20${mod < 0 ? mod : '+' + mod}`, total, faces: [roll], detail: ok ? 'It opens.' : 'It stays shut.' } }); } }
     else {   // search: one roll for every secret within 10 ft
       const near = (m.secret || []).filter(c => { const [x, y] = c.split(',').map(Number); return Math.max(Math.abs(tok.x - x), Math.abs(tok.y - y)) <= 2; });
       const pp = Number(((Object.values(g.cards).find(c => 'c:' + c.card.cid === r.key) || {}).card || {}).pp), total = d20() + (Number.isFinite(pp) ? pp - 10 : 0);   // a Perception check with the character's own bonus
@@ -174,7 +178,7 @@ export function publishMap(t, g) {
   if (sig !== st.localSig) { st.localSig = sig; t.submit('g/map', p); }
 }
 
-function speedOf(g, key) { const c = key[0] === 'c' && Object.values(g.cards).find(x => x.card.cid === key.slice(2)); return (c && c.card.speed) || 30; }
+function speedOf(g, key) { const c = key[0] === 'c' && Object.values(g.cards).find(x => x.card.cid === key.slice(2)); return Math.max(0, ((c && c.card.speed) || 30) - slowed(g, key)); }
 function budget(g, key) { const u = g.use[key], used = u && u.tid === tidOf(g) ? u : { ft: 0, dash: false };
   return { used: used.ft + standCost(g, key), max: speedOf(g, key) * (used.dash ? 2 : 1) }; }
 
@@ -401,6 +405,7 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
     }
     tools.push($('div', { class: 'row' }, $('button', { class: 'small', onclick: () => { hist.begin(m); m.unrevealed = []; m.losSeen = []; hist.end(m); saveLocal(t, m); redo(); } }, 'Reveal all'), $('button', { class: 'small', onclick: () => { hist.begin(m); m.unrevealed = Array.from({ length: m.w * m.h }, (_, i) => (i % m.w) + ',' + Math.floor(i / m.w)); hist.end(m); saveLocal(t, m); redo(); } }, 'Hide all'),
       $('label', { class: 'muted' }, $('input', Object.assign({ type: 'checkbox', onchange: e => { st.free = e.target.checked; } }, st.free ? { checked: '' } : {})), ' Free move (no rules)'),
+      m.cells.includes('L') ? $('label', { class: 'muted' }, 'Lock DC ', $('input', { type: 'number', inputmode: 'numeric', min: '1', max: '30', style: 'width:4.5em', 'aria-label': 'Lock DC', 'data-keep': 'lockdc', value: String(cleanDc(m.lockDc)), onchange: e => { m.lockDc = cleanDc(Number(e.target.value)); e.target.value = String(m.lockDc); saveLocal(t, m); } })) : '',
       ),
     $('div', { class: 'row' }, $('select', { 'aria-label': 'Movement mode', onchange: e => t.submit('g/mode', { move: e.target.value }) }, ...[['turn', 'Players move on their turn'], ['any', 'Players move any time'], ['dm', 'Only the DM moves']].map(([v, l]) => $('option', Object.assign({ value: v }, g.mode.move === v ? { selected: '' } : {}), l)))));
   }

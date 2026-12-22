@@ -3,6 +3,7 @@
    The DM decides whether it costs the action, the bonus action or nothing (owner, D61). Every step is one line in the event list. */
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
 export const SKILLS = ['acrobatics', 'animal handling', 'arcana', 'athletics', 'deception', 'history', 'insight', 'intimidation', 'investigation', 'medicine', 'nature', 'perception', 'performance', 'persuasion', 'religion', 'sleight of hand', 'stealth', 'survival'];
+import { grant } from './stance.js';
 export const COSTS = ['action', 'bonus', 'none'];
 export const TRY_MAX = 160;
 const FEED_MAX = 200;   // as in pd-game.js, which imports this file
@@ -24,12 +25,13 @@ export function reduceTries(g, op, ctx, h) {   // h: {dm, owns}
     }
     case 'g/tryres': {   // the DM's ruling
       if (!isDM || !x) return g; const note = clean(d.note, 120), tail = note ? ` ${note}` : '';
-      if (x.st === 'pass' || x.st === 'fail') return d.act === 'tell' ? (note ? say(put({st: 'told', note}), `${x.name}: ${note}`) : put({st: 'told', note: ''})) : g;
+      const gift = o => { const y = d.edge === true ? grant(o, x.key) : o; return y === o ? o : say(y, `${x.name} has advantage on their next attack.`); };   // PD-417: granted in words, and it counts
+      if (x.st === 'pass' || x.st === 'fail') return d.act === 'tell' ? gift(note ? say(put({st: 'told', note}), `${x.name}: ${note}`) : put({st: 'told', note: ''})) : g;
       if (x.st !== 'ask' || !['yes', 'no', 'check'].includes(d.act)) return g;
       if (d.act === 'no') return say(put({st: 'no', note}), `The DM rules it out for ${x.name}.${tail}`);
       const cost = COSTS.includes(d.cost) ? d.cost : 'none', e = g.enc, u = e && e.phase === 'combat' && (e.acts[x.key] || {action: false, bonus: false}), mine = u && e.order[e.turn] === x.key;
       const paid = mine && cost !== 'none' && !u[cost] ? {enc: {...e, acts: {...e.acts, [x.key]: {...u, [cost]: true}}}} : {}, word = mine && cost !== 'none' ? ` (${cost === 'bonus' ? 'bonus action' : 'action'})` : '';
-      if (d.act === 'yes') return {...say(put({st: 'yes', cost, note}), `The DM allows it for ${x.name}${word}.${tail}`), ...paid};
+      if (d.act === 'yes') return gift({...say(put({st: 'yes', cost, note}), `The DM allows it for ${x.name}${word}.${tail}`), ...paid});
       if (!SKILLS.includes(d.skill) || !Number.isInteger(d.dc) || d.dc < 1 || d.dc > 40) return g;
       return {...say(put({st: 'roll', cost, skill: d.skill, dc: d.dc}), `The DM asks ${x.name} for ${capital(d.skill)}${word}.`), ...paid};   // the DC is the DM's to share
     }

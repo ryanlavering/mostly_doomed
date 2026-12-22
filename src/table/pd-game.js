@@ -93,7 +93,10 @@ export const game = {
         const x = act === 'search' ? tok.x : d.x, y = act === 'search' ? tok.y : d.y;
         if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0 || x >= g.map.w || y >= g.map.h || (act !== 'search' && Math.max(Math.abs(tok.x - x), Math.abs(tok.y - y)) > (tok.sz || 1))) return g;
         if (g.dreq.some(r => r.key === key && r.act === act && r.x === x && r.y === y)) return g;
-        return {...g, dreq: [...g.dreq, {id: a + ':' + op.s, key, act, x, y}].slice(-10)};
+        const pick = act === 'unlock' && g.enc && g.enc.phase === 'combat', cur = pick && (g.enc.acts[key] || {action: false, bonus: false});
+        if (pick && (activeKey(g) !== key || cur.action)) return g;   // picking a lock is the turn's action (PD-374)
+        const mod = act === 'unlock' && Number.isInteger(d.mod) && d.mod >= -5 && d.mod <= 20 ? {mod: d.mod} : {};
+        return {...g, ...(pick ? {enc: {...g.enc, acts: {...g.enc.acts, [key]: {...cur, action: true}}}} : {}), dreq: [...g.dreq, {id: a + ':' + op.s, key, act, x, y, ...mod}].slice(-10)};
       }
       case 'g/dres': {   // the DM's device reports the outcome
         const r = g.dreq.find(q => q.id === d.id);

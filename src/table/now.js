@@ -4,6 +4,7 @@
 import { triesFor } from './tries.js';
 import { STEPS, stageNow, openSteps, STAGES } from './flow.js';
 import { activeKey, tidOf, settled } from './encounter.js';
+import { slowed } from './stance.js';
 
 const isMonster = k => typeof k === 'string' && k[0] === 'm';
 const cardEntry = (g, key) => Object.entries(g.cards || {}).find(([, c]) => c.card.cid === String(key).slice(2));
@@ -62,7 +63,7 @@ export function waitingFor(g, me, {isDM = false, offer = false} = {}) {
 }
 
 const feet = (g, key) => {
-  const u = g.use && g.use[key], c = key[0] === 'c' && (cardEntry(g, key) || [])[1], sp = c && c.card.speed;
+  const u = g.use && g.use[key], c = key[0] === 'c' && (cardEntry(g, key) || [])[1], sp = c && c.card.speed && Math.max(0, c.card.speed - slowed(g, key));
   return u && u.tid === tidOf(g) && sp ? ` · ${u.ft || 0}/${sp} ft` : '';
 };
 
