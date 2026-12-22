@@ -2,6 +2,7 @@
 import { test, expect } from './helpers/app.mjs';
 import { twoPlayers, until } from './helpers/table.mjs';
 import { changeHp, hpOf } from '../src/table/hppane.js';
+import { orphans } from '../src/table/encpane.js';
 
 const setup = (cards, extra = {}) => { const sent = [], row = { name: 'Orc 1', hp: { cur: 10, max: 15 } }, ch = { id: 'a', name: 'Vex', hp: { cur: 5, max: 9 } };
   const g = { dm: 'dm', cards, pos: { 'c:a': {}, 'c:b': {}, 'm:Orc 1': {} }, npcs: { 'n:Bram': { hp: { cur: 0, max: 9 } } }, enc: { phase: 'combat', order: ['c:a', 'c:b', 'm:Orc 1'], down: {} }, ...extra };
@@ -13,12 +14,17 @@ test('@quick the DM changes anyone: sheet here, sheet elsewhere, monster, ally; 
   let s = setup(cards), dm = s.t('dm');
   expect(changeHp(dm, s.g, 'c:a', 'heal', 3, s.pd, true)).toBe('Vex regains 3 HP.'); expect(s.ch.hp.cur).toBe(8);
   expect(changeHp(dm, s.g, 'c:a', 'damage', 8, s.pd, true)).toBe('Vex takes 8 damage.'); expect(s.sent).toEqual([['g/down', { key: 'c:a' }]]);
-  s = setup(cards); expect(changeHp(s.t('dm'), s.g, 'c:a', 'damage', 30, s.pd, true)).toContain('kills outright'); expect(s.sent[0]).toEqual(['g/down', { key: 'c:a', dead: true }]);
+  s = setup(cards); expect(changeHp(s.t('dm'), s.g, 'c:a', 'damage', 30, s.pd, true)).toBe('Vex takes 30 damage.'); expect(s.sent[0]).toEqual(['g/down', { key: 'c:a', dead: true }]);
+  s = setup(cards); { const told = []; expect(changeHp(s.t('dm'), s.g, 'c:a', 'damage', 30, s.pd, true, x => told.push([x, s.sent.length]))).toBe(''); expect(told).toEqual([['Vex takes 30 damage.', 0]]); expect(s.sent).toHaveLength(1); }   // the damage first, then the fall, each once (run 14, 023)
   s = setup(cards); expect(changeHp(s.t('dm'), s.g, 'c:b', 'damage', 4, s.pd, true)).toContain('their player taps'); expect(s.sent[0]).toEqual(['g/fx', { key: 'c:b', dmg: 4, label: 'Rook takes 4 damage' }]);
   s = setup(cards); changeHp(s.t('dm'), s.g, 'm:Orc 1', 'heal', 50, s.pd, true); expect(s.row.hp.cur).toBe(15); changeHp(s.t('dm'), s.g, 'm:Orc 1', 'damage', 15, s.pd, true); expect(s.row.dead).toBe(true); expect(s.sent).toEqual([['g/down', { key: 'm:Orc 1' }]]);
   changeHp(s.t('dm'), s.g, 'n:Bram', 'heal', 4, s.pd, true); expect(s.sent.at(-1)).toEqual(['g/npc', { key: 'n:Bram', heal: 4 }]);
   s = setup(cards); expect(changeHp(s.t('p2'), s.g, 'm:Orc 1', 'damage', 4, s.pd, false)).toBe(''); expect(changeHp(s.t('p2'), s.g, 'c:a', 'heal', 4, s.pd, false)).toBe(''); expect(s.sent).toEqual([]);
   expect(hpOf(s.g, 'm:Orc 1', s.pd, 'p2', false)).toBeNull(); for (const n of [0, -3, 1.5, 5000, NaN]) expect(changeHp(s.t('dm'), s.g, 'c:a', 'damage', n, s.pd, true)).toBe('');
+});
+test('@quick a monster taken out of the tracker is offered for removal from the map; one that never had a row is not (run 15, 004)', () => {
+  const g = { pos: { 'm:Wolf': {}, 'm:Loose': {}, 'm:Orc': {}, 'c:a': {} }, enc: { down: {} } }, rows = [{ name: 'Wolf' }, { name: 'Orc' }];
+  expect(orphans(g, rows, 'r')).toEqual([]); expect(orphans(g, [rows[1]], 'r')).toEqual(['m:Wolf']); expect(orphans({ ...g, enc: { down: { 'm:Wolf': true } } }, [rows[1]], 'r')).toEqual([]); expect(orphans(g, rows, 'r')).toEqual([]); expect(orphans(g, [], 'other')).toEqual([]);
 });
 test('on a phone: tap the HP, type, tap Heal; a half-typed number survives a redraw; the player does it for their own character', async ({ app, page, context }) => {
   const b = await twoPlayers(app, page, context); for (const p of [page, b]) await p.setViewportSize({ width: 390, height: 844 }); await page.evaluate(() => localStorage.setItem('pd.table.automon', '0'));

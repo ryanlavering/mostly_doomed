@@ -82,8 +82,8 @@ export function hurt(g, k, dmg, pd, t, isDM, crit = false) {
     const from = ch.hp.cur ?? ch.hp.max;
     const r = pd.charOps && pd.charOps.hp ? pd.charOps.hp(cid, 'damage', dmg) : null;
     if (!(r && r.ok)) ch.hp.cur = Math.max(0, (ch.hp.cur ?? ch.hp.max) - dmg);
-    const dead = from > 0 && ch.hp.cur <= 0 && dmg - from >= ch.hp.max;   // what is left over reaches the maximum: killed outright (SRD; run 8 friction 008)
-    pd.save(); return { down: ch.hp.cur <= 0, dead, note: dead ? ', which kills outright' : r && r.relentless ? '; Relentless Endurance keeps them at 1 HP' : '' }; }
+    const dead = from > 0 && ch.hp.cur <= 0 && dmg - from >= ch.hp.max;   // what is left over reaches the maximum: killed outright (SRD; run 8 friction 008). On the DM's device g/down tells the table so, once (run 14, 023)
+    pd.save(); return { down: ch.hp.cur <= 0, dead, note: dead && !isDM ? ', which kills outright' : r && r.relentless ? '; Relentless Endurance keeps them at 1 HP' : '' }; }
   t.submit('g/fx', { key: k, dmg, label: `${(Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || { card: {} }).card.name || 'Your character'} takes ${dmg} damage` }); return { down: false, note: ' (their player taps Take)' };
 }
 

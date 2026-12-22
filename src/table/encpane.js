@@ -103,6 +103,14 @@ export const autopilotOn = g => { let v = null; try { v = localStorage.getItem('
 /** PD-359: how fast bots and autopilot monsters play, for the whole table. */
 const paceBox = ($, t, g) => { const now = (g.mode && g.mode.pace) || 'normal'; return $('label', { class: 'row' }, 'Bot speed ', $('select', { 'aria-label': 'Bot speed', onchange: ev => t.submit('g/mode', { pace: ev.target.value }) }, ...[['fast', 'Fast'], ['normal', 'Normal'], ['slow', 'Slow: easy to follow']].map(([v, l]) => $('option', Object.assign({ value: v }, v === now ? { selected: '' } : {}), l)))); };
 const sightBox = ($, t) => $('label', { class: 'row' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': 'Reveal by sight', onchange: ev => { setSight(ev.target.checked); t.emit('state'); } }, sightOn() ? { checked: '' } : {})), ' Reveal the map by line of sight');
+const rowsSeen = new Set(); let rowsRoom = '';
+/** Monsters whose tracker row was there and is gone, while the token still stands on the map (run 15, 004). A token that never had a row is the DM's own business. */
+export function orphans(g, rows, room = '') {
+  if (room !== rowsRoom) { rowsRoom = room; rowsSeen.clear(); } for (const r of rows) rowsSeen.add(r.name);
+  return Object.keys(g.pos || {}).filter(k => k[0] === 'm' && rowsSeen.has(k.slice(2)) && !rows.some(r => r.name === k.slice(2)) && !(g.enc && g.enc.down && g.enc.down[k]));
+}
+/** One line for each, with the button that takes it off. */
+const orphanRows = (t, g, $) => orphans(g, (((host() || {}).bag || {}).init || {}).rows || [], String((t.meta && t.meta.roomId) || '')).map(k => $('div', { class: 'prow fight', 'data-orphan': k }, $('div', { class: 'nm' }, `${k.slice(2)} is out of the tracker but still on the map.`), $('button', { class: 'small', onclick: () => t.submit('g/unplace', { key: k }) }, 'Take off the map')));
 /** Set the scene (DM, no encounter yet): a checklist in graph order, with the buttons that fill each line. Start encounter is in the Now strip. */
 export function renderScene({ table: t, g, $ }, extra = null) {
   let local = {}; try { local = loadLocal(t) || {}; } catch {}
@@ -117,6 +125,7 @@ export function renderScene({ table: t, g, $ }, extra = null) {
     row(by.populate, canPop ? $('button', Object.assign({ class: 'small', title: placed ? '' : 'Place someone first', onclick: () => { const n = populate(t, g, host()); try { window.__pdMapNote && window.__pdMapNote(n); } catch {} state.note = n; t.emit('state'); } }, placed ? {} : { disabled: '' }), by.populate.ok ? 'Populate again' : 'Populate scene') : null),
     ...[...(g.loot || []).map(l => [l, false]), ...(local.loot || []).map(l => [l, true])].filter(([l]) => l.kind === 'npc').map(([l, hid]) => $('div', { class: 'prow fight', 'data-captive': l.id }, $('div', { class: 'nm' }, `Captive: ${l.label}${hid ? ', still hidden' : ''}`, $('div', { class: 'st' }, vitalWords(vitals(l)))),
       $('select', { 'aria-label': `How ${l.label} is found`, onchange: ev => { const v = ev.target.value; ev.target.value = ''; if (!v) return; if (hid) setHiddenCaptive(t, l.id, v); else t.submit('g/capt', { id: l.id, state: v }); t.emit('state'); } }, $('option', { value: '' }, 'Found as…'), ...FOUND_AS.map(([id, words, hp]) => $('option', { value: id }, `${words[0].toUpperCase() + words.slice(1)}: ${hp(vitals(l).hp.max)} HP`))))),
+    ...orphanRows(t, g, $),
     $('div', { class: 'prow' }, sightBox($, t)),
     row(by.rules),
     $('p', { class: 'muted' }, 'Start encounter (above) sends the map to players and opens free movement. A visible monster starts initiative.'),
@@ -179,6 +188,7 @@ export function renderEnc({ table: t, g, me, isDM, $ }) {
     }
   }
   if (e.phase === 'free' && e.report) kids.push($('p', { class: 'muted', role: 'status' }, `Encounter over after ${e.report.rounds} round${e.report.rounds === 1 ? '' : 's'}: ${e.report.foes.join(', ')} down or fled${e.report.party ? `; ${e.report.party} of the party fell` : ''}.`));
+  if (isDM) kids.push(...orphanRows(t, g, $));
   kids.push(...allyRows, ...lootRows, ...foundRows);
   { const lg = elogBox($, g); if (lg) kids.push(lg); }
   if (isDM) kids.push(paceBox($, t, g), sightBox($, t));

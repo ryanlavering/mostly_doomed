@@ -130,7 +130,7 @@ test('run 8 friction 008: a critical doubles the dice, not the total; damage far
   };
   const crit = hit(8, [0.99, 0, 0, 0, 0]); expect(crit.said).toContain('(critical) for 4'); expect(crit.ch.hp.cur).toBe(4);   // four dice, all ones
   const down = hit(6, [0.7, 0.99, 0.99]); expect(down.said).toContain('for 12'); expect(down.g.dying['c:a']).toMatchObject({ st: 'dying' });   // 6 over, under his maximum
-  const dead = hit(4, [0.7, 0.99, 0.99]); expect(dead.g.dying['c:a'].st).toBe('dead'); expect(dead.said).toContain('kills outright'); expect(dead.g.elog.join()).toContain('Rook is killed outright');
+  const dead = hit(4, [0.7, 0.99, 0.99]); expect(dead.g.dying['c:a'].st).toBe('dead'); expect(dead.said).not.toContain('outright');   /* the table says it, once (run 14, 023) */ expect(dead.g.elog.join()).toContain('Rook is killed outright');
   const g = fight(), healer = { key: 'c:b', hp: 9, maxHp: 9, speed: 30, role: 'support', attacks: [{ key: 'mace', reach: 5 }], heal: { key: 'cure', range: 5, kind: 'slot' } };
   expect(plan(g, healer).find(s => s.t === 'heal')).toMatchObject({ target: 'c:a' }); expect(plan(g, { ...healer, word: { range: 60 } })[0]).toMatchObject({ t: 'word', target: 'c:a' });
   expect(plan({ ...g, dying: { 'c:a': { ...g.dying['c:a'], st: 'dead' } } }, healer).some(s => s.t === 'heal')).toBe(false);

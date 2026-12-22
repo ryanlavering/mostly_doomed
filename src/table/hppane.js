@@ -16,8 +16,8 @@ export function hpOf(g, k, pd, me, isDM) {
   const ch = sheetOf(g, k, pd, me, isDM), e = entryOf(g, k), hp = ch && ch.hp ? { max: ch.hp.max, cur: ch.hp.cur ?? ch.hp.max } : e && e[1].card.hp; return hp && hp.max ? hp : null;
 }
 export const mayChange = (g, k, me, isDM) => isDM || (k[0] === 'c' && !!g.cards[me] && g.cards[me].card.cid === k.slice(2));
-/** Apply `n` damage or healing. Returns the line for the event list, or '' when nothing was done. */
-export function changeHp(t, g, k, kind, n, pd, isDM) {
+/** Apply `n` damage or healing. Returns the line for the event list, or '' when nothing was done. With `tell`, damage that fells somebody is told through it before the fall itself, and nothing is returned. */
+export function changeHp(t, g, k, kind, n, pd, isDM, tell = null) {
   const me = t.view().me; if (!Number.isInteger(n) || n < 1 || n > 999 || !['damage', 'heal'].includes(kind) || !mayChange(g, k, me, isDM)) return '';
   const who = nameOf(g, k), word = kind === 'heal' ? `regains ${n} HP` : `takes ${n} damage`, inOrder = g.enc && g.enc.phase === 'combat' && g.enc.order.includes(k), away = k[0] === 'c' && !sheetOf(g, k, pd, me, isDM);
   if (kind === 'heal' && ((g.dying || {})[k] || {}).st === 'dead') return `${who} is dead: healing does nothing.`;   // only the DM brings the dead back, on purpose (run 11 friction 025)
@@ -30,8 +30,10 @@ export function changeHp(t, g, k, kind, n, pd, isDM) {
     return `${who} ${word}.`;
   }
   const h = hurt(g, k, n, pd, t, isDM);
-  if (h.down && isDM && (inOrder ? !g.enc.down[k] : k[0] === 'c' && !!g.pos[k] && !(g.dying && g.dying[k]))) t.submit('g/down', { key: k, ...(h.dead ? { dead: true } : {}) });
-  return `${who} ${word}${h.note || ''}.`;
+  const falls = h.down && isDM && (inOrder ? !g.enc.down[k] : k[0] === 'c' && !!g.pos[k] && !(g.dying && g.dying[k])), line = `${who} ${word}${h.note || (h.dead && isDM && !falls ? ', which kills outright' : '')}.`;
+  if (falls && tell) tell(line);
+  if (falls) t.submit('g/down', { key: k, ...(h.dead ? { dead: true } : {}) });
+  return falls && tell ? '' : line;
 }
 /** The DM brings a dead character back to life (Revivify, a kind ruling): on their feet with 1 HP unless the sheet already has more. */
 export function bringBack(t, g, k, pd) {
@@ -47,6 +49,6 @@ export function hpControl({ table: t, g, me, isDM, pd, $ }, k) {
   const btn = $('button', { class: 'small', 'data-hp': k, 'aria-expanded': String(open), 'aria-label': `${who}: ${text}. Change`, onclick: () => { set(open ? null : k); const i = document.querySelector('#tabledrawer [data-hpedit] input'); if (i) i.focus({ preventScroll: true }); } }, text);
   if (!open) return [btn, null];
   const inp = $('input', { type: 'number', inputmode: 'numeric', min: '1', max: '999', placeholder: 'How much', 'aria-label': `Amount for ${who}`, 'data-keep': 'hp:' + k, style: 'width:7em' });
-  const go = kind => { const n = Number(inp.value); if (!Number.isInteger(n) || n < 1 || n > 999) { inp.focus(); return; } inp.value = ''; const line = changeHp(t, t.view().game, k, kind, n, pd, isDM); if (line && isDM && g.enc) t.submit('g/elog', { text: line }); set(null); };
+  const go = kind => { const n = Number(inp.value); if (!Number.isInteger(n) || n < 1 || n > 999) { inp.focus(); return; } inp.value = ''; const tell = text => { if (text && isDM && g.enc) t.submit('g/elog', { text }); }; tell(changeHp(t, t.view().game, k, kind, n, pd, isDM, tell)); set(null); };
   return [btn, $('div', { class: 'row', 'data-hpedit': k }, inp, $('button', { class: 'small', onclick: () => go('damage') }, 'Damage'), $('button', { class: 'small', onclick: () => go('heal') }, 'Heal'))];
 }
