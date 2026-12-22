@@ -11,7 +11,7 @@ import { projectMap, rowCid } from '../table/project.js';
 import { tidOf, reactionSpent, isOut, captives } from '../table/encounter.js';
 import * as bgm from './bg.js';
 import { SAMPLES, sampleMap } from './samples.js';
-import { carriedBy, isAlly } from '../table/npc.js';
+import { carriedBy, isAlly, plainName } from '../table/npc.js';
 import { cellsOf, targets, snap45, SHAPES, ABILITIES } from './template.js';
 
 const COLORS = { o: '#2a2f3a', d: '#5a4a2a', s: '#0b0c0f', D: '#8a6a2a', L: '#9a3a3a', O: '#3f6a45', h: '#33506b', t: '#2b4560', w: '#1f4f7a', u: '#000' };
@@ -333,6 +333,7 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
       }
       const r = findPath(g.map || m, tok, c, others, g.mode.diag, (g.use[key] || {}).diagN || 0);
       if (!r && 'DL'.includes(kindAt(g.map || m, c.x, c.y))) st.hint = 'That door is closed: open it from Doors, below the map.';
+      { const who = !r && (g.loot || []).find(l => l.kind === 'npc' && l.x === c.x && l.y === c.y); if (who) st.hint = `${plainName(who.label)} is on that square: stop next to them, then use Examine or Free below the map.`; }   // run 8: the tap did nothing and said nothing
       st.dest = { x: c.x, y: c.y, path: r && r.path, ft: r && r.ft * (carriedBy(g, key) ? 2 : 1) }; return redo();
     }
   });

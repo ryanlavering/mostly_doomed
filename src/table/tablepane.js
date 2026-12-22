@@ -348,7 +348,7 @@ function tick() {
   if (dm === me && resolveDoors(table, g)) table.emit('state');   // PD-346: doors opened, closed, unlocked or found
   if (dm === me && autoReveal(table, g)) table.emit('state');   // PD-345: sight reveals the map first, then what stood in it
   if (dm === me) revealDue(table, g);   // PD-342: hidden monsters, rewards and captives join the board when their cell is revealed
-  if (dm === me && g.enc && g.enc.phase === 'rolling') { if (!last.rolling) { last.rolling = true; const mi = n => { try { const i = pd().monsterInfo(n.replace(/\s+\d+$/, '')); return i ? i.mods.dex : 0; } catch { return 0; } }; table.submit('g/init', { rolls: rollInitiative(g, mi) }); } } else last.rolling = false;   // PD-342: a visible monster starts initiative by itself
+  if (dm === me && g.enc && g.enc.phase === 'rolling') { if (!last.rolling) { last.rolling = true; table.submit('g/init', { rolls: rollInitiative(g) }); } } else last.rolling = false;   // PD-342: a visible monster starts initiative by itself
   if (dm === me) { publishMap(table, g); const I = bag.init || { rows: [] }, hr = hiddenRowsOf(), wn = noteWithheld((I.rows || []).filter(r => monsterWithheld(g, r)).length), sig = JSON.stringify(projectTracker({ rows: (I.rows || []).map(r => hr.includes(r.name) || monsterWithheld(g, r) ? { ...r, vis: 'hidden' } : r), round: I.round, turn: I.turn })); const rows = JSON.parse(sig).rows.length; if (rows) last.hadRows = true; if (sig !== last.proj && (rows || last.hadRows)) { last.proj = sig; table.submit('g/proj', { proj: JSON.parse(sig) }); } }   // a new DM device with an empty tracker must not wipe the table's last projection: it offers Rebuild instead
 }
 

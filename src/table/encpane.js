@@ -16,12 +16,15 @@ const nameOf = (g, k) => k[0] === 'c' ? ((Object.values(g.cards).find(c => c.car
 const mineKey = (g, me, k) => k[0] === 'c' && g.cards[me] && g.cards[me].card.cid === k.slice(2);
 const d20 = () => 1 + Math.floor(Math.random() * 20);
 
-/** The initiative rolls the DM's device submits: d20 plus the card's init (players) or the monster's Dex modifier, ties left in roll order. */
-export function rollInitiative(g, monsterMod = () => 0) {
+const monsterDex = n => { try { const i = host().monsterInfo(n.replace(/\s+\d+$/, '')); return i ? i.mods.dex : 0; } catch { return 0; } };
+/** An initiative the DM already gave a monster in the tracker (a scene's own monsters wait there with 0). */
+const tracked = n => { try { const r = (host().bag.init.rows || []).find(x => x.kind !== 'pc' && !x.cid && x.name === n); return r && Number.isFinite(+r.total) ? +r.total : 0; } catch { return 0; } };
+/** The initiative rolls the DM's device submits: d20 plus the card's init (players) or the monster's Dex modifier, ties left in roll order. A score the DM entered for a monster stands (run 10: it was rolled over). */
+export function rollInitiative(g, monsterMod = monsterDex, given = tracked) {
   return combatants(g).map(k => {
     const c = k[0] === 'c' ? Object.values(g.cards).find(x => x.card.cid === k.slice(2)) : null;
     const mod = c ? Number(c.card.init) || 0 : monsterMod(k.slice(2));
-    return { key: k, total: d20() + mod };
+    return { key: k, total: (!c && given(k.slice(2))) || d20() + mod };
   });
 }
 
