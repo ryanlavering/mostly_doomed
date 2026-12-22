@@ -72,7 +72,8 @@ for (const cfg of Object.keys(CONFIGS)) {
     if (await rollAll.count()) { await rollAll.click(); await page.waitForTimeout(800); }
     await snap('11-saves-rolled', page, mira);
     console.log('SESSION saves', JSON.stringify(await page.evaluate(() => window.__pdTable.view().game.tpl[0].saves)));
-    await page.getByRole('button', { name: 'Close', exact: true }).last().click().catch(() => {});
+    await page.locator('#tabledrawer').getByRole('button', { name: /^Close (?!the table)/ }).last().click();   // the spell card's own Close, not the drawer's
+    await until(thorn, () => window.__pdTable.view().game.tpl.length === 0);
     console.log('SESSION findings', JSON.stringify(findings.slice(0, 40)));
     await converged(page, thorn); await saveRecording('session', cfg, page, thorn);
     expect(errs).toEqual([]);
