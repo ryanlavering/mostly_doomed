@@ -146,7 +146,7 @@ export function playTurn(t, g, key, pd, { rng = Math.random, say: say0 = () => {
       say(`${name(key)} hits ${name(s.target)}${arm}${nat20 ? ' (critical)' : ''}${how} for ${dmg}${typed}${h.note || ''}.`);
       if (ally) hurt(g, s.target, dmg, pd, t, isDM);   // the hit is told before what it does: the table itself says an ally falls (run 10, 029)
       toss();
-      if (h.down && isDM) t.submit('g/down', { key: s.target, ...(h.dead ? { dead: true } : {}) });
+      if (h.down && isDM) t.submit('g/down', { key: s.target, ...(h.dead ? { dead: true } : {}), ...(reaction && !s.ready ? { by: key } : {}) });
     } else if (s.t === 'heal') {   // Cure Wounds from a real slot when the sheet has slots, else a stand-in (1d8+2, three a fight)
       t.submit('g/eact', { key, act: 'action' });
       let amt = rollDice('1d8+2', rng), how = '';

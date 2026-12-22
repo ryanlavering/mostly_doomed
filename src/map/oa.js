@@ -5,6 +5,12 @@ export function gap(a, b) {
   const sa = a.sz || 1, sb = b.sz || 1;
   return Math.max(a.x - (b.x + sb - 1), b.x - (a.x + sa - 1), 0, a.y - (b.y + sb - 1), b.y - (a.y + sa - 1));
 }
+/** The last square of `path` still inside the reactor's reach: an opportunity attack is made there, before the mover leaves it. null when it never leaves. */
+export function leavingFrom(mover, path, r) {
+  const cells = Math.max(1, Math.floor((r.reach || 5) / 5)); let cur = {x: mover.x, y: mover.y, sz: mover.sz || 1};
+  for (const p of path) { const nxt = {x: p.x, y: p.y, sz: cur.sz}; if (gap(cur, r) <= cells && gap(nxt, r) > cells) return {x: cur.x, y: cur.y}; cur = nxt; }
+  return null;
+}
 /** Reactors the mover provokes while walking `path` from `from`. reactors: [{key, x, y, sz, reach (ft), hostile, reacted (bool), conds[]}].
     A step provokes when the mover starts it inside the reactor's reach and ends it outside; one prompt per reactor per move. */
 export function provokes(mover, path, reactors, {disengaged = false} = {}) {

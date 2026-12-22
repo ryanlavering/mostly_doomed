@@ -195,6 +195,8 @@ export function reduceEnc(g, op, ctx, h) {   // h: {dm, owns(g, a, key), keyOk}
         return settle(say({...g1, dying: {...(g.dying || {}), [d.key]: {s: 0, f: dead ? 3 : 0, st: dead ? 'dead' : 'dying', due: false}}, ...(e ? {enc: {...e, queue: (e.queue || []).filter(q => q.key !== d.key)}} : {})}, `${cname(g, d.key)} is ${dead ? 'killed outright' : 'down and dying'}.`));
       }
       if (!isDM || !e || e.phase !== 'combat' || !g.pos[d.key] || !e.order.includes(d.key)) return g;
+      const hitAt = typeof d.by === 'string' && ((g.oa || []).find(o => o.mover === d.key && o.reactor === d.by && o.tid === tidOf(g)) || {}).at, tk = g.pos[d.key];
+      if (hitAt && fits(g.map, hitAt.x, hitAt.y, tk.sz || 1) && !Object.entries(g.pos).some(([k, o]) => k !== d.key && overlaps(hitAt.x, hitAt.y, tk.sz || 1, o))) g = {...g, pos: {...g.pos, [d.key]: {...tk, x: hitAt.x, y: hitAt.y}}};   // an opportunity attack lands before the mover leaves: it falls there, and a death effect starts there (run 12 friction 027)
       const wasActive = activeKey(g) === d.key;
       { const nk = Object.keys(g.npcs || {}).find(n => g.npcs[n].by === d.key); if (nk) g = putDown(g, nk, openCell); }   // whoever falls drops the one they carry
       g = dropStance(g, d.key); const p = g.pos[d.key], nm = d.key.slice(2), boom = isMonsterKey(d.key) && d.fled !== true && !e.down[d.key] && g.map && deathOf(nm) ? {burst: [...(e.burst || []), {name: nm, x: p.x, y: p.y, sz: p.sz || 1}]} : {};
@@ -211,7 +213,7 @@ export function reduceEnc(g, op, ctx, h) {   // h: {dm, owns(g, a, key), keyOk}
         const {[d.key]: _gone, ...rest} = g.dying, down = e ? Object.fromEntries(Object.entries(e.down).filter(([k]) => k !== d.key)) : null;
         return say({...g, dying: rest, ...(e ? {enc: {...e, down}} : {}), fx: [...(g.fx || []), {id: a + ':' + op.s, key: d.key, kind: 'heal', n: 1, label: `${nm} rolled a natural 20 on a death save: back at 1 HP`}].slice(-10)}, `${nm}: death save 20. Back on their feet with 1 HP!`);
       }
-      const s2 = x.s + (d.n >= 10 ? 1 : 0), f2 = x.f + (d.n === 1 ? 2 : d.n < 10 ? 1 : 0), st = s2 >= 3 ? 'stable' : f2 >= 3 ? 'dead' : 'dying';
+      const s2 = x.s + (d.n >= 10 ? 1 : 0), f2 = Math.min(3, x.f + (d.n === 1 ? 2 : d.n < 10 ? 1 : 0)), st = s2 >= 3 ? 'stable' : f2 >= 3 ? 'dead' : 'dying';
       return onward(say({...g, dying: {...g.dying, [d.key]: {s: s2, f: f2, st, due: st === 'dying' && !(e && e.phase === 'combat')}}}, `${nm}: death save ${d.n} (${s2} success${s2 === 1 ? '' : 'es'}, ${f2} failure${f2 === 1 ? '' : 's'})${st === 'stable' ? ': stable' : st === 'dead' ? ': dead' : ''}.`), d.key);
     }
     case 'g/burst': {   // the DM has dealt with (or skipped) a death effect; when the fight is already over, the fallen are seen to now

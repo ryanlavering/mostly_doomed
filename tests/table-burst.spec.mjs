@@ -68,3 +68,13 @@ test('@quick a captive in the area is named on the card', async () => {
   const { captivesIn } = await import('../src/table/burstpane.js'), a = clean(areaFor({ x: 9, y: 3, sz: 1 }, DEATHS.Magmin), 20, 20), l = (x, y, kind = 'npc') => ({ id: 'q', x, y, kind, label: 'Odalys (bound)' });
   expect(captivesIn({ loot: [l(9, 5)] }, a)).toEqual(['Odalys']); expect(captivesIn({ loot: [l(9, 6)] }, a)).toEqual([]); expect(captivesIn({ loot: [l(9, 5, 'loot')] }, a)).toEqual([]);
 });
+
+// Run 12, friction 027: "Magmin 1 dies" stayed on screen after a restore had brought the Magmin back, and its real death would have used the old square.
+test('a restore takes the card back with the death, and the next death gets a new card on its own square', async () => {
+  const { tickBurst, renderBurst } = await import('../src/table/burstpane.js'), $ = (tag, a, ...k) => ({ tag, a, k }), sent = [], map = { w: 20, h: 20, cells: [] }, row = { name: 'Magmin 4', hp: { cur: 5, max: 9 } }, pd = { bag: { init: { rows: [row] } } };
+  let g = { map, pos: { 'm:Magmin 4': { x: 9, y: 2, sz: 1 } }, tpl: [], enc: { phase: 'combat', down: {}, burst: [] } }; const t = { meta: { roomId: 'back' }, emit() {}, submit: (k, d) => sent.push([k, d]), view: () => ({ game: g }) }, look = () => { tickBurst(t, g, true, pd); return renderBurst({ table: t, g, isDM: true, pd, $ }); };
+  look(); row.hp.cur = 0; g = { ...g, enc: { ...g.enc, down: { 'm:Magmin 4': true }, burst: [{ name: 'Magmin 4', x: 9, y: 2, sz: 1 }] } }; expect(look()).toHaveLength(1);
+  g = { ...g, restored: { at: 77 }, pos: { 'm:Magmin 4': { x: 5, y: 4, sz: 1 } }, enc: { phase: 'combat', down: {}, burst: [] } }; row.hp.cur = 1; expect(look()).toBeNull(); expect(look()).toBeNull();
+  row.hp.cur = 0; g = { ...g, enc: { ...g.enc, down: { 'm:Magmin 4': true }, burst: [{ name: 'Magmin 4', x: 5, y: 4, sz: 1 }] } }; const c = look(); expect(c).toHaveLength(1);
+  const find = n => n && n.k ? n.k.flat().map(x => x && x.tag === 'button' && x.k[0] === 'Show who is hit' ? x : find(x)).find(Boolean) : null; find(c[0]).a.onclick(); expect(sent.at(-1)[1]).toMatchObject(areaFor({ x: 5, y: 4, sz: 1 }, DEATHS.Magmin));
+});

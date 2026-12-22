@@ -6,7 +6,7 @@ import { nameOf } from './now.js';
 import { targets } from '../map/template.js';
 import { plainName } from './npc.js';
 
-const seen = {}, stood = {}; let open = [], told = [], tid = '';   // open: [{name, label, tpl}] on the DM's device only
+const seen = {}, stood = {}; let open = [], told = [], tid = '', back0 = '';   // open: [{name, label, tpl}] on the DM's device only
 const areaOf = (g, b) => b.placed ? (g.tpl || []).find(x => x.spell === b.label) : null;
 
 /** Captives in the area. They have no HP on the board until they are freed, so the DM is told and decides (run 11 friction 020). */
@@ -15,7 +15,9 @@ export const captivesIn = (g, a) => { const at = Object.fromEntries((g.loot || [
 export function tickBurst(t, g, isDM, pd) {
   const id = String((t.meta && t.meta.roomId) || ''); if (id !== tid) { tid = id; open = []; told = []; for (const o of [seen, stood]) for (const k of Object.keys(o)) delete o[k]; }
   if (!isDM || !pd || !pd.bag) return;
-  const rows = (pd.bag.init || {}).rows || [];
+  const rows = (pd.bag.init || {}).rows || [], rs = g.restored ? String(g.restored.at) : '';
+  if (rs !== back0) { back0 = rs; open = []; told = []; for (const k of Object.keys(seen)) delete seen[k]; }   // the table went back to an earlier state: only the deaths kept with it still count (run 12 friction 027)
+  open = open.filter(o => !rows.some(r => r.name === o.name && r.hp && r.hp.cur > 0));   // up again
   for (const r of rows) if (g.pos['m:' + r.name]) stood[r.name] = { ...g.pos['m:' + r.name] };   // the last foe's token leaves the map in the same op as its death, before this poll: remember where it stood
   const kept = (g.enc && g.enc.burst) || [], card = (name, pos) => { const label = `${deathOf(name).name} (${name})`.slice(0, 40); return { name, pos, label, placed: (g.tpl || []).some(x => x.spell === label) }; };
   told = told.filter(n => kept.some(b => b.name === n));   // dealt with here, the table has yet to hear it

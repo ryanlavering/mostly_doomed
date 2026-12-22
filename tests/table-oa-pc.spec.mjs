@@ -35,3 +35,13 @@ test('a reaction comes back at the start of the creature\'s own turn, not when t
   let k = combat({ x: 1, y: 0 }); k = { ...k, enc: { ...k.enc, order: ['c:b', 'm:Orc', 'c:a'], turn: 2 } }; k = red(k, op('g/move', away2('c:a', 1), 'dm', 12)); k = red(k, op('g/react', { id: k.oa[0].id, take: true }, 'dm', 13)); k = red(k, op('g/endturn', {}, 'dm', 14));
   expect(k.enc.round).toBe(2); k = red(k, op('g/move', away2('c:b', 2), 'dm', 15)); expect(k.oa).toEqual([]);
 });
+
+test('an opportunity attack fells the mover on the square it was leaving, not where it was going (run 12)', () => {
+  const ctx = { host: 'dm', isActive: () => true }; let n = 100; const go = (g, k, d) => game.reduce(g, { k, d, a: 'dm', s: ++n }, ctx);
+  let g = go({ ...game.init(), dm: 'dm' }, 'g/map', { enc: encode({ w: 12, h: 6, cells: Array.from({ length: 72 }, () => 'o') }) }); g = { ...g, cards: { p1: { card: { cid: 'a', name: 'Vex', hp: { cur: 9, max: 9 }, conds: [] } } } };
+  for (const [key, x] of [['c:a', 2], ['m:Magmin 1', 3], ['m:Orc 1', 10]]) g = go(g, 'g/place', { key, x, y: 2, reach: 5 });
+  g = { ...g, enc: { phase: 'combat', order: ['m:Magmin 1', 'c:a', 'm:Orc 1'], turn: 0, round: 1, init: {}, acts: {}, down: {}, queue: [], stance: {} } };
+  g = go(g, 'g/move', { key: 'm:Magmin 1', from: { x: 3, y: 2 }, path: [{ x: 4, y: 2 }, { x: 5, y: 2 }, { x: 6, y: 2 }] }); expect(g.oa).toMatchObject([{ reactor: 'c:a', at: { x: 3, y: 2 } }]); expect(g.pos['m:Magmin 1'].x).toBe(6);
+  const hit = go(g, 'g/down', { key: 'm:Magmin 1', by: 'c:a' }); expect(hit.pos['m:Magmin 1']).toMatchObject({ x: 3, y: 2 }); expect(hit.enc.burst).toEqual([{ name: 'Magmin 1', x: 3, y: 2, sz: 1 }]);
+  expect(go(g, 'g/down', { key: 'm:Magmin 1' }).enc.burst[0].x).toBe(6);   // felled some other way: where it stands
+});

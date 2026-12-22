@@ -1,0 +1,24 @@
+---
+id: PD-419
+title: The DM chooses a monster's attack and target
+status: To Do
+assignee: []
+created_date: '2026-12-22T10:32:00Z'
+labels:
+  - v5.1
+dependencies: []
+priority: medium
+ordinal: 720000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+Run 12, actions 011 and 018. With monster autopilot off the DM can only move a monster; the app then picks its attack and target, and always skips a fallen character (a DM may well want the finishing blow). pickAttack (src/table/attack.js) only lists attacks from a sheet. Also: the Damage control has no 'critical' for a character at 0 HP (two failed saves), and a monster placed by Populate shows 'No stat block for this one'.
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 With autopilot off the strip offers the monster's attacks and targets, fallen characters included, rolled as a bot's attack is
+- [ ] #2 A hit on a character at 0 HP counts one failed death save, two when critical
+<!-- AC:END -->
