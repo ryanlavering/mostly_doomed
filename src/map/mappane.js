@@ -4,6 +4,7 @@ import { stanceWords, standCost, slowed } from '../table/stance.js';
 import { TABLE_CONDS, namesOn } from '../table/conds.js';
 import { originOk } from '../table/spells.js';
 import { designFog } from './provisional.js';
+import { PAINT_SHAPES, shapeCells, floodCells } from './shapes.js';
 import { byDanger, nextName, namesInUse, rowOf } from './newmon.js';
 import * as hist from './undo.js';
 import { makeMap, setKind, kindAt, encode, decode, seen, blocks } from './grid.js';
@@ -299,6 +300,7 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
       if (sec.has(i + ',' + j)) { x.fillStyle = '#ffd166'; x.font = `${C * .5}px system-ui`; x.fillText('S', i * C + C * .3, j * C + C * .65); }
       if (k === 'D' || k === 'L' || k === 'O') { x.strokeStyle = '#d8b36a'; x.lineWidth = 2; x.strokeRect(i * C + 5, j * C + 5, C - 10, C - 10); x.lineWidth = 1; }
     }
+    if (st.from && painter()) { x.fillStyle = '#ffd16699'; for (const p of shapeSet()) x.fillRect(p.x * C + 2, p.y * C + 2, C - 4, C - 4); }
     if (st.sel && st.dest && st.dest.path) { x.fillStyle = '#7cc4ff66'; for (const p of st.dest.path) x.fillRect(p.x * C + 3, p.y * C + 3, C - 6, C - 6); }
     for (const l of g.loot || []) { const cx = l.x * C + C / 2, cy = l.y * C + C / 2; x.save(); x.fillStyle = l.kind === 'npc' ? '#9ad1ff' : '#ffd166'; x.strokeStyle = '#000'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(cx, cy - C * .32); x.lineTo(cx + C * .28, cy); x.lineTo(cx, cy + C * .32); x.lineTo(cx - C * .28, cy); x.closePath(); x.fill(); x.stroke(); x.fillStyle = '#000'; x.font = `700 ${C * .3}px system-ui`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(l.kind === 'npc' ? 'N' : '$', cx, cy); x.restore(); }
     const HD = haloData();
@@ -339,6 +341,9 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
     else if (blocks(tool) && (tokenAt(c) || stagedAt(c))) st.hint = 'A token is standing there; move it first, then paint the wall.';   // painting a wall under a token used to delete the token silently (run 8)
     else setKind(m, c.x, c.y, tool);
   };
+  /* PD-340: a shape is drawn from one end to the other: drag, or tap the start and then the end. st.from is the start, st.to where the finger is; nothing is painted before the end is given. A secret door is always one square. */
+  const shapeNow = () => st.tool === 'secret' ? 'free' : st.shape || 'free', shaping = () => shapeNow() !== 'free' && shapeNow() !== 'fill', dropShape = () => { st.from = st.to = null; st.fromTap = false; };
+  const shapeSet = () => st.from && shaping() ? shapeCells(shapeNow(), st.from, st.to || st.from, m.w, m.h) : [];
   /* PD-415: what is on a square, by hover or with Describe on. Read afresh each time: HP and conditions move on while the pointer rests. */
   const about = key => {
     const g1 = t.view().game, row = ((g1.proj && g1.proj.rows) || []).find(r => r.name === key.slice(2)), down = isOut(g1, key), conds = [...new Set([...condsFor(key), ...stanceWords(g1, key).map(w => TABLE_CONDS.includes(w) ? w[0].toUpperCase() + w.slice(1) : w)])];
@@ -358,7 +363,7 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
   cv.addEventListener('pointerdown', e => { if (e.pointerType !== 'touch') return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); st.paintTs = Date.now(); cv.dataset.hold = st.paintTs;   // the drawer keeps still while a finger is down
     if (pts.size === 1) { if (!painter()) { tapE = e; st.touching = true; e.stopImmediatePropagation(); } return; }
     tapE = null; e.stopImmediatePropagation(); e.preventDefault(); if (pts.size > 2) return;
-    if (st.painting) { st.painting = false; st.lastCell = null; if (Date.now() - st.strokeAt < 350) hist.cancel(m); else hist.end(m); saveLocal(t, m); draw(); }
+    if (st.painting) { st.painting = false; st.lastCell = null; dropShape(); if (Date.now() - st.strokeAt < 350) hist.cancel(m); else hist.end(m); saveLocal(t, m); draw(); }
     const c = pair(), r = cv.getBoundingClientRect(); st.touching = true; two = { d: c.d, k0: r.width / cv.width, k: r.width / cv.width, fx: (c.x - r.left) / r.width, fy: (c.y - r.top) / r.height }; }, true);
   cv.addEventListener('pointermove', e => { const p = pts.get(e.pointerId); if (!p) return; if (tapE && Math.hypot(e.clientX - tapE.clientX, e.clientY - tapE.clientY) > 10) tapE = null;
     pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); cv.dataset.hold = st.paintTs = Date.now(); if (two) { e.stopImmediatePropagation(); if (pts.size === 2 && cv.parentElement) zoomTo(cv.parentElement, pair()); } }, true);
@@ -389,7 +394,11 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
     if (isDM && st.tool === 'move' && !hit && stagedAt(c)) { st.sel = stagedAt(c)[0]; st.dest = null; return redo(); }
     // a hidden (staged) token moves with one tap, no rules: it is not on the public board yet (playtest run 2)
     if (isDM && st.tool === 'move' && st.sel && (m.staged || {})[st.sel] && !hit && !stagedAt(c) && stands(m, c.x, c.y, m.staged[st.sel].sz || 1)) { m.staged = { ...m.staged, [st.sel]: { ...m.staged[st.sel], x: c.x, y: c.y } }; saveLocal(t, m); return redo(); }
-    if (isDM && st.tool !== 'move') { hist.begin(m); st.painting = true; st.strokeAt = st.paintTs = Date.now(); cv.dataset.hold = st.paintTs; st.lastCell = c; paint(c); draw(); cv.setPointerCapture(e.pointerId); return; }
+    if (isDM && st.tool !== 'move') { hist.begin(m); st.painting = true; st.strokeAt = st.paintTs = Date.now(); cv.dataset.hold = st.paintTs; st.lastCell = c; cv.setPointerCapture(e.pointerId);
+      if (shapeNow() === 'fill') { const fog = new Set(m.unrevealed), foggy = st.tool === 'reveal' || st.tool === 'hide'; for (const q of floodCells(c.x, c.y, m.w, m.h, (x, y) => m.cells[y * m.w + x] + (foggy && fog.has(x + ',' + y) ? '~' : ''))) paint(q); }
+      else if (shaping()) { st.fromTap = !!st.from; if (!st.from) st.from = c; st.to = c; }
+      else paint(c);
+      draw(); return; }
     // movement: select own token, then tap a destination (preview), tap the same cell again to commit
     if (hit && mine(hit[0]) && st.sel !== hit[0]) { st.sel = hit[0]; st.dest = null; return redo(); }
     if (hit && !mine(hit[0]) && !st.sel) { st.peek = hit[0]; return redo(); }   // tapping someone else's token tells you who it is and what is on them
@@ -410,8 +419,11 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
     }
   };
   cv.addEventListener('pointerdown', onDown);
-  cv.addEventListener('pointermove', e => { if (st.painting) { st.paintTs = Date.now(); cv.dataset.hold = st.paintTs; const c = at(e), l = st.lastCell || c, n = Math.max(Math.abs(c.x - l.x), Math.abs(c.y - l.y)); for (let i = 1; i <= n; i++) paint({ x: Math.round(l.x + (c.x - l.x) * i / n), y: Math.round(l.y + (c.y - l.y) * i / n) }); if (!n) paint(c); st.lastCell = c; draw(); } });   // fast strokes fill the cells between events (playtest run 5)
-  const endPaint = () => { if (st.painting) { st.painting = false; delete cv.dataset.hold; st.lastCell = null; hist.end(m); saveLocal(t, m); redo(); } };
+  cv.addEventListener('pointermove', e => { if (st.painting) { st.paintTs = Date.now(); cv.dataset.hold = st.paintTs; if (shapeNow() === 'fill') return; if (shaping()) { st.to = at(e); draw(); return; } const c = at(e), l = st.lastCell || c, n = Math.max(Math.abs(c.x - l.x), Math.abs(c.y - l.y)); for (let i = 1; i <= n; i++) paint({ x: Math.round(l.x + (c.x - l.x) * i / n), y: Math.round(l.y + (c.y - l.y) * i / n) }); if (!n) paint(c); st.lastCell = c; draw(); } });   // fast strokes fill the cells between events (playtest run 5)
+  const endPaint = e => { if (st.painting) { if (e.type === 'pointercancel') dropShape();   // the browser took the finger: a half-drawn shape is not wanted
+    st.painting = false; delete cv.dataset.hold; st.lastCell = null;
+    if (shaping() && st.from) { if (!st.fromTap && st.to.x === st.from.x && st.to.y === st.from.y) { hist.end(m); redo(); return; } for (const q of shapeSet()) paint(q); dropShape(); }   // one tap is the start: the next one is the end
+    hist.end(m); saveLocal(t, m); redo(); } };
   cv.addEventListener('pointerup', endPaint); cv.addEventListener('pointercancel', endPaint);
   draw();
   const below = [];   // rarely used DM controls go under the board so the everyday tools and the board share the screen on a phone (playtest F16)
@@ -422,8 +434,9 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
     const H = hist.historyOf(m), held = (i, k) => blocks(k) && !!(tokenAt({ x: i % m.w, y: Math.floor(i / m.w) }) || stagedAt({ x: i % m.w, y: Math.floor(i / m.w) }));
     const back = (fn, word) => { const r = fn(m, held); if (!r.ok) return; st.hint = r.kept ? `${word}, except where a token is standing.` : ''; saveLocal(t, m); redo(); };
     const undoBtns = paintNow || H.done.length || H.undone.length ? [['Undo edit', hist.undo, H.done, 'Undone', '↶'], ['Redo edit', hist.redo, H.undone, 'Done again', '↷']].map(([l, fn, list, word, sign]) => $('button', Object.assign({ class: 'small', 'aria-label': l, title: l, onclick: () => back(fn, word) }, list.length ? {} : { disabled: '' }), sign)) : [];   // PD-348.16
-    const paint = $('select', { 'aria-label': 'Paint tool', style: 'flex:1;min-width:120px', class: paintNow ? 'primary' : '', onchange: e => { if (e.target.value) { st.tool = e.target.value; st.sel = null; redo(); } } }, $('option', { value: '' }, paintNow ? 'Painting: ' + (TOOLS.find(x => x[0] === st.tool) || [0, st.tool])[1] : 'Paint…'), ...TOOLS.filter(([k]) => !MAIN.includes(k)).map(([k, label]) => $('option', { value: k }, label)));
-    kids.push($('div', { class: 'row', style: 'flex-wrap:wrap' }, ...TOOLS.filter(([k]) => MAIN.includes(k)).map(([k, label]) => $('button', { class: 'small' + (st.tool === k ? ' primary' : ''), onclick: () => { st.tool = k; st.sel = null; redo(); } }, label)), paint, ...undoBtns));
+    const paint = $('select', { 'aria-label': 'Paint tool', style: 'flex:1;min-width:120px', class: paintNow ? 'primary' : '', onchange: e => { if (e.target.value) { st.tool = e.target.value; st.sel = null; dropShape(); redo(); } } }, $('option', { value: '' }, paintNow ? 'Painting: ' + (TOOLS.find(x => x[0] === st.tool) || [0, st.tool])[1] : 'Paint…'), ...TOOLS.filter(([k]) => !MAIN.includes(k)).map(([k, label]) => $('option', { value: k }, label)));
+    kids.push($('div', { class: 'row', style: 'flex-wrap:wrap' }, ...TOOLS.filter(([k]) => MAIN.includes(k)).map(([k, label]) => $('button', { class: 'small' + (st.tool === k ? ' primary' : ''), onclick: () => { st.tool = k; st.sel = null; dropShape(); redo(); } }, label)), paint, ...undoBtns));
+    if (paintNow && st.tool !== 'secret') kids.push($('div', { class: 'row' }, $('select', { 'aria-label': 'Paint shape', style: 'flex:1;min-width:0', onchange: e => { st.shape = e.target.value; dropShape(); redo(); } }, ...PAINT_SHAPES.map(([k, l]) => $('option', Object.assign({ value: k }, k === shapeNow() ? { selected: '' } : {}), l))), st.from ? $('button', { class: 'small', onclick: () => { dropShape(); redo(); } }, 'Cancel shape') : null));
     if (st.tool === 'place') {
       const free = freeTokens(g);
       const sel = $('select', { 'aria-label': 'Token to place', onchange: () => { st.placeKey = sel.value; redo(); } }, $('option', { value: '' }, 'Pick a token, then tap the map…'), ...free.map(([k, n]) => $('option', Object.assign({ value: k }, k === st.placeKey ? { selected: '' } : {}), n)));
@@ -479,7 +492,7 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
   const legend = () => { const hd = haloData(); const used = [...new Set([...hd.per.values()].flat().map(l => l.toLowerCase()))].map(n => [[...hd.per.values()].flat().find(l => l.toLowerCase() === n), hd.cmap.get(n)]);
     return used.length ? $('div', { class: 'row muted', 'aria-label': 'Condition colours' }, ...used.map(([n, c]) => $('span', { style: 'display:inline-flex;align-items:center;gap:4px;font-size:.85rem' }, $('span', { style: `width:12px;height:12px;border-radius:50%;background:${c};border:1px solid #fff8;display:inline-block` }), n))) : ''; };
   /* the status strip sits ABOVE the board with a reserved height, so move feedback is never below the fold and the board does not jump between taps (5.4 session playtest) */
-  if (isDM && !st.aim && !st.sel && !st.hint && st.tool !== 'move') info.push($('p', { class: 'muted' }, st.tool === 'place' ? (st.placeKey ? 'Tap a cell to put the token there.' : 'Pick a token, then tap a cell.') : st.tool === 'remove' ? 'Tap a token to take it off the board (hidden ones too).' : `Painting ${(TOOLS.find(x => x[0] === st.tool) || [0, st.tool])[1]}: tap or drag across cells.`));   // run 13 P3: say what the tool does
+  if (isDM && !st.aim && !st.sel && !st.hint && st.tool !== 'move') info.push($('p', { class: 'muted' }, st.tool === 'place' ? (st.placeKey ? 'Tap a cell to put the token there.' : 'Pick a token, then tap a cell.') : st.tool === 'remove' ? 'Tap a token to take it off the board (hidden ones too).' : `Painting ${(TOOLS.find(x => x[0] === st.tool) || [0, st.tool])[1]}: ${shapeNow() === 'fill' ? 'tap an area; it fills up to where the ground changes.' : !shaping() ? 'tap or drag across cells.' : st.from ? 'now tap the other end.' : 'drag from one end to the other, or tap both ends.'}`));   // run 13 P3: say what the tool does
   if (!info.length && !st.aim && !isDM && g.mode.move === 'dm') info.push($('p', { class: 'muted' }, 'The DM moves the tokens at this table.'));
   if (!info.length && !st.aim && !g.enc) { const act = g.proj && g.proj.rows.find(r => r.active); if (act) { const mine = g.cards[me] && g.cards[me].card.cid && rowCid(Object.values(g.cards), act) === g.cards[me].card.cid; info.push($('p', { class: 'muted' }, mine ? `Your turn, ${rowLabel(g, act)}. Tap your token, then where it goes.` : `${rowLabel(g, act)}'s turn.`)); } }
   if (isDM) { const vis = new Set(((g.proj && g.proj.rows) || []).map(r => 'm:' + r.name)); const leaks = Object.keys(m.staged || {}).filter(k => vis.has(k)); if (leaks.length) info.push($('div', { class: 'row' }, $('span', { class: 'muted' }, `${leaks.map(k => k.slice(2)).join(', ')} ${leaks.length > 1 ? 'are' : 'is'} hidden on the map but still listed in the initiative.`), $('button', { class: 'small', onclick: () => { leaks.forEach(hideRow); saveLocal(t, m); redo(); } }, 'Hide the row'))); }   // playtest F8
