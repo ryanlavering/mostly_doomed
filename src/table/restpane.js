@@ -1,10 +1,40 @@
 /* PD-361: the DM's "Offer a rest" control, the table's status card, and the device-side tick for characters held without a person. Design: src/table/rest.js. */
 
 /** Take a rest on this device's own character, after the reducer accepted the answer (so a second tap or a stale prompt applies nothing). */
-export function takeRest(t, pd, rid, cid, kind) {
+export function takeRest(t, pd, rid, cid, kind, bot = false) {
   if (!t.submit('g/restans', { id: rid, cid, ok: true })) return false;
   try { pd.charOps.rest(cid, kind); pd.save(); } catch {}
+  if (kind === 'short') { try { bot ? botHitDice(t, pd, cid) : openHitDice(pd, cid); } catch {} }   // PD-373
   return true;
+}
+
+/* PD-373: Hit Dice on a short rest. The offer is local to the device that holds the sheet: hd = Map cid -> {n, hp} (dice spent and HP regained so far).
+   Nothing is spent without a tap, except for a bot, which spends one at a time while below half its maximum HP. */
+export const hd = new Map(), hdRng = { fn: Math.random };
+const hdInfo = (pd, cid) => { const o = pd && pd.charOps; try { return o && o.hitDice ? o.hitDice(cid) : null; } catch { return null; } };
+const hdOpen = i => !!i && i.left > 0 && i.cur < i.max;
+/** Roll one Hit Die for the character, apply it through the sheet and count it. Returns the HP regained, or null. */
+function spendOne(pd, cid) {
+  const i = hdInfo(pd, cid); if (!hdOpen(i) || !(i.die > 0)) return null;
+  const r = pd.charOps.spendHitDie(cid, 1 + Math.floor(hdRng.fn() * i.die)); if (!r || !r.ok) return null;
+  try { pd.save(); } catch {}
+  const o = hd.get(cid) || { n: 0, hp: 0 }; o.n++; o.hp += r.healed; hd.set(cid, o); return r.healed;
+}
+function openHitDice(pd, cid) { if (hdOpen(hdInfo(pd, cid))) hd.set(cid, { n: 0, hp: 0 }); }
+function botHitDice(t, pd, cid) {
+  for (let i = hdInfo(pd, cid); i && i.left > 0 && i.cur * 2 < i.max; i = hdInfo(pd, cid)) if (spendOne(pd, cid) === null) break;
+  flushHd(t, cid);
+}
+/** Tell the table what was spent, once, and forget the offer. */
+function flushHd(t, cid) { const o = hd.get(cid); hd.delete(cid); if (o && o.n > 0) t.submit('g/resthd', { cid, n: o.n, hp: o.hp }); }
+
+/** The Hit Dice card: one row per character on this device that is hurt, has dice left and took a short rest. */
+export function renderHitDice({ table: t, pd, $ }) {
+  const rows = [...hd.keys()].map(cid => [cid, hdInfo(pd, cid)]).filter(([, i]) => hdOpen(i)); if (!rows.length) return null;
+  return $('div', { class: 'card', 'data-key': 'hd' }, $('h2', {}, 'For your character'), ...rows.map(([cid, i]) => $('div', { class: 'prow', 'data-hd': cid },
+    $('div', { class: 'nm' }, `${i.name}: ${i.cur}/${i.max} HP`),
+    $('button', { class: 'small primary', onclick: () => { spendOne(pd, cid); t.emit('state'); } }, `Spend a Hit Die (${i.left} left)`),
+    $('button', { class: 'small', onclick: () => { flushHd(t, cid); t.emit('state'); } }, 'Done'))));
 }
 const inFight = g => !!(g.enc && g.enc.phase !== 'free');
 
@@ -27,11 +57,12 @@ export function renderRest({ table: t, g, isDM, $ }) {
 
 /** Seats on the DM device and bot-played characters on their own device rest at once. */
 export function tickRest(t, g, me, isDM, pd) {
+  for (const cid of [...hd.keys()]) if (!hdOpen(hdInfo(pd, cid))) flushHd(t, cid);   // full HP or no dice left: the offer ends by itself
   const r = g.rest; if (!r || !pd || !pd.charOps || typeof pd.charOps.list !== 'function') return;
   const mine = new Set(pd.charOps.list().map(c => c.id));
   for (const row of r.rows) {
     if (row.st !== 'ask' || !mine.has(row.cid)) continue;
     const en = Object.values(g.cards).find(c => !c.away && c.card.cid === row.cid);
-    if (en && ((en.seat && isDM) || (en.bot && g.cards[me] === en))) takeRest(t, pd, r.id, row.cid, r.kind);
+    if (en && ((en.seat && isDM) || (en.bot && g.cards[me] === en))) takeRest(t, pd, r.id, row.cid, r.kind, !!en.bot);
   }
 }

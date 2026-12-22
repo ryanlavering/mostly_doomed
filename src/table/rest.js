@@ -26,6 +26,12 @@ export function reduceRest(g, op, ctx, h) {   // h: {dm}
       if (!mine && !(isDM && en && en[1].seat)) return g;
       return {...g, ...(d.ok ? {elog: [...(g.elog || []), `${row.name} takes a ${r.kind} rest.`].slice(-8)} : {}), rest: {...r, rows: r.rows.map(x => x === row ? {...x, st: d.ok ? 'taken' : 'declined'} : x)}, fx: (g.fx || []).filter(f => !(f.kind === 'rest' && f.rid === r.id && f.key === 'c:' + d.cid))};
     }
+    case 'g/resthd': {   // PD-373: one line for the table about Hit Dice spent on a short rest, from the device that holds the sheet (or the DM for a seat)
+      const en = typeof d.cid === 'string' && entryOfCid(g, d.cid), n = d.n, hp = d.hp;
+      if (!en || !Number.isInteger(n) || n < 1 || n > 20 || !Number.isInteger(hp) || hp < 0 || hp > 999) return g;
+      if (!(g.cards[a] === en[1] || (isDM && en[1].seat))) return g;
+      return {...g, elog: [...(g.elog || []), `${String(en[1].card.name || 'Character').slice(0, 40)} spends ${n} Hit ${n === 1 ? 'Die' : 'Dice'} and regains ${hp} HP.`].slice(-8)};
+    }
     default: return undefined;
   }
 }

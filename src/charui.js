@@ -180,6 +180,8 @@ export function makeCharOps({ getBag, save, slug, uniqueId, uniqueName }) {
       const r = this.edit(id, { hdUsed: (c.hdUsed || 0) + 1, hp: { max: c.hp.max, cur: to } }); if (!r.ok) return r;
       this.event(id, 'rest', `Spent a hit die: healed ${to - cur} (${to}/${c.hp.max})`, { kind: 'hitdie', roll, from: cur }); return { ok: true, healed: to - cur };
     },
+    /** What the table needs to offer Hit Dice on a short rest (PD-373): dice left (0 without a hit die), the die size, current and maximum HP. */
+    hitDice(id) { const c = find(id); return c && c.hp ? { name: c.name, die: c.hitDie || 0, left: c.hitDie ? hitDiceLeft(c) : 0, cur: c.hp.cur ?? c.hp.max, max: c.hp.max } : null; },
     /** Items (stage 6). Every change goes through edit() so the whole character is validated; the bag-wide library remembers each saved item. */
     addItem(id, item) {
       const c = find(id); if (!c) return { ok: false, errors: ['No such character'] };
