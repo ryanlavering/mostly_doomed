@@ -19,6 +19,7 @@ export const mayChange = (g, k, me, isDM) => isDM || (k[0] === 'c' && !!g.cards[
 export function changeHp(t, g, k, kind, n, pd, isDM) {
   const me = t.view().me; if (!Number.isInteger(n) || n < 1 || n > 999 || !['damage', 'heal'].includes(kind) || !mayChange(g, k, me, isDM)) return '';
   const who = nameOf(g, k), word = kind === 'heal' ? `regains ${n} HP` : `takes ${n} damage`, inOrder = g.enc && g.enc.phase === 'combat' && g.enc.order.includes(k), away = k[0] === 'c' && !sheetOf(g, k, pd, me, isDM);
+  if (kind === 'heal' && ((g.dying || {})[k] || {}).st === 'dead') return `${who} is dead: healing does nothing.`;   // only the DM brings the dead back, on purpose (run 11 friction 025)
   if (away) { t.submit('g/fx', { key: k, ...(kind === 'heal' ? { heal: n } : { dmg: n }), label: `${who} ${word}` }); return `${who} ${word} (their player taps to apply it).`; }
   if (kind === 'heal') {
     if (isAlly(k)) t.submit('g/npc', { key: k, heal: n });
@@ -29,6 +30,12 @@ export function changeHp(t, g, k, kind, n, pd, isDM) {
   const h = hurt(g, k, n, pd, t, isDM);
   if (h.down && isDM && (inOrder ? !g.enc.down[k] : k[0] === 'c' && !!g.pos[k] && !(g.dying && g.dying[k]))) t.submit('g/down', { key: k, ...(h.dead ? { dead: true } : {}) });
   return `${who} ${word}${h.note || ''}.`;
+}
+/** The DM brings a dead character back to life (Revivify, a kind ruling): on their feet with 1 HP unless the sheet already has more. */
+export function bringBack(t, g, k, pd) {
+  const live = { ...g, dying: Object.fromEntries(Object.entries(g.dying || {}).filter(([x]) => x !== k)) }, hp = hpOf(g, k, pd, t.view().me, true);
+  if (!hp || hp.cur <= 0) changeHp(t, live, k, 'heal', 1, pd, true);
+  t.submit('g/revive', { key: k });
 }
 /** The HP button for a row, and (when tapped) the editor that goes under it: [button|null, editor|null]. */
 export function hpControl({ table: t, g, me, isDM, pd, $ }, k) {

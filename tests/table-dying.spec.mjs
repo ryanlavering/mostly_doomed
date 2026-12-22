@@ -5,6 +5,7 @@ import { encode } from '../src/map/grid.js';
 import { nowState } from '../src/table/now.js';
 import { tickBots, playTurn, critDice, hurt } from '../src/table/botrun.js';
 import { plan } from '../src/table/bots.js';
+import { changeHp, bringBack } from '../src/table/hppane.js';
 
 const ctx = { host: 'dm', isActive: () => true }, op = (k, d, a = 'dm', s = 1) => ({ k, d, a, s }), red = (g, o) => game.reduce(g, o, ctx);
 function fight() {
@@ -168,4 +169,13 @@ test('falling outside a fight: dying, their waiting move is off, and whoever is 
 test('the DM\'s device notices a sheet at 0 HP outside a fight, once', () => {
   const g0 = { ...fight(), dying: {}, enc: { phase: 'free', queue: [], order: [], down: {}, acts: {} } }, run = g => { const sent = []; tickBots({ view: () => ({ me: 'dm', host: 'dm', game: g }), submit: (k, d) => sent.push([k, d.key]) }, g, { bag: { characters: [] }, save() {} }, {}, { delay: 1e6 }); return sent.filter(([k]) => k === 'g/down'); };
   expect(run(g0)).toEqual([['g/down', 'c:a']]); expect(run({ ...g0, dying: { 'c:a': { s: 0, f: 0, st: 'stable', due: false } } })).toEqual([]); expect(run({ ...g0, fx: [{ id: 'x', key: 'c:a', kind: 'heal', n: 1 }] })).toEqual([]);
+});
+
+test('dead stays dead: HP on the sheet, healing and the next map change nothing; the DM brings them back on purpose', () => {
+  const dead = { ...fight(), dying: { 'c:a': { s: 0, f: 3, st: 'dead', due: false } } }; dead.cards = { ...dead.cards, p1: { seat: true, card: dead.cards.p1.card } };
+  const sheet = { id: 'a', name: 'Rook', hp: { cur: 0, max: 8 } }, pd = { bag: { characters: [sheet] }, save() {}, charOps: { hp: (id, how, n) => { sheet.hp.cur += n; return { ok: true }; } } }, sent = [], t = { view: () => ({ me: 'dm', host: 'dm', game: dead }), submit: (k, d) => sent.push([k, d.key]) };
+  expect(changeHp(t, dead, 'c:a', 'heal', 5, pd, true)).toBe('Rook is dead: healing does nothing.'); expect(sheet.hp.cur).toBe(0); expect(sent).toEqual([]);
+  sheet.hp.cur = 8; tickBots(t, dead, pd, { done: '1:1:c:b' }, { delay: 1e6 }); expect(sent.filter(([k]) => k === 'g/revive')).toEqual([]);
+  sheet.hp.cur = 0; bringBack(t, dead, 'c:a', pd); expect(sheet.hp.cur).toBe(1); expect(sent).toEqual([['g/revive', 'c:a']]); expect(red(dead, op('g/revive', { key: 'c:a' })).dying['c:a']).toBeUndefined();
+  const next = red({ ...dead, dying: { ...dead.dying, 'c:b': { s: 0, f: 0, st: 'stable', due: false } } }, op('g/leave', { to: null })); expect(Object.keys(next.dying)).toEqual(['c:a']);
 });

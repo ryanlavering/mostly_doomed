@@ -205,3 +205,12 @@ test('@quick PD-373: a fight closes an open Hit Dice offer', async () => {
   const pd = { charOps: { list: () => [], hitDice: () => ({ name: 'Vex', die: 8, left: 2, cur: 5, max: 20 }) } };
   tickRest({ submit: (k, d) => { sent.push([k, d]); return true; } }, { cards: {}, enc: { phase: 'combat' } }, 'dm', true, pd); expect(hd.size).toBe(0); expect(sent).toEqual([['g/resthd', { cid: 'a', n: 1, hp: 5 }]]);
 });
+
+// Run 11, friction 025: a long rest brought a dead character back to 9/9 and erased the death.
+const withDying = st => ({ ...table(), dying: { 'c:a': { s: 0, f: st === 'dead' ? 3 : 1, st, due: false } } });
+test('@quick the dead and the dying take no rest and are not asked; a stable character may', () => {
+  for (const st of ['dead', 'dying']) { const g = red(withDying(st), op('g/rest', { kind: 'long' })); expect(g.rest.rows.map(r => r.st)).toEqual([st, 'ask', 'ask']); expect(g.fx.map(f => f.key)).toEqual(['c:b', 'c:c']); expect(red(g, op('g/restans', { id: g.rest.id, cid: 'a', ok: true }, 'p1'))).toBe(g); }
+  expect(red(withDying('stable'), op('g/rest', { kind: 'long' })).rest.rows[0].st).toBe('ask');
+  let g = red(table(), op('g/rest', { kind: 'long' })); g = { ...g, dying: withDying('dead').dying }; expect(red(g, op('g/restans', { id: g.rest.id, cid: 'a', ok: true }, 'p1'))).toBe(g);   // died after the offer
+  const only = { ...withDying('dead'), cards: { p1: table().cards.p1 } }; expect(red(only, op('g/rest', { kind: 'long' }))).toBe(only);
+});

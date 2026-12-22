@@ -204,6 +204,7 @@ export function tickBots(t, g, pd, state, opts = {}) {
       done[f.id] = 1; pd.healChar(f.key.slice(2), f.n); t.submit('g/fxdone', { id: f.id });
     }
     for (const [k, x] of Object.entries(g.dying || {})) {
+      if (x.st === 'dead') continue;   // HP on the sheet does not undo a death: the DM does, on purpose
       const hp = hpNow(g, k, pd, v.me, isDM0);
       if (isDM0 && hp && hp.cur > 0 && !(g.fx || []).some(f => f.key === k && f.kind === 'damage')) { t.submit('g/revive', { key: k }); continue; }
       const tag = k + '|' + x.s + '|' + x.f + '|' + (g.enc ? g.enc.round : 0) + '|' + (g.combats | 0) + '|' + (g.restored ? g.restored.at : '');   // a new fight or a rewind is a new save
