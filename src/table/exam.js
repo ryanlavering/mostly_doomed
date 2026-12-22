@@ -17,7 +17,7 @@ export function rollCheck(bag, key, skill, rng = Math.random) {
 }
 
 /** Breaking out of a grapple: Athletics or Acrobatics, whichever is better on the sheet. */
-export function rollEscape(bag, key, rng = Math.random) { const [a, b] = ['athletics', 'acrobatics'].map(s => rollCheck(bag, key, s, () => 0).bonus); return rollCheck(bag, key, b > a ? 'acrobatics' : 'athletics', rng); }
+export function rollEscape(bag, key, rng = Math.random) { const [a, b] = ['athletics', 'acrobatics'].map(s => rollCheck(bag, key, s, () => 0).bonus); const skill = b > a ? 'acrobatics' : 'athletics', {total, d20} = rollCheck(bag, key, skill, rng); return {total, d20, skill}; }
 
 /** The open looks that wait on this person, for the Needs band and the Now strip: the DM rules on each; a player rolls their own. */
 export function examsFor(g, me, isDM) {

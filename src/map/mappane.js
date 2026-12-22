@@ -91,7 +91,7 @@ export function resolveDoors(t, g, rng = Math.random) {
     else if (r.act === 'unlock') { if (kind !== 'L' || isSecret) msg = 'That door is not locked.'; else {
       const own = lockBonus((host() || {}).bag, r.key), mod = own ?? r.mod ?? 0, roll = d20(), total = roll + mod, ok = total >= dcAt(m, r.x, r.y); if (ok) { setKind(m, r.x, r.y, 'D'); n++; }
       msg = ok ? `${who} picks the lock (${total}).` : `${who} fails to pick the lock (${total}).`;   // the DC stays the DM's
-      t.submit('g/roll', { roll: { label: `${who} tries the lock`, notation: `d20${mod < 0 ? mod : '+' + mod}`, total, faces: [roll], detail: `d20: ${roll}${mod ? `, ${mod > 0 ? '+' : ''}${mod}` : ''}. ${ok ? 'It opens.' : 'It stays shut.'}` } }); } }
+      t.submit('g/roll', { roll: { label: `${who} tries the lock`, notation: `d20${mod < 0 ? mod : '+' + mod}`, total, faces: [roll], detail: `d20: ${roll}${mod ? `, ${mod > 0 ? '+' : ''}${mod}` : ''}. ${ok ? 'The lock opens; the door is still shut.' : 'It stays locked.'}` } }); } }
     else {   // search: one roll for every secret within 10 ft
       const near = (m.secret || []).filter(c => { const [x, y] = c.split(',').map(Number); return Math.max(Math.abs(tok.x - x), Math.abs(tok.y - y)) <= 2; });
       const pp = Number(((Object.values(g.cards).find(c => 'c:' + c.card.cid === r.key) || {}).card || {}).pp), total = d20() + (Number.isFinite(pp) ? pp - 10 : 0);   // a Perception check with the character's own bonus

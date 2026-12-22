@@ -125,7 +125,7 @@ export function playTurn(t, g, key, pd, { rng = Math.random, say: say0 = () => {
   if (!forced && me.potion && me.hp <= Math.ceil(me.maxHp * 0.4) && pd.drinkPotion) { const r = pd.drinkPotion(key.slice(2)); if (r && r.ok) { t.submit('g/eact', { key, act: 'action' }); say(`${(g.cards && (entryOf(g, key) || [0, { card: {} }])[1].card.name) || key} drinks a healing potion.`); t.submit('g/endturn', {}); return; } }
   const steps = forced || plan(g, me, { hp: hpFractions(g, pd), immune: (k, type) => shrugs.has(kindOf(k) + '|' + type) }), name = k => k[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {}).card || {}).name || '?' : k.slice(2);
   if (!forced && key[0] === 'c' && (marksOn(g, key).grappled || {}).dc && !steps.some(s => ['attack', 'heal', 'word', 'give'].includes(s.t))) {   // held, and nothing within reach: break free
-    const r = rollEscape(pd.bag, key, rng); t.submit('g/stance', { key, act: 'escape', total: r.total }); t.submit('g/endturn', {}); return;
+    t.submit('g/stance', { key, act: 'escape', ...rollEscape(pd.bag, key, rng) }); t.submit('g/endturn', {}); return;
   }
   let pos = { ...g.pos[key] };
   const hold = (i, oa) => held.set(key, { tid: tidOf(g), rest: steps.slice(i + 1), all: all || steps, opts: { rng, say: say0, step }, at: Date.now(), seen: false, moved: steps[i].t === 'move', oa, due: Date.now() + step });   // tickBots plays the rest

@@ -2,7 +2,7 @@
    g.enc = null | {phase: 'free' | 'rolling' | 'combat', queue: [{id, a, key, path}], order: [key], init: {key: total}, turn, round, acts: {key: {action, bonus, free}}, dropped: {key: [itemId]}, down: {key: true}}
    free: players queue moves, the DM releases them one at a time (untracked); a visible monster flips to 'rolling'; the DM's g/init sets the order and starts combat;
    combat ends when every monster in the order is down or fled, then back to 'free'. */
-import { seatJoined, rescued, putDown, isAlly, isDead } from './npc.js';
+import { seatJoined, rescued, putDown, isAlly, isDead, dyingCaptives, steady } from './npc.js';
 import { seen } from '../map/grid.js';
 import { fits, overlaps, pathCost } from '../map/path.js';
 import { awardOf } from './xp.js';
@@ -91,10 +91,10 @@ const passTurn = (g, e = g.enc) => {
 };
 /** The dying when a fight is over: anyone still standing sees to them (and the list says so); with nobody up, they go on rolling death saves, one after another, unless the DM steps in (run 7 friction 028: they were silently saved). */
 const tend = (g, calm = false) => {
-  const down = Object.entries(g.dying || {}).filter(([, v]) => v.st === 'dying'); if (!down.length) return g;
-  const helper = Object.keys(g.pos).find(k => !isMonsterKey(k) && !isOut(g, k));
+  const down = Object.entries(g.dying || {}).filter(([, v]) => v.st === 'dying'), caps = dyingCaptives(g); if (!down.length && !caps.length) return g;
+  const helper = Object.keys(g.pos).find(k => !isMonsterKey(k) && !isOut(g, k) && !(isAlly(k) && ((g.npcs || {})[k] || {hp: {cur: 0}}).hp.cur < 1));
   const next = {...g, dying: {...g.dying, ...Object.fromEntries(down.map(([k, v]) => [k, helper ? {...v, st: 'stable', due: false} : {...v, due: true}]))}};
-  return down.reduce((x, [k]) => say(x, helper ? `${calm ? '' : 'The fight is over: '}${cname(g, helper)} sees to ${cname(g, k)}, who is stable.` : `${calm ? '' : 'The fight is over, but '}${cname(g, k)} is ${calm ? '' : 'still '}dying and nobody is up to help.`), next);
+  return down.reduce((x, [k]) => say(x, helper ? `${calm ? '' : 'The fight is over: '}${cname(g, helper)} sees to ${cname(g, k)}, who is stable.` : `${calm ? '' : 'The fight is over, but '}${cname(g, k)} is ${calm ? '' : 'still '}dying and nobody is up to help.`), helper ? caps.reduce((x, c) => say(steady(x, c), `${calm ? '' : 'The fight is over: '}${cname(g, helper)} sees to ${c.name}, who is stable.`), next) : next);   // a captive is seen to like anybody else (run 16)
 };
 /** Somebody falls, or is hurt while down, with no fight running (a trap, a death effect after the last blow): whoever is up sees to them at once, unless a death effect is still to come (run 11 friction 020). */
 const settle = g => g.enc && (g.enc.phase === 'combat' || (g.enc.burst || []).length) ? g : tend(g, true);

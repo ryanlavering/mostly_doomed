@@ -7,6 +7,8 @@ import { targets } from '../map/template.js';
 import { plainName } from './npc.js';
 
 const seen = {}, stood = {}; let open = [], told = [], tid = '', back0 = '';   // open: [{name, label, tpl}] on the DM's device only
+/** The saves card of a death effect: its damage is rolled on the card above it, not in the tracker. */
+export const isBurst = x => open.some(b => b.label === x.spell);
 const areaOf = (g, b) => b.placed ? (g.tpl || []).find(x => x.spell === b.label) : null;
 
 /** Captives in the area. They have no HP on the board until they are freed, so the DM is told and decides (run 11 friction 020). */
@@ -34,6 +36,7 @@ function apply(t, g, b, e, a, pd) {
     if (dmg) changeHp(t, t.view().game, k, 'damage', dmg, pd, true);
     parts.push(`${nameOf(g, k)} ${dmg}${why}`);
   }
+  t.submit('g/roll', { roll: { label: `${b.name}: ${e.name}`.slice(0, 60), notation: e.dmg, total: n, faces: [], detail: `${n} ${e.type} damage` } });
   if (g.enc) t.submit('g/elog', { text: `${b.name}'s ${e.name}: ${n} ${e.type}. ${parts.join(', ')}.`.slice(0, 240) });
 }
 

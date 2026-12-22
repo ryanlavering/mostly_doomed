@@ -49,8 +49,10 @@ export const slowed = (g, k) => condsIn(g, k).some(c => HELD.includes(c)) ? 1000
 export const noHealing = (g, k) => !!stanceOf(g, k).chill;
 /** Out cold in the rules' sense: Strength and Dexterity saves fail by themselves (SRD). */
 export const failsSave = (g, k) => condsIn(g, k).some(c => ['paralyzed', 'petrified', 'stunned', 'unconscious'].includes(c));
+/** Whoever `k` was holding is free, and the list says so at once (run 16). */
+const letGo = (g, k) => Object.keys((g.enc && g.enc.stance) || {}).filter(o => o !== k && (((g.enc.stance[o] || {}).conds || {}).grappled || {}).by === k).reduce((x, o) => setCond(x, o, 'grappled', null), g);
 /** Falling ends whatever the creature was doing; poison and the like stay, a grapple does not. */
-export const dropStance = (g, k) => { const s = g.enc && g.enc.stance && g.enc.stance[k]; if (!s) return g; const left = without(s.conds, 'grappled'); return put(g, k, Object.keys(left).length ? {conds: left} : null); };
+export const dropStance = (g, k) => { const s = g.enc && g.enc.stance && g.enc.stance[k]; if (!s) return letGo(g, k); const left = without(s.conds, 'grappled'); return letGo(put(g, k, Object.keys(left).length ? {conds: left} : null), k); };
 /** Put a condition on a creature (mark from conds.js cleanMark), or take it off. Prone is the table's own mark. */
 export function setCond(g, k, name, mark) {
   const cur = stanceOf(g, k); if (!g.enc || g.enc.phase !== 'combat' || !g.pos[k] || out(g, k)) return g;
@@ -157,7 +159,7 @@ export function reduceStance(g, op, ctx, h) {   // h: {dm, owns, active, spent(g
       const u = (may && e.acts[key]) || {action: false, bonus: false}; if (!may || h.active(g) !== key || u.action || e.defeat) return g;
       if (d.act === 'escape') {   // out of a grapple: Athletics or Acrobatics against its DC, for the action
         const c = marksOn(g, key).grappled; if (!c || !c.dc || !Number.isInteger(d.total) || d.total < -10 || d.total > 80 || helpless(g, key)) return g; const free = d.total >= c.dc, o = free ? setCond(g, key, 'grappled', null) : g;
-        return {...say({...o, elog: g.elog}, `${nm} ${free ? 'breaks free' : 'tries to break free and is still held'} (${d.total} against DC ${c.dc}).`), enc: {...o.enc, acts: {...e.acts, [key]: {...u, action: true}}}};
+        return {...say({...o, elog: g.elog}, `${nm} ${free ? 'breaks free' : 'tries to break free and is still held'} (${['athletics', 'acrobatics'].includes(d.skill) && Number.isInteger(d.d20) && d.d20 >= 1 && d.d20 <= 20 ? `${d.skill === 'athletics' ? 'Athletics' : 'Acrobatics'}: ${d.d20}${d.total === d.d20 ? '' : ` ${d.total < d.d20 ? '-' : '+'} ${Math.abs(d.total - d.d20)}`} = ` : ''}${d.total} against DC ${c.dc}).`), enc: {...o.enc, acts: {...e.acts, [key]: {...u, action: true}}}};
       }
       const act = (v, text) => { const o = say(put(g, key, {...cur, ...v}), text); return {...o, enc: {...o.enc, acts: {...e.acts, [key]: {...u, action: true}}}}; };
       if (d.act === 'dodge') return act({dodge: true}, `${nm} dodges: attacks on them have disadvantage until their next turn.`);

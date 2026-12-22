@@ -87,7 +87,7 @@ export function renderNow({ table: t, g, me, isDM, $, opts = {} }) {
     else if (a.id === 'dodge') t.submit('g/stance', { key: act, act: 'dodge' });
     else if (a.id === 'stand') { t.submit('g/stance', { key: act, act: 'stand' }); offSheet(pd0, act); }
     else if (a.tend) t.submit('g/tend', { key: act, on: a.tend, total: rollCheck(pd0 && pd0.bag, act, 'medicine').total });
-    else if (a.id === 'escape') t.submit('g/stance', { key: act, act: 'escape', total: rollEscape(pd0 && pd0.bag, act).total });
+    else if (a.id === 'escape') t.submit('g/stance', { key: act, act: 'escape', ...rollEscape(pd0 && pd0.bag, act) });
     else if (a.on) t.submit('g/stance', { key: act, act: 'help', on: a.on });
     else if (a.id === 'hide') { const foes = Object.keys(g.pos).filter(k => k[0] === 'm' && !(e.down || {})[k]).map(k => (pd0.monsterInfo(baseName(k.slice(2))) || {}).passive || 10); t.submit('g/stance', { key: act, act: 'hide', total: rollCheck(pd0.bag, act, 'stealth').total, dc: Math.max(...foes, 0) }); }
     else if (a.loot) t.submit('g/take', { id: a.loot, key: act });

@@ -7,7 +7,8 @@ import { monsterInfo } from '../src/hooks.js';
 import { edges, edgeText, stanceWords, condsIn, helpless, slowed, savesDue } from '../src/table/stance.js';
 import { fromRider, runOf } from '../src/table/conds.js';
 import { rollEscape } from '../src/table/exam.js';
-import { legalActions } from '../src/table/palette.js';
+import { pickAttack } from '../src/table/attack.js';
+import { legalActions, likeliest } from '../src/table/palette.js';
 import { playTurn, tickBots, baseName } from '../src/table/botrun.js';
 
 const mon = n => P.monsters.find(m => m.name === n);
@@ -45,6 +46,16 @@ test('@quick a snake that hits holds: no speed, Break free against its DC, and t
   const yes = red(g, 'g/stance', { key: 'c:a', act: 'escape', total: 14 }, 'p1'); expect(yes.elog.at(-1)).toBe('Vex breaks free (14 against DC 14).'); expect(condsIn(yes, 'c:a')).toEqual([]);
   expect(condsIn(red(g, 'g/move', { key: 'm:Constrictor Snake 1', forced: true, path: [{ x: 9, y: 1 }] }), 'c:a')).toEqual([]); expect(condsIn(red(g, 'g/cond', { key: 'm:Constrictor Snake 1', name: 'stunned', on: true }), 'c:a')).toEqual([]);
   const ch = { id: 'a', system: '5e', level: 1, stats: { str: { base: 8 }, dex: { base: 18 } } }; expect(rollEscape({ characters: [ch] }, 'c:a', () => 0).total).toBe(5);
+});
+test('@quick breaking free names the skill and the die and is offered up front; a hold that ends with its holder says so (PD-423)', () => {
+  const T = table([['m:Constrictor Snake 1', 2], ['m:Wolf 1', 9]]), i = monsterInfo(mon('Constrictor Snake')).attacks.filter(a => a.damage).findIndex(a => a.name === 'Constrict'); T.hit(undefined, 0.7, 'm' + i);
+  const fell = red(T.g, 'g/down', { key: 'm:Constrictor Snake 1' }); expect(fell.elog.join(' ')).toContain('Vex is no longer grappled and restrained.'); expect(condsIn(fell, 'c:a')).toEqual([]);
+  let g = red(red(T.g, 'g/endturn'), 'g/endturn'); expect(likeliest(legalActions(g, 'c:a', T.pd)).map(a => a.id)).toContain('escape');
+  g = red(g, 'g/stance', { key: 'c:a', act: 'escape', total: 11, d20: 8, skill: 'athletics' }, 'p1'); expect(g.elog.at(-1)).toBe('Vex tries to break free and is still held (Athletics: 8 + 3 = 11 against DC 14).');
+});
+test('@quick the attack preview counts Pack Tactics, and says when advantage and disadvantage cancel (PD-423)', () => {
+  const T = table([['m:Wolf 1', 2], ['m:Wolf 2', 1, 2]]); expect(pickAttack(T.g, 'm:Wolf 1', T.pd).edge).toBe('advantage: Pack Tactics');
+  T.g = red(T.g, 'g/cond', { key: 'm:Wolf 1', name: 'frightened', on: true }); expect(pickAttack(T.g, 'm:Wolf 1', T.pd).edge).toBe('advantage (Pack Tactics) and disadvantage (Wolf 1 is frightened) cancel');
 });
 test('@quick a ghoul paralyzes on a failed save; the save comes back at the end of each turn until it is made', () => {
   const T = table([['m:Ghoul 1', 2]]), i = monsterInfo(mon('Ghoul')).attacks.filter(a => a.damage).findIndex(a => a.name === 'Claws'); T.hit(undefined, 0.7, 'm' + i); const card = T.g.tpl[0]; expect(card).toMatchObject({ on: 'c:a', cond: 'paralyzed', again: true, save: 'con', dc: 10 });

@@ -48,6 +48,16 @@ export function dyingBy(g, key) {
   return [...Object.entries(g.dying || {}).filter(([k, x]) => k !== key && x.st === 'dying' && by(g.pos[k])).map(([k]) => ({on: k, name: cname(g, k)})), ...Object.entries(g.npcs || {}).filter(([k, x]) => ((g.enc || {}).down || {})[k] && (x.ds || DS).st === 'dying' && by(g.pos[k])).map(([k]) => ({on: k, name: k.slice(2)})),
     ...(g.loot || []).filter(l => l.kind === 'npc' && (vitals(l).ds || {}).st === 'dying' && by(l)).map(l => ({on: 'l:' + l.id, name: plainName(l.label)}))];
 }
+/** Every captive in sight and every ally who lies dying, wherever they are: [{on, name}], `on` as in g/tend. */
+export const dyingCaptives = g => [...Object.entries(g.npcs || {}).filter(([, x]) => x.hp.cur < 1 && (x.ds || DS).st === 'dying').map(([k]) => ({on: k, name: k.slice(2)})), ...(g.loot || []).filter(l => l.kind === 'npc' && (vitals(l).ds || {}).st === 'dying').map(l => ({on: 'l:' + l.id, name: plainName(l.label)}))];
+/** That captive or ally is stable now. */
+export const steady = (g, {on}) => on[0] === 'n' ? {...g, npcs: {...g.npcs, [on]: {...g.npcs[on], ds: {...(g.npcs[on].ds || DS), st: 'stable'}}}} : {...g, loot: g.loot.map(l => 'l:' + l.id === on ? {...l, hp: vitals(l).hp, ds: {...vitals(l).ds, st: 'stable'}} : l)};
+/** A long rest: every unconscious captive, held or already rescued, comes round with 1 HP (those resting have seen to them); the dead do not. */
+export function wakeRested(g) {
+  const held = (g.loot || []).filter(l => l.kind === 'npc' && vitals(l).hp.cur < 1 && !isDead(l)), safe = (g.found || []).filter(f => f.kind === 'npc' && f.out); if (!held.length && !safe.length) return g;
+  const o = {...g, loot: (g.loot || []).map(l => held.includes(l) ? {...l, ...foundAs(l, 'barely')} : l), found: (g.found || []).map(f => { if (!safe.includes(f)) return f; const {out: _o, ...x} = f; return {...x, label: relabel(f, 'barely breathing')}; })};
+  return [...held, ...safe].reduce((x, l) => say(x, `${plainName(l.label)} wakes up after the long rest, with 1 HP.`), o);
+}
 const cname = (g, k) => k[0] === 'c' ? ((Object.values(g.cards || {}).find(c => c.card && c.card.cid === k.slice(2)) || {card: {}}).card || {}).name || 'Someone' : k.slice(2);
 export const carriedBy = (g, key) => Object.keys(g.npcs || {}).find(n => g.npcs[n].by === key) || null;
 const near = (a, b, sz = 1) => Math.max(a.x < b.x ? b.x - a.x - (sz - 1) : a.x - b.x, a.y < b.y ? b.y - a.y - (sz - 1) : a.y - b.y) <= 1;
@@ -83,7 +93,7 @@ export function putDown(g, nk, free, at = null) {
 export function rescued(g, left = false) {
   const all = Object.entries(g.npcs || {}); if (!all.length) return g;
   const out = k => !!(g.enc && g.enc.down[k]), safe = all.filter(([, n]) => !isDead(n)).filter(([k, n]) => !left || n.by || !out(k));
-  return {...g, npcs: {}, pos: Object.fromEntries(Object.entries(g.pos).filter(([k]) => !isAlly(k))), found: [...(g.found || []), ...safe.map(([, n]) => ({id: n.id, kind: 'npc', label: n.label, by: n.by ? cname(g, n.by) : 'The party'}))].slice(-20)};
+  return {...g, npcs: {}, pos: Object.fromEntries(Object.entries(g.pos).filter(([k]) => !isAlly(k))), found: [...(g.found || []), ...safe.map(([, n]) => ({id: n.id, kind: 'npc', label: n.label, by: n.by ? cname(g, n.by) : 'The party', ...(n.hp.cur < 1 ? {out: true} : {})}))].slice(-20)};
 }
 
 export function reduceNpc(g, op, ctx, h) {   // h: {dm, owns, active, free}
@@ -129,8 +139,7 @@ export function reduceNpc(g, op, ctx, h) {   // h: {dm, owns, active, free}
       if (!who || h.active(g) !== by || !(isDM || h.owns(g, op.a, by)) || e.down[by] || u.action || !Number.isInteger(d.total) || d.total < -10 || d.total > 80) return g;
       const o = say({...g, enc: {...e, acts: {...e.acts, [by]: {bonus: false, ...u, action: true}}}}, `${cname(g, by)} ${d.total >= 10 ? `stabilises ${who.name}` : `tries to stabilise ${who.name}, without success`} (Medicine ${d.total}).`); if (d.total < 10) return o;
       if (d.on[0] === 'c') return {...o, dying: {...o.dying, [d.on]: {...o.dying[d.on], st: 'stable', due: false}}};
-      if (d.on[0] === 'n') return {...o, npcs: {...o.npcs, [d.on]: {...o.npcs[d.on], ds: {...(o.npcs[d.on].ds || DS), st: 'stable'}}}};
-      return {...o, loot: o.loot.map(l => 'l:' + l.id === d.on ? {...l, hp: vitals(l).hp, ds: {...vitals(l).ds, st: 'stable'}} : l)};
+      return steady(o, d);
     }
     case 'g/carry': {   // pick up an unconscious ally next to you (on your turn), or put it down
       const n = (g.npcs || {})[d.key]; if (!n || !fight) return g;

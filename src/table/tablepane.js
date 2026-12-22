@@ -19,7 +19,7 @@ import { renderEnc, renderFx, renderDoors, rollInitiative, tickEntry, tickTracke
 import { renderXp, tickFx } from './xppane.js';
 import { tickLoot } from './loot.js';
 import { renderRest, renderRestOffer, renderHitDice, tickRest } from './restpane.js';
-import { renderBurst, tickBurst } from './burstpane.js';
+import { renderBurst, tickBurst, isBurst } from './burstpane.js';
 import { renderTries } from './triespane.js';
 import { dodgesSave } from './stance.js';
 import { allySave, isAlly } from './npc.js';
@@ -193,7 +193,7 @@ function renderGame({ table: t, view, $ }) {
       (isDM || e.a === me) ? $('div', { class: 'row' }, $('button', { class: 'small', 'aria-label': `Close ${e.spell || 'the area'}`, onclick: () => t.submit('g/tplclose', { id: e.id }) }, 'Close')) : null,
       ...(isDM ? (() => { const lm = loadLocal(t), hid = lm && lm.staged ? areaTargets(e, lm.staged) : []; return hid.length ? [$('p', { class: 'muted' }, `Also in this area, hidden from players and not tracked here: ${hid.map(nameKey).join(', ')}. Roll ${hid.length > 1 ? 'their' : 'its'} save yourself.`)] : []; })() : []),
       ...damageRow({ t, g, x: e, me, isDM, pd: pd(), $ }),
-      isDM && !e.dmg ? $('p', { class: 'muted' }, 'Apply damage in the tracker; the hits and saves are listed here.') : null)));
+      isDM && !e.dmg && !isBurst(e) ? $('p', { class: 'muted' }, 'Apply damage in the tracker; the hits and saves are listed here.') : null)));
   }
   /* opportunity-attack prompts: the reactor's player and the DM; the game offers, never rolls (JC-131) */
   { const tidNow = tidOf(g);
@@ -321,7 +321,7 @@ function snapCard(t, g, $) {
 /* a sheet roll taken back with Undo is marked on the table too (run 7: the table never heard of it) */
 window.addEventListener('pd:undone', e => { if (table && table.active) for (const at of (e.detail && e.detail.ats) || []) table.submit('g/unroll', { at }); });
 /** Who rolled what, for a roll made from a character: "Vex · Perception". Other rolls keep their notation (a DM's set name could give away a hidden monster). */
-const rollLabel = (bag, e) => { const c = e.character && (bag.characters || []).find(x => x.id === e.character); return c ? [c.name, e.set && String(e.set).split(' · ')[0]].filter(Boolean).join(' · ') : e.label; };
+const rollLabel = (bag, e) => { const c = e.character && (bag.characters || []).find(x => x.id === e.character); return c ? [c.name, e.set && String(e.set).split(' · ')[0]].filter(Boolean).join(' · ') : e.label || (/ save$/.test(e.set || '') ? String(e.set) : undefined); };   // a monster's save has its name; the bonus stays in the DM's own log (run 16, 007)
 /* poll the bag and publish what changed (JC-13: no hooks in the sheet or tracker code) */
 function tick() {
   if (!table || !table.active) return;

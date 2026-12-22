@@ -4,7 +4,8 @@ import { foesOf } from './bots.js';
 import { meOf, playTurn, coverFor } from './botrun.js';
 import { gap, whyNot, hampered } from './range.js';
 import { tidOf, isMonsterKey } from './encounter.js';
-import { edges, edgeText } from './stance.js';
+import { edges, edgeText, helpless } from './stance.js';
+import { tacticsFor } from './conds.js';
 
 const handsFor = (key, pd) => key[0] === 'c' && pd && pd.handsOf ? pd.handsOf(key.slice(2)) || [] : [];
 /** The weapons a character may attack with as a bonus action right now: the action attacked with a light melee weapon and a different one is in the other hand (SRD, two-weapon fighting). */
@@ -27,8 +28,9 @@ export function pickAttack(g, key, pd, want = {}, off = false) {
   if (!foes.length) return { ...out, why: 'No foe to attack.' };
   const near = foes.map(f => g.pos[f.k]), no = (f, x) => whyNot(g.map, here, g.pos[f.k], x, true), dis = (f, x) => hampered(here, g.pos[f.k], x, near);
   const wa = atks.find(x => x.key === want.attack), wf = foes.find(f => f.k === want.target), as = wa ? [wa] : atks, up = foes.filter(f => !f.down), fs = wf ? [wf] : up.length ? up : foes;   // the fallen only when chosen, or with nobody else left
+  const edgesOf = (f, x) => { const e = edges(g, key, f.k, dis(f, x)); e.adv.push(...tacticsFor(g, key, f.k, x, me.tactics, null, k => !helpless(g, k)).adv); return e; };   // Pack Tactics too: the strip says what the roll will do (run 16, 040)
   const melee = (f, x) => !x.ranged && f.d <= (x.reach || 5);
-  for (const ok of [(f, x) => !dis(f, x), () => true]) for (const f of fs) { const can = as.filter(x => !no(f, x) && ok(f, x)), a = can.find(x => melee(f, x)) || can[0]; if (a) return { ...out, attack: a, target: f.k, dis: dis(f, a), edge: edgeText(edges(g, key, f.k, dis(f, a))), cover: coverFor(g, key, here, f.k) }; }
+  for (const ok of [(f, x) => !dis(f, x), () => true]) for (const f of fs) { const can = as.filter(x => !no(f, x) && ok(f, x)), a = can.find(x => melee(f, x)) || can[0]; if (a) return { ...out, attack: a, target: f.k, dis: dis(f, a), edge: edgeText(edgesOf(f, a)), cover: coverFor(g, key, here, f.k) }; }
   const f = fs[0], a = as[0], res = { ...out, attack: a, target: f.k, dis: '' };
   if (as.some(x => /wall/.test(no(f, x) || ''))) return { ...res, why: `No clear line to ${wf ? 'that foe' : 'the nearest foe'}: a wall or a closed door is in the way.` };
   return { ...res, why: wf ? `Out of reach: that foe is ${f.d} ft away.` : `Nothing in reach: the nearest foe is ${f.d} ft away.` };

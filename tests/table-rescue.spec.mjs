@@ -72,6 +72,19 @@ test('@quick when the fight ends or the party leaves, allies count as rescued; o
   const O = fight(); O.set(g => ({ ...g, enc: { ...g.enc, phase: 'free', order: [] } })); O.t.submit('g/take', { id: 'cap', key: 'c:a' }, 'p1'); expect(O.g().found).toHaveLength(1);   // outside a fight nothing changes
 });
 
+test('@quick after a fight the party stabilises a dying captive, held or freed; a long rest wakes them at 1 HP (PD-423)', () => {
+  const rest = (T, kind) => { T.t.submit('g/rest', { kind }); return T.t.submit('g/restans', { id: T.g().rest.id, cid: 'a', ok: true }, 'p1'); };
+  const H = fight({ awake: false }); H.t.submit('g/down', { key: 'm:Orc 1' });
+  expect(H.g().loot[0].ds.st).toBe('stable'); expect(H.g().elog.join()).toContain('Vex sees to Old Bram, who is stable');
+  rest(H, 'short'); expect(H.g().loot[0].hp.cur).toBe(0);
+  rest(H, 'long'); expect(H.g().loot[0]).toMatchObject({ awake: true, hp: { cur: 1, max: 9 } }); expect(H.g().loot[0].ds).toBeUndefined(); expect(H.g().elog.filter(x => /Old Bram wakes up/.test(x))).toHaveLength(1);
+  const F = fight({ awake: false }); free(F); F.t.submit('g/enc', { stop: true });
+  expect(F.g().elog.join()).toContain('Vex sees to Old Bram'); expect(F.g().found[0].out).toBe(true);
+  rest(F, 'long'); expect(F.g().found[0].out).toBeUndefined(); expect(F.g().found[0].label).toContain('barely breathing');
+  const D = fight({ awake: false }); D.set(g => ({ ...g, loot: g.loot.map(l => ({ ...l, hp: { cur: 0, max: 9 }, ds: { s: 0, f: 3, st: 'dead' } })) })); D.t.submit('g/down', { key: 'm:Orc 1' }); rest(D, 'long'); expect(D.g().loot[0].ds.st).toBe('dead');
+  const N = fight({ awake: false }); N.set(g => ({ ...g, dying: { 'c:a': { s: 0, f: 0, st: 'dying' }, 'c:b': { s: 0, f: 0, st: 'dying' } }, enc: { ...g.enc, down: { 'c:a': true, 'c:b': true } } })); N.t.submit('g/enc', { stop: true }); expect((N.g().loot[0].ds || { st: 'dying' }).st).toBe('dying');   // nobody is up to help
+});
+
 test('@quick fighters attack, the others run, monsters may go for them but not for one lying unconscious; the DM can change it', async () => {
   const pd = { bag: { characters: [], init: { rows: [] } }, monsterInfo: () => ({ speed: 30, attacks: [{ name: 'Axe', damage: '1d4', toHit: 5, reach: 5 }] }), save() {}, attacksOf: () => [] };
   const F = fight(); free(F); F.t.submit('g/place', { key: 'm:Orc 1', x: 6, y: 3 }); expect(plan(F.g(), meOf(F.g(), 'n:Old Bram', pd)).map(s => s.t)).toEqual(['move', 'attack', 'endturn']);
