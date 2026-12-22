@@ -4,7 +4,7 @@ import { decode } from '../map/grid.js';
 import { cleanCard, rowCid } from './project.js';
 import { pathCost, fits, stands, overlaps } from '../map/path.js';
 import { provokes } from '../map/oa.js';
-import { reduceEnc, afterChange, activeKey, tidOf, roundOf, isOut, captives, countQuiet, isMonsterKey, openCell } from './encounter.js';
+import { reduceEnc, afterChange, activeKey, tidOf, roundOf, reactionSpent, isOut, captives, countQuiet, isMonsterKey, openCell } from './encounter.js';
 import { reduceXp } from './xp.js';
 import { reduceNpc, freeInFight, carriedBy } from './npc.js';
 import { reduceRest } from './rest.js';
@@ -26,7 +26,7 @@ const activeCid = g => { const r = g.proj && g.proj.rows.find(x => x.active); re
 const tokenOf = (g, key) => g.pos[key] && {...g.pos[key]};
 const othersOf = (g, key) => Object.entries(g.pos).filter(([k]) => k !== key).map(([k, p]) => ({...p, hostile: isMonsterKey(k) !== isMonsterKey(key) && !isOut(g, k)})).concat(captives(g));
 /** Everyone who could react to `key` moving, as map/oa.js provokes() wants them. */
-export const reactorsFor = (g, key) => Object.entries(g.pos).filter(([k]) => k !== key).map(([k, p]) => ({key: k, ...p, hostile: isMonsterKey(k) !== isMonsterKey(key) && !isOut(g, k), reacted: (g.reacted || {})[k] === roundOf(g), conds: condsOf(g, k)}));
+export const reactorsFor = (g, key) => Object.entries(g.pos).filter(([k]) => k !== key).map(([k, p]) => ({key: k, ...p, hostile: isMonsterKey(k) !== isMonsterKey(key) && !isOut(g, k), reacted: reactionSpent(g, k), conds: condsOf(g, k)}));
 const freshUse = (g, key) => { const u = g.use[key], tid = tidOf(g); return u && u.tid === tid ? u : {tid, ft: 0, dash: false, dis: false, diagN: 0}; };
 const owns = (g, a, key) => key[0] === 'c' && g.cards[a] && g.cards[a].card.cid === key.slice(2);
 const PACE_IDS = ['fast', 'normal', 'slow'];

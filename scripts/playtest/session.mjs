@@ -23,7 +23,8 @@ const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: scen.viewport || { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 });
 // a fixed Math.random, so Populate, bots and monster play repeat; and an event recorder in the page
 await ctx.addInitScript(({ seed }) => {
-  let a = seed >>> 0; Math.random = () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const nth = +(/^pt(\d+)$/.exec(window.name) || [0, 0])[1]; if (window === top) window.name = 'pt' + (nth + 1);   // window.name survives a reload: each load gets its own dice, still repeatable (run 10: a reload replayed the same fight roll for roll)
+  let a = (seed + nth * 7919) >>> 0; Math.random = () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
   const desc = el => { if (!el || !el.tagName) return ''; const r = el.getAttribute && (el.getAttribute('role') || ''); const al = el.getAttribute && (el.getAttribute('aria-label') || el.getAttribute('title') || ''); const tx = (el.innerText || el.value || '').trim().replace(/\s+/g, ' ').slice(0, 40); return el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + (r ? '[' + r + ']' : '') + (al ? '(' + al + ')' : '') + (tx ? ' "' + tx + '"' : ''); };
   const push = o => { try { window.__ptpush && window.__ptpush(o); } catch {} };
   addEventListener('pointerdown', e => push({ k: 'pointerdown', type: e.pointerType, x: Math.round(e.clientX), y: Math.round(e.clientY), target: desc(e.target) }), true);

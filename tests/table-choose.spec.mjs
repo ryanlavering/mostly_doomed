@@ -83,11 +83,12 @@ test('on a phone: weapon and target show before the roll, a choice survives redr
   await page.evaluate(c => { const t = window.__pdTable; t.submit('g/endturn', {}); }, cid);
   await expect(async () => { const [k, u] = await page.evaluate(() => { const t = window.__pdTable, e = t.view().game.enc, a = e.order[e.turn]; if (a[0] === 'm') t.submit('g/endturn', {}); return [a, e.acts[a]]; }); expect(k).toBe('c:' + cid); expect((u || {}).action).toBeFalsy(); }).toPass({ timeout: 20000 });
   const note = page.locator('#tabledrawer [data-oanote]');
-  for (const [x, y] of [[1, 4], [4, 1], [0, 3]]) {
+  for (const [x, y] of [[1, 4], [4, 3], [7, 3], [0, 3]]) {
     await expect(async () => { await page.evaluate(([c, x1, y1]) => { const cv = document.querySelector('canvas[data-map]'), W = +cv.dataset.w; cv.scrollIntoView({ block: 'end' }); const tap = (cx, cy) => { const v = document.querySelector('canvas[data-map]'), r = v.getBoundingClientRect(), C = r.width / W, o = { bubbles: true, pointerId: 1, isPrimary: true, clientX: r.left + (cx + .5) * C, clientY: r.top + (cy + .5) * C }; v.dispatchEvent(new PointerEvent('pointerdown', o)); v.dispatchEvent(new PointerEvent('pointerup', o)); }; const p = window.__pdTable.view().game.pos['c:' + c]; tap(p.x, p.y); tap(x1, y1); }, [cid, x, y]); await expect(note).toBeVisible({ timeout: 1500 }); }).toPass({ timeout: 15000 });
     await expect(note).toContainText('can attack if you go'); await page.waitForTimeout(100);
     const o = await page.evaluate(([x1, y1]) => { const n = document.querySelector('[data-oanote]').getBoundingClientRect(), cv = document.querySelector('canvas[data-map]'), r = cv.getBoundingClientRect(), C = r.width / +cv.dataset.w, s = document.querySelector('#tabledrawer [data-now]').getBoundingClientRect(), cx = r.left + (x1 + .5) * C, cy = r.top + (y1 + .5) * C; return { inView: n.top >= s.bottom - 1 && n.bottom <= innerHeight + 1 && n.left >= 0 && n.right <= innerWidth, covers: cx > n.left && cx < n.right && cy > n.top && cy < n.bottom }; }, [x, y]);
     expect(o).toEqual({ inView: true, covers: false });
+    expect(await note.evaluate(n => n.scrollWidth <= n.clientWidth && n.offsetHeight < 80)).toBe(true);   // not squeezed (run 10, 011)
     if (y === 4) await page.screenshot({ path: 'test-results/shots/pd367-note.png' });
   }
   await note.getByRole('button', { name: 'Disengage' }).click(); await expect(note).toHaveCount(0);
@@ -114,6 +115,8 @@ test('the table card has the sheet\'s AC: armor and a shield in hand count (run 
   await gear([['Shield', 'shield']], 10); await expect.poll(async () => (await card()).ac).toBe(12);
   await gear([['Shield', 'shield'], ['Chain mail', 'armor']], 10); await expect.poll(async () => (await card()).ac).toBe(18);
   expect(await page.evaluate(c => window.__pd.defenseOf(c).ac, cid)).toBe(18);
+  await page.evaluate(c => { window.__pd.chars.go('sheet', c); }, cid); await page.locator('#charlist .ch-subtab', { hasText: /^Spells/ }).first().dispatchEvent('click');
+  await expect(page.locator('#chspellhead')).toHaveCount(1); expect(await page.locator('#charlist').innerText()).not.toMatch(/\bShield\b/);   // the item is not the spell (run 10, 007)
 });
 
 test('Restore on the device that holds the sheets gives back spell slots, the hand and Relentless Endurance (run 10 friction 004)', async ({ app, page }) => {

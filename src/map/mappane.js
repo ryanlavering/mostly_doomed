@@ -8,7 +8,7 @@ import { findPath, stands } from './path.js';
 import { provokes } from './oa.js';
 import { planPlace, planReveal, planFreeMove, refusal } from './actions.js';
 import { projectMap, rowCid } from '../table/project.js';
-import { tidOf, roundOf, isOut, captives } from '../table/encounter.js';
+import { tidOf, reactionSpent, isOut, captives } from '../table/encounter.js';
 import * as bgm from './bg.js';
 import { SAMPLES, sampleMap } from './samples.js';
 import { carriedBy, isAlly } from '../table/npc.js';
@@ -379,8 +379,8 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
       const { [key]: _, ...rest } = m.staged; m.staged = rest; showRow(key); saveLocal(t, m); t.submit(plan.op.k, plan.op.d); st.sel = null; redo(); } }, 'Reveal token'))); }
   let note = null;
   if (st.sel && g.pos[st.sel] && st.dest && st.dest.path) {
-    const u = g.use[st.sel], rnd = roundOf(g), tok = g.pos[st.sel];
-    const hits = provokes(tok, st.dest.path, Object.entries(g.pos).filter(([k]) => k !== st.sel).map(([k, p]) => ({ key: k, ...p, hostile: (k[0] === 'm') !== (st.sel[0] === 'm') && !isOut(g, k), reacted: g.reacted[k] === rnd, conds: [] })), { disengaged: !!(u && u.dis) });
+    const u = g.use[st.sel], tok = g.pos[st.sel];
+    const hits = provokes(tok, st.dest.path, Object.entries(g.pos).filter(([k]) => k !== st.sel).map(([k, p]) => ({ key: k, ...p, hostile: (k[0] === 'm') !== (st.sel[0] === 'm') && !isOut(g, k), reacted: reactionSpent(g, k), conds: [] })), { disengaged: !!(u && u.dis) });
     if (hits.length) {   // the status line says it (and reads it out); the note with the button sits on the board next to the step, where the eyes are (PD-367)
       const spent = g.enc && g.enc.phase === 'combat' && ((g.enc.acts || {})[st.sel] || {}).action, who = hits.map(k => keyName(g, k)).join(', ');
       info.push($('p', { class: 'muted' }, `Leaving ${who}'s reach provokes an opportunity attack.`));

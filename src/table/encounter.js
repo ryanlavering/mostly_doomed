@@ -35,6 +35,9 @@ export function countQuiet(was, g, op) {
 export const tidOf = g => g.enc && g.enc.phase === 'combat' ? g.enc.round * 100 + g.enc.turn : g.proj ? g.proj.round * 100 + Math.max(0, g.proj.rows.findIndex(r => r.active)) : 0;
 /** The round for once-per-round bookkeeping (reactions): the encounter's own round in combat, else the legacy tracker's. */
 export const roundOf = g => g.enc && g.enc.phase === 'combat' ? g.enc.round : g.proj ? g.proj.round : 0;
+/** Has this creature used its reaction? In a fight a reaction comes back at the start of the creature's own turn (passTurn clears the mark), not when the round changes (run 10 friction 012); with only the legacy tracker, once a round. */
+export const reactionSpent = (g, k) => { const r = (g.reacted || {})[k]; return g.enc && g.enc.phase === 'combat' ? r !== undefined : r === roundOf(g); };
+const without = (o, k) => { const {[k]: _, ...rest} = o || {}; return rest; };
 /** The key whose turn it is in combat, else null. */
 export const activeKey = g => g.enc && g.enc.phase === 'combat' ? g.enc.order[g.enc.turn] || null : null;
 /** PD-365: what changing what is in hand costs a creature right now (D&D 2014: one draw or stow a turn is free, the next uses the action; a shield always uses the action; dropping is free; nothing uses a bonus action).
@@ -78,7 +81,7 @@ const passTurn = (g, e = g.enc) => {
   let nx = nextLive(e, e.turn, g.pos, g.dying); if (!nx) return {...g, enc: e};
   if (nx.wrapped && (e.join || []).length) { e = seatJoined(e); nx = {...nextLive(e, -1, g.pos, g.dying), wrapped: true}; }   // a new round: late arrivals take their place in the order
   const k = e.order[nx.turn], x = g.dying && g.dying[k];
-  return {...g, enc: {...e, turn: nx.turn, round: e.round + (nx.wrapped ? 1 : 0), acts: {}}, ...(x && x.st === 'dying' ? {dying: {...g.dying, [k]: {...x, due: true}}} : {})};
+  return {...g, reacted: without(g.reacted, k), enc: {...e, turn: nx.turn, round: e.round + (nx.wrapped ? 1 : 0), acts: {}}, ...(x && x.st === 'dying' ? {dying: {...g.dying, [k]: {...x, due: true}}} : {})};
 };
 /** The dying when a fight is over: anyone still standing sees to them (and the list says so); with nobody up, they go on rolling death saves, one after another, unless the DM steps in (run 7 friction 028: they were silently saved). */
 const tend = g => {
@@ -148,7 +151,7 @@ export function reduceEnc(g, op, ctx, h) {   // h: {dm, owns(g, a, key), keyOk}
       for (const r of d.rolls) if (isObj(r) && ok.has(r.key) && !seenK.has(r.key) && Number.isFinite(r.total)) { seenK.add(r.key); rows.push({key: r.key, total: r.total}); }
       if (!rows.length) return g;
       rows.sort((x, y) => y.total - x.total);   // stable: ties keep submitted order (the DM breaks them)
-      return {...g, enc: {...e, phase: 'combat', order: rows.map(r => r.key), init: Object.fromEntries(rows.map(r => [r.key, r.total])), turn: 0, round: 1, acts: {}, queue: []}, award: null};   // the next fight starts: an unclaimed offer for the last one is gone
+      return {...g, enc: {...e, phase: 'combat', order: rows.map(r => r.key), init: Object.fromEntries(rows.map(r => [r.key, r.total])), turn: 0, round: 1, acts: {}, queue: []}, reacted: {}, award: null};   // the next fight starts: an unclaimed offer for the last one is gone
     }
     case 'g/eact': {   // spend the action or bonus action; only the token whose turn it is
       if (!e || e.phase !== 'combat' || !['action', 'bonus'].includes(d.act) || activeKey(g) !== d.key || !(isDM || h.owns(g, a, d.key))) return g;

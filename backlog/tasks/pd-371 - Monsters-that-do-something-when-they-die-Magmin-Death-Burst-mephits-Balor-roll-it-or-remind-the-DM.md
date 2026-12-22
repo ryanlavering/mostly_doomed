@@ -1,0 +1,25 @@
+---
+id: PD-371
+title: >-
+  Monsters that do something when they die (Magmin Death Burst, mephits, Balor):
+  roll it or remind the DM
+status: To Do
+assignee: []
+created_date: '2026-12-22T05:50:00Z'
+labels:
+  - v5.1
+dependencies: []
+priority: medium
+ordinal: 697000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+Run 10, action 012: the Magmin's Death Burst (each creature within 10 ft, DC 11 Dex save, 2d6 fire, half on a success) was not rolled and the DM got no reminder. The pack has no trait text, so this needs a small table of death effects (Magmin, dust/ice/magma/steam mephits, Balor, Gas Spore), reusing the area and save flow.
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 The DM gets a prompt with the area, save and damage when such a monster dies
+<!-- AC:END -->
