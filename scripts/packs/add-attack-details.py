@@ -7,6 +7,8 @@
 import re, json, sys
 SRC, PACK = sys.argv[1], sys.argv[2]
 raw=[l.rstrip() for l in open(SRC,encoding='utf-8').read().split('\n') if not l.startswith('=====') and not l.startswith('System Reference Document') and not re.fullmatch(r'\s*\d+\s*',l)]
+# a name that fills its line, with the attack on the next one (Wererat: Hand Crossbow)
+raw=[l+'  ' if re.fullmatch(r"[A-Z][^.]{1,70}\.",l) and re.match(r'(Melee|Ranged)( or Ranged)? (Weapon|Spell) Attack:',n) else l for l,n in zip(raw,raw[1:]+[''])]
 clean=lambda t: re.sub(r'\s+',' ',t.replace('−','-').replace('–','-').replace('\xad','').replace('‐','-').replace('’',"'").replace('“','"').replace('”','"')).strip()
 key=lambda n: re.sub(r'\s*-\s*','-',clean(n)).replace(' ','').lower()
 SIZE=r'^(Tiny|Small|Medium|Large|Huge|Gargantuan)\s'
@@ -25,13 +27,13 @@ for a,b in zip(starts,starts[1:]+[len(raw)]):
         if m: cur=[clean(m.group(1)),m.group(2)]; entries.append(cur)
         elif cur: cur[1]+=' '+l
     for n,t in entries:
-        t=re.sub(r'(\w)- (?=[a-z])',r'\1-',clean(t)); m=ATK.match(t)
+        t=re.sub(r'\bH ?it ?:','Hit:',re.sub(r'(\w)- (?=[a-z])',r'\1-',clean(t))); m=ATK.match(t)
         if not m: continue
         how,hit=m.group(4),m.group(5); d={}
         r=re.search(r'reach (\d+) ?ft',how); g=re.search(r'range (\d+)(?:/(\d+))? ?ft',how)
         if r and r.group(1) not in ('0','5'): d['reach']=int(r.group(1))
         if g: d['range']=int(g.group(1)); d.update({'long':int(g.group(2))} if g.group(2) else {})
-        first=re.match(DMG,hit)
+        first=re.match(DMG,hit) or re.match(r'\d+ [a-z]+ damage',hit)
         if first:
             rest=hit[first.end():]
             alt=re.match(r', or '+DMG+r'( if [^.,]*)',rest)   # "or 6 (1d8 + 2) if used with two hands": the DM's choice, told in the rider

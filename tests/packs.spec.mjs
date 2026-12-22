@@ -134,3 +134,10 @@ test('@quick no monster carries a neighbour\'s attacks (Lizardfolk had the Wereb
   expect(names('Lizardfolk')).toEqual(['Bite', 'Heavy Club', 'Javelin', 'Spiked Shield']); expect(names('Merfolk')).toEqual(['Spear']); expect(names('Assassin')).toEqual(['Shortsword', 'Light Crossbow']); for (const n of ['Adult Black Dragon', 'Adult Copper Dragon']) expect(names(n)).toEqual(['Bite', 'Claw', 'Tail']);
   for (const m of P.monsters) { const a = (m.attacks || []).map(x => x.name); expect(new Set(a).size, `${m.name}: ${a}`).toBe(a.length); }
 });
+test('@quick PD-390: monsters have the attacks of their own stat block, and whole types', async () => {
+  const { PACK_SRD51: P } = await import('../src/pack-srd51.js'), of = n => (P.monsters.find(m => m.name === n).attacks || []).map(a => a.name);
+  for (const [n, a] of [['Worg', 'Bite'], ['Basilisk', 'Bite'], ['Gargoyle', 'Bite'], ['Griffon', 'Claws'], ['Cult Fanatic', 'Dagger'], ['Rat', 'Bite']]) expect(of(n), n).toContain(a);
+  expect(of('Wererat').some(a => a.startsWith('Hand Crossbow'))).toBe(true);
+  expect(of('Weretiger').filter(a => /Wolf|Spear/.test(a))).toEqual([]); expect(of('Harpy')).toEqual(['Claws', 'Club']); expect(P.monsters.flatMap(m => m.attacks || []).filter(a => a.name.startsWith('Actions '))).toEqual([]);
+  expect(P.monsters.find(m => m.name === 'Imp')).toMatchObject({ type: 'fiend (devil, shapechanger)', alignment: 'lawful evil' });
+});

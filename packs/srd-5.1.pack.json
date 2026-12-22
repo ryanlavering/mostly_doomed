@@ -448,6 +448,14 @@
      "toHit": 11,
      "damage": "2d6+6",
      "type": "slashing"
+    },
+    {
+     "name": "Tail",
+     "kind": "melee weapon",
+     "toHit": 11,
+     "damage": "2d8+6",
+     "type": "bludgeoning",
+     "reach": 15
     }
    ],
    "immune": [
@@ -698,6 +706,20 @@
      "damage": "2d8+8",
      "type": "bludgeoning",
      "reach": 20
+    },
+    {
+     "name": "Bite",
+     "kind": "melee weapon",
+     "toHit": 15,
+     "damage": "2d10+8",
+     "type": "piercing",
+     "reach": 15,
+     "plus": [
+      {
+       "damage": "2d8",
+       "type": "acid"
+      }
+     ]
     }
    ],
    "immune": [
@@ -748,6 +770,14 @@
      "damage": "2d8+9",
      "type": "bludgeoning",
      "reach": 10
+    },
+    {
+     "name": "Tail",
+     "kind": "melee weapon",
+     "toHit": 16,
+     "damage": "2d8+9",
+     "type": "bludgeoning",
+     "reach": 20
     }
    ],
    "immune": [
@@ -948,6 +978,14 @@
      "damage": "2d8+10",
      "type": "bludgeoning",
      "reach": 20
+    },
+    {
+     "name": "Claw",
+     "kind": "melee weapon",
+     "toHit": 17,
+     "damage": "2d6+10",
+     "type": "slashing",
+     "reach": 10
     }
    ],
    "immune": [
@@ -1108,6 +1146,14 @@
      "damage": "2d6+10",
      "type": "slashing",
      "reach": 10
+    },
+    {
+     "name": "Tail",
+     "kind": "melee weapon",
+     "toHit": 17,
+     "damage": "2d8+10",
+     "type": "bludgeoning",
+     "reach": 20
     }
    ],
    "immune": [
@@ -1618,7 +1664,16 @@
    "initMod": 0,
    "cr": "0",
    "xp": 10,
-   "passive": 11
+   "passive": 11,
+   "attacks": [
+    {
+     "name": "Bite",
+     "kind": "melee weapon",
+     "toHit": 2,
+     "damage": "1d1",
+     "type": "piercing"
+    }
+   ]
   },
   {
    "name": "Balor",
@@ -1850,7 +1905,22 @@
    "initMod": -1,
    "cr": "3",
    "xp": 700,
-   "passive": 9
+   "passive": 9,
+   "attacks": [
+    {
+     "name": "Bite",
+     "kind": "melee weapon",
+     "toHit": 5,
+     "damage": "2d6+3",
+     "type": "piercing",
+     "plus": [
+      {
+       "damage": "2d6",
+       "type": "poison"
+      }
+     ]
+    }
+   ]
   },
   {
    "name": "Bat",
@@ -1871,7 +1941,16 @@
    },
    "initMod": 2,
    "cr": "0",
-   "xp": 10
+   "xp": 10,
+   "attacks": [
+    {
+     "name": "Bite",
+     "kind": "melee weapon",
+     "toHit": 0,
+     "damage": "1d1",
+     "type": "piercing"
+    }
+   ]
   },
   {
    "name": "Bearded Devil",
@@ -2409,6 +2488,15 @@
    "passive": 14,
    "immune": [
     "lightning"
+   ],
+   "attacks": [
+    {
+     "name": "Bite",
+     "kind": "melee weapon",
+     "toHit": 5,
+     "damage": "1d10+3",
+     "type": "piercing"
+    }
    ]
   },
   {
@@ -2575,7 +2663,16 @@
    "initMod": 2,
    "cr": "0",
    "xp": 10,
-   "passive": 13
+   "passive": 13,
+   "attacks": [
+    {
+     "name": "Claws",
+     "kind": "melee weapon",
+     "toHit": 0,
+     "damage": "1d1",
+     "type": "slashing"
+    }
+   ]
   },
   {
    "name": "Centaur",
@@ -3106,7 +3203,16 @@
    "initMod": 0,
    "cr": "0",
    "xp": 10,
-   "passive": 9
+   "passive": 9,
+   "attacks": [
+    {
+     "name": "Claw",
+     "kind": "melee weapon",
+     "toHit": 0,
+     "damage": "1d1",
+     "type": "bludgeoning"
+    }
+   ]
   },
   {
    "name": "Crocodile",
@@ -3162,7 +3268,18 @@
    "initMod": 2,
    "cr": "2",
    "xp": 450,
-   "passive": 11
+   "passive": 11,
+   "attacks": [
+    {
+     "name": "Dagger",
+     "kind": "melee or ranged weapon",
+     "toHit": 4,
+     "damage": "1d4+2",
+     "type": "piercing",
+     "range": 20,
+     "long": 60
+    }
+   ]
   },
   {
    "name": "Cultist",
@@ -3200,7 +3317,7 @@
    "name": "Darkmantle",
    "size": "Small",
    "type": "monstrosity",
-   "alignment": "unali gned",
+   "alignment": "unaligned",
    "ac": 11,
    "hp": 22,
    "hpDice": "5d6+5",
@@ -3664,7 +3781,16 @@
    "initMod": 1,
    "cr": "2",
    "xp": 450,
-   "passive": 14
+   "passive": 14,
+   "attacks": [
+    {
+     "name": "Quarterstaff",
+     "kind": "melee weapon",
+     "toHit": 2,
+     "damage": "1d6",
+     "type": "bludgeoning"
+    }
+   ]
   },
   {
    "name": "Dryad",
@@ -3687,7 +3813,16 @@
    "initMod": 1,
    "cr": "1",
    "xp": 200,
-   "passive": 14
+   "passive": 14,
+   "attacks": [
+    {
+     "name": "Club",
+     "kind": "melee weapon",
+     "toHit": 2,
+     "damage": "1d4",
+     "type": "bludgeoning"
+    }
+   ]
   },
   {
    "name": "Duergar",
@@ -4218,6 +4353,13 @@
      "damage": "2d6+3",
      "type": "fire",
      "rider": "If the target is a creature or a flammable object, it ignites. Until a creature takes an action to douse the fire, the target takes 5 (1d10) fire damage at the start of each of its turns. , swim 90 ft."
+    },
+    {
+     "name": "Slam",
+     "kind": "melee weapon",
+     "toHit": 7,
+     "damage": "2d8+4",
+     "type": "bludgeoning"
     }
    ],
    "resist": [
@@ -4333,7 +4475,22 @@
    "initMod": 4,
    "cr": "1/8",
    "xp": 25,
-   "passive": 11
+   "passive": 11,
+   "attacks": [
+    {
+     "name": "Bite",
+     "kind": "melee weapon",
+     "toHit": 6,
+     "damage": "1d1",
+     "type": "piercing",
+     "plus": [
+      {
+       "damage": "3d4",
+       "type": "poison"
+      }
+     ]
+    }
+   ]
   },
   {
    "name": "Flying Sword",
@@ -4467,6 +4624,13 @@
      "toHit": 4,
      "damage": "1d6+2",
      "type": "slashing"
+    },
+    {
+     "name": "Bite",
+     "kind": "melee weapon",
+     "toHit": 4,
+     "damage": "1d6+2",
+     "type": "piercing"
     }
    ],
    "resist": [
@@ -5028,6 +5192,14 @@
      "toHit": 6,
      "damage": "4d8+4",
      "type": "bludgeoning"
+    },
+    {
+     "name": "Ram",
+     "kind": "melee weapon",
+     "toHit": 6,
+     "damage": "2d6+4",
+     "type": "bludgeoning",
+     "reach": 10
     }
    ],
    "tactics": {
@@ -6156,13 +6328,6 @@
       }
      ],
      "rider": "If the target is wearing nonmagical metal armor, its armor is partly corroded and takes a permanent and cumulative -1 penalty to the AC it offers. The armor is destroyed if the penalty reduces its AC to 10."
-    },
-    {
-     "name": "Actions Pseudopod",
-     "kind": "melee weapon",
-     "toHit": 4,
-     "damage": "2d6+2",
-     "type": "bludgeoning"
     }
    ],
    "resist": [
@@ -6312,6 +6477,13 @@
    "attacks": [
     {
      "name": "Beak",
+     "kind": "melee weapon",
+     "toHit": 6,
+     "damage": "2d6+4",
+     "type": "slashing"
+    },
+    {
+     "name": "Claws",
      "kind": "melee weapon",
      "toHit": 6,
      "damage": "2d6+4",
@@ -6562,13 +6734,6 @@
      "toHit": 3,
      "damage": "1d4+1",
      "type": "bludgeoning"
-    },
-    {
-     "name": "Actions Bite",
-     "kind": "melee weapon",
-     "toHit": 5,
-     "damage": "1d8+3",
-     "type": "piercing"
     }
    ]
   },
@@ -6592,7 +6757,16 @@
    "initMod": 3,
    "cr": "0",
    "xp": 10,
-   "passive": 14
+   "passive": 14,
+   "attacks": [
+    {
+     "name": "Talons",
+     "kind": "melee weapon",
+     "toHit": 5,
+     "damage": "1d1",
+     "type": "slashing"
+    }
+   ]
   },
   {
    "name": "Hell Hound",
@@ -6758,6 +6932,13 @@
      "toHit": 5,
      "damage": "1d10+3",
      "type": "piercing"
+    },
+    {
+     "name": "Claws",
+     "kind": "melee weapon",
+     "toHit": 5,
+     "damage": "2d6+3",
+     "type": "slashing"
     }
    ]
   },
@@ -6830,6 +7011,20 @@
    "passive": 10,
    "immune": [
     "poison"
+   ],
+   "attacks": [
+    {
+     "name": "Bite",
+     "kind": "melee weapon",
+     "toHit": 4,
+     "damage": "1d1",
+     "type": "piercing",
+     "rider": "The target must succeed on a DC 10 Constitution saving throw or be poisoned for 1 minute. If the saving throw fails by 5 or more, the target is instead poisoned for 5 (1d10) minutes and unconscious while poisoned in this way.",
+     "save": {
+      "ability": "con",
+      "dc": 10
+     }
+    }
    ]
   },
   {
@@ -6875,6 +7070,15 @@
       "ability": "con",
       "dc": 17
      }
+    },
+    {
+     "name": "Hurl Flame",
+     "kind": "ranged spell",
+     "toHit": 7,
+     "damage": "4d6",
+     "type": "fire",
+     "range": 150,
+     "rider": "If the target is a flammable object that isn't being worn or carried, it also catches fire."
     }
    ],
    "resist": [
@@ -7110,8 +7314,8 @@
   {
    "name": "Imp",
    "size": "Tiny",
-   "type": "fiend (devil",
-   "alignment": "shapechanger), lawful evil",
+   "type": "fiend (devil, shapechanger)",
+   "alignment": "lawful evil",
    "ac": 13,
    "hp": 10,
    "hpDice": "3d4+3",
@@ -7474,6 +7678,13 @@
      "toHit": 5,
      "damage": "1d4+3",
      "type": "piercing"
+    },
+    {
+     "name": "Claws",
+     "kind": "melee weapon",
+     "toHit": 5,
+     "damage": "2d10+3",
+     "type": "slashing"
     }
    ]
   },
@@ -7631,7 +7842,16 @@
    "initMod": 0,
    "cr": "0",
    "xp": 10,
-   "passive": 9
+   "passive": 9,
+   "attacks": [
+    {
+     "name": "Bite",
+     "kind": "melee weapon",
+     "toHit": 0,
+     "damage": "1d1",
+     "type": "piercing"
+    }
+   ]
   },
   {
    "name": "Lizardfolk",
@@ -7709,7 +7929,18 @@
    "initMod": 2,
    "cr": "6",
    "xp": 2300,
-   "passive": 11
+   "passive": 11,
+   "attacks": [
+    {
+     "name": "Dagger",
+     "kind": "melee or ranged weapon",
+     "toHit": 5,
+     "damage": "1d4+2",
+     "type": "piercing",
+     "range": 20,
+     "long": 60
+    }
+   ]
   },
   {
    "name": "Magma Mephit",
@@ -8298,7 +8529,16 @@
    "initMod": 0,
    "cr": "1/8",
    "xp": 25,
-   "passive": 10
+   "passive": 10,
+   "attacks": [
+    {
+     "name": "Hooves",
+     "kind": "melee weapon",
+     "toHit": 2,
+     "damage": "1d4+2",
+     "type": "bludgeoning"
+    }
+   ]
   },
   {
    "name": "Mummy",
@@ -8635,7 +8875,17 @@
    "initMod": 2,
    "cr": "0",
    "xp": 10,
-   "passive": 12
+   "passive": 12,
+   "attacks": [
+    {
+     "name": "Tentacles",
+     "kind": "melee weapon",
+     "toHit": 4,
+     "damage": "1d1",
+     "type": "bludgeoning",
+     "rider": "The target is grappled (escape DC 10). Until this grapple ends, the octopus can't use its tentacles on another target."
+    }
+   ]
   },
   {
    "name": "Ogre",
@@ -8866,7 +9116,16 @@
    "initMod": 1,
    "cr": "0",
    "xp": 10,
-   "passive": 13
+   "passive": 13,
+   "attacks": [
+    {
+     "name": "Talons",
+     "kind": "melee weapon",
+     "toHit": 3,
+     "damage": "1d1",
+     "type": "slashing"
+    }
+   ]
   },
   {
    "name": "Owlbear",
@@ -9081,6 +9340,14 @@
      "damage": "3d10+8",
      "type": "bludgeoning",
      "reach": 10
+    },
+    {
+     "name": "Claw",
+     "kind": "melee weapon",
+     "toHit": 14,
+     "damage": "2d8+8",
+     "type": "slashing",
+     "reach": 10
     }
    ],
    "resist": [
@@ -9191,7 +9458,24 @@
    "initMod": 3,
    "cr": "1/8",
    "xp": 25,
-   "passive": 10
+   "passive": 10,
+   "attacks": [
+    {
+     "name": "Bite",
+     "kind": "melee weapon",
+     "toHit": 5,
+     "damage": "1d1",
+     "type": "piercing",
+     "rider": "The target must make a DC 10 Constitution saving throw, taking 5 (2d4) poison damage on a failed save, or half as much damage on a successful one.",
+     "save": {
+      "ability": "con",
+      "dc": 10,
+      "damage": "2d4",
+      "type": "poison",
+      "half": true
+     }
+    }
+   ]
   },
   {
    "name": "Polar Bear",
@@ -9283,7 +9567,16 @@
    "initMod": 0,
    "cr": "2",
    "xp": 450,
-   "passive": 13
+   "passive": 13,
+   "attacks": [
+    {
+     "name": "Mace",
+     "kind": "melee weapon",
+     "toHit": 2,
+     "damage": "1d6",
+     "type": "bludgeoning"
+    }
+   ]
   },
   {
    "name": "Pseudodragon",
@@ -9386,8 +9679,8 @@
   {
    "name": "Quasit",
    "size": "Tiny",
-   "type": "fiend (demon",
-   "alignment": "shapechanger), chaotic evil",
+   "type": "fiend (demon, shapechanger)",
+   "alignment": "chaotic evil",
    "ac": 13,
    "hp": 7,
    "hpDice": "3d4",
@@ -9453,7 +9746,16 @@
    "initMod": 3,
    "cr": "0",
    "xp": 10,
-   "passive": 8
+   "passive": 8,
+   "attacks": [
+    {
+     "name": "Bite",
+     "kind": "melee weapon",
+     "toHit": 5,
+     "damage": "1d1",
+     "type": "piercing"
+    }
+   ]
   },
   {
    "name": "Rakshasa",
@@ -9513,7 +9815,16 @@
    "initMod": 0,
    "cr": "0",
    "xp": 10,
-   "passive": 10
+   "passive": 10,
+   "attacks": [
+    {
+     "name": "Bite",
+     "kind": "melee weapon",
+     "toHit": 0,
+     "damage": "1d1",
+     "type": "piercing"
+    }
+   ]
   },
   {
    "name": "Raven",
@@ -9535,7 +9846,16 @@
    "initMod": 2,
    "cr": "0",
    "xp": 10,
-   "passive": 13
+   "passive": 13,
+   "attacks": [
+    {
+     "name": "Beak",
+     "kind": "melee weapon",
+     "toHit": 4,
+     "damage": "1d1",
+     "type": "piercing"
+    }
+   ]
   },
   {
    "name": "Red Dragon Wyrmling",
@@ -9944,6 +10264,16 @@
      "toHit": 3,
      "damage": "1d6+1",
      "type": "piercing"
+    },
+    {
+     "name": "Spear",
+     "kind": "melee or ranged weapon",
+     "toHit": 3,
+     "damage": "1d6+1",
+     "type": "piercing",
+     "range": 20,
+     "long": 60,
+     "rider": "Or 5 (1d8 + 1) piercing damage if used with two hands to make a melee attack."
     }
    ]
   },
@@ -10076,7 +10406,24 @@
    "initMod": 0,
    "cr": "0",
    "xp": 10,
-   "passive": 9
+   "passive": 9,
+   "attacks": [
+    {
+     "name": "Sting",
+     "kind": "melee weapon",
+     "toHit": 2,
+     "damage": "1d1",
+     "type": "piercing",
+     "rider": "The target must make a DC 9 Constitution saving throw, taking 4 (1d8) poison damage on a failed save, or half as much damage on a successful one.",
+     "save": {
+      "ability": "con",
+      "dc": 9,
+      "damage": "1d8",
+      "type": "poison",
+      "half": true
+     }
+    }
+   ]
   },
   {
    "name": "Scout",
@@ -10536,7 +10883,24 @@
    "initMod": 2,
    "cr": "0",
    "xp": 10,
-   "passive": 10
+   "passive": 10,
+   "attacks": [
+    {
+     "name": "Bite",
+     "kind": "melee weapon",
+     "toHit": 4,
+     "damage": "1d1",
+     "type": "piercing",
+     "rider": "The target must succeed on a DC 9 Constitution saving throw or take 2 (1d4) poison damage.",
+     "save": {
+      "ability": "con",
+      "dc": 9,
+      "damage": "1d4",
+      "type": "poison",
+      "half": false
+     }
+    }
+   ]
   },
   {
    "name": "Spirit Naga",
@@ -10603,7 +10967,30 @@
    "initMod": 4,
    "cr": "1/4",
    "xp": 50,
-   "passive": 13
+   "passive": 13,
+   "attacks": [
+    {
+     "name": "Longsword",
+     "kind": "melee weapon",
+     "toHit": 2,
+     "damage": "1d1",
+     "type": "slashing"
+    },
+    {
+     "name": "Shortbow",
+     "kind": "ranged weapon",
+     "toHit": 6,
+     "damage": "1d1",
+     "type": "piercing",
+     "range": 40,
+     "long": 160,
+     "rider": "The target must succeed on a DC 10 Constitution saving throw or become poisoned for 1 minute. If its saving throw result is 5 or lower, the poisoned target falls unconscious for the same duration, or until it takes damage or another creature takes an action to shake it awake.",
+     "save": {
+      "ability": "con",
+      "dc": 10
+     }
+    }
+   ]
   },
   {
    "name": "Spy",
@@ -10794,20 +11181,6 @@
      "kind": "melee weapon",
      "toHit": 10,
      "damage": "3d8+6",
-     "type": "bludgeoning"
-    },
-    {
-     "name": "Actions Gore",
-     "kind": "melee weapon",
-     "toHit": 8,
-     "damage": "2d12+5",
-     "type": "piercing"
-    },
-    {
-     "name": "Hooves",
-     "kind": "melee weapon",
-     "toHit": 8,
-     "damage": "2d10+5",
      "type": "bludgeoning"
     }
    ],
@@ -11053,6 +11426,16 @@
     "bludgeoning",
     "piercing",
     "slashing"
+   ],
+   "attacks": [
+    {
+     "name": "Bites",
+     "kind": "melee weapon",
+     "toHit": 5,
+     "damage": "4d6",
+     "type": "piercing",
+     "rider": "Or 7 (2d6) piercing damage if the swarm has half of its hit points or fewer."
+    }
    ]
   },
   {
@@ -11493,6 +11876,14 @@
      "type": "piercing",
      "reach": 10,
      "rider": "If the target is a Medium or smaller creature, it is grappled (escape DC 17). Until this grapple ends, the target is restrained, and the tyrannosaurus can't bite another target."
+    },
+    {
+     "name": "Tail",
+     "kind": "melee weapon",
+     "toHit": 10,
+     "damage": "3d8+7",
+     "type": "bludgeoning",
+     "reach": 10
     }
    ]
   },
@@ -11578,6 +11969,20 @@
      "damage": "1d8+4",
      "type": "bludgeoning",
      "rider": "Instead of dealing damage, the vampire can grapple the target (escape DC 18)."
+    },
+    {
+     "name": "Bite (Bat or Vampire Form Only)",
+     "kind": "melee weapon",
+     "toHit": 9,
+     "damage": "1d6+4",
+     "type": "piercing",
+     "plus": [
+      {
+       "damage": "3d6",
+       "type": "necrotic"
+      }
+     ],
+     "rider": "The target's hit point maximum is reduced by an amount equal to the necrotic damage taken, and the vampire regains hit points equal to that amount. The reduction lasts until the target finishes a long rest. The target dies if this effect reduces its hit point maximum to 0. A humanoid slain in this way and then buried in the ground rises the following night as a vampire spawn under the..."
     }
    ],
    "resist": [
@@ -11849,7 +12254,7 @@
    "name": "Warhorse Skeleton",
    "size": "Large",
    "type": "undead",
-   "alignment": "lawful evi l",
+   "alignment": "lawful evil",
    "ac": 13,
    "acNote": "barding scraps",
    "hp": 22,
@@ -11944,7 +12349,16 @@
    "initMod": 3,
    "cr": "0",
    "xp": 10,
-   "passive": 13
+   "passive": 13,
+   "attacks": [
+    {
+     "name": "Bite",
+     "kind": "melee weapon",
+     "toHit": 5,
+     "damage": "1d1",
+     "type": "piercing"
+    }
+   ]
   },
   {
    "name": "Werebear",
@@ -12004,8 +12418,8 @@
   {
    "name": "Wereboar",
    "size": "Medium",
-   "type": "humanoid (human",
-   "alignment": "shapechanger), neutral evil",
+   "type": "humanoid (human, shapechanger)",
+   "alignment": "neutral evil",
    "ac": 10,
    "hp": 78,
    "hpDice": "12d8+24",
@@ -12063,8 +12477,8 @@
   {
    "name": "Wererat",
    "size": "Medium",
-   "type": "humanoid (human",
-   "alignment": "shapechanger), lawful evil",
+   "type": "humanoid (human, shapechanger)",
+   "alignment": "lawful evil",
    "ac": 12,
    "hp": 33,
    "hpDice": "6d8+6",
@@ -12106,7 +12520,9 @@
      "kind": "ranged weapon",
      "toHit": 4,
      "damage": "1d6+2",
-     "type": "piercing"
+     "type": "piercing",
+     "range": 30,
+     "long": 120
     }
    ],
    "immune": [
@@ -12118,8 +12534,8 @@
   {
    "name": "Weretiger",
    "size": "Medium",
-   "type": "humanoid (human",
-   "alignment": "shapechanger), neutral",
+   "type": "humanoid (human, shapechanger)",
+   "alignment": "neutral",
    "ac": 12,
    "hp": 120,
    "hpDice": "16d8+48",
@@ -12171,27 +12587,6 @@
      "type": "piercing",
      "range": 150,
      "long": 600
-    },
-    {
-     "name": "Bite (Wolf or Hybrid Form Only)",
-     "kind": "melee weapon",
-     "toHit": 4,
-     "damage": "1d8+2",
-     "type": "piercing"
-    },
-    {
-     "name": "Claws (Hybrid Form Only)",
-     "kind": "melee weapon",
-     "toHit": 4,
-     "damage": "2d4+2",
-     "type": "slashing"
-    },
-    {
-     "name": "Spear (Humanoid Form Only)",
-     "kind": "melee or ranged weapon",
-     "toHit": 4,
-     "damage": "1d6+2",
-     "type": "piercing"
     }
    ],
    "immune": [
@@ -12405,6 +12800,15 @@
    "immune": [
     "lightning",
     "poison"
+   ],
+   "attacks": [
+    {
+     "name": "Shock",
+     "kind": "melee spell",
+     "toHit": 4,
+     "damage": "2d8",
+     "type": "lightning"
+    }
    ]
   },
   {
@@ -12511,7 +12915,21 @@
    "initMod": 1,
    "cr": "1/2",
    "xp": 100,
-   "passive": 14
+   "passive": 14,
+   "attacks": [
+    {
+     "name": "Bite",
+     "kind": "melee weapon",
+     "toHit": 5,
+     "damage": "2d6+3",
+     "type": "piercing",
+     "rider": "If the target is a creature, it must succeed on a DC 13 Strength saving throw or be knocked prone.",
+     "save": {
+      "ability": "str",
+      "dc": 13
+     }
+    }
+   ]
   },
   {
    "name": "Wraith",
