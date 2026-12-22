@@ -112,3 +112,32 @@ test('@quick a badly hurt support bot heals a fallen ally or itself instead of r
   expect(plan(gs, cleric(3))[0]).toMatchObject({ t: 'heal', target: 'c:f' });
   expect(types(plan(gs, me({ hp: 3 })))).not.toContain('heal');   // a fighter without a heal still runs
 });
+
+// PD-366: a hurt bot heads for a way out by walking distance, and fights when there is none
+const cell = (g, x0, x1, y0, y1) => { for (let y = 0; y < g.map.h; y++) for (let x = 0; x < g.map.w; x++) if (x < x0 || x > x1 || y < y0 || y > y1) setKind(g.map, x, y, 's'); };
+test('@quick a hurt bot uses its full move toward an open doorway, not the far corner', () => {
+  const g = g0({}); g.map = makeMap(24, 9); for (let y = 0; y < 9; y++) setKind(g.map, 8, y, 's'); setKind(g.map, 8, 4, 'O');
+  g.pos['c:f'] = { x: 4, y: 4, sz: 1 }; g.pos['m:G1'] = { x: 1, y: 4, sz: 1 };
+  const s = plan(g, me({ hp: 1 })), mv = s.find(x => x.t === 'move'), end = mv.path[mv.path.length - 1];
+  expect(types(s)).toEqual(['dash', 'move', 'endturn']); expect(mv.path.length).toBe(12); expect(end.x).toBeGreaterThan(8);
+});
+test('@quick a hurt bot does not run past the foe, treats a closed door as a wall, and fights when cornered', () => {
+  const g = g0({}); cell(g, 1, 3, 1, 3); setKind(g.map, 4, 2, 'D');
+  g.pos['c:f'] = { x: 1, y: 1, sz: 1 }; g.pos['m:G1'] = { x: 2, y: 2, sz: 1 };
+  expect(types(plan(g, me({ hp: 1 })))).toEqual(['attack', 'endturn']);
+});
+test('@quick a hurt bot heads for the unexplored edge of the map', () => {
+  const g = g0({}); g.map = makeMap(20, 7); for (let y = 0; y < 7; y++) setKind(g.map, 14, y, 'u'); for (let y = 0; y < 7; y++) for (let x = 15; x < 20; x++) setKind(g.map, x, y, 'u');
+  g.pos['c:f'] = { x: 7, y: 3, sz: 1 }; g.pos['m:G1'] = { x: 5, y: 3, sz: 1 };
+  const mv = plan(g, me({ hp: 1 })).find(x => x.t === 'move'); expect(mv.path[mv.path.length - 1].x).toBe(13);
+});
+test('@quick a hurt bot nobody can reach waits', () => {
+  const g = g0({}); for (let y = 0; y < 8; y++) setKind(g.map, 7, y, 's');
+  g.pos['c:f'] = { x: 1, y: 2, sz: 1 }; expect(types(plan(g, me({ hp: 1 })))).toEqual(['endturn']);
+});
+test('@quick a freed captive runs behind the party, not into unexplored rooms (run 9, 024)', () => {
+  const g = g0({}); g.map = makeMap(24, 7); for (let y = 0; y < 7; y++) for (let x = 20; x < 24; x++) setKind(g.map, x, y, 'u');
+  g.pos = { 'c:f': { x: 6, y: 3, sz: 1 }, 'n:odalys': { x: 11, y: 3, sz: 1 }, 'm:G1': { x: 13, y: 3, sz: 1 } };
+  const s = plan(g, { key: 'n:odalys', hp: 1, maxHp: 4, speed: 30, flee: true, attacks: [] }), mv = s.find(x => x.t === 'move'), end = mv.path[mv.path.length - 1];
+  expect(end.x).toBeLessThanOrEqual(6); expect(types(s)[0]).toBe('dash');
+});

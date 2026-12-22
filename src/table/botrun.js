@@ -156,7 +156,7 @@ export function playTurn(t, g, key, pd, { rng = Math.random, say: say0 = () => {
 /** After a monster's turn: one that has run for two turns leaves the map (fled), which can end the fight. */
 function fleeCheck(t, g, key, steps, say, isDM) {
   if (!isMonsterKey(key) || !isDM) return;
-  if (!steps.some(x => x.t === 'disengage')) { fled[key] = 0; return; }
+  if (!steps.some(x => x.t === 'disengage' || x.flee)) { fled[key] = 0; return; }
   fled[key] = (fled[key] || 0) + 1;
   if (fled[key] >= 2) { t.submit('g/down', { key }); t.submit('g/unplace', { key }); say(`${key.slice(2)} flees.`); }
 }
