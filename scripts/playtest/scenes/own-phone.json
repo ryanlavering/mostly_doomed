@@ -1,0 +1,7 @@
+{ "about": "Two phones: what a player does on their own phone and has never been played. Ben plays Vex. A Zombie (passive Perception 8) behind the door at 6,3.",
+  "seed": 1712, "phones": 2, "player": "vex", "captive": null, "party": { "vex": { "at": [4, 3] }, "rook": { "at": [2, 2], "hp": [20, 20] }, "thessaly": { "at": [3, 4], "hp": [20, 20] } },
+  "foes": [{ "name": "Zombie", "at": [[9, 3]] }],
+  "aims": ["Own death saves: Vex at 0 HP (the DM may set it), Ben rolls his death save on his own phone when his turn comes; then healing brings Vex back on both phones",
+    "Hiding: Vex hides on Ben's phone with Stealth above the Zombie's passive Perception (8), out of its sight; the Zombie on autopilot does not go for Vex, and attacks on Vex or by Vex follow the hidden state",
+    "The DM role: the DM hands it to Ben while the Zombie is out of everybody's sight (door shut), and Ben hands it back: what each phone shows, whether the hidden Zombie, its HP and the DM's map survive, whether the old DM still sees private things",
+    "Characters: the DM's phone gives Rook to a person, or Ben asks to take Rook over; each phone shows who plays whom, and the turn comes to the right phone"] }
