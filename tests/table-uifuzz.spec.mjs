@@ -1,11 +1,11 @@
 // UI-level leak fuzz (docs/playtest/v5.4-session-findings.md, runs 10-12): random DM actions through the real map UI with canary monsters; after every action no player seat may see a canary that has no public token. The reducer-level fuzz (table-fuzz.spec.mjs) cannot see bugs where the DM UI submits ops the board refuses.
 import { test, expect } from './helpers/app.mjs';
-import { twoPlayers, until } from './helpers/table.mjs';
+import { twoPlayers, until, on } from './helpers/table.mjs';
 import { findLeaks } from './helpers/leak.mjs';
 
 const CANARIES = ['Zzgob', 'Zzorc', 'Zztroll'];
 const rng = seed => { let s = seed >>> 0; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32; };
-const cellAt = (p, x, y) => p.locator('#tabledrawer canvas').click({ position: { x: x * 40 + 20, y: y * 40 + 20 }, timeout: 1500 });
+const cellAt = async (p, x, y) => p.locator('#tabledrawer canvas').click({ ...await on(p.locator('#tabledrawer canvas'), { x: x * 40 + 20, y: y * 40 + 20 }), timeout: 1500 });
 const TOOLS = ['Floor', 'Wall', 'Door', 'Locked', 'Reveal'];
 
 async function step(page, b, r, log) {

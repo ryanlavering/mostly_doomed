@@ -120,6 +120,8 @@ test('monster rows stay private until the token stands visible; New map keeps th
   await expect(page.locator('#tabledrawer [data-withheld]')).toBeVisible();
   // the board's scroll position survives a re-render
   await page.setViewportSize({ width: 390, height: 780 });
+  await expect(page.locator('#tabledrawer canvas[data-map]')).not.toHaveAttribute('data-fitting', '');
+  for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'Zoom +' }).click();   // the map opens whole, with nothing to pan (PD-348.17)
   await page.evaluate(() => { const d = document.querySelector('#tabledrawer .mapscroll'); d.scrollLeft = 150; d.scrollTop = 120; });
   await page.waitForTimeout(100);
   await page.evaluate(() => { window.__pd.bag.init.rows.push({ name: 'Imp', total: 3, kind: 'monster', hp: { cur: 5, max: 5 }, ac: 12 }); window.__pdTable.submit('g/mode', { move: 'any' }); });
@@ -137,15 +139,18 @@ test('with a paint tool on, a two-finger drag pans the board and does not paint 
   await page.locator('#tabledrawer').getByLabel('New map size').selectOption('20');
   await page.getByRole('button', { name: 'Create map' }).click();
   await page.waitForFunction(() => window.__pdTable.view().game.map);
+  await expect(page.locator('#tabledrawer canvas[data-map]')).not.toHaveAttribute('data-fitting', '');
+  for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'Zoom +' }).click();   // the map opens whole, with nothing to pan (PD-348.17)
   await page.locator('#tabledrawer select[aria-label="Paint tool"]').selectOption({ label: 'Wall' });
-  const r = await page.evaluate(() => {
+  const r = await page.evaluate(async () => {
     const cv = document.querySelector('#tabledrawer canvas[data-map]'), sc = cv.parentElement, b = cv.getBoundingClientRect();
     const ev = (type, id, x, y) => cv.dispatchEvent(new PointerEvent(type, { pointerId: id, pointerType: 'touch', clientX: x, clientY: y, bubbles: true, cancelable: true, isPrimary: id === 1 }));
     const before = sc.scrollLeft, x0 = b.left + 100, y0 = b.top + 100;
     ev('pointerdown', 1, x0, y0); ev('pointerdown', 2, x0 + 40, y0);
     ev('pointermove', 1, x0 - 60, y0); ev('pointermove', 2, x0 - 20, y0);
     ev('pointerup', 2, x0 - 20, y0); ev('pointerup', 1, x0 - 60, y0);
-    return { before, after: sc.scrollLeft };
+    await new Promise(f => setTimeout(f, 300));   // the board is redrawn when the fingers lift, and keeps its place
+    return { before, after: document.querySelector('#tabledrawer .mapscroll').scrollLeft };
   });
   expect(r.after).toBeGreaterThan(r.before);
   const walls = await page.evaluate(() => (window.__pdTable.view().game.map.enc || '').match(/[Ww#]/g)?.length || 0);

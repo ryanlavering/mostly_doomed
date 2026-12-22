@@ -1,8 +1,8 @@
 // v5.2b/c: the map pane on two pages (loopback net): DM creates and paints, places a token, a player moves it tap-tap, fog hides cells from the player. Screenshots for owner review.
 import { test, expect } from './helpers/app.mjs';
-import { twoPlayers, until } from './helpers/table.mjs';
+import { twoPlayers, until, on } from './helpers/table.mjs';
 
-const cell = (page, x, y) => page.locator('#tabledrawer canvas').click({ position: { x: x * 40 + 20, y: y * 40 + 20 } });
+const cell = async (page, x, y) => page.locator('#tabledrawer canvas').click(await on(page.locator('#tabledrawer canvas'), { x: x * 40 + 20, y: y * 40 + 20 }));
 
 test('DM builds a room, places a token; the player previews and commits a move; fog hides unrevealed cells', async ({ app, page, context }) => {
   const b = await twoPlayers(app, page, context);
@@ -22,11 +22,11 @@ test('DM builds a room, places a token; the player previews and commits a move; 
   await until(b, () => window.__pdTable.view().game.mode.move === 'any');
   // the player selects their token, taps (5,1): the path must go around the wall (cost > 20 ft), then commits with a second tap
   const canvasB = b.locator('#tabledrawer canvas');
-  await canvasB.click({ position: { x: 1 * 40 + 20, y: 1 * 40 + 20 } });
-  await canvasB.click({ position: { x: 5 * 40 + 20, y: 1 * 40 + 20 } });
+  await canvasB.click(await on(canvasB, { x: 1 * 40 + 20, y: 1 * 40 + 20 }));
+  await canvasB.click(await on(canvasB, { x: 5 * 40 + 20, y: 1 * 40 + 20 }));
   await expect(b.locator('#tabledrawer')).toContainText('Tap again to move');
   await b.screenshot({ path: 'test-results/shots/map-preview.png' });
-  await canvasB.click({ position: { x: 5 * 40 + 20, y: 1 * 40 + 20 } });
+  await canvasB.click(await on(canvasB, { x: 5 * 40 + 20, y: 1 * 40 + 20 }));
   await until(page, () => Object.values(window.__pdTable.view().game.pos).some(p => p.x === 5 && p.y === 1));
   const use = await page.evaluate(() => Object.values(window.__pdTable.view().game.use)[0]);
   expect(use.ft).toBeGreaterThanOrEqual(20);   // 4 columns of travel around a wall, never the straight 20 through it
@@ -52,10 +52,10 @@ test('leaving a hostile reach warns the mover, then prompts the DM; Pass clears 
   await until(b, () => { const g = window.__pdTable.view().game; return Object.keys(g.pos).length === 2 && g.mode.move === 'any'; });
   await until(b, () => { const p = window.__pdTable.view().game.proj; return p && p.rows.some(r => r.name === 'Goblin'); });   // the turn is published once the token is visible; a later turn change would drop the player's selection
   const cb = b.locator('#tabledrawer canvas');
-  await cb.click({ position: { x: 2 * 40 + 20, y: 2 * 40 + 20 } }); await cb.click({ position: { x: 0 * 40 + 20, y: 2 * 40 + 20 } });
+  await cb.click(await on(cb, { x: 2 * 40 + 20, y: 2 * 40 + 20 })); await cb.click(await on(cb, { x: 0 * 40 + 20, y: 2 * 40 + 20 }));
   await expect(b.locator('#tabledrawer')).toContainText("provokes an opportunity attack");
   await b.screenshot({ path: 'test-results/shots/map-oa-warning.png' });
-  await cb.click({ position: { x: 0 * 40 + 20, y: 2 * 40 + 20 } });   // move anyway
+  await cb.click(await on(cb, { x: 0 * 40 + 20, y: 2 * 40 + 20 }));   // move anyway
   await expect(page.locator('#tabledrawer')).toContainText('Goblin can attack Thorn');
   await page.screenshot({ path: 'test-results/shots/map-oa-prompt.png' });
   await page.getByRole('button', { name: 'Pass' }).click();
