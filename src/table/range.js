@@ -26,3 +26,20 @@ export function hampered(a, b, at, near = []) {
   if (d > rangeOf(at)) return `long range (over ${rangeOf(at)} ft)`;
   return near.some(f => gap(a, f) <= 5) ? 'a foe is next to you' : '';
 }
+
+const HIDES = {h: 2, t: 5};
+/** Cover (SRD) for a target at `b` against an attack from `a`: {ac: 0|2|5, by}. The clearest open line counts. Another creature standing in the line (`bodies`: [{x, y, sz, name}]) and a half-cover square give +2, a three-quarters square +5;
+   the target's own square counts too, unless the attacker is right next to it. The best cover counts, not the sum (PD-372). */
+export function coverOf(map, a, b, bodies = []) {
+  if (!map) return {ac: 0, by: ''};
+  let best = null; const close = gap(a, b) <= 5;
+  const look = l => {
+    const mid = l.slice(1, -1); if (mid.some(([x, y]) => BLOCK.has(kindAt(map, x, y)))) return;
+    let ac = 0, by = '';
+    for (const [x, y] of close ? mid : [...mid, l[l.length - 1]]) { const v = HIDES[kindAt(map, x, y)] || 0; if (v > ac) { ac = v; by = v === 5 ? 'three-quarters cover' : 'half cover'; } }
+    if (ac < 2) for (const [x, y] of mid) { const o = bodies.find(o => x >= o.x && x < o.x + (o.sz || 1) && y >= o.y && y < o.y + (o.sz || 1)); if (o) { ac = 2; by = `half cover from ${o.name || 'a creature'}`; break; } }
+    if (!best || ac < best.ac) best = {ac, by};
+  };
+  for (const [ax, ay] of cells(a)) for (const [bx, by] of cells(b)) { look(line(ax, ay, bx, by)); if (best && !best.ac) return best; look(line(bx, by, ax, ay).reverse()); if (best && !best.ac) return best; }
+  return best || {ac: 0, by: ''};
+}

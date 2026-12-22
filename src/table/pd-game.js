@@ -282,7 +282,7 @@ export const game = {
         const t = g.map && cleanTpl(d, g.map.w, g.map.h), by = typeof d.by === 'string' && keyOk(d.by) ? d.by : null;
         if (!t || (a !== dm && !(by && owns(g, a, by)))) return g;
         const save = ABILITIES.includes(d.save) ? d.save : null, dc = Number.isInteger(d.dc) && d.dc >= 1 && d.dc <= 30 ? d.dc : null;
-        const e = {id: a + ':' + op.s, a, by, ...t, spell: String(d.spell || '').slice(0, 40), save, dc, hits: targets(t, g.pos), saves: {}};
+        const e = {id: a + ':' + op.s, a, by, ...t, spell: String(d.spell || '').slice(0, 40), save, dc, hits: targets(t, g.pos).filter(k => !(k[0] === 'm' && g.enc && g.enc.down && g.enc.down[k])), saves: {}};
         return {...g, tpl: [...g.tpl, e].slice(-10)};
       }
       case 'g/tplsave': {   // pass or fail for one target: its owner or the DM. Monster saves are pass/fail only (no totals in the log)

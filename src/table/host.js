@@ -12,7 +12,7 @@ export const HOST_MEMBERS = {
   savedMaps:       { group: 'storage',    doc: 'Copies of the maps saved in the bag: [{id, name, enc, unrevealed, secret}].' },
   saveMap:         { group: 'storage',    doc: 'Save or overwrite a map record in the bag by name; returns its id.' },
   deleteMap:       { group: 'storage',    doc: 'Remove a saved map from the bag by id.' },
-  charOps:         { group: 'characters', doc: 'The character store operations (list, hp, find, editItem, setHandGuard, ...): HP changes, roster reads, drawing and stowing weapons, and the guard the table registers so the sheet follows the weapon rule.' },
+  charOps:         { group: 'characters', doc: 'The character store operations (list, hp, find, hitDice, spendHitDie, editItem, setHandGuard, ...): HP changes, roster reads, drawing and stowing weapons, and the guard the table registers so the sheet follows the weapon rule.' },
   newCharacter:    { group: 'characters', doc: 'Open the bag creator; resolves with the new character id when the sheet closes.' },
   randomCharacter: { group: 'characters', doc: 'Create a quick random 5e character in the bag; resolves with its id.' },
   setPublic:       { group: 'characters', doc: 'Set the bag flag that shares a character automatically when its owner joins a table.' },

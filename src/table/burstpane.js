@@ -1,0 +1,42 @@
+/* PD-371: the DM's card when a monster with a death effect dies: what it does, the area on the map, the saves (the usual area card), then the damage. Nothing is rolled or applied without a tap. Rules: src/table/burst.js. */
+import { deathOf, sentence, areaFor, newDeaths, takes } from './burst.js';
+import { changeHp } from './hppane.js';
+import { rollDice } from './botrun.js';
+import { nameOf } from './now.js';
+
+const seen = {}; let open = [], tid = '';   // open: [{name, label, tpl}] on the DM's device only
+const areaOf = (g, b) => b.placed ? (g.tpl || []).find(x => x.spell === b.label) : null;
+
+export function tickBurst(t, g, isDM, pd) {
+  const id = String((t.meta && t.meta.roomId) || ''); if (id !== tid) { tid = id; open = []; for (const k of Object.keys(seen)) delete seen[k]; }
+  if (!isDM || !pd || !pd.bag) return;
+  const rows = (pd.bag.init || {}).rows || [], fresh = newDeaths(rows, seen).filter(n => g.pos['m:' + n]);
+  if (fresh.length) { open = [...open, ...fresh.map(name => ({ name, pos: { ...g.pos['m:' + name] }, label: `${deathOf(name).name} (${name})`.slice(0, 40), placed: false }))].slice(-6); setTimeout(() => t.emit('state'), 0); }
+}
+
+function apply(t, g, b, e, a, pd) {
+  const n = rollDice(e.dmg), parts = [];
+  for (const k of a.hits) {
+    let dmg = takes(e, n, a.saves[k] === true), why = '';
+    if (dmg && pd.damageFor && k[0] !== 'n') { const r = pd.damageFor(k[0] === 'm' ? { monster: k.slice(2).replace(/\s+\d+$/, '') } : { cid: k.slice(2) }, dmg, e.type, {}); if (r) { dmg = r.applied; why = r.why ? ` (${r.why})` : ''; } }
+    if (dmg) changeHp(t, t.view().game, k, 'damage', dmg, pd, true);
+    parts.push(`${nameOf(g, k)} ${dmg}${why}`);
+  }
+  if (g.enc) t.submit('g/elog', { text: `${b.name}'s ${e.name}: ${n} ${e.type}. ${parts.join(', ')}.`.slice(0, 240) });
+}
+
+/** The DM's cards, one for each death still to be dealt with. */
+export function renderBurst({ table: t, g, isDM, pd, $ }) {
+  if (!isDM || !g.map) return null;
+  const cards = open.map(b => {
+    const e = deathOf(b.name), a = areaOf(g, b), done = () => { open = open.filter(x => x !== b); const x = areaOf(t.view().game, b); if (x) t.submit('g/tplclose', { id: x.id }); t.emit('state'); };
+    const left = a && e.save ? a.hits.filter(k => a.saves[k] === undefined).length : 0;
+    return $('div', { class: 'card', 'data-pending': '', 'data-burst': b.name }, $('h2', {}, `${b.name} dies: ${e.name}`), $('p', {}, sentence(e)),
+      a ? $('p', { class: 'muted' }, !a.hits.length ? 'Nobody is close enough.' : left ? `Roll the saves below first: ${left} to go.` : 'All saves are in.') : null,
+      $('div', { class: 'row' },
+        !a ? $('button', { class: 'primary', onclick: () => { b.placed = true; t.submit('g/tpl', { ...areaFor(b.pos, e), spell: b.label, save: e.save, dc: e.dc }); } }, 'Show who is hit')
+          : e.dmg && a.hits.length ? $('button', Object.assign({ class: 'primary', onclick: () => { apply(t, t.view().game, b, e, a, pd); done(); } }, left ? { disabled: '' } : {}), `Roll ${e.dmg} and apply`) : null,
+        $('button', { class: 'small', onclick: done }, a ? 'Close' : 'Skip')));
+  });
+  return cards.length ? cards : null;
+}

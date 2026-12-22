@@ -1,9 +1,11 @@
 ---
 id: PD-369
 title: SRD monsters missing from the pack
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@cleanup-35f0f2'
 created_date: '2026-12-22T03:25:00Z'
+updated_date: '2026-12-22T06:29:00Z'
 labels:
   - v5.1
 dependencies: []
@@ -19,5 +21,13 @@ Found while importing resistances, 2026-12-21: the pack has 307 monsters. In the
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Every SRD 5.1 stat block is in the pack, or the reason is written down
+- [x] #1 Every SRD 5.1 stat block is in the pack, or the reason is written down
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Claimed 2026-12-21 by session 'pretty_dice backlog status' [35f0f2] (4ad60830), branch v5.1-cleanup, worktree pretty_dice-cleanup.
+
+Built: 11 monsters added (Bandit and Bandit Captain were also missing), two names mended, old misspellings still resolve; 318 in the pack. Avatar of Death is left out: its HP is half its summoner's (docs/packs/FORMAT.md). Giant Fly has no CR or XP in the SRD. Six alignments had stray hyphen characters, fixed. Attack-list differences in older records: PD-390. Specs: packs.
+<!-- SECTION:NOTES:END -->

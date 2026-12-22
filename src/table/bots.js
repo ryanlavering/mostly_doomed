@@ -4,6 +4,7 @@
    Steps: {t:'move', path}, {t:'dash'}, {t:'disengage'}, {t:'attack', target, attack}, {t:'heal', target, heal}, {t:'word', target} (bonus action), {t:'give', target} (a healing potion to an ally), {t:'endturn'} */
 import { findPath } from '../map/path.js';
 import { gap, clear, rangeOf, whyNot } from './range.js';
+import { wayOut } from './flee.js';
 import { isMonsterKey, isOut, captives } from './encounter.js';
 
 const cheb = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) * 5;   // feet, 5-ft cells
@@ -58,8 +59,9 @@ export function plan(g, me, opts = {}) {
   const foes = foesOf(g, key), role = me.role || 'melee', hurt = me.hp <= Math.ceil(me.maxHp / 4);
   if (!foes.length) return [{t: 'endturn'}];
   if (me.flee) {   // a rescued captive who does not fight: away from every foe, by Disengage when one is next to it, else at a dash
-    const close = Math.min(...foes.map(f => gap(pos, g.pos[f]))) <= 5, sp = me.speed || 30, w = away(g, key, foes, close ? sp : sp * 2, diag);
-    return w ? [{t: close ? 'disengage' : 'dash'}, {t: 'move', path: w.path}, {t: 'endturn'}] : [{t: 'endturn'}];
+    const close = Math.min(...foes.map(f => gap(pos, g.pos[f]))) <= 5, sp = me.speed || 30, pals = alliesOf(g, key).filter(k => k[0] === 'c').map(k => g.pos[k]);
+    const w = wayOut(g.map, pos, foes.map(f => g.pos[f]), others(g, key), pals.length ? pals : null), path = w && w !== 'safe' ? trim(g, key, w, close ? sp : sp * 2, diag) : [];
+    return path.length ? [{t: close ? 'disengage' : 'dash'}, {t: 'move', path}, {t: 'endturn'}] : [{t: 'endturn'}];
   }
   const sortA = list => [...list].sort((a, b) => role === 'ranged' ? rangeOf(b) - rangeOf(a) : (!!a.ranged - !!b.ranged) || (b.reach || 5) - (a.reach || 5));
   const free = (me.attacks || []).filter(a => !a.slot);   // a bot does not spend spell slots on attacks
@@ -89,8 +91,15 @@ export function plan(g, me, opts = {}) {
         .filter(k => state.pos[k] && f(k) <= 0.35 && gap(here, state.pos[k]) <= me.heal.range).sort((a, b) => f(a) - f(b))[0];
       if (pick) return [...steps, {t: 'heal', target: pick, heal: me.heal.key}, {t: 'endturn'}];
     }
-    const w = away(state, key, foes, speed, diag);
-    if (w) { const nr = near(); if (nr && nr.d <= 5) steps.push({t: 'disengage'}); move(w, speed); return [...steps, {t: 'endturn'}]; }   // disengage only when a foe is actually within reach of us (run 6 friction 014)
+    // PD-366: toward a way out at full speed: Disengage when a foe is next to us, else Dash. Out of everyone's reach it waits; cornered, it fights on below.
+    const w = wayOut(state.map, here, foes.map(k => state.pos[k]), others(state, key));
+    if (w === 'safe') return [...steps, {t: 'endturn'}];
+    if (w) {
+      const nr = near(), close = nr && nr.d <= 5, budget = close || w.ft <= speed ? speed : speed * 2, n = steps.length;
+      if (close) steps.push({t: 'disengage'}); else if (budget > speed) steps.push({t: 'dash'});
+      if (move(w, budget)) { steps[steps.length - 1].flee = true; return [...steps, {t: 'endturn'}]; }
+      steps.length = n;
+    }
   }
   // 2. Support: a wounded ally in heal range (or reachable) gets the action.
   if (role === 'support' && me.heal && !worded) {

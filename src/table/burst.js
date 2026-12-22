@@ -1,0 +1,35 @@
+/* PD-371: monsters that do something when they die. Pure (no DOM). The pack carries no trait text, so the effects are listed here, from the SRD 5.1 stat blocks.
+   {name, r (feet from the creature), save, dc, dmg, type, half (half damage on a success)} or {cond} instead of damage. */
+export const DEATHS = {
+  'Magmin': {name: 'Death Burst', r: 10, save: 'dex', dc: 11, dmg: '2d6', type: 'fire', half: true},
+  'Dust Mephit': {name: 'Death Burst', r: 5, save: 'con', dc: 10, cond: 'blinded for 1 minute (a new save at the end of each of its turns)'},
+  'Ice Mephit': {name: 'Death Burst', r: 5, save: 'dex', dc: 10, dmg: '1d8', type: 'slashing', half: true},
+  'Magma Mephit': {name: 'Death Burst', r: 5, save: 'dex', dc: 11, dmg: '2d6', type: 'fire', half: true},
+  'Steam Mephit': {name: 'Death Burst', r: 5, save: 'dex', dc: 10, dmg: '1d8', type: 'fire', half: false},
+  'Balor': {name: 'Death Throes', r: 30, save: 'dex', dc: 20, dmg: '20d6', type: 'fire', half: true}
+};
+const baseName = n => String(n).replace(/\s+\d+$/, '');   // pack copies are "Magmin 1", "Magmin 2"
+export const deathOf = name => DEATHS[baseName(name)] || null;
+export const SAVES = {str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma'};
+/** What happens, in a sentence. */
+export const sentence = e => `Each creature within ${e.r} ft makes a DC ${e.dc} ${SAVES[e.save]} save: ${e.cond ? `${e.cond} on a failure` : `${e.dmg} ${e.type} damage on a failure, ${e.half ? 'half' : 'none'} on a success`}.`;
+
+/** The area as a spell template (src/map/template.js): the square of every cell within `r` feet of the token, distance counted as everywhere on the grid. A cube is anchored on the middle of one side, so next to the left edge of the map it is laid from the right. */
+export function areaFor(p, e) {
+  const sz = p.sz || 1, size = sz * 5 + 2 * e.r, left = p.x - e.r / 5;
+  return left >= 0 ? {shape: 'cube', x: left, y: p.y + Math.floor(sz / 2), dir: 0, size} : {shape: 'cube', x: p.x + sz + e.r / 5, y: p.y + Math.ceil(sz / 2), dir: 180, size};
+}
+/** Watch the tracker for deaths. `seen` (name -> 'up' | 'dead') is kept by the caller. Returns the rows that dropped to 0 HP since the last look and have a death effect; one that was already dead when first seen (a reload) is not announced again, and one healed or restored may die again. */
+export function newDeaths(rows, seen) {
+  const out = [], names = new Set();
+  for (const r of rows || []) {
+    if (!r || !r.hp || !deathOf(r.name)) continue;
+    names.add(r.name); const dead = r.hp.cur <= 0, was = seen[r.name];
+    if (dead && was === 'up') out.push(r.name);
+    seen[r.name] = dead ? 'dead' : 'up';
+  }
+  for (const n of Object.keys(seen)) if (!names.has(n)) delete seen[n];
+  return out;
+}
+/** What one target takes from the rolled damage. */
+export const takes = (e, n, saved) => saved ? (e.half ? Math.floor(n / 2) : 0) : n;

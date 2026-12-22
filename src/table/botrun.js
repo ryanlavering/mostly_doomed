@@ -2,15 +2,15 @@
    pd = host() (bag, save, attacksOf, rollAttack, monsterInfo). Humans' characters are never edited here: a hit on one is a note for its player. */
 import { rollCheck } from './exam.js';
 import { plan, foesOf } from './bots.js';
-import { whyNot, gap, clear, hampered } from './range.js';
+import { whyNot, gap, clear, hampered, coverOf } from './range.js';
 import { isAlly, statsOf } from './npc.js';
 import { doHand } from './hands.js';
 import { newMem, freeMove, explorePlan } from './botfree.js';
-import { activeKey, isMonsterKey, tidOf, settled, combatants } from './encounter.js';
+import { activeKey, isMonsterKey, tidOf, settled, combatants, isOut } from './encounter.js';
 import { reactorsFor } from './pd-game.js';
 import { provokes } from '../map/oa.js';
 
-const rollDice = (expr, rng = Math.random) => { const m = /^\s*(\d+)d(\d+)\s*([+-]\s*\d+)?\s*$/.exec(String(expr || '')); if (!m) return Math.max(1, Math.floor(+expr) || 1); let t = +(m[3] || '0').replace(/\s/g, ''); for (let i = 0; i < +m[1]; i++) t += 1 + Math.floor(rng() * +m[2]); return Math.max(0, t); };
+export const rollDice = (expr, rng = Math.random) => { const m = /^\s*(\d+)d(\d+)\s*([+-]\s*\d+)?\s*$/.exec(String(expr || '')); if (!m) return Math.max(1, Math.floor(+expr) || 1); let t = +(m[3] || '0').replace(/\s/g, ''); for (let i = 0; i < +m[1]; i++) t += 1 + Math.floor(rng() * +m[2]); return Math.max(0, t); };
 /** A critical hit rolls the damage dice twice; the bonus counts once (SRD). */
 export const critDice = expr => String(expr || '').replace(/^\s*(\d+)d/, (_, n) => `${2 * n}d`);
 const d20 = (rng = Math.random) => 1 + Math.floor(rng() * 20);
@@ -42,6 +42,12 @@ export function meOf(g, key, pd) {
 const hpFractions = (g, pd) => { const f = {}; for (const r of (pd.bag.init || {}).rows || []) if (r.hp && r.hp.max) f['m:' + r.name] = r.hp.cur / r.hp.max; for (const [k, n] of Object.entries(g.npcs || {})) f[k] = n.hp.cur / n.hp.max; for (const c of Object.values(g.cards)) if (!c.away && c.card.hp && c.card.hp.max) f['c:' + c.card.cid] = c.card.hp.cur / c.card.hp.max; for (const c of Object.values(g.cards)) if (c.bot) { const ch = (pd.bag.characters || []).find(x => x.id === c.card.cid); if (ch && ch.hp) f['c:' + c.card.cid] = ch.hp.cur / ch.hp.max; } return f; };
 const acOfKey = (g, k, pd) => { if (isAlly(k)) return ((g.npcs || {})[k] || {}).ac || 10; if (isMonsterKey(k)) { const r = ((pd.bag.init || {}).rows || []).find(x => x.name === k.slice(2)); if (r && r.ac) return +r.ac; const i = pd.monsterInfo(baseName(k.slice(2))); return i && i.ac ? +i.ac : 12; } const c = Object.values(g.cards).find(x => x.card.cid === k.slice(2)); return c && c.card.ac != null ? +c.card.ac : 12; };
 
+/** The cover `target` has from an attack by `key` standing at `from`: everyone else on their feet may be in the line (PD-372). */
+export function coverFor(g, key, from, target) {
+  if (!g.map || !g.pos[target]) return { ac: 0, by: '' };
+  const name = k => k[0] === 'c' ? ((entryOf(g, k) || [0, {}])[1].card || {}).name : k[0] === 'n' ? ((g.npcs || {})[k] || {}).label : k.slice(2);
+  return coverOf(g.map, from, g.pos[target], Object.keys(g.pos).filter(k => k !== key && k !== target && !isOut(g, k)).map(k => ({ ...g.pos[k], name: name(k) })));
+}
 /** Healing (or damage) on a character: edited here when its sheet is on this device, otherwise offered to its player as a one-tap prompt. */
 function applyEffect(t, g, target, eff, pd, text, say, isDM) {
   if (isAlly(target)) { if (eff.heal) t.submit('g/npc', { key: target, heal: eff.heal }); say(text + '.'); return; }
@@ -121,9 +127,9 @@ export function playTurn(t, g, key, pd, { rng = Math.random, say: say0 = () => {
       const dis = !reaction && g.pos[s.target] ? hampered(pos, g.pos[s.target], at, foesOf(g, key).map(k => g.pos[k])) : '';   // long range, or shooting with a foe at your side (PD-370)
       if (key[0] === 'c' && at.damageKey) { const r = pd.rollAttack(key.slice(2), at.key, dis ? { dis: true, why: dis } : {}); total = r && r.ok ? r.total : d20(rng) + (at.bonus || 0); nat20 = r && r.nat20; nat1 = r && r.nat1; }
       else { const n = dis ? Math.min(d20(rng), d20(rng)) : d20(rng); total = n + (at.bonus || 0); nat20 = n === 20; nat1 = n === 1; }
-      const hit = nat20 || (!nat1 && total >= ac);
-      const arm = at.label && at.key !== 'improv' ? ` with ${String(at.label).replace(/\s*\(.*\)$/, '').replace(/ attack$/i, '').slice(0, 24)}${s.off ? ' (off hand)' : ''}` : s.off ? ' (off hand)' : '', how = dis ? ` (disadvantage: ${dis.replace('next to you', 'too close')})` : reaction ? ' (opportunity attack)' : '';
-      if (!hit) { say(`${name(key)} attacks ${name(s.target)}${arm}${how}: ${total} misses.`); toss(); continue; }   // the AC stays the DM's (run 8)
+      const cov = coverFor(g, key, pos, s.target), hit = nat20 || (!nat1 && total >= ac + cov.ac);
+      const arm = at.label && at.key !== 'improv' ? ` with ${String(at.label).replace(/\s*\(.*\)$/, '').replace(/ attack$/i, '').slice(0, 24)}${s.off ? ' (off hand)' : ''}` : s.off ? ' (off hand)' : '', how = dis ? ` (disadvantage: ${dis.replace('next to you', 'too close')})` : reaction ? ' (opportunity attack)' : '', behind = cov.ac ? `, which has ${cov.by}` : '';
+      if (!hit) { say(`${name(key)} attacks ${name(s.target)}${arm}${behind}${how}: ${total} misses.`); toss(); continue; }   // the AC stays the DM's (run 8)
       if (key[0] === 'c' && at.damageKey) { const r = pd.rollAttack(key.slice(2), at.damageKey, isMonsterKey(key) || !/^dmg:/.test(at.damageKey) ? {} : { offhand: !!s.off }); dmg = r && r.ok ? r.total : 1; } else dmg = rollDice(nat20 ? critDice(at.dmg) : at.dmg, rng);
       const tt = s.target, res = pd.damageFor && at.type && !isAlly(tt) ? pd.damageFor(isMonsterKey(tt) ? { monster: baseName(tt.slice(2)) } : { cid: tt.slice(2) }, dmg, at.type, at.how) : null;   // resistance, immunity, vulnerability (PD-368)
       const typed = res && res.why ? (res.why === 'immune' ? ` (immune to ${at.type})` : ` (${res.why} to ${at.type}: ${res.why === 'resistant' ? 'half' : 'double'} of ${dmg})`) : ''; if (res) dmg = res.applied; if (res && res.why === 'immune') shrugs.add(kindOf(tt) + '|' + at.type);
@@ -157,7 +163,7 @@ export function playTurn(t, g, key, pd, { rng = Math.random, say: say0 = () => {
 /** After a monster's turn: one that has run for two turns leaves the map (fled), which can end the fight. */
 function fleeCheck(t, g, key, steps, say, isDM) {
   if (!isMonsterKey(key) || !isDM) return;
-  if (!steps.some(x => x.t === 'disengage')) { fled[key] = 0; return; }
+  if (!steps.some(x => x.t === 'disengage' || x.flee)) { fled[key] = 0; return; }
   fled[key] = (fled[key] || 0) + 1;
   if (fled[key] >= 2) { t.submit('g/down', { key }); t.submit('g/unplace', { key }); say(`${key.slice(2)} flees.`); }
 }

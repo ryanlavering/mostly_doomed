@@ -10,6 +10,10 @@ L=[re.sub(r'\s+',' ',l).strip() for l in open(SRC,encoding='utf-8').read().split
 clean=lambda t: re.sub(r'\s+',' ',t.replace('−','-').replace('–','-').replace('\xad','').replace('‐','-').replace('’',"'")).strip()
 name=lambda n: re.sub(r'\s*-\s*','-',clean(n)).replace(' ','').lower()   # the text layer puts stray spaces in some names
 head=re.compile(r'^(Tiny|Small|Medium|Large|Huge|Gargantuan)\s+(.+?),\s*(.+)$')
+k=0
+while k<len(L)-2:   # PD-369: a long alignment wraps onto a second line (Werebear, Bandit); join it so the heading is seen
+    if re.match(r'^(Tiny|Small|Medium|Large|Huge|Gargantuan)\s',L[k]) and not L[k+1].startswith('Armor Class') and L[k+2].startswith('Armor Class') and not head.match(L[k+1]): L[k]+=' '+L[k+1]; del L[k+1]
+    k+=1
 starts=[i for i in range(len(L)-1) if head.match(L[i]) and L[i+1].startswith('Armor Class')]
 NEXT=r'(?:Saving Throws|Skills|Damage Vulnerabilities|Damage Resistances|Damage Immunities|Condition Immunities|Sense ?s)\b'
 LABELS=(('resist','Damage Resistances'),('immune','Damage Immunities'),('vulnerable','Damage Vulnerabilities'))
