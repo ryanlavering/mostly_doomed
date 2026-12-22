@@ -12,10 +12,10 @@ export function buildStorage(scene) {
   const mapKey = Object.keys(s).find(k => k.startsWith('pd.table.map.')), T = get('game_table/v1'), map = get(mapKey), bag = get('prettydice.bag.v1');
   delete s[Object.keys(s).find(k => k.startsWith('pd.table.snap.'))];   // Start over would bring back the unpatched scene
   if (scene.foes) { map.staged = {}; map.hiddenRows = []; bag.init.rows = []; T.ops = T.ops.filter(o => !(o.d && o.d.key === 'm:Magmin 1')); }
-  for (const f of scene.foes || []) { const m = monster(f.name), sz = f.sz || SIZE[m.size] || 1, hp = f.hp || +(m.hp.cur || m.hp.max || m.hp); f.at.forEach(([x, y], i) => { const n = `${f.name} ${i + 1}`; map.staged['m:' + n] = { x, y, sz, reach: 5, auto: !f.byHand }; map.hiddenRows.push(n); bag.init.rows.push({ name: n, total: 0, kind: 'npc', ac: +m.ac, hp: { cur: hp, max: +(m.hp.max || m.hp) } }); }); }
+  for (const f of scene.foes || []) { const m = monster(f.name), sz = f.sz || SIZE[m.size] || 1, hp = f.hp || +(m.hp.cur || m.hp.max || m.hp); f.at.forEach(([x, y], i) => { const n = `${f.name} ${i + 1}`; map.staged['m:' + n] = { x, y, sz, reach: 5, auto: !f.byHand }; map.hiddenRows.push(n); bag.init.rows.push({ name: n, total: 0, kind: 'npc', ac: +m.ac, hp: { cur: hp, max: Math.max(hp, +(m.hp.max || m.hp)) } }); }); }
   if (scene.captive === null) map.loot = map.loot.filter(l => l.id !== 'captive'); else if (scene.captive) Object.assign(map.loot.find(l => l.id === 'captive'), scene.captive);
   for (const [id, p] of Object.entries(scene.party || {})) {
-    const c = bag.characters.find(x => x.id === id), { at, items, ...rest } = p; if (!c) throw new Error('no character ' + id); if (rest.hp !== undefined) rest.hp = { ...c.hp, cur: rest.hp }; Object.assign(c, rest); if (items) c.items = [...c.items, ...items];
+    const c = bag.characters.find(x => x.id === id), { at, items, ...rest } = p; if (!c) throw new Error('no character ' + id); if (rest.hp !== undefined) rest.hp = Array.isArray(rest.hp) ? { cur: rest.hp[0], max: rest.hp[1] } : { ...c.hp, cur: rest.hp }; Object.assign(c, rest); if (items) c.items = [...c.items, ...items];
     for (const o of T.ops) { if (at && o.k === 'g/place' && o.d.key === 'c:' + id) Object.assign(o.d, { x: at[0], y: at[1] }); if (o.k === 'g/seat' && o.d.card.cid === id) { if (rest.hp) o.d.card.hp = rest.hp; if (p.bot !== undefined) o.d.bot = p.bot; } }
   }
   let playerBag = null;
