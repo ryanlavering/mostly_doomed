@@ -14,6 +14,7 @@ import { renderXp, tickFx } from './xppane.js';
 import { renderRest, renderRestOffer, tickRest } from './restpane.js';
 import { renderVote, renderAsk } from './votepane.js';
 import { renderNow } from './nowpane.js';
+import { registerGuard } from './hands.js';
 import { loadStore, restoreSnap, captureNow, autoSnapshot, deleteSnap } from './snapctl.js';
 import { stageNow } from './flow.js';
 import { moreSections, moreOpen } from './now.js';
@@ -310,6 +311,7 @@ function tick() {
   { const pb = document.getElementById('partybtn'), want = table.active ? 'Table' : 'Start game'; if (pb && pb.textContent !== want) pb.textContent = want; }   // once a game exists the button is the way back to it (run-4 R4-4)
   const v = table.view(); if (!v.ready || !pd() || !pd().bag) return;
   const bag = pd().bag, g = v.game, me = v.me, dm = g.dm || v.host;
+  try { registerGuard(table, pd()); } catch (e) { console.warn('hand guard', e); }   // PD-365: the sheet follows the table's weapon rule during that character's fight
   if (v.iAmHost && !g.dm) { table.submit('g/dm', { to: me }); return; }   // the creator becomes the DM (JC-8)
   const cid = LS('pd.table.cid'), ch = cid && (bag.characters || []).find(c => c.id === cid);
   if (ch) {

@@ -1,13 +1,25 @@
 /* PD-347 R1: the Now strip at the top of the table drawer. A view over nowState (now.js): stage chip, one line, up to three buttons, what is waiting. */
 import { attackNow } from './attack.js';
 import { host } from './host.js';
-import { nowState, nameOf } from './now.js';
+import { nowState, nameOf, plays } from './now.js';
+import { handsPlan, doHand } from './hands.js';
 import { activeKey } from './encounter.js';
 import { playTurn, paceOf } from './botrun.js';
 import { rollInitiative } from './encpane.js';
 import { startEncounter, endEncounter, lastRoundSnap, restoreSnap } from './snapctl.js';
 
-const mem = { rollingAt: 0, lastNext: 0, timer: null };
+const mem = { rollingAt: 0, lastNext: 0, timer: null, handsOpen: false };
+const STATE = { held: 'in hand', carried: 'carried (hands full)', dropped: 'dropped', stowed: 'put away' };
+/** PD-365: the Weapons control on your own turn: what is in hand, and what each change costs. */
+function handsBox({ t, g, act, $, say }) {
+  const rows = handsPlan(g, act, host()); if (!rows.length) return null;
+  const held = rows.filter(r => r.state === 'held').map(r => r.name);
+  return $('details', Object.assign({ class: 'nowhands', 'data-hands': '', ontoggle: ev => { mem.handsOpen = ev.target.open; } }, mem.handsOpen ? { open: '' } : {}),
+    $('summary', {}, `Weapons: ${held.length ? held.join(', ') : 'nothing in hand'}`),
+    ...rows.map(r => $('div', { class: 'hrow', 'data-item': r.id }, $('b', {}, `${r.name}: ${STATE[r.state] || r.state}`),
+      ...r.options.map(o => $('button', Object.assign({ class: 'small', title: o.why || '', onclick: () => { const res = doHand(t, act, o.act, r.id); if (!res.ok && say) say(res.why); t.emit('state'); } }, o.ok ? {} : { disabled: '' }), o.label)),
+      ...r.options.filter(o => !o.ok && o.why).slice(0, 1).map(o => $('small', { class: 'muted' }, o.why)))));
+}
 
 /** Build the strip. `opts`: {autoMon, offer, memberName, say}. Returns a DOM node, or null when there is nothing to say yet. */
 export function renderNow({ table: t, g, me, isDM, $, opts = {} }) {
@@ -35,6 +47,7 @@ export function renderNow({ table: t, g, me, isDM, $, opts = {} }) {
   };
   const you = now.waiting.you, line2 = [];
   if (now.actions.length) line2.push($('div', { class: 'nowbtns' }, ...now.actions.map(a => $('button', Object.assign({ class: a.id === 'end-turn' || a.id === 'open-enc' || a.id === 'release-move' ? 'primary' : '', title: a.reason || '', onclick: () => run[a.id] && run[a.id](a) }, a.disabled ? { disabled: '' } : {}), a.label))));
+  if (now.stage === 'combat' && act && act[0] === 'c' && !e.defeat && !(g.dying && g.dying[act]) && plays(g, act, me, { isDM, autoMon: opts.autoMon }) === 'me') { const hb = handsBox({ t, g, act, $, say: opts.say }); if (hb) line2.push(hb); }
   if (you.length) line2.push($('div', { class: 'row nowwait' }, $('span', {}, `Waiting for you: ${you.map(w => w.text).join(', ')}.`), $('button', { class: 'small primary', onclick: () => { const el = document.querySelector('#tabledrawer [data-pending]'); if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } }, 'Show')));
   if (e && e.phase === 'combat' && (g.elog || []).length) line2.unshift($('p', { class: 'muted nowlast', role: 'status' }, ...g.elog.slice(-2).map(l => $('span', { style: 'display:block' }, l))));   // what just happened, in view without scrolling (PD-359)
   if (now.waiting.table.length) line2.push($('p', { class: 'muted nowtable' }, `Waiting on ${now.waiting.table.join('; ')}.`));

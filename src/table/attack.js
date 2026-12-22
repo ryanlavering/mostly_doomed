@@ -9,6 +9,8 @@ import { gap, whyNot } from './range.js';
 export function pickAttack(g, key, pd) {
   const me = meOf(g, key, pd), foes = foesOf(g, key).map(k => ({ k, d: gap(g.pos[key], g.pos[k]) })).sort((a, b) => a.d - b.d || (a.k < b.k ? -1 : 1));
   const atks = (me.attacks || []).filter(a => a.damageKey);
+  const hv = key[0] === 'c' && pd && pd.handsOf ? pd.handsOf(key.slice(2)) || [] : [], ch = ((pd && pd.bag && pd.bag.characters) || []).find(c => c.id === key.slice(2));
+  if (hv.some(x => x.kind === 'weapon') && !hv.some(x => x.kind === 'weapon' && x.state === 'held') && !/monk/i.test((ch && ch.class) || '')) return { why: 'Nothing in your hands: draw a weapon first (Weapons, above).' };   // PD-365: only weapons in hand attack
   if (!atks.length) return { why: 'This character has no attack on the sheet.' };
   if (!foes.length) return { why: 'No foe to attack.' };
   const can = (f, x) => !whyNot(g.map, g.pos[key], g.pos[f.k], x);

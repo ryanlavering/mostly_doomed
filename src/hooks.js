@@ -2,6 +2,7 @@
 // Reach, speed and size are plain numbers in feet so a map can use them without parsing text.
 import { sheetRolls, saveBonus, castingAbility } from './characters.js';
 import { modOf, profOf } from './sheetmath.js';
+import { handsOf } from './weapons.js';
 
 const bigWeapon = w => /\breach\b/i.test((w && w.properties) || '');
 /** Feet a creature's speed text gives for walking: "30 ft., swim 40 ft." -> 30; "fly 60 ft." only -> 0. */
@@ -22,6 +23,16 @@ export function attacksOf(ch, ref) {
     const id = r.key.replace(/^s?atk:/, ''), it = items.get(id), rec = it && ref && ref.weapon ? ref.weapon(String(it.name || '').replace(/^\+\d\s+/, '')) : null;
     return { key: r.key, label: r.label, bonus: r.bonus, ranged: r.tags.includes('ranged'), reach: bigWeapon(rec) ? 10 : 5, range: rangeIn(rec) || (r.tags.includes('ranged') ? 60 : 0), thrown: thrownIn(rec), damageKey: r.key.replace(/^(s?)atk:/, '$1dmg:') };
   });
+}
+/** PD-365: the hands of a character for the table: every weapon and shield on the sheet with where it is now. {items: [{id, name, state: 'held'|'carried'|'dropped'|'stowed', need, kind, ranged, reach, range, thrown, key}], used, free}.
+    o = {equip, unequip, undrop} asks what it would be (see weapons.handsOf). */
+export function handsView(ch, ref, o = {}) {
+  if (!ch) return { items: [], used: 0, free: 2 };
+  const h = handsOf(ch, ref, o), row = (x, state) => {
+    const rec = x.rec, ranged = !!rec && (/ranged/i.test(rec.category || '') || x.item.type === 'ranged');
+    return { id: x.id, name: x.name, state, need: x.need, kind: x.kind, ranged, reach: bigWeapon(rec) ? 10 : 5, range: rangeIn(rec) || (ranged ? 60 : 0), thrown: thrownIn(rec), key: 'atk:' + x.id };
+  };
+  return { items: [...h.held.map(x => row(x, 'held')), ...h.carried.map(x => row(x, 'carried')), ...h.dropped.map(x => row(x, 'dropped')), ...h.stowed.map(x => row(x, 'stowed'))], used: h.used, free: 2 - h.used };
 }
 /** A weapon record's normal range in feet ("thrown (range 20/60)" is 20), and whether it is a melee weapon that can be thrown. */
 const rangeIn = rec => { const m = rec && /range\s+(\d+)/i.exec(rec.properties || ''); return m ? +m[1] : 0; };

@@ -54,7 +54,13 @@ export function plan(g, me, opts = {}) {
   if (!pos || !g.map) return [{t: 'endturn'}];
   const foes = foesOf(g, key), role = me.role || 'melee', hurt = me.hp <= Math.ceil(me.maxHp / 4);
   if (!foes.length) return [{t: 'endturn'}];
-  const atks = [...(me.attacks || [])].sort((a, b) => role === 'ranged' ? rangeOf(b) - rangeOf(a) : (!!a.ranged - !!b.ranged) || (b.reach || 5) - (a.reach || 5)), atk = atks[0] || null;   // the preferred attack first
+  const sortA = list => [...list].sort((a, b) => role === 'ranged' ? rangeOf(b) - rangeOf(a) : (!!a.ranged - !!b.ranged) || (b.reach || 5) - (a.reach || 5));
+  let atks = sortA(me.attacks || []), atk = atks[0] || null;   // the preferred attack first
+  // PD-365: only what is in hand attacks. A free change of weapon once a turn (a draw or a stow); dropping is free.
+  const hands = me.hands || [], held = hands.filter(h => h.kind === 'weapon' && h.state === 'held'), spare = hands.filter(h => h.kind === 'weapon' && (h.state === 'stowed' || h.state === 'carried')), shieldNeed = hands.filter(h => h.kind === 'shield' && h.state === 'held').length;
+  let freeUsed = !!(g.enc && g.enc.acts && g.enc.acts[key] && g.enc.acts[key].free);
+  const asAttack = h => ({key: h.key, label: h.name, reach: h.reach, range: h.range, ranged: h.ranged, thrown: h.thrown, bonus: 0});
+  const names = (drop, draw) => ({drop: drop.map(h => h.name.toLowerCase()), draw: draw ? draw.name.toLowerCase() : ''});
   let dashed = false, speed = me.speed || 30, here = {...pos}, state = g;
   const move = (p, ft) => { const path = trim(state, key, p, ft, diag); if (!path.length) return 0; steps.push({t: 'move', path}); const last = path[path.length - 1]; here = {...here, x: last.x, y: last.y}; state = {...state, pos: {...state.pos, [key]: here}}; return p.ft; };
   const near = () => nearest(state, key, foesOf(state, key));
@@ -91,9 +97,17 @@ export function plan(g, me, opts = {}) {
     if (gap(here, state.pos[woundedAlly.k]) <= 5) { steps.push({t: 'give', target: woundedAlly.k}); return [...steps, {t: 'endturn'}]; }
   }
   const n0 = near();
+  if (hands.length && !freeUsed && !held.length) {   // 2c. Empty hands: draw before anything else (the free interaction)
+    const c = spare.filter(h => h.need <= 2 - shieldNeed).sort((a, b) => role === 'ranged' ? (b.ranged - a.ranged) || b.range - a.range : (a.ranged - b.ranged) || b.reach - a.reach)[0];
+    if (c) { steps.push({t: 'hands', drop: [], draw: c.id, names: names([], c)}); freeUsed = true; atks = [asAttack(c)]; atk = atks[0]; }
+  }
   // 3. Ranged: do not stand in melee; step back first (disengage), then shoot.
   if (role === 'ranged' && atk && atk.ranged && n0 && n0.d <= 5) {   // Disengage is an action, so it cannot be followed by a shot: use a melee weapon when there is one, else step back (it may be hit for it) and shoot
-    const blade = (me.attacks || []).find(a => !a.ranged && n0.d <= (a.reach || 5));
+    let blade = atks.find(a => !a.ranged && n0.d <= (a.reach || 5));
+    if (!blade && hands.length && !freeUsed) {   // PD-365: drop the bow (free) and draw a melee weapon (the turn's free interaction)
+      const c = spare.filter(h => !h.ranged && h.need <= 2 - shieldNeed)[0];
+      if (c) { steps.push({t: 'hands', drop: held.map(h => h.id), draw: c.id, names: names(held, c)}); freeUsed = true; atks = [asAttack(c)]; blade = atks[0]; }
+    }
     if (blade) { steps.push({t: 'attack', target: n0.k, attack: blade.key}); return [...steps, {t: 'endturn'}]; }
     const w = away(state, key, foesOf(state, key), Math.min(speed, 15), diag);
     if (w) move(w, 15);

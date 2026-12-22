@@ -6,6 +6,7 @@ import { CONDITIONS, cleanConds, toggleCond, speedAdvice } from './dmkit.js';
 import { TRAITS, SWITCHES, traitFits } from './traits.js';
 import { effectsOf } from './effects.js';
 import { acOf, speedBonusOf } from './armor.js';
+import { handsOf } from './weapons.js';
 import { magicOf, attunedCount, ATTUNE_MAX } from './magicitems.js';
 import { poolsOf, restPools } from './resources.js';
 import { featureIdsOf, featureListOf, subclassesFor, subclassOf, choicesDue } from './rules.js';
@@ -216,11 +217,17 @@ export function makeCharOps({ getBag, save, slug, uniqueId, uniqueName }) {
       const e = this.edit(id, { items: c.items.filter(i => i.id !== itemId), purse: r.purse }); if (!e.ok) return e;
       this.event(id, 'coin', `Sold ${it.name} for ${formatCopper(price)}`, { kind: 'sell', cp: price }); return { ok: true, price, purse: r.purse };
     },
+    /** PD-365: the table registers a guard here ({check(c, item, patch) -> {ok, why, commit}, dropped(id) -> ids}) so a weapon drawn or put away on the sheet during that character's fight follows the table's rule. The sheet never imports table code. */
+    handGuard: null,
+    setHandGuard(g) { this.handGuard = g || null; },
     editItem(id, itemId, patch) {
-      const c = find(id); if (!c) return { ok: false, errors: ['No such character'] }; const cur = (c.items || []).find(i => i.id === itemId); if (!cur) return { ok: false, errors: ['No such item'] };
+      let c = find(id); if (!c) return { ok: false, errors: ['No such character'] }; const cur = (c.items || []).find(i => i.id === itemId); if (!cur) return { ok: false, errors: ['No such item'] };
+      const gate = this.handGuard && 'equipped' in patch && !!patch.equipped !== !!cur.equipped ? this.handGuard.check(c, cur, patch) : null;
+      if (gate && gate.ok === false) return { ok: false, errors: [gate.why || 'Not now.'] };
+      if (gate) c = find(id);   // the guard may have put carried things away: work on the sheet as it is now
       const next = { ...cur, ...patch }; if (patch.notes === '' || patch.notes === undefined && 'notes' in patch) delete next.notes; if (!next.recharge) { delete next.recharge; delete next.usesMax; }
       if (!String(next.name || '').trim()) return { ok: false, errors: ['An item needs a name'] };
-      const r = this.edit(id, { items: c.items.map(i => i.id === itemId ? next : i) }); if (r.ok) { getBag().itemLibrary = libraryAdd(getBag().itemLibrary, next); save(); } return r;
+      const r = this.edit(id, { items: c.items.map(i => i.id === itemId ? next : i) }); if (r.ok) { getBag().itemLibrary = libraryAdd(getBag().itemLibrary, next); save(); if (gate && gate.commit) gate.commit(); } return r;
     },
     removeItem(id, itemId) {
       const c = find(id); const cur = c && (c.items || []).find(i => i.id === itemId); if (!cur) return { ok: false, errors: ['No such item'] };
@@ -678,12 +685,24 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     if (view.editItem) { wrap.append(itemForm(c, view.editItem === 'new' ? null : items.find(i => i.id === view.editItem))); }
     undoRow();
     if (!items.length && !view.editItem) wrap.append(el('p', 'ch-empty', 'No items yet. Add what this character carries.'));
+    const hv = packRef ? handsOf(c, packRef) : null;
     items.forEach((it, idx) => {
       const row = el('div', 'ch-item' + (it.uses === 0 ? ' spent' : '') + (it.equipped ? ' eq' : '')); row.dataset.id = it.id;
       const ic = el('span', 'ch-ico'); ic.append(itemIcon(it.type)); ic.title = ITEM_LABELS[it.type] || 'Other';
       const main = el('div', 'ch-grow'); main.append(el('b', '', it.name), el('small', '', it.uses === null ? 'Durable' : `${it.uses} use${it.uses === 1 ? '' : 's'} left` + (it.recharge ? ` · back on a ${it.recharge} rest` + (it.usesMax ? ` (to ${it.usesMax})` : '') : ''))); if (it.notes) main.append(el('small', 'ch-inotes', it.notes.split('\n')[0].slice(0, 80)));
-      const eq = el('label', 'ch-eq'); const cb = el('input'); cb.type = 'checkbox'; cb.checked = it.equipped; cb.setAttribute('aria-label', 'Equipped ' + it.name); cb.onchange = () => { ops.editItem(c.id, it.id, { equipped: cb.checked }); render(); }; eq.append(cb, el('span', '', 'Equipped'));
+      const eq = el('label', 'ch-eq'); const cb = el('input'); cb.type = 'checkbox'; cb.checked = it.equipped; cb.setAttribute('aria-label', 'Equipped ' + it.name); cb.onchange = () => {
+        if (cb.checked && packRef && handsOf(c, packRef, { equip: it.id }).carried.some(x => x.id === it.id)) { cb.checked = false; view.handsFull = it.id; render(); return; }   // PD-365: both hands are taken: offer to put something away instead of equipping into nothing
+        const r = ops.editItem(c.id, it.id, { equipped: cb.checked }); if (!r.ok) showNote(r.errors.join(' ')); render(); }; eq.append(cb, el('span', '', 'Equipped'));
       row.append(ic, main, eq);
+      if (packRef && hv && it.equipped) { const hs = hv.held.some(x => x.id === it.id) ? 'In hand' : hv.dropped.some(x => x.id === it.id) ? 'Dropped' : hv.carried.some(x => x.id === it.id) ? 'Carried, hands full' : ''; if (hs) { const b = el('small', 'ch-hand ' + (hs === 'In hand' ? 'on' : 'off'), hs); b.dataset.hand = hs === 'In hand' ? 'held' : hs === 'Dropped' ? 'dropped' : 'carried'; main.append(b); } }   // PD-365: which equipped things are in the two hands
+      if (view.handsFull === it.id && hv) {   // PD-365: ticking Equipped with both hands taken
+        const off = el('div', 'ch-handoffer'); off.setAttribute('role', 'group'); off.setAttribute('aria-label', 'Hands are full');
+        off.append(el('span', '', 'Hands are full. Put away:'));
+        for (const h of hv.held) off.append(btn(h.name, '', () => {
+          const a = ops.editItem(c.id, h.id, { equipped: false }); if (!a.ok) { showNote(a.errors.join(' ')); return; }
+          if (handsOf(ops.find(c.id), packRef, { equip: it.id }).carried.some(x => x.id === it.id)) { render(); return; }   // still no room (a two-handed weapon needs both hands)
+          view.handsFull = null; const b = ops.editItem(c.id, it.id, { equipped: true }); if (!b.ok) showNote(b.errors.join(' ')); render(); }));
+        off.append(btn('Cancel', 'small', () => { view.handsFull = null; render(); })); row.append(off); }
       { const mg = magicOf(it.name);   // slice 10: a magic item that needs attunement does nothing until it is equipped AND attuned (three at a time)
         if (mg && mg.attune) { const at = el('label', 'ch-eq ch-att'); const ab = el('input'); ab.type = 'checkbox'; ab.checked = !!it.attuned; ab.setAttribute('aria-label', 'Attuned ' + it.name);
           ab.onchange = () => { if (ab.checked && attunedCount(c) >= ATTUNE_MAX) { ab.checked = false; showNote(`You can be attuned to ${ATTUNE_MAX} items at once. Un-attune another first.`); return; } ops.editItem(c.id, it.id, { attuned: ab.checked ? true : undefined }); render(); };
