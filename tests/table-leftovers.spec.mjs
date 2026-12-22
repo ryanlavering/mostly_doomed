@@ -1,6 +1,6 @@
 // PD-410..412: small friction left over from playtest runs 8 to 10.
 import { test, expect } from './helpers/app.mjs';
-import { twoPlayers, until } from './helpers/table.mjs';
+import { twoPlayers, until, on } from './helpers/table.mjs';
 import { game } from '../src/table/pd-game.js';
 import { encode } from '../src/map/grid.js';
 import { nowState } from '../src/table/now.js';
@@ -65,7 +65,7 @@ test('PD-410/412 on the page: tapping a captive says why not, and the tracker sc
   await until(page, () => Object.values(window.__pdTable.view().game.cards).some(x => x.card.name === 'Thorn'));
   await page.evaluate(() => { const t = window.__pdTable, c = Object.values(t.view().game.cards).find(x => x.card.name === 'Thorn'); t.submit('g/unplace', { key: 'm:Goblin 1' }); t.submit('g/place', { key: 'c:' + c.card.cid, x: 1, y: 1 }); t.submit('g/loot', { id: 'cap', kind: 'npc', x: 4, y: 1, label: 'Old Bram (bound captive)', awake: true, fights: true }); t.submit('g/enc', {}); });
   await until(b, () => { const g = window.__pdTable.view().game; return g.enc && g.enc.phase === 'free' && g.loot.length === 1 && Object.keys(g.pos).length === 1; });
-  const tap = (x, y) => b.locator('#tabledrawer canvas').click({ position: { x: x * 40 + 20, y: y * 40 + 20 } });
+  const tap = async (x, y) => b.locator('#tabledrawer canvas').click(await on(b.locator('#tabledrawer canvas'), { x: x * 40 + 20, y: y * 40 + 20 }));
   await tap(1, 1); await tap(4, 1);
   await expect(b.locator('#tabledrawer')).toContainText('Old Bram is on that square: stop next to them');
 });

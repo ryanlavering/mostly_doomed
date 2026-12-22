@@ -1,10 +1,10 @@
 // v5.3c: the table/map matrix, each scenario in config A (DM desktop, player phone) and B (reverse). Ends with convergence, a log-leak check and no console errors.
 // Run at stage ends: npm test -- table-matrix. Shots: test-results/matrix/<scenario>/<cfg>/.
 import { test, expect } from './helpers/app.mjs';
-import { twoPlayers, until, extraPlayer, openMore } from './helpers/table.mjs';
+import { twoPlayers, until, extraPlayer, openMore, on } from './helpers/table.mjs';
 import { CONFIGS, setConfig, watchErrors, shot, converged, logClean, noOverflow, startRecording, finish } from './helpers/matrix.mjs';
 
-const cellAt = (page, x, y) => page.locator('#tabledrawer canvas').click({ position: { x: x * 40 + 20, y: y * 40 + 20 } });
+const cellAt = async (page, x, y) => page.locator('#tabledrawer canvas').click(await on(page.locator('#tabledrawer canvas'), { x: x * 40 + 20, y: y * 40 + 20 }));
 const cid = b => b.evaluate(() => window.__pdTable.view().game.cards[window.__pdTable.view().me].card.cid);
 async function setup(app, page, context, cfg, id) {
   const errs = watchErrors(page); const b = await twoPlayers(app, page, context); watchErrors(b);
@@ -55,9 +55,9 @@ for (const cfg of Object.keys(CONFIGS)) {
       await until(b, () => { const g = window.__pdTable.view().game; return Object.keys(g.pos).length === 2 && g.mode.move === 'any'; });
       await until(b, () => { const p = window.__pdTable.view().game.proj; return p && p.rows.some(r => r.name === 'Goblin'); });
       const cb = b.locator('#tabledrawer canvas');
-      await cb.click({ position: { x: 2 * 40 + 20, y: 2 * 40 + 20 } }); await cb.click({ position: { x: 0 * 40 + 20, y: 2 * 40 + 20 } });
+      await cb.click(await on(cb, { x: 2 * 40 + 20, y: 2 * 40 + 20 })); await cb.click(await on(cb, { x: 0 * 40 + 20, y: 2 * 40 + 20 }));
       await expect(b.locator('#tabledrawer')).toContainText('provokes an opportunity attack'); await shot('M5-oa', cfg, '01-warning', page, b);
-      await cb.click({ position: { x: 0 * 40 + 20, y: 2 * 40 + 20 } });
+      await cb.click(await on(cb, { x: 0 * 40 + 20, y: 2 * 40 + 20 }));
       await expect(page.locator('#tabledrawer')).toContainText('Goblin can attack Thorn'); await shot('M5-oa', cfg, '02-prompt', page, b);
       await page.getByRole('button', { name: 'Pass' }).click(); await until(b, () => window.__pdTable.view().game.oa.length === 0);
       await finish(page, b, { errs, id, cfg });
@@ -189,8 +189,8 @@ for (const cfg of Object.keys(CONFIGS)) test(`M12 spell area: a player casts a c
   await b.getByRole('button', { name: 'Cast area' }).click();
   await b.locator('#tabledrawer select[aria-label="Area size"]').selectOption('30'); await b.locator('#tabledrawer input[aria-label="Spell name"]').fill('Burning Hands');
   const cv = b.locator('#tabledrawer canvas');
-  await cv.click({ position: { x: 2 * 40, y: 5 * 40 + 20 } });   // origin: the corner east of Thorn
-  await cv.click({ position: { x: 6 * 40, y: 5 * 40 + 20 } });   // point east
+  await cv.click(await on(cv, { x: 2 * 40, y: 5 * 40 + 20 }));   // origin: the corner east of Thorn
+  await cv.click(await on(cv, { x: 6 * 40, y: 5 * 40 + 20 }));   // point east
   await expect(b.locator('#tabledrawer')).toContainText('Hits Goblin, Imp'); await shot('M12-template', cfg, '01-aim', page, b);
   await b.getByRole('button', { name: 'Cast', exact: true }).click();
   await until(page, () => window.__pdTable.view().game.tpl.length === 1);

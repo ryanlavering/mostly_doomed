@@ -46,3 +46,11 @@ export async function randomIntoParty(page) {
   await page.getByRole('button', { name: 'Random character', exact: true }).click();
   await page.locator('#tabledrawer [data-bag-add]').first().click();
 }
+
+/** Options for a click on the map canvas. The point is given as if cells were 40 px; a map opens at Fit (PD-348.17), so it is scaled to the size on screen. */
+export async function on(cv, { x, y }) {
+  await expect(cv).not.toHaveAttribute('data-fitting', '', { timeout: 8000 });
+  let k = 0;   // a canvas a redraw has just replaced measures 0 wide, and the click would land on the map's corner, under the status line: measure the new one
+  await expect(async () => { k = await cv.evaluate(c => c.getBoundingClientRect().width / +c.dataset.w / 40); expect(k).toBeGreaterThan(0); }).toPass({ timeout: 8000 });
+  return { position: { x: x * k, y: y * k } };
+}

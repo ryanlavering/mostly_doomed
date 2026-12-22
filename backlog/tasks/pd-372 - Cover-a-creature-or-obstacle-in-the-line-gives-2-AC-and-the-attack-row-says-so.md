@@ -3,11 +3,11 @@ id: PD-372
 title: >-
   Cover: a creature or obstacle in the line gives +2 AC, and the attack row says
   so
-status: In Progress
+status: Needs Review
 assignee:
   - '@cleanup-35f0f2'
 created_date: '2026-12-22T05:50:00Z'
-updated_date: '2026-12-22T06:29:00Z'
+updated_date: '2026-12-22T08:09:00Z'
 labels:
   - v5.1
 dependencies: []

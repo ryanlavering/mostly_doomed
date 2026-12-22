@@ -1,11 +1,11 @@
 ---
 id: PD-366
 title: Badly hurt bots flee properly instead of shuffling 5 ft
-status: In Progress
+status: Needs Review
 assignee:
   - '@cleanup-35f0f2'
 created_date: '2026-12-21T23:43:00Z'
-updated_date: '2026-12-22T06:29:00Z'
+updated_date: '2026-12-22T08:09:00Z'
 labels:
   - v5.1
 dependencies: []

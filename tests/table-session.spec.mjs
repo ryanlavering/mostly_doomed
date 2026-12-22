@@ -2,12 +2,12 @@
 // Two players (Thorn, Mira) and a DM; map, tokens, initiative, turn-gated moves, a spell area with real saves, an opportunity attack with a real attack roll, round end, DM handoff.
 // Shots (every step, both seats): test-results/session/<cfg>/. Findings: docs/playtest/v5.4-session-findings.md. Run: npm test -- table-session
 import { test, expect } from './helpers/app.mjs';
-import { twoPlayers, until, extraPlayer, openMore } from './helpers/table.mjs';
+import { twoPlayers, until, extraPlayer, openMore, on } from './helpers/table.mjs';
 import { CONFIGS, setConfig, watchErrors, converged, noOverflow, startRecording, saveRecording, logClean } from './helpers/matrix.mjs';
 import { audit } from './helpers/friction.mjs';
 import { mkdirSync } from 'node:fs';
 
-const cellAt = (p, x, y) => p.locator('#tabledrawer canvas').click({ position: { x: x * 40 + 20, y: y * 40 + 20 } });
+const cellAt = async (p, x, y) => p.locator('#tabledrawer canvas').click(await on(p.locator('#tabledrawer canvas'), { x: x * 40 + 20, y: y * 40 + 20 }));
 const cidOf = p => p.evaluate(() => window.__pdTable.view().game.cards[window.__pdTable.view().me].card.cid);
 const findings = [];
 for (const cfg of Object.keys(CONFIGS)) {
@@ -123,7 +123,7 @@ test('DM at the table (playtest run 2): Next turn on the board, hidden monster m
   await page.locator('#tabledrawer select[aria-label="Paint tool"]').selectOption({ index: 1 });
   await expect.poll(() => page.locator('#tabledrawer canvas').evaluate(c => getComputedStyle(c).touchAction)).toBe('none');   // polled: a canvas replaced by a redraw reads ''
   await page.getByRole('button', { name: 'Move', exact: true }).click();
-  await expect.poll(() => page.locator('#tabledrawer canvas').evaluate(c => getComputedStyle(c).touchAction)).toBe('manipulation');   // polled: a canvas replaced by a redraw reads ''
+  await expect.poll(() => page.locator('#tabledrawer canvas').evaluate(c => getComputedStyle(c).touchAction)).toBe('pan-x pan-y');   // polled: a canvas replaced by a redraw reads ''
   // a hand-over offer to the other player is signalled on the board, not only at the bottom of the drawer
   await openMore(page, 'device');
   await page.locator('#tabledrawer select[aria-label="Hand over DM role"]').selectOption({ label: 'Ben' }); await page.getByRole('button', { name: 'Hand over', exact: true }).click();
@@ -183,8 +183,9 @@ test('DM places a visible monster into a fogged room (playtest run 5 P2): it is 
   expect(await b.evaluate(() => Object.keys(window.__pdTable.view().game.pos).length)).toBe(0);
   // a fast stroke: pointer moves three cells at a time must still paint every cell in between
   await page.locator('#tabledrawer select[aria-label="Paint tool"]').selectOption({ label: 'Wall' });
-  const box = await page.locator('#tabledrawer canvas').boundingBox();
-  await page.mouse.move(box.x + 20, box.y + 20 * 1 + 2 * 40); await page.mouse.down(); await page.mouse.move(box.x + 20 + 3 * 40, box.y + 20 + 2 * 40); await page.evaluate(() => { window.__pdTable.submit('g/elog', { text: 'news in the middle of a stroke' }); window.__pdTable.emit('state'); }); await page.mouse.move(box.x + 20 + 6 * 40, box.y + 20 + 2 * 40); await page.mouse.up();
+  await expect(page.locator('#tabledrawer select[aria-label="Paint tool"]')).toHaveClass(/primary/); await page.locator('#tabledrawer canvas').scrollIntoViewIfNeeded();
+  const box = await page.locator('#tabledrawer canvas').boundingBox(), C = box.width / 10;
+  await page.mouse.move(box.x + C / 2, box.y + 2.5 * C); await page.mouse.down(); await page.mouse.move(box.x + 3.5 * C, box.y + 2.5 * C); await page.evaluate(() => { window.__pdTable.submit('g/elog', { text: 'news in the middle of a stroke' }); window.__pdTable.emit('state'); }); await page.mouse.move(box.x + 6.5 * C, box.y + 2.5 * C); await page.mouse.up();
   const walls = await page.evaluate(() => { const j = JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => k.startsWith('pd.table.map.')))); return j.enc; });
   const m = await page.evaluate(async enc => { const g = await import('/src/map/grid.js'); const d = g.decode(enc); return [0, 1, 2, 3, 4, 5, 6].map(x => d.cells[2 * d.w + x]).join(''); }, walls);
   expect(m).toBe('sssssss');
@@ -221,7 +222,7 @@ test('conditions show as halos and in text; tapping a token names its conditions
   await expect(b.locator('#tabledrawer [aria-label="Condition colours"]')).toContainText('Poisoned'); await expect(b.locator('#tabledrawer [aria-label="Condition colours"]')).toContainText('Marked');
   const green = await b.locator('#tabledrawer canvas').evaluate(c => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - 0x43) < 10 && Math.abs(d[i + 1] - 0xa0) < 10 && Math.abs(d[i + 2] - 0x47) < 10) return true; return false; });
   expect(green, 'a green (poisoned) arc is drawn').toBe(true);
-  await b.locator('#tabledrawer canvas').click({ position: { x: 4 * 40 + 20, y: 4 * 40 + 20 } });
+  await b.locator('#tabledrawer canvas').click(await on(b.locator('#tabledrawer canvas'), { x: 4 * 40 + 20, y: 4 * 40 + 20 }));
   await expect(b.locator('#tabledrawer .mapstatus')).toContainText('Goblin: Poisoned, Marked.');   // also: tapping a monster is no longer silent
   await converged(page, b); expect(errs).toEqual([]);
 });
@@ -239,13 +240,13 @@ test('the board does not move under a finger (run 8 P2), a wall is never painted
   await until(b, () => { const g = window.__pdTable.view().game; return Object.keys(g.pos).length === 2 && g.mode.move === 'any'; });
   const top = () => b.evaluate(() => { const c = document.querySelector('#tabledrawer canvas'); return Math.round(c.getBoundingClientRect().top - c.closest('.card').getBoundingClientRect().top); });   // the board's offset inside its card: immune to scrolling
   const t0 = await top(); const cb = b.locator('#tabledrawer canvas');
-  await cb.click({ position: { x: 2 * 40 + 20, y: 2 * 40 + 20 } }); const t1 = await top();
-  await cb.click({ position: { x: 0 * 40 + 20, y: 2 * 40 + 20 } }); await expect(b.locator('#tabledrawer .mapstatus')).toContainText('opportunity attack'); const t2 = await top();
+  await cb.click(await on(cb, { x: 2 * 40 + 20, y: 2 * 40 + 20 })); const t1 = await top();
+  await cb.click(await on(cb, { x: 0 * 40 + 20, y: 2 * 40 + 20 })); await expect(b.locator('#tabledrawer .mapstatus')).toContainText('opportunity attack'); const t2 = await top();
   expect([t0, t1, t2]).toEqual([t0, t0, t0]);   // selecting and previewing a move that provokes an attack must not move the board
   // lost race: the DM drops the goblin onto the destination before the player confirms
   await page.getByRole('button', { name: 'Move', exact: true }).click();
   await page.evaluate(() => window.__pdTable.submit('g/place', { key: 'm:Goblin', x: 0, y: 2, sz: 1 }));   // forced onto the destination; refused (occupied or not): the player's move must now fail or land, and say which
-  await cb.click({ position: { x: 0 * 40 + 20, y: 2 * 40 + 20 } });
+  await cb.click(await on(cb, { x: 0 * 40 + 20, y: 2 * 40 + 20 }));
   await expect(b.locator('#tabledrawer .mapstatus')).toContainText('could not move there', { timeout: 8000 });
   // a wall under a token is refused with a reason, and the token stays
   await page.locator('#tabledrawer select[aria-label="Paint tool"]').selectOption({ label: 'Wall' }); await cellAt(page, 2, 2);

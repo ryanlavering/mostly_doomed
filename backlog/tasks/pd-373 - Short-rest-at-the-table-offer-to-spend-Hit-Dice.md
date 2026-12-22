@@ -1,11 +1,11 @@
 ---
 id: PD-373
 title: 'Short rest at the table: offer to spend Hit Dice'
-status: In Progress
+status: Needs Review
 assignee:
   - '@cleanup-35f0f2'
 created_date: '2026-12-22T05:57:00Z'
-updated_date: '2026-12-22T06:48:00Z'
+updated_date: '2026-12-22T08:09:00Z'
 labels:
   - v5.1
 dependencies: []

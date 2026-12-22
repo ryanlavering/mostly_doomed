@@ -1,6 +1,7 @@
 /* v5.2 map pane: a 2D canvas in the Table drawer (docs/design/v5.2-map.md, JC-129). Players see the projected map from the op log;
    the DM edits the FULL map, stored on this device only (localStorage, never an op) and publishes projectMap() as g/map. Tap-tap movement with a priced path preview. */
 import { designFog } from './provisional.js';
+import * as hist from './undo.js';
 import { makeMap, setKind, kindAt, encode, decode, seen, blocks } from './grid.js';
 import { seenByAll } from './los.js';
 import { haloConds, colorMap, arcs } from './halo.js';
@@ -170,11 +171,13 @@ function budget(g, key) { const u = g.use[key], used = u && u.tid === tidOf(g) ?
 /* The board scroller keeps its scroll position across re-renders (every op rebuilds the card); it resets only when the map size changes (run 10 P2). */
 /* a phone drawer is long: after an action that adds or removes a card, bring the named part into view (run 13 P2s) */
 function bring(sel, block = 'center') { requestAnimationFrame(() => requestAnimationFrame(() => { const e = document.querySelector('#tabledrawer ' + sel); if (e && e.scrollIntoView) e.scrollIntoView({ block, behavior: 'smooth' }); })); }
+const NORMAL = 40, MINC = 6, MAXC = 72;   // px per cell: as drawn when there is room, and the zoom limits (small enough to see any map whole)
 const QUEUED = 'Move queued. The DM releases it; you can take it back below the board.';
 export function mapNote(text) { st.hint = String(text || ''); bring('.mapstatus', 'start'); }   // the strip (with the note) sits above the board: scroll to it, not to the board (run 14 P2)
+const scrollKeyOf = m => m ? m.w + 'x' + m.h + '|' + (m.label || '') + '|' + st.roomKey : '';
 function scroller(cv, m) {
-  const key = m ? m.w + 'x' + m.h : '';
-  if (st.scrollKey !== key) { st.scrollKey = key; st.scroll = { l: 0, t: 0 }; }
+  const key = scrollKeyOf(m);
+  if (st.scrollKey !== key) { st.scrollKey = key; st.scroll = { l: 0, t: 0 }; st.cell = NORMAL; st.autoFit = true; }   // PD-348.17: another map opens whole
   const d = document.createElement('div'); d.style.cssText = 'overflow:auto;max-height:var(--board-max,70vh);border-radius:8px;width:0;min-width:100%'; d.className = 'mapscroll';
   d.append(cv); d.addEventListener('scroll', () => { st.scroll = { l: d.scrollLeft, t: d.scrollTop }; }, { passive: true });
   const want = st.scroll || { l: 0, t: 0 }, set = () => { if (d.isConnected) { d.scrollLeft = want.l; d.scrollTop = want.t; } };
@@ -201,7 +204,7 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
   syncRoom(t);
   st.onWithheld = onChange;
   /* a stroke in progress must keep its canvas: a re-render (a published map, a poll) replaces the element under the finger, and iOS Safari then stops delivering the touch (owner report: painting locked up Safari) */
-  if (st.painting && st.card && Date.now() - (st.paintTs || 0) < 4000) return st.card;
+  if ((st.painting || st.touching) && st.card && Date.now() - (st.paintTs || 0) < 4000) return st.card;
   const g = view.game, me = view.me, redo = () => onChange && onChange();
   if (st.queued) { const on = !!(g.enc && (g.enc.queue || []).some(q => q.key === st.queued.key)); if (on) st.queued.seen = true; else if (st.queued.seen) { if (st.hint === QUEUED) st.hint = ''; st.queued = null; } }   // released or taken back: the note goes with it (run 7 friction 002)
   { const es = (g.enc ? g.enc.phase : '') + '|' + (g.restored ? g.restored.at : ''); if (st.encSig !== es) { if (st.encSig !== undefined) st.hint = ''; st.encSig = es; } }   // a note about the last fight or move does not outlive the phase change or a restore (run-4 R4-6/R4-9)
@@ -236,7 +239,7 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
   if (!m && isDM) tools.push($('div', { class: 'row' }, $('label', { class: 'muted' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': 'Show monsters to players', onchange: e => { try { localStorage.setItem(SHOWMON, e.target.checked ? '1' : '0'); } catch {} redo(); } }, showMon() ? { checked: '' } : {})), ' Show monsters in the players\' initiative until a map exists (shown names cannot be taken back)')));   // playtest run 11: monsters added before any map were published by default
   if (!m && isDM && st.withheld > 0) tools.push($('p', { class: 'muted', 'data-withheld': st.withheld }, `${st.withheld} monster row${st.withheld > 1 ? 's' : ''} in the tracker ${st.withheld > 1 ? 'are' : 'is'} private. Tick the box above to show monsters in the players' initiative.`));
   if (!m) return st.card = { board: null, tools: [...tools, $('p', { class: 'muted' }, isDM ? 'Create a map to start. It stays on this device; players see only what you reveal.' : 'The DM has not shared a map yet.')] };
-  const C = st.cell, cv = $('canvas', { width: m.w * C, height: m.h * C, 'aria-label': 'Map', 'data-map': '1', 'data-w': m.w, 'data-h': m.h, style: `touch-action:${isDM && !['move', 'place', 'remove'].includes(st.tool) ? 'none' : 'manipulation'};max-width:none;background:#000;border-radius:8px` });
+  const C = st.cell, cv = $('canvas', { width: m.w * C, height: m.h * C, 'aria-label': 'Map', 'data-map': '1', 'data-w': m.w, 'data-h': m.h, ...(st.autoFit || st.scrollKey !== scrollKeyOf(m) ? { 'data-fitting': '' } : {}), style: `touch-action:${isDM && !['move', 'place', 'remove'].includes(st.tool) ? 'none' : 'pan-x pan-y'};max-width:none;background:#000;border-radius:8px` });
   const staged = isDM ? Object.entries(m.staged || {}) : [], tokens = Object.entries(g.pos).filter(([k, p]) => isDM || mine(k) || seen(g.map, p));   // players do not see tokens standing in unknown fog
   /* condition halos (owner request): a ring of coloured arcs per token; fixed colours for the standard conditions, a rotating palette for anything else */
   const condsFor = key => { const cards = Object.values(g.cards), l = [], rows = (g.proj && g.proj.rows) || [];
@@ -295,7 +298,6 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
     else if (blocks(tool) && (tokenAt(c) || stagedAt(c))) st.hint = 'A token is standing there; move it first, then paint the wall.';   // painting a wall under a token used to delete the token silently (run 8)
     else setKind(m, c.x, c.y, tool);
   };
-  /* Two-finger drag pans the board while a paint tool has the one-finger swipe (touch-action:none disables native panning) (run 10 P2). */
   /* PD-415: what is on a square, by hover or with Describe on. Read afresh each time: HP and conditions move on while the pointer rests. */
   const about = key => {
     const g1 = t.view().game, row = ((g1.proj && g1.proj.rows) || []).find(r => r.name === key.slice(2)), down = isOut(g1, key), conds = condsFor(key);
@@ -304,16 +306,27 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
     const bag = isDM && host() && host().bag, own = bag && ((bag.init && bag.init.rows) || []).find(r => r.name === key.slice(2));   // the numbers are the DM's; players get the health band they already see in the list
     return { name: key.slice(2), what: own && own.ac ? `AC ${own.ac}` : '', hp: own && own.hp ? `${own.hp.cur}/${own.hp.max} HP` : (row && row.band) || '', state: down ? 'down' : '', conds };
   };
-  attachInspect(cv, { at, busy: () => st.painting || !!st.aim, describe: (x, y) => describeCell({ map: m, tokens, loot: g.loot || [], info: about, areas: (g.tpl || []).map(a => ({ name: a.spell, save: a.save, dc: a.dc, cells: cellsOf(a, m.w, m.h) })), ...(isDM ? { unrevealed: m.unrevealed, secret: m.secret, staged } : {}) }, x, y) });
-  const pts = new Map(); let panAt = null;
-  const centre = () => { const v = [...pts.values()]; return { x: (v[0].x + v[1].x) / 2, y: (v[0].y + v[1].y) / 2 }; };
-  cv.addEventListener('pointerdown', e => { if (e.pointerType !== 'touch') return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (pts.size === 2) { if (st.painting) { st.painting = false; st.lastCell = null; delete cv.dataset.hold; saveLocal(t, m); } panAt = centre(); e.stopImmediatePropagation(); e.preventDefault(); } else if (pts.size > 2) e.stopImmediatePropagation(); }, true);
-  cv.addEventListener('pointermove', e => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (pts.size >= 2 && panAt) { const c = centre(), sc = cv.parentElement; if (sc) { sc.scrollLeft -= c.x - panAt.x; sc.scrollTop -= c.y - panAt.y; } panAt = c; e.stopImmediatePropagation(); } }, true);
-  const liftPt = e => { const was = pts.size >= 2; pts.delete(e.pointerId); if (pts.size < 2) panAt = null; if (was) e.stopImmediatePropagation(); };
+  const inspect = attachInspect(cv, { at, busy: () => st.painting || !!st.aim, describe: (x, y) => describeCell({ map: m, tokens, loot: g.loot || [], info: about, areas: (g.tpl || []).map(a => ({ name: a.spell, save: a.save, dc: a.dc, cells: cellsOf(a, m.w, m.h) })), ...(isDM ? { unrevealed: m.unrevealed, secret: m.secret, staged } : {}) }, x, y) });
+  /* Two fingers pan and zoom the board and never edit it (PD-348.17). While they are down the canvas is only stretched; the real cell size is set when they lift, because replacing the canvas ends the touch.
+     One finger: a paint stroke starts at once and is taken back if a second finger follows; everything else (select, move, place) waits for the finger to lift, so the first finger of a pinch or a scroll does nothing. */
+  const pts = new Map(); let two = null, tapE = null;
+  const painter = () => isDM && !st.aim && !['move', 'place', 'remove'].includes(st.tool);
+  const pair = () => { const [p, q] = [...pts.values()]; return { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2, d: Math.max(20, Math.hypot(p.x - q.x, p.y - q.y)) }; };
+  const zoomTo = (sc, c) => { const k = Math.max(MINC / C, Math.min(MAXC / C, two.k0 * c.d / two.d)), r = sc.getBoundingClientRect(); cv.style.width = cv.width * k + 'px'; cv.style.height = cv.height * k + 'px'; sc.scrollLeft = two.fx * cv.width * k - (c.x - r.left); sc.scrollTop = two.fy * cv.height * k - (c.y - r.top); two.k = k; };
+  for (const ev of ['touchstart', 'touchmove']) cv.addEventListener(ev, e => { if (e.touches.length > 1 && e.cancelable) e.preventDefault(); }, { passive: false });   // the browser would scroll or zoom the page instead
+  cv.addEventListener('pointerdown', e => { if (e.pointerType !== 'touch') return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); st.paintTs = Date.now(); cv.dataset.hold = st.paintTs;   // the drawer keeps still while a finger is down
+    if (pts.size === 1) { if (!painter()) { tapE = e; st.touching = true; e.stopImmediatePropagation(); } return; }
+    tapE = null; e.stopImmediatePropagation(); e.preventDefault(); if (pts.size > 2) return;
+    if (st.painting) { st.painting = false; st.lastCell = null; if (Date.now() - st.strokeAt < 350) hist.cancel(m); else hist.end(m); saveLocal(t, m); draw(); }
+    const c = pair(), r = cv.getBoundingClientRect(); st.touching = true; two = { d: c.d, k0: r.width / cv.width, k: r.width / cv.width, fx: (c.x - r.left) / r.width, fy: (c.y - r.top) / r.height }; }, true);
+  cv.addEventListener('pointermove', e => { const p = pts.get(e.pointerId); if (!p) return; if (tapE && Math.hypot(e.clientX - tapE.clientX, e.clientY - tapE.clientY) > 10) tapE = null;
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); cv.dataset.hold = st.paintTs = Date.now(); if (two) { e.stopImmediatePropagation(); if (pts.size === 2 && cv.parentElement) zoomTo(cv.parentElement, pair()); } }, true);
+  const liftPt = e => { if (!pts.delete(e.pointerId)) return; const tap = tapE; tapE = null; if (two || tap || st.touching) e.stopImmediatePropagation(); if (pts.size) return;
+    delete cv.dataset.hold; const was = st.touching; st.touching = false; if (two) { const sc = cv.parentElement, k = two.k; two = null; st.cell = Math.max(MINC, Math.min(MAXC, Math.round(C * k))); st.autoFit = false; if (sc) st.scroll = { l: sc.scrollLeft * st.cell / (C * k), t: sc.scrollTop * st.cell / (C * k) }; return redo(); }
+    if (tap && e.type === 'pointerup') return onDown(tap); if (was) redo(); };
   cv.addEventListener('pointerup', liftPt, true); cv.addEventListener('pointercancel', liftPt, true);
-  cv.addEventListener('pointerdown', e => {
+  const onDown = e => {
+    if (inspect(e)) return;   // Describe is on: a tap reads the square and does nothing else
     if (st.aim) { const k = corner(e); cv.dispatchEvent(new CustomEvent('pd-map-tap', { bubbles: true, detail: { x: Math.floor(k.px), y: Math.floor(k.py) } }));
       if (st.aim.x == null || st.aim.shape === 'sphere') { st.aim.x = k.x; st.aim.y = k.y; st.aim.pointed = false; }
       else { let d = Math.atan2(k.py - st.aim.y, k.px - st.aim.x) * 180 / Math.PI; d = Math.round(((d % 360) + 360) % 360); st.aim.dir = innerWidth < 600 ? snap45(d) : d; st.aim.pointed = true; }
@@ -330,7 +343,7 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
     if (isDM && st.tool === 'move' && !hit && stagedAt(c)) { st.sel = stagedAt(c)[0]; st.dest = null; return redo(); }
     // a hidden (staged) token moves with one tap, no rules: it is not on the public board yet (playtest run 2)
     if (isDM && st.tool === 'move' && st.sel && (m.staged || {})[st.sel] && !hit && !stagedAt(c) && stands(m, c.x, c.y, m.staged[st.sel].sz || 1)) { m.staged = { ...m.staged, [st.sel]: { ...m.staged[st.sel], x: c.x, y: c.y } }; saveLocal(t, m); return redo(); }
-    if (isDM && st.tool !== 'move') { st.painting = true; st.paintTs = Date.now(); cv.dataset.hold = st.paintTs; st.lastCell = c; paint(c); draw(); cv.setPointerCapture(e.pointerId); return; }
+    if (isDM && st.tool !== 'move') { hist.begin(m); st.painting = true; st.strokeAt = st.paintTs = Date.now(); cv.dataset.hold = st.paintTs; st.lastCell = c; paint(c); draw(); cv.setPointerCapture(e.pointerId); return; }
     // movement: select own token, then tap a destination (preview), tap the same cell again to commit
     if (hit && mine(hit[0]) && st.sel !== hit[0]) { st.sel = hit[0]; st.dest = null; return redo(); }
     if (hit && !mine(hit[0]) && !st.sel) { st.peek = hit[0]; return redo(); }   // tapping someone else's token tells you who it is and what is on them
@@ -348,9 +361,10 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
       { const who = !r && (g.loot || []).find(l => l.kind === 'npc' && l.x === c.x && l.y === c.y); if (who) st.hint = `${plainName(who.label)} is on that square: stop next to them, then use Examine or Free below the map.`; }   // run 8: the tap did nothing and said nothing
       st.dest = { x: c.x, y: c.y, path: r && r.path, ft: r && r.ft * (carriedBy(g, key) ? 2 : 1) }; return redo();
     }
-  });
+  };
+  cv.addEventListener('pointerdown', onDown);
   cv.addEventListener('pointermove', e => { if (st.painting) { st.paintTs = Date.now(); cv.dataset.hold = st.paintTs; const c = at(e), l = st.lastCell || c, n = Math.max(Math.abs(c.x - l.x), Math.abs(c.y - l.y)); for (let i = 1; i <= n; i++) paint({ x: Math.round(l.x + (c.x - l.x) * i / n), y: Math.round(l.y + (c.y - l.y) * i / n) }); if (!n) paint(c); st.lastCell = c; draw(); } });   // fast strokes fill the cells between events (playtest run 5)
-  const endPaint = () => { if (st.painting) { st.painting = false; delete cv.dataset.hold; st.lastCell = null; saveLocal(t, m); redo(); } };
+  const endPaint = () => { if (st.painting) { st.painting = false; delete cv.dataset.hold; st.lastCell = null; hist.end(m); saveLocal(t, m); redo(); } };
   cv.addEventListener('pointerup', endPaint); cv.addEventListener('pointercancel', endPaint);
   draw();
   const below = [];   // rarely used DM controls go under the board so the everyday tools and the board share the screen on a phone (playtest F16)
@@ -358,14 +372,17 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
     const pick = $('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', 'aria-label': 'Map picture', style: 'display:none', onchange: async e => { const f = e.target.files[0]; if (!f) return; try { const r = await bgm.prepare(f); await bgm.saveBg(r.hash, r.url); st.note = ''; m.bg = { hash: r.hash, w: r.w, h: r.h }; saveLocal(t, m); bgImgs.delete(r.hash); redo(); } catch { st.note = 'That picture could not be used (2 MB limit).'; redo(); } } });
     tools.push($('div', { class: 'row' }, pick, $('button', { class: 'small', onclick: () => pick.click() }, m.bg ? 'Change map picture' : 'Map picture'), m.bg ? $('button', { class: 'small', onclick: () => { m.bg = null; saveLocal(t, m); redo(); } }, 'Remove picture') : '', st.note ? $('span', { class: 'muted' }, st.note) : ''));
     const MAIN = ['move', 'place', 'remove'], paintNow = !MAIN.includes(st.tool);   // terrain and fog tools live in one menu; the three everyday tools stay as buttons (F-8)
+    const H = hist.historyOf(m), held = (i, k) => blocks(k) && !!(tokenAt({ x: i % m.w, y: Math.floor(i / m.w) }) || stagedAt({ x: i % m.w, y: Math.floor(i / m.w) }));
+    const back = (fn, word) => { const r = fn(m, held); if (!r.ok) return; st.hint = r.kept ? `${word}, except where a token is standing.` : ''; saveLocal(t, m); redo(); };
+    const undoBtns = paintNow || H.done.length || H.undone.length ? [['Undo edit', hist.undo, H.done, 'Undone', '↶'], ['Redo edit', hist.redo, H.undone, 'Done again', '↷']].map(([l, fn, list, word, sign]) => $('button', Object.assign({ class: 'small', 'aria-label': l, title: l, onclick: () => back(fn, word) }, list.length ? {} : { disabled: '' }), sign)) : [];   // PD-348.16
     const paint = $('select', { 'aria-label': 'Paint tool', style: 'flex:1;min-width:120px', class: paintNow ? 'primary' : '', onchange: e => { if (e.target.value) { st.tool = e.target.value; st.sel = null; redo(); } } }, $('option', { value: '' }, paintNow ? 'Painting: ' + (TOOLS.find(x => x[0] === st.tool) || [0, st.tool])[1] : 'Paint…'), ...TOOLS.filter(([k]) => !MAIN.includes(k)).map(([k, label]) => $('option', { value: k }, label)));
-    kids.push($('div', { class: 'row', style: 'flex-wrap:wrap' }, ...TOOLS.filter(([k]) => MAIN.includes(k)).map(([k, label]) => $('button', { class: 'small' + (st.tool === k ? ' primary' : ''), onclick: () => { st.tool = k; st.sel = null; redo(); } }, label)), paint));
+    kids.push($('div', { class: 'row', style: 'flex-wrap:wrap' }, ...TOOLS.filter(([k]) => MAIN.includes(k)).map(([k, label]) => $('button', { class: 'small' + (st.tool === k ? ' primary' : ''), onclick: () => { st.tool = k; st.sel = null; redo(); } }, label)), paint, ...undoBtns));
     if (st.tool === 'place') {
       const free = [...Object.values(g.cards).filter(c => c.card.cid).map(c => ['c:' + c.card.cid, c.card.name]), ...(((host() && host().bag && host().bag.init && host().bag.init.rows) || []).filter(r => r.kind !== 'pc' && !rowCid(Object.values(g.cards), r)).map(r => ['m:' + r.name, r.name]))].filter(([k]) => !g.pos[k]);
       const sel = $('select', { 'aria-label': 'Token to place', onchange: () => { st.placeKey = sel.value; } }, $('option', { value: '' }, 'Pick a token, then tap the map…'), ...free.map(([k, n]) => $('option', Object.assign({ value: k }, k === st.placeKey ? { selected: '' } : {}), n)));
       kids.push($('div', { class: 'row' }, sel, $('label', { class: 'muted' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': 'Place hidden', onchange: e => { st.hidden = e.target.checked; } }, st.hidden ? { checked: '' } : {})), ' Hidden (only you see it until revealed)')));
     }
-    tools.push($('div', { class: 'row' }, $('button', { class: 'small', onclick: () => { m.unrevealed = []; m.losSeen = []; saveLocal(t, m); redo(); } }, 'Reveal all'), $('button', { class: 'small', onclick: () => { m.unrevealed = Array.from({ length: m.w * m.h }, (_, i) => (i % m.w) + ',' + Math.floor(i / m.w)); saveLocal(t, m); redo(); } }, 'Hide all'),
+    tools.push($('div', { class: 'row' }, $('button', { class: 'small', onclick: () => { hist.begin(m); m.unrevealed = []; m.losSeen = []; hist.end(m); saveLocal(t, m); redo(); } }, 'Reveal all'), $('button', { class: 'small', onclick: () => { hist.begin(m); m.unrevealed = Array.from({ length: m.w * m.h }, (_, i) => (i % m.w) + ',' + Math.floor(i / m.w)); hist.end(m); saveLocal(t, m); redo(); } }, 'Hide all'),
       $('label', { class: 'muted' }, $('input', Object.assign({ type: 'checkbox', onchange: e => { st.free = e.target.checked; } }, st.free ? { checked: '' } : {})), ' Free move (no rules)'),
       ),
     $('div', { class: 'row' }, $('select', { 'aria-label': 'Movement mode', onchange: e => t.submit('g/mode', { move: e.target.value }) }, ...[['turn', 'Players move on their turn'], ['any', 'Players move any time'], ['dm', 'Only the DM moves']].map(([v, l]) => $('option', Object.assign({ value: v }, g.mode.move === v ? { selected: '' } : {}), l)))));
@@ -402,10 +419,11 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
   }
   if (st.sel && g.pos[st.sel] && blockReason(st.sel)) info.push($('p', { class: 'muted' }, `${keyName(g, st.sel)}: ${blockReason(st.sel)}`));
   else if (st.sel && g.pos[st.sel]) { const b = budget(g, st.sel); info.push($('p', {}, `${keyName(g, st.sel)}: ${b.used}/${b.max} ft used.`, st.dest ? (st.dest.path ? ` Tap again to move ${st.dest.ft} ft${b.used + st.dest.ft > b.max ? ' (over budget)' : ''}.` : (isDM && st.free ? (' ' + (refusal(actx(), st.sel, st.dest.x, st.dest.y, g.pos[st.sel].sz || 1) || 'Tap again to move freely.')) : ' No way there.')) : ' Tap a destination.')); }
-  const MINC = 6, step = c => c > 24 ? 8 : 4;   // zoom out far enough to see any map whole; below 24 px a cell is small, so the steps get finer
-  const fit = () => { const d = document.querySelector('#tabledrawer .mapscroll'); if (!d) return; const mh = parseFloat(getComputedStyle(d).maxHeight) || innerHeight * 0.7, w = d.clientWidth || 300;
-    st.cell = Math.max(MINC, Math.min(72, Math.floor(Math.min(w / m.w, mh / m.h)))); st.scroll = { l: 0, t: 0 }; redo(); };
-  const zoom = $('div', { class: 'row' }, $('button', { class: 'small', onclick: () => { st.cell = Math.max(MINC, st.cell - step(st.cell)); redo(); } }, 'Zoom −'), $('button', { class: 'small', onclick: () => { st.cell = Math.min(72, st.cell + step(st.cell)); redo(); } }, 'Zoom +'), $('button', { class: 'small', title: 'Zoom so the whole map is in view', onclick: fit }, 'Fit'), $('button', { class: 'small' + (describing() ? ' primary' : ''), 'aria-pressed': describing() ? 'true' : 'false', title: 'Tap squares to read what is on them; tap again to go back to moving', onclick: () => { setDescribing(!describing()); redo(); } }, describing() ? 'Describing: tap a square' : 'Describe'));
+  const step = c => c > 24 ? 8 : 4;   // below 24 px a cell is small, so the steps get finer
+  const fit = (most = MAXC) => { const d = document.querySelector('#tabledrawer .mapscroll'); if (!d || !d.clientWidth) return false; const mh = parseFloat(getComputedStyle(d).maxHeight) || innerHeight * 0.7, c = Math.max(MINC, Math.min(most, Math.floor(Math.min(d.clientWidth / m.w, mh / m.h))));
+    if (c === st.cell && most !== MAXC) return true; st.cell = c; st.scroll = { l: 0, t: 0 }; redo(); return true; };
+  if (st.autoFit) requestAnimationFrame(() => { if (st.autoFit && !st.painting && !st.touching && fit(NORMAL)) st.autoFit = false; });   // a small map is not blown up; Fit does that
+  const zoom = $('div', { class: 'row' }, $('button', { class: 'small', onclick: () => { st.autoFit = false; st.cell = Math.max(MINC, st.cell - step(st.cell)); redo(); } }, 'Zoom −'), $('button', { class: 'small', onclick: () => { st.autoFit = false; st.cell = Math.min(MAXC, st.cell + step(st.cell)); redo(); } }, 'Zoom +'), $('button', { class: 'small', title: 'Zoom so the whole map is in view', onclick: () => fit() }, 'Fit'), $('button', { class: 'small' + (describing() ? ' primary' : ''), 'aria-pressed': describing() ? 'true' : 'false', title: 'Tap squares to read what is on them; tap again to go back to moving', onclick: () => { setDescribing(!describing()); redo(); } }, describing() ? 'Describing: tap a square' : 'Describe'));
   const legend = () => { const hd = haloData(); const used = [...new Set([...hd.per.values()].flat().map(l => l.toLowerCase()))].map(n => [[...hd.per.values()].flat().find(l => l.toLowerCase() === n), hd.cmap.get(n)]);
     return used.length ? $('div', { class: 'row muted', 'aria-label': 'Condition colours' }, ...used.map(([n, c]) => $('span', { style: 'display:inline-flex;align-items:center;gap:4px;font-size:.85rem' }, $('span', { style: `width:12px;height:12px;border-radius:50%;background:${c};border:1px solid #fff8;display:inline-block` }), n))) : ''; };
   /* the status strip sits ABOVE the board with a reserved height, so move feedback is never below the fold and the board does not jump between taps (5.4 session playtest) */

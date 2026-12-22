@@ -9,7 +9,7 @@ function show(d, cx, cy) {
   const b = box(), h = document.createElement('b'); h.textContent = d.title; b.replaceChildren(h, ...d.lines.map(l => { const p = document.createElement('div'); p.textContent = l; return p; })); b.hidden = false;
   const w = b.offsetWidth, H = b.offsetHeight; b.style.left = Math.max(4, Math.min(innerWidth - w - 4, cx + 14)) + 'px'; b.style.top = (cy + 18 + H > innerHeight - 4 ? Math.max(4, cy - H - 14) : cy + 18) + 'px';
 }
-/** Wire a canvas. `at(e)` gives the square under the pointer, `describe(x, y)` its words (or null), `busy()` is true while painting or aiming. */
+/** Wire a canvas. `at(e)` gives the square under the pointer, `describe(x, y)` its words (or null), `busy()` is true while painting or aiming. Returns tap(e): describes the square and says true when Describe is on. */
 export function attachInspect(cv, {at, describe, busy = () => false}) {
   const put = (e, now) => {
     const c = at(e), id = c.x + ',' + c.y, {clientX, clientY} = e; if (busy()) return hide(); if (st.at === id && !now) return;
@@ -18,7 +18,8 @@ export function attachInspect(cv, {at, describe, busy = () => false}) {
   };
   cv.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && !e.buttons) put(e, false); });
   cv.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') hide(); });
-  cv.addEventListener('pointerdown', e => { if (!st.on || e.isPrimary === false) { hide(); return; } e.stopImmediatePropagation(); put(e, true); }, true);
+  cv.addEventListener('pointerdown', hide, true);
+  return e => { if (!st.on || busy()) return false; put(e, true); return true; };   // for the board's own tap, so a pinch still pans and zooms while Describe is on
 }
 if (typeof document !== 'undefined') {
   document.addEventListener('pointerdown', e => { if (!(e.target && e.target.closest && e.target.closest('canvas[data-map]'))) hide(); }, true);

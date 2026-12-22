@@ -13,7 +13,9 @@ test('Fit shows the whole map in the board on a phone; Zoom − goes below the o
   await page.getByRole('button', { name: 'Create map' }).click();
   await page.waitForFunction(() => !!window.__pdTable.view().game.map);
   const dims = () => page.evaluate(() => { const cv = document.querySelector('#tabledrawer canvas[data-map]'), sc = cv.parentElement; return { cell: cv.width / +cv.dataset.w, cw: cv.width, ch: cv.height, sw: sc.clientWidth, sh: sc.clientHeight }; });
-  expect((await dims()).cw, 'a 30x30 map at 40 px does not fit').toBeGreaterThan(390);
+  await expect.poll(async () => (await dims()).cw).toBeLessThanOrEqual(390);   // it opens whole (PD-348.17)
+  for (let i = 0; i < 5; i++) await page.getByRole('button', { name: 'Zoom +' }).click();
+  expect((await dims()).cw, 'a 30x30 map zoomed in does not fit').toBeGreaterThan(390);
   await page.getByRole('button', { name: 'Fit' }).click();
   await expect.poll(async () => { const d = await dims(); return d.cw <= d.sw && d.ch <= d.sh + 1; }, { timeout: 5000 }).toBe(true);
   for (let i = 0; i < 8; i++) await page.getByRole('button', { name: 'Zoom −' }).click();
