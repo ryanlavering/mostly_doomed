@@ -178,7 +178,7 @@ export function revealDue(t, g) {
   if (!g.enc) {   // PD-348.13: while designing, a monster or generated reward that sight showed goes back into hiding when the party moves away
     for (const key of (m.autoPlaced || []).slice()) {
       const p = g.pos[key];
-      if (p && !shown(p.x, p.y, p.sz || 1)) { t.submit('g/unplace', { key }); m.staged = { ...(m.staged || {}), [key]: { x: p.x, y: p.y, sz: p.sz || 1, reach: p.reach || 5, auto: true } }; m.hiddenRows = [...new Set([...(m.hiddenRows || []), key.slice(2)])]; m.autoPlaced = m.autoPlaced.filter(k => k !== key); n++; }
+      if (p && !shown(p.x, p.y, p.sz || 1)) { t.submit('g/unplace', { key }); m.staged = { ...(m.staged || {}), [key]: { x: p.x, y: p.y, sz: p.sz || 1, reach: p.reach || 5, auto: true } }; m.hiddenRows = [...new Set([...(m.hiddenRows || []), key.slice(2)])]; m.autoPlaced = m.autoPlaced.filter(k => k !== key); st.hint = `${key.slice(2)} is out of the party's sight again, so it is hidden until they see it.`; n++; }   // PD-348.20: a token that goes is explained
     }
     for (const l of g.loot || []) if ((l.id === 'reward' || l.id === 'captive') && !shown(l.x, l.y)) { t.submit('g/unloot', { id: l.id }); m.loot = [...(m.loot || []), l]; n++; }
   }

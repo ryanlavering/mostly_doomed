@@ -72,7 +72,8 @@ test('@quick nowState: stage, text and buttons for each stage and role', () => {
   expect(sd.chip).toBe('Set the scene'); expect(sd.text).toMatch(/1 of 4 placed/); expect(sd.actions.map(a => a.id)).toEqual(['open-enc']);
   expect(nowState(s, 'P').actions).toEqual([]);
   const x = { ...base(), enc: { phase: 'free', queue: [], report: null } };
-  expect(nowState(x, 'D', { isDM: true })).toMatchObject({ stage: 'explore', text: 'Nothing queued', actions: [{ id: 'release-move', disabled: true }] });
+  expect(nowState(x, 'D', { isDM: true })).toMatchObject({ stage: 'explore', text: 'Explore: tap a token, then where it goes', actions: [{ id: 'release-move', disabled: true }] });
+  { const only = (...ids) => ({ ...x, cards: Object.fromEntries(Object.entries(x.cards).filter(([u]) => ids.includes(u))) }); expect(nowState(only('B'), 'D', { isDM: true }).text).toBe('The bots explore by themselves'); expect(nowState(only('B', 'P'), 'D', { isDM: true }).text).toBe('Explore: waiting for the players to move'); }   // PD-348.18
   x.enc.queue = [{ id: 'q', a: 'P', key: 'c:vex', path: [{ x: 2, y: 1 }] }];
   expect(nowState(x, 'D', { isDM: true }).actions[0]).toMatchObject({ label: 'Next move (1)' });
   expect(nowState(x, 'P')).toMatchObject({ text: 'Your move is queued (1st)', actions: [{ id: 'unqueue', label: 'Retract', qid: 'q' }] });

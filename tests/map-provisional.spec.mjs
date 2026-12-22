@@ -44,6 +44,7 @@ test('moving the party in design mode shows and hides a monster and the reward',
   await page.waitForFunction(() => !!window.__pdTable.view().game.pos['m:Orc 1'] && window.__pdTable.view().game.loot.some(l => l.id === 'reward'), null, { timeout: 15000 });
   await rec(null, 'D');   // door shut again: provisional, so the far room goes dark and they are hidden once more
   await page.waitForFunction(() => !window.__pdTable.view().game.pos['m:Orc 1'] && !window.__pdTable.view().game.loot.some(l => l.id === 'reward'), null, { timeout: 15000 });
+  await expect(page.locator('#tabledrawer')).toContainText("Orc 1 is out of the party's sight again, so it is hidden until they see it.");   // PD-348.20: not without a word
   await rec(null, 'O');
   await page.waitForFunction(() => !!window.__pdTable.view().game.pos['m:Orc 1'], null, { timeout: 15000 });
 });

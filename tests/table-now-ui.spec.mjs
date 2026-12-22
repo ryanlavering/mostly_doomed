@@ -29,7 +29,7 @@ test('the strip follows the stage on a solo table: party, scene, explore, then t
   await expect(now(page)).toContainText('2 of 2 placed');
   await now(page).getByRole('button', { name: 'Start encounter' }).click();
   await expect(now(page)).toContainText('Explore');
-  await expect(now(page)).toContainText('Nothing queued');
+  await expect(now(page)).toContainText('The bots explore by themselves');
   await expect(now(page).getByRole('button', { name: /Next move/ })).toBeDisabled();
   await page.getByRole('button', { name: 'End encounter' }).click();   // back to the scene with the same map
   await expect(now(page)).toContainText('Set the scene');

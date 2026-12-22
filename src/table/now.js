@@ -101,7 +101,7 @@ export function nowState(g, me, opts = {}) {
       if (isDM) { act('next-map', 'Next map'); act('offer-rest', 'Offer a rest'); act('keep-exploring', 'Keep exploring'); }
     } else if (isDM) {
       const n = q.length;
-      out.text = stage === 'after' ? `${lead} · explore on, or move to the next map` : n ? `${plural(n, 'move')} queued` : 'Nothing queued';
+      out.text = stage === 'after' ? `${lead} · explore on, or move to the next map` : n ? `${plural(n, 'move')} queued` : chars.some(c => c.seat && !c.bot) || (mineCard && !mineCard.away && !mineCard.bot) ? 'Explore: tap a token, then where it goes' : chars.length && bots === chars.length ? 'The bots explore by themselves' : 'Explore: waiting for the players to move';   // PD-348.18: say that moving is what happens now
       if (open.has('release-move') && (n || stage === 'explore')) act('release-move', `Next move${n ? ` (${n})` : ''}`, n ? {} : {disabled: true, reason: 'No moves are waiting'});
     } else {
       out.text = myQ.length ? `${stage === 'after' ? lead + ' · ' : ''}Your move is queued (${ordinal(q.findIndex(x => x.a === me) + 1)})` : stage === 'after' ? lead : 'Tap your token, then a cell';
