@@ -78,7 +78,8 @@ export function resolveDoors(t, g, rng = Math.random) {
     else if (r.act === 'unlock') { if (kind !== 'L' || isSecret) msg = 'That door is not locked.'; else { const roll = d20(); if (roll + 3 >= 13) { setKind(m, r.x, r.y, 'D'); n++; msg = `${who} picks the lock (${roll + 3} against 13).`; } else msg = `${who} fails to pick the lock (${roll + 3} against 13); try again.`; } }
     else {   // search: one roll for every secret within 10 ft
       const near = (m.secret || []).filter(c => { const [x, y] = c.split(',').map(Number); return Math.max(Math.abs(tok.x - x), Math.abs(tok.y - y)) <= 2; });
-      if (!near.length) msg = `${who} searches and finds nothing.`; else { const roll = d20(); if (roll + 2 >= 12) { m.secret = m.secret.filter(c => !near.includes(c)); n++; msg = `${who} finds a hidden door (${roll + 2} against 12).`; } else msg = `${who} searches and finds nothing (${roll + 2} against 12).`; }
+      const pp = Number(((Object.values(g.cards).find(c => 'c:' + c.card.cid === r.key) || {}).card || {}).pp), total = d20() + (Number.isFinite(pp) ? pp - 10 : 0);   // a Perception check with the character's own bonus
+      if (near.length && total >= 12) { m.secret = m.secret.filter(c => !near.includes(c)); n++; msg = `${who} finds a hidden door.`; } else msg = `${who} searches and finds nothing.`;   // the same words whether or not there was one to find: a number here gave it away (run 8)
     }
     t.submit('g/dres', { id: r.id, msg });
   }
@@ -90,6 +91,11 @@ export const sightOn = () => { try { return localStorage.getItem(LOS_KEY) === '1
 export const setSight = on => { try { localStorage.setItem(LOS_KEY, on ? '1' : '0'); } catch {} st.losSig = ''; };
 /** PD-345: with "reveal by sight" on, the board starts dark and every cell a party token can see is revealed for good (what players have seen stays shown). */
 export function darken(t) { if (!st.local) st.local = loadLocal(t); const m = st.local; if (!m) return false; const all = []; for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) all.push(x + ',' + y); m.unrevealed = all; saveLocal(t, m); st.losSig = ''; st.localSig = ''; return true; }
+/** The party enters a map in the dark: only what is seen from `viewers` is known, before anything is published (run 8 friction 028: a new map went out whole). */
+export function enterDark(t, viewers) {
+  if (!darken(t)) return false; const m = st.local, now = seenByAll(m, viewers, { secret: new Set(m.secret || []) });
+  m.unrevealed = m.unrevealed.filter(c => !now.has(c)); m.losSeen = [...now]; saveLocal(t, m); return true;
+}
 export function autoReveal(t, g) {
   if (!sightOn()) return 0;
   if (!st.local) st.local = loadLocal(t); const m = st.local; if (!m || !g.map) return 0;

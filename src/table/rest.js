@@ -24,7 +24,7 @@ export function reduceRest(g, op, ctx, h) {   // h: {dm}
       if (!row || row.st !== 'ask' || typeof d.ok !== 'boolean') return g;
       const en = entryOfCid(g, d.cid), mine = g.cards[a] && !g.cards[a].away && g.cards[a].card.cid === d.cid;
       if (!mine && !(isDM && en && en[1].seat)) return g;
-      return {...g, rest: {...r, rows: r.rows.map(x => x === row ? {...x, st: d.ok ? 'taken' : 'declined'} : x)}, fx: (g.fx || []).filter(f => !(f.kind === 'rest' && f.rid === r.id && f.key === 'c:' + d.cid))};
+      return {...g, ...(d.ok ? {elog: [...(g.elog || []), `${row.name} takes a ${r.kind} rest.`].slice(-8)} : {}), rest: {...r, rows: r.rows.map(x => x === row ? {...x, st: d.ok ? 'taken' : 'declined'} : x)}, fx: (g.fx || []).filter(f => !(f.kind === 'rest' && f.rid === r.id && f.key === 'c:' + d.cid))};
     }
     default: return undefined;
   }

@@ -6,8 +6,8 @@ import { nowState, sceneChecklist } from './now.js';
 import { playTurn, paceOf } from './botrun.js';
 import { unpopulate, mapMonsters } from '../map/mappane.js';
 import { endEncounter } from './snapctl.js';
-import { pickMonsters, place, rewardSpot, rewardFor, entrySpots } from '../map/scene.js';
-import { hideInScene, loadMapRecord, sightOn, setSight, darken, loadLocal } from '../map/mappane.js';
+import { pickMonsters, place, rewardSpot, rewardFor, entrySpots, startSpots } from '../map/scene.js';
+import { hideInScene, loadMapRecord, sightOn, setSight, darken, loadLocal, enterDark } from '../map/mappane.js';
 import { fits } from '../map/path.js';
 import { SAMPLES, sampleExport } from '../map/samples.js';
 
@@ -69,12 +69,15 @@ export function tickTracker(t, g) {
 export function enterMap(t, g, rec) {
   const on = Object.keys(g.pos).filter(k => k[0] === 'c'), party = on.length || !state.entering ? on : state.entering.party;   // a second move before the first has placed anyone keeps the party
   dropRows(mapMonsters(t, g)); t.submit('g/leave', {}); if (!loadMapRecord(t, rec)) return false;
-  state.entering = { party, label: rec.name }; return true;
+  const m = loadLocal(t), real = m && { ...m, cells: m.cells.map((c, i) => (m.secret || []).includes((i % m.w) + ',' + Math.floor(i / m.w)) ? 's' : c) };
+  let spots = real && rec.start ? startSpots(real, party, rec.start) : []; if (spots.length < party.length) spots = real ? entrySpots(real, party) : [];
+  if (sightOn() && spots.length) enterDark(t, spots);   // sight is on: the players get only what the party sees from the way in
+  state.entering = { party, label: rec.name, spots }; return true;
 }
 export function tickEntry(t, g) {
   const e = state.entering; if (!e || !g.map) return;
   if (g.map.label !== e.label || Object.keys(g.pos).length) return;
-  for (const sp of entrySpots(g.map, e.party)) t.submit('g/place', sp);
+  for (const sp of e.spots && e.spots.length ? e.spots : entrySpots(g.map, e.party)) t.submit('g/place', sp);
   state.entering = null; state.note = `The party enters ${e.label}.`; t.emit('state');
 }
 /** Monster autopilot: the DM's own choice when set; unset, it is on only while every character is played by a bot or a seat (nobody at the table is playing one), so a table with people playing leaves the monsters to the DM (run 4/5). */
@@ -150,7 +153,7 @@ export function renderEnc({ table: t, g, me, isDM, $ }) {
   kids.push(...allyRows, ...lootRows, ...foundRows);
   { const lg = elogBox($, g); if (lg) kids.push(lg); }
   if (isDM) kids.push(paceBox($, t, g), sightBox($, t));
-  if (isDM) { const saved = (host() && host().savedMaps) ? host().savedMaps() : [], pick = v => v.startsWith('sample:') ? (m => m && (x => ({ name: x.label, ...x }))(sampleExport(m)))(SAMPLES.find(x => 'sample:' + x.id === v)) : saved.find(x => x.id === v);   // the built-in samples are always there to go to (run 7, verdict 030)
+  if (isDM) { const saved = (host() && host().savedMaps) ? host().savedMaps() : [], pick = v => v.startsWith('sample:') ? (m => m && (x => ({ name: x.label, ...x }))({ ...sampleExport(m), start: m.start }))(SAMPLES.find(x => 'sample:' + x.id === v)) : saved.find(x => x.id === v);   // the built-in samples are always there to go to (run 7, verdict 030)
     const opt = (v, n) => $('option', { value: v }, n), sel = $('select', { 'aria-label': 'Next map', 'data-keep': 'nextmap' }, opt('', 'Move the party to…'), saved.length ? $('optgroup', { label: 'Your maps' }, ...saved.map(x => opt(x.id, x.name))) : null, $('optgroup', { label: 'Sample maps' }, ...SAMPLES.map(x => opt('sample:' + x.id, x.name))));
     kids.push($('div', { class: 'row' }, sel, $('button', { class: 'small', onclick: () => { const r = pick(sel.value); sel.value = ''; if (r) enterMap(t, g, r); } }, 'Go')), $('button', { class: 'small', onclick: () => { dropRows(mapMonsters(t, g)); t.submit('g/leave', {}); } }, 'Leave to no map')); }
   return $('div', { class: 'card', 'data-key': 'enc' }, ...kids);

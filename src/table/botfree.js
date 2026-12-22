@@ -2,7 +2,7 @@
    and queues its own move after the party starts moving: leaders aim ahead of the party's average, sticklers at it, trailers behind it.
    First move: once enough of the others have moved (a high roll needs fewer). Always: once at least half of the human players have moved since this bot last moved, nudged by its private roll. */
 import { findPath, overlaps } from '../map/path.js';
-import { isMonsterKey, isOut, captives } from './encounter.js';
+import { isMonsterKey, isOut, captives, settled } from './encounter.js';
 
 const d20 = rng => 1 + Math.floor(rng() * 20);
 export const newMem = rng => ({init: d20(rng), moved: new Set(), seenQ: new Set(), last: {}, dir: {x: 0, y: 0}, moves: 0});
@@ -60,6 +60,7 @@ export function freeMove(g, key, me, mem, rng = Math.random) {
   }
   mem.moved = new Set(); mem.dir = {x: 0, y: 0}; mem.moves++; mem.init = d20(rng);
   if (!best || best.stay || !best.path.length) return null;
+  const close = Math.max(Math.abs(pos.x - c.x), Math.abs(pos.y - c.y)) <= 3; if (close && (best.path.length > 4 || settled(g))) return null;   // already with the party: no long way round for a few feet, and no pacing once there is nothing left to find (run 8, action 027)
   const limit = Math.max(1, Math.floor((me.speed || 30) / 5));
   const out = upTo(best.path, limit, oth, pos.sz); return out.length ? out : null;
 }

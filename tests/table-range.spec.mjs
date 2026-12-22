@@ -70,9 +70,14 @@ test('defeated monsters leave the tracker when the fight ends, by victory or by 
   await expect.poll(rows).toEqual(['By hand']);
   await page.waitForFunction(() => { const g = window.__pdTable.view().game; return g.map && g.map.label === 'Next' && g.pos['c:thorn']; });
   await page.evaluate(() => { const t = window.__pdTable; t.submit('g/enc', {}); window.__pd.bag.log.push({ ts: Date.now() + 5, note: true, text: 'Long rest' }); });   // a rest in the log is not a roll
+  await b.evaluate(() => { window.__most = 0; const t = window.__pdTable; setInterval(() => { const m = t.view().game.map; if (m && m.label.includes('Tankard')) window.__most = Math.max(window.__most, m.cells.filter(c => c !== 'u').length / m.cells.length); }, 30); });
+  await page.evaluate(() => { localStorage.setItem('pd.table.los', '1'); window.__pdTable.emit('state'); });
   const sel = page.locator('#tabledrawer select[aria-label="Next map"]'); await sel.selectOption({ index: 1 }); await sel.locator('xpath=..').getByRole('button', { name: 'Go' }).click();   // a built-in sample, with nothing saved
   await page.waitForFunction(() => { const g = window.__pdTable.view().game; return g.map && g.map.label !== 'Next' && g.pos['c:thorn']; });
   await page.waitForTimeout(1200); expect(await page.evaluate(() => window.__pdTable.view().game.feed.length)).toBe(0);
+  const seen = await b.evaluate(() => { const g = window.__pdTable.view().game, n = g.map.cells.filter(c => c !== 'u').length; return { p: g.pos['c:thorn'], n, all: g.map.cells.length }; });   // run 8 friction 028: the party starts at the map's own start, in the dark
+  expect(await b.evaluate(() => window.__most)).toBeLessThan(0.8);   // and it was never published whole, not even for a moment
+  expect([seen.p.x, seen.p.y]).toEqual([12, 12]); expect(seen.n).toBeGreaterThan(5); expect(seen.n).toBeLessThan(seen.all * 0.8);
 });
 
 test('monsters wear a red ring, characters do not; a sheet Undo bar never covers the table on a phone', async ({ app, page, context }) => {
@@ -82,7 +87,7 @@ test('monsters wear a red ring, characters do not; a sheet Undo bar never covers
   await page.evaluate(() => { const t = window.__pdTable; t.submit('g/place', { key: 'c:thorn', x: 1, y: 1 }); t.submit('g/place', { key: 'm:Orc 1', x: 4, y: 1 }); });
   const red = () => page.evaluate(() => { const cv = document.querySelector('canvas[data-map]'), C = cv.width / +cv.dataset.w, x = cv.getContext('2d'); const n = cx => { const d = x.getImageData(cx * C, C, C, C).data; let k = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 235 && Math.abs(d[i + 1] - 64) < 25 && Math.abs(d[i + 2] - 64) < 25) k++; return k; }; return [n(1), n(4)]; });
   await expect.poll(async () => { const [pc, foe] = await red(); return pc === 0 && foe > 60; }).toBe(true);
-  await page.locator('canvas[data-map]').screenshot({ path: 'test-results/shots/monster-ring.png' });
+  await expect(async () => { await page.locator('canvas[data-map]').screenshot({ path: 'test-results/shots/monster-ring.png', timeout: 2000 }); }).toPass({ timeout: 15000 });   // the drawer may redraw under it
   await page.evaluate(() => { let u = document.getElementById('undotoast'); if (!u) { u = document.createElement('div'); u.id = 'undotoast'; u.textContent = 'Medicine rolled.'; document.body.append(u); } u.hidden = false; });
   await expect(page.locator('#undotoast')).toBeHidden();
   await page.evaluate(() => import('/src/table/tablepane.js').then(m => m.toggleTable(false))); await expect(page.locator('#undotoast')).toBeVisible();

@@ -70,6 +70,16 @@ const LOOT = ['a pouch of 40 gp', 'a potion of healing', 'a silvered dagger', 'a
 export const rewardFor = (levels, rng = Math.random) => LOOT[Math.min(LOOT.length - 1, Math.floor(rng() * LOOT.length))];
 
 /** Where the party starts: for each key in turn, the first open, seen cell from the top left that fits a Medium token and is not already taken. Keys with no room are left out. */
+/** Squares around a map's own starting point, nearest first, that can be walked to from it without opening a door. */
+export function startSpots(map, keys, [sx, sy]) {
+  const out = [], seen = new Set([sx + ',' + sy]), queue = [[sx, sy]];
+  while (queue.length && out.length < keys.length) {
+    const [x, y] = queue.shift(); if (!fits(map, x, y, 1)) continue;
+    out.push({key: keys[out.length], x, y});
+    for (const [dx, dy] of [[0, 1], [1, 0], [-1, 0], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) { const k = (x + dx) + ',' + (y + dy); if (!seen.has(k)) { seen.add(k); queue.push([x + dx, y + dy]); } }
+  }
+  return out;
+}
 export function entrySpots(map, keys, taken = []) {
   const used = taken.map(o => ({x: o.x, y: o.y})), out = [];
   for (const key of keys) {
