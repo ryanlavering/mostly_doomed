@@ -5,7 +5,6 @@ import { hpControl } from './hppane.js';
 import { stanceWords } from './stance.js';
 import { takeRest } from './restpane.js';
 import { nowState, sceneChecklist } from './now.js';
-import { playTurn, paceOf } from './botrun.js';
 import { unpopulate, mapMonsters } from '../map/mappane.js';
 import { endEncounter } from './snapctl.js';
 import { pickMonsters, place, rewardSpot, rewardFor, entrySpots, startSpots } from '../map/scene.js';
@@ -161,7 +160,6 @@ export function renderEnc({ table: t, g, me, isDM, $ }) {
     if (isDM) {
       const auto = autopilotOn(g);
       kids.push($('label', { class: 'row' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': 'Monster autopilot', onchange: ev => { try { localStorage.setItem('pd.table.automon', ev.target.checked ? '1' : '0'); } catch {} t.emit('state'); } }, auto ? { checked: '' } : {})), ' Monster autopilot (close in, keep range if archers, retreat when hurt)'));
-      if (!auto && act[0] === 'm' && host() && !stripHas.has('play-turn')) kids.push($('button', { onclick: () => playTurn(t, g, act, host(), { step: paceOf(g).step, say: n => { state.note = n; } }) }, `Play ${who(act)}'s turn`));
       kids.push($('button', { class: 'small', onclick: () => endEncounter(t, g) }, 'End encounter'));
     }
   }

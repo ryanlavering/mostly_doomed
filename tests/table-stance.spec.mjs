@@ -121,3 +121,10 @@ test('@quick a monster at the fallen: offered last, with advantage, and a hit fr
   const U = tableOf(g), told = []; playTurn(U.t, U.g, 'm:Orc 1', pdOf(), { rng: () => dice[i++ % 2], say: x => told.push(x), steps: [{ t: 'attack', target: 'c:a', attack: 'm0' }] }); expect(told.join()).toMatch(/hits Vex with Axe \(critical\) \(advantage: Vex is unconscious; d20: 13 and 11\).*two failed death saves/); expect(U.g.dying['c:a'].f).toBe(2);
   expect(U.g.enc.acts['m:Orc 1'].action).toBe(true); expect(U.sent.some(([k]) => k === 'g/struck')).toBe(false);
 });
+
+test('@quick a monster run by hand has one action: neither Attack nor Play turn gives a second attack (run 13 friction 006)', () => {
+  let g = fight(); while (g.enc.order[g.enc.turn] !== 'm:Orc 1') g = end(g);
+  const T = tableOf(g), hits = () => T.sent.filter(([k, d]) => k === 'g/eact' && d.act === 'action').length, step = { rng: () => 0.6, say() {}, steps: [{ t: 'attack', target: 'c:a', attack: 'm0' }] };
+  playTurn(T.t, T.g, 'm:Orc 1', pdOf(), step); expect(hits()).toBe(1); playTurn(T.t, T.g, 'm:Orc 1', pdOf(), step); playTurn(T.t, g, 'm:Orc 1', pdOf(), step); expect(hits()).toBe(1);   // also when the tap still held the old state
+  playTurn(T.t, T.g, 'm:Orc 1', pdOf(), { rng: () => 0.6, say() {} }); expect(hits()).toBe(1); expect(T.sent.at(-1)[0]).toBe('g/endturn'); expect(T.g.enc.order[T.g.enc.turn]).not.toBe('m:Orc 1');
+});
