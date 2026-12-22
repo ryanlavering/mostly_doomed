@@ -192,7 +192,7 @@ test('a reload goes back to the play mat with the saved table, and a new table s
   await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
   await randomIntoParty(page);
-  await page.waitForFunction(() => { try { return (JSON.parse(localStorage.getItem('game_table/v1')).ops || []).length > 1; } catch { return false; } }, null, { timeout: 8000 });
+  await page.waitForFunction(() => { try { return (JSON.parse(localStorage.getItem('game_table/v1')).ops || []).some(o => o.k === 'g/seat' || o.k === 'g/card'); } catch { return false; } }, null, { timeout: 8000 });
   await page.reload();
   await expect(page.locator('body')).not.toHaveClass(/design/, { timeout: 15000 });
   await page.click('#partybtn');

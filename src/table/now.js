@@ -43,7 +43,7 @@ export function waitingFor(g, me, {isDM = false, offer = false} = {}) {
   let saves = 0;
   for (const t of g.tpl || []) if (t.save) saves += t.hits.filter(k => t.saves[k] === undefined && (isDM ? true : ownKey(g, me, k))).length;
   add('save', saves, 'save');
-  { const n = (g.fx || []).filter(f => mine(f.key)).length; add('fx', n, 'hit', `${n} damage or healing to apply`); }
+  { const n = (g.fx || []).filter(f => f.kind !== 'item' && mine(f.key)).length; add('fx', n, 'hit', `${n} damage or healing to apply`); }
   { const n = Object.entries(g.dying || {}).filter(([k, x]) => x.st === 'dying' && x.due && mine(k)).length; add('death', n, 'death save'); }
   if (offer) add('offer', 1, 'hand-over', 'a DM hand-over');
   { const ex = (g.exams || []).filter(x => isDM ? true : ownKey(g, me, x.key)); const n = ex.filter(x => isDM ? x.st !== 'roll' : x.st === 'roll').length; add('look', n, isDM ? 'look to rule on' : 'check to roll', isDM ? `${n} look${n > 1 ? 's' : ''} at a captive or reward to rule on` : `${n} check${n > 1 ? 's' : ''} to roll`);
@@ -121,10 +121,11 @@ export function nowState(g, me, opts = {}) {
       out.text = `${isMonster(key) ? `${nm}: you play it` : `Your turn: ${nm}`}${feet(g, key)}`;
       if (isMonster(key)) act('play-turn', `Play ${nm}'s turn`);
       else {
+        const undoable = a => (u.byHand || []).includes(a);
         if (!u.action) act('attack', 'Attack');
         if (opts.offhand) act('offhand', `Off-hand: ${opts.offhand}`, {reason: 'A bonus action: the weapon in your other hand'});   // PD-370; takes the place of the spent Action button
-        else act('use-action', u.action ? 'Action used' : 'Use action', u.action ? {disabled: true, reason: 'Already used this turn'} : {});
-        act('use-bonus', u.bonus ? 'Bonus used' : 'Use bonus action', u.bonus ? {disabled: true, reason: 'Already used this turn'} : {});
+        else act('use-action', undoable('action') ? 'Undo: action used' : u.action ? 'Action used' : 'Use action', undoable('action') ? {undo: true, reason: 'You marked it as used: take that back'} : u.action ? {disabled: true, reason: 'Already used this turn'} : {});
+        act('use-bonus', undoable('bonus') ? 'Undo: bonus used' : u.bonus ? 'Bonus used' : 'Use bonus action', undoable('bonus') ? {undo: true, reason: 'You marked it as used: take that back'} : u.bonus ? {disabled: true, reason: 'Already used this turn'} : {});
       }
       { const wait = (g.oa || []).some(o => o.tid === tidOf(g)); act('end-turn', 'End turn', wait ? {disabled: true, reason: 'An opportunity attack is waiting for its answer'} : {}); }   // the prompt lives only as long as the turn
     } else if (who === 'bot') out.text = `${nm}${isMonster(key) ? '' : ' (bot)'} is taking its turn…`;
