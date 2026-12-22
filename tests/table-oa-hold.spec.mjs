@@ -73,3 +73,9 @@ test('an opportunity attack counts cover at the square being left, not where the
   T.opts.rng = () => 0.36;   // 8 + 4 against AC 12: a hit in the open, a miss behind half cover
   expect(hit({})).toMatch(/misses/); expect(hit({ at: { x: 4, y: 3 } })).toMatch(/ hits /); expect(T.g().pos['m:Orc 1']).toMatchObject({ x: 7, y: 3 });
 });
+
+test('an unarmed strike on a turn deals 1 + Strength and rolls no damage dice (run 16 friction 027)', () => {
+  const T = table(), fist = { key: 'atk:unarmed', label: 'Unarmed strike attack', reach: 5, bonus: 4, type: 'bludgeoning', how: { weapon: true }, flat: 3, damageKey: 'dmg:unarmed' }, rolled = []; T.pd.attacksOf = () => [fist]; T.pd.rollAttack = (id, k) => { rolled.push(k); return k.startsWith('atk') ? { ok: true, total: 30 } : { ok: false }; };
+  playTurn(T.t, T.g(), 'c:a', T.pd, { ...T.opts, steps: [{ t: 'attack', target: 'm:Orc 1', attack: 'atk:unarmed' }] });
+  expect(rolled).toEqual(['atk:unarmed']); expect(T.say.join()).toMatch(/hits Orc 1 with Unarmed strike for 3/);
+});

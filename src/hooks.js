@@ -16,14 +16,14 @@ export function speedsOf(text) {
   for (const part of s.split(',')) { const m = /^\s*(?:(burrow|climb|fly|swim|walk)\s+)?(\d+)\s*ft/i.exec(part); if (m) out[(m[1] || 'walk').toLowerCase()] = +m[2]; }
   return out;
 }
-/** The character's weapon attacks for a map: [{key, label, bonus, ranged, reach, damageKey}]. Reach is 5, or 10 with a reach weapon. */
+/** The character's weapon attacks for a map: [{key, label, bonus, ranged, reach, damageKey, flat?}]. Reach is 5, or 10 with a reach weapon; `flat` is the damage of an attack without damage dice. */
 export function attacksOf(ch, ref) {
   if (!ch) return [];
   const rows = sheetRolls(ch, ref), items = new Map((ch.items || []).map(i => [i.id, i]));
   return rows.filter(r => r.kind === 'ATTACK').map(r => {
     const id = r.key.replace(/^s?atk:/, ''), it = items.get(id), rec = it && ref && ref.weapon ? weaponRec(ref, it.name) : null;
     if (/^satk:/.test(r.key)) { const sp = spellNamed(ref, r); return { key: r.key, label: r.label, bonus: r.bonus, ...spellReach(sp), ...(sp && sp.level > 0 ? { slot: sp.level } : {}), spell: true, ...hitOf(ch, r, it, rec, ref), damageKey: r.key.replace(/^(s?)atk:/, '$1dmg:') }; }
-    return { key: r.key, label: r.label, bonus: r.bonus, ranged: r.tags.includes('ranged'), reach: bigWeapon(rec) ? 10 : 5, range: rangeIn(rec) || (r.tags.includes('ranged') ? 60 : 0), long: longIn(rec), thrown: thrownIn(rec), ...hitOf(ch, r, it, rec, ref), damageKey: r.key.replace(/^(s?)atk:/, '$1dmg:') };
+    return { key: r.key, label: r.label, bonus: r.bonus, ranged: r.tags.includes('ranged'), reach: bigWeapon(rec) ? 10 : 5, range: rangeIn(rec) || (r.tags.includes('ranged') ? 60 : 0), long: longIn(rec), thrown: thrownIn(rec), ...hitOf(ch, r, it, rec, ref), ...(r.flat ? { flat: r.flat } : {}), damageKey: r.key.replace(/^(s?)atk:/, '$1dmg:') };
   });
 }
 /** PD-365: the hands of a character for the table: every weapon and shield on the sheet with where it is now. {items: [{id, name, state: 'held'|'carried'|'dropped'|'stowed', need, kind, ranged, reach, range, thrown, key}], used, free}.

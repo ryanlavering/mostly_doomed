@@ -305,11 +305,13 @@ export function listedSpells(ch) {
   const mine = spellEntries(ch), names = new Set(mine.map(e => e.name.toLowerCase()));
   return [...mine, ...grantedSpells(ch).filter(g => !names.has(g.name.toLowerCase()))];
 }
+/** An attack that rolls no damage dice (an unarmed strike, a blowgun): what a hit deals, on the row and in its notes. There is no damage row to roll, and a critical hit has no dice to double. */
+const flatHit = (n, type, notes = []) => { const flat = Math.max(1, n); return { flat, notes: [...notes, { trait: 'weapon', name: 'Damage', text: `On a hit: ${flat}${type ? ' ' + type : ''} damage, no dice` }] }; };
 function refRows(ch, ref) {
   const out = [], design = ch.design ? { design: ch.design } : {}, d20 = [{ count: 1, sides: 20, ...design }], wield = wieldOf(ch, ref);
   if (!wield.list.length || /^monk$/i.test(String(ch.class || '').trim())) {   // unarmed strike: shown when no weapon is equipped (and always for a Monk); always trained; a Monk uses the better of Str and Dex and the martial arts die
     const mk = /^monk$/i.test(String(ch.class || '').trim()), ab = mk && modOf(ch, 'dex') > modOf(ch, 'str') ? 'dex' : 'str', m = modOf(ch, ab), P = [{ src: (ABILITY_NAMES[ab] || ab) + ' modifier', value: m }];
-    out.push({ key: 'atk:unarmed', kind: 'ATTACK', label: 'Unarmed strike attack', tags: ['attack', 'melee'], ability: ab, bonus: m + profOf(ch), terms: d20, parts: [...P, { src: 'Proficiency', value: profOf(ch) }], notes: [] });
+    out.push({ key: 'atk:unarmed', kind: 'ATTACK', label: 'Unarmed strike attack', tags: ['attack', 'melee'], ability: ab, bonus: m + profOf(ch), terms: d20, parts: [...P, { src: 'Proficiency', value: profOf(ch) }], ...(mk ? { notes: [] } : flatHit(1 + m, 'bludgeoning')) });
     if (mk) out.push({ key: 'dmg:unarmed', kind: 'DAMAGE', label: `Unarmed strike damage (1d${martialDie(levelOf(ch))} Martial Arts)`, tags: ['damage', 'melee'], ability: ab, bonus: m, terms: [{ count: 1, sides: martialDie(levelOf(ch)) }], parts: P, notes: [] });
   }
   const listed = new Set(listedSpells(ch).map(e => e.name.toLowerCase()));
@@ -339,7 +341,7 @@ function refRows(ch, ref) {
       else { notes.push({ trait: 'weapon', name: 'Not proficient', text: `Not proficient with ${w.name}: proficiency bonus not added` }); atkParts.push({ src: 'Not proficient', value: 0 }); }
       if (plus) { ab2 += plus; atkParts.push({ src: `+${plus} weapon`, value: plus }); }
       for (const f of styleFx(ch, 'attack', ctx)) if (f.kind === 'bonus') { ab2 += f.amount; atkParts.push({ src: f.src, value: f.amount }); notes.push({ trait: 'style', name: f.src, text: `${f.src}: ${f.amount > 0 ? '+' : ''}${f.amount} to this attack` }); }
-      out.push({ key: 'atk:' + it.id, kind: 'ATTACK', label: w.name + ' attack', tags: ['attack', tag], ability: ab, bonus: ab2, terms: d20, parts: atkParts, notes });
+      out.push({ key: 'atk:' + it.id, kind: 'ATTACK', label: w.name + ' attack', tags: ['attack', tag], ability: ab, bonus: ab2, terms: d20, parts: atkParts, notes, ...(!dt && /^\d+$/.test(String(w.damage || '').trim()) ? flatHit(+w.damage + m + plus, w.damageType, notes) : {}) });
       const dmgRow = (key, label, dice, c2, offhand) => {
         const terms = diceTerms(dice); if (!terms) return;
         let dm = m, parts = [{ src: (ABILITY_NAMES[ab] || ab) + ' modifier', value: m }]; const dn = [];

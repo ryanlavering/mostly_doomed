@@ -4,7 +4,7 @@ import { twoPlayers, until } from './helpers/table.mjs';
 import { game } from '../src/table/pd-game.js';
 import { encode } from '../src/map/grid.js';
 import { capture, restoreOp } from '../src/table/snapshot.js';
-import { tickBots, meOf } from '../src/table/botrun.js';
+import { playTurn, tickBots, meOf } from '../src/table/botrun.js';
 import { plan } from '../src/table/bots.js';
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -71,6 +71,7 @@ test('@quick fighters attack, the others run, monsters may go for them but not f
   const W = fight({ awake: false, fights: false }); free(W); W.t.submit('g/npc', { key: 'n:Old Bram', wake: true }); W.t.submit('g/npc', { key: 'n:Old Bram', mode: 'fight' }); expect(W.g().npcs['n:Old Bram'].hp.cur).toBe(1);   // woken at 1 HP and told to fight: closes in and attacks (run 13 friction 019)
   W.t.submit('g/place', { key: 'm:Orc 1', x: 6, y: 3 }); expect(plan(W.g(), meOf(W.g(), 'n:Old Bram', pd)).map(s => s.t)).toEqual(['move', 'attack', 'endturn']); W.t.submit('g/npc', { key: 'n:Old Bram', mode: 'flee' }); expect(plan(W.g(), meOf(W.g(), 'n:Old Bram', pd)).some(s => s.t === 'attack')).toBe(false);
   const U = fight({ awake: false }); free(U); U.t.submit('g/place', { key: 'm:Orc 1', x: 5, y: 3 }); expect((plan(U.g(), meOf(U.g(), 'm:Orc 1', pd)).find(s => s.t === 'attack') || {}).target).not.toBe('n:Old Bram');
+  const Q = fight({ fights: false }); free(Q); Q.set(g => ({ ...g, enc: { ...g.enc, order: ['n:Old Bram', 'm:Orc 1'], turn: 0 } })); playTurn(Q.t, Q.g(), 'n:Old Bram', pd, { rng: () => 0.5, delay: 0, isDM: true, steps: [{ t: 'dodge' }] }); expect(Q.g().enc.stance['n:Old Bram'].dodge).toBeTruthy();   // cornered: they dodge (run 16, 027)
   const S = fight({ fights: false }); free(S); S.t.submit('g/place', { key: 'm:Orc 1', x: 25, y: 3 }); S.t.submit('g/join', { key: 'n:Old Bram', total: 12 }); S.t.submit('g/endturn');
   tickBots(S.t, S.g(), pd, {}, { rng: () => 0.5, delay: 0 }); await wait(20); expect(S.g().found).toHaveLength(1); expect(S.g().enc.order[S.g().enc.turn]).toBe('m:Orc 1'); expect(S.g().elog.join()).toContain('gets away safely');
 });

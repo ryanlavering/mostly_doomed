@@ -52,8 +52,9 @@ test('@quick damage rows: versatile, dueling, great weapon fighting, off-hand', 
   expect(rows(mk({}, ['Shortsword', 'Longsword']))['dmg:i1'].bonus).toBe(3);          // not two light weapons: both normal
 });
 test('@quick unarmed strike, Defense style, and the notes a weapon roll carries', () => {
-  expect(rows(mk())['atk:unarmed'].bonus).toBe(3 + 3); expect(rows(mk())['dmg:unarmed']).toBeUndefined();
-  const monk = mk({ class: 'Monk', level: 5, stats: { str: { base: 10 }, dex: { base: 16 } } }); expect(rows(monk)['atk:unarmed'].bonus).toBe(3 + 3); expect(rows(monk)['dmg:unarmed'].terms).toEqual([{ count: 1, sides: 6 }]); expect(rows(monk)['dmg:unarmed'].bonus).toBe(3);
+  expect(rows(mk())['atk:unarmed'].bonus).toBe(3 + 3); expect(rows(mk())['dmg:unarmed']).toBeUndefined(); expect(rows(mk())['atk:unarmed'].flat).toBe(1 + 3); expect(rows(mk())['atk:unarmed'].notes[0].text).toBe('On a hit: 4 bludgeoning damage, no dice');   // run 16, 027
+  expect(rows(mk({ stats: { str: { base: 6 } } }))['atk:unarmed'].flat).toBe(1);
+  const monk = mk({ class: 'Monk', level: 5, stats: { str: { base: 10 }, dex: { base: 16 } } }); expect(rows(monk)['atk:unarmed'].bonus).toBe(3 + 3); expect(rows(monk)['dmg:unarmed'].terms).toEqual([{ count: 1, sides: 6 }]); expect(rows(monk)['dmg:unarmed'].bonus).toBe(3); expect(rows(monk)['atk:unarmed'].flat).toBeUndefined();
   expect(acOf(mk({ traits: ['style-defense'] }, ['Chain mail']), ref).ac).toBe(17); expect(acOf(mk({ traits: ['style-defense'] }), ref).ac).toBe(12);   // armor on only
   const arch = rows(mk({ class: 'Ranger', traits: ['style-archery'] }, ['Longbow']))['atk:i0']; expect(arch.notes.map(n => n.text).join()).toMatch(/Archery: \+2/);
   const gwf = rows(mk({ traits: ['style-gwf'] }, ['Greatsword']))['dmg:i0']; const out = resolveRoll({ terms: gwf.terms, mod: gwf.bonus, ability: 'str', sheet: true }, mk({ traits: ['style-gwf'] }), gwf.tags);
