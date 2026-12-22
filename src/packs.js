@@ -37,6 +37,7 @@ function cleanMonster(m) {
   const cr = str(m.cr, 8); if (/^(\d+|\d+\/\d+)$/.test(cr)) o.cr = cr;
   if (isInt(m.xp, 0, 10_000_000)) o.xp = m.xp;
   if (isInt(m.passive, 0, 40)) o.passive = m.passive;
+  for (const k of ['resist', 'immune', 'vulnerable']) if (Array.isArray(m[k])) { const v = m[k].map(x => str(x, 48).toLowerCase()).filter(Boolean).slice(0, 13); if (v.length) o[k] = v; }   // damage types, some with a condition: "piercing (nonmagical, not silvered)" (PD-368)
   if (m.abilities && typeof m.abilities === 'object') { const a = {}; for (const k of ['str', 'dex', 'con', 'int', 'wis', 'cha']) if (isInt(m.abilities[k], 0, 40)) a[k] = m.abilities[k]; if (Object.keys(a).length) o.abilities = a; }
   if (Array.isArray(m.attacks)) {
     const at = []; for (const a of m.attacks.slice(0, PACK_LIMITS.attacks)) { if (!a || !str(a.name, 40) || !isInt(a.toHit, -10, 30) || !DICE.test(String(a.damage || ''))) continue; at.push({ name: str(a.name, 40), kind: str(a.kind, 30), toHit: a.toHit, damage: a.damage, ...(str(a.type, 24) ? { type: str(a.type, 24) } : {}) }); }

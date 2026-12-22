@@ -2,7 +2,9 @@
 // Reach, speed and size are plain numbers in feet so a map can use them without parsing text.
 import { sheetRolls, saveBonus, castingAbility } from './characters.js';
 import { modOf, profOf } from './sheetmath.js';
-import { handsOf } from './weapons.js';
+import { handsOf, weaponRec } from './weapons.js';
+import { bonusOf } from './armor.js';
+import { magicOf } from './magicitems.js';
 
 const bigWeapon = w => /\breach\b/i.test((w && w.properties) || '');
 /** Feet a creature's speed text gives for walking: "30 ft., swim 40 ft." -> 30; "fly 60 ft." only -> 0. */
@@ -20,8 +22,8 @@ export function attacksOf(ch, ref) {
   if (!ch) return [];
   const rows = sheetRolls(ch, ref), items = new Map((ch.items || []).map(i => [i.id, i]));
   return rows.filter(r => r.kind === 'ATTACK').map(r => {
-    const id = r.key.replace(/^s?atk:/, ''), it = items.get(id), rec = it && ref && ref.weapon ? ref.weapon(String(it.name || '').replace(/^\+\d\s+/, '')) : null;
-    return { key: r.key, label: r.label, bonus: r.bonus, ranged: r.tags.includes('ranged'), reach: bigWeapon(rec) ? 10 : 5, range: rangeIn(rec) || (r.tags.includes('ranged') ? 60 : 0), thrown: thrownIn(rec), damageKey: r.key.replace(/^(s?)atk:/, '$1dmg:') };
+    const id = r.key.replace(/^s?atk:/, ''), it = items.get(id), rec = it && ref && ref.weapon ? weaponRec(ref, it.name) : null;
+    return { key: r.key, label: r.label, bonus: r.bonus, ranged: r.tags.includes('ranged'), reach: bigWeapon(rec) ? 10 : 5, range: rangeIn(rec) || (r.tags.includes('ranged') ? 60 : 0), thrown: thrownIn(rec), ...hitOf(ch, r, it, rec, ref), damageKey: r.key.replace(/^(s?)atk:/, '$1dmg:') };
   });
 }
 /** PD-365: the hands of a character for the table: every weapon and shield on the sheet with where it is now. {items: [{id, name, state: 'held'|'carried'|'dropped'|'stowed', need, kind, ranged, reach, range, thrown, key}], used, free}.
@@ -34,6 +36,14 @@ export function handsView(ch, ref, o = {}) {
   };
   return { items: [...h.held.map(x => row(x, 'held')), ...h.carried.map(x => row(x, 'carried')), ...h.dropped.map(x => row(x, 'dropped')), ...h.stowed.map(x => row(x, 'stowed'))], used: h.used, free: 2 - h.used };
 }
+/** What an attack deals and with what: {type, how} for damageTaken. A spell's type comes from its text and is never "nonmagical"; a Monk's fists count as magical from level 6. */
+const hitOf = (ch, r, it, rec, ref) => {
+  if (/^satk:/.test(r.key)) { const sp = ref && ref.spell ? ref.spell(String(r.label).replace(/ spell attack.*$/, '')) : null, m = /\d+d\d+\s+(\w+)\s+damage/i.exec((sp && sp.text) || ''); return { type: m ? m[1].toLowerCase() : '', how: {} }; }
+  if (!it) return { type: 'bludgeoning', how: { weapon: true, ...(/monk/i.test(ch.class || '') && Number(ch.level) >= 6 ? { magic: true } : {}) } };
+  return { type: String((rec && rec.damageType) || '').toLowerCase(), how: howOf(it) };
+};
+/** What a weapon is made of, from its name: "Longsword +1", "Silvered dagger", "Adamantine mace", or a known magic item. */
+const howOf = it => { const n = String((it && it.name) || ''); return { weapon: true, ...(bonusOf(it || {}) > 0 || /\bmagic(al)?\b/i.test(n) || magicOf(n) ? { magic: true } : {}), ...(/silver/i.test(n) ? { silvered: true } : {}), ...(/adamant/i.test(n) ? { adamantine: true } : {}) }; };
 /** A weapon record's normal range in feet ("thrown (range 20/60)" is 20), and whether it is a melee weapon that can be thrown. */
 const rangeIn = rec => { const m = rec && /range\s+(\d+)/i.exec(rec.properties || ''); return m ? +m[1] : 0; };
 const thrownIn = rec => !!rec && /thrown/i.test(rec.properties || '') && /melee/i.test(rec.category || '');
@@ -42,7 +52,7 @@ const weaponNamed = (ref, n) => { if (!ref || !ref.weapon) return null; const w 
 export function monsterInfo(m, ref) {
   if (!m) return null;
   const mods = {}; for (const a of ['str', 'dex', 'con', 'int', 'wis', 'cha']) mods[a] = Math.floor(((m.abilities && m.abilities[a]) ?? 10) / 2 - 5);
-  return { name: m.name, size: m.size || 'Medium', speed: walkSpeed(m.speed), speeds: speedsOf(m.speed), ac: m.ac, mods, attacks: (m.attacks || []).map(a => ({ name: a.name, ranged: /^ranged/i.test(a.kind || ''), thrown: /melee or ranged/i.test(a.kind || ''), range: /ranged/i.test(a.kind || '') ? rangeIn(weaponNamed(ref, a.name)) || (/^ranged/i.test(a.kind) ? 60 : 20) : 0, toHit: a.toHit, damage: a.damage, reach: Number.isInteger(a.reach) ? a.reach : 5 })) };
+  return { name: m.name, size: m.size || 'Medium', speed: walkSpeed(m.speed), speeds: speedsOf(m.speed), ac: m.ac, mods, attacks: (m.attacks || []).map(a => ({ name: a.name, ranged: /^ranged/i.test(a.kind || ''), thrown: /melee or ranged/i.test(a.kind || ''), range: /ranged/i.test(a.kind || '') ? rangeIn(weaponNamed(ref, a.name)) || (/^ranged/i.test(a.kind) ? 60 : 20) : 0, toHit: a.toHit, damage: a.damage, type: a.type || '', reach: Number.isInteger(a.reach) ? a.reach : 5 })) };
 }
 /** The modifier a target adds to a saving throw: a character's sheet number, or a monster's ability modifier. */
 export function saveModOf(target, ability) {
@@ -51,7 +61,7 @@ export function saveModOf(target, ability) {
 }
 
 const PHYSICAL = ['bludgeoning', 'piercing', 'slashing'];
-/** Damage types a character resists, is vulnerable to or is immune to: Rage (physical) while raging, a Dwarf's poison, a Tiefling's fire. Pack monsters carry no resistance data yet, so a creature row has none unless the row says (resist / vulnerable / immune arrays). */
+/** Damage types a character resists, is vulnerable to or is immune to: Rage (physical) while raging, a Dwarf's poison, a Tiefling's fire. A monster's record says its own (resist / vulnerable / immune arrays, PD-368). */
 export function resistancesOf(who) {
   const out = { resist: new Set(), vulnerable: new Set(), immune: new Set() }; if (!who) return out;
   for (const k of ['resist', 'vulnerable', 'immune']) for (const t of Array.isArray(who[k]) ? who[k] : []) out[k].add(String(t).toLowerCase());
@@ -61,11 +71,13 @@ export function resistancesOf(who) {
   return out;
 }
 /** What a hit of this type finally does: immunity 0, resistance half (rounded down), vulnerability double; resistance and vulnerability cancel. */
-export function damageTaken(amount, type, res) {
+/** `how` describes a weapon hit: {weapon: true, magic, silvered, adamantine}. "(nonmagical...)" entries count only against a weapon that is not magical (nor made of the named metal). */
+export function damageTaken(amount, type, res, how = {}) {
   const n = Math.max(0, Math.floor(+amount || 0)), t = String(type || '').toLowerCase();
   if (!t || !res) return { applied: n, why: '' };
-  if (res.immune.has(t)) return { applied: 0, why: 'immune' };
-  const r = res.resist.has(t), v = res.vulnerable.has(t);
+  const has = set => { for (const e of set) { const m = /^(\w+)(?: \(nonmagical(?:, not (\w+))?\))?$/.exec(e); if (!m || m[1] !== t) continue; if (!e.includes('(') || (how.weapon && !how.magic && !(m[2] && how[m[2]]))) return true; } return false; };
+  if (has(res.immune)) return { applied: 0, why: 'immune' };
+  const r = has(res.resist), v = has(res.vulnerable);
   if (r && !v) return { applied: Math.floor(n / 2), why: 'resistant' }; if (v && !r) return { applied: n * 2, why: 'vulnerable' };
   return { applied: n, why: '' };
 }

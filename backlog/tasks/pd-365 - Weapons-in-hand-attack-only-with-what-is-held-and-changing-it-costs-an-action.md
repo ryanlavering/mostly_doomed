@@ -3,10 +3,10 @@ id: PD-365
 title: >-
   Weapons in hand: attack only with what is held, and changing it costs an
   action
-status: To Do
+status: Needs Review
 assignee: []
 created_date: '2026-12-21T23:29:00Z'
-updated_date: '2026-12-21T23:30:00Z'
+updated_date: '2026-12-22T03:25:00Z'
 labels:
   - v5.1
 dependencies: []

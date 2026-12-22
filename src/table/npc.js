@@ -7,7 +7,7 @@ const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
 const say = (g, text) => ({...g, elog: [...(g.elog || []), text].slice(-8)});
 export const isAlly = k => typeof k === 'string' && k[0] === 'n';
 export const plainName = label => String(label || 'Captive').replace(/\s*\(.*\)$/, '').slice(0, 36);
-export const NPC = {fighter: {hp: 9, ac: 11, mod: 1, atk: {key: 'n0', label: 'Club', reach: 5, bonus: 3, dmg: '1d6+1'}}, commoner: {hp: 4, ac: 10, mod: 0, atk: {key: 'n0', label: 'Improvised weapon', reach: 5, bonus: 2, dmg: '1d4'}}};
+export const NPC = {fighter: {hp: 9, ac: 11, mod: 1, atk: {key: 'n0', label: 'Club', type: 'bludgeoning', how: {weapon: true}, reach: 5, bonus: 3, dmg: '1d6+1'}}, commoner: {hp: 4, ac: 10, mod: 0, atk: {key: 'n0', label: 'Improvised weapon', type: 'bludgeoning', how: {weapon: true}, reach: 5, bonus: 2, dmg: '1d4'}}};
 export const statsOf = n => n && n.fights ? NPC.fighter : NPC.commoner;
 const cname = (g, k) => k[0] === 'c' ? ((Object.values(g.cards || {}).find(c => c.card && c.card.cid === k.slice(2)) || {card: {}}).card || {}).name || 'Someone' : k.slice(2);
 export const carriedBy = (g, key) => Object.keys(g.npcs || {}).find(n => g.npcs[n].by === key) || null;

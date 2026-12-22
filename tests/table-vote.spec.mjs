@@ -85,10 +85,9 @@ test('two devices: ask, vote, change a vote, close, read the result, dismiss', a
   await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
   await b.setViewportSize({ width: 390, height: 844 });
   await page.setViewportSize({ width: 390, height: 844 });
-  const shot = async (loc, path) => { const bb = await loc.boundingBox(); await loc.page().screenshot({ path, clip: bb }); };
+  const shot = (loc, path) => expect(async () => { await loc.scrollIntoViewIfNeeded({ timeout: 1000 }); const clip = await loc.boundingBox(); await loc.page().screenshot({ path, clip }); }).toPass({ timeout: 10000 });   // the drawer may be redrawn between the steps
   const ask = b.locator('#tabledrawer [data-key="askvote"]');
   await expect(ask).toBeVisible();
-  await ask.scrollIntoViewIfNeeded();
   await shot(ask, 'test-results/shots/vote-ask-player-390.png');
   await ask.locator('input').fill('Take the north door?');
   await ask.getByRole('button', { name: 'Ask the table' }).click();
@@ -100,7 +99,6 @@ test('two devices: ask, vote, change a vote, close, read the result, dismiss', a
   await expect(dmCard.locator('[data-vote-tally]')).toHaveText('Yes 1 · No 1 · 0 waiting');
   await bCard.getByRole('button', { name: 'Yes', exact: true }).click();   // changed their mind
   await expect(bCard.locator('[data-vote-tally]')).toHaveText('Yes 2 · No 0 · 0 waiting');
-  await dmCard.scrollIntoViewIfNeeded();
   await shot(dmCard, 'test-results/shots/vote-open-dm-390.png');
   await expect(bCard.getByRole('button', { name: 'Close vote' })).toBeVisible();   // the asker can close
   await dmCard.getByRole('button', { name: 'Close vote' }).click();

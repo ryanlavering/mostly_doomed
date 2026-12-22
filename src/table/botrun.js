@@ -28,7 +28,7 @@ export function meOf(g, key, pd) {
   if (isAlly(key)) { const n = (g.npcs || {})[key] || {}, st = statsOf(n); return { key, hp: n.hp ? n.hp.cur : 1, maxHp: n.hp ? n.hp.max : 1, speed: 30, role: 'melee', flee: n.mode === 'flee', attacks: [st.atk] }; }
   if (isMonsterKey(key)) {
     const row = ((pd.bag.init || {}).rows || []).find(r => r.name === key.slice(2)), info = pd.monsterInfo(baseName(key.slice(2))) || {};
-    const at = (info.attacks || []).filter(a => a.damage).map((a, i) => ({ key: 'm' + i, label: a.name, reach: a.reach || 5, ranged: !!a.ranged, thrown: !!a.thrown, range: a.range || (a.ranged ? 60 : 0), bonus: a.toHit, dmg: a.damage }));
+    const at = (info.attacks || []).filter(a => a.damage).map((a, i) => ({ key: 'm' + i, label: a.name, reach: a.reach || 5, ranged: !!a.ranged, thrown: !!a.thrown, range: a.range || (a.ranged ? 60 : 0), type: a.type, how: { weapon: true }, bonus: a.toHit, dmg: a.damage }));
     return { key, hp: row && row.hp ? row.hp.cur : (loose[key] ?? 7), maxHp: row && row.hp ? row.hp.max : 7, speed: info.speed || 30, role: at.length && at.every(x => x.ranged) ? 'ranged' : 'melee', attacks: at.length ? at : [{ key: 'm0', label: 'Strike', reach: 5, bonus: 3, dmg: '1d6' }] };
   }
   const cid = key.slice(2), ch = (pd.bag.characters || []).find(c => c.id === cid), card = (entryOf(g, key) || [0, {}])[1].card || {};
@@ -78,7 +78,7 @@ const held = new Map();
 export function oaAttack(g, key, pd) {
   const me = meOf(g, key, pd), melee = (me.attacks || []).find(x => !x.ranged); if (melee) return melee;
   const ch = ((pd.bag && pd.bag.characters) || []).find(c => c.id === key.slice(2)), info = isMonsterKey(key) ? pd.monsterInfo(baseName(key.slice(2))) || {} : {}, str = isMonsterKey(key) ? (info.mods || {}).str || 0 : Math.floor((((ch && ch.stats) || {}).str ?? 10) / 2 - 5), level = Number((ch && ch.level) || ((entryOf(g, key) || [0, { card: {} }])[1].card || {}).level) || 1;
-  return { key: 'unarmed', label: 'Unarmed strike', reach: 5, bonus: str + 2 + Math.floor((level - 1) / 4), dmg: Math.max(1, 1 + str) };
+  return { key: 'unarmed', label: 'Unarmed strike', type: 'bludgeoning', how: { weapon: true }, reach: 5, bonus: str + 2 + Math.floor((level - 1) / 4), dmg: Math.max(1, 1 + str) };
 }
 /** The reactor's opportunity attack: rolled against AC, damage applied, reaction spent. False when there is nothing to roll (the reaction is spent anyway). */
 export function takeOA(t, g, o, pd, opts = {}) {
@@ -123,8 +123,10 @@ export function playTurn(t, g, key, pd, { rng = Math.random, say: say0 = () => {
       const arm = at.label && at.key !== 'improv' ? ` with ${String(at.label).replace(/\s*\(.*\)$/, '').slice(0, 24)}` : '';
       if (!hit) { say(`${name(key)} attacks ${name(s.target)}${arm}: ${total} misses.`); toss(); continue; }   // the AC stays the DM's (run 8)
       if (key[0] === 'c' && at.damageKey) { const r = pd.rollAttack(key.slice(2), at.damageKey); dmg = r && r.ok ? r.total : 1; } else dmg = rollDice(nat20 ? critDice(at.dmg) : at.dmg, rng);
+      const tt = s.target, res = pd.damageFor && at.type && !isAlly(tt) ? pd.damageFor(isMonsterKey(tt) ? { monster: baseName(tt.slice(2)) } : { cid: tt.slice(2) }, dmg, at.type, at.how) : null;   // resistance, immunity, vulnerability (PD-368)
+      const typed = res && res.why ? (res.why === 'immune' ? ` (immune to ${at.type})` : ` (${res.why} to ${at.type}: ${res.why === 'resistant' ? 'half' : 'double'} of ${dmg})`) : ''; if (res) dmg = res.applied;
       const h = hurt(g, s.target, dmg, pd, t, isDM);
-      say(`${name(key)} hits ${name(s.target)}${arm}${nat20 ? ' (critical)' : ''} for ${dmg}${h.note || ''}.`);
+      say(`${name(key)} hits ${name(s.target)}${arm}${nat20 ? ' (critical)' : ''} for ${dmg}${typed}${h.note || ''}.`);
       toss();
       if (h.down && isDM) t.submit('g/down', { key: s.target, ...(h.dead ? { dead: true } : {}) });
     } else if (s.t === 'heal') {   // Cure Wounds from a real slot when the sheet has slots, else a stand-in (1d8+2, three a fight)

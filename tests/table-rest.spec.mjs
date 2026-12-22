@@ -4,7 +4,7 @@ import { game } from '../src/table/pd-game.js';
 import { twoPlayers, until, randomIntoParty } from './helpers/table.mjs';
 
 /** The drawer is rebuilt on every op, so a locator screenshot can lose its element mid-capture: clip the page to the box instead. */
-const shot = async (loc, path) => { const bb = await loc.boundingBox(), pg = loc.page(); await pg.screenshot({ path, clip: bb }); };
+const shot = (loc, path) => expect(async () => { await loc.scrollIntoViewIfNeeded({ timeout: 1000 }); const clip = await loc.boundingBox(); await loc.page().screenshot({ path, clip }); }).toPass({ timeout: 10000 });   // the drawer may be redrawn between the steps
 const ctx = { host: 'dm', isActive: () => true };
 let S = 0;
 const op = (k, d, a = 'dm') => ({ k, d, a, s: ++S }), red = (g, o) => game.reduce(g, o, ctx);
@@ -77,7 +77,6 @@ test('the DM offers a long rest; the seat rests at once; the other device takes 
   await page.setViewportSize({ width: 390, height: 844 });
   const offer = page.locator('#tabledrawer [data-key="restoffer"]');
   await expect(offer).toBeVisible();
-  await offer.scrollIntoViewIfNeeded();
   await shot(offer, 'test-results/shots/rest-offer-dm-390.png');
   await offer.getByRole('button', { name: 'Long' }).click();
   await until(page, () => !!window.__pdTable.view().game.rest);
@@ -85,7 +84,6 @@ test('the DM offers a long rest; the seat rests at once; the other device takes 
   await b.setViewportSize({ width: 390, height: 844 });
   const prompt = b.locator('#tabledrawer [data-key="fx"]');
   await expect(prompt).toContainText('Take a long rest now?');
-  await prompt.scrollIntoViewIfNeeded();
   await shot(prompt, 'test-results/shots/rest-prompt-player-390.png');
   const hp0 = await b.evaluate(() => window.__pd.charOps.list().find(c => c.name === 'Thorn').hp.cur);
   expect(hp0).toBe(14);

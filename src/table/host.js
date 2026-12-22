@@ -24,6 +24,7 @@ export const HOST_MEMBERS = {
   attacksOf:       { group: 'rules',      doc: 'A character\'s attacks: [{key, label, bonus, ranged, reach, damageKey}].' },
   handsOf:         { group: 'rules',      doc: 'What a character holds: [{id, name, state: held|carried|dropped|stowed, need, kind, key, ranged, reach, range, thrown}] (PD-365); {equip, unequip, undrop} asks what it would be.' },
   monsterInfo:     { group: 'rules',      doc: 'Stat summary for a monster name: size, speed, ability mods, attacks, AC.' },
+  damageFor:       { group: 'rules',      doc: 'Damage of a type against {cid} or {monster}: {applied, why} after resistance, immunity or vulnerability.' },
   monsterPool:     { group: 'rules',      doc: 'Every monster record from the loaded packs, for scene population.' },
   nextTurn:        { group: 'rules',      doc: 'Advance the initiative tracker one turn; returns the tracker rows.' },
   healFor:         { group: 'rules',      doc: 'Where a support bot\'s heal comes from: {kind:"slot"|"standin"|"none"}.' },

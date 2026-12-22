@@ -1,10 +1,10 @@
 ---
 id: PD-363
 title: Rescued captive joins the fight, retreats, or is carried
-status: To Do
+status: Needs Review
 assignee: []
 created_date: '2026-12-21T23:17:00Z'
-updated_date: '2026-12-21T23:21:00Z'
+updated_date: '2026-12-22T03:25:00Z'
 labels:
   - v5.1
 dependencies: []
