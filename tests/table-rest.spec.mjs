@@ -184,3 +184,24 @@ test('@quick a bot with dice that is not below half spends none; an odd Hit Dice
   expect(red(g, op('g/resthd', { cid: 'a', n: 0, hp: 7 }, 'p1'))).toBe(g);
   expect(red(g, op('g/resthd', { cid: 'a', n: 2, hp: 7 }, 'p1')).elog.at(-1)).toBe('Rook spends 2 Hit Dice and regains 7 HP.');
 });
+
+test('PD-373 in the real page, phone width: a seat is offered its Hit Dice, a tap heals, Done tells the table', async ({ app, page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await app.open({ query: 'tablenet=loopback' }); await app.nav.toPlay(); await page.click('#partybtn'); await expect(page.locator('#tabledrawer')).toBeVisible(); await until(page, () => window.__pdTable);
+  await page.evaluate(() => window.__pdTable.start('Dana')); await until(page, () => window.__pdTable.view().ready && window.__pdTable.view().game.dm);
+  const cid = await page.evaluate(() => { const o = window.__pd.charOps, id = o.create('Vex'); o.edit(id, { hp: { max: 30, cur: 3 }, hitDie: 8, level: 4, class: 'Rogue' }); window.__pdTable.submit('g/seat', { bot: false, card: { cid: id, name: 'Vex', hp: { cur: 3, max: 30 } } }); return id; });
+  await until(page, c => Object.values(window.__pdTable.view().game.cards).some(x => x.card.cid === c), cid);
+  await page.evaluate(() => window.__pdTable.submit('g/rest', { kind: 'short' }));
+  const card = page.locator('#tabledrawer [data-key="hd"]'); await expect(card).toContainText('Vex: 3/30 HP'); await expect(card).toContainText('4 left');
+  await shot(card, 'test-results/shots/pd373-hitdice.png');
+  const box = await card.boundingBox(); expect(box.x).toBeGreaterThanOrEqual(0); expect(box.x + box.width).toBeLessThanOrEqual(390);
+  await card.getByRole('button', { name: /Spend a Hit Die/ }).click(); await expect(card).toContainText('3 left');
+  expect(await page.evaluate(c => window.__pd.charOps.find(c).hp.cur, cid)).toBeGreaterThan(3);
+  await card.getByRole('button', { name: 'Done' }).click(); await expect(card).toHaveCount(0);
+  await until(page, () => (window.__pdTable.view().game.elog || []).some(x => /Vex spends 1 Hit Die and regains \d+ HP/.test(x)));
+});
+test('@quick PD-373: a fight closes an open Hit Dice offer', async () => {
+  const { tickRest, hd } = await import('../src/table/restpane.js'), sent = []; hd.clear(); hd.set('a', { n: 1, hp: 5 });
+  const pd = { charOps: { list: () => [], hitDice: () => ({ name: 'Vex', die: 8, left: 2, cur: 5, max: 20 }) } };
+  tickRest({ submit: (k, d) => { sent.push([k, d]); return true; } }, { cards: {}, enc: { phase: 'combat' } }, 'dm', true, pd); expect(hd.size).toBe(0); expect(sent).toEqual([['g/resthd', { cid: 'a', n: 1, hp: 5 }]]);
+});

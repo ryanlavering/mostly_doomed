@@ -57,7 +57,7 @@ export function renderRest({ table: t, g, isDM, $ }) {
 
 /** Seats on the DM device and bot-played characters on their own device rest at once. */
 export function tickRest(t, g, me, isDM, pd) {
-  for (const cid of [...hd.keys()]) if (!hdOpen(hdInfo(pd, cid))) flushHd(t, cid);   // full HP or no dice left: the offer ends by itself
+  for (const cid of [...hd.keys()]) if (inFight(g) || !hdOpen(hdInfo(pd, cid))) flushHd(t, cid);   // full HP, no dice left or a fight: the offer ends by itself
   const r = g.rest; if (!r || !pd || !pd.charOps || typeof pd.charOps.list !== 'function') return;
   const mine = new Set(pd.charOps.list().map(c => c.id));
   for (const row of r.rows) {
