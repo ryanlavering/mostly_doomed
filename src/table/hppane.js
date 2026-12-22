@@ -27,7 +27,7 @@ export function changeHp(t, g, k, kind, n, pd, isDM) {
     return `${who} ${word}.`;
   }
   const h = hurt(g, k, n, pd, t, isDM);
-  if (h.down && isDM && inOrder && !g.enc.down[k]) t.submit('g/down', { key: k, ...(h.dead ? { dead: true } : {}) });
+  if (h.down && isDM && (inOrder ? !g.enc.down[k] : k[0] === 'c' && !!g.pos[k] && !(g.dying && g.dying[k]))) t.submit('g/down', { key: k, ...(h.dead ? { dead: true } : {}) });
   return `${who} ${word}${h.note || ''}.`;
 }
 /** The HP button for a row, and (when tapped) the editor that goes under it: [button|null, editor|null]. */

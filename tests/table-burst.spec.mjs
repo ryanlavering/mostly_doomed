@@ -63,3 +63,8 @@ test('a death still to be dealt with comes back after a reload, and does not com
   tickBurst(t, g, true, pd); expect(renderBurst({ table: t, g, isDM: true, pd, $ })).toBeNull();   // the table has not answered yet
   g = { ...g, enc: { ...g.enc, burst: [] } }; tickBurst(t, g, true, pd); expect(renderBurst({ table: t, g, isDM: true, pd, $ })).toBeNull();
 });
+
+test('@quick a captive in the area is named on the card', async () => {
+  const { captivesIn } = await import('../src/table/burstpane.js'), a = clean(areaFor({ x: 9, y: 3, sz: 1 }, DEATHS.Magmin), 20, 20), l = (x, y, kind = 'npc') => ({ id: 'q', x, y, kind, label: 'Odalys (bound)' });
+  expect(captivesIn({ loot: [l(9, 5)] }, a)).toEqual(['Odalys']); expect(captivesIn({ loot: [l(9, 6)] }, a)).toEqual([]); expect(captivesIn({ loot: [l(9, 5, 'loot')] }, a)).toEqual([]);
+});

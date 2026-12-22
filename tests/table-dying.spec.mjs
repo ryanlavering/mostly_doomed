@@ -154,3 +154,18 @@ test('damage at 0 HP: one failure, two from a critical hit, dead at the maximum,
   const sent = [], t = { submit: (k, d) => sent.push([k, d]), view: () => ({ me: 'dm' }) }, pd = { bag: {} }; for (const a of [[3, false], [3, true], [8, false], [0, false]]) hurt(fight(), 'c:a', a[0], pd, t, true, a[1]);
   expect(sent).toEqual([['g/dfail', { key: 'c:a', n: 1 }], ['g/dfail', { key: 'c:a', n: 2 }], ['g/dfail', { key: 'c:a', n: 1, dead: true }]]);
 });
+
+// Run 11, friction 020: a character who falls with no fight running is down and dying too.
+test('falling outside a fight: dying, their waiting move is off, and whoever is up sees to them once no death effect is left', () => {
+  let g = lastFoe(); g = red(g, op('g/queue', { key: 'c:b', path: [{ x: 2, y: 2 }] }, 'p2', 30)); expect(g.enc.queue).toHaveLength(1);
+  g = red(g, op('g/down', { key: 'c:b' }, 'dm', 31)); expect(g.dying['c:b']).toMatchObject({ st: 'dying', f: 0 }); expect(g.enc.queue).toEqual([]); expect(red(g, op('g/queue', { key: 'c:b', path: [{ x: 2, y: 2 }] }, 'p2', 32))).toBe(g);
+  const alone = red(g, op('g/burst', { name: 'Magmin 1' }, 'dm', 33)); expect(alone.dying['c:b']).toMatchObject({ st: 'dying', due: true });   // nobody is up: they roll
+  const calm = { ...fight(), dying: {}, enc: { phase: 'free', queue: [], order: [], down: {}, acts: {} } }, noFoes = { ...calm, pos: Object.fromEntries(Object.entries(calm.pos).filter(([k]) => k[0] === 'c')) };
+  const f = red(noFoes, op('g/down', { key: 'c:a' })); expect(f.dying['c:a'].st).toBe('stable'); expect(f.elog.at(-1)).toBe('Vex sees to Rook, who is stable.'); expect(red(noFoes, op('g/down', { key: 'c:a' }, 'p1'))).toBe(noFoes);
+  expect(red(f, op('g/dfail', { key: 'c:a', n: 1 })).dying['c:a']).toMatchObject({ st: 'stable', f: 1 });   // hurt again, and seen to again
+  expect(red(noFoes, op('g/down', { key: 'c:a', dead: true })).dying['c:a'].st).toBe('dead');
+});
+test('the DM\'s device notices a sheet at 0 HP outside a fight, once', () => {
+  const g0 = { ...fight(), dying: {}, enc: { phase: 'free', queue: [], order: [], down: {}, acts: {} } }, run = g => { const sent = []; tickBots({ view: () => ({ me: 'dm', host: 'dm', game: g }), submit: (k, d) => sent.push([k, d.key]) }, g, { bag: { characters: [] }, save() {} }, {}, { delay: 1e6 }); return sent.filter(([k]) => k === 'g/down'); };
+  expect(run(g0)).toEqual([['g/down', 'c:a']]); expect(run({ ...g0, dying: { 'c:a': { s: 0, f: 0, st: 'stable', due: false } } })).toEqual([]); expect(run({ ...g0, fx: [{ id: 'x', key: 'c:a', kind: 'heal', n: 1 }] })).toEqual([]);
+});

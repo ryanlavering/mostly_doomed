@@ -86,12 +86,14 @@ const passTurn = (g, e = g.enc) => {
   return turnStance({...g, reacted: without(g.reacted, k), enc: {...e, turn: nx.turn, round: e.round + (nx.wrapped ? 1 : 0), acts: {}}, ...(x && x.st === 'dying' ? {dying: {...g.dying, [k]: {...x, due: true}}} : {})}, k);
 };
 /** The dying when a fight is over: anyone still standing sees to them (and the list says so); with nobody up, they go on rolling death saves, one after another, unless the DM steps in (run 7 friction 028: they were silently saved). */
-const tend = g => {
+const tend = (g, calm = false) => {
   const down = Object.entries(g.dying || {}).filter(([, v]) => v.st === 'dying'); if (!down.length) return g;
   const helper = Object.keys(g.pos).find(k => !isMonsterKey(k) && !isOut(g, k));
   const next = {...g, dying: {...g.dying, ...Object.fromEntries(down.map(([k, v]) => [k, helper ? {...v, st: 'stable', due: false} : {...v, due: true}]))}};
-  return down.reduce((x, [k]) => say(x, helper ? `The fight is over: ${cname(g, helper)} sees to ${cname(g, k)}, who is stable.` : `The fight is over, but ${cname(g, k)} is still dying and nobody is up to help.`), next);
+  return down.reduce((x, [k]) => say(x, helper ? `${calm ? '' : 'The fight is over: '}${cname(g, helper)} sees to ${cname(g, k)}, who is stable.` : `${calm ? '' : 'The fight is over, but '}${cname(g, k)} is ${calm ? '' : 'still '}dying and nobody is up to help.`), next);
 };
+/** Somebody falls, or is hurt while down, with no fight running (a trap, a death effect after the last blow): whoever is up sees to them at once, unless a death effect is still to come (run 11 friction 020). */
+const settle = g => g.enc && (g.enc.phase === 'combat' || (g.enc.burst || []).length) ? g : tend(g, true);
 /** Allies step off the board once the fight is over; whether they were lying down is known only to the fight that ended. */
 const rescueAfter = (was, g) => {
   const r = rescued({...g, enc: was.enc}), helper = Object.keys(g.pos).find(k => k[0] === 'c' && !isOut({...g, enc: was.enc}, k)), lying = Object.keys(g.npcs || {}).filter(k => was.enc.down[k]);
@@ -187,6 +189,10 @@ export function reduceEnc(g, op, ctx, h) {   // h: {dm, owns(g, a, key), keyOk}
       return passTurn(x && x.due ? {...g, dying: {...g.dying, [k]: {...x, due: false}}} : g);
     }
     case 'g/down': {   // the DM marks a token down (or fled); the active token going down passes the turn; the last foe ends the fight
+      if (isDM && d.key && d.key[0] === 'c' && g.pos[d.key] && !(g.dying && g.dying[d.key]) && !(e && e.phase === 'combat')) {   // a character falls outside a fight: dying all the same, and any move they had waiting is off
+        const nk = Object.keys(g.npcs || {}).find(n => g.npcs[n].by === d.key), g1 = nk ? putDown(g, nk, openCell) : g, dead = d.dead === true;
+        return settle(say({...g1, dying: {...(g.dying || {}), [d.key]: {s: 0, f: dead ? 3 : 0, st: dead ? 'dead' : 'dying', due: false}}, ...(e ? {enc: {...e, queue: (e.queue || []).filter(q => q.key !== d.key)}} : {})}, `${cname(g, d.key)} is ${dead ? 'killed outright' : 'down and dying'}.`));
+      }
       if (!isDM || !e || e.phase !== 'combat' || !g.pos[d.key] || !e.order.includes(d.key)) return g;
       const wasActive = activeKey(g) === d.key;
       { const nk = Object.keys(g.npcs || {}).find(n => g.npcs[n].by === d.key); if (nk) g = putDown(g, nk, openCell); }   // whoever falls drops the one they carry
@@ -216,7 +222,7 @@ export function reduceEnc(g, op, ctx, h) {   // h: {dm, owns(g, a, key), keyOk}
       const x = g.dying && g.dying[d.key]; if (!isDM || !x || x.st === 'dead' || ![1, 2].includes(d.n)) return g;
       const was = x.st === 'stable' ? {s: 0, f: 0} : x, f = d.dead === true ? 3 : Math.min(3, was.f + d.n), st = f >= 3 ? 'dead' : 'dying';
       const o = say({...g, dying: {...g.dying, [d.key]: {s: was.s, f, st, due: st === 'dying' && !!x.due}}}, `${cname(g, d.key)} is hurt while down: ${st === 'dead' ? 'dead' : `${f} failed death save${f === 1 ? '' : 's'}`}.`);
-      return st === 'dead' && x.due ? onward(o, d.key) : o;
+      return st === 'dead' && x.due ? onward(o, d.key) : settle(o);
     }
     case 'g/stabilize': {   // the DM rules a dying character stable (a Medicine check, a spell, a potion)
       const x = g.dying && g.dying[d.key];

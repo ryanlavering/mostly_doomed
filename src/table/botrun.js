@@ -193,8 +193,9 @@ const safeNow = (g, k) => !Object.keys(g.pos).some(m => isMonsterKey(m) && !g.en
 export function tickBots(t, g, pd, state, opts = {}) {
   if (!g.enc || g.enc.phase !== 'combat') { for (const o of [loose, fled, healUses]) for (const k of Object.keys(o)) delete o[k]; held.clear(); }   // counts for one fight end with it
   { const v = t.view(), isDM0 = v.me === (g.dm || v.host), rng0 = opts.rng || Math.random, done = state.dsaved || (state.dsaved = {});   // death saves: a bot's or a DM-held seat's is rolled by the device that plays it; a healed character is brought back by the DM's device
-    if (isDM0 && g.enc && g.enc.phase === 'combat' && !g.enc.defeat) for (const k of g.enc.order) {   // a character whose sheet reaches 0 HP is marked down by the DM's device (so a person's character becomes dying too)
-      if (k[0] !== 'c' || g.enc.down[k] || !g.pos[k]) continue;
+    const fighting = !!g.enc && g.enc.phase === 'combat';
+    if (isDM0 && g.enc && (g.enc.phase === 'free' || (fighting && !g.enc.defeat))) for (const k of fighting ? g.enc.order : Object.keys(g.pos)) {   // a character whose sheet reaches 0 HP is marked down by the DM's device (so a person's character becomes dying too)
+      if (k[0] !== 'c' || !g.pos[k] || (fighting ? g.enc.down[k] : g.dying && g.dying[k])) continue;
       const hp0 = hpNow(g, k, pd, v.me, isDM0);
       if (hp0 && hp0.max > 0 && hp0.cur <= 0 && !(g.fx || []).some(f => f.key === k && f.kind === 'heal')) t.submit('g/down', { key: k });   // a heal on its way (a natural 20 on a death save) is not a second fall
     }

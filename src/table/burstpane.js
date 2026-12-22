@@ -3,9 +3,14 @@ import { deathOf, sentence, areaFor, newDeaths, takes } from './burst.js';
 import { changeHp } from './hppane.js';
 import { rollDice } from './botrun.js';
 import { nameOf } from './now.js';
+import { targets } from '../map/template.js';
+import { plainName } from './npc.js';
 
 const seen = {}, stood = {}; let open = [], told = [], tid = '';   // open: [{name, label, tpl}] on the DM's device only
 const areaOf = (g, b) => b.placed ? (g.tpl || []).find(x => x.spell === b.label) : null;
+
+/** Captives in the area. They have no HP on the board until they are freed, so the DM is told and decides (run 11 friction 020). */
+export const captivesIn = (g, a) => { const at = Object.fromEntries((g.loot || []).filter(l => l.kind === 'npc').map(l => [plainName(l.label), { x: l.x, y: l.y, sz: 1 }])); return targets(a, at); };
 
 export function tickBurst(t, g, isDM, pd) {
   const id = String((t.meta && t.meta.roomId) || ''); if (id !== tid) { tid = id; open = []; told = []; for (const o of [seen, stood]) for (const k of Object.keys(o)) delete o[k]; }
@@ -37,7 +42,8 @@ export function renderBurst({ table: t, g, isDM, pd, $ }) {
     const e = deathOf(b.name), a = areaOf(g, b), done = () => { open = open.filter(x => x !== b); if (((t.view().game.enc || {}).burst || []).some(x => x.name === b.name)) { told.push(b.name); t.submit('g/burst', { name: b.name }); } const x = areaOf(t.view().game, b); if (x) t.submit('g/tplclose', { id: x.id }); t.emit('state'); };
     const left = a && e.save ? a.hits.filter(k => a.saves[k] === undefined).length : 0;
     return $('div', { class: 'card', 'data-pending': '', 'data-burst': b.name }, $('h2', {}, `${b.name} dies: ${e.name}`), $('p', {}, sentence(e)),
-      a ? $('p', { class: 'muted' }, !a.hits.length ? 'Nobody is close enough.' : left ? `Roll the saves below first: ${left} to go.` : 'All saves are in.') : null,
+      a ? $('p', { class: 'muted' }, !a.hits.length ? captivesIn(g, a).length ? 'Nobody else is close enough.' : 'Nobody is close enough.' : left ? `Roll the saves below first: ${left} to go.` : 'All saves are in.') : null,
+      a && captivesIn(g, a).length ? $('p', { class: 'warn' }, `Also in the area: ${captivesIn(g, a).join(', ')} (captive). The table keeps no HP for a captive, so you say what happens to them.`) : null,
       $('div', { class: 'row' },
         !a ? $('button', { class: 'primary', onclick: () => { b.placed = true; t.submit('g/tpl', { ...areaFor(b.pos, e), spell: b.label, save: e.save, dc: e.dc }); } }, 'Show who is hit')
           : e.dmg && a.hits.length ? $('button', Object.assign({ class: 'primary', onclick: () => { apply(t, t.view().game, b, e, a, pd); done(); } }, left ? { disabled: '' } : {}), `Roll ${e.dmg} and apply`) : null,
