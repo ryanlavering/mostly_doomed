@@ -28,6 +28,7 @@ export function edges(g, key, target, why = '') {
   const by = Object.keys((g.enc && g.enc.stance) || {}).find(k => k !== key && monster(k) === monster(key) && stanceOf(g, k).help === target);
   if (by) adv.push(`${nameOf(g, by)} helps`);
   if (hidden) adv.push('unseen');
+  if (target[0] === 'c' && g.dying && g.dying[target]) { adv.push(`${nameOf(g, target)} is unconscious`); if (g.pos[key] && g.pos[target] && gap(g.pos[key], g.pos[target]) > 5) dis.push('lying down, and not next to you'); }   // SRD: unconscious and prone
   if (it.dodge && !hidden) dis.push(`${nameOf(g, target)} is dodging`);   // dodging helps only against an attacker the target can see
   if (me.mocked) dis.push(`${nameOf(g, key)} is stung by Vicious Mockery`);
   if (it.hide !== undefined) dis.push(`${nameOf(g, target)} is hidden`);
@@ -36,7 +37,7 @@ export function edges(g, key, target, why = '') {
 /** The same in words: '', 'advantage: ...', 'disadvantage: ...' or that they cancel. */
 export const edgeText = e => e.adv.length && e.dis.length ? `advantage (${e.adv.join(', ')}) and disadvantage (${e.dis.join(', ')}) cancel` : e.adv.length ? `advantage: ${e.adv.join(', ')}` : e.dis.length ? `disadvantage: ${e.dis.join(', ')}` : '';
 /** An attack by `key` on `target` would use something up (then the attacker's device sends g/struck). */
-export const usesUp = (g, key, target) => stanceOf(g, key).hide !== undefined || !!stanceOf(g, key).mocked || edges(g, key, target).adv.length > 0;
+export const usesUp = (g, key, target) => stanceOf(g, key).hide !== undefined || !!stanceOf(g, key).mocked || edges(g, key, target).adv.some(w => w.endsWith(' helps'));
 /** Dodging gives advantage on Dexterity saves. */
 export const dodgesSave = (g, k, ability) => ability === 'dex' && !!stanceOf(g, k).dodge;
 /** What a creature is doing, for the turn order and Describe. */

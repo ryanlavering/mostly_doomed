@@ -3,7 +3,7 @@
 import { foesOf } from './bots.js';
 import { meOf, playTurn, coverFor } from './botrun.js';
 import { gap, whyNot, hampered } from './range.js';
-import { tidOf } from './encounter.js';
+import { tidOf, isMonsterKey } from './encounter.js';
 import { edges, edgeText } from './stance.js';
 
 const handsFor = (key, pd) => key[0] === 'c' && pd && pd.handsOf ? pd.handsOf(key.slice(2)) || [] : [];
@@ -17,15 +17,16 @@ export function offHand(g, key, pd) {
 /** The attack the strip shows and the Attack button makes. `want` = {attack, target}, the person's own choice; what is not chosen is worked out: the nearest foe in reach, no disadvantage if it can be helped.
     Returns {attacks, foes: [{k, d}], attack, target, dis, edge (what gives advantage or disadvantage, in words), cover} and `why` when it cannot be made. `off` = the off-hand attack. */
 export function pickAttack(g, key, pd, want = {}, off = false) {
-  const me = meOf(g, key, pd), here = g.pos[key], foes = here ? foesOf(g, key).map(k => ({ k, d: gap(here, g.pos[k]) })).sort((a, b) => a.d - b.d || (a.k < b.k ? -1 : 1)) : [];
+  const me = meOf(g, key, pd), here = g.pos[key], lying = here && isMonsterKey(key) ? Object.keys(g.pos).filter(k => k[0] === 'c' && g.dying && g.dying[k] && g.dying[k].st !== 'dead') : [],   // the DM may strike at the fallen (PD-419): offered last
+    foes = here ? [...new Set([...foesOf(g, key).filter(k => !lying.includes(k)), ...lying])].map(k => ({ k, d: gap(here, g.pos[k]), ...(lying.includes(k) ? { down: true } : {}) })).sort((a, b) => !!a.down - !!b.down || a.d - b.d || (a.k < b.k ? -1 : 1)) : [];
   const offs = off ? offHand(g, key, pd).map(h => h.key) : null;
-  const atks = (me.attacks || []).filter(a => a.damageKey && !(a.slot && ((g.enc && g.enc.acts && g.enc.acts[key]) || {}).bspell) && (!offs || offs.includes(a.key))).sort((a, b) => (a.slot || 0) - (b.slot || 0));   // a spell that spends a slot is never the first offer
+  const atks = (me.attacks || []).filter(a => (a.damageKey || (isMonsterKey(key) && a.dmg)) && !(a.slot && ((g.enc && g.enc.acts && g.enc.acts[key]) || {}).bspell) && (!offs || offs.includes(a.key))).sort((a, b) => (a.slot || 0) - (b.slot || 0));   // a spell that spends a slot is never the first offer
   const hv = handsFor(key, pd), ch = ((pd && pd.bag && pd.bag.characters) || []).find(c => c.id === key.slice(2)), out = { attacks: atks, foes };
   if (hv.some(x => x.kind === 'weapon') && !hv.some(x => x.kind === 'weapon' && x.state === 'held') && !/monk/i.test((ch && ch.class) || '') && !atks.some(a => a.spell)) return { ...out, attacks: [], why: 'Nothing in your hands: draw a weapon first (Weapons, below).' };   // PD-365: only weapons in hand attack
   if (!atks.length) return { ...out, why: 'This character has no attack on the sheet.' };
   if (!foes.length) return { ...out, why: 'No foe to attack.' };
   const near = foes.map(f => g.pos[f.k]), no = (f, x) => whyNot(g.map, here, g.pos[f.k], x, true), dis = (f, x) => hampered(here, g.pos[f.k], x, near);
-  const wa = atks.find(x => x.key === want.attack), wf = foes.find(f => f.k === want.target), as = wa ? [wa] : atks, fs = wf ? [wf] : foes;
+  const wa = atks.find(x => x.key === want.attack), wf = foes.find(f => f.k === want.target), as = wa ? [wa] : atks, up = foes.filter(f => !f.down), fs = wf ? [wf] : up.length ? up : foes;   // the fallen only when chosen, or with nobody else left
   const melee = (f, x) => !x.ranged && f.d <= (x.reach || 5);
   for (const ok of [(f, x) => !dis(f, x), () => true]) for (const f of fs) { const can = as.filter(x => !no(f, x) && ok(f, x)), a = can.find(x => melee(f, x)) || can[0]; if (a) return { ...out, attack: a, target: f.k, dis: dis(f, a), edge: edgeText(edges(g, key, f.k, dis(f, a))), cover: coverFor(g, key, here, f.k) }; }
   const f = fs[0], a = as[0], res = { ...out, attack: a, target: f.k, dis: '' };

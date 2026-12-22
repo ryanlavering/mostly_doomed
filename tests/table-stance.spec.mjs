@@ -5,7 +5,7 @@ import { game } from '../src/table/pd-game.js';
 import { encode, makeMap, setKind } from '../src/map/grid.js';
 import { edges, edgeText, stanceOf, stanceWords, dodgesSave, watchers } from '../src/table/stance.js';
 import { legalActions } from '../src/table/palette.js';
-import { attackNow } from '../src/table/attack.js';
+import { attackNow, pickAttack } from '../src/table/attack.js';
 import { playTurn, tickBots } from '../src/table/botrun.js';
 
 let n = 0; const red = (g, k, d, a = 'p1') => game.reduce(g, { k, d, a, s: ++n }, { host: 'dm', isActive: () => true }), wait = ms => new Promise(r => setTimeout(r, ms));
@@ -108,4 +108,16 @@ test('@quick Vicious Mockery: disadvantage on the next attack only, gone at the 
   expect(words(end(h), 'm:Orc 1', 'c:a')).toBe('');   // it did not attack: over with its turn
   const T = tableOf(h), said = [], dice = [0.95, 0.1]; let i = 0; playTurn(T.t, T.g, 'm:Orc 1', pdOf(), { rng: () => dice[i++ % 2], say: x => said.push(x), steps: [{ t: 'attack', target: 'c:a', attack: 'm0' }] });
   expect(said.join()).toMatch(/\(disadvantage: Orc 1 is stung by Vicious Mockery; d20: 20 and 3\): 8 misses/); expect(T.sent.some(([k]) => k === 'g/struck')).toBe(true); expect(words(T.g, 'm:Orc 1', 'c:a')).toBe('');
+});
+
+// PD-419: the DM chooses what a monster attacks with, and whom, the fallen included.
+test('@quick a monster at the fallen: offered last, with advantage, and a hit from next to them is critical: two failed death saves', () => {
+  let g = red(fight(), 'g/down', { key: 'c:a' }, 'dm'); while (g.enc.order[g.enc.turn] !== 'm:Orc 1') g = end(g);
+  const p = pickAttack(g, 'm:Orc 1', pdOf()); expect(p.attack.key).toBe('m0'); expect(p.foes.at(-1)).toMatchObject({ k: 'c:a', down: true }); expect(p.target).not.toBe('c:a');
+  expect(pickAttack(g, 'm:Orc 1', pdOf(), { target: 'c:a' })).toMatchObject({ target: 'c:a', edge: 'advantage: Vex is unconscious' });
+  expect(pickAttack({ ...g, dying: { 'c:a': { s: 0, f: 3, st: 'dead' } } }, 'm:Orc 1', pdOf()).foes.some(f => f.k === 'c:a')).toBe(false);
+  const T = tableOf(g), said = [], dice = [0.6, 0.5]; let i = 0; attackNow(T.t, g, 'm:Orc 1', pdOf(), x => said.push(x), { target: 'c:a' });
+  if (/ hits /.test(said.join())) { expect(said.join()).toContain('(critical)'); expect(T.g.dying['c:a'].f).toBeGreaterThanOrEqual(2); } else expect(T.g.dying['c:a'].f).toBe(0);
+  const U = tableOf(g), told = []; playTurn(U.t, U.g, 'm:Orc 1', pdOf(), { rng: () => dice[i++ % 2], say: x => told.push(x), steps: [{ t: 'attack', target: 'c:a', attack: 'm0' }] }); expect(told.join()).toMatch(/hits Vex with Axe \(critical\) \(advantage: Vex is unconscious; d20: 13 and 11\).*two failed death saves/); expect(U.g.dying['c:a'].f).toBe(2);
+  expect(U.g.enc.acts['m:Orc 1'].action).toBe(true); expect(U.sent.some(([k]) => k === 'g/struck')).toBe(false);
 });

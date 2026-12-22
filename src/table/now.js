@@ -122,7 +122,7 @@ export function nowState(g, me, opts = {}) {
     }
     if (who === 'me') {
       out.text = `${isMonster(key) ? `${nm}: you play it` : `Your turn: ${nm}`}${feet(g, key)}`;
-      if (isMonster(key)) act('play-turn', `Play ${nm}'s turn`);
+      if (isMonster(key)) { if (isDM && !u.action) act('attack', 'Attack'); if (!u.action) act('play-turn', `Play ${nm}'s turn`); }
       else {
         const undoable = a => (u.byHand || []).includes(a);
         if (opts.palette) { for (const a of opts.palette) act(a.id, a.label, {pal: a, reason: a.why || a.hint || ''}); act('more', 'More…', {reason: 'Everything you can do now, and what it costs'}); }   // PD-413: the likeliest few; the rest, and the marks by hand, are behind More
