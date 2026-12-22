@@ -5,7 +5,7 @@ import { decode, seen } from '../map/grid.js';
 import { cleanCard, rowCid } from './project.js';
 import { pathCost, fits, stands, overlaps } from '../map/path.js';
 import { provokes, leavingFrom } from '../map/oa.js';
-import { reduceEnc, afterChange, activeKey, tidOf, roundOf, reactionSpent, isOut, captives, countQuiet, isMonsterKey, openCell } from './encounter.js';
+import { reduceEnc, afterChange, activeKey, tidOf, roundOf, reactionSpent, isOut, captives, countQuiet, isMonsterKey, openCell, isLost } from './encounter.js';
 import { reduceXp } from './xp.js';
 import { reduceNpc, freeInFight, carriedBy, cleanVitals, isDead, vitals } from './npc.js';
 import { reduceRest } from './rest.js';
@@ -265,9 +265,12 @@ export const game = {
         if (a !== dm || !g.map || !keyOk(d.key) || !Number.isInteger(d.x) || !Number.isInteger(d.y) || !(d.fog === true ? stands(g.map, d.x, d.y, sz) && seen(g.map, {x: d.x, y: d.y, sz}) : fits(g.map, d.x, d.y, sz)) || othersOf(g, d.key).some(o => overlaps(d.x, d.y, sz, o))) return g;   // the DM clears a cell before putting a token on it; `fog`: a big monster that comes into view may still be partly in the dark (run 13 friction 035)
         const reach = Number.isInteger(d.reach) && d.reach >= 5 && d.reach <= 30 ? d.reach : 5;
         const again = d.key[0] === 'm' && !g.pos[d.key] && g.enc && g.enc.down && g.enc.down[d.key], enc = again ? {enc: {...g.enc, down: Object.fromEntries(Object.entries(g.enc.down).filter(([k]) => k !== d.key))}} : {};   // a new monster with the name of one that fell or fled earlier is up, not taken for the dead one (run 16, 035)
-        return {...g, ...enc, pos: {...g.pos, [d.key]: {x: d.x, y: d.y, sz, reach}}};
+        const back = d.key[0] === 'm' && g.enc && (isLost(g.enc, d.key) || g.enc.unseen), {[d.key]: _l, ...lost} = (g.enc && g.enc.lost) || {}, {unseen: _u, ...e1} = enc.enc || g.enc || {};   // seen again (PD-348.23)
+        const ft = back && isLost(g.enc, d.key) && activeKey(g) === d.key && Number.isInteger(d.ft) && d.ft >= 0 && d.ft <= 200 ? {use: {...g.use, [d.key]: {...freshUse(g, d.key), ft: d.ft, came: true}}} : {};   // it walked into view: that much of its movement is used
+        return {...g, ...enc, ...(back ? {enc: {...e1, lost}} : {}), ...ft, pos: {...g.pos, [d.key]: {x: d.x, y: d.y, sz, reach}}};
       }
       case 'g/unplace': {
+        if (a === dm && !g.pos[d.key] && isLost(g.enc, d.key)) { const {[d.key]: _l, ...lost} = g.enc.lost, k = activeKey(g) === d.key, o = {...g, enc: {...g.enc, lost}}, done = afterChange(o); return done === o && k ? game.reduceAll(o, {k: 'g/endturn', d: {}, a, s: op.s}, ctx) : done; }   // the DM removed a hidden foe
         if (a !== dm || !g.pos[d.key]) return g;
         const {[d.key]: _gone, ...pos} = g.pos; return {...g, pos};
       }

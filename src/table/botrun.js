@@ -10,7 +10,7 @@ import { isAlly, statsOf, capSaves, roundTag } from './npc.js';
 import { doHand } from './hands.js';
 import { areaFor } from './burst.js';
 import { newMem, freeMove, explorePlan } from './botfree.js';
-import { activeKey, isMonsterKey, tidOf, settled, combatants, isOut, reactionSpent } from './encounter.js';
+import { activeKey, isMonsterKey, tidOf, settled, combatants, isOut, reactionSpent, isLost } from './encounter.js';
 import { reactorsFor } from './pd-game.js';
 import { provokes } from '../map/oa.js';
 
@@ -121,7 +121,7 @@ export function playTurn(t, g, key, pd, { rng = Math.random, say: say0 = () => {
   const isDM = t.view().me === (g.dm || t.view().host), say = n => { say0(n); if (!isDM) { try { t.submit('g/roll', { roll: { label: n.slice(0, 60), notation: 'bot', total: 0, faces: [], detail: n.slice(0, 120) } }); } catch {} } };   // a player's bot reports in the roll feed: the DM keeps the tracker
   { const h = !forced && helpless(g, key); if (h) { say(`${key[0] === 'c' ? ((entryOf(g, key) || [0, { card: {} }])[1].card || {}).name : key.slice(2)} is ${h} and can do nothing this turn.`); t.submit('g/endturn', {}); return; } }   // PD-421
   const low = !forced && !slowed(g, key) && sheetProne(g, key), up = forced ? 0 : low ? halfSpeed(g, key) : standCost(g, key); if (up) { t.submit('g/stance', { key, act: 'stand' }); if (low) offSheet(pd, key); g = t.view().game; }   // back from 0 HP: on its feet first, for half its speed (PD-416)
-  let me = meOf(g, key, pd); if (up) me = { ...me, speed: Math.max(0, me.speed - up) };
+  let me = meOf(g, key, pd); { const u = !forced && g.use && g.use[key]; if (u && u.came && u.tid === tidOf(g)) me = { ...me, speed: Math.max(0, me.speed - u.ft) }; } if (up) me = { ...me, speed: Math.max(0, me.speed - up) };
   if (!forced && me.potion && me.hp <= Math.ceil(me.maxHp * 0.4) && pd.drinkPotion) { const r = pd.drinkPotion(key.slice(2)); if (r && r.ok) { t.submit('g/eact', { key, act: 'action' }); say(`${(g.cards && (entryOf(g, key) || [0, { card: {} }])[1].card.name) || key} drinks a healing potion.`); t.submit('g/endturn', {}); return; } }
   const steps = forced || plan(g, me, { hp: hpFractions(g, pd), immune: (k, type) => shrugs.has(kindOf(k) + '|' + type) }), name = k => k[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {}).card || {}).name || '?' : k.slice(2);
   if (!forced && key[0] === 'c' && (marksOn(g, key).grappled || {}).dc && !steps.some(s => ['attack', 'heal', 'word', 'give'].includes(s.t))) {   // held, and nothing within reach: break free
@@ -213,7 +213,7 @@ function joinLate(t, g, pd, state, opts) {
     if (e.order.includes(k) || e.down[k] || (e.join || []).some(j => j.key === k) || Date.now() - (sent[k] || 0) < 3000) continue;
     sent[k] = Date.now(); let mod = 0;
     try { mod = isAlly(k) ? (g.npcs[k] || {}).mod || 0 : isMonsterKey(k) ? ((pd.monsterInfo(baseName(k.slice(2))) || {}).mods || {}).dex || 0 : Number(((entryOf(g, k) || [0, { card: {} }])[1].card || {}).init) || 0; } catch {}
-    const row = k[0] === 'm' && ((pd.bag && pd.bag.init && pd.bag.init.rows) || []).find(x => x.kind !== 'pc' && !x.cid && x.name === k.slice(2)), given = row ? Math.trunc(+row.total) || 0 : 0;   // the initiative the tracker already shows stands, as at the start of a fight (run 16, 035)
+    const row = k[0] === 'm' && ((pd.bag && pd.bag.init && pd.bag.init.rows) || []).find(x => x.kind !== 'pc' && !x.cid && x.name === k.slice(2)), given = (opts.rolled && opts.rolled(k)) ?? (row ? Math.trunc(+row.total) || 0 : 0);   // the initiative the tracker already shows stands, as at the start of a fight (run 16, 035)
     t.submit('g/join', { key: k, total: given || d20(rng) + mod });
   }
 }
@@ -265,6 +265,9 @@ export function tickBots(t, g, pd, state, opts = {}) {
   const id = `${g.enc.round}:${g.enc.turn}:${k}`;
   const v = t.view(); if (state.done === id || !botKey(g, k, opts.autoMonsters, v.me, v.me === (g.dm || v.host))) return;
   state.done = id;
+  if (isLost(g.enc, k)) {   // PD-348.23: out of sight: the DM's device moves it where only the DM sees; when that brings it into view, the rest of the turn is played on the board
+    setTimeout(() => { const g1 = t.view().game; if (!g1.enc || `${g1.enc.round}:${g1.enc.turn}:${activeKey(g1)}` !== id) return; if (!isLost(g1.enc, k)) { state.done = ''; return; } if (state.crept !== id && opts.creep && opts.creep(g1, k)) { state.crept = id; state.done = ''; return; } t.submit('g/endturn', {}); }, opts.delay ?? paceOf(g).start); return;
+  }
   setTimeout(() => { try { const g1 = t.view().game, spent = ((g1.enc && g1.enc.acts[k]) || {}).action; if (`${g1.enc && g1.enc.round}:${g1.enc && g1.enc.turn}:${activeKey(g1)}` !== id) return; if (isAlly(k) && (g1.npcs[k] || {}).mode === 'flee' && safeNow(g1, k)) { t.submit('g/npc', { key: k, gone: true }); t.submit('g/endturn', {}); return; } playTurn(t, g1, k, pd, { step: opts.delay === undefined ? paceOf(g1).step : 0, ...opts, ...(spent ? { steps: [{ t: 'endturn' }] } : {}) }); } catch (e) { console.warn('bot turn', e); t.submit('g/endturn', {}); } }, opts.delay ?? paceOf(g).start);   // a beat, so the table can see what happened; a device that reloads mid-turn does not act twice
 }
 

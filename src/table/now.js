@@ -3,7 +3,7 @@
    nowState(g, me, opts) -> {stage, chip, text, actions: [{id, label, disabled, reason}], waiting: {you: [{kind, n, label}], table: [string]}} */
 import { triesFor } from './tries.js';
 import { STEPS, stageNow, openSteps, STAGES } from './flow.js';
-import { activeKey, tidOf, settled } from './encounter.js';
+import { activeKey, tidOf, settled, isLost, quietFight } from './encounter.js';
 import { slowed } from './stance.js';
 
 const isMonster = k => typeof k === 'string' && k[0] === 'm';
@@ -35,7 +35,7 @@ export function turnsUntil(g, key) {
   for (let step = 0; step < n; step++) {
     const k = e.order[(e.turn + step) % n];
     if (k === key) return count;
-    if (g.pos[k] && !e.down[k]) count++;
+    if ((g.pos[k] || isLost(e, k)) && !e.down[k]) count++;
   }
   return null;
 }
@@ -125,7 +125,9 @@ export function nowState(g, me, opts = {}) {
       if (roll) act('death-save', 'Roll death save');
       return out;
     }
-    if (who === 'me') {
+    if (key && isLost(e, key)) {   // PD-348.23
+      out.text = `${nm} is out of sight${isDM && who === 'me' ? ': move its hidden token on the map, then end its turn' : ''}`; if (isDM && who === 'me') act('end-turn', 'End turn');
+    } else if (who === 'me') {
       out.text = `${isMonster(key) ? `${nm}: you play it` : `Your turn: ${nm}`}${feet(g, key)}`;
       if (isMonster(key)) { if (isDM && !u.action) act('attack', 'Attack'); if (!u.action) act('play-turn', `Play ${nm}'s turn`); }
       else {
@@ -141,6 +143,7 @@ export function nowState(g, me, opts = {}) {
       { const wait = (g.oa || []).some(o => o.tid === tidOf(g)); act('end-turn', 'End turn', wait ? {disabled: true, reason: 'An opportunity attack is waiting for its answer'} : {}); }   // the prompt lives only as long as the turn
     } else if (who === 'bot') out.text = `${nm}${isMonster(key) ? '' : ' (bot)'} is taking its turn…`;
     else { const uid = (cardEntry(g, key) || [])[0], who2 = uid && opts.memberName ? opts.memberName(uid) : ''; out.text = `Waiting for ${nm}${who2 ? ` (${who2})` : ''}`; }
+    if (isDM && quietFight(g)) act('call-off', 'End the fight', {reason: 'Nobody has seen an enemy for a round. The party moves freely again; a monster that shows itself starts a new fight.'});
     if (!isDM && who !== 'me') {
       const myKeys = e.order.filter(k => ownKey(g, me, k)), n = myKeys.length ? Math.min(...myKeys.map(k => turnsUntil(g, k)).filter(v => v != null)) : null;
       out.text = `${nm}'s turn${n === 1 ? ' · you are next' : n > 1 ? ` · ${n} turns until you` : ''}`;

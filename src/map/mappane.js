@@ -1,6 +1,6 @@
 /* v5.2 map pane: a 2D canvas in the Table drawer (docs/design/v5.2-map.md, JC-129). Players see the projected map from the op log;
    the DM edits the FULL map, stored on this device only (localStorage, never an op) and publishes projectMap() as g/map. Tap-tap movement with a priced path preview. */
-import { stanceWords, standCost, slowed } from '../table/stance.js';
+import { stanceWords, standCost, slowed, stanceOf } from '../table/stance.js';
 import { TABLE_CONDS, namesOn } from '../table/conds.js';
 import { originOk } from '../table/spells.js';
 import { designFog } from './provisional.js';
@@ -9,12 +9,13 @@ import { byDanger, nextName, namesInUse, rowOf } from './newmon.js';
 import * as hist from './undo.js';
 import { makeMap, setKind, kindAt, encode, decode, seen, blocks } from './grid.js';
 import { seenByAll, outOfSight } from './los.js';
+import { notices, inEarshot, approach, dueRound } from './lurk.js';
 import { haloConds, colorMap, arcs } from './halo.js';
 import { findPath, doorInWay, stands, overlaps } from './path.js';
 import { provokes } from './oa.js';
 import { planPlace, planReveal, planFreeMove, refusal } from './actions.js';
 import { projectMap, rowCid } from '../table/project.js';
-import { tidOf, reactionSpent, isOut, captives } from '../table/encounter.js';
+import { tidOf, reactionSpent, isOut, captives, isLost, activeKey } from '../table/encounter.js';
 import * as bgm from './bg.js';
 import { SAMPLES, sampleMap } from './samples.js';
 import { carriedBy, isAlly, plainName, foundAs } from '../table/npc.js';
@@ -67,7 +68,7 @@ export const hiddenRowsOf = () => (st.local && st.local.hiddenRows) || [];
 /** Once a map exists, a monster's initiative row stays private until its token stands on the board for players; a row added before placement used to be published (and kept in the public op log) (playtest run 10 P1). */
 const SHOWMON = 'pd.table.showmon';
 const showMon = () => { try { return localStorage.getItem(SHOWMON) === '1'; } catch { return false; } };
-export const monsterWithheld = (g, r) => !!((st.local || !showMon()) && r && r.kind !== 'pc' && !rowCid(Object.values(g.cards || {}), r) && r.vis !== 'band' && r.vis !== 'exact' && !(g.pos && g.pos['m:' + r.name]));
+export const monsterWithheld = (g, r) => !!((st.local || !showMon()) && r && r.kind !== 'pc' && !rowCid(Object.values(g.cards || {}), r) && r.vis !== 'band' && r.vis !== 'exact' && !(g.pos && g.pos['m:' + r.name]) && !isLost(g.enc, 'm:' + r.name));
 export const noteWithheld = n => { const was = st.withheld; st.withheld = n; if (was !== n && st.onWithheld) setTimeout(st.onWithheld, 0); return n; };   // the note and the checkbox must appear without another change
 const rowLabel = (g, r) => { const id = rowCid(Object.values(g.cards), r), c = id && Object.values(g.cards).find(x => x.card.cid === id); return c ? c.card.name : r.name; };
 /** The DM's full map, from this device's storage. */
@@ -76,12 +77,14 @@ export function rawLocal(t) { try { if (st.local) saveLocal(t, st.local); return
 export function putRawLocal(t, raw) { try { if (raw) localStorage.setItem(lsKey(t), raw); else localStorage.removeItem(lsKey(t)); } catch {} st.local = null; st.localSig = ''; }
 /** Forget this room's DM-local map record (terrain, hidden monsters, loot): Start over. */
 export function clearLocal(t) { try { localStorage.removeItem(lsKey(t)); } catch {} st.local = null; st.localSig = ''; }
-export function loadLocal(t) { try { const j = JSON.parse(localStorage.getItem(lsKey(t))); if (j && j.enc) { const m = decode(j.enc); if (m) return { ...m, unrevealed: j.unrevealed || [], secret: j.secret || [], label: j.label || '', bg: j.bg || null, staged: j.staged || {}, loot: Array.isArray(j.loot) ? j.loot : [], hiddenRows: Array.isArray(j.hiddenRows) ? j.hiddenRows : [], autoPlaced: Array.isArray(j.autoPlaced) ? j.autoPlaced : [], losSeen: Array.isArray(j.losSeen) ? j.losSeen : [], ...lockPart(j) }; } } catch {} return null; }
-function saveLocal(t, m) { try { localStorage.setItem(lsKey(t), JSON.stringify({ enc: encode(m), unrevealed: m.unrevealed, secret: m.secret, label: m.label, bg: m.bg || null, staged: m.staged || {}, loot: m.loot || [], hiddenRows: m.hiddenRows || [], autoPlaced: m.autoPlaced || [], losSeen: m.losSeen || [], ...lockPart(m) })); } catch {} }
+/** The private initiative of hidden monsters, for one fight: {n: the fight, rolls: {key: {total, acted: the last round it acted in}}} (PD-348.23). */
+const lurkPart = j => j.lurk && typeof j.lurk === 'object' && j.lurk.rolls && typeof j.lurk.rolls === 'object' ? { lurk: { n: j.lurk.n | 0, rolls: j.lurk.rolls } } : {};
+export function loadLocal(t) { try { const j = JSON.parse(localStorage.getItem(lsKey(t))); if (j && j.enc) { const m = decode(j.enc); if (m) return { ...m, unrevealed: j.unrevealed || [], secret: j.secret || [], label: j.label || '', bg: j.bg || null, staged: j.staged || {}, loot: Array.isArray(j.loot) ? j.loot : [], hiddenRows: Array.isArray(j.hiddenRows) ? j.hiddenRows : [], autoPlaced: Array.isArray(j.autoPlaced) ? j.autoPlaced : [], losSeen: Array.isArray(j.losSeen) ? j.losSeen : [], ...lurkPart(j), ...lockPart(j) }; } } catch {} return null; }
+function saveLocal(t, m) { try { localStorage.setItem(lsKey(t), JSON.stringify({ enc: encode(m), unrevealed: m.unrevealed, secret: m.secret, label: m.label, bg: m.bg || null, staged: m.staged || {}, loot: m.loot || [], hiddenRows: m.hiddenRows || [], autoPlaced: m.autoPlaced || [], losSeen: m.losSeen || [], ...lurkPart(m), ...lockPart(m) })); } catch {} }
 /** The DM's whole local map record (cells, fog, secret doors, hidden tokens, picture hash) for a DM handoff, or null. */
 export function exportLocal(t) { try { if (st.local) saveLocal(t, st.local); const j = JSON.parse(localStorage.getItem(lsKey(t))); return j && j.enc ? j : null; } catch { return null; } }
 /** A new DM adopts the previous DM's map record; the next poll republishes the projection. */
-export function importLocal(t, j) { if (!j || typeof j.enc !== 'string' || !decode(j.enc)) return; try { localStorage.setItem(lsKey(t), JSON.stringify({ enc: j.enc, unrevealed: Array.isArray(j.unrevealed) ? j.unrevealed : [], secret: Array.isArray(j.secret) ? j.secret : [], label: String(j.label || '').slice(0, 40), bg: j.bg && bgm.validHash(j.bg.hash) ? j.bg : null, staged: j.staged && typeof j.staged === 'object' ? j.staged : {}, hiddenRows: Array.isArray(j.hiddenRows) ? j.hiddenRows.map(x => String(x).slice(0, 40)).slice(0, 60) : [], ...lockPart(j) })); } catch {} st.local = null; st.localSig = ''; }
+export function importLocal(t, j) { if (!j || typeof j.enc !== 'string' || !decode(j.enc)) return; try { localStorage.setItem(lsKey(t), JSON.stringify({ enc: j.enc, unrevealed: Array.isArray(j.unrevealed) ? j.unrevealed : [], secret: Array.isArray(j.secret) ? j.secret : [], label: String(j.label || '').slice(0, 40), bg: j.bg && bgm.validHash(j.bg.hash) ? j.bg : null, staged: j.staged && typeof j.staged === 'object' ? j.staged : {}, hiddenRows: Array.isArray(j.hiddenRows) ? j.hiddenRows.map(x => String(x).slice(0, 40)).slice(0, 60) : [], ...lurkPart(j), ...lockPart(j) })); } catch {} st.local = null; st.localSig = ''; }
 /** PD-342 E3: the DM's local map becomes a saved record (a move to the next map); the next poll publishes it. */
 export function loadMapRecord(t, r) { const mm = r && decode(r.enc); if (!mm) return false; st.local = { ...mm, unrevealed: r.unrevealed || [], secret: r.secret || [], label: r.name || r.label || '', bg: null, staged: {}, loot: [], hiddenRows: [], ...lockPart(r) }; saveLocal(t, st.local); st.localSig = ''; return true; }
 /** PD-346: the DM's device settles door requests against the real map (open, close, unlock, search), then the next poll republishes the new state. */
@@ -170,9 +173,13 @@ export function revealSpot(g, m, key, p) {
 /** Called from the DM's poll: anything hidden whose cell players can now see comes onto the board. */
 export function revealDue(t, g) {
   if (!st.local) st.local = loadLocal(t); const m = st.local; if (!m || !g.map) return 0;
+  if (!st.localSig || !st.localSig.startsWith(encode(g.map) + '|')) return 0;   // the board still shows an older map than this device's: judged by that one, a monster hidden in a scene that has just gone dark came out at once
   const shown = (x, y, sz = 1) => { for (let j = 0; j < sz; j++) for (let i = 0; i < sz; i++) if (kindAt(g.map, x + i, y + j) !== 'u') return true; return false; };
+  const sees = g.enc ? partySees(m, g) : null, inView = (x, y, sz) => shown(x, y, sz) && (!sees || sees(x, y, sz));   // in play with sight on, a monster shows only while somebody sees it, not wherever the map is known (PD-348.23)
   let n = 0;
-  for (const [key, p] of Object.entries(m.staged || {})) if (key[0] === 'm' && p.auto && shown(p.x, p.y, p.sz || 1)) {
+  for (const [key, p] of Object.entries(m.staged || {})) if (p.veiled && g.enc && g.enc.down[key] && !g.pos[key]) { const { [key]: _s, ...rest } = m.staged; m.staged = rest; n++; }   // killed, or fled, while nobody saw it: it does not come back
+  for (const [key, p] of Object.entries(m.staged || {})) if (key[0] === 'm' && p.auto && inView(p.x, p.y, p.sz || 1)) {
+    if (p.veiled && g.pos[key] && g.enc && g.enc.phase === 'combat') continue;   // it is just leaving the board
     const at = g.pos[key] ? null : revealSpot(g, m, key, p); if (!at && !g.pos[key]) continue;
     if (at) { t.submit('g/place', { key, ...at, sz: p.sz || 1, reach: p.reach || 5, fog: true }); g = { ...g, pos: { ...g.pos, [key]: { ...at, sz: p.sz || 1 } } }; } const { [key]: _s, ...rest } = m.staged; m.staged = rest; m.hiddenRows = (m.hiddenRows || []).filter(r => r !== key.slice(2)); m.autoPlaced = [...new Set([...(m.autoPlaced || []), key])]; n++;   /* remembered so Populate again can move it */
   }
@@ -184,6 +191,54 @@ export function revealDue(t, g) {
     for (const l of g.loot || []) if ((l.id === 'reward' || l.id === 'captive') && !shown(l.x, l.y)) { t.submit('g/unloot', { id: l.id }); m.loot = [...(m.loot || []), l]; n++; }
   }
   const left = []; for (const l of m.loot || []) { if (shown(l.x, l.y)) { t.submit('g/loot', l); n++; } else left.push(l); } m.loot = left;
+  if (n) saveLocal(t, m); return n;
+}
+/** What the party sees now, as a test on a footprint; null when reveal by sight is off or nobody is on the map. */
+function partySees(m, g) {
+  if (!sightOn()) return null; const eyes = Object.entries(g.pos).filter(([k]) => k[0] === 'c').map(([, p]) => p); if (!eyes.length) return null;
+  const set = seenByAll(m, eyes, { secret: new Set(m.secret || []) });
+  return (x, y, sz = 1) => { for (let j = 0; j < sz; j++) for (let i = 0; i < sz; i++) if (set.has((x + i) + ',' + (y + j))) return true; return false; };
+}
+const passiveOf = key => { try { const p = (host().monsterInfo(key.slice(2).replace(/\s+\d+$/, '')) || {}).passive; return Number.isFinite(+p) && p != null ? +p : 10; } catch { return 10; } };
+const dexOf = key => { try { return ((host().monsterInfo(key.slice(2).replace(/\s+\d+$/, '')) || {}).mods || {}).dex || 0; } catch { return 0; } };
+/** Characters a hidden monster could hear, with the Stealth of the ones who hide. */
+const audible = g => Object.entries(g.pos).filter(([k]) => k[0] === 'c' && !isOut(g, k)).map(([key, p]) => { const h = stanceOf(g, key).hide; return { key, x: p.x, y: p.y, sz: p.sz || 1, ...(h !== undefined ? { stealth: h } : {}) }; });
+/** One hidden monster's move, on this device only. true: it walked into view and is on its way onto the board. */
+function creepOne(t, g, m, key) {
+  const p = (m.staged || {})[key]; if (!p || !p.auto) return false; const secret = new Set(m.secret || []), heard = notices(m, { x: p.x, y: p.y, sz: p.sz || 1 }, audible(g), passiveOf(key), secret), name = key.slice(2);
+  if (!heard.length) { st.hint = `${name} (hidden) does not notice the party and stays where it is.`; return false; }
+  const others = [...Object.values(g.pos), ...captives(g), ...Object.entries(m.staged).filter(([k]) => k !== key).map(([, o]) => o)], sees = partySees(m, g);
+  const to = approach(m, { x: p.x, y: p.y, sz: p.sz || 1 }, heard, Math.max(0, (monsterSpeed(key) || 30) - slowed(g, key)), { others, secret, inSight: sees || (() => false) });
+  if (!to) { st.hint = `${name} (hidden) hears the party but finds no way closer.`; return false; }
+  m.staged = { ...m.staged, [key]: { ...p, x: to.x, y: to.y } }; st.hint = `${name} (hidden) hears the party and moves ${to.ft} ft${to.seen ? ', into view' : ''}. Only you see this.`;
+  if (to.seen && isLost(g.enc, key) && seen(g.map, { x: to.x, y: to.y, sz: p.sz || 1 })) { const { [key]: _s, ...rest } = m.staged; m.staged = rest; m.autoPlaced = [...new Set([...(m.autoPlaced || []), key])]; saveLocal(t, m); t.submit('g/place', { key, x: to.x, y: to.y, sz: p.sz || 1, reach: p.reach || 5, fog: true, ft: to.ft }); return true; }
+  saveLocal(t, m); return false;   // one the table has never seen comes onto the board by revealDue, and joins the order from there
+}
+/** The turn of a foe that is out of sight (called by tickBots on the DM's device). */
+export function creep(t, g, key) { if (!st.local) st.local = loadLocal(t); return !!st.local && creepOne(t, g, st.local, key); }
+/** The initiative a hidden monster rolled in private, for when it joins the fight; undefined when it has none. */
+export const lurkRoll = (g, key) => { const l = st.local && st.local.lurk, r = l && l.n === (g.combats | 0) && l.rolls[key]; return r ? r.total : undefined; };
+/** From the DM's poll, in a fight with reveal by sight on (PD-348.23): foes nobody sees leave the board; hidden monsters in earshot roll initiative in private and, on autopilot, take their turns here. Nothing about them is submitted. */
+export function lurkTick(t, g, { auto = true, rng = Math.random } = {}) {
+  const e = g.enc; if (!e || e.phase !== 'combat' || e.defeat || g.halt || !g.map) return 0; if (!st.local) st.local = loadLocal(t);
+  const m = st.local, sees = m && partySees(m, g); if (!sees) return 0; let n = 0;
+  for (const [key, p] of Object.entries(g.pos)) {
+    if (key[0] !== 'm' || e.down[key] || (m.staged || {})[key] || activeKey(g) === key || sees(p.x, p.y, p.sz || 1) || !(e.order.includes(key) || (e.join || []).some(j => j.key === key))) continue;
+    m.staged = { ...(m.staged || {}), [key]: { x: p.x, y: p.y, sz: p.sz || 1, reach: p.reach || 5, auto: true, veiled: true } }; m.autoPlaced = (m.autoPlaced || []).filter(k => k !== key); n++; t.submit('g/veil', { key });
+  }
+  if (!m.lurk || m.lurk.n !== (g.combats | 0)) { m.lurk = { n: g.combats | 0, rolls: {} }; n++; }
+  const secret = new Set(m.secret || []);
+  for (const [key, p] of Object.entries(m.staged || {})) {
+    if (key[0] !== 'm' || !p.auto || g.pos[key] || isLost(e, key) || e.order.includes(key)) continue; const r = m.lurk.rolls[key];
+    if (!r) {   // in range of the party: it rolls, and nobody but the DM knows
+      const sig = `${key}|${p.x},${p.y}|${Object.entries(g.pos).filter(([k]) => k[0] === 'c').map(([, q]) => q.x + ',' + q.y).join(';')}|${m.cells.join('')}`; if ((st.farOff || (st.farOff = {}))[key] === sig) continue;
+      if (!audible(g).some(q => inEarshot(m, { x: p.x, y: p.y, sz: p.sz || 1 }, q, secret))) { st.farOff[key] = sig; continue; }
+      const total = 1 + Math.floor(rng() * 20) + dexOf(key), passed = (e.init[activeKey(g)] ?? 0) < total;
+      m.lurk = { ...m.lurk, rolls: { ...m.lurk.rolls, [key]: { total, acted: passed ? e.round : e.round - 1 } } }; st.hint = `${key.slice(2)} (hidden) is in earshot: initiative ${total}. Only you see this.${auto ? '' : ' Move it by hand when its turn comes.'}`; n++; continue;
+    }
+    const due = auto ? dueRound(r, e) : 0; if (!due) continue;
+    m.lurk = { ...m.lurk, rolls: { ...m.lurk.rolls, [key]: { ...r, acted: due } } }; creepOne(t, g, m, key); n++;
+  }
   if (n) saveLocal(t, m); return n;
 }
 /** Called from the poll: the DM publishes the projection when it changes. */
@@ -390,7 +445,7 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
       else { if (st.placeKey[0] === 'm') rowForNew(st.placeKey); t.submit(plan.op.k, plan.op.d); }
       const kin = plan.do === 'submit' && st.placeKey[0] === 'm' ? freeTokens(t.view().game).find(([k]) => k[0] === 'm' && k !== st.placeKey && !(m.staged || {})[k] && k.replace(/\s+\d+$/, '') === st.placeKey.replace(/\s+\d+$/, '')) : null;   // the next one of the same pack is ready to place (run 16, 035)
       st.placeKey = kin ? kin[0] : ''; st.tool = kin ? 'place' : 'move'; if (kin) st.hint = `Next: ${kin[1]}. Tap its cell, or tap Move to stop.`; } return redo(); }
-    if (isDM && st.tool === 'remove') { const sg = stagedAt(c); if (sg) { const { [sg[0]]: _, ...rest } = m.staged; m.staged = rest; saveLocal(t, m); return redo(); } if (hit) t.submit('g/unplace', { key: hit[0] }); return; }
+    if (isDM && st.tool === 'remove') { const sg = stagedAt(c); if (sg) { const { [sg[0]]: _, ...rest } = m.staged; m.staged = rest; saveLocal(t, m); if (isLost(g.enc, sg[0])) t.submit('g/unplace', { key: sg[0] }); return redo(); } if (hit) t.submit('g/unplace', { key: hit[0] }); return; }
     if (isDM && st.tool === 'move' && !hit && stagedAt(c)) { st.sel = stagedAt(c)[0]; st.dest = null; return redo(); }
     // a hidden (staged) token moves with one tap, no rules: it is not on the public board yet (playtest run 2)
     if (isDM && st.tool === 'move' && st.sel && (m.staged || {})[st.sel] && !hit && !stagedAt(c) && stands(m, c.x, c.y, m.staged[st.sel].sz || 1)) { m.staged = { ...m.staged, [st.sel]: { ...m.staged[st.sel], x: c.x, y: c.y } }; saveLocal(t, m); return redo(); }
