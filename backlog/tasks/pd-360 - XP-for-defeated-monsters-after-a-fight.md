@@ -1,9 +1,10 @@
 ---
 id: PD-360
 title: XP for defeated monsters after a fight
-status: To Do
+status: Needs Review
 assignee: []
 created_date: '2026-12-21T23:16:00Z'
+updated_date: '2026-12-22T00:03:00Z'
 labels:
   - v5.1
 dependencies: []

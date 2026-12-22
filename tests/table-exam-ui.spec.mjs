@@ -48,6 +48,6 @@ test('Examine on a captive leads to a check, a result, and a fact the table can 
     await expect(page.locator('#tabledrawer [data-loot="cap"]')).toContainText('Wounded but alive');
   } else {
     await page.locator('#tabledrawer [data-exams]').getByRole('button', { name: 'Dismiss' }).click();
-    await expect(page.locator('#tabledrawer [data-loot="cap"]')).toContainText('condition unknown');
+    await expect(page.locator('#tabledrawer [data-loot="cap"]')).toContainText('not looked over yet');
   }
 });

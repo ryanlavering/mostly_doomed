@@ -1,9 +1,10 @@
 ---
 id: PD-361
 title: Party rest offer from the DM
-status: To Do
+status: Needs Review
 assignee: []
 created_date: '2026-12-21T23:16:00Z'
+updated_date: '2026-12-22T00:03:00Z'
 labels:
   - v5.1
 dependencies: []

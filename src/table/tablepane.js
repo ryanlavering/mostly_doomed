@@ -17,7 +17,7 @@ import { renderNow } from './nowpane.js';
 import { loadStore, restoreSnap, captureNow, autoSnapshot, deleteSnap } from './snapctl.js';
 import { stageNow } from './flow.js';
 import { moreSections, moreOpen } from './now.js';
-import { tickBots, takeOA, meOf, playTurn, entryOf } from './botrun.js';
+import { tickBots, takeOA, oaAttack, meOf, playTurn, entryOf } from './botrun.js';
 import { showCover } from './passcover.js';
 import { activeKey, tidOf } from './encounter.js';
 import { targets as areaTargets } from '../map/template.js';
@@ -181,10 +181,11 @@ function renderGame({ table: t, view, $ }) {
   { const tidNow = tidOf(g);
     const mineKey = k => k[0] === 'c' && g.cards[me] && g.cards[me].card.cid === k.slice(2);
     const nameKey = k => k[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {}).card || {}).name || '?' : k.slice(2);
+    const oaLabel = k => { try { const a = pd() && (isDM || mineKey(k)) && oaAttack(g, k, pd()); return a && a.label ? `Attack: ${String(a.label).replace(/\s*\(.*\)$/, '').slice(0, 20)}` : 'Attack'; } catch { return 'Attack'; } };   // says what will be rolled
     const mine = g.oa.filter(o => o.tid === tidNow && (isDM || mineKey(o.reactor)));
     if (mine.length) B.needs.push($('div', { class: 'card', 'data-pending': '' }, $('h2', {}, 'Opportunity attacks'), inbox.hint ? $('p', { class: 'muted' }, inbox.hint) : null, ...mine.map(o => $('div', { class: 'prow' }, $('div', { class: 'nm' }, `${nameKey(o.reactor)} can attack ${nameKey(o.mover)}`),
       $('button', { class: 'small', onclick: () => {   // rolled against AC, damage applied, written to Recent events (run-5 friction 015)
-        if (!takeOA(t, g, o, pd(), { say: n => { mapNote(n); if (isDM && g.enc) t.submit('g/elog', { text: n }); } })) { inbox.hint = 'Roll that attack on the sheet or tracker; the reaction is marked used.'; mapNote('Roll that attack on the sheet; the reaction is marked used.'); } } }, 'Attack'),
+        if (!takeOA(t, g, o, pd(), { say: n => { mapNote(n); if (isDM && g.enc) t.submit('g/elog', { text: n }); } })) { inbox.hint = 'Roll that attack on the sheet or tracker; the reaction is marked used.'; mapNote('Roll that attack on the sheet; the reaction is marked used.'); } } }, oaLabel(o.reactor)),
       $('button', { class: 'small', onclick: () => t.submit('g/react', { id: o.id, take: false }) }, 'Pass'))))); }
   /* party: PD-348.14, two stable pieces. "The party" is who is in and who plays them; "Add from my bag" is what I can bring in. No dropdowns: rows with buttons, and a fold that remembers whether it is open. */
   const cards = Object.entries(g.cards);
@@ -267,7 +268,7 @@ function renderGame({ table: t, view, $ }) {
   { const ak = renderAsk({ table: t, g, view, $ }); if (ak) B.ask.push(ak); }   // PD-362: after Ask the DM, which tests and habits find as the first text box
   /* feed */
   B.rolls.push($('div', { class: 'card' }, $('h2', {}, 'Rolls'), $('div', { class: 'feed' }, g.feed.length ? [...g.feed].reverse().slice(0, 30).map(e => $('div', e.undone ? { class: 'undone' } : {}, e.undone ? $('b', {}, 'Undone ') : null, `${nameOf(e.a)} · ${e.label || e.notation}: `, $('b', {}, String(e.total)), e.detail ? ` (${e.detail})` : '')) : $('span', { class: 'muted' }, 'Nothing rolled yet.'))));
-  return assemble({ t, g, me, isDM, $, view, B, board, tools, nowOpts: { autoMon: autopilotOn(g), offer: !!inbox.offer, memberName: nameOf, say: n => { mapNote(n); if (isDM && g.enc) t.submit('g/elog', { text: n }); } } });
+  return assemble({ t, g, me, isDM, $, view, B, board, tools, nowOpts: { autoMon: autopilotOn(g), offer: !!inbox.offer, memberName: nameOf, say: (n, own) => { mapNote(n); if (isDM && g.enc && !own) t.submit('g/elog', { text: n }); } } });
 }
 
 function wireWhispers(table) {
@@ -324,7 +325,7 @@ function tick() {
   for (const e of log) if (e.ts > last.ts) { last.ts = e.ts; const r = publicRoll({ ...e, label: rollLabel(bag, e) }); if (r) table.submit('g/roll', { roll: { ...r, at: e.ts } }); else if (e.secret && dm !== me) { const sr = publicRoll({ ...e, label: rollLabel(bag, e), secret: false }); if (sr) table.whisper(dm, { t: 'secret', roll: sr }); } }   // a secret roll goes to the DM only (JC-117)
   { const ak = activeKey(g), prev = last.active; last.active = ak;   // PD-342 E4: after my turn, cover the screen for the next person (opt-in: 'Pass the device after my turn')
     if (prev && ak !== prev && LS('pd.table.passafter') === '1' && g.cards[me] && prev === 'c:' + g.cards[me].card.cid) showCover(`Pass the device${ak ? ': ' + (ak[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === ak.slice(2)) || {}).card || {}).name || '' : ak.slice(2)) + ' is up' : ''}`); }
-  tickBots(table, g, pd(), last.bots = last.bots || {}, { autoMonsters: autopilotOn(g), say: n => { mapNote(n); if (dm === me && g.enc) table.submit('g/elog', { text: n }); } });   // PD-342: a character flagged as bot-played is played by the device that holds it (its player's, or the DM's for a seat); the DM device plays monsters
+  tickBots(table, g, pd(), last.bots = last.bots || {}, { autoMonsters: autopilotOn(g), say: (n, own) => { mapNote(n); if (dm === me && g.enc && !own) table.submit('g/elog', { text: n }); } });   // PD-342: a character flagged as bot-played is played by the device that holds it (its player's, or the DM's for a seat); the DM device plays monsters
   tickFx(table, g, me, dm === me, pd()); tickRest(table, g, me, dm === me, pd());   // PD-360: XP for characters this device holds without a person
   if (dm === me && g.enc && g.enc.phase === 'free' && g.enc.queue.length && LS('pd.table.autorelease') !== '0') {   // PD-342: a bot's queued move is released for the DM (a person's is the DM's to release)
     const q = g.enc.queue[0], e = Object.values(g.cards).find(c => !c.away && 'c:' + c.card.cid === q.key);

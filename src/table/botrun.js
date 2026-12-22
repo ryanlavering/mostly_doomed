@@ -10,6 +10,8 @@ import { reactorsFor } from './pd-game.js';
 import { provokes } from '../map/oa.js';
 
 const rollDice = (expr, rng = Math.random) => { const m = /^\s*(\d+)d(\d+)\s*([+-]\s*\d+)?\s*$/.exec(String(expr || '')); if (!m) return Math.max(1, Math.floor(+expr) || 1); let t = +(m[3] || '0').replace(/\s/g, ''); for (let i = 0; i < +m[1]; i++) t += 1 + Math.floor(rng() * +m[2]); return Math.max(0, t); };
+/** A critical hit rolls the damage dice twice; the bonus counts once (SRD). */
+export const critDice = expr => String(expr || '').replace(/^\s*(\d+)d/, (_, n) => `${2 * n}d`);
 const d20 = (rng = Math.random) => 1 + Math.floor(rng() * 20);
 const baseName = n => String(n).replace(/\s+\d+$/, '');
 const loose = {}, fled = {}, healUses = {};   // loose: hp of monsters with no tracker row; fled: turns a monster has run; healUses: heals a support bot has used this fight   // hit points of monsters that have no tracker row
@@ -58,9 +60,11 @@ function hurt(g, k, dmg, pd, t, isDM) {
   if (isMonsterKey(k)) { const r = ((pd.bag.init || {}).rows || []).find(x => x.name === k.slice(2)); if (r && r.hp) { r.hp.cur = Math.max(0, r.hp.cur - dmg); if (r.hp.cur <= 0) { r.dead = true; pd.save(); return { down: true }; } pd.save(); return { down: false }; } loose[k] = (loose[k] ?? 7) - dmg; return loose[k] <= 0 ? { down: true } : { down: false }; }   // no tracker row: a loose 7 hp (a goblin) keeps the fight honest
   const cid = k.slice(2), mine = entryOf(g, k), ch = (pd.bag.characters || []).find(c => c.id === cid);
   if (mine && ch && ch.hp && (mine[1].seat ? isDM : mine[0] === t.view().me)) {   // through the sheet's own damage rules (concentration, Relentless Endurance, the character log)
+    const from = ch.hp.cur ?? ch.hp.max;
     const r = pd.charOps && pd.charOps.hp ? pd.charOps.hp(cid, 'damage', dmg) : null;
     if (!(r && r.ok)) ch.hp.cur = Math.max(0, (ch.hp.cur ?? ch.hp.max) - dmg);
-    pd.save(); return { down: ch.hp.cur <= 0, note: r && r.relentless ? '; Relentless Endurance keeps them at 1 HP' : '' }; }
+    const dead = from > 0 && ch.hp.cur <= 0 && dmg - from >= ch.hp.max;   // what is left over reaches the maximum: killed outright (SRD; run 8 friction 008)
+    pd.save(); return { down: ch.hp.cur <= 0, dead, note: dead ? ', which kills outright' : r && r.relentless ? '; Relentless Endurance keeps them at 1 HP' : '' }; }
   t.submit('g/fx', { key: k, dmg, label: `${(Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || { card: {} }).card.name || 'Your character'} takes ${dmg} damage` }); return { down: false, note: ' (their player taps Take)' };
 }
 
@@ -69,10 +73,16 @@ export const PACES = { fast: { start: 700, step: 300 }, normal: { start: 1200, s
 export const paceOf = g => PACES[g && g.mode && g.mode.pace] || PACES.normal;
 /** Turns that wait, for an opportunity attack to be answered or for the table to follow the last step: key -> {tid, rest, all, opts, at, seen, oa, due}. The prompt lives only as long as the turn, and a bot used to end its turn before anyone could answer (run 7 friction 014). */
 const held = new Map();
+/** The attack an opportunity allows: melee only (SRD), so the first melee attack, else an unarmed strike (1 + Strength), never a bow (run 8 friction 016). */
+export function oaAttack(g, key, pd) {
+  const me = meOf(g, key, pd), melee = (me.attacks || []).find(x => !x.ranged); if (melee) return melee;
+  const ch = ((pd.bag && pd.bag.characters) || []).find(c => c.id === key.slice(2)), info = isMonsterKey(key) ? pd.monsterInfo(baseName(key.slice(2))) || {} : {}, str = isMonsterKey(key) ? (info.mods || {}).str || 0 : Math.floor((((ch && ch.stats) || {}).str ?? 10) / 2 - 5), level = Number((ch && ch.level) || ((entryOf(g, key) || [0, { card: {} }])[1].card || {}).level) || 1;
+  return { key: 'unarmed', label: 'Unarmed strike', reach: 5, bonus: str + 2 + Math.floor((level - 1) / 4), dmg: Math.max(1, 1 + str) };
+}
 /** The reactor's opportunity attack: rolled against AC, damage applied, reaction spent. False when there is nothing to roll (the reaction is spent anyway). */
 export function takeOA(t, g, o, pd, opts = {}) {
   let done = false;
-  try { const me = pd && meOf(g, o.reactor, pd), at = me && ((me.attacks || []).find(x => !x.ranged) || (me.attacks || [])[0]); if (at && g.pos[o.mover]) { playTurn(t, g, o.reactor, pd, { ...opts, steps: [{ t: 'attack', target: o.mover, attack: at.key }], reaction: true }); done = true; } } catch (e) { console.warn('opportunity attack', e); }
+  try { const at = pd && oaAttack(g, o.reactor, pd); if (at && g.pos[o.mover]) { playTurn(t, g, o.reactor, pd, { ...opts, steps: [{ t: 'attack', target: o.mover, attack: at.key, at }], reaction: true }); done = true; } } catch (e) { console.warn('opportunity attack', e); }
   t.submit('g/react', { id: o.id, take: true });
   return done;
 }
@@ -94,18 +104,19 @@ export function playTurn(t, g, key, pd, { rng = Math.random, say: say0 = () => {
     }
     else if (s.t === 'dash' || s.t === 'disengage') { t.submit('g/act', { key, act: s.t }); say(`${name(key)} ${s.t === 'dash' ? 'dashes' : 'disengages (no opportunity attack)'}.`); }
     else if (s.t === 'attack') {
-      if (!reaction && g.map && g.pos[s.target]) { const no = whyNot(g.map, pos, g.pos[s.target], me.attacks.find(a => a.key === s.attack) || me.attacks[0]); if (no) { say(`${name(key)} cannot attack ${name(s.target)}: ${no}.`); continue; } }   // the plan was made before the move: check again from where the attacker really stands
+      if (!reaction && g.map && g.pos[s.target]) { const no = whyNot(g.map, pos, g.pos[s.target], me.attacks.find(a => a.key === s.attack) || me.attacks[0]); if (no) { say0(`${name(key)} cannot attack ${name(s.target)}: ${no}.`, true); continue; } }   // the plan was made before the move: check again from where the attacker really stands
       if (!reaction) t.submit('g/eact', { key, act: 'action' });   // an opportunity attack costs the reaction, not the action
-      const at = me.attacks.find(a => a.key === s.attack) || me.attacks[0], ac = acOfKey(g, s.target, pd);
+      const at = s.at || me.attacks.find(a => a.key === s.attack) || me.attacks[0], ac = acOfKey(g, s.target, pd);
       let total, nat20 = false, nat1 = false, dmg;
       if (key[0] === 'c' && at.damageKey) { const r = pd.rollAttack(key.slice(2), at.key); total = r && r.ok ? r.total : d20(rng) + (at.bonus || 0); nat20 = r && r.nat20; nat1 = r && r.nat1; }
       else { const n = d20(rng); total = n + (at.bonus || 0); nat20 = n === 20; nat1 = n === 1; }
       const hit = nat20 || (!nat1 && total >= ac);
-      if (!hit) { say(`${name(key)} attacks ${name(s.target)}: ${total} misses AC ${ac}.`); continue; }
-      if (key[0] === 'c' && at.damageKey) { const r = pd.rollAttack(key.slice(2), at.damageKey); dmg = r && r.ok ? r.total : 1; } else dmg = rollDice(at.dmg, rng) * (nat20 ? 2 : 1);
+      const arm = at.label && at.key !== 'improv' ? ` with ${String(at.label).replace(/\s*\(.*\)$/, '').slice(0, 24)}` : '';
+      if (!hit) { say(`${name(key)} attacks ${name(s.target)}${arm}: ${total} misses.`); continue; }   // the AC stays the DM's (run 8)
+      if (key[0] === 'c' && at.damageKey) { const r = pd.rollAttack(key.slice(2), at.damageKey); dmg = r && r.ok ? r.total : 1; } else dmg = rollDice(nat20 ? critDice(at.dmg) : at.dmg, rng);
       const h = hurt(g, s.target, dmg, pd, t, isDM);
-      say(`${name(key)} hits ${name(s.target)}${nat20 ? ' (critical)' : ''} for ${dmg}${h.note || ''}.`);
-      if (h.down && isDM) t.submit('g/down', { key: s.target });
+      say(`${name(key)} hits ${name(s.target)}${arm}${nat20 ? ' (critical)' : ''} for ${dmg}${h.note || ''}.`);
+      if (h.down && isDM) t.submit('g/down', { key: s.target, ...(h.dead ? { dead: true } : {}) });
     } else if (s.t === 'heal') {   // Cure Wounds from a real slot when the sheet has slots, else a stand-in (1d8+2, three a fight)
       t.submit('g/eact', { key, act: 'action' });
       let amt = rollDice('1d8+2', rng), how = '';

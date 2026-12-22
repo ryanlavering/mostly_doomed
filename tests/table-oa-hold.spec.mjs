@@ -2,7 +2,7 @@
 import { test, expect } from '@playwright/test';
 import { game } from '../src/table/pd-game.js';
 import { encode } from '../src/map/grid.js';
-import { playTurn, tickBots } from '../src/table/botrun.js';
+import { playTurn, tickBots, oaAttack, takeOA } from '../src/table/botrun.js';
 import { plan } from '../src/table/bots.js';
 import { nowState } from '../src/table/now.js';
 
@@ -56,4 +56,13 @@ test('no Cure Wounds in the turn of a Healing Word', () => {
   const me = { key: 'c:a', hp: 9, maxHp: 9, speed: 30, role: 'support', attacks: [{ key: 'mace', reach: 5 }], heal: { key: 'cure', range: 5, kind: 'slot' }, word: { range: 60 } };
   const types = plan(g, me, { hp: { 'c:b': 0.1 } }).map(s => s.t);
   expect(types).toContain('word'); expect(types).not.toContain('heal'); expect(types).toContain('attack');
+});
+
+test('an opportunity attack is melee: a bow in hand means an unarmed strike (run 8 friction 016)', () => {
+  const T = table(), bow = { key: 'atk:b', label: 'Shortbow', ranged: true, range: 80, bonus: 5, damageKey: 'dmg:b' }; T.pd.attacksOf = () => [bow];
+  T.pd.bag.characters[0].stats = { str: 14 };
+  expect(oaAttack(T.g(), 'c:a', T.pd)).toMatchObject({ key: 'unarmed', label: 'Unarmed strike', bonus: 4, dmg: 3 });
+  T.pd.attacksOf = () => [bow, { key: 'atk:d', label: 'Dagger', reach: 5, bonus: 4, damageKey: 'dmg:d' }]; expect(oaAttack(T.g(), 'c:a', T.pd).label).toBe('Dagger');
+  T.pd.attacksOf = () => [bow]; const rolled = []; T.pd.rollAttack = (id, k) => { rolled.push(k); return { ok: true, total: 30 }; };
+  takeOA(T.t, T.g(), { id: 'x', reactor: 'c:a', mover: 'm:Orc 1' }, T.pd, T.opts); expect(rolled).toEqual([]); expect(T.say.join()).toContain('Thessaly hits Orc 1 with Unarmed strike');
 });

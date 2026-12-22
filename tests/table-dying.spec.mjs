@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test';
 import { game } from '../src/table/pd-game.js';
 import { encode } from '../src/map/grid.js';
 import { nowState } from '../src/table/now.js';
-import { tickBots } from '../src/table/botrun.js';
+import { tickBots, playTurn, critDice } from '../src/table/botrun.js';
 import { plan } from '../src/table/bots.js';
 
 const ctx = { host: 'dm', isActive: () => true }, op = (k, d, a = 'dm', s = 1) => ({ k, d, a, s }), red = (g, o) => game.reduce(g, o, ctx);
@@ -118,4 +118,20 @@ test('a bot that rolls a natural 20 gets its 1 HP and is not marked down again',
   const sent = [], t = { view: () => ({ me: 'dm', host: 'dm', game: g }), submit: (k, d) => { sent.push(k); g = red(g, op(k, d, 'dm', ++n)); } }, state = {}, opts = { rng: () => 0.999, delay: 1e6 };
   for (let i = 0; i < 4; i++) tickBots(t, g, pd, state, opts);
   expect(pd.bag.characters[0].hp.cur).toBe(1); expect(g.dying['c:a']).toBeUndefined(); expect(g.enc.down['c:a']).toBeUndefined(); expect(g.fx).toEqual([]); expect(sent.filter(k => k === 'g/down')).toEqual([]); expect(g.enc.turn).toBe(0);
+});
+
+test('run 8 friction 008: a critical doubles the dice, not the total; damage far past 0 kills outright; healers go to the fallen', () => {
+  expect(critDice('2d6+3')).toBe('4d6+3'); expect(critDice('1d4')).toBe('2d4');
+  const hit = (cur, rolls) => {   // the orc attacks Rook with fixed dice
+    let g = fight(), n = 60; g = { ...g, dying: {}, cards: { ...g.cards, p1: { ...g.cards.p1, seat: true, bot: true } }, enc: { ...g.enc, down: {}, turn: 2 } }; g = red(g, op('g/place', { key: 'm:Orc 1', x: 2, y: 1 }));
+    const ch = { id: 'a', name: 'Rook', hp: { cur, max: 8 } }, pd = { bag: { characters: [ch], init: { rows: [] } }, save() {}, attacksOf: () => [], monsterInfo: () => ({ speed: 30, attacks: [{ name: 'Axe', damage: '2d6', toHit: 9, reach: 5 }] }) }, said = [], q = [...rolls];
+    playTurn({ view: () => ({ me: 'dm', host: 'dm', game: g }), submit: (k, d) => { g = red(g, op(k, d, 'dm', ++n)); } }, g, 'm:Orc 1', pd, { rng: () => q.shift() ?? 0, say: x => said.push(x), steps: [{ t: 'attack', target: 'c:a', attack: 'm0' }] }); return { g, ch, said: said.join() };
+  };
+  const crit = hit(8, [0.99, 0, 0, 0, 0]); expect(crit.said).toContain('(critical) for 4'); expect(crit.ch.hp.cur).toBe(4);   // four dice, all ones
+  const down = hit(6, [0.7, 0.99, 0.99]); expect(down.said).toContain('for 12'); expect(down.g.dying['c:a']).toMatchObject({ st: 'dying' });   // 6 over, under his maximum
+  const dead = hit(4, [0.7, 0.99, 0.99]); expect(dead.g.dying['c:a'].st).toBe('dead'); expect(dead.said).toContain('kills outright'); expect(dead.g.elog.join()).toContain('Rook is killed outright');
+  const g = fight(), healer = { key: 'c:b', hp: 9, maxHp: 9, speed: 30, role: 'support', attacks: [{ key: 'mace', reach: 5 }], heal: { key: 'cure', range: 5, kind: 'slot' } };
+  expect(plan(g, healer).find(s => s.t === 'heal')).toMatchObject({ target: 'c:a' }); expect(plan(g, { ...healer, word: { range: 60 } })[0]).toMatchObject({ t: 'word', target: 'c:a' });
+  expect(plan({ ...g, dying: { 'c:a': { ...g.dying['c:a'], st: 'dead' } } }, healer).some(s => s.t === 'heal')).toBe(false);
+  const miss = hit(8, [0.05]); expect(miss.said).toBe('Orc 1 attacks Rook with Axe: 11 misses.'); expect(miss.said).not.toContain('AC');   // nobody is told the exact AC
 });

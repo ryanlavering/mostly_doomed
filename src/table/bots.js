@@ -11,6 +11,9 @@ const live = g => k => g.pos[k] && !(g.enc && g.enc.down[k]);
 
 export function foesOf(g, key) { return Object.keys(g.pos).filter(k => isMonsterKey(k) !== isMonsterKey(key) && live(g)(k)); }
 export function alliesOf(g, key) { return Object.keys(g.pos).filter(k => k !== key && isMonsterKey(k) === isMonsterKey(key) && live(g)(k)); }
+/** Friends who can still be saved: hurt ones on their feet and the fallen who are not dead (run 8 friction 008: healers ignored the dying). */
+export const patientsOf = (g, key) => Object.keys(g.pos).filter(k => k !== key && isMonsterKey(k) === isMonsterKey(key) && (live(g)(k) || (k[0] === 'c' && g.dying && g.dying[k] && g.dying[k].st !== 'dead') || (k[0] === 'n' && (g.npcs || {})[k])));
+const fraction = (g, k, hp) => !live(g)(k) ? 0 : (hp && hp[k]) ?? 1;
 const nearest = (g, key, list) => list.map(k => ({k, d: gap(g.pos[key], g.pos[k])})).sort((a, b) => a.d - b.d || (a.k < b.k ? -1 : 1))[0] || null;
 const others = (g, key) => Object.entries(g.pos).filter(([k]) => k !== key).map(([k, p]) => ({...p, hostile: isMonsterKey(k) !== isMonsterKey(key) && !isOut(g, k)})).concat(captives(g));
 
@@ -66,9 +69,9 @@ export function plan(g, me, opts = {}) {
   const strike = () => { const o = option(); if (!o) return false; steps.push(o); return true; };
 
   let worded = false;   // a spell cast as a bonus action leaves only a cantrip for the action (SRD), so no Cure Wounds after Healing Word (run 7, verdict 014)
-  const woundedAlly = alliesOf(state, key).map(k => ({k, f: (opts.hp && opts.hp[k]) ?? 1})).filter(x => x.f <= 0.35).sort((x, y) => x.f - y.f)[0];
+  const woundedAlly = patientsOf(state, key).map(k => ({k, f: fraction(state, k, opts.hp)})).filter(x => x.f <= 0.35).sort((x, y) => x.f - y.f)[0];
   // 0. Healing Word is a bonus action at range: spend it on a badly hurt ally before anything else, the action stays free.
-  if (woundedAlly && me.word && gap(here, state.pos[woundedAlly.k]) <= (me.word.range || 60)) { steps.push({t: 'word', target: woundedAlly.k}); worded = true; }
+  if (woundedAlly && me.word && gap(here, state.pos[woundedAlly.k]) <= (me.word.range || 60) && clear(g.map, here, state.pos[woundedAlly.k])) { steps.push({t: 'word', target: woundedAlly.k}); worded = true; }
   // 1. Badly hurt and not a lone last stand: break away (disengage, then run); a support with a heal tries that first.
   if (hurt && opts.retreat !== false) {
     if (role === 'support' && me.heal && !worded && (nearest(state, key, foes) || {d: 99}).d > 5) {   // a healer nobody stands next to stays and heals whoever is lowest (a fallen ally, or itself), instead of running
@@ -82,7 +85,7 @@ export function plan(g, me, opts = {}) {
   }
   // 2. Support: a wounded ally in heal range (or reachable) gets the action.
   if (role === 'support' && me.heal && !worded) {
-    const wounded = alliesOf(state, key).map(k => ({k, f: (opts.hp && opts.hp[k]) ?? 1})).filter(a => a.f <= 0.5).sort((a, b) => a.f - b.f)[0];
+    const wounded = patientsOf(state, key).map(k => ({k, f: fraction(state, k, opts.hp)})).filter(a => a.f <= 0.5).sort((a, b) => a.f - b.f)[0];
     if (wounded) {
       const gapNow = gap(here, state.pos[wounded.k]);
       if (gapNow > me.heal.range) { const p = approach(state, key, wounded.k, me.heal.range, speed, diag); if (p) move(p, speed); }

@@ -19,7 +19,7 @@ export function pickAttack(g, key, pd) {
 
 export function attackNow(t, g, key, pd, say = () => {}) {
   const p = pickAttack(g, key, pd);
-  if (p.why) { say(p.why); return false; }
+  if (p.why) { say(p.why, true); return false; }   // true: for this person only, not the table's event list
   playTurn(t, g, key, pd, { say, steps: [{ t: 'attack', target: p.target, attack: p.attack.key }] });
   return true;
 }
