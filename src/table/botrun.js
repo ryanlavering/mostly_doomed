@@ -2,9 +2,10 @@
    pd = host() (bag, save, attacksOf, rollAttack, monsterInfo). Humans' characters are never edited here: a hit on one is a note for its player. */
 import { rollCheck } from './exam.js';
 import { plan } from './bots.js';
-import { whyNot } from './range.js';
+import { whyNot, gap, clear } from './range.js';
+import { isAlly, statsOf } from './npc.js';
 import { newMem, freeMove, explorePlan } from './botfree.js';
-import { activeKey, isMonsterKey, tidOf, settled } from './encounter.js';
+import { activeKey, isMonsterKey, tidOf, settled, combatants } from './encounter.js';
 import { reactorsFor } from './pd-game.js';
 import { provokes } from '../map/oa.js';
 
@@ -17,10 +18,11 @@ const SUPPORT = /cleric|druid|bard/i, RANGED = /ranger|wizard|sorcerer|warlock|r
 /** Is this the key of a token the DM device should play (a bot seat, or a monster when autoMonsters is on)? */
 export const entryOf = (g, k) => Object.entries(g.cards).find(([, c]) => !c.away && c.card.cid === k.slice(2));
 /** A bot plays a character when its party entry is flagged, on the device that holds it: the player's own (AFK), or the DM's for a seat with no player. */
-export const botKey = (g, k, autoMonsters, me, isDM) => { if (isMonsterKey(k)) return !!autoMonsters && !!isDM; const e = entryOf(g, k); return !!e && !!e[1].bot && (e[0] === me || (e[1].seat && !!isDM)); };
+export const botKey = (g, k, autoMonsters, me, isDM) => { if (isMonsterKey(k)) return !!autoMonsters && !!isDM; if (isAlly(k)) return !!isDM; const e = entryOf(g, k); return !!e && !!e[1].bot && (e[0] === me || (e[1].seat && !!isDM)); };
 
 /** What a bot knows about its own token, read from the DM's bag / the monster pack. */
 export function meOf(g, key, pd) {
+  if (isAlly(key)) { const n = (g.npcs || {})[key] || {}, st = statsOf(n); return { key, hp: n.hp ? n.hp.cur : 1, maxHp: n.hp ? n.hp.max : 1, speed: 30, role: 'melee', flee: n.mode === 'flee', attacks: [st.atk] }; }
   if (isMonsterKey(key)) {
     const row = ((pd.bag.init || {}).rows || []).find(r => r.name === key.slice(2)), info = pd.monsterInfo(baseName(key.slice(2))) || {};
     const at = (info.attacks || []).filter(a => a.damage).map((a, i) => ({ key: 'm' + i, label: a.name, reach: a.reach || 5, ranged: !!a.ranged, thrown: !!a.thrown, range: a.range || (a.ranged ? 60 : 0), bonus: a.toHit, dmg: a.damage }));
@@ -33,11 +35,12 @@ export function meOf(g, key, pd) {
   return { key, potion, word, heal: supports ? { key: 'cure', range: 5, kind: hf.kind } : null, hp: ch && ch.hp ? ch.hp.cur : card.hp ? card.hp.cur : 10, maxHp: ch && ch.hp ? ch.hp.max : card.hp ? card.hp.max : 10, speed: card.speed || 30, stance: SUPPORT.test(cls) ? 'stick' : RANGED.test(cls) ? 'trail' : 'lead', role: SUPPORT.test(cls) ? 'support' : RANGED.test(cls) && ranged ? 'ranged' : 'melee', attacks: at.length ? at : [{ key: 'improv', label: 'Improvised attack', reach: 5, bonus: 4 + Math.floor(((card.level || 1) - 1) / 4), dmg: '1d8+2' }] };
 }
 
-const hpFractions = (g, pd) => { const f = {}; for (const r of (pd.bag.init || {}).rows || []) if (r.hp && r.hp.max) f['m:' + r.name] = r.hp.cur / r.hp.max; for (const c of Object.values(g.cards)) if (!c.away && c.card.hp && c.card.hp.max) f['c:' + c.card.cid] = c.card.hp.cur / c.card.hp.max; for (const c of Object.values(g.cards)) if (c.bot) { const ch = (pd.bag.characters || []).find(x => x.id === c.card.cid); if (ch && ch.hp) f['c:' + c.card.cid] = ch.hp.cur / ch.hp.max; } return f; };
-const acOfKey = (g, k, pd) => { if (isMonsterKey(k)) { const r = ((pd.bag.init || {}).rows || []).find(x => x.name === k.slice(2)); if (r && r.ac) return +r.ac; const i = pd.monsterInfo(baseName(k.slice(2))); return i && i.ac ? +i.ac : 12; } const c = Object.values(g.cards).find(x => x.card.cid === k.slice(2)); return c && c.card.ac != null ? +c.card.ac : 12; };
+const hpFractions = (g, pd) => { const f = {}; for (const r of (pd.bag.init || {}).rows || []) if (r.hp && r.hp.max) f['m:' + r.name] = r.hp.cur / r.hp.max; for (const [k, n] of Object.entries(g.npcs || {})) f[k] = n.hp.cur / n.hp.max; for (const c of Object.values(g.cards)) if (!c.away && c.card.hp && c.card.hp.max) f['c:' + c.card.cid] = c.card.hp.cur / c.card.hp.max; for (const c of Object.values(g.cards)) if (c.bot) { const ch = (pd.bag.characters || []).find(x => x.id === c.card.cid); if (ch && ch.hp) f['c:' + c.card.cid] = ch.hp.cur / ch.hp.max; } return f; };
+const acOfKey = (g, k, pd) => { if (isAlly(k)) return ((g.npcs || {})[k] || {}).ac || 10; if (isMonsterKey(k)) { const r = ((pd.bag.init || {}).rows || []).find(x => x.name === k.slice(2)); if (r && r.ac) return +r.ac; const i = pd.monsterInfo(baseName(k.slice(2))); return i && i.ac ? +i.ac : 12; } const c = Object.values(g.cards).find(x => x.card.cid === k.slice(2)); return c && c.card.ac != null ? +c.card.ac : 12; };
 
 /** Healing (or damage) on a character: edited here when its sheet is on this device, otherwise offered to its player as a one-tap prompt. */
 function applyEffect(t, g, target, eff, pd, text, say, isDM) {
+  if (isAlly(target)) { if (eff.heal) t.submit('g/npc', { key: target, heal: eff.heal }); say(text + '.'); return; }
   const e = entryOf(g, target), cid = target.slice(2), local = e && (pd.bag.characters || []).some(c => c.id === cid) && (e[1].seat ? isDM : e[0] === t.view().me);
   if (local && pd.healChar && eff.heal !== undefined) { pd.healChar(cid, eff.heal); say(text + '.'); return; }
   t.submit('g/fx', { key: target, ...eff, label: text }); say(text + ' (their player taps Heal).');
@@ -50,6 +53,7 @@ function hpNow(g, k, pd, me, isDM) {
 }
 /** Apply damage to a target: a tracker row (monster) or a bot's own character; a human PC only gets a note. Returns {down, note}. */
 function hurt(g, k, dmg, pd, t, isDM) {
+  if (isAlly(k)) { t.submit('g/npc', { key: k, dmg }); return { down: false }; }   // the reducer keeps an ally's HP
   if (isMonsterKey(k) && !isDM) return { down: false, note: ' (the DM applies it)' };
   if (isMonsterKey(k)) { const r = ((pd.bag.init || {}).rows || []).find(x => x.name === k.slice(2)); if (r && r.hp) { r.hp.cur = Math.max(0, r.hp.cur - dmg); if (r.hp.cur <= 0) { r.dead = true; pd.save(); return { down: true }; } pd.save(); return { down: false }; } loose[k] = (loose[k] ?? 7) - dmg; return loose[k] <= 0 ? { down: true } : { down: false }; }   // no tracker row: a loose 7 hp (a goblin) keeps the fight honest
   const cid = k.slice(2), mine = entryOf(g, k), ch = (pd.bag.characters || []).find(c => c.id === cid);
@@ -132,6 +136,19 @@ function fleeCheck(t, g, key, steps, say, isDM) {
   if (fled[key] >= 2) { t.submit('g/down', { key }); t.submit('g/unplace', { key }); say(`${key.slice(2)} flees.`); }
 }
 
+/** Anyone on the board who is not in the order yet rolls initiative (DM's device): a freed captive, a monster that shows up mid-fight, a character placed late. */
+function joinLate(t, g, pd, state, opts) {
+  const v = t.view(); if (v.me !== (g.dm || v.host)) return;
+  const e = g.enc, sent = state.joined || (state.joined = {}), rng = opts.rng || Math.random;
+  for (const k of combatants(g)) {
+    if (e.order.includes(k) || e.down[k] || (e.join || []).some(j => j.key === k) || Date.now() - (sent[k] || 0) < 3000) continue;
+    sent[k] = Date.now(); let mod = 0;
+    try { mod = isAlly(k) ? (g.npcs[k] || {}).mod || 0 : isMonsterKey(k) ? ((pd.monsterInfo(baseName(k.slice(2))) || {}).mods || {}).dex || 0 : Number(((entryOf(g, k) || [0, { card: {} }])[1].card || {}).init) || 0; } catch {}
+    t.submit('g/join', { key: k, total: d20(rng) + mod });
+  }
+}
+/** An ally that runs is away once no foe is close or can see it. */
+const safeNow = (g, k) => !Object.keys(g.pos).some(m => isMonsterKey(m) && !g.enc.down[m] && gap(g.pos[k], g.pos[m]) <= 40 && clear(g.map, g.pos[k], g.pos[m]));
 export function tickBots(t, g, pd, state, opts = {}) {
   { const v = t.view(), isDM0 = v.me === (g.dm || v.host), rng0 = opts.rng || Math.random, done = state.dsaved || (state.dsaved = {});   // death saves: a bot's or a DM-held seat's is rolled by the device that plays it; a healed character is brought back by the DM's device
     if (isDM0 && g.enc && g.enc.phase === 'combat' && !g.enc.defeat) for (const k of g.enc.order) {   // a character whose sheet reaches 0 HP is marked down by the DM's device (so a person's character becomes dying too)
@@ -152,6 +169,7 @@ export function tickBots(t, g, pd, state, opts = {}) {
   if (g.enc && g.enc.phase === 'free') { tickFree(t, g, pd, state, opts); return; }
   const k = activeKey(g);
   if (!k || !g.enc || g.enc.phase !== 'combat') { state.done = ''; return; }
+  if (!g.enc.defeat) joinLate(t, g, pd, state, opts);
   if (g.enc.defeat) return;   // the party is down: nobody takes a turn until the DM chooses
   if (Object.entries(g.dying || {}).some(([dk, x]) => x.st === 'dying' && x.due && !((entryOf(g, dk) || [0, {}])[1].bot))) return;   // a person's death save is waiting: the clock holds until it is rolled (run 6 friction 016)
   { const v = t.view(), isDM = v.me === (g.dm || v.host), tid = tidOf(g), open = (g.oa || []).filter(o => o.tid === tid), hit = state.reacted || (state.reacted = {});
@@ -167,7 +185,7 @@ export function tickBots(t, g, pd, state, opts = {}) {
   const id = `${g.enc.round}:${g.enc.turn}:${k}`;
   const v = t.view(); if (state.done === id || !botKey(g, k, opts.autoMonsters, v.me, v.me === (g.dm || v.host))) return;
   state.done = id;
-  setTimeout(() => { try { const g1 = t.view().game, spent = ((g1.enc && g1.enc.acts[k]) || {}).action; if (`${g1.enc && g1.enc.round}:${g1.enc && g1.enc.turn}:${activeKey(g1)}` !== id) return; playTurn(t, g1, k, pd, { step: opts.delay === undefined ? paceOf(g1).step : 0, ...opts, ...(spent ? { steps: [{ t: 'endturn' }] } : {}) }); } catch (e) { console.warn('bot turn', e); t.submit('g/endturn', {}); } }, opts.delay ?? paceOf(g).start);   // a beat, so the table can see what happened; a device that reloads mid-turn does not act twice
+  setTimeout(() => { try { const g1 = t.view().game, spent = ((g1.enc && g1.enc.acts[k]) || {}).action; if (`${g1.enc && g1.enc.round}:${g1.enc && g1.enc.turn}:${activeKey(g1)}` !== id) return; if (isAlly(k) && (g1.npcs[k] || {}).mode === 'flee' && safeNow(g1, k)) { t.submit('g/npc', { key: k, gone: true }); t.submit('g/endturn', {}); return; } playTurn(t, g1, k, pd, { step: opts.delay === undefined ? paceOf(g1).step : 0, ...opts, ...(spent ? { steps: [{ t: 'endturn' }] } : {}) }); } catch (e) { console.warn('bot turn', e); t.submit('g/endturn', {}); } }, opts.delay ?? paceOf(g).start);   // a beat, so the table can see what happened; a device that reloads mid-turn does not act twice
 }
 
 /** Free movement: each bot-played character watches the party and queues a move when its private roll says it is time (see botfree.js); a party of only bots has no one to follow, so after a quiet moment one of them explores toward a reward or the unrevealed edge. A bot next to a reward takes it. */

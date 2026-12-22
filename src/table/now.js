@@ -14,6 +14,7 @@ const ordinal = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', '
 /** Who plays a token for this device: 'me' (I act for it), 'bot' (a bot or monster autopilot does), 'other' (another member's character). */
 export function plays(g, key, me, {isDM = false, autoMon = true} = {}) {
   if (isMonster(key)) return isDM ? (autoMon ? 'bot' : 'me') : 'other';
+  if (key && key[0] === 'n') return isDM ? 'bot' : 'other';   // a rescued ally, played by the DM's device
   const e = cardEntry(g, key); if (!e) return 'other';
   const [uid, c] = e;
   if (c.bot) return 'bot';
@@ -144,7 +145,7 @@ export const STEP_UI = {
   'roll-init': 'strip', 'auto-init': 'strip',
   'turn-move': 'board', 'turn-action': 'strip', 'turn-bonus': 'strip', 'opp-attack': 'needs', 'apply-effect': 'needs', 'area': 'needs',
   'down': 'card', 'bot-turn': 'strip', 'turn-end': 'strip', 'end-fight': 'card',
-  'report': 'card', 'award-xp': 'needs', 'vote': 'needs', 'rest': 'card', 'next-map': 'card',
+  'rescue': 'card', 'report': 'card', 'award-xp': 'needs', 'vote': 'needs', 'rest': 'card', 'next-map': 'card',
   'bot-toggle': 'card', 'dm-role': 'more:device', 'ask-dm': 'card', 'check-roll': 'more:rolls', 'secret-roll': 'more:rolls', 'tracker': 'more:tracker', 'dm-fix': 'card',
 };
 /** Steps a person can take that have no home yet (the spec expects none). */

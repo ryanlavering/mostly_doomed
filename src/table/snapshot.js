@@ -10,7 +10,7 @@ export function pubOf(g) {
   const m = g.map;
   return copy({
     map: m ? {enc: encode({w: m.w, h: m.h, cells: m.cells}), label: m.label || '', ...(m.bg ? {bg: m.bg} : {})} : null,
-    pos: g.pos || {}, enc: g.enc || null, loot: g.loot || [], found: g.found || [], dying: g.dying || {}, tpl: g.tpl || [], oa: g.oa || [], reacted: g.reacted || {}, use: g.use || {}, mode: g.mode,
+    pos: g.pos || {}, enc: g.enc || null, loot: g.loot || [], found: g.found || [], dying: g.dying || {}, npcs: g.npcs || {}, tpl: g.tpl || [], oa: g.oa || [], reacted: g.reacted || {}, use: g.use || {}, mode: g.mode,
   });
 }
 /** Each seated character's HP and conditions as the table sees them (the public card mirrors the sheet). */

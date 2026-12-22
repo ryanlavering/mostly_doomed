@@ -54,6 +54,10 @@ export function plan(g, me, opts = {}) {
   if (!pos || !g.map) return [{t: 'endturn'}];
   const foes = foesOf(g, key), role = me.role || 'melee', hurt = me.hp <= Math.ceil(me.maxHp / 4);
   if (!foes.length) return [{t: 'endturn'}];
+  if (me.flee) {   // a rescued captive who does not fight: away from every foe, by Disengage when one is next to it, else at a dash
+    const close = Math.min(...foes.map(f => gap(pos, g.pos[f]))) <= 5, sp = me.speed || 30, w = away(g, key, foes, close ? sp : sp * 2, diag);
+    return w ? [{t: close ? 'disengage' : 'dash'}, {t: 'move', path: w.path}, {t: 'endturn'}] : [{t: 'endturn'}];
+  }
   const atks = [...(me.attacks || [])].sort((a, b) => role === 'ranged' ? rangeOf(b) - rangeOf(a) : (!!a.ranged - !!b.ranged) || (b.reach || 5) - (a.reach || 5)), atk = atks[0] || null;   // the preferred attack first
   let dashed = false, speed = me.speed || 30, here = {...pos}, state = g;
   const move = (p, ft) => { const path = trim(state, key, p, ft, diag); if (!path.length) return 0; steps.push({t: 'move', path}); const last = path[path.length - 1]; here = {...here, x: last.x, y: last.y}; state = {...state, pos: {...state.pos, [key]: here}}; return p.ft; };

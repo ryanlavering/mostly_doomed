@@ -2,7 +2,6 @@
    g.award = null | {id, foes: [name], cids: [cid], rounds}   the open offer for one fight; the DM's device works out the default total from the monster records
    g.fights = n                                               counts fights that produced an offer, so an offer id is never reused (a second g/award for a spent id changes nothing)
    The XP reaches each character as a g.fx entry (kind 'xp'), so it shows in "For your character" and needs no token on the map. Ops are untrusted: sender and fields are re-checked. */
-const isMonsterKey = k => typeof k === 'string' && k[0] === 'm';
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
 const say = (g, text) => ({...g, elog: [...(g.elog || []), text].slice(-8)});
 const entryOfCid = (g, cid) => Object.entries(g.cards || {}).find(([, c]) => !c.away && c.card && c.card.cid === cid);
@@ -11,7 +10,7 @@ export const XP_MAX = 99999;
 
 /** The offer a finished fight leaves behind: {fights, award} to spread into the new state, or {} when there were no foes or no party. */
 export function awardOf(g, e, foeKeys) {
-  const cids = e.order.filter(k => !isMonsterKey(k)).map(k => k.slice(2));
+  const cids = e.order.filter(k => k[0] === 'c').map(k => k.slice(2));
   if (!foeKeys.length || !cids.length) return {};
   const n = (g.fights | 0) + 1;
   return {fights: n, award: {id: 'x' + n, foes: foeKeys.map(k => k.slice(2)).slice(0, 30), cids: cids.slice(0, 30), rounds: e.round | 0}};

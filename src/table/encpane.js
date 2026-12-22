@@ -24,7 +24,7 @@ export function rollInitiative(g, monsterMod = () => 0) {
   });
 }
 
-const CAPTIVES = ['Mira the cartographer', 'Old Bram', 'A young squire', 'Sister Odalys'];
+const CAPTIVES = [['Mira the cartographer', false], ['Old Bram', true], ['A young squire', true], ['Sister Odalys', false]];   // name, whether they can fight
 const SIZE = {Tiny: 1, Small: 1, Medium: 1, Large: 2, Huge: 3, Gargantuan: 4};
 /** Fill the scene (DM): monsters sized to the party on plain floor away from the party, tracker rows for them, a reward in the far room. Returns a note for the DM. */
 const recent = [];   // names picked lately: the next Populate steers away from them
@@ -42,7 +42,7 @@ export function populate(t, g, pd, rng = Math.random) {
   const used = Object.values(g.pos).concat(spots.filter(Boolean)), r = rewardSpot(g.map, start, used), what = rewardFor(lv, rng), loot = [];
   if (r) loot.push({ id: 'reward', x: r.x, y: r.y, kind: 'loot', label: what });
   const cap = rng() < 0.5 ? place(g.map, [{}], start, rng, { taken: used.concat(r ? [r] : []), minFar: 4 })[0] : null;   // sometimes a captive lies unconscious somewhere along the way
-  if (cap) loot.push({ id: 'captive', x: cap.x, y: cap.y, kind: 'npc', label: `${CAPTIVES[Math.floor(rng() * CAPTIVES.length)]} (unconscious captive)` });
+  if (cap) { const [nm, fights] = CAPTIVES[Math.floor(rng() * CAPTIVES.length)], awake = rng() < 0.5; loot.push({ id: 'captive', x: cap.x, y: cap.y, kind: 'npc', label: `${nm} (${awake ? 'bound' : 'unconscious'} captive)`, awake, fights }); }
   hideInScene(t, { monsters: hidden, loot }); setSight(true); darken(t);   // the scene starts dark: the party sees by line of sight
   return `Hid ${rows.length} monster${rows.length === 1 ? '' : 's'} (${Object.entries(counts).map(([n, c]) => c + ' ' + n).join(', ')}); they appear when their cell is revealed.${r ? ` Reward: ${what} at ${r.x},${r.y}, the far room.` : ''}${cap ? ` A captive lies at ${cap.x},${cap.y}.` : ''}`;
 }
@@ -109,8 +109,19 @@ export function renderEnc({ table: t, g, me, isDM, $ }) {
   const who = k => nameOf(g, k);
   const mineTok = Object.keys(g.pos).filter(k => k[0] === 'c' && (isDM || mineKey(g, me, k))), near = l => mineTok.find(k => Math.max(Math.abs(g.pos[k].x - l.x), Math.abs(g.pos[k].y - l.y)) <= (g.pos[k].sz || 1));
   const openLook = l => (g.exams || []).some(x => x.item === l.id);
+  const freeBtn = (l, k) => {
+    const fight = e.phase === 'combat' && l.kind === 'npc', act = fight && e.order[e.turn], by = fight ? (mineTok.includes(act) && Math.max(Math.abs(g.pos[act].x - l.x), Math.abs(g.pos[act].y - l.y)) <= (g.pos[act].sz || 1) ? act : null) : k, spent = by && fight && (e.acts[by] || {}).action, why = fight && !by ? 'On the turn of a character next to them' : spent ? 'The action is already used' : '';
+    return $('button', Object.assign({ class: 'small', title: why || (fight ? 'Uses the action' : ''), onclick: () => t.submit('g/take', { id: l.id, key: by }) }, why ? { disabled: '' } : {}), l.kind === 'npc' ? (fight ? 'Free (action)' : 'Free') : 'Take');
+  };
+  const allyRows = e.phase !== 'combat' ? [] : Object.entries(g.npcs || {}).map(([nk, n]) => {   // rescued captives while the fight goes on (PD-363)
+    const act = e.order[e.turn], out = !!e.down[nk], mineAct = mineTok.includes(act), next = !n.by && g.pos[nk] && mineAct && Math.max(Math.abs(g.pos[act].x - g.pos[nk].x), Math.abs(g.pos[act].y - g.pos[nk].y)) <= (g.pos[act].sz || 1);
+    const b = (label, op, d) => $('button', { class: 'small', onclick: () => t.submit(op, d) }, label);
+    return $('div', { class: 'prow', 'data-ally': nk }, $('div', { class: 'nm' }, $('div', {}, `Ally: ${nk.slice(2)}`), $('div', { class: 'st' }, n.by ? `carried by ${who(n.by)}, at half speed` : out ? 'unconscious' : `${n.mode === 'fight' ? 'fighting' : 'making for safety'} · ${n.hp.cur}/${n.hp.max} HP`)),
+      $('div', { class: 'row' }, n.by ? (n.by === act && mineAct ? b('Put down', 'g/carry', { key: nk, by: null }) : null) : out && next ? b('Carry', 'g/carry', { key: nk, by: act }) : null,
+        isDM && out ? b('Wakes up', 'g/npc', { key: nk, wake: true }) : null, isDM && !out ? b(n.mode === 'fight' ? 'Send to safety' : 'Let them fight', 'g/npc', { key: nk, mode: n.mode === 'fight' ? 'flee' : 'fight' }) : null));
+  });
   const lootRows = (g.loot || []).map(l => { const k = near(l); return $('div', { class: 'prow', 'data-loot': l.id }, $('div', { class: 'nm' }, `${l.kind === 'npc' ? 'Captive' : 'Reward'}: ${l.label}`, l.fact ? $('div', { class: 'st' }, l.fact) : l.known ? $('div', { class: 'st' }, 'looked over') : l.kind === 'npc' ? $('div', { class: 'st' }, 'condition unknown') : null),
-    k ? $('div', { class: 'row' }, !l.known && !openLook(l) ? $('button', { class: 'small', onclick: () => t.submit('g/exam', { id: l.id, key: k }) }, 'Examine') : null, $('button', { class: 'small', onclick: () => t.submit('g/take', { id: l.id, key: k }) }, l.kind === 'npc' ? 'Free' : 'Take')) : $('span', { class: 'st' }, 'not within reach')); });
+    k ? $('div', { class: 'row' }, !l.known && !openLook(l) ? $('button', { class: 'small', onclick: () => t.submit('g/exam', { id: l.id, key: k }) }, 'Examine') : null, freeBtn(l, k)) : $('span', { class: 'st' }, 'not within reach')); });
   const foundRows = (g.found || []).slice(-4).map(f => $('div', { class: 'st' }, `${f.by || 'Someone'} ${f.kind === 'npc' ? 'freed' : 'took'} ${f.label}`));
   const kids = [$('div', { class: 'between' }, $('h2', {}, e.phase === 'combat' ? `Round ${e.round}` : 'Encounter'), $('span', { class: 'badge' }, e.phase === 'free' ? 'free movement' : e.phase === 'rolling' ? 'rolling initiative' : 'combat'))];
   if (e.phase === 'free') {
@@ -136,7 +147,7 @@ export function renderEnc({ table: t, g, me, isDM, $ }) {
     }
   }
   if (e.phase === 'free' && e.report) kids.push($('p', { class: 'muted', role: 'status' }, `Encounter over after ${e.report.rounds} round${e.report.rounds === 1 ? '' : 's'}: ${e.report.foes.join(', ')} down or fled${e.report.party ? `; ${e.report.party} of the party fell` : ''}.`));
-  kids.push(...lootRows, ...foundRows);
+  kids.push(...allyRows, ...lootRows, ...foundRows);
   { const lg = elogBox($, g); if (lg) kids.push(lg); }
   if (isDM) kids.push(paceBox($, t, g), sightBox($, t));
   if (isDM) { const saved = (host() && host().savedMaps) ? host().savedMaps() : [], pick = v => v.startsWith('sample:') ? (m => m && (x => ({ name: x.label, ...x }))(sampleExport(m)))(SAMPLES.find(x => 'sample:' + x.id === v)) : saved.find(x => x.id === v);   // the built-in samples are always there to go to (run 7, verdict 030)

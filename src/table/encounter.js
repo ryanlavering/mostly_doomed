@@ -2,6 +2,7 @@
    g.enc = null | {phase: 'free' | 'rolling' | 'combat', queue: [{id, a, key, path}], order: [key], init: {key: total}, turn, round, acts: {key: {action, bonus}}, down: {key: true}}
    free: players queue moves, the DM releases them one at a time (untracked); a visible monster flips to 'rolling'; the DM's g/init sets the order and starts combat;
    combat ends when every monster in the order is down or fled, then back to 'free'. */
+import { seatJoined, rescued, putDown, isAlly } from './npc.js';
 import { seen } from '../map/grid.js';
 import { fits, overlaps, pathCost } from '../map/path.js';
 import { awardOf } from './xp.js';
@@ -56,9 +57,12 @@ const say = (g, text) => ({...g, elog: [...(g.elog || []), text].slice(-8)});
 export const isDying = (g, k) => !!(g.dying && g.dying[k] && g.dying[k].st === 'dying');
 /** After a dying character's save (or being made stable) on its own turn, the turn is over. */
 const onward = (g, key) => g.enc && g.enc.phase === 'combat' && !g.enc.defeat && activeKey(g) === key ? passTurn(g) : g;
+/** Can one more creature stand on this square? */
+export const openCell = (g, x, y) => !!g.map && fits(g.map, x, y, 1) && !Object.values(g.pos).some(p => x >= p.x && x < p.x + (p.sz || 1) && y >= p.y && y < p.y + (p.sz || 1)) && !captives(g).some(p => p.x === x && p.y === y);
 /** Pass the turn on from `e` (g's encounter, already updated): to the next creature that is up, or to a dying character, whose save is then due. */
 const passTurn = (g, e = g.enc) => {
-  const nx = nextLive(e, e.turn, g.pos, g.dying); if (!nx) return {...g, enc: e};
+  let nx = nextLive(e, e.turn, g.pos, g.dying); if (!nx) return {...g, enc: e};
+  if (nx.wrapped && (e.join || []).length) { e = seatJoined(e); nx = {...nextLive(e, -1, g.pos, g.dying), wrapped: true}; }   // a new round: late arrivals take their place in the order
   const k = e.order[nx.turn], x = g.dying && g.dying[k];
   return {...g, enc: {...e, turn: nx.turn, round: e.round + (nx.wrapped ? 1 : 0), acts: {}}, ...(x && x.st === 'dying' ? {dying: {...g.dying, [k]: {...x, due: true}}} : {})};
 };
@@ -69,13 +73,15 @@ const tend = g => {
   const next = {...g, dying: {...g.dying, ...Object.fromEntries(down.map(([k, v]) => [k, helper ? {...v, st: 'stable', due: false} : {...v, due: true}]))}};
   return down.reduce((x, [k]) => say(x, helper ? `The fight is over: ${cname(g, helper)} sees to ${cname(g, k)}, who is stable.` : `The fight is over, but ${cname(g, k)} is still dying and nobody is up to help.`), next);
 };
+/** Allies step off the board once the fight is over; whether they were lying down is known only to the fight that ended. */
+const rescueAfter = (was, g) => { const r = rescued({...g, enc: was.enc}); return {...r, enc: g.enc}; };
 /** Combat ends when every monster that fights is down or fled: back to free movement. Downed monsters leave the board (a fallen foe in a doorway must not block the way: run-3 R3-2). */
 export function checkEnd(g) {
   const e = g.enc;
   if (!e || e.phase !== 'combat') return g;
-  if (!e.defeat) { const party = e.order.filter(k => !isMonsterKey(k)); if (party.length && party.every(k => e.down[k] || !g.pos[k]) && !e.order.filter(isMonsterKey).every(k => e.down[k] || !g.pos[k])) return {...g, enc: {...e, defeat: {round: e.round}}}; }   // PD-348 run-1 F3: nobody on the party's side is up: the turns stop and the DM chooses (rewind, the monsters leave, end), instead of the rounds running on
-  const foes = e.order.filter(isMonsterKey);
-  if (foes.every(k => e.down[k] || !g.pos[k])) return tend({...g, ...awardOf(g, e, foes), pos: Object.fromEntries(Object.entries(g.pos).filter(([k]) => !(isMonsterKey(k) && e.down[k]))), oa: (g.oa || []).filter(o => !(e.down[o.mover] && isMonsterKey(o.mover)) && !(e.down[o.reactor] && isMonsterKey(o.reactor))), enc: {...fresh(), down: e.down, report: {rounds: e.round, foes: foes.map(k => k.slice(2)), party: e.order.filter(k => !isMonsterKey(k) && e.down[k]).length}}});   // the summary the card shows
+  if (!e.defeat) { const party = e.order.filter(k => k[0] === 'c' || (isAlly(k) && ((g.npcs || {})[k] || {}).mode === 'fight')); if (party.length && party.every(k => e.down[k] || !g.pos[k]) && !e.order.filter(isMonsterKey).every(k => e.down[k] || !g.pos[k])) return {...g, enc: {...e, defeat: {round: e.round}}}; }   // PD-348 run-1 F3: nobody on the party's side is up: the turns stop and the DM chooses (rewind, the monsters leave, end), instead of the rounds running on
+  const foes = e.order.filter(isMonsterKey), late = (e.join || []).some(j => isMonsterKey(j.key) && g.pos[j.key] && !e.down[j.key]);
+  if (!late && foes.every(k => e.down[k] || !g.pos[k])) return rescueAfter(g, tend({...g, ...awardOf(g, e, foes), pos: Object.fromEntries(Object.entries(g.pos).filter(([k]) => !(isMonsterKey(k) && e.down[k]))), oa: (g.oa || []).filter(o => !(e.down[o.mover] && isMonsterKey(o.mover)) && !(e.down[o.reactor] && isMonsterKey(o.reactor))), enc: {...fresh(), down: e.down, report: {rounds: e.round, foes: foes.map(k => k.slice(2)), party: e.order.filter(k => !isMonsterKey(k) && e.down[k]).length}}}));   // the summary the card shows
   return g;
 }
 const nextLive = (e, from, pos, dying) => {   // the next index after `from` whose token is still on the map and not down; wrapping bumps the round
@@ -93,7 +99,7 @@ export function reduceEnc(g, op, ctx, h) {   // h: {dm, owns(g, a, key), keyOk}
       if (d.stop) {
         if (!e || e.phase !== 'combat') return {...g, enc: null};
         const out = e.order.filter(k => e.down[k]).map(k => k[0] === 'c' ? cname(g, k) : k.slice(2));   // a fight ended by hand leaves no victory report: one line in the event list says how it went
-        return tend(say({...g, ...awardOf(g, e, e.order.filter(k => isMonsterKey(k) && e.down[k])), enc: null, pos: Object.fromEntries(Object.entries(g.pos).filter(([k]) => !(isMonsterKey(k) && e.down[k])))}, `Encounter ended by the DM after ${e.round} round${e.round === 1 ? '' : 's'}; ${out.length ? 'down: ' + out.join(', ') : 'nobody is down'}.`));
+        return rescueAfter(g, tend(say({...g, ...awardOf(g, e, e.order.filter(k => isMonsterKey(k) && e.down[k])), enc: null, pos: Object.fromEntries(Object.entries(g.pos).filter(([k]) => !(isMonsterKey(k) && e.down[k])))}, `Encounter ended by the DM after ${e.round} round${e.round === 1 ? '' : 's'}; ${out.length ? 'down: ' + out.join(', ') : 'nobody is down'}.`)));
       }
       return g.map ? afterChange({...g, enc: fresh()}) : g;
     }
@@ -146,6 +152,7 @@ export function reduceEnc(g, op, ctx, h) {   // h: {dm, owns(g, a, key), keyOk}
     case 'g/down': {   // the DM marks a token down (or fled); the active token going down passes the turn; the last foe ends the fight
       if (!isDM || !e || e.phase !== 'combat' || !g.pos[d.key] || !e.order.includes(d.key)) return g;
       const wasActive = activeKey(g) === d.key;
+      { const nk = Object.keys(g.npcs || {}).find(n => g.npcs[n].by === d.key); if (nk) g = putDown(g, nk, openCell); }   // whoever falls drops the one they carry
       let e2 = {...e, down: {...e.down, [d.key]: true}}, g2 = {...g, enc: e2};
       if (d.key[0] === 'c' && !(g.dying && g.dying[d.key])) g2 = say({...g2, dying: {...(g.dying || {}), [d.key]: {s: 0, f: 0, st: 'dying', due: false}}}, `${cname(g, d.key)} is down and dying.`);
       const ended = checkEnd(g2); if (ended !== g2) return ended;   // the fight is over or lost: nobody's turn
@@ -173,6 +180,7 @@ export function reduceEnc(g, op, ctx, h) {   // h: {dm, owns(g, a, key), keyOk}
     }
     case 'g/leave': {   // the DM leaves the map: to no map (to: null) or on to another one (g/map follows); tokens are cleared, the party is placed again
       if (!isDM) return g;
+      g = rescued(g, true);
       return {...g, enc: null, map: d.keep ? g.map : null, pos: {}, oa: [], tpl: [], dlog: [], exams: [], elog: [], dying: {}};   // the door lines belong to the map left behind (run-1 F10)
     }
     default: return undefined;
