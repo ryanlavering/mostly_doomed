@@ -20,6 +20,7 @@ export function buildStorage(scene) {
     for (const o of T.ops) { if (at && o.k === 'g/place' && o.d.key === 'c:' + id) Object.assign(o.d, { x: at[0], y: at[1] }); if (o.k === 'g/seat' && o.d.card.cid === id) { if (rest.hp) o.d.card.hp = rest.hp; if (p.bot !== undefined) o.d.bot = p.bot; } }
   }
   let playerBag = null;
+  { const c = bag.characters.find(x => x.id === 'thessaly'); if (c && !(c.spells || []).length) c.spells = ['Sacred Flame', 'Healing Word', 'Cure Wounds', 'Bless'].map((name, i) => ({ id: 'ts' + i, name, mode: 'known' })); }   // the saved cleric has an empty spell list: by hand she was offered no spell (run 32)
   if (scene.phones === 2) { playerBag = JSON.stringify({ ...bag, characters: bag.characters.filter(c => c.id === scene.player), init: { round: 1, turn: 0, rows: [] } }); T.ops = T.ops.filter(o => !(o.k === 'g/seat' && o.d.card.cid === scene.player)); bag.characters = bag.characters.filter(c => c.id !== scene.player); }   // the player's phone brings that character itself
   if (scene.paused !== false) T.ops.push({ a: base.loopbackId, k: 'g/pause', d: { on: true } });   // the bots wait until the DM resumes: an agent needs a minute to read
   if (scene.noMap) {   // before any map: the DM still has to choose one
