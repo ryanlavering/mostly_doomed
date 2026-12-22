@@ -70,7 +70,7 @@ export function resolveDoors(t, g, rng = Math.random) {
   const nameOf = k => ((Object.values(g.cards).find(c => 'c:' + c.card.cid === k) || {}).card || {}).name || 'Someone', d20 = () => 1 + Math.floor(rng() * 20);
   let n = 0; const done = st.doorsDone || (st.doorsDone = new Set());
   for (const r of g.dreq) {
-    if (done.has(r.id)) continue; done.add(r.id);
+    const tag = lsKey(t) + '|' + r.id; if (done.has(tag)) continue; done.add(tag);   // request ids start over at every table: keyed by room, or a second table's first doors and searches went unanswered
     const who = nameOf(r.key), kind = kindAt(m, r.x, r.y), isSecret = (m.secret || []).includes(r.x + ',' + r.y), tok = g.pos[r.key]; let msg;
     if (!tok) msg = `${who} is not on the board.`;
     else if (r.act === 'open') msg = isSecret ? `${who} finds no door there.` : kind === 'D' ? (setKind(m, r.x, r.y, 'O'), n++, `${who} opens the door.`) : kind === 'L' ? `${who} finds the door locked.` : kind === 'O' ? 'The door is already open.' : `${who} finds no door there.`;

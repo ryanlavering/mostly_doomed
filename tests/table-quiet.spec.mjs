@@ -40,8 +40,8 @@ test('bots stop when settled, say so when nothing is left, and go on when told t
 test('a search never gives a hidden door away, and a closed vote and a taken rest stay in the event list (run 8)', async () => {
   const store = {}; globalThis.localStorage = { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } };
   const { resolveDoors, putRawLocal } = await import('../src/map/mappane.js');
-  const say = (secret, die) => { const T = table(), sent = []; T.t.meta = { roomId: 'q' + secret + die }; putRawLocal(T.t, { enc: enc(20), unrevealed: [], secret: secret ? ['2,1'] : [], label: 'T' }); T.t.submit('g/dreq', { key: 'c:a', act: 'search' }); const real = T.t.submit; T.t.submit = (k, d) => { if (k === 'g/dres') sent.push(d.msg); real(k, d); }; resolveDoors(T.t, T.g(), () => die); return sent.join(); };
-  expect(say(true, 0.2)).toBe('a searches and finds nothing.'); expect(say(false, 0.2)).toBe(say(true, 0.2)); expect(say(true, 0.95)).toBe('a finds a hidden door.');
+  const say = (secret, die) => { const T = table(), sent = []; T.t.meta = { roomId: 'q' + secret + die }; putRawLocal(T.t, JSON.stringify({ enc: enc(20), unrevealed: [], secret: secret ? ['2,1'] : [], label: 'T' })); T.t.submit('g/dreq', { key: 'c:a', act: 'search' }); const real = T.t.submit; T.t.submit = (k, d) => { if (k === 'g/dres') sent.push(d.msg); real(k, d); }; resolveDoors(T.t, T.g(), () => die); return sent.join(); };
+  expect(say(true, 0.2)).toBe('a searches and finds nothing.'); expect(say(false, 0.2)).toBe('a searches and finds nothing.'); expect(say(false, 0.95)).toBe('a searches and finds nothing.'); expect(say(true, 0.95)).toBe('a finds a hidden door.');
   const T = table(); T.t.submit('g/ask', { q: 'Rest here?' }); T.t.submit('g/vote', { id: T.g().vote.id, v: 'yes' }); T.t.submit('g/vclose', { id: T.g().vote.id }); expect(T.g().elog.at(-1)).toBe('Vote: “Rest here?” Yes 1, No 0.');
   T.t.submit('g/rest', { kind: 'long' }); T.t.submit('g/restans', { id: T.g().rest.id, cid: 'a', ok: true }); expect(T.g().elog.at(-1)).toBe('a takes a long rest.');
 });
