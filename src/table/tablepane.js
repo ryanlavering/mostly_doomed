@@ -62,7 +62,7 @@ const CSS = `
 #tabledrawer .band{font-size:11px;padding:1px 8px;border-radius:99px;background:#2b3140}
 #tabledrawer .band.healthy{color:var(--gt-ok)}#tabledrawer .band.bloodied{color:#ffd166}#tabledrawer .band.critical{color:var(--gt-bad)}#tabledrawer .band.defeated{color:var(--gt-mut);text-decoration:line-through}
 #tabledrawer .feed{font-size:14px;max-height:220px;overflow:auto}#tabledrawer .feed .undone{text-decoration:line-through;opacity:.65}#tabledrawer .feed div{padding:3px 0;border-bottom:1px solid var(--gt-line)}
-#tabledrawer .chip{font-size:11px;background:#33405e;border-radius:99px;padding:1px 7px;margin-left:4px}
+#tabledrawer .chip{width:auto;height:auto;white-space:nowrap;font-size:11px;background:#33405e;border-radius:99px;padding:1px 7px;margin-left:4px}
 #tabledrawer select{width:100%;font:inherit;color:inherit;background:var(--gt-ctl);border:1px solid var(--gt-line);border-radius:10px;padding:10px}
 #partybtn[data-live]::after{content:'•';color:#6fcf97;margin-left:4px}`;
 

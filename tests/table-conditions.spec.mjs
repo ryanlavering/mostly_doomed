@@ -5,6 +5,7 @@ import { encode, makeMap } from '../src/map/grid.js';
 import { PACK_SRD51 as P } from '../src/pack-srd51.js';
 import { monsterInfo } from '../src/hooks.js';
 import { edges, edgeText, stanceWords, condsIn, helpless, slowed, savesDue } from '../src/table/stance.js';
+import { nowState } from '../src/table/now.js';
 import { fromRider, runOf } from '../src/table/conds.js';
 import { rollEscape } from '../src/table/exam.js';
 import { pickAttack } from '../src/table/attack.js';
@@ -82,4 +83,21 @@ test('the DM picks a condition in the fight list, sees it on the row, and ends i
   await page.evaluate(({ enc }) => { const t = window.__pdTable; localStorage.setItem('pd.table.automon', '0'); t.submit('g/map', { enc, label: 'T' }); t.submit('g/seat', { bot: false, card: { cid: 'a', name: 'Vex', hp: { cur: 60, max: 60 }, speed: 30, ac: 10 } }); t.submit('g/place', { key: 'c:a', x: 1, y: 1 }); t.submit('g/place', { key: 'm:Orc 1', x: 6, y: 1 }); t.submit('g/enc', {}); t.submit('g/init', { rolls: [{ key: 'm:Orc 1', total: 20 }, { key: 'c:a', total: 5 }] }); }, { enc });
   expect(g.enc.phase).toBe('combat'); const pick = page.locator('[data-cond-for="c:a"]'), row = page.locator('.prow', { has: pick });
   await pick.selectOption('poisoned'); await expect(row.locator('[data-stance]')).toHaveText('poisoned'); await expect(pick.locator('option[value=poisoned]')).toHaveText('✓ Poisoned (end)'); await pick.selectOption('poisoned'); await expect(row.locator('[data-stance]')).toHaveCount(0);
+});
+
+test('@quick a paralyzed character has no actions, reactions or movement whoever plays it; it can only end its turn, and the DM can still move it (P19-1)', () => {
+  const T = table([['m:Orc 1', 2]]); let g = red(red(T.g, 'g/cond', { key: 'c:a', name: 'paralyzed', on: true }), 'g/endturn'); const step = { key: 'c:a', from: { x: 1, y: 1 }, path: [{ x: 1, y: 2 }] };
+  for (const who of ['p1', 'dm']) for (const [k, d] of [['g/move', step], ['g/eact', { key: 'c:a', act: 'action' }], ['g/act', { key: 'c:a', act: 'dash' }], ['g/stance', { key: 'c:a', act: 'dodge' }], ['g/cast', { key: 'c:a', name: 'Bless', time: 'action', level: 1 }], ['g/hit', { key: 'c:a', target: 'm:Orc 1', n: 5 }]]) expect(red(g, k, d, who), `${who} ${k}`).toBe(g);
+  const now = nowState(g, 'p1', { palette: [{ id: 'attack', label: 'Attack', ok: false, why: 'x' }] }); expect(now.text).toBe('Vex is paralyzed: no actions and no movement this turn'); expect(now.actions.map(a => a.id)).toEqual(['end-turn']);
+  expect(red(g, 'g/move', { ...step, forced: true }).pos['c:a'].y).toBe(2); expect(red(g, 'g/endturn', {}, 'p1').enc.turn).toBe(0);
+  const free = red(g, 'g/cond', { key: 'c:a', name: 'paralyzed', on: false }); expect(red(free, 'g/move', step, 'p1').pos['c:a'].y).toBe(2);
+});
+test('@quick a bot\'s save against a hit is rolled by the device that plays it, once, before its turn; a person\'s is left to them (P19-2)', async () => {
+  for (const bot of [true, false]) {
+    const T = table([['m:Ghoul 1', 2]]), i = monsterInfo(mon('Ghoul')).attacks.filter(a => a.damage).findIndex(a => a.name === 'Claws'); T.g = { ...T.g, cards: { p1: { ...T.g.cards.p1, bot, seat: true } } }; T.hit(undefined, 0.7, 'm' + i);
+    expect(T.said.join(' ')).toContain('or be paralyzed'); T.g = red(T.g, 'g/endturn'); const asked = [], sent = []; T.pd.rollSave = (id, ab, o) => { asked.push([id, ab, o.dc]); return { ok: true, pass: false }; }; const go = T.t.submit; T.t.submit = (k, d) => { sent.push(k); return go(k, d); };
+    const st = {}, told = []; for (let n = 0; n < 3; n++) { tickBots(T.t, T.g, T.pd, st, { autoMonsters: false, delay: 0, say: x => told.push(x) }); await new Promise(r => setTimeout(r, 10)); }
+    expect(asked).toEqual(bot ? [['a', 'con', 10]] : []); expect(sent.filter(k => k === 'g/move' || k === 'g/act' || k === 'g/eact')).toEqual([]); expect(condsIn(T.g, 'c:a')).toEqual(bot ? ['paralyzed'] : []);
+    expect(told).toEqual(bot ? ['Vex is paralyzed and can do nothing this turn.'] : []);
+  }
 });

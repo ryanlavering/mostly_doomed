@@ -2,7 +2,7 @@
 import { handsUp } from './pause.js';
 import { attackNow, offHand, pickAttack } from './attack.js';
 import { host } from './host.js';
-import { stanceOf, offSheet, READY_TEXT, READY_MAX } from './stance.js';
+import { stanceOf, helpless, offSheet, READY_TEXT, READY_MAX } from './stance.js';
 import { rollCheck, rollEscape } from './exam.js';
 import { lockBonus } from './locks.js';
 import { castForm } from './spellpane.js';
@@ -52,7 +52,7 @@ export function stripNote(t, n) { mem.note = { n, sig: null, until: Date.now() +
 export function renderNow({ table: t, g, me, isDM, $, opts = {} }) {
   const e = g.enc;
   if (e && e.phase === 'rolling') { if (!mem.rollingAt) { mem.rollingAt = Date.now(); clearTimeout(mem.timer); mem.timer = setTimeout(() => { try { t.emit('state'); } catch {} }, 2100); } } else mem.rollingAt = 0;
-  const act = activeKey(g), pd0 = host(), mine = !g.halt && !!act && act[0] === 'c' && e.phase === 'combat' && !e.defeat && !(g.dying && g.dying[act]) && plays(g, act, me, { isDM, autoMon: opts.autoMon }) === 'me', offs = mine ? offHand(g, act, pd0) : [];
+  const act = activeKey(g), pd0 = host(), mine = !g.halt && !!act && !helpless(g, act) && act[0] === 'c' && e.phase === 'combat' && !e.defeat && !(g.dying && g.dying[act]) && plays(g, act, me, { isDM, autoMon: opts.autoMon }) === 'me', offs = mine ? offHand(g, act, pd0) : [];
   if (mem.pick.tid !== tidOf(g)) { mem.pick = { tid: tidOf(g) }; mem.more = mem.ready = false; mem.cast = null; }   // a choice lasts for the turn
   const spot = () => JSON.stringify([tidOf(g), g.pos[act], mem.pick]);   // a refusal is about this place and this choice: it goes when either changes
   const note = (n, own) => { if (own) { mem.note = { n, sig: spot(), until: Date.now() + 6000 }; setTimeout(() => { try { t.emit('state'); } catch {} }, 6100); t.emit('state'); } else (opts.say || (() => {}))(n); };   // a refusal is said right under the button (run 9: it was hidden behind the strip)
@@ -108,11 +108,11 @@ export function renderNow({ table: t, g, me, isDM, $, opts = {} }) {
     const group = (id, title, extra) => { const list = pal.filter(a => a.group === id); return !list.length && !extra ? null : $('div', { class: 'palgroup', 'data-group': id }, $('b', {}, title), $('div', { class: 'palbtns' }, ...list.map(a => $('button', Object.assign({ class: 'small', title: a.why || a.hint || '', onclick: () => doIt(a) }, a.ok ? {} : { disabled: '' }), a.label, a.why ? $('small', {}, a.why) : a.hint ? $('small', {}, a.hint) : null)), extra)); };
     return $('div', { class: 'palette', 'data-palette': '' }, group('spell', 'Spells'), group('action', u.action ? 'Action (used)' : 'Action', mark('action', 'action')), group('bonus', u.bonus ? 'Bonus action (used)' : 'Bonus action', mark('bonus', 'bonus action')), group('free', 'Free'), $('div', { class: 'palgroup', 'data-group': 'other' }, $('b', {}, 'Other: say what you want to try'), tryBox({ t, g, key: act, $ }))); };
   const you = now.waiting.you, line2 = [];
-  const monMine = !g.halt && isDM && !!act && act[0] === 'm' && e.phase === 'combat' && !e.defeat && plays(g, act, me, { isDM, autoMon: opts.autoMon }) === 'me';   // PD-419: the DM chooses the attack and the target
+  const monMine = !g.halt && isDM && !!act && !helpless(g, act) && act[0] === 'm' && e.phase === 'combat' && !e.defeat && plays(g, act, me, { isDM, autoMon: opts.autoMon }) === 'me';   // PD-419: the DM chooses the attack and the target
   if ((mine || monMine) && (!((e.acts || {})[act] || {}).action || offs.length)) { const ab = attackBox({ t, g, act, $, off: offs.length > 0 }); if (ab) line2.push(ab); }
   if (now.actions.length) line2.push($('div', { class: 'nowbtns' + (pal ? ' pal' : '') }, ...now.actions.map(a => $('button', Object.assign({ class: a.id === 'resume' || a.id === 'end-turn' || a.id === 'open-enc' || a.id === 'release-move' ? 'primary' : '', title: a.reason || '', onclick: () => a.pal ? doIt(a.pal) : run[a.id] && run[a.id](a), ...(a.id === 'more' ? { 'aria-expanded': mem.more ? 'true' : 'false' } : {}) }, a.disabled ? { disabled: '' } : {}), a.id === 'more' && mem.more ? 'Less' : a.label))));
   if (mine && mem.more) { const sp = mem.cast && (pal.find(a => a.spell && a.spell.id === mem.cast.id) || {}).spell; line2.push(mem.ready ? readyForm() : sp ? $('div', { class: 'palette', 'data-palette': '' }, castForm({ t, g, key: act, s: sp, mem, pd: pd0, $, note, isDM, done: () => { mem.cast = null; mem.more = false; t.emit('state'); } })) : moreBox()); }
-  if (!g.halt && e && e.phase === 'combat' && !e.defeat) for (const k of e.order) if (k !== act && k[0] === 'c' && stanceOf(g, k).ready && !reactionSpent(g, k) && plays(g, k, me, { isDM, autoMon: opts.autoMon }) === 'me') line2.push(readyBox({ t, g, key: k, $, note }));
+  if (!g.halt && e && e.phase === 'combat' && !e.defeat) for (const k of e.order) if (k !== act && k[0] === 'c' && stanceOf(g, k).ready && !helpless(g, k) && !reactionSpent(g, k) && plays(g, k, me, { isDM, autoMon: opts.autoMon }) === 'me') line2.push(readyBox({ t, g, key: k, $, note }));
   if (mine) { const hb = handsBox({ t, g, act, $, say: opts.say }); if (hb) line2.push(hb); }
   if (you.length) line2.push($('div', { class: 'row nowwait' }, $('span', {}, `Waiting for you: ${you.map(w => w.text).join(', ')}.`), $('button', { class: 'small primary', onclick: () => { const el = document.querySelector('#tabledrawer [data-pending]'); if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } }, 'Show')));
   if (e && e.phase === 'combat' && (g.elog || []).length) line2.unshift($('div', { class: 'muted nowlast', role: 'status' }, ...(mem.allLog ? g.elog.slice(-8) : lastLines(g.elog)).map(l => $('span', { style: 'display:block' }, l)), g.elog.length > 3 ? $('button', { class: 'linkbtn', onclick: () => { mem.allLog = !mem.allLog; t.emit('state'); } }, mem.allLog ? 'Show less' : 'What happened before') : null));   // what just happened, in view without scrolling (PD-359)

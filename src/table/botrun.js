@@ -5,7 +5,7 @@ import { fromRider, tacticsFor, heldBy, marksOn } from './conds.js';
 import { modOf } from '../characters.js';
 import { plan, foesOf } from './bots.js';
 import { whyNot, gap, clear, hampered, coverOf } from './range.js';
-import { edges, edgeText, usesUp, readyFor, standCost, sheetProne, halfSpeed, offSheet, condsIn, helpless, slowed, noHealing, riderOf, savesDue, READY_WAIT } from './stance.js';
+import { edges, edgeText, usesUp, readyFor, standCost, sheetProne, halfSpeed, offSheet, condsIn, helpless, slowed, noHealing, riderOf, savesDue, dodgesSave, READY_WAIT } from './stance.js';
 import { isAlly, statsOf, capSaves, roundTag } from './npc.js';
 import { doHand } from './hands.js';
 import { areaFor } from './burst.js';
@@ -111,7 +111,7 @@ export function riderCard(t, g, key, target, at, say) {
   const s = at.save, who = target[0] === 'c' ? (((entryOf(g, target) || [0, {}])[1].card || {}).name || '?') : target.slice(2), text = String(at.rider || ''), more = fromRider(text, !!s), gr = more.grapple, has = heldBy(t.view().game, key);
   if (s && g.pos[target]) t.submit('g/tpl', { ...areaFor(g.pos[target], { r: 0 }), by: key, spell: at.label, save: s.ability, dc: s.dc, on: target, ...(s.damage ? { dmg: s.damage, type: s.type, half: !!s.half } : {}), ...(/knocked prone/i.test(text) ? { prone: true } : {}), ...(more.cond ? { cond: more.cond, ...(more.again ? { again: true } : {}) } : {}) });
   if (gr && !has.includes(target) && !(gr.one && has.length)) t.submit('g/cond', { key: target, name: 'grappled', on: true, by: key, src: at.label, dc: gr.dc, ft: at.reach || 5, also: gr.also });
-  if (text) say(`${at.label} on ${who}: ${text}`.replace(/^(.{0,136}\S)(\s.*)$/s, (m, a, b) => m.length > 140 ? a + '...' : m));
+  if (text) say(`${at.label} on ${who}: ${text.replace(/^If the target is a[^.]*?, (it|the target) must /i, 'it must ')}`.replace(/^(.{0,136}\S)(\s.*)$/s, (m, a, b) => m.length > 140 ? a + '...' : m));
 }
 /** Play one bot turn. Returns the list of notes for the DM strip. Safe to call once per turn (the caller guards). */
 export function playTurn(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, steps: forced = null, reaction = false, all = null, step = 0 } = {}) {   // `steps` overrides the plan (a person's one Attack from the strip)
@@ -127,6 +127,7 @@ export function playTurn(t, g, key, pd, { rng = Math.random, say: say0 = () => {
   if (!forced && key[0] === 'c' && (marksOn(g, key).grappled || {}).dc && !steps.some(s => ['attack', 'heal', 'word', 'give'].includes(s.t))) {   // held, and nothing within reach: break free
     t.submit('g/stance', { key, act: 'escape', ...rollEscape(pd.bag, key, rng) }); t.submit('g/endturn', {}); return;
   }
+  if (!forced && isMonsterKey(key) && steps.every(s => s.t === 'endturn')) say(`${name(key)} finds nothing to do and ends its turn.`);   // P17-3: the turn passed without a word
   let pos = { ...g.pos[key] };
   const hold = (i, oa) => held.set(key, { tid: tidOf(g), rest: steps.slice(i + 1), all: all || steps, opts: { rng, say: say0, step }, at: Date.now(), seen: false, moved: steps[i].t === 'move', oa, due: Date.now() + step });   // tickBots plays the rest
   for (const [i, s] of steps.entries()) {
@@ -205,6 +206,17 @@ export function tickHits(t, g, isDM, pd) {
     if (hurt(g, x.target, x.n, pd, t, true).down) t.submit('g/down', { key: x.target, ...(x.oa ? { by: x.key } : {}) });
   }
 }
+/** P19-2: a save on one creature that no person plays is rolled by the device that plays it, after a beat in which the DM can still mark it by hand. Without it, a bot walked off before the save that would have paralyzed it. */
+function rollBotSaves(t, g, pd, state, opts) {
+  if (!pd || typeof pd.rollSave !== 'function') return; const v = t.view(), isDM = v.me === (g.dm || v.host), at = state.saveAt || (state.saveAt = {});
+  for (const x of g.tpl || []) {
+    const k = x.on; if (!k || !x.save || k[0] !== 'c' || x.saves[k] !== undefined || !g.pos[k] || !botKey(g, k, false, v.me, isDM) || at[x.id] === 'sent') continue;
+    if (Date.now() - (at[x.id] || (at[x.id] = Date.now())) < (opts.delay ?? paceOf(g).start)) continue; at[x.id] = 'sent';
+    Promise.resolve().then(() => pd.rollSave(k.slice(2), x.save, { dc: x.dc, ...(dodgesSave(g, k, x.save) ? { adv: true, why: 'dodging' } : {}) })).then(r => {
+      const now = (t.view().game.tpl || []).find(y => y.id === x.id); if (r && r.ok && typeof r.pass === 'boolean' && now && now.saves[k] === undefined) t.submit('g/tplsave', { id: x.id, key: k, ok: r.pass });
+    }).catch(e => console.warn('bot save', e));   // not rolled: the DM marks it by hand, and the turn waits as long as for a person's
+  }
+}
 /** Called from the DM's poll: plays the active token's turn once if it is a bot's. `state` remembers the turn already played. */
 /** After a monster's turn: one that has run for two turns leaves the map (fled), which can end the fight. */
 function fleeCheck(t, g, key, steps, say, isDM) {
@@ -259,6 +271,7 @@ export function tickBots(t, g, pd, state, opts = {}) {
   { const v = t.view(), laid = state.laid || (state.laid = {}); let any = false; if (v.me === (g.dm || v.host)) for (const { key, name, mark } of savesDue(g)) { const tag = [key, name, tidOf(g)].join('|'); if (laid[tag] || (g.tpl || []).some(x => x.ends && x.on === key && x.cond === name && x.saves[key] === undefined)) continue; laid[tag] = any = true; t.submit('g/tpl', { ...areaFor(g.pos[key], { r: 0 }), ...(mark.by ? { by: mark.by } : {}), spell: mark.src || name, save: mark.save, dc: mark.dc, on: key, cond: name, again: true, ends: true }); } if (any) return; }   // the save at the end of its turn (PD-420)
   if (g.enc.defeat) return;   // the party is down: nobody takes a turn until the DM chooses
   if (Object.entries(g.dying || {}).some(([dk, x]) => x.st === 'dying' && x.due && !((entryOf(g, dk) || [0, {}])[1].bot))) return;   // a person's death save is waiting: the clock holds until it is rolled (run 6 friction 016)
+  rollBotSaves(t, g, pd, state, opts);
   { const seen = state.bites || (state.bites = {}), wait = (g.tpl || []).filter(x => x.on && x.save && isMonsterKey(x.by || '') && g.pos[x.on] && !isOut(g, x.on) && x.saves[x.on] === undefined && Date.now() - (seen[x.id] || (seen[x.id] = Date.now())) < (opts.biteWait ?? BITE_WAIT)); if (wait.length) return; }   // the save against a bite comes before the next turn; a card nobody answers does not stop the table (run 15, 008)
   { const v = t.view(), isDM = v.me === (g.dm || v.host), tid = tidOf(g), open = (g.oa || []).filter(o => o.tid === tid), hit = state.reacted || (state.reacted = {});
     for (const o of open) if (!hit[o.id] && botKey(g, o.reactor, opts.autoMonsters, v.me, isDM)) { hit[o.id] = 1; setTimeout(() => { const g1 = t.view().game; if ((g1.oa || []).some(x => x.id === o.id)) takeOA(t, g1, o, pd, opts); }, opts.delay ?? 700); }   // bots and autopilot monsters take theirs; a person is asked

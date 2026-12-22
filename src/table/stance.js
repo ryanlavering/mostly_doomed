@@ -44,6 +44,9 @@ export const grant = (g, k) => g.enc && g.enc.phase === 'combat' && g.pos[k] && 
 const HELD = ['grappled', 'restrained', 'paralyzed', 'petrified', 'stunned', 'unconscious'], LOST = ['incapacitated', 'paralyzed', 'petrified', 'stunned', 'unconscious'];
 /** The condition that leaves a creature without actions, or ''. */
 export const helpless = (g, k) => condsIn(g, k).find(c => LOST.includes(c)) || '';
+/** What such a creature cannot do in a fight, whoever plays it (P19-1). Ending its turn, saves and a forced move by the DM still go through. */
+const NEEDS_BODY = new Set(['g/move', 'g/eact', 'g/act', 'g/stance', 'g/cast', 'g/hand', 'g/hit', 'g/ready', 'g/take', 'g/tend', 'g/carry']);
+export const cannot = (g, op) => { const d = op.d || {}; return NEEDS_BODY.has(op.k) && !!g.enc && g.enc.phase === 'combat' && typeof d.key === 'string' && d.forced !== true && d.undo !== true && !!helpless(g, d.key); };
 /** Feet of speed a creature has lost: all of it when it is held (SRD: speed 0). */
 export const slowed = (g, k) => condsIn(g, k).some(c => HELD.includes(c)) ? 1000 : stanceOf(g, k).slow ? 10 : 0;
 export const noHealing = (g, k) => !!stanceOf(g, k).chill;

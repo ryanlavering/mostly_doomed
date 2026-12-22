@@ -11,7 +11,7 @@ import { TABLE_CONDS, marksOn } from './conds.js';
 import { takeRest } from './restpane.js';
 import { FOUND_AS, statsOf, vitals, vitalWords, isDead } from './npc.js';
 import { nowState, sceneChecklist } from './now.js';
-import { unpopulate, mapMonsters } from '../map/mappane.js';
+import { unpopulate, mapMonsters, lurkers } from '../map/mappane.js';
 import { endEncounter } from './snapctl.js';
 import { pickMonsters, place, rewardSpot, rewardFor, entrySpots, startSpots } from '../map/scene.js';
 import { setHiddenCaptive, hideInScene, loadMapRecord, sightOn, setSight, darken, loadLocal, enterDark } from '../map/mappane.js';
@@ -185,9 +185,10 @@ export function renderEnc({ table: t, g, me, isDM, $ }) {
     kids.push($('p', { class: 'muted' }, isDM ? 'Rolling initiative for the party and the monsters in view…' : 'The DM is rolling initiative.'));
   } else {
     const act = e.order[e.turn], mine = isDM || mineKey(g, me, act), u = e.acts[act] || {};
-    for (const k of e.order) { const [hpb, hpe] = hpControl({ table: t, g, me, isDM, pd: host(), $ }, k); kids.push($('div', { class: 'prow fight' + (k === act ? ' act' : '') + (e.down[k] ? ' away' : '') }, $('div', { class: 'nm' }, who(k), isLost(e, k) && !e.down[k] ? $('span', { class: 'chip', style: 'white-space:nowrap' }, 'out of sight') : null, ...stanceWords(g, k).map(w => $('span', { class: 'chip', 'data-stance': '' }, w))), $('span', { class: 'st' }, String(e.init[k])), hpb,
+    for (const k of e.order) { const [hpb, hpe] = hpControl({ table: t, g, me, isDM, pd: host(), $ }, k); kids.push($('div', { class: 'prow fight' + (k === act ? ' act' : '') + (e.down[k] ? ' away' : '') }, $('div', { class: 'nm' }, who(k), isLost(e, k) && !e.down[k] ? $('span', { class: 'chip', 'data-lost': '' }, 'out of sight') : null, ...stanceWords(g, k).map(w => $('span', { class: 'chip', 'data-stance': '' }, w))), $('span', { class: 'st' }, String(e.init[k])), hpb,
       isDM && !e.down[k] && !(g.dying && g.dying[k]) ? condPick({ t, g, $ }, k) : null,
       isDM && !e.down[k] ? $('button', { class: 'small', onclick: () => { const r = k[0] === 'm' && (((host() || {}).bag || {}).init || {}).rows, row = (r || []).find(x => x.name === k.slice(2)); t.submit('g/down', { key: k, ...(row && row.hp && row.hp.cur > 0 ? { fled: true } : {}) }); } }, k[0] === 'm' ? 'Down / fled' : 'Down') : null)); if (hpe) kids.push(hpe); }
+    if (isDM) { const hid = lurkers(g); if (hid.length) kids.push($('p', { class: 'muted', 'data-lurkers': '' }, 'Only you see these. They hear the party and take their turns unseen:'), ...hid.map(x => $('div', { class: 'prow fight' }, $('div', { class: 'nm' }, x.key.slice(2), $('span', { class: 'chip' }, 'hidden')), x.acted >= e.round ? $('span', { class: 'st' }, 'has acted this round') : null, $('span', { class: 'st' }, String(x.total))))); }   // P20-1 a
     const stripHas = new Set(nowState(g, me, { isDM, autoMon: autopilotOn(g) }).actions.map(a => a.id));   // the Now strip owns the buttons it offers; the card keeps only the DM's override for a seat the strip does not play
     if (stripHas.has('end-turn')) { /* in the Now strip */ } else if (mine) kids.push($('div', { class: 'row' }, $('button', { class: 'small', disabled: u.action ? '' : null, onclick: () => t.submit('g/eact', { key: act, act: 'action' }) }, u.action ? 'Action used' : 'Use action'),
       $('button', { class: 'small', disabled: u.bonus ? '' : null, onclick: () => t.submit('g/eact', { key: act, act: 'bonus' }) }, u.bonus ? 'Bonus used' : 'Use bonus action'), $('button', { onclick: () => t.submit('g/endturn', {}) }, 'End turn')));

@@ -1,6 +1,6 @@
 /* v5.2 map pane: a 2D canvas in the Table drawer (docs/design/v5.2-map.md, JC-129). Players see the projected map from the op log;
    the DM edits the FULL map, stored on this device only (localStorage, never an op) and publishes projectMap() as g/map. Tap-tap movement with a priced path preview. */
-import { stanceWords, standCost, slowed, stanceOf } from '../table/stance.js';
+import { stanceWords, standCost, slowed, stanceOf, helpless } from '../table/stance.js';
 import { TABLE_CONDS, namesOn } from '../table/conds.js';
 import { originOk } from '../table/spells.js';
 import { designFog } from './provisional.js';
@@ -226,6 +226,8 @@ function creepOne(t, g, m, key) {
 export function creep(t, g, key) { if (!st.local) st.local = loadLocal(t); return !!st.local && creepOne(t, g, st.local, key); }
 /** The initiative a hidden monster rolled in private, for when it joins the fight; undefined when it has none. */
 export const lurkRoll = (g, key) => { const l = st.local && st.local.lurk, r = l && l.n === (g.combats | 0) && l.rolls[key]; return r ? r.total : undefined; };
+/** For the DM's own fight list: hidden monsters with a private place in this fight, highest first (P20-1 a). */
+export const lurkers = g => { const m = st.local, l = m && m.lurk; return l && g.enc && g.enc.phase === 'combat' && l.n === (g.combats | 0) ? Object.entries(l.rolls).filter(([k]) => (m.staged || {})[k] && !g.pos[k] && !g.enc.order.includes(k) && !g.enc.down[k]).map(([key, r]) => ({ key, total: r.total, acted: r.acted })).sort((a, b) => b.total - a.total) : []; };
 /** From the DM's poll, in a fight with reveal by sight on (PD-348.23): foes nobody sees leave the board; hidden monsters in earshot roll initiative in private and, on autopilot, take their turns here. Nothing about them is submitted. */
 export function lurkTick(t, g, { auto = true, rng = Math.random } = {}) {
   const e = g.enc; if (!e || e.phase !== 'combat' || e.defeat || g.halt || !g.map) return 0; if (!st.local) st.local = loadLocal(t);
@@ -318,7 +320,7 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
   const hideRow = key => { if (key[0] !== 'm') return; m.hiddenRows = [...new Set([...(m.hiddenRows || []), key.slice(2)])]; };
   const showRow = key => { if (key[0] === 'm') m.hiddenRows = (m.hiddenRows || []).filter(n => n !== key.slice(2)); };
   /* why a player cannot move this token right now; the reducer drops such moves silently, so the UI says so before the player plans one (5.4 session playtest) */
-  const blockReason = key => { if (isDM) return ''; if (g.halt) return 'Paused by the DM: nobody moves until the game goes on.'; if (g.mode.move === 'dm') return 'The DM moves the tokens at this table.'; if (g.enc && g.enc.phase === 'free') return '';   // PD-342: free movement queues moves for the DM to release
+  const blockReason = key => { if (g.enc && g.enc.phase === 'combat' && helpless(g, key) && !(isDM && st.free)) return `${keyName(g, key)} is ${helpless(g, key)} and cannot move.`; if (isDM) return ''; if (g.halt) return 'Paused by the DM: nobody moves until the game goes on.'; if (g.mode.move === 'dm') return 'The DM moves the tokens at this table.'; if (g.enc && g.enc.phase === 'free') return '';   // PD-342: free movement queues moves for the DM to release
     if (g.enc && g.enc.phase === 'rolling') return 'Initiative is being rolled.';
     if (g.enc && g.enc.phase === 'combat') return g.enc.order[g.enc.turn] === key ? '' : `It is ${keyName(g, g.enc.order[g.enc.turn])}'s turn, not yours yet.`;
     if (g.mode.move !== 'turn') return '';

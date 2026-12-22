@@ -4,7 +4,7 @@
 import { triesFor } from './tries.js';
 import { STEPS, stageNow, openSteps, STAGES } from './flow.js';
 import { activeKey, tidOf, settled, isLost, quietFight } from './encounter.js';
-import { slowed } from './stance.js';
+import { slowed, helpless } from './stance.js';
 
 const isMonster = k => typeof k === 'string' && k[0] === 'm';
 const cardEntry = (g, key) => Object.entries(g.cards || {}).find(([, c]) => c.card.cid === String(key).slice(2));
@@ -67,7 +67,7 @@ export function waitingFor(g, me, {isDM = false, offer = false} = {}) {
 
 const feet = (g, key) => {
   const u = g.use && g.use[key], c = key[0] === 'c' && (cardEntry(g, key) || [])[1], sp = c && c.card.speed && Math.max(0, c.card.speed - slowed(g, key));
-  return u && u.tid === tidOf(g) && sp ? ` · ${u.ft || 0}/${sp} ft` : '';
+  return u && u.tid === tidOf(g) && sp ? ` · ${u.ft || 0}/${u.dash ? sp * 2 : sp} ft` : '';
 };
 
 /** The Now strip: stage chip, one line of text, up to three buttons for the next step. `opts`: {isDM, autoMon, offer, rollingMs, memberName(uid)}. */
@@ -126,7 +126,9 @@ export function nowState(g, me, opts = {}) {
       return out;
     }
     if (key && isLost(e, key)) {   // PD-348.23
-      out.text = `${nm} is out of sight${isDM && who === 'me' ? ': move its hidden token on the map, then end its turn' : ''}`; if (isDM && who === 'me') act('end-turn', 'End turn');
+      out.text = `${nm} is out of sight${isDM && who === 'me' ? '. Move it, then end its turn' : ''}`; if (isDM && who === 'me') act('end-turn', 'End turn');
+    } else if (who === 'me' && helpless(g, key)) {   // P19-1: the turn is lost, but not skipped: the save against it comes when it ends
+      out.text = `${nm} is ${helpless(g, key)}: no actions and no movement this turn`; act('end-turn', 'End turn');
     } else if (who === 'me') {
       out.text = `${isMonster(key) ? `${nm}: you play it` : `Your turn: ${nm}`}${feet(g, key)}`;
       if (isMonster(key)) { if (isDM && !u.action) act('attack', 'Attack'); if (!u.action) act('play-turn', `Play ${nm}'s turn`); }

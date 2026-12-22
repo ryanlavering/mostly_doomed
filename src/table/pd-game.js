@@ -11,7 +11,7 @@ import { reduceNpc, freeInFight, carriedBy, cleanVitals, isDead, vitals } from '
 import { reduceRest } from './rest.js';
 import { reduceVote } from './vote.js';
 import { reduceTries } from './tries.js';
-import { reduceStance, afterSave, standCost, standUp, failsSave, saveLaid } from './stance.js';
+import { cannot, reduceStance, afterSave, standCost, standUp, failsSave, saveLaid } from './stance.js';
 import { runOf } from './conds.js';
 import { reduceSpells, cleanSpell } from './spells.js';
 import { targets, clean as cleanTpl, ABILITIES } from '../map/template.js';
@@ -55,6 +55,7 @@ export const game = {
   reduceAll(g, op, ctx) {
     const pz = reducePause(g, op, ctx, {dm: g.dm || ctx.host});   // PD-348.34: first, a paused table takes no moves
     if (pz !== undefined) return pz;
+    if (cannot(g, op)) return g;   // P19-1: paralyzed, stunned, ...: no action, reaction or movement
     const e = reduceEnc(g, op, ctx, {dm: g.dm || ctx.host, owns, keyOk});
     if (e !== undefined) return e;
     const x = reduceXp(g, op, ctx, {dm: g.dm || ctx.host});   // PD-360

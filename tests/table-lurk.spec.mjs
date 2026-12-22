@@ -88,8 +88,10 @@ test('two phones: a door shuts and the orc is gone for the player; a second one 
   await door('D');
   await until(b, () => { const g = window.__pdTable.view().game; return !g.pos['m:Orc 1'] && g.enc.lost['m:Orc 1']; });
   expect(await b.evaluate(() => window.__pdTable.view().game.enc.phase)).toBe('combat'); expect((await local()).staged['m:Orc 1']).toMatchObject({ x: 9, y: 3 });
+  for (const p of [page, b]) expect(await p.evaluate(() => { const r = document.querySelector('#tabledrawer [data-lost]').getBoundingClientRect(); return r.width > 2 * r.height; }), 'the tag is one line, not a blob (P18-1 b)').toBe(true);
   await b.evaluate(() => document.querySelector('#tabledrawer canvas').scrollIntoView({ block: 'center' })); await b.screenshot({ path: 'test-results/shots/pd348-23-gone.png' });
   expect((await page.evaluate(() => window.__ops.join('\n')))).not.toContain('Ogre'); expect(await b.evaluate(() => JSON.stringify(window.__pdTable.view()))).not.toContain('Ogre');
+  await expect(page.locator('#tabledrawer .prow', { hasText: 'Ogre 7' })).toContainText(String((await local()).lurk.rolls['m:Ogre 7'].total)); await expect(b.locator('#tabledrawer [data-lurkers]')).toHaveCount(0);   // the DM's list has it, the player's does not
   await page.evaluate(() => document.querySelector('#tabledrawer canvas').scrollIntoView({ block: 'center' })); await page.screenshot({ path: 'test-results/shots/pd348-23-dm.png' });
   await door('O'); await until(b, () => { const g = window.__pdTable.view().game; return !!g.pos['m:Orc 1'] && !(g.enc.lost || {})['m:Orc 1']; });
   const rolled = (await local()).lurk.rolls['m:Ogre 7'].total;
