@@ -301,3 +301,18 @@ test('the DM UI never submits a placement the board will refuse: wall, occupied,
   if (await rv.count()) { await rv.click(); await expect(page.locator('#tabledrawer .mapstatus')).toContainText('standing there'); }
   await page.waitForTimeout(600); expect(await logHas('m:Gorbag')).toBe(false);
 });
+
+test('placing a pack: the next one is ready after each tap, a hidden one is never offered, and a Large monster takes 2 by 2 squares (run 16, 012 and 035)', async ({ app, page, context }) => {
+  const errs = watchErrors(page); const b = await twoPlayers(app, page, context); watchErrors(b);
+  await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
+  await page.getByRole('button', { name: 'Create map' }).click(); await until(b, () => !!window.__pdTable.view().game.map);
+  await page.evaluate(() => { window.__pd.bag.init = { round: 1, turn: 0, rows: ['Wolf 1', 'Wolf 2', 'Wolf 3', 'Constrictor Snake'].map((name, i) => ({ name, total: 12 - i, kind: 'npc', vis: 'band', hp: { cur: 11, max: 11 } })) }; });
+  const pick = async name => { await page.getByRole('button', { name: 'Place token' }).click(); await page.locator('#tabledrawer select[aria-label="Token to place"]').selectOption({ label: name }); }, sel = page.locator('#tabledrawer select[aria-label="Token to place"]');
+  await pick('Wolf 3'); await page.getByLabel('Place hidden').check(); await cellAt(page, 7, 7); await expect(sel).toHaveCount(0);   // a hidden one ends the tool
+  await pick('Wolf 1'); await cellAt(page, 2, 2); await expect(sel).toHaveValue('m:Wolf 2');
+  await cellAt(page, 4, 2); await expect(sel).toHaveCount(0);   // Wolf 3 is hidden: not offered
+  await pick('Constrictor Snake'); await cellAt(page, 5, 4);
+  await until(b, () => Object.keys(window.__pdTable.view().game.pos).length === 3);
+  expect(await b.evaluate(() => { const p = window.__pdTable.view().game.pos; return [p['m:Wolf 1'].sz, p['m:Wolf 2'].x, p['m:Constrictor Snake'].sz, !!p['m:Wolf 3']]; })).toEqual([1, 4, 2, false]);
+  await converged(page, b); expect(errs).toEqual([]);
+});

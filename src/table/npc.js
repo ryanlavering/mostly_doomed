@@ -3,6 +3,8 @@
      {id, label, hp: {cur, max}, ac, mod, fights, mode: 'fight'|'flee', by: null|'c:<cid>' (who carries it)}
    Awake: rolls initiative and fights or runs, by what it is; the DM can change that. Unconscious (enc.down): has no turn, can be carried at half speed, wakes when healed.
    enc.join = [{key, total}]: joined with a higher roll than the creature now acting, so they act from the next round on (the order is never shifted under a running turn). */
+import { lieProne } from './stance.js';
+
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
 const say = (g, text) => ({...g, elog: [...(g.elog || []), text].slice(-8)});
 export const isAlly = k => typeof k === 'string' && k[0] === 'n';
@@ -98,7 +100,7 @@ export function reduceNpc(g, op, ctx, h) {   // h: {dm, owns, active, free}
       if (d.gone === true) { if (n.by || !g.pos[d.key]) return g; const {[d.key]: _p, ...pos} = g.pos, {[d.key]: _n, ...npcs} = g.npcs; return say({...g, pos, npcs, found: [...(g.found || []), {id: n.id, kind: 'npc', label: n.label, by: 'The party'}].slice(-20)}, `${nm} gets away safely.`); }
       if (Number.isInteger(d.save)) {   // a death save, rolled by the DM's device once a round
         if (d.save < 1 || d.save > 20 || !capSaves(g).some(x => x.key === d.key)) return g; const ds = rollSave(n.ds || DS, d.save, roundTag(g));
-        if (d.save === 20) { const {ds: _d, ...up} = n, base = n.by ? putDown(g, d.key, h.free) : g; return say({...base, npcs: {...base.npcs, [d.key]: {...up, by: null, hp: {...n.hp, cur: 1}, mode: 'flee'}}, enc: {...e, down: Object.fromEntries(Object.entries(e.down).filter(([k]) => k !== d.key))}}, saveLine(nm, 20)); }
+        if (d.save === 20) { const {ds: _d, ...up} = n, base = n.by ? putDown(g, d.key, h.free) : g; return say(lieProne({...base, npcs: {...base.npcs, [d.key]: {...up, by: null, hp: {...n.hp, cur: 1}, mode: 'flee'}}, enc: {...e, down: Object.fromEntries(Object.entries(e.down).filter(([k]) => k !== d.key))}}, d.key), saveLine(nm, 20)); }
         return say(set({ds}), saveLine(nm, d.save, ds));
       }
       if (isDead(n)) return g;
@@ -106,7 +108,7 @@ export function reduceNpc(g, op, ctx, h) {   // h: {dm, owns, active, free}
       if (Number.isInteger(heal) && heal > 0 && heal <= 999) {
         const was = e && e.down[d.key], down = e ? Object.fromEntries(Object.entries(e.down).filter(([k]) => k !== d.key)) : null, base = n.by ? putDown(g, d.key, h.free) : g;
         const o = {...base, npcs: {...base.npcs, [d.key]: {...n, ds: undefined, by: null, hp: {...n.hp, cur: Math.min(n.hp.max, n.hp.cur + heal)}}}, ...(e ? {enc: {...e, down}} : {})};
-        return was ? say(o, `${nm} wakes up.`) : o;
+        return was ? say(lieProne(o, d.key), `${nm} wakes up${fight ? ', lying prone' : ''}.`) : o;   // whoever was unconscious is on the ground (run 16, 027)
       }
       if (Number.isInteger(d.dmg) && d.dmg > 0 && d.dmg <= 999) {
         if (n.hp.cur < 1) { const x = n.ds || DS, f = Math.min(3, (x.st === 'stable' ? 0 : x.f) + 1), ds = {...x, s: x.st === 'stable' ? 0 : x.s, f, st: f >= 3 ? 'dead' : 'dying'}; return say(set({ds}), `${nm} is hurt while down: ${f >= 3 ? 'dead' : `${f} failed death save${f === 1 ? '' : 's'}`}.`); }

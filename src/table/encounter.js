@@ -166,7 +166,7 @@ export function reduceEnc(g, op, ctx, h) {   // h: {dm, owns(g, a, key), keyOk}
       if (!rows.length) return g;
       rows.sort((x, y) => y.total - x.total);   // stable: ties keep submitted order (the DM breaks them)
       const n = (g.combats | 0) + 1;   // each fight has its number: turn ids repeat from fight to fight, so nothing kept by turn or round may outlive one (run 10 friction 017: movement used in the last fight was still counted)
-      return {...g, combats: n, use: {}, oa: [], enc: {...e, n, phase: 'combat', order: rows.map(r => r.key), init: Object.fromEntries(rows.map(r => [r.key, r.total])), turn: 0, round: 1, acts: {}, stance: {}, queue: []}, reacted: {}, award: null};   // the next fight starts: an unclaimed offer for the last one is gone
+      return {...g, combats: n, use: {}, oa: [], enc: {...e, n, phase: 'combat', order: rows.map(r => r.key), init: Object.fromEntries(rows.map(r => [r.key, r.total])), turn: 0, round: 1, acts: {}, stance: {}, queue: []}, reacted: {}, award: null, ...(g.rest && !g.rest.rows.some(r => r.st === 'ask') ? {rest: null} : {})};   // the next fight starts: an unclaimed offer for the last one is gone, and so is a rest everyone has answered (run 16, 024)
     }
     case 'g/eact': {   // spend the action or bonus action; only the token whose turn it is
       const n = Number.isInteger(d.n) && d.n > 0 && d.n < 1000 ? ` and regains ${d.n} HP` : '';

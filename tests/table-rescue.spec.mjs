@@ -61,7 +61,7 @@ test('@quick unconscious: carried at half speed, one at a time, dropped when the
   const snap = restoreOp(capture(T.g(), { kind: 'snap' })); T.t.submit('g/restore', snap); expect(T.g().npcs[nk].by).toBe('c:a');
   const keep = T.g(); T.t.submit('g/carry', { key: nk, by: null }, 'p1'); expect(T.g().npcs[nk].by).toBeNull(); expect(Math.abs(T.g().pos[nk].x - 1)).toBeLessThanOrEqual(1);
   T.set(() => keep); T.t.submit('g/down', { key: 'c:a' }); expect(T.g().pos[nk]).toBeTruthy(); expect(T.g().npcs[nk].by).toBeNull();
-  T.t.submit('g/npc', { key: nk, heal: 5 }); expect(T.g().enc.down[nk]).toBeUndefined(); expect(T.g().npcs[nk].hp.cur).toBe(5); expect(T.g().elog.join()).toContain('Old Bram wakes up');
+  T.t.submit('g/npc', { key: nk, heal: 5 }); expect(T.g().enc.down[nk]).toBeUndefined(); expect(T.g().npcs[nk].hp.cur).toBe(5); expect(T.g().enc.stance[nk].prone).toBe(true); expect(T.g().elog.join()).toContain('Old Bram wakes up');
   T.t.submit('g/npc', { key: nk, dmg: 50 }); expect(T.g().enc.down[nk]).toBe(true); expect(T.g().dying[nk]).toBeUndefined();
 });
 

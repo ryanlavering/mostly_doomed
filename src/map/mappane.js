@@ -46,6 +46,11 @@ export async function bgWhisper(t, from, d, dm, me) {
   return false;
 }
 const lsKey = t => 'pd.table.map.' + ((t.meta && t.meta.roomId) || 'x');
+/** Everyone the DM can still put on the board: [key, name], characters first, then the tracker's monsters. */
+const freeTokens = g => [...Object.values(g.cards).filter(c => c.card.cid).map(c => ['c:' + c.card.cid, c.card.name]), ...(((host() && host().bag && host().bag.init && host().bag.init.rows) || []).filter(r => r.kind !== 'pc' && !rowCid(Object.values(g.cards), r)).map(r => ['m:' + r.name, r.name]))].filter(([k]) => !g.pos[k]);
+const SIZES = { Large: 2, Huge: 3, Gargantuan: 4 };
+/** Squares a side of a monster takes, from its stat block (run 16, 012: a Large snake got one square). */
+const sizeOf = key => { try { return key[0] === 'm' ? SIZES[(host().monsterInfo(key.slice(2).replace(/\s+\d+$/, '')) || {}).size] || 1 : 1; } catch { return 1; } };
 /** The in-memory DM map belongs to one room: a new table (another roomId) must not show or save the old one's map (run-2 R2-4). The first key ('x', before the room exists) is not a room. */
 export function syncRoom(t) { const k = lsKey(t); if (st.roomKey !== k) { if (st.roomKey && st.roomKey !== 'pd.table.map.x') { st.local = null; st.localSig = ''; } st.roomKey = k; } }
 
@@ -359,11 +364,12 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
     const c = at(e); if (c.x < 0 || c.y < 0 || c.x >= m.w || c.y >= m.h) return;
     cv.dispatchEvent(new CustomEvent('pd-map-tap', { bubbles: true, detail: c }));   // the replay recorder records the cell
     const hit = tokenAt(c); const hint0 = st.hint; st.hint = ''; st.peek = null;
-    if (isDM && st.tool === 'place') { if (st.placeKey) { const plan = planPlace(actx(), st.placeKey, c.x, c.y, { hidden: st.hidden });
+    if (isDM && st.tool === 'place') { if (st.placeKey) { const plan = planPlace(actx(), st.placeKey, c.x, c.y, { hidden: st.hidden, sz: sizeOf(st.placeKey) });
       if (plan.do === 'refuse') { st.hint = plan.hint; return redo(); }
       if (plan.do === 'stage') { m.staged = { ...(m.staged || {}), [st.placeKey]: plan.pos }; hideRow(st.placeKey); saveLocal(t, m); st.hidden = false; /* one-shot: the next token is visible again (playtest F9) */ if (plan.hint) st.hint = plan.hint; }
       else t.submit(plan.op.k, plan.op.d);
-      st.placeKey = ''; st.tool = 'move'; } return redo(); }
+      const kin = plan.do === 'submit' && st.placeKey[0] === 'm' ? freeTokens(t.view().game).find(([k]) => k[0] === 'm' && k !== st.placeKey && !(m.staged || {})[k] && k.replace(/\s+\d+$/, '') === st.placeKey.replace(/\s+\d+$/, '')) : null;   // the next one of the same pack is ready to place (run 16, 035)
+      st.placeKey = kin ? kin[0] : ''; st.tool = kin ? 'place' : 'move'; if (kin) st.hint = `Next: ${kin[1]}. Tap its cell, or tap Move to stop.`; } return redo(); }
     if (isDM && st.tool === 'remove') { const sg = stagedAt(c); if (sg) { const { [sg[0]]: _, ...rest } = m.staged; m.staged = rest; saveLocal(t, m); return redo(); } if (hit) t.submit('g/unplace', { key: hit[0] }); return; }
     if (isDM && st.tool === 'move' && !hit && stagedAt(c)) { st.sel = stagedAt(c)[0]; st.dest = null; return redo(); }
     // a hidden (staged) token moves with one tap, no rules: it is not on the public board yet (playtest run 2)
@@ -404,7 +410,7 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
     const paint = $('select', { 'aria-label': 'Paint tool', style: 'flex:1;min-width:120px', class: paintNow ? 'primary' : '', onchange: e => { if (e.target.value) { st.tool = e.target.value; st.sel = null; redo(); } } }, $('option', { value: '' }, paintNow ? 'Painting: ' + (TOOLS.find(x => x[0] === st.tool) || [0, st.tool])[1] : 'Paint…'), ...TOOLS.filter(([k]) => !MAIN.includes(k)).map(([k, label]) => $('option', { value: k }, label)));
     kids.push($('div', { class: 'row', style: 'flex-wrap:wrap' }, ...TOOLS.filter(([k]) => MAIN.includes(k)).map(([k, label]) => $('button', { class: 'small' + (st.tool === k ? ' primary' : ''), onclick: () => { st.tool = k; st.sel = null; redo(); } }, label)), paint, ...undoBtns));
     if (st.tool === 'place') {
-      const free = [...Object.values(g.cards).filter(c => c.card.cid).map(c => ['c:' + c.card.cid, c.card.name]), ...(((host() && host().bag && host().bag.init && host().bag.init.rows) || []).filter(r => r.kind !== 'pc' && !rowCid(Object.values(g.cards), r)).map(r => ['m:' + r.name, r.name]))].filter(([k]) => !g.pos[k]);
+      const free = freeTokens(g);
       const sel = $('select', { 'aria-label': 'Token to place', onchange: () => { st.placeKey = sel.value; } }, $('option', { value: '' }, 'Pick a token, then tap the map…'), ...free.map(([k, n]) => $('option', Object.assign({ value: k }, k === st.placeKey ? { selected: '' } : {}), n)));
       kids.push($('div', { class: 'row' }, sel, $('label', { class: 'muted' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': 'Place hidden', onchange: e => { st.hidden = e.target.checked; } }, st.hidden ? { checked: '' } : {})), ' Hidden (only you see it until revealed)')));
     }

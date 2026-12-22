@@ -214,3 +214,8 @@ test('@quick the dead and the dying take no rest and are not asked; a stable cha
   let g = red(table(), op('g/rest', { kind: 'long' })); g = { ...g, dying: withDying('dead').dying }; expect(red(g, op('g/restans', { id: g.rest.id, cid: 'a', ok: true }, 'p1'))).toBe(g);   // died after the offer
   const only = { ...withDying('dead'), cards: { p1: table().cards.p1 } }; expect(red(only, op('g/rest', { kind: 'long' }))).toBe(only);
 });
+
+test('@quick a rest everyone has answered goes when the next fight starts; an open one stays (run 16, 024)', () => {
+  const at = st => { const g = { ...table(), rest: { id: 'r', kind: 'long', rows: [{ cid: 'a', name: 'Rook', st: 'taken' }, { cid: 'b', name: 'Vex', st }] }, map: { w: 2, h: 1, cells: ['o', 'o'] }, pos: { 'c:a': { x: 0, y: 0, sz: 1 }, 'm:Orc 1': { x: 1, y: 0, sz: 1 } }, enc: { phase: 'rolling', order: [], down: {}, queue: [] } }; return red(g, op('g/init', { rolls: [{ key: 'c:a', total: 9 }, { key: 'm:Orc 1', total: 5 }] })); };
+  expect(at('taken').enc.phase).toBe('combat'); expect(at('taken').rest).toBeNull(); expect(at('ask').rest.id).toBe('r');
+});
