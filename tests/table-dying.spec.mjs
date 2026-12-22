@@ -140,7 +140,7 @@ test('run 8 friction 008: a critical doubles the dice, not the total; damage far
 // Run 11, friction 019: the last foe's Death Burst has to land before anybody can see to the fallen, and damage at 0 HP is a failed death save.
 const lastFoe = (over = {}) => { let g = fight(); g = { ...g, pos: Object.fromEntries(Object.entries(g.pos).filter(([k]) => k[0] === 'c')) }; g = { ...g, enc: { ...g.enc, order: ['c:a', 'c:b', 'm:Magmin 1'] }, dying: { 'c:a': { s: 0, f: 2, st: 'dying', due: false } } }; g = { ...g, pos: { ...g.pos, 'm:Magmin 1': { x: 2, y: 1, sz: 1 } } }; return red(g, op('g/down', { key: 'm:Magmin 1', ...over }, 'dm', 20)); };
 test('a death effect of the last foe is dealt with before the fallen are seen to', () => {
-  let g = lastFoe(); expect(g.enc.phase).toBe('free'); expect(g.enc.burst).toEqual([{ name: 'Magmin 1', x: 2, y: 1, sz: 1 }]); expect(g.dying['c:a']).toMatchObject({ st: 'dying', f: 2 });
+  let g = lastFoe(); expect(g.enc.phase).toBe('free'); expect(g.enc.burst).toEqual([{ name: 'Magmin 1', x: 2, y: 1, sz: 1, hits: ['c:a', 'c:b'] }]); expect(g.dying['c:a']).toMatchObject({ st: 'dying', f: 2 });
   const t = red(g, op('g/tpl', { shape: 'sphere', x: 2, y: 1, dir: 0, size: 10, spell: 'Death Burst', save: 'dex', dc: 11 }, 'dm', 21)); expect(t.tpl[0].saves['c:a']).toBe(false); expect(t.tpl[0].saves['c:b']).toBeUndefined();   // the unconscious fail
   expect(red(g, op('g/burst', { name: 'Magmin 1' }, 'p1', 21))).toBe(g);
   const hit = red(red(g, op('g/dfail', { key: 'c:a', n: 1 }, 'dm', 21)), op('g/burst', { name: 'Magmin 1' }, 'dm', 22)); expect(hit.dying['c:a'].st).toBe('dead'); expect(hit.enc.burst).toEqual([]);
@@ -184,4 +184,11 @@ test('a potion between fights is told and costs no action; not for the fallen, n
   const g = { ...fight(), dying: {}, enc: { phase: 'free', queue: [], order: [], down: {}, acts: {} } }, d = { key: 'c:a', act: 'action', did: 'potion', n: 6 };
   const o = red(g, op('g/eact', d, 'p1')); expect(o.elog.at(-1)).toBe('Rook drinks a healing potion and regains 6 HP.'); expect(o.enc).toBe(g.enc);
   expect(red(g, op('g/eact', d, 'p2'))).toBe(g); const f = { ...g, dying: { 'c:a': { s: 0, f: 0, st: 'stable' } } }; expect(red(f, op('g/eact', d, 'p1'))).toBe(f);
+});
+
+test('a death effect catches who was there at the death: walking in or out before the DM taps changes nothing, and free bots wait (run 12 friction 033)', () => {
+  let g = lastFoe(); const area = { shape: 'sphere', x: 2, y: 1, dir: 0, size: 10, spell: 'Death Burst', save: 'dex', dc: 11, burst: 'Magmin 1' };
+  g = { ...g, pos: { ...g.pos, 'c:b': { ...g.pos['c:b'], x: 7, y: 7 }, 'c:z': { x: 3, y: 1, sz: 1 } } };   // Vex ran, somebody else walked in
+  expect(red(g, op('g/tpl', area, 'dm', 40)).tpl[0].hits).toEqual(['c:a', 'c:b']); const { burst, ...spell } = area; expect(red(g, op('g/tpl', spell, 'dm', 40)).tpl[0].hits).toEqual(['c:a', 'c:z']);   // an ordinary spell looks at the board as it is
+  const sent = []; tickBots({ view: () => ({ me: 'dm', host: 'dm', game: g }), submit: k => sent.push(k) }, g, { bag: { characters: [] }, save() {} }, {}, { delay: 0 }); expect(sent.filter(k => k === 'g/queue' || k === 'g/move')).toEqual([]);
 });

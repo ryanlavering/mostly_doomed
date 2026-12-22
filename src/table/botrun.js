@@ -210,6 +210,7 @@ export function tickBots(t, g, pd, state, opts = {}) {
       const tag = k + '|' + x.s + '|' + x.f + '|' + (g.enc ? g.enc.round : 0) + '|' + (g.combats | 0) + '|' + (g.restored ? g.restored.at : '');   // a new fight or a rewind is a new save
       if (x.st === 'dying' && x.due && botKey(g, k, false, v.me, isDM0) && !done[tag]) { done[tag] = 1; t.submit('g/dsave', { key: k, n: d20(rng0) }); }
     } }
+  if (g.enc && g.enc.phase === 'free' && (g.enc.burst || []).length) return;   // nobody strolls off while a death effect is still to be dealt with
   if (g.enc && g.enc.phase === 'free') { tickFree(t, g, pd, state, opts); return; }
   const k = activeKey(g);
   if (!k || !g.enc || g.enc.phase !== 'combat') { state.done = ''; return; }

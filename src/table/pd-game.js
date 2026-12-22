@@ -293,7 +293,8 @@ export const game = {
         const t = g.map && cleanTpl(d, g.map.w, g.map.h), by = typeof d.by === 'string' && keyOk(d.by) ? d.by : null;
         if (!t || (a !== dm && !(by && owns(g, a, by)))) return g;
         const save = ABILITIES.includes(d.save) ? d.save : null, dc = Number.isInteger(d.dc) && d.dc >= 1 && d.dc <= 30 ? d.dc : null;
-        const ex = cleanSpell(d, g), e = {id: a + ':' + op.s, a, by, ...t, ...ex, spell: String(d.spell || '').slice(0, 40), save, dc, hits: ex.on ? [ex.on] : targets(t, g.pos).filter(k => !(k[0] === 'm' && g.enc && g.enc.down && g.enc.down[k])), saves: {}};
+        const boom = a === dm && typeof d.burst === 'string' && ((g.enc && g.enc.burst) || []).find(b => b.name === d.burst);   // a death effect: who was there when it happened
+        const ex = cleanSpell(d, g), e = {id: a + ':' + op.s, a, by, ...t, ...ex, spell: String(d.spell || '').slice(0, 40), save, dc, hits: ex.on ? [ex.on] : (boom && boom.hits ? boom.hits.filter(k => g.pos[k]) : targets(t, g.pos)).filter(k => !(k[0] === 'm' && g.enc && g.enc.down && g.enc.down[k])), saves: {}};
         if (save === 'str' || save === 'dex') for (const k of e.hits) if ((g.dying && g.dying[k]) || (g.enc && g.enc.down && g.enc.down[k])) e.saves[k] = false;   // the unconscious fail Strength and Dexterity saves (SRD)
         return {...g, tpl: [...g.tpl, e].slice(-10)};
       }
