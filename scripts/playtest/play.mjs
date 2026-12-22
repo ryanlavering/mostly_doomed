@@ -92,7 +92,7 @@ const cmds = {
     return [...rec.slice(head.why ? 2 : 1), ...names.flatMap(k => view(after[k], k)), where(after.dm)].join('\n');
   },
   async look() { last = await all(); return [...names.flatMap(k => view(last[k], k)), where(last.dm)].join('\n'); },
-  async buttons({ on = 'dm' }) { return (await phones[on].page.locator(await phones[on].page.locator('#tabledrawer').isVisible() ? '#tabledrawer' : 'body').ariaSnapshot()).split('\n').filter(l => /button|combobox|textbox|checkbox|heading/.test(l)).map(l => l.trim().slice(0, 140)).slice(0, 120).join('\n'); },
+  async buttons({ on = 'dm' }) { return (await phones[on].page.locator(await phones[on].page.locator('#tabledrawer').isVisible() ? '#tabledrawer' : 'body').ariaSnapshot()).split('\n').filter(l => /button|combobox|textbox|checkbox|heading/.test(l)).map(l => l.trim().slice(0, 140)).slice(0, 120).concat(await phones[on].page.evaluate(() => [...[...document.querySelectorAll('#tabledrawer details:not([open]) > summary')].filter(x => x.offsetParent).map(x => 'folded (click it): ' + x.innerText.replace(/\s+/g, ' ').slice(0, 80)), ...[...document.querySelectorAll('dialog[open],[role=dialog],[role=alertdialog]')].filter(x => x.offsetParent || x.open).map(x => 'DIALOG OPEN: ' + x.innerText.replace(/\s+/g, ' ').slice(0, 300))])).join('\n'); },
   async shot({ on = 'dm', tag = '' }) { return path.join(run, await picture(on, '-' + (tag || Date.now() % 1e5))); },
   async bug({ level, text }) { fs.appendFileSync(path.join(run, 'findings.md'), `- [${String(n).padStart(3, '0')}] ${level || 'minor'}: ${text}\n`); const s = await picture('dm', '-bug'); return `written; ${s}`; },
   async eval({ on = 'dm', js }) { return JSON.stringify(await phones[on].page.evaluate(js)); },
