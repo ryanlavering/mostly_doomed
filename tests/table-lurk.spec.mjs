@@ -1,6 +1,6 @@
 // PD-348.23 (D114): in a fight with reveal by sight on, a monster nobody sees is not on the players' board. It rolls, listens and moves on the DM's device; the op log never names one the table has not met.
 import { test, expect } from './helpers/app.mjs';
-import { twoPlayers, until } from './helpers/table.mjs';
+import { twoPlayers, until, on } from './helpers/table.mjs';
 import { game } from '../src/table/pd-game.js';
 import { quietFight, activeKey } from '../src/table/encounter.js';
 import { nowState } from '../src/table/now.js';
@@ -100,4 +100,38 @@ test('two phones: a door shuts and the orc is gone for the player; a second one 
   expect(await b.evaluate(() => { const e = window.__pdTable.view().game.enc; return e.init['m:Ogre 7'] ?? e.join.find(j => j.key === 'm:Ogre 7').total; })).toBe(rolled);   // it joins with what it rolled in private
   await door('D'); await until(b, () => { const e = window.__pdTable.view().game.enc; return e.lost && e.lost['m:Orc 1']; }); await page.evaluate(() => window.__pdTable.submit('g/down', { key: 'm:Orc 1' }));
   await expect.poll(async () => Object.keys((await local()).staged)).not.toContain('m:Orc 1');   // killed out of sight: gone for good, not back on its feet when the door opens
+});
+
+test('the DM walks a monster out of the party\'s sight by two taps, before a fight and on its own turn in one; where it stands stays on the DM\'s device (PD-428, owner)', async ({ app, page, context }) => {
+  test.setTimeout(90000);
+  const b = await twoPlayers(app, page, context); await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
+  await page.getByRole('button', { name: 'Create map' }).click(); await until(b, () => !!window.__pdTable.view().game.map);
+  const cid = await b.evaluate(() => localStorage.getItem('pd.table.cid'));
+  await page.evaluate(async c => {
+    const [{ putRawLocal }, { makeMap, setKind, encode }] = await Promise.all([import('/src/map/mappane.js'), import('/src/map/grid.js')]), m = makeMap(12, 5), t = window.__pdTable; window.__ops = []; const send = t.submit.bind(t); t.submit = (k, d) => { window.__ops.push(JSON.stringify([k, d])); return send(k, d); };
+    for (let y = 0; y < 5; y++) if (y !== 2) setKind(m, 5, y, 's'); const dark = []; for (let y = 0; y < 5; y++) for (let x = 0; x < 12; x++) dark.push(x + ',' + y);
+    localStorage.setItem('pd.table.automon', '0'); localStorage.setItem('pd.table.los', '1');
+    putRawLocal(t, JSON.stringify({ enc: encode(m), unrevealed: dark, secret: [], label: 'Gap', staged: { 'm:Orc 1': { x: 7, y: 2, sz: 1, reach: 5, auto: true } }, hiddenRows: ['Orc 1'], loot: [] }));
+    t.submit('g/place', { key: 'c:' + c, x: 1, y: 2 });
+  }, cid);
+  await until(page, c => window.__pdTable.view().game.map.label === 'Gap' && (window.__pdTable.view().game.pos['c:' + c] || window.__pdTable.submit('g/place', { key: 'c:' + c, x: 1, y: 2 }), !!window.__pdTable.view().game.pos['c:' + c]), cid);
+  const shown = () => until(b, () => { const p = window.__pdTable.view().game.pos['m:Orc 1']; return p && p.x === 7 && p.y === 2; }), local = () => page.evaluate(async () => (await import('/src/map/mappane.js')).loadLocal(window.__pdTable));
+  const tap = async (x, y) => { const cv = page.locator('#tabledrawer canvas'); await cv.click(await on(cv, { x: x * 40 + 20, y: y * 40 + 20 })); };
+  const status = page.locator('#tabledrawer .mapstatus');
+  await shown(); expect(await b.evaluate(() => window.__pdTable.view().game.map.cells[7])).toBe('u');
+  // while nobody fights
+  await page.getByRole('button', { name: 'Move', exact: true }).click();
+  await tap(7, 2); await tap(7, 0); await expect(status).toContainText('10 ft out of the party\'s sight'); await tap(7, 0);
+  await until(b, () => !window.__pdTable.view().game.pos['m:Orc 1']); await expect(status).toContainText('Only you see where it stands');
+  expect((await local()).staged['m:Orc 1']).toMatchObject({ x: 7, y: 0 });
+  // back into view, then the same on its own turn
+  await tap(7, 0); await tap(7, 2); await shown();
+  await page.evaluate(() => window.__pdTable.submit('g/enc', {})); await until(b, () => { const e = window.__pdTable.view().game.enc; return e && e.phase === 'combat' && e.order.includes('m:Orc 1'); });
+  await page.evaluate(() => { const t = window.__pdTable, e = t.view().game.enc; if (e.order[e.turn] !== 'm:Orc 1') t.submit('g/endturn', {}); });
+  await until(page, () => { const e = window.__pdTable.view().game.enc; return e.order[e.turn] === 'm:Orc 1'; });
+  await tap(7, 2); await tap(7, 0); await expect(status).toContainText('out of the party\'s sight'); await tap(7, 0);
+  await until(b, () => { const g = window.__pdTable.view().game; return !g.pos['m:Orc 1'] && g.enc.lost && g.enc.lost['m:Orc 1'] && g.enc.phase === 'combat'; });
+  expect((await local()).staged['m:Orc 1']).toMatchObject({ x: 7, y: 0 });
+  expect(await page.evaluate(() => window.__ops.filter(o => /"x":7,"y":[01]\b/.test(o)))).toEqual([]);   // the squares in the dark were never sent
+  await page.getByRole('button', { name: 'End turn' }).first().click(); await until(page, () => { const e = window.__pdTable.view().game.enc; return e.order[e.turn] !== 'm:Orc 1'; });
 });

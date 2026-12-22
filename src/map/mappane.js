@@ -13,6 +13,7 @@ import { notices, inEarshot, approach, dueRound } from './lurk.js';
 import { haloConds, colorMap, arcs } from './halo.js';
 import { findPath, doorInWay, stands, overlaps } from './path.js';
 import { provokes } from './oa.js';
+import { reactorsFor } from '../table/pd-game.js';
 import { planPlace, planReveal, planFreeMove, refusal } from './actions.js';
 import { projectMap, rowCid } from '../table/project.js';
 import { PAUSED } from '../table/pause.js';
@@ -224,6 +225,21 @@ function creepOne(t, g, m, key) {
   m.staged = { ...m.staged, [key]: { ...p, x: to.x, y: to.y } }; st.hint = `${name} (hidden) hears the party and moves ${to.ft} ft${to.seen ? ', into view' : ''}. Only you see this.`;
   if (to.seen && isLost(g.enc, key) && seen(g.map, { x: to.x, y: to.y, sz: p.sz || 1 })) { const { [key]: _s, ...rest } = m.staged; m.staged = rest; m.autoPlaced = [...new Set([...(m.autoPlaced || []), key])]; saveLocal(t, m); t.submit('g/place', { key, x: to.x, y: to.y, sz: p.sz || 1, reach: p.reach || 5, fog: true, ft: to.ft }); return true; }
   saveLocal(t, m); return false;   // one the table has never seen comes onto the board by revealDue, and joins the order from there
+}
+const allDark = (map, x, y, sz = 1) => { for (let j = 0; j < sz; j++) for (let i = 0; i < sz; i++) if (kindAt(map, x + i, y + j) !== 'u') return false; return true; };
+/** PD-428: the DM walks a monster off the lit part of the board: the table sees it go as far as the last lit square, then it is hidden where the DM put it. With an opportunity attack on the way it stops at that square first. Returns the DM's note. */
+function slipAway(t, g, m, key, to) {
+  const tok = g.pos[key], sz = tok.sz || 1, name = key.slice(2), e = g.enc, fight = !!(e && e.phase === 'combat' && !e.down[key] && (e.order.includes(key) || (e.join || []).some(j => j.key === key)));
+  const n = to.path ? to.path.findIndex(p => allDark(g.map, p.x, p.y, sz)) : 0, lit = to.path ? to.path.slice(0, n) : [];
+  if (fight && lit.length) {
+    t.submit('g/move', { key, from: { x: tok.x, y: tok.y }, path: lit, tell: true });
+    if (provokes(tok, lit, reactorsFor(g, key), { disengaged: !!((g.use[key] || {}).dis) }).length) return `${name} stops at the edge of the dark: an opportunity attack comes first. Then tap the dark square again.`;
+  }
+  m.staged = { ...(m.staged || {}), [key]: { x: to.x, y: to.y, sz, reach: tok.reach || 5, auto: true, ...(fight ? { veiled: true } : {}) } }; m.autoPlaced = (m.autoPlaced || []).filter(k => k !== key);
+  if (!fight) m.hiddenRows = [...new Set([...(m.hiddenRows || []), name])];
+  saveLocal(t, m);
+  if (fight) { t.submit('g/veil', { key, go: true }); let auto = false; try { auto = localStorage.getItem('pd.table.automon') === '1'; } catch {} if (auto && activeKey(g) === key) t.submit('g/endturn', {}); } else t.submit('g/unplace', { key });   // on autopilot it would walk straight back
+  return `${name} is out of the party's sight now. Only you see where it stands; it shows again when they see it.`;
 }
 /** The turn of a foe that is out of sight (called by tickBots on the DM's device). */
 export function creep(t, g, key) { if (!st.local) st.local = loadLocal(t); return !!st.local && creepOne(t, g, st.local, key); }
@@ -480,12 +496,19 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
       if (blockReason(st.sel)) return redo();
       const key = st.sel, tok = g.pos[key], others = Object.entries(g.pos).filter(([k]) => k !== key).map(([k, p]) => ({ ...p, hostile: (k[0] === 'm') !== (key[0] === 'm') && !isOut(g, k) })).concat(captives(g));
       if (st.dest && st.dest.x === c.x && st.dest.y === c.y) {   // commit
-        if (st.dest.path && g.enc && g.enc.phase === 'free' && key[0] === 'c') { t.submit('g/queue', { key, path: st.dest.path }); st.hint = QUEUED; st.queued = { key, seen: false }; }
+        if (st.dest.dark) st.hint = slipAway(t, g, m, key, st.dest);
+        else if (st.dest.path && g.enc && g.enc.phase === 'free' && key[0] === 'c') { t.submit('g/queue', { key, path: st.dest.path }); st.hint = QUEUED; st.queued = { key, seen: false }; }
         else if (st.dest.path) { t.submit('g/move', { key, from: { x: tok.x, y: tok.y }, path: st.dest.path, tell: true }); const from0 = { x: tok.x, y: tok.y }, want = st.dest; setTimeout(() => { const cur = st.g && st.g.pos[key]; if (cur && cur.x === from0.x && cur.y === from0.y) { st.hint = `${keyName(g, key)} could not move there: the cell was taken, or it is no longer ${keyName(g, key)}'s turn. Tap your token to try again.`; onChange(); } }, 1600); }
         else if (isDM && st.free) { const plan = planFreeMove(actx(), key, tok, c.x, c.y, tok.sz || 1); if (plan.do === 'refuse') { st.hint = plan.hint; st.sel = null; st.dest = null; return redo(); } t.submit(plan.op.k, plan.op.d); }
         st.sel = null; st.dest = null; return redo();
       }
       const r = findPath(g.map || m, tok, c, others, g.mode.diag, (g.use[key] || {}).diagN || 0);
+      if (!r && isDM && key[0] === 'm' && g.map && allDark(g.map, c.x, c.y, tok.sz || 1)) {   // PD-428: a monster may go where the party cannot see it; the way is found on the DM's own map
+        const all = others.concat(Object.values(m.staged || {})), way = findPath(m, tok, c, all, g.mode.diag, (g.use[key] || {}).diagN || 0), no = way ? '' : st.free ? refusal(actx(), key, c.x, c.y, tok.sz || 1, true) : doorInWay(m, tok, c, all) ? 'No way there: a door in between is closed.' : `${keyName(g, key)} cannot get there: no way through, or somebody is on that square.`;
+        if (no) { st.dest = null; st.hint = no; return redo(); }
+        if (way && g.enc && g.enc.phase === 'combat' && budget(g, key).max < 5 && !st.free) { st.dest = null; st.hint = `${keyName(g, key)} cannot move: speed 0.`; return redo(); }
+        st.dest = { x: c.x, y: c.y, dark: true, path: way && way.path, ft: way ? way.ft : 0 }; return redo();
+      }
       if (!r && kindAt(g.map || m, c.x, c.y) === 'u' && !(isDM && st.free)) st.hint = isDM ? 'That square is still dark on the players\' map.' : 'You have not seen that square yet: pick one you can see.';
       if (!r && hit) st.hint = `${keyName(g, hit[0])} is on that square.`;
       if (!r && 'DL'.includes(kindAt(g.map || m, c.x, c.y))) st.hint = 'That door is closed: open it from Doors, below the map.';
@@ -559,7 +582,7 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
     }
   }
   if (st.sel && g.pos[st.sel] && blockReason(st.sel)) info.push($('p', { class: 'muted' }, `${keyName(g, st.sel)}: ${blockReason(st.sel)}`));
-  else if (st.sel && g.pos[st.sel]) { const b = budget(g, st.sel); info.push($('p', {}, `${keyName(g, st.sel)}: ${b.used}/${b.max} ft used.`, st.dest ? (st.dest.path ? ` Tap again to move ${st.dest.ft} ft${b.used + st.dest.ft > b.max ? ' (over budget)' : ''}.` : (isDM && st.free ? (' ' + (refusal(actx(), st.sel, st.dest.x, st.dest.y, g.pos[st.sel].sz || 1) || 'Tap again to move freely.')) : st.dest.door ? ` No way there: the door at ${st.dest.door.x},${st.dest.door.y} is closed.` : ' No way there.')) : ' Tap a destination.')); }
+  else if (st.sel && g.pos[st.sel]) { const b = budget(g, st.sel); info.push($('p', {}, `${keyName(g, st.sel)}: ${b.used}/${b.max} ft used.`, st.dest ? (st.dest.dark ? ` Tap again to move ${st.dest.path ? `${st.dest.ft} ft ` : ''}out of the party's sight${b.used + st.dest.ft > b.max ? ' (over budget)' : ''}.` : st.dest.path ? ` Tap again to move ${st.dest.ft} ft${b.used + st.dest.ft > b.max ? ' (over budget)' : ''}.` : (isDM && st.free ? (' ' + (refusal(actx(), st.sel, st.dest.x, st.dest.y, g.pos[st.sel].sz || 1) || 'Tap again to move freely.')) : st.dest.door ? ` No way there: the door at ${st.dest.door.x},${st.dest.door.y} is closed.` : ' No way there.')) : ' Tap a destination.')); }
   const step = c => c > 24 ? 8 : 4;   // below 24 px a cell is small, so the steps get finer
   const fit = (most = MAXC) => { const d = document.querySelector('#tabledrawer .mapscroll'); if (!d || !d.clientWidth) return false; const mh = parseFloat(getComputedStyle(d).maxHeight) || innerHeight * 0.7, c = Math.max(MINC, Math.min(most, Math.floor(Math.min(d.clientWidth / m.w, mh / m.h))));
     if (c === st.cell && most !== MAXC) return true; st.cell = c; st.scroll = { l: 0, t: 0 }; redo(); return true; };

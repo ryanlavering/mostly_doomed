@@ -144,8 +144,8 @@ export function reduceEnc(g, op, ctx, h) {   // h: {dm, owns(g, a, key), keyOk}
       }
       return g.map ? afterChange({...g, enc: fresh()}) : g;
     }
-    case 'g/veil': {   // PD-348.23: the DM's device takes a foe nobody sees off the board; where it goes from here is not in the log
-      if (!isDM || !e || e.phase !== 'combat' || !isMonsterKey(d.key) || !g.pos[d.key] || e.down[d.key] || activeKey(g) === d.key || !(e.order.includes(d.key) || (e.join || []).some(j => j.key === d.key))) return g;
+    case 'g/veil': {   // PD-348.23: the DM's device takes a foe nobody sees off the board; where it goes from here is not in the log. `go`: the DM walked it there by hand, so also on its own turn (PD-428)
+      if (!isDM || !e || e.phase !== 'combat' || !isMonsterKey(d.key) || !g.pos[d.key] || e.down[d.key] || (activeKey(g) === d.key && d.go !== true) || !(e.order.includes(d.key) || (e.join || []).some(j => j.key === d.key))) return g;
       const {[d.key]: _p, ...pos} = g.pos, o = {...g, pos, oa: (g.oa || []).filter(x => x.mover !== d.key && x.reactor !== d.key)};
       return say({...o, enc: {...e, lost: {...(e.lost || {}), [d.key]: true}, ...(visibleMonsters(o).length ? {} : {unseen: {round: e.round, turn: e.turn}})}}, `${d.key.slice(2)} is out of sight.`);
     }
