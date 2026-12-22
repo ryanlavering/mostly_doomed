@@ -300,7 +300,10 @@ export const game = {
       case 'g/tplsave': {   // pass or fail for one target: its owner or the DM. Monster saves are pass/fail only (no totals in the log)
         const e = g.tpl.find(x => x.id === d.id);
         if (!e || typeof d.ok !== 'boolean' || !e.hits.includes(d.key) || !(a === dm || owns(g, a, d.key))) return g;
-        return {...g, tpl: g.tpl.map(x => x === e ? {...e, saves: {...e.saves, [d.key]: d.ok}} : x)};
+        const e2 = {...e, saves: {...e.saves, [d.key]: d.ok}}, o = {...g, tpl: g.tpl.map(x => x === e ? e2 : x)};
+        if (e.hits.some(k => e2.saves[k] === undefined) || e.hits.every(k => e.saves[k] !== undefined)) return o;   // told once, when the last save is in (run 11)
+        const nm = k => k[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {card: {}}).card.name || 'Someone') : k.slice(2), who = ok => e.hits.filter(k => e2.saves[k] === ok).map(nm).join(', '), y = who(true), n = who(false);
+        return {...o, elog: [...(g.elog || []), `${e.spell || 'Spell area'}: ${[y && `${y} saved`, n && `${n} failed`].filter(Boolean).join('; ')}.`.slice(0, 140)].slice(-8)};
       }
       case 'g/tplclose': {
         const e = g.tpl.find(x => x.id === d.id);

@@ -28,6 +28,10 @@ test('on a phone: tap the HP, type, tap Heal; a half-typed number survives a red
   await b.locator('#tabledrawer [data-hpedit] input').fill('4'); await page.evaluate(() => window.__pdTable.submit('g/elog', { text: 'something else' })); await until(b, () => window.__pdTable.view().game.elog.length > 0);
   await expect(b.locator('#tabledrawer [data-hpedit] input')).toHaveValue('4'); await b.locator('#tabledrawer [data-hpedit]').getByRole('button', { name: 'Heal' }).click();
   await until(b, () => window.__pd.bag.characters.find(c => c.id === 'thorn').hp.cur === 18); await expect(own).toHaveText('18/20 HP'); await expect(b.locator('#tabledrawer [data-hpedit]')).toHaveCount(0);
+  // a potion between fights (run 11): offered on the owner's device while hurt, gone at full HP or with none left
+  const sip = b.locator('#tabledrawer [data-sip="c:thorn"]'); await expect(sip).toHaveCount(0);
+  await b.evaluate(() => { const c = window.__pd.bag.characters.find(c => c.id === 'thorn'); c.items = [...(c.items || []), { id: 'pot1', name: 'Healing potion', type: 'potion', uses: 1, notes: 'Heals 2d4+2 HP.' }]; window.__pd.save(); window.__pdTable.emit('state'); });
+  await sip.click(); await until(page, () => window.__pdTable.view().game.elog.some(x => /drinks a healing potion and regains 2 HP/.test(x))); await until(b, () => window.__pd.bag.characters.find(c => c.id === 'thorn').hp.cur === 20); await expect(sip).toHaveCount(0);
   await page.evaluate(() => window.__pdTable.submit('g/place', { key: 'm:Orc 1', x: 6, y: 3 })); await until(page, () => { const e = window.__pdTable.view().game.enc; return e && e.phase === 'combat'; });
   await expect(b.locator('#tabledrawer [data-hp="m:Orc 1"]')).toHaveCount(0);   // a monster's HP is the DM's
   await page.locator('#tabledrawer [data-hp="m:Orc 1"]').click(); await page.locator('#tabledrawer [data-hpedit] input').fill('6');

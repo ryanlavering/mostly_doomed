@@ -126,6 +126,11 @@ export function renderEnc({ table: t, g, me, isDM, $ }) {
     return $('button', Object.assign({ class: 'small', title: why || (fight ? 'Uses the action' : ''), onclick: () => t.submit('g/take', { id: l.id, key: by }) }, why ? { disabled: '' } : {}), l.kind === 'npc' ? (fight ? 'Free (action)' : 'Free') : 'Take');
   };
   const handsFull = k => { const pd = host(); if (!pd || !pd.handsOf || k[0] !== 'c') return false; return (pd.handsOf(k.slice(2)) || []).filter(x => x.state === 'held').reduce((n, x) => n + (x.need || 1), 0) >= 2; };   // carrying someone takes a hand (run 9); a sheet on another device is not known here
+  const sip = k => {   // a healing potion between fights (run 11): only on the device that holds the sheet, and only when hurt
+    const pd = host(), cid = k.slice(2), find = () => pd && ((pd.bag || {}).characters || []).find(c => c.id === cid), ch = find(), hp = () => { const c = find(); return c.hp.cur ?? c.hp.max; };   // looked up each time: using an item replaces the record
+    if (!ch || !ch.hp || !mineTok.includes(k) || isOut(g, k) || !pd.hasPotion || !pd.hasPotion(cid) || hp() >= ch.hp.max) return null;
+    return $('button', { class: 'small', 'data-sip': k, onclick: () => { const was = hp(); if ((pd.drinkPotion(cid) || {}).ok) t.submit('g/eact', { key: k, act: 'action', did: 'potion', n: Math.max(0, hp() - was) }); t.emit('state'); } }, 'Drink potion');
+  };
   const allyRows = e.phase !== 'combat' ? [] : Object.entries(g.npcs || {}).map(([nk, n]) => {   // rescued captives while the fight goes on (PD-363)
     const act = e.order[e.turn], out = !!e.down[nk], mineAct = mineTok.includes(act), next = !n.by && g.pos[nk] && mineAct && Math.max(Math.abs(g.pos[act].x - g.pos[nk].x), Math.abs(g.pos[act].y - g.pos[nk].y)) <= (g.pos[act].sz || 1);
     const b = (label, op, d) => $('button', { class: 'small', onclick: () => t.submit(op, d) }, label);
@@ -141,7 +146,7 @@ export function renderEnc({ table: t, g, me, isDM, $ }) {
     kids.push($('p', { class: 'muted' }, e.queue.length ? 'Queued moves, oldest first:' : 'Move your token on the board; the DM releases each move. Bots move by themselves.'));
     for (const q of e.queue) kids.push($('div', { class: 'prow' }, $('div', { class: 'nm' }, `${who(q.key)} to ${q.path[q.path.length - 1].x},${q.path[q.path.length - 1].y}`),
       isDM ? $('button', { class: 'small', onclick: () => t.submit('g/unqueue', { id: q.id }) }, 'Retract') : null));   // a player retracts from the Now strip
-    for (const k of Object.keys(g.pos).filter(x => x[0] === 'c')) { const [hpb, hpe] = hpControl({ table: t, g, me, isDM, pd: host(), $ }, k); if (hpb) kids.push($('div', { class: 'prow' }, $('div', { class: 'nm' }, who(k)), hpb)); if (hpe) kids.push(hpe); }   // HP from the table (PD-357)
+    for (const k of Object.keys(g.pos).filter(x => x[0] === 'c')) { const [hpb, hpe] = hpControl({ table: t, g, me, isDM, pd: host(), $ }, k); if (hpb) kids.push($('div', { class: 'prow' }, $('div', { class: 'nm' }, who(k)), sip(k), hpb)); if (hpe) kids.push(hpe); }   // HP from the table (PD-357)
     if (isDM) kids.push($('div', { class: 'row' }, $('button', { class: 'small', onclick: () => endEncounter(t, g) }, 'End encounter')));   // Next move is in the Now strip
   } else if (e.phase === 'rolling') {
     kids.push($('p', { class: 'muted' }, isDM ? 'Rolling initiative for the party and the monsters in view…' : 'The DM is rolling initiative.'));

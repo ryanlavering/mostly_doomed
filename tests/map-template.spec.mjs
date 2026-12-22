@@ -73,3 +73,11 @@ test('@quick g/tplsave and g/tplclose: owner or DM only, only listed targets, pa
   op('p2', 'g/tplclose', { id }); expect(G().tpl.length).toBe(1);
   op('p1', 'g/tplclose', { id }); expect(G().tpl.length).toBe(0);
 });
+
+test('@quick the saves of an area are told once, when the last one is in', () => {
+  const ctx = { host: 'dm', isActive: () => true }; let n = 0; const red = (g, k, d) => game.reduce(g, { k, d, a: 'dm', s: ++n }, ctx);
+  let g = red({ ...game.init(), dm: 'dm' }, 'g/map', { enc: encode(makeMap(10, 10)) }); g = red(g, 'g/place', { key: 'm:Orc', x: 4, y: 4 }); g = red(g, 'g/place', { key: 'm:Imp', x: 5, y: 4 });
+  g = red(g, 'g/tpl', { shape: 'sphere', x: 5, y: 5, dir: 0, size: 10, spell: 'Fireball', save: 'dex', dc: 13 }); const id = g.tpl[0].id, was = g.elog.length;
+  g = red(g, 'g/tplsave', { id, key: 'm:Orc', ok: true }); expect(g.elog.length).toBe(was); g = red(g, 'g/tplsave', { id, key: 'm:Imp', ok: false }); expect(g.elog.at(-1)).toBe('Fireball: Orc saved; Imp failed.');
+  expect(red(g, 'g/tplsave', { id, key: 'm:Imp', ok: true }).elog.length).toBe(g.elog.length);
+});

@@ -35,7 +35,7 @@ export function changeHp(t, g, k, kind, n, pd, isDM) {
 export function bringBack(t, g, k, pd) {
   const live = { ...g, dying: Object.fromEntries(Object.entries(g.dying || {}).filter(([x]) => x !== k)) }, hp = hpOf(g, k, pd, t.view().me, true);
   if (!hp || hp.cur <= 0) changeHp(t, live, k, 'heal', 1, pd, true);
-  t.submit('g/revive', { key: k });
+  t.submit('g/revive', { key: k, life: true });
 }
 /** The HP button for a row, and (when tapped) the editor that goes under it: [button|null, editor|null]. */
 export function hpControl({ table: t, g, me, isDM, pd, $ }, k) {

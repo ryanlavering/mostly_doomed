@@ -176,6 +176,12 @@ test('dead stays dead: HP on the sheet, healing and the next map change nothing;
   const sheet = { id: 'a', name: 'Rook', hp: { cur: 0, max: 8 } }, pd = { bag: { characters: [sheet] }, save() {}, charOps: { hp: (id, how, n) => { sheet.hp.cur += n; return { ok: true }; } } }, sent = [], t = { view: () => ({ me: 'dm', host: 'dm', game: dead }), submit: (k, d) => sent.push([k, d.key]) };
   expect(changeHp(t, dead, 'c:a', 'heal', 5, pd, true)).toBe('Rook is dead: healing does nothing.'); expect(sheet.hp.cur).toBe(0); expect(sent).toEqual([]);
   sheet.hp.cur = 8; tickBots(t, dead, pd, { done: '1:1:c:b' }, { delay: 1e6 }); expect(sent.filter(([k]) => k === 'g/revive')).toEqual([]);
-  sheet.hp.cur = 0; bringBack(t, dead, 'c:a', pd); expect(sheet.hp.cur).toBe(1); expect(sent).toEqual([['g/revive', 'c:a']]); expect(red(dead, op('g/revive', { key: 'c:a' })).dying['c:a']).toBeUndefined();
+  sheet.hp.cur = 0; bringBack(t, dead, 'c:a', pd); expect(sheet.hp.cur).toBe(1); expect(sent).toEqual([['g/revive', 'c:a']]); const up = red(dead, op('g/revive', { key: 'c:a', life: true })); expect(up.dying['c:a']).toBeUndefined(); expect(up.elog.at(-1)).toBe('Rook is brought back to life.');
   const next = red({ ...dead, dying: { ...dead.dying, 'c:b': { s: 0, f: 0, st: 'stable', due: false } } }, op('g/leave', { to: null })); expect(Object.keys(next.dying)).toEqual(['c:a']);
+});
+
+test('a potion between fights is told and costs no action; not for the fallen, nor for someone else\'s character', () => {
+  const g = { ...fight(), dying: {}, enc: { phase: 'free', queue: [], order: [], down: {}, acts: {} } }, d = { key: 'c:a', act: 'action', did: 'potion', n: 6 };
+  const o = red(g, op('g/eact', d, 'p1')); expect(o.elog.at(-1)).toBe('Rook drinks a healing potion and regains 6 HP.'); expect(o.enc).toBe(g.enc);
+  expect(red(g, op('g/eact', d, 'p2'))).toBe(g); const f = { ...g, dying: { 'c:a': { s: 0, f: 0, st: 'stable' } } }; expect(red(f, op('g/eact', d, 'p1'))).toBe(f);
 });

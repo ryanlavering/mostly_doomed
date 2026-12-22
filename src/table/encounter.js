@@ -163,12 +163,13 @@ export function reduceEnc(g, op, ctx, h) {   // h: {dm, owns(g, a, key), keyOk}
       return {...g, combats: n, use: {}, oa: [], enc: {...e, n, phase: 'combat', order: rows.map(r => r.key), init: Object.fromEntries(rows.map(r => [r.key, r.total])), turn: 0, round: 1, acts: {}, stance: {}, queue: []}, reacted: {}, award: null};   // the next fight starts: an unclaimed offer for the last one is gone
     }
     case 'g/eact': {   // spend the action or bonus action; only the token whose turn it is
+      const n = Number.isInteger(d.n) && d.n > 0 && d.n < 1000 ? ` and regains ${d.n} HP` : '';
+      if (e && e.phase === 'free' && d.did === 'potion' && g.pos[d.key] && d.key[0] === 'c' && !(g.dying && g.dying[d.key]) && (isDM || h.owns(g, a, d.key))) return say(g, `${cname(g, d.key)} drinks a healing potion${n}.`);   // no fight: it costs no action (run 11)
       if (!e || e.phase !== 'combat' || !['action', 'bonus'].includes(d.act) || activeKey(g) !== d.key || !(isDM || h.owns(g, a, d.key))) return g;
       const cur = e.acts[d.key] || {action: false, bonus: false}, by = cur.byHand || [];
       if (d.undo === true) return by.includes(d.act) ? {...g, enc: {...e, acts: {...e.acts, [d.key]: {...cur, [d.act]: false, byHand: by.filter(x => x !== d.act)}}}} : g;   // only a mark set by hand comes off: an attack, a dash or a shield really used it (run 10)
       if (cur[d.act]) return g;
       const atk = d.act === 'action' && typeof d.atk === 'string' && d.atk.length <= 60 ? {atk: d.atk} : {};   // which weapon the action attacked with: an off-hand attack needs to know (PD-370)
-      const n = Number.isInteger(d.n) && d.n > 0 && d.n < 1000 ? ` and regains ${d.n} HP` : '';
       if (d.did === 'potion' && d.act === 'action') g = say(g, `${cname(g, d.key)} drinks a healing potion${n}.`);   // PD-413: what a person did with the action is told like a bot's
       return {...g, enc: {...e, acts: {...e.acts, [d.key]: {...cur, [d.act]: true, ...atk, ...(d.leveled === true && d.act === 'action' ? {leveled: true} : {}), ...(d.hand === true ? {byHand: [...by, d.act]} : {})}}}};
     }
@@ -231,7 +232,7 @@ export function reduceEnc(g, op, ctx, h) {   // h: {dm, owns(g, a, key), keyOk}
     case 'g/revive': {   // the DM brings a character back (healed above 0 HP): out of dying and back into the order
       if (!isDM || !g.dying || !g.dying[d.key]) return g;
       const {[d.key]: _gone, ...rest} = g.dying;
-      return say({...g, dying: rest, ...(e ? {enc: {...e, down: Object.fromEntries(Object.entries(e.down).filter(([k]) => k !== d.key))}} : {})}, `${cname(g, d.key)} is back on their feet.`);
+      return say({...g, dying: rest, ...(e ? {enc: {...e, down: Object.fromEntries(Object.entries(e.down).filter(([k]) => k !== d.key))}} : {})}, d.life === true && g.dying[d.key].st === 'dead' ? `${cname(g, d.key)} is brought back to life.` : `${cname(g, d.key)} is back on their feet.`);
     }
     case 'g/leave': {   // the DM leaves the map: to no map (to: null) or on to another one (g/map follows); tokens are cleared, the party is placed again
       if (!isDM) return g;
