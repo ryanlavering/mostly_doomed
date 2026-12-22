@@ -7,7 +7,7 @@ import { spellWhy, costText } from './spells.js';
 import { beside, watchers, standCost, sheetProne, halfSpeed, helpless, slowed } from './stance.js';
 import { marksOn } from './conds.js';
 import { foesOf } from './bots.js';
-import { plainName } from './npc.js';
+import { plainName, dyingBy, isDead } from './npc.js';
 import { kindAt } from '../map/grid.js';
 
 const SPENT = 'Your action is used this turn.', BSPENT = 'Your bonus action is used this turn.';
@@ -19,7 +19,8 @@ export function legalActions(g, key, pd, want = {}) {
   const foes = foesOf(g, key).map(k => gap(p, g.pos[k])), close = foes.some(d => d <= 5), held = helpless(g, key), act = why => u.action ? SPENT : held ? `You are ${held}: no actions.` : why || '';
   const a = pickAttack(g, key, pd, want), named = a.target ? a.target.slice(2) : '';
   add('action', 'attack', 'Attack', { why: act(a.why), weight: a.why ? 0 : 100, data: { hint: a.attack && !a.why ? `${short(a.attack.label)} on ${named}` : '' } });
-  for (const l of g.loot || []) if (near(p, l) && l.kind === 'npc') add('action', 'free:' + l.id, `Free ${plainName(l.label)}`, { why: act(), weight: 80, data: { loot: l.id } });
+  for (const l of g.loot || []) if (near(p, l) && l.kind === 'npc' && !isDead(l)) add('action', 'free:' + l.id, `Free ${plainName(l.label)}`, { why: act(), weight: 80, data: { loot: l.id } });
+  for (const x of dyingBy(g, key)) add('action', 'tend:' + x.on, `Stabilise ${x.name}`, { why: act(), weight: 88, data: { tend: x.on, hint: 'Medicine against DC 10: no more death saves' } });
   const ch = ((pd && pd.bag && pd.bag.characters) || []).find(c => c.id === key.slice(2)), hp = ch && ch.hp ? (ch.hp.cur ?? ch.hp.max) / ch.hp.max : 1;
   if (pd && pd.hasPotion && ch && pd.hasPotion(ch.id)) add('action', 'potion', 'Drink potion', { why: act(hp >= 1 ? 'You are at full HP.' : ''), weight: hp <= 0.5 ? 90 : 20 });
   const grip = marksOn(g, key).grappled; if (grip && grip.dc) add('action', 'escape', 'Break free', { why: act(), weight: a.why ? 96 : 57, data: { hint: `${grip.by ? grip.by.slice(2) + ' holds you. ' : ''}Athletics or Acrobatics against DC ${grip.dc}` } });

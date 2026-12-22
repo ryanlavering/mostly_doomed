@@ -45,7 +45,7 @@ export function renderBurst({ table: t, g, isDM, pd, $ }) {
     const left = a && e.save ? a.hits.filter(k => a.saves[k] === undefined).length : 0;
     return $('div', { class: 'card', 'data-pending': '', 'data-burst': b.name }, $('h2', {}, `${b.name} dies: ${e.name}`), $('p', {}, sentence(e)),
       a ? $('p', { class: 'muted' }, !a.hits.length ? captivesIn(g, a).length ? 'Nobody else is close enough.' : 'Nobody is close enough.' : left ? `Roll the saves below first: ${left} to go.` : 'All saves are in.') : null,
-      a && captivesIn(g, a).length ? $('p', { class: 'warn' }, `Also in the area: ${captivesIn(g, a).join(', ')} (captive). The table keeps no HP for a captive, so you say what happens to them.`) : null,
+      a && captivesIn(g, a).length ? $('p', { class: 'warn' }, `Also in the area: ${captivesIn(g, a).join(', ')} (captive). Captives are not hurt until they are rescued.`) : null,
       $('div', { class: 'row' },
         !a ? $('button', { class: 'primary', onclick: () => { b.placed = true; t.submit('g/tpl', { ...areaFor(b.pos, e), spell: b.label, save: e.save, dc: e.dc, burst: b.name }); } }, 'Show who is hit')
           : e.dmg && a.hits.length ? $('button', Object.assign({ class: 'primary', onclick: () => { apply(t, t.view().game, b, e, a, pd); done(); } }, left ? { disabled: '' } : {}), `Roll ${e.dmg} and apply`) : null,

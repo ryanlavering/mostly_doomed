@@ -6,7 +6,7 @@ import { modOf } from '../characters.js';
 import { plan, foesOf } from './bots.js';
 import { whyNot, gap, clear, hampered, coverOf } from './range.js';
 import { edges, edgeText, usesUp, readyFor, standCost, sheetProne, halfSpeed, offSheet, condsIn, helpless, slowed, noHealing, riderOf, savesDue, READY_WAIT } from './stance.js';
-import { isAlly, statsOf } from './npc.js';
+import { isAlly, statsOf, capSaves, roundTag } from './npc.js';
 import { doHand } from './hands.js';
 import { areaFor } from './burst.js';
 import { newMem, freeMove, explorePlan } from './botfree.js';
@@ -241,6 +241,7 @@ export function tickBots(t, g, pd, state, opts = {}) {
   const k = activeKey(g);
   if (!k || !g.enc || g.enc.phase !== 'combat') { state.done = ''; return; }
   if (!g.enc.defeat) joinLate(t, g, pd, state, opts);
+  { const v = t.view(), sent = state.capt || (state.capt = {}), rng1 = opts.rng || Math.random; if (v.me === (g.dm || v.host)) for (const x of capSaves(g)) { const tag = (x.id || x.key) + '|' + roundTag(g) + '|' + (g.restored ? g.restored.at : ''); if (sent[tag]) continue; sent[tag] = 1; t.submit(x.id ? 'g/capt' : 'g/npc', { ...x, save: d20(rng1) }); } }   // captives and allies at 0 HP: a death save each round
   { const v = t.view(), laid = state.laid || (state.laid = {}); let any = false; if (v.me === (g.dm || v.host)) for (const { key, name, mark } of savesDue(g)) { const tag = [key, name, tidOf(g)].join('|'); if (laid[tag] || (g.tpl || []).some(x => x.ends && x.on === key && x.cond === name && x.saves[key] === undefined)) continue; laid[tag] = any = true; t.submit('g/tpl', { ...areaFor(g.pos[key], { r: 0 }), ...(mark.by ? { by: mark.by } : {}), spell: mark.src || name, save: mark.save, dc: mark.dc, on: key, cond: name, again: true, ends: true }); } if (any) return; }   // the save at the end of its turn (PD-420)
   if (g.enc.defeat) return;   // the party is down: nobody takes a turn until the DM chooses
   if (Object.entries(g.dying || {}).some(([dk, x]) => x.st === 'dying' && x.due && !((entryOf(g, dk) || [0, {}])[1].bot))) return;   // a person's death save is waiting: the clock holds until it is rolled (run 6 friction 016)

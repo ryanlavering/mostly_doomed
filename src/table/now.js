@@ -153,7 +153,7 @@ export const STEP_UI = {
   'queue-move': 'board', 'release-move': 'strip', 'reveal-manual': 'more:tools', 'door': 'card', 'take-loot': 'card', 'death-saves': 'needs', 'stabilize': 'needs', 'revive': 'needs', 'examine': 'card', 'request-check': 'needs', 'answer-check': 'card', 'reveal-fact': 'needs', 'end-enc': 'card',
   'roll-init': 'strip', 'auto-init': 'strip',
   'turn-move': 'board', 'turn-action': 'strip', 'turn-hands': 'strip', 'turn-bonus': 'strip', 'other': 'strip', 'other-rule': 'needs', 'other-roll': 'needs', 'ready-go': 'strip', 'opp-attack': 'needs', 'apply-effect': 'needs', 'area': 'needs',
-  'down': 'card', 'bot-turn': 'strip', 'turn-end': 'strip', 'end-fight': 'card',
+  'condition': 'card', 'down': 'card', 'bot-turn': 'strip', 'turn-end': 'strip', 'end-fight': 'card',
   'rescue': 'card', 'report': 'card', 'award-xp': 'needs', 'vote': 'needs', 'rest': 'card', 'next-map': 'card',
   'bot-toggle': 'card', 'dm-role': 'more:device', 'ask-dm': 'card', 'check-roll': 'more:rolls', 'secret-roll': 'more:rolls', 'tracker': 'more:tracker', 'dm-fix': 'card',
 };

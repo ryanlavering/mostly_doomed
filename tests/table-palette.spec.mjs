@@ -16,7 +16,7 @@ function fight(orcX = 2) {
 const by = l => Object.fromEntries(l.map(a => [a.id, a]));
 
 test('@quick what is offered follows the board: a foe beside you, a door, a captive, a reward, a potion; nothing when it is not your turn', () => {
-  let g = fight(); g = red(g, 'g/loot', { id: 'cap', x: 2, y: 2, kind: 'npc', label: 'Old Bram (bound captive)' }, 'dm'); g = red(g, 'g/loot', { id: 'gem', x: 1, y: 2, label: 'a gem' }, 'dm'); g = red(g, 'g/loot', { id: 'far', x: 9, y: 4, label: 'a crown' }, 'dm');
+  let g = fight(); g = red(g, 'g/loot', { id: 'cap', x: 2, y: 2, kind: 'npc', label: 'Old Bram (bound captive)', awake: true }, 'dm'); g = red(g, 'g/loot', { id: 'gem', x: 1, y: 2, label: 'a gem' }, 'dm'); g = red(g, 'g/loot', { id: 'far', x: 9, y: 4, label: 'a crown' }, 'dm');
   const l = by(legalActions(g, 'c:a', pdOf({ hasPotion: () => true })));
   expect(l.attack).toMatchObject({ ok: true, hint: 'Shortsword on Orc 1', group: 'action' }); expect(l['free:cap'].label).toBe('Free Old Bram'); expect(l['take:gem']).toMatchObject({ group: 'free', ok: true }); expect(l['take:far']).toBeUndefined(); expect(l['door:0,2'].label).toBe('Open the door at 0,2'); expect(l.potion.ok).toBe(true);
   expect(l.offhand).toMatchObject({ ok: false, why: 'Attack with one light weapon first.' });

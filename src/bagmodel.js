@@ -1,4 +1,5 @@
 // Dice bag file model (4.1 factoring step S8): names and ids, the empty bag, parseBag (any bag or single-design file -> a bag; pure, touches no app state), and the canonical design form used to compare and key designs. See docs/design/dice-bag-design.md.
+import { lockPart } from './table/locks.js';
 import { SHAPES, registerRound } from './polyhedra.js';
 import { SUBSTRATES } from './substrates.js';
 import { normalizeCharacter, normalizeItemLibrary } from './characters.js';
@@ -52,7 +53,7 @@ export function parseBag(obj){
       if(g&&!draft) dropped.push('the game draft was not a valid design');
       out.hold={game:h.game,phase:h.phase,key:String(h.key||''),mine:{shape:h.mine.shape,notation:h.mine.notation,set:typeof h.mine.set==='string'?h.mine.set:null,rollSet:typeof h.mine.rollSet==='string'?h.mine.rollSet:null},draft,...(h.draftOff?{draftOff:true}:{}),...(h.wake?{wake:true}:{})}; } }   // PD-206/PD-190: the game hold and its draft (local state only; bagFileJSON strips it, boot keeps it only for a paused game)
   const a=obj.active||{}; out.active={design:ref(a.design)||out.designs[0].id, set:sets.has(a.set)?a.set:null, draft:a.draft==='game'?!!(out.hold&&out.hold.draft)&&'game':!!(a.draft&&out.draft),...(a.prev===true&&out.draft?{prev:true}:{}),...(out.characters.some(c=>c.id===a.character)?{character:a.character}:{})};
-  { const strs=v=>(Array.isArray(v)?v:[]).filter(x=>typeof x==='string'&&x.length<=12).slice(0,6400); out.maps=(Array.isArray(obj.maps)?obj.maps:[]).filter(m=>m&&typeof m.id==='string'&&typeof m.enc==='string'&&m.enc.length<=30000&&/^\d{1,2}x\d{1,2}:(\d+[odsDLOhtwu])*$/.test(m.enc)).slice(0,30).map(m=>({id:m.id.slice(0,40),name:String(m.name||'Map').slice(0,40),enc:m.enc,unrevealed:strs(m.unrevealed),secret:strs(m.secret)})); }   /* PD-342 E2: saved table maps live in the bag (terrain, fog, secret doors) */
+  { const strs=v=>(Array.isArray(v)?v:[]).filter(x=>typeof x==='string'&&x.length<=12).slice(0,6400); out.maps=(Array.isArray(obj.maps)?obj.maps:[]).filter(m=>m&&typeof m.id==='string'&&typeof m.enc==='string'&&m.enc.length<=30000&&/^\d{1,2}x\d{1,2}:(\d+[odsDLOhtwu])*$/.test(m.enc)).slice(0,30).map(m=>({id:m.id.slice(0,40),name:String(m.name||'Map').slice(0,40),enc:m.enc,unrevealed:strs(m.unrevealed),secret:strs(m.secret),...lockPart(m)})); }   /* PD-342 E2: saved table maps live in the bag (terrain, fog, secret doors) */
   out.log=(Array.isArray(obj.log)?obj.log:[]).slice(-LOG_MAX); out.roller=typeof obj.roller==='string'?obj.roller.slice(0,24):'';
   { const I=obj.init&&Array.isArray(obj.init.rows)?obj.init:null; if(I){ out.init={rows:I.rows.map(cleanRow).filter(Boolean).slice(0,60),turn:Math.max(0,Math.floor(+I.turn)||0),round:Math.max(1,Math.floor(+I.round)||1)}; } }   /* tracker rows may carry HP, AC, conditions, defeated (DM kit) */
   { const m=cleanPresets(obj.monsters); if(m.length) out.monsters=m; }   /* the DM's own monster presets */

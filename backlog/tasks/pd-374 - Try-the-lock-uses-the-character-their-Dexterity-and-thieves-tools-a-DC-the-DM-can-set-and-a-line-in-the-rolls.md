@@ -30,3 +30,5 @@ Run 10, action 023: 'Try the lock' rolls d20+3 against a fixed 13 for anyone (sr
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-22: used in and outside a fight in playtest 15. The first try ignored Dexterity (fixed in b2a7510, retested). One DC per map, default 13.
 <!-- SECTION:NOTES:END -->
+
+2026-12-22, owner: difficulty per lock. Each locked door has its own DC under the map tools (empty = the DC of the whole map); saved maps keep them.

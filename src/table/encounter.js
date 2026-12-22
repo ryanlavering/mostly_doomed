@@ -2,7 +2,7 @@
    g.enc = null | {phase: 'free' | 'rolling' | 'combat', queue: [{id, a, key, path}], order: [key], init: {key: total}, turn, round, acts: {key: {action, bonus, free}}, dropped: {key: [itemId]}, down: {key: true}}
    free: players queue moves, the DM releases them one at a time (untracked); a visible monster flips to 'rolling'; the DM's g/init sets the order and starts combat;
    combat ends when every monster in the order is down or fled, then back to 'free'. */
-import { seatJoined, rescued, putDown, isAlly } from './npc.js';
+import { seatJoined, rescued, putDown, isAlly, isDead } from './npc.js';
 import { seen } from '../map/grid.js';
 import { fits, overlaps, pathCost } from '../map/path.js';
 import { awardOf } from './xp.js';
@@ -101,7 +101,7 @@ const settle = g => g.enc && (g.enc.phase === 'combat' || (g.enc.burst || []).le
 /** Allies step off the board once the fight is over; whether they were lying down is known only to the fight that ended. */
 const rescueAfter = (was, g) => {
   const r = rescued({...g, enc: was.enc}), helper = Object.keys(g.pos).find(k => k[0] === 'c' && !isOut({...g, enc: was.enc}, k)), lying = Object.keys(g.npcs || {}).filter(k => was.enc.down[k]);
-  return lying.reduce((x, k) => say(x, `${g.npcs[k].by ? cname(g, g.npcs[k].by) : 'The party'} carries ${k.slice(2)}, still unconscious, out of danger.`), {...r, enc: g.enc});   // run 10: an unconscious captive left the board without a word
+  return lying.reduce((x, k) => say(x, isDead(g.npcs[k]) ? `${k.slice(2)} did not survive.` : `${g.npcs[k].by ? cname(g, g.npcs[k].by) : 'The party'} carries ${k.slice(2)}, still unconscious, out of danger.`), {...r, enc: g.enc});   // run 10: an unconscious captive left the board without a word
 };
 /** Who a death effect catches: those in its area at the moment of the death. Whoever walks in or out before the DM deals with it changes nothing (run 12 friction 033). */
 const caught = (g, key, name) => { const a = cleanTpl(areaFor(g.pos[key], deathOf(name)), g.map.w, g.map.h); return a ? targets(a, g.pos).filter(k => k !== key && !(isMonsterKey(k) && g.enc.down[k])) : []; };

@@ -6,11 +6,12 @@ import { hpControl } from './hppane.js';
 import { stanceWords, stanceOf } from './stance.js';
 import { TABLE_CONDS, marksOn } from './conds.js';
 import { takeRest } from './restpane.js';
+import { FOUND_AS, statsOf, vitals, vitalWords, isDead } from './npc.js';
 import { nowState, sceneChecklist } from './now.js';
 import { unpopulate, mapMonsters } from '../map/mappane.js';
 import { endEncounter } from './snapctl.js';
 import { pickMonsters, place, rewardSpot, rewardFor, entrySpots, startSpots } from '../map/scene.js';
-import { hideInScene, loadMapRecord, sightOn, setSight, darken, loadLocal, enterDark } from '../map/mappane.js';
+import { setHiddenCaptive, hideInScene, loadMapRecord, sightOn, setSight, darken, loadLocal, enterDark } from '../map/mappane.js';
 import { fits } from '../map/path.js';
 import { SAMPLES, sampleExport } from '../map/samples.js';
 
@@ -59,7 +60,7 @@ export function populate(t, g, pd, rng = Math.random) {
   const used = Object.values(g.pos).concat(spots.filter(Boolean)), r = rewardSpot(map, start, used), what = rewardFor(lv, rng), loot = [];
   if (r) loot.push({ id: 'reward', x: r.x, y: r.y, kind: 'loot', label: what });
   const cap = rng() < 0.5 ? place(map, [{}], start, rng, { taken: used.concat(r ? [r] : []), minFar: 4 })[0] : null;   // sometimes a captive lies unconscious somewhere along the way
-  if (cap) { const [nm, fights] = CAPTIVES[Math.floor(rng() * CAPTIVES.length)], awake = rng() < 0.5; loot.push({ id: 'captive', x: cap.x, y: cap.y, kind: 'npc', label: `${nm} (${awake ? 'bound' : 'unconscious'} captive)`, awake, fights }); }
+  if (cap) { const [nm, fights] = CAPTIVES[Math.floor(rng() * CAPTIVES.length)], as = FOUND_AS[Math.floor(rng() * FOUND_AS.length)], max = statsOf({ fights }).hp, cur = as[2](max); loot.push({ id: 'captive', x: cap.x, y: cap.y, kind: 'npc', label: `${nm} (${as[1]} captive)`, awake: cur > 0, fights, hp: { cur, max } }); }
   hideInScene(t, { monsters: hidden, loot }); setSight(true); darken(t);   // the scene starts dark: the party sees by line of sight
   return `Hid ${rows.length} monster${rows.length === 1 ? '' : 's'} (${Object.entries(counts).map(([n, c]) => c + ' ' + n).join(', ')}); they appear when their cell is revealed.${r ? ` Reward: ${what} at ${r.x},${r.y}, the spot farthest from the party.` : ''}${cap ? ` A captive lies at ${cap.x},${cap.y}.` : ''}`;
 }
@@ -114,6 +115,8 @@ export function renderScene({ table: t, g, $ }, extra = null) {
     row(by.map),
     row(by.party, unplaced.length ? $('button', { class: 'small', title: 'Put every unplaced character on the first open cells', onclick: placeParty }, 'Place party') : null),
     row(by.populate, canPop ? $('button', Object.assign({ class: 'small', title: placed ? '' : 'Place someone first', onclick: () => { const n = populate(t, g, host()); try { window.__pdMapNote && window.__pdMapNote(n); } catch {} state.note = n; t.emit('state'); } }, placed ? {} : { disabled: '' }), by.populate.ok ? 'Populate again' : 'Populate scene') : null),
+    ...[...(g.loot || []).map(l => [l, false]), ...(local.loot || []).map(l => [l, true])].filter(([l]) => l.kind === 'npc').map(([l, hid]) => $('div', { class: 'prow fight', 'data-captive': l.id }, $('div', { class: 'nm' }, `Captive: ${l.label}${hid ? ', still hidden' : ''}`, $('div', { class: 'st' }, vitalWords(vitals(l)))),
+      $('select', { 'aria-label': `How ${l.label} is found`, onchange: ev => { const v = ev.target.value; ev.target.value = ''; if (!v) return; if (hid) setHiddenCaptive(t, l.id, v); else t.submit('g/capt', { id: l.id, state: v }); t.emit('state'); } }, $('option', { value: '' }, 'Found as…'), ...FOUND_AS.map(([id, words, hp]) => $('option', { value: id }, `${words[0].toUpperCase() + words.slice(1)}: ${hp(vitals(l).hp.max)} HP`))))),
     $('div', { class: 'prow' }, sightBox($, t)),
     row(by.rules),
     $('p', { class: 'muted' }, 'Start encounter (above) sends the map to players and opens free movement. A visible monster starts initiative.'),
@@ -143,12 +146,13 @@ export function renderEnc({ table: t, g, me, isDM, $ }) {
   const allyRows = e.phase !== 'combat' ? [] : Object.entries(g.npcs || {}).map(([nk, n]) => {   // rescued captives while the fight goes on (PD-363)
     const act = e.order[e.turn], out = !!e.down[nk], mineAct = mineTok.includes(act), next = !n.by && g.pos[nk] && mineAct && Math.max(Math.abs(g.pos[act].x - g.pos[nk].x), Math.abs(g.pos[act].y - g.pos[nk].y)) <= (g.pos[act].sz || 1);
     const b = (label, op, d) => $('button', { class: 'small', onclick: () => t.submit(op, d) }, label);
-    return $('div', { class: 'prow', 'data-ally': nk }, $('div', { class: 'nm' }, $('div', {}, `Ally: ${nk.slice(2)}`), $('div', { class: 'st' }, n.by ? `carried by ${who(n.by)}, at half speed` : out ? 'unconscious' : `${n.mode === 'fight' ? 'fighting' : 'making for safety'} · ${n.hp.cur}/${n.hp.max} HP`)),
+    return $('div', { class: 'prow', 'data-ally': nk }, $('div', { class: 'nm' }, $('div', {}, `Ally: ${nk.slice(2)}`), $('div', { class: 'st' }, n.by ? `carried by ${who(n.by)}, at half speed` : out ? vitalWords(n) : `${n.mode === 'fight' ? 'fighting' : 'making for safety'} · ${n.hp.cur}/${n.hp.max} HP`)),
       $('div', { class: 'row' }, n.by ? (n.by === act && mineAct ? b('Put down', 'g/carry', { key: nk, by: null }) : null) : out && next ? (handsFull(act) ? $('span', { class: 'st' }, 'To carry: free a hand first') : b('Carry', 'g/carry', { key: nk, by: act })) : null,
-        isDM && out ? b('Wakes up', 'g/npc', { key: nk, wake: true }) : null, isDM && !out ? b(n.mode === 'fight' ? 'Send to safety' : 'Let them fight', 'g/npc', { key: nk, mode: n.mode === 'fight' ? 'flee' : 'fight' }) : null));
+        isDM && out && !isDead(n) ? b('Wakes up', 'g/npc', { key: nk, wake: true }) : null, isDM && !out ? b(n.mode === 'fight' ? 'Send to safety' : 'Let them fight', 'g/npc', { key: nk, mode: n.mode === 'fight' ? 'flee' : 'fight' }) : null));
   });
-  const lootRows = (g.loot || []).map(l => { const k = near(l); return $('div', { class: 'prow', 'data-loot': l.id }, $('div', { class: 'nm' }, `${l.kind === 'npc' ? 'Captive' : 'Reward'}: ${l.label}`, l.fact ? $('div', { class: 'st' }, l.fact) : l.known ? $('div', { class: 'st' }, 'looked over') : l.kind === 'npc' ? $('div', { class: 'st' }, 'not looked over yet') : null),
-    k ? $('div', { class: 'row' }, !l.known && !openLook(l) ? $('button', { class: 'small', onclick: () => t.submit('g/exam', { id: l.id, key: k }) }, 'Examine') : null, freeBtn(l, k)) : $('span', { class: 'st' }, 'not within reach')); });
+  const lootRows = (g.loot || []).map(l => { const k = near(l); return $('div', { class: 'prow fight', 'data-loot': l.id }, $('div', { class: 'nm' }, `${l.kind === 'npc' ? 'Captive' : 'Reward'}: ${l.label}`, l.fact ? $('div', { class: 'st' }, l.fact) : l.known ? $('div', { class: 'st' }, 'looked over') : l.kind === 'npc' ? $('div', { class: 'st' }, 'not looked over yet') : null,
+    l.kind === 'npc' && (isDM || vitals(l).hp.cur < 1) ? $('div', { class: 'st', 'data-vitals': '' }, vitalWords(vitals(l))) : null),
+    k ? $('div', { class: 'row' }, !l.known && !openLook(l) ? $('button', { class: 'small', onclick: () => t.submit('g/exam', { id: l.id, key: k }) }, 'Examine') : null, isDead(l) ? null : freeBtn(l, k)) : $('span', { class: 'st' }, 'not within reach')); });
   const foundRows = (g.found || []).slice(-4).map(f => $('div', { class: 'st' }, `${f.by || 'Someone'} ${f.kind === 'npc' ? 'freed' : 'took'} ${f.label}`));
   const kids = [$('div', { class: 'between' }, $('h2', {}, e.phase === 'combat' ? `Round ${e.round}` : 'Encounter'), $('span', { class: 'badge' }, e.phase === 'free' ? 'free movement' : e.phase === 'rolling' ? 'rolling initiative' : 'combat'))];
   if (e.phase === 'free') {
@@ -180,7 +184,7 @@ export function renderEnc({ table: t, g, me, isDM, $ }) {
   if (isDM) kids.push(paceBox($, t, g), sightBox($, t));
   if (isDM) { const saved = (host() && host().savedMaps) ? host().savedMaps() : [], pick = v => v.startsWith('sample:') ? (m => m && (x => ({ name: x.label, ...x }))({ ...sampleExport(m), start: m.start }))(SAMPLES.find(x => 'sample:' + x.id === v)) : saved.find(x => x.id === v);   // the built-in samples are always there to go to (run 7, verdict 030)
     const opt = (v, n) => $('option', { value: v }, n), sel = $('select', { 'aria-label': 'Next map', 'data-keep': 'nextmap' }, opt('', 'Move the party to…'), saved.length ? $('optgroup', { label: 'Your maps' }, ...saved.map(x => opt(x.id, x.name))) : null, $('optgroup', { label: 'Sample maps' }, ...SAMPLES.map(x => opt('sample:' + x.id, x.name))));
-    kids.push($('div', { class: 'row' }, sel, $('button', { class: 'small', onclick: () => { const r = pick(sel.value), left = (g.loot || []).filter(l => l.kind === 'npc'), tag = left.map(l => l.id).join() + sel.value; if (r && left.length && state.leaving !== tag) { state.leaving = tag; t.emit('state'); return; } state.leaving = ''; sel.value = ''; if (r) enterMap(t, g, r); } }, 'Go')),
+    kids.push($('div', { class: 'row' }, sel, $('button', { class: 'small', onclick: () => { const r = pick(sel.value), left = (g.loot || []).filter(l => l.kind === 'npc' && !isDead(l)), tag = left.map(l => l.id).join() + sel.value; if (r && left.length && state.leaving !== tag) { state.leaving = tag; t.emit('state'); return; } state.leaving = ''; sel.value = ''; if (r) enterMap(t, g, r); } }, 'Go')),
       state.leaving && (g.loot || []).some(l => l.kind === 'npc') ? $('p', { class: 'muted', role: 'status', 'data-left-behind': '' }, `${g.loot.filter(l => l.kind === 'npc').map(l => l.label).join(', ')} would be left behind. Tap Go again to move on.`) : null, $('button', { class: 'small', onclick: () => { dropRows(mapMonsters(t, g)); t.submit('g/leave', {}); } }, 'Leave to no map')); }
   return $('div', { class: 'card', 'data-key': 'enc' }, ...kids);
 }
