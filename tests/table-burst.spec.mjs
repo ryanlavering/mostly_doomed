@@ -47,3 +47,10 @@ test('the DM sees the prompt, places the area, marks the saves and applies the d
   const hp = await page.evaluate(() => window.__pd.bag.init.rows.map(r => r.hp.cur)); expect(hp[1]).toBeGreaterThanOrEqual(47); expect(hp[1]).toBeLessThanOrEqual(57); expect(hp[2]).toBe(7);
   expect(await page.evaluate(() => window.__pdTable.view().game.tpl.length)).toBe(0);
 });
+
+test('the last foe to die still gets its card, though its token has left the map (a lone Magmin, run 10)', async () => {
+  const { tickBurst, renderBurst } = await import('../src/table/burstpane.js'), $ = (tag, a, ...k) => ({ tag, a, k }), t = { meta: { roomId: 'lone' }, emit() {}, submit() {} }, row = { name: 'Magmin 1', hp: { cur: 9, max: 9 } }, pd = { bag: { init: { rows: [row] } } }, map = { w: 9, h: 9, cells: [] };
+  tickBurst(t, { map, pos: { 'm:Magmin 1': { x: 4, y: 4, sz: 1 } } }, true, pd); row.hp.cur = 0; tickBurst(t, { map, pos: {} }, true, pd); pd.bag.init.rows = []; tickBurst(t, { map, pos: {} }, true, pd);
+  const cards = renderBurst({ table: t, g: { map, pos: {}, tpl: [] }, isDM: true, pd, $ }); expect(cards.length).toBe(1); expect(JSON.stringify(cards)).toContain('Magmin 1 dies: Death Burst');
+  tickBurst({ ...t, meta: { roomId: 'other' } }, { map, pos: {} }, true, { bag: { init: { rows: [{ name: 'Magmin 2', hp: { cur: 0, max: 9 } }] } } }); expect(renderBurst({ table: t, g: { map, pos: {}, tpl: [] }, isDM: true, pd, $ })).toBeNull();   // another table starts clean
+});

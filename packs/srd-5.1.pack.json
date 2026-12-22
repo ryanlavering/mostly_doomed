@@ -123,20 +123,6 @@
      "toHit": 11,
      "damage": "2d8+6",
      "type": "bludgeoning"
-    },
-    {
-     "name": "Bite",
-     "kind": "melee weapon",
-     "toHit": 7,
-     "damage": "2d10+4",
-     "type": "piercing"
-    },
-    {
-     "name": "Claw",
-     "kind": "melee weapon",
-     "toHit": 7,
-     "damage": "2d6+4",
-     "type": "slashing"
     }
    ],
    "immune": [
@@ -333,20 +319,6 @@
      "toHit": 11,
      "damage": "2d8+6",
      "type": "bludgeoning"
-    },
-    {
-     "name": "Bite",
-     "kind": "melee weapon",
-     "toHit": 7,
-     "damage": "2d10+4",
-     "type": "piercing"
-    },
-    {
-     "name": "Claw",
-     "kind": "melee weapon",
-     "toHit": 7,
-     "damage": "2d6+4",
-     "type": "slashing"
     }
    ],
    "immune": [
@@ -1305,34 +1277,6 @@
      "kind": "ranged weapon",
      "toHit": 6,
      "damage": "1d8+3",
-     "type": "piercing"
-    },
-    {
-     "name": "XP) Actions Scimitar",
-     "kind": "melee weapon",
-     "toHit": 3,
-     "damage": "1d6+1",
-     "type": "slashing"
-    },
-    {
-     "name": "Light Crossbow",
-     "kind": "ranged weapon",
-     "toHit": 3,
-     "damage": "1d8+1",
-     "type": "piercing"
-    },
-    {
-     "name": "Scimitar",
-     "kind": "melee weapon",
-     "toHit": 5,
-     "damage": "1d6+3",
-     "type": "slashing"
-    },
-    {
-     "name": "Dagger",
-     "kind": "melee or ranged weapon",
-     "toHit": 5,
-     "damage": "1d4+3",
      "type": "piercing"
     }
    ],
@@ -4957,13 +4901,6 @@
      "toHit": 4,
      "damage": "1d4+2",
      "type": "piercing"
-    },
-    {
-     "name": "Bite",
-     "kind": "melee weapon",
-     "toHit": 4,
-     "damage": "1d4+2",
-     "type": "piercing"
     }
    ]
   },
@@ -7046,27 +6983,6 @@
      "toHit": 4,
      "damage": "1d6+2",
      "type": "piercing"
-    },
-    {
-     "name": "Bite (Bear or Hybrid Form Only)",
-     "kind": "melee weapon",
-     "toHit": 7,
-     "damage": "2d10+4",
-     "type": "piercing"
-    },
-    {
-     "name": "Claw (Bear or Hybrid Form Only)",
-     "kind": "melee weapon",
-     "toHit": 7,
-     "damage": "2d8+4",
-     "type": "slashing"
-    },
-    {
-     "name": "Greataxe (Humanoid or Hybrid Form Only)",
-     "kind": "melee weapon",
-     "toHit": 7,
-     "damage": "1d12+4",
-     "type": "slashing"
     }
    ]
   },
@@ -7409,27 +7325,6 @@
      "kind": "melee or ranged weapon",
      "toHit": 2,
      "damage": "1d6",
-     "type": "piercing"
-    },
-    {
-     "name": "Bite",
-     "kind": "melee weapon",
-     "toHit": 6,
-     "damage": "1d8+4",
-     "type": "piercing"
-    },
-    {
-     "name": "Claws",
-     "kind": "melee weapon",
-     "toHit": 6,
-     "damage": "2d4+4",
-     "type": "slashing"
-    },
-    {
-     "name": "Harpoon",
-     "kind": "melee or ranged weapon",
-     "toHit": 6,
-     "damage": "2d6+4",
      "type": "piercing"
     }
    ]

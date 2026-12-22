@@ -128,3 +128,9 @@ utest('creator: Fill in by hand carries the typed name, species, class and AC in
   await page.fill('#chcrname', 'Pip'); await page.fill('#chcrspecies', 'Halfling'); await page.fill('#chcrclass', 'Rogue'); await page.fill('#chcrac', '14'); await page.click('#chcrhand');
   await uexpect(page.locator('#chname')).toHaveValue('Pip'); await uexpect(page.locator('#chspecies')).toHaveValue('Halfling'); await uexpect(page.locator('#chclass')).toHaveValue('Rogue');
 });
+
+test('@quick no monster carries a neighbour\'s attacks (Lizardfolk had the Werebear\'s, Merfolk the Merrow\'s)', async () => {
+  const { PACK_SRD51: P } = await import('../src/pack-srd51.js'), names = n => P.monsters.find(m => m.name === n).attacks.map(a => a.name);
+  expect(names('Lizardfolk')).toEqual(['Bite', 'Heavy Club', 'Javelin', 'Spiked Shield']); expect(names('Merfolk')).toEqual(['Spear']); expect(names('Assassin')).toEqual(['Shortsword', 'Light Crossbow']); for (const n of ['Adult Black Dragon', 'Adult Copper Dragon']) expect(names(n)).toEqual(['Bite', 'Claw', 'Tail']);
+  for (const m of P.monsters) { const a = (m.attacks || []).map(x => x.name); expect(new Set(a).size, `${m.name}: ${a}`).toBe(a.length); }
+});

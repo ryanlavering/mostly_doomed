@@ -4,14 +4,16 @@ import { changeHp } from './hppane.js';
 import { rollDice } from './botrun.js';
 import { nameOf } from './now.js';
 
-const seen = {}; let open = [], tid = '';   // open: [{name, label, tpl}] on the DM's device only
+const seen = {}, stood = {}; let open = [], tid = '';   // open: [{name, label, tpl}] on the DM's device only
 const areaOf = (g, b) => b.placed ? (g.tpl || []).find(x => x.spell === b.label) : null;
 
 export function tickBurst(t, g, isDM, pd) {
-  const id = String((t.meta && t.meta.roomId) || ''); if (id !== tid) { tid = id; open = []; for (const k of Object.keys(seen)) delete seen[k]; }
+  const id = String((t.meta && t.meta.roomId) || ''); if (id !== tid) { tid = id; open = []; for (const o of [seen, stood]) for (const k of Object.keys(o)) delete o[k]; }
   if (!isDM || !pd || !pd.bag) return;
-  const rows = (pd.bag.init || {}).rows || [], fresh = newDeaths(rows, seen).filter(n => g.pos['m:' + n]);
-  if (fresh.length) { open = [...open, ...fresh.map(name => ({ name, pos: { ...g.pos['m:' + name] }, label: `${deathOf(name).name} (${name})`.slice(0, 40), placed: false }))].slice(-6); setTimeout(() => t.emit('state'), 0); }
+  const rows = (pd.bag.init || {}).rows || [];
+  for (const r of rows) if (g.pos['m:' + r.name]) stood[r.name] = { ...g.pos['m:' + r.name] };   // the last foe's token leaves the map in the same op as its death, before this poll: remember where it stood
+  const fresh = newDeaths(rows, seen).filter(n => stood[n]);
+  if (fresh.length) { open = [...open, ...fresh.map(name => ({ name, pos: stood[name], label: `${deathOf(name).name} (${name})`.slice(0, 40), placed: false }))].slice(-6); setTimeout(() => t.emit('state'), 0); }
 }
 
 function apply(t, g, b, e, a, pd) {
