@@ -1,6 +1,7 @@
 // A scene = a small patch on one saved table (scenarios/crypt-free-16.json): who stands where, which foes wait, what the party has. No agent has to set it up.
 import fs from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 const here = path.dirname(new URL(import.meta.url).pathname), read = f => JSON.parse(fs.readFileSync(path.join(here, f), 'utf8'));
 const pack = read('../../packs/srd-5.1.pack.json'), list = Object.values(pack).filter(Array.isArray).flat().concat(Object.values(pack.content || {}).filter(Array.isArray).flat());
 export const monster = name => { const m = list.find(x => x && x.name === name && x.ac && x.hp !== undefined); if (!m) throw new Error('no monster called ' + name); return m; };
@@ -31,4 +32,9 @@ export function buildStorage(scene) {
   T.ops.forEach((o, i) => { o.s = o.l = i + 1; }); T.lamport = T.ops.length;
   put('game_table/v1', T); put(mapKey, map); put('prettydice.bag.v1', bag); for (const k in s) if (typeof s[k] !== 'string') s[k] = JSON.stringify(s[k]);
   return { storage: { ...s, ...(scene.storage || {}) }, query: base.query.replace(/seed=\d+/, 'seed=' + (scene.seed || 1)), dmId: base.loopbackId, meta: T.meta, playerBag };
+}
+/* `node scene.mjs <scene>` checks a scene file without a browser or the lock (start.sh does it before it queues). */
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  try { buildStorage(JSON.parse(fs.readFileSync(new URL(`scenes/${process.argv[2]}.json`, import.meta.url), 'utf8'))); console.log(`scene ${process.argv[2]} is sound`); }
+  catch (e) { console.error(`scene ${process.argv[2]}: ${e.message}`); process.exit(1); }
 }
