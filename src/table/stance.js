@@ -73,8 +73,8 @@ export function reduceStance(g, op, ctx, h) {   // h: {dm, owns, active, spent(g
     case 'g/stance': {   // Dodge, Help, Hide, Ready: each is the turn's action
       const u = (may && e.acts[key]) || {action: false, bonus: false}; if (!may || h.active(g) !== key || u.action || e.defeat) return g;
       const act = (v, text) => { const o = say(put(g, key, {...cur, ...v}), text); return {...o, enc: {...o.enc, acts: {...e.acts, [key]: {...u, action: true}}}}; };
-      if (d.act === 'dodge') return act({dodge: true}, `${nm} dodges: attacks on them have disadvantage.`);
-      if (d.act === 'help') return beside(g, key).includes(d.on) ? act({help: d.on}, `${nm} helps: the next attack on ${nameOf(g, d.on)} has advantage.`) : g;
+      if (d.act === 'dodge') return act({dodge: true}, `${nm} dodges: attacks on them have disadvantage until their next turn.`);
+      if (d.act === 'help') return beside(g, key).includes(d.on) ? act({help: d.on}, `${nm} helps: an ally's next attack on ${nameOf(g, d.on)} has advantage.`) : g;
       if (d.act === 'ready') {
         const text = typeof d.text === 'string' ? d.text.replace(/\s+/g, ' ').trim().slice(0, READY_MAX) : ''; if (!text || !Number.isInteger(d.ft) || d.ft < 5 || d.ft > 600 || h.spent(g, key)) return g;
         return act({ready: {text, ft: d.ft}}, `${nm} readies an attack for when ${text}.`);

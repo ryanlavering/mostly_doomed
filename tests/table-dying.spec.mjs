@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test';
 import { game } from '../src/table/pd-game.js';
 import { encode } from '../src/map/grid.js';
 import { nowState } from '../src/table/now.js';
-import { tickBots, playTurn, critDice } from '../src/table/botrun.js';
+import { tickBots, playTurn, critDice, hurt } from '../src/table/botrun.js';
 import { plan } from '../src/table/bots.js';
 
 const ctx = { host: 'dm', isActive: () => true }, op = (k, d, a = 'dm', s = 1) => ({ k, d, a, s }), red = (g, o) => game.reduce(g, o, ctx);
@@ -134,4 +134,23 @@ test('run 8 friction 008: a critical doubles the dice, not the total; damage far
   expect(plan(g, healer).find(s => s.t === 'heal')).toMatchObject({ target: 'c:a' }); expect(plan(g, { ...healer, word: { range: 60 } })[0]).toMatchObject({ t: 'word', target: 'c:a' });
   expect(plan({ ...g, dying: { 'c:a': { ...g.dying['c:a'], st: 'dead' } } }, healer).some(s => s.t === 'heal')).toBe(false);
   const miss = hit(8, [0.05]); expect(miss.said).toBe('Orc 1 attacks Rook with Axe: 11 misses.'); expect(miss.said).not.toContain('AC');   // nobody is told the exact AC
+});
+
+// Run 11, friction 019: the last foe's Death Burst has to land before anybody can see to the fallen, and damage at 0 HP is a failed death save.
+const lastFoe = (over = {}) => { let g = fight(); g = { ...g, pos: Object.fromEntries(Object.entries(g.pos).filter(([k]) => k[0] === 'c')) }; g = { ...g, enc: { ...g.enc, order: ['c:a', 'c:b', 'm:Magmin 1'] }, dying: { 'c:a': { s: 0, f: 2, st: 'dying', due: false } } }; g = { ...g, pos: { ...g.pos, 'm:Magmin 1': { x: 2, y: 1, sz: 1 } } }; return red(g, op('g/down', { key: 'm:Magmin 1', ...over }, 'dm', 20)); };
+test('a death effect of the last foe is dealt with before the fallen are seen to', () => {
+  let g = lastFoe(); expect(g.enc.phase).toBe('free'); expect(g.enc.burst).toEqual([{ name: 'Magmin 1', x: 2, y: 1, sz: 1 }]); expect(g.dying['c:a']).toMatchObject({ st: 'dying', f: 2 });
+  const t = red(g, op('g/tpl', { shape: 'sphere', x: 2, y: 1, dir: 0, size: 10, spell: 'Death Burst', save: 'dex', dc: 11 }, 'dm', 21)); expect(t.tpl[0].saves['c:a']).toBe(false); expect(t.tpl[0].saves['c:b']).toBeUndefined();   // the unconscious fail
+  expect(red(g, op('g/burst', { name: 'Magmin 1' }, 'p1', 21))).toBe(g);
+  const hit = red(red(g, op('g/dfail', { key: 'c:a', n: 1 }, 'dm', 21)), op('g/burst', { name: 'Magmin 1' }, 'dm', 22)); expect(hit.dying['c:a'].st).toBe('dead'); expect(hit.enc.burst).toEqual([]);
+  expect(red(g, op('g/burst', { name: 'Magmin 1' }, 'dm', 21)).dying['c:a'].st).toBe('stable');   // skipped, or it missed: Vex sees to Rook
+  g = lastFoe({ fled: true }); expect(g.enc.burst).toBeUndefined(); expect(g.dying['c:a'].st).toBe('stable');   // one that fled does not burst
+});
+test('damage at 0 HP: one failure, two from a critical hit, dead at the maximum, and a stable character is dying again', () => {
+  const f = (g, d, a = 'dm') => red(g, op('g/dfail', { key: 'c:a', ...d }, a, 9)); let g = fight();
+  expect(f(g, { n: 1 }, 'p1')).toBe(g); expect(f(g, { n: 3 })).toBe(g); expect(f(g, { n: 1 }).dying['c:a']).toMatchObject({ f: 1, st: 'dying' }); expect(f(g, { n: 2 }).dying['c:a'].f).toBe(2); expect(f(g, { n: 1, dead: true }).dying['c:a'].st).toBe('dead');
+  expect(f(red(g, op('g/stabilize', { key: 'c:a' })), { n: 1 }).dying['c:a']).toMatchObject({ s: 0, f: 1, st: 'dying' });
+  g = f(f(wrap(g), { n: 2 }), { n: 1 }); expect(g.dying['c:a'].st).toBe('dead'); expect(g.enc.turn).toBe(1);   // killed on their own turn: it passes on
+  const sent = [], t = { submit: (k, d) => sent.push([k, d]), view: () => ({ me: 'dm' }) }, pd = { bag: {} }; for (const a of [[3, false], [3, true], [8, false], [0, false]]) hurt(fight(), 'c:a', a[0], pd, t, true, a[1]);
+  expect(sent).toEqual([['g/dfail', { key: 'c:a', n: 1 }], ['g/dfail', { key: 'c:a', n: 2 }], ['g/dfail', { key: 'c:a', n: 1, dead: true }]]);
 });

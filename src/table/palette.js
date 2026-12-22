@@ -23,9 +23,9 @@ export function legalActions(g, key, pd, want = {}) {
   if (pd && pd.hasPotion && ch && pd.hasPotion(ch.id)) add('action', 'potion', 'Drink potion', { why: act(hp >= 1 ? 'You are at full HP.' : ''), weight: hp <= 0.5 ? 90 : 20 });
   add('action', 'disengage', 'Disengage', { why: act(use.dis ? 'You have already disengaged.' : ''), weight: close ? 60 : 5 });
   add('action', 'dash', 'Dash', { why: act(use.dash ? 'You have already dashed.' : ''), weight: a.why && !close ? 70 : 10 });
-  add('action', 'dodge', 'Dodge', { why: act(), weight: close ? (hp <= 0.5 ? 55 : 15) : 4, data: { hint: 'Attacks on you have disadvantage' } });
+  add('action', 'dodge', 'Dodge', { why: act(), weight: close ? (hp <= 0.5 ? 55 : 15) : 4, data: { hint: 'Attacks on you have disadvantage until your next turn' } });
   const by = beside(g, key), pals = Object.keys(g.pos).some(k => k !== key && k[0] !== 'm' && !isOut(g, k));
-  if (by.length && pals) for (const f of by) add('action', 'help:' + f, `Help against ${f.slice(2)}`, { why: act(), weight: a.why ? 50 : 12, data: { on: f, hint: 'The next attack on it has advantage' } });
+  if (by.length && pals) for (const f of by) add('action', 'help:' + f, `Help against ${f.slice(2)}`, { why: act(), weight: a.why ? 50 : 12, data: { on: f, hint: 'An ally\'s next attack on it has advantage, until your next turn' } });
   else add('action', 'help', 'Help', { why: act(pals ? 'No foe is next to you.' : 'Nobody is there to help.') });
   const eyes = watchers(g, key); add('action', 'hide', 'Hide', { why: act(eyes.length ? `${eyes[0].slice(2)} can see you.` : ''), weight: 30, data: { hint: 'Roll Stealth: your next attack has advantage' } });
   const shots = (a.attacks || []).filter(x => !x.slot), ft = shots.length ? Math.max(...shots.map(rangeOf)) : 0;

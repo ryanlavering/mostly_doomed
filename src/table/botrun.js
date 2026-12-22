@@ -63,7 +63,13 @@ function hpNow(g, k, pd, me, isDM) {
   return ch && ch.hp ? { max: ch.hp.max, cur: ch.hp.cur ?? ch.hp.max } : e ? e[1].card.hp : undefined;
 }
 /** Apply damage to a target: a tracker row (monster) or a bot's own character; a human PC only gets a note. Returns {down, note}. */
-export function hurt(g, k, dmg, pd, t, isDM) {
+export function hurt(g, k, dmg, pd, t, isDM, crit = false) {
+  const lying = k[0] === 'c' && g.dying && g.dying[k];
+  if (lying && isDM) {   // damage at 0 HP is a failed death save, not lost HP (run 11 friction 019)
+    if (lying.st === 'dead' || dmg < 1) return { down: false };
+    const c = entryOf(g, k), max = c && c[1].card.hp ? c[1].card.hp.max : 0;
+    t.submit('g/dfail', { key: k, n: crit ? 2 : 1, ...(max && dmg >= max ? { dead: true } : {}) }); return { down: false, note: crit ? ' (two failed death saves)' : ' (a failed death save)' };
+  }
   if (isAlly(k)) { t.submit('g/npc', { key: k, dmg }); return { down: false }; }   // the reducer keeps an ally's HP
   if (isMonsterKey(k) && !isDM) return { down: false, note: ' (the DM applies it)' };
   if (isMonsterKey(k)) { const r = ((pd.bag.init || {}).rows || []).find(x => x.name === k.slice(2)); if (r && r.hp) { r.hp.cur = Math.max(0, r.hp.cur - dmg); if (r.hp.cur <= 0) { r.dead = true; pd.save(); return { down: true }; } pd.save(); return { down: false }; } loose[k] = (loose[k] ?? 7) - dmg; return loose[k] <= 0 ? { down: true } : { down: false }; }   // no tracker row: a loose 7 hp (a goblin) keeps the fight honest
@@ -124,19 +130,19 @@ export function playTurn(t, g, key, pd, { rng = Math.random, say: say0 = () => {
       if (!reaction) t.submit('g/eact', s.off ? { key, act: 'bonus' } : { key, act: 'action', ...(s.attack ? { atk: s.attack } : {}), ...((me.attacks.find(a => a.key === s.attack) || {}).slot ? { leveled: true } : {}) });   // an opportunity attack costs the reaction, not the action
       const at = s.at || me.attacks.find(a => a.key === s.attack) || me.attacks[0], ac = acOfKey(g, s.target, pd);
       const toss = () => { if (key[0] === 'c' && at.thrown && !at.ranged && g.pos[s.target] && gap(pos, g.pos[s.target]) > (at.reach || 5) && /^atk:/.test(at.key)) { const r = doHand(t, key, 'drop', at.key.slice(4), pd, true); if (r.ok) say(`${name(key)}'s ${String(at.label || 'weapon').replace(/ attack.*$/i, '').toLowerCase()} is thrown and lies where it fell.`); } };   // PD-365: a thrown weapon leaves the hand
-      let total, nat20 = false, nat1 = false, dmg;
+      let total, nat20 = false, nat1 = false, dmg, two = '';
       const ham = (!reaction || s.ready) && g.pos[s.target] ? hampered(pos, g.pos[s.target], at, foesOf(g, key).map(k => g.pos[k])) : '';   // long range, or shooting with a foe at your side (PD-370)
       const edge = edges(g, key, s.target, ham.replace('next to you', 'too close')), adv = edge.adv.length > 0, dis = edge.dis.length > 0, why = [...edge.adv, ...edge.dis].join(', ');   // Dodge, Help, Hide (PD-413)
       if (usesUp(g, key, s.target)) t.submit('g/struck', { key, target: s.target });
       if (key[0] === 'c' && at.damageKey) { const r = pd.rollAttack(key.slice(2), at.key, adv || dis ? { adv, dis, why } : {}); total = r && r.ok ? r.total : d20(rng) + (at.bonus || 0); nat20 = r && r.nat20; nat1 = r && r.nat1; }
-      else { const n = adv === dis ? d20(rng) : Math[adv ? 'max' : 'min'](d20(rng), d20(rng)); total = n + (at.bonus || 0); nat20 = n === 20; nat1 = n === 1; }
+      else { const r1 = d20(rng), r2 = adv === dis ? r1 : d20(rng), n = Math[adv ? 'max' : 'min'](r1, r2); if (adv !== dis) two = `; d20: ${r1} and ${r2}`; total = n + (at.bonus || 0); nat20 = n === 20; nat1 = n === 1; }
       const cov = coverFor(g, key, pos, s.target), hit = nat20 || (!nat1 && total >= ac + cov.ac);
-      const arm = at.label && at.key !== 'improv' ? ` with ${String(at.label).replace(/\s*\(.*\)$/, '').replace(/ attack$/i, '').slice(0, 24)}${s.off ? ' (off hand)' : ''}` : s.off ? ' (off hand)' : '', how = (s.ready ? ' (readied)' : reaction ? ' (opportunity attack)' : '') + (adv || dis ? ` (${edgeText(edge)})` : ''), behind = cov.ac ? `, which has ${cov.by}` : '';
+      const arm = at.label && at.key !== 'improv' ? ` with ${String(at.label).replace(/\s*\(.*\)$/, '').replace(/ attack$/i, '').slice(0, 24)}${s.off ? ' (off hand)' : ''}` : s.off ? ' (off hand)' : '', how = (s.ready ? ' (readied)' : reaction ? ' (opportunity attack)' : '') + (adv || dis ? ` (${edgeText(edge)}${two})` : ''), behind = cov.ac ? `, which has ${cov.by}` : '';
       if (!hit) { say(`${name(key)} attacks ${name(s.target)}${arm}${behind}${how}: ${total} misses.`); toss(); continue; }   // the AC stays the DM's (run 8)
       if (key[0] === 'c' && at.damageKey) { const r = pd.rollAttack(key.slice(2), at.damageKey, isMonsterKey(key) || !/^dmg:/.test(at.damageKey) ? {} : { offhand: !!s.off }); dmg = r && r.ok ? r.total : 1; } else dmg = rollDice(nat20 ? critDice(at.dmg) : at.dmg, rng);
       const tt = s.target, res = pd.damageFor && at.type && !isAlly(tt) ? pd.damageFor(isMonsterKey(tt) ? { monster: baseName(tt.slice(2)) } : { cid: tt.slice(2) }, dmg, at.type, at.how) : null;   // resistance, immunity, vulnerability (PD-368)
       const typed = res && res.why ? (res.why === 'immune' ? ` (immune to ${at.type})` : ` (${res.why} to ${at.type}: ${res.why === 'resistant' ? 'half' : 'double'} of ${dmg})`) : ''; if (res) dmg = res.applied; if (res && res.why === 'immune') shrugs.add(kindOf(tt) + '|' + at.type);
-      const ally = isAlly(s.target), h = ally ? { down: false } : hurt(g, s.target, dmg, pd, t, isDM);
+      const ally = isAlly(s.target), h = ally ? { down: false } : hurt(g, s.target, dmg, pd, t, isDM, !!nat20);
       say(`${name(key)} hits ${name(s.target)}${arm}${nat20 ? ' (critical)' : ''}${how} for ${dmg}${typed}${h.note || ''}.`);
       if (ally) hurt(g, s.target, dmg, pd, t, isDM);   // the hit is told before what it does: the table itself says an ally falls (run 10, 029)
       toss();
@@ -168,7 +174,7 @@ function fleeCheck(t, g, key, steps, say, isDM) {
   if (!isMonsterKey(key) || !isDM) return;
   if (!steps.some(x => x.t === 'disengage' || x.flee)) { fled[key] = 0; return; }
   fled[key] = (fled[key] || 0) + 1;
-  if (fled[key] >= 2) { t.submit('g/down', { key }); t.submit('g/unplace', { key }); say(`${key.slice(2)} flees.`); }
+  if (fled[key] >= 2) { t.submit('g/down', { key, fled: true }); t.submit('g/unplace', { key }); say(`${key.slice(2)} flees.`); }
 }
 
 /** Anyone on the board who is not in the order yet rolls initiative (DM's device): a freed captive, a monster that shows up mid-fight, a character placed late. */

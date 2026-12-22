@@ -59,7 +59,7 @@ test('@quick the palette offers all four with a reason when one cannot be done, 
 
 test('@quick the dice follow: two d20 for a monster against a dodger, advantage passed to the sheet for a helped character, and the line says why', () => {
   const g = end(red(fight(), 'g/stance', { key: 'c:a', act: 'dodge' }), 2), T = tableOf(g), said = [], dice = [0.95, 0.1]; let i = 0;
-  playTurn(T.t, T.g, 'm:Orc 1', pdOf(), { rng: () => dice[i++ % 2], say: x => said.push(x), steps: [{ t: 'attack', target: 'c:a', attack: 'm0' }] }); expect(said.join()).toMatch(/Orc 1 attacks Vex with Axe \(disadvantage: Vex is dodging\): 8 misses/);
+  playTurn(T.t, T.g, 'm:Orc 1', pdOf(), { rng: () => dice[i++ % 2], say: x => said.push(x), steps: [{ t: 'attack', target: 'c:a', attack: 'm0' }] }); expect(said.join()).toMatch(/Orc 1 attacks Vex with Axe \(disadvantage: Vex is dodging; d20: 20 and 3\): 8 misses/);
   const H = tableOf(red(red(fight(), 'g/place', { key: 'c:b', x: 2, y: 2 }, 'dm'), 'g/eact', { key: 'c:a', act: 'bonus' })), asked = []; H.g = { ...H.g, enc: { ...H.g.enc, stance: { 'c:b': { help: 'm:Orc 1' } } } };
   playTurn(H.t, H.g, 'c:a', pdOf({ rollAttack: (c, k, o) => { asked.push([k, o]); return { ok: true, total: 15 }; } }), { say: x => said.push(x), steps: [{ t: 'attack', target: 'm:Orc 1', attack: 'atk:s' }] });
   expect(asked[0]).toEqual(['atk:s', { adv: true, dis: false, why: 'Pia helps' }]); expect(said.at(-1)).toMatch(/Vex hits Orc 1 with Longsword \(advantage: Pia helps\)/); expect(H.g.enc.stance).toEqual({});

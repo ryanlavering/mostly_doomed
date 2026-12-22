@@ -1,7 +1,7 @@
 // Owner, 2026-12-21: attacks did not follow distance rules (every thrown or shot attack reached 60 ft, walls did not matter, a refused move did not stop the attack), and monsters stayed in the tracker after their fight.
 import { test, expect } from './helpers/app.mjs';
 import { twoPlayers, until } from './helpers/table.mjs';
-import { whyNot, rangeOf } from '../src/table/range.js';
+import { whyNot, rangeOf, coverOf } from '../src/table/range.js';
 import { attacksOf, monsterInfo } from '../src/hooks.js';
 import { PACK_SRD51 } from '../src/pack-srd51.js';
 import { plan } from '../src/table/bots.js';
@@ -25,6 +25,15 @@ test('@quick reach, thrown and bow ranges, large footprints, walls and doors', (
   expect(whyNot(map(wall.map(([x, y]) => [x, y, y === 2 ? 'O' : 's'])), at(1), at(8), bow)).toBeNull();
 });
 
+test('@quick one clear corner line is enough for a shot through an open door, and it gives half cover; walls still stop it', () => {
+  const wall = [0, 1, 2, 3, 4].filter(y => y !== 2).map(y => [4, y]), full = [0, 1, 2, 3, 4].map(y => [4, y]); let corner = 0;
+  for (let ay = 0; ay < 5; ay++) for (let by = 0; by < 5; by++) for (const bx of [5, 6, 8]) {
+    expect(whyNot(map(full), at(1, ay), at(bx, by), bow)).toMatch(/wall/); const c = coverOf(map(wall), at(1, ay), at(bx, by));
+    expect(whyNot(map(wall), at(1, ay), at(bx, by), bow)).toBe(whyNot(map(wall), at(bx, by), at(1, ay), bow));   // the same both ways
+    if (c.by === 'half cover from a corner') { corner++; expect(c.ac).toBe(2); expect(whyNot(map(wall), at(1, ay), at(bx, by), bow)).toBeNull(); }
+  }
+  expect(corner).toBeGreaterThan(0);
+});
 test('@quick weapons and monsters know their own range', () => {
   const ch = { system: '5e', level: 1, stats: { str: 14, dex: 14, con: 10, int: 10, wis: 10, cha: 10 }, items: [{ id: 'i1', name: 'Dagger', type: 'melee', equipped: true }, { id: 'i2', name: 'Shortbow', type: 'ranged', equipped: true }, { id: 'i3', name: 'Longsword', type: 'melee', equipped: true }] };
   const by = n => attacksOf({ ...ch, items: ch.items.filter(i => i.name === n) }, ref).find(a => a.label.startsWith(n));   // one weapon in hand at a time (PD-365)

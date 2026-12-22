@@ -333,7 +333,11 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
   const onDown = e => {
     if (inspect(e)) return;   // Describe is on: a tap reads the square and does nothing else
     if (st.aim) { const k = corner(e); cv.dispatchEvent(new CustomEvent('pd-map-tap', { bubbles: true, detail: { x: Math.floor(k.px), y: Math.floor(k.py) } }));
-      if (st.aim.x == null || st.aim.shape === 'sphere') { st.aim.x = k.x; st.aim.y = k.y; st.aim.pointed = false; }
+      const own = st.aim.cast && !st.aim.cast.range && st.aim.shape !== 'sphere' && g.pos[st.aim.cast.key];
+      if (own) {   // a spell from yourself: one tap points it, from the nearest corner (or edge) of your square (run 11)
+        const n = own.sz || 1, dx = k.px - own.x - n / 2, dy = k.py - own.y - n / 2, d = Math.round((Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360);
+        st.aim.x = own.x + (dx >= 0 ? n : 0); st.aim.y = own.y + (dy >= 0 ? n : 0); st.aim.dir = innerWidth < 600 ? snap45(d) : d; st.aim.pointed = true; }
+      else if (st.aim.x == null || st.aim.shape === 'sphere') { st.aim.x = k.x; st.aim.y = k.y; st.aim.pointed = false; }
       else { let d = Math.atan2(k.py - st.aim.y, k.px - st.aim.x) * 180 / Math.PI; d = Math.round(((d % 360) + 360) % 360); st.aim.dir = innerWidth < 600 ? snap45(d) : d; st.aim.pointed = true; }
       return redo(); }
     const c = at(e); if (c.x < 0 || c.y < 0 || c.x >= m.w || c.y >= m.h) return;
@@ -399,14 +403,14 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
   if (isDM || myKey) {
     if (!st.aim) below.push($('div', { class: 'row' }, $('button', { class: 'small', onclick: () => { st.aim = { shape: 'cone', size: 15, save: 'dex', dc: 13, spell: '', x: null, y: null, dir: 0 }; st.sel = null; redo(); bring('[data-spellform]', 'start'); } }, 'Cast area')));
     else {
-      const A = st.aim, S = A.cast, num = (v, f) => { A[f] = v; }, from = S && g.pos[S.key], far = S && A.x != null && !(from && originOk(from, S, A.x, A.y)) ? (S.range ? `That is more than ${S.range} ft away.` : 'It starts at your own square: tap a corner of it.') : '';
+      const A = st.aim, S = A.cast, num = (v, f) => { A[f] = v; }, from = S && g.pos[S.key], far = S && A.x != null && !(from && originOk(from, S, A.x, A.y)) ? (S.range ? `That is more than ${S.range} ft away.` : 'It starts at your own square.') : '';
       below.push($('div', { class: 'card', 'data-spellform': '' }, $('h2', {}, S ? S.name : 'Spell area'), S ? $('p', { class: 'muted' }, `${S.size} ft ${S.shape}, DC ${S.dc} ${S.save.toUpperCase()} save${S.dmg ? `, ${S.dmg} ${S.type}` : ''}${S.range ? `, within ${S.range} ft` : ', from your square'}`) : null,
         S ? null : $('div', { class: 'row' }, $('select', { 'aria-label': 'Area shape', onchange: e => { A.shape = e.target.value; redo(); } }, ...SHAPES.map(sh => $('option', Object.assign({ value: sh }, A.shape === sh ? { selected: '' } : {}), sh[0].toUpperCase() + sh.slice(1)))),
           $('select', { 'aria-label': 'Area size', onchange: e => { A.size = +e.target.value; redo(); } }, ...[5, 10, 15, 20, 25, 30, 40, 60, 90, 120].map(n => $('option', Object.assign({ value: n }, A.size === n ? { selected: '' } : {}), n + ' ft')))),
         S ? null : $('div', { class: 'row' }, $('select', { 'aria-label': 'Save', onchange: e => { A.save = e.target.value; } }, ...ABILITIES.map(a => $('option', Object.assign({ value: a }, A.save === a ? { selected: '' } : {}), a.toUpperCase() + ' save'))),
           $('input', { type: 'number', 'aria-label': 'Save DC', min: 1, max: 30, value: A.dc, style: 'width:70px', oninput: e => num(+e.target.value, 'dc') }),
           $('input', { type: 'text', 'aria-label': 'Spell name', placeholder: 'Spell', maxlength: 40, value: A.spell, oninput: e => num(e.target.value, 'spell') })),
-        $('p', { class: 'muted' }, A.x == null ? 'Tap the map where the area starts.' : (A.shape === 'sphere' ? 'Tap to move the centre.' : `Tap again to point it (${A.dir}°).`) + (aimTpl() ? ` Hits ${aimHits(aimTpl()).map(k => keyName(g, k)).join(', ') || 'nobody'}.` : '')), far ? $('p', { class: 'warn' }, far) : null,
+        $('p', { class: 'muted' }, A.x == null ? (S && !S.range && A.shape !== 'sphere' ? 'Tap the map where you want to point it.' : 'Tap the map where the area starts.') : (A.shape === 'sphere' ? 'Tap to move the centre.' : `Tap again to point it (${A.dir}°).`) + (aimTpl() ? ` Hits ${aimHits(aimTpl()).map(k => keyName(g, k)).join(', ') || 'nobody'}.` : '')), far ? $('p', { class: 'warn' }, far) : null,
         $('div', { class: 'row' }, $('button', Object.assign({ class: 'primary', onclick: () => { const a = aimTpl(); if (!a || (S && !S.go())) return; t.submit('g/tpl', { ...a, by: S ? S.key : isDM ? undefined : myKey, spell: A.spell, save: A.save, dc: A.dc, ...(S && S.dmg ? { dmg: S.dmg, type: S.type, half: !!S.half } : {}) }); st.aim = null; redo(); bring('.mapscroll'); } }, aimTpl() && !far ? {} : { disabled: '' }), 'Cast'), $('button', { onclick: () => { st.aim = null; redo(); bring('.mapscroll'); } }, 'Cancel'))));
     }
   }

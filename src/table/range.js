@@ -8,7 +8,23 @@ const cells = t => { const n = t.sz || 1, o = []; for (let j = 0; j < n; j++) fo
 /** Feet between two footprints (adjacent = 5). */
 export const gap = (a, b) => Math.max(0, Math.max(Math.abs(a.x - b.x) - ((a.x < b.x ? (a.sz || 1) : (b.sz || 1)) - 1), Math.abs(a.y - b.y) - ((a.y < b.y ? (a.sz || 1) : (b.sz || 1)) - 1))) * 5;
 /** Is there a line from some square of a to some square of b with no wall or closed door between? */
-export const clear = (map, a, b) => { const free = l => l.slice(1, -1).every(([x, y]) => !BLOCK.has(kindAt(map, x, y))); return cells(a).some(([ax, ay]) => cells(b).some(([bx, by]) => free(line(ax, ay, bx, by)) || free(line(bx, by, ax, ay)))); };
+/** Is there a straight line from a corner of one square to a corner of the other (a hair inside each) that enters no wall or closed door? One is enough (the grid rule; run 11). */
+const corners = (x, y) => [[x + .1, y + .1], [x + .9, y + .1], [x + .1, y + .9], [x + .9, y + .9]];
+function cornerClear(map, ax, ay, bx, by) {
+  const shut = (x, y) => BLOCK.has(kindAt(map, x, y));
+  for (const [px, py] of corners(ax, ay)) for (const [qx, qy] of corners(bx, by)) {
+    const n = Math.ceil(Math.max(Math.abs(qx - px), Math.abs(qy - py)) * 16) || 1; let ok = true, lx = ax, ly = ay;
+    for (let i = 1; i <= n && ok; i++) {
+      const x = Math.floor(px + (qx - px) * i / n), y = Math.floor(py + (qy - py) * i / n); if (x === lx && y === ly) continue;
+      if (shut(x, y) || (x !== lx && y !== ly && shut(x, ly) && shut(lx, y))) ok = false;   // never between two walls that touch at a corner
+      lx = x; ly = y;
+    }
+    if (ok) return true;
+  }
+  return false;
+}
+export const clear = (map, a, b) => centreClear(map, a, b) || cells(a).some(([ax, ay]) => cells(b).some(([bx, by]) => cornerClear(map, ax, ay, bx, by)));
+const centreClear = (map, a, b) => { const free = l => l.slice(1, -1).every(([x, y]) => !BLOCK.has(kindAt(map, x, y))); return cells(a).some(([ax, ay]) => cells(b).some(([bx, by]) => free(line(ax, ay, bx, by)) || free(line(bx, by, ax, ay)))); };
 /** The farthest an attack goes, in feet. */
 export const rangeOf = at => at.ranged ? at.range || 60 : at.thrown ? Math.max(at.reach || 5, at.range || 20) : at.reach || 5;
 /** The farthest it goes at all, long range included. */
@@ -41,5 +57,5 @@ export function coverOf(map, a, b, bodies = []) {
     if (!best || ac < best.ac) best = {ac, by};
   };
   for (const [ax, ay] of cells(a)) for (const [bx, by] of cells(b)) { look(line(ax, ay, bx, by)); if (best && !best.ac) return best; look(line(bx, by, ax, ay).reverse()); if (best && !best.ac) return best; }
-  return best || {ac: 0, by: ''};
+  return best || (clear(map, a, b) ? {ac: 2, by: 'half cover from a corner'} : {ac: 0, by: ''});   // only a corner line is open: the wall hides part of the target
 }

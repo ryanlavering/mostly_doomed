@@ -54,3 +54,12 @@ test('the last foe to die still gets its card, though its token has left the map
   const cards = renderBurst({ table: t, g: { map, pos: {}, tpl: [] }, isDM: true, pd, $ }); expect(cards.length).toBe(1); expect(JSON.stringify(cards)).toContain('Magmin 1 dies: Death Burst');
   tickBurst({ ...t, meta: { roomId: 'other' } }, { map, pos: {} }, true, { bag: { init: { rows: [{ name: 'Magmin 2', hp: { cur: 0, max: 9 } }] } } }); expect(renderBurst({ table: t, g: { map, pos: {}, tpl: [] }, isDM: true, pd, $ })).toBeNull();   // another table starts clean
 });
+
+test('a death still to be dealt with comes back after a reload, and does not come back once it is done', async () => {
+  const { tickBurst, renderBurst } = await import('../src/table/burstpane.js'), $ = (tag, a, ...k) => ({ tag, a, k }), sent = [], map = { w: 9, h: 9, cells: [] }, pd = { bag: { init: { rows: [] } } };
+  let g = { map, pos: {}, tpl: [], enc: { phase: 'free', down: { 'm:Magmin 3': true }, burst: [{ name: 'Magmin 3', x: 4, y: 4, sz: 1 }] } }; const t = { meta: { roomId: 'reload' }, emit() {}, submit: (k, d) => sent.push([k, d]), view: () => ({ game: g }) };
+  tickBurst(t, g, true, pd); const cards = renderBurst({ table: t, g, isDM: true, pd, $ }); expect(cards.length).toBe(1);
+  const find = n => n && n.k ? n.k.flat().map(x => x && x.tag === 'button' && x.k[0] === 'Skip' ? x : find(x)).find(Boolean) : null; find(cards[0]).a.onclick(); expect(sent).toEqual([['g/burst', { name: 'Magmin 3' }]]);
+  tickBurst(t, g, true, pd); expect(renderBurst({ table: t, g, isDM: true, pd, $ })).toBeNull();   // the table has not answered yet
+  g = { ...g, enc: { ...g.enc, burst: [] } }; tickBurst(t, g, true, pd); expect(renderBurst({ table: t, g, isDM: true, pd, $ })).toBeNull();
+});

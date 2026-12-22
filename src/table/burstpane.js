@@ -4,16 +4,19 @@ import { changeHp } from './hppane.js';
 import { rollDice } from './botrun.js';
 import { nameOf } from './now.js';
 
-const seen = {}, stood = {}; let open = [], tid = '';   // open: [{name, label, tpl}] on the DM's device only
+const seen = {}, stood = {}; let open = [], told = [], tid = '';   // open: [{name, label, tpl}] on the DM's device only
 const areaOf = (g, b) => b.placed ? (g.tpl || []).find(x => x.spell === b.label) : null;
 
 export function tickBurst(t, g, isDM, pd) {
-  const id = String((t.meta && t.meta.roomId) || ''); if (id !== tid) { tid = id; open = []; for (const o of [seen, stood]) for (const k of Object.keys(o)) delete o[k]; }
+  const id = String((t.meta && t.meta.roomId) || ''); if (id !== tid) { tid = id; open = []; told = []; for (const o of [seen, stood]) for (const k of Object.keys(o)) delete o[k]; }
   if (!isDM || !pd || !pd.bag) return;
   const rows = (pd.bag.init || {}).rows || [];
   for (const r of rows) if (g.pos['m:' + r.name]) stood[r.name] = { ...g.pos['m:' + r.name] };   // the last foe's token leaves the map in the same op as its death, before this poll: remember where it stood
-  const fresh = newDeaths(rows, seen).filter(n => stood[n]);
-  if (fresh.length) { open = [...open, ...fresh.map(name => ({ name, pos: stood[name], label: `${deathOf(name).name} (${name})`.slice(0, 40), placed: false }))].slice(-6); setTimeout(() => t.emit('state'), 0); }
+  const kept = (g.enc && g.enc.burst) || [], card = (name, pos) => { const label = `${deathOf(name).name} (${name})`.slice(0, 40); return { name, pos, label, placed: (g.tpl || []).some(x => x.spell === label) }; };
+  told = told.filter(n => kept.some(b => b.name === n));   // dealt with here, the table has yet to hear it
+  const back = kept.filter(b => !told.includes(b.name) && !open.some(o => o.name === b.name)); if (back.length) { open = [...open, ...back.map(b => card(b.name, b))]; setTimeout(() => t.emit('state'), 0); }   // kept with the fight: a reload does not lose it
+  const fresh = newDeaths(rows, seen).filter(n => stood[n] && !open.some(o => o.name === n) && !told.includes(n));
+  if (fresh.length) { open = [...open, ...fresh.map(name => card(name, stood[name]))].slice(-6); setTimeout(() => t.emit('state'), 0); }
 }
 
 function apply(t, g, b, e, a, pd) {
@@ -31,7 +34,7 @@ function apply(t, g, b, e, a, pd) {
 export function renderBurst({ table: t, g, isDM, pd, $ }) {
   if (!isDM || !g.map) return null;
   const cards = open.map(b => {
-    const e = deathOf(b.name), a = areaOf(g, b), done = () => { open = open.filter(x => x !== b); const x = areaOf(t.view().game, b); if (x) t.submit('g/tplclose', { id: x.id }); t.emit('state'); };
+    const e = deathOf(b.name), a = areaOf(g, b), done = () => { open = open.filter(x => x !== b); if (((t.view().game.enc || {}).burst || []).some(x => x.name === b.name)) { told.push(b.name); t.submit('g/burst', { name: b.name }); } const x = areaOf(t.view().game, b); if (x) t.submit('g/tplclose', { id: x.id }); t.emit('state'); };
     const left = a && e.save ? a.hits.filter(k => a.saves[k] === undefined).length : 0;
     return $('div', { class: 'card', 'data-pending': '', 'data-burst': b.name }, $('h2', {}, `${b.name} dies: ${e.name}`), $('p', {}, sentence(e)),
       a ? $('p', { class: 'muted' }, !a.hits.length ? 'Nobody is close enough.' : left ? `Roll the saves below first: ${left} to go.` : 'All saves are in.') : null,

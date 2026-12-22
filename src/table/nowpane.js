@@ -41,7 +41,7 @@ function attackBox({ t, g, act, $, off, ready }) {
 function readyBox({ t, g, key, $, note }) {
   const r = stanceOf(g, key).ready, p = pickAttack(g, key, host(), mem.pick);
   return $('div', { class: 'readybox', 'data-ready': key }, $('b', {}, `${nameOf(g, key)} is ready: attack when ${r.text}.`), attackBox({ t, g, act: key, $, ready: true }),
-    $('div', { class: 'nowbtns' }, $('button', Object.assign({ class: p.why || r.hush ? '' : 'primary', title: p.why || 'Uses your reaction', onclick: () => attackNow(t, g, key, host(), note, mem.pick, false, true) }, p.why ? { disabled: '' } : {}), 'Attack now'), p.why || r.hush ? null : $('button', { onclick: () => t.submit('g/ready', { key, act: 'wait' }) }, 'Not now')));
+    $('div', { class: 'nowbtns' }, $('button', Object.assign({ class: p.why || r.hush ? '' : 'primary', title: p.why || 'Uses your reaction', onclick: () => attackNow(t, g, key, host(), note, mem.pick, false, true) }, p.why ? { disabled: '' } : {}), 'Attack now'), p.why || r.hush ? null : $('button', { onclick: () => t.submit('g/ready', { key, act: 'wait' }) }, 'Not now')), p.why || r.hush ? null : $('small', { class: 'muted' }, 'The game waits up to 10 seconds for you.'));
 }
 
 /** Build the strip. `opts`: {autoMon, offer, memberName, say}. Returns a DOM node, or null when there is nothing to say yet. */
@@ -57,7 +57,7 @@ export function renderNow({ table: t, g, me, isDM, $, opts = {} }) {
   const run = {
     'open-enc': () => startEncounter(t, g),
     'end-enc': () => endEncounter(t, g),
-    'monsters-leave': () => { for (const k of (g.enc.order || []).filter(k => k[0] === 'm' && !g.enc.down[k] && g.pos[k])) t.submit('g/down', { key: k }); },
+    'monsters-leave': () => { for (const k of (g.enc.order || []).filter(k => k[0] === 'm' && !g.enc.down[k] && g.pos[k])) t.submit('g/down', { key: k, fled: true }); },
     'rewind-round': () => { const r = lastRoundSnap(t); if (r) restoreSnap(t, g, r); else opts.say && opts.say('No round snapshot to rewind to.'); },
     'keep-exploring': () => t.submit('g/idle', {}),
     'offer-rest': () => { const el = document.querySelector('#tabledrawer [data-key="restoffer"]'); if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); },

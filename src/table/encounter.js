@@ -7,6 +7,7 @@ import { seen } from '../map/grid.js';
 import { fits, overlaps, pathCost } from '../map/path.js';
 import { awardOf } from './xp.js';
 import { turnStance, dropStance } from './stance.js';
+import { deathOf } from './burst.js';
 
 export const isMonsterKey = k => typeof k === 'string' && k[0] === 'm';
 /** Down, dying, stable or dead: such a creature neither blocks the way (its space is difficult ground, SRD: moving through an incapacitated creature) nor takes opportunity attacks. */
@@ -102,7 +103,8 @@ export function checkEnd(g) {
   if (!e || e.phase !== 'combat') return g;
   if (!e.defeat) { const party = e.order.filter(k => k[0] === 'c' || (isAlly(k) && ((g.npcs || {})[k] || {}).mode === 'fight')); if (party.length && party.every(k => e.down[k] || !g.pos[k]) && !e.order.filter(isMonsterKey).every(k => e.down[k] || !g.pos[k])) return {...g, enc: {...e, defeat: {round: e.round}}}; }   // PD-348 run-1 F3: nobody on the party's side is up: the turns stop and the DM chooses (rewind, the monsters leave, end), instead of the rounds running on
   const foes = e.order.filter(isMonsterKey), late = (e.join || []).some(j => isMonsterKey(j.key) && g.pos[j.key] && !e.down[j.key]);
-  if (!late && foes.every(k => e.down[k] || !g.pos[k])) return rescueAfter(g, tend({...g, ...awardOf(g, e, foes), pos: Object.fromEntries(Object.entries(g.pos).filter(([k]) => !(isMonsterKey(k) && e.down[k]))), oa: (g.oa || []).filter(o => !(e.down[o.mover] && isMonsterKey(o.mover)) && !(e.down[o.reactor] && isMonsterKey(o.reactor))), enc: {...fresh(), down: e.down, report: {rounds: e.round, foes: foes.map(k => k.slice(2)), party: e.order.filter(k => !isMonsterKey(k) && e.down[k]).length}}}));   // the summary the card shows
+  const left = e.burst || [], calm = x => left.length ? x : rescueAfter(g, tend(x));   // a death effect comes before anybody can see to the fallen (run 11 friction 019)
+  if (!late && foes.every(k => e.down[k] || !g.pos[k])) return calm({...g, ...awardOf(g, e, foes), pos: Object.fromEntries(Object.entries(g.pos).filter(([k]) => !(isMonsterKey(k) && e.down[k]))), oa: (g.oa || []).filter(o => !(e.down[o.mover] && isMonsterKey(o.mover)) && !(e.down[o.reactor] && isMonsterKey(o.reactor))), enc: {...fresh(), down: e.down, ...(left.length ? {burst: left} : {}), report: {rounds: e.round, foes: foes.map(k => k.slice(2)), party: e.order.filter(k => !isMonsterKey(k) && e.down[k]).length}}});   // the summary the card shows
   return g;
 }
 const nextLive = (e, from, pos, dying) => {   // the next index after `from` whose token is still on the map and not down; wrapping bumps the round
@@ -188,7 +190,8 @@ export function reduceEnc(g, op, ctx, h) {   // h: {dm, owns(g, a, key), keyOk}
       if (!isDM || !e || e.phase !== 'combat' || !g.pos[d.key] || !e.order.includes(d.key)) return g;
       const wasActive = activeKey(g) === d.key;
       { const nk = Object.keys(g.npcs || {}).find(n => g.npcs[n].by === d.key); if (nk) g = putDown(g, nk, openCell); }   // whoever falls drops the one they carry
-      g = dropStance(g, d.key); let e2 = {...g.enc, down: {...e.down, [d.key]: true}}, g2 = {...g, enc: e2};
+      g = dropStance(g, d.key); const p = g.pos[d.key], nm = d.key.slice(2), boom = isMonsterKey(d.key) && d.fled !== true && !e.down[d.key] && g.map && deathOf(nm) ? {burst: [...(e.burst || []), {name: nm, x: p.x, y: p.y, sz: p.sz || 1}]} : {};
+      let e2 = {...g.enc, down: {...e.down, [d.key]: true}, ...boom}, g2 = {...g, enc: e2};
       if (d.key[0] === 'c' && !(g.dying && g.dying[d.key])) g2 = say({...g2, dying: {...(g.dying || {}), [d.key]: d.dead === true ? {s: 0, f: 3, st: 'dead', due: false} : {s: 0, f: 0, st: 'dying', due: false}}}, `${cname(g, d.key)} is ${d.dead === true ? 'killed outright' : 'down and dying'}.`);
       const ended = checkEnd(g2); if (ended !== g2) return ended;   // the fight is over or lost: nobody's turn
       return wasActive ? passTurn(g2) : g2;
@@ -203,6 +206,17 @@ export function reduceEnc(g, op, ctx, h) {   // h: {dm, owns(g, a, key), keyOk}
       }
       const s2 = x.s + (d.n >= 10 ? 1 : 0), f2 = x.f + (d.n === 1 ? 2 : d.n < 10 ? 1 : 0), st = s2 >= 3 ? 'stable' : f2 >= 3 ? 'dead' : 'dying';
       return onward(say({...g, dying: {...g.dying, [d.key]: {s: s2, f: f2, st, due: st === 'dying' && !(e && e.phase === 'combat')}}}, `${nm}: death save ${d.n} (${s2} success${s2 === 1 ? '' : 'es'}, ${f2} failure${f2 === 1 ? '' : 's'})${st === 'stable' ? ': stable' : st === 'dead' ? ': dead' : ''}.`), d.key);
+    }
+    case 'g/burst': {   // the DM has dealt with (or skipped) a death effect; when the fight is already over, the fallen are seen to now
+      if (!isDM || !e || !(e.burst || []).some(b => b.name === d.name)) return g;
+      const burst = e.burst.filter(b => b.name !== d.name), o = {...g, enc: {...e, burst}};
+      return burst.length || e.phase === 'combat' ? o : rescueAfter(o, tend(o));
+    }
+    case 'g/dfail': {   // damage at 0 HP: a failed death save, two from a critical hit; as much as the maximum kills (SRD). It ends being stable
+      const x = g.dying && g.dying[d.key]; if (!isDM || !x || x.st === 'dead' || ![1, 2].includes(d.n)) return g;
+      const was = x.st === 'stable' ? {s: 0, f: 0} : x, f = d.dead === true ? 3 : Math.min(3, was.f + d.n), st = f >= 3 ? 'dead' : 'dying';
+      const o = say({...g, dying: {...g.dying, [d.key]: {s: was.s, f, st, due: st === 'dying' && !!x.due}}}, `${cname(g, d.key)} is hurt while down: ${st === 'dead' ? 'dead' : `${f} failed death save${f === 1 ? '' : 's'}`}.`);
+      return st === 'dead' && x.due ? onward(o, d.key) : o;
     }
     case 'g/stabilize': {   // the DM rules a dying character stable (a Medicine check, a spell, a potion)
       const x = g.dying && g.dying[d.key];

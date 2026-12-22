@@ -20,7 +20,9 @@ export function spellTargets(g, key, s) {
 export function spellWhy(g, key, s) {
   const u = (g.enc && g.enc.acts && g.enc.acts[key]) || {}, t = turnWhy(u, s); if (t) return t;
   if (s.innate ? s.left < 1 : s.level > 0 && !s.slots.length) return s.innate ? 'Used until a long rest.' : `No level ${s.level} slot left.`;
-  return ['heal', 'save', 'sure'].includes(s.kind) && !spellTargets(g, key, s).length ? `Nobody within ${s.range} ft.` : '';
+  if (!['heal', 'save', 'sure'].includes(s.kind) || spellTargets(g, key, s).length) return '';
+  const near = g.pos[key] && Object.keys(g.pos).some(k => (k[0] === 'm') === (s.kind !== 'heal') && !out(g, k) && gap(g.pos[key], g.pos[k]) <= s.range);
+  return near ? 'No clear line: a wall or a closed door is in the way.' : `Nobody within ${s.range} ft.`;
 }
 /** The dice of a spell cast with a slot of level `at`: "3d6" at level 1 is "4d6" at level 2. */
 export function diceAt(expr, s, at) {
