@@ -1,5 +1,6 @@
 /* v5.1 game module for game_table (seam: {id, init, reduce(g, op, ctx), onLeave}). Design: docs/design/v5.1-table.md.
    Everything here is public to every member: private data never becomes an op (see project.js). */
+import { reducePause } from './pause.js';
 import { decode, seen } from '../map/grid.js';
 import { cleanCard, rowCid } from './project.js';
 import { pathCost, fits, stands, overlaps } from '../map/path.js';
@@ -52,6 +53,8 @@ export const game = {
 
   reduce(g, op, ctx) { return countQuiet(g, game.reduceAll(g, op, ctx), op); },
   reduceAll(g, op, ctx) {
+    const pz = reducePause(g, op, ctx, {dm: g.dm || ctx.host});   // PD-348.34: first, a paused table takes no moves
+    if (pz !== undefined) return pz;
     const e = reduceEnc(g, op, ctx, {dm: g.dm || ctx.host, owns, keyOk});
     if (e !== undefined) return e;
     const x = reduceXp(g, op, ctx, {dm: g.dm || ctx.host});   // PD-360
@@ -142,7 +145,7 @@ export const game = {
       }
       case 'g/know': {   // the DM tells the table what the successful look showed; a failed one changes nothing (the condition stays unknown)
         const l = g.loot.find(q => q.id === d.id);
-        return a === dm && l && l.known ? {...g, loot: g.loot.map(q => q === l ? {...q, fact: String(d.text || '').slice(0, 120)} : q)} : g;
+        return a === dm && l && l.known ? {...g, loot: g.loot.map(q => q === l ? {...q, fact: (q.fact && d.more === true ? `${q.fact} ` : '') .concat(String(d.text || '').slice(0, 120)).slice(0, 360)} : q)} : g;   // a second look adds to the first (PD-348.36)
       }
       case 'g/elog': {   // PD-348 run 5: a short public line about what just happened (a bot's or monster's attack, a heal); the DM's device writes it so every device can read the last few
         const text = typeof d.text === 'string' ? d.text.replace(/\s+/g, ' ').trim().slice(0, 300) : '';   // room for an attack with a rider (run 15, 034)
@@ -238,7 +241,7 @@ export const game = {
         const m = a === dm && decode(d.enc);
         const b = d.bg && typeof d.bg.hash === 'string' && /^[0-9a-f]{32}$/.test(d.bg.hash) ? {hash: d.bg.hash, w: Math.min(4000, Math.max(1, d.bg.w | 0)), h: Math.min(4000, Math.max(1, d.bg.h | 0))} : null;   // the image itself is never an op (whispered, 5.2e)
         const pos = m ? Object.fromEntries(Object.entries(g.pos).filter(([, p]) => stands(m, p.x, p.y, p.sz))) : g.pos;   // a new map drops tokens that no longer stand on open floor; fog does not count (Hide all keeps them)
-        return m ? {...g, pos, oa: g.oa.filter(o => pos[o.mover] && pos[o.reactor]), map: {...m, label: String(d.label || '').slice(0, 40), ...(b ? {bg: b} : {})}} : g;
+        return m ? {...g, pos, oa: g.oa.filter(o => pos[o.mover] && pos[o.reactor]), map: {...m, label: String(d.label || '').slice(0, 40), ...(b ? {bg: b} : {}), ...(d.sight === true ? {sight: true} : {})}} : g;   // sight: the party sees by line of sight, so what is out of view is drawn dimmer (PD-348.23)
       }
       case 'g/restore': {   // PD-348.10: the DM puts the public layer back to a snapshot (design: docs/design/encounter-snapshots.md). Validated like g/map and g/place; a bad payload changes nothing
         const p = d.pub, arr = (v, n) => Array.isArray(v) ? v.slice(-n) : [], obj = v => isObj(v) ? v : {};

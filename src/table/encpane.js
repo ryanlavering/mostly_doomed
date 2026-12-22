@@ -171,7 +171,7 @@ export function renderEnc({ table: t, g, me, isDM, $ }) {
   });
   const lootRows = (g.loot || []).map(l => { const k = near(l); return $('div', { class: 'prow fight', 'data-loot': l.id }, $('div', { class: 'nm' }, `${l.kind === 'npc' ? 'Captive' : 'Reward'}: ${l.label}`, l.fact ? $('div', { class: 'st' }, l.fact) : l.known ? $('div', { class: 'st' }, 'looked over') : l.kind === 'npc' ? $('div', { class: 'st' }, 'not looked over yet') : null,
     l.kind === 'npc' && (isDM || vitals(l).hp.cur < 1) ? $('div', { class: 'st', 'data-vitals': '' }, vitalWords(vitals(l))) : null),
-    k ? $('div', { class: 'row' }, !l.known && !openLook(l) ? $('button', { class: 'small', onclick: () => t.submit('g/exam', { id: l.id, key: k }) }, 'Examine') : null, isDead(l) ? null : freeBtn(l, k)) : $('span', { class: 'st' }, 'not within reach')); });
+    k ? $('div', { class: 'row' }, !openLook(l) ? $('button', { class: 'small', onclick: () => t.submit('g/exam', { id: l.id, key: k }) }, l.known ? 'Look closer' : 'Examine') : null, isDead(l) ? null : freeBtn(l, k)) : $('span', { class: 'st' }, 'not within reach')); });
   const foundRows = (g.found || []).slice(-4).map(f => $('div', { class: 'st' }, `${f.by || 'Someone'} ${f.kind === 'npc' ? 'freed' : 'took'} ${f.label}`));
   const kids = [$('div', { class: 'between' }, $('h2', {}, e.phase === 'combat' ? `Round ${e.round}` : 'Encounter'), $('span', { class: 'badge' }, e.phase === 'free' ? 'free movement' : e.phase === 'rolling' ? 'rolling initiative' : 'combat'))];
   if (e.phase === 'free') {
@@ -223,6 +223,8 @@ export function renderFx({ table: t, g, me, isDM, pd, $ }) {
     $('button', { class: 'small', onclick: () => t.submit('g/fxdone', { id: f.id }) }, 'Dismiss'))));
 }
 
+/** The same line several times in a row is told once, with how often. */
+export const tellTimes = msgs => msgs.reduce((out, m) => { const o = out[out.length - 1]; if (o && o.m === m) o.n++; else out.push({ m, n: 1 }); return out; }, []).map(({ m, n }) => n > 1 ? `${m} (${n} times)` : m);
 /** PD-346: doors next to my characters (open, close, try the lock) and a search for secret doors; the DM's device settles each request. */
 export function renderDoors({ table: t, g, me, isDM, $ }) {
   if (!g.map) return null;
@@ -239,7 +241,7 @@ export function renderDoors({ table: t, g, me, isDM, $ }) {
     }
   }
   const search = toks.length ? $('div', { class: 'row' }, ...toks.map(k => $('button', { class: 'small', disabled: pending.has(k + 'search' + g.pos[k].x + g.pos[k].y) ? '' : null, onclick: () => t.submit('g/dreq', { key: k, act: 'search' }) }, toks.length > 1 ? `${nameOf(g, k)} searches` : 'Search for secret doors'))) : null;
-  const log = (g.dlog || []).slice(-3).map(l => $('div', { class: 'st' }, l.msg));
+  const log = tellTimes((g.dlog || []).map(l => l.msg)).slice(-3).map(s => $('div', { class: 'st' }, s));
   if (!rows.length && !log.length && !search) return null;
   return $('div', { class: 'card', 'data-key': 'doors' }, $('h2', {}, 'Doors'), ...rows, search, ...log);
 }

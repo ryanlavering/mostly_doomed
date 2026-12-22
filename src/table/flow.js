@@ -90,6 +90,8 @@ export const STEPS = [
   {id: 'secret-roll', stage: 'explore', actor: 'player', does: 'Roll in secret: whispered to the DM, never an op', ops: [], status: 'built', then: [], any_time: true},
   {id: 'vote',        stage: 'explore', actor: 'any',    does: 'Ask the table a yes/no question; everyone votes once (changeable) and sees the tally; the asker or the DM closes it', ops: ['g/ask', 'g/vote', 'g/vclose'], status: 'built', then: [], any_time: true, note: 'PD-362; bots do not vote; a vote triggers nothing'},
   {id: 'tracker',     stage: 'explore', actor: 'dm',     does: 'Log-tab tracker projection: monster HP bands, conditions, legacy turns', ops: ['g/proj'], status: 'built', then: [], any_time: true},
+  {id: 'pause',       stage: 'explore', actor: 'dm',     does: 'Pause the game (no player, bot or monster moves) and resume it', ops: ['g/pause'], status: 'built', then: [], any_time: true, note: 'PD-348.34'},
+  {id: 'raise-hand',  stage: 'explore', actor: 'player', does: 'Raise a hand, in the spot where the DM has Pause; the DM sees who and can pause or lower it', ops: ['g/raise'], status: 'built', then: [], any_time: true, note: 'PD-348.34'},
   {id: 'rewind',      stage: 'explore', actor: 'dm',     does: 'Go back to how the encounter started (Start over) or to a DM snapshot, map, tokens, turn and HP', ops: ['g/restore'], status: 'partial', then: [], any_time: true, note: 'PD-348.10: initial taken at Start encounter, final at End; snapshots in S3, HP in S4'},
   {id: 'dm-fix',      stage: 'combat', actor: 'dm',      does: 'Free move (forced), remove a token, mark down', ops: ['g/place', 'g/unplace', 'g/down'], status: 'built', then: [], any_time: true},
 ];

@@ -15,6 +15,7 @@ export const HOST_MEMBERS = {
   charOps:         { group: 'characters', doc: 'The character store operations (list, hp, find, hitDice, spendHitDie, editItem, setHandGuard, ...): HP changes, roster reads, drawing and stowing weapons, and the guard the table registers so the sheet follows the weapon rule.' },
   newCharacter:    { group: 'characters', doc: 'Open the bag creator; resolves with the new character id when the sheet closes.' },
   randomCharacter: { group: 'characters', doc: 'Create a quick random 5e character in the bag; resolves with its id.' },
+  playAs:          { group: 'characters', doc: 'Select a character of the bag by id, so the Sheet tab shows it (nothing happens while dice are out or the bag is open).' },
   setPublic:       { group: 'characters', doc: 'Set the bag flag that shares a character automatically when its owner joins a table.' },
   healChar:        { group: 'characters', doc: 'Heal a character by n HP through the character ops; returns true on success.' },
   dropUndo:        { group: 'dice',       doc: 'Drop the sheet roll Undo, because the table replaced the state under it.' },

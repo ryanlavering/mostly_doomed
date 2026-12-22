@@ -77,6 +77,7 @@ export function nowState(g, me, opts = {}) {
   const waiting = waitingFor(g, me, {isDM, offer: opts.offer});
   const out = {stage, chip: STAGES.find(s => s.id === stage).title, text: '', actions: [], waiting};
   const act = (id, label, extra = {}) => out.actions.push({id, label, ...extra});
+  if (g.halt) { out.chip = 'Paused'; out.text = isDM ? 'You paused the game' : 'Paused by the DM'; if (isDM) act('resume', 'Resume'); return out; }   // PD-348.34
   const q = e && e.queue || [], myQ = q.filter(x => x.a === me);
   // A fight run from the Log tab: no table encounter, and either no map or rows with initiative rolled. Rows Populate adds (total 0) are scenery, not a fight: they must never take Start encounter away (playtest run 1, F1).
   const rows = g.proj && g.proj.rows || [], legacy = !e && rows.length && (!g.map || rows.some(r => r.total > 0)) ? (rows.find(r => r.active) || {name: ''}) : null;
@@ -157,7 +158,7 @@ export const STEP_UI = {
   'roll-init': 'strip', 'auto-init': 'strip',
   'turn-move': 'board', 'turn-action': 'strip', 'turn-hands': 'strip', 'turn-bonus': 'strip', 'other': 'strip', 'other-rule': 'needs', 'other-roll': 'needs', 'ready-go': 'strip', 'opp-attack': 'needs', 'apply-effect': 'needs', 'area': 'needs',
   'condition': 'card', 'down': 'card', 'bot-turn': 'strip', 'turn-end': 'strip', 'end-fight': 'card',
-  'rescue': 'card', 'report': 'card', 'award-xp': 'needs', 'vote': 'needs', 'rest': 'card', 'next-map': 'card',
+  'rescue': 'card', 'report': 'card', 'award-xp': 'needs', 'vote': 'needs', 'pause': 'strip', 'raise-hand': 'strip', 'rest': 'card', 'next-map': 'card',
   'bot-toggle': 'card', 'dm-role': 'more:device', 'ask-dm': 'card', 'check-roll': 'more:rolls', 'secret-roll': 'more:rolls', 'tracker': 'more:tracker', 'dm-fix': 'card',
 };
 /** Steps a person can take that have no home yet (the spec expects none). */

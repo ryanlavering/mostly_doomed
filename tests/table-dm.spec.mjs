@@ -26,7 +26,7 @@ test('DM handoff is two-phase: the tracker moves, then the role', async ({ app, 
   await until(page, () => window.__pdTable.view().game.dm !== window.__pdTable.view().me);
   expect(await b.evaluate(() => window.__pd.bag.init.rows[0].name)).toBe('Orc');   // the tracker arrived
   await expect(b.locator('#tabledrawer [data-now]')).toContainText('DM');   // the role chip in the Now strip says who is the DM
-  await expect(page.locator('#tabledrawer [data-now]')).toContainText('Player');
+  await expect(page.locator('#tabledrawer [data-now]').getByRole('button', { name: 'Raise your hand' })).toBeVisible();   // a player's strip
   await b.screenshot({ path: 'test-results/shots/table-handoff.png' });
 });
 

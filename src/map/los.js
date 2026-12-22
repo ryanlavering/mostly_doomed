@@ -20,6 +20,12 @@ export function visibleCells(map, x, y, {radius = 12, secret = new Set()} = {}) 
   }
   return seen;
 }
+/** Cells the party knows but does not see now: 'x,y' strings (PD-348.23). Fog is not among them. */
+export function outOfSight(map, viewers, opts) {
+  const out = new Set(); if (!viewers.length) return out; const now = seenByAll(map, viewers, opts);
+  for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) { const c = x + ',' + y; if (kindAt(map, x, y) !== 'u' && !now.has(c)) out.add(c); }
+  return out;
+}
 /** Everything any of the viewers ({x, y, sz}) sees; a larger token looks from its middle cell. */
 export function seenByAll(map, viewers, opts) {
   const all = new Set();

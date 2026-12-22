@@ -7,7 +7,7 @@ import { designFog } from './provisional.js';
 import { byDanger, nextName, namesInUse, rowOf } from './newmon.js';
 import * as hist from './undo.js';
 import { makeMap, setKind, kindAt, encode, decode, seen, blocks } from './grid.js';
-import { seenByAll } from './los.js';
+import { seenByAll, outOfSight } from './los.js';
 import { haloConds, colorMap, arcs } from './halo.js';
 import { findPath, doorInWay, stands, overlaps } from './path.js';
 import { provokes } from './oa.js';
@@ -189,10 +189,16 @@ export function revealDue(t, g) {
 export function publishMap(t, g) {
   if (!st.local) st.local = loadLocal(t);
   if (!st.local) return;
-  const p = projectMap(st.local), sig = p.enc + '|' + p.label + '|' + (p.bg ? p.bg.hash : '');
+  const p = projectMap({ ...st.local, sight: !!g.enc && sightOn() }), sig = p.enc + '|' + p.label + '|' + (p.sight ? 's' : '') + '|' + (p.bg ? p.bg.hash : '');
   if (sig !== st.localSig) { st.localSig = sig; t.submit('g/map', p); }
 }
 
+let dimSig = '', dimSet = new Set();
+/** What the party has seen but does not see now, from the public map alone, so every device draws the same (PD-348.23). */
+function dimCells(g) {
+  if (!g.map || !g.map.sight) return new Set(); const eyes = Object.entries(g.pos).filter(([k]) => k[0] === 'c').map(([, p]) => p), sig = g.map.cells.join('') + eyes.map(p => p.x + ',' + p.y).join(';');
+  if (sig !== dimSig) { dimSig = sig; dimSet = outOfSight(g.map, eyes); } return dimSet;
+}
 const monsterSpeed = key => { try { return (host().monsterInfo(key.slice(2).replace(/\s+\d+$/, '')) || {}).speed || 0; } catch { return 0; } };
 function speedOf(g, key) { const c = key[0] === 'c' && Object.values(g.cards).find(x => x.card.cid === key.slice(2)); return Math.max(0, ((c && c.card.speed) || (key[0] === 'm' && monsterSpeed(key)) || 30) - slowed(g, key)); }
 function budget(g, key) { const u = g.use[key], used = u && u.tid === tidOf(g) ? u : { ft: 0, dash: false };
@@ -281,12 +287,14 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
   const haloData = () => { const per = new Map(), all = []; for (const [key] of tokens) { const l = condsFor(key); if (l.length) { per.set(key, l); all.push(...l); } } return { per, cmap: colorMap(all) }; };
   const draw = () => {
     const x = cv.getContext('2d'); x.clearRect(0, 0, cv.width, cv.height);
+    const gone = dimCells(view.game);
     const hid = new Set(isDM ? m.unrevealed : []), sec = new Set(isDM ? m.secret : []);
     const bim = m.bg && bgImage(t, m.bg.hash, view.game.dm || view.host, () => cv.isConnected && draw()); if (bim) x.drawImage(bim, 0, 0, m.w * C, m.h * C);
     else if (m.bg) { x.fillStyle = '#111'; x.fillRect(0, 0, cv.width, cv.height); x.fillStyle = '#9aa'; x.font = '14px system-ui'; x.fillText('Loading the map picture…', 12, 24); }
     for (let j = 0; j < m.h; j++) for (let i = 0; i < m.w; i++) {
       const k = m.cells[j * m.w + i]; if (!(m.bg && (k === 'o' || k === 'd'))) { x.fillStyle = COLORS[k] || '#222'; x.fillRect(i * C, j * C, C, C); }   // a picture shows through floor
       x.strokeStyle = '#ffffff14'; x.strokeRect(i * C + .5, j * C + .5, C - 1, C - 1);
+      if (gone.has(i + ',' + j)) { x.fillStyle = '#00000055'; x.fillRect(i * C, j * C, C, C); }   // seen before, not now: a third darker
       if (hid.has(i + ',' + j)) { x.fillStyle = '#000a'; x.fillRect(i * C, j * C, C, C); }
       if (sec.has(i + ',' + j)) { x.fillStyle = '#ffd166'; x.font = `${C * .5}px system-ui`; x.fillText('S', i * C + C * .3, j * C + C * .65); }
       if (k === 'D' || k === 'L' || k === 'O') { x.strokeStyle = '#d8b36a'; x.lineWidth = 2; x.strokeRect(i * C + 5, j * C + 5, C - 10, C - 10); x.lineWidth = 1; }

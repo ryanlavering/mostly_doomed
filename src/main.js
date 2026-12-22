@@ -3429,6 +3429,7 @@ window.__pd.castWord=cid=>{ const r=chars.ops.castSpell(cid,1,'Healing Word'); r
 window.__pd.giveAwayPotion=cid=>{ const it=potionOf(cid); if(!it||typeof it.uses!=='number'||it.uses<1) return {ok:false}; const c=chars.ops.find(cid), r=chars.ops.edit(cid,{items:c.items.map(i=>i.id===it.id?{...i,uses:i.uses-1}:i)}); save(); return {ok:!!(r&&r.ok)}; };   // a potion handed to someone else: spends a use without healing its owner
 window.__pd.hasPotion=cid=>!!potionOf(cid);
 window.__pd.drinkPotion=cid=>{ const it=potionOf(cid); if(!it) return {ok:false}; const r=chars.ops.useItem(cid,it.id); save(); return {ok:!!(r&&r.ok)}; };
+window.__pd.playAs=id=>{ if(!bag||bag.active.character===id||!chars.ops.find(id)||!$('bagsheet').hidden||rollCtx) return false; selectChar(id); if(chars.go&&$('sheetpane').contains($('charlist'))) chars.go('sheet',id); syncStrip(); return true; };   // R4-3: the table calls it when a turn starts
 window.__pd.monsterPool=()=>allPacks().flatMap(p=>p.monsters||[]);   // PD-342 E2: every monster record, for scene population
 window.__pd.monsterInfo=name=>monsterInfo(monsterByName(name),packRef());   // H3: size, speed in feet, ability mods, attacks with reach
 window.__pd.damageFor=(target,amount,type,how)=>damageTaken(amount,type,resistancesOf(target&&target.cid?chars.ops.find(target.cid):monsterByName(target&&target.monster)),how||{});   // PD-368: {applied, why} after resistance, immunity or vulnerability

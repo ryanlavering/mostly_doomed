@@ -220,6 +220,8 @@ function joinLate(t, g, pd, state, opts) {
 /** An ally that runs is away once no foe is close or can see it. */
 const safeNow = (g, k) => !Object.keys(g.pos).some(m => isMonsterKey(m) && !g.enc.down[m] && gap(g.pos[k], g.pos[m]) <= 40 && clear(g.map, g.pos[k], g.pos[m]));
 export function tickBots(t, g, pd, state, opts = {}) {
+  if (g.halt) { state.halted = state.halted || Date.now(); return; }   // PD-348.34: paused; what was waiting keeps the time it had left
+  if (state.halted) { const gone = Date.now() - state.halted; state.halted = 0; for (const h of held.values()) { h.at += gone; h.due += gone; } }
   if (!g.enc || g.enc.phase !== 'combat') { for (const o of [loose, fled, healUses]) for (const k of Object.keys(o)) delete o[k]; held.clear(); }   // counts for one fight end with it
   { const v = t.view(), isDM0 = v.me === (g.dm || v.host), rng0 = opts.rng || Math.random, done = state.dsaved || (state.dsaved = {});   // death saves: a bot's or a DM-held seat's is rolled by the device that plays it; a healed character is brought back by the DM's device
     const fighting = !!g.enc && g.enc.phase === 'combat';

@@ -71,7 +71,7 @@ export function projectMap(full) {
   for (const s of full.secret || []) { const i = at(s); if (i >= 0) cells[i] = 's'; }
   for (const s of full.unrevealed || []) { const i = at(s); if (i >= 0) cells[i] = 'u'; }
   const bg = full.bg && /^[0-9a-f]{32}$/.test(full.bg.hash) ? {hash: full.bg.hash, w: int(full.bg.w, 1, 4000, 1), h: int(full.bg.h, 1, 4000, 1)} : null;
-  return {enc: encode({w: full.w, h: full.h, cells}), label: str(full.label, 40), ...(bg ? {bg} : {})};
+  return {enc: encode({w: full.w, h: full.h, cells}), label: str(full.label, 40), ...(bg ? {bg} : {}), ...(full.sight ? {sight: true} : {})};
 }
 
 /** The character a tracker row stands for: its cid, or (a row typed by hand in the tracker has none) the one table character with the same name (playtest run 6 P1: turn-gated moves were unusable for hand-typed PC rows). */
