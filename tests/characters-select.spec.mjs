@@ -81,6 +81,7 @@ test('cluster 2: the Bag header character chip is a picker; choosing selects the
   await page.click('#bagcharbtn'); await page.getByRole('menuitem', { name: 'No character' }).click();
   await expect(page.locator('#bagcharname')).toHaveText('No character');
   await page.click('#bagcharbtn'); await page.keyboard.press('Escape'); await page.mouse.click(5, 300); await expect(menu).toHaveCount(0);   // an outside click closes it
+  expect(await page.evaluate(() => { document.querySelector('#bagcharbtn').click(); const open = !!document.querySelector('#bagcharmenu'); document.body.click(); return [open, !!document.querySelector('#bagcharmenu')]; })).toEqual([true, false]);   // even in the same instant
 });
 
 test('cluster 2 (.34): log lines name the character; a reroll formula is explained; the Log "Who is rolling?" box names the selected character', async ({ page, app }) => {

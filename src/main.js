@@ -1844,7 +1844,7 @@ $('bagcharbtn').onclick=e=>{ e.stopPropagation(); if($('bagcharmenu')){ closeCha
   for(const c of cs){ const t=charThumb(c.id); if(t) t.classList.remove('lithumb'), t.classList.add('th'); item(c.name,()=>selectChar(c.id),c.id===cur,t); }
   if(cur) item('No character',()=>selectChar(null),false);
   item('Open Characters…',()=>{ sheetTab='characters'; openSheet(); },false);
-  $('bagchar').append(menu); const off=ev=>{ if(!menu.contains(ev.target)){ closeCharMenu(); document.removeEventListener('click',off,true); } }; setTimeout(()=>document.addEventListener('click',off,true),0); }; $('bagcharx').onclick=()=>{ selectChar(null); }; $('sheetclose').onclick=closeSheet; $('bagbtn').onclick=()=>{ openSheet(); };
+  $('bagchar').append(menu); const off=ev=>{ if(!menu.contains(ev.target)){ closeCharMenu(); document.removeEventListener('click',off,true); } }; document.addEventListener('click',off,true); /* at once: the click that opened the menu is already past the document, and a timer could lose a quick outside click on a slow machine (CI 2026-12-22) */ }; $('bagcharx').onclick=()=>{ selectChar(null); }; $('sheetclose').onclick=closeSheet; $('bagbtn').onclick=()=>{ openSheet(); };
 addEventListener('keydown',e=>{ if(e.key==='Escape'&&!$('bagsheet').hidden){ if(!$('cardmenu').hidden) closeMenu(); else closeSheet(); } });
 $('bsave').onclick=()=>bagOps.save(); $('bcopy').onclick=()=>bagOps.saveCopy(); $('brevert').onclick=()=>bagOps.revert();
 let uiRaf=0; function scheduleBagUI(){ if(!bag||uiRaf) return; uiRaf=setTimeout(()=>{ uiRaf=0; renderBag(); if(document.body.classList.contains('sstrip')) drawSheetStrip(); },30); scheduleThumb(); }   // a timer, not rAF: rAF stops in a background tab
