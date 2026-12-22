@@ -1,0 +1,4 @@
+{ "about": "A Panther with room to run, and a Constrictor Snake close by.",
+  "seed": 1703, "captive": null, "party": { "rook": { "at": [2, 4] }, "vex": { "at": [4, 3] }, "thessaly": { "at": [3, 2] } },
+  "foes": [{ "name": "Panther", "at": [[12, 3]] }, { "name": "Constrictor Snake", "at": [[8, 2]] }],
+  "aims": ["The Panther runs 20 ft straight and claws: Pounce, STR DC 12 or prone, told in the line", "Constrict: grappled and restrained; the snake is Large (2 by 2)", "Break free tried until it succeeds: speed and attacks back to normal at once", "Standing up from prone costs half the speed"] }

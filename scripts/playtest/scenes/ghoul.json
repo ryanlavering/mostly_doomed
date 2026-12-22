@@ -1,0 +1,5 @@
+{ "about": "A Ghoul behind the first door: its claws paralyze (CON DC 10, the save repeats at the end of each turn).",
+  "seed": 1702, "captive": null, "party": { "rook": { "at": [4, 2] }, "vex": { "at": [4, 3] }, "thessaly": { "at": [4, 4] } },
+  "foes": [{ "name": "Ghoul", "at": [[8, 3]] }],
+  "aims": ["The Ghoul claws a living target until one is paralyzed (the DM may choose its attack and target)", "The paralyzed one's turn passes by itself, a hit from next to them is critical, attacks on them have advantage",
+    "A new save card at the end of each of their turns; a success ends it, on the sheet and in the fight list", "Elves are exempt (told, not checked): nobody here is an elf"] }

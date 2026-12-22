@@ -1,0 +1,7 @@
+{ "about": "Two phones: the DM, and Ben who plays Vex. Two wolves wait unseen behind the door at 6,3.",
+  "seed": 1701, "phones": 2, "player": "vex", "captive": null,
+  "foes": [{ "name": "Wolf", "at": [[9, 2], [9, 4]] }],
+  "aims": ["What each phone shows: the player's screen must never name or show a wolf before the party sees it, nor the DM's private tools, DCs or exact monster HP",
+    "The player raises a hand; the DM pauses, answers, resumes; nobody moves while paused",
+    "A door opened by the player; the fight starts on both phones; the player acts on their own phone (attack, move, end turn)",
+    "After the party steps back out of sight, the ground they saw is dimmed on both phones"] }
