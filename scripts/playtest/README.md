@@ -4,10 +4,9 @@ Agents play short scenes on real pages; a script does the set-up, the record kee
 
 ## Play a scene
 ```
-PD_LOCK_NOTE="PLAYTEST ghoul, up to 25 min" taskset -c 0-7 nice -n 15 sh scripts/with-test-lock.sh \
-  node scripts/playtest/play.mjs ghoul ~/playtests/pd-348/run-17-ghoul &
+sh scripts/playtest/start.sh ghoul ~/playtests/pd-348/run-17-ghoul 25
 ```
-It holds the machine's test lock, so tests and play never overlap, and stops by itself after `--max` minutes (25). `--root <dir>` serves another checkout.
+It queues for the lock and returns when the phones are ready; run it as a background job when a test run holds the lock. It holds the machine's test lock, so tests and play never overlap, and stops by itself after `--max` minutes (25). `--root <dir>` serves another checkout.
 
 One action, one call:
 ```
