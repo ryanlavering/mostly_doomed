@@ -180,7 +180,8 @@ function scroller(cv, m) {
   if (st.scrollKey !== key) { st.scrollKey = key; st.scroll = { l: 0, t: 0 }; st.cell = NORMAL; st.autoFit = true; }   // PD-348.17: another map opens whole
   const d = document.createElement('div'); d.style.cssText = 'overflow:auto;max-height:var(--board-max,70vh);border-radius:8px;width:0;min-width:100%'; d.className = 'mapscroll';
   d.append(cv); d.addEventListener('scroll', () => { st.scroll = { l: d.scrollLeft, t: d.scrollTop }; }, { passive: true });
-  const want = st.scroll || { l: 0, t: 0 }, set = () => { if (d.isConnected) { d.scrollLeft = want.l; d.scrollTop = want.t; } };
+  const want = st.scroll || { l: 0, t: 0 }; let put = [0, 0];
+  const set = () => { if (!d.isConnected || d.scrollLeft !== put[0] || d.scrollTop !== put[1]) return; d.scrollLeft = want.l; d.scrollTop = want.t; put = [d.scrollLeft, d.scrollTop]; };   // someone who has scrolled since the redraw is not pulled back (seen on slow machines)
   requestAnimationFrame(() => { set(); requestAnimationFrame(set); });
   return d;
 }

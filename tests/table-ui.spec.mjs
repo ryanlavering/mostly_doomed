@@ -128,6 +128,10 @@ test('monster rows stay private until the token stands visible; New map keeps th
   await page.waitForTimeout(1500);
   const sc = await page.evaluate(() => { const d = document.querySelector('#tabledrawer .mapscroll'); return [d.scrollLeft, d.scrollTop]; });
   expect(sc).toEqual([150, 120]);
+  // scrolling right after a redraw, before the frames that put the old position back, holds (GitHub, 2026-12-22)
+  const quick = await page.evaluate(async () => { const old = document.querySelector('#tabledrawer .mapscroll'); [...document.querySelectorAll('#tabledrawer button')].find(b => b.textContent === 'Zoom +').click(); let d = document.querySelector('#tabledrawer .mapscroll'); for (let i = 0; i < 20 && d === old; i++) { await null; d = document.querySelector('#tabledrawer .mapscroll'); }
+    d.scrollLeft = 40; d.scrollTop = 30; const f = () => new Promise(r => requestAnimationFrame(r)); await f(); await f(); await f(); return [d !== old, d.scrollLeft, d.scrollTop]; });
+  expect(quick).toEqual([true, 40, 30]);
 });
 
 test('with a paint tool on, a two-finger drag pans the board and does not paint (run 10 P2)', async ({ app, page }) => {
