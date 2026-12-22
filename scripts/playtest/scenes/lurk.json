@@ -1,0 +1,7 @@
+{ "about": "Two phones, the parts of hidden monsters not yet seen (6c6e51d). An Orc behind the door at 6,3; a Ghoul nobody has met behind the next door at 13,3. Vex is Ben's.",
+  "seed": 1705, "phones": 2, "player": "vex", "captive": null, "party": { "vex": { "at": [4, 3] }, "rook": { "at": [3, 2] }, "thessaly": { "at": [3, 4] } },
+  "foes": [{ "name": "Orc", "at": [[9, 3]] }, { "name": "Ghoul", "at": [[16, 3]] }],
+  "expect": ["In a fight, a monster never met rolls initiative once a character is within 60 ft on foot (30 ft through a closed door): only the DM is told; players see nothing about it, name included, until it comes into view; it then joins with that roll",
+    "A hiding character is noticed only if the monster's passive Perception (Orc 10, Ghoul 10) reaches their Stealth", "A foe nobody sees leaves the players' board but stays in the fight list"],
+  "aims": ["Fight the Orc near the door at 13,3: the Ghoul's private initiative on the DM's phone, nothing on Ben's", "Open 13,3: the Ghoul comes into view and joins with that roll", "Vex hides behind something with a door open; a foe on autopilot looks for him: does it act as his Stealth says?"],
+  "known": ["Hidden monsters do not open doors and wait while no fight is on", "Rewards on dim squares are still shown", "The last square of a foe that walks off is public until its turn ends"] }

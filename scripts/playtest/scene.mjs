@@ -5,6 +5,8 @@ const here = path.dirname(new URL(import.meta.url).pathname), read = f => JSON.p
 const pack = read('../../packs/srd-5.1.pack.json'), list = Object.values(pack).filter(Array.isArray).flat().concat(Object.values(pack.content || {}).filter(Array.isArray).flat());
 export const monster = name => { const m = list.find(x => x && x.name === name && x.ac && x.hp !== undefined); if (!m) throw new Error('no monster called ' + name); return m; };
 const SIZE = { Large: 2, Huge: 3, Gargantuan: 4 };
+/** The kind letter of every square of a saved map ("24x17:25s5o..."): s wall, o floor, D door, L locked, ... */
+export function squares(enc) { const [, w, h, body] = /^(\d+)x(\d+):(.*)$/.exec(enc), all = []; for (const [, n, k] of body.matchAll(/(\d+)([a-zA-Z])/g)) for (let i = 0; i < +n; i++) all.push(k); return { w: +w, h: +h, at: (x, y) => all[y * w + x] }; }
 export function buildStorage(scene) {
   const base = read('scenarios/crypt-free-16.json'), s = { ...base.storage }, get = k => JSON.parse(s[k]), put = (k, v) => { s[k] = JSON.stringify(v); };
   const mapKey = Object.keys(s).find(k => k.startsWith('pd.table.map.')), T = get('game_table/v1'), map = get(mapKey), bag = get('prettydice.bag.v1');
@@ -19,6 +21,8 @@ export function buildStorage(scene) {
   let playerBag = null;
   if (scene.phones === 2) { playerBag = JSON.stringify({ ...bag, characters: bag.characters.filter(c => c.id === scene.player), init: { round: 1, turn: 0, rows: [] } }); T.ops = T.ops.filter(o => !(o.k === 'g/seat' && o.d.card.cid === scene.player)); bag.characters = bag.characters.filter(c => c.id !== scene.player); }   // the player's phone brings that character itself
   if (scene.paused !== false) T.ops.push({ a: base.loopbackId, k: 'g/pause', d: { on: true } });   // the bots wait until the DM resumes: an agent needs a minute to read
+  const m = squares(map.enc), taken = {}, stand = (n, x, y, z = 1) => { for (let i = 0; i < z; i++) for (let j = 0; j < z; j++) { const k = m.at(x + i, y + j), c = `${x + i},${y + j}`; if (!k || k === 's') throw new Error(`${n} stands in a wall at ${c}`); if (taken[c]) throw new Error(`${n} and ${taken[c]} both stand at ${c}`); taken[c] = n; } };
+  for (const o of T.ops) if (o.k === 'g/place' && o.d.key[0] === 'c') stand(o.d.key, o.d.x, o.d.y); for (const [k, p] of Object.entries(map.staged || {})) stand(k, p.x, p.y, p.sz);   // run 18: a Ghoul in a wall was moved next door by the app
   T.ops.forEach((o, i) => { o.s = o.l = i + 1; }); T.lamport = T.ops.length;
   put('game_table/v1', T); put(mapKey, map); put('prettydice.bag.v1', bag); for (const k in s) if (typeof s[k] !== 'string') s[k] = JSON.stringify(s[k]);
   return { storage: { ...s, ...(scene.storage || {}) }, query: base.query.replace(/seed=\d+/, 'seed=' + (scene.seed || 1)), dmId: base.loopbackId, meta: T.meta, playerBag };

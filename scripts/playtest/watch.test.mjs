@@ -6,6 +6,7 @@ ok('clean',checkState({dm:s()},{dm:s(),player:s()}).length===0);
 ok('overlap 2x2',checkState({},{dm:s({pos:{'c:a':{x:4,y:2},'m:Wolf 1':{x:3,y:1,sz:2}}})})[0].includes('share'));
 ok('leak on wire',checkState({},{dm:s({staged:['m:Wolf 2'],wire:'"m:Wolf 2"'})}).length===1);
 ok('leak on screen',checkState({},{dm:s({staged:['m:Wolf 2']}),player:s({text:'Wolf 2'})}).length===1);
+ok('met foe may be named',checkState({},{dm:s({staged:['m:Wolf 2'],wire:'"m:Wolf 2"'})},{},new Set(['m:Wolf 2'])).length===0);
 ok('desync',checkState({},{dm:s(),player:s({turn:'m:Wolf 1'})})[0].includes('differ in turn'));
 ok('hp',checkState({},{dm:s({cards:{Vex:{hp:12,max:9}}})}).length===1);
 ok('dead fights',checkState({},{dm:s({foes:{'Wolf 1':0}})}).length===1);

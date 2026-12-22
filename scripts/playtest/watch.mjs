@@ -14,14 +14,15 @@ export function diffState(a, b) {
 }
 const cells = p => { const r = [], z = p.sz || 1; for (let i = 0; i < z; i++) for (let j = 0; j < z; j++) r.push(`${p.x + i},${p.y + j}`); return r; };
 /** before, after: {dm, player?} states; phones: {name: {problems}} */
-export function checkState(before, after, phones = {}) {
+export function checkState(before, after, phones = {}, met = new Set()) {   // met: foes the table has seen at some time; those may stay in the fight list while out of sight (6c6e51d)
   const out = [], s = after.dm; if (!s) return ['the DM\'s table is gone'];
   for (const [n, p] of Object.entries(phones)) for (const t of new Set(p.problems || [])) out.push(`${n}: ${t}`);
   const spot = {}; for (const [k, p] of Object.entries(s.pos)) { if (s.down.includes(k)) continue; for (const c of cells(p)) { if (spot[c]) out.push(`${k} and ${spot[c]} share the square ${c}`); spot[c] = k; } if (p.x < 0 || p.y < 0 || p.x + (p.sz || 1) > s.w || p.y + (p.sz || 1) > s.h) out.push(`${k} is outside the map`); }
   for (const [k, c] of Object.entries(s.cards)) if (c.hp < 0 || c.hp > c.max) out.push(`${k} has ${c.hp} of ${c.max} HP`);
   if (s.phase === 'combat') { if (s.turn && !s.order.includes(s.turn)) out.push(`the turn is with ${s.turn}, who is not in the order`); if (s.turn && s.turn[0] === 'm' && s.down.includes(s.turn)) out.push(`the turn is with ${s.turn}, who is down`); if (new Set(s.order).size !== s.order.length) out.push('someone is in the order twice');
     for (const [k, h] of Object.entries(s.foes)) if (h <= 0 && s.pos['m:' + k] && !s.down.includes('m:' + k)) out.push(`${k} has ${h} HP and still fights`); }
-  const hidden = s.staged.filter(k => k[0] === 'm' && !s.pos[k]).map(k => k.slice(2)); for (const m of hidden) { if (s.wire.includes(`"${m}"`) || s.wire.includes(`m:${m}`)) out.push(`the shared state names ${m}, who is hidden`); if (after.player && after.player.text.includes(m)) out.push(`the player's screen names ${m}, who is hidden`); }
+  const hidden = s.staged.filter(k => k[0] === 'm' && !s.pos[k]).map(k => k.slice(2)).filter(m => !met.has('m:' + m)); for (const m of hidden) { if (s.wire.includes(`"${m}"`) || s.wire.includes(`m:${m}`)) out.push(`the shared state names ${m}, who is hidden`); if (after.player && after.player.text.includes(m)) out.push(`the player's screen names ${m}, who is hidden`); }
+  if (after.player) for (const k of s.staged) if (after.player.pos[k]) out.push(`the player's phone still has a place for ${k}, who is out of sight`);
   if (after.player) for (const k of ['pos', 'round', 'turn', 'order', 'down', 'cards', 'loot', 'phase']) if (JSON.stringify(s[k]) !== JSON.stringify(after.player[k])) out.push(`the two phones differ in ${k}: ${JSON.stringify(s[k]).slice(0, 120)} / ${JSON.stringify(after.player[k]).slice(0, 120)}`);
   return [...new Set(out)];
 }
