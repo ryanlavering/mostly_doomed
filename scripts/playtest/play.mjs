@@ -66,7 +66,7 @@ const steps = {   // one line per tap; the rest of the line is the argument
   async tap(p, a) { const [x, y] = a.split(/[ ,]+/).map(Number); await p.touchscreen.tap(x, y); },
   async fill(p, a) { const [l, v] = a.split(/\s*=\s*/); await p.getByLabel(l).locator('visible=true').first().fill(v); },
   async pick(p, a) { const [l, v] = a.split(/\s*=\s*/), s = p.getByLabel(l).locator('visible=true').first(), o = (await s.locator('option').allInnerTexts()).find(t => t.includes(v)); if (!o) throw new Error(`no option "${v}"; there are: ${(await s.locator('option').allInnerTexts()).slice(0, 20).join(' / ')}`); await s.selectOption({ label: o }); },
-  async check(p, a) { await p.getByLabel(a).locator('visible=true').first().click(); },
+  async check(p, a) { await p.getByLabel(a).locator('visible=true').first().check(); }, async uncheck(p, a) { await p.getByLabel(a).locator('visible=true').first().uncheck(); },
   async key(p, a) { await p.keyboard.press(a); }, async scroll(p, a) { await p.locator('#tabledrawer').evaluate((e, d) => e.scrollBy(0, d), +a); }, async wait(p, a) { await p.waitForTimeout(Math.min(30000, +a || 1000)); },
 };
 const settle = async () => {   // done when nothing changed for 1.2 s on the DM's phone (bots and monsters play on their own), 25 s at most
