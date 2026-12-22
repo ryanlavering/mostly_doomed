@@ -183,8 +183,8 @@ test('DM places a visible monster into a fogged room (playtest run 5 P2): it is 
   expect(await b.evaluate(() => Object.keys(window.__pdTable.view().game.pos).length)).toBe(0);
   // a fast stroke: pointer moves three cells at a time must still paint every cell in between
   await page.locator('#tabledrawer select[aria-label="Paint tool"]').selectOption({ label: 'Wall' });
-  await expect(page.locator('#tabledrawer select[aria-label="Paint tool"]')).toHaveClass(/primary/); await page.locator('#tabledrawer canvas').scrollIntoViewIfNeeded();
-  const box = await page.locator('#tabledrawer canvas').boundingBox(), C = box.width / 10;
+  await expect(page.locator('#tabledrawer select[aria-label="Paint tool"]')).toHaveClass(/primary/);
+  let box, was = ''; await expect(async () => { await page.locator('#tabledrawer canvas').scrollIntoViewIfNeeded({ timeout: 1000 }); box = await page.locator('#tabledrawer canvas').boundingBox(); const now = JSON.stringify(box), same = now === was; was = now; expect(box && same).toBeTruthy(); }).toPass({ timeout: 8000, intervals: [250] }); const C = box.width / 10;   // the drawer may still be scrolling to the note
   await page.mouse.move(box.x + C / 2, box.y + 2.5 * C); await page.mouse.down(); await page.mouse.move(box.x + 3.5 * C, box.y + 2.5 * C); await page.evaluate(() => { window.__pdTable.submit('g/elog', { text: 'news in the middle of a stroke' }); window.__pdTable.emit('state'); }); await page.mouse.move(box.x + 6.5 * C, box.y + 2.5 * C); await page.mouse.up();
   const walls = await page.evaluate(() => { const j = JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => k.startsWith('pd.table.map.')))); return j.enc; });
   const m = await page.evaluate(async enc => { const g = await import('/src/map/grid.js'); const d = g.decode(enc); return [0, 1, 2, 3, 4, 5, 6].map(x => d.cells[2 * d.w + x]).join(''); }, walls);

@@ -160,3 +160,10 @@ test('with a paint tool on, a two-finger drag pans the board and does not paint 
   const walls = await page.evaluate(() => (window.__pdTable.view().game.map.enc || '').match(/[Ww#]/g)?.length || 0);
   expect(walls).toBe(0);
 });
+
+test('a button being pressed survives a redraw: the click still lands, and the redraw follows (found by table-attack-ui, 2026-12-22)', async ({ app, page }) => {
+  await app.open({ query: 'tablenet=loopback' }); await app.nav.toPlay(); await page.click('#partybtn'); await expect(page.locator('#tabledrawer')).toBeVisible(); await page.waitForFunction(() => !!window.__pdTable); await page.evaluate(() => window.__pdTable.start('Dana')); await page.waitForFunction(() => window.__pdTable.view().ready);
+  const b = page.getByRole('button', { name: 'Create map' }); await b.scrollIntoViewIfNeeded(); await page.waitForTimeout(300); let r; await expect(async () => { r = await b.boundingBox(); expect(r).not.toBeNull(); }).toPass({ timeout: 5000 });
+  await page.mouse.move(r.x + r.width / 2, r.y + r.height / 2); await page.mouse.down(); await page.evaluate(() => { window.__pdTable.submit('g/mode', { pace: 'slow' }); window.__pdTable.emit('state'); }); await page.waitForTimeout(250); await page.mouse.up();
+  await page.waitForFunction(() => !!window.__pdTable.view().game.map, null, { timeout: 5000 }); await expect(page.locator('#tabledrawer canvas[data-map]')).toBeVisible();
+});
