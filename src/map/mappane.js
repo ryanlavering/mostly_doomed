@@ -314,7 +314,7 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
   { const es = (g.enc ? g.enc.phase : '') + '|' + (g.restored ? g.restored.at : ''); if (st.encSig !== es) { if (st.encSig !== undefined) st.hint = ''; st.encSig = es; } }   // a note about the last fight or move does not outlive the phase change or a restore (run-4 R4-6/R4-9)
   const m = isDM ? st.local || (st.local = loadLocal(t)) : g.map, kids = [], tools = [];   // kids: the board's own band; tools: map files, picture, what players see, rules (the drawer puts them in Map tools, or in the party card before a map exists)
   const mine = key => isDM || (key[0] === 'c' && g.cards[me] && g.cards[me].card.cid === key.slice(2));
-  { const tn = tidOf(g); if (st.tid !== tn) { if (st.tid !== undefined && !isDM) st.sel = null; st.dest = null; st.tid = tn; } }   // a new turn drops a stale selection
+  { const tn = tidOf(g); const act = g.enc && g.enc.phase === 'combat' ? g.enc.order[g.enc.turn] : null; if (st.tid !== tn) { if (st.tid !== undefined && (!isDM || st.sel && st.sel === st.actWas && st.sel !== act)) st.sel = null; st.dest = null; st.tid = tn; st.actWas = act; } }   // a new turn drops a stale selection; the DM keeps one of a token whose turn it was not (P18-1 f)
   /* a hidden monster's initiative row is hidden from players too, on the DM's device only (the tracker has no such control; the published projection drops the row) (playtest run 7 P1) */
   const hideRow = key => { if (key[0] !== 'm') return; m.hiddenRows = [...new Set([...(m.hiddenRows || []), key.slice(2)])]; };
   const showRow = key => { if (key[0] === 'm') m.hiddenRows = (m.hiddenRows || []).filter(n => n !== key.slice(2)); };
@@ -374,6 +374,7 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
       if (tk && tk.img) { let im = imgs.get(tk.img); if (!im) { im = new Image(); im.onload = draw; im.src = tk.img; imgs.set(tk.img, im); } if (im.complete && im.naturalWidth) x.drawImage(im, cx - r / 2, cy - r / 2, r, r); else { x.fillStyle = '#555'; x.fillRect(cx - r / 2, cy - r / 2, r, r); } }
       else { x.fillStyle = (tk && tk.color) || hueOf(key); x.fillRect(cx - r / 2, cy - r / 2, r, r); x.fillStyle = '#fff'; x.font = `700 ${C * .42}px system-ui`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(lettersFor(keyName(g, key), tk && tk.initial), cx, cy); }
       x.restore(); const foe = key[0] === 'm', ring = (c, w) => { x.strokeStyle = c; x.lineWidth = w; x.beginPath(); x.arc(cx, cy, r / 2 - 3, 0, 7); x.stroke(); x.lineWidth = 1; };
+      if (st.sel === key) { x.fillStyle = '#ffd16688'; x.fillRect(p.x * C, p.y * C, r, r); x.strokeStyle = '#ffd166'; x.lineWidth = 3; x.strokeRect(p.x * C + 1.5, p.y * C + 1.5, r - 3, r - 3); x.lineWidth = 1; }   // the chosen token stands on a lit square, so it shows on a small phone map too (P23-2 a)
       if (foe) { ring('#000', 6); ring(st.sel === key ? '#ffd166' : FOE_RING, 3.5); } else if (isAlly(key)) { ring('#000', 6); ring(st.sel === key ? '#ffd166' : '#5fd38a', 3.5); } else ring(st.sel === key ? '#ffd166' : '#000', st.sel === key ? 3 : 1.5);   // monsters wear a red ring edged in black, so it shows on a red token too (owner, 2026-12-21)
       const hc = HD.per.get(key);
       if (hc) { const ar = arcs(hc.length), lw = Math.max(3, C * .09); x.lineWidth = lw + 2; x.strokeStyle = 'rgba(255,255,255,.35)'; x.beginPath(); x.arc(cx, cy, r / 2 - 1, 0, 7); x.stroke(); x.lineWidth = lw; hc.forEach((l, i) => { x.strokeStyle = HD.cmap.get(l.toLowerCase()); x.beginPath(); x.arc(cx, cy, r / 2 - 1, ar[i].from, ar[i].to); x.stroke(); }); x.lineWidth = 1; }
@@ -467,8 +468,11 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
     // movement: select own token, then tap a destination (preview), tap the same cell again to commit
     if (hit && mine(hit[0]) && st.sel !== hit[0]) { st.sel = hit[0]; st.dest = null; return redo(); }
     if (hit && !mine(hit[0]) && !st.sel) { st.peek = hit[0]; return redo(); }   // tapping someone else's token tells you who it is and what is on them
+    if (hit && st.sel === hit[0] && c.x === g.pos[hit[0]].x && c.y === g.pos[hit[0]].y) { st.dest = null; return redo(); }   // a second tap on the chosen token keeps it (P23-2 a: it counted as a move of 0 ft, and the choice was gone)
+    if (!st.sel && !hit) { const a = g.enc && g.enc.phase === 'combat' ? g.enc.order[g.enc.turn] : null, cid = !isDM && g.cards[me] && g.cards[me].card.cid, own = isDM ? (a && a[0] === 'm' ? a : null) : cid ? 'c:' + cid : null;   // a tap on a square with nothing chosen means the one whose move it is
+      if (own && g.pos[own]) { const no = blockReason(own); if (no) { st.hint = no; return redo(); } st.sel = own; } }
     if (st.sel && g.pos[st.sel]) {
-      if (blockReason(st.sel)) return;
+      if (blockReason(st.sel)) return redo();
       const key = st.sel, tok = g.pos[key], others = Object.entries(g.pos).filter(([k]) => k !== key).map(([k, p]) => ({ ...p, hostile: (k[0] === 'm') !== (key[0] === 'm') && !isOut(g, k) })).concat(captives(g));
       if (st.dest && st.dest.x === c.x && st.dest.y === c.y) {   // commit
         if (st.dest.path && g.enc && g.enc.phase === 'free' && key[0] === 'c') { t.submit('g/queue', { key, path: st.dest.path }); st.hint = QUEUED; st.queued = { key, seen: false }; }
@@ -477,6 +481,8 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
         st.sel = null; st.dest = null; return redo();
       }
       const r = findPath(g.map || m, tok, c, others, g.mode.diag, (g.use[key] || {}).diagN || 0);
+      if (!r && kindAt(g.map || m, c.x, c.y) === 'u' && !(isDM && st.free)) st.hint = isDM ? 'That square is still dark on the players\' map.' : 'You have not seen that square yet: pick one you can see.';
+      if (!r && hit) st.hint = `${keyName(g, hit[0])} is on that square.`;
       if (!r && 'DL'.includes(kindAt(g.map || m, c.x, c.y))) st.hint = 'That door is closed: open it from Doors, below the map.';
       { const who = !r && (g.loot || []).find(l => l.kind === 'npc' && l.x === c.x && l.y === c.y); if (who) st.hint = `${plainName(who.label)} is on that square: stop next to them, then use Examine or Free below the map.`; }   // run 8: the tap did nothing and said nothing
       if (r && g.enc && g.enc.phase === 'combat' && budget(g, key).max < 5 && !(isDM && st.free)) { st.dest = null; st.hint = `${keyName(g, key)} cannot move: speed 0.`; return redo(); }   // grappled, restrained, stunned (run 15, 026)

@@ -2,7 +2,7 @@
 import { test, expect } from '@playwright/test';
 import { game } from '../src/table/pd-game.js';
 import { capture, addSnap, hpDeltas, labelOf, pubOf, SNAP_MAX, sheetOf, sheetPatch, restoreOp } from '../src/table/snapshot.js';
-import { encode, decode } from '../src/map/grid.js';
+import { encode, decode, makeMap } from '../src/map/grid.js';
 
 const ctx = { host: 'dm', isActive: () => true };
 const op = (k, d, a = 'dm', s = 1) => ({ k, d, a, s });
@@ -157,4 +157,17 @@ test('@quick a restore takes back what play spent on a sheet, and keeps what was
   expect(p.items.map(i => [i.name, i.equipped, i.uses])).toEqual([['Dagger +1', true, undefined], ['Potion', undefined, 2], ['Rope', undefined, undefined], ['Scroll', undefined, undefined]]);
   expect(sheetPatch(c0, was)).toEqual({}); expect('xp' in sheetPatch({ ...c1, level: 2 }, was)).toBe(false);
   expect(JSON.stringify(restoreOp({ pub: {}, label: 'x', sheets: { x: was } }))).not.toContain('Potion');   // sheets never travel
+});
+
+test('@quick after a rewind a bot plays the restored turn again, once, and a turn already on its timer does not play twice (P24-1)', async () => {
+  const { playTurn, tickBots } = await import('../src/table/botrun.js'); expect(typeof playTurn).toBe('function');
+  let n = 100; const step = (g, k, d = {}, a = 'dm') => game.reduce(g, { k, d, a, s: ++n }, { host: 'dm', isActive: () => true });
+  let g = step({ ...game.init(), dm: 'dm' }, 'g/map', { enc: encode(makeMap(12, 6)), label: 'T' }); g = step(g, 'g/card', { card: { cid: 'a', name: 'Rook', hp: { cur: 9, max: 9 }, speed: 30, ac: 10 } }, 'p1'); g = { ...g, cards: { p1: { ...g.cards.p1, bot: true, seat: true } } };
+  g = step(step(g, 'g/place', { key: 'c:a', x: 1, y: 1 }), 'g/place', { key: 'm:Orc 1', x: 10, y: 4 }); g = step(step(g, 'g/enc'), 'g/init', { rolls: [{ key: 'c:a', total: 20 }, { key: 'm:Orc 1', total: 5 }] }); expect(g.enc.order[g.enc.turn]).toBe('c:a');
+  const pub = JSON.parse(JSON.stringify(pubOf(g))), state = {}; let ends = 0;
+  const t = { view: () => ({ me: 'dm', host: 'dm', game: g }), submit: (k, d) => { if (k === 'g/endturn') ends++; g = step(g, k, d); return true; }, emit() {} }, pd = { bag: { characters: [{ id: 'a', hp: { cur: 9, max: 9 } }], init: { rows: [] } }, save() {}, attacksOf: () => [], monsterInfo: () => null };
+  const run = async () => { for (let i = 0; i < 12; i++) { tickBots(t, g, pd, state, { autoMonsters: false, delay: 0, say() {} }); await new Promise(r => setTimeout(r, 5)); } };
+  await run(); expect(ends).toBe(1); expect(g.enc.order[g.enc.turn]).toBe('m:Orc 1');
+  g = step(g, 'g/restore', { pub, label: 'Start of round 1' }); expect(g.enc.order[g.enc.turn]).toBe('c:a'); await run(); expect(ends).toBe(2); expect(g.enc.order[g.enc.turn]).toBe('m:Orc 1');
+  g = step(g, 'g/restore', { pub }); tickBots(t, g, pd, state, { autoMonsters: false, delay: 0, say() {} }); g = step(g, 'g/restore', { pub }); await run(); expect(ends).toBe(3);   // rewound again while the turn waited on its timer
 });

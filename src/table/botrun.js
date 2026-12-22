@@ -241,7 +241,10 @@ function joinLate(t, g, pd, state, opts) {
 }
 /** An ally that runs is away once no foe is close or can see it. */
 const safeNow = (g, k) => !Object.keys(g.pos).some(m => isMonsterKey(m) && !g.enc.down[m] && gap(g.pos[k], g.pos[m]) <= 40 && clear(g.map, g.pos[k], g.pos[m]));
+/** One turn of one fight on one line of time: going back to a round gives its turns a new name, so what was played before the rewind does not count as played (P24-1). */
+const lineOf = g => (g.combats | 0) + '|' + (g.restored ? g.restored.at : ''), turnId = g => g.enc ? `${g.enc.round}:${g.enc.turn}:${activeKey(g)}|${lineOf(g)}` : '';
 export function tickBots(t, g, pd, state, opts = {}) {
+  { const back = g.restored ? g.restored.at : ''; if (state.back !== back) { if (state.back !== undefined) { state.done = state.crept = ''; state.laid = {}; state.reacted = {}; state.bites = {}; state.saveAt = {}; held.clear(); } state.back = back; } }   // the cards and prompts of the restored moment are open again, under their old ids
   if (g.halt) { state.halted = state.halted || Date.now(); return; }   // PD-348.34: paused; what was waiting keeps the time it had left
   if (state.halted) { const gone = Date.now() - state.halted; state.halted = 0; for (const h of held.values()) { h.at += gone; h.due += gone; } }
   if (!g.enc || g.enc.phase !== 'combat') { for (const o of [loose, fled, healUses]) for (const k of Object.keys(o)) delete o[k]; held.clear(); }   // counts for one fight end with it
@@ -282,16 +285,16 @@ export function tickBots(t, g, pd, state, opts = {}) {
       if (h.oa && !h.seen && Date.now() - h.at < 3000) continue;   // the prompt has not come back from the host yet
       if (Date.now() < h.due) continue;
       if (h.moved && Date.now() - h.at < READY_WAIT && readyFor(g, key, k => reactionSpent(g, k))) continue;   // someone readied an attack for this: a moment to use it, or to let it pass
-      held.delete(key); setTimeout(() => { const g1 = t.view().game; if (tidOf(g1) === h.tid) playTurn(t, g1, key, pd, { ...h.opts, steps: h.rest, all: h.all }); }, h.oa ? opts.delay ?? 700 : 0);
+      held.delete(key); const now0 = turnId(g); setTimeout(() => { const g1 = t.view().game; if (turnId(g1) === now0) playTurn(t, g1, key, pd, { ...h.opts, steps: h.rest, all: h.all }); }, h.oa ? opts.delay ?? 700 : 0);
     } }
   if (g.dying && g.dying[k]) return;   // a dying character's turn is its death save, rolled above
-  const id = `${g.enc.round}:${g.enc.turn}:${k}`;
+  const id = turnId(g);
   const v = t.view(); if (state.done === id || !botKey(g, k, opts.autoMonsters, v.me, v.me === (g.dm || v.host))) return;
   state.done = id;
   if (isLost(g.enc, k)) {   // PD-348.23: out of sight: the DM's device moves it where only the DM sees; when that brings it into view, the rest of the turn is played on the board
-    setTimeout(() => { const g1 = t.view().game; if (!g1.enc || `${g1.enc.round}:${g1.enc.turn}:${activeKey(g1)}` !== id) return; if (!isLost(g1.enc, k)) { state.done = ''; return; } if (state.crept !== id && opts.creep && opts.creep(g1, k)) { state.crept = id; state.done = ''; return; } t.submit('g/endturn', {}); }, opts.delay ?? paceOf(g).start); return;
+    setTimeout(() => { const g1 = t.view().game; if (turnId(g1) !== id) return; if (!isLost(g1.enc, k)) { state.done = ''; return; } if (state.crept !== id && opts.creep && opts.creep(g1, k)) { state.crept = id; state.done = ''; return; } t.submit('g/endturn', {}); }, opts.delay ?? paceOf(g).start); return;
   }
-  setTimeout(() => { try { const g1 = t.view().game, spent = ((g1.enc && g1.enc.acts[k]) || {}).action; if (`${g1.enc && g1.enc.round}:${g1.enc && g1.enc.turn}:${activeKey(g1)}` !== id) return; if (isAlly(k) && (g1.npcs[k] || {}).mode === 'flee' && safeNow(g1, k)) { t.submit('g/npc', { key: k, gone: true }); t.submit('g/endturn', {}); return; } playTurn(t, g1, k, pd, { step: opts.delay === undefined ? paceOf(g1).step : 0, ...opts, ...(spent ? { steps: [{ t: 'endturn' }] } : {}) }); } catch (e) { console.warn('bot turn', e); t.submit('g/endturn', {}); } }, opts.delay ?? paceOf(g).start);   // a beat, so the table can see what happened; a device that reloads mid-turn does not act twice
+  setTimeout(() => { try { const g1 = t.view().game, spent = ((g1.enc && g1.enc.acts[k]) || {}).action; if (turnId(g1) !== id) return; if (isAlly(k) && (g1.npcs[k] || {}).mode === 'flee' && safeNow(g1, k)) { t.submit('g/npc', { key: k, gone: true }); t.submit('g/endturn', {}); return; } playTurn(t, g1, k, pd, { step: opts.delay === undefined ? paceOf(g1).step : 0, ...opts, ...(spent ? { steps: [{ t: 'endturn' }] } : {}) }); } catch (e) { console.warn('bot turn', e); t.submit('g/endturn', {}); } }, opts.delay ?? paceOf(g).start);   // a beat, so the table can see what happened; a device that reloads mid-turn does not act twice
 }
 
 /** Free movement: each bot-played character watches the party and queues a move when its private roll says it is time (see botfree.js); a party of only bots has no one to follow, so after a quiet moment one of them explores toward a reward or the unrevealed edge. A bot next to a reward takes it. */

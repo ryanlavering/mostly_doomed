@@ -26,9 +26,13 @@ test('DM builds a room, places a token; the player previews and commits a move; 
   await canvasB.click(await on(canvasB, { x: 5 * 40 + 20, y: 1 * 40 + 20 }));
   await expect(b.locator('#tabledrawer')).toContainText('Tap again to move');
   await b.screenshot({ path: 'test-results/shots/map-preview.png' });
+  // P23-2 a: a second tap on the chosen token keeps it chosen; with nothing chosen, a tap on a square is about your own token
+  const tap = (x, y) => on(canvasB, { x: x * 40 + 20, y: y * 40 + 20 }).then(p => canvasB.click(p)), preview = b.locator('#tabledrawer .mapstatus');
+  await tap(1, 1); await expect(preview).toContainText('Tap a destination'); await tap(1, 1); await expect(preview).toContainText('Tap a destination'); await b.screenshot({ path: 'test-results/shots/map-chosen.png' }); await tap(5, 1); await expect(preview).toContainText('Tap again to move');
   await canvasB.click(await on(canvasB, { x: 5 * 40 + 20, y: 1 * 40 + 20 }));
   await until(page, () => Object.values(window.__pdTable.view().game.pos).some(p => p.x === 5 && p.y === 1));
   const use = await page.evaluate(() => Object.values(window.__pdTable.view().game.use)[0]);
+  await until(b, () => Object.values(window.__pdTable.view().game.pos).some(p => p.x === 5 && p.y === 1)); await expect(preview).not.toContainText('Tap'); await tap(6, 3); await expect(preview).toContainText('Tap again to move 10 ft');
   expect(use.ft).toBeGreaterThanOrEqual(20);   // 4 columns of travel around a wall, never the straight 20 through it
   await page.screenshot({ path: 'test-results/shots/map-dm.png' });
   // fog: hide all, the player's projection becomes unknown

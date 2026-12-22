@@ -55,19 +55,23 @@ export function doorInWay(m, mover, goal, others = []) {
   const r = findPath({...m, cells: m.cells.map(c => c === 'D' || c === 'L' ? 'O' : c)}, mover, goal, others); if (!r || !r.path) return null;
   const at = r.path.find(p => ['D', 'L'].includes(m.cells[p.y * m.w + p.x])); return at ? {x: at.x, y: at.y} : null;
 }
-/** Cheapest path (A*, Chebyshev x 5 heuristic) from the mover to a goal cell; null if none or the goal is occupied. For 5-10-5 the diagonal parity is part of the search state. */
+/** Cheapest path (A*, Chebyshev x 5 heuristic) from the mover to a goal cell; null if none or the goal is occupied. For 5-10-5 the diagonal parity is part of the search state.
+    With 5 ft diagonals many paths cost the same. Among those (never at the price of a foot more): the one with the fewest steps away from a foe's side, then the one closest to the straight line, so a charge along a row stays in the row (P23-1). */
 export function findPath(m, mover, goal, others = [], diag = '555', diagN = 0, limit = 6000) {
   const sz = mover.sz || 1;
   if (!fits(m, goal.x, goal.y, sz) || others.some(o => overlaps(goal.x, goal.y, sz, o))) return null;
   const key = (x, y, p) => (y * m.w + x) * 2 + p, par = diag === '5105' ? 1 : 0;
   const h = (x, y) => 5 * Math.max(Math.abs(x - goal.x), Math.abs(y - goal.y));
-  const start = {x: mover.x, y: mover.y, p: par ? diagN % 2 : 0, g: 0, f: h(mover.x, mover.y), prev: null};
-  const best = new Map([[key(start.x, start.y, start.p), 0]]), open = [start];
+  const lx = goal.x - mover.x, ly = goal.y - mover.y, len = Math.hypot(lx, ly) || 1, off = (x, y) => Math.abs((x - mover.x) * ly - (y - mover.y) * lx) / len;
+  const foes = others.filter(o => o.hostile), by = (x, y, o) => x <= o.x + (o.sz || 1) && o.x <= x + sz && y <= o.y + (o.sz || 1) && o.y <= y + sz;
+  const leaves = (a, x, y) => { let n = 0; for (const o of foes) if (by(a.x, a.y, o) && !by(x, y, o)) n++; return n; };
+  const start = {x: mover.x, y: mover.y, p: par ? diagN % 2 : 0, g: 0, t: 0, f: h(mover.x, mover.y), prev: null};
+  const best = new Map([[key(start.x, start.y, start.p), start]]), open = [start];
   let seen = 0;
   while (open.length && seen++ < limit) {
-    let bi = 0; for (let i = 1; i < open.length; i++) if (open[i].f < open[bi].f) bi = i;   // 80x80 at most; a linear scan is fine
+    let bi = 0; for (let i = 1; i < open.length; i++) if (open[i].f < open[bi].f || open[i].f === open[bi].f && open[i].t < open[bi].t) bi = i;   // 80x80 at most; a linear scan is fine
     const cur = open.splice(bi, 1)[0];
-    if (cur.g > best.get(key(cur.x, cur.y, cur.p))) continue;
+    if (cur !== best.get(key(cur.x, cur.y, cur.p))) continue;
     if (cur.x === goal.x && cur.y === goal.y) { const out = []; for (let n = cur; n.prev; n = n.prev) out.push({x: n.x, y: n.y}); return {path: out.reverse(), ft: cur.g}; }
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
       if (!dx && !dy) continue;
@@ -75,8 +79,8 @@ export function findPath(m, mover, goal, others = [], diag = '555', diagN = 0, l
       const c = stepCost(m, mover, {x: cur.x, y: cur.y}, {x: nx, y: ny}, others, diag, par ? cur.p === 1 ? 1 : 0 : 0);   // with parity p=1 the NEXT diagonal is the even one
       if (c === null) continue;
       const np = par && d ? 1 - cur.p : cur.p, g = cur.g + c, k = key(nx, ny, np);
-      if (best.has(k) && best.get(k) <= g) continue;
-      best.set(k, g); open.push({x: nx, y: ny, p: np, g, f: g + h(nx, ny), prev: cur});
+      const was = best.get(k), t = cur.t + 1e6 * leaves(cur, nx, ny) + off(nx, ny); if (was && (was.g < g || was.g === g && was.t <= t + 1e-9)) continue;
+      const nd = {x: nx, y: ny, p: np, g, t, f: g + h(nx, ny), prev: cur}; best.set(k, nd); open.push(nd);
     }
   }
   return null;

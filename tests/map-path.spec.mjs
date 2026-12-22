@@ -71,3 +71,11 @@ test('@quick findPath ft equals pathCost of its own path', () => {
     expect(r).not.toBeNull(); expect(pathCost(m, med(0, 0), r.path, [], diag).ft).toBe(r.ft);
   }
 });
+
+test('@quick among paths of the same cost: straight along a row or column, past no foe\'s reach when that is as short, and never a foot longer for it (P23-1, P20-1 c)', () => {
+  const m = makeMap(16, 8), go = (a, b, o = [], mm = m) => findPath(mm, med(...a), { x: b[0], y: b[1] }, o), foe = (x, y) => ({ x, y, sz: 1, hostile: true });
+  for (const [a, b] of [[[11, 3], [6, 3]], [[2, 4], [9, 4]]]) expect(go(a, b).path.every(p => p.y === a[1])).toBe(true);
+  expect(go([4, 1], [4, 7]).path.every(p => p.x === 4)).toBe(true); expect(go([1, 1], [6, 6]).path).toEqual([2, 3, 4, 5, 6].map(i => ({ x: i, y: i })));
+  const by = p => Math.max(Math.abs(p.x - 5), Math.abs(p.y - 3)) <= 1, r = go([2, 4], [9, 4], [foe(5, 3)]); expect(r.ft).toBe(35); expect(r.path.some(by)).toBe(false);
+  const hall = makeMap(16, 8); for (let x = 0; x < 16; x++) setKind(hall, x, 5, 's'); const h = go([2, 4], [9, 4], [foe(5, 3)], hall); expect(h.path.some(by)).toBe(true); expect(h.ft).toBe(35);
+});
