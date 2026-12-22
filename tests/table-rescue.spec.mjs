@@ -37,6 +37,16 @@ test('@quick a lower roll joins this round, a higher one from the next, and the 
   expect(H.t.submit('g/join', { key: 'm:Ghost', total: 3 })).toBe(false); expect(H.t.submit('g/join', { key: 'n:Old Bram', total: 3 }, 'p1')).toBe(false);
 });
 
+test('@quick a new monster with the name of one that fell in an earlier fight joins, at the initiative the tracker shows (run 16, 035)', async () => {
+  const pd = { bag: { characters: [], init: { rows: [{ name: 'Orc 1', total: 12, kind: 'npc' }] } }, monsterInfo: () => ({ speed: 30, attacks: [], mods: { dex: 1 } }), save() {}, attacksOf: () => [] };
+  const T = fight(); T.t.submit('g/down', { key: 'm:Orc 1' }); expect(T.g().enc.phase).toBe('free'); expect(T.g().pos['m:Orc 1']).toBeUndefined(); expect(T.g().enc.down['m:Orc 1']).toBe(true);
+  T.set(g => ({ ...g, enc: { ...g.enc, phase: 'combat', queue: [], order: ['c:a', 'm:Wolf 1', 'c:b'], init: { 'c:a': 15, 'm:Wolf 1': 10, 'c:b': 5 }, turn: 0, round: 1, acts: {} }, pos: { ...g.pos, 'm:Wolf 1': { x: 12, y: 3, sz: 1 } } }));
+  T.t.submit('g/place', { key: 'm:Orc 1', x: 9, y: 5 }); expect(T.g().enc.down['m:Orc 1']).toBeUndefined();
+  tickBots(T.t, T.g(), pd, {}, { rng: () => 0.2, delay: 0 }); await wait(20);
+  expect(T.g().enc.init['m:Orc 1']).toBe(12); expect(T.g().enc.order).toContain('m:Orc 1');
+  const B = fight(); B.set(g => ({ ...g, enc: { ...g.enc, down: { 'm:Orc 1': true } } })); B.t.submit('g/place', { key: 'm:Orc 1', x: 9, y: 5 }); expect(B.g().enc.down['m:Orc 1']).toBe(true);   // moving a body does not wake it
+});
+
 test('@quick a monster that shows up mid-fight joins, and the fight is not over while it waits', async () => {
   const T = fight(); T.t.submit('g/place', { key: 'm:Orc 2', x: 12, y: 3 });
   tickBots(T.t, T.g(), { bag: { init: { rows: [] }, characters: [] }, monsterInfo: () => ({ mods: { dex: 30 } }) }, {}, { rng: () => 0.5, delay: 1e6 });

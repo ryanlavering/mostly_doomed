@@ -213,7 +213,8 @@ function joinLate(t, g, pd, state, opts) {
     if (e.order.includes(k) || e.down[k] || (e.join || []).some(j => j.key === k) || Date.now() - (sent[k] || 0) < 3000) continue;
     sent[k] = Date.now(); let mod = 0;
     try { mod = isAlly(k) ? (g.npcs[k] || {}).mod || 0 : isMonsterKey(k) ? ((pd.monsterInfo(baseName(k.slice(2))) || {}).mods || {}).dex || 0 : Number(((entryOf(g, k) || [0, { card: {} }])[1].card || {}).init) || 0; } catch {}
-    t.submit('g/join', { key: k, total: d20(rng) + mod });
+    const row = k[0] === 'm' && ((pd.bag && pd.bag.init && pd.bag.init.rows) || []).find(x => x.kind !== 'pc' && !x.cid && x.name === k.slice(2)), given = row ? Math.trunc(+row.total) || 0 : 0;   // the initiative the tracker already shows stands, as at the start of a fight (run 16, 035)
+    t.submit('g/join', { key: k, total: given || d20(rng) + mod });
   }
 }
 /** An ally that runs is away once no foe is close or can see it. */

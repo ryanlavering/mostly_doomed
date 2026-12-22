@@ -260,7 +260,8 @@ export const game = {
         const sz = Number.isInteger(d.sz) && d.sz >= 1 && d.sz <= 4 ? d.sz : 1;
         if (a !== dm || !g.map || !keyOk(d.key) || !Number.isInteger(d.x) || !Number.isInteger(d.y) || !(d.fog === true ? stands(g.map, d.x, d.y, sz) && seen(g.map, {x: d.x, y: d.y, sz}) : fits(g.map, d.x, d.y, sz)) || othersOf(g, d.key).some(o => overlaps(d.x, d.y, sz, o))) return g;   // the DM clears a cell before putting a token on it; `fog`: a big monster that comes into view may still be partly in the dark (run 13 friction 035)
         const reach = Number.isInteger(d.reach) && d.reach >= 5 && d.reach <= 30 ? d.reach : 5;
-        return {...g, pos: {...g.pos, [d.key]: {x: d.x, y: d.y, sz, reach}}};
+        const again = d.key[0] === 'm' && !g.pos[d.key] && g.enc && g.enc.down && g.enc.down[d.key], enc = again ? {enc: {...g.enc, down: Object.fromEntries(Object.entries(g.enc.down).filter(([k]) => k !== d.key))}} : {};   // a new monster with the name of one that fell or fled earlier is up, not taken for the dead one (run 16, 035)
+        return {...g, ...enc, pos: {...g.pos, [d.key]: {x: d.x, y: d.y, sz, reach}}};
       }
       case 'g/unplace': {
         if (a !== dm || !g.pos[d.key]) return g;
