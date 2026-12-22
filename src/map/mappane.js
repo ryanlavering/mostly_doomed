@@ -4,6 +4,7 @@ import { stanceWords, standCost, slowed } from '../table/stance.js';
 import { TABLE_CONDS, namesOn } from '../table/conds.js';
 import { originOk } from '../table/spells.js';
 import { designFog } from './provisional.js';
+import { byDanger, nextName, namesInUse, rowOf } from './newmon.js';
 import * as hist from './undo.js';
 import { makeMap, setKind, kindAt, encode, decode, seen, blocks } from './grid.js';
 import { seenByAll } from './los.js';
@@ -48,6 +49,12 @@ export async function bgWhisper(t, from, d, dm, me) {
 const lsKey = t => 'pd.table.map.' + ((t.meta && t.meta.roomId) || 'x');
 /** Everyone the DM can still put on the board: [key, name], characters first, then the tracker's monsters. */
 const freeTokens = g => [...Object.values(g.cards).filter(c => c.card.cid).map(c => ['c:' + c.card.cid, c.card.name]), ...(((host() && host().bag && host().bag.init && host().bag.init.rows) || []).filter(r => r.kind !== 'pc' && !rowCid(Object.values(g.cards), r)).map(r => ['m:' + r.name, r.name]))].filter(([k]) => !g.pos[k]);
+const pool = () => { try { return host().monsterPool() || []; } catch { return []; } };
+/** A monster picked from the packs gets its tracker row when it is placed, not before: a pick that is dropped leaves nothing behind (PD-348.33). */
+function rowForNew(key) {
+  const pd = host(), name = key.slice(2), base = name.replace(/\s+\d+$/, ''), I = pd.bag.init || (pd.bag.init = { round: 1, turn: 0, rows: [] }); if ((I.rows || []).some(r => r.name === name)) return;
+  const rec = pool().find(x => x.name === base); if (!rec) return; I.rows = [...(I.rows || []), rowOf(rec, name)]; try { pd.save(); } catch {} try { if (typeof pd.renderLog === 'function') pd.renderLog(); } catch {}
+}
 const SIZES = { Large: 2, Huge: 3, Gargantuan: 4 };
 /** Squares a side of a monster takes, from its stat block (run 16, 012: a Large snake got one square). */
 const sizeOf = key => { try { return key[0] === 'm' ? SIZES[(host().monsterInfo(key.slice(2).replace(/\s+\d+$/, '')) || {}).size] || 1 : 1; } catch { return 1; } };
@@ -366,8 +373,8 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
     const hit = tokenAt(c); const hint0 = st.hint; st.hint = ''; st.peek = null;
     if (isDM && st.tool === 'place') { if (st.placeKey) { const plan = planPlace(actx(), st.placeKey, c.x, c.y, { hidden: st.hidden, sz: sizeOf(st.placeKey) });
       if (plan.do === 'refuse') { st.hint = plan.hint; return redo(); }
-      if (plan.do === 'stage') { m.staged = { ...(m.staged || {}), [st.placeKey]: plan.pos }; hideRow(st.placeKey); saveLocal(t, m); st.hidden = false; /* one-shot: the next token is visible again (playtest F9) */ if (plan.hint) st.hint = plan.hint; }
-      else t.submit(plan.op.k, plan.op.d);
+      if (plan.do === 'stage') { m.staged = { ...(m.staged || {}), [st.placeKey]: plan.pos }; hideRow(st.placeKey); if (st.placeKey[0] === 'm') rowForNew(st.placeKey); saveLocal(t, m); st.hidden = false; /* one-shot: the next token is visible again (playtest F9) */ if (plan.hint) st.hint = plan.hint; }
+      else { if (st.placeKey[0] === 'm') rowForNew(st.placeKey); t.submit(plan.op.k, plan.op.d); }
       const kin = plan.do === 'submit' && st.placeKey[0] === 'm' ? freeTokens(t.view().game).find(([k]) => k[0] === 'm' && k !== st.placeKey && !(m.staged || {})[k] && k.replace(/\s+\d+$/, '') === st.placeKey.replace(/\s+\d+$/, '')) : null;   // the next one of the same pack is ready to place (run 16, 035)
       st.placeKey = kin ? kin[0] : ''; st.tool = kin ? 'place' : 'move'; if (kin) st.hint = `Next: ${kin[1]}. Tap its cell, or tap Move to stop.`; } return redo(); }
     if (isDM && st.tool === 'remove') { const sg = stagedAt(c); if (sg) { const { [sg[0]]: _, ...rest } = m.staged; m.staged = rest; saveLocal(t, m); return redo(); } if (hit) t.submit('g/unplace', { key: hit[0] }); return; }
@@ -411,8 +418,10 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
     kids.push($('div', { class: 'row', style: 'flex-wrap:wrap' }, ...TOOLS.filter(([k]) => MAIN.includes(k)).map(([k, label]) => $('button', { class: 'small' + (st.tool === k ? ' primary' : ''), onclick: () => { st.tool = k; st.sel = null; redo(); } }, label)), paint, ...undoBtns));
     if (st.tool === 'place') {
       const free = freeTokens(g);
-      const sel = $('select', { 'aria-label': 'Token to place', onchange: () => { st.placeKey = sel.value; } }, $('option', { value: '' }, 'Pick a token, then tap the map…'), ...free.map(([k, n]) => $('option', Object.assign({ value: k }, k === st.placeKey ? { selected: '' } : {}), n)));
+      const sel = $('select', { 'aria-label': 'Token to place', onchange: () => { st.placeKey = sel.value; redo(); } }, $('option', { value: '' }, 'Pick a token, then tap the map…'), ...free.map(([k, n]) => $('option', Object.assign({ value: k }, k === st.placeKey ? { selected: '' } : {}), n)));
+      const isNew = !!st.placeKey && st.placeKey[0] === 'm' && !free.some(([k]) => k === st.placeKey), base = isNew ? st.placeKey.slice(2).replace(/\s+\d+$/, '') : '', groups = byDanger(pool());
       kids.push($('div', { class: 'row' }, sel, $('label', { class: 'muted' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': 'Place hidden', onchange: e => { st.hidden = e.target.checked; } }, st.hidden ? { checked: '' } : {})), ' Hidden (only you see it until revealed)')));
+      if (groups.length) kids.push($('div', { class: 'row' }, $('select', { 'aria-label': 'New monster', style: 'flex:1;min-width:0', onchange: e => { const n = e.target.value, I = host().bag && host().bag.init; st.placeKey = n ? 'm:' + nextName(n, namesInUse(g, I && I.rows, m.staged)) : ''; st.hint = n ? `${st.placeKey.slice(2)}: tap its cell.` : ''; redo(); } }, $('option', { value: '' }, 'Or a new monster…'), ...groups.map(([cr, names]) => $('optgroup', { label: 'CR ' + cr }, ...names.map(n => $('option', Object.assign({ value: n }, n === base ? { selected: '' } : {}), n)))))));
     }
     tools.push($('div', { class: 'row' }, $('button', { class: 'small', onclick: () => { hist.begin(m); m.unrevealed = []; m.losSeen = []; hist.end(m); saveLocal(t, m); redo(); } }, 'Reveal all'), $('button', { class: 'small', onclick: () => { hist.begin(m); m.unrevealed = Array.from({ length: m.w * m.h }, (_, i) => (i % m.w) + ',' + Math.floor(i / m.w)); hist.end(m); saveLocal(t, m); redo(); } }, 'Hide all'),
       $('label', { class: 'muted' }, $('input', Object.assign({ type: 'checkbox', onchange: e => { st.free = e.target.checked; } }, st.free ? { checked: '' } : {})), ' Free move (no rules)'),

@@ -1,4 +1,5 @@
 /* PD-342 E3: the Encounter card for the table drawer: start, free-movement queue, initiative, turns, end. Pure view over g.enc (see encounter.js). */
+import { nextName, namesInUse } from '../map/newmon.js';
 import { activeKey, combatants, isOut } from './encounter.js';
 import { host } from './host.js';
 import { lockBonus } from './locks.js';
@@ -57,7 +58,8 @@ export function populate(t, g, pd, rng = Math.random) {
   const picks = pickMonsters(pd.monsterPool(), lv, rng, { avoid: recent }), taken = Object.values(g.pos);
   const spots = place(map, picks.map(m => ({ sz: SIZE[m.size] || 1 })), start, rng, { taken }), counts = {}, rows = [], hidden = [];
   recent.push(...picks.map(m => m.name)); recent.splice(0, Math.max(0, recent.length - 6));
-  picks.forEach((m, i) => { if (!spots[i]) return; const n = counts[m.name] = (counts[m.name] || 0) + 1, name = `${m.name} ${n}`; hidden.push({ key: 'm:' + name, x: spots[i].x, y: spots[i].y, sz: SIZE[m.size] || 1 }); rows.push({ name, total: 0, kind: 'npc', ac: m.ac, hp: { cur: m.hp, max: m.hp } }); });
+  const inUse = namesInUse(g, pd.bag.init && pd.bag.init.rows);   // a Goblin 1 the DM placed by hand keeps its name to itself
+  picks.forEach((m, i) => { if (!spots[i]) return; counts[m.name] = (counts[m.name] || 0) + 1; const name = nextName(m.name, [...inUse, ...rows.map(r => r.name)]); hidden.push({ key: 'm:' + name, x: spots[i].x, y: spots[i].y, sz: SIZE[m.size] || 1 }); rows.push({ name, total: 0, kind: 'npc', ac: m.ac, hp: { cur: m.hp, max: m.hp } }); });
   const init = pd.bag.init || (pd.bag.init = { round: 1, turn: 0, rows: [] }); init.rows = [...(init.rows || []), ...rows]; try { pd.save(); } catch {}
   const used = Object.values(g.pos).concat(spots.filter(Boolean)), r = rewardSpot(map, start, used), what = rewardFor(lv, rng), loot = [];
   if (r) loot.push({ id: 'reward', x: r.x, y: r.y, kind: 'loot', label: what });
