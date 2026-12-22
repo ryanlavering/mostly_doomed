@@ -56,7 +56,7 @@ function away(g, key, foes, budgetFt, diag) {
 export function plan(g, me, opts = {}) {
   const key = me.key, steps = [], diag = (g.mode && g.mode.diag) || '555', pos = g.pos[key];
   if (!pos || !g.map) return [{t: 'endturn'}];
-  const foes = foesOf(g, key), role = me.role || 'melee', hurt = me.hp <= Math.ceil(me.maxHp / 4);
+  const foes = foesOf(g, key), role = me.role || 'melee', hurt = key[0] !== 'n' && me.hp <= Math.ceil(me.maxHp / 4);   // a rescued captive told to fight stands, however hurt: the DM decides when they run (run 13 friction 019)
   if (!foes.length) return [{t: 'endturn'}];
   if (me.flee) {   // a rescued captive who does not fight: away from every foe, by Disengage when one is next to it, else at a dash
     const close = Math.min(...foes.map(f => gap(pos, g.pos[f]))) <= 5, sp = me.speed || 30, pals = alliesOf(g, key).filter(k => k[0] === 'c').map(k => g.pos[k]);
