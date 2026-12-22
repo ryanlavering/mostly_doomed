@@ -1,0 +1,19 @@
+{
+ "about": "Two phones and no map yet. The DM picks sample maps, which start dark (PD-339). Ben plays Vex.",
+ "seed": 1708,
+ "phones": 2,
+ "player": "vex",
+ "noMap": true,
+ "expect": [
+  "The player's first view of each sample map has the lit entrance in sight without tapping Fit",
+  "A character placed on a dark square shows for the player at once and lights what it sees",
+  "Walking into the dark opens rooms as they are seen; nothing beyond a closed door shows",
+  "'Use sample map' turns reveal by line of sight on, and the DM can tell"
+ ],
+ "aims": [
+  "Each sample map, one after the other: a shot of the player's phone as it opens, untouched",
+  "The DM places Vex on a lit square and Rook on a dark one: what each phone shows",
+  "Populate, start the encounter, Ben walks from the entrance to a door, opens it, goes on: what opens, and does anything beyond a closed door show too early",
+  "Does the DM understand from the screen why the map is dark, and how to switch it off?"
+ ]
+}

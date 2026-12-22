@@ -21,6 +21,11 @@ export function buildStorage(scene) {
   let playerBag = null;
   if (scene.phones === 2) { playerBag = JSON.stringify({ ...bag, characters: bag.characters.filter(c => c.id === scene.player), init: { round: 1, turn: 0, rows: [] } }); T.ops = T.ops.filter(o => !(o.k === 'g/seat' && o.d.card.cid === scene.player)); bag.characters = bag.characters.filter(c => c.id !== scene.player); }   // the player's phone brings that character itself
   if (scene.paused !== false) T.ops.push({ a: base.loopbackId, k: 'g/pause', d: { on: true } });   // the bots wait until the DM resumes: an agent needs a minute to read
+  if (scene.noMap) {   // before any map: the DM still has to choose one
+    T.ops = T.ops.filter(o => ['create', 'g/dm', 'g/seat'].includes(o.k)); T.ops.forEach((o, i) => { o.s = o.l = i + 1; }); T.lamport = T.ops.length; delete s[mapKey]; bag.init.rows = [];
+    put('game_table/v1', T); put('prettydice.bag.v1', bag); for (const k in s) if (typeof s[k] !== 'string') s[k] = JSON.stringify(s[k]);
+    return { storage: { ...s, ...(scene.storage || {}) }, query: base.query.replace(/seed=\d+/, 'seed=' + (scene.seed || 1)), dmId: base.loopbackId, meta: T.meta, playerBag };
+  }
   const m = squares(map.enc), taken = {}, stand = (n, x, y, z = 1) => { for (let i = 0; i < z; i++) for (let j = 0; j < z; j++) { const k = m.at(x + i, y + j), c = `${x + i},${y + j}`; if (!k || k === 's') throw new Error(`${n} stands in a wall at ${c}`); if (taken[c]) throw new Error(`${n} and ${taken[c]} both stand at ${c}`); taken[c] = n; } };
   for (const o of T.ops) if (o.k === 'g/place' && o.d.key[0] === 'c') stand(o.d.key, o.d.x, o.d.y); for (const [k, p] of Object.entries(map.staged || {})) stand(k, p.x, p.y, p.sz);   // run 18: a Ghoul in a wall was moved next door by the app
   T.ops.forEach((o, i) => { o.s = o.l = i + 1; }); T.lamport = T.ops.length;
