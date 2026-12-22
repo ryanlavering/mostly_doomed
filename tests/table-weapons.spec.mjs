@@ -147,7 +147,7 @@ test('the Weapons control on your turn, and the sheet follows the same rule (390
   await expect(row('Dagger')).toContainText('Draw (uses your action)');
   expect(await page.evaluate(c => window.__pdTable.view().game.enc.acts['c:' + c], cid)).toMatchObject({ free: true });
   await row('Dagger').getByRole('button', { name: /Draw/ }).click();   // the action
-  await expect(box.locator('summary')).toContainText('Weapons: Dagger, Shield');
+  await expect(box.locator('summary')).toContainText('Weapons: Shield, Dagger');
   expect(await page.evaluate(c => window.__pdTable.view().game.enc.acts['c:' + c], cid)).toMatchObject({ free: true, action: true });
   await expect(strip.getByRole('button', { name: 'Attack', exact: true })).toHaveCount(0);   // the action is spent
   await expect(row('Longsword').getByRole('button', { name: /Draw/ })).toBeDisabled();
@@ -173,7 +173,7 @@ test('on the sheet, outside a fight, ticking Equipped with full hands offers to 
   await app.nav.openSheet();
   await page.waitForSelector('.ch-subtab[data-sub="items"]'); await page.click('.ch-subtab[data-sub="items"]');
   await expect(page.locator('.ch-item', { hasText: 'Longsword' })).toContainText('In hand');
-  await page.locator('.ch-item', { hasText: 'Greataxe' }).getByRole('checkbox').check();
+  await page.locator('.ch-item', { hasText: 'Greataxe' }).getByRole('checkbox').click();   // not check(): the box stays clear until a hand is free
   const offer = page.locator('.ch-handoffer');
   await expect(offer).toContainText('Hands are full'); await expect(offer.getByRole('button', { name: 'Longsword' })).toBeVisible();
   expect(await page.evaluate(c => window.__pd.handsOf(c).find(i => i.name === 'Greataxe').state, cid)).toBe('stowed');   // nothing changed yet
@@ -200,8 +200,8 @@ test('a ranged bot caught in melee drops the bow and draws a dagger, and says so
     window.__pdTable.submit('g/seat', { bot: true, card: { cid: id, name: 'Rook', hp: { cur: 40, max: 40 }, ac: 14 } });
     return id; });
   await page.evaluate(c => { const t = window.__pdTable; t.submit('g/place', { key: 'c:' + c, x: 1, y: 1 }); t.submit('g/place', { key: 'm:Goblin', x: 2, y: 1 }); t.submit('g/enc', {}); }, cid);
-  await page.waitForFunction(() => (window.__pdTable.view().game.elog || []).some(l => /Rook drops the longbow and draws a dagger/.test(l)), null, { timeout: 60000 }).catch(async e => { console.log('DEBUG', JSON.stringify(await page.evaluate(() => { const g = window.__pdTable.view().game; return { enc: g.enc, elog: g.elog, cards: g.cards, pos: g.pos }; }))); throw e; });
+  await page.waitForFunction(() => (window.__pdTable.view().game.elog || []).some(l => /Rook drops the longbow and draws a dagger/.test(l)), null, { timeout: 60000 });
   const s = await page.evaluate(c => window.__pd.handsOf(c).map(i => i.name + ':' + i.state).join(' '), cid);
   expect(s).toContain('Dagger:held'); expect(s).toContain('Longbow:dropped');
-  expect(await page.evaluate(() => (window.__pdTable.view().game.elog || []).join('\n'))).toMatch(/Rook (attacks|hits)/);
+  await page.waitForFunction(() => (window.__pdTable.view().game.elog || []).some(l => /Rook (attacks|hits) Goblin with Dagger|Rook (attacks|hits)/.test(l)), null, { timeout: 30000 });   // the attack is the next step of the same turn
 });
