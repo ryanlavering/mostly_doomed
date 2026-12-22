@@ -2,7 +2,9 @@
 import { activeKey, combatants, isOut } from './encounter.js';
 import { host } from './host.js';
 import { lockBonus } from './locks.js';
-import { hpControl } from './hppane.js';
+import { hpControl, hpOf } from './hppane.js';
+import { applyEffect, rollDice } from './botrun.js';
+import { askCheck } from './triespane.js';
 import { stanceWords, stanceOf } from './stance.js';
 import { TABLE_CONDS, marksOn } from './conds.js';
 import { takeRest } from './restpane.js';
@@ -152,6 +154,12 @@ export function renderEnc({ table: t, g, me, isDM, $ }) {
     if (!ch || !ch.hp || !mineTok.includes(k) || isOut(g, k) || !pd.hasPotion || !pd.hasPotion(cid) || hp() >= ch.hp.max) return null;
     return $('button', { class: 'small', 'data-sip': k, onclick: () => { const was = hp(); if ((pd.drinkPotion(cid) || {}).ok) t.submit('g/eact', { key: k, act: 'action', did: 'potion', n: Math.max(0, hp() - was) }); t.emit('state'); } }, 'Drink potion');
   };
+  const give = to => {   // a potion for a hurt companion beside you, between fights (run 14, 016)
+    const pd = host(), hp = hpOf(g, to, pd, me, isDM); if (!pd || !pd.hasPotion || !pd.giveAwayPotion || !hp || hp.cur >= hp.max || ((g.dying || {})[to] || {}).st === 'dead') return null;
+    const p = g.pos[to], from = mineTok.find(k => { const q = g.pos[k]; return k !== to && !isOut(g, k) && ((pd.bag || {}).characters || []).some(c => c.id === k.slice(2)) && pd.hasPotion(k.slice(2)) && Math.max(Math.abs(p.x - q.x), Math.abs(p.y - q.y)) <= 1; }); if (!from) return null;
+    const say = text => isDM ? t.submit('g/elog', { text }) : t.submit('g/roll', { roll: { label: text.slice(0, 60), notation: 'bot', total: 0, faces: [], detail: text.slice(0, 120) } });
+    return $('button', { class: 'small', 'data-give': to, title: `From ${who(from)}, who is next to them`, onclick: () => { if (!(pd.giveAwayPotion(from.slice(2)) || {}).ok) return; const n = rollDice('2d4+2'); applyEffect(t, t.view().game, to, { heal: n }, pd, `${who(from)} gives ${who(to)} a healing potion (${n} HP)`, say, isDM); t.emit('state'); } }, `Potion from ${who(from)}`);
+  };
   const allyRows = e.phase !== 'combat' ? [] : Object.entries(g.npcs || {}).map(([nk, n]) => {   // rescued captives while the fight goes on (PD-363)
     const act = e.order[e.turn], out = !!e.down[nk], mineAct = mineTok.includes(act), next = !n.by && g.pos[nk] && mineAct && Math.max(Math.abs(g.pos[act].x - g.pos[nk].x), Math.abs(g.pos[act].y - g.pos[nk].y)) <= (g.pos[act].sz || 1);
     const b = (label, op, d) => $('button', { class: 'small', onclick: () => t.submit(op, d) }, label);
@@ -168,7 +176,8 @@ export function renderEnc({ table: t, g, me, isDM, $ }) {
     kids.push($('p', { class: 'muted' }, e.queue.length ? 'Queued moves, oldest first:' : 'Move your token on the board; the DM releases each move. Bots move by themselves.'));
     for (const q of e.queue) kids.push($('div', { class: 'prow' }, $('div', { class: 'nm' }, `${who(q.key)} to ${q.path[q.path.length - 1].x},${q.path[q.path.length - 1].y}`),
       isDM ? $('button', { class: 'small', onclick: () => t.submit('g/unqueue', { id: q.id }) }, 'Retract') : null));   // a player retracts from the Now strip
-    for (const k of Object.keys(g.pos).filter(x => x[0] === 'c')) { const [hpb, hpe] = hpControl({ table: t, g, me, isDM, pd: host(), $ }, k); if (hpb) kids.push($('div', { class: 'prow' }, $('div', { class: 'nm' }, who(k)), sip(k), hpb)); if (hpe) kids.push(hpe); }   // HP from the table (PD-357)
+    for (const k of Object.keys(g.pos).filter(x => x[0] === 'c')) { const [hpb, hpe] = hpControl({ table: t, g, me, isDM, pd: host(), $ }, k); if (hpb) kids.push($('div', { class: 'prow' }, $('div', { class: 'nm' }, who(k)), sip(k), give(k), hpb)); if (hpe) kids.push(hpe); }   // HP from the table (PD-357)
+    if (isDM) kids.push(askCheck({ t, g, $ }));
     if (isDM) kids.push($('div', { class: 'row' }, $('button', { class: 'small', onclick: () => endEncounter(t, g) }, 'End encounter')));   // Next move is in the Now strip
   } else if (e.phase === 'rolling') {
     kids.push($('p', { class: 'muted' }, isDM ? 'Rolling initiative for the party and the monsters in view…' : 'The DM is rolling initiative.'));

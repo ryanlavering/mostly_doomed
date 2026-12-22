@@ -4,6 +4,7 @@ import { twoPlayers, until } from './helpers/table.mjs';
 import { game } from '../src/table/pd-game.js';
 import { encode, makeMap } from '../src/map/grid.js';
 import { capture, restoreOp } from '../src/table/snapshot.js';
+import { lastLines } from '../src/table/now.js';
 import { edges, edgeText, usesUp } from '../src/table/stance.js';
 
 let n = 0; const red = (g, k, d, a = 'p1') => game.reduce(g, { k, d, a, s: ++n }, { host: 'dm', isActive: () => true });
@@ -40,6 +41,30 @@ test('@quick the DM decides the cost; only the DM rules; no idea from the dying,
   expect(red(g, 'g/tryres', { id: id(g), act: 'yes', cost: 'none' }, 'p1')).toBe(g); for (const o of [{ skill: 'juggling', dc: 10 }, { skill: 'stealth', dc: 99 }, { skill: 'stealth' }]) expect(r({ act: 'check', ...o })).toBe(g);
   const f = fight(); expect(red(f, 'g/try', { key: 'c:a', text: 'x' }, 'p2')).toBe(f); expect(say(f, '   ')).toBe(f); expect(say(f, 'y'.repeat(500)).tries[0].text.length).toBe(160); const down = { ...f, dying: { 'c:a': { st: 'dying', s: 0, f: 0 } } }; expect(say(down)).toBe(down);
   expect(red(g, 'g/leave', {}, 'dm').tries).toEqual([]); expect(red(g, 'g/restore', restoreOp(capture(fight())), 'dm').tries).toEqual([]);
+});
+
+test('@quick the DM can ask for a check nobody announced; only the DM, one at a time (run 14, 002)', () => {
+  const f = { ...fight(), enc: { phase: 'free', order: [], down: {}, queue: [] } }, ask = (g, a = 'dm', check = { skill: 'perception', dc: 12 }) => red(g, 'g/try', { key: 'c:a', text: 'listen at the door', check }, a);
+  let g = ask(f); expect(g.tries[0]).toMatchObject({ st: 'roll', skill: 'perception', dc: 12, cost: 'none' }); expect(g.elog.at(-1)).toBe('The DM asks Vex for Perception: listen at the door'); expect(ask(g)).toBe(g);
+  expect(ask(f, 'p1')).toBe(f); for (const c of [null, {}, { skill: 'juggling', dc: 12 }, { skill: 'stealth', dc: 99 }]) expect(ask(f, 'dm', c)).toBe(f);
+  g = red(g, 'g/tryroll', { id: id(g), total: 14 }); expect(g.tries[0].st).toBe('pass'); g = red(g, 'g/tryres', { id: id(g), act: 'tell', note: 'Two voices.' }, 'dm'); expect(g.elog.at(-1)).toBe('Vex: Two voices.');
+});
+test('@quick a natural 20 on a death save, or a death, keeps its place in the strip', () => {
+  expect(lastLines(['a', 'b', 'c', 'd'])).toEqual(['b', 'c', 'd']); expect(lastLines(['Vex: death save 20. Awake again', 'b', 'c', 'd'])).toEqual(['Vex: death save 20. Awake again', 'c', 'd']);
+  expect(lastLines(['Rook is killed outright.', 'b'])).toEqual(['Rook is killed outright.', 'b']); expect(lastLines(['Vex: death save 2 (0 successes, 1 failure).', 'b', 'c', 'd'])).toEqual(['b', 'c', 'd']); expect(lastLines([])).toEqual([]);
+});
+
+test('two devices: in free movement the DM asks for Perception, and a hurt companion gets a potion', async ({ app, page, context }) => {
+  test.setTimeout(90000); const b = await twoPlayers(app, page, context); for (const p of [page, b]) await p.setViewportSize({ width: 390, height: 844 }); await page.getByRole('button', { name: 'Create map' }).click(); await until(b, () => !!window.__pdTable.view().game.map);
+  await page.evaluate(() => { const t = window.__pdTable; t.submit('g/place', { key: 'c:thorn', x: 1, y: 1 }); t.submit('g/enc', {}); });
+  const box = page.locator('#tabledrawer [data-askcheck]'), pl = b.locator('#tabledrawer [data-tries]'); await box.locator('summary').click(); await box.getByLabel('What the check is for').fill('listen at the door'); await box.getByLabel('DC of the check').selectOption('10');
+  await page.evaluate(() => window.__pdTable.submit('g/elog', { text: 'something else' })); await expect(box.getByLabel('What the check is for')).toHaveValue('listen at the door'); await box.scrollIntoViewIfNeeded(); await page.screenshot({ path: 'test-results/shots/pd417-askcheck-390.png' });
+  expect(await page.evaluate(() => { const x = document.querySelector('#tabledrawer'); return x.scrollWidth - x.clientWidth; })).toBeLessThanOrEqual(1);
+  await box.getByRole('button', { name: 'Ask' }).click(); await pl.getByRole('button', { name: 'Roll Perception' }).click(); await expect(pl).toContainText(/You rolled -?\d+/);
+  const cid = await page.evaluate(() => { const pd = window.__pd, c = { ...structuredClone(pd.bag.characters.find(c => c.id === 'thorn') || {}), id: 'giver', name: 'Giver', items: [{ id: 'pot1', name: 'Healing potion', type: 'potion', uses: 1, notes: 'Heals 2d4+2 HP.' }] }; if (!c.hp) c.hp = { cur: 9, max: 9 }; pd.bag.characters.push(c); pd.save(); return c.id; });
+  await page.evaluate(cid => { const t = window.__pdTable; t.submit('g/seat', { card: { cid, name: 'Giver', hp: { cur: 9, max: 9 } } }); t.submit('g/place', { key: 'c:' + cid, x: 2, y: 1 }); }, cid); await until(page, () => !!window.__pdTable.view().game.pos['c:giver']);
+  await page.locator('#tabledrawer [data-give="c:thorn"]').click(); await until(page, () => window.__pdTable.view().game.elog.some(x => /Giver gives Thorn a healing potion \(\d+ HP\)/.test(x))); await until(page, () => window.__pdTable.view().game.fx.some(f => f.kind === 'heal' && f.key === 'c:thorn'));
+  await expect(page.locator('#tabledrawer [data-give]')).toHaveCount(0);   // one potion, one use
 });
 
 test('two devices: the player tells the DM from the palette, the DM asks for a check, the player rolls, the DM says what happens', async ({ app, page, context }) => {

@@ -8,6 +8,9 @@ import { slowed } from './stance.js';
 
 const isMonster = k => typeof k === 'string' && k[0] === 'm';
 const cardEntry = (g, key) => Object.entries(g.cards || {}).find(([, c]) => c.card.cid === String(key).slice(2));
+/** The last lines of the event list for the strip. What decides over a life (a natural 20 on a death save, a death) keeps its place while it is still in the list (run 11). */
+const NEWS = /death save 20\b|killed outright|: dead\.$/;
+export function lastLines(log, n = 3) { const last = (log || []).slice(-n), old = (log || []).slice(0, -n).filter(l => NEWS.test(l)).at(-1); return old ? [old, ...last.slice(1)] : last; }
 export const nameOf = (g, k) => k[0] === 'c' ? ((cardEntry(g, k) || [])[1] || {card: {}}).card.name || '?' : String(k).slice(2);
 const ownKey = (g, me, k) => k[0] === 'c' && !!g.cards[me] && g.cards[me].card.cid === k.slice(2);
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;

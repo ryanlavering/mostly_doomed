@@ -145,7 +145,7 @@ export const game = {
         return a === dm && l && l.known ? {...g, loot: g.loot.map(q => q === l ? {...q, fact: String(d.text || '').slice(0, 120)} : q)} : g;
       }
       case 'g/elog': {   // PD-348 run 5: a short public line about what just happened (a bot's or monster's attack, a heal); the DM's device writes it so every device can read the last few
-        const text = typeof d.text === 'string' ? d.text.replace(/\s+/g, ' ').trim().slice(0, 140) : '';
+        const text = typeof d.text === 'string' ? d.text.replace(/\s+/g, ' ').trim().slice(0, 300) : '';   // room for an attack with a rider (run 15, 034)
         return a === dm && text ? {...g, elog: [...(g.elog || []), text].slice(-8)} : g;
       }
       case 'g/exdone': {   // the DM closes a look (after telling what it showed, or after a failure)

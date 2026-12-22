@@ -21,6 +21,10 @@ export function reduceTries(g, op, ctx, h) {   // h: {dm, owns}
       const text = clean(d.text, TRY_MAX), key = typeof d.key === 'string' ? d.key : '', c = Object.values(g.cards || {}).find(q => !q.away && q.card && 'c:' + q.card.cid === key);
       if (!text || !c || !g.pos[key] || !(isDM || h.owns(g, a, key)) || (g.dying && g.dying[key]) || list.some(t => t.key === key && OPEN.includes(t.st))) return g;   // one idea at a time
       const name = String(c.card.name || '?').slice(0, 40);
+      if (d.check !== undefined) {   // the DM asks for a check nobody announced: listening at a door, a sound in the dark (run 14, 002)
+        const q = d.check; if (!isDM || !isObj(q) || !SKILLS.includes(q.skill) || !Number.isInteger(q.dc) || q.dc < 1 || q.dc > 40) return g;
+        return say({...g, tries: [...list.filter(t => t.key !== key), {id: a + ':' + op.s, a, key, name, text, st: 'roll', cost: 'none', skill: q.skill, dc: q.dc}].slice(-12)}, `The DM asks ${name} for ${capital(q.skill)}: ${text}`);
+      }
       return say({...g, tries: [...list.filter(t => t.key !== key), {id: a + ':' + op.s, a, key, name, text, st: 'ask'}].slice(-12)}, `${name} tries something: ${text}`);
     }
     case 'g/tryres': {   // the DM's ruling

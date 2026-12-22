@@ -22,9 +22,11 @@ From run 14: no Perception check to call for in free movement (listen at a door)
 From run 15: taking a row out of the tracker leaves its token on the map; Try the lock does not say it costs the action, and its result is only under Doors; settled save cards pile up; the Undo toast covers the sheet; long attack text is cut in the event list.
 
 Done 2026-12-22 (second batch): dismissing XP and moving on without a captive ask first; card Close buttons and the panel's Close have their own names; settled save cards go when the turn passes; Try the lock says it takes the action, and its result is in the event list during a fight.
-Still open: the More panel over the map on a phone; a natural 20 scrolling out of the strip; a Perception check in free movement; a potion for a companion outside a fight; the Undo toast over the sheet; long attack text cut.
+Still open: the More panel over the map on a phone; the Undo toast over the sheet, and how long it stays.
 
 Done 2026-12-22 (third batch): a killing blow is told once, the damage first; a monster taken out of the tracker while its token stands gets a line with "Take off the map" on the DM's encounter card.
+
+Done 2026-12-22 (fourth batch): in free movement the DM has "Ask for a check" (who, skill, DC, what for); a hurt character next to somebody with a healing potion gets a "Potion from ..." button; a natural 20 on a death save, or a death, keeps its place in the strip while it is in the list; an event line may be 300 characters long (it was cut at 140).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

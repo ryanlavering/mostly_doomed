@@ -3,6 +3,7 @@ import { OPEN, SKILLS, TRY_MAX, capital } from './tries.js';
 import { rollCheck } from './exam.js';
 
 const pick = ($, label, keep, list, cur) => $('select', { 'aria-label': label, 'data-keep': keep }, ...list.map(([v, n]) => $('option', Object.assign({ value: v }, v === cur ? { selected: '' } : {}), n)));
+let askOpen = false;
 const ticked = new Set();   // the DM's tick survives the redraw of the drawer
 /** The box in the palette (or anywhere): says it to the DM. `cur` is this character's open idea, if any. */
 export function tryBox({ t, g, key, $ }) {
@@ -10,6 +11,14 @@ export function tryBox({ t, g, key, $ }) {
   const inp = $('input', { type: 'text', 'aria-label': 'Something else', 'data-keep': 'try:' + key, maxlength: TRY_MAX, placeholder: 'Swing from the chandelier…' }), go = () => { const text = inp.value.trim(); if (!text) { inp.focus(); return; } inp.value = ''; t.submit('g/try', { key, text }); };
   inp.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
   return $('div', { class: 'trybox' }, inp, $('button', { class: 'small', onclick: go }, 'Tell the DM'));
+}
+/** The DM asks somebody for a check in free movement: who, the skill, the DC, what for. */
+export function askCheck({ t, g, $ }) {
+  const who = Object.keys(g.pos).filter(k => k[0] === 'c' && !(g.dying && g.dying[k]) && !(g.tries || []).some(x => x.key === k && OPEN.includes(x.st))); if (!who.length) return null;
+  const name = k => ((Object.values(g.cards).find(c => 'c:' + c.card.cid === k) || {}).card || {}).name || '?';
+  const w = pick($, 'Who rolls', 'askwho', who.map(k => [k, name(k)]), who[0]), skill = pick($, 'Skill to ask for', 'askskill', SKILLS.map(s => [s, capital(s)]), 'perception'), dc = pick($, 'DC of the check', 'askdc', [5, 10, 15, 20, 25, 30].map(v => [String(v), 'DC ' + v]), '15');
+  const what = $('input', { type: 'text', 'aria-label': 'What the check is for', 'data-keep': 'askwhat', maxlength: TRY_MAX, placeholder: 'What for? (listen at the door…)' });
+  return $('details', Object.assign({ 'data-askcheck': '', ontoggle: ev => { askOpen = ev.target.open; } }, askOpen ? { open: '' } : {}), $('summary', {}, 'Ask for a check'), $('div', { class: 'row' }, w, dc), $('div', { class: 'row' }, skill), what, $('button', { class: 'small', onclick: () => { const text = what.value.trim() || `${capital(skill.value)} check`; what.value = ''; askOpen = false; t.submit('g/try', { key: w.value, text, check: { skill: skill.value, dc: +dc.value } }); } }, 'Ask'));
 }
 export function renderTries({ table: t, g, me, isDM, pd, $ }) {
   const mine = k => !!g.cards[me] && 'c:' + g.cards[me].card.cid === k, rows = [];
@@ -34,5 +43,5 @@ export function renderTries({ table: t, g, me, isDM, pd, $ }) {
       else row(x.st === 'no' ? `The DM says no.${x.note ? ' ' + x.note : ''}` : x.st === 'yes' ? `The DM allows it.${x.note ? ' ' + x.note : ''}` : x.note || 'Done.', close('OK'));
     }
   }
-  return rows.length ? $('div', { class: 'card', 'data-tries': '' }, $('h2', {}, isDM ? 'A player tries something' : 'What you are trying'), ...rows) : null;
+  return rows.length ? $('div', { class: 'card', 'data-tries': '' }, $('h2', {}, isDM ? ((g.tries || []).every(x => x.st === 'roll' || x.a === me) ? 'Checks' : 'A player tries something') : 'What you are trying'), ...rows) : null;
 }

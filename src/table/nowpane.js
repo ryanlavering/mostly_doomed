@@ -7,7 +7,7 @@ import { lockBonus } from './locks.js';
 import { castForm } from './spellpane.js';
 import { tryBox } from './triespane.js';
 import { legalActions, likeliest } from './palette.js';
-import { nowState, nameOf, plays } from './now.js';
+import { nowState, nameOf, plays, lastLines } from './now.js';
 import { handsPlan, doHand } from './hands.js';
 import { activeKey, tidOf, reactionSpent } from './encounter.js';
 import { playTurn, paceOf, baseName } from './botrun.js';
@@ -110,7 +110,7 @@ export function renderNow({ table: t, g, me, isDM, $, opts = {} }) {
   if (e && e.phase === 'combat' && !e.defeat) for (const k of e.order) if (k !== act && k[0] === 'c' && stanceOf(g, k).ready && !reactionSpent(g, k) && plays(g, k, me, { isDM, autoMon: opts.autoMon }) === 'me') line2.push(readyBox({ t, g, key: k, $, note }));
   if (mine) { const hb = handsBox({ t, g, act, $, say: opts.say }); if (hb) line2.push(hb); }
   if (you.length) line2.push($('div', { class: 'row nowwait' }, $('span', {}, `Waiting for you: ${you.map(w => w.text).join(', ')}.`), $('button', { class: 'small primary', onclick: () => { const el = document.querySelector('#tabledrawer [data-pending]'); if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } }, 'Show')));
-  if (e && e.phase === 'combat' && (g.elog || []).length) line2.unshift($('div', { class: 'muted nowlast', role: 'status' }, ...g.elog.slice(mem.allLog ? -8 : -3).map(l => $('span', { style: 'display:block' }, l)), g.elog.length > 3 ? $('button', { class: 'linkbtn', onclick: () => { mem.allLog = !mem.allLog; t.emit('state'); } }, mem.allLog ? 'Show less' : 'What happened before') : null));   // what just happened, in view without scrolling (PD-359)
+  if (e && e.phase === 'combat' && (g.elog || []).length) line2.unshift($('div', { class: 'muted nowlast', role: 'status' }, ...(mem.allLog ? g.elog.slice(-8) : lastLines(g.elog)).map(l => $('span', { style: 'display:block' }, l)), g.elog.length > 3 ? $('button', { class: 'linkbtn', onclick: () => { mem.allLog = !mem.allLog; t.emit('state'); } }, mem.allLog ? 'Show less' : 'What happened before') : null));   // what just happened, in view without scrolling (PD-359)
   if (mem.note && mem.note.until > Date.now() && mem.note.sig === spot()) line2.push($('p', { class: 'nownote', role: 'alert' }, mem.note.n));
   if (now.waiting.table.length) line2.push($('p', { class: 'muted nowtable' }, `Waiting on ${now.waiting.table.join('; ')}.`));
   return $('div', { 'data-now': '', 'data-stage': now.stage, role: 'region', 'aria-label': 'Now' },
