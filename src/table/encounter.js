@@ -151,7 +151,8 @@ export function reduceEnc(g, op, ctx, h) {   // h: {dm, owns(g, a, key), keyOk}
       for (const r of d.rolls) if (isObj(r) && ok.has(r.key) && !seenK.has(r.key) && Number.isFinite(r.total)) { seenK.add(r.key); rows.push({key: r.key, total: r.total}); }
       if (!rows.length) return g;
       rows.sort((x, y) => y.total - x.total);   // stable: ties keep submitted order (the DM breaks them)
-      return {...g, enc: {...e, phase: 'combat', order: rows.map(r => r.key), init: Object.fromEntries(rows.map(r => [r.key, r.total])), turn: 0, round: 1, acts: {}, queue: []}, reacted: {}, award: null};   // the next fight starts: an unclaimed offer for the last one is gone
+      const n = (g.combats | 0) + 1;   // each fight has its number: turn ids repeat from fight to fight, so nothing kept by turn or round may outlive one (run 10 friction 017: movement used in the last fight was still counted)
+      return {...g, combats: n, use: {}, oa: [], enc: {...e, n, phase: 'combat', order: rows.map(r => r.key), init: Object.fromEntries(rows.map(r => [r.key, r.total])), turn: 0, round: 1, acts: {}, queue: []}, reacted: {}, award: null};   // the next fight starts: an unclaimed offer for the last one is gone
     }
     case 'g/eact': {   // spend the action or bonus action; only the token whose turn it is
       if (!e || e.phase !== 'combat' || !['action', 'bonus'].includes(d.act) || activeKey(g) !== d.key || !(isDM || h.owns(g, a, d.key))) return g;

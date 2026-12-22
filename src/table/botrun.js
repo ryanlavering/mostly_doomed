@@ -175,6 +175,7 @@ function joinLate(t, g, pd, state, opts) {
 /** An ally that runs is away once no foe is close or can see it. */
 const safeNow = (g, k) => !Object.keys(g.pos).some(m => isMonsterKey(m) && !g.enc.down[m] && gap(g.pos[k], g.pos[m]) <= 40 && clear(g.map, g.pos[k], g.pos[m]));
 export function tickBots(t, g, pd, state, opts = {}) {
+  if (!g.enc || g.enc.phase !== 'combat') { for (const o of [loose, fled, healUses]) for (const k of Object.keys(o)) delete o[k]; held.clear(); }   // counts for one fight end with it
   { const v = t.view(), isDM0 = v.me === (g.dm || v.host), rng0 = opts.rng || Math.random, done = state.dsaved || (state.dsaved = {});   // death saves: a bot's or a DM-held seat's is rolled by the device that plays it; a healed character is brought back by the DM's device
     if (isDM0 && g.enc && g.enc.phase === 'combat' && !g.enc.defeat) for (const k of g.enc.order) {   // a character whose sheet reaches 0 HP is marked down by the DM's device (so a person's character becomes dying too)
       if (k[0] !== 'c' || g.enc.down[k] || !g.pos[k]) continue;
@@ -188,7 +189,7 @@ export function tickBots(t, g, pd, state, opts = {}) {
     for (const [k, x] of Object.entries(g.dying || {})) {
       const hp = hpNow(g, k, pd, v.me, isDM0);
       if (isDM0 && hp && hp.cur > 0 && !(g.fx || []).some(f => f.key === k && f.kind === 'damage')) { t.submit('g/revive', { key: k }); continue; }
-      const tag = k + '|' + x.s + '|' + x.f + '|' + (g.enc ? g.enc.round : 0);
+      const tag = k + '|' + x.s + '|' + x.f + '|' + (g.enc ? g.enc.round : 0) + '|' + (g.combats | 0) + '|' + (g.restored ? g.restored.at : '');   // a new fight or a rewind is a new save
       if (x.st === 'dying' && x.due && botKey(g, k, false, v.me, isDM0) && !done[tag]) { done[tag] = 1; t.submit('g/dsave', { key: k, n: d20(rng0) }); }
     } }
   if (g.enc && g.enc.phase === 'free') { tickFree(t, g, pd, state, opts); return; }
@@ -218,7 +219,7 @@ function tickFree(t, g, pd, state, opts) {
   const v = t.view(), isDM = v.me === (g.dm || v.host), free = state.free || (state.free = {}), rng = opts.rng || Math.random, now = Date.now();
   const mine = Object.keys(g.pos).filter(k => k[0] === 'c' && !(g.dying && g.dying[k]) && botKey(g, k, false, v.me, isDM));   // an unconscious bot does nothing
   for (const k of mine) {   // a reward within reach is picked up (once per reward); a captive is looked over first, and freed only by the DM or a player (F11: the DM has a say)
-    for (const l of g.loot || []) { const p = g.pos[k], tag = k + '>' + l.id; if (Math.max(Math.abs(p.x - l.x), Math.abs(p.y - l.y)) <= (p.sz || 1) && !(state.took || (state.took = {}))[tag]) { state.took[tag] = 1; t.submit(l.kind === 'npc' ? 'g/exam' : 'g/take', { id: l.id, key: k }); } }
+    for (const l of g.loot || []) { const p = g.pos[k], tag = [k, l.id, l.x, l.y, l.label, (g.map && g.map.label) || ''].join('>'); if (Math.max(Math.abs(p.x - l.x), Math.abs(p.y - l.y)) <= (p.sz || 1) && !(state.took || (state.took = {}))[tag]) { state.took[tag] = 1; t.submit(l.kind === 'npc' ? 'g/exam' : 'g/take', { id: l.id, key: k }); } }
     for (const x of g.exams || []) if (x.key === k && x.st === 'roll' && !(state.rolled || (state.rolled = {}))[x.id]) { state.rolled[x.id] = 1; t.submit('g/checkres', { id: x.id, ...rollCheck(pd && pd.bag, k, x.skill, rng) }); }   // a bot rolls its own check
   }
   const sig = JSON.stringify([g.enc.queue.map(q => q.id), Object.entries(g.pos).map(([k, p]) => k + p.x + ',' + p.y)]);

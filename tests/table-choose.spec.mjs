@@ -115,6 +115,7 @@ test('the table card has the sheet\'s AC: armor and a shield in hand count (run 
   await gear([['Shield', 'shield']], 10); await expect.poll(async () => (await card()).ac).toBe(12);
   await gear([['Shield', 'shield'], ['Chain mail', 'armor']], 10); await expect.poll(async () => (await card()).ac).toBe(18);
   expect(await page.evaluate(c => window.__pd.defenseOf(c).ac, cid)).toBe(18);
+  await gear([], 16); await expect.poll(() => page.evaluate(() => Object.values(window.__pdTable.view().game.cards).find(x => !x.away).card.init)).toBe(3);   // the table rolls initiative with the sheet's bonus
   await page.evaluate(c => { window.__pd.chars.go('sheet', c); }, cid); await page.locator('#charlist .ch-subtab', { hasText: /^Spells/ }).first().dispatchEvent('click');
   await expect(page.locator('#chspellhead')).toHaveCount(1); expect(await page.locator('#charlist').innerText()).not.toMatch(/\bShield\b/);   // the item is not the spell (run 10, 007)
 });

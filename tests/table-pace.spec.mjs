@@ -73,3 +73,18 @@ test('Dash and Disengage are the action: refused when it is spent, and spent by 
   T.t.submit('g/act', { key: 'c:a', act: 'dash' }); expect(T.g().enc.acts['c:a'].action).toBe(true); expect(T.g().use['c:a'].dash).toBe(true);
   T.t.submit('g/act', { key: 'c:a', act: 'disengage' }); expect(T.g().use['c:a'].dis).toBeFalsy();
 });
+
+test('nothing kept by turn or round outlives a fight: movement, Disengage, round snapshots, heal and flee counts (run 10 friction 017)', async () => {
+  const T = table({ bots: [0, 0, 0], enc: free }), start = () => { T.t.submit('g/place', { key: 'm:Orc 1', x: 9, y: 2 }); T.t.submit('g/enc', {}); T.t.submit('g/init', { rolls: ['c:a', 'm:Orc 1', 'c:b', 'c:c'].map((key, i) => ({ key, total: 20 - i })) }); };
+  T.t.submit('g/enc', { stop: true }); start(); expect(T.g().enc).toMatchObject({ phase: 'combat', n: 1, round: 1, turn: 0 });
+  T.t.submit('g/move', { key: 'c:a', from: { x: 1, y: 1 }, path: [{ x: 2, y: 1 }, { x: 3, y: 1 }] }); T.t.submit('g/act', { key: 'c:a', act: 'disengage' }); expect(T.g().use['c:a']).toMatchObject({ ft: 10, dis: true });
+  T.t.submit('g/enc', { stop: true }); start(); expect(T.g().enc.n).toBe(2); expect(T.g().use).toEqual({});
+  T.t.submit('g/move', { key: 'c:a', from: { x: 3, y: 1 }, path: [{ x: 4, y: 1 }] }); expect(T.g().use['c:a'].ft).toBe(5); expect(T.g().use['c:a'].dis).toBeFalsy();
+  const mem = {}; globalThis.localStorage = { getItem: k => mem[k] ?? null, setItem: (k, v) => { mem[k] = String(v); }, removeItem: k => { delete mem[k]; } };
+  try {
+    const { autoSnapshot, lastRoundSnap, loadStore } = await import('../src/table/snapctl.js'); T.t.meta = { roomId: 'r' };
+    expect(autoSnapshot(T.t, T.g())).toBeTruthy(); expect(autoSnapshot(T.t, T.g())).toBeNull();
+    T.t.submit('g/enc', { stop: true }); start(); expect(lastRoundSnap(T.t)).toBeNull();   // the last fight's round 1 is not this one's
+    expect(autoSnapshot(T.t, T.g())).toBeTruthy(); expect(lastRoundSnap(T.t).pub.enc.n).toBe(3); expect(loadStore(T.t).snaps.length).toBe(2);
+  } finally { delete globalThis.localStorage; }
+});

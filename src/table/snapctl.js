@@ -26,6 +26,7 @@ export function captureNow(t, g, kind, label, auto = false) {
 export function restoreSnap(t, g, snap) {
   const pd = host();
   try { pd && pd.dropUndo && pd.dropUndo(); } catch {}   // a sheet Undo from before the restore would undo the restore's characters
+  { const st = loadStore(t); saveStore(t, { ...st, snaps: st.snaps.filter(x => !x.auto || x.at <= snap.at) }); }   // automatic snapshots of the play that is being undone would block the new ones
   putRawLocal(t, snap.local);
   for (const [k, v] of Object.entries(snap.rules || {})) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch {} }
   if (pd && pd.bag) { pd.bag.init = snap.tracker ? JSON.parse(JSON.stringify(snap.tracker)) : { rows: [], turn: 0, round: 1 }; try { pd.save(); } catch {} try { if (typeof pd.renderLog === 'function') pd.renderLog(); } catch {} }
@@ -40,12 +41,14 @@ export function restoreSnap(t, g, snap) {
 export function startEncounter(t, g) { captureNow(t, g, 'initial'); t.submit('g/enc', {}); }
 /** End encounter: this state is the final one; the editor opens on it. */
 export function endEncounter(t, g) { captureNow(t, g, 'final'); t.submit('g/enc', { stop: true }); }
+/** Which fight a snapshot belongs to: round 1 of the second fight is not round 1 of the first. */
+const fightOf = s => ((s.pub || {}).enc || {}).n | 0;
 /** A snapshot at the start of each combat round (the DM's undo); one per round, the newest few kept. */
 export function autoSnapshot(t, g) {
   const e = g.enc; if (!e || e.phase !== 'combat' || !(e.round >= 1)) return null;
-  if (loadStore(t).snaps.some(x => x.auto && x.round === e.round)) return null;
+  if (loadStore(t).snaps.some(x => x.auto && x.round === e.round && fightOf(x) === (e.n | 0))) return null;
   return captureNow(t, g, 'snap', `Start of round ${e.round}`, true);
 }
 export function deleteSnap(t, at) { saveStore(t, dropSnap(loadStore(t), at)); }
 /** The newest automatic round snapshot (the DM's way back from a wipe), else the start of the encounter. */
-export function lastRoundSnap(t) { const st = loadStore(t), autos = st.snaps.filter(x => x.auto); return autos[autos.length - 1] || st.initial || null; }
+export function lastRoundSnap(t) { const n = ((t.view().game || {}).enc || {}).n | 0, st = loadStore(t), autos = st.snaps.filter(x => x.auto && fightOf(x) === n); return autos[autos.length - 1] || st.initial || null; }

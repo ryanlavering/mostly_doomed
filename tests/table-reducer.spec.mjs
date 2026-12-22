@@ -107,7 +107,7 @@ test('@quick projection: hidden rows absent, monster HP only as a band, pcs exac
 test('@quick bands use the fixed thresholds; cards and rolls are allow-listed', () => {
   expect([bandOf({ cur: 11, max: 20 }), bandOf({ cur: 10, max: 20 }), bandOf({ cur: 5, max: 20 }), bandOf({ cur: 0, max: 20 }), bandOf({ cur: 9, max: 9 }, true)]).toEqual(['healthy', 'bloodied', 'critical', 'defeated', 'defeated']);
   const c = publicCard({ id: 'c1', name: 'Thorn', class: 'Fighter', level: 3, items: [1, 2], notes: 'x', backstory: 'y' }, { ac: 17, hp: { cur: 5, max: 30 }, pp: 12, inventory: ['z'] });
-  expect(Object.keys(c).sort()).toEqual(['ac', 'cid', 'conds', 'cls', 'hp', 'level', 'name', 'pp', 'species', 'speed'].sort());
+  expect(Object.keys(c).sort()).toEqual(['ac', 'cid', 'conds', 'cls', 'hp', 'init', 'level', 'name', 'pp', 'species', 'speed'].sort());
   expect(publicRoll({ secret: true, faces: [1], total: 1 })).toBeNull();
   // PD-294.11: a word die rolls words; faces that are not numbers are dropped (not shown as 0), the word total survives, a long notation is cut with an ellipsis
   const w = publicRoll({ label: 'Magic 8', notation: 'd20{' + 'Outlook good,'.repeat(20) + '}', faces: ['Outlook good'], total: 'Outlook good', detail: 'd20: Outlook good' });
