@@ -1,6 +1,7 @@
 /* v5.2 map pane: a 2D canvas in the Table drawer (docs/design/v5.2-map.md, JC-129). Players see the projected map from the op log;
    the DM edits the FULL map, stored on this device only (localStorage, never an op) and publishes projectMap() as g/map. Tap-tap movement with a priced path preview. */
 import { stanceWords } from '../table/stance.js';
+import { originOk } from '../table/spells.js';
 import { designFog } from './provisional.js';
 import * as hist from './undo.js';
 import { makeMap, setKind, kindAt, encode, decode, seen, blocks } from './grid.js';
@@ -174,6 +175,8 @@ function budget(g, key) { const u = g.use[key], used = u && u.tid === tidOf(g) ?
 function bring(sel, block = 'center') { requestAnimationFrame(() => requestAnimationFrame(() => { const e = document.querySelector('#tabledrawer ' + sel); if (e && e.scrollIntoView) e.scrollIntoView({ block, behavior: 'smooth' }); })); }
 const NORMAL = 40, MINC = 6, MAXC = 72;   // px per cell: as drawn when there is room, and the zoom limits (small enough to see any map whole)
 const QUEUED = 'Move queued. The DM releases it; you can take it back below the board.';
+/** PD-413: aim a spell chosen in the palette. `s`: {key, name, shape, size, save, dc, range, dmg, type, half, go()}; go() spends the action and the slot when Cast is tapped and says whether it went. */
+export function aimSpell(t, s) { st.aim = { shape: s.shape, size: s.size, save: s.save, dc: s.dc, spell: s.name, x: null, y: null, dir: 0, cast: s }; st.sel = null; t.emit('state'); bring('[data-spellform]', 'start'); }
 export function mapNote(text) { st.hint = String(text || ''); bring('.mapstatus', 'start'); }   // the strip (with the note) sits above the board: scroll to it, not to the board (run 14 P2)
 const scrollKeyOf = m => m ? m.w + 'x' + m.h + '|' + (m.label || '') + '|' + st.roomKey : '';
 function scroller(cv, m) {
@@ -396,15 +399,15 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
   if (isDM || myKey) {
     if (!st.aim) below.push($('div', { class: 'row' }, $('button', { class: 'small', onclick: () => { st.aim = { shape: 'cone', size: 15, save: 'dex', dc: 13, spell: '', x: null, y: null, dir: 0 }; st.sel = null; redo(); bring('[data-spellform]', 'start'); } }, 'Cast area')));
     else {
-      const A = st.aim, num = (v, f) => { A[f] = v; };
-      below.push($('div', { class: 'card', 'data-spellform': '' }, $('h2', {}, 'Spell area'),
-        $('div', { class: 'row' }, $('select', { 'aria-label': 'Area shape', onchange: e => { A.shape = e.target.value; redo(); } }, ...SHAPES.map(sh => $('option', Object.assign({ value: sh }, A.shape === sh ? { selected: '' } : {}), sh[0].toUpperCase() + sh.slice(1)))),
+      const A = st.aim, S = A.cast, num = (v, f) => { A[f] = v; }, from = S && g.pos[S.key], far = S && A.x != null && !(from && originOk(from, S, A.x, A.y)) ? (S.range ? `That is more than ${S.range} ft away.` : 'It starts at your own square: tap a corner of it.') : '';
+      below.push($('div', { class: 'card', 'data-spellform': '' }, $('h2', {}, S ? S.name : 'Spell area'), S ? $('p', { class: 'muted' }, `${S.size} ft ${S.shape}, DC ${S.dc} ${S.save.toUpperCase()} save${S.dmg ? `, ${S.dmg} ${S.type}` : ''}${S.range ? `, within ${S.range} ft` : ', from your square'}`) : null,
+        S ? null : $('div', { class: 'row' }, $('select', { 'aria-label': 'Area shape', onchange: e => { A.shape = e.target.value; redo(); } }, ...SHAPES.map(sh => $('option', Object.assign({ value: sh }, A.shape === sh ? { selected: '' } : {}), sh[0].toUpperCase() + sh.slice(1)))),
           $('select', { 'aria-label': 'Area size', onchange: e => { A.size = +e.target.value; redo(); } }, ...[5, 10, 15, 20, 25, 30, 40, 60, 90, 120].map(n => $('option', Object.assign({ value: n }, A.size === n ? { selected: '' } : {}), n + ' ft')))),
-        $('div', { class: 'row' }, $('select', { 'aria-label': 'Save', onchange: e => { A.save = e.target.value; } }, ...ABILITIES.map(a => $('option', Object.assign({ value: a }, A.save === a ? { selected: '' } : {}), a.toUpperCase() + ' save'))),
+        S ? null : $('div', { class: 'row' }, $('select', { 'aria-label': 'Save', onchange: e => { A.save = e.target.value; } }, ...ABILITIES.map(a => $('option', Object.assign({ value: a }, A.save === a ? { selected: '' } : {}), a.toUpperCase() + ' save'))),
           $('input', { type: 'number', 'aria-label': 'Save DC', min: 1, max: 30, value: A.dc, style: 'width:70px', oninput: e => num(+e.target.value, 'dc') }),
           $('input', { type: 'text', 'aria-label': 'Spell name', placeholder: 'Spell', maxlength: 40, value: A.spell, oninput: e => num(e.target.value, 'spell') })),
-        $('p', { class: 'muted' }, A.x == null ? 'Tap the map where the area starts.' : (A.shape === 'sphere' ? 'Tap to move the centre.' : `Tap again to point it (${A.dir}°).`) + (aimTpl() ? ` Hits ${aimHits(aimTpl()).map(k => keyName(g, k)).join(', ') || 'nobody'}.` : '')),
-        $('div', { class: 'row' }, $('button', Object.assign({ class: 'primary', onclick: () => { const a = aimTpl(); if (!a) return; t.submit('g/tpl', { ...a, by: isDM ? undefined : myKey, spell: A.spell, save: A.save, dc: A.dc }); st.aim = null; redo(); bring('.mapscroll'); } }, aimTpl() ? {} : { disabled: '' }), 'Cast'), $('button', { onclick: () => { st.aim = null; redo(); bring('.mapscroll'); } }, 'Cancel'))));
+        $('p', { class: 'muted' }, A.x == null ? 'Tap the map where the area starts.' : (A.shape === 'sphere' ? 'Tap to move the centre.' : `Tap again to point it (${A.dir}°).`) + (aimTpl() ? ` Hits ${aimHits(aimTpl()).map(k => keyName(g, k)).join(', ') || 'nobody'}.` : '')), far ? $('p', { class: 'warn' }, far) : null,
+        $('div', { class: 'row' }, $('button', Object.assign({ class: 'primary', onclick: () => { const a = aimTpl(); if (!a || (S && !S.go())) return; t.submit('g/tpl', { ...a, by: S ? S.key : isDM ? undefined : myKey, spell: A.spell, save: A.save, dc: A.dc, ...(S && S.dmg ? { dmg: S.dmg, type: S.type, half: !!S.half } : {}) }); st.aim = null; redo(); bring('.mapscroll'); } }, aimTpl() && !far ? {} : { disabled: '' }), 'Cast'), $('button', { onclick: () => { st.aim = null; redo(); bring('.mapscroll'); } }, 'Cancel'))));
     }
   }
   if (isDM && st.sel && (m.staged || {})[st.sel]) { const key = st.sel; info.push($('div', { class: 'row' }, $('span', { class: 'muted' }, `${keyName(g, key)} is hidden from players. Tap a cell to move it.`), $('button', { class: 'small primary', onclick: () => { const plan = planReveal(actx(), key); if (plan.do === 'refuse') { st.hint = plan.hint; return redo(); }

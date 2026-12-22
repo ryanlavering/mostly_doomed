@@ -1,0 +1,44 @@
+/* PD-413: the form a spell opens in the palette (whom, which slot, what it does), and the damage buttons on a spell's card. Rules: src/table/spells.js. */
+import { spellTargets, diceAt, costText } from './spells.js';
+import { takes, areaFor } from './burst.js';
+import { changeHp } from './hppane.js';
+import { rollDice, applyEffect } from './botrun.js';
+import { nameOf } from './now.js';
+import { aimSpell } from '../map/mappane.js';
+
+const ordinal = n => n + (['th', 'st', 'nd', 'rd'][n] || 'th');
+/** Spend what it costs on the sheet and at the table. Returns the level it was cast at, or null when the sheet refused (nothing is spent then). */
+function spend({ t, key, s, at, pd, note, extra = {} }) {
+  const r = pd.castNow(key.slice(2), s.id, at || undefined); if (!r || !r.ok) { note((r && r.error) || 'That spell cannot be cast now.', true); return null; }
+  t.submit('g/cast', { key, name: s.name, time: s.time, level: r.level, ...(s.innate ? { innate: true } : {}), ...extra }); return r.level || s.level;
+}
+/** `mem` is the strip's memory: {cast: {id, on, at}}; `done` closes the palette. */
+export function castForm({ t, g, key, s, mem, pd, $, note, done, isDM }) {
+  const list = spellTargets(g, key, s), pick = mem.cast, on = list.some(x => x.k === pick.on) ? pick.on : s.kind === 'heal' ? (list.find(x => g.dying && g.dying[x.k]) || list[0] || {}).k : (list[0] || {}).k, at = s.slots.includes(pick.at) ? pick.at : s.slots[0] || 0;
+  const hold = { onpointerdown: ev => { ev.target.dataset.hold = Date.now(); }, onblur: ev => { delete ev.target.dataset.hold; } }, sel = (label, opts, cur, set) => $('select', { 'aria-label': label, ...hold, onchange: ev => { delete ev.target.dataset.hold; set(ev.target.value); t.emit('state'); } }, ...opts.map(([v, n]) => $('option', Object.assign({ value: String(v) }, v === cur ? { selected: '' } : {}), n)));
+  const lv = s.innate || at || s.level, dice = diceAt(s.dice || s.dmg, s, at), aimed = s.kind === 'area', what = [s.kind === 'heal' && `heals ${dice}`, dice && s.kind !== 'heal' && `${dice} ${s.type}`, s.save && `DC ${s.dc} ${s.save.toUpperCase()} save${s.half ? ' for half' : ''}`, aimed && `${s.size} ft ${s.shape}`, costText(s)].filter(Boolean).join(', ');
+  const go = () => {
+    if (aimed) { done(); aimSpell(t, { ...s, dmg: dice, key, go: () => spend({ t, key, s, at, pd, note }) !== null }); return; }
+    const n = s.kind === 'heal' ? rollDice(dice) : 0; if (spend({ t, key, s, at, pd, note, extra: { ...(on ? { on } : {}), ...(s.kind === 'heal' ? { heal: n } : {}) } }) === null) return;
+    if (s.kind === 'heal') applyEffect(t, g, on, { heal: n }, pd, `${nameOf(g, key)}'s ${s.name} heals ${nameOf(g, on)} for ${n}`, () => {}, isDM);
+    else if (s.kind !== 'other') t.submit('g/tpl', { ...areaFor(g.pos[on], { r: 0 }), by: key, spell: s.name, save: s.save, dc: s.dc, on, ...(dice ? { dmg: dice, type: s.type, half: !!s.half } : {}) });
+    done(); };
+  return $('div', { class: 'palgroup', 'data-group': 'cast' }, $('b', {}, s.name), $('small', { class: 'muted' }, what),
+    list.length ? $('div', { class: 'arow' }, $('span', {}, 'On'), sel('Cast on', list.map(x => [x.k, x.k === key ? 'yourself' : `${nameOf(g, x.k)}${g.dying && g.dying[x.k] ? ' (down)' : ''}, ${x.d} ft`]), on, v => { mem.cast = { ...pick, on: v }; })) : null,
+    s.slots.length > 1 ? $('div', { class: 'arow' }, $('span', {}, 'With'), sel('Spell slot', s.slots.map(n => [n, `a ${ordinal(n)} level slot`]), at, v => { mem.cast = { ...pick, at: +v }; })) : null,
+    s.ends ? $('small', { class: 'warn' }, `This ends your concentration on ${s.ends}.`) : null,
+    s.kind === 'other' ? $('small', { class: 'spelltext' }, s.text) : null, s.kind === 'other' ? $('small', { class: 'muted' }, 'The app spends the action and the slot; the DM says what happens.') : null,
+    $('div', { class: 'row' }, $('button', { class: 'small primary', onclick: go }, aimed ? 'Aim it on the map' : `Cast${lv && s.slots.length ? ` (${ordinal(lv)} level)` : ''}`), $('button', { class: 'small', onclick: done }, 'Cancel')));
+}
+
+/** The damage buttons on a spell's card (x = its g.tpl entry): roll it, then the DM applies it by the saves. Empty for a spell without damage. */
+export function damageRow({ t, g, x, me, isDM, pd, $ }) {
+  if (!x.dmg || !x.hits.length) return [];
+  const left = x.save ? x.hits.filter(k => x.saves[k] === undefined).length : 0, mine = x.a === me;
+  const apply = () => { const g1 = t.view().game, cur = (g1.tpl || []).find(y => y.id === x.id); if (!cur || cur.n === undefined) return; t.submit('g/tplclose', { id: x.id }); const parts = [];   // closed first: a second tap applies nothing
+    for (const k of cur.hits.filter(k => g1.pos[k])) { let n = takes(cur, cur.n, cur.saves[k] === true), why = ''; if (n && pd && pd.damageFor && k[0] !== 'n') { const r = pd.damageFor(k[0] === 'm' ? { monster: k.slice(2).replace(/\s+\d+$/, '') } : { cid: k.slice(2) }, n, cur.type, {}); if (r) { n = r.applied; why = r.why ? ` (${r.why})` : ''; } } if (n) changeHp(t, t.view().game, k, 'damage', n, pd, true); parts.push(`${nameOf(g1, k)} ${n}${why}`); }
+    if (g1.enc) t.submit('g/elog', { text: `${cur.spell}: ${parts.join(', ')} damage.`.slice(0, 240) }); };
+  return [$('div', { class: 'row' }, x.n === undefined ? (mine || isDM ? $('button', { class: 'small primary', onclick: () => t.submit('g/tpldmg', { id: x.id, n: rollDice(x.dmg) }) }, `Roll ${x.dmg} ${x.type}`) : $('span', { class: 'muted' }, 'The caster rolls the damage.'))
+    : isDM ? $('button', Object.assign({ class: 'small primary', onclick: apply }, left ? { disabled: '' } : {}), `Apply ${x.n} ${x.type}`) : $('span', {}, `${x.n} ${x.type} damage: the DM applies it.`)),
+    left && x.n !== undefined && isDM ? $('small', { class: 'muted' }, `Roll the saves first: ${left} to go.`) : null].filter(Boolean);
+}

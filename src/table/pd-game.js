@@ -11,6 +11,7 @@ import { reduceRest } from './rest.js';
 import { reduceVote } from './vote.js';
 import { reduceTries } from './tries.js';
 import { reduceStance } from './stance.js';
+import { reduceSpells, cleanSpell } from './spells.js';
 import { targets, clean as cleanTpl, ABILITIES } from '../map/template.js';
 export const FEED_MAX = 200, IMG_MAX = 12000;
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
@@ -62,6 +63,8 @@ export const game = {
     if (tr !== undefined) return tr;
     const sn = reduceStance(g, op, ctx, {dm: g.dm || ctx.host, owns, active: activeKey, spent: reactionSpent, round: roundOf});   // PD-413: Dodge, Help, Hide, Ready
     if (sn !== undefined) return sn;
+    const sc = reduceSpells(g, op, ctx, {dm: g.dm || ctx.host, owns, active: activeKey});   // PD-413: casting
+    if (sc !== undefined) return sc;
     const vt = reduceVote(g, op, ctx, {dm: g.dm || ctx.host});   // PD-362
     if (vt !== undefined) return vt;
     const out = game.reduceBase(g, op, ctx);
@@ -290,7 +293,7 @@ export const game = {
         const t = g.map && cleanTpl(d, g.map.w, g.map.h), by = typeof d.by === 'string' && keyOk(d.by) ? d.by : null;
         if (!t || (a !== dm && !(by && owns(g, a, by)))) return g;
         const save = ABILITIES.includes(d.save) ? d.save : null, dc = Number.isInteger(d.dc) && d.dc >= 1 && d.dc <= 30 ? d.dc : null;
-        const e = {id: a + ':' + op.s, a, by, ...t, spell: String(d.spell || '').slice(0, 40), save, dc, hits: targets(t, g.pos).filter(k => !(k[0] === 'm' && g.enc && g.enc.down && g.enc.down[k])), saves: {}};
+        const ex = cleanSpell(d, g), e = {id: a + ':' + op.s, a, by, ...t, ...ex, spell: String(d.spell || '').slice(0, 40), save, dc, hits: ex.on ? [ex.on] : targets(t, g.pos).filter(k => !(k[0] === 'm' && g.enc && g.enc.down && g.enc.down[k])), saves: {}};
         return {...g, tpl: [...g.tpl, e].slice(-10)};
       }
       case 'g/tplsave': {   // pass or fail for one target: its owner or the DM. Monster saves are pass/fail only (no totals in the log)

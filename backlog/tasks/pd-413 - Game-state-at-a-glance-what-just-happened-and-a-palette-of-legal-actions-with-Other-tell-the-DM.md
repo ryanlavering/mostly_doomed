@@ -6,7 +6,7 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-12-22T06:37:00Z'
-updated_date: '2026-12-22T08:42:00Z'
+updated_date: '2026-12-22T09:17:00Z'
 labels:
   - v5.1
 dependencies: []
@@ -38,4 +38,6 @@ Step 1 done 2026-12-22: src/table/palette.js; three likeliest buttons, More with
 Step 2 done 2026-12-22: Other (src/table/tries.js, triespane.js). The DM's reply is a check with a DC, allow, or not possible, with the cost and what happens; nothing is spent until the DM rules. In a fight only for now: outside a fight Ask the DM is still the plain text line. Next: Dodge, Help, Hide, Ready, then spells.
 
 Step 3a done 2026-12-22: Dodge, Help, Hide and Ready (src/table/stance.js) with real effects on every attack roll made at the table, shown in the turn order and Describe. Spec: tests/table-stance.spec.mjs. Gaps: attacks rolled from the sheet do not use them, armour's Stealth disadvantage is not applied, bots do not use them, a Rogue's Cunning Action is not a bonus action yet. Next: spells.
+
+Step 3b done 2026-12-22: spells (src/spellcast.js reads the sheet, src/table/spells.js rules, src/table/spellpane.js form and damage buttons; g/cast, g/tpldmg). Spec: tests/table-spells.spec.mjs. Decisions D68-D70. Gaps: scrolls are not in the spell list, spells marked 'the DM says what happens' have no effect of their own, Scorching Ray and Eldritch Blast make one attack.
 <!-- SECTION:NOTES:END -->

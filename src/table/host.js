@@ -30,6 +30,8 @@ export const HOST_MEMBERS = {
   monsterPool:     { group: 'rules',      doc: 'Every monster record from the loaded packs, for scene population.' },
   nextTurn:        { group: 'rules',      doc: 'Advance the initiative tracker one turn; returns the tracker rows.' },
   healFor:         { group: 'rules',      doc: 'Where a support bot\'s heal comes from: {kind:"slot"|"standin"|"none"}.' },
+  spellsOf:        { group: 'rules',      doc: 'What a character can cast with an action or bonus action now: [{id, name, level, time, range, kind, slots, conc, ...}] (src/spellcast.js).' },
+  castNow:         { group: 'rules',      doc: 'Cast a spell from the list by id, with a slot of the given level: spends the slot or innate use, sets concentration, logs it; returns {ok, level} or {ok: false, error}.' },
   castHeal:        { group: 'rules',      doc: 'Spend a level-1 slot on Cure Wounds; returns {ok, level}.' },
   castWord:        { group: 'rules',      doc: 'Spend a level-1 slot on Healing Word; returns {ok, level}.' },
   hasPotion:       { group: 'rules',      doc: 'Does the character carry a healing potion.' },

@@ -1,0 +1,33 @@
+// PD-413: what a character can cast right now, for the table's action palette. Pure: read from the sheet and the spell's own text; main.js wires it to window.__pd.spellsOf.
+import { listedSpells, sheetRolls, slotsLeft, upcastOf, castingAbility } from './characters.js';
+import { modOf } from './sheetmath.js';
+import { spellAreaOf } from './hooks.js';
+
+const ABN = { strength: 'str', dexterity: 'dex', constitution: 'con', intelligence: 'int', wisdom: 'wis', charisma: 'cha' };
+/** Spells one foe saves against, by name: the text alone does not tell them from spells cast on a friend or an object. */
+const ONE = new Set(['acid splash', 'poison spray', 'sacred flame', 'vicious mockery', 'animal friendship', 'charm person', 'command', 'hideous laughter', 'blindness/deafness', 'hold person', 'suggestion', 'bestow curse', 'banishment', 'blight', 'phantasmal killer', 'dominate beast', 'dominate person', 'hold monster']);
+/** Every spell with a casting time of one action or bonus action that is ready to cast: [{id, name, level, time: 'action'|'bonus', range (feet; 0 = yourself), conc, ends, kind, ...}].
+    kind: 'attack' (key: the attack row), 'heal' (dice), 'area' (shape, size, save, dc, dmg, type, half), 'save' (one target: save, dc, dmg, type, half), 'sure' (one target, no roll to hit: Magic Missile), 'other' (the DM says what it does; text).
+    slots: the slot levels it can be cast with now; left: uses of an innate spell; per: {n, sides, plus}, what each higher slot level adds to the dice. */
+export function spellsOf(ch, ref, pools = []) {
+  if (!ch || !ref || !ref.spell) return [];
+  const rows = sheetRolls(ch, ref), row = (k, id) => rows.find(r => r.key === k + id), left = slotsLeft(ch), ends = Object.keys(ch.active || {}).filter(k => k.startsWith('conc:')).map(k => k.slice(5))[0] || '', out = [];
+  for (const e of listedSpells(ch)) {
+    const sp = ref.spell(e.name); if (!sp || !(e.mode === 'known' || e.mode === 'always' || e.prepared || sp.level === 0)) continue;
+    const time = /^1 bonus action/i.test(sp.castingTime || '') ? 'bonus' : /^1 action/i.test(sp.castingTime || '') ? 'action' : ''; if (!time) continue;   // a reaction or a long ritual is not a choice for this turn
+    const t = String(sp.text || '').replace(/\s+/g, ' '), ft = /^(\d+)\s*f/i.exec(sp.range || ''), range = ft ? +ft[1] : /^touch/i.test(sp.range || '') ? 5 : 0;
+    const atk = row('satk:', e.id), dc = row('sdc:', e.id), dmg = row('sdmg:', e.id), pool = e.innate && pools.find(p => p.id === e.innate.pool), uc = upcastOf(sp);
+    const s = { id: e.id, name: sp.name, level: sp.level | 0, time, range, conc: !!sp.concentration, ends: sp.concentration ? ends : '', text: t, ...(e.innate ? { innate: e.innate.level, left: pool ? pool.left : 0, slots: [] } : { slots: sp.level ? left.map((n, i) => n > 0 && i + 1 >= sp.level ? i + 1 : 0).filter(Boolean) : [] }), ...(uc && !e.innate ? { per: uc } : {}) };
+    const dice = dmg && dmg.terms && dmg.terms[0] ? `${dmg.terms[0].count}d${dmg.terms[0].sides}${dmg.bonus > 0 ? '+' + dmg.bonus : ''}` : '', type = (/\d+d\d+\s+(\w+)\s+damage/i.exec(t) || [])[1], hurt = dice && type ? { dmg: dice, type: type.toLowerCase(), half: /half as much|half the damage|half damage/i.test(t) } : {};
+    const heal = row('sheal:', e.id), hm = /regains? (?:a number of )?hit points equal to (\d+d\d+) \+ your spellcasting ability modifier/i.exec(t), sv = /(strength|dexterity|constitution|intelligence|wisdom|charisma) saving throw/i.exec(t), area = spellAreaOf(sp, ch);
+    if (atk && time === 'action' && /make a (?:ranged|melee) spell attack/i.test(t) && !sp.concentration) out.push({ ...s, kind: 'attack', key: atk.key });
+    else if (/^magic missile$/i.test(sp.name)) out.push({ ...s, kind: 'sure', dmg: '3d4+3', type: 'force', per: { n: 1, sides: 4, plus: 1 } });   // every dart at one target
+    else if (hm && !/up to six|creatures of your choice/i.test(t)) { const mod = heal ? heal.bonus : wordMod(rows, ch, sp); out.push({ ...s, kind: 'heal', dice: hm[1] + (mod > 0 ? '+' + mod : mod < 0 ? String(mod) : '') }); }
+    else if (dc && area && area.save) out.push({ ...s, kind: 'area', shape: area.shape, size: area.size, save: area.save, dc: dc.dc, ...(/takes? \d+d\d+ \w+ damage on a fail|on a failed save,? [^.]{0,40}takes \d+d\d+/i.test(t) ? hurt : {}) });
+    else if (dc && sv && ONE.has(sp.name.toLowerCase())) out.push({ ...s, kind: 'save', save: ABN[sv[1].toLowerCase()], dc: dc.dc, ...(!/^phantasmal/i.test(sp.name) && /or (?:it )?takes? \d+d\d+|takes \d+d\d+ \w+ damage on a failed/i.test(t) ? hurt : {}) });
+    else out.push({ ...s, kind: 'other' });
+  }
+  return out;
+}
+/** The casting modifier for a healing spell the sheet has no healing row for (Healing Word): from the DC of any spell row, else worked out as the sheet does. */
+const wordMod = (rows, ch, sp) => { const any = rows.find(r => /^s(atk|dc|heal):/.test(r.key)), ab = (castingAbility(ch) || {}).ab || (any && any.ability) || 'wis', life = ch.subclass && /life/i.test(String(ch.subclass)) && sp.level ? 2 + sp.level : 0; return modOf(ch, ab) + life; };

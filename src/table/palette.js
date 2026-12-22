@@ -3,6 +3,7 @@
 import { activeKey, isOut, reactionSpent } from './encounter.js';
 import { pickAttack, offHand } from './attack.js';
 import { gap, rangeOf } from './range.js';
+import { spellWhy, costText } from './spells.js';
 import { beside, watchers } from './stance.js';
 import { foesOf } from './bots.js';
 import { plainName } from './npc.js';
@@ -29,6 +30,9 @@ export function legalActions(g, key, pd, want = {}) {
   const eyes = watchers(g, key); add('action', 'hide', 'Hide', { why: act(eyes.length ? `${eyes[0].slice(2)} can see you.` : ''), weight: 30, data: { hint: 'Roll Stealth: your next attack has advantage' } });
   const shots = (a.attacks || []).filter(x => !x.slot), ft = shots.length ? Math.max(...shots.map(rangeOf)) : 0;
   add('action', 'ready', 'Ready an attack', { why: act(!ft ? 'No attack to ready.' : reactionSpent(g, key) ? 'Your reaction is used.' : ''), weight: a.why ? 35 : 2, data: { ft, hint: 'Attack later, with your reaction' } });
+  for (const s of (pd && pd.spellsOf && key[0] === 'c' && pd.spellsOf(key.slice(2))) || []) {   // each spell says its cost and what is left
+    const why = spellWhy(g, key, s), hurt = foes.length > 0 && Math.min(...foes) <= (s.kind === 'area' ? s.range + s.size : s.range), need = s.kind === 'heal' && Object.keys(g.dying || {}).some(k => g.pos[k] && g.dying[k].st !== 'dead' && gap(p, g.pos[k]) <= s.range);
+    add('spell', 'spell:' + s.id, s.name, { why, weight: why ? 0 : need ? 92 : s.kind === 'heal' && hp <= 0.5 ? 65 : ['area', 'sure'].includes(s.kind) && hurt ? 58 : 1, data: { spell: s, hint: costText(s) } }); }
   const off = offHand(g, key, pd)[0], two = off ? pickAttack(g, key, pd, want, true) : null;
   if (off) add('bonus', 'offhand', `Off-hand: ${off.name}`, { why: two.why || '', weight: two.why ? 0 : 95 });
   else if (pd && pd.handsOf && (pd.handsOf(key.slice(2)) || []).filter(h => h.kind === 'weapon' && h.state === 'held' && h.light && !h.ranged).length > 1) add('bonus', 'offhand', 'Off-hand attack', { why: u.bonus ? BSPENT : 'Attack with one light weapon first.' });

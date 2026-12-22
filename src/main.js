@@ -141,6 +141,8 @@ import { acOf, speedBonusOf } from './armor.js';
 import { levelOf } from './sheetmath.js';
 import { effectsOf } from './effects.js';
 import { handsView, attacksOf as hookAttacksOf, monsterInfo, saveModOf, resistancesOf, damageTaken, spellAreaOf } from './hooks.js';
+import { spellsOf as spellsReady } from './spellcast.js';
+import { poolsOf } from './resources.js';
 import { PACK_SRD51 } from './pack-srd51.js';
 import { renderLookup, chooserSelect } from './lookup.js';
 import { BANDS, kinds as monsterKinds, browse as browseMonsters } from './monsterbrowse.js';
@@ -1343,7 +1345,7 @@ const setOps={
 /* Innate spells (Tiefling Hellish Rebuke, Darkness): one use per long rest, no slot; running out only warns (PD-324). Returns the line for the log. */
 function spendInnate(cid,inn){ const r=chars.ops.castInnate(cid,inn.pool,inn.name); return r&&r.none?`No ${inn.name} use left until a long rest (advisory).`:`${inn.name} cast (innate, once per long rest), ${r?r.left:0} left.`; }
 function castFromList(cid,id,name,opt){ opt=opt||{}; const c=chars.ops.find(cid), sp=packRef().spell(name); if(!c||!sp||gameRun()) return false;
-  if(!opt.ritual){ const rows=sheetRolls(c,packRef()).filter(r=>/^s(atk|dc|dmg|heal):/.test(r.key)&&r.key.endsWith(':'+id)), row=['satk:','sdc:','sdmg:','sheal:'].map(k=>rows.find(r=>r.key.startsWith(k))).find(Boolean); if(row) return sheetRoll(cid,row.key,row.noRoll?'quick':'mat',{at:opt.at}); }
+  if(!opt.ritual&&!opt.table){ const rows=sheetRolls(c,packRef()).filter(r=>/^s(atk|dc|dmg|heal):/.test(r.key)&&r.key.endsWith(':'+id)), row=['satk:','sdc:','sdmg:','sheal:'].map(k=>rows.find(r=>r.key.startsWith(k))).find(Boolean); if(row) return sheetRoll(cid,row.key,row.noRoll?'quick':'mat',{at:opt.at}); }
   const snap=bagSnap(); hideCastBar();
   const inn=((listedSpells(c).find(e=>e.id===id)||{}).innate)||null, innNote=inn?spendInnate(cid,{...inn,name:sp.name}):'', r=!opt.ritual&&!inn&&sp.level>=1?chars.ops.castSpell(cid,sp.level,sp.name,opt.at):null, conc=sp.concentration?chars.ops.setConcentration(cid,sp.name):null;
   const slot=inn?` ${innNote}`:opt.ritual?' Ritual: no slot spent (+10 minutes).':r&&r.none?` No level ${sp.level}+ slot left (advisory).`:r?` Spent a level ${r.level} slot, ${r.left} left.`:'', warn=opt.note?` ${opt.note}`:'', cc=conc&&conc.ended?` Concentration on ${conc.ended} ended.`:conc?` Concentrating on ${sp.name}.`:'';
@@ -3415,6 +3417,8 @@ window.__pd.savedMaps=()=>(bag.maps||[]).map(m=>({...m}));   // PD-342 E2: maps 
 window.__pd.saveMap=(name,rec)=>{ if(!rec||typeof rec.enc!=='string') return null; bag.maps=bag.maps||[]; const nm=String(name||rec.label||'Map').slice(0,40), cur=bag.maps.find(m=>m.name===nm), id=cur?cur.id:('map-'+Date.now().toString(36)), o={id,name:nm,enc:rec.enc,unrevealed:rec.unrevealed||[],secret:rec.secret||[]}; if(cur) Object.assign(cur,o); else bag.maps.push(o); save(); return id; };
 window.__pd.deleteMap=id=>{ bag.maps=(bag.maps||[]).filter(m=>m.id!==id); save(); };
 window.__pd.healFor=cid=>{ const c=chars.ops.find(cid); if(!c) return {kind:'none'}; return hasSlots(c)?{kind:'slot',left:slotsLeft(c).reduce((a,b)=>a+b,0)}:{kind:'standin'}; };   // PD-342: where a support bot's heal comes from
+window.__pd.spellsOf=cid=>{ const c=chars.ops.find(cid); return c?spellsReady(c,packRef(),poolsOf(c)):[]; };   // PD-413: the palette
+window.__pd.castNow=(cid,id,at)=>{ const s=window.__pd.spellsOf(cid).find(x=>x.id===id); if(!s) return {ok:false,error:'That spell is not ready.'}; if(s.innate?s.left<1:s.level>0&&!s.slots.length) return {ok:false,error:`No slot left for ${s.name}.`}; const lv=s.innate||(s.level?(s.slots.includes(at)?at:s.slots[0]):0); if(!castFromList(cid,id,s.name,{at:s.innate?undefined:lv||undefined,table:true})) return {ok:false,error:`${s.name} could not be cast.`}; window.__pd.dropUndo(); return {ok:true,level:lv}; };
 window.__pd.castHeal=cid=>{ const r=chars.ops.castSpell(cid,1,'Cure Wounds'); return r&&!r.none?{ok:true,level:r.level}:{ok:false}; };
 window.__pd.healChar=(cid,n)=>{ const r=chars.ops.hp(cid,'heal',n); return !!(r&&r.ok); };
 const potionOf=cid=>{ const c=chars.ops.find(cid); return c&&(c.items||[]).find(i=>/healing/i.test(i.name)&&!(i.uses===0)); };

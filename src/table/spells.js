@@ -1,0 +1,58 @@
+/* PD-413: casting from the palette. Rules only (no DOM). What a character can cast comes from the sheet (host spellsOf); here is what a spell costs, whom it reaches, and what is told.
+   g/cast = the action or bonus action is spent and the table is told; g/tpl then shows who is hit and takes the saves, and g/tpldmg the damage roll. */
+import { gap, clear } from './range.js';
+
+const isObj = v => v && typeof v === 'object' && !Array.isArray(v), out = (g, k) => !!((g.enc && g.enc.down && g.enc.down[k]) || (g.dying && g.dying[k]));
+const nameOf = (g, k) => k[0] === 'c' ? ((Object.values(g.cards || {}).find(c => c.card && c.card.cid === k.slice(2)) || {card: {}}).card || {}).name || '?' : k.slice(2);
+export const ONE_SPELL = 'After a bonus action spell, only a cantrip can use your action.';
+/** Why the turn has no room for this spell, or ''. SRD: with a spell cast as a bonus action, the only other spell that turn is a cantrip with the action. */
+export function turnWhy(u, s) {
+  u = u || {}; if (s.time === 'bonus') return u.bonus ? 'Your bonus action is used this turn.' : u.leveled ? 'You cast a spell of 1st level or higher this turn.' : '';
+  return u.action ? 'Your action is used this turn.' : u.bspell && s.level > 0 ? ONE_SPELL : '';
+}
+/** Whom it can be cast on: [{k, d}], nearest first. Healing reaches friends, the fallen (not the dead) and yourself; a spell to be saved against reaches foes. A wall or a closed door is in the way of both. */
+export function spellTargets(g, key, s) {
+  const here = g.pos[key]; if (!here || !['heal', 'save', 'sure'].includes(s.kind)) return [];
+  const heal = s.kind === 'heal', dead = k => g.dying && g.dying[k] && g.dying[k].st === 'dead';
+  return Object.keys(g.pos).filter(k => heal ? k[0] !== 'm' && !dead(k) : k[0] === 'm' && !out(g, k)).map(k => ({k, d: k === key ? 0 : gap(here, g.pos[k])})).filter(x => x.k === key || (x.d <= s.range && (!g.map || clear(g.map, here, g.pos[x.k])))).sort((a, b) => a.d - b.d || (a.k < b.k ? -1 : 1));
+}
+/** Why it cannot be cast now, or ''. */
+export function spellWhy(g, key, s) {
+  const u = (g.enc && g.enc.acts && g.enc.acts[key]) || {}, t = turnWhy(u, s); if (t) return t;
+  if (s.innate ? s.left < 1 : s.level > 0 && !s.slots.length) return s.innate ? 'Used until a long rest.' : `No level ${s.level} slot left.`;
+  return ['heal', 'save', 'sure'].includes(s.kind) && !spellTargets(g, key, s).length ? `Nobody within ${s.range} ft.` : '';
+}
+/** The dice of a spell cast with a slot of level `at`: "3d6" at level 1 is "4d6" at level 2. */
+export function diceAt(expr, s, at) {
+  const m = /^(\d+)d(\d+)([+-]\d+)?$/.exec(String(expr || '')), up = s.per && s.level > 0 ? Math.max(0, (at || s.level) - s.level) : 0; if (!m || !up || s.per.sides !== +m[2]) return expr || '';
+  const plus = +(m[3] || 0) + up * (s.per.plus || 0); return `${+m[1] + up * s.per.n}d${m[2]}${plus > 0 ? '+' + plus : plus < 0 ? plus : ''}`;
+}
+/** Is the point (a grid corner) where an area starts within reach? A spell from yourself starts at your own square. */
+export function originOk(p, s, x, y) {
+  const n = p.sz || 1, dx = Math.max(p.x - x, 0, x - (p.x + n)), dy = Math.max(p.y - y, 0, y - (p.y + n)); return Math.max(dx, dy) * 5 <= s.range;
+}
+export const costText = s => `${s.level ? (s.innate ? 'once per long rest' : `level ${s.level}`) : 'cantrip'}${s.time === 'bonus' ? ', bonus action' : ''}${s.conc ? ', concentration' : ''}`;
+
+export function reduceSpells(g, op, ctx, h) {   // h: {dm, owns, active}
+  const d = isObj(op.d) ? op.d : {}, e = g.enc, key = typeof d.key === 'string' ? d.key : '';
+  switch (op.k) {
+    case 'g/cast': {
+      const name = typeof d.name === 'string' ? d.name.replace(/\s+/g, ' ').trim().slice(0, 40) : '', s = {time: d.time === 'bonus' ? 'bonus' : 'action', level: Number.isInteger(d.level) && d.level >= 0 && d.level <= 9 ? d.level : -1};
+      if (!name || s.level < 0 || !e || e.phase !== 'combat' || e.defeat || !g.pos[key] || out(g, key) || h.active(g) !== key || !(op.a === h.dm || h.owns(g, op.a, key))) return g;
+      const u = e.acts[key] || {action: false, bonus: false}; if (turnWhy(u, s)) return g;
+      const on = typeof d.on === 'string' && g.pos[d.on] ? d.on : '', heal = Number.isInteger(d.heal) && d.heal >= 0 && d.heal < 1000 && on, slot = s.level && !d.innate ? ` (level ${s.level} slot)` : '';
+      const text = `${nameOf(g, key)} casts ${name}${on ? ` on ${on === key ? 'themselves' : nameOf(g, on)}` : ''}${slot}${heal ? `: ${d.heal} HP healed` : ''}.`;
+      return {...g, elog: [...(g.elog || []), text].slice(-8), enc: {...e, acts: {...e.acts, [key]: {...u, [s.time]: true, ...(s.time === 'bonus' ? {bspell: true} : s.level ? {leveled: true} : {})}}}};
+    }
+    case 'g/tpldmg': {   // the damage of a spell on the table, rolled once by its caster or the DM
+      const x = (g.tpl || []).find(t => t.id === d.id); if (!x || !x.dmg || x.n !== undefined || !Number.isInteger(d.n) || d.n < 0 || d.n > 999 || !(op.a === h.dm || op.a === x.a || (x.by && h.owns(g, op.a, x.by)))) return g;
+      return {...g, tpl: g.tpl.map(t => t === x ? {...t, n: d.n} : t), elog: [...(g.elog || []), `${x.spell}: ${d.n} ${x.type} damage rolled (${x.dmg}).`].slice(-8)};
+    }
+    default: return undefined;
+  }
+}
+/** The extra fields of a spell on the table (g/tpl): the damage it does and, for a single target, who. */
+export function cleanSpell(d, g) {
+  const o = {}; if (typeof d.dmg === 'string' && /^\d{1,2}d\d{1,2}([+-]\d{1,2})?$/.test(d.dmg) && typeof d.type === 'string' && /^[a-z]{3,20}$/.test(d.type)) Object.assign(o, {dmg: d.dmg, type: d.type, half: d.half === true});
+  if (typeof d.on === 'string' && g.pos[d.on]) o.on = d.on; return o;
+}

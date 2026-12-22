@@ -19,7 +19,7 @@ export function offHand(g, key, pd) {
 export function pickAttack(g, key, pd, want = {}, off = false) {
   const me = meOf(g, key, pd), here = g.pos[key], foes = here ? foesOf(g, key).map(k => ({ k, d: gap(here, g.pos[k]) })).sort((a, b) => a.d - b.d || (a.k < b.k ? -1 : 1)) : [];
   const offs = off ? offHand(g, key, pd).map(h => h.key) : null;
-  const atks = (me.attacks || []).filter(a => a.damageKey && (!offs || offs.includes(a.key))).sort((a, b) => (a.slot || 0) - (b.slot || 0));   // a spell that spends a slot is never the first offer
+  const atks = (me.attacks || []).filter(a => a.damageKey && !(a.slot && ((g.enc && g.enc.acts && g.enc.acts[key]) || {}).bspell) && (!offs || offs.includes(a.key))).sort((a, b) => (a.slot || 0) - (b.slot || 0));   // a spell that spends a slot is never the first offer
   const hv = handsFor(key, pd), ch = ((pd && pd.bag && pd.bag.characters) || []).find(c => c.id === key.slice(2)), out = { attacks: atks, foes };
   if (hv.some(x => x.kind === 'weapon') && !hv.some(x => x.kind === 'weapon' && x.state === 'held') && !/monk/i.test((ch && ch.class) || '') && !atks.some(a => a.spell)) return { ...out, attacks: [], why: 'Nothing in your hands: draw a weapon first (Weapons, below).' };   // PD-365: only weapons in hand attack
   if (!atks.length) return { ...out, why: 'This character has no attack on the sheet.' };
