@@ -7,6 +7,7 @@
    What a spell that hit leaves behind (PD-418), {by: the caster, r: the round}: slow (Ray of Frost, 10 ft less) and chill (Chill Touch, no healing) until the caster's next turn starts, lit (Guiding Bolt) for the next attack on it, or until the caster's next turn ends. Shocking Grasp spends the target's reaction (g.reacted), which its own next turn gives back.
    Ops: g/rider (a spell attack hit), g/stance (the action), g/struck (an attack was made: a hiding place and a Help are used up), g/ready (use the readied attack, or let this one pass). */
 import { gap, clear } from './range.js';
+import { cleanMark, marksOn, namesOn, holds } from './conds.js';
 
 export const READY_MAX = 80, READY_WAIT = 10000;   // how long a monster's turn waits for a readied attack to be used
 export const READY_TEXT = 'a foe comes within reach';
@@ -23,7 +24,7 @@ export const watchers = (g, k) => g.map && g.pos[k] ? foes(g, k).filter(o => cle
 /** The foes right next to this creature: the ones it can Help an ally against. */
 export const beside = (g, k) => g.pos[k] ? foes(g, k).filter(o => gap(g.pos[k], g.pos[o]) <= 5) : [];
 /** The conditions everybody can see on a creature, in lower case: from the character's sheet and from the tracker (PD-421). */
-export const condsIn = (g, k) => { const c = k[0] === 'c' ? Object.values(g.cards || {}).find(q => q.card && q.card.cid === k.slice(2)) : null, r = ((g.proj && g.proj.rows) || []).find(x => x.name === (c ? c.card.name : k.slice(2))); return [...((c && c.card.conds) || []), ...((r && r.conds) || [])].map(x => String(x).toLowerCase()); };
+export const condsIn = (g, k) => { const c = k[0] === 'c' ? Object.values(g.cards || {}).find(q => q.card && q.card.cid === k.slice(2)) : null, r = ((g.proj && g.proj.rows) || []).find(x => x.name === (c ? c.card.name : k.slice(2))); return [...((c && c.card.conds) || []), ...((r && r.conds) || []), ...(out(g, k) ? [] : namesOn(g, k))].map(x => String(x).toLowerCase()); };
 /** Prone by the sheet: the table cannot take that off, so nobody stands up by moving; "Stand up" does it. */
 export const sheetProne = (g, k) => k[0] === 'c' && !out(g, k) && !stanceOf(g, k).prone && condsIn(g, k).includes('prone') && !((g.use || {})[k] || {}).stood;
 /** Take Prone off the sheet, when it is on this device. */
@@ -46,8 +47,21 @@ export const helpless = (g, k) => condsIn(g, k).find(c => LOST.includes(c)) || '
 /** Feet of speed a creature has lost: all of it when it is held (SRD: speed 0). */
 export const slowed = (g, k) => condsIn(g, k).some(c => HELD.includes(c)) ? 1000 : stanceOf(g, k).slow ? 10 : 0;
 export const noHealing = (g, k) => !!stanceOf(g, k).chill;
-/** Falling ends whatever the creature was doing. */
-export const dropStance = (g, k) => g.enc && g.enc.stance && g.enc.stance[k] ? put(g, k, null) : g;
+/** Out cold in the rules' sense: Strength and Dexterity saves fail by themselves (SRD). */
+export const failsSave = (g, k) => condsIn(g, k).some(c => ['paralyzed', 'petrified', 'stunned', 'unconscious'].includes(c));
+/** Falling ends whatever the creature was doing; poison and the like stay, a grapple does not. */
+export const dropStance = (g, k) => { const s = g.enc && g.enc.stance && g.enc.stance[k]; if (!s) return g; const left = without(s.conds, 'grappled'); return put(g, k, Object.keys(left).length ? {conds: left} : null); };
+/** Put a condition on a creature (mark from conds.js cleanMark), or take it off. Prone is the table's own mark. */
+export function setCond(g, k, name, mark) {
+  const cur = stanceOf(g, k); if (!g.enc || g.enc.phase !== 'combat' || !g.pos[k] || out(g, k)) return g;
+  if (name === 'prone') return mark ? (cur.prone ? g : say(lieProne(g, k), `${nameOf(g, k)} is knocked prone.`)) : cur.prone ? say(standUp(g, k), `${nameOf(g, k)} is no longer prone.`) : g;
+  const had = (cur.conds || {})[name]; if (!mark) { if (!had) return g; const left = without(cur.conds, name); return say(put(g, k, Object.keys(left).length ? {...cur, conds: left} : without(cur, 'conds')), `${nameOf(g, k)} is no longer ${[name, ...(had.also || [])].join(' and ')}.`); }
+  const o = put(g, k, {...cur, conds: {...cur.conds, [name]: mark}}); return had ? o : say(o, `${nameOf(g, k)} is ${[name, ...(mark.also || [])].join(' and ')}${name === 'grappled' && mark.dc ? ` (escape DC ${mark.dc})` : ''}.`);
+}
+/** The save repeated at the end of a turn is still to be laid on the table: [{key, name, mark}]. */
+export const savesDue = g => g.enc && g.enc.phase === 'combat' ? Object.keys(g.enc.stance || {}).flatMap(k => out(g, k) ? [] : Object.entries(marksOn(g, k)).filter(([, c]) => c.due).map(([name, mark]) => ({key: k, name, mark}))) : [];
+/** The card for it is there. */
+export const saveLaid = (g, k, name) => { const s = stanceOf(g, k), c = (s.conds || {})[name]; return c && c.due ? put(g, k, {...s, conds: {...s.conds, [name]: without(c, 'due')}}) : g; };
 
 /** What helps and what hinders an attack by `key` on `target`: {adv: [why], dis: [why]}. `why` is a reason for disadvantage found elsewhere (long range, a foe too close). One of each cancels, however many there are (SRD). */
 export function edges(g, key, target, why = '') {
@@ -77,7 +91,7 @@ export const dodgesSave = (g, k, ability) => ability === 'dex' && !!stanceOf(g, 
 /** What a creature is doing, for the turn order and Describe. */
 export function stanceWords(g, k) {
   const s = stanceOf(g, k);
-  return [s.prone && 'prone', s.dodge && 'dodging', s.hide !== undefined && 'hidden', s.help && `helping against ${nameOf(g, s.help)}`, s.ready && 'attack readied', s.mocked && 'mocked', s.given && 'advantage on the next attack', s.slow && 'slowed', s.lit && 'glimmering', s.chill && 'no healing'].filter(Boolean);
+  return [s.prone && 'prone', ...(s.conds ? namesOn(g, k) : []), s.dodge && 'dodging', s.hide !== undefined && 'hidden', s.help && `helping against ${nameOf(g, s.help)}`, s.ready && 'attack readied', s.mocked && 'mocked', s.given && 'advantage on the next attack', s.slow && 'slowed', s.lit && 'glimmering', s.chill && 'no healing'].filter(Boolean);
 }
 /** Someone with a readied attack who could use it on `mover` where it stands now. The monster's turn waits a little for them. */
 export const readyFor = (g, mover, reacted) => Object.keys((g.enc && g.enc.stance) || {}).find(k => { const r = stanceOf(g, k).ready; return r && !r.hush && !reacted(k) && monster(k) !== monster(mover) && g.pos[k] && g.pos[mover] && gap(g.pos[k], g.pos[mover]) <= r.ft && clear(g.map, g.pos[k], g.pos[mover]); }) || null;
@@ -86,13 +100,16 @@ export const readyFor = (g, mover, reacted) => Object.keys((g.enc && g.enc.stanc
 export function turnStance(g, k) {
   const was = (g.enc && g.enc.stance) || {}; if (!Object.keys(was).length) return g;
   for (const [o, s] of Object.entries(was)) if (o !== k) for (const m of ['mocked', 'given']) if (s[m] && s[m].on) g = put(g, o, without(g.enc.stance[o], m));   // its turn is over
+  for (const o of Object.keys(was)) { const s = g.enc.stance[o]; if (!s || !s.conds) continue;   // grapples that ended; repeated saves: begun with its turn, due when it is over
+    for (const [n, c] of Object.entries(s.conds)) if (!holds(g, o, n, c)) g = setCond(g, o, n, null);
+    const now = g.enc.stance[o]; if (now && now.conds) g = put(g, o, {...now, conds: Object.fromEntries(Object.entries(now.conds).map(([n, c]) => [n, !c.again ? c : o === k ? {...c, on: true} : c.on ? {...without(c, 'on'), due: true} : c]))}); }
   const over = m => !!m && (g.enc.round > m.r + 1);   // the caster's turn never came (left the order): it ends all the same
   for (const o of Object.keys(was)) for (const m of ['slow', 'chill', 'lit']) {
     const s = g.enc.stance[o], x = s && s[m]; if (!x) continue;
     if (over(x) || (m !== 'lit' && x.by === k) || (m === 'lit' && x.on && x.by !== k)) g = put(g, o, without(s, m)); else if (m === 'lit' && x.by === k) g = put(g, o, {...s, lit: {...x, on: true}});
   }
   const left = g.enc.stance[k] || {};
-  if (was[k]) g = put(g, k, {...(was[k].hide !== undefined ? {hide: was[k].hide} : {}), ...(was[k].prone ? {prone: true} : {}), ...Object.fromEntries(['slow', 'chill', 'lit'].filter(m => left[m]).map(m => [m, left[m]])), ...Object.fromEntries(['mocked', 'given'].filter(m => was[k][m] && !was[k][m].on).map(m => [m, {on: true}]))});
+  if (was[k]) g = put(g, k, {...(was[k].hide !== undefined ? {hide: was[k].hide} : {}), ...(was[k].prone ? {prone: true} : {}), ...(left.conds ? {conds: left.conds} : {}), ...Object.fromEntries(['slow', 'chill', 'lit'].filter(m => left[m]).map(m => [m, left[m]])), ...Object.fromEntries(['mocked', 'given'].filter(m => was[k][m] && !was[k][m].on).map(m => [m, {on: true}]))});
   for (const [o, s] of Object.entries(g.enc.stance)) {
     if (s.ready && s.ready.hush) g = put(g, o, {...s, ready: {text: s.ready.text, ft: s.ready.ft}});
     if (s.hide !== undefined) { const eyes = watchers(g, o); if (eyes.length) g = say(put(g, o, without(g.enc.stance[o], 'hide')), `${nameOf(g, eyes[0])} spots ${nameOf(g, o)}.`); }
@@ -101,7 +118,9 @@ export function turnStance(g, k) {
 }
 
 /** A save against a spell was marked (g/tplsave): a failed one against Vicious Mockery leaves its sting, a corrected one takes it back (run 12 friction 004). */
-export function afterSave(g, k, spell, ok, was, prone = false) {
+export function afterSave(g, k, e, ok, was) {
+  const {spell, prone, cond} = e; if (e.ends) g = saveLaid(g, k, cond);
+  if (cond && was !== ok) g = ok ? (e.ends || was === false ? setCond(g, k, cond, null) : g) : stanceOf(g, k).conds && stanceOf(g, k).conds[cond] ? g : setCond(g, k, cond, cleanMark({name: cond, by: e.by, src: spell, save: e.save, dc: e.dc, again: e.again})[1]);
   if (prone && was !== ok && g.enc && g.enc.phase === 'combat' && !out(g, k)) return ok ? standUp(g, k) : stanceOf(g, k).prone ? g : say(lieProne(g, k), `${nameOf(g, k)} is knocked prone.`);   // Wolf, Warhorse, ... (PD-420)
   if (!/^vicious mockery$/i.test(spell || '') || !g.enc || g.enc.phase !== 'combat' || out(g, k) || was === ok) return g;
   const cur = stanceOf(g, k); if (ok) return cur.mocked ? put(g, k, without(cur, 'mocked')) : g;
@@ -122,6 +141,9 @@ export function reduceStance(g, op, ctx, h) {   // h: {dm, owns, active, spent(g
       const [m, text] = RIDERS[k], line = `${nameOf(g, on)} ${text.replace('PC', nm)}.`;
       return m === 'jolt' ? say({...g, reacted: {...g.reacted, [on]: h.round(g)}, oa: (g.oa || []).filter(o => o.reactor !== on)}, line) : say(put(g, on, {...stanceOf(g, on), [m]: {by: key, r: e.round}}), line);
     }
+    case 'g/cond': {   // the DM sets or ends a condition (the fight list, a grapple that came with a hit)
+      const m = cleanMark(d); return op.a === h.dm && may && m ? setCond(g, key, m[0], d.on === true ? m[1] : null) : g;
+    }
     case 'g/ready': {
       if (!may || !cur.ready || h.active(g) === key) return g;
       if (d.act === 'wait') return cur.ready.hush ? g : put(g, key, {...cur, ready: {...cur.ready, hush: true}});
@@ -133,6 +155,10 @@ export function reduceStance(g, op, ctx, h) {   // h: {dm, owns, active, spent(g
         return say({...standUp(g, key), use: {...g.use, [key]: {...use, ft: use.ft + cost, ...(cur.prone ? {} : {stood: true})}}}, `${nm} stands up (${cost} ft).`);
       }
       const u = (may && e.acts[key]) || {action: false, bonus: false}; if (!may || h.active(g) !== key || u.action || e.defeat) return g;
+      if (d.act === 'escape') {   // out of a grapple: Athletics or Acrobatics against its DC, for the action
+        const c = marksOn(g, key).grappled; if (!c || !c.dc || !Number.isInteger(d.total) || d.total < -10 || d.total > 80 || helpless(g, key)) return g; const free = d.total >= c.dc, o = free ? setCond(g, key, 'grappled', null) : g;
+        return {...say({...o, elog: g.elog}, `${nm} ${free ? 'breaks free' : 'tries to break free and is still held'} (${d.total} against DC ${c.dc}).`), enc: {...o.enc, acts: {...e.acts, [key]: {...u, action: true}}}};
+      }
       const act = (v, text) => { const o = say(put(g, key, {...cur, ...v}), text); return {...o, enc: {...o.enc, acts: {...e.acts, [key]: {...u, action: true}}}}; };
       if (d.act === 'dodge') return act({dodge: true}, `${nm} dodges: attacks on them have disadvantage until their next turn.`);
       if (d.act === 'help') return beside(g, key).includes(d.on) ? act({help: d.on}, `${nm} helps: an ally's next attack on ${nameOf(g, d.on)} has advantage.`) : g;

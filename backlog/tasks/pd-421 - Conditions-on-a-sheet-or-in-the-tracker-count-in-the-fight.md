@@ -1,7 +1,7 @@
 ---
 id: PD-421
 title: Conditions on a sheet or in the tracker count in the fight
-status: In Progress
+status: Needs Review
 assignee: []
 created_date: '2026-12-22T12:25:00Z'
 labels:
@@ -22,5 +22,5 @@ Playtest 14, action 033: Prone on the character sheet was ignored by the fight. 
 - [x] #1 Attacks by and on a creature with a condition get the right advantage or disadvantage, with the reason
 - [x] #2 Stand up works for Prone on the sheet
 - [x] #3 Speed 0 (Grappled, Restrained) and lost actions (Stunned, Incapacitated) hold at the table
-- [ ] #4 The DM can set a condition from the fight list
+- [x] #4 The DM can set a condition from the fight list
 <!-- AC:END -->

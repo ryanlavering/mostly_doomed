@@ -56,7 +56,7 @@ const CSS = `
 #tabledrawer .card{color:inherit;cursor:auto}
 #tabledrawer .prow{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--gt-line)}
 #tabledrawer [data-exams] .prow{flex-wrap:wrap}#tabledrawer [data-exams] .prow .nm,#tabledrawer [data-exams] .prow .row{flex:1 1 100%}#tabledrawer [data-exams] .row{flex-wrap:wrap}#tabledrawer [data-exams] select{flex:1 1 7.5em;min-width:7.5em}#tabledrawer [data-exams] input{flex:1 1 12em;min-width:0}
-#tabledrawer .prow.away{opacity:.5}#tabledrawer .prow.act{background:#ffd16622;margin:0 -6px;padding:6px}
+#tabledrawer .prow.fight{flex-wrap:wrap}#tabledrawer .prow.fight .nm{flex:1 1 60%}#tabledrawer .prow.fight select{flex:0 1 auto;width:auto;min-width:8.5em}#tabledrawer .prow [data-stance]{display:inline-block;width:auto;height:auto;white-space:nowrap}#tabledrawer .prow.away{opacity:.5}#tabledrawer .prow.act{background:#ffd16622;margin:0 -6px;padding:6px}
 #tabledrawer .prow .nm{flex:1;min-width:0;max-width:none;white-space:normal;overflow:visible;text-shadow:none;cursor:default}#tabledrawer .prow .st{font-size:12px;color:var(--gt-mut)}
 #tabledrawer .band{font-size:11px;padding:1px 8px;border-radius:99px;background:#2b3140}
 #tabledrawer .band.healthy{color:var(--gt-ok)}#tabledrawer .band.bloodied{color:#ffd166}#tabledrawer .band.critical{color:var(--gt-bad)}#tabledrawer .band.defeated{color:var(--gt-mut);text-decoration:line-through}

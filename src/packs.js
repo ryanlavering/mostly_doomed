@@ -47,6 +47,11 @@ function cleanMonster(m) {
   if (isInt(m.passive, 0, 40)) o.passive = m.passive;
   for (const k of ['resist', 'immune', 'vulnerable']) if (Array.isArray(m[k])) { const v = m[k].map(x => str(x, 48).toLowerCase()).filter(Boolean).slice(0, 13); if (v.length) o[k] = v; }   // damage types, some with a condition: "piercing (nonmagical, not silvered)" (PD-368)
   if (m.abilities && typeof m.abilities === 'object') { const a = {}; for (const k of ['str', 'dex', 'con', 'int', 'wis', 'cha']) if (isInt(m.abilities[k], 0, 40)) a[k] = m.abilities[k]; if (Object.keys(a).length) o.abilities = a; }
+  if (m.tactics && typeof m.tactics === 'object') {   // PD-420: Pack Tactics, Martial Advantage, a charge
+    const t = {}, c = m.tactics.charge; if (m.tactics.pack === true) t.pack = true; if (DICE.test(String(m.tactics.martial || ''))) t.martial = m.tactics.martial;
+    if (c && str(c.name, 30) && str(c.with, 20) && isInt(c.ft, 5, 100)) t.charge = { name: str(c.name, 30), ft: c.ft, with: str(c.with, 20).toLowerCase(), ...(DICE.test(String(c.damage || '')) ? { damage: c.damage, type: str(c.type, 24) } : {}), ...(isInt(c.dc, 1, 30) ? { dc: c.dc, prone: c.prone === true } : {}) };
+    if (Object.keys(t).length) o.tactics = t;
+  }
   if (Array.isArray(m.attacks)) {
     const at = []; for (const a of m.attacks.slice(0, PACK_LIMITS.attacks)) { if (!a || !str(a.name, 40) || !isInt(a.toHit, -10, 30) || !DICE.test(String(a.damage || ''))) continue; at.push({ name: str(a.name, 40), kind: str(a.kind, 30), toHit: a.toHit, damage: a.damage, ...(str(a.type, 24) ? { type: str(a.type, 24) } : {}), ...attackMore(a) }); }
     if (at.length) o.attacks = at;

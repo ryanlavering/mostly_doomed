@@ -1,5 +1,6 @@
 /* PD-413: casting from the palette. Rules only (no DOM). What a character can cast comes from the sheet (host spellsOf); here is what a spell costs, whom it reaches, and what is told.
    g/cast = the action or bonus action is spent and the table is told; g/tpl then shows who is hit and takes the saves, and g/tpldmg the damage roll. */
+import { TABLE_CONDS } from './conds.js';
 import { gap, clear } from './range.js';
 
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v), out = (g, k) => !!((g.enc && g.enc.down && g.enc.down[k]) || (g.dying && g.dying[k]));
@@ -54,7 +55,8 @@ export function reduceSpells(g, op, ctx, h) {   // h: {dm, owns, active}
   }
 }
 /** The extra fields of a spell on the table (g/tpl): the damage it does and, for a single target, who. */
-export function cleanSpell(d, g) {
+export function cleanSpell(d, g, a = '') {
   const o = {}; if (typeof d.dmg === 'string' && /^\d{1,2}d\d{1,2}([+-]\d{1,2})?$/.test(d.dmg) && typeof d.type === 'string' && /^[a-z]{3,20}$/.test(d.type)) Object.assign(o, {dmg: d.dmg, type: d.type, half: d.half === true});
-  if (typeof d.on === 'string' && g.pos[d.on]) o.on = d.on; if (o.on && d.prone === true) o.prone = true; return o;
+  if (typeof d.on === 'string' && g.pos[d.on]) o.on = d.on; if (o.on && d.prone === true) o.prone = true;
+  if (o.on && a === 'dm' && TABLE_CONDS.includes(d.cond) && d.cond !== 'prone') Object.assign(o, {cond: d.cond, ...(d.again === true ? {again: true} : {}), ...(d.ends === true ? {ends: true} : {})}); return o;   // PD-420: poisoned, paralyzed, ... on a failed save; `ends`: the save repeated at the end of a turn
 }

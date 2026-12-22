@@ -10,7 +10,8 @@ import { reduceNpc, freeInFight, carriedBy } from './npc.js';
 import { reduceRest } from './rest.js';
 import { reduceVote } from './vote.js';
 import { reduceTries } from './tries.js';
-import { reduceStance, afterSave, standCost, standUp } from './stance.js';
+import { reduceStance, afterSave, standCost, standUp, failsSave, saveLaid } from './stance.js';
+import { runOf } from './conds.js';
 import { reduceSpells, cleanSpell } from './spells.js';
 import { targets, clean as cleanTpl, ABILITIES } from '../map/template.js';
 export const FEED_MAX = 200, IMG_MAX = 12000;
@@ -278,7 +279,7 @@ export const game = {
         const oa = [...g.oa.filter(o => o.tid === u.tid), ...fresh].slice(-20);
         const up = standCost(g, key), ft = u.ft + up + r.ft * (carriedBy(g, key) ? 2 : 1), inTurn = d.tell === true && g.enc && g.enc.phase === 'combat' && activeKey(g) === key;
         const who = key[0] === 'c' ? (Object.values(g.cards).find(c => c.card.cid === key.slice(2)) || {card: {}}).card.name || '?' : key.slice(2), log = g.elog || [], head = `${who} moves `, again = log.length && log[log.length - 1].startsWith(head);   // PD-413: a person's own move is told too; steps one after another make one line
-        return {...standUp(g, key), ...(inTurn ? {elog: [...(again ? log.slice(0, -1) : log), `${head}${ft} ft${up ? ', standing up first' : ''}.`].slice(-8)} : {}), oa, pos: {...g.pos, [key]: {...tok, x: last.x, y: last.y}}, use: {...g.use, [key]: {...u, ft, diagN: r.diagN}}};
+        return {...standUp(g, key), ...(inTurn ? {elog: [...(again ? log.slice(0, -1) : log), `${head}${ft} ft${up ? ', standing up first' : ''}.`].slice(-8)} : {}), oa, pos: {...g.pos, [key]: {...tok, x: last.x, y: last.y}}, use: {...g.use, [key]: {...u, ft, diagN: r.diagN, run: runOf(tok, d.path, u.run)}}};
       }
       case 'g/react': {   // resolve an opportunity-attack prompt: the reactor's owner or the DM; take = the reaction was used
         const o = g.oa.find(x => x.id === d.id);
@@ -297,17 +298,18 @@ export const game = {
         if (!t || (a !== dm && !(by && owns(g, a, by)))) return g;
         const save = ABILITIES.includes(d.save) ? d.save : null, dc = Number.isInteger(d.dc) && d.dc >= 1 && d.dc <= 30 ? d.dc : null;
         const boom = a === dm && typeof d.burst === 'string' && ((g.enc && g.enc.burst) || []).find(b => b.name === d.burst);   // a death effect: who was there when it happened
-        const ex = cleanSpell(d, g), e = {id: a + ':' + op.s, a, by, ...t, ...ex, spell: String(d.spell || '').slice(0, 40), save, dc, hits: ex.on ? [ex.on] : (boom && boom.hits ? boom.hits.filter(k => g.pos[k]) : targets(t, g.pos)).filter(k => !(k[0] === 'm' && g.enc && g.enc.down && g.enc.down[k])), saves: {}};
-        if (save === 'str' || save === 'dex') for (const k of e.hits) if ((g.dying && g.dying[k]) || (g.enc && g.enc.down && g.enc.down[k])) e.saves[k] = false;   // the unconscious fail Strength and Dexterity saves (SRD)
-        return {...g, tpl: [...g.tpl, e].slice(-10)};
+        const ex = cleanSpell(d, g, a === dm ? 'dm' : ''), e = {id: a + ':' + op.s, a, by, ...t, ...ex, spell: String(d.spell || '').slice(0, 40), save, dc, hits: ex.on ? [ex.on] : (boom && boom.hits ? boom.hits.filter(k => g.pos[k]) : targets(t, g.pos)).filter(k => !(k[0] === 'm' && g.enc && g.enc.down && g.enc.down[k])), saves: {}};
+        if (save === 'str' || save === 'dex') for (const k of e.hits) if ((g.dying && g.dying[k]) || (g.enc && g.enc.down && g.enc.down[k]) || failsSave(g, k)) e.saves[k] = false;   // the unconscious fail Strength and Dexterity saves (SRD)
+        const laid = {...(e.ends ? saveLaid(g, e.on, e.cond) : g), tpl: [...g.tpl, e].slice(-10)};
+        return e.on && e.saves[e.on] === false && (e.cond || e.prone) ? afterSave(laid, e.on, e, false, undefined) : laid;   // failed already: what comes with it does too
       }
       case 'g/tplsave': {   // pass or fail for one target: its owner or the DM. Monster saves are pass/fail only (no totals in the log)
         const e = g.tpl.find(x => x.id === d.id);
         if (!e || typeof d.ok !== 'boolean' || !e.hits.includes(d.key) || !(a === dm || owns(g, a, d.key))) return g;
         const e2 = {...e, saves: {...e.saves, [d.key]: d.ok}}, o = {...g, tpl: g.tpl.map(x => x === e ? e2 : x)};
-        if (e.hits.some(k => e2.saves[k] === undefined) || e.hits.every(k => e.saves[k] !== undefined)) return afterSave(o, d.key, e.spell, d.ok, e.saves[d.key], e.prone);   // told once, when the last save is in (run 11)
+        if (e.hits.some(k => e2.saves[k] === undefined) || e.hits.every(k => e.saves[k] !== undefined)) return afterSave(o, d.key, e, d.ok, e.saves[d.key]);   // told once, when the last save is in (run 11)
         const nm = k => k[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {card: {}}).card.name || 'Someone') : k.slice(2), who = ok => e.hits.filter(k => e2.saves[k] === ok).map(nm).join(', '), y = who(true), n = who(false);
-        return afterSave({...o, elog: [...(g.elog || []), `${e.spell || 'Spell area'}: ${[y && `${y} saved`, n && `${n} failed`].filter(Boolean).join('; ')}.`.slice(0, 140)].slice(-8)}, d.key, e.spell, d.ok, e.saves[d.key], e.prone);
+        return afterSave({...o, elog: [...(g.elog || []), `${e.spell || 'Spell area'}: ${[y && `${y} saved`, n && `${n} failed`].filter(Boolean).join('; ')}.`.slice(0, 140)].slice(-8)}, d.key, e, d.ok, e.saves[d.key]);
       }
       case 'g/tplclose': {
         const e = g.tpl.find(x => x.id === d.id);

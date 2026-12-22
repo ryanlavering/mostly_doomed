@@ -1,6 +1,7 @@
 /* v5.2 map pane: a 2D canvas in the Table drawer (docs/design/v5.2-map.md, JC-129). Players see the projected map from the op log;
    the DM edits the FULL map, stored on this device only (localStorage, never an op) and publishes projectMap() as g/map. Tap-tap movement with a priced path preview. */
 import { stanceWords, standCost, slowed } from '../table/stance.js';
+import { TABLE_CONDS, namesOn } from '../table/conds.js';
 import { originOk } from '../table/spells.js';
 import { designFog } from './provisional.js';
 import * as hist from './undo.js';
@@ -262,7 +263,7 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
   /* condition halos (owner request): a ring of coloured arcs per token; fixed colours for the standard conditions, a rotating palette for anything else */
   const condsFor = key => { const cards = Object.values(g.cards), l = [], rows = (g.proj && g.proj.rows) || [];
     if (key[0] === 'c') { const c = cards.find(x => x.card.cid === key.slice(2)); if (c) l.push(...(c.card.conds || [])); }
-    const r = key[0] === 'c' ? rows.find(x => rowCid(cards, x) === key.slice(2)) : rows.find(x => x.name === key.slice(2)); if (r) l.push(...(r.conds || [])); return haloConds(l); };
+    const r = key[0] === 'c' ? rows.find(x => rowCid(cards, x) === key.slice(2)) : rows.find(x => x.name === key.slice(2)); if (r) l.push(...(r.conds || [])); for (const n of namesOn(g, key)) { const c = n[0].toUpperCase() + n.slice(1); if (!l.some(x => String(x).toLowerCase() === n)) l.push(c); } return haloConds(l); };
   const haloData = () => { const per = new Map(), all = []; for (const [key] of tokens) { const l = condsFor(key); if (l.length) { per.set(key, l); all.push(...l); } } return { per, cmap: colorMap(all) }; };
   const draw = () => {
     const x = cv.getContext('2d'); x.clearRect(0, 0, cv.width, cv.height);
@@ -318,7 +319,7 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
   };
   /* PD-415: what is on a square, by hover or with Describe on. Read afresh each time: HP and conditions move on while the pointer rests. */
   const about = key => {
-    const g1 = t.view().game, row = ((g1.proj && g1.proj.rows) || []).find(r => r.name === key.slice(2)), down = isOut(g1, key), conds = [...condsFor(key), ...stanceWords(g1, key)];
+    const g1 = t.view().game, row = ((g1.proj && g1.proj.rows) || []).find(r => r.name === key.slice(2)), down = isOut(g1, key), conds = [...new Set([...condsFor(key), ...stanceWords(g1, key).map(w => TABLE_CONDS.includes(w) ? w[0].toUpperCase() + w.slice(1) : w)])];
     if (key[0] === 'c') { const c = (Object.values(g1.cards).find(q => q.card.cid === key.slice(2)) || { card: {} }).card, dy = (g1.dying || {})[key]; return { name: c.name, what: [c.species, c.cls, c.level].filter(Boolean).join(' '), hp: c.hp ? `${c.hp.cur}/${c.hp.max} HP` : '', state: [c.ac != null ? `AC ${c.ac}` : '', dy ? { dying: 'dying', stable: 'unconscious but stable', dead: 'dead' }[dy.st] : ''].filter(Boolean).join(', '), conds }; }
     if (isAlly(key)) { const n = (g1.npcs || {})[key] || {}; return { name: key.slice(2), what: 'rescued ally', hp: n.hp ? `${n.hp.cur}/${n.hp.max} HP` : '', state: down ? 'unconscious' : '', conds }; }
     const bag = isDM && host() && host().bag, own = bag && ((bag.init && bag.init.rows) || []).find(r => r.name === key.slice(2));   // the numbers are the DM's; players get the health band they already see in the list

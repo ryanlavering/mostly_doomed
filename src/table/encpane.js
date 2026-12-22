@@ -3,7 +3,8 @@ import { activeKey, combatants, isOut } from './encounter.js';
 import { host } from './host.js';
 import { lockBonus } from './locks.js';
 import { hpControl } from './hppane.js';
-import { stanceWords } from './stance.js';
+import { stanceWords, stanceOf } from './stance.js';
+import { TABLE_CONDS, marksOn } from './conds.js';
 import { takeRest } from './restpane.js';
 import { nowState, sceneChecklist } from './now.js';
 import { unpopulate, mapMonsters } from '../map/mappane.js';
@@ -27,6 +28,13 @@ export function rollInitiative(g, monsterMod = monsterDex, given = tracked) {
     const mod = c ? Number(c.card.init) || 0 : monsterMod(k.slice(2));
     return { key: k, total: (!c && given(k.slice(2))) || d20() + mod };
   });
+}
+
+/** The DM's condition picker for one creature in the fight list (PD-421): picking one sets it, picking it again takes it off. */
+function condPick({ t, g, $ }, k) {
+  const on = [...Object.keys(marksOn(g, k)), ...(stanceOf(g, k).prone ? ['prone'] : [])], cap = c => c[0].toUpperCase() + c.slice(1);
+  return $('select', { class: 'small', 'data-cond-for': k, 'aria-label': `Condition of ${nameOf(g, k)}`, title: 'Set a condition for this fight; pick it again to end it', onchange: ev => { const c = ev.target.value; ev.target.value = ''; if (c) t.submit('g/cond', { key: k, name: c, on: !on.includes(c) }); } },
+    $('option', { value: '' }, 'Condition…'), ...TABLE_CONDS.map(c => $('option', { value: c }, on.includes(c) ? `✓ ${cap(c)} (end)` : cap(c))));
 }
 
 const CAPTIVES = [['Mira the cartographer', false], ['Old Bram', true], ['A young squire', true], ['Sister Odalys', false]];   // name, whether they can fight
@@ -153,7 +161,8 @@ export function renderEnc({ table: t, g, me, isDM, $ }) {
     kids.push($('p', { class: 'muted' }, isDM ? 'Rolling initiative for the party and the monsters in view…' : 'The DM is rolling initiative.'));
   } else {
     const act = e.order[e.turn], mine = isDM || mineKey(g, me, act), u = e.acts[act] || {};
-    for (const k of e.order) { const [hpb, hpe] = hpControl({ table: t, g, me, isDM, pd: host(), $ }, k); kids.push($('div', { class: 'prow' + (k === act ? ' act' : '') + (e.down[k] ? ' away' : '') }, $('div', { class: 'nm' }, who(k), ...stanceWords(g, k).map(w => $('span', { class: 'chip', 'data-stance': '' }, w))), $('span', { class: 'st' }, String(e.init[k])), hpb,
+    for (const k of e.order) { const [hpb, hpe] = hpControl({ table: t, g, me, isDM, pd: host(), $ }, k); kids.push($('div', { class: 'prow fight' + (k === act ? ' act' : '') + (e.down[k] ? ' away' : '') }, $('div', { class: 'nm' }, who(k), ...stanceWords(g, k).map(w => $('span', { class: 'chip', 'data-stance': '' }, w))), $('span', { class: 'st' }, String(e.init[k])), hpb,
+      isDM && !e.down[k] && !(g.dying && g.dying[k]) ? condPick({ t, g, $ }, k) : null,
       isDM && !e.down[k] ? $('button', { class: 'small', onclick: () => { const r = k[0] === 'm' && (((host() || {}).bag || {}).init || {}).rows, row = (r || []).find(x => x.name === k.slice(2)); t.submit('g/down', { key: k, ...(row && row.hp && row.hp.cur > 0 ? { fled: true } : {}) }); } }, k[0] === 'm' ? 'Down / fled' : 'Down') : null)); if (hpe) kids.push(hpe); }
     const stripHas = new Set(nowState(g, me, { isDM, autoMon: autopilotOn(g) }).actions.map(a => a.id));   // the Now strip owns the buttons it offers; the card keeps only the DM's override for a seat the strip does not play
     if (stripHas.has('end-turn')) { /* in the Now strip */ } else if (mine) kids.push($('div', { class: 'row' }, $('button', { class: 'small', disabled: u.action ? '' : null, onclick: () => t.submit('g/eact', { key: act, act: 'action' }) }, u.action ? 'Action used' : 'Use action'),
