@@ -187,6 +187,13 @@ export const STAT_NAMES = [...ABILITIES, 'prof', 'level'];
 const fmtSigned = n => (n >= 0 ? '+' : '') + n;
 export const signed = fmtSigned;
 /** Rows the app builds from the stats. Each is one d20 plus a bonus; tags feed traits. Key is stable ("skill:stealth"). */
+/** A weapon's damage row for the hand it was really used in (PD-370): the sheet guesses which of two light weapons is the off-hand one, the table knows. Any other row comes back unchanged. */
+export function inHand(row, off) {
+  const h = row && row.hand; if (!h || !h.mod || h.off === !!off) return row;
+  const an = ABILITY_NAMES[row.ability] || row.ability;
+  return off ? { ...row, hand: { ...h, off: true }, bonus: row.bonus - h.mod, parts: [{ src: 'Off-hand: no ability modifier', value: 0 }, ...row.parts.slice(1)], notes: [{ trait: 'weapon', name: 'Off-hand', text: 'Off-hand attack: the ability modifier is not added to damage' }, ...row.notes] }
+    : { ...row, hand: { ...h, off: false }, label: row.label.replace(' (off-hand)', ''), bonus: row.bonus + h.mod, parts: [{ src: an + ' modifier', value: h.mod }, ...row.parts.slice(1)], notes: row.notes.filter(n => n.name !== 'Off-hand') };
+}
 export function sheetRolls(ch, ref = null) {
   const rows = [], sh = sheetOf(ch);
   { const i = initiativeRow(ch); rows.push({ key: 'init', kind: 'INIT', label: i.label, tags: ['check', 'initiative'], ability: i.ability, bonus: i.bonus }); }
@@ -340,7 +347,7 @@ function refRows(ch, ref) {
         if (plus) { dm += plus; parts.push({ src: `+${plus} weapon`, value: plus }); }
         let rr = null, cdice = 0; const cnotes = [];
         for (const f of styleFx(ch, 'damage', c2)) { if (f.kind === 'critdice') { cdice += f.n; cnotes.push({ trait: 'crit', name: f.src, text: f.note || f.src }); } else if (f.kind === 'bonus') { dm += f.amount; parts.push({ src: f.src, value: f.amount }); dn.push({ trait: 'style', name: f.src, text: `${f.src}: ${f.amount > 0 ? '+' : ''}${f.amount} damage` }); } else if (f.kind === 'reroll') { rr = f; dn.push({ trait: 'style', name: f.src, text: `${f.src}: low damage dice are rerolled once` }); } }
-        out.push({ key, kind: 'DAMAGE', label, tags: ['damage', tag], ability: ab, bonus: dm, terms: rr ? terms.map(t => ({ ...t, reroll: rr.reroll })) : terms, parts, notes: dn, ...(cdice ? { critDice: cdice, critNotes: cnotes } : {}) });
+        out.push({ key, kind: 'DAMAGE', label, hand: { off: !!offhand, mod: m > 0 && !hasFeature(ch, 'style-twf') ? m : 0 }, tags: ['damage', tag], ability: ab, bonus: dm, terms: rr ? terms.map(t => ({ ...t, reroll: rr.reroll })) : terms, parts, notes: dn, ...(cdice ? { critDice: cdice, critNotes: cnotes } : {}) });
       };
       if (dt) dmgRow('dmg:' + it.id, `${w.name}${isOff ? ' (off-hand)' : ''} damage (${w.damage}${w.damageType ? ' ' + w.damageType : ''})`, w.damage, ctx, isOff);
       if (wx.versatile && !wield.shield) dmgRow('dmg2:' + it.id, `${w.name} two-handed damage (${wx.versatile}${w.damageType ? ' ' + w.damageType : ''})`, wx.versatile, { ...ctx, twoHanded: true }, false);

@@ -179,6 +179,20 @@ function scroller(cv, m) {
   return d;
 }
 
+/** Pin a small note to the board beside the previewed step: on the far side of it from the token, so it never covers the path or the square to tap again; on the other side when it would fall out of view (PD-367). */
+function pinNote(d, note, from, to) {
+  d.style.position = 'relative'; d.append(note);
+  const place = () => {
+    if (!d.isConnected) return; const C = st.cell, h = note.offsetHeight, w = note.offsetWidth, r = d.getBoundingClientRect(), strip = document.querySelector('#tabledrawer [data-now]');
+    const lo = Math.max(r.top, strip ? strip.getBoundingClientRect().bottom : 0), hi = Math.min(r.bottom, innerHeight), y0 = r.top - d.scrollTop, above = Math.min(from.y, to.y) * C - h - 6, below = (Math.max(from.y, to.y) + 1) * C + 6, up = to.y * C - h - 6, down = (to.y + 1) * C + 6;
+    const fits = y => y0 + y >= lo && y0 + y + h <= hi, order = from.y > to.y ? [up, below, down] : from.y < to.y ? [down, above, up] : [down, up];
+    note.style.top = (order.find(fits) ?? Math.max(0, Math.min(hi, r.bottom) - y0 - h - 4)) + 'px';
+    note.style.left = Math.max(d.scrollLeft + 4, Math.min(d.scrollLeft + d.clientWidth - w - 4, (to.x + 0.5) * C - w / 2)) + 'px';
+  };
+  requestAnimationFrame(() => { place(); requestAnimationFrame(place); });   // the scroller restores its scroll position in the same two frames
+  return d;
+}
+
 /** The map for the drawer: {board, tools}. `board` is the card with the canvas, its everyday toolbar and the status line (null before a map exists); `tools` are the DM's map files, picture, visibility and rules rows. */
 export function renderMap({ table: t, view, $, isDM, onChange }) {
   syncRoom(t);
@@ -362,10 +376,15 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
   }
   if (isDM && st.sel && (m.staged || {})[st.sel]) { const key = st.sel; info.push($('div', { class: 'row' }, $('span', { class: 'muted' }, `${keyName(g, key)} is hidden from players. Tap a cell to move it.`), $('button', { class: 'small primary', onclick: () => { const plan = planReveal(actx(), key); if (plan.do === 'refuse') { st.hint = plan.hint; return redo(); }
       const { [key]: _, ...rest } = m.staged; m.staged = rest; showRow(key); saveLocal(t, m); t.submit(plan.op.k, plan.op.d); st.sel = null; redo(); } }, 'Reveal token'))); }
+  let note = null;
   if (st.sel && g.pos[st.sel] && st.dest && st.dest.path) {
     const u = g.use[st.sel], rnd = roundOf(g), tok = g.pos[st.sel];
     const hits = provokes(tok, st.dest.path, Object.entries(g.pos).filter(([k]) => k !== st.sel).map(([k, p]) => ({ key: k, ...p, hostile: (k[0] === 'm') !== (st.sel[0] === 'm') && !isOut(g, k), reacted: g.reacted[k] === rnd, conds: [] })), { disengaged: !!(u && u.dis) });
-    if (hits.length) info.push($('div', { class: 'row', style: 'flex-wrap:nowrap' }, $('span', { class: 'muted', style: 'flex:1;min-width:0' }, `Leaving ${hits.map(k => keyName(g, k)).join(', ')}'s reach provokes an opportunity attack.`), $('button', Object.assign({ class: 'small', onclick: () => { t.submit('g/act', { key: st.sel, act: 'disengage' }); } }, g.enc && g.enc.phase === 'combat' && ((g.enc.acts || {})[st.sel] || {}).action ? { disabled: '', title: 'Disengage takes the action, and it is already used' } : { title: 'Uses the action' }), 'Disengage')));
+    if (hits.length) {   // the status line says it (and reads it out); the note with the button sits on the board next to the step, where the eyes are (PD-367)
+      const spent = g.enc && g.enc.phase === 'combat' && ((g.enc.acts || {})[st.sel] || {}).action, who = hits.map(k => keyName(g, k)).join(', ');
+      info.push($('p', { class: 'muted' }, `Leaving ${who}'s reach provokes an opportunity attack.`));
+      note = $('div', { class: 'oanote', 'data-oanote': '' }, $('span', {}, `${who} can attack if you go`), $('button', Object.assign({ class: 'small', onclick: () => { t.submit('g/act', { key: st.sel, act: 'disengage' }); } }, spent ? { disabled: '', title: 'Disengage takes the action, and it is already used' } : { title: 'Uses the action' }), spent ? 'No action left' : 'Disengage'));
+    }
   }
   if (st.sel && g.pos[st.sel] && blockReason(st.sel)) info.push($('p', { class: 'muted' }, `${keyName(g, st.sel)}: ${blockReason(st.sel)}`));
   else if (st.sel && g.pos[st.sel]) { const b = budget(g, st.sel); info.push($('p', {}, `${keyName(g, st.sel)}: ${b.used}/${b.max} ft used.`, st.dest ? (st.dest.path ? ` Tap again to move ${st.dest.ft} ft${b.used + st.dest.ft > b.max ? ' (over budget)' : ''}.` : (isDM && st.free ? (' ' + (refusal(actx(), st.sel, st.dest.x, st.dest.y, g.pos[st.sel].sz || 1) || 'Tap again to move freely.')) : ' No way there.')) : ' Tap a destination.')); }
@@ -383,5 +402,5 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
   { const k = st.sel || st.peek; if (k && g.pos[k]) { const l = condsFor(k); if (st.peek || l.length) info.push($('p', { class: 'muted' }, `${keyName(g, k)}: ${l.length ? l.join(', ') : 'no conditions'}.`)); } }
   if (st.hint) info.unshift($('p', { class: 'muted' }, st.hint));
   /* what is waiting on me now lives in the Now strip at the top of the drawer (PD-347 R1) */
-  return st.card = { tools, board: $('div', { class: 'card', 'data-board': '' }, $('h2', {}, m.label || 'Map'), ...kids, $('div', { class: 'mapstatus' + (isDM ? ' dm' : ''), 'aria-live': 'polite' }, ...info), scroller(cv, m), zoom, legend(), ...below) };
+  return st.card = { tools, board: $('div', { class: 'card', 'data-board': '' }, $('h2', {}, m.label || 'Map'), ...kids, $('div', { class: 'mapstatus' + (isDM ? ' dm' : ''), 'aria-live': 'polite' }, ...info), note ? pinNote(scroller(cv, m), note, g.pos[st.sel], st.dest) : scroller(cv, m), zoom, legend(), ...below) };
 }

@@ -15,6 +15,11 @@ ARTIFACT = '--artifact' in sys.argv
 RELEASE_TOUR = '--release-tour' in sys.argv   # PD-164: with --artifact: the release build (no review flag, no retired list) plus the 'What's new in 4.2' tour
 TOUR_VERSION = '4.3'
 if '--tour-version' in sys.argv: TOUR_VERSION = sys.argv[sys.argv.index('--tour-version') + 1]   # override, e.g. --tour-version 4.1 (the NF_RELEASE entries in src/main.js are for the current version only)
+def put(p, text):
+    """Write whole or not at all: test workers build the same file at the same time, and one read it empty while another was writing."""
+    import os
+    t = p.with_name(f'{p.name}.{os.getpid()}.tmp'); t.write_text(text); os.replace(t, p)
+
 def retired_cards(tasks=None):   # PD-163: card ids whose board card is Review Complete or Done; the 'New' callouts for them are dropped from the artifact.
     # The page cannot read live comment state, so retirement happens at each republish. Fails soft (empty list) when the board is missing.
     import pathlib
@@ -180,7 +185,7 @@ if ARTIFACT:
     flags = f"<script>window.__PD_RELEASE_TOUR='{TOUR_VERSION}';</script>" if RELEASE_TOUR else '<script>window.__PD_REVIEW=1;window.__PD_RETIRED=' + json.dumps(retired_cards()) + ';</script>'
     out = html.replace(m.group(0), flags + '\n<script type="importmap">' + json.dumps({'imports': cdn}) + '</script>\n<link rel="stylesheet" href="' + fl + '">\n' + manifold_tag() + sounds_tag())
     (root / 'dist').mkdir(exist_ok=True)
-    p = root / ('dist/pretty-dice-release.html' if RELEASE_TOUR else 'dist/pretty-dice-artifact.html'); p.write_text(out); print(f'wrote {p} ({p.stat().st_size/1e6:.2f} MB)'); sys.exit(0)
+    p = root / ('dist/pretty-dice-release.html' if RELEASE_TOUR else 'dist/pretty-dice-artifact.html'); put(p, out); print(f'wrote {p} ({p.stat().st_size/1e6:.2f} MB)'); sys.exit(0)
 
 imports = {
     **games_imports(),
@@ -203,5 +208,5 @@ static = ('<script type="importmap">' + json.dumps({'imports': imports}) + '</sc
 out = html.replace(m.group(0), static)
 (root / 'dist').mkdir(exist_ok=True)
 p = root / 'dist/pretty-dice-offline.html'
-p.write_text(out)
+put(p, out)
 print(f'wrote {p} ({p.stat().st_size/1e6:.1f} MB)')

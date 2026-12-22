@@ -1,27 +1,42 @@
-/* PD-348 run 5 (friction 009): the person playing a character attacks from the Now strip. The nearest foe in reach of the character's own attack is rolled against its AC and, on a hit, damage is rolled
-   and applied, exactly as a bot's attack is (botrun.playTurn does the work), then the action is marked used. */
+/* PD-348 run 5 (friction 009): the person playing a character attacks from the Now strip. PD-370: the strip shows the weapon and the target before anything is rolled, and both can be changed;
+   the off-hand attack is a bonus action. The attack itself is rolled and applied exactly as a bot's is (botrun.playTurn does the work), then the action is marked used. */
 import { foesOf } from './bots.js';
 import { meOf, playTurn } from './botrun.js';
-import { gap, whyNot } from './range.js';
+import { gap, whyNot, hampered } from './range.js';
+import { tidOf } from './encounter.js';
 
-
-/** The attack and target the Attack button would use, or {why} when there is none. */
-export function pickAttack(g, key, pd) {
-  const me = meOf(g, key, pd), foes = foesOf(g, key).map(k => ({ k, d: gap(g.pos[key], g.pos[k]) })).sort((a, b) => a.d - b.d || (a.k < b.k ? -1 : 1));
-  const atks = (me.attacks || []).filter(a => a.damageKey);
-  const hv = key[0] === 'c' && pd && pd.handsOf ? pd.handsOf(key.slice(2)) || [] : [], ch = ((pd && pd.bag && pd.bag.characters) || []).find(c => c.id === key.slice(2));
-  if (hv.some(x => x.kind === 'weapon') && !hv.some(x => x.kind === 'weapon' && x.state === 'held') && !/monk/i.test((ch && ch.class) || '')) return { why: 'Nothing in your hands: draw a weapon first (Weapons, above).' };   // PD-365: only weapons in hand attack
-  if (!atks.length) return { why: 'This character has no attack on the sheet.' };
-  if (!foes.length) return { why: 'No foe to attack.' };
-  const can = (f, x) => !whyNot(g.map, g.pos[key], g.pos[f.k], x);
-  for (const f of foes) { const a = atks.find(x => !x.ranged && f.d <= (x.reach || 5) && can(f, x)) || atks.find(x => can(f, x)); if (a) return { attack: a, target: f.k }; }
-  if (atks.some(x => /wall/.test(whyNot(g.map, g.pos[key], g.pos[foes[0].k], x) || ''))) return { why: 'No clear line to the nearest foe: a wall or a closed door is in the way.' };
-  return { why: `Nothing in reach: the nearest foe is ${foes[0].d} ft away.` };
+const handsFor = (key, pd) => key[0] === 'c' && pd && pd.handsOf ? pd.handsOf(key.slice(2)) || [] : [];
+/** The weapons a character may attack with as a bonus action right now: the action attacked with a light melee weapon and a different one is in the other hand (SRD, two-weapon fighting). */
+export function offHand(g, key, pd) {
+  const u = (g.enc && g.enc.acts && g.enc.acts[key]) || {}; if (!u.action || u.bonus || !u.atk) return [];
+  const hv = handsFor(key, pd).filter(h => h.kind === 'weapon' && !h.ranged && h.light), first = hv.find(h => h.key === u.atk);   // a thrown first weapon now lies on the floor; it still counts
+  return first ? hv.filter(h => h.key !== u.atk && h.state === 'held') : [];
 }
 
-export function attackNow(t, g, key, pd, say = () => {}) {
-  const p = pickAttack(g, key, pd);
+/** The attack the strip shows and the Attack button makes. `want` = {attack, target}, the person's own choice; what is not chosen is worked out: the nearest foe in reach, no disadvantage if it can be helped.
+    Returns {attacks, foes: [{k, d}], attack, target, dis} and `why` when it cannot be made. `off` = the off-hand attack. */
+export function pickAttack(g, key, pd, want = {}, off = false) {
+  const me = meOf(g, key, pd), here = g.pos[key], foes = here ? foesOf(g, key).map(k => ({ k, d: gap(here, g.pos[k]) })).sort((a, b) => a.d - b.d || (a.k < b.k ? -1 : 1)) : [];
+  const offs = off ? offHand(g, key, pd).map(h => h.key) : null;
+  const atks = (me.attacks || []).filter(a => a.damageKey && (!offs || offs.includes(a.key))).sort((a, b) => (a.slot || 0) - (b.slot || 0));   // a spell that spends a slot is never the first offer
+  const hv = handsFor(key, pd), ch = ((pd && pd.bag && pd.bag.characters) || []).find(c => c.id === key.slice(2)), out = { attacks: atks, foes };
+  if (hv.some(x => x.kind === 'weapon') && !hv.some(x => x.kind === 'weapon' && x.state === 'held') && !/monk/i.test((ch && ch.class) || '') && !atks.some(a => a.spell)) return { ...out, attacks: [], why: 'Nothing in your hands: draw a weapon first (Weapons, below).' };   // PD-365: only weapons in hand attack
+  if (!atks.length) return { ...out, why: 'This character has no attack on the sheet.' };
+  if (!foes.length) return { ...out, why: 'No foe to attack.' };
+  const near = foes.map(f => g.pos[f.k]), no = (f, x) => whyNot(g.map, here, g.pos[f.k], x, true), dis = (f, x) => hampered(here, g.pos[f.k], x, near);
+  const wa = atks.find(x => x.key === want.attack), wf = foes.find(f => f.k === want.target), as = wa ? [wa] : atks, fs = wf ? [wf] : foes;
+  const melee = (f, x) => !x.ranged && f.d <= (x.reach || 5);
+  for (const ok of [(f, x) => !dis(f, x), () => true]) for (const f of fs) { const can = as.filter(x => !no(f, x) && ok(f, x)), a = can.find(x => melee(f, x)) || can[0]; if (a) return { ...out, attack: a, target: f.k, dis: dis(f, a) }; }
+  const f = fs[0], a = as[0], res = { ...out, attack: a, target: f.k, dis: '' };
+  if (as.some(x => /wall/.test(no(f, x) || ''))) return { ...res, why: `No clear line to ${wf ? 'that foe' : 'the nearest foe'}: a wall or a closed door is in the way.` };
+  return { ...res, why: wf ? `Out of reach: that foe is ${f.d} ft away.` : `Nothing in reach: the nearest foe is ${f.d} ft away.` };
+}
+
+let last = { id: '', at: 0 };
+export function attackNow(t, g, key, pd, say = () => {}, want = {}, off = false) {
+  const p = pickAttack(g, key, pd, want, off);
   if (p.why) { say(p.why, true); return false; }   // true: for this person only, not the table's event list
-  playTurn(t, g, key, pd, { say, steps: [{ t: 'attack', target: p.target, attack: p.attack.key }] });
+  const id = `${tidOf(g)}|${key}|${off}`; if (last.id === id && Date.now() - last.at < 2500) return false; last = { id, at: Date.now() };   // a double tap is one attack, even before the host has answered
+  playTurn(t, g, key, pd, { say, steps: [{ t: 'attack', target: p.target, attack: p.attack.key, ...(off ? { off: true } : {}) }] });
   return true;
 }

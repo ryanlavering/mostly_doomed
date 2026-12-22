@@ -136,7 +136,7 @@ const shapeK=(id,n,pips)=>{ const k=numkEnsure(numkKey(id,pips)); if(!k) return 
 import { straddlePlan, decalPieces, decalScale, STRADDLE_FAMILIES } from './straddle.js';
 import { U, makeMaterial, makeUniforms } from './material.js';
 import { STONES, STONE_KEYS, SUBSTRATES, bindState, hsl, pickPaint } from './substrates.js';
-import { STAT_NAMES, sheetRolls, listedSpells, enableDebugSystems, hasSlots, slotsLeft } from './characters.js';
+import { STAT_NAMES, sheetRolls, inHand, listedSpells, enableDebugSystems, hasSlots, slotsLeft } from './characters.js';
 import { acOf } from './armor.js';
 import { levelOf } from './sheetmath.js';
 import { effectsOf } from './effects.js';
@@ -1353,7 +1353,7 @@ function castFromList(cid,id,name,opt){ opt=opt||{}; const c=chars.ops.find(cid)
   try{ showQuick(`Cast ${sp.name} · ${c.name}`,'',[{text:(slot+cc+warn).trim()||'Cast.'}],''); if(r&&r.none) toast(`No level ${sp.level}+ slot left for ${sp.name}. Cast anyway (advisory).`); }catch(e){}
   if(typeof renderSheet==='function'){ try{ renderSheet(); }catch(e){} }
   offerCommit(`${sp.name}: ${opt.ritual?'cast as a ritual':'cast'}${r&&!r.none?` (level ${r.level} slot spent)`:''}.`,snap,{cast:true}); return true; }
-function sheetRoll(cid,key,mode,opts){ const c=chars.ops.find(cid); if(!c||gameRun()) return false; const row=sheetRolls(c,packRef()).find(r=>r.key===key); if(!row) return false;
+function sheetRoll(cid,key,mode,opts){ const c=chars.ops.find(cid); if(!c||gameRun()) return false; let row=sheetRolls(c,packRef()).find(r=>r.key===key); if(!row) return false; if(opts&&opts.offhand!==undefined) row=inHand(row,opts.offhand);
   const snap=bagSnap(), prev=pendingPrev(); hideCastBar(); { const d=$('dmgnext'); if(d) d.hidden=true; }   /* sheet pane rev 3: ONE snapshot of characters + log + tracker before anything commits; the next action clears the cast bar */
   const innNote=row.innate?` ${spendInnate(cid,row.innate)}`:'';
   if(row.noRoll){ const sp=row.spell, r=sp?chars.ops.castSpell(cid,sp.level,sp.name,opts&&opts.at):null, slot=sp?(r&&r.none?` No level ${sp.level}+ slot left (advisory).`:r?` Spent a level ${r.level} slot, ${r.left} left.`:''):innNote; if(sp&&sp.conc) chars.ops.setConcentration(cid,sp.name); if(r&&r.upcast) chars.ops.edit(cid,{active:{...(chars.ops.find(cid).active||{}),[`up:${sp.name}:${r.level}`]:true}});   /* owner 2026-12-12 (card .41): a save spell's DC is its cast, like an attack: tapping posts the DC to the log (nothing rolled) and spends the slot */
@@ -3399,12 +3399,13 @@ function applyUi(spec,done){ spec=spec||{}; const o=chars.ops;
 
 /* PD-307 hooks for the 5.1 table and map (docs in src/hooks.js). All plain data in, plain data out. */
 const monsterByName=n=>{ const t=String(n||'').trim().toLowerCase(); for(const p of allPacks()) for(const m of p.monsters||[]) if(String(m.name).toLowerCase()===t) return m; return null; };
-const lastRoll=before=>{ const e=bag.log.length>before?bag.log[bag.log.length-1]:null; return e?{ok:true,total:+e.total,detail:e.detail,label:e.label||e.set||'',nat20:nat20(e.detail),nat1:/^\d*d20[^:]*: 1\b/.test(String(e.detail))}:{ok:false}; };
+const lastRoll=before=>{ const e=bag.log.length>before?bag.log[bag.log.length-1]:null; return e?{ok:true,total:+e.total,detail:e.detail,label:e.label||e.set||'',nat20:nat20(e.detail),nat1:naturalD20(e)!==null?naturalD20(e)===1:/^\d*d20[^:]*: 1\b/.test(String(e.detail))}:{ok:false}; };
 window.__pd.nextTurn=()=>{ initOps.next(); try{ renderLog(); }catch(e){} return window.__pd.trackerRows(); };   // H4: step the tracker (also fires the pd:turn event)
 window.__pd.handsOf=(cid,o)=>handsView(chars.ops.find(cid),packRef(),o).items;   // PD-365: what is in hand: [{id,name,state,need,kind,key,...}]
 window.__pd.attacksOf=cid=>hookAttacksOf(chars.ops.find(cid),packRef());   // H2: [{key,label,bonus,ranged,reach,damageKey}]
 window.__pd.dropUndo=()=>{ lastCommit=null; hideUndo(); hideCastBar(); };   // the table drops the sheet's Undo when it replaces the state under it (Start over, Restore) and after a bot's roll: a stale Undo would put old characters, log and tracker back
-window.__pd.rollAttack=(cid,key)=>{ const b=bag.log.length; if(!sheetRoll(cid,key,'quick')) return {ok:false,error:'no such attack or no character'}; const r={key,...lastRoll(b)}; window.__pd.dropUndo(); return r; };   // H1: the normal roll pipeline (switches, crit arming, log)
+window.__pd.refreshSheet=()=>{ const box=$('charlist'), f=document.activeElement; if(!box||!box.querySelector('.ch-subtab')||(f&&box.contains(f)&&/^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName)&&f.type!=='checkbox')) return false; try{ chars.render(); }catch(e){} return true; };   // PD-370: the table changed the character (a weapon drawn, dropped): the open sheet follows
+window.__pd.rollAttack=(cid,key,o={})=>{ const b=bag.log.length, c=o.dis&&chars.ops.find(cid); if(c) chars.ops.edit(cid,{active:{...(c.active||{}),dis:true}});   /* the switch clears after the roll that used it, and cancels against advantage */ if(!sheetRoll(cid,key,'quick',o)) return {ok:false,error:'no such attack or no character'}; const r={key,...lastRoll(b)}; window.__pd.dropUndo(); return r; };   // H1: the normal roll pipeline (switches, crit arming, log)
 window.__pd.randomCharacter=async opts=>{ const cr=await import('./creator.js'), rng=Math.random, leans=Object.keys(cr.LEANINGS), q=cr.quickCharacter(rng,{system:'5e',leaning:(opts&&opts.leaning)||leans[Math.floor(rng()*leans.length)]}), id=chars.ops.create(q.patch.name); chars.ops.edit(id,q.patch); save(); try{ renderBag(); }catch{} return id; };   // PD-334/342: a quick random 5e character in the bag
 window.__pd.setPublic=(id,on)=>{ const r=chars.ops.edit(id,{public:on?true:undefined}); save(); return r.ok; };   // PD-332: the bag flag: shared automatically when its owner joins a table
 window.__pd.newCharacter=()=>new Promise(res=>{ const id=chars.ops.create('New character','5e'); sheetTab='characters'; try{ localStorage.setItem(SHEETTAB_KEY,'characters'); }catch{} openSheet(); chars.go('create',id); const t=setInterval(()=>{ if($('bagsheet').hidden){ clearInterval(t); const c=chars.ops.find(id); res(c&&c.class?id:(c?id:null)); } },400); });   // PD-332: the creator round trip: opens the bag's creator, resolves with the new id when the sheet closes

@@ -1,9 +1,10 @@
 ---
 id: PD-367
 title: Opportunity attack warning shows next to the move, not above the map
-status: To Do
+status: Needs Review
 assignee: []
 created_date: '2026-12-21T23:43:00Z'
+updated_date: '2026-12-22T05:26:00Z'
 labels:
   - v5.1
 dependencies: []
@@ -19,5 +20,11 @@ Run 7: the warning that a move provokes sits above the map and is out of view wh
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 On a 390 px screen the warning and Disengage are visible with the previewed path
+- [x] #1 On a 390 px screen the warning and Disengage are visible with the previewed path
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Done 2026-12-21: orange note with Disengage pinned to the board beside the previewed step; never covers the path or target square. Spec: tests/table-choose.spec.mjs.
+<!-- SECTION:NOTES:END -->

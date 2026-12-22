@@ -1,14 +1,15 @@
 /* PD-347 R1: the Now strip at the top of the table drawer. A view over nowState (now.js): stage chip, one line, up to three buttons, what is waiting. */
-import { attackNow } from './attack.js';
+import { attackNow, offHand, pickAttack } from './attack.js';
 import { host } from './host.js';
 import { nowState, nameOf, plays } from './now.js';
 import { handsPlan, doHand } from './hands.js';
-import { activeKey } from './encounter.js';
+import { activeKey, tidOf } from './encounter.js';
 import { playTurn, paceOf } from './botrun.js';
 import { rollInitiative } from './encpane.js';
 import { startEncounter, endEncounter, lastRoundSnap, restoreSnap } from './snapctl.js';
 
-const mem = { rollingAt: 0, lastNext: 0, timer: null, handsOpen: false };
+const mem = { rollingAt: 0, lastNext: 0, timer: null, handsOpen: false, pick: { tid: '' } };
+const short = l => String(l || '').replace(/ (spell )?attack\b.*$/i, '');
 const STATE = { held: 'in hand', carried: 'carried (hands full)', dropped: 'dropped', stowed: 'put away' };
 /** PD-365: the Weapons control on your own turn: what is in hand, and what each change costs. */
 function handsBox({ t, g, act, $, say }) {
@@ -21,12 +22,25 @@ function handsBox({ t, g, act, $, say }) {
       ...r.options.filter(o => !o.ok && o.why).slice(0, 1).map(o => $('small', { class: 'muted' }, o.why)))));
 }
 
+/** PD-370: what the Attack button is about to do: the weapon, the target, and whether it can be done, with a choice of each. */
+function attackBox({ t, g, act, $, off }) {
+  const p = pickAttack(g, act, host(), mem.pick, off); if (!p.attacks.length || !p.foes.length) return null;
+  const hold = { onpointerdown: ev => { ev.target.dataset.hold = Date.now(); }, onblur: ev => { delete ev.target.dataset.hold; } };   // a redraw would shut the open list
+  const choose = (what, label, list, cur) => list.length < 2 ? $('b', {}, list[0][1]) : $('select', { 'aria-label': label, ...hold, onchange: ev => { delete ev.target.dataset.hold; mem.pick = { ...mem.pick, [what]: ev.target.value }; t.emit('state'); const el = document.querySelector(`#tabledrawer [data-attack] select[aria-label="${label}"]`); if (el) el.focus({ preventScroll: true }); } }, ...list.map(([v, n]) => $('option', Object.assign({ value: v }, v === cur ? { selected: '' } : {}), n)));
+  const a = p.attack, hit = `${a.bonus >= 0 ? '+' : ''}${a.bonus || 0} to hit`;
+  return $('div', { class: 'nowattack', 'data-attack': '' }, $('div', { class: 'arow' }, choose('attack', 'Attack with', p.attacks.map(x => [x.key, `${short(x.label)}${x.slot ? ` (level ${x.slot} slot)` : ''}`]), a.key), $('span', {}, 'on'), choose('target', 'Target', p.foes.map(f => [f.k, `${nameOf(g, f.k)}, ${f.d} ft`]), p.target)),
+    $('small', { class: p.why ? 'warn' : 'muted' }, p.why || `${hit}${off ? ', bonus action' : ''}${p.dis ? `, disadvantage: ${p.dis}` : ''}`));
+}
+
 /** Build the strip. `opts`: {autoMon, offer, memberName, say}. Returns a DOM node, or null when there is nothing to say yet. */
 export function renderNow({ table: t, g, me, isDM, $, opts = {} }) {
   const e = g.enc;
   if (e && e.phase === 'rolling') { if (!mem.rollingAt) { mem.rollingAt = Date.now(); clearTimeout(mem.timer); mem.timer = setTimeout(() => { try { t.emit('state'); } catch {} }, 2100); } } else mem.rollingAt = 0;
-  const now = nowState(g, me, { isDM, autoMon: opts.autoMon, offer: opts.offer, memberName: opts.memberName, rollingMs: mem.rollingAt ? Date.now() - mem.rollingAt : 0 });
-  const act = activeKey(g), run = {
+  const act = activeKey(g), pd0 = host(), mine = !!act && act[0] === 'c' && e.phase === 'combat' && !e.defeat && !(g.dying && g.dying[act]) && plays(g, act, me, { isDM, autoMon: opts.autoMon }) === 'me', offs = mine ? offHand(g, act, pd0) : [];
+  if (mem.pick.tid !== tidOf(g)) mem.pick = { tid: tidOf(g) };   // a choice lasts for the turn
+  const note = (n, own) => { if (own) { mem.note = { n, until: Date.now() + 6000 }; setTimeout(() => { try { t.emit('state'); } catch {} }, 6100); t.emit('state'); } else (opts.say || (() => {}))(n); };   // a refusal is said right under the button (run 9: it was hidden behind the strip)
+  const now = nowState(g, me, { offhand: offs.length ? offs[0].name : '', isDM, autoMon: opts.autoMon, offer: opts.offer, memberName: opts.memberName, rollingMs: mem.rollingAt ? Date.now() - mem.rollingAt : 0 });
+  const run = {
     'open-enc': () => startEncounter(t, g),
     'end-enc': () => endEncounter(t, g),
     'monsters-leave': () => { for (const k of (g.enc.order || []).filter(k => k[0] === 'm' && !g.enc.down[k] && g.pos[k])) t.submit('g/down', { key: k }); },
@@ -37,7 +51,8 @@ export function renderNow({ table: t, g, me, isDM, $, opts = {} }) {
     'release-move': () => t.submit('g/qgo', {}),
     'unqueue': a => t.submit('g/unqueue', { id: a.qid }),
     'auto-init': () => t.submit('g/init', { rolls: rollInitiative(g) }),
-    'attack': () => attackNow(t, g, act, host(), (n, own) => { if (own) { mem.note = { n, until: Date.now() + 6000 }; setTimeout(() => { try { t.emit('state'); } catch {} }, 6100); t.emit('state'); } else (opts.say || (() => {}))(n); }),   // a refusal is said right under the button (run 9: it was hidden behind the strip)
+    'attack': () => attackNow(t, g, act, pd0, note, mem.pick),
+    'offhand': () => attackNow(t, g, act, pd0, note, mem.pick, true),
     'use-action': () => t.submit('g/eact', { key: act, act: 'action' }),
     'use-bonus': () => t.submit('g/eact', { key: act, act: 'bonus' }),
     'death-save': () => t.submit('g/dsave', { key: act, n: 1 + Math.floor(Math.random() * 20) }),
@@ -46,8 +61,9 @@ export function renderNow({ table: t, g, me, isDM, $, opts = {} }) {
     'tracker-next': () => { const pd = host(), n = Date.now(); if (n - mem.lastNext < 600) return; mem.lastNext = n; if (pd && typeof pd.nextTurn === 'function') pd.nextTurn(); },
   };
   const you = now.waiting.you, line2 = [];
+  if (mine && (!((e.acts || {})[act] || {}).action || offs.length)) { const ab = attackBox({ t, g, act, $, off: offs.length > 0 }); if (ab) line2.push(ab); }
   if (now.actions.length) line2.push($('div', { class: 'nowbtns' }, ...now.actions.map(a => $('button', Object.assign({ class: a.id === 'end-turn' || a.id === 'open-enc' || a.id === 'release-move' ? 'primary' : '', title: a.reason || '', onclick: () => run[a.id] && run[a.id](a) }, a.disabled ? { disabled: '' } : {}), a.label))));
-  if (now.stage === 'combat' && act && act[0] === 'c' && !e.defeat && !(g.dying && g.dying[act]) && plays(g, act, me, { isDM, autoMon: opts.autoMon }) === 'me') { const hb = handsBox({ t, g, act, $, say: opts.say }); if (hb) line2.push(hb); }
+  if (mine) { const hb = handsBox({ t, g, act, $, say: opts.say }); if (hb) line2.push(hb); }
   if (you.length) line2.push($('div', { class: 'row nowwait' }, $('span', {}, `Waiting for you: ${you.map(w => w.text).join(', ')}.`), $('button', { class: 'small primary', onclick: () => { const el = document.querySelector('#tabledrawer [data-pending]'); if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } }, 'Show')));
   if (e && e.phase === 'combat' && (g.elog || []).length) line2.unshift($('p', { class: 'muted nowlast', role: 'status' }, ...g.elog.slice(-2).map(l => $('span', { style: 'display:block' }, l))));   // what just happened, in view without scrolling (PD-359)
   if (mem.note && mem.note.until > Date.now()) line2.push($('p', { class: 'nownote', role: 'alert' }, mem.note.n));
