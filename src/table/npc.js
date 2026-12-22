@@ -9,6 +9,11 @@ export const isAlly = k => typeof k === 'string' && k[0] === 'n';
 export const plainName = label => String(label || 'Captive').replace(/\s*\(.*\)$/, '').slice(0, 36);
 export const NPC = {fighter: {hp: 9, ac: 11, mod: 1, atk: {key: 'n0', label: 'Club', type: 'bludgeoning', how: {weapon: true}, reach: 5, bonus: 3, dmg: '1d6+1'}}, commoner: {hp: 4, ac: 10, mod: 0, atk: {key: 'n0', label: 'Improvised weapon', type: 'bludgeoning', how: {weapon: true}, reach: 5, bonus: 2, dmg: '1d4'}}};
 export const statsOf = n => n && n.fights ? NPC.fighter : NPC.commoner;
+/** A freed ally's saving throw: d20 and its one modifier, the better of two when it dodges (run 13: the DM's Roll button knew only characters and monsters). */
+export function allySave(n, dc, adv = false, rng = Math.random) {
+  const d20 = () => 1 + Math.floor(rng() * 20), die = adv ? Math.max(d20(), d20()) : d20(), total = die + ((n || {}).mod || 0);
+  return {ok: true, die, total, pass: total >= dc};
+}
 const cname = (g, k) => k[0] === 'c' ? ((Object.values(g.cards || {}).find(c => c.card && c.card.cid === k.slice(2)) || {card: {}}).card || {}).name || 'Someone' : k.slice(2);
 export const carriedBy = (g, key) => Object.keys(g.npcs || {}).find(n => g.npcs[n].by === key) || null;
 const near = (a, b, sz = 1) => Math.max(a.x < b.x ? b.x - a.x - (sz - 1) : a.x - b.x, a.y < b.y ? b.y - a.y - (sz - 1) : a.y - b.y) <= 1;

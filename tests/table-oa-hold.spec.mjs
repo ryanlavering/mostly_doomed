@@ -66,3 +66,10 @@ test('an opportunity attack is melee: a bow in hand means an unarmed strike (run
   T.pd.attacksOf = () => [bow]; const rolled = []; T.pd.rollAttack = (id, k) => { rolled.push(k); return { ok: true, total: 30 }; };
   takeOA(T.t, T.g(), { id: 'x', reactor: 'c:a', mover: 'm:Orc 1' }, T.pd, T.opts); expect(rolled).toEqual([]); expect(T.say.join()).toContain('Thessaly hits Orc 1 with Unarmed strike');
 });
+
+test('an opportunity attack counts cover at the square being left, not where the mover stopped (run 13)', () => {
+  const T = table(), hit = o => { T.say.length = 0; T.t.submit('g/enc', {}); takeOA(T.t, T.g(), { id: 'x', reactor: 'c:a', mover: 'm:Orc 1', ...o }, T.pd, T.opts); return T.say.join(); };
+  T.t.submit('g/place', { key: 'c:b', x: 5, y: 3 }); T.t.submit('g/place', { key: 'm:Orc 1', x: 7, y: 3 });   // Vex now stands between them
+  T.opts.rng = () => 0.36;   // 8 + 4 against AC 12: a hit in the open, a miss behind half cover
+  expect(hit({})).toMatch(/misses/); expect(hit({ at: { x: 4, y: 3 } })).toMatch(/ hits /); expect(T.g().pos['m:Orc 1']).toMatchObject({ x: 7, y: 3 });
+});

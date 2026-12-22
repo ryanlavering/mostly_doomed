@@ -46,7 +46,7 @@ const acOfKey = (g, k, pd) => { if (isAlly(k)) return ((g.npcs || {})[k] || {}).
 /** The cover `target` has from an attack by `key` standing at `from`: everyone else on their feet may be in the line (PD-372). */
 export function coverFor(g, key, from, target) {
   if (!g.map || !g.pos[target]) return { ac: 0, by: '' };
-  const name = k => k[0] === 'c' ? ((entryOf(g, k) || [0, {}])[1].card || {}).name : k[0] === 'n' ? ((g.npcs || {})[k] || {}).label : k.slice(2);
+  const name = k => k[0] === 'c' ? ((entryOf(g, k) || [0, {}])[1].card || {}).name : k.slice(2);
   return coverOf(g.map, from, g.pos[target], Object.keys(g.pos).filter(k => k !== key && k !== target && !isOut(g, k)).map(k => ({ ...g.pos[k], name: name(k) })));
 }
 /** Healing (or damage) on a character: edited here when its sheet is on this device, otherwise offered to its player as a one-tap prompt. */
@@ -68,7 +68,7 @@ export function hurt(g, k, dmg, pd, t, isDM, crit = false) {
   if (lying && isDM) {   // damage at 0 HP is a failed death save, not lost HP (run 11 friction 019)
     if (lying.st === 'dead' || dmg < 1) return { down: false };
     const c = entryOf(g, k), max = c && c[1].card.hp ? c[1].card.hp.max : 0;
-    t.submit('g/dfail', { key: k, n: crit ? 2 : 1, ...(max && dmg >= max ? { dead: true } : {}) }); return { down: false, note: crit ? ' (two failed death saves)' : ' (a failed death save)' };
+    t.submit('g/dfail', { key: k, n: crit ? 2 : 1, ...(max && dmg >= max ? { dead: true } : {}) }); return { down: false, note: max && dmg >= max ? ', which kills outright' : crit ? ' (two failed death saves)' : ' (a failed death save)' };
   }
   if (isAlly(k)) { t.submit('g/npc', { key: k, dmg }); return { down: false }; }   // the reducer keeps an ally's HP
   if (isMonsterKey(k) && !isDM) return { down: false, note: ' (the DM applies it)' };
@@ -94,10 +94,10 @@ export function oaAttack(g, key, pd) {
   const ch = ((pd.bag && pd.bag.characters) || []).find(c => c.id === key.slice(2)), info = isMonsterKey(key) ? pd.monsterInfo(baseName(key.slice(2))) || {} : {}, str = isMonsterKey(key) ? (info.mods || {}).str || 0 : Math.floor((((ch && ch.stats) || {}).str ?? 10) / 2 - 5), level = Number((ch && ch.level) || ((entryOf(g, key) || [0, { card: {} }])[1].card || {}).level) || 1;
   return { key: 'unarmed', label: 'Unarmed strike', type: 'bludgeoning', how: { weapon: true }, reach: 5, bonus: str + 2 + Math.floor((level - 1) / 4), dmg: Math.max(1, 1 + str) };
 }
-/** The reactor's opportunity attack: rolled against AC, damage applied, reaction spent. False when there is nothing to roll (the reaction is spent anyway). */
+/** The reactor's opportunity attack, made where the mover was when it left the reach (so cover counts from there; run 13): rolled against AC, damage applied, reaction spent. False when there is nothing to roll (the reaction is spent anyway). */
 export function takeOA(t, g, o, pd, opts = {}) {
   let done = false;
-  try { const at = pd && oaAttack(g, o.reactor, pd); if (at && g.pos[o.mover]) { playTurn(t, g, o.reactor, pd, { ...opts, steps: [{ t: 'attack', target: o.mover, attack: at.key, at }], reaction: true }); done = true; } } catch (e) { console.warn('opportunity attack', e); }
+  try { const at = pd && oaAttack(g, o.reactor, pd); if (at && g.pos[o.mover]) { const then = o.at ? { ...g, pos: { ...g.pos, [o.mover]: { ...g.pos[o.mover], ...o.at } } } : g; playTurn(t, then, o.reactor, pd, { ...opts, steps: [{ t: 'attack', target: o.mover, attack: at.key, at }], reaction: true }); done = true; } } catch (e) { console.warn('opportunity attack', e); }
   t.submit('g/react', { id: o.id, take: true });
   return done;
 }

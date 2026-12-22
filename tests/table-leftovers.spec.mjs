@@ -5,6 +5,7 @@ import { game } from '../src/table/pd-game.js';
 import { encode } from '../src/map/grid.js';
 import { nowState } from '../src/table/now.js';
 import { rollInitiative } from '../src/table/encpane.js';
+import { allySave } from '../src/table/npc.js';
 
 const ctx = { host: 'dm', isActive: () => true };
 function fight({ awake = false } = {}) {
@@ -34,7 +35,8 @@ test('@quick PD-411: an action or bonus action marked by hand can be taken back;
 
 test('@quick PD-410: the list says who carried an unconscious captive out; an awake one walks', () => {
   const T = fight(); T.send('g/take', { id: 'cap', key: 'c:a' }, 'p1'); T.send('g/down', { key: 'm:Orc 1' });
-  expect(T.g().enc.phase).toBe('free'); expect(T.g().elog.filter(l => /carries Old Bram, still unconscious/.test(l))).toEqual(['Vex carries Old Bram, still unconscious, out of danger.']); expect(T.g().found).toHaveLength(1);
+  expect(T.g().enc.phase).toBe('free'); expect(T.g().elog.filter(l => /carries Old Bram, still unconscious/.test(l))).toEqual(['The party carries Old Bram, still unconscious, out of danger.']); expect(T.g().found).toHaveLength(1);   // nobody had picked Bram up (run 13)
+  const C = fight(); C.send('g/take', { id: 'cap', key: 'c:a' }, 'p1'); expect(C.send('g/carry', { key: 'n:Old Bram', by: 'c:a' }, 'p1')).toBe(true); C.send('g/down', { key: 'm:Orc 1' }); expect(C.g().elog.join()).toContain('Vex carries Old Bram, still unconscious');
   const S = fight({ awake: true }); S.send('g/take', { id: 'cap', key: 'c:a' }, 'p1'); S.send('g/down', { key: 'm:Orc 1' });
   expect(S.g().elog.join()).not.toContain('still unconscious');
 });
@@ -68,4 +70,11 @@ test('PD-410/412 on the page: tapping a captive says why not, and the tracker sc
   const tap = async (x, y) => b.locator('#tabledrawer canvas').click(await on(b.locator('#tabledrawer canvas'), { x: x * 40 + 20, y: y * 40 + 20 }));
   await tap(1, 1); await tap(4, 1);
   await expect(b.locator('#tabledrawer')).toContainText('Old Bram is on that square: stop next to them');
+});
+
+test('@quick a freed ally rolls its own saving throw (run 13: "no such character or monster")', () => {
+  const dice = [0.5, 0.7]; let i = 0; const rng = () => dice[i++ % 2];
+  expect(allySave({ mod: 1 }, 12, false, rng)).toEqual({ ok: true, die: 11, total: 12, pass: true });
+  i = 0; expect(allySave({ mod: 1 }, 13, false, rng).pass).toBe(false);
+  i = 0; expect(allySave({ mod: 1 }, 13, true, rng)).toEqual({ ok: true, die: 15, total: 16, pass: true });
 });

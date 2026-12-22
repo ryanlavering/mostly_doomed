@@ -7,7 +7,7 @@ import * as hist from './undo.js';
 import { makeMap, setKind, kindAt, encode, decode, seen, blocks } from './grid.js';
 import { seenByAll } from './los.js';
 import { haloConds, colorMap, arcs } from './halo.js';
-import { findPath, stands } from './path.js';
+import { findPath, stands, overlaps } from './path.js';
 import { provokes } from './oa.js';
 import { planPlace, planReveal, planFreeMove, refusal } from './actions.js';
 import { projectMap, rowCid } from '../table/project.js';
@@ -140,13 +140,21 @@ export function unpopulate(t, g) {
 export const FOE_RING = '#ff4040';
 /** Monster names this map holds: on the board, still hidden, or placed by Populate (their tracker rows go when the party leaves the map). */
 export function mapMonsters(t, g) { if (!st.local) st.local = loadLocal(t); const m = st.local || {}; return [...new Set([...Object.keys((g && g.pos) || {}), ...Object.keys(m.staged || {}), ...(m.autoPlaced || [])].filter(k => k[0] === 'm').map(k => k.slice(2)).concat(m.hiddenRows || []))]; }
+/** Where a hidden monster comes onto the board: its own spot, or the nearest free one in view when somebody stands there by now. null: nowhere, so it stays hidden (run 13 friction 035: a refused token was lost). */
+export function revealSpot(g, m, key, p) {
+  const sz = p.sz || 1, others = [...Object.entries(g.pos).filter(([k]) => k !== key).map(([, o]) => o), ...captives(g), ...Object.entries(m.staged || {}).filter(([k]) => k !== key).map(([, o]) => o)];
+  const ok = (x, y) => stands(m, x, y, sz) && stands(g.map, x, y, sz) && seen(g.map, { x, y, sz }) && !others.some(o => overlaps(x, y, sz, o));
+  for (let r = 0; r <= 3; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (Math.max(Math.abs(dx), Math.abs(dy)) === r && ok(p.x + dx, p.y + dy)) return { x: p.x + dx, y: p.y + dy };
+  return null;
+}
 /** Called from the DM's poll: anything hidden whose cell players can now see comes onto the board. */
 export function revealDue(t, g) {
   if (!st.local) st.local = loadLocal(t); const m = st.local; if (!m || !g.map) return 0;
   const shown = (x, y, sz = 1) => { for (let j = 0; j < sz; j++) for (let i = 0; i < sz; i++) if (kindAt(g.map, x + i, y + j) !== 'u') return true; return false; };
   let n = 0;
   for (const [key, p] of Object.entries(m.staged || {})) if (key[0] === 'm' && p.auto && shown(p.x, p.y, p.sz || 1)) {
-    t.submit('g/place', { key, x: p.x, y: p.y, sz: p.sz || 1, reach: p.reach || 5 }); const { [key]: _s, ...rest } = m.staged; m.staged = rest; m.hiddenRows = (m.hiddenRows || []).filter(r => r !== key.slice(2)); m.autoPlaced = [...new Set([...(m.autoPlaced || []), key])]; n++;   /* remembered so Populate again can move it */
+    const at = g.pos[key] ? null : revealSpot(g, m, key, p); if (!at && !g.pos[key]) continue;
+    if (at) { t.submit('g/place', { key, ...at, sz: p.sz || 1, reach: p.reach || 5, fog: true }); g = { ...g, pos: { ...g.pos, [key]: { ...at, sz: p.sz || 1 } } }; } const { [key]: _s, ...rest } = m.staged; m.staged = rest; m.hiddenRows = (m.hiddenRows || []).filter(r => r !== key.slice(2)); m.autoPlaced = [...new Set([...(m.autoPlaced || []), key])]; n++;   /* remembered so Populate again can move it */
   }
   if (!g.enc) {   // PD-348.13: while designing, a monster or generated reward that sight showed goes back into hiding when the party moves away
     for (const key of (m.autoPlaced || []).slice()) {

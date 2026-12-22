@@ -1,6 +1,6 @@
 /* v5.1 game module for game_table (seam: {id, init, reduce(g, op, ctx), onLeave}). Design: docs/design/v5.1-table.md.
    Everything here is public to every member: private data never becomes an op (see project.js). */
-import { decode } from '../map/grid.js';
+import { decode, seen } from '../map/grid.js';
 import { cleanCard, rowCid } from './project.js';
 import { pathCost, fits, stands, overlaps } from '../map/path.js';
 import { provokes, leavingFrom } from '../map/oa.js';
@@ -253,7 +253,7 @@ export const game = {
       }
       case 'g/place': {
         const sz = Number.isInteger(d.sz) && d.sz >= 1 && d.sz <= 4 ? d.sz : 1;
-        if (a !== dm || !g.map || !keyOk(d.key) || !Number.isInteger(d.x) || !Number.isInteger(d.y) || !fits(g.map, d.x, d.y, sz) || othersOf(g, d.key).some(o => overlaps(d.x, d.y, sz, o))) return g;   // the DM clears a cell before putting a token on it
+        if (a !== dm || !g.map || !keyOk(d.key) || !Number.isInteger(d.x) || !Number.isInteger(d.y) || !(d.fog === true ? stands(g.map, d.x, d.y, sz) && seen(g.map, {x: d.x, y: d.y, sz}) : fits(g.map, d.x, d.y, sz)) || othersOf(g, d.key).some(o => overlaps(d.x, d.y, sz, o))) return g;   // the DM clears a cell before putting a token on it; `fog`: a big monster that comes into view may still be partly in the dark (run 13 friction 035)
         const reach = Number.isInteger(d.reach) && d.reach >= 5 && d.reach <= 30 ? d.reach : 5;
         return {...g, pos: {...g.pos, [d.key]: {x: d.x, y: d.y, sz, reach}}};
       }

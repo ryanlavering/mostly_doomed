@@ -22,6 +22,7 @@ import { renderRest, renderRestOffer, renderHitDice, tickRest } from './restpane
 import { renderBurst, tickBurst } from './burstpane.js';
 import { renderTries } from './triespane.js';
 import { dodgesSave } from './stance.js';
+import { allySave, isAlly } from './npc.js';
 import { damageRow } from './spellpane.js';
 import { renderVote, renderAsk } from './votepane.js';
 import { renderNow } from './nowpane.js';
@@ -178,7 +179,7 @@ function renderGame({ table: t, view, $ }) {
     const nameKey = k => k[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {}).card || {}).name || '?' : k.slice(2);
     const mineKey = k => k[0] === 'c' && g.cards[me] && g.cards[me].card.cid === k.slice(2);
     const hasRoll = typeof (pd() || {}).rollSave === 'function';
-    const rollOne = async (e, k) => { try { const nm = k.slice(2); let r = await pd().rollSave(nm, e.save, { dc: e.dc, ...(dodgesSave(g, k, e.save) ? { adv: true, why: 'dodging' } : {}) });
+    const rollOne = async (e, k) => { try { const nm = k.slice(2); let r = isAlly(k) && e.dc ? allySave((g.npcs || {})[k], e.dc, dodgesSave(g, k, e.save)) : await pd().rollSave(nm, e.save, { dc: e.dc, ...(dodgesSave(g, k, e.save) ? { adv: true, why: 'dodging' } : {}) });
       if (r && !r.ok && k[0] === 'm' && /\s+\d+$/.test(nm)) r = await pd().rollSave(nm.replace(/\s+\d+$/, ''), e.save, { dc: e.dc });   // pack copies are "Goblin 1", "Goblin 2": roll as the base monster (run 6 P2)
       if (r && r.ok && typeof r.pass === 'boolean') { t.submit('g/tplsave', { id: e.id, key: k, ok: r.pass }); } else { inbox.hint = `Could not roll ${nameKey(k)}'s save${r && r.error ? ' (' + r.error + ')' : ''}; mark Saved or Failed by hand.`; t.emit('state'); } } catch (er) { inbox.hint = `Could not roll ${nameKey(k)}'s save; mark Saved or Failed by hand.`; t.emit('state'); } };
     B.needs.push(...g.tpl.map(e => $('div', Object.assign({ class: 'card', 'data-key': 'tpl:' + e.id }, e.save && e.hits.some(k => e.saves[k] === undefined) ? { 'data-pending': '' } : {}),

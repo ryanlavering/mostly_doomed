@@ -120,6 +120,7 @@ test('@quick a monster at the fallen: offered last, with advantage, and a hit fr
   if (/ hits /.test(said.join())) { expect(said.join()).toContain('(critical)'); expect(T.g.dying['c:a'].f).toBeGreaterThanOrEqual(2); } else expect(T.g.dying['c:a'].f).toBe(0);
   const U = tableOf(g), told = []; playTurn(U.t, U.g, 'm:Orc 1', pdOf(), { rng: () => dice[i++ % 2], say: x => told.push(x), steps: [{ t: 'attack', target: 'c:a', attack: 'm0' }] }); expect(told.join()).toMatch(/hits Vex with Axe \(critical\) \(advantage: Vex is unconscious; d20: 13 and 11\).*two failed death saves/); expect(U.g.dying['c:a'].f).toBe(2);
   expect(U.g.enc.acts['m:Orc 1'].action).toBe(true); expect(U.sent.some(([k]) => k === 'g/struck')).toBe(false);
+  const W = tableOf({ ...g, cards: { ...g.cards, p1: { ...g.cards.p1, card: { ...g.cards.p1.card, hp: { cur: 0, max: 1 } } } } }), end1 = []; i = 0; playTurn(W.t, W.g, 'm:Orc 1', pdOf(), { rng: () => dice[i++ % 2], say: x => end1.push(x), steps: [{ t: 'attack', target: 'c:a', attack: 'm0' }] }); expect(end1.join()).toContain('kills outright'); expect(W.g.dying['c:a'].st).toBe('dead');   // damage of the full maximum
 });
 
 test('@quick a monster run by hand has one action: neither Attack nor Play turn gives a second attack (run 13 friction 006)', () => {
