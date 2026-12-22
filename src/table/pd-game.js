@@ -111,6 +111,12 @@ export const game = {
         if (!keyOk(key) || key[0] !== 'c' || !Number.isInteger(amt) || amt < 0 || amt > 999 || !g.pos[key]) return g;
         return {...g, fx: [...g.fx, {id: a + ':' + op.s, key, kind: d.heal !== undefined ? 'heal' : 'damage', n: amt, label: String(d.label || '').slice(0, 80)}].slice(-30)};
       }
+      case 'g/hit': {   // P17-1: a hit rolled on a player's own device. Monster HP lives with the DM: the DM's device takes it off and answers with g/hitdone
+        const mover = d.oa === true;
+        if (!keyOk(d.key) || !keyOk(d.target) || d.target[0] !== 'm' || !(a === dm || owns(g, a, d.key)) || !Number.isInteger(d.n) || d.n < 1 || d.n > 999 || !g.enc || g.enc.phase !== 'combat' || !g.pos[d.target] || g.enc.down[d.target] || (g.dying && g.dying[d.key])) return g;
+        return {...g, hits: [...(g.hits || []), {id: a + ':' + op.s, key: d.key, target: d.target, n: d.n, ...(mover ? {oa: true} : {})}].slice(-20)};
+      }
+      case 'g/hitdone': return a === dm && (g.hits || []).some(x => x.id === d.id) ? {...g, hits: g.hits.filter(x => x.id !== d.id)} : g;
       case 'g/fxdone': {
         const f = g.fx.find(x => x.id === d.id);
         return f && f.kind !== 'rest' && (a === dm || owns(g, a, f.key)) ?   // a rest prompt is answered with g/restans, never just dropped
@@ -149,7 +155,8 @@ export const game = {
       }
       case 'g/elog': {   // PD-348 run 5: a short public line about what just happened (a bot's or monster's attack, a heal); the DM's device writes it so every device can read the last few
         const text = typeof d.text === 'string' ? d.text.replace(/\s+/g, ' ').trim().slice(0, 300) : '';   // room for an attack with a rider (run 15, 034)
-        return a === dm && text ? {...g, elog: [...(g.elog || []), text].slice(-8)} : g;
+        const own = keyOk(d.key) && owns(g, a, d.key) && !!g.enc;   // P17-1: a player's own attack is told by the device that rolled it
+        return (a === dm || own) && text ? {...g, elog: [...(g.elog || []), text].slice(-8)} : g;
       }
       case 'g/exdone': {   // the DM closes a look (after telling what it showed, or after a failure)
         const x = g.exams.find(q => q.id === d.id);
@@ -253,7 +260,7 @@ export const game = {
         if (e === undefined) return g;
         const pos = m ? Object.fromEntries(Object.entries(obj(p.pos)).filter(([k, q]) => keyOk(k) && isObj(q) && Number.isInteger(q.x) && Number.isInteger(q.y) && stands(m, q.x, q.y, q.sz || 1)).map(([k, q]) => [k, {x: q.x, y: q.y, sz: q.sz || 1, reach: q.reach || 5}])) : {};
         const mv = ['turn', 'any', 'dm'].includes(obj(p.mode).move) ? p.mode.move : g.mode.move, dg = ['555', '5105'].includes(obj(p.mode).diag) ? p.mode.diag : g.mode.diag, pace = PACE_IDS.includes(obj(p.mode).pace) ? p.mode.pace : g.mode.pace || 'normal';
-        return {...g, map: m ? {...m, label: String(p.map.label || '').slice(0, 40), ...(b ? {bg: b} : {})} : null, pos, enc: e, loot: arr(p.loot, 20), found: arr(p.found, 40), tpl: arr(p.tpl, 10), oa: arr(p.oa, 20), reacted: obj(p.reacted), use: obj(p.use), mode: {move: mv, diag: dg, pace}, fx: [], dreq: [], dlog: [], reqs: [], exams: [], tries: [], elog: [], npcs: obj(p.npcs), award: null, rest: null, dying: obj(p.dying), restored: {label: String(d.label || 'an earlier moment').slice(0, 60), at: op.s}};
+        return {...g, map: m ? {...m, label: String(p.map.label || '').slice(0, 40), ...(b ? {bg: b} : {})} : null, pos, enc: e, loot: arr(p.loot, 20), found: arr(p.found, 40), tpl: arr(p.tpl, 10), oa: arr(p.oa, 20), reacted: obj(p.reacted), use: obj(p.use), mode: {move: mv, diag: dg, pace}, fx: [], hits: [], dreq: [], dlog: [], reqs: [], exams: [], tries: [], elog: [], npcs: obj(p.npcs), award: null, rest: null, dying: obj(p.dying), restored: {label: String(d.label || 'an earlier moment').slice(0, 60), at: op.s}};
       }
       case 'g/mode': {
         if (a !== dm) return g;

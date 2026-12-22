@@ -15,6 +15,7 @@ import { findPath, doorInWay, stands, overlaps } from './path.js';
 import { provokes } from './oa.js';
 import { planPlace, planReveal, planFreeMove, refusal } from './actions.js';
 import { projectMap, rowCid } from '../table/project.js';
+import { PAUSED } from '../table/pause.js';
 import { tidOf, reactionSpent, isOut, captives, isLost, activeKey } from '../table/encounter.js';
 import * as bgm from './bg.js';
 import { SAMPLES, sampleMap } from './samples.js';
@@ -317,7 +318,7 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
   const hideRow = key => { if (key[0] !== 'm') return; m.hiddenRows = [...new Set([...(m.hiddenRows || []), key.slice(2)])]; };
   const showRow = key => { if (key[0] === 'm') m.hiddenRows = (m.hiddenRows || []).filter(n => n !== key.slice(2)); };
   /* why a player cannot move this token right now; the reducer drops such moves silently, so the UI says so before the player plans one (5.4 session playtest) */
-  const blockReason = key => { if (isDM) return ''; if (g.mode.move === 'dm') return 'The DM moves the tokens at this table.'; if (g.enc && g.enc.phase === 'free') return '';   // PD-342: free movement queues moves for the DM to release
+  const blockReason = key => { if (isDM) return ''; if (g.halt) return 'Paused by the DM: nobody moves until the game goes on.'; if (g.mode.move === 'dm') return 'The DM moves the tokens at this table.'; if (g.enc && g.enc.phase === 'free') return '';   // PD-342: free movement queues moves for the DM to release
     if (g.enc && g.enc.phase === 'rolling') return 'Initiative is being rolled.';
     if (g.enc && g.enc.phase === 'combat') return g.enc.order[g.enc.turn] === key ? '' : `It is ${keyName(g, g.enc.order[g.enc.turn])}'s turn, not yours yet.`;
     if (g.mode.move !== 'turn') return '';
@@ -530,7 +531,7 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
           $('input', { type: 'number', 'aria-label': 'Save DC', min: 1, max: 30, value: A.dc, style: 'width:70px', oninput: e => num(+e.target.value, 'dc') }),
           $('input', { type: 'text', 'aria-label': 'Spell name', placeholder: 'Spell', maxlength: 40, value: A.spell, oninput: e => num(e.target.value, 'spell') })),
         $('p', { class: 'muted' }, A.x == null ? (S && !S.range && A.shape !== 'sphere' ? 'Tap the map where you want to point it.' : 'Tap the map where the area starts.') : (A.shape === 'sphere' ? 'Tap to move the centre.' : `Tap again to point it (${A.dir}°).`) + (aimTpl() ? ` Hits ${aimHits(aimTpl()).map(k => keyName(g, k)).join(', ') || 'nobody'}.` : '')), far ? $('p', { class: 'warn' }, far) : null,
-        $('div', { class: 'row' }, $('button', Object.assign({ class: 'primary', onclick: () => { const a = aimTpl(); if (!a || (S && !S.go())) return; t.submit('g/tpl', { ...a, by: S ? S.key : isDM ? undefined : myKey, spell: A.spell, save: A.save, dc: A.dc, ...(S && S.dmg ? { dmg: S.dmg, type: S.type, half: !!S.half } : {}) }); st.aim = null; redo(); bring('.mapscroll'); } }, aimTpl() && !far ? {} : { disabled: '' }), 'Cast'), $('button', { onclick: () => { st.aim = null; redo(); bring('.mapscroll'); } }, 'Cancel'))));
+        $('div', { class: 'row' }, $('button', Object.assign({ class: 'primary', onclick: () => { const a = aimTpl(); if (!a) return; if (g.halt && !isDM) { st.hint = PAUSED; return redo(); }   /* before the slot is spent */ if (S && !S.go()) return; t.submit('g/tpl', { ...a, by: S ? S.key : isDM ? undefined : myKey, spell: A.spell, save: A.save, dc: A.dc, ...(S && S.dmg ? { dmg: S.dmg, type: S.type, half: !!S.half } : {}) }); st.aim = null; redo(); bring('.mapscroll'); } }, aimTpl() && !far ? {} : { disabled: '' }), 'Cast'), $('button', { onclick: () => { st.aim = null; redo(); bring('.mapscroll'); } }, 'Cancel'))));
     }
   }
   if (isDM && st.sel && (m.staged || {})[st.sel]) { const key = st.sel; info.push($('div', { class: 'row' }, $('span', { class: 'muted' }, `${keyName(g, key)} is hidden from players. Tap a cell to move it.`), $('button', { class: 'small primary', onclick: () => { const plan = planReveal(actx(), key); if (plan.do === 'refuse') { st.hint = plan.hint; return redo(); }

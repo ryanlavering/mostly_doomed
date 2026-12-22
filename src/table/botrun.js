@@ -75,7 +75,6 @@ export function hurt(g, k, dmg, pd, t, isDM, crit = false) {
     t.submit('g/dfail', { key: k, n: crit ? 2 : 1, ...(max && dmg >= max ? { dead: true } : {}) }); return { down: false, note: max && dmg >= max ? ', which kills outright' : crit ? ' (two failed death saves)' : ' (a failed death save)' };
   }
   if (isAlly(k)) { t.submit('g/npc', { key: k, dmg }); return { down: false }; }   // the reducer keeps an ally's HP
-  if (isMonsterKey(k) && !isDM) return { down: false, note: ' (the DM applies it)' };
   if (isMonsterKey(k)) { const r = ((pd.bag.init || {}).rows || []).find(x => x.name === k.slice(2)); if (r && r.hp) { r.hp.cur = Math.max(0, r.hp.cur - dmg); if (r.hp.cur <= 0) { r.dead = true; pd.save(); return { down: true }; } pd.save(); return { down: false }; } loose[k] = (loose[k] ?? 7) - dmg; return loose[k] <= 0 ? { down: true } : { down: false }; }   // no tracker row: a loose 7 hp (a goblin) keeps the fight honest
   const cid = k.slice(2), mine = entryOf(g, k), ch = (pd.bag.characters || []).find(c => c.id === cid);
   if (mine && ch && ch.hp && (mine[1].seat ? isDM : mine[0] === t.view().me)) {   // through the sheet's own damage rules (concentration, Relentless Endurance, the character log)
@@ -100,6 +99,7 @@ export function oaAttack(g, key, pd) {
 }
 /** The reactor's opportunity attack, made where the mover was when it left the reach (so cover counts from there; run 13): rolled against AC, damage applied, reaction spent. False when there is nothing to roll (the reaction is spent anyway). */
 export function takeOA(t, g, o, pd, opts = {}) {
+  if (g.halt && t.view().me !== (g.dm || t.view().host)) { t.submit('g/react', { id: o.id, take: true }); return true; }   // paused: refused, and said so; nothing is rolled
   let done = false;
   try { const at = pd && oaAttack(g, o.reactor, pd); if (at && g.pos[o.mover]) { const then = o.at ? { ...g, pos: { ...g.pos, [o.mover]: { ...g.pos[o.mover], ...o.at } } } : g; playTurn(t, then, o.reactor, pd, { ...opts, steps: [{ t: 'attack', target: o.mover, attack: at.key, at }], reaction: true }); done = true; } } catch (e) { console.warn('opportunity attack', e); }
   t.submit('g/react', { id: o.id, take: true });
@@ -118,7 +118,7 @@ export function playTurn(t, g, key, pd, { rng = Math.random, say: say0 = () => {
   { const h = held.get(key); if (!forced && h && h.tid === tidOf(g)) return; }   // this turn is already being played, step by step (a second tap on Play)
   const acted = () => { const e = t.view().game.enc; return !!(e && e.phase === 'combat' && (e.acts[key] || {}).action); };   // asked of the table as it is now, not as it was at the tap
   if (!forced && acted()) { t.submit('g/endturn', {}); return; }   // the action is spent: there is no second turn to play (run 13 friction 006)
-  const isDM = t.view().me === (g.dm || t.view().host), say = n => { say0(n); if (!isDM) { try { t.submit('g/roll', { roll: { label: n.slice(0, 60), notation: 'bot', total: 0, faces: [], detail: n.slice(0, 120) } }); } catch {} } };   // a player's bot reports in the roll feed: the DM keeps the tracker
+  const isDM = t.view().me === (g.dm || t.view().host), say = n => { say0(n); if (!isDM && !(t.view().game.enc && t.submit('g/elog', { key, text: n }))) { try { t.submit('g/roll', { roll: { label: n.slice(0, 60), notation: 'bot', total: 0, faces: [], detail: n.slice(0, 120) } }); } catch {} } };   // a player's bot reports in the roll feed: the DM keeps the tracker
   { const h = !forced && helpless(g, key); if (h) { say(`${key[0] === 'c' ? ((entryOf(g, key) || [0, { card: {} }])[1].card || {}).name : key.slice(2)} is ${h} and can do nothing this turn.`); t.submit('g/endturn', {}); return; } }   // PD-421
   const low = !forced && !slowed(g, key) && sheetProne(g, key), up = forced ? 0 : low ? halfSpeed(g, key) : standCost(g, key); if (up) { t.submit('g/stance', { key, act: 'stand' }); if (low) offSheet(pd, key); g = t.view().game; }   // back from 0 HP: on its feet first, for half its speed (PD-416)
   let me = meOf(g, key, pd); { const u = !forced && g.use && g.use[key]; if (u && u.came && u.tid === tidOf(g)) me = { ...me, speed: Math.max(0, me.speed - u.ft) }; } if (up) me = { ...me, speed: Math.max(0, me.speed - up) };
@@ -167,8 +167,9 @@ export function playTurn(t, g, key, pd, { rng = Math.random, say: say0 = () => {
       const tt = s.target, res = pd.damageFor && at.type && !isAlly(tt) ? pd.damageFor(isMonsterKey(tt) ? { monster: baseName(tt.slice(2)) } : { cid: tt.slice(2) }, dmg, at.type, at.how) : null;   // resistance, immunity, vulnerability (PD-368)
       const typed = res && res.why ? (res.why === 'immune' ? ` (immune to ${at.type})` : ` (${res.why} to ${at.type}: ${res.why === 'resistant' ? 'half' : 'double'} of ${dmg})`) : ''; if (res) dmg = res.applied; if (res && res.why === 'immune') shrugs.add(kindOf(tt) + '|' + at.type);
       let extra = 0; const more = [...(at.plus || []), ...tac.plus].map(p => { let n = rollDice(nat20 ? critDice(p.damage) : p.damage, rng); const r = pd.damageFor && !isAlly(tt) ? pd.damageFor(isMonsterKey(tt) ? { monster: baseName(tt.slice(2)) } : { cid: tt.slice(2) }, n, p.type, {}) : null; if (r) n = r.applied; dmg += n; extra += n; return ` plus ${n} ${p.type}${p.why ? ` (${p.why})` : ''}${r && r.why ? ` (${r.why})` : ''}`; }).join(''), base = dmg;   // a dragon's bite burns too (PD-420)
-      const ally = isAlly(s.target), h = ally ? { down: false } : hurt(g, s.target, dmg, pd, t, isDM, !!nat20);
+      const ally = isAlly(s.target), far = !isDM && isMonsterKey(s.target), h = ally || far ? { down: false } : hurt(g, s.target, dmg, pd, t, isDM, !!nat20);
       say(`${name(key)} hits ${name(s.target)}${arm}${nat20 ? ' (critical)' : ''}${how} for ${more ? `${base - extra}${typed}${more}, ${base} in all` : `${dmg}${typed}`}${h.note || ''}.`);
+      if (far && dmg > 0) t.submit('g/hit', { key, target: s.target, n: dmg, ...(reaction && !s.ready ? { oa: true } : {}) });   // P17-1: the DM's device takes it off the monster (tickHits)
       if (ally) hurt(g, s.target, dmg, pd, t, isDM);   // the hit is told before what it does: the table itself says an ally falls (run 10, 029)
       toss();
       if (!h.down && isDM && tac.charge && tac.charge.dc && !isOut(t.view().game, s.target)) riderCard(t, g, key, s.target, { label: tac.charge.name, save: { ability: 'str', dc: tac.charge.dc }, rider: `DC ${tac.charge.dc} Strength save or be knocked prone.` }, say);   // Pounce, Trampling Charge
@@ -196,6 +197,14 @@ export function playTurn(t, g, key, pd, { rng = Math.random, say: say0 = () => {
   fleeCheck(t, g, key, all || steps, say, isDM);
 }
 
+/** The DM's device: hits rolled on players' own devices come off the monsters. The op goes first, so nothing lands twice (P17-1). */
+export function tickHits(t, g, isDM, pd) {
+  if (!isDM || !pd || !pd.bag) return;
+  for (const x of g.hits || []) {
+    if (!t.submit('g/hitdone', { id: x.id }) || !g.enc || g.enc.down[x.target] || !(g.pos[x.target] || isLost(g.enc, x.target))) continue;
+    if (hurt(g, x.target, x.n, pd, t, true).down) t.submit('g/down', { key: x.target, ...(x.oa ? { by: x.key } : {}) });
+  }
+}
 /** Called from the DM's poll: plays the active token's turn once if it is a bot's. `state` remembers the turn already played. */
 /** After a monster's turn: one that has run for two turns leaves the map (fled), which can end the fight. */
 function fleeCheck(t, g, key, steps, say, isDM) {

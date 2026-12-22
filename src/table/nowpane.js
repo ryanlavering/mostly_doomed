@@ -46,6 +46,8 @@ function readyBox({ t, g, key, $, note }) {
     $('div', { class: 'nowbtns' }, $('button', Object.assign({ class: p.why || r.hush ? '' : 'primary', title: p.why || 'Uses your reaction', onclick: () => attackNow(t, g, key, host(), note, mem.pick, false, true) }, p.why ? { disabled: '' } : {}), 'Attack now'), p.why || r.hush ? null : $('button', { onclick: () => t.submit('g/ready', { key, act: 'wait' }) }, 'Not now')), p.why || r.hush ? null : $('small', { class: 'muted' }, 'The game waits up to 10 seconds for you.'));
 }
 
+/** A line under the strip for this person only, whatever they were doing. */
+export function stripNote(t, n) { mem.note = { n, sig: null, until: Date.now() + 6000 }; setTimeout(() => { try { t.emit('state'); } catch {} }, 6100); t.emit('state'); }
 /** Build the strip. `opts`: {autoMon, offer, memberName, say}. Returns a DOM node, or null when there is nothing to say yet. */
 export function renderNow({ table: t, g, me, isDM, $, opts = {} }) {
   const e = g.enc;
@@ -114,7 +116,7 @@ export function renderNow({ table: t, g, me, isDM, $, opts = {} }) {
   if (mine) { const hb = handsBox({ t, g, act, $, say: opts.say }); if (hb) line2.push(hb); }
   if (you.length) line2.push($('div', { class: 'row nowwait' }, $('span', {}, `Waiting for you: ${you.map(w => w.text).join(', ')}.`), $('button', { class: 'small primary', onclick: () => { const el = document.querySelector('#tabledrawer [data-pending]'); if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } }, 'Show')));
   if (e && e.phase === 'combat' && (g.elog || []).length) line2.unshift($('div', { class: 'muted nowlast', role: 'status' }, ...(mem.allLog ? g.elog.slice(-8) : lastLines(g.elog)).map(l => $('span', { style: 'display:block' }, l)), g.elog.length > 3 ? $('button', { class: 'linkbtn', onclick: () => { mem.allLog = !mem.allLog; t.emit('state'); } }, mem.allLog ? 'Show less' : 'What happened before') : null));   // what just happened, in view without scrolling (PD-359)
-  if (mem.note && mem.note.until > Date.now() && mem.note.sig === spot()) line2.push($('p', { class: 'nownote', role: 'alert' }, mem.note.n));
+  if (mem.note && mem.note.until > Date.now() && (mem.note.sig === null || mem.note.sig === spot())) line2.push($('p', { class: 'nownote', role: 'alert' }, mem.note.n));
   const up = handsUp(g), who = u => (opts.memberName && opts.memberName(u)) || 'Someone', myHand = up.includes(me);
   if (isDM) for (const u of up) line2.unshift($('div', { class: 'row nowhand', role: 'alert' }, $('span', {}, `✋ ${who(u)} raised a hand.`), g.halt || !e ? null : $('button', { class: 'small primary', onclick: () => t.submit('g/pause', { on: true }) }, 'Pause'), $('button', { class: 'small', onclick: () => t.submit('g/raise', { uid: u, up: false }) }, 'Lower it')));
   const corner = isDM ? (e && !g.halt ? $('button', { class: 'nowcorner' + (up.length ? ' primary' : ''), 'aria-label': 'Pause the game', title: 'Pause: nobody moves until you resume', onclick: () => t.submit('g/pause', { on: true }) }, 'Pause') : $('span', { class: 'badge muted' }, 'DM'))

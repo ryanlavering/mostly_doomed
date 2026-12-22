@@ -6,6 +6,7 @@ import { gap, whyNot, hampered } from './range.js';
 import { tidOf, isMonsterKey } from './encounter.js';
 import { edges, edgeText, helpless } from './stance.js';
 import { tacticsFor } from './conds.js';
+import { PAUSED } from './pause.js';
 
 const handsFor = (key, pd) => key[0] === 'c' && pd && pd.handsOf ? pd.handsOf(key.slice(2)) || [] : [];
 /** The weapons a character may attack with as a bonus action right now: the action attacked with a light melee weapon and a different one is in the other hand (SRD, two-weapon fighting). */
@@ -39,6 +40,7 @@ export function pickAttack(g, key, pd, want = {}, off = false) {
 let last = { id: '', at: 0 };
 export function attackNow(t, g, key, pd, say = () => {}, want = {}, off = false, ready = false) {   // ready: the attack readied on an earlier turn, made with the reaction
   const p = pickAttack(g, key, pd, want, off);
+  if (g.halt && t.view().me !== (g.dm || t.view().host)) { say(PAUSED, true); return false; }
   if (p.why) { say(p.why, true); return false; }   // true: for this person only, not the table's event list
   const id = `${tidOf(g)}|${key}|${off}|${ready}`; if (last.id === id && Date.now() - last.at < 2500) return false; last = { id, at: Date.now() };   // a double tap is one attack, even before the host has answered
   if (ready) t.submit('g/ready', { key, act: 'go' });
