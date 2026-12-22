@@ -3,9 +3,11 @@ id: PD-371
 title: >-
   Monsters that do something when they die (Magmin Death Burst, mephits, Balor):
   roll it or remind the DM
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@cleanup-35f0f2'
 created_date: '2026-12-22T05:50:00Z'
+updated_date: '2026-12-22T06:10:00Z'
 labels:
   - v5.1
 dependencies: []
@@ -23,3 +25,9 @@ Run 10, action 012: the Magmin's Death Burst (each creature within 10 ft, DC 11 
 <!-- AC:BEGIN -->
 - [ ] #1 The DM gets a prompt with the area, save and damage when such a monster dies
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Claimed 2026-12-21 by session 'pretty_dice backlog status' [35f0f2] (4ad60830), branch v5.1-cleanup, worktree pretty_dice-cleanup.
+<!-- SECTION:NOTES:END -->
