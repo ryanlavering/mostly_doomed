@@ -162,7 +162,8 @@ export function reduceEnc(g, op, ctx, h) {   // h: {dm, owns(g, a, key), keyOk}
       const cur = e.acts[d.key] || {action: false, bonus: false}, lost = (e.dropped || {})[d.key] || [];
       let dropped = lost;
       if (d.act === 'drop') { if (lost.includes(d.item) || lost.length >= 8) return g; dropped = [...lost, d.item]; } else if (lost.includes(d.item)) dropped = lost.filter(x => x !== d.item);
-      return {...g, enc: {...e, acts: c.use === 'none' ? e.acts : {...e.acts, [d.key]: {...cur, [c.use]: true}}, dropped: {...(e.dropped || {}), [d.key]: dropped}}};
+      const o = {...g, enc: {...e, acts: c.use === 'none' ? e.acts : {...e.acts, [d.key]: {...cur, [c.use]: true}}, dropped: {...(e.dropped || {}), [d.key]: dropped}}}, what = typeof d.name === 'string' ? d.name.replace(/\s+/g, ' ').trim().slice(0, 40) : '';
+      return what ? say(o, `${cname(g, d.key)} ${d.act === 'draw' ? (lost.includes(d.item) ? 'picks up' : d.shield === true ? 'puts on' : 'draws') : d.act === 'drop' ? 'drops' : d.shield === true ? 'takes off' : 'puts away'} the ${what}${c.use === 'action' ? ' (action)' : ''}.`) : o;   // the table sees a change of weapon (run 9)
     }
     case 'g/endturn': {
       const k = activeKey(g);

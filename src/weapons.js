@@ -38,7 +38,8 @@ const HAND_TYPES = ['melee', 'ranged', 'twohand'];
     `ref.dropped(id)` lists items dropped in the current fight: they are out of hand. o = {equip: id, unequip: id, undrop: id} asks "what if". Returns {held, carried, dropped, stowed, used}, each an array of {id, name, need, kind:'weapon'|'shield', item, rec}. */
 export function handsOf(ch, ref, o = {}) {
   const gone = new Set((ch && ref && typeof ref.dropped === 'function' ? ref.dropped(ch.id) : []) || []), out = { held: [], carried: [], dropped: [], stowed: [], used: 0 };
-  for (const it of (ch && ch.items) || []) {
+  const next = o.equip || o.undrop, items = (ch && ch.items) || [];   // what is already in hand keeps its hand; the thing being taken up comes last, wherever it is on the list (run 9 friction 010: a bow listed above two daggers pushed them out)
+  for (const it of next ? [...items.filter(i => i.id !== next), ...items.filter(i => i.id === next)] : items) {
     const shield = it.type === 'shield', wtype = HAND_TYPES.includes(it.type); if (!shield && !wtype) continue;
     const rec = wtype && ref && ref.weapon ? weaponRec(ref, it.name) : null; if (wtype && !rec) continue;
     const need = shield ? 1 : (/two-handed/.test(lc(rec.properties)) || it.type === 'twohand' ? 2 : 1), row = { id: it.id, name: it.name, need, kind: shield ? 'shield' : 'weapon', item: it, rec };

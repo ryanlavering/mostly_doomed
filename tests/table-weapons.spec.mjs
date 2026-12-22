@@ -25,6 +25,8 @@ test('@quick two hands: a two-handed weapon takes both, a shield one, the rest o
   h = handsOf(mk([['Shortsword'], ['Dagger'], ['Handaxe']]), ref()); expect(ids(h.held)).toEqual(['i0', 'i1']); expect(ids(h.carried)).toEqual(['i2']);   // two light weapons still work
   h = handsOf(mk([['Longsword'], ['Dagger', false]]), ref()); expect(ids(h.stowed)).toEqual(['i1']);
   h = handsOf(mk([['Longsword'], ['Dagger']]), ref(['i0'])); expect(ids(h.dropped)).toEqual(['i0']); expect(ids(h.held)).toEqual(['i1']);   // a dropped weapon is out of hand
+  h = handsOf(mk([['Shortbow', false], ['Dagger'], ['Dagger']]), ref(), { equip: 'i0' }); expect(ids(h.held)).toEqual(['i1', 'i2']); expect(ids(h.carried)).toEqual(['i0']);   // run 9 friction 010: listed first, but the hands are full
+  h = handsOf(mk([['Dagger', false], ['Dagger'], ['Shield']]), ref(), { equip: 'i0' }); expect(ids(h.held)).toEqual(['i1', 'i2']); expect(ids(h.carried)).toEqual(['i0']);
   h = handsOf(mk([['Longbow'], ['Dagger']]), ref(), { unequip: 'i0' }); expect(ids(h.held)).toEqual(['i1']);
 });
 
@@ -149,6 +151,7 @@ test('the Weapons control on your turn, and the sheet follows the same rule (390
   await row('Dagger').getByRole('button', { name: /Draw/ }).click();   // the action
   await expect(box.locator('summary')).toContainText('Weapons: Shield, Dagger');
   expect(await page.evaluate(c => window.__pdTable.view().game.enc.acts['c:' + c], cid)).toMatchObject({ free: true, action: true });
+  expect(await page.evaluate(() => window.__pdTable.view().game.elog.slice(-2).join(' '))).toMatch(/puts away the Longsword\. .*draws the Dagger \(action\)\./);   // everyone sees it
   await expect(strip.getByRole('button', { name: 'Attack', exact: true })).toHaveCount(0);   // the action is spent
   await expect(row('Longsword').getByRole('button', { name: /Draw/ })).toBeDisabled();
   await expect(row('Longsword')).toContainText(/action is spent|once this turn/);

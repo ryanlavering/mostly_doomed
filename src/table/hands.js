@@ -31,17 +31,19 @@ export function handsPlan(g, key, pd) {
 const roomFor = (pd, cid, x, undrop) => { const w = (pd.handsOf(cid, undrop ? { undrop: x.id } : { equip: x.id }) || []).find(y => y.id === x.id); return w && w.state === 'held' ? {} : { ok: false, why: 'Your hands are full: put something away first.' }; };
 
 /** Do one change of hands for `key` (a person's tap or a bot's step). Returns {ok, why, use}. Draw and stow go through the sheet's own Equipped switch (and so through the guard); drop and pick-up are table-only. */
-export function doHand(t, key, act, id, pd = host()) {
+let hush = false;   // a bot tells the table in its own words
+export function doHand(t, key, act, id, pd = host(), quiet = false) { hush = quiet; try { return doHandNow(t, key, act, id, pd); } finally { hush = false; } }
+function doHandNow(t, key, act, id, pd) {
   const g = t.view().game, cid = key.slice(2), it = ((pd && pd.handsOf && pd.handsOf(cid)) || []).find(x => x.id === id);
   if (!it) return { ok: false, why: 'That is not on the sheet.' };
   const shield = it.kind === 'shield', c = handCost(g, key, act, shield);
   if (!c.ok) return c;
-  if (act === 'drop') { if (it.state !== 'held') return { ok: false, why: 'It is not in your hand.' }; if (inFight(g, key)) settle(pd, cid); return t.submit('g/hand', { key, act, item: id, shield }) ? { ok: true, use: 'none' } : { ok: false, why: 'The table refused it.' }; }
+  if (act === 'drop') { if (it.state !== 'held') return { ok: false, why: 'It is not in your hand.' }; if (inFight(g, key)) settle(pd, cid); return t.submit('g/hand', { key, act, item: id, shield, ...(hush ? {} : { name: it.name }) }) ? { ok: true, use: 'none' } : { ok: false, why: 'The table refused it.' }; }
   if (act === 'stow') { if (it.state !== 'held') return { ok: false, why: 'It is not in your hand.' }; const r = pd.charOps.editItem(cid, id, { equipped: false }); return r.ok ? { ok: true, use: c.use } : { ok: false, why: (r.errors || []).join(' ') }; }
   // draw
   if (inFight(g, key)) settle(pd, cid);
   const room = roomFor(pd, cid, it, it.state === 'dropped'); if (room.ok === false) return room;
-  if (it.state === 'dropped') return t.submit('g/hand', { key, act, item: id, shield }) ? { ok: true, use: c.use } : { ok: false, why: 'The table refused it.' };
+  if (it.state === 'dropped') return t.submit('g/hand', { key, act, item: id, shield, ...(hush ? {} : { name: it.name }) }) ? { ok: true, use: c.use } : { ok: false, why: 'The table refused it.' };
   const r = pd.charOps.editItem(cid, id, { equipped: true });
   return r.ok ? { ok: true, use: c.use } : { ok: false, why: (r.errors || []).join(' ') };
 }
@@ -60,7 +62,8 @@ export function registerGuard(t, pd = host()) {
       if (!draw && me.state !== 'held') return { ok: true };   // putting away what is not in hand costs nothing
       const cost = handCost(g, key, draw ? 'draw' : 'stow', me.kind === 'shield'); if (!cost.ok) return { ok: false, why: cost.why };
       if (draw && me.state === 'stowed') { settle(pd, c.id); const w = (pd.handsOf(c.id, { equip: it.id }) || []).find(x => x.id === it.id); if (!w || w.state !== 'held') return { ok: false, why: 'Your hands are full: put something away first.' }; }
-      return { ok: true, commit: () => { t.submit('g/hand', { key, act: draw ? 'draw' : 'stow', item: it.id, shield: me.kind === 'shield' }); } };
+      const quiet = hush;
+      return { ok: true, commit: () => { t.submit('g/hand', { key, act: draw ? 'draw' : 'stow', item: it.id, shield: me.kind === 'shield', ...(quiet ? {} : { name: it.name }) }); } };
     },
   });
 }

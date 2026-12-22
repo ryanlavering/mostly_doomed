@@ -105,8 +105,8 @@ export function playTurn(t, g, key, pd, { rng = Math.random, say: say0 = () => {
     }
     else if (s.t === 'hands') {   // PD-365: drop what is in the way (free), draw the next weapon (the turn's one free interaction)
       const dr = [], names = s.names || {}; let drew = false;
-      for (const [n, id] of (s.drop || []).entries()) if (doHand(t, key, 'drop', id, pd).ok) dr.push(names.drop && names.drop[n] || 'weapon');
-      if (s.draw) drew = doHand(t, key, 'draw', s.draw, pd).ok;
+      for (const [n, id] of (s.drop || []).entries()) if (doHand(t, key, 'drop', id, pd, true).ok) dr.push(names.drop && names.drop[n] || 'weapon');
+      if (s.draw) drew = doHand(t, key, 'draw', s.draw, pd, true).ok;
       if (dr.length || drew) say(`${name(key)} ${dr.length ? 'drops the ' + dr.join(' and the ') : ''}${dr.length && drew ? ' and ' : ''}${drew ? 'draws ' + (/^[aeiou]/i.test(names.draw || '') ? 'an ' : 'a ') + (names.draw || 'weapon') : ''}.`);
       me = meOf(g, key, pd);
     }
@@ -115,7 +115,7 @@ export function playTurn(t, g, key, pd, { rng = Math.random, say: say0 = () => {
       if (!reaction && g.map && g.pos[s.target]) { const no = whyNot(g.map, pos, g.pos[s.target], me.attacks.find(a => a.key === s.attack) || me.attacks[0]); if (no) { say0(`${name(key)} cannot attack ${name(s.target)}: ${no}.`, true); continue; } }   // the plan was made before the move: check again from where the attacker really stands
       if (!reaction) t.submit('g/eact', { key, act: 'action' });   // an opportunity attack costs the reaction, not the action
       const at = s.at || me.attacks.find(a => a.key === s.attack) || me.attacks[0], ac = acOfKey(g, s.target, pd);
-      const toss = () => { if (key[0] === 'c' && at.thrown && !at.ranged && g.pos[s.target] && gap(pos, g.pos[s.target]) > (at.reach || 5) && /^atk:/.test(at.key)) { const r = doHand(t, key, 'drop', at.key.slice(4), pd); if (r.ok) say(`${name(key)}'s ${String(at.label || 'weapon').replace(/ attack.*$/i, '').toLowerCase()} is thrown and lies where it fell.`); } };   // PD-365: a thrown weapon leaves the hand
+      const toss = () => { if (key[0] === 'c' && at.thrown && !at.ranged && g.pos[s.target] && gap(pos, g.pos[s.target]) > (at.reach || 5) && /^atk:/.test(at.key)) { const r = doHand(t, key, 'drop', at.key.slice(4), pd, true); if (r.ok) say(`${name(key)}'s ${String(at.label || 'weapon').replace(/ attack.*$/i, '').toLowerCase()} is thrown and lies where it fell.`); } };   // PD-365: a thrown weapon leaves the hand
       let total, nat20 = false, nat1 = false, dmg;
       if (key[0] === 'c' && at.damageKey) { const r = pd.rollAttack(key.slice(2), at.key); total = r && r.ok ? r.total : d20(rng) + (at.bonus || 0); nat20 = r && r.nat20; nat1 = r && r.nat1; }
       else { const n = d20(rng); total = n + (at.bonus || 0); nat20 = n === 20; nat1 = n === 1; }
