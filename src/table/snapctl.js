@@ -4,6 +4,7 @@ import { capture, addSnap, dropSnap, restoreOp, hpDeltas, sheetOf, sheetPatch } 
 import { rawLocal, putRawLocal } from '../map/mappane.js';
 import { nameOf } from './now.js';
 import { host } from './host.js';
+import { undoLoot } from './loot.js';
 
 const RULES = ['pd.table.los', 'pd.table.automon', 'pd.table.showmon'];
 const room = t => (t.meta && t.meta.roomId) || 'x';
@@ -33,6 +34,7 @@ export function restoreSnap(t, g, snap) {
   const mine = new Map(((pd && pd.charOps && pd.charOps.list && pd.charOps.list()) || []).map(c => [c.id, c])), remote = hpDeltas(g, snap).filter(d => !mine.has(d.cid));
   for (const [cid, want] of Object.entries(snap.party || {})) { const c = mine.get(cid); if (c && want.hp && c.hp && c.hp.cur !== want.hp.cur) { try { pd.charOps.hp(cid, 'set', want.hp.cur); } catch {} } }   // sheets on this device are set exactly (the public card of a seated character can lag); the rest get a one-tap card on their own device
   for (const [cid, was] of Object.entries(snap.sheets || {})) { const c = mine.get(cid) && pd.charOps.find(cid); if (!c) continue; try { const p = sheetPatch(c, was); if (Object.keys(p).length) pd.charOps.edit(cid, p); } catch (e) { console.warn('restore sheet', e); } }   // spell slots, class resources, weapons in hand, used items
+  if (pd && pd.charOps) undoLoot(t, snap.at, pd);   // the reward is back on the map
   if (pd) { try { pd.save(); } catch {} try { pd.refreshSheet && pd.refreshSheet(); } catch {} }
   t.submit('g/restore', restoreOp(snap));
   for (const d of remote) t.submit('g/fx', { key: 'c:' + d.cid, ...(d.heal ? { heal: d.heal } : { dmg: d.dmg }), label: `Back to "${snap.label}": ${d.heal ? 'heal ' + d.heal : 'take ' + d.dmg}` });   // after the restore, so the token is on the board

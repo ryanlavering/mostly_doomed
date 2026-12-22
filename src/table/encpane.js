@@ -164,7 +164,7 @@ export function renderEnc({ table: t, g, me, isDM, $ }) {
 
 /** Damage or healing waiting for the characters on this device: one tap applies it to the sheet. */
 export function renderFx({ table: t, g, me, isDM, pd, $ }) {
-  const mine = (g.fx || []).filter(f => f.kind === 'xp' || f.kind === 'rest' ? mineKey(g, me, f.key) : isDM || mineKey(g, me, f.key)); if (!mine.length) return null;   // XP is for the person holding the sheet (the DM's own seats take it by themselves)
+  const mine = (g.fx || []).filter(f => f.kind !== 'item' && (f.kind === 'xp' || f.kind === 'rest' ? mineKey(g, me, f.key) : isDM || mineKey(g, me, f.key))); if (!mine.length) return null;   // XP is for the person holding the sheet (the DM's own seats take it by themselves)
   const name = k => nameOf(g, k);
   return $('div', { class: 'card', 'data-pending': '', 'data-key': 'fx' }, $('h2', {}, 'For your character'), ...mine.map(f => f.kind === 'rest' ? $('div', { class: 'prow', 'data-rest-prompt': f.rid }, $('div', { class: 'nm' }, f.label || 'Take a rest now?'),
     $('button', { class: 'small primary', onclick: () => takeRest(t, pd, f.rid, f.key.slice(2), f.rk) }, `Take ${f.rk} rest`),

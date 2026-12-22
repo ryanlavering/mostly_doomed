@@ -43,7 +43,7 @@ export function waitingFor(g, me, {isDM = false, offer = false} = {}) {
   let saves = 0;
   for (const t of g.tpl || []) if (t.save) saves += t.hits.filter(k => t.saves[k] === undefined && (isDM ? true : ownKey(g, me, k))).length;
   add('save', saves, 'save');
-  { const n = (g.fx || []).filter(f => mine(f.key)).length; add('fx', n, 'hit', `${n} damage or healing to apply`); }
+  { const n = (g.fx || []).filter(f => f.kind !== 'item' && mine(f.key)).length; add('fx', n, 'hit', `${n} damage or healing to apply`); }
   { const n = Object.entries(g.dying || {}).filter(([k, x]) => x.st === 'dying' && x.due && mine(k)).length; add('death', n, 'death save'); }
   if (offer) add('offer', 1, 'hand-over', 'a DM hand-over');
   { const ex = (g.exams || []).filter(x => isDM ? true : ownKey(g, me, x.key)); const n = ex.filter(x => isDM ? x.st !== 'roll' : x.st === 'roll').length; add('look', n, isDM ? 'look to rule on' : 'check to roll', isDM ? `${n} look${n > 1 ? 's' : ''} at a captive or reward to rule on` : `${n} check${n > 1 ? 's' : ''} to roll`);
