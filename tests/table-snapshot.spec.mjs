@@ -1,7 +1,7 @@
 // PD-348.10 S1: snapshots capture the public layer and the party's HP, and g/restore puts them back.
 import { test, expect } from '@playwright/test';
 import { game } from '../src/table/pd-game.js';
-import { capture, addSnap, hpDeltas, labelOf, pubOf, SNAP_MAX } from '../src/table/snapshot.js';
+import { capture, addSnap, hpDeltas, labelOf, pubOf, SNAP_MAX, sheetOf, sheetPatch, restoreOp } from '../src/table/snapshot.js';
 import { encode, decode } from '../src/map/grid.js';
 
 const ctx = { host: 'dm', isActive: () => true };
@@ -147,4 +147,14 @@ test('the door log is cleared when the party leaves the map or the DM restores (
   g = { ...g, dlog: [{ id: 'x', msg: 'Thorn opens the door' }] };
   expect(red(g, op('g/leave', {})).dlog).toEqual([]);
   expect(red(g, op('g/restore', { pub: capture(g).pub })).dlog).toEqual([]);
+});
+
+test('@quick a restore takes back what play spent on a sheet, and keeps what was gained since (run 10 friction 004)', () => {
+  const c0 = { id: 'x', level: 1, xp: 10, hp: { max: 9, cur: 9 }, slots: { used: {} }, items: [{ id: 'a', name: 'Dagger', equipped: true }, { id: 'p', name: 'Potion', uses: 2 }, { id: 'q', name: 'Scroll' }] }, was = sheetOf(c0);
+  const c1 = { ...c0, xp: 60, hp: { max: 9, cur: 0 }, slots: { used: { 1: 1 } }, pools: { relentless: 1 }, death: { s: 1, f: 0 }, active: { 'conc:Bless': true }, items: [{ id: 'a', name: 'Dagger +1', equipped: false }, { id: 'p', name: 'Potion', uses: 1 }, { id: 'n', name: 'Rope' }] };
+  const p = sheetPatch(c1, was); expect(p).toMatchObject({ xp: 10, hp: { max: 9, cur: 9 }, slots: { used: {} } });
+  for (const k of ['pools', 'death', 'active']) { expect(k in p).toBe(true); expect(p[k]).toBeUndefined(); }
+  expect(p.items.map(i => [i.name, i.equipped, i.uses])).toEqual([['Dagger +1', true, undefined], ['Potion', undefined, 2], ['Rope', undefined, undefined], ['Scroll', undefined, undefined]]);
+  expect(sheetPatch(c0, was)).toEqual({}); expect('xp' in sheetPatch({ ...c1, level: 2 }, was)).toBe(false);
+  expect(JSON.stringify(restoreOp({ pub: {}, label: 'x', sheets: { x: was } }))).not.toContain('Potion');   // sheets never travel
 });

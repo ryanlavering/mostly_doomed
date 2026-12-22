@@ -107,7 +107,7 @@ export function nowState(g, me, opts = {}) {
     out.chip = rnd;
     if (e.defeat) {   // run-1 F3: the party is down
       out.text = isDM ? 'The party is down. Choose what happens.' : 'The party is down. Waiting for the DM.';
-      if (isDM) { act('rewind-round', 'Rewind'); act('monsters-leave', 'Monsters leave'); act('end-enc', 'End encounter'); }
+      if (isDM) { act('rewind-round', `Rewind to round ${e.round}`, {reason: 'Back to the start of this round, HP and spell slots too'}); act('monsters-leave', 'Monsters leave'); act('end-enc', 'End encounter'); }
       return out;
     }
     const dy = key && g.dying && g.dying[key];

@@ -115,3 +115,16 @@ test('the table card has the sheet\'s AC: armor and a shield in hand count (run 
   await gear([['Shield', 'shield'], ['Chain mail', 'armor']], 10); await expect.poll(async () => (await card()).ac).toBe(18);
   expect(await page.evaluate(c => window.__pd.defenseOf(c).ac, cid)).toBe(18);
 });
+
+test('Restore on the device that holds the sheets gives back spell slots, the hand and Relentless Endurance (run 10 friction 004)', async ({ app, page }) => {
+  test.setTimeout(90000); await app.open({ query: 'tablenet=loopback&seed=11' });
+  await page.evaluate(() => { localStorage.setItem('pd.table.newbot', '0'); localStorage.setItem('pd.table.automon', '0'); });
+  await app.nav.toPlay(); await page.click('#partybtn'); await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
+  await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 }); await randomIntoParty(page);
+  await page.getByRole('button', { name: 'Create map' }).click(); await page.waitForFunction(() => !!window.__pdTable.view().game.map);
+  const r = await page.evaluate(async () => { const m = await import('/src/table/snapctl.js'), t = window.__pdTable, pd = window.__pd, o = pd.charOps, g = () => t.view().game, cid = Object.values(g().cards).find(c => !c.away).card.cid, now = () => { const c = o.find(cid); return JSON.stringify([c.hp.cur, (c.slots || {}).used || {}, c.pools || {}, c.items.map(i => i.equipped)]); };
+    o.edit(cid, { species: 'Half-Orc', class: 'Cleric', level: 1, items: [], pools: undefined, slots: undefined, hp: { max: 9, cur: 9 } }); o.addItem(cid, { name: 'Mace', type: 'melee', equipped: true });
+    const before = now(), snap = m.captureNow(t, g(), 'snap', 'here'); o.castSpell(cid, 1, 'Cure Wounds'); o.hp(cid, 'damage', 10); o.editItem(cid, o.find(cid).items[0].id, { equipped: false }); const mid = now();
+    m.restoreSnap(t, g(), JSON.parse(JSON.stringify(snap))); return { before, mid, after: now() }; });
+  expect(r.mid).toMatch(/^\[1,\{"1":1\},\{"relentless":1\},\[false\]\]$/); expect(r.after).toBe(r.before);
+});

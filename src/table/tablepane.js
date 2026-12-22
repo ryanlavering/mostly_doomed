@@ -300,7 +300,7 @@ function snapCard(t, g, $) {
   return $('div', { class: 'card', 'data-snaps': '' },
     $('div', { class: 'row' }, inp, $('button', { onclick: () => { const label = inp.value.trim(); inp.value = ''; captureNow(t, g, 'snap', label || undefined); t.emit('state'); } }, 'Snapshot now')),
     target ? $('div', { class: 'card', role: 'alertdialog', 'aria-label': 'Restore?', 'data-confirm-snap': '' }, $('h2', {}, 'Restore this?'),
-      $('p', {}, `Put the table back to "${target.label}": map, tokens, turn, loot and hidden monsters. Play since then is discarded, for everyone.`),
+      $('p', {}, `Put the table back to "${target.label}": map, tokens, turn, loot and hidden monsters, and each character's HP, spell slots, resources and weapons in hand. Play since then is discarded, for everyone.${Object.keys(target.party || {}).some(c => !(target.sheets || {})[c]) ? ' For characters on other devices, or in older snapshots, only HP comes back.' : ''}`),
       $('div', { class: 'row' }, $('button', { onclick: () => { inbox.confirmSnap = null; restoreSnap(t, g, target); t.emit('state'); } }, 'Restore'), $('button', { class: 'small', onclick: () => { inbox.confirmSnap = null; t.emit('state'); } }, 'Cancel'))) : null,
     st.initial ? row(st.initial, 'initial') : null, ...st.snaps.slice().reverse().map(x => row(x, 'snap', true)), st.final ? row(st.final, 'final') : null,
     all.length ? null : $('p', { class: 'muted' }, 'Nothing saved yet. Start encounter saves the beginning; a snapshot is saved at the start of every combat round.'));

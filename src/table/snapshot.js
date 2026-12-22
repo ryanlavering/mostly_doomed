@@ -52,3 +52,17 @@ export function hpDeltas(g, snap) {
   }
   return out;
 }
+
+/* What play uses up on a character sheet (run 10 friction 004: a restore gave the HP back but not the spell slots). Kept with the snapshot on the device that holds the sheet; never sent to anyone. */
+const SPENT = ['slots', 'pools', 'hdUsed', 'conditions', 'exhaustion', 'death', 'active', 'conc', 'xp'];
+export const sheetOf = c => copy({level: c.level || 1, hp: c.hp ? c.hp.cur ?? c.hp.max : null, ...Object.fromEntries(SPENT.filter(k => c[k] !== undefined).map(k => [k, c[k]])), items: c.items || []});
+/** The patch that takes a sheet back: everything spent since, what was in hand, and items used up since. What the character gained or had edited since (new items, a new level with its HP and XP) stays: a rewind must not eat somebody's work. */
+export function sheetPatch(c, was) {
+  const same = (c.level || 1) === was.level, out = {};
+  for (const k of SPENT) if ((k !== 'xp' || same) && JSON.stringify(c[k]) !== JSON.stringify(was[k])) out[k] = copy(was[k]);
+  if (c.hp && was.hp !== null && (c.hp.cur ?? c.hp.max) !== was.hp) out.hp = {...c.hp, cur: Math.min(c.hp.max, was.hp)};
+  const old = new Map((was.items || []).map(i => [i.id, i])), have = new Set((c.items || []).map(i => i.id));
+  const items = [...(c.items || []).map(i => { const o = old.get(i.id); if (!o) return i; const n = {...i}; for (const k of ['equipped', 'qty', 'uses']) if (o[k] === undefined) delete n[k]; else n[k] = o[k]; return n; }), ...(was.items || []).filter(i => !have.has(i.id))];
+  if (JSON.stringify(items) !== JSON.stringify(c.items || [])) out.items = copy(items);
+  return out;
+}

@@ -1,6 +1,6 @@
 /* PD-348.10 S2: the DM device's side of encounter snapshots: where they are stored (this device only, per room), and how to capture and restore all three layers.
    Pure model: snapshot.js. Design: docs/design/encounter-snapshots.md. */
-import { capture, addSnap, dropSnap, restoreOp, hpDeltas } from './snapshot.js';
+import { capture, addSnap, dropSnap, restoreOp, hpDeltas, sheetOf, sheetPatch } from './snapshot.js';
 import { rawLocal, putRawLocal } from '../map/mappane.js';
 import { nameOf } from './now.js';
 import { host } from './host.js';
@@ -18,6 +18,7 @@ export function captureNow(t, g, kind, label, auto = false) {
   const pd = host(), rules = {};
   for (const k of RULES) { try { rules[k] = localStorage.getItem(k); } catch { rules[k] = null; } }
   const snap = capture(g, { kind, label, local: rawLocal(t), tracker: pd && pd.bag ? pd.bag.init || null : null, rules, nameOf: k => nameOf(g, k), auto });
+  const seated = new Set(Object.keys(snap.party)); snap.sheets = Object.fromEntries(((pd && pd.bag && pd.bag.characters) || []).filter(c => seated.has(c.id)).map(c => [c.id, sheetOf(c)]));
   saveStore(t, addSnap(loadStore(t), snap));
   return snap;
 }
@@ -30,7 +31,8 @@ export function restoreSnap(t, g, snap) {
   if (pd && pd.bag) { pd.bag.init = snap.tracker ? JSON.parse(JSON.stringify(snap.tracker)) : { rows: [], turn: 0, round: 1 }; try { pd.save(); } catch {} try { if (typeof pd.renderLog === 'function') pd.renderLog(); } catch {} }
   const mine = new Map(((pd && pd.charOps && pd.charOps.list && pd.charOps.list()) || []).map(c => [c.id, c])), remote = hpDeltas(g, snap).filter(d => !mine.has(d.cid));
   for (const [cid, want] of Object.entries(snap.party || {})) { const c = mine.get(cid); if (c && want.hp && c.hp && c.hp.cur !== want.hp.cur) { try { pd.charOps.hp(cid, 'set', want.hp.cur); } catch {} } }   // sheets on this device are set exactly (the public card of a seated character can lag); the rest get a one-tap card on their own device
-  if (pd) { try { pd.save(); } catch {} }
+  for (const [cid, was] of Object.entries(snap.sheets || {})) { const c = mine.get(cid) && pd.charOps.find(cid); if (!c) continue; try { const p = sheetPatch(c, was); if (Object.keys(p).length) pd.charOps.edit(cid, p); } catch (e) { console.warn('restore sheet', e); } }   // spell slots, class resources, weapons in hand, used items
+  if (pd) { try { pd.save(); } catch {} try { pd.refreshSheet && pd.refreshSheet(); } catch {} }
   t.submit('g/restore', restoreOp(snap));
   for (const d of remote) t.submit('g/fx', { key: 'c:' + d.cid, ...(d.heal ? { heal: d.heal } : { dmg: d.dmg }), label: `Back to "${snap.label}": ${d.heal ? 'heal ' + d.heal : 'take ' + d.dmg}` });   // after the restore, so the token is on the board
 }
