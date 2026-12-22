@@ -21,6 +21,7 @@ import { renderRest, renderRestOffer, tickRest } from './restpane.js';
 import { renderVote, renderAsk } from './votepane.js';
 import { renderNow } from './nowpane.js';
 import { registerGuard } from './hands.js';
+import { initials, lettersFor } from './initials.js';
 import { loadStore, restoreSnap, captureNow, autoSnapshot, deleteSnap } from './snapctl.js';
 import { stageNow } from './flow.js';
 import { moreSections, moreOpen } from './now.js';
@@ -60,7 +61,7 @@ const CSS = `
 
 const hue = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
 const hexOf = s => { const h = hue(s), f = n => { const k = (n + h / 30) % 12, v = 0.5 - 0.25 * Math.max(-1, Math.min(k - 3, 9 - k, 1)); return Math.round(v * 255).toString(16).padStart(2, '0'); }; return '#' + f(0) + f(8) + f(4); };   // HSL(h, .5, .5)
-const initialOf = n => (String(n || '?').trim().match(/\b\w/g) || ['?']).slice(0, 2).join('').toUpperCase();
+const initialOf = initials;
 const pd = host;
 const ec_idx = kids => Math.min(kids.length, 2);   // right after the board and the encounter card
 const LS = k => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -83,7 +84,7 @@ export async function tokenImage(file) {
 function tokenOf(card, token, $) {
   if (token && token.img) return $('img', { class: 'tok', src: token.img, alt: '', style: 'object-fit:cover' });
   const nm = card && card.name || '?';
-  return $('span', { class: 'tok', style: `background:${(token && token.color) || hexOf(nm)}` }, (token && token.initial) || initialOf(nm));
+  return $('span', { class: 'tok', title: nm, style: `background:${(token && token.color) || hexOf(nm)}` }, lettersFor(nm, token && token.initial));
 }
 
 /* PD-347 R2: the drawer has five bands in every stage: the Now strip, the board, what needs this person, the stage card, and folded More sections.

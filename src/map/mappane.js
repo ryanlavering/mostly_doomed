@@ -12,6 +12,9 @@ import { tidOf, reactionSpent, isOut, captives } from '../table/encounter.js';
 import * as bgm from './bg.js';
 import { SAMPLES, sampleMap } from './samples.js';
 import { carriedBy, isAlly, plainName } from '../table/npc.js';
+import { lettersFor } from '../table/initials.js';
+import { describeCell } from './describe.js';
+import { attachInspect, describing, setDescribing } from './inspect.js';
 import { cellsOf, targets, snap45, SHAPES, ABILITIES } from './template.js';
 
 const COLORS = { o: '#2a2f3a', d: '#5a4a2a', s: '#0b0c0f', D: '#8a6a2a', L: '#9a3a3a', O: '#3f6a45', h: '#33506b', t: '#2b4560', w: '#1f4f7a', u: '#000' };
@@ -259,13 +262,13 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
       const tk = tokenFor(g, key), r = p.sz * C, cx = p.x * C + r / 2, cy = p.y * C + r / 2;
       x.save(); x.beginPath(); x.arc(cx, cy, r / 2 - 3, 0, 7); x.clip();
       if (tk && tk.img) { let im = imgs.get(tk.img); if (!im) { im = new Image(); im.onload = draw; im.src = tk.img; imgs.set(tk.img, im); } if (im.complete && im.naturalWidth) x.drawImage(im, cx - r / 2, cy - r / 2, r, r); else { x.fillStyle = '#555'; x.fillRect(cx - r / 2, cy - r / 2, r, r); } }
-      else { x.fillStyle = (tk && tk.color) || hueOf(key); x.fillRect(cx - r / 2, cy - r / 2, r, r); x.fillStyle = '#fff'; x.font = `700 ${C * .42}px system-ui`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText((tk && tk.initial) || keyName(g, key).slice(0, 2).toUpperCase(), cx, cy); }
+      else { x.fillStyle = (tk && tk.color) || hueOf(key); x.fillRect(cx - r / 2, cy - r / 2, r, r); x.fillStyle = '#fff'; x.font = `700 ${C * .42}px system-ui`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(lettersFor(keyName(g, key), tk && tk.initial), cx, cy); }
       x.restore(); const foe = key[0] === 'm', ring = (c, w) => { x.strokeStyle = c; x.lineWidth = w; x.beginPath(); x.arc(cx, cy, r / 2 - 3, 0, 7); x.stroke(); x.lineWidth = 1; };
       if (foe) { ring('#000', 6); ring(st.sel === key ? '#ffd166' : FOE_RING, 3.5); } else if (isAlly(key)) { ring('#000', 6); ring(st.sel === key ? '#ffd166' : '#5fd38a', 3.5); } else ring(st.sel === key ? '#ffd166' : '#000', st.sel === key ? 3 : 1.5);   // monsters wear a red ring edged in black, so it shows on a red token too (owner, 2026-12-21)
       const hc = HD.per.get(key);
       if (hc) { const ar = arcs(hc.length), lw = Math.max(3, C * .09); x.lineWidth = lw + 2; x.strokeStyle = 'rgba(255,255,255,.35)'; x.beginPath(); x.arc(cx, cy, r / 2 - 1, 0, 7); x.stroke(); x.lineWidth = lw; hc.forEach((l, i) => { x.strokeStyle = HD.cmap.get(l.toLowerCase()); x.beginPath(); x.arc(cx, cy, r / 2 - 1, ar[i].from, ar[i].to); x.stroke(); }); x.lineWidth = 1; }
     }
-    for (const [key, p] of staged) { const r = p.sz * C, cx = p.x * C + r / 2, cy = p.y * C + r / 2; x.save(); x.setLineDash([5, 4]); x.strokeStyle = st.sel === key ? '#ffd166' : '#c9a0ff'; x.fillStyle = '#c9a0ff33'; x.lineWidth = 2; x.beginPath(); x.arc(cx, cy, r / 2 - 3, 0, 7); x.fill(); x.stroke(); x.restore(); x.fillStyle = '#e6d4ff'; x.font = `700 ${C * .36}px system-ui`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(keyName(g, key).slice(0, 2).toUpperCase(), cx, cy); }
+    for (const [key, p] of staged) { const r = p.sz * C, cx = p.x * C + r / 2, cy = p.y * C + r / 2; x.save(); x.setLineDash([5, 4]); x.strokeStyle = st.sel === key ? '#ffd166' : '#c9a0ff'; x.fillStyle = '#c9a0ff33'; x.lineWidth = 2; x.beginPath(); x.arc(cx, cy, r / 2 - 3, 0, 7); x.fill(); x.stroke(); x.restore(); x.fillStyle = '#e6d4ff'; x.font = `700 ${C * .36}px system-ui`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(lettersFor(keyName(g, key)), cx, cy); }
     const areaOf = tp => cellsOf(tp, m.w, m.h);
     for (const tp of g.tpl || []) { x.fillStyle = '#ff7a3d33'; for (const [i, j] of areaOf(tp)) x.fillRect(i * C + 1, j * C + 1, C - 2, C - 2); for (const k of tp.hits) { const p = g.pos[k]; if (p) { x.strokeStyle = tp.saves[k] === true ? '#6bd48a' : tp.saves[k] === false ? '#ff5d5d' : '#ff7a3d'; x.lineWidth = 3; x.strokeRect(p.x * C + 2, p.y * C + 2, p.sz * C - 4, p.sz * C - 4); x.lineWidth = 1; } } }
     const aim = aimTpl(); if (aim) {
@@ -293,6 +296,15 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
     else setKind(m, c.x, c.y, tool);
   };
   /* Two-finger drag pans the board while a paint tool has the one-finger swipe (touch-action:none disables native panning) (run 10 P2). */
+  /* PD-415: what is on a square, by hover or with Describe on. Read afresh each time: HP and conditions move on while the pointer rests. */
+  const about = key => {
+    const g1 = t.view().game, row = ((g1.proj && g1.proj.rows) || []).find(r => r.name === key.slice(2)), down = isOut(g1, key), conds = condsFor(key);
+    if (key[0] === 'c') { const c = (Object.values(g1.cards).find(q => q.card.cid === key.slice(2)) || { card: {} }).card, dy = (g1.dying || {})[key]; return { name: c.name, what: [c.species, c.cls, c.level].filter(Boolean).join(' '), hp: c.hp ? `${c.hp.cur}/${c.hp.max} HP` : '', state: [c.ac != null ? `AC ${c.ac}` : '', dy ? { dying: 'dying', stable: 'unconscious but stable', dead: 'dead' }[dy.st] : ''].filter(Boolean).join(', '), conds }; }
+    if (isAlly(key)) { const n = (g1.npcs || {})[key] || {}; return { name: key.slice(2), what: 'rescued ally', hp: n.hp ? `${n.hp.cur}/${n.hp.max} HP` : '', state: down ? 'unconscious' : '', conds }; }
+    const bag = isDM && host() && host().bag, own = bag && ((bag.init && bag.init.rows) || []).find(r => r.name === key.slice(2));   // the numbers are the DM's; players get the health band they already see in the list
+    return { name: key.slice(2), what: own && own.ac ? `AC ${own.ac}` : '', hp: own && own.hp ? `${own.hp.cur}/${own.hp.max} HP` : (row && row.band) || '', state: down ? 'down' : '', conds };
+  };
+  attachInspect(cv, { at, busy: () => st.painting || !!st.aim, describe: (x, y) => describeCell({ map: m, tokens, loot: g.loot || [], info: about, areas: (g.tpl || []).map(a => ({ name: a.spell, save: a.save, dc: a.dc, cells: cellsOf(a, m.w, m.h) })), ...(isDM ? { unrevealed: m.unrevealed, secret: m.secret, staged } : {}) }, x, y) });
   const pts = new Map(); let panAt = null;
   const centre = () => { const v = [...pts.values()]; return { x: (v[0].x + v[1].x) / 2, y: (v[0].y + v[1].y) / 2 }; };
   cv.addEventListener('pointerdown', e => { if (e.pointerType !== 'touch') return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -393,7 +405,7 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
   const MINC = 6, step = c => c > 24 ? 8 : 4;   // zoom out far enough to see any map whole; below 24 px a cell is small, so the steps get finer
   const fit = () => { const d = document.querySelector('#tabledrawer .mapscroll'); if (!d) return; const mh = parseFloat(getComputedStyle(d).maxHeight) || innerHeight * 0.7, w = d.clientWidth || 300;
     st.cell = Math.max(MINC, Math.min(72, Math.floor(Math.min(w / m.w, mh / m.h)))); st.scroll = { l: 0, t: 0 }; redo(); };
-  const zoom = $('div', { class: 'row' }, $('button', { class: 'small', onclick: () => { st.cell = Math.max(MINC, st.cell - step(st.cell)); redo(); } }, 'Zoom −'), $('button', { class: 'small', onclick: () => { st.cell = Math.min(72, st.cell + step(st.cell)); redo(); } }, 'Zoom +'), $('button', { class: 'small', title: 'Zoom so the whole map is in view', onclick: fit }, 'Fit'));
+  const zoom = $('div', { class: 'row' }, $('button', { class: 'small', onclick: () => { st.cell = Math.max(MINC, st.cell - step(st.cell)); redo(); } }, 'Zoom −'), $('button', { class: 'small', onclick: () => { st.cell = Math.min(72, st.cell + step(st.cell)); redo(); } }, 'Zoom +'), $('button', { class: 'small', title: 'Zoom so the whole map is in view', onclick: fit }, 'Fit'), $('button', { class: 'small' + (describing() ? ' primary' : ''), 'aria-pressed': describing() ? 'true' : 'false', title: 'Tap squares to read what is on them; tap again to go back to moving', onclick: () => { setDescribing(!describing()); redo(); } }, describing() ? 'Describing: tap a square' : 'Describe'));
   const legend = () => { const hd = haloData(); const used = [...new Set([...hd.per.values()].flat().map(l => l.toLowerCase()))].map(n => [[...hd.per.values()].flat().find(l => l.toLowerCase() === n), hd.cmap.get(n)]);
     return used.length ? $('div', { class: 'row muted', 'aria-label': 'Condition colours' }, ...used.map(([n, c]) => $('span', { style: 'display:inline-flex;align-items:center;gap:4px;font-size:.85rem' }, $('span', { style: `width:12px;height:12px;border-radius:50%;background:${c};border:1px solid #fff8;display:inline-block` }), n))) : ''; };
   /* the status strip sits ABOVE the board with a reserved height, so move feedback is never below the fold and the board does not jump between taps (5.4 session playtest) */
