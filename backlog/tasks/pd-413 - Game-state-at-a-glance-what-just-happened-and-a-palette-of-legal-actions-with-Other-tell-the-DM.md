@@ -1,0 +1,35 @@
+---
+id: PD-413
+title: >-
+  Game state at a glance: what just happened, and a palette of legal actions
+  with Other (tell the DM)
+status: To Do
+assignee: []
+created_date: '2026-12-22T06:37:00Z'
+updated_date: '2026-12-22T06:40:00Z'
+labels:
+  - v5.1
+dependencies: []
+priority: high
+ordinal: 713000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+Owner steering, 2026-12-21: 'I want to make very easy for players to know what the game state is. They need to be able to see what just happened (the last few actions), and what their options are. Sometimes that means getting creative and the DM will have to step in and make things happen on their end. But often the choices of available actions are relatively finite. It would be nice if we had a way to give the player a pallet of available legal actions they can do, or a generic "other" (describe your action to the DM).' Today: the strip shows the last 2 event lines (8 kept), and a person's own Disengage, Dash and moves write none. Options are spread over the strip (Attack, Use action, Use bonus action), the board (Disengage), the Doors and captive cards and the sheet (spells). 'Use action' only marks the action as spent. 'Ask the DM' is a text line with a Done button, tied to no turn or cost. Proposal, not yet agreed: one pure function legalActions(state, character) returning {id, group, label, cost, ok, why}, used by the palette, the bots and the specs; a palette grouped by Action, Bonus action, Move and Free; Other sends the text to the DM, who answers with a check, an effect, allow or not possible.
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 On their turn a player sees every legal action the app knows, with its cost, in one place
+- [ ] #2 What cannot be done now is dimmed and says why
+- [ ] #3 Other sends the player's words to the DM, who can answer with a check, an effect, allow or not possible, and the player sees the answer
+- [ ] #4 Everyone sees the last few actions, including people's own moves, Dash and Disengage
+<!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Owner approved 2026-12-21: 3 or 4 likeliest actions plus More on a phone; the DM decides in the reply whether Other uses the action. Start after v5.1-leftovers and v5.1-cleanup are merged. Order: event list and palette from actions that work today; Other with DM replies; then Dodge, Help, Hide, Ready and spells.
+<!-- SECTION:NOTES:END -->
