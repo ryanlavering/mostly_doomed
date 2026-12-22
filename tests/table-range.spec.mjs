@@ -27,7 +27,7 @@ test('@quick reach, thrown and bow ranges, large footprints, walls and doors', (
 
 test('@quick weapons and monsters know their own range', () => {
   const ch = { system: '5e', level: 1, stats: { str: 14, dex: 14, con: 10, int: 10, wis: 10, cha: 10 }, items: [{ id: 'i1', name: 'Dagger', type: 'melee', equipped: true }, { id: 'i2', name: 'Shortbow', type: 'ranged', equipped: true }, { id: 'i3', name: 'Longsword', type: 'melee', equipped: true }] };
-  const by = n => attacksOf(ch, ref).find(a => a.label.startsWith(n));
+  const by = n => attacksOf({ ...ch, items: ch.items.filter(i => i.name === n) }, ref).find(a => a.label.startsWith(n));   // one weapon in hand at a time (PD-365)
   expect(rangeOf(by('Dagger'))).toBe(20); expect(by('Shortbow').range).toBe(80); expect(rangeOf(by('Longsword'))).toBe(5);
   const g = monsterInfo(PACK_SRD51.monsters.find(m => m.name === 'Goblin'), ref).attacks; expect(g.map(rangeOf)).toEqual([5, 80]);
   const thug = PACK_SRD51.monsters.flatMap(m => monsterInfo(m, ref).attacks).find(a => a.name === 'Javelin' && a.thrown); expect(thug.ranged).toBe(false); expect(rangeOf(thug)).toBe(30);

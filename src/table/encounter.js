@@ -1,5 +1,5 @@
 /* PD-342 E3: the encounter state machine for the table game. Pure (no DOM, no pretty_dice imports beyond the map helpers) so it can move to lib/game_table.
-   g.enc = null | {phase: 'free' | 'rolling' | 'combat', queue: [{id, a, key, path}], order: [key], init: {key: total}, turn, round, acts: {key: {action, bonus}}, down: {key: true}}
+   g.enc = null | {phase: 'free' | 'rolling' | 'combat', queue: [{id, a, key, path}], order: [key], init: {key: total}, turn, round, acts: {key: {action, bonus, free}}, dropped: {key: [itemId]}, down: {key: true}}
    free: players queue moves, the DM releases them one at a time (untracked); a visible monster flips to 'rolling'; the DM's g/init sets the order and starts combat;
    combat ends when every monster in the order is down or fled, then back to 'free'. */
 import { seatJoined, rescued, putDown, isAlly } from './npc.js';
@@ -15,7 +15,7 @@ const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
 
 /** Captives on the board take up their square like anyone else: nobody ends a move there (owner, 2026-12-21). */
 export const captives = g => (g.loot || []).filter(l => l.kind === 'npc').map(l => ({x: l.x, y: l.y, sz: 1, hostile: false}));
-export const fresh = () => ({phase: 'free', queue: [], order: [], init: {}, turn: 0, round: 0, acts: {}, down: {}, report: null, idle: 0});
+export const fresh = () => ({phase: 'free', queue: [], order: [], init: {}, turn: 0, round: 0, acts: {}, dropped: {}, down: {}, report: null, idle: 0});
 /** PD-364: how much of the scene is known; it only grows when something new turns up (ground, an opened door, a reward or captive, one taken, a monster). */
 const known = g => (g.map ? g.map.cells.reduce((n, c) => n + (c !== 'u') + (c === 'O'), 0) : 0) + (g.loot || []).length + 2 * (g.found || []).length + Object.keys(g.pos || {}).filter(isMonsterKey).length;
 const standing = g => Object.keys(g.pos || {}).filter(k => !isMonsterKey(k) && !isOut(g, k)).length;
@@ -37,6 +37,20 @@ export const tidOf = g => g.enc && g.enc.phase === 'combat' ? g.enc.round * 100 
 export const roundOf = g => g.enc && g.enc.phase === 'combat' ? g.enc.round : g.proj ? g.proj.round : 0;
 /** The key whose turn it is in combat, else null. */
 export const activeKey = g => g.enc && g.enc.phase === 'combat' ? g.enc.order[g.enc.turn] || null : null;
+/** PD-365: what changing what is in hand costs a creature right now (D&D 2014: one draw or stow a turn is free, the next uses the action; a shield always uses the action; dropping is free; nothing uses a bonus action).
+    act: 'draw' | 'stow' | 'drop'; shield: the item is a shield. Returns {ok, use: 'none' | 'free' | 'action', why}. Outside a fight, and for a character not in the order, everything is free. */
+export function handCost(g, key, act, shield = false) {
+  const e = g.enc;
+  if (!e || e.phase !== 'combat' || !e.order.includes(key)) return {ok: true, use: 'none'};
+  if (activeKey(g) !== key) return {ok: false, use: 'none', why: 'It is not your turn: weapons change on your own turn.'};
+  if (g.dying && g.dying[key]) return {ok: false, use: 'none', why: 'Nobody who is dying can do that.'};
+  const u = e.acts[key] || {};
+  if (act === 'drop') return shield ? {ok: false, use: 'none', why: 'A shield is strapped on: taking it off uses the action.'} : {ok: true, use: 'none'};
+  if (shield) return u.action ? {ok: false, use: 'none', why: 'Your action is spent: a shield takes the action.'} : {ok: true, use: 'action'};
+  if (!u.free) return {ok: true, use: 'free'};
+  return u.action ? {ok: false, use: 'none', why: 'You have changed weapons once this turn and your action is spent.'} : {ok: true, use: 'action'};
+}
+
 /** Monster tokens a player can see right now (revealed cells, until line of sight lands: PD-339) and that are still up. */
 export const visibleMonsters = g => Object.entries(g.pos).filter(([k, p]) => isMonsterKey(k) && seen(g.map, p) && !(g.enc && g.enc.down[k])).map(([k]) => k);
 /** Every token that rolls initiative when a fight starts: the party on the map plus the visible monsters (hidden ones stay out until they show). */
@@ -141,6 +155,14 @@ export function reduceEnc(g, op, ctx, h) {   // h: {dm, owns(g, a, key), keyOk}
       const cur = e.acts[d.key] || {action: false, bonus: false};
       if (cur[d.act]) return g;
       return {...g, enc: {...e, acts: {...e.acts, [d.key]: {...cur, [d.act]: true}}}};
+    }
+    case 'g/hand': {   // PD-365: draw, stow or drop a weapon or shield; the reducer works out what it costs (handCost), so the free change is once a turn whoever sends it
+      if (!e || e.phase !== 'combat' || !['draw', 'stow', 'drop'].includes(d.act) || typeof d.item !== 'string' || !d.item || d.item.length > 40 || activeKey(g) !== d.key || !(isDM || h.owns(g, a, d.key))) return g;
+      const c = handCost(g, d.key, d.act, d.shield === true); if (!c.ok) return g;
+      const cur = e.acts[d.key] || {action: false, bonus: false}, lost = (e.dropped || {})[d.key] || [];
+      let dropped = lost;
+      if (d.act === 'drop') { if (lost.includes(d.item) || lost.length >= 8) return g; dropped = [...lost, d.item]; } else if (lost.includes(d.item)) dropped = lost.filter(x => x !== d.item);
+      return {...g, enc: {...e, acts: c.use === 'none' ? e.acts : {...e.acts, [d.key]: {...cur, [c.use]: true}}, dropped: {...(e.dropped || {}), [d.key]: dropped}}};
     }
     case 'g/endturn': {
       const k = activeKey(g);

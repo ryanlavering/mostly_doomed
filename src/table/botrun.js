@@ -4,6 +4,7 @@ import { rollCheck } from './exam.js';
 import { plan } from './bots.js';
 import { whyNot, gap, clear } from './range.js';
 import { isAlly, statsOf } from './npc.js';
+import { doHand } from './hands.js';
 import { newMem, freeMove, explorePlan } from './botfree.js';
 import { activeKey, isMonsterKey, tidOf, settled, combatants } from './encounter.js';
 import { reactorsFor } from './pd-game.js';
@@ -34,7 +35,7 @@ export function meOf(g, key, pd) {
   const at = (pd.attacksOf(cid) || []).map(a => ({ ...a, range: a.range || (a.ranged ? 60 : 0) }));
   const cls = String(card.cls || (ch && ch.class) || ''), ranged = at.some(a => a.ranged);
   const hf = pd.healFor ? pd.healFor(cid) : { kind: 'standin' }, supports = SUPPORT.test(cls) && (hf.kind === 'slot' ? hf.left > 0 : hf.kind === 'standin' && (healUses[key] || 0) < 3), potion = !!(pd.hasPotion && pd.hasPotion(cid)), word = SUPPORT.test(cls) && hf.kind === 'slot' && hf.left > 0 && pd.castWord ? { range: 60 } : null;
-  return { key, potion, word, heal: supports ? { key: 'cure', range: 5, kind: hf.kind } : null, hp: ch && ch.hp ? ch.hp.cur : card.hp ? card.hp.cur : 10, maxHp: ch && ch.hp ? ch.hp.max : card.hp ? card.hp.max : 10, speed: card.speed || 30, stance: SUPPORT.test(cls) ? 'stick' : RANGED.test(cls) ? 'trail' : 'lead', role: SUPPORT.test(cls) ? 'support' : RANGED.test(cls) && ranged ? 'ranged' : 'melee', attacks: at.length ? at : [{ key: 'improv', label: 'Improvised attack', reach: 5, bonus: 4 + Math.floor(((card.level || 1) - 1) / 4), dmg: '1d8+2' }] };
+  return { key, potion, word, heal: supports ? { key: 'cure', range: 5, kind: hf.kind } : null, hp: ch && ch.hp ? ch.hp.cur : card.hp ? card.hp.cur : 10, maxHp: ch && ch.hp ? ch.hp.max : card.hp ? card.hp.max : 10, speed: card.speed || 30, stance: SUPPORT.test(cls) ? 'stick' : RANGED.test(cls) ? 'trail' : 'lead', hands: pd.handsOf ? pd.handsOf(cid) || [] : [], role: SUPPORT.test(cls) ? 'support' : RANGED.test(cls) && ranged ? 'ranged' : 'melee', attacks: at.length ? at : [{ key: 'improv', label: 'Improvised attack', reach: 5, bonus: 4 + Math.floor(((card.level || 1) - 1) / 4), dmg: '1d8+2' }] };
 }
 
 const hpFractions = (g, pd) => { const f = {}; for (const r of (pd.bag.init || {}).rows || []) if (r.hp && r.hp.max) f['m:' + r.name] = r.hp.cur / r.hp.max; for (const [k, n] of Object.entries(g.npcs || {})) f[k] = n.hp.cur / n.hp.max; for (const c of Object.values(g.cards)) if (!c.away && c.card.hp && c.card.hp.max) f['c:' + c.card.cid] = c.card.hp.cur / c.card.hp.max; for (const c of Object.values(g.cards)) if (c.bot) { const ch = (pd.bag.characters || []).find(x => x.id === c.card.cid); if (ch && ch.hp) f['c:' + c.card.cid] = ch.hp.cur / ch.hp.max; } return f; };
@@ -90,7 +91,7 @@ export function takeOA(t, g, o, pd, opts = {}) {
 export function playTurn(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, steps: forced = null, reaction = false, all = null, step = 0 } = {}) {   // `steps` overrides the plan (a person's one Attack from the strip)
   { const h = held.get(key); if (!forced && h && h.tid === tidOf(g)) return; }   // this turn is already being played, step by step (a second tap on Play)
   const isDM = t.view().me === (g.dm || t.view().host), say = n => { say0(n); if (!isDM) { try { t.submit('g/roll', { roll: { label: n.slice(0, 60), notation: 'bot', total: 0, faces: [], detail: n.slice(0, 120) } }); } catch {} } };   // a player's bot reports in the roll feed: the DM keeps the tracker
-  const me = meOf(g, key, pd);
+  let me = meOf(g, key, pd);
   if (!forced && me.potion && me.hp <= Math.ceil(me.maxHp * 0.4) && pd.drinkPotion) { const r = pd.drinkPotion(key.slice(2)); if (r && r.ok) { t.submit('g/eact', { key, act: 'action' }); say(`${(g.cards && (entryOf(g, key) || [0, { card: {} }])[1].card.name) || key} drinks a healing potion.`); t.submit('g/endturn', {}); return; } }
   const steps = forced || plan(g, me, { hp: hpFractions(g, pd) }), name = k => k[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {}).card || {}).name || '?' : k.slice(2);
   let pos = { ...g.pos[key] };
@@ -102,20 +103,29 @@ export function playTurn(t, g, key, pd, { rng = Math.random, say: say0 = () => {
       t.submit('g/move', { key, from: { x: pos.x, y: pos.y }, path: s.path }); if (isDM) say(`${name(key)} moves ${s.path.length} square${s.path.length === 1 ? '' : 's'}.`); const l = s.path[s.path.length - 1]; pos = { ...pos, x: l.x, y: l.y };
       if (hit.length && i < steps.length - 1) { hold(i, true); return; }   // the rest of the turn waits for the answer (tickBots picks it up)
     }
+    else if (s.t === 'hands') {   // PD-365: drop what is in the way (free), draw the next weapon (the turn's one free interaction)
+      const dr = [], names = s.names || {}; let drew = false;
+      for (const [n, id] of (s.drop || []).entries()) if (doHand(t, key, 'drop', id, pd).ok) dr.push(names.drop && names.drop[n] || 'weapon');
+      if (s.draw) drew = doHand(t, key, 'draw', s.draw, pd).ok;
+      if (dr.length || drew) say(`${name(key)} ${dr.length ? 'drops the ' + dr.join(' and the ') : ''}${dr.length && drew ? ' and ' : ''}${drew ? 'draws ' + (/^[aeiou]/i.test(names.draw || '') ? 'an ' : 'a ') + (names.draw || 'weapon') : ''}.`);
+      me = meOf(g, key, pd);
+    }
     else if (s.t === 'dash' || s.t === 'disengage') { t.submit('g/act', { key, act: s.t }); say(`${name(key)} ${s.t === 'dash' ? 'dashes' : 'disengages (no opportunity attack)'}.`); }
     else if (s.t === 'attack') {
       if (!reaction && g.map && g.pos[s.target]) { const no = whyNot(g.map, pos, g.pos[s.target], me.attacks.find(a => a.key === s.attack) || me.attacks[0]); if (no) { say0(`${name(key)} cannot attack ${name(s.target)}: ${no}.`, true); continue; } }   // the plan was made before the move: check again from where the attacker really stands
       if (!reaction) t.submit('g/eact', { key, act: 'action' });   // an opportunity attack costs the reaction, not the action
       const at = s.at || me.attacks.find(a => a.key === s.attack) || me.attacks[0], ac = acOfKey(g, s.target, pd);
+      const toss = () => { if (key[0] === 'c' && at.thrown && !at.ranged && g.pos[s.target] && gap(pos, g.pos[s.target]) > (at.reach || 5) && /^atk:/.test(at.key)) { const r = doHand(t, key, 'drop', at.key.slice(4), pd); if (r.ok) say(`${name(key)}'s ${String(at.label || 'weapon').replace(/ attack.*$/i, '').toLowerCase()} is thrown and lies where it fell.`); } };   // PD-365: a thrown weapon leaves the hand
       let total, nat20 = false, nat1 = false, dmg;
       if (key[0] === 'c' && at.damageKey) { const r = pd.rollAttack(key.slice(2), at.key); total = r && r.ok ? r.total : d20(rng) + (at.bonus || 0); nat20 = r && r.nat20; nat1 = r && r.nat1; }
       else { const n = d20(rng); total = n + (at.bonus || 0); nat20 = n === 20; nat1 = n === 1; }
       const hit = nat20 || (!nat1 && total >= ac);
       const arm = at.label && at.key !== 'improv' ? ` with ${String(at.label).replace(/\s*\(.*\)$/, '').slice(0, 24)}` : '';
-      if (!hit) { say(`${name(key)} attacks ${name(s.target)}${arm}: ${total} misses.`); continue; }   // the AC stays the DM's (run 8)
+      if (!hit) { say(`${name(key)} attacks ${name(s.target)}${arm}: ${total} misses.`); toss(); continue; }   // the AC stays the DM's (run 8)
       if (key[0] === 'c' && at.damageKey) { const r = pd.rollAttack(key.slice(2), at.damageKey); dmg = r && r.ok ? r.total : 1; } else dmg = rollDice(nat20 ? critDice(at.dmg) : at.dmg, rng);
       const h = hurt(g, s.target, dmg, pd, t, isDM);
       say(`${name(key)} hits ${name(s.target)}${arm}${nat20 ? ' (critical)' : ''} for ${dmg}${h.note || ''}.`);
+      toss();
       if (h.down && isDM) t.submit('g/down', { key: s.target, ...(h.dead ? { dead: true } : {}) });
     } else if (s.t === 'heal') {   // Cure Wounds from a real slot when the sheet has slots, else a stand-in (1d8+2, three a fight)
       t.submit('g/eact', { key, act: 'action' });

@@ -121,9 +121,9 @@ test('DM at the table (playtest run 2): Next turn on the board, hidden monster m
   expect(await page.evaluate(() => Object.values(JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => k.startsWith('pd.table.map.'))) || '{}').staged || {}).map(p => [p.x, p.y]))).toEqual([[6, 3]]);
   // touch painting: the canvas must not claim the gesture for scrolling while a paint tool is on (run 2 #2)
   await page.locator('#tabledrawer select[aria-label="Paint tool"]').selectOption({ index: 1 });
-  expect(await page.locator('#tabledrawer canvas').evaluate(c => getComputedStyle(c).touchAction)).toBe('none');
+  await expect.poll(() => page.locator('#tabledrawer canvas').evaluate(c => getComputedStyle(c).touchAction)).toBe('none');   // polled: a canvas replaced by a redraw reads ''
   await page.getByRole('button', { name: 'Move', exact: true }).click();
-  expect(await page.locator('#tabledrawer canvas').evaluate(c => getComputedStyle(c).touchAction)).toBe('manipulation');
+  await expect.poll(() => page.locator('#tabledrawer canvas').evaluate(c => getComputedStyle(c).touchAction)).toBe('manipulation');   // polled: a canvas replaced by a redraw reads ''
   // a hand-over offer to the other player is signalled on the board, not only at the bottom of the drawer
   await openMore(page, 'device');
   await page.locator('#tabledrawer select[aria-label="Hand over DM role"]').selectOption({ label: 'Ben' }); await page.getByRole('button', { name: 'Hand over', exact: true }).click();

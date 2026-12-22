@@ -16,7 +16,8 @@ test('@quick attacksOf gives each weapon attack with its reach: a glaive 10, a l
   const ch = { id: 'c', name: 'C', class: 'Fighter', level: 3, stats: { str: { base: 16 }, dex: { base: 14 } }, proficient: { skills: {}, saves: [] }, traits: [], active: {},
     items: [{ id: 'i1', name: 'Glaive', type: 'twohand', equipped: true }, { id: 'i2', name: 'Longbow', type: 'ranged', equipped: true }] };
   const a = attacksOf(ch, ref), by = n => a.find(x => x.label.startsWith(n));
-  expect(by('Glaive').reach).toBe(10); expect(by('Glaive').ranged).toBe(false); expect(by('Longbow').ranged).toBe(true); expect(by('Longbow').reach).toBe(5);
+  expect(by('Glaive').reach).toBe(10); expect(by('Glaive').ranged).toBe(false); expect(by('Longbow')).toBeUndefined();   // PD-365: a glaive takes both hands, so the bow is carried and cannot attack
+  const b = attacksOf({ ...ch, items: [ch.items[1]] }, ref); expect(b.find(x => x.label.startsWith('Longbow')).ranged).toBe(true); expect(b.find(x => x.label.startsWith('Longbow')).reach).toBe(5);
   expect(by('Glaive').damageKey).toBe('dmg:i1'); expect(typeof by('Glaive').bonus).toBe('number');
 });
 

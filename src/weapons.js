@@ -33,11 +33,29 @@ const WEAPON_GATES = ['ranged', 'melee', 'one-handed', 'two-handed'];
 export const weaponGateOk = (g, c) => g === 'ranged' ? c.ranged : g === 'melee' ? !c.ranged : g === 'one-handed' ? !c.ranged && !c.twoHanded && c.lone : g === 'two-handed' ? !c.ranged && c.twoHanded : false;
 export const isWeaponGate = g => WEAPON_GATES.includes(g);
 
-/** Everything the equipped weapons need to know about each other: who is the off-hand, whether a shield is carried. */
-export function wieldOf(ch, ref) {
-  const list = [], shield = ((ch && ch.items) || []).some(i => i.equipped && i.type === 'shield');
+const HAND_TYPES = ['melee', 'ranged', 'twohand'];
+/** PD-365: what is in the two hands. Equipped weapons and a shield, in list order, take hands until they are full (a two-handed weapon takes both, anything else one); the rest of what is equipped is carried.
+    `ref.dropped(id)` lists items dropped in the current fight: they are out of hand. o = {equip: id, unequip: id, undrop: id} asks "what if". Returns {held, carried, dropped, stowed, used}, each an array of {id, name, need, kind:'weapon'|'shield', item, rec}. */
+export function handsOf(ch, ref, o = {}) {
+  const gone = new Set((ch && ref && typeof ref.dropped === 'function' ? ref.dropped(ch.id) : []) || []), out = { held: [], carried: [], dropped: [], stowed: [], used: 0 };
   for (const it of (ch && ch.items) || []) {
-    if (!it.equipped || !['melee', 'ranged', 'twohand'].includes(it.type)) continue;
+    const shield = it.type === 'shield', wtype = HAND_TYPES.includes(it.type); if (!shield && !wtype) continue;
+    const rec = wtype && ref && ref.weapon ? ref.weapon(it.name) : null; if (wtype && !rec) continue;
+    const need = shield ? 1 : (/two-handed/.test(lc(rec.properties)) || it.type === 'twohand' ? 2 : 1), row = { id: it.id, name: it.name, need, kind: shield ? 'shield' : 'weapon', item: it, rec };
+    const on = o.equip === it.id ? true : o.unequip === it.id ? false : !!it.equipped;
+    if (!on) out.stowed.push(row);
+    else if (gone.has(it.id) && o.undrop !== it.id) out.dropped.push(row);
+    else if (out.used + need <= 2) { out.held.push(row); out.used += need; }
+    else out.carried.push(row);
+  }
+  return out;
+}
+
+/** Everything the equipped weapons need to know about each other: who is the off-hand, whether a shield is carried. Only what is in hand counts (see handsOf). */
+export function wieldOf(ch, ref) {
+  const list = [], hands = handsOf(ch, ref), shield = hands.held.some(h => h.kind === 'shield'), held = new Set(hands.held.map(h => h.id));
+  for (const it of (ch && ch.items) || []) {
+    if (!held.has(it.id) || !HAND_TYPES.includes(it.type)) continue;
     const w = ref.weapon(it.name); if (!w) continue;
     const props = lc(w.properties), ranged = /ranged/.test(lc(w.category)) || it.type === 'ranged';
     list.push({ it, w, props, ranged, twoRaw: /two-handed/.test(props) || it.type === 'twohand', light: /\blight\b/.test(props), finesse: /finesse/.test(props), versatile: ((/versatile \((\d+d\d+)\)/.exec(props)) || [])[1] || null });

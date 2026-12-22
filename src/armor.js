@@ -3,6 +3,7 @@
 // ref = { armor(name) -> pack record or null }, the pack records look like { name, category: 'light'|'medium'|'heavy'|'shield', ac: '11 + Dex modifier', strength: 'Str 13', stealth: 'Disadvantage' }.
 import { modOf, scoreOf } from './sheetmath.js';
 import { evalFormula, effectsOf, ctxOf } from './effects.js';
+import { handsOf } from './weapons.js';
 
 /** Parse a pack `ac` string: '11 + Dex modifier' -> {base:11, dex:'full'}, '14 + Dex modifier (max 2)' -> {base:14, dex:2}, '16' -> {base:16, dex:0}, '+2' -> {shield:2}. null when it cannot be read. */
 export function parseAc(s) {
@@ -26,12 +27,12 @@ const lookup = (ref, name) => { if (!ref || !ref.armor) return null; const base 
 
 /** The armor and shield actually worn: the first equipped body armor and the first equipped shield that the pack knows. `unknown` lists worn ones it does not. */
 export function wornOf(ch, ref) {
-  let body = null, shield = null; const unknown = [];
+  let body = null, shield = null; const unknown = [], hands = handsOf(ch, ref), inHand = it => it.type !== 'shield' || !hands.carried.concat(hands.dropped).some(h => h.id === it.id);   // PD-365: a shield that does not fit in the two hands is carried, not worn
   for (const it of (ch && ch.items) || []) {
     if (!it.equipped || (it.type !== 'armor' && it.type !== 'shield')) continue;
     const rec = lookup(ref, it.name), p = rec ? parseAc(rec.ac) : null;
     if (!rec || !p) { unknown.push(it.name); continue; }
-    if (it.type === 'shield' || p.shield) { if (!shield) shield = { item: it, rec, value: p.shield || 2, bonus: bonusOf(it), category: 'shield' }; }
+    if (it.type === 'shield' || p.shield) { if (!shield && inHand(it)) shield = { item: it, rec, value: p.shield || 2, bonus: bonusOf(it), category: 'shield' }; }
     else if (!body) body = { item: it, rec, parsed: p, bonus: bonusOf(it), category: rec.category || 'light' };
   }
   return { body, shield, unknown };
