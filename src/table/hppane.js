@@ -1,0 +1,43 @@
+/* PD-357: change HP from the table: tap the HP on a row, type a number, tap Damage or Heal. The DM for anyone, a player for their own character.
+   A sheet on this device goes through the sheet's own rules (concentration, Relentless Endurance, killed outright); a character on another device gets the usual one-tap prompt there. */
+import { hurt, entryOf } from './botrun.js';
+import { isMonsterKey } from './encounter.js';
+import { isAlly } from './npc.js';
+import { nameOf } from './now.js';
+
+const state = { open: null };
+const sheetOf = (g, k, pd, me, isDM) => { const e = entryOf(g, k); return e && (e[1].seat ? isDM : e[0] === me) ? ((pd && pd.bag && pd.bag.characters) || []).find(c => c.id === k.slice(2)) || null : null; };
+const rowOf = (k, pd) => ((pd && pd.bag && pd.bag.init && pd.bag.init.rows) || []).find(r => r.name === k.slice(2));
+/** {cur, max} as this person may see it, or null. */
+export function hpOf(g, k, pd, me, isDM) {
+  if (isAlly(k)) return ((g.npcs || {})[k] || {}).hp || null;
+  if (isMonsterKey(k)) { const r = isDM && rowOf(k, pd); return r && r.hp ? { cur: r.hp.cur, max: r.hp.max } : null; }
+  const ch = sheetOf(g, k, pd, me, isDM), e = entryOf(g, k), hp = ch && ch.hp ? { max: ch.hp.max, cur: ch.hp.cur ?? ch.hp.max } : e && e[1].card.hp; return hp && hp.max ? hp : null;
+}
+export const mayChange = (g, k, me, isDM) => isDM || (k[0] === 'c' && !!g.cards[me] && g.cards[me].card.cid === k.slice(2));
+/** Apply `n` damage or healing. Returns the line for the event list, or '' when nothing was done. */
+export function changeHp(t, g, k, kind, n, pd, isDM) {
+  const me = t.view().me; if (!Number.isInteger(n) || n < 1 || n > 999 || !['damage', 'heal'].includes(kind) || !mayChange(g, k, me, isDM)) return '';
+  const who = nameOf(g, k), word = kind === 'heal' ? `regains ${n} HP` : `takes ${n} damage`, inOrder = g.enc && g.enc.phase === 'combat' && g.enc.order.includes(k), away = k[0] === 'c' && !sheetOf(g, k, pd, me, isDM);
+  if (away) { t.submit('g/fx', { key: k, ...(kind === 'heal' ? { heal: n } : { dmg: n }), label: `${who} ${word}` }); return `${who} ${word} (their player taps to apply it).`; }
+  if (kind === 'heal') {
+    if (isAlly(k)) t.submit('g/npc', { key: k, heal: n });
+    else if (isMonsterKey(k)) { const r = rowOf(k, pd); if (!r || !r.hp) return ''; r.hp.cur = Math.min(r.hp.max, r.hp.cur + n); if (r.hp.cur > 0) delete r.dead; pd.save(); }
+    else { const r = pd.charOps.hp(k.slice(2), 'heal', n); if (!(r && r.ok)) return ''; pd.save(); }
+    return `${who} ${word}.`;
+  }
+  const h = hurt(g, k, n, pd, t, isDM);
+  if (h.down && isDM && inOrder && !g.enc.down[k]) t.submit('g/down', { key: k, ...(h.dead ? { dead: true } : {}) });
+  return `${who} ${word}${h.note || ''}.`;
+}
+/** The HP button for a row, and (when tapped) the editor that goes under it: [button|null, editor|null]. */
+export function hpControl({ table: t, g, me, isDM, pd, $ }, k) {
+  const hp = hpOf(g, k, pd, me, isDM); if (!hp) return [null, null];
+  const text = `${hp.cur}/${hp.max} HP`, who = nameOf(g, k); if (!mayChange(g, k, me, isDM)) return [$('span', { class: 'st' }, text), null];
+  const open = state.open === k, set = v => { state.open = v; t.emit('state'); };
+  const btn = $('button', { class: 'small', 'data-hp': k, 'aria-expanded': String(open), 'aria-label': `${who}: ${text}. Change`, onclick: () => { set(open ? null : k); const i = document.querySelector('#tabledrawer [data-hpedit] input'); if (i) i.focus({ preventScroll: true }); } }, text);
+  if (!open) return [btn, null];
+  const inp = $('input', { type: 'number', inputmode: 'numeric', min: '1', max: '999', placeholder: 'How much', 'aria-label': `Amount for ${who}`, 'data-keep': 'hp:' + k, style: 'width:7em' });
+  const go = kind => { const n = Number(inp.value); if (!Number.isInteger(n) || n < 1 || n > 999) { inp.focus(); return; } inp.value = ''; const line = changeHp(t, t.view().game, k, kind, n, pd, isDM); if (line && isDM && g.enc) t.submit('g/elog', { text: line }); set(null); };
+  return [btn, $('div', { class: 'row', 'data-hpedit': k }, inp, $('button', { class: 'small', onclick: () => go('damage') }, 'Damage'), $('button', { class: 'small', onclick: () => go('heal') }, 'Heal'))];
+}

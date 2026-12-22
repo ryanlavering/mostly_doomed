@@ -163,7 +163,8 @@ test('the Weapons control on your turn, and the sheet follows the same rule (390
   // dropping is free and shows on the sheet; the next turn the free change is back
   await row('Dagger').getByRole('button', { name: /Drop/ }).click();
   await expect(box.locator('summary')).toContainText('Weapons: Shield');
-  expect(await state()).toContain('Dagger:dropped');
+  expect(await state()).toContain('Dagger:dropped'); expect(await page.evaluate(c => window.__pd.charOps.find(c).items.find(i => i.name === 'Dagger').equipped, cid)).toBe(false);
+  await page.evaluate(() => window.__pdTable.submit('g/enc', { stop: true })); expect(await state()).toContain('Dagger:stowed');   // it does not jump back into the hand after the fight (run 9)
   const w = await page.evaluate(() => document.querySelector('#tabledrawer').scrollWidth - document.querySelector('#tabledrawer').clientWidth); expect(w).toBeLessThanOrEqual(1);
 });
 

@@ -1,9 +1,10 @@
 ---
 id: PD-357
 title: Change a character's HP from the table in at most 3 taps
-status: To Do
+status: Needs Review
 assignee: []
 created_date: '2026-12-21T22:39:00Z'
+updated_date: '2026-12-22T04:10:00Z'
 labels:
   - v5.1
 dependencies: []

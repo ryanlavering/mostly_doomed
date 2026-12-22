@@ -43,9 +43,9 @@ export function handsOf(ch, ref, o = {}) {
     const shield = it.type === 'shield', wtype = HAND_TYPES.includes(it.type); if (!shield && !wtype) continue;
     const rec = wtype && ref && ref.weapon ? weaponRec(ref, it.name) : null; if (wtype && !rec) continue;
     const need = shield ? 1 : (/two-handed/.test(lc(rec.properties)) || it.type === 'twohand' ? 2 : 1), row = { id: it.id, name: it.name, need, kind: shield ? 'shield' : 'weapon', item: it, rec };
-    const on = o.equip === it.id ? true : o.unequip === it.id ? false : !!it.equipped;
-    if (!on) out.stowed.push(row);
-    else if (gone.has(it.id) && o.undrop !== it.id) out.dropped.push(row);
+    const on = next === it.id ? true : o.unequip === it.id ? false : !!it.equipped;
+    if (gone.has(it.id) && o.undrop !== it.id) out.dropped.push(row);   // on the floor, whatever the Equipped box says
+    else if (!on) out.stowed.push(row);
     else if (out.used + need <= 2) { out.held.push(row); out.used += need; }
     else out.carried.push(row);
   }

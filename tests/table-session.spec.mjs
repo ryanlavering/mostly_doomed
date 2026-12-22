@@ -184,7 +184,7 @@ test('DM places a visible monster into a fogged room (playtest run 5 P2): it is 
   // a fast stroke: pointer moves three cells at a time must still paint every cell in between
   await page.locator('#tabledrawer select[aria-label="Paint tool"]').selectOption({ label: 'Wall' });
   const box = await page.locator('#tabledrawer canvas').boundingBox();
-  await page.mouse.move(box.x + 20, box.y + 20 * 1 + 2 * 40); await page.mouse.down(); await page.mouse.move(box.x + 20 + 3 * 40, box.y + 20 + 2 * 40); await page.mouse.move(box.x + 20 + 6 * 40, box.y + 20 + 2 * 40); await page.mouse.up();
+  await page.mouse.move(box.x + 20, box.y + 20 * 1 + 2 * 40); await page.mouse.down(); await page.mouse.move(box.x + 20 + 3 * 40, box.y + 20 + 2 * 40); await page.evaluate(() => { window.__pdTable.submit('g/elog', { text: 'news in the middle of a stroke' }); window.__pdTable.emit('state'); }); await page.mouse.move(box.x + 20 + 6 * 40, box.y + 20 + 2 * 40); await page.mouse.up();
   const walls = await page.evaluate(() => { const j = JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => k.startsWith('pd.table.map.')))); return j.enc; });
   const m = await page.evaluate(async enc => { const g = await import('/src/map/grid.js'); const d = g.decode(enc); return [0, 1, 2, 3, 4, 5, 6].map(x => d.cells[2 * d.w + x]).join(''); }, walls);
   expect(m).toBe('sssssss');

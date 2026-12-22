@@ -1,6 +1,7 @@
 /* PD-342 E3: the Encounter card for the table drawer: start, free-movement queue, initiative, turns, end. Pure view over g.enc (see encounter.js). */
 import { combatants, isOut } from './encounter.js';
 import { host } from './host.js';
+import { hpControl } from './hppane.js';
 import { takeRest } from './restpane.js';
 import { nowState, sceneChecklist } from './now.js';
 import { playTurn, paceOf } from './botrun.js';
@@ -116,11 +117,12 @@ export function renderEnc({ table: t, g, me, isDM, $ }) {
     const fight = e.phase === 'combat' && l.kind === 'npc', act = fight && e.order[e.turn], by = fight ? (mineTok.includes(act) && Math.max(Math.abs(g.pos[act].x - l.x), Math.abs(g.pos[act].y - l.y)) <= (g.pos[act].sz || 1) ? act : null) : k, spent = by && fight && (e.acts[by] || {}).action, why = fight && !by ? 'On the turn of a character next to them' : spent ? 'The action is already used' : '';
     return $('button', Object.assign({ class: 'small', title: why || (fight ? 'Uses the action' : ''), onclick: () => t.submit('g/take', { id: l.id, key: by }) }, why ? { disabled: '' } : {}), l.kind === 'npc' ? (fight ? 'Free (action)' : 'Free') : 'Take');
   };
+  const handsFull = k => { const pd = host(); if (!pd || !pd.handsOf || k[0] !== 'c') return false; return (pd.handsOf(k.slice(2)) || []).filter(x => x.state === 'held').reduce((n, x) => n + (x.need || 1), 0) >= 2; };   // carrying someone takes a hand (run 9); a sheet on another device is not known here
   const allyRows = e.phase !== 'combat' ? [] : Object.entries(g.npcs || {}).map(([nk, n]) => {   // rescued captives while the fight goes on (PD-363)
     const act = e.order[e.turn], out = !!e.down[nk], mineAct = mineTok.includes(act), next = !n.by && g.pos[nk] && mineAct && Math.max(Math.abs(g.pos[act].x - g.pos[nk].x), Math.abs(g.pos[act].y - g.pos[nk].y)) <= (g.pos[act].sz || 1);
     const b = (label, op, d) => $('button', { class: 'small', onclick: () => t.submit(op, d) }, label);
     return $('div', { class: 'prow', 'data-ally': nk }, $('div', { class: 'nm' }, $('div', {}, `Ally: ${nk.slice(2)}`), $('div', { class: 'st' }, n.by ? `carried by ${who(n.by)}, at half speed` : out ? 'unconscious' : `${n.mode === 'fight' ? 'fighting' : 'making for safety'} · ${n.hp.cur}/${n.hp.max} HP`)),
-      $('div', { class: 'row' }, n.by ? (n.by === act && mineAct ? b('Put down', 'g/carry', { key: nk, by: null }) : null) : out && next ? b('Carry', 'g/carry', { key: nk, by: act }) : null,
+      $('div', { class: 'row' }, n.by ? (n.by === act && mineAct ? b('Put down', 'g/carry', { key: nk, by: null }) : null) : out && next ? (handsFull(act) ? $('span', { class: 'st' }, 'To carry: free a hand first') : b('Carry', 'g/carry', { key: nk, by: act })) : null,
         isDM && out ? b('Wakes up', 'g/npc', { key: nk, wake: true }) : null, isDM && !out ? b(n.mode === 'fight' ? 'Send to safety' : 'Let them fight', 'g/npc', { key: nk, mode: n.mode === 'fight' ? 'flee' : 'fight' }) : null));
   });
   const lootRows = (g.loot || []).map(l => { const k = near(l); return $('div', { class: 'prow', 'data-loot': l.id }, $('div', { class: 'nm' }, `${l.kind === 'npc' ? 'Captive' : 'Reward'}: ${l.label}`, l.fact ? $('div', { class: 'st' }, l.fact) : l.known ? $('div', { class: 'st' }, 'looked over') : l.kind === 'npc' ? $('div', { class: 'st' }, 'not looked over yet') : null),
@@ -131,13 +133,14 @@ export function renderEnc({ table: t, g, me, isDM, $ }) {
     kids.push($('p', { class: 'muted' }, e.queue.length ? 'Queued moves, oldest first:' : 'Move your token on the board; the DM releases each move. Bots move by themselves.'));
     for (const q of e.queue) kids.push($('div', { class: 'prow' }, $('div', { class: 'nm' }, `${who(q.key)} to ${q.path[q.path.length - 1].x},${q.path[q.path.length - 1].y}`),
       isDM ? $('button', { class: 'small', onclick: () => t.submit('g/unqueue', { id: q.id }) }, 'Retract') : null));   // a player retracts from the Now strip
+    for (const k of Object.keys(g.pos).filter(x => x[0] === 'c')) { const [hpb, hpe] = hpControl({ table: t, g, me, isDM, pd: host(), $ }, k); if (hpb) kids.push($('div', { class: 'prow' }, $('div', { class: 'nm' }, who(k)), hpb)); if (hpe) kids.push(hpe); }   // HP from the table (PD-357)
     if (isDM) kids.push($('div', { class: 'row' }, $('button', { class: 'small', onclick: () => endEncounter(t, g) }, 'End encounter')));   // Next move is in the Now strip
   } else if (e.phase === 'rolling') {
     kids.push($('p', { class: 'muted' }, isDM ? 'Rolling initiative for the party and the monsters in view…' : 'The DM is rolling initiative.'));
   } else {
     const act = e.order[e.turn], mine = isDM || mineKey(g, me, act), u = e.acts[act] || {};
-    for (const k of e.order) kids.push($('div', { class: 'prow' + (k === act ? ' act' : '') + (e.down[k] ? ' away' : '') }, $('div', { class: 'nm' }, who(k)), $('span', { class: 'st' }, String(e.init[k])),
-      isDM && !e.down[k] ? $('button', { class: 'small', onclick: () => t.submit('g/down', { key: k }) }, k[0] === 'm' ? 'Down / fled' : 'Down') : null));
+    for (const k of e.order) { const [hpb, hpe] = hpControl({ table: t, g, me, isDM, pd: host(), $ }, k); kids.push($('div', { class: 'prow' + (k === act ? ' act' : '') + (e.down[k] ? ' away' : '') }, $('div', { class: 'nm' }, who(k)), $('span', { class: 'st' }, String(e.init[k])), hpb,
+      isDM && !e.down[k] ? $('button', { class: 'small', onclick: () => t.submit('g/down', { key: k }) }, k[0] === 'm' ? 'Down / fled' : 'Down') : null)); if (hpe) kids.push(hpe); }
     const stripHas = new Set(nowState(g, me, { isDM, autoMon: autopilotOn(g) }).actions.map(a => a.id));   // the Now strip owns the buttons it offers; the card keeps only the DM's override for a seat the strip does not play
     if (stripHas.has('end-turn')) { /* in the Now strip */ } else if (mine) kids.push($('div', { class: 'row' }, $('button', { class: 'small', disabled: u.action ? '' : null, onclick: () => t.submit('g/eact', { key: act, act: 'action' }) }, u.action ? 'Action used' : 'Use action'),
       $('button', { class: 'small', disabled: u.bonus ? '' : null, onclick: () => t.submit('g/eact', { key: act, act: 'bonus' }) }, u.bonus ? 'Bonus used' : 'Use bonus action'), $('button', { onclick: () => t.submit('g/endturn', {}) }, 'End turn')));

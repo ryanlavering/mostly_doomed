@@ -282,7 +282,7 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
   const pts = new Map(); let panAt = null;
   const centre = () => { const v = [...pts.values()]; return { x: (v[0].x + v[1].x) / 2, y: (v[0].y + v[1].y) / 2 }; };
   cv.addEventListener('pointerdown', e => { if (e.pointerType !== 'touch') return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (pts.size === 2) { if (st.painting) { st.painting = false; st.lastCell = null; saveLocal(t, m); } panAt = centre(); e.stopImmediatePropagation(); e.preventDefault(); } else if (pts.size > 2) e.stopImmediatePropagation(); }, true);
+    if (pts.size === 2) { if (st.painting) { st.painting = false; st.lastCell = null; delete cv.dataset.hold; saveLocal(t, m); } panAt = centre(); e.stopImmediatePropagation(); e.preventDefault(); } else if (pts.size > 2) e.stopImmediatePropagation(); }, true);
   cv.addEventListener('pointermove', e => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pts.size >= 2 && panAt) { const c = centre(), sc = cv.parentElement; if (sc) { sc.scrollLeft -= c.x - panAt.x; sc.scrollTop -= c.y - panAt.y; } panAt = c; e.stopImmediatePropagation(); } }, true);
   const liftPt = e => { const was = pts.size >= 2; pts.delete(e.pointerId); if (pts.size < 2) panAt = null; if (was) e.stopImmediatePropagation(); };
@@ -304,7 +304,7 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
     if (isDM && st.tool === 'move' && !hit && stagedAt(c)) { st.sel = stagedAt(c)[0]; st.dest = null; return redo(); }
     // a hidden (staged) token moves with one tap, no rules: it is not on the public board yet (playtest run 2)
     if (isDM && st.tool === 'move' && st.sel && (m.staged || {})[st.sel] && !hit && !stagedAt(c) && stands(m, c.x, c.y, m.staged[st.sel].sz || 1)) { m.staged = { ...m.staged, [st.sel]: { ...m.staged[st.sel], x: c.x, y: c.y } }; saveLocal(t, m); return redo(); }
-    if (isDM && st.tool !== 'move') { st.painting = true; st.paintTs = Date.now(); st.lastCell = c; paint(c); draw(); cv.setPointerCapture(e.pointerId); return; }
+    if (isDM && st.tool !== 'move') { st.painting = true; st.paintTs = Date.now(); cv.dataset.hold = st.paintTs; st.lastCell = c; paint(c); draw(); cv.setPointerCapture(e.pointerId); return; }
     // movement: select own token, then tap a destination (preview), tap the same cell again to commit
     if (hit && mine(hit[0]) && st.sel !== hit[0]) { st.sel = hit[0]; st.dest = null; return redo(); }
     if (hit && !mine(hit[0]) && !st.sel) { st.peek = hit[0]; return redo(); }   // tapping someone else's token tells you who it is and what is on them
@@ -321,8 +321,8 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
       st.dest = { x: c.x, y: c.y, path: r && r.path, ft: r && r.ft * (carriedBy(g, key) ? 2 : 1) }; return redo();
     }
   });
-  cv.addEventListener('pointermove', e => { if (st.painting) { st.paintTs = Date.now(); const c = at(e), l = st.lastCell || c, n = Math.max(Math.abs(c.x - l.x), Math.abs(c.y - l.y)); for (let i = 1; i <= n; i++) paint({ x: Math.round(l.x + (c.x - l.x) * i / n), y: Math.round(l.y + (c.y - l.y) * i / n) }); if (!n) paint(c); st.lastCell = c; draw(); } });   // fast strokes fill the cells between events (playtest run 5)
-  const endPaint = () => { if (st.painting) { st.painting = false; st.lastCell = null; saveLocal(t, m); redo(); } };
+  cv.addEventListener('pointermove', e => { if (st.painting) { st.paintTs = Date.now(); cv.dataset.hold = st.paintTs; const c = at(e), l = st.lastCell || c, n = Math.max(Math.abs(c.x - l.x), Math.abs(c.y - l.y)); for (let i = 1; i <= n; i++) paint({ x: Math.round(l.x + (c.x - l.x) * i / n), y: Math.round(l.y + (c.y - l.y) * i / n) }); if (!n) paint(c); st.lastCell = c; draw(); } });   // fast strokes fill the cells between events (playtest run 5)
+  const endPaint = () => { if (st.painting) { st.painting = false; delete cv.dataset.hold; st.lastCell = null; saveLocal(t, m); redo(); } };
   cv.addEventListener('pointerup', endPaint); cv.addEventListener('pointercancel', endPaint);
   draw();
   const below = [];   // rarely used DM controls go under the board so the everyday tools and the board share the screen on a phone (playtest F16)

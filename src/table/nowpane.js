@@ -37,7 +37,7 @@ export function renderNow({ table: t, g, me, isDM, $, opts = {} }) {
     'release-move': () => t.submit('g/qgo', {}),
     'unqueue': a => t.submit('g/unqueue', { id: a.qid }),
     'auto-init': () => t.submit('g/init', { rolls: rollInitiative(g) }),
-    'attack': () => attackNow(t, g, act, host(), opts.say || (() => {})),
+    'attack': () => attackNow(t, g, act, host(), (n, own) => { if (own) { mem.note = { n, until: Date.now() + 6000 }; setTimeout(() => { try { t.emit('state'); } catch {} }, 6100); t.emit('state'); } else (opts.say || (() => {}))(n); }),   // a refusal is said right under the button (run 9: it was hidden behind the strip)
     'use-action': () => t.submit('g/eact', { key: act, act: 'action' }),
     'use-bonus': () => t.submit('g/eact', { key: act, act: 'bonus' }),
     'death-save': () => t.submit('g/dsave', { key: act, n: 1 + Math.floor(Math.random() * 20) }),
@@ -50,6 +50,7 @@ export function renderNow({ table: t, g, me, isDM, $, opts = {} }) {
   if (now.stage === 'combat' && act && act[0] === 'c' && !e.defeat && !(g.dying && g.dying[act]) && plays(g, act, me, { isDM, autoMon: opts.autoMon }) === 'me') { const hb = handsBox({ t, g, act, $, say: opts.say }); if (hb) line2.push(hb); }
   if (you.length) line2.push($('div', { class: 'row nowwait' }, $('span', {}, `Waiting for you: ${you.map(w => w.text).join(', ')}.`), $('button', { class: 'small primary', onclick: () => { const el = document.querySelector('#tabledrawer [data-pending]'); if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } }, 'Show')));
   if (e && e.phase === 'combat' && (g.elog || []).length) line2.unshift($('p', { class: 'muted nowlast', role: 'status' }, ...g.elog.slice(-2).map(l => $('span', { style: 'display:block' }, l))));   // what just happened, in view without scrolling (PD-359)
+  if (mem.note && mem.note.until > Date.now()) line2.push($('p', { class: 'nownote', role: 'alert' }, mem.note.n));
   if (now.waiting.table.length) line2.push($('p', { class: 'muted nowtable' }, `Waiting on ${now.waiting.table.join('; ')}.`));
   return $('div', { 'data-now': '', 'data-stage': now.stage, role: 'region', 'aria-label': 'Now' },
     $('div', { class: 'nowline' }, $('span', { class: 'badge modebadge', title: e ? 'An encounter is running: changes are live' : 'Designing the scene: players are not in a fight yet' }, e ? 'Play' : 'Design'), $('span', { class: 'badge' }, now.chip), $('span', { class: 'nowtext', title: now.text }, now.text), $('span', { class: 'badge muted' }, isDM ? 'DM' : 'Player')), ...line2);

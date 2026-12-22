@@ -6,6 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-12-22T03:45:00Z'
+updated_date: '2026-12-22T04:10:00Z'
 labels:
   - v5.1
 dependencies: []
@@ -24,3 +25,9 @@ Runs 8 and 9: Attack rolls at once with the first weapon in hand and the nearest
 - [ ] #1 Before rolling, the strip shows weapon and target and lets both be changed; at most 2 taps for the usual attack
 - [ ] #2 The off-hand attack is offered as a bonus action when two light weapons are held, with a line in the event list
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Run 9 referee: a thrown weapon between its normal and long range (dagger 20/60, shortbow 80/320) should be allowed with disadvantage; the table refuses anything past normal range. Include it here with the target preview.
+<!-- SECTION:NOTES:END -->
