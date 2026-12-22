@@ -39,7 +39,7 @@ test('@quick the pick: nearest foe in reach by default, the person\'s own weapon
 test('@quick a long shot rolls with disadvantage and the line says so', () => {
   const asked = [], said = [], pd = { ...host([bow]), rollAttack: (c, k, o) => { asked.push([k, o]); return { ok: true, total: 15 }; } }, g = world({ A: 30 });
   playTurn({ view: () => ({ me: 'dm', host: 'dm', game: g }), submit() {} }, g, 'c:a', pd, { say: x => said.push(x), steps: [{ t: 'attack', target: 'm:A', attack: 'atk:b' }] });
-  expect(asked[0]).toEqual(['atk:b', { dis: true }]); expect(said.join()).toMatch(/hits A with Shortbow.*disadvantage: long range/);
+  expect(asked[0]).toMatchObject(['atk:b', { dis: true, why: expect.stringMatching(/long range/) }]); expect(said.join()).toMatch(/hits A with Shortbow.*disadvantage: long range/);
 });
 
 test('@quick the off-hand attack: two light weapons, after the action attacked with one, as a bonus action without the modifier', () => {

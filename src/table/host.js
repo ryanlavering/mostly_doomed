@@ -19,7 +19,7 @@ export const HOST_MEMBERS = {
   healChar:        { group: 'characters', doc: 'Heal a character by n HP through the character ops; returns true on success.' },
   dropUndo:        { group: 'dice',       doc: 'Drop the sheet roll Undo, because the table replaced the state under it.' },
   renderLog:       { group: 'dice',       doc: 'Redraw the roll log and tracker UI after the table changed the bag under it.' },
-  rollAttack:      { group: 'dice',       doc: 'Roll a character attack or damage key through the normal roll pipeline ({dis} = with disadvantage; {offhand} = this damage is, or is not, for the off hand); returns {ok, total, nat20, nat1, ...}.' },
+  rollAttack:      { group: 'dice',       doc: 'Roll a character attack or damage key through the normal roll pipeline ({dis, why} = with disadvantage, and the reason for the log; {offhand} = this damage is, or is not, for the off hand); returns {ok, total, nat20, nat1, ...}.' },
   rollSave:        { group: 'rules',      doc: 'Roll a saving throw for a target (character or monster) against a DC.' },
   attacksOf:       { group: 'rules',      doc: 'A character\'s attacks: [{key, label, bonus, ranged, reach, range, long, thrown, spell, slot, damageKey}].' },
   refreshSheet:    { group: 'characters', doc: 'Redraw the open character sheet after the table changed the character under it (not while someone types in it).' },

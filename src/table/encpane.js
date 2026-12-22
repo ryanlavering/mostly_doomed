@@ -48,7 +48,7 @@ export function populate(t, g, pd, rng = Math.random) {
   const cap = rng() < 0.5 ? place(g.map, [{}], start, rng, { taken: used.concat(r ? [r] : []), minFar: 4 })[0] : null;   // sometimes a captive lies unconscious somewhere along the way
   if (cap) { const [nm, fights] = CAPTIVES[Math.floor(rng() * CAPTIVES.length)], awake = rng() < 0.5; loot.push({ id: 'captive', x: cap.x, y: cap.y, kind: 'npc', label: `${nm} (${awake ? 'bound' : 'unconscious'} captive)`, awake, fights }); }
   hideInScene(t, { monsters: hidden, loot }); setSight(true); darken(t);   // the scene starts dark: the party sees by line of sight
-  return `Hid ${rows.length} monster${rows.length === 1 ? '' : 's'} (${Object.entries(counts).map(([n, c]) => c + ' ' + n).join(', ')}); they appear when their cell is revealed.${r ? ` Reward: ${what} at ${r.x},${r.y}, the far room.` : ''}${cap ? ` A captive lies at ${cap.x},${cap.y}.` : ''}`;
+  return `Hid ${rows.length} monster${rows.length === 1 ? '' : 's'} (${Object.entries(counts).map(([n, c]) => c + ' ' + n).join(', ')}); they appear when their cell is revealed.${r ? ` Reward: ${what} at ${r.x},${r.y}, the spot farthest from the party.` : ''}${cap ? ` A captive lies at ${cap.x},${cap.y}.` : ''}`;
 }
 
 const state = { note: '', entering: null };

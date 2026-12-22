@@ -1368,6 +1368,7 @@ function sheetRoll(cid,key,mode,opts){ const c=chars.ops.find(cid); if(!c||gameR
   const critKey='crit:'+key, crit=row.tags.includes('damage')&&c.active&&c.active[critKey];
   const critExtra=crit?(row.critDice||0):0, die0=row.terms[0]&&row.terms[0].sides;   /* slice 7b: Brutal Critical, Savage Attacks: extra weapon dice on a critical hit */
   const res=resolveRoll({terms:crit?[...row.terms.map(t=>({...t,count:t.count*2})),...(critExtra&&die0?[{count:critExtra,sides:die0,src:'Critical'}]:[])]:row.terms,crit:!!crit,mod:row.bonus,ability:row.ability,sheet:true},c,row.tags,row.fx?[...effectsOf(c),...row.fx]:null); if(res.error) return false;
+  if(opts&&opts.why) for(const n of res.notes) if(n.trait==='dis'&&/switched on/.test(n.text)) n.text=`Disadvantage: ${opts.why}`;   /* the table gave the disadvantage: the log says why (run 10, 030) */
   if(row.notes) for(const n of row.notes) res.notes.push(n);   /* slice 5: a weapon row names its own sources (proficiency, fighting style, off-hand) */
   if(crit){ res.consumed.push(critKey); res.notes.push({trait:'crit',name:'Critical hit',text:'Critical hit: the dice are doubled'+(critExtra?`, plus ${critExtra} more ${'d'+die0}`:'')}); for(const n of row.critNotes||[]) res.notes.push(n); }
   if(c.active&&res.consumed&&res.consumed.length) chars.ops.edit(cid,{active:Object.fromEntries(Object.entries(c.active).filter(([k])=>!res.consumed.includes(k)))});   /* decision 13: Advantage and Disadvantage clear after the roll they were used on */

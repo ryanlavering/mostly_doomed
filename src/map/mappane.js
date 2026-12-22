@@ -385,7 +385,7 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
     if (hits.length) {   // the status line says it (and reads it out); the note with the button sits on the board next to the step, where the eyes are (PD-367)
       const spent = g.enc && g.enc.phase === 'combat' && ((g.enc.acts || {})[st.sel] || {}).action, who = hits.map(k => keyName(g, k)).join(', ');
       info.push($('p', { class: 'muted' }, `Leaving ${who}'s reach provokes an opportunity attack.`));
-      note = $('div', { class: 'oanote', 'data-oanote': '' }, $('span', {}, `${who} can attack if you go`), $('button', Object.assign({ class: 'small', onclick: () => { t.submit('g/act', { key: st.sel, act: 'disengage' }); } }, spent ? { disabled: '', title: 'Disengage takes the action, and it is already used' } : { title: 'Uses the action' }), spent ? 'No action left' : 'Disengage'));
+      note = $('div', { class: 'oanote', 'data-oanote': '' }, $('span', {}, `${who} can attack if you go`), $('button', Object.assign({ class: 'small', onclick: () => { t.submit('g/act', { key: st.sel, act: 'disengage', tell: true }); } }, spent ? { disabled: '', title: 'Disengage takes the action, and it is already used' } : { title: 'Uses the action' }), spent ? 'No action left' : 'Disengage'));
     }
   }
   if (st.sel && g.pos[st.sel] && blockReason(st.sel)) info.push($('p', { class: 'muted' }, `${keyName(g, st.sel)}: ${blockReason(st.sel)}`));
