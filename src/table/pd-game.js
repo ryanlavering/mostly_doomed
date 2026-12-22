@@ -10,7 +10,7 @@ import { reduceNpc, freeInFight, carriedBy } from './npc.js';
 import { reduceRest } from './rest.js';
 import { reduceVote } from './vote.js';
 import { reduceTries } from './tries.js';
-import { reduceStance, afterSave } from './stance.js';
+import { reduceStance, afterSave, standCost, standUp } from './stance.js';
 import { reduceSpells, cleanSpell } from './spells.js';
 import { targets, clean as cleanTpl, ABILITIES } from '../map/template.js';
 export const FEED_MAX = 200, IMG_MAX = 12000;
@@ -61,7 +61,7 @@ export const game = {
     if (rs !== undefined) return rs;
     const tr = reduceTries(g, op, ctx, {dm: g.dm || ctx.host, owns});   // PD-413
     if (tr !== undefined) return tr;
-    const sn = reduceStance(g, op, ctx, {dm: g.dm || ctx.host, owns, active: activeKey, spent: reactionSpent, round: roundOf});   // PD-413: Dodge, Help, Hide, Ready
+    const sn = reduceStance(g, op, ctx, {dm: g.dm || ctx.host, owns, active: activeKey, spent: reactionSpent, round: roundOf, use: freshUse});   // PD-413: Dodge, Help, Hide, Ready
     if (sn !== undefined) return sn;
     const sc = reduceSpells(g, op, ctx, {dm: g.dm || ctx.host, owns, active: activeKey});   // PD-413: casting
     if (sc !== undefined) return sc;
@@ -273,9 +273,9 @@ export const game = {
         if (r.error) return g;
         const fresh = provokes(tok, d.path, reactorsFor(g, key), {disengaged: u.dis}).map(k => ({id: a + ':' + op.s + ':' + k, reactor: k, mover: key, tid: u.tid, at: leavingFrom(tok, d.path, g.pos[k])}));
         const oa = [...g.oa.filter(o => o.tid === u.tid), ...fresh].slice(-20);
-        const ft = u.ft + r.ft * (carriedBy(g, key) ? 2 : 1), inTurn = d.tell === true && g.enc && g.enc.phase === 'combat' && activeKey(g) === key;
+        const up = standCost(g, key), ft = u.ft + up + r.ft * (carriedBy(g, key) ? 2 : 1), inTurn = d.tell === true && g.enc && g.enc.phase === 'combat' && activeKey(g) === key;
         const who = key[0] === 'c' ? (Object.values(g.cards).find(c => c.card.cid === key.slice(2)) || {card: {}}).card.name || '?' : key.slice(2), log = g.elog || [], head = `${who} moves `, again = log.length && log[log.length - 1].startsWith(head);   // PD-413: a person's own move is told too; steps one after another make one line
-        return {...g, ...(inTurn ? {elog: [...(again ? log.slice(0, -1) : log), `${head}${ft} ft.`].slice(-8)} : {}), oa, pos: {...g.pos, [key]: {...tok, x: last.x, y: last.y}}, use: {...g.use, [key]: {...u, ft, diagN: r.diagN}}};
+        return {...standUp(g, key), ...(inTurn ? {elog: [...(again ? log.slice(0, -1) : log), `${head}${ft} ft${up ? ', standing up first' : ''}.`].slice(-8)} : {}), oa, pos: {...g.pos, [key]: {...tok, x: last.x, y: last.y}}, use: {...g.use, [key]: {...u, ft, diagN: r.diagN}}};
       }
       case 'g/react': {   // resolve an opportunity-attack prompt: the reactor's owner or the DM; take = the reaction was used
         const o = g.oa.find(x => x.id === d.id);

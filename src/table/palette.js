@@ -4,7 +4,7 @@ import { activeKey, isOut, reactionSpent } from './encounter.js';
 import { pickAttack, offHand } from './attack.js';
 import { gap, rangeOf } from './range.js';
 import { spellWhy, costText } from './spells.js';
-import { beside, watchers } from './stance.js';
+import { beside, watchers, standCost } from './stance.js';
 import { foesOf } from './bots.js';
 import { plainName } from './npc.js';
 import { kindAt } from '../map/grid.js';
@@ -36,6 +36,7 @@ export function legalActions(g, key, pd, want = {}) {
   const off = offHand(g, key, pd)[0], two = off ? pickAttack(g, key, pd, want, true) : null;
   if (off) add('bonus', 'offhand', `Off-hand: ${off.name}`, { why: two.why || '', weight: two.why ? 0 : 95 });
   else if (pd && pd.handsOf && (pd.handsOf(key.slice(2)) || []).filter(h => h.kind === 'weapon' && h.state === 'held' && h.light && !h.ranged).length > 1) add('bonus', 'offhand', 'Off-hand attack', { why: u.bonus ? BSPENT : 'Attack with one light weapon first.' });
+  if (standCost(g, key)) add('free', 'stand', 'Stand up', { weight: 97, data: { hint: `Costs ${standCost(g, key)} ft of movement. Prone: your attacks have disadvantage, attacks from next to you have advantage` } });
   for (const l of g.loot || []) if (near(p, l) && l.kind !== 'npc') add('free', 'take:' + l.id, `Take ${l.label || 'the reward'}`, { weight: 75, data: { loot: l.id } });
   if (g.map) for (let y = p.y - 1; y <= p.y + (p.sz || 1); y++) for (let x = p.x - 1; x <= p.x + (p.sz || 1); x++) {
     if (x < 0 || y < 0 || x >= g.map.w || y >= g.map.h) continue; const k = kindAt(g.map, x, y), what = { D: ['open', 'Open the door'], O: ['close', 'Close the door'], L: ['unlock', 'Try the lock'] }[k]; if (!what) continue;

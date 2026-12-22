@@ -6,7 +6,7 @@ import { seatJoined, rescued, putDown, isAlly } from './npc.js';
 import { seen } from '../map/grid.js';
 import { fits, overlaps, pathCost } from '../map/path.js';
 import { awardOf } from './xp.js';
-import { turnStance, dropStance } from './stance.js';
+import { turnStance, dropStance, lieProne } from './stance.js';
 import { deathOf, areaFor } from './burst.js';
 import { targets, clean as cleanTpl } from '../map/template.js';
 
@@ -214,7 +214,7 @@ export function reduceEnc(g, op, ctx, h) {   // h: {dm, owns(g, a, key), keyOk}
       const nm = cname(g, d.key);
       if (d.n === 20) {   // a natural 20: back on their feet with 1 HP (their player taps the heal)
         const {[d.key]: _gone, ...rest} = g.dying, down = e ? Object.fromEntries(Object.entries(e.down).filter(([k]) => k !== d.key)) : null;
-        return say({...g, dying: rest, ...(e ? {enc: {...e, down}} : {}), fx: [...(g.fx || []), {id: a + ':' + op.s, key: d.key, kind: 'heal', n: 1, label: `${nm} rolled a natural 20 on a death save: back at 1 HP`}].slice(-10)}, `${nm}: death save 20. Back on their feet with 1 HP!`);
+        return say(lieProne({...g, dying: rest, ...(e ? {enc: {...e, down}} : {}), fx: [...(g.fx || []), {id: a + ':' + op.s, key: d.key, kind: 'heal', n: 1, label: `${nm} rolled a natural 20 on a death save: back at 1 HP`}].slice(-10)}, d.key), `${nm}: death save 20. ${e && e.phase === 'combat' ? 'Awake again with 1 HP, lying on the ground.' : 'Back on their feet with 1 HP!'}`);
       }
       const s2 = x.s + (d.n >= 10 ? 1 : 0), f2 = Math.min(3, x.f + (d.n === 1 ? 2 : d.n < 10 ? 1 : 0)), st = s2 >= 3 ? 'stable' : f2 >= 3 ? 'dead' : 'dying';
       return onward(say({...g, dying: {...g.dying, [d.key]: {s: s2, f: f2, st, due: st === 'dying' && !(e && e.phase === 'combat')}}}, `${nm}: death save ${d.n} (${s2} success${s2 === 1 ? '' : 'es'}, ${f2} failure${f2 === 1 ? '' : 's'})${st === 'stable' ? ': stable' : st === 'dead' ? ': dead' : ''}.`), d.key);
@@ -237,7 +237,7 @@ export function reduceEnc(g, op, ctx, h) {   // h: {dm, owns(g, a, key), keyOk}
     case 'g/revive': {   // the DM brings a character back (healed above 0 HP): out of dying and back into the order
       if (!isDM || !g.dying || !g.dying[d.key]) return g;
       const {[d.key]: _gone, ...rest} = g.dying;
-      return say({...g, dying: rest, ...(e ? {enc: {...e, down: Object.fromEntries(Object.entries(e.down).filter(([k]) => k !== d.key))}} : {})}, d.life === true && g.dying[d.key].st === 'dead' ? `${cname(g, d.key)} is brought back to life.` : `${cname(g, d.key)} is back on their feet.`);
+      return say(lieProne({...g, dying: rest, ...(e ? {enc: {...e, down: Object.fromEntries(Object.entries(e.down).filter(([k]) => k !== d.key))}} : {})}, d.key), d.life === true && g.dying[d.key].st === 'dead' ? `${cname(g, d.key)} is brought back to life.` : e && e.phase === 'combat' ? `${cname(g, d.key)} is awake again, lying on the ground.` : `${cname(g, d.key)} is back on their feet.`);
     }
     case 'g/leave': {   // the DM leaves the map: to no map (to: null) or on to another one (g/map follows); tokens are cleared, the party is placed again
       if (!isDM) return g;

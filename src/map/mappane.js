@@ -1,6 +1,6 @@
 /* v5.2 map pane: a 2D canvas in the Table drawer (docs/design/v5.2-map.md, JC-129). Players see the projected map from the op log;
    the DM edits the FULL map, stored on this device only (localStorage, never an op) and publishes projectMap() as g/map. Tap-tap movement with a priced path preview. */
-import { stanceWords } from '../table/stance.js';
+import { stanceWords, standCost } from '../table/stance.js';
 import { originOk } from '../table/spells.js';
 import { designFog } from './provisional.js';
 import * as hist from './undo.js';
@@ -176,7 +176,7 @@ export function publishMap(t, g) {
 
 function speedOf(g, key) { const c = key[0] === 'c' && Object.values(g.cards).find(x => x.card.cid === key.slice(2)); return (c && c.card.speed) || 30; }
 function budget(g, key) { const u = g.use[key], used = u && u.tid === tidOf(g) ? u : { ft: 0, dash: false };
-  return { used: used.ft, max: speedOf(g, key) * (used.dash ? 2 : 1) }; }
+  return { used: used.ft + standCost(g, key), max: speedOf(g, key) * (used.dash ? 2 : 1) }; }
 
 /* The board scroller keeps its scroll position across re-renders (every op rebuilds the card); it resets only when the map size changes (run 10 P2). */
 /* a phone drawer is long: after an action that adds or removes a card, bring the named part into view (run 13 P2s) */
