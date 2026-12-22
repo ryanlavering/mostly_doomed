@@ -152,3 +152,8 @@ test('@quick a freed captive who is cornered dodges instead of standing there (r
   g.pos = { 'n:odalys': { x: 0, y: 3, sz: 1 }, 'm:G1': { x: 1, y: 3, sz: 1 }, 'c:f': { x: 6, y: 3, sz: 1 } };
   expect(types(plan(g, { key: 'n:odalys', hp: 4, maxHp: 4, speed: 30, flee: true, attacks: [] }))).toEqual(['dodge', 'endturn']);
 });
+
+test('@quick a bot heals with its own modifier and a die a slot level, and the line shows the roll (P27-2)', async () => {
+  const { healRoll } = await import('../src/table/botrun.js'), wis = { id: 'c', system: '5e', stats: { wis: { base: 17 }, cha: { base: 8 } } }, rng = () => .8;   // 7 on a d8, 4 on a d4
+  expect(healRoll(wis, 'Cleric', 8, 1, rng)).toEqual({ n: 10, how: '1d8: 7, +3' }); expect(healRoll(wis, 'Cleric', 8, 2, rng)).toEqual({ n: 17, how: '2d8: 14, +3' }); expect(healRoll(wis, 'Bard', 4, 1, rng)).toEqual({ n: 3, how: '1d4: 4, -1' }); expect(healRoll(null, 'Cleric', 8, 1, rng).n).toBe(9);
+});

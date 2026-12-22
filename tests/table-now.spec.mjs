@@ -1,6 +1,6 @@
 // PD-347 R0: the pure helpers behind the Now strip, the stage card and the More sections.
 import { test, expect } from '@playwright/test';
-import { plays, turnsUntil, waitingFor, nowState, homeless, STEP_UI, moreSections, moreOpen, sceneChecklist } from '../src/table/now.js';
+import { plays, tokenMeant, turnsUntil, waitingFor, nowState, homeless, STEP_UI, moreSections, moreOpen, sceneChecklist } from '../src/table/now.js';
 import { STEPS } from '../src/table/flow.js';
 import { entrySpots } from '../src/map/scene.js';
 import { makeMap } from '../src/map/grid.js';
@@ -194,4 +194,15 @@ test('@quick Populate plans through doors: every sample map gets monsters and a 
 test('@quick Start encounter waits for a character on the map and says so in the line itself (PD-348.33)', () => {
   const b = base(), none = nowState({ ...b, pos: {} }, 'D', { isDM: true }), on = nowState(b, 'D', { isDM: true }), act = s => s.actions.find(a => a.id === 'open-enc');
   expect(act(none)).toMatchObject({ disabled: true }); expect(act(none).reason).toBeTruthy(); expect(none.text).toMatch(/(place|add) a character to start$/); if (Object.keys(b.pos).some(k => k[0] === 'c')) expect(act(on).disabled).toBeFalsy();
+});
+
+test('@quick damage only the player\'s phone can apply is not on the DM\'s list: the table waits for that player (P28-1 a)', () => {
+  const g = { ...base(), fx: [{ id: '1', key: 'c:vex', kind: 'damage', n: 3 }] }, dm = waitingFor(g, 'D', { isDM: true }), p = waitingFor(g, 'P');
+  expect(dm.you.find(x => x.kind === 'fx')).toBeUndefined(); expect(dm.table.join()).toContain('Vex\'s player to apply'); expect(p.you.find(x => x.kind === 'fx')).toMatchObject({ n: 1 });
+  expect(waitingFor({ ...g, fx: [{ id: '2', key: 'c:sea', kind: 'damage', n: 3 }] }, 'D', { isDM: true }).you.find(x => x.kind === 'fx')).toMatchObject({ n: 1 });
+});
+
+test('@quick a tap on a square with nothing chosen means your own token; for the DM whoever\'s turn it is, a held character too, but no bot or other player (P27-1 a)', () => {
+  const g = combat(0), at = order => ({ ...g, enc: { ...g.enc, order: [order] } }); expect(tokenMeant(g, 'P', false)).toBe('c:vex'); expect(tokenMeant(base(), 'D', true)).toBe(null);
+  expect(['c:sea', 'm:Goblin 1', 'c:ott', 'c:vex'].map(k => tokenMeant(at(k), 'D', true))).toEqual(['c:sea', 'm:Goblin 1', null, null]);
 });

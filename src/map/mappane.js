@@ -16,6 +16,7 @@ import { provokes } from './oa.js';
 import { planPlace, planReveal, planFreeMove, refusal } from './actions.js';
 import { projectMap, rowCid } from '../table/project.js';
 import { PAUSED } from '../table/pause.js';
+import { tokenMeant } from '../table/now.js';
 import { tidOf, reactionSpent, isOut, captives, isLost, activeKey } from '../table/encounter.js';
 import * as bgm from './bg.js';
 import { SAMPLES, sampleMap } from './samples.js';
@@ -469,7 +470,7 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
     if (hit && mine(hit[0]) && st.sel !== hit[0]) { st.sel = hit[0]; st.dest = null; return redo(); }
     if (hit && !mine(hit[0]) && !st.sel) { st.peek = hit[0]; return redo(); }   // tapping someone else's token tells you who it is and what is on them
     if (hit && st.sel === hit[0] && c.x === g.pos[hit[0]].x && c.y === g.pos[hit[0]].y) { st.dest = null; return redo(); }   // a second tap on the chosen token keeps it (P23-2 a: it counted as a move of 0 ft, and the choice was gone)
-    if (!st.sel && !hit) { const a = g.enc && g.enc.phase === 'combat' ? g.enc.order[g.enc.turn] : null, cid = !isDM && g.cards[me] && g.cards[me].card.cid, own = isDM ? (a && a[0] === 'm' ? a : null) : cid ? 'c:' + cid : null;   // a tap on a square with nothing chosen means the one whose move it is
+    if (!st.sel && !hit) { const own = tokenMeant(g, me, isDM);   // a tap on a square with nothing chosen means the one whose move it is
       if (own && g.pos[own]) { const no = blockReason(own); if (no) { st.hint = no; return redo(); } st.sel = own; } }
     if (st.sel && g.pos[st.sel]) {
       if (blockReason(st.sel)) return redo();

@@ -113,6 +113,11 @@ export function riderCard(t, g, key, target, at, say) {
   if (gr && !has.includes(target) && !(gr.one && has.length)) t.submit('g/cond', { key: target, name: 'grappled', on: true, by: key, src: at.label, dc: gr.dc, ft: at.reach || 5, also: gr.also });
   if (text) say(`${at.label} on ${who}: ${text.replace(/^If the target is a[^.]*?, (it|the target) must /i, 'it must ')}`.replace(/^(.{0,136}\S)(\s.*)$/s, (m, a, b) => m.length > 140 ? a + '...' : m));
 }
+/** A bot's healing spell: a die a slot level and the caster's own modifier (P27-2: it was +2 for everybody), and how it came out. Without the sheet on this device, +2. */
+export function healRoll(ch, cls, sides, level, rng = Math.random) {
+  let mod = 2; try { const m = ch && ch.stats && modOf(ch, /bard/i.test(cls || ch.class || '') ? 'cha' : 'wis'); if (Number.isFinite(m)) mod = m; } catch {}
+  const dice = rollDice(`${level}d${sides}`, rng); return { n: Math.max(1, dice + mod), how: `${level}d${sides}: ${dice}${mod ? `, ${mod > 0 ? '+' : '-'}${Math.abs(mod)}` : ''}` };
+}
 /** Play one bot turn. Returns the list of notes for the DM strip. Safe to call once per turn (the caller guards). */
 export function playTurn(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, steps: forced = null, reaction = false, all = null, step = 0 } = {}) {   // `steps` overrides the plan (a person's one Attack from the strip)
   { const h = held.get(key); if (!forced && h && h.tid === tidOf(g)) return; }   // this turn is already being played, step by step (a second tap on Play)
@@ -179,18 +184,19 @@ export function playTurn(t, g, key, pd, { rng = Math.random, say: say0 = () => {
       if (h.down && isDM) t.submit('g/down', { key: s.target, ...(h.dead ? { dead: true } : {}), ...(reaction && !s.ready ? { by: key } : {}) });
       else if (!h.down && isDM && (at.rider || at.save) && !isOut(t.view().game, s.target)) riderCard(t, g, key, s.target, at, say);   // venom, a bite that knocks over: the save is on the table, the rest is told (PD-420)
       else if (!h.down && riderOf(at.label)) t.submit('g/rider', { key, target: s.target, spell: riderOf(at.label) });   // slowed, no reactions, ... (PD-418); the fallen are past caring
-    } else if (s.t === 'heal') {   // Cure Wounds from a real slot when the sheet has slots, else a stand-in (1d8+2, three a fight)
+    } else if (s.t === 'heal') {   // Cure Wounds from a real slot when the sheet has slots, else a stand-in (three a fight)
       t.submit('g/eact', { key, act: 'action' });
-      let amt = rollDice('1d8+2', rng), how = '';
-      if (me.heal && me.heal.kind === 'slot' && pd.castHeal) { const r = pd.castHeal(key.slice(2)); if (r && r.ok) { amt += (r.level - 1) * rollDice('1d8', rng); how = ` (Cure Wounds, level ${r.level} slot)`; } else { say(`${name(key)} is out of spell slots.`); continue; } }
+      let level = 1, how = ''; const sheet = ((pd.bag && pd.bag.characters) || []).find(c => c.id === key.slice(2)), cls = ((entryOf(g, key) || [0, {}])[1].card || {}).cls;
+      if (me.heal && me.heal.kind === 'slot' && pd.castHeal) { const r = pd.castHeal(key.slice(2)); if (r && r.ok) { level = r.level; how = ` (Cure Wounds, level ${r.level} slot)`; } else { say(`${name(key)} is out of spell slots.`); continue; } }
       else healUses[key] = (healUses[key] || 0) + 1;
+      const cure = healRoll(sheet, cls, 8, level, rng), amt = cure.n;
       const th = hpNow(g, s.target, pd, t.view().me, isDM), miss = th ? Math.max(0, th.max - th.cur) : amt, got = Math.min(amt, miss);   // say what was really restored, not the roll (run-5: "heals for 3" on a 1 HP wound)
-      applyEffect(t, g, s.target, { heal: amt }, pd, `${name(key)} heals ${name(s.target)}${got < amt ? ` for ${got} (rolled ${amt})` : ` for ${amt}`}${how}`, say, isDM);
-    } else if (s.t === 'word' && pd.castWord) {   // Healing Word: a bonus action, 1d4+2 (+1d4 a level higher), 60 ft
+      applyEffect(t, g, s.target, { heal: amt }, pd, `${name(key)} heals ${name(s.target)}${got < amt ? ` for ${got} (rolled ${amt}; ${cure.how})` : ` for ${amt} (${cure.how})`}${how}`, say, isDM);
+    } else if (s.t === 'word' && pd.castWord) {   // Healing Word: a bonus action, 60 ft
       const r = pd.castWord(key.slice(2)); if (!(r && r.ok)) continue;
       t.submit('g/eact', { key, act: 'bonus' });
-      const amt = rollDice('1d4+2', rng) + (r.level - 1) * rollDice('1d4', rng);
-      applyEffect(t, g, s.target, { heal: amt }, pd, `${name(key)} speaks Healing Word to ${name(s.target)} for ${amt}`, say, isDM);
+      const w = healRoll(((pd.bag && pd.bag.characters) || []).find(c => c.id === key.slice(2)), ((entryOf(g, key) || [0, {}])[1].card || {}).cls, 4, r.level, rng), amt = w.n;
+      applyEffect(t, g, s.target, { heal: amt }, pd, `${name(key)} speaks Healing Word to ${name(s.target)} for ${amt} (${w.how})`, say, isDM);
     } else if (s.t === 'give' && pd.giveAwayPotion) {   // a healing potion handed to an ally: 2d4+2
       if (!(pd.giveAwayPotion(key.slice(2)) || {}).ok) continue;
       t.submit('g/eact', { key, act: 'action' });

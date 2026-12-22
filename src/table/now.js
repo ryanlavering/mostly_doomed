@@ -27,6 +27,12 @@ export function plays(g, key, me, {isDM = false, autoMon = true} = {}) {
   return 'other';
 }
 
+/** Whose move a tap on a square is about when no token is chosen: a player's own character; for the DM, whoever's turn it is, when this device plays it (a monster, or a character held here: P27-1 a). */
+export function tokenMeant(g, me, isDM) {
+  if (!isDM) return g.cards[me] && g.cards[me].card.cid ? 'c:' + g.cards[me].card.cid : null;
+  const a = activeKey(g); return a && plays(g, a, me, {isDM, autoMon: false}) === 'me' ? a : null;
+}
+
 /** Turns until this key is up in combat: 0 when it is the active token, counting only tokens still on the map and not down; null outside combat or not in the order. */
 export function turnsUntil(g, key) {
   const e = g.enc; if (!e || e.phase !== 'combat') return null;
@@ -48,7 +54,7 @@ export function waitingFor(g, me, {isDM = false, offer = false} = {}) {
   let saves = 0;
   for (const t of g.tpl || []) if (t.save) saves += t.hits.filter(k => t.saves[k] === undefined && (isDM ? true : ownKey(g, me, k))).length;
   add('save', saves, 'save');
-  { const n = (g.fx || []).filter(f => f.kind !== 'item' && mine(f.key)).length; add('fx', n, 'hit', `${n} damage or healing to apply`); }
+  { const away = f => isDM && plays(g, f.key, me, {isDM}) === 'other', fx = (g.fx || []).filter(f => f.kind !== 'item'), n = fx.filter(f => mine(f.key) && !away(f)).length, who = [...new Set(fx.filter(away).map(f => nameOf(g, f.key)))]; if (who.length) table.push(`${who.join(' and ')}'s player to apply damage or healing`); add('fx', n, 'hit', `${n} damage or healing to apply`); }
   { const n = Object.entries(g.dying || {}).filter(([k, x]) => x.st === 'dying' && x.due && mine(k)).length; add('death', n, 'death save'); }
   if (offer) add('offer', 1, 'hand-over', 'a DM hand-over');
   { const ex = (g.exams || []).filter(x => isDM ? true : ownKey(g, me, x.key)); const n = ex.filter(x => isDM ? x.st !== 'roll' : x.st === 'roll').length; add('look', n, isDM ? 'look to rule on' : 'check to roll', isDM ? `${n} look${n > 1 ? 's' : ''} at a captive or reward to rule on` : `${n} check${n > 1 ? 's' : ''} to roll`);
