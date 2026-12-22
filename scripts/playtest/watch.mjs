@@ -8,7 +8,7 @@ export function diffState(a, b) {
   for (const k in b.cards) { const x = a.cards[k] || {}, y = b.cards[k]; if (x.hp !== y.hp) out.push(`${k} HP ${x.hp} -> ${y.hp}`); if (String(x.conds) !== String(y.conds)) out.push(`${k} conditions: ${y.conds.join(', ') || 'none'}`); }
   for (const k of new Set([...Object.keys(a.foes), ...Object.keys(b.foes)])) if (a.foes[k] !== b.foes[k]) out.push(`${k} HP ${a.foes[k] ?? 'new'} -> ${b.foes[k] ?? 'gone'}`);
   for (const k of b.down) if (!a.down.includes(k)) out.push(`${k} is down`); for (const k of a.down) if (!b.down.includes(k)) out.push(`${k} is no longer down`);
-  if (JSON.stringify(a.conds) !== JSON.stringify(b.conds)) out.push('table conditions: ' + JSON.stringify(b.conds)); if (String(a.loot) !== String(b.loot)) out.push(`on the floor: ${b.loot.join(', ') || 'nothing'}`);
+  for (const k of new Set([...Object.keys(a.conds), ...Object.keys(b.conds)])) if (a.conds[k] !== b.conds[k]) out.push(`${k} is now ${b.conds[k] || 'free of conditions'}`); if (String(a.loot) !== String(b.loot)) out.push(`on the floor: ${b.loot.join(', ') || 'nothing'}`);
   const fresh = (x, y) => { let i = Math.min(x.length, y.length); while (i > 0 && JSON.stringify(x.slice(-i)) !== JSON.stringify(y.slice(0, i))) i--; return y.slice(i); };
   for (const l of fresh(a.elog, b.elog)) out.push(`event "${l}"`); for (const l of fresh(a.feed, b.feed)) out.push(`roll "${l}"`); return out;
 }

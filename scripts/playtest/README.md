@@ -18,7 +18,7 @@ click Attack
 X
 ```
 Steps: `click Name` (`=Name` exact, `Name @css` inside something), `text words` (taps them), `cell 5 3` (one tap; a move is three: `cell` on the token, `cell` on the target, the target again to confirm; on your turn in a fight the token is already chosen), `tap x y`, `fill Label = value`, `pick Label = option`, `check Label` / `uncheck Label`, `key K`, `scroll dy`, `wait ms`, `on player` (the next steps go to that phone). The first step that fails stops the rest and says so.
-The answer: what changed (HP, places, turn, new event lines and rolls), any `CHECK:` line, the strip with what can and cannot be tapped, open cards. No screenshot has to be read for that.
+The answer: what changed (HP, places, turn, conditions, new event lines and rolls), any `CHECK:` line, the strip with what can and cannot be tapped, open cards. No screenshot has to be read for that.
 Others: `look`, `buttons` (all controls), `shot --tag t`, `bug --level major|minor --text "..."`, `reload`, `end`; each with `--on player`.
 
 ## Scenes (`scenes/*.json`)
