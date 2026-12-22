@@ -29,7 +29,7 @@ function attackBox({ t, g, act, $, off }) {
   const choose = (what, label, list, cur) => list.length < 2 ? $('b', {}, list[0][1]) : $('select', { 'aria-label': label, ...hold, onchange: ev => { delete ev.target.dataset.hold; mem.pick = { ...mem.pick, [what]: ev.target.value }; t.emit('state'); const el = document.querySelector(`#tabledrawer [data-attack] select[aria-label="${label}"]`); if (el) el.focus({ preventScroll: true }); } }, ...list.map(([v, n]) => $('option', Object.assign({ value: v }, v === cur ? { selected: '' } : {}), n)));
   const a = p.attack, hit = `${a.bonus >= 0 ? '+' : ''}${a.bonus || 0} to hit`;
   return $('div', { class: 'nowattack', 'data-attack': '' }, $('div', { class: 'arow' }, choose('attack', 'Attack with', p.attacks.map(x => [x.key, `${short(x.label)}${x.slot ? ` (level ${x.slot} slot)` : ''}`]), a.key), $('span', {}, 'on'), choose('target', 'Target', p.foes.map(f => [f.k, `${nameOf(g, f.k)}, ${f.d} ft`]), p.target)),
-    $('small', { class: p.why ? 'warn' : 'muted' }, p.why || `${hit}${off ? ', bonus action' : ''}${p.dis ? `, disadvantage: ${p.dis}` : ''}`));
+    $('small', { class: p.why ? 'warn' : 'muted' }, p.why || `${hit}${off ? ', bonus action' : ''}${p.dis ? `, disadvantage: ${p.dis}` : ''}${p.cover && p.cover.ac ? `, target has ${p.cover.by} (+${p.cover.ac} AC)` : ''}`));
 }
 
 /** Build the strip. `opts`: {autoMon, offer, memberName, say}. Returns a DOM node, or null when there is nothing to say yet. */
