@@ -1,0 +1,8 @@
+{ "about": "Two phones: hiding, being attacked while hidden, and when hiding ends. Ben plays Vex. A Zombie (passive Perception 8) behind the door at 6,3. Vex starts hurt, so that Thessaly (a bot) has somebody to heal.",
+  "seed": 1931, "phones": 2, "player": "vex", "captive": null, "party": { "vex": { "at": [4, 3], "hp": [3, 9] }, "rook": { "at": [2, 2], "hp": [20, 20] }, "thessaly": { "at": [3, 4], "hp": [20, 20] } },
+  "foes": [{ "name": "Zombie", "at": [[9, 3]] }],
+  "aims": ["A bot heals (P27-2): Thessaly heals Vex by itself; the roll is shown and the healing is the dice plus her own spellcasting modifier",
+    "Hiding: Vex hides out of the Zombie's sight; when a Stealth fails, try again on the next turn, up to 4 times. While hidden: an attack on Vex by the Zombie (played by hand by the DM) is refused or has disadvantage",
+    "Hiding ends: Vex attacks from hiding (advantage) and is no longer hidden on either phone; a second attack on a later turn has no advantage from hiding",
+    "Tap (P27-1): the DM taps Rook's or Thessaly's square on the map: that character's token is picked, as it is on a player's phone",
+    "Damage waiting for Vex (P28-1 a): the DM's strip says that it waits for Ben, not for the DM"] }
