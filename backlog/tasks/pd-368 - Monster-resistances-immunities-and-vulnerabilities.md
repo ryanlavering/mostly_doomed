@@ -1,9 +1,10 @@
 ---
 id: PD-368
 title: Monster resistances, immunities and vulnerabilities
-status: To Do
+status: Needs Review
 assignee: []
 created_date: '2026-12-22T00:12:00Z'
+updated_date: '2026-12-22T03:36:00Z'
 labels:
   - v5.1
 dependencies: []
