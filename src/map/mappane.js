@@ -123,6 +123,13 @@ export function enterDark(t, viewers) {
   if (!darken(t)) return false; const m = st.local, now = seenByAll(m, viewers, { secret: new Set(m.secret || []) });
   m.unrevealed = m.unrevealed.filter(c => !now.has(c)); m.losSeen = [...now]; saveLocal(t, m); return true;
 }
+/** PD-339: a sample map starts dark: only what is seen from its way in is shown, and the party's line of sight opens up the rest. */
+export function useSample(t, smp) { st.local = sampleMap(smp); saveLocal(t, st.local); st.localSig = ''; setSight(true); enterDark(t, [{ x: smp.start[0], y: smp.start[1] }]); }
+/** The DM puts a character on a dark square: what it sees from there is shown first, and the board takes it like any other. */
+function lightFrom(t, g, m, x, y) {
+  const now = seenByAll(m, [{ x, y }], { secret: new Set(m.secret || []) }), dark = new Set(m.unrevealed); m.unrevealed = m.unrevealed.filter(c => !now.has(c));
+  if (!g.enc) m.losSeen = [...new Set([...(m.losSeen || []), ...[...now].filter(c => dark.has(c))])]; saveLocal(t, m); publishMap(t, g);
+}
 export function autoReveal(t, g) {
   if (!sightOn()) return 0;
   if (!st.local) st.local = loadLocal(t); const m = st.local; if (!m || !g.map) return 0;
@@ -322,7 +329,7 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
     { const sp = $('select', { 'aria-label': 'Sample map', onchange: () => { st.sampleId = sp.value; redo(); } }, $('option', { value: '' }, 'Sample map…'), ...['indoor', 'outdoor'].map(w => $('optgroup', { label: w === 'indoor' ? 'Indoor' : 'Outdoor' }, ...SAMPLES.filter(x => x.where === w).map(x => $('option', { value: x.id }, x.name)))));
       sp.value = st.sampleId || '';
       const smp = SAMPLES.find(x => x.id === st.sampleId);
-      tools.push($('div', { class: 'row' }, sp, $('button', { class: 'small', 'aria-label': 'Use sample map', onclick: () => { const smp = SAMPLES.find(x => x.id === st.sampleId); if (!smp) return; if (m && !st.confirmSample) { st.confirmSample = true; setTimeout(() => { st.confirmSample = false; redo(); }, 5000); return redo(); } st.confirmSample = false; st.local = sampleMap(smp); saveLocal(t, st.local); st.hint = smp.note; redo(); bring('.mapscroll'); } }, m && st.confirmSample ? 'Replace this map? Tap again' : 'Use sample')));
+      tools.push($('div', { class: 'row' }, sp, $('button', { class: 'small', 'aria-label': 'Use sample map', onclick: () => { const smp = SAMPLES.find(x => x.id === st.sampleId); if (!smp) return; if (m && !st.confirmSample) { st.confirmSample = true; setTimeout(() => { st.confirmSample = false; redo(); }, 5000); return redo(); } st.confirmSample = false; useSample(t, smp); st.hint = `${smp.note} It starts dark apart from the way in; the party reveals the rest by sight. Reveal all shows everything.`; redo(); bring('.mapscroll'); } }, m && st.confirmSample ? 'Replace this map? Tap again' : 'Use sample')));
       { const pd = host(), saved = pd && pd.savedMaps ? pd.savedMaps() : [];   // PD-342 E2: saved maps live in the bag
         const sm = $('select', { 'aria-label': 'Saved map', onchange: () => { st.savedId = sm.value; } }, $('option', { value: '' }, saved.length ? 'Saved map…' : 'No saved maps'), ...saved.map(x => $('option', Object.assign({ value: x.id }, x.id === st.savedId ? { selected: '' } : {}), x.name)));
         tools.push($('div', { class: 'row' }, sm,
@@ -439,7 +446,8 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
     const c = at(e); if (c.x < 0 || c.y < 0 || c.x >= m.w || c.y >= m.h) return;
     cv.dispatchEvent(new CustomEvent('pd-map-tap', { bubbles: true, detail: c }));   // the replay recorder records the cell
     const hit = tokenAt(c); const hint0 = st.hint; st.hint = ''; st.peek = null;
-    if (isDM && st.tool === 'place') { if (st.placeKey) { const plan = planPlace(actx(), st.placeKey, c.x, c.y, { hidden: st.hidden, sz: sizeOf(st.placeKey) });
+    if (isDM && st.tool === 'place') { if (st.placeKey) { if (st.placeKey[0] === 'c' && !st.hidden && sightOn() && g.map && kindAt(g.map, c.x, c.y) === 'u' && stands(m, c.x, c.y, 1) && kindAt(m, c.x, c.y) !== 'u' && !(m.secret || []).includes(c.x + ',' + c.y) && !tokenAt(c) && !stagedAt(c)) lightFrom(t, g, m, c.x, c.y);   // PD-339: a sample starts dark, and a character put there became a hidden token
+      const plan = planPlace({ ...actx(), pub: t.view().game.map }, st.placeKey, c.x, c.y, { hidden: st.hidden, sz: sizeOf(st.placeKey) });
       if (plan.do === 'refuse') { st.hint = plan.hint; return redo(); }
       if (plan.do === 'stage') { m.staged = { ...(m.staged || {}), [st.placeKey]: plan.pos }; hideRow(st.placeKey); if (st.placeKey[0] === 'm') rowForNew(st.placeKey); saveLocal(t, m); st.hidden = false; /* one-shot: the next token is visible again (playtest F9) */ if (plan.hint) st.hint = plan.hint; }
       else { if (st.placeKey[0] === 'm') rowForNew(st.placeKey); t.submit(plan.op.k, plan.op.d); }
