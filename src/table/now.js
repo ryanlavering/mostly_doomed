@@ -121,10 +121,11 @@ export function nowState(g, me, opts = {}) {
       out.text = `${isMonster(key) ? `${nm}: you play it` : `Your turn: ${nm}`}${feet(g, key)}`;
       if (isMonster(key)) act('play-turn', `Play ${nm}'s turn`);
       else {
+        const undoable = a => (u.byHand || []).includes(a);
         if (!u.action) act('attack', 'Attack');
         if (opts.offhand) act('offhand', `Off-hand: ${opts.offhand}`, {reason: 'A bonus action: the weapon in your other hand'});   // PD-370; takes the place of the spent Action button
-        else act('use-action', u.action ? 'Action used' : 'Use action', u.action ? {disabled: true, reason: 'Already used this turn'} : {});
-        act('use-bonus', u.bonus ? 'Bonus used' : 'Use bonus action', u.bonus ? {disabled: true, reason: 'Already used this turn'} : {});
+        else act('use-action', undoable('action') ? 'Undo: action used' : u.action ? 'Action used' : 'Use action', undoable('action') ? {undo: true, reason: 'You marked it as used: take that back'} : u.action ? {disabled: true, reason: 'Already used this turn'} : {});
+        act('use-bonus', undoable('bonus') ? 'Undo: bonus used' : u.bonus ? 'Bonus used' : 'Use bonus action', undoable('bonus') ? {undo: true, reason: 'You marked it as used: take that back'} : u.bonus ? {disabled: true, reason: 'Already used this turn'} : {});
       }
       { const wait = (g.oa || []).some(o => o.tid === tidOf(g)); act('end-turn', 'End turn', wait ? {disabled: true, reason: 'An opportunity attack is waiting for its answer'} : {}); }   // the prompt lives only as long as the turn
     } else if (who === 'bot') out.text = `${nm}${isMonster(key) ? '' : ' (bot)'} is taking its turn…`;

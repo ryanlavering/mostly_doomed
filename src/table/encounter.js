@@ -91,7 +91,10 @@ const tend = g => {
   return down.reduce((x, [k]) => say(x, helper ? `The fight is over: ${cname(g, helper)} sees to ${cname(g, k)}, who is stable.` : `The fight is over, but ${cname(g, k)} is still dying and nobody is up to help.`), next);
 };
 /** Allies step off the board once the fight is over; whether they were lying down is known only to the fight that ended. */
-const rescueAfter = (was, g) => { const r = rescued({...g, enc: was.enc}); return {...r, enc: g.enc}; };
+const rescueAfter = (was, g) => {
+  const r = rescued({...g, enc: was.enc}), helper = Object.keys(g.pos).find(k => k[0] === 'c' && !isOut({...g, enc: was.enc}, k)), lying = Object.keys(g.npcs || {}).filter(k => was.enc.down[k]);
+  return lying.reduce((x, k) => say(x, `${g.npcs[k].by ? cname(g, g.npcs[k].by) : helper ? cname(g, helper) : 'The party'} carries ${k.slice(2)}, still unconscious, out of danger.`), {...r, enc: g.enc});   // run 10: an unconscious captive left the board without a word
+};
 /** Combat ends when every monster that fights is down or fled: back to free movement. Downed monsters leave the board (a fallen foe in a doorway must not block the way: run-3 R3-2). */
 export function checkEnd(g) {
   const e = g.enc;
@@ -156,10 +159,11 @@ export function reduceEnc(g, op, ctx, h) {   // h: {dm, owns(g, a, key), keyOk}
     }
     case 'g/eact': {   // spend the action or bonus action; only the token whose turn it is
       if (!e || e.phase !== 'combat' || !['action', 'bonus'].includes(d.act) || activeKey(g) !== d.key || !(isDM || h.owns(g, a, d.key))) return g;
-      const cur = e.acts[d.key] || {action: false, bonus: false};
+      const cur = e.acts[d.key] || {action: false, bonus: false}, by = cur.byHand || [];
+      if (d.undo === true) return by.includes(d.act) ? {...g, enc: {...e, acts: {...e.acts, [d.key]: {...cur, [d.act]: false, byHand: by.filter(x => x !== d.act)}}}} : g;   // only a mark set by hand comes off: an attack, a dash or a shield really used it (run 10)
       if (cur[d.act]) return g;
       const atk = d.act === 'action' && typeof d.atk === 'string' && d.atk.length <= 60 ? {atk: d.atk} : {};   // which weapon the action attacked with: an off-hand attack needs to know (PD-370)
-      return {...g, enc: {...e, acts: {...e.acts, [d.key]: {...cur, [d.act]: true, ...atk}}}};
+      return {...g, enc: {...e, acts: {...e.acts, [d.key]: {...cur, [d.act]: true, ...atk, ...(d.hand === true ? {byHand: [...by, d.act]} : {})}}}};
     }
     case 'g/hand': {   // PD-365: draw, stow or drop a weapon or shield; the reducer works out what it costs (handCost), so the free change is once a turn whoever sends it
       if (!e || e.phase !== 'combat' || !['draw', 'stow', 'drop'].includes(d.act) || typeof d.item !== 'string' || !d.item || d.item.length > 40 || activeKey(g) !== d.key || !(isDM || h.owns(g, a, d.key))) return g;
@@ -209,6 +213,8 @@ export function reduceEnc(g, op, ctx, h) {   // h: {dm, owns(g, a, key), keyOk}
     case 'g/leave': {   // the DM leaves the map: to no map (to: null) or on to another one (g/map follows); tokens are cleared, the party is placed again
       if (!isDM) return g;
       g = rescued(g, true);
+      if (g.rest && !g.rest.rows.some(r => r.st === 'ask')) g = {...g, rest: null};   // a rest everyone has answered and a closed vote belong to the place left behind (runs 8 and 9); an open one still wants its answers
+      if (g.vote && !g.vote.open) g = {...g, vote: null};
       return {...g, enc: null, map: d.keep ? g.map : null, pos: {}, oa: [], tpl: [], dlog: [], exams: [], elog: [], dying: {}};   // the door lines belong to the map left behind (run-1 F10)
     }
     default: return undefined;
