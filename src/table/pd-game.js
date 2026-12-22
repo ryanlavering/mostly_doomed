@@ -101,7 +101,7 @@ export const game = {
       }
       case 'g/dres': {   // the DM's device reports the outcome
         const r = g.dreq.find(q => q.id === d.id);
-        return a === dm && r ? {...g, dreq: g.dreq.filter(q => q !== r), dlog: [...g.dlog, {id: r.id, msg: String(d.msg || '').slice(0, 100)}].slice(-6)} : g;
+        return a === dm && r ? {...g, ...(g.enc && g.enc.phase === 'combat' && d.msg ? {elog: [...(g.elog || []), String(d.msg).slice(0, 100)].slice(-8)} : {}), dreq: g.dreq.filter(q => q !== r), dlog: [...g.dlog, {id: r.id, msg: String(d.msg || '').slice(0, 100)}].slice(-6)} : g;
       }
       case 'g/fx': {   // PD-342: damage or healing that lands on a character whose sheet is on another device; its player applies it with one tap
         const key = d.key, amt = d.dmg ?? d.heal;

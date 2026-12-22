@@ -64,7 +64,7 @@ export function populate(t, g, pd, rng = Math.random) {
   return `Hid ${rows.length} monster${rows.length === 1 ? '' : 's'} (${Object.entries(counts).map(([n, c]) => c + ' ' + n).join(', ')}); they appear when their cell is revealed.${r ? ` Reward: ${what} at ${r.x},${r.y}, the spot farthest from the party.` : ''}${cap ? ` A captive lies at ${cap.x},${cap.y}.` : ''}`;
 }
 
-const state = { note: '', entering: null };
+const state = { note: '', entering: null, leaving: '' };
 /** Take monsters out of the initiative tracker (a rewind brings them back: snapshots keep the tracker). */
 export function dropRows(names) {
   const pd = host(), I = pd && pd.bag && pd.bag.init, gone = new Set(names); if (!I || !gone.size || !(I.rows || []).some(r => r.kind !== 'pc' && !r.cid && gone.has(r.name))) return 0;
@@ -180,7 +180,8 @@ export function renderEnc({ table: t, g, me, isDM, $ }) {
   if (isDM) kids.push(paceBox($, t, g), sightBox($, t));
   if (isDM) { const saved = (host() && host().savedMaps) ? host().savedMaps() : [], pick = v => v.startsWith('sample:') ? (m => m && (x => ({ name: x.label, ...x }))({ ...sampleExport(m), start: m.start }))(SAMPLES.find(x => 'sample:' + x.id === v)) : saved.find(x => x.id === v);   // the built-in samples are always there to go to (run 7, verdict 030)
     const opt = (v, n) => $('option', { value: v }, n), sel = $('select', { 'aria-label': 'Next map', 'data-keep': 'nextmap' }, opt('', 'Move the party to…'), saved.length ? $('optgroup', { label: 'Your maps' }, ...saved.map(x => opt(x.id, x.name))) : null, $('optgroup', { label: 'Sample maps' }, ...SAMPLES.map(x => opt('sample:' + x.id, x.name))));
-    kids.push($('div', { class: 'row' }, sel, $('button', { class: 'small', onclick: () => { const r = pick(sel.value); sel.value = ''; if (r) enterMap(t, g, r); } }, 'Go')), $('button', { class: 'small', onclick: () => { dropRows(mapMonsters(t, g)); t.submit('g/leave', {}); } }, 'Leave to no map')); }
+    kids.push($('div', { class: 'row' }, sel, $('button', { class: 'small', onclick: () => { const r = pick(sel.value), left = (g.loot || []).filter(l => l.kind === 'npc'), tag = left.map(l => l.id).join() + sel.value; if (r && left.length && state.leaving !== tag) { state.leaving = tag; t.emit('state'); return; } state.leaving = ''; sel.value = ''; if (r) enterMap(t, g, r); } }, 'Go')),
+      state.leaving && (g.loot || []).some(l => l.kind === 'npc') ? $('p', { class: 'muted', role: 'status', 'data-left-behind': '' }, `${g.loot.filter(l => l.kind === 'npc').map(l => l.label).join(', ')} would be left behind. Tap Go again to move on.`) : null, $('button', { class: 'small', onclick: () => { dropRows(mapMonsters(t, g)); t.submit('g/leave', {}); } }, 'Leave to no map')); }
   return $('div', { class: 'card', 'data-key': 'enc' }, ...kids);
 }
 

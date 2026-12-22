@@ -11,6 +11,7 @@ export function foeXp(foes, pool) {
   return {total, unknown};
 }
 
+let sure = '';   // the offer the DM tapped Dismiss on once: the second tap gives nobody XP
 /** The DM's card while an offer is open: foes, an editable total, the split, one tap to award. */
 export function renderXp({ table: t, g, isDM, $ }) {
   const w = g.award; if (!isDM || !w) return null;
@@ -25,7 +26,7 @@ export function renderXp({ table: t, g, isDM, $ }) {
     $('p', { class: 'muted' }, `${w.foes.length > 4 ? w.foes.slice(0, 4).join(', ') + ` and ${w.foes.length - 4} more` : w.foes.join(', ')} down or fled.`),
     unknown.length ? $('p', { class: 'muted' }, `No XP known for ${unknown.slice(0, 3).join(', ')}${unknown.length > 3 ? '…' : ''}: counted as 0. Type the total if you know it.`) : null,
     $('div', { class: 'row' }, inp, $('span', { class: 'st' }, 'XP')), out,
-    $('div', { class: 'row' }, $('button', { class: 'primary', onclick: award }, 'Award XP'), $('button', { class: 'small', onclick: () => t.submit('g/award', { id: w.id, dismiss: true }) }, 'Dismiss')));
+    $('div', { class: 'row' }, $('button', { class: 'primary', onclick: award }, 'Award XP'), $('button', { class: 'small', onclick: () => { if (sure !== w.id) { sure = w.id; t.emit('state'); return; } sure = ''; t.submit('g/award', { id: w.id, dismiss: true }); } }, sure === w.id ? 'Give no XP?' : 'Dismiss')));
 }
 
 /** Characters this device holds without a person tapping (seats on the DM device, a bot-played character on its own device) take their prompts at once. The op goes first: only an accepted op applies, so nothing lands twice. */

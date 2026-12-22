@@ -49,6 +49,12 @@ export function pathCost(m, mover, path, others = [], diag = '555', diagN = 0) {
   return {ft, diagN: n};
 }
 
+/** The closed or locked door that keeps `mover` from `goal`: the first one on the way there if they all stood open. null when no door is to blame. */
+export function doorInWay(m, mover, goal, others = []) {
+  if (!m.cells.some(c => c === 'D' || c === 'L')) return null;
+  const r = findPath({...m, cells: m.cells.map(c => c === 'D' || c === 'L' ? 'O' : c)}, mover, goal, others); if (!r || !r.path) return null;
+  const at = r.path.find(p => ['D', 'L'].includes(m.cells[p.y * m.w + p.x])); return at ? {x: at.x, y: at.y} : null;
+}
 /** Cheapest path (A*, Chebyshev x 5 heuristic) from the mover to a goal cell; null if none or the goal is occupied. For 5-10-5 the diagonal parity is part of the search state. */
 export function findPath(m, mover, goal, others = [], diag = '555', diagN = 0, limit = 6000) {
   const sz = mover.sz || 1;

@@ -43,7 +43,7 @@ export function legalActions(g, key, pd, want = {}) {
   if (g.map) for (let y = p.y - 1; y <= p.y + (p.sz || 1); y++) for (let x = p.x - 1; x <= p.x + (p.sz || 1); x++) {
     if (x < 0 || y < 0 || x >= g.map.w || y >= g.map.h) continue; const k = kindAt(g.map, x, y), what = { D: ['open', 'Open the door'], O: ['close', 'Close the door'], L: ['unlock', 'Try the lock'] }[k]; if (!what) continue;
     const blocked = k === 'O' && Object.values(g.pos).some(q => x >= q.x && x < q.x + (q.sz || 1) && y >= q.y && y < q.y + (q.sz || 1)), sent = (g.dreq || []).some(r => r.key === key && r.x === x && r.y === y);
-    add(k === 'L' ? 'action' : 'free', `door:${x},${y}`, `${what[1]} at ${x},${y}`, { why: blocked ? 'Someone is standing in the doorway.' : sent ? 'Asked: waiting for the DM\'s device.' : k === 'L' ? act() : '', weight: k === 'D' ? 40 : 3, data: { door: { act: what[0], x, y } } });
+    add(k === 'L' ? 'action' : 'free', `door:${x},${y}`, `${what[1]} at ${x},${y}`, { why: blocked ? 'Someone is standing in the doorway.' : sent ? 'Asked: waiting for the DM\'s device.' : k === 'L' ? act() : '', weight: k === 'D' ? 40 : 3, data: { door: { act: what[0], x, y }, ...(k === 'L' ? { hint: 'Takes your action: d20 + Dexterity' } : {}) } });
   }
   return out;
 }

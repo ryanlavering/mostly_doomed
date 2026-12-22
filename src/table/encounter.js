@@ -79,11 +79,14 @@ export const isDying = (g, k) => !!(g.dying && g.dying[k] && g.dying[k].st === '
 const onward = (g, key) => g.enc && g.enc.phase === 'combat' && !g.enc.defeat && activeKey(g) === key ? passTurn(g) : g;
 /** Can one more creature stand on this square? */
 export const openCell = (g, x, y) => !!g.map && fits(g.map, x, y, 1) && !Object.values(g.pos).some(p => x >= p.x && x < p.x + (p.sz || 1) && y >= p.y && y < p.y + (p.sz || 1)) && !captives(g).some(p => p.x === x && p.y === y);
+/** A card for one creature whose save is in and that has nothing left to do: gone when the turn passes (run 15: they piled up). */
+const settledCard = x => !!x.on && !!x.save && x.saves[x.on] !== undefined && (!x.dmg || (!x.half && x.saves[x.on] === true));
 /** Pass the turn on from `e` (g's encounter, already updated): to the next creature that is up, or to a dying character, whose save is then due. */
 const passTurn = (g, e = g.enc) => {
   let nx = nextLive(e, e.turn, g.pos, g.dying); if (!nx) return {...g, enc: e};
   if (nx.wrapped && (e.join || []).length) { e = seatJoined(e); nx = {...nextLive(e, -1, g.pos, g.dying), wrapped: true}; }   // a new round: late arrivals take their place in the order
   const k = e.order[nx.turn], x = g.dying && g.dying[k];
+  if ((g.tpl || []).some(settledCard)) g = {...g, tpl: g.tpl.filter(x => !settledCard(x))};
   return turnStance({...g, reacted: without(g.reacted, k), enc: {...e, turn: nx.turn, round: e.round + (nx.wrapped ? 1 : 0), acts: {}}, ...(x && x.st === 'dying' ? {dying: {...g.dying, [k]: {...x, due: true}}} : {})}, k);
 };
 /** The dying when a fight is over: anyone still standing sees to them (and the list says so); with nobody up, they go on rolling death saves, one after another, unless the DM steps in (run 7 friction 028: they were silently saved). */

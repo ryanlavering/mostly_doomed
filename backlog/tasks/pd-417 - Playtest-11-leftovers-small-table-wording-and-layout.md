@@ -1,7 +1,7 @@
 ---
 id: PD-417
 title: 'Playtest 11 leftovers: small table wording and layout'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-22T10:13:00Z'
 labels:
@@ -20,6 +20,9 @@ Done 2026-12-22: the DM can tick advantage in the answer.
 From run 14: no Perception check to call for in free movement (listen at a door); the panel's Close and a card's Close have the same name; the Undo toast of a save outlives an hour's rest; no way to give a potion to a companion outside a fight; a killing blow is told twice.
 
 From run 15: taking a row out of the tracker leaves its token on the map; Try the lock does not say it costs the action, and its result is only under Doors; settled save cards pile up; the Undo toast covers the sheet; long attack text is cut in the event list.
+
+Done 2026-12-22 (second batch): dismissing XP and moving on without a captive ask first; card Close buttons and the panel's Close have their own names; settled save cards go when the turn passes; Try the lock says it takes the action, and its result is in the event list during a fight.
+Still open: the More panel over the map on a phone; a natural 20 scrolling out of the strip; a Perception check in free movement; a potion for a companion outside a fight; a killing blow told twice; a removed tracker row leaves its token; the Undo toast over the sheet; long attack text cut.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

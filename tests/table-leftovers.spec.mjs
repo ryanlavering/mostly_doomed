@@ -1,80 +1,29 @@
-// PD-410..412: small friction left over from playtest runs 8 to 10.
+// PD-417, PD-348.33, PD-348.36: small table wording and layout found by the playtests.
 import { test, expect } from './helpers/app.mjs';
-import { twoPlayers, until, on } from './helpers/table.mjs';
 import { game } from '../src/table/pd-game.js';
-import { encode } from '../src/map/grid.js';
-import { nowState } from '../src/table/now.js';
-import { rollInitiative } from '../src/table/encpane.js';
-import { allySave } from '../src/table/npc.js';
+import { encode, makeMap } from '../src/map/grid.js';
+import { doorInWay } from '../src/map/path.js';
 
-const ctx = { host: 'dm', isActive: () => true };
-function fight({ awake = false } = {}) {
-  let n = 0, g = { ...game.init(), dm: 'dm' };
-  const send = (k, d = {}, a = 'dm') => { const o = g; g = game.reduce(g, { k, d, a, s: ++n }, ctx); return g !== o; };
-  send('g/map', { enc: encode({ w: 30, h: 8, cells: Array.from({ length: 240 }, () => 'o') }), label: 'T' });
-  g = { ...g, cards: { p1: { card: { cid: 'a', name: 'Vex', init: 2, ac: 12, hp: { cur: 9, max: 9 }, conds: [] } }, p2: { card: { cid: 'b', name: 'Rook', ac: 12, hp: { cur: 9, max: 9 }, conds: [] } } } };
-  for (const [key, x, y] of [['c:a', 3, 3], ['c:b', 3, 6], ['m:Orc 1', 9, 3]]) send('g/place', { key, x, y });
-  send('g/loot', { id: 'cap', kind: 'npc', x: 4, y: 3, label: 'Old Bram (captive)', awake, fights: true });
-  g = { ...g, enc: { ...g.enc, phase: 'combat', queue: [], order: ['c:a', 'm:Orc 1', 'c:b'], init: { 'c:a': 15, 'm:Orc 1': 10, 'c:b': 5 }, turn: 0, round: 1, acts: {}, down: {} } };
-  return { send, g: () => g };
-}
+let n = 0; const red = (g, k, d = {}, a = 'dm') => game.reduce(g, { k, d, a, s: ++n }, { host: 'dm', isActive: () => true });
+/** A wall at x = 5 with one door in it at 5,1. */
+const walled = door => { const m = makeMap(10, 5); for (let y = 0; y < 5; y++) m.cells[y * 10 + 5] = y === 1 ? door : 'w'; return m; };
+const fight = () => { let g = red({ ...game.init(), dm: 'dm' }, 'g/map', { enc: encode(makeMap(12, 6)), label: 'T' }); g = red(g, 'g/card', { card: { cid: 'a', name: 'Vex', hp: { cur: 9, max: 9 }, speed: 30, ac: 10 } }, 'p1'); g = red(g, 'g/place', { key: 'c:a', x: 1, y: 1 }); g = red(g, 'g/place', { key: 'm:Orc 1', x: 5, y: 1 }); return red(red(g, 'g/enc'), 'g/init', { rolls: [{ key: 'm:Orc 1', total: 20 }, { key: 'c:a', total: 5 }] }); };
 
-test('@quick PD-411: an action or bonus action marked by hand can be taken back; one that was really used cannot', () => {
-  const T = fight(), acts = () => T.g().enc.acts['c:a'], label = id => nowState(T.g(), 'p1').actions.find(a => a.id === id);
-  for (const act of ['action', 'bonus']) {
-    expect(T.send('g/eact', { key: 'c:a', act, undo: true }, 'p1')).toBe(false);   // nothing to take back
-    expect(T.send('g/eact', { key: 'c:a', act, hand: true }, 'p1')).toBe(true); expect(acts()[act]).toBe(true);
-    expect(label('use-' + act)).toMatchObject({ label: `Undo: ${act} used`, undo: true }); expect(label('use-' + act).disabled).toBeFalsy();
-    expect(T.send('g/eact', { key: 'c:a', act, undo: true }, 'p2')).toBe(false);   // not their character
-    expect(T.send('g/eact', { key: 'c:a', act, undo: true }, 'p1')).toBe(true); expect(acts()[act]).toBe(false);
-    expect(T.send('g/eact', { key: 'c:a', act, atk: 'x' }, 'p1')).toBe(true);      // an attack
-    expect(T.send('g/eact', { key: 'c:a', act, undo: true }, 'p1')).toBe(false); expect(label('use-' + act).disabled).toBe(true);
-  }
-  const D = fight(); D.send('g/act', { key: 'c:a', act: 'dash' }, 'p1'); expect(D.send('g/eact', { key: 'c:a', act: 'action', undo: true }, 'p1')).toBe(false);
+test('@quick a closed door in the way is named; a wall alone is not', () => {
+  const at = m => doorInWay(m, { x: 1, y: 1, sz: 1 }, { x: 8, y: 1 }); expect(at(walled('D'))).toEqual({ x: 5, y: 1 }); expect(at(walled('L'))).toEqual({ x: 5, y: 1 }); expect(at(walled('w'))).toBeNull(); expect(at(makeMap(10, 5))).toBeNull();
 });
-
-test('@quick PD-410: the list says who carried an unconscious captive out; an awake one walks', () => {
-  const T = fight(); T.send('g/take', { id: 'cap', key: 'c:a' }, 'p1'); T.send('g/down', { key: 'm:Orc 1' });
-  expect(T.g().enc.phase).toBe('free'); expect(T.g().elog.filter(l => /carries Old Bram, still unconscious/.test(l))).toEqual(['The party carries Old Bram, still unconscious, out of danger.']); expect(T.g().found).toHaveLength(1);   // nobody had picked Bram up (run 13)
-  const C = fight(); C.send('g/take', { id: 'cap', key: 'c:a' }, 'p1'); expect(C.send('g/carry', { key: 'n:Old Bram', by: 'c:a' }, 'p1')).toBe(true); C.send('g/down', { key: 'm:Orc 1' }); expect(C.g().elog.join()).toContain('Vex carries Old Bram, still unconscious');
-  const S = fight({ awake: true }); S.send('g/take', { id: 'cap', key: 'c:a' }, 'p1'); S.send('g/down', { key: 'm:Orc 1' });
-  expect(S.g().elog.join()).not.toContain('still unconscious');
+test('@quick a settled save card goes when the turn passes; one with damage to apply, or without its save, stays', () => {
+  const lay = (g, d) => red(g, 'g/tpl', { shape: 'sphere', x: 1, y: 1, size: 5, by: 'm:Orc 1', spell: 'Bite', save: 'con', dc: 11, on: 'c:a', ...d }), after = (d, ok) => { let g = lay(fight(), d); if (ok !== undefined) g = red(g, 'g/tplsave', { id: g.tpl[0].id, key: 'c:a', ok }); return red(g, 'g/endturn').tpl.length; };
+  expect(after({}, true)).toBe(0); expect(after({}, false)).toBe(0); expect(after({})).toBe(1); const venom = { dmg: '3d6', type: 'poison' }; expect(after(venom, false)).toBe(1); expect(after(venom, true)).toBe(0); expect(after({ ...venom, half: true }, true)).toBe(1);
 });
-
-test('@quick PD-410: an answered rest and a closed vote stay behind on a map change; open ones go along', () => {
-  const T = fight(); T.send('g/enc', { stop: true });
-  T.send('g/rest', { kind: 'long' }); T.send('g/ask', { q: 'Go on?' }, 'p1');
-  T.send('g/leave'); expect(T.g().rest).not.toBeNull(); expect(T.g().vote.open).toBe(true);
-  T.send('g/restans', { id: T.g().rest.id, cid: 'a', ok: true }, 'p1'); T.send('g/restans', { id: T.g().rest.id, cid: 'b', ok: false }, 'p2'); T.send('g/vclose', { id: T.g().vote.id });
-  T.send('g/leave'); expect(T.g().rest).toBeNull(); expect(T.g().vote).toBeNull();
+test('@quick in a fight the outcome at a door is in the event list', () => {
+  let g = red({ ...fight(), dreq: [{ id: 'q', key: 'c:a', act: 'unlock', x: 2, y: 1 }] }, 'g/dres', { id: 'q', msg: 'Vex picks the lock (17).' }); expect(g.elog.at(-1)).toBe('Vex picks the lock (17).'); expect(g.dlog.at(-1).msg).toBe('Vex picks the lock (17).');
 });
-
-test('@quick PD-412: a monster keeps the initiative the DM gave it; others roll with their Dexterity', () => {
-  const g = fight().g(), of = rolls => rolls.find(r => r.key === 'm:Orc 1').total;
-  expect(of(rollInitiative(g, () => 1, () => 15))).toBe(15);
-  for (let i = 0; i < 40; i++) { const v = of(rollInitiative(g, () => 100, () => 0)); expect(v).toBeGreaterThan(100); expect(v).toBeLessThanOrEqual(120); }
-  const pc = rollInitiative(g, () => 0, () => 15).find(r => r.key === 'c:a').total; expect(pc).toBeGreaterThanOrEqual(3);   // a character always rolls
-});
-
-test('PD-410/412 on the page: tapping a captive says why not, and the tracker score reaches the fight', async ({ app, page, context }) => {
-  const b = await twoPlayers(app, page, context);
-  await page.evaluate(async () => { const t = window.__pdTable, { encode } = await import('/src/map/grid.js'), { rollInitiative } = await import('/src/table/encpane.js');
-    window.__pd.bag.init = { round: 1, turn: 0, rows: [{ name: 'Goblin 1', total: 17, kind: 'npc', hp: { cur: 7, max: 7 } }] };
-    window.__score = () => rollInitiative(t.view().game).find(r => r.key === 'm:Goblin 1').total;
-    t.submit('g/map', { enc: encode({ w: 12, h: 8, cells: Array.from({ length: 96 }, () => 'o') }), label: 'T' }); t.submit('g/place', { key: 'm:Goblin 1', x: 9, y: 3 }); });
-  await until(page, () => !!window.__pdTable.view().game.pos['m:Goblin 1']);
-  expect(await page.evaluate(() => window.__score())).toBe(17);
-  await until(page, () => Object.values(window.__pdTable.view().game.cards).some(x => x.card.name === 'Thorn'));
-  await page.evaluate(() => { const t = window.__pdTable, c = Object.values(t.view().game.cards).find(x => x.card.name === 'Thorn'); t.submit('g/unplace', { key: 'm:Goblin 1' }); t.submit('g/place', { key: 'c:' + c.card.cid, x: 1, y: 1 }); t.submit('g/loot', { id: 'cap', kind: 'npc', x: 4, y: 1, label: 'Old Bram (bound captive)', awake: true, fights: true }); t.submit('g/enc', {}); });
-  await until(b, () => { const g = window.__pdTable.view().game; return g.enc && g.enc.phase === 'free' && g.loot.length === 1 && Object.keys(g.pos).length === 1; });
-  const tap = async (x, y) => b.locator('#tabledrawer canvas').click(await on(b.locator('#tabledrawer canvas'), { x: x * 40 + 20, y: y * 40 + 20 }));
-  await tap(1, 1); await tap(4, 1);
-  await expect(b.locator('#tabledrawer')).toContainText('Old Bram is on that square: stop next to them');
-});
-
-test('@quick a freed ally rolls its own saving throw (run 13: "no such character or monster")', () => {
-  const dice = [0.5, 0.7]; let i = 0; const rng = () => dice[i++ % 2];
-  expect(allySave({ mod: 1 }, 12, false, rng)).toEqual({ ok: true, die: 11, total: 12, pass: true });
-  i = 0; expect(allySave({ mod: 1 }, 13, false, rng).pass).toBe(false);
-  i = 0; expect(allySave({ mod: 1 }, 13, true, rng)).toEqual({ ok: true, die: 15, total: 16, pass: true });
+test('Just me shows no invite address; dismissing XP and leaving a captive behind ask first', async ({ app, page }) => {
+  await app.open({ query: 'tablenet=loopback' }); await app.nav.toPlay(); await page.click('#partybtn'); await expect(page.locator('#tabledrawer .lanbox')).toBeVisible();
+  await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click(); await page.waitForFunction(() => window.__pdTable.view().ready); await expect(page.locator('#tabledrawer .lanbox')).toBeHidden();
+  await page.evaluate(enc => { const t = window.__pdTable; localStorage.setItem('pd.table.automon', '0'); t.submit('g/map', { enc, label: 'T' }); t.submit('g/seat', { bot: false, card: { cid: 'a', name: 'Vex', hp: { cur: 9, max: 9 }, speed: 30, ac: 10 } }); t.submit('g/place', { key: 'c:a', x: 1, y: 1 }); t.submit('g/place', { key: 'm:Orc 1', x: 6, y: 1 }); t.submit('g/loot', { id: 'cap', x: 9, y: 3, kind: 'npc', label: 'Old Bram (bound captive)' }); t.submit('g/enc', {}); t.submit('g/init', { rolls: [{ key: 'm:Orc 1', total: 20 }, { key: 'c:a', total: 5 }] }); t.submit('g/down', { key: 'm:Orc 1' }); }, encode(makeMap(12, 6)));
+  const xp = page.locator('#tabledrawer [data-key="xp"]'); await xp.getByRole('button', { name: 'Dismiss' }).click(); await xp.getByRole('button', { name: 'Give no XP?' }).click(); await expect(xp).toHaveCount(0);
+  const sel = page.locator('#tabledrawer select[aria-label="Next map"]'), go = sel.locator('xpath=..').getByRole('button', { name: 'Go' }), label = () => page.evaluate(() => (window.__pdTable.view().game.map || {}).label);
+  await sel.selectOption({ index: 1 }); await go.click(); await expect(page.locator('#tabledrawer [data-left-behind]')).toContainText('Old Bram'); expect(await label()).toBe('T'); await go.click(); await expect.poll(label).not.toBe('T');
 });

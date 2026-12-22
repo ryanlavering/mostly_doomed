@@ -190,7 +190,7 @@ function renderGame({ table: t, view, $ }) {
           ...(st0 === undefined && can && e.save ? [hasRoll ? $('button', { class: 'small', onclick: () => { inbox.hint = ''; rollOne(e, k); } }, 'Roll save') : null, $('button', { class: 'small', onclick: () => t.submit('g/tplsave', { id: e.id, key: k, ok: true }) }, 'Saved'), $('button', { class: 'small', onclick: () => t.submit('g/tplsave', { id: e.id, key: k, ok: false }) }, 'Failed')] : [])); }) : [$('p', { class: 'muted' }, 'Nobody is in the area.')]),
       isDM && hasRoll && e.save && e.hits.some(k => k[0] === 'm' && e.saves[k] === undefined) ? $('button', { onclick: async () => { inbox.hint = ''; for (const k of e.hits.filter(k => k[0] === 'm' && e.saves[k] === undefined)) await rollOne(e, k); } }, 'Roll all monster saves') : null,
       inbox.hint && isDM ? $('p', { class: 'muted', role: 'status' }, inbox.hint) : null,
-      (isDM || e.a === me) ? $('div', { class: 'row' }, $('button', { class: 'small', onclick: () => t.submit('g/tplclose', { id: e.id }) }, 'Close')) : null,
+      (isDM || e.a === me) ? $('div', { class: 'row' }, $('button', { class: 'small', 'aria-label': `Close ${e.spell || 'the area'}`, onclick: () => t.submit('g/tplclose', { id: e.id }) }, 'Close')) : null,
       ...(isDM ? (() => { const lm = loadLocal(t), hid = lm && lm.staged ? areaTargets(e, lm.staged) : []; return hid.length ? [$('p', { class: 'muted' }, `Also in this area, hidden from players and not tracked here: ${hid.map(nameKey).join(', ')}. Roll ${hid.length > 1 ? 'their' : 'its'} save yourself.`)] : []; })() : []),
       ...damageRow({ t, g, x: e, me, isDM, pd: pd(), $ }),
       isDM && !e.dmg ? $('p', { class: 'muted' }, 'Apply damage in the tracker; the hits and saves are listed here.') : null)));
@@ -381,7 +381,7 @@ export function toggleTable(force) {
     const lk = document.createElement('link'); lk.rel = 'stylesheet'; lk.href = new URL('../../lib/game_table/src/table.css', import.meta.url).href; document.head.append(lk);
     drawer = document.createElement('div'); drawer.id = 'tabledrawer'; drawer.setAttribute('role', 'complementary'); drawer.setAttribute('aria-label', 'Table');
     const head = document.createElement('div'); head.className = 'tdhead'; head.innerHTML = '<b>Table</b>';
-    const x = document.createElement('button'); x.type = 'button'; x.textContent = 'Close'; x.className = 'gt'; x.onclick = () => toggleTable(false); head.append(x);
+    const x = document.createElement('button'); x.type = 'button'; x.textContent = 'Close'; x.setAttribute('aria-label', 'Close the table'); x.className = 'gt'; x.onclick = () => toggleTable(false); head.append(x);
     const root = document.createElement('div'); drawer.append(head);
     if (isLocalHost(location.hostname)) {   // invite links built from localhost do not work on other devices
       const box = document.createElement('div'); box.className = 'lanbox'; box.dataset.lan = '1';
@@ -393,7 +393,7 @@ export function toggleTable(force) {
     const menu = document.createElement('div'); menu.className = 'startmenu'; menu.style.cssText = 'display:grid;gap:8px;margin:0 0 12px';   // PD-342 E0: Start game -> Just me | Table (New | Join)
     const mk = (label, sub, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'primary'; b.dataset.start = label; b.innerHTML = `<b></b><br><small></small>`; b.querySelector('b').textContent = label; b.querySelector('small').textContent = sub; b.onclick = fn; return b; };
     const lobbyBtn = txt => [...root.querySelectorAll('button')].find(b => b.textContent.trim() === txt);
-    menu.append(mk('Just me', 'Set up and play a scene on this device, no invites', async () => { let n = ''; try { n = localStorage.getItem('game_table/name') || ''; } catch {} try { await table.start(n.trim() || 'Me'); } catch (e) { console.warn(e); } }),
+    menu.append(mk('Just me', 'Set up and play a scene on this device, no invites', async () => { drawer.solo = true; let n = ''; try { n = localStorage.getItem('game_table/name') || ''; } catch {} try { await table.start(n.trim() || 'Me'); } catch (e) { console.warn(e); } }),
       mk('New table', 'Invite other players to your table', () => { const b = lobbyBtn('Start table'); if (b) b.click(); }),
       mk('Join a table', 'Paste or scan an invite', () => { const b = lobbyBtn('Join table'); if (b) b.click(); }));
     drawer.append(menu); drawer.menu = menu;
@@ -401,7 +401,7 @@ export function toggleTable(force) {
     const loop = /[?&]tablenet=loopback/.test(location.search);
     table = mountTable({ root, appId: 'pretty-dice', game, renderGame, net: loop ? openLoopbackRoom : undefined, base: inviteBase(location, savedLan()) });
     wireWhispers(table); window.__pdTable = table; table.pdInbox = inbox;   // tests read the private inbox
-    timer = setInterval(() => { if (drawer.menu) drawer.menu.hidden = !!(table.active || (table.view && table.view().ready)); tick(); const lb = drawer.querySelector('.lanbox'); if (lb) { const v = table.view(); lb.hidden = !!(table.active && v && v.me && !v.iAmHost); }   /* only the host makes invite links */ const b = document.getElementById('partybtn'); if (b) { if (table.active) b.dataset.live = '1'; else delete b.dataset.live; } }, POLL_MS);
+    timer = setInterval(() => { if (drawer.menu) drawer.menu.hidden = !!(table.active || (table.view && table.view().ready)); tick(); const lb = drawer.querySelector('.lanbox'); if (lb) { const v = table.view(); lb.hidden = !!(table.active && v && v.me && !v.iAmHost) || !!(drawer.solo && table.active && !(v.members || []).some(m => !m.me)); if (!table.active && drawer.solo && !drawer.menu.hidden && drawer.wasOn) drawer.solo = false; drawer.wasOn = !!table.active; }   /* only the host makes invite links */ const b = document.getElementById('partybtn'); if (b) { if (table.active) b.dataset.live = '1'; else delete b.dataset.live; } }, POLL_MS);
     drawer.hidden = false; document.body.classList.add('tableopen'); return table;
   }
   drawer.hidden = force === undefined ? !drawer.hidden : !force; document.body.classList.toggle('tableopen', !drawer.hidden); return table;
