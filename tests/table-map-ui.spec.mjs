@@ -29,6 +29,7 @@ test('DM builds a room, places a token; the player previews and commits a move; 
   // P23-2 a: a second tap on the chosen token keeps it chosen; with nothing chosen, a tap on a square is about your own token
   const tap = (x, y) => on(canvasB, { x: x * 40 + 20, y: y * 40 + 20 }).then(p => canvasB.click(p)), preview = b.locator('#tabledrawer .mapstatus');
   await tap(1, 1); await expect(preview).toContainText('Tap a destination'); await tap(1, 1); await expect(preview).toContainText('Tap a destination'); await b.screenshot({ path: 'test-results/shots/map-chosen.png' }); await tap(5, 1); await expect(preview).toContainText('Tap again to move');
+  expect(await preview.evaluate(e => { const r = e.getBoundingClientRect(); return r.height > 0 && r.top >= 0 && r.bottom <= innerHeight + 1; })).toBe(true); await b.screenshot({ path: 'test-results/shots/map-status-low.png' });   // on a low screen too, where the board runs off the bottom
   await canvasB.click(await on(canvasB, { x: 5 * 40 + 20, y: 1 * 40 + 20 }));
   await until(page, () => Object.values(window.__pdTable.view().game.pos).some(p => p.x === 5 && p.y === 1));
   const use = await page.evaluate(() => Object.values(window.__pdTable.view().game.use)[0]);

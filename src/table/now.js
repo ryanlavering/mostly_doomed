@@ -92,7 +92,7 @@ export function nowState(g, me, opts = {}) {
     else out.text = mineCard ? `You play ${mineCard.card.name || 'your character'}` : 'Pick the character you play';
   } else if (stage === 'scene') {
     const party = Object.keys(g.pos).filter(k => k[0] === 'c').length;
-    if (isDM) { out.text = `${g.map.label || 'Map'} · ${party} of ${chars.length} placed`; act('open-enc', 'Start encounter'); }
+    if (isDM) { out.text = `${g.map.label || 'Map'} · ${party} of ${chars.length} placed`; act('open-enc', 'Start encounter', party ? {} : {disabled: true, reason: chars.length ? 'Place a character on the map first.' : 'Add a character first, then place it on the map.'}); if (!party) out.text = `${g.map.label || 'Map'} · ${chars.length ? `0 of ${chars.length} placed: place a character to start` : 'add a character to start'}`; }   // PD-348.33: the reason stands in the line itself: a title is not seen on a phone
     else out.text = 'The DM is setting the scene.';
   } else if (stage === 'explore' || stage === 'after') {
     const lead = stage === 'after' ? `Fight over${e.report ? ` · ${plural(e.report.rounds, 'round')}` : ''}` : '';

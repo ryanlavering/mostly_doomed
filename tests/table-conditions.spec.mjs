@@ -6,11 +6,12 @@ import { PACK_SRD51 as P } from '../src/pack-srd51.js';
 import { monsterInfo } from '../src/hooks.js';
 import { edges, edgeText, stanceWords, condsIn, helpless, slowed, savesDue } from '../src/table/stance.js';
 import { nowState } from '../src/table/now.js';
-import { fromRider, runOf } from '../src/table/conds.js';
+import { fromRider, runOf, gripWhy } from '../src/table/conds.js';
 import { rollEscape } from '../src/table/exam.js';
 import { pickAttack } from '../src/table/attack.js';
 import { legalActions, likeliest } from '../src/table/palette.js';
-import { playTurn, tickBots, baseName } from '../src/table/botrun.js';
+import { playTurn, tickBots, baseName, oaAttack, meOf } from '../src/table/botrun.js';
+import { plan } from '../src/table/bots.js';
 
 const mon = n => P.monsters.find(m => m.name === n);
 let n = 0; const red = (g, k, d = {}, a = 'dm') => game.reduce(g, { k, d, a, s: ++n }, { host: 'dm', isActive: () => true });
@@ -100,4 +101,14 @@ test('@quick a bot\'s save against a hit is rolled by the device that plays it, 
     expect(asked).toEqual(bot ? [['a', 'con', 10]] : []); expect(sent.filter(k => k === 'g/move' || k === 'g/act' || k === 'g/eact')).toEqual([]); expect(condsIn(T.g, 'c:a')).toEqual(bot ? ['paralyzed'] : []);
     expect(told).toEqual(bot ? ['Vex is paralyzed and can do nothing this turn.'] : []);
   }
+});
+test('@quick a snake that holds somebody cannot constrict anybody else: by hand, on autopilot, or as an opportunity attack; it bites instead (P26-1)', () => {
+  const key = 'm:Constrictor Snake 1', T = table([[key, 2]]), list = monsterInfo(mon('Constrictor Snake')).attacks.filter(a => a.damage), con = 'm' + list.findIndex(a => a.name === 'Constrict'), bite = 'm' + list.findIndex(a => a.name === 'Bite');
+  T.g = red(T.g, 'g/card', { card: { cid: 'b', name: 'Thessaly', hp: { cur: 30, max: 30 }, speed: 30, ac: 10 } }, 'p2'); T.g = red(T.g, 'g/place', { key: 'c:b', x: 3, y: 2 }); T.hit(key, 0.7, con); expect(condsIn(T.g, 'c:a')).toContain('grappled');
+  expect(gripWhy(T.g, key, 'c:b', { label: 'Constrict', rider: list.find(a => a.name === 'Constrict').rider })).toBe('it already holds Vex'); let g = red(red(T.g, 'g/endturn'), 'g/endturn'); while (g.enc.order[g.enc.turn] !== key) g = red(g, 'g/endturn'); T.g = g;
+  expect(pickAttack(g, key, T.pd, { attack: con, target: 'c:b' }).why).toBe('No Constrict on that foe: it already holds Vex.'); expect(pickAttack(g, key, T.pd, { attack: con, target: 'c:a' }).why).toBeUndefined(); expect(pickAttack(g, key, T.pd, { target: 'c:b' }).attack.key).toBe(bite);
+  const said = []; playTurn(T.t, g, key, T.pd, { rng: () => .7, say: x => said.push(x), steps: [{ t: 'attack', target: 'c:b', attack: con }] }); expect(said).toEqual(['Constrictor Snake 1 cannot attack Thessaly with that: it already holds Vex.']); expect((T.g.enc.acts[key] || {}).action).toBeFalsy();
+  expect(oaAttack(g, key, T.pd, 'c:b').key).toBe(bite); expect(oaAttack(g, key, T.pd, 'c:a').ranged).toBe(false);
+  const far = { ...g, pos: { ...g.pos, 'c:b': { ...g.pos['c:b'], x: 1, y: 2 } } }; for (const s of plan(far, meOf(far, key, T.pd), {})) if (s.t === 'attack' && s.target === 'c:b') expect(s.attack).toBe(bite);
+  const crab = { label: 'Claw', rider: 'The target is grappled (escape DC 11). The crab has two claws, each of which can grapple only one target.' }; expect(gripWhy(g, key, 'c:b', crab)).toBe('');
 });

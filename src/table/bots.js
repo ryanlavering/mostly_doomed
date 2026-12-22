@@ -5,6 +5,7 @@
 import { findPath } from '../map/path.js';
 import { gap, clear, rangeOf, whyNot } from './range.js';
 import { wayOut } from './flee.js';
+import { gripWhy } from './conds.js';
 import { isMonsterKey, isOut, captives } from './encounter.js';
 
 const cheb = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) * 5;   // feet, 5-ft cells
@@ -76,7 +77,7 @@ export function plan(g, me, opts = {}) {
   let dashed = false, speed = me.speed ?? 30, here = {...pos}, state = g;
   const move = (p, ft) => { const path = trim(state, key, p, ft, diag); if (!path.length) return 0; steps.push({t: 'move', path}); const last = path[path.length - 1]; here = {...here, x: last.x, y: last.y}; state = {...state, pos: {...state.pos, [key]: here}}; return p.ft; };
   const near = () => nearest(state, key, foesOf(state, key));
-  const option = (from = here, far = false) => { const fs = foesOf(state, key).map(k => ({k, d: gap(from, state.pos[k])})).sort((a, b) => a.d - b.d || (a.k < b.k ? -1 : 1)); for (const at of atks) for (const f of fs) if (!(some.length && dud(f.k, at)) && !whyNot(g.map, from, state.pos[f.k], at, far && at.ranged)) return {t: 'attack', target: f.k, attack: at.key}; return null; };   // in range and in sight
+  const option = (from = here, far = false) => { const fs = foesOf(state, key).map(k => ({k, d: gap(from, state.pos[k])})).sort((a, b) => a.d - b.d || (a.k < b.k ? -1 : 1)); for (const at of atks) for (const f of fs) if (!(some.length && dud(f.k, at)) && !gripWhy(g, key, f.k, at) && !whyNot(g.map, from, state.pos[f.k], at, far && at.ranged)) return {t: 'attack', target: f.k, attack: at.key}; return null; };   // in range and in sight
   const strike = () => { const o = option() || option(here, true); if (!o) return false; steps.push(o); return true; };
 
   let worded = false;   // a spell cast as a bonus action leaves only a cantrip for the action (SRD), so no Cure Wounds after Healing Word (run 7, verdict 014)

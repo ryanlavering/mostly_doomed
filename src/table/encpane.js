@@ -132,7 +132,7 @@ export function renderScene({ table: t, g, $ }, extra = null) {
     ...orphanRows(t, g, $),
     $('div', { class: 'prow' }, sightBox($, t)),
     row(by.rules),
-    $('p', { class: 'muted' }, 'Start encounter (above) sends the map to players and opens free movement. A visible monster starts initiative.'),
+    $('p', { class: 'muted' }, 'Players already see what you have revealed. Start encounter (above) opens free movement; a visible monster starts initiative.'),
     state.note ? $('p', { class: 'muted', role: 'status' }, state.note) : null, extra);
 }
 

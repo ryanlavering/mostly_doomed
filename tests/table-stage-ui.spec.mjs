@@ -1,6 +1,6 @@
 // PD-347 R2: one stage card at a time, folded More sections with stage defaults, and a board that leaves room for the controls on a phone.
 import { test, expect } from './helpers/app.mjs';
-import { openMore } from './helpers/table.mjs';
+import { openMore, randomIntoParty } from './helpers/table.mjs';
 
 const more = (page, id) => page.locator(`#tabledrawer details[data-more="${id}"]`);
 
@@ -25,6 +25,8 @@ test('stage cards and More sections follow the stage; a choice holds until the s
   await expect(page.locator('#tabledrawer h2', { hasText: 'Then choose a map' })).toHaveCount(0);
   await expect(page.locator('#tabledrawer canvas')).toHaveCount(1);
   // explore: Map tools folds away by default (a fresh stage), the board is capped to leave room, and an opened fold holds across re-renders
+  await expect(page.locator('#tabledrawer [data-now]').getByRole('button', { name: 'Start encounter' })).toBeDisabled(); await expect(page.locator('#tabledrawer [data-now]')).toContainText('add a character to start');   // PD-348.33
+  await randomIntoParty(page); await page.waitForFunction(() => Object.values(window.__pdTable.view().game.cards).length === 1); await page.evaluate(() => { const t = window.__pdTable; t.submit('g/place', { key: 'c:' + Object.values(t.view().game.cards)[0].card.cid, x: 1, y: 1 }); });
   await page.locator('#tabledrawer [data-now]').getByRole('button', { name: 'Start encounter' }).click();
   await expect(page.locator('#tabledrawer h2', { hasText: 'Encounter' })).toBeVisible();
   await expect(more(page, 'tools')).toHaveJSProperty('open', false);

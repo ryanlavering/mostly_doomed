@@ -190,3 +190,8 @@ test('@quick Populate plans through doors: every sample map gets monsters and a 
     expect(d.get(r.y * m.w + r.x), `${s.id}: the reward is a real walk away`).toBeGreaterThanOrEqual(8);
   }
 });
+
+test('@quick Start encounter waits for a character on the map and says so in the line itself (PD-348.33)', () => {
+  const b = base(), none = nowState({ ...b, pos: {} }, 'D', { isDM: true }), on = nowState(b, 'D', { isDM: true }), act = s => s.actions.find(a => a.id === 'open-enc');
+  expect(act(none)).toMatchObject({ disabled: true }); expect(act(none).reason).toBeTruthy(); expect(none.text).toMatch(/(place|add) a character to start$/); if (Object.keys(b.pos).some(k => k[0] === 'c')) expect(act(on).disabled).toBeFalsy();
+});

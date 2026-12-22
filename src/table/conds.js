@@ -15,6 +15,12 @@ export const marksOn = (g, k) => Object.fromEntries(Object.entries(raw(g, k)).fi
 export const namesOn = (g, k) => [...new Set(Object.entries(marksOn(g, k)).flatMap(([n, c]) => [n, ...(c.also || [])]))];
 /** Whoever `by` holds in a grapple. */
 export const heldBy = (g, by) => Object.keys((g.enc || {}).stance || {}).filter(k => (marksOn(g, k).grappled || {}).by === by);
+/** Why this attack cannot be made on `target`, or '': "the snake can't constrict another target" while its grapple holds somebody (P26-1). Its other attacks stay open; one whose text only limits the grapple (a crab's two claws) does too. */
+export function gripWhy(g, key, target, at) {
+  if (!at || !/\bgrappled\b[\s\S]*can't [^.]*\banother target/i.test(String(at.rider || ''))) return '';
+  const k = heldBy(g, key).find(x => x !== target && [undefined, at.label].includes(marksOn(g, x).grappled.src)); if (!k || heldBy(g, key).includes(target)) return '';
+  const c = k[0] === 'c' && Object.values(g.cards || {}).find(x => x.card && x.card.cid === k.slice(2)); return `it already holds ${k[0] === 'c' ? (c && c.card.name) || 'somebody' : k.slice(2)}`;
+}
 /** A mark as it comes in an op, checked; null when it is none. */
 export function cleanMark(d) {
   const name = String(d.name || '').toLowerCase(); if (!TABLE_CONDS.includes(name)) return null; const c = {};
