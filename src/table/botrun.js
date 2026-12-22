@@ -3,10 +3,11 @@
 import { rollCheck } from './exam.js';
 import { plan, foesOf } from './bots.js';
 import { whyNot, gap, clear, hampered, coverOf } from './range.js';
+import { edges, edgeText, usesUp, readyFor, READY_WAIT } from './stance.js';
 import { isAlly, statsOf } from './npc.js';
 import { doHand } from './hands.js';
 import { newMem, freeMove, explorePlan } from './botfree.js';
-import { activeKey, isMonsterKey, tidOf, settled, combatants, isOut } from './encounter.js';
+import { activeKey, isMonsterKey, tidOf, settled, combatants, isOut, reactionSpent } from './encounter.js';
 import { reactorsFor } from './pd-game.js';
 import { provokes } from '../map/oa.js';
 
@@ -14,7 +15,7 @@ export const rollDice = (expr, rng = Math.random) => { const m = /^\s*(\d+)d(\d+
 /** A critical hit rolls the damage dice twice; the bonus counts once (SRD). */
 export const critDice = expr => String(expr || '').replace(/^\s*(\d+)d/, (_, n) => `${2 * n}d`);
 const d20 = (rng = Math.random) => 1 + Math.floor(rng() * 20);
-const baseName = n => String(n).replace(/\s+\d+$/, '');
+export const baseName = n => String(n).replace(/\s+\d+$/, '');
 const loose = {}, fled = {}, healUses = {};   // loose: hp of monsters with no tracker row; fled: turns a monster has run; healUses: heals a support bot has used this fight   // hit points of monsters that have no tracker row
 const shrugs = new Set(), kindOf = k => isMonsterKey(k) ? baseName(k.slice(2)) : k;   // kinds of foe seen to be immune to a damage type: everyone at the table has read the line
 const SUPPORT = /cleric|druid|bard/i, RANGED = /ranger|wizard|sorcerer|warlock|rogue/i;
@@ -102,7 +103,7 @@ export function playTurn(t, g, key, pd, { rng = Math.random, say: say0 = () => {
   if (!forced && me.potion && me.hp <= Math.ceil(me.maxHp * 0.4) && pd.drinkPotion) { const r = pd.drinkPotion(key.slice(2)); if (r && r.ok) { t.submit('g/eact', { key, act: 'action' }); say(`${(g.cards && (entryOf(g, key) || [0, { card: {} }])[1].card.name) || key} drinks a healing potion.`); t.submit('g/endturn', {}); return; } }
   const steps = forced || plan(g, me, { hp: hpFractions(g, pd), immune: (k, type) => shrugs.has(kindOf(k) + '|' + type) }), name = k => k[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {}).card || {}).name || '?' : k.slice(2);
   let pos = { ...g.pos[key] };
-  const hold = (i, oa) => held.set(key, { tid: tidOf(g), rest: steps.slice(i + 1), all: all || steps, opts: { rng, say: say0, step }, at: Date.now(), seen: false, oa, due: Date.now() + step });   // tickBots plays the rest
+  const hold = (i, oa) => held.set(key, { tid: tidOf(g), rest: steps.slice(i + 1), all: all || steps, opts: { rng, say: say0, step }, at: Date.now(), seen: false, moved: steps[i].t === 'move', oa, due: Date.now() + step });   // tickBots plays the rest
   for (const [i, s] of steps.entries()) {
     if (i && step && !reaction && !['dash', 'disengage'].includes(steps[i - 1].t)) { hold(i - 1, false); return; }   // one step at a time, so people can follow
     if (s.t === 'move') {
@@ -124,11 +125,13 @@ export function playTurn(t, g, key, pd, { rng = Math.random, say: say0 = () => {
       const at = s.at || me.attacks.find(a => a.key === s.attack) || me.attacks[0], ac = acOfKey(g, s.target, pd);
       const toss = () => { if (key[0] === 'c' && at.thrown && !at.ranged && g.pos[s.target] && gap(pos, g.pos[s.target]) > (at.reach || 5) && /^atk:/.test(at.key)) { const r = doHand(t, key, 'drop', at.key.slice(4), pd, true); if (r.ok) say(`${name(key)}'s ${String(at.label || 'weapon').replace(/ attack.*$/i, '').toLowerCase()} is thrown and lies where it fell.`); } };   // PD-365: a thrown weapon leaves the hand
       let total, nat20 = false, nat1 = false, dmg;
-      const dis = !reaction && g.pos[s.target] ? hampered(pos, g.pos[s.target], at, foesOf(g, key).map(k => g.pos[k])) : '';   // long range, or shooting with a foe at your side (PD-370)
-      if (key[0] === 'c' && at.damageKey) { const r = pd.rollAttack(key.slice(2), at.key, dis ? { dis: true, why: dis } : {}); total = r && r.ok ? r.total : d20(rng) + (at.bonus || 0); nat20 = r && r.nat20; nat1 = r && r.nat1; }
-      else { const n = dis ? Math.min(d20(rng), d20(rng)) : d20(rng); total = n + (at.bonus || 0); nat20 = n === 20; nat1 = n === 1; }
+      const ham = (!reaction || s.ready) && g.pos[s.target] ? hampered(pos, g.pos[s.target], at, foesOf(g, key).map(k => g.pos[k])) : '';   // long range, or shooting with a foe at your side (PD-370)
+      const edge = edges(g, key, s.target, ham.replace('next to you', 'too close')), adv = edge.adv.length > 0, dis = edge.dis.length > 0, why = [...edge.adv, ...edge.dis].join(', ');   // Dodge, Help, Hide (PD-413)
+      if (usesUp(g, key, s.target)) t.submit('g/struck', { key, target: s.target });
+      if (key[0] === 'c' && at.damageKey) { const r = pd.rollAttack(key.slice(2), at.key, adv || dis ? { adv, dis, why } : {}); total = r && r.ok ? r.total : d20(rng) + (at.bonus || 0); nat20 = r && r.nat20; nat1 = r && r.nat1; }
+      else { const n = adv === dis ? d20(rng) : Math[adv ? 'max' : 'min'](d20(rng), d20(rng)); total = n + (at.bonus || 0); nat20 = n === 20; nat1 = n === 1; }
       const cov = coverFor(g, key, pos, s.target), hit = nat20 || (!nat1 && total >= ac + cov.ac);
-      const arm = at.label && at.key !== 'improv' ? ` with ${String(at.label).replace(/\s*\(.*\)$/, '').replace(/ attack$/i, '').slice(0, 24)}${s.off ? ' (off hand)' : ''}` : s.off ? ' (off hand)' : '', how = dis ? ` (disadvantage: ${dis.replace('next to you', 'too close')})` : reaction ? ' (opportunity attack)' : '', behind = cov.ac ? `, which has ${cov.by}` : '';
+      const arm = at.label && at.key !== 'improv' ? ` with ${String(at.label).replace(/\s*\(.*\)$/, '').replace(/ attack$/i, '').slice(0, 24)}${s.off ? ' (off hand)' : ''}` : s.off ? ' (off hand)' : '', how = (s.ready ? ' (readied)' : reaction ? ' (opportunity attack)' : '') + (adv || dis ? ` (${edgeText(edge)})` : ''), behind = cov.ac ? `, which has ${cov.by}` : '';
       if (!hit) { say(`${name(key)} attacks ${name(s.target)}${arm}${behind}${how}: ${total} misses.`); toss(); continue; }   // the AC stays the DM's (run 8)
       if (key[0] === 'c' && at.damageKey) { const r = pd.rollAttack(key.slice(2), at.damageKey, isMonsterKey(key) || !/^dmg:/.test(at.damageKey) ? {} : { offhand: !!s.off }); dmg = r && r.ok ? r.total : 1; } else dmg = rollDice(nat20 ? critDice(at.dmg) : at.dmg, rng);
       const tt = s.target, res = pd.damageFor && at.type && !isAlly(tt) ? pd.damageFor(isMonsterKey(tt) ? { monster: baseName(tt.slice(2)) } : { cid: tt.slice(2) }, dmg, at.type, at.how) : null;   // resistance, immunity, vulnerability (PD-368)
@@ -212,6 +215,7 @@ export function tickBots(t, g, pd, state, opts = {}) {
       if (open.some(o => o.mover === key)) { h.seen = true; continue; }
       if (h.oa && !h.seen && Date.now() - h.at < 3000) continue;   // the prompt has not come back from the host yet
       if (Date.now() < h.due) continue;
+      if (h.moved && Date.now() - h.at < READY_WAIT && readyFor(g, key, k => reactionSpent(g, k))) continue;   // someone readied an attack for this: a moment to use it, or to let it pass
       held.delete(key); setTimeout(() => { const g1 = t.view().game; if (tidOf(g1) === h.tid) playTurn(t, g1, key, pd, { ...h.opts, steps: h.rest, all: h.all }); }, h.oa ? opts.delay ?? 700 : 0);
     } }
   if (g.dying && g.dying[k]) return;   // a dying character's turn is its death save, rolled above

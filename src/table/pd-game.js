@@ -10,6 +10,7 @@ import { reduceNpc, freeInFight, carriedBy } from './npc.js';
 import { reduceRest } from './rest.js';
 import { reduceVote } from './vote.js';
 import { reduceTries } from './tries.js';
+import { reduceStance } from './stance.js';
 import { targets, clean as cleanTpl, ABILITIES } from '../map/template.js';
 export const FEED_MAX = 200, IMG_MAX = 12000;
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
@@ -59,6 +60,8 @@ export const game = {
     if (rs !== undefined) return rs;
     const tr = reduceTries(g, op, ctx, {dm: g.dm || ctx.host, owns});   // PD-413
     if (tr !== undefined) return tr;
+    const sn = reduceStance(g, op, ctx, {dm: g.dm || ctx.host, owns, active: activeKey, spent: reactionSpent, round: roundOf});   // PD-413: Dodge, Help, Hide, Ready
+    if (sn !== undefined) return sn;
     const vt = reduceVote(g, op, ctx, {dm: g.dm || ctx.host});   // PD-362
     if (vt !== undefined) return vt;
     const out = game.reduceBase(g, op, ctx);

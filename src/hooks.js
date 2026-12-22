@@ -57,7 +57,7 @@ const weaponNamed = (ref, n) => { if (!ref || !ref.weapon) return null; const w 
 export function monsterInfo(m, ref) {
   if (!m) return null;
   const mods = {}; for (const a of ['str', 'dex', 'con', 'int', 'wis', 'cha']) mods[a] = Math.floor(((m.abilities && m.abilities[a]) ?? 10) / 2 - 5);
-  return { name: m.name, size: m.size || 'Medium', speed: walkSpeed(m.speed), speeds: speedsOf(m.speed), ac: m.ac, mods, attacks: (m.attacks || []).map(a => ({ name: a.name, ranged: /^ranged/i.test(a.kind || ''), thrown: /melee or ranged/i.test(a.kind || ''), range: /ranged/i.test(a.kind || '') ? rangeIn(weaponNamed(ref, a.name)) || (/^ranged/i.test(a.kind) ? 60 : 20) : 0, long: /ranged/i.test(a.kind || '') ? longIn(weaponNamed(ref, a.name)) : 0, toHit: a.toHit, damage: a.damage, type: a.type || '', reach: Number.isInteger(a.reach) ? a.reach : 5 })) };
+  return { name: m.name, size: m.size || 'Medium', speed: walkSpeed(m.speed), speeds: speedsOf(m.speed), ac: m.ac, mods, passive: Number.isInteger(m.passive) ? m.passive : 10 + mods.wis, attacks: (m.attacks || []).map(a => ({ name: a.name, ranged: /^ranged/i.test(a.kind || ''), thrown: /melee or ranged/i.test(a.kind || ''), range: /ranged/i.test(a.kind || '') ? rangeIn(weaponNamed(ref, a.name)) || (/^ranged/i.test(a.kind) ? 60 : 20) : 0, long: /ranged/i.test(a.kind || '') ? longIn(weaponNamed(ref, a.name)) : 0, toHit: a.toHit, damage: a.damage, type: a.type || '', reach: Number.isInteger(a.reach) ? a.reach : 5 })) };
 }
 /** The modifier a target adds to a saving throw: a character's sheet number, or a monster's ability modifier. */
 export function saveModOf(target, ability) {

@@ -15,7 +15,7 @@ function busy() {
   for (const cid of ['a', 'b']) g = red(g, 'g/seat', { bot: false, card: { cid, name: cid.toUpperCase(), hp: { cur: 9, max: 9 }, speed: 30 } });
   g = start(g); g = red(g, 'g/loot', { id: 'gem', x: 1, y: 2, label: 'a gem' }); g = red(g, 'g/take', { id: 'gem', key: 'c:a' }); g = red(g, 'g/loot', { id: 'cup', x: 6, y: 6, label: 'a cup' });
   g = red(g, 'g/hand', { key: 'c:a', act: 'drop', item: 'i1', name: 'Bow' }); g = red(g, 'g/move', { key: 'c:a', from: { x: 1, y: 1 }, path: [{ x: 1, y: 2 }] });
-  g = red(g, 'g/endturn', {}); g = red(g, 'g/move', { key: 'm:Orc 1', from: { x: 3, y: 1 }, path: [{ x: 4, y: 1 }, { x: 5, y: 1 }] }); const o = g.oa[0]; if (o) g = red(g, 'g/react', { id: o.id, take: true });
+  g = red(g, 'g/stance', { key: 'c:a', act: 'dodge' }); g = red(g, 'g/endturn', {}); g = red(g, 'g/move', { key: 'm:Orc 1', from: { x: 3, y: 1 }, path: [{ x: 4, y: 1 }, { x: 5, y: 1 }] }); const o = g.oa[0]; if (o) g = red(g, 'g/react', { id: o.id, take: true });
   g = red(g, 'g/act', { key: 'm:Orc 1', act: 'disengage' }); g = red(g, 'g/tpl', { shape: 'sphere', x: 9, y: 6, size: 5, spell: 'Burst', save: 'dex', dc: 12 }); g = red(g, 'g/fx', { key: 'c:b', dmg: 2, label: 'x' }); g = red(g, 'g/down', { key: 'c:b' }); return g;
 }
 // what a field does when the next fight starts, and when the party leaves for another map: 'new' = starts empty, 'keep' = goes along
@@ -31,7 +31,7 @@ test('@quick every field of the table has a policy for a new fight and for the n
   for (const k of ['use', 'reacted', 'loot', 'found', 'tpl', 'fx', 'dying', 'elog']) expect(empty(g[k]), `the busy fight should fill ${k}`).toBe(false);
   const next = start(red(g, 'g/enc', { stop: true })), away = red(g, 'g/leave', {});
   for (const [k, [fight, map]] of Object.entries(POLICY)) {
-    if (k === 'enc') { expect(next.enc).toMatchObject({ round: 1, turn: 0, acts: {}, queue: [] }); expect(next.enc.dropped || {}).toEqual({}); expect(next.enc.n).toBe(g.enc.n + 1); expect(away.enc).toBeNull(); continue; }
+    if (k === 'enc') { expect(next.enc).toMatchObject({ round: 1, turn: 0, acts: {}, queue: [] }); expect(next.enc.dropped || {}).toEqual({}); expect(empty(g.enc.stance), 'the busy fight should fill stance').toBe(false); expect(next.enc.stance).toEqual({}); expect(next.enc.n).toBe(g.enc.n + 1); expect(away.enc).toBeNull(); continue; }
     if (fight === 'new') expect(empty(next[k]), `${k} after a new fight`).toBe(true); if (map === 'new') expect(empty(away[k]), `${k} on the next map`).toBe(true);
     if (fight === 'keep' && !['pos', 'dying', 'fx'].includes(k)) expect(next[k], `${k} after a new fight`).toEqual(g[k]); if (map === 'keep') expect(away[k], `${k} on the next map`).toEqual(g[k]);
   }

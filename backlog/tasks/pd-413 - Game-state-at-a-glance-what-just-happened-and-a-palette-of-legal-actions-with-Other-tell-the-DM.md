@@ -6,7 +6,7 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-12-22T06:37:00Z'
-updated_date: '2026-12-22T08:20:00Z'
+updated_date: '2026-12-22T08:42:00Z'
 labels:
   - v5.1
 dependencies: []
@@ -36,4 +36,6 @@ Owner approved 2026-12-21: 3 or 4 likeliest actions plus More on a phone; the DM
 Step 1 done 2026-12-22: src/table/palette.js; three likeliest buttons, More with reasons, three event lines with 'What happened before'; people's own moves, Dash, Disengage and potions are told. Spec: tests/table-palette.spec.mjs (also checks the palette against the reducer). Next: Other, then Dodge, Help, Hide, Ready and spells.
 
 Step 2 done 2026-12-22: Other (src/table/tries.js, triespane.js). The DM's reply is a check with a DC, allow, or not possible, with the cost and what happens; nothing is spent until the DM rules. In a fight only for now: outside a fight Ask the DM is still the plain text line. Next: Dodge, Help, Hide, Ready, then spells.
+
+Step 3a done 2026-12-22: Dodge, Help, Hide and Ready (src/table/stance.js) with real effects on every attack roll made at the table, shown in the turn order and Describe. Spec: tests/table-stance.spec.mjs. Gaps: attacks rolled from the sheet do not use them, armour's Stealth disadvantage is not applied, bots do not use them, a Rogue's Cunning Action is not a bonus action yet. Next: spells.
 <!-- SECTION:NOTES:END -->

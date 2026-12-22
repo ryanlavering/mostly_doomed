@@ -6,6 +6,7 @@ import { seatJoined, rescued, putDown, isAlly } from './npc.js';
 import { seen } from '../map/grid.js';
 import { fits, overlaps, pathCost } from '../map/path.js';
 import { awardOf } from './xp.js';
+import { turnStance, dropStance } from './stance.js';
 
 export const isMonsterKey = k => typeof k === 'string' && k[0] === 'm';
 /** Down, dying, stable or dead: such a creature neither blocks the way (its space is difficult ground, SRD: moving through an incapacitated creature) nor takes opportunity attacks. */
@@ -81,7 +82,7 @@ const passTurn = (g, e = g.enc) => {
   let nx = nextLive(e, e.turn, g.pos, g.dying); if (!nx) return {...g, enc: e};
   if (nx.wrapped && (e.join || []).length) { e = seatJoined(e); nx = {...nextLive(e, -1, g.pos, g.dying), wrapped: true}; }   // a new round: late arrivals take their place in the order
   const k = e.order[nx.turn], x = g.dying && g.dying[k];
-  return {...g, reacted: without(g.reacted, k), enc: {...e, turn: nx.turn, round: e.round + (nx.wrapped ? 1 : 0), acts: {}}, ...(x && x.st === 'dying' ? {dying: {...g.dying, [k]: {...x, due: true}}} : {})};
+  return turnStance({...g, reacted: without(g.reacted, k), enc: {...e, turn: nx.turn, round: e.round + (nx.wrapped ? 1 : 0), acts: {}}, ...(x && x.st === 'dying' ? {dying: {...g.dying, [k]: {...x, due: true}}} : {})}, k);
 };
 /** The dying when a fight is over: anyone still standing sees to them (and the list says so); with nobody up, they go on rolling death saves, one after another, unless the DM steps in (run 7 friction 028: they were silently saved). */
 const tend = g => {
@@ -155,7 +156,7 @@ export function reduceEnc(g, op, ctx, h) {   // h: {dm, owns(g, a, key), keyOk}
       if (!rows.length) return g;
       rows.sort((x, y) => y.total - x.total);   // stable: ties keep submitted order (the DM breaks them)
       const n = (g.combats | 0) + 1;   // each fight has its number: turn ids repeat from fight to fight, so nothing kept by turn or round may outlive one (run 10 friction 017: movement used in the last fight was still counted)
-      return {...g, combats: n, use: {}, oa: [], enc: {...e, n, phase: 'combat', order: rows.map(r => r.key), init: Object.fromEntries(rows.map(r => [r.key, r.total])), turn: 0, round: 1, acts: {}, queue: []}, reacted: {}, award: null};   // the next fight starts: an unclaimed offer for the last one is gone
+      return {...g, combats: n, use: {}, oa: [], enc: {...e, n, phase: 'combat', order: rows.map(r => r.key), init: Object.fromEntries(rows.map(r => [r.key, r.total])), turn: 0, round: 1, acts: {}, stance: {}, queue: []}, reacted: {}, award: null};   // the next fight starts: an unclaimed offer for the last one is gone
     }
     case 'g/eact': {   // spend the action or bonus action; only the token whose turn it is
       if (!e || e.phase !== 'combat' || !['action', 'bonus'].includes(d.act) || activeKey(g) !== d.key || !(isDM || h.owns(g, a, d.key))) return g;
@@ -187,7 +188,7 @@ export function reduceEnc(g, op, ctx, h) {   // h: {dm, owns(g, a, key), keyOk}
       if (!isDM || !e || e.phase !== 'combat' || !g.pos[d.key] || !e.order.includes(d.key)) return g;
       const wasActive = activeKey(g) === d.key;
       { const nk = Object.keys(g.npcs || {}).find(n => g.npcs[n].by === d.key); if (nk) g = putDown(g, nk, openCell); }   // whoever falls drops the one they carry
-      let e2 = {...e, down: {...e.down, [d.key]: true}}, g2 = {...g, enc: e2};
+      g = dropStance(g, d.key); let e2 = {...g.enc, down: {...e.down, [d.key]: true}}, g2 = {...g, enc: e2};
       if (d.key[0] === 'c' && !(g.dying && g.dying[d.key])) g2 = say({...g2, dying: {...(g.dying || {}), [d.key]: d.dead === true ? {s: 0, f: 3, st: 'dead', due: false} : {s: 0, f: 0, st: 'dying', due: false}}}, `${cname(g, d.key)} is ${d.dead === true ? 'killed outright' : 'down and dying'}.`);
       const ended = checkEnd(g2); if (ended !== g2) return ended;   // the fight is over or lost: nobody's turn
       return wasActive ? passTurn(g2) : g2;

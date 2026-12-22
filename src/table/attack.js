@@ -4,6 +4,7 @@ import { foesOf } from './bots.js';
 import { meOf, playTurn, coverFor } from './botrun.js';
 import { gap, whyNot, hampered } from './range.js';
 import { tidOf } from './encounter.js';
+import { edges, edgeText } from './stance.js';
 
 const handsFor = (key, pd) => key[0] === 'c' && pd && pd.handsOf ? pd.handsOf(key.slice(2)) || [] : [];
 /** The weapons a character may attack with as a bonus action right now: the action attacked with a light melee weapon and a different one is in the other hand (SRD, two-weapon fighting). */
@@ -14,7 +15,7 @@ export function offHand(g, key, pd) {
 }
 
 /** The attack the strip shows and the Attack button makes. `want` = {attack, target}, the person's own choice; what is not chosen is worked out: the nearest foe in reach, no disadvantage if it can be helped.
-    Returns {attacks, foes: [{k, d}], attack, target, dis, cover} and `why` when it cannot be made. `off` = the off-hand attack. */
+    Returns {attacks, foes: [{k, d}], attack, target, dis, edge (what gives advantage or disadvantage, in words), cover} and `why` when it cannot be made. `off` = the off-hand attack. */
 export function pickAttack(g, key, pd, want = {}, off = false) {
   const me = meOf(g, key, pd), here = g.pos[key], foes = here ? foesOf(g, key).map(k => ({ k, d: gap(here, g.pos[k]) })).sort((a, b) => a.d - b.d || (a.k < b.k ? -1 : 1)) : [];
   const offs = off ? offHand(g, key, pd).map(h => h.key) : null;
@@ -26,17 +27,18 @@ export function pickAttack(g, key, pd, want = {}, off = false) {
   const near = foes.map(f => g.pos[f.k]), no = (f, x) => whyNot(g.map, here, g.pos[f.k], x, true), dis = (f, x) => hampered(here, g.pos[f.k], x, near);
   const wa = atks.find(x => x.key === want.attack), wf = foes.find(f => f.k === want.target), as = wa ? [wa] : atks, fs = wf ? [wf] : foes;
   const melee = (f, x) => !x.ranged && f.d <= (x.reach || 5);
-  for (const ok of [(f, x) => !dis(f, x), () => true]) for (const f of fs) { const can = as.filter(x => !no(f, x) && ok(f, x)), a = can.find(x => melee(f, x)) || can[0]; if (a) return { ...out, attack: a, target: f.k, dis: dis(f, a), cover: coverFor(g, key, here, f.k) }; }
+  for (const ok of [(f, x) => !dis(f, x), () => true]) for (const f of fs) { const can = as.filter(x => !no(f, x) && ok(f, x)), a = can.find(x => melee(f, x)) || can[0]; if (a) return { ...out, attack: a, target: f.k, dis: dis(f, a), edge: edgeText(edges(g, key, f.k, dis(f, a))), cover: coverFor(g, key, here, f.k) }; }
   const f = fs[0], a = as[0], res = { ...out, attack: a, target: f.k, dis: '' };
   if (as.some(x => /wall/.test(no(f, x) || ''))) return { ...res, why: `No clear line to ${wf ? 'that foe' : 'the nearest foe'}: a wall or a closed door is in the way.` };
   return { ...res, why: wf ? `Out of reach: that foe is ${f.d} ft away.` : `Nothing in reach: the nearest foe is ${f.d} ft away.` };
 }
 
 let last = { id: '', at: 0 };
-export function attackNow(t, g, key, pd, say = () => {}, want = {}, off = false) {
+export function attackNow(t, g, key, pd, say = () => {}, want = {}, off = false, ready = false) {   // ready: the attack readied on an earlier turn, made with the reaction
   const p = pickAttack(g, key, pd, want, off);
   if (p.why) { say(p.why, true); return false; }   // true: for this person only, not the table's event list
-  const id = `${tidOf(g)}|${key}|${off}`; if (last.id === id && Date.now() - last.at < 2500) return false; last = { id, at: Date.now() };   // a double tap is one attack, even before the host has answered
-  playTurn(t, g, key, pd, { say, steps: [{ t: 'attack', target: p.target, attack: p.attack.key, ...(off ? { off: true } : {}) }] });
+  const id = `${tidOf(g)}|${key}|${off}|${ready}`; if (last.id === id && Date.now() - last.at < 2500) return false; last = { id, at: Date.now() };   // a double tap is one attack, even before the host has answered
+  if (ready) t.submit('g/ready', { key, act: 'go' });
+  playTurn(t, g, key, pd, { say, reaction: ready, steps: [{ t: 'attack', target: p.target, attack: p.attack.key, ...(off ? { off: true } : {}), ...(ready ? { ready: true } : {}) }] });
   return true;
 }

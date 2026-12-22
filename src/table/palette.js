@@ -1,8 +1,9 @@
 /* PD-413: what a character can do right now, in one place: the palette on the strip shows it, and a spec checks it against the reducer. Pure (no DOM, no dice).
    legalActions(g, key, pd) -> [{id, group: 'action'|'bonus'|'free', label, ok, why, weight, ...data}]. Things that do not apply (no captive next to you) are left out; standard things that cannot be done now stay, with the reason. */
-import { activeKey, isOut } from './encounter.js';
+import { activeKey, isOut, reactionSpent } from './encounter.js';
 import { pickAttack, offHand } from './attack.js';
-import { gap } from './range.js';
+import { gap, rangeOf } from './range.js';
+import { beside, watchers } from './stance.js';
 import { foesOf } from './bots.js';
 import { plainName } from './npc.js';
 import { kindAt } from '../map/grid.js';
@@ -21,6 +22,13 @@ export function legalActions(g, key, pd, want = {}) {
   if (pd && pd.hasPotion && ch && pd.hasPotion(ch.id)) add('action', 'potion', 'Drink potion', { why: act(hp >= 1 ? 'You are at full HP.' : ''), weight: hp <= 0.5 ? 90 : 20 });
   add('action', 'disengage', 'Disengage', { why: act(use.dis ? 'You have already disengaged.' : ''), weight: close ? 60 : 5 });
   add('action', 'dash', 'Dash', { why: act(use.dash ? 'You have already dashed.' : ''), weight: a.why && !close ? 70 : 10 });
+  add('action', 'dodge', 'Dodge', { why: act(), weight: close ? (hp <= 0.5 ? 55 : 15) : 4, data: { hint: 'Attacks on you have disadvantage' } });
+  const by = beside(g, key), pals = Object.keys(g.pos).some(k => k !== key && k[0] !== 'm' && !isOut(g, k));
+  if (by.length && pals) for (const f of by) add('action', 'help:' + f, `Help against ${f.slice(2)}`, { why: act(), weight: a.why ? 50 : 12, data: { on: f, hint: 'The next attack on it has advantage' } });
+  else add('action', 'help', 'Help', { why: act(pals ? 'No foe is next to you.' : 'Nobody is there to help.') });
+  const eyes = watchers(g, key); add('action', 'hide', 'Hide', { why: act(eyes.length ? `${eyes[0].slice(2)} can see you.` : ''), weight: 30, data: { hint: 'Roll Stealth: your next attack has advantage' } });
+  const shots = (a.attacks || []).filter(x => !x.slot), ft = shots.length ? Math.max(...shots.map(rangeOf)) : 0;
+  add('action', 'ready', 'Ready an attack', { why: act(!ft ? 'No attack to ready.' : reactionSpent(g, key) ? 'Your reaction is used.' : ''), weight: a.why ? 35 : 2, data: { ft, hint: 'Attack later, with your reaction' } });
   const off = offHand(g, key, pd)[0], two = off ? pickAttack(g, key, pd, want, true) : null;
   if (off) add('bonus', 'offhand', `Off-hand: ${off.name}`, { why: two.why || '', weight: two.why ? 0 : 95 });
   else if (pd && pd.handsOf && (pd.handsOf(key.slice(2)) || []).filter(h => h.kind === 'weapon' && h.state === 'held' && h.light && !h.ranged).length > 1) add('bonus', 'offhand', 'Off-hand attack', { why: u.bonus ? BSPENT : 'Attack with one light weapon first.' });

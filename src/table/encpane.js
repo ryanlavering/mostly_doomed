@@ -2,6 +2,7 @@
 import { combatants, isOut } from './encounter.js';
 import { host } from './host.js';
 import { hpControl } from './hppane.js';
+import { stanceWords } from './stance.js';
 import { takeRest } from './restpane.js';
 import { nowState, sceneChecklist } from './now.js';
 import { playTurn, paceOf } from './botrun.js';
@@ -142,7 +143,7 @@ export function renderEnc({ table: t, g, me, isDM, $ }) {
     kids.push($('p', { class: 'muted' }, isDM ? 'Rolling initiative for the party and the monsters in view…' : 'The DM is rolling initiative.'));
   } else {
     const act = e.order[e.turn], mine = isDM || mineKey(g, me, act), u = e.acts[act] || {};
-    for (const k of e.order) { const [hpb, hpe] = hpControl({ table: t, g, me, isDM, pd: host(), $ }, k); kids.push($('div', { class: 'prow' + (k === act ? ' act' : '') + (e.down[k] ? ' away' : '') }, $('div', { class: 'nm' }, who(k)), $('span', { class: 'st' }, String(e.init[k])), hpb,
+    for (const k of e.order) { const [hpb, hpe] = hpControl({ table: t, g, me, isDM, pd: host(), $ }, k); kids.push($('div', { class: 'prow' + (k === act ? ' act' : '') + (e.down[k] ? ' away' : '') }, $('div', { class: 'nm' }, who(k), ...stanceWords(g, k).map(w => $('span', { class: 'chip', 'data-stance': '' }, w))), $('span', { class: 'st' }, String(e.init[k])), hpb,
       isDM && !e.down[k] ? $('button', { class: 'small', onclick: () => t.submit('g/down', { key: k }) }, k[0] === 'm' ? 'Down / fled' : 'Down') : null)); if (hpe) kids.push(hpe); }
     const stripHas = new Set(nowState(g, me, { isDM, autoMon: autopilotOn(g) }).actions.map(a => a.id));   // the Now strip owns the buttons it offers; the card keeps only the DM's override for a seat the strip does not play
     if (stripHas.has('end-turn')) { /* in the Now strip */ } else if (mine) kids.push($('div', { class: 'row' }, $('button', { class: 'small', disabled: u.action ? '' : null, onclick: () => t.submit('g/eact', { key: act, act: 'action' }) }, u.action ? 'Action used' : 'Use action'),

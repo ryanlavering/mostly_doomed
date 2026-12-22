@@ -1,5 +1,6 @@
 /* v5.2 map pane: a 2D canvas in the Table drawer (docs/design/v5.2-map.md, JC-129). Players see the projected map from the op log;
    the DM edits the FULL map, stored on this device only (localStorage, never an op) and publishes projectMap() as g/map. Tap-tap movement with a priced path preview. */
+import { stanceWords } from '../table/stance.js';
 import { designFog } from './provisional.js';
 import * as hist from './undo.js';
 import { makeMap, setKind, kindAt, encode, decode, seen, blocks } from './grid.js';
@@ -301,7 +302,7 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
   };
   /* PD-415: what is on a square, by hover or with Describe on. Read afresh each time: HP and conditions move on while the pointer rests. */
   const about = key => {
-    const g1 = t.view().game, row = ((g1.proj && g1.proj.rows) || []).find(r => r.name === key.slice(2)), down = isOut(g1, key), conds = condsFor(key);
+    const g1 = t.view().game, row = ((g1.proj && g1.proj.rows) || []).find(r => r.name === key.slice(2)), down = isOut(g1, key), conds = [...condsFor(key), ...stanceWords(g1, key)];
     if (key[0] === 'c') { const c = (Object.values(g1.cards).find(q => q.card.cid === key.slice(2)) || { card: {} }).card, dy = (g1.dying || {})[key]; return { name: c.name, what: [c.species, c.cls, c.level].filter(Boolean).join(' '), hp: c.hp ? `${c.hp.cur}/${c.hp.max} HP` : '', state: [c.ac != null ? `AC ${c.ac}` : '', dy ? { dying: 'dying', stable: 'unconscious but stable', dead: 'dead' }[dy.st] : ''].filter(Boolean).join(', '), conds }; }
     if (isAlly(key)) { const n = (g1.npcs || {})[key] || {}; return { name: key.slice(2), what: 'rescued ally', hp: n.hp ? `${n.hp.cur}/${n.hp.max} HP` : '', state: down ? 'unconscious' : '', conds }; }
     const bag = isDM && host() && host().bag, own = bag && ((bag.init && bag.init.rows) || []).find(r => r.name === key.slice(2));   // the numbers are the DM's; players get the health band they already see in the list
