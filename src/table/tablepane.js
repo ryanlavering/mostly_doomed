@@ -27,6 +27,7 @@ import { allySave, isAlly } from './npc.js';
 import { damageRow } from './spellpane.js';
 import { renderVote, renderAsk } from './votepane.js';
 import { renderNow, stripNote } from './nowpane.js';
+import { packSheets, takeSheets, sendHome } from './handover.js';
 import { registerGuard } from './hands.js';
 import { initials, lettersFor } from './initials.js';
 import { loadStore, restoreSnap, captureNow, autoSnapshot, deleteSnap } from './snapctl.js';
@@ -257,7 +258,7 @@ function renderGame({ table: t, view, $ }) {
     if (held && !(mine && mine.card.cid === want)) B.held.push($('div', { class: 'card' }, $('p', { class: 'muted' }, `${held[1].card.name} is already played by ${nameOf(held[0])} on another device.`),
       g.claims.some(c => c.a === me && c.cid === want) ? $('p', {}, 'Waiting for the DM to confirm…') : $('button', { onclick: () => t.submit('g/claim', { cid: want }) }, 'Ask the DM to move it here'))); }
   if (inbox.offer) B.needs.push($('div', { class: 'card', 'data-pending': '' }, $('p', {}, `${nameOf(inbox.offer.from)} wants to hand you the DM role, with the tracker.`),
-    $('div', { class: 'row' }, $('button', { onclick: () => { const o = inbox.offer; inbox.offer = null; applyInit(o.init); importLocal(t, o.map); t.whisper(o.from, { t: 'ack' }); t.emit('state'); } }, 'Accept'), $('button', { class: 'small', onclick: () => { inbox.offer = null; t.emit('state'); } }, 'Decline'))));
+    $('div', { class: 'row' }, $('button', { onclick: () => { const o = inbox.offer; inbox.offer = null; applyInit(o.init); importLocal(t, o.map); takeSheets(t, t.view().game, o.sheets, pd()); t.whisper(o.from, { t: 'ack' }); t.emit('state'); } }, 'Accept'), $('button', { class: 'small', onclick: () => { inbox.offer = null; t.emit('state'); } }, 'Decline'))));
   /* requests */
   if (isDM) {
     if (!isDM && g.restored && inbox.seenRestore !== g.restored.at) B.needs.push($('div', { class: 'card', 'data-pending': '', 'data-restored': '', role: 'status' }, $('p', {}, `The DM put the table back to "${g.restored.label}".`), $('button', { class: 'small', onclick: () => { inbox.seenRestore = g.restored.at; t.emit('state'); } }, 'OK')));
@@ -271,7 +272,7 @@ function renderGame({ table: t, view, $ }) {
     if (others.length) {   // the drawer is rebuilt on every op, so the chosen person is kept in inbox.handTo (a redraw between choosing and tapping used to blank the select and the tap did nothing)
       const sel = $('select', { 'aria-label': 'Hand over DM role', onchange: () => { inbox.handTo = sel.value; inbox.handNote = ''; } }, $('option', { value: '' }, 'Hand over the DM role to…'), ...others.map(m => $('option', Object.assign({ value: m.uid }, m.uid === inbox.handTo ? { selected: '' } : {}), m.name)));
       const send = to => { if (!to) { inbox.handNote = 'Choose who gets the DM role first.'; t.emit('state'); return; }
-        const ok = t.whisper(to, { t: 'offer', map: exportLocal(t), init: (pd().bag.init) || { rows: [], turn: 0, round: 1 } });
+        const ok = t.whisper(to, { t: 'offer', map: exportLocal(t), sheets: packSheets(t, t.view().game, pd()), init: (pd().bag.init) || { rows: [], turn: 0, round: 1 } });
         if (ok) { inbox.pendingTo = to; inbox.handNote = ''; } else inbox.handNote = `${nameOf(to)} is not reachable right now, so nothing was sent. Try again in a moment.`;
         t.emit('state'); };
       B.device.push($('div', { class: 'card' }, sel, $('div', { class: 'row' }, $('button', { class: 'small', onclick: () => send(sel.value || inbox.handTo) }, 'Hand over')),
@@ -291,14 +292,14 @@ function renderGame({ table: t, view, $ }) {
 }
 
 function wireWhispers(table) {
-  table.game.leaveHandoff = (tb, to) => { if (tb.whisper(to, { t: 'offer', map: exportLocal(tb), init: (pd().bag.init) || { rows: [], turn: 0, round: 1 } })) { inbox.pendingTo = to; inbox.leaveAfter = to; tb.emit('state'); } else throw new Error('they are not reachable'); };   // the Leave flow's automatic hand-over (PD-348): the same offer as More > This device, and the DM leaves on the ack
+  table.game.leaveHandoff = (tb, to) => { if (tb.whisper(to, { t: 'offer', map: exportLocal(tb), sheets: packSheets(tb, tb.view().game, pd()), init: (pd().bag.init) || { rows: [], turn: 0, round: 1 } })) { inbox.pendingTo = to; inbox.leaveAfter = to; tb.emit('state'); } else throw new Error('they are not reachable'); };   // the Leave flow's automatic hand-over (PD-348): the same offer as More > This device, and the DM leaves on the ack
   table.on('refused', ({ k }) => { const v = table.view(), g = v.game; if (g && g.halt && v.me !== (g.dm || v.host) && HELD_OPS.has(k)) stripNote(table, PAUSED); });   // P17-2: nothing done while paused is dropped without a word
   table.on('whisper', (from, d) => {
     if (!d || typeof d !== 'object') return;
     const v2 = table.view(), who = (v2.members.find(m => m.uid === from) || {}).name || 'Player', dm2 = v2.game.dm || v2.host;
     if (d.t === 'bgreq' || d.t === 'bg') { bgWhisper(table, from, d, dm2, v2.me); return; }
     if (d.t === 'secret' && dm2 === v2.me) { const roll = publicRoll({ ...d.roll, secret: false }) || {}; inbox.secrets.push({ who, roll }); stripNote(table, `${who} rolled in secret: ${roll.total}${roll.label ? ` (${roll.label})` : ''}. It is kept under Rolls.`); }   // only the DM keeps these
-    else if (d.t === 'offer' && from === dm2 && d.init && Array.isArray(d.init.rows)) inbox.offer = { from, init: d.init, map: d.map };
+    else if (d.t === 'offer' && from === dm2 && d.init && Array.isArray(d.init.rows)) inbox.offer = { from, init: d.init, map: d.map, sheets: d.sheets };
     else if (d.t === 'ack' && inbox.pendingTo === from && dm2 === v2.me) { inbox.pendingTo = null; table.submit('g/dm', { to: from }); if (inbox.leaveAfter === from) { inbox.leaveAfter = null; setTimeout(() => table.leave(), 400); } }   // the leave flow: go once the new DM has the role
     table.emit('state');
   });
@@ -357,6 +358,7 @@ function tick() {
     const q = g.enc.queue[0], e = Object.values(g.cards).find(c => !c.away && 'c:' + c.card.cid === q.key);
     if (e && e.bot && last.rel !== q.id) { last.rel = q.id; setTimeout(() => { try { const cur = table.view().game; if (cur.enc && cur.enc.queue[0] && cur.enc.queue[0].id === q.id) table.submit('g/qgo', {}); } catch {} }, 600); }
   }
+  sendHome(table, dm === me, pd());   // the bots' sheets that came with the DM role go when it does (P29-3)
   if (dm === me) for (const [id, c] of Object.entries(g.cards)) if (c.seat && !c.away) {   // run-1 F5: a seat held by this device is republished when its HP or conditions change, so the table, the strip and snapshots see them (they were frozen at the moment of seating)
     const ch = (bag.characters || []).find(x => x.id === c.card.cid); if (!ch) continue;
     const card = cardFor(ch), sg = JSON.stringify(card), sl = last.seatSig || (last.seatSig = {});

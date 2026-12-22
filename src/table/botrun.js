@@ -263,8 +263,8 @@ export function tickBots(t, g, pd, state, opts = {}) {
       if (hp0 && hp0.max > 0 && hp0.cur <= 0 && !(g.fx || []).some(f => f.key === k && f.kind === 'heal')) t.submit('g/down', { key: k });   // a heal on its way (a natural 20 on a death save) is not a second fall
     }
     if (isDM0) for (const f of g.fx || []) {   // a heal for a bot this device holds has nobody to tap it: applied here, once
-      const e = entryOf(g, f.key); if (f.kind !== 'heal' || !e || !e[1].bot || !e[1].seat || done[f.id] || !pd || !pd.healChar || !((pd.bag && pd.bag.characters) || []).some(c => c.id === f.key.slice(2))) continue;
-      done[f.id] = 1; pd.healChar(f.key.slice(2), f.n); t.submit('g/fxdone', { id: f.id });
+      const e = entryOf(g, f.key); if (!['heal', 'damage'].includes(f.kind) || !e || !e[1].bot || !e[1].seat || done[f.id] || !pd || !pd.healChar || !((pd.bag && pd.bag.characters) || []).some(c => c.id === f.key.slice(2))) continue;
+      done[f.id] = 1; if (f.kind === 'heal') pd.healChar(f.key.slice(2), f.n); else hurt(g, f.key, f.n, pd, t, true); t.submit('g/fxdone', { id: f.id });   // damage too: laid down while its sheet was on another device (P29-3)
     }
     for (const [k, x] of Object.entries(g.dying || {})) {
       if (x.st === 'dead') continue;   // HP on the sheet does not undo a death: the DM does, on purpose
