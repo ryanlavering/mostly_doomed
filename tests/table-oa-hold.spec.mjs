@@ -60,7 +60,7 @@ test('no Cure Wounds in the turn of a Healing Word', () => {
 
 test('an opportunity attack is melee: a bow in hand means an unarmed strike (run 8 friction 016)', () => {
   const T = table(), bow = { key: 'atk:b', label: 'Shortbow', ranged: true, range: 80, bonus: 5, damageKey: 'dmg:b' }; T.pd.attacksOf = () => [bow];
-  T.pd.bag.characters[0].stats = { str: 14 };
+  T.pd.bag.characters[0].stats = { str: { base: 14 } };
   expect(oaAttack(T.g(), 'c:a', T.pd)).toMatchObject({ key: 'unarmed', label: 'Unarmed strike', bonus: 4, dmg: 3 });
   T.pd.attacksOf = () => [bow, { key: 'atk:d', label: 'Dagger', reach: 5, bonus: 4, damageKey: 'dmg:d' }]; expect(oaAttack(T.g(), 'c:a', T.pd).label).toBe('Dagger');
   T.pd.attacksOf = () => [bow]; const rolled = []; T.pd.rollAttack = (id, k) => { rolled.push(k); return { ok: true, total: 30 }; };

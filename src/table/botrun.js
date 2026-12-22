@@ -1,6 +1,7 @@
 /* PD-342 E5: the DM device plays bot turns. Reads the table state, asks bots.js for a plan, turns steps into ops and rolls.
    pd = host() (bag, save, attacksOf, rollAttack, monsterInfo). Humans' characters are never edited here: a hit on one is a note for its player. */
 import { rollCheck } from './exam.js';
+import { modOf } from '../characters.js';
 import { plan, foesOf } from './bots.js';
 import { whyNot, gap, clear, hampered, coverOf } from './range.js';
 import { edges, edgeText, usesUp, readyFor, standCost, sheetProne, halfSpeed, offSheet, condsIn, helpless, slowed, noHealing, riderOf, READY_WAIT } from './stance.js';
@@ -93,7 +94,7 @@ const held = new Map();
 /** The attack an opportunity allows: melee only (SRD), so the first melee attack, else an unarmed strike (1 + Strength), never a bow (run 8 friction 016). */
 export function oaAttack(g, key, pd) {
   const me = meOf(g, key, pd), melee = (me.attacks || []).find(x => !x.ranged && !x.spell); if (melee) return melee;
-  const ch = ((pd.bag && pd.bag.characters) || []).find(c => c.id === key.slice(2)), info = isMonsterKey(key) ? pd.monsterInfo(baseName(key.slice(2))) || {} : {}, str = isMonsterKey(key) ? (info.mods || {}).str || 0 : Math.floor((((ch && ch.stats) || {}).str ?? 10) / 2 - 5), level = Number((ch && ch.level) || ((entryOf(g, key) || [0, { card: {} }])[1].card || {}).level) || 1;
+  const ch = ((pd.bag && pd.bag.characters) || []).find(c => c.id === key.slice(2)), info = isMonsterKey(key) ? pd.monsterInfo(baseName(key.slice(2))) || {} : {}, str = isMonsterKey(key) ? (info.mods || {}).str || 0 : ch ? modOf(ch, 'str') || 0 : 0, level = Number((ch && ch.level) || ((entryOf(g, key) || [0, { card: {} }])[1].card || {}).level) || 1;
   return { key: 'unarmed', label: 'Unarmed strike', type: 'bludgeoning', how: { weapon: true }, reach: 5, bonus: str + 2 + Math.floor((level - 1) / 4), dmg: Math.max(1, 1 + str) };
 }
 /** The reactor's opportunity attack, made where the mover was when it left the reach (so cover counts from there; run 13): rolled against AC, damage applied, reaction spent. False when there is nothing to roll (the reaction is spent anyway). */

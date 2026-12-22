@@ -14,8 +14,8 @@ function table() {
 const ask = (g, mod) => red(g, 'g/dreq', { key: 'c:a', act: 'unlock', x: 2, y: 1, ...(mod === undefined ? {} : { mod }) }, 'p1');
 
 test('@quick the bonus: Dexterity, plus proficiency for a rogue or a criminal', () => {
-  const b = c => lockBonus({ characters: [{ id: 'a', stats: { dex: 16 }, level: 1, ...c }] }, 'c:a');
-  expect([b({ class: 'Wizard' }), b({ class: 'Rogue' }), b({ class: 'Rogue', level: 5 }), b({ class: 'Bard', background: 'Criminal' }), b({ class: 'Fighter', stats: { dex: 8 } }), lockBonus({ characters: [] }, 'c:a')]).toEqual([3, 5, 6, 5, -1, undefined]);
+  const b = c => lockBonus({ characters: [{ id: 'a', stats: { dex: { base: 16 } }, level: 1, ...c }] }, 'c:a');
+  expect([b({ class: 'Wizard' }), b({ class: 'Rogue' }), b({ class: 'Rogue', level: 5 }), b({ class: 'Bard', background: 'Criminal' }), b({ class: 'Fighter', stats: { dex: { base: 8 } } }), lockBonus({ characters: [] }, 'c:a')]).toEqual([3, 5, 6, 5, -1, undefined]);
   expect([cleanDc(18), cleanDc(0), cleanDc('x'), cleanDc(99)]).toEqual([18, 13, 13, 13]);
 });
 test('@quick the DM\'s device rolls with the sent bonus against the DM\'s DC; the roll is in the feed, the DC is not told', async () => {
@@ -24,7 +24,7 @@ test('@quick the DM\'s device rolls with the sent bonus against the DM\'s DC; th
   const go = (room, mod, lockDc, die) => { let g = ask(table(), mod); const t = { meta: { roomId: room }, view: () => ({ me: 'dm', game: g }), submit: (k, d) => { g = red(g, k, d); }, emit() {} };
     putRawLocal(t, JSON.stringify({ enc: encode(map()), unrevealed: [], secret: [], label: 'T', ...(lockDc ? { lockDc } : {}) })); resolveDoors(t, g, () => (die - 1) / 20); return { t, g, open: loadLocal(t).cells[1 * 8 + 2] === 'D', dc: loadLocal(t).lockDc }; };
   const a = go('l1', 5, 18, 13); expect(a.open).toBe(true); expect(a.g.dlog.at(-1).msg).toBe('Vex picks the lock (18).'); expect(a.g.feed.at(-1)).toMatchObject({ label: 'Vex tries the lock', notation: 'd20+5', total: 18, faces: [13] });
-  const b = go('l2', 4, 18, 13); expect(b.open).toBe(false); expect(b.dc).toBe(18); expect([b.g.dlog.at(-1).msg, b.g.feed.at(-1).detail].join()).toBe('Vex fails to pick the lock (17).,It stays shut.');
+  const b = go('l2', 4, 18, 13); expect(b.open).toBe(false); expect(b.dc).toBe(18); expect([b.g.dlog.at(-1).msg, b.g.feed.at(-1).detail].join()).toBe('Vex fails to pick the lock (17).,d20: 13, +4. It stays shut.');
   const rec = exportLocal(b.t); expect(rec.lockDc).toBe(18); importLocal(a.t, rec); expect(loadLocal(a.t).lockDc).toBe(18);
   expect(go('l3', -1, 0, 14).open).toBe(true); expect(go('l4', undefined, 0, 12).open).toBe(false);
 });
