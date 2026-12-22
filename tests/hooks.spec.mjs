@@ -42,6 +42,14 @@ test('H1/H2/H5: rollAttack goes through the sheet and the log; rollSave works fo
   expect(after.t.turn).toBe(1); expect(after.ev).toEqual([{ round: 1, turn: 1, name: 'Hooky', cid }]);
 });
 
+test('P22-1: a critical the table knows of doubles the damage dice once, also after a natural 20 has armed it, and only for that roll', async ({ app }) => {
+  await app.open({ seed: 7 });
+  const r = await app.run(pd => { const o = pd.charOps; o.list().slice().forEach(c => o.remove(c.id)); const id = o.create('Critty'); o.edit(id, { class: 'Fighter', level: 3, stats: { str: { base: 16 } } }); o.addItem(id, { name: 'Longsword', type: 'melee', equipped: true });
+    const k = pd.attacksOf(id).find(a => a.label.startsWith('Longsword')).damageKey, dice = o => { const r = pd.rollAttack(id, k, o); return r.ok && pd.bag.log.at(-1).notation; };
+    const plain = dice({}), crit = dice({ crit: true }), after = dice({}); const c = pd.charOps.list()[0]; o.edit(id, { active: { ...(c.active || {}), ['crit:' + k]: true } }); return { plain, crit, after, both: dice({ crit: true }), last: dice({}) }; });
+  const n = x => +/(\d*)d/.exec(x)[1] || 1; expect(n(r.crit)).toBe(2 * n(r.plain)); expect(r.after).toBe(r.plain); expect(r.both).toBe(r.crit); expect(r.last).toBe(r.plain);
+});
+
 test('@quick H6/H7 helpers: resistance by type (Rage, Dwarf, vulnerability cancels), spell areas read from the text', () => {
   const rage = resistancesOf({ species: 'Hill Dwarf', active: { rage: true } });
   expect(damageTaken(9, 'slashing', rage)).toEqual({ applied: 4, why: 'resistant' }); expect(damageTaken(9, 'poison', rage).applied).toBe(4); expect(damageTaken(9, 'fire', rage)).toEqual({ applied: 9, why: '' });

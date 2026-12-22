@@ -279,9 +279,8 @@ const QUEUED = 'Move queued. The DM releases it; you can take it back below the 
 export function aimSpell(t, s) { st.aim = { shape: s.shape, size: s.size, save: s.save, dc: s.dc, spell: s.name, x: null, y: null, dir: 0, cast: s }; st.sel = null; t.emit('state'); bring('[data-spellform]', 'start'); }
 export function mapNote(text) { st.hint = String(text || ''); bring('.mapstatus', 'start'); }   // the strip (with the note) sits above the board: scroll to it, not to the board (run 14 P2)
 const scrollKeyOf = m => m ? m.w + 'x' + m.h + '|' + (m.label || '') + '|' + st.roomKey : '';
+function newBoard(m) { const key = scrollKeyOf(m); if (st.scrollKey !== key) { st.scrollKey = key; st.scroll = { l: 0, t: 0 }; st.cell = NORMAL; st.autoFit = true; } }   // PD-348.17: another map opens whole. Asked before the board is drawn: asked after it, the fit waited for a second redraw, and on a quiet player's phone none came (PD-339)
 function scroller(cv, m) {
-  const key = scrollKeyOf(m);
-  if (st.scrollKey !== key) { st.scrollKey = key; st.scroll = { l: 0, t: 0 }; st.cell = NORMAL; st.autoFit = true; }   // PD-348.17: another map opens whole
   const d = document.createElement('div'); d.style.cssText = 'overflow:auto;max-height:var(--board-max,70vh);border-radius:8px;width:0;min-width:100%'; d.className = 'mapscroll';
   d.append(cv); d.addEventListener('scroll', () => { st.scroll = { l: d.scrollLeft, t: d.scrollTop }; }, { passive: true });
   const want = st.scroll || { l: 0, t: 0 }; let put = [0, 0];
@@ -344,7 +343,7 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
   if (!m && isDM) tools.push($('div', { class: 'row' }, $('label', { class: 'muted' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': 'Show monsters to players', onchange: e => { try { localStorage.setItem(SHOWMON, e.target.checked ? '1' : '0'); } catch {} redo(); } }, showMon() ? { checked: '' } : {})), ' Show monsters in the players\' initiative until a map exists (shown names cannot be taken back)')));   // playtest run 11: monsters added before any map were published by default
   if (!m && isDM && st.withheld > 0) tools.push($('p', { class: 'muted', 'data-withheld': st.withheld }, `${st.withheld} monster row${st.withheld > 1 ? 's' : ''} in the tracker ${st.withheld > 1 ? 'are' : 'is'} private. Tick the box above to show monsters in the players' initiative.`));
   if (!m) return st.card = { board: null, tools: [...tools, $('p', { class: 'muted' }, isDM ? 'Create a map to start. It stays on this device; players see only what you reveal.' : 'The DM has not shared a map yet.')] };
-  const C = st.cell, cv = $('canvas', { width: m.w * C, height: m.h * C, 'aria-label': 'Map', 'data-map': '1', 'data-w': m.w, 'data-h': m.h, ...(st.autoFit || st.scrollKey !== scrollKeyOf(m) ? { 'data-fitting': '' } : {}), style: `touch-action:${isDM && !['move', 'place', 'remove'].includes(st.tool) ? 'none' : 'pan-x pan-y'};max-width:none;background:#000;border-radius:8px` });
+  newBoard(m); const C = st.cell, cv = $('canvas', { width: m.w * C, height: m.h * C, 'aria-label': 'Map', 'data-map': '1', 'data-w': m.w, 'data-h': m.h, ...(st.autoFit ? { 'data-fitting': '' } : {}), style: `touch-action:${isDM && !['move', 'place', 'remove'].includes(st.tool) ? 'none' : 'pan-x pan-y'};max-width:none;background:#000;border-radius:8px` });
   const staged = isDM ? Object.entries(m.staged || {}) : [], tokens = Object.entries(g.pos).filter(([k, p]) => isDM || mine(k) || seen(g.map, p));   // players do not see tokens standing in unknown fog
   /* condition halos (owner request): a ring of coloured arcs per token; fixed colours for the standard conditions, a rotating palette for anything else */
   const condsFor = key => { const cards = Object.values(g.cards), l = [], rows = (g.proj && g.proj.rows) || [];

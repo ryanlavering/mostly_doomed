@@ -55,3 +55,10 @@ test('two phones: a move tried while paused is refused in words; a hit from the 
   await until(page, () => window.__pd.bag.init.rows.find(r => r.name === 'Orc 1').hp.cur === 0); await until(b, () => { const g = window.__pdTable.view().game; return g.enc.phase === 'free' && !(g.hits || []).length; });
   for (const p of [page, b]) expect(await p.evaluate(() => window.__pdTable.view().game.elog.some(l => /hits Orc 1/.test(l)))).toBe(true);
 });
+
+test('@quick a character\'s hit on a paralyzed target from next to it asks the sheet for critical damage; an ordinary hit does not (P22-1)', () => {
+  for (const down of [true, false]) {
+    const box = { g: table(), sent: [] }, asked = [], pd = { ...vex, rollAttack: (c, k, o) => { asked.push([k, !!(o && o.crit)]); return vex.rollAttack(c, k); } }; if (down) box.g = red(box.g, 'g/cond', { key: 'm:Orc 1', name: 'paralyzed', on: true });
+    playTurn(device(box, 'p1'), box.g, 'c:a', pd, { steps: [{ t: 'attack', target: 'm:Orc 1', attack: 'atk:1' }] }); expect(asked).toEqual([['atk:1', false], ['dmg:1', down]]); expect(/\(critical\)/.test(box.g.elog.at(-1))).toBe(down);
+  }
+});

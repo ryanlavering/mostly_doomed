@@ -6,6 +6,7 @@ test('a player secret roll reaches the DM by whisper and never enters the shared
   const b = await twoPlayers(app, page, context);
   await b.waitForTimeout(700);
   await b.evaluate(() => window.__pd.bag.log.push({ ts: Date.now(), notation: '1d20+3', label: 'Stealth (secret)', total: '14', detail: '11 + 3', secret: true }));
+  await expect(page.locator('#tabledrawer')).toContainText(/rolled in secret: 14 \(Stealth/); await expect(b.locator('#tabledrawer')).toContainText('Your secret roll went to the DM only.');   // P21-1 c: both are told
   await expect(page.locator('#tabledrawer')).toContainText('Secret rolls');
   await expect(page.locator('#tabledrawer')).toContainText('Stealth (secret)');
   expect(await page.evaluate(() => JSON.stringify(window.__pdTable.view().game))).not.toContain('Stealth');
