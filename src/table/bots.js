@@ -63,7 +63,9 @@ export function plan(g, me, opts = {}) {
   }
   const sortA = list => [...list].sort((a, b) => role === 'ranged' ? rangeOf(b) - rangeOf(a) : (!!a.ranged - !!b.ranged) || (b.reach || 5) - (a.reach || 5));
   const free = (me.attacks || []).filter(a => !a.slot);   // a bot does not spend spell slots on attacks
-  let atks = sortA(free.length ? free : me.attacks || []), atk = atks[0] || null;   // the preferred attack first
+  let atks = sortA(free.length ? free : me.attacks || []);
+  const dud = (k, at) => !!(opts.immune && at.type && opts.immune(k, at.type)), some = atks.filter(at => foes.some(k => !dud(k, at))); if (some.length) atks = some;   // what a foe was seen to shrug off is not tried on it again (run 10)
+  let atk = atks[0] || null;   // the preferred attack first
   // PD-365: only what is in hand attacks. A free change of weapon once a turn (a draw or a stow); dropping is free.
   const hands = me.hands || [], held = hands.filter(h => h.kind === 'weapon' && h.state === 'held'), spare = hands.filter(h => h.kind === 'weapon' && (h.state === 'stowed' || h.state === 'carried')), shieldNeed = hands.filter(h => h.kind === 'shield' && h.state === 'held').length;
   let freeUsed = !!(g.enc && g.enc.acts && g.enc.acts[key] && g.enc.acts[key].free);
@@ -72,7 +74,7 @@ export function plan(g, me, opts = {}) {
   let dashed = false, speed = me.speed || 30, here = {...pos}, state = g;
   const move = (p, ft) => { const path = trim(state, key, p, ft, diag); if (!path.length) return 0; steps.push({t: 'move', path}); const last = path[path.length - 1]; here = {...here, x: last.x, y: last.y}; state = {...state, pos: {...state.pos, [key]: here}}; return p.ft; };
   const near = () => nearest(state, key, foesOf(state, key));
-  const option = (from = here, far = false) => { const fs = foesOf(state, key).map(k => ({k, d: gap(from, state.pos[k])})).sort((a, b) => a.d - b.d || (a.k < b.k ? -1 : 1)); for (const at of atks) for (const f of fs) if (!whyNot(g.map, from, state.pos[f.k], at, far && at.ranged)) return {t: 'attack', target: f.k, attack: at.key}; return null; };   // in range and in sight
+  const option = (from = here, far = false) => { const fs = foesOf(state, key).map(k => ({k, d: gap(from, state.pos[k])})).sort((a, b) => a.d - b.d || (a.k < b.k ? -1 : 1)); for (const at of atks) for (const f of fs) if (!(some.length && dud(f.k, at)) && !whyNot(g.map, from, state.pos[f.k], at, far && at.ranged)) return {t: 'attack', target: f.k, attack: at.key}; return null; };   // in range and in sight
   const strike = () => { const o = option() || option(here, true); if (!o) return false; steps.push(o); return true; };
 
   let worded = false;   // a spell cast as a bonus action leaves only a cantrip for the action (SRD), so no Cure Wounds after Healing Word (run 7, verdict 014)

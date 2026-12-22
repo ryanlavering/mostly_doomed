@@ -16,6 +16,7 @@ export const critDice = expr => String(expr || '').replace(/^\s*(\d+)d/, (_, n) 
 const d20 = (rng = Math.random) => 1 + Math.floor(rng() * 20);
 const baseName = n => String(n).replace(/\s+\d+$/, '');
 const loose = {}, fled = {}, healUses = {};   // loose: hp of monsters with no tracker row; fled: turns a monster has run; healUses: heals a support bot has used this fight   // hit points of monsters that have no tracker row
+const shrugs = new Set(), kindOf = k => isMonsterKey(k) ? baseName(k.slice(2)) : k;   // kinds of foe seen to be immune to a damage type: everyone at the table has read the line
 const SUPPORT = /cleric|druid|bard/i, RANGED = /ranger|wizard|sorcerer|warlock|rogue/i;
 
 /** Is this the key of a token the DM device should play (a bot seat, or a monster when autoMonsters is on)? */
@@ -93,7 +94,7 @@ export function playTurn(t, g, key, pd, { rng = Math.random, say: say0 = () => {
   const isDM = t.view().me === (g.dm || t.view().host), say = n => { say0(n); if (!isDM) { try { t.submit('g/roll', { roll: { label: n.slice(0, 60), notation: 'bot', total: 0, faces: [], detail: n.slice(0, 120) } }); } catch {} } };   // a player's bot reports in the roll feed: the DM keeps the tracker
   let me = meOf(g, key, pd);
   if (!forced && me.potion && me.hp <= Math.ceil(me.maxHp * 0.4) && pd.drinkPotion) { const r = pd.drinkPotion(key.slice(2)); if (r && r.ok) { t.submit('g/eact', { key, act: 'action' }); say(`${(g.cards && (entryOf(g, key) || [0, { card: {} }])[1].card.name) || key} drinks a healing potion.`); t.submit('g/endturn', {}); return; } }
-  const steps = forced || plan(g, me, { hp: hpFractions(g, pd) }), name = k => k[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {}).card || {}).name || '?' : k.slice(2);
+  const steps = forced || plan(g, me, { hp: hpFractions(g, pd), immune: (k, type) => shrugs.has(kindOf(k) + '|' + type) }), name = k => k[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {}).card || {}).name || '?' : k.slice(2);
   let pos = { ...g.pos[key] };
   const hold = (i, oa) => held.set(key, { tid: tidOf(g), rest: steps.slice(i + 1), all: all || steps, opts: { rng, say: say0, step }, at: Date.now(), seen: false, oa, due: Date.now() + step });   // tickBots plays the rest
   for (const [i, s] of steps.entries()) {
@@ -125,7 +126,7 @@ export function playTurn(t, g, key, pd, { rng = Math.random, say: say0 = () => {
       if (!hit) { say(`${name(key)} attacks ${name(s.target)}${arm}${how}: ${total} misses.`); toss(); continue; }   // the AC stays the DM's (run 8)
       if (key[0] === 'c' && at.damageKey) { const r = pd.rollAttack(key.slice(2), at.damageKey, isMonsterKey(key) || !/^dmg:/.test(at.damageKey) ? {} : { offhand: !!s.off }); dmg = r && r.ok ? r.total : 1; } else dmg = rollDice(nat20 ? critDice(at.dmg) : at.dmg, rng);
       const tt = s.target, res = pd.damageFor && at.type && !isAlly(tt) ? pd.damageFor(isMonsterKey(tt) ? { monster: baseName(tt.slice(2)) } : { cid: tt.slice(2) }, dmg, at.type, at.how) : null;   // resistance, immunity, vulnerability (PD-368)
-      const typed = res && res.why ? (res.why === 'immune' ? ` (immune to ${at.type})` : ` (${res.why} to ${at.type}: ${res.why === 'resistant' ? 'half' : 'double'} of ${dmg})`) : ''; if (res) dmg = res.applied;
+      const typed = res && res.why ? (res.why === 'immune' ? ` (immune to ${at.type})` : ` (${res.why} to ${at.type}: ${res.why === 'resistant' ? 'half' : 'double'} of ${dmg})`) : ''; if (res) dmg = res.applied; if (res && res.why === 'immune') shrugs.add(kindOf(tt) + '|' + at.type);
       const h = hurt(g, s.target, dmg, pd, t, isDM);
       say(`${name(key)} hits ${name(s.target)}${arm}${nat20 ? ' (critical)' : ''}${how} for ${dmg}${typed}${h.note || ''}.`);
       toss();

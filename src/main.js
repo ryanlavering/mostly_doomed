@@ -136,8 +136,8 @@ const shapeK=(id,n,pips)=>{ const k=numkEnsure(numkKey(id,pips)); if(!k) return 
 import { straddlePlan, decalPieces, decalScale, STRADDLE_FAMILIES } from './straddle.js';
 import { U, makeMaterial, makeUniforms } from './material.js';
 import { STONES, STONE_KEYS, SUBSTRATES, bindState, hsl, pickPaint } from './substrates.js';
-import { STAT_NAMES, sheetRolls, inHand, listedSpells, enableDebugSystems, hasSlots, slotsLeft } from './characters.js';
-import { acOf } from './armor.js';
+import { STAT_NAMES, speedOf, sheetRolls, inHand, listedSpells, enableDebugSystems, hasSlots, slotsLeft } from './characters.js';
+import { acOf, speedBonusOf } from './armor.js';
 import { levelOf } from './sheetmath.js';
 import { effectsOf } from './effects.js';
 import { handsView, attacksOf as hookAttacksOf, monsterInfo, saveModOf, resistancesOf, damageTaken, spellAreaOf } from './hooks.js';
@@ -3402,6 +3402,7 @@ const monsterByName=n=>{ const t=String(n||'').trim().toLowerCase(); for(const p
 const lastRoll=before=>{ const e=bag.log.length>before?bag.log[bag.log.length-1]:null; return e?{ok:true,total:+e.total,detail:e.detail,label:e.label||e.set||'',nat20:nat20(e.detail),nat1:naturalD20(e)!==null?naturalD20(e)===1:/^\d*d20[^:]*: 1\b/.test(String(e.detail))}:{ok:false}; };
 window.__pd.nextTurn=()=>{ initOps.next(); try{ renderLog(); }catch(e){} return window.__pd.trackerRows(); };   // H4: step the tracker (also fires the pd:turn event)
 window.__pd.handsOf=(cid,o)=>handsView(chars.ops.find(cid),packRef(),o).items;   // PD-365: what is in hand: [{id,name,state,need,kind,key,...}]
+window.__pd.defenseOf=cid=>{ const c=chars.ops.find(cid); if(!c) return null; const five=!c.system||c.system==='5e', a=five?acOf(c,packRef()):null; return {ac:a?a.ac:c.ac,speed:speedOf(c)+(five&&!Number.isInteger(c.speed)?speedBonusOf(c,packRef()).bonus:0)}; };   // the table's card shows the same AC and speed as the sheet
 window.__pd.attacksOf=cid=>hookAttacksOf(chars.ops.find(cid),packRef());   // H2: [{key,label,bonus,ranged,reach,damageKey}]
 window.__pd.dropUndo=()=>{ lastCommit=null; hideUndo(); hideCastBar(); };   // the table drops the sheet's Undo when it replaces the state under it (Start over, Restore) and after a bot's roll: a stale Undo would put old characters, log and tracker back
 window.__pd.refreshSheet=()=>{ const box=$('charlist'), f=document.activeElement; if(!box||!box.querySelector('.ch-subtab')||(f&&box.contains(f)&&/^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName)&&f.type!=='checkbox')) return false; try{ chars.render(); }catch(e){} return true; };   // PD-370: the table changed the character (a weapon drawn, dropped): the open sheet follows

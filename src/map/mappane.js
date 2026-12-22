@@ -332,6 +332,7 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
         st.sel = null; st.dest = null; return redo();
       }
       const r = findPath(g.map || m, tok, c, others, g.mode.diag, (g.use[key] || {}).diagN || 0);
+      if (!r && 'DL'.includes(kindAt(g.map || m, c.x, c.y))) st.hint = 'That door is closed: open it from Doors, below the map.';
       st.dest = { x: c.x, y: c.y, path: r && r.path, ft: r && r.ft * (carriedBy(g, key) ? 2 : 1) }; return redo();
     }
   });

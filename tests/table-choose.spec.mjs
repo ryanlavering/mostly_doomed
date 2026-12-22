@@ -4,6 +4,7 @@ import { randomIntoParty } from './helpers/table.mjs';
 import { whyNot, hampered } from '../src/table/range.js';
 import { pickAttack, offHand } from '../src/table/attack.js';
 import { playTurn } from '../src/table/botrun.js';
+import { plan } from '../src/table/bots.js';
 import { attacksOf } from '../src/hooks.js';
 import { sheetRolls, inHand } from '../src/characters.js';
 import { PACK_SRD51 as P } from '../src/pack-srd51.js';
@@ -96,4 +97,21 @@ test('on a phone: weapon and target show before the roll, a choice survives redr
   await page.evaluate(c => import('/src/table/hands.js').then(m => { const pd = window.__pd, id = pd.handsOf(c).find(h => h.name === 'Dagger').id; m.doHand(window.__pdTable, 'c:' + c, 'drop', id); }), cid);
   
   await expect(eq).toHaveCount(1);
+});
+
+test('@quick a bot does not repeat an attack its foe was seen to be immune to', () => {
+  const g = world({ Magmin: 8 }), me = { key: 'c:a', hp: 8, maxHp: 8, speed: 30, role: 'ranged', attacks: [{ key: 'satk:f', ranged: true, range: 120, type: 'fire' }, { key: 'satk:r', ranged: true, range: 60, type: 'cold' }] };
+  const first = o => plan(g, me, o).find(s => s.t === 'attack').attack; expect(first({})).toBe('satk:f'); expect(first({ immune: (k, t) => t === 'fire' })).toBe('satk:r'); expect(first({ immune: () => true })).toBe('satk:f');   // nothing better: it still acts
+});
+
+test('the table card has the sheet\'s AC: armor and a shield in hand count (run 10 friction 003)', async ({ app, page }) => {
+  test.setTimeout(90000); await app.open({ query: 'tablenet=loopback&seed=11' });
+  await page.evaluate(() => { localStorage.setItem('pd.table.newbot', '0'); localStorage.setItem('pd.table.automon', '0'); });
+  await app.nav.toPlay(); await page.click('#partybtn'); await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
+  await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 }); await randomIntoParty(page);
+  const card = () => page.evaluate(() => { const c = Object.values(window.__pdTable.view().game.cards).find(x => !x.away).card; return { ac: c.ac, cid: c.cid }; }), { cid } = await card();
+  const gear = (list, stats) => page.evaluate(([c, l, s]) => { const o = window.__pd.charOps; o.edit(c, { class: 'Cleric', ac: undefined, stats: { ...o.find(c).stats, dex: { base: s } }, items: [] }); for (const [name, type] of l) o.addItem(c, { name, type, equipped: true }); }, [cid, list, stats]);
+  await gear([['Shield', 'shield']], 10); await expect.poll(async () => (await card()).ac).toBe(12);
+  await gear([['Shield', 'shield'], ['Chain mail', 'armor']], 10); await expect.poll(async () => (await card()).ac).toBe(18);
+  expect(await page.evaluate(c => window.__pd.defenseOf(c).ac, cid)).toBe(18);
 });
