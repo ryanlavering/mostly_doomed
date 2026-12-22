@@ -111,7 +111,7 @@ export function riderCard(t, g, key, target, at, say) {
   const s = at.save, who = target[0] === 'c' ? (((entryOf(g, target) || [0, {}])[1].card || {}).name || '?') : target.slice(2), text = String(at.rider || ''), more = fromRider(text, !!s), gr = more.grapple, has = heldBy(t.view().game, key);
   if (s && g.pos[target]) t.submit('g/tpl', { ...areaFor(g.pos[target], { r: 0 }), by: key, spell: at.label, save: s.ability, dc: s.dc, on: target, ...(s.damage ? { dmg: s.damage, type: s.type, half: !!s.half } : {}), ...(/knocked prone/i.test(text) ? { prone: true } : {}), ...(more.cond ? { cond: more.cond, ...(more.again ? { again: true } : {}) } : {}) });
   if (gr && !has.includes(target) && !(gr.one && has.length)) t.submit('g/cond', { key: target, name: 'grappled', on: true, by: key, src: at.label, dc: gr.dc, ft: at.reach || 5, also: gr.also });
-  if (text) say(`${at.label} on ${who}: ${text.replace(/^If the target is a[^.]*?, (it|the target) must /i, 'it must ')}`.replace(/^(.{0,136}\S)(\s.*)$/s, (m, a, b) => m.length > 140 ? a + '...' : m));
+  if (text) say(`${at.label} on ${who}: ${text.replace(/\bDC \d+ (?=\w+ (?:saving throw|save)\b)/gi, '').replace(/^If the target is a[^.]*?, (it|the target) must /i, 'it must ')}`.replace(/^(.{0,136}\S)(\s.*)$/s, (m, a, b) => m.length > 140 ? a + '...' : m));
 }
 /** A bot's healing spell: a die a slot level and the caster's own modifier (P27-2: it was +2 for everybody), and how it came out. Without the sheet on this device, +2. */
 export function healRoll(ch, cls, sides, level, rng = Math.random) {

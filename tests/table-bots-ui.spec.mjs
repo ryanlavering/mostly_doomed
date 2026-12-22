@@ -54,6 +54,21 @@ test('Random character adds exactly one character per click', async ({ app, page
   await btn.click(); await btn.click(); await page.waitForFunction(n => window.__pd.bag.characters.length === n + 3, n0);
 });
 
+test('a character made with New character can be added to the party at once; so can one made in the bag while the table was closed (owner, 2026-12-22)', async ({ app, page, context }) => {
+  await twoPlayers(app, page, context);
+  await openBag(page);
+  await page.getByRole('button', { name: 'New character', exact: true }).click();
+  await expect(page.locator('#bagsheet')).toBeVisible(); await expect(page.locator('#tabledrawer')).toBeHidden();
+  const made = await page.evaluate(() => { const c = window.__pd.bag.characters.at(-1); document.querySelector('#bagsheet').hidden = true; return { id: c.id, name: c.name }; });   // the sheet closes
+  await expect(page.locator('#tabledrawer')).toBeVisible();
+  await page.getByRole('button', { name: `Add ${made.name} to the party`, exact: true }).click();
+  await until(page, id => Object.values(window.__pdTable.view().game.cards).some(c => c.card.cid === id), made.id);
+  await page.getByRole('button', { name: 'Close the table' }).click();
+  const second = await page.evaluate(() => { const id = window.__pd.charOps.create('Late Lena', '5e'); return id; }); expect(second).toBeTruthy();
+  await page.evaluate(async () => { (await import('/src/table/tablepane.js')).toggleTable(true); });
+  await expect(page.getByRole('button', { name: 'Add Late Lena to the party', exact: true })).toBeVisible();
+});
+
 test('a player goes AFK: the bot flag is on their own character and they can turn it off again', async ({ app, page, context }) => {
   const b = await twoPlayers(app, page, context);
   await until(b, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
@@ -71,6 +86,8 @@ test('a player shares a character; the DM adds it to the party as a bot; a publi
   await openBag(b);
   await b.locator('#tabledrawer details.mychars summary').click();
   await b.getByLabel(`Offer ${nm} to tables`, { exact: true }).check();
+  await until(b, () => Object.keys(window.__pdTable.view().game.pool).length === 1); await b.evaluate(() => window.__pdTable.emit('state'));
+  await expect(b.getByLabel(`Offer ${nm} to tables`, { exact: true })).toBeVisible();   // the tick redraws the table; Sharing stays open (owner, 2026-12-22)
   await until(page, () => Object.keys(window.__pdTable.view().game.pool).length === 1);
   await openBag(page);
   await page.locator('#tabledrawer [data-offer] [data-bag-add]').first().click();
@@ -182,4 +199,35 @@ test('bots wait for a person-played character (even a DM-held seat) instead of e
   const g = await page.evaluate(() => window.__pdTable.view().game);
   expect(g.found).toEqual([]);   // nobody walked off to the gem
   expect(Object.values(g.pos).map(p => p.x).every(x => x === 1)).toBe(true);
+});
+
+test('desktop: the left edge of the table pane drags to resize it; the width is kept, a double click resets it (owner, 2026-12-22)', async ({ app, page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await app.open({ query: 'tablenet=loopback' });
+  await page.evaluate(async () => { (await import('/src/table/tablepane.js')).toggleTable(true); });
+  const pane = page.locator('#tabledrawer'), grip = page.getByRole('separator', { name: 'Resize the table pane' }), width = async () => Math.round((await pane.boundingBox()).width);
+  expect(await width()).toBe(420);
+  const drag = async to => { const g = await grip.boundingBox(); await page.mouse.move(g.x + g.width / 2, 400); await page.mouse.down(); await page.mouse.move(to, 400, { steps: 4 }); await page.mouse.up(); };
+  await drag(580); expect(Math.abs(await width() - 700)).toBeLessThanOrEqual(2);
+  expect(+(await page.evaluate(() => localStorage.getItem('pd.table.width')))).toBe(await width());
+  await drag(1270); expect(await width()).toBe(320);   // never too narrow to use
+  await grip.press('ArrowLeft'); expect(await width()).toBe(360);
+  await grip.dblclick(); expect(await width()).toBe(420);
+  await page.setViewportSize({ width: 390, height: 844 }); expect(await width()).toBe(390); await expect(grip).toBeHidden();   // on a phone it fills the screen, as before
+});
+
+test('the DC of a monster\'s save is for the DM only: the player\'s card asks for the save without the number (P17-4, owner)', async ({ app, page, context }) => {
+  const b = await twoPlayers(app, page, context);
+  await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
+  await page.getByRole('button', { name: 'Create map' }).click();
+  await until(b, () => !!window.__pdTable.view().game.map);
+  await page.evaluate(async () => {
+    const { areaFor } = await import('/src/table/burst.js'), t = window.__pdTable, cid = Object.values(t.view().game.cards)[0].card.cid, m = t.view().game.map; let at = null;
+    for (let i = 0; i < m.cells.length && !at; i++) if (m.cells[i] === 'o') at = { x: i % m.w, y: Math.floor(i / m.w) };
+    t.submit('g/place', { key: 'c:' + cid, ...at }); t.submit('g/tpl', { ...areaFor({ ...at, sz: 1 }, { r: 0 }), by: 'm:Wolf 1', spell: 'Bite', save: 'str', dc: 11, on: 'c:' + cid, prone: true });
+  });
+  const card = p => p.locator('#tabledrawer [data-key^="tpl:"]');
+  await expect(card(page)).toContainText('STR DC 11');
+  await expect(card(b)).toContainText('STR save'); await expect(card(b)).not.toContainText('11');
+  await expect(card(b).getByRole('button', { name: 'Roll save' })).toBeVisible();
 });

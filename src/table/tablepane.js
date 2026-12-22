@@ -15,7 +15,7 @@ const cardFor = ch => {
   if (!d) { let ac = ch.ac; try { const a = (!ch.system || ch.system === '5e') && acOf(ch, null); if (a && Number.isFinite(a.ac)) ac = a.ac; } catch {} d = { ac, speed: speedOf(ch) }; }
   return publicCard(ch, { ac: d.ac, hp: ch.hp && { cur: ch.hp.cur ?? ch.hp.max, max: ch.hp.max }, conds: ch.conditions, pp: passivePerception(ch), speed: d.speed, init: initiativeBonus(ch) });
 };
-import { renderMap, publishMap, revealDue, autoReveal, resolveDoors, bgWhisper, exportLocal, importLocal, loadLocal, hiddenRowsOf, clearLocal, syncRoom, monsterWithheld, noteWithheld, mapNote, creep, lurkRoll, lurkTick } from '../map/mappane.js';
+import { renderMap, refitMap, publishMap, revealDue, autoReveal, resolveDoors, bgWhisper, exportLocal, importLocal, loadLocal, hiddenRowsOf, clearLocal, syncRoom, monsterWithheld, noteWithheld, mapNote, creep, lurkRoll, lurkTick } from '../map/mappane.js';
 import { renderEnc, renderFx, renderDoors, rollInitiative, tickEntry, tickTracker, autopilotOn } from './encpane.js';
 import { renderXp, tickFx } from './xppane.js';
 import { tickLoot } from './loot.js';
@@ -42,6 +42,7 @@ import { host } from './host.js';
 const POLL_MS = 500;
 const CSS = `
 #tabledrawer{position:fixed;top:0;right:0;bottom:0;width:min(420px,100vw);z-index:60;background:var(--gt-bg);color:var(--gt-fg);overflow:auto;padding:max(10px,env(safe-area-inset-top)) 10px 16px;border-left:1px solid var(--gt-line);box-shadow:-8px 0 24px #0008}
+#tabledrawer .tdgrip{display:none}@media (min-width:841px){#tabledrawer{width:min(var(--tablew,420px),90vw)}#tabledrawer .tdgrip{display:block;position:fixed;top:0;bottom:0;right:calc(min(var(--tablew,420px),90vw) - 5px);width:10px;z-index:9;cursor:col-resize;touch-action:none}#tabledrawer .tdgrip:hover,#tabledrawer .tdgrip:focus-visible,#tabledrawer .tdgrip.on{background:var(--gt-accent,#6aa5ff);opacity:.55;outline:none}}
 #tabledrawer[hidden]{display:none}
 @media (max-width:840px){body.tableopen:not(:has(#bagsheet:not([hidden]))) #undotoast{display:none}}   /* on a phone the table covers the page: a sheet's Undo bar would sit on the map (run 7 friction 021); it is back when the table closes */
 @media(max-width:340px){#tabledrawer select{font-size:.85rem;padding-inline:4px}#tabledrawer .prow button.small{padding-inline:6px;font-size:.85rem}}#tabledrawer .mapstatus{min-height:3em;display:flow-root;scroll-margin:80px;position:sticky;bottom:0;z-index:3;pointer-events:none}#tabledrawer .mapstatus:not(:empty){background:var(--gt-card);border-radius:8px}#tabledrawer .mapstatus button{pointer-events:auto}@media (max-width:600px),(pointer:coarse){#tabledrawer input[type=checkbox]{width:22px;height:22px;vertical-align:middle}}#tabledrawer details.roster>summary{list-style:none;cursor:pointer;min-height:44px;display:flex;align-items:center}#tabledrawer details.roster>summary::-webkit-details-marker{display:none}#tabledrawer details.roster>summary>.between{display:flex;width:100%;justify-content:space-between;align-items:center;gap:8px}#tabledrawer details.roster>summary::after{content:'\\25BE';margin-left:8px}#tabledrawer details.roster[open]>summary::after{content:'\\25B4'}
@@ -185,7 +186,7 @@ function renderGame({ table: t, view, $ }) {
       if (r && !r.ok && k[0] === 'm' && /\s+\d+$/.test(nm)) r = await pd().rollSave(nm.replace(/\s+\d+$/, ''), e.save, { dc: e.dc });   // pack copies are "Goblin 1", "Goblin 2": roll as the base monster (run 6 P2)
       if (r && r.ok && typeof r.pass === 'boolean') { t.submit('g/tplsave', { id: e.id, key: k, ok: r.pass }); } else { inbox.hint = `Could not roll ${nameKey(k)}'s save${r && r.error ? ' (' + r.error + ')' : ''}; mark Saved or Failed by hand.`; t.emit('state'); } } catch (er) { inbox.hint = `Could not roll ${nameKey(k)}'s save; mark Saved or Failed by hand.`; t.emit('state'); } };
     B.needs.push(...g.tpl.map(e => $('div', Object.assign({ class: 'card', 'data-key': 'tpl:' + e.id }, e.save && e.hits.some(k => e.saves[k] === undefined) ? { 'data-pending': '' } : {}),
-      $('div', { class: 'between' }, $('h2', {}, e.on ? `${e.spell || 'Spell'} on ${nameKey(e.on)}` : `${e.spell || 'Area'} · ${e.shape} ${e.size} ft`), $('span', { class: 'badge' }, e.save ? `${e.save.toUpperCase()} DC ${e.dc || '?'}` : 'no save')),
+      $('div', { class: 'between' }, $('h2', {}, e.on ? `${e.spell || 'Spell'} on ${nameKey(e.on)}` : `${e.spell || 'Area'} · ${e.shape} ${e.size} ft`), $('span', { class: 'badge' }, e.save ? `${e.save.toUpperCase()}${!isDM && !(e.by && e.by[0] === 'c') ? ' save' : ` DC ${e.dc || '?'}`}` : 'no save')),
       $('p', { class: 'muted' }, `Placed by ${e.by ? nameKey(e.by) : 'the DM'}.`),
       ...(e.hits.length ? e.hits.map(k => { const st0 = e.saves[k], can = isDM || mineKey(k);
         return $('div', { class: 'row' }, $('span', { class: 'who' }, nameKey(k)), $('span', { class: 'badge' }, st0 === true ? 'saved' : st0 === false ? 'failed' : e.save ? 'pending' : 'hit'),
@@ -251,7 +252,7 @@ function renderGame({ table: t, view, $ }) {
         isDM ? $('label', { class: 'st botrow' }, botBox, ' new ones are played by a bot') : null),
       bagChars.length ? bagChars.map(bagRow) : $('p', { class: 'muted' }, 'Your bag has no characters yet. Make one above.'),
       isDM && offers.length ? $('div', {}, $('div', { class: 'st' }, 'Offered by players'), ...offers.map(offerRow)) : null,
-      bagChars.length ? $('details', { class: 'mychars' }, $('summary', {}, $('span', {}, 'Sharing')), ...mineRows) : null));
+      bagChars.length ? $('details', Object.assign({ class: 'mychars', ontoggle: ev => { try { sessionStorage.setItem('pd.table.sharing', ev.target.open ? '1' : '0'); } catch {} } }, (() => { try { return sessionStorage.getItem('pd.table.sharing') === '1'; } catch { return false; } })() ? { open: '' } : {}), $('summary', {}, $('span', {}, 'Sharing')), ...mineRows) : null));
   }
   /* my character is held by someone else: ask the DM */
   { const want = LS('pd.table.cid'), mine = g.cards[me], held = want && Object.entries(g.cards).find(([u, c]) => u !== me && !c.away && c.card.cid === want);
@@ -383,6 +384,22 @@ export function inviteBase(loc = location, saved = '') {
 const LAN_KEY = 'pd.table.lan';
 const savedLan = () => { try { const m = /[?&]lan=([^&]+)/.exec(location.search); if (m) localStorage.setItem(LAN_KEY, decodeURIComponent(m[1])); return localStorage.getItem(LAN_KEY) || ''; } catch { return ''; } };
 
+const WIDTH_KEY = 'pd.table.width', clampW = w => Math.round(Math.max(320, Math.min(innerWidth * 0.9, w)));
+/** Desktop: the left edge of the pane drags to make it wider or narrower; arrow keys do the same, a double click goes back to the usual width. Kept on this device. */
+function widthGrip(d) {
+  const grip = document.createElement('div'); grip.className = 'tdgrip'; grip.tabIndex = 0; grip.title = 'Drag to resize; double-click for the usual width';
+  for (const [k, v] of Object.entries({ role: 'separator', 'aria-orientation': 'vertical', 'aria-label': 'Resize the table pane', 'aria-valuemin': 320 })) grip.setAttribute(k, v);
+  let w = 420; const show = n => { w = clampW(n); d.style.setProperty('--tablew', w + 'px'); grip.setAttribute('aria-valuenow', w); grip.setAttribute('aria-valuemax', clampW(1e5)); };
+  const done = () => { try { localStorage.setItem(WIDTH_KEY, String(w)); } catch {} refitMap(); if (table && table.active) table.emit('state'); };
+  { let n = 420; try { n = +localStorage.getItem(WIDTH_KEY) || 420; } catch {} show(n); }
+  let from = null;
+  grip.onpointerdown = e => { if (e.button) return; e.preventDefault(); from = { x: e.clientX, w: d.getBoundingClientRect().width }; grip.setPointerCapture(e.pointerId); grip.classList.add('on'); };
+  grip.onpointermove = e => { if (from) show(from.w + from.x - e.clientX); };
+  grip.onpointerup = grip.onpointercancel = e => { if (!from) return; const moved = e.clientX !== from.x; from = null; grip.classList.remove('on'); if (moved) done(); };
+  grip.ondblclick = () => { show(420); done(); };
+  grip.onkeydown = e => { const n = { ArrowLeft: 40, ArrowRight: -40 }[e.key]; if (n) { e.preventDefault(); show(w + n); done(); } };
+  return grip;
+}
 export function toggleTable(force) {
   if (!drawer) {
     const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
@@ -390,7 +407,7 @@ export function toggleTable(force) {
     drawer = document.createElement('div'); drawer.id = 'tabledrawer'; drawer.setAttribute('role', 'complementary'); drawer.setAttribute('aria-label', 'Table');
     const head = document.createElement('div'); head.className = 'tdhead'; head.innerHTML = '<b>Table</b>';
     const x = document.createElement('button'); x.type = 'button'; x.textContent = 'Close'; x.setAttribute('aria-label', 'Close the table'); x.className = 'gt'; x.onclick = () => toggleTable(false); head.append(x);
-    const root = document.createElement('div'); drawer.append(head);
+    const root = document.createElement('div'); drawer.append(head, widthGrip(drawer));
     if (isLocalHost(location.hostname)) {   // invite links built from localhost do not work on other devices
       const box = document.createElement('div'); box.className = 'lanbox'; box.dataset.lan = '1';
       const lab = document.createElement('label'); lab.textContent = 'Invite link address (this page is on localhost; phones need your PC\u2019s LAN address, e.g. 192.168.1.20:' + (location.port || '80') + ')';
@@ -412,5 +429,7 @@ export function toggleTable(force) {
     timer = setInterval(() => { if (drawer.menu) drawer.menu.hidden = !!(table.active || (table.view && table.view().ready)); tick(); const lb = drawer.querySelector('.lanbox'); if (lb) { const v = table.view(); lb.hidden = !!(table.active && v && v.me && !v.iAmHost) || !!(drawer.solo && table.active && !(v.members || []).some(m => !m.me)); if (!table.active && drawer.solo && !drawer.menu.hidden && drawer.wasOn) drawer.solo = false; drawer.wasOn = !!table.active; }   /* only the host makes invite links */ const b = document.getElementById('partybtn'); if (b) { if (table.active) b.dataset.live = '1'; else delete b.dataset.live; } }, POLL_MS);
     drawer.hidden = false; document.body.classList.add('tableopen'); return table;
   }
-  drawer.hidden = force === undefined ? !drawer.hidden : !force; document.body.classList.toggle('tableopen', !drawer.hidden); return table;
+  drawer.hidden = force === undefined ? !drawer.hidden : !force; document.body.classList.toggle('tableopen', !drawer.hidden);
+  if (!drawer.hidden && table.active) table.emit('state');   // the bag may have changed meanwhile: a new character must be there to add, without a reload
+  return table;
 }

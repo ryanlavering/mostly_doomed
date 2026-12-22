@@ -28,7 +28,7 @@ test('@quick the pack knows reach, range, extra damage and saves, and keeps them
   { const r = normalizePack({ ...P }); const w = (r.pack || r).monsters.find(m => m.name === 'Giant Poisonous Snake'); expect(w.attacks[0].save.dc).toBe(11); }
 });
 test('@quick a snake bites from 10 ft; the venom becomes a card on the bitten one, and the list tells it', () => {
-  const T = table('Giant Poisonous Snake', { at: 3 }), line = T.hit(); expect(line).toContain('hits Vex with Bite'); expect(line).toContain('Bite on Vex: The target must make a DC 11 Constitution saving throw');
+  const T = table('Giant Poisonous Snake', { at: 3 }), line = T.hit(); expect(line).toContain('hits Vex with Bite'); expect(line).toContain('Bite on Vex: The target must make a Constitution saving throw');
   expect(T.g.tpl).toHaveLength(1); expect(T.g.tpl[0]).toMatchObject({ spell: 'Bite', save: 'con', dc: 11, on: 'c:a', hits: ['c:a'], dmg: '3d6', type: 'poison', half: true });
   const miss = table('Giant Poisonous Snake', { at: 3 }); miss.hit(0); expect(miss.g.tpl).toHaveLength(0); const far = table('Giant Poisonous Snake', { at: 5 }); expect(far.hit()).not.toContain('hits');
 });
