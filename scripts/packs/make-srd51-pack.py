@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build the SRD 5.1 pack (monsters + conditions) from the text of the official CC-BY-4.0 SRD 5.1 PDF.
    Usage:  node scripts/packs/pdf-to-text.mjs SRD_CC_v5.1.pdf srd51.txt      (needs: npm i pdfjs-dist)
-           python3 scripts/packs/make-srd51-pack.py srd51.txt packs/srd-5.1.pack.json
+           python3 scripts/packs/make-srd51-pack.py srd51.txt packs/srd-5.1.pack.json      (add --monsters-only to write just the monster list)
    Source: https://dnd.wizards.com/resources/systems-reference-document  (SRD_CC_v5.1.pdf). The attribution statement below is the one
    the SRD asks for; keep it with every copy of the pack.
    This script is also a template: a stat block parser for another text you are allowed to use goes the same way (see docs/packs/FORMAT.md)."""
@@ -10,7 +10,12 @@ SRC, OUT = sys.argv[1], sys.argv[2]
 lines=open(SRC,encoding='utf-8').read().split('\n')
 L=[re.sub(r'\s+',' ',l).strip() for l in lines]
 SIZE=r'(Tiny|Small|Medium|Large|Huge|Gargantuan)'
-head=re.compile(r'^'+SIZE+r'\s+(.+?),\s*(.+)$')
+head=re.compile(r'^'+SIZE+r'\s+(.+?(?:\([^)]*\))?),\s*(.+)$')   # "humanoid (human, shapechanger), neutral good": the comma inside the brackets is not the separator
+# PD-369: a long alignment wraps onto a second line ("... shapechanger), neutral" / "good"; Werebear, Werewolf): join it so the heading is seen
+k=0
+while k<len(L)-2:
+    if re.match(r'^'+SIZE+r'\s',L[k]) and not L[k+1].startswith('Armor Class') and L[k+2].startswith('Armor Class') and not head.match(L[k+1]): L[k]+=' '+L[k+1]; del L[k+1]
+    k+=1
 mons=[]
 i=0
 while i<len(L):
@@ -21,6 +26,10 @@ while i<len(L):
         j=i+1; blk=[]
         while j<len(L) and not (head.match(L[j]) and j+1<len(L) and L[j+1].startswith('Armor Class')):
             blk.append(L[j]); j+=1
+        # PD-369: Giant Fly (a block inside the magic items text) has no Challenge line, so its block ends at its Languages line
+        if not any(x.startswith('Challenge') for x in blk[:60]):
+            lg=next((n for n,x in enumerate(blk) if x.startswith('Languages')),None)
+            if lg is not None: blk=blk[:lg+1]
         mons.append((name,m.group(1),m.group(2),m.group(3),blk,i)); i=j; continue
     i+=1
 def clean(t): return re.sub(r'\s+',' ',t.replace('−','-').replace('–','-')).strip()
@@ -43,13 +52,15 @@ for name,size,typ,align,blk,pos in mons:
     ab=re.search(r'STR DEX CON INT WIS CHA (\d+) \(([+-]\d+)\) (\d+) \(([+-]\d+)\) (\d+) \(([+-]\d+)\) (\d+) \(([+-]\d+)\) (\d+) \(([+-]\d+)\) (\d+) \(([+-]\d+)\)',txt)
     ch=re.search(r'Challenge (\d+/\d+|\d+|—|-) \(([\d,]+) XP\)',txt)
     pp=re.search(r'passive Perception (\d+)',txt)
-    if not(ac and hp and ab and ch): continue
+    nocr=bool(ac and hp and ab and not ch and name=='Giant Fly')   # PD-369: the SRD gives this block no Challenge; cr and xp are left out, not guessed
+    if not(ac and hp and ab and (ch or nocr)):
+        print('skipped (no usable stat block):',name,file=sys.stderr); continue   # PD-369: Avatar of Death (hit points = half its summoner's) is the one such block
     atks=[]
     act=txt.split(' Actions ',1)[1] if ' Actions ' in txt else ''
     for a in re.finditer(r'([A-Z][A-Za-z\' ()/\-]*?)\. (Melee|Ranged|Melee or Ranged) (Weapon|Spell) Attack: \+(\d+) to hit,(.*?)Hit: (?:\d+ )?\(([\dd +\-]+)\) ([a-z]+) damage',act):
         atks.append({'name':a.group(1).strip(),'kind':(a.group(2)+' '+a.group(3)).lower(),'toHit':int(a.group(4)),'damage':a.group(6).replace(' ',''),'type':a.group(7)})
-    cr=ch.group(1); 
-    out.append({'name':clean(name),'size':size,'type':clean(typ),'alignment':clean(align),'ac':int(ac.group(1)),'acNote':(ac.group(2) or ''),'hp':int(hp.group(1)),'hpDice':hp.group(2).replace(' ',''),'speed':clean(sp.group(1)) if sp else '','abilities':dict(zip(['str','dex','con','int','wis','cha'],[int(ab.group(k)) for k in (1,3,5,7,9,11)])),'initMod':int(ab.group(4)),'cr':cr,'xp':int(ch.group(2).replace(',','')),'passive':int(pp.group(1)) if pp else None,'attacks':atks,'_pos':pos})
+    cr=ch.group(1) if ch else None
+    out.append({'name':clean(name),'size':size,'type':clean(typ),'alignment':clean(align),'ac':int(ac.group(1)),'acNote':(ac.group(2) or ''),'hp':int(hp.group(1)),'hpDice':hp.group(2).replace(' ',''),'speed':clean(sp.group(1)) if sp else '','abilities':dict(zip(['str','dex','con','int','wis','cha'],[int(ab.group(k)) for k in (1,3,5,7,9,11)])),'initMod':int(ab.group(4)),'cr':cr,'xp':int(ch.group(2).replace(',','')) if ch else None,'passive':int(pp.group(1)) if pp else None,'attacks':atks,'_pos':pos})
 
 def nm(n):
     n=n.replace('\xad','').replace('\u2010','-'); n=re.sub(r'\s*-\s*','-',n); return re.sub(r'\s+',' ',n).strip()
@@ -57,10 +68,13 @@ monsters=[]
 for m in out:
     m['name']=nm(m['name']); m['acNote']=m['acNote'].strip(); del m['_pos']
     if not m['acNote']: del m['acNote']
+    if m['cr'] is None: del m['cr'], m['xp']
     if m['passive'] is None: del m['passive']
     if not m['attacks']: del m['attacks']
     monsters.append(m)
 monsters.sort(key=lambda m:m['name'].lower())
+if len(sys.argv)>3 and sys.argv[3]=='--monsters-only':   # PD-369: write just the monster list (used by add-missing-monsters.py), skip the rest
+    json.dump(monsters,open(OUT,'w',encoding='utf-8'),indent=1,ensure_ascii=False); print(len(monsters),'monsters ->',OUT); sys.exit(0)
 # conditions (Appendix PH-A)
 i0=next(i for i,l in enumerate(L) if l=='Appendix PH-A:'); i1=next(i for i,l in enumerate(L) if l=='Appendix PH-B:')
 names=['Blinded','Charmed','Deafened','Exhaustion','Frightened','Grappled','Incapacitated','Invisible','Paralyzed','Petrified','Poisoned','Prone','Restrained','Stunned','Unconscious']
