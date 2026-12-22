@@ -1,0 +1,35 @@
+/* PD-413, step 2: the cards for "Other". The DM rules with one tap (a check, yes, no) and says what it costs; the player rolls and reads the answer. Rules: src/table/tries.js. */
+import { OPEN, SKILLS, TRY_MAX, capital } from './tries.js';
+import { rollCheck } from './exam.js';
+
+const pick = ($, label, keep, list, cur) => $('select', { 'aria-label': label, 'data-keep': keep }, ...list.map(([v, n]) => $('option', Object.assign({ value: v }, v === cur ? { selected: '' } : {}), n)));
+/** The box in the palette (or anywhere): says it to the DM. `cur` is this character's open idea, if any. */
+export function tryBox({ t, g, key, $ }) {
+  const cur = (g.tries || []).find(x => x.key === key && OPEN.includes(x.st)); if (cur) return $('small', { class: 'muted' }, `Waiting on: ${cur.text}`);
+  const inp = $('input', { type: 'text', 'aria-label': 'Something else', 'data-keep': 'try:' + key, maxlength: TRY_MAX, placeholder: 'Swing from the chandelier…' }), go = () => { const text = inp.value.trim(); if (!text) { inp.focus(); return; } inp.value = ''; t.submit('g/try', { key, text }); };
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+  return $('div', { class: 'trybox' }, inp, $('button', { class: 'small', onclick: go }, 'Tell the DM'));
+}
+export function renderTries({ table: t, g, me, isDM, pd, $ }) {
+  const mine = k => !!g.cards[me] && 'c:' + g.cards[me].card.cid === k, rows = [];
+  for (const x of g.tries || []) {
+    const roll = l => $('button', { class: 'small primary', onclick: () => t.submit('g/tryroll', { id: x.id, ...rollCheck(pd && pd.bag, x.key, x.skill) }) }, l), close = l => $('button', { class: 'small', onclick: () => t.submit('g/tryclose', { id: x.id }) }, l);
+    const row = (text, ...kids) => rows.push($('div', { class: 'tryrow', 'data-try': x.st, 'data-pending': '' }, $('div', { class: 'nm' }, text), ...kids));
+    if (isDM && x.st === 'ask') {
+      const inTurn = g.enc && g.enc.phase === 'combat' && g.enc.order[g.enc.turn] === x.key, u = (inTurn && g.enc.acts[x.key]) || {};
+      const cost = inTurn ? pick($, 'What it costs', 'trycost:' + x.id, [['action', u.action ? 'Action (used)' : 'Uses the action'], ['bonus', u.bonus ? 'Bonus action (used)' : 'Uses the bonus action'], ['none', 'Costs nothing']], u.action ? 'none' : 'action') : null, note = $('input', { type: 'text', 'aria-label': 'What happens', 'data-keep': 'trynote:' + x.id, maxlength: 120, placeholder: 'What happens (optional)' });
+      const skill = pick($, 'Skill to roll', 'tryskill:' + x.id, SKILLS.map(s => [s, capital(s)]), 'athletics'), dc = pick($, 'DC', 'trydc:' + x.id, [[5, 'DC 5 very easy'], [10, 'DC 10 easy'], [15, 'DC 15 medium'], [20, 'DC 20 hard'], [25, 'DC 25 very hard'], [30, 'DC 30 nearly impossible']].map(([v, n]) => [String(v), n]), '15');
+      const send = (act, o = {}) => t.submit('g/tryres', { id: x.id, act, cost: cost ? cost.value : 'none', note: note.value.trim(), ...o });
+      row(`${x.name}: ${x.text}`, cost, $('div', { class: 'row' }, skill, dc, $('button', { class: 'small primary', onclick: () => send('check', { skill: skill.value, dc: +dc.value }) }, 'Ask for a check')), note, $('div', { class: 'row' }, $('button', { class: 'small', onclick: () => send('yes') }, 'Allow it'), $('button', { class: 'small', onclick: () => send('no') }, 'Not possible')));
+    } else if (isDM && (x.st === 'pass' || x.st === 'fail')) {
+      const note = $('input', { type: 'text', 'aria-label': 'What happens', 'data-keep': 'trytell:' + x.id, maxlength: 120, placeholder: 'What happens?' });
+      row(`${x.name}: ${x.text}. ${capital(x.skill)} ${x.total} against DC ${x.dc}: ${x.st === 'pass' ? 'a success' : 'a failure'}.`, note, $('button', { class: 'small primary', onclick: () => t.submit('g/tryres', { id: x.id, act: 'tell', note: note.value.trim() }) }, 'Tell everyone'));
+    } else if (x.st === 'roll' && (isDM || mine(x.key))) row(isDM && !mine(x.key) ? `Waiting for ${x.name} to roll ${capital(x.skill)} (DC ${x.dc}).` : `${x.text}: the DM asks for ${capital(x.skill)}.`, roll(isDM && !mine(x.key) ? 'Roll for them' : `Roll ${capital(x.skill)}`));
+    else if (!isDM && mine(x.key)) {
+      if (x.st === 'ask') row(`You told the DM: ${x.text}`, close('Take it back'));
+      else if (x.st === 'pass' || x.st === 'fail') row(`You rolled ${x.total}: ${x.st === 'pass' ? 'a success' : 'a failure'}. The DM says what happens.`);
+      else row(x.st === 'no' ? `The DM says no.${x.note ? ' ' + x.note : ''}` : x.st === 'yes' ? `The DM allows it.${x.note ? ' ' + x.note : ''}` : x.note || 'Done.', close('OK'));
+    }
+  }
+  return rows.length ? $('div', { class: 'card', 'data-tries': '' }, $('h2', {}, isDM ? 'A player tries something' : 'What you are trying'), ...rows) : null;
+}

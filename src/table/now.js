@@ -1,6 +1,7 @@
 /* PD-347: what the table drawer says about the present moment. Pure (no DOM): built from the flow graph (flow.js) and the game state, so a spec can check every stage and role,
    and the UI only has to draw the result. See docs/design/encounter-ui-design.md section 3.
    nowState(g, me, opts) -> {stage, chip, text, actions: [{id, label, disabled, reason}], waiting: {you: [{kind, n, label}], table: [string]}} */
+import { triesFor } from './tries.js';
 import { STEPS, stageNow, openSteps, STAGES } from './flow.js';
 import { activeKey, tidOf, settled } from './encounter.js';
 
@@ -48,6 +49,8 @@ export function waitingFor(g, me, {isDM = false, offer = false} = {}) {
   if (offer) add('offer', 1, 'hand-over', 'a DM hand-over');
   { const ex = (g.exams || []).filter(x => isDM ? true : ownKey(g, me, x.key)); const n = ex.filter(x => isDM ? x.st !== 'roll' : x.st === 'roll').length; add('look', n, isDM ? 'look to rule on' : 'check to roll', isDM ? `${n} look${n > 1 ? 's' : ''} at a captive or reward to rule on` : `${n} check${n > 1 ? 's' : ''} to roll`);
     if (!isDM && ex.some(x => x.st === 'ask')) table.push('the DM to call for a check'); }
+  { const n = triesFor(g, k => ownKey(g, me, k), isDM).filter(x => !isDM || x.st !== 'roll' || ownKey(g, me, x.key)).length; add('try', n, 'idea', isDM ? `${n} idea${n > 1 ? 's' : ''} to rule on` : 'a check to roll for your idea');   // PD-413
+    if (!isDM && (g.tries || []).some(x => ownKey(g, me, x.key) && ['ask', 'pass', 'fail'].includes(x.st))) table.push('the DM to answer your idea'); }
   if (isDM) add('request', (g.reqs || []).length + (g.claims || []).length, 'player request');
   const q = g.enc && g.enc.queue || [], myQ = q.filter(x => x.a === me);
   if (!isDM && myQ.length) table.push(`the DM to release your move (${ordinal(q.findIndex(x => x.a === me) + 1)} in line)`);
@@ -148,7 +151,7 @@ export const STEP_UI = {
   'pick-map': 'card', 'place-party': 'card', 'populate': 'card', 'rules': 'more:tools', 'move-free': 'board', 'open-enc': 'strip', 'rewind': 'board', 'defeat-choice': 'strip',
   'queue-move': 'board', 'release-move': 'strip', 'reveal-manual': 'more:tools', 'door': 'card', 'take-loot': 'card', 'death-saves': 'needs', 'stabilize': 'needs', 'revive': 'needs', 'examine': 'card', 'request-check': 'needs', 'answer-check': 'card', 'reveal-fact': 'needs', 'end-enc': 'card',
   'roll-init': 'strip', 'auto-init': 'strip',
-  'turn-move': 'board', 'turn-action': 'strip', 'turn-hands': 'strip', 'turn-bonus': 'strip', 'opp-attack': 'needs', 'apply-effect': 'needs', 'area': 'needs',
+  'turn-move': 'board', 'turn-action': 'strip', 'turn-hands': 'strip', 'turn-bonus': 'strip', 'other': 'strip', 'other-rule': 'needs', 'other-roll': 'needs', 'opp-attack': 'needs', 'apply-effect': 'needs', 'area': 'needs',
   'down': 'card', 'bot-turn': 'strip', 'turn-end': 'strip', 'end-fight': 'card',
   'rescue': 'card', 'report': 'card', 'award-xp': 'needs', 'vote': 'needs', 'rest': 'card', 'next-map': 'card',
   'bot-toggle': 'card', 'dm-role': 'more:device', 'ask-dm': 'card', 'check-roll': 'more:rolls', 'secret-roll': 'more:rolls', 'tracker': 'more:tracker', 'dm-fix': 'card',

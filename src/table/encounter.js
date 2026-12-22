@@ -217,7 +217,7 @@ export function reduceEnc(g, op, ctx, h) {   // h: {dm, owns(g, a, key), keyOk}
       g = rescued(g, true);
       if (g.rest && !g.rest.rows.some(r => r.st === 'ask')) g = {...g, rest: null};   // a rest everyone has answered and a closed vote belong to the place left behind (runs 8 and 9); an open one still wants its answers
       if (g.vote && !g.vote.open) g = {...g, vote: null};
-      return {...g, enc: null, map: d.keep ? g.map : null, pos: {}, oa: [], tpl: [], dlog: [], exams: [], elog: [], dying: {}};   // the door lines belong to the map left behind (run-1 F10)
+      return {...g, enc: null, map: d.keep ? g.map : null, pos: {}, oa: [], tpl: [], dlog: [], exams: [], tries: [], elog: [], dying: {}};   // the door lines belong to the map left behind (run-1 F10)
     }
     default: return undefined;
   }

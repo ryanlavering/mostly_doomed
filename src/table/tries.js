@@ -1,0 +1,45 @@
+/* PD-413, step 2: "Other": a player says in their own words what the character tries, and the DM rules on it. Pure (no DOM).
+   g.tries = [{id, a, key, name, text, st, cost, skill, dc, total, note}]; st: 'ask' (waits for the DM) -> 'yes' | 'no', or 'roll' (the DM asked for a check) -> 'pass' | 'fail' (waits for the DM to say what happens) -> 'told'.
+   The DM decides whether it costs the action, the bonus action or nothing (owner, D61). Every step is one line in the event list. */
+const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
+export const SKILLS = ['acrobatics', 'animal handling', 'arcana', 'athletics', 'deception', 'history', 'insight', 'intimidation', 'investigation', 'medicine', 'nature', 'perception', 'performance', 'persuasion', 'religion', 'sleight of hand', 'stealth', 'survival'];
+export const COSTS = ['action', 'bonus', 'none'];
+export const TRY_MAX = 160;
+const FEED_MAX = 200;   // as in pd-game.js, which imports this file
+export const OPEN = ['ask', 'roll'];   // what blocks the next idea: a rolled one the DM never answered does not hold the player up
+const clean = (v, n) => typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n) : '';
+const say = (g, text) => ({...g, elog: [...(g.elog || []), text].slice(-8)});
+export const capital = s => String(s).replace(/\b\w/g, c => c.toUpperCase());
+/** What waits on this person: the DM rules (ask, pass, fail); the player rolls. */
+export const triesFor = (g, isMine, isDM) => (g.tries || []).filter(x => (isDM && ['ask', 'pass', 'fail'].includes(x.st)) || (x.st === 'roll' && (isDM || isMine(x.key))));
+
+export function reduceTries(g, op, ctx, h) {   // h: {dm, owns}
+  const d = isObj(op.d) ? op.d : {}, a = op.a, isDM = a === h.dm, list = g.tries || [], x = list.find(t => t.id === d.id), put = o => ({...g, tries: list.map(t => t === x ? {...t, ...o} : t)});
+  switch (op.k) {
+    case 'g/try': {
+      const text = clean(d.text, TRY_MAX), key = typeof d.key === 'string' ? d.key : '', c = Object.values(g.cards || {}).find(q => !q.away && q.card && 'c:' + q.card.cid === key);
+      if (!text || !c || !g.pos[key] || !(isDM || h.owns(g, a, key)) || (g.dying && g.dying[key]) || list.some(t => t.key === key && OPEN.includes(t.st))) return g;   // one idea at a time
+      const name = String(c.card.name || '?').slice(0, 40);
+      return say({...g, tries: [...list.filter(t => t.key !== key), {id: a + ':' + op.s, a, key, name, text, st: 'ask'}].slice(-12)}, `${name} tries something: ${text}`);
+    }
+    case 'g/tryres': {   // the DM's ruling
+      if (!isDM || !x) return g; const note = clean(d.note, 120), tail = note ? ` ${note}` : '';
+      if (x.st === 'pass' || x.st === 'fail') return d.act === 'tell' ? (note ? say(put({st: 'told', note}), `${x.name}: ${note}`) : put({st: 'told', note: ''})) : g;
+      if (x.st !== 'ask' || !['yes', 'no', 'check'].includes(d.act)) return g;
+      if (d.act === 'no') return say(put({st: 'no', note}), `The DM rules it out for ${x.name}.${tail}`);
+      const cost = COSTS.includes(d.cost) ? d.cost : 'none', e = g.enc, u = e && e.phase === 'combat' && (e.acts[x.key] || {action: false, bonus: false}), mine = u && e.order[e.turn] === x.key;
+      const paid = mine && cost !== 'none' && !u[cost] ? {enc: {...e, acts: {...e.acts, [x.key]: {...u, [cost]: true}}}} : {}, word = mine && cost !== 'none' ? ` (${cost === 'bonus' ? 'bonus action' : 'action'})` : '';
+      if (d.act === 'yes') return {...say(put({st: 'yes', cost, note}), `The DM allows it for ${x.name}${word}.${tail}`), ...paid};
+      if (!SKILLS.includes(d.skill) || !Number.isInteger(d.dc) || d.dc < 1 || d.dc > 40) return g;
+      return {...say(put({st: 'roll', cost, skill: d.skill, dc: d.dc}), `The DM asks ${x.name} for ${capital(d.skill)}${word}.`), ...paid};   // the DC is the DM's to share
+    }
+    case 'g/tryroll': {
+      const n = d.total; if (!x || x.st !== 'roll' || !Number.isInteger(n) || n < -10 || n > 80 || !(isDM || h.owns(g, a, x.key))) return g;
+      const die = Number.isInteger(d.d20) && d.d20 >= 1 && d.d20 <= 20 && n - d.d20 === d.bonus, mod = die && d.bonus ? (d.bonus > 0 ? '+' : '') + d.bonus : '', pass = n >= x.dc;
+      const line = {id: a + ':' + op.s, a, label: `${x.name} · ${capital(x.skill)}`.slice(0, 60), notation: '1d20' + mod, faces: die ? [d.d20] : [], total: n, detail: die ? `1d20: ${d.d20}${mod ? '  ·  ' + mod : ''}` : '', notes: [], at: 0};
+      const o = say(put({st: pass ? 'pass' : 'fail', total: n}), `${x.name} rolls ${capital(x.skill)}: ${n}, ${pass ? 'a success' : 'a failure'}.`); return {...o, feed: [...(g.feed || []), line].slice(-FEED_MAX)};
+    }
+    case 'g/tryclose': return x && (isDM || (h.owns(g, a, x.key) && !['pass', 'fail'].includes(x.st))) ? {...g, tries: list.filter(t => t !== x)} : g;   // taken back, or read
+    default: return undefined;
+  }
+}

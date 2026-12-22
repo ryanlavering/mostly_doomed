@@ -19,6 +19,7 @@ import { renderXp, tickFx } from './xppane.js';
 import { tickLoot } from './loot.js';
 import { renderRest, renderRestOffer, renderHitDice, tickRest } from './restpane.js';
 import { renderBurst, tickBurst } from './burstpane.js';
+import { renderTries } from './triespane.js';
 import { renderVote, renderAsk } from './votepane.js';
 import { renderNow } from './nowpane.js';
 import { registerGuard } from './hands.js';
@@ -157,6 +158,7 @@ function renderGame({ table: t, view, $ }) {
   { const hc = renderHitDice({ table: t, pd: pd(), $ }); if (hc) B.needs.push(hc); }   // PD-373
   { const ro = renderRestOffer({ table: t, g, isDM, $ }); if (ro) B.ask.push(ro); }
   { const bc = renderBurst({ table: t, g, isDM, pd: pd(), $ }); if (bc) B.needs.push(...bc); }   // PD-371
+  { const tc = renderTries({ table: t, g, me, isDM, pd: pd(), $ }); if (tc) B.needs.push(tc); }   // PD-413
   { const vc = renderVote({ table: t, g, view, $ }); if (vc) B.needs.push(vc); }   // PD-362
   { const ex = renderExams({ table: t, g, me, isDM, pd: pd(), $ }); if (ex) B.needs.push(ex); }
   { const nameKey = k => k[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {}).card || {}).name || '?' : k.slice(2), mineKey = k => k[0] === 'c' && g.cards[me] && g.cards[me].card.cid === k.slice(2);

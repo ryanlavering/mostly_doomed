@@ -1,0 +1,49 @@
+// PD-413, step 2: Other. A player says what the character tries; the DM asks for a check, allows it or not, and decides what it costs; everyone sees each step.
+import { test, expect } from './helpers/app.mjs';
+import { twoPlayers, until } from './helpers/table.mjs';
+import { game } from '../src/table/pd-game.js';
+import { encode, makeMap } from '../src/map/grid.js';
+import { capture, restoreOp } from '../src/table/snapshot.js';
+
+let n = 0; const red = (g, k, d, a = 'p1') => game.reduce(g, { k, d, a, s: ++n }, { host: 'dm', isActive: () => true });
+function fight() {
+  let g = { ...game.init(), dm: 'dm' }; g = red(g, 'g/map', { enc: encode(makeMap(8, 8)), label: 'T' }, 'dm');
+  for (const [u, cid] of [['p1', 'a'], ['p2', 'b']]) { g = red(g, 'g/card', { card: { cid, name: cid === 'a' ? 'Vex' : 'Rook', hp: { cur: 9, max: 9 } } }, u); g = red(g, 'g/place', { key: 'c:' + cid, x: cid === 'a' ? 1 : 3, y: 1 }, 'dm'); }
+  g = red(g, 'g/place', { key: 'm:Orc', x: 5, y: 1 }, 'dm'); g = red(g, 'g/enc', {}, 'dm'); return red(g, 'g/init', { rolls: [{ key: 'c:a', total: 20 }, { key: 'c:b', total: 10 }, { key: 'm:Orc', total: 5 }] }, 'dm');
+}
+const say = (g, text = 'swing from the chandelier') => red(g, 'g/try', { key: 'c:a', text }), id = g => g.tries[0].id;
+
+test('@quick an idea costs nothing until the DM rules; a check, a roll, what happens; each step is told', () => {
+  let g = say(fight()); expect(g.tries[0]).toMatchObject({ st: 'ask', name: 'Vex' }); expect(g.enc.acts['c:a'] || {}).toEqual({}); expect(g.elog.at(-1)).toBe('Vex tries something: swing from the chandelier');
+  expect(say(g, 'another')).toBe(g);   // one at a time
+  g = red(g, 'g/tryres', { id: id(g), act: 'check', skill: 'acrobatics', dc: 15, cost: 'action' }, 'dm'); expect(g.tries[0]).toMatchObject({ st: 'roll', skill: 'acrobatics' }); expect(g.enc.acts['c:a'].action).toBe(true); expect(g.elog.at(-1)).toBe('The DM asks Vex for Acrobatics (action).'); expect(g.elog.join()).not.toContain('15');
+  expect(red(g, 'g/tryroll', { id: id(g), total: 18 }, 'p2')).toBe(g); g = red(g, 'g/tryroll', { id: id(g), total: 18, d20: 14, bonus: 4 }); expect(g.tries[0].st).toBe('pass'); expect(g.elog.at(-1)).toBe('Vex rolls Acrobatics: 18, a success.'); expect(g.feed.at(-1)).toMatchObject({ label: 'Vex · Acrobatics', total: 18, notation: '1d20+4' });
+  expect(red(g, 'g/tryclose', { id: id(g) })).toBe(g);   // the DM still has to say what happens
+  expect(say(g, 'something new').tries.map(t => t.text)).toEqual(['something new']);   // but a DM who never answers does not hold the player up
+  g = red(g, 'g/tryres', { id: id(g), act: 'tell', note: 'You land behind the orc.' }, 'dm'); expect(g.tries[0].st).toBe('told'); expect(g.elog.at(-1)).toBe('Vex: You land behind the orc.'); expect(red(g, 'g/tryclose', { id: id(g) }).tries).toEqual([]);
+});
+
+test('@quick the DM decides the cost; only the DM rules; no idea from the dying, for someone else or without words; a restore and the next map clear them', () => {
+  const g = say(fight()), r = o => red(g, 'g/tryres', { id: id(g), ...o }, 'dm');
+  expect(r({ act: 'yes', cost: 'bonus' }).enc.acts['c:a']).toMatchObject({ bonus: true, action: false }); expect(r({ act: 'yes', cost: 'none' }).enc.acts['c:a']).toBeUndefined(); expect(r({ act: 'yes' }).enc.acts['c:a']).toBeUndefined();
+  const no = r({ act: 'no', cost: 'action', note: 'The rope is rotten.' }); expect(no.enc.acts['c:a']).toBeUndefined(); expect(no.elog.at(-1)).toBe('The DM rules it out for Vex. The rope is rotten.'); expect(say(no, 'jump instead').tries.map(t => t.text)).toEqual(['jump instead']);
+  expect(red(g, 'g/tryres', { id: id(g), act: 'yes', cost: 'none' }, 'p1')).toBe(g); for (const o of [{ skill: 'juggling', dc: 10 }, { skill: 'stealth', dc: 99 }, { skill: 'stealth' }]) expect(r({ act: 'check', ...o })).toBe(g);
+  const f = fight(); expect(red(f, 'g/try', { key: 'c:a', text: 'x' }, 'p2')).toBe(f); expect(say(f, '   ')).toBe(f); expect(say(f, 'y'.repeat(500)).tries[0].text.length).toBe(160); const down = { ...f, dying: { 'c:a': { st: 'dying', s: 0, f: 0 } } }; expect(say(down)).toBe(down);
+  expect(red(g, 'g/leave', {}, 'dm').tries).toEqual([]); expect(red(g, 'g/restore', restoreOp(capture(fight())), 'dm').tries).toEqual([]);
+});
+
+test('two devices: the player tells the DM from the palette, the DM asks for a check, the player rolls, the DM says what happens', async ({ app, page, context }) => {
+  test.setTimeout(90000); const b = await twoPlayers(app, page, context); await page.evaluate(() => { localStorage.setItem('pd.table.automon', '0'); localStorage.setItem('pd.table.newbot', '0'); });
+  await page.getByRole('button', { name: 'Create map' }).click(); await until(b, () => !!window.__pdTable.view().game.map); await b.setViewportSize({ width: 390, height: 844 }); await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => { const t = window.__pdTable; t.submit('g/place', { key: 'c:thorn', x: 1, y: 1 }); t.submit('g/place', { key: 'm:Orc', x: 2, y: 1 }); t.submit('g/enc', {}); });
+  await expect(async () => { expect(await page.evaluate(() => { const t = window.__pdTable, e = t.view().game.enc, a = e && e.phase === 'combat' && e.order[e.turn]; if (a && a[0] === 'm') t.submit('g/endturn', {}); return a; })).toBe('c:thorn'); }).toPass({ timeout: 20000 });
+  const strip = b.locator('#tabledrawer [data-now]'); await strip.getByRole('button', { name: 'More…' }).click(); const inp = strip.getByLabel('Something else'); await inp.fill('kick the brazier over'); await b.evaluate(() => window.__pdTable.emit('state')); await expect(inp).toHaveValue('kick the brazier over');
+  await b.screenshot({ path: 'test-results/shots/pd413-other-player.png' }); await strip.getByRole('button', { name: 'Tell the DM' }).click();
+  const dm = page.locator('#tabledrawer [data-tries]'), pl = b.locator('#tabledrawer [data-tries]'); await expect(dm).toContainText('Thorn: kick the brazier over'); await expect(pl).toContainText('You told the DM'); await expect(page.locator('#tabledrawer [data-now]')).toContainText('1 idea to rule on');
+  expect(await dm.locator('.nm').first().evaluate(x => { const r = document.createRange(); r.selectNodeContents(x); return r.getBoundingClientRect().width <= x.getBoundingClientRect().width + 1 && getComputedStyle(x).whiteSpace === 'normal' && x.offsetWidth > 250; })).toBe(true);   // the whole idea can be read
+  await dm.getByLabel('Skill to roll').selectOption('athletics'); await dm.getByLabel('DC', { exact: true }).selectOption('5'); await dm.scrollIntoViewIfNeeded(); await page.screenshot({ path: 'test-results/shots/pd413-other-dm.png' });
+  for (const p of [page, b]) expect(await p.evaluate(() => { const x = document.querySelector('#tabledrawer'); return x.scrollWidth - x.clientWidth; })).toBeLessThanOrEqual(1);
+  await dm.getByRole('button', { name: 'Ask for a check' }).click(); await pl.getByRole('button', { name: 'Roll Athletics' }).click(); await expect(pl).toContainText(/You rolled -?\d+: a (success|failure)/); expect(await b.evaluate(() => window.__pdTable.view().game.enc.acts['c:thorn'].action)).toBe(true);
+  await dm.getByLabel('What happens').fill('Coals scatter around the orc.'); await dm.getByRole('button', { name: 'Tell everyone' }).click(); await expect(pl).toContainText('Coals scatter around the orc.'); await expect(strip.locator('.nowlast')).toContainText('Thorn: Coals scatter around the orc.');
+  await pl.getByRole('button', { name: 'OK' }).click(); await expect(pl).toHaveCount(0);
+});

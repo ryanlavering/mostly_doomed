@@ -1,6 +1,7 @@
 /* PD-347 R1: the Now strip at the top of the table drawer. A view over nowState (now.js): stage chip, one line, up to three buttons, what is waiting. */
 import { attackNow, offHand, pickAttack } from './attack.js';
 import { host } from './host.js';
+import { tryBox } from './triespane.js';
 import { legalActions, likeliest } from './palette.js';
 import { nowState, nameOf, plays } from './now.js';
 import { handsPlan, doHand } from './hands.js';
@@ -76,7 +77,7 @@ export function renderNow({ table: t, g, me, isDM, $, opts = {} }) {
   /** Everything the character can do, by what it costs; what cannot be done now is dimmed and says why. */
   const moreBox = () => { const u = (e.acts || {})[act] || {}, hand = a => (u.byHand || []).includes(a), mark = (a, l) => $('button', Object.assign({ class: 'small', onclick: () => run['use-' + a]({ undo: hand(a) }) }, u[a] && !hand(a) ? { disabled: '' } : {}), hand(a) ? `Undo: ${l} used` : u[a] ? `${l[0].toUpperCase() + l.slice(1)} used` : `Use ${l} for something else`);
     const group = (id, title, extra) => { const list = pal.filter(a => a.group === id); return !list.length && !extra ? null : $('div', { class: 'palgroup', 'data-group': id }, $('b', {}, title), $('div', { class: 'palbtns' }, ...list.map(a => $('button', Object.assign({ class: 'small', title: a.why || a.hint || '', onclick: () => doIt(a) }, a.ok ? {} : { disabled: '' }), a.label, a.why ? $('small', {}, a.why) : a.hint ? $('small', {}, a.hint) : null)), extra)); };
-    return $('div', { class: 'palette', 'data-palette': '' }, group('action', u.action ? 'Action (used)' : 'Action', mark('action', 'action')), group('bonus', u.bonus ? 'Bonus action (used)' : 'Bonus action', mark('bonus', 'bonus action')), group('free', 'Free')); };
+    return $('div', { class: 'palette', 'data-palette': '' }, group('action', u.action ? 'Action (used)' : 'Action', mark('action', 'action')), group('bonus', u.bonus ? 'Bonus action (used)' : 'Bonus action', mark('bonus', 'bonus action')), group('free', 'Free'), $('div', { class: 'palgroup', 'data-group': 'other' }, $('b', {}, 'Other: say what you want to try'), tryBox({ t, g, key: act, $ }))); };
   const you = now.waiting.you, line2 = [];
   if (mine && (!((e.acts || {})[act] || {}).action || offs.length)) { const ab = attackBox({ t, g, act, $, off: offs.length > 0 }); if (ab) line2.push(ab); }
   if (now.actions.length) line2.push($('div', { class: 'nowbtns' + (pal ? ' pal' : '') }, ...now.actions.map(a => $('button', Object.assign({ class: a.id === 'end-turn' || a.id === 'open-enc' || a.id === 'release-move' ? 'primary' : '', title: a.reason || '', onclick: () => a.pal ? doIt(a.pal) : run[a.id] && run[a.id](a), ...(a.id === 'more' ? { 'aria-expanded': mem.more ? 'true' : 'false' } : {}) }, a.disabled ? { disabled: '' } : {}), a.id === 'more' && mem.more ? 'Less' : a.label))));

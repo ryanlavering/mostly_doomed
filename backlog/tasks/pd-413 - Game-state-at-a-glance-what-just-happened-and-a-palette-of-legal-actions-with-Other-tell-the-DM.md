@@ -6,7 +6,7 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-12-22T06:37:00Z'
-updated_date: '2026-12-22T08:13:00Z'
+updated_date: '2026-12-22T08:20:00Z'
 labels:
   - v5.1
 dependencies: []
@@ -24,7 +24,7 @@ Owner steering, 2026-12-21: 'I want to make very easy for players to know what t
 <!-- AC:BEGIN -->
 - [x] #1 On their turn a player sees every legal action the app knows, with its cost, in one place
 - [x] #2 What cannot be done now is dimmed and says why
-- [ ] #3 Other sends the player's words to the DM, who can answer with a check, an effect, allow or not possible, and the player sees the answer
+- [x] #3 Other sends the player's words to the DM, who can answer with a check, an effect, allow or not possible, and the player sees the answer
 - [x] #4 Everyone sees the last few actions, including people's own moves, Dash and Disengage
 <!-- AC:END -->
 
@@ -34,4 +34,6 @@ Owner steering, 2026-12-21: 'I want to make very easy for players to know what t
 Owner approved 2026-12-21: 3 or 4 likeliest actions plus More on a phone; the DM decides in the reply whether Other uses the action. Start after v5.1-leftovers and v5.1-cleanup are merged. Order: event list and palette from actions that work today; Other with DM replies; then Dodge, Help, Hide, Ready and spells.
 
 Step 1 done 2026-12-22: src/table/palette.js; three likeliest buttons, More with reasons, three event lines with 'What happened before'; people's own moves, Dash, Disengage and potions are told. Spec: tests/table-palette.spec.mjs (also checks the palette against the reducer). Next: Other, then Dodge, Help, Hide, Ready and spells.
+
+Step 2 done 2026-12-22: Other (src/table/tries.js, triespane.js). The DM's reply is a check with a DC, allow, or not possible, with the cost and what happens; nothing is spent until the DM rules. In a fight only for now: outside a fight Ask the DM is still the plain text line. Next: Dodge, Help, Hide, Ready, then spells.
 <!-- SECTION:NOTES:END -->
