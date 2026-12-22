@@ -17,7 +17,7 @@ import { renderMap, publishMap, revealDue, autoReveal, resolveDoors, bgWhisper, 
 import { renderEnc, renderFx, renderDoors, rollInitiative, tickEntry, tickTracker, autopilotOn } from './encpane.js';
 import { renderXp, tickFx } from './xppane.js';
 import { tickLoot } from './loot.js';
-import { renderRest, renderRestOffer, tickRest } from './restpane.js';
+import { renderRest, renderRestOffer, renderHitDice, tickRest } from './restpane.js';
 import { renderBurst, tickBurst } from './burstpane.js';
 import { renderVote, renderAsk } from './votepane.js';
 import { renderNow } from './nowpane.js';
@@ -153,6 +153,7 @@ function renderGame({ table: t, view, $ }) {
   { const fx = renderFx({ table: t, g, me, isDM, pd: pd(), $ }); if (fx) B.needs.push(fx); }
   { const xp = renderXp({ table: t, g, isDM, $ }); if (xp) B.needs.push(xp); }   // PD-360
   { const rc = renderRest({ table: t, g, isDM, $ }); if (rc) B.needs.push(rc); }   // PD-361
+  { const hc = renderHitDice({ table: t, pd: pd(), $ }); if (hc) B.needs.push(hc); }   // PD-373
   { const ro = renderRestOffer({ table: t, g, isDM, $ }); if (ro) B.ask.push(ro); }
   { const bc = renderBurst({ table: t, g, isDM, pd: pd(), $ }); if (bc) B.needs.push(...bc); }   // PD-371
   { const vc = renderVote({ table: t, g, view, $ }); if (vc) B.needs.push(vc); }   // PD-362
