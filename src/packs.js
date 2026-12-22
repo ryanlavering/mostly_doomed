@@ -83,7 +83,7 @@ export function searchMonsters(packs, query, limit = 8) {
   hits.sort((a, b) => a.rank - b.rank || a.monster.name.localeCompare(b.monster.name));
   return hits.slice(0, limit);
 }
-export const findMonster = (packs, packId, name) => { const p = packs.find(x => x.id === packId), n = String(name || '').toLowerCase(); return p && (p.monsters || []).find(m => m.name.toLowerCase() === n) || null; };
+export const findMonster = (packs, packId, name) => { const p = packs.find(x => x.id === packId), n = String(name || '').toLowerCase(); return p && ((p.monsters || []).find(m => m.name.toLowerCase() === n) || (p.monsters || []).find(m => m.name.toLowerCase().replace(/\s+/g, '') === n.replace(/\s+/g, ''))) || null; };   // second try ignores spaces: saved "Awake ned Tree" / "Liza rdfolk" (PD-369) still find the mended names
 /** What a monster fills into the tracker's add form. */
 export const monsterForm = (pack, m) => ({ name: m.name, hp: m.hp, ac: m.ac, mod: m.initMod, pk: { p: pack, n: m.name } });
 /** Roll notations for a monster's attacks: to hit (d20 + bonus) and damage (as written). */

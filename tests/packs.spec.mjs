@@ -20,6 +20,17 @@ test('@quick the shipped SRD 5.1 pack is valid, attributed, redistributable and 
   expect(P.findMonster([r.pack], 'srd-5.1', 'Hobgoblin')).toMatchObject({ ac: 18, hp: 11 }); expect(P.findMonster([r.pack], 'srd-5.1', 'Owlbear')).toMatchObject({ hp: 59, cr: '3' });
   for (const m of r.pack.monsters) { expect(Math.floor((m.abilities.dex - 10) / 2), m.name).toBe(m.initMod); }   // a parse slip shows up here
 });
+test('@quick every SRD 5.1 stat block is in the pack except the documented one, with clean names (PD-369)', () => {
+  const r = P.normalizePack(PACK_SRD51), packs = [r.pack];
+  for (const n of ['Giant Fly', 'Young Black Dragon', 'Young Copper Dragon', 'Gorgon', 'Hell Hound', 'Merrow', 'Ochre Jelly', 'Werebear', 'Werewolf', 'Bandit', 'Bandit Captain', 'Awakened Tree', 'Lizardfolk']) expect(P.findMonster(packs, 'srd-5.1', n), n).toBeTruthy();
+  expect(P.findMonster(packs, 'srd-5.1', 'Avatar of Death')).toBeNull();   // left out on purpose: its hit points are half its summoner's, not a number (docs/packs/FORMAT.md)
+  expect(P.findMonster(packs, 'srd-5.1', 'Werebear')).toMatchObject({ hp: 135, ac: 10, cr: '5', alignment: 'neutral good', immune: expect.any(Array) });
+  expect(P.findMonster(packs, 'srd-5.1', 'Hell Hound').immune).toEqual(['fire']); expect(P.findMonster(packs, 'srd-5.1', 'Ochre Jelly').resist).toEqual(['acid']);
+  expect(P.findMonster(packs, 'srd-5.1', 'Giant Fly').cr).toBeUndefined();   // the SRD gives the Giant Fly no Challenge
+  expect(P.findMonster(packs, 'srd-5.1', 'Awake ned Tree').name).toBe('Awakened Tree'); expect(P.findMonster(packs, 'srd-5.1', 'Liza rdfolk').name).toBe('Lizardfolk');   // names saved before the fix still resolve
+  expect(r.pack.monsters.length).toBe(318);
+  for (const m of r.pack.monsters) { expect(m.name, m.name).not.toMatch(/\s{2,}|^\s|\s$/); for (const w of m.name.split(' ').slice(1)) expect(['of', 'the', 'and'].includes(w) || /^[A-Z(]/.test(w), `${m.name}: "${w}" looks like a split word`).toBe(true); }
+});
 test('@quick search ranks names that start with the text first; attacks and conditions read back', () => {
   const packs = [P.normalizePack(PACK_SRD51).pack], hits = P.searchMonsters(packs, 'gob').map(h => h.monster.name); expect(hits[0]).toBe('Goblin'); expect(hits).toContain('Hobgoblin');
   expect(P.searchMonsters(packs, '')).toEqual([]); expect(P.attackRolls(P.findMonster(packs, 'srd-5.1', 'Goblin'))[0]).toEqual({ label: 'Scimitar', hit: 'd20+4', dmg: '1d6+2', type: 'slashing' });
