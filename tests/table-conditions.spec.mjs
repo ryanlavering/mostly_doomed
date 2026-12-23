@@ -43,10 +43,10 @@ test('@quick the DM sets a condition and takes it off; players cannot; it ends w
 });
 test('@quick a snake that hits holds: no speed, Break free against its DC, and the hold ends when the snake falls or is gone', () => {
   const T = table([['m:Constrictor Snake 1', 2]]); const i = monsterInfo(mon('Constrictor Snake')).attacks.filter(a => a.damage).findIndex(a => a.name === 'Constrict'); T.hit(undefined, 0.7, 'm' + i);
-  expect(T.g.elog.join(' ')).toContain('Vex is grappled and restrained (escape DC 14).'); expect(slowed(T.g, 'c:a')).toBe(1000); let g = red(T.g, 'g/endturn');
+  expect(T.g.elog.join(' ')).toContain('Vex is grappled and restrained.'); expect(slowed(T.g, 'c:a')).toBe(1000); let g = red(T.g, 'g/endturn');
   const act = legalActions(g, 'c:a', T.pd).find(a => a.id === 'escape'); expect(act).toMatchObject({ ok: true, label: 'Break free' });
-  const no = red(g, 'g/stance', { key: 'c:a', act: 'escape', total: 13 }, 'p1'); expect(no.elog.at(-1)).toBe('Vex tries to break free and is still held (13 against DC 14).'); expect(condsIn(no, 'c:a')).toContain('restrained'); expect(no.enc.acts['c:a'].action).toBe(true);
-  const yes = red(g, 'g/stance', { key: 'c:a', act: 'escape', total: 14 }, 'p1'); expect(yes.elog.at(-1)).toBe('Vex breaks free (14 against DC 14).'); expect(condsIn(yes, 'c:a')).toEqual([]);
+  const no = red(g, 'g/stance', { key: 'c:a', act: 'escape', total: 13 }, 'p1'); expect(no.elog.at(-1)).toBe('Vex tries to break free and is still held (13).'); expect(condsIn(no, 'c:a')).toContain('restrained'); expect(no.enc.acts['c:a'].action).toBe(true);
+  const yes = red(g, 'g/stance', { key: 'c:a', act: 'escape', total: 14 }, 'p1'); expect(yes.elog.at(-1)).toBe('Vex breaks free (14).'); expect(condsIn(yes, 'c:a')).toEqual([]);
   expect(condsIn(red(g, 'g/move', { key: 'm:Constrictor Snake 1', forced: true, path: [{ x: 9, y: 1 }] }), 'c:a')).toEqual([]); expect(condsIn(red(g, 'g/cond', { key: 'm:Constrictor Snake 1', name: 'stunned', on: true }), 'c:a')).toEqual([]);
   const ch = { id: 'a', system: '5e', level: 1, stats: { str: { base: 8 }, dex: { base: 18 } } }; expect(rollEscape({ characters: [ch] }, 'c:a', () => 0).total).toBe(5);
 });
@@ -54,7 +54,7 @@ test('@quick breaking free names the skill and the die and is offered up front; 
   const T = table([['m:Constrictor Snake 1', 2], ['m:Wolf 1', 9]]), i = monsterInfo(mon('Constrictor Snake')).attacks.filter(a => a.damage).findIndex(a => a.name === 'Constrict'); T.hit(undefined, 0.7, 'm' + i);
   const fell = red(T.g, 'g/down', { key: 'm:Constrictor Snake 1' }); expect(fell.elog.join(' ')).toContain('Vex is no longer grappled and restrained.'); expect(condsIn(fell, 'c:a')).toEqual([]);
   let g = red(red(T.g, 'g/endturn'), 'g/endturn'); expect(likeliest(legalActions(g, 'c:a', T.pd)).map(a => a.id)).toContain('escape');
-  g = red(g, 'g/stance', { key: 'c:a', act: 'escape', total: 11, d20: 8, skill: 'athletics' }, 'p1'); expect(g.elog.at(-1)).toBe('Vex tries to break free and is still held (Athletics: 8 + 3 = 11 against DC 14).');
+  g = red(g, 'g/stance', { key: 'c:a', act: 'escape', total: 11, d20: 8, skill: 'athletics' }, 'p1'); expect(g.elog.at(-1)).toBe('Vex tries to break free and is still held (Athletics: 8 + 3 = 11).');
 });
 test('@quick the attack preview counts Pack Tactics, and says when advantage and disadvantage cancel (PD-423)', () => {
   const T = table([['m:Wolf 1', 2], ['m:Wolf 2', 1, 2]]); expect(pickAttack(T.g, 'm:Wolf 1', T.pd).edge).toBe('advantage: Pack Tactics');

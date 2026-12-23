@@ -71,6 +71,10 @@ test('two phones: nothing happens before the answer; Deny tells why, Wait stops 
   await open(); await expect(b.locator('[data-asking]')).toContainText('Waiting for the DM'); await expect(card).toContainText('Thorn: open the door at 2,1'); await expect(card.getByRole('button', { name: /^Allow \d$/ })).toBeVisible();
   await card.getByRole('button', { name: 'Deny' }).click(); await page.getByLabel('Reason, if you like').fill('It is stuck'); await page.getByRole('button', { name: 'Send', exact: true }).click();   // PD-463: denied at once, the reason after
   await expect(b.locator('.nownote')).toContainText('The DM said no: It is stuck'); await expect(b.locator('[data-asking]')).toHaveCount(0); expect(await cell(page)).toBe('D');
+  // the reason may overtake the no: it stays on the screen all the same, and does not stick to the next one
+  const deny = async () => { await card.getByRole('button', { name: 'Deny' }).click(); await expect(b.locator('[data-asking]')).toHaveCount(0); await closeSheet(page); };
+  await open(); await expect(b.locator('[data-asking]')).toBeVisible(); await b.evaluate(() => import('/src/table/allowpane.js').then(m => m.deniedWhy(window.__pdTable, 'It is nailed shut'))); await deny(); await expect(b.locator('.nownote')).toContainText('The DM said no: It is nailed shut');
+  await open(); await expect(b.locator('[data-asking]')).toBeVisible(); await deny(); await expect(b.locator('.nownote')).toContainText('The DM said no. Nothing is spent.');
   await open(); await card.getByRole('button', { name: 'Wait' }).click(); await expect(b.locator('[data-asking]')).toContainText('The DM is thinking'); await page.waitForTimeout(5000); expect(await cell(page)).toBe('D');
   await b.getByRole('button', { name: 'Take it back' }).click(); await expect(card).toHaveCount(0); expect(await cell(page)).toBe('D');
   await open(); await expect(card).toBeVisible(); await expect.poll(() => cell(b), { timeout: 12000 }).toBe('O'); await expect(card).toHaveCount(0);

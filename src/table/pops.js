@@ -3,6 +3,7 @@
 import { seen } from '../map/grid.js';
 import { healRule } from './allow.js';
 import { newsIn, setOnMiss } from '../map/motion.js';
+import { goneFrom, lit } from '../map/walk.js';
 
 /** HP of each token on the board, from what the DM's device holds: monster rows, the public cards of the characters, allies. */
 export function hpNow(g, rows = []) {
@@ -41,6 +42,20 @@ export function showPops(t, g, isDM) {
   const later = p => { const wait = newsIn(t, g, p.key); if (wait) setTimeout(() => badge(p), wait); else badge(p); };   // PD-455: the number comes with the blow, and after the token has arrived
   if (list.length) requestAnimationFrame(() => requestAnimationFrame(() => list.forEach(later)));   // after the board has been redrawn and scrolled back
 }
+const dice = { room: null, last: null };
+/** What was rolled, over whoever rolled it: a die-shaped badge from the public events (attack: the total to hit; a check, a save against death, a roll from the sheet). A roller out of this viewer's sight shows none. */
+export function rollBadges(events, last) {
+  const at = events.findIndex(e => e.id === last), fresh = last === null || (at < 0 && last !== '') ? [] : events.slice(at + 1);
+  return fresh.map(e => { const n = ['roll', 'check', 'dsave'].includes(e.k) ? e.n : e.d; return e.a && Number.isInteger(n) ? { key: e.a, n, crit: e.k === 'crit' } : null; }).filter(Boolean);
+}
+export function showDice(t, g, all) {
+  const r = roomOf(t), ev = g.events || []; if (dice.room !== r) { dice.room = r; dice.last = null; }
+  const list = rollBadges(ev, dice.last); dice.last = ev.length ? ev[ev.length - 1].id : '';
+  const gone = g.map ? goneFrom(g.map, g.pos) : null;
+  const see = k => { const p = g.pos[k]; return p && (all || k[0] === 'c' || (g.map && lit(g.map, p.x, p.y, p.sz || 1, gone))); };
+  const last = new Map(list.filter(x => see(x.key)).map(x => [x.key, x]));   // two at once from one hand: the latest
+  if (last.size) requestAnimationFrame(() => requestAnimationFrame(() => last.forEach(x => { const p = g.pos[x.key]; badge({ ...x, x: p.x, y: p.y, sz: p.sz || 1, die: true }); })));
+}
 /** The badge's type size for a token `px` wide on the screen: about two fifths, so that '-49' fits across it, but never too small to read nor so big that it hides the fight. The rest of the badge is in em. */
 export const popSize = px => Math.round(Math.max(11, Math.min(56, px * .42)));
 function badge(p) {
@@ -48,9 +63,10 @@ function badge(p) {
   const r = cv.getBoundingClientRect(), box = (cv.closest('.mapscroll') || cv).getBoundingClientRect(), k = r.width / +cv.dataset.w, x = r.left + (p.x + p.sz / 2) * k, y = r.top + (p.y + p.sz / 2) * k;
   if (x < box.left || x > box.right || y < box.top || y > box.bottom || y < 0 || y > innerHeight) return;   // that square is scrolled out of view
   { const at = document.elementFromPoint(x, y); if (at && at.closest('#tabledrawer .hsheet')) return; }   // an open screen covers that square: the number would land on its controls
-  const d = document.createElement('div'); d.className = 'hpop ' + (p.miss ? 'miss' : p.n < 0 ? 'hurt' : 'heal'); d.textContent = p.miss ? 'miss' : p.up ? '+' : (p.n > 0 ? '+' : '') + p.n; d.setAttribute('aria-hidden', 'true'); d.dataset.pop = p.key;
-  d.style.fontSize = popSize(p.sz * k) + 'px'; d.style.left = x + 'px'; d.style.top = y + 'px'; document.body.append(d); setTimeout(() => d.remove(), 1900);
+  const d = document.createElement('div'); d.className = 'hpop ' + (p.die ? p.crit ? 'die crit' : 'die' : p.miss ? 'miss' : p.n < 0 ? 'hurt' : 'heal'); d.textContent = p.die ? String(p.n) : p.miss ? 'miss' : p.up ? '+' : (p.n > 0 ? '+' : '') + p.n; d.setAttribute('aria-hidden', 'true'); d.dataset.pop = p.key;
+  d.style.fontSize = popSize(p.sz * k) + 'px'; d.style.left = x + 'px'; d.style.top = y + 'px'; document.body.append(d); setTimeout(() => d.remove(), p.die ? 2300 : 1900);
 }
 export const POP_CSS = '.hpop{position:fixed;z-index:65;transform:translate(-50%,-50%);pointer-events:none;font:800 20px/1 system-ui,sans-serif;color:#fff;padding:.2em .45em;border-radius:999px;border:.1em solid #fff;box-shadow:0 .1em .4em #0009;animation:hpop 1.8s ease-out forwards}.hpop.hurt{background:#c62f23}.hpop.heal{background:#23854a}.hpop.miss{background:#555c6b;font-weight:600}'
+  + '.hpop.die{margin-top:-1.7em;padding:0;width:2.3em;height:2.5em;line-height:2.5em;text-align:center;border:0;border-radius:0;box-shadow:none;background:#f2c14e;color:#1a1405;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);animation-duration:2.2s}.hpop.die.crit{background:#fff}'
   + '@keyframes hpop{0%{opacity:0;transform:translate(-50%,-50%) scale(.4)}10%{opacity:1;transform:translate(-50%,-50%) scale(1.3)}20%,55%{opacity:1;transform:translate(-50%,-50%) scale(1);filter:blur(0)}100%{opacity:0;transform:translate(-50%,calc(-50% - 2.8em)) scale(1.5);filter:blur(.35em)}}'
   + '@media (prefers-reduced-motion:reduce){.hpop{animation:hpopstill 1.8s forwards}}@keyframes hpopstill{0%,70%{opacity:1}100%{opacity:0}}';

@@ -58,7 +58,7 @@ test('@quick a heal goes back to the caster\'s device with what the DM made of i
 
 test('@quick the setting: off, or without any, results go out at once; monsters\' wait only when the DM wants to see every one', () => {
   for (const allow of [null, { res: 'off' }]) { const a = setup(30, allow); expect(a.box.g.res || []).toEqual([]); expect(a.box.g.hits).toHaveLength(1); }
-  const swing = allow => { const box = { g: table(allow) }, dm = device(box, 'dm'), pd = orc(10); playTurn(dm, box.g, 'm:Orc 1', pd, { say: text => dm.submit('g/elog', { text }), steps: [{ t: 'attack', target: 'c:a', attack: 'm0' }] }); return { box, dm, pd }; };
+  const swing = allow => { const box = { g: table(allow) }, dm = device(box, 'dm'), pd = orc(10); playTurn(dm, box.g, 'm:Orc 1', pd, { rng: () => .5, say: text => dm.submit('g/elog', { text }), steps: [{ t: 'attack', target: 'c:a', attack: 'm0' }] }); return { box, dm, pd }; };
   expect(swing({}).box.g.fx).toMatchObject([{ key: 'c:a', kind: 'damage' }]); const { box, dm, pd } = swing({ res: 'all' }); expect(box.g.fx).toEqual([]); expect(box.g.res).toHaveLength(1);
   sendResult(dm, box.g.res[0], { hit: true, n: 1 }, pd, true); expect(box.g.fx).toMatchObject([{ key: 'c:a', kind: 'damage', n: 1 }]);
 });

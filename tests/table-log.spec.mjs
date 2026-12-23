@@ -81,7 +81,7 @@ test('@quick a whole fight with a hidden monster: nothing a player receives tell
   const seen = [...T.all.values()], words = seen.map(e => [e.x, e.w].filter(Boolean).join(' ')).join(' | ');
   expect(seen.length).toBeGreaterThan(12); expect(seen.some(e => e.k === 'hit')).toBe(true); expect(seen.some(e => e.k === 'miss')).toBe(true);
   expect(JSON.stringify(seen)).not.toMatch(/Orc 2/); expect(words).not.toMatch(/\bDC\b|\bAC\b|\bHP\b|armou?r|317|419|733/i);
-  for (const e of seen) { expect(Object.keys(e).filter(k => !['id', 'k', 'a', 't', 'n', 'r', 'tn', 'x', 'w'].includes(k))).toEqual([]); if (e.a === 'm:Orc 1' && (e.k === 'hit' || e.k === 'crit')) expect(e.x).not.toMatch(/to hit/); }
+  for (const e of seen) { expect(Object.keys(e).filter(k => !['id', 'k', 'a', 't', 'n', 'r', 'tn', 'x', 'w', 'd'].includes(k))).toEqual([]); if (e.a === 'm:Orc 1' && (e.k === 'hit' || e.k === 'crit')) expect(e.x).not.toMatch(/to hit/); }
 });
 
 // the owner's approved screen: map, then the log. The same events as the mockup's "Watching the fight".

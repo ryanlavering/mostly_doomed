@@ -1,7 +1,7 @@
 /* PD-459: what happened, as facts instead of sentences. Pure (the DM's notes alone touch localStorage).
-   g.events (last 60) = [{id, k, a, t, n, r, tn, x, w}]: kind, who, to whom (token keys), the number that matters, round, turn, the dice in words, free text.
+   g.events (last 60) = [{id, k, a, t, n, d, r, tn, x, w}]: kind, who, to whom (token keys), the number that matters, what was rolled to hit, round, turn, the dice in words, free text.
    Everything here is public: only these fields are kept, no HP, AC or DC, nothing about a creature the players cannot see. The DM's extra stays on the DM's device, by event id. */
-import { healRule } from './allow.js';
+import { healRule, houseRule } from './allow.js';
 
 export const EVENTS_MAX = 60;
 /** kind: [icon, how the number is shown] */
@@ -22,6 +22,7 @@ export function cleanEvent(g, ev) {
   const e = g.enc && g.enc.phase === 'combat' ? g.enc : null, out = {k: ev.k, r: e ? e.round | 0 : 0, tn: e ? e.turn | 0 : 0};
   if (keyOk(ev.a)) out.a = ev.a; if (keyOk(ev.t)) out.t = ev.t;
   if (Number.isInteger(ev.n) && ev.n >= 0 && ev.n <= 99999) out.n = ev.n;
+  if (Number.isInteger(ev.d) && ev.d >= 0 && ev.d <= 999 && !(out.a && out.a[0] === 'm' && houseRule(g, 'mdice') === 'hide')) out.d = ev.d;
   const x = text(ev.x, 200), w = text(ev.w, 140); if (x) out.x = x; if (w) out.w = w;
   if (out.k === 'heal' && out.t && out.t[0] === 'm') {   // the house rule on a monster's healing (allow.js HEALS)
     const rule = healRule(g); if (rule === 'none') return null; if (rule !== 'number') { delete out.n; delete out.x; }

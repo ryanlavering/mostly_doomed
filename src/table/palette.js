@@ -6,6 +6,7 @@ import { gap, rangeOf } from './range.js';
 import { spellWhy, costText } from './spells.js';
 import { beside, watchers, standCost, sheetProne, halfSpeed, helpless, slowed } from './stance.js';
 import { marksOn } from './conds.js';
+import { houseRule } from './allow.js';
 import { foesOf } from './bots.js';
 import { plainName, dyingBy, isDead } from './npc.js';
 import { kindAt } from '../map/grid.js';
@@ -23,14 +24,14 @@ export function legalActions(g, key, pd, want = {}) {
   for (const x of dyingBy(g, key)) add('action', 'tend:' + x.on, `Stabilise ${x.name}`, { why: act(), weight: 88, data: { tend: x.on, hint: 'Medicine against DC 10: no more death saves' } });
   const ch = ((pd && pd.bag && pd.bag.characters) || []).find(c => c.id === key.slice(2)), hp = ch && ch.hp ? (ch.hp.cur ?? ch.hp.max) / ch.hp.max : 1;
   if (pd && pd.hasPotion && ch && pd.hasPotion(ch.id)) add('action', 'potion', 'Drink potion', { why: act(hp >= 1 ? 'You are at full HP.' : ''), weight: hp <= 0.5 ? 90 : 20 });
-  const grip = marksOn(g, key).grappled; if (grip && grip.dc) add('action', 'escape', 'Break free', { why: act(), weight: 96, data: { hint: `${grip.by ? grip.by.slice(2) + ' holds you. ' : ''}Athletics or Acrobatics against DC ${grip.dc}` } });
+  const grip = marksOn(g, key).grappled; if (grip && grip.dc) add('action', 'escape', 'Break free', { why: act(), weight: 96, data: { hint: `${grip.by ? grip.by.slice(2) + ' holds you. ' : ''}Athletics or Acrobatics${houseRule(g, 'esc') === 'show' ? ` against DC ${grip.dc}` : ''}` } });
   add('action', 'disengage', 'Disengage', { why: act(use.dis ? 'You have already disengaged.' : ''), weight: close ? 60 : 5 });
   add('action', 'dash', 'Dash', { why: act(use.dash ? 'You have already dashed.' : ''), weight: a.why && !close ? 70 : 10 });
   add('action', 'dodge', 'Dodge', { why: act(), weight: close ? (hp <= 0.5 ? 55 : 15) : 4, data: { hint: 'Attacks on you have disadvantage until your next turn' } });
   const by = beside(g, key), pals = Object.keys(g.pos).some(k => k !== key && k[0] !== 'm' && !isOut(g, k));
   if (by.length && pals) for (const f of by) add('action', 'help:' + f, `Help against ${f.slice(2)}`, { why: act(), weight: a.why ? 50 : 12, data: { on: f, hint: 'An ally\'s next attack on it has advantage, until your next turn' } });
   else add('action', 'help', 'Help', { why: act(pals ? 'No foe is next to you.' : 'Nobody is there to help.') });
-  const eyes = watchers(g, key); add('action', 'hide', 'Hide', { why: act(eyes.length ? `${eyes[0].slice(2)} can see you.` : ''), weight: 30, data: { hint: 'Roll Stealth: your next attack has advantage' } });
+  const eyes = watchers(g, key); add('action', 'hide', 'Hide', { why: act(eyes.length ? `${eyes[0].slice(2)} can see you.` : ''), weight: 30, data: { hint: houseRule(g, 'peek') === 'turn' ? 'Roll Stealth: your next attack has advantage' : 'Roll Stealth: unseen until a foe has you in clear view' } });
   const shots = (a.attacks || []).filter(x => !x.slot), ft = shots.length ? Math.max(...shots.map(rangeOf)) : 0;
   add('action', 'ready', 'Ready an attack', { why: act(!ft ? 'No attack to ready.' : reactionSpent(g, key) ? 'Your reaction is used.' : ''), weight: a.why ? 35 : 2, data: { ft, hint: 'Attack later, with your reaction' } });
   for (const s of (pd && pd.spellsOf && key[0] === 'c' && pd.spellsOf(key.slice(2))) || []) {   // each spell says its cost and what is left

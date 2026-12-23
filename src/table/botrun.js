@@ -141,8 +141,10 @@ const afters = new Map();
 /* PD-459: an attack as an event. The words are what everybody may read (no armour class, no monster's roll); armour and HP are the DM's own note. */
 const weapon = x => String(x.arm || '').replace(/^ with /, '');
 /* `was` = what was rolled: once the DM has changed it, the roll and its dice stay out of the words, for the table is not told (result.js resText does the same). */
-const missEvent = (x, own, was = x) => ({ k: 'miss', a: x.key, t: x.target, x: own || `${weapon(x) || 'Attack'}${was.hit ? ': ' : `, ${x.total} to hit: `}misses${x.how || ''}` });
-const hitEvent = (x, note, own, was = x) => ({ k: x.crit ? 'crit' : x.far ? 'shot' : 'hit', a: x.key, t: x.target, n: x.n, x: own || [weapon(x), x.key[0] === 'c' && was.hit !== false ? `${x.total} to hit` : '', `${(was.hit !== false && x.n === was.n && x.detail) || x.n} damage${note || ''}`].filter(Boolean).join(', ') + (x.how || '') });
+/** The number on the die badge. A monster's roll that the DM looked at first stays behind the screen, whether or not it was changed. */
+const rolled = (x, was) => x.key[0] === 'm' && was !== x ? {} : { d: x.total };
+const missEvent = (x, own, was = x) => ({ k: 'miss', a: x.key, t: x.target, ...rolled(x, was), x: own || `${weapon(x) || 'Attack'}${was.hit ? ': ' : `, ${x.total} to hit: `}misses${x.how || ''}` });
+const hitEvent = (x, note, own, was = x) => ({ k: x.crit ? 'crit' : x.far ? 'shot' : 'hit', a: x.key, t: x.target, n: x.n, ...rolled(x, was), x: own || [weapon(x), x.key[0] === 'c' && was.hit !== false ? `${x.total} to hit` : '', `${(was.hit !== false && x.n === was.n && x.detail) || x.n} damage${note || ''}`].filter(Boolean).join(', ') + (x.how || '') });
 const changedNote = (was, x) => was.n !== x.n || was.hit !== x.hit ? `Rolled ${was.hit ? was.n : 'a miss'}, sent ${x.hit ? x.n : 'a miss'}.` : '';
 /** What the DM alone reads about a blow: armour, and the HP before and after. */
 function dmLine(g, x, pd) {

@@ -1,6 +1,6 @@
 /* PD-425: asking the DM first, on screen. askFirst() stands before a player's action; tickAllow() runs the countdown on the DM's device and carries out the answer on the asker's;
    renderAllow() is the card in the strip; allowSettings() the DM's "Advanced table rules". Rules: src/table/allow.js. */
-import { ruleOf, pending, counting, dmCall, callText, cleanAllow, healRule, HEALS, TYPES, MODES, SECS_MAX, WHY_MAX, SWITCHED_OFF } from './allow.js';
+import { ruleOf, pending, counting, dmCall, callText, cleanAllow, healRule, HEALS, HOUSE, houseRule, TYPES, MODES, SECS_MAX, WHY_MAX, SWITCHED_OFF } from './allow.js';
 import { nameOf } from './now.js';
 import { stripNote } from './nowpane.js';
 import { RES, resText } from './result.js';
@@ -25,7 +25,7 @@ export function askFirst(t, spec, run) {
   if (r === 'deny') { stripNote(t, SWITCHED_OFF); return false; }
   if (mem.mine && (g.decl || []).some(x => x.a === v.me && x.st === 'no')) mem.mine = null;   // it was answered; the tick that clears it away may still be to come
   if (mem.mine || (g.decl || []).some(x => x.a === v.me && x.st !== 'no')) { stripNote(t, 'One thing at a time: the DM still has your last one.'); return false; }
-  mem.mine = { run, when: when(g), at: Date.now(), id: '' };
+  mem.mine = { run, when: when(g), at: Date.now(), id: '' }; mem.why = '';
   t.submit('g/decl', spec); t.emit('state'); return false;
 }
 
@@ -45,10 +45,14 @@ export function tickAllow(t, g, me, isDM) {
 const countText = id => mem.count.id === id && mem.count.left > 0 ? ` ${Math.ceil(mem.count.left / 1000)}` : '';
 const answer = (t, x, act, isDM, why) => x.res ? (act === 'hold' ? t.submit('g/reshold', { id: x.id }) : sendResult(t, x.res, {}, host(), isDM)) : act === 'ok' && x.move && isDM ? t.submit('g/qgo', { id: x.id }) : t.submit('g/declans', { id: x.id, act, ...(why ? { why } : {}) });
 
+const saidNo = (t, why) => stripNote(t, `The DM said no${why ? `: ${why}` : ''}. Nothing is spent.`);
+/** The DM's reason travels on its own and may come before or after the no itself: whichever is last, the reason stays on the screen. */
+export function deniedWhy(t, why) { mem.why = why.replace(/\s+/g, ' ').slice(0, 80); saidNo(t, mem.why); }
+
 /** The asker's side: carry out what was allowed, say what was not. */
 function settle(t, g, me) {
   const d = (g.decl || []).find(x => x.a === me), m = mem.mine;
-  if (d && d.st === 'no') { t.submit('g/declx', { id: d.id }); mem.mine = null; stripNote(t, `The DM said no${d.why ? `: ${d.why}` : ''}. Nothing is spent.`); return; }
+  if (d && d.st === 'no') { t.submit('g/declx', { id: d.id }); mem.mine = null; saidNo(t, d.why || mem.why); return; }
   if (!d) { if (m && (m.id || Date.now() - m.at > 8000)) mem.mine = null; return; }
   if (!m) { t.submit('g/declx', { id: d.id }); return; }   // this page was loaded again: what was to be done is lost, and nothing was spent
   m.id = d.id;
@@ -137,6 +141,7 @@ export function allowSettings({ t, g, $ }) {
     $('label', { class: 'row' }, $('span', {}, 'Countdown'), sel('Countdown', [...Array.from({ length: SECS_MAX }, (_, i) => [i + 1, `${i + 1} s, then it is allowed`]), [0, 'none: always wait for me']], c.secs, v => put({ secs: +v }), !c.on && c.res === 'off')),
     $('label', { class: 'row' }, $('span', {}, 'Results in a fight'), sel('Results in a fight', Object.entries(RES), c.res, v => put({ res: v }))),
     $('label', { class: 'row' }, $('span', {}, 'When a monster heals, players see'), sel('When a monster heals, players see', Object.entries(HEALS), healRule(g), v => put({ heal: v }))),
+    ...Object.entries(HOUSE).map(([id, r]) => $('label', { class: 'row' }, $('span', {}, r.name), sel(r.name, Object.entries(r.opts), houseRule(g, id), v => put({ [id]: v })))),
     ...Object.entries(TYPES).map(([id, ty]) => $('div', { class: 'allowrow' }, $('b', {}, ty.name), ...[['free', 'Exploring'], ['fight', 'In a fight']].map(([w, l]) => $('label', {}, l + ' ', sel(`${ty.name}: ${l.toLowerCase()}`, modes, c.rules[id][w], v => put({ rules: { ...c.rules, [id]: { ...c.rules[id], [w]: v } } }), !c.on))))),
     $('small', { class: 'muted' }, 'Bots, monsters and your own characters are never asked about, nor are death saves and reactions. A written request to you always waits.'));
 }

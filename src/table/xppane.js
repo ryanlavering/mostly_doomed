@@ -1,7 +1,7 @@
 /* PD-360: the Award XP card (DM) and the device-side tick that applies XP to characters held by this device. Design: src/table/xp.js. */
 import { undoPoint } from './undo.js';
 import { host } from './host.js';
-import { share, XP_MAX } from './xp.js';
+import { share, sharers, XP_MAX } from './xp.js';
 
 const baseName = n => String(n).replace(/\s+\d+$/, '');   // pack copies are "Goblin 1", "Goblin 2"
 /** The XP of the fight's foes from the monster records: {total, unknown: [names with no known XP, counted as 0]}. */
@@ -17,7 +17,7 @@ let sure = '';   // the offer the DM tapped Dismiss on once: the second tap give
 export function renderXp({ table: t, g, isDM, $ }) {
   const w = g.award; if (!isDM || !w) return null;
   const pd = host() || {}, pool = typeof pd.monsterPool === 'function' ? (() => { try { return pd.monsterPool(); } catch { return []; } })() : [];
-  const {total, unknown} = foeXp(w.foes, pool), n = w.cids.length;
+  const {total, unknown} = foeXp(w.foes, pool), n = sharers(g, w).length;
   const inp = $('input', { type: 'number', inputmode: 'numeric', min: '0', max: String(XP_MAX), step: '1', 'aria-label': 'XP for the fight', 'data-keep': 'xp:' + w.id, value: String(total) });
   const out = $('div', { class: 'st', role: 'status', 'data-xp-split': '' });
   const upd = () => { const v = Number(inp.value); out.textContent = inp.value !== '' && Number.isInteger(v) && v >= 0 && v <= XP_MAX ? `${v} XP, ${share(v, n)} each (${n} character${n === 1 ? '' : 's'})` : `Type a whole number from 0 to ${XP_MAX}.`; };

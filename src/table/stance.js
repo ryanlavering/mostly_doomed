@@ -1,6 +1,6 @@
 /* PD-413, step 3: Dodge, Help, Hide and Ready: what each does until it ends (SRD 5.1), in one place. Pure (no DOM, no dice).
    g.enc.stance = {key: {dodge: true, help: foeKey, hide: total, ready: {text, ft, hush}, mocked: {on}, prone: true, given: {on}}}; it lives in the fight, so it ends with it.
-   Dodge, Help and Ready last until the start of the creature's own next turn; Hide until it attacks, or a turn ends with a foe in clear view of it. Falling ends all of them.
+   Dodge, Help and Ready last until the start of the creature's own next turn; Hide until it attacks, or a foe has it in clear view. Falling ends all of them.
    Mocked (a failed save against Vicious Mockery): disadvantage on its next attack, until the end of its next turn (`on`: that turn has begun).
    Prone (PD-416: back up from 0 HP in a fight): until it stands, which costs half its speed (`act: 'stand'`, or by itself with the first move). Attacks from within 5 ft have advantage, from farther off disadvantage, and so has everything it attacks with.
    Given (PD-417: the DM allows something and grants advantage): on its next attack, until the end of its next turn.
@@ -10,10 +10,12 @@ import { gap, clear } from './range.js';
 import { cleanMark, marksOn, namesOn, holds } from './conds.js';
 import { deadTag } from './dead.js';
 import { tell } from './events.js';
+import { houseRule } from './allow.js';
 
 export const READY_MAX = 80, READY_WAIT = 10000;   // how long a monster's turn waits for a readied attack to be used
 export const READY_TEXT = 'a foe comes within reach';
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
+const told = g => houseRule(g, 'esc') === 'show';   // is the number that breaks a grapple public?
 const monster = k => k[0] === 'm', out = (g, k) => !!((g.enc && g.enc.down && g.enc.down[k]) || (g.dying && g.dying[k]));
 const nameOf = (g, k) => k[0] === 'c' ? (((Object.values(g.cards || {}).find(c => c.card && c.card.cid === k.slice(2)) || {card: {}}).card || {}).name || '?') + deadTag(g, k) : k.slice(2);
 const without = (o, k) => { const {[k]: _, ...rest} = o || {}; return rest; };
@@ -63,7 +65,7 @@ export function setCond(g, k, name, mark) {
   const cur = stanceOf(g, k); if (!g.enc || g.enc.phase !== 'combat' || !g.pos[k] || out(g, k)) return g;
   if (name === 'prone') return mark ? (cur.prone ? g : say(lieProne(g, k), `${nameOf(g, k)} is knocked prone.`, {k: 'cond', t: k, w: 'is knocked prone'})) : cur.prone ? say(standUp(g, k), `${nameOf(g, k)} is no longer prone.`, {k: 'cond', t: k, w: 'is no longer prone'}) : g;
   const had = (cur.conds || {})[name]; if (!mark) { if (!had) return g; const left = without(cur.conds, name); return say(put(g, k, Object.keys(left).length ? {...cur, conds: left} : without(cur, 'conds')), `${nameOf(g, k)} is no longer ${[name, ...(had.also || [])].join(' and ')}.`, {k: 'cond', t: k, w: `is no longer ${[name, ...(had.also || [])].join(' and ')}`}); }
-  const o = put(g, k, {...cur, conds: {...cur.conds, [name]: mark}}); return had ? o : say(o, `${nameOf(g, k)} is ${[name, ...(mark.also || [])].join(' and ')}${name === 'grappled' && mark.dc ? ` (escape DC ${mark.dc})` : ''}.`, {k: 'cond', t: k, w: `is ${[name, ...(mark.also || [])].join(' and ')}`});
+  const o = put(g, k, {...cur, conds: {...cur.conds, [name]: mark}}); return had ? o : say(o, `${nameOf(g, k)} is ${[name, ...(mark.also || [])].join(' and ')}${name === 'grappled' && mark.dc && told(g) ? ` (escape DC ${mark.dc})` : ''}.`, {k: 'cond', t: k, w: `is ${[name, ...(mark.also || [])].join(' and ')}`});
 }
 /** The save repeated at the end of a turn is still to be laid on the table: [{key, name, mark}]. */
 export const savesDue = g => g.enc && g.enc.phase === 'combat' ? Object.keys(g.enc.stance || {}).flatMap(k => out(g, k) ? [] : Object.entries(marksOn(g, k)).filter(([, c]) => c.due).map(([name, mark]) => ({key: k, name, mark}))) : [];
@@ -119,7 +121,14 @@ export function turnStance(g, k) {
   if (was[k]) g = put(g, k, {...(was[k].hide !== undefined ? {hide: was[k].hide} : {}), ...(was[k].prone ? {prone: true} : {}), ...(left.conds ? {conds: left.conds} : {}), ...Object.fromEntries(['slow', 'chill', 'lit'].filter(m => left[m]).map(m => [m, left[m]])), ...Object.fromEntries(['mocked', 'given'].filter(m => was[k][m] && !was[k][m].on).map(m => [m, {on: true}]))});
   for (const [o, s] of Object.entries(g.enc.stance)) {
     if (s.ready && s.ready.hush) g = put(g, o, {...s, ready: {text: s.ready.text, ft: s.ready.ft}});
-    if (s.hide !== undefined) { const eyes = watchers(g, o); if (eyes.length) g = say(put(g, o, without(g.enc.stance[o], 'hide')), `${nameOf(g, eyes[0])} spots ${nameOf(g, o)}.`, {k: 'cond', a: eyes[0], t: o, w: 'spots'}); }
+  }
+  return spotted(g);
+}
+/** Whoever hides and stands in clear view of a foe is found, at once: after a step (either side's), a door, the start of a turn (SRD: you cannot hide from a creature that can see you clearly; owner, 2026-12-23). */
+export function spotted(g) {
+  for (const o of Object.keys((g.enc && g.enc.phase === 'combat' && g.enc.stance) || {})) {
+    if (stanceOf(g, o).hide === undefined) continue; const eyes = watchers(g, o);
+    if (eyes.length) g = say(put(g, o, without(g.enc.stance[o], 'hide')), `${nameOf(g, eyes[0])} spots ${nameOf(g, o)}.`, {k: 'cond', a: eyes[0], t: o, w: 'spots'});
   }
   return g;
 }
@@ -164,7 +173,7 @@ export function reduceStance(g, op, ctx, h) {   // h: {dm, owns, active, spent(g
       const u = (may && e.acts[key]) || {action: false, bonus: false}; if (!may || h.active(g) !== key || u.action || e.defeat) return g;
       if (d.act === 'escape') {   // out of a grapple: Athletics or Acrobatics against its DC, for the action
         const c = marksOn(g, key).grappled; if (!c || !c.dc || !Number.isInteger(d.total) || d.total < -10 || d.total > 80 || helpless(g, key)) return g; const free = d.total >= c.dc, o = free ? setCond(g, key, 'grappled', null) : g;
-        return {...say({...o, elog: g.elog, events: g.events}, `${nm} ${free ? 'breaks free' : 'tries to break free and is still held'} (${['athletics', 'acrobatics'].includes(d.skill) && Number.isInteger(d.d20) && d.d20 >= 1 && d.d20 <= 20 ? `${d.skill === 'athletics' ? 'Athletics' : 'Acrobatics'}: ${d.d20}${d.total === d.d20 ? '' : ` ${d.total < d.d20 ? '-' : '+'} ${Math.abs(d.total - d.d20)}`} = ` : ''}${d.total} against DC ${c.dc}).`, {k: 'guard', a: key, w: free ? 'breaks free' : 'is still held', x: `${d.skill === 'acrobatics' ? 'Acrobatics' : 'Athletics'} ${d.total}`}), enc: {...o.enc, acts: {...e.acts, [key]: {...u, action: true}}}};
+        return {...say({...o, elog: g.elog, events: g.events}, `${nm} ${free ? 'breaks free' : 'tries to break free and is still held'} (${['athletics', 'acrobatics'].includes(d.skill) && Number.isInteger(d.d20) && d.d20 >= 1 && d.d20 <= 20 ? `${d.skill === 'athletics' ? 'Athletics' : 'Acrobatics'}: ${d.d20}${d.total === d.d20 ? '' : ` ${d.total < d.d20 ? '-' : '+'} ${Math.abs(d.total - d.d20)}`} = ` : ''}${d.total}${told(g) ? ` against DC ${c.dc}` : ''}).`, {k: 'guard', a: key, w: free ? 'breaks free' : 'is still held', x: `${d.skill === 'acrobatics' ? 'Acrobatics' : 'Athletics'} ${d.total}`, d: d.total}), enc: {...o.enc, acts: {...e.acts, [key]: {...u, action: true}}}};
       }
       const act = (v, text, w, more = {}) => { const o = say(put(g, key, {...cur, ...v}), text, {k: 'guard', a: key, w, ...more}); return {...o, enc: {...o.enc, acts: {...e.acts, [key]: {...u, action: true}}}}; };
       if (d.act === 'dodge') return act({dodge: true}, `${nm} dodges: attacks on them have disadvantage until their next turn.`, 'dodges', {x: 'Attacks on them have disadvantage until their next turn.'});

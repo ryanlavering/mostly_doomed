@@ -20,11 +20,19 @@ export const TYPES = {
 export const SWITCHED_OFF = 'The DM has switched this off.';
 /** House rule: what players learn when a monster heals (owner, 2026-12-22). */
 export const HEALS = {sign: 'a plus sign, no number', number: 'the number', none: 'nothing'};
+/** House rules on what the books leave open (owner, 2026-12-23: decide, and let the table change it): who shares the XP, whether players see the number that breaks a grapple, and whether they see what monsters roll. */
+export const HOUSE = {
+  xp: {name: 'XP of a fight goes to', opts: {living: 'the living', all: 'everyone, the dead too'}},
+  esc: {name: 'The number to escape a grapple', opts: {hide: 'only I see it', show: 'players see it'}},
+  peek: {name: 'Whoever hides and steps into view', opts: {once: 'is seen at once', turn: 'stays unseen until the turn ends'}},
+  mdice: {name: 'What monsters roll to hit', opts: {show: 'shows on the map', hide: 'only I know'}},
+};
+export const houseRule = (g, id) => { const o = HOUSE[id].opts, v = g.allow && g.allow[id]; return Object.hasOwn(o, v) ? v : Object.keys(o)[0]; };
 export const healRule = g => (g.allow && Object.hasOwn(HEALS, g.allow.heal) && g.allow.heal) || 'sign';
 /** The settings, with everything unknown put right. */
 export function cleanAllow(v) {
   v = isObj(v) ? v : {}; const r = isObj(v.rules) ? v.rules : {}, one = (t, w) => isObj(r[t]) && Object.hasOwn(MODES, r[t][w]) ? r[t][w] : TYPES[t][w];
-  return {on: v.on !== false, res: Object.hasOwn(RES, v.res) ? v.res : 'players', heal: Object.hasOwn(HEALS, v.heal) ? v.heal : 'sign', secs: Number.isInteger(v.secs) && v.secs >= 0 && v.secs <= SECS_MAX ? v.secs : 3, rules: Object.fromEntries(Object.keys(TYPES).map(t => [t, {free: one(t, 'free'), fight: one(t, 'fight')}]))};
+  return {on: v.on !== false, res: Object.hasOwn(RES, v.res) ? v.res : 'players', heal: Object.hasOwn(HEALS, v.heal) ? v.heal : 'sign', ...Object.fromEntries(Object.keys(HOUSE).map(k => [k, houseRule({allow: v}, k)])), secs: Number.isInteger(v.secs) && v.secs >= 0 && v.secs <= SECS_MAX ? v.secs : 3, rules: Object.fromEntries(Object.keys(TYPES).map(t => [t, {free: one(t, 'free'), fight: one(t, 'fight')}]))};
 }
 /** What happens to an action of this type now. Before the encounter starts nothing is asked. */
 export function ruleOf(g, type) {

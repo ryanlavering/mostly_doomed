@@ -39,7 +39,9 @@ test('@quick Hide: not in view of a foe; Stealth must beat the passive Perceptio
   expect(watchers(open, 'c:a')).toEqual(['m:Orc 1']); expect(hide(open, 20)).toBe(open); expect(stanceOf(hide(shut, 11), 'c:a')).toEqual({}); expect(hide(shut, 11).elog.at(-1)).toMatch(/is noticed/); expect(hide(shut, 11).enc.acts['c:a'].action).toBe(true);
   let g = end(hide(shut, 12), 3); expect(stanceWords(g, 'c:a')).toEqual(['hidden']); expect(words(g, 'c:a', 'm:Orc 1')).toBe('advantage: unseen');   // it holds over the next turns
   expect(stanceOf(red(g, 'g/struck', { key: 'c:a', target: 'm:Orc 1' }), 'c:a')).toEqual({});
-  g = red(g, 'g/place', { key: 'm:Orc 1', x: 3, y: 1 }, 'dm'); expect(stanceWords(g, 'c:a')).toEqual(['hidden']); g = end(g); expect(stanceWords(g, 'c:a')).toEqual([]); expect(g.elog.at(-1)).toBe('Orc 1 spots Vex.');
+  const near = g => red(g, 'g/place', { key: 'm:Orc 1', x: 3, y: 1 }, 'dm'), seen = near(g); expect(stanceWords(seen, 'c:a')).toEqual([]); expect(seen.elog.at(-1)).toBe('Orc 1 spots Vex.');   // at once (owner, 2026-12-23)
+  let out = red(end(g, 3), 'g/move', { key: 'c:a', path: [{ x: 1, y: 2 }] }); expect(stanceWords(out, 'c:a')).toEqual(['hidden']);   // a step that stays behind the wall
+  g = near(red(g, 'g/allowset', { peek: 'turn' }, 'dm')); expect(stanceWords(g, 'c:a')).toEqual(['hidden']); g = end(g); expect(stanceWords(g, 'c:a')).toEqual([]);   // the house rule: until the turn is over
 });
 
 test('@quick Ready: an attack on another turn costs the reaction; it is lost at the next turn and cannot follow an opportunity attack', () => {

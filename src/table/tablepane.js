@@ -10,6 +10,7 @@ import { renderExams } from './exam.js';
 import { projectTracker, publicRoll, rebuildTracker } from './project.js';
 import { deathOf } from '../characters.js';
 import { renderMap, refitMap, publishMap, revealDue, autoReveal, resolveDoors, bgWhisper, exportLocal, importLocal, loadLocal, hiddenRowsOf, clearLocal, syncRoom, monsterWithheld, noteWithheld, mapNote, creep, lurkRoll, lurkTick, } from '../map/mappane.js';
+import { playerViewOn } from '../map/layers.js';
 import { isEditing } from '../map/editmode.js';   // PD-458
 import { renderSceneRoll, sceneDone, SCENE_CSS } from './scenepane.js';
 import { renderEnc, encRules, renderFx, renderDoors, rollInitiative, tickEntry, tickTracker, autopilotOn, nextMapRow } from './encpane.js';
@@ -28,7 +29,7 @@ import { drawHome, dropHome, HOME_CSS } from './home.js';
 import { tickDecide, waits, decides, renderDecide, asksAward, decideBox } from './decide.js';   // PD-466
 import { sheetId, openSheet, pushSheet } from './sheets.js';
 import { leftFor, backHere, foldModals } from './fold.js';
-import { tickAllow, asksDM, changedLog } from './allowpane.js';
+import { tickAllow, asksDM, changedLog, deniedWhy } from './allowpane.js';
 import { packSheets, takeSheets, sendHome } from './handover.js';
 import { registerGuard } from './hands.js';
 import { initials, lettersFor } from './initials.js';
@@ -39,7 +40,7 @@ import { tickBots, tickHits, takeOA, oaAttack, meOf, playTurn, entryOf } from '.
 import { showCover } from './passcover.js';
 import { sheetName } from './sheetlink.js';
 import { withIcon } from './classicon.js';
-import { tickPops, forgetPops, showPops, POP_CSS } from './pops.js';
+import { tickPops, forgetPops, showPops, showDice, POP_CSS } from './pops.js';
 import { activeKey, tidOf } from './encounter.js';
 import { targets as areaTargets } from '../map/template.js';
 import { host } from './host.js';
@@ -285,7 +286,7 @@ function wireWhispers(table) {
     if (undoWhisper(table, from, d)) return;   // PD-464
     if (d.t === 'bgreq' || d.t === 'bg') { bgWhisper(table, from, d, dm2, v2.me); return; }
     if (d.t === 'secret' && dm2 === v2.me) { const roll = publicRoll({ ...d.roll, secret: false }) || {}; inbox.secrets.push({ who, roll }); stripNote(table, `${who} rolled in secret: ${roll.total}${roll.label ? ` (${roll.label})` : ''}. It is kept under Rolls.`); }   // only the DM keeps these
-    else if (d.t === 'why' && from === dm2 && typeof d.why === 'string') stripNote(table, `The DM said no: ${d.why.replace(/\s+/g, ' ').slice(0, 80)}. Nothing is spent.`);   // PD-463: the reason, after
+    else if (d.t === 'why' && from === dm2 && typeof d.why === 'string') deniedWhy(table, d.why);   // PD-463: the reason, after
     else if (d.t === 'offer' && from === dm2 && d.init && Array.isArray(d.init.rows)) inbox.offer = { from, init: d.init, map: d.map, sheets: d.sheets };
     else if (d.t === 'ack' && inbox.pendingTo === from && dm2 === v2.me) { inbox.pendingTo = null; table.submit('g/dm', { to: from }); if (inbox.leaveAfter === from) { inbox.leaveAfter = null; setTimeout(() => table.leave(), 400); } }   // the leave flow: go once the new DM has the role
     table.emit('state');
@@ -362,7 +363,7 @@ function tick() {
   }
   if (dm === me) { tickTracker(table, g); tickEntry(table, g); const rk = g.enc && g.enc.phase === 'combat' ? g.enc.round : 0; if (rk && rk !== last.autoRound) { last.autoRound = rk; try { autoSnapshot(table, g); } catch {} } else if (!rk) last.autoRound = 0; }
   if (dm === me) tickPops(table, g, pd()); else forgetPops();
-  showPops(table, g, dm === me);
+  showDice(table, g, dm === me && !playerViewOn(table)); showPops(table, g, dm === me);
   if (dm === me && resolveDoors(table, g)) table.emit('state');   // PD-346: doors opened, closed, unlocked or found
   if (dm === me && autoReveal(table, g)) table.emit('state');   // PD-345: sight reveals the map first, then what stood in it
   if (dm === me && !waits(table) && lurkTick(table, g, { auto: autopilotOn(g) })) table.emit('state');   // PD-348.23: monsters out of the party's sight live on this device only

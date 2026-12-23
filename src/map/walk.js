@@ -1,13 +1,16 @@
 /* PD-455: how a token gets from here to there, and how it strikes. Pure (no DOM): the state changes at once, only the drawing takes time, and every time and place is worked out here.
-   A turn is six seconds: at normal pace a full move takes about 3 s, an action about 2 s, the rest is a breath. A walk's path is a list of [x, y] squares, the start first. */
+   A turn is six seconds of the game's time: at normal pace in a fight a full move takes about 4 s, an action about 2.7 s, with a breath before each turn. A walk's path is a list of [x, y] squares, the start first. */
 import { seen, kindAt } from './grid.js';
 import { outOfSight } from './los.js';
 
 export const PACE_K = { fast: .5, normal: 1, slow: 1.5 };
-export const paceK = g => PACE_K[g && g.mode && g.mode.pace] || 1;
+/** Owner, 2026-12-23: a fight a bit slower, so that it can be read; exploring a touch quicker. */
+export const FIGHT_K = 1.35, EXPLORE_K = .85;
+const fighting = g => !!(g && g.enc && g.enc.phase === 'combat');
+export const paceK = g => (PACE_K[g && g.mode && g.mode.pace] || 1) * (fighting(g) ? FIGHT_K : g && g.enc ? EXPLORE_K : 1);
 export const MOVE_MS = 3000, ACTION_MS = 2000, SHAKE_MS = 800, LUNGE_MS = 350, BREATH_MS = 200;
 /** The wait before a bot's turn while tokens are seen to move: the rest of the six seconds. */
-export const BREATH_START = { fast: 500, normal: 900, slow: 1500 };
+export const BREATH_START = { fast: 700, normal: 1600, slow: 2600 };
 
 const squares = path => Math.max(0, path.length - 1);
 /** How long a walk lasts: a whole move (the creature's speed) takes MOVE_MS, so a short one takes its share; a dash is quicker on each square. Very long walks are hurried. */

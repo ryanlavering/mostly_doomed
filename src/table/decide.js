@@ -8,7 +8,7 @@ import { rollCheck } from './exam.js';
 import { lockBonus } from './locks.js';
 import { helpless } from './stance.js';
 import { foeXp } from './xppane.js';
-import { share } from './xp.js';
+import { share, sharers } from './xp.js';
 import { undoPoint } from './undo.js';
 import { showToken } from '../map/mappane.js';
 import { host } from './host.js';
@@ -171,7 +171,7 @@ function card(t, g, q) {
       if (q.step === 'after') return [`The fight is over. ${hurtWords(g)}`, [
         ['Rest', () => answer(t, q, () => { undoPoint(t, 'rest', 'short rest'); t.submit('g/rest', { kind: 'short' }); }), true], ...(leftToWrap(g) ? [['Wrap up', () => answer(t, q, () => openSheet('wrap'))]] : []),   // PD-465
         ['Explore on', () => answer(t, q, () => exploreOn(t, g, true))]]];
-      const w = g.award, { total, unknown } = xpOfAward(w), n = w.cids.length;
+      const w = g.award, { total, unknown } = xpOfAward(w), n = sharers(g, w).length;
       return [`The fight is over: ${total} XP, ${share(total, n)} each.${unknown.length ? ` None known for ${list(unknown)}.` : ''} ${hurtWords(g)}`, [
         ['Take the XP', () => { if (q.step !== 'xp') return; q.step = 'after'; keep(t); undoPoint(t, 'xp', 'XP'); t.submit('g/award', { id: w.id, total }); t.emit('state'); }, true]]];
     }
