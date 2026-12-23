@@ -1,7 +1,7 @@
 ---
 id: PD-451
 title: 'Temporary characters, and survivors who may stay'
-status: To Do
+status: Needs Review
 assignee: []
 created_date: '2026-12-23T08:40:00Z'
 labels:

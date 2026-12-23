@@ -1,7 +1,7 @@
 ---
 id: PD-452
 title: 'Solo adventure: Just me, party, scene, begin'
-status: To Do
+status: Needs Review
 assignee: []
 created_date: '2026-12-23T08:40:00Z'
 labels:

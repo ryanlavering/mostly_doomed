@@ -1,7 +1,7 @@
 ---
 id: PD-456
 title: 'The class icon as a badge on character tokens'
-status: In Progress
+status: Needs Review
 assignee: []
 created_date: '2026-12-23T09:30:00Z'
 labels:
