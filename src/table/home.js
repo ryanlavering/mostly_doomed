@@ -59,7 +59,7 @@ export function drawHome({ t, g, view, me, isDM, $, B, board, tools, shown, nowO
   const who = g.enc && g.enc.phase === 'combat' && !g.enc.defeat ? activeKey(g) : '';
   const questions = [...now.asks, ...B.needs], waiting = !g.halt && (now.asks.length > 0 ? (isDM) : false) || B.needs.some(n => n.hasAttribute && n.hasAttribute('data-pending'));
   /* top line: whose turn, pause or a raised hand, the menu */
-  const title = g.halt ? 'Paused' : isDM && now.asks.length ? 'Needs you' : who ? (now.mine || now.monMine ? 'Your turn' : `${nameOf(g, who)}'s turn`) : stage === 'combat' && g.enc.defeat ? 'The party is down' : now.chip;
+  const title = g.halt ? 'Paused' : isDM && now.asks.length ? 'Needs you' : who ? (now.mine ? 'Your turn' : `${nameOf(g, who)}'s turn`) : stage === 'combat' && g.enc.defeat ? 'The party is down' : now.chip;
   const sub = title === now.chip ? (m && m.name) || (g.enc ? '' : 'The players wait') : now.chip;
   put(ui.top, $('button', { type: 'button', class: 'hturn', 'aria-label': `${title}. ${sub}. Open ${g.enc ? 'the turn order' : 'the details'}`, onclick: () => openSheet(g.enc || g.map ? 'turns' : 'party') },
     $('b', {}, title), $('span', {}, $('span', { class: 'modebadge', title: g.enc ? 'An encounter is running: changes are live' : 'Designing the scene: players are not in a fight yet' }, now.mode), ' · ', $('span', { class: 'badge' }, sub))),
