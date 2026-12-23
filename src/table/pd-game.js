@@ -154,6 +154,10 @@ export const game = {
         const l = g.loot.find(q => q.id === d.id);
         return a === dm && l && l.known ? {...g, loot: g.loot.map(q => q === l ? {...q, fact: (q.fact && d.more === true ? `${q.fact} ` : '') .concat(String(d.text || '').slice(0, 120)).slice(0, 360)} : q)} : g;   // a second look adds to the first (PD-348.36)
       }
+      case 'g/pop': {   // PD-432: HP that just changed, as the number to show over the token; the DM's device alone says so
+        const list = (Array.isArray(d.list) ? d.list : []).slice(0, 20).filter(p => isObj(p) && keyOk(p.key) && Number.isInteger(p.n) && p.n !== 0 && Math.abs(p.n) <= 10000 && Number.isInteger(p.x) && Number.isInteger(p.y) && Number.isInteger(p.sz) && p.sz >= 1 && p.sz <= 4).map(p => ({key: p.key, n: p.n, x: p.x, y: p.y, sz: p.sz}));
+        return a === dm && list.length ? {...g, pops: [...(g.pops || []), {id: op.s, list}].slice(-6)} : g;
+      }
       case 'g/elog': {   // PD-348 run 5: a short public line about what just happened (a bot's or monster's attack, a heal); the DM's device writes it so every device can read the last few
         const text = typeof d.text === 'string' ? d.text.replace(/\s+/g, ' ').trim().slice(0, 300) : '';   // room for an attack with a rider (run 15, 034)
         const own = keyOk(d.key) && owns(g, a, d.key) && !!g.enc;   // P17-1: a player's own attack is told by the device that rolled it

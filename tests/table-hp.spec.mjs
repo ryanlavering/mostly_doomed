@@ -50,7 +50,7 @@ test('on a phone: tap the HP, type, tap Heal; a half-typed number survives a red
   const orc = p => p.locator('#tabledrawer .prow.fight', { hasText: 'Orc 1' }).first();
   await expect(orc(page)).toHaveAttribute('data-bar', 'ok'); await expect(orc(page)).toHaveAttribute('style', /--hpf:60%/); await expect(orc(b)).not.toHaveAttribute('data-bar', /./);   // players see no bar on a monster
   await expect(orc(page)).toHaveCSS('background-image', /linear-gradient/);
-  await orc(page).scrollIntoViewIfNeeded(); await page.screenshot({ path: 'test-results/shots/pd429-bars-390.png' });
-  await page.setViewportSize({ width: 1280, height: 800 }); await orc(page).scrollIntoViewIfNeeded(); await page.screenshot({ path: 'test-results/shots/pd429-bars-desktop.png' });
+  await expect(async () => { await orc(page).scrollIntoViewIfNeeded({ timeout: 1000 }); await page.screenshot({ path: 'test-results/shots/pd429-bars-390.png' }); }).toPass();
+  await page.setViewportSize({ width: 1280, height: 800 }); await expect(async () => { await orc(page).scrollIntoViewIfNeeded({ timeout: 1000 }); await page.screenshot({ path: 'test-results/shots/pd429-bars-desktop.png' }); }).toPass();
   expect(await page.evaluate(() => { const d = document.querySelector('#tabledrawer'); return d.scrollWidth <= d.clientWidth; })).toBe(true);
 });

@@ -1,0 +1,44 @@
+/* PD-432: a number that pops over a token when it is hurt (-4) or healed (+2), then drifts up like smoke. The DM's device sees every change of HP, whatever caused it
+   (attack, spell, hand edit, potion, the player's own sheet), and tells the table how much and where; never the totals. */
+import { seen } from '../map/grid.js';
+
+/** HP of each token on the board, from what the DM's device holds: monster rows, the public cards of the characters, allies. */
+export function hpNow(g, rows = []) {
+  const out = {}, cards = Object.values(g.cards || {}).filter(c => !c.away);
+  for (const k of Object.keys(g.pos || {})) {
+    const hp = k[0] === 'm' ? (rows.find(r => r.name === k.slice(2)) || {}).hp : k[0] === 'c' ? (cards.find(c => c.card.cid === k.slice(2)) || { card: {} }).card.hp : ((g.npcs || {})[k] || {}).hp;
+    if (hp && Number.isFinite(hp.cur)) out[k] = { cur: hp.cur, max: hp.max };
+  }
+  return out;
+}
+/** What changed since `was`. A token seen for the first time, or with another maximum (a new creature of the same name), says nothing. */
+export const hpChanges = (was, now) => Object.entries(now).filter(([k, h]) => was[k] && was[k].max === h.max && was[k].cur !== h.cur).map(([k, h]) => ({ key: k, n: h.cur - was[k].cur }));
+
+const kept = { room: null, hp: null, last: null };
+const roomOf = t => String((t.meta && t.meta.roomId) || '');
+const enter = t => { const r = roomOf(t); if (kept.room !== r) { kept.room = r; kept.hp = null; kept.last = null; } };
+/** The DM's device: compare and tell. */
+export function tickPops(t, g, pd) {
+  enter(t); if (!g.enc) { kept.hp = null; return; }
+  const now = hpNow(g, (((pd || {}).bag || {}).init || {}).rows || []), list = kept.hp ? hpChanges(kept.hp, now) : [];
+  kept.hp = { ...(kept.hp || {}), ...now };   // a token off the board for a moment keeps its last number
+  if (list.length) t.submit('g/pop', { list: list.map(c => ({ ...c, x: g.pos[c.key].x, y: g.pos[c.key].y, sz: g.pos[c.key].sz || 1 })) });
+}
+/** Every device: draw the ones that are new since it last looked. */
+export function showPops(t, g, isDM) {
+  enter(t); const all = g.pops || [], top = all.length ? all[all.length - 1].id : 0;
+  if (kept.last === null) { kept.last = top; return; }
+  const fresh = all.filter(p => p.id > kept.last); kept.last = Math.max(kept.last, top);
+  const list = fresh.flatMap(p => p.list).filter(p => isDM || (g.map && seen(g.map, p)));
+  if (list.length) requestAnimationFrame(() => requestAnimationFrame(() => list.forEach(badge)));   // after the board has been redrawn and scrolled back
+}
+function badge(p) {
+  const cv = document.querySelector('#tabledrawer canvas[data-map]'); if (!cv || !cv.offsetParent) return;
+  const r = cv.getBoundingClientRect(), box = (cv.closest('.mapscroll') || cv).getBoundingClientRect(), k = r.width / +cv.dataset.w, x = r.left + (p.x + p.sz / 2) * k, y = r.top + (p.y + p.sz / 2) * k;
+  if (x < box.left || x > box.right || y < box.top || y > box.bottom || y < 0 || y > innerHeight) return;   // that square is scrolled out of view
+  const d = document.createElement('div'); d.className = 'hpop ' + (p.n < 0 ? 'hurt' : 'heal'); d.textContent = (p.n > 0 ? '+' : '') + p.n; d.setAttribute('aria-hidden', 'true'); d.dataset.pop = p.key;
+  d.style.left = x + 'px'; d.style.top = y + 'px'; document.body.append(d); setTimeout(() => d.remove(), 1900);
+}
+export const POP_CSS = '.hpop{position:fixed;z-index:65;transform:translate(-50%,-50%);pointer-events:none;font:800 20px/1 system-ui,sans-serif;color:#fff;padding:4px 9px;border-radius:999px;border:2px solid #fff;box-shadow:0 2px 8px #0009;animation:hpop 1.8s ease-out forwards}.hpop.hurt{background:#c62f23}.hpop.heal{background:#23854a}'
+  + '@keyframes hpop{0%{opacity:0;transform:translate(-50%,-50%) scale(.4)}10%{opacity:1;transform:translate(-50%,-50%) scale(1.3)}20%,55%{opacity:1;transform:translate(-50%,-50%) scale(1);filter:blur(0)}100%{opacity:0;transform:translate(-50%,calc(-50% - 56px)) scale(1.5);filter:blur(7px)}}'
+  + '@media (prefers-reduced-motion:reduce){.hpop{animation:hpopstill 1.8s forwards}}@keyframes hpopstill{0%,70%{opacity:1}100%{opacity:0}}';
