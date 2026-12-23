@@ -136,8 +136,8 @@ function assemble({ t, g, me, isDM, $, B, board, tools, nowOpts }) {
   out.push(...B.needs);
   if (stage === 'party') {   // the party is the stage card until a map exists; choosing a map is its last step
     { const c = B.party[0], h = c && c.querySelector && c.querySelector('h2'); if (h) h.textContent = 'Assemble party'; }   // the first card is the party; Add from my bag keeps its own name
-    out.push(...B.party, ...B.held);
-    if (tools.length) out.push($('div', { class: 'card', 'data-stage': 'party', 'data-key': 'maps' }, $('h2', {}, 'Then choose a map'), ...tools));
+    out.push(...B.party, ...B.held, ...B.stage);   // the scene card builds its own map (PD-450)
+    if (tools.length) out.push($('div', { class: 'card', 'data-stage': 'party', 'data-key': 'maps' }, $('h2', {}, 'Or choose a map yourself'), ...tools));
   } else out.push(...B.stage);
   out.push(...B.ask);
   const secs = moreSections(g, role, stage);
