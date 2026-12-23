@@ -24,7 +24,7 @@ const put = (slot, ...nodes) => { const l = nodes.flat().filter(Boolean); if (l.
 function build($) {
   const el = (tag, attrs, ...k) => $(tag, attrs, ...k);
   const top = el('header', { class: 'htop', 'data-top': '' }), mapin = el('div', { class: 'hmapin' }), over = el('div', { class: 'hover' }), map = el('div', { class: 'hmap' }, mapin, over);
-  const log = el('div', { class: 'hlog' }), scroll = el('div', { class: 'ascroll' }), btns = el('div', { class: 'abtns' }), act = el('div', { class: 'hact', 'data-now': '', role: 'region', 'aria-label': 'Now' }, scroll, btns);
+  const log = el('div', { class: 'hlog' }), scroll = el('div', { class: 'ascroll' }), btns = el('div', { class: 'abtns nowbtns' }), act = el('div', { class: 'hact', 'data-now': '', role: 'region', 'aria-label': 'Now' }, scroll, btns);
   const mid = el('div', { class: 'hmid' }, log, act), party = el('div', { class: 'hrowslot' }), deck = el('div', { class: 'hdeck' }, mid, party);
   const veil = el('button', { type: 'button', class: 'hveil', 'aria-label': 'Back to the map', tabindex: '-1', onclick: homeSheets });
   const back = el('button', { type: 'button', class: 'sback', 'aria-label': 'One step back', onclick: backSheet }, '‹'), h = el('h2', {}), x = el('button', { type: 'button', class: 'sx', onclick: homeSheets }, '✕');
@@ -110,7 +110,7 @@ function drawSheets({ t, g, view, me, isDM, $, B, now, m, tools, shown, waiting,
   const bodies = {
     menu: menu(), party: [...B.party, ...B.held, ...(B.maps || []), ...B.tracker], log: id === 'log' ? [fullLog(t, $, cur.arg), ...B.rolls] : B.rolls,
     shown, snaps: B.snaps, ask: B.ask, people: B.device, settings: [...tools, ...B.rules],
-    turns: [...encounter, ...B.idle, id !== 'more' && area ? area : null], more: [...now.more, id === 'more' && area ? area : null, $('button', { type: 'button', class: 'mi', onclick: () => pushSheet('turns') }, 'Doors, loot and everyone\'s turn ›')],
+    turns: [...encounter, ...B.idle, id !== 'more' && area ? area : null], more: id !== 'more' ? [] : [...now.more, area, $('button', { type: 'button', class: 'mi', onclick: () => pushSheet('turns') }, 'Doors, loot and everyone\'s turn ›')],
     member: id === 'member' ? memberCard({ table: t, g, me, isDM, $, key: cur.arg }) : [], roll: B.roll,
   };
   for (const [key, nodes] of Object.entries(bodies)) {
@@ -162,6 +162,9 @@ export const HOME_CSS = `
 #tabledrawer .home .abtns button{flex:1 1 0;min-width:0;height:48px;padding:0 3px;border-radius:10px;font-size:15px;line-height:1.1;overflow:hidden}#tabledrawer .abtns button small{display:block;font-size:13px;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #tabledrawer .ascroll p{margin:2px 0}#tabledrawer .ascroll .card{margin:4px 0;padding:6px 8px}#tabledrawer .ascroll .card h2{font-size:15px;margin:0 0 2px}#tabledrawer .ascroll .row{margin-top:4px;flex-wrap:wrap}
 #tabledrawer .ascroll .nowattack .arow{display:flex;gap:6px;align-items:center}#tabledrawer .ascroll .nowattack select{flex:1;min-width:0;width:auto;padding:4px 6px}#tabledrawer .ascroll>.nowattack>small:not(.warn){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+/* the newest line of the log stays readable over the buttons: with nothing to choose the attack button says it all; with a picker the words go on one line */
+#tabledrawer .ascroll>.nowattack:not(:has(select,.warn)){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#tabledrawer .hact:has(.nowattack select) .ahint{min-height:0}#tabledrawer .hact:has(.nowattack select) .ht{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:8px}#tabledrawer .home .hact:has(.nowattack select) .abtns button{height:42px}
 #tabledrawer .ascroll .mapstatus:empty{display:none}
 #tabledrawer .hrowslot{border-top:1px solid var(--gt-line)}
 #tabledrawer .hparty{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:4px;min-height:62px;box-sizing:border-box}
@@ -182,7 +185,7 @@ export const HOME_CSS = `
 #tabledrawer .sbody{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:2px 10px calc(12px + env(safe-area-inset-bottom,0px))}
 #tabledrawer .sbody section>.card{margin:0 0 8px}
 #tabledrawer .menulist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}#tabledrawer .home .mi{display:flex;align-items:center;gap:8px;min-height:48px;padding:6px 10px;text-align:left;border-radius:10px;width:100%}#tabledrawer .mi .ic{flex:none;width:22px;text-align:center}
-@media (max-width:350px){#tabledrawer .home .abtns button{font-size:14px}#tabledrawer .abtns{gap:4px}#tabledrawer .hparty{gap:3px;padding:4px 3px}#tabledrawer .home .mem{padding:2px 3px}#tabledrawer .mem:not(.one) .mx{display:none}#tabledrawer .mem .mnm{letter-spacing:-.4px}}
+@media (max-width:350px){#tabledrawer .home .abtns button{font-size:14px;flex:1 1 auto;padding:0 2px}#tabledrawer .abtns{gap:4px}#tabledrawer .hparty{gap:3px;padding:4px 3px}#tabledrawer .home .mem{padding:2px 3px}#tabledrawer .mem:not(.one) .mx{display:none}#tabledrawer .mem .mnm{letter-spacing:-.4px}}
 @container (min-width:760px){
  #tabledrawer .hbody{flex-direction:row}
  #tabledrawer .hdeck{width:350px;display:flex;flex-direction:column;border-top:0;border-left:1px solid var(--gt-line)}
