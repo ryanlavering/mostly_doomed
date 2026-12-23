@@ -41,10 +41,11 @@ test('an open drop-down stays while the table moves on, and the choice counts', 
   await app.open({ query: 'tablenet=loopback' }); await app.nav.toPlay(); await page.click('#partybtn'); await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
   await page.locator('#tabledrawer [data-now]').getByRole('button', { name: 'Roll the scene' }).click();
   const card = page.locator('#tabledrawer [data-key="sceneroll"]'), sel = card.locator('[data-scenerow="weather"] select'); await expect(card).toBeVisible();
-  const mark = () => sel.evaluate(e => { window.__sel = e; }), same = () => page.evaluate(() => window.__sel.isConnected), news = i => page.evaluate(i => window.__pdTable.submit('g/mode', { pace: i % 2 ? 'fast' : 'slow' }), i);
-  await mark(); await sel.dispatchEvent('pointerdown'); for (let i = 0; i < 6; i++) { await news(i); await page.waitForTimeout(120); expect(await same()).toBe(true); }
+  const press = () => page.evaluate(() => { const e = window.__sel = document.querySelector('#tabledrawer [data-key="sceneroll"] [data-scenerow="weather"] select'); e.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); }), same = () => page.evaluate(() => window.__sel.isConnected), news = i => page.evaluate(i => window.__pdTable.submit('g/mode', { pace: i % 2 ? 'fast' : 'slow' }), i);
+  /* found and pressed in one go: a redraw between the two would leave the test pressing a list that is gone */
+  await press(); for (let i = 0; i < 6; i++) { await news(i); await page.waitForTimeout(120); expect(await same()).toBe(true); }
   await sel.selectOption('6'); await expect.poll(same).toBe(false); await expect(sel).toHaveValue('6');   // chosen: the panel catches up, the choice stands
-  await mark(); await sel.dispatchEvent('pointerdown'); await news(0); await page.waitForTimeout(400); expect(await same()).toBe(true);
+  await press(); await news(0); await page.waitForTimeout(400); expect(await same()).toBe(true);
   await card.locator('h2').dispatchEvent('pointerdown'); await expect.poll(same).toBe(false); await expect(sel).toHaveValue('6');   // a press elsewhere lets go
 });
 
