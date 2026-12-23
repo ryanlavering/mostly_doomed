@@ -128,8 +128,8 @@ test('monster rows stay private until the token stands visible; New map keeps th
   const sc = await page.evaluate(() => { const d = document.querySelector('#tabledrawer .mapscroll'); return [d.scrollLeft, d.scrollTop]; });
   expect(sc).toEqual([150, 120]);
   // scrolling right after a redraw, before the frames that put the old position back, holds (GitHub, 2026-12-22)
-  const quick = await page.evaluate(async () => { const old = document.querySelector('#tabledrawer .mapscroll'); [...document.querySelectorAll('#tabledrawer button')].find(b => b.textContent === 'Zoom +').click(); let d = document.querySelector('#tabledrawer .mapscroll'); for (let i = 0; i < 20 && d === old; i++) { await null; d = document.querySelector('#tabledrawer .mapscroll'); }
-    d.scrollLeft = 40; d.scrollTop = 30; const f = () => new Promise(r => requestAnimationFrame(r)); await f(); await f(); await f(); return [d !== old, d.scrollLeft, d.scrollTop]; });
+  const quick = await page.evaluate(async () => { const old = document.querySelector('#tabledrawer .mapscroll'), w0 = old.querySelector('canvas').getBoundingClientRect().width; [...document.querySelectorAll('#tabledrawer button')].find(b => b.textContent === 'Zoom +').click(); let d = document.querySelector('#tabledrawer .mapscroll'); for (let i = 0; i < 20 && d === old; i++) { await null; d = document.querySelector('#tabledrawer .mapscroll'); }
+    d.scrollLeft = 40; d.scrollTop = 30; const f = () => new Promise(r => requestAnimationFrame(r)); await f(); await f(); await f(); return [d.querySelector('canvas').getBoundingClientRect().width > w0, d.scrollLeft, d.scrollTop];   /* PD-460: one scroller for good; the redraw is seen by the zoom */ });
   expect(quick).toEqual([true, 40, 30]);
 });
 

@@ -108,5 +108,5 @@ test('two devices: ask, vote, change a vote, close, read the result, dismiss', a
   await shot(bCard, 'test-results/shots/vote-closed-player-390.png');
   await bCard.getByRole('button', { name: 'Dismiss' }).click();
   await until(page, () => !window.__pdTable.view().game.vote);
-  await expect(page.locator('#tabledrawer [data-key="askvote"]')).toBeVisible();
+  await openSheet(page, 'ask'); await expect(page.locator('#tabledrawer [data-key="askvote"]')).toBeVisible();
 });
