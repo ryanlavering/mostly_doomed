@@ -126,6 +126,7 @@ test('the DM awards XP in one tap; the other device and the seat take their shar
   await page.evaluate(() => { const t = window.__pdTable, e = t.view().game.enc; if (e.phase === 'combat' && !e.down['m:Goblin']) t.submit('g/down', { key: 'm:Goblin' }); });
   await until(page, () => !!window.__pdTable.view().game.award);
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator('#tabledrawer [data-now]').getByRole('button', { name: 'Wrap up', exact: true }).click();   // PD-465: the XP is in Wrap up
   const card = page.locator('#tabledrawer [data-key="xp"]');
   await expect(card).toBeVisible();
   await expect(card.locator('[data-xp-split]')).toHaveText('50 XP, 25 each (2 characters)');

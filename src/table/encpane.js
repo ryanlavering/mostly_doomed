@@ -220,11 +220,18 @@ export function renderEnc({ table: t, g, me, isDM, $ }) {
   if (e.phase === 'free' && e.report) kids.push($('p', { class: 'muted', role: 'status' }, `Encounter over after ${e.report.rounds} round${e.report.rounds === 1 ? '' : 's'}: ${e.report.foes.join(', ')} down or fled${e.report.party ? `; ${e.report.party} of the party fell` : ''}.`));
   if (isDM) kids.push(...orphanRows(t, g, $));
   kids.push(...allyRows, ...lootRows, ...foundRows);
-  if (isDM) { const saved = (host() && host().savedMaps) ? host().savedMaps() : [], pick = v => v.startsWith('sample:') ? (m => m && (x => ({ name: x.label, ...x }))({ ...sampleExport(m), start: m.start }))(SAMPLES.find(x => 'sample:' + x.id === v)) : saved.find(x => x.id === v);   // the built-in samples are always there to go to (run 7, verdict 030)
-    const opt = (v, n) => $('option', { value: v }, n), sel = $('select', { 'aria-label': 'Next map', 'data-keep': 'nextmap' }, opt('', 'Move the party to…'), saved.length ? $('optgroup', { label: 'Your maps' }, ...saved.map(x => opt(x.id, x.name))) : null, ...CATEGORIES.map(c => $('optgroup', { label: c }, ...SAMPLES.filter(x => x.category === c).map(x => opt('sample:' + x.id, x.name)))));   // PD-453
-    kids.push($('div', { class: 'row' }, sel, $('button', { class: 'small', onclick: () => { const r = pick(sel.value), left = (g.loot || []).filter(l => l.kind === 'npc' && !isDead(l)), tag = left.map(l => l.id).join() + sel.value; if (r && left.length && state.leaving !== tag) { state.leaving = tag; t.emit('state'); return; } state.leaving = ''; if (r) undoPoint(t, 'map', 'new map'); const smp = sel.value.startsWith('sample:'); sel.value = ''; if (r && smp) setSight(true);   /* a sample map starts dark (PD-339) */ if (r) enterMap(t, g, r); } }, 'Go')),
-      state.leaving && (g.loot || []).some(l => l.kind === 'npc') ? $('p', { class: 'muted', role: 'status', 'data-left-behind': '' }, `${g.loot.filter(l => l.kind === 'npc').map(l => l.label).join(', ')} would be left behind. Tap Go again to move on.`) : null, $('button', { class: 'small', onclick: () => { undoPoint(t, 'map', 'leave the map'); dropRows(mapMonsters(t, g)); t.submit('g/leave', {}); } }, 'Leave to no map')); }
+  if (isDM) kids.push(...nextMapRow({ t, g, $ }));
   return $('div', { class: 'card', 'data-key': 'enc' }, ...kids);
+}
+
+/** The DM's way on to another map: in the fight list, and in Wrap up (PD-465). */
+export function nextMapRow({ t, g, $ }) {
+  const out = [];
+  const saved = (host() && host().savedMaps) ? host().savedMaps() : [], pick = v => v.startsWith('sample:') ? (m => m && (x => ({ name: x.label, ...x }))({ ...sampleExport(m), start: m.start }))(SAMPLES.find(x => 'sample:' + x.id === v)) : saved.find(x => x.id === v);   // the built-in samples are always there to go to (run 7, verdict 030)
+    const opt = (v, n) => $('option', { value: v }, n), sel = $('select', { 'aria-label': 'Next map', 'data-keep': 'nextmap' }, opt('', 'Move the party to…'), saved.length ? $('optgroup', { label: 'Your maps' }, ...saved.map(x => opt(x.id, x.name))) : null, ...CATEGORIES.map(c => $('optgroup', { label: c }, ...SAMPLES.filter(x => x.category === c).map(x => opt('sample:' + x.id, x.name)))));   // PD-453
+    out.push($('div', { class: 'row' }, sel, $('button', { class: 'small', onclick: () => { const r = pick(sel.value), left = (g.loot || []).filter(l => l.kind === 'npc' && !isDead(l)), tag = left.map(l => l.id).join() + sel.value; if (r && left.length && state.leaving !== tag) { state.leaving = tag; t.emit('state'); return; } state.leaving = ''; if (r) undoPoint(t, 'map', 'new map'); const smp = sel.value.startsWith('sample:'); sel.value = ''; if (r && smp) setSight(true);   /* a sample map starts dark (PD-339) */ if (r) enterMap(t, g, r); } }, 'Go')),
+      state.leaving && (g.loot || []).some(l => l.kind === 'npc') ? $('p', { class: 'muted', role: 'status', 'data-left-behind': '' }, `${g.loot.filter(l => l.kind === 'npc').map(l => l.label).join(', ')} would be left behind. Tap Go again to move on.`) : null, $('button', { class: 'small', onclick: () => { undoPoint(t, 'map', 'leave the map'); dropRows(mapMonsters(t, g)); t.submit('g/leave', {}); } }, 'Leave to no map'));
+  return out;
 }
 
 /** PD-460: the rules of play in a running encounter, for the Settings sheet. */

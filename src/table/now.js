@@ -55,7 +55,7 @@ export function waitingFor(g, me, {isDM = false, offer = false} = {}) {
   { const oa = (g.oa || []).filter(o => o.tid === tidOf(g)), away = isDM ? oa.filter(o => elsewhere(g, me, o.reactor)) : [];
     add('react', oa.filter(o => mine(o.reactor) && !away.includes(o)).length, 'reaction'); if (away.length) table.push(`${away.map(o => nameOf(g, o.reactor)).join(' and ')} to use or pass a reaction`); }
   let saves = 0;
-  for (const t of g.tpl || []) if (t.save) saves += t.hits.filter(k => t.saves[k] === undefined && (isDM ? true : ownKey(g, me, k))).length;
+  for (const t of g.tpl || []) if (t.save) saves += t.hits.filter(k => t.saves[k] === undefined && !(t.auto && k[0] !== 'c') && (isDM ? true : ownKey(g, me, k))).length;   // PD-465: a monster's save in an area that resolves itself is not waiting on anyone
   add('save', saves, 'save');
   { const away = f => isDM && plays(g, f.key, me, {isDM}) === 'other', fx = (g.fx || []).filter(f => f.kind !== 'item'), n = fx.filter(f => mine(f.key) && !away(f)).length, who = [...new Set(fx.filter(away).map(f => nameOf(g, f.key)))]; if (who.length) table.push(`${who.join(' and ')}'s player to apply damage or healing`); add('fx', n, 'hit', `${n} damage or healing to apply`); }
   { const n = Object.entries(g.dying || {}).filter(([k, x]) => x.st === 'dying' && x.due && mine(k)).length; add('death', n, 'death save'); }
@@ -110,7 +110,7 @@ export function nowState(g, me, opts = {}) {
       if (isDM) { act('next-map', 'Next map'); act('offer-rest', 'Offer a rest'); act('keep-exploring', 'Keep exploring'); }
     } else if (isDM) {
       const n = q.length;
-      out.text = stage === 'after' ? `${lead} · explore on, or move to the next map` : n ? `${plural(n, 'move')} queued` : chars.some(c => c.seat && !c.bot) || (mineCard && !mineCard.away && !mineCard.bot) ? 'Explore: tap a token, then where it goes' : chars.length && bots === chars.length ? 'The bots explore by themselves' : 'Explore: waiting for the players to move';   // PD-348.18: say that moving is what happens now
+      out.text = stage === 'after' ? `${lead} · explore on, or wrap up` : n ? `${plural(n, 'move')} queued` : chars.some(c => c.seat && !c.bot) || (mineCard && !mineCard.away && !mineCard.bot) ? 'Explore: tap a token, then where it goes' : chars.length && bots === chars.length ? 'The bots explore by themselves' : 'Explore: waiting for the players to move';   // PD-348.18: say that moving is what happens now
       if (open.has('release-move') && (n || stage === 'explore')) act('release-move', `Next move${n ? ` (${n})` : ''}`, n ? {} : {disabled: true, reason: 'No moves are waiting'});
     } else {
       out.text = myQ.length ? `${stage === 'after' ? lead + ' · ' : ''}Your move is queued (${ordinal(q.findIndex(x => x.a === me) + 1)})` : stage === 'after' ? lead : 'Tap your token, then a cell';

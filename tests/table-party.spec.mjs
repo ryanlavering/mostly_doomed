@@ -81,12 +81,12 @@ test('tick a bag character, fill to four, reload in mid-fight, then keep a survi
   await page.evaluate(id => window.__pdTable.submit('g/down', { key: 'c:' + id, dead: true }), doomed.id);
   await until(page, () => { const t = window.__pdTable; if (t.view().game.enc.phase !== 'combat') return true; t.submit('g/down', { key: 'm:Goblin' }); return false; });
   const card = page.locator('#tabledrawer [data-survivors]');
-  await page.locator('#tabledrawer').getByRole('button', { name: 'Choose who stays' }).click();   // PD-463: the question opens the list as a sheet
+  await page.locator('#tabledrawer').getByRole('button', { name: 'Wrap up', exact: true }).click();   // PD-465: the list is in Wrap up
   await expect(card.locator('[data-survivor]')).toHaveCount(2); await expect(card.locator(`[data-fallen="${doomed.name}"]`)).toContainText('fallen');
   await expect(card.getByRole('button', { name: `Keep ${doomed.name}` })).toHaveCount(0);
   await page.screenshot({ path: 'test-results/shots/party-survivors-390.png' });
   await page.setViewportSize({ width: 1280, height: 800 }); await page.screenshot({ path: 'test-results/shots/party-survivors-1280.png' });
-  await page.reload(); await app.ready(); await start(); await page.locator('#tabledrawer').getByRole('button', { name: 'Choose who stays' }).click(); await expect(card.locator('[data-survivor]')).toHaveCount(2);
+  await page.reload(); await app.ready(); await start(); await page.locator('#tabledrawer').getByRole('button', { name: 'Wrap up', exact: true }).click(); await expect(card.locator('[data-survivor]')).toHaveCount(2);
 
   const hp = await page.evaluate(id => window.__pd.bag.characters.find(c => c.id === id).hp, hurt.id);
   await card.getByRole('button', { name: `Keep ${hurt.name}` }).click(); await expect(card.locator('[data-kept]')).toContainText(hurt.name);
