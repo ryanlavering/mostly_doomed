@@ -314,7 +314,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
   }
 
   function list() {
-    const cs = ops.list(); setTitle(`${cs.length} character${cs.length === 1 ? '' : 's'}`);
+    const cs = ops.list().filter(c => !c.temporary); setTitle(`${cs.length} character${cs.length === 1 ? '' : 's'}`);
     const top = el('div', 'ch-top'), sysKeys = Object.keys(SHEETS), sysSel = el('select'); sysSel.id = 'chsystem'; sysSel.setAttribute('aria-label', 'Rules system'); for (const k of sysKeys) sysSel.append(new Option(SHEETS[k].name, k));
     top.append(btn('+ Add character', 'pri', () => { const id = ops.create('New character', sysSel.value || '5e'); go('create', id); })); if (sysKeys.length > 1) top.append(sysSel);
     const cards = cs.map(c => {
@@ -379,7 +379,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     const sub = view.sub || 'sheet', tabs = el('div', 'ch-subtabs'); tabs.setAttribute('role', 'tablist');
     for (const [k, t] of [['sheet', 'Sheet'], ...(hasSpellTab(c) ? [['spells', 'Spells']] : []), ['items', `Items${(c.items || []).length ? ' ' + c.items.length : ''}`], ['log', 'Notes & log']]) { const b = el('button', 'ch-subtab' + (sub === k ? ' on' : ''), t); b.type = 'button'; b.dataset.sub = k; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', sub === k); b.onclick = () => { view.sub = k; view.editItem = null; render(); }; tabs.append(b); }
     wrap.append(tabs);
-    if (sub !== 'sheet') { ({ items: itemsPanel, spells: spellsPanel, notes: notesPanel, log: logPanel })[sub](c, wrap); root.replaceChildren(withChip(bar(c.name, () => go('list'), [c.species, c.class].filter(Boolean).join(' ') + ` · level ${levelOf(c)}`, useBtn(c), btn('Edit', '', () => go('edit', c.id))), c), wrap); return; }
+    if (sub !== 'sheet') { ({ items: itemsPanel, spells: spellsPanel, notes: notesPanel, log: logPanel })[sub](c, wrap); root.replaceChildren(withChip(bar(c.name, () => go('list'), [c.species, c.class].filter(Boolean).join(' ') + ` · level ${levelOf(c)}${c.temporary ? ' · temporary' : ''}`, useBtn(c), btn('Edit', '', () => go('edit', c.id))), c), wrap); return; }
     const stats = el('div', 'ch-stats');
     for (const a of ABILITIES) { const t = el('div', 'ch-stat'); t.dataset.ab = a; const v = c.stats && c.stats[a], bonus = v && typeof v === 'object' ? (v.bonus || 0) : 0;
       t.append(el('small', '', a), el('b', '', scoreOf(c, a)), el('u', '', bonus ? `${v.base}${signed(bonus)}` : ' '), el('i', '', signed(modOf(c, a)))); stats.append(t); }
@@ -496,14 +496,14 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     section('ability', 'Ability checks', rolls.filter(r => r.kind === 'CHECK'));
     section('save', 'Saving throws', rolls.filter(r => r.kind === 'SAVE' && r.key !== 'death'));
     section('skill', 'Skills', rolls.filter(r => r.kind === 'SKILL'));
-    const topBar = withChip(bar(c.name, () => go('list'), [c.species, c.class].filter(Boolean).join(' ') + ` · level ${levelOf(c)}`, useBtn(c), btn('Edit', '', () => go('edit', c.id))), c);
-    const others = ops.list().filter(x => x.id !== c.id);
+    const topBar = withChip(bar(c.name, () => go('list'), [c.species, c.class].filter(Boolean).join(' ') + ` · level ${levelOf(c)}${c.temporary ? ' · temporary' : ''}`, useBtn(c), btn('Edit', '', () => go('edit', c.id))), c);
+    const others = ops.list().filter(x => x.id !== c.id && !x.temporary);   // PD-451: temporary characters are not in the bag's lists
     const looks = lookups();
     if (others.length || looks.length) {   // sheet-pane stage 3: the name is a native <select> (the OS picker on a phone). Group "Play as" = the bag's characters (picking one is Use); "Open the bag" leaves for the roster. Look-up creatures join in stage 4.
       const t = topBar.querySelector('.ch-t'); t.classList.add('ch-switch'); t.append(el('span', 'ch-caret', ' ▾'));
       const sel = el('select', 'ch-pick'); sel.id = 'chchooser'; sel.setAttribute('aria-label', 'Switch character, now ' + c.name);
       const g1 = document.createElement('optgroup'); g1.label = 'Play as';
-      for (const x of ops.list()) { const o = el('option', '', x.name); o.value = x.id; if (x.id === c.id) o.selected = true; g1.append(o); }
+      for (const x of ops.list().filter(x => !x.temporary || x.id === c.id)) { const o = el('option', '', x.name); o.value = x.id; if (x.id === c.id) o.selected = true; g1.append(o); }
       if (looks.length) { const gl = document.createElement('optgroup'); gl.label = 'Look up'; for (const n of looks) { const o = el('option', '', n); o.value = 'k:' + n; gl.append(o); } sel.append(g1, gl); }
       const g2 = document.createElement('optgroup'); g2.label = 'More'; const ob = el('option', '', 'Open the bag…'); ob.value = '__bag'; g2.append(ob);
       if (!looks.length) sel.append(g1); sel.append(g2); sel.onclick = e => e.stopPropagation();

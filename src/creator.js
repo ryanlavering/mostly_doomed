@@ -1,7 +1,7 @@
 /* Character creation helpers (pure): starting scores (roll with a leaning, standard array, point buy), leanings, and random picks for every option.
    Everything takes a seeded rng() returning [0,1) so `?seed=N` reproduces a quick character. Rules-system data (classes, species, backgrounds) comes from the SHEETS entry. */
 import { startItems, startSpells } from './startkit.js';
-import { SHEETS, ALIGNMENTS, classRules, newCharacter, hpGuide, modOf } from './characters.js';
+import { SHEETS, ALIGNMENTS, classRules, newCharacter, hpGuide, modOf, levelUp, applyAsi } from './characters.js';
 export const STANDARD_ARRAY = [15, 14, 13, 12, 10, 8];
 export const POINT_BUY = { budget: 27, min: 8, max: 15, cost: { 8: 0, 9: 1, 10: 2, 11: 3, 12: 4, 13: 5, 14: 7, 15: 9 } };
 /** Total point-buy cost of a {ability: score} set, or null when any score is outside 8..15. */
@@ -59,14 +59,31 @@ export function arrayByLeaning(lean, abilities) {
   const order = [...abilities].sort((a, b) => ((lean && lean.abilities && lean.abilities[b]) || 0) - ((lean && lean.abilities && lean.abilities[a]) || 0)), out = {};
   order.forEach((ab, i) => { out[ab] = STANDARD_ARRAY[i]; }); return out;
 }
+/* PD-451: where each class puts the standard array, best first */
+const CLASS_ORDER = { Barbarian: 'str con dex wis cha int', Bard: 'cha dex con wis int str', Cleric: 'wis con str dex cha int', Druid: 'wis con dex int cha str', Fighter: 'str con dex wis cha int', Monk: 'dex wis con str int cha', Paladin: 'str cha con wis dex int', Ranger: 'dex wis con str int cha', Rogue: 'dex con int wis cha str', Sorcerer: 'cha con dex wis int str', Warlock: 'cha con dex wis int str', Wizard: 'int con dex wis cha str', Artificer: 'int con dex wis cha str' };
+/** The standard array laid out for a class, or null for a class we have no order for. */
+export const arrayForClass = cls => CLASS_ORDER[cls] ? Object.fromEntries(CLASS_ORDER[cls].split(' ').map((ab, i) => [ab, STANDARD_ARRAY[i]])) : null;
+/** A level-1 patch raised to `level`: average hit points, ability score increases on the class's first abilities, and the XP that level starts at. */
+function raise(patch, system, level) {
+  const sh = SHEETS[system] || SHEETS['5e'], order = (CLASS_ORDER[patch.class] || sh.abilities.join(' ')).split(' ');
+  let ch = { ...newCharacter('x', system), ...structuredClone(patch) };
+  for (let l = 1; l < Math.min(level, sh.maxLevel); l++) {
+    const up = levelUp(ch); if (!up.ok) break; ch = up.character;
+    if (!up.asi) continue;
+    for (const [i, a] of order.entries()) { const b = order[i + 1], r = applyAsi(ch, { [a]: 2 }), r2 = r.ok || !b ? r : applyAsi(ch, { [a]: 1, [b]: 1 }); if (r2.ok) { ch = r2.character; break; } }
+  }
+  return { ...patch, level: ch.level, hp: ch.hp, stats: ch.stats, xp: sh.xp[ch.level - 1] };
+}
 /** A whole character patch (what Edit would hold) from random picks, ready for charOps.edit. scores: {ab: number} or null for a leaning roll. */
-export function quickCharacter(rng, { system = '5e', leaning = 'balanced', name, scores, alignment = true, skills = true, gear = true, spells = true, species, background, class: cls0 } = {}) {
+export function quickCharacter(rng, { system = '5e', leaning = 'balanced', name, scores, alignment = true, skills = true, gear = true, spells = true, species, background, class: cls0, level = 1 } = {}) {
   const sh = SHEETS[system] || SHEETS['5e'], lean = LEANINGS[leaning] || LEANINGS.balanced, cls = cls0 || randomOption(rng, 'class', system, lean), rules = classRules(cls, system);
   const rolled = scores ? null : quickScores(rng, lean, sh.abilities), base = scores || Object.fromEntries(sh.abilities.map(a => [a, rolled[a].total]));
   const patch = { name: name || randomName(rng), species: species ?? randomOption(rng, 'species', system), background: background ?? randomOption(rng, 'background', system), class: cls,
     stats: Object.fromEntries(sh.abilities.map(a => [a, { base: base[a] }])), proficient: { skills: skills ? pickSkills(rng, lean, rules, Object.keys(sh.skills)) : {}, saves: rules ? [...rules.saves] : [] }, level: 1, xp: 0 };
   if (rules) patch.hitDie = rules.die; if (alignment) patch.alignment = pickAlignment(rng, lean);
-  const probe = { ...newCharacter('x', system), ...patch }, g = hpGuide(probe); if (g) patch.hp = { max: g.first, cur: g.first };
+  let probe = { ...newCharacter('x', system), ...patch }; const g = hpGuide(probe); if (g) patch.hp = { max: g.first, cur: g.first };
+  if (level > 1 && g) Object.assign(patch, raise(patch, system, level));   // PD-451
+  probe = { ...newCharacter('x', system), ...patch };
   if (gear) { const items = startItems(probe); if (items.length) patch.items = items; }   // PD-444: nobody starts bare-handed
   if (spells) { const list = startSpells(probe); if (list.length) patch.spells = list; }
   return { patch, rolled };
