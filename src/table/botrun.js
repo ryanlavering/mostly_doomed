@@ -200,7 +200,7 @@ function* turnSteps(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, st
   if (!forced && isMonsterKey(key) && steps.every(s => s.t === 'endturn')) say(`${name(key)} finds nothing to do and ends its turn.`, { k: 'talk', a: key, w: 'finds nothing to do' });   // P17-3: the turn passed without a word
   let pos = { ...g.pos[key] };
   let diced = false;   // PD-455: this turn's last attack was thrown on the mat
-  const hold = (i, oa) => held.set(key, { tid: tidOf(g), rest: steps.slice(i + 1), all: all || steps, opts: { rng, say: say0, step, mat }, at: Date.now(), seen: false, moved: steps[i].t === 'move', oa, due: Date.now() + (step ? stepWait(t, key, steps[i].t, step, diced) : 0) });   // tickBots plays the rest
+  const hold = (i, oa) => held.set(key, { bot: !!((entryOf(t.view().game, key) || [0, {}])[1] || {}).bot, tid: tidOf(g), rest: steps.slice(i + 1), all: all || steps, opts: { rng, say: say0, step, mat }, at: Date.now(), seen: false, moved: steps[i].t === 'move', oa, due: Date.now() + (step ? stepWait(t, key, steps[i].t, step, diced) : 0) });   // tickBots plays the rest
   for (const [i, s] of steps.entries()) {
     if (i && step && !reaction && !['dash', 'disengage'].includes(steps[i - 1].t)) { hold(i - 1, false); return; }   // one step at a time, so people can follow
     if (s.t === 'move') {
@@ -361,6 +361,7 @@ export function tickBots(t, g, pd, state, opts = {}) {
     for (const o of open) if (!hit[o.id] && botKey(g, o.reactor, opts.autoMonsters, v.me, isDM)) { hit[o.id] = 1; setTimeout(() => { const g1 = t.view().game; if ((g1.oa || []).some(x => x.id === o.id)) takeOA(t, g1, o, pd, opts); }, opts.delay ?? 700); }   // bots and autopilot monsters take theirs; a person is asked
     for (const [key, h] of held) {
       if (h.tid !== tid || !g.pos[key]) { held.delete(key); continue; }   // the turn moved on (the mover fell, or the DM ended it)
+      if (h.bot && !((entryOf(g, key) || [0, {}])[1] || {}).bot) { held.delete(key); state.done = ''; continue; }   // PD-461: taken over between two steps: the rest of the turn is the person's
       if (open.some(o => o.mover === key)) { h.seen = true; continue; }
       if (h.oa && !h.seen && Date.now() - h.at < 3000) continue;   // the prompt has not come back from the host yet
       if (Date.now() < h.due || (motionMode() === 'full' && busyMs(t) > 0)) continue;

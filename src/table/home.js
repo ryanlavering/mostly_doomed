@@ -8,6 +8,7 @@ import { showToken, enterEdit } from '../map/mappane.js';
 import { fillParty, PARTY_SIZE } from './party.js';
 import { activeKey } from './encounter.js';
 import { plays } from './now.js';
+import { takeButton, foldable, foldBox } from './watch.js';
 import { host } from './host.js';
 
 /** The limits of section 8, held by tests/table-home.spec.mjs. */
@@ -29,6 +30,7 @@ function build($) {
   const veil = el('button', { type: 'button', class: 'hveil', 'aria-label': 'Back to the map', tabindex: '-1', onclick: homeSheets });
   const back = el('button', { type: 'button', class: 'sback', 'aria-label': 'One step back', onclick: backSheet }, '‹'), h = el('h2', {}), x = el('button', { type: 'button', class: 'sx', onclick: homeSheets }, '✕');
   const head = el('div', { class: 'shead' }, back, h, x), waits = el('div', { class: 'swaits' }), body = el('div', { class: 'sbody' }), box = el('div', { class: 'hsheet', role: 'dialog' }, head, waits, body);
+  foldBox(log, () => redraw());
   const home = el('div', { class: 'home', 'data-home': '' }, top, el('div', { class: 'hbody' }, map, deck), veil, box);
   { let from = null;   // a swipe down on the sheet's head is one step back
     head.addEventListener('pointerdown', e => { from = e.clientY; if (!e.target.closest('button')) try { head.setPointerCapture(e.pointerId); } catch {} });   // the finger may leave the head on the way down
@@ -60,7 +62,7 @@ export function drawHome({ t, g, view, me, isDM, $, B, board, tools, shown, nowO
   const sub = title === now.chip ? (m && m.name) || (g.enc ? '' : 'The players wait') : now.chip;
   put(ui.top, $('button', { type: 'button', class: 'hturn', 'aria-label': `${title}. ${sub}. Open ${g.enc ? 'the turn order' : 'the details'}`, onclick: () => openSheet(g.enc || g.map ? 'turns' : 'party') },
     $('b', {}, title), $('span', {}, $('span', { class: 'modebadge', title: g.enc ? 'An encounter is running: changes are live' : 'Designing the scene: players are not in a fight yet' }, now.mode), ' · ', $('span', { class: 'badge' }, sub))),
-    now.corner, $('button', { type: 'button', class: 'hico', 'data-menubtn': '', 'aria-label': 'Menu', 'aria-expanded': String(sheetId() === 'menu'), onclick: () => (sheetId() === 'menu' ? homeSheets() : openSheet('menu')) }, '☰'));
+    takeButton({ t, g, me, isDM, $ }), now.corner, $('button', { type: 'button', class: 'hico', 'data-menubtn': '', 'aria-label': 'Menu', 'aria-expanded': String(sheetId() === 'menu'), onclick: () => (sheetId() === 'menu' ? homeSheets() : openSheet('menu')) }, '☰'));
   /* the map */
   const empty = !m || !m.scroller ? $('p', { class: 'muted hempty' }, ...(m && m.empty ? m.empty : [isDM ? 'No map yet. Roll a scene, or build your own.' : 'The DM has not shared a map yet.'])) : null;
   put(ui.mapin, m && m.scroller ? m.scroller : empty);
@@ -96,6 +98,7 @@ export function drawHome({ t, g, view, me, isDM, $, B, board, tools, shown, nowO
   put(ui.scroll, content); put(ui.btns, buttons);
   const show = !!(buttons.length || questions.length || B.later.length || now.hands.length || now.readies.length || now.notes.length || said || form || setup || stage === 'explore' || g.halt);
   ui.act.dataset.stage = stage; ui.act.className = 'hact' + (show ? '' : ' off') + (now.mine ? ' mine' : '') + (waiting ? ' need' : ''); ui.mid.classList.toggle('acting', show);
+  ui.mid.classList.toggle('folded', foldable({ g, now, questions }));
   /* party */
   put(ui.party, partyRow({ g, me, $, names, add: setup && isDM, onTap: key => { if (row.sel === key) return openSheet('member', key); row.sel = key; showToken(t, key); redraw(); } }));
   drawSheets({ t, g, view, me, isDM, $, B, now, m, tools, shown, waiting, questions, nowOpts });
@@ -153,7 +156,9 @@ export const HOME_CSS = `
 #tabledrawer .oanote{position:absolute;z-index:2}
 #tabledrawer .hdeck{flex:none;position:relative;background:var(--gt-bg);border-top:1px solid var(--gt-line);padding-bottom:env(safe-area-inset-bottom,0px);z-index:3}
 #tabledrawer .hmid{height:150px;position:relative;display:flex;flex-direction:column}
-#tabledrawer .hlog{flex:1;min-height:0;overflow:clip;padding:0 6px}#tabledrawer .hmid.acting .hlog{flex:none;height:43px}
+#tabledrawer .hlog{flex:1;min-height:0;overflow:clip;padding:0 6px;touch-action:none}
+/* PD-461: watching, the log folds to one line and the map has the room; what a tap opens then floats over the map's foot, so the map stays put */
+#tabledrawer .hmid.folded{height:44px}#tabledrawer .hmid.folded .hlog{height:43px}#tabledrawer .htop .take{flex:none;max-width:104px;height:40px;padding:0 8px;border-radius:9px;border:1px solid #47618a;background:#1c2a3f;color:inherit;font-size:14px;line-height:16px;font-weight:600}#tabledrawer .take small{display:block;font-size:14px;font-weight:400;color:#9ecbff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#tabledrawer .hmid.acting .hlog{flex:none;height:43px}
 #tabledrawer .hact{position:absolute;left:0;right:0;bottom:0;min-height:107px;max-height:min(58dvh,360px);box-sizing:border-box;display:flex;flex-direction:column;gap:4px;padding:3px 6px 5px;background:var(--gt-bg)}
 #tabledrawer .hact:not(:has(.card)){max-height:150px}
 #tabledrawer .hact.mine{background:linear-gradient(#ffd16618,#ffd16618),var(--gt-bg)}#tabledrawer .hact.need{background:#4a390f;box-shadow:0 -6px 16px #000a}#tabledrawer .hact.off{display:none}
@@ -194,6 +199,6 @@ export const HOME_CSS = `
 @container (min-width:760px){
  #tabledrawer .hbody{flex-direction:row}
  #tabledrawer .hdeck{width:350px;display:flex;flex-direction:column;border-top:0;border-left:1px solid var(--gt-line)}
- #tabledrawer .hmid{flex:1;height:auto;min-height:0}#tabledrawer .hmid.acting .hlog{flex:1;height:auto}#tabledrawer .hact{position:static;flex:none;max-height:60%}
+ #tabledrawer .hmid,#tabledrawer .hmid.folded{flex:1;height:auto;min-height:0}#tabledrawer .hmid.acting .hlog{flex:1;height:auto}#tabledrawer .hact{position:static;flex:none;max-height:60%}
  #tabledrawer .hsheet{left:auto;width:350px;top:46px;max-height:none;border-radius:0;box-shadow:none;border-left:1px solid var(--gt-line)}#tabledrawer .hveil{right:350px;width:auto;background:transparent}
 }`;
