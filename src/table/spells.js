@@ -3,6 +3,7 @@
 import { TABLE_CONDS } from './conds.js';
 import { gap, clear } from './range.js';
 import { deadTag } from './dead.js';
+import { tell } from './events.js';
 
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v), out = (g, k) => !!((g.enc && g.enc.down && g.enc.down[k]) || (g.dying && g.dying[k]));
 const nameOf = (g, k) => k[0] === 'c' ? (((Object.values(g.cards || {}).find(c => c.card && c.card.cid === k.slice(2)) || {card: {}}).card || {}).name || '?') + deadTag(g, k) : k.slice(2);
@@ -46,11 +47,13 @@ export function reduceSpells(g, op, ctx, h) {   // h: {dm, owns, active}
       const u = e.acts[key] || {action: false, bonus: false}; if (turnWhy(u, s)) return g;
       const on = typeof d.on === 'string' && g.pos[d.on] ? d.on : '', heal = Number.isInteger(d.heal) && d.heal >= 0 && d.heal < 1000 && on, slot = s.level && !d.innate ? ` (level ${s.level} slot)` : '';
       const text = `${nameOf(g, key)} casts ${name}${on ? ` on ${on === key ? 'themselves' : nameOf(g, on)}` : ''}${slot}${heal ? `: ${d.heal} HP healed` : ''}.`;
-      return {...g, elog: [...(g.elog || []), text].slice(-8), enc: {...e, acts: {...e.acts, [key]: {...u, [s.time]: true, ...(s.time === 'bonus' ? {bspell: true} : s.level ? {leveled: true} : {})}}}};
+      // PD-459: a heal that is told with the cast is a healing line, anything else a spell line
+      const ev = heal ? {k: 'heal', a: key, t: on, n: d.heal, x: `${name}${slot}`} : {k: 'spell', a: key, ...(on && on !== key ? {t: on} : {}), w: name, x: slot.replace(/^ \(|\)$/g, '')};
+      return {...tell(g, text, ev), enc: {...e, acts: {...e.acts, [key]: {...u, [s.time]: true, ...(s.time === 'bonus' ? {bspell: true} : s.level ? {leveled: true} : {})}}}};
     }
     case 'g/tpldmg': {   // the damage of a spell on the table, rolled once by its caster or the DM
       const x = (g.tpl || []).find(t => t.id === d.id); if (!x || !x.dmg || x.n !== undefined || !Number.isInteger(d.n) || d.n < 0 || d.n > 999 || !(op.a === h.dm || op.a === x.a || (x.by && h.owns(g, op.a, x.by)))) return g;
-      return {...g, tpl: g.tpl.map(t => t === x ? {...t, n: d.n} : t), elog: [...(g.elog || []), `${x.spell}: ${d.n} ${x.type} damage rolled (${x.dmg}).`].slice(-8)};
+      return tell({...g, tpl: g.tpl.map(t => t === x ? {...t, n: d.n} : t)}, `${x.spell}: ${d.n} ${x.type} damage rolled (${x.dmg}).`, {k: 'roll', ...(x.by ? {a: x.by} : {}), n: d.n, w: `${x.spell} damage`, x: `${x.dmg} ${x.type}`});
     }
     default: return undefined;
   }

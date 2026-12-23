@@ -155,13 +155,11 @@ export function renderScene({ table: t, g, $ }, extra = null) {
     state.note ? $('p', { class: 'muted', role: 'status' }, state.note) : null, extra);
 }
 
-/** The public Recent events list (bot and monster actions, how a fight was ended); null when empty. */
-const elogBox = ($, g) => (g.elog || []).length ? $('div', { class: 'card-log', 'data-elog': '' }, $('div', { class: 'st' }, 'Recent events'), ...g.elog.slice(-6).map(l => $('div', { class: 'st' }, l))) : null;
 export function renderEnc({ table: t, g, me, isDM, $ }) {
   const e = g.enc;
   if (!g.map) return null;
   if (e) state.note = '';   // what Populate hid is old news once the encounter has run (run 14, 039)
-  if (!e) { const lg = elogBox($, g); return isDM ? renderScene({ table: t, g, $ }, lg) : lg ? $('div', { class: 'card', 'data-key': 'enc' }, lg) : null; }   // the list outlives the encounter, so a fight ended by hand is still told
+  if (!e) return isDM ? renderScene({ table: t, g, $ }, null) : null;   // what happened is in the log under the board (PD-459)
   const who = k => nameOf(g, k), pic = (k, name) => withIcon($, ((entryOf(g, k) || [])[1] || { card: {} }).card.cls, isGone(g, k), name);   // PD-443
   const mineTok = Object.keys(g.pos).filter(k => k[0] === 'c' && (isDM || mineKey(g, me, k))), near = l => mineTok.find(k => Math.max(Math.abs(g.pos[k].x - l.x), Math.abs(g.pos[k].y - l.y)) <= (g.pos[k].sz || 1));
   const openLook = l => (g.exams || []).some(x => x.item === l.id);
@@ -178,7 +176,7 @@ export function renderEnc({ table: t, g, me, isDM, $ }) {
   const give = to => {   // a potion for a hurt companion beside you, between fights (run 14, 016)
     const pd = host(), hp = hpOf(g, to, pd, me, isDM); if (!pd || !pd.hasPotion || !pd.giveAwayPotion || !hp || hp.cur >= hp.max || ((g.dying || {})[to] || {}).st === 'dead') return null;
     const p = g.pos[to], from = mineTok.find(k => { const q = g.pos[k]; return k !== to && !isOut(g, k) && ((pd.bag || {}).characters || []).some(c => c.id === k.slice(2)) && pd.hasPotion(k.slice(2)) && Math.max(Math.abs(p.x - q.x), Math.abs(p.y - q.y)) <= 1; }); if (!from) return null;
-    const say = text => isDM ? t.submit('g/elog', { text }) : t.submit('g/roll', { roll: { label: text.slice(0, 60), notation: 'bot', total: 0, faces: [], detail: text.slice(0, 120) } });
+    const say = (text, ev) => isDM ? t.submit('g/elog', { text, ...(ev !== undefined ? { ev } : {}) }) : t.submit('g/roll', { roll: { label: text.slice(0, 60), notation: 'bot', total: 0, faces: [], detail: text.slice(0, 120) } });
     return $('button', { class: 'small', 'data-give': to, title: `From ${who(from)}, who is next to them`, onclick: () => askFirst(t, { type: 'aid', key: from, text: `${who(from)}: give ${who(to)} a potion` }, () => { if (!(pd.giveAwayPotion(from.slice(2)) || {}).ok) return; const n = rollDice('2d4+2'); healNow(t, t.view().game, from, to, n, pd, `${who(from)} gives ${who(to)} a healing potion`, ` (${n} HP)`, say, isDM); t.emit('state'); }) }, `Potion from ${who(from)}`);
   };
   const allyRows = e.phase !== 'combat' ? [] : Object.entries(g.npcs || {}).map(([nk, n]) => {   // rescued captives while the fight goes on (PD-363)
@@ -215,7 +213,7 @@ export function renderEnc({ table: t, g, me, isDM, $ }) {
     if (isDM) { const hid = lurkers(g); if (hid.length) kids.push($('p', { class: 'muted', 'data-lurkers': '' }, 'Only you see these. They hear the party and take their turns unseen:'), ...hid.map(x => $('div', { class: 'prow fight' }, $('div', { class: 'nm' }, x.key.slice(2), $('span', { class: 'chip' }, 'hidden')), x.acted >= e.round ? $('span', { class: 'st' }, 'has acted this round') : null, $('span', { class: 'st' }, String(x.total))))); }   // P20-1 a
     const stripHas = new Set(nowState(g, me, { isDM, autoMon: autopilotOn(g) }).actions.map(a => a.id));   // the Now strip owns the buttons it offers; the card keeps only the DM's override for a seat the strip does not play
     if (stripHas.has('end-turn')) { /* in the Now strip */ } else if (mine) kids.push($('div', { class: 'row' }, $('button', { class: 'small', disabled: u.action ? '' : null, onclick: () => t.submit('g/eact', { key: act, act: 'action' }) }, u.action ? 'Action used' : 'Use action'),
-      $('button', { class: 'small', disabled: u.bonus ? '' : null, onclick: () => t.submit('g/eact', { key: act, act: 'bonus' }) }, u.bonus ? 'Bonus used' : 'Use bonus action'), $('button', { onclick: () => t.submit('g/endturn', {}) }, 'End turn')));
+      $('button', { class: 'small', disabled: u.bonus ? '' : null, onclick: () => t.submit('g/eact', { key: act, act: 'bonus' }) }, u.bonus ? 'Bonus used' : 'Use bonus action'), $('button', { onclick: () => t.submit('g/endturn', {hand: true}) }, 'End turn')));
     else kids.push($('p', { class: 'muted' }, `${who(act)} is up.`));
     if (isDM) {
       const auto = autopilotOn(g);
@@ -226,7 +224,6 @@ export function renderEnc({ table: t, g, me, isDM, $ }) {
   if (e.phase === 'free' && e.report) kids.push($('p', { class: 'muted', role: 'status' }, `Encounter over after ${e.report.rounds} round${e.report.rounds === 1 ? '' : 's'}: ${e.report.foes.join(', ')} down or fled${e.report.party ? `; ${e.report.party} of the party fell` : ''}.`));
   if (isDM) kids.push(...orphanRows(t, g, $));
   kids.push(...allyRows, ...lootRows, ...foundRows);
-  { const lg = elogBox($, g); if (lg) kids.push(lg); }
   if (isDM) kids.push(paceBox($, t, g), sightBox($, t));
   if (isDM) { const saved = (host() && host().savedMaps) ? host().savedMaps() : [], pick = v => v.startsWith('sample:') ? (m => m && (x => ({ name: x.label, ...x }))({ ...sampleExport(m), start: m.start }))(SAMPLES.find(x => 'sample:' + x.id === v)) : saved.find(x => x.id === v);   // the built-in samples are always there to go to (run 7, verdict 030)
     const opt = (v, n) => $('option', { value: v }, n), sel = $('select', { 'aria-label': 'Next map', 'data-keep': 'nextmap' }, opt('', 'Move the party to…'), saved.length ? $('optgroup', { label: 'Your maps' }, ...saved.map(x => opt(x.id, x.name))) : null, ...CATEGORIES.map(c => $('optgroup', { label: c }, ...SAMPLES.filter(x => x.category === c).map(x => opt('sample:' + x.id, x.name)))));   // PD-453
@@ -267,7 +264,6 @@ export function renderDoors({ table: t, g, me, isDM, $ }) {
     }
   }
   const search = toks.length ? $('div', { class: 'row' }, ...toks.map(k => $('button', { class: 'small', disabled: pending.has(k + 'search' + g.pos[k].x + g.pos[k].y) ? '' : null, onclick: () => t.submit('g/dreq', { key: k, act: 'search' }) }, toks.length > 1 ? `${nameOf(g, k)} searches` : 'Search for secret doors'))) : null;
-  const log = tellTimes((g.dlog || []).map(l => l.msg)).slice(-3).map(s => $('div', { class: 'st' }, s));
-  if (!rows.length && !log.length && !search) return null;
-  return $('div', { class: 'card', 'data-key': 'doors' }, $('h2', {}, 'Doors'), ...rows, search, ...log);
+  if (!rows.length && !search) return null;   // what a door did is told in the log (PD-459)
+  return $('div', { class: 'card', 'data-key': 'doors' }, $('h2', {}, 'Doors'), ...rows, search);
 }

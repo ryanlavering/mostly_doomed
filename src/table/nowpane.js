@@ -8,16 +8,16 @@ import { lockBonus } from './locks.js';
 import { castForm } from './spellpane.js';
 import { tryBox } from './triespane.js';
 import { legalActions, likeliest } from './palette.js';
-import { nowState, nameOf, plays, lastLines } from './now.js';
+import { nowState, nameOf, plays } from './now.js';
 import { handsPlan, doHand } from './hands.js';
 import { activeKey, tidOf, reactionSpent } from './encounter.js';
 import { playTurn, paceOf, baseName } from './botrun.js';
 import { rollInitiative } from './encpane.js';
 import { dmCall } from './allow.js';
-import { askFirst, renderAllow, offWhy, tallBox } from './allowpane.js';
+import { askFirst, renderAllow, offWhy } from './allowpane.js';
 import { startEncounter, endEncounter, lastRoundSnap, restoreSnap } from './snapctl.js';
 
-const mem = { rollingAt: 0, lastNext: 0, timer: null, handsOpen: false, more: false, ready: false, cast: null, allLog: false, pick: { tid: '' } };
+const mem = { rollingAt: 0, lastNext: 0, timer: null, handsOpen: false, more: false, ready: false, cast: null, pick: { tid: '' } };
 const short = l => String(l || '').replace(/ (spell )?attack\b.*$/i, '');
 const typeOf = a => a.spell ? (['heal', 'other'].includes(a.spell.kind) ? 'aid' : 'attack') : ['attack', 'offhand'].includes(a.id) ? 'attack' : a.loot || a.door ? 'object' : a.tend || a.id === 'potion' ? 'aid' : a.id === 'stand' ? '' : 'basic';   // PD-425
 const STATE = { held: 'in hand', carried: 'carried (hands full)', dropped: 'dropped', stowed: 'put away' };
@@ -82,7 +82,7 @@ export function renderNow({ table: t, g, me, isDM, $, opts = {} }) {
     'use-action': a => t.submit('g/eact', { key: act, act: 'action', ...(a.undo ? { undo: true } : { hand: true }) }),
     'use-bonus': a => t.submit('g/eact', { key: act, act: 'bonus', ...(a.undo ? { undo: true } : { hand: true }) }),
     'death-save': () => t.submit('g/dsave', { key: act, n: 1 + Math.floor(Math.random() * 20) }),
-    'end-turn': () => t.submit('g/endturn', {}),
+    'end-turn': () => t.submit('g/endturn', {hand: true}),
     'play-turn': () => playTurn(t, g, act, host(), { step: paceOf(g).step, say: opts.say || (() => {}) }),
     'tracker-next': () => { const pd = host(), n = Date.now(); if (n - mem.lastNext < 600) return; mem.lastNext = n; if (pd && typeof pd.nextTurn === 'function') pd.nextTurn(); },
   };
@@ -126,11 +126,9 @@ export function renderNow({ table: t, g, me, isDM, $, opts = {} }) {
   if (you.length) line2.push($('div', { class: 'row nowwait' }, $('span', {}, `Waiting for you: ${you.map(w => w.text).join(', ')}.`), $('button', { class: 'small primary', onclick: () => { const el = document.querySelector('#tabledrawer [data-pending]'); if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } }, 'Show')));
   const asks = renderAllow({ t, g, me, isDM, $ }); if (isDM && (asks.length || call) && !g.halt) now.text = 'Play waits for your ruling';   // not "waiting for the players" (P34-2)
   const msgs = [...asks];   // PD-433: everything that comes and goes sits in one box of a fixed size, newest first, so the table under it does not move
-  const lines = e && e.phase === 'combat' && (g.elog || []).length ? $('div', { class: 'muted nowlast' + (mem.allLog ? ' all' : ''), role: 'status' }, ...(mem.allLog ? g.elog.slice(-8) : lastLines(g.elog)).slice().reverse().map(l => $('span', { style: 'display:block' }, l)), g.elog.length > 3 ? $('button', { class: 'linkbtn', onclick: () => { mem.allLog = !mem.allLog; t.emit('state'); } }, mem.allLog ? 'Show less' : 'What happened before') : null) : null;   // what just happened, in view without scrolling (PD-359)
   if (mem.note && mem.note.until > Date.now() && (mem.note.sig === null || mem.note.sig === spot())) msgs.push($('p', { class: 'nownote', role: 'alert' }, mem.note.n));
   if (now.waiting.table.length) msgs.push($('p', { class: 'muted nowtable' }, `Waiting on ${now.waiting.table.join('; ')}.`));
-  if (lines) msgs.push(lines);
-  if (e || msgs.length) line2.unshift($('div', { class: 'nowmsg' + (tallBox(g, isDM) ? ' tall' : ''), 'data-msgs': '' }, ...msgs));
+  if (opts.notes) opts.notes.push(...msgs);   // PD-459: shown in the log's box under the board
   const up = handsUp(g), who = u => (opts.memberName && opts.memberName(u)) || 'Someone', myHand = up.includes(me);
   if (isDM) for (const u of up) line2.unshift($('div', { class: 'row nowhand', role: 'alert' }, $('span', {}, `✋ ${who(u)} raised a hand.`), g.halt || !e ? null : $('button', { class: 'small primary', onclick: () => t.submit('g/pause', { on: true }) }, 'Pause'), $('button', { class: 'small', onclick: () => t.submit('g/raise', { uid: u, up: false }) }, 'Lower it')));
   const corner = isDM ? (e && !g.halt ? $('button', { class: 'nowcorner' + (up.length ? ' primary' : ''), 'aria-label': 'Pause the game', title: 'Pause: nobody moves until you resume', onclick: () => t.submit('g/pause', { on: true }) }, 'Pause') : $('span', { class: 'badge muted' }, 'DM'))

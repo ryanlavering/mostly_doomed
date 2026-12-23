@@ -79,7 +79,7 @@ test('two devices: the player tells the DM from the palette, the DM asks for a c
   await dm.getByLabel('Skill to roll').selectOption('athletics'); await dm.getByLabel('DC', { exact: true }).selectOption('5'); await dm.scrollIntoViewIfNeeded(); await page.screenshot({ path: 'test-results/shots/pd413-other-dm.png' });
   for (const p of [page, b]) expect(await p.evaluate(() => { const x = document.querySelector('#tabledrawer'); return x.scrollWidth - x.clientWidth; })).toBeLessThanOrEqual(1);
   await dm.getByRole('button', { name: 'Ask for a check' }).click(); await pl.getByRole('button', { name: 'Roll Athletics' }).click(); await expect(pl).toContainText(/You rolled -?\d+: a (success|failure)/); expect(await b.evaluate(() => window.__pdTable.view().game.enc.acts['c:thorn'].action)).toBe(true);
-  await dm.getByLabel('What happens').fill('Coals scatter around the orc.'); await dm.getByRole('button', { name: 'Tell everyone' }).click(); await expect(pl).toContainText('Coals scatter around the orc.'); await expect(strip.locator('.nowlast')).toContainText('Thorn: Coals scatter around the orc.');
+  await dm.getByLabel('What happens').fill('Coals scatter around the orc.'); await dm.getByRole('button', { name: 'Tell everyone' }).click(); await expect(pl).toContainText('Coals scatter around the orc.'); await expect(b.locator('#tabledrawer [data-log]')).toContainText('Thorn: Coals scatter around the orc.');
   await pl.getByRole('button', { name: 'OK' }).click(); await expect(pl).toHaveCount(0);
 });
 

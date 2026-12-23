@@ -90,13 +90,13 @@ test('on a phone: Dodge, Ready with its trigger, and the readied attack on the m
   const inside = async () => { expect(await strip.evaluate(x => [...x.querySelectorAll('button, select, input')].filter(q => { const r = q.getBoundingClientRect(); return r.width && (r.left < 0 || r.right > innerWidth + 1); }).map(q => q.textContent))).toEqual([]); expect(await page.evaluate(() => { const x = document.querySelector('#tabledrawer'); return x.scrollWidth - x.clientWidth; })).toBeLessThanOrEqual(1); };
   await turn('c'); await more.click(); await expect(pal.getByRole('button', { name: /^Hide/ })).toBeDisabled(); await expect(pal).toContainText('Orc 1 can see you.'); await inside(); expect(await pal.locator('.palbtns button').evaluateAll(l => l.filter(b => { const r = b.getBoundingClientRect(), t = document.createRange(); t.selectNodeContents(b); const q = t.getBoundingClientRect(); return q.top < r.top + 3 || q.bottom > r.bottom - 3; }).map(b => b.textContent))).toEqual([]);   // the hint has room inside its button
   await page.screenshot({ path: 'test-results/shots/pd413-stance-more.png' });
-  await pal.getByRole('button', { name: /^Dodge/ }).click(); await expect(strip.locator('.nowlast')).toContainText('dodges'); await expect(page.locator('#tabledrawer [data-stance]')).toHaveText('dodging');
+  await pal.getByRole('button', { name: /^Dodge/ }).click(); await expect(page.locator('#tabledrawer [data-log]')).toContainText('dodges'); await expect(page.locator('#tabledrawer [data-stance]')).toHaveText('dodging');
   await turn('m'); await turn('c'); await expect(page.locator('#tabledrawer [data-stance]')).toHaveCount(0);
   await more.click(); await pal.getByRole('button', { name: /^Ready an attack/ }).click(); const when = strip.getByLabel('Attack when'); await when.fill('the orc steps up'); await inside(); await page.screenshot({ path: 'test-results/shots/pd413-ready-form.png' });
-  await strip.getByRole('button', { name: 'Ready it' }).click(); await expect(strip.locator('.nowlast')).toContainText('readies an attack for when the orc steps up'); await turn('m');
+  await strip.getByRole('button', { name: 'Ready it' }).click(); await expect(page.locator('#tabledrawer [data-log]')).toContainText('readies an attack for when the orc steps up'); await turn('m');
   const box = strip.locator('[data-ready]'); await expect(box).toContainText('attack when the orc steps up'); await expect(box.getByRole('button', { name: 'Attack now' })).toBeDisabled();
   await page.evaluate(() => window.__pdTable.submit('g/place', { key: 'm:Orc 1', x: 2, y: 1 })); await expect(box.getByRole('button', { name: 'Attack now' })).toBeEnabled(); await expect(box).toContainText('reaction'); await inside(); await page.screenshot({ path: 'test-results/shots/pd413-ready-go.png' });
-  await box.getByRole('button', { name: 'Attack now' }).click(); await expect(strip.locator('.nowlast')).toContainText('(readied)'); await expect(box).toHaveCount(0);
+  await box.getByRole('button', { name: 'Attack now' }).click(); await expect(page.locator('#tabledrawer [data-log]')).toContainText('(readied)'); await expect(box).toHaveCount(0);
 });
 
 // Run 12, friction 004: a failed save against Vicious Mockery did damage and nothing else; the target's next attack then came up critical.

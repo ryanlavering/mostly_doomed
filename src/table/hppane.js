@@ -6,6 +6,7 @@ import { isAlly } from './npc.js';
 import { nameOf } from './now.js';
 import { noHealing } from './stance.js';
 import { healRule } from './allow.js';
+import { noted } from './events.js';
 
 const state = { open: null };
 const sheetOf = (g, k, pd, me, isDM) => { const e = entryOf(g, k); return e && (e[1].seat ? isDM : e[0] === me) ? ((pd && pd.bag && pd.bag.characters) || []).find(c => c.id === k.slice(2)) || null : null; };
@@ -64,6 +65,7 @@ export function hpControl({ table: t, g, me, isDM, pd, $ }, k) {
   const btn = $('button', { class: 'small', 'data-hp': k, 'aria-expanded': String(open), 'aria-label': `${who}: ${text}. Change`, onclick: () => { set(open ? null : k); const i = document.querySelector('#tabledrawer [data-hpedit] input'); if (i) i.focus({ preventScroll: true }); } }, text);
   if (!open) return [btn, null];
   const inp = $('input', { type: 'number', inputmode: 'numeric', min: '1', max: '999', placeholder: 'How much', 'aria-label': `Amount for ${who}`, 'data-keep': 'hp:' + k, style: 'width:7em' });
-  const go = kind => { const n = Number(inp.value); if (!Number.isInteger(n) || n < 1 || n > 999) { inp.focus(); return; } inp.value = ''; const tell = text => { if (text && isDM && g.enc) t.submit('g/elog', { text }); }; tell(changeHp(t, t.view().game, k, kind, n, pd, isDM, tell)); set(null); };
+  const go = kind => { const n = Number(inp.value); if (!Number.isInteger(n) || n < 1 || n > 999) { inp.focus(); return; } inp.value = ''; const tell = text => { if (!(text && isDM && g.enc)) return; const ev = kind === 'damage' && / takes \d+ damage/.test(text) ? { k: 'hurt', t: k, n, x: text } : kind === 'heal' && / (regains \d+ HP|looks better)/.test(text) ? { k: 'heal', t: k, n, x: text } : undefined, was = hpOf(t.view().game, k, pd, me, isDM);   // PD-459
+    noted(t, was ? `${nameOf(t.view().game, k)}: ${was.cur} HP now.` : '', () => t.submit('g/elog', { text, ...(ev ? { ev } : {}) })); }; tell(changeHp(t, t.view().game, k, kind, n, pd, isDM, tell)); set(null); };
   return [btn, $('div', { class: 'row', 'data-hpedit': k }, inp, $('button', { class: 'small', onclick: () => go('damage') }, 'Damage'), $('button', { class: 'small', onclick: () => go('heal') }, 'Heal'))];
 }

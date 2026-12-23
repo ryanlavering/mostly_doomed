@@ -9,6 +9,7 @@
 import { gap, clear } from './range.js';
 import { cleanMark, marksOn, namesOn, holds } from './conds.js';
 import { deadTag } from './dead.js';
+import { tell } from './events.js';
 
 export const READY_MAX = 80, READY_WAIT = 10000;   // how long a monster's turn waits for a readied attack to be used
 export const READY_TEXT = 'a foe comes within reach';
@@ -16,7 +17,7 @@ const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
 const monster = k => k[0] === 'm', out = (g, k) => !!((g.enc && g.enc.down && g.enc.down[k]) || (g.dying && g.dying[k]));
 const nameOf = (g, k) => k[0] === 'c' ? (((Object.values(g.cards || {}).find(c => c.card && c.card.cid === k.slice(2)) || {card: {}}).card || {}).name || '?') + deadTag(g, k) : k.slice(2);
 const without = (o, k) => { const {[k]: _, ...rest} = o || {}; return rest; };
-const say = (g, text) => ({...g, elog: [...(g.elog || []), text].slice(-8)});
+const say = (g, text, ev) => tell(g, text, ev);   // PD-459
 export const stanceOf = (g, k) => (g.enc && g.enc.phase === 'combat' && !out(g, k) && (g.enc.stance || {})[k]) || {};
 const put = (g, k, v) => ({...g, enc: {...g.enc, stance: v && Object.keys(v).length ? {...g.enc.stance, [k]: v} : without(g.enc.stance, k)}});
 const foes = (g, k) => Object.keys(g.pos).filter(o => monster(o) !== monster(k) && !out(g, o));
@@ -60,9 +61,9 @@ export const dropStance = (g, k) => { const s = g.enc && g.enc.stance && g.enc.s
 /** Put a condition on a creature (mark from conds.js cleanMark), or take it off. Prone is the table's own mark. */
 export function setCond(g, k, name, mark) {
   const cur = stanceOf(g, k); if (!g.enc || g.enc.phase !== 'combat' || !g.pos[k] || out(g, k)) return g;
-  if (name === 'prone') return mark ? (cur.prone ? g : say(lieProne(g, k), `${nameOf(g, k)} is knocked prone.`)) : cur.prone ? say(standUp(g, k), `${nameOf(g, k)} is no longer prone.`) : g;
-  const had = (cur.conds || {})[name]; if (!mark) { if (!had) return g; const left = without(cur.conds, name); return say(put(g, k, Object.keys(left).length ? {...cur, conds: left} : without(cur, 'conds')), `${nameOf(g, k)} is no longer ${[name, ...(had.also || [])].join(' and ')}.`); }
-  const o = put(g, k, {...cur, conds: {...cur.conds, [name]: mark}}); return had ? o : say(o, `${nameOf(g, k)} is ${[name, ...(mark.also || [])].join(' and ')}${name === 'grappled' && mark.dc ? ` (escape DC ${mark.dc})` : ''}.`);
+  if (name === 'prone') return mark ? (cur.prone ? g : say(lieProne(g, k), `${nameOf(g, k)} is knocked prone.`, {k: 'cond', t: k, w: 'is knocked prone'})) : cur.prone ? say(standUp(g, k), `${nameOf(g, k)} is no longer prone.`, {k: 'cond', t: k, w: 'is no longer prone'}) : g;
+  const had = (cur.conds || {})[name]; if (!mark) { if (!had) return g; const left = without(cur.conds, name); return say(put(g, k, Object.keys(left).length ? {...cur, conds: left} : without(cur, 'conds')), `${nameOf(g, k)} is no longer ${[name, ...(had.also || [])].join(' and ')}.`, {k: 'cond', t: k, w: `is no longer ${[name, ...(had.also || [])].join(' and ')}`}); }
+  const o = put(g, k, {...cur, conds: {...cur.conds, [name]: mark}}); return had ? o : say(o, `${nameOf(g, k)} is ${[name, ...(mark.also || [])].join(' and ')}${name === 'grappled' && mark.dc ? ` (escape DC ${mark.dc})` : ''}.`, {k: 'cond', t: k, w: `is ${[name, ...(mark.also || [])].join(' and ')}`});
 }
 /** The save repeated at the end of a turn is still to be laid on the table: [{key, name, mark}]. */
 export const savesDue = g => g.enc && g.enc.phase === 'combat' ? Object.keys(g.enc.stance || {}).flatMap(k => out(g, k) ? [] : Object.entries(marksOn(g, k)).filter(([, c]) => c.due).map(([name, mark]) => ({key: k, name, mark}))) : [];
@@ -118,7 +119,7 @@ export function turnStance(g, k) {
   if (was[k]) g = put(g, k, {...(was[k].hide !== undefined ? {hide: was[k].hide} : {}), ...(was[k].prone ? {prone: true} : {}), ...(left.conds ? {conds: left.conds} : {}), ...Object.fromEntries(['slow', 'chill', 'lit'].filter(m => left[m]).map(m => [m, left[m]])), ...Object.fromEntries(['mocked', 'given'].filter(m => was[k][m] && !was[k][m].on).map(m => [m, {on: true}]))});
   for (const [o, s] of Object.entries(g.enc.stance)) {
     if (s.ready && s.ready.hush) g = put(g, o, {...s, ready: {text: s.ready.text, ft: s.ready.ft}});
-    if (s.hide !== undefined) { const eyes = watchers(g, o); if (eyes.length) g = say(put(g, o, without(g.enc.stance[o], 'hide')), `${nameOf(g, eyes[0])} spots ${nameOf(g, o)}.`); }
+    if (s.hide !== undefined) { const eyes = watchers(g, o); if (eyes.length) g = say(put(g, o, without(g.enc.stance[o], 'hide')), `${nameOf(g, eyes[0])} spots ${nameOf(g, o)}.`, {k: 'cond', a: eyes[0], t: o, w: 'spots'}); }
   }
   return g;
 }
@@ -127,10 +128,10 @@ export function turnStance(g, k) {
 export function afterSave(g, k, e, ok, was) {
   const {spell, prone, cond} = e; if (e.ends) g = saveLaid(g, k, cond);
   if (cond && was !== ok) g = ok ? (e.ends || was === false ? setCond(g, k, cond, null) : g) : stanceOf(g, k).conds && stanceOf(g, k).conds[cond] ? g : setCond(g, k, cond, cleanMark({name: cond, by: e.by, src: spell, save: e.save, dc: e.dc, again: e.again})[1]);
-  if (prone && was !== ok && g.enc && g.enc.phase === 'combat' && !out(g, k)) return ok ? standUp(g, k) : stanceOf(g, k).prone ? g : say(lieProne(g, k), `${nameOf(g, k)} is knocked prone.`);   // Wolf, Warhorse, ... (PD-420)
+  if (prone && was !== ok && g.enc && g.enc.phase === 'combat' && !out(g, k)) return ok ? standUp(g, k) : stanceOf(g, k).prone ? g : say(lieProne(g, k), `${nameOf(g, k)} is knocked prone.`, {k: 'cond', t: k, w: 'is knocked prone'});   // Wolf, Warhorse, ... (PD-420)
   if (!/^vicious mockery$/i.test(spell || '') || !g.enc || g.enc.phase !== 'combat' || out(g, k) || was === ok) return g;
   const cur = stanceOf(g, k); if (ok) return cur.mocked ? put(g, k, without(cur, 'mocked')) : g;
-  return say(put(g, k, {...cur, mocked: {}}), `${nameOf(g, k)} has disadvantage on their next attack.`);
+  return say(put(g, k, {...cur, mocked: {}}), `${nameOf(g, k)} has disadvantage on their next attack.`, {k: 'cond', t: k, w: 'has disadvantage on the next attack'});
 }
 
 export function reduceStance(g, op, ctx, h) {   // h: {dm, owns, active, spent(g, key): reaction used, round, use(g, key): movement this turn}
@@ -144,8 +145,8 @@ export function reduceStance(g, op, ctx, h) {   // h: {dm, owns, active, spent(g
     }
     case 'g/rider': {   // what the spell that just hit leaves on its target
       const k = riderOf(d.spell), on = d.target; if (!may || !k || typeof on !== 'string' || !g.pos[on] || on === key || out(g, on) || h.active(g) !== key || !(e.acts[key] || {}).action) return g;
-      const [m, text] = RIDERS[k], line = `${nameOf(g, on)} ${text.replace('PC', nm)}.`;
-      return m === 'jolt' ? say({...g, reacted: {...g.reacted, [on]: h.round(g)}, oa: (g.oa || []).filter(o => o.reactor !== on)}, line) : say(put(g, on, {...stanceOf(g, on), [m]: {by: key, r: e.round}}), line);
+      const [m, text] = RIDERS[k], line = `${nameOf(g, on)} ${text.replace('PC', nm)}.`, ev = {k: 'cond', t: on, w: text.replace('PC', nm)};
+      return m === 'jolt' ? say({...g, reacted: {...g.reacted, [on]: h.round(g)}, oa: (g.oa || []).filter(o => o.reactor !== on)}, line, ev) : say(put(g, on, {...stanceOf(g, on), [m]: {by: key, r: e.round}}), line, ev);
     }
     case 'g/cond': {   // the DM sets or ends a condition (the fight list, a grapple that came with a hit)
       const m = cleanMark(d); return op.a === h.dm && may && m ? setCond(g, key, m[0], d.on === true ? m[1] : null) : g;
@@ -158,23 +159,24 @@ export function reduceStance(g, op, ctx, h) {   // h: {dm, owns, active, spent(g
     case 'g/stance': {   // Dodge, Help, Hide, Ready: each is the turn's action
       if (d.act === 'stand') {   // no action, half the speed
         if (!may || h.active(g) !== key || !(cur.prone || sheetProne(g, key))) return g; const cost = halfSpeed(g, key), use = h.use(g, key);
-        return say({...standUp(g, key), use: {...g.use, [key]: {...use, ft: use.ft + cost, ...(cur.prone ? {} : {stood: true})}}}, `${nm} stands up (${cost} ft).`);
+        return say({...standUp(g, key), use: {...g.use, [key]: {...use, ft: use.ft + cost, ...(cur.prone ? {} : {stood: true})}}}, `${nm} stands up (${cost} ft).`, {k: 'guard', a: key, w: 'stands up', x: `${cost} ft of movement`});
       }
       const u = (may && e.acts[key]) || {action: false, bonus: false}; if (!may || h.active(g) !== key || u.action || e.defeat) return g;
       if (d.act === 'escape') {   // out of a grapple: Athletics or Acrobatics against its DC, for the action
         const c = marksOn(g, key).grappled; if (!c || !c.dc || !Number.isInteger(d.total) || d.total < -10 || d.total > 80 || helpless(g, key)) return g; const free = d.total >= c.dc, o = free ? setCond(g, key, 'grappled', null) : g;
-        return {...say({...o, elog: g.elog}, `${nm} ${free ? 'breaks free' : 'tries to break free and is still held'} (${['athletics', 'acrobatics'].includes(d.skill) && Number.isInteger(d.d20) && d.d20 >= 1 && d.d20 <= 20 ? `${d.skill === 'athletics' ? 'Athletics' : 'Acrobatics'}: ${d.d20}${d.total === d.d20 ? '' : ` ${d.total < d.d20 ? '-' : '+'} ${Math.abs(d.total - d.d20)}`} = ` : ''}${d.total} against DC ${c.dc}).`), enc: {...o.enc, acts: {...e.acts, [key]: {...u, action: true}}}};
+        return {...say({...o, elog: g.elog, events: g.events}, `${nm} ${free ? 'breaks free' : 'tries to break free and is still held'} (${['athletics', 'acrobatics'].includes(d.skill) && Number.isInteger(d.d20) && d.d20 >= 1 && d.d20 <= 20 ? `${d.skill === 'athletics' ? 'Athletics' : 'Acrobatics'}: ${d.d20}${d.total === d.d20 ? '' : ` ${d.total < d.d20 ? '-' : '+'} ${Math.abs(d.total - d.d20)}`} = ` : ''}${d.total} against DC ${c.dc}).`, {k: 'guard', a: key, w: free ? 'breaks free' : 'is still held', x: `${d.skill === 'acrobatics' ? 'Acrobatics' : 'Athletics'} ${d.total}`}), enc: {...o.enc, acts: {...e.acts, [key]: {...u, action: true}}}};
       }
-      const act = (v, text) => { const o = say(put(g, key, {...cur, ...v}), text); return {...o, enc: {...o.enc, acts: {...e.acts, [key]: {...u, action: true}}}}; };
-      if (d.act === 'dodge') return act({dodge: true}, `${nm} dodges: attacks on them have disadvantage until their next turn.`);
-      if (d.act === 'help') return beside(g, key).includes(d.on) ? act({help: d.on}, `${nm} helps: an ally's next attack on ${nameOf(g, d.on)} has advantage.`) : g;
+      const act = (v, text, w, more = {}) => { const o = say(put(g, key, {...cur, ...v}), text, {k: 'guard', a: key, w, ...more}); return {...o, enc: {...o.enc, acts: {...e.acts, [key]: {...u, action: true}}}}; };
+      if (d.act === 'dodge') return act({dodge: true}, `${nm} dodges: attacks on them have disadvantage until their next turn.`, 'dodges', {x: 'Attacks on them have disadvantage until their next turn.'});
+      if (d.act === 'help') return beside(g, key).includes(d.on) ? act({help: d.on}, `${nm} helps: an ally's next attack on ${nameOf(g, d.on)} has advantage.`, 'helps against', {t: d.on}) : g;
       if (d.act === 'ready') {
         const text = typeof d.text === 'string' ? d.text.replace(/\s+/g, ' ').trim().slice(0, READY_MAX) : ''; if (!text || !Number.isInteger(d.ft) || d.ft < 5 || d.ft > 600 || h.spent(g, key)) return g;
-        return act({ready: {text, ft: d.ft}}, `${nm} readies an attack for when ${text}.`);
+        return act({ready: {text, ft: d.ft}}, `${nm} readies an attack for when ${text}.`, `readies an attack for when ${text}`);
       }
       if (d.act === 'hide') {   // Stealth against the sharpest passive Perception among the foes; who equals it, notices
         if (!Number.isInteger(d.total) || d.total < -10 || d.total > 80 || !Number.isInteger(d.dc) || watchers(g, key).length) return g;
-        return d.total > d.dc ? act({hide: d.total}, `${nm} hides (Stealth ${d.total}).`) : act({}, `${nm} tries to hide (Stealth ${d.total}) and is noticed.`);
+        const roll = key[0] === 'c' ? {x: `Stealth ${d.total}`} : {};
+        return d.total > d.dc ? act({hide: d.total}, `${nm} hides (Stealth ${d.total}).`, 'hides', roll) : act({}, `${nm} tries to hide (Stealth ${d.total}) and is noticed.`, 'tries to hide, and is noticed', roll);
       }
       return g;
     }

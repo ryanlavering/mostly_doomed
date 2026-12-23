@@ -29,15 +29,16 @@ export function tickBurst(t, g, isDM, pd) {
 }
 
 function apply(t, g, b, e, a, pd) {
-  const n = rollDice(e.dmg), parts = [];
+  const n = rollDice(e.dmg), parts = [], name = `${b.name}'s ${e.name}`;
   for (const k of a.hits) {
     let dmg = takes(e, n, a.saves[k] === true), why = '';
     if (dmg && pd.damageFor && k[0] !== 'n') { const r = pd.damageFor(k[0] === 'm' ? { monster: k.slice(2).replace(/\s+\d+$/, '') } : { cid: k.slice(2) }, dmg, e.type, {}); if (r) { dmg = r.applied; why = r.why ? ` (${r.why})` : ''; } }
+    t.submit('g/elog', { text: '', ev: { k: e.save && a.saves[k] === true ? 'save' : 'burn', t: k, n: dmg, ...(e.save && a.saves[k] === true && dmg ? { w: 'half' } : {}), x: `${name}: ${n} ${e.type}${why}` } });   // PD-459: told before it falls
     if (dmg) changeHp(t, t.view().game, k, 'damage', dmg, pd, true);
     parts.push(`${nameOf(g, k)} ${dmg}${why}`);
   }
   t.submit('g/roll', { roll: { label: `${b.name}: ${e.name}`.slice(0, 60), notation: e.dmg, total: n, faces: [], detail: `${n} ${e.type} damage` } });
-  if (g.enc) t.submit('g/elog', { text: `${b.name}'s ${e.name}: ${n} ${e.type}. ${parts.join(', ')}.`.slice(0, 240) });
+  if (g.enc) t.submit('g/elog', { text: `${b.name}'s ${e.name}: ${n} ${e.type}. ${parts.join(', ')}.`.slice(0, 240), ev: false });
 }
 
 /** The DM's cards, one for each death still to be dealt with. */

@@ -71,7 +71,7 @@ test('@quick a vote changes nothing else, survives a restore, and an old state w
   const before = { ...g, vote: null };
   g = red(g, op('g/vote', { id: g.vote.id, v: 'yes' }, 'p1'));
   g = red(g, op('g/vclose', { id: g.vote.id }));
-  expect({ ...g, vote: null }).toEqual({ ...before, elog: ['Vote: “Rest here tonight?” Yes 1, No 0.'] });   // only the line that keeps the result
+  expect({ ...g, vote: null }).toEqual({ ...before, elog: ['Vote: “Rest here tonight?” Yes 1, No 0.'], events: [expect.objectContaining({ k: 'vote' })] });   // only the line that keeps the result
   const { vote: _v, ...old } = game.init();
   expect(red({ ...old, dm: 'dm' }, op('g/vote', { id: 'x', v: 'yes' }, 'p1'))).toEqual({ ...old, dm: 'dm' });
   expect(red({ ...old, dm: 'dm' }, op('g/ask', { q: 'Hi?' }, 'p1')).vote.open).toBe(true);

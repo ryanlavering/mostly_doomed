@@ -26,10 +26,7 @@ test('the event log keeps the DM\'s last lines and ignores anyone else (run-5)',
   expect(g.elog).toHaveLength(8); expect(g.elog[7]).toBe('line 11');
 });
 
-test('End encounter from combat leaves one line saying who ended it, after how many rounds, and who is down; the list is still shown (run 6)', async () => {
-  const { renderEnc } = await import('../src/table/encpane.js');
-  const $ = (tag, attrs, ...kids) => ({ tag, attrs: attrs || {}, kids: kids.flat(9).filter(x => x != null) });
-  const text = n => typeof n === 'string' ? n : n.kids.map(text).join(' ');
+test('@quick End encounter from combat leaves one line saying who ended it, after how many rounds, and who is down; the list is still shown (run 6)', async () => {
   let g = { ...game.init(), dm: 'dm' };
   g = red(g, op('g/map', { enc: encode({ w: 8, h: 8, cells: Array.from({ length: 64 }, () => 'o') }), label: 'T' }));
   g = { ...g, cards: { p1: { card: { cid: 'a', name: 'Rook', hp: { cur: 0, max: 9 }, conds: [] } }, p2: { card: { cid: 'b', name: 'Vex', hp: { cur: 9, max: 9 }, conds: [] } } } };
@@ -40,6 +37,5 @@ test('End encounter from combat leaves one line saying who ended it, after how m
   expect(e.enc).toBeNull();
   expect(e.elog.slice(-2)).toEqual(['Encounter ended by the DM after 3 rounds; down: Rook.', 'The fight is over: Vex sees to Rook, who is stable.']);
   expect(red(g, op('g/enc', { stop: true }, 'p1', 5))).toBe(g);   // only the DM
-  globalThis.window = globalThis.window || {};   // the DM's scene card reads window.__pd
-  for (const isDM of [true, false]) expect(text(renderEnc({ table: { submit() {} }, g: e, me: 'p2', isDM, $ }))).toContain('Encounter ended by the DM after 3 rounds');
+  expect(e.events.filter(x => x.w && x.w.startsWith('Encounter ended by the DM after 3 rounds; down: Rook'))).toHaveLength(1);   // PD-459: the log carries it, to everyone
 });

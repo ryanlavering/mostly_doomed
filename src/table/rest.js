@@ -3,6 +3,7 @@
    Each person's prompt is a g.fx entry (kind 'rest', rid = the offer id), shown in "For your character". The prompt is answered once, with g/restans, and only
    the answering device applies the rest to its own sheet, after the reducer accepted the answer: a second tap, a stale prompt or a repeated offer cannot apply it twice. */
 import { wakeRested } from './npc.js';
+import { tell } from './events.js';
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
 const entryOfCid = (g, cid) => Object.entries(g.cards || {}).find(([, c]) => !c.away && c.card && c.card.cid === cid);
 export const FX_MAX = 30;
@@ -27,14 +28,14 @@ export function reduceRest(g, op, ctx, h) {   // h: {dm}
       if (!row || row.st !== 'ask' || typeof d.ok !== 'boolean' || (d.ok && cannot(g, d.cid))) return g;
       const en = entryOfCid(g, d.cid), mine = g.cards[a] && !g.cards[a].away && g.cards[a].card.cid === d.cid;
       if (!mine && !(isDM && en && en[1].seat)) return g;
-      const o = {...g, ...(d.ok ? {elog: [...(g.elog || []), `${row.name} takes a ${r.kind} rest.`].slice(-8)} : {}), rest: {...r, rows: r.rows.map(x => x === row ? {...x, st: d.ok ? 'taken' : 'declined'} : x)}, fx: (g.fx || []).filter(f => !(f.kind === 'rest' && f.rid === r.id && f.key === 'c:' + d.cid))};
+      const o = {...(d.ok ? tell(g, `${row.name} takes a ${r.kind} rest.`, {k: 'rest', a: 'c:' + d.cid, w: `takes a ${r.kind} rest`}) : g), rest: {...r, rows: r.rows.map(x => x === row ? {...x, st: d.ok ? 'taken' : 'declined'} : x)}, fx: (g.fx || []).filter(f => !(f.kind === 'rest' && f.rid === r.id && f.key === 'c:' + d.cid))};
       return d.ok && r.kind === 'long' ? wakeRested(o) : o;
     }
     case 'g/resthd': {   // PD-373: one line for the table about Hit Dice spent on a short rest, from the device that holds the sheet (or the DM for a seat)
       const en = typeof d.cid === 'string' && entryOfCid(g, d.cid), n = d.n, hp = d.hp;
       if (!en || !Number.isInteger(n) || n < 1 || n > 20 || !Number.isInteger(hp) || hp < 0 || hp > 999) return g;
       if (!(g.cards[a] === en[1] || (isDM && en[1].seat))) return g;
-      return {...g, elog: [...(g.elog || []), `${String(en[1].card.name || 'Character').slice(0, 40)} spends ${n} Hit ${n === 1 ? 'Die' : 'Dice'} and regains ${hp} HP.`].slice(-8)};
+      return tell(g, `${String(en[1].card.name || 'Character').slice(0, 40)} spends ${n} Hit ${n === 1 ? 'Die' : 'Dice'} and regains ${hp} HP.`, {k: 'heal', t: 'c:' + d.cid, n: hp, x: `${n} Hit ${n === 1 ? 'Die' : 'Dice'}`});
     }
     default: return undefined;
   }

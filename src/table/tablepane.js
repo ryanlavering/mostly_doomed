@@ -21,6 +21,7 @@ import { allySave, isAlly } from './npc.js';
 import { damageRow } from './spellpane.js';
 import { renderVote, renderAsk } from './votepane.js';
 import { renderNow, stripNote } from './nowpane.js';
+import { logBox, closeLog, LOG_CSS } from './logview.js';
 import { tickAllow, asksDM, changedLog } from './allowpane.js';
 import { packSheets, takeSheets, sendHome } from './handover.js';
 import { registerGuard } from './hands.js';
@@ -50,9 +51,9 @@ const CSS = `
 @media (max-width:600px),(pointer:coarse){#tabledrawer button,#tabledrawer select{min-height:44px}#tabledrawer button.small{padding:0 12px}#tabledrawer .row{gap:8px}}   /* phone touch targets (v5.3 friction F-7) */
 #tabledrawer[data-mode=design]{--gt-bg:#241d10;border-left-color:#c8963c}#tabledrawer[data-mode=design] [data-now]{border-bottom-color:#c8963c}#tabledrawer [data-now] .modebadge{font-weight:700;letter-spacing:.04em;text-transform:uppercase;font-size:11px}#tabledrawer[data-mode=design] [data-now] .modebadge{background:#c8963c;color:#1a1405}#tabledrawer[data-mode=play] [data-now] .modebadge{background:#2f6b4a;color:#fff}
 #tabledrawer details.addbag>summary{display:flex;align-items:center;gap:8px;cursor:pointer}#tabledrawer details.addbag>summary .between{flex:1}#tabledrawer details.addbag>summary h2{margin:0}#tabledrawer details.addbag .botrow{flex-basis:100%}
-#tabledrawer .nowmsg.tall{height:9.5em}#tabledrawer .nowmsg:has(.resedit){height:auto}#tabledrawer .askrow small{flex:1 1 100%}#tabledrawer .askrow input[type=number]{flex:0 0 5em;width:5em}#tabledrawer .askrow input[type=checkbox]{flex:none}#tabledrawer .resedit input[type=text]{flex:1 1 100%}
+#tabledrawer .askrow small{flex:1 1 100%}#tabledrawer .askrow input[type=number]{flex:0 0 5em;width:5em}#tabledrawer .askrow input[type=checkbox]{flex:none}#tabledrawer .resedit input[type=text]{flex:1 1 100%}
 #tabledrawer .askrow{display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center;margin-bottom:4px}#tabledrawer .askrow>span{flex:1 1 100%}#tabledrawer .askrow input{flex:1 1 8em;min-width:0}#tabledrawer .askrow b{font-variant-numeric:tabular-nums}#tabledrawer .allowset .row select{flex:1 1 9em;width:auto;min-width:0}#tabledrawer .allowrow{display:grid;grid-template-columns:1fr 1fr;gap:2px 8px;margin:6px 0}#tabledrawer .allowrow b{grid-column:1/-1}#tabledrawer .allowrow select{width:100%;min-width:0}
-#tabledrawer [data-now]{position:sticky;top:0;z-index:5;background:var(--gt-bg);border-bottom:1px solid var(--gt-line);padding:6px 0 8px;margin-bottom:8px}#tabledrawer .nowline{display:flex;align-items:center;gap:8px;min-height:44px}#tabledrawer .nowtext{flex:1;min-width:0;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.25;overflow-wrap:anywhere;font-weight:600}#tabledrawer .nowcorner{flex:none;min-width:48px;min-height:44px;padding:0 12px;font-size:1rem}#tabledrawer .nowhand{margin-top:6px;align-items:center}#tabledrawer .nowhand span{flex:1}#tabledrawer .nowbtns{display:flex;gap:8px;margin-top:6px}#tabledrawer .nowbtns button{flex:1 1 0;min-height:44px}#tabledrawer .nowwait{margin-top:6px}#tabledrawer .nowmsg{height:5.6em;overflow-y:auto;overscroll-behavior:contain;margin:4px 0;line-height:1.4;font-size:.9rem}#tabledrawer .nowmsg p{margin:0}#tabledrawer .nowmsg:has(.nowlast.all){height:12em}#tabledrawer .mapstatus,#tabledrawer .card,#tabledrawer canvas,#tabledrawer details.more{scroll-margin-top:140px}   /* scrolled-to things must land below the sticky strip */
+#tabledrawer [data-now]{position:sticky;top:0;z-index:5;background:var(--gt-bg);border-bottom:1px solid var(--gt-line);padding:6px 0 8px;margin-bottom:8px}#tabledrawer .nowline{display:flex;align-items:center;gap:8px;min-height:44px}#tabledrawer .nowtext{flex:1;min-width:0;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.25;overflow-wrap:anywhere;font-weight:600}#tabledrawer .nowcorner{flex:none;min-width:48px;min-height:44px;padding:0 12px;font-size:1rem}#tabledrawer .nowhand{margin-top:6px;align-items:center}#tabledrawer .nowhand span{flex:1}#tabledrawer .nowbtns{display:flex;gap:8px;margin-top:6px}#tabledrawer .nowbtns button{flex:1 1 0;min-height:44px}#tabledrawer .nowwait{margin-top:6px}#tabledrawer .mapstatus,#tabledrawer .card,#tabledrawer canvas,#tabledrawer details.more{scroll-margin-top:140px}   /* scrolled-to things must land below the sticky strip */
 #tabledrawer details.more{border:1px solid var(--gt-line);border-radius:10px;margin:0 0 10px;padding:0 10px}#tabledrawer details.more>summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600}#tabledrawer details.more[open]>summary{border-bottom:1px solid var(--gt-line);margin-bottom:8px}#tabledrawer details.more .card{border:0;padding-left:0;padding-right:0}
 #tabledrawer .tdhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
 #tabledrawer .lanbox{margin:0 0 8px;font-size:12px;color:var(--gt-mut)}#tabledrawer .lanbox input{display:block;width:100%;box-sizing:border-box;min-height:44px;margin-top:4px;font-size:16px}
@@ -67,7 +68,6 @@ const CSS = `
 #tabledrawer .prow .nm{flex:1;min-width:0;max-width:none;white-space:normal;overflow:visible;text-shadow:none;cursor:default}#tabledrawer .iconed{display:inline-flex;align-items:baseline;max-width:100%}#tabledrawer .cicon{flex:none;min-width:1.35em;margin-right:4px;text-align:center}#tabledrawer .iconed .namelink{text-align:left;min-width:0}#tabledrawer .prow .st{font-size:12px;color:var(--gt-mut)}#tabledrawer button.namelink{display:inline;min-height:0;padding:2px 0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}@media (max-width:840px){#tabledrawer button.namelink{display:inline-flex;align-items:center;min-height:40px;min-width:40px}}
 #tabledrawer .band{font-size:11px;padding:1px 8px;border-radius:99px;background:#2b3140}
 #tabledrawer .band.healthy{color:var(--gt-ok)}#tabledrawer .band.bloodied{color:#ffd166}#tabledrawer .band.critical{color:var(--gt-bad)}#tabledrawer .band.defeated{color:var(--gt-mut);text-decoration:line-through}
-#tabledrawer .feed{font-size:14px;max-height:220px;overflow:auto}#tabledrawer .feed .undone{text-decoration:line-through;opacity:.65}#tabledrawer .feed div{padding:3px 0;border-bottom:1px solid var(--gt-line)}
 #tabledrawer .chip{width:auto;height:auto;white-space:nowrap;font-size:11px;background:#33405e;border-radius:99px;padding:1px 7px;margin-left:4px}
 #tabledrawer select{width:100%;font:inherit;color:inherit;background:var(--gt-ctl);border:1px solid var(--gt-line);border-radius:10px;padding:10px}
 #partybtn[data-live]::after{content:'•';color:#6fcf97;margin-left:4px}`;
@@ -107,8 +107,9 @@ const MORE_TITLE = { party: 'Party', tools: 'Map tools', tracker: 'Log tab track
 function assemble({ t, g, me, isDM, $, B, board, tools, nowOpts }) {
   const stage = stageNow(g), role = isDM ? 'dm' : 'player', saved = loadMore();
   const mode = g.enc ? 'play' : 'design'; if (drawer) drawer.dataset.mode = mode;   // design (setting the scene, no encounter running) and play look different, at all times
-  const out = [renderNow({ table: t, g, me, isDM, $, opts: nowOpts })];
+  const notes = [], out = [renderNow({ table: t, g, me, isDM, $, opts: { ...nowOpts, notes } })];
   if (board) { board.style.setProperty('--board-max', stage === 'party' || stage === 'scene' ? '70dvh' : '55dvh'); out.push(board); }
+  if (board || notes.length || (g.events || []).length) out.push(logBox({ t, g, $, notes }));   // PD-459: right under the board
   if (board && isDM && tools.length) {   // the DM changes the map from the map: one tap opens Map tools and brings it into view (owner phone review: it was a scroll away)
     const h = board.querySelector('h2'), row = $('div', { class: 'between' });
     const edit = $('button', { class: 'small', 'aria-label': 'Edit map', title: 'Open Map tools: new map, sample, saved maps, picture, what players see', onclick: () => {
@@ -134,10 +135,10 @@ function assemble({ t, g, me, isDM, $, B, board, tools, nowOpts }) {
   out.push(...B.ask);
   const secs = moreSections(g, role, stage);
   if (B.tracker.length && g.enc) secs.splice(Math.max(0, secs.findIndex(x => x.id === 'rolls')), 0, { id: 'tracker', open: false });   // until the Order list shows bands (R3), the tracker stays reachable during a table encounter
-  const cards = Object.values(g.cards).filter(c => !c.away), bots = cards.filter(c => c.bot).length, last = g.feed[g.feed.length - 1];
+  const cards = Object.values(g.cards).filter(c => !c.away), bots = cards.filter(c => c.bot).length;
   const nodes = { party: [...B.party, ...B.held], tools, tracker: B.tracker, snaps: B.snaps, rolls: B.rolls, device: B.device };
   if (role === 'dm' && g.map) nodes.snaps = [snapCard(t, g, $)];
-  const sum = { party: `${cards.length}${bots ? ` (${bots} bot${bots === 1 ? '' : 's'})` : ''}`, tools: (g.map && g.map.label) || '', tracker: g.proj ? `Round ${g.proj.round}` : '', rolls: last ? `${last.label || last.notation}: ${last.total}${last.undone ? ' (undone)' : ''}` : '', device: '' };
+  const sum = { party: `${cards.length}${bots ? ` (${bots} bot${bots === 1 ? '' : 's'})` : ''}`, tools: (g.map && g.map.label) || '', tracker: g.proj ? `Round ${g.proj.round}` : '', rolls: '', device: '' };
   const more = [];
   for (const sec of secs) {
     const n = nodes[sec.id]; if (!n || !n.length) continue;
@@ -210,7 +211,7 @@ function renderGame({ table: t, view, $ }) {
     const mine = g.oa.filter(o => o.tid === tidNow && (isDM || mineKey(o.reactor)));
     if (mine.length) B.needs.push($('div', { class: 'card', 'data-pending': '' }, $('h2', {}, 'Opportunity attacks'), inbox.hint ? $('p', { class: 'muted' }, inbox.hint) : null, ...mine.map(o => $('div', { class: 'prow' }, $('div', { class: 'nm' }, `${nameKey(o.reactor)} can attack ${nameKey(o.mover)}`, isDM && elsewhere(g, me, o.reactor) ? $('div', { class: 'st' }, `${nameOf((entryOf(g, o.reactor) || [])[0])} decides`) : null),
       isDM && elsewhere(g, me, o.reactor) ? null : $('button', { class: 'small', onclick: () => {   // rolled against AC, damage applied, written to Recent events (run-5 friction 015)
-        if (!takeOA(t, g, o, pd(), { say: n => { mapNote(n); if (isDM && g.enc) t.submit('g/elog', { text: n }); } })) { inbox.hint = 'Roll that attack on the sheet or tracker; the reaction is marked used.'; mapNote('Roll that attack on the sheet; the reaction is marked used.'); } } }, oaLabel(o.reactor, o.mover)),
+        if (!takeOA(t, g, o, pd(), { say: (n, own, ev) => { mapNote(n); if (isDM && g.enc && !own) t.submit('g/elog', { text: n, ...(ev !== undefined ? { ev } : {}) }); } })) { inbox.hint = 'Roll that attack on the sheet or tracker; the reaction is marked used.'; mapNote('Roll that attack on the sheet; the reaction is marked used.'); } } }, oaLabel(o.reactor, o.mover)),
       $('button', { class: 'small', onclick: () => t.submit('g/react', { id: o.id, take: false }) }, 'Pass'))))); }
   /* party: PD-348.14, two stable pieces. "The party" is who is in and who plays them; "Add from my bag" is what I can bring in. No dropdowns: rows with buttons, and a fold that remembers whether it is open. */
   const cards = Object.entries(g.cards);
@@ -297,9 +298,7 @@ function renderGame({ table: t, view, $ }) {
     B.ask.push($('div', { class: 'card' }, inp, $('div', { class: 'row' }, $('button', { onclick: () => { const text = inp.value.trim(); inp.value = ''; if (text) t.submit('g/req', { text }); } }, 'Send to DM'))));
   }
   { const ak = renderAsk({ table: t, g, view, $ }); if (ak) B.ask.push(ak); }   // PD-362: after Ask the DM, which tests and habits find as the first text box
-  /* feed */
-  B.rolls.push($('div', { class: 'card' }, $('h2', {}, 'Rolls'), $('div', { class: 'feed' }, g.feed.length ? [...g.feed].reverse().slice(0, 30).map(e => $('div', e.undone ? { class: 'undone' } : {}, e.undone ? $('b', {}, 'Undone ') : null, `${nameOf(e.a)} · ${e.label || e.notation}: `, $('b', {}, String(e.total)), e.detail ? ` (${e.detail})` : '')) : $('span', { class: 'muted' }, 'Nothing rolled yet.'))));
-  return assemble({ t, g, me, isDM, $, view, B, board, tools, nowOpts: { autoMon: autopilotOn(g), offer: !!inbox.offer, memberName: nameOf, say: (n, own) => { mapNote(n); if (isDM && g.enc && !own) t.submit('g/elog', { text: n }); } } });
+  return assemble({ t, g, me, isDM, $, view, B, board, tools, nowOpts: { autoMon: autopilotOn(g), offer: !!inbox.offer, memberName: nameOf, say: (n, own, ev) => { mapNote(n); if (isDM && g.enc && !own) t.submit('g/elog', { text: n, ...(ev !== undefined ? { ev } : {}) }); } } });
 }
 
 function wireWhispers(table) {
@@ -363,7 +362,7 @@ function tick() {
     if (prev && ak !== prev && LS('pd.table.passafter') === '1' && g.cards[me] && prev === 'c:' + g.cards[me].card.cid) showCover(`Pass the device${ak ? ': ' + (ak[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === ak.slice(2)) || {}).card || {}).name || '' : ak.slice(2)) + ' is up' : ''}`); }
   tickAllow(table, g, me, dm === me);   // PD-425
   tickHits(table, g, dm === me, pd());   // P17-1
-  tickBots(table, g, pd(), last.bots = last.bots || {}, { autoMonsters: autopilotOn(g), solo: dm === me && soloNow(), mat: !(table.view().members || []).some(m => !m.me && m.online), creep: (g1, k) => creep(table, g1, k), rolled: k => lurkRoll(table.view().game, k), say: (n, own) => { mapNote(n, { quiet: true }); if (dm === me && g.enc && !own) table.submit('g/elog', { text: n }); } });   // PD-342: a character flagged as bot-played is played by the device that holds it (its player's, or the DM's for a seat); the DM device plays monsters
+  tickBots(table, g, pd(), last.bots = last.bots || {}, { autoMonsters: autopilotOn(g), solo: dm === me && soloNow(), mat: !(table.view().members || []).some(m => !m.me && m.online), creep: (g1, k) => creep(table, g1, k), rolled: k => lurkRoll(table.view().game, k), say: (n, own, ev) => { mapNote(n, { quiet: true }); if (dm === me && g.enc && !own) table.submit('g/elog', { text: n, ...(ev !== undefined ? { ev } : {}) }); } });   // PD-342: a character flagged as bot-played is played by the device that holds it (its player's, or the DM's for a seat); the DM device plays monsters
   if (!g.halt) tickBurst(table, g, dm === me, pd());   // PD-371
   if (dm === me) tickAward(table, g, soloNow());   // PD-452
   tickFx(table, g, me, dm === me, pd()); tickRest(table, g, me, dm === me, pd()); tickLoot(table, g, me, dm === me, pd());   // PD-360: XP for characters this device holds without a person
@@ -417,7 +416,7 @@ function widthGrip(d) {
 const soloNow = () => isSolo(table, table.view(), drawer && drawer.solo);
 export function toggleTable(force) {
   if (!drawer) {
-    const st = document.createElement('style'); st.textContent = CSS + POP_CSS + SCENE_CSS + PARTY_CSS; document.head.append(st);
+    const st = document.createElement('style'); st.textContent = CSS + POP_CSS + SCENE_CSS + PARTY_CSS + LOG_CSS; document.head.append(st);
     const lk = document.createElement('link'); lk.rel = 'stylesheet'; lk.href = new URL('../../lib/game_table/src/table.css', import.meta.url).href; document.head.append(lk);
     drawer = document.createElement('div'); drawer.id = 'tabledrawer'; drawer.setAttribute('role', 'complementary'); drawer.setAttribute('aria-label', 'Table');
     const head = document.createElement('div'); head.className = 'tdhead'; head.innerHTML = '<b>Table</b>';
@@ -444,7 +443,7 @@ export function toggleTable(force) {
     timer = setInterval(() => { if (drawer.menu) drawer.menu.hidden = !!(table.active || (table.view && table.view().ready)); tick(); const lb = drawer.querySelector('.lanbox'); if (lb) { const v = table.view(); lb.hidden = !!(table.active && v && v.me && !v.iAmHost) || !!(drawer.solo && table.active && !(v.members || []).some(m => !m.me)); if (!table.active && drawer.solo && !drawer.menu.hidden && drawer.wasOn) drawer.solo = false; drawer.wasOn = !!table.active; }   /* only the host makes invite links */ const b = document.getElementById('partybtn'); if (b) { if (table.active) b.dataset.live = '1'; else delete b.dataset.live; } }, POLL_MS);
     drawer.hidden = false; document.body.classList.add('tableopen'); return table;
   }
-  drawer.hidden = force === undefined ? !drawer.hidden : !force; document.body.classList.toggle('tableopen', !drawer.hidden);
+  drawer.hidden = force === undefined ? !drawer.hidden : !force; if (drawer.hidden) closeLog(); document.body.classList.toggle('tableopen', !drawer.hidden);
   if (!drawer.hidden && table.active) table.emit('state');   // the bag may have changed meanwhile: a new character must be there to add, without a reload
   return table;
 }
