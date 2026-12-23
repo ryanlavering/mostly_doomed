@@ -28,4 +28,4 @@ For the owner: does the character sheet belong to the new game, to Pretty Dice, 
 
 Step 1 is designed in `docs/design/own-game-split.md` and built as PD-475.
 
-Mock-up of the new game's screens (owner asked 2026-12-23, not yet reviewed): https://claude.ai/artifact/EgwJs3dhCE9acehLw99rbc
+Mock-up of the new game's screens (approved by the owner 2026-12-23: "Mock up looks good. Let's make that happen."; built as PD-476 and PD-477): https://claude.ai/artifact/EgwJs3dhCE9acehLw99rbc
