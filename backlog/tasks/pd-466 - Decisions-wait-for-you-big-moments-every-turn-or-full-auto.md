@@ -1,7 +1,7 @@
 ---
 id: PD-466
 title: 'Decisions wait for you: big moments, every turn, or full auto'
-status: In Progress
+status: Needs Review
 assignee: []
 created_date: '2026-12-23T16:29:00Z'
 labels:

@@ -1,7 +1,7 @@
 ---
 id: PD-467
 title: Fold a screen down to look at the map, without losing your place
-status: In Progress
+status: Needs Review
 assignee: []
 created_date: '2026-12-23T16:29:00Z'
 labels:
