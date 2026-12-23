@@ -18,5 +18,24 @@ test('roll the scene, change a row by hand, Begin: the party stands on the new m
   await expect.poll(() => page.evaluate(() => { const g = window.__pdTable.view().game; return !!g.enc && Object.keys(g.pos).filter(k => k[0] === 'c').length; }), { timeout: 15000 }).toBe(2);
   const g = await page.evaluate(() => { const g = window.__pdTable.view().game; return { mood: g.map.mood, label: g.map.label, pub: JSON.stringify(g.map) }; });
   expect(g.mood).toEqual({ far: 5, time: 'noon', sky: 'fog', out: true }); expect(g.label).toBe('Forest, noon, fog'); expect(g.pub).not.toMatch(/ambush|seed|entries/i);
-  await page.waitForTimeout(500); await page.screenshot({ path: 'test-results/shots/scene-board.png' }); expect(errs).toEqual([]);
+  await page.waitForTimeout(900); await page.screenshot({ path: 'test-results/shots/scene-board.png' }); await expect(page.locator('#tabledrawer canvas').first()).toBeInViewport({ ratio: .3 }); expect(errs).toEqual([]);
 });
+
+// The point of it (owner): watch the party fight. Nobody taps anything between Begin and the end.
+for (const [name, r] of Object.entries({ 'guards in a warehouse': { place: 1, layout: 4, time: 2, weather: 1, trouble: 2, prize: 1 }, 'a captive in a foggy forest at night': { place: 8, layout: 1, time: 5, weather: 6, trouble: 4, prize: 2 } }))
+  test(`watching: ${name} plays itself to an end`, async ({ app, page }) => {
+    test.setTimeout(150000); const errs = []; page.on('pageerror', e => errs.push(String(e)));
+    await app.open({ query: 'tablenet=loopback' }); await app.nav.toPlay(); await page.click('#partybtn'); await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
+    const card = page.locator('#tabledrawer [data-key="sceneroll"]'); await expect(card).toBeVisible();
+    for (let i = 0; i < 4; i++) { await randomIntoParty(page); await expect.poll(() => page.evaluate(() => Object.keys(window.__pdTable.view().game.cards).length)).toBe(i + 1); }
+    await page.evaluate(() => window.__pdTable.submit('g/mode', { pace: 'fast' }));
+    for (const [id, n] of Object.entries(r)) await card.locator(`[data-scenerow="${id}"] select`).selectOption(String(n));
+    await card.locator('[data-begin]').click();
+    let last = '', still = Date.now(), fought = false;
+    const end = await (async () => { for (;;) {
+      const s = await page.evaluate(() => { const g = window.__pdTable.view().game, e = g.enc, m = JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => /map/.test(k) && /enc/.test(localStorage.getItem(k) || '')) || '') || '{}'); return { n: window.__pdTable.ops.size, phase: e && e.phase, round: e && e.round, defeat: !!(e && e.defeat), left: Object.keys(m.staged || {}).filter(k => k[0] === 'm').length, award: !!g.award, strip: (document.querySelector('#tabledrawer .now, #tabledrawer [data-now]') || document.querySelector('#tabledrawer')).innerText.slice(0, 200), log: (g.elog || []).slice(-4) }; });
+      if (s.phase === 'combat') fought = true; const sig = s.n + '|' + s.phase; if (sig !== last) { last = sig; still = Date.now(); }
+      if (s.defeat) return 'defeat'; if (fought && s.phase !== 'combat' && s.phase !== 'rolling' && !s.left) return 'won';
+      if (Date.now() - still > 20000) return 'stuck: ' + JSON.stringify(s); await page.waitForTimeout(400); } })();
+    console.log(name, '->', end); expect(end).toMatch(/^(won|defeat)$/); expect(errs).toEqual([]);
+  });

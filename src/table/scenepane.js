@@ -33,6 +33,9 @@ async function rollEverything(t) {
   keep(t, got || rollAll()); t.emit('state');
 }
 
+/** Do the thing, then back to the map: the board is at the top of the drawer. */
+const toMap = () => { const d = document.getElementById('tabledrawer'); if (d) { d.scrollTop = 0; setTimeout(() => { d.scrollTop = 0; }, 700); } };
+
 export function renderSceneRoll({ table: t, g, $ }) {
   const rolls = load(t), all = rolled(rolls), who = Object.values(g.cards).filter(c => !c.away).length;
   const set = (id, n) => { keep(t, { ...load(t), [id]: n }); t.emit('state'); }, off = state.busy ? { disabled: '' } : {};
@@ -44,7 +47,7 @@ export function renderSceneRoll({ table: t, g, $ }) {
     $('button', Object.assign({ class: all ? '' : 'primary', 'data-rollall': '', onclick: () => rollEverything(t) }, off), state.busy ? 'Rolling…' : all ? 'Roll all again' : 'Roll all'),
     ...TABLES.map(row),
     $('p', { class: 'scenewords', role: 'status' }, all ? sceneWords(rolls) : 'Roll, or pick each line by hand.'),
-    $('button', Object.assign({ class: all ? 'primary' : '', 'data-begin': '', title: who ? '' : 'Add a character first', onclick: () => { state.note = ''; if (!beginScene(t, t.view().game, load(t))) { state.note = 'The scene could not be built.'; t.emit('state'); } } }, all && who && !state.busy ? {} : { disabled: '' }), 'Begin'),
+    $('button', Object.assign({ class: all ? 'primary' : '', 'data-begin': '', title: who ? '' : 'Add a character first', onclick: () => { state.note = ''; if (!beginScene(t, t.view().game, load(t))) { state.note = 'The scene could not be built.'; t.emit('state'); } else toMap(); } }, all && who && !state.busy ? {} : { disabled: '' }), 'Begin'),
     who ? null : $('p', { class: 'muted' }, 'Add a character to the table first.'), state.note ? $('p', { class: 'warn' }, state.note) : null);
 }
 export const SCENE_CSS = '#tabledrawer .scenerow{display:grid;grid-template-columns:4.7em minmax(0,1fr) 3.2em;gap:6px;align-items:center;margin:6px 0}#tabledrawer .scenerow .nm{font-weight:600;max-width:none;overflow:visible;text-shadow:none}#tabledrawer .scenerow select{width:100%;min-width:0;min-height:40px;padding-inline:8px 4px}#tabledrawer .scenerow button{min-height:40px;width:100%;padding:0}#tabledrawer .scenewords{min-height:4.2em;margin:.6em 0;white-space:normal}';
