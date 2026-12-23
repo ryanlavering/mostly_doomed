@@ -24,6 +24,8 @@ export function tickPops(t, g, pd) {
   kept.hp = { ...(kept.hp || {}), ...now };   // a token off the board for a moment keeps its last number
   if (list.length) t.submit('g/pop', { list: list.map(c => ({ ...c, x: g.pos[c.key].x, y: g.pos[c.key].y, sz: g.pos[c.key].sz || 1 })) });
 }
+/** A device that is not the DM's: what it remembers goes stale, and would be told again as news if the role came back. */
+export const forgetPops = () => { kept.hp = null; };
 /** Every device: draw the ones that are new since it last looked. */
 export function showPops(t, g, isDM) {
   enter(t); const all = g.pops || [], top = all.length ? all[all.length - 1].id : 0;

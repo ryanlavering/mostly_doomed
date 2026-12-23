@@ -36,7 +36,7 @@ import { moreSections, moreOpen, plays } from './now.js';
 import { tickBots, tickHits, takeOA, oaAttack, meOf, playTurn, entryOf } from './botrun.js';
 import { showCover } from './passcover.js';
 import { sheetName } from './sheetlink.js';
-import { tickPops, showPops, POP_CSS } from './pops.js';
+import { tickPops, forgetPops, showPops, POP_CSS } from './pops.js';
 import { activeKey, tidOf } from './encounter.js';
 import { targets as areaTargets } from '../map/template.js';
 import { host } from './host.js';
@@ -370,7 +370,7 @@ function tick() {
     if (sl[id] !== sg) { const first = sl[id] === undefined; sl[id] = sg; const key3 = x => JSON.stringify([x.hp, x.ac, x.speed, x.init]); if (!first || key3(c.card) !== key3(card)) table.submit('g/seat', { bot: !!c.bot, card, token: c.token }); }
   }
   if (dm === me) { tickTracker(table, g); tickEntry(table, g); const rk = g.enc && g.enc.phase === 'combat' ? g.enc.round : 0; if (rk && rk !== last.autoRound) { last.autoRound = rk; try { autoSnapshot(table, g); } catch {} } else if (!rk) last.autoRound = 0; }
-  if (dm === me) tickPops(table, g, pd());
+  if (dm === me) tickPops(table, g, pd()); else forgetPops();
   showPops(table, g, dm === me);
   if (dm === me && resolveDoors(table, g)) table.emit('state');   // PD-346: doors opened, closed, unlocked or found
   if (dm === me && autoReveal(table, g)) table.emit('state');   // PD-345: sight reveals the map first, then what stood in it

@@ -22,6 +22,15 @@ test('@quick the bots\' sheets go with the DM role, come back with what play cha
   const C = device('cy'); C.pd.bag.characters = [char('rook', 'Rook', 3)]; on(C.store, () => { takeSheets(C.t, g(15), sent, C.pd); sendHome(C.t, true, C.pd); sendHome(C.t, false, C.pd); }); expect(C.pd.bag.characters.map(c => c.hp.cur)).toEqual([3]);
 });
 
+test('@quick coins, a used-up item and a new note made while away come home; what the owner edited meanwhile stays', () => {
+  const A = device('dm'), B = device('ben'), g = { cards: { s1: { seat: true, bot: true, card: { cid: 'rook', name: 'Rook', hp: { cur: 12, max: 20 } } } } };
+  A.pd.bag.characters = [char('rook', 'Rook', 12, { items: [{ id: 'p1', name: 'Potion', type: 'potion', uses: 1 }] })];
+  const sent = on(A.store, () => packSheets(A.t, g, A.pd)); on(B.store, () => takeSheets(B.t, g, sent, B.pd));
+  Object.assign(B.pd.bag.characters[0], { purse: { gp: 7 }, items: [] }); A.pd.bag.characters[0].notes = 'edited at home';
+  const back = on(B.store, () => packSheets(B.t, g, B.pd)); on(A.store, () => takeSheets(A.t, g, back, A.pd));
+  expect(A.pd.bag.characters[0]).toMatchObject({ purse: { gp: 7 }, items: [], notes: 'edited at home', hp: { cur: 12 } });
+});
+
 test('@quick the DM\'s record goes whole: hidden rewards, what sight showed, and reveal by sight (P29-1)', () => {
   const A = device('dm'), B = device('ben'), m = { enc: encode(makeMap(8, 6)), unrevealed: ['1,1'], secret: ['2,2'], label: 'Hall', staged: { 'm:Orc 1': { x: 3, y: 3, sz: 1 } }, loot: [{ id: 'gem', x: 4, y: 4, label: 'Gem' }], autoPlaced: ['m:Rat 1'], losSeen: ['0,0'] };
   const j = on(A.store, () => { importLocal(A.t, m); localStorage.setItem('pd.table.los', '1'); localStorage.setItem('pd.table.automon', '0'); return JSON.parse(JSON.stringify(exportLocal(A.t))); });
