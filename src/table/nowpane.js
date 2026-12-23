@@ -1,4 +1,5 @@
 /* PD-347 R1, PD-460: what this person can do now, as parts for the home screen (home.js): stage chip, one line, buttons, questions, and what is behind More. A view over nowState (now.js). */
+import { undoPoint } from './undo.js';
 import { handsUp } from './pause.js';
 import { attackNow, offHand, pickAttack } from './attack.js';
 import { host } from './host.js';
@@ -83,7 +84,7 @@ export function nowParts({ table: t, g, me, isDM, $, opts = {} }) {
     'resume': () => t.submit('g/pause', { on: false }),
     'end-enc': () => endEncounter(t, g),
     'monsters-leave': () => { for (const k of (g.enc.order || []).filter(k => k[0] === 'm' && !g.enc.down[k])) t.submit('g/down', { key: k, fled: true }); },
-    'rewind-round': () => { const r = lastRoundSnap(t); if (r) restoreSnap(t, g, r); else opts.say && opts.say('No round snapshot to rewind to.'); },
+    'rewind-round': () => { const r = lastRoundSnap(t); if (r) undoPoint(t, 'rewind', `back to ${r.label}`); if (r) restoreSnap(t, g, r); else opts.say && opts.say('No round snapshot to rewind to.'); },
     'call-off': () => t.submit('g/enc', { calm: true }),
     'keep-exploring': () => t.submit('g/idle', {}),
     'offer-rest': () => reveal('#tabledrawer [data-key="restoffer"]'),
@@ -118,9 +119,9 @@ export function nowParts({ table: t, g, me, isDM, $, opts = {} }) {
     else if (a.id === 'escape') t.submit('g/stance', { key: act, act: 'escape', ...rollEscape(pd0 && pd0.bag, act) });
     else if (a.on) t.submit('g/stance', { key: act, act: 'help', on: a.on });
     else if (a.id === 'hide') { const foes = Object.keys(g.pos).filter(k => k[0] === 'm' && !(e.down || {})[k]).map(k => (pd0.monsterInfo(baseName(k.slice(2))) || {}).passive || 10); t.submit('g/stance', { key: act, act: 'hide', total: rollCheck(pd0.bag, act, 'stealth').total, dc: Math.max(...foes, 0) }); }
-    else if (a.loot) t.submit('g/take', { id: a.loot, key: act });
+    else if (a.loot) { undoPoint(t, 'loot', 'loot', act); t.submit('g/take', { id: a.loot, key: act }); }
     else if (a.door) t.submit('g/dreq', { key: act, ...a.door, ...(a.door.act === 'unlock' ? { mod: lockBonus(pd0 && pd0.bag, act) } : {}) });
-    else if (a.id === 'potion') { const cid = act.slice(2), hp = () => { const c = (pd0.bag.characters || []).find(x => x.id === cid); return c && c.hp ? c.hp.cur ?? c.hp.max : 0; }, was = hp(); if ((pd0.drinkPotion(cid) || {}).ok) t.submit('g/eact', { key: act, act: 'action', did: 'potion', n: Math.max(0, hp() - was) }); } };
+    else if (a.id === 'potion') { const cid = act.slice(2), hp = () => { const c = (pd0.bag.characters || []).find(x => x.id === cid); return c && c.hp ? c.hp.cur ?? c.hp.max : 0; }, was = hp(); undoPoint(t, 'potion', 'potion', act); if ((pd0.drinkPotion(cid) || {}).ok) t.submit('g/eact', { key: act, act: 'action', did: 'potion', n: Math.max(0, hp() - was) }); } };
   run.more = () => { mem.cast = null; mem.ready = false; openSheet(mine || monMine ? 'more' : 'turns'); };
   run.spells = () => { run.more(); requestAnimationFrame(() => { const el = document.querySelector('#tabledrawer [data-sheet="more"] [data-group="spell"]'); if (el) el.scrollIntoView({ block: 'nearest' }); }); };
   const readyForm = () => { const ft = (pal.find(a => a.id === 'ready') || {}).ft, inp = $('input', { type: 'text', 'aria-label': 'Attack when', 'data-keep': 'ready:' + tidOf(g), maxlength: READY_MAX, value: READY_TEXT }), go = () => { const text = inp.value.trim(); if (!text) { inp.focus(); return; } mem.ready = false; ask('basic', `ready an attack, when ${text}`, () => t.submit('g/stance', { key: act, act: 'ready', text, ft })); homeSheets(); t.emit('state'); };

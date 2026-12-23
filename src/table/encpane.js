@@ -1,4 +1,5 @@
 /* PD-342 E3: the Encounter card for the table drawer: start, free-movement queue, initiative, turns, end. Pure view over g.enc (see encounter.js). */
+import { undoPoint } from './undo.js';
 import { nextName, namesInUse } from '../map/newmon.js';
 import { activeKey, combatants, isOut, isLost } from './encounter.js';
 import { host } from './host.js';
@@ -43,7 +44,7 @@ export function rollInitiative(g, monsterMod = monsterDex, given = tracked) {
 /** The DM's condition picker for one creature in the fight list (PD-421): picking one sets it, picking it again takes it off. */
 export function condPick({ t, g, $ }, k) {
   const on = [...Object.keys(marksOn(g, k)), ...(stanceOf(g, k).prone ? ['prone'] : [])], cap = c => c[0].toUpperCase() + c.slice(1);
-  return $('select', { class: 'small', 'data-cond-for': k, 'aria-label': `Condition of ${nameOf(g, k)}`, title: 'Set a condition for this fight; pick it again to end it', onchange: ev => { const c = ev.target.value; ev.target.value = ''; if (c) t.submit('g/cond', { key: k, name: c, on: !on.includes(c) }); } },
+  return $('select', { class: 'small', 'data-cond-for': k, 'aria-label': `Condition of ${nameOf(g, k)}`, title: 'Set a condition for this fight; pick it again to end it', onchange: ev => { const c = ev.target.value; ev.target.value = ''; if (c) { undoPoint(t, 'condition', `${c} on ${nameOf(g, k)}`, k); t.submit('g/cond', { key: k, name: c, on: !on.includes(c) }); } } },
     $('option', { value: '' }, 'Condition…'), ...TABLE_CONDS.map(c => $('option', { value: c }, on.includes(c) ? `✓ ${cap(c)} (end)` : cap(c))));
 }
 
@@ -221,8 +222,8 @@ export function renderEnc({ table: t, g, me, isDM, $ }) {
   kids.push(...allyRows, ...lootRows, ...foundRows);
   if (isDM) { const saved = (host() && host().savedMaps) ? host().savedMaps() : [], pick = v => v.startsWith('sample:') ? (m => m && (x => ({ name: x.label, ...x }))({ ...sampleExport(m), start: m.start }))(SAMPLES.find(x => 'sample:' + x.id === v)) : saved.find(x => x.id === v);   // the built-in samples are always there to go to (run 7, verdict 030)
     const opt = (v, n) => $('option', { value: v }, n), sel = $('select', { 'aria-label': 'Next map', 'data-keep': 'nextmap' }, opt('', 'Move the party to…'), saved.length ? $('optgroup', { label: 'Your maps' }, ...saved.map(x => opt(x.id, x.name))) : null, ...CATEGORIES.map(c => $('optgroup', { label: c }, ...SAMPLES.filter(x => x.category === c).map(x => opt('sample:' + x.id, x.name)))));   // PD-453
-    kids.push($('div', { class: 'row' }, sel, $('button', { class: 'small', onclick: () => { const r = pick(sel.value), left = (g.loot || []).filter(l => l.kind === 'npc' && !isDead(l)), tag = left.map(l => l.id).join() + sel.value; if (r && left.length && state.leaving !== tag) { state.leaving = tag; t.emit('state'); return; } state.leaving = ''; const smp = sel.value.startsWith('sample:'); sel.value = ''; if (r && smp) setSight(true);   /* a sample map starts dark (PD-339) */ if (r) enterMap(t, g, r); } }, 'Go')),
-      state.leaving && (g.loot || []).some(l => l.kind === 'npc') ? $('p', { class: 'muted', role: 'status', 'data-left-behind': '' }, `${g.loot.filter(l => l.kind === 'npc').map(l => l.label).join(', ')} would be left behind. Tap Go again to move on.`) : null, $('button', { class: 'small', onclick: () => { dropRows(mapMonsters(t, g)); t.submit('g/leave', {}); } }, 'Leave to no map')); }
+    kids.push($('div', { class: 'row' }, sel, $('button', { class: 'small', onclick: () => { const r = pick(sel.value), left = (g.loot || []).filter(l => l.kind === 'npc' && !isDead(l)), tag = left.map(l => l.id).join() + sel.value; if (r && left.length && state.leaving !== tag) { state.leaving = tag; t.emit('state'); return; } state.leaving = ''; if (r) undoPoint(t, 'map', 'new map'); const smp = sel.value.startsWith('sample:'); sel.value = ''; if (r && smp) setSight(true);   /* a sample map starts dark (PD-339) */ if (r) enterMap(t, g, r); } }, 'Go')),
+      state.leaving && (g.loot || []).some(l => l.kind === 'npc') ? $('p', { class: 'muted', role: 'status', 'data-left-behind': '' }, `${g.loot.filter(l => l.kind === 'npc').map(l => l.label).join(', ')} would be left behind. Tap Go again to move on.`) : null, $('button', { class: 'small', onclick: () => { undoPoint(t, 'map', 'leave the map'); dropRows(mapMonsters(t, g)); t.submit('g/leave', {}); } }, 'Leave to no map')); }
   return $('div', { class: 'card', 'data-key': 'enc' }, ...kids);
 }
 

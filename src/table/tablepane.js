@@ -1,5 +1,6 @@
 /* v5.1 Table drawer (docs/design/v5.1-table.md): mounts the game_table library with the pretty-dice game, draws the party, the tracker strip, the roll feed and the DM's request inbox,
    and bridges the local bag to the table by polling (no edits in the sheet/tracker code). Loaded lazily from the Party button; hosted pages only. */
+import { undoPoint, tickUndo, undoWhisper, undoQuestion } from './undo.js';
 import { handsUp, HELD_OPS, PAUSED } from './pause.js';
 import { bringBack } from './hppane.js';
 import { mountTable } from '../../lib/game_table/src/ui.js';
@@ -123,6 +124,7 @@ function renderGame({ table: t, view, $ }) {
   { const bc = renderBurst({ table: t, g, isDM, pd: pd(), $ }); if (bc) B.needs.push(...bc); }   // PD-371
   { const tc = renderTries({ table: t, g, me, isDM, pd: pd(), $ }); if (tc) B.needs.push(tc); }   // PD-413
   { const vc = renderVote({ table: t, g, view, $ }); if (vc) B.needs.push(vc); }   // PD-362
+  if (isDM) { const uc = undoQuestion({ table: t, g, $ }); if (uc) B.needs.push(uc); }   // PD-464
   { const ex = renderExams({ table: t, g, me, isDM, pd: pd(), $ }); if (ex) B.needs.push(ex); }
   { const nameKey = k => k[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {}).card || {}).name || (((pd() && pd().bag && pd().bag.characters) || []).find(c => c.id === k.slice(2)) || {}).name || '?' : k.slice(2), mineKey = k => k[0] === 'c' && g.cards[me] && g.cards[me].card.cid === k.slice(2);
     const dy = Object.entries(g.dying || {}).filter(([k]) => isDM || mineKey(k));   // PD-353: death saves, stabilise
@@ -255,8 +257,7 @@ function renderGame({ table: t, view, $ }) {
   /* DM: how the game goes on (design section 5: rules of play are Settings) */
   if (isDM && g.map && g.enc) { B.rules.push(...encRules({ table: t, g, $ })); }
   if (isDM && g.map) {   // PD-348.10: Start over goes back to how the encounter started; with no start on record it clears the table
-    B.snaps.push($('div', { class: 'row' }, $('button', { class: 'small', 'aria-label': 'Start over', title: 'End the encounter and clear the map for everyone', onclick: () => { inbox.confirmOver = true; t.emit('state'); } }, 'Start over')));
-    if (inbox.confirmOver) B.snaps.push(overCard(t, g, $));
+    B.snaps.push($('div', { class: 'row' }, $('button', { class: 'small', 'aria-label': 'Start over', title: 'End the encounter and clear the map for everyone', onclick: () => startOver(t, g) }, 'Start over')));
     B.snaps.push(snapCard(t, g, $));
   }
   if (!g.map && tools.length) B.maps.push($('div', { class: 'card', 'data-stage': 'party', 'data-key': 'maps' }, $('h2', {}, 'Or choose a map yourself'), ...tools));
@@ -271,6 +272,7 @@ function wireWhispers(table) {
   table.on('whisper', (from, d) => {
     if (!d || typeof d !== 'object') return;
     const v2 = table.view(), who = (v2.members.find(m => m.uid === from) || {}).name || 'Player', dm2 = v2.game.dm || v2.host;
+    if (undoWhisper(table, from, d)) return;   // PD-464
     if (d.t === 'bgreq' || d.t === 'bg') { bgWhisper(table, from, d, dm2, v2.me); return; }
     if (d.t === 'secret' && dm2 === v2.me) { const roll = publicRoll({ ...d.roll, secret: false }) || {}; inbox.secrets.push({ who, roll }); stripNote(table, `${who} rolled in secret: ${roll.total}${roll.label ? ` (${roll.label})` : ''}. It is kept under Rolls.`); }   // only the DM keeps these
     else if (d.t === 'why' && from === dm2 && typeof d.why === 'string') stripNote(table, `The DM said no: ${d.why.replace(/\s+/g, ' ').slice(0, 80)}. Nothing is spent.`);   // PD-463: the reason, after
@@ -280,27 +282,22 @@ function wireWhispers(table) {
   });
 }
 
-/** Start over asks first: it undoes play for everyone. */
-function overCard(t, g, $) {
-  const init = loadStore(t).initial;
-  return $('div', { class: 'card', role: 'alertdialog', 'aria-label': 'Start over?', 'data-confirm-over': '' }, $('h2', {}, 'Start over?'),
-    $('p', {}, init ? `Go back to how this encounter started (${init.pub.map ? init.pub.map.label || 'the map' : 'no map'}, ${Object.keys(init.pub.pos).length} tokens). Everything since is discarded, for everyone.` : 'No starting point is saved for this table, so this clears the encounter, the map, tokens and hidden monsters for everyone. Your saved maps and characters stay.'),
-    $('div', { class: 'row' }, $('button', { onclick: () => { inbox.confirmOver = false; if (init) restoreSnap(t, g, init); else { t.submit('g/leave', {}); clearLocal(t); applyInit({ rows: [], turn: 0, round: 1 }); } t.emit('state'); } }, 'Start over'),
-      $('button', { class: 'small', onclick: () => { inbox.confirmOver = false; t.emit('state'); } }, 'Cancel')));
+/** Start over: no question, a snapshot just before and Undo on the line (PD-464). */
+function startOver(t, g) {
+  const init = loadStore(t).initial; undoPoint(t, 'over', 'start over');
+  if (init) restoreSnap(t, g, init); else { t.submit('g/leave', {}); clearLocal(t); applyInit({ rows: [], turn: 0, round: 1 }); }
+  t.emit('state');
 }
 
-/** PD-348.10 S3: the DM's Snapshots card: take one now, and put the table back to the start, a snapshot, or the final state (asks first: it rewinds everyone). */
+/** PD-348.10 S3: the DM's Snapshots card: take one now, and put the table back to the start, a snapshot, or the final state (no question: Undo is on the line, PD-464). */
 function snapCard(t, g, $) {
-  const st = loadStore(t), time = at => new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), ask = inbox.confirmSnap;
+  const st = loadStore(t), time = at => new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   const row = (s, kind, del) => $('div', { class: 'prow', 'data-snap': kind }, $('div', { class: 'nm' }, $('div', {}, s.label), $('div', { class: 'st' }, `${kind === 'initial' ? 'Start of the encounter' : kind === 'final' ? 'Final state' : s.auto ? 'Automatic' : 'Snapshot'} · ${time(s.at)}`)),
-    $('button', { class: 'small', onclick: () => { inbox.confirmSnap = s.at; t.emit('state'); } }, 'Restore'), del ? $('button', { class: 'small', 'aria-label': 'Delete snapshot', onclick: () => { deleteSnap(t, s.at); t.emit('state'); } }, 'Delete') : null);
-  const all = [st.initial, ...st.snaps, st.final].filter(Boolean), target = ask && all.find(x => x.at === ask);
+    $('button', { class: 'small', onclick: () => { undoPoint(t, 'rewind', `back to ${s.label}`); restoreSnap(t, g, s); t.emit('state'); } }, 'Restore'), del ? $('button', { class: 'small', 'aria-label': 'Delete snapshot', onclick: () => { deleteSnap(t, s.at); t.emit('state'); } }, 'Delete') : null);
+  const all = [st.initial, ...st.snaps, st.final].filter(Boolean);
   const inp = $('input', { type: 'text', 'aria-label': 'Snapshot label', 'data-keep': 'snaplabel', placeholder: 'Label (optional)', maxlength: '40' });
   return $('div', { class: 'card', 'data-snaps': '' },
     $('div', { class: 'row' }, inp, $('button', { onclick: () => { const label = inp.value.trim(); inp.value = ''; captureNow(t, g, 'snap', label || undefined); t.emit('state'); } }, 'Snapshot now')),
-    target ? $('div', { class: 'card', role: 'alertdialog', 'aria-label': 'Restore?', 'data-confirm-snap': '' }, $('h2', {}, 'Restore this?'),
-      $('p', {}, `Put the table back to "${target.label}": map, tokens, turn, loot and hidden monsters, and each character's HP, spell slots, resources and weapons in hand. Play since then is discarded, for everyone.${Object.keys(target.party || {}).some(c => !(target.sheets || {})[c]) ? ' For characters on other devices, or in older snapshots, only HP comes back.' : ''}`),
-      $('div', { class: 'row' }, $('button', { onclick: () => { inbox.confirmSnap = null; restoreSnap(t, g, target); t.emit('state'); } }, 'Restore'), $('button', { class: 'small', onclick: () => { inbox.confirmSnap = null; t.emit('state'); } }, 'Cancel'))) : null,
     st.initial ? row(st.initial, 'initial') : null, ...st.snaps.slice().reverse().map(x => row(x, 'snap', true)), st.final ? row(st.final, 'final') : null,
     all.length ? null : $('p', { class: 'muted' }, 'Nothing saved yet. Start encounter saves the beginning; a snapshot is saved at the start of every combat round.'));
 }
@@ -335,6 +332,7 @@ function tick() {
     if (ak && ak !== prev && ak[0] === 'c' && pd().playAs && plays(g, ak, me, { isDM: dm === me }) === 'me') pd().playAs(ak.slice(2));   // R4-3: the Sheet tab shows whose turn it is, when I play them   // PD-342 E4: after my turn, cover the screen for the next person (opt-in: 'Pass the device after my turn')
     if (prev && ak !== prev && LS('pd.table.passafter') === '1' && g.cards[me] && prev === 'c:' + g.cards[me].card.cid) showCover(`Pass the device${ak ? ': ' + (ak[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === ak.slice(2)) || {}).card || {}).name || '' : ak.slice(2)) + ' is up' : ''}`); }
   tickAllow(table, g, me, dm === me);   // PD-425
+  tickUndo(table, g, me);   // PD-464
   tickHits(table, g, dm === me, pd());   // P17-1
   tickBots(table, g, pd(), last.bots = last.bots || {}, { autoMonsters: autopilotOn(g), solo: dm === me && soloNow(), mat: !(table.view().members || []).some(m => !m.me && m.online), creep: (g1, k) => creep(table, g1, k), rolled: k => lurkRoll(table.view().game, k), say: (n, own, ev) => { mapNote(n, { quiet: true }); if (dm === me && g.enc && !own) table.submit('g/elog', { text: n, ...(ev !== undefined ? { ev } : {}) }); } });   // PD-342: a character flagged as bot-played is played by the device that holds it (its player's, or the DM's for a seat); the DM device plays monsters
   if (!g.halt) tickBurst(table, g, dm === me, pd());   // PD-371

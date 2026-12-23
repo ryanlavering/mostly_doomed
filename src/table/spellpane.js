@@ -1,4 +1,5 @@
 /* PD-413: the form a spell opens in the palette (whom, which slot, what it does), and the damage buttons on a spell's card. Rules: src/table/spells.js. */
+import { undoPoint } from './undo.js';
 import { spellTargets, diceAt, costText } from './spells.js';
 import { takes, areaFor } from './burst.js';
 import { changeHp } from './hppane.js';
@@ -15,6 +16,7 @@ export const healFirst = (g, list) => (list.find(x => g.dying && g.dying[x.k]) |
 const ordinal = n => n + (['th', 'st', 'nd', 'rd'][n] || 'th');
 /** Spend what it costs on the sheet and at the table. Returns the level it was cast at, or null when the sheet refused (nothing is spent then). */
 function spend({ t, key, s, at, pd, note, extra = {} }) {
+  undoPoint(t, 'spell', s.name, key);   // PD-464
   const r = pd.castNow(key.slice(2), s.id, at || undefined); if (!r || !r.ok) { note((r && r.error) || 'That spell cannot be cast now.', true); return null; }
   t.submit('g/cast', { key, name: s.name, time: s.time, level: r.level, ...(s.innate ? { innate: true } : {}), ...extra }); return r.level || s.level;
 }

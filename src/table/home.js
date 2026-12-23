@@ -1,5 +1,6 @@
 /* PD-460: the home screen of a running table (docs/design/table-panel-mobile.md, sections 1, 3, 4 and 9): the top line, the map, the log and actions in one fixed height, the party, and the sheets over them.
    One tree that stays for as long as the table is shown: a redraw replaces what is in its parts, never the parts, so the map's canvas lives through it. Holds no game logic. */
+import { offerOf } from './undo.js';
 import { nowParts, nameOf } from './nowpane.js';
 import { logBox, fullLog } from './logview.js';
 import { sheet, sheetId, sheetDepth, openSheet, pushSheet, backSheet, homeSheets, setSheetRedraw } from './sheets.js';
@@ -83,7 +84,7 @@ export function drawHome({ t, g, view, me, isDM, $, B, board, tools, shown, nowO
   const text = $('span', { class: 'nowtext' }, sel ? `${sel.name}${selHp ? `: ${selHp.cur}/${selHp.max} HP` : ''}` : now.text);
   /* PD-463: a place picked on the map or a tapped party member comes first (a countdown does not wait); a card that only waits for somebody else leaves the buttons */
   const aimed = sel ? null : aimButtons({ t, g, me, isDM, $, aim, mine: now.mine || now.monMine });
-  const ask = top1 && (top1.rank === 0 || !(aimed || sel)) ? top1 : null;
+  const ask = top1 && (top1.rank === 0 || (!(aimed || sel) && (top1.stop || !offerOf(t)))) ? top1 : null;   // PD-464: nor does what can wait cover the line that has Undo
   /* PD-462: what the map says about the tapped thing is the hint, in place of the usual line */
   const told = !sel && m && m.status && m.said && m.status.childNodes.length && !ask && !now.foeAim ? m.status : null;
   if (!told && m && m.status) m.status.classList.add('aside');
@@ -109,7 +110,8 @@ export function drawHome({ t, g, view, me, isDM, $, B, board, tools, shown, nowO
   buttons = buttons.slice(0, MAX_BUTTONS);
   const status = m && m.status, form = m && m.form, said = status && (m.said || !!status.querySelector('button'));
   if (ask) buttons = ask.status ? buttons.slice(0, MAX_BUTTONS - ask.node.querySelectorAll('button').length) : [];   // the question's answers stand where the buttons were
-  const content = [ask ? questionBox($, ask, queue.length - 1, redraw) : hint, ...now.notes, ...asked.notes, ...now.extras, told ? null : status, form];
+  const offered = !!offerOf(t), said2 = x => offered && x && (g.elog || []).includes(x.textContent.trim()), notes = now.notes.filter(x => !said2(x));   // PD-464: what the log line with Undo says is not said twice
+  const content = [ask ? questionBox($, ask, queue.length - 1, redraw) : hint, ...notes, ...asked.notes, ...now.extras, told || said2(status) ? null : status, form];
   put(ui.scroll, content); put(ui.btns, buttons);
   const show = !!(buttons.length || ask || asked.notes.length || now.notes.length || said || form || setup || stage === 'explore' || g.halt);
   ui.act.dataset.stage = stage; ui.act.className = 'hact' + (show ? '' : ' off') + (now.mine ? ' mine' : '') + (ask ? ' need' : '') + (ask && !ask.stop && !ask.status ? ' low' : ''); ui.mid.classList.toggle('acting', show);

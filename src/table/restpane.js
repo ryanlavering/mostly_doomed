@@ -1,4 +1,5 @@
 /* PD-361: the DM's "Offer a rest" control, the table's status card, and the device-side tick for characters held without a person. Design: src/table/rest.js. */
+import { undoPoint } from './undo.js';   // PD-464
 
 /** Take a rest on this device's own character, after the reducer accepted the answer (so a second tap or a stale prompt applies nothing). */
 export function takeRest(t, pd, rid, cid, kind, bot = false) {
@@ -41,7 +42,7 @@ const inFight = g => !!(g.enc && g.enc.phase !== 'free');
 /** DM only: the Long / Short buttons. Not available in a fight. */
 export function renderRestOffer({ table: t, g, isDM, $ }) {
   if (!isDM || !Object.values(g.cards || {}).some(c => !c.away && c.card && c.card.cid)) return null;
-  const off = inFight(g), btn = (kind, label) => $('button', Object.assign({ class: 'small', onclick: () => t.submit('g/rest', { kind }) }, off ? { disabled: '' } : {}), label);
+  const off = inFight(g), btn = (kind, label) => $('button', Object.assign({ class: 'small', onclick: () => { undoPoint(t, 'rest', `${kind} rest`); t.submit('g/rest', { kind }); } }, off ? { disabled: '' } : {}), label);
   return $('div', { class: 'card', 'data-key': 'restoffer' }, $('h2', {}, 'Offer a rest'),
     $('div', { class: 'row' }, btn('long', 'Long'), btn('short', 'Short')), off ? $('p', { class: 'muted' }, 'Not during a fight.') : null);
 }

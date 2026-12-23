@@ -32,7 +32,7 @@ const roomFor = (pd, cid, x, undrop) => { const w = (pd.handsOf(cid, undrop ? { 
 
 /** Do one change of hands for `key` (a person's tap or a bot's step). Returns {ok, why, use}. Draw and stow go through the sheet's own Equipped switch (and so through the guard); drop and pick-up are table-only. */
 let known = false;   // the table has already accepted and paid for the change: the sheet only follows
-const follow = (pd, cid, id, equipped) => { known = true; try { return pd.charOps.editItem(cid, id, { equipped }); } finally { known = false; } };
+export const follow = (pd, cid, id, equipped) => { known = true; try { return pd.charOps.editItem(cid, id, { equipped }); } finally { known = false; } };
 let hush = false;   // a bot tells the table in its own words
 export function doHand(t, key, act, id, pd = host(), quiet = false) { hush = quiet; try { return doHandNow(t, key, act, id, pd); } finally { hush = false; } }
 function doHandNow(t, key, act, id, pd) {

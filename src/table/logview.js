@@ -3,6 +3,7 @@
 import { KINDS, shownEvents, lineParts, lineNumber, lineText, sideOf, dmNotes } from './events.js';
 import { newsIn } from '../map/motion.js';
 import { openSheet } from './sheets.js';
+import { offerOf } from './undo.js';
 
 const names = new Map();   // a character that has left the party keeps its name in the lines it made
 const namer = g => k => {
@@ -42,8 +43,11 @@ function lines($, g, list, each) {
 
 /** The box. Its room is the home screen's, so nothing around it moves. */
 export function logBox({ t, g, $ }) {
-  const list = shownEvents(arrived(t, g)).slice(0, 30), top = list[0] ? list[0].id : '', fresh = !!wait.top && top !== wait.top; wait.top = top;
-  const open = e => openLog(t, $, e.id), els = lines($, g, list, (e, cls, i) => [i ? lineEl($, g, e, { cls, onclick: () => open(e) }) : $('div', { class: 'now1' + (fresh ? ' new' : '') }, lineEl($, g, e, { onclick: () => open(e) }))]);
+  const list = shownEvents(arrived(t, g).filter(e => !e.gone)).slice(0, 30), top = list[0] ? list[0].id : '', fresh = !!wait.top && top !== wait.top; wait.top = top;
+  const offer = offerOf(t);   // PD-464: Undo on the newest line (the one in view); it names the step when that line is about something else
+  const undo = () => $('button', { type: 'button', class: 'undo', 'data-undo': offer.id, 'aria-label': `Undo: ${offer.label}`, onclick: ev => { ev.target.disabled = true; offer.go(); } }, offer.anchor === top ? 'Undo' : `Undo ${offer.label}`);
+  const open = e => openLog(t, $, e.id), els = lines($, g, list, (e, cls, i) => { const line = lineEl($, g, e, { cls, onclick: () => open(e) }), mine = offer && !i ? undo() : null; return [i ? line : $('div', { class: 'now1' + (fresh ? ' new' : '') }, line, mine)]; });
+  if (offer && !list.length) els.push($('div', { class: 'now1' }, $('span', { class: 'muted ev' }, offer.label), undo()));
   return $('section', { class: 'tlog', 'data-log': '', 'data-msgs': '', 'aria-label': 'Log' },
     $('div', { class: 'tllines', role: 'log', 'aria-label': 'What happened, newest first' }, ...(els.length ? els : [$('p', { class: 'muted' }, 'Nothing has happened yet.')])));
 }
@@ -52,7 +56,7 @@ export function logBox({ t, g, $ }) {
 export const openLog = (t, $, id) => openSheet('log', id);
 export function fullLog(t, $, id) {
   const v = t.view(), g = v.game, mine = v.me === (g.dm || v.host) ? dmNotes(t) : {};
-  const els = lines($, g, (g.events || []).slice().reverse(), (e, cls) => [$('div', { class: 'tlone' + (e.id === id ? ' on' : ''), 'data-full': e.id }, lineEl($, g, e, { cls, tag: 'div' }),
+  const els = lines($, g, (g.events || []).slice().reverse(), (e, cls) => [$('div', { class: 'tlone' + (e.id === id ? ' on' : ''), 'data-full': e.id }, lineEl($, g, e, { cls: cls + (e.gone ? ' gone' : ''), tag: 'div' }),
     e.x ? $('div', { class: 'tldice' }, e.x) : null, mine[e.id] ? $('div', { class: 'tlyou' }, $('b', {}, 'Only you: '), mine[e.id]) : null)]);
   return $('div', { class: 'tlfull' }, ...(els.length ? els : [$('p', { class: 'muted' }, 'Nothing has happened yet.')]));
 }
@@ -68,6 +72,9 @@ export const LOG_CSS = `
 #tabledrawer .ev b{font-weight:600}#tabledrawer .ev b.us{color:#9ecbff}#tabledrawer .ev b.them{color:#ff9f8f}
 #tabledrawer .ev .n{flex:none;font-weight:800;font-size:16px;font-variant-numeric:tabular-nums}#tabledrawer .ev .n.dmg{color:#ff8f8f}#tabledrawer .ev .n.heal{color:#7fe3a4}#tabledrawer .ev .n.no{color:var(--gt-mut);font-weight:500;font-size:14px}
 #tabledrawer .ev.first{margin-top:4px;box-shadow:0 -1px 0 #363c47}
+#tabledrawer .now1 .ev{flex:1;min-width:0;width:auto}#tabledrawer .ev.gone .tx,#tabledrawer .ev.gone .n{text-decoration:line-through;opacity:.6}
+#tabledrawer .home button.undo{flex:none;max-width:45%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:52px;min-height:40px;height:40px;margin:-6px 0;padding:0 6px;border:0;background:none;color:#a9cbff;text-decoration:underline;font-size:15px}
+#tabledrawer .hmid.acting:has([data-undo]) .hact{max-height:107px}
 #tabledrawer .now1{display:flex;align-items:center;min-height:42px;border-bottom:1px solid var(--gt-line)}
 #tabledrawer .now1 .ev{min-height:40px;font-size:16px;color:var(--gt-fg)}#tabledrawer .now1 .ev .tx{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 #tabledrawer .now1 .ev .ic{width:27px;height:27px;font-size:16px}#tabledrawer .now1 .ev .n{font-size:20px}#tabledrawer .now1 .ev .n.no{font-size:14px}

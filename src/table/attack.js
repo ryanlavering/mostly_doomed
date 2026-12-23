@@ -1,5 +1,6 @@
 /* PD-348 run 5 (friction 009): the person playing a character attacks from the Now strip. PD-370: the strip shows the weapon and the target before anything is rolled, and both can be changed;
    the off-hand attack is a bonus action. The attack itself is rolled and applied exactly as a bot's is (botrun.playTurn does the work), then the action is marked used. */
+import { undoPoint } from './undo.js';
 import { foesOf } from './bots.js';
 import { meOf, playTurn, coverFor } from './botrun.js';
 import { gap, whyNot, hampered } from './range.js';
@@ -44,6 +45,7 @@ export function attackNow(t, g, key, pd, say = () => {}, want = {}, off = false,
   if (g.halt && t.view().me !== (g.dm || t.view().host)) { say(PAUSED, true); return false; }
   if (p.why) { say(p.why, true); return false; }   // true: for this person only, not the table's event list
   const id = `${tidOf(g)}|${key}|${off}|${ready}`; if (last.id === id && Date.now() - last.at < 2500) return false; last = { id, at: Date.now() };   // a double tap is one attack, even before the host has answered
+  undoPoint(t, 'attack', 'attack', key);   // PD-464
   if (ready) t.submit('g/ready', { key, act: 'go' });
   playTurn(t, g, key, pd, { say, reaction: ready, steps: [{ t: 'attack', target: p.target, attack: p.attack.key, ...(off ? { off: true } : {}), ...(ready ? { ready: true } : {}) }] });
   return true;

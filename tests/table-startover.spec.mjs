@@ -1,4 +1,4 @@
-// PD-348.6: Start over asks first; Cancel keeps the map; confirming clears map and encounter for everyone.
+// PD-348.6, PD-464: Start over clears map and encounter for everyone, with no question: Undo on the log line brings them back.
 import { test, expect } from './helpers/app.mjs';
 import { randomIntoParty, createMap, openMore, openSheet, closeSheet } from './helpers/table.mjs';
 
@@ -23,16 +23,11 @@ test('DM Start over asks first, Cancel keeps the map, confirm clears it', async 
   await createMap(page);
   await page.waitForFunction(() => !!window.__pdTable.view().game.map);
   await openMore(page, 'snaps'); const so = page.locator('#tabledrawer button[aria-label="Start over"]');
-  await so.click();
-  await expect(page.locator('[data-confirm-over]')).toBeVisible();
-  await page.waitForTimeout(250);
-  const bb = await page.locator('[data-confirm-over]').getByRole('button', { name: 'Start over' }).boundingBox();
-  expect(bb.y + bb.height, 'the confirm is on screen, not 1300px down the drawer (run-1 F4)').toBeLessThanOrEqual(844);
-  await page.locator('[data-confirm-over]').getByRole('button', { name: 'Cancel' }).click();
-  await expect(page.locator('[data-confirm-over]')).toHaveCount(0);
-  expect(await page.evaluate(() => !!window.__pdTable.view().game.map)).toBe(true);
-  await so.click();
-  await page.locator('[data-confirm-over]').getByRole('button', { name: 'Start over' }).click();
+  await so.click();   // PD-464: no question; Undo on the line instead
+  await page.waitForFunction(() => !window.__pdTable.view().game.map, null, { timeout: 5000 });
+  await closeSheet(page); const undo = page.locator('#tabledrawer [data-log] [data-undo]'); await expect(undo).toBeInViewport(); await undo.click();
+  await page.waitForFunction(() => !!window.__pdTable.view().game.map, null, { timeout: 5000 });
+  await openMore(page, 'snaps'); await so.click();
   await page.waitForFunction(() => !window.__pdTable.view().game.map, null, { timeout: 5000 });
   await expect(page.locator('#tabledrawer [data-top]')).toContainText('Assemble party');
 });
@@ -101,8 +96,6 @@ test('Start encounter saves the starting state; Start over returns to it; End en
   expect(await page.evaluate(() => { const k = Object.keys(localStorage).find(x => x.startsWith('pd.table.snap.')); return JSON.parse(localStorage[k]).final.kind; })).toBe('final');
   // Start over: discard and return to the initial state, not the final one
   await openMore(page, 'snaps'); await page.locator('#tabledrawer button[aria-label=\"Start over\"]').click();
-  await expect(page.locator('[data-confirm-over]')).toContainText('Go back to how this encounter started');
-  await page.locator('[data-confirm-over]').getByRole('button', { name: 'Start over' }).click();
   await page.waitForFunction(([k, x]) => window.__pdTable.view().game.pos[k] && window.__pdTable.view().game.pos[k].x === x, [key, start[0]]);
   expect(await at()).toEqual(start);
   expect(await page.evaluate(() => !!window.__pdTable.view().game.map)).toBe(true);
@@ -129,8 +122,6 @@ test('Snapshots: take one, move on, restore it after confirming; delete removes 
   await page.evaluate(([k, x, y]) => window.__pdTable.submit('g/place', { key: k, x, y }), [key, start[0] + 3, start[1] + 2]);
   await page.waitForFunction(([k, x]) => window.__pdTable.view().game.pos[k].x === x, [key, start[0] + 3]);
   await page.locator('#tabledrawer [data-snap="snap"]').getByRole('button', { name: 'Restore' }).click();
-  await expect(page.locator('[data-confirm-snap]')).toContainText('Before the bridge');
-  await page.locator('[data-confirm-snap]').getByRole('button', { name: 'Restore' }).click();
   await page.waitForFunction(([k, x]) => window.__pdTable.view().game.pos[k].x === x, [key, start[0]]);
   expect(await at()).toEqual(start);
   await page.getByRole('button', { name: 'Delete snapshot' }).click();
@@ -156,7 +147,6 @@ test('Restore puts a character on this device back to its saved HP', async ({ ap
   await page.evaluate(([id]) => window.__pd.charOps.hp(id, 'damage', 3), [cid]);
   expect(await hp()).toBe(full - 3);
   await page.locator('#tabledrawer [data-snap="snap"]').getByRole('button', { name: 'Restore' }).click();
-  await page.locator('[data-confirm-snap]').getByRole('button', { name: 'Restore' }).click();
   await page.waitForFunction(([id, m]) => window.__pd.charOps.list().find(c => c.id === id).hp.cur === m, [cid, full]);
   expect(await hp()).toBe(full);
 });
@@ -237,7 +227,6 @@ test('Start over after Populate brings back the populated monsters and rewards (
   await closeSheet(page); await page.locator('#tabledrawer [data-now]').getByRole('button', { name: 'Start encounter' }).click();
   await page.waitForFunction(() => !!window.__pdTable.view().game.enc);
   await openMore(page, 'snaps'); await page.locator('#tabledrawer button[aria-label=\"Start over\"]').click();
-  await page.locator('[data-confirm-over]').getByRole('button', { name: 'Start over' }).click();
   await page.waitForFunction(() => !window.__pdTable.view().game.enc);
   const after = await rec();
   expect(after.staged.length + after.mons, 'monsters come back').toBe(before.staged.length + before.mons);
