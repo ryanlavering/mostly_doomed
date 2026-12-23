@@ -1,0 +1,71 @@
+// The host members about characters, rules and saved maps (PD-475, moved out of main.js): what the table asks of either page.
+// The dice members that differ (throwAttack, throwDice, dropUndo, renderLog) and the sheet on screen (showSheet, newCharacter, playAs) are the page's own.
+import { speedOf, hasSlots, slotsLeft } from './characters.js';
+import { acOf, speedBonusOf } from './armor.js';
+import { handsView, attacksOf as hookAttacksOf, monsterInfo, saveModOf, resistancesOf, damageTaken, spellAreaOf } from './hooks.js';
+import { spellsOf as spellsReady } from './spellcast.js';
+import { poolsOf } from './resources.js';
+import { rowHp } from './dmkit.js';
+import { LEANINGS, quickCharacter, arrayForClass } from './creator.js';
+import { offerUndo } from './undotoast.js';
+import { lastRollOf } from './sheetroll.js';
+
+/** env: pd (the host object), getBag, save, ops(), allPacks, packRef, monsterByName, initOps, rowChar, rowHpOf, sheetRoll, castFromList,
+    addLog, renderLog, root() (where the sheet is drawn), render() (redraw it), renderBag, random() (the page's seeded rng) */
+export function installHostApi(env){
+  const { pd, getBag, save, ops, allPacks, packRef, monsterByName, initOps, rowChar, rowHpOf, sheetRoll, castFromList, addLog, renderLog=()=>{}, root, render, renderBag=()=>{}, random } = env;
+pd.nextTurn=()=>{ initOps.next(); try{ renderLog(); }catch(e){} return pd.trackerRows(); };   // H4: step the tracker (also fires the pd:turn event)
+pd.handsOf=(cid,o)=>handsView(ops().find(cid),packRef(),o).items;   // PD-365: what is in hand: [{id,name,state,need,kind,key,...}]
+pd.defenseOf=cid=>{ const c=ops().find(cid); if(!c) return null; const five=!c.system||c.system==='5e', a=five?acOf(c,packRef()):null; return {ac:a?a.ac:c.ac,speed:speedOf(c)+(five&&!Number.isInteger(c.speed)?speedBonusOf(c,packRef()).bonus:0)}; };   // the table's card shows the same AC and speed as the sheet
+pd.attacksOf=cid=>hookAttacksOf(ops().find(cid),packRef());   // H2: [{key,label,bonus,ranged,reach,damageKey}]
+pd.refreshSheet=()=>{ const box=root(), f=document.activeElement; if(!box||!box.querySelector('.ch-subtab')||(f&&box.contains(f)&&/^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName)&&f.type!=='checkbox')) return false; try{ render(); }catch(e){} return true; };   // PD-370: the table changed the character (a weapon drawn, dropped): the open sheet follows
+pd.rollAttack=(cid,key,o={})=>{ const b=getBag().log.length, c=(o.dis||o.adv)&&ops().find(cid); if(c) ops().edit(cid,{active:{...(c.active||{}),...(o.dis?{dis:true}:{}),...(o.adv?{adv:true}:{})}});   /* the switch clears after the roll that used it, and cancels against advantage */ if(o.crit){ const cc=ops().find(cid); if(cc) ops().edit(cid,{active:{...(cc.active||{}),['crit:'+key]:true}}); }   /* P22-1: a critical the table knows of (a paralyzed target); the same switch a natural 20 sets, so it never doubles twice */
+  if(!sheetRoll(cid,key,'quick',o)) return {ok:false,error:'no such attack or no character'}; const r={key,...lastRollOf(getBag(),b)}; pd.dropUndo(); return r; };   // H1: the normal roll pipeline (switches, crit arming, log)
+pd.randomCharacter=async opts=>{ const rng=Math.random, leans=Object.keys(LEANINGS), q=quickCharacter(rng,{system:'5e',leaning:(opts&&opts.leaning)||leans[Math.floor(rng()*leans.length)],class:opts&&opts.class,level:(opts&&opts.level)||1,scores:opts&&opts.class?arrayForClass(opts.class):null}), id=ops().create(q.patch.name); ops().edit(id,{...q.patch,...(opts&&opts.temporary?{temporary:opts.temporary}:{})});   /* PD-451: class, level and the temporary mark */ save(); try{ renderBag(); }catch{} return id; };   // PD-334/342: a quick random 5e character in the bag
+pd.setPublic=(id,on)=>{ const r=ops().edit(id,{public:on?true:undefined}); save(); return r.ok; };   // PD-332: the bag flag: shared automatically when its owner joins a table
+pd.savedMaps=()=>(getBag().maps||[]).map(m=>({...m}));   // PD-342 E2: maps saved in the bag
+pd.saveMap=(name,rec)=>{ if(!rec||typeof rec.enc!=='string') return null; getBag().maps=getBag().maps||[]; const nm=String(name||rec.label||'Map').slice(0,40), cur=getBag().maps.find(m=>m.name===nm), id=cur?cur.id:('map-'+Date.now().toString(36)), o={id,name:nm,enc:rec.enc,unrevealed:rec.unrevealed||[],secret:rec.secret||[],lockDc:rec.lockDc,lockDcs:rec.lockDcs,entries:rec.entries}; if(cur) Object.assign(cur,o); else getBag().maps.push(o); save(); return id; };
+pd.deleteMap=id=>{ getBag().maps=(getBag().maps||[]).filter(m=>m.id!==id); save(); };
+pd.healFor=cid=>{ const c=ops().find(cid); if(!c) return {kind:'none'}; return hasSlots(c)?{kind:'slot',left:slotsLeft(c).reduce((a,b)=>a+b,0)}:{kind:'standin'}; };   // PD-342: where a support bot's heal comes from
+pd.spellsOf=cid=>{ const c=ops().find(cid); return c?spellsReady(c,packRef(),poolsOf(c)):[]; };   // PD-413: the palette
+pd.castNow=(cid,id,at)=>{ const s=pd.spellsOf(cid).find(x=>x.id===id); if(!s) return {ok:false,error:'That spell is not ready.'}; if(s.innate?s.left<1:s.level>0&&!s.slots.length) return {ok:false,error:`No slot left for ${s.name}.`}; const lv=s.innate||(s.level?(s.slots.includes(at)?at:s.slots[0]):0); if(!castFromList(cid,id,s.name,{at:s.innate?undefined:lv||undefined,table:true})) return {ok:false,error:`${s.name} could not be cast.`}; pd.dropUndo(); return {ok:true,level:lv}; };
+pd.castHeal=cid=>{ const r=ops().castSpell(cid,1,'Cure Wounds'); return r&&!r.none?{ok:true,level:r.level}:{ok:false}; };
+pd.healChar=(cid,n)=>{ const r=ops().hp(cid,'heal',n); return !!(r&&r.ok); };
+const potionOf=cid=>{ const c=ops().find(cid); return c&&(c.items||[]).find(i=>/healing/i.test(i.name)&&!(i.uses===0)); };
+pd.castWord=cid=>{ const r=ops().castSpell(cid,1,'Healing Word'); return r&&!r.none?{ok:true,level:r.level}:{ok:false}; };   // PD-344: a bonus-action heal at range
+pd.giveAwayPotion=cid=>{ const it=potionOf(cid); if(!it||typeof it.uses!=='number'||it.uses<1) return {ok:false}; const c=ops().find(cid), r=ops().edit(cid,{items:c.items.map(i=>i.id===it.id?{...i,uses:i.uses-1}:i)}); save(); return {ok:!!(r&&r.ok)}; };   // a potion handed to someone else: spends a use without healing its owner
+pd.hasPotion=cid=>!!potionOf(cid);
+pd.drinkPotion=cid=>{ const it=potionOf(cid); if(!it) return {ok:false}; const r=ops().useItem(cid,it.id); save(); return {ok:!!(r&&r.ok)}; };
+pd.monsterPool=()=>allPacks().flatMap(p=>p.monsters||[]);   // PD-342 E2: every monster record, for scene population
+pd.monsterInfo=name=>monsterInfo(monsterByName(name),packRef());   // H3: size, speed in feet, ability mods, attacks with reach
+pd.damageFor=(target,amount,type,how)=>damageTaken(amount,type,resistancesOf(target&&target.cid?ops().find(target.cid):monsterByName(target&&target.monster)),how||{});   // PD-368: {applied, why} after resistance, immunity or vulnerability
+pd.trackerRows=()=>{ const I=getBag().init||{rows:[],turn:0,round:1}; return {round:I.round,turn:I.turn,rows:I.rows.map(r=>{ const m=r.kind!=='pc'&&!r.cid?monsterInfo(monsterByName(r.name)):null; return {name:r.name,total:r.total,kind:r.kind||null,cid:r.cid||null,hp:r.hp||null,ac:r.ac??(m?m.ac:null),dead:!!r.dead,size:m?m.size:null,speed:m?m.speed:null}; })}; };
+/* H5: a saving throw for a character (by id: through the sheet, with every switch and feature) or a monster (by pack name: d20 + its ability modifier; the pack has no save proficiencies yet). opts: {dc, adv, dis} */
+pd.rollSave=(target,ability,opts={})=>{ const ab=String(ability||'').toLowerCase(), dc=Number.isFinite(+opts.dc)?+opts.dc:null;
+  const c=ops().find(target); if(c){ const b=getBag().log.length; if(opts.adv||opts.dis) ops().edit(c.id,{active:{...(c.active||{}),...(opts.adv?{adv:true}:{}),...(opts.dis?{dis:true}:{})}}); if(!sheetRoll(c.id,'save:'+ab,'quick',{why:opts.why})) return {ok:false,error:'no such save'}; const r=lastRollOf(getBag(),b); return {...r,name:c.name,ability:ab,dc,pass:dc===null||!r.ok?null:r.total>=dc}; }
+  const m=monsterByName(target); if(!m) return {ok:false,error:'no such character or monster'}; const mod=saveModOf(m,ab); let a=random()*20|0, b2=random()*20|0; a+=1; b2+=1;
+  const adv=!!opts.adv&&!opts.dis, dis=!!opts.dis&&!opts.adv, die=adv?Math.max(a,b2):dis?Math.min(a,b2):a, total=die+mod;
+  const detail=`d20${adv?' adv':dis?' dis':''}: ${adv||dis?`${a}, ${b2} → ${die}`:die}${mod?` ${mod<0?'-':'+'} ${Math.abs(mod)}`:''} = ${total}`;
+  addLog({set:`${m.name} ${ab.toUpperCase()} save`,notation:'d20',total,items:[{text:detail}],modText:'',quick:true}); try{ save(); renderLog(); }catch(e){}
+  return {ok:true,name:m.name,ability:ab,total,die,mod,nat20:die===20,nat1:die===1,dc,pass:dc===null?null:total>=dc,detail}; };
+/* H6: damage to several targets as one Undo step. items: [{target:{cid}|{row: name or index}, amount, type}]. The amount is final (a passed save is halved by the caller); resistance, vulnerability and immunity are applied here by type, then each target takes the normal damage path (temp HP, death tally, concentration, downed). A bad target is an error entry; the rest still apply. */
+pd.applyDamage=(items,opts={})=>{ const list=Array.isArray(items)?items:[], undo=[], results=[];
+  for(const it of list){ const t=it&&it.target||{}, amount=Math.floor(+it.amount), res0={target:t};
+    if(!Number.isFinite(amount)||amount<0){ results.push({...res0,ok:false,error:'amount must be a non-negative integer'}); continue; }
+    const I=getBag().init||{rows:[]}, row=t.row!==undefined?(typeof t.row==='number'?I.rows[t.row]:I.rows.find(r=>String(r.name).toLowerCase()===String(t.row).trim().toLowerCase())):null, c=t.cid?ops().find(t.cid):(row&&rowChar(row))||null;
+    if(!c&&!row){ results.push({...res0,ok:false,error:'no such character or tracker row'}); continue; }
+    const hp0=c?rowHpOf({cid:c.id}):rowHpOf(row); if(!hp0){ results.push({...res0,ok:false,error:'this target has no HP'}); continue; }
+    const {applied,why}=damageTaken(amount,it.type,resistancesOf(c||row)); let conc=null, ok=true, error;
+    if(c){ const r=ops().hp(c.id,'damage',applied); ok=r.ok; if(!ok) error=(r.errors||[]).join('; '); else conc=r.conc||null; if(ok) undo.push(()=>ops().hp(c.id,'set',hp0.cur)); }
+    else { const r=rowHp(row,'damage',applied); if(r.error){ ok=false; error=r.error; } else { initOps.patch(row,{hp:r.row.hp,dead:r.row.dead}); undo.push(()=>{ const b=rowHp(row,'set',hp0.cur); if(b.ok) initOps.patch(row,{hp:b.row.hp,dead:b.row.dead}); }); } }
+    if(!ok){ results.push({...res0,ok:false,error}); continue; }
+    const after=c?rowHpOf({cid:c.id}):rowHpOf(row), dead=c?!!(ops().find(c.id).death&&ops().find(c.id).death.dead):!!row.dead;
+    results.push({target:t,ok:true,applied,why,hpAfter:after?after.cur:null,downed:!!after&&after.cur<=0,dead,concentrationCheck:conc}); }
+  if(undo.length){ try{ save(); renderLog(); }catch(e){} offerUndo(`${opts.label||'Damage'}: ${results.filter(r=>r.ok).length} target${results.filter(r=>r.ok).length===1?'':'s'} hurt.`,()=>{ for(const u of undo.reverse()) u(); try{ save(); renderLog(); }catch(e){} }); }
+  return {ok:results.length>0&&results.every(r=>r.ok),results}; };
+/* H7: the area a character's spell covers, read from the spell text (shape, size in feet, save, caster DC, base damage); null if the sheet lacks the spell or it has no cone, line, sphere or cube. */
+pd.spellArea=(cid,spellName)=>{ const c=ops().find(cid); if(!c) return null; const n=String(spellName||'').trim().toLowerCase(); if(!n) return null;
+  const known=(c.items||[]).some(i=>String(i.name||'').toLowerCase().includes(n)); if(!known&&!(c.spells||[]).some(x=>String(x&&x.name||x).toLowerCase()===n)) return null;   /* the sheet has no spell list yet: a spell is an item (scroll, wand) named for it, or a name in c.spells */
+  for(const p of allPacks()) for(const sp of p.spells||[]) if(String(sp.name).toLowerCase()===n) return spellAreaOf(sp,c); return null; };
+  return pd;
+}

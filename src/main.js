@@ -16,7 +16,11 @@ import { SHAPES, assignLabels, hull, canonShape, registerRound } from './polyhed
 import { effectiveMark, ambiguousLabels } from './faceink.js';
 import { resolveVariant, variantList, defaultVariant, setFairMin, getFairMin, supportedSides, describeShape, faceHint, mappedTag, parseRoundId, roundId, hasRound, ROUND_MIN, dreidelStem, DREIDEL_LETTERS, DREIDEL_NAMES, dreidelInertia, dreidelCollider } from './oddball.js';
 import { FONTS, makeAtlas, LAYOUT_UNIT } from './atlas.js';
-import { splitBlocks } from './notation-split.js';
+import { createNotation, designRef, keepTxt, rerollTxt, rerollHit, applyReroll, minDie, RR_CAP, sgn, dieTxt, drawTerm, keepSum, dieName, groupLine, rollGroup } from './notation.js';
+import { makeSheetRoller, quickLog, appendLog, nat20, naturalD20, lastRollOf } from './sheetroll.js';
+import { makeTracker } from './tracker.js';
+import { makePacks, BUILTIN_PACKS } from './packref.js';
+import { installHostApi } from './hostapi.js';
 import { buildGeometry, edgesFrames, wordFrames } from './geometry.js';
 import { mountExportPanel, runExport, run3mf, stlBase64 } from './export-ui.js';
 /* Stale-cache guard: the page (index.html) and these modules are separate files, and GitHub Pages lets browsers keep each for ~10 min, so right after a
@@ -153,7 +157,6 @@ import { resolveRoll, traitReports } from './traits.js';
 import { parseCost } from './economy.js';
 import { mountCharacters } from './charui.js';
 import { buildStripChips } from './stripmenu.js';
-const STAT_RE=new RegExp('^(-?)('+STAT_NAMES.join('|')+')$');
 import { LOG_MAX, canonD, designOK, emptyBag, parseBag, slug, thumbKey, uniqueId, uniqueName } from './bagmodel.js';
 import { GLASS_FM, MAT_HARD, RING } from './sound-tables.js';
 import { SB, audioInit as audioInitM, audioStatus, hardnessFor, makeLimiter, makeSpatial, onImpact, playBlip, playChime, playFumble, playImpactNow, ringFor, rollTick, setSoundBackend, setVolume, sfx, tone, initSound, updateRolling, wrapAudioInit } from './sound.js';
@@ -259,70 +262,9 @@ const SIDES={4:'d4',6:'d6',8:'d8',10:'d10',12:'d12',14:'d14',16:'d16',20:'d20'},
 for(const [id,sh] of Object.entries(SHAPES)) if(sh.group==='oddball'&&!sh.variantOf) SIDES[sh.sides]=id;   // oddball dice (?oddball / review builds): d2 d3 d5 ...
 const SIDE_LIST=()=>'any N from 2 to 120 (d4 d6 d8 d10 d%/d100 d12 d14 d16 d20 are the classics)';
 const nearSides=n=>{ const sup=supportedSides(SHAPES), lo=[...sup].reverse().find(x=>x<n), hi=sup.find(x=>x>n); return [lo,hi].filter(Boolean).map(x=>'d'+x).join(' or '); };
-/* A design in notation is written @id with its dashes as underscores (d20@amethyst_2), because a dash in the text means minus. */
-const designRef=id=>id.replace(/-/g,'_');
 const designByRef=r=>bag&&bag.designs.find(d=>designRef(d.id)===r);
-/* "4d6 + 6d10@bone + 3" -> {terms:[{count,sides,design?}], mod}. strict: an @design that is not in the bag is an error (typed text); stored text just drops it. */
-function parseNotation(str,strict=false,opts){   /* opts.stats: allow character stat names (+dex, -str, +prof, +level) and return them as stats:[{name,sign}] for resolveRoll; without it a stat name is an error, so no other caller can drop one silently */
-  const terms=[], stats=[]; let mod=0, n=0, group=1, note=null;
-  const sp=splitBlocks(str); if(sp.error) return {error:sp.error}; str=sp.text; const blocks=sp.blocks;
-  str=str.replace(/(?<![a-z0-9])(\d*)magic[ _-]?8(?![a-z0-9])/gi,(m,c)=>{ blocks.push(MAGIC_8_BODY); return c+'d20{'+(blocks.length-1)+'}'; });   /* owner 2026-12-15: typing magic8 (or 3magic8) is the 20-answer d20 (faces.js MAGIC_8); the face blocks are already set aside, so a quoted label "magic8" is untouched */   /* PD-294.1: face blocks {...} (case, spaces and quoted labels) are set aside before the text is lower-cased and split */
-  { const gm=String(str).toLowerCase().match(/^\s*(\d+)\s*[x×]\s*(.*)$/); if(gm){ group=+gm[1]; str=gm[2]; if(group<2) return {error:'A group needs 2 or more rolls, e.g. 4x d20+2'}; } }   /* PD-142.14.1.2: "4x d20+2" = four separate rolls of d20+2 */
-  { const am=String(str).toLowerCase().match(/^(.*[+-]\s*\d+)\s*(adv|dis)\s*$/); if(am&&/(^|[^\d])d20(?!\d)/.test(am[1])) str=am[1].replace(/(^|[^\d])d20(?!\d)/,'$1d20'+am[2]); }   /* PD-142.14.2.1.1: "d20+5 adv" = "d20adv+5" */
-  const toks=String(str).toLowerCase().replace(/\s+/g,'').replace(/-/g,'+-').split('+').filter(Boolean);
-  if(!toks.length) return {error:'Enter some dice, e.g. 4d6+2d10+3'};
-  for(let t of toks){
-    let m, reroll=null, vname=null, neg=false, minv=0;
-    if(/^-\d*d/.test(t)){ neg=true; t=t.slice(1); }   /* slice 2: a signed die, -1d4 (Bane, a penalty die) subtracts its total */
-    if(/^\d*rd12(?!\d)/.test(t)){ t=t.replace(/^(\d*)rd12/,'$1d12'); vname='rhombic'; }   /* rd12 = d12~rhombic (old name, keeps working) */
-    { const vm=t.match(/^(\d*d(?:\d+|%))[~#]([a-z0-9]+?(?:=[a-z0-9.]*)?)(?=@|\{|$)/); if(vm){ if(vname) return {error:'Give one ~variant per die (rd12 already means d12~rhombic)'}; vname=vm[2]; t=vm[1]+t.slice(vm[0].length); } }   /* ~variant straight after dN: d7~long, d7~long@bone */
-    { const hi=t.search(/[{@~]/), head=hi<0?t:t.slice(0,hi), tail=hi<0?'':t.slice(hi), mm=head.match(/m(\d+)(?!\d)/); if(mm&&/^\d*d(\d+|%)/.test(head)){ minv=+mm[1]; if(minv<2) return {error:'m needs 2 or more, e.g. 2d6m2'}; t=head.replace(mm[0],'')+tail; } }   /* slice 2: m2 = no die counts below 2 (a floor, like Elemental Adept) */
-    { const hi=t.search(/[{@~]/), head=hi<0?t:t.slice(0,hi), tail=hi<0?'':t.slice(hi), rm=head.match(/r([ro])?(<=|>=|<|>)?(\d*)(?!\d)/);   /* ro = r (Roll20's spelling of reroll once); it prints back as r */   /* PD-142.42.1: r1 r<N r<=N r>N r>=N, once per die, before keep/drop; may sit before or after kh/kl/adv */
-      if(rm&&/^\d*d(\d+|%)/.test(head)){ if(rm[3]==='') return {error:'r needs a number, e.g. d20r1 or 4d6r<=2 (rr keeps rerolling while it matches: 4d6rr1)'}; reroll={op:rm[2]||'=',v:+rm[3],...(rm[1]==='r'?{repeat:true}:{})}; t=head.replace(rm[0],'')+tail; } }
-    if((m=t.match(/^(\d*)d(\d+|%)(?:(kh|kl|dh|dl)(\d*)|(adv|dis))?(?:\{([^{}]*)\})?(?:@([a-z0-9_]+))?(?:[~#]([a-z0-9]+(?:=[a-z0-9.]*)?))?$/))){ if(m[8]){ if(vname) return {error:'Give one ~variant per die'}; vname=m[8]; } let count=m[1]===''?1:+m[1]; const sides=m[2]==='%'?100:+m[2]; let design=null, keep=null;
-      if(m[5]){ if(count>1||sides!==20) return {error:`"${m[5]}" goes on a single d20, e.g. d20${m[5]}`}; count=2; keep={mode:m[5]==='adv'?'h':'l',n:1}; }   /* PD-142.2: d20adv = 2d20kh1, d20dis = 2d20kl1 */
-      else if(m[3]){ const q=m[4]===''?1:+m[4], dropping=m[3][0]==='d', n=dropping?count-q:q;
-        if(q<1||n<1||n>count) return {error:dropping?`Can't drop ${q} of ${count} dice`:`Can't keep ${q} of ${count} dice`};
-        keep=n===count?null:{mode:(m[3][1]==='h')===!dropping?'h':'l',n}; }   // kh3 keeps the highest 3; dl1 drops the lowest 1 = keeps the highest count-1
-      if(m[7]){ const e=designByRef(m[7]); if(e) design=e.id; else if(strict&&bag) return {error:`No design "@${m[7]}" in the bag`}; }
-      let faces=null;   /* PD-167: a face block {pack#n!flags} puts glyphs from a pack on the faces (docs/design/custom-set-grammar.md) */
-      if(m[6]!==undefined){ if(sides===100) return {error:"Custom faces don't work on d% (two dice); use d10"}; 
-        const raw=blocks[+m[6]]; if(raw===undefined) return {error:`Can't read "${t}"`};
-        const fb=parseFaceBlock(raw); if(fb.error) return fb; faces=fb.faces; const le=listError(faces,sides); if(le) return {error:le}; }
-      if(!(sides in SIDES)&&sides!==100) return {error:sides===1?'d1 is parked (a one-sided die is not available yet); use d2 to d120':sides<1||sides>120?`d${m[2]} is out of range: any N from 2 to 120 works`:`d${m[2]} not supported${nearSides(sides)?' (nearest: '+nearSides(sides)+')':''} (use ${SIDE_LIST()})`};
-      let variant=null; if(vname!==null){ const rv=resolveVariant(SHAPES,sides,vname); if(rv.error) return {error:rv.error}; variant=rv.variant===null?defaultVariant(SHAPES,sides):rv.variant; /* ~gem (the die plain dN means) drops to null in resolveVariant: build it as the gem, not the plain barrel (owner: a set of 10d9~gem loaded 10d9~barrel) */ if(rv.note) note=rv.note; if(rv.round) registerRound('d'+sides+'~'+variant); } else if(sides!==100) variant=defaultVariant(SHAPES,sides);   /* plain dN = the gem die only where no natural die exists and its record passes the fairness setting */   /* ~variant: aliases resolve to the canonical name, a default alias (d7~sphere) drops it (src/oddball.js) */
-      if(reroll){ if(sides===100) return {error:"Reroll (r) doesn't work on d% (two dice); use d10"}; if(faces) return {error:"Reroll (r) doesn't work with custom faces"};
-        const hit=range(1,sides).filter(v=>rerollHit(reroll,v)).length, txt=rerollTxt({reroll}); if(hit===sides) return {error:`${txt} would reroll every face of a d${sides}`}; if(!hit) return {error:`${txt} never matches a face of a d${sides}`}; }
-      if(count<1) return {error:'Dice count must be at least 1'}; n+=count*(sides===100?2:1); terms.push({count,sides,...(neg?{neg:true}:{}),...(minv?{min:minv}:{}),...(design?{design}:{}),...(reroll?{reroll}:{}),...(keep?{keep}:{}),...(faces?{faces}:{}),...(variant?{variant}:{})}); }
-    else if(/^-?\d+$/.test(t)) mod+=+t;
-    else if((m=t.match(STAT_RE))){ if(!(opts&&opts.stats)) return {error:`${m[2]} needs a character`}; stats.push({name:m[2],sign:m[1]==='-'?-1:1}); }
-    else return {error:`Can't read "${t.replace(/\{(\d+)\}/g,(_,i)=>blocks[+i]===undefined?_:'{'+(blocks[+i].includes('"')?blocks[+i]:blocks[+i].toLowerCase().replace(/\s+/g,''))+'}')}"`};   // show the block as typed (lower-cased and unspaced as before, unless it holds quoted labels)
-  }
-  if(!terms.length) return {error:'Add at least one die'};
-  if(n*group>MAXDICE) return {error:`Too many dice (${n*group}); max ${MAXDICE}`};
-  { const de=dealError(terms); if(de) return {error:de}; }
-  return {terms,mod,...(group>1?{group}:{}),...(note?{note}:{}),...(stats.length?{stats}:{})};
-}
-const keepTxt=t=>t.keep?`k${t.keep.mode}${t.keep.n}`:'';
-const rerollTxt=t=>t.reroll?`r${t.reroll.repeat?'r':''}${t.reroll.op==='='?'':t.reroll.op}${t.reroll.v}`:'';   // normal form puts r before any keep: 2d20r1kh1
-const rerollHit=(r,v)=>r.op==='<'?v<r.v:r.op==='<='?v<=r.v:r.op==='>'?v>r.v:r.op==='>='?v>=r.v:v===r.v;
-/* PD-142.42.1 per-die reroll: each die matching the condition is re-evaluated ONCE (the new value stands) before keep/drop; draw() supplies the new value. Returns the final values and the originals (undefined where a die kept its value). */
-function applyReroll(vals,t,draw){ const orig=[]; if(!t.reroll&&!t.min) return {vals,orig}; const out=vals.map((v,i)=>{ if(!t.reroll||!rerollHit(t.reroll,v)) return v; let chain=String(v), cur=draw(i,v); if(t.reroll.repeat) for(let n=1;n<RR_CAP&&rerollHit(t.reroll,cur);n++){ chain+='→'+cur; cur=draw(i,cur); } orig[i]=chain===String(v)?v:chain; return cur; }); return minDie(out,orig,t); }   // rr: keep throwing while the die matches (at most RR_CAP throws); orig is the chain of discarded values, 1→3
-/* slice 2: a floor per die (m2): applied after any reroll; the first value shows as 1→2 */
-function minDie(vals,orig,t){ if(!t.min) return {vals,orig}; const o=orig.slice(); return {vals:vals.map((v,i)=>{ if(v<t.min){ if(o[i]===undefined) o[i]=v; return t.min; } return v; }),orig:o}; }
-const sgn=t=>t.neg?-1:1;
-const RR_CAP=100;
-const dieTxt=(v,o)=>o!==undefined?`${o}→${v}`:v;
-/* the values of one term in a simulated roll (quick roll / group): rerolls come from the same stream, after the first throw of the term */
-function drawTerm(t,rnd){ const raw=[]; for(let i=0;i<t.count;i++) raw.push(1+Math.floor(rnd()*t.sides)); return applyReroll(raw,t,()=>1+Math.floor(rnd()*t.sides)); }
-const minTxt=t=>t.min?`m${t.min}`:'';
-const fmtNotation=(terms,mod,group)=>(group>1?group+'x ':'')+terms.map(t=>(t.neg?'-':'')+(t.sides===20&&!t.variant&&!t.keep&&!t.reroll&&isMagic8(t.faces)?(t.count>1?t.count:'')+'magic8':`${t.count}d${t.sides===100?'%':t.sides}${rerollTxt(t)}${minTxt(t)}${keepTxt(t)}${t.variant?'~'+t.variant:''}${t.faces?fmtFaces(t.faces):''}`)+(t.design?'@'+designRef(t.design):'')).join('+').replace(/\+-/g,'-')+(mod?(mod>0?'+':'')+mod:'');
-/* keep-highest / keep-lowest (PD-142.2): the dice that count and the ones set aside; ties keep the earlier die */
-function keepSum(vals,keep){ const idx=vals.map((_,i)=>i); if(keep&&keep.n<vals.length) idx.sort((a,b)=>keep.mode==='h'?vals[b]-vals[a]||a-b:vals[a]-vals[b]||a-b);
-  const kept=new Set(keep&&keep.n<vals.length?idx.slice(0,keep.n):idx); return {sum:vals.reduce((a,v,i)=>a+(kept.has(i)?v:0),0),kept}; }
-const termTag=t=>t.variant?`~${t.variant}${mappedTag(SHAPES,'d'+t.sides+'~'+t.variant)}`:'';   // the die as typed, mapped dice labelled
-const hasFaceVals=rows=>rows.some(row=>row.some(g=>g&&g.value!==undefined));
-const keepLine=(t,vals,ks,names,noSum,orig=[])=>`${t.neg?'−':''}${t.count}d${t.sides===100?'%':t.sides}${rerollTxt(t)}${minTxt(t)}${keepTxt(t)}${termTag(t)}${t.src?' ('+t.src+')':''}: ${vals.map((v,i)=>{ const s=names&&names[i]?names[i]+'='+v:dieTxt(v,orig[i]); return ks.kept.has(i)?s:`(${s})`; }).join(names?' + ':'+')}${vals.length>1&&!noSum?' = '+(t.neg?'−':'')+ks.sum:''}`;   // noSum: glyph-only dice have no meaningful total. names: glyph names beside the values (PD-167)
+/* parse and format a roll (src/notation.js, PD-475), with this page's shapes, face packs and bag */
+const {parseNotation,fmtNotation,termTag,keepLine,quickRoll}=createNotation({SIDES,MAXDICE,SIDE_LIST,nearSides,supported:()=>supportedSides(SHAPES),defaultVariant:s=>defaultVariant(SHAPES,s),resolveVariant:(s,v)=>resolveVariant(SHAPES,s,v),registerRound,mappedTag:id=>mappedTag(SHAPES,id),findDesign:r=>designByRef(r),strict:()=>!!bag,MAGIC_8_BODY,isMagic8,fmtFaces,parseFaceBlock,listError,dealError,dealTerms,faceName});
 const isMulti=()=>state.shape==='set7'||state.shape==='custom';
 function gridLayout(n){ const cols=n===1?1:Math.ceil(Math.sqrt(n*1.5)), rows=Math.ceil(n/cols), sp=2.5;
   return {pos:i=>[(i%cols-(Math.min(cols,n)-1)/2)*sp, ((rows-1)/2-Math.floor(i/cols))*sp], halfW:((Math.min(cols,n)-1)*sp)/2+1.4, zoom:Math.max(5.4,1.45*((Math.min(cols,n)-1)*sp+2),2.6*((rows-1)*sp+2))}; }
@@ -1291,8 +1233,8 @@ function renderSheet(){ $('sheetgo').hidden=roomNow()!=='play'; for(const b of d
     (()=>{ const t=el('div','tile plus'); t.append(el('div','th','+'),el('div','nm','Add')); t.onclick=()=>openMenu(t,addItems()); return t; })()); }
 const SHEETTAB_KEY='prettydice.sheettab';   // PD-213: the Bag reopens on the tab last used (per device; not part of the bag file)
 let sheetTab='designs'; try{ if(localStorage.getItem(SHEETTAB_KEY)==='sets') sheetTab='sets'; }catch{}
-const packRef=()=>({armor:n=>{ const t=String(n||'').trim().toLowerCase(); for(const p of allPacks()) for(const w of p.armor||[]) if(w.name.toLowerCase()===t) return w; return null; },weapon:n=>{ const t=String(n||'').trim().toLowerCase(); for(const p of allPacks()) for(const w of p.weapons||[]) if(w.name.toLowerCase()===t) return w; return null; },dropped:id=>{ try{ const g=chars.ops.handGuard; return g&&g.dropped?g.dropped(id):[]; }catch(e){ return []; } },spell:n=>{ const t=String(n||'').trim().toLowerCase(); for(const p of allPacks()) for(const w of p.spells||[]) if(w.name.toLowerCase()===t) return w; return null; },spells:()=>{ const seen=new Set(), out=[]; for(const p of allPacks()) for(const w of p.spells||[]){ const n=w.name.toLowerCase(); if(!seen.has(n)){ seen.add(n); out.push(w); } } return out; },
-  shop:(q,max=8)=>{ const t=String(q||'').trim().toLowerCase(), out=[]; for(const p of allPacks()) for(const [sec,list] of [['weapons',p.weapons],['armor',p.armor],['gear',p.gear]]) for(const w of list||[]){ const cp=parseCost(w.cost); if(cp===null||(t&&!w.name.toLowerCase().includes(t))) continue; out.push({name:w.name,section:sec,cp,cost:w.cost,type:sec==='armor'?(/shield/i.test(w.name)?'shield':'armor'):sec==='weapons'?(/ranged/i.test(w.category||'')?'ranged':(/two-handed/i.test(w.properties||'')?'twohand':'melee')):'generic',weight:w.weight||''}); } out.sort((a,b)=>(a.name.toLowerCase().startsWith(t)?0:1)-(b.name.toLowerCase().startsWith(t)?0:1)||a.name.localeCompare(b.name)); return out.slice(0,max); }});
+const {allPacks,monsterByName,packRef}=makePacks({ops:()=>chars.ops});
+const {initOps,rowChar,rowHpOf}=makeTracker({getBag:()=>bag,save,ops:()=>chars.ops});
 const designThumb=id=>{ if(!bag) return null; const e=(id&&entryOf(id))||bag.designs[0]; if(!e) return null; const t=el('span','th'); t.style.backgroundImage=thumbStyle(bag.pending[e.id]||e.design,e.id); t.title=e.name; return t; };
 const charThumb=cid=>{ const c=cid&&chars&&chars.ops.find(cid); if(!c) return null; const t=designThumb(c.design||null); if(t){ t.classList.add('lithumb'); t.title=`${c.name}: ${t.title}`; } return t; };   /* design chip for roll-log lines and initiative rows */
 /* PD-437: dice rolled up for a character. The live dice are not touched: the random look goes straight into the bag, and rolling again replaces that one design (unless it is the one on the mat). */
@@ -1302,7 +1244,7 @@ async function editCharDesign(id){ if(!entryOf(id)) return; closeSheet(); await 
 const selChar=()=>{ const id=bag&&bag.active&&bag.active.character; return id?(chars.ops.find(id)||null):null; };
 /* PD-142.14.27: a character is selected with its own Use action (looking at a card never selects); selecting puts their dice design on the mat and logs dock rolls to them */
 function selectChar(id){ if(!bag) return; if(id){ const c=chars.ops.find(id); if(!c) return; bag.active.character=id; if(c.design&&entryOf(c.design)&&bag.active.design!==c.design&&!gameRun()) activate(c.design); } else delete bag.active.character; save(); renderBag(); if(id&&!$('bagsheet').hidden&&sheetTab==='characters'&&roomNow()==='play'){ sheetH='strip'; closeSheet(); roomTab.play='sheet'; setPane('sheet'); } }   /* sheet-pane stage 1: Use in the bag shows the sheet beside the mat */
-const chars=mountCharacters({root:$('charlist'),castSpell:castFromList,lookups:()=>((bag&&bag.init&&bag.init.rows)||[]).map(r=>r.name),openLookup:n=>openLookup({name:n}),packRef:packRef(),designThumb,selected:()=>bag&&bag.active&&bag.active.character||null,select:selectChar,docked:()=>$('sheetpane').contains($('charlist')),undock:undockSheet,rng:()=>rng(),rollDesign:rollCharDesign,editDesign:editCharDesign,getBag:()=>bag,save,el,slug,uniqueId,uniqueName,setTitle:t=>setSheetTitle(t),rollRow:(cid,key,mode)=>sheetRoll(cid,key,mode),rollDie:(cid,sides,label,cb)=>matDie(cid,sides,label,cb),rollNotation:(cid,notation,label,cb)=>matRoll(cid,notation,label,cb)});   /* characters spike, stage 3 (src/charui.js) */
+const chars=mountCharacters({root:$('charlist'),castSpell:(...a)=>castFromList(...a),lookups:()=>((bag&&bag.init&&bag.init.rows)||[]).map(r=>r.name),openLookup:n=>openLookup({name:n}),packRef:packRef(),designThumb,selected:()=>bag&&bag.active&&bag.active.character||null,select:selectChar,docked:()=>$('sheetpane').contains($('charlist')),undock:undockSheet,rng:()=>rng(),rollDesign:rollCharDesign,editDesign:editCharDesign,getBag:()=>bag,save,el,slug,uniqueId,uniqueName,setTitle:t=>setSheetTitle(t),rollRow:(cid,key,mode)=>sheetRoll(cid,key,mode),rollDie:(cid,sides,label,cb)=>matDie(cid,sides,label,cb),rollNotation:(cid,notation,label,cb)=>matRoll(cid,notation,label,cb)});   /* characters spike, stage 3 (src/charui.js) */
 try{ if(localStorage.getItem(SHEETTAB_KEY)==='characters') sheetTab='characters'; }catch{}
 for(const b of document.querySelectorAll('#sheettabs button[data-go]')) b.onclick=()=>{ closeSheet(); setPane(b.dataset.go); };   /* PD-142.14.38: the Bag covers the side tabs on a phone, so Table and Log are reachable from the Bag's own tab row */
 for(const b of document.querySelectorAll('#sheettabs button[data-tab]')) b.onclick=()=>{ sheetTab=b.dataset.tab; try{ localStorage.setItem(SHEETTAB_KEY,sheetTab); }catch{} closeMenu(); renderSheet(); };
@@ -1310,7 +1252,6 @@ for(const b of document.querySelectorAll('#sheettabs button[data-tab]')) b.oncli
 const setNotation=st=>fmtNotation(st.terms,st.mod||0,st.group);
 const newSetName=()=>{ const used=new Set(bag.sets.map(x=>x.name)); let n=bag.sets.length+1; while(used.has(`Set ${n}`)) n++; return `Set ${n}`; };
 let rollSetId=null;   // the bag set whose dice are on the mat now (its last result is kept on the set)
-const dieName=t=>`d${t===100?'%':t}`;
 /* What is on the stage as a set: the custom formula when Custom is selected, otherwise the selected shape (Standard 7 keeps its name). */
 function currentDice(){
   if(state.shape==='custom'){ const p=parseNotation(state.notation); if(!p.error) return {terms:structuredClone(p.terms),mod:p.mod,...(p.group>1?{group:p.group}:{}),name:fmtNotation(p.terms.map(({design,...r})=>r),p.mod,p.group)}; }
@@ -1339,57 +1280,15 @@ const setOps={
   quick(id){ return this.quickOf(this.find(id)); },
   quickOf(st){ if(!st) return null;   /* st may be a temporary set (a character's sheet roll): {name,terms,mod,logExtra(detail)} */
     if(gameRun()){ if(!gameDiceFixed(sameDiceAsGame(setNotation(st)))) this.open(st.id); return null; }   // PD-192 D: a running game fixes the dice: a set with other dice is declined, a same-dice set applies as a look only; never a roll, never a log row
-    let total=st.mod||0;
-    if(st.group>1){ const g=rollGroup(st.terms,st.mod||0,st.group,()=>rng()), shown=g.totals.join(' · '); st.last={total:shown,at:Date.now()};
-      addLog({set:st.name,notation:setNotation(st),total:shown,items:g.items,modText:'',quick:true}); showQuick(st.name,shown,g.items,''); return shown; }
-    const dealt=dealTerms(st.terms), glyphOnly=!st.mod&&st.terms.every((t,ti)=>dealt[ti]&&!hasFaceVals(dealt[ti])), items=st.terms.map((t,ti)=>{ const {vals:r0,orig}=drawTerm(t,()=>rng()), r=dealt[ti]?r0.map((v,i)=>{ const g=dealt[ti][i][v-1]; return g&&g.value!==undefined?g.value:v; }):r0;   /* a face's own value (list item =7) replaces its index in the total */ const ks=keepSum(r,t.keep); total+=sgn(t)*ks.sum; return {sides:t.sides,design:t.design,text:keepLine({count:t.count,sides:t.sides,keep:t.keep,reroll:t.reroll,neg:t.neg,min:t.min,src:t.src},r,ks,dealt[ti]?r0.map((v,i)=>faceName(dealt[ti][i][v-1])):null,glyphOnly,orig).replace(/^\d+d\d+/,m=>t.count+dieName(t.sides))}; });
-    const modText=st.mod?`${st.mod>0?'+':''}${st.mod}`:'', detail=items.map(i=>i.text).join('  ·  ')+(modText?'  ·  '+modText:''); st.last={total,at:Date.now()};
-    const look=st.table?lookupTable(st.table,total):null; const ex=typeof st.logExtra==='function'?st.logExtra(detail,total):{}; addLog({set:st.name,notation:setNotation(st),total:glyphOnly?'':String(total),detail,items,modText,quick:true,...(look?{lookup:look}:{}),...ex}); if(ex.notes&&ex.notes.length) st.onNotes&&st.onNotes(ex.notes); showQuick(st.name,total,items,modText,look||(ex.notes&&ex.notes.join(' · '))); return total; }
+    return quickLog(st,{quickRoll,notationOf:setNotation,rng:()=>rng(),addLog,show:showQuick,lookup:lookupTable}); }
 };
 { const open=setOps.open; setOps.open=function(...a){ if(lobbyHold()){ lobbyOff(); setPane('table'); } return open.apply(this,a); }; }   // PD-206 I9: a set pick in the lobby releases the hold first (the player's dice back), then the set's dice go on the mat
-/* characters spike stage 4: a row of a character's sheet. Resolved for the character (bonus in, traits applied), then either set out on the mat to be rolled by the player, or rolled in place (the lightning button). */
-/* v5.0 spell list S4: Cast from the Spells tab. A spell with a roll row (attack, save DC, damage, healing) goes through that row, so the roll, slot, upcast and concentration are exactly what tapping the row does; a spell with no roll (Bless, Shield) spends the slot, sets concentration and logs the cast. A ritual spends no slot. `at` = the slot level the player chose. */
-/* Innate spells (Tiefling Hellish Rebuke, Darkness): one use per long rest, no slot; running out only warns (PD-324). Returns the line for the log. */
-function spendInnate(cid,inn){ const r=chars.ops.castInnate(cid,inn.pool,inn.name); return r&&r.none?`No ${inn.name} use left until a long rest (advisory).`:`${inn.name} cast (innate, once per long rest), ${r?r.left:0} left.`; }
-function castFromList(cid,id,name,opt){ opt=opt||{}; const c=chars.ops.find(cid), sp=packRef().spell(name); if(!c||!sp||gameRun()) return false;
-  if(!opt.ritual&&!opt.table){ const rows=sheetRolls(c,packRef()).filter(r=>/^s(atk|dc|dmg|heal):/.test(r.key)&&r.key.endsWith(':'+id)), row=['satk:','sdc:','sdmg:','sheal:'].map(k=>rows.find(r=>r.key.startsWith(k))).find(Boolean); if(row) return sheetRoll(cid,row.key,row.noRoll?'quick':'mat',{at:opt.at}); }
-  const snap=bagSnap(); hideCastBar();
-  const inn=((listedSpells(c).find(e=>e.id===id)||{}).innate)||null, innNote=inn?spendInnate(cid,{...inn,name:sp.name}):'', r=!opt.ritual&&!inn&&sp.level>=1?chars.ops.castSpell(cid,sp.level,sp.name,opt.at):null, conc=sp.concentration?chars.ops.setConcentration(cid,sp.name):null;
-  const slot=inn?` ${innNote}`:opt.ritual?' Ritual: no slot spent (+10 minutes).':r&&r.none?` No level ${sp.level}+ slot left (advisory).`:r?` Spent a level ${r.level} slot, ${r.left} left.`:'', warn=opt.note?` ${opt.note}`:'', cc=conc&&conc.ended?` Concentration on ${conc.ended} ended.`:conc?` Concentrating on ${sp.name}.`:'';
-  const lvlTxt=opt.ritual?'ritual':inn?'innate L'+inn.level:'L'+(r&&!r.none?r.level:sp.level);
-  bag.log.push({ts:Date.now(),notation:'Cast',label:`Cast ${sp.name} (${lvlTxt}) · ${c.name}`,total:'',detail:'',items:[{text:(slot+cc+warn).trim()}].filter(x=>x.text),character:cid,tags:['spell'],cast:true});
-  chars.ops.event(cid,'roll',`Cast ${sp.name} (${lvlTxt}).${slot}${cc}`,{key:'cast:'+sp.name}); save(); try{ renderLog(); }catch(e){}
-  try{ showQuick(`Cast ${sp.name} · ${c.name}`,'',[{text:(slot+cc+warn).trim()||'Cast.'}],''); if(r&&r.none) toast(`No level ${sp.level}+ slot left for ${sp.name}. Cast anyway (advisory).`); }catch(e){}
-  if(typeof renderSheet==='function'){ try{ renderSheet(); }catch(e){} }
-  offerCommit(`${sp.name}: ${opt.ritual?'cast as a ritual':'cast'}${r&&!r.none?` (level ${r.level} slot spent)`:''}.`,snap,{cast:true}); return true; }
-function sheetRoll(cid,key,mode,opts){ const c=chars.ops.find(cid); if(!c||gameRun()) return false; let row=sheetRolls(c,packRef()).find(r=>r.key===key); if(!row) return false; if(opts&&opts.offhand!==undefined) row=inHand(row,opts.offhand);
-  const snap=bagSnap(), prev=pendingPrev(); hideCastBar(); { const d=$('dmgnext'); if(d) d.hidden=true; }   /* sheet pane rev 3: ONE snapshot of characters + log + tracker before anything commits; the next action clears the cast bar */
-  const innNote=row.innate?` ${spendInnate(cid,row.innate)}`:'';
-  if(row.noRoll){ const sp=row.spell, r=sp?chars.ops.castSpell(cid,sp.level,sp.name,opts&&opts.at):null, slot=sp?(r&&r.none?` No level ${sp.level}+ slot left (advisory).`:r?` Spent a level ${r.level} slot, ${r.left} left.`:''):innNote; if(sp&&sp.conc) chars.ops.setConcentration(cid,sp.name); if(r&&r.upcast) chars.ops.edit(cid,{active:{...(chars.ops.find(cid).active||{}),[`up:${sp.name}:${r.level}`]:true}});   /* owner 2026-12-12 (card .41): a save spell's DC is its cast, like an attack: tapping posts the DC to the log (nothing rolled) and spends the slot */
-    bag.log.push({ts:Date.now(),notation:'DC',label:`${row.label} · ${c.name}`,total:'DC '+row.dc,detail:'',items:[{text:`Targets save against DC ${row.dc}.${slot}`}],character:cid,tags:row.tags,...(sp?{cast:true}:{})}); chars.ops.event(cid,'roll',`${row.label}: DC ${row.dc}${slot}`,{key}); save(); try{ renderLog(); }catch(e){}
-    try{ showQuick(`${row.label} · ${c.name}`,'DC '+row.dc,[{text:`Targets save against DC ${row.dc}.${slot}`}],''); if(r&&r.none) toast(`No level ${sp.level}+ slot left for ${sp.name}. Cast anyway (advisory).`); }catch(e){}
-    if(typeof renderSheet==='function'){ try{ renderSheet(); }catch(e){} }   /* round 14: the pips repaint at once (the first tap used to leave them stale) */
-    offerCommit(sp?`${sp.name}: cast${r&&!r.none?` (level ${r.level} slot spent)`:''}.`:`${row.label}: DC ${row.dc}.`,snap,{cast:!!sp}); return true; }
-  if(row.uc){   /* slice 9: a spell cast from a higher slot adds its upcast dice: on the cast row from the slot that will be spent, otherwise from the cast remembered on the sheet (consumed) */
-    const castLvl=row.spell?chars.ops.peekSlot(cid,row.spell.level,opts&&opts.at):null, uk=Object.keys(c.active||{}).find(k=>k.startsWith('up:'+row.uc.name+':')), lvl=castLvl||(uk?+uk.split(':').pop():0);
-    if(lvl>row.uc.base){ const extra=(lvl-row.uc.base)*row.uc.n, first=row.terms[0]; row.terms=first&&first.sides===row.uc.sides?[{...first,count:first.count+extra},...row.terms.slice(1)]:[...row.terms,{count:extra,sides:row.uc.sides,src:'Upcast'}]; row.notes=[...(row.notes||[]),{trait:'upcast',name:'Upcast',text:`Cast at level ${lvl}: +${extra}d${row.uc.sides}`}]; }
-    if(uk&&!row.spell) chars.ops.edit(cid,{active:Object.fromEntries(Object.entries(c.active).filter(([k])=>k!==uk))}); }
-  const critKey='crit:'+key, crit=row.tags.includes('damage')&&c.active&&c.active[critKey];
-  const critExtra=crit?(row.critDice||0):0, die0=row.terms[0]&&row.terms[0].sides;   /* slice 7b: Brutal Critical, Savage Attacks: extra weapon dice on a critical hit */
-  const res=resolveRoll({terms:crit?[...row.terms.map(t=>({...t,count:t.count*2})),...(critExtra&&die0?[{count:critExtra,sides:die0,src:'Critical'}]:[])]:row.terms,crit:!!crit,mod:row.bonus,ability:row.ability,sheet:true},c,row.tags,row.fx?[...effectsOf(c),...row.fx]:null); if(res.error) return false;
-  if(opts&&opts.why) for(const n of res.notes) if((n.trait==='dis'||n.trait==='adv')&&/switched on/.test(n.text)) n.text=`${n.trait==='dis'?'Disadvantage':'Advantage'}: ${opts.why}`;   /* the table gave the disadvantage: the log says why (run 10, 030) */
-  if(row.notes) for(const n of row.notes) res.notes.push(n);   /* slice 5: a weapon row names its own sources (proficiency, fighting style, off-hand) */
-  if(crit){ res.consumed.push(critKey); res.notes.push({trait:'crit',name:'Critical hit',text:'Critical hit: the dice are doubled'+(critExtra?`, plus ${critExtra} more ${'d'+die0}`:'')}); for(const n of row.critNotes||[]) res.notes.push(n); }
-  if(c.active&&res.consumed&&res.consumed.length) chars.ops.edit(cid,{active:Object.fromEntries(Object.entries(c.active).filter(([k])=>!res.consumed.includes(k)))});   /* decision 13: Advantage and Disadvantage clear after the roll they were used on */
-  for(const t of conditionNotes(c.conditions,row.tags)) res.notes.push({trait:'cond',name:'Condition',text:t});   /* round 11: advisory condition lines on every sheet roll (quick and mat), never changing the dice */
-  if(row.innate) res.notes.push({trait:'slot',name:'Innate spell',text:innNote.trim()});
-  const sp=row.spell; if(sp){ const r=chars.ops.castSpell(cid,sp.level,sp.name,opts&&opts.at); if(r&&r.upcast&&!row.uc) chars.ops.edit(cid,{active:{...(chars.ops.find(cid).active||{}),[`up:${sp.name}:${r.level}`]:true}}); if(sp.conc){ const cc=chars.ops.setConcentration(cid,sp.name); if(cc&&cc.ended) res.notes.push({trait:'conc',name:'Concentration',text:`Concentration on ${cc.ended} ended`}); else res.notes.push({trait:'conc',name:'Concentration',text:`Concentrating on ${sp.name}`}); } if(r&&r.none) res.notes.push({trait:'slot',name:'Spell slot',text:`No level ${sp.level}+ slot left for ${sp.name}. Cast anyway (advisory): a rest or the pips on the sheet fix it.`});   /* owner 2026-12-12: casting spends a slot; running out only warns */
-    else if(r) res.notes.push({trait:'slot',name:'Spell slot',text:`Spent a level ${r.level} slot${r.upcast?` (upcast from ${sp.level})`:''}, ${r.left} left.`});
-    bag.log.push({ts:Date.now(),notation:'Cast',label:`Cast ${sp.name} (L${r&&!r.none?r.level:sp.level}) · ${c.name}`,total:'',detail:'',character:cid,tags:row.tags,cast:true}); save(); try{ renderLog(); }catch(e){} }   /* rev 3: a cast commits when the row is tapped */
-  const label=`${row.label} · ${c.name}`, notation=fmtNotation(res.terms,res.mod);
-  if(mode==='quick'){ const ok=setOps.quickOf({name:label,terms:res.terms,mod:res.mod,logExtra:(detail,total)=>{ const notes=traitReports(res.notes,detail); chars.ops.event(cid,'roll',`${row.label} ${total} (quick) ${notes.length?'('+notes.join('; ')+')':''}`.trim(),{key,detail}); initFromRoll(cid,key,total); armCrit(cid,key,detail); return {character:cid,tags:row.tags,...(notes.length?{notes}:{})}; }})!==null; if(ok&&key==='death') deathFromEntry(cid,bag.log.at(-1)); if(ok) offerCommit(`${row.label} rolled.`,snap,{cast:!!sp}); return ok; }
+/* A sheet row rolled or a spell cast from the list: the rules are src/sheetroll.js (PD-475); the dice on the mat and what is drawn are here. */
+const {castFromList,sheetRoll,deathFromEntry,armCrit,initFromRoll}=makeSheetRoller({getBag:()=>bag,save,ops:()=>chars.ops,packRef:()=>packRef(),fmtNotation,initOps,blocked:()=>gameRun(),snapshot:()=>bagSnap(),offer:(t,s,o)=>offerCommit(t,s,o),hideCast:()=>hideCastBar(),
+  begin:()=>{ const d=$('dmgnext'); if(d) d.hidden=true; },pending:()=>pendingPrev(),quick:st=>setOps.quickOf(st),mat:sheetMat,show:(...a)=>showQuick(...a),renderLog:()=>{ try{ renderLog(); }catch(e){} },redraw:()=>{ try{ renderSheet(); }catch(e){} },after:()=>syncStrip(),toast:m=>toast(m),note:m=>showNote(m)});
+function sheetMat({cid,key,row,res,label,notation,snap,prev,sp}){
   checkpoint(); { const bx=$('rollbox'); if(bx){ bx.value=''; bx.classList.remove('bad'); bx.title=DOCK_TIP; } }
-  rollCtx={label,character:cid,key,tags:row.tags,notes:res.notes,notation,prev,srcs:res.terms.map(t=>t.src||null)}; state.notation=notation; state.shape='custom'; bag.active.set=null; rollSetId=null; closeSheet(); buildDice(); startRoll(false,true); syncUI(); save(); showPickup(); if(sp) offerCommit(`${sp.name}: cast.`,snap,{cast:true,ctx:rollCtx}); if(phoneMQ.matches&&roomNow()==='play'&&roomTab.play==='sheet'&&sheetH==='panel'&&$('sheetpane').contains($('charlist'))){ stripScroll=document.querySelector('aside').scrollTop; sheetH='strip'; syncStrip(); } return true; }   /* drop on place: a row tapped in Panel puts the dice out and drops to the Strip; ^ comes back to the same scroll */
+  rollCtx={label,character:cid,key,tags:row.tags,notes:res.notes,notation,prev,srcs:res.terms.map(t=>t.src||null)}; state.notation=notation; state.shape='custom'; bag.active.set=null; rollSetId=null; closeSheet(); buildDice(); startRoll(false,true); syncUI(); save(); showPickup(); if(sp) offerCommit(`${sp.name}: cast.`,snap,{cast:true,ctx:rollCtx}); if(phoneMQ.matches&&roomNow()==='play'&&roomTab.play==='sheet'&&sheetH==='panel'&&$('sheetpane').contains($('charlist'))){ stripScroll=document.querySelector('aside').scrollTop; sheetH='strip'; syncStrip(); } }   /* drop on place: a row tapped in Panel puts the dice out and drops to the Strip; ^ comes back to the same scroll */
 /* sheet pane rev 3 (docs/design/sheet-pane.md): dice set out on the mat are only PENDING (pick-up changes nothing); a roll commits when its result lands, a cast when its row is tapped. Each commit takes one snapshot and the one Undo restores it, for the latest commit only. */
 let lastCommit=null, throwNo=0, loggedThrow=null;   // loggedThrow: what the current throw logged, so reading the same dice again (a lean that settles) does not log or count the roll twice
 function bagSnap(){ return {chars:structuredClone(bag.characters),log:structuredClone(bag.log),init:bag.init?structuredClone(bag.init):undefined}; }
@@ -1414,13 +1313,6 @@ function matRoll(cid,notation,label,onResult){ const c=chars.ops.find(cid); if(!
   const prev=onResult?null:pendingPrev(); rollCtx={label:`${label} · ${c.name}`,character:cid,key:'die',tags:[],notes:[],notation,onResult,prev}; state.notation=notation; state.shape='custom'; bag.active.set=null; rollSetId=null; closeSheet(); buildDice(); startRoll(false,true); syncUI(); save(); if(!onResult) showPickup(); return true; }
 /* roll lines: a mini die chip in front of each term's text, like the set list */
 const designChipJ=id=>{ const e=id&&entryOf(id); return e?(bag.pending[e.id]||e.design):liveChipJ(); };
-/* a group roll (PD-142.14.1.2): the same terms rolled N separate times, each with the modifier added; one line per roll */
-function groupLine(terms,mod,vals,n,origs=[]){ const ks=terms.map((t,i)=>keepSum(vals[i],t.keep)), total=ks.reduce((a,k,i)=>a+sgn(terms[i])*k.sum,0)+mod;
-  const parts=terms.map((t,i)=>vals[i].map((v,j)=>{ const s=dieTxt(v,(origs[i]||[])[j]); return ks[i].kept.has(j)?s:`(${s})`; }).join('+')).map((x,i)=>terms[i].neg?'−'+x:x).join(' + ');
-  return {total,item:{sides:terms[0].sides,design:terms[0].design,text:`#${n}: ${parts}${mod?` ${mod>0?'+':'−'} ${Math.abs(mod)}`:''}${vals.flat().length>1||mod?' = '+total:''}`}}; }
-function rollGroup(terms,mod,group,rnd){ const totals=[], items=[];
-  for(let g=0;g<group;g++){ const dr=terms.map(t=>drawTerm(t,rnd)), vals=dr.map(d=>d.vals), l=groupLine(terms,mod,vals,g+1,dr.map(d=>d.orig)); totals.push(l.total); items.push(l.item); }
-  return {totals,items}; }
 function rollItemsEl(items,modText){ const f=document.createDocumentFragment();
   for(const it of items){ const sp=el('span','rt'); if(it.sides){ const c=chipEl(it.sides,designChipJ(it.design),{label:null}), e=it.design&&entryOf(it.design); if(e) c.title=e.name; sp.append(c); } sp.append(it.text); f.append(sp); }
   if(modText) f.append(el('span','rt',modText)); return f; }
@@ -1548,7 +1440,7 @@ function showQuick(name,total,items,modText,look){ if(recorder.on) recorder.note
 let secretArmed=false;
 function syncSecret(){ document.querySelectorAll('[data-secret]').forEach(b=>{ b.classList.toggle('on',secretArmed); b.setAttribute('aria-pressed',secretArmed); }); }
 function addLog(e){ if(!bag) return;
-  if(secretArmed&&!e.note&&(e.total!==undefined||e.items)){ e={...e,secret:true}; secretArmed=false; syncSecret(); }   /* the armed roll is marked secret as it lands, then the switch resets */ bag.log.push({ts:Date.now(),...(bag.roller?{roller:bag.roller}:{}),...e}); if(bag.log.length>LOG_MAX) bag.log=bag.log.slice(-LOG_MAX); save(); renderLog(); }
+  if(secretArmed&&!e.note&&(e.total!==undefined||e.items)){ e={...e,secret:true}; secretArmed=false; syncSecret(); }   /* the armed roll is marked secret as it lands, then the switch resets */ appendLog(bag,e); save(); renderLog(); }
 setUndoLog((text,id)=>{ addLog({note:text,action:id}); },(id,text)=>{ const e=bag&&bag.log.find(x=>x.action===id); if(e) e.undone=true; addLog({note:`Undone: ${text}`}); });   /* owner 2026-12-16: every undoable change leaves a log line; the newest one can be undone from the log (with a confirm) after the toast has gone */
 function logRoll(total,detail,items,modText,story,noTotal){ if(!bag) return; const rsig=[throwNo,state.shape,state.notation,total,detail||''].join('|'); if(loggedThrow&&loggedThrow.sig===rsig&&bag.log.includes(loggedThrow.entry)) return loggedThrow.look; const cx0=rollCtx&&state.shape==='custom'&&state.notation===rollCtx.notation?rollCtx:null, commitSnap=cx0&&!cx0.onResult?bagSnap():null; const st=rollSetId&&setOps.find(rollSetId)&&state.shape==='custom'&&setNotation(setOps.find(rollSetId))===state.notation?setOps.find(rollSetId):null;
   if(st) st.last={total:Number.isNaN(+total)?total:+total,at:Date.now()};
@@ -1573,28 +1465,7 @@ function logText(){ const pad=n=>String(n).padStart(2,'0'); return publicLog(bag
 function lookupTable(table,total){ const n=+total; if(!table||!Number.isFinite(n)) return null;
   for(const line of String(table).split('\n')){ const m=line.trim().match(/^(\d+)\s*(?:[-–]\s*(\d+)|(\+))?\s*[:=\-–]?\s*(.+)$/); if(!m) continue; const lo=+m[1], hi=m[3]?Infinity:m[2]!==undefined?+m[2]:lo; if(n>=lo&&n<=hi) return m[4].trim(); }
   return null; }
-/* initiative tracker (PD-142.14.1.8): rows come from roll-log entries (each roll of a group, or a single total); lives at the top of the roll log */
-const initOps={
-  get(){ return bag.init||(bag.init={rows:[],turn:0,round:1}); },
-  setScore(row,v){ const I=this.get(), cur=I.rows[I.turn]; row.total=v; this.sorted(); I.turn=Math.max(0,cur?I.rows.indexOf(cur):0); save(); },
-  sorted(){ const I=this.get(); I.rows.sort((a,b)=>b.total-a.total); return I; },   // stable: ties keep the order they were added
-  add(rows){ const I=this.get(); for(const r of rows){ const c=cleanRow({...r,name:String(r.name||'Roll')}); if(c) I.rows.push(c); } this.sorted(); I.turn=Math.min(I.turn,Math.max(0,I.rows.length-1)); save(); },
-  fromEntry(e){ const parts=String(e.total).split(' · ').map(Number), base=e.label||e.roller||e.set||'Roll';
-    return parts.map((t,i)=>({name:parts.length>1?`${e.label||e.set||'Roll'} ${i+1}`:base,total:t,...(parts.length===1?{ts:e.ts}:{})})); },   // a single-roll row remembers its log entry (PD-142.14.1.8.1)
-  next(){ const I=this.get(); if(!I.rows.length) return; { const cur=I.rows[I.turn], c=cur&&cur.cid?chars.ops.find(cur.cid):null; if(c&&c.active&&c.active['reckless-attack']){ const n={...c.active}; delete n['reckless-attack']; chars.ops.edit(c.id,{active:n}); } }   /* slice 3: turn-scoped switches (Reckless Attack) end when the tracker moves past that character */
-  const t=nextTurn(I.rows,I.turn,I.round); I.turn=t.turn; I.round=t.round; save(); try{ window.dispatchEvent(new CustomEvent('pd:turn',{detail:{round:I.round,turn:I.turn,name:(I.rows[I.turn]||{}).name,cid:(I.rows[I.turn]||{}).cid||null}})); }catch(e){} },   /* PD-307 H4: the table and map hear the turn change */   // skips the defeated
-  move(row,dir){ const I=this.get(), i=I.rows.indexOf(row), cur=I.rows[I.turn], j=moveTie(I.rows,i,dir); if(j<0) return false; I.turn=Math.max(0,I.rows.indexOf(cur)); save(); return true; },   // ties only: the order within a tie is the DM's call
-  patch(row,p){ Object.assign(row,p); for(const k of Object.keys(row)) if(row[k]===undefined) delete row[k]; save(); },
-  remove(i){ const I=this.get(); I.rows.splice(i,1); if(I.turn>i||I.turn>=I.rows.length) I.turn=Math.max(0,Math.min(I.turn-(I.turn>i?1:0),I.rows.length-1)); save(); },
-  clear(){ bag.init={rows:[],turn:0,round:1}; save(); } };
 /* characters: an Initiative roll from a sheet puts that character in the tracker (replacing their earlier row) */
-/* death saves (docs/design/sheet-pane.md): the roll landed, so the tally moves; the same commit snapshot undoes the log line, the pips and any revive together */
-function deathFromEntry(cid,e){ if(!e) return; const tot=+e.total, nat=naturalD20(e), r=chars.ops.deathSave(cid,Number.isFinite(nat)&&nat!==null?nat:tot,tot); if(r.ok){ toast('Death save: '+r.text); try{ renderSheet(); }catch{} syncStrip(); } else toast(r.errors.join('; ')); }
-/* slice 3 (design 2.4): a natural 20 on a sheet attack arms a critical hit on that weapon's damage row: its dice double on the next damage roll (the modifier does not). */
-const nat20=(detail,at=20)=>{ const m=String(detail||'').match(/^\d*d20[^:]*: ([^·]*)/); if(!m) return false; return m[1].split('=')[0].split('+').map(x=>x.trim()).filter(x=>x&&!x.startsWith('(')).some(x=>+(x.split('→').pop())>=at); };   /* at: the lowest die that crits (Champion: 19, then 18) */
-function armCrit(cid,key,detail){ const m=/^(s?)atk:(.+)$/.exec(key||''); if(!m) return; const c=chars.ops.find(cid); if(!c) return; const at=Math.min(20,...effectsOf(c).filter(e=>e.kind==='crit'&&e.range).map(e=>e.range)); if(!nat20(detail,at)) return; const dk=(m[1]?'sdmg:':'dmg:')+m[2]; if(!sheetRolls(c,packRef()).some(r=>r.key===dk)) return; chars.ops.edit(cid,{active:{...(c.active||{}),['crit:'+dk]:true}}); try{ showNote('Critical hit: your next damage roll for this attack doubles its dice.'); }catch(e){} }
-function initFromRoll(cid,key,total){ if(key!=='init'||!Number.isFinite(+total)) return; const c=chars.ops.find(cid), name=(c&&c.name)||'Character', I=initOps.get(), i=I.rows.findIndex(r=>r.name===name);
-  if(i>=0) I.rows.splice(i,1); initOps.add([{name,total:+total,kind:'pc',cid}]); toast(`${name} added to initiative (${+total}). It is in the Log tab of the table pane.`);   /* PD-142.14.4.1.11: say where the tracker is */ }
 /* after a sheet row has been rolled on the mat the sheet is closed: a chip brings the player back to that character's sheet */
 function backToSheet(cid,key){ const c=chars.ops.find(cid); if(!c) return; let b=$('backtosheet'); if(!b){ b=el('button','btn','' ); b.id='backtosheet'; b.type='button'; ($('stage')||document.body).append(b); }   /* centred in the mat area (the stage), not the whole screen */
   b.textContent=`Back to ${c.name}`; b.hidden=false; b.onclick=()=>{ b.hidden=true; chars.go('sheet',cid); sheetTab='characters'; openSheet(); }; clearTimeout(backToSheet.t); backToSheet.t=setTimeout(()=>{ b.hidden=true; const d=$('dmgnext'); if(d) d.hidden=true; },20000);
@@ -1605,16 +1476,11 @@ function backToSheet(cid,key){ const c=chars.ops.find(cid); if(!c) return; let b
     d.textContent=`Roll damage`; d.title=row.label; d.hidden=false; d.onclick=()=>{ d.hidden=true; b.hidden=true; sheetRoll(cid,dk,'mat'); }; b.addEventListener('click',()=>{ d.hidden=true; },{once:true}); } }
 let initFormOpen=false;
 /* PD-142.14.2.1.6: add a named entry by hand (scores from physical dice or another device) */
-const BUILTIN_PACKS=[PACK_SRD51];
-const allPacks=()=>{ let u=[]; try{ u=loadUserPacks(localStorage); }catch{} return [...BUILTIN_PACKS,...u]; };
 let packsOpen=false, packMsg='';
 let browseOpen=false, browseAdded='', browseSt={band:'all',kind:'',q:'',n:1};   // PD-336 monster browser state
 let initOpenRow=null, lastRowHp=null;
 const initLeft=()=>{ const f=document.activeElement; return !(f&&f.closest&&f.closest('.lirw,.liadd')); };   // redraw only once focus has left the tracker (a redraw per edit threw away the next click)
 const redrawSoon=()=>setTimeout(()=>{ if(initLeft()) renderLog(); },0);
-/* a row linked to a character on this device (cid) shows that character's HP, AC and conditions and edits them there; any other row keeps its own */
-const rowChar=row=>row.cid?chars.ops.find(row.cid):null;
-const rowHpOf=row=>{ const c=rowChar(row); return c&&c.hp?{max:c.hp.max,cur:c.hp.cur??c.hp.max}:row.hp||null; };
 const rowAcOf=row=>{ const c=rowChar(row); return c&&typeof c.ac==='number'?c.ac:row.ac; };
 const rowCondsOf=row=>{ const c=rowChar(row); return c?cleanConds(c.conditions):row.conds||[]; };
 function rowDamage(row,kind,n){ const c=rowChar(row), hp=rowHpOf(row); if(!hp) return {error:'this row has no HP'};
@@ -1711,7 +1577,6 @@ function initAddForm(){ const f=el('div','liadd'), mk=(type,ph,label,cls)=>{ con
   f.append(r0,res,...(bpanel?[bpanel]:[]),...(panel?[panel]:[]),...(pre.children.length?[pre]:[]),r1,r2,r3); return f; }
 const initCompact=()=>{ try{ return localStorage.getItem('prettydice.initCompact')==='1'; }catch{ return false; } };
 /** The natural d20 of a log entry when it is a single d20 (or a kept die of advantage), else null. */
-const naturalD20=e=>{ const it=(e.items||[]).find(x=>x.sides===20); if(!it) return null; const t=String(it.text||''), k=t.split('→')[1]; const nums=((k!==undefined?k:t.split(':')[1])||'').match(/\d+/g); return nums&&nums.length===1?+nums[0]:null; };
 function renderInit(p){ let I=bag.init;
   if((!I||!I.rows.length)&&!initFormOpen){ const a=el('button','linkbtn liopen','+ Initiative: add a name and score'); a.type='button'; a.onclick=()=>{ initFormOpen=true; renderLog(); const nn=document.querySelector('#logpanel .liadd input'); if(nn) nn.focus(); }; p.append(a); return; }
   I=initOps.get(); if(initOpenRow&&!I.rows.includes(initOpenRow)) initOpenRow=null;
@@ -3411,16 +3276,8 @@ function applyUi(spec,done){ spec=spec||{}; const o=chars.ops;
   }catch(e){ console.warn('deep link',e); } },500); }
 
 /* PD-307 hooks for the 5.1 table and map (docs in src/hooks.js). All plain data in, plain data out. */
-const monsterByName=n=>{ const t=String(n||'').trim().toLowerCase(); for(const p of allPacks()) for(const m of p.monsters||[]) if(String(m.name).toLowerCase()===t) return m; return null; };
-const lastRoll=before=>{ const e=bag.log.length>before?bag.log[bag.log.length-1]:null; return e?{ok:true,total:+e.total,detail:e.detail,label:e.label||e.set||'',nat20:nat20(e.detail),nat1:naturalD20(e)!==null?naturalD20(e)===1:/^\d*d20[^:]*: 1\b/.test(String(e.detail))}:{ok:false}; };
-window.__pd.nextTurn=()=>{ initOps.next(); try{ renderLog(); }catch(e){} return window.__pd.trackerRows(); };   // H4: step the tracker (also fires the pd:turn event)
-window.__pd.handsOf=(cid,o)=>handsView(chars.ops.find(cid),packRef(),o).items;   // PD-365: what is in hand: [{id,name,state,need,kind,key,...}]
-window.__pd.defenseOf=cid=>{ const c=chars.ops.find(cid); if(!c) return null; const five=!c.system||c.system==='5e', a=five?acOf(c,packRef()):null; return {ac:a?a.ac:c.ac,speed:speedOf(c)+(five&&!Number.isInteger(c.speed)?speedBonusOf(c,packRef()).bonus:0)}; };   // the table's card shows the same AC and speed as the sheet
-window.__pd.attacksOf=cid=>hookAttacksOf(chars.ops.find(cid),packRef());   // H2: [{key,label,bonus,ranged,reach,damageKey}]
+installHostApi({pd:window.__pd,getBag:()=>bag,save,ops:()=>chars.ops,allPacks,packRef,monsterByName,initOps,rowChar,rowHpOf,sheetRoll,castFromList,addLog,renderLog,root:()=>$('charlist'),render:()=>chars.render(),renderBag,random:()=>rng()});
 window.__pd.dropUndo=()=>{ lastCommit=null; hideUndo(); hideCastBar(); };   // the table drops the sheet's Undo when it replaces the state under it (Start over, Restore) and after a bot's roll: a stale Undo would put old characters, log and tracker back
-window.__pd.refreshSheet=()=>{ const box=$('charlist'), f=document.activeElement; if(!box||!box.querySelector('.ch-subtab')||(f&&box.contains(f)&&/^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName)&&f.type!=='checkbox')) return false; try{ chars.render(); }catch(e){} return true; };   // PD-370: the table changed the character (a weapon drawn, dropped): the open sheet follows
-window.__pd.rollAttack=(cid,key,o={})=>{ const b=bag.log.length, c=(o.dis||o.adv)&&chars.ops.find(cid); if(c) chars.ops.edit(cid,{active:{...(c.active||{}),...(o.dis?{dis:true}:{}),...(o.adv?{adv:true}:{})}});   /* the switch clears after the roll that used it, and cancels against advantage */ if(o.crit){ const cc=chars.ops.find(cid); if(cc) chars.ops.edit(cid,{active:{...(cc.active||{}),['crit:'+key]:true}}); }   /* P22-1: a critical the table knows of (a paralyzed target); the same switch a natural 20 sets, so it never doubles twice */
-  if(!sheetRoll(cid,key,'quick',o)) return {ok:false,error:'no such attack or no character'}; const r={key,...lastRoll(b)}; window.__pd.dropUndo(); return r; };   // H1: the normal roll pipeline (switches, crit arming, log)
 /* PD-436: a bot playing on a device with nobody else at the table throws real dice on the mat; the turn waits for them to land. Where the mat cannot be seen (hidden tab, a phone with the table up) or the person has dice out, the roll is made at once, as before. */
 const canThrow=()=>{ let v=null; try{ v=localStorage.getItem('pd.table.botdice'); }catch(e){} const pk=$('pickup'); return v!=='0'&&(v==='1'||!navigator.webdriver)&&!document.hidden&&roomNow()==='play'&&!gameRun()&&!(rolling&&!settled)&&!(rollCtx&&placed&&pk&&!pk.hidden)&&(innerWidth>840||!document.body.classList.contains('tableopen')); };
 window.__pd.throwAttack=(cid,key,o={})=>{ if(!canThrow()) return Promise.resolve(window.__pd.rollAttack(cid,key,o));
@@ -3437,53 +3294,7 @@ window.__pd.throwDice=(notation,label)=>{ if(!canThrow()||parseNotation(notation
   return new Promise(res=>{ const iv=setInterval(()=>{ const e=[...bag.log].reverse().find(x=>x.ts>=t0&&x.set===label&&x.notation===notation&&x.total!=='');
     if(e){ clearInterval(iv); const faces={}; for(const it of e.items||[]){ const v=String(it.text||'').split(':').slice(1).join(':').match(/\d+/g); if(it.sides&&v) (faces[it.sides]=faces[it.sides]||[]).push(...v.map(Number)); } setTimeout(()=>res({ok:true,faces}),900); }
     else if(Date.now()-t0>12000||rollCtx!==cx){ clearInterval(iv); res({ok:false}); } },100); }); };
-window.__pd.randomCharacter=async opts=>{ const cr=await import('./creator.js'), rng=Math.random, leans=Object.keys(cr.LEANINGS), q=cr.quickCharacter(rng,{system:'5e',leaning:(opts&&opts.leaning)||leans[Math.floor(rng()*leans.length)],class:opts&&opts.class,level:(opts&&opts.level)||1,scores:opts&&opts.class?cr.arrayForClass(opts.class):null}), id=chars.ops.create(q.patch.name); chars.ops.edit(id,{...q.patch,...(opts&&opts.temporary?{temporary:opts.temporary}:{})});   /* PD-451: class, level and the temporary mark */ save(); try{ renderBag(); }catch{} return id; };   // PD-334/342: a quick random 5e character in the bag
-window.__pd.setPublic=(id,on)=>{ const r=chars.ops.edit(id,{public:on?true:undefined}); save(); return r.ok; };   // PD-332: the bag flag: shared automatically when its owner joins a table
 window.__pd.newCharacter=()=>new Promise(res=>{ const id=chars.ops.create('New character','5e'); sheetTab='characters'; try{ localStorage.setItem(SHEETTAB_KEY,'characters'); }catch{} openSheet(); chars.go('create',id); const t=setInterval(()=>{ if($('bagsheet').hidden){ clearInterval(t); const c=chars.ops.find(id); res(c&&c.class?id:(c?id:null)); } },400); });   // PD-332: the creator round trip: opens the bag's creator, resolves with the new id when the sheet closes
-window.__pd.savedMaps=()=>(bag.maps||[]).map(m=>({...m}));   // PD-342 E2: maps saved in the bag
-window.__pd.saveMap=(name,rec)=>{ if(!rec||typeof rec.enc!=='string') return null; bag.maps=bag.maps||[]; const nm=String(name||rec.label||'Map').slice(0,40), cur=bag.maps.find(m=>m.name===nm), id=cur?cur.id:('map-'+Date.now().toString(36)), o={id,name:nm,enc:rec.enc,unrevealed:rec.unrevealed||[],secret:rec.secret||[],lockDc:rec.lockDc,lockDcs:rec.lockDcs,entries:rec.entries}; if(cur) Object.assign(cur,o); else bag.maps.push(o); save(); return id; };
-window.__pd.deleteMap=id=>{ bag.maps=(bag.maps||[]).filter(m=>m.id!==id); save(); };
-window.__pd.healFor=cid=>{ const c=chars.ops.find(cid); if(!c) return {kind:'none'}; return hasSlots(c)?{kind:'slot',left:slotsLeft(c).reduce((a,b)=>a+b,0)}:{kind:'standin'}; };   // PD-342: where a support bot's heal comes from
-window.__pd.spellsOf=cid=>{ const c=chars.ops.find(cid); return c?spellsReady(c,packRef(),poolsOf(c)):[]; };   // PD-413: the palette
-window.__pd.castNow=(cid,id,at)=>{ const s=window.__pd.spellsOf(cid).find(x=>x.id===id); if(!s) return {ok:false,error:'That spell is not ready.'}; if(s.innate?s.left<1:s.level>0&&!s.slots.length) return {ok:false,error:`No slot left for ${s.name}.`}; const lv=s.innate||(s.level?(s.slots.includes(at)?at:s.slots[0]):0); if(!castFromList(cid,id,s.name,{at:s.innate?undefined:lv||undefined,table:true})) return {ok:false,error:`${s.name} could not be cast.`}; window.__pd.dropUndo(); return {ok:true,level:lv}; };
-window.__pd.castHeal=cid=>{ const r=chars.ops.castSpell(cid,1,'Cure Wounds'); return r&&!r.none?{ok:true,level:r.level}:{ok:false}; };
-window.__pd.healChar=(cid,n)=>{ const r=chars.ops.hp(cid,'heal',n); return !!(r&&r.ok); };
-const potionOf=cid=>{ const c=chars.ops.find(cid); return c&&(c.items||[]).find(i=>/healing/i.test(i.name)&&!(i.uses===0)); };
-window.__pd.castWord=cid=>{ const r=chars.ops.castSpell(cid,1,'Healing Word'); return r&&!r.none?{ok:true,level:r.level}:{ok:false}; };   // PD-344: a bonus-action heal at range
-window.__pd.giveAwayPotion=cid=>{ const it=potionOf(cid); if(!it||typeof it.uses!=='number'||it.uses<1) return {ok:false}; const c=chars.ops.find(cid), r=chars.ops.edit(cid,{items:c.items.map(i=>i.id===it.id?{...i,uses:i.uses-1}:i)}); save(); return {ok:!!(r&&r.ok)}; };   // a potion handed to someone else: spends a use without healing its owner
-window.__pd.hasPotion=cid=>!!potionOf(cid);
-window.__pd.drinkPotion=cid=>{ const it=potionOf(cid); if(!it) return {ok:false}; const r=chars.ops.useItem(cid,it.id); save(); return {ok:!!(r&&r.ok)}; };
 window.__pd.showSheet=(id,view='sheet')=>{ if(!bag||!chars.ops.find(id)) return false; if(!$('bagsheet').hidden) closeSheet(); lookup=null; selectChar(id); if(chars.go) chars.go('sheet',id); if(roomNow()==='design') goPlay(); if(document.body.classList.contains('full')) setFull(false); setPane('sheet'); if(phoneMQ.matches) setSheetH('panel'); syncStrip(); if(view!=='sheet'&&chars.go) chars.go(view,id); return true; };   // PD-435: a name clicked at the table
 window.__pd.playAs=id=>{ if(!bag||bag.active.character===id||!chars.ops.find(id)||!$('bagsheet').hidden||rollCtx) return false; selectChar(id); if(chars.go&&$('sheetpane').contains($('charlist'))) chars.go('sheet',id); syncStrip(); return true; };   // R4-3: the table calls it when a turn starts
-window.__pd.monsterPool=()=>allPacks().flatMap(p=>p.monsters||[]);   // PD-342 E2: every monster record, for scene population
-window.__pd.monsterInfo=name=>monsterInfo(monsterByName(name),packRef());   // H3: size, speed in feet, ability mods, attacks with reach
-window.__pd.damageFor=(target,amount,type,how)=>damageTaken(amount,type,resistancesOf(target&&target.cid?chars.ops.find(target.cid):monsterByName(target&&target.monster)),how||{});   // PD-368: {applied, why} after resistance, immunity or vulnerability
-window.__pd.trackerRows=()=>{ const I=bag.init||{rows:[],turn:0,round:1}; return {round:I.round,turn:I.turn,rows:I.rows.map(r=>{ const m=r.kind!=='pc'&&!r.cid?monsterInfo(monsterByName(r.name)):null; return {name:r.name,total:r.total,kind:r.kind||null,cid:r.cid||null,hp:r.hp||null,ac:r.ac??(m?m.ac:null),dead:!!r.dead,size:m?m.size:null,speed:m?m.speed:null}; })}; };
-/* H5: a saving throw for a character (by id: through the sheet, with every switch and feature) or a monster (by pack name: d20 + its ability modifier; the pack has no save proficiencies yet). opts: {dc, adv, dis} */
-window.__pd.rollSave=(target,ability,opts={})=>{ const ab=String(ability||'').toLowerCase(), dc=Number.isFinite(+opts.dc)?+opts.dc:null;
-  const c=chars.ops.find(target); if(c){ const b=bag.log.length; if(opts.adv||opts.dis) chars.ops.edit(c.id,{active:{...(c.active||{}),...(opts.adv?{adv:true}:{}),...(opts.dis?{dis:true}:{})}}); if(!sheetRoll(c.id,'save:'+ab,'quick',{why:opts.why})) return {ok:false,error:'no such save'}; const r=lastRoll(b); return {...r,name:c.name,ability:ab,dc,pass:dc===null||!r.ok?null:r.total>=dc}; }
-  const m=monsterByName(target); if(!m) return {ok:false,error:'no such character or monster'}; const mod=saveModOf(m,ab); let a=rng()*20|0, b2=rng()*20|0; a+=1; b2+=1;
-  const adv=!!opts.adv&&!opts.dis, dis=!!opts.dis&&!opts.adv, die=adv?Math.max(a,b2):dis?Math.min(a,b2):a, total=die+mod;
-  const detail=`d20${adv?' adv':dis?' dis':''}: ${adv||dis?`${a}, ${b2} → ${die}`:die}${mod?` ${mod<0?'-':'+'} ${Math.abs(mod)}`:''} = ${total}`;
-  addLog({set:`${m.name} ${ab.toUpperCase()} save`,notation:'d20',total,items:[{text:detail}],modText:'',quick:true}); try{ save(); renderLog(); }catch(e){}
-  return {ok:true,name:m.name,ability:ab,total,die,mod,nat20:die===20,nat1:die===1,dc,pass:dc===null?null:total>=dc,detail}; };
-/* H6: damage to several targets as one Undo step. items: [{target:{cid}|{row: name or index}, amount, type}]. The amount is final (a passed save is halved by the caller); resistance, vulnerability and immunity are applied here by type, then each target takes the normal damage path (temp HP, death tally, concentration, downed). A bad target is an error entry; the rest still apply. */
-window.__pd.applyDamage=(items,opts={})=>{ const list=Array.isArray(items)?items:[], undo=[], results=[];
-  for(const it of list){ const t=it&&it.target||{}, amount=Math.floor(+it.amount), res0={target:t};
-    if(!Number.isFinite(amount)||amount<0){ results.push({...res0,ok:false,error:'amount must be a non-negative integer'}); continue; }
-    const I=bag.init||{rows:[]}, row=t.row!==undefined?(typeof t.row==='number'?I.rows[t.row]:I.rows.find(r=>String(r.name).toLowerCase()===String(t.row).trim().toLowerCase())):null, c=t.cid?chars.ops.find(t.cid):(row&&rowChar(row))||null;
-    if(!c&&!row){ results.push({...res0,ok:false,error:'no such character or tracker row'}); continue; }
-    const hp0=c?rowHpOf({cid:c.id}):rowHpOf(row); if(!hp0){ results.push({...res0,ok:false,error:'this target has no HP'}); continue; }
-    const {applied,why}=damageTaken(amount,it.type,resistancesOf(c||row)); let conc=null, ok=true, error;
-    if(c){ const r=chars.ops.hp(c.id,'damage',applied); ok=r.ok; if(!ok) error=(r.errors||[]).join('; '); else conc=r.conc||null; if(ok) undo.push(()=>chars.ops.hp(c.id,'set',hp0.cur)); }
-    else { const r=rowHp(row,'damage',applied); if(r.error){ ok=false; error=r.error; } else { initOps.patch(row,{hp:r.row.hp,dead:r.row.dead}); undo.push(()=>{ const b=rowHp(row,'set',hp0.cur); if(b.ok) initOps.patch(row,{hp:b.row.hp,dead:b.row.dead}); }); } }
-    if(!ok){ results.push({...res0,ok:false,error}); continue; }
-    const after=c?rowHpOf({cid:c.id}):rowHpOf(row), dead=c?!!(chars.ops.find(c.id).death&&chars.ops.find(c.id).death.dead):!!row.dead;
-    results.push({target:t,ok:true,applied,why,hpAfter:after?after.cur:null,downed:!!after&&after.cur<=0,dead,concentrationCheck:conc}); }
-  if(undo.length){ try{ save(); renderLog(); }catch(e){} offerUndo(`${opts.label||'Damage'}: ${results.filter(r=>r.ok).length} target${results.filter(r=>r.ok).length===1?'':'s'} hurt.`,()=>{ for(const u of undo.reverse()) u(); try{ save(); renderLog(); }catch(e){} }); }
-  return {ok:results.length>0&&results.every(r=>r.ok),results}; };
-/* H7: the area a character's spell covers, read from the spell text (shape, size in feet, save, caster DC, base damage); null if the sheet lacks the spell or it has no cone, line, sphere or cube. */
-window.__pd.spellArea=(cid,spellName)=>{ const c=chars.ops.find(cid); if(!c) return null; const n=String(spellName||'').trim().toLowerCase(); if(!n) return null;
-  const known=(c.items||[]).some(i=>String(i.name||'').toLowerCase().includes(n)); if(!known&&!(c.spells||[]).some(x=>String(x&&x.name||x).toLowerCase()===n)) return null;   /* the sheet has no spell list yet: a spell is an item (scroll, wand) named for it, or a name in c.spells */
-  for(const p of allPacks()) for(const sp of p.spells||[]) if(String(sp.name).toLowerCase()===n) return spellAreaOf(sp,c); return null; };
 window.__dice=window.__pd;   // old name

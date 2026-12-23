@@ -3,20 +3,18 @@ import { SHAPES, registerRound } from './polyhedra.js';
 import { SUBSTRATES } from './substrates.js';
 import { normalizeCharacter, normalizeItemLibrary } from './characters.js';
 import { cleanRow, cleanPresets } from './dmkit.js';
+import { BAG_VERSION as _BAG_VERSION, LOG_MAX as _LOG_MAX, slug as _slug, uniqueName as _uniqueName, uniqueId as _uniqueId, emptyBag as _emptyBag } from './bagcore.js';
 
-export const BAG_VERSION=2;   /* 2 = characters (docs/design/characters-spike.md); version 1 files still load */
-
-export const LOG_MAX=200;   // roll log entries kept in the bag
-export const slug=(t,fallback)=>String(t||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40)||fallback;
-/* Names are unique within a bag (designs, and sets, each among themselves): a clash gets the next number, 'Test copy' -> 'Test copy 2'. Compared ignoring case. */
-export function uniqueName(others,name){ name=String(name||'').trim().slice(0,80); const used=new Set(others.map(x=>String(x).trim().toLowerCase())); if(!used.has(name.toLowerCase())) return name;
-  const m=name.match(/^(.*?)(?: (\d+))?$/), base=m[1]||name; let n=m[2]?+m[2]+1:2, c; do{ c=`${base.slice(0,76)} ${n++}`; }while(used.has(c.toLowerCase())); return c; }
-export function uniqueId(base,taken){ let id=base, n=2; while(taken.has(id)) id=`${base}-${n++}`; return id; }
+export const BAG_VERSION=_BAG_VERSION;
+export const LOG_MAX=_LOG_MAX;
+export const slug=_slug;
+export const uniqueName=_uniqueName;
+export const uniqueId=_uniqueId;
+export const emptyBag=_emptyBag;
 /** The lock difficulties of a saved table map: one for the map, and single doors by 'x,y' (as src/table/locks.js lockPart; this module is bundled and cannot import from src/table). */
 function lockDcsOf(m){ const ok=n=>Number.isInteger(n)&&n>=1&&n<=30, l=Object.fromEntries(Object.entries(m.lockDcs&&typeof m.lockDcs==='object'?m.lockDcs:{}).filter(([k,n])=>/^\d{1,2},\d{1,2}$/.test(k)&&ok(n)).slice(0,200)); return {...(ok(m.lockDc)?{lockDc:m.lockDc}:{}),...(Object.keys(l).length?{lockDcs:l}:{})}; }
 /** A saved table map's ways in (as src/map/entries.js entryPart). */
 function entriesOf(m){ const l=(Array.isArray(m.entries)?m.entries:[]).filter(e=>e&&Number.isInteger(e.x)&&Number.isInteger(e.y)&&e.x>=0&&e.y>=0&&e.x<80&&e.y<80).slice(0,8).map(e=>({x:e.x,y:e.y,name:String(e.name||'Entry').slice(0,30)})); return l.length?{entries:l}:{}; }
-export function emptyBag(name='My bag'){ return {format:'pretty-dice-bag', version:BAG_VERSION, name, designs:[], sets:[], characters:[], maps:[], jail:[], pending:{}, draft:null, active:{design:null,set:null,draft:false}, log:[]}; }
 export const designOK=d=>d&&d.format==='pretty-dice'&&d.version===1&&(SHAPES[d.shape]||(registerRound(d.shape)&&SHAPES[d.shape]))&&SUBSTRATES[d.substrate];
 /* Parse any bag or single-design file into a bag. Pure: touches no app state. Returns {bag, dropped:[reasons]}. */
 export function parseBag(obj){
