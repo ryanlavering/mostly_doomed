@@ -306,7 +306,7 @@ const QUEUED = 'Move queued. The DM releases it; you can take it back below the 
 export function aimSpell(t, s) { st.aim = { shape: s.shape, size: s.size, save: s.save, dc: s.dc, spell: s.name, x: null, y: null, dir: 0, cast: s }; st.sel = null; t.emit('state'); bring('[data-spellform]', 'start'); }
 /** The pane has a new width: fit the map to it at the next redraw. */
 export function refitMap() { st.autoFit = true; }
-export function mapNote(text) { st.hint = String(text || ''); bring('.mapstatus', 'nearest'); }   // the note sits right under the board: scroll just far enough to show it (run 14 P2)
+export function mapNote(text, { quiet = false } = {}) { st.hint = String(text || ''); if (!quiet) bring('.mapstatus', 'nearest'); }   // quiet: what a bot or monster did on its own must not move the page under the reader (PD-433)   // the note sits right under the board: scroll just far enough to show it (run 14 P2)
 const scrollKeyOf = m => m ? m.w + 'x' + m.h + '|' + (m.label || '') + '|' + st.roomKey : '';
 function newBoard(m) { const key = scrollKeyOf(m); if (st.scrollKey !== key) { st.scrollKey = key; st.scroll = { l: 0, t: 0 }; st.cell = NORMAL; st.autoFit = true; } }   // PD-348.17: another map opens whole. Asked before the board is drawn: asked after it, the fit waited for a second redraw, and on a quiet player's phone none came (PD-339)
 function scroller(cv, m) {
