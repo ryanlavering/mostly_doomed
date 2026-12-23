@@ -208,11 +208,18 @@ test('desktop: the left edge of the table pane drags to resize it; the width is 
   const pane = page.locator('#tabledrawer'), grip = page.getByRole('separator', { name: 'Resize the table pane' }), width = async () => Math.round((await pane.boundingBox()).width);
   expect(await width()).toBe(420);
   const drag = async to => { const g = await grip.boundingBox(); await page.mouse.move(g.x + g.width / 2, 400); await page.mouse.down(); await page.mouse.move(to, 400, { steps: 4 }); await page.mouse.up(); };
+  const mat = async () => Math.round(await page.locator('#stage').evaluate(e => e.getBoundingClientRect().right));
+  await expect.poll(mat).toBe(860);   // PD-430: the mat ends where the pane starts
   await drag(580); expect(Math.abs(await width() - 700)).toBeLessThanOrEqual(2);
+  await expect.poll(mat).toBe(700);   // a very wide pane overlaps it rather than squeeze it away
+  await page.screenshot({ path: 'test-results/shots/pd430-wide.png' });
   expect(+(await page.evaluate(() => localStorage.getItem('pd.table.width')))).toBe(await width());
   await drag(1270); expect(await width()).toBe(320);   // never too narrow to use
   await grip.press('ArrowLeft'); expect(await width()).toBe(360);
   await grip.dblclick(); expect(await width()).toBe(420);
+  await page.screenshot({ path: 'test-results/shots/pd430-docked.png' });
+  await page.getByRole('button', { name: 'Close the table' }).click(); await expect.poll(mat).toBe(1280);
+  await page.evaluate(async () => { (await import('/src/table/tablepane.js')).toggleTable(true); });
   await page.setViewportSize({ width: 390, height: 844 }); expect(await width()).toBe(390); await expect(grip).toBeHidden();   // on a phone it fills the screen, as before
 });
 
