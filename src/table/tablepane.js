@@ -7,7 +7,7 @@ import { openLoopbackRoom } from '../../lib/game_table/src/net-loopback.js';
 import { game } from './pd-game.js';
 import { renderExams } from './exam.js';
 import { projectTracker, publicCard, publicRoll, rebuildTracker } from './project.js';
-import { passivePerception, speedOf, initiativeBonus } from '../characters.js';
+import { passivePerception, speedOf, initiativeBonus, deathOf } from '../characters.js';
 import { acOf } from '../armor.js';
 /** A character's public card. AC and speed come from the sheet's own sums with the rules pack (host().defenseOf), so armor and a shield in hand count (run 10 friction 003: the table worked AC out without the pack, and every shield and armor was skipped). */
 const cardFor = ch => {
@@ -41,7 +41,7 @@ import { tickPops, forgetPops, showPops, POP_CSS } from './pops.js';
 import { activeKey, tidOf } from './encounter.js';
 import { targets as areaTargets } from '../map/template.js';
 import { host } from './host.js';
-import { deadTag } from './dead.js';
+import { deadTag, isGone } from './dead.js';
 
 const POLL_MS = 500;
 const CSS = `
@@ -175,7 +175,7 @@ function renderGame({ table: t, view, $ }) {
   { const tc = renderTries({ table: t, g, me, isDM, pd: pd(), $ }); if (tc) B.needs.push(tc); }   // PD-413
   { const vc = renderVote({ table: t, g, view, $ }); if (vc) B.needs.push(vc); }   // PD-362
   { const ex = renderExams({ table: t, g, me, isDM, pd: pd(), $ }); if (ex) B.needs.push(ex); }
-  { const nameKey = k => k[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {}).card || {}).name || '?' : k.slice(2), mineKey = k => k[0] === 'c' && g.cards[me] && g.cards[me].card.cid === k.slice(2);
+  { const nameKey = k => k[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {}).card || {}).name || (((pd() && pd().bag && pd().bag.characters) || []).find(c => c.id === k.slice(2)) || {}).name || '?' : k.slice(2), mineKey = k => k[0] === 'c' && g.cards[me] && g.cards[me].card.cid === k.slice(2);
     const dy = Object.entries(g.dying || {}).filter(([k]) => isDM || mineKey(k));   // PD-353: death saves, stabilise
     if (dy.length) B.needs.push($('div', { class: 'card', 'data-pending': dy.some(([, x]) => x.st === 'dying' && x.due) ? '' : null, 'data-dying': '' }, $('h2', {}, 'Dying'), ...dy.map(([k, x]) => {
       const c = (entryOf(g, k) || [0, { bot: false, seat: false }])[1], auto = c.bot || (c.seat && !isDM), tally = `${x.s} success${x.s === 1 ? '' : 'es'}, ${x.f} failure${x.f === 1 ? '' : 's'}`;
@@ -217,7 +217,8 @@ function renderGame({ table: t, view, $ }) {
       $('button', { class: 'small', onclick: () => t.submit('g/react', { id: o.id, take: false }) }, 'Pass'))))); }
   /* party: PD-348.14, two stable pieces. "The party" is who is in and who plays them; "Add from my bag" is what I can bring in. No dropdowns: rows with buttons, and a fold that remembers whether it is open. */
   const cards = Object.entries(g.cards);
-  const bagChars = (pd() && pd().bag && pd().bag.characters) || [], inParty = new Set(Object.values(g.cards).filter(c => !c.away).map(c => c.card.cid));
+  const allMine = (pd() && pd().bag && pd().bag.characters) || [], goneMine = c => isGone(g, 'c:' + c.id) || deathOf(c).dead;   // PD-441: dead at this table, or on the sheet
+  const bagChars = [...allMine.filter(c => !goneMine(c)), ...allMine.filter(goneMine)], inParty = new Set(Object.values(g.cards).filter(c => !c.away).map(c => c.card.cid));
   const cardOf = ch => cardFor(ch);
   const playedBy = (u, c) => c.bot ? 'a bot' : c.seat ? 'the DM' : nameOf(u);
   B.party.push($('div', { class: 'card', 'data-party': '' }, $('h2', {}, 'The party'),
@@ -232,31 +233,33 @@ function renderGame({ table: t, view, $ }) {
       return $('div', { class: 'row' }, f, $('button', { class: 'small', onclick: () => f.click() }, 'Token picture'), mine.token && mine.token.img ? $('button', { class: 'small', onclick: () => t.submit('g/token', { token: { kind: mine.token.kind || 'disc', color: mine.token.color, initial: mine.token.initial } }) }, 'Remove picture') : null); })()));
   if (pd() && typeof pd().randomCharacter === 'function') {   // PD-332/334/342: my characters, a creator round trip, quick random ones, and what the DM can seat
     const cur = LS('pd.table.cid') || '', botOn = LS('pd.table.newbot') !== '0';
-    const offers = Object.entries(g.pool || {}).filter(([cid]) => !inParty.has(cid)).map(([cid, p]) => ({ cid, card: p.card, from: nameOf(p.a) }));
+    const offers = Object.entries(g.pool || {}).filter(([cid]) => !inParty.has(cid)).map(([cid, p]) => ({ cid, card: p.card, from: nameOf(p.a), dead: isGone(g, 'c:' + cid) })).sort((a, b) => a.dead - b.dead);
     const mineLocal = bagChars.filter(c => !inParty.has(c.id) && !(g.pool && g.pool[c.id])).map(c => ({ cid: c.id, card: cardOf(c), from: 'my bag' }));
     const botBox = isDM ? $('input', Object.assign({ type: 'checkbox', 'aria-label': 'Played by a bot', onchange: ev => { try { localStorage.setItem('pd.table.newbot', ev.target.checked ? '1' : '0'); } catch {} } }, botOn ? { checked: '' } : {})) : null;
     const seat = c => t.submit('g/seat', { bot: botBox.checked, card: c.card, token: { kind: 'disc', color: hexOf(c.card.name), initial: initialOf(c.card.name) } });
     const line = c => `${c.card.species ? c.card.species + ' ' : ''}${c.card.class || c.card.cls || ''}${c.card.level ? ' ' + c.card.level : ''}`.trim();
-    const bagRow = c => { const mineNow = cur === c.id;
-      return $('div', { class: 'prow', 'data-bag': c.name }, $('div', { class: 'nm' }, $('div', {}, sheetName($, c.id, c.name + deadTag(g, 'c:' + c.id))), $('div', { class: 'st' }, `${[c.species, c.class || c.cls, c.level].filter(Boolean).join(' ')}`)),
+    const off = dead => dead ? { disabled: '', title: 'Dead. Bring them back to life to play them again.' } : {};
+    const bagRow = c => { const mineNow = cur === c.id, dead = goneMine(c);
+      return $('div', { class: 'prow', 'data-bag': c.name }, $('div', { class: 'nm' }, $('div', {}, sheetName($, c.id, c.name + deadTag(g, 'c:' + c.id, dead))), $('div', { class: 'st' }, `${[c.species, c.class || c.cls, c.level].filter(Boolean).join(' ')}`)),
         inParty.has(c.id) ? $('span', { class: 'st' }, 'in the party')
-          : isDM ? $('button', { class: 'small', 'data-bag-add': '', 'aria-label': `Add ${c.name} to the party`, onclick: () => seat({ card: cardOf(c) }) }, 'Add')
+          : isDM ? $('button', { class: 'small', ...(dead ? {} : { 'data-bag-add': '' }), 'aria-label': `Add ${c.name} to the party`, ...off(dead), onclick: () => seat({ card: cardOf(c) }) }, 'Add')
           : mineNow ? $('span', { class: 'st' }, 'you play this one')
-          : $('button', { class: 'small', 'aria-label': `Play ${c.name}`, onclick: () => { try { localStorage.setItem('pd.table.cid', c.id); } catch {} last.card = ''; t.emit('state'); } }, 'Play')); };
-    const offerRow = c => $('div', { class: 'prow', 'data-offer': c.card.name }, $('div', { class: 'nm' }, $('div', {}, c.card.name), $('div', { class: 'st' }, `offered by ${c.from} · ${line(c)}`)),
-      isDM ? $('button', { class: 'small', 'data-bag-add': '', 'aria-label': `Add ${c.card.name} to the party`, onclick: () => seat(c) }, 'Add') : null);
-    const mineRows = bagChars.map(c => $('div', { class: 'prow' }, $('div', { class: 'nm' }, sheetName($, c.id, c.name + deadTag(g, 'c:' + c.id))),
-      $('label', { class: 'st', title: 'Offer this character to tables: the DM (or a bot seat) can use it here, and it is offered automatically whenever you join a table' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': `Offer ${c.name} to tables`, onchange: ev => { try { pd().setPublic(c.id, ev.target.checked); } catch {} ev.target.checked ? t.submit('g/share', { card: cardOf(c) }) : t.submit('g/unshare', { cid: c.id }); } }, (g.pool && g.pool[c.id]) || c.public ? { checked: '' } : {})), ' offer')));
+          : $('button', { class: 'small', 'aria-label': `Play ${c.name}`, ...off(dead), onclick: () => { try { localStorage.setItem('pd.table.cid', c.id); } catch {} last.card = ''; t.emit('state'); } }, 'Play')); };
+    const offerRow = c => $('div', { class: 'prow', 'data-offer': c.card.name }, $('div', { class: 'nm' }, $('div', {}, c.card.name + deadTag(g, 'c:' + c.cid)), $('div', { class: 'st' }, `offered by ${c.from} · ${line(c)}`)),
+      isDM ? $('button', { class: 'small', 'data-bag-add': '', 'aria-label': `Add ${c.card.name} to the party`, ...off(c.dead), onclick: () => seat(c) }, 'Add') : null);
+    const mineRows = bagChars.map(c => $('div', { class: 'prow' }, $('div', { class: 'nm' }, sheetName($, c.id, c.name + deadTag(g, 'c:' + c.id, goneMine(c)))),
+      $('label', { class: 'st', title: 'Offer this character to tables: the DM (or a bot seat) can use it here, and it is offered automatically whenever you join a table' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': `Offer ${c.name} to tables`, onchange: ev => { try { pd().setPublic(c.id, ev.target.checked); } catch {} ev.target.checked ? t.submit('g/share', { card: cardOf(c) }) : t.submit('g/unshare', { cid: c.id }); } }, (g.pool && g.pool[c.id]) || c.public ? { checked: '' } : off(goneMine(c)))), ' offer')));
     B.device.push($('div', { class: 'row' },
         $('button', { class: 'small', onclick: () => showCover('Pass the device') }, 'Hand-off cover'),
         $('label', { class: 'st' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': 'Cover the screen after my turn', onchange: ev => { try { localStorage.setItem('pd.table.passafter', ev.target.checked ? '1' : '0'); } catch {} } }, LS('pd.table.passafter') === '1' ? { checked: '' } : {})), ' after my turn')));
     const open = (() => { try { const v = sessionStorage.getItem('pd.table.addbag'); return v === null ? !cards.some(([, c]) => !c.away) : v === '1'; } catch { return true; } })();   // open while nobody is in the party; after that it stays as the person left it
     B.party.push($('details', Object.assign({ class: 'card addbag', 'data-addbag': '', ontoggle: ev => { try { sessionStorage.setItem('pd.table.addbag', ev.target.open ? '1' : '0'); } catch {} } }, open ? { open: '' } : {}),
-      $('summary', {}, $('div', { class: 'between' }, $('h2', {}, 'Add from my bag'), $('span', { class: 'st' }, `${bagChars.filter(c => !inParty.has(c.id)).length + (isDM ? offers.length : 0)}`))),
+      $('summary', {}, $('div', { class: 'between' }, $('h2', {}, 'Add from my bag'), $('span', { class: 'st' }, `${bagChars.filter(c => !inParty.has(c.id) && !goneMine(c)).length + (isDM ? offers.filter(c => !c.dead).length : 0)}`))),
       $('div', { class: 'row' },
         typeof pd().newCharacter === 'function' ? $('button', { class: 'small', onclick: async () => { toggleTable(false); try { await pd().newCharacter(); } finally { toggleTable(true); } } }, 'New character') : null,
-        $('button', { class: 'small', onclick: async () => { const id = await pd().randomCharacter(), ch = pd().bag.characters.find(c => c.id === id); mapNote(`${ch ? ch.name : 'A character'} is in your bag (Bag > Characters).`); t.emit('state'); } }, 'Random character'),
+        $('button', { class: 'small', onclick: async () => { const id = await pd().randomCharacter(), ch = pd().bag.characters.find(c => c.id === id); last.made = `${ch ? ch.name : 'A character'} is in your bag.`; t.emit('state'); } }, 'Random character'),
         isDM ? $('label', { class: 'st botrow' }, botBox, ' new ones are played by a bot') : null),
+      last.made ? $('p', { class: 'muted', role: 'status', 'data-made': '' }, last.made) : null,   // said here, not under the board: that note scrolls the panel up to itself (PD-440)
       bagChars.length ? bagChars.map(bagRow) : $('p', { class: 'muted' }, 'Your bag has no characters yet. Make one above.'),
       isDM && offers.length ? $('div', {}, $('div', { class: 'st' }, 'Offered by players'), ...offers.map(offerRow)) : null,
       bagChars.length ? $('details', Object.assign({ class: 'mychars', ontoggle: ev => { try { sessionStorage.setItem('pd.table.sharing', ev.target.open ? '1' : '0'); } catch {} } }, (() => { try { return sessionStorage.getItem('pd.table.sharing') === '1'; } catch { return false; } })() ? { open: '' } : {}), $('summary', {}, $('span', {}, 'Sharing')), ...mineRows) : null));
