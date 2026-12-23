@@ -26,7 +26,7 @@ export const mayChange = (g, k, me, isDM) => isDM || (k[0] === 'c' && !!g.cards[
 export function changeHp(t, g, k, kind, n, pd, isDM, tell = null) {
   const me = t.view().me; if (!Number.isInteger(n) || n < 1 || n > 999 || !['damage', 'heal'].includes(kind) || !mayChange(g, k, me, isDM)) return '';
   const who = nameOf(g, k), word = kind === 'heal' ? `regains ${n} HP` : `takes ${n} damage`, inOrder = g.enc && g.enc.phase === 'combat' && g.enc.order.includes(k), away = k[0] === 'c' && !sheetOf(g, k, pd, me, isDM);
-  if (kind === 'heal' && ((g.dying || {})[k] || {}).st === 'dead') return `${who} is dead: healing does nothing.`;   // only the DM brings the dead back, on purpose (run 11 friction 025)
+  if (kind === 'heal' && ((g.dying || {})[k] || {}).st === 'dead') return `${who}: healing does nothing.`;   // only the DM brings the dead back, on purpose (run 11 friction 025)
   if (kind === 'heal' && noHealing(g, k)) return `${who} cannot regain HP yet (Chill Touch).`;
   if (away) { t.submit('g/fx', { key: k, ...(kind === 'heal' ? { heal: n } : { dmg: n }), label: `${who} ${word}` }); return `${who} ${word} (their player taps to apply it).`; }
   if (kind === 'heal') {

@@ -174,7 +174,7 @@ test('the DM\'s device notices a sheet at 0 HP outside a fight, once', () => {
 test('dead stays dead: HP on the sheet, healing and the next map change nothing; the DM brings them back on purpose', () => {
   const dead = { ...fight(), dying: { 'c:a': { s: 0, f: 3, st: 'dead', due: false } } }; dead.cards = { ...dead.cards, p1: { seat: true, card: dead.cards.p1.card } };
   const sheet = { id: 'a', name: 'Rook', hp: { cur: 0, max: 8 } }, pd = { bag: { characters: [sheet] }, save() {}, charOps: { hp: (id, how, n) => { sheet.hp.cur += n; return { ok: true }; } } }, sent = [], t = { view: () => ({ me: 'dm', host: 'dm', game: dead }), submit: (k, d) => sent.push([k, d.key]) };
-  expect(changeHp(t, dead, 'c:a', 'heal', 5, pd, true)).toBe('Rook is dead: healing does nothing.'); expect(sheet.hp.cur).toBe(0); expect(sent).toEqual([]);
+  expect(changeHp(t, dead, 'c:a', 'heal', 5, pd, true)).toBe('Rook (dead): healing does nothing.'); expect(sheet.hp.cur).toBe(0); expect(sent).toEqual([]);
   sheet.hp.cur = 8; tickBots(t, dead, pd, { done: '1:1:c:b' }, { delay: 1e6 }); expect(sent.filter(([k]) => k === 'g/revive')).toEqual([]);
   sheet.hp.cur = 0; bringBack(t, dead, 'c:a', pd); expect(sheet.hp.cur).toBe(1); expect(sent).toEqual([['g/revive', 'c:a']]); const up = red(dead, op('g/revive', { key: 'c:a', life: true })); expect(up.dying['c:a']).toBeUndefined(); expect(up.elog.at(-1)).toBe('Rook is brought back to life.');
   const next = red({ ...dead, dying: { ...dead.dying, 'c:b': { s: 0, f: 0, st: 'stable', due: false } } }, op('g/leave', { to: null })); expect(Object.keys(next.dying)).toEqual(['c:a']);
