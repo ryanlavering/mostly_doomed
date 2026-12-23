@@ -18,7 +18,7 @@ async function step(page, b, r, log) {
   } else if (pick < 0.50) {
     await tryDo('move', async () => { await cellAt(page, x, y); await cellAt(page, Math.floor(r() * 4), Math.floor(r() * 4)); if (r() < 0.6) await cellAt(page, x, y); });
   } else if (pick < 0.62) {
-    await tryDo('reveal-token', async () => { await cellAt(page, x, y); await btn('Reveal token').click({ timeout: 800 }); });
+    await tryDo('reveal-token', async () => { await cellAt(page, x, y); await btn('Show to players').click({ timeout: 800 }); });
   } else if (pick < 0.76) {
     await edit('paint', async () => { await ink(page, INKS[Math.floor(r() * INKS.length)]); await cellAt(page, x, y); });
   } else if (pick < 0.82) {

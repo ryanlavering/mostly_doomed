@@ -91,9 +91,9 @@ test('two phones, in a fight: no die is rolled and no action spent until the DM 
   await page.evaluate(({ id, wait }) => { const t = window.__pdTable; localStorage.setItem('pd.table.allow', JSON.stringify(wait)); localStorage.setItem('pd.table.automon', '0'); t.submit('g/place', { key: 'c:' + id, x: 1, y: 1 }); t.submit('g/place', { key: 'm:Goblin', x: 2, y: 1 }); t.submit('g/enc', {}); }, { id: cid, wait });
   const myTurn = () => page.waitForFunction(k => { const t = window.__pdTable, e = t.view().game.enc; if (!e || e.phase !== 'combat' || !t.view().game.allow) return false; if (e.order[e.turn] === k) return true; t.submit('g/endturn', {}); return false; }, 'c:' + cid, { timeout: 15000, polling: 500 });
   await myTurn(); const strip = b.locator('#tabledrawer [data-now]'), card = page.locator('#tabledrawer [data-allow]'), acted = () => b.evaluate(k => { const g = window.__pdTable.view().game; return { spent: !!(g.enc.acts[k] || {}).action, rolls: g.feed.length }; }, 'c:' + cid);
-  const before = await acted(); expect(before.spent).toBe(false); await strip.getByRole('button', { name: 'Attack', exact: true }).click();
+  const before = await acted(); expect(before.spent).toBe(false); await strip.getByRole('button', { name: /^Attack( |$)/ }).click();
   await expect(card).toContainText('Thorn: attack Goblin with Mace'); expect(await acted()).toEqual(before);
   await page.evaluate(() => window.__pdTable.submit('g/endturn', {})); await expect(b.locator('#tabledrawer [data-now] .nownote')).toContainText('Too late'); await expect(b.locator('#tabledrawer [data-now] .nownote')).toBeInViewport();   // PD-459, PD-460: a refusal shows where the actions are, in view
   await expect(card).toHaveCount(0);
-  await myTurn(); await strip.getByRole('button', { name: 'Attack', exact: true }).click(); await card.getByRole('button', { name: 'Allow' }).click(); await expect.poll(async () => (await acted()).spent, { timeout: 8000 }).toBe(true); await expect(card).toHaveCount(0);
+  await myTurn(); await strip.getByRole('button', { name: /^Attack( |$)/ }).click(); await card.getByRole('button', { name: 'Allow' }).click(); await expect.poll(async () => (await acted()).spent, { timeout: 8000 }).toBe(true); await expect(card).toHaveCount(0);
 });

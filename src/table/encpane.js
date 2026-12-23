@@ -163,10 +163,7 @@ export function renderEnc({ table: t, g, me, isDM, $ }) {
   const who = k => nameOf(g, k), pic = (k, name) => withIcon($, ((entryOf(g, k) || [])[1] || { card: {} }).card.cls, isGone(g, k), name);   // PD-443
   const mineTok = Object.keys(g.pos).filter(k => k[0] === 'c' && (isDM || mineKey(g, me, k))), near = l => mineTok.find(k => Math.max(Math.abs(g.pos[k].x - l.x), Math.abs(g.pos[k].y - l.y)) <= (g.pos[k].sz || 1));
   const openLook = l => (g.exams || []).some(x => x.item === l.id);
-  const freeBtn = (l, k) => {
-    const fight = e.phase === 'combat' && l.kind === 'npc', act = fight && e.order[e.turn], by = fight ? (mineTok.includes(act) && Math.max(Math.abs(g.pos[act].x - l.x), Math.abs(g.pos[act].y - l.y)) <= (g.pos[act].sz || 1) ? act : null) : k, spent = by && fight && (e.acts[by] || {}).action, why = fight && !by ? 'On the turn of a character next to them' : spent ? 'The action is already used' : offWhy(g, 'object', isDM);
-    return $('button', Object.assign({ class: 'small', title: why || (fight ? 'Uses the action' : ''), onclick: () => askFirst(t, { type: 'object', key: by, text: `${who(by)}: ${l.kind === 'npc' ? 'free' : 'take'} ${l.label}` }, () => t.submit('g/take', { id: l.id, key: by })) }, why ? { disabled: '' } : {}), l.kind === 'npc' ? (fight ? 'Free (action)' : 'Free') : 'Take');
-  };
+  const freeBtn = (l, k) => { const r = lootDo(t, g, l, k, me, isDM); return $('button', Object.assign({ class: 'small', title: r.title, onclick: r.run }, r.why ? { disabled: '' } : {}), r.label); };
   const handsFull = k => { const pd = host(); if (!pd || !pd.handsOf || k[0] !== 'c') return false; return (pd.handsOf(k.slice(2)) || []).filter(x => x.state === 'held').reduce((n, x) => n + (x.need || 1), 0) >= 2; };   // carrying someone takes a hand (run 9); a sheet on another device is not known here
   const sip = k => {   // a healing potion between fights (run 11): only on the device that holds the sheet, and only when hurt
     const pd = host(), cid = k.slice(2), find = () => pd && ((pd.bag || {}).characters || []).find(c => c.id === cid), ch = find(), hp = () => { const c = find(); return c.hp.cur ?? c.hp.max; };   // looked up each time: using an item replaces the record
@@ -252,19 +249,32 @@ export function renderFx({ table: t, g, me, isDM, pd, $ }) {
 /** The same line several times in a row is told once, with how often. */
 export const tellTimes = msgs => msgs.reduce((out, m) => { const o = out[out.length - 1]; if (o && o.m === m) o.n++; else out.push({ m, n: 1 }); return out; }, []).map(({ m, n }) => n > 1 ? `${m} (${n} times)` : m);
 /** PD-346: doors next to my characters (open, close, try the lock) and a search for secret doors; the DM's device settles each request. */
+/** Taking a reward, or freeing a captive, as `k` who stands next to it: {label, why, title, run}. In a fight a captive is freed on the turn of one next to them, with the action (PD-363). */
+export function lootDo(t, g, l, k, me, isDM) {
+  const e = g.enc, mineTok = Object.keys(g.pos).filter(x => x[0] === 'c' && (isDM || mineKey(g, me, x)));
+  const fight = !!e && e.phase === 'combat' && l.kind === 'npc', act = fight && e.order[e.turn], by = fight ? (mineTok.includes(act) && Math.max(Math.abs(g.pos[act].x - l.x), Math.abs(g.pos[act].y - l.y)) <= (g.pos[act].sz || 1) ? act : null) : k;
+  const spent = by && fight && (e.acts[by] || {}).action, why = fight && !by ? 'On the turn of a character next to them' : spent ? 'The action is already used' : offWhy(g, 'object', isDM);
+  return { label: l.kind === 'npc' ? (fight ? 'Free (action)' : 'Free') : 'Take', why, title: why || (fight ? 'Uses the action' : ''), run: () => askFirst(t, { type: 'object', key: by, text: `${nameOf(g, by)}: ${l.kind === 'npc' ? 'free' : 'take'} ${l.label}` }, () => t.submit('g/take', { id: l.id, key: by })) };
+}
+/** Opening, shutting or picking the door at x,y as `k` who stands next to it: {act, why, run}, or null when there is no door there. */
+export function doorDo(t, g, k, x, y, isDM) {
+  const kind = g.map.cells[y * g.map.w + x], act = kind === 'D' ? 'open' : kind === 'O' ? 'close' : kind === 'L' ? 'unlock' : null; if (!act) return null;
+  const off = offWhy(g, 'object', isDM), sent = (g.dreq || []).some(r => r.key === k && r.act === act && r.x === x && r.y === y);
+  const blocked = act === 'close' && Object.values(g.pos).some(q => x >= q.x && x < q.x + (q.sz || 1) && y >= q.y && y < q.y + (q.sz || 1));   // someone stands in the doorway: it cannot be shut
+  const noAct = act === 'unlock' && g.enc && g.enc.phase === 'combat' && (activeKey(g) !== k || !!(g.enc.acts[k] || {}).action);
+  return { act, blocked, why: blocked ? 'Someone is standing in the doorway' : noAct ? 'Picking a lock takes your action, on your turn' : off || (sent ? 'Asked: waiting for the DM\'s device' : ''),
+    run: () => askFirst(t, { type: 'object', key: k, text: `${nameOf(g, k)}: ${act} the door at ${x},${y}` }, () => t.submit('g/dreq', { key: k, act, x, y, ...(act === 'unlock' ? { mod: lockBonus((host() || {}).bag, k) } : {}) })) };
+}
 export function renderDoors({ table: t, g, me, isDM, $ }) {
   if (!g.map) return null;
-  const off = offWhy(g, 'object', isDM);   // PD-425
   const toks = Object.keys(g.pos).filter(k => k[0] === 'c' && !isOut(g, k) && (isDM || mineKey(g, me, k))), rows = [], pending = new Set((g.dreq || []).map(r => r.key + r.act + r.x + r.y));
   for (const k of toks) {
     const p = g.pos[k], who = nameOf(g, k);
     for (let y = p.y - 1; y <= p.y + (p.sz || 1); y++) for (let x = p.x - 1; x <= p.x + (p.sz || 1); x++) {
       if (x < 0 || y < 0 || x >= g.map.w || y >= g.map.h) continue;
-      const kind = g.map.cells[y * g.map.w + x], act = kind === 'D' ? 'open' : kind === 'O' ? 'close' : kind === 'L' ? 'unlock' : null; if (!act) continue;
-      const blocked = act === 'close' && Object.values(g.pos).some(q => x >= q.x && x < q.x + (q.sz || 1) && y >= q.y && y < q.y + (q.sz || 1));   // someone stands in the doorway: it cannot be shut
-      const noAct = act === 'unlock' && g.enc && g.enc.phase === 'combat' && (activeKey(g) !== k || !!(g.enc.acts[k] || {}).action);
+      const r = doorDo(t, g, k, x, y, isDM); if (!r) continue; const kind = g.map.cells[y * g.map.w + x];
       rows.push($('div', { class: 'prow' }, $('div', { class: 'nm' }, `${who}: ${kind === 'D' ? 'closed door' : kind === 'O' ? 'open door' : 'locked door'} at ${x},${y}`),
-        $('button', { class: 'small', disabled: blocked || noAct || off || pending.has(k + act + x + y) ? '' : null, title: blocked ? 'Someone is standing in the doorway' : noAct ? 'Picking a lock takes your action, on your turn' : off || null, onclick: () => askFirst(t, { type: 'object', key: k, text: `${who}: ${act} the door at ${x},${y}` }, () => t.submit('g/dreq', { key: k, act, x, y, ...(act === 'unlock' ? { mod: lockBonus((host() || {}).bag, k) } : {}) })) }, act === 'open' ? 'Open' : act === 'close' ? (blocked ? 'Close (occupied)' : 'Close') : 'Try the lock')));
+        $('button', { class: 'small', disabled: r.why ? '' : null, title: r.why || null, onclick: r.run }, r.act === 'open' ? 'Open' : r.act === 'close' ? (r.blocked ? 'Close (occupied)' : 'Close') : 'Try the lock')));
     }
   }
   const search = toks.length ? $('div', { class: 'row' }, ...toks.map(k => $('button', { class: 'small', disabled: pending.has(k + 'search' + g.pos[k].x + g.pos[k].y) ? '' : null, onclick: () => t.submit('g/dreq', { key: k, act: 'search' }) }, toks.length > 1 ? `${nameOf(g, k)} searches` : 'Search for secret doors'))) : null;

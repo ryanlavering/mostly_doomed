@@ -9,12 +9,13 @@ import { fillParty, PARTY_SIZE } from './party.js';
 import { activeKey } from './encounter.js';
 import { plays } from './now.js';
 import { takeButton, foldable, foldBox } from './watch.js';
+import { aimButtons, foeCard } from './aim.js';
 import { host } from './host.js';
 
 /** The limits of section 8, held by tests/table-home.spec.mjs. */
 export const MAX_BUTTONS = 4, MAX_MENU = 8;
 const MENU = [['party', 'Party', '🧑‍🤝‍🧑'], ['log', 'What happened', '📜'], ['edit', 'Edit the map', '🖌️', 'dm'], ['shown', 'What is shown', '👁️', 'dmmap'], ['snaps', 'Go back in time', '↶', 'dmmap'], ['ask', 'Ask or offer', '💬'], ['people', 'People', '👥'], ['settings', 'Settings', '⚙️']];
-const TITLE = { menu: 'Menu', party: 'Party', log: 'What happened', shown: 'What is shown', snaps: 'Go back in time', ask: 'Ask or offer', people: 'People', settings: 'Settings', turns: 'Turn order', more: 'More', member: 'Character', roll: 'Roll the scene' };
+const TITLE = { menu: 'Menu', party: 'Party', log: 'What happened', shown: 'What is shown', snaps: 'Go back in time', ask: 'Ask or offer', people: 'People', settings: 'Settings', turns: 'Turn order', more: 'More', member: 'Character', foe: 'Foe', roll: 'Roll the scene' };
 /* the names the folded sections had before PD-460: tests and habits still find a section by them */
 const OLD = { party: 'party', settings: 'tools', shown: 'shown', snaps: 'snaps', log: 'rolls', people: 'device' };
 const TALL = new Set(['log', 'turns', 'party', 'roll', 'more']);
@@ -53,7 +54,7 @@ if (typeof document !== 'undefined') {
 /** Draw the table's present moment. `parts`: {board (the mappane's parts), tools, shown, B (tablepane's cards by band), nowOpts}. */
 export function drawHome({ t, g, view, me, isDM, $, B, board, tools, shown, nowOpts }) {
   if (!ui) { ui = build($); ui.home.takeRoster = takeRoster; } ctx = { t };
-  const now = nowParts({ table: t, g, me, isDM, $, opts: nowOpts }), stage = now.stage, m = board || null;
+  const m = board || null, aim = (m && m.aim) || null, now = nowParts({ table: t, g, me, isDM, $, opts: { ...nowOpts, aim } }), stage = now.stage;
   const names = u => (view.members.find(x => x.uid === u) || {}).name || 'away';
   const who = g.enc && g.enc.phase === 'combat' && !g.enc.defeat ? activeKey(g) : '';
   const questions = [...now.asks, ...B.needs], waiting = !g.halt && (now.asks.length > 0 ? (isDM) : false) || B.needs.some(n => n.hasAttribute && n.hasAttribute('data-pending'));
@@ -74,6 +75,9 @@ export function drawHome({ t, g, view, me, isDM, $, B, board, tools, shown, nowO
   /* actions */
   const sel = row.sel && members(g).find(x => x.key === row.sel), selHp = sel && (sel.c ? sel.c.card.hp : sel.npc.hp);
   const text = $('span', { class: 'nowtext' }, sel ? `${sel.name}${selHp ? `: ${selHp.cur}/${selHp.max} HP` : ''}` : now.text);
+  /* PD-462: what the map says about the tapped thing is the hint, in place of the usual line */
+  const told = !sel && m && m.status && m.said && m.status.childNodes.length && !now.asks.length && !now.foeAim ? m.status : null;
+  if (!told && m && m.status) m.status.classList.add('aside');
   const b = (label, onclick, attrs = {}) => $('button', Object.assign({ type: 'button', onclick }, attrs), label);
   let buttons = now.buttons;
   const setup = stage === 'party' || stage === 'scene', canRoll = isDM && B.roll.length > 0;
@@ -86,7 +90,9 @@ export function drawHome({ t, g, view, me, isDM, $, B, board, tools, shown, nowO
     else buttons = [...buttons, canRoll ? b('Roll the scene', () => openSheet('roll')) : null, b('Set up…', () => openSheet('turns'))].filter(Boolean);
   } else if (stage === 'party' && !g.cards[me]) buttons = [b('Pick a character', () => openSheet('party'), { class: 'primary' })];
   if (B.next && canRoll && !setup) buttons = [b('Next adventure', () => openSheet('roll'), { class: 'primary' }), ...buttons].slice(0, MAX_BUTTONS);
-  let hint = $('div', { class: 'ahint' + (waiting ? ' need' : '') }, waiting ? $('span', { class: 'aflag', 'aria-hidden': 'true' }, '!') : null, $('div', { class: 'ht' }, text, now.left ? $('small', {}, now.left) : null));
+  let hint = $('div', { class: 'ahint' + (waiting ? ' need' : '') }, waiting ? $('span', { class: 'aflag', 'aria-hidden': 'true' }, '!') : null, $('div', { class: 'ht' }, told || text, now.left ? $('small', {}, now.left) : null));
+  const aimed = sel ? null : aimButtons({ t, g, me, isDM, $, aim, mine: now.mine || now.monMine });
+  if (aimed) buttons = aimed.filter(Boolean);
   if (sel) {
     const to = takeOverOf(g, isDM, sel.key);
     buttons = [to ? b(to.label, () => t.submit('g/autoplay', { cid: sel.key.slice(2), on: to.on }), { title: to.title }) : null,
@@ -94,7 +100,7 @@ export function drawHome({ t, g, view, me, isDM, $, B, board, tools, shown, nowO
   }
   buttons = buttons.slice(0, MAX_BUTTONS);
   const status = m && m.status, form = m && m.form, said = status && (m.said || !!status.querySelector('button'));
-  const content = [hint, ...now.notes, ...now.hands, now.waitLine, ...questions, ...now.readies, ...now.extras, status, form, ...B.later];
+  const content = [hint, ...now.notes, ...now.hands, now.waitLine, ...questions, ...now.readies, ...now.extras, told ? null : status, form, ...B.later];
   put(ui.scroll, content); put(ui.btns, buttons);
   const show = !!(buttons.length || questions.length || B.later.length || now.hands.length || now.readies.length || now.notes.length || said || form || setup || stage === 'explore' || g.halt);
   ui.act.dataset.stage = stage; ui.act.className = 'hact' + (show ? '' : ' off') + (now.mine ? ' mine' : '') + (waiting ? ' need' : ''); ui.mid.classList.toggle('acting', show);
@@ -116,7 +122,7 @@ function drawSheets({ t, g, view, me, isDM, $, B, now, m, tools, shown, waiting,
     menu: menu(), party: [...B.party, ...B.held, ...(B.maps || []), ...B.tracker], log: id === 'log' ? [fullLog(t, $, cur.arg), ...B.rolls] : B.rolls,
     shown, snaps: B.snaps, ask: B.ask, people: B.device, settings: [...tools, ...B.rules],
     turns: [...encounter, ...B.idle, id !== 'more' && area ? area : null], more: id !== 'more' ? [] : [...now.more, area, $('button', { type: 'button', class: 'mi', onclick: () => pushSheet('turns') }, 'Doors, loot and everyone\'s turn ›')],
-    member: id === 'member' ? memberCard({ table: t, g, me, isDM, $, key: cur.arg }) : [], roll: B.roll,
+    member: id === 'member' ? memberCard({ table: t, g, me, isDM, $, key: cur.arg, aim: m && m.aim }) : [], foe: id === 'foe' ? foeCard({ table: t, g, me, isDM, $, key: cur.arg, aim: m && m.aim }) : [], roll: B.roll,
   };
   for (const [key, nodes] of Object.entries(bodies)) {
     let s = ui.secs.get(key); if (!s) { s = $('section', { 'data-sheet': key, ...(OLD[key] ? { 'data-more': OLD[key] } : {}) }); ui.secs.set(key, s); ui.body.append(s); }
@@ -124,7 +130,7 @@ function drawSheets({ t, g, view, me, isDM, $, B, now, m, tools, shown, waiting,
   }
   ui.box.hidden = ui.veil.hidden = !cur; ui.box.classList.toggle('tall', TALL.has(id));
   if (!cur) return;
-  const title = id === 'member' ? (members(g).find(x => x.key === cur.arg) || {}).name || TITLE.member : id === 'turns' ? (g.enc ? (g.enc.phase === 'combat' ? 'Turn order' : 'Here') : g.map ? 'Set the scene' : 'Party') : TITLE[id];
+  const title = id === 'foe' ? cur.arg.slice(2) : id === 'member' ? (members(g).find(x => x.key === cur.arg) || {}).name || TITLE.member : id === 'turns' ? (g.enc ? (g.enc.phase === 'combat' ? 'Turn order' : 'Here') : g.map ? 'Set the scene' : 'Party') : TITLE[id];
   ui.h.textContent = title; ui.box.setAttribute('aria-label', title); ui.back.hidden = sheetDepth() < 2;
   ui.x.setAttribute('aria-label', id === 'log' ? 'Close the log' : 'Close this sheet');
   if (ui.last !== id) { ui.last = id; ui.body.scrollTop = 0; if (id === 'log') requestAnimationFrame(() => { const at = ui.body.querySelector('.tlone.on'); if (at) at.scrollIntoView({ block: 'nearest' }); }); }
@@ -153,13 +159,12 @@ export const HOME_CSS = `
 #tabledrawer .hover [data-describing]{margin:4px}#tabledrawer .hover [data-layers-off]{margin:4px;padding:4px 8px;border-radius:8px;background:#1d2026e6;font-size:14px;align-items:center}
 #tabledrawer [data-playerview]{background:#c77dff;color:#160a22;padding:6px 8px;font-size:14px}#tabledrawer [data-playerview] select{flex:1;min-width:0;padding:6px;color:var(--gt-fg)}#tabledrawer [data-playerview] button{color:var(--gt-fg)}
 #tabledrawer .hmap.see::after{content:'';position:absolute;inset:0;border:3px solid #7cc4ff;pointer-events:none;z-index:2}
-#tabledrawer .oanote{position:absolute;z-index:2}
 #tabledrawer .hdeck{flex:none;position:relative;background:var(--gt-bg);border-top:1px solid var(--gt-line);padding-bottom:env(safe-area-inset-bottom,0px);z-index:3}
 #tabledrawer .hmid{height:150px;position:relative;display:flex;flex-direction:column}
 #tabledrawer .hlog{flex:1;min-height:0;overflow:clip;padding:0 6px;touch-action:none}
 /* PD-461: watching, the log folds to one line and the map has the room; what a tap opens then floats over the map's foot, so the map stays put */
 #tabledrawer .hmid.folded{height:44px}#tabledrawer .hmid.folded .hlog{height:43px}#tabledrawer .htop .take{flex:none;max-width:104px;height:40px;padding:0 8px;border-radius:9px;border:1px solid #47618a;background:#1c2a3f;color:inherit;font-size:14px;line-height:16px;font-weight:600}#tabledrawer .take small{display:block;font-size:14px;font-weight:400;color:#9ecbff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#tabledrawer .hmid.acting .hlog{flex:none;height:43px}
-#tabledrawer .hact{position:absolute;left:0;right:0;bottom:0;min-height:107px;max-height:min(58dvh,360px);box-sizing:border-box;display:flex;flex-direction:column;gap:4px;padding:3px 6px 5px;background:var(--gt-bg)}
+#tabledrawer .hact{position:absolute;left:0;right:0;bottom:0;min-height:107px;max-height:min(58dvh,360px);box-sizing:border-box;display:flex;flex-direction:column;gap:3px;padding:2px 6px 4px;background:var(--gt-bg)}
 #tabledrawer .hact:not(:has(.card)){max-height:150px}
 #tabledrawer .hact.mine{background:linear-gradient(#ffd16618,#ffd16618),var(--gt-bg)}#tabledrawer .hact.need{background:#4a390f;box-shadow:0 -6px 16px #000a}#tabledrawer .hact.off{display:none}
 #tabledrawer[data-mode=design] .hact{background:#241d10}
@@ -169,11 +174,9 @@ export const HOME_CSS = `
 #tabledrawer .abtns{flex:none;display:flex;gap:6px}#tabledrawer .abtns:empty{display:none}
 #tabledrawer .home .abtns button{flex:1 1 0;min-width:0;height:48px;padding:0 3px;border-radius:10px;font-size:15px;line-height:1.1;overflow:hidden}#tabledrawer .abtns button small{display:block;font-size:13px;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #tabledrawer .ascroll p{margin:2px 0}#tabledrawer .ascroll .card{margin:4px 0;padding:6px 8px}#tabledrawer .ascroll .card h2{font-size:15px;margin:0 0 2px}#tabledrawer .ascroll .row{margin-top:4px;flex-wrap:wrap}
-#tabledrawer .ascroll .nowattack .arow{display:flex;gap:6px;align-items:center}#tabledrawer .ascroll .nowattack select{flex:1;min-width:0;width:auto;padding:4px 6px}#tabledrawer .ascroll>.nowattack>small:not(.warn){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-/* the newest line of the log stays readable over the buttons: with nothing to choose the attack button says it all; with a picker the words go on one line */
-#tabledrawer .ascroll>.nowattack:not(:has(select,.warn)){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-#tabledrawer .hact:has(.nowattack select) .ahint{min-height:0}#tabledrawer .hact:has(.nowattack select) .ht{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:8px}#tabledrawer .home .hact:has(.nowattack select) .abtns button{height:42px}
+#tabledrawer .readybox .nowattack .arow{display:flex;gap:6px;align-items:center}#tabledrawer .readybox .nowattack select{flex:1;min-width:0;width:auto;padding:4px 6px}
 #tabledrawer .ascroll .mapstatus:empty{display:none}
+#tabledrawer .ahint .mapstatus p{margin:0;color:inherit;font-size:15px;line-height:17px}#tabledrawer .ahint .ht{line-height:16px}#tabledrawer .ahint small{line-height:16px}#tabledrawer .ahint .mapstatus .row{margin:2px 0}#tabledrawer .ahint .ht:has(.mapstatus)>small{display:none}
 /* while an area is being aimed the squares must stay free to tap: the form keeps to the fixed height and scrolls there, its Cast and Cancel always in view */
 #tabledrawer .hact:has([data-spellform]){min-height:150px;max-height:150px}#tabledrawer .hact:has([data-spellform]) :is(.ahint,[data-spellform] h2){display:none}#tabledrawer .hact [data-spellform]{border:0;background:none;padding:0;margin:0}#tabledrawer .hact [data-spellform] .row:last-child{position:sticky;bottom:0;background:var(--gt-bg)}
 #tabledrawer .hrowslot{border-top:1px solid var(--gt-line)}
@@ -195,7 +198,7 @@ export const HOME_CSS = `
 #tabledrawer .sbody{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:2px 10px calc(12px + env(safe-area-inset-bottom,0px))}
 #tabledrawer .sbody section>.card{margin:0 0 8px}
 #tabledrawer .menulist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}#tabledrawer .home .mi{display:flex;align-items:center;gap:8px;min-height:48px;padding:6px 10px;text-align:left;border-radius:10px;width:100%}#tabledrawer .home .mout{width:100%;min-height:44px;margin-top:8px;border:0;background:none;color:var(--gt-mut)}#tabledrawer .mi .ic{flex:none;width:22px;text-align:center}
-@media (max-width:350px){#tabledrawer .home .abtns button{font-size:14px;flex:1 1 auto;padding:0 2px}#tabledrawer .abtns{gap:4px}#tabledrawer .hparty{gap:3px;padding:4px 3px}#tabledrawer .home .mem{padding:2px 3px}#tabledrawer .mem:not(.one) .mx{display:none}#tabledrawer .mem .mnm{letter-spacing:-.4px}}
+@media (max-width:350px){#tabledrawer .home .abtns button{font-size:14px;flex:1 1 auto;min-width:min-content;padding:0 2px}#tabledrawer .abtns{gap:4px}#tabledrawer .hparty{gap:3px;padding:4px 3px}#tabledrawer .home .mem{padding:2px 3px}#tabledrawer .mem:not(.one) .mx{display:none}#tabledrawer .mem .mnm{letter-spacing:-.4px}}
 @container (min-width:760px){
  #tabledrawer .hbody{flex-direction:row}
  #tabledrawer .hdeck{width:350px;display:flex;flex-direction:column;border-top:0;border-left:1px solid var(--gt-line)}

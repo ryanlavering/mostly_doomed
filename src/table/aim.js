@@ -1,0 +1,80 @@
+/* PD-462: a tap aims, a button acts (docs/design/table-panel-mobile.md, section 4): the buttons for what is aimed at on the map, and the way to get there. No rules of its own:
+   moving, doors, rewards, captives, showing and hiding are the map's, encpane's and attack's. `aim` is what mappane.js says is aimed at. */
+import { findPath } from '../map/path.js';
+import { isAlly } from './npc.js';
+import { activeKey } from './encounter.js';
+import { nameOf } from './now.js';
+import { takeOverOf, members, memberCard } from './partyrow.js';
+import { lootDo, doorDo, condPick } from './encpane.js';
+import { hpControl, openHp } from './hppane.js';
+import { host } from './host.js';
+import { openSheet } from './sheets.js';
+
+/** The cheapest way for `key` to a square within `cells` squares of `to` ({x, y, sz}) that `ok` accepts: {x, y, path, ft}, or null. */
+export function approach(g, key, aim, to, cells = 1, ok = () => true) {
+  const me = g.pos[key]; if (!me) return null; const sz = me.sz || 1, far = to.sz || 1, others = aim.others(key), [diag, diagN] = aim.diag(key);
+  let best = null;
+  for (let y = to.y - cells - sz + 1; y < to.y + far + cells; y++) for (let x = to.x - cells - sz + 1; x < to.x + far + cells; x++) {
+    if (x < 0 || y < 0 || x >= aim.map.w || y >= aim.map.h || !ok({ x, y })) continue;
+    const r = findPath(aim.map, me, { x, y }, others, diag, diagN);
+    if (r && r.path && r.path.length && (!best || r.ft < best.ft)) best = { x, y, path: r.path, ft: r.ft };
+  }
+  return best;
+}
+
+const first = n => n.split(' ')[0];
+/** The buttons for what is aimed at, or null when the usual ones stand (nothing aimed, a foe aimed on your own turn, your own token). `mine`: this person acts for whoever is up. */
+export function aimButtons({ t, g, me, isDM, $, aim, mine }) {
+  if (!aim || g.halt) return null;
+  const b = (label, onclick, attrs = {}) => $('button', Object.assign({ type: 'button', onclick }, attrs), label);
+  const off = why => (why ? { disabled: '', title: why } : {});
+  const let_go = (word = 'Cancel') => b(word, aim.clear);
+  const q = aim.thing;
+  if (q) {
+    const go = aim.dest && aim.dest.path ? b(`Go ${aim.dest.ft} ft`, aim.go) : null, k = aim.near;
+    if (!k) {
+      const who = aim.meant, way = who && aim.mayWalk(who) ? approach(g, who, aim, q) : null;
+      return [way ? b('Walk to it', () => aim.walk(who, way), { class: 'primary', title: `${way.ft} ft` }) : null, let_go()];
+    }
+    if (q.door) { const r = doorDo(t, g, k, q.x, q.y, isDM); if (!r) return [go, let_go()];
+      return [b(r.act === 'open' ? 'Open' : r.act === 'close' ? 'Close' : 'Unlock', () => { r.run(); aim.clear(); }, { class: 'primary', ...off(r.why) }), go, let_go()]; }
+    const l = (g.loot || []).find(x => x.id === q.loot); if (!l) return null;
+    const act = lootDo(t, g, l, k, me, isDM), looking = (g.exams || []).some(x => x.item === l.id), dead = l.kind === 'npc' && l.ds && l.ds.st === 'dead';
+    return [dead ? null : b(l.kind === 'npc' ? 'Free' : 'Take it', () => { act.run(); aim.clear(); }, { class: 'primary', ...off(act.why) }),
+      looking ? null : b('Examine', () => { t.submit('g/exam', { id: l.id, key: k }); aim.clear(); }), let_go()];
+  }
+  if (aim.hidden && aim.sel) { const k = aim.sel;
+    return [b('Show to players', () => aim.show(k), { class: 'primary' }), k[0] === 'm' ? b('HP and more', () => openFoe(k)) : null, b('Move', () => aim.moveHint(k)), b('Close', aim.clear)]; }
+  if (aim.dest) {
+    if (!aim.dest.path && !aim.dest.dark) return null;
+    const d = aim.danger;
+    return [b(`Go ${aim.dest.ft} ft`, aim.go, { class: 'primary' }), d ? b(d.spent ? 'No action left' : 'Disengage', () => t.submit('g/act', { key: d.key, act: 'disengage', tell: true }), off(d.spent ? 'Disengage takes the action, and it is already used' : '')) : null, let_go()];
+  }
+  const k = aim.peek || aim.sel; if (!k || !g.pos[k]) return null;
+  const up = g.enc && g.enc.phase === 'combat' ? activeKey(g) : '';
+  if (mine && (k === up ? !(isDM && k[0] === 'm') : (k[0] === 'm') !== (up[0] === 'm'))) return null;   // your own turn: whoever is aimed at is the target; the DM's tap on the monster up is about the monster
+  if (k[0] === 'm') return isDM ? [b('HP and more', () => openFoe(k), { class: 'primary' }), aim.sel && !isAlly(k) ? b('Hide', () => aim.hide(k), { 'aria-label': 'Hide token', title: 'Players no longer see it; it stays where it stands' }) : null, aim.sel ? b('Move', () => aim.moveHint(k)) : null, b('Close', aim.clear)] : [b('Close', aim.clear)];
+  const m = members(g).find(x => x.key === k); if (!m) return null;
+  const to = takeOverOf(g, isDM, k);
+  return [b(`${first(m.name)}'s card`, () => openSheet('member', k), { class: 'primary' }), to ? b(to.label, () => t.submit('g/autoplay', { cid: k.slice(2), on: to.on }), { title: to.title }) : null, b('Close', aim.clear, { 'aria-label': `Stop looking at ${m.name}` })];
+}
+
+/* ---- the DM's card of a foe (a sheet) ---- */
+export const openFoe = k => { openHp(k); openSheet('foe', k); };
+/** HP, conditions, down or fled, off the map. A hidden one's numbers are changed on this device alone: nothing about it goes to the table. */
+export function foeCard({ table: t, g, me, isDM, $, key, aim }) {
+  if (!isDM || !key) return [];
+  const name = nameOf(g, key), shown = !!g.pos[key], e = g.enc, down = !!(e && e.down && e.down[key]), fight = !!(e && e.phase === 'combat' && (e.order || []).includes(key));
+  const row = (((host() || {}).bag || {}).init || {}).rows, r = (row || []).find(x => x.name === key.slice(2));
+  let hp = [];
+  if (shown) { const [btn, edit] = hpControl({ table: t, g, me, isDM, pd: host(), $ }, key); hp = [btn ? $('div', { class: 'row' }, btn) : null, edit]; }
+  else if (r && r.hp) {
+    const inp = $('input', { type: 'number', inputmode: 'numeric', min: '1', max: '999', placeholder: 'How much', 'aria-label': `Amount for ${name}`, 'data-keep': 'hp:' + key, style: 'width:7em' });
+    const go = sign => { const n = Number(inp.value); if (!Number.isInteger(n) || n < 1 || n > 999) { inp.focus(); return; } inp.value = ''; r.hp.cur = Math.max(0, Math.min(r.hp.max, r.hp.cur + sign * n)); host().save(); t.emit('state'); };
+    hp = [$('p', {}, `HP ${r.hp.cur}/${r.hp.max}`), $('div', { class: 'row', 'data-hpedit': key }, inp, $('button', { class: 'small', onclick: () => go(-1) }, 'Damage'), $('button', { class: 'small', onclick: () => go(1) }, 'Heal'))];
+  }
+  return [$('div', { class: 'card', 'data-foe': key }, $('h2', {}, name), r && r.ac ? $('p', { class: 'muted' }, `AC ${r.ac}${shown ? '' : ' · hidden from players'}`) : shown ? null : $('p', { class: 'muted' }, 'Hidden from players'), ...hp,
+    $('div', { class: 'row' }, shown && fight && !down ? condPick({ t, g, $ }, key) : null,
+      shown && fight && !down ? $('button', { class: 'small', onclick: () => t.submit('g/down', { key, ...(r && r.hp && r.hp.cur > 0 ? { fled: true } : {}) }) }, 'Down / fled') : null,
+      aim && aim.remove ? $('button', { class: 'small', 'aria-label': 'Remove token', onclick: () => aim.remove(key) }, 'Remove from the map') : null))];
+}
