@@ -1,7 +1,7 @@
 ---
 id: PD-435
 title: 'Clicking a character name opens their sheet'
-status: To Do
+status: Needs Review
 assignee: []
 created_date: '2026-12-23T01:30:00Z'
 labels:
