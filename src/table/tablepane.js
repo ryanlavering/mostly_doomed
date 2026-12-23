@@ -16,6 +16,7 @@ const cardFor = ch => {
   return publicCard(ch, { ac: d.ac, hp: ch.hp && { cur: ch.hp.cur ?? ch.hp.max, max: ch.hp.max }, conds: ch.conditions, pp: passivePerception(ch), speed: d.speed, init: initiativeBonus(ch) });
 };
 import { renderMap, refitMap, publishMap, revealDue, autoReveal, resolveDoors, bgWhisper, exportLocal, importLocal, loadLocal, hiddenRowsOf, clearLocal, syncRoom, monsterWithheld, noteWithheld, mapNote, creep, lurkRoll, lurkTick } from '../map/mappane.js';
+import { renderSceneRoll, SCENE_CSS } from './scenepane.js';
 import { renderEnc, renderFx, renderDoors, rollInitiative, tickEntry, tickTracker, autopilotOn } from './encpane.js';
 import { renderXp, tickFx } from './xppane.js';
 import { tickLoot } from './loot.js';
@@ -184,6 +185,7 @@ function renderGame({ table: t, view, $ }) {
       return $('div', { class: 'prow', 'data-dying-key': k }, $('div', { class: 'nm' }, x.st === 'stable' ? `${nameKey(k)} is stable (unconscious).` : x.st === 'dead' ? `${nameKey(k)} is dead.` : `${nameKey(k)} is dying: ${tally}.${x.due ? (auto ? ' Rolling…' : ' A death save is due.') : ' Next save on their turn.'}`),
         x.st === 'dying' ? $('div', { class: 'row' }, x.due && !auto ? $('button', { class: 'small primary', onclick: () => t.submit('g/dsave', { key: k, n: 1 + Math.floor(Math.random() * 20) }) }, 'Roll death save') : null, isDM ? $('button', { class: 'small', onclick: () => t.submit('g/stabilize', { key: k }) }, 'Stabilise') : null) : x.st === 'dead' && isDM ? $('div', { class: 'row' }, $('button', { class: 'small', onclick: () => bringBack(t, t.view().game, k, pd()) }, 'Bring back to life')) : null);
     }))); }
+  if (isDM && !g.enc && typeof (host() || {}).monsterPool === 'function') B.stage.push(renderSceneRoll({ table: t, g, $ }));   // PD-450
   { const ec = renderEnc({ table: t, g, me, isDM, $ }); if (ec) B.stage.push(ec); }
   { const dc = renderDoors({ table: t, g, me, isDM, $ }); if (dc) B.stage.push(dc); }
   /* spell areas (5.3e): who is hit, who has saved. Rolling goes through the 5.0 hook when it exists, never automatically (JC-138/139); until then the owner or DM marks pass/fail by hand */
@@ -418,7 +420,7 @@ function widthGrip(d) {
 }
 export function toggleTable(force) {
   if (!drawer) {
-    const st = document.createElement('style'); st.textContent = CSS + POP_CSS; document.head.append(st);
+    const st = document.createElement('style'); st.textContent = CSS + POP_CSS + SCENE_CSS; document.head.append(st);
     const lk = document.createElement('link'); lk.rel = 'stylesheet'; lk.href = new URL('../../lib/game_table/src/table.css', import.meta.url).href; document.head.append(lk);
     drawer = document.createElement('div'); drawer.id = 'tabledrawer'; drawer.setAttribute('role', 'complementary'); drawer.setAttribute('aria-label', 'Table');
     const head = document.createElement('div'); head.className = 'tdhead'; head.innerHTML = '<b>Table</b>';

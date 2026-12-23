@@ -9,6 +9,7 @@ import { byDanger, nextName, namesInUse, rowOf } from './newmon.js';
 import * as hist from './undo.js';
 import { makeMap, setKind, kindAt, encode, decode, seen, blocks } from './grid.js';
 import { seenByAll, outOfSight } from './los.js';
+import { moodPart, seesOn, tintsOf } from './scenetables.js';
 import { notices, inEarshot, approach, dueRound } from './lurk.js';
 import { haloConds, colorMap, arcs } from './halo.js';
 import { findPath, doorInWay, stands, overlaps } from './path.js';
@@ -94,16 +95,16 @@ export function putRawLocal(t, raw) { try { if (raw) localStorage.setItem(lsKey(
 export function clearLocal(t) { try { localStorage.removeItem(lsKey(t)); } catch {} st.local = null; st.localSig = ''; }
 /** The private initiative of hidden monsters, for one fight: {n: the fight, rolls: {key: {total, acted: the last round it acted in}}} (PD-348.23). */
 const lurkPart = j => j.lurk && typeof j.lurk === 'object' && j.lurk.rolls && typeof j.lurk.rolls === 'object' ? { lurk: { n: j.lurk.n | 0, rolls: j.lurk.rolls } } : {};
-export function loadLocal(t) { try { const j = JSON.parse(localStorage.getItem(lsKey(t))); if (j && j.enc) { const m = decode(j.enc); if (m) return { ...m, unrevealed: j.unrevealed || [], secret: j.secret || [], label: j.label || '', bg: j.bg || null, staged: j.staged || {}, loot: Array.isArray(j.loot) ? j.loot : [], hiddenRows: Array.isArray(j.hiddenRows) ? j.hiddenRows : [], autoPlaced: Array.isArray(j.autoPlaced) ? j.autoPlaced : [], losSeen: Array.isArray(j.losSeen) ? j.losSeen : [], ...lurkPart(j), ...lockPart(j), ...entryPart(j) }; } } catch {} return null; }
-function saveLocal(t, m) { try { localStorage.setItem(lsKey(t), JSON.stringify({ enc: encode(m), unrevealed: m.unrevealed, secret: m.secret, label: m.label, bg: m.bg || null, staged: m.staged || {}, loot: m.loot || [], hiddenRows: m.hiddenRows || [], autoPlaced: m.autoPlaced || [], losSeen: m.losSeen || [], ...lurkPart(m), ...lockPart(m), ...entryPart(m) })); } catch {} }
+export function loadLocal(t) { try { const j = JSON.parse(localStorage.getItem(lsKey(t))); if (j && j.enc) { const m = decode(j.enc); if (m) return { ...m, unrevealed: j.unrevealed || [], secret: j.secret || [], label: j.label || '', bg: j.bg || null, staged: j.staged || {}, loot: Array.isArray(j.loot) ? j.loot : [], hiddenRows: Array.isArray(j.hiddenRows) ? j.hiddenRows : [], autoPlaced: Array.isArray(j.autoPlaced) ? j.autoPlaced : [], losSeen: Array.isArray(j.losSeen) ? j.losSeen : [], ...lurkPart(j), ...lockPart(j), ...entryPart(j), ...moodPart(j) }; } } catch {} return null; }
+function saveLocal(t, m) { try { localStorage.setItem(lsKey(t), JSON.stringify({ enc: encode(m), unrevealed: m.unrevealed, secret: m.secret, label: m.label, bg: m.bg || null, staged: m.staged || {}, loot: m.loot || [], hiddenRows: m.hiddenRows || [], autoPlaced: m.autoPlaced || [], losSeen: m.losSeen || [], ...lurkPart(m), ...lockPart(m), ...entryPart(m), ...moodPart(m) })); } catch {} }
 const HAND_RULES = ['pd.table.los', 'pd.table.automon', 'pd.table.showmon', LOCK_STEP_KEY];   // reveal by sight, monster autopilot, monsters shown: the table's, though each device keeps them (P29-1)
 /** The DM's whole local map record (cells, fog, secret doors, hidden tokens and rewards, picture hash) and how the table is run, for a DM handoff, or null. */
 export function exportLocal(t) { try { if (st.local) saveLocal(t, st.local); const j = JSON.parse(localStorage.getItem(lsKey(t))); return j && j.enc ? { ...j, rules: Object.fromEntries(HAND_RULES.map(k => [k, localStorage.getItem(k)])) } : null; } catch { return null; } }
 /** A new DM adopts the previous DM's map record; the next poll republishes the projection. */
-export function importLocal(t, j) { if (!j || typeof j.enc !== 'string' || !decode(j.enc)) return; try { localStorage.setItem(lsKey(t), JSON.stringify({ enc: j.enc, unrevealed: Array.isArray(j.unrevealed) ? j.unrevealed : [], secret: Array.isArray(j.secret) ? j.secret : [], label: String(j.label || '').slice(0, 40), bg: j.bg && bgm.validHash(j.bg.hash) ? j.bg : null, staged: j.staged && typeof j.staged === 'object' ? j.staged : {}, hiddenRows: Array.isArray(j.hiddenRows) ? j.hiddenRows.map(x => String(x).slice(0, 40)).slice(0, 60) : [], loot: Array.isArray(j.loot) ? j.loot.slice(0, 60) : [], autoPlaced: Array.isArray(j.autoPlaced) ? j.autoPlaced.filter(x => typeof x === 'string').slice(0, 60) : [], losSeen: Array.isArray(j.losSeen) ? j.losSeen.filter(x => typeof x === 'string').slice(0, 6400) : [], ...lurkPart(j), ...lockPart(j), ...entryPart(j) }));
+export function importLocal(t, j) { if (!j || typeof j.enc !== 'string' || !decode(j.enc)) return; try { localStorage.setItem(lsKey(t), JSON.stringify({ enc: j.enc, unrevealed: Array.isArray(j.unrevealed) ? j.unrevealed : [], secret: Array.isArray(j.secret) ? j.secret : [], label: String(j.label || '').slice(0, 40), bg: j.bg && bgm.validHash(j.bg.hash) ? j.bg : null, staged: j.staged && typeof j.staged === 'object' ? j.staged : {}, hiddenRows: Array.isArray(j.hiddenRows) ? j.hiddenRows.map(x => String(x).slice(0, 40)).slice(0, 60) : [], loot: Array.isArray(j.loot) ? j.loot.slice(0, 60) : [], autoPlaced: Array.isArray(j.autoPlaced) ? j.autoPlaced.filter(x => typeof x === 'string').slice(0, 60) : [], losSeen: Array.isArray(j.losSeen) ? j.losSeen.filter(x => typeof x === 'string').slice(0, 6400) : [], ...lurkPart(j), ...lockPart(j), ...entryPart(j), ...moodPart(j) }));
   if (j.rules && typeof j.rules === 'object') for (const k of HAND_RULES) if (k in j.rules) { if (['0', '1'].includes(j.rules[k])) localStorage.setItem(k, j.rules[k]); else localStorage.removeItem(k); } } catch {} st.local = null; st.localSig = ''; st.losSig = ''; }
 /** PD-342 E3: the DM's local map becomes a saved record (a move to the next map); the next poll publishes it. */
-export function loadMapRecord(t, r) { const mm = r && decode(r.enc); if (!mm) return false; st.local = { ...mm, unrevealed: r.unrevealed || [], secret: r.secret || [], label: r.name || r.label || '', bg: null, staged: {}, loot: [], hiddenRows: [], ...lockPart(r), ...entryPart(r) }; saveLocal(t, st.local); st.localSig = ''; return true; }
+export function loadMapRecord(t, r) { const mm = r && decode(r.enc); if (!mm) return false; st.local = { ...mm, unrevealed: r.unrevealed || [], secret: r.secret || [], label: r.name || r.label || '', bg: null, staged: {}, loot: [], hiddenRows: [], ...lockPart(r), ...entryPart(r), ...moodPart(r) }; saveLocal(t, st.local); st.localSig = ''; return true; }
 /** PD-346: the DM's device settles door requests against the real map (open, close, unlock, search), then the next poll republishes the new state. */
 export function resolveDoors(t, g, rng = Math.random) {
   if (!g.dreq || !g.dreq.length) return 0;
@@ -137,21 +138,21 @@ export const setSight = on => { try { localStorage.setItem(LOS_KEY, on ? '1' : '
 export function darken(t) { if (!st.local) st.local = loadLocal(t); const m = st.local; if (!m) return false; const all = []; for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) all.push(x + ',' + y); m.unrevealed = all; saveLocal(t, m); st.losSig = ''; st.localSig = ''; return true; }
 /** The party enters a map in the dark: only what is seen from `viewers` is known, before anything is published (run 8 friction 028: a new map went out whole). */
 export function enterDark(t, viewers) {
-  if (!darken(t)) return false; const m = st.local, now = seenByAll(m, viewers, { secret: new Set(m.secret || []) });
+  if (!darken(t)) return false; const m = st.local, now = seenByAll(m, viewers, { radius: seesOn(m), secret: new Set(m.secret || []) });
   m.unrevealed = m.unrevealed.filter(c => !now.has(c)); m.losSeen = [...now]; saveLocal(t, m); return true;
 }
 /** PD-339: a sample map starts dark: only what is seen from its way in is shown, and the party's line of sight opens up the rest. */
 export function useSample(t, smp) { st.local = sampleMap(smp); saveLocal(t, st.local); st.localSig = ''; setSight(true); enterDark(t, [{ x: smp.start[0], y: smp.start[1] }]); }
 /** The DM puts a character on a dark square: what it sees from there is shown first, and the board takes it like any other. */
 function lightFrom(t, g, m, x, y) {
-  const now = seenByAll(m, [{ x, y }], { secret: new Set(m.secret || []) }), dark = new Set(m.unrevealed); m.unrevealed = m.unrevealed.filter(c => !now.has(c));
+  const now = seenByAll(m, [{ x, y }], { radius: seesOn(m), secret: new Set(m.secret || []) }), dark = new Set(m.unrevealed); m.unrevealed = m.unrevealed.filter(c => !now.has(c));
   if (!g.enc) m.losSeen = [...new Set([...(m.losSeen || []), ...[...now].filter(c => dark.has(c))])]; saveLocal(t, m); publishMap(t, g);
 }
 /** PD-427: the party arrives at these squares. What sight had lit before anyone stood on the map goes dark again and the way in is lit; squares the DM revealed by hand stay. */
 export function lightWayIn(t, g, viewers) {
   if (!st.local) st.local = loadLocal(t); const m = st.local; if (!m) return;
   if (!Object.keys(g.pos).some(k => k[0] === 'c')) { m.unrevealed = [...new Set([...(m.unrevealed || []), ...(m.losSeen || [])])]; m.losSeen = []; }
-  const now = seenByAll(m, viewers, { secret: new Set(m.secret || []) }), dark = new Set(m.unrevealed); m.unrevealed = m.unrevealed.filter(c => !now.has(c));
+  const now = seenByAll(m, viewers, { radius: seesOn(m), secret: new Set(m.secret || []) }), dark = new Set(m.unrevealed); m.unrevealed = m.unrevealed.filter(c => !now.has(c));
   if (!g.enc) m.losSeen = [...new Set([...(m.losSeen || []), ...[...now].filter(c => dark.has(c))])]; saveLocal(t, m); publishMap(t, g);
 }
 export function autoReveal(t, g) {
@@ -161,7 +162,7 @@ export function autoReveal(t, g) {
   if (!design && (m.losSeen || []).length) { m.losSeen = []; saveLocal(t, m); }   // the encounter has started: what sight showed is kept from now on
   const viewers = Object.entries(g.pos).filter(([k]) => k[0] === 'c').map(([, p]) => p); if (!viewers.length) return 0;
   const sig = (design ? 'd' : 'p') + viewers.map(v => v.x + ',' + v.y).join(';') + '|' + (m.unrevealed || []).length + '|' + (m.losSeen || []).length + '|' + (m.secret || []).length + '|' + m.cells.reduce((n, c) => n + (c === 'O' ? 1 : 0), 0); if (sig === st.losSig) return 0; st.losSig = sig;
-  const seenSet = seenByAll(m, viewers, { secret: new Set(m.secret || []) });
+  const seenSet = seenByAll(m, viewers, { radius: seesOn(m), secret: new Set(m.secret || []) });
   if (design) {   // PD-348.13: provisional: the fog is worked out again from where the party stands now; the DM's manual reveals are not in losSeen, so they stay
     const r = designFog(m.unrevealed, m.losSeen, seenSet); if (!r.changed) return 0;
     m.unrevealed = r.unrevealed; m.losSeen = r.losSeen; saveLocal(t, m); st.localSig = ''; return 1;
@@ -227,7 +228,7 @@ export function revealDue(t, g) {
 /** What the party sees now, as a test on a footprint; null when reveal by sight is off or nobody is on the map. */
 function partySees(m, g) {
   if (!sightOn()) return null; const eyes = Object.entries(g.pos).filter(([k]) => k[0] === 'c').map(([, p]) => p); if (!eyes.length) return null;
-  const set = seenByAll(m, eyes, { secret: new Set(m.secret || []) });
+  const set = seenByAll(m, eyes, { radius: seesOn(m), secret: new Set(m.secret || []) });
   return (x, y, sz = 1) => { for (let j = 0; j < sz; j++) for (let i = 0; i < sz; i++) if (set.has((x + i) + ',' + (y + j))) return true; return false; };
 }
 const passiveOf = key => { try { const p = (host().monsterInfo(key.slice(2).replace(/\s+\d+$/, '')) || {}).passive; return Number.isFinite(+p) && p != null ? +p : 10; } catch { return 10; } };
@@ -293,15 +294,15 @@ export function lurkTick(t, g, { auto = true, rng = Math.random } = {}) {
 export function publishMap(t, g) {
   if (!st.local) st.local = loadLocal(t);
   if (!st.local) return;
-  const p = projectMap({ ...st.local, sight: !!g.enc && sightOn() }), sig = p.enc + '|' + p.label + '|' + (p.sight ? 's' : '') + '|' + (p.bg ? p.bg.hash : '');
+  const p = projectMap({ ...st.local, sight: !!g.enc && sightOn() }), sig = p.enc + '|' + p.label + '|' + (p.sight ? 's' : '') + '|' + (p.bg ? p.bg.hash : '') + (p.mood ? '|' + JSON.stringify(p.mood) : '');
   if (sig !== st.localSig) { st.localSig = sig; t.submit('g/map', p); }
 }
 
 let dimSig = '', dimSet = new Set();
 /** What the party has seen but does not see now, from the public map alone, so every device draws the same (PD-348.23). */
 function dimCells(g) {
-  if (!g.map || !g.map.sight) return new Set(); const eyes = Object.entries(g.pos).filter(([k]) => k[0] === 'c').map(([, p]) => p), sig = g.map.cells.join('') + eyes.map(p => p.x + ',' + p.y).join(';');
-  if (sig !== dimSig) { dimSig = sig; dimSet = outOfSight(g.map, eyes); } return dimSet;
+  if (!g.map || !g.map.sight) return new Set(); const eyes = Object.entries(g.pos).filter(([k]) => k[0] === 'c').map(([, p]) => p), sig = g.map.cells.join('') + eyes.map(p => p.x + ',' + p.y).join(';') + seesOn(g.map);
+  if (sig !== dimSig) { dimSig = sig; dimSet = outOfSight(g.map, eyes, { radius: seesOn(g.map) }); } return dimSet;
 }
 const monsterSpeed = key => { try { return (host().monsterInfo(key.slice(2).replace(/\s+\d+$/, '')) || {}).speed || 0; } catch { return 0; } };
 function speedOf(g, key) { const c = key[0] === 'c' && Object.values(g.cards).find(x => x.card.cid === key.slice(2)); return Math.max(0, ((c && c.card.speed) || (key[0] === 'm' && monsterSpeed(key)) || 30) - slowed(g, key)); }
@@ -376,8 +377,8 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
       { const pd = host(), saved = pd && pd.savedMaps ? pd.savedMaps() : [];   // PD-342 E2: saved maps live in the bag
         const sm = $('select', { 'aria-label': 'Saved map', onchange: () => { st.savedId = sm.value; } }, $('option', { value: '' }, saved.length ? 'Saved map…' : 'No saved maps'), ...saved.map(x => $('option', Object.assign({ value: x.id }, x.id === st.savedId ? { selected: '' } : {}), x.name)));
         tools.push($('div', { class: 'row' }, sm,
-          $('button', { class: 'small', onclick: () => { const r = saved.find(x => x.id === st.savedId); const mm = r && decode(r.enc); if (!mm) return; st.local = { ...mm, unrevealed: r.unrevealed || [], secret: r.secret || [], label: r.name, bg: null, staged: {}, loot: [], hiddenRows: [], ...lockPart(r), ...entryPart(r) }; saveLocal(t, st.local); st.hint = `Loaded ${r.name}.`; redo(); bring('.mapscroll'); } }, 'Load'),
-          m ? $('button', { class: 'small', onclick: () => { const id = pd.saveMap(m.label || `Map ${saved.length + 1}`, { enc: encode(m), unrevealed: m.unrevealed, secret: m.secret, label: m.label, ...lockPart(m), ...entryPart(m) }); st.savedId = id; st.hint = 'Saved in your bag.'; redo(); } }, 'Save map') : null,
+          $('button', { class: 'small', onclick: () => { const r = saved.find(x => x.id === st.savedId); const mm = r && decode(r.enc); if (!mm) return; st.local = { ...mm, unrevealed: r.unrevealed || [], secret: r.secret || [], label: r.name, bg: null, staged: {}, loot: [], hiddenRows: [], ...lockPart(r), ...entryPart(r), ...moodPart(r) }; saveLocal(t, st.local); st.hint = `Loaded ${r.name}.`; redo(); bring('.mapscroll'); } }, 'Load'),
+          m ? $('button', { class: 'small', onclick: () => { const id = pd.saveMap(m.label || `Map ${saved.length + 1}`, { enc: encode(m), unrevealed: m.unrevealed, secret: m.secret, label: m.label, ...lockPart(m), ...entryPart(m), ...moodPart(m) }); st.savedId = id; st.hint = 'Saved in your bag.'; redo(); } }, 'Save map') : null,
           st.savedId ? $('button', { class: 'small', onclick: () => { pd.deleteMap(st.savedId); st.savedId = ''; redo(); } }, 'Delete') : null)); }
       if (smp) tools.push($('p', { class: 'muted' }, smp.note)); }
   }
@@ -405,6 +406,7 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
       if (sec.has(i + ',' + j)) { x.fillStyle = '#d9b8ff'; x.font = `800 ${C * .6}px system-ui`; x.fillText('S', i * C + C * .3, j * C + C * .65); }
       if (k === 'D' || k === 'L' || k === 'O') { x.strokeStyle = '#d8b36a'; x.lineWidth = 2; x.strokeRect(i * C + 5, j * C + 5, C - 10, C - 10); x.lineWidth = 1; }
     }
+    for (const c of tintsOf(m)) { x.fillStyle = c; x.fillRect(0, 0, m.w * C, m.h * C); }   // time and weather (PD-450)
     if (st.from && painter()) { x.fillStyle = '#ffd16699'; for (const p of shapeSet()) x.fillRect(p.x * C + 2, p.y * C + 2, C - 4, C - 4); }
     if (st.sel && st.dest && st.dest.path) { x.fillStyle = '#7cc4ff66'; for (const p of st.dest.path) x.fillRect(p.x * C + 3, p.y * C + 3, C - 6, C - 6); }
     for (const l of g.loot || []) { const cx = l.x * C + C / 2, cy = l.y * C + C / 2; x.save(); x.fillStyle = l.kind === 'npc' ? '#9ad1ff' : '#ffd166'; x.strokeStyle = '#000'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(cx, cy - C * .32); x.lineTo(cx + C * .28, cy); x.lineTo(cx, cy + C * .32); x.lineTo(cx - C * .28, cy); x.closePath(); x.fill(); x.stroke(); x.fillStyle = '#000'; x.font = `700 ${C * .3}px system-ui`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(l.kind === 'npc' ? 'N' : '$', cx, cy); x.restore(); }

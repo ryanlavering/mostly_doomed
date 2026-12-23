@@ -16,8 +16,9 @@ import { nowState, sceneChecklist } from './now.js';
 import { sheetName } from './sheetlink.js';
 import { withIcon } from './classicon.js';
 import { unpopulate, mapMonsters, lurkers } from '../map/mappane.js';
-import { endEncounter } from './snapctl.js';
-import { pickMonsters, place, rewardSpot, rewardFor, entrySpots, startSpots } from '../map/scene.js';
+import { endEncounter, startEncounter } from './snapctl.js';
+import { pickMonsters, place, rewardSpot, rewardFor, entrySpots, startSpots, layScene, xpOf, crNum } from '../map/scene.js';
+import { entryFor, poolFor, landBound } from '../map/scenetables.js';
 import { setHiddenCaptive, hideInScene, loadMapRecord, sightOn, setSight, darken, loadLocal, enterDark, lightWayIn } from '../map/mappane.js';
 import { fits } from '../map/path.js';
 import { SAMPLES, sampleExport } from '../map/samples.js';
@@ -52,7 +53,7 @@ const SIZE = {Tiny: 1, Small: 1, Medium: 1, Large: 2, Huge: 3, Gargantuan: 4};
 /** The DM's own map: what is under the fog, with secret doors as walls. null when this device has none. */
 const realMap = t => { const m = loadLocal(t); return m && { ...m, cells: m.cells.map((c, i) => (m.secret || []).includes((i % m.w) + ',' + Math.floor(i / m.w)) ? 's' : c) }; };
 const recent = [];   // names picked lately: the next Populate steers away from them
-export function populate(t, g, pd, rng = Math.random) {
+export function populate(t, g, pd, rng = Math.random, scene = null) {   // scene: the rolls of the scene tables (PD-450)
   const party = Object.keys(g.pos).filter(k => k[0] === 'c'); if (!party.length || !g.map) return 'Place at least one character on the map first.';
   const levels = Object.values(g.cards).filter(c => !c.away).map(c => Number(c.card.level) || 1), lv = levels.length ? levels : [1];
   const mid = { x: Math.round(party.reduce((n, k) => n + g.pos[k].x, 0) / party.length), y: Math.round(party.reduce((n, k) => n + g.pos[k].y, 0) / party.length) };
@@ -60,16 +61,17 @@ export function populate(t, g, pd, rng = Math.random) {
   const real = realMap(t), map = real && real.w === g.map.w && real.h === g.map.h ? real : g.map;   // the published map hides rock and floor alike under the fog: rewards and monsters landed in rock (run 11 friction 035)
   const start = fits(map, mid.x, mid.y, 1) ? mid : (({ x, y }) => ({ x, y }))(g.pos[party[0]]);   // the middle of a party spread round a corner can be a wall
   { const rows0 = (pd.bag.init && pd.bag.init.rows) || []; if (gone.length && pd.bag.init) pd.bag.init.rows = rows0.filter(r => !gone.some(n => r.name === n)); }
-  const picks = pickMonsters(pd.monsterPool(), lv, rng, { avoid: recent }), taken = Object.values(g.pos);
-  const spots = place(map, picks.map(m => ({ sz: SIZE[m.size] || 1 })), start, rng, { taken }), counts = {}, rows = [], hidden = [];
+  const taken = Object.values(g.pos), top = Math.max(...lv) + 1, laid = scene && layScene(map, start, poolFor(pd.monsterPool(), entryFor('place', scene).id, m => xpOf(m.cr) >= 25 && crNum(m.cr) <= top), lv, rng, entryFor('trouble', scene).id, { taken, avoid: recent });
+  const picks = laid ? laid.picks : pickMonsters(pd.monsterPool().filter(landBound), lv, rng, { avoid: recent });
+  const spots = laid ? laid.spots : place(map, picks.map(m => ({ sz: SIZE[m.size] || 1 })), start, rng, { taken }), counts = {}, rows = [], hidden = [];
   recent.push(...picks.map(m => m.name)); recent.splice(0, Math.max(0, recent.length - 6));
   const inUse = namesInUse(g, pd.bag.init && pd.bag.init.rows);   // a Goblin 1 the DM placed by hand keeps its name to itself
   picks.forEach((m, i) => { if (!spots[i]) return; counts[m.name] = (counts[m.name] || 0) + 1; const name = nextName(m.name, [...inUse, ...rows.map(r => r.name)]); hidden.push({ key: 'm:' + name, x: spots[i].x, y: spots[i].y, sz: SIZE[m.size] || 1 }); rows.push({ name, total: 0, kind: 'npc', ac: m.ac, hp: { cur: m.hp, max: m.hp } }); });
   const init = pd.bag.init || (pd.bag.init = { round: 1, turn: 0, rows: [] }); init.rows = [...(init.rows || []), ...rows]; try { pd.save(); } catch {}
-  const used = Object.values(g.pos).concat(spots.filter(Boolean)), r = rewardSpot(map, start, used), what = rewardFor(lv, rng), loot = [];
+  const used = Object.values(g.pos).concat(spots.filter(Boolean)), r = laid ? laid.reward : rewardSpot(map, start, used), what = laid ? entryFor('prize', scene).loot : rewardFor(lv, rng), loot = [];
   if (r) loot.push({ id: 'reward', x: r.x, y: r.y, kind: 'loot', label: what });
-  const cap = rng() < 0.5 ? place(map, [{}], start, rng, { taken: used.concat(r ? [r] : []), minFar: 4 })[0] : null;   // sometimes a captive lies unconscious somewhere along the way
-  if (cap) { const [nm, fights] = CAPTIVES[Math.floor(rng() * CAPTIVES.length)], as = FOUND_AS[Math.floor(rng() * FOUND_AS.length)], max = statsOf({ fights }).hp, cur = as[2](max); loot.push({ id: 'captive', x: cap.x, y: cap.y, kind: 'npc', label: `${nm} (${as[1]} captive)`, awake: cur > 0, fights, hp: { cur, max } }); }
+  const cap = laid ? laid.npc : rng() < 0.5 ? place(map, [{}], start, rng, { taken: used.concat(r ? [r] : []), minFar: 4 })[0] : null;   // sometimes a captive lies unconscious somewhere along the way
+  if (cap) { const [nm, fights] = CAPTIVES[Math.floor(rng() * CAPTIVES.length)], as = laid && laid.npc.hurt ? FOUND_AS[1 + Math.floor(rng() * 2)] : FOUND_AS[Math.floor(rng() * FOUND_AS.length)], max = statsOf({ fights }).hp, cur = as[2](max); loot.push({ id: 'captive', x: cap.x, y: cap.y, kind: 'npc', label: `${nm} (${as[1]} captive)`, awake: cur > 0, fights, hp: { cur, max } }); }
   hideInScene(t, { monsters: hidden, loot }); setSight(true); darken(t);   // the scene starts dark: the party sees by line of sight
   return `Hid ${rows.length} monster${rows.length === 1 ? '' : 's'} (${Object.entries(counts).map(([n, c]) => c + ' ' + n).join(', ')}); they appear when their cell is revealed.${r ? ` Reward: ${what} at ${r.x},${r.y}, the spot farthest from the party.` : ''}${cap ? ` A captive lies at ${cap.x},${cap.y}.` : ''}`;
 }
@@ -93,19 +95,24 @@ export function tickTracker(t, g) {
   dropRows(was.filter(n => !hid.includes(n) && !(g.pos['m:' + n] && !(g.enc && g.enc.down && g.enc.down['m:' + n]))));
 }
 /** Move the party to another saved map: leave this one, load the other, and once it is published put the party inside the entry (the first open cells from the top left). */
-export function enterMap(t, g, rec) {
-  const on = Object.keys(g.pos).filter(k => k[0] === 'c'), party = on.length || !state.entering ? on : state.entering.party;   // a second move before the first has placed anyone keeps the party
+export function enterMap(t, g, rec, scene = null, who = null) {   // scene: rolled (PD-450); it is laid out once the party stands on the map
+  const on = Object.keys(g.pos).filter(k => k[0] === 'c'), party = who || (on.length || !state.entering ? on : state.entering.party);   // a second move before the first has placed anyone keeps the party
   dropRows(mapMonsters(t, g)); t.submit('g/leave', {}); if (!loadMapRecord(t, rec)) return false;
   const real = realMap(t);
   const way = (rec.entries || [])[0], from = way ? [way.x, way.y] : rec.start;
   let spots = real && from ? startSpots(real, party, from) : []; if (spots.length < party.length) spots = real ? entrySpots(real, party) : [];
   if (sightOn() && spots.length) enterDark(t, spots);   // sight is on: the players get only what the party sees from the way in
-  state.entering = { party, label: rec.name, spots }; return true;
+  state.entering = { party, label: rec.name, spots, scene }; return true;
 }
 export function tickEntry(t, g) {
   const e = state.entering; if (!e || !g.map) return;
+  if (e.placed) {   // PD-450: the party stands: hide what the scene holds, and off they go
+    if (e.party.some(k => !g.pos[k]) && Date.now() - e.placed < 4000) return;
+    state.entering = null; if (!Object.keys(g.pos).some(k => k[0] === 'c')) return; state.note = populate(t, g, host(), Math.random, e.scene); startEncounter(t, t.view().game); t.emit('state'); return;
+  }
   if (g.map.label !== e.label || Object.keys(g.pos).length) return;
   for (const sp of e.spots && e.spots.length ? e.spots : entrySpots(g.map, e.party)) t.submit('g/place', sp);
+  if (e.scene) { e.placed = Date.now(); return; }
   state.entering = null; state.note = `The party enters ${e.label}.`; t.emit('state');
 }
 /** Monster autopilot: the DM's own choice when set; unset, it is on only while every character is played by a bot or a seat (nobody at the table is playing one), so a table with people playing leaves the monsters to the DM (run 4/5). */
