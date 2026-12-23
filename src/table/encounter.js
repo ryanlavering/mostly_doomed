@@ -2,6 +2,7 @@
    g.enc = null | {phase: 'free' | 'rolling' | 'combat', queue: [{id, a, key, path}], order: [key], init: {key: total}, turn, round, acts: {key: {action, bonus, free}}, dropped: {key: [itemId]}, down: {key: true}}
    free: players queue moves, the DM releases them one at a time (untracked); a visible monster flips to 'rolling'; the DM's g/init sets the order and starts combat;
    combat ends when every monster in the order is down or fled, then back to 'free'. */
+import { noteWalk } from '../map/walk.js';
 import { seatJoined, rescued, putDown, isAlly, isDead, dyingCaptives, steady } from './npc.js';
 import { seen } from '../map/grid.js';
 import { fits, overlaps, pathCost } from '../map/path.js';
@@ -170,10 +171,10 @@ export function reduceEnc(g, op, ctx, h) {   // h: {dm, owns(g, a, key), keyOk}
       if (!isDM || !e || e.phase !== 'free' || !e.queue.length) return g;
       const q = d.id === undefined ? e.queue[0] : e.queue.find(x => x.id === d.id); if (!q) return g;   // PD-425: a named one goes before one the DM holds
       const rest = e.queue.filter(x => x !== q), tok = g.pos[q.key], last = q.path[q.path.length - 1];
-      let pos = g.pos;
+      let pos = g.pos, walks = g.walks;
       const others = Object.entries(g.pos).filter(([k]) => k !== q.key).map(([k, o]) => ({...o, hostile: isMonsterKey(k) !== isMonsterKey(q.key) && !isOut(g, k)})).concat(captives(g));
-      if (tok && g.map && fits(g.map, last.x, last.y, tok.sz) && !pathCost(g.map, tok, q.path, others, (g.mode && g.mode.diag) || '555').error) pos = {...g.pos, [q.key]: {...tok, x: last.x, y: last.y}};   // the whole path is walked: a closed door in the way stops it
-      return afterChange({...g, pos, enc: {...e, queue: rest, report: null}});
+      if (tok && g.map && fits(g.map, last.x, last.y, tok.sz) && !pathCost(g.map, tok, q.path, others, (g.mode && g.mode.diag) || '555').error) { pos = {...g.pos, [q.key]: {...tok, x: last.x, y: last.y}}; walks = noteWalk(g, op.s, q.key, tok, q.path); }   // the whole path is walked: a closed door in the way stops it
+      return afterChange({...g, pos, ...(walks ? {walks} : {}), enc: {...e, queue: rest, report: null}});
     }
     case 'g/init': {   // the DM submits the rolls: [{key, total}] for exactly the combatants; starts combat
       if (!isDM || !e || e.phase !== 'rolling' || !Array.isArray(d.rolls)) return g;

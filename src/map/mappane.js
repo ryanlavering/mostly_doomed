@@ -26,6 +26,9 @@ import { SAMPLES, CATEGORIES, sampleMap } from './samples.js';
 import { carriedBy, isAlly, plainName, foundAs } from '../table/npc.js';
 import { lettersFor } from '../table/initials.js';
 import { tokenBar } from '../table/hppane.js';
+import * as mo from './motion.js';
+import { badgeFor, drawBadge, roundBadge } from './classbadge.js';
+import { noteUnder } from './motiondraw.js';
 import { describeCell } from './describe.js';
 import { attachInspect, describing, setDescribing } from './inspect.js';
 import { cellsOf, targets, snap45, SHAPES, ABILITIES } from './template.js';
@@ -416,21 +419,24 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = false }
     if (st.from && painter()) { x.fillStyle = '#ffd16699'; for (const p of shapeSet()) x.fillRect(p.x * C + 2, p.y * C + 2, C - 4, C - 4); }
     if (st.sel && st.dest && st.dest.path) { x.fillStyle = '#7cc4ff66'; for (const p of st.dest.path) x.fillRect(p.x * C + 3, p.y * C + 3, C - 6, C - 6); }
     for (const l of L.rewards ? g.loot || [] : []) { const cx = l.x * C + C / 2, cy = l.y * C + C / 2; x.save(); x.fillStyle = l.kind === 'npc' ? '#9ad1ff' : '#ffd166'; x.strokeStyle = '#000'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(cx, cy - C * .32); x.lineTo(cx + C * .28, cy); x.lineTo(cx, cy + C * .32); x.lineTo(cx - C * .28, cy); x.closePath(); x.fill(); x.stroke(); x.fillStyle = '#000'; x.font = `700 ${C * .3}px system-ui`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(l.kind === 'npc' ? 'N' : '$', cx, cy); x.restore(); }
-    const HD = haloData(), bars = [];
-    for (const [key, p] of tokens) {
+    mo.note(t, view.game); const HD = haloData(), bars = [], moving = [];   // PD-455: a token is drawn where it has got to, not where the state already has it
+    for (const [key, p] of mo.withStruck(tokens, g.map, g.pos)) {
       if (!L[tokenLayer(key)]) continue;
-      const tk = tokenFor(g, key), r = p.sz * C, cx = p.x * C + r / 2, cy = p.y * C + r / 2;
-      x.save(); x.beginPath(); x.arc(cx, cy, r / 2 - 3, 0, 7); x.clip();
+      const tk = tokenFor(g, key), r = p.sz * C, at = mo.look(key, p), cx = at.x * C + r / 2, cy = (at.y - at.lift) * C + r / 2, badge = badgeFor(g, key, r);
+      if (at.moving) { moving.push(`${key} ${at.phase} ${at.x.toFixed(2)},${at.y.toFixed(2)}`); noteUnder(x, at, C, r, (tk && tk.color) || hueOf(key)); }
+      x.save(); x.beginPath(); x.arc(cx, cy, r / 2 - 3, 0, 7); x.clip(); if (at.lean) { x.translate(cx, cy); x.rotate(at.lean); x.translate(-cx, -cy); }
       if (tk && tk.img) { let im = imgs.get(tk.img); if (!im) { im = new Image(); im.onload = draw; im.src = tk.img; imgs.set(tk.img, im); } if (im.complete && im.naturalWidth) x.drawImage(im, cx - r / 2, cy - r / 2, r, r); else { x.fillStyle = '#555'; x.fillRect(cx - r / 2, cy - r / 2, r, r); } }
       else { x.fillStyle = (tk && tk.color) || hueOf(key); x.fillRect(cx - r / 2, cy - r / 2, r, r); x.fillStyle = '#fff'; x.font = `700 ${C * .42}px system-ui`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(lettersFor(keyName(g, key), tk && tk.initial), cx, cy); }
       x.restore(); const foe = key[0] === 'm', ring = (c, w) => { x.strokeStyle = c; x.lineWidth = w; x.beginPath(); x.arc(cx, cy, r / 2 - 3, 0, 7); x.stroke(); x.lineWidth = 1; };
-      if (st.sel === key) { x.fillStyle = '#ffd16688'; x.fillRect(p.x * C, p.y * C, r, r); x.strokeStyle = '#ffd166'; x.lineWidth = 3; x.strokeRect(p.x * C + 1.5, p.y * C + 1.5, r - 3, r - 3); x.lineWidth = 1; }   // the chosen token stands on a lit square, so it shows on a small phone map too (P23-2 a)
+      if (st.sel === key) { x.fillStyle = '#ffd16688'; x.fillRect(cx - r / 2, cy - r / 2, r, r); x.strokeStyle = '#ffd166'; x.lineWidth = 3; x.strokeRect(cx - r / 2 + 1.5, cy - r / 2 + 1.5, r - 3, r - 3); x.lineWidth = 1; }   // the chosen token stands on a lit square, so it shows on a small phone map too (P23-2 a)
       if (foe) { ring('#000', 6); ring(st.sel === key ? '#ffd166' : FOE_RING, 3.5); } else if (isAlly(key)) { ring('#000', 6); ring(st.sel === key ? '#ffd166' : '#5fd38a', 3.5); } else ring(st.sel === key ? '#ffd166' : '#000', st.sel === key ? 3 : 1.5);   // monsters wear a red ring edged in black, so it shows on a red token too (owner, 2026-12-21)
       const hc = L.bars && HD.per.get(key);
-      if (hc) { const ar = arcs(hc.length), lw = Math.max(3, C * .09); x.lineWidth = lw + 2; x.strokeStyle = 'rgba(255,255,255,.35)'; x.beginPath(); x.arc(cx, cy, r / 2 - 1, 0, 7); x.stroke(); x.lineWidth = lw; hc.forEach((l, i) => { x.strokeStyle = HD.cmap.get(l.toLowerCase()); x.beginPath(); x.arc(cx, cy, r / 2 - 1, ar[i].from, ar[i].to); x.stroke(); }); x.lineWidth = 1; }
-      const hb = L.bars && tokenBar(g, key, host(), me, isDM); if (hb) { drawBar(x, hb, p.x * C, p.y * C, r); bars.push(`${key} ${hb.of ? hb.n + '/' + hb.of : Math.round(hb.f * 100) + '%'}`); }
+      if (hc) { const ar = arcs(hc.length), lw = Math.max(3, C * .09); x.lineWidth = lw + 2; x.strokeStyle = 'rgba(255,255,255,.35)'; x.beginPath(); x.arc(cx, cy, r / 2 - 1, 0, 7); x.stroke(); x.lineWidth = lw; hc.forEach((l, i) => { x.strokeStyle = HD.cmap.get(l.toLowerCase()); x.beginPath(); x.arc(cx, cy, r / 2 - 1, badge ? roundBadge(ar[i].from) : ar[i].from, badge ? roundBadge(ar[i].to) : ar[i].to); x.stroke(); }); x.lineWidth = 1; }
+      if (badge) drawBadge(x, badge, cx, cy, r);
+      const hb = L.bars && mo.barOf(key, tokenBar(g, key, host(), me, isDM)); if (hb) { drawBar(x, hb, cx - r / 2, cy - r / 2, r); bars.push(`${key} ${hb.of ? hb.n + '/' + hb.of : Math.round(hb.f * 100) + '%'}`); }
     }
-    cv.dataset.bars = bars.join('; ');
+    cv.dataset.bars = bars.join('; '); if (moving.length) cv.dataset.moving = moving.join('; '); else delete cv.dataset.moving;
+    mo.animate(cv, draw);
     for (const [key, p] of L.hidden ? staged : []) { const r = p.sz * C, cx = p.x * C + r / 2, cy = p.y * C + r / 2; x.save(); x.setLineDash([5, 4]); x.strokeStyle = st.sel === key ? '#ffd166' : '#c9a0ff'; x.fillStyle = '#c9a0ff33'; x.lineWidth = 2; x.beginPath(); x.arc(cx, cy, r / 2 - 3, 0, 7); x.fill(); x.stroke(); x.restore(); x.fillStyle = '#e6d4ff'; x.font = `700 ${C * .36}px system-ui`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(lettersFor(keyName(g, key)), cx, cy); }
     const areaOf = tp => cellsOf(tp, m.w, m.h);
     for (const tp of g.tpl || []) { x.fillStyle = '#ff7a3d33'; for (const [i, j] of areaOf(tp)) x.fillRect(i * C + 1, j * C + 1, C - 2, C - 2); for (const k of tp.hits) { const p = g.pos[k]; if (p && drawn(k)) { x.strokeStyle = tp.saves[k] === true ? '#6bd48a' : tp.saves[k] === false ? '#ff5d5d' : '#ff7a3d'; x.lineWidth = 3; x.strokeRect(p.x * C + 2, p.y * C + 2, p.sz * C - 4, p.sz * C - 4); x.lineWidth = 1; } } }

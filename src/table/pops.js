@@ -2,6 +2,7 @@
    (attack, spell, hand edit, potion, the player's own sheet), and tells the table how much and where; never the totals, and how much a monster heals only when the house rule says so (allow.js HEALS): else it is a plus sign without a number, or nothing. */
 import { seen } from '../map/grid.js';
 import { healRule } from './allow.js';
+import { newsIn, setOnMiss } from '../map/motion.js';
 
 /** HP of each token on the board, from what the DM's device holds: monster rows, the public cards of the characters, allies. */
 export function hpNow(g, rows = []) {
@@ -36,7 +37,9 @@ export function showPops(t, g, isDM) {
   if (kept.last === null) { kept.last = top; return; }
   const fresh = all.filter(p => p.id > kept.last); kept.last = Math.max(kept.last, top);
   const list = fresh.flatMap(p => p.list).filter(p => isDM || (g.map && seen(g.map, p)));
-  if (list.length) requestAnimationFrame(() => requestAnimationFrame(() => list.forEach(badge)));   // after the board has been redrawn and scrolled back
+  setOnMiss(p => { const g1 = t.view().game; if (isDM || (g1.map && seen(g1.map, p))) badge({ ...p, miss: true }); });
+  const later = p => { const wait = newsIn(t, g, p.key); if (wait) setTimeout(() => badge(p), wait); else badge(p); };   // PD-455: the number comes with the blow, and after the token has arrived
+  if (list.length) requestAnimationFrame(() => requestAnimationFrame(() => list.forEach(later)));   // after the board has been redrawn and scrolled back
 }
 /** The badge's type size for a token `px` wide on the screen: about two fifths, so that '-49' fits across it, but never too small to read nor so big that it hides the fight. The rest of the badge is in em. */
 export const popSize = px => Math.round(Math.max(11, Math.min(56, px * .42)));
@@ -44,9 +47,9 @@ function badge(p) {
   const cv = document.querySelector('#tabledrawer canvas[data-map]'); if (!cv || !cv.offsetParent) return;
   const r = cv.getBoundingClientRect(), box = (cv.closest('.mapscroll') || cv).getBoundingClientRect(), k = r.width / +cv.dataset.w, x = r.left + (p.x + p.sz / 2) * k, y = r.top + (p.y + p.sz / 2) * k;
   if (x < box.left || x > box.right || y < box.top || y > box.bottom || y < 0 || y > innerHeight) return;   // that square is scrolled out of view
-  const d = document.createElement('div'); d.className = 'hpop ' + (p.n < 0 ? 'hurt' : 'heal'); d.textContent = p.up ? '+' : (p.n > 0 ? '+' : '') + p.n; d.setAttribute('aria-hidden', 'true'); d.dataset.pop = p.key;
+  const d = document.createElement('div'); d.className = 'hpop ' + (p.miss ? 'miss' : p.n < 0 ? 'hurt' : 'heal'); d.textContent = p.miss ? 'miss' : p.up ? '+' : (p.n > 0 ? '+' : '') + p.n; d.setAttribute('aria-hidden', 'true'); d.dataset.pop = p.key;
   d.style.fontSize = popSize(p.sz * k) + 'px'; d.style.left = x + 'px'; d.style.top = y + 'px'; document.body.append(d); setTimeout(() => d.remove(), 1900);
 }
-export const POP_CSS = '.hpop{position:fixed;z-index:65;transform:translate(-50%,-50%);pointer-events:none;font:800 20px/1 system-ui,sans-serif;color:#fff;padding:.2em .45em;border-radius:999px;border:.1em solid #fff;box-shadow:0 .1em .4em #0009;animation:hpop 1.8s ease-out forwards}.hpop.hurt{background:#c62f23}.hpop.heal{background:#23854a}'
+export const POP_CSS = '.hpop{position:fixed;z-index:65;transform:translate(-50%,-50%);pointer-events:none;font:800 20px/1 system-ui,sans-serif;color:#fff;padding:.2em .45em;border-radius:999px;border:.1em solid #fff;box-shadow:0 .1em .4em #0009;animation:hpop 1.8s ease-out forwards}.hpop.hurt{background:#c62f23}.hpop.heal{background:#23854a}.hpop.miss{background:#555c6b;font-weight:600}'
   + '@keyframes hpop{0%{opacity:0;transform:translate(-50%,-50%) scale(.4)}10%{opacity:1;transform:translate(-50%,-50%) scale(1.3)}20%,55%{opacity:1;transform:translate(-50%,-50%) scale(1);filter:blur(0)}100%{opacity:0;transform:translate(-50%,calc(-50% - 2.8em)) scale(1.5);filter:blur(.35em)}}'
   + '@media (prefers-reduced-motion:reduce){.hpop{animation:hpopstill 1.8s forwards}}@keyframes hpopstill{0%,70%{opacity:1}100%{opacity:0}}';
