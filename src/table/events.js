@@ -1,0 +1,89 @@
+/* PD-459: what happened, as facts instead of sentences. Pure (the DM's notes alone touch localStorage).
+   g.events (last 60) = [{id, k, a, t, n, r, tn, x, w}]: kind, who, to whom (token keys), the number that matters, round, turn, the dice in words, free text.
+   Everything here is public: only these fields are kept, no HP, AC or DC, nothing about a creature the players cannot see. The DM's extra stays on the DM's device, by event id. */
+import { healRule } from './allow.js';
+
+export const EVENTS_MAX = 60;
+/** kind: [icon, how the number is shown] */
+export const KINDS = {move: ['👣', 'ft'], hit: ['⚔️', 'dmg'], shot: ['🏹', 'dmg'], crit: ['💥', 'dmg'], miss: ['🛡️', 'miss'], guard: ['🌀', ''], spell: ['✨', ''], burn: ['💥', 'dmg'], save: ['💪', 'dmg'], hurt: ['💥', 'dmg'],
+  heal: ['💚', 'heal'], down: ['💀', ''], dsave: ['🎲', 'roll'], up: ['💚', ''], cond: ['💫', ''], turn: ['💬', ''], join: ['➕', ''], door: ['🚪', ''], loot: ['💎', ''], check: ['🎲', 'roll'], roll: ['🎲', 'roll'], call: ['⚖️', ''], rest: ['🌙', ''], xp: ['⭐', 'roll'], vote: ['💬', ''], talk: ['💬', ''], back: ['↶', '']};
+
+const keyOk = k => typeof k === 'string' && /^[cmn]:.{1,38}$/.test(k);
+/** A monster the players have not got in sight (hidden, or gone from view) makes no event; one that fell or fled was seen. */
+const unseen = (g, k) => keyOk(k) && k[0] === 'm' && !(g.pos && g.pos[k]) && !(g.enc && g.enc.down && g.enc.down[k]);
+/** Numbers that belong to the DM never travel in words (a second guard: the callers leave them out). */
+export const scrub = s => String(s).replace(/\s*\((escape )?DC \d+\)/gi, '').replace(/ (against|vs\.?) DC ?\d+/gi, '').replace(/\b(DC|AC) ?\d+\b/g, '')
+  .replace(/,? ?\b(who has )?\d+ of \d+ HP/gi, '').replace(/\b\d+\/\d+( HP)?\b/g, '').replace(/ ?\b(with|at|to|keeps them at)? ?\d+ HP\b( healed)?/gi, '').replace(/\s+/g, ' ').replace(/ ([.,:;])/g, '$1').trim();
+const text = (v, n) => typeof v === 'string' ? scrub(v.replace(/[\u0000-\u001f\u007f]+/g, ' ')).slice(0, n) : '';
+/** One event as the table keeps it, or null when there is nothing it may say. */
+export function cleanEvent(g, ev) {
+  if (!ev || typeof ev !== 'object' || !Object.hasOwn(KINDS, ev.k)) return null;
+  if (unseen(g, ev.a) || unseen(g, ev.t)) return null;
+  const e = g.enc && g.enc.phase === 'combat' ? g.enc : null, out = {k: ev.k, r: e ? e.round | 0 : 0, tn: e ? e.turn | 0 : 0};
+  if (keyOk(ev.a)) out.a = ev.a; if (keyOk(ev.t)) out.t = ev.t;
+  if (Number.isInteger(ev.n) && ev.n >= 0 && ev.n <= 99999) out.n = ev.n;
+  const x = text(ev.x, 200), w = text(ev.w, 140); if (x) out.x = x; if (w) out.w = w;
+  if (out.k === 'heal' && out.t && out.t[0] === 'm') {   // the house rule on a monster's healing (allow.js HEALS)
+    const rule = healRule(g); if (rule === 'none') return null; if (rule !== 'number') { delete out.n; delete out.x; }
+  }
+  return out;
+}
+/** The one way something is told: `line` joins g.elog as before (null: it was never there), `ev` the events: an object, a list, false for none, nothing for a line without a kind (a speech bubble with its text). */
+export function tell(g, line, ev) {
+  const o = line ? {...g, elog: [...(g.elog || []), line].slice(-8)} : g;
+  if (ev === false) return o;
+  let list = [...(g.events || [])], added = false;
+  for (const e of Array.isArray(ev) ? ev : ev ? [ev] : line ? [{k: 'talk', w: line}] : []) {
+    let row = cleanEvent(g, e); if (!row) continue;
+    const last = list.at(-1);
+    if (row.k === 'move' && last && last.k === 'move' && last.a === row.a && last.r === row.r && last.tn === row.tn) { list.pop(); row = {...row, n: (last.n || 0) + (row.n || 0)}; }   // steps one after another make one line
+    list.push(row); added = true;
+  }
+  return added ? {...o, events: list.slice(-EVENTS_MAX)} : o;
+}
+/** New rows get their id from the op that made them, the same on every device. */
+export function stamp(g, op) {
+  let i = 0;
+  return (g.events || []).some(e => !e.id) ? {...g, events: g.events.map(e => e.id ? e : {id: `${op.a}:${op.s}.${i++}`, ...e})} : g;
+}
+
+/* The DM's extra part (armour, HP before and after, what was changed): on this device only, by event id. */
+const noteKey = t => 'pd.table.dmnote.' + ((t.meta && t.meta.roomId) || 'x');
+export function dmNotes(t) { try { const v = JSON.parse(localStorage.getItem(noteKey(t))); return v && typeof v === 'object' ? v : {}; } catch { return {}; } }
+const newest = t => (((t.view().game || {}).events || []).at(-1) || {}).id;
+/** Runs `run` (which tells something); `note` is kept beside the event it made. */
+export function noted(t, note, run) {
+  const was = newest(t), out = run(), now = newest(t);
+  if (note && now && now !== was) { const all = dmNotes(t), had = all[now]; all[now] = had ? `${had} ${note}` : note; try { localStorage.setItem(noteKey(t), JSON.stringify(Object.fromEntries(Object.entries(all).slice(-EVENTS_MAX)))); } catch {} }
+  return out;
+}
+
+/* ---------- the words ---------- */
+const PHRASE = {
+  move: () => '{a} moves', hit: () => '{a} hits {t}', shot: () => '{a} hits {t}', crit: () => '{a} hits {t} hard', miss: () => '{a} misses {t}',
+  guard: e => `{a} ${e.w || 'holds back'}${e.t ? ' {t}' : ''}`, spell: e => `{a} casts ${e.w || 'a spell'}${e.t ? ' on {t}' : ''}`,
+  burn: e => e.a && !e.t ? `{a} ${e.w}` : '{t} is caught in it', save: e => e.w === 'half' ? '{t} saves, half' : '{t} saves', hurt: () => '{t} is hurt',
+  heal: e => e.w === 'potion' ? '{a} drinks a potion' : e.a ? (e.a === e.t ? '{a} heals themselves' : '{a} heals {t}') : e.n === undefined ? '{t} looks better' : '{t} recovers',
+  down: e => `{t} ${e.w || 'falls'}`, dsave: e => `${e.a ? '{a}: ' : ''}death save${e.w ? ', ' + e.w : ''}`, up: e => e.a ? `{a} ${e.w || 'sees to'} {t}` : e.t ? `{t} ${e.w || 'is up again'}` : e.w || 'is up again',
+  cond: e => e.a ? `{a} ${e.w || ''} {t}` : `{t} ${e.w || ''}`, turn: () => "{a}'s turn is over", join: e => `{a} joins the fight${e.w ? ' ' + e.w : ''}`,
+  roll: e => `${e.a ? '{a} rolls ' : 'Roll: '}${e.w || ''}`, call: e => e.t ? `The DM ${e.w} {t}` : `The DM ${e.w || 'decides'}`, xp: () => 'The party earns XP',
+};
+/** The line in parts: strings, and {key} where a name goes. */
+export const lineParts = e => (PHRASE[e.k] || (x => `${x.a ? String(x.w).startsWith(':') ? '{a}' : '{a} ' : ''}${x.w || ''}`))(e).split(/(\{a\}|\{t\})/).filter(Boolean).map(p => p === '{a}' ? {key: e.a} : p === '{t}' ? {key: e.t} : p);
+/** The number at the end of a line: {text, tone, say (for a screen reader)} or null. */
+export function lineNumber(e) {
+  const kind = (KINDS[e.k] || [])[1], n = e.n;
+  if (kind === 'miss') return {text: 'miss', tone: 'no', say: 'a miss'};
+  if (kind === 'heal' && n === undefined) return e.w === 'potion' ? null : {text: '+', tone: 'heal', say: ''};
+  if (n === undefined || (kind === 'dmg' && !n && e.k === 'save')) return null;
+  return kind === 'dmg' ? {text: '−' + n, tone: 'dmg', say: `${n} damage`} : kind === 'heal' ? {text: '+' + n, tone: 'heal', say: `plus ${n}`} : kind === 'ft' ? {text: `${n} ft`, tone: 'no', say: `${n} feet`} : kind === 'roll' ? {text: String(n), tone: 'no', say: e.k === 'xp' ? `${n} XP` : `rolled ${n}`} : null;
+}
+/** The whole line as a sentence: what a screen reader says, and what the tests read. */
+export const lineText = (e, name) => { const n = lineNumber(e); return lineParts(e).map(p => typeof p === 'string' ? p : p.key ? name(p.key) : '').join('').replace(/\s+/g, ' ').trim() + (n && n.say ? `, ${n.say}` : ''); };
+/** Whose line it is, for the colour and the edge: 'us' (party, blue), 'them' (foes, red), 'dm' (gold) or ''. */
+export const sideOf = e => e.k === 'call' ? 'dm' : (e.a || e.t) ? (e.a || e.t)[0] === 'm' ? 'them' : 'us' : '';
+/** The lines of the main screen, newest first: a move is folded away once the same creature has done something else in that turn, and so is its own roll. */
+export function shownEvents(events = []) {
+  const same = (a, b) => a.a && a.a === b.a && a.r === b.r && a.tn === b.tn, other = e => e.k !== 'move' && e.k !== 'roll';
+  return events.filter((e, i) => !(e.k === 'move' && events.slice(i + 1).some(f => same(e, f) && other(f))) && !(e.k === 'roll' && e.r > 0 && events.some(f => same(e, f) && other(f)))).reverse();
+}

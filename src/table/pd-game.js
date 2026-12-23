@@ -18,6 +18,7 @@ import { runOf } from './conds.js';
 import { reduceSpells, cleanSpell } from './spells.js';
 import { noteWalk, lit, goneFrom } from '../map/walk.js';
 import { targets, clean as cleanTpl, ABILITIES } from '../map/template.js';
+import { tell, stamp } from './events.js';
 import { moodPart } from '../map/scenetables.js';
 export const FEED_MAX = 200, IMG_MAX = 12000;
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
@@ -36,6 +37,16 @@ const tokenOf = (g, key) => g.pos[key] && {...g.pos[key]};
 const othersOf = (g, key) => Object.entries(g.pos).filter(([k]) => k !== key).map(([k, p]) => ({...p, hostile: isMonsterKey(k) !== isMonsterKey(key) && !isOut(g, k)})).concat(captives(g));
 /** Everyone who could react to `key` moving, as map/oa.js provokes() wants them. */
 export const reactorsFor = (g, key) => Object.entries(g.pos).filter(([k]) => k !== key).map(([k, p]) => ({key: k, ...p, hostile: isMonsterKey(k) !== isMonsterKey(key) && !isOut(g, k), reacted: reactionSpent(g, k), conds: condsOf(g, k)}));
+const nameIn = (g, k) => k[0] === 'c' ? (Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {card: {}}).card.name || '?' : k.slice(2);
+/** PD-459: a roll as an event: whose it is by its label or its roller; a label of the DM's that names nobody on the board is left out (a set's name could give a hidden monster away). */
+function rollEvent(g, uid, r, dm) {
+  const label = String(r.label || '').slice(0, 60), bot = r.notation === 'bot';
+  if (bot) return {k: 'talk', w: label};
+  const chars = Object.values(g.cards).filter(c => !c.away && c.card.name).map(c => ['c:' + c.card.cid, c.card.name]), foes = Object.keys(g.pos).filter(k => k[0] === 'm').map(k => [k, k.slice(2)]);
+  const hit = [...chars, ...foes].sort((x, y) => y[1].length - x[1].length).find(([, n]) => label === n || label.startsWith(n + ' ') || label.startsWith(n + ':')), own = uid !== dm && g.cards[uid];
+  const a = hit ? hit[0] : own ? 'c:' + own.card.cid : null, rest = hit ? label.slice(hit[1].length).replace(/^[\s·:]+/, '') : a || uid !== dm ? label : '';
+  return {k: 'roll', ...(a ? {a} : {}), n: Number.isInteger(r.total) && r.total >= 0 ? r.total : undefined, w: rest || String(r.notation || '').slice(0, 40), x: [r.notation, r.detail].filter(Boolean).join(': ')};
+}
 const freshUse = (g, key) => { const u = g.use[key], tid = tidOf(g); return u && u.tid === tid ? u : {tid, ft: 0, dash: false, dis: false, diagN: 0}; };
 const owns = (g, a, key) => key[0] === 'c' && g.cards[a] && g.cards[a].card.cid === key.slice(2);
 const PACE_IDS = ['fast', 'normal', 'slow'];
@@ -53,9 +64,9 @@ export const game = {
     return dm === v.me && typeof this.leaveHandoff === 'function' ? (v.members || []).filter(m => !m.me && m.online).map(m => ({uid: m.uid, name: m.name})) : [];
   },
   dropRefused: true, hostNote: 'The host runs the connection only. The DM role stays where it is; to change the DM use "Hand over the DM role" at the bottom of this panel.',   // a refused op is never published: the log is public (see lib/game_table Table.submit)
-  init: () => ({dm: null, cards: {}, proj: null, projV: 0, feed: [], tokens: {}, reqs: [], claims: [], released: {}, map: null, pos: {}, use: {}, oa: [], tpl: [], pool: {}, loot: [], found: [], exams: [], tries: [], elog: [], dying: {}, fx: [], dreq: [], dlog: [], enc: null, npcs: {}, award: null, fights: 0, rest: null, vote: null, reacted: {}, mode: {move: 'turn', diag: '555', pace: 'normal'}}),
+  init: () => ({dm: null, cards: {}, proj: null, projV: 0, feed: [], tokens: {}, reqs: [], claims: [], released: {}, map: null, pos: {}, use: {}, oa: [], tpl: [], pool: {}, loot: [], found: [], exams: [], tries: [], elog: [], events: [], dying: {}, fx: [], dreq: [], dlog: [], enc: null, npcs: {}, award: null, fights: 0, rest: null, vote: null, reacted: {}, mode: {move: 'turn', diag: '555', pace: 'normal'}}),
 
-  reduce(g, op, ctx) { const n = countQuiet(g, game.reduceAll(g, op, ctx), op); return n !== g && ['g/enc', 'g/leave'].includes(op.k) && ((n.decl || []).length || (n.res || []).length) ? {...n, decl: [], res: []} : n; },   // what waited for the DM belongs to the encounter it came from (PD-425)
+  reduce(g, op, ctx) { const out = game.reduceAll(g, op, ctx), n = countQuiet(g, out === g ? g : stamp(out, op), op); return n !== g && ['g/enc', 'g/leave'].includes(op.k) && ((n.decl || []).length || (n.res || []).length) ? {...n, decl: [], res: []} : n; },   // what waited for the DM belongs to the encounter it came from (PD-425)
   reduceAll(g, op, ctx) {
     if (CALL_OPS.has(op.k) && op.a !== (g.dm || ctx.host) && dmCall(g, g.dm || ctx.host)) return g;   // PD-447: the DM's call comes first
     const pz = reducePause(g, op, ctx, {dm: g.dm || ctx.host});   // PD-348.34: first, a paused table takes no moves
@@ -114,7 +125,9 @@ export const game = {
       }
       case 'g/dres': {   // the DM's device reports the outcome
         const r = g.dreq.find(q => q.id === d.id);
-        return a === dm && r ? {...g, ...(g.enc && g.enc.phase === 'combat' && d.msg ? {elog: [...(g.elog || []), String(d.msg).slice(0, 100)].slice(-8)} : {}), dreq: g.dreq.filter(q => q !== r), dlog: [...g.dlog, {id: r.id, msg: String(d.msg || '').slice(0, 100)}].slice(-6)} : g;
+        if (!(a === dm && r)) return g;
+        const msg = String(d.msg || '').slice(0, 100), who = nameIn(g, r.key), mine = msg.startsWith(who + ' ');   // PD-459: the door log is an event too
+        return {...(msg ? tell(g, g.enc && g.enc.phase === 'combat' ? msg : null, {k: 'door', ...(mine ? {a: r.key, w: msg.slice(who.length + 1)} : {w: msg})}) : g), dreq: g.dreq.filter(q => q !== r), dlog: [...g.dlog, {id: r.id, msg}].slice(-6)};
       }
       case 'g/fx': {   // PD-342: damage or healing that lands on a character whose sheet is on another device; its player applies it with one tap
         const key = d.key, amt = d.dmg ?? d.heal;
@@ -157,11 +170,13 @@ export const game = {
         if (!x || x.st !== 'roll' || !Number.isInteger(total) || total < -5 || total > 60 || !(a === dm || owns(g, a, x.key))) return g;
         const pass = total >= x.dc, die = Number.isInteger(d.d20) && d.d20 >= 1 && d.d20 <= 20 && total - d.d20 === d.bonus, who = (Object.values(g.cards).find(c => c.card.cid === x.key.slice(2)) || {card: {}}).card.name || '?', mod = die && d.bonus ? (d.bonus > 0 ? '+' : '') + d.bonus : '';
         const line = {id: a + ':' + op.s, a, label: `${who} · ${x.skill[0].toUpperCase() + x.skill.slice(1)}`.slice(0, 60), notation: '1d20' + mod, faces: die ? [d.d20] : [], total, detail: die ? `1d20: ${d.d20}${mod ? '  ·  ' + mod : ''}` : '', notes: [], at: 0};   // a check is a roll like any other: the table sees the die and the modifier (run 7, verdict 010)
-        return {...g, feed: [...g.feed, line].slice(-FEED_MAX), exams: g.exams.map(q => q === x ? {...q, st: pass ? 'pass' : 'fail', total} : q), loot: pass ? g.loot.map(l => l.id === x.item ? {...l, known: true} : l) : g.loot};
+        return tell({...g, feed: [...g.feed, line].slice(-FEED_MAX), exams: g.exams.map(q => q === x ? {...q, st: pass ? 'pass' : 'fail', total} : q), loot: pass ? g.loot.map(l => l.id === x.item ? {...l, known: true} : l) : g.loot}, null, {k: 'check', a: x.key, n: total >= 0 ? total : undefined, w: `${x.skill[0].toUpperCase() + x.skill.slice(1)} check: ${pass ? 'success' : 'failure'}`, x: line.detail});
       }
       case 'g/know': {   // the DM tells the table what the successful look showed; a failed one changes nothing (the condition stays unknown)
         const l = g.loot.find(q => q.id === d.id);
-        return a === dm && l && l.known ? {...g, loot: g.loot.map(q => q === l ? {...q, fact: (q.fact && d.more === true ? `${q.fact} ` : '') .concat(String(d.text || '').slice(0, 120)).slice(0, 360)} : q)} : g;   // a second look adds to the first (PD-348.36)
+        if (!(a === dm && l && l.known)) return g;
+        const x = g.exams.find(q => q.item === l.id), o = {...g, loot: g.loot.map(q => q === l ? {...q, fact: (q.fact && d.more === true ? `${q.fact} ` : '') .concat(String(d.text || '').slice(0, 120)).slice(0, 360)} : q)};
+        return d.text ? tell(o, null, {k: 'check', ...(x ? {a: x.key} : {}), w: `${x ? 'learns' : 'The party learns'}: ${String(d.text).slice(0, 120)}`}) : o;   // a second look adds to the first (PD-348.36)
       }
       case 'g/pop': {   // PD-432: HP that just changed, as the number to show over the token; the DM's device alone says so
         const list = (Array.isArray(d.list) ? d.list : []).slice(0, 20).filter(p => isObj(p) && keyOk(p.key) && ((p.up === true && p.key[0] === 'm') || (Number.isInteger(p.n) && p.n !== 0 && Math.abs(p.n) <= 10000)) && Number.isInteger(p.x) && Number.isInteger(p.y) && Number.isInteger(p.sz) && p.sz >= 1 && p.sz <= 4).map(p => ({key: p.key, ...(p.key[0] === 'm' && !(p.n < 0) && !(p.n > 0 && healRule(g) === 'number') ? {up: true} : {n: p.n}), x: p.x, y: p.y, sz: p.sz}));
@@ -175,7 +190,9 @@ export const game = {
       case 'g/elog': {   // PD-348 run 5: a short public line about what just happened (a bot's or monster's attack, a heal); the DM's device writes it so every device can read the last few
         const text = typeof d.text === 'string' ? d.text.replace(/\s+/g, ' ').trim().slice(0, 300) : '';   // room for an attack with a rider (run 15, 034)
         const own = keyOk(d.key) && owns(g, a, d.key) && !!g.enc;   // P17-1: a player's own attack is told by the device that rolled it
-        return (a === dm || own) && text ? {...g, elog: [...(g.elog || []), text].slice(-8)} : g;
+        // PD-459: `ev` says what kind of thing it was (events.js); a player's device only speaks for its own creature
+        const given = d.ev === false || d.ev === undefined ? d.ev : (Array.isArray(d.ev) ? d.ev : [d.ev]).filter(isObj).slice(0, 12).map(e => a === dm ? e : {...e, a: d.key});
+        return (a === dm || own) && (text || (a === dm && given)) ? tell(g, text || null, given) : g;
       }
       case 'g/exdone': {   // the DM closes a look (after telling what it showed, or after a failure)
         const x = g.exams.find(q => q.id === d.id);
@@ -193,7 +210,8 @@ export const game = {
         if (l.kind === 'npc' && isDead(l)) return g;   // nobody left to free
         if (l.kind === 'npc' && g.enc && g.enc.phase === 'combat') return activeKey(g) === key && key[0] === 'c' && tok && !((g.enc.acts[key] || {}).action) && Math.max(Math.abs(tok.x - l.x), Math.abs(tok.y - l.y)) <= (tok.sz || 1) ? freeInFight(g, l, key) : g;   // in a fight it takes the rescuer's action, and the captive stays on the map (PD-363)
         const who = key[0] === 'c' ? (Object.values(g.cards).find(c => c.card.cid === key.slice(2)) || {card: {}}).card.name || '' : '';
-        return {...g, exams: g.exams.filter(x => x.item !== l.id), loot: g.loot.filter(q => q !== l), found: [...g.found, {id: l.id, kind: l.kind, label: l.label, by: who, ...(l.kind === 'npc' && vitals(l).hp.cur < 1 ? {out: true} : {})}].slice(-20), ...(l.kind === 'loot' && who ? {fx: [...g.fx, {id: a + ':' + op.s, key, kind: 'item', n: 1, label: l.label}].slice(-30)} : {})};   // the taker's own device puts it on the sheet (loot.js)
+        const what = l.kind === 'npc' ? `frees ${String(l.label || 'a captive').replace(/\s*\(.*\)$/, '')}` : `takes ${l.label || 'the reward'}`;
+        return tell({...g, exams: g.exams.filter(x => x.item !== l.id), loot: g.loot.filter(q => q !== l), found: [...g.found, {id: l.id, kind: l.kind, label: l.label, by: who, ...(l.kind === 'npc' && vitals(l).hp.cur < 1 ? {out: true} : {})}].slice(-20), ...(l.kind === 'loot' && who ? {fx: [...g.fx, {id: a + ':' + op.s, key, kind: 'item', n: 1, label: l.label}].slice(-30)} : {})}, null, {k: 'loot', ...(who ? {a: key, w: what} : {w: `The DM ${what}`})});   // the taker's own device puts it on the sheet (loot.js)
       }
       case 'g/share': {   // PD-332: a member offers one of their bag characters to the table (a public card, nothing private); the DM can seat it
         if (!isObj(d.card) || !d.card.cid) return g;
@@ -229,11 +247,12 @@ export const game = {
         if (!isObj(r) || !Array.isArray(faces) || !faces.every(Number.isInteger) || r.secret || !(Number.isFinite(r.total) || (typeof r.total === 'string' && r.total.length <= 40))) return g;
         const id = a + ':' + op.s;
         if (g.feed.some(e => e.id === id)) return g;
-        return {...g, feed: [...g.feed, {id, a, label: String(r.label || '').slice(0, 60), notation: String(r.notation || '').slice(0, 40), faces: faces.slice(0, 40), total: typeof r.total === 'string' ? r.total : r.total, detail: String(r.detail || '').slice(0, 120), notes: (r.notes || []).slice(0, 6).map(n => String(n).slice(0, 80)), at: Number.isFinite(r.at) ? r.at : Number.isFinite(d.at) ? d.at : 0}].slice(-FEED_MAX)};
+        return tell({...g, feed: [...g.feed, {id, a, label: String(r.label || '').slice(0, 60), notation: String(r.notation || '').slice(0, 40), faces: faces.slice(0, 40), total: typeof r.total === 'string' ? r.total : r.total, detail: String(r.detail || '').slice(0, 120), notes: (r.notes || []).slice(0, 6).map(n => String(n).slice(0, 80)), at: Number.isFinite(r.at) ? r.at : Number.isFinite(d.at) ? d.at : 0}].slice(-FEED_MAX)}, null, rollEvent(g, a, r, dm));
       }
       case 'g/unroll': {   // the roller took a roll back with Undo: it stays in the list, marked, so nobody can make a bad roll vanish
         if (!Number.isFinite(d.at) || !d.at || !g.feed.some(e => e.a === a && e.at === d.at && !e.undone)) return g;
-        return {...g, feed: g.feed.map(e => e.a === a && e.at === d.at ? {...e, undone: true} : e)};
+        const was = g.feed.find(e => e.a === a && e.at === d.at && !e.undone);
+        return tell({...g, feed: g.feed.map(e => e.a === a && e.at === d.at ? {...e, undone: true} : e)}, null, {k: 'back', w: `Taken back: ${was.label || was.notation} ${was.total}`});
       }
       case 'g/proj': {   // tracker projection: the DM only
         if (a !== dm || !isObj(d.proj) || !Array.isArray(d.proj.rows)) return g;
@@ -279,7 +298,7 @@ export const game = {
         if (e === undefined) return g;
         const pos = m ? Object.fromEntries(Object.entries(obj(p.pos)).filter(([k, q]) => keyOk(k) && isObj(q) && Number.isInteger(q.x) && Number.isInteger(q.y) && stands(m, q.x, q.y, q.sz || 1)).map(([k, q]) => [k, {x: q.x, y: q.y, sz: q.sz || 1, reach: q.reach || 5}])) : {};
         const mv = ['turn', 'any', 'dm'].includes(obj(p.mode).move) ? p.mode.move : g.mode.move, dg = ['555', '5105'].includes(obj(p.mode).diag) ? p.mode.diag : g.mode.diag, pace = PACE_IDS.includes(obj(p.mode).pace) ? p.mode.pace : g.mode.pace || 'normal';
-        return {...g, map: m ? {...m, label: String(p.map.label || '').slice(0, 40), ...(b ? {bg: b} : {})} : null, pos, enc: e, loot: arr(p.loot, 20), found: arr(p.found, 40), tpl: arr(p.tpl, 10), oa: arr(p.oa, 20), reacted: obj(p.reacted), use: obj(p.use), mode: {move: mv, diag: dg, pace}, fx: [], hits: [], walks: [], strikes: [], decl: [], res: [], dreq: [], dlog: [], reqs: [], exams: [], tries: [], elog: [], npcs: obj(p.npcs), award: null, rest: null, dying: obj(p.dying), restored: {label: String(d.label || 'an earlier moment').slice(0, 60), at: op.s}};
+        return {...g, map: m ? {...m, label: String(p.map.label || '').slice(0, 40), ...(b ? {bg: b} : {})} : null, pos, enc: e, loot: arr(p.loot, 20), found: arr(p.found, 40), tpl: arr(p.tpl, 10), oa: arr(p.oa, 20), reacted: obj(p.reacted), use: obj(p.use), mode: {move: mv, diag: dg, pace}, fx: [], hits: [], walks: [], strikes: [], decl: [], res: [], dreq: [], dlog: [], reqs: [], exams: [], tries: [], elog: [], events: [{k: 'back', r: 0, tn: 0, w: `Back to ${String(d.label || 'an earlier moment').slice(0, 60)}`}], npcs: obj(p.npcs), award: null, rest: null, dying: obj(p.dying), restored: {label: String(d.label || 'an earlier moment').slice(0, 60), at: op.s}};
       }
       case 'g/mode': {
         if (a !== dm) return g;
@@ -314,7 +333,7 @@ export const game = {
         const oa = [...g.oa.filter(o => o.tid === u.tid), ...fresh].slice(-20);
         const up = standCost(g, key), ft = u.ft + up + r.ft * (carriedBy(g, key) ? 2 : 1), inTurn = d.tell === true && g.enc && g.enc.phase === 'combat' && activeKey(g) === key;
         const who = key[0] === 'c' ? (Object.values(g.cards).find(c => c.card.cid === key.slice(2)) || {card: {}}).card.name || '?' : key.slice(2), log = g.elog || [], head = `${who} moves `, again = log.length && log[log.length - 1].startsWith(head);   // PD-413: a person's own move is told too; steps one after another make one line
-        return {...standUp(g, key), ...(inTurn ? {elog: [...(again ? log.slice(0, -1) : log), `${head}${ft} ft${up ? ', standing up first' : ''}.`].slice(-8)} : {}), oa, pos: {...g.pos, [key]: {...tok, x: last.x, y: last.y}}, walks: noteWalk(g, op.s, key, tok, d.path, !!u.dash), use: {...g.use, [key]: {...u, ft, diagN: r.diagN, run: runOf(tok, d.path, u.run)}}};
+        return {...tell(standUp(g, key), null, g.enc && g.enc.phase === 'combat' ? {k: 'move', a: key, n: ft - u.ft, ...(up ? {w: 'standing up first'} : {})} : false), ...(inTurn ? {elog: [...(again ? log.slice(0, -1) : log), `${head}${ft} ft${up ? ', standing up first' : ''}.`].slice(-8)} : {}), oa, pos: {...g.pos, [key]: {...tok, x: last.x, y: last.y}}, walks: noteWalk(g, op.s, key, tok, d.path, !!u.dash), use: {...g.use, [key]: {...u, ft, diagN: r.diagN, run: runOf(tok, d.path, u.run)}}};
       }
       case 'g/react': {   // resolve an opportunity-attack prompt: the reactor's owner or the DM; take = the reaction was used
         const o = g.oa.find(x => x.id === d.id);
@@ -326,7 +345,7 @@ export const game = {
         const u = freshUse(g, d.key), e = g.enc, live = e && e.phase === 'combat' && activeKey(g) === d.key, cur = live && e.acts[d.key] || {action: false, bonus: false};
         if (live && cur.action) return g;   // Dash and Disengage are the turn's action: none left, no dash (run 7 friction 017: bots dashed and then attacked)
         const who = d.key[0] === 'c' ? (Object.values(g.cards).find(c => c.card.cid === d.key.slice(2)) || {card: {}}).card.name || '?' : d.key.slice(2), told = live && d.tell === true ? {elog: [...(g.elog || []), `${who} ${d.act === 'dash' ? 'dashes' : 'disengages (no opportunity attack)'}.`].slice(-8)} : {};   // a person's own tap is in the event list too; a bot tells it itself (run 10, 026)
-        return {...g, ...told, ...(live ? {enc: {...e, acts: {...e.acts, [d.key]: {...cur, action: true}}}} : {}), use: {...g.use, [d.key]: {...u, ...(d.act === 'dash' ? {dash: true} : {dis: true})}}};
+        return {...(live ? tell(g, null, {k: 'guard', a: d.key, w: d.act === 'dash' ? 'dashes' : 'disengages'}) : g), ...told, ...(live ? {enc: {...e, acts: {...e.acts, [d.key]: {...cur, action: true}}}} : {}), use: {...g.use, [d.key]: {...u, ...(d.act === 'dash' ? {dash: true} : {dis: true})}}};
       }
       case 'g/tpl': {   // a spell template: the reducer works out who is hit from the PUBLIC positions (hidden tokens are never here); saves are recorded separately
         const t = g.map && cleanTpl(d, g.map.w, g.map.h), by = typeof d.by === 'string' && keyOk(d.by) ? d.by : null;
@@ -344,7 +363,9 @@ export const game = {
         const e2 = {...e, saves: {...e.saves, [d.key]: d.ok}}, o = {...g, tpl: g.tpl.map(x => x === e ? e2 : x)};
         if (e.hits.some(k => e2.saves[k] === undefined) || e.hits.every(k => e.saves[k] !== undefined)) return afterSave(o, d.key, e, d.ok, e.saves[d.key]);   // told once, when the last save is in (run 11)
         const nm = k => k[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {card: {}}).card.name || 'Someone') : k.slice(2), who = ok => e.hits.filter(k => e2.saves[k] === ok).map(nm).join(', '), y = who(true), n = who(false);
-        return afterSave({...o, elog: [...(g.elog || []), `${e.spell || 'Spell area'}: ${[y && `${y} saved`, n && `${n} failed`].filter(Boolean).join('; ')}.`.slice(0, 140)].slice(-8)}, d.key, e, d.ok, e.saves[d.key]);
+        // PD-459: with damage to come, its lines tell who was caught; without, the saves are the news
+        const evs = e.dmg && (e.half || e.hits.some(k => !e2.saves[k])) ? false : e.hits.map(k => ({k: e2.saves[k] ? 'save' : 'burn', t: k, x: e.spell || 'Spell area'}));
+        return afterSave(tell(o, `${e.spell || 'Spell area'}: ${[y && `${y} saved`, n && `${n} failed`].filter(Boolean).join('; ')}.`.slice(0, 140), evs), d.key, e, d.ok, e.saves[d.key]);
       }
       case 'g/tplclose': {
         const e = g.tpl.find(x => x.id === d.id);

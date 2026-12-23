@@ -4,9 +4,10 @@
    Awake: rolls initiative and fights or runs, by what it is; the DM can change that. Unconscious (enc.down): has no turn, can be carried at half speed, wakes when healed.
    enc.join = [{key, total}]: joined with a higher roll than the creature now acting, so they act from the next round on (the order is never shifted under a running turn). */
 import { lieProne } from './stance.js';
+import { tell } from './events.js';
 
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
-const say = (g, text) => ({...g, elog: [...(g.elog || []), text].slice(-8)});
+const say = (g, text, ev) => tell(g, text, ev);   // PD-459
 export const isAlly = k => typeof k === 'string' && k[0] === 'n';
 export const plainName = label => String(label || 'Captive').replace(/\s*\(.*\)$/, '').slice(0, 36);
 export const NPC = {fighter: {hp: 9, ac: 11, mod: 1, atk: {key: 'n0', label: 'Club', type: 'bludgeoning', how: {weapon: true}, reach: 5, bonus: 3, dmg: '1d6+1'}}, commoner: {hp: 4, ac: 10, mod: 0, atk: {key: 'n0', label: 'Improvised weapon', type: 'bludgeoning', how: {weapon: true}, reach: 5, bonus: 2, dmg: '1d4'}}};
@@ -35,6 +36,7 @@ const relabel = (l, words) => `${plainName(l.label)} (${words} captive)`;
 export function foundAs(l, state) { const as = FOUND_AS.find(([id]) => id === state), max = vitals(l).hp.max; if (!as) return null; const cur = as[2](max); return {hp: {cur, max}, awake: cur > 0, ds: undefined, label: relabel(l, as[1])}; }
 /** One death save: a natural 20 wakes at 1 HP, a 1 counts twice. */
 function rollSave(ds, n, r) { const s = ds.s + (n >= 10 ? 1 : 0), f = Math.min(3, ds.f + (n === 1 ? 2 : n < 10 ? 1 : 0)); return {s, f, st: s >= 3 ? 'stable' : f >= 3 ? 'dead' : 'dying', r}; }
+const saveEvent = (who, n, ds) => n === 20 ? [{k: 'dsave', ...who.a, n}, {k: 'up', ...who.t}] : {k: 'dsave', ...who.a, n, w: `${who.nm || ''}${ds.st !== 'dying' ? ds.st : n >= 10 ? `${ds.s} of 3` : `${ds.f} of 3 failed`}`, x: `${ds.s} success${ds.s === 1 ? '' : 'es'}, ${ds.f} failure${ds.f === 1 ? '' : 's'}`};
 const saveLine = (nm, n, ds) => n === 20 ? `${nm}: death save 20. Awake again with 1 HP!` : `${nm}: death save ${n} (${ds.s} success${ds.s === 1 ? '' : 'es'}, ${ds.f} failure${ds.f === 1 ? '' : 's'})${ds.st === 'dying' ? '' : ': ' + ds.st}.`;
 export const roundTag = g => `${(g.enc && g.enc.n) || 0}:${(g.enc && g.enc.round) || 0}`;
 /** The dying captives and allies whose save for this round is still to be rolled; the first one comes in the round after they fell or were found. */
@@ -56,7 +58,7 @@ export const steady = (g, {on}) => on[0] === 'n' ? {...g, npcs: {...g.npcs, [on]
 export function wakeRested(g) {
   const held = (g.loot || []).filter(l => l.kind === 'npc' && vitals(l).hp.cur < 1 && !isDead(l)), safe = (g.found || []).filter(f => f.kind === 'npc' && f.out); if (!held.length && !safe.length) return g;
   const o = {...g, loot: (g.loot || []).map(l => held.includes(l) ? {...l, ...foundAs(l, 'barely')} : l), found: (g.found || []).map(f => { if (!safe.includes(f)) return f; const {out: _o, ...x} = f; return {...x, label: relabel(f, 'barely breathing')}; })};
-  return [...held, ...safe].reduce((x, l) => say(x, `${plainName(l.label)} wakes up after the long rest, with 1 HP.`), o);
+  return [...held, ...safe].reduce((x, l) => say(x, `${plainName(l.label)} wakes up after the long rest, with 1 HP.`, {k: 'up', w: `${plainName(l.label)} wakes up after the long rest`}), o);
 }
 const cname = (g, k) => k[0] === 'c' ? ((Object.values(g.cards || {}).find(c => c.card && c.card.cid === k.slice(2)) || {card: {}}).card || {}).name || 'Someone' : k.slice(2);
 export const carriedBy = (g, key) => Object.keys(g.npcs || {}).find(n => g.npcs[n].by === key) || null;
@@ -68,7 +70,7 @@ export function freeInFight(g, l, key) {
   for (let i = 2; g.pos[nk] || (g.npcs || {})[nk]; i++) nk = 'n:' + plainName(l.label) + ' ' + i;
   const {hp, ds} = vitals(l), awake = hp.cur > 0, npc = {id: l.id, label: l.label, hp, ...(ds ? {ds: ds.r ? ds : {...ds, r: roundTag(g)}} : {}), ac: kind.ac, mod: kind.mod, fights: !!l.fights, mode: l.fights && hp.cur !== 1 ? 'fight' : 'flee', by: null};   // at 1 HP they make for safety; the DM can say otherwise
   return say({...g, exams: g.exams.filter(x => x.item !== l.id), loot: g.loot.filter(q => q !== l), pos: {...g.pos, [nk]: {x: l.x, y: l.y, sz: 1, reach: 5}}, npcs: {...(g.npcs || {}), [nk]: npc},
-    enc: {...e, acts: {...e.acts, [key]: {...acts, action: true}}, down: awake ? e.down : {...e.down, [nk]: true}}}, `${cname(g, key)} frees ${nk.slice(2)}${awake ? hp.cur < hp.max ? `, who has ${hp.cur} of ${hp.max} HP` : '' : ds.st === 'dying' ? ', who is unconscious and dying' : ', who is unconscious'}.`);
+    enc: {...e, acts: {...e.acts, [key]: {...acts, action: true}}, down: awake ? e.down : {...e.down, [nk]: true}}}, `${cname(g, key)} frees ${nk.slice(2)}${awake ? hp.cur < hp.max ? `, who has ${hp.cur} of ${hp.max} HP` : '' : ds.st === 'dying' ? ', who is unconscious and dying' : ', who is unconscious'}.`, {k: 'loot', a: key, w: `frees ${nk.slice(2)}${awake ? '' : ds.st === 'dying' ? ', who is unconscious and dying' : ', who is unconscious'}`});
 }
 const slot = (e, total) => { const i = e.order.findIndex(k => (e.init[k] ?? 0) < total); return i < 0 ? e.order.length : i; };
 const insert = (e, key, total) => { const i = slot(e, total); return {...e, order: [...e.order.slice(0, i), key, ...e.order.slice(i)], init: {...e.init, [key]: total}}; };
@@ -76,7 +78,7 @@ const insert = (e, key, total) => { const i = slot(e, total); return {...e, orde
 export function join(g, key, total) {
   const e = g.enc, later = slot(e, total) > e.turn;
   const enc = later ? insert(e, key, total) : {...e, join: [...(e.join || []), {key, total}]};
-  return say({...g, enc}, `${cname(g, key)} joins the fight (initiative ${total}${later ? '' : ', from the next round'}).`);
+  return say({...g, enc}, `${cname(g, key)} joins the fight (initiative ${total}${later ? '' : ', from the next round'}).`, {k: 'join', a: key, ...(later ? {} : {w: 'from the next round'}), x: `Initiative ${total}`});
 }
 /** At the top of a round: the ones who were waiting take their place. */
 export const seatJoined = e => (e.join || []).length ? {...e.join.reduce((x, j) => insert(x, j.key, j.total), e), join: []} : e;
@@ -106,24 +108,24 @@ export function reduceNpc(g, op, ctx, h) {   // h: {dm, owns, active, free}
     case 'g/npc': {   // the DM (or the DM's device playing the ally): fight or run, damage, healing, waking, getting away
       const n = (g.npcs || {})[d.key], nm = String(d.key).slice(2); if (!isDM || !n) return g;
       const set = x => ({...g, npcs: {...g.npcs, [d.key]: {...n, ...x}}});
-      if (d.mode === 'fight' || d.mode === 'flee') return d.mode === n.mode ? g : say(set({mode: d.mode}), `${nm} ${d.mode === 'fight' ? 'stands and fights' : 'makes for safety'}.`);
-      if (d.gone === true) { if (n.by || !g.pos[d.key]) return g; const {[d.key]: _p, ...pos} = g.pos, {[d.key]: _n, ...npcs} = g.npcs; return say({...g, pos, npcs, found: [...(g.found || []), {id: n.id, kind: 'npc', label: n.label, by: 'The party'}].slice(-20)}, `${nm} gets away safely.`); }
+      if (d.mode === 'fight' || d.mode === 'flee') return d.mode === n.mode ? g : say(set({mode: d.mode}), `${nm} ${d.mode === 'fight' ? 'stands and fights' : 'makes for safety'}.`, {k: 'guard', a: d.key, w: d.mode === 'fight' ? 'stands and fights' : 'makes for safety'});
+      if (d.gone === true) { if (n.by || !g.pos[d.key]) return g; const {[d.key]: _p, ...pos} = g.pos, {[d.key]: _n, ...npcs} = g.npcs; return say({...g, pos, npcs, found: [...(g.found || []), {id: n.id, kind: 'npc', label: n.label, by: 'The party'}].slice(-20)}, `${nm} gets away safely.`, {k: 'guard', a: d.key, w: 'gets away safely'}); }
       if (Number.isInteger(d.save)) {   // a death save, rolled by the DM's device once a round
         if (d.save < 1 || d.save > 20 || !capSaves(g).some(x => x.key === d.key)) return g; const ds = rollSave(n.ds || DS, d.save, roundTag(g));
-        if (d.save === 20) { const {ds: _d, ...up} = n, base = n.by ? putDown(g, d.key, h.free) : g; return say(lieProne({...base, npcs: {...base.npcs, [d.key]: {...up, by: null, hp: {...n.hp, cur: 1}, mode: 'flee'}}, enc: {...e, down: Object.fromEntries(Object.entries(e.down).filter(([k]) => k !== d.key))}}, d.key), saveLine(nm, 20)); }
-        return say(set({ds}), saveLine(nm, d.save, ds));
+        if (d.save === 20) { const {ds: _d, ...up} = n, base = n.by ? putDown(g, d.key, h.free) : g; return say(lieProne({...base, npcs: {...base.npcs, [d.key]: {...up, by: null, hp: {...n.hp, cur: 1}, mode: 'flee'}}, enc: {...e, down: Object.fromEntries(Object.entries(e.down).filter(([k]) => k !== d.key))}}, d.key), saveLine(nm, 20), saveEvent({a: {a: d.key}, t: {t: d.key, w: 'is awake again'}}, 20)); }
+        return say(set({ds}), saveLine(nm, d.save, ds), saveEvent({a: {a: d.key}}, d.save, ds));
       }
       if (isDead(n)) return g;
       const heal = d.wake === true ? 1 : d.heal;
       if (Number.isInteger(heal) && heal > 0 && heal <= 999) {
         const was = e && e.down[d.key], down = e ? Object.fromEntries(Object.entries(e.down).filter(([k]) => k !== d.key)) : null, base = n.by ? putDown(g, d.key, h.free) : g;
         const o = {...base, npcs: {...base.npcs, [d.key]: {...n, ds: undefined, by: null, hp: {...n.hp, cur: Math.min(n.hp.max, n.hp.cur + heal)}}}, ...(e ? {enc: {...e, down}} : {})};
-        return was ? say(lieProne(o, d.key), `${nm} wakes up${fight ? ', lying prone' : ''}.`) : o;   // whoever was unconscious is on the ground (run 16, 027)
+        return was ? say(lieProne(o, d.key), `${nm} wakes up${fight ? ', lying prone' : ''}.`, {k: 'up', t: d.key, w: `wakes up${fight ? ', lying prone' : ''}`}) : o;   // whoever was unconscious is on the ground (run 16, 027)
       }
       if (Number.isInteger(d.dmg) && d.dmg > 0 && d.dmg <= 999) {
-        if (n.hp.cur < 1) { const x = n.ds || DS, f = Math.min(3, (x.st === 'stable' ? 0 : x.f) + 1), ds = {...x, s: x.st === 'stable' ? 0 : x.s, f, st: f >= 3 ? 'dead' : 'dying'}; return say(set({ds}), `${nm} is hurt while down: ${f >= 3 ? 'dead' : `${f} failed death save${f === 1 ? '' : 's'}`}.`); }
+        if (n.hp.cur < 1) { const x = n.ds || DS, f = Math.min(3, (x.st === 'stable' ? 0 : x.f) + 1), ds = {...x, s: x.st === 'stable' ? 0 : x.s, f, st: f >= 3 ? 'dead' : 'dying'}; return say(set({ds}), `${nm} is hurt while down: ${f >= 3 ? 'dead' : `${f} failed death save${f === 1 ? '' : 's'}`}.`, {k: 'down', t: d.key, w: `is hurt while down: ${f >= 3 ? 'dead' : `${f} failed death save${f === 1 ? '' : 's'}`}`}); }
         const cur = Math.max(0, n.hp.cur - d.dmg), o = set({hp: {...n.hp, cur}, ...(cur ? {} : {ds: {...DS, r: roundTag(g)}})});
-        return cur > 0 || !e ? o : say({...o, enc: {...e, down: {...e.down, [d.key]: true}}}, `${nm} falls unconscious and is dying.`);
+        return cur > 0 || !e ? o : say({...o, enc: {...e, down: {...e.down, [d.key]: true}}}, `${nm} falls unconscious and is dying.`, {k: 'down', t: d.key, w: 'falls unconscious and is dying'});
       }
       return g;
     }
@@ -131,13 +133,13 @@ export function reduceNpc(g, op, ctx, h) {   // h: {dm, owns, active, free}
       const l = (g.loot || []).find(q => q.id === d.id && q.kind === 'npc'); if (!isDM || !l) return g; const v = vitals(l), put = x => ({...g, loot: g.loot.map(q => q === l ? {...l, ...x} : q)}), nm = plainName(l.label);
       if (d.state !== undefined) { const o = e ? null : foundAs(l, d.state); return o ? put(o) : g; }   // only while the scene is being set: a captive's HP is fixed until they are rescued (owner, 2026-12-22)
       if (!Number.isInteger(d.save) || d.save < 1 || d.save > 20 || !capSaves(g).some(x => x.id === l.id)) return g;
-      if (d.save === 20) return say(put({hp: {...v.hp, cur: 1}, awake: true, ds: undefined, label: relabel(l, 'barely breathing')}), saveLine(nm, 20));
-      const ds = rollSave(v.ds, d.save, roundTag(g)); return say(put({hp: v.hp, ds, ...(ds.st === 'dead' ? {label: relabel(l, 'dead')} : {})}), saveLine(nm, d.save, ds));
+      if (d.save === 20) return say(put({hp: {...v.hp, cur: 1}, awake: true, ds: undefined, label: relabel(l, 'barely breathing')}), saveLine(nm, 20), saveEvent({a: {}, nm: `${nm}: `, t: {w: `${nm} is awake again`}}, 20));
+      const ds = rollSave(v.ds, d.save, roundTag(g)); return say(put({hp: v.hp, ds, ...(ds.st === 'dead' ? {label: relabel(l, 'dead')} : {})}), saveLine(nm, d.save, ds), saveEvent({a: {}, nm: `${nm}: `}, d.save, ds));
     }
     case 'g/tend': {   // SRD: an action and a DC 10 Wisdom (Medicine) check make the dying stable
       const by = d.key, u = fight && e.acts[by] || {}, who = fight && typeof d.on === 'string' && dyingBy(g, by).find(x => x.on === d.on);
       if (!who || h.active(g) !== by || !(isDM || h.owns(g, op.a, by)) || e.down[by] || u.action || !Number.isInteger(d.total) || d.total < -10 || d.total > 80) return g;
-      const o = say({...g, enc: {...e, acts: {...e.acts, [by]: {bonus: false, ...u, action: true}}}}, `${cname(g, by)} ${d.total >= 10 ? `stabilises ${who.name}` : `tries to stabilise ${who.name}, without success`} (Medicine ${d.total}).`); if (d.total < 10) return o;
+      const o = say({...g, enc: {...e, acts: {...e.acts, [by]: {bonus: false, ...u, action: true}}}}, `${cname(g, by)} ${d.total >= 10 ? `stabilises ${who.name}` : `tries to stabilise ${who.name}, without success`} (Medicine ${d.total}).`, {k: d.total >= 10 ? 'up' : 'guard', a: by, ...(d.on[0] === 'l' ? {w: d.total >= 10 ? `stabilises ${who.name}` : `cannot stabilise ${who.name}`} : {t: d.on, w: d.total >= 10 ? 'stabilises' : 'cannot stabilise'}), x: `Medicine ${d.total}`}); if (d.total < 10) return o;
       if (d.on[0] === 'c') return {...o, dying: {...o.dying, [d.on]: {...o.dying[d.on], st: 'stable', due: false}}};
       return steady(o, d);
     }
@@ -145,10 +147,10 @@ export function reduceNpc(g, op, ctx, h) {   // h: {dm, owns, active, free}
       const n = (g.npcs || {})[d.key]; if (!n || !fight) return g;
       const by = d.by === null ? n.by : d.by, c = by && by[0] === 'c' && g.pos[by];
       if (!c || h.active(g) !== by || !(isDM || h.owns(g, op.a, by)) || e.down[by]) return g;
-      if (d.by === null) { const o = putDown(g, d.key, h.free, Number.isInteger(d.x) && Number.isInteger(d.y) ? {x: d.x, y: d.y} : null); return o === g ? g : say(o, `${cname(g, by)} puts ${d.key.slice(2)} down.`); }
+      if (d.by === null) { const o = putDown(g, d.key, h.free, Number.isInteger(d.x) && Number.isInteger(d.y) ? {x: d.x, y: d.y} : null); return o === g ? g : say(o, `${cname(g, by)} puts ${d.key.slice(2)} down.`, {k: 'guard', a: by, w: `puts ${d.key.slice(2)} down`}); }
       if (n.by || !e.down[d.key] || !g.pos[d.key] || carriedBy(g, by) || !near(c, g.pos[d.key], c.sz || 1)) return g;
       const {[d.key]: _p, ...pos} = g.pos;
-      return say({...g, pos, npcs: {...g.npcs, [d.key]: {...n, by}}}, `${cname(g, by)} picks up ${d.key.slice(2)} and moves at half speed.`);
+      return say({...g, pos, npcs: {...g.npcs, [d.key]: {...n, by}}}, `${cname(g, by)} picks up ${d.key.slice(2)} and moves at half speed.`, {k: 'guard', a: by, w: `picks up ${d.key.slice(2)}, at half speed`});
     }
     default: return undefined;
   }

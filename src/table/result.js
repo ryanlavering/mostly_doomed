@@ -28,7 +28,7 @@ export function reduceResult(g, op, ctx, h) {   // h: {dm, owns, keyOk, open(g, 
       const base = {id: a + ':' + op.s, a, key: d.key, target: d.target, n: d.n, detail: plain(d.detail, 160)};
       if (d.kind === 'heal') return {...g, res: [...list, {...base, kind: 'heal', head: plain(d.head, 120)}]};
       if (d.kind !== 'attack' || !Number.isInteger(d.total) || typeof d.hit !== 'boolean') return g;
-      return {...g, res: [...list, {...base, kind: 'attack', total: d.total, hit: d.hit, crit: d.crit === true, arm: plain(d.arm, 50), how: plain(d.how, 160), behind: plain(d.behind, 80), rider: plain(d.rider, 40), oa: d.oa === true, dice: /^\d{1,2}d\d{1,3}([+-]\d{1,3})?$/.test(d.dice) ? d.dice : ''}]};
+      return {...g, res: [...list, {...base, kind: 'attack', total: d.total, hit: d.hit, crit: d.crit === true, arm: plain(d.arm, 50), how: plain(d.how, 160), behind: plain(d.behind, 80), rider: plain(d.rider, 40), oa: d.oa === true, ...(d.far === true ? {far: true} : {}), dice: /^\d{1,2}d\d{1,3}([+-]\d{1,3})?$/.test(d.dice) ? d.dice : ''}]};
     }
     case 'g/reshold': return isDM && x && !x.st ? {...g, res: list.map(y => y === x ? {...x, st: 'hold'} : y)} : g;
     case 'g/resend': {   // a heal goes back to the caster's device with what the DM made of it

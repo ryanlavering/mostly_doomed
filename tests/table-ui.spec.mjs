@@ -41,7 +41,7 @@ test('a roll from the player lands in the DM feed; a request reaches the DM inbo
   await b.waitForTimeout(700);   // let the poller note the log start
   await b.evaluate(() => { window.__pd.bag.log.push({ ts: Date.now(), notation: '1d20+5', label: 'Athletics · Thorn', total: '17', detail: '12 + 5' }); window.__pd.bag.log.push({ ts: Date.now() + 1, notation: '1d20', label: 'Secret', total: '4', secret: true }); });
   await until(page, () => window.__pdTable.view().game.feed.length >= 1);
-  await expect(page.locator('#tabledrawer .feed')).toContainText('Athletics · Thorn');
+  await expect(page.locator('#tabledrawer [data-log]')).toContainText(/Thorn rolls Athletics/);   // PD-459: a public roll is a line of the log
   expect(await page.evaluate(() => JSON.stringify(window.__pdTable.view().game.feed))).not.toContain('Secret');
   await b.fill('#tabledrawer input[type=text]:not([aria-label^="LAN"])', 'I deal 5 to Goblin 1'); await b.getByRole('button', { name: 'Send to DM' }).click();
   await expect(page.locator('#tabledrawer')).toContainText('I deal 5 to Goblin 1');

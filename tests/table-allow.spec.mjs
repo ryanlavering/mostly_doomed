@@ -93,6 +93,6 @@ test('two phones, in a fight: no die is rolled and no action spent until the DM 
   await myTurn(); const strip = b.locator('#tabledrawer [data-now]'), card = page.locator('#tabledrawer [data-allow]'), acted = () => b.evaluate(k => { const g = window.__pdTable.view().game; return { spent: !!(g.enc.acts[k] || {}).action, rolls: g.feed.length }; }, 'c:' + cid);
   const before = await acted(); expect(before.spent).toBe(false); await strip.getByRole('button', { name: 'Attack', exact: true }).click();
   await expect(card).toContainText('Thorn: attack Goblin with Mace'); expect(await acted()).toEqual(before);
-  await page.evaluate(() => window.__pdTable.submit('g/endturn', {})); await expect(strip).toContainText('Too late'); await expect(card).toHaveCount(0);
+  await page.evaluate(() => window.__pdTable.submit('g/endturn', {})); await expect(b.locator('#tabledrawer [data-log] .nownote')).toContainText('Too late'); await expect(b.locator('#tabledrawer [data-log] .nownote')).toBeInViewport();   // PD-459: a refusal shows in the log's box, in view await expect(card).toHaveCount(0);
   await myTurn(); await strip.getByRole('button', { name: 'Attack', exact: true }).click(); await card.getByRole('button', { name: 'Allow' }).click(); await expect.poll(async () => (await acted()).spent, { timeout: 8000 }).toBe(true); await expect(card).toHaveCount(0);
 });
