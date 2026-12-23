@@ -55,6 +55,7 @@ for (const [w, h] of [[390, 700], [320, 640], [1280, 800]]) {
     await b.locator('#tabledrawer [data-now]').getByRole('button', { name: /^Attack( |$)/ }).click();
     const card = page.locator('#tabledrawer [data-allow]'); await expect(card).toBeInViewport(); await same(page, 'dm', 'dm-question'); await same(b, 'player', 'asking');
     await openSheet(page, 'people'); await expect(page.locator('#tabledrawer .swaits')).toContainText('Play waits'); await page.locator('#tabledrawer .swaits').getByRole('button', { name: 'Show' }).click(); await expect(page.locator('#tabledrawer .hsheet')).toBeHidden();
+    await page.locator('#tabledrawer [data-folded]').click(); await closeSheet(page);   // PD-467: Show folds the sheet; here it is closed again, so that the parts are measured without its bar
     await card.getByRole('button', { name: 'Allow' }).click(); await expect(card).toHaveCount(0); await same(page, 'dm', 'dm-after');
     expect(await b.evaluate(() => document.querySelector('#tabledrawer canvas[data-map]').__mine)).toBe(1);   // one canvas through all of it
     expect(errors).toEqual([]);
