@@ -59,7 +59,7 @@ test('a state change keeps the drawer where the person scrolled it (the panel do
   await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
   await createMap(page);
-  await page.waitForFunction(() => !!window.__pdTable.view().game.map);
+  await page.waitForFunction(() => !!window.__pdTable.view().game.map); await page.waitForTimeout(600);   // Done brings a new map into view
   const top = await page.evaluate(() => { const d = document.querySelector('#tabledrawer'); d.scrollTop = Math.min(300, d.scrollHeight - d.clientHeight); return d.scrollTop; });
   expect(top).toBeGreaterThan(50);
   for (let i = 0; i < 3; i++) { await page.evaluate(() => window.__pdTable.emit('state')); await page.waitForTimeout(150); }

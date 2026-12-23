@@ -92,7 +92,7 @@ test('a running game pauses; the player sees nothing before Done; a reload comes
   const [p0, c0] = [await pos(), await cells()];
   await editMap(page); await until(b, () => window.__pdTable.view().game.halt === true); await expect(editView(page)).toContainText('Play is paused');
   await ink(page, 's'); await tapCell(page, 5, 5);
-  await placeToken(page, null); await page.locator('#tabledrawer select[aria-label="New monster"]').selectOption('Goblin'); await tapCell(page, 7, 7);
+  await placeToken(page, null); await page.locator('#tabledrawer select[aria-label="New monster"]').selectOption('Goblin'); await expect(editView(page)).toContainText('Goblin 1: tap its square'); await tapCell(page, 7, 7); await expect(editView(page)).toContainText('Goblin 1 placed');
   await editView(page).getByRole('button', { name: 'Move', exact: true }).click(); await tapCell(page, 1, 1); await tapCell(page, 2, 3);
   await page.waitForTimeout(1500); expect(await pos()).toBe(p0); expect(await cells()).toBe(c0);
   await page.screenshot({ path: 'test-results/shots/pd458-390.png' });
@@ -107,7 +107,7 @@ test('a running game pauses; the player sees nothing before Done; a reload comes
   await scan(page); await scan(b);
   // what the DM needs in play stays on a tapped token
   await page.evaluate(() => { for (const d of document.querySelectorAll('#tabledrawer details')) d.open = false; document.querySelector('#tabledrawer').scrollTop = 0; });
-  const cv = page.locator('#tabledrawer canvas[data-map]'); await cv.scrollIntoViewIfNeeded(); await cv.click(await on(cv, { x: 7 * 40 + 20, y: 7 * 40 + 20 }));
+  const cv = page.locator('#tabledrawer canvas[data-map]'); await expect(async () => { await cv.scrollIntoViewIfNeeded({ timeout: 1000 }); await cv.click({ ...await on(cv, { x: 7 * 40 + 20, y: 7 * 40 + 20 }), timeout: 1000 }); await expect(page.getByRole('button', { name: 'Hide token' })).toBeVisible({ timeout: 1000 }); }).toPass({ timeout: 10000 });   // the drawer may redraw under the pointer
   await page.locator('#tabledrawer').getByRole('button', { name: 'Hide token' }).click(); await until(b, () => !window.__pdTable.view().game.pos['m:Goblin 1']);
 });
 

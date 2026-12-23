@@ -391,9 +391,9 @@ export function doneEdit(t) {
   if (E.paused) t.submit('g/pause', { on: false });
   t.emit('state');
   /* the squares stay where they were on the glass: the board's own scroll first, then the drawer's. Done again a moment later, once the ops have redrawn it, unless the DM has touched it since */
-  let touched = false; const stop = () => { touched = true; }, d0 = drawerEl(); if (d0) for (const ev of ['pointerdown', 'wheel']) d0.addEventListener(ev, stop, { once: true, passive: true });
+  let touched = false, shown = false; const stop = () => { touched = true; }, d0 = drawerEl(); if (d0) for (const ev of ['pointerdown', 'wheel']) d0.addEventListener(ev, stop, { once: true, passive: true });
   const settle = () => { const d = drawerEl(); if (!d || touched || isEditing(t)) return; if (back && !newMap && !E.fresh) d.scrollTop = back.drawer; const c = d.querySelector('canvas[data-map]'); if (!c) return;
-    if (newMap || E.fresh) { d.scrollTop = 0; (c.closest('[data-board]') || c).scrollIntoView({ block: 'nearest' }); return; }   // a map that was not there before: show it, wherever the DM went in from
+    if (newMap || E.fresh) { if (!shown) { shown = true; d.scrollTop = 0; (c.closest('[data-board]') || c).scrollIntoView({ block: 'nearest' }); } return; }   // a map that was not there before: show it (once), wherever the DM went in from
     if (!at) return;
     const sc = c.parentElement, r = c.getBoundingClientRect(); sc.scrollLeft += r.left - at.left; sc.scrollTop += r.top - at.top; const r2 = c.getBoundingClientRect(); d.scrollTop += r2.top - at.top; st.scroll = { l: sc.scrollLeft, t: sc.scrollTop }; };
   requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(settle))); setTimeout(settle, 120); setTimeout(settle, 450);
