@@ -1,7 +1,7 @@
 ---
 id: PD-434
 title: 'A dead character is labelled wherever the name is printed, cheekily'
-status: To Do
+status: Needs Review
 assignee: []
 created_date: '2026-12-23T01:30:00Z'
 labels:

@@ -8,12 +8,13 @@
    Ops: g/rider (a spell attack hit), g/stance (the action), g/struck (an attack was made: a hiding place and a Help are used up), g/ready (use the readied attack, or let this one pass). */
 import { gap, clear } from './range.js';
 import { cleanMark, marksOn, namesOn, holds } from './conds.js';
+import { deadTag } from './dead.js';
 
 export const READY_MAX = 80, READY_WAIT = 10000;   // how long a monster's turn waits for a readied attack to be used
 export const READY_TEXT = 'a foe comes within reach';
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
 const monster = k => k[0] === 'm', out = (g, k) => !!((g.enc && g.enc.down && g.enc.down[k]) || (g.dying && g.dying[k]));
-const nameOf = (g, k) => k[0] === 'c' ? ((Object.values(g.cards || {}).find(c => c.card && c.card.cid === k.slice(2)) || {card: {}}).card || {}).name || '?' : k.slice(2);
+const nameOf = (g, k) => k[0] === 'c' ? (((Object.values(g.cards || {}).find(c => c.card && c.card.cid === k.slice(2)) || {card: {}}).card || {}).name || '?') + deadTag(g, k) : k.slice(2);
 const without = (o, k) => { const {[k]: _, ...rest} = o || {}; return rest; };
 const say = (g, text) => ({...g, elog: [...(g.elog || []), text].slice(-8)});
 export const stanceOf = (g, k) => (g.enc && g.enc.phase === 'combat' && !out(g, k) && (g.enc.stance || {})[k]) || {};

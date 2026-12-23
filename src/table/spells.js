@@ -2,9 +2,10 @@
    g/cast = the action or bonus action is spent and the table is told; g/tpl then shows who is hit and takes the saves, and g/tpldmg the damage roll. */
 import { TABLE_CONDS } from './conds.js';
 import { gap, clear } from './range.js';
+import { deadTag } from './dead.js';
 
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v), out = (g, k) => !!((g.enc && g.enc.down && g.enc.down[k]) || (g.dying && g.dying[k]));
-const nameOf = (g, k) => k[0] === 'c' ? ((Object.values(g.cards || {}).find(c => c.card && c.card.cid === k.slice(2)) || {card: {}}).card || {}).name || '?' : k.slice(2);
+const nameOf = (g, k) => k[0] === 'c' ? (((Object.values(g.cards || {}).find(c => c.card && c.card.cid === k.slice(2)) || {card: {}}).card || {}).name || '?') + deadTag(g, k) : k.slice(2);
 export const ONE_SPELL = 'After a bonus action spell, only a cantrip can use your action.';
 /** Why the turn has no room for this spell, or ''. SRD: with a spell cast as a bonus action, the only other spell that turn is a cantrip with the action. */
 export function turnWhy(u, s) {

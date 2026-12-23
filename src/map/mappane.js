@@ -35,7 +35,8 @@ const hueOf = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charC
 import { host } from '../table/host.js';
 import { lockBonus, cleanDc, dcAt, lockPart, lockStep, LOCK_STEP_KEY } from '../table/locks.js';
 import { entryPart } from './entries.js';
-const keyName = (g, key) => key[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === key.slice(2)) || {}).card || {}).name || '?' : key.slice(2);
+import { deadTag } from '../table/dead.js';
+const keyName = (g, key) => key[0] === 'c' ? (((Object.values(g.cards).find(c => c.card.cid === key.slice(2)) || {}).card || {}).name || '?') + deadTag(g, key) : key.slice(2);
 const tokenFor = (g, key) => key[0] === 'c' ? (Object.values(g.cards).find(c => c.card.cid === key.slice(2)) || {}).token : g.tokens[key];
 const bgImgs = new Map();
 /** The decoded background for a hash, or null while it is still loading or being whispered to us. */
@@ -54,7 +55,7 @@ export async function bgWhisper(t, from, d, dm, me) {
 }
 const lsKey = t => 'pd.table.map.' + ((t.meta && t.meta.roomId) || 'x');
 /** Everyone the DM can still put on the board: [key, name], characters first, then the tracker's monsters. */
-const freeTokens = g => [...Object.values(g.cards).filter(c => c.card.cid).map(c => ['c:' + c.card.cid, c.card.name]), ...(((host() && host().bag && host().bag.init && host().bag.init.rows) || []).filter(r => r.kind !== 'pc' && !rowCid(Object.values(g.cards), r)).map(r => ['m:' + r.name, r.name]))].filter(([k]) => !g.pos[k]);
+const freeTokens = g => [...Object.values(g.cards).filter(c => c.card.cid).map(c => ['c:' + c.card.cid, c.card.name + deadTag(g, 'c:' + c.card.cid)]), ...(((host() && host().bag && host().bag.init && host().bag.init.rows) || []).filter(r => r.kind !== 'pc' && !rowCid(Object.values(g.cards), r)).map(r => ['m:' + r.name, r.name]))].filter(([k]) => !g.pos[k]);
 const pool = () => { try { return host().monsterPool() || []; } catch { return []; } };
 /** A monster picked from the packs gets its tracker row when it is placed, not before: a pick that is dropped leaves nothing behind (PD-348.33). */
 function rowForNew(key) {
@@ -74,7 +75,7 @@ const SHOWMON = 'pd.table.showmon';
 const showMon = () => { try { return localStorage.getItem(SHOWMON) === '1'; } catch { return false; } };
 export const monsterWithheld = (g, r) => !!((st.local || !showMon()) && r && r.kind !== 'pc' && !rowCid(Object.values(g.cards || {}), r) && r.vis !== 'band' && r.vis !== 'exact' && !(g.pos && g.pos['m:' + r.name]) && !isLost(g.enc, 'm:' + r.name));
 export const noteWithheld = n => { const was = st.withheld; st.withheld = n; if (was !== n && st.onWithheld) setTimeout(st.onWithheld, 0); return n; };   // the note and the checkbox must appear without another change
-const rowLabel = (g, r) => { const id = rowCid(Object.values(g.cards), r), c = id && Object.values(g.cards).find(x => x.card.cid === id); return c ? c.card.name : r.name; };
+const rowLabel = (g, r) => { const id = rowCid(Object.values(g.cards), r), c = id && Object.values(g.cards).find(x => x.card.cid === id); return c ? c.card.name + deadTag(g, 'c:' + id) : r.name; };
 /** The DM's full map, from this device's storage. */
 /** The DM-local record exactly as stored (terrain, fog, hidden monsters, loot), for a snapshot; and its inverse. */
 export function rawLocal(t) { try { if (st.local) saveLocal(t, st.local); return localStorage.getItem(lsKey(t)); } catch { return null; } }

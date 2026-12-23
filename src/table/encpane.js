@@ -17,8 +17,9 @@ import { pickMonsters, place, rewardSpot, rewardFor, entrySpots, startSpots } fr
 import { setHiddenCaptive, hideInScene, loadMapRecord, sightOn, setSight, darken, loadLocal, enterDark, lightWayIn } from '../map/mappane.js';
 import { fits } from '../map/path.js';
 import { SAMPLES, sampleExport } from '../map/samples.js';
+import { deadTag } from './dead.js';
 
-const nameOf = (g, k) => k[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {}).card || {}).name || '?' : k.slice(2);
+const nameOf = (g, k) => k[0] === 'c' ? (((Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {}).card || {}).name || '?') + deadTag(g, k) : k.slice(2);
 const mineKey = (g, me, k) => k[0] === 'c' && g.cards[me] && g.cards[me].card.cid === k.slice(2);
 const d20 = () => 1 + Math.floor(Math.random() * 20);
 

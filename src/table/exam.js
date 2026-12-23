@@ -3,9 +3,10 @@
 import { skillBonus } from '../characters.js';
 import { CHECK_SKILLS } from './pd-game.js';
 import { vitals } from './npc.js';
+import { deadTag } from './dead.js';
 
 const cap = s => String(s).replace(/\b\w/g, c => c.toUpperCase());
-const nameOf = (g, k) => k[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {}).card || {}).name || '?' : k.slice(2);
+const nameOf = (g, k) => k[0] === 'c' ? (((Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {}).card || {}).name || '?') + deadTag(g, k) : k.slice(2);
 const itemOf = (g, id) => (g.loot || []).find(l => l.id === id);
 const mineKey = (g, me, k) => k[0] === 'c' && !!g.cards[me] && g.cards[me].card.cid === k.slice(2);
 

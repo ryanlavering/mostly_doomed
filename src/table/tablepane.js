@@ -39,6 +39,7 @@ import { tickPops, showPops, POP_CSS } from './pops.js';
 import { activeKey, tidOf } from './encounter.js';
 import { targets as areaTargets } from '../map/template.js';
 import { host } from './host.js';
+import { deadTag } from './dead.js';
 
 const POLL_MS = 500;
 const CSS = `
@@ -217,7 +218,7 @@ function renderGame({ table: t, view, $ }) {
   const playedBy = (u, c) => c.bot ? 'a bot' : c.seat ? 'the DM' : nameOf(u);
   B.party.push($('div', { class: 'card', 'data-party': '' }, $('h2', {}, 'The party'),
     cards.length ? cards.map(([u, c]) => $('div', { class: 'prow' + (c.away ? ' away' : '') }, tokenOf(c.card, c.token, $),
-      $('div', { class: 'nm' }, $('div', {}, c.card.name || nameOf(u)), $('div', { class: 'st' }, `${c.card.cls ? c.card.species + ' ' + c.card.cls + ' ' + c.card.level + ' · ' : ''}played by ${playedBy(u, c)}${c.away ? ' (away)' : ''}`),
+      $('div', { class: 'nm' }, $('div', {}, (c.card.name || nameOf(u)) + deadTag(g, 'c:' + c.card.cid)), $('div', { class: 'st' }, `${c.card.cls ? c.card.species + ' ' + c.card.cls + ' ' + c.card.level + ' · ' : ''}played by ${playedBy(u, c)}${c.away ? ' (away)' : ''}`),
         c.card.conds && c.card.conds.length ? $('div', { class: 'st' }, c.card.conds.join(', ')) : null,
         $('div', { class: 'st' }, `${c.card.hp ? 'HP ' + c.card.hp.cur + '/' + c.card.hp.max : ''}${c.card.ac != null ? ' · AC ' + c.card.ac : ''}${c.card.pp != null ? ' · PP ' + c.card.pp : ''}`)),
       (isDM || u === me) && !c.away ? $('label', { class: 'st', title: 'A bot plays this character (AFK)' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': `Bot plays ${c.card.name || 'this character'}`, onchange: ev => t.submit('g/autoplay', { cid: c.card.cid, on: ev.target.checked }) }, c.bot ? { checked: '' } : {})), ' bot') : null,
@@ -233,14 +234,14 @@ function renderGame({ table: t, view, $ }) {
     const seat = c => t.submit('g/seat', { bot: botBox.checked, card: c.card, token: { kind: 'disc', color: hexOf(c.card.name), initial: initialOf(c.card.name) } });
     const line = c => `${c.card.species ? c.card.species + ' ' : ''}${c.card.class || c.card.cls || ''}${c.card.level ? ' ' + c.card.level : ''}`.trim();
     const bagRow = c => { const mineNow = cur === c.id;
-      return $('div', { class: 'prow', 'data-bag': c.name }, $('div', { class: 'nm' }, $('div', {}, c.name), $('div', { class: 'st' }, `${[c.species, c.class || c.cls, c.level].filter(Boolean).join(' ')}`)),
+      return $('div', { class: 'prow', 'data-bag': c.name }, $('div', { class: 'nm' }, $('div', {}, c.name + deadTag(g, 'c:' + c.id)), $('div', { class: 'st' }, `${[c.species, c.class || c.cls, c.level].filter(Boolean).join(' ')}`)),
         inParty.has(c.id) ? $('span', { class: 'st' }, 'in the party')
           : isDM ? $('button', { class: 'small', 'data-bag-add': '', 'aria-label': `Add ${c.name} to the party`, onclick: () => seat({ card: cardOf(c) }) }, 'Add')
           : mineNow ? $('span', { class: 'st' }, 'you play this one')
           : $('button', { class: 'small', 'aria-label': `Play ${c.name}`, onclick: () => { try { localStorage.setItem('pd.table.cid', c.id); } catch {} last.card = ''; t.emit('state'); } }, 'Play')); };
     const offerRow = c => $('div', { class: 'prow', 'data-offer': c.card.name }, $('div', { class: 'nm' }, $('div', {}, c.card.name), $('div', { class: 'st' }, `offered by ${c.from} · ${line(c)}`)),
       isDM ? $('button', { class: 'small', 'data-bag-add': '', 'aria-label': `Add ${c.card.name} to the party`, onclick: () => seat(c) }, 'Add') : null);
-    const mineRows = bagChars.map(c => $('div', { class: 'prow' }, $('div', { class: 'nm' }, c.name),
+    const mineRows = bagChars.map(c => $('div', { class: 'prow' }, $('div', { class: 'nm' }, c.name + deadTag(g, 'c:' + c.id)),
       $('label', { class: 'st', title: 'Offer this character to tables: the DM (or a bot seat) can use it here, and it is offered automatically whenever you join a table' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': `Offer ${c.name} to tables`, onchange: ev => { try { pd().setPublic(c.id, ev.target.checked); } catch {} ev.target.checked ? t.submit('g/share', { card: cardOf(c) }) : t.submit('g/unshare', { cid: c.id }); } }, (g.pool && g.pool[c.id]) || c.public ? { checked: '' } : {})), ' offer')));
     B.device.push($('div', { class: 'row' },
         $('button', { class: 'small', onclick: () => showCover('Pass the device') }, 'Hand-off cover'),
