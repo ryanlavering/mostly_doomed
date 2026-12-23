@@ -166,6 +166,8 @@ export const HOME_CSS = `
 #tabledrawer .ascroll>.nowattack:not(:has(select,.warn)){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #tabledrawer .hact:has(.nowattack select) .ahint{min-height:0}#tabledrawer .hact:has(.nowattack select) .ht{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:8px}#tabledrawer .home .hact:has(.nowattack select) .abtns button{height:42px}
 #tabledrawer .ascroll .mapstatus:empty{display:none}
+/* while an area is being aimed the squares must stay free to tap: the form keeps to the fixed height and scrolls there, its Cast and Cancel always in view */
+#tabledrawer .hact:has([data-spellform]){min-height:150px;max-height:150px}#tabledrawer .hact:has([data-spellform]) :is(.ahint,[data-spellform] h2){display:none}#tabledrawer .hact [data-spellform]{border:0;background:none;padding:0;margin:0}#tabledrawer .hact [data-spellform] .row:last-child{position:sticky;bottom:0;background:var(--gt-bg)}
 #tabledrawer .hrowslot{border-top:1px solid var(--gt-line)}
 #tabledrawer .hparty{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:4px;min-height:62px;box-sizing:border-box}
 #tabledrawer .hparty.n1{grid-template-columns:minmax(0,1fr)}#tabledrawer .hparty.n2{grid-template-columns:repeat(2,minmax(0,1fr))}#tabledrawer .hparty.n3{grid-template-columns:repeat(3,minmax(0,1fr))}

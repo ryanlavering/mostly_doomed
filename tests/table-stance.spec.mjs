@@ -92,8 +92,8 @@ test('on a phone: Dodge, Ready with its trigger, and the readied attack on the m
   await page.screenshot({ path: 'test-results/shots/pd413-stance-more.png' });
   await pal.getByRole('button', { name: /^Dodge/ }).click(); await expect(page.locator('#tabledrawer [data-log]')).toContainText('dodges'); await expect(page.locator('#tabledrawer [data-stance]')).toHaveText('dodging');
   await turn('m'); await turn('c'); await expect(page.locator('#tabledrawer [data-stance]')).toHaveCount(0);
-  await more.click(); await pal.getByRole('button', { name: /^Ready an attack/ }).click(); const when = strip.getByLabel('Attack when'); await when.fill('the orc steps up'); await inside(); await page.screenshot({ path: 'test-results/shots/pd413-ready-form.png' });
-  await strip.getByRole('button', { name: 'Ready it' }).click(); await expect(page.locator('#tabledrawer [data-log]')).toContainText('readies an attack for when the orc steps up'); await turn('m');
+  await more.click(); await pal.getByRole('button', { name: /^Ready an attack/ }).click(); const when = page.locator('#tabledrawer').getByLabel('Attack when'); await when.fill('the orc steps up'); await inside(); await page.screenshot({ path: 'test-results/shots/pd413-ready-form.png' });
+  await page.locator('#tabledrawer').getByRole('button', { name: 'Ready it' }).click(); await expect(page.locator('#tabledrawer [data-log]')).toContainText('readies an attack for when the orc steps up'); await turn('m');
   const box = strip.locator('[data-ready]'); await expect(box).toContainText('attack when the orc steps up'); await expect(box.getByRole('button', { name: 'Attack now' })).toBeDisabled();
   await page.evaluate(() => window.__pdTable.submit('g/place', { key: 'm:Orc 1', x: 2, y: 1 })); await expect(box.getByRole('button', { name: 'Attack now' })).toBeEnabled(); await expect(box).toContainText('reaction'); await inside(); await page.screenshot({ path: 'test-results/shots/pd413-ready-go.png' });
   await box.getByRole('button', { name: 'Attack now' }).click(); await expect(page.locator('#tabledrawer [data-log]')).toContainText('(readied)'); await expect(box).toHaveCount(0);
