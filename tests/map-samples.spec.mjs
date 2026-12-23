@@ -1,12 +1,51 @@
-// Sample maps (src/map/samples.js, PD-335): six premade scenes decode, are connected from their start cell, and keep the legend honest.
-import { test, expect } from '@playwright/test';
-import { SAMPLES, sampleMap, sampleExport } from '../src/map/samples.js';
+// Sample maps (src/map/samples.js, PD-335): the premade scenes decode, are connected from their start cell, and keep the legend honest.
+import { test, expect } from './helpers/app.mjs';
+import { twoPlayers, until } from './helpers/table.mjs';
+import { SAMPLES, CATEGORIES, sampleMap, sampleExport } from '../src/map/samples.js';
+import { reach, PLACES } from '../src/map/gen.js';
+import { distances, startSpots } from '../src/map/scene.js';
 import { decode, encode, kindAt, blocks } from '../src/map/grid.js';
 
-test('@quick three indoor and three outdoor samples with unique ids', () => {
-  expect(SAMPLES.filter(s => s.where === 'indoor')).toHaveLength(3);
-  expect(SAMPLES.filter(s => s.where === 'outdoor')).toHaveLength(3);
-  expect(new Set(SAMPLES.map(s => s.id)).size).toBe(6);
+test('@quick eighteen maps with unique ids, three in each category, the first six ids unchanged (PD-453)', () => {
+  expect(SAMPLES).toHaveLength(18);
+  expect(new Set(SAMPLES.map(s => s.id)).size).toBe(18);
+  expect(new Set(SAMPLES.map(s => s.name)).size).toBe(18);
+  expect(CATEGORIES).toEqual(['Town', 'Dungeon', 'Underground', 'Wilderness', 'Water', 'Strange places']);
+  for (const c of CATEGORIES) expect(SAMPLES.filter(s => s.category === c), c).toHaveLength(3);
+  for (const id of ['tavern', 'crypt', 'cave', 'crossroads', 'bridge', 'graveyard']) expect(SAMPLES.some(s => s.id === id), id).toBe(true);
+  for (const s of SAMPLES) if (s.place) expect(PLACES, s.id).toContain(s.place);
+});
+
+/* the tavern's cellar and the crypt's vault are locked or secret on purpose; every other map is open to a party with no key */
+const VAULTS = ['tavern', 'crypt'];
+test('@quick built maps: floor reachable without keys or secrets, room for six at every way in, room for monsters, cover (PD-453)', () => {
+  for (const s of SAMPLES) {
+    const m = sampleMap(s), [sx, sy] = s.start, got = reach(m, sx, sy, m.secret);
+    if (!VAULTS.includes(s.id)) expect(m.cells.flatMap((k, i) => k !== 's' && k !== 'L' && !got.has(i) && !m.secret.includes((i % m.w) + ',' + Math.floor(i / m.w)) ? [(i % m.w) + ',' + Math.floor(i / m.w)] : []), s.id).toEqual([]);
+    for (const e of s.entries) {
+      expect(Math.min(e.x, e.y, m.w - 1 - e.x, m.h - 1 - e.y), `${s.id} ${e.name} by the edge`).toBeLessThanOrEqual(2);
+      const six = startSpots(m, [1, 2, 3, 4, 5, 6], [e.x, e.y]);
+      expect(six.filter(p => Math.max(Math.abs(p.x - e.x), Math.abs(p.y - e.y)) <= 3), `${s.id} ${e.name}`).toHaveLength(6);
+    }
+    expect([...distances(m, { x: sx, y: sy })].filter(([i, n]) => n >= 6 && m.cells[i] === 'o').length, s.id).toBeGreaterThanOrEqual(40);
+    expect(m.cells.filter(k => k === 'h' || k === 't').length, s.id).toBeGreaterThanOrEqual(6);
+  }
+});
+
+test('the picker lists the maps in their categories, and nothing scrolls sideways on a phone (PD-453)', async ({ app, page, context }) => {
+  await twoPlayers(app, page, context);
+  for (const [w, h] of [[390, 700], [1280, 800]]) {
+    await page.setViewportSize({ width: w, height: h });
+    const sel = page.locator('#tabledrawer select[aria-label="Sample map"]');
+    expect(await sel.evaluate(s => [...s.querySelectorAll('optgroup')].map(g => `${g.label} ${g.children.length}`))).toEqual(CATEGORIES.map(c => c + ' 3'));
+    await sel.selectOption('orrery'); await sel.scrollIntoViewIfNeeded();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await sel.evaluate(s => { s.size = s.options.length + 6; });   // a headless browser does not draw the open list
+    await sel.screenshot({ path: `test-results/shots/pd453-picker-list-${w}.png` });
+    await sel.evaluate(s => { s.size = 0; }); await page.screenshot({ path: `test-results/shots/pd453-picker-${w}.png` });
+  }
+  await page.getByRole('button', { name: 'Use sample map' }).click();
+  await until(page, () => window.__pdTable.view().game.map?.label === 'The Sunken Orrery');
 });
 
 for (const s of SAMPLES) {
