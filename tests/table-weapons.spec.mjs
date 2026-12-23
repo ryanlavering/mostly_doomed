@@ -134,7 +134,7 @@ test('the Weapons control on your turn, and the sheet follows the same rule (390
   await page.evaluate(c => { const t = window.__pdTable; t.submit('g/place', { key: 'c:' + c, x: 1, y: 1 }); t.submit('g/place', { key: 'm:Goblin', x: 5, y: 1 }); t.submit('g/enc', {}); }, cid);
   await page.waitForFunction(() => { const e = window.__pdTable.view().game.enc; return e && e.phase === 'combat'; }, null, { timeout: 15000 });
   const strip = page.locator('#tabledrawer [data-now]');
-  await expect(strip.getByRole('button', { name: 'Attack', exact: true })).toBeVisible({ timeout: 20000 });
+  await expect(strip.getByRole('button', { name: 'Move to it, 15 ft' })).toBeVisible({ timeout: 20000 });   // PD-462: the foe is out of reach, so the button walks there
   const box = page.locator('#tabledrawer details[data-hands]');
   await strip.getByRole('button', { name: 'More…' }).click();   // PD-460: Weapons is in the More sheet
   await expect(box.locator('summary')).toContainText('Weapons: Longsword, Shield');
@@ -153,7 +153,7 @@ test('the Weapons control on your turn, and the sheet follows the same rule (390
   await expect(box.locator('summary')).toContainText('Weapons: Shield, Dagger');
   expect(await page.evaluate(c => window.__pdTable.view().game.enc.acts['c:' + c], cid)).toMatchObject({ free: true, action: true });
   expect(await page.evaluate(() => window.__pdTable.view().game.elog.slice(-2).join(' '))).toMatch(/puts away the Longsword\. .*draws the Dagger \(action\)\./);   // everyone sees it
-  await expect(strip.getByRole('button', { name: 'Attack', exact: true })).toHaveCount(0);   // the action is spent
+  await expect(strip.getByRole('button', { name: /^(Attack( |$)|Move to it)/ })).toHaveCount(0);   // the action is spent
   await expect(row('Longsword').getByRole('button', { name: /Draw/ })).toBeDisabled();
   await expect(row('Longsword')).toContainText(/action is spent|once this turn/);
   await page.screenshot({ path: 'test-results/shots/pd365-weapons-spent.png' });

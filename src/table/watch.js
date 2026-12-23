@@ -1,0 +1,35 @@
+/* PD-461: watching and taking over (docs/design/table-panel-mobile.md, sections 1 and 3): the one-tap button in the top line, and the log folded to one line. No game logic: takeOverOf and g/autoplay do it. */
+import { activeKey, isOut } from './encounter.js';
+import { takeOverOf } from './partyrow.js';
+import { nameOf } from './now.js';
+
+/** Whom the top-line button is about, or null. A player: their own character. The DM: the friend held on this device while a foe is up, else the friend up now, else the next one in the order. */
+export function takerOf(g, me, isDM) {
+  const e = g.enc; if (!e || e.defeat) return null;
+  if (!isDM) { const c = g.cards[me]; return c && !c.away && c.card.cid ? { key: 'c:' + c.card.cid, cid: c.card.cid, bot: !!c.bot } : null; }
+  const order = e.phase === 'combat' ? [...e.order.slice(e.turn), ...e.order.slice(0, e.turn)] : Object.keys(g.cards).map(u => 'c:' + g.cards[u].card.cid);
+  const can = [...new Set(order)].filter(k => takeOverOf(g, isDM, k) && !isOut(g, k));
+  const held = can.filter(k => takeOverOf(g, isDM, k).on), up = e.phase === 'combat' ? activeKey(g) : '';
+  const key = can.includes(up) ? up : held.length === 1 ? held[0] : can[0];
+  return key ? { key, cid: key.slice(2), bot: !takeOverOf(g, isDM, key).on } : null;
+}
+export function takeButton({ t, g, me, isDM, $ }) {
+  const k = takerOf(g, me, isDM); if (!k) return null;
+  const label = k.bot ? 'Take over' : 'Give back', name = nameOf(g, k.key);
+  return $('button', { type: 'button', class: 'take', 'data-take': k.key, 'aria-label': `${label} ${name}`, title: k.bot ? 'You play this character from their next step' : 'A bot plays this character again', onclick: () => t.submit('g/autoplay', { cid: k.cid, on: !k.bot }) },
+    label, $('small', { 'aria-hidden': 'true' }, name.split(' ')[0]));
+}
+
+const KEY = 'pd.table.logfold';
+export const folded = () => { try { return localStorage.getItem(KEY) === '1'; } catch { return false; } };
+export const setFolded = on => { try { localStorage.setItem(KEY, on ? '1' : '0'); } catch {} };
+/** The log gives its room to the map only while this person watches a fight with nothing to answer. */
+export const foldable = ({ g, now, questions }) => folded() && !g.halt && now.stage === 'combat' && !now.mine && !now.monMine && !questions.length && !now.readies.length && !now.hands.length;
+/** A swipe down on the log folds it, a swipe up brings it back. A swipe is not a tap on the line under the finger. */
+export function foldBox(box, redraw) {
+  let from = null, swiped = 0;
+  box.addEventListener('pointerdown', e => { from = e.clientY; });
+  box.addEventListener('pointercancel', () => { from = null; });
+  window.addEventListener('pointerup', e => { if (from === null) return; const d = e.clientY - from; from = null; if (Math.abs(d) < 30) return; swiped = Date.now(); if (folded() === d > 0) return; setFolded(d > 0); redraw(); });
+  box.addEventListener('click', e => { if (Date.now() - swiped < 400) { e.preventDefault(); e.stopPropagation(); } }, true);
+}

@@ -9,6 +9,8 @@ import { healRule } from './allow.js';
 import { noted } from './events.js';
 
 const state = { open: null };
+/** PD-462: the editor is open as soon as a foe's card is. */
+export const openHp = k => { state.open = k; };
 const sheetOf = (g, k, pd, me, isDM) => { const e = entryOf(g, k); return e && (e[1].seat ? isDM : e[0] === me) ? ((pd && pd.bag && pd.bag.characters) || []).find(c => c.id === k.slice(2)) || null : null; };
 const rowOf = (k, pd) => ((pd && pd.bag && pd.bag.init && pd.bag.init.rows) || []).find(r => r.name === k.slice(2));
 /** {cur, max} as this person may see it, or null. */

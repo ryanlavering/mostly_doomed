@@ -93,7 +93,7 @@ test('DM fog and hidden tokens (playtest F7/F8/F9): Hide all keeps tokens, a hid
   expect(await b.evaluate(() => Object.keys(window.__pdTable.view().game.pos).length)).toBe(1);   // F7: Thorn is still on the board
   await wholeMap(page); await page.getByRole('button', { name: 'All light' }).click(); await done(page); await until(b, () => window.__pdTable.view().game.map.cells.every(c => c !== 'u'));
   expect(await b.evaluate(() => Object.keys(window.__pdTable.view().game.pos).length)).toBe(1);
-  await cellAt(page, 5, 5); await page.getByRole('button', { name: 'Reveal token' }).click();
+  await cellAt(page, 5, 5); await page.getByRole('button', { name: 'Show to players' }).click();
   await until(b, () => window.__pdTable.view().game.proj.rows.some(r => r.name === 'Goblin'));   // revealing shows the row again
   // the DM's tools and the board share a phone screen: the rarely used controls sit under the board (F16)
   await page.setViewportSize({ width: 390, height: 844 });
@@ -257,7 +257,7 @@ test('Reveal token on a fogged cell is refused and the token stays staged; hand-
   await wholeMap(page); await page.getByRole('button', { name: 'All dark' }).click(); await done(page); await until(b, () => window.__pdTable.view().game.map.cells.every(c => c === 'u'));
   await placeAt(page, 'Troll', 6, 6);
   await cellAt(page, 6, 6);
-  await page.getByRole('button', { name: 'Reveal token' }).click();
+  await page.getByRole('button', { name: 'Show to players' }).click();
   await expect(page.locator('#tabledrawer .mapstatus')).toContainText('Reveal the fog');
   const stagedLeft = await page.evaluate(() => { const j = JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => k.startsWith('pd.table.map.')))); return Object.keys(j.staged || {}); });
   expect(stagedLeft).toEqual(['m:Troll']);
@@ -292,7 +292,7 @@ test('the DM UI never submits a placement the board will refuse: wall, occupied,
   await page.evaluate(() => window.__pdTable.submit('g/place', { key: 'm:Orc', x: 8, y: 8, sz: 1 }));   // the board accepts something onto the hidden token's cell (a player could walk there)
   await until(b, () => { const o = window.__pdTable.view().game.pos['m:Orc']; return o && o.x === 8; });
   await cellAt(page, 8, 8);
-  const rv = page.getByRole('button', { name: 'Reveal token' });
+  const rv = page.getByRole('button', { name: 'Show to players' });
   if (await rv.count()) { await rv.click(); await expect(page.locator('#tabledrawer .mapstatus')).toContainText('standing there'); }
   await page.waitForTimeout(600); expect(await logHas('m:Gorbag')).toBe(false);
 });

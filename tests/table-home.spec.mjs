@@ -1,6 +1,6 @@
 // PD-460: the phone's home screen (docs/design/table-panel-mobile.md, sections 1, 3, 4, 8 and 9): one screen that does not scroll, the map, log and party never move, sheets and Back.
 import { test, expect } from './helpers/app.mjs';
-import { twoPlayers, until, createMap, openSheet, closeSheet, sheetBody } from './helpers/table.mjs';
+import { twoPlayers, until, createMap, openSheet, closeSheet, sheetBody, on } from './helpers/table.mjs';
 import { DEPTH } from '../src/table/sheets.js';
 import { MAX_BUTTONS, MAX_MENU } from '../src/table/home.js';
 
@@ -47,7 +47,12 @@ for (const [w, h] of [[390, 700], [320, 640], [1280, 800]]) {
     const turn = mine => page.waitForFunction(([k, m]) => { const t = window.__pdTable, e = t.view().game.enc; if (!e || e.phase !== 'combat' || !t.view().game.allow) return false; if ((e.order[e.turn] === k) === m) return true; t.submit('g/endturn', {}); return false; }, ['c:' + cid, mine], { timeout: 15000, polling: 500 });
     await turn(false); await expect(b.locator('#tabledrawer .hturn b')).not.toHaveText('Your turn'); await same(b, 'player', 'watching');
     await turn(true); await expect(b.locator('#tabledrawer .hturn b')).toHaveText('Your turn'); await same(b, 'player', 'myturn');
-    await b.locator('#tabledrawer [data-now]').getByRole('button', { name: 'Attack', exact: true }).click();
+    /* PD-461/462: aiming changes the buttons, never the places */
+    const aim = async (x, y) => { const cv = b.locator('#tabledrawer canvas[data-map]'); await cv.click(await on(cv, { x: x * 40 + 20, y: y * 40 + 20 })); };
+    await aim(2, 1); await same(b, 'player', 'aim-foe'); await aim(1, 3); await expect(b.locator('#tabledrawer .abtns').getByRole('button', { name: /^Go / })).toBeVisible(); await same(b, 'player', 'aim-square');
+    await b.locator('#tabledrawer .abtns').getByRole('button', { name: 'Cancel' }).click(); await same(b, 'player', 'aim-gone');
+    await turn(false); await aim(2, 1); await expect(b.locator('#tabledrawer .abtns button')).toHaveText(['Close']); await same(b, 'player', 'watching-look'); await b.locator('#tabledrawer .abtns button').click(); await turn(true);
+    await b.locator('#tabledrawer [data-now]').getByRole('button', { name: /^Attack( |$)/ }).click();
     const card = page.locator('#tabledrawer [data-allow]'); await expect(card).toBeInViewport(); await same(page, 'dm', 'dm-question'); await same(b, 'player', 'asking');
     await openSheet(page, 'people'); await expect(page.locator('#tabledrawer .swaits')).toContainText('Play waits'); await page.locator('#tabledrawer .swaits').getByRole('button', { name: 'Show' }).click(); await expect(page.locator('#tabledrawer .hsheet')).toBeHidden();
     await card.getByRole('button', { name: 'Allow' }).click(); await expect(card).toHaveCount(0); await same(page, 'dm', 'dm-after');

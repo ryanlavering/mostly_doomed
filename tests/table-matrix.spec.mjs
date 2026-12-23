@@ -38,7 +38,7 @@ for (const cfg of Object.keys(CONFIGS)) {
       await place(page, 'Thorn', 2, 2, true); await page.waitForTimeout(600);
       expect(await b.evaluate(() => Object.keys(window.__pdTable.view().game.pos).length)).toBe(0);
       await logClean(['"x":2,"y":2'], page, b); await shot('M7-hidden', cfg, '01-staged', page, b);
-      await cellAt(page, 2, 2); await page.getByRole('button', { name: 'Reveal token' }).click();
+      await cellAt(page, 2, 2); await page.getByRole('button', { name: 'Show to players' }).click();
       await until(b, () => Object.keys(window.__pdTable.view().game.pos).length === 1); await shot('M7-hidden', cfg, '02-revealed', page, b);
       await finish(page, b, { errs, id, cfg });
     });
@@ -113,7 +113,7 @@ for (const cfg of Object.keys(CONFIGS)) {
       await until(b, () => { const v = window.__pdTable.view(); return v.game.dm === v.me; });
       await shot('M3-handoff', cfg, '01-new-dm', page, b);
       await cellAt(b, 5, 5);
-      await b.getByRole('button', { name: 'Reveal token' }).click();   // the hidden Orc came with the map
+      await b.getByRole('button', { name: 'Show to players' }).click();   // the hidden Orc came with the map
       await until(page, () => Object.keys(window.__pdTable.view().game.pos).length === 1);
       await finish(page, b, { errs, id, cfg });
     });

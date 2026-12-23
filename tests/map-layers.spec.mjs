@@ -107,7 +107,7 @@ test('layers change only the DM\'s drawing, survive a reload, are never sent, an
   await closeSheet(page);
   const tap = async (x, y) => canvas(page).click(await on(canvas(page), { x: x * 40 + 20, y: y * 40 + 20 })), status = page.locator('#tabledrawer .mapstatus');
   await tap(5, 2); await expect(status).toContainText('a layer you switched off'); await expect(status).not.toContainText('Tap a destination');
-  await tap(8, 8); await expect(status).toContainText('Lurker is there'); await expect(page.getByRole('button', { name: 'Reveal token' })).toHaveCount(0);
+  await tap(8, 8); await expect(status).toContainText('Lurker is there'); await expect(page.getByRole('button', { name: 'Show to players' })).toHaveCount(0);
   await tool(page, 'who'); await page.locator('#tabledrawer [data-editmap]').getByRole('button', { name: 'Take off' }).click(); await tap(5, 2); await expect(page.locator('#tabledrawer .ehint')).toContainText('a layer you switched off');
   await done(page);
   expect(await mapLen(page)).toBe(ops + 2);   // none of this became an op: only edit mode's pause and go-on (PD-458)

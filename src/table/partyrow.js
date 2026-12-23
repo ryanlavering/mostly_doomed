@@ -55,7 +55,7 @@ export function takeOverOf(g, isDM, key) {
   return !c || isGone(g, key) ? null : { label: c.bot ? 'Take over' : 'Give back', title: c.bot ? 'You play this character from their next step' : 'A bot plays this character again', on: !c.bot };
 }
 /** A member's card: HP, conditions, who plays, and what the DM may do to it. */
-export function memberCard({ table: t, g, me, isDM, $, key }) {
+export function memberCard({ table: t, g, me, isDM, $, key, aim }) {
   const m = members(g).find(x => x.key === key); if (!m) return [$('p', { class: 'muted' }, 'Not at the table any more.')];
   const hp = hpOfMember(g, m), conds = condsOf(g, m), c = m.c, dy = (g.dying || {})[key], [hpb, hpe] = c ? hpControl({ table: t, g, me, isDM, pd: host(), $ }, key) : [];
   const to = takeOverOf(g, isDM, key), fight = g.enc && g.enc.phase === 'combat' && (g.enc.order || []).includes(key), down = !!(g.enc && g.enc.down && g.enc.down[key]), mine = !!c && m.uid === me;
@@ -69,5 +69,6 @@ export function memberCard({ table: t, g, me, isDM, $, key }) {
       c && mine && !isDM ? $('button', { class: 'small', onclick: () => t.submit('g/autoplay', { cid: key.slice(2), on: !c.bot }) }, c.bot ? 'Play it yourself' : 'Let a bot play it') : null,
       isDM && fight && !down && !dy ? condPick({ t, g, $ }, key) : null,
       isDM && fight && !down ? $('button', { class: 'small', onclick: () => t.submit('g/down', { key }) }, 'Down') : null,
+      isDM && aim && aim.remove && g.pos[key] ? $('button', { class: 'small', 'aria-label': 'Remove token', onclick: () => aim.remove(key) }, 'Remove from the map') : null,
       stanceOf(g, key).prone ? $('span', { class: 'chip' }, 'prone') : null))];
 }

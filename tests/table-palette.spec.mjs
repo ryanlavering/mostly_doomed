@@ -55,7 +55,7 @@ test('on a phone: three likeliest, More with reasons, a potion through it, Dash 
   await strip.getByRole('button', { name: 'More…' }).click(); await expect(pal.locator('[data-group="action"]')).toContainText('Longsword on Orc 1'); await expect(page.locator('#tabledrawer [data-sheet="more"] [data-group="also"]')).toContainText('Disengage');   // PD-460: at most four buttons, the rest is in More
   await inside(); await page.screenshot({ path: 'test-results/shots/pd413-more.png' });
   await pal.getByRole('button', { name: /Drink potion/ }).click(); await expect.poll(() => page.evaluate(() => window.__pdTable.view().game.elog.join('|'))).toMatch(/drinks a healing potion and regains \d+ HP/);
-  expect(await page.evaluate(c => window.__pd.charOps.find(c).hp.cur, cid)).toBeGreaterThan(4); await expect(strip.getByRole('button', { name: 'Attack', exact: true })).toHaveCount(0);
+  expect(await page.evaluate(c => window.__pd.charOps.find(c).hp.cur, cid)).toBeGreaterThan(4); await expect(strip.getByRole('button', { name: /^Attack( |$)/ })).toHaveCount(0);
   await strip.getByRole('button', { name: 'More…' }).click(); await expect(pal.getByRole('button', { name: /^Dash/ })).toBeDisabled(); await expect(pal).toContainText('Your action is used this turn.');
   await pal.getByRole('button', { name: 'Use bonus action for something else' }).click(); await expect(pal.getByRole('button', { name: 'Undo: bonus action used' })).toBeVisible();
   await closeSheet(page);

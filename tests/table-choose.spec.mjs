@@ -1,6 +1,6 @@
 // PD-370: the strip shows the weapon and the target before Attack rolls, and both can be changed; long range has disadvantage; the off-hand attack is a bonus action.
 import { test, expect } from './helpers/app.mjs';
-import { randomIntoParty, createMap } from './helpers/table.mjs';
+import { randomIntoParty, createMap, closeSheet, on } from './helpers/table.mjs';
 import { whyNot, hampered } from '../src/table/range.js';
 import { pickAttack, offHand } from '../src/table/attack.js';
 import { playTurn } from '../src/table/botrun.js';
@@ -65,33 +65,34 @@ test('on a phone: weapon and target show before the roll, a choice survives redr
   await page.evaluate(c => { const pd = window.__pd, o = pd.charOps, t = window.__pdTable; o.edit(c, { class: 'Fighter', stats: { ...o.find(c).stats, dex: { base: 16 }, str: { base: 10 } }, items: [] }); for (const n of ['Shortsword', 'Dagger']) o.addItem(c, { name: n, type: 'melee', equipped: true });
     pd.bag.init = { round: 1, turn: 0, rows: ['Orc 1', 'Orc 2'].map(name => ({ name, kind: 'npc', total: 0, ac: 1, hp: { cur: 90, max: 90 } })) }; pd.save();
     t.submit('g/place', { key: 'c:' + c, x: 1, y: 1 }); t.submit('g/place', { key: 'm:Orc 1', x: 2, y: 1 }); t.submit('g/place', { key: 'm:Orc 2', x: 5, y: 1 }); t.submit('g/enc', {}); }, cid);
-  const strip = page.locator('#tabledrawer [data-now]'), box = strip.locator('[data-attack]'), wep = box.getByLabel('Attack with'), foe = box.getByLabel('Target');
+  /* PD-462: the target is a tap on the board and the line says what Attack will do; the weapon is chosen in More */
+  const strip = page.locator('#tabledrawer [data-now]'), line = strip.locator('.ahint'), cv = page.locator('#tabledrawer canvas[data-map]'), box = page.locator('#tabledrawer [data-sheet="more"] [data-attack]'), wep = box.getByLabel('Attack with');
+  const aim = async x => cv.click(await on(cv, { x: x * 40 + 20, y: 60 }));
+  const pick = async label => { await strip.getByRole('button', { name: 'More…' }).click(); await wep.selectOption({ label }); await page.evaluate(() => window.__pdTable.emit('state')); await expect(wep.locator('option:checked')).toHaveText(label); await closeSheet(page); };
   await expect(async () => { const k = await page.evaluate(() => { const t = window.__pdTable, e = t.view().game.enc, a = e && e.phase === 'combat' && e.order[e.turn]; if (a && a[0] === 'm') t.submit('g/endturn', {}); return a; }); expect(k).toBe('c:' + cid); }).toPass({ timeout: 40000 });
-  await expect(foe).toHaveValue('m:Orc 1', { timeout: 20000 }); await expect(box).toContainText('to hit'); await expect(wep.locator('option:checked')).toHaveText('Shortsword');
-  await foe.selectOption('m:Orc 2'); await expect(wep.locator('option:checked')).toHaveText('Dagger');   // the sword does not reach
-  await wep.selectOption({ label: 'Shortsword' }); await expect(box).toContainText('Out of reach: that foe is 20 ft away.');
-  await foe.selectOption('m:Orc 1'); await page.evaluate(() => window.__pdTable.emit('state')); await wep.selectOption({ label: 'Dagger' }); await page.evaluate(() => window.__pdTable.emit('state')); await expect(wep.locator('option:checked')).toHaveText('Dagger');
-  await expect(async () => { await page.screenshot({ path: 'test-results/shots/pd370-choose.png' }); }).toPass();
-  await strip.getByRole('button', { name: 'Attack', exact: true }).click();
+  await expect(line).toContainText('Shortsword on Orc 1', { timeout: 20000 }); await expect(line).toContainText('to hit');
+  await aim(5); await expect(line).toContainText('Dagger on Orc 2');   // the sword does not reach
+  await pick('Shortsword'); await expect(line).toContainText('Orc 2 is 20 ft away.');
+  await aim(2); await pick('Dagger'); await expect(line).toContainText('Dagger on Orc 1');
+  await page.screenshot({ path: 'test-results/shots/pd370-choose.png' });
+  await strip.getByRole('button', { name: /^Attack( |$)/ }).click();
   await expect.poll(() => page.evaluate(() => window.__pdTable.view().game.elog.join('|'))).toMatch(/(hits|attacks) Orc 1 with Dagger/);
-  const off = strip.getByRole('button', { name: 'Off-hand: Shortsword' }); await expect(off).toBeVisible(); await expect(box).toContainText('bonus action');
+  const off = strip.getByRole('button', { name: 'Off-hand: Shortsword' }); await expect(off).toBeVisible(); await expect(line).toContainText('bonus action');
   await page.screenshot({ path: 'test-results/shots/pd370-offhand.png' });
   await off.click(); await expect.poll(() => page.evaluate(() => window.__pdTable.view().game.elog.join('|'))).toMatch(/Orc 1 with Shortsword \(off hand\)/);
   await expect(off).toHaveCount(0); expect(await page.evaluate(c => window.__pdTable.view().game.enc.acts['c:' + c], cid)).toMatchObject({ action: true, bonus: true });
   expect(await page.evaluate(() => { const d = document.querySelector('#tabledrawer'); return d.scrollWidth - d.clientWidth; })).toBeLessThanOrEqual(1);
-  // PD-367: the next turn, a step out of reach: the warning and Disengage are on the board, in view, and do not cover the step
+  // PD-367: the next turn, a step out of reach: the warning is in the line under the log and Disengage among the buttons (PD-462: nothing floats over the map)
   await page.evaluate(c => { const t = window.__pdTable; t.submit('g/endturn', {}); }, cid);
   await expect(async () => { const [k, u] = await page.evaluate(() => { const t = window.__pdTable, e = t.view().game.enc, a = e.order[e.turn]; if (a[0] === 'm') t.submit('g/endturn', {}); return [a, e.acts[a]]; }); expect(k).toBe('c:' + cid); expect((u || {}).action).toBeFalsy(); }).toPass({ timeout: 20000 });
-  const note = page.locator('#tabledrawer [data-oanote]');
+  const dis = strip.locator('.abtns').getByRole('button', { name: 'Disengage' });
   for (const [x, y] of [[1, 4], [4, 3], [7, 3], [0, 3]]) {
-    await expect(async () => { await page.evaluate(([c, x1, y1]) => { const cv = document.querySelector('canvas[data-map]'), W = +cv.dataset.w; cv.scrollIntoView({ block: 'end' }); const tap = (cx, cy) => { const v = document.querySelector('canvas[data-map]'), r = v.getBoundingClientRect(), C = r.width / W, o = { bubbles: true, pointerId: 1, isPrimary: true, clientX: r.left + (cx + .5) * C, clientY: r.top + (cy + .5) * C }; v.dispatchEvent(new PointerEvent('pointerdown', o)); v.dispatchEvent(new PointerEvent('pointerup', o)); }; const p = window.__pdTable.view().game.pos['c:' + c]; tap(p.x, p.y); tap(x1, y1); }, [cid, x, y]); await expect(note).toBeVisible({ timeout: 1500 }); }).toPass({ timeout: 15000 });
-    await expect(note).toContainText('can attack if you go'); await page.waitForTimeout(100);
-    const o = await page.evaluate(([x1, y1]) => { const n = document.querySelector('[data-oanote]').getBoundingClientRect(), cv = document.querySelector('canvas[data-map]'), r = cv.getBoundingClientRect(), C = r.width / +cv.dataset.w, s = document.querySelector('#tabledrawer [data-now]').getBoundingClientRect(), cx = r.left + (x1 + .5) * C, cy = r.top + (y1 + .5) * C; return { inView: n.top >= document.querySelector('#tabledrawer [data-top]').getBoundingClientRect().bottom - 1 && n.bottom <= s.top + 1 && n.left >= 0 && n.right <= innerWidth, covers: cx > n.left && cx < n.right && cy > n.top && cy < n.bottom }; }, [x, y]);
-    expect(o).toEqual({ inView: true, covers: false });
-    expect(await note.evaluate(n => n.scrollWidth <= n.clientWidth && n.offsetHeight < 80)).toBe(true);   // not squeezed (run 10, 011)
+    await expect(async () => { await page.evaluate(([c, x1, y1]) => { const cv = document.querySelector('canvas[data-map]'), W = +cv.dataset.w; cv.scrollIntoView({ block: 'end' }); const tap = (cx, cy) => { const v = document.querySelector('canvas[data-map]'), r = v.getBoundingClientRect(), C = r.width / W, o = { bubbles: true, pointerId: 1, isPrimary: true, clientX: r.left + (cx + .5) * C, clientY: r.top + (cy + .5) * C }; v.dispatchEvent(new PointerEvent('pointerdown', o)); v.dispatchEvent(new PointerEvent('pointerup', o)); }; const p = window.__pdTable.view().game.pos['c:' + c]; tap(p.x, p.y); tap(x1, y1); }, [cid, x, y]); await expect(dis).toBeVisible({ timeout: 1500 }); }).toPass({ timeout: 15000 });
+    await expect(line).toContainText('provokes an opportunity attack'); await expect(dis).toBeVisible(); await expect(page.locator('#tabledrawer .hmap button')).toHaveCount(0);
+    expect(await line.evaluate(n => n.scrollWidth <= n.clientWidth)).toBe(true);
     if (y === 4) await page.screenshot({ path: 'test-results/shots/pd367-note.png' });
   }
-  await note.getByRole('button', { name: 'Disengage' }).click(); await expect(note).toHaveCount(0);
+  await dis.click(); await expect(line).not.toContainText('provokes an opportunity attack');
   // the open sheet follows a change made at the table
   await page.evaluate(c => { window.__pd.chars.go('sheet', c); }, cid); await page.evaluate(() => { const d = document.querySelector('#bagsheet'); if (d.hidden) document.querySelector('#bagbtn').click(); }); await page.locator('#charlist .ch-subtab', { hasText: /^Items/ }).first().dispatchEvent('click');
   const eq = page.locator('#charlist input[type=checkbox]:checked'); await expect(eq).toHaveCount(2);
