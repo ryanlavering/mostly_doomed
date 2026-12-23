@@ -1,7 +1,7 @@
 ---
 id: PD-476
 title: 'The new game''s look: start screen, scene, characters, sheet, desktop'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-23T23:50:00Z'
 labels:
