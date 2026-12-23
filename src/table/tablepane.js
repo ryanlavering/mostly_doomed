@@ -9,9 +9,9 @@ import { renderExams } from './exam.js';
 import { projectTracker, publicRoll, rebuildTracker } from './project.js';
 import { deathOf } from '../characters.js';
 import { renderMap, refitMap, publishMap, revealDue, autoReveal, resolveDoors, bgWhisper, exportLocal, importLocal, loadLocal, hiddenRowsOf, clearLocal, syncRoom, monsterWithheld, noteWithheld, mapNote, creep, lurkRoll, lurkTick } from '../map/mappane.js';
-import { renderSceneRoll, SCENE_CSS } from './scenepane.js';
+import { renderSceneRoll, adventureOver, SCENE_CSS } from './scenepane.js';
 import { renderEnc, renderFx, renderDoors, rollInitiative, tickEntry, tickTracker, autopilotOn } from './encpane.js';
-import { renderXp, tickFx } from './xppane.js';
+import { renderXp, tickFx, tickAward } from './xppane.js';
 import { tickLoot } from './loot.js';
 import { renderRest, renderRestOffer, renderHitDice, tickRest } from './restpane.js';
 import { renderBurst, tickBurst, isBurst } from './burstpane.js';
@@ -178,7 +178,7 @@ function renderGame({ table: t, view, $ }) {
       return $('div', { class: 'prow', 'data-dying-key': k }, $('div', { class: 'nm' }, x.st === 'stable' ? `${nameKey(k)} is stable (unconscious).` : x.st === 'dead' ? `${nameKey(k)} is dead.` : `${nameKey(k)} is dying: ${tally}.${x.due ? (auto ? ' Rolling…' : ' A death save is due.') : ' Next save on their turn.'}`),
         x.st === 'dying' ? $('div', { class: 'row' }, x.due && !auto ? $('button', { class: 'small primary', onclick: () => t.submit('g/dsave', { key: k, n: 1 + Math.floor(Math.random() * 20) }) }, 'Roll death save') : null, isDM ? $('button', { class: 'small', onclick: () => t.submit('g/stabilize', { key: k }) }, 'Stabilise') : null) : x.st === 'dead' && isDM ? $('div', { class: 'row' }, $('button', { class: 'small', onclick: () => bringBack(t, t.view().game, k, pd()) }, 'Bring back to life')) : null);
     }))); }
-  if (isDM && !g.enc && typeof (host() || {}).monsterPool === 'function') B.stage.push(renderSceneRoll({ table: t, g, $ }));   // PD-450
+  { const solo0 = isDM && isSolo(t, view, drawer && drawer.solo), next = solo0 && adventureOver(g); if (isDM && (!g.enc || next) && typeof (host() || {}).monsterPool === 'function') B.stage.push(renderSceneRoll({ table: t, g, $, next })); }   // PD-450, PD-452
   { const ec = renderEnc({ table: t, g, me, isDM, $ }); if (ec) B.stage.push(ec); }
   { const dc = renderDoors({ table: t, g, me, isDM, $ }); if (dc) B.stage.push(dc); }
   /* spell areas (5.3e): who is hit, who has saved. Rolling goes through the 5.0 hook when it exists, never automatically (JC-138/139); until then the owner or DM marks pass/fail by hand */
@@ -363,8 +363,9 @@ function tick() {
     if (prev && ak !== prev && LS('pd.table.passafter') === '1' && g.cards[me] && prev === 'c:' + g.cards[me].card.cid) showCover(`Pass the device${ak ? ': ' + (ak[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === ak.slice(2)) || {}).card || {}).name || '' : ak.slice(2)) + ' is up' : ''}`); }
   tickAllow(table, g, me, dm === me);   // PD-425
   tickHits(table, g, dm === me, pd());   // P17-1
-  tickBots(table, g, pd(), last.bots = last.bots || {}, { autoMonsters: autopilotOn(g), mat: !(table.view().members || []).some(m => !m.me && m.online), creep: (g1, k) => creep(table, g1, k), rolled: k => lurkRoll(table.view().game, k), say: (n, own) => { mapNote(n, { quiet: true }); if (dm === me && g.enc && !own) table.submit('g/elog', { text: n }); } });   // PD-342: a character flagged as bot-played is played by the device that holds it (its player's, or the DM's for a seat); the DM device plays monsters
+  tickBots(table, g, pd(), last.bots = last.bots || {}, { autoMonsters: autopilotOn(g), solo: dm === me && soloNow(), mat: !(table.view().members || []).some(m => !m.me && m.online), creep: (g1, k) => creep(table, g1, k), rolled: k => lurkRoll(table.view().game, k), say: (n, own) => { mapNote(n, { quiet: true }); if (dm === me && g.enc && !own) table.submit('g/elog', { text: n }); } });   // PD-342: a character flagged as bot-played is played by the device that holds it (its player's, or the DM's for a seat); the DM device plays monsters
   if (!g.halt) tickBurst(table, g, dm === me, pd());   // PD-371
+  if (dm === me) tickAward(table, g, soloNow());   // PD-452
   tickFx(table, g, me, dm === me, pd()); tickRest(table, g, me, dm === me, pd()); tickLoot(table, g, me, dm === me, pd());   // PD-360: XP for characters this device holds without a person
   if (dm === me && !g.halt && g.enc && g.enc.phase === 'free' && g.enc.queue.length && !dmCall(g, dm) && LS('pd.table.autorelease') !== '0') {   // PD-342: a bot's queued move is released for the DM (a person's is the DM's to release)
     const q = g.enc.queue.find(x => !x.hold && (!g.allow || x.a === dm || Object.values(g.cards).some(c => !c.away && c.bot && 'c:' + c.card.cid === x.key))) || g.enc.queue[0], e = Object.values(g.cards).find(c => !c.away && 'c:' + c.card.cid === q.key);
@@ -413,6 +414,7 @@ function widthGrip(d) {
   grip.onkeydown = e => { const n = { ArrowLeft: 40, ArrowRight: -40 }[e.key]; if (n) { e.preventDefault(); show(w + n); done(); } };
   return grip;
 }
+const soloNow = () => isSolo(table, table.view(), drawer && drawer.solo);
 export function toggleTable(force) {
   if (!drawer) {
     const st = document.createElement('style'); st.textContent = CSS + POP_CSS + SCENE_CSS + PARTY_CSS; document.head.append(st);

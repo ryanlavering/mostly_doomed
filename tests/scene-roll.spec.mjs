@@ -35,7 +35,16 @@ for (const [name, r] of Object.entries({ 'guards in a warehouse': { place: 1, la
     const end = await (async () => { for (;;) {
       const s = await page.evaluate(() => { const g = window.__pdTable.view().game, e = g.enc, m = JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => /map/.test(k) && /enc/.test(localStorage.getItem(k) || '')) || '') || '{}'); return { n: window.__pdTable.ops.size, phase: e && e.phase, round: e && e.round, defeat: !!(e && e.defeat), left: Object.keys(m.staged || {}).filter(k => k[0] === 'm').length, award: !!g.award, strip: (document.querySelector('#tabledrawer .now, #tabledrawer [data-now]') || document.querySelector('#tabledrawer')).innerText.slice(0, 200), log: (g.elog || []).slice(-4) }; });
       if (s.phase === 'combat') fought = true; const sig = s.n + '|' + s.phase; if (sig !== last) { last = sig; still = Date.now(); }
-      if (s.defeat) return 'defeat'; if (fought && s.phase !== 'combat' && s.phase !== 'rolling' && !s.left) return 'won';
+      if (s.defeat) return 'defeat'; if (r.place === 1 && s.round >= 3) return 'fighting'; if (fought && s.phase !== 'combat' && s.phase !== 'rolling' && !s.left) return 'won';
       if (Date.now() - still > 20000) return 'stuck: ' + JSON.stringify(s); await page.waitForTimeout(400); } })();
-    console.log(name, '->', end); expect(end).toMatch(/^(won|defeat)$/); expect(errs).toEqual([]);
+    console.log(name, '->', end); expect(end).toMatch(/^(won|defeat|fighting)$/);
+    if (end === 'fighting') {   // take over with one tap, and give back
+      const b = page.locator('#tabledrawer [data-takeover]').first(), key = await b.getAttribute('data-takeover'), bot = () => page.evaluate(k => Object.values(window.__pdTable.view().game.cards).find(c => 'c:' + c.card.cid === k).bot, key);
+      await expect(b).toHaveText('Take over'); await b.click(); await expect.poll(bot).toBe(false); const back = page.locator(`#tabledrawer [data-takeover="${key}"]`); await expect(back).toHaveText('Give back'); await back.click(); await expect.poll(bot).toBe(true);
+    } else {   // the next adventure, from the same drawer: rested, on a new map
+      const next = page.locator('#tabledrawer [data-key="sceneroll"]'); await expect(next).toContainText('Next adventure', { timeout: 30000 }); if (end === 'won') await expect.poll(() => page.evaluate(() => { const g = window.__pdTable.view().game; return !g.award && window.__pd.charOps.list().some(c => c.xp > 0); }), { timeout: 15000 }).toBe(true);
+      await next.locator('[data-scenerow="place"] select').selectOption('3'); await next.locator('[data-begin]').click();
+      await expect.poll(() => page.evaluate(() => { const g = window.__pdTable.view().game; return g.enc && g.map.label.startsWith('Street market') && Object.keys(g.pos).some(k => k[0] === 'c'); }), { timeout: 15000 }).toBe(true);
+    }
+    expect(errs).toEqual([]);
   });
