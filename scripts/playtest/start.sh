@@ -6,6 +6,7 @@
 cd "$(dirname "$0")/../.." || exit 1
 S=$1; D=$2; M=${3:-15}; [ -n "$D" ] || { sed -n 2,5p "$0"; exit 2; }
 shift; shift; [ $# -gt 0 ] && shift
+node scripts/playtest/scene.mjs "$S" || exit 1
 mkdir -p "$D"; rm -f "$D/out"
 PD_LOCK_NOTE="PLAYTEST $S, up to $M min" setsid taskset -c 0-7 nice -n 15 sh scripts/with-test-lock.sh node scripts/playtest/play.mjs "$S" "$D" --max "$M" "$@" > "$D/out" 2>&1 < /dev/null &
 P=$!; n=0; said=

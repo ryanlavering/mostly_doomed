@@ -16,7 +16,7 @@ why: Vex cuts at the ghoul; a melee attack, one action
 click Attack
 X
 ```
-Steps: `click Name` (`=Name` exact, `Name #2` the second one, `Name @css` inside something; when several fit, nothing is tapped and they are listed), `text words` (taps them), `cell 5 3` (one tap; a move is three: `cell` on the token, `cell` on the target, the target again to confirm; tap the token first in a fight too), `tap x y`, `fill Label = value`, `pick Label = option`, `check Label` / `uncheck Label`, `key K`, `scroll dy`, `wait ms`, `on player` (the next steps go to that phone). The first step that fails stops the rest and says so.
+Steps: `click Name` (`=Name` exact, `Name #2` the second one, `Name @css` inside something; when several fit, nothing is tapped and they are listed), `text words` (taps them), `cell 5 3` (one tap; a move is three: `cell` on the token, `cell` on the target, the target again to confirm; tap the token first in a fight too), `tap x y`, `fill Label = value` (the label or the grey hint in the box), `pick Label = option`, `check Label` / `uncheck Label`, `key K`, `scroll dy`, `wait ms`, `on player` (the next steps go to that phone). The first step that fails stops the rest and says so.
 The answer: what changed (HP, places, turn, conditions, new event lines and rolls), any `CHECK:` line, the strip with what can and cannot be tapped, open cards. No screenshot has to be read for that.
 Others: `look`, `buttons` (all controls), `shot --tag t`, `bug --level major|minor --text "..."`, `reload`, `end`; each with `--on player`.
 

@@ -1,0 +1,8 @@
+{ "about": "Replay of P26-1, short: a Constrictor Snake that holds Vex may not constrict anybody else. Rook and Thessaly stand within its reach.",
+  "seed": 1711, "captive": null, "party": { "vex": { "at": [3, 3], "hp": [30, 30] }, "rook": { "at": [3, 1], "hp": [30, 30] }, "thessaly": { "at": [4, 4], "hp": [30, 30] } },
+  "foes": [{ "name": "Constrictor Snake", "at": [[4, 2]], "hp": 60 }],
+  "aims": ["The DM constricts Vex (repeat on the snake's turns until it holds her), then tries Constrict on Thessaly: refused with a reason naming Vex; Bite on Thessaly works",
+    "Autopilot: with Vex held, the snake on autopilot never constricts Rook or Thessaly",
+    "Opportunity attack: with Vex held, Rook or Thessaly walks out of the snake's reach: it may bite, not constrict",
+    "When the hold ends (Vex breaks free, or the DM ends it) the snake can constrict somebody else again",
+    "The map's status line is now under the map: readable, and squares near the bottom can still be tapped"] }
