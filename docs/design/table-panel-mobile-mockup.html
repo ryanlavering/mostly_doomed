@@ -2,8 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Table on the phone: map, log, party (PD-457 mockup)</title>
+<meta name="claude:search" content="A tappable phone mockup of a D&amp;D encounter table: map on top, an action log with icons and colours under it, the party at the bottom. Pick a state (my turn, watching, DM call, map editing, roll a scene) and tap through moving, attacking, casting, undoing and painting the map. Dark, game-table look.">
 <style>
 /* the app's own table colours (lib/game_table/src/table.css) */
 :root{color-scheme:dark;--bg:#14161a;--card:#1d2026;--line:#2d323b;--fg:#e8eaee;--mut:#a2a9b5;--acc:#6aa9ff;--ok:#5ad08a;--ctl:#252932;--gold:#ffd166;--amber:#c8963c;--us:#9ecbff;--them:#ff9f8f;--top:46px;--mid:150px}
@@ -223,7 +224,7 @@ const speed=()=>U.dash?60:30, left=()=>Math.max(0,speed()-G.used.ft);
 const KIND={move:['👣','ft'],hit:['⚔️','dmg'],shot:['🏹','dmg'],crit:['💥','dmg'],miss:['🛡️','no'],spell:['✨',''],burn:['💥','dmg'],save:['💪','dmg'],heal:['💚','heal'],down:['💀',''],dsave:['🎲','no'],door:['🚪',''],loot:['💎',''],check:['🎲','no'],dm:['⚖️',''],cond:['💫',''],guard:['🌀',''],talk:['💬',''],rest:['🌙',''],xp:['⭐','no'],map:['🖌️','no'],back:['↶',''],join:['➕','no']};
 function put(e,un){G.log.push({...e,r:G.round,tn:G.free||G.over?0:G.round*100+G.turn,by:act()?act().id:'',undo:un?un.label:'',id:(U.eid=(U.eid||100)+1)});U.undo=un?{...un,at:Date.now()}:null;U.fresh=Date.now();draw()}
 const say=(w,un)=>put({k:'talk',w},un);
-const nm=id=>{const t=G.T[id]||PC[id];return t?`<b class="${(t.side||'pc')==='pc'?'u':'t'}">${t.name}</b>`:''};
+const FOE={orc1:'Orc 1',orc2:'Orc 2',orc3:'Orc 3',orc4:'Orc 4'},nm=id=>{const t=G.T[id]||PC[id]||(FOE[id]&&{side:'foe',name:FOE[id]});return t?`<b class="${(t.side||'pc')==='pc'?'u':'t'}">${t.name}</b>`:''};
 const side=e=>e.k==='dm'||e.k==='map'?'dm':e.a?((G.T[e.a]||{side:'pc'}).side==='pc'?'us':'them'):'';
 function words(e){const a=nm(e.a),t=nm(e.t);switch(e.k){case'move':return`${a} moves`;case'hit':case'shot':return`${a} hits ${t}`;case'crit':return`${a} hits ${t} hard`;case'miss':return`${a} misses ${t}`;case'spell':return`${a} casts ${e.w}`;case'burn':return`${t} is caught in it`;case'save':return`${t} saves, half`;case'heal':return e.a&&e.a!==e.t?`${a} heals ${t}`:`${t} ${e.w||'heals'}`;case'down':return`${t} falls`;default:return(e.a?a+' ':'')+(e.w||'')}}
 const num=e=>{const c=KIND[e.k][1];return e.n===undefined?(e.k==='miss'?'<span class="n no">miss</span>':''):`<span class="n ${c==='ft'?'no':c}">${c==='dmg'?'−'+e.n:c==='heal'?'+'+e.n:c==='ft'?e.n+' ft':e.n}</span>`};
