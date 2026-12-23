@@ -92,7 +92,8 @@ for (const [w, h] of [[390, 700], [320, 640], [1280, 800]])
     await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
     const card = page.locator('#tabledrawer [data-key="sceneroll"]');
     for (let i = 0; i < 2; i++) { await randomIntoParty(page); await expect.poll(() => page.evaluate(() => Object.keys(window.__pdTable.view().game.cards).length)).toBe(i + 1); }
-    await page.locator('#tabledrawer [data-now]').getByRole('button', { name: 'Roll the scene' }).click(); await expect(card).toBeVisible();
+    await page.locator('#tabledrawer [data-now]').getByRole('button', { name: 'Roll the scene' }).click(); await expect(card).toBeVisible(); await card.locator('select[aria-label="Who decides"]').selectOption('auto');   // PD-466: the bots play on their own
+   
     for (const [id, v] of Object.entries({ place: 1, layout: 4, time: 2, weather: 1, trouble: 2, prize: 1 })) await card.locator(`[data-scenerow="${id}"] select`).selectOption(String(v));
     await card.locator('[data-begin]').click();
     await expect.poll(() => page.evaluate(() => { const g = window.__pdTable.view().game; return !!g.enc && Object.keys(g.pos).filter(k => k[0] === 'c').length; }), { timeout: 15000 }).toBe(2);
@@ -127,7 +128,8 @@ test('watching bots fight fills the log with hits, and the DM alone reads armour
   const card = page.locator('#tabledrawer [data-key="sceneroll"]');
   for (let i = 0; i < 3; i++) { await randomIntoParty(page); await expect.poll(() => page.evaluate(() => Object.keys(window.__pdTable.view().game.cards).length)).toBe(i + 1); }
   await page.evaluate(() => window.__pdTable.submit('g/mode', { pace: 'fast' }));
-  await page.locator('#tabledrawer [data-now]').getByRole('button', { name: 'Roll the scene' }).click(); await expect(card).toBeVisible();
+  await page.locator('#tabledrawer [data-now]').getByRole('button', { name: 'Roll the scene' }).click(); await expect(card).toBeVisible(); await card.locator('select[aria-label="Who decides"]').selectOption('auto');   // PD-466: the bots play on their own
+   
   for (const [id, v] of Object.entries({ place: 1, layout: 4, time: 2, weather: 1, trouble: 2, prize: 1 })) await card.locator(`[data-scenerow="${id}"] select`).selectOption(String(v));
   await card.locator('[data-begin]').click();
   await expect.poll(() => page.evaluate(() => (window.__pdTable.view().game.events || []).filter(e => ['hit', 'shot', 'crit', 'miss'].includes(e.k)).length), { timeout: 90000 }).toBeGreaterThanOrEqual(4);

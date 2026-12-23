@@ -1,6 +1,6 @@
 // PD-461: watching and taking over (docs/design/table-panel-mobile.md, sections 1, 3 and 4): one tap in the top line, the map follows whoever is up, the log folds away.
 import { test, expect } from './helpers/app.mjs';
-import { twoPlayers, until, createMap, randomIntoParty } from './helpers/table.mjs';
+import { twoPlayers, until, createMap, randomIntoParty, fullAuto } from './helpers/table.mjs';
 
 const take = p => p.locator('#tabledrawer .htop .take');
 const bot = (p, c) => p.evaluate(id => !!Object.values(window.__pdTable.view().game.cards).find(x => x.card.cid === id).bot, c);
@@ -15,7 +15,7 @@ async function solo(app, page, size, mapSize = '10') {
   await page.setViewportSize({ width: size[0], height: size[1] }); await app.open({ query: 'tablenet=loopback&seed=11' });
   await page.evaluate(() => localStorage.setItem('pd.table.automon', '0'));
   await app.nav.toPlay(); await page.click('#partybtn'); await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
-  await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 }); await randomIntoParty(page); await createMap(page, mapSize);
+  await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 }); await fullAuto(page); await randomIntoParty(page); await createMap(page, mapSize);
   await until(page, () => !!window.__pdTable.view().game.map);
   return page.evaluate(() => Object.values(window.__pdTable.view().game.cards).find(c => !c.away).card.cid);
 }

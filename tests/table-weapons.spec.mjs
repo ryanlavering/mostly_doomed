@@ -1,6 +1,6 @@
 // PD-365: weapons in hand. Two hands; in a fight, on your own turn, one draw or stow is free and the next uses the action; a shield uses the action; dropping is free; free outside a fight.
 import { test, expect } from './helpers/app.mjs';
-import { randomIntoParty, createMap } from './helpers/table.mjs';
+import { randomIntoParty, createMap, fullAuto } from './helpers/table.mjs';
 import { reduce } from '../lib/game_table/src/reducer.js';
 import { game } from '../src/table/pd-game.js';
 import { makeMap, setKind, encode } from '../src/map/grid.js';
@@ -196,7 +196,7 @@ test('a ranged bot caught in melee drops the bow and draws a dagger, and says so
   await page.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); });
   await app.nav.toPlay(); await page.click('#partybtn');
   await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
-  await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
+  await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 }); await fullAuto(page);   // PD-466
   await createMap(page);
   await page.waitForFunction(() => !!window.__pdTable.view().game.map);
   const cid = await page.evaluate(() => {

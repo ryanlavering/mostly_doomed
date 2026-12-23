@@ -67,18 +67,19 @@ export function freeMove(g, key, me, mem, rng = Math.random) {
 
 /** A bot with nothing to follow: head for a visible reward, else the nearest edge of the unrevealed map. Doors on the way are planned through: the result is
     {path, door, search}: walk `path` (trimmed to speed); `door` {x, y, act} when the next step is a closed or locked door to open or unlock; `search` when there is nowhere left to go. */
-export function explorePlan(g, key, me, seen = new Set()) {   // `seen`: ids of captives already looked over, no longer somewhere to go
+export function explorePlan(g, key, me, seen = new Set(), shut = null) {   // `seen`: ids of captives already looked over, no longer somewhere to go; `shut`: doors ("x,y") left alone (PD-466), no way through
   if (!g.map || !g.pos[key]) return null;
   const pos = g.pos[key], diag = (g.mode && g.mode.diag) || '555', real = g.map;
-  const open = {...real, cells: real.cells.map(c => c === 'D' || c === 'L' ? 'o' : c)};   // plan as if the doors were open
+  const left = i => !!shut && shut.has((i % real.w) + ',' + Math.floor(i / real.w));
+  const open = {...real, cells: real.cells.map((c, i) => (c === 'D' || c === 'L') && !left(i) ? 'o' : c)};   // plan as if the doors were open
   const oth = Object.entries(g.pos).filter(([o]) => o !== key).map(([o, p]) => ({...p, hostile: isMonsterKey(o) && !isOut(g, o)})).concat(captives(g));
   const goals = (g.loot || []).filter(l => l.kind !== 'npc' || !(seen.has(l.id) || l.known)).map(l => ({x: l.x, y: l.y}));
   if (!goals.length) {   // the frontier: open revealed cells that touch an unrevealed one
     const {w, h, cells} = real, at = (x, y) => (x < 0 || y < 0 || x >= w || y >= h) ? 's' : cells[y * w + x];
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if ('odDLO'.includes(at(x, y)) && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => at(x + dx, y + dy) === 'u')) goals.push({x, y});
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if ('odDLO'.includes(at(x, y)) && !left(y * w + x) && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => at(x + dx, y + dy) === 'u')) goals.push({x, y});
   }
   let best = null;
-  for (const gl of goals.sort((a, b) => Math.hypot(a.x - pos.x, a.y - pos.y) - Math.hypot(b.x - pos.x, b.y - pos.y)).slice(0, 6)) {
+  for (const gl of goals.sort((a, b) => Math.hypot(a.x - pos.x, a.y - pos.y) - Math.hypot(b.x - pos.x, b.y - pos.y)).slice(0, shut && shut.size ? 30 : 6)) {
     for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) { const c = {x: gl.x + dx, y: gl.y + dy}; if (c.x === pos.x && c.y === pos.y) continue; const p = findPath(open, pos, c, oth, diag); if (p && (!best || p.ft < best.ft)) best = p; }
   }
   if (!best || !best.path.length) return real.cells.includes('u') ? {path: [], door: null, search: true} : null;   // search only where something is still hidden
@@ -89,8 +90,8 @@ export function explorePlan(g, key, me, seen = new Set()) {   // `seen`: ids of 
 }
 /** PD-452: who explores and how: the first of the party who can get on. In a narrow passage the leader can stand behind the others with nowhere to step past them; whoever is in front goes then, or the party stood still for good.
     A plan with nothing to do (no step, no door, no search) is nobody's. {key, plan}. */
-export function exploreWho(g, keys, meFor, seen) {
-  const plans = keys.map(k => ({key: k, plan: explorePlan(g, k, meFor(k), seen)})), first = plans[0];
+export function exploreWho(g, keys, meFor, seen, shut) {
+  const plans = keys.map(k => ({key: k, plan: explorePlan(g, k, meFor(k), seen, shut)})), first = plans[0];
   if (!first || !first.plan) return first || null;
   return plans.find(x => x.plan && (x.plan.path.length || x.plan.door)) || plans.find(x => x.plan && x.plan.search) || {key: first.key, plan: {path: [], door: null, search: true}};
 }

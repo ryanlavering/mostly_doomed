@@ -8,6 +8,7 @@ import { sendResult, tickResults, acOfKey, rollDice } from './botrun.js';
 import { hpOf } from './hppane.js';
 import { host } from './host.js';
 import { openSheet, backSheet, homeSheets } from './sheets.js';
+import { waits } from './decide.js';   // PD-466
 
 const KEY = 'pd.table.allow', GRACE = 5000;   // how long after the countdown the asker's device goes on by itself, when the DM's is gone
 const mem = { mine: null, count: { id: '', left: 0, at: 0, sent: 0 }, edit: null, open: false, set: '' };
@@ -34,9 +35,9 @@ export function tickAllow(t, g, me, isDM) {
   const now = Date.now(), dm = dmOf(t.view()), list = pending(g, dm), cur = counting(list, g), c = mem.count;
   if (!cur) mem.count = { id: '', left: 0, at: now, sent: 0 };
   else if (c.id !== cur.id || c.secs !== cur.secs) mem.count = { id: cur.id, secs: cur.secs, left: cur.secs * 1000, at: now, sent: 0 };
-  else { if (!g.halt) c.left -= now - c.at; c.at = now; }
+  else { if (!g.halt && !waits(t)) c.left -= now - c.at; c.at = now; }
   const k = mem.count;
-  if (cur && !g.halt && k.left <= (isDM ? 0 : -GRACE) && (isDM || cur.a === me) && now - k.sent > 2000) { k.sent = now; answer(t, cur, 'ok', isDM); }
+  if (cur && !g.halt && !waits(t) && k.left <= (isDM ? 0 : -GRACE) && (isDM || cur.a === me) && now - k.sent > 2000) { k.sent = now; answer(t, cur, 'ok', isDM); }
   for (const el of document.querySelectorAll('#tabledrawer [data-count]')) el.textContent = countText(el.dataset.count);   // the text alone: a redraw every second would shut an open list
   if (!isDM) settle(t, g, me); else mem.mine = null;
 }

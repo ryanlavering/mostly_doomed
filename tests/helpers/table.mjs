@@ -1,6 +1,8 @@
 // shared two-page table setup for the v5.1 table specs (loopback net)
 import { expect } from '@playwright/test';
 export const until = (page, fn, arg) => page.waitForFunction(fn, arg, { timeout: 8000 });
+/** PD-466: a test that watches a "Just me" game play itself chooses Full auto: in the other settings play waits at big moments. */
+export const fullAuto = page => page.evaluate(() => localStorage.setItem('pd.table.decide.' + window.__pdTable.meta.roomId, 'auto'));
 export async function twoPlayers(app, page, context) {
   await app.open({ query: 'tablenet=loopback' });
   await page.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); });
