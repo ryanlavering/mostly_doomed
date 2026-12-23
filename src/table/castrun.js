@@ -8,7 +8,7 @@ import { changeHp } from './hppane.js';
 import { takes } from './burst.js';
 import { resultOn } from './result.js';
 import { isMonsterKey } from './encounter.js';
-import { nameOf, elsewhere } from './now.js';
+import { nameOf } from './now.js';
 import { undoPoint } from './undo.js';
 import { stripNote } from './nowpane.js';
 
@@ -80,5 +80,3 @@ export function tickCast(t, g, me, isDM, pd, hidden = () => []) {
     }
   }
 }
-/** Who the DM is waiting for, when they sit elsewhere. */
-export const waitsElsewhere = (g, x, me) => x.hits.filter(k => x.saves[k] === undefined && byPerson(g, k) && elsewhere(g, me, k));

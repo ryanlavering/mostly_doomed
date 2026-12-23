@@ -12,11 +12,12 @@ import { deathOf } from '../characters.js';
 import { renderMap, refitMap, publishMap, revealDue, autoReveal, resolveDoors, bgWhisper, exportLocal, importLocal, loadLocal, hiddenRowsOf, clearLocal, syncRoom, monsterWithheld, noteWithheld, mapNote, creep, lurkRoll, lurkTick, } from '../map/mappane.js';
 import { isEditing } from '../map/editmode.js';   // PD-458
 import { renderSceneRoll, sceneDone, SCENE_CSS } from './scenepane.js';
-import { renderEnc, encRules, renderFx, renderDoors, rollInitiative, tickEntry, tickTracker, autopilotOn } from './encpane.js';
+import { renderEnc, encRules, renderFx, renderDoors, rollInitiative, tickEntry, tickTracker, autopilotOn, nextMapRow } from './encpane.js';
 import { renderXp, tickFx, tickAward } from './xppane.js';
 import { tickLoot } from './loot.js';
 import { renderRest, renderRestOffer, renderHitDice, tickRest } from './restpane.js';
 import { renderBurst, tickBurst, isBurst } from './burstpane.js';
+import { toWrap, levelRows, renderWrap } from './wrap.js';
 import { tickCast, castCard, castHeld, rollFailed, rollSaveFor } from './castrun.js';
 import { renderTries } from './triespane.js';
 import { damageRow } from './spellpane.js';
@@ -25,7 +26,7 @@ import { stripNote } from './nowpane.js';
 import { LOG_CSS } from './logview.js';
 import { drawHome, dropHome, HOME_CSS } from './home.js';
 import { tickDecide, waits, decides, renderDecide, asksAward, decideBox } from './decide.js';   // PD-466
-import { sheetId, openSheet } from './sheets.js';
+import { sheetId, openSheet, pushSheet } from './sheets.js';
 import { leftFor, backHere, foldModals } from './fold.js';
 import { tickAllow, asksDM, changedLog } from './allowpane.js';
 import { packSheets, takeSheets, sendHome } from './handover.js';
@@ -117,9 +118,10 @@ function renderGame({ table: t, view, $ }) {
   }   // no tracker rows: nothing to show (the old 'Add rows in the Log tab tracker' hint card is gone)
   { const mp = renderMap({ table: t, view, $, isDM, onChange: () => t.emit('state') }); board = mp.parts || null; tools = mp.tools; shown = mp.shown || []; }
   { const fx = renderFx({ table: t, g, me, isDM, pd: pd(), $ }); if (fx) B.needs.push(fx); }
-  { const xp = !(isDM && asksAward(t)) && renderXp({ table: t, g, isDM, $ }); if (xp) B.later.push(xp); }   // PD-360
-  if (isDM) { const sv = renderSurvivors({ table: t, g, $ }); if (sv) { const names = [...sv.querySelectorAll('[data-survivor] .nm > div:first-child, [data-fallen] .nm > div:first-child')].map(n => n.textContent), c = $('div', { class: 'card', 'data-qk': 'survivors', 'data-nonstop': '' }, $('h2', {}, 'Survivors'), $('p', {}, names.join(', ') || 'Who is kept'), $('div', { class: 'row' }, $('button', { class: 'small primary', onclick: () => openSheet('q', 'survivors') }, 'Choose who stays'))); sv.dataset.qk = 'survivors'; c.qFull = sv; B.later.push(c); } }   // PD-451; PD-463: the list is a sheet
-  { const rc = renderRest({ table: t, g, isDM, $ }); if (rc) B.later.push(rc); }   // PD-361
+  const wrap = toWrap(t, g) && (isDM || levelRows(g, me, false).length > 0), parts = {};   // PD-465: after a fight these are in Wrap up, not in the line of questions
+  { const xp = !(isDM && asksAward(t)) && renderXp({ table: t, g, isDM, $ }); if (xp) { if (wrap) parts.xp = xp; else B.later.push(xp); } }   // PD-360
+  if (isDM) { const sv = renderSurvivors({ table: t, g, $ }); if (sv && wrap) parts.survivors = sv; else if (sv) { const names = [...sv.querySelectorAll('[data-survivor] .nm > div:first-child, [data-fallen] .nm > div:first-child')].map(n => n.textContent), c = $('div', { class: 'card', 'data-qk': 'survivors', 'data-nonstop': '' }, $('h2', {}, 'Survivors'), $('p', {}, names.join(', ') || 'Who is kept'), $('div', { class: 'row' }, $('button', { class: 'small primary', onclick: () => openSheet('q', 'survivors') }, 'Choose who stays'))); sv.dataset.qk = 'survivors'; c.qFull = sv; B.later.push(c); } }   // PD-451; PD-463: the list is a sheet
+  { const rc = renderRest({ table: t, g, isDM, $ }); if (rc) { if (wrap) parts.rest = rc; else B.later.push(rc); } }   // PD-361
   { const hc = renderHitDice({ table: t, pd: pd(), $ }); if (hc) B.needs.push(hc); }   // PD-373
   { const ro = renderRestOffer({ table: t, g, isDM, $ }); if (ro) B.ask.push(ro); }
   { const bc = renderBurst({ table: t, g, isDM, pd: pd(), $ }); if (bc) B.needs.push(...bc); }   // PD-371
@@ -263,6 +265,12 @@ function renderGame({ table: t, view, $ }) {
   }
   if (isDM) { B.needs.unshift(...renderDecide({ table: t, g, $ })); const box = decideBox({ t, $ }); if (box) B.rules.unshift(box); }   // PD-466
   if (!g.map && tools.length) B.maps.push($('div', { class: 'card', 'data-stage': 'party', 'data-key': 'maps' }, $('h2', {}, 'Or choose a map yourself'), ...tools));
+  B.wrapOn = wrap; B.wrap = [];
+  if (wrap && sheetId() === 'wrap') {   // built only while it is open: the same cards are in other sheets too
+    if (isDM) { parts.offer = renderRestOffer({ table: t, g, isDM, $ });
+      parts.next = $('div', { class: 'card', 'data-wrapnext': '' }, $('h2', {}, 'Move on'), ...(B.next && B.roll.length ? [$('button', { class: 'primary', onclick: () => pushSheet('roll') }, 'Next adventure')] : nextMapRow({ t, g, $ }))); }
+    B.wrap = renderWrap({ g, me, isDM, $, parts });
+  }
   B.device.push(...(drawer.lanbox ? [drawer.lanbox] : []), $('div', { class: 'row' }, $('button', { class: 'small', 'aria-label': 'Close the table', title: 'Back to the dice; the table goes on', onclick: () => toggleTable(false) }, 'Close the table panel')));
   drawer.dataset.mode = g.enc ? 'play' : 'design';   // design (setting the scene, no encounter running) and play look different, at all times
   return drawHome({ t, g, view, me, isDM, $, B, board, tools: g.map ? tools : [], shown, nowOpts: { leave: () => toggleTable(false), autoMon: autopilotOn(g), offer: !!inbox.offer, memberName: nameOf, say: (n, own, ev) => { mapNote(n); if (isDM && g.enc && !own) t.submit('g/elog', { text: n, ...(ev !== undefined ? { ev } : {}) }); } } });

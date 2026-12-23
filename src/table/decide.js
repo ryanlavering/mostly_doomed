@@ -12,6 +12,8 @@ import { share } from './xp.js';
 import { undoPoint } from './undo.js';
 import { showToken } from '../map/mappane.js';
 import { host } from './host.js';
+import { exploreOn, leftToWrap } from './wrap.js';
+import { openSheet } from './sheets.js';
 
 export const DECIDE = { big: 'Big moments', turn: 'Every turn', auto: 'Full auto' };
 const roomOf = t => String((t.meta && t.meta.roomId) || 'x');
@@ -167,7 +169,8 @@ function card(t, g, q) {
       ['Leave', () => answer(t, q)]]]; }
     case 'fight': {
       if (q.step === 'after') return [`The fight is over. ${hurtWords(g)}`, [
-        ['Rest', () => answer(t, q, () => { undoPoint(t, 'rest', 'short rest'); t.submit('g/rest', { kind: 'short' }); }), true], ['Explore on', () => answer(t, q)]]];
+        ['Rest', () => answer(t, q, () => { undoPoint(t, 'rest', 'short rest'); t.submit('g/rest', { kind: 'short' }); }), true], ...(leftToWrap(g) ? [['Wrap up', () => answer(t, q, () => openSheet('wrap'))]] : []),   // PD-465
+        ['Explore on', () => answer(t, q, () => exploreOn(t, g, true))]]];
       const w = g.award, { total, unknown } = xpOfAward(w), n = w.cids.length;
       return [`The fight is over: ${total} XP, ${share(total, n)} each.${unknown.length ? ` None known for ${list(unknown)}.` : ''} ${hurtWords(g)}`, [
         ['Take the XP', () => { if (q.step !== 'xp') return; q.step = 'after'; keep(t); undoPoint(t, 'xp', 'XP'); t.submit('g/award', { id: w.id, total }); t.emit('state'); }, true]]];

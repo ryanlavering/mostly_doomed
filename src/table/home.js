@@ -1,6 +1,7 @@
 /* PD-460: the home screen of a running table (docs/design/table-panel-mobile.md, sections 1, 3, 4 and 9): the top line, the map, the log and actions in one fixed height, the party, and the sheets over them.
    One tree that stays for as long as the table is shown: a redraw replaces what is in its parts, never the parts, so the map's canvas lives through it. Holds no game logic. */
 import { offerOf } from './undo.js';
+import { exploreOn } from './wrap.js';
 import { nowParts, nameOf } from './nowpane.js';
 import { logBox, fullLog } from './logview.js';
 import { sheet, sheetId, sheetDepth, openSheet, pushSheet, backSheet, homeSheets, setSheetRedraw, foldSheet, sheetFolded } from './sheets.js';
@@ -20,10 +21,10 @@ import { whySheet } from './allowpane.js';
 /** The limits of section 8, held by tests/table-home.spec.mjs. */
 export const MAX_BUTTONS = 4, MAX_MENU = 8;
 const MENU = [['party', 'Party', '🧑‍🤝‍🧑'], ['log', 'What happened', '📜'], ['edit', 'Edit the map', '🖌️', 'dm'], ['shown', 'What is shown', '👁️', 'dmmap'], ['snaps', 'Go back in time', '↶', 'dmmap'], ['ask', 'Ask or offer', '💬'], ['people', 'People', '👥'], ['settings', 'Settings', '⚙️']];
-const TITLE = { q: 'Waiting for you', why: 'Why?', menu: 'Menu', party: 'Party', log: 'What happened', shown: 'What is shown', snaps: 'Go back in time', ask: 'Ask or offer', people: 'People', settings: 'Settings', turns: 'Turn order', more: 'More', member: 'Character', foe: 'Foe', roll: 'Roll the scene' };
+const TITLE = { q: 'Waiting for you', why: 'Why?', menu: 'Menu', party: 'Party', log: 'What happened', shown: 'What is shown', snaps: 'Go back in time', ask: 'Ask or offer', people: 'People', settings: 'Settings', turns: 'Turn order', wrap: 'Wrap up', more: 'More', member: 'Character', foe: 'Foe', roll: 'Roll the scene' };
 /* the names the folded sections had before PD-460: tests and habits still find a section by them */
 const OLD = { party: 'party', settings: 'tools', shown: 'shown', snaps: 'snaps', log: 'rolls', people: 'device' };
-const TALL = new Set(['log', 'turns', 'party', 'roll', 'more']);
+const TALL = new Set(['log', 'turns', 'party', 'roll', 'more', 'wrap']);
 
 let ui = null, ctx = null;
 const put = (slot, ...nodes) => { const l = nodes.flat().filter(Boolean); if (l.length !== slot.childNodes.length || l.some((n, i) => slot.childNodes[i] !== n)) slot.replaceChildren(...l); };
@@ -112,7 +113,9 @@ export function drawHome({ t, g, view, me, isDM, $, B, board, tools, shown, nowO
       b('Build a map', () => enterEdit(t))].filter(Boolean);
     else buttons = [...buttons, canRoll ? b('Roll the scene', () => openSheet('roll')) : null, b('Set up…', () => openSheet('turns'))].filter(Boolean);
   } else if (stage === 'party' && !g.cards[me]) buttons = [b('Pick a character', () => openSheet('party'), { class: 'primary' })];
-  if (B.next && canRoll && !setup) buttons = [b('Next adventure', () => openSheet('roll'), { class: 'primary' }), ...buttons].slice(0, MAX_BUTTONS);
+  const wrapping = B.wrapOn && !g.halt && (stage === 'after' || stage === 'explore');   // PD-465
+  if (wrapping) buttons = [b('Wrap up', () => openSheet('wrap'), { class: 'primary' }), b('Explore on', () => exploreOn(t, g, isDM)), ...buttons].slice(0, MAX_BUTTONS);
+  else if (B.next && canRoll && !setup) buttons = [b('Next adventure', () => openSheet('roll'), { class: 'primary' }), ...buttons].slice(0, MAX_BUTTONS);
   let hint = $('div', { class: 'ahint' }, $('div', { class: 'ht' }, told || text, now.left ? $('small', {}, now.left) : null));
   if (aimed) buttons = aimed.filter(Boolean);
   if (sel) {
@@ -142,6 +145,7 @@ function drawSheets({ t, g, view, me, isDM, $, B, now, m, tools, shown, asked, w
   const area = m && m.area;
   const q = id === 'q' ? [...asked.queue, ...asked.later].find(x => x.key === cur.arg) : null;
   if (id === 'q' && !q) setTimeout(() => { if (sheet() && sheet().id === 'q' && sheet().arg === cur.arg) backSheet(); }, 0);   // answered: the sheet goes
+  if (id === 'wrap' && !B.wrapOn) setTimeout(() => { if (sheet() && sheet().id === 'wrap') homeSheets(); }, 0);   // the fight is wrapped up
   const menu = () => [...asked.later.map(x => $('button', { type: 'button', class: 'qwaiting', 'data-later': x.key, onclick: () => pushSheet('q', x.key) }, $('small', {}, 'Waiting for you'), x.text)), $('div', { class: 'menulist' }, ...MENU.filter(([, , , w]) => !w || (isDM && (w === 'dm' || g.map))).slice(0, MAX_MENU).map(([go, label, icon]) => $('button', { type: 'button', class: 'mi', 'data-go': go,
     onclick: () => { if (go === 'edit') { homeSheets(); enterEdit(t); } else pushSheet(go); } }, $('span', { class: 'ic', 'aria-hidden': 'true' }, icon), label))),
     $('button', { type: 'button', class: 'mout', title: 'The table goes on; the Table button brings you back', onclick: () => nowOpts.leave() }, '🎲 Back to the dice')];   // not a ninth entry: the way out
@@ -151,7 +155,7 @@ function drawSheets({ t, g, view, me, isDM, $, B, now, m, tools, shown, asked, w
     menu: menu(), party: [...B.party, ...B.held, ...(B.maps || []), ...B.tracker], log: id === 'log' ? [fullLog(t, $, cur.arg), ...B.rolls] : B.rolls,
     shown, snaps: B.snaps, ask: B.ask, people: B.device, settings: [...tools, ...B.rules],
     turns: [...encounter, ...B.idle, id !== 'more' && area ? area : null], more: id !== 'more' ? [] : [...now.more, area, $('button', { type: 'button', class: 'mi', onclick: () => pushSheet('turns') }, 'Doors, loot and everyone\'s turn ›')],
-    member: id === 'member' ? memberCard({ table: t, g, me, isDM, $, key: cur.arg, aim: m && m.aim }) : [], foe: id === 'foe' ? foeCard({ table: t, g, me, isDM, $, key: cur.arg, aim: m && m.aim }) : [], roll: B.roll,
+    member: id === 'member' ? memberCard({ table: t, g, me, isDM, $, key: cur.arg, aim: m && m.aim }) : [], foe: id === 'foe' ? foeCard({ table: t, g, me, isDM, $, key: cur.arg, aim: m && m.aim }) : [], roll: B.roll, wrap: B.wrap,
   };
   for (const [key, nodes] of Object.entries(bodies)) {
     let s = ui.secs.get(key); if (!s) { s = $('section', { 'data-sheet': key, ...(OLD[key] ? { 'data-more': OLD[key] } : {}) }); ui.secs.set(key, s); ui.body.append(s); }

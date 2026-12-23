@@ -38,7 +38,7 @@ export function tickFx(t, g, me, isDM, pd) {
     if (f.kind !== 'xp') continue;
     const cid = String(f.key).slice(2), en = Object.values(g.cards).find(c => !c.away && c.card.cid === cid);
     if (!en || !mine.has(cid) || !((en.seat && isDM) || (en.bot && g.cards[me] === en))) continue;
-    if (t.submit('g/fxdone', { id: f.id })) { try { pd.charOps.addXp(cid, f.n); pd.save(); } catch {} }
+    if (t.submit('g/fxdone', { id: f.id })) { try { pd.charOps.addXp(cid, f.n); pd.save(); } catch {} t.emit('state'); }   // PD-465: drawn again with the XP on the sheet: Wrap up offers the level
   }
 }
 
