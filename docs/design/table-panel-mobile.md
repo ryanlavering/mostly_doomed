@@ -258,7 +258,7 @@ Each stage ships alone. S: one lane, a few files. M: one lane, several files and
 - Holding edits back until *Done*: `publishMap` runs on every tick and must skip while editing. A phone that dies in edit mode must not leave the table paused.
 - Emoji look different on each phone. If one reads badly, draw that icon as SVG.
 
-## 11. Questions, with my default
+## 11. Questions: all five decided yes (owner, 2026-12-23)
 
 1. **Undo after the dice are seen?** Default: yes, at once, for you alone and for the DM. A player's undo asks the DM.
 2. **One tap on *Cast* also rolls damage and the monsters' saves?** Default: yes; people roll their own. (JC-138 said never roll by itself.)
