@@ -3,7 +3,8 @@
 import { offerOf } from './undo.js';
 import { nowParts, nameOf } from './nowpane.js';
 import { logBox, fullLog } from './logview.js';
-import { sheet, sheetId, sheetDepth, openSheet, pushSheet, backSheet, homeSheets, setSheetRedraw } from './sheets.js';
+import { sheet, sheetId, sheetDepth, openSheet, pushSheet, backSheet, homeSheets, setSheetRedraw, foldSheet, sheetFolded } from './sheets.js';
+import { foldBar, swipe, awayForm, FOLD_CSS } from './fold.js';
 import { partyRow, memberCard, takeOverOf, members, row } from './partyrow.js';
 import { showToken, enterEdit } from '../map/mappane.js';
 import { fillParty, PARTY_SIZE } from './party.js';
@@ -32,16 +33,19 @@ function build($) {
   const top = el('header', { class: 'htop', 'data-top': '' }), mapin = el('div', { class: 'hmapin' }), over = el('div', { class: 'hover' }), map = el('div', { class: 'hmap' }, mapin, over);
   const log = el('div', { class: 'hlog' }), scroll = el('div', { class: 'ascroll' }), btns = el('div', { class: 'abtns nowbtns' }), act = el('div', { class: 'hact', 'data-now': '', role: 'region', 'aria-label': 'Now' }, scroll, btns);
   const mid = el('div', { class: 'hmid' }, log, act), party = el('div', { class: 'hrowslot' }), deck = el('div', { class: 'hdeck' }, mid, party);
-  const veil = el('button', { type: 'button', class: 'hveil', 'aria-label': 'Back to the map', tabindex: '-1', onclick: homeSheets });
+  const veil = el('button', { type: 'button', class: 'hveil', 'aria-label': 'Look at the map', tabindex: '-1', onclick: foldSheet });
   const back = el('button', { type: 'button', class: 'sback', 'aria-label': 'One step back', onclick: backSheet }, '‹'), h = el('h2', {}), x = el('button', { type: 'button', class: 'sx', onclick: homeSheets }, '✕');
   const head = el('div', { class: 'shead' }, back, h, x), waits = el('div', { class: 'swaits' }), body = el('div', { class: 'sbody' }), box = el('div', { class: 'hsheet', role: 'dialog' }, head, waits, body);
   foldBox(log, () => redraw());
-  const home = el('div', { class: 'home', 'data-home': '' }, top, el('div', { class: 'hbody' }, map, deck), veil, box);
-  { let from = null;   // a swipe down on the sheet's head is one step back
-    head.addEventListener('pointerdown', e => { from = e.clientY; if (!e.target.closest('button')) try { head.setPointerCapture(e.pointerId); } catch {} });   // the finger may leave the head on the way down
-    head.addEventListener('pointercancel', () => { from = null; });
-    head.addEventListener('pointerup', e => { if (from !== null && e.clientY - from > 40) backSheet(); from = null; }); }
-  return { home, top, map, mapin, over, mid, log, act, scroll, btns, party, veil, box, back, h, x, waits, body, secs: new Map() };
+  /* PD-467: the bar a folded sheet (or the character form left behind the table) is, and the same for a tall question in the actions area */
+  const bar = foldBar($, 'data-folded'), actBar = foldBar($, 'data-folded-q'), actVeil = el('div', { class: 'hactveil', title: 'Look at the map' });
+  actVeil.hidden = true; map.append(actVeil); mid.append(actBar);
+  const home = el('div', { class: 'home', 'data-home': '' }, top, el('div', { class: 'hbody' }, map, deck), bar, veil, box);
+  swipe(head, 1, foldSheet);   // PD-467: a swipe down on the sheet's head folds it
+  actVeil.addEventListener('click', () => foldAct(true)); actBar.addEventListener('click', () => foldAct(false)); swipe(actBar, -1, () => foldAct(false));
+  swipe(act, 1, () => foldAct(true), e => e.target.closest('.qtext') && !actVeil.hidden);
+  if (typeof ResizeObserver === 'function') new ResizeObserver(() => actSync()).observe(act);
+  return { bar, actBar, actVeil, home, top, map, mapin, over, mid, log, act, scroll, btns, party, veil, box, back, h, x, waits, body, secs: new Map() };
 }
 /* the library's roster card (who is here, invite, leave, close) is the People sheet's */
 function takeRoster(card) {
@@ -49,10 +53,19 @@ function takeRoster(card) {
   if (ui.roster) ui.roster.remove(); ui.roster = card; if (s) s.prepend(card);
 }
 const redraw = () => { if (ctx) ctx.t.emit('state'); };
+/* PD-467: a question that needs more than the actions' own room lies over the map's foot: a tap on the map folds it, its bar brings it back. A new question unfolds. */
+function foldAct(on) { if (!ui) return; ui.down = on ? ui.askKey : ''; actSync(); }
+function actSync() {
+  if (!ui) return;
+  if (ui.down && ui.down !== ui.askKey) ui.down = '';
+  const down = !!ui.down;
+  ui.act.classList.toggle('down', down); ui.mid.classList.toggle('qdown', down); ui.actBar.hidden = !down;
+  ui.actVeil.hidden = down || !ui.askKey || !(ui.act.getBoundingClientRect().top < ui.map.getBoundingClientRect().bottom - 2 && ui.act.getBoundingClientRect().right <= ui.map.getBoundingClientRect().right + 1);
+}
 setSheetRedraw(redraw);
 if (typeof document !== 'undefined') {
   document.addEventListener('pd-map-tap', () => { if (row.sel) { row.sel = ''; setTimeout(redraw, 0); } });   // a tap on the map takes the aim back from a party cell
-  window.addEventListener('keydown', e => { if (e.key !== 'Escape' || !sheet() || !ui || !ui.home.offsetParent || document.querySelector('.modal-back')) return; e.preventDefault(); e.stopImmediatePropagation(); backSheet(); }, true);
+  window.addEventListener('keydown', e => { if (e.key !== 'Escape' || !sheet() || !ui || !ui.home.offsetParent || document.querySelector('.modal-back:not(.down)')) return; e.preventDefault(); e.stopImmediatePropagation(); backSheet(); }, true);
 }
 
 /** Draw the table's present moment. `parts`: {board (the mappane's parts), tools, shown, B (tablepane's cards by band), nowOpts}. */
@@ -70,7 +83,7 @@ export function drawHome({ t, g, view, me, isDM, $, B, board, tools, shown, nowO
   const sub = title === now.chip ? (m && m.name) || (g.enc ? '' : 'The players wait') : now.chip;
   put(ui.top, $('button', { type: 'button', class: 'hturn', 'aria-label': `${title}. ${sub}. Open ${g.enc ? 'the turn order' : 'the details'}`, onclick: () => openSheet(g.enc || g.map ? 'turns' : 'party') },
     $('b', {}, title), $('span', {}, $('span', { class: 'modebadge', title: g.enc ? 'An encounter is running: changes are live' : 'Designing the scene: players are not in a fight yet' }, now.mode), ' · ', $('span', { class: 'badge' }, sub))),
-    takeButton({ t, g, me, isDM, $ }), now.corner, $('button', { type: 'button', class: 'hico', 'data-menubtn': '', 'aria-label': 'Menu', 'aria-expanded': String(sheetId() === 'menu'), onclick: () => (sheetId() === 'menu' ? homeSheets() : openSheet('menu')) }, '☰', asked.later.length ? $('i', { class: 'qbadge', 'aria-label': `${asked.later.length} waiting` }, String(asked.later.length)) : null));
+    takeButton({ t, g, me, isDM, $ }), now.corner, $('button', { type: 'button', class: 'hico', 'data-menubtn': '', 'aria-label': 'Menu', 'aria-expanded': String(sheetId() === 'menu' && !sheetFolded()), onclick: () => (sheetId() === 'menu' && !sheetFolded() ? homeSheets() : openSheet('menu')) }, '☰', asked.later.length ? $('i', { class: 'qbadge', 'aria-label': `${asked.later.length} waiting` }, String(asked.later.length)) : null));
   /* the map */
   const empty = !m || !m.scroller ? $('p', { class: 'muted hempty' }, ...(m && m.empty ? m.empty : [isDM ? 'No map yet. Roll a scene, or build your own.' : 'The DM has not shared a map yet.'])) : null;
   put(ui.mapin, m && m.scroller ? m.scroller : empty);
@@ -117,6 +130,7 @@ export function drawHome({ t, g, view, me, isDM, $, B, board, tools, shown, nowO
   ui.act.dataset.stage = stage; ui.act.className = 'hact' + (show ? '' : ' off') + (now.mine ? ' mine' : '') + (ask ? ' need' : '') + (ask && !ask.stop && !ask.status ? ' low' : ''); ui.mid.classList.toggle('acting', show);
   if (ask && ui.asking !== ask.key) { ui.asking = ask.key; ui.scroll.scrollTop = 0; }
   ui.mid.classList.toggle('folded', foldable({ g, now, questions: queue }));
+  ui.askKey = ask && !form ? ask.key : ''; ui.actBar.label(ask ? ask.text : ''); actSync();
   /* party */
   put(ui.party, partyRow({ g, me, $, names, add: setup && isDM, onTap: key => { if (row.sel === key) return openSheet('member', key); row.sel = key; showToken(t, key); redraw(); } }));
   drawSheets({ t, g, view, me, isDM, $, B, now, m, tools, shown, asked, waiting: waiting && stops[0], nowOpts });
@@ -143,18 +157,20 @@ function drawSheets({ t, g, view, me, isDM, $, B, now, m, tools, shown, asked, w
     let s = ui.secs.get(key); if (!s) { s = $('section', { 'data-sheet': key, ...(OLD[key] ? { 'data-more': OLD[key] } : {}) }); ui.secs.set(key, s); ui.body.append(s); }
     put(s, nodes); s.hidden = key !== id;
   }
-  ui.box.hidden = ui.veil.hidden = !cur; ui.box.classList.toggle('tall', TALL.has(id));
+  const down = sheetFolded(), form = !down && awayForm();   // PD-467
+  ui.box.hidden = !cur; ui.veil.hidden = !cur || down; ui.box.classList.toggle('tall', TALL.has(id)); ui.box.classList.toggle('down', down);
+  ui.bar.hidden = !(down || form); ui.bar.onclick = down ? () => openSheet(cur.id, cur.arg) : form ? form.go : null; if (form) ui.bar.label(form.title);
   if (!cur) return;
   const title = id === 'why' ? `Tell ${cur.arg.name} why?` : id === 'foe' ? cur.arg.slice(2) : id === 'member' ? (members(g).find(x => x.key === cur.arg) || {}).name || TITLE.member : id === 'turns' ? (g.enc ? (g.enc.phase === 'combat' ? 'Turn order' : 'Here') : g.map ? 'Set the scene' : 'Party') : TITLE[id];
-  ui.h.textContent = title; ui.box.setAttribute('aria-label', title); ui.back.hidden = sheetDepth() < 2;
+  ui.h.textContent = title; if (down) ui.bar.label(title); ui.box.setAttribute('aria-label', title); ui.back.hidden = sheetDepth() < 2;
   ui.x.setAttribute('aria-label', id === 'log' ? 'Close the log' : 'Close this sheet');
   if (ui.last !== id) { ui.last = id; ui.body.scrollTop = 0; if (id === 'log') requestAnimationFrame(() => { const at = ui.body.querySelector('.tlone.on'); if (at) at.scrollIntoView({ block: 'nearest' }); }); }
-  put(ui.waits, waiting && !(id === 'q' && waiting.key === cur.arg) ? $('div', { class: 'row' }, $('span', {}, `Play waits: ${waiting.text}`), $('button', { type: 'button', onclick: homeSheets }, 'Show')) : null);
+  put(ui.waits, waiting && !(id === 'q' && waiting.key === cur.arg) ? $('div', { class: 'row' }, $('span', {}, `Play waits: ${waiting.text}`), $('button', { type: 'button', onclick: foldSheet }, 'Show')) : null);
 }
 /** The table is not on screen (closed, left, or hidden): nothing stays open. */
 export function dropHome() { row.sel = ''; homeSheets(); }
 
-export const HOME_CSS = QUESTION_CSS + `
+export const HOME_CSS = QUESTION_CSS + FOLD_CSS + `
 #tabledrawer:has([data-home]){padding:0;overflow:clip;display:flex;flex-direction:column}
 #tabledrawer:has([data-home])>.tdhead,#tabledrawer:has([data-home])>.lanbox,#tabledrawer:has([data-home])>.startmenu{display:none}
 #tabledrawer:has([data-home])>.gt{flex:1;min-height:0;display:block;overflow:clip;height:100%}

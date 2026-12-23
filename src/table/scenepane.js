@@ -7,6 +7,7 @@ import { TABLES, THROW, entryFor, rolled, rollAll, rollRow, fromFaces, sceneWord
 import { sceneMap } from '../map/scenemap.js';
 import { hiddenLeft } from '../map/mappane.js';
 import { homeSheets } from './sheets.js';
+import { decideBox, newScene } from './decide.js';
 
 const KEY = t => 'pd.table.scene.' + ((t.meta && t.meta.roomId) || 'x');
 const load = t => { try { return JSON.parse(localStorage.getItem(KEY(t)) || '{}') || {}; } catch { return {}; } };
@@ -20,7 +21,7 @@ export { sceneMap };
 export function beginScene(t, g, rolls, rng = Math.random, rest = false) {
   const party = Object.values(g.cards).filter(c => !c.away && ((g.dying || {})[`c:${c.card.cid}`] || {}).st !== 'dead').map(c => 'c:' + c.card.cid);
   if (!party.length || !rolled(rolls)) return false;
-  keep(t, { ...load(t), from: g.combats | 0 });
+  keep(t, { ...load(t), from: g.combats | 0 }); newScene(t);
   if (g.enc || g.map) t.submit('g/leave', {}); if (rest) t.submit('g/rest', { kind: 'long' });   // PD-452: rested before the next adventure
   return enterMap(t, g, sceneMap(rolls, rng), rolls, party);
 }
@@ -50,6 +51,7 @@ export function renderSceneRoll({ table: t, g, $, next = false }) {
     $('button', Object.assign({ class: all ? '' : 'primary', 'data-rollall': '', onclick: () => rollEverything(t) }, off), state.busy ? 'Rolling…' : all ? 'Roll all again' : 'Roll all'),
     ...TABLES.map(row),
     next ? $('label', { class: 'row' }, $('input', Object.assign({ type: 'checkbox', 'data-restfirst': '', onchange: ev => { state.rest = ev.target.checked; } }, state.rest ? { checked: '' } : {})), ' Long rest first') : null,
+    decideBox({ t, $ }),   // PD-466
     $('p', { class: 'scenewords', role: 'status' }, all ? sceneWords(rolls) : 'Roll, or pick each line by hand.'),
     $('button', Object.assign({ class: all ? 'primary' : '', 'data-begin': '', title: who ? '' : 'Add a character first', onclick: () => { state.note = ''; if (!beginScene(t, t.view().game, load(t), Math.random, next && state.rest)) { state.note = 'The scene could not be built.'; t.emit('state'); } else toMap(); } }, all && who && !state.busy ? {} : { disabled: '' }), 'Begin'),
     who ? null : $('p', { class: 'muted' }, 'Add a character to the table first.'), state.note ? $('p', { class: 'warn' }, state.note) : null);

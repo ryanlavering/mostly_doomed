@@ -1,6 +1,6 @@
 // PD-342 E5: bot seats and auto monsters play a whole fight on the DM device; the DM only starts it. Browser.
 import { test, expect } from './helpers/app.mjs';
-import { twoPlayers, until, openMore, randomIntoParty, openBag, createMap, wholeMap, done, openSheet } from './helpers/table.mjs';
+import { twoPlayers, until, openMore, randomIntoParty, openBag, createMap, wholeMap, done, openSheet, fullAuto } from './helpers/table.mjs';
 
 const addBots = async (page, n) => {   // a bag character joins the party, flagged as bot-played
   for (let i = 0; i < n; i++) {
@@ -156,7 +156,7 @@ test('a party of only bots gets through a closed door to the reward', async ({ a
   await page.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); });
   await app.nav.toPlay(); await page.click('#partybtn');
   await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
-  await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
+  await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 }); await fullAuto(page);
   await createMap(page);
   await page.waitForFunction(() => !!window.__pdTable.view().game.map);
   await page.evaluate(() => { window.__pd.saveMap('Door room', { enc: '12x5:' + '5o1s6o5o1s6o5o1D6o5o1s6o5o1s6o'.replace(/^(.*)$/, '$1') }); window.__pdTable.emit('state'); });

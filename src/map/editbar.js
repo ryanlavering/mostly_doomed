@@ -1,6 +1,7 @@
 /* PD-458: the screen of map edit mode (docs/design/table-panel-mobile.md, section 5): a top line, one row of tools, a drawn palette, the board, and a bottom line with undo, redo and Done.
    It draws and asks; what a tool does on the board is mappane.js. */
 import { PAINT_SHAPES } from './shapes.js';
+import { foldBar, swipe, FOLD_CSS } from '../table/fold.js';   // PD-467
 
 /* [id, name, icon path] */
 const TOOLS = [['brush', 'Brush', 'M4 20c3 0 5-1 5-4a3 3 0 0 0-4-2c-2 1 0 4-3 5M10 14L20 4M9 13l3 3'], ['line', 'Line', 'M5 19L19 5M3 19h4M17 5h4'], ['box', 'Box', 'M4 5h16v14H4z'], ['fill', 'Fill an area', 'M5 11l7-7 7 7-7 7zM5 11h14M20 15c1 2 1.5 3 0 4-1.5-1-1-2 0-4'],
@@ -11,8 +12,8 @@ const PAL = [['o', 'Floor', 'Floor', '#2a2f3a'], ['s', 'Wall', 'Wall', '#0b0c0f'
   ['h', '½ cov', 'Half cover', 'linear-gradient(0deg,#33506b 50%,#2a2f3a 50%)'], ['t', '¾ cov', 'Three-quarters cover', 'linear-gradient(0deg,#2b4560 75%,#2a2f3a 75%)'], ['D', 'Door', 'Door', '#8a6a2a'], ['O', 'Open', 'Open door', '#3f6a45'], ['L', 'Lock', 'Locked door', '#9a3a3a'], ['secret', 'Secret', 'Secret door', '#2f2540'],
   ['hide', 'Dark', 'Dark: players do not see it', 'repeating-linear-gradient(135deg,#000 0 8px,#17191f 8px 12px)'], ['reveal', 'Light', 'Light: players see it', '#59616f']];
 /** What the DM has in hand. Kept while the page is open. */
-export const ui = { tool: 'brush', ink: 's', box: 1, who: 'place', sheet: null, lockAt: null };
-export const resetBar = () => { ui.sheet = null; ui.lockAt = null; };
+export const ui = { tool: 'brush', ink: 's', box: 1, who: 'place', sheet: null, lockAt: null, down: null, scroll: 0 };
+export const resetBar = () => { ui.sheet = null; ui.lockAt = null; ui.down = null; };
 /** The board's tool and shape for it: a paint tool, 'erase', 'entry', or 'place' | 'move' | 'remove'. */
 export function boardTool() {
   if (ui.tool === 'entry') return ['entry', 'free'];
@@ -59,8 +60,9 @@ const CSS = `#tabledrawer [data-editmap]{position:fixed;top:0;right:0;bottom:0;w
 #tabledrawer .esheet .head{flex:none;display:flex;align-items:center;padding:6px 6px 2px 12px}#tabledrawer .esheet h2{flex:1;margin:0;font-size:18px}#tabledrawer [data-editmap] .esheet .head button{width:44px;height:44px;background:none;border:0;font-size:22px}
 #tabledrawer .esheet .body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:2px 12px calc(12px + env(safe-area-inset-bottom,0px))}
 #tabledrawer .esheet .row{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px;align-items:center}#tabledrawer .esheet select,#tabledrawer .esheet input[type=text]{flex:1 1 9em;width:auto;min-width:0;min-height:42px}#tabledrawer [data-editmap] .esheet button{min-height:44px;padding:0 12px}
+#tabledrawer .esheet.down{visibility:hidden;pointer-events:none}#tabledrawer .everveil{position:absolute;inset:0;width:100%;border:0;border-radius:0;background:#0005;z-index:1;margin:0}
 #tabledrawer .esheet h3{margin:10px 0 4px;font-size:14px;color:var(--gt-mut)}#tabledrawer .esheet p{margin:0 0 8px}`;
-function style() { if (typeof document === 'undefined' || document.getElementById('editbar-css')) return; const e = document.createElement('style'); e.id = 'editbar-css'; e.textContent = CSS; document.head.append(e); }
+function style() { if (typeof document === 'undefined' || document.getElementById('editbar-css')) return; const e = document.createElement('style'); e.id = 'editbar-css'; e.textContent = CSS + FOLD_CSS; document.head.append(e); }
 const svg = inner => { const s = document.createElement('span'); s.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${inner}</svg>`; return s.firstChild; };
 
 /** The palette, or for the two tools that do not paint their choices, at the same height. `who` is the row of token pickers. */
@@ -84,19 +86,28 @@ export function editView(o) {
     return b; }));
   const lock = o.lock;
   const sheet = ui.sheet ? o.sheet(ui.sheet) : null;
+  /* PD-467: a tap on the map behind the sheet (or a swipe down on its head) folds it to a bar; the bar brings it back where it was */
+  let veil = null, bar = null, box = null, head = null;
+  if (sheet) {
+    const down = ui.down === ui.sheet;
+    head = $('div', { class: 'head' }, $('h2', {}, sheet.title), $('button', { type: 'button', 'aria-label': 'Close', onclick: () => { ui.sheet = ui.down = null; redo(); } }, '✕'));
+    box = $('div', { class: 'esheet' + (down ? ' down' : ''), role: 'dialog', 'aria-label': sheet.title }, head, $('div', { class: 'body' }, ...sheet.body));
+    const set = on => { const body = box.querySelector('.body'); if (on) ui.scroll = body.scrollTop; ui.down = on ? ui.sheet : null; redo(); };
+    swipe(head, 1, () => set(true));
+    if (down) { bar = foldBar($, 'data-folded'); bar.hidden = false; bar.label(sheet.title); bar.onclick = () => set(false); }
+    else { veil = $('button', { type: 'button', class: 'everveil', 'aria-label': 'Look at the map', tabindex: '-1', onclick: () => set(true) }); if (ui.scroll) setTimeout(() => { box.querySelector('.body').scrollTop = ui.scroll; ui.scroll = 0; }, 0); }
+  } else ui.down = null;
   return $('div', { 'data-editmap': '', 'data-board': '' },
     $('div', { class: 'ehead' }, $('b', {}, 'Editing the map'), $('span', {}, o.sub)),
     $('div', { class: 'eunfurl' + (o.since < 220 ? ' in' : ''), style: `animation-delay:-${Math.min(220, o.since | 0)}ms` }, tools, palette(o)),   // a redraw carries the unfurling on; it does not start it again
-    $('div', { class: 'emap' }, o.board),
+    $('div', { class: 'emap' }, o.board, veil),
     $('div', { class: 'ebar' },
       lock ? $('label', { class: 'ehint' }, `Door ${lock.at} DC `, $('input', { type: 'number', inputmode: 'numeric', min: '1', max: '30', 'aria-label': `Lock DC of the door at ${lock.at}`, 'data-keep': 'lockbar', placeholder: String(lock.map), value: lock.value, onchange: e => lock.set(e.target.value) }))
         : $('div', { class: 'ehint', role: 'status' }, $('span', {}, o.hint)),
       $('button', Object.assign({ type: 'button', 'aria-label': 'Undo edit', title: 'Undo edit', onclick: o.undo }, o.can.undo ? {} : { disabled: '' }), '↶'),
       $('button', Object.assign({ type: 'button', 'aria-label': 'Redo edit', title: 'Redo edit', onclick: o.redoEdit }, o.can.redo ? {} : { disabled: '' }), '↷'),
       $('button', { type: 'button', class: 'done', onclick: o.done }, 'Done')),
-    sheet ? $('div', { class: 'esheet', role: 'dialog', 'aria-label': sheet.title },
-      $('div', { class: 'head' }, $('h2', {}, sheet.title), $('button', { type: 'button', 'aria-label': 'Close', onclick: () => { ui.sheet = null; redo(); } }, '✕')),
-      $('div', { class: 'body' }, ...sheet.body)) : null);
+    bar, box);
 }
 
 /* Esc is Back, Ctrl+Z is Undo, while the edit screen is up */

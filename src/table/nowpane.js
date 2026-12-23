@@ -22,6 +22,7 @@ import { approach, openFoe } from './aim.js';
 import { provokes } from '../map/oa.js';
 import { reactorsFor } from './pd-game.js';
 
+import { decides } from './decide.js';   // PD-466
 const mem = { rollingAt: 0, lastNext: 0, timer: null, handsOpen: false, ready: false, cast: null, pick: { tid: '' } };
 const short = l => String(l || '').replace(/ (spell )?attack\b.*$/i, '');
 const typeOf = a => a.spell ? (['heal', 'other'].includes(a.spell.kind) ? 'aid' : 'attack') : ['attack', 'offhand'].includes(a.id) ? 'attack' : a.loot || a.door ? 'object' : a.tend || a.id === 'potion' ? 'aid' : a.id === 'stand' ? '' : 'basic';   // PD-425
@@ -58,7 +59,7 @@ function reveal(sel) {
 function readyBox({ t, g, key, $, note }) {
   const r = stanceOf(g, key).ready, p = pickAttack(g, key, host(), mem.pick);
   return $('div', Object.assign({ class: 'readybox', 'data-ready': key }, p.why ? { 'data-nonstop': '' } : {}), $('b', {}, `${nameOf(g, key)} is ready: attack when ${r.text}.`), attackBox({ t, g, act: key, $, ready: true }),
-    $('div', { class: 'nowbtns' }, $('button', Object.assign({ class: p.why || r.hush ? '' : 'primary', title: p.why || 'Uses your reaction', onclick: () => attackNow(t, g, key, host(), note, mem.pick, false, true) }, p.why ? { disabled: '' } : {}), 'Strike'), p.why || r.hush ? null : $('button', { onclick: () => t.submit('g/ready', { key, act: 'wait' }) }, 'Let it go')), p.why || r.hush ? null : $('small', { class: 'muted' }, 'The game waits up to 10 seconds for you.'));
+    $('div', { class: 'nowbtns' }, $('button', Object.assign({ class: p.why || r.hush ? '' : 'primary', title: p.why || 'Uses your reaction', onclick: () => attackNow(t, g, key, host(), note, mem.pick, false, true) }, p.why ? { disabled: '' } : {}), 'Strike'), (p.why && !decides(t)) || r.hush ? null : $('button', { onclick: () => t.submit('g/ready', { key, act: 'wait' }) }, 'Let it go')), p.why || r.hush || decides(t) ? null : $('small', { class: 'muted' }, 'The game waits up to 10 seconds for you.'));
 }
 
 /** A line under the strip for this person only, whatever they were doing. */
