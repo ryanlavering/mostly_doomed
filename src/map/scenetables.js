@@ -19,7 +19,7 @@ export const PLACES = [
 ];
 export const LAYOUTS = [
   {id: 'one-big-space', name: 'One big space'}, {id: 'two-halves', name: 'Two halves'}, {id: 'ring', name: 'Ring'},
-  {id: 'maze-of-rooms', name: 'Maze of rooms'}, {id: 'long-passage', name: 'Long passage'}, {id: 'split-by-water-or-a-chasm', name: 'Split by water or a chasm'},
+  {id: 'maze-of-rooms', name: 'Maze of rooms'}, {id: 'long-passage', name: 'Long passage'}, {id: 'split-by-water-or-a-chasm', name: 'Split by water'},
 ];
 export const TIMES = [
   {id: 'dawn', name: 'Dawn', words: 'at dawn', far: 10}, {id: 'noon', name: 'Noon', words: 'at noon', far: FAR}, {id: 'afternoon', name: 'Afternoon', words: 'in the afternoon', far: FAR},

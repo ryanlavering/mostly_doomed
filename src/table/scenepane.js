@@ -23,7 +23,7 @@ export function sceneMap(rolls, rng = Math.random) {
 }
 /** Build it and go: the party (everyone at the table, on the map or not) enters. Returns false when there is nobody to play. */
 export function beginScene(t, g, rolls, rng = Math.random) {
-  const party = Object.values(g.cards).filter(c => !c.away && !((g.dying || {})[`c:${c.card.cid}`] || {}).st === 'dead').map(c => 'c:' + c.card.cid);
+  const party = Object.values(g.cards).filter(c => !c.away && ((g.dying || {})[`c:${c.card.cid}`] || {}).st !== 'dead').map(c => 'c:' + c.card.cid);
   if (!party.length || !rolled(rolls)) return false;
   return enterMap(t, g, sceneMap(rolls, rng), rolls, party);
 }
@@ -47,4 +47,4 @@ export function renderSceneRoll({ table: t, g, $ }) {
     $('button', Object.assign({ class: all ? 'primary' : '', 'data-begin': '', title: who ? '' : 'Add a character first', onclick: () => { state.note = ''; if (!beginScene(t, t.view().game, load(t))) { state.note = 'The scene could not be built.'; t.emit('state'); } } }, all && who && !state.busy ? {} : { disabled: '' }), 'Begin'),
     who ? null : $('p', { class: 'muted' }, 'Add a character to the table first.'), state.note ? $('p', { class: 'warn' }, state.note) : null);
 }
-export const SCENE_CSS = '#tabledrawer .scenerow{display:grid;grid-template-columns:5.2em minmax(0,1fr) 3.4em;gap:6px;align-items:center;margin:6px 0}#tabledrawer .scenerow .nm{font-weight:600}#tabledrawer .scenerow select{width:100%;min-width:0;min-height:40px}#tabledrawer .scenerow button{min-height:40px;width:100%;padding:0}#tabledrawer .scenewords{min-height:4.2em;margin:.6em 0;white-space:normal}';
+export const SCENE_CSS = '#tabledrawer .scenerow{display:grid;grid-template-columns:4.7em minmax(0,1fr) 3.2em;gap:6px;align-items:center;margin:6px 0}#tabledrawer .scenerow .nm{font-weight:600;max-width:none;overflow:visible;text-shadow:none}#tabledrawer .scenerow select{width:100%;min-width:0;min-height:40px;padding-inline:8px 4px}#tabledrawer .scenerow button{min-height:40px;width:100%;padding:0}#tabledrawer .scenewords{min-height:4.2em;margin:.6em 0;white-space:normal}';

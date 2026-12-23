@@ -14,7 +14,7 @@ test('stage cards and More sections follow the stage; a choice holds until the s
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
   // assemble the party: the party is the stage card, with the map pickers as its last step; no Party fold, no board
   await expect(page.locator('#tabledrawer h2', { hasText: 'Assemble party' })).toBeVisible();
-  await expect(page.locator('#tabledrawer h2', { hasText: 'Then choose a map' })).toBeVisible();
+  await expect(page.locator('#tabledrawer h2', { hasText: 'Or choose a map yourself' })).toBeVisible();
   await expect(more(page, 'party')).toHaveCount(0);
   await expect(page.locator('#tabledrawer canvas')).toHaveCount(0);
   await page.getByRole('button', { name: 'Create map' }).click();
@@ -22,7 +22,7 @@ test('stage cards and More sections follow the stage; a choice holds until the s
   // set the scene: Map tools is open, the board is there, the map pickers are gone from the party card
   await expect(page.locator('#tabledrawer h2', { hasText: 'Set the scene' })).toBeVisible();
   await expect(more(page, 'tools')).toHaveJSProperty('open', true);
-  await expect(page.locator('#tabledrawer h2', { hasText: 'Then choose a map' })).toHaveCount(0);
+  await expect(page.locator('#tabledrawer h2', { hasText: 'Or choose a map yourself' })).toHaveCount(0);
   await expect(page.locator('#tabledrawer canvas')).toHaveCount(1);
   // explore: Map tools folds away by default (a fresh stage), the board is capped to leave room, and an opened fold holds across re-renders
   await expect(page.locator('#tabledrawer [data-now]').getByRole('button', { name: 'Start encounter' })).toBeDisabled(); await expect(page.locator('#tabledrawer [data-now]')).toContainText('add a character to start');   // PD-348.33
