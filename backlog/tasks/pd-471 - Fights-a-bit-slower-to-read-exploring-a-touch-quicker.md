@@ -1,7 +1,7 @@
 ---
 id: PD-471
 title: 'Fights a bit slower to read, exploring a touch quicker'
-status: In Progress
+status: Needs Review
 assignee: []
 created_date: '2026-12-23T22:00:00Z'
 labels:

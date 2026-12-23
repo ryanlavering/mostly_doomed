@@ -1,7 +1,7 @@
 ---
 id: PD-473
 title: 'House rules: XP for the living, the grapple number, stepping out of hiding'
-status: In Progress
+status: Needs Review
 assignee: []
 created_date: '2026-12-23T22:00:00Z'
 labels:

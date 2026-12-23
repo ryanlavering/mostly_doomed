@@ -1,7 +1,7 @@
 ---
 id: PD-472
 title: 'A die badge on the map shows what was rolled'
-status: In Progress
+status: Needs Review
 assignee: []
 created_date: '2026-12-23T22:00:00Z'
 labels:
