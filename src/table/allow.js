@@ -14,7 +14,7 @@ export const TYPES = {
   basic:  {name: 'Dash, Disengage, Dodge, Hide, Help, Break free, Ready', free: 'once', fight: 'once'},
   attack: {name: 'Attack, spell that harms', free: 'count', fight: 'once'},
   aid:    {name: 'Heal, potion, other spells', free: 'once', fight: 'once'},
-  object: {name: 'Open a door, take loot, search a body, free a captive', free: 'count', fight: 'once'},
+  object: {name: 'Open a door, take loot, free a captive', free: 'count', fight: 'once'},
   friend: {name: 'Harm a party member or an ally', free: 'wait', fight: 'wait'},
 };
 export const SWITCHED_OFF = 'The DM has switched this off.';

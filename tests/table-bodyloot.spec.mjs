@@ -58,6 +58,9 @@ test('@quick PD-469 a fallen monster leaves a body; searching it: next to it, on
   let after = red(g, 'g/down', { key: 'm:Goblin 2' }); expect(after.enc.phase).toBe('free'); expect(after.bodies).toHaveLength(2);
   expect(red(after, 'g/search', { id: after.bodies[1].id, key: 'c:a' }, 'u1'), 'too far').toBe(after);
   after = red(after, 'g/search', { id, key: 'c:b' }, 'u2'); expect(after.bodies[0].ask.key).toBe('c:b'); expect((after.enc.acts['c:b'] || {}).action).toBeFalsy();
+  const on = { ...red(red(g, 'g/down', { key: 'm:Goblin 2' }), 'g/search', { id: 'x', key: 'c:a' }) }; on.pos = { ...on.pos, 'c:b': { ...on.pos['c:b'], x: 2, y: 2 } };
+  expect(red(on, 'g/search', { id, key: 'c:b' }, 'u2').bodies[0].ask.key, 'standing on it').toBe('c:b');
+  const paused = red(on, 'g/pause', { on: true }); expect(red(paused, 'g/search', { id, key: 'c:b' }, 'u2')).toBe(paused);
   const nothing = red(after, 'g/searched', { id, req: after.bodies[0].ask.id, found: [], line: 'lint.' }); expect(nothing.fx).toEqual(after.fx); expect(nothing.events.at(-1).w).toBe('searches Goblin 1: lint.');
 });
 
