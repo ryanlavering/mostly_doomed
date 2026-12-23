@@ -1,9 +1,10 @@
 ---
 id: PD-427
-title: 'Maps have named entry and exit points, and the party starts there'
-status: In Progress
+title: Maps have named entry and exit points, and the party starts there
+status: Needs Review
 assignee: []
 created_date: '2026-12-22T23:55:00Z'
+updated_date: '2026-12-23T11:03:00Z'
 labels:
   - v5.1
 dependencies: []

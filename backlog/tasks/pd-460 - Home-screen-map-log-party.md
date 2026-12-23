@@ -1,12 +1,15 @@
 ---
 id: PD-460
 title: 'Home screen: map, log, party'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-23T16:40:00Z'
+updated_date: '2026-12-23T11:03:00Z'
 labels:
   - v5.1
-dependencies: [PD-458, PD-459]
+dependencies:
+  - PD-458
+  - PD-459
 ordinal: 762000
 ---
 
