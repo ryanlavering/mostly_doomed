@@ -29,6 +29,7 @@ import { tokenBar } from '../table/hppane.js';
 import { describeCell } from './describe.js';
 import { attachInspect, describing, setDescribing } from './inspect.js';
 import { cellsOf, targets, snap45, SHAPES, ABILITIES } from './template.js';
+import { layersFor, tokenLayer, layerControls, playerViewOn, leavePlayerView, renderPlayerView } from './layers.js';
 
 const COLORS = { o: '#2a2f3a', d: '#5a4a2a', s: '#0b0c0f', D: '#8a6a2a', L: '#9a3a3a', O: '#3f6a45', h: '#33506b', t: '#2b4560', w: '#1f4f7a', u: '#000' };
 const TOOLS = [['move', 'Move'], ['o', 'Floor'], ['s', 'Wall'], ['d', 'Rough'], ['w', 'Water'], ['D', 'Door'], ['O', 'Open door'], ['L', 'Locked'], ['h', 'Half cover'], ['t', '¾ cover'], ['reveal', 'Reveal'], ['hide', 'Hide'], ['secret', 'Secret door'], ['place', 'Place token'], ['remove', 'Remove token']];
@@ -316,7 +317,7 @@ const NORMAL = 40, MINC = 6, MAXC = 72;   // px per cell: as drawn when there is
 const QUEUED_ASK = 'The DM sees your move; you can take it back below the board.';
 const QUEUED = 'Move queued. The DM releases it; you can take it back below the board.';
 /** PD-413: aim a spell chosen in the palette. `s`: {key, name, shape, size, save, dc, range, dmg, type, half, go()}; go() spends the action and the slot when Cast is tapped and says whether it went. */
-export function aimSpell(t, s) { st.aim = { shape: s.shape, size: s.size, save: s.save, dc: s.dc, spell: s.name, x: null, y: null, dir: 0, cast: s }; st.sel = null; t.emit('state'); bring('[data-spellform]', 'start'); }
+export function aimSpell(t, s) { leavePlayerView(); st.aim = { shape: s.shape, size: s.size, save: s.save, dc: s.dc, spell: s.name, x: null, y: null, dir: 0, cast: s }; st.sel = null; t.emit('state'); bring('[data-spellform]', 'start'); }
 /** The pane has a new width: fit the map to it at the next redraw. */
 export function refitMap() { st.autoFit = true; }
 export function mapNote(text, { quiet = false } = {}) { st.hint = String(text || ''); if (!quiet) bring('.mapstatus', 'nearest'); }   // quiet: what a bot or monster did on its own must not move the page under the reader (PD-433)   // the note sits right under the board: scroll just far enough to show it (run 14 P2)
@@ -346,9 +347,11 @@ function pinNote(d, note, from, to) {
 }
 
 /** The map for the drawer: {board, tools}. `board` is the card with the canvas, its everyday toolbar and the status line (null before a map exists); `tools` are the DM's map files, picture, visibility and rules rows. */
-export function renderMap({ table: t, view, $, isDM, onChange }) {
+export function renderMap({ table: t, view, $, isDM, onChange, preview = false }) {
   syncRoom(t);
   st.onWithheld = onChange;
+  if (isDM && playerViewOn(t)) return renderPlayerView({ table: t, view, $, onChange, render: renderMap, local: st.local || (st.local = loadLocal(t)), sight: !!view.game.enc && sightOn() });   // PD-454
+  if (preview) st.sel = st.dest = st.aim = st.peek = st.from = st.to = null;   // PD-454: nothing of the DM's choosing is drawn in player view
   /* a stroke in progress must keep its canvas: a re-render (a published map, a poll) replaces the element under the finger, and iOS Safari then stops delivering the touch (owner report: painting locked up Safari) */
   if ((st.painting || st.touching) && st.card && Date.now() - (st.paintTs || 0) < 4000) return st.card;
   const g = view.game, me = view.me, redo = () => onChange && onChange();
@@ -385,33 +388,37 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
   if (!m && isDM) tools.push($('div', { class: 'row' }, $('label', { class: 'muted' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': 'Show monsters to players', onchange: e => { try { localStorage.setItem(SHOWMON, e.target.checked ? '1' : '0'); } catch {} redo(); } }, showMon() ? { checked: '' } : {})), ' Show monsters in the players\' initiative until a map exists (shown names cannot be taken back)')));   // playtest run 11: monsters added before any map were published by default
   if (!m && isDM && st.withheld > 0) tools.push($('p', { class: 'muted', 'data-withheld': st.withheld }, `${st.withheld} monster row${st.withheld > 1 ? 's' : ''} in the tracker ${st.withheld > 1 ? 'are' : 'is'} private. Tick the box above to show monsters in the players' initiative.`));
   if (!m) return st.card = { board: null, tools: [...tools, isDM && st.hint ? $('p', { role: 'status' }, st.hint) : '', $('p', { class: 'muted' }, isDM ? 'Create a map to start. It stays on this device; players see only what you reveal.' : 'The DM has not shared a map yet.')] };
-  newBoard(m); const C = st.cell, cv = $('canvas', { width: m.w * C, height: m.h * C, 'aria-label': 'Map', 'data-map': '1', 'data-w': m.w, 'data-h': m.h, ...(st.autoFit ? { 'data-fitting': '' } : {}), style: `touch-action:${isDM && !['move', 'place', 'remove'].includes(st.tool) ? 'none' : 'pan-x pan-y'};max-width:none;background:#000;border-radius:8px` });
+  newBoard(m); const C = st.cell, cv = $('canvas', { width: m.w * C, height: m.h * C, 'aria-label': 'Map', 'data-map': '1', 'data-w': m.w, 'data-h': m.h, ...(st.autoFit ? { 'data-fitting': '' } : {}), style: `touch-action:${isDM && !['move', 'place', 'remove'].includes(st.tool) ? 'none' : 'pan-x pan-y'};max-width:none;background:#000;border-radius:8px${preview ? ';pointer-events:none' : ''}` });
   const staged = isDM ? Object.entries(m.staged || {}) : [], tokens = Object.entries(g.pos).filter(([k, p]) => isDM || mine(k) || seen(g.map, p));   // players do not see tokens standing in unknown fog
   /* condition halos (owner request): a ring of coloured arcs per token; fixed colours for the standard conditions, a rotating palette for anything else */
+  /* PD-454: layers change what is drawn, and what a tap or a hover finds there, never the rules */
+  const L = layersFor(isDM), drawn = key => (m.staged || {})[key] && !g.pos[key] ? L.hidden : L[tokenLayer(key)];
+  if (st.sel && !drawn(st.sel)) st.sel = st.dest = null; if (st.peek && !drawn(st.peek)) st.peek = null;
   const condsFor = key => { const cards = Object.values(g.cards), l = [], rows = (g.proj && g.proj.rows) || [];
     if (key[0] === 'c') { const c = cards.find(x => x.card.cid === key.slice(2)); if (c) l.push(...(c.card.conds || [])); }
     const r = key[0] === 'c' ? rows.find(x => rowCid(cards, x) === key.slice(2)) : rows.find(x => x.name === key.slice(2)); if (r) l.push(...(r.conds || [])); for (const n of namesOn(g, key)) { const c = n[0].toUpperCase() + n.slice(1); if (!l.some(x => String(x).toLowerCase() === n)) l.push(c); } return haloConds(l); };
   const haloData = () => { const per = new Map(), all = []; for (const [key] of tokens) { const l = condsFor(key); if (l.length) { per.set(key, l); all.push(...l); } } return { per, cmap: colorMap(all) }; };
   const draw = () => {
     const x = cv.getContext('2d'); x.clearRect(0, 0, cv.width, cv.height);
-    const gone = dimCells(view.game);
-    const hid = new Set(isDM ? m.unrevealed : []), sec = new Set(isDM ? m.secret : []);
+    const gone = L.sight ? dimCells(view.game) : new Set();
+    const hid = new Set(isDM && L.sight ? m.unrevealed : []), sec = new Set(isDM ? m.secret : []);
     const bim = m.bg && bgImage(t, m.bg.hash, view.game.dm || view.host, () => cv.isConnected && draw()); if (bim) x.drawImage(bim, 0, 0, m.w * C, m.h * C);
     else if (m.bg) { x.fillStyle = '#111'; x.fillRect(0, 0, cv.width, cv.height); x.fillStyle = '#9aa'; x.font = '14px system-ui'; x.fillText('Loading the map picture…', 12, 24); }
     for (let j = 0; j < m.h; j++) for (let i = 0; i < m.w; i++) {
-      const k = m.cells[j * m.w + i]; if (!(m.bg && (k === 'o' || k === 'd'))) { x.fillStyle = COLORS[k] || '#222'; x.fillRect(i * C, j * C, C, C); }   // a picture shows through floor
-      x.strokeStyle = '#ffffff14'; x.strokeRect(i * C + .5, j * C + .5, C - 1, C - 1);
+      const k = !L.hidden && sec.has(i + ',' + j) ? 's' : m.cells[j * m.w + i]; if (!(m.bg && (k === 'o' || k === 'd'))) { x.fillStyle = COLORS[k] || '#222'; x.fillRect(i * C, j * C, C, C); }   // a picture shows through floor
+      x.strokeStyle = '#ffffff14'; if (L.grid) x.strokeRect(i * C + .5, j * C + .5, C - 1, C - 1);
       if (gone.has(i + ',' + j)) { x.fillStyle = '#00000055'; x.fillRect(i * C, j * C, C, C); }   // seen before, not now: a third darker
       if (hid.has(i + ',' + j)) { x.fillStyle = '#000a'; x.fillRect(i * C, j * C, C, C); }
-      if (sec.has(i + ',' + j)) { x.fillStyle = '#d9b8ff'; x.font = `800 ${C * .6}px system-ui`; x.fillText('S', i * C + C * .3, j * C + C * .65); }
+      if (L.hidden && sec.has(i + ',' + j)) { x.fillStyle = '#d9b8ff'; x.font = `800 ${C * .6}px system-ui`; x.fillText('S', i * C + C * .3, j * C + C * .65); }
       if (k === 'D' || k === 'L' || k === 'O') { x.strokeStyle = '#d8b36a'; x.lineWidth = 2; x.strokeRect(i * C + 5, j * C + 5, C - 10, C - 10); x.lineWidth = 1; }
     }
     for (const c of tintsOf(m)) { x.fillStyle = c; x.fillRect(0, 0, m.w * C, m.h * C); }   // time and weather (PD-450)
     if (st.from && painter()) { x.fillStyle = '#ffd16699'; for (const p of shapeSet()) x.fillRect(p.x * C + 2, p.y * C + 2, C - 4, C - 4); }
     if (st.sel && st.dest && st.dest.path) { x.fillStyle = '#7cc4ff66'; for (const p of st.dest.path) x.fillRect(p.x * C + 3, p.y * C + 3, C - 6, C - 6); }
-    for (const l of g.loot || []) { const cx = l.x * C + C / 2, cy = l.y * C + C / 2; x.save(); x.fillStyle = l.kind === 'npc' ? '#9ad1ff' : '#ffd166'; x.strokeStyle = '#000'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(cx, cy - C * .32); x.lineTo(cx + C * .28, cy); x.lineTo(cx, cy + C * .32); x.lineTo(cx - C * .28, cy); x.closePath(); x.fill(); x.stroke(); x.fillStyle = '#000'; x.font = `700 ${C * .3}px system-ui`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(l.kind === 'npc' ? 'N' : '$', cx, cy); x.restore(); }
+    for (const l of L.rewards ? g.loot || [] : []) { const cx = l.x * C + C / 2, cy = l.y * C + C / 2; x.save(); x.fillStyle = l.kind === 'npc' ? '#9ad1ff' : '#ffd166'; x.strokeStyle = '#000'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(cx, cy - C * .32); x.lineTo(cx + C * .28, cy); x.lineTo(cx, cy + C * .32); x.lineTo(cx - C * .28, cy); x.closePath(); x.fill(); x.stroke(); x.fillStyle = '#000'; x.font = `700 ${C * .3}px system-ui`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(l.kind === 'npc' ? 'N' : '$', cx, cy); x.restore(); }
     const HD = haloData(), bars = [];
     for (const [key, p] of tokens) {
+      if (!L[tokenLayer(key)]) continue;
       const tk = tokenFor(g, key), r = p.sz * C, cx = p.x * C + r / 2, cy = p.y * C + r / 2;
       x.save(); x.beginPath(); x.arc(cx, cy, r / 2 - 3, 0, 7); x.clip();
       if (tk && tk.img) { let im = imgs.get(tk.img); if (!im) { im = new Image(); im.onload = draw; im.src = tk.img; imgs.set(tk.img, im); } if (im.complete && im.naturalWidth) x.drawImage(im, cx - r / 2, cy - r / 2, r, r); else { x.fillStyle = '#555'; x.fillRect(cx - r / 2, cy - r / 2, r, r); } }
@@ -419,20 +426,23 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
       x.restore(); const foe = key[0] === 'm', ring = (c, w) => { x.strokeStyle = c; x.lineWidth = w; x.beginPath(); x.arc(cx, cy, r / 2 - 3, 0, 7); x.stroke(); x.lineWidth = 1; };
       if (st.sel === key) { x.fillStyle = '#ffd16688'; x.fillRect(p.x * C, p.y * C, r, r); x.strokeStyle = '#ffd166'; x.lineWidth = 3; x.strokeRect(p.x * C + 1.5, p.y * C + 1.5, r - 3, r - 3); x.lineWidth = 1; }   // the chosen token stands on a lit square, so it shows on a small phone map too (P23-2 a)
       if (foe) { ring('#000', 6); ring(st.sel === key ? '#ffd166' : FOE_RING, 3.5); } else if (isAlly(key)) { ring('#000', 6); ring(st.sel === key ? '#ffd166' : '#5fd38a', 3.5); } else ring(st.sel === key ? '#ffd166' : '#000', st.sel === key ? 3 : 1.5);   // monsters wear a red ring edged in black, so it shows on a red token too (owner, 2026-12-21)
-      const hc = HD.per.get(key);
+      const hc = L.bars && HD.per.get(key);
       if (hc) { const ar = arcs(hc.length), lw = Math.max(3, C * .09); x.lineWidth = lw + 2; x.strokeStyle = 'rgba(255,255,255,.35)'; x.beginPath(); x.arc(cx, cy, r / 2 - 1, 0, 7); x.stroke(); x.lineWidth = lw; hc.forEach((l, i) => { x.strokeStyle = HD.cmap.get(l.toLowerCase()); x.beginPath(); x.arc(cx, cy, r / 2 - 1, ar[i].from, ar[i].to); x.stroke(); }); x.lineWidth = 1; }
-      const hb = tokenBar(g, key, host(), me, isDM); if (hb) { drawBar(x, hb, p.x * C, p.y * C, r); bars.push(`${key} ${hb.of ? hb.n + '/' + hb.of : Math.round(hb.f * 100) + '%'}`); }
+      const hb = L.bars && tokenBar(g, key, host(), me, isDM); if (hb) { drawBar(x, hb, p.x * C, p.y * C, r); bars.push(`${key} ${hb.of ? hb.n + '/' + hb.of : Math.round(hb.f * 100) + '%'}`); }
     }
     cv.dataset.bars = bars.join('; ');
-    for (const [key, p] of staged) { const r = p.sz * C, cx = p.x * C + r / 2, cy = p.y * C + r / 2; x.save(); x.setLineDash([5, 4]); x.strokeStyle = st.sel === key ? '#ffd166' : '#c9a0ff'; x.fillStyle = '#c9a0ff33'; x.lineWidth = 2; x.beginPath(); x.arc(cx, cy, r / 2 - 3, 0, 7); x.fill(); x.stroke(); x.restore(); x.fillStyle = '#e6d4ff'; x.font = `700 ${C * .36}px system-ui`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(lettersFor(keyName(g, key)), cx, cy); }
+    for (const [key, p] of L.hidden ? staged : []) { const r = p.sz * C, cx = p.x * C + r / 2, cy = p.y * C + r / 2; x.save(); x.setLineDash([5, 4]); x.strokeStyle = st.sel === key ? '#ffd166' : '#c9a0ff'; x.fillStyle = '#c9a0ff33'; x.lineWidth = 2; x.beginPath(); x.arc(cx, cy, r / 2 - 3, 0, 7); x.fill(); x.stroke(); x.restore(); x.fillStyle = '#e6d4ff'; x.font = `700 ${C * .36}px system-ui`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(lettersFor(keyName(g, key)), cx, cy); }
     const areaOf = tp => cellsOf(tp, m.w, m.h);
-    for (const tp of g.tpl || []) { x.fillStyle = '#ff7a3d33'; for (const [i, j] of areaOf(tp)) x.fillRect(i * C + 1, j * C + 1, C - 2, C - 2); for (const k of tp.hits) { const p = g.pos[k]; if (p) { x.strokeStyle = tp.saves[k] === true ? '#6bd48a' : tp.saves[k] === false ? '#ff5d5d' : '#ff7a3d'; x.lineWidth = 3; x.strokeRect(p.x * C + 2, p.y * C + 2, p.sz * C - 4, p.sz * C - 4); x.lineWidth = 1; } } }
+    for (const tp of g.tpl || []) { x.fillStyle = '#ff7a3d33'; for (const [i, j] of areaOf(tp)) x.fillRect(i * C + 1, j * C + 1, C - 2, C - 2); for (const k of tp.hits) { const p = g.pos[k]; if (p && drawn(k)) { x.strokeStyle = tp.saves[k] === true ? '#6bd48a' : tp.saves[k] === false ? '#ff5d5d' : '#ff7a3d'; x.lineWidth = 3; x.strokeRect(p.x * C + 2, p.y * C + 2, p.sz * C - 4, p.sz * C - 4); x.lineWidth = 1; } } }
     const aim = aimTpl(); if (aim) {
       x.fillStyle = '#ffd16655'; for (const [i, j] of areaOf(aim)) x.fillRect(i * C + 1, j * C + 1, C - 2, C - 2);
       x.fillStyle = '#ffd166'; x.beginPath(); x.arc(aim.x * C, aim.y * C, 5, 0, 7); x.fill();
       if (aim.shape !== 'sphere') { const rd = aim.dir * Math.PI / 180; x.strokeStyle = '#ffd166'; x.lineWidth = 2; x.beginPath(); x.moveTo(aim.x * C, aim.y * C); x.lineTo(aim.x * C + Math.cos(rd) * C * 1.5, aim.y * C + Math.sin(rd) * C * 1.5); x.stroke(); x.lineWidth = 1; }
-      for (const k of aimHits(aim)) { const p = g.pos[k] || (m.staged || {})[k]; if (p) { x.strokeStyle = '#ffd166'; x.lineWidth = 3; x.strokeRect(p.x * C + 2, p.y * C + 2, p.sz * C - 4, p.sz * C - 4); x.lineWidth = 1; } }
+      for (const k of aimHits(aim)) { const p = g.pos[k] || (m.staged || {})[k]; if (p && drawn(k)) { x.strokeStyle = '#ffd166'; x.lineWidth = 3; x.strokeRect(p.x * C + 2, p.y * C + 2, p.sz * C - 4, p.sz * C - 4); x.lineWidth = 1; } }
     }
+    if (isDM && L.entries) for (const en of m.entries || []) {   // the ways in, by name; only the DM's record has them
+      x.save(); x.font = `700 ${Math.max(10, C * .3)}px system-ui`; x.textAlign = 'center'; x.textBaseline = 'bottom'; const w = x.measureText(en.name).width / 2 + 2, cx = Math.max(w, Math.min(cv.width - w, (en.x + .5) * C)), cy = (en.y + 1) * C - 2;
+      x.lineWidth = 3; x.strokeStyle = '#000'; x.strokeText(en.name, cx, cy); x.fillStyle = '#9ff0b0'; x.fillText(en.name, cx, cy); x.restore(); }
   };
   /* aiming (5.3e): tap the origin (nearest grid corner), tap again to point it (snaps to 45 degrees on a phone), Cast */
   const aimTpl = () => st.aim && st.aim.x != null ? { shape: st.aim.shape, x: st.aim.x, y: st.aim.y, dir: st.aim.dir, size: st.aim.size, ...(st.aim.shape === 'line' ? { w: 5 } : {}) } : null;
@@ -462,7 +472,7 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
     const bag = isDM && host() && host().bag, own = bag && ((bag.init && bag.init.rows) || []).find(r => r.name === key.slice(2));   // the numbers are the DM's; players get the health band they already see in the list
     return { name: key.slice(2), what: own && own.ac ? `AC ${own.ac}` : '', hp: own && own.hp ? `${own.hp.cur}/${own.hp.max} HP` : (row && row.band) || '', state: down ? 'down' : '', conds };
   };
-  const inspect = attachInspect(cv, { at, busy: () => st.painting || !!st.aim, describe: (x, y) => describeCell({ map: m, tokens, loot: g.loot || [], info: about, areas: (g.tpl || []).map(a => ({ name: a.spell, save: a.save, dc: a.dc, cells: cellsOf(a, m.w, m.h) })), ...(isDM ? { unrevealed: m.unrevealed, secret: m.secret, staged } : {}) }, x, y) });
+  const inspect = attachInspect(cv, { at, busy: () => st.painting || !!st.aim, describe: (x, y) => describeCell({ map: m, tokens: tokens.filter(([k]) => drawn(k)), loot: L.rewards ? g.loot || [] : [], info: about, areas: (g.tpl || []).map(a => ({ name: a.spell, save: a.save, dc: a.dc, cells: cellsOf(a, m.w, m.h) })), ...(isDM ? { unrevealed: L.sight ? m.unrevealed : [], secret: L.hidden ? m.secret : [], staged: L.hidden ? staged : [] } : {}) }, x, y) });
   /* Two fingers pan and zoom the board and never edit it (PD-348.17). While they are down the canvas is only stretched; the real cell size is set when they lift, because replacing the canvas ends the touch.
      One finger: a paint stroke starts at once and is taken back if a second finger follows; everything else (select, move, place) waits for the finger to lift, so the first finger of a pinch or a scroll does nothing. */
   const pts = new Map(); let two = null, tapE = null;
@@ -494,6 +504,8 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
     const c = at(e); if (c.x < 0 || c.y < 0 || c.x >= m.w || c.y >= m.h) return;
     cv.dispatchEvent(new CustomEvent('pd-map-tap', { bubbles: true, detail: c }));   // the replay recorder records the cell
     const hit = tokenAt(c); const hint0 = st.hint; st.hint = ''; st.peek = null;
+    /* PD-454: a token on a switched-off layer is not selected, moved or removed by a tap on its square: say why instead */
+    { const k = (st.tool === 'move' || st.tool === 'remove') && (hit || stagedAt(c) || [])[0]; if (k && !drawn(k)) { st.hint = `${keyName(g, k)} is there, on a layer you switched off.`; st.sel = st.dest = null; return redo(); } }
     if (isDM && st.tool === 'place') { if (st.placeKey) { if (st.placeKey[0] === 'c' && !st.hidden && sightOn() && g.map && kindAt(g.map, c.x, c.y) === 'u' && stands(m, c.x, c.y, 1) && kindAt(m, c.x, c.y) !== 'u' && !(m.secret || []).includes(c.x + ',' + c.y) && !tokenAt(c) && !stagedAt(c)) lightFrom(t, g, m, c.x, c.y);   // PD-339: a sample starts dark, and a character put there became a hidden token
       const plan = planPlace({ ...actx(), pub: t.view().game.map }, st.placeKey, c.x, c.y, { hidden: st.hidden, sz: sizeOf(st.placeKey) });
       if (plan.do === 'refuse') { st.hint = plan.hint; return redo(); }
@@ -515,7 +527,7 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
     if (hit && !mine(hit[0]) && !st.sel) { st.peek = hit[0]; return redo(); }   // tapping someone else's token tells you who it is and what is on them
     if (hit && st.sel === hit[0] && c.x === g.pos[hit[0]].x && c.y === g.pos[hit[0]].y) { st.dest = null; return redo(); }   // a second tap on the chosen token keeps it (P23-2 a: it counted as a move of 0 ft, and the choice was gone)
     if (!st.sel && !hit) { const own = tokenMeant(g, me, isDM);   // a tap on a square with nothing chosen means the one whose move it is
-      if (own && g.pos[own]) { const no = blockReason(own); if (no) { st.hint = no; return redo(); } st.sel = own; } }
+      if (own && g.pos[own] && drawn(own)) { const no = blockReason(own); if (no) { st.hint = no; return redo(); } st.sel = own; } }
     if (st.sel && g.pos[st.sel]) {
       if (blockReason(st.sel)) return redo();
       const key = st.sel, tok = g.pos[key], others = Object.entries(g.pos).filter(([k]) => k !== key).map(([k, p]) => ({ ...p, hostile: (k[0] === 'm') !== (key[0] === 'm') && !isOut(g, k) })).concat(captives(g));
@@ -614,9 +626,10 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
   const fit = (most = MAXC) => { const d = document.querySelector('#tabledrawer .mapscroll'); if (!d || !d.clientWidth) return false; const mh = parseFloat(getComputedStyle(d).maxHeight) || innerHeight * 0.7, c = Math.max(MINC, Math.min(most, Math.floor(Math.min(d.clientWidth / m.w, mh / m.h))));
     if (c === st.cell && most !== MAXC) return true; st.cell = c; st.scroll = { l: 0, t: 0 }; redo(); return true; };
   if (st.autoFit) requestAnimationFrame(() => { if (st.autoFit && !st.painting && !st.touching && fit(NORMAL)) st.autoFit = false; });   // a small map is not blown up; Fit does that
-  const zoom = $('div', { class: 'row' }, $('button', { class: 'small', onclick: () => { st.autoFit = false; st.cell = Math.max(MINC, st.cell - step(st.cell)); redo(); } }, 'Zoom −'), $('button', { class: 'small', onclick: () => { st.autoFit = false; st.cell = Math.min(MAXC, st.cell + step(st.cell)); redo(); } }, 'Zoom +'), $('button', { class: 'small', title: 'Zoom so the whole map is in view', onclick: () => fit() }, 'Fit'), $('button', { class: 'small' + (describing() ? ' primary' : ''), 'aria-pressed': describing() ? 'true' : 'false', title: 'Tap squares to read what is on them; tap again to go back to moving', onclick: () => { setDescribing(!describing()); redo(); } }, describing() ? 'Describing: tap a square' : 'Describe'));
+  const zoom = $('div', { class: 'row' }, $('button', { class: 'small', onclick: () => { st.autoFit = false; st.cell = Math.max(MINC, st.cell - step(st.cell)); redo(); } }, 'Zoom −'), $('button', { class: 'small', onclick: () => { st.autoFit = false; st.cell = Math.min(MAXC, st.cell + step(st.cell)); redo(); } }, 'Zoom +'), $('button', { class: 'small', title: 'Zoom so the whole map is in view', onclick: () => fit() }, 'Fit'), preview ? null : $('button', { class: 'small' + (describing() ? ' primary' : ''), 'aria-pressed': describing() ? 'true' : 'false', title: 'Tap squares to read what is on them; tap again to go back to moving', onclick: () => { setDescribing(!describing()); redo(); } }, describing() ? 'Describing: tap a square' : 'Describe'));
   const legend = () => { const hd = haloData(); const used = [...new Set([...hd.per.values()].flat().map(l => l.toLowerCase()))].map(n => [[...hd.per.values()].flat().find(l => l.toLowerCase() === n), hd.cmap.get(n)]);
     return used.length ? $('div', { class: 'row muted', 'aria-label': 'Condition colours' }, ...used.map(([n, c]) => $('span', { style: 'display:inline-flex;align-items:center;gap:4px;font-size:.85rem' }, $('span', { style: `width:12px;height:12px;border-radius:50%;background:${c};border:1px solid #fff8;display:inline-block` }), n))) : ''; };
+  if (preview) return st.card = { tools: [], board: $('div', { class: 'card', 'data-board': '' }, $('h2', {}, m.label || 'Map'), scroller(cv, m), zoom, legend()) };
   /* the status sits right UNDER the board, so a line that comes or goes never moves the squares under the finger; above it, that took a reserved empty band of 150 px on every phone (P25-1 a) */
   if (isDM && !st.aim && !st.sel && !st.hint && st.tool !== 'move') info.push($('p', { class: 'muted' }, st.tool === 'place' ? (st.placeKey ? 'Tap a cell to put the token there.' : 'Pick a token, then tap a cell.') : st.tool === 'remove' ? 'Tap a token to take it off the board (hidden ones too).' : `Painting ${(TOOLS.find(x => x[0] === st.tool) || [0, st.tool])[1]}: ${shapeNow() === 'fill' ? 'tap an area; it fills up to where the ground changes.' : !shaping() ? 'tap or drag across cells.' : st.from ? 'now tap the other end.' : 'drag from one end to the other, or tap both ends.'}`));   // run 13 P3: say what the tool does
   if (!info.length && !st.aim && !isDM && g.mode.move === 'dm') info.push($('p', { class: 'muted' }, 'The DM moves the tokens at this table.'));
@@ -625,5 +638,5 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
   { const k = st.sel || st.peek; if (k && g.pos[k]) { const l = condsFor(k); if (st.peek || l.length) info.push($('p', { class: 'muted' }, `${keyName(g, k)}: ${l.length ? l.join(', ') : 'no conditions'}.`)); } }
   if (st.hint) info.unshift($('p', { class: 'muted' }, st.hint));
   /* what is waiting on me now lives in the Now strip at the top of the drawer (PD-347 R1) */
-  return st.card = { tools, board: $('div', { class: 'card', 'data-board': '' }, $('h2', {}, m.label || 'Map'), ...kids, note ? pinNote(scroller(cv, m), note, g.pos[st.sel], st.dest) : scroller(cv, m), $('div', { class: 'mapstatus' + (isDM ? ' dm' : ''), 'aria-live': 'polite' }, ...info), zoom, legend(), ...below) };
+  return st.card = { tools, board: $('div', { class: 'card', 'data-board': '' }, $('h2', {}, m.label || 'Map'), ...kids, note ? pinNote(scroller(cv, m), note, g.pos[st.sel], st.dest) : scroller(cv, m), $('div', { class: 'mapstatus' + (isDM ? ' dm' : ''), 'aria-live': 'polite' }, ...info), zoom, isDM ? layerControls({ t, $, redo }) : null, L.bars ? legend() : null, ...below) };
 }
