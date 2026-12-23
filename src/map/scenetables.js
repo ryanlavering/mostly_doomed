@@ -84,6 +84,8 @@ export const seesOn = map => (map && map.mood && map.mood.far) || FAR;
 const TINT = {dawn: '#ff9a7a22', evening: '#ff7a2a2e', night: '#0a1f6a55', moonless: '#030a3a77', rain: '#4a6f9f26', storm: '#24344f44', fog: '#c9d1d938', 'thick-fog': '#c9d1d95e', snow: '#ffffff2e', heat: '#ffc83320'};
 /** The washes over the whole board for the time and the weather, outdoors only. */
 export const tintsOf = map => map && map.mood && map.mood.out ? [TINT[map.mood.time], TINT[map.mood.sky]].filter(Boolean) : [];
+/** How far an attack can be aimed there, in squares: only the dark or the weather shortens it, never the board's normal 60 ft of exploring by sight (a longbow shoots farther by day). */
+export const aimsOn = map => { const n = seesOn(map); return n < FAR ? n : Infinity; };
 /** The map's name: public, so only what one sees on arriving. */
 export const sceneLabel = rolls => [entryFor('place', rolls).name, entryFor('time', rolls).name.toLowerCase(), entryFor('weather', rolls).name.toLowerCase()].join(', ').slice(0, 40);
 /** The scene in words, for whoever rolled it. */

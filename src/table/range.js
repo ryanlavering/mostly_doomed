@@ -2,7 +2,7 @@
    An attack is {reach, ranged, thrown, range}: melee uses `reach`; ranged uses `range`; a thrown weapon uses either. `range` is the normal range and `long` the long one, which is allowed with disadvantage (PD-370). Walls and closed doors stop every attack. */
 import { line } from '../map/los.js';
 import { kindAt } from '../map/grid.js';
-import { seesOn } from '../map/scenetables.js';
+import { aimsOn } from '../map/scenetables.js';
 
 const BLOCK = new Set(['s', 'D', 'L']);
 const cells = t => { const n = t.sz || 1, o = []; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) o.push([t.x + i, t.y + j]); return o; };
@@ -24,7 +24,7 @@ function cornerClear(map, ax, ay, bx, by) {
   }
   return false;
 }
-export const clear = (map, a, b) => gap(a, b) <= seesOn(map) * 5 && open(map, a, b);   // near enough to be seen (night, fog: PD-450), and nothing in the way
+export const clear = (map, a, b) => gap(a, b) <= aimsOn(map) * 5 && open(map, a, b);   // near enough to be seen (night, fog: PD-450), and nothing in the way
 const open = (map, a, b) => centreClear(map, a, b) || cells(a).some(([ax, ay]) => cells(b).some(([bx, by]) => cornerClear(map, ax, ay, bx, by)));
 const centreClear = (map, a, b) => { const free = l => l.slice(1, -1).every(([x, y]) => !BLOCK.has(kindAt(map, x, y))); return cells(a).some(([ax, ay]) => cells(b).some(([bx, by]) => free(line(ax, ay, bx, by)) || free(line(bx, by, ax, ay)))); };
 /** The farthest an attack goes, in feet. */
@@ -35,7 +35,7 @@ export const longOf = at => at.ranged || at.thrown ? Math.max(rangeOf(at), at.lo
 export function whyNot(map, a, b, at, far = false) {
   const d = gap(a, b), max = far ? longOf(at) : rangeOf(at);
   if (d > max) return `${d} ft away, and ${at.label || 'the attack'} reaches ${max} ft`;
-  if (map && d > seesOn(map) * 5) return `${d} ft away, and nobody sees farther than ${seesOn(map) * 5} ft here`;   // night or fog (PD-450)
+  if (map && d > aimsOn(map) * 5) return `${d} ft away, and nobody sees farther than ${aimsOn(map) * 5} ft here`;   // night or fog (PD-450)
   return map && !clear(map, a, b) ? 'a wall or a closed door is in the way' : null;
 }
 /** Why an attack from `a` to `b` is rolled with disadvantage (SRD), or '': at long range, or a ranged attack with a foe right next to the attacker. `near` = the footprints of the attacker's foes who could get in the way. */
