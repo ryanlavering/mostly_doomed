@@ -1,7 +1,7 @@
 ---
 id: PD-459
 title: Structured action log
-status: Needs Review
+status: Review Complete
 assignee: []
 created_date: '2026-12-23T16:40:00Z'
 updated_date: '2026-12-23T11:03:00Z'
@@ -24,3 +24,5 @@ Design: `docs/design/table-panel-mobile.md` (PD-457; approved by the owner, 2026
 <!-- SECTION:NOTES:BEGIN -->
 Merged 2026-12-23. Review found and fixed: a result the DM changed left the original roll in the shared event (regression test in table-result).
 <!-- SECTION:NOTES:END -->
+
+Owner, 2026-12-23 (review page): the new table panel: "Good", and the small Pause icon is fine.

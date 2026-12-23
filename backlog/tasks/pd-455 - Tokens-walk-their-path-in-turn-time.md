@@ -1,7 +1,7 @@
 ---
 id: PD-455
 title: 'Tokens walk their path, at a speed that fits a six-second turn'
-status: Needs Review
+status: Review Complete
 assignee: []
 created_date: '2026-12-23T09:30:00Z'
 labels:
@@ -22,3 +22,5 @@ Owner, 2026-12-22: "I'd like to see movement smoother, as taking steps or dashin
 - Only the drawing takes time: the state changes at once, as before. Reduced motion, and a hidden tab, go straight to the end.
 - A monster is never drawn on squares the party does not see.
 <!-- SECTION:DESCRIPTION:END -->
+
+Owner, 2026-12-23 (review page): the shake is right; "Too fast": a bit slower in a fight, a tiny bit quicker in free explore. Follow-up: PD-471.

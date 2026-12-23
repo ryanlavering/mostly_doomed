@@ -1,7 +1,7 @@
 ---
 id: PD-452
 title: 'Solo adventure: Just me, party, scene, begin'
-status: Needs Review
+status: Review Complete
 assignee: []
 created_date: '2026-12-23T08:40:00Z'
 labels:
@@ -19,3 +19,5 @@ Owner, same day: "it's kinda fun to watch the party fight, you can try to level 
 
 Design: `docs/design/solo-adventure.md`.
 <!-- SECTION:DESCRIPTION:END -->
+
+Owner, 2026-12-23 (review page): solo adventure: "Yes", the path is short enough.

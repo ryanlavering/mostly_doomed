@@ -3,7 +3,7 @@ id: PD-335
 title: >-
   Sample maps: three indoor and three outdoor premade scenes (pick in the DM map
   pane)
-status: Needs Review
+status: Review Complete
 assignee: []
 created_date: '2026-12-19T01:19:00Z'
 updated_date: '2026-12-19T18:53:00Z'
@@ -30,3 +30,5 @@ Owner 2026-12-19: placement tools on the map (PD-338) are how features, NPCs, re
 
 Owner 2026-12-19: visibility is key. Sample maps start with unexplored areas hidden; DM 'auto unhide' by player line of sight (see the map visibility card).
 <!-- SECTION:NOTES:END -->
+
+Owner, 2026-12-23 (review page): the maps, built and rolled: "Good".

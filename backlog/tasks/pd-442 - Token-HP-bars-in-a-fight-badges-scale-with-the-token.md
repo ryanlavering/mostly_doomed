@@ -1,7 +1,7 @@
 ---
 id: PD-442
 title: 'Token HP bars in a fight; damage badges scale with the token'
-status: Needs Review
+status: Review Complete
 assignee: []
 created_date: '2026-12-23T06:45:00Z'
 labels:
@@ -23,3 +23,5 @@ Owner, 2026-12-22: "Damage and heal badges look good on map, but need to be scal
 - A monster that is down has no bar. A monster the DM sets to show exact HP gets an exact bar.
 - Badge type is 42% of the token's width on the screen, between 11 and 56 px.
 - `tokenBar()` in `src/table/hppane.js`, `drawBar()` in `src/map/mappane.js`, `popSize()` in `src/table/pops.js`. Tests: `tests/table-tokenbar.spec.mjs`, `tests/table-pops.spec.mjs`.
+
+Owner, 2026-12-23 (review page): bars and badges on the tokens: "Good".

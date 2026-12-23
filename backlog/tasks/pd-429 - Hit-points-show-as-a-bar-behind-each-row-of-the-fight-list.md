@@ -1,7 +1,7 @@
 ---
 id: PD-429
 title: 'Hit points show as a bar behind each row of the fight list'
-status: Needs Review
+status: Review Complete
 assignee: []
 created_date: '2026-12-23T00:20:00Z'
 labels:
@@ -25,3 +25,5 @@ Tests: a pure one for fraction to width and colour; UI: the DM's row for a hurt 
 
 ### 2026-12-22: done
 Each row of the round list is filled to current/max HP: green above half, amber at half or less, red at a quarter or less. The active row has a yellow edge and a bold name. No bar where the person may not see the numbers. Autopilot tick box and text stay together. Tests: tests/table-hp.spec.mjs.
+
+Owner, 2026-12-23 (review page): the new table panel: "Good", and the small Pause icon is fine.

@@ -1,7 +1,7 @@
 ---
 id: PD-469
 title: Search the body after defeating an enemy
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-23T17:30:00Z'
 labels:

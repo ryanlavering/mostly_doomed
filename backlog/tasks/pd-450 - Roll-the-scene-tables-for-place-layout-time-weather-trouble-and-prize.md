@@ -1,7 +1,7 @@
 ---
 id: PD-450
 title: 'Roll the scene: tables for place, layout, time, weather, trouble and prize'
-status: Needs Review
+status: Review Complete
 assignee: []
 created_date: '2026-12-23T08:40:00Z'
 labels:
@@ -17,3 +17,5 @@ Owner, 2026-12-22. One row per characteristic with its die, the number rolled an
 
 Design: `docs/design/solo-adventure.md`.
 <!-- SECTION:DESCRIPTION:END -->
+
+Owner, 2026-12-23 (review page): solo adventure: "Yes", the path is short enough.

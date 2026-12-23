@@ -1,7 +1,7 @@
 ---
 id: PD-460
 title: 'Home screen: map, log, party'
-status: Needs Review
+status: Review Complete
 assignee: []
 created_date: '2026-12-23T16:40:00Z'
 updated_date: '2026-12-23T14:08:00Z'
@@ -26,3 +26,5 @@ Design: `docs/design/table-panel-mobile.md` (PD-457; approved by the owner, 2026
 <!-- SECTION:NOTES:BEGIN -->
 Merged 2026-12-23. Full online suite: two old specs still expected the old layout, both updated and passing. Added in review: Back to the dice in the menu; a map that fits is whole beside the edit toolbar; five test checks hidden behind a comment run again.
 <!-- SECTION:NOTES:END -->
+
+Owner, 2026-12-23 (review page): the new table panel: "Good", and the small Pause icon is fine.

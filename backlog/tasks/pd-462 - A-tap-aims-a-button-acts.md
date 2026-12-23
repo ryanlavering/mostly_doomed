@@ -1,7 +1,7 @@
 ---
 id: PD-462
 title: A tap aims, a button acts
-status: Needs Review
+status: Review Complete
 assignee: []
 created_date: '2026-12-23T16:40:00Z'
 updated_date: '2026-12-23T15:52:00Z'
@@ -25,3 +25,5 @@ Design: `docs/design/table-panel-mobile.md` (PD-457; approved by the owner, 2026
 <!-- SECTION:NOTES:BEGIN -->
 Merged 2026-12-23, full online suite run on the lane.
 <!-- SECTION:NOTES:END -->
+
+Owner, 2026-12-23 (review page): the new table panel: "Good", and the small Pause icon is fine.

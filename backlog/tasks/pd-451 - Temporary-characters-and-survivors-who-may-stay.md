@@ -1,7 +1,7 @@
 ---
 id: PD-451
 title: 'Temporary characters, and survivors who may stay'
-status: Needs Review
+status: Review Complete
 assignee: []
 created_date: '2026-12-23T08:40:00Z'
 labels:
@@ -17,3 +17,5 @@ Owner, 2026-12-22. Add a stranger, or fill the party to four. After the adventur
 
 Design: `docs/design/solo-adventure.md`.
 <!-- SECTION:DESCRIPTION:END -->
+
+Owner, 2026-12-23 (review page): solo adventure: "Yes", the path is short enough.

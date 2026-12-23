@@ -3,7 +3,7 @@ id: PD-413
 title: >-
   Game state at a glance: what just happened, and a palette of legal actions
   with Other (tell the DM)
-status: Needs Review
+status: Review Complete
 assignee: []
 created_date: '2026-12-22T06:37:00Z'
 updated_date: '2026-12-22T09:17:00Z'
@@ -42,3 +42,5 @@ Step 3a done 2026-12-22: Dodge, Help, Hide and Ready (src/table/stance.js) with 
 Step 3b done 2026-12-22: spells (src/spellcast.js reads the sheet, src/table/spells.js rules, src/table/spellpane.js form and damage buttons; g/cast, g/tpldmg). Spec: tests/table-spells.spec.mjs. Decisions D68-D70. Gaps: scrolls are not in the spell list, spells marked 'the DM says what happens' have no effect of their own, Scorching Ray and Eldritch Blast make one attack.
 2026-12-22: actions, Other, Dodge/Help/Hide/Ready and spells are in. Playtest 14 (39 actions, three fights) had no major problem; full suite green on GitHub for e7094fc.
 <!-- SECTION:NOTES:END -->
+
+Owner, 2026-12-23 (review page): the new table panel: "Good", and the small Pause icon is fine.
