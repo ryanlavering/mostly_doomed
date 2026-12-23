@@ -1,12 +1,14 @@
 ---
 id: PD-464
-title: 'Undo on the log line'
-status: To Do
+title: Undo on the log line
+status: In Progress
 assignee: []
 created_date: '2026-12-23T16:40:00Z'
+updated_date: '2026-12-23T15:52:00Z'
 labels:
   - v5.1
-dependencies: [PD-460]
+dependencies:
+  - PD-460
 ordinal: 766000
 ---
 
