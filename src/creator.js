@@ -1,5 +1,6 @@
 /* Character creation helpers (pure): starting scores (roll with a leaning, standard array, point buy), leanings, and random picks for every option.
    Everything takes a seeded rng() returning [0,1) so `?seed=N` reproduces a quick character. Rules-system data (classes, species, backgrounds) comes from the SHEETS entry. */
+import { startItems, startSpells } from './startkit.js';
 import { SHEETS, ALIGNMENTS, classRules, newCharacter, hpGuide, modOf } from './characters.js';
 export const STANDARD_ARRAY = [15, 14, 13, 12, 10, 8];
 export const POINT_BUY = { budget: 27, min: 8, max: 15, cost: { 8: 0, 9: 1, 10: 2, 11: 3, 12: 4, 13: 5, 14: 7, 15: 9 } };
@@ -59,12 +60,14 @@ export function arrayByLeaning(lean, abilities) {
   order.forEach((ab, i) => { out[ab] = STANDARD_ARRAY[i]; }); return out;
 }
 /** A whole character patch (what Edit would hold) from random picks, ready for charOps.edit. scores: {ab: number} or null for a leaning roll. */
-export function quickCharacter(rng, { system = '5e', leaning = 'balanced', name, scores, alignment = true, skills = true, species, background, class: cls0 } = {}) {
+export function quickCharacter(rng, { system = '5e', leaning = 'balanced', name, scores, alignment = true, skills = true, gear = true, spells = true, species, background, class: cls0 } = {}) {
   const sh = SHEETS[system] || SHEETS['5e'], lean = LEANINGS[leaning] || LEANINGS.balanced, cls = cls0 || randomOption(rng, 'class', system, lean), rules = classRules(cls, system);
   const rolled = scores ? null : quickScores(rng, lean, sh.abilities), base = scores || Object.fromEntries(sh.abilities.map(a => [a, rolled[a].total]));
   const patch = { name: name || randomName(rng), species: species ?? randomOption(rng, 'species', system), background: background ?? randomOption(rng, 'background', system), class: cls,
     stats: Object.fromEntries(sh.abilities.map(a => [a, { base: base[a] }])), proficient: { skills: skills ? pickSkills(rng, lean, rules, Object.keys(sh.skills)) : {}, saves: rules ? [...rules.saves] : [] }, level: 1, xp: 0 };
   if (rules) patch.hitDie = rules.die; if (alignment) patch.alignment = pickAlignment(rng, lean);
   const probe = { ...newCharacter('x', system), ...patch }, g = hpGuide(probe); if (g) patch.hp = { max: g.first, cur: g.first };
+  if (gear) { const items = startItems(probe); if (items.length) patch.items = items; }   // PD-444: nobody starts bare-handed
+  if (spells) { const list = startSpells(probe); if (list.length) patch.spells = list; }
   return { patch, rolled };
 }

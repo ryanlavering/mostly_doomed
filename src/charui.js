@@ -7,6 +7,7 @@ import { TRAITS, SWITCHES, traitFits } from './traits.js';
 import { effectsOf } from './effects.js';
 import { acOf, speedBonusOf } from './armor.js';
 import { handsOf } from './weapons.js';
+import { startItems, startSpells, needsKit } from './startkit.js';
 import { magicOf, attunedCount, ATTUNE_MAX } from './magicitems.js';
 import { poolsOf, restPools } from './resources.js';
 import { featureIdsOf, featureListOf, subclassesFor, subclassOf, choicesDue } from './rules.js';
@@ -682,7 +683,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     const undoRow = () => { if (lastUse && !lastUse.undone) { const u = el('div', 'ch-undo'); u.id = 'chundo'; u.append(el('span', '', lastUse.text), btn('Undo', '', () => { ops.undoUse(c.id, lastUse.id); render(); })); wrap.append(u); } };
     {   // slice 9: how many spells the class allows: a count and a warning, never a block (the spells are items the pack knows)
       const lim = spellLimits(c), sr = packRef && packRef.spell ? packRef.spell : null;
-      if (lim && sr) { let cant = 0, lev = 0; for (const it of items) { const sp = sr(String(it.name || '').replace(/^\s*(scroll|wand|staff) of\s+/i, '').trim()); if (sp) { if (sp.level === 0) cant++; else lev++; } }
+      if (lim && sr) { let cant = 0, lev = 0; const names = new Set([...items, ...spellEntries(c)].map(it => String(it.name || '').replace(/^\s*(scroll|wand|staff) of\s+/i, '').trim().toLowerCase())); for (const nm of names) { const sp = sr(nm); if (sp) { if (sp.level === 0) cant++; else lev++; } }
         const bits = []; if (lim.cantrips !== undefined) bits.push(`Cantrips ${cant} of ${lim.cantrips}`); if (lim.known !== undefined) bits.push(`Spells known ${lev} of ${lim.known}`); if (lim.prepared !== undefined) bits.push(`You can prepare ${lim.prepared} spells (your spellbook or list may hold more)`);
         const over = (lim.cantrips !== undefined && cant > lim.cantrips) || (lim.known !== undefined && lev > lim.known);
         if (cant || lev || lim.prepared !== undefined) { const h = el('div', 'ch-hint' + (over ? ' warn' : '')); h.id = 'chspelllim'; h.textContent = bits.join(' · ') + (over ? '. Over the class limit: check your list.' : '.'); wrap.append(h); } } }
@@ -690,6 +691,8 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     if (view.editItem) { wrap.append(itemForm(c, view.editItem === 'new' ? null : items.find(i => i.id === view.editItem))); }
     undoRow();
     if (!items.length && !view.editItem) wrap.append(el('p', 'ch-empty', 'No items yet. Add what this character carries.'));
+    if (needsKit(c) && !view.editItem) { const kit = btn(`Give ${c.class} starting gear`, 'pri', () => { const snap = ops.snapshot(c.id), have = new Set(items.map(i => i.id)), add = startItems(c).filter(i => !have.has(i.id)), sp = (c.spells || []).length ? [] : startSpells(c); const r = ops.edit(c.id, { items: [...items, ...add], ...(sp.length ? { spells: sp } : {}) }); if (!r.ok) { note.textContent = r.errors.join('; '); return; } render(); offerUndo(`${c.name} has ${add.filter(i => i.equipped).map(i => i.name).join(', ')} ready${sp.length ? ', and spells' : ''}.`, () => { ops.restore(snap); render(); }); });
+      kit.id = 'chkit'; kit.title = 'The usual weapons and armor for a new character of this class' + (startSpells(c).length && !(c.spells || []).length ? ', with cantrips and first-level spells' : ''); wrap.append(kit); }   // PD-444: for characters made before they came with gear
     const hv = packRef ? handsOf(c, packRef) : null;
     items.forEach((it, idx) => {
       const row = el('div', 'ch-item' + (it.uses === 0 ? ' spent' : '') + (it.equipped ? ' eq' : '')); row.dataset.id = it.id;
@@ -820,16 +823,18 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     w.append(tools);
     const acRow = el('label', 'ch-field'), acIn = el('input'); acIn.type = 'number'; acIn.id = 'chcrac'; acIn.min = 0; acIn.max = 40; acIn.placeholder = 'optional'; acIn.value = cr.ac ?? ''; acIn.oninput = () => { cr.ac = acIn.value; }; acRow.append(el('span', '', 'Armor class'), acIn);
     const frRow = el('label', 'ch-field chk'), frBox = el('input'); frBox.type = 'checkbox'; frBox.id = 'chcrrules'; frBox.checked = !cr.freeform; const frNote = el('small', '', cr.freeform ? 'Off: any saves and skills can be chosen freely, and every trait is offered. Turn on to follow the class rules.' : 'Class saves are filled in for you and skills are limited to the class picks plus extras from the background. Turn off to choose any saves and skills freely.'); frBox.onchange = () => { cr.freeform = !frBox.checked; frNote.textContent = cr.freeform ? 'Off: any saves and skills can be chosen freely, and every trait is offered. Turn on to follow the class rules.' : 'Class saves are filled in for you and skills are limited to the class picks plus extras from the background. Turn off to choose any saves and skills freely.'; }; frRow.append(frBox, el('b', '', 'Standard rules'), frNote); w.append(acRow, frRow);
-    const auto = el('label', 'ch-field'), ab = el('input'); ab.type = 'checkbox'; ab.id = 'chcrauto'; ab.checked = cr.auto; ab.onchange = () => { cr.auto = ab.checked; }; auto.append(el('span', '', 'Pick alignment and skills for me'), ab); w.append(auto);
+    const auto = el('label', 'ch-field'), ab = el('input'); ab.type = 'checkbox'; ab.id = 'chcrauto'; ab.checked = cr.auto; ab.onchange = () => { cr.auto = ab.checked; }; auto.append(el('span', '', 'Pick alignment, skills and spells for me'), ab); w.append(auto);
+    const gear = el('label', 'ch-field'), gb = el('input'); gb.type = 'checkbox'; gb.id = 'chcrgear'; gb.checked = cr.gear !== false; gb.onchange = () => { cr.gear = gb.checked; }; gear.append(el('span', '', 'Starting weapons and armor for the class'), gb); w.append(gear);
     const err = el('div', 'ch-errs'); err.setAttribute('role', 'alert');
     const everything = btn('Fill it all in for me', '', () => { /* round 9: typed values stay; empty or generated ones are (re)generated, so pressing it again rerolls them */ const gen = (k, f) => { if (!cr[k].trim() || cr.gen[k]) { cr[k] = f(); cr.gen[k] = true; } }; gen('name', () => randomName(rng)); gen('species', () => randomOption(rng, 'species', sys)); gen('cls', () => randomOption(rng, 'class', sys, lean)); gen('background', () => randomOption(rng, 'background', sys)); cr.method = 'roll'; cr.scores = {}; for (const a of AB) { const rl = rules(a), r = rollScore(rng, rl); cr.scores[a] = { ...r, rule: rl.notation }; } cr.filled = 'Filled in: scores' + (cr.auto ? ', alignment and skills' : '') + ['name', 'species', 'class', 'background'].filter(k => cr.gen[k]).map(k => ', ' + k).join('') + '. Typed entries were kept; press again to roll the generated ones anew.'; again(); }); everything.id = 'chcrall-in';
     const finish = btn('Create', 'pri', () => {
       if (cr.method !== 'type' && AB.some(a => val(a) === null)) { err.textContent = `Give ${AB.filter(a => val(a) === null).map(a => ABILITY_NAMES[a]).join(', ')} a value, or choose "Type them later".`; return; }
-      const scores = Object.fromEntries(AB.map(a => [a, cr.method === 'type' ? 10 : val(a)])), q = quickCharacter(rng, { system: sys, leaning: cr.leaning, name: cr.name.trim() || undefined, scores, alignment: cr.auto, skills: cr.auto, species: cr.species.trim(), background: cr.background.trim(), class: cr.cls.trim() || undefined });
+      const scores = Object.fromEntries(AB.map(a => [a, cr.method === 'type' ? 10 : val(a)])), q = quickCharacter(rng, { system: sys, leaning: cr.leaning, name: cr.name.trim() || undefined, scores, alignment: cr.auto, skills: cr.auto, gear: false, spells: false, species: cr.species.trim(), background: cr.background.trim(), class: cr.cls.trim() || undefined });
       const patch = { ...q.patch, name: q.patch.name }; if (!cr.cls.trim()) { patch.class = q.patch.class; }
       { const t = new Set(patch.traits || []); for (const k of traitsForSpecies(patch.species)) t.add(k); if (t.size) patch.traits = [...t]; }   // a Halfling gets Halfling Lucky
       if (String(cr.ac ?? '').trim() !== '') patch.ac = +cr.ac; if (cr.freeform) patch.freeform = true; if (cr.design) patch.design = cr.design;
       if ((cr.level || 1) > 1) { patch.level = cr.level; patch.xp = (sh.xp || [])[cr.level - 1] || 0; } { const g = hpGuide({ ...c, ...patch }); if (g) patch.hp = { max: g.total, cur: g.total }; }   // round 10: Max HP starts at what 5e gives for the level (average per level); Edit changes it   // decision 7: a starting level sets XP to its threshold
+      { const who = { ...c, ...patch }, items = cr.gear === false ? [] : startItems(who), spells = cr.auto ? startSpells(who) : []; if (items.length) patch.items = items; if (spells.length) patch.spells = spells; }   // PD-444
       const r = ops.edit(c.id, patch); if (!r.ok) { err.textContent = r.errors.join('; '); return; }
       ops.note(c.id, `Created: ${[patch.species, patch.class].filter(Boolean).join(' ')} (${lean.label}). ` + AB.map(a => `${abbr(a)} ${scores[a]}${cr.scores[a] && cr.scores[a].rule ? ' (' + cr.scores[a].rule + ')' : ''}`).join(', ')); go('sheet', c.id);
     }); finish.id = 'chcrfinish';
