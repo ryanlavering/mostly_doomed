@@ -6,15 +6,8 @@ import { mountTable } from '../../lib/game_table/src/ui.js';
 import { openLoopbackRoom } from '../../lib/game_table/src/net-loopback.js';
 import { game } from './pd-game.js';
 import { renderExams } from './exam.js';
-import { projectTracker, publicCard, publicRoll, rebuildTracker } from './project.js';
-import { passivePerception, speedOf, initiativeBonus, deathOf } from '../characters.js';
-import { acOf } from '../armor.js';
-/** A character's public card. AC and speed come from the sheet's own sums with the rules pack (host().defenseOf), so armor and a shield in hand count (run 10 friction 003: the table worked AC out without the pack, and every shield and armor was skipped). */
-const cardFor = ch => {
-  let d = null; try { d = pd() && pd().defenseOf && pd().defenseOf(ch.id); } catch {}
-  if (!d) { let ac = ch.ac; try { const a = (!ch.system || ch.system === '5e') && acOf(ch, null); if (a && Number.isFinite(a.ac)) ac = a.ac; } catch {} d = { ac, speed: speedOf(ch) }; }
-  return publicCard(ch, { ac: d.ac, hp: ch.hp && { cur: ch.hp.cur ?? ch.hp.max, max: ch.hp.max }, conds: ch.conditions, pp: passivePerception(ch), speed: d.speed, init: initiativeBonus(ch) });
-};
+import { projectTracker, publicRoll, rebuildTracker } from './project.js';
+import { deathOf } from '../characters.js';
 import { renderMap, refitMap, publishMap, revealDue, autoReveal, resolveDoors, bgWhisper, exportLocal, importLocal, loadLocal, hiddenRowsOf, clearLocal, syncRoom, monsterWithheld, noteWithheld, mapNote, creep, lurkRoll, lurkTick } from '../map/mappane.js';
 import { renderSceneRoll, SCENE_CSS } from './scenepane.js';
 import { renderEnc, renderFx, renderDoors, rollInitiative, tickEntry, tickTracker, autopilotOn } from './encpane.js';
@@ -45,6 +38,7 @@ import { targets as areaTargets } from '../map/template.js';
 import { host } from './host.js';
 import { deadTag, isGone } from './dead.js';
 import { dmCall } from './allow.js';
+import { cardFor, hexOf, isSolo, renderWho, renderSurvivors, PARTY_CSS } from './party.js';   // PD-451
 
 const POLL_MS = 500;
 const CSS = `
@@ -78,8 +72,6 @@ const CSS = `
 #tabledrawer select{width:100%;font:inherit;color:inherit;background:var(--gt-ctl);border:1px solid var(--gt-line);border-radius:10px;padding:10px}
 #partybtn[data-live]::after{content:'•';color:#6fcf97;margin-left:4px}`;
 
-const hue = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
-const hexOf = s => { const h = hue(s), f = n => { const k = (n + h / 30) % 12, v = 0.5 - 0.25 * Math.max(-1, Math.min(k - 3, 9 - k, 1)); return Math.round(v * 255).toString(16).padStart(2, '0'); }; return '#' + f(0) + f(8) + f(4); };   // HSL(h, .5, .5)
 const initialOf = initials;
 const pd = host;
 const ec_idx = kids => Math.min(kids.length, 2);   // right after the board and the encounter card
@@ -171,6 +163,7 @@ function renderGame({ table: t, view, $ }) {
   { const mp = renderMap({ table: t, view, $, isDM, onChange: () => t.emit('state') }); board = mp.board; tools = mp.tools; }   // the board comes first: it is what a table looks at (F-8)
   { const fx = renderFx({ table: t, g, me, isDM, pd: pd(), $ }); if (fx) B.needs.push(fx); }
   { const xp = renderXp({ table: t, g, isDM, $ }); if (xp) B.needs.push(xp); }   // PD-360
+  if (isDM) { const sv = renderSurvivors({ table: t, g, $ }); if (sv) B.needs.push(sv); }   // PD-451
   { const rc = renderRest({ table: t, g, isDM, $ }); if (rc) B.needs.push(rc); }   // PD-361
   { const hc = renderHitDice({ table: t, pd: pd(), $ }); if (hc) B.needs.push(hc); }   // PD-373
   { const ro = renderRestOffer({ table: t, g, isDM, $ }); if (ro) B.ask.push(ro); }
@@ -221,13 +214,13 @@ function renderGame({ table: t, view, $ }) {
       $('button', { class: 'small', onclick: () => t.submit('g/react', { id: o.id, take: false }) }, 'Pass'))))); }
   /* party: PD-348.14, two stable pieces. "The party" is who is in and who plays them; "Add from my bag" is what I can bring in. No dropdowns: rows with buttons, and a fold that remembers whether it is open. */
   const cards = Object.entries(g.cards);
-  const allMine = (pd() && pd().bag && pd().bag.characters) || [], goneMine = c => isGone(g, 'c:' + c.id) || deathOf(c).dead;   // PD-441: dead at this table, or on the sheet
+  const allMine = ((pd() && pd().bag && pd().bag.characters) || []).filter(c => !c.temporary), goneMine = c => isGone(g, 'c:' + c.id) || deathOf(c).dead;   // PD-441: dead at this table, or on the sheet
   const bagChars = [...allMine.filter(c => !goneMine(c)), ...allMine.filter(goneMine)], inParty = new Set(Object.values(g.cards).filter(c => !c.away).map(c => c.card.cid));
   const cardOf = ch => cardFor(ch);
   const playedBy = (u, c) => c.bot ? 'a bot' : c.seat ? 'the DM' : nameOf(u);
   B.party.push($('div', { class: 'card', 'data-party': '' }, $('h2', {}, 'The party'),
     cards.length ? cards.map(([u, c]) => $('div', { class: 'prow' + (c.away ? ' away' : '') }, tokenOf(c.card, c.token, $),
-      $('div', { class: 'nm' }, $('div', {}, withIcon($, c.card.cls, isGone(g, 'c:' + c.card.cid), sheetName($, c.card.cid, (c.card.name || nameOf(u)) + deadTag(g, 'c:' + c.card.cid)))), $('div', { class: 'st' }, `${c.card.cls ? c.card.species + ' ' + c.card.cls + ' ' + c.card.level + ' · ' : ''}played by ${playedBy(u, c)}${c.away ? ' (away)' : ''}`),
+      $('div', { class: 'nm' }, $('div', {}, withIcon($, c.card.cls, isGone(g, 'c:' + c.card.cid), sheetName($, c.card.cid, (c.card.name || nameOf(u)) + deadTag(g, 'c:' + c.card.cid)))), $('div', { class: 'st' }, `${c.card.cls ? c.card.species + ' ' + c.card.cls + ' ' + c.card.level + ' · ' : ''}played by ${playedBy(u, c)}${c.away ? ' (away)' : ''}${(((pd() || {}).bag || {}).characters || []).some(x => x.id === c.card.cid && x.temporary) ? ' · temporary' : ''}`),
         c.card.conds && c.card.conds.length ? $('div', { class: 'st' }, c.card.conds.join(', ')) : null,
         $('div', { class: 'st' }, `${c.card.hp ? 'HP ' + c.card.hp.cur + '/' + c.card.hp.max : ''}${c.card.ac != null ? ' · AC ' + c.card.ac : ''}${c.card.pp != null ? ' · PP ' + c.card.pp : ''}`)),
       (isDM || u === me) && !c.away ? $('label', { class: 'st', title: 'A bot plays this character (AFK)' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': `Bot plays ${c.card.name || 'this character'}`, onchange: ev => t.submit('g/autoplay', { cid: c.card.cid, on: ev.target.checked }) }, c.bot ? { checked: '' } : {})), ' bot') : null,
@@ -235,6 +228,8 @@ function renderGame({ table: t, view, $ }) {
     (() => { const mine = g.cards[me]; if (!mine) return null;
       const f = $('input', { type: 'file', accept: 'image/*', hidden: '', 'aria-label': 'Token picture', onchange: async () => { const u = f.files[0] && await tokenImage(f.files[0]).catch(() => null); if (u) t.submit('g/token', { token: { ...(mine.token || {}), kind: (mine.token && mine.token.kind) || 'disc', img: u } }); else if (f.files[0]) alert('That picture could not be made small enough.'); } });
       return $('div', { class: 'row' }, f, $('button', { class: 'small', onclick: () => f.click() }, 'Token picture'), mine.token && mine.token.img ? $('button', { class: 'small', onclick: () => t.submit('g/token', { token: { kind: mine.token.kind || 'disc', color: mine.token.color, initial: mine.token.initial } }) }, 'Remove picture') : null); })()));
+  const solo = isDM && isSolo(t, view, drawer && drawer.solo);   // PD-451: a Just me table picks its party by ticking
+  if (solo) { const w = renderWho({ table: t, g, $ }); if (w) B.party.push(w); }
   if (pd() && typeof pd().randomCharacter === 'function') {   // PD-332/334/342: my characters, a creator round trip, quick random ones, and what the DM can seat
     const cur = LS('pd.table.cid') || '', botOn = LS('pd.table.newbot') !== '0';
     const offers = Object.entries(g.pool || {}).filter(([cid]) => !inParty.has(cid)).map(([cid, p]) => ({ cid, card: p.card, from: nameOf(p.a), dead: isGone(g, 'c:' + cid) })).sort((a, b) => a.dead - b.dead);
@@ -256,7 +251,7 @@ function renderGame({ table: t, view, $ }) {
     B.device.push($('div', { class: 'row' },
         $('button', { class: 'small', onclick: () => showCover('Pass the device') }, 'Hand-off cover'),
         $('label', { class: 'st' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': 'Cover the screen after my turn', onchange: ev => { try { localStorage.setItem('pd.table.passafter', ev.target.checked ? '1' : '0'); } catch {} } }, LS('pd.table.passafter') === '1' ? { checked: '' } : {})), ' after my turn')));
-    const open = (() => { try { const v = sessionStorage.getItem('pd.table.addbag'); return v === null ? !cards.some(([, c]) => !c.away) : v === '1'; } catch { return true; } })();   // open while nobody is in the party; after that it stays as the person left it
+    const open = (() => { try { const v = sessionStorage.getItem('pd.table.addbag'); return v === null ? !solo && !cards.some(([, c]) => !c.away) : v === '1'; } catch { return true; } })();   // open while nobody is in the party (a Just me table has Who is going? instead); after that it stays as the person left it
     B.party.push($('details', Object.assign({ class: 'card addbag', 'data-addbag': '', ontoggle: ev => { try { sessionStorage.setItem('pd.table.addbag', ev.target.open ? '1' : '0'); } catch {} } }, open ? { open: '' } : {}),
       $('summary', {}, $('div', { class: 'between' }, $('h2', {}, 'Add from my bag'), $('span', { class: 'st' }, `${bagChars.filter(c => !inParty.has(c.id) && !goneMine(c)).length + (isDM ? offers.filter(c => !c.dead).length : 0)}`))),
       $('div', { class: 'row' },
@@ -420,7 +415,7 @@ function widthGrip(d) {
 }
 export function toggleTable(force) {
   if (!drawer) {
-    const st = document.createElement('style'); st.textContent = CSS + POP_CSS + SCENE_CSS; document.head.append(st);
+    const st = document.createElement('style'); st.textContent = CSS + POP_CSS + SCENE_CSS + PARTY_CSS; document.head.append(st);
     const lk = document.createElement('link'); lk.rel = 'stylesheet'; lk.href = new URL('../../lib/game_table/src/table.css', import.meta.url).href; document.head.append(lk);
     drawer = document.createElement('div'); drawer.id = 'tabledrawer'; drawer.setAttribute('role', 'complementary'); drawer.setAttribute('aria-label', 'Table');
     const head = document.createElement('div'); head.className = 'tdhead'; head.innerHTML = '<b>Table</b>';

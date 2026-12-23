@@ -1106,7 +1106,7 @@ const bagFileName=()=>`${slug(bag.name,'pretty-dice-bag')}.bag.json`;
 /* Is the bag changed since it was last saved to a file (or loaded from one)? Compared by content, so it survives reloads and undoing a change clears it. */
 const BAG_SAVED='prettydice.bagsaved.v1';
 /* What a bag FILE holds: every design in its current state (outstanding edits folded in) and no pending section, so a loaded file comes in clean. The live session keeps its pending edits, so Revert still works after saving. */
-function bagFileJSON(){ const b=bagToJSON(); b.log=publicLog(b.log); delete b.hold; delete b.active.prev; if(b.active.draft==='game') b.active.draft=false;   // PD-206: the game hold is local state, never in a bag file
+function bagFileJSON(){ const b=bagToJSON(); b.characters=b.characters.filter(c=>!c.temporary); if(b.active.character&&!b.characters.some(c=>c.id===b.active.character)) delete b.active.character;   /* PD-451: temporary characters are not the bag's */ b.log=publicLog(b.log); delete b.hold; delete b.active.prev; if(b.active.draft==='game') b.active.draft=false;   // PD-206: the game hold is local state, never in a bag file
  
   for(const e of b.designs){ const p=b.pending[e.id]; if(p){ e.name=p.name||e.name; e.design={...p,name:e.name}; e.preview_shape=p.shape; } }
   b.pending={}; return b; }
@@ -1852,7 +1852,7 @@ function closeCharMenu(){ const o=$('bagcharmenu'); if(o) o.remove(); }
 $('bagcharbtn').onclick=e=>{ e.stopPropagation(); if($('bagcharmenu')){ closeCharMenu(); return; }
   const menu=el('div'); menu.id='bagcharmenu'; menu.setAttribute('role','menu'); const cur=bag&&bag.active&&bag.active.character||null;
   const item=(label,cb,on,th)=>{ const b=el('button',on?'on':''); b.type='button'; b.setAttribute('role','menuitem'); if(th) b.append(th); b.append(label); b.onclick=ev=>{ ev.stopPropagation(); closeCharMenu(); cb(); }; menu.append(b); };
-  const cs=chars.ops.list(); if(!cs.length) menu.append(el('div','empty','No characters yet'));
+  const cs=chars.ops.list().filter(c=>!c.temporary); if(!cs.length) menu.append(el('div','empty','No characters yet'));
   for(const c of cs){ const t=charThumb(c.id); if(t) t.classList.remove('lithumb'), t.classList.add('th'); item(c.name,()=>selectChar(c.id),c.id===cur,t); }
   if(cur) item('No character',()=>selectChar(null),false);
   item('Open Characters…',()=>{ sheetTab='characters'; openSheet(); },false);
@@ -2835,7 +2835,7 @@ function openLookup(spec){ if(roomNow()!=='play') $('roll').click(); if(!$('bags
 function closeLookup(){ lookup=null; dockSheet(roomTab.play==='sheet'); syncStrip(); }
 /* a PC's weapon attacks for the look-up: attack row (+bonus) and its damage row (notation from the row label), both rolled through the sheet */
 const pcActionsOf=c=>{ const rows=sheetRolls(c,packRef()); return rows.filter(r=>r.kind==='ATTACK'||r.key.startsWith('sdc:')).map(r=>{ const save=r.key.startsWith('sdc:'), dk=r.key.replace(/^(s?)atk:|^sdc:/,(m,g)=>save?'sdmg:':g+'dmg:'), d=rows.find(x=>x.key===dk), m=d&&/\(([^)]*)\)\s*$/.exec(d.label); return {label:r.label.replace(/ save DC \d+ \(\w+\)$/i,'').replace(/ attack \(\w+\)$/i,' attack').replace(/ attack$/i,''),hitKey:r.key,bonus:r.bonus,...(save?{dc:r.dc}:{}),dmgKey:d?d.key:null,dmg:m?m[1]:'damage'}; }); };   /* weapon and spell attacks, and save-DC spells (S5: prepared spells only, the sheet rows decide) */
-function drawLookup(){ if(!lookup||!bag) return; const root=$('lookup'), rows=(bag.init&&bag.init.rows)||[], L=chars.ops.list();
+function drawLookup(){ if(!lookup||!bag) return; const root=$('lookup'), rows=(bag.init&&bag.init.rows)||[], L=chars.ops.list().filter(c=>!c.temporary);
   const playAs=id=>{ lookup=null; selectChar(id); chars.go('sheet',id); dockSheet(true); syncStrip(); };
   const back=()=>{ lookup=null; setPane('log'); };
   const chooser=cur=>chooserSelect(el,{chars:L,creatures:rows.map(r=>r.name),current:cur,onChar:playAs,onCreature:n=>openLookup({name:n})});
@@ -2858,7 +2858,7 @@ function syncStrip(){ const on=stripWanted(), was=document.body.classList.contai
 function setSheetH(h){ if(h==='panel'&&sheetH==='strip'){} sheetH=h; syncStrip(); if(h==='panel'){ dockSheet(roomTab.play==='sheet'); const a=document.querySelector('aside'); if(a) a.scrollTop=stripScroll; } }
 function drawSheetStrip(){ if($('ssmenu')) return; const c=sheetChar(), box=$('sheetstrip'); if(!c){ box.replaceChildren(); return; }
   const r1=el('div','ss-top'), sel=document.createElement('select'); sel.id='ssname'; sel.setAttribute('aria-label','Character');
-  for(const x of chars.ops.list()){ const o=document.createElement('option'); o.value=x.id; o.textContent=x.name+(x.class?` · ${x.class} ${levelOf(x)}`:` · L${levelOf(x)}`); if(x.id===c.id) o.selected=true; sel.append(o); } { const o=document.createElement('option'); o.value='__bag'; o.textContent='Open the bag…'; sel.append(o); }
+  for(const x of chars.ops.list().filter(x=>!x.temporary||x.id===c.id)){ const o=document.createElement('option'); o.value=x.id; o.textContent=x.name+(x.class?` · ${x.class} ${levelOf(x)}`:` · L${levelOf(x)}`); if(x.id===c.id) o.selected=true; sel.append(o); } { const o=document.createElement('option'); o.value='__bag'; o.textContent='Open the bag…'; sel.append(o); }
   sel.onchange=()=>{ if(sel.value==='__bag'){ undockSheet(); return; } selectChar(sel.value); chars.go('sheet',sel.value); syncStrip(); };
   const mk=(txt,id,fn,cls)=>{ const b=el('button','ss-pill'+(cls?' '+cls:''),txt); b.type='button'; if(id) b.id=id; b.onclick=fn; return b; };
   r1.append(sel); if(c.hp) r1.append(mk(`HP ${c.hp.cur??c.hp.max}/${c.hp.max}`,'sshp',()=>{ chars.view.panel='hp'; chars.view.id=c.id; stripScroll=0; setSheetH('panel'); },'hp'));
@@ -3437,7 +3437,7 @@ window.__pd.throwDice=(notation,label)=>{ if(!canThrow()||parseNotation(notation
   return new Promise(res=>{ const iv=setInterval(()=>{ const e=[...bag.log].reverse().find(x=>x.ts>=t0&&x.set===label&&x.notation===notation&&x.total!=='');
     if(e){ clearInterval(iv); const faces={}; for(const it of e.items||[]){ const v=String(it.text||'').split(':').slice(1).join(':').match(/\d+/g); if(it.sides&&v) (faces[it.sides]=faces[it.sides]||[]).push(...v.map(Number)); } setTimeout(()=>res({ok:true,faces}),900); }
     else if(Date.now()-t0>12000||rollCtx!==cx){ clearInterval(iv); res({ok:false}); } },100); }); };
-window.__pd.randomCharacter=async opts=>{ const cr=await import('./creator.js'), rng=Math.random, leans=Object.keys(cr.LEANINGS), q=cr.quickCharacter(rng,{system:'5e',leaning:(opts&&opts.leaning)||leans[Math.floor(rng()*leans.length)]}), id=chars.ops.create(q.patch.name); chars.ops.edit(id,q.patch); save(); try{ renderBag(); }catch{} return id; };   // PD-334/342: a quick random 5e character in the bag
+window.__pd.randomCharacter=async opts=>{ const cr=await import('./creator.js'), rng=Math.random, leans=Object.keys(cr.LEANINGS), q=cr.quickCharacter(rng,{system:'5e',leaning:(opts&&opts.leaning)||leans[Math.floor(rng()*leans.length)],class:opts&&opts.class,level:(opts&&opts.level)||1,scores:opts&&opts.class?cr.arrayForClass(opts.class):null}), id=chars.ops.create(q.patch.name); chars.ops.edit(id,{...q.patch,...(opts&&opts.temporary?{temporary:opts.temporary}:{})});   /* PD-451: class, level and the temporary mark */ save(); try{ renderBag(); }catch{} return id; };   // PD-334/342: a quick random 5e character in the bag
 window.__pd.setPublic=(id,on)=>{ const r=chars.ops.edit(id,{public:on?true:undefined}); save(); return r.ok; };   // PD-332: the bag flag: shared automatically when its owner joins a table
 window.__pd.newCharacter=()=>new Promise(res=>{ const id=chars.ops.create('New character','5e'); sheetTab='characters'; try{ localStorage.setItem(SHEETTAB_KEY,'characters'); }catch{} openSheet(); chars.go('create',id); const t=setInterval(()=>{ if($('bagsheet').hidden){ clearInterval(t); const c=chars.ops.find(id); res(c&&c.class?id:(c?id:null)); } },400); });   // PD-332: the creator round trip: opens the bag's creator, resolves with the new id when the sheet closes
 window.__pd.savedMaps=()=>(bag.maps||[]).map(m=>({...m}));   // PD-342 E2: maps saved in the bag
