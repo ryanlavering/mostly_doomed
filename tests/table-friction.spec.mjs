@@ -1,7 +1,7 @@
 // v5.3 UX friction scenarios: walk each table/map feature on a phone and on a desktop, count taps for the main task, audit touch targets and clipping.
 // Findings go to docs/playtest/v5.3-findings.md; every fixed one stays asserted here. Shots: test-results/friction/.
 import { test, expect } from './helpers/app.mjs';
-import { twoPlayers, until, on, createMap, placeAt, placeToken, done, openMore, openSheet } from './helpers/table.mjs';
+import { twoPlayers, until, on, createMap, placeAt, placeToken, done, openMore, openSheet, closeSheet } from './helpers/table.mjs';
 import { setConfig } from './helpers/matrix.mjs';
 import { audit } from './helpers/friction.mjs';
 import { mkdirSync } from 'node:fs';
@@ -19,7 +19,7 @@ test('phone audit: the DM (390x844) and the player (390x844) through map setup, 
   await placeToken(page, null); await check('DM: place tool', page, 'dm-3-place');
   await placeToken(page, 'Thorn'); await cell(page, 1, 1); await done(page);
   await until(b, () => Object.keys(window.__pdTable.view().game.pos).length === 1);
-  await openMore(page, 'tools'); await page.locator('#tabledrawer select[aria-label="Movement mode"]').selectOption('any'); await until(b, () => window.__pdTable.view().game.mode.move === 'any');
+  await openMore(page, 'tools'); await page.locator('#tabledrawer select[aria-label="Movement mode"]').selectOption('any'); await closeSheet(page); await until(b, () => window.__pdTable.view().game.mode.move === 'any');
   // taps to move a token: select, destination, confirm
   let taps = 0; const cb = b.locator('#tabledrawer canvas');
   await cb.click(await on(cb, { x: 60, y: 60 })); taps++; await cb.click(await on(cb, { x: 5 * 40 + 20, y: 60 })); taps++; await check('Player: path preview', b, 'pl-2-preview');

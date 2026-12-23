@@ -1,6 +1,6 @@
 // Run 10 friction 024: taken loot reaches the taker's sheet, once, and a rewind takes it out again.
 import { test, expect } from './helpers/app.mjs';
-import { randomIntoParty, createMap } from './helpers/table.mjs';
+import { randomIntoParty, createMap, openSheet } from './helpers/table.mjs';
 import { parseLoot } from '../src/table/loot.js';
 import { rewardFor } from '../src/map/scene.js';
 import { acOf } from '../src/armor.js';
@@ -25,7 +25,7 @@ test('Take puts the reward on the sheet once; Restore puts it back on the map an
   const cid = await page.evaluate(() => Object.values(window.__pdTable.view().game.cards).find(c => !c.away).card.cid);
   await page.evaluate(async c => { const t = window.__pdTable, o = window.__pd.charOps; o.edit(c, { items: [], purse: undefined }); t.submit('g/place', { key: 'c:' + c, x: 1, y: 1 }); t.submit('g/loot', { id: 'r1', x: 2, y: 1, label: '2 potions of healing' }); t.submit('g/loot', { id: 'r2', x: 1, y: 2, label: 'a pouch of 40 gp' }); t.submit('g/enc', {}); const m = await import('/src/table/snapctl.js'); window.__snap = m.captureNow(t, t.view().game, 'snap', 'before'); }, cid);
   await page.waitForTimeout(50);
-  for (const n of [1, 0]) { await page.locator('#tabledrawer').getByRole('button', { name: 'Take', exact: true }).first().click(); await page.waitForFunction(k => window.__pdTable.view().game.loot.length === k, n); }
+  await openSheet(page, 'turns'); for (const n of [1, 0]) { await page.locator('#tabledrawer').getByRole('button', { name: 'Take', exact: true }).first().click(); await page.waitForFunction(k => window.__pdTable.view().game.loot.length === k, n); }
   const have = () => page.evaluate(c => { const x = window.__pd.charOps.find(c); return [x.items.map(i => i.name + ' ' + i.uses), (x.purse || {}).gp || 0, window.__pd.hasPotion(c), window.__pdTable.view().game.loot.length, window.__pdTable.view().game.fx.length]; }, cid);
   await expect.poll(have).toEqual([['Healing potion 2'], 40, true, 0, 0]); await page.waitForTimeout(1500); expect(await have()).toEqual([['Healing potion 2'], 40, true, 0, 0]);
   await page.evaluate(async () => { const m = await import('/src/table/snapctl.js'), t = window.__pdTable; m.restoreSnap(t, t.view().game, window.__snap); }); await expect.poll(have).toEqual([[], 0, false, 2, 0]);

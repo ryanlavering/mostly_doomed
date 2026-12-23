@@ -1,6 +1,6 @@
 // PD-348.23 (D114): in a fight with reveal by sight on, a monster nobody sees is not on the players' board. It rolls, listens and moves on the DM's device; the op log never names one the table has not met.
 import { test, expect } from './helpers/app.mjs';
-import { twoPlayers, until, on, createMap } from './helpers/table.mjs';
+import { twoPlayers, until, on, createMap, openSheet, closeSheet } from './helpers/table.mjs';
 import { game } from '../src/table/pd-game.js';
 import { quietFight, activeKey } from '../src/table/encounter.js';
 import { nowState } from '../src/table/now.js';
@@ -88,7 +88,7 @@ test('two phones: a door shuts and the orc is gone for the player; a second one 
   await door('D');
   await until(b, () => { const g = window.__pdTable.view().game; return !g.pos['m:Orc 1'] && g.enc.lost['m:Orc 1']; });
   expect(await b.evaluate(() => window.__pdTable.view().game.enc.phase)).toBe('combat'); expect((await local()).staged['m:Orc 1']).toMatchObject({ x: 9, y: 3 });
-  for (const p of [page, b]) expect(await p.evaluate(() => { const r = document.querySelector('#tabledrawer [data-lost]').getBoundingClientRect(); return r.width > 2 * r.height; }), 'the tag is one line, not a blob (P18-1 b)').toBe(true);
+  for (const p of [page, b]) { await openSheet(p, 'turns'); expect(await p.evaluate(() => { const r = document.querySelector('#tabledrawer [data-lost]').getBoundingClientRect(); return r.width > 2 * r.height; }), 'the tag is one line, not a blob (P18-1 b)').toBe(true); await closeSheet(p); }
   await b.evaluate(() => document.querySelector('#tabledrawer canvas').scrollIntoView({ block: 'center' })); await b.screenshot({ path: 'test-results/shots/pd348-23-gone.png' });
   expect((await page.evaluate(() => window.__ops.join('\n')))).not.toContain('Ogre'); expect(await b.evaluate(() => JSON.stringify(window.__pdTable.view()))).not.toContain('Ogre');
   await expect(page.locator('#tabledrawer .prow', { hasText: 'Ogre 7' })).toContainText(String((await local()).lurk.rolls['m:Ogre 7'].total)); await expect(b.locator('#tabledrawer [data-lurkers]')).toHaveCount(0);   // the DM's list has it, the player's does not

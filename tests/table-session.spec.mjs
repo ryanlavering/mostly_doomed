@@ -228,7 +228,7 @@ test('the board does not move under a finger (run 8 P2), a wall is never painted
   await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
   await createMap(page); await until(b, () => !!window.__pdTable.view().game.map);
   await page.evaluate(() => { window.__pd.bag.init = { round: 1, turn: 0, rows: [{ name: 'Goblin', total: 12, kind: 'npc', vis: 'band', hp: { cur: 7, max: 7 } }] }; });
-  await openMore(page, 'tools'); await page.locator('#tabledrawer select[aria-label="Movement mode"]').selectOption('any');
+  await openMore(page, 'tools'); await page.locator('#tabledrawer select[aria-label="Movement mode"]').selectOption('any'); await closeSheet(page);
   const place = (n, x, y) => placeAt(page, n, x, y);
   await place('Thorn', 2, 2); await place('Goblin', 3, 2);
   await until(b, () => { const p = window.__pdTable.view().game.proj; return p && p.rows.some(r => r.name === 'Goblin'); });   // CI race: a late turn publication would drop the player's selection
