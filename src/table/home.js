@@ -31,7 +31,7 @@ function build($) {
   const head = el('div', { class: 'shead' }, back, h, x), waits = el('div', { class: 'swaits' }), body = el('div', { class: 'sbody' }), box = el('div', { class: 'hsheet', role: 'dialog' }, head, waits, body);
   const home = el('div', { class: 'home', 'data-home': '' }, top, el('div', { class: 'hbody' }, map, deck), veil, box);
   { let from = null;   // a swipe down on the sheet's head is one step back
-    head.addEventListener('pointerdown', e => { from = e.clientY; }); head.addEventListener('pointercancel', () => { from = null; });
+    head.addEventListener('pointerdown', e => { from = e.clientY; if (!e.target.closest('button')) try { head.setPointerCapture(e.pointerId); } catch {} });   // the finger may leave the head on the way down head.addEventListener('pointercancel', () => { from = null; });
     head.addEventListener('pointerup', e => { if (from !== null && e.clientY - from > 40) backSheet(); from = null; }); }
   return { home, top, map, mapin, over, mid, log, act, scroll, btns, party, veil, box, back, h, x, waits, body, secs: new Map() };
 }
