@@ -1,7 +1,7 @@
 ---
 id: PD-425
 title: 'The DM sees each declared move: Allow, Wait or Deny, with Allow on a countdown'
-status: In Progress
+status: Needs Review
 assignee: []
 created_date: '2026-12-22T23:20:00Z'
 labels:
