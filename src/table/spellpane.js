@@ -2,7 +2,7 @@
 import { undoPoint } from './undo.js';
 import { spellTargets, diceAt, costText } from './spells.js';
 import { takes, areaFor } from './burst.js';
-import { changeHp } from './hppane.js';
+import { applyHit } from './castrun.js';
 import { rollDice, healNow } from './botrun.js';
 import { resultOn } from './result.js';
 import { nameOf } from './now.js';
@@ -41,15 +41,16 @@ export function castForm({ t, g, key, s, mem, pd, $, note, done, isDM }) {
 }
 
 /** The damage buttons on a spell's card (x = its g.tpl entry): roll it, then the DM applies it by the saves. Empty for a spell without damage. */
-export function damageRow({ t, g, x, me, isDM, pd, $ }) {
+export function damageRow({ t, g, x, me, isDM, pd, $, self = false }) {
   if (!x.dmg || !x.hits.length) return [];
+  if (self) return [$('p', { class: 'muted' }, `${x.n} ${x.type} damage: each gets their share when their save is in.`)];   // PD-465
   if (x.save && !x.half && x.hits.every(k => x.saves[k] === true)) return [$('p', { class: 'muted' }, `${x.spell} has no effect: ${x.hits.length > 1 ? 'everyone' : nameOf(g, x.hits[0])} saved.`)];   // nothing to roll
   const left = x.save ? x.hits.filter(k => x.saves[k] === undefined).length : 0, mine = x.a === me;
   const inp = isDM && x.n !== undefined ? $('input', { type: 'number', inputmode: 'numeric', min: '0', max: '999', value: String(x.n), style: 'width:5em', 'aria-label': `Damage of ${x.spell}, before the saves`, 'data-keep': 'tpln:' + x.id }) : null;   // PD-425: the DM may change it
   const typed = inp && document.querySelector(`#tabledrawer [data-keep="tpln:${x.id}"]`), label = v => { const n = /^\d{1,3}$/.test(v) ? +v : x.n; return `Apply ${x.save && x.hits.every(k => x.saves[k] === true) ? takes(x, n, true) : n} ${x.type}`; };
   if (inp) inp.addEventListener('input', () => { const b = inp.parentElement && inp.parentElement.querySelector('[data-apply]'); if (b) b.textContent = label(inp.value); });
   const apply = () => { const g1 = t.view().game, cur = (g1.tpl || []).find(y => y.id === x.id); if (!cur || cur.n === undefined) return; const all = inp && /^\d{1,3}$/.test(inp.value) ? +inp.value : cur.n; t.submit('g/tplclose', { id: x.id }); const parts = [];   // closed first: a second tap applies nothing
-    for (const k of cur.hits.filter(k => g1.pos[k])) { let n = takes(cur, all, cur.saves[k] === true), why = ''; if (n && pd && pd.damageFor && k[0] !== 'n') { const r = pd.damageFor(k[0] === 'm' ? { monster: k.slice(2).replace(/\s+\d+$/, '') } : { cid: k.slice(2) }, n, cur.type, {}); if (r) { n = r.applied; why = r.why ? ` (${r.why})` : ''; } } t.submit('g/elog', { text: '', ev: { k: cur.save && cur.saves[k] === true ? 'save' : 'burn', ...(cur.by ? { a: cur.by } : {}), t: k, n, ...(cur.save && cur.saves[k] === true && n ? { w: 'half' } : {}), x: `${cur.spell}: ${all} ${cur.type}${why}` } }); if (n) changeHp(t, t.view().game, k, 'damage', n, pd, true); parts.push(`${nameOf(g1, k)}${cur.save && cur.saves[k] === true ? ' saves:' : ''} ${n}${why}`); }
+    for (const k of cur.hits.filter(k => g1.pos[k] && !(cur.done || []).includes(k))) parts.push(applyHit(t, g1, cur, k, all, pd));
     if (g1.enc) t.submit('g/elog', { text: `${cur.spell}: ${parts.join(', ')} damage.`.slice(0, 240), ev: false }); };
   return [$('div', { class: 'row' }, x.n === undefined ? (mine || isDM ? $('button', { class: 'small primary', onclick: () => t.submit('g/tpldmg', { id: x.id, n: rollDice(x.dmg) }) }, `Roll ${x.dmg} ${x.type}`) : $('span', { class: 'muted' }, 'The caster rolls the damage.'))
     : isDM ? inp : null, x.n === undefined ? null : isDM ? $('button', Object.assign({ class: 'small primary', 'data-apply': '', onclick: apply }, left ? { disabled: '' } : {}), label(typed ? typed.value : '')) : $('span', {}, `${x.n} ${x.type} damage: the DM applies it.`)),

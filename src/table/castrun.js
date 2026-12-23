@@ -1,0 +1,84 @@
+/* PD-465: one tap on Cast for a spell with an area. The caster's device rolls the damage with the template ({auto, n}); the DM's device rolls the monsters' saves and applies each creature as its save is known;
+   a person rolls their own (the card asks as before) and a bot's device rolls the bot's. g.tpl[i].done (g/tplhit) says who has had it, so it lands once, also after a reload or a hand-over.
+   The saves, the damage after resistance and the log lines here are the ones the card's own buttons use (tablepane.js, spellpane.js): there is no second rules path. */
+import { allySave, isAlly } from './npc.js';
+import { dodgesSave } from './stance.js';
+import { botKey, entryOf, rollDice } from './botrun.js';
+import { changeHp } from './hppane.js';
+import { takes } from './burst.js';
+import { resultOn } from './result.js';
+import { isMonsterKey } from './encounter.js';
+import { nameOf, elsewhere } from './now.js';
+import { undoPoint } from './undo.js';
+import { stripNote } from './nowpane.js';
+
+const busy = new Set(), failed = new Set(), noted = new Set();
+const tagOf = (x, k) => `${x.id}|${k}`;
+export const rollFailed = x => x.hits.some(k => x.saves[k] === undefined && failed.has(tagOf(x, k)));
+
+/** Lay the template of a cast: the damage is rolled here, once, on the caster's device. */
+export function castTemplate(t, d, rng = Math.random) { t.submit('g/tpl', { ...d, auto: true, ...(d.dmg ? { n: rollDice(d.dmg, rng) } : {}) }); }
+/** The DM's own area with a name (a monster's or a bot's spell, set up by hand): the same path, and its own Undo point. */
+export function dmCast(t, d) { undoPoint(t, 'spell', d.spell, d.by || null); castTemplate(t, d); }
+
+/** One target's save against the template: an ally's from its own numbers, else the app's. */
+export async function rollSaveFor(g, pd, x, k) {
+  const nm = k.slice(2), how = dodgesSave(g, k, x.save) ? { adv: true, why: 'dodging' } : {};
+  if (isAlly(k) && x.dc) return allySave((g.npcs || {})[k], x.dc, !!how.adv);
+  let r = await pd.rollSave(nm, x.save, { dc: x.dc, ...how });
+  if (r && !r.ok && k[0] === 'm' && /\s+\d+$/.test(nm)) r = await pd.rollSave(nm.replace(/\s+\d+$/, ''), x.save, { dc: x.dc, ...how });   // pack copies are "Goblin 1", "Goblin 2": roll as the base monster (run 6 P2)
+  return r;
+}
+/** What one creature takes from template `x` with `all` damage: told in the log, then applied. Returns the words for the event list. DM's device. */
+export function applyHit(t, g, x, k, all, pd) {
+  const saved = !!x.save && x.saves[k] === true; let n = x.dmg ? takes(x, all, saved) : undefined, why = '';
+  if (n && pd && pd.damageFor && k[0] !== 'n') { const r = pd.damageFor(k[0] === 'm' ? { monster: k.slice(2).replace(/\s+\d+$/, '') } : { cid: k.slice(2) }, n, x.type, {}); if (r) { n = r.applied; why = r.why ? ` (${r.why})` : ''; } }
+  const words = `${nameOf(g, k)}${saved ? ' saves' : x.save && x.auto ? ' fails' : ''}${n === undefined ? '' : `${x.auto ? ', ' : ' '}${n}`}${why}`;
+  t.submit('g/elog', { text: x.auto ? `${x.spell}: ${words}.`.slice(0, 240) : '', ev: { k: saved ? 'save' : 'burn', ...(x.by ? { a: x.by } : {}), t: k, ...(n === undefined ? {} : { n }), ...(saved && n ? { w: 'half' } : !saved && x.save ? { w: 'failed' } : {}), x: x.dmg ? `${x.spell}: ${all} ${x.type}${why}` : x.spell } });   // told before it falls (PD-459)
+  if (n) changeHp(t, t.view().game, k, 'damage', n, pd, true, null, !!x.auto);
+  return words;
+}
+
+/** Does a person roll this save? (A character played by nobody, or away, is the DM's to mark.) */
+const byPerson = (g, k) => k[0] === 'c' && !((entryOf(g, k) || [0, {}])[1] || {}).bot;
+/** Does the result wait for the DM before it counts (PD-425)? Then the card's Apply does it. */
+export const castHeld = (g, x, dm) => !!x.dmg && x.hits.length > 0 && resultOn(g, x.by || '', x.a === dm);
+/** Is there anything on this card for this person to do or to wait for? An area that resolves itself shows no card otherwise. */
+export function castCard(g, x, me, isDM, dm) {
+  const open = x.save ? x.hits.filter(k => x.saves[k] === undefined && byPerson(g, k)) : [];
+  if (!isDM) return open.some(k => { const e = entryOf(g, k); return e && e[0] === me; });
+  return castHeld(g, x, dm) || rollFailed(x) || open.length > 0;
+}
+
+/** Every tick, on every device: roll what this device rolls, and on the DM's device give each creature its share. `hidden(x)`: names of monsters in the area that the players cannot see. */
+export function tickCast(t, g, me, isDM, pd, hidden = () => []) {
+  if (g.halt || !pd) return;
+  const cur = id => (t.view().game.tpl || []).find(y => y.id === id);
+  for (const x of g.tpl || []) {
+    if (!x.auto || !x.save) continue;
+    for (const k of x.hits) {
+      const tag = tagOf(x, k), mine = isMonsterKey(k) || isAlly(k) ? isDM : botKey(g, k, false, me, isDM);
+      if (x.saves[k] !== undefined || !mine || busy.has(tag) || failed.has(tag) || (!pd.rollSave && !isAlly(k))) continue;
+      busy.add(tag);
+      const no = e => { if (e) console.warn('area save', e); failed.add(tag); t.emit('state'); };   // the card stays: Saved or Failed by hand
+      Promise.resolve().then(() => rollSaveFor(t.view().game, pd, x, k)).then(r => {
+        const now = cur(x.id); if (!now || now.saves[k] !== undefined) return;
+        if (r && r.ok && typeof r.pass === 'boolean') t.submit('g/tplsave', { id: x.id, key: k, ok: r.pass }); else no();
+      }).catch(no).finally(() => busy.delete(tag));
+    }
+  }
+  if (!isDM) return;
+  const dm = g.dm || t.view().host;
+  for (const x of g.tpl || []) {
+    if (!x.auto) continue;
+    if (!noted.has(x.id)) { noted.add(x.id); const h = hidden(x); if (h.length) stripNote(t, `Also in the area, hidden from players and not tracked: ${h.join(', ')}. Roll ${h.length > 1 ? 'their' : 'its'} save yourself.`); }
+    if (!x.hits.length) { t.submit('g/tplclose', { id: x.id }); continue; }
+    if (castHeld(g, x, dm) || (x.dmg && x.n === undefined)) continue;
+    for (const k of x.hits) {
+      if ((x.done || []).includes(k) || (x.save && x.saves[k] === undefined)) continue;
+      if (t.submit('g/tplhit', { id: x.id, key: k }) && t.view().game.pos[k]) applyHit(t, t.view().game, x, k, x.n, pd);
+    }
+  }
+}
+/** Who the DM is waiting for, when they sit elsewhere. */
+export const waitsElsewhere = (g, x, me) => x.hits.filter(k => x.saves[k] === undefined && byPerson(g, k) && elsewhere(g, me, k));

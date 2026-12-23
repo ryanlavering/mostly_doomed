@@ -51,6 +51,11 @@ export function reduceSpells(g, op, ctx, h) {   // h: {dm, owns, active}
       const ev = heal ? {k: 'heal', a: key, t: on, n: d.heal, x: `${name}${slot}`} : {k: 'spell', a: key, ...(on && on !== key ? {t: on} : {}), w: name, x: slot.replace(/^ \(|\)$/g, '')};
       return {...tell(g, text, ev), enc: {...e, acts: {...e.acts, [key]: {...u, [s.time]: true, ...(s.time === 'bonus' ? {bspell: true} : s.level ? {leveled: true} : {})}}}};
     }
+    case 'g/tplhit': {   // PD-465: one creature has had its share of an area that resolves itself; marked before it is applied, so it lands once. The last one takes the template away
+      const x = (g.tpl || []).find(t => t.id === d.id); if (!x || !x.auto || op.a !== h.dm || !x.hits.includes(key) || (x.done || []).includes(key) || (x.save && x.saves[key] === undefined) || (x.dmg && x.n === undefined)) return g;
+      const done = [...(x.done || []), key];
+      return {...g, tpl: x.hits.every(k => done.includes(k)) ? g.tpl.filter(t => t !== x) : g.tpl.map(t => t === x ? {...t, done} : t)};
+    }
     case 'g/tpldmg': {   // the damage of a spell on the table, rolled once by its caster or the DM
       const x = (g.tpl || []).find(t => t.id === d.id); if (!x || !x.dmg || x.n !== undefined || !Number.isInteger(d.n) || d.n < 0 || d.n > 999 || !(op.a === h.dm || op.a === x.a || (x.by && h.owns(g, op.a, x.by)))) return g;
       return tell({...g, tpl: g.tpl.map(t => t === x ? {...t, n: d.n} : t)}, `${x.spell}: ${d.n} ${x.type} damage rolled (${x.dmg}).`, {k: 'roll', ...(x.by ? {a: x.by} : {}), n: d.n, w: `${x.spell} damage`, x: `${x.dmg} ${x.type}`});

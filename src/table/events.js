@@ -62,7 +62,7 @@ export function noted(t, note, run) {
 const PHRASE = {
   move: () => '{a} moves', hit: () => '{a} hits {t}', shot: () => '{a} hits {t}', crit: () => '{a} hits {t} hard', miss: () => '{a} misses {t}',
   guard: e => `{a} ${e.w || 'holds back'}${e.t ? ' {t}' : ''}`, spell: e => `{a} casts ${e.w || 'a spell'}${e.t ? ' on {t}' : ''}`,
-  burn: e => e.a && !e.t ? `{a} ${e.w}` : '{t} is caught in it', save: e => e.w === 'half' ? '{t} saves, half' : '{t} saves', hurt: () => '{t} is hurt',
+  burn: e => e.a && !e.t ? `{a} ${e.w}` : e.w === 'failed' ? '{t} fails the save' : '{t} is caught in it', save: e => e.w === 'half' ? '{t} saves, half' : '{t} saves', hurt: () => '{t} is hurt',
   heal: e => e.w === 'potion' ? '{a} drinks a potion' : e.a ? (e.a === e.t ? '{a} heals themselves' : '{a} heals {t}') : e.n === undefined ? '{t} looks better' : '{t} recovers',
   down: e => `{t} ${e.w || 'falls'}`, dsave: e => `${e.a ? '{a}: ' : ''}death save${e.w ? ', ' + e.w : ''}`, up: e => e.a ? `{a} ${e.w || 'sees to'} {t}` : e.t ? `{t} ${e.w || 'is up again'}` : e.w || 'is up again',
   cond: e => e.a ? `{a} ${e.w || ''} {t}` : `{t} ${e.w || ''}`, turn: () => "{a}'s turn is over", join: e => `{a} joins the fight${e.w ? ' ' + e.w : ''}`,
