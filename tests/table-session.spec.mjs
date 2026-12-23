@@ -7,7 +7,7 @@ import { CONFIGS, setConfig, watchErrors, converged, noOverflow, startRecording,
 import { audit } from './helpers/friction.mjs';
 import { mkdirSync } from 'node:fs';
 
-const cellAt = async (p, x, y) => p.locator('#tabledrawer canvas').click(await on(p.locator('#tabledrawer canvas'), { x: x * 40 + 20, y: y * 40 + 20 }));
+const cellAt = async (p, x, y) => (await closeSheet(p), p.locator('#tabledrawer canvas')).click(await on(p.locator('#tabledrawer canvas'), { x: x * 40 + 20, y: y * 40 + 20 }));
 const cidOf = p => p.evaluate(() => window.__pdTable.view().game.cards[window.__pdTable.view().me].card.cid);
 const findings = [];
 for (const cfg of Object.keys(CONFIGS)) {

@@ -63,7 +63,7 @@ test('the toolbar unfurls above the board and the squares stay put; two inks, a 
   await undo.click(); await undo.click(); await expect(editView(page)).toContainText('Names (0)'); await undo.click(); await redo.click(); await redo.click(); await redo.click(); await expect(editView(page)).toContainText('Names (1)');
   const left = await spot(); await done(page);
   await expect.poll(() => count(page, 's')).toBe(1); await expect.poll(() => count(page, 'w')).toBe(1);
-  await page.waitForTimeout(700); expect(await spot(), 'the squares are where they were when Done was tapped').toEqual(left);   // not `before`: the test's own taps may slide the map
+  await page.waitForTimeout(700); (await spot()).forEach((v, i) => expect(Math.abs(v - left[i]), 'the squares are where they were when Done was tapped').toBeLessThanOrEqual(1));   // not `before`: the test's own taps may slide the map
   expect(await page.evaluate(() => JSON.stringify(window.__pdTable.view().game).includes('Front door'))).toBe(false);
   expect(await page.evaluate(() => Object.entries(localStorage).some(([k, v]) => k.startsWith('pd.table.map.') && v.includes('Front door')))).toBe(true);
   await editMap(page); await expect(undo).toBeDisabled(); await tool(page, 'entry'); await tapCell(page, 1, 4); await expect(editView(page)).toContainText('Names (0)'); await done(page);

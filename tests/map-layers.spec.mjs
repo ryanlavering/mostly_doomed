@@ -1,6 +1,6 @@
 // PD-454: the DM's map layers (this device only, drawing only) and player view (the players' own drawing of the published map).
 import { test, expect } from './helpers/app.mjs';
-import { twoPlayers, until, on, openMore, tool, done } from './helpers/table.mjs';
+import { twoPlayers, until, on, openMore, tool, done, closeSheet } from './helpers/table.mjs';
 import { makeMap, setKind, encode } from '../src/map/grid.js';
 import { projectMap } from '../src/table/project.js';
 import { LAYERS, layersFor, tokenLayer, unpublished } from '../src/map/layers.js';
@@ -96,7 +96,7 @@ test('layers change only the DM\'s drawing, survive a reload, are never sent, an
   for (const [id] of LAYERS) await layer(page, id).uncheck();
   await expect(page.locator('#tabledrawer [data-layers-off]')).toContainText('monsters, characters, hidden things');
   await expect(page.getByRole('button', { name: 'Layers (8 off)' })).toBeVisible();
-  await page.getByRole('button', { name: 'Show all' }).click(); await expect.poll(async () => (await pixels(page)) === mine).toBe(true);
+  await closeSheet(page); await page.getByRole('button', { name: 'Show all' }).click(); await openMore(page, 'shown'); await expect.poll(async () => (await pixels(page)) === mine).toBe(true);
   await layer(page, 'monsters').uncheck(); await layer(page, 'hidden').uncheck();
   expect(await pixels(b)).toBe(players);
   await page.setViewportSize({ width: 390, height: 700 }); await list.scrollIntoViewIfNeeded(); await page.screenshot({ path: 'test-results/shots/layers-list-phone.png' });
@@ -104,6 +104,7 @@ test('layers change only the DM\'s drawing, survive a reload, are never sent, an
   await page.setViewportSize({ width: 1280, height: 800 }); await list.scrollIntoViewIfNeeded(); await page.screenshot({ path: 'test-results/shots/layers-list-desk.png' });
   await page.setViewportSize(b.viewportSize());
   // taps on the squares of the switched-off monsters select, move and remove nothing
+  await closeSheet(page);
   const tap = async (x, y) => canvas(page).click(await on(canvas(page), { x: x * 40 + 20, y: y * 40 + 20 })), status = page.locator('#tabledrawer .mapstatus');
   await tap(5, 2); await expect(status).toContainText('a layer you switched off'); await expect(status).not.toContainText('Tap a destination');
   await tap(8, 8); await expect(status).toContainText('Lurker is there'); await expect(page.getByRole('button', { name: 'Reveal token' })).toHaveCount(0);
@@ -118,5 +119,5 @@ test('layers change only the DM\'s drawing, survive a reload, are never sent, an
   await page.reload(); await page.waitForFunction(() => window.__pd && window.__pd.bag);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('pd.table.layers')).sort())).toEqual(['hidden', 'monsters']);
   if (!(await canvas(page).isVisible())) await page.evaluate(() => import('/src/table/tablepane.js').then(m => m.toggleTable(true)));
-  await expect(page.getByRole('button', { name: 'Layers (2 off)' })).toBeVisible({ timeout: 15000 });
+  await openMore(page, 'shown'); await expect(page.getByRole('button', { name: 'Layers (2 off)' })).toBeVisible({ timeout: 15000 });
 });

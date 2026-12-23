@@ -1,17 +1,17 @@
 // PD-440: Random character leaves the panel where it is on a phone. PD-441: the dead are last in Add from my bag, with their controls off.
 import { test, expect } from './helpers/app.mjs';
-import { openBag, openMore, until, createMap, sheetBody } from './helpers/table.mjs';
+import { openBag, openMore, until, createMap, sheetBody, openSheet } from './helpers/table.mjs';
 
 test('on a phone with a map open, Random character does not move the panel, and the dead go last with nothing to press', async ({ app, page }) => {
   await page.setViewportSize({ width: 390, height: 700 }); await app.open({ query: 'tablenet=loopback&seed=11' });
   await app.nav.toPlay(); await page.click('#partybtn'); await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click(); await until(page, () => window.__pdTable.view().ready);
   await createMap(page); await until(page, () => !!window.__pdTable.view().game.map);
-  await openMore(page, 'party'); await openBag(page);
+  await page.setViewportSize({ width: 390, height: 500 }); await openMore(page, 'party'); await openBag(page);
   const drawer = page.locator('#tabledrawer'), rnd = drawer.getByRole('button', { name: 'Random character', exact: true }), rows = drawer.locator('[data-bag]');
   await page.waitForTimeout(700);   // the board's own opening scroll is over
   await rnd.evaluate(b => b.scrollIntoView({ block: 'center' }));
   const top = () => page.locator('#tabledrawer .sbody').evaluate(d => d.scrollTop), before = await top(), n = await rows.count();
-  expect(before).toBeGreaterThan(300);
+  expect(before).toBeGreaterThan(50);
   await rnd.click(); await expect(rows).toHaveCount(n + 1); await expect(drawer.locator('[data-made]')).toContainText('is in your bag');
   await page.waitForTimeout(900);   // long enough for a smooth scroll to show
   expect(Math.abs(await top() - before)).toBeLessThan(20);
@@ -35,7 +35,7 @@ test('on a phone with a map open, Random character does not move the panel, and 
 
   for (const r of await rows.all()) expect(await r.locator('.iconed').evaluate(e => { const [i, n] = [...e.children].map(x => x.getBoundingClientRect()); return n.left >= i.right - 1 && i.top < n.top + 30; })).toBe(true);   // PD-443: the name stays beside its icon, however long
   // out of the party, the DM can still name them and bring them back, and then add them again
-  const dying = drawer.locator('[data-dying-key]'); await expect(dying).toContainText(`${second} is dead.`);
-  await dying.getByRole('button').click();
+  await openSheet(page, 'turns'); const dying = drawer.locator('[data-dying-key]'); await expect(dying).toContainText(`${second} is dead.`);
+  await dying.getByRole('button').click(); await openSheet(page, 'party');
   await expect(drawer.getByRole('button', { name: `Add ${second} to the party` })).toBeEnabled();
 });

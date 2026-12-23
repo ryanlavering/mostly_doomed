@@ -139,7 +139,7 @@ export const HOME_CSS = `
 #tabledrawer .home .hturn{flex:1;min-width:0;height:44px;text-align:left;padding:0 6px;border:0;background:none;color:inherit}
 #tabledrawer .hturn>b,#tabledrawer .hturn>span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#tabledrawer .hturn>b{font-size:16px;line-height:20px}#tabledrawer .hturn>span{font-size:14px;line-height:17px;color:var(--gt-mut)}
 #tabledrawer .hturn .modebadge,#tabledrawer .hturn .badge{font:inherit;padding:0;background:none;color:inherit;border:0}
-#tabledrawer .home .nowcorner,#tabledrawer .home .hico{flex:none;width:44px;height:40px;padding:0;font-size:18px}
+#tabledrawer .htop .nowrole{flex:none;align-self:center}#tabledrawer .home .nowcorner,#tabledrawer .home .hico{flex:none;width:44px;height:40px;padding:0;font-size:18px}
 #tabledrawer[data-mode=design] .htop,#tabledrawer[data-mode=design] .hdeck{background:#241d10;border-color:#c8963c}
 #tabledrawer .hbody{flex:1;min-height:0;display:flex;flex-direction:column}
 #tabledrawer .hmap{flex:1;min-height:0;position:relative;background:#050608;overflow:clip}

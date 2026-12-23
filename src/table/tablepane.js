@@ -24,7 +24,7 @@ import { renderVote, renderAsk } from './votepane.js';
 import { stripNote } from './nowpane.js';
 import { LOG_CSS } from './logview.js';
 import { drawHome, dropHome, HOME_CSS } from './home.js';
-import { sheetId } from './sheets.js';
+import { sheetId, openSheet } from './sheets.js';
 import { tickAllow, asksDM, changedLog } from './allowpane.js';
 import { packSheets, takeSheets, sendHome } from './handover.js';
 import { registerGuard } from './hands.js';
@@ -208,7 +208,7 @@ function renderGame({ table: t, view, $ }) {
     B.party.push($('details', Object.assign({ class: 'card addbag', 'data-addbag': '', ontoggle: ev => { try { sessionStorage.setItem('pd.table.addbag', ev.target.open ? '1' : '0'); } catch {} } }, open ? { open: '' } : {}),
       $('summary', {}, $('div', { class: 'between' }, $('h2', {}, 'Add from my bag'), $('span', { class: 'st' }, `${bagChars.filter(c => !inParty.has(c.id) && !goneMine(c)).length + (isDM ? offers.filter(c => !c.dead).length : 0)}`))),
       $('div', { class: 'row' },
-        typeof pd().newCharacter === 'function' ? $('button', { class: 'small', onclick: async () => { toggleTable(false); try { await pd().newCharacter(); } finally { toggleTable(true); } } }, 'New character') : null,
+        typeof pd().newCharacter === 'function' ? $('button', { class: 'small', onclick: async () => { const back = sheetId(); toggleTable(false); try { await pd().newCharacter(); } finally { toggleTable(true); if (back) openSheet(back); } } }, 'New character')   /* PD-460: back to the sheet it was made from */ : null,
         $('button', { class: 'small', onclick: async () => { const id = await pd().randomCharacter(), ch = pd().bag.characters.find(c => c.id === id); last.made = `${ch ? ch.name : 'A character'} is in your bag.`; t.emit('state'); } }, 'Random character'),
         isDM ? $('label', { class: 'st botrow' }, botBox, ' new ones are played by a bot') : null),
       last.made ? $('p', { class: 'muted', role: 'status', 'data-made': '' }, last.made) : null,   // said here, not under the board: that note scrolls the panel up to itself (PD-440)
