@@ -26,7 +26,7 @@ test('Delete in Edit shows an Undo bar that brings the character back', async ({
   const id = await app.run(pd => { pd.charOps.list().slice().forEach(c => pd.charOps.remove(c.id)); const id = pd.charOps.create('Mira'); pd.charOps.edit(id, { class: 'Cleric' }); return id; });
   await app.nav.openSheet();
   await page.getByRole('button', { name: 'Edit' }).first().click();
-  await page.locator('.ch-acts-top .btn.danger').click(); await page.fill('#chdelname', 'Mira'); await expect(page.locator('#chdelgo')).toBeEnabled(); await page.click('#chdelgo');
+  await page.locator('.ch-acts-top .btn.danger').click(); await page.click('#chdelgo');
   await expect(page.locator('#undotoast')).toContainText('Mira deleted');
   expect(await app.run((pd, id) => !!pd.charOps.find(id), id)).toBe(false);
   await page.click('#undotoastbtn');

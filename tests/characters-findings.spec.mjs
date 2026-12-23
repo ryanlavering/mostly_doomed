@@ -51,10 +51,9 @@ test('an empty bag still suggests starter items; the sheet names species and cla
   await expect(page.locator('#chihits .ch-hit').first()).toContainText('Healing potion');
   expect(id).toBeTruthy(); await page.click('.ch-bar .ch-back');
   await page.click('#charlist .ch-card'); await page.getByRole('button', { name: 'Edit' }).click();
-  await page.click('#charlist .ch-acts:not(.ch-acts-top) .btn.danger'); await expect(page.locator('#chdelbox')).toBeVisible(); await expect(page.locator('#chdelgo')).toBeDisabled();
+  await page.click('#charlist .ch-acts:not(.ch-acts-top) .btn.danger'); await expect(page.locator('#chdelbox')).toBeVisible(); await expect(page.locator('#chdelbox')).toContainText('Really delete');
   expect(await app.run(pd => pd.charOps.list().some(c => c.id === pd.charOps.list()[0].id))).toBe(true);   // still there after one tap
-  await page.fill('#chdelname', 'nope'); await expect(page.locator('#chdelgo')).toBeDisabled();   // only the exact name enables it
-  await page.fill('#chdelname', await app.run(pd => pd.charOps.list()[0].name)); await page.click('#chdelgo'); await expect(page.locator('#charlist .ch-empty')).toBeVisible();
+  await page.click('#chdelgo'); await expect(page.locator('#charlist .ch-empty')).toBeVisible();
 });
 
 test('the standard-array score dropdowns have accessible names', async ({ app, page }) => {

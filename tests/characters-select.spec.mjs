@@ -106,7 +106,7 @@ test('PD-142.14.46: Edit has Delete, Cancel and Save beside the heading (and a c
   expect((await page.evaluate(() => window.__pd.charOps.list().map(c => c.name))).includes('Anya Renamed')).toBe(true);
   await page.getByRole('button', { name: 'Edit' }).click();
   await page.locator('#charlist .ch-bar .ch-acts-top').getByRole('button', { name: 'Delete' }).click();
-  await expect(page.locator('#chdelbox')).toBeVisible();   // typed-name confirm
-  await page.fill('#chdelname', 'Anya Renamed'); await page.locator('#chdelgo').click();
+  await expect(page.locator('#chdelbox')).toBeVisible();
+  await page.screenshot({ path: 'test-results/shots/delete.png' }); await page.locator('#chdelgo').click();
   expect((await page.evaluate(() => window.__pd.charOps.list().map(c => c.name))).includes('Anya Renamed')).toBe(false);
 });
