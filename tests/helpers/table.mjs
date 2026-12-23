@@ -30,21 +30,38 @@ export async function extraPlayer(page, context, name, charName) {
   return c;
 }
 
-/** Open a folded More section of the drawer (party, tools, tracker, rolls, device). The choice is remembered for the stage, so a later re-render keeps it open. */
-export async function openMore(page, id) {
-  const d = page.locator(`#tabledrawer details[data-more="${id}"]`);
-  await d.first().waitFor({ state: 'attached', timeout: 8000 });
-  if (!(await d.first().evaluate(e => e.open))) await d.first().locator('> summary').click();
-  await expect(d.first()).toHaveJSProperty('open', true);
+/* PD-460: what was folded under the board is in sheets over the home screen. These open and close them the way a person does. */
+const SHEET_OF = { tools: 'settings', device: 'people', rolls: 'log', tracker: 'party' };
+const INMENU = ['party', 'log', 'shown', 'snaps', 'ask', 'people', 'settings'];
+export const sheetBody = (page, id) => page.locator(`#tabledrawer [data-sheet="${id}"]`);
+/** Open a sheet by its id (menu, party, log, shown, snaps, ask, people, settings, turns) and return its body. */
+export async function openSheet(page, id) {
+  const d = sheetBody(page, id), box = page.locator('#tabledrawer .hsheet'), isOpen = async () => (await box.isVisible()) && (await d.count()) > 0 && (await d.getAttribute('hidden')) === null;
+  if (await isOpen()) return d;
+  await expect(async () => {
+    if (id === 'turns') await page.locator('#tabledrawer .hturn').click({ timeout: 2000 });
+    else {
+      const entry = page.locator(`#tabledrawer [data-go="${id}"]`);
+      if (!(await entry.isVisible())) await page.locator('#tabledrawer [data-menubtn]').click({ timeout: 2000 });
+      if (id !== 'menu') { expect(INMENU).toContain(id); await entry.click({ timeout: 2000 }); }
+    }
+    expect(await isOpen()).toBe(true);
+  }).toPass({ timeout: 10000 });
+  return d;
 }
+/** Back to the map (✕); nothing happens when no sheet is open. */
+export async function closeSheet(page) { const x = page.locator('#tabledrawer .hsheet .sx'); if (await x.isVisible()) await x.click(); await expect(page.locator('#tabledrawer .hsheet')).toBeHidden(); }
+/** Open the sheet that holds what a folded More section held (party, tools, tracker, rolls, device, shown, snaps). */
+export async function openMore(page, id) { return openSheet(page, SHEET_OF[id] || id); }
 
-/** PD-348.14: open the Add from my bag fold (it remembers its state, so this is a no-op when it is already open). */
-export async function openBag(page) { await page.locator('#tabledrawer details.addbag').evaluate(d => { d.open = true; }); }
-/** A random bag character becomes a seat in the party: Random character, then the Add button on its row. */
+/** PD-348.14: open the Party sheet and its Add from my bag fold (it remembers its state, so this is a no-op when it is already open). */
+export async function openBag(page) { await openSheet(page, 'party'); await page.locator('#tabledrawer details.addbag').evaluate(d => { d.open = true; }); }
+/** A random bag character becomes a seat in the party: Random character, then the Add button on its row. Then back to the map. */
 export async function randomIntoParty(page) {
   await openBag(page);
   await page.getByRole('button', { name: 'Random character', exact: true }).click();
   await page.locator('#tabledrawer [data-bag-add]').first().click();
+  await closeSheet(page);
 }
 
 /** Options for a click on the map canvas. The point is given as if cells were 40 px; a map opens at Fit (PD-348.17), so it is scaled to the size on screen. */
@@ -58,7 +75,10 @@ export async function on(cv, { x, y }) {
 /* PD-458: the map is changed in edit mode. `editMap` goes in (a no-op when already there), `done` is the one way out: players see the changes then. */
 export const editView = page => page.locator('#tabledrawer [data-editmap]');
 export async function editMap(page) {
-  if (!(await editView(page).count())) await page.locator('#tabledrawer').getByRole('button', { name: /^(Build a map|Edit map)$/ }).click();
+  if (!(await editView(page).count())) {
+    const build = page.locator('#tabledrawer [data-now]').getByRole('button', { name: 'Build a map' });
+    if (await build.isVisible()) await build.click(); else { await openSheet(page, 'menu'); await page.locator('#tabledrawer [data-go="edit"]').click(); }
+  }
   await expect(editView(page)).toBeVisible();
 }
 export async function done(page) { await editView(page).getByRole('button', { name: 'Done', exact: true }).click(); await expect(editView(page)).toHaveCount(0); }
