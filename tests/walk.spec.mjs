@@ -79,4 +79,11 @@ test('a bot walks square by square to its foe, shakes and lunges only after it h
   expect(shake.length).toBeGreaterThan(3); expect(shake[0].t).toBeGreaterThan(walk.at(-1).t); expect(lunge[0].t).toBeGreaterThan(shake[0].t);
   expect(lunge[0].t - walk[0].t, 'about the length of a turn').toBeLessThan(6500);
   await expect.poll(() => page.evaluate(() => document.querySelector('#tabledrawer canvas[data-map]').dataset.moving || '')).toBe('');
+  // a device that joins or reloads plays nothing old; what happens after it looked is played, and a forced move cuts it short
+  expect(await page.evaluate(async () => {
+    const mo = await import('/src/map/motion.js'), t = { meta: { roomId: 'elsewhere' }, view: () => ({ ready: true }) }, p = { x: 3, y: 0, sz: 1 }, g = { pos: { 'c:z': p }, walks: [{ n: 5, key: 'c:z', path: [[0, 0], [1, 0], [2, 0], [3, 0]], spd: 30 }] };
+    mo.note(t, g); const joined = mo.look('c:z', p).moving;
+    g.walks = [...g.walks, { n: 9, key: 'c:z', path: [[0, 0], [1, 0], [2, 0], [3, 0]], spd: 30 }]; mo.note(t, g); const after = mo.look('c:z', p);
+    return [joined, after.moving, after.x < 3, mo.look('c:z', { x: 6, y: 0, sz: 1 }).x];
+  })).toEqual([false, true, true, 6]);
 });

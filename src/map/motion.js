@@ -52,7 +52,7 @@ export const awaitDice = key => { if (motionMode() !== 'off') reg.held.set(key, 
 export function landed(key, miss = false) {
   reg.held.delete(key);
   const s = reg.strikes.get(key); if (!s || s.land != null) return;
-  s.land = Math.max(clock(), s.start + SHAKE_MS * s.k / 2); if (miss) { s.miss = true; tellMiss(s); }
+  s.land = Math.max(clock(), s.start + SHAKE_MS * s.k); if (miss) { s.miss = true; tellMiss(s); }
 }
 /** How long until `key` (or, with no key, everybody) has stopped moving here; dice still in the air do not count. */
 export function busyMs(t, key = null) {
@@ -79,7 +79,8 @@ export function barOf(key, bar) { if (reg.bars.has(key) && struck(key, clock()))
 /** Where and how to draw `key`, whose state is `p`: {x, y (squares), lift, lean, glow, trail: [[x, y]], moving, phase}. */
 export function look(key, p) {
   const now = clock(), out = { x: p.x, y: p.y, lift: 0, lean: 0, glow: 0, trail: [], moving: false, phase: '' }; reg.shown.set(key, p);
-  const l = reg.walks.get(key), w = l && (l.find(s => s.start + s.ms > now) || null);
+  const l = reg.walks.get(key), end = l && l[l.length - 1].path.at(-1); if (end && (end[0] !== p.x || end[1] !== p.y)) reg.walks.delete(key);   // put somewhere else since: it is just there
+  const w = reg.walks.has(key) && l.find(s => s.start + s.ms > now);
   if (w) {
     const at = walkAt(w.path, Math.max(0, now - w.start), w.ms);
     Object.assign(out, { x: at.x, y: at.y, lift: at.lift, moving: true, phase: 'walk' });

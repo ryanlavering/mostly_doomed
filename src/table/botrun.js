@@ -218,8 +218,9 @@ function* turnSteps(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, st
       if (usesUp(g, key, s.target)) t.submit('g/struck', { key, target: s.target });
       const far = !!(at.ranged || at.spell || (g.pos[s.target] && gap(pos, g.pos[s.target]) > (at.reach || 5)));
       const strike = miss => { t.submit('g/strike', { key, target: s.target, ...(far ? { far: true } : {}), ...(miss ? { miss: true } : {}) }); noteMotion(t, t.view().game); };   // PD-455: every device shows the blow
-      diced = !!real; if (real) { awaitDice(key); strike(); }   // the token shakes as long as the dice do
-      if (key[0] === 'c' && at.damageKey) { const tid = tidOf(g), r = yield* roll(at.key, adv || dis ? { adv, dis, why } : {}); if (real && tidOf(g) !== tid) { landed(key); return; } total = r && r.ok ? r.total : d20(rng) + (at.bonus || 0); nat20 = r && r.nat20; nat1 = r && r.nat1; }
+      const thrownAt = Date.now(), dice = miss => { diced = Date.now() - thrownAt > 1000; landed(key, miss); };   // dice that landed at once (the mat could not be seen) were not the action
+      diced = false; if (real) { awaitDice(key); strike(); }   // the token shakes as long as the dice do
+      if (key[0] === 'c' && at.damageKey) { const tid = tidOf(g), r = yield* roll(at.key, adv || dis ? { adv, dis, why } : {}); if (real && tidOf(g) !== tid) { dice(); return; } total = r && r.ok ? r.total : d20(rng) + (at.bonus || 0); nat20 = r && r.nat20; nat1 = r && r.nat1; }
       else { const r1 = d20(rng), r2 = adv === dis ? r1 : d20(rng), n = Math[adv ? 'max' : 'min'](r1, r2); if (adv !== dis) two = `; d20: ${r1} and ${r2}`; total = n + (at.bonus || 0); nat20 = n === 20; nat1 = n === 1; }
       const cov = coverFor(g, key, pos, s.target), hit = nat20 || (!nat1 && total >= ac + cov.ac);
       if (hit && s.target[0] === 'c' && g.dying && g.dying[s.target] && g.pos[s.target] && gap(pos, g.pos[s.target]) <= 5) nat20 = true;   // a hit from next to somebody unconscious is a critical hit (SRD)
@@ -231,14 +232,14 @@ function* turnSteps(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, st
         if (!(at.rider || at.save) || isOut(t.view().game, s.target)) return false; riderCard(t, g, key, s.target, at, say); return true; };
       const ask = () => { if (!resultOn(t.view().game, key, isDM) || !t.submit('g/res', x)) return false; const mine = (t.view().game.res || []).filter(y => y.a === t.view().me && y.key === key).pop(); if (isDM && mine) afters.set(mine.id, after); toss(); return true; };   // PD-425: the DM has the last word on what came of it
       if (!real) strike(!hit && !resultOn(t.view().game, key, isDM));
-      if (!hit) { if (real) landed(key, !resultOn(t.view().game, key, isDM)); if (ask()) continue; say(resText(x, name)); toss(); continue; }   // the AC stays the DM's (run 8)
+      if (!hit) { if (real) dice(!resultOn(t.view().game, key, isDM)); if (ask()) continue; say(resText(x, name)); toss(); continue; }   // the AC stays the DM's (run 8)
       if (at.flat) dmg = at.flat;   // an unarmed strike: 1 + Strength, no dice (run 16, 027)
       else if (key[0] === 'c' && at.damageKey) { const tid = tidOf(g), r = yield* roll(at.damageKey, { ...(isMonsterKey(key) || !/^dmg:/.test(at.damageKey) ? {} : { offhand: !!s.off }), ...(nat20 ? { crit: true } : {}) });   // P22-1: the sheet knows of a natural 20, not of a paralyzed target
-        if (real && tidOf(g) !== tid) { landed(key); return; } dmg = r && r.ok ? r.total : real ? rollDice(nat20 ? critDice(at.dmg) : at.dmg, rng) : 1; } else dmg = rollDice(nat20 ? critDice(at.dmg) : at.dmg, rng);
+        if (real && tidOf(g) !== tid) { dice(); return; } dmg = r && r.ok ? r.total : real ? rollDice(nat20 ? critDice(at.dmg) : at.dmg, rng) : 1; } else dmg = rollDice(nat20 ? critDice(at.dmg) : at.dmg, rng);
       const tt = s.target, res = pd.damageFor && at.type && !isAlly(tt) ? pd.damageFor(isMonsterKey(tt) ? { monster: baseName(tt.slice(2)) } : { cid: tt.slice(2) }, dmg, at.type, at.how) : null;   // resistance, immunity, vulnerability (PD-368)
       const typed = res && res.why ? (res.why === 'immune' ? ` (immune to ${at.type})` : ` (${res.why} to ${at.type}: ${res.why === 'resistant' ? 'half' : 'double'} of ${dmg})`) : ''; if (res) dmg = res.applied; if (res && res.why === 'immune') shrugs.add(kindOf(tt) + '|' + at.type);
       let extra = 0; const more = [...(at.plus || []), ...tac.plus].map(p => { let n = rollDice(nat20 ? critDice(p.damage) : p.damage, rng); const r = pd.damageFor && !isAlly(tt) ? pd.damageFor(isMonsterKey(tt) ? { monster: baseName(tt.slice(2)) } : { cid: tt.slice(2) }, n, p.type, {}) : null; if (r) n = r.applied; dmg += n; extra += n; return ` plus ${n} ${p.type}${p.why ? ` (${p.why})` : ''}${r && r.why ? ` (${r.why})` : ''}`; }).join(''), base = dmg;   // a dragon's bite burns too (PD-420)
-      if (real) landed(key);
+      if (real) dice();
       Object.assign(x, { crit: !!nat20, n: dmg, detail: more ? `${base - extra}${typed}${more}, ${base} in all` : `${dmg}${typed}` });
       if (!ask()) landHit(t, g, x, pd, isDM, say, { toss, after });
     } else if (s.t === 'heal') {   // Cure Wounds from a real slot when the sheet has slots, else a stand-in (three a fight)
