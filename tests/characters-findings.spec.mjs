@@ -113,16 +113,20 @@ test('a sheet roll on the mat is titled by the skill and character, not only the
   expect(t).toMatch(/^STEALTH · VEX \(1D20/);
 });
 
-test('the last-roll chip stays visible while the sheet is scrolled (PD-142.14.6)', async ({ app, page }) => {
-  await page.setViewportSize({ width: 390, height: 600 });
+test('the last-roll chip scrolls away with the sheet and covers nothing; a lightning roll further down still shows its result (PD-445)', async ({ app, page }) => {
+  await page.setViewportSize({ width: 390, height: 700 });
   await app.open();
-  await page.evaluate(() => { const pd = window.__pd, o = pd.charOps; for (const c of [...o.list()]) o.remove(c.id); const id = o.create('Vex'); o.edit(id, { class: 'Rogue', level: 3 }); pd.sheetRoll(id, 'skill:stealth', 'quick'); });
-  await app.nav.openSheet();
-  await expect(page.locator('#chlast')).toBeVisible();
-  const top0 = await page.locator('#chlast').evaluate(e => e.getBoundingClientRect().top);
-  await page.locator('#charlist .ch-row').last().scrollIntoViewIfNeeded();
-  const top1 = await page.locator('#chlast').evaluate(e => e.getBoundingClientRect().top);
-  expect(top1).toBeGreaterThanOrEqual(0); expect(Math.abs(top1 - top0)).toBeLessThan(80);
+  const id = await page.evaluate(() => { const pd = window.__pd, o = pd.charOps; for (const c of [...o.list()]) o.remove(c.id); const id = o.create('Vex'); o.edit(id, { class: 'Rogue', level: 3 }); pd.sheetRoll(id, 'skill:stealth', 'quick'); return id; });
+  await app.nav.toPlay(); await page.evaluate(i => window.__pd.showSheet(i), id);   // docked under the mat, as at the table
+  const chip = page.locator('#sheetpane #chlast'), box = l => l.evaluate(e => { const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom }; });
+  await expect(chip).toBeVisible(); await expect.poll(async () => (await box(page.locator('aside'))).top).toBeLessThan(500); const top0 = (await box(chip)).top;
+  await page.evaluate(() => { const q = document.getElementById('quickres'); q.classList.remove('on'); q.querySelectorAll('*').forEach(e => { e.textContent = ''; }); });
+  const row = page.locator('#sheetpane .ch-row[data-key="skill:arcana"]'); await row.evaluate(e => e.scrollIntoView({ block: 'center' }));
+  expect((await box(chip)).bottom).toBeLessThan(top0);   // gone up with the page
+  await row.locator('.ch-zap').click();
+  const card = page.locator('#quickres'); await expect(card).toBeVisible(); await expect(card).toContainText('Arcana');
+  const undo = page.locator('#undotoast'); await expect(undo).toBeVisible(); expect((await box(card)).bottom).toBeLessThanOrEqual((await box(undo)).top);   // the Undo line does not cover the result
+  await page.screenshot({ path: 'test-results/shots/lastroll.png' });
 });
 
 test('renaming initiative rows by clicking from one name to the next keeps every rename (DM reports, rounds 6 and 7)', async ({ app, page }) => {
