@@ -1,0 +1,541 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Table on the phone: map, log, party (PD-457 mockup)</title>
+<meta name="claude:search" content="A tappable phone mockup of a D&amp;D encounter table: map on top, an action log with icons and colours under it, the party at the bottom. Pick a state (my turn, watching, DM call, map editing, roll a scene) and tap through moving, attacking, casting, undoing and painting the map. Dark, game-table look.">
+<style>
+/* the app's own table colours (lib/game_table/src/table.css) */
+:root{color-scheme:dark;--bg:#14161a;--card:#1d2026;--line:#2d323b;--fg:#e8eaee;--mut:#a2a9b5;--acc:#6aa9ff;--ok:#5ad08a;--ctl:#252932;--gold:#ffd166;--amber:#c8963c;--us:#9ecbff;--them:#ff9f8f;--top:46px;--mid:150px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#0b0c0f;color:var(--fg);font:16px/1.35 system-ui,-apple-system,sans-serif;overflow:hidden;overscroll-behavior:none}
+button,select,input{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
+[hidden]{display:none!important}
+#page{display:flex;flex-direction:column;height:100vh;height:100dvh}
+#picker{flex:none;display:flex;gap:6px;align-items:center;padding:4px 6px;background:#0b0c0f;border-bottom:1px solid var(--line)}
+#picker select{flex:1;min-width:0;height:40px;border-radius:8px;border:1px solid var(--line);background:var(--ctl);padding:0 8px;font-size:15px}
+#picker button{flex:none;height:40px;min-width:40px;border-radius:8px;border:1px solid var(--line);background:var(--ctl);padding:0 10px;font-size:14px}
+#work{flex:1;min-height:0;display:flex;justify-content:center;position:relative}
+#stage{position:relative;width:100%;max-width:480px;height:100%;overflow:hidden;background:#000;user-select:none;-webkit-user-select:none}
+#guide{position:absolute;z-index:50;left:8px;right:8px;top:6px;background:#171b23;border:1px solid #4a5468;border-radius:12px;padding:12px 14px;font-size:15px;box-shadow:0 8px 24px #000a}
+#guide h2{margin:0 0 6px;font-size:17px}#guide ol{margin:0;padding-left:20px}#guide li{margin:5px 0}
+#widebtn{display:none}
+/* map */
+#map{position:absolute;inset:0;overflow:hidden;touch-action:none;background:#050608}
+#world{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
+#world.ease{transition:transform .45s ease}
+#ground,#over{position:absolute;left:0;top:0;pointer-events:none}
+.disc{display:grid;place-items:center;border-radius:50%;font:700 13px/1 system-ui;color:#fff;text-shadow:0 1px 2px #000a}
+.tok{position:absolute;left:0;top:0;width:40px;height:40px;padding:0;border:0;background:none;transition:transform .16s linear,opacity .3s}
+.tok .disc{position:absolute;inset:3px;font-size:14px;border:2px solid #0008}
+.tok.foe .disc{box-shadow:0 0 0 2.5px #ff4a4a}
+.tok.active::before{content:'';position:absolute;inset:0;background:#ffd16655;outline:3px solid var(--gold);outline-offset:-2px;border-radius:6px}
+.tok.sel::after{content:'';position:absolute;inset:-1px;border:2px dashed #fff;border-radius:8px}
+.tok.hid .disc{opacity:.75;box-shadow:none;outline:2px dashed #c9a0ff;outline-offset:1px}
+.tok.down{opacity:.35;filter:grayscale(1)}
+.tok .badge{position:absolute;right:-3px;top:-4px;width:18px;height:18px;border-radius:50%;background:#14161a;border:1px solid #fff8;font-size:10px;line-height:16px;text-align:center}
+.hpb{display:block;height:5px;background:#4a4f5c;border:1px solid #000}.hpb i{display:block;height:100%;background:#3fae5a}.hpb.half i{background:#e0a02a}.hpb.low i{background:#e0483a}
+.tok .hpb{position:absolute;left:4px;right:4px;bottom:0}
+.tok .die{position:absolute;left:10px;top:-22px;width:20px;height:20px;animation:spin .5s linear infinite}
+.tok.rage .disc,.tok.rage .badge{animation:rage .09s linear infinite}
+.tok.strike .disc{animation:strike .28s ease-out}
+@keyframes rage{0%{transform:translate(-2px,1px) rotate(-5deg)}50%{transform:translate(2px,-1px) rotate(5deg)}100%{transform:translate(-1px,-2px) rotate(-3deg)}}
+@keyframes strike{40%{transform:translate(var(--dx),var(--dy)) scale(1.1)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+.pop{position:absolute;z-index:6;font:800 20px/1 system-ui;color:#ff8f8f;text-shadow:0 0 3px #000,0 1px 4px #000;pointer-events:none;animation:drift 1.3s ease-out forwards}.pop.heal{color:#7fe3a4}.pop.miss{color:#fff;font-size:15px}
+@keyframes drift{to{transform:translateY(-34px);opacity:0}}
+.nohp .tok .hpb,.nobadge .tok .badge{display:none}
+#frame{position:absolute;inset:var(--top) 0 0;pointer-events:none;border:3px solid transparent;z-index:2}#frame.see{border-color:#7cc4ff}#frame.edit{border-color:var(--amber)}
+#stage.paused #world{filter:brightness(.5)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01s!important;transition-duration:.01s!important}}
+/* top line: whose turn, take over, pause, menu */
+#top{position:absolute;z-index:10;left:0;right:0;top:0;height:var(--top);display:flex;align-items:center;gap:5px;padding:0 4px;background:var(--bg);border-bottom:1px solid var(--line)}
+#turn{flex:1;min-width:0;height:44px;text-align:left;padding:0 6px;border:0;background:none;border-radius:8px}
+#turn b,#turn span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#turn b{font-size:16px;line-height:20px}#turn span{font-size:14px;line-height:17px;color:var(--mut)}
+#take{flex:none;height:40px;max-width:112px;padding:0 9px;border-radius:9px;border:1px solid #47618a;background:#1c2a3f;font-size:14px;line-height:16px;font-weight:600}#take small{display:block;font-size:14px;line-height:16px;color:var(--us);font-weight:400;overflow:hidden;text-overflow:ellipsis}
+.ico{flex:none;width:42px;height:40px;border-radius:9px;font-size:18px;background:var(--ctl);border:1px solid var(--line);position:relative;padding:0}
+.ico svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block;margin:auto}
+.ico i{position:absolute;right:-3px;top:-4px;min-width:19px;height:19px;border-radius:10px;background:var(--gold);color:#1a1405;font:700 13px/19px system-ui}
+#stage.setup #top,#stage.setup #deck{background:#241d10;border-color:var(--amber)}
+/* the deck: log and actions share one fixed height, the party is under them and never moves */
+#deck{position:absolute;z-index:10;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+#mid{height:var(--mid);display:flex;flex-direction:column;overflow:hidden}
+#deck.short #mid{height:44px}
+#log{flex:1;min-height:0;overflow:hidden;padding:0 6px;touch-action:none}
+.ev{display:flex;align-items:center;gap:7px;width:100%;height:27px;padding:0 2px 0 5px;border:0;border-left:4px solid #5a6273;background:none;text-align:left;font-size:15px;line-height:18px;color:#c9cdd5}
+.ev.us{border-left-color:#5f9ff0}.ev.them{border-left-color:#ff5a4a;border-left-style:double}.ev.dm{border-left-color:var(--gold)}
+.ev .ic{flex:none;width:22px;height:22px;border-radius:6px;background:#2b3140;display:grid;place-items:center;font-size:13px;line-height:1}
+.ev .tx{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ev .n{flex:none;font-weight:800;font-size:16px;font-variant-numeric:tabular-nums}.ev .n.dmg{color:#ff8f8f}.ev .n.heal{color:#7fe3a4}.ev .n.no{color:var(--mut);font-weight:500;font-size:14px}
+.ev b.u{color:var(--us);font-weight:600}.ev b.t{color:var(--them);font-weight:600}
+.ev.first{margin-top:4px;box-shadow:0 -1px 0 #363c47}
+.now1{display:flex;align-items:center;height:42px;border-bottom:1px solid var(--line)}
+.now1 .ev{flex:1;min-width:0;height:40px;font-size:16px;color:var(--fg)}.now1 .ev .tx{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.now1 .ev .ic{width:27px;height:27px;font-size:16px}.now1 .ev .n{font-size:20px}.now1 .ev .n.no{font-size:14px}
+.now1.new .ev{animation:arrive .3s ease-out}@keyframes arrive{from{background:#ffffff26;transform:translateY(-8px)}}
+#undo{flex:none;height:40px;border:0;background:none;color:#a9cbff;font-size:14px;padding:0 4px 0 8px;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
+.rd{display:flex;align-items:center;gap:8px;height:20px;font-size:14px;line-height:20px;color:var(--mut)}.rd::before,.rd::after{content:'';flex:1;height:1px;background:#4a5262}
+#act{flex:none;height:107px;padding:3px 6px 6px;border-top:0}
+#act.mine{background:#ffd16618}#act.need{background:#4a390f}
+#hint{height:42px;display:flex;align-items:center;gap:8px;font-size:15px;line-height:19px}
+#hint .ht{flex:1;min-width:0;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}#hint .ht span{color:#c3c8d1;font-size:14px}
+#hint .flag{flex:none;width:28px;height:28px;border-radius:50%;text-align:center;font:800 19px/28px system-ui;color:#1a1405;background:var(--gold)}
+#btns{display:flex;gap:6px;height:50px}
+#btns button,.foot button{flex:1 1 0;min-width:0;height:50px;padding:0 3px;border-radius:10px;border:1px solid #3a414d;background:var(--ctl);font-size:15px;line-height:1.1;overflow:hidden}
+#btns button.p,.foot button.p{background:var(--acc);border-color:var(--acc);color:#07101f;font-weight:700}
+#btns button.w{flex:1.75 1 0}
+button small{display:block;font-size:14px;font-weight:400;color:var(--mut)}
+button:disabled{opacity:.5;cursor:default}
+/* party */
+#party{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:4px;padding:4px;border-top:1px solid var(--line);background:#0f1114}
+.mem{position:relative;height:54px;padding:3px 5px;border-radius:9px;border:1px solid #363c47;background:var(--card);text-align:left;font-size:14px;line-height:18px;min-width:0}
+.mem .nm{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}.mem .hpb{height:8px;border-radius:4px;overflow:hidden;margin:2px 0 1px}
+.mem .st{display:flex;justify-content:space-between;gap:2px;color:#c9cdd5;white-space:nowrap;overflow:hidden}
+.mem.up{border:2px solid var(--gold);padding:2px 4px;background:#3a3220}.mem.up::before{content:'';position:absolute;left:50%;top:-9px;margin-left:-8px;border:8px solid transparent;border-top:0;border-bottom-color:var(--gold)}
+.mem.sel{outline:2px dashed #fff;outline-offset:-4px}.mem.down{opacity:.6}.mem.ally{border-style:dashed;border-color:#7cc4ff}.mem .me{color:var(--gold);font-weight:700}
+.mem .nm i{font-style:normal;font-size:12px;margin-right:3px}
+.mem.one{display:grid;grid-template-columns:1fr 1fr;column-gap:12px;align-items:center}.mem.one .hpb{margin:0}.mem.one .st{grid-column:1/-1}
+.mem.add{text-align:center;border-style:dashed;color:#c9cdd5}
+/* edit mode: the toolbar unfurls between the top line and the map; the log and party fold away, so the map keeps its room */
+#tools{position:absolute;z-index:9;left:0;right:0;top:var(--top);background:#241d10;border-bottom:2px solid var(--amber);animation:unfurl .22s ease-out}
+@keyframes unfurl{from{clip-path:inset(0 0 100% 0);transform:translateY(-14px)}to{clip-path:inset(0)}}
+#tl{display:grid;grid-template-columns:repeat(8,minmax(40px,1fr))}
+#tl button{height:46px;padding:0;border:0;border-bottom:4px solid transparent;background:none;min-width:40px}
+#tl svg{width:24px;height:24px;display:block;margin:auto;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#tl button[aria-pressed=true]{background:#4a390f;border-bottom-color:var(--gold);color:var(--gold)}
+#pal{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;padding:4px;height:100px;align-content:start}
+#pal button{position:relative;height:44px;min-width:0;padding:0;border:1px solid #6b5a35;border-radius:7px;font-size:14px;line-height:1;color:#fff;text-shadow:0 0 3px #000,0 0 3px #000,0 1px 2px #000;overflow:hidden}
+#pal button.gate{box-shadow:inset 0 0 0 4px #0000,inset 0 0 0 6px #d8b36a}
+#pal button[aria-pressed=true]{outline:3px solid var(--gold);outline-offset:-1px;font-weight:700}
+#pal button[aria-pressed=true]::after{content:'✓';position:absolute;right:2px;top:1px;width:16px;height:16px;border-radius:50%;background:var(--gold);color:#1a1405;font:700 13px/16px system-ui;text-shadow:none}
+#pal.opts{display:flex;flex-direction:column;gap:4px}#pal.opts .o{display:flex;gap:4px;height:44px}#pal.opts button{flex:1 1 0;background:var(--ctl);font-size:15px;text-shadow:none}#pal.opts p{margin:0;padding:3px 6px;font-size:14px;color:#d9d2c2}
+#stage.edit #log,#stage.edit #party{display:none}#stage.edit #mid{height:58px}#stage.edit #act{height:58px;padding:4px 6px;display:flex;gap:6px;align-items:center}
+#stage.edit #hint{flex:1;min-width:0;height:44px}#stage.edit #btns{flex:none;height:46px}#stage.edit #btns button{flex:none;width:46px;height:46px;font-size:21px}#stage.edit #btns button.p{width:74px;font-size:16px}
+/* sheets */
+#veil{position:absolute;z-index:19;inset:var(--top) 0 0;border:0;background:#0005;width:100%}
+#sheet{position:absolute;z-index:20;left:0;right:0;bottom:0;max-height:68%;display:flex;flex-direction:column;background:var(--card);border-top:1px solid #4a5468;border-radius:16px 16px 0 0;box-shadow:0 -8px 24px #000a;animation:up .16s ease-out}
+#sheet.tall{max-height:calc(100% - var(--top) - 14px)}
+@keyframes up{from{transform:translateY(40px);opacity:.4}}
+.head{flex:none;position:relative;display:flex;align-items:center;gap:4px;padding:10px 6px 4px;touch-action:none;cursor:grab}
+.head::before{content:'';position:absolute;left:50%;top:5px;width:44px;height:4px;margin-left:-22px;border-radius:2px;background:#5a6273}
+.head h2{flex:1;min-width:0;margin:0;font-size:18px;line-height:22px;outline:0}
+.x{flex:none;width:44px;height:44px;border:0;background:none;border-radius:10px;font-size:22px}
+.body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:2px 12px 12px}
+.foot{flex:none;display:flex;gap:6px;padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line)}.foot .w{flex:1.7 1 0}
+.waits{margin:0 8px 6px;padding:4px 4px 4px 10px;border-radius:8px;background:#4a390f;display:flex;align-items:center;gap:8px;font-size:14px}.waits span{flex:1}.waits button{height:40px;border:0;background:none;color:var(--gold);text-decoration:underline}
+.grp{margin:10px 0 4px;font-size:14px;font-weight:600;color:var(--mut)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px}
+.grid button,.li{min-height:48px;border-radius:10px;border:1px solid var(--line);background:var(--ctl);padding:6px 10px;text-align:left;font-size:15px;line-height:1.2;min-width:0}
+.grid button small,.li small{line-height:1.2;margin-top:2px}
+.li{display:flex;width:100%;align-items:center;gap:10px;margin:0 0 6px}.li .g{flex:1;min-width:0}.li .r{flex:none;color:var(--mut);font-size:14px}.li.plain{background:none}
+.li.now{box-shadow:inset 4px 0 0 var(--gold)}
+.li .disc{flex:none;width:32px;height:32px}.li .disc.foe{box-shadow:0 0 0 2px #ff4a4a}
+.li .d{flex:none;width:66px;height:42px;border-radius:8px;border:1px solid #4a5468;background:#14161a;font-size:14px;padding:0 4px}.li .d.roll{animation:rage .1s linear infinite}
+.li .txt{flex:1;min-width:0;min-height:42px;border:0;background:none;text-align:left;padding:0;font-size:15px}
+.big{font-size:30px;font-weight:700;text-align:center;margin:2px 0}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chips button{height:44px;min-width:44px;padding:0 13px;border-radius:22px;border:1px solid var(--line);background:var(--ctl);font-size:15px}.chips button[aria-pressed=true]{background:#33405e;border-color:var(--acc);font-weight:600}
+.sw{display:flex;align-items:center;width:100%;min-height:46px;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;font-size:15px;padding:4px 2px}.sw .g{flex:1}.sw i{flex:none;font-style:normal;min-width:52px;text-align:center;border-radius:14px;padding:3px 8px;background:#2b3140;color:var(--mut);font-size:14px}.sw[aria-checked=true] i{background:#2f6b4a;color:#fff}
+.body .hpb{height:10px;border-radius:5px;overflow:hidden;margin:4px 0 8px}
+.mut{color:var(--mut);font-size:14px}p{margin:4px 0 8px}
+.body .ev{height:auto;min-height:40px;font-size:15px}.body .ev .tx{white-space:normal}.body .ev .ic{width:26px;height:26px;font-size:15px}.body .rd{margin:8px 0 2px;height:22px}
+.body .ev.gone .tx,.body .ev.gone .n{text-decoration:line-through;opacity:.6}
+.body .turn{margin:8px 0 0;font-size:14px;color:var(--mut)}
+.det{margin:0 0 6px 41px;padding:6px 10px;border-radius:8px;background:#14161a;font-size:14px;line-height:1.4}.det button{height:40px;border:0;background:none;color:#a9cbff;text-decoration:underline;padding:0}
+input.f{width:100%;min-width:0;height:46px;border-radius:10px;border:1px solid var(--line);background:#14161a;padding:0 12px;font-size:16px}
+@media (min-width:900px){
+ #work{gap:28px;padding:20px;align-items:center}
+ #stage{width:390px;height:min(700px,100%);border:1px solid var(--line);border-radius:18px;flex:none}
+ #guide{position:static;display:block!important;width:300px;flex:none;box-shadow:none;background:none;border:0}
+ #helpbtn{display:none}#widebtn{display:block}
+ /* wide panel: the same three parts, the log and party beside the map; sheets open over that column, never over the map */
+ #stage.wide{width:min(880px,calc(100vw - 390px));max-width:none}
+ #stage.wide #map,#stage.wide #frame,#stage.wide #tools{right:350px}#stage.wide #pal{height:auto}
+ #stage.wide.edit #party{display:grid}#stage.wide.edit #mid{flex:none;height:58px}#stage.wide.edit #deck{justify-content:space-between}
+ #stage.wide #deck{left:auto;width:350px;top:var(--top);display:flex;flex-direction:column;border-left:1px solid var(--line)}#stage.wide #mid{flex:1;height:auto;min-height:0}
+ #stage.wide #sheet{left:auto;width:350px;top:var(--top);max-height:none;border-radius:0;box-shadow:none;border-left:1px solid var(--line)}#stage.wide #veil{display:none}
+}
+@media (max-width:350px){#btns button,.foot button{font-size:14px}#btns{gap:4px}.grid button{padding:6px 8px}.mem{padding:3px 4px}.mem.up{padding:2px 3px}#party{gap:3px;padding:4px 3px}.mem:not(.one) .mx{display:none}.mem .nm{letter-spacing:-.4px}.mem .nm i{margin-right:1px;font-size:11px}#take{padding:0 6px}}
+</style>
+</head>
+<body>
+<div id="page">
+ <div id="picker"><select id="scn" aria-label="Mockup state"></select><button id="helpbtn" aria-label="What to try here">Try</button><button id="again" aria-label="Start this state again">↻</button><button id="widebtn">Wide panel</button><button id="hidepick" aria-label="Hide this mockup bar">✕</button></div>
+ <div id="work">
+  <div id="stage">
+   <div id="map" role="group" aria-label="Map"><div id="world"><canvas id="ground"></canvas><canvas id="over"></canvas><div id="toks"></div></div></div>
+   <div id="frame"></div>
+   <div id="top"></div>
+   <div id="tools" role="toolbar" aria-label="Map tools" hidden></div>
+   <div id="deck"><div id="mid"><div id="log" role="log" aria-label="What happened, newest first"></div><div id="act" role="region" aria-label="Now" hidden></div></div><div id="party" role="group" aria-label="Party"></div></div>
+   <button id="veil" aria-label="Back to the map" hidden></button>
+   <div id="sheet" role="dialog" hidden></div>
+  </div>
+  <div id="guide" hidden></div>
+ </div>
+</div>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), C=40, W=12, H=17;
+const ICON={Barbarian:'🪓',Fighter:'⚔️',Wizard:'🧙',Cleric:'🙏',Rogue:'🗡️',Ranger:'🏹',Captive:'🕊️'};
+const COND={Prone:'🔻',Poisoned:'🤢',Grappled:'✊',Stunned:'💫',Raging:'🔥',Dodging:'🌀'};
+const COL={'.':'#2a2f3a','#':'#0b0c0f',r:'#5a4a2a',w:'#1f4f7a',h:'#33506b',t:'#2b4560',D:'#8a6a2a',O:'#3f6a45',L:'#9a3a3a'};   /* COLORS in src/map/mappane.js */
+/* the palette: [key, name on the swatch, full name, swatch background] */
+const PAL=[['.','Floor','Floor'],['#','Wall','Wall'],['r','Rough','Rough ground'],['w','Water','Water'],['h','½ cov','Half cover'],['t','¾ cov','Three-quarters cover'],['D','Door','Door'],['O','Open','Open door'],['L','Lock','Locked door'],['S','Secret','Secret door'],['fog','Dark','Dark: players do not see it'],['lit','Light','Light: players see it']];
+const swatch=k=>({r:'repeating-linear-gradient(45deg,#5a4a2a 0 7px,#6d5a34 7px 9px)',w:'repeating-linear-gradient(0deg,#1f4f7a 0 8px,#2c6699 8px 10px)',h:'linear-gradient(0deg,#33506b 50%,#2a2f3a 50%)',t:'linear-gradient(0deg,#2b4560 75%,#2a2f3a 75%)',S:'#2f2540',fog:'repeating-linear-gradient(135deg,#000 0 8px,#17191f 8px 12px)',lit:'#59616f'}[k]||COL[k]);
+const TOOLS=[['brush','Brush','M4 20c3 0 5-1 5-4a3 3 0 0 0-4-2c-2 1 0 4-3 5M10 14L20 4M9 13l3 3'],['line','Line','M5 19L19 5M3 19h4M17 5h4'],['box','Box','M4 5h16v14H4z'],['fill','Fill an area','M5 11l7-7 7 7-7 7zM5 11h14M20 15c1 2 1.5 3 0 4-1.5-1-1-2 0-4'],['erase','Erase, back to floor','M8 19l-5-5 9-9 7 7-7 7zM8 9l7 7M8 19h13'],['entry','Way in or out','M12 3h8v18h-8M3 12h11M10 8l4 4-4 4'],['who','Characters and monsters','M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-5 3-7 8-7s8 2 8 7'],['files','Whole map: new, saved, picture','M4 7h16M4 12h16M4 17h10']];
+const TAV=['############','#....#.....#','#....#.....#','#....D.....#','#....#..hh.#','###D##.....#','#..........#','#.hh.......#','#.hh....hh.#','#.......hh.#','#..........#','#....hh....#','#....hh....#','#..........#','#####O######','#..........#','############'];
+const hue=s=>{let h=0;for(const c of s)h=(h*31+c.charCodeAt(0))%360;return `hsl(${h} 50% 45%)`};
+const rnd=n=>1+Math.floor(Math.random()*n), clone=o=>JSON.parse(JSON.stringify(o)), cap=s=>s[0].toUpperCase()+s.slice(1), list=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a.at(-1);
+const dice=(n,s,m=0)=>{let t=m;for(let i=0;i<n;i++)t+=rnd(s);return t}, dstr=d=>`${d[0]}d${d[1]}${d[2]?'+'+d[2]:''}`;
+const PC={
+ vex:{name:'Vex',cls:'Barbarian',hp:32,max:32,ac:14,weapon:'Greataxe',bonus:5,dmg:[1,12,3],reach:5},
+ thorn:{name:'Thorn',cls:'Fighter',hp:24,max:28,ac:17,weapon:'Longsword',bonus:5,dmg:[1,8,3],reach:5,who:'Ben'},
+ otto:{name:'Ottoline',cls:'Wizard',hp:18,max:18,ac:12,weapon:'Fire Bolt',bonus:5,dmg:[1,10,0],reach:120},
+ bram:{name:'Bram',cls:'Cleric',hp:20,max:24,ac:16,weapon:'Mace',bonus:4,dmg:[1,6,2],reach:5},
+ pip:{name:'Pip',cls:'Rogue',hp:13,max:21,ac:15,weapon:'Shortsword',bonus:6,dmg:[1,6,4],reach:5},
+ sana:{name:'Sana',cls:'Ranger',hp:25,max:25,ac:15,weapon:'Longbow',bonus:6,dmg:[1,8,3],reach:150},
+ tam:{name:'Old Tam',cls:'Captive',hp:5,max:9,ac:10,weapon:'Fists',bonus:1,dmg:[1,1,0],reach:5,ally:1}};
+const FOE={hp:15,max:15,ac:13,weapon:'Axe',bonus:4,dmg:[1,6,1],reach:5};
+const SPELLS=[
+ {id:'shatter',name:'Shatter',lv:2,shape:'ball',r:2,dc:13,dmg:[3,8,0],what:'10 ft ball, within 60 ft'},
+ {id:'hands',name:'Burning Hands',lv:1,shape:'cone',r:3,dc:13,dmg:[3,6,0],what:'15 ft cone from you'},
+ {id:'bolt',name:'Fire Bolt',lv:0,what:'One target, 120 ft'},{id:'shield',name:'Shield',lv:1,no:'Only as a reaction, when you are hit',what:''}];
+
+let G,U,run=0,cam={x:0,y:0,z:1};
+const tok=(id,o,x,y)=>({id,side:PC[id]?'pc':'foe',conds:[],...o,x,y});
+function game(places,o={}){const T={};for(const [id,x,y,extra] of places){const b=PC[id]||{...FOE,name:cap(id.replace(/(\d)/,' $1'))};T[id]={...tok(id,b,x,y),...(extra||{})}}
+ return {label:'The Gilded Tankard',cells:TAV.map(r=>[...r]),secret:['5,1'],entries:[{x:6,y:15,name:'Front door'}],fog:o.fog||[],T,order:[...(o.order||places.map(p=>p[0]))],turn:o.turn||0,round:o.round||1,used:{ft:0,action:false,bonus:false},react:{},loot:o.loot||[],log:o.log||[],slots:{1:4,2:2},over:'',free:!!o.free}}
+const act=()=>G.free||G.over||U.setup?null:G.T[G.order[G.turn]], held=id=>U.held.includes(id), mine=()=>{const a=act();return a&&!a.down&&held(a.id)?a:null};
+const sees=()=>U.dm&&!U.asPlayer, at=(x,y)=>Object.values(G.T).find(t=>t.x===x&&t.y===y&&!t.down&&(!t.hidden||sees()));
+const cell=(x,y)=>(G.cells[y]||[])[x]||'#', dist=(a,b)=>Math.max(Math.abs(a.x-b.x),Math.abs(a.y-b.y))*5;
+const foes=t=>Object.values(G.T).filter(o=>o.side!==t.side&&!o.down&&!o.hidden), live=s=>Object.values(G.T).filter(t=>t.side===s&&!t.down);
+const nearest=t=>foes(t).sort((a,b)=>dist(t,a)-dist(t,b))[0];
+function path(t,X,Y,near){const k=(x,y)=>x+','+y,prev={[k(t.x,t.y)]:null},q=[[t.x,t.y]],goal=(x,y)=>near?Math.max(Math.abs(x-X),Math.abs(y-Y))===1:x===X&&y===Y;
+ while(q.length){const [x,y]=q.shift();if(goal(x,y)){const out=[];let c=[x,y];while(c&&k(...c)!==k(t.x,t.y)){out.unshift({x:c[0],y:c[1]});c=prev[k(...c)]}return out}
+  for(const [dx,dy] of [[0,1],[1,0],[0,-1],[-1,0],[1,1],[1,-1],[-1,1],[-1,-1]]){const a=x+dx,b=y+dy;if(k(a,b) in prev||!(cell(a,b)&&'.Orw'.includes(cell(a,b)))||at(a,b)||(dx&&dy&&(cell(a,y)==='#'||cell(x,b)==='#')))continue;prev[k(a,b)]=[x,y];q.push([a,b])}}
+ return null}
+const speed=()=>U.dash?60:30, left=()=>Math.max(0,speed()-G.used.ft);
+
+/* ---------- the log: events, not strings ----------
+ {k: kind, a: who, t: to whom, n: the number that matters, w: words, x: detail, dm: detail only the DM reads} */
+const KIND={move:['👣','ft'],hit:['⚔️','dmg'],shot:['🏹','dmg'],crit:['💥','dmg'],miss:['🛡️','no'],spell:['✨',''],burn:['💥','dmg'],save:['💪','dmg'],heal:['💚','heal'],down:['💀',''],dsave:['🎲','no'],door:['🚪',''],loot:['💎',''],check:['🎲','no'],dm:['⚖️',''],cond:['💫',''],guard:['🌀',''],talk:['💬',''],rest:['🌙',''],xp:['⭐','no'],map:['🖌️','no'],back:['↶',''],join:['➕','no']};
+function put(e,un){G.log.push({...e,r:G.round,tn:G.free||G.over?0:G.round*100+G.turn,by:act()?act().id:'',undo:un?un.label:'',id:(U.eid=(U.eid||100)+1)});U.undo=un?{...un,at:Date.now()}:null;U.fresh=Date.now();draw()}
+const say=(w,un)=>put({k:'talk',w},un);
+const FOENAME={orc1:'Orc 1',orc2:'Orc 2',orc3:'Orc 3',orc4:'Orc 4'},nm=id=>{const t=G.T[id]||PC[id]||(FOENAME[id]&&{side:'foe',name:FOENAME[id]});return t?`<b class="${(t.side||'pc')==='pc'?'u':'t'}">${t.name}</b>`:''};
+const side=e=>e.k==='dm'||e.k==='map'?'dm':e.a?((G.T[e.a]||{side:'pc'}).side==='pc'?'us':'them'):'';
+function words(e){const a=nm(e.a),t=nm(e.t);switch(e.k){case'move':return`${a} moves`;case'hit':case'shot':return`${a} hits ${t}`;case'crit':return`${a} hits ${t} hard`;case'miss':return`${a} misses ${t}`;case'spell':return`${a} casts ${e.w}`;case'burn':return`${t} is caught in it`;case'save':return`${t} saves, half`;case'heal':return e.a&&e.a!==e.t?`${a} heals ${t}`:`${t} ${e.w||'heals'}`;case'down':return`${t} falls`;default:return(e.a?a+' ':'')+(e.w||'')}}
+const num=e=>{const c=KIND[e.k][1];return e.n===undefined?(e.k==='miss'?'<span class="n no">miss</span>':''):`<span class="n ${c==='ft'?'no':c}">${c==='dmg'?'−'+e.n:c==='heal'?'+'+e.n:c==='ft'?e.n+' ft':e.n}</span>`};
+const line=(e,cls='')=>`<button class="ev ${side(e)} ${cls}" data-do="line:${e.id}"><span class="ic" aria-hidden="true">${KIND[e.k][0]}</span><span class="tx">${words(e)}</span>${num(e)}</button>`;
+/* on the main screen a move is tucked away once the same creature has done something else that turn */
+const shown=()=>{const l=G.log.filter(e=>!e.gone);return l.filter((e,i)=>!(e.k==='move'&&l.slice(i+1,i+4).some(f=>f.a===e.a&&f.tn===e.tn))).reverse()};
+function drawLog(){const l=shown(),und=U.undo&&Date.now()-U.undo.at<15000&&U.undo.at;const h=l.length?`<div class="now1 ${Date.now()-U.fresh<300?'new':''}">${line(l[0])}${und?`<button id="undo" data-do="undo" aria-label="Undo ${U.undo.label}">Undo</button>`:''}</div>`+l.slice(1,30).map((e,i)=>{const p=l[i];return(p.r!==e.r&&e.r?`<div class="rd">Round ${e.r}</div>`:'')+line(e,p.tn!==e.tn&&p.r===e.r?'first':'')}).join(''):`<div class="now1"><span class="mut" style="padding-left:8px">${U.setup?'A new adventure':'Nothing has happened yet'}</span></div>`;
+ const key=l.map(e=>e.id).join()+!!und+(U.undo?U.undo.label:'');if($('log').dataset.k!==key){$('log').dataset.k=key;$('log').innerHTML=h}}
+const before=label=>({label,snap:clone({G,dash:U.dash})});
+function undo(){const u=U.undo;if(!u)return;run++;const log=G.log;G=u.snap.G;U.dash=u.snap.dash;const old=new Set(G.log.map(e=>e.id));G.log=log.map(e=>old.has(e.id)?e:{...e,gone:1});U.sel=U.path=U.aim=U.thing=null;U.prompts=[];U.undo=null;paint();put({k:'back',w:`Taken back: ${u.label}`});go()}
+
+/* ---------- the clock: bots play whoever is not held ---------- */
+const must=()=>U.prompts.some(p=>p.must);
+const wait=async(ms,my)=>{let t=ms/(U.fast?2:1);while(t>0||U.paused||must()){await new Promise(r=>setTimeout(r,60));if(my!==run)throw 0;if(!U.paused&&!must())t-=60}};
+async function go(){const my=++run;try{while(!G.free&&!G.over&&!U.setup&&!U.edit){
+  const a=act();if(a.down){next();continue}
+  draw();follow(a);if(U.waitFor===a.id||mine())return;
+  await wait(900,my);if(mine())return draw();
+  const tg=nearest(a);if(!tg){check();continue}
+  const hurt1=a.id==='bram'&&live('pc').find(t=>t.hp/t.max<.5&&dist(a,t)<=60);
+  if(hurt1){const n=dice(1,8,3);heal(hurt1,n);put({k:'heal',a:a.id,t:hurt1.id,n,x:`Healing Word, level 1: 1d8+3 = ${n}.`})}
+  else if(!a.ally){if(dist(a,tg)>a.reach){const p=path(a,tg.x,tg.y,true)||[];if(p.length){const q=p.slice(0,6);await walk(a,q,my);put({k:'move',a:a.id,n:q.length*5});if(mine())return draw()}}
+   await wait(500,my);if(mine())return draw();if(dist(a,tg)<=a.reach){await strike(a,tg,my);if(G.over)break}}
+  else put({k:'guard',a:a.id,w:'keeps out of the way'});
+  await wait(1200,my);if(mine())return draw();next();
+ }}catch(e){if(e!==0)throw e}draw()}
+function next(){do{G.turn=(G.turn+1)%G.order.length;if(!G.turn)G.round++}while(G.T[G.order[G.turn]].down);G.used={ft:0,action:false,bonus:false};U.dash=false;U.sel=U.path=U.aim=null;U.panned=false}
+function check(){if(!live('foe').filter(t=>!t.hidden).length){G.over='won';U.sel=null}else if(!live('pc').length)G.over='lost'}
+async function walk(t,p,my){for(const c of p){t.x=c.x;t.y=c.y;G.used.ft+=5;drawToks();follow(t);await new Promise(r=>setTimeout(r,170));if(my!==undefined&&my!==run)throw 0}drawOver()}
+const shake=async(id,ms)=>{const el=$('t-'+id);if(!el)return;el.classList.add('rage');el.insertAdjacentHTML('beforeend','<svg class="die" viewBox="0 0 20 20"><path d="M10 1l8 5v8l-8 5-8-5V6z" fill="#ffd166" stroke="#000"/><path d="M10 5l5 8H5z" fill="none" stroke="#5a4310"/></svg>');await new Promise(r=>setTimeout(r,ms));el.classList.remove('rage');el.querySelector('.die')?.remove()};
+async function strike(a,tg,my,un,react){await shake(a.id,650);if(my!==undefined&&my!==run)throw 0;const el=$('t-'+a.id);
+ if(el&&dist(a,tg)<=5){el.style.setProperty('--dx',Math.sign(tg.x-a.x)*16+'px');el.style.setProperty('--dy',Math.sign(tg.y-a.y)*16+'px');el.classList.add('strike');setTimeout(()=>el.classList.remove('strike'),300)}
+ await new Promise(r=>setTimeout(r,130));if(!react)G.used.action=true;
+ const d=rnd(20),r=d+a.bonus,hit=d===20||r>=tg.ac-(a.side==='pc'?2:0),n=dice(...a.dmg)+(d===20?dice(a.dmg[0],a.dmg[1]):0),far=a.reach>5;
+ const x=`${a.weapon}: ${d} on the die + ${a.bonus} = ${r}, ${hit?'hits':'misses'}.${hit?` Damage ${dstr(a.dmg)}${d===20?', dice twice':''} = ${n}.`:''}`,dm=`Armour ${tg.ac}. ${tg.name}: ${tg.hp} HP before${hit?`, ${Math.max(0,tg.hp-n)} after`:''}.`;
+ if(hit)hurt(tg,n);else pop(tg,'miss','miss');put({k:!hit?'miss':d===20?'crit':far?'shot':'hit',a:a.id,t:tg.id,...(hit?{n}:{}),x,dm},un);if(tg.down){put({k:'down',t:tg.id,a:tg.side==='pc'?'':a.id},un)}check();draw()}
+function hurt(t,n){t.hp=Math.max(0,t.hp-n);t.down=t.hp<=0;pop(t,'−'+n)}function heal(t,n){t.hp=Math.min(t.max,t.hp+n);t.down=false;pop(t,'+'+n,'heal')}
+function pop(t,s,cls=''){const d=document.createElement('div');d.className='pop '+cls;d.textContent=s;d.style.left=t.x*C+6+'px';d.style.top=t.y*C-6+'px';$('toks').append(d);setTimeout(()=>d.remove(),1300)}
+
+/* ---------- drawing ---------- */
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+const tone=t=>t.hp/t.max>.5?'':t.hp/t.max>.25?'half':'low', rough=t=>['badly hurt','hurt','unharmed'][Math.max(0,Math.min(2,Math.ceil(t.hp/t.max*3)-1))];
+const bg=t=>t.side==='foe'?'#7a4a3a':hue(t.name), ini=t=>t.side==='foe'?t.name[0]+(t.name.match(/\d/)||[''])[0]:t.name.slice(0,2);
+const disc=t=>`<span class="disc ${t.side}" style="background:${bg(t)}" aria-hidden="true">${ini(t)}</span>`;
+function paint(){const c=$('ground'),d=2;c.width=W*C*d;c.height=H*C*d;c.style.width=W*C+'px';c.style.height=H*C+'px';const x=c.getContext('2d');x.scale(d,d);const fog=new Set(U.view.fog?G.fog:[]);
+ for(let j=0;j<H;j++)for(let i=0;i<W;i++){const k=cell(i,j);x.fillStyle=COL[k];x.fillRect(i*C,j*C,C,C);if(k==='r'){x.strokeStyle='#7d6a42';x.lineWidth=1.5;x.beginPath();for(const q of[10,22,34]){x.moveTo(i*C+q-6,j*C+C-6);x.lineTo(i*C+q+3,j*C+8)}x.stroke();x.lineWidth=1}if(k==='w'){x.strokeStyle='#3f7fb5';x.beginPath();for(const q of[12,26]){x.moveTo(i*C+5,j*C+q);x.quadraticCurveTo(i*C+13,j*C+q-6,i*C+20,j*C+q);x.quadraticCurveTo(i*C+28,j*C+q+6,i*C+35,j*C+q)}x.stroke()}
+  if((G.secret||[]).includes(i+','+j)&&sees()){x.fillStyle='#d9b8ff';x.font='800 24px system-ui';x.textAlign='center';x.fillText('S',i*C+20,j*C+28)}if(U.view.grid&&!U.setup){x.strokeStyle='#ffffff14';x.strokeRect(i*C+.5,j*C+.5,C-1,C-1)}
+  if(k==='D'||k==='O'||k==='L'){x.strokeStyle='#d8b36a';x.lineWidth=2;x.strokeRect(i*C+6,j*C+6,C-12,C-12);x.lineWidth=1}
+  if(fog.has(i+','+j)){x.fillStyle=sees()||U.edit?'#000000a8':'#000';x.fillRect(i*C,j*C,C,C)}}
+ if(sees()||U.edit)(G.entries||[]).forEach((e,n)=>{const X=e.x*C,Y=e.y*C;x.fillStyle='#1d5c3f';x.strokeStyle='#7fe3a4';x.lineWidth=2;x.fillRect(X+5,Y+5,30,30);x.strokeRect(X+5,Y+5,30,30);x.fillStyle='#fff';x.font='700 17px system-ui';x.textAlign='center';x.fillText(n+1,X+20,Y+26);x.lineWidth=1});
+ for(const l of G.loot){const X=l.x*C+20,Y=l.y*C+20;x.fillStyle='#ffd166';x.strokeStyle='#000';x.beginPath();x.moveTo(X,Y-12);x.lineTo(X+12,Y);x.lineTo(X,Y+12);x.lineTo(X-12,Y);x.closePath();x.fill();x.stroke()}
+ drawOver();drawToks()}
+const area=()=>{const a=U.aim,me=act();if(!a||a.x==null||!me)return[];const s=a.s,out=[];for(let j=0;j<H;j++)for(let i=0;i<W;i++){if(cell(i,j)==='#')continue;
+  if(s.shape==='ball'){if(Math.hypot(i-a.x,j-a.y)<=s.r+.2)out.push([i,j])}
+  else{const dx=i-me.x,dy=j-me.y,n=Math.hypot(dx,dy);if(!n||n>s.r+.5)continue;let q=Math.abs(Math.atan2(a.y-me.y,a.x-me.x)-Math.atan2(dy,dx));if(q>Math.PI)q=2*Math.PI-q;if(q<=.5)out.push([i,j])}}return out};
+const inArea=()=>{const s=new Set(area().map(c=>c.join()));return Object.values(G.T).filter(t=>!t.down&&!t.hidden&&s.has(t.x+','+t.y))};
+function drawOver(){const c=$('over');c.width=W*C;c.height=H*C;const x=c.getContext('2d');
+ if(U.path){x.fillStyle='#7cc4ff66';for(const p of U.path.p)x.fillRect(p.x*C+4,p.y*C+4,C-8,C-8);const e=U.path.p.at(-1);x.strokeStyle='#fff';x.lineWidth=2;x.strokeRect(e.x*C+4,e.y*C+4,C-8,C-8)}
+ if(U.shape){x.fillStyle='#ffd16688';for(const [i,j] of shapeCells())x.fillRect(i*C+2,j*C+2,C-4,C-4)}
+ if(U.thing){x.strokeStyle='#fff';x.setLineDash([5,4]);x.lineWidth=2;x.strokeRect(U.thing.x*C+2,U.thing.y*C+2,C-4,C-4);x.setLineDash([])}
+ if(U.aim){x.fillStyle='#ff9a3d77';for(const [i,j] of area())x.fillRect(i*C+1,j*C+1,C-2,C-2);x.strokeStyle='#ffd166';x.lineWidth=3;for(const t of inArea())x.strokeRect(t.x*C+1.5,t.y*C+1.5,C-3,C-3)}}
+function drawToks(){const box=$('toks'),keep=new Set(),a=act();for(const t of Object.values(G.T)){if(t.hidden&&(!sees()||!U.view.hidden)||t.side==='foe'&&!U.view.foes)continue;keep.add('t-'+t.id);let e=$('t-'+t.id);
+  if(!e){e=document.createElement('button');e.id='t-'+t.id;box.append(e);e.onclick=ev=>{if(ev.detail===0)tap(t.x,t.y)}}
+  const die=e.querySelector('.die');for(const [k,v] of Object.entries({tok:1,[t.side]:1,active:a&&a.id===t.id,sel:U.sel===t.id,hid:t.hidden,down:t.down}))e.classList.toggle(k,!!v);
+  e.style.transform=`translate(${t.x*C}px,${t.y*C}px)`;e.style.zIndex=t.down?1:3;
+  const f=t.side==='foe'&&!U.dm?Math.ceil(t.hp/t.max*3)/3:t.hp/t.max,html=`<span class="disc" style="background:${bg(t)}">${t.down?'✕':ini(t)}</span>${t.cls&&!t.down?`<span class="badge" aria-hidden="true">${ICON[t.cls]}</span>`:''}${G.free||G.over||t.down?'':`<span class="hpb ${tone(t)}"><i style="width:${f*100}%"></i></span>`}`;
+  if(e.dataset.h!==html){e.dataset.h=html;e.innerHTML=html;if(die)e.append(die)}
+  e.setAttribute('aria-label',`${t.name}${t.hidden?', hidden from players':''}${t.down?', down':t.side==='pc'||U.dm?`, ${t.hp} of ${t.max} hit points`:', '+rough(t)}`)}
+ for(const e of [...box.querySelectorAll('.tok')])if(!keep.has(e.id))e.remove()}
+
+const svg=p=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${p}"/></svg>`, I={menu:svg('M4 7h16M4 12h16M4 17h16'),pause:svg('M9 6v12M15 6v12'),play:svg('M8 5l11 7-11 7z')};
+/* who the Take over button is about: the one who is up, else the next friend in the order */
+const taker=()=>{const a=act();if(!a)return null;return G.order.map((_,i)=>G.T[G.order[(G.turn+i)%G.order.length]]).find(t=>t.side==='pc'&&!t.down&&!t.ally)};
+function drawTop(){const a=act(),m=mine();let h='',s='';
+ if(U.setup){h='Setting up';s='The players wait'}else if(U.edit){h='Editing the map';s=U.setup||U.wasSetup?'Nobody sees it yet':'Play is paused. Players see it at Done'}
+ else if(G.over){h=G.over==='won'?'The fight is won':'The party is down';s=`${G.round} round${G.round>1?'s':''}`}
+ else if(G.free){h='Exploring';s=G.label}
+ else{const n=a.hidden&&!sees()?'Out of sight':a.name;h=m?'Your turn':`${n}'s turn`;s=`Round ${G.round}`}
+ if(U.paused)h='Paused';else if(must()){h='Needs you';s='Play waits'}
+ const t=U.solo&&!U.edit?taker():null,k=t&&(U.held.find(i=>i===t.id)||(!m&&U.held.length===1&&!G.T[U.held[0]].down&&U.held[0])),kt=k?G.T[k]:t;
+ $('top').innerHTML=`<button id="turn" ${U.edit?'disabled style="opacity:1"':'data-do="open:order"'} aria-label="${esc(h)}, ${esc(s)}.${U.edit?'':' Turn order'}"><b>${h}</b><span>${s}</span></button>`+(kt?`<button id="take" data-do="${k?'give':'take1'}:${kt.id}">${k?'Give back':'Take over'}<small>${kt.name}</small></button>`:'')+
+ (U.setup||U.edit?'':U.dm||U.solo?`<button class="ico" data-do="pause" aria-label="${U.paused?'Resume':'Pause the game'}">${U.paused?I.play:I.pause}</button>`:`<button class="ico" data-do="hand" aria-pressed="${!!U.hand}" aria-label="Raise your hand" ${U.hand?'style="background:var(--gold)"':''}>✋</button>`)+
+ `<button class="ico" data-do="open:menu" aria-label="Menu${U.later?`, ${U.later} waiting`:''}">${I.menu}${U.later?`<i>${U.later}</i>`:''}</button>`}
+function drawTools(){const E=U.edit,el=$('tools');$('stage').classList.toggle('edit',!!E);if(!E){el.hidden=true;el.dataset.h='';return}
+ const tl=TOOLS.map(([k,n,d])=>`<button data-do="tool:${k}" aria-label="${n}${k==='box'?`, ${BOX[E.box]}`:''}" title="${n}" ${k==='files'?'':`aria-pressed="${E.tool===k}"`}><svg viewBox="0 0 24 24" aria-hidden="true">${k==='box'&&E.box>1?'<ellipse cx="12" cy="12" rx="8" ry="7"/>':`<path d="${d}"/>`}${k==='box'&&E.box%2?'<path d="M8 9l7 7M8 13l3 3M12 9l4 4" />':''}</svg></button>`).join('');
+ const pal=E.tool==='who'?`<div id="pal" class="opts"><div class="o"><button data-do="who:orc" aria-pressed="${E.who==='orc'}">New orc</button><button data-do="who:move" aria-pressed="${E.who==='move'}">Move</button><button data-do="who:off" aria-pressed="${E.who==='off'}">Take off</button></div><div class="o"><button data-do="open:mon">Other monster…</button><button data-do="hidenew" aria-pressed="${!!E.hid}">${E.hid?'Placed hidden':'Placed in view'}</button></div></div>`
+  :E.tool==='entry'?`<div id="pal" class="opts"><p>Tap a square to add one, a marker to remove it. The party starts at 1.</p><div class="o"><button data-do="open:ways">Names (${(G.entries||[]).length})</button></div></div>`
+  :`<div id="pal">${PAL.map(([k,n,f])=>`<button class="${'DOL'.includes(k)?'gate':''}" style="background:${swatch(k)}" data-do="ink:${k}" aria-label="${f}" title="${f}" aria-pressed="${E.k===k&&E.tool!=='erase'}">${n}</button>`).join('')}</div>`;
+ const h=`<div id="tl">${tl}</div>${pal}`;if(el.dataset.h!==h){const y=el.hidden;el.dataset.h=h;el.innerHTML=h;el.hidden=false;if(!y)el.style.animation='none'}}
+const BOX=['box outline','filled box','oval outline','filled oval'];
+const members=()=>U.setup?U.party.map(i=>tok(i,PC[i],0,0)):Object.values(G.T).filter(t=>t.side==='pc');
+function drawParty(){const l=members(),a=act(),n=l.length+(U.setup&&l.length<8?1:0),cols=n>4?4:Math.max(1,n);$('party').style.setProperty('--cols',cols);
+ const h=l.map(t=>{const who=t.ally?'ally':t.down?'down':held(t.id)?'<b class="me">you</b>':U.solo||U.setup||!t.who?'🤖':t.who,cd=t.down?'💀':t.conds.length?COND[t.conds[0]]+(t.conds.length>1?'+':''):'',one=n===1;
+  return `<button class="mem ${a&&a.id===t.id?'up':''} ${U.sel===t.id?'sel':''} ${t.down?'down':''} ${t.ally?'ally':''} ${one?'one':''}" data-do="cell:${t.id}" aria-label="${t.name}, ${t.cls}, ${t.hp} of ${t.max} hit points${t.conds.length?', '+t.conds.join(', '):''}, ${held(t.id)?'played by you':t.ally?'ally':t.who&&!U.solo?'played by '+t.who:'played by a bot'}${a&&a.id===t.id?', up now':''}"><span class="nm"><i>${ICON[t.cls]}</i>${t.name}</span><span class="hpb ${tone(t)}"><i style="width:${t.hp/t.max*100}%"></i></span><span class="st"><span>${t.hp}<span class="mx">/${t.max}</span>${one?` · Armour ${t.ac} · ${t.weapon}`:''}</span>${cd?`<span class="cd">${cd}</span>`:''}<span>${who}</span></span></button>`}).join('')+(U.setup&&l.length<8?`<button class="mem add" data-do="open:party">＋<br>${l.length?'Change':'Who is going?'}</button>`:'');
+ if($('party').dataset.h!==h){$('party').dataset.h=h;$('party').innerHTML=h}}
+
+/* ONE function decides what can be done now. null = nothing: the log has the room. */
+const B=(label,d,cls='',o='')=>({label,d,cls,o});
+function nowBar(){const a=act(),m=mine(),s=U.sel&&G.T[U.sel];
+ const have=()=>{const u=(on,w)=>on?`<s>${w}</s> used`:w;return`<br><span>${left()} ft · ${u(G.used.action,'Action')} · ${u(G.used.bonus,'Bonus')}</span>`};
+ if(U.paused)return{t:'Paused. Nobody moves until you resume.',b:[B('Resume','pause','p')]};
+ if(U.prompts[0]){const p=U.prompts[0];return{need:p.must,t:p.text+(U.prompts.length>1?` (${U.prompts.length-1} more)`:''),b:p.b}}
+ if(U.setup)return{t:U.party.length?'Where to? Roll a scene, or build your own map.':'First: who is going?',b:[B('Roll the scene','open:scene','p w',U.party.length?'':'disabled'),B('Build a map','edit')]};
+ if(U.edit){const E=U.edit,ink=PAL.find(q=>q[0]===E.k)[2].split(':')[0];return{t:E.note||({brush:`${ink}: drag to paint`,line:`${ink}, line: drag from end to end`,box:`${ink}, ${BOX[E.box]}: drag. Tap Box again to change it`,fill:`${ink}: tap an area to fill it`,erase:'Erase: drag to go back to floor',entry:'Ways in and out',who:E.who==='orc'?'Tap where the orc stands':E.who==='move'?(E.pick?`Tap where ${G.T[E.pick].name} goes`:'Tap who moves'):'Tap who leaves the map'}[E.tool]),b:[B('↶','edundo','',(E.done.length?'':'disabled ')+'aria-label="Undo edit"'),B('↷','edredo','',(E.undone.length?'':'disabled ')+'aria-label="Redo edit"'),B('Done','done','p')]}}
+ if(U.asPlayer)return{t:'This is what the players see.',b:[B('Back to my view','see','p')]};
+ if(U.aim){const A=U.aim,hit=A.x!=null?inArea():[],pal=hit.filter(t=>t.side==='pc');return{mine:1,t:A.x==null?(A.s.shape==='ball'?`${A.s.name}: tap where it goes off.`:`${A.s.name}: tap which way.`):!hit.length?'It hits nobody there. Tap somewhere else.':`Hits ${list(hit.map(t=>t.name))}.${pal.length?` <b>⚠ ${list(pal.map(t=>t.name))} is a friend!</b>`:''}`,b:[B('Cast','cast',hit.length?'p w':'w',hit.length?'':'disabled'),B(`Level ${A.lv}`,'lv'),B('Cancel','cancel')]}}
+ if(G.over)return{t:G.over==='won'?'All foes are down.':'Nobody is left standing.',b:G.over==='won'?[B('Wrap up','open:wrap','p w'),B('Explore on','explore')]:[B('Back one round','again','p'),B('Wrap up','open:wrap')]};
+ if(U.path){const f=U.path.p.length*5,t=G.free||U.dm?null:left();return{mine:!!m,t:t!=null&&f>t?`${f} ft is too far: ${t} ft left.`:'Tap the square again, or tap Go.',b:[B(`Go ${f} ft`,'walk','p w',t!=null&&f>t?'disabled':''),B('Cancel','cancel')]}}
+ if(U.dm&&s){const b=[B('HP and more',`open:card:${s.id}`,s.hidden?'':'p w')];if(s.hidden)b.unshift(B('Show to players','show','p w'));else if(s.side==='foe')b.push(B('Hide','hide'));b.push(B('Move','movehint'));return{t:U.moving?`Tap where ${s.name} goes.`:s.hidden?`${s.name} is hidden. Only you see it.`:`${s.name}: ${s.hp} of ${s.max} HP.`,b}}
+ if(U.thing){const o=U.thing,near=dist(G.T[U.held[0]],o)<=5;return{t:near?(o.kind==='door'?'A closed door.':cap(o.label)+'.'):`${o.kind==='door'?'The door':cap(o.label)} is out of reach.`,b:near?(o.kind==='door'?[B('Open','door','p w'),B('Listen','listen'),B('Cancel','cancel')]:[B('Take it','take','p w'),B('Examine','look'),B('Cancel','cancel')]):[B('Walk to it','walkto','p w'),B('Cancel','cancel')]}}
+ if(s&&s.side==='pc'&&s!==m&&(U.solo||held(s.id))&&!(m&&!G.used.action))return{t:`${s.name}: ${s.hp} of ${s.max} HP${s.conds.length?', '+s.conds.join(', ').toLowerCase():''}. ${held(s.id)?'You play this one.':s.ally?'An ally, on their own.':'A bot plays this one.'}`,b:[s.ally?null:held(s.id)?B('Give back','give:'+s.id,'w'):B('Take over','take1:'+s.id,'p w'),B(`${s.name}'s card`,'open:card:'+s.id,'w'),B('Close','cancel')].filter(Boolean)};
+ if(G.free)return{t:'Tap a square to walk, or a thing to use it.',b:[B('Rest','open:ask'),B('More','open:more')]};
+ if(m){const tg=s&&s.side!==m.side?s:nearest(m),d=tg?dist(m,tg):0,b=[];let t='Tap a square to move, or a foe to attack.';
+  if(s&&s.side===m.side&&s!==m){t=`${s.name}: ${s.hp} of ${s.max} HP.`;b.push(B(`Help ${s.name}`,'helpwith','p w'))}
+  else if(tg&&!G.used.action){if(d<=m.reach){t=`${m.weapon} on ${nm(tg.id)}, +${m.bonus} to hit`;b.push(B(`Attack ${tg.name}`,`hit:${tg.id}`,'p w'))}
+   else if(s){const p=path(m,tg.x,tg.y,true),f=p?p.length*5:0;t=`${nm(tg.id)} is ${d} ft away.`;if(p&&f<=left())b.push(B(`Move to it, ${f} ft`,`near:${tg.id}`,'p w'));else{t+=' Too far.';b.push(B('Dash','dash','p',U.dash?'disabled':''))}}}
+  else if(G.used.action)t=left()?'You can still move.':'That is all for this turn.';
+  if(m.id==='otto')b.push(B('Spells','open:spells','',G.used.action?'disabled':''));b.push(B('More','open:more'),B('End turn','end',G.used.action?'p':''));return{mine:1,t:t+have(),b}}
+ if(s)return{t:`${nm(s.id)}: ${s.side==='foe'?rough(s):`${s.hp} of ${s.max} HP`}.`,b:[B('Look','open:card:'+s.id,'p'),B('Close','cancel')]};
+ return null}
+function drawAct(){const n=nowBar(),el=$('act');$('stage').classList.toggle('setup',!!(U.setup||U.edit));$('stage').classList.toggle('paused',!!U.paused);$('frame').className=U.asPlayer?'see':U.edit?'edit':'';
+ $('deck').classList.toggle('short',!!U.short&&!n);el.hidden=!n;if(!n){el.dataset.h='';return}
+ el.className=(n.mine?'mine ':'')+(n.need?'need':'');
+ const h=`<div id="hint" ${n.need?'role="alert"':''}>${n.need?'<span class="flag" aria-label="Needs you">!</span>':''}<span class="ht">${n.t}</span></div><div id="btns">${n.b.map(b=>`<button class="${b.cls}" data-do="${b.d}" ${b.o}>${b.label}</button>`).join('')}</div>`;
+ if(el.dataset.h!==h){el.dataset.h=h;el.innerHTML=h}}
+function draw(){drawTop();drawTools();drawAct();drawLog();drawParty();drawToks();drawOver();if($('stage').classList.contains('wide')){clamp();apply()}}
+setInterval(()=>{if(U)drawLog()},500);
+
+/* ---------- sheets: one at a time, at most two deep, one way back ---------- */
+let sentinel=false,skipPop=false;
+const push=()=>{if(!sentinel)try{history.pushState({s:1},'');sentinel=true}catch{}};
+function open(id,arg){const s=U.sheets,same=s.findIndex(x=>x.id===id&&x.arg===arg);if(same>=0)s.length=same+1;else s.push({id,arg});if(s.length>2)s.splice(0,s.length-2);push();drawSheet(true)}
+function back(all){if(all)U.sheets=[];else U.sheets.pop();U.amount=0;if(!U.sheets.length&&sentinel){sentinel=false;skipPop=true;try{history.back()}catch{skipPop=false}}drawSheet(true);draw()}
+addEventListener('popstate',()=>{if(skipPop){skipPop=false;return}sentinel=false;if(U.sheets.length){U.sheets.pop();if(U.sheets.length)push();drawSheet(true);draw()}});
+addEventListener('keydown',e=>{if(e.key==='Escape'){if(U.sheets.length)back();else doIt('cancel')}else if((e.ctrlKey||e.metaKey)&&e.key==='z')undo()});
+const li=(d,l,r='',cls='')=>`<button class="li ${cls}" data-do="${d}">${l}${r?`<span class="r">${r}</span>`:''}</button>`;
+const g2=(d,l,sub='',dis)=>`<button data-do="${d}" ${dis?'disabled':''}>${l}${sub?`<small>${sub}</small>`:''}</button>`;
+const sw=(d,l,on,sub='')=>`<button class="sw" role="switch" aria-checked="${!!on}" data-do="${d}"><span class="g">${l}${sub?`<small>${sub}</small>`:''}</span><i>${on?'On':'Off'}</i></button>`;
+const ROWS=[['Place',12,['Warehouse','Tavern','Street market','Sewer','Crypt','Cave','Mine','Forest','Desert','Swamp','Coast','Ruined keep']],['Layout',6,['One big space','Two halves','Ring','Maze of rooms','Long passage','Split by water']],['Time',6,['Dawn','Noon','Afternoon','Evening','Night','Moonless night']],['Weather',8,['Clear','Clear','Wind','Rain','Storm','Fog','Thick fog','Snow']],['Trouble',8,['Ambush','Guards','Nest','Captive held','Race for the prize','Wounded survivor','Two groups','Quiet']],['Prize',6,['Strongbox','Potion','Old map','Silver blade','Gem','Letter']]];
+const SHEETS={
+ more(){const m=mine()||G.T[U.held[0]],u=G.used,s=U.sel&&G.T[U.sel],no=u.action?'Action is used':'';return{t:`What ${m.name} can do`,b:(s&&s!==m?li('open:card:'+s.id,`${disc(s)}<span class="g">${s.name}: look closer</span>`,'›'):'')+(G.free?'':`<div class="grp">Action${u.action?' (used)':''}</div><div class="grid">${g2('dash','Dash',no||'30 ft more',no)}${g2('dodge','Dodge',no||'Harder to hit',no)}${g2('disengage','Disengage',no||'Leave without a blow',no)}${g2('ready','Ready an attack',no||'Strike when it happens',no)}${g2('hide1','Hide',no||'Orc 1 can see you',1)}${g2('helpany','Help a friend',no||'Tap the friend first',1)}</div><div class="grp">Bonus action${u.bonus?' (used)':''}</div><div class="grid">${m.id==='vex'?g2('ragebonus','Rage',u.bonus?'Bonus is used':'+2 damage',u.bonus):''}${g2('potion','Drink a potion',u.bonus?'Bonus is used':'1 left',u.bonus)}</div>`)+
+  `<div class="grp">Weapons</div><div class="grid">${g2('home',m.weapon,'In hand')}${g2('weapon2','Handaxe','Draw it, free')}</div><div class="grp">Something else</div><div style="display:flex;gap:6px"><input class="f" id="say" aria-label="What do you try?" placeholder="Swing from the lamp…"><button class="li" style="width:auto;margin:0" data-do="say">Try</button></div><div class="grp"></div>${li('open:card:'+m.id,`<span class="g">${m.name}'s card and sheet</span>`,'›')}`}},
+ spells(){return{t:'Spells',b:`<p class="mut">Slots left: level 1: ${G.slots[1]}, level 2: ${G.slots[2]}</p>`+SPELLS.map(s=>`<button class="li" data-do="spell:${s.id}" ${s.no?'disabled':''}><span class="g">${s.name}<small>${s.no||s.what}</small></span><span class="r">${s.lv?'Level '+s.lv:'Free'}</span></button>`).join('')}},
+ order(){const l=U.setup||G.free?members():G.order.map(i=>G.T[i]).filter(t=>!t.hidden||sees());return{t:G.free||U.setup?'The party':`Turn order, round ${G.round}`,b:l.map(t=>li('open:card:'+t.id,`${disc(t)}<span class="g">${t.name}<small>${t.down?'Down':t.side==='foe'&&!U.dm?cap(rough(t)):`${t.hp} of ${t.max} HP`}${t.hidden?' · hidden':''}</small></span>`,act()===t?'Up now':t.side==='pc'?(held(t.id)?'you':t.who&&!U.solo?t.who:'🤖'):'',act()===t?'now':'')).join('')}},
+ card(id){const t=G.T[id]||tok(id,PC[id],0,0),own=U.dm||U.solo&&t.side==='pc'||held(id);if(!own)return{t:t.name,b:`<p>${t.side==='foe'?`${cap(rough(t))}. An orc with an axe.`:`${t.cls} 3, ${t.hp} of ${t.max} HP, armour ${t.ac}`}</p><p class="mut">${t.conds.join(', ')||'No conditions.'}</p>`};
+  return{t:t.name,b:`<div class="big">${t.hp}<span class="mut" style="font-size:18px"> of ${t.max} HP</span></div><div class="hpb ${tone(t)}"><i style="width:${t.hp/t.max*100}%"></i></div>
+  <div class="chips" style="justify-content:center">${[1,5,10].map(n=>`<button data-do="amt:${n}" aria-label="Add ${n}">+${n}</button>`).join('')}<button data-do="amt:0">Clear</button></div>
+  <div class="grid" style="margin-top:8px"><button data-do="hp:-:${id}" ${U.amount?'':'disabled'}><b>Damage ${U.amount||''}</b></button><button data-do="hp:+:${id}" ${U.amount?'':'disabled'}><b>Heal ${U.amount||''}</b></button></div>
+  <div class="grp">Conditions</div><div class="chips">${['Prone','Poisoned','Grappled','Stunned'].map(c=>`<button data-do="cond:${id}:${c}" aria-pressed="${t.conds.includes(c)}">${COND[c]} ${c}${t.conds.includes(c)?' ✓':''}</button>`).join('')}</div><div class="grp"></div>`+
+  li('open:full:'+id,`<span class="g">${t.side==='foe'?'Stat block':'Full character sheet'}<small>Armour ${t.ac} · ${t.weapon} +${t.bonus}</small></span>`,'›')+(U.solo&&t.side==='pc'&&!t.ally?li((held(id)?'give:':'take1:')+id,`<span class="g">${held(id)?'Give back to the bot':'Take over '+t.name}</span>`):'')}},
+ full(id){const t=G.T[id]||tok(id,PC[id],0,0);return{t:`${t.name}: ${t.side==='foe'?'stat block':'sheet'}`,tall:1,b:`<p>${t.cls?`${t.cls} 3`:'Orc'}. Armour ${t.ac}, ${t.max} HP, speed 30 ft.</p><div class="grid">${[['Strength','16 (+3)'],['Dexterity','14 (+2)'],['Constitution','15 (+2)'],['Intelligence','9 (−1)'],['Wisdom','12 (+1)'],['Charisma','10 (0)']].map(([a,b])=>`<div class="li plain" style="margin:0;padding:6px 8px;gap:4px"><span class="g">${a}</span><span class="r">${b}</span></div>`).join('')}</div><div class="grp">Attacks</div><p>${t.weapon}: +${t.bonus} to hit, ${dstr(t.dmg)}</p><p class="mut">The arrow, a swipe down, or the phone's Back button: one step back, to the card. ✕ or a tap on the map: straight home.</p>`}},
+ menu(){const dm=U.dm||U.solo;return{t:'Menu',b:(U.later?li('later',`<span class="g">Waiting for you<small>Can we rest here?</small></span>`,U.later,'now'):'')+
+  li('open:party','<span class="g">Party<small>Who is in, who plays them, strangers</small></span>','›')+li('open:log','<span class="g">What happened<small>The whole log, with every roll</small></span>','›')+(dm?li('edit','<span class="g">Edit the map<small>Paint, doors, ways in, monsters, other maps</small></span>','›')+li('open:view',`<span class="g">What is shown<small>Layers, and what the players see</small></span>`,'›')+li('open:back','<span class="g">Go back in time<small>Start of a round or of the scene</small></span>','›'):'')+
+  li('open:ask',`<span class="g">Ask or offer<small>${dm?'A rest, a check, a vote':'The DM, a vote'}</small></span>`,'›')+li('open:people','<span class="g">People<small>Invite, hand over, leave</small></span>','›')+li('open:settings','<span class="g">Settings<small>Speed, log size, DM questions, zoom</small></span>','›')+($('picker').hidden?li('showpick','<span class="g">Mockup states</span>'):'')}},
+ party(){return{t:'Party',b:Object.entries(PC).filter(([,p])=>!p.ally).map(([i,p])=>U.setup?sw('party1:'+i,`${ICON[p.cls]} ${p.name}`,U.party.includes(i),`${p.cls} 3${i==='pip'||i==='sana'?' · stranger, this scene only':''}`):G.T[i]?li('open:card:'+i,`${disc(G.T[i])}<span class="g">${p.name}<small>${p.cls} 3</small></span>`,held(i)?'you':'🤖'):'').join('')+`<div class="grid" style="margin-top:8px">${U.setup?g2('fill','Fill the party to 4')+g2('stranger','Add a stranger'):U.solo?g2('takeall',U.held.length>1?'Give all back':'Take the whole party'):''}</div>`,f:U.setup?[B('Roll the scene','open:scene','p',U.party.length?'':'disabled')]:null}},
+ log(){const l=G.log.slice().reverse(),u=U.undo;let r=-1,tn=-1;return{t:'What happened',tall:1,b:(l.length?l.slice(0,60).map(e=>{let h='';if(e.r!==r){h+=`<div class="rd">Round ${e.r}</div>`;r=e.r;tn=-1}if(e.tn!==tn){tn=e.tn;if(e.by&&G.T[e.by])h+=`<div class="turn">${G.T[e.by].name}'s turn</div>`}h+=line(e,e.gone?'gone':'');
+   if(U.openLine===e.id)h+=`<div class="det">${esc(e.x||'Nothing was rolled.')}${e.dm&&(U.dm||U.solo)?`<br><span style="color:var(--gold)">Only you, as DM: ${esc(e.dm)}</span>`:''}${u&&e.id===(l.find(q=>q.undo&&!q.gone)||{}).id?`<br><button data-do="undo">Undo ${u.label}</button>`:''}</div>`;return h}).join(''):'<p class="mut">Nothing yet.</p>')}},
+ view(){return{t:'What is shown',b:`${li('see','<span class="g">See it as the players do<small>Until you tap Back to my view</small></span>','›')}<div class="grp">Layers, on my screen only</div>${sw('v:foes','Monsters',U.view.foes)}${sw('v:hidden','Hidden things',U.view.hidden)}${sw('v:fog','Fog and sight',U.view.fog)}${sw('v:hp','Hit point bars',U.view.hp)}${sw('v:badge','Class badges',U.view.badge)}${sw('v:grid','Grid',U.view.grid)}`}},
+ files(){return{t:'Whole map',b:`<div class="grid">${g2('open:scene','Roll a scene','Makes one for you')}${g2('blank','New, empty','20 by 20 ›')}${g2('note:Sample maps are listed here','Sample maps','Tavern, bridge…')}${g2('note:Your saved maps are listed here','Saved maps','3 in your bag')}${g2('note:Saved in your bag','Save this one')}${g2('note:Pick a picture to lie under the squares','Picture under it')}</div><div class="grp">Dark and light</div><div class="grid">${g2('all:fog','All dark')}${g2('all:lit','All light')}</div><div class="grp">Locks</div>${li('note:Each locked door can have its own number','<span class="g">Lock difficulty<small>15 for every lock, 2 harder after a failed try</small></span>','›')}`}},
+ mon(){return{t:'Which monster?',b:`<div class="grid">${['Bandit','Goblin','Wolf','Ogre','Skeleton','Giant spider'].map(n=>g2('monpick:'+n,n)).join('')}</div>`}},
+ ways(){return{t:'Ways in and out',b:(G.entries||[]).map((e,i)=>`<div class="li plain"><b>${i+1}</b><input class="f" aria-label="Name of way ${i+1}" value="${esc(e.name)}" onchange="G.entries[${i}].name=this.value"></div>`).join('')||'<p class="mut">None yet: the party starts at the top left.</p>'}},
+ back(){return{t:'Go back in time',b:`<p class="mut">This changes the table for everyone. It can be undone.</p>`+li('again',`<span class="g">Start of round ${G.round}<small>Saved by itself</small></span>`)+li('again','<span class="g">Start of this scene<small>Saved by itself</small></span>')+li('toast:This moment is saved','<span class="g">Save this moment</span>','＋')}},
+ ask(){return{t:'Ask or offer',b:`<div class="grid">${g2('rest:short','Short rest')}${g2('rest:long','Long rest')}</div><div class="grp">Ask for a check</div><div class="grid">${g2('toast:Everyone is asked for Perception','Perception','The usual one')}${g2('toast:Choose who, skill and difficulty','Another check…')}</div><div class="grp">Yes or no question for the table</div><input class="f" aria-label="Question" placeholder="Do we go down the stairs?">`,f:[B('Ask the table','askvote','p')]}},
+ people(){return{t:'People',b:['You, '+(U.dm?'DM':'host'),'Ben, plays Thorn','Ana, plays Bram'].map(n=>`<div class="li plain"><span style="color:var(--ok)">●</span><span class="g">${n}</span><span class="r">here</span></div>`).join('')+`<div class="grid">${g2('toast:The invite code shows here','Invite','QR code or link')}${g2('toast:Choose who becomes DM','Hand over as DM')}${g2('toast:The screen is covered until it is tapped','Pass this phone','Covers the screen')}${g2('toast:This one asks first','Leave or close','Asks first')}</div>`}},
+ settings(){return{t:'Settings',b:sw('fast','Fast bots',U.fast)+sw('short','One-line log while watching',U.short,'Or swipe the log down and up')+sw('nofollow','Map follows the turn',!U.nofollow)+(U.dm?`<div class="grp">Ask me before players…</div>${sw('x','Attack or cast',1)}${sw('x','Open and take things',0)}${sw('x','Move',0)}${sw('x','Show me results first',1)}`:'')+`<div class="grp">Map size</div><div class="grid">${g2('zoom:-','Smaller')}${g2('zoom:+','Larger')}</div>`}},
+ scene(){const all=U.scene.every(Boolean);return{t:'Roll the scene',tall:1,b:ROWS.map(([n,d,o],i)=>{const r=U.scene[i];return `<div class="li"><button class="d" id="d${i}" data-do="roll1:${i}" aria-label="Roll ${n}${r?' again':''}">🎲 ${r||'d'+d}</button><button class="txt" data-do="open:pick:${i}" aria-label="Choose ${n}">${r?`<b>${o[r-1]}</b>`:`<span class="mut">${n}</span>`}${r?`<small>${n}</small>`:''}</button><span class="r">›</span></div>`}).join('')+'<p class="mut">Tap a die to roll that row again. Tap a name to choose it yourself.</p>',f:[B(all?'Roll all again':'Roll all','rollall',all?'':'p'),B('Begin','begin',all?'p w':'w',all&&U.party.length?'':'disabled')]}},
+ pick(i){return{t:ROWS[i][0],b:`<div class="grid">${ROWS[i][2].map((n,j)=>g2(`pick1:${i}:${j+1}`,`${j+1}. ${n}`)).join('')}</div>`}},
+ wrap(){const l=members();return{t:G.over==='won'?'The fight is won':'After the fight',tall:1,b:`<div class="li ${U.xp?'plain':''}"><span class="g">⭐ ${U.xp?'300 XP given':'300 XP, 75 each'}<small>${U.xp?'Vex can level up':'3 orcs'}</small></span>${U.xp?'':'<button class="d" data-do="xp">Give</button>'}</div><div class="grp">Who made it</div>${l.map(t=>`<div class="li plain">${disc(t)}<span class="g">${t.name}${t.down?' (down)':''}<small>${t.hp} of ${t.max} HP${t.id==='bram'?' · stranger':''}</small></span>${t.id==='bram'?`<button class="d" data-do="keep" aria-pressed="${!!U.keep}" style="width:92px">${U.keep?'✓ Stays':'Keep'}</button>`:t.id==='vex'&&U.xp?'<button class="d" data-do="toast:The level-up screen opens" style="width:92px">Level up</button>':''}</div>`).join('')}<div class="grid" style="margin-top:8px">${g2('rest:short','Short rest')}${g2('rest:long','Long rest')}</div>`,f:[B('Explore on','explore'),B('Next adventure','nextadv','p w')]}},
+ change(){const r=U.res;return{t:'Change the result',b:`<p class="mut">Rolled: 17 against armour 13. Orc 1 has ${G.T.orc1.hp} HP.</p>${sw('reshit','It hits',r.hit)}<div class="li plain" style="margin-top:8px"><span class="g">Damage</span><button class="d" data-do="resn:-1" aria-label="One less">−</button><b style="min-width:28px;text-align:center">${r.hit?r.n:0}</b><button class="d" data-do="resn:1" aria-label="One more">+</button></div><p class="mut">Players read: “Thorn ${r.hit?`hits Orc 1, −${r.n}`:'misses Orc 1'}”</p>`,f:[B('Send','send','p')]}},
+ why(){return{t:'Tell Ben why?',b:`<div class="grid">${['Not possible here','Out of reach','Wait a moment','Say it another way'].map(w=>g2('whysay:'+w,w)).join('')}</div><p class="mut" style="margin-top:10px">It is already denied, and nothing was spent. A reason is up to you.</p>`}},
+};
+const wide=()=>$('stage').classList.contains('wide');
+function drawSheet(focus){const s=U.sheets.at(-1),el=$('sheet');$('deck').inert=!!s&&!wide();if(!s){el.hidden=$('veil').hidden=true;return}
+ const d=SHEETS[s.id](s.arg),b=el.querySelector('.body'),keep=!focus&&b?b.scrollTop:0,w=U.prompts.find(p=>p.must);
+ el.hidden=false;$('veil').hidden=wide();el.className=d.tall?'tall':'';el.setAttribute('aria-label',d.t);if(focus){el.style.animation='none';void el.offsetWidth;el.style.animation=''}
+ el.innerHTML=`<div class="head">${U.sheets.length>1?`<button class="x" data-do="back" aria-label="Back">‹</button>`:'<span style="width:8px"></span>'}<h2 tabindex="-1">${d.t}</h2><button class="x" data-do="home" aria-label="Back to the map">✕</button></div>${w&&s.id!=='change'?`<div class="waits"><span>Play waits: ${w.text}</span><button data-do="home">Show</button></div>`:''}<div class="body">${d.b}</div>${d.f?`<div class="foot">${d.f.map(x=>`<button class="${x.cls}" data-do="${x.d}" ${x.o}>${x.label}</button>`).join('')}</div>`:''}`;
+ el.querySelector('.body').scrollTop=keep;if(focus)el.querySelector('h2').focus({preventScroll:true})}
+{let y0=null;const el=$('sheet');el.addEventListener('pointerdown',e=>{if(e.target.closest('.head')&&!e.target.closest('button')){y0=e.clientY;el.setPointerCapture(e.pointerId)}});el.addEventListener('pointermove',e=>{if(y0!=null)el.style.transform=`translateY(${Math.max(0,e.clientY-y0)}px)`});const up=e=>{if(y0==null)return;const d=e.clientY-y0;y0=null;el.style.transform='';if(d>60)back()};el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up)}
+{let y0=null,sw1=false;const el=$('log');el.addEventListener('pointerdown',e=>{y0=e.clientY;sw1=false});el.addEventListener('pointermove',e=>{if(y0==null||sw1)return;const d=e.clientY-y0;if(Math.abs(d)>24){sw1=true;U.short=d>0;draw()}});addEventListener('pointerup',()=>{y0=null});el.addEventListener('click',e=>{if(sw1){e.stopPropagation();sw1=false}},true)}
+$('veil').onclick=()=>back(true);
+
+/* ---------- doing things ---------- */
+const user=async f=>{const my=++run;try{await f(my)}catch(e){if(e!==0)throw e}draw();if(!G.free&&!mine()&&!U.dm)go()};
+const prompt=p=>{U.prompts.push(p);draw();drawSheet()}, answered=()=>{U.prompts.shift();draw()}, dropTo=()=>{if(U.sheets.length)back(true)};
+const later=(f,ms)=>{const s=U.scn,r=U;setTimeout(()=>{if(U===r&&U.scn===s)f()},ms)};
+const DO={undo(){dropTo();undo()},back:()=>back(),home:()=>back(true),
+ open(a,b){if(a==='scene'&&!U.scene)U.scene=Array(6).fill(0);open(a,b)},line(a){U.openLine=U.openLine===+a?0:+a;if(U.sheets.at(-1)?.id==='log')drawSheet();else{U.openLine=+a;open('log')}},
+ cell(a){if(U.setup)return open('card',a);const m=mine();if(U.sel===a)return open('card',a);U.path=U.thing=null;U.sel=m&&m.id===a?null:a;const t=G.T[a];center(t.x,t.y);if(m&&m.id===a&&!U.aim)return open('card',a);draw()},
+ pause(){U.paused=!U.paused;draw()},hand(){U.hand=!U.hand;say(U.hand?'Your hand is up. The DM sees it.':'Your hand is down.')},cancel(){U.sel=U.path=U.aim=U.thing=U.moving=null;draw()},
+ walk(){const p=U.path&&U.path.p;if(!p)return;const t=G.T[U.path.id],un=before('move');U.path=null;user(async my=>{const f0=G.used.ft;await walk(t,p,my);if(G.free||U.dm)G.used.ft=f0;U.sel=null;put({k:'move',a:t.id,n:p.length*5},un)})},
+ near(a){const m=mine(),t=G.T[a],un=before('move'),p=path(m,t.x,t.y,true);user(async my=>{await walk(m,p,my);U.sel=t.id;put({k:'move',a:m.id,n:p.length*5},un)})},
+ hit(a){const m=mine(),t=G.T[a],un=before('attack');U.sel=null;user(my=>strike(m,t,my,un))},
+ end(){const un=before('end of turn'),n=mine().name;U.sel=U.path=null;next();put({k:'talk',w:`${n}'s turn is over`},un);const my=++run;setTimeout(()=>{if(my===run)go()},1800)},
+ take1(a){U.held=[...new Set([...U.held,a])];U.sel=null;dropTo();const now=act()&&act().id===a;put({k:'join',a,w:now?'is yours now':'is yours from the next turn'});if(!mine()&&!G.free&&!G.over){}},
+ give(a){U.held=U.held.filter(x=>x!==a);U.sel=null;dropTo();const up=act()&&act().id===a;put({k:'join',a,w:'is played by the bot again'});if(up)go()},
+ takeall(){U.held=U.held.length>1?[]:members().filter(t=>!t.ally).map(t=>t.id);dropTo();say(U.held.length?'You play the whole party':'The bots play the party');if(!U.held.length)go()},
+ spell(a){const s=SPELLS.find(x=>x.id===a),m=mine();dropTo();if(s.id==='bolt'){U.sel=nearest(m).id;return draw()}U.aim={s,lv:s.lv,x:null};U.sel=U.path=null;draw()},lv(){const A=U.aim;A.lv=A.lv>=2?A.s.lv:A.lv+1;draw()},
+ async cast(){const A=U.aim,m=mine(),un=before('cast'),hit=inArea(),n=dice(A.s.dmg[0]+(A.lv-A.s.lv),A.s.dmg[1]);await shake(m.id,500);G.slots[A.lv]--;G.used.action=true;U.aim=null;put({k:'spell',a:m.id,w:A.s.name,x:`Level ${A.lv}. ${dstr(A.s.dmg)} = ${n} damage, half on a save.`},un);for(const t of hit){const d=rnd(20),ok=d+2>=A.s.dc,h=ok?Math.floor(n/2):n;hurt(t,h);put({k:ok?'save':'burn',a:m.id,t:t.id,n:h,x:`Save: ${d} on the die.`,dm:`Needs ${A.s.dc}. ${t.name} has ${t.hp} HP left.`},un);if(t.down)put({k:'down',t:t.id,a:m.id},un)}check();draw()},
+ show(){const t=G.T[U.sel];t.hidden=false;U.sel=null;put({k:'dm',w:`${nm(t.id)} comes into view`})},hide(){const t=G.T[U.sel],un=before('hiding');t.hidden=true;U.sel=null;put({k:'dm',w:`${nm(t.id)} is hidden (only you read this)`},un)},movehint(){U.moving=1;draw()},
+ amt(a){U.amount=+a?(U.amount||0)+ +a:0;drawSheet()},hp(a,b){const t=G.T[b],n=U.amount,un=before(a==='-'?'damage':'healing');U.amount=0;dropTo();U.sel=null;if(a==='-'){hurt(t,n);put({k:'burn',t:b,n,x:'Set by hand.'},un);if(t.down)put({k:'down',t:b},un)}else{heal(t,n);put({k:'heal',t:b,n,x:'Set by hand.'},un)}check();draw()},
+ cond(a,b){const t=G.T[a],un=before(b.toLowerCase()),on=!t.conds.includes(b);t.conds=on?[...t.conds,b]:t.conds.filter(x=>x!==b);put({k:'cond',a,w:`is ${on?'':'no longer '}${b.toLowerCase()}`},un);drawSheet()},
+ explore(){G.free=true;G.over='';U.sel=null;U.prompts=[];if(!U.held.length)U.held=[members().find(t=>!t.down).id];dropTo();run++;say('Free to explore')},
+ door(){const o=U.thing;U.thing=null;G.cells[o.y][o.x]='O';G.fog=G.fog.filter(f=>{const [x,y]=f.split(',').map(Number);return o.x===3?x>=6:x<5});paint();put({k:'door',a:U.held[0],w:'opens the door',x:'The dark room behind it is on the map now, so this one cannot be undone.'})},
+ listen(){U.thing=null;put({k:'check',a:U.held[0],w:'hears a chair scrape',n:15,x:'Perception: 13 on the die + 2 = 15.'})},look(){U.thing=null;put({k:'check',a:U.held[0],w:'finds no trap on the box',n:12,x:'Investigation: 12 on the die + 0 = 12.'})},
+ take(){const o=U.thing,un=before('taking it');G.loot=[];U.thing=null;paint();put({k:'loot',a:U.held[0],w:`takes ${o.label}`},un)},
+ walkto(){const o=U.thing,t=G.T[U.held[0]],p=path(t,o.x,o.y,true),un=before('move');if(!p)return say('There is no way there');user(async my=>{await walk(t,p,my);G.used.ft=0;put({k:'move',a:t.id,n:p.length*5},un)})},
+ rest(a){const un=before('rest');dropTo();for(const t of members())t.hp=a==='long'?t.max:Math.min(t.max,t.hp+6);put({k:'rest',w:`The party takes a ${a} rest`},un)},
+ edit(){const E={k:'#',tool:'brush',box:1,who:'orc',hid:1,done:[],undone:[],was:U.paused};U.sel=U.path=U.thing=null;run++;dropTo();if(U.setup){U.wasSetup=1;G.cells=TAV.map((r,j)=>[...r].map((_,i)=>i&&j&&i<W-1&&j<H-1?'.':'#'))}U.setup=false;U.edit=E;draw();paint();keepIn()},
+ done(){const E=U.edit,n=E.done.length;U.edit=null;if(U.wasSetup){U.wasSetup=0;U.scene=null;U.setup=0;U.solo=1;G=game([['orc1',8,7],...U.party.map((i,q)=>[i,...[[5,9],[4,10],[6,12],[3,12],[8,12],[2,10],[9,10],[8,10]][q]])],{log:[]}).T?Object.assign(game([['orc1',8,7],...U.party.map((i,q)=>[i,...[[5,9],[4,10],[6,12],[3,12],[8,12],[2,10],[9,10],[8,10]][q]])]),{cells:G.cells,fog:G.fog,entries:G.entries,secret:G.secret}):G}paint();if(n)put({k:'map',w:`The map has changed (${n} edit${n>1?'s':''})`});draw();keepIn();if(!U.prompts.length)go()},
+ tool(a){const E=U.edit;E.note='';E.pick=null;if(a==='files')return open('files');if(a==='box'&&E.tool==='box')E.box=(E.box+1)%4;E.tool=a;draw()},ink(a){const E=U.edit;E.k=a;E.note='';if(E.tool==='erase')E.tool='brush';draw()},who(a){U.edit.who=a;U.edit.note='';U.edit.pick=null;draw()},hidenew(){U.edit.hid=!U.edit.hid;draw()},monpick(a){U.edit.mon=a;U.edit.who='orc';dropTo();U.edit.note=`Tap where the ${a.toLowerCase()} stands`;draw()},
+ edundo(){step1('done','undone','Taken back')},edredo(){step1('undone','done','Done again')},note(a){dropTo();U.edit.note=a;draw()},
+ all(a){const was=shot();G.fog=a==='fog'?Array.from({length:W*H},(_,i)=>i%W+','+Math.floor(i/W)):[];dropTo();edited(was,a==='fog'?'All dark':'All light')},blank(){const was=shot();G.cells=TAV.map((r,j)=>[...r].map((_,i)=>i&&j&&i<W-1&&j<H-1?'.':'#'));G.fog=[];G.secret=[];G.entries=[];dropTo();edited(was,'New, empty map')},
+ v(a){U.view[a]=!U.view[a];$('stage').classList.toggle('nohp',!U.view.hp);$('stage').classList.toggle('nobadge',!U.view.badge);paint();drawSheet()},see(){U.asPlayer=!U.asPlayer;U.sel=null;dropTo();paint();draw()},
+ zoom(a){zoom(cam.z*(a==='+'?1.2:1/1.2))},fast(){U.fast=!U.fast;drawSheet()},short(){U.short=!U.short;drawSheet();draw()},nofollow(){U.nofollow=!U.nofollow;drawSheet()},x(){},
+ rollall(){ROWS.forEach((r,i)=>roll(i))},roll1(a){roll(+a)},pick1(a,b){U.scene[+a]=+b;back()},
+ begin(){const [p,,t,w]=U.scene.map((n,i)=>ROWS[i][2][n-1]),S=[[5,9],[4,10],[6,12],[3,12],[8,12],[2,10],[9,10],[8,10]];G=game([['orc1',8,7],...U.party.map((i,n)=>[i,...S[n]]),['orc2',9,6],['orc3',7,6]]);G.label=p;U.setup=false;U.solo=1;U.held=[];dropTo();paint();home();say(`${p}, ${t.toLowerCase()}, ${w.toLowerCase()}`);go()},
+ party1(a){U.party=U.party.includes(a)?U.party.filter(x=>x!==a):[...U.party,a];drawSheet();draw()},fill(){for(const i in PC)if(U.party.length<4&&!U.party.includes(i)&&!PC[i].ally)U.party.push(i);drawSheet();draw()},stranger(){const i=['pip','sana','bram'].find(x=>!U.party.includes(x));if(i)U.party.push(i);drawSheet();draw()},
+ xp(){U.xp=true;put({k:'xp',w:'The party earns XP',n:300,x:'75 each.'},before('XP'));drawSheet()},keep(){U.keep=!U.keep;drawSheet()},nextadv(){start('scene');U.scene=Array(6).fill(0);open('scene')},again(){start(U.scn)},toast(a){dropTo();say(a)},
+ dash(){const un=before('Dash');U.dash=true;G.used.action=true;dropTo();put({k:'move',a:mine().id,n:'+30'},un)},dodge(){act1('Dodge','guard','dodges')},disengage(){act1('Disengage','guard','steps back safely')},ready(){act1('Ready','guard','waits for a foe to come close')},helpwith(){const n=nm(U.sel);U.sel=null;act1('Help','guard','helps '+n)},
+ ragebonus(){const un=before('Rage'),m=mine();G.used.bonus=true;m.conds.push('Raging');dropTo();put({k:'cond',a:m.id,w:'rages'},un)},potion(){const t=mine()||G.T[U.held[0]],un=before('potion'),n=dice(2,4,2);G.used.bonus=true;dropTo();heal(t,n);put({k:'heal',a:t.id,t:t.id,n,w:'drinks a potion',x:`2d4+2 = ${n}.`},un)},
+ weapon2(){const t=mine()||G.T[U.held[0]],un=before('draw');t.weapon='Handaxe';t.dmg=[1,6,3];dropTo();put({k:'guard',a:t.id,w:'draws a handaxe'},un)},say(){const v=$('say').value.trim();if(!v)return $('say').focus();dropTo();put({k:'talk',a:(mine()||G.T[U.held[0]]).id,w:'tries: '+esc(v),x:'Sent to the DM, who asks for a check, allows it, or says no.'})},
+ oa(){answered();const v=G.T.vex,o=G.T.orc2,un=before('strike');U.waitFor=null;const my=run;(async()=>{await strike(v,o,undefined,un,true);await new Promise(r=>setTimeout(r,1500));if(my!==run)return;if(!o.down)await walk(o,[{x:8,y:6},{x:9,y:6}]);if(my===run)go()})()},
+ oano(){answered();U.waitFor=null;put({k:'talk',a:'vex',w:'lets it go'});const my=run;(async()=>{await walk(G.T.orc2,[{x:8,y:6},{x:9,y:6}]);if(my===run)go()})()},
+ allow(){clearInterval(U.tick);answered();prompt({must:1,text:`${nm('thorn')} hits ${nm('orc1')} for 7.<br><span>Only you: 17 against armour 13.</span>`,b:[B('Send','send','p w'),B('Change','open:change')]})},
+ hold(){clearInterval(U.tick);const p=U.prompts[0];p.b[0].label='Allow';p.b.splice(1,1);draw()},deny(){clearInterval(U.tick);answered();put({k:'dm',w:'You said no to Thorn’s attack'});open('why');later(ask2,6000)},whysay(a){dropTo();put({k:'dm',w:`You told Ben: ${a.toLowerCase()}`})},
+ reshit(){U.res.hit=!U.res.hit;drawSheet()},resn(a){U.res.n=Math.max(0,U.res.n+ +a);drawSheet()},
+ async send(){const r=U.res,un=before('result');dropTo();answered();await shake('thorn',500);const o=G.T.orc1;if(r.hit)hurt(o,r.n);else pop(o,'miss','miss');put({k:r.hit?'hit':'miss',a:'thorn',t:'orc1',...(r.hit?{n:r.n}:{}),x:'Longsword: 12 on the die + 5 = 17.',dm:`Armour 13. Rolled 7, sent ${r.hit?r.n:'a miss'}.`},un);later(ask2,3000)},
+ check(){answered();put({k:'check',a:'bram',w:'finds a hollow spot',n:16,x:'Investigation: 15 on the die + 1 = 16.',dm:'You asked for 12.'})},no2(){answered();put({k:'dm',w:'You told Ana: not possible'})},yes2(){answered();put({k:'dm',w:'You told Ana: it works'})},
+ later(){dropTo();U.later=0;prompt(restQ())},restyes(){answered();DO.rest('short');if(!U.voted)later(DO.askvote,3000)},ans(){answered();put({k:'dm',w:'You told Ben: not here'});if(!U.voted)later(DO.askvote,3000)},putoff(){answered();U.later=(U.later||0)+1;say('It waits in the menu, top right')},
+ askvote(){dropTo();U.voted=1;prompt({text:'Vote: do we go down to the cellar?<br><span>1 yes, 0 no so far</span>',b:[B('Yes','vote:Yes','p'),B('No','vote:No'),B('Later','putoff')]})},vote(a){answered();put({k:'talk',w:'Down to the cellar? '+(a==='Yes'?'2 yes, 0 no':'1 yes, 1 no')})},showpick(){$('picker').hidden=false;back(true)}};
+/* one entry per stroke or button; play since then is not touched */
+const shot=()=>clone({cells:G.cells,fog:G.fog,secret:G.secret||[],entries:G.entries||[],T:G.T,order:G.order});
+function edited(was,note){const E=U.edit;if(JSON.stringify(was)===JSON.stringify(shot()))return;E.done.push({was,note});E.undone=[];E.note=note;paint();draw()}
+function step1(from,to,w){const E=U.edit,e=E[from].pop();if(!e)return;E[to].push({was:shot(),note:e.note});Object.assign(G,e.was);E.note=`${w}: ${e.note[0].toLowerCase()+e.note.slice(1)}`;paint();draw()}
+function shapeCells(){const {a,b}=U.shape,E=U.edit,out=[];if(E.tool==='line'){const n=Math.max(Math.abs(b[0]-a[0]),Math.abs(b[1]-a[1]))||1;for(let i=0;i<=n;i++)out.push([Math.round(a[0]+(b[0]-a[0])*i/n),Math.round(a[1]+(b[1]-a[1])*i/n)]);return out}
+ const x0=Math.min(a[0],b[0]),x1=Math.max(a[0],b[0]),y0=Math.min(a[1],b[1]),y1=Math.max(a[1],b[1]),oval=E.box>1,rx=(x1-x0+1)/2,ry=(y1-y0+1)/2,inn=(x,y)=>x>=x0&&x<=x1&&y>=y0&&y<=y1&&(!oval||((x-x0+.5-rx)/rx)**2+((y-y0+.5-ry)/ry)**2<=1);
+ for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)if(inn(x,y)&&(E.box%2||!inn(x-1,y)||!inn(x+1,y)||!inn(x,y-1)||!inn(x,y+1)))out.push([x,y]);return out}
+function ink(x,y,k){if(x<0||y<0||x>=W||y>=H)return;const f=x+','+y;if(k==='fog'){if(!G.fog.includes(f))G.fog.push(f);return}if(k==='lit'){G.fog=G.fog.filter(q=>q!==f);return}if(k==='S'){G.secret=[...new Set([...(G.secret||[]),f])];return}
+ if(at(x,y)&&'#hDLt'.includes(k)&&k!=='h')return;G.cells[y][x]=k;if(k==='.')G.secret=(G.secret||[]).filter(q=>q!==f)}
+function flood(x,y,k){const f0=cell(x,y),dark=G.fog.includes(x+','+y),seen=new Set(),q=[[x,y]];while(q.length){const [a,b]=q.pop(),f=a+','+b;if(seen.has(f)||a<0||b<0||a>=W||b>=H||cell(a,b)!==f0||(k==='fog'||k==='lit')&&G.fog.includes(f)!==dark)continue;seen.add(f);q.push([a+1,b],[a-1,b],[a,b+1],[a,b-1])}for(const f of seen)ink(...f.split(',').map(Number),k);return seen.size}
+function placeAt(x,y){const E=U.edit,t=Object.values(G.T).find(q=>q.x===x&&q.y===y&&!q.down),was=shot();if(E.tool==='entry'){const l=G.entries||[],i=l.findIndex(e=>e.x===x&&e.y===y);if(i>=0){G.entries=l.filter((_,j)=>j!==i);return edited(was,`Way ${i+1} is gone`)}if(!'.rO'.includes(cell(x,y))){E.note='A way in needs open floor';return draw()}if(l.length>7){E.note='Eight ways is the most';return draw()}G.entries=[...l,{x,y,name:`Way ${l.length+1}`}];return edited(was,`Way ${l.length+1} added`)}
+ if(E.who==='off'){if(!t){E.note='Nobody stands there';return draw()}G.order=G.order.filter(i=>i!==t.id);const T={...G.T};delete T[t.id];G.T=T;if(!G.order[G.turn])G.turn=0;return edited(was,`${t.name} is off the map`)}
+ if(E.who==='move'){if(t){E.pick=t.id;E.note='';return draw()}if(!E.pick)return;if(!'.rOw'.includes(cell(x,y))){E.note='No room there';return draw()}Object.assign(G.T[E.pick],{x,y});const n=G.T[E.pick].name;E.pick=null;return edited(was,`${n} moved`)}
+ if(t||!'.rOw'.includes(cell(x,y))){E.note='No room there';return draw()}const base=E.mon||'Orc',n=Object.values(G.T).filter(q=>q.name.startsWith(base)).length+1,id=(base+n).toLowerCase().replace(/ /g,'');G.T={...G.T,[id]:{...tok(id,{...FOE,name:`${base} ${n}`},x,y),hidden:!!E.hid}};G.order=[...G.order,id];edited(was,`${base} ${n} placed${E.hid?', hidden':''}`)}
+function act1(label,k,w){const un=before(label);G.used.action=true;const m=mine();dropTo();put({k,a:m.id,w},un)}
+const restQ=()=>({text:'Ben asks: can we rest here?<br><span>Nothing waits for this.</span>',b:[B('Short rest','restyes','p w'),B('Not here','ans'),B('Later','putoff')]});
+const doIt=s=>{const [c,...a]=s.split(':');if(DO[c])DO[c](...a)};
+function roll(i){const d=$('d'+i);if(d)d.classList.add('roll');later(()=>{U.scene[i]=rnd(ROWS[i][1]);if(U.sheets.at(-1)?.id==='scene')drawSheet()},380+i*70)}
+function ask2(){if(U.scn==='ruling'&&!U.asked2){U.asked2=1;prompt({must:1,text:`Ana: ${nm('bram')} taps the wall, looking for a hollow spot.`,b:[B('Ask a check','check','p w'),B('It works','yes2'),B('No','no2')]})}}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-do]');if(b&&!b.disabled)doIt(b.dataset.do)});
+
+/* ---------- the map under the finger: a tap aims, the buttons act ---------- */
+function tap(x,y){if(x<0||y<0||x>=W||y>=H||U.edit||U.paused||U.setup||must())return;const t=at(x,y),m=mine();
+ if(U.aim){U.aim.x=x;U.aim.y=y;return draw()}
+ if(U.path){const e=U.path.p.at(-1);if(e.x===x&&e.y===y&&!(m&&!G.free&&U.path.p.length*5>left()))return doIt('walk')}
+ U.path=U.thing=null;
+ if(t){if(U.sel===t.id&&!U.moving||t===m)return open('card',t.id);U.sel=t.id;U.moving=null;return draw()}
+ const k=cell(x,y),l=G.loot.find(q=>q.x===x&&q.y===y),fog=G.fog.includes(x+','+y),who=U.dm&&U.sel?G.T[U.sel]:G.free?G.T[U.held[0]]:m;
+ if(G.free&&k==='D'){U.sel=null;U.thing={kind:'door',x,y};return draw()}
+ if(G.free&&l){U.sel=null;U.thing={kind:'loot',...l};return draw()}
+ if(who&&'.O'.includes(k)&&(!fog||U.dm)){const p=path(who,x,y);U.moving=null;if(p&&p.length)U.path={id:who.id,p};else U.sel=null}else U.sel=null;draw()}
+function apply(ease){const w=$('world');w.classList.toggle('ease',!!ease);w.style.transform=`translate(${cam.x}px,${cam.y}px) scale(${cam.z})`}
+const view=()=>{const r=$('map').getBoundingClientRect();const E=U&&U.edit,T=46+(E?$('tools').offsetHeight:0);return{w:r.width,t:T,b:wide()?0:E?58:(U&&U.short&&!nowBar()?44:150)+$('party').offsetHeight,h:r.height}};
+function clamp(){const v=view(),w=W*C*cam.z,h=H*C*cam.z,vh=v.h-v.t-v.b;cam.x=w<=v.w?(v.w-w)/2:Math.min(16,Math.max(v.w-w-16,cam.x));cam.y=U.edit?Math.min(v.t+12,Math.max(Math.min(v.t,v.h-v.b-h)-170,cam.y)):h<=vh?v.t+(vh-h)/2:Math.min(v.t+12,Math.max(v.h-v.b-h-12,cam.y))}
+function center(x,y,ease=true){const v=view();cam.x=v.w/2-(x+.5)*C*cam.z;cam.y=v.t+(v.h-v.t-v.b)/2-(y+.5)*C*cam.z;clamp();apply(ease)}
+function follow(t){if(U.nofollow||U.panned||(t.hidden&&!sees()))return;const v=view(),X=cam.x+(t.x+.5)*C*cam.z,Y=cam.y+(t.y+.5)*C*cam.z,p=60;if(X<p||X>v.w-p||Y<v.t+p||Y>v.h-v.b-p)center(t.x,t.y)}
+/* entering and leaving edit mode never re-centres: the squares stay under the finger, only a map that would lie out of reach is nudged */
+function keepIn(){const y=cam.y,x=cam.x;clamp();if(Math.abs(cam.y-y)+Math.abs(cam.x-x)<1)return;apply(true)}
+function home(){const l=Object.values(G.T).filter(t=>!t.down&&!t.hidden);if(!l.length)return center(5,8,false);const a=q=>(Math.min(...l.map(q))+Math.max(...l.map(q)))/2;center(a(t=>t.x),a(t=>t.y),false)}
+function zoom(z,px,py){const v=view();px??=v.w/2;py??=v.h/2;z=Math.max(.55,Math.min(2.2,z));cam.x=px-(px-cam.x)*z/cam.z;cam.y=py-(py-cam.y)*z/cam.z;cam.z=z;clamp();apply()}
+{const el=$('map'),P=new Map();let mv=false,d0=0,z0=1,stroke=null;const cellAt=e=>{const r=el.getBoundingClientRect();return[Math.floor((e.clientX-r.left-cam.x)/cam.z/C),Math.floor((e.clientY-r.top-cam.y)/cam.z/C)]};
+ const dab=e=>{const [x,y]=cellAt(e),E=U.edit,k=E.tool==='erase'?'.':E.k,[lx,ly]=stroke.l,n=Math.max(Math.abs(x-lx),Math.abs(y-ly));for(let i=n?1:0;i<=n;i++){const a=Math.round(lx+(x-lx)*(n?i/n:0)),b=Math.round(ly+(y-ly)*(n?i/n:0));ink(a,b,k);if(E.tool==='erase'){G.secret=(G.secret||[]).filter(q=>q!==a+','+b);G.entries=(G.entries||[]).filter(q=>q.x!==a||q.y!==b)}}stroke.l=[x,y];paint()};
+ el.addEventListener('pointerdown',e=>{el.setPointerCapture(e.pointerId);P.set(e.pointerId,{x:e.clientX,y:e.clientY});if(P.size===1){mv=false;if(U.edit){const c=cellAt(e);stroke={was:shot(),l:c,c};const T=U.edit.tool;if(T==='brush'||T==='erase')dab(e);else if(T==='line'||T==='box'){U.shape={a:c,b:c};drawOver()}}}else{if(stroke){Object.assign(G,stroke.was);stroke=null;U.shape=null;paint()}mv=true;const [a,b]=[...P.values()];d0=Math.hypot(a.x-b.x,a.y-b.y);z0=cam.z}});
+ el.addEventListener('pointermove',e=>{const p=P.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;if(P.size===2){p.x=e.clientX;p.y=e.clientY;const [a,b]=[...P.values()],r=el.getBoundingClientRect();cam.x+=dx/2;cam.y+=dy/2;zoom(z0*Math.hypot(a.x-b.x,a.y-b.y)/d0,(a.x+b.x)/2-r.left,(a.y+b.y)/2-r.top);U.panned=true;return}
+  if(stroke){if(U.shape){U.shape.b=cellAt(e);drawOver()}else if(['brush','erase'].includes(U.edit.tool))dab(e);return}if(!mv&&Math.hypot(dx,dy)<9)return;mv=true;p.x=e.clientX;p.y=e.clientY;cam.x+=dx;cam.y+=dy;clamp();apply();U.panned=true});
+ const up=e=>{if(!P.delete(e.pointerId))return;if(stroke){const s=stroke,E=U.edit,T=E.tool,[x,y]=cellAt(e),nm=PAL.find(q=>q[0]===E.k)[2].split(':')[0];stroke=null;if(U.shape){const l=shapeCells();U.shape=null;for(const c of l)ink(...c,E.k);edited(s.was,`${nm}, ${T}: ${l.length} squares`)}else if(T==='fill'){const n=flood(x,y,E.k);edited(s.was,`${nm}: ${n} squares filled`)}else if(T==='entry'||T==='who')placeAt(x,y);else edited(s.was,T==='erase'?'Erased':`${nm} painted`);return}
+  if(!mv&&!P.size&&e.type==='pointerup')tap(...cellAt(e))};el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);
+ el.addEventListener('wheel',e=>{e.preventDefault();const r=el.getBoundingClientRect();zoom(cam.z*(e.deltaY<0?1.12:1/1.12),e.clientX-r.left,e.clientY-r.top);U.panned=true},{passive:false})}
+
+/* ---------- the states ---------- */
+const FOG=(()=>{const f=[];for(let y=0;y<=4;y++)for(let x=0;x<=11;x++)f.push(x+','+y);return f})();
+const PAST=[{k:'join',a:'orc1',w:'joins the fight',r:1,tn:101},{k:'shot',a:'otto',t:'orc1',n:4,r:1,tn:105,x:'Fire Bolt: 13 on the die + 5 = 18, hits. Damage 1d10 = 4.',dm:'Armour 13.'},{k:'move',a:'orc2',n:30,r:1,tn:106},{k:'hit',a:'orc2',t:'thorn',n:4,r:1,tn:106,x:'Axe: 14 on the die + 4 = 18, hits. Damage 1d6+1 = 4.'},{k:'guard',a:'thorn',w:'dodges',r:2,tn:200},{k:'miss',a:'orc1',t:'thorn',r:2,tn:201,x:'Axe: 7 on the die + 4 = 11, misses.'},{k:'heal',a:'bram',t:'vex',n:7,r:2,tn:202,x:'Healing Word, level 1: 1d8+3 = 7.'},{k:'crit',a:'vex',t:'orc3',n:19,r:2,tn:203,x:'Greataxe: 20 on the die. Damage 1d12+3, dice twice = 19.',dm:'Armour 13.'},{k:'down',a:'vex',t:'orc3',r:2,tn:203}].map((e,i)=>({...e,id:i+1,by:e.a,undo:''}));
+const ORDER=['vex','orc1','thorn','orc2','otto','bram'],SIX=[['vex',5,9],['orc1',7,7],['thorn',4,10],['orc2',9,7],['otto',6,13],['bram',3,12]];
+const base=(o={},p=SIX)=>{const g=game(p,{order:ORDER,fog:[...FOG],round:3,log:clone(PAST),...o});g.T.orc3=g.T.orc3||{...tok('orc3',{...FOE,name:'Orc 3'},8,10),down:true,hp:0};if(g.T.orc1)g.T.orc1.hp=11;return g};
+const calm=g=>{for(const k of['orc1','orc2','orc3'])delete g.T[k];return g};
+const STATES={
+ watch:['Watching the fight',['Map, log, party. The bots play; you only look.','The newest line is always the big one, right under the map. Tap any line to see its dice.','"Take over", top right: one tap, and the next friend is yours. The same button gives it back.','Or tap anyone in the party.','Swipe the log down for more map.'],()=>{G=base();U.solo=1}],
+ turn:['My turn: move and attack',["Vex's cell opens into what Vex can do. The log keeps its newest line.",'Tap Orc 1 on the map, then "Move to it", then "Attack".','Or tap a square and "Go", or tap the square again.','"Undo" is on the line that says what you did.','"More" has everything else. "End turn" lets the bots go on.'],()=>{G=base();U.held=['vex'];U.solo=1}],
+ six:['Party of six and an ally',['Four in a row, up to eight in two rows. The ally has a dashed edge.','Take over, tap a party member, watch the log.'],()=>{G=base({order:['pip','orc1','vex','orc2','thorn','sana','orc4','otto','bram','tam']},[...SIX,['pip',8,9],['sana',4,13],['tam',2,13,{conds:['Prone']}],['orc4',10,10]]);U.solo=1;G.T.vex.conds=['Raging'];G.T.bram.conds=['Poisoned'];G.T.bram.hp=6}],
+ other:["Someone else's turn (a player)",['No buttons: nothing to do yet. The log has the room.','Tap any token or party member to look. Monsters only say "hurt", never a number.','The hand at the top tells the DM you want something.','Ben acts after a few seconds, then it is your turn.'],()=>{G=base();G.order=['thorn','vex','orc1','otto','orc2','bram'];G.T.thorn.x=6;G.T.thorn.y=8;U.held=['vex'];U.hold=6000}],
+ react:['A reaction',['An orc runs past you. Play waits, and asks in the usual place.','Strike, or let it go.'],()=>{G=base({turn:3});Object.assign(G.T.vex,{x:6,y:8});Object.assign(G.T.orc1,{x:5,y:7});Object.assign(G.T.orc2,{x:7,y:7});U.held=['vex'];U.solo=1;U.waitFor='orc2';prompt({must:1,text:`${nm('orc2')} runs past ${nm('vex')}. Strike it?<br><span>Uses your reaction</span>`,b:[B('Strike','oa','p w'),B('Let it go','oano')]})}],
+ spell:['A spell with an area',['Tap "Spells", then "Shatter".','Tap the map between the orcs. The hint names who is hit, friends too.','Tap elsewhere to aim again, then "Cast".','"Undo" gives the slot back.'],()=>{G=base({turn:4});Object.assign(G.T.orc1,{x:5,y:8});Object.assign(G.T.orc2,{x:7,y:8});Object.assign(G.T.thorn,{x:6,y:10});Object.assign(G.T.vex,{x:3,y:9});U.held=['otto'];U.solo=1}],
+ explore:['One character, exploring',['One character fills the party row.','Tap a square, then again to walk.','Tap the yellow diamond: "Walk to it", then "Take it".','Tap the door at the top of the room and open it.'],()=>{G=calm(game([['vex',5,9]],{free:1,fog:[...FOG],loot:[{id:'box',x:9,y:11,label:'a strongbox'}]}));U.held=['vex'];U.solo=1}],
+ ruling:['DM: a ruling',['Ben wants to attack. Play stops until you answer.','"Allow" shows you the result first: "Send" it, or "Change" it.','A second question comes after that.','Try "Deny": a reason is offered, never required.'],()=>{G=base({turn:2});Object.assign(G.T.thorn,{x:6,y:8});U.dm=1;U.waitFor='thorn';U.res={hit:true,n:7};let n=8;const p={must:1,text:`Ben: ${nm('thorn')} attacks ${nm('orc1')} with a longsword.`,b:[B('Allow 8','allow','p w'),B('Wait','hold'),B('Deny','deny')]};prompt(p);U.tick=setInterval(()=>{if(U.paused||U.sheets.length||U.prompts[0]!==p)return;if(--n<=0)doIt('allow');else{p.b[0].label='Allow '+n;drawAct()}},1000)}],
+ hp:['DM: damage and healing',['Tap Thorn, on the map or in the party.','"HP and more", then +5, +1, "Damage 6". The card closes itself.','"Undo" is on the new line in the log.','In the card, open the full sheet and come back: the arrow, a swipe down, or the phone\'s Back button.'],()=>{G=base({turn:2});U.dm=1;U.waitFor='thorn'}],
+ hidden:['DM: hidden monsters',['The dashed orc is hidden from players. Tap it.','"Move", then tap a square. Or "Show to players".','Menu, What is shown, "See it as the players do" is the check.'],()=>{G=base({turn:2});G.T.orc4={...tok('orc4',{...FOE,name:'Orc 4'},8,6),hidden:true};G.order.push('orc4');U.dm=1;U.waitFor='thorn'}],
+ edit:['DM: editing the map',['One way in: Menu, "Edit the map". One way out: "Done".','The toolbar unfurls above the map; the log and party fold away. Outside this mode no map tool is on screen.','Drag to paint a wall. Tap "Water" and paint again. Then ↶ and ↷.','Line and Box: drag, and see the shape first. Tap Box again for other shapes.','The door with an arrow adds a way in: tap a floor square.','Two fingers move and zoom, and never paint.'],()=>{G=base({turn:2});U.dm=1;U.waitFor='thorn'}],
+ rest:['A rest and a vote',['These do not stop play, so they have "Later".','"Later" puts a number on the menu. Open the menu to answer.','After the rest, a vote comes the same way.'],()=>{G=calm(base({free:1}));G.T.vex.hp=14;U.held=['vex'];U.solo=1;prompt(restQ())}],
+ after:['After the fight',['The fight is won. Nothing opens by itself.','"Wrap up": XP, who made it, rest, next adventure, in one place.','"Explore on" gives you the map.'],()=>{G=base();for(const k of['orc1','orc2']){G.T[k].down=true;G.T[k].hp=0}G.T.vex.hp=9;G.T.thorn.hp=17;G.over='won';U.solo=1}],
+ scene:['Setup: roll a scene',['The same three places: an empty map, the next step, and who is going.','"Roll the scene", then "Roll all".','Roll one row again with its die, or tap its name to choose.','"Begin": the map is there and the bots start.'],()=>{G=game([]);G.label='No map yet';G.cells=TAV.map(r=>[...r].map(()=>'#'));U.setup=1;U.solo=1;U.party=['vex','thorn','otto']}],
+};
+function start(id){run++;if(U){clearInterval(U.tick);if(U.sheets.length)back(true)}U={scn:id,held:[],sheets:[],prompts:[],party:[],view:{hp:1,badge:1,grid:1,fog:1,hidden:1,foes:1},undo:null,fresh:0};G=base();
+ $('stage').classList.remove('nohp','nobadge');$('toks').innerHTML='';$('log').dataset.k='';cam={x:0,y:0,z:1};$('scn').value=id;STATES[id][2]();$('guide').innerHTML=`<h2>${STATES[id][0]}</h2><ol>${STATES[id][1].map(s=>`<li>${s}</li>`).join('')}</ol>`;
+ paint();draw();home();if(id==='edit'){doIt('edit');cam.y+=80;clamp();apply()}drawSheet();if(U.hold){const my=run;setTimeout(()=>{if(my===run)go()},U.hold)}else if(!U.edit)go()}
+for(const [k,v] of Object.entries(STATES))$('scn').insertAdjacentHTML('beforeend',`<option value="${k}">${v[0]}</option>`);
+$('scn').onchange=e=>{$('guide').hidden=true;start(e.target.value)};$('again').onclick=()=>start(U.scn);$('helpbtn').onclick=()=>{$('guide').hidden=!$('guide').hidden};
+$('hidepick').onclick=()=>{$('picker').hidden=true;$('guide').hidden=true;home()};
+document.addEventListener('pointerdown',e=>{if(!$('guide').hidden&&!e.target.closest('#guide,#helpbtn'))$('guide').hidden=true});
+$('widebtn').onclick=()=>{const w=$('stage').classList.toggle('wide');$('widebtn').textContent=w?'Phone':'Wide panel';home();drawSheet()};
+addEventListener('resize',()=>{clamp();apply()});
+start(STATES[location.hash.slice(1)]?location.hash.slice(1):'watch');
+</script>
+</body>
+</html>
