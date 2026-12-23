@@ -436,6 +436,7 @@ body:has(#bagsheet:not([hidden])) #toast{position:fixed;top:auto;bottom:calc(14p
 #bagcharx{padding:0 2px;opacity:.8}
 .ch-dthumb{width:44px;height:44px;border-radius:50%;background-size:cover;background-position:center;flex:none}
 .ch-designs{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 8px}
+.ch-designacts{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 8px}
 .ch-dz{display:inline-flex;align-items:center;gap:6px;padding:4px 10px 4px 4px;border:1px solid var(--line,#555);border-radius:999px;background:rgba(255,255,255,.05);color:inherit;font:inherit;font-size:12px;cursor:pointer}
 .ch-dz.on{border-color:var(--accent);background:rgba(255,255,255,.12)}
 .ch-dz .th{width:28px;height:28px;border-radius:50%;background-size:cover;background-position:center}

@@ -538,7 +538,15 @@ function applyLook(){
 }
 const repaint=r=>{ if(state.paintMode!=='custom'&&state.substrate==='marble'&&STONES[state.stone]&&STONES[state.stone].paint) state.paint=STONES[state.stone].paint; else if(state.paintMode!=='custom') state.paint=pickPaint(state.colors,state.substrate,r||mulberry32(state.seed),state.paintMode); };
 function randomize(noBuild){
-  enterDraft(); checkpoint(); state.seed=(rng()*1e9)|0; const r=mulberry32(state.seed), oldShape=state.shape, f=(v,d)=>+v.toFixed(d);
+  enterDraft(); checkpoint(); const oldShape=state.shape; randomLook();
+  if(noBuild){ applyLook(); return; }
+  checkpoint();
+  const tok=buildTok+1; buildTok=tok;                       // a newer build (slider, another randomize) supersedes this one
+  const wasRoll=rolling;
+  ensureFont(state.font).then(()=>{ if(buildTok!==tok) return; buildDice(state.shape===oldShape); if(wasRoll&&state.shape!==oldShape) startRoll(); });   // a new shape in roll view is thrown straight onto the mat   // geometry/atlas depend on radius, font and number settings
+}
+function randomLook(){   // the state change of a randomize, without building or recording it
+  state.seed=(rng()*1e9)|0; const r=mulberry32(state.seed), f=(v,d)=>+v.toFixed(d);
   if(state.randshape&&!diceOwned()) state.shape=pick(Object.keys(SHAPES).filter(k=>SHAPES[k].group!=='oddball'),r);   // oddball dice (More dice) are never picked at random   // a running game keeps its dice (PD-158)
   if(state.randsub) state.substrate=pick(Object.keys(SUBSTRATES),r);
   if(state.substrate==='marble') state.stone=pick(STONE_KEYS,r);
@@ -554,11 +562,6 @@ function randomize(noBuild){
   state.filigree=r()<.2?pick(['scroll','beads','deco'],r):'none'; state.filiFill=r()<.8; state.enamelSame=r()<.5; state.enamel=hsl(r(),.55+r()*.3,.4+r()*.25);
   if(state.substrate==='epoxy'&&state.inclusion!=='custom'){ state.inclusion=r()<.45?pick(Object.keys(MODELS),r):'none'; state.inclSize=f(.45+r()*.35,2); state.inclTurn=Math.round((r()*2-1)*180); state.inclY=f((r()*2-1)*.25,2); }
   repaint(r);
-  if(noBuild){ applyLook(); return; }
-  checkpoint();
-  const tok=buildTok+1; buildTok=tok;                       // a newer build (slider, another randomize) supersedes this one
-  const wasRoll=rolling;
-  ensureFont(state.font).then(()=>{ if(buildTok!==tok) return; buildDice(state.shape===oldShape); if(wasRoll&&state.shape!==oldShape) startRoll(); });   // a new shape in roll view is thrown straight onto the mat   // geometry/atlas depend on radius, font and number settings
 }
 function blankDraft(){   // slice 4c: [+] Blank opens the same draft Random does, starting from a plain off-white die
   enterDraft(); checkpoint(); const oldShape=state.shape, gk=diceOwned()?{shape:state.shape,notation:state.notation}:null;   // PD-187: a running game (or the lobby's game dice) keeps its dice
@@ -1292,10 +1295,14 @@ const packRef=()=>({armor:n=>{ const t=String(n||'').trim().toLowerCase(); for(c
   shop:(q,max=8)=>{ const t=String(q||'').trim().toLowerCase(), out=[]; for(const p of allPacks()) for(const [sec,list] of [['weapons',p.weapons],['armor',p.armor],['gear',p.gear]]) for(const w of list||[]){ const cp=parseCost(w.cost); if(cp===null||(t&&!w.name.toLowerCase().includes(t))) continue; out.push({name:w.name,section:sec,cp,cost:w.cost,type:sec==='armor'?(/shield/i.test(w.name)?'shield':'armor'):sec==='weapons'?(/ranged/i.test(w.category||'')?'ranged':(/two-handed/i.test(w.properties||'')?'twohand':'melee')):'generic',weight:w.weight||''}); } out.sort((a,b)=>(a.name.toLowerCase().startsWith(t)?0:1)-(b.name.toLowerCase().startsWith(t)?0:1)||a.name.localeCompare(b.name)); return out.slice(0,max); }});
 const designThumb=id=>{ if(!bag) return null; const e=(id&&entryOf(id))||bag.designs[0]; if(!e) return null; const t=el('span','th'); t.style.backgroundImage=thumbStyle(bag.pending[e.id]||e.design,e.id); t.title=e.name; return t; };
 const charThumb=cid=>{ const c=cid&&chars&&chars.ops.find(cid); if(!c) return null; const t=designThumb(c.design||null); if(t){ t.classList.add('lithumb'); t.title=`${c.name}: ${t.title}`; } return t; };   /* design chip for roll-log lines and initiative rows */
+/* PD-437: dice rolled up for a character. The live dice are not touched: the random look goes straight into the bag, and rolling again replaces that one design (unless it is the one on the mat). */
+function rollCharDesign(label,replaceId){ if(!bag) return null; const o=JSON.parse(snapshot()), dn=$('dname').value; randomLook(); const j={...designToJSON(),shape:'d20',notation:'d20'}; Object.assign(state,o); state.colors=state.palettes[palKey()]||state.colors; legalRelief(); setSubstrate(state.substrate); $('dname').value=dn;
+  let e=replaceId&&bag.active.design!==replaceId&&entryOf(replaceId); if(e){ e.design={...j,name:e.name}; e.preview_shape=j.shape; delete bag.pending[e.id]; foreign.delete(e.id); } else e=addEntry(j,label); save(); ensureFont(j.font); return e.id; }
+async function editCharDesign(id){ if(!entryOf(id)) return; closeSheet(); await activate(id); goDesign(); }
 const selChar=()=>{ const id=bag&&bag.active&&bag.active.character; return id?(chars.ops.find(id)||null):null; };
 /* PD-142.14.27: a character is selected with its own Use action (looking at a card never selects); selecting puts their dice design on the mat and logs dock rolls to them */
 function selectChar(id){ if(!bag) return; if(id){ const c=chars.ops.find(id); if(!c) return; bag.active.character=id; if(c.design&&entryOf(c.design)&&bag.active.design!==c.design&&!gameRun()) activate(c.design); } else delete bag.active.character; save(); renderBag(); if(id&&!$('bagsheet').hidden&&sheetTab==='characters'&&roomNow()==='play'){ sheetH='strip'; closeSheet(); roomTab.play='sheet'; setPane('sheet'); } }   /* sheet-pane stage 1: Use in the bag shows the sheet beside the mat */
-const chars=mountCharacters({root:$('charlist'),castSpell:castFromList,lookups:()=>((bag&&bag.init&&bag.init.rows)||[]).map(r=>r.name),openLookup:n=>openLookup({name:n}),packRef:packRef(),designThumb,selected:()=>bag&&bag.active&&bag.active.character||null,select:selectChar,docked:()=>$('sheetpane').contains($('charlist')),undock:undockSheet,rng:()=>rng(),getBag:()=>bag,save,el,slug,uniqueId,uniqueName,setTitle:t=>setSheetTitle(t),rollRow:(cid,key,mode)=>sheetRoll(cid,key,mode),rollDie:(cid,sides,label,cb)=>matDie(cid,sides,label,cb),rollNotation:(cid,notation,label,cb)=>matRoll(cid,notation,label,cb)});   /* characters spike, stage 3 (src/charui.js) */
+const chars=mountCharacters({root:$('charlist'),castSpell:castFromList,lookups:()=>((bag&&bag.init&&bag.init.rows)||[]).map(r=>r.name),openLookup:n=>openLookup({name:n}),packRef:packRef(),designThumb,selected:()=>bag&&bag.active&&bag.active.character||null,select:selectChar,docked:()=>$('sheetpane').contains($('charlist')),undock:undockSheet,rng:()=>rng(),rollDesign:rollCharDesign,editDesign:editCharDesign,getBag:()=>bag,save,el,slug,uniqueId,uniqueName,setTitle:t=>setSheetTitle(t),rollRow:(cid,key,mode)=>sheetRoll(cid,key,mode),rollDie:(cid,sides,label,cb)=>matDie(cid,sides,label,cb),rollNotation:(cid,notation,label,cb)=>matRoll(cid,notation,label,cb)});   /* characters spike, stage 3 (src/charui.js) */
 try{ if(localStorage.getItem(SHEETTAB_KEY)==='characters') sheetTab='characters'; }catch{}
 for(const b of document.querySelectorAll('#sheettabs button[data-go]')) b.onclick=()=>{ closeSheet(); setPane(b.dataset.go); };   /* PD-142.14.38: the Bag covers the side tabs on a phone, so Table and Log are reachable from the Bag's own tab row */
 for(const b of document.querySelectorAll('#sheettabs button[data-tab]')) b.onclick=()=>{ sheetTab=b.dataset.tab; try{ localStorage.setItem(SHEETTAB_KEY,sheetTab); }catch{} closeMenu(); renderSheet(); };

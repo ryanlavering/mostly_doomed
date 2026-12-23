@@ -282,7 +282,7 @@ const hue = id => { let h = 0; for (const ch of id) h = (h * 31 + ch.charCodeAt(
 /** Mount the tab into `root`. Returns {render, ops, view}. */
 /** 'AC 18 = Chain mail 16, Shield +2' (or '... (set by hand)') for the pill's tooltip. */
 const acWhy = a => `AC ${a.ac}${a.typed ? ' (set by hand)' : ' = ' + a.parts.map((p, i) => i ? `${p.src} ${p.value >= 0 ? '+' : ''}${p.value}` : `${p.src} ${p.value}`).join(', ')}`;
-export function mountCharacters({ root, getBag, save, el, slug, uniqueId, uniqueName, setTitle, rollRow = () => false, castSpell = () => false, rollDie = () => false, rollNotation = () => false, packRef = null, designThumb = () => null, selected = () => null, select = () => {}, lookups = () => [], openLookup = () => {}, docked = () => false, undock = () => {}, rng = Math.random, confirmDelete = n => confirm(`Delete ${n}?`) }) {
+export function mountCharacters({ root, getBag, save, el, slug, uniqueId, uniqueName, setTitle, rollRow = () => false, castSpell = () => false, rollDie = () => false, rollNotation = () => false, packRef = null, designThumb = () => null, rollDesign = () => null, editDesign = () => {}, selected = () => null, select = () => {}, lookups = () => [], openLookup = () => {}, docked = () => false, undock = () => {}, rng = Math.random, confirmDelete = n => confirm(`Delete ${n}?`) }) {
   const ops = makeCharOps({ getBag, save, slug, uniqueId, uniqueName });
   const view = { mode: 'list', id: null };
   const go = (mode, id = null) => { if (mode !== 'sheet' && docked()) undock(); if (id !== view.id) { view.sub = 'sheet'; view.editItem = null; view.panel = null; view.lvSpells = null; } if (mode !== 'sheet') view.panel = null; if (mode !== 'create') view.cr = null; view.mode = mode; view.id = id; render(); for (let n = root; n; n = n.parentElement) if (n.scrollTop) n.scrollTop = 0; };   // PD-142.14.4.1.8: a new screen opens at its top
@@ -292,11 +292,14 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
   /* PD-142.14.24/.27: a character's dice design (chooser) and the one selected as the roller (Use) */
   const useLabel = c => selected() === c.id ? 'In use ✓' : 'Use';
   function useBtn(c, cls) { const b = btn(useLabel(c), (cls || '') + (selected() === c.id ? ' on' : ''), e => { select(selected() === c.id ? null : c.id); render(); }); b.classList.add('ch-use'); b.dataset.use = c.id; b.title = selected() === c.id ? 'Rolls are made as this character. Tap to stop.' : 'Roll as this character: their dice design goes on the mat and dock rolls are logged to them'; b.setAttribute('aria-pressed', selected() === c.id); return b; }
-  function designPicker(current, onPick) {
+  function designPicker(current, onPick, { label = () => 'Dice', made = {}, beforeEdit = () => true } = {}) {
     const row = el('div', 'ch-designs'); row.id = 'chdesigns'; let cur = current || '';
-    const paint = () => { row.replaceChildren(); const none = el('button', 'ch-dz' + (!cur ? ' on' : ''), 'Default'); none.type = 'button'; none.dataset.d = ''; none.setAttribute('aria-pressed', !cur); none.onclick = () => { cur = ''; onPick(''); paint(); }; row.append(none);
+    const box = el('div', 'ch-designbox'), acts = el('div', 'ch-designacts'); box.append(row, acts);
+    const paintActs = () => { const roll = btn(made.id ? 'Roll again' : 'Roll random dice', '', () => { const id = rollDesign(label(), made.id); if (!id) return; made.id = cur = id; onPick(id); paint(); }); roll.dataset.act = 'rolldice'; roll.title = 'Make a random set of dice for this character'; acts.replaceChildren(roll);
+      if (cur) { const ed = btn('Customize these dice', '', () => { const id = cur; if (beforeEdit()) editDesign(id); }); ed.dataset.act = 'editdice'; ed.title = 'Open these dice in the Design room'; acts.append(ed); } };
+    const paint = () => { paintActs(); row.replaceChildren(); const none = el('button', 'ch-dz' + (!cur ? ' on' : ''), 'Default'); none.type = 'button'; none.dataset.d = ''; none.setAttribute('aria-pressed', !cur); none.onclick = () => { cur = ''; onPick(''); paint(); }; row.append(none);
       for (const d of getBag().designs) { const b = el('button', 'ch-dz' + (cur === d.id ? ' on' : '')); b.type = 'button'; b.dataset.d = d.id; b.title = d.name; b.setAttribute('aria-label', 'Dice design ' + d.name); b.setAttribute('aria-pressed', cur === d.id); const t = designThumb(d.id); if (t) b.append(t); b.append(el('small', '', d.name)); b.onclick = () => { cur = d.id; onPick(d.id); paint(); }; row.append(b); } };
-    paint(); return row;
+    paint(); return box;
   }
 
   function quickPills(c) {
@@ -772,7 +775,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     const clL = line('Class', text('cls', 40), () => { cr.cls = randomOption(rng, 'class', sys, lean); cr.gen.cls = true; again(); }, 'chcrclass'); combo(clL.input, Object.keys(sh.classes || {}), 'Standard classes'); clL.dice();
     const bgL = line('Background', text('background', 40), () => { cr.background = randomOption(rng, 'background', sys); cr.gen.background = true; again(); }, 'chcrbg'); combo(bgL.input, sh.backgrounds || [], 'Standard backgrounds'); bgL.dice();
     { const li = el('input'); li.type = 'number'; li.min = 1; li.max = sh.maxLevel || 20; li.value = cr.level || 1; li.id = 'chcrlevel'; li.inputMode = 'numeric'; li.onkeydown = e => e.stopPropagation(); li.oninput = () => { cr.level = Math.max(1, Math.min(sh.maxLevel || 20, Math.floor(+li.value) || 1)); }; line('Level', li); w.append(el('div', 'ch-hint', 'Starting XP is set to that level\'s threshold, and Max HP starts at what 5e gives for that level (the average per level). Change either in Edit.')); }
-    { const l = el('div', 'ch-lbl', 'Dice design'); w.append(l, designPicker(cr.design, d => { cr.design = d; })); w.append(el('div', 'ch-hint', 'Default: no design of its own; the dice look like whatever is on the mat.')); }
+    { const l = el('div', 'ch-lbl', 'Dice design'); w.append(l, designPicker(cr.design, d => { cr.design = d; }, { label: () => `${cr.name.trim() || 'New character'}'s dice`, made: cr.made || (cr.made = {}) })); w.append(el('div', 'ch-hint', 'Default: no design of its own; the dice look like whatever is on the mat.')); }
     const ls = el('select'); ls.id = 'chcrlean'; for (const [k, v] of Object.entries(LEANINGS)) ls.append(new Option(v.label, k)); ls.value = cr.leaning; ls.onchange = () => { cr.leaning = ls.value; again(); };
     const lL = el('label', 'ch-field'); lL.append(el('span', '', 'Leaning'), ls); w.append(lL);
     const abbr = a => (ABILITY_NAMES[a] || a).slice(0, 3).toUpperCase(), rules = a => diceRule(lean, a);
@@ -874,7 +877,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
       const cell = el('div', 'ch-sg'); cell.append(el('small', '', ABILITY_NAMES[a].slice(0, 3)));
       base[a] = num(b, 1, 40); base[a].id = 'chb-' + a; bonus[a] = num(x || '', -20, 20); bonus[a].id = 'chx-' + a; bonus[a].placeholder = '+0'; bonus[a].setAttribute('aria-label', a + ' bonus'); base[a].setAttribute('aria-label', a + ' base');
       cell.append(base[a], bonus[a]); grid.append(cell); }
-    let design = c.design || ''; f.append(el('div', 'ch-lbl', 'Dice design'), designPicker(design, d => { design = d; }));
+    let design = c.design || ''; f.append(el('div', 'ch-lbl', 'Dice design'), designPicker(design, d => { design = d; }, { label: () => `${name.value.trim() || 'New character'}'s dice`, beforeEdit: () => { const b = [...root.querySelectorAll('button')].find(x => x.textContent === 'Save'); if (b) b.click(); return view.mode === 'sheet'; } }));
     f.append(el('div', 'ch-lbl', 'Scores: base, then optional bonus'), grid);
     const skills = { ...((c.proficient && c.proficient.skills) || {}) }, saves = new Set((c.proficient && c.proficient.saves) || []), traits = new Set(c.traits || []);
     const repaints = []; const chipRow = (title, items, on, tap, cls2) => { f.append(el('div', 'ch-lbl', title)); const row = el('div', 'ch-chips'); for (const it of items) { const ch = el('button', 'ch-chip'); ch.type = 'button'; ch.dataset.k = it.k; const paint = () => { const s = on(it.k); ch.className = 'ch-chip' + (s ? ' trait' : '') + (cls2 && cls2(it.k) ? ' locked' : ''); ch.textContent = (title === 'Traits' && s ? '✓ ' : '') + it.label + (s >= 2 ? ' (' + ((sh.rankNames || [])[s] || 'expert') + ')' : ''); ch.setAttribute('aria-pressed', !!s); }; ch.onclick = () => { const refused = tap(it.k) === false; repaints.forEach(r => r()); if (!refused) refreshRules(); }; paint(); repaints.push(paint); row.append(ch); } f.append(row); };
