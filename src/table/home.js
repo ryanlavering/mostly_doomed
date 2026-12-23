@@ -1,0 +1,191 @@
+/* PD-460: the home screen of a running table (docs/design/table-panel-mobile.md, sections 1, 3, 4 and 9): the top line, the map, the log and actions in one fixed height, the party, and the sheets over them.
+   One tree that stays for as long as the table is shown: a redraw replaces what is in its parts, never the parts, so the map's canvas lives through it. Holds no game logic. */
+import { nowParts, nameOf } from './nowpane.js';
+import { logBox, fullLog } from './logview.js';
+import { sheet, sheetId, sheetDepth, openSheet, pushSheet, backSheet, homeSheets, setSheetRedraw } from './sheets.js';
+import { partyRow, memberCard, takeOverOf, members, row } from './partyrow.js';
+import { showToken, enterEdit } from '../map/mappane.js';
+import { fillParty, PARTY_SIZE } from './party.js';
+import { activeKey } from './encounter.js';
+import { plays } from './now.js';
+import { host } from './host.js';
+
+/** The limits of section 8, held by tests/table-home.spec.mjs. */
+export const MAX_BUTTONS = 4, MAX_MENU = 8;
+const MENU = [['party', 'Party', '🧑‍🤝‍🧑'], ['log', 'What happened', '📜'], ['edit', 'Edit the map', '🖌️', 'dm'], ['shown', 'What is shown', '👁️', 'dmmap'], ['snaps', 'Go back in time', '↶', 'dmmap'], ['ask', 'Ask or offer', '💬'], ['people', 'People', '👥'], ['settings', 'Settings', '⚙️']];
+const TITLE = { menu: 'Menu', party: 'Party', log: 'What happened', shown: 'What is shown', snaps: 'Go back in time', ask: 'Ask or offer', people: 'People', settings: 'Settings', turns: 'Turn order', more: 'More', member: 'Character', roll: 'Roll the scene' };
+/* the names the folded sections had before PD-460: tests and habits still find a section by them */
+const OLD = { party: 'party', settings: 'tools', shown: 'shown', snaps: 'snaps', log: 'rolls', people: 'device' };
+const TALL = new Set(['log', 'turns', 'party', 'roll', 'more']);
+
+let ui = null, ctx = null;
+const put = (slot, ...nodes) => { const l = nodes.flat().filter(Boolean); if (l.length !== slot.childNodes.length || l.some((n, i) => slot.childNodes[i] !== n)) slot.replaceChildren(...l); };
+
+function build($) {
+  const el = (tag, attrs, ...k) => $(tag, attrs, ...k);
+  const top = el('header', { class: 'htop', 'data-top': '' }), mapin = el('div', { class: 'hmapin' }), over = el('div', { class: 'hover' }), map = el('div', { class: 'hmap' }, mapin, over);
+  const log = el('div', { class: 'hlog' }), scroll = el('div', { class: 'ascroll' }), btns = el('div', { class: 'abtns' }), act = el('div', { class: 'hact', 'data-now': '', role: 'region', 'aria-label': 'Now' }, scroll, btns);
+  const mid = el('div', { class: 'hmid' }, log, act), party = el('div', { class: 'hrowslot' }), deck = el('div', { class: 'hdeck' }, mid, party);
+  const veil = el('button', { type: 'button', class: 'hveil', 'aria-label': 'Back to the map', tabindex: '-1', onclick: homeSheets });
+  const back = el('button', { type: 'button', class: 'sback', 'aria-label': 'One step back', onclick: backSheet }, '‹'), h = el('h2', {}), x = el('button', { type: 'button', class: 'sx', onclick: homeSheets }, '✕');
+  const head = el('div', { class: 'shead' }, back, h, x), waits = el('div', { class: 'swaits' }), body = el('div', { class: 'sbody' }), box = el('div', { class: 'hsheet', role: 'dialog' }, head, waits, body);
+  const home = el('div', { class: 'home', 'data-home': '' }, top, el('div', { class: 'hbody' }, map, deck), veil, box);
+  { let from = null;   // a swipe down on the sheet's head is one step back
+    head.addEventListener('pointerdown', e => { from = e.clientY; }); head.addEventListener('pointercancel', () => { from = null; });
+    head.addEventListener('pointerup', e => { if (from !== null && e.clientY - from > 40) backSheet(); from = null; }); }
+  return { home, top, map, mapin, over, mid, log, act, scroll, btns, party, veil, box, back, h, x, waits, body, secs: new Map() };
+}
+/* the library's roster card (who is here, invite, leave, close) is the People sheet's */
+function takeRoster(card) {
+  const d = card.querySelector('details'), s = ui.secs.get('people'); if (d) d.open = true;
+  if (ui.roster) ui.roster.remove(); ui.roster = card; if (s) s.prepend(card);
+}
+const redraw = () => { if (ctx) ctx.t.emit('state'); };
+setSheetRedraw(redraw);
+if (typeof document !== 'undefined') {
+  document.addEventListener('pd-map-tap', () => { if (row.sel) { row.sel = ''; setTimeout(redraw, 0); } });   // a tap on the map takes the aim back from a party cell
+  window.addEventListener('keydown', e => { if (e.key !== 'Escape' || !sheet() || !ui || !ui.home.offsetParent || document.querySelector('.modal-back')) return; e.preventDefault(); e.stopImmediatePropagation(); backSheet(); }, true);
+}
+
+/** Draw the table's present moment. `parts`: {board (the mappane's parts), tools, shown, B (tablepane's cards by band), nowOpts}. */
+export function drawHome({ t, g, view, me, isDM, $, B, board, tools, shown, nowOpts }) {
+  if (!ui) { ui = build($); ui.home.takeRoster = takeRoster; } ctx = { t };
+  const now = nowParts({ table: t, g, me, isDM, $, opts: nowOpts }), stage = now.stage, m = board || null;
+  const names = u => (view.members.find(x => x.uid === u) || {}).name || 'away';
+  const who = g.enc && g.enc.phase === 'combat' && !g.enc.defeat ? activeKey(g) : '';
+  const questions = [...now.asks, ...B.needs], waiting = !g.halt && (now.asks.length > 0 ? (isDM) : false) || B.needs.some(n => n.hasAttribute && n.hasAttribute('data-pending'));
+  /* top line: whose turn, pause or a raised hand, the menu */
+  const title = g.halt ? 'Paused' : isDM && now.asks.length ? 'Needs you' : who ? (now.mine || now.monMine ? 'Your turn' : `${nameOf(g, who)}'s turn`) : stage === 'combat' && g.enc.defeat ? 'The party is down' : now.chip;
+  const sub = title === now.chip ? (m && m.name) || (g.enc ? '' : 'The players wait') : now.chip;
+  put(ui.top, $('button', { type: 'button', class: 'hturn', 'aria-label': `${title}. ${sub}. Open ${g.enc ? 'the turn order' : 'the details'}`, onclick: () => openSheet(g.enc || g.map ? 'turns' : 'party') },
+    $('b', {}, title), $('span', {}, $('span', { class: 'modebadge', title: g.enc ? 'An encounter is running: changes are live' : 'Designing the scene: players are not in a fight yet' }, now.mode), ' · ', $('span', { class: 'badge' }, sub))),
+    now.corner, $('button', { type: 'button', class: 'hico', 'data-menubtn': '', 'aria-label': 'Menu', 'aria-expanded': String(sheetId() === 'menu'), onclick: () => (sheetId() === 'menu' ? homeSheets() : openSheet('menu')) }, '☰'));
+  /* the map */
+  const empty = !m || !m.scroller ? $('p', { class: 'muted hempty' }, ...(m && m.empty ? m.empty : [isDM ? 'No map yet. Roll a scene, or build your own.' : 'The DM has not shared a map yet.'])) : null;
+  put(ui.mapin, m && m.scroller ? m.scroller : empty);
+  if (m && m.scroller) ui.map.setAttribute('data-board', ''); else ui.map.removeAttribute('data-board');
+  ui.map.classList.toggle('see', !!(m && m.banner));
+  put(ui.over, m && m.banner, m && m.off);
+  /* log */
+  put(ui.log, logBox({ t, g, $ }));
+  /* actions */
+  const sel = row.sel && members(g).find(x => x.key === row.sel), selHp = sel && (sel.c ? sel.c.card.hp : sel.npc.hp);
+  const text = $('span', { class: 'nowtext' }, sel ? `${sel.name}${selHp ? `: ${selHp.cur}/${selHp.max} HP` : ''}` : now.text);
+  const b = (label, onclick, attrs = {}) => $('button', Object.assign({ type: 'button', onclick }, attrs), label);
+  let buttons = now.buttons;
+  const setup = stage === 'party' || stage === 'scene', canRoll = isDM && B.roll.length > 0;
+  if (setup && isDM) {
+    const n = Object.values(g.cards).filter(c => !c.away).length;
+    if (stage === 'party') buttons = [
+      B.solo && n < PARTY_SIZE ? b(`Fill to ${PARTY_SIZE}`, ev => { ev.target.disabled = true; fillParty(t).catch(e => console.warn('fill party', e)); }, { class: n ? '' : 'primary' }) : !n ? b('Add characters', () => openSheet('party'), { class: 'primary' }) : null,
+      canRoll ? b('Roll the scene', () => openSheet('roll'), { class: n ? 'primary' : '' }) : null,
+      b('Build a map', () => enterEdit(t))].filter(Boolean);
+    else buttons = [...buttons, canRoll ? b('Roll the scene', () => openSheet('roll')) : null, b('Set up…', () => openSheet('turns'))].filter(Boolean);
+  } else if (stage === 'party' && !g.cards[me]) buttons = [b('Pick a character', () => openSheet('party'), { class: 'primary' })];
+  if (B.next && canRoll && !setup) buttons = [b('Next adventure', () => openSheet('roll'), { class: 'primary' }), ...buttons].slice(0, MAX_BUTTONS);
+  let hint = $('div', { class: 'ahint' + (waiting ? ' need' : '') }, waiting ? $('span', { class: 'aflag', 'aria-hidden': 'true' }, '!') : null, $('div', { class: 'ht' }, text, now.left ? $('small', {}, now.left) : null));
+  if (sel) {
+    const to = takeOverOf(g, isDM, sel.key);
+    buttons = [to ? b(to.label, () => t.submit('g/autoplay', { cid: sel.key.slice(2), on: to.on }), { title: to.title }) : null,
+      b(`${sel.name.split(' ')[0]}'s card`, () => openSheet('member', sel.key), { class: 'primary' }), b('Close', () => { row.sel = ''; redraw(); }, { 'aria-label': `Stop looking at ${sel.name}` })].filter(Boolean);
+  }
+  buttons = buttons.slice(0, MAX_BUTTONS);
+  const status = m && m.status, form = m && m.form, said = status && (m.said || !!status.querySelector('button'));
+  const content = [hint, ...now.notes, ...now.hands, now.waitLine, ...questions, ...now.readies, ...now.extras, status, form, ...B.later];
+  put(ui.scroll, content); put(ui.btns, buttons);
+  const show = !!(buttons.length || questions.length || B.later.length || now.hands.length || now.readies.length || now.notes.length || said || form || setup || stage === 'explore' || g.halt);
+  ui.act.dataset.stage = stage; ui.act.className = 'hact' + (show ? '' : ' off') + (now.mine ? ' mine' : '') + (waiting ? ' need' : ''); ui.mid.classList.toggle('acting', show);
+  /* party */
+  put(ui.party, partyRow({ g, me, $, names, add: setup && isDM, onTap: key => { if (row.sel === key) return openSheet('member', key); row.sel = key; showToken(t, key); redraw(); } }));
+  drawSheets({ t, g, view, me, isDM, $, B, now, m, tools, shown, waiting, questions });
+  return ui.home;
+}
+
+function drawSheets({ t, g, view, me, isDM, $, B, now, m, tools, shown, waiting, questions }) {
+  const cur = sheet(), id = cur ? cur.id : '';
+  const area = m && m.area;
+  const menu = () => [$('div', { class: 'menulist' }, ...MENU.filter(([, , , w]) => !w || (isDM && (w === 'dm' || g.map))).slice(0, MAX_MENU).map(([go, label, icon]) => $('button', { type: 'button', class: 'mi', 'data-go': go,
+    onclick: () => { if (go === 'edit') { homeSheets(); enterEdit(t); } else pushSheet(go); } }, $('span', { class: 'ic', 'aria-hidden': 'true' }, icon), label)))];
+  const encounter = [...B.enc, ...B.doors, ...(m && m.legend ? [m.legend] : [])];
+  const bodies = {
+    menu: menu(), party: [...B.party, ...B.held, ...(B.maps || []), ...B.tracker], log: id === 'log' ? [fullLog(t, $, cur.arg), ...B.rolls] : B.rolls,
+    shown, snaps: B.snaps, ask: B.ask, people: B.device, settings: [...tools, ...B.rules],
+    turns: [...encounter, ...B.idle, id !== 'more' && area ? area : null], more: [...now.more, id === 'more' && area ? area : null, $('button', { type: 'button', class: 'mi', onclick: () => pushSheet('turns') }, 'Doors, loot and everyone\'s turn ›')],
+    member: id === 'member' ? memberCard({ table: t, g, me, isDM, $, key: cur.arg }) : [], roll: B.roll,
+  };
+  for (const [key, nodes] of Object.entries(bodies)) {
+    let s = ui.secs.get(key); if (!s) { s = $('section', { 'data-sheet': key, ...(OLD[key] ? { 'data-more': OLD[key] } : {}) }); ui.secs.set(key, s); ui.body.append(s); }
+    put(s, nodes); s.hidden = key !== id;
+  }
+  ui.box.hidden = ui.veil.hidden = !cur; ui.box.classList.toggle('tall', TALL.has(id));
+  if (!cur) return;
+  const title = id === 'member' ? (members(g).find(x => x.key === cur.arg) || {}).name || TITLE.member : id === 'turns' ? (g.enc ? (g.enc.phase === 'combat' ? 'Turn order' : 'Here') : g.map ? 'Set the scene' : 'Party') : TITLE[id];
+  ui.h.textContent = title; ui.box.setAttribute('aria-label', title); ui.back.hidden = sheetDepth() < 2;
+  ui.x.setAttribute('aria-label', id === 'log' ? 'Close the log' : 'Close this sheet');
+  if (ui.last !== id) { ui.last = id; ui.body.scrollTop = 0; if (id === 'log') requestAnimationFrame(() => { const at = ui.body.querySelector('.tlone.on'); if (at) at.scrollIntoView({ block: 'nearest' }); }); }
+  const first = questions.find(n => n.matches && (n.matches('[data-pending],[data-allow],[data-result]')));
+  put(ui.waits, waiting && first ? $('div', { class: 'row' }, $('span', {}, `Play waits: ${(first.querySelector('h2') || first.querySelector('span') || first).textContent.slice(0, 60)}`), $('button', { type: 'button', onclick: homeSheets }, 'Show')) : null);
+}
+/** The table is not on screen (closed, left, or hidden): nothing stays open. */
+export function dropHome() { row.sel = ''; homeSheets(); }
+
+export const HOME_CSS = `
+#tabledrawer:has([data-home]){padding:0;overflow:clip;display:flex;flex-direction:column}
+#tabledrawer:has([data-home])>.tdhead,#tabledrawer:has([data-home])>.lanbox,#tabledrawer:has([data-home])>.startmenu{display:none}
+#tabledrawer:has([data-home])>.gt{flex:1;min-height:0;display:block;overflow:clip;height:100%}
+#tabledrawer .home{position:relative;height:100%;display:flex;flex-direction:column;overflow:clip;container-type:inline-size;padding-top:env(safe-area-inset-top,0px);box-sizing:border-box}
+#tabledrawer .home button{box-sizing:border-box;margin:0;min-width:40px;min-height:40px}#tabledrawer .home [hidden]{display:none!important}
+#tabledrawer .htop{flex:none;height:46px;box-sizing:border-box;display:flex;align-items:center;gap:5px;padding:0 4px;background:var(--gt-bg);border-bottom:1px solid var(--gt-line);z-index:3}
+#tabledrawer .home .hturn{flex:1;min-width:0;height:44px;text-align:left;padding:0 6px;border:0;background:none;color:inherit}
+#tabledrawer .hturn>b,#tabledrawer .hturn>span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#tabledrawer .hturn>b{font-size:16px;line-height:20px}#tabledrawer .hturn>span{font-size:14px;line-height:17px;color:var(--gt-mut)}
+#tabledrawer .hturn .modebadge,#tabledrawer .hturn .badge{font:inherit;padding:0;background:none;color:inherit;border:0}
+#tabledrawer .home .nowcorner,#tabledrawer .home .hico{flex:none;width:44px;height:40px;padding:0;font-size:18px}
+#tabledrawer[data-mode=design] .htop,#tabledrawer[data-mode=design] .hdeck{background:#241d10;border-color:#c8963c}
+#tabledrawer .hbody{flex:1;min-height:0;display:flex;flex-direction:column}
+#tabledrawer .hmap{flex:1;min-height:0;position:relative;background:#050608;overflow:clip}
+#tabledrawer .hmapin{position:absolute;inset:0}#tabledrawer .hempty{margin:0;padding:24px 16px;text-align:center}#tabledrawer .hempty button{display:block;margin:8px auto}
+#tabledrawer .hover{position:absolute;left:0;right:0;top:0;z-index:2;pointer-events:none}#tabledrawer .hover>*{pointer-events:auto}
+#tabledrawer .hover [data-layers-off]{margin:4px;padding:4px 8px;border-radius:8px;background:#1d2026e6;font-size:14px;align-items:center}
+#tabledrawer [data-playerview]{background:#c77dff;color:#160a22;padding:6px 8px;font-size:14px}#tabledrawer [data-playerview] select{flex:1;min-width:0;padding:6px;color:var(--gt-fg)}#tabledrawer [data-playerview] button{color:var(--gt-fg)}
+#tabledrawer .hmap.see::after{content:'';position:absolute;inset:0;border:3px solid #7cc4ff;pointer-events:none;z-index:2}
+#tabledrawer .oanote{position:absolute;z-index:2}
+#tabledrawer .hdeck{flex:none;position:relative;background:var(--gt-bg);border-top:1px solid var(--gt-line);padding-bottom:env(safe-area-inset-bottom,0px);z-index:3}
+#tabledrawer .hmid{height:150px;position:relative;display:flex;flex-direction:column}
+#tabledrawer .hlog{flex:1;min-height:0;overflow:clip;padding:0 6px}#tabledrawer .hmid.acting .hlog{flex:none;height:43px}
+#tabledrawer .hact{position:absolute;left:0;right:0;bottom:0;min-height:107px;max-height:min(58dvh,360px);box-sizing:border-box;display:flex;flex-direction:column;gap:4px;padding:3px 6px 5px;background:var(--gt-bg)}
+#tabledrawer .hact.mine{background:linear-gradient(#ffd16618,#ffd16618),var(--gt-bg)}#tabledrawer .hact.need{background:#4a390f;box-shadow:0 -6px 16px #000a}#tabledrawer .hact.off{display:none}
+#tabledrawer[data-mode=design] .hact{background:#241d10}
+#tabledrawer .ascroll{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;line-height:1.3}
+#tabledrawer .ahint{display:flex;align-items:center;gap:8px;min-height:34px;font-size:15px;line-height:18px}#tabledrawer .ahint .ht{flex:1;min-width:0}#tabledrawer .ahint .nowtext{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}#tabledrawer .ahint small{display:block;font-size:14px;color:#c3c8d1}
+#tabledrawer .aflag{flex:none;width:28px;height:28px;border-radius:50%;text-align:center;font:800 19px/28px system-ui;color:#1a1405;background:#ffd166}
+#tabledrawer .abtns{flex:none;display:flex;gap:6px}#tabledrawer .abtns:empty{display:none}
+#tabledrawer .home .abtns button{flex:1 1 0;min-width:0;height:48px;padding:0 3px;border-radius:10px;font-size:15px;line-height:1.1;overflow:hidden}#tabledrawer .abtns button small{display:block;font-size:13px;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#tabledrawer .ascroll p{margin:2px 0}#tabledrawer .ascroll .card{margin:4px 0;padding:6px 8px}#tabledrawer .ascroll .card h2{font-size:15px;margin:0 0 2px}#tabledrawer .ascroll .row{margin-top:4px;flex-wrap:wrap}
+#tabledrawer .ascroll .nowattack .arow{display:flex;gap:6px;align-items:center}#tabledrawer .ascroll .nowattack select{flex:1;min-width:0;width:auto;padding:4px 6px}#tabledrawer .ascroll>.nowattack>small:not(.warn){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#tabledrawer .ascroll .mapstatus:empty{display:none}
+#tabledrawer .hrowslot{border-top:1px solid var(--gt-line)}
+#tabledrawer .hparty{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:4px;min-height:62px;box-sizing:border-box}
+#tabledrawer .hparty.n1{grid-template-columns:minmax(0,1fr)}#tabledrawer .hparty.n2{grid-template-columns:repeat(2,minmax(0,1fr))}#tabledrawer .hparty.n3{grid-template-columns:repeat(3,minmax(0,1fr))}
+#tabledrawer .home .mem{position:relative;height:54px;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:2px;padding:2px 5px;border-radius:9px;border:1px solid #363c47;background:var(--gt-card);color:inherit;font-size:14px;line-height:17px;text-align:left}
+#tabledrawer .mem .mnm{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}#tabledrawer .mem .mnm i{font-style:normal;font-size:12px;margin-right:3px}
+#tabledrawer .mem .mbar{display:block;height:8px;border-radius:4px;overflow:hidden;background:#4a4f5c}#tabledrawer .mem .mbar i{display:block;height:100%;background:#3fae5a}#tabledrawer .mem .mbar[data-tone=half] i{background:#e0a02a}#tabledrawer .mem .mbar[data-tone=low] i{background:#e0483a}
+#tabledrawer .mem .mst{display:flex;justify-content:space-between;gap:3px;color:#c9cdd5;white-space:nowrap;overflow:hidden}#tabledrawer .mem .mst>span{overflow:hidden;text-overflow:ellipsis}#tabledrawer .mem .me{color:#ffd166;font-weight:700;flex:none}#tabledrawer .mem .pl{flex:none;max-width:60%}
+#tabledrawer .home .mem.up{border:2px solid #ffd166;padding:1px 4px;background:#3a3220;overflow:visible}#tabledrawer .mem.up::before{content:'';position:absolute;left:50%;top:-8px;margin-left:-7px;border:7px solid transparent;border-top:0;border-bottom-color:#ffd166}
+#tabledrawer .mem.sel{outline:2px dashed #fff;outline-offset:-4px}#tabledrawer .mem.down{opacity:.6}#tabledrawer .home .mem.ally{border-style:dashed;border-color:#7cc4ff}
+#tabledrawer .home .mem.add,#tabledrawer .home .mem.more{text-align:center;border-style:dashed;align-items:center}#tabledrawer .mem.one{display:grid;grid-template-columns:1fr 1fr;column-gap:12px;align-items:center;align-content:center}#tabledrawer .mem.one .mst{grid-column:1/-1}
+#tabledrawer .hveil{position:absolute;z-index:19;inset:46px 0 0;border:0;border-radius:0;background:#0005;width:100%}
+#tabledrawer .hsheet{position:absolute;z-index:20;left:0;right:0;bottom:0;max-height:68%;display:flex;flex-direction:column;background:var(--gt-card);border-top:1px solid #4a5468;border-radius:16px 16px 0 0;box-shadow:0 -8px 24px #000a}
+#tabledrawer .hsheet.tall{max-height:calc(100% - 60px)}
+#tabledrawer .shead{flex:none;position:relative;display:flex;align-items:center;gap:4px;padding:8px 6px 2px 12px;touch-action:none}#tabledrawer .shead::before{content:'';position:absolute;left:50%;top:4px;width:44px;height:4px;margin-left:-22px;border-radius:2px;background:#5a6273}
+#tabledrawer .shead h2{flex:1;min-width:0;margin:0;font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#tabledrawer .home .shead button{flex:none;width:44px;height:44px;padding:0;border:0;background:none;color:inherit;font-size:22px}
+#tabledrawer .swaits{flex:none}#tabledrawer .swaits .row{margin:0 8px 6px;padding:2px 4px 2px 10px;border-radius:8px;background:#4a390f;align-items:center;font-size:14px}#tabledrawer .swaits span{flex:1}
+#tabledrawer .sbody{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:2px 10px calc(12px + env(safe-area-inset-bottom,0px))}
+#tabledrawer .sbody section>.card{margin:0 0 8px}
+#tabledrawer .menulist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}#tabledrawer .home .mi{display:flex;align-items:center;gap:8px;min-height:48px;padding:6px 10px;text-align:left;border-radius:10px;width:100%}#tabledrawer .mi .ic{flex:none;width:22px;text-align:center}
+@media (max-width:350px){#tabledrawer .home .abtns button{font-size:14px}#tabledrawer .abtns{gap:4px}#tabledrawer .hparty{gap:3px;padding:4px 3px}#tabledrawer .home .mem{padding:2px 3px}#tabledrawer .mem:not(.one) .mx{display:none}#tabledrawer .mem .mnm{letter-spacing:-.4px}}
+@container (min-width:760px){
+ #tabledrawer .hbody{flex-direction:row}
+ #tabledrawer .hdeck{width:350px;display:flex;flex-direction:column;border-top:0;border-left:1px solid var(--gt-line)}
+ #tabledrawer .hmid{flex:1;height:auto;min-height:0}#tabledrawer .hmid.acting .hlog{flex:1;height:auto}#tabledrawer .hact{position:static;flex:none;max-height:60%}
+ #tabledrawer .hsheet{left:auto;width:350px;top:46px;max-height:none;border-radius:0;box-shadow:none;border-left:1px solid var(--gt-line)}#tabledrawer .hveil{right:350px;width:auto;background:transparent}
+}`;

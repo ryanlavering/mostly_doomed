@@ -8,10 +8,10 @@ import { game } from './pd-game.js';
 import { renderExams } from './exam.js';
 import { projectTracker, publicRoll, rebuildTracker } from './project.js';
 import { deathOf } from '../characters.js';
-import { renderMap, refitMap, publishMap, revealDue, autoReveal, resolveDoors, bgWhisper, exportLocal, importLocal, loadLocal, hiddenRowsOf, clearLocal, syncRoom, monsterWithheld, noteWithheld, mapNote, creep, lurkRoll, lurkTick, enterEdit } from '../map/mappane.js';
+import { renderMap, refitMap, publishMap, revealDue, autoReveal, resolveDoors, bgWhisper, exportLocal, importLocal, loadLocal, hiddenRowsOf, clearLocal, syncRoom, monsterWithheld, noteWithheld, mapNote, creep, lurkRoll, lurkTick, } from '../map/mappane.js';
 import { isEditing } from '../map/editmode.js';   // PD-458
 import { renderSceneRoll, sceneDone, SCENE_CSS } from './scenepane.js';
-import { renderEnc, renderFx, renderDoors, rollInitiative, tickEntry, tickTracker, autopilotOn } from './encpane.js';
+import { renderEnc, encRules, renderFx, renderDoors, rollInitiative, tickEntry, tickTracker, autopilotOn } from './encpane.js';
 import { renderXp, tickFx, tickAward } from './xppane.js';
 import { tickLoot } from './loot.js';
 import { renderRest, renderRestOffer, renderHitDice, tickRest } from './restpane.js';
@@ -21,15 +21,17 @@ import { dodgesSave } from './stance.js';
 import { allySave, isAlly } from './npc.js';
 import { damageRow } from './spellpane.js';
 import { renderVote, renderAsk } from './votepane.js';
-import { renderNow, stripNote } from './nowpane.js';
-import { logBox, closeLog, LOG_CSS } from './logview.js';
+import { stripNote } from './nowpane.js';
+import { LOG_CSS } from './logview.js';
+import { drawHome, dropHome, HOME_CSS } from './home.js';
+import { sheetId } from './sheets.js';
 import { tickAllow, asksDM, changedLog } from './allowpane.js';
 import { packSheets, takeSheets, sendHome } from './handover.js';
 import { registerGuard } from './hands.js';
 import { initials, lettersFor } from './initials.js';
 import { loadStore, restoreSnap, captureNow, autoSnapshot, deleteSnap } from './snapctl.js';
 import { stageNow } from './flow.js';
-import { moreSections, moreOpen, plays, elsewhere } from './now.js';
+import { plays, elsewhere } from './now.js';
 import { tickBots, tickHits, takeOA, oaAttack, meOf, playTurn, entryOf } from './botrun.js';
 import { showCover } from './passcover.js';
 import { sheetName } from './sheetlink.js';
@@ -48,18 +50,17 @@ const CSS = `
 #tabledrawer .tdgrip{display:none}@media (min-width:841px){body.tableopen #app{width:max(min(100%,700px),calc(100% - min(var(--tablew,420px),90vw)))}#tabledrawer{width:min(var(--tablew,420px),90vw)}#tabledrawer .tdgrip{display:block;position:fixed;top:0;bottom:0;right:calc(min(var(--tablew,420px),90vw) - 5px);width:10px;z-index:9;cursor:col-resize;touch-action:none}#tabledrawer .tdgrip:hover,#tabledrawer .tdgrip:focus-visible,#tabledrawer .tdgrip.on{background:var(--gt-accent,#6aa5ff);opacity:.55;outline:none}}
 #tabledrawer[hidden]{display:none}
 @media (max-width:840px){body.tableopen:not(:has(#bagsheet:not([hidden]))) #undotoast{display:none}}   /* on a phone the table covers the page: a sheet's Undo bar would sit on the map (run 7 friction 021); it is back when the table closes */
-@media(max-width:340px){#tabledrawer select{font-size:.85rem;padding-inline:4px}#tabledrawer .prow button.small{padding-inline:6px;font-size:.85rem}}#tabledrawer .mapstatus{min-height:4.5em;display:flow-root;scroll-margin:80px;position:sticky;bottom:0;z-index:3;pointer-events:none}#tabledrawer .mapstatus:not(:empty){background:var(--gt-card);border-radius:8px}#tabledrawer .mapstatus button{pointer-events:auto}@media (max-width:600px),(pointer:coarse){#tabledrawer input[type=checkbox]{width:22px;height:22px;vertical-align:middle}}#tabledrawer details.roster>summary{list-style:none;cursor:pointer;min-height:44px;display:flex;align-items:center}#tabledrawer details.roster>summary::-webkit-details-marker{display:none}#tabledrawer details.roster>summary>.between{display:flex;width:100%;justify-content:space-between;align-items:center;gap:8px}#tabledrawer details.roster>summary::after{content:'\\25BE';margin-left:8px}#tabledrawer details.roster[open]>summary::after{content:'\\25B4'}
+@media(max-width:340px){#tabledrawer select{font-size:.85rem;padding-inline:4px}#tabledrawer .prow button.small{padding-inline:6px;font-size:.85rem}}@media (max-width:600px),(pointer:coarse){#tabledrawer input[type=checkbox]{width:22px;height:22px;vertical-align:middle}}#tabledrawer details.roster>summary{list-style:none;cursor:pointer;min-height:44px;display:flex;align-items:center}#tabledrawer details.roster>summary::-webkit-details-marker{display:none}#tabledrawer details.roster>summary>.between{display:flex;width:100%;justify-content:space-between;align-items:center;gap:8px}#tabledrawer details.roster>summary::after{content:'\\25BE';margin-left:8px}#tabledrawer details.roster[open]>summary::after{content:'\\25B4'}
 @media (max-width:600px),(pointer:coarse){#tabledrawer button,#tabledrawer select{min-height:44px}#tabledrawer button.small{padding:0 12px}#tabledrawer .row{gap:8px}}   /* phone touch targets (v5.3 friction F-7) */
-#tabledrawer[data-mode=design]{--gt-bg:#241d10;border-left-color:#c8963c}#tabledrawer[data-mode=design] [data-now]{border-bottom-color:#c8963c}#tabledrawer [data-now] .modebadge{font-weight:700;letter-spacing:.04em;text-transform:uppercase;font-size:11px}#tabledrawer[data-mode=design] [data-now] .modebadge{background:#c8963c;color:#1a1405}#tabledrawer[data-mode=play] [data-now] .modebadge{background:#2f6b4a;color:#fff}
+#tabledrawer[data-mode=design]{--gt-bg:#241d10;border-left-color:#c8963c}
 #tabledrawer details.addbag>summary{display:flex;align-items:center;gap:8px;cursor:pointer}#tabledrawer details.addbag>summary .between{flex:1}#tabledrawer details.addbag>summary h2{margin:0}#tabledrawer details.addbag .botrow{flex-basis:100%}
 #tabledrawer .askrow small{flex:1 1 100%}#tabledrawer .askrow input[type=number]{flex:0 0 5em;width:5em}#tabledrawer .askrow input[type=checkbox]{flex:none}#tabledrawer .resedit input[type=text]{flex:1 1 100%}
 #tabledrawer .askrow{display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center;margin-bottom:4px}#tabledrawer .askrow>span{flex:1 1 100%}#tabledrawer .askrow input{flex:1 1 8em;min-width:0}#tabledrawer .askrow b{font-variant-numeric:tabular-nums}#tabledrawer .allowset .row select{flex:1 1 9em;width:auto;min-width:0}#tabledrawer .allowrow{display:grid;grid-template-columns:1fr 1fr;gap:2px 8px;margin:6px 0}#tabledrawer .allowrow b{grid-column:1/-1}#tabledrawer .allowrow select{width:100%;min-width:0}
-#tabledrawer [data-now]{position:sticky;top:0;z-index:5;background:var(--gt-bg);border-bottom:1px solid var(--gt-line);padding:6px 0 8px;margin-bottom:8px}#tabledrawer .nowline{display:flex;align-items:center;gap:8px;min-height:44px}#tabledrawer .nowtext{flex:1;min-width:0;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.25;overflow-wrap:anywhere;font-weight:600}#tabledrawer .nowcorner{flex:none;min-width:48px;min-height:44px;padding:0 12px;font-size:1rem}#tabledrawer .nowhand{margin-top:6px;align-items:center}#tabledrawer .nowhand span{flex:1}#tabledrawer .nowbtns{display:flex;gap:8px;margin-top:6px}#tabledrawer .nowbtns button{flex:1 1 0;min-height:44px}#tabledrawer .nowwait{margin-top:6px}#tabledrawer .mapstatus,#tabledrawer .card,#tabledrawer canvas,#tabledrawer details.more{scroll-margin-top:140px}   /* scrolled-to things must land below the sticky strip */
-#tabledrawer details.more{border:1px solid var(--gt-line);border-radius:10px;margin:0 0 10px;padding:0 10px}#tabledrawer details.more>summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600}#tabledrawer details.more[open]>summary{border-bottom:1px solid var(--gt-line);margin-bottom:8px}#tabledrawer details.more .card{border:0;padding-left:0;padding-right:0}
+#tabledrawer .nowhand{align-items:center}#tabledrawer .nowhand span{flex:1}
 #tabledrawer .tdhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
 #tabledrawer .lanbox{margin:0 0 8px;font-size:12px;color:var(--gt-mut)}#tabledrawer .lanbox input{display:block;width:100%;box-sizing:border-box;min-height:44px;margin-top:4px;font-size:16px}
 #tabledrawer .tdhead b{font-size:14px;letter-spacing:.05em;text-transform:uppercase;color:var(--gt-mut)}
-#tabledrawer .gt{display:grid;gap:10px}#tabledrawer .gt>*,#tabledrawer [data-now]{min-width:0}   /* a grid item's minimum is its widest unbreakable text: the strip's one-line text must not widen the drawer */
+#tabledrawer .gt{display:grid;gap:10px}#tabledrawer .gt>*{min-width:0}   /* a grid item's minimum is its widest unbreakable text: the strip's one-line text must not widen the drawer */
 #tabledrawer .tok{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;font:700 12px/1 system-ui;color:#fff;text-shadow:0 1px 2px #0008;flex:none}
 #tabledrawer .card{color:inherit;cursor:auto}
 #tabledrawer .prow{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--gt-line)}
@@ -75,7 +76,6 @@ const CSS = `
 
 const initialOf = initials;
 const pd = host;
-const ec_idx = kids => Math.min(kids.length, 2);   // right after the board and the encounter card
 const LS = k => { try { return localStorage.getItem(k); } catch { return null; } };
 
 let table = null, drawer = null, timer = 0, last = {}, inbox = {secrets: [], offer: null};   // inbox: private whispers (not in the op log)
@@ -99,58 +99,10 @@ function tokenOf(card, token, $) {
   return $('span', { class: 'tok', title: nm, style: `background:${(token && token.color) || hexOf(nm)}` }, lettersFor(nm, token && token.initial));
 }
 
-/* PD-347 R2: the drawer has five bands in every stage: the Now strip, the board, what needs this person, the stage card, and folded More sections.
-   The person's open/closed choice for a More section holds until the stage changes (moreOpen in now.js); it lives in sessionStorage because the drawer is rebuilt on every op. */
-const MORE_KEY = 'pd.table.more';
-const loadMore = () => { try { return JSON.parse(sessionStorage.getItem(MORE_KEY) || '{}') || {}; } catch { return {}; } };
-const saveMore = (id, stage, open) => { try { const m = loadMore(); m[id] = { stage, open }; sessionStorage.setItem(MORE_KEY, JSON.stringify(m)); } catch {} };
-const MORE_TITLE = { party: 'Party', tools: 'Settings', shown: 'What is shown', tracker: 'Log tab tracker', snaps: 'Go back in time', rolls: 'Rolls', device: 'This device' };
-function assemble({ t, g, me, isDM, $, B, board, tools, shown = [], nowOpts }) {
-  const stage = stageNow(g), role = isDM ? 'dm' : 'player', saved = loadMore();
-  const mode = g.enc ? 'play' : 'design'; if (drawer) drawer.dataset.mode = mode;   // design (setting the scene, no encounter running) and play look different, at all times
-  const notes = [], out = [renderNow({ table: t, g, me, isDM, $, opts: { ...nowOpts, notes } })];
-  if (board) { board.style.setProperty('--board-max', stage === 'party' || stage === 'scene' ? '70dvh' : '55dvh'); out.push(board); }
-  if (board || notes.length || (g.events || []).length) out.push(logBox({ t, g, $, notes }));   // PD-459: right under the board
-  if (board && isDM && tools.length) {   // PD-458: the map is changed in edit mode, and this is the way in
-    const h = board.querySelector('h2'), row = $('div', { class: 'between' });
-    if (h) { h.replaceWith(row); row.append(h, $('button', { class: 'small', 'aria-label': 'Edit map', title: 'Paint, ways in, monsters, other maps. Play pauses until Done.', onclick: () => enterEdit(t) }, 'Edit map')); }
-  }
-  if (board && isDM) {
-    if (inbox.confirmOver) { const init = loadStore(t).initial;   // PD-348.10: Start over goes back to how the encounter started; with no start on record it clears the table
-      const cc = $('div', { class: 'card', role: 'alertdialog', 'aria-label': 'Start over?', 'data-confirm-over': '' }, $('h2', {}, 'Start over?'),
-        $('p', {}, init ? `Go back to how this encounter started (${init.pub.map ? init.pub.map.label || 'the map' : 'no map'}, ${Object.keys(init.pub.pos).length} tokens). Everything since is discarded, for everyone.` : 'No starting point is saved for this table, so this clears the encounter, the map, tokens and hidden monsters for everyone. Your saved maps and characters stay.'),
-        $('div', { class: 'row' }, $('button', { onclick: () => { inbox.confirmOver = false; if (init) restoreSnap(t, g, init); else { t.submit('g/leave', {}); clearLocal(t); applyInit({ rows: [], turn: 0, round: 1 }); } t.emit('state'); } }, 'Start over'),
-          $('button', { class: 'small', onclick: () => { inbox.confirmOver = false; t.emit('state'); } }, 'Cancel')));
-      out.splice(1, 0, cc);   // right under the Now strip, not after the board where it looked like a dead button (run-1 F4)
-      if (!inbox.overShown) { inbox.overShown = true; setTimeout(() => { try { cc.scrollIntoView({ block: 'nearest' }); } catch {} }, 60); } }
-    else inbox.overShown = false;
-  }
-  out.push(...B.needs);
-  if (stage === 'party') {   // the party is the stage card until a map exists; choosing a map is its last step
-    { const c = B.party[0], h = c && c.querySelector && c.querySelector('h2'); if (h) h.textContent = 'Assemble party'; }   // the first card is the party; Add from my bag keeps its own name
-    out.push(...B.party, ...B.held, ...B.stage);   // the scene card builds its own map (PD-450)
-    if (tools.length) out.push($('div', { class: 'card', 'data-stage': 'party', 'data-key': 'maps' }, $('h2', {}, 'Or choose a map yourself'), ...tools));
-  } else out.push(...B.stage);
-  out.push(...B.ask);
-  const secs = moreSections(g, role, stage);
-  if (B.tracker.length && g.enc) secs.splice(Math.max(0, secs.findIndex(x => x.id === 'rolls')), 0, { id: 'tracker', open: false });   // until the Order list shows bands (R3), the tracker stays reachable during a table encounter
-  const cards = Object.values(g.cards).filter(c => !c.away), bots = cards.filter(c => c.bot).length;
-  const nodes = { party: [...B.party, ...B.held], tools, shown, tracker: B.tracker, snaps: B.snaps, rolls: B.rolls, device: B.device };
-  if (role === 'dm' && g.map) nodes.snaps = [$('div', { class: 'row' }, $('button', { class: 'small', 'aria-label': 'Start over', title: 'End the encounter and clear the map for everyone', onclick: () => { inbox.confirmOver = true; t.emit('state'); } }, 'Start over')), snapCard(t, g, $)];
-  const sum = { party: `${cards.length}${bots ? ` (${bots} bot${bots === 1 ? '' : 's'})` : ''}`, tools: (g.map && g.map.label) || '', tracker: g.proj ? `Round ${g.proj.round}` : '', rolls: '', device: '' };
-  const more = [];
-  for (const sec of secs) {
-    const n = nodes[sec.id]; if (!n || !n.length) continue;
-    more.push($('details', Object.assign({ class: 'more', 'data-more': sec.id, ontoggle: ev => saveMore(sec.id, stage, ev.target.open) }, moreOpen(sec.id, stage, sec.open, saved) ? { open: '' } : {}),
-      $('summary', {}, $('span', {}, MORE_TITLE[sec.id]), sum[sec.id] ? $('span', { class: 'st' }, ' · ' + sum[sec.id]) : null), ...n));
-  }
-  return $('div', {}, ...out, ...more);
-}
-
 function renderGame({ table: t, view, $ }) {
   const g = view.game, me = view.me, dm = g.dm || view.host, isDM = dm === me;
   const nameOf = u => (view.members.find(m => m.uid === u) || {}).name || 'Former player';
-  const kids = [], B = { tracker: [], needs: [], stage: [], party: [], held: [], rolls: [], device: [], ask: [] };   // PD-347 R2: every card goes into the band it belongs to; the bands are assembled at the end
+  const B = { tracker: [], needs: [], later: [], enc: [], doors: [], roll: [], idle: [], party: [], held: [], rolls: [], device: [], ask: [], snaps: [], maps: [], rules: [] };   // PD-460: every card goes into the band it belongs to; home.js places the bands
   let board = null, tools = [], shown = [];
   if (isDM && isEditing(t)) { const mp = renderMap({ table: t, view, $, isDM, onChange: () => t.emit('state') }); if (mp.board) return mp.board; }   // PD-458: edit mode is the whole drawer
   /* tracker strip (the DM's projection) */
@@ -161,11 +113,11 @@ function renderGame({ table: t, view, $ }) {
         $('div', { class: 'nm' }, $('div', {}, r.name), r.conds && r.conds.length ? $('div', { class: 'st' }, r.conds.join(', ')) : null),
         r.hp ? $('span', { class: 'st' }, `${r.hp.cur}/${r.hp.max}`) : null, $('span', { class: 'band ' + r.band }, r.band)))));
   }   // no tracker rows: nothing to show (the old 'Add rows in the Log tab tracker' hint card is gone)
-  { const mp = renderMap({ table: t, view, $, isDM, onChange: () => t.emit('state') }); board = mp.board; tools = mp.tools; shown = mp.shown || []; }   // the board comes first: it is what a table looks at (F-8)
+  { const mp = renderMap({ table: t, view, $, isDM, onChange: () => t.emit('state') }); board = mp.parts || null; tools = mp.tools; shown = mp.shown || []; }
   { const fx = renderFx({ table: t, g, me, isDM, pd: pd(), $ }); if (fx) B.needs.push(fx); }
-  { const xp = renderXp({ table: t, g, isDM, $ }); if (xp) B.needs.push(xp); }   // PD-360
-  if (isDM) { const sv = renderSurvivors({ table: t, g, $ }); if (sv) B.needs.push(sv); }   // PD-451
-  { const rc = renderRest({ table: t, g, isDM, $ }); if (rc) B.needs.push(rc); }   // PD-361
+  { const xp = renderXp({ table: t, g, isDM, $ }); if (xp) B.later.push(xp); }   // PD-360
+  if (isDM) { const sv = renderSurvivors({ table: t, g, $ }); if (sv) B.later.push(sv); }   // PD-451
+  { const rc = renderRest({ table: t, g, isDM, $ }); if (rc) B.later.push(rc); }   // PD-361
   { const hc = renderHitDice({ table: t, pd: pd(), $ }); if (hc) B.needs.push(hc); }   // PD-373
   { const ro = renderRestOffer({ table: t, g, isDM, $ }); if (ro) B.ask.push(ro); }
   { const bc = renderBurst({ table: t, g, isDM, pd: pd(), $ }); if (bc) B.needs.push(...bc); }   // PD-371
@@ -174,14 +126,14 @@ function renderGame({ table: t, view, $ }) {
   { const ex = renderExams({ table: t, g, me, isDM, pd: pd(), $ }); if (ex) B.needs.push(ex); }
   { const nameKey = k => k[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {}).card || {}).name || (((pd() && pd().bag && pd().bag.characters) || []).find(c => c.id === k.slice(2)) || {}).name || '?' : k.slice(2), mineKey = k => k[0] === 'c' && g.cards[me] && g.cards[me].card.cid === k.slice(2);
     const dy = Object.entries(g.dying || {}).filter(([k]) => isDM || mineKey(k));   // PD-353: death saves, stabilise
-    if (dy.length) B.needs.push($('div', { class: 'card', 'data-pending': dy.some(([, x]) => x.st === 'dying' && x.due) ? '' : null, 'data-dying': '' }, $('h2', {}, 'Dying'), ...dy.map(([k, x]) => {
+    if (dy.length) (dy.some(([, x]) => x.st === 'dying') ? B.needs : B.idle).push($('div', { class: 'card', 'data-pending': dy.some(([, x]) => x.st === 'dying' && x.due) ? '' : null, 'data-dying': '' }, $('h2', {}, 'Dying'), ...dy.map(([k, x]) => {
       const c = (entryOf(g, k) || [0, { bot: false, seat: false }])[1], auto = c.bot || (c.seat && !isDM), tally = `${x.s} success${x.s === 1 ? '' : 'es'}, ${x.f} failure${x.f === 1 ? '' : 's'}`;
       return $('div', { class: 'prow', 'data-dying-key': k }, $('div', { class: 'nm' }, x.st === 'stable' ? `${nameKey(k)} is stable (unconscious).` : x.st === 'dead' ? `${nameKey(k)} is dead.` : `${nameKey(k)} is dying: ${tally}.${x.due ? (auto ? ' Rolling…' : ' A death save is due.') : ' Next save on their turn.'}`),
         x.st === 'dying' ? $('div', { class: 'row' }, x.due && !auto ? $('button', { class: 'small primary', onclick: () => t.submit('g/dsave', { key: k, n: 1 + Math.floor(Math.random() * 20) }) }, 'Roll death save') : null, isDM ? $('button', { class: 'small', onclick: () => t.submit('g/stabilize', { key: k }) }, 'Stabilise') : null) : x.st === 'dead' && isDM ? $('div', { class: 'row' }, $('button', { class: 'small', onclick: () => bringBack(t, t.view().game, k, pd()) }, 'Bring back to life')) : null);
     }))); }
-  { const solo0 = isDM && isSolo(t, view, drawer && drawer.solo), next = solo0 && sceneDone(t, g); if (isDM && (!g.enc || next) && typeof (host() || {}).monsterPool === 'function') B.stage.push(renderSceneRoll({ table: t, g, $, next })); }   // PD-450, PD-452
-  { const ec = renderEnc({ table: t, g, me, isDM, $ }); if (ec) B.stage.push(ec); }
-  { const dc = renderDoors({ table: t, g, me, isDM, $ }); if (dc) B.stage.push(dc); }
+  { const solo0 = isDM && isSolo(t, view, drawer && drawer.solo), next = solo0 && sceneDone(t, g); B.solo = solo0; B.next = !!next; if (isDM && (!g.enc || next) && typeof (host() || {}).monsterPool === 'function') B.roll.push(renderSceneRoll({ table: t, g, $, next })); }   // PD-450, PD-452
+  { const ec = renderEnc({ table: t, g, me, isDM, $ }); if (ec) B.enc.push(ec); }
+  { const dc = renderDoors({ table: t, g, me, isDM, $ }); if (dc) B.doors.push(dc); }
   /* spell areas (5.3e): who is hit, who has saved. Rolling goes through the 5.0 hook when it exists, never automatically (JC-138/139); until then the owner or DM marks pass/fail by hand */
   if (g.tpl.length) {
     const nameKey = k => k[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {}).card || {}).name || '?' : k.slice(2);
@@ -219,7 +171,7 @@ function renderGame({ table: t, view, $ }) {
   const bagChars = [...allMine.filter(c => !goneMine(c)), ...allMine.filter(goneMine)], inParty = new Set(Object.values(g.cards).filter(c => !c.away).map(c => c.card.cid));
   const cardOf = ch => cardFor(ch);
   const playedBy = (u, c) => c.bot ? 'a bot' : c.seat ? 'the DM' : nameOf(u);
-  B.party.push($('div', { class: 'card', 'data-party': '' }, $('h2', {}, 'The party'),
+  B.party.push($('div', { class: 'card', 'data-party': '' }, $('h2', {}, stageNow(g) === 'party' ? 'Assemble party' : 'The party'),
     cards.length ? cards.map(([u, c]) => $('div', { class: 'prow' + (c.away ? ' away' : '') }, tokenOf(c.card, c.token, $),
       $('div', { class: 'nm' }, $('div', {}, withIcon($, c.card.cls, isGone(g, 'c:' + c.card.cid), sheetName($, c.card.cid, (c.card.name || nameOf(u)) + deadTag(g, 'c:' + c.card.cid)))), $('div', { class: 'st' }, `${c.card.cls ? c.card.species + ' ' + c.card.cls + ' ' + c.card.level + ' · ' : ''}played by ${playedBy(u, c)}${c.away ? ' (away)' : ''}${(((pd() || {}).bag || {}).characters || []).some(x => x.id === c.card.cid && x.temporary) ? ' · temporary' : ''}`),
         c.card.conds && c.card.conds.length ? $('div', { class: 'st' }, c.card.conds.join(', ')) : null,
@@ -273,13 +225,13 @@ function renderGame({ table: t, view, $ }) {
   if (!isDM && g.restored && inbox.seenRestore !== g.restored.at) B.needs.push($('div', { class: 'card', 'data-pending': '', 'data-restored': '', role: 'status' }, $('p', {}, `The DM put the table back to "${g.restored.label}".`), $('button', { class: 'small', onclick: () => { inbox.seenRestore = g.restored.at; t.emit('state'); } }, 'OK')));
   /* requests */
   if (isDM) {
-    if (g.claims.length) B.needs.push($('div', { class: 'card', 'data-pending': '' }, $('h2', {}, 'Character claims'), ...g.claims.map(c => $('div', { class: 'prow' }, $('div', { class: 'nm' }, $('div', {}, `${nameOf(c.a)} asks to play ${(g.cards[c.holder] && g.cards[c.holder].card.name) || 'a character'}`), $('div', { class: 'st' }, `now on ${nameOf(c.holder)}'s device`)),
+    if (g.claims.length) B.later.push($('div', { class: 'card', 'data-pending': '' }, $('h2', {}, 'Character claims'), ...g.claims.map(c => $('div', { class: 'prow' }, $('div', { class: 'nm' }, $('div', {}, `${nameOf(c.a)} asks to play ${(g.cards[c.holder] && g.cards[c.holder].card.name) || 'a character'}`), $('div', { class: 'st' }, `now on ${nameOf(c.holder)}'s device`)),
       $('button', { class: 'small', onclick: () => t.submit('g/claimdone', { id: c.id, ok: true }) }, 'Move'), $('button', { class: 'small', onclick: () => t.submit('g/claimdone', { id: c.id, ok: false }) }, 'No')))));
     { const cl = changedLog($); if (cl) B.rolls.push(cl); }   // PD-425
     if (inbox.secrets.length) B.rolls.push($('div', { class: 'card' }, $('h2', {}, 'Secret rolls'), ...inbox.secrets.slice(-10).reverse().map(r => $('div', { class: 'prow' }, $('div', { class: 'nm' }, `${r.who} · ${r.roll.label || r.roll.notation}: `, $('b', {}, String(r.roll.total)), r.roll.detail ? ` (${r.roll.detail})` : '')))));
     const others = view.members.filter(m => !m.me && m.online);
     const bagInit = pd() && pd().bag && pd().bag.init;
-    if (g.proj && g.proj.rows.length && !(bagInit && bagInit.rows && bagInit.rows.length)) B.device.push($('div', { class: 'card' }, $('p', { class: 'muted' }, 'This device has no tracker, but the table shows an encounter.'),
+    if (g.proj && g.proj.rows.length && !(bagInit && bagInit.rows && bagInit.rows.length)) B.tracker.push($('div', { class: 'card' }, $('p', { class: 'muted' }, 'This device has no tracker, but the table shows an encounter.'),
       $('button', { onclick: () => { applyInit(rebuildTracker(g.proj)); last.proj = ''; } }, 'Rebuild from table'), $('p', { class: 'muted' }, 'Approximate: monsters shown only as a band get a ≈band tag and no HP.')));
     if (others.length) {   // the drawer is rebuilt on every op, so the chosen person is kept in inbox.handTo (a redraw between choosing and tapping used to blank the select and the tap did nothing)
       const sel = $('select', { 'aria-label': 'Hand over DM role', onchange: () => { inbox.handTo = sel.value; inbox.handNote = ''; } }, $('option', { value: '' }, 'Hand over the DM role to…'), ...others.map(m => $('option', Object.assign({ value: m.uid }, m.uid === inbox.handTo ? { selected: '' } : {}), m.name)));
@@ -292,13 +244,23 @@ function renderGame({ table: t, view, $ }) {
         inbox.pendingTo ? $('div', { class: 'row' }, $('p', { class: 'muted' }, `Waiting for ${nameOf(inbox.pendingTo)} to accept…`), $('button', { class: 'small', onclick: () => send(inbox.pendingTo) }, 'Send again')) : null)); }
   }
   if (isDM) {
-    if (g.reqs.length) B.needs.push($('div', { class: 'card', 'data-pending': '' }, $('h2', {}, 'Requests'), ...g.reqs.map(r => $('div', { class: 'prow' }, $('div', { class: 'nm' }, $('div', {}, r.text), $('div', { class: 'st' }, nameOf(r.a))), $('button', { class: 'small', onclick: () => t.submit('g/reqdone', { id: r.id }) }, 'Done')))));
+    if (g.reqs.length) B.later.push($('div', { class: 'card', 'data-pending': '' }, $('h2', {}, 'Requests'), ...g.reqs.map(r => $('div', { class: 'prow' }, $('div', { class: 'nm' }, $('div', {}, r.text), $('div', { class: 'st' }, nameOf(r.a))), $('button', { class: 'small', onclick: () => t.submit('g/reqdone', { id: r.id }) }, 'Done')))));
   } else {
     const inp = $('input', { type: 'text', 'data-keep': 'askdm', placeholder: 'Ask the DM… (e.g. I deal 5 to Goblin 2)', maxlength: 120 });
     B.ask.push($('div', { class: 'card' }, inp, $('div', { class: 'row' }, $('button', { onclick: () => { const text = inp.value.trim(); inp.value = ''; if (text) t.submit('g/req', { text }); } }, 'Send to DM'))));
   }
   { const ak = renderAsk({ table: t, g, view, $ }); if (ak) B.ask.push(ak); }   // PD-362: after Ask the DM, which tests and habits find as the first text box
-  return assemble({ t, g, me, isDM, $, view, B, board, tools, shown, nowOpts: { autoMon: autopilotOn(g), offer: !!inbox.offer, memberName: nameOf, say: (n, own, ev) => { mapNote(n); if (isDM && g.enc && !own) t.submit('g/elog', { text: n, ...(ev !== undefined ? { ev } : {}) }); } } });
+  /* DM: how the game goes on (design section 5: rules of play are Settings) */
+  if (isDM && g.map && g.enc) { B.rules.push(...encRules({ table: t, g, $ })); }
+  if (isDM && g.map) {   // PD-348.10: Start over goes back to how the encounter started; with no start on record it clears the table
+    B.snaps.push($('div', { class: 'row' }, $('button', { class: 'small', 'aria-label': 'Start over', title: 'End the encounter and clear the map for everyone', onclick: () => { inbox.confirmOver = true; t.emit('state'); } }, 'Start over')));
+    if (inbox.confirmOver) B.snaps.push(overCard(t, g, $));
+    B.snaps.push(snapCard(t, g, $));
+  }
+  if (!g.map && tools.length) B.maps.push($('div', { class: 'card', 'data-stage': 'party', 'data-key': 'maps' }, $('h2', {}, 'Or choose a map yourself'), ...tools));
+  B.device.push(...(drawer.lanbox ? [drawer.lanbox] : []), $('div', { class: 'row' }, $('button', { class: 'small', 'aria-label': 'Close the table', title: 'Back to the dice; the table goes on', onclick: () => toggleTable(false) }, 'Close the table panel')));
+  drawer.dataset.mode = g.enc ? 'play' : 'design';   // design (setting the scene, no encounter running) and play look different, at all times
+  return drawHome({ t, g, view, me, isDM, $, B, board, tools: g.map ? tools : [], shown, nowOpts: { autoMon: autopilotOn(g), offer: !!inbox.offer, memberName: nameOf, say: (n, own, ev) => { mapNote(n); if (isDM && g.enc && !own) t.submit('g/elog', { text: n, ...(ev !== undefined ? { ev } : {}) }); } } });
 }
 
 function wireWhispers(table) {
@@ -313,6 +275,15 @@ function wireWhispers(table) {
     else if (d.t === 'ack' && inbox.pendingTo === from && dm2 === v2.me) { inbox.pendingTo = null; table.submit('g/dm', { to: from }); if (inbox.leaveAfter === from) { inbox.leaveAfter = null; setTimeout(() => table.leave(), 400); } }   // the leave flow: go once the new DM has the role
     table.emit('state');
   });
+}
+
+/** Start over asks first: it undoes play for everyone. */
+function overCard(t, g, $) {
+  const init = loadStore(t).initial;
+  return $('div', { class: 'card', role: 'alertdialog', 'aria-label': 'Start over?', 'data-confirm-over': '' }, $('h2', {}, 'Start over?'),
+    $('p', {}, init ? `Go back to how this encounter started (${init.pub.map ? init.pub.map.label || 'the map' : 'no map'}, ${Object.keys(init.pub.pos).length} tokens). Everything since is discarded, for everyone.` : 'No starting point is saved for this table, so this clears the encounter, the map, tokens and hidden monsters for everyone. Your saved maps and characters stay.'),
+    $('div', { class: 'row' }, $('button', { onclick: () => { inbox.confirmOver = false; if (init) restoreSnap(t, g, init); else { t.submit('g/leave', {}); clearLocal(t); applyInit({ rows: [], turn: 0, round: 1 }); } t.emit('state'); } }, 'Start over'),
+      $('button', { class: 'small', onclick: () => { inbox.confirmOver = false; t.emit('state'); } }, 'Cancel')));
 }
 
 /** PD-348.10 S3: the DM's Snapshots card: take one now, and put the table back to the start, a snapshot, or the final state (asks first: it rewinds everyone). */
@@ -416,7 +387,7 @@ function widthGrip(d) {
 const soloNow = () => isSolo(table, table.view(), drawer && drawer.solo);
 export function toggleTable(force) {
   if (!drawer) {
-    const st = document.createElement('style'); st.textContent = CSS + POP_CSS + SCENE_CSS + PARTY_CSS + LOG_CSS; document.head.append(st);
+    const st = document.createElement('style'); st.textContent = CSS + POP_CSS + SCENE_CSS + PARTY_CSS + LOG_CSS + HOME_CSS; document.head.append(st);
     const lk = document.createElement('link'); lk.rel = 'stylesheet'; lk.href = new URL('../../lib/game_table/src/table.css', import.meta.url).href; document.head.append(lk);
     drawer = document.createElement('div'); drawer.id = 'tabledrawer'; drawer.setAttribute('role', 'complementary'); drawer.setAttribute('aria-label', 'Table');
     const head = document.createElement('div'); head.className = 'tdhead'; head.innerHTML = '<b>Table</b>';
@@ -427,7 +398,7 @@ export function toggleTable(force) {
       const lab = document.createElement('label'); lab.textContent = 'Invite link address (this page is on localhost; phones need your PC\u2019s LAN address, e.g. 192.168.1.20:' + (location.port || '80') + ')';
       const inp = document.createElement('input'); inp.type = 'text'; inp.placeholder = '192.168.1.20:' + (location.port || '80'); inp.value = savedLan(); inp.setAttribute('aria-label', 'LAN address for invite links');
       inp.onchange = () => { try { localStorage.setItem(LAN_KEY, inp.value.trim()); } catch {} if (table) table.base = inviteBase(location, inp.value); };
-      lab.append(inp); box.append(lab); drawer.append(box);
+      lab.append(inp); box.append(lab); drawer.append(box); drawer.lanbox = box;
     }
     const menu = document.createElement('div'); menu.className = 'startmenu'; menu.style.cssText = 'display:grid;gap:8px;margin:0 0 12px';   // PD-342 E0: Start game -> Just me | Table (New | Join)
     const mk = (label, sub, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'primary'; b.dataset.start = label; b.innerHTML = `<b></b><br><small></small>`; b.querySelector('b').textContent = label; b.querySelector('small').textContent = sub; b.onclick = fn; return b; };
@@ -440,10 +411,10 @@ export function toggleTable(force) {
     const loop = /[?&]tablenet=loopback/.test(location.search);
     table = mountTable({ root, appId: 'pretty-dice', game, renderGame, net: loop ? openLoopbackRoom : undefined, base: inviteBase(location, savedLan()) });
     wireWhispers(table); window.__pdTable = table; table.pdInbox = inbox;   // tests read the private inbox
-    timer = setInterval(() => { if (drawer.menu) drawer.menu.hidden = !!(table.active || (table.view && table.view().ready)); tick(); const lb = drawer.querySelector('.lanbox'); if (lb) { const v = table.view(); lb.hidden = !!(table.active && v && v.me && !v.iAmHost) || !!(drawer.solo && table.active && !(v.members || []).some(m => !m.me)); if (!table.active && drawer.solo && !drawer.menu.hidden && drawer.wasOn) drawer.solo = false; drawer.wasOn = !!table.active; }   /* only the host makes invite links */ const b = document.getElementById('partybtn'); if (b) { if (table.active) b.dataset.live = '1'; else delete b.dataset.live; } }, POLL_MS);
+    timer = setInterval(() => { if (drawer.menu) drawer.menu.hidden = !!(table.active || (table.view && table.view().ready)); tick(); const lb = drawer.lanbox; if (!root.querySelector('[data-home]')) { if (lb && lb.parentNode !== drawer) drawer.insertBefore(lb, drawer.menu); if (sheetId()) dropHome(); } if (lb) { const v = table.view(); lb.hidden = !!(table.active && v && v.me && !v.iAmHost) || !!(drawer.solo && table.active && !(v.members || []).some(m => !m.me)); if (!table.active && drawer.solo && !drawer.menu.hidden && drawer.wasOn) drawer.solo = false; drawer.wasOn = !!table.active; }   /* only the host makes invite links */ const b = document.getElementById('partybtn'); if (b) { if (table.active) b.dataset.live = '1'; else delete b.dataset.live; } }, POLL_MS);
     drawer.hidden = false; document.body.classList.add('tableopen'); return table;
   }
-  drawer.hidden = force === undefined ? !drawer.hidden : !force; if (drawer.hidden) closeLog(); document.body.classList.toggle('tableopen', !drawer.hidden);
+  drawer.hidden = force === undefined ? !drawer.hidden : !force; if (drawer.hidden) dropHome(); document.body.classList.toggle('tableopen', !drawer.hidden);
   if (!drawer.hidden && table.active) table.emit('state');   // the bag may have changed meanwhile: a new character must be there to add, without a reload
   return table;
 }

@@ -1,4 +1,4 @@
-/* PD-347 R1: the Now strip at the top of the table drawer. A view over nowState (now.js): stage chip, one line, up to three buttons, what is waiting. */
+/* PD-347 R1, PD-460: what this person can do now, as parts for the home screen (home.js): stage chip, one line, buttons, questions, and what is behind More. A view over nowState (now.js). */
 import { handsUp } from './pause.js';
 import { attackNow, offHand, pickAttack } from './attack.js';
 import { host } from './host.js';
@@ -16,8 +16,9 @@ import { rollInitiative } from './encpane.js';
 import { dmCall } from './allow.js';
 import { askFirst, renderAllow, offWhy } from './allowpane.js';
 import { startEncounter, endEncounter, lastRoundSnap, restoreSnap } from './snapctl.js';
+import { openSheet, homeSheets, sheetId } from './sheets.js';
 
-const mem = { rollingAt: 0, lastNext: 0, timer: null, handsOpen: false, more: false, ready: false, cast: null, pick: { tid: '' } };
+const mem = { rollingAt: 0, lastNext: 0, timer: null, handsOpen: false, ready: false, cast: null, pick: { tid: '' } };
 const short = l => String(l || '').replace(/ (spell )?attack\b.*$/i, '');
 const typeOf = a => a.spell ? (['heal', 'other'].includes(a.spell.kind) ? 'aid' : 'attack') : ['attack', 'offhand'].includes(a.id) ? 'attack' : a.loot || a.door ? 'object' : a.tend || a.id === 'potion' ? 'aid' : a.id === 'stand' ? '' : 'basic';   // PD-425
 const STATE = { held: 'in hand', carried: 'carried (hands full)', dropped: 'dropped', stowed: 'put away' };
@@ -51,12 +52,14 @@ function readyBox({ t, g, key, $, note }) {
 
 /** A line under the strip for this person only, whatever they were doing. */
 export function stripNote(t, n) { mem.note = { n, sig: null, until: Date.now() + 6000 }; setTimeout(() => { try { t.emit('state'); } catch {} }, 6100); t.emit('state'); }
-/** Build the strip. `opts`: {autoMon, offer, memberName, say}. Returns a DOM node, or null when there is nothing to say yet. */
-export function renderNow({ table: t, g, me, isDM, $, opts = {} }) {
+/** The one attack button's words: the target and the bonus, out of the button's name. */
+const aimOf = (g, p) => p && p.target && !p.why ? `${nameOf(g, p.target)}, ${p.attack.bonus >= 0 ? '+' : ''}${p.attack.bonus || 0}` : '';
+/** `opts`: {autoMon, offer, memberName, say}. Returns {stage, chip, mode, text, badge, act, mine, waitLine, buttons, over, extras, hands, more, notes, asks, hand, corner}. */
+export function nowParts({ table: t, g, me, isDM, $, opts = {} }) {
   const e = g.enc;
   if (e && e.phase === 'rolling') { if (!mem.rollingAt) { mem.rollingAt = Date.now(); clearTimeout(mem.timer); mem.timer = setTimeout(() => { try { t.emit('state'); } catch {} }, 2100); } } else mem.rollingAt = 0;
   const act = activeKey(g), pd0 = host(), mine = !g.halt && !!act && !helpless(g, act) && act[0] === 'c' && e.phase === 'combat' && !e.defeat && !(g.dying && g.dying[act]) && plays(g, act, me, { isDM, autoMon: opts.autoMon }) === 'me', offs = mine ? offHand(g, act, pd0) : [];
-  if (mem.pick.tid !== tidOf(g)) { mem.pick = { tid: tidOf(g) }; mem.more = mem.ready = false; mem.cast = null; }   // a choice lasts for the turn
+  if (mem.pick.tid !== tidOf(g)) { mem.pick = { tid: tidOf(g) }; mem.ready = false; mem.cast = null; if (sheetId() === 'more') homeSheets(); }   // a choice lasts for the turn
   const spot = () => JSON.stringify([tidOf(g), g.pos[act], mem.pick]);   // a refusal is about this place and this choice: it goes when either changes
   const note = (n, own) => { if (own) { mem.note = { n, sig: spot(), until: Date.now() + 6000 }; setTimeout(() => { try { t.emit('state'); } catch {} }, 6100); t.emit('state'); } else (opts.say || (() => {}))(n); };   // a refusal is said right under the button (run 9: it was hidden behind the strip)
   const pal = mine ? legalActions(g, act, pd0, mem.pick).map(a => { const off = offWhy(g, typeOf(a), isDM); return off ? { ...a, ok: false, why: off } : a; }) : null;
@@ -87,11 +90,12 @@ export function renderNow({ table: t, g, me, isDM, $, opts = {} }) {
     'tracker-next': () => { const pd = host(), n = Date.now(); if (n - mem.lastNext < 600) return; mem.lastNext = n; if (pd && typeof pd.nextTurn === 'function') pd.nextTurn(); },
   };
   /* PD-413: do one thing from the palette. Everything goes through the same ops as the other controls; the reducer still has the last word. */
-  const doIt = a => { mem.more = a.id === 'ready' && !a.why; mem.ready = mem.more;   // Ready asks for its trigger first
-    if (mem.ready) return t.emit('state');
+  const doIt = a => { mem.ready = a.id === 'ready' && !a.why; mem.cast = null;   // Ready asks for its trigger first
+    if (mem.ready) return openSheet('more');
+    if (!a.spell || a.why) homeSheets();   // do the thing, then back to the map
     if (a.spell && a.why) return note(a.why, true);
-    if (a.spell && a.spell.kind === 'attack') { mem.pick = { ...mem.pick, attack: a.spell.key }; note(`${a.spell.name} is chosen: pick the target above, then Attack.`, true); return; }
-    if (a.spell) { mem.cast = { id: a.spell.id }; mem.more = true; return t.emit('state'); }
+    if (a.spell && a.spell.kind === 'attack') { mem.pick = { ...mem.pick, attack: a.spell.key }; homeSheets(); note(`${a.spell.name} is chosen: pick the target above, then Attack.`, true); return; }
+    if (a.spell) { mem.cast = { id: a.spell.id }; return openSheet('more'); }
     if (a.id === 'attack' || a.id === 'offhand') return run[a.id]();
     if (a.why) return note(a.why, true);
     if (a.id === 'stand') { t.submit('g/stance', { key: act, act: 'stand' }); offSheet(pd0, act); } else ask(typeOf(a), a.label, () => act2(a));
@@ -106,34 +110,44 @@ export function renderNow({ table: t, g, me, isDM, $, opts = {} }) {
     else if (a.loot) t.submit('g/take', { id: a.loot, key: act });
     else if (a.door) t.submit('g/dreq', { key: act, ...a.door, ...(a.door.act === 'unlock' ? { mod: lockBonus(pd0 && pd0.bag, act) } : {}) });
     else if (a.id === 'potion') { const cid = act.slice(2), hp = () => { const c = (pd0.bag.characters || []).find(x => x.id === cid); return c && c.hp ? c.hp.cur ?? c.hp.max : 0; }, was = hp(); if ((pd0.drinkPotion(cid) || {}).ok) t.submit('g/eact', { key: act, act: 'action', did: 'potion', n: Math.max(0, hp() - was) }); } };
-  run.more = () => { mem.more = !mem.more; mem.cast = null; mem.ready = false; t.emit('state'); };
-  const readyForm = () => { const ft = (pal.find(a => a.id === 'ready') || {}).ft, inp = $('input', { type: 'text', 'aria-label': 'Attack when', 'data-keep': 'ready:' + tidOf(g), maxlength: READY_MAX, value: READY_TEXT }), go = () => { const text = inp.value.trim(); if (!text) { inp.focus(); return; } mem.more = mem.ready = false; ask('basic', `ready an attack, when ${text}`, () => t.submit('g/stance', { key: act, act: 'ready', text, ft })); t.emit('state'); };
+  run.more = () => { mem.cast = null; mem.ready = false; openSheet(mine ? 'more' : 'turns'); };
+  const readyForm = () => { const ft = (pal.find(a => a.id === 'ready') || {}).ft, inp = $('input', { type: 'text', 'aria-label': 'Attack when', 'data-keep': 'ready:' + tidOf(g), maxlength: READY_MAX, value: READY_TEXT }), go = () => { const text = inp.value.trim(); if (!text) { inp.focus(); return; } mem.ready = false; ask('basic', `ready an attack, when ${text}`, () => t.submit('g/stance', { key: act, act: 'ready', text, ft })); homeSheets(); t.emit('state'); };
     inp.addEventListener('keydown', ev => { if (ev.key === 'Enter') go(); });
-    return $('div', { class: 'palgroup', 'data-group': 'ready' }, $('b', {}, 'Ready an attack: when should it happen?'), $('div', { class: 'trybox' }, inp, $('button', { class: 'small primary', onclick: go }, 'Ready it'), $('button', { class: 'small', onclick: () => { mem.ready = mem.more = false; t.emit('state'); } }, 'Cancel')), $('small', { class: 'muted' }, 'It takes your action now and your reaction then. If it has not happened by your next turn, it is lost.')); };
+    return $('div', { class: 'palgroup', 'data-group': 'ready' }, $('b', {}, 'Ready an attack: when should it happen?'), $('div', { class: 'trybox' }, inp, $('button', { class: 'small primary', onclick: go }, 'Ready it'), $('button', { class: 'small', onclick: () => { mem.ready = false; homeSheets(); } }, 'Cancel')), $('small', { class: 'muted' }, 'It takes your action now and your reaction then. If it has not happened by your next turn, it is lost.')); };
   /** Everything the character can do, by what it costs; what cannot be done now is dimmed and says why. */
   const moreBox = () => { const u = (e.acts || {})[act] || {}, hand = a => (u.byHand || []).includes(a), mark = (a, l) => $('button', Object.assign({ class: 'small', onclick: () => run['use-' + a]({ undo: hand(a) }) }, u[a] && !hand(a) ? { disabled: '' } : {}), hand(a) ? `Undo: ${l} used` : u[a] ? `${l[0].toUpperCase() + l.slice(1)} used` : `Use ${l} for something else`);
     const group = (id, title, extra) => { const list = pal.filter(a => a.group === id); return !list.length && !extra ? null : $('div', { class: 'palgroup', 'data-group': id }, $('b', {}, title), $('div', { class: 'palbtns' }, ...list.map(a => $('button', Object.assign({ class: 'small', title: a.why || a.hint || '', onclick: () => doIt(a) }, a.ok ? {} : { disabled: '' }), a.label, a.why ? $('small', {}, a.why) : a.hint ? $('small', {}, a.hint) : null)), extra)); };
     return $('div', { class: 'palette', 'data-palette': '' }, group('spell', 'Spells'), group('action', u.action ? 'Action (used)' : 'Action', mark('action', 'action')), group('bonus', u.bonus ? 'Bonus action (used)' : 'Bonus action', mark('bonus', 'bonus action')), group('free', 'Free'), $('div', { class: 'palgroup', 'data-group': 'other' }, $('b', {}, 'Other: say what you want to try'), tryBox({ t, g, key: act, $ }))); };
-  const you = now.waiting.you, line2 = [];
+  const you = now.waiting.you, extras = [];
   const monMine = !g.halt && isDM && !!act && !helpless(g, act) && act[0] === 'm' && e.phase === 'combat' && !e.defeat && plays(g, act, me, { isDM, autoMon: opts.autoMon }) === 'me';   // PD-419: the DM chooses the attack and the target
   const call = g.halt ? null : dmCall(g, g.dm || t.view().host, k => nameOf(g, k));   // PD-447
-  if (!call && (mine || monMine) && (!((e.acts || {})[act] || {}).action || offs.length)) { const ab = attackBox({ t, g, act, $, off: offs.length > 0 }); if (ab) line2.push(ab); }
+  let aim = '';
+  if (!call && (mine || monMine) && (!((e.acts || {})[act] || {}).action || offs.length)) { const ab = attackBox({ t, g, act, $, off: offs.length > 0 }); if (ab) { extras.push(ab); if (!offs.length) aim = aimOf(g, pickAttack(g, act, pd0, mem.pick)); } }
   if (g.allow && isDM) now.actions = now.actions.filter(a => a.id !== 'release-move');   // each queued move has its own Allow (PD-425)
-  if (now.actions.length) line2.push($('div', { class: 'nowbtns' + (pal ? ' pal' : '') }, ...now.actions.map(a => $('button', Object.assign({ class: a.id === 'resume' || a.id === 'end-turn' || a.id === 'open-enc' || a.id === 'release-move' ? 'primary' : '', title: a.reason || '', onclick: () => a.pal ? doIt(a.pal) : run[a.id] && run[a.id](a), ...(a.id === 'more' ? { 'aria-expanded': mem.more ? 'true' : 'false' } : {}) }, a.disabled ? { disabled: '' } : {}), a.id === 'more' && mem.more ? 'Less' : a.label))));
-  if (mine && mem.more) { const sp = mem.cast && (pal.find(a => a.spell && a.spell.id === mem.cast.id) || {}).spell; line2.push(mem.ready ? readyForm() : sp ? $('div', { class: 'palette', 'data-palette': '' }, castForm({ t, g, key: act, s: sp, mem, pd: pd0, $, note, isDM, done: () => { mem.cast = null; mem.more = false; t.emit('state'); } })) : moreBox()); }
-  if (!g.halt && e && e.phase === 'combat' && !e.defeat) for (const k of e.order) if (k !== act && k[0] === 'c' && stanceOf(g, k).ready && !helpless(g, k) && !reactionSpent(g, k) && plays(g, k, me, { isDM, autoMon: opts.autoMon }) === 'me') line2.push(readyBox({ t, g, key: k, $, note }));
-  if (mine) { const hb = handsBox({ t, g, act, $, say: opts.say }); if (hb) line2.push(hb); }
-  if (you.length) line2.push($('div', { class: 'row nowwait' }, $('span', {}, `Waiting for you: ${you.map(w => w.text).join(', ')}.`), $('button', { class: 'small primary', onclick: () => { const el = document.querySelector('#tabledrawer [data-pending]'); if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } }, 'Show')));
+  if (!now.actions.some(a => a.id === 'more') && (now.stage === 'explore' || now.stage === 'after')) now.actions.push({ id: 'more', label: 'More…', reason: 'Doors, loot and everyone\'s turn' });
+  const button = a => $('button', Object.assign({ class: a.id === 'resume' || a.id === 'end-turn' || a.id === 'open-enc' || a.id === 'release-move' ? 'primary' : '', title: a.reason || '', onclick: () => a.pal ? doIt(a.pal) : run[a.id] && run[a.id](a), ...(a.id === 'attack' && aim ? { 'aria-label': a.label } : {}), ...(a.id === 'more' ? { 'aria-expanded': String(sheetId() === 'more' || (!mine && sheetId() === 'turns')) } : {}) }, a.disabled ? { disabled: '' } : {}), a.label, a.id === 'attack' && aim ? $('small', { 'aria-hidden': 'true' }, aim) : null);
+  /* at most four (design section 4): End turn and More stay, what does not fit is in the More sheet */
+  let shown = now.actions, over = [];
+  if (shown.length > 4) { const keep = shown.filter(a => a.id === 'end-turn' || a.id === 'more'), rest = shown.filter(a => !keep.includes(a)), room = 4 - Math.max(keep.length, 1); over = rest.slice(room);
+    shown = [...rest.slice(0, room), ...(keep.some(a => a.id === 'more') ? keep.filter(a => a.id === 'more') : [{ id: 'more', label: 'More…' }]), ...keep.filter(a => a.id !== 'more')]; }
+  let more = [];
+  if (mine) { const sp = mem.cast && (pal.find(a => a.spell && a.spell.id === mem.cast.id) || {}).spell;
+    if (mem.ready) more = [readyForm()];
+    else if (sp) more = [$('div', { class: 'palette', 'data-palette': '' }, castForm({ t, g, key: act, s: sp, mem, pd: pd0, $, note, isDM, done: () => { mem.cast = null; homeSheets(); t.emit('state'); } }))];
+    else { const hb = handsBox({ t, g, act, $, say: opts.say }); more = [moreBox(), hb]; } }
+  if (over.length) more.push($('div', { class: 'palgroup', 'data-group': 'also' }, $('b', {}, 'Also'), $('div', { class: 'palbtns' }, ...over.map(button))));
+  const readies = [];
+  if (!g.halt && e && e.phase === 'combat' && !e.defeat) for (const k of e.order) if (k !== act && k[0] === 'c' && stanceOf(g, k).ready && !helpless(g, k) && !reactionSpent(g, k) && plays(g, k, me, { isDM, autoMon: opts.autoMon }) === 'me') readies.push(readyBox({ t, g, key: k, $, note }));
+  const waitLine = you.length ? $('div', { class: 'row nowwait' }, $('span', {}, `Waiting for you: ${you.map(w => w.text).join(', ')}.`), $('button', { class: 'small primary', onclick: () => { homeSheets(); const el = document.querySelector('#tabledrawer [data-now] [data-pending]'); if (el) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } }, 'Show')) : null;
   const asks = renderAllow({ t, g, me, isDM, $ }); if (isDM && (asks.length || call) && !g.halt) now.text = 'Play waits for your ruling';   // not "waiting for the players" (P34-2)
-  const msgs = [...asks];   // PD-433: everything that comes and goes sits in one box of a fixed size, newest first, so the table under it does not move
-  if (mem.note && mem.note.until > Date.now() && (mem.note.sig === null || mem.note.sig === spot())) msgs.push($('p', { class: 'nownote', role: 'alert' }, mem.note.n));
-  if (now.waiting.table.length) msgs.push($('p', { class: 'muted nowtable' }, `Waiting on ${now.waiting.table.join('; ')}.`));
-  if (opts.notes) opts.notes.push(...msgs);   // PD-459: shown in the log's box under the board
-  const up = handsUp(g), who = u => (opts.memberName && opts.memberName(u)) || 'Someone', myHand = up.includes(me);
-  if (isDM) for (const u of up) line2.unshift($('div', { class: 'row nowhand', role: 'alert' }, $('span', {}, `✋ ${who(u)} raised a hand.`), g.halt || !e ? null : $('button', { class: 'small primary', onclick: () => t.submit('g/pause', { on: true }) }, 'Pause'), $('button', { class: 'small', onclick: () => t.submit('g/raise', { uid: u, up: false }) }, 'Lower it')));
-  const corner = isDM ? (e && !g.halt ? $('button', { class: 'nowcorner' + (up.length ? ' primary' : ''), 'aria-label': 'Pause the game', title: 'Pause: nobody moves until you resume', onclick: () => t.submit('g/pause', { on: true }) }, 'Pause') : $('span', { class: 'badge muted' }, 'DM'))
+  const notes = [];
+  if (mem.note && mem.note.until > Date.now() && (mem.note.sig === null || mem.note.sig === spot())) notes.push($('p', { class: 'nownote', role: 'alert' }, mem.note.n));
+  if (now.waiting.table.length) notes.push($('p', { class: 'muted nowtable' }, `Waiting on ${now.waiting.table.join('; ')}.`));
+  const up = handsUp(g), who = u => (opts.memberName && opts.memberName(u)) || 'Someone', myHand = up.includes(me), hands = [];
+  if (isDM) for (const u of up) hands.push($('div', { class: 'row nowhand', role: 'alert' }, $('span', {}, `✋ ${who(u)} raised a hand.`), g.halt || !e ? null : $('button', { class: 'small primary', onclick: () => t.submit('g/pause', { on: true }) }, 'Pause'), $('button', { class: 'small', onclick: () => t.submit('g/raise', { uid: u, up: false }) }, 'Lower it')));
+  const corner = isDM ? (e && !g.halt ? $('button', { class: 'nowcorner' + (up.length ? ' primary' : ''), 'aria-label': 'Pause the game', title: 'Pause: nobody moves until you resume', onclick: () => t.submit('g/pause', { on: true }) }, '⏸') : null)
     : $('button', { class: 'nowcorner' + (myHand ? ' primary' : ''), 'aria-label': myHand ? 'Lower your hand' : 'Raise your hand', 'aria-pressed': String(myHand), title: myHand ? 'The DM sees your hand. Tap to lower it.' : 'Raise your hand: the DM is told', onclick: () => t.submit('g/raise', { up: !myHand }) }, '✋');   // one spot for everybody (PD-348.34)
-  return $('div', { 'data-now': '', 'data-stage': now.stage, role: 'region', 'aria-label': 'Now' },
-    $('div', { class: 'nowline' }, $('span', { class: 'badge modebadge', title: e ? 'An encounter is running: changes are live' : 'Designing the scene: players are not in a fight yet' }, e ? 'Play' : 'Design'), $('span', { class: 'badge' }, now.chip), $('span', { class: 'nowtext', title: now.text }, now.text), corner), ...line2);
+  const left = () => { const u = (e.acts || {})[act] || {}; return [u.action ? '' : 'Action', u.bonus ? '' : 'Bonus action'].filter(Boolean).join(' · ') || 'Nothing left but moving'; };
+  return { stage: now.stage, chip: now.chip, mode: e ? 'Play' : 'Design', text: now.text, act, mine, monMine, waitLine, buttons: shown.map(button), extras: [...extras], readies, more, notes, asks, hands, corner, left: mine && !g.halt ? left() : '' };
 }
 export { nameOf };

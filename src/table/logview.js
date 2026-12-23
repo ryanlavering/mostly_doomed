@@ -2,6 +2,7 @@
    A view over g.events (events.js); the home screen places logBox() where it likes. A blow's line waits for the blow on the board (motion.js). */
 import { KINDS, shownEvents, lineParts, lineNumber, lineText, sideOf, dmNotes } from './events.js';
 import { newsIn } from '../map/motion.js';
+import { openSheet } from './sheets.js';
 
 const names = new Map();   // a character that has left the party keeps its name in the lines it made
 const namer = g => k => {
@@ -39,41 +40,26 @@ function lines($, g, list, each) {
   return list.flatMap((e, i) => { const p = list[i - 1]; return [p && p.r !== e.r && e.r ? rule($, e.r) : null, ...each(e, p && p.r === e.r && p.tn !== e.tn ? 'first' : '', i)].filter(Boolean); });
 }
 
-/** The box: `notes` (questions and words for this person alone) above the lines. Always the same height, so nothing around it moves. */
-export function logBox({ t, g, $, notes = [] }) {
+/** The box. Its room is the home screen's, so nothing around it moves. */
+export function logBox({ t, g, $ }) {
   const list = shownEvents(arrived(t, g)).slice(0, 30), top = list[0] ? list[0].id : '', fresh = !!wait.top && top !== wait.top; wait.top = top;
   const open = e => openLog(t, $, e.id), els = lines($, g, list, (e, cls, i) => [i ? lineEl($, g, e, { cls, onclick: () => open(e) }) : $('div', { class: 'now1' + (fresh ? ' new' : '') }, lineEl($, g, e, { onclick: () => open(e) }))]);
-  if (full) full.draw();
-  return $('section', { class: 'tlog', 'data-log': '', 'data-msgs': '', 'aria-label': 'Log' }, notes.length ? $('div', { class: 'tlnotes' }, ...notes) : null,
+  return $('section', { class: 'tlog', 'data-log': '', 'data-msgs': '', 'aria-label': 'Log' },
     $('div', { class: 'tllines', role: 'log', 'aria-label': 'What happened, newest first' }, ...(els.length ? els : [$('p', { class: 'muted' }, 'Nothing has happened yet.')])));
 }
 
-/* The full log: every event kept, moves included, with its dice; the DM also reads their own part. It lives beside the panel's content, which is rebuilt on every op. */
-let full = null;
-export function closeLog() { if (full) { full.box.remove(); full = null; } }
-export function openLog(t, $, id) {
-  closeLog();
-  const host = document.getElementById('tabledrawer') || document.body, list = $('div', { class: 'tlall' }), shut = $('button', { type: 'button', class: 'tlx', 'aria-label': 'Close the log', onclick: closeLog }, '✕');
-  const box = $('div', { class: 'tlfull', role: 'dialog', 'aria-label': 'What happened' }, $('div', { class: 'tlhead' }, $('h2', {}, 'What happened'), shut), list);
-  box.addEventListener('keydown', ev => { if (ev.key === 'Escape') { ev.stopPropagation(); closeLog(); } });
-  const draw = () => {
-    const v = t.view(), g = v.game, mine = v.me === (g.dm || v.host) ? dmNotes(t) : {}, top = list.scrollTop;
-    const els = lines($, g, (g.events || []).slice().reverse(), (e, cls) => [$('div', { class: 'tlone' + (e.id === id ? ' on' : ''), 'data-full': e.id }, lineEl($, g, e, { cls, tag: 'div' }),
-      e.x ? $('div', { class: 'tldice' }, e.x) : null, mine[e.id] ? $('div', { class: 'tlyou' }, $('b', {}, 'Only you: '), mine[e.id]) : null)]);
-    list.replaceChildren(...(els.length ? els : [$('p', { class: 'muted' }, 'Nothing has happened yet.')])); list.scrollTop = top;
-  };
-  full = { box, draw }; host.append(box); draw();
-  const at = list.querySelector('.tlone.on'); if (at) at.scrollIntoView({ block: 'nearest' }); shut.focus({ preventScroll: true });
+/* The full log: every event kept, moves included, with its dice; the DM also reads their own part. It is the "What happened" sheet (PD-460). */
+export const openLog = (t, $, id) => openSheet('log', id);
+export function fullLog(t, $, id) {
+  const v = t.view(), g = v.game, mine = v.me === (g.dm || v.host) ? dmNotes(t) : {};
+  const els = lines($, g, (g.events || []).slice().reverse(), (e, cls) => [$('div', { class: 'tlone' + (e.id === id ? ' on' : ''), 'data-full': e.id }, lineEl($, g, e, { cls, tag: 'div' }),
+    e.x ? $('div', { class: 'tldice' }, e.x) : null, mine[e.id] ? $('div', { class: 'tlyou' }, $('b', {}, 'Only you: '), mine[e.id]) : null)]);
+  return $('div', { class: 'tlfull' }, ...(els.length ? els : [$('p', { class: 'muted' }, 'Nothing has happened yet.')]));
 }
 
 export const LOG_CSS = `
-#tabledrawer .tlog{height:150px;display:flex;flex-direction:column;overflow:hidden;margin:0 0 10px;font-size:15px;line-height:18px}
-#tabledrawer .tlog:has(.resedit){height:auto}
-/* a question or a refusal for this person must be seen wherever the box sits: it comes up from the foot of the panel, over the board's edge, and moves nothing above it */
-#tabledrawer .tlog:has(.tlnotes button,.nownote){position:sticky;bottom:0;z-index:4;height:auto;max-height:min(60dvh,360px);background:var(--gt-bg);box-shadow:0 -6px 16px #000a}
-#tabledrawer .tlog:has(.tlnotes button,.nownote) .tllines{flex:0 0 44px}
-#tabledrawer .tlnotes{flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;font-size:.9rem;line-height:1.4}#tabledrawer .tlnotes p{margin:0 0 2px}
-#tabledrawer .tllines{flex:1 1 0;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+#tabledrawer .tlog{height:100%;display:flex;flex-direction:column;overflow:clip;margin:0;font-size:15px;line-height:18px}
+#tabledrawer .tllines{flex:1 1 0;min-height:0;overflow:clip}
 #tabledrawer .ev{display:flex;align-items:center;gap:7px;width:100%;min-height:27px;padding:0 2px 0 5px;margin:0;border:0;border-left:4px solid #5a6273;border-radius:0;background:none;font:inherit;text-align:left;color:#c9cdd5;cursor:pointer}
 #tabledrawer .tllines>.ev{height:27px}
 #tabledrawer .ev.us{border-left-color:#5f9ff0}#tabledrawer .ev.them{border-left:4px double #ff5a4a}#tabledrawer .ev.dm{border-left-color:#ffd166}
@@ -88,10 +74,6 @@ export const LOG_CSS = `
 #tabledrawer .now1.new .ev{animation:tlarrive .3s ease-out}@keyframes tlarrive{from{background:#ffffff26;transform:translateY(-8px)}}
 @media (prefers-reduced-motion:reduce){#tabledrawer .now1.new .ev{animation:none}}
 #tabledrawer .rd{display:flex;align-items:center;gap:8px;height:20px;font-size:14px;line-height:20px;color:var(--gt-mut)}#tabledrawer .rd::before,#tabledrawer .rd::after{content:'';flex:1;height:1px;background:#4a5262}
-#tabledrawer .tlfull{position:fixed;z-index:8;top:12%;right:0;bottom:0;width:100%;box-sizing:border-box;display:flex;flex-direction:column;background:var(--gt-bg);border-top:2px solid var(--gt-line);border-radius:14px 14px 0 0;box-shadow:0 -8px 24px #000a;padding:0 10px env(safe-area-inset-bottom,0px)}
-@media (min-width:841px){#tabledrawer .tlfull{width:min(var(--tablew,420px),90vw)}}
-#tabledrawer .tlhead{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0}#tabledrawer .tlhead h2{margin:0;font-size:17px}#tabledrawer .tlhead .tlx{min-width:44px;min-height:44px}
-#tabledrawer .tlall{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-bottom:16px}
 #tabledrawer .tlone{padding:2px 0}#tabledrawer .tlone.on{background:#ffd16618}#tabledrawer .tlone .ev{cursor:auto}#tabledrawer .tlone .ev .tx{white-space:normal}
 #tabledrawer .tldice,#tabledrawer .tlyou{margin:0 0 2px 38px;font-size:14px;line-height:1.35;color:var(--gt-mut);overflow-wrap:anywhere}#tabledrawer .tlyou{color:#ffd166}
 `;
