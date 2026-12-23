@@ -1,6 +1,6 @@
 // PD-442: in a fight each token has a small HP bar. The DM sees everyone's; players see characters', and of a monster only its health band, in three blocks.
 import { test, expect } from './helpers/app.mjs';
-import { twoPlayers, until, createMap } from './helpers/table.mjs';
+import { twoPlayers, until, createMap, showBoard } from './helpers/table.mjs';
 import { tokenBar } from '../src/table/hppane.js';
 
 test('@quick a player gets a monster\'s band, never its hit points; nothing outside a fight or on the fallen', () => {
@@ -27,14 +27,14 @@ test('the bars follow the damage on both devices, and the badge is as big as its
   await expect(cv(page)).toHaveAttribute('data-bars', /c:thorn 70%/); await expect(cv(page)).toHaveAttribute('data-bars', /m:Orc 1 100%/);
   await expect(cv(b)).toHaveAttribute('data-bars', /m:Orc 1 3\/3/); await expect(cv(b)).toHaveAttribute('data-bars', /c:thorn 70%/);
   await page.evaluate(() => { window.__size = {}; new MutationObserver(l => l.forEach(m => m.addedNodes.forEach(n => { if (n.classList && n.classList.contains('hpop')) window.__size[n.dataset.pop] = parseFloat(n.style.fontSize); }))).observe(document.body, { childList: true }); });
-  await cv(page).scrollIntoViewIfNeeded();
+  await showBoard(page);
   await page.evaluate(() => { const pd = window.__pd, r = pd.bag.init.rows; r.find(x => x.name === 'Orc 1').hp.cur = 6; r.find(x => x.name === 'Ogre 1').hp.cur = 10; pd.save(); window.__pdTable.emit('state'); });
   await expect(cv(page)).toHaveAttribute('data-bars', /m:Orc 1 40%/); await expect(cv(b)).toHaveAttribute('data-bars', /m:Orc 1 2\/3/); await expect(cv(b)).toHaveAttribute('data-bars', /m:Ogre 1 1\/3/);
   await expect.poll(() => page.evaluate(() => Object.keys(window.__size).length)).toBe(2);
   const s = await page.evaluate(() => { const c = document.querySelector('#tabledrawer canvas[data-map]'); return { ...window.__size, cell: c.getBoundingClientRect().width / +c.dataset.w }; });
   expect(Math.abs(s['m:Orc 1'] - Math.max(11, s.cell * .42))).toBeLessThanOrEqual(1); expect(Math.abs(s['m:Ogre 1'] - Math.min(56, s.cell * .84))).toBeLessThanOrEqual(1);
-  for (const [p, n] of [[page, 'dm'], [b, 'player']]) await cv(p).screenshot({ path: `test-results/shots/bars-${n}.png` });
-  await b.setViewportSize({ width: 390, height: 700 }); await b.waitForTimeout(500); await cv(b).screenshot({ path: 'test-results/shots/bars-phone.png' });
+  for (const [p, n] of [[page, 'dm'], [b, 'player']]) { await showBoard(p); await p.screenshot({ path: `test-results/shots/bars-${n}.png` }); }
+  await b.setViewportSize({ width: 390, height: 700 }); await b.waitForTimeout(500); await showBoard(b); await b.screenshot({ path: 'test-results/shots/bars-phone.png' });
   // PD-443: the fight list has the class icon, and a skull once dead
   const icon = b.locator('#tabledrawer .prow.fight .cicon'); await expect(icon).toHaveText('⚔️');
   await page.evaluate(() => window.__pdTable.submit('g/down', { key: 'c:thorn', dead: true })); await expect(icon).toHaveText('💀');
