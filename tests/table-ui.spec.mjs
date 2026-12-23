@@ -1,6 +1,6 @@
 // v5.1b: the Party drawer on two pages of one browser over the loopback net: DM tracker projection, party cards, roll feed, request inbox, privacy. Screenshots go to test-results for owner review.
 import { test, expect } from './helpers/app.mjs';
-import { createMap, openMore, ink, editView } from './helpers/table.mjs';
+import { createMap, openMore, ink, editView, openSheet, closeSheet } from './helpers/table.mjs';
 const until = (page, fn, arg) => page.waitForFunction(fn, arg, { timeout: 8000 });
 
 async function twoPlayers(app, page, context) {
@@ -28,7 +28,7 @@ test('DM shares a tracker projection; the player sees bands, no hidden rows, and
     { name: 'Assassin', total: 12, kind: 'monster', hp: { cur: 30, max: 30 }, vis: 'hidden' },
     { name: 'Dana the Wise', total: 9, kind: 'pc', hp: { cur: 8, max: 20 } }] }; });
   await until(b, () => { const p = window.__pdTable.view().game.proj; return p && p.rows.length === 2; });
-  const txt = await b.locator('#tabledrawer').innerText();
+  await openSheet(b, 'party'); const txt = await b.locator('#tabledrawer').innerText();
   expect(txt).toContain('Goblin 1'); expect(txt).toContain('bloodied'); expect(txt).not.toContain('Assassin'); expect(txt).not.toContain('3/7');
   // the player's own card reaches the DM
   await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
@@ -44,7 +44,7 @@ test('a roll from the player lands in the DM feed; a request reaches the DM inbo
   await until(page, () => window.__pdTable.view().game.feed.length >= 1);
   await expect(page.locator('#tabledrawer [data-log]')).toContainText(/Thorn rolls Athletics/);   // PD-459: a public roll is a line of the log
   expect(await page.evaluate(() => JSON.stringify(window.__pdTable.view().game.feed))).not.toContain('Secret');
-  await b.fill('#tabledrawer input[type=text]:not([aria-label^="LAN"])', 'I deal 5 to Goblin 1'); await b.getByRole('button', { name: 'Send to DM' }).click();
+  await openSheet(b, 'ask'); await b.fill('#tabledrawer input[type=text]:not([aria-label^="LAN"])', 'I deal 5 to Goblin 1'); await b.getByRole('button', { name: 'Send to DM' }).click();
   await expect(page.locator('#tabledrawer')).toContainText('I deal 5 to Goblin 1');
   await page.getByRole('button', { name: 'Done' }).click();
   await until(page, () => window.__pdTable.view().game.reqs.length === 0);
@@ -69,7 +69,7 @@ test('a player who joins mid-encounter sees the current tracker and party; phone
 
 test('Make host confirm opens above the full-screen drawer on a phone (run 9 P2)', async ({ app, page, context }) => {
   await twoPlayers(app, page, context);
-  await page.setViewportSize({ width: 390, height: 780 });
+  await page.setViewportSize({ width: 390, height: 780 }); await openSheet(page, 'people');
   const mk = page.getByRole('button', { name: 'Make host' }).first();
   const yes = page.locator('.gt.modal-back button.primary');
   await expect(async () => {   // the poll re-renders the roster (and folds it); retry the whole open-and-tap under load
@@ -105,9 +105,9 @@ test('monster rows stay private until the token stands visible; New map keeps th
   await page.waitForFunction(() => window.__pdTable.view().ready);
   await page.evaluate(() => { window.__pd.bag.init = { round: 1, turn: 0, rows: [{ name: 'Troll', total: 12, kind: 'monster', hp: { cur: 40, max: 40 }, ac: 15 }] }; });
   // no map yet: a monster row is private by default (playtest run 11); the DM's checkbox publishes it
-  await expect(page.locator('#tabledrawer [data-withheld]')).toBeVisible();
+  await openSheet(page, 'party'); await expect(page.locator('#tabledrawer [data-withheld]')).toBeVisible();
   expect(await page.evaluate(() => { const p = window.__pdTable.view().game.proj; return !p || !p.rows.some(r => r.name === 'Troll'); })).toBe(true);
-  await page.getByLabel('Show monsters to players').check();
+  await page.getByLabel('Show monsters to players').check(); await closeSheet(page);
   await page.waitForFunction(() => { const p = window.__pdTable.view().game.proj; return p && p.rows.some(r => r.name === 'Troll'); });
   // create a map from the UI, choosing 20x20
   await createMap(page, '20');
@@ -116,11 +116,11 @@ test('monster rows stay private until the token stands visible; New map keeps th
   // with a map and no token, a new monster row is withheld
   await page.evaluate(() => { window.__pd.bag.init.rows.push({ name: 'Orc', total: 9, kind: 'monster', hp: { cur: 15, max: 15 }, ac: 13 }); });
   await page.waitForFunction(() => { const p = window.__pdTable.view().game.proj; return p && !p.rows.some(r => r.name === 'Orc'); });
-  await expect(page.locator('#tabledrawer [data-withheld]')).toBeVisible();
+  await openSheet(page, 'party'); await expect(page.locator('#tabledrawer [data-withheld]')).toBeVisible();
   // the board's scroll position survives a re-render
   await page.setViewportSize({ width: 390, height: 780 });
   await expect(page.locator('#tabledrawer canvas[data-map]')).not.toHaveAttribute('data-fitting', '');
-  await openMore(page, 'tools'); for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'Zoom +' }).click();   // the map opens whole, with nothing to pan (PD-348.17)
+  await openMore(page, 'tools'); for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'Zoom +' }).click(); await closeSheet(page);   // the map opens whole, with nothing to pan (PD-348.17)
   await page.evaluate(() => { const d = document.querySelector('#tabledrawer .mapscroll'); d.scrollLeft = 150; d.scrollTop = 120; });
   await page.waitForTimeout(100);
   await page.evaluate(() => { window.__pd.bag.init.rows.push({ name: 'Imp', total: 3, kind: 'monster', hp: { cur: 5, max: 5 }, ac: 12 }); window.__pdTable.submit('g/mode', { move: 'any' }); });
@@ -142,7 +142,7 @@ test('with a paint tool on, a two-finger drag pans the board and does not paint 
   await createMap(page, '20');
   await page.waitForFunction(() => window.__pdTable.view().game.map);
   await expect(page.locator('#tabledrawer canvas[data-map]')).not.toHaveAttribute('data-fitting', '');
-  await openMore(page, 'tools'); for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'Zoom +' }).click();   // the map opens whole, with nothing to pan (PD-348.17)
+  await openMore(page, 'tools'); for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'Zoom +' }).click(); await closeSheet(page);   // the map opens whole, with nothing to pan (PD-348.17)
   await ink(page, 's');
   const r = await page.evaluate(async () => {
     const cv = document.querySelector('#tabledrawer canvas[data-map]'), sc = cv.parentElement, b = cv.getBoundingClientRect();

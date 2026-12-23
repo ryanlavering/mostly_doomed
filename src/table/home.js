@@ -153,6 +153,7 @@ export const HOME_CSS = `
 #tabledrawer .hmid{height:150px;position:relative;display:flex;flex-direction:column}
 #tabledrawer .hlog{flex:1;min-height:0;overflow:clip;padding:0 6px}#tabledrawer .hmid.acting .hlog{flex:none;height:43px}
 #tabledrawer .hact{position:absolute;left:0;right:0;bottom:0;min-height:107px;max-height:min(58dvh,360px);box-sizing:border-box;display:flex;flex-direction:column;gap:4px;padding:3px 6px 5px;background:var(--gt-bg)}
+#tabledrawer .hact:not(:has(.card)){max-height:150px}
 #tabledrawer .hact.mine{background:linear-gradient(#ffd16618,#ffd16618),var(--gt-bg)}#tabledrawer .hact.need{background:#4a390f;box-shadow:0 -6px 16px #000a}#tabledrawer .hact.off{display:none}
 #tabledrawer[data-mode=design] .hact{background:#241d10}
 #tabledrawer .ascroll{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;line-height:1.3}

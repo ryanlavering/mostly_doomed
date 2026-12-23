@@ -135,7 +135,8 @@ test('the Weapons control on your turn, and the sheet follows the same rule (390
   await page.waitForFunction(() => { const e = window.__pdTable.view().game.enc; return e && e.phase === 'combat'; }, null, { timeout: 15000 });
   const strip = page.locator('#tabledrawer [data-now]');
   await expect(strip.getByRole('button', { name: 'Attack', exact: true })).toBeVisible({ timeout: 20000 });
-  const box = strip.locator('details[data-hands]');
+  const box = page.locator('#tabledrawer details[data-hands]');
+  await strip.getByRole('button', { name: 'More…' }).click();   // PD-460: Weapons is in the More sheet
   await expect(box.locator('summary')).toContainText('Weapons: Longsword, Shield');
   await box.locator('summary').click();
   await expect(box.locator('[data-item]')).toHaveCount(4);

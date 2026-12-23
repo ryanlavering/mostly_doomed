@@ -1,6 +1,6 @@
 // PD-413, step 2: Other. A player says what the character tries; the DM asks for a check, allows it or not, and decides what it costs; everyone sees each step.
 import { test, expect } from './helpers/app.mjs';
-import { twoPlayers, until, createMap } from './helpers/table.mjs';
+import { twoPlayers, until, createMap, openSheet, closeSheet } from './helpers/table.mjs';
 import { game } from '../src/table/pd-game.js';
 import { encode, makeMap } from '../src/map/grid.js';
 import { capture, restoreOp } from '../src/table/snapshot.js';
@@ -57,13 +57,13 @@ test('@quick a natural 20 on a death save, or a death, keeps its place in the st
 test('two devices: in free movement the DM asks for Perception, and a hurt companion gets a potion', async ({ app, page, context }) => {
   test.setTimeout(90000); const b = await twoPlayers(app, page, context); for (const p of [page, b]) await p.setViewportSize({ width: 390, height: 844 }); await createMap(page); await until(b, () => !!window.__pdTable.view().game.map);
   await page.evaluate(() => { const t = window.__pdTable; t.submit('g/place', { key: 'c:thorn', x: 1, y: 1 }); t.submit('g/enc', {}); });
-  const box = page.locator('#tabledrawer [data-askcheck]'), pl = b.locator('#tabledrawer [data-tries]'); await box.locator('summary').click(); await box.getByLabel('What the check is for').fill('listen at the door'); await box.getByLabel('DC of the check').selectOption('10');
+  const box = page.locator('#tabledrawer [data-askcheck]'), pl = b.locator('#tabledrawer [data-tries]'); await openSheet(page, 'turns'); await box.locator('summary').click(); await box.getByLabel('What the check is for').fill('listen at the door'); await box.getByLabel('DC of the check').selectOption('10');
   await page.evaluate(() => window.__pdTable.submit('g/elog', { text: 'something else' })); await expect(box.getByLabel('What the check is for')).toHaveValue('listen at the door'); await box.scrollIntoViewIfNeeded(); await page.screenshot({ path: 'test-results/shots/pd417-askcheck-390.png' });
   expect(await page.evaluate(() => { const x = document.querySelector('#tabledrawer'); return x.scrollWidth - x.clientWidth; })).toBeLessThanOrEqual(1);
   await box.getByRole('button', { name: 'Ask' }).click(); await pl.getByRole('button', { name: 'Roll Perception' }).click(); await expect(pl).toContainText(/You rolled -?\d+/);
   const cid = await page.evaluate(() => { const pd = window.__pd, c = { ...structuredClone(pd.bag.characters.find(c => c.id === 'thorn') || {}), id: 'giver', name: 'Giver', items: [{ id: 'pot1', name: 'Healing potion', type: 'potion', uses: 1, notes: 'Heals 2d4+2 HP.' }] }; if (!c.hp) c.hp = { cur: 9, max: 9 }; pd.bag.characters.push(c); pd.save(); return c.id; });
   await page.evaluate(cid => { const t = window.__pdTable; t.submit('g/seat', { card: { cid, name: 'Giver', hp: { cur: 9, max: 9 } } }); t.submit('g/place', { key: 'c:' + cid, x: 2, y: 1 }); }, cid); await until(page, () => !!window.__pdTable.view().game.pos['c:giver']);
-  await page.locator('#tabledrawer [data-give="c:thorn"]').click(); await until(page, () => window.__pdTable.view().game.elog.some(x => /Giver gives Thorn a healing potion \(\d+ HP\)/.test(x))); await until(page, () => window.__pdTable.view().game.fx.some(f => f.kind === 'heal' && f.key === 'c:thorn'));
+  await openSheet(page, 'turns'); await page.locator('#tabledrawer [data-give="c:thorn"]').click(); await until(page, () => window.__pdTable.view().game.elog.some(x => /Giver gives Thorn a healing potion \(\d+ HP\)/.test(x))); await until(page, () => window.__pdTable.view().game.fx.some(f => f.kind === 'heal' && f.key === 'c:thorn'));
   await expect(page.locator('#tabledrawer [data-give]')).toHaveCount(0);   // one potion, one use
 });
 
@@ -72,8 +72,8 @@ test('two devices: the player tells the DM from the palette, the DM asks for a c
   await createMap(page); await until(b, () => !!window.__pdTable.view().game.map); await b.setViewportSize({ width: 390, height: 844 }); await page.setViewportSize({ width: 390, height: 844 });
   await page.evaluate(() => { const t = window.__pdTable; t.submit('g/place', { key: 'c:thorn', x: 1, y: 1 }); t.submit('g/place', { key: 'm:Orc', x: 2, y: 1 }); t.submit('g/enc', {}); });
   await expect(async () => { expect(await page.evaluate(() => { const t = window.__pdTable, e = t.view().game.enc, a = e && e.phase === 'combat' && e.order[e.turn]; if (a && a[0] === 'm') t.submit('g/endturn', {}); return a; })).toBe('c:thorn'); }).toPass({ timeout: 20000 });
-  const strip = b.locator('#tabledrawer [data-now]'); await strip.getByRole('button', { name: 'More…' }).click(); const inp = strip.getByLabel('Something else'); await inp.fill('kick the brazier over'); await b.evaluate(() => window.__pdTable.emit('state')); await expect(inp).toHaveValue('kick the brazier over');
-  await b.screenshot({ path: 'test-results/shots/pd413-other-player.png' }); await strip.getByRole('button', { name: 'Tell the DM' }).click();
+  const strip = b.locator('#tabledrawer [data-now]'); await strip.getByRole('button', { name: 'More…' }).click(); const inp = b.locator('#tabledrawer').getByLabel('Something else'); await inp.fill('kick the brazier over'); await b.evaluate(() => window.__pdTable.emit('state')); await expect(inp).toHaveValue('kick the brazier over');
+  await b.screenshot({ path: 'test-results/shots/pd413-other-player.png' }); await b.locator('#tabledrawer').getByRole('button', { name: 'Tell the DM' }).click(); await closeSheet(b);
   const dm = page.locator('#tabledrawer [data-tries]'), pl = b.locator('#tabledrawer [data-tries]'); await expect(dm).toContainText('Thorn: kick the brazier over'); await expect(pl).toContainText('You told the DM'); await expect(page.locator('#tabledrawer [data-now]')).toContainText('1 idea to rule on');
   expect(await dm.locator('.nm').first().evaluate(x => { const r = document.createRange(); r.selectNodeContents(x); return r.getBoundingClientRect().width <= x.getBoundingClientRect().width + 1 && getComputedStyle(x).whiteSpace === 'normal' && x.offsetWidth > 250; })).toBe(true);   // the whole idea can be read
   await dm.getByLabel('Skill to roll').selectOption('athletics'); await dm.getByLabel('DC', { exact: true }).selectOption('5'); await dm.scrollIntoViewIfNeeded(); await page.screenshot({ path: 'test-results/shots/pd413-other-dm.png' });

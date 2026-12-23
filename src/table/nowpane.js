@@ -135,8 +135,8 @@ export function nowParts({ table: t, g, me, isDM, $, opts = {} }) {
   const button = a => $('button', Object.assign({ class: a.id === 'resume' || a.id === 'end-turn' || a.id === 'open-enc' || a.id === 'release-move' ? 'primary' : '', title: a.reason || '', onclick: () => a.pal ? doIt(a.pal) : run[a.id] && run[a.id](a), ...(a.id === 'attack' && aim ? { 'aria-label': a.label } : {}), ...(a.id === 'more' ? { 'aria-expanded': String(sheetId() === 'more' || (!mine && sheetId() === 'turns')) } : {}) }, a.disabled ? { disabled: '' } : {}), a.label, a.id === 'attack' && aim ? $('small', { 'aria-hidden': 'true' }, aim) : null);
   /* at most four (design section 4): End turn and More stay, what does not fit is in the More sheet */
   let shown = now.actions, over = [];
-  if (shown.length > 4) { const keep = shown.filter(a => a.id === 'end-turn' || a.id === 'more'), rest = shown.filter(a => !keep.includes(a)), room = 4 - Math.max(keep.length, 1); over = rest.slice(room);
-    shown = [...rest.slice(0, room), ...(keep.some(a => a.id === 'more') ? keep.filter(a => a.id === 'more') : [{ id: 'more', label: 'More…' }]), ...keep.filter(a => a.id !== 'more')]; }
+  if (shown.length > 4) { const keep = shown.filter(a => a.id === 'end-turn' || a.id === 'more'), rest = shown.filter(a => !keep.includes(a)), room = 4 - Math.max(keep.length, 1), take = rest.slice(0, room), hit = rest.find(a => a.id === 'attack' || a.id === 'offhand'); if (hit && !take.includes(hit)) take[room - 1] = hit; over = rest.filter(a => !take.includes(a));
+    shown = [...take, ...(keep.some(a => a.id === 'more') ? keep.filter(a => a.id === 'more') : [{ id: 'more', label: 'More…' }]), ...keep.filter(a => a.id !== 'more')]; }
   let more = [];
   if (mine) { const sp = mem.cast && (pal.find(a => a.spell && a.spell.id === mem.cast.id) || {}).spell;
     if (mem.ready) more = [readyForm()];
