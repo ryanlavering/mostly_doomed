@@ -14,7 +14,7 @@ import { nowState, sceneChecklist } from './now.js';
 import { unpopulate, mapMonsters, lurkers } from '../map/mappane.js';
 import { endEncounter } from './snapctl.js';
 import { pickMonsters, place, rewardSpot, rewardFor, entrySpots, startSpots } from '../map/scene.js';
-import { setHiddenCaptive, hideInScene, loadMapRecord, sightOn, setSight, darken, loadLocal, enterDark } from '../map/mappane.js';
+import { setHiddenCaptive, hideInScene, loadMapRecord, sightOn, setSight, darken, loadLocal, enterDark, lightWayIn } from '../map/mappane.js';
 import { fits } from '../map/path.js';
 import { SAMPLES, sampleExport } from '../map/samples.js';
 
@@ -92,7 +92,8 @@ export function enterMap(t, g, rec) {
   const on = Object.keys(g.pos).filter(k => k[0] === 'c'), party = on.length || !state.entering ? on : state.entering.party;   // a second move before the first has placed anyone keeps the party
   dropRows(mapMonsters(t, g)); t.submit('g/leave', {}); if (!loadMapRecord(t, rec)) return false;
   const real = realMap(t);
-  let spots = real && rec.start ? startSpots(real, party, rec.start) : []; if (spots.length < party.length) spots = real ? entrySpots(real, party) : [];
+  const way = (rec.entries || [])[0], from = way ? [way.x, way.y] : rec.start;
+  let spots = real && from ? startSpots(real, party, from) : []; if (spots.length < party.length) spots = real ? entrySpots(real, party) : [];
   if (sightOn() && spots.length) enterDark(t, spots);   // sight is on: the players get only what the party sees from the way in
   state.entering = { party, label: rec.name, spots }; return true;
 }
@@ -120,12 +121,18 @@ export function renderScene({ table: t, g, $ }, extra = null) {
   let local = {}; try { local = loadLocal(t) || {}; } catch {}
   const list = sceneChecklist(g, local, sightOn()), by = Object.fromEntries(list.map(i => [i.id, i]));
   const chars = Object.values(g.cards).filter(c => !c.away), unplaced = chars.map(c => 'c:' + c.card.cid).filter(k => !g.pos[k]);
-  const placeParty = () => { for (const sp of entrySpots(g.map, unplaced, Object.values(g.pos))) t.submit('g/place', sp); };
+  const ways = local.entries || [], way = ways[state.way | 0] || ways[0];
+  const placeParty = () => {   // PD-427: around the way in the DM chose; a map without one fills from the top left
+    const taken = Object.values(g.pos), real = way && realMap(t), spots = real ? startSpots(real, unplaced, [way.x, way.y], taken) : [];
+    if (spots.length) lightWayIn(t, g, spots);
+    for (const sp of [...spots, ...entrySpots(g.map, unplaced.slice(spots.length), [...taken, ...spots])]) t.submit('g/place', sp);
+  };
   const row = (item, ...extra) => $('div', { class: 'prow', 'data-scene': item.id }, $('span', { class: 'st', 'aria-hidden': 'true' }, item.ok ? '✓' : '○'), $('div', { class: 'nm' }, item.text), ...extra);
   const canPop = typeof (host() || {}).monsterPool === 'function', placed = chars.length - unplaced.length;
   return $('div', { class: 'card', 'data-key': 'enc', 'data-stage': 'scene' }, $('h2', {}, 'Set the scene'),
     row(by.map),
-    row(by.party, unplaced.length ? $('button', { class: 'small', title: 'Put every unplaced character on the first open cells', onclick: placeParty }, 'Place party') : null),
+    row(by.party, unplaced.length && ways.length > 1 ? $('select', { 'aria-label': 'Party enters at', onchange: ev => { state.way = +ev.target.value; t.emit('state'); } }, ...ways.map((w, i) => $('option', Object.assign({ value: i }, w === way ? { selected: '' } : {}), w.name))) : null,
+      unplaced.length ? $('button', { class: 'small', title: way ? `Put every unplaced character at ${way.name}` : 'Put every unplaced character on the first open cells', onclick: placeParty }, 'Place party') : null),
     row(by.populate, canPop ? $('button', Object.assign({ class: 'small', title: placed ? '' : 'Place someone first', onclick: () => { const n = populate(t, g, host()); try { window.__pdMapNote && window.__pdMapNote(n); } catch {} state.note = n; t.emit('state'); } }, placed ? {} : { disabled: '' }), by.populate.ok ? 'Populate again' : 'Populate scene') : null),
     ...[...(g.loot || []).map(l => [l, false]), ...(local.loot || []).map(l => [l, true])].filter(([l]) => l.kind === 'npc').map(([l, hid]) => $('div', { class: 'prow fight', 'data-captive': l.id }, $('div', { class: 'nm' }, `Captive: ${l.label}${hid ? ', still hidden' : ''}`, $('div', { class: 'st' }, vitalWords(vitals(l)))),
       $('select', { 'aria-label': `How ${l.label} is found`, onchange: ev => { const v = ev.target.value; ev.target.value = ''; if (!v) return; if (hid) setHiddenCaptive(t, l.id, v); else t.submit('g/capt', { id: l.id, state: v }); t.emit('state'); } }, $('option', { value: '' }, 'Found as…'), ...FOUND_AS.map(([id, words, hp]) => $('option', { value: id }, `${words[0].toUpperCase() + words.slice(1)}: ${hp(vitals(l).hp.max)} HP`))))),

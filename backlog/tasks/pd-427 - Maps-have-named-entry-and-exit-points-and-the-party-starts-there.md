@@ -1,7 +1,7 @@
 ---
 id: PD-427
 title: 'Maps have named entry and exit points, and the party starts there'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-22T23:55:00Z'
 labels:
@@ -33,3 +33,6 @@ Steps 1, 2 and 4 cure what the owner saw; 3 next; 5 to 7 after that.
 
 ### Tests
 Pure: the party lands around the entry, never in the dark or behind a wall; the record keeps entries through save, snapshot and handover. UI: Use sample, Place party, everybody near the start; add and remove an entry in the editor; players' state never holds the entries.
+
+### 2026-12-22: steps 1, 2 and 4 done
+The map record keeps `entries` (src/map/entries.js); samples list their real ways in; Place party gathers around the first, or the one picked in "Party enters at", and lights it. Players never get them. Test: tests/map-entries.spec.mjs. Left: 3 (editor tool), 5 to 7.

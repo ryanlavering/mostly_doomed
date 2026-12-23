@@ -3,11 +3,13 @@
    + door  / open door  L locked door  S secret door (a closed door the DM has marked secret: players read it as wall).
    Outdoor scenes use existing kinds: trees, boulders and cliffs are solid (#), bushes and hedges are 3/4 cover, graves and logs are half cover, a bridge is floor over water. */
 import { makeMap, setKind, encode } from './grid.js';
+import { entryPart } from './entries.js';
 
 const KIND = { '.': 'o', '#': 's', ',': 'd', '~': 'w', h: 'h', t: 't', '+': 'D', '/': 'O', L: 'L', S: 'D' };
 
 export const SAMPLES = [
   { id: 'tavern', name: 'The Gilded Tankard (tavern)', where: 'indoor', start: [12, 12],
+    entries: [{ x: 12, y: 12, name: 'Front door' }, { x: 2, y: 10, name: 'Kitchen' }],
     note: 'A busy roadside tavern. Front door south, kitchen west with a locked cellar stair, tables and a long bar. Good for a brawl or a meeting.',
     rows: [
       '########################',
@@ -26,6 +28,7 @@ export const SAMPLES = [
       '############/###########',
     ] },
   { id: 'crypt', name: 'Crypt of Whispers (dungeon)', where: 'indoor', start: [3, 15],
+    entries: [{ x: 3, y: 15, name: 'Entrance' }],
     note: 'A cramped crypt entered at the bottom left: a pillared hall, a flooded side chamber, a locked vault and a secret door on the east wall of the hall.',
     rows: [
       '########################',
@@ -47,6 +50,7 @@ export const SAMPLES = [
       '########################',
     ] },
   { id: 'cave', name: 'Goblin Warren (cave)', where: 'indoor', start: [3, 15],
+    entries: [{ x: 3, y: 15, name: 'Cave mouth' }],
     note: 'A twisting cave: rough floor, an underground stream, stalagmites for cover and narrow chokepoints that suit an ambush.',
     rows: [
       '########################',
@@ -68,6 +72,7 @@ export const SAMPLES = [
       '########################',
     ] },
   { id: 'crossroads', name: 'Forest Crossroads (ambush)', where: 'outdoor', start: [11, 16],
+    entries: [{ x: 11, y: 16, name: 'South road' }, { x: 11, y: 1, name: 'North road' }, { x: 1, y: 9, name: 'West road' }, { x: 22, y: 9, name: 'East road' }],
     note: 'Two roads cross in thick woods. Trunks block the line of sight, brush is rough going, and a wagon and logs give cover. Classic ambush.',
     rows: [
       '#########......#########',
@@ -90,6 +95,7 @@ export const SAMPLES = [
       '#########......#########',
     ] },
   { id: 'bridge', name: 'River Bridge (cliffs and ford)', where: 'outdoor', start: [2, 8],
+    entries: [{ x: 2, y: 8, name: 'West bank' }, { x: 21, y: 8, name: 'East bank' }],
     note: 'A river with a stone bridge, a rough ford downstream, cliffs north and south and boulders for cover. Hold the bridge or force the ford.',
     rows: [
       '#########,~~~~,#########',
@@ -112,6 +118,7 @@ export const SAMPLES = [
       '########################',
     ] },
   { id: 'graveyard', name: 'Moonlit Graveyard (ruined chapel)', where: 'outdoor', start: [11, 18],
+    entries: [{ x: 11, y: 18, name: 'South gate' }],
     note: 'A walled graveyard with a ruined chapel, graves for cover, a well and a locked crypt hatch inside the chapel. Gate on the south wall.',
     rows: [
       '########################',
@@ -139,6 +146,6 @@ export const SAMPLES = [
 export function sampleMap(s) {
   const h = s.rows.length, w = s.rows[0].length, m = makeMap(w, h), secret = [];
   s.rows.forEach((row, y) => [...row].forEach((ch, x) => { setKind(m, x, y, KIND[ch] || 'o'); if (ch === 'S') secret.push(x + ',' + y); }));
-  return { ...m, unrevealed: [], secret, label: s.name.replace(/ \(.*\)$/, ''), staged: {}, hiddenRows: [] };
+  return { ...m, unrevealed: [], secret, label: s.name.replace(/ \(.*\)$/, ''), staged: {}, hiddenRows: [], ...entryPart(s) };
 }
-export const sampleExport = s => { const m = sampleMap(s); return { enc: encode(m), unrevealed: [], secret: m.secret, label: m.label, bg: null, staged: {}, hiddenRows: [] }; };
+export const sampleExport = s => { const m = sampleMap(s); return { enc: encode(m), unrevealed: [], secret: m.secret, label: m.label, bg: null, staged: {}, hiddenRows: [], ...entryPart(m) }; };
