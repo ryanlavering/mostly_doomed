@@ -17,7 +17,7 @@ function lockDcsOf(m){ const ok=n=>Number.isInteger(n)&&n>=1&&n<=30, l=Object.fr
 function entriesOf(m){ const l=(Array.isArray(m.entries)?m.entries:[]).filter(e=>e&&Number.isInteger(e.x)&&Number.isInteger(e.y)&&e.x>=0&&e.y>=0&&e.x<80&&e.y<80).slice(0,8).map(e=>({x:e.x,y:e.y,name:String(e.name||'Entry').slice(0,30)})); return l.length?{entries:l}:{}; }
 export const designOK=d=>d&&d.format==='pretty-dice'&&d.version===1&&(SHAPES[d.shape]||(registerRound(d.shape)&&SHAPES[d.shape]))&&SUBSTRATES[d.substrate];
 /* Parse any bag or single-design file into a bag. Pure: touches no app state. Returns {bag, dropped:[reasons]}. */
-export function parseBag(obj){
+export function parseBag(obj,{allowEmpty=false}={}){   /* allowEmpty: the stored bag of somebody who has only been on play.html has characters and no design yet (PD-475) */
   if(!obj||typeof obj!=='object') throw new Error('Not a pretty-dice file');
   const dropped=[], out=emptyBag();
   if(obj.format==='pretty-dice'){
@@ -35,7 +35,7 @@ export function parseBag(obj){
     const name=(typeof e.name==='string'&&e.name.trim())?e.name.trim().slice(0,80):`Design ${i+1}`, id=uniqueId(slug(e.id||name,`design-${i+1}`),ids); ids.add(id);
     out.designs.push({id, name, preview_shape:SHAPES[e.preview_shape]?e.preview_shape:e.design.shape, design:structuredClone(e.design), ...(e.id&&e.id!==id?{was:e.id}:{})});
   }
-  if(!out.designs.length) throw new Error('The bag has no valid designs');
+  if(!out.designs.length&&!(allowEmpty&&!(obj.designs||[]).length)) throw new Error('The bag has no valid designs');
   const remap=new Map(out.designs.filter(d=>d.was).map(d=>[d.was,d.id])); out.designs.forEach(d=>delete d.was);
   const ref=id=>ids.has(id)?id:remap.get(id);
   const sets=new Set();
@@ -53,7 +53,7 @@ export function parseBag(obj){
       const g=h.draft, draft=g&&typeof g==='object'&&(g.kind==='whole'||g.kind==='tweak')&&typeof g.name==='string'&&designOK(g.design)?{kind:g.kind,name:g.name.slice(0,80),design:structuredClone(g.design),base:typeof g.base==='string'?g.base:null}:null;
       if(g&&!draft) dropped.push('the game draft was not a valid design');
       out.hold={game:h.game,phase:h.phase,key:String(h.key||''),mine:{shape:h.mine.shape,notation:h.mine.notation,set:typeof h.mine.set==='string'?h.mine.set:null,rollSet:typeof h.mine.rollSet==='string'?h.mine.rollSet:null},draft,...(h.draftOff?{draftOff:true}:{}),...(h.wake?{wake:true}:{})}; } }   // PD-206/PD-190: the game hold and its draft (local state only; bagFileJSON strips it, boot keeps it only for a paused game)
-  const a=obj.active||{}; out.active={design:ref(a.design)||out.designs[0].id, set:sets.has(a.set)?a.set:null, draft:a.draft==='game'?!!(out.hold&&out.hold.draft)&&'game':!!(a.draft&&out.draft),...(a.prev===true&&out.draft?{prev:true}:{}),...(out.characters.some(c=>c.id===a.character)?{character:a.character}:{})};
+  const a=obj.active||{}; out.active={design:ref(a.design)||(out.designs[0]?out.designs[0].id:null), set:sets.has(a.set)?a.set:null, draft:a.draft==='game'?!!(out.hold&&out.hold.draft)&&'game':!!(a.draft&&out.draft),...(a.prev===true&&out.draft?{prev:true}:{}),...(out.characters.some(c=>c.id===a.character)?{character:a.character}:{})};
   { const strs=v=>(Array.isArray(v)?v:[]).filter(x=>typeof x==='string'&&x.length<=12).slice(0,6400); out.maps=(Array.isArray(obj.maps)?obj.maps:[]).filter(m=>m&&typeof m.id==='string'&&typeof m.enc==='string'&&m.enc.length<=30000&&/^\d{1,2}x\d{1,2}:(\d+[odsDLOhtwu])*$/.test(m.enc)).slice(0,30).map(m=>({id:m.id.slice(0,40),name:String(m.name||'Map').slice(0,40),enc:m.enc,unrevealed:strs(m.unrevealed),secret:strs(m.secret),...lockDcsOf(m),...entriesOf(m)})); }   /* PD-342 E2: saved table maps live in the bag (terrain, fog, secret doors) */
   out.log=(Array.isArray(obj.log)?obj.log:[]).slice(-LOG_MAX); out.roller=typeof obj.roller==='string'?obj.roller.slice(0,24):'';
   { const I=obj.init&&Array.isArray(obj.init.rows)?obj.init:null; if(I){ out.init={rows:I.rows.map(cleanRow).filter(Boolean).slice(0,60),turn:Math.max(0,Math.floor(+I.turn)||0),round:Math.max(1,Math.floor(+I.round)||1)}; } }   /* tracker rows may carry HP, AC, conditions, defeated (DM kit) */

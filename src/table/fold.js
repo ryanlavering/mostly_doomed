@@ -40,6 +40,7 @@ const bagOpen = () => { const b = document.getElementById('bagsheet'); return !!
 /** The table was put away for another screen; `show` brings it back. A `title` = a form that stays open behind the table, so the table offers it again. */
 export function leftFor(title, show) {
   backHere();
+  if (document.body.classList.contains('tablepage')) return;   // PD-475: the table is the page; the screen over it has its own way back
   if (!document.getElementById('fold-css')) { const st = document.createElement('style'); st.id = 'fold-css'; st.textContent = MODAL_CSS; document.head.append(st); }
   const bar = document.createElement('button'); bar.type = 'button'; bar.id = 'tableback'; bar.textContent = '‹ Back to the table'; bar.onclick = () => show();
   document.body.append(bar); document.body.classList.add('tableaway');

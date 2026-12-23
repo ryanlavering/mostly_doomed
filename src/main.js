@@ -21,6 +21,7 @@ import { makeSheetRoller, quickLog, appendLog, nat20, naturalD20, lastRollOf } f
 import { makeTracker } from './tracker.js';
 import { makePacks, BUILTIN_PACKS } from './packref.js';
 import { installHostApi } from './hostapi.js';
+import { PLAY_SAVED_KEY, sharedParts, applyShared, watchStore } from './bagsync.js';
 import { buildGeometry, edgesFrames, wordFrames } from './geometry.js';
 import { mountExportPanel, runExport, run3mf, stlBase64 } from './export-ui.js';
 /* Stale-cache guard: the page (index.html) and these modules are separate files, and GitHub Pages lets browsers keep each for ~10 min, so right after a
@@ -940,7 +941,7 @@ function saveBag(){ if(!bag||bagLoading) return; syncInitBadge(); try{ localStor
 /* Boot: restore the stored bag, or turn today's saved state into a bag of one (the first run with the bag). */
 function initBag(){
   let wasGame=false;
-  try{ const raw=localStorage.getItem(BAG_STORE); if(raw){ const j=JSON.parse(raw); wasGame=!!(j&&j.active&&j.active.draft==='game'); bag=parseBag(j).bag; } }catch{ bag=null; }
+  try{ const raw=localStorage.getItem(BAG_STORE); if(raw){ const j=JSON.parse(raw); wasGame=!!(j&&j.active&&j.active.draft==='game'); bag=parseBag(j,{allowEmpty:true}).bag; } }catch{ bag=null; }
   const wasPrev=!!(bag&&bag.active.prev); if(bag) delete bag.active.prev;   // the look under the game look was the random draft
   if(bag&&bag.hold){ let sg=null; try{ sg=JSON.parse(localStorage.getItem('prettydice.games.game')||'null'); }catch{}   // PD-190 R2: a paused game keeps its hold (and its draft); anything else is dropped
     if(bag.hold.phase==='game'&&bag.hold.draft&&sg&&sg.id===bag.hold.game){ bag.hold.paused=true; bag.hold.wake=wasGame||!!bag.hold.wake; bag.hold.prev=wasPrev; bag.hold.phase='lobby'; bag.hold.key=''; } else bag.hold=null; }
@@ -948,7 +949,7 @@ function initBag(){
   if(bag&&bag.active.draft==='game') bag.active.draft=false;
   if(bag&&wasGame&&wasPrev&&bag.draft){ bag.active.draft=true; loadLookNow(bag.draft,bag.draft.name||''); buildDice(); save(); }
   else if(bag&&wasGame){ const e=activeEntry(); if(e){ const pe=bag.pending[e.id]; loadLookNow(pe||e.design,pe?null:e.name); buildDice(); normalizeActive(); save(); } }   // the settings store held the game look: put the player's own design back (the draft waits in the hold; Resume brings it back)
-  if(!bag){ const dj=designToJSON(), name=dj.name||'Design 1'; bag=emptyBag(); bag.designs.push({id:slug(name,'design-1'), name, preview_shape:dj.shape, design:{...dj,name}}); bag.active.design=bag.designs[0].id; }
+  if(!bag||!bag.designs.length){ const dj=designToJSON(), name=dj.name||'Design 1'; bag=bag||emptyBag(); bag.designs.push({id:slug(name,'design-1'), name, preview_shape:dj.shape, design:{...dj,name}}); bag.active.design=bag.designs[0].id; }
   saveBag();
 }
 /* Put a design into the live state and start a fresh undo history (undo does not cross designs). */
@@ -3297,4 +3298,7 @@ window.__pd.throwDice=(notation,label)=>{ if(!canThrow()||parseNotation(notation
 window.__pd.newCharacter=()=>new Promise(res=>{ const id=chars.ops.create('New character','5e'); sheetTab='characters'; try{ localStorage.setItem(SHEETTAB_KEY,'characters'); }catch{} openSheet(); chars.go('create',id); const t=setInterval(()=>{ if($('bagsheet').hidden){ clearInterval(t); const c=chars.ops.find(id); res(c&&c.class?id:(c?id:null)); } },400); });   // PD-332: the creator round trip: opens the bag's creator, resolves with the new id when the sheet closes
 window.__pd.showSheet=(id,view='sheet')=>{ if(!bag||!chars.ops.find(id)) return false; if(!$('bagsheet').hidden) closeSheet(); lookup=null; selectChar(id); if(chars.go) chars.go('sheet',id); if(roomNow()==='design') goPlay(); if(document.body.classList.contains('full')) setFull(false); setPane('sheet'); if(phoneMQ.matches) setSheetH('panel'); syncStrip(); if(view!=='sheet'&&chars.go) chars.go(view,id); return true; };   // PD-435: a name clicked at the table
 window.__pd.playAs=id=>{ if(!bag||bag.active.character===id||!chars.ops.find(id)||!$('bagsheet').hidden||rollCtx) return false; selectChar(id); if(chars.go&&$('sheetpane').contains($('charlist'))) chars.go('sheet',id); syncStrip(); return true; };   // R4-3: the table calls it when a turn starts
+/* PD-475: play.html writes characters, tracker, saved maps and log into the same stored bag: read them back, or this page's next save would undo them */
+watchStore({key:PLAY_SAVED_KEY,root:()=>$('charlist'),reread:waited=>{ if(!bag) return; let o=null; try{ o=JSON.parse(localStorage.getItem(BAG_STORE)); }catch{} if(!o) return;
+  applyShared(bag,sharedParts(o),waited?chars.view.id:null); window.__pd.dropUndo(); if(waited) save(); try{ renderBag(); renderLog(); }catch(e){ console.warn('shared bag',e); } window.__pd.refreshSheet(); }});
 window.__dice=window.__pd;   // old name
