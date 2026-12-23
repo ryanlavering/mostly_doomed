@@ -31,7 +31,7 @@ test('on a phone with a map open, Random character does not move the panel, and 
   await expect(rows.first()).not.toHaveAttribute('data-bag', second);
   await page.evaluate(() => { const t = window.__pdTable; t.submit('g/unseat', { id: Object.keys(t.view().game.cards).find(k => k.startsWith('bot:')) }); });
   await expect(drawer.getByRole('button', { name: `Add ${second} to the party` })).toBeDisabled();
-  await drawer.getByRole('button', { name: 'Random character', exact: true }).click(); await rows.last().scrollIntoViewIfNeeded(); await page.screenshot({ path: 'test-results/shots/bag-dead.png' });
+  await drawer.getByRole('button', { name: 'Random character', exact: true }).click(); await page.evaluate(() => [...document.querySelectorAll('#tabledrawer [data-bag]')].at(-1).scrollIntoView({ block: 'nearest' })); await page.screenshot({ path: 'test-results/shots/bag-dead.png' });
 
   for (const r of await rows.all()) expect(await r.locator('.iconed').evaluate(e => { const [i, n] = [...e.children].map(x => x.getBoundingClientRect()); return n.left >= i.right - 1 && i.top < n.top + 30; })).toBe(true);   // PD-443: the name stays beside its icon, however long
   // out of the party, the DM can still name them and bring them back, and then add them again
