@@ -13,7 +13,7 @@ import { handsPlan, doHand } from './hands.js';
 import { activeKey, tidOf, reactionSpent } from './encounter.js';
 import { playTurn, paceOf, baseName } from './botrun.js';
 import { rollInitiative } from './encpane.js';
-import { askFirst, renderAllow, offWhy } from './allowpane.js';
+import { askFirst, renderAllow, offWhy, tallBox } from './allowpane.js';
 import { startEncounter, endEncounter, lastRoundSnap, restoreSnap } from './snapctl.js';
 
 const mem = { rollingAt: 0, lastNext: 0, timer: null, handsOpen: false, more: false, ready: false, cast: null, allLog: false, pick: { tid: '' } };
@@ -127,7 +127,7 @@ export function renderNow({ table: t, g, me, isDM, $, opts = {} }) {
   if (mem.note && mem.note.until > Date.now() && (mem.note.sig === null || mem.note.sig === spot())) msgs.push($('p', { class: 'nownote', role: 'alert' }, mem.note.n));
   if (now.waiting.table.length) msgs.push($('p', { class: 'muted nowtable' }, `Waiting on ${now.waiting.table.join('; ')}.`));
   if (lines) msgs.push(lines);
-  if (e || msgs.length) line2.unshift($('div', { class: 'nowmsg', 'data-msgs': '' }, ...msgs));
+  if (e || msgs.length) line2.unshift($('div', { class: 'nowmsg' + (tallBox(g, isDM) ? ' tall' : ''), 'data-msgs': '' }, ...msgs));
   const up = handsUp(g), who = u => (opts.memberName && opts.memberName(u)) || 'Someone', myHand = up.includes(me);
   if (isDM) for (const u of up) line2.unshift($('div', { class: 'row nowhand', role: 'alert' }, $('span', {}, `✋ ${who(u)} raised a hand.`), g.halt || !e ? null : $('button', { class: 'small primary', onclick: () => t.submit('g/pause', { on: true }) }, 'Pause'), $('button', { class: 'small', onclick: () => t.submit('g/raise', { uid: u, up: false }) }, 'Lower it')));
   const corner = isDM ? (e && !g.halt ? $('button', { class: 'nowcorner' + (up.length ? ' primary' : ''), 'aria-label': 'Pause the game', title: 'Pause: nobody moves until you resume', onclick: () => t.submit('g/pause', { on: true }) }, 'Pause') : $('span', { class: 'badge muted' }, 'DM'))

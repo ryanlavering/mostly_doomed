@@ -27,7 +27,7 @@ import { allySave, isAlly } from './npc.js';
 import { damageRow } from './spellpane.js';
 import { renderVote, renderAsk } from './votepane.js';
 import { renderNow, stripNote } from './nowpane.js';
-import { tickAllow, asksDM } from './allowpane.js';
+import { tickAllow, asksDM, changedLog } from './allowpane.js';
 import { packSheets, takeSheets, sendHome } from './handover.js';
 import { registerGuard } from './hands.js';
 import { initials, lettersFor } from './initials.js';
@@ -53,6 +53,7 @@ const CSS = `
 @media (max-width:600px),(pointer:coarse){#tabledrawer button,#tabledrawer select{min-height:44px}#tabledrawer button.small{padding:0 12px}#tabledrawer .row{gap:8px}}   /* phone touch targets (v5.3 friction F-7) */
 #tabledrawer[data-mode=design]{--gt-bg:#241d10;border-left-color:#c8963c}#tabledrawer[data-mode=design] [data-now]{border-bottom-color:#c8963c}#tabledrawer [data-now] .modebadge{font-weight:700;letter-spacing:.04em;text-transform:uppercase;font-size:11px}#tabledrawer[data-mode=design] [data-now] .modebadge{background:#c8963c;color:#1a1405}#tabledrawer[data-mode=play] [data-now] .modebadge{background:#2f6b4a;color:#fff}
 #tabledrawer details.addbag>summary{display:flex;align-items:center;gap:8px;cursor:pointer}#tabledrawer details.addbag>summary .between{flex:1}#tabledrawer details.addbag>summary h2{margin:0}#tabledrawer details.addbag .botrow{flex-basis:100%}
+#tabledrawer .nowmsg.tall{height:9.5em}#tabledrawer .nowmsg:has(.resedit){height:auto}#tabledrawer .askrow small{flex:1 1 100%}#tabledrawer .askrow input[type=number]{flex:0 0 5em;width:5em}#tabledrawer .askrow input[type=checkbox]{flex:none}#tabledrawer .resedit input[type=text]{flex:1 1 100%}
 #tabledrawer .askrow{display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center;margin-bottom:4px}#tabledrawer .askrow>span{flex:1 1 100%}#tabledrawer .askrow input{flex:1 1 8em;min-width:0}#tabledrawer .askrow b{font-variant-numeric:tabular-nums}#tabledrawer .allowrow{display:grid;grid-template-columns:1fr 1fr;gap:2px 8px;margin:6px 0}#tabledrawer .allowrow b{grid-column:1/-1}#tabledrawer .allowrow select{width:100%;min-width:0}
 #tabledrawer [data-now]{position:sticky;top:0;z-index:5;background:var(--gt-bg);border-bottom:1px solid var(--gt-line);padding:6px 0 8px;margin-bottom:8px}#tabledrawer .nowline{display:flex;align-items:center;gap:8px;min-height:44px}#tabledrawer .nowtext{flex:1;min-width:0;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.25;overflow-wrap:anywhere;font-weight:600}#tabledrawer .nowcorner{flex:none;min-width:48px;min-height:44px;padding:0 12px;font-size:1rem}#tabledrawer .nowhand{margin-top:6px;align-items:center}#tabledrawer .nowhand span{flex:1}#tabledrawer .nowbtns{display:flex;gap:8px;margin-top:6px}#tabledrawer .nowbtns button{flex:1 1 0;min-height:44px}#tabledrawer .nowwait{margin-top:6px}#tabledrawer .nowmsg{height:5.6em;overflow-y:auto;overscroll-behavior:contain;margin:4px 0;line-height:1.4;font-size:.9rem}#tabledrawer .nowmsg p{margin:0}#tabledrawer .nowmsg:has(.nowlast.all){height:12em}#tabledrawer .mapstatus,#tabledrawer .card,#tabledrawer canvas,#tabledrawer details.more{scroll-margin-top:140px}   /* scrolled-to things must land below the sticky strip */
 #tabledrawer details.more{border:1px solid var(--gt-line);border-radius:10px;margin:0 0 10px;padding:0 10px}#tabledrawer details.more>summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600}#tabledrawer details.more[open]>summary{border-bottom:1px solid var(--gt-line);margin-bottom:8px}#tabledrawer details.more .card{border:0;padding-left:0;padding-right:0}
@@ -271,6 +272,7 @@ function renderGame({ table: t, view, $ }) {
   if (isDM) {
     if (g.claims.length) B.needs.push($('div', { class: 'card', 'data-pending': '' }, $('h2', {}, 'Character claims'), ...g.claims.map(c => $('div', { class: 'prow' }, $('div', { class: 'nm' }, $('div', {}, `${nameOf(c.a)} asks to play ${(g.cards[c.holder] && g.cards[c.holder].card.name) || 'a character'}`), $('div', { class: 'st' }, `now on ${nameOf(c.holder)}'s device`)),
       $('button', { class: 'small', onclick: () => t.submit('g/claimdone', { id: c.id, ok: true }) }, 'Move'), $('button', { class: 'small', onclick: () => t.submit('g/claimdone', { id: c.id, ok: false }) }, 'No')))));
+    { const cl = changedLog($); if (cl) B.rolls.push(cl); }   // PD-425
     if (inbox.secrets.length) B.rolls.push($('div', { class: 'card' }, $('h2', {}, 'Secret rolls'), ...inbox.secrets.slice(-10).reverse().map(r => $('div', { class: 'prow' }, $('div', { class: 'nm' }, `${r.who} · ${r.roll.label || r.roll.notation}: `, $('b', {}, String(r.roll.total)), r.roll.detail ? ` (${r.roll.detail})` : '')))));
     const others = view.members.filter(m => !m.me && m.online);
     const bagInit = pd() && pd().bag && pd().bag.init;

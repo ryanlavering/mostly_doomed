@@ -14,6 +14,7 @@ function busy() {
   let g = { ...game.init(), dm: 'dm' }; g = red(g, 'g/map', { enc, label: 'One' });
   for (const cid of ['a', 'b']) g = red(g, 'g/seat', { bot: false, card: { cid, name: cid.toUpperCase(), hp: { cur: 9, max: 9 }, speed: 30 } });
   g = start(g); g = red(g, 'g/loot', { id: 'gem', x: 1, y: 2, label: 'a gem' }); g = red(g, 'g/take', { id: 'gem', key: 'c:a' }); g = red(g, 'g/loot', { id: 'cup', x: 6, y: 6, label: 'a cup' });
+  g = red(g, 'g/allowset', { res: 'all' }); g = red(g, 'g/res', { kind: 'attack', key: 'c:a', target: 'm:Orc 1', total: 15, hit: true, n: 4 }); g = { ...g, decl: [{ id: 'p:1', a: 'p', key: 'c:a', type: 'move', text: 'x', st: 'ask' }] };
   g = red(g, 'g/hand', { key: 'c:a', act: 'drop', item: 'i1', name: 'Bow' }); g = red(g, 'g/move', { key: 'c:a', from: { x: 1, y: 1 }, path: [{ x: 1, y: 2 }] });
   g = red(g, 'g/stance', { key: 'c:a', act: 'dodge' }); g = red(g, 'g/endturn', {}); g = red(g, 'g/move', { key: 'm:Orc 1', from: { x: 3, y: 1 }, path: [{ x: 4, y: 1 }, { x: 5, y: 1 }] }); const o = g.oa[0]; if (o) g = red(g, 'g/react', { id: o.id, take: true });
   g = red(g, 'g/act', { key: 'm:Orc 1', act: 'disengage' }); g = red(g, 'g/tpl', { shape: 'sphere', x: 9, y: 6, size: 5, spell: 'Burst', save: 'dex', dc: 12 }); g = red(g, 'g/fx', { key: 'c:b', dmg: 2, label: 'x' }); g = red(g, 'g/down', { key: 'c:b' }); return g;
@@ -23,12 +24,13 @@ const POLICY = {
   use: ['new', 'any'], reacted: ['new', 'any'], oa: ['new', 'new'], pos: ['keep', 'new'], enc: ['new', 'new'], map: ['keep', 'new'], tpl: ['any', 'new'], dying: ['keep', 'new'], elog: ['any', 'new'], dlog: ['any', 'new'], exams: ['any', 'new'], tries: ['any', 'new'], npcs: ['any', 'new'],
   cards: ['keep', 'keep'], dm: ['keep', 'keep'], found: ['keep', 'keep'], mode: ['keep', 'keep'], fx: ['keep', 'keep'], hits: ['any', 'any'], feed: ['keep', 'keep'], tokens: ['keep', 'keep'], pool: ['keep', 'keep'], award: ['any', 'any'], fights: ['any', 'any'], combats: ['any', 'any'],
   loot: ['keep', 'any'], proj: ['any', 'any'], projV: ['any', 'any'], reqs: ['any', 'any'], claims: ['any', 'any'], released: ['any', 'any'], dreq: ['any', 'any'], rest: ['any', 'any'], vote: ['any', 'any'], halt: ['any', 'any'], hands: ['any', 'any'], quiet: ['any', 'any'], restored: ['any', 'any'],
+  allow: ['keep', 'keep'], decl: ['new', 'new'], res: ['new', 'new'],
 };
 const empty = v => v == null || (Array.isArray(v) ? !v.length : typeof v === 'object' && !Object.keys(v).length);
 
 test('@quick every field of the table has a policy for a new fight and for the next map, and follows it', () => {
   const g = busy(); expect(Object.keys(g).filter(k => !POLICY[k]), 'a new field: say in POLICY what a new fight and the next map do to it').toEqual([]);
-  for (const k of ['use', 'reacted', 'loot', 'found', 'tpl', 'fx', 'dying', 'elog']) expect(empty(g[k]), `the busy fight should fill ${k}`).toBe(false);
+  for (const k of ['use', 'reacted', 'decl', 'res', 'loot', 'found', 'tpl', 'fx', 'dying', 'elog']) expect(empty(g[k]), `the busy fight should fill ${k}`).toBe(false);
   const next = start(red(g, 'g/enc', { stop: true })), away = red(g, 'g/leave', {});
   for (const [k, [fight, map]] of Object.entries(POLICY)) {
     if (k === 'enc') { expect(next.enc).toMatchObject({ round: 1, turn: 0, acts: {}, queue: [] }); expect(next.enc.dropped || {}).toEqual({}); expect(empty(g.enc.stance), 'the busy fight should fill stance').toBe(false); expect(next.enc.stance).toEqual({}); expect(next.enc.n).toBe(g.enc.n + 1); expect(away.enc).toBeNull(); continue; }

@@ -4,7 +4,7 @@ import { activeKey, combatants, isOut, isLost } from './encounter.js';
 import { host } from './host.js';
 import { lockBonus } from './locks.js';
 import { hpControl, hpOf, hpBar } from './hppane.js';
-import { applyEffect, rollDice } from './botrun.js';
+import { healNow, rollDice } from './botrun.js';
 import { askCheck } from './triespane.js';
 import { askFirst, offWhy } from './allowpane.js';
 import { ruleOf } from './allow.js';
@@ -171,7 +171,7 @@ export function renderEnc({ table: t, g, me, isDM, $ }) {
     const pd = host(), hp = hpOf(g, to, pd, me, isDM); if (!pd || !pd.hasPotion || !pd.giveAwayPotion || !hp || hp.cur >= hp.max || ((g.dying || {})[to] || {}).st === 'dead') return null;
     const p = g.pos[to], from = mineTok.find(k => { const q = g.pos[k]; return k !== to && !isOut(g, k) && ((pd.bag || {}).characters || []).some(c => c.id === k.slice(2)) && pd.hasPotion(k.slice(2)) && Math.max(Math.abs(p.x - q.x), Math.abs(p.y - q.y)) <= 1; }); if (!from) return null;
     const say = text => isDM ? t.submit('g/elog', { text }) : t.submit('g/roll', { roll: { label: text.slice(0, 60), notation: 'bot', total: 0, faces: [], detail: text.slice(0, 120) } });
-    return $('button', { class: 'small', 'data-give': to, title: `From ${who(from)}, who is next to them`, onclick: () => askFirst(t, { type: 'aid', key: from, text: `${who(from)}: give ${who(to)} a potion` }, () => { if (!(pd.giveAwayPotion(from.slice(2)) || {}).ok) return; const n = rollDice('2d4+2'); applyEffect(t, t.view().game, to, { heal: n }, pd, `${who(from)} gives ${who(to)} a healing potion (${n} HP)`, say, isDM); t.emit('state'); }) }, `Potion from ${who(from)}`);
+    return $('button', { class: 'small', 'data-give': to, title: `From ${who(from)}, who is next to them`, onclick: () => askFirst(t, { type: 'aid', key: from, text: `${who(from)}: give ${who(to)} a potion` }, () => { if (!(pd.giveAwayPotion(from.slice(2)) || {}).ok) return; const n = rollDice('2d4+2'); healNow(t, t.view().game, from, to, n, pd, `${who(from)} gives ${who(to)} a healing potion`, ` (${n} HP)`, say, isDM); t.emit('state'); }) }, `Potion from ${who(from)}`);
   };
   const allyRows = e.phase !== 'combat' ? [] : Object.entries(g.npcs || {}).map(([nk, n]) => {   // rescued captives while the fight goes on (PD-363)
     const act = e.order[e.turn], out = !!e.down[nk], mineAct = mineTok.includes(act), next = !n.by && g.pos[nk] && mineAct && Math.max(Math.abs(g.pos[act].x - g.pos[nk].x), Math.abs(g.pos[act].y - g.pos[nk].y)) <= (g.pos[act].sz || 1);

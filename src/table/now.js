@@ -6,6 +6,7 @@ import { STEPS, stageNow, openSteps, STAGES } from './flow.js';
 import { activeKey, tidOf, settled, isLost, quietFight } from './encounter.js';
 import { slowed, helpless } from './stance.js';
 import { deadTag } from './dead.js';
+import { undecided } from './result.js';
 
 const isMonster = k => typeof k === 'string' && k[0] === 'm';
 const cardEntry = (g, key) => Object.entries(g.cards || {}).find(([, c]) => c.card.cid === String(key).slice(2));
@@ -149,7 +150,7 @@ export function nowState(g, me, opts = {}) {
         act('use-bonus', undoable('bonus') ? 'Undo: bonus used' : u.bonus ? 'Bonus used' : 'Use bonus action', undoable('bonus') ? {undo: true, reason: 'You marked it as used: take that back'} : u.bonus ? {disabled: true, reason: 'Already used this turn'} : {});
         }
       }
-      { const wait = (g.oa || []).some(o => o.tid === tidOf(g)); act('end-turn', 'End turn', wait ? {disabled: true, reason: 'An opportunity attack is waiting for its answer'} : {}); }   // the prompt lives only as long as the turn
+      { const wait = (g.oa || []).some(o => o.tid === tidOf(g)); act('end-turn', 'End turn', wait ? {disabled: true, reason: 'An opportunity attack is waiting for its answer'} : undecided(g, key) ? {disabled: true, reason: 'The DM is deciding what comes of your last action'} : {}); }   // the prompt lives only as long as the turn
     } else if (who === 'bot') out.text = `${nm}${isMonster(key) ? '' : ' (bot)'} is taking its turn…`;
     else { const uid = (cardEntry(g, key) || [])[0], who2 = uid && opts.memberName ? opts.memberName(uid) : ''; out.text = `Waiting for ${nm}${who2 ? ` (${who2})` : ''}`; }
     if (isDM && quietFight(g)) act('call-off', 'End the fight', {reason: 'Nobody has seen an enemy for a round. The party moves freely again; a monster that shows itself starts a new fight.'});
@@ -166,7 +167,7 @@ export function nowState(g, me, opts = {}) {
 export const STEP_UI = {
   'enter': 'menu', 'bring-char': 'card', 'share-char': 'card', 'seat-char': 'card', 'claim-char': 'card',
   'pick-map': 'card', 'place-party': 'card', 'populate': 'card', 'rules': 'more:tools', 'move-free': 'board', 'open-enc': 'strip', 'rewind': 'board', 'defeat-choice': 'strip',
-  'declare': 'strip', 'answer-decl': 'strip', 'allow-rules': 'more:tools', 'queue-move': 'board', 'release-move': 'strip', 'reveal-manual': 'more:tools', 'door': 'card', 'take-loot': 'card', 'death-saves': 'needs', 'stabilize': 'needs', 'revive': 'needs', 'examine': 'card', 'request-check': 'needs', 'answer-check': 'card', 'reveal-fact': 'needs', 'end-enc': 'card',
+  'declare': 'strip', 'send-result': 'strip', 'answer-decl': 'strip', 'allow-rules': 'more:tools', 'queue-move': 'board', 'release-move': 'strip', 'reveal-manual': 'more:tools', 'door': 'card', 'take-loot': 'card', 'death-saves': 'needs', 'stabilize': 'needs', 'revive': 'needs', 'examine': 'card', 'request-check': 'needs', 'answer-check': 'card', 'reveal-fact': 'needs', 'end-enc': 'card',
   'roll-init': 'strip', 'auto-init': 'strip',
   'turn-move': 'board', 'turn-action': 'strip', 'turn-hands': 'strip', 'turn-bonus': 'strip', 'other': 'strip', 'other-rule': 'needs', 'other-roll': 'needs', 'ready-go': 'strip', 'opp-attack': 'needs', 'apply-effect': 'needs', 'area': 'needs',
   'hp-badge': 'board', 'condition': 'card', 'down': 'card', 'bot-turn': 'strip', 'turn-end': 'strip', 'end-fight': 'card',

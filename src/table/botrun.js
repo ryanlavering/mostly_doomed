@@ -8,6 +8,7 @@ import { whyNot, gap, clear, hampered, coverOf } from './range.js';
 import { edges, edgeText, usesUp, readyFor, standCost, sheetProne, halfSpeed, offSheet, condsIn, helpless, slowed, noHealing, riderOf, savesDue, dodgesSave, READY_WAIT } from './stance.js';
 import { isAlly, statsOf, capSaves, roundTag } from './npc.js';
 import { doHand } from './hands.js';
+import { resultOn, resText, undecided } from './result.js';
 import { areaFor } from './burst.js';
 import { newMem, freeMove, explorePlan } from './botfree.js';
 import { activeKey, isMonsterKey, tidOf, settled, combatants, isOut, reactionSpent, isLost } from './encounter.js';
@@ -44,7 +45,7 @@ export function meOf(g, key, pd) {
 }
 
 const hpFractions = (g, pd) => { const f = {}; for (const r of (pd.bag.init || {}).rows || []) if (r.hp && r.hp.max) f['m:' + r.name] = r.hp.cur / r.hp.max; for (const [k, n] of Object.entries(g.npcs || {})) f[k] = n.hp.cur / n.hp.max; for (const c of Object.values(g.cards)) if (!c.away && c.card.hp && c.card.hp.max) f['c:' + c.card.cid] = c.card.hp.cur / c.card.hp.max; for (const c of Object.values(g.cards)) if (c.bot) { const ch = (pd.bag.characters || []).find(x => x.id === c.card.cid); if (ch && ch.hp) f['c:' + c.card.cid] = ch.hp.cur / ch.hp.max; } return f; };
-const acOfKey = (g, k, pd) => { if (isAlly(k)) return ((g.npcs || {})[k] || {}).ac || 10; if (isMonsterKey(k)) { const r = ((pd.bag.init || {}).rows || []).find(x => x.name === k.slice(2)); if (r && r.ac) return +r.ac; const i = pd.monsterInfo(baseName(k.slice(2))); return i && i.ac ? +i.ac : 12; } const c = Object.values(g.cards).find(x => x.card.cid === k.slice(2)); return c && c.card.ac != null ? +c.card.ac : 12; };
+export const acOfKey = (g, k, pd) => { if (isAlly(k)) return ((g.npcs || {})[k] || {}).ac || 10; if (isMonsterKey(k)) { const r = ((pd.bag.init || {}).rows || []).find(x => x.name === k.slice(2)); if (r && r.ac) return +r.ac; const i = pd.monsterInfo(baseName(k.slice(2))); return i && i.ac ? +i.ac : 12; } const c = Object.values(g.cards).find(x => x.card.cid === k.slice(2)); return c && c.card.ac != null ? +c.card.ac : 12; };
 
 /** The cover `target` has from an attack by `key` standing at `from`: everyone else on their feet may be in the line (PD-372). */
 export function coverFor(g, key, from, target) {
@@ -118,6 +119,41 @@ export function healRoll(ch, cls, sides, level, rng = Math.random) {
   let mod = 2; try { const m = ch && ch.stats && modOf(ch, /bard/i.test(cls || ch.class || '') ? 'cha' : 'wis'); if (Number.isFinite(m)) mod = m; } catch {}
   const dice = rollDice(`${level}d${sides}`, rng); return { n: Math.max(1, dice + mod), how: `${level}d${sides}: ${dice}${mod ? `, ${mod > 0 ? '+' : '-'}${Math.abs(mod)}` : ''}` };
 }
+const nameIn = g => k => k[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {}).card || {}).name || '?' : k.slice(2);
+/** What a monster's attack brings along, for a result that waits for the DM: it stays on this device, which will carry it out. */
+const afters = new Map();
+/** A hit lands: the HP, the line in the event list, the fall, what comes with it. x = the result (result.js); `text` = the DM's own sentence for it. */
+export function landHit(t, g, x, pd, isDM, say, { toss = () => {}, after = null, text = '', was = x } = {}) {
+  const tt = x.target, ally = isAlly(tt), far = !isDM && isMonsterKey(tt), h = ally || far ? { down: false } : hurt(g, tt, x.n, pd, t, isDM, x.crit);
+  say(text || resText(x, nameIn(g), was, h.note || ''));
+  if (far && x.n > 0) t.submit('g/hit', { key: x.key, target: tt, n: x.n, ...(x.oa ? { oa: true } : {}) });   // P17-1: the DM's device takes it off the monster (tickHits)
+  if (ally) hurt(g, tt, x.n, pd, t, isDM);   // the hit is told before what it does: the table itself says an ally falls (run 10, 029)
+  toss();
+  if (h.down && isDM) t.submit('g/down', { key: tt, ...(h.dead ? { dead: true } : {}), ...(x.oa ? { by: x.key } : {}) });
+  else if (!h.down && !(isDM && after && after()) && x.rider) t.submit('g/rider', { key: x.key, target: tt, spell: x.rider });   // slowed, no reactions, ... (PD-418); the fallen are past caring
+}
+/** The DM sends a result (or the asker's device does, when the DM's is gone): f = what the DM changed, {hit, n, rider, text}. */
+export function sendResult(t, x, f, pd, isDM) {
+  const y = { ...x, ...f }, say = text => t.submit('g/elog', isDM ? { text } : { key: x.key, text });
+  if (x.kind === 'heal') return t.submit('g/resend', { id: x.id, n: y.n, ...(f.text ? { text: f.text } : {}) });
+  if (!t.submit('g/resdone', { id: x.id })) return false;
+  const g = t.view().game, name = nameIn(g), after = afters.get(x.id); afters.delete(x.id);
+  if (!y.hit) return say(f.text || resText(y, name, x));
+  if ((g.enc && g.enc.down[x.target]) || !(g.pos[x.target] || isLost(g.enc, x.target))) return say(`${name(x.target)} was down already: ${name(x.key)}'s attack changes nothing.`);
+  landHit(t, g, y, pd, isDM, say, { after, text: f.text, was: x }); return true;
+}
+/** Heals the DM has sent are carried out here, on the caster's device. */
+export function tickResults(t, g, me, isDM, pd) {
+  for (const x of g.res || []) if (x.a === me && x.st === 'sent' && t.submit('g/resdone', { id: x.id })) {
+    const say = text => t.submit('g/elog', { key: x.key, text }), text = (x.text || resText({ ...x, n: x.to }, nameIn(g), x)).replace(/\.$/, '');
+    if (x.to > 0) applyEffect(t, t.view().game, x.target, { heal: x.to }, pd, text, say, isDM); else say(text + '.');
+  }
+}
+/** Healing that was rolled: it waits for the DM where results do, else it lands now. `head` + `detail` = the sentence. */
+export function healNow(t, g, key, target, n, pd, head, detail, say, isDM) {
+  if (resultOn(t.view().game, key, isDM) && t.submit('g/res', { kind: 'heal', key, target, n, head, detail })) return;
+  applyEffect(t, g, target, { heal: n }, pd, head + detail, say, isDM);
+}
 /** Play one bot turn. Returns the list of notes for the DM strip. Safe to call once per turn (the caller guards). */
 const throwing = new Set();   // PD-436: turns waiting for dice to land on the mat
 /** Runs a turn straight through; it only waits (and returns a promise) where dice are really thrown. */
@@ -173,22 +209,20 @@ function* turnSteps(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, st
       if (hit && s.target[0] === 'c' && g.dying && g.dying[s.target] && g.pos[s.target] && gap(pos, g.pos[s.target]) <= 5) nat20 = true;   // a hit from next to somebody unconscious is a critical hit (SRD)
       if (hit && condsIn(g, s.target).some(c => c === 'paralyzed' || c === 'unconscious') && g.pos[s.target] && gap(pos, g.pos[s.target]) <= 5) nat20 = true;
       const arm = at.label && at.key !== 'improv' ? ` with ${String(at.label).replace(/\s*\(.*\)$/, '').replace(/ attack$/i, '').slice(0, 24)}${s.off ? ' (off hand)' : ''}` : s.off ? ' (off hand)' : '', how = (s.ready ? ' (readied)' : reaction ? ' (opportunity attack)' : '') + (adv || dis ? ` (${edgeText(edge)}${two})` : ''), behind = cov.ac ? `, which has ${cov.by}` : '';
-      if (!hit) { say(`${name(key)} attacks ${name(s.target)}${arm}${behind}${how}: ${total} misses.`); toss(); continue; }   // the AC stays the DM's (run 8)
+      const x = { kind: 'attack', key, target: s.target, total, hit, crit: !!nat20, n: 0, arm, how, behind, detail: '', rider: riderOf(at.label) || '', oa: reaction && !s.ready, dice: String(at.flat ? '' : at.dmg || '').replace(/\s/g, '') };
+      const after = () => {   // Pounce and Trampling Charge; venom, a bite that knocks over: the save is on the table, the rest is told (PD-420)
+        if (tac.charge && tac.charge.dc && !isOut(t.view().game, s.target)) riderCard(t, g, key, s.target, { label: tac.charge.name, save: { ability: 'str', dc: tac.charge.dc }, rider: `DC ${tac.charge.dc} Strength save or be knocked prone.` }, say);
+        if (!(at.rider || at.save) || isOut(t.view().game, s.target)) return false; riderCard(t, g, key, s.target, at, say); return true; };
+      const ask = () => { if (!resultOn(t.view().game, key, isDM) || !t.submit('g/res', x)) return false; const mine = (t.view().game.res || []).filter(y => y.a === t.view().me && y.key === key).pop(); if (isDM && mine) afters.set(mine.id, after); toss(); return true; };   // PD-425: the DM has the last word on what came of it
+      if (!hit) { if (ask()) continue; say(resText(x, name)); toss(); continue; }   // the AC stays the DM's (run 8)
       if (at.flat) dmg = at.flat;   // an unarmed strike: 1 + Strength, no dice (run 16, 027)
       else if (key[0] === 'c' && at.damageKey) { const tid = tidOf(g), r = yield* roll(at.damageKey, { ...(isMonsterKey(key) || !/^dmg:/.test(at.damageKey) ? {} : { offhand: !!s.off }), ...(nat20 ? { crit: true } : {}) });   // P22-1: the sheet knows of a natural 20, not of a paralyzed target
         if (real && tidOf(g) !== tid) return; dmg = r && r.ok ? r.total : real ? rollDice(nat20 ? critDice(at.dmg) : at.dmg, rng) : 1; } else dmg = rollDice(nat20 ? critDice(at.dmg) : at.dmg, rng);
       const tt = s.target, res = pd.damageFor && at.type && !isAlly(tt) ? pd.damageFor(isMonsterKey(tt) ? { monster: baseName(tt.slice(2)) } : { cid: tt.slice(2) }, dmg, at.type, at.how) : null;   // resistance, immunity, vulnerability (PD-368)
       const typed = res && res.why ? (res.why === 'immune' ? ` (immune to ${at.type})` : ` (${res.why} to ${at.type}: ${res.why === 'resistant' ? 'half' : 'double'} of ${dmg})`) : ''; if (res) dmg = res.applied; if (res && res.why === 'immune') shrugs.add(kindOf(tt) + '|' + at.type);
       let extra = 0; const more = [...(at.plus || []), ...tac.plus].map(p => { let n = rollDice(nat20 ? critDice(p.damage) : p.damage, rng); const r = pd.damageFor && !isAlly(tt) ? pd.damageFor(isMonsterKey(tt) ? { monster: baseName(tt.slice(2)) } : { cid: tt.slice(2) }, n, p.type, {}) : null; if (r) n = r.applied; dmg += n; extra += n; return ` plus ${n} ${p.type}${p.why ? ` (${p.why})` : ''}${r && r.why ? ` (${r.why})` : ''}`; }).join(''), base = dmg;   // a dragon's bite burns too (PD-420)
-      const ally = isAlly(s.target), far = !isDM && isMonsterKey(s.target), h = ally || far ? { down: false } : hurt(g, s.target, dmg, pd, t, isDM, !!nat20);
-      say(`${name(key)} hits ${name(s.target)}${arm}${nat20 ? ' (critical)' : ''}${how} for ${more ? `${base - extra}${typed}${more}, ${base} in all` : `${dmg}${typed}`}${h.note || ''}.`);
-      if (far && dmg > 0) t.submit('g/hit', { key, target: s.target, n: dmg, ...(reaction && !s.ready ? { oa: true } : {}) });   // P17-1: the DM's device takes it off the monster (tickHits)
-      if (ally) hurt(g, s.target, dmg, pd, t, isDM);   // the hit is told before what it does: the table itself says an ally falls (run 10, 029)
-      toss();
-      if (!h.down && isDM && tac.charge && tac.charge.dc && !isOut(t.view().game, s.target)) riderCard(t, g, key, s.target, { label: tac.charge.name, save: { ability: 'str', dc: tac.charge.dc }, rider: `DC ${tac.charge.dc} Strength save or be knocked prone.` }, say);   // Pounce, Trampling Charge
-      if (h.down && isDM) t.submit('g/down', { key: s.target, ...(h.dead ? { dead: true } : {}), ...(reaction && !s.ready ? { by: key } : {}) });
-      else if (!h.down && isDM && (at.rider || at.save) && !isOut(t.view().game, s.target)) riderCard(t, g, key, s.target, at, say);   // venom, a bite that knocks over: the save is on the table, the rest is told (PD-420)
-      else if (!h.down && riderOf(at.label)) t.submit('g/rider', { key, target: s.target, spell: riderOf(at.label) });   // slowed, no reactions, ... (PD-418); the fallen are past caring
+      Object.assign(x, { crit: !!nat20, n: dmg, detail: more ? `${base - extra}${typed}${more}, ${base} in all` : `${dmg}${typed}` });
+      if (!ask()) landHit(t, g, x, pd, isDM, say, { toss, after });
     } else if (s.t === 'heal') {   // Cure Wounds from a real slot when the sheet has slots, else a stand-in (three a fight)
       t.submit('g/eact', { key, act: 'action' });
       let level = 1, how = ''; const sheet = ((pd.bag && pd.bag.characters) || []).find(c => c.id === key.slice(2)), cls = ((entryOf(g, key) || [0, {}])[1].card || {}).cls;
@@ -196,16 +230,16 @@ function* turnSteps(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, st
       else healUses[key] = (healUses[key] || 0) + 1;
       const cure = healRoll(sheet, cls, 8, level, rng), amt = cure.n;
       const th = hpNow(g, s.target, pd, t.view().me, isDM), miss = th ? Math.max(0, th.max - th.cur) : amt, got = Math.min(amt, miss);   // say what was really restored, not the roll (run-5: "heals for 3" on a 1 HP wound)
-      applyEffect(t, g, s.target, { heal: amt }, pd, `${name(key)} heals ${name(s.target)}${got < amt ? ` for ${got} (rolled ${amt}; ${cure.how})` : ` for ${amt} (${cure.how})`}${how}`, say, isDM);
+      healNow(t, g, key, s.target, amt, pd, `${name(key)} heals ${name(s.target)}`, `${got < amt ? ` for ${got} (rolled ${amt}; ${cure.how})` : ` for ${amt} (${cure.how})`}${how}`, say, isDM);
     } else if (s.t === 'word' && pd.castWord) {   // Healing Word: a bonus action, 60 ft
       const r = pd.castWord(key.slice(2)); if (!(r && r.ok)) continue;
       t.submit('g/eact', { key, act: 'bonus' });
       const w = healRoll(((pd.bag && pd.bag.characters) || []).find(c => c.id === key.slice(2)), ((entryOf(g, key) || [0, {}])[1].card || {}).cls, 4, r.level, rng), amt = w.n;
-      applyEffect(t, g, s.target, { heal: amt }, pd, `${name(key)} speaks Healing Word to ${name(s.target)} for ${amt} (${w.how})`, say, isDM);
+      healNow(t, g, key, s.target, amt, pd, `${name(key)} speaks Healing Word to ${name(s.target)}`, ` for ${amt} (${w.how})`, say, isDM);
     } else if (s.t === 'give' && pd.giveAwayPotion) {   // a healing potion handed to an ally: 2d4+2
       if (!(pd.giveAwayPotion(key.slice(2)) || {}).ok) continue;
       t.submit('g/eact', { key, act: 'action' });
-      applyEffect(t, g, s.target, { heal: rollDice('2d4+2', rng) }, pd, `${name(key)} gives ${name(s.target)} a healing potion`, say, isDM);
+      healNow(t, g, key, s.target, rollDice('2d4+2', rng), pd, `${name(key)} gives ${name(s.target)} a healing potion`, '', say, isDM);
     } else if (s.t === 'endturn') t.submit('g/endturn', {});
   }
   fleeCheck(t, g, key, all || steps, say, isDM);
@@ -260,6 +294,7 @@ export function tickBots(t, g, pd, state, opts = {}) {
   if (throwing.size) return;   // PD-436: dice are in the air
   if (g.halt) { state.halted = state.halted || Date.now(); return; }   // PD-348.34: paused; what was waiting keeps the time it had left
   if (state.halted) { const gone = Date.now() - state.halted; state.halted = 0; for (const h of held.values()) { h.at += gone; h.due += gone; } }
+  if (undecided(g)) return;   // PD-425: the next move waits for what the DM makes of the last one
   if (!g.enc || g.enc.phase !== 'combat') { for (const o of [loose, fled, healUses]) for (const k of Object.keys(o)) delete o[k]; held.clear(); }   // counts for one fight end with it
   { const v = t.view(), isDM0 = v.me === (g.dm || v.host), rng0 = opts.rng || Math.random, done = state.dsaved || (state.dsaved = {});   // death saves: a bot's or a DM-held seat's is rolled by the device that plays it; a healed character is brought back by the DM's device
     const fighting = !!g.enc && g.enc.phase === 'combat';

@@ -1,8 +1,9 @@
 /* PD-425: the DM is asked before a player's action happens: Allow (on a countdown), Wait or Deny. Pure (no DOM).
-   g.allow = undefined | {on, secs, rules: {type: {free, fight}}}   the DM's choice; undefined = nobody asks, and the DM releases queued moves by hand (as before PD-425).
+   g.allow = undefined | {on, res (result.js), secs, rules: {type: {free, fight}}}   the DM's choice; undefined = nobody asks, and the DM releases queued moves by hand (as before PD-425).
      rule: 'once' at once | 'count' allowed when the countdown ends | 'wait' for the DM | 'deny' switched off. secs 0 = a countdown never ends by itself.
    g.decl = [{id, a, key, type, text, st: 'ask'|'hold'|'ok'|'no', why}]   one per member. The action itself stays on the asker's device (allowpane.js) and runs there once the answer is 'ok', so nothing is rolled or spent before.
    A move in free movement is not declared: it already waits in g.enc.queue, and the same answers go to it there. */
+import { RES, resText } from './result.js';
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
 const plain = (v, n) => typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n) : '';
 export const TEXT_MAX = 120, WHY_MAX = 80, SECS_MAX = 10;
@@ -20,19 +21,20 @@ export const SWITCHED_OFF = 'The DM has switched this off.';
 /** The settings, with everything unknown put right. */
 export function cleanAllow(v) {
   v = isObj(v) ? v : {}; const r = isObj(v.rules) ? v.rules : {}, one = (t, w) => isObj(r[t]) && Object.hasOwn(MODES, r[t][w]) ? r[t][w] : TYPES[t][w];
-  return {on: v.on !== false, secs: Number.isInteger(v.secs) && v.secs >= 0 && v.secs <= SECS_MAX ? v.secs : 3, rules: Object.fromEntries(Object.keys(TYPES).map(t => [t, {free: one(t, 'free'), fight: one(t, 'fight')}]))};
+  return {on: v.on !== false, res: Object.hasOwn(RES, v.res) ? v.res : 'players', secs: Number.isInteger(v.secs) && v.secs >= 0 && v.secs <= SECS_MAX ? v.secs : 3, rules: Object.fromEntries(Object.keys(TYPES).map(t => [t, {free: one(t, 'free'), fight: one(t, 'fight')}]))};
 }
 /** What happens to an action of this type now. Before the encounter starts nothing is asked. */
 export function ruleOf(g, type) {
   const c = g.allow; if (!c || !c.on || !g.enc || !TYPES[type]) return 'once';
   return c.rules[type][g.enc.phase === 'combat' ? 'fight' : 'free'];
 }
-/** What waits for the DM, oldest first: declared actions, then the players' queued moves. `secs` = the countdown (0 = at once), null = until the DM answers. Bots' and the DM's own moves are not asked about. */
+/** What waits for the DM, oldest first: results of what was rolled (result.js), declared actions, then the players' queued moves. `secs` = the countdown (0 = at once), null = until the DM answers. Bots' and the DM's own moves are not asked about. */
 export function pending(g, dm, nameOf = k => k) {
   if (!g.allow) return [];
   const secs = (type, held) => { const r = ruleOf(g, type); return held ? null : r === 'once' ? 0 : r === 'count' && g.allow.secs ? g.allow.secs : null; };
   const bot = k => Object.values(g.cards || {}).some(c => !c.away && c.bot && 'c:' + c.card.cid === k);
-  return [...(g.decl || []).filter(x => x.st === 'ask' || x.st === 'hold').map(x => ({id: x.id, a: x.a, key: x.key, type: x.type, text: x.text, secs: secs(x.type, x.st === 'hold')})),
+  return [...(g.res || []).filter(x => x.st !== 'sent').map(x => ({id: x.id, a: x.a, key: x.key, res: x, text: resText(x, nameOf), secs: x.st === 'hold' ? null : g.allow.res === 'off' ? 0 : g.allow.secs || null})),
+    ...(g.decl || []).filter(x => x.st === 'ask' || x.st === 'hold').map(x => ({id: x.id, a: x.a, key: x.key, type: x.type, text: x.text, secs: secs(x.type, x.st === 'hold')})),
     ...((g.enc && g.enc.phase === 'free' && g.enc.queue) || []).filter(q => q.a !== dm && !bot(q.key)).map(q => { const p = q.path[q.path.length - 1]; return {id: q.id, a: q.a, key: q.key, type: 'move', move: true, text: `${nameOf(q.key)}: move to ${p.x},${p.y}`, secs: secs('move', q.hold)}; })];
 }
 /** The one the countdown runs for: one at a time, so that none slips past unseen. */

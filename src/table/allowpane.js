@@ -3,9 +3,13 @@
 import { ruleOf, pending, counting, cleanAllow, TYPES, MODES, SECS_MAX, WHY_MAX, SWITCHED_OFF } from './allow.js';
 import { nameOf } from './now.js';
 import { stripNote } from './nowpane.js';
+import { RES, resText } from './result.js';
+import { sendResult, tickResults, acOfKey, rollDice } from './botrun.js';
+import { hpOf } from './hppane.js';
+import { host } from './host.js';
 
 const KEY = 'pd.table.allow', GRACE = 5000;   // how long after the countdown the asker's device goes on by itself, when the DM's is gone
-const mem = { mine: null, count: { id: '', left: 0, at: 0, sent: 0 }, deny: '', open: false, set: '' };
+const mem = { mine: null, count: { id: '', left: 0, at: 0, sent: 0 }, deny: '', edit: null, open: false, set: '' };
 const dmOf = v => v.game.dm || v.host;
 const when = g => { const e = g.enc; return !e ? '' : e.phase === 'combat' ? `combat|${e.round}|${e.turn}` : e.phase; };
 /** Is this type of action switched off for me? The reason for a greyed button, or ''. */
@@ -24,6 +28,7 @@ export function askFirst(t, spec, run) {
 /** Every tick, on every device. */
 export function tickAllow(t, g, me, isDM) {
   if (isDM) publish(t, g);
+  tickResults(t, g, me, isDM, host());
   const now = Date.now(), dm = dmOf(t.view()), list = pending(g, dm), cur = counting(list), c = mem.count;
   if (!cur) mem.count = { id: '', left: 0, at: now, sent: 0 };
   else if (c.id !== cur.id || c.secs !== cur.secs) mem.count = { id: cur.id, secs: cur.secs, left: cur.secs * 1000, at: now, sent: 0 };
@@ -34,7 +39,7 @@ export function tickAllow(t, g, me, isDM) {
   if (!isDM) settle(t, g, me); else mem.mine = null;
 }
 const countText = id => mem.count.id === id && mem.count.left > 0 ? ` ${Math.ceil(mem.count.left / 1000)}` : '';
-const answer = (t, x, act, isDM, why) => act === 'ok' && x.move && isDM ? t.submit('g/qgo', { id: x.id }) : t.submit('g/declans', { id: x.id, act, ...(why ? { why } : {}) });
+const answer = (t, x, act, isDM, why) => x.res ? (act === 'hold' ? t.submit('g/reshold', { id: x.id }) : sendResult(t, x.res, {}, host(), isDM)) : act === 'ok' && x.move && isDM ? t.submit('g/qgo', { id: x.id }) : t.submit('g/declans', { id: x.id, act, ...(why ? { why } : {}) });
 
 /** The asker's side: carry out what was allowed, say what was not. */
 function settle(t, g, me) {
@@ -53,12 +58,13 @@ export function renderAllow({ t, g, me, isDM, $ }) {
   const dm = dmOf(t.view()), list = pending(g, dm, k => nameOf(g, k)), cur = counting(list);
   const num = x => x === cur && mem.count.id !== x.id && x.secs ? ` ${x.secs}` : countText(x.id);   // the full number until the first tick
   if (!isDM) {
-    const x = list.find(y => y.a === me); if (!x) return [];
+    const x = list.find(y => y.a === me), r = list.find(y => y.res); if (!x || x.res) return r ? [$('div', { class: 'askrow', 'data-deciding': r.id, role: 'status' }, $('span', {}, `The DM is deciding what comes of ${nameOf(g, r.key)}'s ${r.res.kind === 'heal' ? 'healing' : 'attack'}.`))] : [];
     return [$('div', { class: 'askrow', 'data-asking': x.id, role: 'status' }, $('span', {}, x.secs === null ? 'The DM is thinking about it: ' : 'Waiting for the DM', x.secs === null ? null : $('b', { 'data-count': x.id }, num(x)), x.secs === null ? x.text : `: ${x.text}`),
       x.move ? null : $('button', { class: 'small', onclick: () => { mem.mine = null; t.submit('g/declx', { id: x.id }); } }, 'Take it back'))];
   }
   const shown = list.filter(x => x.secs === null || x === cur), more = list.length - shown.length;
   return [...[...shown].sort((a, b) => (b === cur) - (a === cur)).map(x => {
+    if (x.res) return resultCard({ t, g, me, x, cur, num, $ });
     if (mem.deny === x.id) {
       const inp = $('input', { type: 'text', 'aria-label': 'Reason, if you like', placeholder: 'Reason, if you like', maxlength: WHY_MAX, 'data-keep': 'deny:' + x.id }), go = () => { mem.deny = ''; answer(t, x, 'no', true, inp.value.trim()); };
       inp.addEventListener('keydown', ev => { if (ev.key === 'Enter') go(); });
@@ -70,6 +76,36 @@ export function renderAllow({ t, g, me, isDM, $ }) {
       $('button', { class: 'small', onclick: () => { mem.deny = x.id; if (x.secs !== null) answer(t, x, 'hold', true); t.emit('state'); } }, 'Deny'));   // the countdown must not run out under the reason being typed
   }), ...(more ? [$('p', { class: 'muted' }, `${more} more after this.`)] : [])];
 }
+/** What only the DM may know about a result: the AC it was rolled against and what it does to the target's HP. */
+function onlyYou(g, r, me) {
+  const pd = host(), hp = hpOf(g, r.target, pd, me, true), to = hp && (r.kind === 'heal' ? Math.min(hp.max, hp.cur + r.n) : r.hit ? Math.max(0, hp.cur - r.n) : hp.cur);
+  return [r.kind === 'attack' && `${r.total} against AC ${acOfKey(g, r.target, pd)}`, hp && `${nameOf(g, r.target)}: ${hp.cur}${to === hp.cur ? '' : ` to ${to}`} HP`].filter(Boolean).join('. ');
+}
+/** The result card: Send (on the countdown), Wait, and Change. */
+function resultCard({ t, g, me, x, cur, num, $ }) {
+  const r = x.res, name = k => nameOf(g, k), redo = () => t.emit('state');
+  if (!mem.edit || mem.edit.id !== x.id) return $('div', { class: 'askrow', 'data-result': x.id, role: 'alert' },
+    $('button', { class: 'small primary', onclick: () => answer(t, x, 'ok', true) }, 'Send', x.secs === null ? null : $('b', { 'data-count': x.id }, num(x))),
+    x.secs === null ? null : $('button', { class: 'small', onclick: () => answer(t, x, 'hold', true) }, 'Wait'),
+    $('button', { class: 'small', onclick: () => { mem.edit = { id: x.id, hit: r.hit, n: r.n, rider: r.rider, text: null }; if (x.secs !== null) answer(t, x, 'hold', true); redo(); } }, 'Change'),
+    $('span', {}, x.text), $('small', { class: 'muted' }, `Only you: ${onlyYou(g, r, me)}.`));
+  const e = mem.edit, now = () => ({ ...r, hit: e.hit, n: e.n }), auto = () => resText(now(), name, r);
+  const words = $('input', { type: 'text', 'aria-label': 'What the players read', maxlength: 300, value: e.text ?? auto(), oninput: ev => { e.text = ev.target.value; }, 'data-keep': `restext:${x.id}:${e.text === null ? auto() : ''}` });   // the sentence follows the numbers until the DM writes one
+  const told = () => `Rolled: ${x.text} Only you: ${onlyYou(g, now(), me)}.`, info = $('small', { class: 'muted' }, told());   // both follow the number in place: a redraw would take the button from under the finger
+  const go = () => { const f = { n: r.kind === 'heal' || e.hit ? e.n : 0, ...(r.kind === 'attack' ? { hit: e.hit, rider: e.rider } : {}), text: (e.text || '').trim() }, sent = f.text || auto(); mem.edit = null; if (sent !== x.text || f.n !== r.n) keep(x.text, sent, f.n === r.n ? '' : `${r.n} became ${f.n}`); sendResult(t, r, f, host(), true); redo(); };
+  return $('div', { class: 'askrow resedit', 'data-result': x.id },
+    r.kind === 'attack' ? $('label', {}, $('input', Object.assign({ type: 'checkbox', 'aria-label': 'It hits', onchange: ev => { e.hit = ev.target.checked; if (e.hit && !e.n) e.n = r.n || (r.dice ? rollDice(r.dice) : 1); redo(); } }, e.hit ? { checked: '' } : {})), ' Hits') : null,
+    r.kind === 'heal' || e.hit ? $('label', {}, r.kind === 'heal' ? 'Healing ' : 'Damage ', $('input', { type: 'number', inputmode: 'numeric', min: '0', max: '999', value: String(e.n), 'aria-label': r.kind === 'heal' ? 'Healing' : 'Damage', 'data-keep': 'resn:' + x.id, oninput: ev => { if (/^\d{1,3}$/.test(ev.target.value)) e.n = +ev.target.value; if (e.text === null) words.value = auto(); info.textContent = told(); } })) : null,
+    r.rider && e.hit ? $('label', {}, $('input', Object.assign({ type: 'checkbox', 'aria-label': `With the effect of ${r.rider}`, onchange: ev => { e.rider = ev.target.checked ? r.rider : ''; redo(); } }, e.rider ? { checked: '' } : {})), ` ${r.rider}`) : null,
+    words, $('button', { class: 'small primary', onclick: go }, 'Send'), $('button', { class: 'small', onclick: () => { mem.edit = null; redo(); } }, 'Back'),
+    info);
+}
+/** The DM's own log of what was changed: the result as rolled beside what was sent. On this device only. */
+const LOG = 'pd.table.reslog', logged = () => { try { return JSON.parse(sessionStorage.getItem(LOG)) || []; } catch { return []; } };
+const keep = (was, sent, n) => { try { sessionStorage.setItem(LOG, JSON.stringify([...logged(), { was, sent, n }].slice(-20))); } catch {} };
+export const changedLog = $ => { const l = logged(); return l.length ? $('div', { class: 'card', 'data-reslog': '' }, $('h2', {}, 'Results you changed'), ...l.reverse().map(x => $('div', { class: 'prow' }, $('div', { class: 'nm' }, x.sent, $('div', { class: 'st' }, `Rolled: ${x.was}${x.n ? ` (${x.n})` : ''}`))))) : null; };
+/** Room for a result card, kept for the whole fight so that the table does not move when one comes. */
+export const tallBox = (g, isDM) => isDM && !!g.allow && g.allow.res !== 'off' && !!g.enc && g.enc.phase === 'combat';
 /** Does anything wait for this DM? (the badge on the Table button) */
 export const asksDM = v => pending(v.game, dmOf(v)).length > 0;
 
@@ -82,12 +118,13 @@ function publish(t, g) {
 }
 /** "Advanced table rules": the countdown, one switch for all of it, and a rule for each type of action. */
 export function allowSettings({ t, g, $ }) {
-  const c = cleanAllow(g.allow || { on: false }), put = p => { const n = cleanAllow({ ...c, ...p }); try { localStorage.setItem(KEY, JSON.stringify(n)); } catch {} t.submit('g/allowset', n); };
+  const c = cleanAllow(g.allow || { on: false, res: 'off' }), put = p => { const n = cleanAllow({ ...c, ...p }); try { localStorage.setItem(KEY, JSON.stringify(n)); } catch {} t.submit('g/allowset', n); };
   const sel = (label, list, cur, set, off) => $('select', Object.assign({ 'aria-label': label, onchange: ev => set(ev.target.value) }, off ? { disabled: '' } : {}), ...list.map(([v, n]) => $('option', Object.assign({ value: String(v) }, String(v) === String(cur) ? { selected: '' } : {}), n)));
   const modes = Object.entries(MODES);
   return $('details', Object.assign({ class: 'allowset', 'data-allowset': '', ontoggle: ev => { mem.open = ev.target.open; } }, mem.open ? { open: '' } : {}), $('summary', {}, 'Advanced table rules'),
     $('label', { class: 'row' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': 'Ask me before players act', onchange: ev => put({ on: ev.target.checked }) }, c.on ? { checked: '' } : {})), $('span', {}, 'Ask me before players act')),
-    $('label', { class: 'row' }, $('span', {}, 'Countdown'), sel('Countdown', [...Array.from({ length: SECS_MAX }, (_, i) => [i + 1, `${i + 1} s, then it is allowed`]), [0, 'none: always wait for me']], c.secs, v => put({ secs: +v }), !c.on)),
+    $('label', { class: 'row' }, $('span', {}, 'Countdown'), sel('Countdown', [...Array.from({ length: SECS_MAX }, (_, i) => [i + 1, `${i + 1} s, then it is allowed`]), [0, 'none: always wait for me']], c.secs, v => put({ secs: +v }), !c.on && c.res === 'off')),
+    $('label', { class: 'row' }, $('span', {}, 'Results in a fight'), sel('Results in a fight', Object.entries(RES), c.res, v => put({ res: v }))),
     ...Object.entries(TYPES).map(([id, ty]) => $('div', { class: 'allowrow' }, $('b', {}, ty.name), ...[['free', 'Exploring'], ['fight', 'In a fight']].map(([w, l]) => $('label', {}, l + ' ', sel(`${ty.name}: ${l.toLowerCase()}`, modes, c.rules[id][w], v => put({ rules: { ...c.rules, [id]: { ...c.rules[id], [w]: v } } }), !c.on))))),
     $('small', { class: 'muted' }, 'Bots, monsters and your own characters are never asked about, nor are death saves and reactions. A written request to you always waits.'));
 }

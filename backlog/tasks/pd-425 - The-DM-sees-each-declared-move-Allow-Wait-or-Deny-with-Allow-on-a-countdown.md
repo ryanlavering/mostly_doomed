@@ -92,6 +92,20 @@ Suggested start values. They concern the question before the action; the result 
 - Not asked about: examining a captive or reward, searching for doors, drawing and stowing weapons. Written requests always wait, so they have no row.
 - The rules are a habit of the app, not a lock: a changed client could skip the question.
 
-### Not built yet
-- Part 2: the DM accepts or changes the result before players get it.
+### Built 2026-12-22: part 2 (the DM sends the result, changed or not)
+- `src/table/result.js` (rules, no DOM): `g.res` = results waiting for the DM; ops `g/res`, `g/reshold`, `g/resend`, `g/resdone`. `landHit()` in `botrun.js` is now the one place where a hit lands, asked about or not.
+- Card: [Send 3] [Wait] [Change], the sentence players will read, and "Only you": the AC and what the target's HP becomes. Those two are worked out on the DM's device and are never sent.
+- Change: hit or miss, damage or healing, the effect a spell brings, and the sentence. The sentence follows the numbers until the DM writes one.
+- The DM's device carries out an attack; the caster's carries out a heal. Until then the turn cannot be ended and no bot plays on.
+- Settings, "Results in a fight": go out at once | players' own wait (default) | every one waits.
+- "Results you changed" under Rolls, on the DM's device only, until the tab is closed.
+- What is still waiting is dropped when the encounter ends or the party leaves the map.
+- A spell with a save already ended with the DM's Apply button; the amount beside it can now be changed.
+
+### Limits of part 2
+- Drinking a potion is not asked about: the sheet heals as it is drunk.
+- The dice themselves are shown to the table as they are rolled, so a player can see that a changed result does not fit the roll.
+- Conditions other than the one a spell brings are set in the fight list, as before.
+
+### Still to do
 - A two-phone playtest scene for the start values.
