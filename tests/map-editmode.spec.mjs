@@ -33,7 +33,7 @@ const solo = async (app, page, size = { width: 390, height: 700 }) => {
   await app.nav.toPlay(); await page.click('#partybtn'); await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
 };
-const tapCell = async (page, x, y) => { const cv = page.locator('#tabledrawer canvas[data-map]'), c = await cv.evaluate(c => c.getBoundingClientRect().width / +c.dataset.w), r = await cv.boundingBox(); await page.mouse.click(r.x + (x + .5) * c, r.y + (y + .5) * c); };
+const tapCell = async (page, x, y) => { const cv = page.locator('#tabledrawer canvas[data-map]'), c = await cv.evaluate(c => c.getBoundingClientRect().width / +c.dataset.w); await cv.click({ position: { x: (x + .5) * c, y: (y + .5) * c } }); };   // a locator click waits out a redraw
 const count = (page, k) => page.evaluate(k => window.__pdTable.view().game.map.cells.filter(c => c === k).length, k);
 /* every control that edits the map, by the name it had before or has now */
 const EDIT = /^(Brush|Line|Box.*|Fill an area|Erase.*|Way in or out|Characters and monsters|Whole map|Undo edit|Redo edit|Done|New map|Create map|Use sample map|Load|Save map|Map picture|Change map picture|Remove picture|Reveal all|Hide all|All light|All dark|Place token|Remove token tool|Move|Wall|Floor|Water)$/;
