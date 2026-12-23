@@ -54,3 +54,37 @@ export async function on(cv, { x, y }) {
   await expect(async () => { k = await cv.evaluate(c => c.getBoundingClientRect().width / +c.dataset.w / 40); expect(k).toBeGreaterThan(0); }).toPass({ timeout: 8000 });
   return { position: { x: x * k, y: y * k } };
 }
+
+/* PD-458: the map is changed in edit mode. `editMap` goes in (a no-op when already there), `done` is the one way out: players see the changes then. */
+export const editView = page => page.locator('#tabledrawer [data-editmap]');
+export async function editMap(page) {
+  if (!(await editView(page).count())) await page.locator('#tabledrawer').getByRole('button', { name: /^(Build a map|Edit map)$/ }).click();
+  await expect(editView(page)).toBeVisible();
+}
+export async function done(page) { await editView(page).getByRole('button', { name: 'Done', exact: true }).click(); await expect(editView(page)).toHaveCount(0); }
+/** Pick a tool ('brush', 'line', 'box', 'fill', 'erase', 'entry', 'who', 'whole'). */
+export async function tool(page, id) {
+  await editMap(page); const b = editView(page).locator(`[data-tool="${id}"]`);
+  if (id === 'whole') { if (!(await editView(page).locator('[role=dialog]').count())) await b.click(); } else if ((await b.getAttribute('aria-pressed')) !== 'true') await b.click();
+}
+/** Take a swatch ('o','s','d','w','h','t','D','O','L','secret','hide','reveal'), with the brush unless another painting tool is in hand. */
+export async function ink(page, k) {
+  await editMap(page); if (!(await editView(page).locator(`[data-ink="${k}"]`).count())) await tool(page, 'brush');
+  await editView(page).locator(`[data-ink="${k}"]`).click();
+}
+export const wholeMap = page => tool(page, 'whole');
+export async function newMap(page, size = '10') { await wholeMap(page); await page.locator('#tabledrawer select[aria-label="New map size"]').selectOption(size); await page.getByRole('button', { name: 'New map' }).click(); }
+/** A new blank map, out of edit mode again: what "Create map" used to do. */
+export async function createMap(page, size = '10') { await newMap(page, size); await done(page); }
+export async function useSampleMap(page, id) { await wholeMap(page); await page.locator('#tabledrawer select[aria-label="Sample map"]').selectOption(id); await page.getByRole('button', { name: 'Use sample map' }).click(); }
+/** Choose who to place (a name from the list, or `monster` for a new one), then tap the board. */
+export async function placeToken(page, label, { hidden = false } = {}) {
+  await tool(page, 'who'); const h = editView(page).getByRole('button', { name: 'Place hidden' });
+  if ((await h.getAttribute('aria-pressed')) !== String(hidden)) await h.click();
+  if (label) await page.locator('#tabledrawer select[aria-label="Token to place"]').selectOption({ label });
+}
+/** Place one token at a square (40 px grid) and come out of edit mode. */
+export async function placeAt(page, label, x, y, opts) {
+  await placeToken(page, label, opts); const cv = page.locator('#tabledrawer canvas[data-map]');
+  await cv.click(await on(cv, { x: x * 40 + 20, y: y * 40 + 20 })); await done(page);
+}

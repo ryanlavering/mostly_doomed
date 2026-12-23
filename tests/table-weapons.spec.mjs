@@ -1,6 +1,6 @@
 // PD-365: weapons in hand. Two hands; in a fight, on your own turn, one draw or stow is free and the next uses the action; a shield uses the action; dropping is free; free outside a fight.
 import { test, expect } from './helpers/app.mjs';
-import { randomIntoParty } from './helpers/table.mjs';
+import { randomIntoParty, createMap } from './helpers/table.mjs';
 import { reduce } from '../lib/game_table/src/reducer.js';
 import { game } from '../src/table/pd-game.js';
 import { makeMap, setKind, encode } from '../src/map/grid.js';
@@ -117,7 +117,7 @@ const openFight = async (app, page) => {
   await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
   await randomIntoParty(page);
-  await page.getByRole('button', { name: 'Create map' }).click();
+  await createMap(page);
   await page.waitForFunction(() => !!window.__pdTable.view().game.map);
   const cid = await page.evaluate(() => Object.values(window.__pdTable.view().game.cards).find(c => !c.away).card.cid);
   await gear(page, cid);
@@ -196,7 +196,7 @@ test('a ranged bot caught in melee drops the bow and draws a dagger, and says so
   await app.nav.toPlay(); await page.click('#partybtn');
   await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
-  await page.getByRole('button', { name: 'Create map' }).click();
+  await createMap(page);
   await page.waitForFunction(() => !!window.__pdTable.view().game.map);
   const cid = await page.evaluate(() => {
     const o = window.__pd.charOps, id = o.create('Rook'); o.edit(id, { class: 'Ranger', level: 3, hp: { max: 40, cur: 40 }, stats: { dex: { base: 16 }, str: { base: 12 } } });

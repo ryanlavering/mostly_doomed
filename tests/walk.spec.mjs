@@ -1,6 +1,6 @@
 // PD-455: tokens walk their path and wind up their blows; PD-456: the class badge. The pure parts first, then one bot's turn watched on the board.
 import { test, expect } from './helpers/app.mjs';
-import { until, openBag } from './helpers/table.mjs';
+import { until, openBag, createMap } from './helpers/table.mjs';
 import { walkMs, walkAt, strikeAt, impactAt, strikeEnd, noteWalk, MOVE_MS } from '../src/map/walk.js';
 import { badgeFor, roundBadge } from '../src/map/classbadge.js';
 import { game } from '../src/table/pd-game.js';
@@ -65,7 +65,7 @@ test('a bot walks square by square to its foe, shakes and lunges only after it h
     window.__seen = []; const note = () => { const c = document.querySelector('#tabledrawer canvas[data-map]'); if (c && c.dataset.moving) window.__seen.push({ t: performance.now(), m: c.dataset.moving }); };
     new MutationObserver(note).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['data-moving'] });
   });
-  await page.getByRole('button', { name: 'Create map' }).click(); await until(page, () => !!window.__pdTable.view().game.map);
+  await createMap(page); await until(page, () => !!window.__pdTable.view().game.map);
   await page.evaluate(c => { const t = window.__pdTable; t.submit('g/place', { key: 'c:' + c, x: 1, y: 2 }); t.submit('g/place', { key: 'm:Goblin', x: 6, y: 2 }); t.submit('g/mode', { pace: 'normal' }); t.submit('g/enc', {}); }, cid);
   await until(page, () => window.__pdTable.view().game.enc?.phase === 'combat');
   await page.locator('#tabledrawer canvas[data-map]').scrollIntoViewIfNeeded();

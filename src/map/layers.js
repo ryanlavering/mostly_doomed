@@ -34,8 +34,13 @@ export function layerControls({ t, $, redo }) {
       $('button', { class: 'small' + (open ? ' primary' : ''), 'aria-expanded': open ? 'true' : 'false', title: 'What is drawn on your board. Players are not affected.', onclick: () => { open = !open; redo(); if (open) show('[data-layerlist]'); } }, off.length ? `Layers (${off.length} off)` : 'Layers'),
       $('button', { class: 'small', title: 'See the board as the players get it', onclick: () => { view = { room: roomOf(t), eyes: '' }; open = false; redo(); show('[data-playerview]'); } }, 'Player view')),
     open ? $('div', { 'data-layerlist': '', style: 'display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:2px 8px' },
-      ...LAYERS.map(([id, label]) => $('label', { style: 'display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer' }, $('input', Object.assign({ type: 'checkbox', 'data-layer': id, onchange: e => { setLayer(id, e.target.checked); redo(); } }, L[id] ? { checked: '' } : {})), label))) : null,
-    off.length ? $('div', { class: 'row', 'data-layers-off': '' }, $('span', { class: 'warn', style: 'flex:1;min-width:0' }, `Not drawn on your board: ${off.map(o => o[1].toLowerCase()).join(', ')}.`), $('button', { class: 'small', onclick: () => { for (const [id] of off) setLayer(id, true); redo(); } }, 'Show all')) : null);
+      ...LAYERS.map(([id, label]) => $('label', { style: 'display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer' }, $('input', Object.assign({ type: 'checkbox', 'data-layer': id, onchange: e => { setLayer(id, e.target.checked); redo(); } }, L[id] ? { checked: '' } : {})), label))) : null);
+}
+
+/** Under the board while something is switched off: what, and one tap to have it all again. */
+export function layersOff({ $, redo }) {
+  const L = layersFor(true), off = LAYERS.filter(([id]) => !L[id]);
+  return off.length ? $('div', { class: 'row', 'data-layers-off': '' }, $('span', { class: 'warn', style: 'flex:1;min-width:0' }, `Not drawn on your board: ${off.map(o => o[1].toLowerCase()).join(', ')}.`), $('button', { class: 'small', onclick: () => { for (const [id] of off) setLayer(id, true); redo(); } }, 'Show all')) : null;
 }
 
 /** The board while player view is on. `render` is renderMap itself: the drawing is the players' own, this only adds the frame around it. */

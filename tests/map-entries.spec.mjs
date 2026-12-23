@@ -1,6 +1,6 @@
 // PD-427: maps have named ways in; Place party puts the party there and lights it. Players never get the entries.
 import { test, expect } from './helpers/app.mjs';
-import { twoPlayers, until } from './helpers/table.mjs';
+import { twoPlayers, until, useSampleMap, done } from './helpers/table.mjs';
 import { SAMPLES, sampleMap, sampleExport } from '../src/map/samples.js';
 import { startSpots } from '../src/map/scene.js';
 import { entryPart, cleanEntries } from '../src/map/entries.js';
@@ -24,7 +24,7 @@ test('@quick every sample entry is on open ground with room for a party of four 
 
 test('Place party enters at the chosen way in, which is lit, and the player never gets the entries', async ({ app, page, context }) => {
   const b = await twoPlayers(app, page, context); await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
-  await page.locator('#tabledrawer select[aria-label="Sample map"]').selectOption('crossroads'); await page.getByRole('button', { name: 'Use sample map' }).click();
+  await useSampleMap(page, 'crossroads'); await done(page);
   await page.locator('#tabledrawer select[aria-label="Party enters at"]').selectOption({ label: 'North road' });
   await page.getByRole('button', { name: 'Place party' }).click();
   await until(b, () => Object.keys(window.__pdTable.view().game.pos).some(k => k[0] === 'c'));

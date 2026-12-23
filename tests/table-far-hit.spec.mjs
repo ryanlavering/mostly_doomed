@@ -1,6 +1,6 @@
 // P17-1: a hit rolled on a player's own phone comes off the monster on the DM's device, once, and everybody reads it. P17-2: what a player tries while the game is paused is refused in words, never promised.
 import { test, expect } from './helpers/app.mjs';
-import { twoPlayers, until } from './helpers/table.mjs';
+import { twoPlayers, until, createMap } from './helpers/table.mjs';
 import { game } from '../src/table/pd-game.js';
 import { tickHits, playTurn, takeOA } from '../src/table/botrun.js';
 import { attackNow } from '../src/table/attack.js';
@@ -41,7 +41,7 @@ test('@quick paused: no attack and no opportunity attack is rolled on a player\'
 test('two phones: a move tried while paused is refused in words; a hit from the player\'s phone takes the DM\'s monster down', async ({ app, page, context }) => {
   test.setTimeout(90000);
   const b = await twoPlayers(app, page, context); for (const p of [page, b]) await p.setViewportSize({ width: 390, height: 844 }); await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
-  await page.getByRole('button', { name: 'Create map' }).click(); await until(b, () => !!window.__pdTable.view().game.map); const cid = await b.evaluate(() => localStorage.getItem('pd.table.cid'));
+  await createMap(page); await until(b, () => !!window.__pdTable.view().game.map); const cid = await b.evaluate(() => localStorage.getItem('pd.table.cid'));
   await page.evaluate(c => { localStorage.setItem('pd.table.automon', '0'); localStorage.setItem('pd.table.los', '0'); const t = window.__pdTable; t.submit('g/place', { key: 'c:' + c, x: 1, y: 1 }); t.submit('g/enc', {}); }, cid);
   await until(b, () => (window.__pdTable.view().game.enc || {}).phase === 'free');
   const tap = (p, x, y) => p.evaluate(([x, y]) => { const c = document.querySelector('#tabledrawer canvas'); c.scrollIntoView({ block: 'center' }); const r = c.getBoundingClientRect(), k = r.width / +c.dataset.w; return { x: r.left + (x + .5) * k, y: r.top + (y + .5) * k }; }, [x, y]).then(q => p.mouse.click(q.x, q.y));

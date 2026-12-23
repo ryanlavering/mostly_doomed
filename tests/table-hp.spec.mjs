@@ -1,6 +1,6 @@
 // PD-357: HP from the table in three taps or fewer, through the sheet's own rules.
 import { test, expect } from './helpers/app.mjs';
-import { twoPlayers, until } from './helpers/table.mjs';
+import { twoPlayers, until, createMap } from './helpers/table.mjs';
 import { changeHp, hpOf, hpBar } from '../src/table/hppane.js';
 import { orphans } from '../src/table/encpane.js';
 
@@ -31,7 +31,7 @@ test('@quick a monster taken out of the tracker is offered for removal from the 
 });
 test('on a phone: tap the HP, type, tap Heal; a half-typed number survives a redraw; the player does it for their own character', async ({ app, page, context }) => {
   const b = await twoPlayers(app, page, context); for (const p of [page, b]) await p.setViewportSize({ width: 390, height: 844 }); await page.evaluate(() => localStorage.setItem('pd.table.automon', '0'));
-  await page.getByRole('button', { name: 'Create map' }).click(); await until(b, () => !!window.__pdTable.view().game.map);
+  await createMap(page); await until(b, () => !!window.__pdTable.view().game.map);
   await page.evaluate(() => { const t = window.__pdTable, pd = window.__pd; pd.bag.init = { round: 1, turn: 0, rows: [{ name: 'Orc 1', kind: 'npc', total: 0, ac: 12, hp: { cur: 15, max: 15 } }] }; pd.save(); t.submit('g/place', { key: 'c:thorn', x: 1, y: 1 }); t.submit('g/enc', {}); });
   const own = b.locator('#tabledrawer [data-hp="c:thorn"]'); await expect(own).toHaveText('14/20 HP'); await own.click();
   await b.locator('#tabledrawer [data-hpedit] input').fill('4'); await page.evaluate(() => window.__pdTable.submit('g/elog', { text: 'something else' })); await until(b, () => window.__pdTable.view().game.elog.length > 0);

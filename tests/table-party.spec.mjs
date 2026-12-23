@@ -1,6 +1,6 @@
 // PD-451: a Just me party. Tick bag characters, fill up to four with temporary ones, keep the survivors.
 import { test, expect } from './helpers/app.mjs';
-import { openMore, until } from './helpers/table.mjs';
+import { openMore, until, createMap } from './helpers/table.mjs';
 import { pickClasses, partyLevel, overFor, ROLES } from '../src/table/party.js';
 import { quickCharacter, arrayForClass } from '../src/creator.js';
 import { normalizeCharacter, spellLimits, CLASS_RULES } from '../src/characters.js';
@@ -64,7 +64,7 @@ test('tick a bag character, fill to four, reload in mid-fight, then keep a survi
   await who.scrollIntoViewIfNeeded(); await page.screenshot({ path: 'test-results/shots/party-who-390.png' });
 
   // hurt one, begin a fight, reload in the middle of it
-  await page.getByRole('button', { name: 'Create map' }).click(); await until(page, () => !!window.__pdTable.view().game.map);
+  await createMap(page); await until(page, () => !!window.__pdTable.view().game.map);
   const [hurt, doomed, third] = temps;
   await page.evaluate(([ids, hurtId]) => { const t = window.__pdTable; window.__pd.charOps.hp(hurtId, 'damage', 2); window.__pd.save();
     ids.forEach((id, i) => t.submit('g/place', { key: 'c:' + id, x: 1, y: 1 + i })); t.submit('g/place', { key: 'm:Goblin', x: 8, y: 2 }); t.submit('g/enc', {}); }, [party.map(c => c.cid), hurt.id]);

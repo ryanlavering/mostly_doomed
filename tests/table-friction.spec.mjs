@@ -1,7 +1,7 @@
 // v5.3 UX friction scenarios: walk each table/map feature on a phone and on a desktop, count taps for the main task, audit touch targets and clipping.
 // Findings go to docs/playtest/v5.3-findings.md; every fixed one stays asserted here. Shots: test-results/friction/.
 import { test, expect } from './helpers/app.mjs';
-import { twoPlayers, until, on } from './helpers/table.mjs';
+import { twoPlayers, until, on, createMap, placeAt, placeToken, done, openMore } from './helpers/table.mjs';
 import { setConfig } from './helpers/matrix.mjs';
 import { audit } from './helpers/friction.mjs';
 import { mkdirSync } from 'node:fs';
@@ -14,12 +14,12 @@ test('phone audit: the DM (390x844) and the player (390x844) through map setup, 
   const b = await twoPlayers(app, page, context); await setConfigPhone(page, b);
   await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
   await check('DM: table, no map', page, 'dm-1-nomap');
-  await page.getByRole('button', { name: 'Create map' }).click(); await until(b, () => !!window.__pdTable.view().game.map);
+  await createMap(page); await until(b, () => !!window.__pdTable.view().game.map);
   await check('DM: map tools', page, 'dm-2-tools'); await check('Player: empty map', b, 'pl-1-map');
-  await page.getByRole('button', { name: 'Place token' }).click(); await check('DM: place tool', page, 'dm-3-place');
-  await page.locator('#tabledrawer select[aria-label="Token to place"]').selectOption({ label: 'Thorn' }); await cell(page, 1, 1);
+  await placeToken(page, null); await check('DM: place tool', page, 'dm-3-place');
+  await placeToken(page, 'Thorn'); await cell(page, 1, 1); await done(page);
   await until(b, () => Object.keys(window.__pdTable.view().game.pos).length === 1);
-  await page.locator('#tabledrawer select[aria-label="Movement mode"]').selectOption('any'); await until(b, () => window.__pdTable.view().game.mode.move === 'any');
+  await openMore(page, 'tools'); await page.locator('#tabledrawer select[aria-label="Movement mode"]').selectOption('any'); await until(b, () => window.__pdTable.view().game.mode.move === 'any');
   // taps to move a token: select, destination, confirm
   let taps = 0; const cb = b.locator('#tabledrawer canvas');
   await cb.click(await on(cb, { x: 60, y: 60 })); taps++; await cb.click(await on(cb, { x: 5 * 40 + 20, y: 60 })); taps++; await check('Player: path preview', b, 'pl-2-preview');
@@ -37,8 +37,8 @@ async function setConfigPhone(page, b) { await page.setViewportSize({ width: 390
 test('phone: casting a spell area takes at most 5 taps (open, origin, direction, Cast) and the aim panel has no small targets or clipping', async ({ app, page, context }) => {
   const b = await twoPlayers(app, page, context); await setConfigPhone(page, b);
   await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
-  await page.getByRole('button', { name: 'Create map' }).click(); await until(b, () => !!window.__pdTable.view().game.map);
-  await page.getByRole('button', { name: 'Place token' }).click(); await page.locator('#tabledrawer select[aria-label="Token to place"]').selectOption({ label: 'Thorn' }); await cell(page, 1, 5);
+  await createMap(page); await until(b, () => !!window.__pdTable.view().game.map);
+  await placeAt(page, 'Thorn', 1, 5);
   await until(b, () => Object.keys(window.__pdTable.view().game.pos).length === 1);
   let taps = 0; const cv = b.locator('#tabledrawer canvas');
   await b.getByRole('button', { name: 'Cast area' }).click(); taps++;
@@ -57,10 +57,10 @@ test('desktop: DM and player at 1280x800 through the map flow have no clipping, 
   await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
   const fs = [];
   fs.push(...await audit(page, { min: 24 })); await page.screenshot({ path: 'test-results/friction/dm-d1-nomap.png' });
-  await page.getByRole('button', { name: 'Create map' }).click(); await until(b, () => !!window.__pdTable.view().game.map);
+  await createMap(page); await until(b, () => !!window.__pdTable.view().game.map);
   fs.push(...await audit(page, { min: 24 }), ...await audit(b, { min: 24 }));
   await page.screenshot({ path: 'test-results/friction/dm-d2-map.png' }); await b.screenshot({ path: 'test-results/friction/pl-d1-map.png' });
-  await page.getByRole('button', { name: 'Place token' }).click(); await page.locator('#tabledrawer select[aria-label="Token to place"]').selectOption({ label: 'Thorn' }); await cell(page, 1, 1);
+  await placeAt(page, 'Thorn', 1, 1);
   await until(b, () => Object.keys(window.__pdTable.view().game.pos).length === 1);
   await b.getByRole('button', { name: 'Cast area' }).click(); fs.push(...await audit(b, { min: 24 })); await b.screenshot({ path: 'test-results/friction/pl-d2-aim.png' });
   console.log('FRICTION desktop', JSON.stringify(fs));
@@ -71,8 +71,8 @@ test('desktop: DM and player at 1280x800 through the map flow have no clipping, 
 test('Roll save uses the 5.0 hook (target, ability, {dc}) and records its pass flag', async ({ app, page, context }) => {
   const b = await twoPlayers(app, page, context); await setConfigPhone(page, b);
   await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
-  await page.getByRole('button', { name: 'Create map' }).click(); await until(b, () => !!window.__pdTable.view().game.map);
-  await page.getByRole('button', { name: 'Place token' }).click(); await page.locator('#tabledrawer select[aria-label="Token to place"]').selectOption({ label: 'Thorn' }); await cell(page, 1, 5);
+  await createMap(page); await until(b, () => !!window.__pdTable.view().game.map);
+  await placeAt(page, 'Thorn', 1, 5);
   await until(b, () => Object.keys(window.__pdTable.view().game.pos).length === 1);
   await page.evaluate(() => { window.__calls = []; window.__pd.rollSave = (t, a, o) => { window.__calls.push([t, a, o]); return { ok: true, total: 3, die: 3, pass: false }; }; });
   await b.getByRole('button', { name: 'Cast area' }).click();

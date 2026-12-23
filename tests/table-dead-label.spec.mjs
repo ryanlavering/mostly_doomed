@@ -1,6 +1,6 @@
 // PD-434: a dead character's name carries a label wherever it is printed; the living and the monsters do not.
 import { test, expect } from './helpers/app.mjs';
-import { twoPlayers, until } from './helpers/table.mjs';
+import { twoPlayers, until, createMap } from './helpers/table.mjs';
 import { deadTag, DEAD_WORDS } from '../src/table/dead.js';
 import { nameOf } from '../src/table/now.js';
 import { initials } from '../src/table/initials.js';
@@ -22,7 +22,7 @@ test('@quick only the dead are labelled, with a word that stays the same, and th
 
 test('the party list and the fight list show it on a player\'s phone', async ({ app, page, context }) => {
   const b = await twoPlayers(app, page, context); await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
-  await page.getByRole('button', { name: 'Create map' }).click(); await until(b, () => !!window.__pdTable.view().game.map);
+  await createMap(page); await until(b, () => !!window.__pdTable.view().game.map);
   const icon = b.locator('#tabledrawer .iconed', { hasText: 'Thorn' }).first().locator('.cicon'); await expect(icon).toHaveText('⚔️');   // PD-443
   await page.evaluate(() => { const t = window.__pdTable; t.submit('g/place', { key: 'c:thorn', x: 1, y: 1 }); t.submit('g/enc', {}); t.submit('g/down', { key: 'c:thorn', dead: true }); });
   await until(b, () => ((window.__pdTable.view().game.dying || {})['c:thorn'] || {}).st === 'dead');

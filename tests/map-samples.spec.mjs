@@ -1,6 +1,6 @@
 // Sample maps (src/map/samples.js, PD-335): the premade scenes decode, are connected from their start cell, and keep the legend honest.
 import { test, expect } from './helpers/app.mjs';
-import { twoPlayers, until } from './helpers/table.mjs';
+import { twoPlayers, until, wholeMap, done } from './helpers/table.mjs';
 import { SAMPLES, CATEGORIES, sampleMap, sampleExport } from '../src/map/samples.js';
 import { reach, PLACES } from '../src/map/gen.js';
 import { distances, startSpots } from '../src/map/scene.js';
@@ -34,6 +34,7 @@ test('@quick built maps: floor reachable without keys or secrets, room for six a
 
 test('the picker lists the maps in their categories, and nothing scrolls sideways on a phone (PD-453)', async ({ app, page, context }) => {
   await twoPlayers(app, page, context);
+  await wholeMap(page);
   for (const [w, h] of [[390, 700], [1280, 800]]) {
     await page.setViewportSize({ width: w, height: h });
     const sel = page.locator('#tabledrawer select[aria-label="Sample map"]');
@@ -44,7 +45,7 @@ test('the picker lists the maps in their categories, and nothing scrolls sideway
     await sel.screenshot({ path: `test-results/shots/pd453-picker-list-${w}.png` });
     await sel.evaluate(s => { s.size = 0; }); await page.screenshot({ path: `test-results/shots/pd453-picker-${w}.png` });
   }
-  await page.getByRole('button', { name: 'Use sample map' }).click();
+  await page.getByRole('button', { name: 'Use sample map' }).click(); await done(page);
   await until(page, () => window.__pdTable.view().game.map?.label === 'The Sunken Orrery');
 });
 

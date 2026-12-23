@@ -1,6 +1,6 @@
 // Owner, 2026-12-21: attacks did not follow distance rules (every thrown or shot attack reached 60 ft, walls did not matter, a refused move did not stop the attack), and monsters stayed in the tracker after their fight.
 import { test, expect } from './helpers/app.mjs';
-import { twoPlayers, until } from './helpers/table.mjs';
+import { twoPlayers, until, createMap } from './helpers/table.mjs';
 import { whyNot, rangeOf, coverOf } from '../src/table/range.js';
 import { attacksOf, monsterInfo } from '../src/hooks.js';
 import { PACK_SRD51 } from '../src/pack-srd51.js';
@@ -65,7 +65,7 @@ test('@quick the Attack button and the attack itself both refuse what is out of 
 
 test('defeated monsters leave the tracker when the fight ends, by victory or by hand; leaving the map takes the rest', async ({ app, page, context }) => {
   const b = await twoPlayers(app, page, context); await page.evaluate(() => localStorage.setItem('pd.table.automon', '0'));
-  await page.getByRole('button', { name: 'Create map' }).click(); await until(b, () => !!window.__pdTable.view().game.map);
+  await createMap(page); await until(b, () => !!window.__pdTable.view().game.map);
   const rows = () => page.evaluate(() => window.__pd.bag.init.rows.map(r => r.name));
   const setup = names => page.evaluate(ns => { const pd = window.__pd, t = window.__pdTable; pd.bag.init = { round: 1, turn: 0, rows: ['By hand', ...ns].map(name => ({ name, kind: 'npc', total: 0, ac: 12, hp: { cur: 5, max: 5 } })) }; pd.save(); t.submit('g/place', { key: 'c:thorn', x: 1, y: 1 }); ns.forEach((n, i) => t.submit('g/place', { key: 'm:' + n, x: 6 + i, y: 2 })); t.submit('g/enc', {}); }, names);
   const fighting = () => page.waitForFunction(() => { const e = window.__pdTable.view().game.enc; return e && e.phase === 'combat' && Object.keys(localStorage).some(k => k.startsWith('pd.table.fight.')); });
@@ -92,7 +92,7 @@ test('defeated monsters leave the tracker when the fight ends, by victory or by 
 test('monsters wear a red ring, characters do not; a sheet Undo bar never covers the table on a phone', async ({ app, page, context }) => {
   const b = await twoPlayers(app, page, context); await page.setViewportSize({ width: 390, height: 844 });
   await page.evaluate(() => localStorage.setItem('pd.table.automon', '0'));
-  await page.getByRole('button', { name: 'Create map' }).click(); await until(b, () => !!window.__pdTable.view().game.map);
+  await createMap(page); await until(b, () => !!window.__pdTable.view().game.map);
   await page.evaluate(() => { const t = window.__pdTable; t.submit('g/place', { key: 'c:thorn', x: 1, y: 1 }); t.submit('g/place', { key: 'm:Orc 1', x: 4, y: 1 }); });
   const red = () => page.evaluate(() => { const cv = document.querySelector('canvas[data-map]'), C = cv.width / +cv.dataset.w, x = cv.getContext('2d'); const n = cx => { const d = x.getImageData(cx * C, C, C, C).data; let k = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 235 && Math.abs(d[i + 1] - 64) < 25 && Math.abs(d[i + 2] - 64) < 25) k++; return k; }; return [n(1), n(4)]; });
   await expect.poll(async () => { const [pc, foe] = await red(); return pc === 0 && foe > 60; }).toBe(true);

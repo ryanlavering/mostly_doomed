@@ -1,6 +1,6 @@
 // PD-414: token letters from the words of the name. PD-415: what is on a square, by hover or with Describe on; players learn nothing the board does not already send them.
 import { test, expect } from './helpers/app.mjs';
-import { twoPlayers, until, on } from './helpers/table.mjs';
+import { twoPlayers, until, on, createMap, openMore } from './helpers/table.mjs';
 import { initials, lettersFor } from '../src/table/initials.js';
 import { describeCell } from '../src/map/describe.js';
 import { makeMap, setKind } from '../src/map/grid.js';
@@ -21,7 +21,7 @@ test('@quick a square in words: terrain and its rule, tokens (all of a big one\'
 
 test('hover shows a token\'s full name and the square; a player sees the band and a plain wall where the DM sees numbers and a secret; Describe works by tap and moves nothing', async ({ app, page, context }) => {
   test.setTimeout(90000); const b = await twoPlayers(app, page, context); await page.evaluate(() => localStorage.setItem('pd.table.automon', '0'));
-  await page.getByRole('button', { name: 'Create map' }).click(); await until(b, () => !!window.__pdTable.view().game.map);
+  await createMap(page); await until(b, () => !!window.__pdTable.view().game.map);
   await page.evaluate(async () => { const pd = window.__pd, t = window.__pdTable, mp = await import('/src/map/mappane.js'); pd.bag.init = { round: 1, turn: 0, rows: [{ name: 'Giant Owl 1', kind: 'npc', total: 0, ac: 12, hp: { cur: 5, max: 19 } }] }; pd.save(); t.submit('g/mode', { move: 'any' });
     t.submit('g/place', { key: 'c:thorn', x: 1, y: 1 }); t.submit('g/place', { key: 'm:Giant Owl 1', x: 4, y: 1 }); const G = await import('/src/map/grid.js'), j = JSON.parse(mp.rawLocal(t)), m = G.decode(j.enc); m.cells[2 * m.w + 4] = 'D'; mp.putRawLocal(t, JSON.stringify({ ...j, enc: G.encode(m), secret: ['4,2'] })); mp.publishMap(t, t.view().game); });
   await until(b, () => { const g = window.__pdTable.view().game; return g.pos['m:Giant Owl 1'] && g.proj && g.proj.rows.some(r => r.band === 'bloodied') && g.map.cells[2 * g.map.w + 4] === 's'; });
@@ -30,7 +30,7 @@ test('hover shows a token\'s full name and the square; a player sees the band an
   const wall = await hover(b, 4, 2); expect(wall).toContain('Wall'); expect(wall).not.toMatch(/ecret|door/);
   await page.locator('canvas[data-map]').scrollIntoViewIfNeeded(); const dm = await hover(page, 4, 1); expect(dm).toMatch(/Giant Owl 1: AC 12, 5\/19 HP/); expect(await hover(page, 4, 2)).toContain('Secret door: players see a wall.');
   await page.screenshot({ path: 'test-results/shots/pd415-hover.png' });
-  await b.setViewportSize({ width: 390, height: 844 }); await b.getByRole('button', { name: 'Describe', exact: true }).click(); const cv = b.locator('canvas[data-map]'), C = 40;
+  await b.setViewportSize({ width: 390, height: 844 }); await openMore(b, 'tools'); await b.getByRole('button', { name: 'Describe', exact: true }).click(); const cv = b.locator('canvas[data-map]'), C = 40;
   await cv.click(await on(cv, { x: 1.5 * C, y: 1.5 * C })); await expect(b.locator('#tileinfo')).toContainText('Thorn: Fighter'); await b.screenshot({ path: 'test-results/shots/pd415-phone.png' });
   const box = await b.locator('#tileinfo').boundingBox(); expect(box.x).toBeGreaterThanOrEqual(0); expect(box.x + box.width).toBeLessThanOrEqual(390);
   await cv.click(await on(cv, { x: 2.5 * C, y: 1.5 * C })); await cv.click(await on(cv, { x: 2.5 * C, y: 1.5 * C })); expect(await b.evaluate(() => window.__pdTable.view().game.pos['c:thorn'].x)).toBe(1);

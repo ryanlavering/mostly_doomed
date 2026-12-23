@@ -1,6 +1,6 @@
 // PD-348 F11 in the drawer: the DM's own character examines a captive; the DM calls for a check, rolls, and tells what it shows.
 import { test, expect } from './helpers/app.mjs';
-import { randomIntoParty } from './helpers/table.mjs';
+import { randomIntoParty, createMap } from './helpers/table.mjs';
 
 test('Examine on a captive leads to a check, a result, and a fact the table can read', async ({ app, page }) => {
   test.setTimeout(90000);
@@ -11,7 +11,7 @@ test('Examine on a captive leads to a check, a result, and a fact the table can 
   await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
   await randomIntoParty(page);
-  await page.getByRole('button', { name: 'Create map' }).click();
+  await createMap(page);
   await page.waitForFunction(() => !!window.__pdTable.view().game.map);
   await page.evaluate(() => {
     const t = window.__pdTable, g = t.view().game, c = Object.values(g.cards).find(x => !x.away);

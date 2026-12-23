@@ -1,6 +1,6 @@
 // PD-370: the strip shows the weapon and the target before Attack rolls, and both can be changed; long range has disadvantage; the off-hand attack is a bonus action.
 import { test, expect } from './helpers/app.mjs';
-import { randomIntoParty } from './helpers/table.mjs';
+import { randomIntoParty, createMap } from './helpers/table.mjs';
 import { whyNot, hampered } from '../src/table/range.js';
 import { pickAttack, offHand } from '../src/table/attack.js';
 import { playTurn } from '../src/table/botrun.js';
@@ -60,7 +60,7 @@ test('on a phone: weapon and target show before the roll, a choice survives redr
   await app.open({ query: 'tablenet=loopback&seed=11' }); await page.evaluate(() => { localStorage.setItem('pd.table.newbot', '0'); localStorage.setItem('pd.table.automon', '0'); });
   await app.nav.toPlay(); await page.click('#partybtn'); await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 }); await randomIntoParty(page);
-  await page.getByRole('button', { name: 'Create map' }).click(); await page.waitForFunction(() => !!window.__pdTable.view().game.map);
+  await createMap(page); await page.waitForFunction(() => !!window.__pdTable.view().game.map);
   const cid = await page.evaluate(() => Object.values(window.__pdTable.view().game.cards).find(c => !c.away).card.cid);
   await page.evaluate(c => { const pd = window.__pd, o = pd.charOps, t = window.__pdTable; o.edit(c, { class: 'Fighter', stats: { ...o.find(c).stats, dex: { base: 16 }, str: { base: 10 } }, items: [] }); for (const n of ['Shortsword', 'Dagger']) o.addItem(c, { name: n, type: 'melee', equipped: true });
     pd.bag.init = { round: 1, turn: 0, rows: ['Orc 1', 'Orc 2'].map(name => ({ name, kind: 'npc', total: 0, ac: 1, hp: { cur: 90, max: 90 } })) }; pd.save();
@@ -125,7 +125,7 @@ test('Restore on the device that holds the sheets gives back spell slots, the ha
   await page.evaluate(() => { localStorage.setItem('pd.table.newbot', '0'); localStorage.setItem('pd.table.automon', '0'); });
   await app.nav.toPlay(); await page.click('#partybtn'); await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 }); await randomIntoParty(page);
-  await page.getByRole('button', { name: 'Create map' }).click(); await page.waitForFunction(() => !!window.__pdTable.view().game.map);
+  await createMap(page); await page.waitForFunction(() => !!window.__pdTable.view().game.map);
   const r = await page.evaluate(async () => { const m = await import('/src/table/snapctl.js'), t = window.__pdTable, pd = window.__pd, o = pd.charOps, g = () => t.view().game, cid = Object.values(g().cards).find(c => !c.away).card.cid, now = () => { const c = o.find(cid); return JSON.stringify([c.hp.cur, (c.slots || {}).used || {}, c.pools || {}, c.items.map(i => i.equipped)]); };
     o.edit(cid, { species: 'Half-Orc', class: 'Cleric', level: 1, items: [], pools: undefined, slots: undefined, hp: { max: 9, cur: 9 } }); o.addItem(cid, { name: 'Mace', type: 'melee', equipped: true });
     const before = now(), snap = m.captureNow(t, g(), 'snap', 'here'); o.castSpell(cid, 1, 'Cure Wounds'); o.hp(cid, 'damage', 10); o.editItem(cid, o.find(cid).items[0].id, { equipped: false }); const mid = now();

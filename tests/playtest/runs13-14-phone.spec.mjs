@@ -1,6 +1,7 @@
 // Run 13 P2: on a phone the board and the spell form must be on screen after Create map / Cast area.
 import { test, expect } from '../helpers/app.mjs';
 import { startTable, createMap, inView } from './fixture.mjs';
+import { tool, ink } from '../helpers/table.mjs';
 
 test('run 13 P2: Create map and Cast area bring the board and the spell form into view (390x844)', async ({ app, page }) => {
   await startTable(app, page, { phone: true });
@@ -23,22 +24,22 @@ test('run 14 P2: a note for the player (opportunity attack total) lands with the
   await expect.poll(() => page.evaluate(() => { const r = document.querySelector('#tabledrawer .mapstatus').getBoundingClientRect(); return r.bottom > 20 && r.top < innerHeight - 60; }), { timeout: 5000 }).toBe(true);
 });
 
-test('run 13 P3: Place, Remove and Paint say what the tool does in the strip', async ({ app, page }) => {
+test('run 13 P3: placing, taking off and painting say what the tool does in the strip', async ({ app, page }) => {
   await startTable(app, page, { phone: true });
   await createMap(page);
-  const strip = page.locator('#tabledrawer .mapstatus');
-  await page.getByRole('button', { name: 'Remove token' }).click();
-  await expect(strip).toContainText('take it off the board');
-  await page.getByRole('button', { name: 'Place token' }).click();
+  const strip = page.locator('#tabledrawer .ehint');   // PD-458: the tools are in edit mode, and its bottom line says what each does
+  await tool(page, 'who');
   await expect(strip).toContainText('Pick a token');
-  await page.getByLabel('Paint tool').selectOption({ label: 'Wall' });
-  await expect(strip).toContainText('Painting Wall');
+  await page.getByRole('button', { name: 'Take off' }).click();
+  await expect(strip).toContainText('take it off');
+  await ink(page, 's');
+  await expect(strip).toContainText('Wall: drag to paint');
 });
 
 test('owner report: a paint stroke keeps its canvas (a mid-stroke re-render froze Safari on iPhone)', async ({ app, page }) => {
   await startTable(app, page, { phone: true });
   await createMap(page);
-  await page.getByLabel('Paint tool').selectOption({ label: 'Wall' });
+  await ink(page, 's');
   await page.waitForTimeout(1500);   // let the poll settle
   const r = await page.evaluate(async () => {
     const cv = () => document.querySelector('#tabledrawer canvas[data-map]'), first = cv();

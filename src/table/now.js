@@ -171,7 +171,7 @@ export const elsewhere = (g, me, k) => { const e = cardEntry(g, k); return k[0] 
 export const STEP_UI = {
   'enter': 'menu', 'bring-char': 'card', 'share-char': 'card', 'seat-char': 'card', 'claim-char': 'card',
   'pick-map': 'card', 'place-party': 'card', 'populate': 'card', 'rules': 'more:tools', 'move-free': 'board', 'open-enc': 'strip', 'rewind': 'board', 'defeat-choice': 'strip',
-  'declare': 'strip', 'send-result': 'strip', 'answer-decl': 'strip', 'allow-rules': 'more:tools', 'queue-move': 'board', 'release-move': 'strip', 'reveal-manual': 'more:tools', 'door': 'card', 'take-loot': 'card', 'death-saves': 'needs', 'stabilize': 'needs', 'revive': 'needs', 'examine': 'card', 'request-check': 'needs', 'answer-check': 'card', 'reveal-fact': 'needs', 'end-enc': 'card',
+  'declare': 'strip', 'send-result': 'strip', 'answer-decl': 'strip', 'allow-rules': 'more:tools', 'queue-move': 'board', 'release-move': 'strip', 'reveal-manual': 'board', 'door': 'card', 'take-loot': 'card', 'death-saves': 'needs', 'stabilize': 'needs', 'revive': 'needs', 'examine': 'card', 'request-check': 'needs', 'answer-check': 'card', 'reveal-fact': 'needs', 'end-enc': 'card',
   'roll-init': 'strip', 'auto-init': 'strip',
   'turn-move': 'board', 'turn-action': 'strip', 'turn-hands': 'strip', 'turn-bonus': 'strip', 'other': 'strip', 'other-rule': 'needs', 'other-roll': 'needs', 'ready-go': 'strip', 'opp-attack': 'needs', 'apply-effect': 'needs', 'area': 'needs',
   'hp-badge': 'board', 'condition': 'card', 'down': 'card', 'bot-turn': 'strip', 'turn-end': 'strip', 'end-fight': 'card',
@@ -186,7 +186,8 @@ export function moreSections(g, role, stage = stageNow(g)) {
   const rows = g.proj && g.proj.rows || [], n = Object.values(g.cards || {}).filter(c => !c.away).length, out = [];
   const unplaced = Object.values(g.cards || {}).some(c => !c.away && !(g.pos || {})['c:' + c.card.cid]);
   if (stage !== 'party') out.push({id: 'party', open: stage === 'scene' && (n === 0 || unplaced)});   // open while the party is still being set up: seating a second character must not fold it away
-  if (role === 'dm' && g.map) out.push({id: 'tools', open: stage === 'scene'});
+  if (g.map) out.push({id: 'tools', open: role === 'dm' && stage === 'scene'});   // PD-458: settings and zoom; the map itself is changed in edit mode
+  if (role === 'dm' && g.map) out.push({id: 'shown', open: false});
   if (rows.length && !g.enc) out.push({id: 'tracker', open: rows.some(r => r.active)});
   if (role === 'dm' && g.map) out.push({id: 'snaps', open: false});
   out.push({id: 'rolls', open: false}, {id: 'device', open: false});

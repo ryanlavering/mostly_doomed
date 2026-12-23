@@ -4,7 +4,7 @@ import { game } from '../src/table/pd-game.js';
 import { reduce } from '../lib/game_table/src/reducer.js';
 import { encode } from '../src/map/grid.js';
 import { foeXp } from '../src/table/xppane.js';
-import { twoPlayers, until, randomIntoParty } from './helpers/table.mjs';
+import { twoPlayers, until, randomIntoParty, createMap } from './helpers/table.mjs';
 
 /** The drawer is rebuilt on every op, so a locator screenshot can lose its element mid-capture: clip the page to the box instead. */
 const shot = (loc, path) => expect(async () => { await loc.scrollIntoViewIfNeeded({ timeout: 1000 }); const clip = await loc.boundingBox(); await loc.page().screenshot({ path, clip }); }).toPass({ timeout: 10000 });   // the drawer may be redrawn between the steps
@@ -116,7 +116,7 @@ test('the DM awards XP in one tap; the other device and the seat take their shar
   test.setTimeout(120000);
   const b = await twoPlayers(app, page, context);
   await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
-  await page.getByRole('button', { name: 'Create map' }).click();
+  await createMap(page);
   await until(b, () => !!window.__pdTable.view().game.map);
   await randomIntoParty(page);
   await until(page, () => Object.values(window.__pdTable.view().game.cards).some(c => c.seat));

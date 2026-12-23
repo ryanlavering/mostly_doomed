@@ -25,7 +25,7 @@ export const STEPS = [
   {id: 'seat-char',   stage: 'party', actor: 'dm',     does: 'Add a shared or fresh character to the party; say whether a bot plays it', ops: ['g/seat', 'g/unseat'], status: 'built', then: ['pick-map']},
   {id: 'claim-char',  stage: 'party', actor: 'player', does: 'Ask to take over a character another device holds', ops: ['g/claim', 'g/claimdone'], status: 'built', then: []},
   // scene
-  {id: 'pick-map',    stage: 'scene', actor: 'dm',     does: 'Create, generate or load the map (terrain, doors, secrets)', ops: ['g/map'], status: 'built', then: ['place-party']},
+  {id: 'pick-map',    stage: 'scene', actor: 'dm',     does: 'Create, generate or load the map (terrain, doors, secrets)', ops: ['g/map'], status: 'built', note: 'PD-458: map edit mode (Edit map / Build a map); the players get it at Done', then: ['place-party']},
   {id: 'place-party', stage: 'scene', actor: 'dm',     does: 'Set where each character starts', ops: ['g/place', 'g/unplace'], status: 'built', then: ['populate', 'rules', 'allow-rules', 'open-enc']},
   {id: 'populate',    stage: 'scene', actor: 'dm',     does: 'Put monsters, NPCs and rewards on the map, hidden or shown (needs a placed character)', ops: ['g/loot', 'g/token', 'g/unloot'], status: 'built', then: ['rules', 'open-enc'], note: 'Populate again removes what an earlier one placed, revealed or not (design mode: sight reveals are provisional)'},
   {id: 'rules',       stage: 'scene', actor: 'dm',     does: 'Choose movement rules (diagonals, who may move)', ops: ['g/mode'], status: 'built', then: ['open-enc', 'move-free']},

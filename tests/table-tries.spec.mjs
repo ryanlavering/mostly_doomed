@@ -1,6 +1,6 @@
 // PD-413, step 2: Other. A player says what the character tries; the DM asks for a check, allows it or not, and decides what it costs; everyone sees each step.
 import { test, expect } from './helpers/app.mjs';
-import { twoPlayers, until } from './helpers/table.mjs';
+import { twoPlayers, until, createMap } from './helpers/table.mjs';
 import { game } from '../src/table/pd-game.js';
 import { encode, makeMap } from '../src/map/grid.js';
 import { capture, restoreOp } from '../src/table/snapshot.js';
@@ -55,7 +55,7 @@ test('@quick a natural 20 on a death save, or a death, keeps its place in the st
 });
 
 test('two devices: in free movement the DM asks for Perception, and a hurt companion gets a potion', async ({ app, page, context }) => {
-  test.setTimeout(90000); const b = await twoPlayers(app, page, context); for (const p of [page, b]) await p.setViewportSize({ width: 390, height: 844 }); await page.getByRole('button', { name: 'Create map' }).click(); await until(b, () => !!window.__pdTable.view().game.map);
+  test.setTimeout(90000); const b = await twoPlayers(app, page, context); for (const p of [page, b]) await p.setViewportSize({ width: 390, height: 844 }); await createMap(page); await until(b, () => !!window.__pdTable.view().game.map);
   await page.evaluate(() => { const t = window.__pdTable; t.submit('g/place', { key: 'c:thorn', x: 1, y: 1 }); t.submit('g/enc', {}); });
   const box = page.locator('#tabledrawer [data-askcheck]'), pl = b.locator('#tabledrawer [data-tries]'); await box.locator('summary').click(); await box.getByLabel('What the check is for').fill('listen at the door'); await box.getByLabel('DC of the check').selectOption('10');
   await page.evaluate(() => window.__pdTable.submit('g/elog', { text: 'something else' })); await expect(box.getByLabel('What the check is for')).toHaveValue('listen at the door'); await box.scrollIntoViewIfNeeded(); await page.screenshot({ path: 'test-results/shots/pd417-askcheck-390.png' });
@@ -69,7 +69,7 @@ test('two devices: in free movement the DM asks for Perception, and a hurt compa
 
 test('two devices: the player tells the DM from the palette, the DM asks for a check, the player rolls, the DM says what happens', async ({ app, page, context }) => {
   test.setTimeout(90000); const b = await twoPlayers(app, page, context); await page.evaluate(() => { localStorage.setItem('pd.table.automon', '0'); localStorage.setItem('pd.table.newbot', '0'); });
-  await page.getByRole('button', { name: 'Create map' }).click(); await until(b, () => !!window.__pdTable.view().game.map); await b.setViewportSize({ width: 390, height: 844 }); await page.setViewportSize({ width: 390, height: 844 });
+  await createMap(page); await until(b, () => !!window.__pdTable.view().game.map); await b.setViewportSize({ width: 390, height: 844 }); await page.setViewportSize({ width: 390, height: 844 });
   await page.evaluate(() => { const t = window.__pdTable; t.submit('g/place', { key: 'c:thorn', x: 1, y: 1 }); t.submit('g/place', { key: 'm:Orc', x: 2, y: 1 }); t.submit('g/enc', {}); });
   await expect(async () => { expect(await page.evaluate(() => { const t = window.__pdTable, e = t.view().game.enc, a = e && e.phase === 'combat' && e.order[e.turn]; if (a && a[0] === 'm') t.submit('g/endturn', {}); return a; })).toBe('c:thorn'); }).toPass({ timeout: 20000 });
   const strip = b.locator('#tabledrawer [data-now]'); await strip.getByRole('button', { name: 'More…' }).click(); const inp = strip.getByLabel('Something else'); await inp.fill('kick the brazier over'); await b.evaluate(() => window.__pdTable.emit('state')); await expect(inp).toHaveValue('kick the brazier over');

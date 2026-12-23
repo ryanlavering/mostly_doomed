@@ -1,6 +1,6 @@
 // Run 10 friction 024: taken loot reaches the taker's sheet, once, and a rewind takes it out again.
 import { test, expect } from './helpers/app.mjs';
-import { randomIntoParty } from './helpers/table.mjs';
+import { randomIntoParty, createMap } from './helpers/table.mjs';
 import { parseLoot } from '../src/table/loot.js';
 import { rewardFor } from '../src/map/scene.js';
 import { acOf } from '../src/armor.js';
@@ -21,7 +21,7 @@ test('Take puts the reward on the sheet once; Restore puts it back on the map an
   await page.evaluate(() => { localStorage.setItem('pd.table.newbot', '0'); localStorage.setItem('pd.table.automon', '0'); });
   await app.nav.toPlay(); await page.click('#partybtn'); await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 }); await randomIntoParty(page);
-  await page.getByRole('button', { name: 'Create map' }).click(); await page.waitForFunction(() => !!window.__pdTable.view().game.map);
+  await createMap(page); await page.waitForFunction(() => !!window.__pdTable.view().game.map);
   const cid = await page.evaluate(() => Object.values(window.__pdTable.view().game.cards).find(c => !c.away).card.cid);
   await page.evaluate(async c => { const t = window.__pdTable, o = window.__pd.charOps; o.edit(c, { items: [], purse: undefined }); t.submit('g/place', { key: 'c:' + c, x: 1, y: 1 }); t.submit('g/loot', { id: 'r1', x: 2, y: 1, label: '2 potions of healing' }); t.submit('g/loot', { id: 'r2', x: 1, y: 2, label: 'a pouch of 40 gp' }); t.submit('g/enc', {}); const m = await import('/src/table/snapctl.js'); window.__snap = m.captureNow(t, t.view().game, 'snap', 'before'); }, cid);
   await page.waitForTimeout(50);

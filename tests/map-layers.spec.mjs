@@ -1,6 +1,6 @@
 // PD-454: the DM's map layers (this device only, drawing only) and player view (the players' own drawing of the published map).
 import { test, expect } from './helpers/app.mjs';
-import { twoPlayers, until, on } from './helpers/table.mjs';
+import { twoPlayers, until, on, openMore, tool, done } from './helpers/table.mjs';
 import { makeMap, setKind, encode } from '../src/map/grid.js';
 import { projectMap } from '../src/table/project.js';
 import { LAYERS, layersFor, tokenLayer, unpublished } from '../src/map/layers.js';
@@ -51,7 +51,7 @@ test('player view on the DM\'s device draws what a player\'s device draws; hidde
   for (const secret of ['Lurker', 'a crown', 'Front door']) expect(sent).not.toContain(secret);
   expect(await b.evaluate(() => { const m = window.__pdTable.view().game.map; return [m.cells[33], m.cells[88]]; })).toEqual(['s', 'u']);   // the secret door reads as wall, the far side as unknown
   expect((await pixels(page)) === (await pixels(b))).toBe(false);   // the DM's own board is not the players'
-  await page.getByRole('button', { name: 'Player view' }).click();
+  await openMore(page, 'shown'); await page.getByRole('button', { name: 'Player view' }).click();
   const banner = page.locator('#tabledrawer [data-playerview]');
   await expect(banner).toContainText('What everyone sees'); await expect(banner).toContainText('Editing is off');
   await expect(banner.locator('[data-unpublished]')).toHaveCount(0);
@@ -59,8 +59,8 @@ test('player view on the DM\'s device draws what a player\'s device draws; hidde
   // the banner is in view, not under the sticky strip
   await expect.poll(async () => (await banner.boundingBox()).y >= (await page.locator('#tabledrawer [data-now]').boundingBox()).y + (await page.locator('#tabledrawer [data-now]').boundingBox()).height - 1).toBe(true);
   await page.getByLabel('Whose eyes').selectOption(uid); await expect(banner).toContainText('What Thorn sees'); await same(page, b);
-  for (const name of ['Place token', 'Remove token', 'Reveal all', 'Cast area', 'Describe', 'Edit map']) await expect(page.locator('#tabledrawer').getByRole('button', { name, exact: true })).toHaveCount(0);
-  await expect(page.getByLabel('Paint tool')).toHaveCount(0);
+  for (const name of ['Remove token', 'Done', 'Cast area', 'Describe', 'Edit map']) await expect(page.locator('#tabledrawer').getByRole('button', { name, exact: true })).toHaveCount(0);
+  await expect(page.locator('#tabledrawer [data-editmap]')).toHaveCount(0);
   // a tap on the board does nothing at all
   const before = await mapLen(page), box = await canvas(page).boundingBox();
   await page.mouse.click(box.x + box.width * .15, box.y + box.height * .15); await page.mouse.click(box.x + box.width * .25, box.y + box.height * .15);
@@ -72,7 +72,7 @@ test('player view on the DM\'s device draws what a player\'s device draws; hidde
   await page.getByRole('button', { name: 'Leave player view' }).click(); await expect(banner).toHaveCount(0);
   await page.evaluate(async j => { const M = await import('/src/map/mappane.js'); M.importLocal(window.__pdTable, { ...j, unrevealed: [...j.unrevealed, '1,1'] }); window.__pdTable.emit('state'); }, RECORD());
   await until(b, () => window.__pdTable.view().game.map.cells[11] === 'u');
-  await page.getByRole('button', { name: 'Player view' }).click();
+  await openMore(page, 'shown'); await page.getByRole('button', { name: 'Player view' }).click();
   await page.getByLabel('Whose eyes').selectOption(uid); await same(page, b);
   const asThorn = await pixels(page);
   await page.getByLabel('Whose eyes').selectOption(''); await expect.poll(async () => (await pixels(page)) !== asThorn).toBe(true);
@@ -86,7 +86,7 @@ test('layers change only the DM\'s drawing, survive a reload, are never sent, an
   const ops = await mapLen(page), players = await pixels(b), mine = await pixels(page);
   await page.setViewportSize({ width: 390, height: 700 }); await canvas(page).evaluate(e => e.scrollIntoView({ block: 'start' })); await page.screenshot({ path: 'test-results/shots/layers-dm-board-phone.png' }); await page.setViewportSize(b.viewportSize());
   await expect.poll(async () => (await pixels(page)) === mine).toBe(true);
-  await page.getByRole('button', { name: 'Layers', exact: true }).click();
+  await openMore(page, 'shown'); await page.getByRole('button', { name: 'Layers', exact: true }).click();
   const list = page.locator('#tabledrawer [data-layerlist]');
   for (const [id] of LAYERS) expect((await list.locator('label', { has: page.locator(`input[data-layer="${id}"]`) }).boundingBox()).height).toBeGreaterThanOrEqual(40);
   for (const [id] of LAYERS) {   // each switch by itself changes this board, and back again
@@ -107,13 +107,13 @@ test('layers change only the DM\'s drawing, survive a reload, are never sent, an
   const tap = async (x, y) => canvas(page).click(await on(canvas(page), { x: x * 40 + 20, y: y * 40 + 20 })), status = page.locator('#tabledrawer .mapstatus');
   await tap(5, 2); await expect(status).toContainText('a layer you switched off'); await expect(status).not.toContainText('Tap a destination');
   await tap(8, 8); await expect(status).toContainText('Lurker is there'); await expect(page.getByRole('button', { name: 'Reveal token' })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Remove token' }).click(); await tap(5, 2); await expect(status).toContainText('a layer you switched off');
-  await page.getByRole('button', { name: 'Move', exact: true }).click();
-  expect(await mapLen(page)).toBe(ops);   // none of this became an op
-  await page.getByRole('button', { name: 'Player view' }).click(); await same(page, b);   // player view ignores the DM's layers
+  await tool(page, 'who'); await page.locator('#tabledrawer [data-editmap]').getByRole('button', { name: 'Take off' }).click(); await tap(5, 2); await expect(page.locator('#tabledrawer .ehint')).toContainText('a layer you switched off');
+  await done(page);
+  expect(await mapLen(page)).toBe(ops + 2);   // none of this became an op: only edit mode's pause and go-on (PD-458)
+  await openMore(page, 'shown'); await page.getByRole('button', { name: 'Player view' }).click(); await same(page, b);   // player view ignores the DM's layers
   await page.getByRole('button', { name: 'Leave player view' }).click();
   expect((await page.evaluate(() => window.__wire.join('\n'))).match(/layer|monsters|pd\.table/i)).toBeNull();
-  expect(await mapLen(page)).toBe(ops);
+  expect(await mapLen(page)).toBe(ops + 2);
   // kept on this device through a reload
   await page.reload(); await page.waitForFunction(() => window.__pd && window.__pd.bag);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('pd.table.layers')).sort())).toEqual(['hidden', 'monsters']);
