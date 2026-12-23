@@ -1,10 +1,8 @@
 // PD-466: at a Just me table a big moment stops play until the player has decided (docs/design/table-panel-mobile.md, section 12).
 import { test, expect } from './helpers/app.mjs';
 import { createMap, randomIntoParty, openSheet, closeSheet, until } from './helpers/table.mjs';
-import { copyFileSync, mkdirSync } from 'node:fs';
 
-const OUT = '/tmp/claude-1000/s/604827781925/scratchpad/shots466';
-const shot = async (p, name) => { const f = `test-results/shots/${name}.png`; await p.screenshot({ path: f }); try { mkdirSync(OUT, { recursive: true }); copyFileSync(f, `${OUT}/${name}.png`); } catch {} };
+const shot = (p, name) => p.screenshot({ path: `test-results/shots/${name}.png` });
 const sideways = p => p.evaluate(() => { const d = document.querySelector('#tabledrawer'); return Math.max(d.scrollWidth - d.clientWidth, document.documentElement.scrollWidth - innerWidth); });
 
 async function solo(app, page, { w = 390, h = 700, n = 1, pace = 'fast' } = {}) {
@@ -65,7 +63,7 @@ test('foes come into view: play waits, Fight on goes on; a fall and the end of t
 test('a closed door on the way: Leave it is not asked again; another door, Open it', async ({ app, page }) => {
   test.setTimeout(150000); const cids = await solo(app, page); await map(page, WALLED('D'));
   await sub(page, 'g/place', { key: 'c:' + cids[0], x: 1, y: 2 }); await sub(page, 'g/loot', { id: 'l1', x: 8, y: 2, kind: 'loot', label: 'a chest' }); await sub(page, 'g/enc', {});
-  await expect(ask(page, 'door')).toContainText('is at a closed door (5, 2)', { timeout: 30000 }); await expect(ask(page, 'door')).not.toContainText('chest');
+  await expect(ask(page, 'door')).toContainText('is at a closed door', { timeout: 30000 }); await expect(ask(page, 'door')).not.toContainText('chest');
   await stopped(page, 'door', 8000); await shot(page, 'pd466-door-390x700'); await press(page, 'door', 'Leave it');
   await page.waitForTimeout(9000); await expect(ask(page, 'door')).toHaveCount(0); expect(await page.evaluate(() => window.__pdTable.view().game.map.cells[2 * 10 + 5])).toBe('D');
   // a new scene: the door is asked about afresh
@@ -83,6 +81,30 @@ test('a door opened by hand while asked, and a captive gone: nothing blocks', as
   await expect(ask(page, 'door')).toHaveCount(0); await until(page, () => !(window.__pdTable.view().game.loot || []).length);
   await sub(page, 'g/loot', { id: 'n1', x: 8, y: 3, kind: 'npc', label: 'Old Bram (unconscious captive)', hp: { cur: 0, max: 8 } });
   await expect(ask(page, 'captive')).toBeVisible({ timeout: 30000 }); await sub(page, 'g/unloot', { id: 'n1' }); await expect(ask(page)).toHaveCount(0);
+});
+
+const long = (page, fn, arg) => page.waitForFunction(fn, arg, { timeout: 60000 });
+test('a locked door: a failed try is asked again, a good one opens it; then Leave it is final', async ({ app, page }) => {
+  test.setTimeout(150000); const cids = await solo(app, page), lock = dc => page.evaluate(async dc => { const { rawLocal, putRawLocal } = await import('/src/map/mappane.js'), t = window.__pdTable, r = JSON.parse(rawLocal(t)); r.lockDc = dc; delete r.lockDcs; putRawLocal(t, JSON.stringify(r)); }, dc);
+  await map(page, WALLED('L')); await sub(page, 'g/place', { key: 'c:' + cids[0], x: 1, y: 2 }); await sub(page, 'g/loot', { id: 'l1', x: 8, y: 2, kind: 'loot', label: 'a chest' }); await sub(page, 'g/enc', {});
+  await expect(ask(page, 'door')).toContainText('is at a locked door.', { timeout: 30000 }); await expect(ask(page, 'door')).not.toContainText(/DC|chest/);
+  await lock(30); await press(page, 'door', 'Try the lock'); await expect(ask(page, 'door')).toContainText('The lock holds', { timeout: 20000 }); await stopped(page, 'door', 4000);
+  await lock(1); await press(page, 'door', 'Try again');
+  await long(page, () => window.__pdTable.view().game.map.cells[2 * 10 + 5] === 'O', null); await long(page, () => !(window.__pdTable.view().game.loot || []).length, null); await expect(ask(page)).toHaveCount(0);
+});
+
+test('Undo of the XP asks for it again; a death save of your own character waits as long as it takes', async ({ app, page }) => {
+  test.setTimeout(150000); const cids = await solo(app, page, { n: 2 }); await fight(page, cids); await press(page, 'foe', 'Fight on'); await long(page, () => window.__pdTable.view().game.enc.phase === 'combat', null);
+  await sub(page, 'g/down', { key: 'm:Goblin' }); await expect(ask(page, 'fight')).toBeVisible({ timeout: 20000 }); await press(page, 'fight', 'Take the XP'); await expect(ask(page, 'fight').getByRole('button')).toHaveText(['Rest', 'Explore on']);
+  await page.evaluate(async () => { const { offerOf } = await import('/src/table/undo.js'), o = offerOf(window.__pdTable); if (!o) throw new Error('no undo offered'); o.go(); });
+  await expect(ask(page, 'fight').getByRole('button')).toHaveText(['Take the XP']); await press(page, 'fight', 'Take the XP'); await press(page, 'fight', 'Explore on'); await expect(ask(page)).toHaveCount(0);
+  await sub(page, 'g/place', { key: 'm:Orc', x: 10, y: 6 }); await long(page, () => window.__pdTable.view().game.enc.phase !== 'free', null).catch(() => {});
+  await expect(ask(page, 'foe')).toContainText('Orc', { timeout: 20000 }); await press(page, 'foe', 'Fight on');
+  await sub(page, 'g/autoplay', { cid: cids[0], on: false }); await page.evaluate(c => { window.__pd.charOps.edit(c, { hp: { max: 60, cur: 0 } }); window.__pd.save(); }, cids[0]);
+  await long(page, c => { const g = window.__pdTable.view().game; return ((g.dying || {})['c:' + c] || {}).st === 'dying'; }, cids[0]);
+  await expect(ask(page, 'fall')).toBeVisible({ timeout: 20000 }); await press(page, 'fall', 'Fight on');
+  await long(page, c => ((window.__pdTable.view().game.dying || {})['c:' + c] || {}).due === true, cids[0]);
+  const was = await still(page); await page.waitForTimeout(9000); expect(await still(page)).toBe(was);
 });
 
 test('a captive within reach: Examine tells what a check shows, then Free', async ({ app, page }) => {

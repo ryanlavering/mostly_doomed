@@ -77,7 +77,7 @@ const asked = (m, key) => !!m.done[key] || m.open.some(q => q.key === key);
 function sync(t, g) {
   const m = use(t), auto = !decides(t);
   if (!g.map && !g.enc) { m.done = {}; m.left = {}; }
-  for (const k of Object.keys(m.left)) { const [x, y] = k.split(',').map(Number); if (!'DL'.includes(cellAt(g, x, y) || '-')) { delete m.left[k]; delete m.done['door:' + k]; } }   // opened after all: shut again, it is a new door to ask about
+  for (const k of new Set([...Object.keys(m.left), ...Object.keys(m.done).filter(k => /^(go|tried):/.test(k)).map(k => k.slice(k.indexOf(':') + 1))])) { const [x, y] = k.split(',').map(Number); if (!'DL'.includes(cellAt(g, x, y) || '-')) for (const w of ['door:', 'go:', 'tried:']) { delete m.left[k]; delete m.done[w + k]; } }   // opened after all: shut again, it is a new door to ask about
   for (const k of Object.keys(m.done)) if (k.startsWith('fall:') && ((g.dying || {})[k.slice(5)] || {}).st !== 'dying') delete m.done[k];
   if (auto) {   // Full auto answers what is open as the automatic play would: it goes on. A door, a captive and XP are not marked: the automatic play deals with them
     for (const q of m.open) if (q.kind === 'foe') for (const k of q.keys) m.done['foe:' + k] = 1; else if (q.kind === 'fall' || q.kind === 'turn') m.done[q.key] = 1;
@@ -94,6 +94,7 @@ function sync(t, g) {
   }
   if (!auto && g.award && !(g.enc && (g.enc.phase !== 'free' || g.enc.defeat)) && !asked(m, 'fight:' + g.award.id)) add({ key: 'fight:' + g.award.id, kind: 'fight', id: g.award.id, step: 'xp' });
   for (const q of m.open) if (q.kind === 'fight' && q.step === 'xp' && (!g.award || g.award.id !== q.id)) q.step = 'after';   // the XP was taken on its card
+    else if (q.kind === 'fight' && q.step === 'after' && g.award && g.award.id === q.id) q.step = 'xp';   // and it was taken back (Undo)
   keep(t);
 }
 /** The one gate: is play waiting for this person's decision? Every automatic step asks this first. */
@@ -111,7 +112,11 @@ export function tickDecide(t, g, here) {
 
 /* ---- what the exploring bot meets (botrun.js) ---- */
 const push = (t, q) => { const m = use(t); if (asked(m, q.key)) return; m.open.push(q); keep(t); showToken(t, q.k); t.emit('state'); };
-export const askDoor = (t, k, door) => push(t, { key: `door:${door.x},${door.y}`, kind: 'door', k, x: door.x, y: door.y, act: door.act });
+export function askDoor(t, k, door) {
+  const m = use(t), at = `${door.x},${door.y}`; if ((t.view().game.dreq || []).length) return;   // the last try is still being settled
+  if (door.act === 'open' && m.done['go:' + at]) { delete m.done['go:' + at]; m.left[at] = 1; m.done['door:' + at] = 1; keep(t); t.submit('g/dreq', { key: k, act: 'open', x: door.x, y: door.y }); return; }   // the lock gave way: who tried it wanted it open
+  push(t, { key: `door:${door.x},${door.y}`, kind: 'door', k, x: door.x, y: door.y, act: door.act });
+}
 export const askCaptive = (t, id, k) => push(t, { key: 'captive:' + id, kind: 'captive', id, k });
 /** Doors the person left alone: not a way the bots plan through. */
 export const leftDoors = t => decides(t) ? new Set(Object.keys(use(t).left)) : null;
@@ -150,9 +155,12 @@ function card(t, g, q) {
     case 'foe': { const k = takeable(g); return [`Foes in view: ${list(q.keys.map(x => x.slice(2)))}.`, [['Fight on', () => answer(t, q), true], ...(k ? [over(k)] : [])]]; }
     case 'fall': return [`${who} falls. Death saves have begun.`, [['Fight on', () => answer(t, q), true], ...(botHeld(g, q.k) ? [over(q.k)] : [])]];
     case 'turn': return [`${who}'s turn.`, [['Let it play', () => answer(t, q), true], over(q.k)]];
-    case 'door': return [`${who} is at a ${q.act === 'unlock' ? 'locked' : 'closed'} door (${q.x}, ${q.y}).`, [
-      [q.act === 'unlock' ? 'Try the lock' : 'Open it', () => answer(t, q, () => { use(t).left[q.x + ',' + q.y] = 1; keep(t); t.submit('g/dreq', { key: q.k, act: q.act, x: q.x, y: q.y, ...(q.act === 'unlock' ? { mod: lockBonus((host() || {}).bag, q.k) } : {}) }); }), true],
-      ['Leave it', () => answer(t, q, () => { use(t).left[q.x + ',' + q.y] = 1; keep(t); })]]];
+    case 'door': {
+      const at = q.x + ',' + q.y, lock = q.act === 'unlock', m = use(t), leave = ['Leave it', () => answer(t, q, () => { m.left[at] = 1; keep(t); })];
+      if (!lock) return [`${who} is at a closed door.`, [['Open it', () => answer(t, q, () => { m.left[at] = 1; keep(t); t.submit('g/dreq', { key: q.k, act: 'open', x: q.x, y: q.y }); }), true], leave]];
+      // a try may fail: then it is asked again, for the lock is harder now
+      return [m.done['tried:' + at] ? `The lock holds, and is harder now. ${who} can try again.` : `${who} is at a locked door.`, [[m.done['tried:' + at] ? 'Try again' : 'Try the lock', () => answer(t, q, () => { delete m.done[q.key]; m.done['go:' + at] = m.done['tried:' + at] = 1; keep(t); t.submit('g/dreq', { key: q.k, act: 'unlock', x: q.x, y: q.y, mod: lockBonus((host() || {}).bag, q.k) }); }), true], leave]];
+    }
     case 'captive': { const l = lootOf(g, q.id) || { label: 'a captive' }; return [`${who} is next to ${l.label}.${q.seen ? ' ' + q.seen : ''}`, [
       ['Free', () => answer(t, q, () => t.submit('g/take', { id: q.id, key: q.k })), true],
       ...(q.seen ? [] : [['Examine', () => { if (!q.seen) { q.seen = examine(t, q) || 'Nothing more to see.'; keep(t); t.emit('state'); } }]]),
