@@ -22,7 +22,7 @@ import { askFirst, offWhy, allowSettings } from '../table/allowpane.js';
 import { tokenMeant } from '../table/now.js';
 import { tidOf, reactionSpent, isOut, captives, isLost, activeKey } from '../table/encounter.js';
 import * as bgm from './bg.js';
-import { SAMPLES, sampleMap } from './samples.js';
+import { SAMPLES, CATEGORIES, sampleMap } from './samples.js';
 import { carriedBy, isAlly, plainName, foundAs } from '../table/npc.js';
 import { lettersFor } from '../table/initials.js';
 import { tokenBar } from '../table/hppane.js';
@@ -369,8 +369,8 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
   if (isDM) {
     const sz = $('select', { 'aria-label': 'New map size', onchange: () => { st.newSize = +sz.value; } }, ...[10, 15, 20, 30, 40].map(n => $('option', { value: n, ...(n === (st.newSize || 10) ? { selected: true } : {}) }, `${n}x${n}`))); sz.value = String(st.newSize || 10);   /* a re-render must not snap the size back to 10 (run 10 P2) */
     tools.push($('div', { class: 'row' }, sz, $('button', { class: 'small', onclick: () => { if (m && !st.confirmNew) { st.confirmNew = true; setTimeout(() => { st.confirmNew = false; redo(); }, 5000); return redo(); } st.confirmNew = false; const n = +sz.value, nm = makeMap(n, n); nm.unrevealed = []; nm.secret = []; nm.label = ''; st.local = nm; saveLocal(t, nm); redo(); bring('.mapscroll'); } }, m ? (st.confirmNew ? 'Replace this map? Tap again' : 'New map') : 'Create map')));
-    /* premade sample maps (PD-335): three indoor, three outdoor; same replace-confirm as New map */
-    { const sp = $('select', { 'aria-label': 'Sample map', onchange: () => { st.sampleId = sp.value; redo(); } }, $('option', { value: '' }, 'Sample map…'), ...['indoor', 'outdoor'].map(w => $('optgroup', { label: w === 'indoor' ? 'Indoor' : 'Outdoor' }, ...SAMPLES.filter(x => x.where === w).map(x => $('option', { value: x.id }, x.name)))));
+    /* premade sample maps (PD-335), grouped by category (PD-453); same replace-confirm as New map */
+    { const sp = $('select', { 'aria-label': 'Sample map', onchange: () => { st.sampleId = sp.value; redo(); } }, $('option', { value: '' }, 'Sample map…'), ...CATEGORIES.map(c => $('optgroup', { label: c }, ...SAMPLES.filter(x => x.category === c).map(x => $('option', { value: x.id }, x.name)))));
       sp.value = st.sampleId || '';
       const smp = SAMPLES.find(x => x.id === st.sampleId);
       tools.push($('div', { class: 'row' }, sp, $('button', { class: 'small', 'aria-label': 'Use sample map', onclick: () => { const smp = SAMPLES.find(x => x.id === st.sampleId); if (!smp) { st.hint = 'Pick a sample map from the list first.'; redo(); return; } if (m && !st.confirmSample) { st.confirmSample = true; setTimeout(() => { st.confirmSample = false; redo(); }, 5000); return redo(); } st.confirmSample = false; useSample(t, smp); st.hint = `${smp.note} It starts dark apart from the way in; the party reveals the rest by sight. Reveal all shows everything.`; redo(); bring('.mapscroll'); } }, m && st.confirmSample ? 'Replace this map? Tap again' : 'Use sample')));
