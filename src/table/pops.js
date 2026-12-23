@@ -1,6 +1,7 @@
 /* PD-432: a number that pops over a token when it is hurt (-4) or healed (+2), then drifts up like smoke. The DM's device sees every change of HP, whatever caused it
-   (attack, spell, hand edit, potion, the player's own sheet), and tells the table how much and where; never the totals, and never how much a monster heals (owner, 2026-12-22): that is a plus sign without a number. */
+   (attack, spell, hand edit, potion, the player's own sheet), and tells the table how much and where; never the totals, and how much a monster heals only when the house rule says so (allow.js HEALS): else it is a plus sign without a number, or nothing. */
 import { seen } from '../map/grid.js';
+import { healRule } from './allow.js';
 
 /** HP of each token on the board, from what the DM's device holds: monster rows, the public cards of the characters, allies. */
 export function hpNow(g, rows = []) {
@@ -14,8 +15,8 @@ export function hpNow(g, rows = []) {
 /** What changed since `was`. A token seen for the first time, or with another maximum (a new creature of the same name), says nothing. */
 export const hpChanges = (was, now) => Object.entries(now).filter(([k, h]) => was[k] && was[k].max === h.max && was[k].cur !== h.cur).map(([k, h]) => ({ key: k, n: h.cur - was[k].cur }));
 
-/** What the table may know of a change: the number of a monster's healing never leaves the DM's device. */
-export const publicPop = c => c.key[0] === 'm' && c.n > 0 ? { key: c.key, up: true } : c;
+/** What the table may know of a change, or null: unless `rule` is 'number', the number of a monster's healing never leaves the DM's device. */
+export const publicPop = (c, rule = 'sign') => c.key[0] !== 'm' || c.n < 0 || rule === 'number' ? c : rule === 'none' ? null : { key: c.key, up: true };
 
 const kept = { room: null, hp: null, last: null };
 const roomOf = t => String((t.meta && t.meta.roomId) || '');
@@ -23,9 +24,9 @@ const enter = t => { const r = roomOf(t); if (kept.room !== r) { kept.room = r; 
 /** The DM's device: compare and tell. */
 export function tickPops(t, g, pd) {
   enter(t); if (!g.enc) { kept.hp = null; return; }
-  const now = hpNow(g, (((pd || {}).bag || {}).init || {}).rows || []), list = kept.hp ? hpChanges(kept.hp, now) : [];
+  const now = hpNow(g, (((pd || {}).bag || {}).init || {}).rows || []), list = kept.hp ? hpChanges(kept.hp, now).map(c => publicPop(c, healRule(g))).filter(Boolean) : [];
   kept.hp = { ...(kept.hp || {}), ...now };   // a token off the board for a moment keeps its last number
-  if (list.length) t.submit('g/pop', { list: list.map(publicPop).map(c => ({ ...c, x: g.pos[c.key].x, y: g.pos[c.key].y, sz: g.pos[c.key].sz || 1 })) });
+  if (list.length) t.submit('g/pop', { list: list.map(c => ({ ...c, x: g.pos[c.key].x, y: g.pos[c.key].y, sz: g.pos[c.key].sz || 1 })) });
 }
 /** A device that is not the DM's: what it remembers goes stale, and would be told again as news if the role came back. */
 export const forgetPops = () => { kept.hp = null; };

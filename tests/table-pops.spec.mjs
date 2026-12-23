@@ -1,6 +1,6 @@
 // PD-432: a number pops over a token that is hurt or healed, on every device that can see it.
 import { test, expect } from './helpers/app.mjs';
-import { twoPlayers, until } from './helpers/table.mjs';
+import { twoPlayers, until, openMore } from './helpers/table.mjs';
 import { hpNow, hpChanges, publicPop } from '../src/table/pops.js';
 
 test('@quick changes are told once, as differences; a newcomer says nothing', () => {
@@ -8,7 +8,8 @@ test('@quick changes are told once, as differences; a newcomer says nothing', ()
   const now = hpNow(g, [{ name: 'Orc 1', hp: { cur: 9, max: 15 } }]);
   expect(hpChanges({ 'm:Orc 1': { cur: 15, max: 15 }, 'c:a': { cur: 3, max: 9 }, 'n:Bram': { cur: 0, max: 9 } }, now)).toEqual([{ key: 'm:Orc 1', n: -6 }, { key: 'c:a', n: 2 }]);
   expect(hpChanges({ 'm:Orc 1': { cur: 3, max: 7 } }, now)).toEqual([]);   // another creature under the same name
-  expect([{ key: 'm:Orc 1', n: 17 }, { key: 'm:Orc 1', n: -6 }, { key: 'c:a', n: 2 }].map(publicPop)).toEqual([{ key: 'm:Orc 1', up: true }, { key: 'm:Orc 1', n: -6 }, { key: 'c:a', n: 2 }]);   // how much a monster heals stays with the DM
+  expect([{ key: 'm:Orc 1', n: 17 }, { key: 'm:Orc 1', n: -6 }, { key: 'c:a', n: 2 }].map(c => publicPop(c))).toEqual([{ key: 'm:Orc 1', up: true }, { key: 'm:Orc 1', n: -6 }, { key: 'c:a', n: 2 }]);   // how much a monster heals stays with the DM
+  const orc = { key: 'm:Orc 1', n: 17 }; expect([publicPop(orc, 'number'), publicPop(orc, 'none'), publicPop({ ...orc, n: -6 }, 'none')]).toEqual([orc, null, { ...orc, n: -6 }]);   // the house rule
 });
 
 test('damage to a monster and healing of a character pop over their tokens for DM and player', async ({ app, page, context }) => {
@@ -24,6 +25,10 @@ test('damage to a monster and healing of a character pop over their tokens for D
   for (const p of [page, b]) await expect.poll(() => p.evaluate(() => window.__pops)).toContain('m:Orc 1 -6');
   await hit(page, 'm:Orc 1', 'Heal', 5); await page.locator('#tabledrawer canvas[data-map]').scrollIntoViewIfNeeded(); for (const p of [page, b]) await expect.poll(() => p.evaluate(() => window.__pops)).toContain('m:Orc 1 +');
   expect(await b.evaluate(() => { const g = window.__pdTable.view().game; return { told: g.elog.at(-1), pop: g.pops.at(-1).list[0] }; })).toMatchObject({ told: 'Orc 1 looks better.', pop: { key: 'm:Orc 1', up: true } }); expect(await b.evaluate(() => window.__pdTable.view().game.pops.at(-1).list[0].n)).toBeUndefined();
+  // the DM changes the house rule, on the screen
+  await openMore(page, 'tools'); await page.locator('[data-allowset] > summary').click(); const rule = v => page.getByLabel('When a monster heals, players see').selectOption(v), pops = () => b.evaluate(() => { const g = window.__pdTable.view().game; return [g.pops.at(-1).id, g.elog.join('|')]; });
+  await rule('none'); await until(b, () => (window.__pdTable.view().game.allow || {}).heal === 'none'); const quiet = await pops(); await hit(page, 'm:Orc 1', 'Heal', 1); await page.waitForTimeout(1500); expect(await pops()).toEqual(quiet);
+  await rule('number'); await until(b, () => window.__pdTable.view().game.allow.heal === 'number'); await hit(page, 'm:Orc 1', 'Damage', 4); await until(b, () => window.__pdTable.view().game.pops.at(-1).list[0].n === -4); await hit(page, 'm:Orc 1', 'Heal', 3); await until(b, () => { const g = window.__pdTable.view().game; return g.pops.at(-1).list[0].n === 3 && g.elog.at(-1) === 'Orc 1 regains 3 HP.'; });
   await hit(b, 'c:thorn', 'Heal', 2);
   for (const p of [page, b]) await expect.poll(() => p.evaluate(() => window.__pops)).toContain('c:thorn +2');
   await b.screenshot({ path: 'test-results/shots/pd432-pops.png' });

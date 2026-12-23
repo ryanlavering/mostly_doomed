@@ -1,6 +1,6 @@
 /* PD-425: asking the DM first, on screen. askFirst() stands before a player's action; tickAllow() runs the countdown on the DM's device and carries out the answer on the asker's;
    renderAllow() is the card in the strip; allowSettings() the DM's "Advanced table rules". Rules: src/table/allow.js. */
-import { ruleOf, pending, counting, cleanAllow, TYPES, MODES, SECS_MAX, WHY_MAX, SWITCHED_OFF } from './allow.js';
+import { ruleOf, pending, counting, cleanAllow, healRule, HEALS, TYPES, MODES, SECS_MAX, WHY_MAX, SWITCHED_OFF } from './allow.js';
 import { nameOf } from './now.js';
 import { stripNote } from './nowpane.js';
 import { RES, resText } from './result.js';
@@ -125,6 +125,7 @@ export function allowSettings({ t, g, $ }) {
     $('label', { class: 'row' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': 'Ask me before players act', onchange: ev => put({ on: ev.target.checked }) }, c.on ? { checked: '' } : {})), $('span', {}, 'Ask me before players act')),
     $('label', { class: 'row' }, $('span', {}, 'Countdown'), sel('Countdown', [...Array.from({ length: SECS_MAX }, (_, i) => [i + 1, `${i + 1} s, then it is allowed`]), [0, 'none: always wait for me']], c.secs, v => put({ secs: +v }), !c.on && c.res === 'off')),
     $('label', { class: 'row' }, $('span', {}, 'Results in a fight'), sel('Results in a fight', Object.entries(RES), c.res, v => put({ res: v }))),
+    $('label', { class: 'row' }, $('span', {}, 'When a monster heals, players see'), sel('When a monster heals, players see', Object.entries(HEALS), healRule(g), v => put({ heal: v }))),
     ...Object.entries(TYPES).map(([id, ty]) => $('div', { class: 'allowrow' }, $('b', {}, ty.name), ...[['free', 'Exploring'], ['fight', 'In a fight']].map(([w, l]) => $('label', {}, l + ' ', sel(`${ty.name}: ${l.toLowerCase()}`, modes, c.rules[id][w], v => put({ rules: { ...c.rules, [id]: { ...c.rules[id], [w]: v } } }), !c.on))))),
     $('small', { class: 'muted' }, 'Bots, monsters and your own characters are never asked about, nor are death saves and reactions. A written request to you always waits.'));
 }
