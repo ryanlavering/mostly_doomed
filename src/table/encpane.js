@@ -6,6 +6,8 @@ import { lockBonus } from './locks.js';
 import { hpControl, hpOf, hpBar } from './hppane.js';
 import { applyEffect, rollDice } from './botrun.js';
 import { askCheck } from './triespane.js';
+import { askFirst, offWhy } from './allowpane.js';
+import { ruleOf } from './allow.js';
 import { stanceWords, stanceOf } from './stance.js';
 import { TABLE_CONDS, marksOn } from './conds.js';
 import { takeRest } from './restpane.js';
@@ -156,20 +158,20 @@ export function renderEnc({ table: t, g, me, isDM, $ }) {
   const mineTok = Object.keys(g.pos).filter(k => k[0] === 'c' && (isDM || mineKey(g, me, k))), near = l => mineTok.find(k => Math.max(Math.abs(g.pos[k].x - l.x), Math.abs(g.pos[k].y - l.y)) <= (g.pos[k].sz || 1));
   const openLook = l => (g.exams || []).some(x => x.item === l.id);
   const freeBtn = (l, k) => {
-    const fight = e.phase === 'combat' && l.kind === 'npc', act = fight && e.order[e.turn], by = fight ? (mineTok.includes(act) && Math.max(Math.abs(g.pos[act].x - l.x), Math.abs(g.pos[act].y - l.y)) <= (g.pos[act].sz || 1) ? act : null) : k, spent = by && fight && (e.acts[by] || {}).action, why = fight && !by ? 'On the turn of a character next to them' : spent ? 'The action is already used' : '';
-    return $('button', Object.assign({ class: 'small', title: why || (fight ? 'Uses the action' : ''), onclick: () => t.submit('g/take', { id: l.id, key: by }) }, why ? { disabled: '' } : {}), l.kind === 'npc' ? (fight ? 'Free (action)' : 'Free') : 'Take');
+    const fight = e.phase === 'combat' && l.kind === 'npc', act = fight && e.order[e.turn], by = fight ? (mineTok.includes(act) && Math.max(Math.abs(g.pos[act].x - l.x), Math.abs(g.pos[act].y - l.y)) <= (g.pos[act].sz || 1) ? act : null) : k, spent = by && fight && (e.acts[by] || {}).action, why = fight && !by ? 'On the turn of a character next to them' : spent ? 'The action is already used' : offWhy(g, 'object', isDM);
+    return $('button', Object.assign({ class: 'small', title: why || (fight ? 'Uses the action' : ''), onclick: () => askFirst(t, { type: 'object', key: by, text: `${who(by)}: ${l.kind === 'npc' ? 'free' : 'take'} ${l.label}` }, () => t.submit('g/take', { id: l.id, key: by })) }, why ? { disabled: '' } : {}), l.kind === 'npc' ? (fight ? 'Free (action)' : 'Free') : 'Take');
   };
   const handsFull = k => { const pd = host(); if (!pd || !pd.handsOf || k[0] !== 'c') return false; return (pd.handsOf(k.slice(2)) || []).filter(x => x.state === 'held').reduce((n, x) => n + (x.need || 1), 0) >= 2; };   // carrying someone takes a hand (run 9); a sheet on another device is not known here
   const sip = k => {   // a healing potion between fights (run 11): only on the device that holds the sheet, and only when hurt
     const pd = host(), cid = k.slice(2), find = () => pd && ((pd.bag || {}).characters || []).find(c => c.id === cid), ch = find(), hp = () => { const c = find(); return c.hp.cur ?? c.hp.max; };   // looked up each time: using an item replaces the record
     if (!ch || !ch.hp || !mineTok.includes(k) || isOut(g, k) || !pd.hasPotion || !pd.hasPotion(cid) || hp() >= ch.hp.max) return null;
-    return $('button', { class: 'small', 'data-sip': k, onclick: () => { const was = hp(); if ((pd.drinkPotion(cid) || {}).ok) t.submit('g/eact', { key: k, act: 'action', did: 'potion', n: Math.max(0, hp() - was) }); t.emit('state'); } }, 'Drink potion');
+    return $('button', { class: 'small', 'data-sip': k, onclick: () => askFirst(t, { type: 'aid', key: k, text: `${who(k)}: drink a potion` }, () => { const was = hp(); if ((pd.drinkPotion(cid) || {}).ok) t.submit('g/eact', { key: k, act: 'action', did: 'potion', n: Math.max(0, hp() - was) }); t.emit('state'); }) }, 'Drink potion');
   };
   const give = to => {   // a potion for a hurt companion beside you, between fights (run 14, 016)
     const pd = host(), hp = hpOf(g, to, pd, me, isDM); if (!pd || !pd.hasPotion || !pd.giveAwayPotion || !hp || hp.cur >= hp.max || ((g.dying || {})[to] || {}).st === 'dead') return null;
     const p = g.pos[to], from = mineTok.find(k => { const q = g.pos[k]; return k !== to && !isOut(g, k) && ((pd.bag || {}).characters || []).some(c => c.id === k.slice(2)) && pd.hasPotion(k.slice(2)) && Math.max(Math.abs(p.x - q.x), Math.abs(p.y - q.y)) <= 1; }); if (!from) return null;
     const say = text => isDM ? t.submit('g/elog', { text }) : t.submit('g/roll', { roll: { label: text.slice(0, 60), notation: 'bot', total: 0, faces: [], detail: text.slice(0, 120) } });
-    return $('button', { class: 'small', 'data-give': to, title: `From ${who(from)}, who is next to them`, onclick: () => { if (!(pd.giveAwayPotion(from.slice(2)) || {}).ok) return; const n = rollDice('2d4+2'); applyEffect(t, t.view().game, to, { heal: n }, pd, `${who(from)} gives ${who(to)} a healing potion (${n} HP)`, say, isDM); t.emit('state'); } }, `Potion from ${who(from)}`);
+    return $('button', { class: 'small', 'data-give': to, title: `From ${who(from)}, who is next to them`, onclick: () => askFirst(t, { type: 'aid', key: from, text: `${who(from)}: give ${who(to)} a potion` }, () => { if (!(pd.giveAwayPotion(from.slice(2)) || {}).ok) return; const n = rollDice('2d4+2'); applyEffect(t, t.view().game, to, { heal: n }, pd, `${who(from)} gives ${who(to)} a healing potion (${n} HP)`, say, isDM); t.emit('state'); }) }, `Potion from ${who(from)}`);
   };
   const allyRows = e.phase !== 'combat' ? [] : Object.entries(g.npcs || {}).map(([nk, n]) => {   // rescued captives while the fight goes on (PD-363)
     const act = e.order[e.turn], out = !!e.down[nk], mineAct = mineTok.includes(act), next = !n.by && g.pos[nk] && mineAct && Math.max(Math.abs(g.pos[act].x - g.pos[nk].x), Math.abs(g.pos[act].y - g.pos[nk].y)) <= (g.pos[act].sz || 1);
@@ -184,7 +186,7 @@ export function renderEnc({ table: t, g, me, isDM, $ }) {
   const foundRows = (g.found || []).slice(-4).map(f => $('div', { class: 'st' }, `${f.by || 'Someone'} ${f.kind === 'npc' ? 'freed' : 'took'} ${f.label}`));
   const kids = [$('div', { class: 'between' }, $('h2', {}, e.phase === 'combat' ? `Round ${e.round}` : 'Encounter'), $('span', { class: 'badge' }, e.phase === 'free' ? 'free movement' : e.phase === 'rolling' ? 'rolling initiative' : 'combat'))];
   if (e.phase === 'free') {
-    kids.push($('p', { class: 'muted' }, e.queue.length ? 'Queued moves, oldest first:' : 'Move your token on the board; the DM releases each move. Bots move by themselves.'));
+    kids.push($('p', { class: 'muted' }, e.queue.length ? 'Queued moves, oldest first:' : `Move your token on the board; ${g.allow && ruleOf(g, 'move') !== 'wait' ? 'it goes unless the DM stops it' : 'the DM releases each move'}. Bots move by themselves.`));
     for (const q of e.queue) kids.push($('div', { class: 'prow' }, $('div', { class: 'nm' }, `${who(q.key)} to ${q.path[q.path.length - 1].x},${q.path[q.path.length - 1].y}`),
       isDM ? $('button', { class: 'small', onclick: () => t.submit('g/unqueue', { id: q.id }) }, 'Retract') : null));   // a player retracts from the Now strip
     for (const k of Object.keys(g.pos).filter(x => x[0] === 'c')) { const [hpb, hpe] = hpControl({ table: t, g, me, isDM, pd: host(), $ }, k); if (hpb) kids.push($('div', { class: 'prow' }, $('div', { class: 'nm' }, who(k)), sip(k), give(k), hpb)); if (hpe) kids.push(hpe); }   // HP from the table (PD-357)
@@ -239,6 +241,7 @@ export const tellTimes = msgs => msgs.reduce((out, m) => { const o = out[out.len
 /** PD-346: doors next to my characters (open, close, try the lock) and a search for secret doors; the DM's device settles each request. */
 export function renderDoors({ table: t, g, me, isDM, $ }) {
   if (!g.map) return null;
+  const off = offWhy(g, 'object', isDM);   // PD-425
   const toks = Object.keys(g.pos).filter(k => k[0] === 'c' && !isOut(g, k) && (isDM || mineKey(g, me, k))), rows = [], pending = new Set((g.dreq || []).map(r => r.key + r.act + r.x + r.y));
   for (const k of toks) {
     const p = g.pos[k], who = nameOf(g, k);
@@ -248,7 +251,7 @@ export function renderDoors({ table: t, g, me, isDM, $ }) {
       const blocked = act === 'close' && Object.values(g.pos).some(q => x >= q.x && x < q.x + (q.sz || 1) && y >= q.y && y < q.y + (q.sz || 1));   // someone stands in the doorway: it cannot be shut
       const noAct = act === 'unlock' && g.enc && g.enc.phase === 'combat' && (activeKey(g) !== k || !!(g.enc.acts[k] || {}).action);
       rows.push($('div', { class: 'prow' }, $('div', { class: 'nm' }, `${who}: ${kind === 'D' ? 'closed door' : kind === 'O' ? 'open door' : 'locked door'} at ${x},${y}`),
-        $('button', { class: 'small', disabled: blocked || noAct || pending.has(k + act + x + y) ? '' : null, title: blocked ? 'Someone is standing in the doorway' : noAct ? 'Picking a lock takes your action, on your turn' : null, onclick: () => t.submit('g/dreq', { key: k, act, x, y, ...(act === 'unlock' ? { mod: lockBonus((host() || {}).bag, k) } : {}) }) }, act === 'open' ? 'Open' : act === 'close' ? (blocked ? 'Close (occupied)' : 'Close') : 'Try the lock')));
+        $('button', { class: 'small', disabled: blocked || noAct || off || pending.has(k + act + x + y) ? '' : null, title: blocked ? 'Someone is standing in the doorway' : noAct ? 'Picking a lock takes your action, on your turn' : off || null, onclick: () => askFirst(t, { type: 'object', key: k, text: `${who}: ${act} the door at ${x},${y}` }, () => t.submit('g/dreq', { key: k, act, x, y, ...(act === 'unlock' ? { mod: lockBonus((host() || {}).bag, k) } : {}) })) }, act === 'open' ? 'Open' : act === 'close' ? (blocked ? 'Close (occupied)' : 'Close') : 'Try the lock')));
     }
   }
   const search = toks.length ? $('div', { class: 'row' }, ...toks.map(k => $('button', { class: 'small', disabled: pending.has(k + 'search' + g.pos[k].x + g.pos[k].y) ? '' : null, onclick: () => t.submit('g/dreq', { key: k, act: 'search' }) }, toks.length > 1 ? `${nameOf(g, k)} searches` : 'Search for secret doors'))) : null;

@@ -1,7 +1,7 @@
 ---
 id: PD-425
 title: 'The DM sees each declared move: Allow, Wait or Deny, with Allow on a countdown'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-22T23:20:00Z'
 labels:
@@ -13,7 +13,7 @@ ordinal: 726000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Owner's idea, 2026-12-22, as recorded by the playtest session (issues/F1-dm-allow-wait-deny.md). The owner has made three choices, below, but has not said to build it. Everything under "Proposal" is the playtest session's and not confirmed.
+Owner's idea, 2026-12-22, as recorded by the playtest session (issues/F1-dm-allow-wait-deny.md). The owner made three choices, below, and on 2026-12-22 gave the go-ahead to build it after the handover replay (done).
 
 ### Decided
 
@@ -76,3 +76,22 @@ Suggested start values. They concern the question before the action; the result 
 - One global switch turns all of it off (then everything is "at once"), for quick games and tests.
 - The exact start values are a proposal; try them in a playtest scene with a DM phone and a player phone.
 <!-- SECTION:DESCRIPTION:END -->
+
+## Implementation Notes
+
+### Built 2026-12-22: parts 1 and 3 (asking before the action, and the advanced table rules)
+- `src/table/allow.js` (rules, no DOM): `g.allow` = the DM's settings, `g.decl` = what players have declared; ops `g/allowset`, `g/decl`, `g/declans`, `g/declx`. `src/table/allowpane.js`: `askFirst()` stands before each player action, `tickAllow()` runs the countdown, `renderAllow()` is the card in the strip's fixed-size message box, `allowSettings()` is "Advanced table rules" in Map tools.
+- The action itself waits on the player's device and runs after the answer, so no die is rolled and nothing is spent before it. If the turn has passed by then, nothing happens and the player is told.
+- Queued moves outside a fight keep their queue; the same card answers them. "Next move" is only shown when the rules are not in use.
+- One countdown runs at a time; others wait their turn. A held one does not block the rest.
+- When the DM's phone is gone, the player's device goes on 5 s after the countdown. Never for something held, or when the rule is to wait.
+- On by default at a real table. Off on the test transport (`tablenet=loopback`) unless `pd.table.allow` is saved in local storage, so playtest scripts are not slowed.
+
+### Choices to confirm
+- Everything off = every move goes at once (before, the DM released each move by hand).
+- Not asked about: examining a captive or reward, searching for doors, drawing and stowing weapons. Written requests always wait, so they have no row.
+- The rules are a habit of the app, not a lock: a changed client could skip the question.
+
+### Not built yet
+- Part 2: the DM accepts or changes the result before players get it.
+- A two-phone playtest scene for the start values.

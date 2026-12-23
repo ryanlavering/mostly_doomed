@@ -1,0 +1,63 @@
+/* PD-425: the DM is asked before a player's action happens: Allow (on a countdown), Wait or Deny. Pure (no DOM).
+   g.allow = undefined | {on, secs, rules: {type: {free, fight}}}   the DM's choice; undefined = nobody asks, and the DM releases queued moves by hand (as before PD-425).
+     rule: 'once' at once | 'count' allowed when the countdown ends | 'wait' for the DM | 'deny' switched off. secs 0 = a countdown never ends by itself.
+   g.decl = [{id, a, key, type, text, st: 'ask'|'hold'|'ok'|'no', why}]   one per member. The action itself stays on the asker's device (allowpane.js) and runs there once the answer is 'ok', so nothing is rolled or spent before.
+   A move in free movement is not declared: it already waits in g.enc.queue, and the same answers go to it there. */
+const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
+const plain = (v, n) => typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n) : '';
+export const TEXT_MAX = 120, WHY_MAX = 80, SECS_MAX = 10;
+export const MODES = {once: 'Allow at once', count: 'Countdown', wait: 'Wait for the DM', deny: 'Deny'};
+/** The action types with their name and start values. Ending a turn, standing up, death saves and reactions are never asked about; a free-text request always waits for the DM. */
+export const TYPES = {
+  move:   {name: 'Move', free: 'count', fight: 'once'},
+  basic:  {name: 'Dash, Disengage, Dodge, Hide, Help, Break free, Ready', free: 'once', fight: 'once'},
+  attack: {name: 'Attack, spell that harms', free: 'count', fight: 'once'},
+  aid:    {name: 'Heal, potion, other spells', free: 'once', fight: 'once'},
+  object: {name: 'Open a door, take loot, free a captive', free: 'count', fight: 'once'},
+  friend: {name: 'Harm a party member or an ally', free: 'wait', fight: 'wait'},
+};
+export const SWITCHED_OFF = 'The DM has switched this off.';
+/** The settings, with everything unknown put right. */
+export function cleanAllow(v) {
+  v = isObj(v) ? v : {}; const r = isObj(v.rules) ? v.rules : {}, one = (t, w) => isObj(r[t]) && Object.hasOwn(MODES, r[t][w]) ? r[t][w] : TYPES[t][w];
+  return {on: v.on !== false, secs: Number.isInteger(v.secs) && v.secs >= 0 && v.secs <= SECS_MAX ? v.secs : 3, rules: Object.fromEntries(Object.keys(TYPES).map(t => [t, {free: one(t, 'free'), fight: one(t, 'fight')}]))};
+}
+/** What happens to an action of this type now. Before the encounter starts nothing is asked. */
+export function ruleOf(g, type) {
+  const c = g.allow; if (!c || !c.on || !g.enc || !TYPES[type]) return 'once';
+  return c.rules[type][g.enc.phase === 'combat' ? 'fight' : 'free'];
+}
+/** What waits for the DM, oldest first: declared actions, then the players' queued moves. `secs` = the countdown (0 = at once), null = until the DM answers. Bots' and the DM's own moves are not asked about. */
+export function pending(g, dm, nameOf = k => k) {
+  if (!g.allow) return [];
+  const secs = (type, held) => { const r = ruleOf(g, type); return held ? null : r === 'once' ? 0 : r === 'count' && g.allow.secs ? g.allow.secs : null; };
+  const bot = k => Object.values(g.cards || {}).some(c => !c.away && c.bot && 'c:' + c.card.cid === k);
+  return [...(g.decl || []).filter(x => x.st === 'ask' || x.st === 'hold').map(x => ({id: x.id, a: x.a, key: x.key, type: x.type, text: x.text, secs: secs(x.type, x.st === 'hold')})),
+    ...((g.enc && g.enc.phase === 'free' && g.enc.queue) || []).filter(q => q.a !== dm && !bot(q.key)).map(q => { const p = q.path[q.path.length - 1]; return {id: q.id, a: q.a, key: q.key, type: 'move', move: true, text: `${nameOf(q.key)}: move to ${p.x},${p.y}`, secs: secs('move', q.hold)}; })];
+}
+/** The one the countdown runs for: one at a time, so that none slips past unseen. */
+export const counting = list => list.find(x => x.secs !== null) || null;
+
+export function reduceAllow(g, op, ctx, h) {   // h: {dm, owns, release(g, id)}
+  const d = isObj(op.d) ? op.d : {}, a = op.a, isDM = a === h.dm, list = g.decl || [];
+  switch (op.k) {
+    case 'g/allowset': return isDM ? {...g, allow: cleanAllow(d)} : g;
+    case 'g/decl': {
+      const text = plain(d.text, TEXT_MAX);
+      if (isDM || !g.allow || !g.allow.on || !g.enc || !text || !Object.hasOwn(TYPES, d.type) || ruleOf(g, d.type) === 'deny' || typeof d.key !== 'string' || !h.owns(g, a, d.key) || list.some(x => x.a === a && x.st !== 'no')) return g;
+      return {...g, decl: [...list.filter(x => x.a !== a), {id: a + ':' + op.s, a, key: d.key, type: d.type, text, st: 'ask'}]};
+    }
+    case 'g/declans': {   // the DM's answer. When the DM's phone is gone the asker's device ends the countdown itself: `ok` only, and never for what the DM holds
+      const act = d.act, q = ((g.enc && g.enc.queue) || []).find(x => x.id === d.id), x = q ? null : list.find(y => y.id === d.id && (y.st === 'ask' || y.st === 'hold')), it = q || x;
+      if (!it || !g.allow || !['ok', 'hold', 'no'].includes(act)) return g;
+      if (!isDM && !(act === 'ok' && it.a === a && !g.halt && (pending(g, h.dm).find(y => y.id === d.id) || {secs: null}).secs !== null)) return g;
+      const no = o => ({...o, st: 'no', why: plain(d.why, WHY_MAX)});
+      if (x) return x.st === act ? g : {...g, decl: list.map(y => y === x ? (act === 'no' ? no(x) : {...x, st: act}) : y)};
+      if (act === 'ok') return h.release(g, d.id);
+      if (act === 'hold') return q.hold ? g : {...g, enc: {...g.enc, queue: g.enc.queue.map(y => y === q ? {...q, hold: true} : y)}};
+      return {...g, enc: {...g.enc, queue: g.enc.queue.filter(y => y !== q)}, ...(list.some(y => y.a === q.a && y.st !== 'no') ? {} : {decl: [...list.filter(y => y.a !== q.a), no({id: q.id, a: q.a, key: q.key, type: 'move', text: ''})]})};
+    }
+    case 'g/declx': return list.some(x => x.id === d.id && x.a === a) ? {...g, decl: list.filter(x => x.id !== d.id)} : g;   // taken back, done, or a refusal that was read
+    default: return undefined;
+  }
+}

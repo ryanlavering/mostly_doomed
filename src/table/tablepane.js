@@ -27,6 +27,7 @@ import { allySave, isAlly } from './npc.js';
 import { damageRow } from './spellpane.js';
 import { renderVote, renderAsk } from './votepane.js';
 import { renderNow, stripNote } from './nowpane.js';
+import { tickAllow, asksDM } from './allowpane.js';
 import { packSheets, takeSheets, sendHome } from './handover.js';
 import { registerGuard } from './hands.js';
 import { initials, lettersFor } from './initials.js';
@@ -52,6 +53,7 @@ const CSS = `
 @media (max-width:600px),(pointer:coarse){#tabledrawer button,#tabledrawer select{min-height:44px}#tabledrawer button.small{padding:0 12px}#tabledrawer .row{gap:8px}}   /* phone touch targets (v5.3 friction F-7) */
 #tabledrawer[data-mode=design]{--gt-bg:#241d10;border-left-color:#c8963c}#tabledrawer[data-mode=design] [data-now]{border-bottom-color:#c8963c}#tabledrawer [data-now] .modebadge{font-weight:700;letter-spacing:.04em;text-transform:uppercase;font-size:11px}#tabledrawer[data-mode=design] [data-now] .modebadge{background:#c8963c;color:#1a1405}#tabledrawer[data-mode=play] [data-now] .modebadge{background:#2f6b4a;color:#fff}
 #tabledrawer details.addbag>summary{display:flex;align-items:center;gap:8px;cursor:pointer}#tabledrawer details.addbag>summary .between{flex:1}#tabledrawer details.addbag>summary h2{margin:0}#tabledrawer details.addbag .botrow{flex-basis:100%}
+#tabledrawer .askrow{display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center;margin-bottom:4px}#tabledrawer .askrow>span{flex:1 1 100%}#tabledrawer .askrow input{flex:1 1 8em;min-width:0}#tabledrawer .askrow b{font-variant-numeric:tabular-nums}#tabledrawer .allowrow{display:grid;grid-template-columns:1fr 1fr;gap:2px 8px;margin:6px 0}#tabledrawer .allowrow b{grid-column:1/-1}#tabledrawer .allowrow select{width:100%;min-width:0}
 #tabledrawer [data-now]{position:sticky;top:0;z-index:5;background:var(--gt-bg);border-bottom:1px solid var(--gt-line);padding:6px 0 8px;margin-bottom:8px}#tabledrawer .nowline{display:flex;align-items:center;gap:8px;min-height:44px}#tabledrawer .nowtext{flex:1;min-width:0;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.25;overflow-wrap:anywhere;font-weight:600}#tabledrawer .nowcorner{flex:none;min-width:48px;min-height:44px;padding:0 12px;font-size:1rem}#tabledrawer .nowhand{margin-top:6px;align-items:center}#tabledrawer .nowhand span{flex:1}#tabledrawer .nowbtns{display:flex;gap:8px;margin-top:6px}#tabledrawer .nowbtns button{flex:1 1 0;min-height:44px}#tabledrawer .nowwait{margin-top:6px}#tabledrawer .nowmsg{height:5.6em;overflow-y:auto;overscroll-behavior:contain;margin:4px 0;line-height:1.4;font-size:.9rem}#tabledrawer .nowmsg p{margin:0}#tabledrawer .nowmsg:has(.nowlast.all){height:12em}#tabledrawer .mapstatus,#tabledrawer .card,#tabledrawer canvas,#tabledrawer details.more{scroll-margin-top:140px}   /* scrolled-to things must land below the sticky strip */
 #tabledrawer details.more{border:1px solid var(--gt-line);border-radius:10px;margin:0 0 10px;padding:0 10px}#tabledrawer details.more>summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600}#tabledrawer details.more[open]>summary{border-bottom:1px solid var(--gt-line);margin-bottom:8px}#tabledrawer details.more .card{border:0;padding-left:0;padding-right:0}
 #tabledrawer .tdhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
@@ -335,7 +337,7 @@ const isDMnow = () => { const v = table.view(); return v.me === (v.game.dm || v.
 function tick() {
   if (!table || !table.active) return;
   syncRoom(table);
-  { const pb = document.getElementById('partybtn'), want = table.active ? (table.view().ready && isDMnow() && handsUp(table.view().game).length ? 'Table ✋' : 'Table') : 'Start game'; if (pb && pb.textContent !== want) pb.textContent = want; }   // once a game exists the button is the way back to it (run-4 R4-4)
+  { const pb = document.getElementById('partybtn'), want = table.active ? (table.view().ready && isDMnow() && handsUp(table.view().game).length ? 'Table ✋' : table.view().ready && isDMnow() && asksDM(table.view()) ? 'Table !' : 'Table') : 'Start game'; if (pb && pb.textContent !== want) pb.textContent = want; }   // once a game exists the button is the way back to it (run-4 R4-4)
   const v = table.view(); if (!v.ready || !pd() || !pd().bag) return;
   const bag = pd().bag, g = v.game, me = v.me, dm = g.dm || v.host;
   try { registerGuard(table, pd()); } catch (e) { console.warn('hand guard', e); }   // PD-365: the sheet follows the table's weapon rule during that character's fight
@@ -355,13 +357,14 @@ function tick() {
   { const ak = activeKey(g), prev = last.active; last.active = ak;
     if (ak && ak !== prev && ak[0] === 'c' && pd().playAs && plays(g, ak, me, { isDM: dm === me }) === 'me') pd().playAs(ak.slice(2));   // R4-3: the Sheet tab shows whose turn it is, when I play them   // PD-342 E4: after my turn, cover the screen for the next person (opt-in: 'Pass the device after my turn')
     if (prev && ak !== prev && LS('pd.table.passafter') === '1' && g.cards[me] && prev === 'c:' + g.cards[me].card.cid) showCover(`Pass the device${ak ? ': ' + (ak[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === ak.slice(2)) || {}).card || {}).name || '' : ak.slice(2)) + ' is up' : ''}`); }
+  tickAllow(table, g, me, dm === me);   // PD-425
   tickHits(table, g, dm === me, pd());   // P17-1
   tickBots(table, g, pd(), last.bots = last.bots || {}, { autoMonsters: autopilotOn(g), mat: !(table.view().members || []).some(m => !m.me && m.online), creep: (g1, k) => creep(table, g1, k), rolled: k => lurkRoll(table.view().game, k), say: (n, own) => { mapNote(n, { quiet: true }); if (dm === me && g.enc && !own) table.submit('g/elog', { text: n }); } });   // PD-342: a character flagged as bot-played is played by the device that holds it (its player's, or the DM's for a seat); the DM device plays monsters
   if (!g.halt) tickBurst(table, g, dm === me, pd());   // PD-371
   tickFx(table, g, me, dm === me, pd()); tickRest(table, g, me, dm === me, pd()); tickLoot(table, g, me, dm === me, pd());   // PD-360: XP for characters this device holds without a person
   if (dm === me && !g.halt && g.enc && g.enc.phase === 'free' && g.enc.queue.length && LS('pd.table.autorelease') !== '0') {   // PD-342: a bot's queued move is released for the DM (a person's is the DM's to release)
-    const q = g.enc.queue[0], e = Object.values(g.cards).find(c => !c.away && 'c:' + c.card.cid === q.key);
-    if (e && e.bot && last.rel !== q.id) { last.rel = q.id; setTimeout(() => { try { const cur = table.view().game; if (cur.enc && cur.enc.queue[0] && cur.enc.queue[0].id === q.id) table.submit('g/qgo', {}); } catch {} }, 600); }
+    const q = g.enc.queue.find(x => !x.hold && (!g.allow || x.a === dm || Object.values(g.cards).some(c => !c.away && c.bot && 'c:' + c.card.cid === x.key))) || g.enc.queue[0], e = Object.values(g.cards).find(c => !c.away && 'c:' + c.card.cid === q.key);
+    if (e && (e.bot || (g.allow && q.a === dm)) && last.rel !== q.id) { last.rel = q.id; setTimeout(() => { try { const cur = table.view().game; if (cur.enc && cur.enc.queue.some(x => x.id === q.id)) table.submit('g/qgo', { id: q.id }); } catch {} }, 600); }
   }
   sendHome(table, dm === me, pd());   // the bots' sheets that came with the DM role go when it does (P29-3)
   if (dm === me) for (const [id, c] of Object.entries(g.cards)) if (c.seat && !c.away) {   // run-1 F5: a seat held by this device is republished when its HP or conditions change, so the table, the strip and snapshots see them (they were frozen at the moment of seating)

@@ -4,6 +4,7 @@ import { takes, areaFor } from './burst.js';
 import { changeHp } from './hppane.js';
 import { rollDice, applyEffect } from './botrun.js';
 import { nameOf } from './now.js';
+import { askFirst } from './allowpane.js';
 import { aimSpell } from '../map/mappane.js';
 
 /** HP a creature has lost, from what the table knows (0 = full; unknown counts as hurt). */
@@ -23,10 +24,11 @@ export function castForm({ t, g, key, s, mem, pd, $, note, done, isDM }) {
   const lv = s.innate || at || s.level, dice = diceAt(s.dice || s.dmg, s, at), aimed = s.kind === 'area', what = [s.kind === 'heal' && `heals ${dice}`, dice && s.kind !== 'heal' && `${dice} ${s.type}`, s.save && `DC ${s.dc} ${s.save.toUpperCase()} save${s.half ? ' for half' : ''}`, aimed && `${s.size} ft ${s.shape}`, costText(s)].filter(Boolean).join(', ');
   const go = () => {
     if (aimed) { done(); aimSpell(t, { ...s, dmg: dice, key, go: () => spend({ t, key, s, at, pd, note }) !== null }); return; }
+    askFirst(t, { type: s.kind === 'heal' || s.kind === 'other' ? 'aid' : 'attack', key, text: `${nameOf(g, key)}: cast ${s.name}${on && on !== key ? ` on ${nameOf(g, on)}` : ''}` }, cast); done(); };
+  const cast = g => {   // with the table as it is when the DM has allowed it
     const n = s.kind === 'heal' ? rollDice(dice) : 0, got = Math.min(n, missing(g, on)); if (spend({ t, key, s, at, pd, note, extra: { ...(on ? { on } : {}), ...(s.kind === 'heal' ? { heal: got } : {}) } }) === null) return;
     if (s.kind === 'heal') applyEffect(t, g, on, { heal: n }, pd, `${nameOf(g, key)}'s ${s.name} heals ${nameOf(g, on)} for ${got}`, () => {}, isDM);
-    else if (s.kind !== 'other') t.submit('g/tpl', { ...areaFor(g.pos[on], { r: 0 }), by: key, spell: s.name, save: s.save, dc: s.dc, on, ...(dice ? { dmg: dice, type: s.type, half: !!s.half } : {}) });
-    done(); };
+    else if (s.kind !== 'other') t.submit('g/tpl', { ...areaFor(g.pos[on], { r: 0 }), by: key, spell: s.name, save: s.save, dc: s.dc, on, ...(dice ? { dmg: dice, type: s.type, half: !!s.half } : {}) }); };
   return $('div', { class: 'palgroup', 'data-group': 'cast' }, $('b', {}, s.name), $('small', { class: 'muted' }, what),
     list.length ? $('div', { class: 'arow' }, $('span', {}, 'On'), sel('Cast on', list.map(x => [x.k, x.k === key ? `yourself${s.kind === 'heal' && !missing(g, x.k) ? ', at full HP' : ''}` : `${nameOf(g, x.k)}${g.dying && g.dying[x.k] ? ' (down)' : ''}, ${x.d} ft${s.kind === 'heal' && !missing(g, x.k) ? ', at full HP' : ''}`]), on, v => { mem.cast = { ...pick, on: v }; })) : null,
     s.slots.length > 1 ? $('div', { class: 'arow' }, $('span', {}, 'With'), sel('Spell slot', s.slots.map(n => [n, `a ${ordinal(n)} level slot`]), at, v => { mem.cast = { ...pick, at: +v }; })) : null,

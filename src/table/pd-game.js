@@ -10,6 +10,7 @@ import { reduceXp } from './xp.js';
 import { reduceNpc, freeInFight, carriedBy, cleanVitals, isDead, vitals } from './npc.js';
 import { reduceRest } from './rest.js';
 import { reduceVote } from './vote.js';
+import { reduceAllow } from './allow.js';
 import { reduceTries } from './tries.js';
 import { cannot, reduceStance, afterSave, standCost, standUp, failsSave, saveLaid } from './stance.js';
 import { runOf } from './conds.js';
@@ -70,6 +71,8 @@ export const game = {
     if (sn !== undefined) return sn;
     const sc = reduceSpells(g, op, ctx, {dm: g.dm || ctx.host, owns, active: activeKey});   // PD-413: casting
     if (sc !== undefined) return sc;
+    const al = reduceAllow(g, op, ctx, {dm: g.dm || ctx.host, owns, release: (g1, id) => game.reduceAll(g1, {...op, a: g.dm || ctx.host, k: 'g/qgo', d: {id}}, ctx)});   // PD-425
+    if (al !== undefined) return al;
     const vt = reduceVote(g, op, ctx, {dm: g.dm || ctx.host});   // PD-362
     if (vt !== undefined) return vt;
     const out = game.reduceBase(g, op, ctx);
@@ -265,7 +268,7 @@ export const game = {
         if (e === undefined) return g;
         const pos = m ? Object.fromEntries(Object.entries(obj(p.pos)).filter(([k, q]) => keyOk(k) && isObj(q) && Number.isInteger(q.x) && Number.isInteger(q.y) && stands(m, q.x, q.y, q.sz || 1)).map(([k, q]) => [k, {x: q.x, y: q.y, sz: q.sz || 1, reach: q.reach || 5}])) : {};
         const mv = ['turn', 'any', 'dm'].includes(obj(p.mode).move) ? p.mode.move : g.mode.move, dg = ['555', '5105'].includes(obj(p.mode).diag) ? p.mode.diag : g.mode.diag, pace = PACE_IDS.includes(obj(p.mode).pace) ? p.mode.pace : g.mode.pace || 'normal';
-        return {...g, map: m ? {...m, label: String(p.map.label || '').slice(0, 40), ...(b ? {bg: b} : {})} : null, pos, enc: e, loot: arr(p.loot, 20), found: arr(p.found, 40), tpl: arr(p.tpl, 10), oa: arr(p.oa, 20), reacted: obj(p.reacted), use: obj(p.use), mode: {move: mv, diag: dg, pace}, fx: [], hits: [], dreq: [], dlog: [], reqs: [], exams: [], tries: [], elog: [], npcs: obj(p.npcs), award: null, rest: null, dying: obj(p.dying), restored: {label: String(d.label || 'an earlier moment').slice(0, 60), at: op.s}};
+        return {...g, map: m ? {...m, label: String(p.map.label || '').slice(0, 40), ...(b ? {bg: b} : {})} : null, pos, enc: e, loot: arr(p.loot, 20), found: arr(p.found, 40), tpl: arr(p.tpl, 10), oa: arr(p.oa, 20), reacted: obj(p.reacted), use: obj(p.use), mode: {move: mv, diag: dg, pace}, fx: [], hits: [], decl: [], dreq: [], dlog: [], reqs: [], exams: [], tries: [], elog: [], npcs: obj(p.npcs), award: null, rest: null, dying: obj(p.dying), restored: {label: String(d.label || 'an earlier moment').slice(0, 60), at: op.s}};
       }
       case 'g/mode': {
         if (a !== dm) return g;
@@ -346,6 +349,6 @@ export const game = {
     g = {...g, pool: Object.fromEntries(Object.entries(g.pool || {}).filter(([, p]) => p.a !== uid))};   // a leaver's offered characters stay only while they are here
     const cards = g.cards[uid] ? {...g.cards, [uid]: {...g.cards[uid], away: true}} : g.cards;
     const dm = g.dm === uid ? null : g.dm;   // falls back to the host
-    return {...g, cards, dm};
+    return {...g, cards, dm, ...(g.decl ? {decl: g.decl.filter(x => x.a !== uid)} : {})};
   }
 };

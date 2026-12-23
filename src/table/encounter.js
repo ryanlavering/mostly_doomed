@@ -168,7 +168,8 @@ export function reduceEnc(g, op, ctx, h) {   // h: {dm, owns(g, a, key), keyOk}
     }
     case 'g/qgo': {   // the DM says the next move is available: the head of the queue runs (untracked); an illegal one is dropped
       if (!isDM || !e || e.phase !== 'free' || !e.queue.length) return g;
-      const [q, ...rest] = e.queue, tok = g.pos[q.key], last = q.path[q.path.length - 1];
+      const q = d.id === undefined ? e.queue[0] : e.queue.find(x => x.id === d.id); if (!q) return g;   // PD-425: a named one goes before one the DM holds
+      const rest = e.queue.filter(x => x !== q), tok = g.pos[q.key], last = q.path[q.path.length - 1];
       let pos = g.pos;
       const others = Object.entries(g.pos).filter(([k]) => k !== q.key).map(([k, o]) => ({...o, hostile: isMonsterKey(k) !== isMonsterKey(q.key) && !isOut(g, k)})).concat(captives(g));
       if (tok && g.map && fits(g.map, last.x, last.y, tok.sz) && !pathCost(g.map, tok, q.path, others, (g.mode && g.mode.diag) || '555').error) pos = {...g.pos, [q.key]: {...tok, x: last.x, y: last.y}};   // the whole path is walked: a closed door in the way stops it

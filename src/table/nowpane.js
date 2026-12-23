@@ -13,10 +13,12 @@ import { handsPlan, doHand } from './hands.js';
 import { activeKey, tidOf, reactionSpent } from './encounter.js';
 import { playTurn, paceOf, baseName } from './botrun.js';
 import { rollInitiative } from './encpane.js';
+import { askFirst, renderAllow, offWhy } from './allowpane.js';
 import { startEncounter, endEncounter, lastRoundSnap, restoreSnap } from './snapctl.js';
 
 const mem = { rollingAt: 0, lastNext: 0, timer: null, handsOpen: false, more: false, ready: false, cast: null, allLog: false, pick: { tid: '' } };
 const short = l => String(l || '').replace(/ (spell )?attack\b.*$/i, '');
+const typeOf = a => a.spell ? (['heal', 'other'].includes(a.spell.kind) ? 'aid' : 'attack') : ['attack', 'offhand'].includes(a.id) ? 'attack' : a.loot || a.door ? 'object' : a.tend || a.id === 'potion' ? 'aid' : a.id === 'stand' ? '' : 'basic';   // PD-425
 const STATE = { held: 'in hand', carried: 'carried (hands full)', dropped: 'dropped', stowed: 'put away' };
 /** PD-365: the Weapons control on your own turn: what is in hand, and what each change costs. */
 function handsBox({ t, g, act, $, say }) {
@@ -56,7 +58,10 @@ export function renderNow({ table: t, g, me, isDM, $, opts = {} }) {
   if (mem.pick.tid !== tidOf(g)) { mem.pick = { tid: tidOf(g) }; mem.more = mem.ready = false; mem.cast = null; }   // a choice lasts for the turn
   const spot = () => JSON.stringify([tidOf(g), g.pos[act], mem.pick]);   // a refusal is about this place and this choice: it goes when either changes
   const note = (n, own) => { if (own) { mem.note = { n, sig: spot(), until: Date.now() + 6000 }; setTimeout(() => { try { t.emit('state'); } catch {} }, 6100); t.emit('state'); } else (opts.say || (() => {}))(n); };   // a refusal is said right under the button (run 9: it was hidden behind the strip)
-  const pal = mine ? legalActions(g, act, pd0, mem.pick) : null;
+  const pal = mine ? legalActions(g, act, pd0, mem.pick).map(a => { const off = offWhy(g, typeOf(a), isDM); return off ? { ...a, ok: false, why: off } : a; }) : null;
+  /* PD-425: a player's own action is told to the DM first, when the DM wants that; `go` gets the table as it is when the answer comes */
+  const ask = (type, what, go) => askFirst(t, { type, key: act, text: `${nameOf(g, act)}: ${what}` }, go);
+  const strike = off => { const p = pickAttack(g, act, pd0, mem.pick, off); if (p.why || act[0] !== 'c') return attackNow(t, g, act, pd0, note, mem.pick, off); const want = { ...mem.pick, attack: p.attack.key, target: p.target }; ask('attack', `attack ${nameOf(g, p.target)} with ${short(p.attack.label)}${off ? ' (off-hand)' : ''}`, g1 => attackNow(t, g1, act, pd0, note, want, off)); };
   const now = nowState(g, me, { palette: pal && likeliest(pal), offhand: offs.length ? offs[0].name : '', isDM, autoMon: opts.autoMon, offer: opts.offer, memberName: opts.memberName, rollingMs: mem.rollingAt ? Date.now() - mem.rollingAt : 0 });
   const run = {
     'open-enc': () => startEncounter(t, g),
@@ -71,8 +76,8 @@ export function renderNow({ table: t, g, me, isDM, $, opts = {} }) {
     'release-move': () => t.submit('g/qgo', {}),
     'unqueue': a => t.submit('g/unqueue', { id: a.qid }),
     'auto-init': () => t.submit('g/init', { rolls: rollInitiative(g) }),
-    'attack': () => attackNow(t, g, act, pd0, note, mem.pick),
-    'offhand': () => attackNow(t, g, act, pd0, note, mem.pick, true),
+    'attack': () => strike(false),
+    'offhand': () => strike(true),
     'use-action': a => t.submit('g/eact', { key: act, act: 'action', ...(a.undo ? { undo: true } : { hand: true }) }),
     'use-bonus': a => t.submit('g/eact', { key: act, act: 'bonus', ...(a.undo ? { undo: true } : { hand: true }) }),
     'death-save': () => t.submit('g/dsave', { key: act, n: 1 + Math.floor(Math.random() * 20) }),
@@ -88,19 +93,20 @@ export function renderNow({ table: t, g, me, isDM, $, opts = {} }) {
     if (a.spell) { mem.cast = { id: a.spell.id }; mem.more = true; return t.emit('state'); }
     if (a.id === 'attack' || a.id === 'offhand') return run[a.id]();
     if (a.why) return note(a.why, true);
+    if (a.id === 'stand') { t.submit('g/stance', { key: act, act: 'stand' }); offSheet(pd0, act); } else ask(typeOf(a), a.label, () => act2(a));
+    t.emit('state'); };
+  const act2 = a => {
     if (a.id === 'dash' || a.id === 'disengage') t.submit('g/act', { key: act, act: a.id, tell: true });
     else if (a.id === 'dodge') t.submit('g/stance', { key: act, act: 'dodge' });
-    else if (a.id === 'stand') { t.submit('g/stance', { key: act, act: 'stand' }); offSheet(pd0, act); }
     else if (a.tend) t.submit('g/tend', { key: act, on: a.tend, total: rollCheck(pd0 && pd0.bag, act, 'medicine').total });
     else if (a.id === 'escape') t.submit('g/stance', { key: act, act: 'escape', ...rollEscape(pd0 && pd0.bag, act) });
     else if (a.on) t.submit('g/stance', { key: act, act: 'help', on: a.on });
     else if (a.id === 'hide') { const foes = Object.keys(g.pos).filter(k => k[0] === 'm' && !(e.down || {})[k]).map(k => (pd0.monsterInfo(baseName(k.slice(2))) || {}).passive || 10); t.submit('g/stance', { key: act, act: 'hide', total: rollCheck(pd0.bag, act, 'stealth').total, dc: Math.max(...foes, 0) }); }
     else if (a.loot) t.submit('g/take', { id: a.loot, key: act });
     else if (a.door) t.submit('g/dreq', { key: act, ...a.door, ...(a.door.act === 'unlock' ? { mod: lockBonus(pd0 && pd0.bag, act) } : {}) });
-    else if (a.id === 'potion') { const cid = act.slice(2), hp = () => { const c = (pd0.bag.characters || []).find(x => x.id === cid); return c && c.hp ? c.hp.cur ?? c.hp.max : 0; }, was = hp(); if ((pd0.drinkPotion(cid) || {}).ok) t.submit('g/eact', { key: act, act: 'action', did: 'potion', n: Math.max(0, hp() - was) }); }
-    t.emit('state'); };
+    else if (a.id === 'potion') { const cid = act.slice(2), hp = () => { const c = (pd0.bag.characters || []).find(x => x.id === cid); return c && c.hp ? c.hp.cur ?? c.hp.max : 0; }, was = hp(); if ((pd0.drinkPotion(cid) || {}).ok) t.submit('g/eact', { key: act, act: 'action', did: 'potion', n: Math.max(0, hp() - was) }); } };
   run.more = () => { mem.more = !mem.more; mem.cast = null; mem.ready = false; t.emit('state'); };
-  const readyForm = () => { const ft = (pal.find(a => a.id === 'ready') || {}).ft, inp = $('input', { type: 'text', 'aria-label': 'Attack when', 'data-keep': 'ready:' + tidOf(g), maxlength: READY_MAX, value: READY_TEXT }), go = () => { const text = inp.value.trim(); if (!text) { inp.focus(); return; } mem.more = mem.ready = false; t.submit('g/stance', { key: act, act: 'ready', text, ft }); t.emit('state'); };
+  const readyForm = () => { const ft = (pal.find(a => a.id === 'ready') || {}).ft, inp = $('input', { type: 'text', 'aria-label': 'Attack when', 'data-keep': 'ready:' + tidOf(g), maxlength: READY_MAX, value: READY_TEXT }), go = () => { const text = inp.value.trim(); if (!text) { inp.focus(); return; } mem.more = mem.ready = false; ask('basic', `ready an attack, when ${text}`, () => t.submit('g/stance', { key: act, act: 'ready', text, ft })); t.emit('state'); };
     inp.addEventListener('keydown', ev => { if (ev.key === 'Enter') go(); });
     return $('div', { class: 'palgroup', 'data-group': 'ready' }, $('b', {}, 'Ready an attack: when should it happen?'), $('div', { class: 'trybox' }, inp, $('button', { class: 'small primary', onclick: go }, 'Ready it'), $('button', { class: 'small', onclick: () => { mem.ready = mem.more = false; t.emit('state'); } }, 'Cancel')), $('small', { class: 'muted' }, 'It takes your action now and your reaction then. If it has not happened by your next turn, it is lost.')); };
   /** Everything the character can do, by what it costs; what cannot be done now is dimmed and says why. */
@@ -110,12 +116,13 @@ export function renderNow({ table: t, g, me, isDM, $, opts = {} }) {
   const you = now.waiting.you, line2 = [];
   const monMine = !g.halt && isDM && !!act && !helpless(g, act) && act[0] === 'm' && e.phase === 'combat' && !e.defeat && plays(g, act, me, { isDM, autoMon: opts.autoMon }) === 'me';   // PD-419: the DM chooses the attack and the target
   if ((mine || monMine) && (!((e.acts || {})[act] || {}).action || offs.length)) { const ab = attackBox({ t, g, act, $, off: offs.length > 0 }); if (ab) line2.push(ab); }
+  if (g.allow && isDM) now.actions = now.actions.filter(a => a.id !== 'release-move');   // each queued move has its own Allow (PD-425)
   if (now.actions.length) line2.push($('div', { class: 'nowbtns' + (pal ? ' pal' : '') }, ...now.actions.map(a => $('button', Object.assign({ class: a.id === 'resume' || a.id === 'end-turn' || a.id === 'open-enc' || a.id === 'release-move' ? 'primary' : '', title: a.reason || '', onclick: () => a.pal ? doIt(a.pal) : run[a.id] && run[a.id](a), ...(a.id === 'more' ? { 'aria-expanded': mem.more ? 'true' : 'false' } : {}) }, a.disabled ? { disabled: '' } : {}), a.id === 'more' && mem.more ? 'Less' : a.label))));
   if (mine && mem.more) { const sp = mem.cast && (pal.find(a => a.spell && a.spell.id === mem.cast.id) || {}).spell; line2.push(mem.ready ? readyForm() : sp ? $('div', { class: 'palette', 'data-palette': '' }, castForm({ t, g, key: act, s: sp, mem, pd: pd0, $, note, isDM, done: () => { mem.cast = null; mem.more = false; t.emit('state'); } })) : moreBox()); }
   if (!g.halt && e && e.phase === 'combat' && !e.defeat) for (const k of e.order) if (k !== act && k[0] === 'c' && stanceOf(g, k).ready && !helpless(g, k) && !reactionSpent(g, k) && plays(g, k, me, { isDM, autoMon: opts.autoMon }) === 'me') line2.push(readyBox({ t, g, key: k, $, note }));
   if (mine) { const hb = handsBox({ t, g, act, $, say: opts.say }); if (hb) line2.push(hb); }
   if (you.length) line2.push($('div', { class: 'row nowwait' }, $('span', {}, `Waiting for you: ${you.map(w => w.text).join(', ')}.`), $('button', { class: 'small primary', onclick: () => { const el = document.querySelector('#tabledrawer [data-pending]'); if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } }, 'Show')));
-  const msgs = [];   // PD-433: everything that comes and goes sits in one box of a fixed size, newest first, so the table under it does not move
+  const asks = renderAllow({ t, g, me, isDM, $ }), msgs = [...asks];   // PD-433: everything that comes and goes sits in one box of a fixed size, newest first, so the table under it does not move
   const lines = e && e.phase === 'combat' && (g.elog || []).length ? $('div', { class: 'muted nowlast' + (mem.allLog ? ' all' : ''), role: 'status' }, ...(mem.allLog ? g.elog.slice(-8) : lastLines(g.elog)).slice().reverse().map(l => $('span', { style: 'display:block' }, l)), g.elog.length > 3 ? $('button', { class: 'linkbtn', onclick: () => { mem.allLog = !mem.allLog; t.emit('state'); } }, mem.allLog ? 'Show less' : 'What happened before') : null) : null;   // what just happened, in view without scrolling (PD-359)
   if (mem.note && mem.note.until > Date.now() && (mem.note.sig === null || mem.note.sig === spot())) msgs.push($('p', { class: 'nownote', role: 'alert' }, mem.note.n));
   if (now.waiting.table.length) msgs.push($('p', { class: 'muted nowtable' }, `Waiting on ${now.waiting.table.join('; ')}.`));

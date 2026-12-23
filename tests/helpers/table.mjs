@@ -34,7 +34,7 @@ export async function extraPlayer(page, context, name, charName) {
 export async function openMore(page, id) {
   const d = page.locator(`#tabledrawer details[data-more="${id}"]`);
   await d.first().waitFor({ state: 'attached', timeout: 8000 });
-  if (!(await d.first().evaluate(e => e.open))) await d.first().locator('summary').click();
+  if (!(await d.first().evaluate(e => e.open))) await d.first().locator('> summary').click();
   await expect(d.first()).toHaveJSProperty('open', true);
 }
 

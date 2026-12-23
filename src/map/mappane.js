@@ -17,6 +17,7 @@ import { reactorsFor } from '../table/pd-game.js';
 import { planPlace, planReveal, planFreeMove, refusal } from './actions.js';
 import { projectMap, rowCid } from '../table/project.js';
 import { PAUSED } from '../table/pause.js';
+import { askFirst, offWhy, allowSettings } from '../table/allowpane.js';
 import { tokenMeant } from '../table/now.js';
 import { tidOf, reactionSpent, isOut, captives, isLost, activeKey } from '../table/encounter.js';
 import * as bgm from './bg.js';
@@ -302,6 +303,7 @@ function budget(g, key) { const u = g.use[key], used = u && u.tid === tidOf(g) ?
 /* a phone drawer is long: after an action that adds or removes a card, bring the named part into view (run 13 P2s) */
 function bring(sel, block = 'center') { requestAnimationFrame(() => requestAnimationFrame(() => { const e = document.querySelector('#tabledrawer ' + sel); if (e && e.scrollIntoView) e.scrollIntoView({ block, behavior: 'smooth' }); })); }
 const NORMAL = 40, MINC = 6, MAXC = 72;   // px per cell: as drawn when there is room, and the zoom limits (small enough to see any map whole)
+const QUEUED_ASK = 'The DM sees your move; you can take it back below the board.';
 const QUEUED = 'Move queued. The DM releases it; you can take it back below the board.';
 /** PD-413: aim a spell chosen in the palette. `s`: {key, name, shape, size, save, dc, range, dmg, type, half, go()}; go() spends the action and the slot when Cast is tapped and says whether it went. */
 export function aimSpell(t, s) { st.aim = { shape: s.shape, size: s.size, save: s.save, dc: s.dc, spell: s.name, x: null, y: null, dir: 0, cast: s }; st.sel = null; t.emit('state'); bring('[data-spellform]', 'start'); }
@@ -340,7 +342,7 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
   /* a stroke in progress must keep its canvas: a re-render (a published map, a poll) replaces the element under the finger, and iOS Safari then stops delivering the touch (owner report: painting locked up Safari) */
   if ((st.painting || st.touching) && st.card && Date.now() - (st.paintTs || 0) < 4000) return st.card;
   const g = view.game, me = view.me, redo = () => onChange && onChange();
-  if (st.queued) { const on = !!(g.enc && (g.enc.queue || []).some(q => q.key === st.queued.key)); if (on) st.queued.seen = true; else if (st.queued.seen) { if (st.hint === QUEUED) st.hint = ''; st.queued = null; } }   // released or taken back: the note goes with it (run 7 friction 002)
+  if (st.queued) { const on = !!(g.enc && (g.enc.queue || []).some(q => q.key === st.queued.key)); if (on) st.queued.seen = true; else if (st.queued.seen) { if (st.hint === QUEUED || st.hint === QUEUED_ASK) st.hint = ''; st.queued = null; } }   // released or taken back: the note goes with it (run 7 friction 002)
   { const es = (g.enc ? g.enc.phase : '') + '|' + (g.restored ? g.restored.at : ''); if (st.encSig !== es) { if (st.encSig !== undefined) st.hint = ''; st.encSig = es; } }   // a note about the last fight or move does not outlive the phase change or a restore (run-4 R4-6/R4-9)
   const m = isDM ? st.local || (st.local = loadLocal(t)) : g.map, kids = [], tools = [];   // kids: the board's own band; tools: map files, picture, what players see, rules (the drawer puts them in Map tools, or in the party card before a map exists)
   const mine = key => isDM || (key[0] === 'c' && g.cards[me] && g.cards[me].card.cid === key.slice(2));
@@ -506,8 +508,9 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
       const key = st.sel, tok = g.pos[key], others = Object.entries(g.pos).filter(([k]) => k !== key).map(([k, p]) => ({ ...p, hostile: (k[0] === 'm') !== (key[0] === 'm') && !isOut(g, k) })).concat(captives(g));
       if (st.dest && st.dest.x === c.x && st.dest.y === c.y) {   // commit
         if (st.dest.dark) st.hint = slipAway(t, g, m, key, st.dest);
-        else if (st.dest.path && g.enc && g.enc.phase === 'free' && key[0] === 'c') { t.submit('g/queue', { key, path: st.dest.path }); st.hint = QUEUED; st.queued = { key, seen: false }; }
-        else if (st.dest.path) { t.submit('g/move', { key, from: { x: tok.x, y: tok.y }, path: st.dest.path, tell: true }); const from0 = { x: tok.x, y: tok.y }, want = st.dest; setTimeout(() => { const cur = st.g && st.g.pos[key]; if (cur && cur.x === from0.x && cur.y === from0.y) { st.hint = `${keyName(g, key)} could not move there: the cell was taken, or it is no longer ${keyName(g, key)}'s turn. Tap your token to try again.`; onChange(); } }, 1600); }
+        else if (st.dest.path && offWhy(g, 'move', isDM)) st.hint = offWhy(g, 'move', isDM);
+        else if (st.dest.path && g.enc && g.enc.phase === 'free' && key[0] === 'c') { t.submit('g/queue', { key, path: st.dest.path }); st.hint = !g.allow ? QUEUED : isDM ? '' : QUEUED_ASK; st.queued = { key, seen: false }; }
+        else if (st.dest.path) { const from0 = { x: tok.x, y: tok.y }, want = st.dest; askFirst(t, { type: 'move', key, text: `${keyName(g, key)}: move to ${c.x},${c.y}` }, () => { t.submit('g/move', { key, from: from0, path: want.path, tell: true }); setTimeout(() => { const cur = st.g && st.g.pos[key]; if (cur && cur.x === from0.x && cur.y === from0.y) { st.hint = `${keyName(g, key)} could not move there: the cell was taken, or it is no longer ${keyName(g, key)}'s turn. Tap your token to try again.`; onChange(); } }, 1600); }); }
         else if (isDM && st.free) { const plan = planFreeMove(actx(), key, tok, c.x, c.y, tok.sz || 1); if (plan.do === 'refuse') { st.hint = plan.hint; st.sel = null; st.dest = null; return redo(); } t.submit(plan.op.k, plan.op.d); }
         st.sel = null; st.dest = null; return redo();
       }
@@ -559,7 +562,7 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
       ),
     m.cells.includes('L') ? $('div', { class: 'row', 'data-locks': '' }, ...m.cells.flatMap((c, i) => { if (c !== 'L') return []; const x = i % m.w, y = Math.floor(i / m.w), at = x + ',' + y, own = (m.lockDcs || {})[at];   // each lock can have its own DC (owner, 2026-12-22); empty = the map's
       return [$('label', { class: 'muted' }, `Door ${at} DC `, $('input', { type: 'number', inputmode: 'numeric', min: '1', max: '30', style: 'width:4.5em', 'aria-label': `Lock DC of the door at ${at}`, 'data-keep': 'lock:' + at, placeholder: String(cleanDc(m.lockDc)), value: own ? String(own) : '', onchange: e => { const v = Number(e.target.value), { [at]: _old, ...rest } = m.lockDcs || {}; m.lockDcs = e.target.value !== '' && Number.isInteger(v) && v >= 1 && v <= 30 ? { ...rest, [at]: v } : rest; e.target.value = m.lockDcs[at] ? String(m.lockDcs[at]) : ''; saveLocal(t, m); } }))]; })) : '',
-    $('div', { class: 'row' }, $('select', { 'aria-label': 'Movement mode', onchange: e => t.submit('g/mode', { move: e.target.value }) }, ...[['turn', 'Players move on their turn'], ['any', 'Players move any time'], ['dm', 'Only the DM moves']].map(([v, l]) => $('option', Object.assign({ value: v }, g.mode.move === v ? { selected: '' } : {}), l)))));
+    $('div', { class: 'row' }, $('select', { 'aria-label': 'Movement mode', onchange: e => t.submit('g/mode', { move: e.target.value }) }, ...[['turn', 'Players move on their turn'], ['any', 'Players move any time'], ['dm', 'Only the DM moves']].map(([v, l]) => $('option', Object.assign({ value: v }, g.mode.move === v ? { selected: '' } : {}), l)))), allowSettings({ t, g, $ }));
   }
   st.g = g;   // the freshest game state, for timers that check what happened to a move
   const info = [];
@@ -576,7 +579,8 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
           $('input', { type: 'number', 'aria-label': 'Save DC', min: 1, max: 30, value: A.dc, style: 'width:70px', oninput: e => num(+e.target.value, 'dc') }),
           $('input', { type: 'text', 'aria-label': 'Spell name', placeholder: 'Spell', maxlength: 40, value: A.spell, oninput: e => num(e.target.value, 'spell') })),
         $('p', { class: 'muted' }, A.x == null ? (S && !S.range && A.shape !== 'sphere' ? 'Tap the map where you want to point it.' : 'Tap the map where the area starts.') : (A.shape === 'sphere' ? 'Tap to move the centre.' : `Tap again to point it (${A.dir}°).`) + (aimTpl() ? ` Hits ${aimHits(aimTpl()).map(k => keyName(g, k)).join(', ') || 'nobody'}.` : '')), far ? $('p', { class: 'warn' }, far) : null,
-        $('div', { class: 'row' }, $('button', Object.assign({ class: 'primary', onclick: () => { const a = aimTpl(); if (!a) return; if (g.halt && !isDM) { st.hint = PAUSED; return redo(); }   /* before the slot is spent */ if (S && !S.go()) return; t.submit('g/tpl', { ...a, by: S ? S.key : isDM ? undefined : myKey, spell: A.spell, save: A.save, dc: A.dc, ...(S && S.dmg ? { dmg: S.dmg, type: S.type, half: !!S.half } : {}) }); st.aim = null; redo(); bring('.mapscroll'); } }, aimTpl() && !far ? {} : { disabled: '' }), 'Cast'), $('button', { onclick: () => { st.aim = null; redo(); bring('.mapscroll'); } }, 'Cancel'))));
+        $('div', { class: 'row' }, $('button', Object.assign({ class: 'primary', onclick: () => { const a = aimTpl(); if (!a) return; if (g.halt && !isDM) { st.hint = PAUSED; return redo(); }   /* before the slot is spent */ const by = S ? S.key : isDM ? undefined : myKey, d = { ...a, by, spell: A.spell, save: A.save, dc: A.dc, ...(S && S.dmg ? { dmg: S.dmg, type: S.type, half: !!S.half } : {}) }, hit = aimHits(a), pals = hit.filter(k => k[0] !== 'm' && k !== by);   // PD-425: a friend in the area is another question
+          askFirst(t, { type: pals.length ? 'friend' : 'attack', key: by, text: `${by ? keyName(g, by) : 'Someone'}: ${S ? 'cast ' + S.name : A.spell || 'spell area'}${hit.length ? ` on ${hit.map(k => keyName(g, k)).join(', ')}` : ''}` }, () => { if (S && !S.go()) return; t.submit('g/tpl', d); }); st.aim = null; redo(); bring('.mapscroll'); } }, aimTpl() && !far ? {} : { disabled: '' }), 'Cast'), $('button', { onclick: () => { st.aim = null; redo(); bring('.mapscroll'); } }, 'Cancel'))));
     }
   }
   if (isDM && st.sel && (m.staged || {})[st.sel]) { const key = st.sel; info.push($('div', { class: 'row' }, $('span', { class: 'muted' }, `${keyName(g, key)} is hidden from players. Tap a cell to move it.`), $('button', { class: 'small primary', onclick: () => { const plan = planReveal(actx(), key); if (plan.do === 'refuse') { st.hint = plan.hint; return redo(); }
