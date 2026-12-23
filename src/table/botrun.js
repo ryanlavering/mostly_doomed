@@ -15,6 +15,8 @@ import { newMem, freeMove, explorePlan } from './botfree.js';
 import { activeKey, isMonsterKey, tidOf, settled, combatants, isOut, reactionSpent, isLost } from './encounter.js';
 import { reactorsFor } from './pd-game.js';
 import { provokes } from '../map/oa.js';
+import { motionMode, busyMs, note as noteMotion, awaitDice, landed } from '../map/motion.js';
+import { paceK, BREATH_START, BREATH_MS, ACTION_MS, SHAKE_MS, LUNGE_MS } from '../map/walk.js';
 
 export const rollDice = (expr, rng = Math.random) => { const m = /^\s*(\d+)d(\d+)\s*([+-]\s*\d+)?\s*$/.exec(String(expr || '')); if (!m) return Math.max(1, Math.floor(+expr) || 1); let t = +(m[3] || '0').replace(/\s/g, ''); for (let i = 0; i < +m[1]; i++) t += 1 + Math.floor(rng() * +m[2]); return Math.max(0, t); };
 /** A critical hit rolls the damage dice twice; the bonus counts once (SRD). */
@@ -91,6 +93,15 @@ export function hurt(g, k, dmg, pd, t, isDM, crit = false) {
 /** How fast bots play, the DM's choice for the table (g.mode.pace): `start` = the wait before a turn, `step` = the wait after each step of it, in ms. */
 export const PACES = { fast: { start: 700, step: 300 }, normal: { start: 1200, step: 1500 }, slow: { start: 2500, step: 3500 } };
 export const paceOf = g => PACES[g && g.mode && g.mode.pace] || PACES.normal;
+/** PD-455: while tokens are seen to move, a turn is timed to six seconds: the wait after a step is what it takes to watch it (dice thrown on the mat were the action already). Else the plain step. */
+function stepWait(t, key, kind, step, diced) {
+  if (motionMode() !== 'full') return step;
+  const k = paceK(t.view().game), rest = kind === 'attack' ? (diced ? 250 : ACTION_MS - SHAKE_MS - LUNGE_MS) * k : kind === 'move' ? BREATH_MS * k : Math.min(step, 800 * k);
+  return busyMs(t, key) + Math.round(rest);
+}
+const startWait = g => motionMode() === 'full' ? BREATH_START[(g.mode || {}).pace] || BREATH_START.normal : paceOf(g).start;
+/** Runs `fn` once nobody is still on the way or mid-blow on this device (PD-455). */
+const whenStill = (t, fn) => { const ms = motionMode() === 'full' ? busyMs(t) : 0; if (ms > 0) setTimeout(() => whenStill(t, fn), ms); else fn(); };
 /** Turns that wait, for an opportunity attack to be answered or for the table to follow the last step: key -> {tid, rest, all, opts, at, seen, oa, due}. The prompt lives only as long as the turn, and a bot used to end its turn before anyone could answer (run 7 friction 014). */
 const held = new Map();
 /** The attack an opportunity allows: melee only (SRD), so the first melee attack, else an unarmed strike (1 + Strength), never a bow (run 8 friction 016). */
@@ -174,7 +185,8 @@ function* turnSteps(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, st
   }
   if (!forced && isMonsterKey(key) && steps.every(s => s.t === 'endturn')) say(`${name(key)} finds nothing to do and ends its turn.`);   // P17-3: the turn passed without a word
   let pos = { ...g.pos[key] };
-  const hold = (i, oa) => held.set(key, { tid: tidOf(g), rest: steps.slice(i + 1), all: all || steps, opts: { rng, say: say0, step, mat }, at: Date.now(), seen: false, moved: steps[i].t === 'move', oa, due: Date.now() + step });   // tickBots plays the rest
+  let diced = false;   // PD-455: this turn's last attack was thrown on the mat
+  const hold = (i, oa) => held.set(key, { tid: tidOf(g), rest: steps.slice(i + 1), all: all || steps, opts: { rng, say: say0, step, mat }, at: Date.now(), seen: false, moved: steps[i].t === 'move', oa, due: Date.now() + (step ? stepWait(t, key, steps[i].t, step, diced) : 0) });   // tickBots plays the rest
   for (const [i, s] of steps.entries()) {
     if (i && step && !reaction && !['dash', 'disengage'].includes(steps[i - 1].t)) { hold(i - 1, false); return; }   // one step at a time, so people can follow
     if (s.t === 'move') {
@@ -204,7 +216,10 @@ function* turnSteps(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, st
       const ham = (!reaction || s.ready) && g.pos[s.target] ? hampered(pos, g.pos[s.target], at, foesOf(g, key).map(k => g.pos[k])) : '';   // long range, or shooting with a foe at your side (PD-370)
       const edge = edges({ ...g, pos: { ...g.pos, [key]: { ...g.pos[key], ...pos } } }, key, s.target, ham.replace('next to you', 'too close')), live = t.view().game, mv = (live.use || {})[key], tac = tacticsFor({ ...live, pos: { ...live.pos, [key]: { ...g.pos[key], ...pos } } }, key, s.target, at, me.tactics, !reaction && mv && mv.tid === tidOf(live) ? mv.run : null, k => !helpless(live, k)), adv = edge.adv.push(...tac.adv) > 0, dis = edge.dis.length > 0, why = [...edge.adv, ...edge.dis].join(', ');   // Dodge, Help, Hide (PD-413)
       if (usesUp(g, key, s.target)) t.submit('g/struck', { key, target: s.target });
-      if (key[0] === 'c' && at.damageKey) { const tid = tidOf(g), r = yield* roll(at.key, adv || dis ? { adv, dis, why } : {}); if (real && tidOf(g) !== tid) return; total = r && r.ok ? r.total : d20(rng) + (at.bonus || 0); nat20 = r && r.nat20; nat1 = r && r.nat1; }
+      const far = !!(at.ranged || at.spell || (g.pos[s.target] && gap(pos, g.pos[s.target]) > (at.reach || 5)));
+      const strike = miss => { t.submit('g/strike', { key, target: s.target, ...(far ? { far: true } : {}), ...(miss ? { miss: true } : {}) }); noteMotion(t, t.view().game); };   // PD-455: every device shows the blow
+      diced = !!real; if (real) { awaitDice(key); strike(); }   // the token shakes as long as the dice do
+      if (key[0] === 'c' && at.damageKey) { const tid = tidOf(g), r = yield* roll(at.key, adv || dis ? { adv, dis, why } : {}); if (real && tidOf(g) !== tid) { landed(key); return; } total = r && r.ok ? r.total : d20(rng) + (at.bonus || 0); nat20 = r && r.nat20; nat1 = r && r.nat1; }
       else { const r1 = d20(rng), r2 = adv === dis ? r1 : d20(rng), n = Math[adv ? 'max' : 'min'](r1, r2); if (adv !== dis) two = `; d20: ${r1} and ${r2}`; total = n + (at.bonus || 0); nat20 = n === 20; nat1 = n === 1; }
       const cov = coverFor(g, key, pos, s.target), hit = nat20 || (!nat1 && total >= ac + cov.ac);
       if (hit && s.target[0] === 'c' && g.dying && g.dying[s.target] && g.pos[s.target] && gap(pos, g.pos[s.target]) <= 5) nat20 = true;   // a hit from next to somebody unconscious is a critical hit (SRD)
@@ -215,13 +230,15 @@ function* turnSteps(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, st
         if (tac.charge && tac.charge.dc && !isOut(t.view().game, s.target)) riderCard(t, g, key, s.target, { label: tac.charge.name, save: { ability: 'str', dc: tac.charge.dc }, rider: `DC ${tac.charge.dc} Strength save or be knocked prone.` }, say);
         if (!(at.rider || at.save) || isOut(t.view().game, s.target)) return false; riderCard(t, g, key, s.target, at, say); return true; };
       const ask = () => { if (!resultOn(t.view().game, key, isDM) || !t.submit('g/res', x)) return false; const mine = (t.view().game.res || []).filter(y => y.a === t.view().me && y.key === key).pop(); if (isDM && mine) afters.set(mine.id, after); toss(); return true; };   // PD-425: the DM has the last word on what came of it
-      if (!hit) { if (ask()) continue; say(resText(x, name)); toss(); continue; }   // the AC stays the DM's (run 8)
+      if (!real) strike(!hit && !resultOn(t.view().game, key, isDM));
+      if (!hit) { if (real) landed(key, !resultOn(t.view().game, key, isDM)); if (ask()) continue; say(resText(x, name)); toss(); continue; }   // the AC stays the DM's (run 8)
       if (at.flat) dmg = at.flat;   // an unarmed strike: 1 + Strength, no dice (run 16, 027)
       else if (key[0] === 'c' && at.damageKey) { const tid = tidOf(g), r = yield* roll(at.damageKey, { ...(isMonsterKey(key) || !/^dmg:/.test(at.damageKey) ? {} : { offhand: !!s.off }), ...(nat20 ? { crit: true } : {}) });   // P22-1: the sheet knows of a natural 20, not of a paralyzed target
-        if (real && tidOf(g) !== tid) return; dmg = r && r.ok ? r.total : real ? rollDice(nat20 ? critDice(at.dmg) : at.dmg, rng) : 1; } else dmg = rollDice(nat20 ? critDice(at.dmg) : at.dmg, rng);
+        if (real && tidOf(g) !== tid) { landed(key); return; } dmg = r && r.ok ? r.total : real ? rollDice(nat20 ? critDice(at.dmg) : at.dmg, rng) : 1; } else dmg = rollDice(nat20 ? critDice(at.dmg) : at.dmg, rng);
       const tt = s.target, res = pd.damageFor && at.type && !isAlly(tt) ? pd.damageFor(isMonsterKey(tt) ? { monster: baseName(tt.slice(2)) } : { cid: tt.slice(2) }, dmg, at.type, at.how) : null;   // resistance, immunity, vulnerability (PD-368)
       const typed = res && res.why ? (res.why === 'immune' ? ` (immune to ${at.type})` : ` (${res.why} to ${at.type}: ${res.why === 'resistant' ? 'half' : 'double'} of ${dmg})`) : ''; if (res) dmg = res.applied; if (res && res.why === 'immune') shrugs.add(kindOf(tt) + '|' + at.type);
       let extra = 0; const more = [...(at.plus || []), ...tac.plus].map(p => { let n = rollDice(nat20 ? critDice(p.damage) : p.damage, rng); const r = pd.damageFor && !isAlly(tt) ? pd.damageFor(isMonsterKey(tt) ? { monster: baseName(tt.slice(2)) } : { cid: tt.slice(2) }, n, p.type, {}) : null; if (r) n = r.applied; dmg += n; extra += n; return ` plus ${n} ${p.type}${p.why ? ` (${p.why})` : ''}${r && r.why ? ` (${r.why})` : ''}`; }).join(''), base = dmg;   // a dragon's bite burns too (PD-420)
+      if (real) landed(key);
       Object.assign(x, { crit: !!nat20, n: dmg, detail: more ? `${base - extra}${typed}${more}, ${base} in all` : `${dmg}${typed}` });
       if (!ask()) landHit(t, g, x, pd, isDM, say, { toss, after });
     } else if (s.t === 'heal') {   // Cure Wounds from a real slot when the sheet has slots, else a stand-in (three a fight)
@@ -331,7 +348,7 @@ export function tickBots(t, g, pd, state, opts = {}) {
       if (h.tid !== tid || !g.pos[key]) { held.delete(key); continue; }   // the turn moved on (the mover fell, or the DM ended it)
       if (open.some(o => o.mover === key)) { h.seen = true; continue; }
       if (h.oa && !h.seen && Date.now() - h.at < 3000) continue;   // the prompt has not come back from the host yet
-      if (Date.now() < h.due) continue;
+      if (Date.now() < h.due || (motionMode() === 'full' && busyMs(t) > 0)) continue;
       if (h.moved && Date.now() - h.at < READY_WAIT && readyFor(g, key, k => reactionSpent(g, k))) continue;   // someone readied an attack for this: a moment to use it, or to let it pass
       held.delete(key); const now0 = turnId(g); setTimeout(() => { const g1 = t.view().game; if (turnId(g1) === now0) playTurn(t, g1, key, pd, { ...h.opts, steps: h.rest, all: h.all }); }, h.oa ? opts.delay ?? 700 : 0);
     } }
@@ -342,7 +359,7 @@ export function tickBots(t, g, pd, state, opts = {}) {
   if (isLost(g.enc, k)) {   // PD-348.23: out of sight: the DM's device moves it where only the DM sees; when that brings it into view, the rest of the turn is played on the board
     setTimeout(() => { const g1 = t.view().game; if (turnId(g1) !== id) return; if (!isLost(g1.enc, k)) { state.done = ''; return; } if (state.crept !== id && opts.creep && opts.creep(g1, k)) { state.crept = id; state.done = ''; return; } t.submit('g/endturn', {}); }, opts.delay ?? paceOf(g).start); return;
   }
-  setTimeout(() => { try { const g1 = t.view().game, spent = ((g1.enc && g1.enc.acts[k]) || {}).action; if (turnId(g1) !== id) return; if (isAlly(k) && (g1.npcs[k] || {}).mode === 'flee' && safeNow(g1, k)) { t.submit('g/npc', { key: k, gone: true }); t.submit('g/endturn', {}); return; } const p = playTurn(t, g1, k, pd, { step: opts.delay === undefined ? paceOf(g1).step : 0, ...opts, ...(spent ? { steps: [{ t: 'endturn' }] } : {}) }); if (p) p.catch(e => { console.warn('bot turn', e); t.submit('g/endturn', {}); }); } catch (e) { console.warn('bot turn', e); t.submit('g/endturn', {}); } }, opts.delay ?? paceOf(g).start);   // a beat, so the table can see what happened; a device that reloads mid-turn does not act twice
+  setTimeout(() => whenStill(t, () => { try { const g1 = t.view().game, spent = ((g1.enc && g1.enc.acts[k]) || {}).action; if (turnId(g1) !== id) return; if (isAlly(k) && (g1.npcs[k] || {}).mode === 'flee' && safeNow(g1, k)) { t.submit('g/npc', { key: k, gone: true }); t.submit('g/endturn', {}); return; } const p = playTurn(t, g1, k, pd, { step: opts.delay === undefined ? paceOf(g1).step : 0, ...opts, ...(spent ? { steps: [{ t: 'endturn' }] } : {}) }); if (p) p.catch(e => { console.warn('bot turn', e); t.submit('g/endturn', {}); }); } catch (e) { console.warn('bot turn', e); t.submit('g/endturn', {}); } }), opts.delay ?? startWait(g));   // a beat, so the table can see what happened; a device that reloads mid-turn does not act twice
 }
 
 /** Free movement: each bot-played character watches the party and queues a move when its private roll says it is time (see botfree.js); a party of only bots has no one to follow, so after a quiet moment one of them explores toward a reward or the unrevealed edge. A bot next to a reward takes it. */

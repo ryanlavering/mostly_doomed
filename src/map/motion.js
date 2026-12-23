@@ -1,0 +1,106 @@
+/* PD-455: this device playing what walk.js works out. Reads the public walk and strike records, keeps who is moving, and redraws the board only while something does.
+   Off in a hidden tab and under automated tests (localStorage pd.table.motion = '1' turns it on there, '0' off anywhere); with reduced motion a walk is a jump and a strike only a glow. */
+import { walkMs, walkAt, strikeAt, impactAt, strikeEnd, paceK, lit, goneFrom, SHAKE_MS } from './walk.js';
+
+const KEY = 'pd.table.motion', DICE_CAP = 26000;   // two throws on the mat, each at most 12 s
+export function motionMode() {
+  if (typeof document === 'undefined' || document.hidden) return 'off';
+  let v = null; try { v = localStorage.getItem(KEY); } catch {}
+  if (v === '0' || (v !== '1' && navigator.webdriver)) return 'off';
+  return matchMedia('(prefers-reduced-motion: reduce)').matches ? 'still' : 'full';
+}
+const clock = () => performance.now();
+const reg = { room: null, walkTop: null, strikeTop: null, walks: new Map(), strikes: new Map(), held: new Map(), shown: new Map(), bars: new Map() };
+let onMiss = () => {};
+export const setOnMiss = fn => { onMiss = fn; };
+
+const walkEnd = key => { const l = reg.walks.get(key); return l && l.length ? l[l.length - 1].start + l[l.length - 1].ms : 0; };
+function prune(now) {
+  for (const [k, l] of reg.walks) { const rest = l.filter(w => w.start + w.ms > now); if (rest.length) reg.walks.set(k, rest); else reg.walks.delete(k); }
+  for (const [k, s] of reg.strikes) { if (s.land == null && now - s.start > DICE_CAP) s.land = now; if (strikeEnd(s) <= now) reg.strikes.delete(k); }
+}
+/** Anything new since this device last looked. Safe to call often; nothing from before it joined (or reloaded) is played again. */
+export function note(t, g) {
+  const room = String((t.meta && t.meta.roomId) || '');
+  if (reg.room !== room) { Object.assign(reg, { room, walkTop: null, strikeTop: null }); for (const m of [reg.walks, reg.strikes, reg.held, reg.shown, reg.bars]) m.clear(); }
+  if (!t.view().ready) return;
+  const walks = g.walks || [], strikes = g.strikes || [], wTop = walks.length ? walks[walks.length - 1].n : 0, sTop = strikes.length ? strikes[strikes.length - 1].n : 0;
+  if (reg.walkTop === null) { reg.walkTop = wTop; reg.strikeTop = sTop; return; }
+  const now = clock(), mode = motionMode(), k = paceK(g);
+  for (const w of walks) {
+    if (w.n <= reg.walkTop) continue;
+    const p = g.pos[w.key], end = w.path[w.path.length - 1];
+    if (mode !== 'full' || !p || end[0] !== p.x || end[1] !== p.y) { reg.walks.delete(w.key); continue; }   // moved since (a forced move, a restore): no walk, it is just there
+    const before = walkEnd(w.key), start = before > now && before - now < 3000 ? before : now, seg = { path: w.path, start, ms: walkMs(w.path, { dash: w.dash, spd: w.spd, k }), dash: !!w.dash };
+    reg.walks.set(w.key, start === now ? [seg] : [...reg.walks.get(w.key), seg]);
+  }
+  for (const s of strikes) {
+    if (s.n <= reg.strikeTop) continue;
+    const a = g.pos[s.key], b = g.pos[s.target], held = reg.held.get(s.key); reg.held.delete(s.key);
+    if (mode === 'off' || !a || !b) continue;
+    const dx = b.x + (b.sz || 1) / 2 - a.x - (a.sz || 1) / 2, dy = b.y + (b.sz || 1) / 2 - a.y - (a.sz || 1) / 2, d = Math.hypot(dx, dy) || 1, start = Math.max(now, walkEnd(s.key), walkEnd(s.target));
+    const x = { key: s.key, target: s.target, far: !!s.far, k, dir: [dx / d, dy / d], start, land: held && held.dice ? null : start + SHAKE_MS * k, at: { x: b.x, y: b.y, sz: b.sz || 1 }, miss: !!s.miss };
+    reg.strikes.set(s.key, x);
+    if (x.miss) tellMiss(x);
+  }
+  reg.walkTop = Math.max(reg.walkTop, wTop); reg.strikeTop = Math.max(reg.strikeTop, sTop);
+}
+const tellMiss = s => setTimeout(() => onMiss({ key: s.target, ...s.at }), Math.max(0, impactAt(s) - clock()));
+/** Before the strike op goes out: real dice are about to be thrown here, so the shake lasts until landed(). */
+export const awaitDice = key => { if (motionMode() !== 'off') reg.held.set(key, { dice: true }); };
+/** The dice have landed: strike now. */
+export function landed(key, miss = false) {
+  reg.held.delete(key);
+  const s = reg.strikes.get(key); if (!s || s.land != null) return;
+  s.land = Math.max(clock(), s.start + SHAKE_MS * s.k / 2); if (miss) { s.miss = true; tellMiss(s); }
+}
+/** How long until `key` (or, with no key, everybody) has stopped moving here; dice still in the air do not count. */
+export function busyMs(t, key = null) {
+  note(t, t.view().game); const now = clock(); prune(now); let end = now;
+  for (const k of key ? [key] : reg.walks.keys()) end = Math.max(end, walkEnd(k));
+  for (const [k, s] of reg.strikes) if ((!key || k === key) && s.land != null) end = Math.max(end, strikeEnd(s));
+  return Math.ceil(end - now);
+}
+/** How long before a number may pop over `key`: after the blow that causes it and after its walk. */
+export function newsIn(t, g, key) {
+  note(t, g); const now = clock(); prune(now); let at = walkEnd(key);
+  for (const s of reg.strikes.values()) if (s.target === key && s.land != null && impactAt(s) > at) at = impactAt(s);
+  return Math.max(0, Math.ceil(at - now));
+}
+const struck = (key, now) => [...reg.strikes.values()].some(s => s.target === key && impactAt(s) > now);
+/** The tokens to draw: those on the board, plus one that has just fallen and whose killing blow has not arrived yet. */
+export function withStruck(tokens, map, pos) {
+  const now = clock(); prune(now); const have = new Set(tokens.map(([k]) => k));
+  const gone = goneFrom(map, pos), more = [...reg.strikes.values()].filter(s => !have.has(s.target) && impactAt(s) > now && reg.shown.has(s.target) && !pos[s.target] && lit(map, s.at.x, s.at.y, s.at.sz, gone)).map(s => [s.target, reg.shown.get(s.target)]);
+  return more.length ? [...tokens, ...more] : tokens;
+}
+/** The bar to draw: until the blow arrives, the one the target had. */
+export function barOf(key, bar) { if (reg.bars.has(key) && struck(key, clock())) return reg.bars.get(key); reg.bars.set(key, bar); return bar; }
+/** Where and how to draw `key`, whose state is `p`: {x, y (squares), lift, lean, glow, trail: [[x, y]], moving, phase}. */
+export function look(key, p) {
+  const now = clock(), out = { x: p.x, y: p.y, lift: 0, lean: 0, glow: 0, trail: [], moving: false, phase: '' }; reg.shown.set(key, p);
+  const l = reg.walks.get(key), w = l && (l.find(s => s.start + s.ms > now) || null);
+  if (w) {
+    const at = walkAt(w.path, Math.max(0, now - w.start), w.ms);
+    Object.assign(out, { x: at.x, y: at.y, lift: at.lift, moving: true, phase: 'walk' });
+    if (w.dash) { out.lean = at.dir[0] * .2; for (const back of [120, 240]) if (now - back > w.start) { const q = walkAt(w.path, now - back - w.start, w.ms); out.trail.push([q.x, q.y]); } }
+  }
+  const s = reg.strikes.get(key), a = s && strikeAt(s, now);
+  if (a) {
+    out.glow = a.glow; out.phase = a.phase; out.moving = true;
+    if (motionMode() === 'still') out.glow = 1; else { out.x += a.dx * (p.sz || 1) + a.lx; out.y += a.dy * (p.sz || 1) + a.ly; }
+  }
+  return out;
+}
+
+/* One loop for the whole board: it runs only while something is under way, at about 30 frames a second, and follows whichever canvas was drawn last. */
+let cur = null, running = false, lastDraw = 0;
+const active = () => { prune(clock()); return reg.walks.size > 0 || reg.strikes.size > 0; };
+function frame(ts) {
+  if (!cur || !cur.cv.isConnected) { running = false; return; }
+  const more = motionMode() !== 'off' && active();
+  if (!more) { running = false; reg.walks.clear(); reg.strikes.clear(); cur.draw(); return; }   // one last frame, at rest
+  if (ts - lastDraw >= 30) { lastDraw = ts; cur.draw(); }
+  requestAnimationFrame(frame);
+}
+export function animate(cv, draw) { cur = { cv, draw }; if (!running && active()) { running = true; requestAnimationFrame(frame); } }

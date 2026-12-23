@@ -16,6 +16,7 @@ import { reduceTries } from './tries.js';
 import { cannot, reduceStance, afterSave, standCost, standUp, failsSave, saveLaid } from './stance.js';
 import { runOf } from './conds.js';
 import { reduceSpells, cleanSpell } from './spells.js';
+import { noteWalk, lit, goneFrom } from '../map/walk.js';
 import { targets, clean as cleanTpl, ABILITIES } from '../map/template.js';
 export const FEED_MAX = 200, IMG_MAX = 12000;
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
@@ -165,6 +166,11 @@ export const game = {
         const list = (Array.isArray(d.list) ? d.list : []).slice(0, 20).filter(p => isObj(p) && keyOk(p.key) && ((p.up === true && p.key[0] === 'm') || (Number.isInteger(p.n) && p.n !== 0 && Math.abs(p.n) <= 10000)) && Number.isInteger(p.x) && Number.isInteger(p.y) && Number.isInteger(p.sz) && p.sz >= 1 && p.sz <= 4).map(p => ({key: p.key, ...(p.key[0] === 'm' && !(p.n < 0) && !(p.n > 0 && healRule(g) === 'number') ? {up: true} : {n: p.n}), x: p.x, y: p.y, sz: p.sz}));
         return a === dm && list.length ? {...g, pops: [...(g.pops || []), {id: op.s, list}].slice(-6)} : g;
       }
+      case 'g/strike': {   // PD-455: an attack is starting, for every device to show: who at whom, never a number. Only between tokens the players see
+        const t = g.pos[d.target], s = g.pos[d.key];
+        if (!keyOk(d.key) || !keyOk(d.target) || !s || !t || !(a === dm || owns(g, a, d.key)) || (d.key[0] === 'm' && !(g.map && lit(g.map, s.x, s.y, s.sz || 1, goneFrom(g.map, g.pos))))) return g;
+        return {...g, strikes: [...(g.strikes || []), {n: op.s, key: d.key, target: d.target, ...(d.far === true ? {far: true} : {}), ...(d.miss === true ? {miss: true} : {})}].slice(-8)};
+      }
       case 'g/elog': {   // PD-348 run 5: a short public line about what just happened (a bot's or monster's attack, a heal); the DM's device writes it so every device can read the last few
         const text = typeof d.text === 'string' ? d.text.replace(/\s+/g, ' ').trim().slice(0, 300) : '';   // room for an attack with a rider (run 15, 034)
         const own = keyOk(d.key) && owns(g, a, d.key) && !!g.enc;   // P17-1: a player's own attack is told by the device that rolled it
@@ -272,7 +278,7 @@ export const game = {
         if (e === undefined) return g;
         const pos = m ? Object.fromEntries(Object.entries(obj(p.pos)).filter(([k, q]) => keyOk(k) && isObj(q) && Number.isInteger(q.x) && Number.isInteger(q.y) && stands(m, q.x, q.y, q.sz || 1)).map(([k, q]) => [k, {x: q.x, y: q.y, sz: q.sz || 1, reach: q.reach || 5}])) : {};
         const mv = ['turn', 'any', 'dm'].includes(obj(p.mode).move) ? p.mode.move : g.mode.move, dg = ['555', '5105'].includes(obj(p.mode).diag) ? p.mode.diag : g.mode.diag, pace = PACE_IDS.includes(obj(p.mode).pace) ? p.mode.pace : g.mode.pace || 'normal';
-        return {...g, map: m ? {...m, label: String(p.map.label || '').slice(0, 40), ...(b ? {bg: b} : {})} : null, pos, enc: e, loot: arr(p.loot, 20), found: arr(p.found, 40), tpl: arr(p.tpl, 10), oa: arr(p.oa, 20), reacted: obj(p.reacted), use: obj(p.use), mode: {move: mv, diag: dg, pace}, fx: [], hits: [], decl: [], res: [], dreq: [], dlog: [], reqs: [], exams: [], tries: [], elog: [], npcs: obj(p.npcs), award: null, rest: null, dying: obj(p.dying), restored: {label: String(d.label || 'an earlier moment').slice(0, 60), at: op.s}};
+        return {...g, map: m ? {...m, label: String(p.map.label || '').slice(0, 40), ...(b ? {bg: b} : {})} : null, pos, enc: e, loot: arr(p.loot, 20), found: arr(p.found, 40), tpl: arr(p.tpl, 10), oa: arr(p.oa, 20), reacted: obj(p.reacted), use: obj(p.use), mode: {move: mv, diag: dg, pace}, fx: [], hits: [], walks: [], strikes: [], decl: [], res: [], dreq: [], dlog: [], reqs: [], exams: [], tries: [], elog: [], npcs: obj(p.npcs), award: null, rest: null, dying: obj(p.dying), restored: {label: String(d.label || 'an earlier moment').slice(0, 60), at: op.s}};
       }
       case 'g/mode': {
         if (a !== dm) return g;
@@ -307,7 +313,7 @@ export const game = {
         const oa = [...g.oa.filter(o => o.tid === u.tid), ...fresh].slice(-20);
         const up = standCost(g, key), ft = u.ft + up + r.ft * (carriedBy(g, key) ? 2 : 1), inTurn = d.tell === true && g.enc && g.enc.phase === 'combat' && activeKey(g) === key;
         const who = key[0] === 'c' ? (Object.values(g.cards).find(c => c.card.cid === key.slice(2)) || {card: {}}).card.name || '?' : key.slice(2), log = g.elog || [], head = `${who} moves `, again = log.length && log[log.length - 1].startsWith(head);   // PD-413: a person's own move is told too; steps one after another make one line
-        return {...standUp(g, key), ...(inTurn ? {elog: [...(again ? log.slice(0, -1) : log), `${head}${ft} ft${up ? ', standing up first' : ''}.`].slice(-8)} : {}), oa, pos: {...g.pos, [key]: {...tok, x: last.x, y: last.y}}, use: {...g.use, [key]: {...u, ft, diagN: r.diagN, run: runOf(tok, d.path, u.run)}}};
+        return {...standUp(g, key), ...(inTurn ? {elog: [...(again ? log.slice(0, -1) : log), `${head}${ft} ft${up ? ', standing up first' : ''}.`].slice(-8)} : {}), oa, pos: {...g.pos, [key]: {...tok, x: last.x, y: last.y}}, walks: noteWalk(g, op.s, key, tok, d.path, !!u.dash), use: {...g.use, [key]: {...u, ft, diagN: r.diagN, run: runOf(tok, d.path, u.run)}}};
       }
       case 'g/react': {   // resolve an opportunity-attack prompt: the reactor's owner or the DM; take = the reaction was used
         const o = g.oa.find(x => x.id === d.id);
