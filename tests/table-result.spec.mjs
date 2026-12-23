@@ -36,6 +36,14 @@ test('@quick the DM changes it: a hit to a miss, a miss to a hit, the damage, th
   a = setup(30); sendResult(a.dm, a.box.g.res[0], { n: 10, text: 'Vex runs the orc through.' }, a.pd, true); expect(a.hp()).toBe(0); expect(a.box.g.elog).toContain('Vex runs the orc through.'); expect(a.box.g.enc.phase).toBe('free');
 });
 
+test('@quick a changed result leaves no trace in the shared log: not the roll, not the dice, not the DM\'s note (PD-459)', () => {
+  const last = (total, f) => { const a = setup(total), x = a.box.g.res[0]; sendResult(a.dm, x, f, a.pd, true); return a.box.g.events.filter(e => ['hit', 'miss', 'shot', 'crit'].includes(e.k)).at(-1); };
+  const miss = last(30, { hit: false, n: 0 }); expect(miss.k).toBe('miss'); expect(JSON.stringify([miss.x, miss.w])).not.toMatch(/30|to hit|Rolled|sent/);
+  const hit = last(2, { hit: true, n: 4 }); expect(hit).toMatchObject({ k: 'hit', n: 4 }); expect(hit.x).not.toMatch(/to hit|Rolled|sent/);
+  const less = last(30, { n: 5 }); expect(less.n).toBe(5); expect(less.x).toMatch(/30 to hit, 5 damage/);
+  expect(last(30, { hit: false, n: 0, text: 'The blade slips.' }).x).toBe('The blade slips.'); expect(last(30, {}).x).toMatch(/30 to hit, .*6 damage|30 to hit, 6/); expect(last(2, {}).x).toMatch(/2 to hit: misses/);
+});
+
 test('@quick only the DM holds or changes it; with the DM\'s phone gone the player\'s device lets it go, unless it is held', () => {
   const { box, p1, dm, pd, hp } = setup(30), id = box.g.res[0].id; expect(red(box.g, 'g/reshold', { id }, 'p1')).toBe(box.g); expect(red(box.g, 'g/resdone', { id }, 'p2')).toBe(box.g);
   dm.submit('g/reshold', { id }); expect(sendResult(p1, box.g.res[0], {}, vex(), false)).toBe(false); expect(box.g.res).toHaveLength(1);

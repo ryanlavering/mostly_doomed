@@ -138,8 +138,9 @@ const nameIn = g => k => k[0] === 'c' ? ((Object.values(g.cards).find(c => c.car
 const afters = new Map();
 /* PD-459: an attack as an event. The words are what everybody may read (no armour class, no monster's roll); armour and HP are the DM's own note. */
 const weapon = x => String(x.arm || '').replace(/^ with /, '');
-const missEvent = (x, own) => ({ k: 'miss', a: x.key, t: x.target, x: `${weapon(x) || 'Attack'}, ${x.total} to hit: misses${x.how || ''}`, ...(own ? { w: own } : {}) });
-const hitEvent = (x, note, own) => ({ k: x.crit ? 'crit' : x.far ? 'shot' : 'hit', a: x.key, t: x.target, n: x.n, x: own || [weapon(x), x.key[0] === 'c' ? `${x.total} to hit` : '', `${x.detail || x.n} damage${note || ''}`].filter(Boolean).join(', ') + (x.how || '') });
+/* `was` = what was rolled: once the DM has changed it, the roll and its dice stay out of the words, for the table is not told (result.js resText does the same). */
+const missEvent = (x, own, was = x) => ({ k: 'miss', a: x.key, t: x.target, x: own || `${weapon(x) || 'Attack'}${was.hit ? ': ' : `, ${x.total} to hit: `}misses${x.how || ''}` });
+const hitEvent = (x, note, own, was = x) => ({ k: x.crit ? 'crit' : x.far ? 'shot' : 'hit', a: x.key, t: x.target, n: x.n, x: own || [weapon(x), x.key[0] === 'c' && was.hit !== false ? `${x.total} to hit` : '', `${(was.hit !== false && x.n === was.n && x.detail) || x.n} damage${note || ''}`].filter(Boolean).join(', ') + (x.how || '') });
 const changedNote = (was, x) => was.n !== x.n || was.hit !== x.hit ? `Rolled ${was.hit ? was.n : 'a miss'}, sent ${x.hit ? x.n : 'a miss'}.` : '';
 /** What the DM alone reads about a blow: armour, and the HP before and after. */
 function dmLine(g, x, pd) {
@@ -150,7 +151,7 @@ function dmLine(g, x, pd) {
 /** A hit lands: the HP, the line in the event list, the fall, what comes with it. x = the result (result.js); `text` = the DM's own sentence for it. */
 export function landHit(t, g, x, pd, isDM, say, { toss = () => {}, after = null, text = '', was = x } = {}) {
   const tt = x.target, ally = isAlly(tt), far = !isDM && isMonsterKey(tt), own = isDM ? [dmLine(g, x, pd), changedNote(was, x)].filter(Boolean).join(' ') : '', h = ally || far ? { down: false } : hurt(g, tt, x.n, pd, t, isDM, x.crit);
-  noted(t, own, () => say(text || resText(x, nameIn(g), was, h.note || ''), hitEvent(x, h.note, text)));
+  noted(t, own, () => say(text || resText(x, nameIn(g), was, h.note || ''), hitEvent(x, h.note, text, was)));
   if (far && x.n > 0) t.submit('g/hit', { key: x.key, target: tt, n: x.n, ...(x.oa ? { oa: true } : {}) });   // P17-1: the DM's device takes it off the monster (tickHits)
   if (ally) hurt(g, tt, x.n, pd, t, isDM);   // the hit is told before what it does: the table itself says an ally falls (run 10, 029)
   toss();
@@ -163,7 +164,7 @@ export function sendResult(t, x, f, pd, isDM) {
   if (x.kind === 'heal') return t.submit('g/resend', { id: x.id, n: y.n, ...(f.text ? { text: f.text } : {}) });
   if (!t.submit('g/resdone', { id: x.id })) return false;
   const g = t.view().game, name = nameIn(g), after = afters.get(x.id); afters.delete(x.id);
-  if (!y.hit) return say(f.text || resText(y, name, x), missEvent(y, isDM ? changedNote(x, y) : f.text));
+  if (!y.hit) return noted(t, isDM ? changedNote(x, y) : '', () => say(f.text || resText(y, name, x), missEvent(y, f.text, x)));
   if ((g.enc && g.enc.down[x.target]) || !(g.pos[x.target] || isLost(g.enc, x.target))) return say(`${name(x.target)} was down already: ${name(x.key)}'s attack changes nothing.`);
   landHit(t, g, y, pd, isDM, say, { after, text: f.text, was: x }); return true;
 }
