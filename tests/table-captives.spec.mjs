@@ -56,7 +56,7 @@ test('on a phone the DM sets how a captive is found and the DC of one door', asy
   await wholeMap(page); const dc = page.getByLabel('Lock DC of the door at 5,1'); await expect(dc).toBeAttached(); await dc.evaluate(e => { e.value = '18'; e.dispatchEvent(new Event('change')); });
   expect(await page.evaluate(async () => { const mp = await import('./src/map/mappane.js'), l = mp.loadLocal(window.__pdTable); return [l.lockDcs, l.loot[0].hp]; })).toEqual([{ '5,1': 18 }, { cur: 4, max: 9 }]);
   await dc.scrollIntoViewIfNeeded().catch(() => {}); await page.screenshot({ path: 'test-results/shots/locks-390.png' });
-  await done(page); await row.scrollIntoViewIfNeeded(); await page.screenshot({ path: 'test-results/shots/captive-390.png' });
+  await page.getByRole('button', { name: 'Close', exact: true }).click(); await done(page); await row.scrollIntoViewIfNeeded(); await page.screenshot({ path: 'test-results/shots/captive-390.png' });
   const kept = await page.evaluate(() => { const pd = window.__pd, l = { lockDc: 15, lockDcs: { '5,1': 18 } }; pd.saveMap('Locks', { enc: '3x1:1o1L1o', ...l }); return pd.savedMaps().find(m => m.name === 'Locks'); }); expect(kept).toMatchObject({ lockDc: 15, lockDcs: { '5,1': 18 } });
   await page.reload(); await page.waitForFunction(() => window.__pd && window.__pd.savedMaps && window.__pd.savedMaps().length); expect(await page.evaluate(() => window.__pd.savedMaps()[0])).toMatchObject({ lockDc: 15, lockDcs: { '5,1': 18 } });   // through the bag's own check
 });
