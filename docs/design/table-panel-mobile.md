@@ -265,3 +265,42 @@ Each stage ships alone. S: one lane, a few files. M: one lane, several files and
 3. **Pause the game while the DM edits the map?** Default: yes, and players get the changes at *Done*.
 4. **Should the map follow whoever is up while you watch?** Default: yes. If you move the map yourself, it stays until the next turn.
 5. **Edit mode (stage 1) before the new home screen?** Default: yes. It is the quickest gain, and nothing in it is thrown away.
+
+## 12. Who decides (PD-466; owner, 2026-12-23)
+
+Owner: "Several times these seemed to be decision points for me but it didn't pause long enough before moving on. I'd like to make some decisions unless I elect to do full auto."
+
+One setting for a *Just me* table, *Who decides*, in *Roll the scene* and in *Settings*. It can be changed at any moment, also in a fight.
+
+| Choice | What waits for you |
+|---|---|
+| **Big moments** (start value) | the list below |
+| Every turn | the same, and each friend's turn: *Let it play*, *Take over* |
+| Full auto | nothing. It plays as it did before |
+
+| Big moment | The question | Answers |
+|---|---|---|
+| Foes come into view | who they are, as the players know them | *Fight on*, *Take over Vex* |
+| A closed or locked door on the way | which door, who stands there | *Open it* / *Try the lock*, *Leave it* |
+| A captive within reach | who it is | *Free*, *Examine*, *Leave* |
+| A friend falls | who, and that death saves have begun | *Fight on*, *Take over Oak* |
+| The fight is over | XP, who is hurt | *Take the XP*, then *Rest*, *Explore on* |
+| A save or a reaction of a character you play | as today | as today, but it never times out |
+
+- Such a question stops play until it is answered. No countdown, no default after a while. It has the one form of questions (section 1).
+- Each thing is asked once: a door left alone is not asked about again unless you tap it.
+- Loot is picked up and checks are rolled without asking: there is nothing to weigh.
+- A question must not tell more than the screen may show: a door does not say what is behind it.
+- At a table with other people nothing changes: the DM's countdown and its rules (*Ask first*) stay as set there.
+
+## 13. A look at the map (PD-467; owner, 2026-12-23)
+
+Owner: "Some screens hid map and I couldn't temporarily get back to map to check without dismissing."
+
+This changes section 1: a tap on the map and a swipe down no longer close a sheet. They fold it.
+
+- **Folded**, a sheet is one 48 px bar at the foot of the screen with its title and "Tap to go back". The map and the log are free: slide, pinch, tap to see who is there.
+- A tap on the bar, or a swipe up, opens the sheet as it was: same place in the list, same text typed, same choices, same step.
+- What closes a sheet: ✕, doing the thing, and ‹ or the phone's Back at its first step.
+- A question that needs more room than the actions area folds the same way; its answers stay one tap away and play goes on waiting.
+- It holds for everything that covers the map while a table is open, also the forms and pop-ups that are not sheets today. What cannot fold (the character sheet, the create form) has a way back to the table that keeps what was typed.
