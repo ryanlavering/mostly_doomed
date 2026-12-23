@@ -1,6 +1,6 @@
 // Owner, 2026-12-22: a captive is found full of life, bloodied, at 1 HP, or unconscious with death saves to make; their HP is fixed and they do nothing but death saves until they are rescued, and monsters leave them alone until then. Every lock can have its own DC.
 import { test, expect } from './helpers/app.mjs';
-import { wholeMap, done } from './helpers/table.mjs';
+import { wholeMap, done, openSheet, closeSheet } from './helpers/table.mjs';
 import { game } from '../src/table/pd-game.js';
 import { encode, makeMap } from '../src/map/grid.js';
 import { FOUND_AS, vitals, capSaves } from '../src/table/npc.js';
@@ -52,11 +52,11 @@ test('on a phone the DM sets how a captive is found and the DC of one door', asy
   await page.setViewportSize({ width: 390, height: 844 }); await app.open({ query: 'tablenet=loopback' }); await app.nav.toPlay(); await page.click('#partybtn'); await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click(); await page.waitForFunction(() => window.__pdTable.view().ready);
   const m = makeMap(12, 6); m.cells[1 * 12 + 5] = 'L'; m.cells[3 * 12 + 5] = 'L';
   await page.evaluate(async enc => { const t = window.__pdTable, mp = await import('./src/map/mappane.js'); mp.putRawLocal(t, JSON.stringify({ enc, unrevealed: ['9,3'], secret: [], label: 'T', loot: [{ id: 'captive', kind: 'npc', x: 9, y: 3, label: 'Old Bram (bound captive)', awake: true, fights: true }] })); t.submit('g/map', { enc, label: 'T' }); t.emit('state'); }, encode(m));
-  const row = page.locator('#tabledrawer [data-captive]'); await expect(row).toContainText('still hidden'); await row.locator('select').selectOption('hurt'); await expect(row).toContainText('bloodied, bound'); await expect(row).toContainText('4/9 HP');
-  await wholeMap(page); const dc = page.getByLabel('Lock DC of the door at 5,1'); await expect(dc).toBeAttached(); await dc.evaluate(e => { e.value = '18'; e.dispatchEvent(new Event('change')); });
+  const row = page.locator('#tabledrawer [data-captive]'); await openSheet(page, 'turns'); await expect(row).toContainText('still hidden'); await row.locator('select').selectOption('hurt'); await expect(row).toContainText('bloodied, bound'); await expect(row).toContainText('4/9 HP');
+  await closeSheet(page); await wholeMap(page); const dc = page.getByLabel('Lock DC of the door at 5,1'); await expect(dc).toBeAttached(); await dc.evaluate(e => { e.value = '18'; e.dispatchEvent(new Event('change')); });
   expect(await page.evaluate(async () => { const mp = await import('./src/map/mappane.js'), l = mp.loadLocal(window.__pdTable); return [l.lockDcs, l.loot[0].hp]; })).toEqual([{ '5,1': 18 }, { cur: 4, max: 9 }]);
   await dc.scrollIntoViewIfNeeded().catch(() => {}); await page.screenshot({ path: 'test-results/shots/locks-390.png' });
-  await page.getByRole('button', { name: 'Close', exact: true }).click(); await done(page); await row.scrollIntoViewIfNeeded(); await page.screenshot({ path: 'test-results/shots/captive-390.png' });
+  await page.getByRole('button', { name: 'Close', exact: true }).click(); await done(page); await openSheet(page, 'turns'); await row.scrollIntoViewIfNeeded(); await page.screenshot({ path: 'test-results/shots/captive-390.png' });
   const kept = await page.evaluate(() => { const pd = window.__pd, l = { lockDc: 15, lockDcs: { '5,1': 18 } }; pd.saveMap('Locks', { enc: '3x1:1o1L1o', ...l }); return pd.savedMaps().find(m => m.name === 'Locks'); }); expect(kept).toMatchObject({ lockDc: 15, lockDcs: { '5,1': 18 } });
   await page.reload(); await page.waitForFunction(() => window.__pd && window.__pd.savedMaps && window.__pd.savedMaps().length); expect(await page.evaluate(() => window.__pd.savedMaps()[0])).toMatchObject({ lockDc: 15, lockDcs: { '5,1': 18 } });   // through the bag's own check
 });

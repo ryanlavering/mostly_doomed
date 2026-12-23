@@ -56,8 +56,8 @@ test('player view on the DM\'s device draws what a player\'s device draws; hidde
   await expect(banner).toContainText('What everyone sees'); await expect(banner).toContainText('Editing is off');
   await expect(banner.locator('[data-unpublished]')).toHaveCount(0);
   await same(page, b);
-  // the banner is in view, not under the sticky strip
-  await expect.poll(async () => (await banner.boundingBox()).y >= (await page.locator('#tabledrawer [data-now]').boundingBox()).y + (await page.locator('#tabledrawer [data-now]').boundingBox()).height - 1).toBe(true);
+  // the banner is in view, under the top line
+  await expect(banner).toBeInViewport({ ratio: 1 }); await expect.poll(async () => (await banner.boundingBox()).y >= (await page.locator('#tabledrawer [data-top]').boundingBox()).y + (await page.locator('#tabledrawer [data-top]').boundingBox()).height - 1).toBe(true);
   await page.getByLabel('Whose eyes').selectOption(uid); await expect(banner).toContainText('What Thorn sees'); await same(page, b);
   for (const name of ['Remove token', 'Done', 'Cast area', 'Describe', 'Edit map']) await expect(page.locator('#tabledrawer').getByRole('button', { name, exact: true })).toHaveCount(0);
   await expect(page.locator('#tabledrawer [data-editmap]')).toHaveCount(0);

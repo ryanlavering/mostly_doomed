@@ -43,6 +43,13 @@ function attackBox({ t, g, act, $, off, ready }) {
     $('small', { class: p.why ? 'warn' : 'muted' }, p.why || `${hit}${off ? ', bonus action' : ready ? ', reaction' : ''}${p.edge ? `, ${p.edge}` : ''}${p.cover && p.cover.ac ? `, target has ${p.cover.by} (+${p.cover.ac} AC)` : ''}`));
 }
 
+/** PD-460: what a button points at may be in a sheet: open it, then bring it into view. */
+function reveal(sel) {
+  const el = document.querySelector(sel); if (!el) return;
+  const s = el.closest('[data-sheet]'); if (s) openSheet(s.dataset.sheet);
+  requestAnimationFrame(() => { const at = document.querySelector(sel); if (at) { at.scrollIntoView({ block: 'center' }); at.focus({ preventScroll: true }); } });
+}
+
 /** The attack someone readied: the trigger they named, and the button to make it when it comes, on anyone's turn. */
 function readyBox({ t, g, key, $, note }) {
   const r = stanceOf(g, key).ready, p = pickAttack(g, key, host(), mem.pick);
@@ -75,8 +82,8 @@ export function nowParts({ table: t, g, me, isDM, $, opts = {} }) {
     'rewind-round': () => { const r = lastRoundSnap(t); if (r) restoreSnap(t, g, r); else opts.say && opts.say('No round snapshot to rewind to.'); },
     'call-off': () => t.submit('g/enc', { calm: true }),
     'keep-exploring': () => t.submit('g/idle', {}),
-    'offer-rest': () => { const el = document.querySelector('#tabledrawer [data-key="restoffer"]'); if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); },
-    'next-map': () => { const el = document.querySelector('#tabledrawer select[aria-label="Next map"]'); if (el) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.focus({ preventScroll: true }); } },
+    'offer-rest': () => reveal('#tabledrawer [data-key="restoffer"]'),
+    'next-map': () => reveal('#tabledrawer select[aria-label="Next map"]'),
     'release-move': () => t.submit('g/qgo', {}),
     'unqueue': a => t.submit('g/unqueue', { id: a.qid }),
     'auto-init': () => t.submit('g/init', { rolls: rollInitiative(g) }),

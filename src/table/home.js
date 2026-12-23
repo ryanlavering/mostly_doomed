@@ -145,7 +145,7 @@ export const HOME_CSS = `
 #tabledrawer .hmap{flex:1;min-height:0;position:relative;background:#050608;overflow:clip}
 #tabledrawer .hmapin{position:absolute;inset:0}#tabledrawer .hempty{margin:0;padding:24px 16px;text-align:center}#tabledrawer .hempty button{display:block;margin:8px auto}
 #tabledrawer .hover{position:absolute;left:0;right:0;top:0;z-index:2;pointer-events:none}#tabledrawer .hover>*{pointer-events:auto}
-#tabledrawer .hover [data-layers-off]{margin:4px;padding:4px 8px;border-radius:8px;background:#1d2026e6;font-size:14px;align-items:center}
+#tabledrawer .hover [data-describing]{margin:4px}#tabledrawer .hover [data-layers-off]{margin:4px;padding:4px 8px;border-radius:8px;background:#1d2026e6;font-size:14px;align-items:center}
 #tabledrawer [data-playerview]{background:#c77dff;color:#160a22;padding:6px 8px;font-size:14px}#tabledrawer [data-playerview] select{flex:1;min-width:0;padding:6px;color:var(--gt-fg)}#tabledrawer [data-playerview] button{color:var(--gt-fg)}
 #tabledrawer .hmap.see::after{content:'';position:absolute;inset:0;border:3px solid #7cc4ff;pointer-events:none;z-index:2}
 #tabledrawer .oanote{position:absolute;z-index:2}

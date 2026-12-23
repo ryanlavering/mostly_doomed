@@ -76,6 +76,7 @@ export async function on(cv, { x, y }) {
 export const editView = page => page.locator('#tabledrawer [data-editmap]');
 export async function editMap(page) {
   if (!(await editView(page).count())) {
+    await closeSheet(page);   // what is behind a sheet cannot be tapped
     const build = page.locator('#tabledrawer [data-now]').getByRole('button', { name: 'Build a map' });
     if (await build.isVisible()) await build.click(); else { await openSheet(page, 'menu'); await page.locator('#tabledrawer [data-go="edit"]').click(); }
   }

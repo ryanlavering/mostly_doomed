@@ -2,7 +2,7 @@
 // Two players (Thorn, Mira) and a DM; map, tokens, initiative, turn-gated moves, a spell area with real saves, an opportunity attack with a real attack roll, round end, DM handoff.
 // Shots (every step, both seats): test-results/session/<cfg>/. Findings: docs/playtest/v5.4-session-findings.md. Run: npm test -- table-session
 import { test, expect } from './helpers/app.mjs';
-import { twoPlayers, until, extraPlayer, openMore, on, createMap, placeAt, placeToken, tool, done, ink, wholeMap, newMap } from './helpers/table.mjs';
+import { twoPlayers, until, extraPlayer, openMore, on, createMap, placeAt, placeToken, tool, done, ink, wholeMap, newMap, openSheet, closeSheet } from './helpers/table.mjs';
 import { CONFIGS, setConfig, watchErrors, converged, noOverflow, startRecording, saveRecording, logClean } from './helpers/matrix.mjs';
 import { audit } from './helpers/friction.mjs';
 import { mkdirSync } from 'node:fs';
@@ -55,7 +55,7 @@ for (const cfg of Object.keys(CONFIGS)) {
     await page.evaluate(() => { window.__pd.nextTurn(); window.__pd.nextTurn(); });
     await until(mira, () => { const r = window.__pdTable.view().game.proj.rows; return r[2].active; });
     await expect(mira.locator('#tabledrawer .mapstatus')).toContainText('Your turn, Mira');
-    await mira.getByRole('button', { name: 'Cast area' }).click(); await snap('08-mira-aim-open', page, mira);
+    await openSheet(mira, 'turns'); await mira.getByRole('button', { name: 'Cast area' }).click(); await snap('08-mira-aim-open', page, mira);
     await mira.locator('#tabledrawer select[aria-label="Area shape"]').selectOption({ index: 0 });
     await mira.locator('#tabledrawer select[aria-label="Save"]').selectOption({ index: 1 }); await mira.locator('#tabledrawer input[aria-label="Save DC"]').fill('12');
     await mira.locator('#tabledrawer select[aria-label="Area size"]').selectOption({ index: 3 });
@@ -97,8 +97,7 @@ test('DM fog and hidden tokens (playtest F7/F8/F9): Hide all keeps tokens, a hid
   await until(b, () => window.__pdTable.view().game.proj.rows.some(r => r.name === 'Goblin'));   // revealing shows the row again
   // the DM's tools and the board share a phone screen: the rarely used controls sit under the board (F16)
   await page.setViewportSize({ width: 390, height: 844 });
-  const y = await page.evaluate(() => ({ cv: document.querySelector('#tabledrawer canvas').getBoundingClientRect().top, more: document.querySelector('#tabledrawer details[data-more="tools"]').getBoundingClientRect().top }));
-  expect(y.more).toBeGreaterThan(y.cv);
+  await expect(page.locator('#tabledrawer canvas')).toBeInViewport(); await expect(page.locator('#tabledrawer [data-sheet="settings"]')).toBeHidden();   // PD-460: the rarely used controls take no room by the board
   await converged(page, b); expect(errs).toEqual([]);
 });
 
@@ -136,7 +135,7 @@ test('DM spell area over a hidden token (playtest run 3 P2): the card says who i
   await page.evaluate(() => { window.__pd.bag.init = { round: 1, turn: 0, rows: [{ name: 'Goblin', total: 12, kind: 'npc', vis: 'band', hp: { cur: 7, max: 7 } }, { name: 'Orc', total: 8, kind: 'npc', vis: 'hidden', hp: { cur: 9, max: 9 } }, { name: 'Imp', total: 5, kind: 'npc', vis: 'band', hp: { cur: 3, max: 3 } }] }; });
   await until(b, () => window.__pdTable.view().game.proj && window.__pdTable.view().game.proj.rows.length === 2);
   await placeAt(page, 'Orc', 4, 4, { hidden: true });
-  await page.getByRole('button', { name: 'Cast area' }).click();
+  await openSheet(page, 'turns'); await page.getByRole('button', { name: 'Cast area' }).click();
   await expect(page.getByRole('button', { name: 'Cast', exact: true })).toBeDisabled();
   await page.locator('#tabledrawer select[aria-label="Area shape"]').selectOption('sphere'); await page.locator('#tabledrawer select[aria-label="Save"]').selectOption({ index: 1 });
   await cellAt(page, 4, 4); await expect(page.getByRole('button', { name: 'Cast', exact: true })).toBeEnabled(); await page.getByRole('button', { name: 'Cast', exact: true }).click();
@@ -196,7 +195,7 @@ test('Roll all monster saves works for pack copies named "Goblin 2" and says so 
   await until(b, () => window.__pdTable.view().game.proj && window.__pdTable.view().game.proj.rows.length === 2);
   for (const [n, x] of [['Goblin 2', 4], ['Ghost 1', 4]]) { await placeAt(page, n, x, n === 'Ghost 1' ? 5 : 4); }
   await page.evaluate(() => { const real = window.__pd.rollSave; window.__pd.rollSave = (t, a, o) => t === 'Goblin' ? { ok: true, total: 4, die: 4, pass: false } : (t === 'Goblin 2' ? { ok: false, error: 'no such character or monster' } : { ok: false, error: 'no such character or monster' }); });
-  await page.getByRole('button', { name: 'Cast area' }).click(); await page.locator('#tabledrawer select[aria-label="Area shape"]').selectOption('sphere'); await page.locator('#tabledrawer select[aria-label="Area size"]').selectOption({ index: 2 }); await page.locator('#tabledrawer select[aria-label="Save"]').selectOption({ index: 1 });
+  await openSheet(page, 'turns'); await page.getByRole('button', { name: 'Cast area' }).click(); await page.locator('#tabledrawer select[aria-label="Area shape"]').selectOption('sphere'); await page.locator('#tabledrawer select[aria-label="Area size"]').selectOption({ index: 2 }); await page.locator('#tabledrawer select[aria-label="Save"]').selectOption({ index: 1 });
   await cellAt(page, 4, 5); await page.getByRole('button', { name: 'Cast', exact: true }).click(); await until(page, () => window.__pdTable.view().game.tpl.length === 1);
   await page.getByRole('button', { name: 'Roll all monster saves' }).click();
   await until(page, () => window.__pdTable.view().game.tpl[0].saves['m:Goblin 2'] === false);
@@ -234,7 +233,7 @@ test('the board does not move under a finger (run 8 P2), a wall is never painted
   await place('Thorn', 2, 2); await place('Goblin', 3, 2);
   await until(b, () => { const p = window.__pdTable.view().game.proj; return p && p.rows.some(r => r.name === 'Goblin'); });   // CI race: a late turn publication would drop the player's selection
   await until(b, () => { const g = window.__pdTable.view().game; return Object.keys(g.pos).length === 2 && g.mode.move === 'any'; });
-  const top = () => b.evaluate(() => { const c = document.querySelector('#tabledrawer canvas'); return Math.round(c.getBoundingClientRect().top - c.closest('.card').getBoundingClientRect().top); });   // the board's offset inside its card: immune to scrolling
+  const top = () => b.evaluate(() => { const c = document.querySelector('#tabledrawer canvas'); return Math.round(c.getBoundingClientRect().top - c.closest('[data-board]').getBoundingClientRect().top); });   // the board's offset inside its area
   const t0 = await top(); const cb = b.locator('#tabledrawer canvas');
   await cb.click(await on(cb, { x: 2 * 40 + 20, y: 2 * 40 + 20 })); const t1 = await top();
   await cb.click(await on(cb, { x: 0 * 40 + 20, y: 2 * 40 + 20 })); await expect(b.locator('#tabledrawer .mapstatus')).toContainText('opportunity attack'); const t2 = await top();

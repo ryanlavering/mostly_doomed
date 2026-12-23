@@ -1,6 +1,6 @@
 // Owner, 2026-12-21: attacks did not follow distance rules (every thrown or shot attack reached 60 ft, walls did not matter, a refused move did not stop the attack), and monsters stayed in the tracker after their fight.
 import { test, expect } from './helpers/app.mjs';
-import { twoPlayers, until, createMap } from './helpers/table.mjs';
+import { twoPlayers, until, createMap, openSheet } from './helpers/table.mjs';
 import { whyNot, rangeOf, coverOf } from '../src/table/range.js';
 import { attacksOf, monsterInfo } from '../src/hooks.js';
 import { PACK_SRD51 } from '../src/pack-srd51.js';
@@ -81,7 +81,7 @@ test('defeated monsters leave the tracker when the fight ends, by victory or by 
   await page.evaluate(() => { const t = window.__pdTable; t.submit('g/enc', {}); window.__pd.bag.log.push({ ts: Date.now() + 5, note: true, text: 'Long rest' }); });   // a rest in the log is not a roll
   await b.evaluate(() => { window.__most = 0; const t = window.__pdTable; setInterval(() => { const m = t.view().game.map; if (m && m.label.includes('Tankard')) window.__most = Math.max(window.__most, m.cells.filter(c => c !== 'u').length / m.cells.length); }, 30); });
   await page.evaluate(() => { localStorage.setItem('pd.table.los', '1'); window.__pdTable.emit('state'); });
-  const sel = page.locator('#tabledrawer select[aria-label="Next map"]'); await sel.selectOption({ index: 1 }); await sel.locator('xpath=..').getByRole('button', { name: 'Go' }).click();   // a built-in sample, with nothing saved
+  await openSheet(page, 'turns'); const sel = page.locator('#tabledrawer select[aria-label="Next map"]'); await sel.selectOption({ index: 1 }); await sel.locator('xpath=..').getByRole('button', { name: 'Go' }).click();   // a built-in sample, with nothing saved
   await page.waitForFunction(() => { const g = window.__pdTable.view().game; return g.map && g.map.label !== 'Next' && g.pos['c:thorn']; });
   await page.waitForTimeout(1200); expect(await page.evaluate(() => window.__pdTable.view().game.feed.length)).toBe(0);
   const seen = await b.evaluate(() => { const g = window.__pdTable.view().game, n = g.map.cells.filter(c => c !== 'u').length; return { p: g.pos['c:thorn'], n, all: g.map.cells.length }; });   // run 8 friction 028: the party starts at the map's own start, in the dark

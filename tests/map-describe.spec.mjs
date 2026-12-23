@@ -1,6 +1,6 @@
 // PD-414: token letters from the words of the name. PD-415: what is on a square, by hover or with Describe on; players learn nothing the board does not already send them.
 import { test, expect } from './helpers/app.mjs';
-import { twoPlayers, until, on, createMap, openMore } from './helpers/table.mjs';
+import { twoPlayers, until, on, createMap, openMore, closeSheet } from './helpers/table.mjs';
 import { initials, lettersFor } from '../src/table/initials.js';
 import { describeCell } from '../src/map/describe.js';
 import { makeMap, setKind } from '../src/map/grid.js';
@@ -36,7 +36,7 @@ test('hover shows a token\'s full name and the square; a player sees the band an
   await cv.click(await on(cv, { x: 2.5 * C, y: 1.5 * C })); await cv.click(await on(cv, { x: 2.5 * C, y: 1.5 * C })); expect(await b.evaluate(() => window.__pdTable.view().game.pos['c:thorn'].x)).toBe(1);
   // two fingers zoom while Describe is on, and describe nothing
   const w0 = await cv.evaluate(c => c.getBoundingClientRect().width); await cv.evaluate(c => { const r = c.getBoundingClientRect(), x = r.left + 60, y = r.top + 60, f = (type, id, dx) => c.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerType: 'touch', pointerId: id, isPrimary: id === 11, clientX: x + dx, clientY: y })); f('pointerdown', 11, 0); f('pointerdown', 12, 40); f('pointermove', 12, 120); f('pointerup', 12, 120); f('pointerup', 11, 0); });
-  await expect.poll(() => cv.evaluate(c => c.getBoundingClientRect().width)).toBeGreaterThan(w0 * 1.3); await expect(b.locator('#tileinfo')).toBeHidden(); await b.getByRole('button', { name: 'Fit', exact: true }).click();
+  await expect.poll(() => cv.evaluate(c => c.getBoundingClientRect().width)).toBeGreaterThan(w0 * 1.3); await expect(b.locator('#tileinfo')).toBeHidden(); await openMore(b, 'tools'); await b.getByRole('button', { name: 'Fit', exact: true }).click(); await closeSheet(b);
   await b.getByRole('button', { name: /Describing/ }).click(); await expect(b.locator('#tileinfo')).toBeHidden();
   await cv.click(await on(cv, { x: 1.5 * C, y: 1.5 * C })); await cv.click(await on(cv, { x: 2.5 * C, y: 1.5 * C })); await cv.click(await on(cv, { x: 2.5 * C, y: 1.5 * C })); await until(b, () => window.__pdTable.view().game.pos['c:thorn'].x === 2);
 });

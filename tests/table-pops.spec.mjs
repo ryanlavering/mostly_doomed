@@ -1,6 +1,6 @@
 // PD-432: a number pops over a token that is hurt or healed, on every device that can see it.
 import { test, expect } from './helpers/app.mjs';
-import { twoPlayers, until, openMore, createMap, showBoard } from './helpers/table.mjs';
+import { twoPlayers, until, openMore, createMap, showBoard, openSheet, closeSheet } from './helpers/table.mjs';
 import { hpNow, hpChanges, publicPop, popSize } from '../src/table/pops.js';
 
 test('@quick changes are told once, as differences; a newcomer says nothing', () => {
@@ -20,7 +20,7 @@ test('damage to a monster and healing of a character pop over their tokens for D
   await createMap(page); await until(b, () => !!window.__pdTable.view().game.map);
   await page.evaluate(() => { const t = window.__pdTable, pd = window.__pd; pd.bag.init = { round: 1, turn: 0, rows: [{ name: 'Orc 1', kind: 'npc', total: 0, ac: 12, hp: { cur: 15, max: 15 } }] }; pd.save(); t.submit('g/place', { key: 'c:thorn', x: 1, y: 1 }); t.submit('g/enc', {}); t.submit('g/place', { key: 'm:Orc 1', x: 4, y: 2 }); });
   await until(page, () => (window.__pdTable.view().game.enc || {}).phase === 'combat'); await expect(page.locator('.hpop')).toHaveCount(0);
-  const hit = async (p, key, kind, n) => { await p.locator(`#tabledrawer [data-hp="${key}"]`).click(); await p.locator('#tabledrawer [data-hpedit] input').fill(String(n)); await p.locator('#tabledrawer [data-hpedit]').getByRole('button', { name: kind }).click(); };
+  const hit = async (p, key, kind, n) => { await openSheet(p, 'turns'); await p.locator(`#tabledrawer [data-hp="${key}"]`).click(); await p.locator('#tabledrawer [data-hpedit] input').fill(String(n)); await p.locator('#tabledrawer [data-hpedit]').getByRole('button', { name: kind }).click(); await closeSheet(p); };
   for (const p of [page, b]) await p.evaluate(() => { window.__pops = []; new MutationObserver(l => l.forEach(m => m.addedNodes.forEach(n => n.classList && n.classList.contains('hpop') && window.__pops.push(n.dataset.pop + ' ' + n.textContent)))).observe(document.body, { childList: true }); });
   for (const p of [page, b]) await showBoard(p);
   await hit(page, 'm:Orc 1', 'Damage', 6); await showBoard(page);

@@ -1,6 +1,6 @@
 // PD-440: Random character leaves the panel where it is on a phone. PD-441: the dead are last in Add from my bag, with their controls off.
 import { test, expect } from './helpers/app.mjs';
-import { openBag, openMore, until, createMap } from './helpers/table.mjs';
+import { openBag, openMore, until, createMap, sheetBody } from './helpers/table.mjs';
 
 test('on a phone with a map open, Random character does not move the panel, and the dead go last with nothing to press', async ({ app, page }) => {
   await page.setViewportSize({ width: 390, height: 700 }); await app.open({ query: 'tablenet=loopback&seed=11' });
@@ -10,7 +10,7 @@ test('on a phone with a map open, Random character does not move the panel, and 
   const drawer = page.locator('#tabledrawer'), rnd = drawer.getByRole('button', { name: 'Random character', exact: true }), rows = drawer.locator('[data-bag]');
   await page.waitForTimeout(700);   // the board's own opening scroll is over
   await rnd.evaluate(b => b.scrollIntoView({ block: 'center' }));
-  const top = () => drawer.evaluate(d => d.scrollTop), before = await top(), n = await rows.count();
+  const top = () => page.locator('#tabledrawer .sbody').evaluate(d => d.scrollTop), before = await top(), n = await rows.count();
   expect(before).toBeGreaterThan(300);
   await rnd.click(); await expect(rows).toHaveCount(n + 1); await expect(drawer.locator('[data-made]')).toContainText('is in your bag');
   await page.waitForTimeout(900);   // long enough for a smooth scroll to show

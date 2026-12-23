@@ -1,6 +1,6 @@
 // v5.1d: DM-only secret rolls by whisper, two-phase DM handoff, Rebuild from table, DM-confirmed character takeover. Loopback net; screenshots for owner review.
 import { test, expect } from './helpers/app.mjs';
-import { twoPlayers, until, openMore } from './helpers/table.mjs';
+import { twoPlayers, until, openMore, openSheet } from './helpers/table.mjs';
 
 test('a player secret roll reaches the DM by whisper and never enters the shared log', async ({ app, page, context }) => {
   const b = await twoPlayers(app, page, context);
@@ -26,8 +26,8 @@ test('DM handoff is two-phase: the tracker moves, then the role', async ({ app, 
   await b.getByRole('button', { name: 'Accept' }).click();
   await until(page, () => window.__pdTable.view().game.dm !== window.__pdTable.view().me);
   expect(await b.evaluate(() => window.__pd.bag.init.rows[0].name)).toBe('Orc');   // the tracker arrived
-  await expect(b.locator('#tabledrawer [data-now]')).toContainText('DM');   // the role chip in the Now strip says who is the DM
-  await expect(page.locator('#tabledrawer [data-now]').getByRole('button', { name: 'Raise your hand' })).toBeVisible();   // a player's strip
+  await expect(b.locator('#tabledrawer [data-top]')).toContainText('DM');   // the role chip in the top line says who is the DM
+  await expect(page.locator('#tabledrawer [data-top]').getByRole('button', { name: 'Raise your hand' })).toBeVisible();   // a player's top line
   await b.screenshot({ path: 'test-results/shots/table-handoff.png' });
 });
 
@@ -41,7 +41,7 @@ test('Rebuild from table seeds a tracker from the projection, approximate for mo
   await until(b, () => { const v = window.__pdTable.view(); return v.game.dm === v.me; });
   await b.waitForTimeout(1200);
   expect(await b.evaluate(() => window.__pdTable.view().game.proj.rows.length)).toBe(2);   // the empty tracker did not wipe the table's projection
-  await openMore(b, 'device');
+  await openMore(b, 'tracker');
   await b.getByRole('button', { name: 'Rebuild from table' }).click();
   const init = await b.evaluate(() => window.__pd.bag.init);
   expect(init.round).toBe(2); expect(init.turn).toBe(1);
@@ -81,8 +81,8 @@ test('a player token picture is resized under the cap and reaches the DM; Remove
   await until(page, () => Object.values(window.__pdTable.view().game.cards).some(c => c.token && c.token.img));
   const len = await page.evaluate(() => Object.values(window.__pdTable.view().game.cards).find(c => c.token && c.token.img).token.img.length);
   expect(len).toBeLessThanOrEqual(12000); expect(len).toBeGreaterThan(500);
-  await expect(page.locator('#tabledrawer img.tok')).toBeVisible();
+  await openSheet(page, 'party'); await expect(page.locator('#tabledrawer img.tok')).toBeVisible();
   await page.screenshot({ path: 'test-results/shots/table-token-picture.png' });
-  await b.getByRole('button', { name: 'Remove picture' }).click();
+  await openSheet(b, 'party'); await b.getByRole('button', { name: 'Remove picture' }).click();
   await until(page, () => Object.values(window.__pdTable.view().game.cards).every(c => !(c.token && c.token.img)));
 });

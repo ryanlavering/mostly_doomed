@@ -1,6 +1,6 @@
 // PD-342 E5: one person, a table with no invites, three bot characters and the scene populated: the whole flow through the UI to the end of the fight, op log kept as a replay.
 import { test, expect } from './helpers/app.mjs';
-import { randomIntoParty, createMap } from './helpers/table.mjs';
+import { randomIntoParty, createMap, openSheet, closeSheet } from './helpers/table.mjs';
 import fs from 'node:fs';
 
 test('solo table: start game, party of three bots, populate, start encounter, play to the end', async ({ app, page }, info) => {
@@ -17,7 +17,7 @@ test('solo table: start game, party of three bots, populate, start encounter, pl
     await page.waitForFunction(k => Object.values(window.__pdTable.view().game.cards).filter(c => c.bot).length === k, i + 1);
   }
   await page.evaluate(() => { const t = window.__pdTable, cs = Object.values(t.view().game.cards).filter(c => c.bot); cs.forEach((c, i) => t.submit('g/place', { key: 'c:' + c.card.cid, x: 1, y: 1 + i * 2 })); });
-  await page.getByRole('button', { name: 'Populate scene' }).click();
+  await openSheet(page, 'turns'); await page.getByRole('button', { name: 'Populate scene' }).click(); await closeSheet(page);
   await page.waitForFunction(() => Object.keys(window.__pdTable.view().game.pos).some(k => k[0] === 'm'));
   await page.evaluate(() => window.__pdTable.submit('g/enc', {}));
   // free movement: bots follow nobody (no human), so the DM walks the scene by releasing nothing; the monsters are already in view, so initiative starts at once

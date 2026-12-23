@@ -1,6 +1,6 @@
 // PD-342 E3: the Encounter card drives the flow on two pages (loopback net): start, queue and retract, release, a visible monster rolls initiative, turns, end.
 import { test, expect } from './helpers/app.mjs';
-import { twoPlayers, until, on, createMap, placeAt } from './helpers/table.mjs';
+import { twoPlayers, until, on, createMap, placeAt, openSheet, closeSheet } from './helpers/table.mjs';
 
 const cell = async (page, x, y) => page.locator('#tabledrawer canvas').click(await on(page.locator('#tabledrawer canvas'), { x: x * 40 + 20, y: y * 40 + 20 }));
 
@@ -34,7 +34,7 @@ test('encounter: queue, retract, release, monster appears, initiative, turn, end
   expect(e.order.length).toBe(2); expect(e.round).toBe(1);
   // whoever is up ends their turn (the DM can always); then the goblin falls and the fight ends
   await page.getByRole('button', { name: 'End turn' }).click();
-  await page.getByRole('button', { name: 'Down / fled' }).click();
+  await openSheet(page, 'turns'); await page.getByRole('button', { name: 'Down / fled' }).click(); await closeSheet(page);
   await until(b, () => window.__pdTable.view().game.enc.phase === 'free');
   await b.screenshot({ path: 'test-results/shots/enc-free-again.png' });
 });
@@ -45,7 +45,7 @@ test('populate scene puts monsters and a reward line on the board for the DM', a
   await createMap(page);
   await until(b, () => !!window.__pdTable.view().game.map);
   await placeAt(page, 'Thorn', 1, 1);
-  await page.getByRole('button', { name: 'Populate scene' }).click();
+  await openSheet(page, 'turns'); await page.getByRole('button', { name: 'Populate scene' }).click();
   await expect(page.locator('#tabledrawer')).toContainText('Reward:');
   await until(page, () => Object.keys(window.__pdTable.view().game.pos).some(k => k[0] === 'm') && window.__pdTable.view().game.loot.some(l => l.id === 'reward'));   // hidden until revealed: the new map is all open, so they arrive at once
   const l = await page.evaluate(() => window.__pdTable.view().game.loot.find(q => q.id === 'reward'));
