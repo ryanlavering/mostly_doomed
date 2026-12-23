@@ -18,6 +18,7 @@ Owner, 2026-12-22: "I'd like to see movement smoother, as taking steps or dashin
 - A token moves along the squares it really took, with small steps; a dash is quicker per square and looks it.
 - At normal bot speed a whole turn is about 6 s: a full 30 ft move about 3 s, an action about 2 s, the rest a breath. Fast is about half, slow about one and a half times. Short moves take their share.
 - A bot or monster strikes only after it has arrived; badges and HP bars go with the token.
+- Before it strikes a token shakes with rage, as if it shook its dice: building up while the dice are out, then a short lunge at the target as they land (owner, 2026-12-22: "A token shaking in rage (as it shakes its dice) before it strikes would be really cool.")
 - Only the drawing takes time: the state changes at once, as before. Reduced motion, and a hidden tab, go straight to the end.
 - A monster is never drawn on squares the party does not see.
 <!-- SECTION:DESCRIPTION:END -->
