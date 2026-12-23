@@ -1,17 +1,17 @@
 // PD-450: from "Just me" to free movement on a rolled scene: the card, a roll, a hand pick, Begin.
 import { test, expect } from './helpers/app.mjs';
-import { randomIntoParty } from './helpers/table.mjs';
+import { randomIntoParty, closeSheet, openSheet } from './helpers/table.mjs';
 
 test('roll the scene, change a row by hand, Begin: the party stands on the new map and play has started', async ({ app, page }) => {
   const errs = []; page.on('pageerror', e => errs.push(String(e)));
   await page.setViewportSize({ width: 390, height: 700 }); await app.open({ query: 'tablenet=loopback' }); await app.nav.toPlay(); await page.click('#partybtn');
   await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
-  const card = page.locator('#tabledrawer [data-key="sceneroll"]'); await expect(card).toBeVisible(); await expect(card.locator('[data-begin]')).toBeDisabled();
+  const card = page.locator('#tabledrawer [data-key="sceneroll"]'); await expect(card).toBeHidden(); await page.locator('#tabledrawer [data-now]').getByRole('button', { name: 'Roll the scene' }).click(); await expect(card).toBeVisible(); await expect(card.locator('[data-begin]')).toBeDisabled();
   await card.locator('[data-rollall]').click(); await expect(card.locator('select').first()).not.toHaveValue('');
   for (const [id, n] of [['place', '8'], ['weather', '6'], ['time', '2'], ['trouble', '1']]) await card.locator(`[data-scenerow="${id}"] select`).selectOption(n);
   await expect(card.locator('.scenewords')).toContainText('A forest at noon, in fog.'); await expect(card.locator('.scenewords')).toContainText('25 ft');
   await expect(card.locator('[data-begin]')).toBeDisabled();   // nobody to play yet
-  await randomIntoParty(page); await randomIntoParty(page); await expect.poll(() => page.evaluate(() => Object.keys(window.__pdTable.view().game.cards).length)).toBe(2); await card.scrollIntoViewIfNeeded();
+  await randomIntoParty(page); await randomIntoParty(page); await expect.poll(() => page.evaluate(() => Object.keys(window.__pdTable.view().game.cards).length)).toBe(2); await page.locator('#tabledrawer [data-now]').getByRole('button', { name: 'Roll the scene' }).click(); await card.scrollIntoViewIfNeeded();
   await page.waitForTimeout(400); await page.screenshot({ path: 'test-results/shots/scene-card.png' });
   expect(await page.evaluate(() => { const d = document.querySelector('#tabledrawer'); return d.scrollWidth - d.clientWidth; })).toBeLessThanOrEqual(1);
   await card.locator('[data-begin]').click();
@@ -26,9 +26,10 @@ for (const [name, r] of Object.entries({ 'guards in a warehouse': { place: 1, la
   test(`watching: ${name} plays itself to an end`, async ({ app, page }) => {
     test.setTimeout(150000); const errs = []; page.on('pageerror', e => errs.push(String(e)));
     await app.open({ query: 'tablenet=loopback' }); await app.nav.toPlay(); await page.click('#partybtn'); await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
-    const card = page.locator('#tabledrawer [data-key="sceneroll"]'); await expect(card).toBeVisible();
+    const card = page.locator('#tabledrawer [data-key="sceneroll"]');
     for (let i = 0; i < 4; i++) { await randomIntoParty(page); await expect.poll(() => page.evaluate(() => Object.keys(window.__pdTable.view().game.cards).length)).toBe(i + 1); }
     await page.evaluate(() => window.__pdTable.submit('g/mode', { pace: 'fast' }));
+    await page.locator('#tabledrawer [data-now]').getByRole('button', { name: 'Roll the scene' }).click(); await expect(card).toBeVisible();
     for (const [id, n] of Object.entries(r)) await card.locator(`[data-scenerow="${id}"] select`).selectOption(String(n));
     await card.locator('[data-begin]').click();
     let last = '', still = Date.now(), fought = false;
@@ -40,12 +41,12 @@ for (const [name, r] of Object.entries({ 'guards in a warehouse': { place: 1, la
     console.log(name, '->', end); expect(end).toMatch(/^(won|defeat|fighting)$/);
     if (end === 'fighting') {   // take over with one tap, and give back
       const b = page.locator('#tabledrawer [data-takeover]').first(), key = await b.getAttribute('data-takeover'), bot = () => page.evaluate(k => Object.values(window.__pdTable.view().game.cards).find(c => 'c:' + c.card.cid === k).bot === true, key);
-      await expect(b).toHaveText('Take over'); await b.click(); await expect.poll(bot).toBe(false); const back = page.locator(`#tabledrawer [data-takeover="${key}"]`); await expect(back).toHaveText('Give back'); await back.click(); await expect.poll(bot).toBe(true);
+      await openSheet(page, 'turns'); await expect(b).toHaveText('Take over'); await b.click(); await expect.poll(bot).toBe(false); const back = page.locator(`#tabledrawer [data-takeover="${key}"]`); await expect(back).toHaveText('Give back'); await back.click(); await expect.poll(bot).toBe(true); await closeSheet(page);
       // the fight ends: XP by itself, then the next adventure from the same drawer, on a new map
       // every monster that shows up flees at once; the card waits until none is left, hidden ones included
       await expect.poll(() => page.evaluate(() => { const t = window.__pdTable, g = t.view().game, e = g.enc; if (e.phase === 'combat') for (const k of e.order.filter(k => k[0] === 'm' && !e.down[k])) t.submit('g/down', { key: k, fled: true }); return !!document.querySelector('#tabledrawer [data-key="sceneroll"]'); }), { timeout: 60000 }).toBe(true);
       const next = page.locator('#tabledrawer [data-key="sceneroll"]'); await expect(next).toContainText('Next adventure', { timeout: 30000 }); await expect.poll(() => page.evaluate(() => { const g = window.__pdTable.view().game; return !g.award && window.__pd.charOps.list().some(c => c.xp > 0); }), { timeout: 15000 }).toBe(true);
-      await next.locator('[data-scenerow="place"] select').selectOption('3'); await next.locator('[data-begin]').click();
+      await page.locator('#tabledrawer [data-now]').getByRole('button', { name: 'Next adventure' }).click(); await next.locator('[data-scenerow="place"] select').selectOption('3'); await next.locator('[data-begin]').click();
       await expect.poll(() => page.evaluate(() => { const g = window.__pdTable.view().game; return g.enc && g.map.label.startsWith('Street market') && Object.keys(g.pos).some(k => k[0] === 'c'); }), { timeout: 15000 }).toBe(true);
     }
     expect(errs).toEqual([]);

@@ -1,6 +1,6 @@
 // PD-348.34: the DM's Pause and a player's raised hand share one spot in the strip. PD-348.23: what the party has seen but does not see now is a third darker. PD-348.36: a second look, repeated searches, the sheet follows the turn.
 import { test, expect } from './helpers/app.mjs';
-import { twoPlayers, until, createMap } from './helpers/table.mjs';
+import { twoPlayers, until, createMap, closeSheet } from './helpers/table.mjs';
 import { game } from '../src/table/pd-game.js';
 import { HELD_OPS } from '../src/table/pause.js';
 import { tickBots } from '../src/table/botrun.js';
@@ -60,13 +60,13 @@ test('two phones: a raised hand reaches the DM, Pause and Resume, the sheet foll
   const light = (x, y) => b.evaluate(([x, y]) => { const c = document.querySelector('#tabledrawer canvas'), k = c.width / +c.dataset.w, d = c.getContext('2d').getImageData(Math.round((x + .5) * k), Math.round((y + .5) * k), 1, 1).data; return d[0] + d[1] + d[2]; }, [x, y]);
   await expect.poll(async () => { const near = await light(3, 5), far = await light(8, 5); return far / near; }).toBeLessThan(.8); expect(await light(8, 5) / await light(3, 5)).toBeGreaterThan(.5);   // a third darker, not dark
   await b.locator('#tabledrawer canvas').scrollIntoViewIfNeeded(); await b.screenshot({ path: 'test-results/shots/pd348-23-dim.png' });
-  const strip = p => p.locator('#tabledrawer [data-now]');
-  await strip(b).getByRole('button', { name: 'Raise your hand' }).click(); await expect(strip(page)).toContainText('Ben raised a hand.'); await expect(page.locator('#partybtn')).toHaveText('Table ✋');
+  const strip = p => p.locator('#tabledrawer [data-now]'), top = p => p.locator('#tabledrawer [data-top]');   // PD-460: hand and pause are in the top line
+  await top(b).getByRole('button', { name: 'Raise your hand' }).click(); await expect(strip(page)).toContainText('Ben raised a hand.'); await expect(page.locator('#partybtn')).toHaveText('Table ✋');
   await page.screenshot({ path: 'test-results/shots/pd348-34-hand.png' }); await strip(page).locator('.nowhand').getByRole('button', { name: 'Pause' }).click();
   await expect(strip(b)).toContainText('Paused by the DM'); await b.screenshot({ path: 'test-results/shots/pd348-34-paused.png' });
-  await strip(page).getByRole('button', { name: 'Lower it' }).click(); await expect(strip(b).getByRole('button', { name: 'Raise your hand' })).toBeVisible();
+  await strip(page).getByRole('button', { name: 'Lower it' }).click(); await expect(top(b).getByRole('button', { name: 'Raise your hand' })).toBeVisible();
   for (const p of [page, b]) expect(await p.evaluate(() => { const x = document.querySelector('#tabledrawer'); return x.scrollWidth - x.clientWidth; })).toBeLessThanOrEqual(1);
-  await strip(page).getByRole('button', { name: 'Resume' }).click(); await until(b, () => !window.__pdTable.view().game.halt); await expect(strip(page).getByRole('button', { name: 'Pause the game' })).toBeVisible();
+  await strip(page).getByRole('button', { name: 'Resume' }).click(); await until(b, () => !window.__pdTable.view().game.halt); await expect(top(page).getByRole('button', { name: 'Pause the game' })).toBeVisible();
   await page.evaluate(() => window.__pdTable.submit('g/place', { key: 'm:Orc 1', x: 3, y: 1 })); await until(page, () => (window.__pdTable.view().game.enc || {}).phase === 'combat');
   await page.evaluate(() => { const t = window.__pdTable, e = t.view().game.enc; if (e.order[e.turn][0] === 'm') t.submit('g/endturn', {}); });
   await expect.poll(() => b.evaluate(() => window.__pd.bag.active.character)).toBe(cid);

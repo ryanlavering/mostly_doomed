@@ -1,6 +1,6 @@
 // PD-342 E2: maps saved in the bag survive the bag model's cleanup and load back into the DM's map.
 import { test, expect } from './helpers/app.mjs';
-import { twoPlayers, until, on, createMap, ink, done, wholeMap } from './helpers/table.mjs';
+import { twoPlayers, until, on, createMap, ink, done, wholeMap, openSheet, closeSheet } from './helpers/table.mjs';
 
 test('save a map in the bag, change the board, load the saved one back', async ({ app, page, context }) => {
   await twoPlayers(app, page, context);
@@ -30,7 +30,7 @@ test('move the party to another saved map: they arrive inside the entry', async 
   await page.evaluate(() => { const id = window.__pd.savedMaps()[0].id; window.__pd.saveMap('Cellar', { enc: '12x6:72o' }); });
   await page.evaluate(() => { const t = window.__pdTable; t.submit('g/place', { key: 'c:thorn', x: 5, y: 5 }); t.submit('g/enc', {}); });
   await until(page, () => window.__pdTable.view().game.enc);
-  await page.locator('#tabledrawer select[aria-label="Next map"]').selectOption({ label: 'Cellar' });
+  await openSheet(page, 'turns'); await page.locator('#tabledrawer select[aria-label="Next map"]').selectOption({ label: 'Cellar' });
   await page.getByRole('button', { name: 'Go', exact: true }).click();
   await page.waitForFunction(() => { const g = window.__pdTable.view().game; return g.map && g.map.w === 12 && g.pos['c:thorn'] && g.pos['c:thorn'].x === 0; }, null, { timeout: 8000 });
 });
@@ -44,7 +44,7 @@ test('reveal by sight: the scene starts dark, the party sees up to a wall and no
   await page.getByRole('button', { name: 'Load', exact: true }).click(); await done(page);
   await until(page, () => window.__pdTable.view().game.map && window.__pdTable.view().game.map.w === 20);
   await page.evaluate(() => window.__pdTable.submit('g/place', { key: 'c:thorn', x: 2, y: 3 }));
-  await page.getByRole('button', { name: 'Populate scene' }).click();
+  await openSheet(page, 'turns'); await page.getByRole('button', { name: 'Populate scene' }).click(); await closeSheet(page);
   await page.waitForFunction(() => { const m = window.__pdTable.view().game.map; return m && m.cells[3 * 20 + 11] === 'u' && m.cells[3 * 20 + 5] !== 'u' && m.cells[3 * 20 + 10] === 's'; }, null, { timeout: 10000 });
   await expect(page.locator('#tabledrawer input[aria-label="Reveal by sight"]')).toBeChecked();
 });
@@ -60,7 +60,7 @@ test('doors: a player asks to open a door, the DM device opens it; the log says 
   await until(b, () => window.__pdTable.view().game.map && window.__pdTable.view().game.map.cells[2 * 10 + 3] === 'D');
   await page.evaluate(() => window.__pdTable.submit('g/place', { key: 'c:thorn', x: 2, y: 2 }));
   await page.evaluate(() => window.__pdTable.emit('state')); await b.evaluate(() => window.__pdTable.emit('state'));
-  await b.getByRole('button', { name: 'Open', exact: true }).first().click();
+  await openSheet(b, 'turns'); await b.getByRole('button', { name: 'Open', exact: true }).first().click(); await closeSheet(b);
   await until(b, () => window.__pdTable.view().game.map.cells.some(c => c === 'O'));
   await expect(b.locator('#tabledrawer')).toContainText('opens the door');
 });

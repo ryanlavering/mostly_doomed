@@ -1,6 +1,6 @@
 // PD-425: the DM sees a player's action before it happens: Allow on a countdown, Wait, Deny.
 import { test, expect } from './helpers/app.mjs';
-import { twoPlayers, until, openMore, createMap } from './helpers/table.mjs';
+import { twoPlayers, until, openMore, openSheet, closeSheet, createMap } from './helpers/table.mjs';
 import { reduce } from '../lib/game_table/src/reducer.js';
 import { game } from '../src/table/pd-game.js';
 import { cleanAllow, pending, counting, ruleOf } from '../src/table/allow.js';
@@ -67,7 +67,7 @@ async function doorScene(app, page, context, allow) {
 const cell = p => p.evaluate(() => { const m = window.__pdTable.view().game.map; return m.cells[m.w + 2]; });
 
 test('two phones: nothing happens before the answer; Deny tells why, Wait stops the countdown, no answer allows it', async ({ app, page, context }) => {
-  test.setTimeout(90000); const b = await doorScene(app, page, context, { secs: 4 }), open = () => b.locator('#tabledrawer [data-key="doors"]').getByRole('button', { name: 'Open', exact: true }).click(), card = page.locator('#tabledrawer [data-allow]');
+  test.setTimeout(90000); const b = await doorScene(app, page, context, { secs: 4 }), open = async () => { await openSheet(b, 'turns'); await b.locator('#tabledrawer [data-key="doors"]').getByRole('button', { name: 'Open', exact: true }).click(); await closeSheet(b); }, card = page.locator('#tabledrawer [data-allow]');
   await open(); await expect(b.locator('[data-asking]')).toContainText('Waiting for the DM'); await expect(card).toContainText('Thorn: open the door at 2,1'); await expect(card.getByRole('button', { name: /^Allow \d$/ })).toBeVisible();
   await card.getByRole('button', { name: 'Deny' }).click(); await page.getByLabel('Reason, if you like').fill('It is stuck'); await page.getByRole('button', { name: 'Deny it' }).click();
   await expect(b.locator('.nownote')).toContainText('The DM said no: It is stuck'); await expect(b.locator('[data-asking]')).toHaveCount(0); expect(await cell(page)).toBe('D');
@@ -77,7 +77,7 @@ test('two phones: nothing happens before the answer; Deny tells why, Wait stops 
 });
 
 test('two phones: a type switched off greys the button, and the settings are the DM\'s', async ({ app, page, context }) => {
-  test.setTimeout(60000); const b = await doorScene(app, page, context, {}); await openMore(page, 'tools');
+  test.setTimeout(60000); const b = await doorScene(app, page, context, {}); await openMore(page, 'tools'); await openSheet(b, 'turns');
   await page.locator('[data-allowset] summary').click(); await page.getByLabel('Open a door, take loot, free a captive: exploring').selectOption('deny');
   const btn = b.locator('#tabledrawer [data-key="doors"]').getByRole('button', { name: 'Open', exact: true }); await expect(btn).toBeDisabled(); await expect(btn).toHaveAttribute('title', 'The DM has switched this off.');
   await expect(b.locator('[data-allowset]')).toHaveCount(0);
@@ -93,6 +93,7 @@ test('two phones, in a fight: no die is rolled and no action spent until the DM 
   await myTurn(); const strip = b.locator('#tabledrawer [data-now]'), card = page.locator('#tabledrawer [data-allow]'), acted = () => b.evaluate(k => { const g = window.__pdTable.view().game; return { spent: !!(g.enc.acts[k] || {}).action, rolls: g.feed.length }; }, 'c:' + cid);
   const before = await acted(); expect(before.spent).toBe(false); await strip.getByRole('button', { name: 'Attack', exact: true }).click();
   await expect(card).toContainText('Thorn: attack Goblin with Mace'); expect(await acted()).toEqual(before);
-  await page.evaluate(() => window.__pdTable.submit('g/endturn', {})); await expect(b.locator('#tabledrawer [data-log] .nownote')).toContainText('Too late'); await expect(b.locator('#tabledrawer [data-log] .nownote')).toBeInViewport();   // PD-459: a refusal shows in the log's box, in view await expect(card).toHaveCount(0);
+  await page.evaluate(() => window.__pdTable.submit('g/endturn', {})); await expect(b.locator('#tabledrawer [data-now] .nownote')).toContainText('Too late'); await expect(b.locator('#tabledrawer [data-now] .nownote')).toBeInViewport();   // PD-459, PD-460: a refusal shows where the actions are, in view
+  await expect(card).toHaveCount(0);
   await myTurn(); await strip.getByRole('button', { name: 'Attack', exact: true }).click(); await card.getByRole('button', { name: 'Allow' }).click(); await expect.poll(async () => (await acted()).spent, { timeout: 8000 }).toBe(true); await expect(card).toHaveCount(0);
 });

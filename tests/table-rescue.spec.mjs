@@ -1,6 +1,6 @@
 // PD-363 (owner, 2026-12-21): a captive rescued in a fight rolls initiative and fights or retreats by what they are; an unconscious one stays on the map and is carried. Anyone else who comes in late joins the order the same way.
 import { test, expect } from './helpers/app.mjs';
-import { twoPlayers, until, createMap } from './helpers/table.mjs';
+import { twoPlayers, until, createMap, openSheet, closeSheet } from './helpers/table.mjs';
 import { game } from '../src/table/pd-game.js';
 import { encode } from '../src/map/grid.js';
 import { capture, restoreOp } from '../src/table/snapshot.js';
@@ -105,10 +105,10 @@ test('on a phone the DM frees, carries and wakes a captive from the Encounter ca
   await page.evaluate(() => { const t = window.__pdTable; t.submit('g/place', { key: 'c:thorn', x: 1, y: 1 }); t.submit('g/loot', { id: 'cap', kind: 'npc', x: 2, y: 1, label: 'Old Bram (unconscious captive)', fights: true }); t.submit('g/place', { key: 'm:Orc 1', x: 8, y: 8 }); t.submit('g/enc', {}); });
   await until(page, () => { const e = window.__pdTable.view().game.enc; return e && e.phase === 'combat'; });
   await page.evaluate(() => { const t = window.__pdTable, e = t.view().game.enc; if (e.order[e.turn] !== 'c:thorn') t.submit('g/endturn', {}); });
-  await b.getByRole('button', { name: 'Free (action)' }).click(); const row = p => p.locator('#tabledrawer [data-ally="n:Old Bram"]');
+  await openSheet(b, 'turns'); await b.getByRole('button', { name: 'Free (action)' }).click(); const row = p => p.locator('#tabledrawer [data-ally="n:Old Bram"]');
   await expect(row(b)).toContainText('unconscious'); await expect(row(b).getByRole('button', { name: 'Wakes up' })).toHaveCount(0);
   await b.getByRole('button', { name: 'Carry' }).click(); await expect(row(page)).toContainText('carried by Thorn, at half speed');
-  await expect(async () => { await row(page).scrollIntoViewIfNeeded({ timeout: 1000 }); await page.screenshot({ path: 'test-results/shots/rescue-carried-390.png' }); }).toPass();
+  await openSheet(page, 'turns'); await expect(async () => { await row(page).scrollIntoViewIfNeeded({ timeout: 1000 }); await page.screenshot({ path: 'test-results/shots/rescue-carried-390.png' }); }).toPass();
   await page.getByRole('button', { name: 'Wakes up' }).click(); await expect(row(page)).toContainText('fighting · 1/9 HP');
   await until(page, () => { const e = window.__pdTable.view().game.enc; return e.order.includes('n:Old Bram') || (e.join || []).some(j => j.key === 'n:Old Bram'); });
   await expect(async () => { await row(page).scrollIntoViewIfNeeded({ timeout: 1000 }); await page.screenshot({ path: 'test-results/shots/rescue-awake-390.png' }); }).toPass();

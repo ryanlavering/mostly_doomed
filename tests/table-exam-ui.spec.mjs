@@ -1,6 +1,6 @@
 // PD-348 F11 in the drawer: the DM's own character examines a captive; the DM calls for a check, rolls, and tells what it shows.
 import { test, expect } from './helpers/app.mjs';
-import { randomIntoParty, createMap } from './helpers/table.mjs';
+import { randomIntoParty, createMap, openSheet, closeSheet } from './helpers/table.mjs';
 
 test('Examine on a captive leads to a check, a result, and a fact the table can read', async ({ app, page }) => {
   test.setTimeout(90000);
@@ -20,7 +20,7 @@ test('Examine on a captive leads to a check, a result, and a fact the table can 
     t.submit('g/enc', {});
   });
   await page.waitForFunction(() => { const g = window.__pdTable.view().game; return g.enc && g.loot.length === 1; });
-  await page.locator('#tabledrawer [data-loot="cap"]').getByRole('button', { name: 'Examine' }).click();
+  await openSheet(page, 'turns'); await page.locator('#tabledrawer [data-loot="cap"]').getByRole('button', { name: 'Examine' }).click(); await closeSheet(page);
   await expect(page.locator('#tabledrawer [data-exams] [data-exam="ask"]')).toContainText('looks over the captive Odalys');
   const lay = await page.evaluate(() => {   // run 7 friction 008: on a phone the menus lay over the sentence, cut to "Pe" and "DC"
     const row = document.querySelector('#tabledrawer [data-exam="ask"]'), box = e => e.getBoundingClientRect(), nm = box(row.querySelector('.nm')), card = box(row);

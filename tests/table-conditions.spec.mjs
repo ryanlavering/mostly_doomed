@@ -12,6 +12,7 @@ import { pickAttack } from '../src/table/attack.js';
 import { legalActions, likeliest } from '../src/table/palette.js';
 import { playTurn, tickBots, baseName, oaAttack, meOf } from '../src/table/botrun.js';
 import { plan } from '../src/table/bots.js';
+import { openSheet } from './helpers/table.mjs';
 
 const mon = n => P.monsters.find(m => m.name === n);
 let n = 0; const red = (g, k, d = {}, a = 'dm') => game.reduce(g, { k, d, a, s: ++n }, { host: 'dm', isActive: () => true });
@@ -83,7 +84,7 @@ test('the DM picks a condition in the fight list, sees it on the row, and ends i
   const g = table([['m:Orc 1', 6]]).g, enc = encode(makeMap(16, 6));
   await page.evaluate(({ enc }) => { const t = window.__pdTable; localStorage.setItem('pd.table.automon', '0'); t.submit('g/map', { enc, label: 'T' }); t.submit('g/seat', { bot: false, card: { cid: 'a', name: 'Vex', hp: { cur: 60, max: 60 }, speed: 30, ac: 10 } }); t.submit('g/place', { key: 'c:a', x: 1, y: 1 }); t.submit('g/place', { key: 'm:Orc 1', x: 6, y: 1 }); t.submit('g/enc', {}); t.submit('g/init', { rolls: [{ key: 'm:Orc 1', total: 20 }, { key: 'c:a', total: 5 }] }); }, { enc });
   expect(g.enc.phase).toBe('combat'); const pick = page.locator('[data-cond-for="c:a"]'), row = page.locator('.prow', { has: pick });
-  await pick.selectOption('poisoned'); await expect(row.locator('[data-stance]')).toHaveText('poisoned'); await expect(pick.locator('option[value=poisoned]')).toHaveText('✓ Poisoned (end)'); await pick.selectOption('poisoned'); await expect(row.locator('[data-stance]')).toHaveCount(0);
+  await openSheet(page, 'turns'); await pick.selectOption('poisoned'); await expect(row.locator('[data-stance]')).toHaveText('poisoned'); await expect(pick.locator('option[value=poisoned]')).toHaveText('✓ Poisoned (end)'); await pick.selectOption('poisoned'); await expect(row.locator('[data-stance]')).toHaveCount(0);
 });
 
 test('@quick a paralyzed character has no actions, reactions or movement whoever plays it; it can only end its turn, and the DM can still move it (P19-1)', () => {

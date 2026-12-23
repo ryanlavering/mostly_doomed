@@ -6,6 +6,7 @@ import { settled } from './encounter.js';
 import { TABLES, THROW, entryFor, rolled, rollAll, rollRow, fromFaces, sceneWords } from '../map/scenetables.js';
 import { sceneMap } from '../map/scenemap.js';
 import { hiddenLeft } from '../map/mappane.js';
+import { homeSheets } from './sheets.js';
 
 const KEY = t => 'pd.table.scene.' + ((t.meta && t.meta.roomId) || 'x');
 const load = t => { try { return JSON.parse(localStorage.getItem(KEY(t)) || '{}') || {}; } catch { return {}; } };
@@ -29,8 +30,8 @@ async function rollEverything(t) {
   keep(t, { ...load(t), ...(got || rollAll()) }); t.emit('state');
 }
 
-/** Do the thing, then back to the map: the board is at the top of the drawer. */
-const toMap = () => { const d = document.getElementById('tabledrawer'); if (d) { d.scrollTop = 0; setTimeout(() => { d.scrollTop = 0; }, 700); } };
+/** Do the thing, then back to the map. */
+const toMap = () => homeSheets();
 
 /** PD-452: the adventure is over and the next can be rolled: the party is down, or nothing is left to find, or it has fought here and no monster is left, seen or hidden (with one left, the card came and went between two fights).
     `hidden`: monsters this device still hides; `from`: the table's fight count when the scene began. */

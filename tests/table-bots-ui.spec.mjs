@@ -1,6 +1,6 @@
 // PD-342 E5: bot seats and auto monsters play a whole fight on the DM device; the DM only starts it. Browser.
 import { test, expect } from './helpers/app.mjs';
-import { twoPlayers, until, openMore, randomIntoParty, openBag, createMap, wholeMap, done } from './helpers/table.mjs';
+import { twoPlayers, until, openMore, randomIntoParty, openBag, createMap, wholeMap, done, openSheet } from './helpers/table.mjs';
 
 const addBots = async (page, n) => {   // a bag character joins the party, flagged as bot-played
   for (let i = 0; i < n; i++) {
@@ -49,6 +49,7 @@ test('autopilot off: the DM plays a monster turn with one button', async ({ app,
 test('Random character adds exactly one character per click', async ({ app, page, context }) => {
   await twoPlayers(app, page, context);
   const n0 = await page.evaluate(() => window.__pd.bag.characters.length);
+  await openBag(page);
   const btn = page.getByRole('button', { name: 'Random character', exact: true });
   await btn.click(); await page.waitForFunction(n => window.__pd.bag.characters.length === n + 1, n0);
   await btn.click(); await btn.click(); await page.waitForFunction(n => window.__pd.bag.characters.length === n + 3, n0);
@@ -63,16 +64,16 @@ test('a character made with New character can be added to the party at once; so 
   await expect(page.locator('#tabledrawer')).toBeVisible();
   await page.getByRole('button', { name: `Add ${made.name} to the party`, exact: true }).click();
   await until(page, id => Object.values(window.__pdTable.view().game.cards).some(c => c.card.cid === id), made.id);
-  await page.getByRole('button', { name: 'Close the table' }).click();
+  await openSheet(page, 'people'); await page.getByRole('button', { name: 'Close the table', exact: true }).click();
   const second = await page.evaluate(() => { const id = window.__pd.charOps.create('Late Lena', '5e'); return id; }); expect(second).toBeTruthy();
   await page.evaluate(async () => { (await import('/src/table/tablepane.js')).toggleTable(true); });
-  await expect(page.getByRole('button', { name: 'Add Late Lena to the party', exact: true })).toBeVisible();
+  await openBag(page); await expect(page.getByRole('button', { name: 'Add Late Lena to the party', exact: true })).toBeVisible();
 });
 
 test('a player goes AFK: the bot flag is on their own character and they can turn it off again', async ({ app, page, context }) => {
   const b = await twoPlayers(app, page, context);
   await until(b, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
-  await b.getByLabel(/Bot plays Thorn/).check();
+  await openSheet(b, 'party'); await b.getByLabel(/Bot plays Thorn/).check();
   await until(page, () => Object.values(window.__pdTable.view().game.cards).some(c => c.bot && !c.seat));
   await b.getByLabel(/Bot plays Thorn/).uncheck();
   await until(page, () => !Object.values(window.__pdTable.view().game.cards).some(c => c.bot));

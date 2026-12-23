@@ -1,6 +1,6 @@
 // PD-357: HP from the table in three taps or fewer, through the sheet's own rules.
 import { test, expect } from './helpers/app.mjs';
-import { twoPlayers, until, createMap } from './helpers/table.mjs';
+import { twoPlayers, until, createMap, openSheet } from './helpers/table.mjs';
 import { changeHp, hpOf, hpBar } from '../src/table/hppane.js';
 import { orphans } from '../src/table/encpane.js';
 
@@ -33,7 +33,7 @@ test('on a phone: tap the HP, type, tap Heal; a half-typed number survives a red
   const b = await twoPlayers(app, page, context); for (const p of [page, b]) await p.setViewportSize({ width: 390, height: 844 }); await page.evaluate(() => localStorage.setItem('pd.table.automon', '0'));
   await createMap(page); await until(b, () => !!window.__pdTable.view().game.map);
   await page.evaluate(() => { const t = window.__pdTable, pd = window.__pd; pd.bag.init = { round: 1, turn: 0, rows: [{ name: 'Orc 1', kind: 'npc', total: 0, ac: 12, hp: { cur: 15, max: 15 } }] }; pd.save(); t.submit('g/place', { key: 'c:thorn', x: 1, y: 1 }); t.submit('g/enc', {}); });
-  const own = b.locator('#tabledrawer [data-hp="c:thorn"]'); await expect(own).toHaveText('14/20 HP'); await own.click();
+  await openSheet(b, 'turns'); const own = b.locator('#tabledrawer [data-hp="c:thorn"]'); await expect(own).toHaveText('14/20 HP'); await own.click();
   await b.locator('#tabledrawer [data-hpedit] input').fill('4'); await page.evaluate(() => window.__pdTable.submit('g/elog', { text: 'something else' })); await until(b, () => window.__pdTable.view().game.elog.length > 0);
   await expect(b.locator('#tabledrawer [data-hpedit] input')).toHaveValue('4'); await b.locator('#tabledrawer [data-hpedit]').getByRole('button', { name: 'Heal' }).click();
   await until(b, () => window.__pd.bag.characters.find(c => c.id === 'thorn').hp.cur === 18); await expect(own).toHaveText('18/20 HP'); await expect(b.locator('#tabledrawer [data-hpedit]')).toHaveCount(0);
@@ -43,7 +43,7 @@ test('on a phone: tap the HP, type, tap Heal; a half-typed number survives a red
   await sip.click(); await until(page, () => window.__pdTable.view().game.elog.some(x => /drinks a healing potion and regains 2 HP/.test(x))); await until(b, () => window.__pd.bag.characters.find(c => c.id === 'thorn').hp.cur === 20); await expect(sip).toHaveCount(0);
   await page.evaluate(() => window.__pdTable.submit('g/place', { key: 'm:Orc 1', x: 6, y: 3 })); await until(page, () => { const e = window.__pdTable.view().game.enc; return e && e.phase === 'combat'; });
   await expect(b.locator('#tabledrawer [data-hp="m:Orc 1"]')).toHaveCount(0);   // a monster's HP is the DM's
-  await page.locator('#tabledrawer [data-hp="m:Orc 1"]').click(); await page.locator('#tabledrawer [data-hpedit] input').fill('6');
+  await openSheet(page, 'turns'); await openSheet(b, 'turns'); await page.locator('#tabledrawer [data-hp="m:Orc 1"]').click(); await page.locator('#tabledrawer [data-hpedit] input').fill('6');
   await expect(async () => { await page.locator('#tabledrawer [data-hpedit]').scrollIntoViewIfNeeded({ timeout: 1000 }); await page.screenshot({ path: 'test-results/shots/hp-edit-390.png' }); }).toPass();
   await page.locator('#tabledrawer [data-hpedit]').getByRole('button', { name: 'Damage' }).click(); await expect(page.locator('#tabledrawer [data-hp="m:Orc 1"]')).toHaveText('9/15 HP');
   await until(page, () => window.__pdTable.view().game.elog.includes('Orc 1 takes 6 damage.')); 

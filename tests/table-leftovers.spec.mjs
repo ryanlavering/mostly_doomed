@@ -3,6 +3,7 @@ import { test, expect } from './helpers/app.mjs';
 import { game } from '../src/table/pd-game.js';
 import { encode, makeMap } from '../src/map/grid.js';
 import { doorInWay } from '../src/map/path.js';
+import { openSheet } from './helpers/table.mjs';
 
 let n = 0; const red = (g, k, d = {}, a = 'dm') => game.reduce(g, { k, d, a, s: ++n }, { host: 'dm', isActive: () => true });
 /** A wall at x = 5 with one door in it at 5,1. */
@@ -25,5 +26,5 @@ test('Just me shows no invite address; dismissing XP and leaving a captive behin
   await page.evaluate(enc => { const t = window.__pdTable; localStorage.setItem('pd.table.automon', '0'); t.submit('g/map', { enc, label: 'T' }); t.submit('g/seat', { bot: false, card: { cid: 'a', name: 'Vex', hp: { cur: 9, max: 9 }, speed: 30, ac: 10 } }); t.submit('g/place', { key: 'c:a', x: 1, y: 1 }); t.submit('g/place', { key: 'm:Orc 1', x: 6, y: 1 }); t.submit('g/loot', { id: 'cap', x: 9, y: 3, kind: 'npc', label: 'Old Bram (bound captive)' }); t.submit('g/enc', {}); t.submit('g/init', { rolls: [{ key: 'm:Orc 1', total: 20 }, { key: 'c:a', total: 5 }] }); t.submit('g/down', { key: 'm:Orc 1' }); }, encode(makeMap(12, 6)));
   const xp = page.locator('#tabledrawer [data-key="xp"]'); await xp.getByRole('button', { name: 'Dismiss' }).click(); await xp.getByRole('button', { name: 'Give no XP?' }).click(); await expect(xp).toHaveCount(0);
   const sel = page.locator('#tabledrawer select[aria-label="Next map"]'), go = sel.locator('xpath=..').getByRole('button', { name: 'Go' }), label = () => page.evaluate(() => (window.__pdTable.view().game.map || {}).label);
-  await sel.selectOption({ index: 1 }); await go.click(); await expect(page.locator('#tabledrawer [data-left-behind]')).toContainText('Old Bram'); expect(await label()).toBe('T'); await go.click(); await expect.poll(label).not.toBe('T');
+  await openSheet(page, 'turns'); await sel.selectOption({ index: 1 }); await go.click(); await expect(page.locator('#tabledrawer [data-left-behind]')).toContainText('Old Bram'); expect(await label()).toBe('T'); await go.click(); await expect.poll(label).not.toBe('T');
 });

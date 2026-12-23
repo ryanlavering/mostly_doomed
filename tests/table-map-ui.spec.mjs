@@ -1,6 +1,6 @@
 // v5.2b/c: the map pane on two pages (loopback net): DM creates and paints, places a token, a player moves it tap-tap, fog hides cells from the player. Screenshots for owner review.
 import { test, expect } from './helpers/app.mjs';
-import { twoPlayers, until, on, createMap, placeAt, ink, done, wholeMap, useSampleMap, openMore } from './helpers/table.mjs';
+import { twoPlayers, until, on, createMap, placeAt, ink, done, wholeMap, useSampleMap, openMore, closeSheet } from './helpers/table.mjs';
 
 const cell = async (page, x, y) => page.locator('#tabledrawer canvas').click(await on(page.locator('#tabledrawer canvas'), { x: x * 40 + 20, y: y * 40 + 20 }));
 
@@ -15,7 +15,7 @@ test('DM builds a room, places a token; the player previews and commits a move; 
   // place Thorn at (1,1)
   await placeAt(page, 'Thorn', 1, 1);
   await until(b, () => !!window.__pdTable.view().game.pos['c:' + window.__pdTable.view().game.cards[window.__pdTable.view().me].card.cid]);
-  await openMore(page, 'tools'); await page.locator('#tabledrawer select[aria-label="Movement mode"]').selectOption('any');
+  await openMore(page, 'tools'); await page.locator('#tabledrawer select[aria-label="Movement mode"]').selectOption('any'); await closeSheet(page);
   await until(b, () => window.__pdTable.view().game.mode.move === 'any');
   // the player selects their token, taps (5,1): the path must go around the wall (cost > 20 ft), then commits with a second tap
   const canvasB = b.locator('#tabledrawer canvas');
@@ -48,7 +48,7 @@ test('leaving a hostile reach warns the mover, then prompts the DM; Pass clears 
   await placeAt(page, 'Thorn', 2, 2);
   await page.evaluate(() => { window.__pd.bag.init = { round: 1, turn: 0, rows: [{ name: 'Goblin', total: 12, kind: 'npc', hp: { cur: 7, max: 7 } }] }; });
   await placeAt(page, 'Goblin', 3, 2);
-  await openMore(page, 'tools'); await page.locator('#tabledrawer select[aria-label="Movement mode"]').selectOption('any');
+  await openMore(page, 'tools'); await page.locator('#tabledrawer select[aria-label="Movement mode"]').selectOption('any'); await closeSheet(page);
   await until(b, () => { const g = window.__pdTable.view().game; return Object.keys(g.pos).length === 2 && g.mode.move === 'any'; });
   await until(b, () => { const p = window.__pdTable.view().game.proj; return p && p.rows.some(r => r.name === 'Goblin'); });   // the turn is published once the token is visible; a later turn change would drop the player's selection
   const cb = b.locator('#tabledrawer canvas');

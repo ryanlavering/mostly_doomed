@@ -1,7 +1,7 @@
 // v5.3c: the table/map matrix, each scenario in config A (DM desktop, player phone) and B (reverse). Ends with convergence, a log-leak check and no console errors.
 // Run at stage ends: npm test -- table-matrix. Shots: test-results/matrix/<scenario>/<cfg>/.
 import { test, expect } from './helpers/app.mjs';
-import { twoPlayers, until, extraPlayer, openMore, on, createMap, placeToken, done, wholeMap, ink } from './helpers/table.mjs';
+import { twoPlayers, until, extraPlayer, openMore, on, createMap, placeToken, done, wholeMap, ink, closeSheet, openSheet } from './helpers/table.mjs';
 import { CONFIGS, setConfig, watchErrors, shot, converged, logClean, noOverflow, startRecording, finish } from './helpers/matrix.mjs';
 
 const cellAt = async (page, x, y) => page.locator('#tabledrawer canvas').click(await on(page.locator('#tabledrawer canvas'), { x: x * 40 + 20, y: y * 40 + 20 }));
@@ -48,7 +48,7 @@ for (const cfg of Object.keys(CONFIGS)) {
       await place(page, 'Thorn', 2, 2);
       await page.evaluate(() => { window.__pd.bag.init = { round: 1, turn: 0, rows: [{ name: 'Goblin', total: 12, kind: 'npc', vis: 'band', hp: { cur: 7, max: 7 } }] }; });
       await place(page, 'Goblin', 3, 2);
-      await openMore(page, 'tools'); await page.locator('#tabledrawer select[aria-label="Movement mode"]').selectOption('any');
+      await openMore(page, 'tools'); await page.locator('#tabledrawer select[aria-label="Movement mode"]').selectOption('any'); await closeSheet(page);
       await until(b, () => { const g = window.__pdTable.view().game; return Object.keys(g.pos).length === 2 && g.mode.move === 'any'; });
       await until(b, () => { const p = window.__pdTable.view().game.proj; return p && p.rows.some(r => r.name === 'Goblin'); });
       const cb = b.locator('#tabledrawer canvas');
@@ -146,7 +146,7 @@ for (const cfg of Object.keys(CONFIGS)) {
 
     test(`M10 move conflict: the DM and the player move one token at the same moment; both pages converge (${cfg})`, async ({ app, page, context }) => {
       const { b, errs, id } = await setup(app, page, context, cfg, 'M10');
-      await place(page, 'Thorn', 1, 1); await openMore(page, 'tools'); await page.locator('#tabledrawer select[aria-label="Movement mode"]').selectOption('any');
+      await place(page, 'Thorn', 1, 1); await openMore(page, 'tools'); await page.locator('#tabledrawer select[aria-label="Movement mode"]').selectOption('any'); await closeSheet(page);
       await until(b, () => { const g = window.__pdTable.view().game; return Object.keys(g.pos).length === 1 && g.mode.move === 'any'; });
       const key = 'c:' + await cid(b);
       await Promise.all([page.evaluate(k => window.__pdTable.submit('g/move', { key: k, from: { x: 1, y: 1 }, path: [{ x: 1, y: 2 }] }), key), b.evaluate(k => window.__pdTable.submit('g/move', { key: k, from: { x: 1, y: 1 }, path: [{ x: 2, y: 1 }] }), key)]);
@@ -184,7 +184,7 @@ for (const cfg of Object.keys(CONFIGS)) test(`M12 spell area: a player casts a c
   await page.evaluate(() => { window.__pd.bag.init = { round: 1, turn: 0, rows: [{ name: 'Goblin', total: 12, kind: 'npc', vis: 'band', hp: { cur: 7, max: 7 } }, { name: 'Imp', total: 10, kind: 'npc', vis: 'band', hp: { cur: 9, max: 9 } }, { name: 'Hidden-CANARY', total: 5, kind: 'npc', vis: 'hidden', hp: { cur: 9, max: 9 } }] }; });
   await place(page, 'Thorn', 1, 5); await place(page, 'Goblin', 3, 5); await place(page, 'Imp', 4, 5); await place(page, 'Hidden-CANARY', 3, 4, true);
   await until(b, () => Object.keys(window.__pdTable.view().game.pos).length === 3);
-  await b.getByRole('button', { name: 'Cast area' }).click();
+  await openSheet(b, 'turns'); await b.getByRole('button', { name: 'Cast area' }).click();
   await b.locator('#tabledrawer select[aria-label="Area size"]').selectOption('30'); await b.locator('#tabledrawer input[aria-label="Spell name"]').fill('Burning Hands');
   const cv = b.locator('#tabledrawer canvas');
   await cv.click(await on(cv, { x: 2 * 40, y: 5 * 40 + 20 }));   // origin: the corner east of Thorn

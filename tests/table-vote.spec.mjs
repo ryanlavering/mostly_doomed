@@ -2,7 +2,7 @@
 import { test, expect } from './helpers/app.mjs';
 import { game } from '../src/table/pd-game.js';
 import { tally } from '../src/table/vote.js';
-import { twoPlayers, until } from './helpers/table.mjs';
+import { twoPlayers, until, openSheet, closeSheet } from './helpers/table.mjs';
 
 const members = new Set(['dm', 'p1', 'p2']);
 const ctx = { host: 'dm', isActive: u => members.has(u) };
@@ -87,10 +87,11 @@ test('two devices: ask, vote, change a vote, close, read the result, dismiss', a
   await page.setViewportSize({ width: 390, height: 844 });
   const shot = (loc, path) => expect(async () => { await loc.scrollIntoViewIfNeeded({ timeout: 1000 }); const clip = await loc.boundingBox(); await loc.page().screenshot({ path, clip }); }).toPass({ timeout: 10000 });   // the drawer may be redrawn between the steps
   const ask = b.locator('#tabledrawer [data-key="askvote"]');
+  await openSheet(b, 'ask');
   await expect(ask).toBeVisible();
   await shot(ask, 'test-results/shots/vote-ask-player-390.png');
   await ask.locator('input').fill('Take the north door?');
-  await ask.getByRole('button', { name: 'Ask the table' }).click();
+  await ask.getByRole('button', { name: 'Ask the table' }).click(); await closeSheet(b);
   const dmCard = page.locator('#tabledrawer [data-key="vote"]'), bCard = b.locator('#tabledrawer [data-key="vote"]');
   await expect(dmCard.locator('[data-vote-q]')).toHaveText('Take the north door?');   // the whole question, not cut off
   await expect(page.locator('#tabledrawer [data-key="askvote"]')).toHaveCount(0);   // one open vote at a time
@@ -107,5 +108,5 @@ test('two devices: ask, vote, change a vote, close, read the result, dismiss', a
   await shot(bCard, 'test-results/shots/vote-closed-player-390.png');
   await bCard.getByRole('button', { name: 'Dismiss' }).click();
   await until(page, () => !window.__pdTable.view().game.vote);
-  await expect(page.locator('#tabledrawer [data-key="askvote"]')).toBeVisible();
+  await openSheet(page, 'ask'); await expect(page.locator('#tabledrawer [data-key="askvote"]')).toBeVisible();
 });

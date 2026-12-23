@@ -1,6 +1,6 @@
 // PD-413: the palette shows what a character can do now, in one place, with its cost; what cannot be done says why; and the last few actions, people's own included, are in the event list.
 import { test, expect } from './helpers/app.mjs';
-import { randomIntoParty, createMap } from './helpers/table.mjs';
+import { randomIntoParty, createMap, closeSheet } from './helpers/table.mjs';
 import { legalActions, likeliest } from '../src/table/palette.js';
 import { game } from '../src/table/pd-game.js';
 import { encode, makeMap, setKind } from '../src/map/grid.js';
@@ -48,16 +48,17 @@ test('on a phone: three likeliest, More with reasons, a potion through it, Dash 
   await page.evaluate(c => { const o = window.__pd.charOps, t = window.__pdTable; o.edit(c, { class: 'Fighter', items: [], hp: { max: 20, cur: 4 } }); o.addItem(c, { name: 'Longsword', type: 'melee', equipped: true }); o.addItem(c, { name: 'Healing potion', type: 'potion', uses: 1, notes: 'Heals 2d4+2 HP.' });
     t.submit('g/place', { key: 'c:' + c, x: 1, y: 1 }); t.submit('g/place', { key: 'm:Orc 1', x: 2, y: 1 }); t.submit('g/enc', {}); }, cid);
   const mine = () => expect(async () => { const [k, u] = await page.evaluate(() => { const t = window.__pdTable, e = t.view().game.enc, a = e && e.phase === 'combat' && e.order[e.turn]; if (a && a[0] === 'm') t.submit('g/endturn', {}); return [a, e && e.acts[a]]; }); expect(k).toBe('c:' + cid); expect(u || {}).toEqual({}); }).toPass({ timeout: 30000 });
-  await mine(); const strip = page.locator('#tabledrawer [data-now]'), btns = strip.locator('.nowbtns button'), pal = strip.locator('[data-palette]');
-  await expect(btns).toHaveText(['Attack', 'Drink potion', 'Disengage', 'More…', 'End turn'], { timeout: 20000 }); await expect(pal).toHaveCount(0);
+  await mine(); const strip = page.locator('#tabledrawer [data-now]'), btns = strip.locator('.nowbtns button'), pal = page.locator('#tabledrawer [data-palette]');   // PD-460: More is a sheet
+  await expect(btns).toHaveText([/^Attack/, 'Drink potion', 'More…', 'End turn'], { timeout: 20000 }); await expect(pal).toHaveCount(0);
   const inside = async () => { expect(await strip.evaluate(x => [...x.querySelectorAll('button, select')].filter(q => { const r = q.getBoundingClientRect(); return r.width && (r.left < 0 || r.right > innerWidth + 1); }).map(q => q.textContent))).toEqual([]); const w = await page.evaluate(() => { const x = document.querySelector('#tabledrawer'); return x.scrollWidth - x.clientWidth; }); expect(w).toBeLessThanOrEqual(1); };
   await inside();
-  await strip.getByRole('button', { name: 'More…' }).click(); await expect(pal.locator('[data-group="action"]')).toContainText('Longsword on Orc 1'); await inside(); await page.screenshot({ path: 'test-results/shots/pd413-more.png' });
-  { const h = await strip.evaluate(x => x.getBoundingClientRect().height); expect(h).toBeLessThan(844 * .55); await expect(strip.locator('[data-attack]')).toBeHidden(); }   // PD-417: the map keeps nearly half the screen while More is open
+  await strip.getByRole('button', { name: 'More…' }).click(); await expect(pal.locator('[data-group="action"]')).toContainText('Longsword on Orc 1'); await expect(page.locator('#tabledrawer [data-sheet="more"] [data-group="also"]')).toContainText('Disengage');   // PD-460: at most four buttons, the rest is in More
+  await inside(); await page.screenshot({ path: 'test-results/shots/pd413-more.png' });
   await pal.getByRole('button', { name: /Drink potion/ }).click(); await expect.poll(() => page.evaluate(() => window.__pdTable.view().game.elog.join('|'))).toMatch(/drinks a healing potion and regains \d+ HP/);
   expect(await page.evaluate(c => window.__pd.charOps.find(c).hp.cur, cid)).toBeGreaterThan(4); await expect(strip.getByRole('button', { name: 'Attack', exact: true })).toHaveCount(0);
   await strip.getByRole('button', { name: 'More…' }).click(); await expect(pal.getByRole('button', { name: /^Dash/ })).toBeDisabled(); await expect(pal).toContainText('Your action is used this turn.');
   await pal.getByRole('button', { name: 'Use bonus action for something else' }).click(); await expect(pal.getByRole('button', { name: 'Undo: bonus action used' })).toBeVisible();
+  await closeSheet(page);
   await strip.getByRole('button', { name: 'End turn' }).click(); await mine(); await strip.getByRole('button', { name: 'More…' }).click(); await pal.getByRole('button', { name: /^Dash/ }).click(); const log = page.locator('#tabledrawer [data-log]'); await expect(log).toContainText('dashes');   // PD-459: the log under the board
   const tall = () => log.evaluate(x => Math.round(x.getBoundingClientRect().height)); await page.evaluate(() => window.__pdTable.submit('g/elog', { text: 'Short.' })); const one = await tall(); await page.evaluate(() => window.__pdTable.submit('g/elog', { text: 'A very long line that certainly wraps over several rows of the log on a phone screen, again and again and again, to see whether it grows.' })); await expect(log).toContainText('very long'); expect(await tall()).toBe(one); expect(one).toBeGreaterThan(40);   // PD-433: the box keeps its size
   await page.evaluate(() => { const t = window.__pdTable; for (let i = 1; i < 10; i++) t.submit('g/elog', { text: 'Line ' + i }); }); await expect(log.locator('.now1')).toContainText('Line 9'); await log.locator('.ev').first().click(); await expect(page.locator('#tabledrawer .tlfull')).toContainText('dashes'); await expect(page.locator('#tabledrawer .tlfull')).toContainText('Line 1'); await page.getByRole('button', { name: 'Close the log' }).click();

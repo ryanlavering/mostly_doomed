@@ -90,8 +90,9 @@ for (const [w, h] of [[390, 700], [320, 640], [1280, 800]])
     test.setTimeout(90000); const errs = []; page.on('pageerror', e => errs.push(String(e)));
     await page.setViewportSize({ width: w, height: h }); await app.open({ query: 'tablenet=loopback' }); await app.nav.toPlay(); await page.click('#partybtn');
     await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
-    const card = page.locator('#tabledrawer [data-key="sceneroll"]'); await expect(card).toBeVisible();
+    const card = page.locator('#tabledrawer [data-key="sceneroll"]');
     for (let i = 0; i < 2; i++) { await randomIntoParty(page); await expect.poll(() => page.evaluate(() => Object.keys(window.__pdTable.view().game.cards).length)).toBe(i + 1); }
+    await page.locator('#tabledrawer [data-now]').getByRole('button', { name: 'Roll the scene' }).click(); await expect(card).toBeVisible();
     for (const [id, v] of Object.entries({ place: 1, layout: 4, time: 2, weather: 1, trouble: 2, prize: 1 })) await card.locator(`[data-scenerow="${id}"] select`).selectOption(String(v));
     await card.locator('[data-begin]').click();
     await expect.poll(() => page.evaluate(() => { const g = window.__pdTable.view().game; return !!g.enc && Object.keys(g.pos).filter(k => k[0] === 'c').length; }), { timeout: 15000 }).toBe(2);
@@ -107,14 +108,15 @@ for (const [w, h] of [[390, 700], [320, 640], [1280, 800]])
     });
     await expect(log.locator('.now1 .ev')).toContainText('falls'); await expect(log.locator('.ev[data-kind="crit"]')).toContainText('−19'); await expect(log.locator('.ev[data-kind="heal"]')).toContainText('+7');
     await expect(log.locator('.ev[data-kind="crit"]')).toHaveAttribute('aria-label', /hits Orc 1 hard, 19 damage/);
-    await expect.poll(() => page.evaluate(() => { const e = document.querySelector('#tabledrawer [data-log]'), b = e.previousElementSibling; return [Math.round(e.getBoundingClientRect().height), !!(b && b.querySelector('canvas[data-map]'))]; }), 'a fixed height, directly under the board').toEqual([150, true]); await expect.poll(board, 'the board does not move').toBe(top);   // polled: a redraw replaces the canvas, and one just replaced measures 0
+    await expect.poll(() => page.evaluate(() => { const r = q => document.querySelector('#tabledrawer ' + q).getBoundingClientRect(), m = r('.hmid'); return [Math.round(m.height), Math.abs(Math.round(m.top - r('.hmap').bottom)) <= 1]; }), 'log and actions share a fixed height, directly under the board (PD-460)').toEqual([150, true]); await expect.poll(board, 'the board does not move').toBe(top);   // polled: a redraw replaces the canvas, and one just replaced measures 0
     expect(await page.evaluate(() => { const d = document.querySelector('#tabledrawer'); return d.scrollWidth - d.clientWidth; })).toBeLessThanOrEqual(1);
     await log.evaluate(e => e.scrollIntoView({ block: 'end' })); await page.waitForTimeout(900); await page.screenshot({ path: `test-results/shots/log-${w}x${h}.png` });
-    await log.locator('.ev[data-kind="crit"]').click(); const full = page.locator('#tabledrawer .tlfull'); await expect(full).toContainText('Greataxe, 24 to hit'); await expect(full.locator('.tlone.on')).toContainText('hard');
+    await page.evaluate(() => window.__pdTable.submit('g/pause', { on: false })); await log.locator('.ev[data-kind="crit"]').click(); const full = page.locator('#tabledrawer .tlfull'); await expect(full).toContainText('Greataxe, 24 to hit'); await expect(full.locator('.tlone.on')).toContainText('hard');
     await expect(full).toContainText('moves');   // folded away on the board's side, kept here
     await page.screenshot({ path: `test-results/shots/log-full-${w}x${h}.png` });
-    expect(await full.getByRole('button', { name: 'Close the log' }).evaluate(e => e.getBoundingClientRect().height)).toBeGreaterThanOrEqual(40);
-    await full.getByRole('button', { name: 'Close the log' }).click(); await expect(full).toHaveCount(0);
+    const close = page.locator('#tabledrawer').getByRole('button', { name: 'Close the log' });   // PD-460: the sheet's own ✕
+    expect(await close.evaluate(e => e.getBoundingClientRect().height)).toBeGreaterThanOrEqual(40);
+    await close.click(); await expect(full).toHaveCount(0);
     expect(errs).toEqual([]);
   });
 
@@ -122,9 +124,10 @@ test('watching bots fight fills the log with hits, and the DM alone reads armour
   test.setTimeout(120000); const errs = []; page.on('pageerror', e => errs.push(String(e)));
   await page.setViewportSize({ width: 390, height: 700 }); await app.open({ query: 'tablenet=loopback' }); await app.nav.toPlay(); await page.click('#partybtn');
   await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
-  const card = page.locator('#tabledrawer [data-key="sceneroll"]'); await expect(card).toBeVisible();
+  const card = page.locator('#tabledrawer [data-key="sceneroll"]');
   for (let i = 0; i < 3; i++) { await randomIntoParty(page); await expect.poll(() => page.evaluate(() => Object.keys(window.__pdTable.view().game.cards).length)).toBe(i + 1); }
   await page.evaluate(() => window.__pdTable.submit('g/mode', { pace: 'fast' }));
+  await page.locator('#tabledrawer [data-now]').getByRole('button', { name: 'Roll the scene' }).click(); await expect(card).toBeVisible();
   for (const [id, v] of Object.entries({ place: 1, layout: 4, time: 2, weather: 1, trouble: 2, prize: 1 })) await card.locator(`[data-scenerow="${id}"] select`).selectOption(String(v));
   await card.locator('[data-begin]').click();
   await expect.poll(() => page.evaluate(() => (window.__pdTable.view().game.events || []).filter(e => ['hit', 'shot', 'crit', 'miss'].includes(e.k)).length), { timeout: 90000 }).toBeGreaterThanOrEqual(4);

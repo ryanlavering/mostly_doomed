@@ -41,7 +41,7 @@ export function rollInitiative(g, monsterMod = monsterDex, given = tracked) {
 }
 
 /** The DM's condition picker for one creature in the fight list (PD-421): picking one sets it, picking it again takes it off. */
-function condPick({ t, g, $ }, k) {
+export function condPick({ t, g, $ }, k) {
   const on = [...Object.keys(marksOn(g, k)), ...(stanceOf(g, k).prone ? ['prone'] : [])], cap = c => c[0].toUpperCase() + c.slice(1);
   return $('select', { class: 'small', 'data-cond-for': k, 'aria-label': `Condition of ${nameOf(g, k)}`, title: 'Set a condition for this fight; pick it again to end it', onchange: ev => { const c = ev.target.value; ev.target.value = ''; if (c) t.submit('g/cond', { key: k, name: c, on: !on.includes(c) }); } },
     $('option', { value: '' }, 'Condition…'), ...TABLE_CONDS.map(c => $('option', { value: c }, on.includes(c) ? `✓ ${cap(c)} (end)` : cap(c))));
@@ -216,20 +216,24 @@ export function renderEnc({ table: t, g, me, isDM, $ }) {
       $('button', { class: 'small', disabled: u.bonus ? '' : null, onclick: () => t.submit('g/eact', { key: act, act: 'bonus' }) }, u.bonus ? 'Bonus used' : 'Use bonus action'), $('button', { onclick: () => t.submit('g/endturn', {hand: true}) }, 'End turn')));
     else kids.push($('p', { class: 'muted' }, `${who(act)} is up.`));
     if (isDM) {
-      const auto = autopilotOn(g);
-      kids.push($('label', { class: 'row autopilot' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': 'Monster autopilot', onchange: ev => { try { localStorage.setItem('pd.table.automon', ev.target.checked ? '1' : '0'); } catch {} t.emit('state'); } }, auto ? { checked: '' } : {})), $('span', {}, 'Monster autopilot (close in, keep range if archers, retreat when hurt)')));
       kids.push($('button', { class: 'small', onclick: () => endEncounter(t, g) }, 'End encounter'));
     }
   }
   if (e.phase === 'free' && e.report) kids.push($('p', { class: 'muted', role: 'status' }, `Encounter over after ${e.report.rounds} round${e.report.rounds === 1 ? '' : 's'}: ${e.report.foes.join(', ')} down or fled${e.report.party ? `; ${e.report.party} of the party fell` : ''}.`));
   if (isDM) kids.push(...orphanRows(t, g, $));
   kids.push(...allyRows, ...lootRows, ...foundRows);
-  if (isDM) kids.push(paceBox($, t, g), sightBox($, t));
   if (isDM) { const saved = (host() && host().savedMaps) ? host().savedMaps() : [], pick = v => v.startsWith('sample:') ? (m => m && (x => ({ name: x.label, ...x }))({ ...sampleExport(m), start: m.start }))(SAMPLES.find(x => 'sample:' + x.id === v)) : saved.find(x => x.id === v);   // the built-in samples are always there to go to (run 7, verdict 030)
     const opt = (v, n) => $('option', { value: v }, n), sel = $('select', { 'aria-label': 'Next map', 'data-keep': 'nextmap' }, opt('', 'Move the party to…'), saved.length ? $('optgroup', { label: 'Your maps' }, ...saved.map(x => opt(x.id, x.name))) : null, ...CATEGORIES.map(c => $('optgroup', { label: c }, ...SAMPLES.filter(x => x.category === c).map(x => opt('sample:' + x.id, x.name)))));   // PD-453
     kids.push($('div', { class: 'row' }, sel, $('button', { class: 'small', onclick: () => { const r = pick(sel.value), left = (g.loot || []).filter(l => l.kind === 'npc' && !isDead(l)), tag = left.map(l => l.id).join() + sel.value; if (r && left.length && state.leaving !== tag) { state.leaving = tag; t.emit('state'); return; } state.leaving = ''; const smp = sel.value.startsWith('sample:'); sel.value = ''; if (r && smp) setSight(true);   /* a sample map starts dark (PD-339) */ if (r) enterMap(t, g, r); } }, 'Go')),
       state.leaving && (g.loot || []).some(l => l.kind === 'npc') ? $('p', { class: 'muted', role: 'status', 'data-left-behind': '' }, `${g.loot.filter(l => l.kind === 'npc').map(l => l.label).join(', ')} would be left behind. Tap Go again to move on.`) : null, $('button', { class: 'small', onclick: () => { dropRows(mapMonsters(t, g)); t.submit('g/leave', {}); } }, 'Leave to no map')); }
   return $('div', { class: 'card', 'data-key': 'enc' }, ...kids);
+}
+
+/** PD-460: the rules of play in a running encounter, for the Settings sheet. */
+export function encRules({ table: t, g, $ }) {
+  const auto = autopilotOn(g);
+  return [g.enc.phase === 'combat' ? $('label', { class: 'row autopilot' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': 'Monster autopilot', onchange: ev => { try { localStorage.setItem('pd.table.automon', ev.target.checked ? '1' : '0'); } catch {} t.emit('state'); } }, auto ? { checked: '' } : {})), $('span', {}, 'Monster autopilot (close in, keep range if archers, retreat when hurt)')) : null,
+    paceBox($, t, g), sightBox($, t)].filter(Boolean);
 }
 
 /** Damage or healing waiting for the characters on this device: one tap applies it to the sheet. */
