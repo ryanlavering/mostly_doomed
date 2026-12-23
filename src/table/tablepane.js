@@ -116,7 +116,7 @@ function renderGame({ table: t, view, $ }) {
   { const mp = renderMap({ table: t, view, $, isDM, onChange: () => t.emit('state') }); board = mp.parts || null; tools = mp.tools; shown = mp.shown || []; }
   { const fx = renderFx({ table: t, g, me, isDM, pd: pd(), $ }); if (fx) B.needs.push(fx); }
   { const xp = renderXp({ table: t, g, isDM, $ }); if (xp) B.later.push(xp); }   // PD-360
-  if (isDM) { const sv = renderSurvivors({ table: t, g, $ }); if (sv) B.later.push(sv); }   // PD-451
+  if (isDM) { const sv = renderSurvivors({ table: t, g, $ }); if (sv) { const names = [...sv.querySelectorAll('[data-survivor] .nm > div:first-child, [data-fallen] .nm > div:first-child')].map(n => n.textContent), c = $('div', { class: 'card', 'data-qk': 'survivors', 'data-nonstop': '' }, $('h2', {}, 'Survivors'), $('p', {}, names.join(', ') || 'Who is kept'), $('div', { class: 'row' }, $('button', { class: 'small primary', onclick: () => openSheet('q', 'survivors') }, 'Choose who stays'))); sv.dataset.qk = 'survivors'; c.qFull = sv; B.later.push(c); } }   // PD-451; PD-463: the list is a sheet
   { const rc = renderRest({ table: t, g, isDM, $ }); if (rc) B.later.push(rc); }   // PD-361
   { const hc = renderHitDice({ table: t, pd: pd(), $ }); if (hc) B.needs.push(hc); }   // PD-373
   { const ro = renderRestOffer({ table: t, g, isDM, $ }); if (ro) B.ask.push(ro); }
@@ -126,9 +126,9 @@ function renderGame({ table: t, view, $ }) {
   { const ex = renderExams({ table: t, g, me, isDM, pd: pd(), $ }); if (ex) B.needs.push(ex); }
   { const nameKey = k => k[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {}).card || {}).name || (((pd() && pd().bag && pd().bag.characters) || []).find(c => c.id === k.slice(2)) || {}).name || '?' : k.slice(2), mineKey = k => k[0] === 'c' && g.cards[me] && g.cards[me].card.cid === k.slice(2);
     const dy = Object.entries(g.dying || {}).filter(([k]) => isDM || mineKey(k));   // PD-353: death saves, stabilise
-    if (dy.length) (dy.some(([, x]) => x.st === 'dying') ? B.needs : B.idle).push($('div', { class: 'card', 'data-pending': dy.some(([, x]) => x.st === 'dying' && x.due) ? '' : null, 'data-dying': '' }, $('h2', {}, 'Dying'), ...dy.map(([k, x]) => {
+    if (dy.length) (dy.some(([, x]) => x.st === 'dying') ? B.needs : B.idle).push($('div', { class: 'card', 'data-pending': dy.some(([, x]) => x.st === 'dying' && x.due) ? '' : null, 'data-dying': '', 'data-split': '' }, $('h2', {}, 'Dying'), ...dy.map(([k, x]) => {
       const c = (entryOf(g, k) || [0, { bot: false, seat: false }])[1], auto = c.bot || (c.seat && !isDM), tally = `${x.s} success${x.s === 1 ? '' : 'es'}, ${x.f} failure${x.f === 1 ? '' : 's'}`;
-      return $('div', { class: 'prow', 'data-dying-key': k }, $('div', { class: 'nm' }, x.st === 'stable' ? `${nameKey(k)} is stable (unconscious).` : x.st === 'dead' ? `${nameKey(k)} is dead.` : `${nameKey(k)} is dying: ${tally}.${x.due ? (auto ? ' Rolling…' : ' A death save is due.') : ' Next save on their turn.'}`),
+      return $('div', Object.assign({ class: 'prow', 'data-dying-key': k, 'data-qk': 'dying:' + k }, x.st === 'dying' && x.due && !auto ? {} : { 'data-nonstop': '' }), $('div', { class: 'nm' }, x.st === 'stable' ? `${nameKey(k)} is stable (unconscious).` : x.st === 'dead' ? `${nameKey(k)} is dead.` : `${nameKey(k)} is dying: ${tally}.${x.due ? (auto ? ' Rolling…' : ' A death save is due.') : ' Next save on their turn.'}`),
         x.st === 'dying' ? $('div', { class: 'row' }, x.due && !auto ? $('button', { class: 'small primary', onclick: () => t.submit('g/dsave', { key: k, n: 1 + Math.floor(Math.random() * 20) }) }, 'Roll death save') : null, isDM ? $('button', { class: 'small', onclick: () => t.submit('g/stabilize', { key: k }) }, 'Stabilise') : null) : x.st === 'dead' && isDM ? $('div', { class: 'row' }, $('button', { class: 'small', onclick: () => bringBack(t, t.view().game, k, pd()) }, 'Bring back to life')) : null);
     }))); }
   { const solo0 = isDM && isSolo(t, view, drawer && drawer.solo), next = solo0 && sceneDone(t, g); B.solo = solo0; B.next = !!next; if (isDM && (!g.enc || next) && typeof (host() || {}).monsterPool === 'function') B.roll.push(renderSceneRoll({ table: t, g, $, next })); }   // PD-450, PD-452
@@ -142,7 +142,9 @@ function renderGame({ table: t, view, $ }) {
     const rollOne = async (e, k) => { try { const nm = k.slice(2); let r = isAlly(k) && e.dc ? allySave((g.npcs || {})[k], e.dc, dodgesSave(g, k, e.save)) : await pd().rollSave(nm, e.save, { dc: e.dc, ...(dodgesSave(g, k, e.save) ? { adv: true, why: 'dodging' } : {}) });
       if (r && !r.ok && k[0] === 'm' && /\s+\d+$/.test(nm)) r = await pd().rollSave(nm.replace(/\s+\d+$/, ''), e.save, { dc: e.dc });   // pack copies are "Goblin 1", "Goblin 2": roll as the base monster (run 6 P2)
       if (r && r.ok && typeof r.pass === 'boolean') { t.submit('g/tplsave', { id: e.id, key: k, ok: r.pass }); } else { inbox.hint = `Could not roll ${nameKey(k)}'s save${r && r.error ? ' (' + r.error + ')' : ''}; mark Saved or Failed by hand.`; t.emit('state'); } } catch (er) { inbox.hint = `Could not roll ${nameKey(k)}'s save; mark Saved or Failed by hand.`; t.emit('state'); } };
-    B.needs.push(...g.tpl.map(e => $('div', Object.assign({ class: 'card', 'data-key': 'tpl:' + e.id }, e.save && e.hits.some(k => e.saves[k] === undefined) ? { 'data-pending': '' } : {}),
+    B.needs.push(...g.tpl.map(e => $('div', Object.assign({ class: 'card', 'data-key': 'tpl:' + e.id }, e.save && e.hits.some(k => e.saves[k] === undefined) ? { 'data-pending': '' } : {},
+      // PD-463: play waits while this person has a save to roll or damage to roll or apply
+      (e.save && e.hits.some(k => e.saves[k] === undefined && (isDM || mineKey(k)))) || (e.dmg && e.hits.length && (isDM || (e.a === me && e.n === undefined)) && !(e.save && !e.half && e.hits.every(k => e.saves[k] === true))) ? {} : { 'data-nonstop': '' }),
       $('div', { class: 'between' }, $('h2', {}, e.on ? `${e.spell || 'Spell'} on ${nameKey(e.on)}` : `${e.spell || 'Area'} · ${e.shape} ${e.size} ft`), $('span', { class: 'badge' }, e.save ? `${e.save.toUpperCase()}${!isDM && !(e.by && e.by[0] === 'c') ? ' save' : ` DC ${e.dc || '?'}`}` : 'no save')),
       $('p', { class: 'muted' }, `Placed by ${e.by ? nameKey(e.by) : 'the DM'}.`),
       ...(e.hits.length ? e.hits.map(k => { const st0 = e.saves[k], can = isDM || mineKey(k);
@@ -159,12 +161,12 @@ function renderGame({ table: t, view, $ }) {
   { const tidNow = tidOf(g);
     const mineKey = k => k[0] === 'c' && g.cards[me] && g.cards[me].card.cid === k.slice(2);
     const nameKey = k => k[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {}).card || {}).name || '?' : k.slice(2);
-    const oaLabel = (k, mover) => { try { const a = pd() && (isDM || mineKey(k)) && oaAttack(g, k, pd(), mover); return a && a.label ? `Attack: ${String(a.label).replace(/\s*\(.*\)$/, '').slice(0, 20)}` : 'Attack'; } catch { return 'Attack'; } };   // says what will be rolled
+    const oaWith = (k, mover) => { try { const a = pd() && (isDM || mineKey(k)) && oaAttack(g, k, pd(), mover); return a && a.label ? String(a.label).replace(/\s*\(.*\)$/, '').slice(0, 20) : ''; } catch { return ''; } };   // says what will be rolled
     const mine = g.oa.filter(o => o.tid === tidNow && (isDM || mineKey(o.reactor)));
-    if (mine.length) B.needs.push($('div', { class: 'card', 'data-pending': '' }, $('h2', {}, 'Opportunity attacks'), inbox.hint ? $('p', { class: 'muted' }, inbox.hint) : null, ...mine.map(o => $('div', { class: 'prow' }, $('div', { class: 'nm' }, `${nameKey(o.reactor)} can attack ${nameKey(o.mover)}`, isDM && elsewhere(g, me, o.reactor) ? $('div', { class: 'st' }, `${nameOf((entryOf(g, o.reactor) || [])[0])} decides`) : null),
-      isDM && elsewhere(g, me, o.reactor) ? null : $('button', { class: 'small', onclick: () => {   // rolled against AC, damage applied, written to Recent events (run-5 friction 015)
-        if (!takeOA(t, g, o, pd(), { say: (n, own, ev) => { mapNote(n); if (isDM && g.enc && !own) t.submit('g/elog', { text: n, ...(ev !== undefined ? { ev } : {}) }); } })) { inbox.hint = 'Roll that attack on the sheet or tracker; the reaction is marked used.'; mapNote('Roll that attack on the sheet; the reaction is marked used.'); } } }, oaLabel(o.reactor, o.mover)),
-      $('button', { class: 'small', onclick: () => t.submit('g/react', { id: o.id, take: false }) }, 'Pass'))))); }
+    if (mine.length) B.needs.push($('div', { class: 'card', 'data-pending': '', 'data-split': '' }, $('h2', {}, 'Opportunity attacks'), inbox.hint ? $('p', { class: 'muted' }, inbox.hint) : null, ...mine.map(o => $('div', Object.assign({ class: 'prow', 'data-qk': 'oa:' + o.id }, isDM && elsewhere(g, me, o.reactor) ? { 'data-status': '' } : {}), $('div', { class: 'nm' }, `${nameKey(o.reactor)} can attack ${nameKey(o.mover)}`, isDM && elsewhere(g, me, o.reactor) ? $('div', { class: 'st' }, `${nameOf((entryOf(g, o.reactor) || [])[0])} decides`) : null),
+      isDM && elsewhere(g, me, o.reactor) ? null : $('button', { class: 'small primary', 'aria-label': `Strike${oaWith(o.reactor, o.mover) ? ` with ${oaWith(o.reactor, o.mover)}` : ''}`, onclick: () => {   // rolled against AC, damage applied, written to Recent events (run-5 friction 015)
+        if (!takeOA(t, g, o, pd(), { say: (n, own, ev) => { mapNote(n); if (isDM && g.enc && !own) t.submit('g/elog', { text: n, ...(ev !== undefined ? { ev } : {}) }); } })) { inbox.hint = 'Roll that attack on the sheet or tracker; the reaction is marked used.'; mapNote('Roll that attack on the sheet; the reaction is marked used.'); } } }, 'Strike', oaWith(o.reactor, o.mover) ? $('small', {}, oaWith(o.reactor, o.mover)) : null),
+      $('button', { class: 'small', onclick: () => t.submit('g/react', { id: o.id, take: false }) }, 'Let it go'))))); }
   /* party: PD-348.14, two stable pieces. "The party" is who is in and who plays them; "Add from my bag" is what I can bring in. No dropdowns: rows with buttons, and a fold that remembers whether it is open. */
   const cards = Object.entries(g.cards);
   const allMine = ((pd() && pd().bag && pd().bag.characters) || []).filter(c => !c.temporary), goneMine = c => isGone(g, 'c:' + c.id) || deathOf(c).dead;   // PD-441: dead at this table, or on the sheet
@@ -218,14 +220,14 @@ function renderGame({ table: t, view, $ }) {
   }
   /* my character is held by someone else: ask the DM */
   { const want = LS('pd.table.cid'), mine = g.cards[me], held = want && Object.entries(g.cards).find(([u, c]) => u !== me && !c.away && c.card.cid === want);
-    if (held && !(mine && mine.card.cid === want)) (isDM || mine ? B.held : B.later).push($('div', { class: 'card' }, $('p', { class: 'muted' }, `${held[1].card.name} is already played by ${nameOf(held[0])} on another device.`),
+    if (held && !(mine && mine.card.cid === want)) (isDM || mine ? B.held : B.later).push($('div', { class: 'card', 'data-qk': 'held', 'data-nonstop': '', 'data-after': '' }, $('p', { class: 'muted' }, `${held[1].card.name} is already played by ${nameOf(held[0])} on another device.`),
       g.claims.some(c => c.a === me && c.cid === want) ? $('p', {}, 'Waiting for the DM to confirm…') : $('button', { onclick: () => t.submit('g/claim', { cid: want }) }, 'Ask the DM to move it here'))); }
-  if (inbox.offer) B.needs.push($('div', { class: 'card', 'data-pending': '' }, $('p', {}, `${nameOf(inbox.offer.from)} wants to hand you the DM role, with the tracker.`),
+  if (inbox.offer) B.needs.push($('div', { class: 'card', 'data-pending': '', 'data-qk': 'offer', 'data-nonstop': '' }, $('p', {}, `${nameOf(inbox.offer.from)} wants to hand you the DM role, with the tracker.`),
     $('div', { class: 'row' }, $('button', { onclick: () => { const o = inbox.offer; inbox.offer = null; applyInit(o.init); importLocal(t, o.map); takeSheets(t, t.view().game, o.sheets, pd()); t.whisper(o.from, { t: 'ack' }); t.emit('state'); } }, 'Accept'), $('button', { class: 'small', onclick: () => { inbox.offer = null; t.emit('state'); } }, 'Decline'))));
-  if (!isDM && g.restored && inbox.seenRestore !== g.restored.at) B.needs.push($('div', { class: 'card', 'data-pending': '', 'data-restored': '', role: 'status' }, $('p', {}, `The DM put the table back to "${g.restored.label}".`), $('button', { class: 'small', onclick: () => { inbox.seenRestore = g.restored.at; t.emit('state'); } }, 'OK')));
+  if (!isDM && g.restored && inbox.seenRestore !== g.restored.at) B.needs.push($('div', { class: 'card', 'data-pending': '', 'data-restored': '', 'data-qk': 'restored:' + g.restored.at, 'data-nonstop': '', role: 'status' }, $('p', {}, `The DM put the table back to "${g.restored.label}".`), $('button', { class: 'small', onclick: () => { inbox.seenRestore = g.restored.at; t.emit('state'); } }, 'OK')));
   /* requests */
   if (isDM) {
-    if (g.claims.length) B.later.push($('div', { class: 'card', 'data-pending': '' }, $('h2', {}, 'Character claims'), ...g.claims.map(c => $('div', { class: 'prow' }, $('div', { class: 'nm' }, $('div', {}, `${nameOf(c.a)} asks to play ${(g.cards[c.holder] && g.cards[c.holder].card.name) || 'a character'}`), $('div', { class: 'st' }, `now on ${nameOf(c.holder)}'s device`)),
+    if (g.claims.length) B.later.push($('div', { class: 'card', 'data-pending': '', 'data-split': '' }, $('h2', {}, 'Character claims'), ...g.claims.map(c => $('div', { class: 'prow', 'data-qk': 'claim:' + c.id, 'data-nonstop': '' }, $('div', { class: 'nm' }, $('div', {}, `${nameOf(c.a)} asks to play ${(g.cards[c.holder] && g.cards[c.holder].card.name) || 'a character'}`), $('div', { class: 'st' }, `now on ${nameOf(c.holder)}'s device`)),
       $('button', { class: 'small', onclick: () => t.submit('g/claimdone', { id: c.id, ok: true }) }, 'Move'), $('button', { class: 'small', onclick: () => t.submit('g/claimdone', { id: c.id, ok: false }) }, 'No')))));
     { const cl = changedLog($); if (cl) B.rolls.push(cl); }   // PD-425
     if (inbox.secrets.length) B.rolls.push($('div', { class: 'card' }, $('h2', {}, 'Secret rolls'), ...inbox.secrets.slice(-10).reverse().map(r => $('div', { class: 'prow' }, $('div', { class: 'nm' }, `${r.who} · ${r.roll.label || r.roll.notation}: `, $('b', {}, String(r.roll.total)), r.roll.detail ? ` (${r.roll.detail})` : '')))));
@@ -244,7 +246,7 @@ function renderGame({ table: t, view, $ }) {
         inbox.pendingTo ? $('div', { class: 'row' }, $('p', { class: 'muted' }, `Waiting for ${nameOf(inbox.pendingTo)} to accept…`), $('button', { class: 'small', onclick: () => send(inbox.pendingTo) }, 'Send again')) : null)); }
   }
   if (isDM) {
-    if (g.reqs.length) B.later.push($('div', { class: 'card', 'data-pending': '' }, $('h2', {}, 'Requests'), ...g.reqs.map(r => $('div', { class: 'prow' }, $('div', { class: 'nm' }, $('div', {}, r.text), $('div', { class: 'st' }, nameOf(r.a))), $('button', { class: 'small', onclick: () => t.submit('g/reqdone', { id: r.id }) }, 'Done')))));
+    if (g.reqs.length) B.later.push($('div', { class: 'card', 'data-pending': '', 'data-split': '' }, $('h2', {}, 'Requests'), ...g.reqs.map(r => $('div', { class: 'prow', 'data-qk': 'req:' + r.id, 'data-nonstop': '' }, $('div', { class: 'nm' }, $('div', { class: 'qline' }, r.text), $('div', { class: 'st' }, nameOf(r.a))), $('button', { class: 'small', onclick: () => t.submit('g/reqdone', { id: r.id }) }, 'Done')))));
   } else {
     const inp = $('input', { type: 'text', 'data-keep': 'askdm', placeholder: 'Ask the DM… (e.g. I deal 5 to Goblin 2)', maxlength: 120 });
     B.ask.push($('div', { class: 'card' }, inp, $('div', { class: 'row' }, $('button', { onclick: () => { const text = inp.value.trim(); inp.value = ''; if (text) t.submit('g/req', { text }); } }, 'Send to DM'))));
@@ -271,6 +273,7 @@ function wireWhispers(table) {
     const v2 = table.view(), who = (v2.members.find(m => m.uid === from) || {}).name || 'Player', dm2 = v2.game.dm || v2.host;
     if (d.t === 'bgreq' || d.t === 'bg') { bgWhisper(table, from, d, dm2, v2.me); return; }
     if (d.t === 'secret' && dm2 === v2.me) { const roll = publicRoll({ ...d.roll, secret: false }) || {}; inbox.secrets.push({ who, roll }); stripNote(table, `${who} rolled in secret: ${roll.total}${roll.label ? ` (${roll.label})` : ''}. It is kept under Rolls.`); }   // only the DM keeps these
+    else if (d.t === 'why' && from === dm2 && typeof d.why === 'string') stripNote(table, `The DM said no: ${d.why.replace(/\s+/g, ' ').slice(0, 80)}. Nothing is spent.`);   // PD-463: the reason, after
     else if (d.t === 'offer' && from === dm2 && d.init && Array.isArray(d.init.rows)) inbox.offer = { from, init: d.init, map: d.map, sheets: d.sheets };
     else if (d.t === 'ack' && inbox.pendingTo === from && dm2 === v2.me) { inbox.pendingTo = null; table.submit('g/dm', { to: from }); if (inbox.leaveAfter === from) { inbox.leaveAfter = null; setTimeout(() => table.leave(), 400); } }   // the leave flow: go once the new DM has the role
     table.emit('state');

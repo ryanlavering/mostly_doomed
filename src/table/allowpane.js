@@ -7,9 +7,10 @@ import { RES, resText } from './result.js';
 import { sendResult, tickResults, acOfKey, rollDice } from './botrun.js';
 import { hpOf } from './hppane.js';
 import { host } from './host.js';
+import { openSheet, backSheet, homeSheets } from './sheets.js';
 
 const KEY = 'pd.table.allow', GRACE = 5000;   // how long after the countdown the asker's device goes on by itself, when the DM's is gone
-const mem = { mine: null, count: { id: '', left: 0, at: 0, sent: 0 }, deny: '', edit: null, open: false, set: '' };
+const mem = { mine: null, count: { id: '', left: 0, at: 0, sent: 0 }, edit: null, open: false, set: '' };
 const dmOf = v => v.game.dm || v.host;
 const when = g => { const e = g.enc; return !e ? '' : e.phase === 'combat' ? `combat|${e.round}|${e.turn}` : e.phase; };
 /** Is this type of action switched off for me? The reason for a greyed button, or ''. */
@@ -67,16 +68,21 @@ export function renderAllow({ t, g, me, isDM, $ }) {
   const shown = list.filter(x => x.secs === null || x === cur), more = list.length - shown.length;
   return [...[...shown].sort((a, b) => (b === cur) - (a === cur)).map(x => {
     if (x.res) return resultCard({ t, g, me, x, cur, num, $ });
-    if (mem.deny === x.id) {
-      const inp = $('input', { type: 'text', 'aria-label': 'Reason, if you like', placeholder: 'Reason, if you like', maxlength: WHY_MAX, 'data-keep': 'deny:' + x.id }), go = () => { mem.deny = ''; answer(t, x, 'no', true, inp.value.trim()); };
-      inp.addEventListener('keydown', ev => { if (ev.key === 'Enter') go(); });
-      return $('div', { class: 'askrow', 'data-allow': x.id }, $('span', {}, x.text), inp, $('button', { class: 'small primary', onclick: go }, 'Deny it'), $('button', { class: 'small', onclick: () => { mem.deny = ''; t.emit('state'); } }, 'Back'));
-    }
+    const name = (t.view().members.find(m => m.uid === x.a) || {}).name || 'them';
     return $('div', { class: 'askrow', 'data-allow': x.id, role: 'alert' }, $('span', {}, x.text),
       $('button', { class: 'small primary', onclick: () => answer(t, x, 'ok', true) }, 'Allow', x.secs === null ? null : $('b', { 'data-count': x.id }, num(x))),
       x.secs === null ? null : $('button', { class: 'small', onclick: () => answer(t, x, 'hold', true) }, 'Wait'),
-      $('button', { class: 'small', onclick: () => { mem.deny = x.id; if (x.secs !== null) answer(t, x, 'hold', true); t.emit('state'); } }, 'Deny'));   // the countdown must not run out under the reason being typed
+      $('button', { class: 'small', onclick: () => { answer(t, x, 'no', true); openSheet('why', { a: x.a, name }); } }, 'Deny'));   // PD-463: no at once; a reason is offered after
   }), ...(more ? [$('p', { class: 'muted' }, `${more} more after this.`)] : [])];
+}
+const WHYS = ['Not possible here', 'Out of reach', 'Wait a moment', 'Say it another way'];
+/** PD-463: the sheet after Deny: a reason for the one who asked, if the DM likes. It goes to them alone. */
+export function whySheet({ t, $, arg }) {
+  const send = why => { if (why) t.whisper(arg.a, { t: 'why', why }); homeSheets(); };
+  const inp = $('input', { type: 'text', 'aria-label': 'Reason, if you like', placeholder: 'Reason, if you like', maxlength: WHY_MAX, 'data-keep': 'why:' + arg.a });
+  inp.addEventListener('keydown', ev => { if (ev.key === 'Enter') send(inp.value.trim()); });
+  return [$('div', { class: 'why' }, ...WHYS.map(w => $('button', { type: 'button', onclick: () => send(w) }, w))), $('div', { class: 'row' }, inp, $('button', { type: 'button', class: 'primary', onclick: () => send(inp.value.trim()) }, 'Send')),
+    $('p', { class: 'muted' }, 'It is already denied, and nothing was spent.')];
 }
 /** What only the DM may know about a result: the AC it was rolled against and what it does to the target's HP. */
 function onlyYou(g, r, me) {
@@ -86,21 +92,22 @@ function onlyYou(g, r, me) {
 /** The result card: Send (on the countdown), Wait, and Change. */
 function resultCard({ t, g, me, x, cur, num, $ }) {
   const r = x.res, name = k => nameOf(g, k), redo = () => t.emit('state');
-  if (!mem.edit || mem.edit.id !== x.id) return $('div', { class: 'askrow', 'data-result': x.id, role: 'alert' },
+  const card = $('div', { class: 'askrow', 'data-result': x.id, role: 'alert' }, $('span', {}, x.text), $('small', { class: 'muted' }, `Only you: ${onlyYou(g, r, me)}.`),
     $('button', { class: 'small primary', onclick: () => answer(t, x, 'ok', true) }, 'Send', x.secs === null ? null : $('b', { 'data-count': x.id }, num(x))),
     x.secs === null ? null : $('button', { class: 'small', onclick: () => answer(t, x, 'hold', true) }, 'Wait'),
-    $('button', { class: 'small', onclick: () => { mem.edit = { id: x.id, hit: r.hit, n: r.n, rider: r.rider, text: null }; if (x.secs !== null) answer(t, x, 'hold', true); redo(); } }, 'Change'),
-    $('span', {}, x.text), $('small', { class: 'muted' }, `Only you: ${onlyYou(g, r, me)}.`));
+    $('button', { class: 'small', onclick: () => { if (!mem.edit || mem.edit.id !== x.id) mem.edit = { id: x.id, hit: r.hit, n: r.n, rider: r.rider, text: null }; if (x.secs !== null) answer(t, x, 'hold', true); openSheet('q', 'res:' + x.id); } }, 'Change'));
+  if (!mem.edit || mem.edit.id !== x.id) return card;
   const e = mem.edit, now = () => ({ ...r, hit: e.hit, n: e.n }), auto = () => resText(now(), name, r);
   const words = $('input', { type: 'text', 'aria-label': 'What the players read', maxlength: 300, value: e.text ?? auto(), oninput: ev => { e.text = ev.target.value; }, 'data-keep': `restext:${x.id}:${e.text === null ? auto() : ''}` });   // the sentence follows the numbers until the DM writes one
   const told = () => `Rolled: ${x.text} Only you: ${onlyYou(g, now(), me)}.`, info = $('small', { class: 'muted' }, told());   // both follow the number in place: a redraw would take the button from under the finger
-  const go = () => { const f = { n: r.kind === 'heal' || e.hit ? e.n : 0, ...(r.kind === 'attack' ? { hit: e.hit, rider: e.rider } : {}), text: (e.text || '').trim() }, sent = f.text || auto(); mem.edit = null; if (sent !== x.text || f.n !== r.n) keep(x.text, sent, f.n === r.n ? '' : `${r.n} became ${f.n}`); sendResult(t, r, f, host(), true); redo(); };
-  return $('div', { class: 'askrow resedit', 'data-result': x.id },
+  const go = () => { const f = { n: r.kind === 'heal' || e.hit ? e.n : 0, ...(r.kind === 'attack' ? { hit: e.hit, rider: e.rider } : {}), text: (e.text || '').trim() }, sent = f.text || auto(); mem.edit = null; homeSheets(); if (sent !== x.text || f.n !== r.n) keep(x.text, sent, f.n === r.n ? '' : `${r.n} became ${f.n}`); sendResult(t, r, f, host(), true); redo(); };
+  card.qFull = $('div', { class: 'askrow resedit', 'data-result': x.id }, $('span', {}, x.text),
     r.kind === 'attack' ? $('label', {}, $('input', Object.assign({ type: 'checkbox', 'aria-label': 'It hits', onchange: ev => { e.hit = ev.target.checked; if (e.hit && !e.n) e.n = r.n || (r.dice ? rollDice(r.dice) : 1); redo(); } }, e.hit ? { checked: '' } : {})), ' Hits') : null,
     r.kind === 'heal' || e.hit ? $('label', {}, r.kind === 'heal' ? 'Healing ' : 'Damage ', $('input', { type: 'number', inputmode: 'numeric', min: '0', max: '999', value: String(e.n), 'aria-label': r.kind === 'heal' ? 'Healing' : 'Damage', 'data-keep': 'resn:' + x.id, oninput: ev => { if (/^\d{1,3}$/.test(ev.target.value)) e.n = +ev.target.value; if (e.text === null) words.value = auto(); info.textContent = told(); } })) : null,
     r.rider && e.hit ? $('label', {}, $('input', Object.assign({ type: 'checkbox', 'aria-label': `With the effect of ${r.rider}`, onchange: ev => { e.rider = ev.target.checked ? r.rider : ''; redo(); } }, e.rider ? { checked: '' } : {})), ` ${r.rider}`) : null,
-    words, $('button', { class: 'small primary', onclick: go }, 'Send'), $('button', { class: 'small', onclick: () => { mem.edit = null; redo(); } }, 'Back'),
+    words, $('button', { class: 'small primary', onclick: go }, 'Send'), $('button', { class: 'small', onclick: () => { mem.edit = null; backSheet(); } }, 'Back'),
     info);
+  return card;
 }
 /** The DM's own log of what was changed: the result as rolled beside what was sent. On this device only. */
 const LOG = 'pd.table.reslog', logged = () => { try { return JSON.parse(sessionStorage.getItem(LOG)) || []; } catch { return []; } };

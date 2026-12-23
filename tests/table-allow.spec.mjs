@@ -69,7 +69,7 @@ const cell = p => p.evaluate(() => { const m = window.__pdTable.view().game.map;
 test('two phones: nothing happens before the answer; Deny tells why, Wait stops the countdown, no answer allows it', async ({ app, page, context }) => {
   test.setTimeout(90000); const b = await doorScene(app, page, context, { secs: 4 }), open = async () => { await openSheet(b, 'turns'); await b.locator('#tabledrawer [data-key="doors"]').getByRole('button', { name: 'Open', exact: true }).click(); await closeSheet(b); }, card = page.locator('#tabledrawer [data-allow]');
   await open(); await expect(b.locator('[data-asking]')).toContainText('Waiting for the DM'); await expect(card).toContainText('Thorn: open the door at 2,1'); await expect(card.getByRole('button', { name: /^Allow \d$/ })).toBeVisible();
-  await card.getByRole('button', { name: 'Deny' }).click(); await page.getByLabel('Reason, if you like').fill('It is stuck'); await page.getByRole('button', { name: 'Deny it' }).click();
+  await card.getByRole('button', { name: 'Deny' }).click(); await page.getByLabel('Reason, if you like').fill('It is stuck'); await page.getByRole('button', { name: 'Send', exact: true }).click();   // PD-463: denied at once, the reason after
   await expect(b.locator('.nownote')).toContainText('The DM said no: It is stuck'); await expect(b.locator('[data-asking]')).toHaveCount(0); expect(await cell(page)).toBe('D');
   await open(); await card.getByRole('button', { name: 'Wait' }).click(); await expect(b.locator('[data-asking]')).toContainText('The DM is thinking'); await page.waitForTimeout(5000); expect(await cell(page)).toBe('D');
   await b.getByRole('button', { name: 'Take it back' }).click(); await expect(card).toHaveCount(0); expect(await cell(page)).toBe('D');

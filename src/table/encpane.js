@@ -237,9 +237,9 @@ export function encRules({ table: t, g, $ }) {
 export function renderFx({ table: t, g, me, isDM, pd, $ }) {
   const mine = (g.fx || []).filter(f => f.kind !== 'item' && (f.kind === 'xp' || f.kind === 'rest' ? mineKey(g, me, f.key) : isDM || mineKey(g, me, f.key))); if (!mine.length) return null;   // XP is for the person holding the sheet (the DM's own seats take it by themselves)
   const name = k => nameOf(g, k);
-  return $('div', { class: 'card', 'data-pending': '', 'data-key': 'fx' }, $('h2', {}, 'For your character'), ...mine.map(f => f.kind === 'rest' ? $('div', { class: 'prow', 'data-rest-prompt': f.rid }, $('div', { class: 'nm' }, f.label || 'Take a rest now?'),
+  return $('div', { class: 'card', 'data-pending': '', 'data-key': 'fx', 'data-split': '' }, $('h2', {}, 'For your character'), ...mine.map(f => f.kind === 'rest' ? $('div', { class: 'prow', 'data-rest-prompt': f.rid, 'data-qk': 'fx:' + f.id, 'data-nonstop': '' }, $('div', { class: 'nm' }, f.label || 'Take a rest now?'),
     $('button', { class: 'small primary', onclick: () => takeRest(t, pd, f.rid, f.key.slice(2), f.rk) }, `Take ${f.rk} rest`),
-    $('button', { class: 'small', onclick: () => t.submit('g/restans', { id: f.rid, cid: f.key.slice(2), ok: false }) }, 'Not now')) : $('div', { class: 'prow' }, $('div', { class: 'nm' }, f.label || `${name(f.key)}: ${f.kind} ${f.n}`),
+    $('button', { class: 'small', onclick: () => t.submit('g/restans', { id: f.rid, cid: f.key.slice(2), ok: false }) }, 'Not now')) : $('div', { class: 'prow', 'data-qk': 'fx:' + f.id, ...(f.kind === 'xp' ? { 'data-nonstop': '' } : {}) }, $('div', { class: 'nm' }, f.label || `${name(f.key)}: ${f.kind} ${f.n}`),
     mineKey(g, me, f.key) ? $('button', { class: 'small', onclick: () => {
       if (f.kind === 'xp') { if (t.submit('g/fxdone', { id: f.id })) { try { pd.charOps.addXp(f.key.slice(2), f.n); pd.save(); } catch {} } return; }   // the op first: a second tap or a stale prompt is refused and adds nothing
       try { pd.charOps.hp(f.key.slice(2), f.kind, f.n); pd.save(); } catch {} t.submit('g/fxdone', { id: f.id }); } }, f.kind === 'xp' ? `Take ${f.n} XP` : f.kind === 'heal' ? `Heal ${f.n}` : `Take ${f.n}`) : null,

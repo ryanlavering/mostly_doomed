@@ -47,9 +47,9 @@ for (const cfg of Object.keys(CONFIGS)) {
     await until(page, () => Object.values(window.__pdTable.view().game.pos).some(p => p.x === 7));
     await snap('07-goblin-walked', page, thorn, mira);
     // next turn: Goblin, then Mira (real hook), and Mira casts a cone at the goblin
-    await expect(thorn.locator('#tabledrawer [data-now]')).toContainText(/Waiting for you: 1 reaction/);   // the OA prompt is signalled above the board
+    await expect(thorn.locator('#tabledrawer [data-now] [data-question]')).toContainText('can attack Goblin');   // the OA prompt is signalled under the board (PD-463: the question itself)
     // run 13 P2: taking the opportunity attack shows its total in the strip above the board, not only in a feed at the bottom of the drawer
-    await thorn.locator('#tabledrawer [data-pending]').getByRole('button', { name: 'Attack' }).click();
+    await thorn.locator('#tabledrawer [data-pending]').getByRole('button', { name: /^Strike/ }).click();
     await expect(thorn.locator('#tabledrawer .mapstatus')).toContainText(/(attacks|hits) Goblin/);
     console.log('SESSION thornStrip', await thorn.locator('#tabledrawer .mapstatus').innerText());
     await page.evaluate(() => { window.__pd.nextTurn(); window.__pd.nextTurn(); });
@@ -124,7 +124,7 @@ test('DM at the table (playtest run 2): Next turn on the board, hidden monster m
   // a hand-over offer to the other player is signalled on the board, not only at the bottom of the drawer
   await openMore(page, 'device');
   await page.locator('#tabledrawer select[aria-label="Hand over DM role"]').selectOption({ label: 'Ben' }); await page.getByRole('button', { name: 'Hand over', exact: true }).click();
-  await expect(b.locator('#tabledrawer [data-now]')).toContainText('Waiting for you: a DM hand-over');
+  await expect(b.locator('#tabledrawer [data-now]')).toContainText('wants to hand you the DM role');
   await converged(page, b); expect(errs).toEqual([]);
 });
 
@@ -144,6 +144,7 @@ test('DM spell area over a hidden token (playtest run 3 P2): the card says who i
   await logClean(['Orc'], b);   // the player's op log never names the hidden token
   expect(await b.evaluate(() => JSON.stringify(window.__pdTable.view().game.tpl))).not.toContain('Orc');
   const turn = () => page.evaluate(() => window.__pd.bag.init.turn);
+  await page.getByRole('button', { name: /^Close / }).click();   // PD-463: saves still to roll are a question, which stands where the buttons were
   const before = await turn(); await page.getByRole('button', { name: 'Next turn' }).dblclick(); await page.waitForTimeout(500);
   expect(await turn()).toBe((before + 1) % 3);
   await converged(page, b); expect(errs).toEqual([]);
@@ -163,7 +164,7 @@ test('DM safety and signals (playtest run 4): a new map over a drawn one is one 
   // a claim for a character someone else holds reaches the DM's board strip, not only the card at the bottom
   const cid = await b.evaluate(() => { const g = window.__pdTable.view().game; return Object.values(g.cards).map(c => c.card.cid)[0]; });
   await page.evaluate(c => window.__pdTable.submit('g/claim', { cid: c }), cid);
-  await expect(page.locator('#tabledrawer [data-now]')).toContainText(/Waiting for you: .*player request/);
+  await expect(page.locator('#tabledrawer [data-now]')).toContainText(/asks to play/);
   await converged(page, b); expect(errs).toEqual([]);
 });
 

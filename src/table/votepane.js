@@ -10,12 +10,12 @@ export function renderVote({ table: t, g, view, $ }) {
   const ctx = ctxOf(view), me = view.me, dm = (g.dm || view.host) === me, mine = v.votes[me], may = mayVote(g, ctx, me), tl = tally(g, ctx);
   const waiting = view.members.filter(m => mayVote(g, ctx, m.uid) && !v.votes[m.uid]).length, who = (view.members.find(m => m.uid === v.by) || {}).name || 'Former player';
   const pick = (val, label) => $('button', Object.assign({ class: 'small' + (mine === val ? ' primary' : ''), 'aria-pressed': mine === val ? 'true' : 'false', onclick: () => t.submit('g/vote', { id: v.id, v: val }) }, may ? {} : { disabled: '' }), label);
-  return $('div', Object.assign({ class: 'card', 'data-key': 'vote' }, v.open && may && !mine ? { 'data-pending': '' } : {}),
+  return $('div', Object.assign({ class: 'card', 'data-key': 'vote', 'data-qk': 'vote:' + v.id, 'data-nonstop': '' }, v.open && may && !mine ? { 'data-pending': '' } : { 'data-after': '' }),
     $('div', { class: 'between' }, $('h2', {}, v.open ? 'Table vote' : 'Vote closed'), $('span', { class: 'badge' }, v.open ? 'open' : 'closed')),
-    $('p', { 'data-vote-q': '', style: 'margin:.3em 0;font-weight:600;white-space:normal;overflow-wrap:anywhere' }, v.q), $('div', { class: 'st' }, `Asked by ${who}`),
+    $('p', { class: 'qline', 'data-vote-q': '', style: 'margin:.3em 0;font-weight:600;white-space:normal;overflow-wrap:anywhere' }, v.q), $('div', { class: 'st asked' }, `Asked by ${who}`),
     $('div', { class: 'st', role: 'status', 'data-vote-tally': '' }, v.open ? `Yes ${tl.yes} · No ${tl.no} · ${waiting} waiting` : result(tl.yes, tl.no)),
-    v.open && may ? $('div', { class: 'row' }, pick('yes', 'Yes'), pick('no', 'No')) : null,
-    dm || me === v.by ? $('div', { class: 'row' }, v.open ? $('button', { class: 'small', onclick: () => t.submit('g/vclose', { id: v.id }) }, 'Close vote') : $('button', { class: 'small', onclick: () => t.submit('g/vclose', { id: v.id, dismiss: true }) }, 'Dismiss')) : null);
+    $('div', { class: 'row' }, ...(v.open && may ? [pick('yes', 'Yes'), pick('no', 'No')] : []),   // PD-463: one row of answers
+      dm || me === v.by ? (v.open ? $('button', { class: 'small', onclick: () => t.submit('g/vclose', { id: v.id }) }, 'Close vote') : $('button', { class: 'small', onclick: () => t.submit('g/vclose', { id: v.id, dismiss: true }) }, 'Dismiss')) : null));
 }
 
 /** Anyone can ask, except while a question is open or when a bot plays their character. */

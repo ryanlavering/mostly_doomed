@@ -41,7 +41,7 @@ test('the Attack button on an opportunity-attack prompt rolls the monster\'s att
   await page.evaluate(c => window.__pdTable.submit('g/move', { key: 'c:' + c, from: { x: 1, y: 1 }, path: [{ x: 1, y: 2 }, { x: 1, y: 3 }] }), cid);
   const card = page.locator('#tabledrawer [data-pending]', { hasText: 'Opportunity attacks' });
   await expect(card).toBeVisible({ timeout: 8000 });
-  await card.getByRole('button', { name: 'Attack' }).click();
+  await card.getByRole('button', { name: /^Strike/ }).click();
   await page.waitForFunction(() => (window.__pdTable.view().game.elog || []).some(l => /^Goblin/.test(l)), null, { timeout: 8000 });
   expect(await page.evaluate(() => window.__pdTable.view().game.oa.length)).toBe(0);
 });

@@ -31,7 +31,7 @@ function flushHd(t, cid) { const o = hd.get(cid); hd.delete(cid); if (o && o.n >
 /** The Hit Dice card: one row per character on this device that is hurt, has dice left and took a short rest. */
 export function renderHitDice({ table: t, pd, $ }) {
   const rows = [...hd.keys()].map(cid => [cid, hdInfo(pd, cid)]).filter(([, i]) => hdOpen(i)); if (!rows.length) return null;
-  return $('div', { class: 'card', 'data-key': 'hd' }, $('h2', {}, 'For your character'), ...rows.map(([cid, i]) => $('div', { class: 'prow', 'data-hd': cid },
+  return $('div', { class: 'card', 'data-key': 'hd', 'data-split': '' }, $('h2', {}, 'For your character'), ...rows.map(([cid, i]) => $('div', { class: 'prow', 'data-hd': cid, 'data-qk': 'hd:' + cid, 'data-nonstop': '' },
     $('div', { class: 'nm' }, `${i.name}: ${i.cur}/${i.max} HP`),
     $('button', { class: 'small primary', onclick: () => { spendOne(pd, cid); t.emit('state'); } }, `Spend a Hit Die (${i.left} left)`),
     $('button', { class: 'small', onclick: () => { flushHd(t, cid); t.emit('state'); } }, 'Done'))));
@@ -50,7 +50,7 @@ export function renderRestOffer({ table: t, g, isDM, $ }) {
 export function renderRest({ table: t, g, isDM, $ }) {
   const r = g.rest; if (!r) return null;
   const word = { ask: 'waiting', taken: 'rested', declined: 'not now', dead: 'dead', dying: 'dying: no rest' };
-  return $('div', { class: 'card', 'data-key': 'rest' }, $('div', { class: 'between' }, $('h2', {}, `${r.kind === 'long' ? 'Long' : 'Short'} rest offered`), $('span', { class: 'badge' }, `${r.rows.filter(x => x.st === 'taken').length} of ${r.rows.filter(x => !['dead', 'dying'].includes(x.st)).length} rested`)),
+  return $('div', { class: 'card', 'data-key': 'rest', 'data-qk': 'rest:' + r.id, 'data-nonstop': '', 'data-after': '' }, $('div', { class: 'between' }, $('h2', {}, `${r.kind === 'long' ? 'Long' : 'Short'} rest offered`), $('span', { class: 'badge' }, `${r.rows.filter(x => x.st === 'taken').length} of ${r.rows.filter(x => !['dead', 'dying'].includes(x.st)).length} rested`)),
     ...r.rows.map(x => $('div', { class: 'prow', 'data-rest-row': x.cid }, $('div', { class: 'nm' }, x.name), $('span', { class: 'st' }, word[x.st] || x.st))),
     isDM ? $('div', { class: 'row' }, $('button', { class: 'small', onclick: () => t.submit('g/rest', { stop: true }) }, 'Close')) : null);
 }

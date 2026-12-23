@@ -58,7 +58,7 @@ test('leaving a hostile reach warns the mover, then prompts the DM; Pass clears 
   await cb.click(await on(cb, { x: 0 * 40 + 20, y: 2 * 40 + 20 }));   // move anyway
   await expect(page.locator('#tabledrawer')).toContainText('Goblin can attack Thorn');
   await page.screenshot({ path: 'test-results/shots/map-oa-prompt.png' });
-  await page.getByRole('button', { name: 'Pass' }).click();
+  await page.getByRole('button', { name: 'Let it go' }).click();
   await until(b, () => window.__pdTable.view().game.oa.length === 0);
 });
 

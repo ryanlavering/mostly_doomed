@@ -56,7 +56,7 @@ for (const cfg of Object.keys(CONFIGS)) {
       await expect(b.locator('#tabledrawer')).toContainText('provokes an opportunity attack'); await shot('M5-oa', cfg, '01-warning', page, b);
       await cb.click(await on(cb, { x: 0 * 40 + 20, y: 2 * 40 + 20 }));
       await expect(page.locator('#tabledrawer')).toContainText('Goblin can attack Thorn'); await shot('M5-oa', cfg, '02-prompt', page, b);
-      await page.getByRole('button', { name: 'Pass' }).click(); await until(b, () => window.__pdTable.view().game.oa.length === 0);
+      await page.getByRole('button', { name: 'Let it go' }).click(); await until(b, () => window.__pdTable.view().game.oa.length === 0);
       await finish(page, b, { errs, id, cfg });
     });
 

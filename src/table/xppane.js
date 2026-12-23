@@ -22,7 +22,7 @@ export function renderXp({ table: t, g, isDM, $ }) {
   const upd = () => { const v = Number(inp.value); out.textContent = inp.value !== '' && Number.isInteger(v) && v >= 0 && v <= XP_MAX ? `${v} XP, ${share(v, n)} each (${n} character${n === 1 ? '' : 's'})` : `Type a whole number from 0 to ${XP_MAX}.`; };
   inp.addEventListener('input', upd); upd(); setTimeout(upd, 0);   // after the drawer put a half-typed value back
   const award = () => { const v = Number(inp.value); if (inp.value === '' || !Number.isInteger(v) || v < 0 || v > XP_MAX) { upd(); return; } inp.value = ''; t.submit('g/award', { id: w.id, total: v }); };
-  return $('div', { class: 'card', 'data-pending': '', 'data-key': 'xp' }, $('h2', {}, 'Award XP'),
+  return $('div', { class: 'card', 'data-pending': '', 'data-key': 'xp', 'data-qk': 'xp:' + w.id, 'data-nonstop': '' }, $('h2', {}, 'Award XP'),
     $('p', { class: 'muted' }, `${w.foes.length > 4 ? w.foes.slice(0, 4).join(', ') + ` and ${w.foes.length - 4} more` : w.foes.join(', ')} down or fled.`),
     unknown.length ? $('p', { class: 'muted' }, `No XP known for ${unknown.slice(0, 3).join(', ')}${unknown.length > 3 ? '…' : ''}: counted as 0. Type the total if you know it.`) : null,
     $('div', { class: 'row' }, inp, $('span', { class: 'st' }, 'XP')), out,

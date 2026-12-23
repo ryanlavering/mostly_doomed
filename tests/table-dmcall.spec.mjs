@@ -25,12 +25,13 @@ test('a player\'s idea stops the fight until the DM rules: no end of turn, no mo
   const at = () => page.evaluate(() => { const e = window.__pdTable.view().game.enc; return e.round + ':' + e.turn; }), was = await at();
   await b.evaluate(() => window.__pdTable.submit('g/try', { key: 'c:thorn', text: 'swing from the lamp' })); await until(page, () => window.__pdTable.view().game.tries.length === 1);
   await expect(b.locator('#tabledrawer [data-deciding]')).toContainText('The DM is deciding: Thorn: swing from the lamp. Everything else waits.');
-  await expect(page.locator('#tabledrawer')).toContainText('Play waits for your ruling'); await expect(b.getByRole('button', { name: 'End turn', exact: true })).toBeDisabled();
+  { const take = b.getByRole('button', { name: /^Take \d+$/ }); if (await take.count()) await take.click(); }   // PD-463: damage to apply is a question, which stands where the buttons are
+  await expect(page.locator('#tabledrawer .hturn b')).toHaveText('Needs you'); await expect(b.getByRole('button', { name: 'End turn', exact: true })).toBeDisabled();
   await b.evaluate(() => { window.__pdTable.submit('g/endturn', {}); window.__pdTable.submit('g/move', { key: 'c:thorn', from: { x: 1, y: 1 }, path: [{ x: 2, y: 1 }] }); });   // a screen that lags behind
   await page.waitForTimeout(1500); expect(await at()).toBe(was); expect(await page.evaluate(() => window.__pdTable.view().game.pos['c:thorn'].x)).toBe(1);
   await b.screenshot({ path: 'test-results/shots/dmcall-player.png' });
   await page.evaluate(() => { const t = window.__pdTable; t.submit('g/tryres', { id: t.view().game.tries[0].id, act: 'no' }); });
-  await expect(b.locator('#tabledrawer [data-deciding]')).toHaveCount(0); await b.getByRole('button', { name: 'End turn', exact: true }).click();
+  await expect(b.locator('#tabledrawer [data-deciding]')).toHaveCount(0); await b.locator('#tabledrawer [data-question]').getByRole('button', { name: 'OK' }).click(); await b.getByRole('button', { name: 'End turn', exact: true }).click();
   await page.waitForFunction(w => { const e = window.__pdTable.view().game.enc; return e.round + ':' + e.turn !== w; }, was, { timeout: 8000 });
   expect(await page.evaluate(() => { const e = window.__pdTable.view().game.enc; return e.order[e.turn]; })).toBe('m:Orc 1');
 });
