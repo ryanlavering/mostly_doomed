@@ -2,10 +2,19 @@
 
 Owner request, 2026-12-22 (cards PD-449 to PD-454). Goal: from "Just me" to a first turn in about a minute, with a different scene each time.
 
+## What it is for (owner, 2026-12-22)
+
+"It's kinda fun to watch the party fight, you can try to level up characters, and you can take over and micromanage when it's time."
+
+- **Watch**: by default the party is played by bots, in fights and in exploring. The person needs to tap nothing between Begin and the end, except to pause. In solo play a ruling that would stop the game for the DM (PD-447) needs an answer the app can give by itself, or watching stalls: looks and searches get a standard check, and a captive is freed by whoever reaches it.
+- **Take over**: one tap on a character, or on the strip while its turn is coming, makes it the person's; one tap gives it back. "Take the whole party" does it for all. It takes effect at that character's next step, never halfway through a roll.
+- **Level up**: XP is kept between adventures. The survivors card shows each one's XP and who can level up, with a button to the level-up screen. The next scene is sized to the new levels, so the run gets harder by itself.
+- A run is remembered: adventures survived, for the bag's character card.
+
 ## The path
 
 1. **Just me** starts the table and goes straight to "Who is going?".
-2. **Who is going?** Characters from the bag (living ones), and "Add a stranger" for temporary ones. A stranger is a random character with starting gear, marked temporary. "Fill the party to 4" does it in one tap. Each can be played by the person or a bot.
+2. **Who is going?** Characters from the bag (living ones), and "Add a stranger" for temporary ones. A stranger is a random character with starting gear, marked temporary. "Fill the party to 4" does it in one tap. Bots play them all unless the person says otherwise.
 3. **Roll the scene.** One row per characteristic, each with its die. "Roll all", or roll one row; a row can be rolled again, or picked by hand. The name shows beside the number: `d12: 4 · Warehouse`.
 4. **The scene card**: "A warehouse in the evening, in thick fog. Something is guarding a strongbox." Then **Begin** builds the map, hides monsters and reward, places the party at an entry point and starts free movement.
 5. **Afterwards**: the survivors card. Each temporary character still alive is ticked to stay in the bag. The dead go, with a line in the log. "Next adventure" goes back to step 3 with the same party.
