@@ -1,6 +1,6 @@
 /* PD-425: asking the DM first, on screen. askFirst() stands before a player's action; tickAllow() runs the countdown on the DM's device and carries out the answer on the asker's;
    renderAllow() is the card in the strip; allowSettings() the DM's "Advanced table rules". Rules: src/table/allow.js. */
-import { ruleOf, pending, counting, cleanAllow, healRule, HEALS, TYPES, MODES, SECS_MAX, WHY_MAX, SWITCHED_OFF } from './allow.js';
+import { ruleOf, pending, counting, dmCall, callText, cleanAllow, healRule, HEALS, TYPES, MODES, SECS_MAX, WHY_MAX, SWITCHED_OFF } from './allow.js';
 import { nameOf } from './now.js';
 import { stripNote } from './nowpane.js';
 import { RES, resText } from './result.js';
@@ -18,6 +18,7 @@ export const offWhy = (g, type, isDM) => !isDM && ruleOf(g, type) === 'deny' ? S
 /** Do `run(g)` now, or once the DM allows it. spec = {type, key, text}: what the DM reads. `run` gets the table as it is then. Returns true when it ran at once. */
 export function askFirst(t, spec, run) {
   const v = t.view(), g = v.game, r = v.me === dmOf(v) ? 'once' : ruleOf(g, spec.type);
+  if (r === 'once' && v.me !== dmOf(v) && !g.halt) { const c = dmCall(g, dmOf(v), k => nameOf(g, k)); if (c) { stripNote(t, `${callText(c)} Then do that again.`); return false; } }   // PD-447: what needs asking lines up instead
   if (r === 'once' || g.halt) { run(g); return true; }   // a paused table says so itself
   if (r === 'deny') { stripNote(t, SWITCHED_OFF); return false; }
   if (mem.mine || (g.decl || []).some(x => x.a === v.me && x.st !== 'no')) { stripNote(t, 'One thing at a time: the DM still has your last one.'); return false; }
@@ -29,7 +30,7 @@ export function askFirst(t, spec, run) {
 export function tickAllow(t, g, me, isDM) {
   if (isDM) publish(t, g);
   tickResults(t, g, me, isDM, host());
-  const now = Date.now(), dm = dmOf(t.view()), list = pending(g, dm), cur = counting(list), c = mem.count;
+  const now = Date.now(), dm = dmOf(t.view()), list = pending(g, dm), cur = counting(list, g), c = mem.count;
   if (!cur) mem.count = { id: '', left: 0, at: now, sent: 0 };
   else if (c.id !== cur.id || c.secs !== cur.secs) mem.count = { id: cur.id, secs: cur.secs, left: cur.secs * 1000, at: now, sent: 0 };
   else { if (!g.halt) c.left -= now - c.at; c.at = now; }
@@ -49,16 +50,17 @@ function settle(t, g, me) {
   if (!m) { t.submit('g/declx', { id: d.id }); return; }   // this page was loaded again: what was to be done is lost, and nothing was spent
   m.id = d.id;
   if (m.when !== when(g)) { t.submit('g/declx', { id: d.id }); mem.mine = null; stripNote(t, 'Too late: the turn went on before the DM answered. Nothing is spent.'); return; }
-  if (d.st !== 'ok' || g.halt) return;
+  if (d.st !== 'ok' || g.halt || dmCall(g, dmOf(t.view()))) return;
   mem.mine = null; t.submit('g/declx', { id: d.id }); m.run(t.view().game); t.emit('state');
 }
 
 /** What waits, for the strip's message box: the DM's Allow, Wait and Deny; for the asker, that it waits and a way back. */
 export function renderAllow({ t, g, me, isDM, $ }) {
-  const dm = dmOf(t.view()), list = pending(g, dm, k => nameOf(g, k)), cur = counting(list);
+  const dm = dmOf(t.view()), list = pending(g, dm, k => nameOf(g, k)), cur = counting(list, g);
   const num = x => x === cur && mem.count.id !== x.id && x.secs ? ` ${x.secs}` : countText(x.id);   // the full number until the first tick
   if (!isDM) {
-    const x = list.find(y => y.a === me), r = list.find(y => y.res); if (!x || x.res) return r ? [$('div', { class: 'askrow', 'data-deciding': r.id, role: 'status' }, $('span', {}, `The DM is deciding what comes of ${nameOf(g, r.key)}'s ${r.res.kind === 'heal' ? 'healing' : 'attack'}.`))] : [];
+    const other = () => { const c = dmCall(g, dm, k => nameOf(g, k)); return c ? [$('div', { class: 'askrow', 'data-deciding': c.id, role: 'status' }, $('span', {}, callText(c)))] : []; };   // PD-447
+    const x = list.find(y => y.a === me), r = list.find(y => y.res); if (!x || x.res) return r ? [$('div', { class: 'askrow', 'data-deciding': r.id, role: 'status' }, $('span', {}, `The DM is deciding what comes of ${nameOf(g, r.key)}'s ${r.res.kind === 'heal' ? 'healing' : 'attack'}.`))] : other();
     return [$('div', { class: 'askrow', 'data-asking': x.id, role: 'status' }, $('span', {}, x.secs === null ? 'The DM is thinking about it: ' : 'Waiting for the DM', x.secs === null ? null : $('b', { 'data-count': x.id }, num(x)), x.secs === null ? x.text : `: ${x.text}`),
       x.move ? null : $('button', { class: 'small', onclick: () => { mem.mine = null; t.submit('g/declx', { id: x.id }); } }, 'Take it back'))];
   }

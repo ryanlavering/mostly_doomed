@@ -40,8 +40,22 @@ export function pending(g, dm, nameOf = k => k) {
     ...(g.decl || []).filter(x => x.st === 'ask' || x.st === 'hold').map(x => ({id: x.id, a: x.a, key: x.key, type: x.type, text: x.text, secs: secs(x.type, x.st === 'hold')})),
     ...((g.enc && g.enc.phase === 'free' && g.enc.queue) || []).filter(q => q.a !== dm && !bot(q.key)).map(q => { const p = q.path[q.path.length - 1]; return {id: q.id, a: q.a, key: q.key, type: 'move', move: true, text: `${nameOf(q.key)}: move to ${p.x},${p.y}`, secs: secs('move', q.hold)}; })];
 }
-/** The one the countdown runs for: one at a time, so that none slips past unseen. */
-export const counting = list => list.find(x => x.secs !== null) || null;
+/** Rulings that are not a yes or no to an action: an idea in a player's own words, a look at something, what a check brought, a death effect. */
+const rulings = (g, nameOf) => [
+  ...(g.tries || []).filter(x => ['ask', 'pass', 'fail'].includes(x.st)).map(x => ({id: x.id, key: x.key, text: `${x.name}: ${x.text}`})),
+  ...(g.exams || []).filter(x => x.st === 'ask' || x.st === 'pass').map(x => ({id: x.id, key: x.key, text: `${nameOf(x.key)} looks something over`})),
+  ...((g.enc && g.enc.burst) || []).map(b => ({id: 'burst:' + b.name, key: 'm:' + b.name, text: `what the death of ${b.name} does`}))];
+/** PD-447 (owner, 2026-12-22): the call the DM has to make now, {id, key, text}, or null. While there is one no other action is carried out and no turn begins or ends; what is asked meanwhile lines up behind it. */
+export function dmCall(g, dm, nameOf = k => k) {
+  if (!g.enc) return null;
+  const bot = k => Object.values(g.cards || {}).some(c => !c.away && c.bot && 'c:' + c.card.cid === k), q = g.allow || g.enc.phase !== 'free' ? null : (g.enc.queue || []).find(x => x.a !== dm && !bot(x.key));   // without the ask-first rules the DM releases a person's move by hand
+  return rulings(g, nameOf)[0] || pending(g, dm, nameOf)[0] || (q ? {id: q.id, key: q.key, text: `${nameOf(q.key)}'s move`} : null);
+}
+/** What a player's device may not do meanwhile, whatever its screen offered. */
+export const CALL_OPS = new Set(['g/move', 'g/endturn']);
+export const callText = c => `The DM is deciding: ${c.text}. Everything else waits.`;
+/** The one the countdown runs for: the first in line only. Nothing passes one the DM holds, nor a ruling that is open. */
+export const counting = (list, g = {}) => list.length && list[0].secs !== null && !rulings(g, k => k).length ? list[0] : null;
 
 export function reduceAllow(g, op, ctx, h) {   // h: {dm, owns, release(g, id)}
   const d = isObj(op.d) ? op.d : {}, a = op.a, isDM = a === h.dm, list = g.decl || [];
@@ -55,7 +69,7 @@ export function reduceAllow(g, op, ctx, h) {   // h: {dm, owns, release(g, id)}
     case 'g/declans': {   // the DM's answer. When the DM's phone is gone the asker's device ends the countdown itself: `ok` only, and never for what the DM holds
       const act = d.act, q = ((g.enc && g.enc.queue) || []).find(x => x.id === d.id), x = q ? null : list.find(y => y.id === d.id && (y.st === 'ask' || y.st === 'hold')), it = q || x;
       if (!it || !g.allow || !['ok', 'hold', 'no'].includes(act)) return g;
-      if (!isDM && !(act === 'ok' && it.a === a && !g.halt && (pending(g, h.dm).find(y => y.id === d.id) || {secs: null}).secs !== null)) return g;
+      if (!isDM && !(act === 'ok' && it.a === a && !g.halt && (counting(pending(g, h.dm), g) || {}).id === d.id)) return g;
       const no = o => ({...o, st: 'no', why: plain(d.why, WHY_MAX)});
       if (x) return x.st === act ? g : {...g, decl: list.map(y => y === x ? (act === 'no' ? no(x) : {...x, st: act}) : y)};
       if (act === 'ok') return h.release(g, d.id);

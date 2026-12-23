@@ -13,6 +13,7 @@ import { handsPlan, doHand } from './hands.js';
 import { activeKey, tidOf, reactionSpent } from './encounter.js';
 import { playTurn, paceOf, baseName } from './botrun.js';
 import { rollInitiative } from './encpane.js';
+import { dmCall } from './allow.js';
 import { askFirst, renderAllow, offWhy, tallBox } from './allowpane.js';
 import { startEncounter, endEncounter, lastRoundSnap, restoreSnap } from './snapctl.js';
 
@@ -62,7 +63,7 @@ export function renderNow({ table: t, g, me, isDM, $, opts = {} }) {
   /* PD-425: a player's own action is told to the DM first, when the DM wants that; `go` gets the table as it is when the answer comes */
   const ask = (type, what, go) => askFirst(t, { type, key: act, text: `${nameOf(g, act)}: ${what}` }, go);
   const strike = off => { const p = pickAttack(g, act, pd0, mem.pick, off); if (p.why || act[0] !== 'c') return attackNow(t, g, act, pd0, note, mem.pick, off); const want = { ...mem.pick, attack: p.attack.key, target: p.target }; ask('attack', `attack ${nameOf(g, p.target)} with ${short(p.attack.label)}${off ? ' (off-hand)' : ''}`, g1 => attackNow(t, g1, act, pd0, note, want, off)); };
-  const now = nowState(g, me, { palette: pal && likeliest(pal), offhand: offs.length ? offs[0].name : '', isDM, autoMon: opts.autoMon, offer: opts.offer, memberName: opts.memberName, rollingMs: mem.rollingAt ? Date.now() - mem.rollingAt : 0 });
+  const now = nowState(g, me, { dm: g.dm || t.view().host, palette: pal && likeliest(pal), offhand: offs.length ? offs[0].name : '', isDM, autoMon: opts.autoMon, offer: opts.offer, memberName: opts.memberName, rollingMs: mem.rollingAt ? Date.now() - mem.rollingAt : 0 });
   const run = {
     'open-enc': () => startEncounter(t, g),
     'resume': () => t.submit('g/pause', { on: false }),
@@ -115,14 +116,15 @@ export function renderNow({ table: t, g, me, isDM, $, opts = {} }) {
     return $('div', { class: 'palette', 'data-palette': '' }, group('spell', 'Spells'), group('action', u.action ? 'Action (used)' : 'Action', mark('action', 'action')), group('bonus', u.bonus ? 'Bonus action (used)' : 'Bonus action', mark('bonus', 'bonus action')), group('free', 'Free'), $('div', { class: 'palgroup', 'data-group': 'other' }, $('b', {}, 'Other: say what you want to try'), tryBox({ t, g, key: act, $ }))); };
   const you = now.waiting.you, line2 = [];
   const monMine = !g.halt && isDM && !!act && !helpless(g, act) && act[0] === 'm' && e.phase === 'combat' && !e.defeat && plays(g, act, me, { isDM, autoMon: opts.autoMon }) === 'me';   // PD-419: the DM chooses the attack and the target
-  if ((mine || monMine) && (!((e.acts || {})[act] || {}).action || offs.length)) { const ab = attackBox({ t, g, act, $, off: offs.length > 0 }); if (ab) line2.push(ab); }
+  const call = g.halt ? null : dmCall(g, g.dm || t.view().host, k => nameOf(g, k));   // PD-447
+  if (!call && (mine || monMine) && (!((e.acts || {})[act] || {}).action || offs.length)) { const ab = attackBox({ t, g, act, $, off: offs.length > 0 }); if (ab) line2.push(ab); }
   if (g.allow && isDM) now.actions = now.actions.filter(a => a.id !== 'release-move');   // each queued move has its own Allow (PD-425)
   if (now.actions.length) line2.push($('div', { class: 'nowbtns' + (pal ? ' pal' : '') }, ...now.actions.map(a => $('button', Object.assign({ class: a.id === 'resume' || a.id === 'end-turn' || a.id === 'open-enc' || a.id === 'release-move' ? 'primary' : '', title: a.reason || '', onclick: () => a.pal ? doIt(a.pal) : run[a.id] && run[a.id](a), ...(a.id === 'more' ? { 'aria-expanded': mem.more ? 'true' : 'false' } : {}) }, a.disabled ? { disabled: '' } : {}), a.id === 'more' && mem.more ? 'Less' : a.label))));
   if (mine && mem.more) { const sp = mem.cast && (pal.find(a => a.spell && a.spell.id === mem.cast.id) || {}).spell; line2.push(mem.ready ? readyForm() : sp ? $('div', { class: 'palette', 'data-palette': '' }, castForm({ t, g, key: act, s: sp, mem, pd: pd0, $, note, isDM, done: () => { mem.cast = null; mem.more = false; t.emit('state'); } })) : moreBox()); }
   if (!g.halt && e && e.phase === 'combat' && !e.defeat) for (const k of e.order) if (k !== act && k[0] === 'c' && stanceOf(g, k).ready && !helpless(g, k) && !reactionSpent(g, k) && plays(g, k, me, { isDM, autoMon: opts.autoMon }) === 'me') line2.push(readyBox({ t, g, key: k, $, note }));
   if (mine) { const hb = handsBox({ t, g, act, $, say: opts.say }); if (hb) line2.push(hb); }
   if (you.length) line2.push($('div', { class: 'row nowwait' }, $('span', {}, `Waiting for you: ${you.map(w => w.text).join(', ')}.`), $('button', { class: 'small primary', onclick: () => { const el = document.querySelector('#tabledrawer [data-pending]'); if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } }, 'Show')));
-  const asks = renderAllow({ t, g, me, isDM, $ }); if (isDM && asks.length && !g.halt) now.text = 'Your answer is awaited';   // not "waiting for the players" (P34-2)
+  const asks = renderAllow({ t, g, me, isDM, $ }); if (isDM && (asks.length || call) && !g.halt) now.text = 'Play waits for your ruling';   // not "waiting for the players" (P34-2)
   const msgs = [...asks];   // PD-433: everything that comes and goes sits in one box of a fixed size, newest first, so the table under it does not move
   const lines = e && e.phase === 'combat' && (g.elog || []).length ? $('div', { class: 'muted nowlast' + (mem.allLog ? ' all' : ''), role: 'status' }, ...(mem.allLog ? g.elog.slice(-8) : lastLines(g.elog)).slice().reverse().map(l => $('span', { style: 'display:block' }, l)), g.elog.length > 3 ? $('button', { class: 'linkbtn', onclick: () => { mem.allLog = !mem.allLog; t.emit('state'); } }, mem.allLog ? 'Show less' : 'What happened before') : null) : null;   // what just happened, in view without scrolling (PD-359)
   if (mem.note && mem.note.until > Date.now() && (mem.note.sig === null || mem.note.sig === spot())) msgs.push($('p', { class: 'nownote', role: 'alert' }, mem.note.n));

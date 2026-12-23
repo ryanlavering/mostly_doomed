@@ -8,7 +8,8 @@ import { whyNot, gap, clear, hampered, coverOf } from './range.js';
 import { edges, edgeText, usesUp, readyFor, standCost, sheetProne, halfSpeed, offSheet, condsIn, helpless, slowed, noHealing, riderOf, savesDue, dodgesSave, READY_WAIT } from './stance.js';
 import { isAlly, statsOf, capSaves, roundTag } from './npc.js';
 import { doHand } from './hands.js';
-import { resultOn, resText, undecided } from './result.js';
+import { resultOn, resText } from './result.js';
+import { dmCall } from './allow.js';
 import { areaFor } from './burst.js';
 import { newMem, freeMove, explorePlan } from './botfree.js';
 import { activeKey, isMonsterKey, tidOf, settled, combatants, isOut, reactionSpent, isLost } from './encounter.js';
@@ -292,9 +293,8 @@ const lineOf = g => (g.combats | 0) + '|' + (g.restored ? g.restored.at : ''), t
 export function tickBots(t, g, pd, state, opts = {}) {
   { const back = g.restored ? g.restored.at : ''; if (state.back !== back) { if (state.back !== undefined) { state.done = state.crept = ''; state.laid = {}; state.reacted = {}; state.bites = {}; state.saveAt = {}; held.clear(); } state.back = back; } }   // the cards and prompts of the restored moment are open again, under their old ids
   if (throwing.size) return;   // PD-436: dice are in the air
-  if (g.halt) { state.halted = state.halted || Date.now(); return; }   // PD-348.34: paused; what was waiting keeps the time it had left
+  if (g.halt || dmCall(g, g.dm || t.view().host)) { state.halted = state.halted || Date.now(); return; }   // PD-348.34: paused, or (PD-447) the DM has a call to make; what was waiting keeps the time it had left
   if (state.halted) { const gone = Date.now() - state.halted; state.halted = 0; for (const h of held.values()) { h.at += gone; h.due += gone; } }
-  if (undecided(g)) return;   // PD-425: the next move waits for what the DM makes of the last one
   if (!g.enc || g.enc.phase !== 'combat') { for (const o of [loose, fled, healUses]) for (const k of Object.keys(o)) delete o[k]; held.clear(); }   // counts for one fight end with it
   { const v = t.view(), isDM0 = v.me === (g.dm || v.host), rng0 = opts.rng || Math.random, done = state.dsaved || (state.dsaved = {});   // death saves: a bot's or a DM-held seat's is rolled by the device that plays it; a healed character is brought back by the DM's device
     const fighting = !!g.enc && g.enc.phase === 'combat';

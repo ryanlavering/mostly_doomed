@@ -44,9 +44,9 @@ test('@quick with the DM\'s phone gone the player\'s device ends the countdown, 
   op('ann', 'g/declx', { id }); op('dm', 'g/allowset', { secs: 0 }); id = op('ann', 'g/decl', door).decl[0].id; expect(op('ann', 'g/declans', { id, act: 'ok' }).decl[0].st).toBe('ask');
 });
 
-test('@quick queued moves get the same answers: a held one lets the next pass, a denied one is told, and a released one walks', () => {
+test('@quick queued moves get the same answers: a held one holds up the rest (PD-447), a denied one is told, and a released one walks', () => {
   const op = table({}); op('ann', 'g/queue', { key: 'c:vex', path: [{ x: 2, y: 1 }] }); let g = op('ben', 'g/queue', { key: 'c:oak', path: [{ x: 2, y: 3 }] }); const [q1, q2] = g.enc.queue;
-  expect(counting(pending(g, 'dm')).id).toBe(q1.id); g = op('dm', 'g/declans', { id: q1.id, act: 'hold' }); expect(counting(pending(g, 'dm')).id).toBe(q2.id);
+  expect(counting(pending(g, 'dm')).id).toBe(q1.id); g = op('dm', 'g/declans', { id: q1.id, act: 'hold' }); expect(counting(pending(g, 'dm'))).toBe(null); expect(op('ben', 'g/declans', { id: q2.id, act: 'ok' }).enc.queue).toHaveLength(2);
   g = op('dm', 'g/qgo', { id: q2.id }); expect(g.pos['c:oak']).toMatchObject({ x: 2, y: 3 }); expect(g.pos['c:vex']).toMatchObject({ x: 1, y: 1 });
   g = op('dm', 'g/declans', { id: q1.id, act: 'no', why: 'a noise' }); expect(g.enc.queue).toEqual([]); expect(g.decl).toMatchObject([{ a: 'ann', st: 'no', why: 'a noise' }]); expect(g.pos['c:vex']).toMatchObject({ x: 1, y: 1 });
   g = op('ann', 'g/queue', { key: 'c:vex', path: [{ x: 2, y: 1 }] }); g = op('ann', 'g/declans', { id: g.enc.queue[0].id, act: 'ok' }); expect(g.pos['c:vex']).toMatchObject({ x: 2, y: 1 });   // the DM's phone is gone

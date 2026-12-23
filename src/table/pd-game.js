@@ -10,7 +10,7 @@ import { reduceXp } from './xp.js';
 import { reduceNpc, freeInFight, carriedBy, cleanVitals, isDead, vitals } from './npc.js';
 import { reduceRest } from './rest.js';
 import { reduceVote } from './vote.js';
-import { reduceAllow, pending, healRule } from './allow.js';
+import { reduceAllow, pending, counting, dmCall, CALL_OPS, healRule } from './allow.js';
 import { reduceResult } from './result.js';
 import { reduceTries } from './tries.js';
 import { cannot, reduceStance, afterSave, standCost, standUp, failsSave, saveLaid } from './stance.js';
@@ -55,6 +55,7 @@ export const game = {
 
   reduce(g, op, ctx) { const n = countQuiet(g, game.reduceAll(g, op, ctx), op); return n !== g && ['g/enc', 'g/leave'].includes(op.k) && ((n.decl || []).length || (n.res || []).length) ? {...n, decl: [], res: []} : n; },   // what waited for the DM belongs to the encounter it came from (PD-425)
   reduceAll(g, op, ctx) {
+    if (CALL_OPS.has(op.k) && op.a !== (g.dm || ctx.host) && dmCall(g, g.dm || ctx.host)) return g;   // PD-447: the DM's call comes first
     const pz = reducePause(g, op, ctx, {dm: g.dm || ctx.host});   // PD-348.34: first, a paused table takes no moves
     if (pz !== undefined) return pz;
     if (cannot(g, op)) return g;   // P19-1: paralyzed, stunned, ...: no action, reaction or movement
@@ -74,7 +75,7 @@ export const game = {
     if (sc !== undefined) return sc;
     const al = reduceAllow(g, op, ctx, {dm: g.dm || ctx.host, owns, release: (g1, id) => game.reduceAll(g1, {...op, a: g.dm || ctx.host, k: 'g/qgo', d: {id}}, ctx)});   // PD-425
     if (al !== undefined) return al;
-    const re = reduceResult(g, op, ctx, {dm: g.dm || ctx.host, owns, keyOk, open: (g1, id) => !g1.halt && (pending(g1, g1.dm || ctx.host).find(x => x.id === id) || {secs: null}).secs !== null});
+    const re = reduceResult(g, op, ctx, {dm: g.dm || ctx.host, owns, keyOk, open: (g1, id) => !g1.halt && (counting(pending(g1, g1.dm || ctx.host), g1) || {}).id === id});
     if (re !== undefined) return re;
     const vt = reduceVote(g, op, ctx, {dm: g.dm || ctx.host});   // PD-362
     if (vt !== undefined) return vt;
