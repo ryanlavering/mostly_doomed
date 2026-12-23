@@ -31,7 +31,8 @@ function build($) {
   const head = el('div', { class: 'shead' }, back, h, x), waits = el('div', { class: 'swaits' }), body = el('div', { class: 'sbody' }), box = el('div', { class: 'hsheet', role: 'dialog' }, head, waits, body);
   const home = el('div', { class: 'home', 'data-home': '' }, top, el('div', { class: 'hbody' }, map, deck), veil, box);
   { let from = null;   // a swipe down on the sheet's head is one step back
-    head.addEventListener('pointerdown', e => { from = e.clientY; if (!e.target.closest('button')) try { head.setPointerCapture(e.pointerId); } catch {} });   // the finger may leave the head on the way down head.addEventListener('pointercancel', () => { from = null; });
+    head.addEventListener('pointerdown', e => { from = e.clientY; if (!e.target.closest('button')) try { head.setPointerCapture(e.pointerId); } catch {} });   // the finger may leave the head on the way down
+    head.addEventListener('pointercancel', () => { from = null; });
     head.addEventListener('pointerup', e => { if (from !== null && e.clientY - from > 40) backSheet(); from = null; }); }
   return { home, top, map, mapin, over, mid, log, act, scroll, btns, party, veil, box, back, h, x, waits, body, secs: new Map() };
 }
@@ -97,15 +98,16 @@ export function drawHome({ t, g, view, me, isDM, $, B, board, tools, shown, nowO
   ui.act.dataset.stage = stage; ui.act.className = 'hact' + (show ? '' : ' off') + (now.mine ? ' mine' : '') + (waiting ? ' need' : ''); ui.mid.classList.toggle('acting', show);
   /* party */
   put(ui.party, partyRow({ g, me, $, names, add: setup && isDM, onTap: key => { if (row.sel === key) return openSheet('member', key); row.sel = key; showToken(t, key); redraw(); } }));
-  drawSheets({ t, g, view, me, isDM, $, B, now, m, tools, shown, waiting, questions });
+  drawSheets({ t, g, view, me, isDM, $, B, now, m, tools, shown, waiting, questions, nowOpts });
   return ui.home;
 }
 
-function drawSheets({ t, g, view, me, isDM, $, B, now, m, tools, shown, waiting, questions }) {
+function drawSheets({ t, g, view, me, isDM, $, B, now, m, tools, shown, waiting, questions, nowOpts }) {
   const cur = sheet(), id = cur ? cur.id : '';
   const area = m && m.area;
   const menu = () => [$('div', { class: 'menulist' }, ...MENU.filter(([, , , w]) => !w || (isDM && (w === 'dm' || g.map))).slice(0, MAX_MENU).map(([go, label, icon]) => $('button', { type: 'button', class: 'mi', 'data-go': go,
-    onclick: () => { if (go === 'edit') { homeSheets(); enterEdit(t); } else pushSheet(go); } }, $('span', { class: 'ic', 'aria-hidden': 'true' }, icon), label)))];
+    onclick: () => { if (go === 'edit') { homeSheets(); enterEdit(t); } else pushSheet(go); } }, $('span', { class: 'ic', 'aria-hidden': 'true' }, icon), label))),
+    $('button', { type: 'button', class: 'mout', title: 'The table goes on; the Table button brings you back', onclick: () => nowOpts.leave() }, '🎲 Back to the dice')];   // not a ninth entry: the way out
   const encounter = [...B.enc, ...B.doors, ...(m && m.legend ? [m.legend] : [])];
   const bodies = {
     menu: menu(), party: [...B.party, ...B.held, ...(B.maps || []), ...B.tracker], log: id === 'log' ? [fullLog(t, $, cur.arg), ...B.rolls] : B.rolls,
@@ -187,7 +189,7 @@ export const HOME_CSS = `
 #tabledrawer .swaits{flex:none}#tabledrawer .swaits .row{margin:0 8px 6px;padding:2px 4px 2px 10px;border-radius:8px;background:#4a390f;align-items:center;font-size:14px}#tabledrawer .swaits span{flex:1}
 #tabledrawer .sbody{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:2px 10px calc(12px + env(safe-area-inset-bottom,0px))}
 #tabledrawer .sbody section>.card{margin:0 0 8px}
-#tabledrawer .menulist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}#tabledrawer .home .mi{display:flex;align-items:center;gap:8px;min-height:48px;padding:6px 10px;text-align:left;border-radius:10px;width:100%}#tabledrawer .mi .ic{flex:none;width:22px;text-align:center}
+#tabledrawer .menulist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}#tabledrawer .home .mi{display:flex;align-items:center;gap:8px;min-height:48px;padding:6px 10px;text-align:left;border-radius:10px;width:100%}#tabledrawer .home .mout{width:100%;min-height:44px;margin-top:8px;border:0;background:none;color:var(--gt-mut)}#tabledrawer .mi .ic{flex:none;width:22px;text-align:center}
 @media (max-width:350px){#tabledrawer .home .abtns button{font-size:14px;flex:1 1 auto;padding:0 2px}#tabledrawer .abtns{gap:4px}#tabledrawer .hparty{gap:3px;padding:4px 3px}#tabledrawer .home .mem{padding:2px 3px}#tabledrawer .mem:not(.one) .mx{display:none}#tabledrawer .mem .mnm{letter-spacing:-.4px}}
 @container (min-width:760px){
  #tabledrawer .hbody{flex-direction:row}

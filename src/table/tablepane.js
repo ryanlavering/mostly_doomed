@@ -260,7 +260,7 @@ function renderGame({ table: t, view, $ }) {
   if (!g.map && tools.length) B.maps.push($('div', { class: 'card', 'data-stage': 'party', 'data-key': 'maps' }, $('h2', {}, 'Or choose a map yourself'), ...tools));
   B.device.push(...(drawer.lanbox ? [drawer.lanbox] : []), $('div', { class: 'row' }, $('button', { class: 'small', 'aria-label': 'Close the table', title: 'Back to the dice; the table goes on', onclick: () => toggleTable(false) }, 'Close the table panel')));
   drawer.dataset.mode = g.enc ? 'play' : 'design';   // design (setting the scene, no encounter running) and play look different, at all times
-  return drawHome({ t, g, view, me, isDM, $, B, board, tools: g.map ? tools : [], shown, nowOpts: { autoMon: autopilotOn(g), offer: !!inbox.offer, memberName: nameOf, say: (n, own, ev) => { mapNote(n); if (isDM && g.enc && !own) t.submit('g/elog', { text: n, ...(ev !== undefined ? { ev } : {}) }); } } });
+  return drawHome({ t, g, view, me, isDM, $, B, board, tools: g.map ? tools : [], shown, nowOpts: { leave: () => toggleTable(false), autoMon: autopilotOn(g), offer: !!inbox.offer, memberName: nameOf, say: (n, own, ev) => { mapNote(n); if (isDM && g.enc && !own) t.submit('g/elog', { text: n, ...(ev !== undefined ? { ev } : {}) }); } } });
 }
 
 function wireWhispers(table) {

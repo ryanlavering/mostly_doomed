@@ -1,6 +1,6 @@
 // PD-348.17: a map opens whole; two fingers zoom and pan and never edit.
 import { test, expect } from './helpers/app.mjs';
-import { createMap, ink } from './helpers/table.mjs';
+import { createMap, ink, showBoard } from './helpers/table.mjs';
 
 const open = async (app, page, size) => {
   await page.setViewportSize({ width: 390, height: 844 }); await app.open({ query: 'tablenet=loopback&seed=11' });
@@ -20,7 +20,7 @@ test('a 30x30 map opens whole on a phone; a pinch zooms in and edits nothing, wi
   const t = await touch(page, context), cv = page.locator('#tabledrawer canvas[data-map]'); let last = (await dims(page)).cell;
   for (const tool of ['', 's']) {
     if (tool) await ink(page, tool);
-    await cv.scrollIntoViewIfNeeded(); const b = await cv.evaluate(c => { const r = c.parentElement.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+    await showBoard(page); const b = await cv.evaluate(c => { const r = c.parentElement.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
     await t('touchStart', [b.x - 20, b.y]); await t('touchStart', [b.x - 20, b.y], [b.x + 20, b.y]);
     for (let i = 1; i <= 5; i++) await t('touchMove', [b.x - 20 - i * 4, b.y], [b.x + 20 + i * 4, b.y]);
     await t('touchEnd', [b.x - 40, b.y]); await t('touchEnd');
