@@ -51,8 +51,8 @@ test('@quick waitingFor: reactions at the current turn, saves, damage, requests 
   expect(mine.find(x => x.kind === 'fx').n).toBe(1);
   expect(mine.find(x => x.kind === 'save').n).toBe(1);
   g.reqs = [{ id: 'r' }]; g.claims = [{ id: 'k', a: 'P' }];
-  const dm = waitingFor(g, 'D', { isDM: true, offer: true }).you;
-  expect(dm.find(x => x.kind === 'react').n).toBe(2);
+  g.oa.push({ id: 'd', tid: 201, reactor: 'm:Goblin 1', mover: 'c:vex' }); const all = waitingFor(g, 'D', { isDM: true, offer: true }), dm = all.you;
+  expect(dm.find(x => x.kind === 'react').n, 'the monster\'s; the players choose for their own (P34-3)').toBe(1); expect(all.table.filter(x => /to use or pass a reaction/.test(x))).toHaveLength(1);
   expect(dm.find(x => x.kind === 'save').n).toBe(2);
   expect(dm.map(x => x.kind)).toEqual(expect.arrayContaining(['offer', 'request']));
   expect(dm.find(x => x.kind === 'request').n, 'a claim counts as a request').toBe(2);

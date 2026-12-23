@@ -107,5 +107,5 @@ Suggested start values. They concern the question before the action; the result 
 - The dice themselves are shown to the table as they are rolled, so a player can see that a changed result does not fit the roll.
 - Conditions other than the one a spell brings are set in the fight list, as before.
 
-### Still to do
-- A two-phone playtest scene for the start values.
+### Playtest (run 34, scene dm-says, 2026-12-22)
+No major finding. Fixed from it: while a result is open nobody can attack or end the turn, whoever's turn it is; the DM's headline says an answer is awaited; a player's reaction is left to that player; the results setting fits a phone. Played with a 10 s countdown, not with 3 s.

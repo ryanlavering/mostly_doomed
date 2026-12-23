@@ -4,7 +4,7 @@
    Only what the attacker's own player knows is in here: never an AC or a monster's HP. An attack is carried out by the DM's device, a heal by the caster's. */
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
 const plain = (v, n) => typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').slice(0, n) : '';
-export const RES = {off: 'go out at once', players: 'players\' own wait for me', all: 'every one waits for me, bots and monsters too'};
+export const RES = {off: 'go out at once', players: 'players\' wait for me', all: 'all wait for me'};
 const amount = n => Number.isInteger(n) && n >= 0 && n <= 999;
 /** Does what this creature does now wait for the DM? */
 export function resultOn(g, key, isDM) {

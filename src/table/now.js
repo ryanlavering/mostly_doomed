@@ -52,7 +52,8 @@ export function turnsUntil(g, key) {
 export function waitingFor(g, me, {isDM = false, offer = false} = {}) {
   const you = [], table = [], add = (kind, n, label, text) => { if (n) you.push({kind, n, label, text: text || `${n} ${label}${n > 1 ? 's' : ''}`}); };
   const mine = k => isDM || ownKey(g, me, k);
-  add('react', (g.oa || []).filter(o => o.tid === tidOf(g) && mine(o.reactor)).length, 'reaction');
+  { const oa = (g.oa || []).filter(o => o.tid === tidOf(g)), away = isDM ? oa.filter(o => elsewhere(g, me, o.reactor)) : [];
+    add('react', oa.filter(o => mine(o.reactor) && !away.includes(o)).length, 'reaction'); if (away.length) table.push(`${away.map(o => nameOf(g, o.reactor)).join(' and ')} to use or pass a reaction`); }
   let saves = 0;
   for (const t of g.tpl || []) if (t.save) saves += t.hits.filter(k => t.saves[k] === undefined && (isDM ? true : ownKey(g, me, k))).length;
   add('save', saves, 'save');
@@ -150,9 +151,10 @@ export function nowState(g, me, opts = {}) {
         act('use-bonus', undoable('bonus') ? 'Undo: bonus used' : u.bonus ? 'Bonus used' : 'Use bonus action', undoable('bonus') ? {undo: true, reason: 'You marked it as used: take that back'} : u.bonus ? {disabled: true, reason: 'Already used this turn'} : {});
         }
       }
-      { const wait = (g.oa || []).some(o => o.tid === tidOf(g)); act('end-turn', 'End turn', wait ? {disabled: true, reason: 'An opportunity attack is waiting for its answer'} : undecided(g, key) ? {disabled: true, reason: 'The DM is deciding what comes of your last action'} : {}); }   // the prompt lives only as long as the turn
+      { const wait = (g.oa || []).some(o => o.tid === tidOf(g)); act('end-turn', 'End turn', wait ? {disabled: true, reason: 'An opportunity attack is waiting for its answer'} : {}); }   // the prompt lives only as long as the turn
     } else if (who === 'bot') out.text = `${nm}${isMonster(key) ? '' : ' (bot)'} is taking its turn…`;
     else { const uid = (cardEntry(g, key) || [])[0], who2 = uid && opts.memberName ? opts.memberName(uid) : ''; out.text = `Waiting for ${nm}${who2 ? ` (${who2})` : ''}`; }
+    if (undecided(g)) out.actions = out.actions.map(a => ['attack', 'offhand', 'play-turn', 'end-turn'].includes(a.id) ? {...a, disabled: true, reason: isDM ? 'A result is waiting for you: send it first' : 'The DM is deciding what comes of the last attack or spell'} : a);   // it may fell somebody, whoever's turn it is (P34-1)
     if (isDM && quietFight(g)) act('call-off', 'End the fight', {reason: 'Nobody has seen an enemy for a round. The party moves freely again; a monster that shows itself starts a new fight.'});
     if (!isDM && who !== 'me') {
       const myKeys = e.order.filter(k => ownKey(g, me, k)), n = myKeys.length ? Math.min(...myKeys.map(k => turnsUntil(g, k)).filter(v => v != null)) : null;
@@ -162,6 +164,8 @@ export function nowState(g, me, opts = {}) {
   return out;
 }
 
+/** A character whose sheet is on another person's device: what it does is theirs to choose, and only their device can roll it (P34-3). */
+export const elsewhere = (g, me, k) => { const e = cardEntry(g, k); return k[0] === 'c' && !!e && !e[1].seat && e[0] !== me; };
 /** The registry that ties each graph step to a control home. A spec asserts every step a person can take has one, so a new step cannot ship without a place on screen.
     Homes: strip | card (the stage card) | board | needs (the Needs you band) | more:<section> | menu (the library's start menu). */
 export const STEP_UI = {
