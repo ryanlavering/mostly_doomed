@@ -24,12 +24,21 @@ import * as bgm from './bg.js';
 import { SAMPLES, sampleMap } from './samples.js';
 import { carriedBy, isAlly, plainName, foundAs } from '../table/npc.js';
 import { lettersFor } from '../table/initials.js';
+import { tokenBar } from '../table/hppane.js';
 import { describeCell } from './describe.js';
 import { attachInspect, describing, setDescribing } from './inspect.js';
 import { cellsOf, targets, snap45, SHAPES, ABILITIES } from './template.js';
 
 const COLORS = { o: '#2a2f3a', d: '#5a4a2a', s: '#0b0c0f', D: '#8a6a2a', L: '#9a3a3a', O: '#3f6a45', h: '#33506b', t: '#2b4560', w: '#1f4f7a', u: '#000' };
 const TOOLS = [['move', 'Move'], ['o', 'Floor'], ['s', 'Wall'], ['d', 'Rough'], ['w', 'Water'], ['D', 'Door'], ['O', 'Open door'], ['L', 'Locked'], ['h', 'Half cover'], ['t', '¾ cover'], ['reveal', 'Reveal'], ['hide', 'Hide'], ['secret', 'Secret door'], ['place', 'Place token'], ['remove', 'Remove token']];
+const HP_TONE = { ok: '#3fae5a', half: '#e0a02a', low: '#e0483a' };
+/** PD-442: a token's hit points as a small bar along its foot, sized with the token. A rough one (what players see of a monster) is three blocks. */
+function drawBar(x, b, left, top, r) {
+  const h = Math.max(3, Math.round(r * .12)), w = Math.round(r * .84), X = Math.round(left + (r - w) / 2), Y = Math.round(top + r - h - 1), gap = b.of ? Math.max(1, Math.round(r * .04)) : 0;
+  x.fillStyle = '#000'; x.fillRect(X - 1, Y - 1, w + 2, h + 2); x.fillStyle = '#4a4f5c';
+  if (!b.of) { x.fillRect(X, Y, w, h); x.fillStyle = HP_TONE[b.tone]; if (b.f > 0) x.fillRect(X, Y, Math.max(1, Math.round(w * b.f)), h); return; }
+  for (let i = 0; i < b.of; i++) { const a = Math.round((w + gap) * i / b.of), z = Math.round((w + gap) * (i + 1) / b.of) - gap; x.fillStyle = i < b.n ? HP_TONE[b.tone] : '#4a4f5c'; x.fillRect(X + a, Y, z - a, h); }
+}
 const st = { cell: 40, tool: 'move', sel: null, dest: null, placeKey: '', free: false, local: null, localSig: '', aim: null };
 const imgs = new Map();
 const hueOf = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) % 360; return `hsl(${h} 50% 50%)`; };
@@ -399,7 +408,7 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
     if (st.from && painter()) { x.fillStyle = '#ffd16699'; for (const p of shapeSet()) x.fillRect(p.x * C + 2, p.y * C + 2, C - 4, C - 4); }
     if (st.sel && st.dest && st.dest.path) { x.fillStyle = '#7cc4ff66'; for (const p of st.dest.path) x.fillRect(p.x * C + 3, p.y * C + 3, C - 6, C - 6); }
     for (const l of g.loot || []) { const cx = l.x * C + C / 2, cy = l.y * C + C / 2; x.save(); x.fillStyle = l.kind === 'npc' ? '#9ad1ff' : '#ffd166'; x.strokeStyle = '#000'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(cx, cy - C * .32); x.lineTo(cx + C * .28, cy); x.lineTo(cx, cy + C * .32); x.lineTo(cx - C * .28, cy); x.closePath(); x.fill(); x.stroke(); x.fillStyle = '#000'; x.font = `700 ${C * .3}px system-ui`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(l.kind === 'npc' ? 'N' : '$', cx, cy); x.restore(); }
-    const HD = haloData();
+    const HD = haloData(), bars = [];
     for (const [key, p] of tokens) {
       const tk = tokenFor(g, key), r = p.sz * C, cx = p.x * C + r / 2, cy = p.y * C + r / 2;
       x.save(); x.beginPath(); x.arc(cx, cy, r / 2 - 3, 0, 7); x.clip();
@@ -410,7 +419,9 @@ export function renderMap({ table: t, view, $, isDM, onChange }) {
       if (foe) { ring('#000', 6); ring(st.sel === key ? '#ffd166' : FOE_RING, 3.5); } else if (isAlly(key)) { ring('#000', 6); ring(st.sel === key ? '#ffd166' : '#5fd38a', 3.5); } else ring(st.sel === key ? '#ffd166' : '#000', st.sel === key ? 3 : 1.5);   // monsters wear a red ring edged in black, so it shows on a red token too (owner, 2026-12-21)
       const hc = HD.per.get(key);
       if (hc) { const ar = arcs(hc.length), lw = Math.max(3, C * .09); x.lineWidth = lw + 2; x.strokeStyle = 'rgba(255,255,255,.35)'; x.beginPath(); x.arc(cx, cy, r / 2 - 1, 0, 7); x.stroke(); x.lineWidth = lw; hc.forEach((l, i) => { x.strokeStyle = HD.cmap.get(l.toLowerCase()); x.beginPath(); x.arc(cx, cy, r / 2 - 1, ar[i].from, ar[i].to); x.stroke(); }); x.lineWidth = 1; }
+      const hb = tokenBar(g, key, host(), me, isDM); if (hb) { drawBar(x, hb, p.x * C, p.y * C, r); bars.push(`${key} ${hb.of ? hb.n + '/' + hb.of : Math.round(hb.f * 100) + '%'}`); }
     }
+    cv.dataset.bars = bars.join('; ');
     for (const [key, p] of staged) { const r = p.sz * C, cx = p.x * C + r / 2, cy = p.y * C + r / 2; x.save(); x.setLineDash([5, 4]); x.strokeStyle = st.sel === key ? '#ffd166' : '#c9a0ff'; x.fillStyle = '#c9a0ff33'; x.lineWidth = 2; x.beginPath(); x.arc(cx, cy, r / 2 - 3, 0, 7); x.fill(); x.stroke(); x.restore(); x.fillStyle = '#e6d4ff'; x.font = `700 ${C * .36}px system-ui`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(lettersFor(keyName(g, key)), cx, cy); }
     const areaOf = tp => cellsOf(tp, m.w, m.h);
     for (const tp of g.tpl || []) { x.fillStyle = '#ff7a3d33'; for (const [i, j] of areaOf(tp)) x.fillRect(i * C + 1, j * C + 1, C - 2, C - 2); for (const k of tp.hits) { const p = g.pos[k]; if (p) { x.strokeStyle = tp.saves[k] === true ? '#6bd48a' : tp.saves[k] === false ? '#ff5d5d' : '#ff7a3d'; x.lineWidth = 3; x.strokeRect(p.x * C + 2, p.y * C + 2, p.sz * C - 4, p.sz * C - 4); x.lineWidth = 1; } } }

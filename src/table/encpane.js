@@ -4,7 +4,7 @@ import { activeKey, combatants, isOut, isLost } from './encounter.js';
 import { host } from './host.js';
 import { lockBonus } from './locks.js';
 import { hpControl, hpOf, hpBar } from './hppane.js';
-import { healNow, rollDice } from './botrun.js';
+import { healNow, rollDice, entryOf } from './botrun.js';
 import { askCheck } from './triespane.js';
 import { askFirst, offWhy } from './allowpane.js';
 import { ruleOf } from './allow.js';
@@ -14,13 +14,14 @@ import { takeRest } from './restpane.js';
 import { FOUND_AS, statsOf, vitals, vitalWords, isDead } from './npc.js';
 import { nowState, sceneChecklist } from './now.js';
 import { sheetName } from './sheetlink.js';
+import { withIcon } from './classicon.js';
 import { unpopulate, mapMonsters, lurkers } from '../map/mappane.js';
 import { endEncounter } from './snapctl.js';
 import { pickMonsters, place, rewardSpot, rewardFor, entrySpots, startSpots } from '../map/scene.js';
 import { setHiddenCaptive, hideInScene, loadMapRecord, sightOn, setSight, darken, loadLocal, enterDark, lightWayIn } from '../map/mappane.js';
 import { fits } from '../map/path.js';
 import { SAMPLES, sampleExport } from '../map/samples.js';
-import { deadTag } from './dead.js';
+import { deadTag, isGone } from './dead.js';
 
 const nameOf = (g, k) => k[0] === 'c' ? (((Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {}).card || {}).name || '?') + deadTag(g, k) : k.slice(2);
 const mineKey = (g, me, k) => k[0] === 'c' && g.cards[me] && g.cards[me].card.cid === k.slice(2);
@@ -154,7 +155,7 @@ export function renderEnc({ table: t, g, me, isDM, $ }) {
   if (!g.map) return null;
   if (e) state.note = '';   // what Populate hid is old news once the encounter has run (run 14, 039)
   if (!e) { const lg = elogBox($, g); return isDM ? renderScene({ table: t, g, $ }, lg) : lg ? $('div', { class: 'card', 'data-key': 'enc' }, lg) : null; }   // the list outlives the encounter, so a fight ended by hand is still told
-  const who = k => nameOf(g, k);
+  const who = k => nameOf(g, k), pic = (k, name) => withIcon($, ((entryOf(g, k) || [])[1] || { card: {} }).card.cls, isGone(g, k), name);   // PD-443
   const mineTok = Object.keys(g.pos).filter(k => k[0] === 'c' && (isDM || mineKey(g, me, k))), near = l => mineTok.find(k => Math.max(Math.abs(g.pos[k].x - l.x), Math.abs(g.pos[k].y - l.y)) <= (g.pos[k].sz || 1));
   const openLook = l => (g.exams || []).some(x => x.item === l.id);
   const freeBtn = (l, k) => {
@@ -189,7 +190,7 @@ export function renderEnc({ table: t, g, me, isDM, $ }) {
     kids.push($('p', { class: 'muted' }, e.queue.length ? 'Queued moves, oldest first:' : `Move your token on the board; ${g.allow && ruleOf(g, 'move') !== 'wait' ? 'it goes unless the DM stops it' : 'the DM releases each move'}. Bots move by themselves.`));
     for (const q of e.queue) kids.push($('div', { class: 'prow' }, $('div', { class: 'nm' }, `${who(q.key)} to ${q.path[q.path.length - 1].x},${q.path[q.path.length - 1].y}`),
       isDM ? $('button', { class: 'small', onclick: () => t.submit('g/unqueue', { id: q.id }) }, 'Retract') : null));   // a player retracts from the Now strip
-    for (const k of Object.keys(g.pos).filter(x => x[0] === 'c')) { const [hpb, hpe] = hpControl({ table: t, g, me, isDM, pd: host(), $ }, k); if (hpb) kids.push($('div', { class: 'prow' }, $('div', { class: 'nm' }, who(k)), sip(k), give(k), hpb)); if (hpe) kids.push(hpe); }   // HP from the table (PD-357)
+    for (const k of Object.keys(g.pos).filter(x => x[0] === 'c')) { const [hpb, hpe] = hpControl({ table: t, g, me, isDM, pd: host(), $ }, k); if (hpb) kids.push($('div', { class: 'prow' }, $('div', { class: 'nm' }, pic(k, who(k))), sip(k), give(k), hpb)); if (hpe) kids.push(hpe); }   // HP from the table (PD-357)
     if (isDM) kids.push(askCheck({ t, g, $ }));
     if (isDM) kids.push($('div', { class: 'row' }, $('button', { class: 'small', onclick: () => endEncounter(t, g) }, 'End encounter')));   // Next move is in the Now strip
   } else if (e.phase === 'rolling') {
@@ -197,7 +198,7 @@ export function renderEnc({ table: t, g, me, isDM, $ }) {
   } else {
     const act = e.order[e.turn], mine = isDM || mineKey(g, me, act), u = e.acts[act] || {};
     for (const k of e.order) { const [hpb, hpe] = hpControl({ table: t, g, me, isDM, pd: host(), $ }, k); const bar = hpBar(hpOf(g, k, host(), me, isDM));
-      kids.push($('div', { class: 'prow fight' + (k === act ? ' act' : '') + (e.down[k] ? ' away' : ''), ...(bar ? { 'data-bar': bar.tone, style: `--hpf:${bar.pct}%` } : {}) }, $('div', { class: 'nm' }, k[0] === 'c' ? sheetName($, k.slice(2), who(k)) : who(k), isLost(e, k) && !e.down[k] ? $('span', { class: 'chip', 'data-lost': '' }, 'out of sight') : null, ...stanceWords(g, k).map(w => $('span', { class: 'chip', 'data-stance': '' }, w))), $('span', { class: 'st' }, String(e.init[k])), hpb,
+      kids.push($('div', { class: 'prow fight' + (k === act ? ' act' : '') + (e.down[k] ? ' away' : ''), ...(bar ? { 'data-bar': bar.tone, style: `--hpf:${bar.pct}%` } : {}) }, $('div', { class: 'nm' }, k[0] === 'c' ? pic(k, sheetName($, k.slice(2), who(k))) : who(k), isLost(e, k) && !e.down[k] ? $('span', { class: 'chip', 'data-lost': '' }, 'out of sight') : null, ...stanceWords(g, k).map(w => $('span', { class: 'chip', 'data-stance': '' }, w))), $('span', { class: 'st' }, String(e.init[k])), hpb,
       isDM && !e.down[k] && !(g.dying && g.dying[k]) ? condPick({ t, g, $ }, k) : null,
       isDM && !e.down[k] ? $('button', { class: 'small', onclick: () => { const r = k[0] === 'm' && (((host() || {}).bag || {}).init || {}).rows, row = (r || []).find(x => x.name === k.slice(2)); t.submit('g/down', { key: k, ...(row && row.hp && row.hp.cur > 0 ? { fled: true } : {}) }); } }, k[0] === 'm' ? 'Down / fled' : 'Down') : null)); if (hpe) kids.push(hpe); }
     if (isDM) { const hid = lurkers(g); if (hid.length) kids.push($('p', { class: 'muted', 'data-lurkers': '' }, 'Only you see these. They hear the party and take their turns unseen:'), ...hid.map(x => $('div', { class: 'prow fight' }, $('div', { class: 'nm' }, x.key.slice(2), $('span', { class: 'chip' }, 'hidden')), x.acted >= e.round ? $('span', { class: 'st' }, 'has acted this round') : null, $('span', { class: 'st' }, String(x.total))))); }   // P20-1 a

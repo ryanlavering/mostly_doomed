@@ -37,6 +37,7 @@ import { moreSections, moreOpen, plays, elsewhere } from './now.js';
 import { tickBots, tickHits, takeOA, oaAttack, meOf, playTurn, entryOf } from './botrun.js';
 import { showCover } from './passcover.js';
 import { sheetName } from './sheetlink.js';
+import { withIcon } from './classicon.js';
 import { tickPops, forgetPops, showPops, POP_CSS } from './pops.js';
 import { activeKey, tidOf } from './encounter.js';
 import { targets as areaTargets } from '../map/template.js';
@@ -67,7 +68,7 @@ const CSS = `
 #tabledrawer [data-exams] .prow{flex-wrap:wrap}#tabledrawer [data-exams] .prow .nm,#tabledrawer [data-exams] .prow .row{flex:1 1 100%}#tabledrawer [data-exams] .row{flex-wrap:wrap}#tabledrawer [data-exams] select{flex:1 1 7.5em;min-width:7.5em}#tabledrawer [data-exams] input{flex:1 1 12em;min-width:0}
 #tabledrawer .prow.fight{flex-wrap:wrap}#tabledrawer .prow.fight .nm{flex:1 1 60%}#tabledrawer .prow.fight select{flex:0 1 auto;width:auto;min-width:8.5em}#tabledrawer .prow [data-stance]{display:inline-block;width:auto;height:auto;white-space:nowrap}#tabledrawer .prow.away{opacity:.5}#tabledrawer .prow.act{background:#ffd16622;margin:0 -6px;padding:6px}
 #tabledrawer .prow.fight{padding-inline:8px}#tabledrawer .prow.fight[data-bar]{--hpc:#3fae5a40;background:linear-gradient(90deg,var(--hpc) var(--hpf),transparent var(--hpf))}#tabledrawer .prow.fight[data-bar=half]{--hpc:#e0a02a55}#tabledrawer .prow.fight[data-bar=low]{--hpc:#e0483a66}#tabledrawer .prow.fight.act{box-shadow:inset 4px 0 0 #ffd166}#tabledrawer .prow.fight.act .nm{font-weight:700}#tabledrawer label.row.autopilot{display:flex;flex-wrap:nowrap;align-items:center;gap:8px}
-#tabledrawer .prow .nm{flex:1;min-width:0;max-width:none;white-space:normal;overflow:visible;text-shadow:none;cursor:default}#tabledrawer .prow .st{font-size:12px;color:var(--gt-mut)}#tabledrawer button.namelink{display:inline;min-height:0;padding:2px 0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}@media (max-width:840px){#tabledrawer button.namelink{display:inline-flex;align-items:center;min-height:40px;min-width:40px}}
+#tabledrawer .prow .nm{flex:1;min-width:0;max-width:none;white-space:normal;overflow:visible;text-shadow:none;cursor:default}#tabledrawer .iconed{display:inline-flex;align-items:baseline;max-width:100%}#tabledrawer .cicon{flex:none;min-width:1.35em;margin-right:4px;text-align:center}#tabledrawer .iconed .namelink{text-align:left;min-width:0}#tabledrawer .prow .st{font-size:12px;color:var(--gt-mut)}#tabledrawer button.namelink{display:inline;min-height:0;padding:2px 0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}@media (max-width:840px){#tabledrawer button.namelink{display:inline-flex;align-items:center;min-height:40px;min-width:40px}}
 #tabledrawer .band{font-size:11px;padding:1px 8px;border-radius:99px;background:#2b3140}
 #tabledrawer .band.healthy{color:var(--gt-ok)}#tabledrawer .band.bloodied{color:#ffd166}#tabledrawer .band.critical{color:var(--gt-bad)}#tabledrawer .band.defeated{color:var(--gt-mut);text-decoration:line-through}
 #tabledrawer .feed{font-size:14px;max-height:220px;overflow:auto}#tabledrawer .feed .undone{text-decoration:line-through;opacity:.65}#tabledrawer .feed div{padding:3px 0;border-bottom:1px solid var(--gt-line)}
@@ -223,7 +224,7 @@ function renderGame({ table: t, view, $ }) {
   const playedBy = (u, c) => c.bot ? 'a bot' : c.seat ? 'the DM' : nameOf(u);
   B.party.push($('div', { class: 'card', 'data-party': '' }, $('h2', {}, 'The party'),
     cards.length ? cards.map(([u, c]) => $('div', { class: 'prow' + (c.away ? ' away' : '') }, tokenOf(c.card, c.token, $),
-      $('div', { class: 'nm' }, $('div', {}, sheetName($, c.card.cid, (c.card.name || nameOf(u)) + deadTag(g, 'c:' + c.card.cid))), $('div', { class: 'st' }, `${c.card.cls ? c.card.species + ' ' + c.card.cls + ' ' + c.card.level + ' · ' : ''}played by ${playedBy(u, c)}${c.away ? ' (away)' : ''}`),
+      $('div', { class: 'nm' }, $('div', {}, withIcon($, c.card.cls, isGone(g, 'c:' + c.card.cid), sheetName($, c.card.cid, (c.card.name || nameOf(u)) + deadTag(g, 'c:' + c.card.cid)))), $('div', { class: 'st' }, `${c.card.cls ? c.card.species + ' ' + c.card.cls + ' ' + c.card.level + ' · ' : ''}played by ${playedBy(u, c)}${c.away ? ' (away)' : ''}`),
         c.card.conds && c.card.conds.length ? $('div', { class: 'st' }, c.card.conds.join(', ')) : null,
         $('div', { class: 'st' }, `${c.card.hp ? 'HP ' + c.card.hp.cur + '/' + c.card.hp.max : ''}${c.card.ac != null ? ' · AC ' + c.card.ac : ''}${c.card.pp != null ? ' · PP ' + c.card.pp : ''}`)),
       (isDM || u === me) && !c.away ? $('label', { class: 'st', title: 'A bot plays this character (AFK)' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': `Bot plays ${c.card.name || 'this character'}`, onchange: ev => t.submit('g/autoplay', { cid: c.card.cid, on: ev.target.checked }) }, c.bot ? { checked: '' } : {})), ' bot') : null,
@@ -240,14 +241,14 @@ function renderGame({ table: t, view, $ }) {
     const line = c => `${c.card.species ? c.card.species + ' ' : ''}${c.card.class || c.card.cls || ''}${c.card.level ? ' ' + c.card.level : ''}`.trim();
     const off = dead => dead ? { disabled: '', title: 'Dead. Bring them back to life to play them again.' } : {};
     const bagRow = c => { const mineNow = cur === c.id, dead = goneMine(c);
-      return $('div', { class: 'prow', 'data-bag': c.name }, $('div', { class: 'nm' }, $('div', {}, sheetName($, c.id, c.name + deadTag(g, 'c:' + c.id, dead))), $('div', { class: 'st' }, `${[c.species, c.class || c.cls, c.level].filter(Boolean).join(' ')}`)),
+      return $('div', { class: 'prow', 'data-bag': c.name }, $('div', { class: 'nm' }, $('div', {}, withIcon($, c.class || c.cls, dead, sheetName($, c.id, c.name + deadTag(g, 'c:' + c.id, dead)))), $('div', { class: 'st' }, `${[c.species, c.class || c.cls, c.level].filter(Boolean).join(' ')}`)),
         inParty.has(c.id) ? $('span', { class: 'st' }, 'in the party')
           : isDM ? $('button', { class: 'small', ...(dead ? {} : { 'data-bag-add': '' }), 'aria-label': `Add ${c.name} to the party`, ...off(dead), onclick: () => seat({ card: cardOf(c) }) }, 'Add')
           : mineNow ? $('span', { class: 'st' }, 'you play this one')
           : $('button', { class: 'small', 'aria-label': `Play ${c.name}`, ...off(dead), onclick: () => { try { localStorage.setItem('pd.table.cid', c.id); } catch {} last.card = ''; t.emit('state'); } }, 'Play')); };
-    const offerRow = c => $('div', { class: 'prow', 'data-offer': c.card.name }, $('div', { class: 'nm' }, $('div', {}, c.card.name + deadTag(g, 'c:' + c.cid)), $('div', { class: 'st' }, `offered by ${c.from} · ${line(c)}`)),
+    const offerRow = c => $('div', { class: 'prow', 'data-offer': c.card.name }, $('div', { class: 'nm' }, $('div', {}, withIcon($, c.card.cls, c.dead, c.card.name + deadTag(g, 'c:' + c.cid))), $('div', { class: 'st' }, `offered by ${c.from} · ${line(c)}`)),
       isDM ? $('button', { class: 'small', 'data-bag-add': '', 'aria-label': `Add ${c.card.name} to the party`, ...off(c.dead), onclick: () => seat(c) }, 'Add') : null);
-    const mineRows = bagChars.map(c => $('div', { class: 'prow' }, $('div', { class: 'nm' }, sheetName($, c.id, c.name + deadTag(g, 'c:' + c.id, goneMine(c)))),
+    const mineRows = bagChars.map(c => $('div', { class: 'prow' }, $('div', { class: 'nm' }, withIcon($, c.class || c.cls, goneMine(c), sheetName($, c.id, c.name + deadTag(g, 'c:' + c.id, goneMine(c))))),
       $('label', { class: 'st', title: 'Offer this character to tables: the DM (or a bot seat) can use it here, and it is offered automatically whenever you join a table' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': `Offer ${c.name} to tables`, onchange: ev => { try { pd().setPublic(c.id, ev.target.checked); } catch {} ev.target.checked ? t.submit('g/share', { card: cardOf(c) }) : t.submit('g/unshare', { cid: c.id }); } }, (g.pool && g.pool[c.id]) || c.public ? { checked: '' } : off(goneMine(c)))), ' offer')));
     B.device.push($('div', { class: 'row' },
         $('button', { class: 'small', onclick: () => showCover('Pass the device') }, 'Hand-off cover'),

@@ -1,7 +1,7 @@
 // PD-432: a number pops over a token that is hurt or healed, on every device that can see it.
 import { test, expect } from './helpers/app.mjs';
 import { twoPlayers, until, openMore } from './helpers/table.mjs';
-import { hpNow, hpChanges, publicPop } from '../src/table/pops.js';
+import { hpNow, hpChanges, publicPop, popSize } from '../src/table/pops.js';
 
 test('@quick changes are told once, as differences; a newcomer says nothing', () => {
   const g = { pos: { 'm:Orc 1': {}, 'c:a': {}, 'n:Bram': {}, 'm:New': {} }, cards: { p: { card: { cid: 'a', hp: { cur: 5, max: 9 } } } }, npcs: { 'n:Bram': { hp: { cur: 0, max: 9 } } } };
@@ -11,6 +11,8 @@ test('@quick changes are told once, as differences; a newcomer says nothing', ()
   expect([{ key: 'm:Orc 1', n: 17 }, { key: 'm:Orc 1', n: -6 }, { key: 'c:a', n: 2 }].map(c => publicPop(c))).toEqual([{ key: 'm:Orc 1', up: true }, { key: 'm:Orc 1', n: -6 }, { key: 'c:a', n: 2 }]);   // how much a monster heals stays with the DM
   const orc = { key: 'm:Orc 1', n: 17 }; expect([publicPop(orc, 'number'), publicPop(orc, 'none'), publicPop({ ...orc, n: -6 }, 'none')]).toEqual([orc, null, { ...orc, n: -6 }]);   // the house rule
 });
+
+test('@quick the badge grows with the token, within what can be read', () => { expect([6, 40, 80, 288].map(popSize)).toEqual([11, 17, 34, 56]); });
 
 test('damage to a monster and healing of a character pop over their tokens for DM and player', async ({ app, page, context }) => {
   const b = await twoPlayers(app, page, context); for (const p of [page, b]) await p.setViewportSize({ width: 1280, height: 1400 });   // the map and the fight list both in view

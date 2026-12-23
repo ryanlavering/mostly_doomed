@@ -38,13 +38,15 @@ export function showPops(t, g, isDM) {
   const list = fresh.flatMap(p => p.list).filter(p => isDM || (g.map && seen(g.map, p)));
   if (list.length) requestAnimationFrame(() => requestAnimationFrame(() => list.forEach(badge)));   // after the board has been redrawn and scrolled back
 }
+/** The badge's type size for a token `px` wide on the screen: about two fifths, so that '-49' fits across it, but never too small to read nor so big that it hides the fight. The rest of the badge is in em. */
+export const popSize = px => Math.round(Math.max(11, Math.min(56, px * .42)));
 function badge(p) {
   const cv = document.querySelector('#tabledrawer canvas[data-map]'); if (!cv || !cv.offsetParent) return;
   const r = cv.getBoundingClientRect(), box = (cv.closest('.mapscroll') || cv).getBoundingClientRect(), k = r.width / +cv.dataset.w, x = r.left + (p.x + p.sz / 2) * k, y = r.top + (p.y + p.sz / 2) * k;
   if (x < box.left || x > box.right || y < box.top || y > box.bottom || y < 0 || y > innerHeight) return;   // that square is scrolled out of view
   const d = document.createElement('div'); d.className = 'hpop ' + (p.n < 0 ? 'hurt' : 'heal'); d.textContent = p.up ? '+' : (p.n > 0 ? '+' : '') + p.n; d.setAttribute('aria-hidden', 'true'); d.dataset.pop = p.key;
-  d.style.left = x + 'px'; d.style.top = y + 'px'; document.body.append(d); setTimeout(() => d.remove(), 1900);
+  d.style.fontSize = popSize(p.sz * k) + 'px'; d.style.left = x + 'px'; d.style.top = y + 'px'; document.body.append(d); setTimeout(() => d.remove(), 1900);
 }
-export const POP_CSS = '.hpop{position:fixed;z-index:65;transform:translate(-50%,-50%);pointer-events:none;font:800 20px/1 system-ui,sans-serif;color:#fff;padding:4px 9px;border-radius:999px;border:2px solid #fff;box-shadow:0 2px 8px #0009;animation:hpop 1.8s ease-out forwards}.hpop.hurt{background:#c62f23}.hpop.heal{background:#23854a}'
-  + '@keyframes hpop{0%{opacity:0;transform:translate(-50%,-50%) scale(.4)}10%{opacity:1;transform:translate(-50%,-50%) scale(1.3)}20%,55%{opacity:1;transform:translate(-50%,-50%) scale(1);filter:blur(0)}100%{opacity:0;transform:translate(-50%,calc(-50% - 56px)) scale(1.5);filter:blur(7px)}}'
+export const POP_CSS = '.hpop{position:fixed;z-index:65;transform:translate(-50%,-50%);pointer-events:none;font:800 20px/1 system-ui,sans-serif;color:#fff;padding:.2em .45em;border-radius:999px;border:.1em solid #fff;box-shadow:0 .1em .4em #0009;animation:hpop 1.8s ease-out forwards}.hpop.hurt{background:#c62f23}.hpop.heal{background:#23854a}'
+  + '@keyframes hpop{0%{opacity:0;transform:translate(-50%,-50%) scale(.4)}10%{opacity:1;transform:translate(-50%,-50%) scale(1.3)}20%,55%{opacity:1;transform:translate(-50%,-50%) scale(1);filter:blur(0)}100%{opacity:0;transform:translate(-50%,calc(-50% - 2.8em)) scale(1.5);filter:blur(.35em)}}'
   + '@media (prefers-reduced-motion:reduce){.hpop{animation:hpopstill 1.8s forwards}}@keyframes hpopstill{0%,70%{opacity:1}100%{opacity:0}}';

@@ -22,6 +22,14 @@ export function hpBar(hp) {
   const f = Math.max(0, Math.min(1, hp.cur / hp.max));
   return { pct: Math.round(f * 100), tone: f > 0.5 ? 'ok' : f > 0.25 ? 'half' : 'low' };
 }
+const ROUGH = { healthy: [3, 'ok'], bloodied: [2, 'half'], critical: [1, 'low'] };
+/** PD-442: the small bar on a token during a fight, or null. {f: how full 0..1, tone} where this person may see the hit points; for a monster on a player's device only its public health band, as {of: 3, n: thirds filled, tone}. */
+export function tokenBar(g, k, pd, me, isDM) {
+  if (!g.enc || g.enc.phase !== 'combat' || (isMonsterKey(k) && g.enc.down && g.enc.down[k])) return null;
+  const row = !isDM && isMonsterKey(k) ? ((g.proj && g.proj.rows) || []).find(r => r.name === k.slice(2)) : null, b = hpBar(row ? row.hp : hpOf(g, k, pd, me, isDM));
+  if (b) return { f: b.pct / 100, tone: b.tone };
+  const r = row && Object.hasOwn(ROUGH, row.band) ? ROUGH[row.band] : null; return r ? { of: 3, n: r[0], tone: r[1] } : null;
+}
 export const mayChange = (g, k, me, isDM) => isDM || (k[0] === 'c' && !!g.cards[me] && g.cards[me].card.cid === k.slice(2));
 /** Apply `n` damage or healing. Returns the line for the event list, or '' when nothing was done. With `tell`, damage that fells somebody is told through it before the fall itself, and nothing is returned. */
 export function changeHp(t, g, k, kind, n, pd, isDM, tell = null) {
