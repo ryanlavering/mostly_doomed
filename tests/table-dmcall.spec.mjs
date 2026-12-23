@@ -7,8 +7,9 @@ test('@quick what counts as a call, in what order, and that a countdown never ru
   const g = { enc: { phase: 'combat', queue: [], order: [], down: {} }, cards: {}, allow: cleanAllow({}), tries: [], exams: [], decl: [], res: [] }, call = o => (dmCall({ ...g, ...o }, 'dm') || {}).id;
   expect(call({})).toBeUndefined(); expect(dmCall({ ...g, enc: null, tries: [{ id: 't', st: 'ask' }] }, 'dm')).toBeNull();
   for (const st of ['ask', 'pass', 'fail']) expect(call({ tries: [{ id: 't', st }] })).toBe('t'); for (const st of ['roll', 'yes', 'no', 'told']) expect(call({ tries: [{ id: 't', st }] })).toBeUndefined();   // a player's roll is not the DM's call
-  expect(call({ exams: [{ id: 'x', st: 'ask' }] })).toBe('x'); expect(call({ exams: [{ id: 'x', st: 'roll' }] })).toBeUndefined();
-  expect(call({ res: [{ id: 'r', kind: 'heal', head: '', detail: '', n: 1 }] })).toBe('r'); expect(call({ enc: { ...g.enc, burst: [{ name: 'Mephit 1' }] } })).toBe('burst:Mephit 1');
+  const cards = { p: { card: { cid: 'vex' } }, b: { bot: true, card: { cid: 'rook' } } }, burst = { ...g.enc, burst: [{ name: 'Mephit 1' }] };
+  expect(call({ exams: [{ id: 'x', st: 'ask' }] })).toBe('x'); expect(call({ cards, exams: [{ id: 'x', st: 'ask', key: 'c:vex' }] })).toBe('x'); expect(call({ cards, exams: [{ id: 'x', st: 'ask', key: 'c:rook' }] })).toBeUndefined();   // a bot's look holds nobody up expect(call({ exams: [{ id: 'x', st: 'roll' }] })).toBeUndefined();
+  expect(call({ res: [{ id: 'r', kind: 'heal', head: '', detail: '', n: 1 }] })).toBe('r'); expect(call({ cards, enc: burst })).toBe('burst:Mephit 1'); expect(call({ cards: { b: cards.b }, enc: burst })).toBeUndefined();   // only bots play: watch it
   const ask = { id: 'a', a: 'ann', key: 'c:a', type: 'object', text: 'x', st: 'ask' }, free = { ...g, enc: { ...g.enc, phase: 'free' }, decl: [ask] };
   expect(counting(pending(free, 'dm'), free).id).toBe('a'); const idea = { ...free, tries: [{ id: 't', st: 'ask' }] }; expect(counting(pending(idea, 'dm'), idea)).toBeNull();
   const held = { ...free, decl: [{ ...ask, st: 'hold' }, { ...ask, id: 'b', a: 'ben' }] }; expect(counting(pending(held, 'dm'), held)).toBeNull();

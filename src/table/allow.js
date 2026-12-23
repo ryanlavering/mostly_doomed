@@ -40,16 +40,16 @@ export function pending(g, dm, nameOf = k => k) {
     ...(g.decl || []).filter(x => x.st === 'ask' || x.st === 'hold').map(x => ({id: x.id, a: x.a, key: x.key, type: x.type, text: x.text, secs: secs(x.type, x.st === 'hold')})),
     ...((g.enc && g.enc.phase === 'free' && g.enc.queue) || []).filter(q => q.a !== dm && !bot(q.key)).map(q => { const p = q.path[q.path.length - 1]; return {id: q.id, a: q.a, key: q.key, type: 'move', move: true, text: `${nameOf(q.key)}: move to ${p.x},${p.y}`, secs: secs('move', q.hold)}; })];
 }
-/** Rulings that are not a yes or no to an action: an idea in a player's own words, a look at something, what a check brought, a death effect. */
+const byBot = (g, k) => Object.values(g.cards || {}).some(c => !c.away && c.bot && 'c:' + c.card.cid === k);
+/** Rulings that are not a yes or no to an action: an idea in a player's own words, a look at something, what a check brought, a death effect. What a bot looks over holds nobody up, nor does a death effect in a fight that only bots play: that is there to be watched (owner, 2026-12-22). */
 const rulings = (g, nameOf) => [
   ...(g.tries || []).filter(x => ['ask', 'pass', 'fail'].includes(x.st)).map(x => ({id: x.id, key: x.key, text: `${x.name}: ${x.text}`})),
-  ...(g.exams || []).filter(x => x.st === 'ask' || x.st === 'pass').map(x => ({id: x.id, key: x.key, text: `${nameOf(x.key)} looks something over`})),
-  ...((g.enc && g.enc.burst) || []).map(b => ({id: 'burst:' + b.name, key: 'm:' + b.name, text: `what the death of ${b.name} does`}))];
+  ...(g.exams || []).filter(x => (x.st === 'ask' || x.st === 'pass') && !byBot(g, x.key)).map(x => ({id: x.id, key: x.key, text: `${nameOf(x.key)} looks something over`})),
+  ...(Object.values(g.cards || {}).some(c => !c.away && !c.bot) ? (g.enc && g.enc.burst) || [] : []).map(b => ({id: 'burst:' + b.name, key: 'm:' + b.name, text: `what the death of ${b.name} does`}))];
 /** PD-447 (owner, 2026-12-22): the call the DM has to make now, {id, key, text}, or null. While there is one no other action is carried out and no turn begins or ends; what is asked meanwhile lines up behind it. */
 export function dmCall(g, dm, nameOf = k => k) {
   if (!g.enc) return null;
-  const bot = k => Object.values(g.cards || {}).some(c => !c.away && c.bot && 'c:' + c.card.cid === k), q = g.allow || g.enc.phase !== 'free' ? null : (g.enc.queue || []).find(x => x.a !== dm && !bot(x.key));   // without the ask-first rules the DM releases a person's move by hand
-  return rulings(g, nameOf)[0] || pending(g, dm, nameOf)[0] || (q ? {id: q.id, key: q.key, text: `${nameOf(q.key)}'s move`} : null);
+  return rulings(g, nameOf)[0] || pending(g, dm, nameOf)[0] || null;   // a queued move under the old rule (no ask-first) is a plan, not a question: others may plan too
 }
 /** What a player's device may not do meanwhile, whatever its screen offered. */
 export const CALL_OPS = new Set(['g/move', 'g/endturn']);

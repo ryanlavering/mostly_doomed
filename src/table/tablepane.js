@@ -43,6 +43,7 @@ import { activeKey, tidOf } from './encounter.js';
 import { targets as areaTargets } from '../map/template.js';
 import { host } from './host.js';
 import { deadTag, isGone } from './dead.js';
+import { dmCall } from './allow.js';
 
 const POLL_MS = 500;
 const CSS = `
