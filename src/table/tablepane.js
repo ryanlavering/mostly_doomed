@@ -45,6 +45,7 @@ import { tickPops, forgetPops, showPops, showDice, POP_CSS } from './pops.js';
 import { activeKey, tidOf } from './encounter.js';
 import { targets as areaTargets } from '../map/template.js';
 import { host } from './host.js';
+import { onePageOn, watchPages } from './onepage.js';
 import { deadTag, isGone } from './dead.js';
 import { dmCall } from './allow.js';
 import { cardFor, hexOf, isSolo, renderWho, renderSurvivors, PARTY_CSS } from './party.js';   // PD-451
@@ -77,7 +78,10 @@ const CSS = `
 #tabledrawer .band.healthy{color:var(--gt-ok)}#tabledrawer .band.bloodied{color:#ffd166}#tabledrawer .band.critical{color:var(--gt-bad)}#tabledrawer .band.defeated{color:var(--gt-mut);text-decoration:line-through}
 #tabledrawer .chip{width:auto;height:auto;white-space:nowrap;font-size:11px;background:#33405e;border-radius:99px;padding:1px 7px;margin-left:4px}
 #tabledrawer select{width:100%;font:inherit;color:inherit;background:var(--gt-ctl);border:1px solid var(--gt-line);border-radius:10px;padding:10px}
-#partybtn[data-live]::after{content:'•';color:#6fcf97;margin-left:4px}`;
+#partybtn[data-live]::after{content:'•';color:#6fcf97;margin-left:4px}
+#tabledrawer.page{left:0;width:100%;border-left:0;box-shadow:none}
+#tabledrawer .awaybox{margin:24px auto;max-width:420px;display:grid;gap:10px;text-align:center}#tabledrawer .awaybox button{min-height:44px}
+#tabledrawer.elsewhere>.startmenu,#tabledrawer.elsewhere>.tdroot,#tabledrawer.elsewhere>.lanbox{display:none!important}`;
 
 const initialOf = initials;
 const pd = host;
@@ -273,9 +277,9 @@ function renderGame({ table: t, view, $ }) {
       parts.next = $('div', { class: 'card', 'data-wrapnext': '' }, $('h2', {}, 'Move on'), ...(B.next && B.roll.length ? [$('button', { class: 'primary', onclick: () => pushSheet('roll') }, 'Next adventure')] : nextMapRow({ t, g, $ }))); }
     B.wrap = renderWrap({ g, me, isDM, $, parts });
   }
-  B.device.push(...(drawer.lanbox ? [drawer.lanbox] : []), $('div', { class: 'row' }, $('button', { class: 'small', 'aria-label': 'Close the table', title: 'Back to the dice; the table goes on', onclick: () => toggleTable(false) }, 'Close the table panel')));
+  B.device.push(...(drawer.lanbox ? [drawer.lanbox] : []), ...(page ? [] : [$('div', { class: 'row' }, $('button', { class: 'small', 'aria-label': 'Close the table', title: 'Back to the dice; the table goes on', onclick: () => toggleTable(false) }, 'Close the table panel'))]));
   drawer.dataset.mode = g.enc ? 'play' : 'design';   // design (setting the scene, no encounter running) and play look different, at all times
-  return drawHome({ t, g, view, me, isDM, $, B, board, tools: g.map ? tools : [], shown, nowOpts: { leave: () => toggleTable(false), autoMon: autopilotOn(g), offer: !!inbox.offer, memberName: nameOf, say: (n, own, ev) => { mapNote(n); if (isDM && g.enc && !own) t.submit('g/elog', { text: n, ...(ev !== undefined ? { ev } : {}) }); } } });
+  return drawHome({ t, g, view, me, isDM, $, B, board, tools: g.map ? tools : [], shown, nowOpts: { leave: page ? null : () => toggleTable(false), autoMon: autopilotOn(g), offer: !!inbox.offer, memberName: nameOf, say: (n, own, ev) => { mapNote(n); if (isDM && g.enc && !own) t.submit('g/elog', { text: n, ...(ev !== undefined ? { ev } : {}) }); } } });
 }
 
 function wireWhispers(table) {
@@ -400,15 +404,27 @@ function widthGrip(d) {
   grip.onkeydown = e => { const n = { ArrowLeft: 40, ArrowRight: -40 }[e.key]; if (n) { e.preventDefault(); show(w + n); done(); } };
   return grip;
 }
+let page = null;   // PD-475, play.html: {el, title, menu} = the table is the whole page, with no way to close it
+/** The sibling of toggleTable: mount the table in `el` as the whole page. */
+export function mountTablePage(el, opts = {}) { page = { ...opts, el }; document.body.classList.add('tablepage'); return toggleTable(true); }
+/** Another page of this browser holds the table (PD-475): say so, and offer to move it here. */
+function awayNote(take) {
+  awayDone();
+  const box = document.createElement('div'); box.className = 'awaybox'; box.dataset.away = '';
+  const p = document.createElement('p'); p.textContent = 'The table is open in another window or tab.';
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'primary'; b.textContent = 'Use the table here'; b.onclick = () => { b.disabled = true; take(); };
+  box.append(p, b); drawer.classList.add('elsewhere'); drawer.append(box);
+}
+function awayDone() { drawer.classList.remove('elsewhere'); const b = drawer.querySelector(':scope > .awaybox'); if (b) b.remove(); }
 const soloNow = () => isSolo(table, table.view(), drawer && drawer.solo);
 export function toggleTable(force) {
   if (!drawer) {
     const st = document.createElement('style'); st.textContent = CSS + POP_CSS + SCENE_CSS + PARTY_CSS + LOG_CSS + HOME_CSS; document.head.append(st);
     const lk = document.createElement('link'); lk.rel = 'stylesheet'; lk.href = new URL('../../lib/game_table/src/table.css', import.meta.url).href; document.head.append(lk);
     drawer = document.createElement('div'); drawer.id = 'tabledrawer'; drawer.setAttribute('role', 'complementary'); drawer.setAttribute('aria-label', 'Table');
-    const head = document.createElement('div'); head.className = 'tdhead'; head.innerHTML = '<b>Table</b>';
-    const x = document.createElement('button'); x.type = 'button'; x.textContent = 'Close'; x.setAttribute('aria-label', 'Close the table'); x.className = 'gt'; x.onclick = () => toggleTable(false); head.append(x);
-    const root = document.createElement('div'); drawer.append(head, widthGrip(drawer));
+    const head = document.createElement('div'); head.className = 'tdhead'; head.innerHTML = '<b></b>'; head.firstChild.textContent = (page && page.title) || 'Table';
+    const x = document.createElement('button'); x.type = 'button'; x.textContent = 'Close'; x.setAttribute('aria-label', 'Close the table'); x.className = 'gt'; x.onclick = () => toggleTable(false); if (!page) head.append(x);
+    const root = document.createElement('div'); root.className = 'tdroot'; if (page) { drawer.classList.add('page'); drawer.append(head); } else drawer.append(head, widthGrip(drawer));
     if (isLocalHost(location.hostname)) {   // invite links built from localhost do not work on other devices
       const box = document.createElement('div'); box.className = 'lanbox'; box.dataset.lan = '1';
       const lab = document.createElement('label'); lab.textContent = 'Invite link address (this page is on localhost; phones need your PC\u2019s LAN address, e.g. 192.168.1.20:' + (location.port || '80') + ')';
@@ -421,16 +437,18 @@ export function toggleTable(force) {
     const lobbyBtn = txt => [...root.querySelectorAll('button')].find(b => b.textContent.trim() === txt);
     menu.append(mk('Just me', 'Set up and play a scene on this device, no invites', async () => { drawer.solo = true; let n = ''; try { n = localStorage.getItem('game_table/name') || ''; } catch {} try { await table.start(n.trim() || 'Me'); } catch (e) { console.warn(e); } }),
       mk('New table', 'Invite other players to your table', () => { const b = lobbyBtn('Start table'); if (b) b.click(); }),
-      mk('Join a table', 'Paste or scan an invite', () => { const b = lobbyBtn('Join table'); if (b) b.click(); }));
+      mk('Join a table', 'Paste or scan an invite', () => { const b = lobbyBtn('Join table'); if (b) b.click(); }), ...((page && page.menu) || []).map(m => mk(m.label, m.sub, m.fn)));
     drawer.append(menu); drawer.menu = menu;
-    drawer.append(root); document.body.append(drawer);
+    drawer.append(root); ((page && page.el) || document.body).append(drawer);
     const loop = /[?&]tablenet=loopback/.test(location.search);
     table = mountTable({ root, appId: 'pretty-dice', game, renderGame, net: loop ? openLoopbackRoom : undefined, base: inviteBase(location, savedLan()) });
     foldModals(drawer);   // PD-467
     wireWhispers(table); window.__pdTable = table; table.pdInbox = inbox;   // tests read the private inbox
+    if (onePageOn(location.search)) watchPages(table, { away: awayNote, back: awayDone });
     timer = setInterval(() => { if (drawer.menu) drawer.menu.hidden = !!(table.active || (table.view && table.view().ready)); tick(); const lb = drawer.lanbox; if (!root.querySelector('[data-home]')) { if (lb && lb.parentNode !== drawer) drawer.insertBefore(lb, drawer.menu); if (sheetId()) dropHome(); } if (lb) { const v = table.view(); lb.hidden = !!(table.active && v && v.me && !v.iAmHost) || !!(drawer.solo && table.active && !(v.members || []).some(m => !m.me)); if (!table.active && drawer.solo && !drawer.menu.hidden && drawer.wasOn) drawer.solo = false; drawer.wasOn = !!table.active; }   /* only the host makes invite links */ const b = document.getElementById('partybtn'); if (b) { if (table.active) b.dataset.live = '1'; else delete b.dataset.live; } }, POLL_MS);
-    drawer.hidden = false; document.body.classList.add('tableopen'); return table;
+    drawer.hidden = false; if (!page) document.body.classList.add('tableopen'); return table;
   }
+  if (page) { if (table.active) table.emit('state'); return table; }
   drawer.hidden = force === undefined ? !drawer.hidden : !force; if (drawer.hidden) dropHome(); else backHere(); document.body.classList.toggle('tableopen', !drawer.hidden);
   if (!drawer.hidden && table.active) table.emit('state');   // the bag may have changed meanwhile: a new character must be there to add, without a reload
   return table;

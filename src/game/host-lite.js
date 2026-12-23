@@ -1,0 +1,77 @@
+// The table's host on play.html (PD-475): window.__pd without the dice app. Rolls are made in code; the character screens are a full-screen panel.
+import { mulberry32, range } from '../rand.js';
+import { createNotation } from '../notation.js';
+import { makeSheetRoller, quickLog, appendLog } from '../sheetroll.js';
+import { makeTracker } from '../tracker.js';
+import { makePacks } from '../packref.js';
+import { installHostApi } from '../hostapi.js';
+import { mountCharacters } from '../charui.js';
+import { BAG_KEY, PLAY_SAVED_KEY, sharedParts, applyShared, watchStore } from '../bagsync.js';
+import { emptyBag, slug, uniqueId, uniqueName } from '../bagcore.js';
+import { showNote } from '../undotoast.js';
+
+const SELECTED_KEY='prettydice.play.character';
+const el=(tag,cls,txt)=>{ const n=document.createElement(tag); if(cls) n.className=cls; if(txt!=null) n.textContent=txt; return n; };
+const read=key=>{ try{ return localStorage.getItem(key); }catch{ return null; } };
+const write=(key,v)=>{ try{ if(v===null) localStorage.removeItem(key); else localStorage.setItem(key,v); return true; }catch{ return false; } };
+
+/** Plain dice only: no shapes, face packs or designs on this page. */
+function plainNotation(){
+  const SIDES=Object.fromEntries(range(2,120).filter(n=>n!==100).map(n=>[n,'d'+n])), no={error:'Custom dice need Pretty Dice'};
+  return createNotation({SIDES,MAXDICE:24,SIDE_LIST:()=>'any N from 2 to 120',nearSides:()=>'',supported:()=>range(2,120),defaultVariant:()=>null,resolveVariant:()=>no,registerRound:()=>{},mappedTag:()=>'',
+    findDesign:()=>null,strict:()=>false,MAGIC_8_BODY:'',isMagic8:()=>false,fmtFaces:()=>'',parseFaceBlock:()=>no,listError:()=>null,dealError:()=>null,dealTerms:terms=>terms.map(()=>null),faceName:()=>''});
+}
+
+/** panel: {root (where charui draws), open(), isOpen(), setTitle(t)}. Returns {pd, chars}; window.__pd is pd. */
+export function createHost({ panel }){
+  const seed=+new URLSearchParams(location.search).get('seed')||0, random=seed?mulberry32(seed):Math.random;
+  /* the bag: what is stored, with the shared parts cleaned. This page writes only those parts back. */
+  const stored=()=>{ const raw=read(BAG_KEY); if(raw===null) return emptyBag(); try{ const o=JSON.parse(raw); return o&&typeof o==='object'?o:null; }catch{ return null; } };
+  const first=stored(), bag={...(first||emptyBag())};
+  const blank=()=>({characters:[],log:[],maps:[],init:undefined,itemLibrary:undefined});
+  bag.characters=[]; applyShared(bag,first?sharedParts(first):blank()); bag.active={design:null,set:null,draft:false,...(bag.active||{})};
+  { const id=read(SELECTED_KEY)||bag.active.character; if(id&&bag.characters.some(c=>c.id===id)) bag.active.character=id; else delete bag.active.character; }
+  const save=()=>{ const now=stored(); if(!now){ showNote('The saved bag cannot be read, so nothing was saved. Open Pretty Dice to repair it.'); return; }
+    const out={...now,characters:bag.characters,log:bag.log,maps:bag.maps,init:bag.init,itemLibrary:bag.itemLibrary};
+    if(!write(BAG_KEY,JSON.stringify(out))){ showNote('This device could not save: its storage is full or blocked.'); return; }
+    write(PLAY_SAVED_KEY,Date.now()+':'+Math.random()); };
+
+  const {parseNotation,fmtNotation,quickRoll}=plainNotation();
+  let chars=null;
+  const {allPacks,monsterByName,packRef}=makePacks({ops:()=>chars.ops});
+  const {initOps,rowChar,rowHpOf}=makeTracker({getBag:()=>bag,save,ops:()=>chars.ops});
+  const addLog=e=>{ appendLog(bag,e); save(); };
+
+  /* the result of a roll made on the character screens; it goes by itself or with a tap. The table's own rolls (a bot's, a save) are in its log, not over it. */
+  const card=el('div'); card.id='playroll'; card.setAttribute('role','status'); card.hidden=true; card.onclick=()=>{ card.hidden=true; }; document.body.append(card);
+  let cardT=0;
+  const show=(name,total,items,modText,look)=>{ if(!panel.isOpen()) return; card.replaceChildren(el('div','qn',name||''),el('div','tot',String(total)),...(look?[el('div','qn','→ '+look)]:[]),el('div','stk',[...(items||[]).map(i=>i.text),modText].filter(Boolean).join('  ·  ')));
+    card.hidden=false; clearTimeout(cardT); cardT=setTimeout(()=>{ card.hidden=true; },4000); };
+  const say=m=>{ if(panel.isOpen()) showNote(m); };
+  const quick=st=>quickLog(st,{quickRoll,notationOf:s=>fmtNotation(s.terms,s.mod||0,s.group),rng:()=>random(),addLog,show});
+  const redraw=()=>{ if(panel.isOpen()) pd.refreshSheet(); };
+  const {castFromList,sheetRoll}=makeSheetRoller({getBag:()=>bag,save,ops:()=>chars.ops,packRef:()=>packRef(),fmtNotation,initOps,quick,forceQuick:true,show,redraw,toast:say,note:say});
+
+  /* one die or a formula for a screen of the character UI (level-up hit die, ability scores): rolled here, the number goes to onResult */
+  const rollNotation=(cid,notation,label,onResult)=>{ const c=chars.ops.find(cid), p=parseNotation(notation); if(!c||p.error) return false;
+    const total=quick({name:`${label} · ${c.name}`,terms:p.terms,mod:p.mod,logExtra:()=>({character:cid})}); if(onResult) setTimeout(()=>onResult(+total),0); return true; };
+  const select=id=>{ if(id&&!chars.ops.find(id)) return; if(id) bag.active.character=id; else delete bag.active.character; write(SELECTED_KEY,id||null); };
+
+  chars=mountCharacters({root:panel.root,castSpell:castFromList,packRef:packRef(),getBag:()=>bag,save,el,slug,uniqueId,uniqueName,setTitle:t=>panel.setTitle(t),rng:()=>random(),
+    selected:()=>bag.active.character||null,select,rollRow:(cid,key,mode)=>sheetRoll(cid,key,mode),rollDie:(cid,sides,label,cb)=>rollNotation(cid,'1d'+sides,label,cb),rollNotation});
+
+  const pd={ get bag(){ return bag; }, save, charOps:chars.ops,
+    renderLog:()=>{}, dropUndo:()=>{},
+    throwDice:()=>Promise.resolve({ok:false}),
+    throwAttack:(cid,key,o)=>Promise.resolve(pd.rollAttack(cid,key,o)),
+    showSheet:(id,view='sheet')=>{ if(!chars.ops.find(id)) return false; select(id); panel.open(); chars.go('sheet',id); if(view!=='sheet') chars.go(view,id); return true; },
+    playAs:id=>{ if(bag.active.character===id||!chars.ops.find(id)||panel.isOpen()) return false; select(id); return true; },
+    newCharacter:()=>new Promise(res=>{ const id=chars.ops.create('New character','5e'); panel.open(); chars.go('create',id); const t=setInterval(()=>{ if(!panel.isOpen()){ clearInterval(t); res(chars.ops.find(id)?id:null); } },400); }),
+  };
+  window.__pd=pd;
+  installHostApi({pd,getBag:()=>bag,save,ops:()=>chars.ops,allPacks,packRef,monsterByName,initOps,rowChar,rowHpOf,sheetRoll,castFromList,addLog,root:()=>panel.root,render:()=>chars.render(),random:()=>random()});
+
+  watchStore({key:BAG_KEY,root:()=>panel.root,reread:waited=>{ const o=stored(); if(!o) return; applyShared(bag,sharedParts(o),waited?chars.view.id:null);
+    if(bag.active.character&&!chars.ops.find(bag.active.character)) delete bag.active.character; if(waited) save(); redraw(); }});
+  return { pd, chars };
+}

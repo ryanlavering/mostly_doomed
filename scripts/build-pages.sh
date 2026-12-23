@@ -21,28 +21,30 @@ else: s = shim + s
 open(path, 'w', encoding='utf-8').write(s)
 PY
 }
-# Build id for the stale-cache guard (src/main.js PD_BUILD vs index.html __PD_BUILD): stamped into index.html and src/main.js of every copy that has the placeholders.
-stamp() { local id="$2"; [ -f "$1/index.html" ] && sed -i "s/__PD_BUILD='dev'/__PD_BUILD='$id'/" "$1/index.html"; [ -f "$1/src/main.js" ] && sed -i "s/^const PD_BUILD='dev';/const PD_BUILD='$id';/" "$1/src/main.js"; return 0; }
-mkdir -p "$SITE/main"; git archive "$MAIN" | tar -x -C "$SITE/main"; rm -f "$SITE/main/.gitignore"; stamp "$SITE/main" "main-$(git rev-parse --short "$MAIN")"; shim "$SITE/main/index.html" main   # pre-release: the whole current tree
+# Build id for the stale-cache guard (src/main.js PD_BUILD vs index.html __PD_BUILD; play.html and src/game/boot.js the same way): stamped into every copy that has the placeholders.
+stamp() { local id="$2" f; for f in index.html play.html; do [ -f "$1/$f" ] && sed -i "s/__PD_BUILD='dev'/__PD_BUILD='$id'/" "$1/$f"; done; for f in src/main.js src/game/boot.js; do [ -f "$1/$f" ] && sed -i "s/^const PD_BUILD='dev';/const PD_BUILD='$id';/" "$1/$f"; done; return 0; }
+# every page of a copy gets the same storage namespace, or play.html would open another bag (PD-475). Copies from before play.html have only index.html.
+shimpages() { local f; for f in index.html play.html; do [ -f "$1/$f" ] && shim "$1/$f" "$2"; done; return 0; }
+mkdir -p "$SITE/main"; git archive "$MAIN" | tar -x -C "$SITE/main"; rm -f "$SITE/main/.gitignore"; stamp "$SITE/main" "main-$(git rev-parse --short "$MAIN")"; shimpages "$SITE/main" main   # pre-release: the whole current tree
 # Preview branches (owner 2026-12-15): published under /<branch>/ next to main, served from the branch tip, own localStorage namespace.
 PREVIEWS="v5.0-dev v5.1-dev v5.1-e2e"; PLINKS=""; PNOTE=""
 for br in $PREVIEWS; do
   if ref=$(git rev-parse --verify -q "origin/$br^{commit}") || ref=$(git rev-parse --verify -q "$br^{commit}"); then
-    files=$(for p in index.html src lib vendor sounds games; do git ls-tree --name-only "$ref" -- "$p" ; done)
+    files=$(for p in index.html play.html src lib vendor sounds games; do git ls-tree --name-only "$ref" -- "$p" ; done)
     echo "$files" | grep -qx index.html || { echo "skip preview $br: no index.html"; continue; }
     mkdir -p "$SITE/$br"; echo "$files" | xargs git archive "$ref" -- | tar -x -C "$SITE/$br"
-    stamp "$SITE/$br" "$br-$(git rev-parse --short "$ref")"; shim "$SITE/$br/index.html" "$br"
+    stamp "$SITE/$br" "$br-$(git rev-parse --short "$ref")"; shimpages "$SITE/$br" "$br"
     PLINKS="$PLINKS &middot; <a href=\"../$br/\">Preview: $br</a>"; PNOTE="$PNOTE<br><small>Preview $br: built from the branch tip ($(git rev-parse --short "$ref"), $(git log -1 --format=%cs "$ref")), may change or break. Its settings and bags are kept separate.</small>"
   else echo "skip preview $br: no such branch"; fi
 done
 ROWS=""
 for tag in $(git tag -l 'v[0-9]*' | sort -rV); do
   ref="refs/tags/$tag"
-  files=$(for p in index.html src lib vendor sounds games; do git ls-tree --name-only "$ref" -- "$p" ; done)
+  files=$(for p in index.html play.html src lib vendor sounds games; do git ls-tree --name-only "$ref" -- "$p" ; done)
   echo "$files" | grep -qx index.html || { echo "skip $tag: no index.html"; continue; }
   mkdir -p "$SITE/$tag"; echo "$files" | xargs git archive "$ref" -- | tar -x -C "$SITE/$tag"
   stamp "$SITE/$tag" "$tag-$(git rev-parse --short "$ref^{commit}")"
-  shim "$SITE/$tag/index.html" "$tag"
+  shimpages "$SITE/$tag" "$tag"
   if [ "$tag" = "$LATEST" ]; then   # the root is the newest release, served unprefixed
     echo "$files" | xargs git archive "$ref" -- | tar -x -C "$SITE"
     stamp "$SITE" "$tag-$(git rev-parse --short "$ref^{commit}")"
