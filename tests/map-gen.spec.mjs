@@ -1,0 +1,58 @@
+// PD-449: the random map generator (src/map/gen.js). Every place in every layout, over hundreds of seeds, gives a map that can be played.
+import { test, expect } from '@playwright/test';
+import { generate, generateTries, check, reach, PLACES, LAYOUTS, builderOf } from '../src/map/gen.js';
+import { sampleMap, sampleExport } from '../src/map/samples.js';
+import { decode, encode, KINDS } from '../src/map/grid.js';
+import { distances, startSpots } from '../src/map/scene.js';
+
+const SIZES = [[24, 18], [16, 16], [40, 30], [30, 16], [16, 30]], SEEDS = 240;
+
+test('@quick the ids: twelve places, six layouts, three builders', () => {
+  expect(PLACES).toEqual(['warehouse', 'tavern', 'street-market', 'sewer', 'crypt', 'cave', 'mine', 'forest', 'desert', 'swamp', 'coast', 'ruined-keep']);
+  expect(LAYOUTS).toEqual(['one-big-space', 'two-halves', 'ring', 'maze-of-rooms', 'long-passage', 'split-by-water-or-a-chasm']);
+  expect([...new Set(PLACES.map(builderOf))].sort()).toEqual(['caves', 'open', 'rooms']);
+  expect(() => generate({ place: 'moon', layout: 'ring' })).toThrow();
+  expect(() => generate({ place: 'cave', layout: 'spiral' })).toThrow();
+});
+
+for (const place of PLACES) {
+  test(`@quick ${place}: every layout over ${SEEDS} seeds is reachable, has a way in for six, room for monsters and cover`, () => {
+    const bad = []; let made = 0, tries = 0; const t0 = Date.now();
+    for (const layout of LAYOUTS) for (let seed = 1; seed <= SEEDS; seed++) {
+      const [w, h] = SIZES[seed % 3 ? 0 : (seed / 3) % SIZES.length], r = generateTries({ place, layout, w, h, seed }), m = r.map, at = `${layout} ${w}x${h} seed ${seed}`;
+      made++; tries += r.tries;
+      if (!r.tries) bad.push(at + ': fell back to the plain map');
+      if (check(m)) bad.push(at + ': ' + check(m));
+      const e = m.entries[0], got = reach(m, e.x, e.y, m.secret);   // the same promises, measured here rather than taken from check()
+      if (m.cells.some((k, i) => k !== 's' && !got.has(i) && !m.secret.includes((i % w) + ',' + Math.floor(i / w)))) bad.push(at + ': floor cut off');
+      if (m.cells.includes('L')) bad.push(at + ': a locked door');
+      if (startSpots(m, [1, 2, 3, 4, 5, 6], [e.x, e.y]).length < 6) bad.push(at + ': no room for six');
+      if ([...distances(m, e)].filter(([i, n]) => n >= 6 && m.cells[i] === 'o').length < 12) bad.push(at + ': no room for monsters');
+      if (m.cells.filter(k => k === 'h' || k === 't').length < 6) bad.push(at + ': no cover');
+      if (m.w !== w || m.h !== h || m.cells.length !== w * h || m.cells.some(k => !KINDS.includes(k))) bad.push(at + ': bad size or cells');
+      if (builderOf(place) !== 'open' && m.cells.some((k, i) => k !== 's' && (i < w || i >= w * (h - 1) || i % w === 0 || i % w === w - 1))) bad.push(at + ': open border');
+    }
+    expect(bad.slice(0, 8)).toEqual([]);
+    expect(tries / made).toBeLessThan(2);
+    expect((Date.now() - t0) / made, 'ms per map').toBeLessThan(10);
+  });
+}
+
+test('@quick the same input gives the same map, another seed another one, and it loads as a sample map does', () => {
+  for (const place of PLACES) for (const layout of LAYOUTS) {
+    const o = { place, layout, w: 24, h: 18, seed: 7 }, a = generate(o);
+    expect(generate(o)).toEqual(a);
+    expect(generate({ ...o, seed: 8 }).cells).not.toEqual(a.cells);
+    expect(a.seed).toBe(7); expect(a.label.length).toBeGreaterThan(0); expect(a.start).toEqual([a.entries[0].x, a.entries[0].y]);
+    const m = sampleMap(a), x = sampleExport(a);
+    expect([m.cells, m.secret, m.label, m.entries]).toEqual([a.cells, a.secret, a.label, a.entries]);
+    expect(x.enc).toBe(encode(a)); expect(decode(x.enc).cells).toEqual(a.cells); expect(x.entries).toEqual(a.entries);
+  }
+  expect(generate({ place: 'cave', layout: 'ring', w: 3, h: 200, seed: 'abc' })).toMatchObject({ w: 16, h: 40, seed: 'abc' });
+});
+
+test('@quick a secret door is a shortcut, never the only way', () => {
+  let n = 0;
+  for (let seed = 1; seed <= 60; seed++) { const m = generate({ place: 'crypt', layout: 'maze-of-rooms', seed }); for (const c of m.secret) { n++; const [x, y] = c.split(',').map(Number); expect(m.cells[y * m.w + x]).toBe('D'); } }
+  expect(n).toBeGreaterThan(5);
+});

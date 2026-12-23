@@ -143,7 +143,9 @@ export const SAMPLES = [
       '###########//###########',
     ] },
 ];
+/* a record with rows is a built map; one with cells already (PD-449, gen.js) only needs the loader's own fields */
 export function sampleMap(s) {
+  if (s.cells) return { w: s.w, h: s.h, cells: [...s.cells], unrevealed: [], secret: [...s.secret], label: s.label, staged: {}, hiddenRows: [], ...entryPart(s) };
   const h = s.rows.length, w = s.rows[0].length, m = makeMap(w, h), secret = [];
   s.rows.forEach((row, y) => [...row].forEach((ch, x) => { setKind(m, x, y, KIND[ch] || 'o'); if (ch === 'S') secret.push(x + ',' + y); }));
   return { ...m, unrevealed: [], secret, label: s.name.replace(/ \(.*\)$/, ''), staged: {}, hiddenRows: [], ...entryPart(s) };
