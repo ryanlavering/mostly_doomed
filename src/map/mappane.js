@@ -419,7 +419,7 @@ function editScroller(cv, m, redo) {
   d.addEventListener('scroll', () => { st.scroll = { l: d.scrollLeft, t: d.scrollTop }; }, { passive: true });
   const set = () => {
     if (!d.isConnected) return; const a = d.getBoundingClientRect(); if (!a.width || !a.height) return;
-    if (st.anchor) { const see = 80, mid = (v, len, room) => Math.max(Math.min(see, len) - len, Math.min(room - Math.min(see, len), v));   // where it was; nudged only when it would be out of reach
+    if (st.anchor) { const see = 80, mid = (v, len, room) => len <= room ? Math.max(0, Math.min(room - len, v)) : Math.max(see - len, Math.min(room - see, v));   // where it was; a map that fits moves just far enough to be whole beside the toolbar (PD-460), a larger one is nudged only when it would be out of reach
       st.scroll = { l: P - mid(st.anchor.x - a.left, cv.width, a.width), t: P - mid(st.anchor.y - a.top, cv.height, a.height) }; st.anchor = null; }
     else if (!st.scroll) { const c = Math.max(MINC, Math.min(NORMAL, Math.floor(Math.min(a.width / m.w, a.height / m.h)))); if (c !== st.cell) { st.cell = c; st.autoFit = false; return redo(); }
       st.scroll = { l: P - Math.max(0, (a.width - cv.width) / 2), t: P - Math.max(0, (a.height - cv.height) / 2) }; }
