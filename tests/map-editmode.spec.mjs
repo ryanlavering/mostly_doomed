@@ -38,10 +38,11 @@ const count = (page, k) => page.evaluate(k => window.__pdTable.view().game.map.c
 /* every control that edits the map, by the name it had before or has now */
 const EDIT = /^(Brush|Line|Box.*|Fill an area|Erase.*|Way in or out|Characters and monsters|Whole map|Undo edit|Redo edit|Done|New map|Create map|Use sample map|Load|Save map|Map picture|Change map picture|Remove picture|Reveal all|Hide all|All light|All dark|Place token|Remove token tool|Move|Wall|Floor|Water)$/;
 const scan = async page => {
-  await page.evaluate(() => { for (const d of document.querySelectorAll('#tabledrawer details')) d.open = true; });
+  await page.evaluate(() => { for (const d of document.querySelectorAll('#tabledrawer details:not([open])')) { d.open = true; d.dataset.scanned = ''; } });
   await expect(editView(page)).toHaveCount(0);
   await expect(page.locator('#tabledrawer').getByRole('button', { name: EDIT })).toHaveCount(0);
   for (const l of ['Paint tool', 'Paint shape', 'Token to place', 'New monster', 'Sample map', 'Saved map', 'New map size', 'Lock DC', 'Free move (no rules)', 'Place hidden', 'Map picture']) await expect(page.locator('#tabledrawer').getByLabel(l, { exact: true })).toHaveCount(0);
+  await page.evaluate(() => { for (const d of document.querySelectorAll('#tabledrawer details[data-scanned]')) d.open = false; window.__pdTable.emit('state'); }); await page.waitForTimeout(100);   // folded again, or the next redraw does it and what is below moves
 };
 
 test('the toolbar unfurls above the board and the squares stay put; two inks, a way in, undo and redo, Done', async ({ app, page }) => {
@@ -60,9 +61,9 @@ test('the toolbar unfurls above the board and the squares stay put; two inks, a 
   await editView(page).getByRole('button', { name: 'Names (1)' }).click(); await page.getByLabel('Name of way 1').fill('Front door'); await page.getByLabel('Name of way 1').press('Tab');
   await editView(page).getByRole('button', { name: 'Close' }).click();
   await undo.click(); await undo.click(); await expect(editView(page)).toContainText('Names (0)'); await undo.click(); await redo.click(); await redo.click(); await redo.click(); await expect(editView(page)).toContainText('Names (1)');
-  await done(page);
+  const left = await spot(); await done(page);
   await expect.poll(() => count(page, 's')).toBe(1); await expect.poll(() => count(page, 'w')).toBe(1);
-  await page.waitForTimeout(700); expect(await spot()).toEqual(before);
+  await page.waitForTimeout(700); expect(await spot(), 'the squares are where they were when Done was tapped').toEqual(left);   // not `before`: the test's own taps may slide the map
   expect(await page.evaluate(() => JSON.stringify(window.__pdTable.view().game).includes('Front door'))).toBe(false);
   expect(await page.evaluate(() => Object.entries(localStorage).some(([k, v]) => k.startsWith('pd.table.map.') && v.includes('Front door')))).toBe(true);
   await editMap(page); await expect(undo).toBeDisabled(); await tool(page, 'entry'); await tapCell(page, 1, 4); await expect(editView(page)).toContainText('Names (0)'); await done(page);

@@ -108,3 +108,5 @@ export async function placeAt(page, label, x, y, opts) {
   await placeToken(page, label, opts); const cv = page.locator('#tabledrawer canvas[data-map]');
   await cv.click(await on(cv, { x: x * 40 + 20, y: y * 40 + 20 })); await done(page);
 }
+/** The board into view, in one step: a redraw replaces the canvas, and a locator that is waiting on the old one fails. A badge shows only over a token that is on the screen. */
+export const showBoard = page => page.evaluate(() => document.querySelector('#tabledrawer canvas[data-map]').scrollIntoView({ block: 'nearest' }));

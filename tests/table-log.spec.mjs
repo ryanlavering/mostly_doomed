@@ -107,8 +107,7 @@ for (const [w, h] of [[390, 700], [320, 640], [1280, 800]])
     });
     await expect(log.locator('.now1 .ev')).toContainText('falls'); await expect(log.locator('.ev[data-kind="crit"]')).toContainText('−19'); await expect(log.locator('.ev[data-kind="heal"]')).toContainText('+7');
     await expect(log.locator('.ev[data-kind="crit"]')).toHaveAttribute('aria-label', /hits Orc 1 hard, 19 damage/);
-    expect(await log.evaluate(e => Math.round(e.getBoundingClientRect().height))).toBe(150); expect(await board(), 'the board does not move').toBe(top);
-    expect(await log.evaluate(e => { const b = e.previousElementSibling; return !!b.querySelector('canvas[data-map]'); }), 'directly under the board').toBe(true);
+    await expect.poll(() => page.evaluate(() => { const e = document.querySelector('#tabledrawer [data-log]'), b = e.previousElementSibling; return [Math.round(e.getBoundingClientRect().height), !!(b && b.querySelector('canvas[data-map]'))]; }), 'a fixed height, directly under the board').toEqual([150, true]); await expect.poll(board, 'the board does not move').toBe(top);   // polled: a redraw replaces the canvas, and one just replaced measures 0
     expect(await page.evaluate(() => { const d = document.querySelector('#tabledrawer'); return d.scrollWidth - d.clientWidth; })).toBeLessThanOrEqual(1);
     await log.evaluate(e => e.scrollIntoView({ block: 'end' })); await page.waitForTimeout(900); await page.screenshot({ path: `test-results/shots/log-${w}x${h}.png` });
     await log.locator('.ev[data-kind="crit"]').click(); const full = page.locator('#tabledrawer .tlfull'); await expect(full).toContainText('Greataxe, 24 to hit'); await expect(full.locator('.tlone.on')).toContainText('hard');
