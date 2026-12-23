@@ -9,6 +9,8 @@ import { marksOn } from './conds.js';
 import { foesOf } from './bots.js';
 import { plainName, dyingBy, isDead } from './npc.js';
 import { kindAt } from '../map/grid.js';
+import { openBodies, searchWhy } from './bodies.js';
+import { bodyRule } from './allow.js';
 
 const SPENT = 'Your action is used this turn.', BSPENT = 'Your bonus action is used this turn.';
 const near = (p, o) => Math.max(o.x - (p.x + (p.sz || 1) - 1), p.x - o.x, o.y - (p.y + (p.sz || 1) - 1), p.y - o.y) <= 1;
@@ -41,6 +43,8 @@ export function legalActions(g, key, pd, want = {}) {
   else if (pd && pd.handsOf && (pd.handsOf(key.slice(2)) || []).filter(h => h.kind === 'weapon' && h.state === 'held' && h.light && !h.ranged).length > 1) add('bonus', 'offhand', 'Off-hand attack', { why: u.bonus ? BSPENT : 'Attack with one light weapon first.' });
   if (standCost(g, key) || sheetProne(g, key)) add('free', 'stand', 'Stand up', { why: slowed(g, key) > 30 ? 'Your speed is 0.' : '', weight: 97, data: { hint: `Costs ${halfSpeed(g, key)} ft of movement. Prone: your attacks have disadvantage, attacks from next to you have advantage` } });
   for (const l of g.loot || []) if (near(p, l) && l.kind !== 'npc') add('free', 'take:' + l.id, `Take ${l.label || 'the reward'}`, { weight: 75, data: { loot: l.id } });
+  const bodies = openBodies(g).filter(b => searchWhy(g, b, key) !== null), free = bodyRule(g) === 'free';   // PD-469
+  for (const b of bodies) add(free ? 'free' : 'action', 'body:' + b.id, bodies.length > 1 ? `Search the body (${b.key.slice(2)})` : 'Search the body', { why: free ? '' : act(), weight: free ? 60 : 30, data: { body: b.id, hint: `${b.key.slice(2)}${free ? '' : ': takes your action'}` } });
   if (g.map) for (let y = p.y - 1; y <= p.y + (p.sz || 1); y++) for (let x = p.x - 1; x <= p.x + (p.sz || 1); x++) {
     if (x < 0 || y < 0 || x >= g.map.w || y >= g.map.h) continue; const k = kindAt(g.map, x, y), what = { D: ['open', 'Open the door'], O: ['close', 'Close the door'], L: ['unlock', 'Try the lock'] }[k]; if (!what) continue;
     const blocked = k === 'O' && Object.values(g.pos).some(q => x >= q.x && x < q.x + (q.sz || 1) && y >= q.y && y < q.y + (q.sz || 1)), sent = (g.dreq || []).some(r => r.key === key && r.x === x && r.y === y);

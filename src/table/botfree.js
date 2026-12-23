@@ -3,6 +3,7 @@
    First move: once enough of the others have moved (a high roll needs fewer). Always: once at least half of the human players have moved since this bot last moved, nudged by its private roll. */
 import { findPath, overlaps } from '../map/path.js';
 import { isMonsterKey, isOut, captives, settled } from './encounter.js';
+import { openBodies, atBody } from './bodies.js';
 
 const d20 = rng => 1 + Math.floor(rng() * 20);
 export const newMem = rng => ({init: d20(rng), moved: new Set(), seenQ: new Set(), last: {}, dir: {x: 0, y: 0}, moves: 0});
@@ -94,6 +95,20 @@ export function exploreWho(g, keys, meFor, seen, shut) {
   const plans = keys.map(k => ({key: k, plan: explorePlan(g, k, meFor(k), seen, shut)})), first = plans[0];
   if (!first || !first.plan) return first || null;
   return plans.find(x => x.plan && (x.plan.path.length || x.plan.door)) || plans.find(x => x.plan && x.plan.search) || {key: first.key, plan: {path: [], door: null, search: true}};
+}
+/** PD-469: which of `keys` walks where to reach the nearest body still to search: {key, id, path} (one move's worth), or null when none can be reached. `skip`: ids given up on. */
+export function bodyPlan(g, keys, meFor, skip = new Set()) {
+  if (!g.map) return null;
+  let best = null;
+  for (const b of openBodies(g)) { if (skip.has(b.id) || keys.some(k => atBody(g.pos[k], b))) continue;
+    for (const key of keys) { const pos = g.pos[key], sz = pos.sz || 1, oth = Object.entries(g.pos).filter(([o]) => o !== key).map(([o, p]) => ({...p, hostile: isMonsterKey(o) && !isOut(g, o)})).concat(captives(g));
+      for (let y = b.y - sz; y <= b.y + b.sz; y++) for (let x = b.x - sz; x <= b.x + b.sz; x++) {
+        const p = x >= 0 && y >= 0 && x < g.map.w && y < g.map.h && findPath(g.map, pos, {x, y}, oth, (g.mode && g.mode.diag) || '555');
+        if (p && p.path.length && (!best || p.ft < best.ft)) best = {key, id: b.id, ft: p.ft, path: p.path, oth, sz};
+      } } }
+  if (!best) return null;
+  const path = upTo(best.path, Math.max(1, Math.floor((meFor(best.key).speed ?? 30) / 5)), best.oth, best.sz);
+  return path.length ? {key: best.key, id: best.id, path} : null;
 }
 /** The walk part only (null when there is nothing to walk). */
 export function exploreGoal(g, key, me) { const p = explorePlan(g, key, me); return p && p.path.length ? p.path : null; }

@@ -13,7 +13,8 @@ import { doHand } from './hands.js';
 import { resultOn, resText } from './result.js';
 import { dmCall } from './allow.js';
 import { areaFor } from './burst.js';
-import { newMem, freeMove, exploreWho } from './botfree.js';
+import { newMem, freeMove, exploreWho, bodyPlan } from './botfree.js';
+import { openBodies, searchWhy } from './bodies.js';
 import { activeKey, isMonsterKey, tidOf, settled, combatants, isOut, reactionSpent, isLost } from './encounter.js';
 import { reactorsFor } from './pd-game.js';
 import { provokes } from '../map/oa.js';
@@ -383,6 +384,18 @@ export function tickBots(t, g, pd, state, opts = {}) {
   const gen = state.undone; setTimeout(() => whenStill(t, () => { try { const g1 = t.view().game, spent = ((g1.enc && g1.enc.acts[k]) || {}).action; if (turnId(g1) !== id || ((g1.undone || {}).id || '') !== (gen || '') || undoPending()) return; if (waits(t)) { state.done = ''; return; } if (isAlly(k) && (g1.npcs[k] || {}).mode === 'flee' && safeNow(g1, k)) { t.submit('g/npc', { key: k, gone: true }); t.submit('g/endturn', {}); return; } const p = playTurn(t, g1, k, pd, { step: opts.delay === undefined ? paceOf(g1).step : 0, ...opts, ...(spent ? { steps: [{ t: 'endturn' }] } : {}) }); if (p) p.catch(e => { console.warn('bot turn', e); t.submit('g/endturn', {}); }); } catch (e) { console.warn('bot turn', e); t.submit('g/endturn', {}); } }), opts.delay ?? startWait(g));   // a beat, so the table can see what happened; a device that reloads mid-turn does not act twice
 }
 
+/** PD-469: a party of only bots searches the bodies it can reach, nearest first and each at most once, before it goes on. It asks nobody. True while there is one being dealt with. */
+function searchBodies(t, g, pd, state, mine, opts, now, rng) {
+  const room = (t.meta && t.meta.roomId) || 'x', bodies = openBodies(g); if ((state.bodies || {}).room !== room) state.bodies = { room };
+  const tried = state.bodies;
+  if ((g.bodies || []).some(b => b.ask)) return true;   // waiting to hear what was there
+  for (const b of bodies) for (const k of mine) if (!tried['asked:' + b.id] && searchWhy(g, b, k) === '') { tried['asked:' + b.id] = 1; t.submit('g/search', { id: b.id, key: k }); return true; }
+  if (state.exploring || g.enc.queue.length || !(now - (state.quiet || now) > (opts.exploreAfter ?? 2500))) return bodies.some(b => !tried['asked:' + b.id] && (tried[b.id] || 0) < 8) && !!bodyPlan(g, mine, k => meOf(g, k, pd));
+  const plan = bodyPlan(g, mine, k => meOf(g, k, pd), new Set(bodies.filter(b => tried['asked:' + b.id] || (tried[b.id] || 0) >= 8).map(b => b.id))); if (!plan) return false;
+  tried[plan.id] = (tried[plan.id] || 0) + 1; state.exploring = true;
+  setTimeout(() => { state.exploring = false; state.quiet = Date.now(); try { const cur = t.view().game; if (!waits(t) && cur.enc && cur.enc.phase === 'free' && !cur.enc.queue.length) t.submit('g/queue', { key: plan.key, path: plan.path }); } catch (e) { console.warn('search', e); } }, 300 + Math.floor(rng() * 600));
+  return true;
+}
 /** Free movement: each bot-played character watches the party and queues a move when its private roll says it is time (see botfree.js); a party of only bots has no one to follow, so after a quiet moment one of them explores toward a reward or the unrevealed edge. A bot next to a reward takes it. */
 function tickFree(t, g, pd, state, opts) {
   const v = t.view(), isDM = v.me === (g.dm || v.host), free = state.free || (state.free = {}), rng = opts.rng || Math.random, now = Date.now();
@@ -397,6 +410,7 @@ function tickFree(t, g, pd, state, opts) {
   const humans = Object.values(g.cards).some(c => !c.away && !c.bot);   // a person-played character (held by its player or by the DM's seat) is who the bots follow; bots never explore ahead of one (run 6 friction 001)
   const stop = settled(g); if (state.stopped && !stop) state.asked = {};   // told to keep exploring: every spot may be searched again
   state.stopped = stop;
+  if (!humans && searchBodies(t, g, pd, state, mine, opts, now, rng)) return;   // PD-469: the fallen first, then on
   if (stop && !humans) return;   // three quiet rounds: the bots wait for the DM (PD-364)
   if (!humans && mine.length && !g.enc.queue.length && now - (state.quiet || now) > (opts.exploreAfter ?? 2500) && !state.exploring) {
     const x0 = exploreWho(g, mine, y => meOf(g, y, pd), new Set([...Object.keys(state.took || {}).map(x => x.slice(x.indexOf('>') + 1)), ...leftCaptives(t)]), leftDoors(t)), k = x0.key, plan2 = x0.plan, asked = state.asked || (state.asked = {});

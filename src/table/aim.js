@@ -5,7 +5,8 @@ import { isAlly } from './npc.js';
 import { activeKey } from './encounter.js';
 import { nameOf } from './now.js';
 import { takeOverOf, members, memberCard } from './partyrow.js';
-import { lootDo, doorDo, condPick } from './encpane.js';
+import { lootDo, doorDo, condPick, searchDo } from './encpane.js';
+import { openBodies } from './bodies.js';
 import { hpControl, openHp } from './hppane.js';
 import { host } from './host.js';
 import { openSheet } from './sheets.js';
@@ -38,6 +39,8 @@ export function aimButtons({ t, g, me, isDM, $, aim, mine }) {
     }
     if (q.door) { const r = doorDo(t, g, k, q.x, q.y, isDM); if (!r) return [go, let_go()];
       return [b(r.act === 'open' ? 'Open' : r.act === 'close' ? 'Close' : 'Unlock', () => { r.run(); aim.clear(); }, { class: 'primary', ...off(r.why) }), go, let_go()]; }
+    if (q.body) { const x = openBodies(g).find(o => o.id === q.body); if (!x) return null; const r = searchDo(t, g, x, k, isDM);   // PD-469
+      return [b('Search the body', () => { r.run(); aim.clear(); }, { class: 'primary', ...off(r.why) }), go, let_go()]; }
     const l = (g.loot || []).find(x => x.id === q.loot); if (!l) return null;
     const act = lootDo(t, g, l, k, me, isDM), looking = (g.exams || []).some(x => x.item === l.id), dead = l.kind === 'npc' && l.ds && l.ds.st === 'dead';
     return [dead ? null : b(l.kind === 'npc' ? 'Free' : 'Take it', () => { act.run(); aim.clear(); }, { class: 'primary', ...off(act.why) }),
