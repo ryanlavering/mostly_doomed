@@ -1,6 +1,6 @@
 /* PD-425: asking the DM first, on screen. askFirst() stands before a player's action; tickAllow() runs the countdown on the DM's device and carries out the answer on the asker's;
    renderAllow() is the card in the strip; allowSettings() the DM's "Advanced table rules". Rules: src/table/allow.js. */
-import { ruleOf, pending, counting, dmCall, callText, cleanAllow, healRule, HEALS, HOUSE, houseRule, TYPES, MODES, SECS_MAX, WHY_MAX, SWITCHED_OFF } from './allow.js';
+import { ruleOf, pending, counting, dmCall, callText, cleanAllow, healRule, HEALS, HOUSE, houseRule, bodyRule, BODIES, TYPES, MODES, SECS_MAX, WHY_MAX, SWITCHED_OFF } from './allow.js';
 import { nameOf } from './now.js';
 import { stripNote } from './nowpane.js';
 import { RES, resText } from './result.js';
@@ -142,6 +142,7 @@ export function allowSettings({ t, g, $ }) {
     $('label', { class: 'row' }, $('span', {}, 'Results in a fight'), sel('Results in a fight', Object.entries(RES), c.res, v => put({ res: v }))),
     $('label', { class: 'row' }, $('span', {}, 'When a monster heals, players see'), sel('When a monster heals, players see', Object.entries(HEALS), healRule(g), v => put({ heal: v }))),
     ...Object.entries(HOUSE).map(([id, r]) => $('label', { class: 'row' }, $('span', {}, r.name), sel(r.name, Object.entries(r.opts), houseRule(g, id), v => put({ [id]: v })))),
+    $('label', { class: 'row' }, $('span', {}, 'Searching bodies'), sel('Searching bodies', Object.entries(BODIES), bodyRule(g), v => put({ body: v }))),
     ...Object.entries(TYPES).map(([id, ty]) => $('div', { class: 'allowrow' }, $('b', {}, ty.name), ...[['free', 'Exploring'], ['fight', 'In a fight']].map(([w, l]) => $('label', {}, l + ' ', sel(`${ty.name}: ${l.toLowerCase()}`, modes, c.rules[id][w], v => put({ rules: { ...c.rules, [id]: { ...c.rules[id], [w]: v } } }), !c.on))))),
     $('small', { class: 'muted' }, 'Bots, monsters and your own characters are never asked about, nor are death saves and reactions. A written request to you always waits.'));
 }

@@ -55,6 +55,10 @@ import { host } from '../table/host.js';
 import { lockBonus, cleanDc, dcAt, lockPart, lockStep, LOCK_STEP_KEY } from '../table/locks.js';
 import { entryPart, MAX_ENTRIES } from './entries.js';
 import { deadTag } from '../table/dead.js';
+import { openBodies, atBody } from '../table/bodies.js';
+import { bodyRule } from '../table/allow.js';
+/** PD-469: where a monster fell. */
+function drawBody(x, b, C) { const n = b.sz * C, cx = b.x * C + n / 2, cy = b.y * C + n / 2, r = C * .2; x.save(); x.globalAlpha = b.done ? .35 : .9; x.lineCap = 'round'; for (const [w, c] of [[C * .16, '#000'], [C * .08, '#cfc6b0']]) { x.lineWidth = w; x.strokeStyle = c; x.beginPath(); x.moveTo(cx - r, cy - r); x.lineTo(cx + r, cy + r); x.moveTo(cx + r, cy - r); x.lineTo(cx - r, cy + r); x.stroke(); } x.restore(); }
 const keyName = (g, key) => key[0] === 'c' ? (((Object.values(g.cards).find(c => c.card.cid === key.slice(2)) || {}).card || {}).name || '?') + deadTag(g, key) : key.slice(2);
 const tokenFor = (g, key) => key[0] === 'c' ? (Object.values(g.cards).find(c => c.card.cid === key.slice(2)) || {}).token : g.tokens[key];
 const bgImgs = new Map();
@@ -309,8 +313,8 @@ export function publishMap(t, g) {
   if (isEditing(t)) return;   // PD-458: the players get the changes at Done, not stroke by stroke
   if (!st.local) st.local = loadLocal(t);
   if (!st.local) return;
-  const p = projectMap({ ...st.local, sight: !!g.enc && sightOn() }), sig = p.enc + '|' + p.label + '|' + (p.sight ? 's' : '') + '|' + (p.bg ? p.bg.hash : '') + (p.mood ? '|' + JSON.stringify(p.mood) : '');
-  if (sig !== st.localSig) { st.localSig = sig; t.submit('g/map', p); }
+  const p = projectMap({ ...st.local, sight: !!g.enc && sightOn() }), sig = p.enc + '|' + p.label + '|' + (st.local.fresh ? 'new' : '') + (p.sight ? 's' : '') + '|' + (p.bg ? p.bg.hash : '') + (p.mood ? '|' + JSON.stringify(p.mood) : '');
+  if (sig !== st.localSig) { st.localSig = sig; if (t.submit('g/map', st.local.fresh ? { ...p, fresh: true } : p) && st.local.fresh) { delete st.local.fresh; st.localSig = sig.replace('|new', '|'); } }   // PD-469: another map: the old bodies are gone
 }
 
 let dimSig = '', dimSet = new Set();
@@ -505,6 +509,7 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = false }
     if (st.from && painter()) { x.fillStyle = '#ffd16699'; for (const p of shapeSet()) x.fillRect(p.x * C + 2, p.y * C + 2, C - 4, C - 4); }
     if (st.sel && st.dest && st.dest.path) { x.fillStyle = '#7cc4ff66'; for (const p of st.dest.path) x.fillRect(p.x * C + 3, p.y * C + 3, C - 6, C - 6); }
     for (const l of L.rewards ? g.loot || [] : []) { const cx = l.x * C + C / 2, cy = l.y * C + C / 2; x.save(); x.fillStyle = l.kind === 'npc' ? '#9ad1ff' : '#ffd166'; x.strokeStyle = '#000'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(cx, cy - C * .32); x.lineTo(cx + C * .28, cy); x.lineTo(cx, cy + C * .32); x.lineTo(cx - C * .28, cy); x.closePath(); x.fill(); x.stroke(); x.fillStyle = '#000'; x.font = `700 ${C * .3}px system-ui`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(l.kind === 'npc' ? 'N' : '$', cx, cy); x.restore(); }
+    for (const b of L.rewards && bodyRule(g) !== 'off' ? g.bodies || [] : []) if (seen(g.map, b)) drawBody(x, b, C);   // PD-469: a quiet mark, under the tokens
     mo.note(t, view.game); const HD = haloData(), bars = [], moving = [];   // PD-455: a token is drawn where it has got to, not where the state already has it
     for (const [key, p] of mo.withStruck(tokens, g.map, g.pos)) {
       if (!L[tokenLayer(key)]) continue;
@@ -671,9 +676,10 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = false }
     if (hit && !mine(hit[0]) && !(st.dest && st.dest.x === c.x && st.dest.y === c.y)) { st.peek = hit[0]; st.sel = st.dest = null; return redo(); }   // tapping someone else's token tells you who it is and what is on them
     if (hit && st.sel === hit[0] && c.x === g.pos[hit[0]].x && c.y === g.pos[hit[0]].y) { st.dest = null; return redo(); }   // a second tap on the chosen token keeps it (P23-2 a: it counted as a move of 0 ft, and the choice was gone)
     /* PD-462: a door or a reward is aimed at, not walked into. An open door out of reach is just floor. */
-    if (!hit && !moving) { const k = kindAt(g.map || m, c.x, c.y), loot = (g.loot || []).find(l => l.x === c.x && l.y === c.y), near = !!nearOf(c);
+    if (!hit && !moving) { const k = kindAt(g.map || m, c.x, c.y), loot = (g.loot || []).find(l => l.x === c.x && l.y === c.y), near = !!nearOf(c), body = openBodies(g).find(b => c.x >= b.x && c.x < b.x + b.sz && c.y >= b.y && c.y < b.y + b.sz);
       if (loot) { st.thing = { x: c.x, y: c.y, loot: loot.id }; st.dest = null; return redo(); }
-      if (k === 'D' || k === 'L' || (k === 'O' && near)) { st.thing = { x: c.x, y: c.y, door: k }; st.dest = null; if (k !== 'O') return redo(); } }
+      if (body) st.thing = { x: c.x, y: c.y, body: body.id };   // PD-469: aimed at, and still a square to walk to
+      else if (k === 'D' || k === 'L' || (k === 'O' && near)) { st.thing = { x: c.x, y: c.y, door: k }; st.dest = null; if (k !== 'O') return redo(); } }
     if (!st.sel && !hit) { const own = tokenMeant(g, me, isDM);   // a tap on a square with nothing chosen means the one whose move it is
       if (own && g.pos[own] && drawn(own)) { const no = blockReason(own); if (no) { st.hint = no; return redo(); } st.sel = own; } }
     if (st.sel && g.pos[st.sel]) {
@@ -705,7 +711,7 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = false }
   if (E) {
     const held = (i, k) => blocks(k) && !!(tokenAt({ x: i % m.w, y: Math.floor(i / m.w) }) || stagedAt({ x: i % m.w, y: Math.floor(i / m.w) }));
     const back = (fn, word) => { const r = fn(m, held); if (!r.ok) return; st.from = st.to = st.sel = null; bar.lockAt = null; st.hint = r.kept ? `${word}, except where a token is standing.` : word; saveLocal(t, m); redo(); };
-    const H = hist.historyOf(m), ctx = { $, t, m, redo, close: () => { bar.sheet = null; redo(); }, say: x => { st.hint = x; }, change, swap: next => { hist.swap(m, next); st.from = st.to = st.sel = null; st.placeKey = ''; saveLocal(t, m); },
+    const H = hist.historyOf(m), ctx = { $, t, m, redo, close: () => { bar.sheet = null; redo(); }, say: x => { st.hint = x; }, change, swap: next => { hist.swap(m, next); m.fresh = true; st.from = st.to = st.sel = null; st.placeKey = ''; saveLocal(t, m); },
       dark: (map, from) => Object.assign(litFrom(map, [{ x: from[0], y: from[1] }]), { wantSight: true }), pictured: hash => bgImgs.delete(hash) };
     const lock = bar.lockAt && m.cells[bar.lockAt.split(',')[1] * m.w + +bar.lockAt.split(',')[0]] === 'L' ? { at: bar.lockAt, map: cleanDc(m.lockDc), value: String((m.lockDcs || {})[bar.lockAt] || ''), set: v => { setLock(ctx, bar.lockAt, v); redo(); } } : null;
     const help = toolHelp({ placeKey: st.placeKey, picked: st.sel ? keyName(g, st.sel) : '', from: shaping() ? st.from : null });
@@ -777,7 +783,8 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = false }
   /* a foe aimed at on your own turn is the target: the line under the log speaks of it */
   const target = !!(st.peek && g.pos[st.peek] && g.enc && g.enc.phase === 'combat' && activeKey(g) && (st.peek[0] === 'm') !== (activeKey(g)[0] === 'm') && plays(g, activeKey(g), me, { isDM, autoMon: autopilotOn(g) }) === 'me');
   { const k = st.sel || (target ? null : st.peek); if (k && g.pos[k]) { const l = condsFor(k), how = k[0] === 'm' ? about(k).hp : ''; if (st.peek || l.length) info.push($('p', { class: 'muted' }, `${keyName(g, k)}: ${l.length ? l.join(', ') : 'no conditions'}.${how ? ` ${how[0].toUpperCase()}${how.slice(1)}.` : ''}`)); } }
-  if (st.thing) { const q = st.thing, l = q.loot && (g.loot || []).find(x => x.id === q.loot);
+  if (st.thing && st.thing.body) { const b = openBodies(g).find(x => x.id === st.thing.body); if (!b) st.thing = null; else info.push($('p', {}, `The body of ${b.key.slice(2)}${g.pos && Object.keys(g.pos).some(k => k[0] === 'c' && atBody(g.pos[k], b)) ? '.' : ', out of reach.'}`)); }
+  if (st.thing && !st.thing.body) { const q = st.thing, l = q.loot && (g.loot || []).find(x => x.id === q.loot);
     if (q.loot && !l) st.thing = null; else { const kind = q.door ? kindAt(g.map || m, q.x, q.y) : '', near = !!nearOf(q), what = q.door ? ({ D: 'A closed door', O: 'An open door', L: 'A locked door' })[kind] : `${l.kind === 'npc' ? 'Captive' : 'Reward'}: ${l.label}`;
       if (!what) st.thing = null; else info.push($('p', {}, `${what}${near ? '.' : ', out of reach.'}${l && l.fact ? ' ' + l.fact : ''}`)); } }
   if (st.hint) info.unshift($('p', { class: 'muted' }, st.hint));

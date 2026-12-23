@@ -1,4 +1,5 @@
 /* PD-342 E3: the Encounter card for the table drawer: start, free-movement queue, initiative, turns, end. Pure view over g.enc (see encounter.js). */
+import { openBodies, searchWhy } from './bodies.js';
 import { undoPoint } from './undo.js';
 import { nextName, namesInUse } from '../map/newmon.js';
 import { activeKey, combatants, isOut, isLost } from './encounter.js';
@@ -8,7 +9,7 @@ import { hpControl, hpOf, hpBar } from './hppane.js';
 import { healNow, rollDice, entryOf } from './botrun.js';
 import { askCheck } from './triespane.js';
 import { askFirst, offWhy } from './allowpane.js';
-import { ruleOf } from './allow.js';
+import { ruleOf, bodyRule } from './allow.js';
 import { stanceWords, stanceOf } from './stance.js';
 import { TABLE_CONDS, marksOn } from './conds.js';
 import { takeRest } from './restpane.js';
@@ -187,6 +188,8 @@ export function renderEnc({ table: t, g, me, isDM, $ }) {
   const lootRows = (g.loot || []).map(l => { const k = near(l); return $('div', { class: 'prow fight', 'data-loot': l.id }, $('div', { class: 'nm' }, `${l.kind === 'npc' ? 'Captive' : 'Reward'}: ${l.label}`, l.fact ? $('div', { class: 'st' }, l.fact) : l.known ? $('div', { class: 'st' }, 'looked over') : l.kind === 'npc' ? $('div', { class: 'st' }, 'not looked over yet') : null,
     l.kind === 'npc' && (isDM || vitals(l).hp.cur < 1) ? $('div', { class: 'st', 'data-vitals': '' }, vitalWords(vitals(l))) : null),
     k ? $('div', { class: 'row' }, !openLook(l) ? $('button', { class: 'small', onclick: () => t.submit('g/exam', { id: l.id, key: k }) }, l.known ? 'Look closer' : 'Examine') : null, isDead(l) ? null : freeBtn(l, k)) : $('span', { class: 'st' }, 'not within reach')); });
+  const bodyRows = openBodies(g).map(b => { const k = mineTok.find(x => searchWhy(g, b, x) !== null); if (!k) return null; const r = searchDo(t, g, b, k, isDM);   // PD-469
+    return $('div', { class: 'prow fight', 'data-body': b.id }, $('div', { class: 'nm' }, `Body: ${b.key.slice(2)}`), $('div', { class: 'row' }, $('button', Object.assign({ class: 'small', title: r.title, onclick: r.run }, r.why ? { disabled: '' } : {}), 'Search the body'))); }).filter(Boolean);
   const foundRows = (g.found || []).slice(-4).map(f => $('div', { class: 'st' }, `${f.by || 'Someone'} ${f.kind === 'npc' ? 'freed' : 'took'} ${f.label}`));
   const takeOver = k => {   // PD-452: watching, one tap makes a character yours and one gives it back; it counts from their next step
     const c = isDM && k[0] === 'c' && Object.values(g.cards).find(x => !x.away && x.seat && 'c:' + x.card.cid === k); if (!c || isGone(g, k)) return null;
@@ -219,7 +222,7 @@ export function renderEnc({ table: t, g, me, isDM, $ }) {
   }
   if (e.phase === 'free' && e.report) kids.push($('p', { class: 'muted', role: 'status' }, `Encounter over after ${e.report.rounds} round${e.report.rounds === 1 ? '' : 's'}: ${e.report.foes.join(', ')} down or fled${e.report.party ? `; ${e.report.party} of the party fell` : ''}.`));
   if (isDM) kids.push(...orphanRows(t, g, $));
-  kids.push(...allyRows, ...lootRows, ...foundRows);
+  kids.push(...allyRows, ...lootRows, ...bodyRows, ...foundRows);
   if (isDM) kids.push(...nextMapRow({ t, g, $ }));
   return $('div', { class: 'card', 'data-key': 'enc' }, ...kids);
 }
@@ -257,6 +260,11 @@ export function renderFx({ table: t, g, me, isDM, pd, $ }) {
 /** The same line several times in a row is told once, with how often. */
 export const tellTimes = msgs => msgs.reduce((out, m) => { const o = out[out.length - 1]; if (o && o.m === m) o.n++; else out.push({ m, n: 1 }); return out; }, []).map(({ m, n }) => n > 1 ? `${m} (${n} times)` : m);
 /** PD-346: doors next to my characters (open, close, try the lock) and a search for secret doors; the DM's device settles each request. */
+/** PD-469: searching body `b` as `k`: {label, why, title, run}. */
+export function searchDo(t, g, b, k, isDM) {
+  const no = searchWhy(g, b, k), why = no === null ? 'Out of reach' : no || offWhy(g, 'object', isDM), pay = g.enc && g.enc.phase === 'combat' && bodyRule(g) !== 'free';
+  return { label: pay ? 'Search (action)' : 'Search', why, title: why || (pay ? 'Uses the action' : ''), run: () => askFirst(t, { type: 'object', key: k, text: `${nameOf(g, k)}: search the body of ${b.key.slice(2)}` }, () => { undoPoint(t, 'loot', 'search', k); t.submit('g/search', { id: b.id, key: k }); }) };
+}
 /** Taking a reward, or freeing a captive, as `k` who stands next to it: {label, why, title, run}. In a fight a captive is freed on the turn of one next to them, with the action (PD-363). */
 export function lootDo(t, g, l, k, me, isDM) {
   const e = g.enc, mineTok = Object.keys(g.pos).filter(x => x[0] === 'c' && (isDM || mineKey(g, me, x)));

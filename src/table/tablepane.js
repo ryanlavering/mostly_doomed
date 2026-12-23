@@ -16,6 +16,7 @@ import { renderSceneRoll, sceneDone, SCENE_CSS } from './scenepane.js';
 import { renderEnc, encRules, renderFx, renderDoors, rollInitiative, tickEntry, tickTracker, autopilotOn, nextMapRow } from './encpane.js';
 import { renderXp, tickFx, tickAward } from './xppane.js';
 import { tickLoot } from './loot.js';
+import { tickBodies } from './bodies.js';
 import { renderRest, renderRestOffer, renderHitDice, tickRest } from './restpane.js';
 import { renderBurst, tickBurst, isBurst } from './burstpane.js';
 import { toWrap, levelRows, renderWrap } from './wrap.js';
@@ -364,6 +365,7 @@ function tick() {
   if (dm === me) { tickTracker(table, g); tickEntry(table, g); const rk = g.enc && g.enc.phase === 'combat' ? g.enc.round : 0; if (rk && rk !== last.autoRound) { last.autoRound = rk; try { autoSnapshot(table, g); } catch {} } else if (!rk) last.autoRound = 0; }
   if (dm === me) tickPops(table, g, pd()); else forgetPops();
   showDice(table, g, dm === me && !playerViewOn(table)); showPops(table, g, dm === me);
+  if (dm === me) tickBodies(table, table.view().game, pd());   // PD-469: what a searched body held
   if (dm === me && resolveDoors(table, g)) table.emit('state');   // PD-346: doors opened, closed, unlocked or found
   if (dm === me && autoReveal(table, g)) table.emit('state');   // PD-345: sight reveals the map first, then what stood in it
   if (dm === me && !waits(table) && lurkTick(table, g, { auto: autopilotOn(g) })) table.emit('state');   // PD-348.23: monsters out of the party's sight live on this device only
