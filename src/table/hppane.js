@@ -15,6 +15,12 @@ export function hpOf(g, k, pd, me, isDM) {
   if (isMonsterKey(k)) { const r = isDM && rowOf(k, pd); return r && r.hp ? { cur: r.hp.cur, max: r.hp.max } : null; }
   const ch = sheetOf(g, k, pd, me, isDM), e = entryOf(g, k), hp = ch && ch.hp ? { max: ch.hp.max, cur: ch.hp.cur ?? ch.hp.max } : e && e[1].card.hp; return hp && hp.max ? hp : null;
 }
+/** PD-429: how full a row's background is and which colour: green above half, amber at half or less, red at a quarter or less. */
+export function hpBar(hp) {
+  if (!hp || !(hp.max > 0)) return null;
+  const f = Math.max(0, Math.min(1, hp.cur / hp.max));
+  return { pct: Math.round(f * 100), tone: f > 0.5 ? 'ok' : f > 0.25 ? 'half' : 'low' };
+}
 export const mayChange = (g, k, me, isDM) => isDM || (k[0] === 'c' && !!g.cards[me] && g.cards[me].card.cid === k.slice(2));
 /** Apply `n` damage or healing. Returns the line for the event list, or '' when nothing was done. With `tell`, damage that fells somebody is told through it before the fall itself, and nothing is returned. */
 export function changeHp(t, g, k, kind, n, pd, isDM, tell = null) {

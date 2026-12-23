@@ -3,7 +3,7 @@ import { nextName, namesInUse } from '../map/newmon.js';
 import { activeKey, combatants, isOut, isLost } from './encounter.js';
 import { host } from './host.js';
 import { lockBonus } from './locks.js';
-import { hpControl, hpOf } from './hppane.js';
+import { hpControl, hpOf, hpBar } from './hppane.js';
 import { applyEffect, rollDice } from './botrun.js';
 import { askCheck } from './triespane.js';
 import { stanceWords, stanceOf } from './stance.js';
@@ -192,7 +192,8 @@ export function renderEnc({ table: t, g, me, isDM, $ }) {
     kids.push($('p', { class: 'muted' }, isDM ? 'Rolling initiative for the party and the monsters in view…' : 'The DM is rolling initiative.'));
   } else {
     const act = e.order[e.turn], mine = isDM || mineKey(g, me, act), u = e.acts[act] || {};
-    for (const k of e.order) { const [hpb, hpe] = hpControl({ table: t, g, me, isDM, pd: host(), $ }, k); kids.push($('div', { class: 'prow fight' + (k === act ? ' act' : '') + (e.down[k] ? ' away' : '') }, $('div', { class: 'nm' }, who(k), isLost(e, k) && !e.down[k] ? $('span', { class: 'chip', 'data-lost': '' }, 'out of sight') : null, ...stanceWords(g, k).map(w => $('span', { class: 'chip', 'data-stance': '' }, w))), $('span', { class: 'st' }, String(e.init[k])), hpb,
+    for (const k of e.order) { const [hpb, hpe] = hpControl({ table: t, g, me, isDM, pd: host(), $ }, k); const bar = hpBar(hpOf(g, k, host(), me, isDM));
+      kids.push($('div', { class: 'prow fight' + (k === act ? ' act' : '') + (e.down[k] ? ' away' : ''), ...(bar ? { 'data-bar': bar.tone, style: `--hpf:${bar.pct}%` } : {}) }, $('div', { class: 'nm' }, who(k), isLost(e, k) && !e.down[k] ? $('span', { class: 'chip', 'data-lost': '' }, 'out of sight') : null, ...stanceWords(g, k).map(w => $('span', { class: 'chip', 'data-stance': '' }, w))), $('span', { class: 'st' }, String(e.init[k])), hpb,
       isDM && !e.down[k] && !(g.dying && g.dying[k]) ? condPick({ t, g, $ }, k) : null,
       isDM && !e.down[k] ? $('button', { class: 'small', onclick: () => { const r = k[0] === 'm' && (((host() || {}).bag || {}).init || {}).rows, row = (r || []).find(x => x.name === k.slice(2)); t.submit('g/down', { key: k, ...(row && row.hp && row.hp.cur > 0 ? { fled: true } : {}) }); } }, k[0] === 'm' ? 'Down / fled' : 'Down') : null)); if (hpe) kids.push(hpe); }
     if (isDM) { const hid = lurkers(g); if (hid.length) kids.push($('p', { class: 'muted', 'data-lurkers': '' }, 'Only you see these. They hear the party and take their turns unseen:'), ...hid.map(x => $('div', { class: 'prow fight' }, $('div', { class: 'nm' }, x.key.slice(2), $('span', { class: 'chip' }, 'hidden')), x.acted >= e.round ? $('span', { class: 'st' }, 'has acted this round') : null, $('span', { class: 'st' }, String(x.total))))); }   // P20-1 a
@@ -202,7 +203,7 @@ export function renderEnc({ table: t, g, me, isDM, $ }) {
     else kids.push($('p', { class: 'muted' }, `${who(act)} is up.`));
     if (isDM) {
       const auto = autopilotOn(g);
-      kids.push($('label', { class: 'row' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': 'Monster autopilot', onchange: ev => { try { localStorage.setItem('pd.table.automon', ev.target.checked ? '1' : '0'); } catch {} t.emit('state'); } }, auto ? { checked: '' } : {})), ' Monster autopilot (close in, keep range if archers, retreat when hurt)'));
+      kids.push($('label', { class: 'row autopilot' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': 'Monster autopilot', onchange: ev => { try { localStorage.setItem('pd.table.automon', ev.target.checked ? '1' : '0'); } catch {} t.emit('state'); } }, auto ? { checked: '' } : {})), $('span', {}, 'Monster autopilot (close in, keep range if archers, retreat when hurt)')));
       kids.push($('button', { class: 'small', onclick: () => endEncounter(t, g) }, 'End encounter'));
     }
   }

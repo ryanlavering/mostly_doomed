@@ -1,7 +1,7 @@
 // PD-357: HP from the table in three taps or fewer, through the sheet's own rules.
 import { test, expect } from './helpers/app.mjs';
 import { twoPlayers, until } from './helpers/table.mjs';
-import { changeHp, hpOf } from '../src/table/hppane.js';
+import { changeHp, hpOf, hpBar } from '../src/table/hppane.js';
 import { orphans } from '../src/table/encpane.js';
 
 const setup = (cards, extra = {}) => { const sent = [], row = { name: 'Orc 1', hp: { cur: 10, max: 15 } }, ch = { id: 'a', name: 'Vex', hp: { cur: 5, max: 9 } };
@@ -21,6 +21,9 @@ test('@quick the DM changes anyone: sheet here, sheet elsewhere, monster, ally; 
   changeHp(s.t('dm'), s.g, 'n:Bram', 'heal', 4, s.pd, true); expect(s.sent.at(-1)).toEqual(['g/npc', { key: 'n:Bram', heal: 4 }]);
   s = setup(cards); expect(changeHp(s.t('p2'), s.g, 'm:Orc 1', 'damage', 4, s.pd, false)).toBe(''); expect(changeHp(s.t('p2'), s.g, 'c:a', 'heal', 4, s.pd, false)).toBe(''); expect(s.sent).toEqual([]);
   expect(hpOf(s.g, 'm:Orc 1', s.pd, 'p2', false)).toBeNull(); for (const n of [0, -3, 1.5, 5000, NaN]) expect(changeHp(s.t('dm'), s.g, 'c:a', 'damage', n, s.pd, true)).toBe('');
+});
+test('@quick the row bar is green above half, amber at half or less, red at a quarter or less, and absent without numbers', () => {
+  expect(hpBar({ cur: 20, max: 20 })).toEqual({ pct: 100, tone: 'ok' }); expect(hpBar({ cur: 11, max: 20 }).tone).toBe('ok'); expect(hpBar({ cur: 10, max: 20 }).tone).toBe('half'); expect(hpBar({ cur: 5, max: 20 }).tone).toBe('low'); expect(hpBar({ cur: -3, max: 20 })).toEqual({ pct: 0, tone: 'low' }); expect(hpBar(null)).toBeNull();
 });
 test('@quick a monster taken out of the tracker is offered for removal from the map; one that never had a row is not (run 15, 004)', () => {
   const g = { pos: { 'm:Wolf': {}, 'm:Loose': {}, 'm:Orc': {}, 'c:a': {} }, enc: { down: {} } }, rows = [{ name: 'Wolf' }, { name: 'Orc' }];
@@ -43,5 +46,11 @@ test('on a phone: tap the HP, type, tap Heal; a half-typed number survives a red
   await page.locator('#tabledrawer [data-hp="m:Orc 1"]').click(); await page.locator('#tabledrawer [data-hpedit] input').fill('6');
   await expect(async () => { await page.locator('#tabledrawer [data-hpedit]').scrollIntoViewIfNeeded({ timeout: 1000 }); await page.screenshot({ path: 'test-results/shots/hp-edit-390.png' }); }).toPass();
   await page.locator('#tabledrawer [data-hpedit]').getByRole('button', { name: 'Damage' }).click(); await expect(page.locator('#tabledrawer [data-hp="m:Orc 1"]')).toHaveText('9/15 HP');
-  await until(page, () => window.__pdTable.view().game.elog.includes('Orc 1 takes 6 damage.')); expect(await page.evaluate(() => { const d = document.querySelector('#tabledrawer'); return d.scrollWidth <= d.clientWidth; })).toBe(true);
+  await until(page, () => window.__pdTable.view().game.elog.includes('Orc 1 takes 6 damage.')); 
+  const orc = p => p.locator('#tabledrawer .prow.fight', { hasText: 'Orc 1' }).first();
+  await expect(orc(page)).toHaveAttribute('data-bar', 'ok'); await expect(orc(page)).toHaveAttribute('style', /--hpf:60%/); await expect(orc(b)).not.toHaveAttribute('data-bar', /./);   // players see no bar on a monster
+  await expect(orc(page)).toHaveCSS('background-image', /linear-gradient/);
+  await orc(page).scrollIntoViewIfNeeded(); await page.screenshot({ path: 'test-results/shots/pd429-bars-390.png' });
+  await page.setViewportSize({ width: 1280, height: 800 }); await orc(page).scrollIntoViewIfNeeded(); await page.screenshot({ path: 'test-results/shots/pd429-bars-desktop.png' });
+  expect(await page.evaluate(() => { const d = document.querySelector('#tabledrawer'); return d.scrollWidth <= d.clientWidth; })).toBe(true);
 });
