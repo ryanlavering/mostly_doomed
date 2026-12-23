@@ -11,7 +11,7 @@ import { doHand } from './hands.js';
 import { resultOn, resText } from './result.js';
 import { dmCall } from './allow.js';
 import { areaFor } from './burst.js';
-import { newMem, freeMove, explorePlan } from './botfree.js';
+import { newMem, freeMove, exploreWho } from './botfree.js';
 import { activeKey, isMonsterKey, tidOf, settled, combatants, isOut, reactionSpent, isLost } from './encounter.js';
 import { reactorsFor } from './pd-game.js';
 import { provokes } from '../map/oa.js';
@@ -360,7 +360,7 @@ function tickFree(t, g, pd, state, opts) {
   state.stopped = stop;
   if (stop && !humans) return;   // three quiet rounds: the bots wait for the DM (PD-364)
   if (!humans && mine.length && !g.enc.queue.length && now - (state.quiet || now) > (opts.exploreAfter ?? 2500) && !state.exploring) {
-    const k = mine[0], plan2 = explorePlan(g, k, meOf(g, k, pd), new Set(Object.keys(state.took || {}).map(x => x.slice(x.indexOf('>') + 1)))), asked = state.asked || (state.asked = {});
+    const x0 = exploreWho(g, mine, y => meOf(g, y, pd), new Set(Object.keys(state.took || {}).map(x => x.slice(x.indexOf('>') + 1)))), k = x0.key, plan2 = x0.plan, asked = state.asked || (state.asked = {});
     if (!plan2 && isDM && !(g.exams || []).some(x => x.st === 'ask' || x.st === 'roll')) t.submit('g/idle', { done: true });   // nothing left to find here
     if (plan2 && plan2.door) { const tag = k + plan2.door.act + plan2.door.x + plan2.door.y; if (!asked[tag] || now - asked[tag] > 6000) { asked[tag] = now; state.quiet = now; t.submit('g/dreq', { key: k, ...plan2.door }); } }   // a door in the way: ask to open it or try the lock
     else if (plan2 && plan2.search) { const p = g.pos[k], tag = 'search' + p.x + ',' + p.y; if ((asked[tag] || 0) < 3 && now - (asked.last || 0) > 6000) { asked[tag] = (asked[tag] || 0) + 1; asked.last = now; state.quiet = now; t.submit('g/dreq', { key: k, act: 'search' }); } else if ((asked[tag] || 0) >= 3 && isDM && !(g.dreq || []).length) t.submit('g/idle', { done: true }); }   // nowhere left to go: look for a secret door (three tries a spot)

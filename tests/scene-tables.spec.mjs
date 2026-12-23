@@ -48,3 +48,12 @@ test('@quick the trouble sets the scene: always on open floor, within the budget
       if (T.id === 'wounded') expect(at(l.npc), tag).toBeLessThanOrEqual(6);
     } }
 });
+
+// PD-452: watching stalls when the party's explorer stands behind the others in a passage one square wide.
+test('@quick whoever is in front goes on when the first explorer cannot step past the others', async () => {
+  const { exploreWho, explorePlan } = await import('../src/table/botfree.js'), { setKind } = await import('../src/map/grid.js');
+  const m = makeMap(12, 3); for (let x = 0; x < 12; x++) { setKind(m, x, 0, 's'); setKind(m, x, 2, 's'); } setKind(m, 0, 1, 's'); setKind(m, 4, 1, 'D'); for (let x = 5; x < 12; x++) setKind(m, x, 1, 'u');
+  const g = { map: m, pos: { 'c:a': { x: 1, y: 1, sz: 1 }, 'c:b': { x: 2, y: 1, sz: 1 }, 'c:c': { x: 3, y: 1, sz: 1 } }, loot: [], cards: {}, enc: { phase: 'free', queue: [], down: {} }, mode: {} };
+  expect(explorePlan(g, 'c:a', { speed: 30 })).toEqual({ path: [], door: null, search: false });   // what stood still
+  expect(exploreWho(g, ['c:a', 'c:b', 'c:c'], () => ({ speed: 30 }), new Set())).toEqual({ key: 'c:c', plan: { path: [], door: { x: 4, y: 1, act: 'open' }, search: false } });
+});

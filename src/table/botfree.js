@@ -87,5 +87,12 @@ export function explorePlan(g, key, me, seen = new Set()) {   // `seen`: ids of 
   if (k === 0) { const c = best.path[0]; return {path: [], door: {x: c.x, y: c.y, act: real.cells[c.y * real.w + c.x] === 'D' ? 'open' : 'unlock'}, search: false}; }
   return {path: upTo(k < 0 ? best.path : best.path.slice(0, k), limit, oth, pos.sz), door: null, search: false};
 }
+/** PD-452: who explores and how: the first of the party who can get on. In a narrow passage the leader can stand behind the others with nowhere to step past them; whoever is in front goes then, or the party stood still for good.
+    A plan with nothing to do (no step, no door, no search) is nobody's. {key, plan}. */
+export function exploreWho(g, keys, meFor, seen) {
+  const plans = keys.map(k => ({key: k, plan: explorePlan(g, k, meFor(k), seen)})), first = plans[0];
+  if (!first || !first.plan) return first || null;
+  return plans.find(x => x.plan && (x.plan.path.length || x.plan.door)) || plans.find(x => x.plan && x.plan.search) || {key: first.key, plan: {path: [], door: null, search: true}};
+}
 /** The walk part only (null when there is nothing to walk). */
 export function exploreGoal(g, key, me) { const p = explorePlan(g, key, me); return p && p.path.length ? p.path : null; }

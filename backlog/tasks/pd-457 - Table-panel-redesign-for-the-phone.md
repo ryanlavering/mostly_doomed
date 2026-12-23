@@ -17,5 +17,7 @@ Owner, 2026-12-22: "We need a design agent specifically tasked with making all o
 
 Owner, same day: "Main screen is: map, action log (make simple to read! colors and icons?), party".
 
+Owner, 2026-12-23: "Pick up existing request (or new one) for map painting controls to be an actual pallet and toolbar, and hide them except in edit mode. Clean up all map edit tools into a clean toolbar that unfurls above map (when visible)."
+
 Design first (`docs/design/table-panel-mobile.md` and a mockup to tap through), owner review, then the build in stages.
 <!-- SECTION:DESCRIPTION:END -->
