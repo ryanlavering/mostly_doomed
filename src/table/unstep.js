@@ -31,7 +31,8 @@ export function noteStep(g, n, op) {
     return { ...n, step: { id, by: op.a, key, label: label.trim(), before, gone, made, merged, ...(op.k === 'g/hand' ? { hand: { item: d.item, act: d.act } } : {}) } };
   }
   if (!n.step) return n;
-  if (NEUTRAL.has(op.k)) return n;
+  // an op that leaves the step alone may still change what the step would put back (a hit that has since been applied to a sheet would land twice): then the offer ends
+  if (NEUTRAL.has(op.k) && ![...Object.keys(n.step.before), ...n.step.gone].some(k => k !== 'elog' && g[k] !== n[k])) return n;
   if (op.k === 'g/card') { const a = (g.cards || {})[op.a], b = (n.cards || {})[op.a]; if (a && b && same(a.card.hp, b.card.hp) && same(a.card.conds, b.card.conds)) return n; }   // a sheet published again with nothing hurt
   const { step: _s, ...rest } = n; return rest;
 }

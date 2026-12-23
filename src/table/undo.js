@@ -9,6 +9,7 @@ import { nameOf } from './now.js';
 import { stripNote } from './nowpane.js';
 import { host } from './host.js';
 
+const WAIT = 60000;   // a player's question to the DM: after this long without an answer (their page was loaded again) the player may ask again
 const KEEP = 10, SHOWN = 15000, REWIND = new Set(['over', 'rewind', 'map']);
 const ACTING = new Set(['move', 'hit', 'shot', 'crit', 'miss', 'spell', 'guard', 'door', 'turn']);
 let mem = blank('');
@@ -91,7 +92,7 @@ function apply(t, p) {
 }
 function ask(t, p) {
   const m = use(t); if (!t.whisper(dmOf(t.view()), { t: 'undo-ask', id: p.id })) return stripNote(t, 'The DM is not connected: nothing was taken back.');
-  m.asked = p.id; t.emit('state');
+  m.asked = p.id; m.shown.delete(p.id); setTimeout(() => { if (m.asked === p.id) { m.asked = ''; stripNote(t, 'The DM has not answered: nothing was taken back.'); t.emit('state'); } }, WAIT); t.emit('state');
 }
 /** The whisper channel's undo messages. Returns true when it was one. */
 export function undoWhisper(t, from, d) {

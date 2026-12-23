@@ -37,6 +37,14 @@ test('@quick Dash, Dodge and End turn go back; a question in between is no bar',
   }
 });
 
+test('@quick a hit applied to a sheet after the step does not come back with it', () => {
+  let g = red(fight(), 'g/fx', { key: 'c:b', dmg: 3 }); const hit = g.fx.at(-1); expect(hit).toBeTruthy();
+  g = move(g, 2); expect(g.step.label).toBe('move');
+  expect(red(g, 'g/fxdone', { id: hit.id }, 'ben').step.label).toBe('move');   // the move never touched the hits: undo is still fine
+  const touched = { ...g, step: { ...g.step, before: { ...g.step.before, fx: g.fx } } }, after = red(touched, 'g/fxdone', { id: hit.id }, 'ben');
+  expect(after.fx).toEqual([]); expect(after.step).toBeUndefined();
+});
+
 test('@quick no offer after an opportunity attack, once the next creature acts, after a blow or new ground, for a bot, or while paused', () => {
   const near = fight({ orc: 2 }), away = red(near, 'g/move', { key: 'c:a', from: { x: 1, y: 1 }, path: [{ x: 1, y: 2 }, { x: 1, y: 3 }], tell: true }, 'ann');
   expect(away.oa.length).toBe(1); expect(away.step).toBeUndefined();
