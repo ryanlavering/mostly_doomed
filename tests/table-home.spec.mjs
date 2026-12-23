@@ -94,6 +94,6 @@ test('the menu has a way back to the dice, and the Table button brings the game 
   await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click(); await expect(page.locator('#tabledrawer [data-home]')).toBeVisible();
   await page.locator('[data-menubtn]').click(); const box = page.locator('#tabledrawer .hsheet'); await expect(box).toBeVisible();
   await box.locator('.shead').evaluate(h => { const f = (type, y) => h.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 7, pointerType: 'touch', clientX: 60, clientY: y })); f('pointerdown', 100); f('pointercancel', 120); f('pointerup', 260); }); await expect(box).toBeVisible();
-  const way = page.getByRole('button', { name: 'Back to the dice' }); expect((await way.boundingBox()).height).toBeGreaterThanOrEqual(40); await way.click(); await expect(page.locator('#tabledrawer')).toBeHidden();
+  const way = page.getByRole('button', { name: 'Back to the dice' }); await expect.poll(async () => (await way.boundingBox())?.height || 0).toBeGreaterThanOrEqual(40); await way.click(); await expect(page.locator('#tabledrawer')).toBeHidden();
   await page.click('#partybtn'); await expect(page.locator('#tabledrawer [data-home]')).toBeVisible(); await expect(box).toBeHidden();
 });
