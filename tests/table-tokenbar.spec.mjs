@@ -1,6 +1,6 @@
 // PD-442: in a fight each token has a small HP bar. The DM sees everyone's; players see characters', and of a monster only its health band, in three blocks.
 import { test, expect } from './helpers/app.mjs';
-import { twoPlayers, until } from './helpers/table.mjs';
+import { twoPlayers, until, createMap } from './helpers/table.mjs';
 import { tokenBar } from '../src/table/hppane.js';
 
 test('@quick a player gets a monster\'s band, never its hit points; nothing outside a fight or on the fallen', () => {
@@ -18,7 +18,7 @@ test('@quick a player gets a monster\'s band, never its hit points; nothing outs
 test('the bars follow the damage on both devices, and the badge is as big as its token asks', async ({ app, page, context }) => {
   const b = await twoPlayers(app, page, context); for (const p of [page, b]) await p.setViewportSize({ width: 1280, height: 1400 });
   await page.evaluate(() => localStorage.setItem('pd.table.automon', '0'));
-  await page.getByRole('button', { name: 'Create map' }).click(); await until(b, () => !!window.__pdTable.view().game.map);
+  await createMap(page); await until(b, () => !!window.__pdTable.view().game.map);
   await page.evaluate(() => { const t = window.__pdTable, pd = window.__pd; pd.bag.init = { round: 1, turn: 0, rows: [{ name: 'Orc 1', kind: 'npc', total: 0, ac: 12, hp: { cur: 15, max: 15 } }, { name: 'Ogre 1', kind: 'npc', total: 0, ac: 11, hp: { cur: 59, max: 59 } }] }; pd.save(); t.submit('g/place', { key: 'c:thorn', x: 1, y: 1 }); });
   const cv = p => p.locator('#tabledrawer canvas[data-map]');
   await expect(cv(page)).toHaveAttribute('data-bars', '');   // no fight yet

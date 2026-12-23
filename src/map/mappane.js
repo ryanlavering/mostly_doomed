@@ -4,25 +4,27 @@ import { stanceWords, standCost, slowed, stanceOf, helpless } from '../table/sta
 import { TABLE_CONDS, namesOn } from '../table/conds.js';
 import { originOk } from '../table/spells.js';
 import { designFog } from './provisional.js';
-import { PAINT_SHAPES, shapeCells, floodCells } from './shapes.js';
+import { shapeCells, floodCells } from './shapes.js';
 import { byDanger, nextName, namesInUse, rowOf } from './newmon.js';
 import * as hist from './undo.js';
+import { editOf, isEditing, setEdit, draftPos, commitPlan } from './editmode.js';
+import { editView, boardTool, isPaint, toolHelp, resetBar, ui as bar } from './editbar.js';
+import { wholeSheet, waysSheet, blankMap, setLock } from './wholemap.js';
 import { makeMap, setKind, kindAt, encode, decode, seen, blocks } from './grid.js';
 import { seenByAll, outOfSight } from './los.js';
 import { moodPart, seesOn, tintsOf } from './scenetables.js';
 import { notices, inEarshot, approach, dueRound } from './lurk.js';
 import { haloConds, colorMap, arcs } from './halo.js';
-import { findPath, doorInWay, stands, overlaps } from './path.js';
+import { findPath, doorInWay, stands, overlaps, fits } from './path.js';
 import { provokes } from './oa.js';
 import { reactorsFor } from '../table/pd-game.js';
-import { planPlace, planReveal, planFreeMove, refusal } from './actions.js';
+import { planPlace, planReveal, refusal } from './actions.js';
 import { projectMap, rowCid } from '../table/project.js';
 import { PAUSED } from '../table/pause.js';
 import { askFirst, offWhy, allowSettings } from '../table/allowpane.js';
 import { tokenMeant } from '../table/now.js';
 import { tidOf, reactionSpent, isOut, captives, isLost, activeKey } from '../table/encounter.js';
 import * as bgm from './bg.js';
-import { SAMPLES, CATEGORIES, sampleMap } from './samples.js';
 import { carriedBy, isAlly, plainName, foundAs } from '../table/npc.js';
 import { lettersFor } from '../table/initials.js';
 import { tokenBar } from '../table/hppane.js';
@@ -32,10 +34,9 @@ import { noteUnder } from './motiondraw.js';
 import { describeCell } from './describe.js';
 import { attachInspect, describing, setDescribing } from './inspect.js';
 import { cellsOf, targets, snap45, SHAPES, ABILITIES } from './template.js';
-import { layersFor, tokenLayer, layerControls, playerViewOn, leavePlayerView, renderPlayerView } from './layers.js';
+import { layersFor, tokenLayer, layerControls, layersOff, playerViewOn, leavePlayerView, renderPlayerView } from './layers.js';
 
 const COLORS = { o: '#2a2f3a', d: '#5a4a2a', s: '#0b0c0f', D: '#8a6a2a', L: '#9a3a3a', O: '#3f6a45', h: '#33506b', t: '#2b4560', w: '#1f4f7a', u: '#000' };
-const TOOLS = [['move', 'Move'], ['o', 'Floor'], ['s', 'Wall'], ['d', 'Rough'], ['w', 'Water'], ['D', 'Door'], ['O', 'Open door'], ['L', 'Locked'], ['h', 'Half cover'], ['t', '¾ cover'], ['reveal', 'Reveal'], ['hide', 'Hide'], ['secret', 'Secret door'], ['place', 'Place token'], ['remove', 'Remove token']];
 const HP_TONE = { ok: '#3fae5a', half: '#e0a02a', low: '#e0483a' };
 /** PD-442: a token's hit points as a small bar along its foot, sized with the token. A rough one (what players see of a monster) is three blocks. */
 function drawBar(x, b, left, top, r) {
@@ -44,12 +45,12 @@ function drawBar(x, b, left, top, r) {
   if (!b.of) { x.fillRect(X, Y, w, h); x.fillStyle = HP_TONE[b.tone]; if (b.f > 0) x.fillRect(X, Y, Math.max(1, Math.round(w * b.f)), h); return; }
   for (let i = 0; i < b.of; i++) { const a = Math.round((w + gap) * i / b.of), z = Math.round((w + gap) * (i + 1) / b.of) - gap; x.fillStyle = i < b.n ? HP_TONE[b.tone] : '#4a4f5c'; x.fillRect(X + a, Y, z - a, h); }
 }
-const st = { cell: 40, tool: 'move', sel: null, dest: null, placeKey: '', free: false, local: null, localSig: '', aim: null };
+const st = { cell: 40, tool: 'move', sel: null, dest: null, placeKey: '', local: null, localSig: '', aim: null };
 const imgs = new Map();
 const hueOf = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) % 360; return `hsl(${h} 50% 50%)`; };
 import { host } from '../table/host.js';
 import { lockBonus, cleanDc, dcAt, lockPart, lockStep, LOCK_STEP_KEY } from '../table/locks.js';
-import { entryPart } from './entries.js';
+import { entryPart, MAX_ENTRIES } from './entries.js';
 import { deadTag } from '../table/dead.js';
 const keyName = (g, key) => key[0] === 'c' ? (((Object.values(g.cards).find(c => c.card.cid === key.slice(2)) || {}).card || {}).name || '?') + deadTag(g, key) : key.slice(2);
 const tokenFor = (g, key) => key[0] === 'c' ? (Object.values(g.cards).find(c => c.card.cid === key.slice(2)) || {}).token : g.tokens[key];
@@ -91,16 +92,17 @@ const showMon = () => { try { return localStorage.getItem(SHOWMON) === '1'; } ca
 export const monsterWithheld = (g, r) => !!((st.local || !showMon()) && r && r.kind !== 'pc' && !rowCid(Object.values(g.cards || {}), r) && r.vis !== 'band' && r.vis !== 'exact' && !(g.pos && g.pos['m:' + r.name]) && !isLost(g.enc, 'm:' + r.name));
 export const noteWithheld = n => { const was = st.withheld; st.withheld = n; if (was !== n && st.onWithheld) setTimeout(st.onWithheld, 0); return n; };   // the note and the checkbox must appear without another change
 const rowLabel = (g, r) => { const id = rowCid(Object.values(g.cards), r), c = id && Object.values(g.cards).find(x => x.card.cid === id); return c ? c.card.name + deadTag(g, 'c:' + id) : r.name; };
-/** The DM's full map, from this device's storage. */
+/** PD-458: what edit mode holds back until Done: tokens moved, and whether the map that came in wants reveal by sight. */
+const draftPart = j => ({ ...(j.draft && typeof j.draft === 'object' && Object.keys(j.draft).length ? { draft: j.draft } : {}), ...(j.wantSight ? { wantSight: true } : {}) });
 /** The DM-local record exactly as stored (terrain, fog, hidden monsters, loot), for a snapshot; and its inverse. */
 export function rawLocal(t) { try { if (st.local) saveLocal(t, st.local); return localStorage.getItem(lsKey(t)); } catch { return null; } }
 export function putRawLocal(t, raw) { try { if (raw) localStorage.setItem(lsKey(t), raw); else localStorage.removeItem(lsKey(t)); } catch {} st.local = null; st.localSig = ''; }
 /** Forget this room's DM-local map record (terrain, hidden monsters, loot): Start over. */
-export function clearLocal(t) { try { localStorage.removeItem(lsKey(t)); } catch {} st.local = null; st.localSig = ''; }
+export function clearLocal(t) { setEdit(t, null); try { localStorage.removeItem(lsKey(t)); } catch {} st.local = null; st.localSig = ''; }
 /** The private initiative of hidden monsters, for one fight: {n: the fight, rolls: {key: {total, acted: the last round it acted in}}} (PD-348.23). */
 const lurkPart = j => j.lurk && typeof j.lurk === 'object' && j.lurk.rolls && typeof j.lurk.rolls === 'object' ? { lurk: { n: j.lurk.n | 0, rolls: j.lurk.rolls } } : {};
-export function loadLocal(t) { try { const j = JSON.parse(localStorage.getItem(lsKey(t))); if (j && j.enc) { const m = decode(j.enc); if (m) return { ...m, unrevealed: j.unrevealed || [], secret: j.secret || [], label: j.label || '', bg: j.bg || null, staged: j.staged || {}, loot: Array.isArray(j.loot) ? j.loot : [], hiddenRows: Array.isArray(j.hiddenRows) ? j.hiddenRows : [], autoPlaced: Array.isArray(j.autoPlaced) ? j.autoPlaced : [], losSeen: Array.isArray(j.losSeen) ? j.losSeen : [], ...lurkPart(j), ...lockPart(j), ...entryPart(j), ...moodPart(j) }; } } catch {} return null; }
-function saveLocal(t, m) { try { localStorage.setItem(lsKey(t), JSON.stringify({ enc: encode(m), unrevealed: m.unrevealed, secret: m.secret, label: m.label, bg: m.bg || null, staged: m.staged || {}, loot: m.loot || [], hiddenRows: m.hiddenRows || [], autoPlaced: m.autoPlaced || [], losSeen: m.losSeen || [], ...lurkPart(m), ...lockPart(m), ...entryPart(m), ...moodPart(m) })); } catch {} }
+export function loadLocal(t) { try { const j = JSON.parse(localStorage.getItem(lsKey(t))); if (j && j.enc) { const m = decode(j.enc); if (m) return { ...m, unrevealed: j.unrevealed || [], secret: j.secret || [], label: j.label || '', bg: j.bg || null, staged: j.staged || {}, loot: Array.isArray(j.loot) ? j.loot : [], hiddenRows: Array.isArray(j.hiddenRows) ? j.hiddenRows : [], autoPlaced: Array.isArray(j.autoPlaced) ? j.autoPlaced : [], losSeen: Array.isArray(j.losSeen) ? j.losSeen : [], ...lurkPart(j), ...lockPart(j), ...entryPart(j), ...moodPart(j), ...draftPart(j) }; } } catch {} return null; }
+function saveLocal(t, m) { try { localStorage.setItem(lsKey(t), JSON.stringify({ enc: encode(m), unrevealed: m.unrevealed, secret: m.secret, label: m.label, bg: m.bg || null, staged: m.staged || {}, loot: m.loot || [], hiddenRows: m.hiddenRows || [], autoPlaced: m.autoPlaced || [], losSeen: m.losSeen || [], ...lurkPart(m), ...lockPart(m), ...entryPart(m), ...moodPart(m), ...draftPart(m) })); } catch {} }
 const HAND_RULES = ['pd.table.los', 'pd.table.automon', 'pd.table.showmon', LOCK_STEP_KEY];   // reveal by sight, monster autopilot, monsters shown: the table's, though each device keeps them (P29-1)
 /** The DM's whole local map record (cells, fog, secret doors, hidden tokens and rewards, picture hash) and how the table is run, for a DM handoff, or null. */
 export function exportLocal(t) { try { if (st.local) saveLocal(t, st.local); const j = JSON.parse(localStorage.getItem(lsKey(t))); return j && j.enc ? { ...j, rules: Object.fromEntries(HAND_RULES.map(k => [k, localStorage.getItem(k)])) } : null; } catch { return null; } }
@@ -111,7 +113,7 @@ export function importLocal(t, j) { if (!j || typeof j.enc !== 'string' || !deco
 export function loadMapRecord(t, r) { const mm = r && decode(r.enc); if (!mm) return false; st.local = { ...mm, unrevealed: r.unrevealed || [], secret: r.secret || [], label: r.name || r.label || '', bg: null, staged: {}, loot: [], hiddenRows: [], ...lockPart(r), ...entryPart(r), ...moodPart(r) }; saveLocal(t, st.local); st.localSig = ''; return true; }
 /** PD-346: the DM's device settles door requests against the real map (open, close, unlock, search), then the next poll republishes the new state. */
 export function resolveDoors(t, g, rng = Math.random) {
-  if (!g.dreq || !g.dreq.length) return 0;
+  if (!g.dreq || !g.dreq.length || isEditing(t)) return 0;
   if (!st.local) st.local = loadLocal(t); const m = st.local; if (!m) return 0;
   const nameOf = k => ((Object.values(g.cards).find(c => 'c:' + c.card.cid === k) || {}).card || {}).name || 'Someone', d20 = () => 1 + Math.floor(rng() * 20);
   let n = 0; const done = st.doorsDone || (st.doorsDone = new Set());
@@ -142,11 +144,13 @@ export const setSight = on => { try { localStorage.setItem(LOS_KEY, on ? '1' : '
 export function darken(t) { if (!st.local) st.local = loadLocal(t); const m = st.local; if (!m) return false; const all = []; for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) all.push(x + ',' + y); m.unrevealed = all; saveLocal(t, m); st.losSig = ''; st.localSig = ''; return true; }
 /** The party enters a map in the dark: only what is seen from `viewers` is known, before anything is published (run 8 friction 028: a new map went out whole). */
 export function enterDark(t, viewers) {
-  if (!darken(t)) return false; const m = st.local, now = seenByAll(m, viewers, { radius: seesOn(m), secret: new Set(m.secret || []) });
-  m.unrevealed = m.unrevealed.filter(c => !now.has(c)); m.losSeen = [...now]; saveLocal(t, m); return true;
+  if (!darken(t)) return false; const m = st.local; litFrom(m, viewers); saveLocal(t, m); return true;
 }
-/** PD-339: a sample map starts dark: only what is seen from its way in is shown, and the party's line of sight opens up the rest. */
-export function useSample(t, smp) { st.local = sampleMap(smp); saveLocal(t, st.local); st.localSig = ''; setSight(true); enterDark(t, [{ x: smp.start[0], y: smp.start[1] }]); }
+/** The map all dark but for what is seen from `viewers`. */
+function litFrom(m, viewers) {
+  const now = seenByAll(m, viewers, { radius: seesOn(m), secret: new Set(m.secret || []) }), all = []; for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) all.push(x + ',' + y);
+  m.unrevealed = all.filter(c => !now.has(c)); m.losSeen = [...now]; return m;
+}
 /** The DM puts a character on a dark square: what it sees from there is shown first, and the board takes it like any other. */
 function lightFrom(t, g, m, x, y) {
   const now = seenByAll(m, [{ x, y }], { radius: seesOn(m), secret: new Set(m.secret || []) }), dark = new Set(m.unrevealed); m.unrevealed = m.unrevealed.filter(c => !now.has(c));
@@ -160,7 +164,7 @@ export function lightWayIn(t, g, viewers) {
   if (!g.enc) m.losSeen = [...new Set([...(m.losSeen || []), ...[...now].filter(c => dark.has(c))])]; saveLocal(t, m); publishMap(t, g);
 }
 export function autoReveal(t, g) {
-  if (!sightOn()) return 0;
+  if (!sightOn() || isEditing(t)) return 0;
   if (!st.local) st.local = loadLocal(t); const m = st.local; if (!m || !g.map) return 0;
   const design = !g.enc;
   if (!design && (m.losSeen || []).length) { m.losSeen = []; saveLocal(t, m); }   // the encounter has started: what sight showed is kept from now on
@@ -210,6 +214,7 @@ export function revealSpot(g, m, key, p) {
 }
 /** Called from the DM's poll: anything hidden whose cell players can now see comes onto the board. */
 export function revealDue(t, g) {
+  if (isEditing(t)) return 0;
   if (!st.local) st.local = loadLocal(t); const m = st.local; if (!m || !g.map) return 0;
   if (!st.localSig || !st.localSig.startsWith(encode(g.map) + '|')) return 0;   // the board still shows an older map than this device's: judged by that one, a monster hidden in a scene that has just gone dark came out at once
   const shown = (x, y, sz = 1) => { for (let j = 0; j < sz; j++) for (let i = 0; i < sz; i++) if (kindAt(g.map, x + i, y + j) !== 'u') return true; return false; };
@@ -275,7 +280,7 @@ export const lurkRoll = (g, key) => { const l = st.local && st.local.lurk, r = l
 export const lurkers = g => { const m = st.local, l = m && m.lurk; return l && g.enc && g.enc.phase === 'combat' && l.n === (g.combats | 0) ? Object.entries(l.rolls).filter(([k]) => (m.staged || {})[k] && !g.pos[k] && !g.enc.order.includes(k) && !g.enc.down[k]).map(([key, r]) => ({ key, total: r.total, acted: r.acted })).sort((a, b) => b.total - a.total) : []; };
 /** From the DM's poll, in a fight with reveal by sight on (PD-348.23): foes nobody sees leave the board; hidden monsters in earshot roll initiative in private and, on autopilot, take their turns here. Nothing about them is submitted. */
 export function lurkTick(t, g, { auto = true, rng = Math.random } = {}) {
-  const e = g.enc; if (!e || e.phase !== 'combat' || e.defeat || g.halt || !g.map) return 0; if (!st.local) st.local = loadLocal(t);
+  const e = g.enc; if (!e || e.phase !== 'combat' || e.defeat || g.halt || !g.map || isEditing(t)) return 0; if (!st.local) st.local = loadLocal(t);
   const m = st.local, sees = m && partySees(m, g); if (!sees) return 0; let n = 0;
   for (const [key, p] of Object.entries(g.pos)) {
     if (key[0] !== 'm' || e.down[key] || (m.staged || {})[key] || activeKey(g) === key || sees(p.x, p.y, p.sz || 1) || !(e.order.includes(key) || (e.join || []).some(j => j.key === key))) continue;
@@ -298,6 +303,7 @@ export function lurkTick(t, g, { auto = true, rng = Math.random } = {}) {
 }
 /** Called from the poll: the DM publishes the projection when it changes. */
 export function publishMap(t, g) {
+  if (isEditing(t)) return;   // PD-458: the players get the changes at Done, not stroke by stroke
   if (!st.local) st.local = loadLocal(t);
   if (!st.local) return;
   const p = projectMap({ ...st.local, sight: !!g.enc && sightOn() }), sig = p.enc + '|' + p.label + '|' + (p.sight ? 's' : '') + '|' + (p.bg ? p.bg.hash : '') + (p.mood ? '|' + JSON.stringify(p.mood) : '');
@@ -327,7 +333,7 @@ export function aimSpell(t, s) { leavePlayerView(); st.aim = { shape: s.shape, s
 export function refitMap() { st.autoFit = true; }
 export function mapNote(text, { quiet = false } = {}) { st.hint = String(text || ''); if (!quiet) bring('.mapstatus', 'nearest'); }   // quiet: what a bot or monster did on its own must not move the page under the reader (PD-433)   // the note sits right under the board: scroll just far enough to show it (run 14 P2)
 const scrollKeyOf = m => m ? m.w + 'x' + m.h + '|' + (m.label || '') + '|' + st.roomKey : '';
-function newBoard(m) { const key = scrollKeyOf(m); if (st.scrollKey !== key) { st.scrollKey = key; st.scroll = { l: 0, t: 0 }; st.cell = NORMAL; st.autoFit = true; } }   // PD-348.17: another map opens whole. Asked before the board is drawn: asked after it, the fit waited for a second redraw, and on a quiet player's phone none came (PD-339)
+function newBoard(m) { const key = scrollKeyOf(m); if (st.scrollKey !== key) { st.scrollKey = key; st.scroll = { l: 0, t: 0 }; st.cell = NORMAL; st.autoFit = true; return true; } return false; }   // PD-348.17: another map opens whole. Asked before the board is drawn: asked after it, the fit waited for a second redraw, and on a quiet player's phone none came (PD-339)
 function scroller(cv, m) {
   const d = document.createElement('div'); d.style.cssText = 'overflow:auto;max-height:var(--board-max,70vh);border-radius:8px;width:0;min-width:100%'; d.className = 'mapscroll';
   d.append(cv); d.addEventListener('scroll', () => { st.scroll = { l: d.scrollLeft, t: d.scrollTop }; }, { passive: true });
@@ -351,6 +357,65 @@ function pinNote(d, note, from, to) {
   return d;
 }
 
+const canvasAt = () => { const c = document.querySelector('#tabledrawer canvas[data-map]'); return c ? c.getBoundingClientRect() : null; };
+const drawerEl = () => document.getElementById('tabledrawer');
+/** PD-458: the one way into map edit mode. A running game pauses; the squares stay where they are on the glass. With no map yet a blank one is made (and dropped again at Done if nothing was done to it). */
+export function enterEdit(t) {
+  syncRoom(t); leavePlayerView(); const g = t.view().game, at = canvasAt(), d = drawerEl(); let fresh = false;
+  if (!st.local) st.local = loadLocal(t); if (!st.local) { fresh = true; st.local = blankMap(); saveLocal(t, st.local); }
+  hist.reset(st.local); resetBar(); st.sel = st.dest = st.aim = st.peek = st.from = st.to = null; st.hint = ''; st.placeKey = '';
+  st.back = { drawer: d ? d.scrollTop : 0, scroll: st.scroll }; st.anchor = at ? { x: at.left, y: at.top } : null; st.scroll = null;
+  st.entered = Date.now(); const paused = !!g.enc && !g.halt; setEdit(t, { paused, fresh, key: scrollKeyOf(st.local) });
+  if (paused) t.submit('g/pause', { on: true });
+  t.emit('state');
+}
+/** The one way out: the players get the map and the tokens, then play goes on. */
+export function doneEdit(t) {
+  const E = editOf(t); if (!E) return; const at = canvasAt(), m = st.local || (st.local = loadLocal(t));
+  setEdit(t, null); resetBar(); st.sel = st.dest = st.from = st.to = null; st.hint = ''; st.placeKey = ''; st.painting = st.touching = false; st.card = null; st.anchor = null;
+  if (m && E.fresh && !hist.historyOf(m).done.length) clearLocal(t);
+  else if (m) {
+    const draft = m.draft, sight = m.wantSight; delete m.draft; delete m.wantSight; hist.reset(m); if (sight) setSight(true); saveLocal(t, m);
+    const g = t.view().game; publishMap(t, g);
+    const pub = decode(projectMap(m).enc);
+    for (const op of commitPlan(g.pos, draft, k => isLost(g.enc, k))) {
+      const { key, x, y, sz } = op.d;
+      if (op.k === 'g/place' && !fits(pub, x, y, sz)) {   // darkened after the token was put there: a monster waits unseen, a character lights its own square
+        if (key[0] === 'm') { m.staged = { ...(m.staged || {}), [key]: { x, y, sz } }; m.hiddenRows = [...new Set([...(m.hiddenRows || []), key.slice(2)])]; saveLocal(t, m); if (g.pos[key]) t.submit('g/unplace', { key }); continue; }
+        lightFrom(t, t.view().game, m, x, y);
+      }
+      t.submit(op.k, op.d);
+    }
+  }
+  const newMap = !!m && E.key !== scrollKeyOf(m), back = st.back; st.back = null; st.scroll = back && !newMap ? back.scroll : { l: 0, t: 0 }; if (newMap) { st.scrollKey = ''; }
+  if (E.paused) t.submit('g/pause', { on: false });
+  t.emit('state');
+  /* the squares stay where they were on the glass: the board's own scroll first, then the drawer's. Done again a moment later, once the ops have redrawn it, unless the DM has touched it since */
+  let touched = false, shown = false; const stop = () => { touched = true; }, d0 = drawerEl(); if (d0) for (const ev of ['pointerdown', 'wheel']) d0.addEventListener(ev, stop, { once: true, passive: true });
+  const settle = () => { const d = drawerEl(); if (!d || touched || isEditing(t)) return; if (back && !newMap && !E.fresh) d.scrollTop = back.drawer; const c = d.querySelector('canvas[data-map]'); if (!c) return;
+    if (newMap || E.fresh) { if (!shown) { shown = true; d.scrollTop = 0; (c.closest('[data-board]') || c).scrollIntoView({ block: 'nearest' }); } return; }   // a map that was not there before: show it (once), wherever the DM went in from
+    if (!at) return;
+    const sc = c.parentElement, r = c.getBoundingClientRect(); sc.scrollLeft += r.left - at.left; sc.scrollTop += r.top - at.top; const r2 = c.getBoundingClientRect(); d.scrollTop += r2.top - at.top; st.scroll = { l: sc.scrollLeft, t: sc.scrollTop }; };
+  requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(settle))); setTimeout(settle, 120); setTimeout(settle, 450);
+}
+/** Edit mode's board: the map can be slid anywhere under the finger, so it has room on every side. */
+const PAD = () => Math.max(innerWidth, innerHeight);
+function editScroller(cv, m, redo) {
+  const P = PAD(), d = document.createElement('div'); d.className = 'mapscroll';
+  d.style.cssText = 'display:grid;grid-template:max-content / max-content;place-content:start'; cv.style.display = 'block'; cv.style.margin = P + 'px'; d.append(cv);   // the canvas stays the scroller's own child: the two-finger pan and zoom ask its parent
+  d.addEventListener('scroll', () => { st.scroll = { l: d.scrollLeft, t: d.scrollTop }; }, { passive: true });
+  const set = () => {
+    if (!d.isConnected) return; const a = d.getBoundingClientRect(); if (!a.width || !a.height) return;
+    if (st.anchor) { const see = 80, mid = (v, len, room) => Math.max(Math.min(see, len) - len, Math.min(room - Math.min(see, len), v));   // where it was; nudged only when it would be out of reach
+      st.scroll = { l: P - mid(st.anchor.x - a.left, cv.width, a.width), t: P - mid(st.anchor.y - a.top, cv.height, a.height) }; st.anchor = null; }
+    else if (!st.scroll) { const c = Math.max(MINC, Math.min(NORMAL, Math.floor(Math.min(a.width / m.w, a.height / m.h)))); if (c !== st.cell) { st.cell = c; st.autoFit = false; return redo(); }
+      st.scroll = { l: P - Math.max(0, (a.width - cv.width) / 2), t: P - Math.max(0, (a.height - cv.height) / 2) }; }
+    d.scrollLeft = st.scroll.l; d.scrollTop = st.scroll.t;
+  };
+  queueMicrotask(set); requestAnimationFrame(set);
+  return d;
+}
+
 /** The map for the drawer: {board, tools}. `board` is the card with the canvas, its everyday toolbar and the status line (null before a map exists); `tools` are the DM's map files, picture, visibility and rules rows. */
 export function renderMap({ table: t, view, $, isDM, onChange, preview = false }) {
   syncRoom(t);
@@ -359,7 +424,10 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = false }
   if (preview) st.sel = st.dest = st.aim = st.peek = st.from = st.to = null;   // PD-454: nothing of the DM's choosing is drawn in player view
   /* a stroke in progress must keep its canvas: a re-render (a published map, a poll) replaces the element under the finger, and iOS Safari then stops delivering the touch (owner report: painting locked up Safari) */
   if ((st.painting || st.touching) && st.card && Date.now() - (st.paintTs || 0) < 4000) return st.card;
-  const g = view.game, me = view.me, redo = () => onChange && onChange();
+  const E = isDM && !preview ? editOf(t) : null, me = view.me, redo = () => onChange && onChange();   // PD-458: edit mode draws the tokens as they will be after Done
+  if (E && !st.local) st.local = loadLocal(t) || blankMap();
+  const g = E ? { ...view.game, pos: draftPos(view.game.pos, st.local.draft, st.local), oa: [] } : view.game;
+  [st.tool, st.shape] = E ? boardTool() : ['move', 'free'];
   if (st.queued) { const on = !!(g.enc && (g.enc.queue || []).some(q => q.key === st.queued.key)); if (on) st.queued.seen = true; else if (st.queued.seen) { if (st.hint === QUEUED || st.hint === QUEUED_ASK) st.hint = ''; st.queued = null; } }   // released or taken back: the note goes with it (run 7 friction 002)
   { const es = (g.enc ? g.enc.phase : '') + '|' + (g.restored ? g.restored.at : ''); if (st.encSig !== es) { if (st.encSig !== undefined) st.hint = ''; st.encSig = es; } }   // a note about the last fight or move does not outlive the phase change or a restore (run-4 R4-6/R4-9)
   const m = isDM ? st.local || (st.local = loadLocal(t)) : g.map, kids = [], tools = [];   // kids: the board's own band; tools: map files, picture, what players see, rules (the drawer puts them in Map tools, or in the party card before a map exists)
@@ -369,31 +437,16 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = false }
   const hideRow = key => { if (key[0] !== 'm') return; m.hiddenRows = [...new Set([...(m.hiddenRows || []), key.slice(2)])]; };
   const showRow = key => { if (key[0] === 'm') m.hiddenRows = (m.hiddenRows || []).filter(n => n !== key.slice(2)); };
   /* why a player cannot move this token right now; the reducer drops such moves silently, so the UI says so before the player plans one (5.4 session playtest) */
-  const blockReason = key => { if (g.enc && g.enc.phase === 'combat' && helpless(g, key) && !(isDM && st.free)) return `${keyName(g, key)} is ${helpless(g, key)} and cannot move.`; if (isDM) return ''; if (g.halt) return 'Paused by the DM: nobody moves until the game goes on.'; if (g.mode.move === 'dm') return 'The DM moves the tokens at this table.'; if (g.enc && g.enc.phase === 'free') return '';   // PD-342: free movement queues moves for the DM to release
+  const blockReason = key => { if (g.enc && g.enc.phase === 'combat' && helpless(g, key)) return `${keyName(g, key)} is ${helpless(g, key)} and cannot move.`; if (isDM) return ''; if (g.halt) return 'Paused by the DM: nobody moves until the game goes on.'; if (g.mode.move === 'dm') return 'The DM moves the tokens at this table.'; if (g.enc && g.enc.phase === 'free') return '';   // PD-342: free movement queues moves for the DM to release
     if (g.enc && g.enc.phase === 'rolling') return 'Initiative is being rolled.';
     if (g.enc && g.enc.phase === 'combat') return g.enc.order[g.enc.turn] === key ? '' : `It is ${keyName(g, g.enc.order[g.enc.turn])}'s turn, not yours yet.`;
     if (g.mode.move !== 'turn') return '';
     const act = g.proj && g.proj.rows.find(r => r.active); if (!act) return 'Movement opens when the encounter starts (or the DM allows moving any time).'; return rowCid(Object.values(g.cards), act) === key.slice(2) ? '' : `It is ${rowLabel(g, act)}'s turn, not yours yet.`; };
-  if (isDM) {
-    const sz = $('select', { 'aria-label': 'New map size', onchange: () => { st.newSize = +sz.value; } }, ...[10, 15, 20, 30, 40].map(n => $('option', { value: n, ...(n === (st.newSize || 10) ? { selected: true } : {}) }, `${n}x${n}`))); sz.value = String(st.newSize || 10);   /* a re-render must not snap the size back to 10 (run 10 P2) */
-    tools.push($('div', { class: 'row' }, sz, $('button', { class: 'small', onclick: () => { if (m && !st.confirmNew) { st.confirmNew = true; setTimeout(() => { st.confirmNew = false; redo(); }, 5000); return redo(); } st.confirmNew = false; const n = +sz.value, nm = makeMap(n, n); nm.unrevealed = []; nm.secret = []; nm.label = ''; st.local = nm; saveLocal(t, nm); redo(); bring('.mapscroll'); } }, m ? (st.confirmNew ? 'Replace this map? Tap again' : 'New map') : 'Create map')));
-    /* premade sample maps (PD-335), grouped by category (PD-453); same replace-confirm as New map */
-    { const sp = $('select', { 'aria-label': 'Sample map', onchange: () => { st.sampleId = sp.value; redo(); } }, $('option', { value: '' }, 'Sample map…'), ...CATEGORIES.map(c => $('optgroup', { label: c }, ...SAMPLES.filter(x => x.category === c).map(x => $('option', { value: x.id }, x.name)))));
-      sp.value = st.sampleId || '';
-      const smp = SAMPLES.find(x => x.id === st.sampleId);
-      tools.push($('div', { class: 'row' }, sp, $('button', { class: 'small', 'aria-label': 'Use sample map', onclick: () => { const smp = SAMPLES.find(x => x.id === st.sampleId); if (!smp) { st.hint = 'Pick a sample map from the list first.'; redo(); return; } if (m && !st.confirmSample) { st.confirmSample = true; setTimeout(() => { st.confirmSample = false; redo(); }, 5000); return redo(); } st.confirmSample = false; useSample(t, smp); st.hint = `${smp.note} It starts dark apart from the way in; the party reveals the rest by sight. Reveal all shows everything.`; redo(); bring('.mapscroll'); } }, m && st.confirmSample ? 'Replace this map? Tap again' : 'Use sample')));
-      { const pd = host(), saved = pd && pd.savedMaps ? pd.savedMaps() : [];   // PD-342 E2: saved maps live in the bag
-        const sm = $('select', { 'aria-label': 'Saved map', onchange: () => { st.savedId = sm.value; } }, $('option', { value: '' }, saved.length ? 'Saved map…' : 'No saved maps'), ...saved.map(x => $('option', Object.assign({ value: x.id }, x.id === st.savedId ? { selected: '' } : {}), x.name)));
-        tools.push($('div', { class: 'row' }, sm,
-          $('button', { class: 'small', onclick: () => { const r = saved.find(x => x.id === st.savedId); const mm = r && decode(r.enc); if (!mm) return; st.local = { ...mm, unrevealed: r.unrevealed || [], secret: r.secret || [], label: r.name, bg: null, staged: {}, loot: [], hiddenRows: [], ...lockPart(r), ...entryPart(r), ...moodPart(r) }; saveLocal(t, st.local); st.hint = `Loaded ${r.name}.`; redo(); bring('.mapscroll'); } }, 'Load'),
-          m ? $('button', { class: 'small', onclick: () => { const id = pd.saveMap(m.label || `Map ${saved.length + 1}`, { enc: encode(m), unrevealed: m.unrevealed, secret: m.secret, label: m.label, ...lockPart(m), ...entryPart(m), ...moodPart(m) }); st.savedId = id; st.hint = 'Saved in your bag.'; redo(); } }, 'Save map') : null,
-          st.savedId ? $('button', { class: 'small', onclick: () => { pd.deleteMap(st.savedId); st.savedId = ''; redo(); } }, 'Delete') : null)); }
-      if (smp) tools.push($('p', { class: 'muted' }, smp.note)); }
-  }
+  if (!m && isDM) tools.push($('div', { class: 'row' }, $('button', { class: 'primary', title: 'Paint a map, or pick a sample or a saved one', onclick: () => enterEdit(t) }, 'Build a map')));
   if (!m && isDM) tools.push($('div', { class: 'row' }, $('label', { class: 'muted' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': 'Show monsters to players', onchange: e => { try { localStorage.setItem(SHOWMON, e.target.checked ? '1' : '0'); } catch {} redo(); } }, showMon() ? { checked: '' } : {})), ' Show monsters in the players\' initiative until a map exists (shown names cannot be taken back)')));   // playtest run 11: monsters added before any map were published by default
   if (!m && isDM && st.withheld > 0) tools.push($('p', { class: 'muted', 'data-withheld': st.withheld }, `${st.withheld} monster row${st.withheld > 1 ? 's' : ''} in the tracker ${st.withheld > 1 ? 'are' : 'is'} private. Tick the box above to show monsters in the players' initiative.`));
-  if (!m) return st.card = { board: null, tools: [...tools, isDM && st.hint ? $('p', { role: 'status' }, st.hint) : '', $('p', { class: 'muted' }, isDM ? 'Create a map to start. It stays on this device; players see only what you reveal.' : 'The DM has not shared a map yet.')] };
-  newBoard(m); const C = st.cell, cv = $('canvas', { width: m.w * C, height: m.h * C, 'aria-label': 'Map', 'data-map': '1', 'data-w': m.w, 'data-h': m.h, ...(st.autoFit ? { 'data-fitting': '' } : {}), style: `touch-action:${isDM && !['move', 'place', 'remove'].includes(st.tool) ? 'none' : 'pan-x pan-y'};max-width:none;background:#000;border-radius:8px${preview ? ';pointer-events:none' : ''}` });
+  if (!m) return st.card = { board: null, tools: [...tools, isDM && st.hint ? $('p', { role: 'status' }, st.hint) : '', $('p', { class: 'muted' }, isDM ? 'It stays on this device until you tap Done; players see only what you reveal.' : 'The DM has not shared a map yet.')] };
+  if (newBoard(m) && E) st.scroll = null; const C = st.cell, cv = $('canvas', { width: m.w * C, height: m.h * C, 'aria-label': 'Map', 'data-map': '1', 'data-w': m.w, 'data-h': m.h, ...(st.autoFit && !E ? { 'data-fitting': '' } : {}), style: `touch-action:${E && isPaint(st.tool) ? 'none' : 'pan-x pan-y'};max-width:none;background:#000;border-radius:8px${preview ? ';pointer-events:none' : ''}` });
   const staged = isDM ? Object.entries(m.staged || {}) : [], tokens = Object.entries(g.pos).filter(([k, p]) => isDM || mine(k) || seen(g.map, p));   // players do not see tokens standing in unknown fog
   /* condition halos (owner request): a ring of coloured arcs per token; fixed colours for the standard conditions, a rotating palette for anything else */
   /* PD-454: layers change what is drawn, and what a tap or a hover finds there, never the rules */
@@ -448,7 +501,9 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = false }
       if (aim.shape !== 'sphere') { const rd = aim.dir * Math.PI / 180; x.strokeStyle = '#ffd166'; x.lineWidth = 2; x.beginPath(); x.moveTo(aim.x * C, aim.y * C); x.lineTo(aim.x * C + Math.cos(rd) * C * 1.5, aim.y * C + Math.sin(rd) * C * 1.5); x.stroke(); x.lineWidth = 1; }
       for (const k of aimHits(aim)) { const p = g.pos[k] || (m.staged || {})[k]; if (p && drawn(k)) { x.strokeStyle = '#ffd166'; x.lineWidth = 3; x.strokeRect(p.x * C + 2, p.y * C + 2, p.sz * C - 4, p.sz * C - 4); x.lineWidth = 1; } }
     }
-    if (isDM && L.entries) for (const en of m.entries || []) {   // the ways in, by name; only the DM's record has them
+    if (E) (m.entries || []).forEach((en, i) => { const d = Math.round(C * .76), X = en.x * C + (C - d) / 2, Y = en.y * C + (C - d) / 2;   // PD-458: a numbered marker
+      x.fillStyle = '#1d5c3f'; x.strokeStyle = '#7fe3a4'; x.lineWidth = 2; x.fillRect(X, Y, d, d); x.strokeRect(X, Y, d, d); x.fillStyle = '#fff'; x.font = `700 ${Math.max(10, C * .42)}px system-ui`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(String(i + 1), en.x * C + C / 2, en.y * C + C / 2); x.lineWidth = 1; });
+    else if (isDM && L.entries) for (const en of m.entries || []) {   // the ways in, by name; only the DM's record has them
       x.save(); x.font = `700 ${Math.max(10, C * .3)}px system-ui`; x.textAlign = 'center'; x.textBaseline = 'bottom'; const w = x.measureText(en.name).width / 2 + 2, cx = Math.max(w, Math.min(cv.width - w, (en.x + .5) * C)), cy = (en.y + 1) * C - 2;
       x.lineWidth = 3; x.strokeStyle = '#000'; x.strokeText(en.name, cx, cy); x.fillStyle = '#9ff0b0'; x.fillText(en.name, cx, cy); x.restore(); }
   };
@@ -457,13 +512,13 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = false }
   const aimHits = a => targets(a, { ...g.pos, ...(isDM ? m.staged || {} : {}) });   // the DM's preview includes hidden tokens; the op never does
   const corner = e => { const r = cv.getBoundingClientRect(), k = r.width / m.w; return { x: Math.max(0, Math.min(m.w, Math.round((e.clientX - r.left) / k))), y: Math.max(0, Math.min(m.h, Math.round((e.clientY - r.top) / k))), px: (e.clientX - r.left) / k, py: (e.clientY - r.top) / k }; };
   const at = e => { const r = cv.getBoundingClientRect(); return { x: Math.floor((e.clientX - r.left) / (r.width / m.w)), y: Math.floor((e.clientY - r.top) / (r.height / m.h)) }; };
-  const actx = () => ({ local: m, pub: g.map, pos: g.pos });   // inputs to the shared plans in actions.js
   const stagedAt = c => staged.find(([, p]) => c.x >= p.x && c.x < p.x + p.sz && c.y >= p.y && c.y < p.y + p.sz);
   const tokenAt = c => tokens.find(([, p]) => c.x >= p.x && c.x < p.x + p.sz && c.y >= p.y && c.y < p.y + p.sz);
   const paint = c => {
     if (c.x < 0 || c.y < 0 || c.x >= m.w || c.y >= m.h) return;
     const id = c.x + ',' + c.y, tool = st.tool;
-    if (tool === 'reveal') { m.unrevealed = m.unrevealed.filter(s => s !== id); m.losSeen = (m.losSeen || []).filter(s => s !== id); }   // a hand reveal is permanent, not sight's
+    if (tool === 'erase') { m.secret = m.secret.filter(s => s !== id); if (m.entries) m.entries = m.entries.filter(q => q.x !== c.x || q.y !== c.y); setKind(m, c.x, c.y, 'o'); }   // back to plain floor
+    else if (tool === 'reveal') { m.unrevealed = m.unrevealed.filter(s => s !== id); m.losSeen = (m.losSeen || []).filter(s => s !== id); }   // a hand reveal is permanent, not sight's
     else if (tool === 'hide') { if (!m.unrevealed.includes(id)) m.unrevealed.push(id); }
     else if (tool === 'secret') m.secret = m.secret.includes(id) ? m.secret.filter(s => s !== id) : [...m.secret, id];
     else if (blocks(tool) && (tokenAt(c) || stagedAt(c))) st.hint = 'A token is standing there; move it first, then paint the wall.';   // painting a wall under a token used to delete the token silently (run 8)
@@ -484,21 +539,70 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = false }
   /* Two fingers pan and zoom the board and never edit it (PD-348.17). While they are down the canvas is only stretched; the real cell size is set when they lift, because replacing the canvas ends the touch.
      One finger: a paint stroke starts at once and is taken back if a second finger follows; everything else (select, move, place) waits for the finger to lift, so the first finger of a pinch or a scroll does nothing. */
   const pts = new Map(); let two = null, tapE = null;
-  const painter = () => isDM && !st.aim && !['move', 'place', 'remove'].includes(st.tool);
+  const painter = () => !!E && !st.aim && isPaint(st.tool), pad = E ? PAD() : 0;   // pad: the room around the board in edit mode
   const pair = () => { const [p, q] = [...pts.values()]; return { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2, d: Math.max(20, Math.hypot(p.x - q.x, p.y - q.y)) }; };
-  const zoomTo = (sc, c) => { const k = Math.max(MINC / C, Math.min(MAXC / C, two.k0 * c.d / two.d)), r = sc.getBoundingClientRect(); cv.style.width = cv.width * k + 'px'; cv.style.height = cv.height * k + 'px'; sc.scrollLeft = two.fx * cv.width * k - (c.x - r.left); sc.scrollTop = two.fy * cv.height * k - (c.y - r.top); two.k = k; };
+  const zoomTo = (sc, c) => { const k = Math.max(MINC / C, Math.min(MAXC / C, two.k0 * c.d / two.d)), r = sc.getBoundingClientRect(); cv.style.width = cv.width * k + 'px'; cv.style.height = cv.height * k + 'px'; sc.scrollLeft = pad + two.fx * cv.width * k - (c.x - r.left); sc.scrollTop = pad + two.fy * cv.height * k - (c.y - r.top); two.k = k; };
   for (const ev of ['touchstart', 'touchmove']) cv.addEventListener(ev, e => { if (e.touches.length > 1 && e.cancelable) e.preventDefault(); }, { passive: false });   // the browser would scroll or zoom the page instead
   cv.addEventListener('pointerdown', e => { if (e.pointerType !== 'touch') return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); st.paintTs = Date.now(); cv.dataset.hold = st.paintTs;   // the drawer keeps still while a finger is down
     if (pts.size === 1) { if (!painter()) { tapE = e; st.touching = true; e.stopImmediatePropagation(); } return; }
     tapE = null; e.stopImmediatePropagation(); e.preventDefault(); if (pts.size > 2) return;
-    if (st.painting) { st.painting = false; st.lastCell = null; dropShape(); if (Date.now() - st.strokeAt < 350) hist.cancel(m); else hist.end(m); saveLocal(t, m); draw(); }
+    if (st.painting) { st.painting = false; st.lastCell = null; dropShape(); if (Date.now() - st.strokeAt < 350) hist.cancel(m); else hist.end(m); saveLocal(t, m); draw(); redo(); }
     const c = pair(), r = cv.getBoundingClientRect(); st.touching = true; two = { d: c.d, k0: r.width / cv.width, k: r.width / cv.width, fx: (c.x - r.left) / r.width, fy: (c.y - r.top) / r.height }; }, true);
   cv.addEventListener('pointermove', e => { const p = pts.get(e.pointerId); if (!p) return; if (tapE && Math.hypot(e.clientX - tapE.clientX, e.clientY - tapE.clientY) > 10) tapE = null;
     pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); cv.dataset.hold = st.paintTs = Date.now(); if (two) { e.stopImmediatePropagation(); if (pts.size === 2 && cv.parentElement) zoomTo(cv.parentElement, pair()); } }, true);
   const liftPt = e => { if (!pts.delete(e.pointerId)) return; const tap = tapE; tapE = null; if (two || tap || st.touching) e.stopImmediatePropagation(); if (pts.size) return;
-    delete cv.dataset.hold; const was = st.touching; st.touching = false; if (two) { const sc = cv.parentElement, k = two.k; two = null; st.cell = Math.max(MINC, Math.min(MAXC, Math.round(C * k))); st.autoFit = false; if (sc) st.scroll = { l: sc.scrollLeft * st.cell / (C * k), t: sc.scrollTop * st.cell / (C * k) }; return redo(); }
+    delete cv.dataset.hold; const was = st.touching; st.touching = false; if (two) { const sc = cv.parentElement, k = two.k; two = null; st.cell = Math.max(MINC, Math.min(MAXC, Math.round(C * k))); st.autoFit = false; if (sc) st.scroll = { l: pad + (sc.scrollLeft - pad) * st.cell / (C * k), t: pad + (sc.scrollTop - pad) * st.cell / (C * k) }; return redo(); }
     if (tap && e.type === 'pointerup') return onDown(tap); if (was) redo(); };
   cv.addEventListener('pointerup', liftPt, true); cv.addEventListener('pointercancel', liftPt, true);
+  /* PD-458: one step of the edit history around a change, kept on this device */
+  const change = fn => { hist.begin(m); fn(); const did = hist.end(m); saveLocal(t, m); return did; };
+  const toDraft = (key, p) => { m.draft = { ...(m.draft || {}), [key]: p }; };
+  const unstage = key => { const { [key]: _, ...rest } = m.staged || {}; m.staged = rest; };
+  const nowPub = () => decode(projectMap(m).enc);   // what Done will publish: tokens are judged by it
+  /** Ways in, placing, moving and taking off: the tools that do not paint. */
+  const tokenTap = c => {
+    if (st.tool === 'entry') { const list = m.entries || [], i = list.findIndex(q => q.x === c.x && q.y === c.y);
+      if (i >= 0) { change(() => { m.entries = list.filter((_, j) => j !== i); }); st.hint = `Way ${i + 1} is gone`; }
+      else if (!stands(m, c.x, c.y, 1)) st.hint = 'A way in needs open floor';
+      else if (list.length >= MAX_ENTRIES) st.hint = `${MAX_ENTRIES} ways is the most`;
+      else { let n = list.length + 1; while (list.some(q => q.name === `Way ${n}`)) n++; change(() => { m.entries = [...list, { x: c.x, y: c.y, name: `Way ${n}` }]; }); st.hint = `Way ${list.length + 1} added`; }
+      return; }
+    const hit = tokenAt(c), sg = stagedAt(c), key = (sg || hit || [])[0];
+    if (key && !drawn(key)) { st.hint = `${keyName(g, key)} is there, on a layer you switched off.`; st.sel = null; return; }
+    if (st.tool === 'remove') { if (!key) { st.hint = 'Nobody stands there'; return; }
+      change(() => { if (sg) { unstage(key); if (isLost(g.enc, key)) toDraft(key, null); } else toDraft(key, null); }); st.hint = `${keyName(g, key)} is off the map`; return; }
+    if (st.tool === 'move') {
+      if (key) { st.sel = st.sel === key ? null : key; return; }
+      const who = st.sel, staged0 = who && (m.staged || {})[who], from = staged0 || (who && g.pos[who]); if (!from) return;
+      const sz = from.sz || 1, hint = refusal({ local: m, pub: nowPub(), pos: g.pos }, who, c.x, c.y, sz, !!staged0 || who[0] === 'm');
+      if (hint) { st.hint = hint; return; }
+      change(() => { if (staged0) m.staged = { ...m.staged, [who]: { ...staged0, x: c.x, y: c.y } };
+        else if (kindAt(nowPub(), c.x, c.y) === 'u') { m.staged = { ...(m.staged || {}), [who]: { x: c.x, y: c.y, sz } }; hideRow(who); toDraft(who, null); }   // moved into the dark: it waits there unseen
+        else toDraft(who, { ...from, x: c.x, y: c.y }); });
+      st.hint = `${keyName(g, who)} moved`; st.sel = null; return; }
+    const pk = st.placeKey; if (!pk) { st.hint = 'Pick a token first'; return; }
+    let plan;
+    const did = change(() => {
+      if (pk[0] === 'c' && !st.hidden && (sightOn() || m.wantSight) && kindAt(nowPub(), c.x, c.y) === 'u' && stands(m, c.x, c.y, 1) && !(m.secret || []).includes(c.x + ',' + c.y) && !hit && !sg) lightFrom(t, g, m, c.x, c.y);   // PD-339: a sample starts dark, and a character put there became a hidden token
+      plan = planPlace({ local: m, pub: nowPub(), pos: g.pos }, pk, c.x, c.y, { hidden: st.hidden, sz: sizeOf(pk) });
+      if (plan.do === 'stage') { m.staged = { ...(m.staged || {}), [pk]: plan.pos }; hideRow(pk); }
+      else if (plan.do === 'submit') toDraft(pk, { x: c.x, y: c.y, sz: plan.op.d.sz });
+    });
+    if (plan.do === 'refuse' || !did) { st.hint = plan.hint || st.hint; return; }
+    if (pk[0] === 'm') rowForNew(pk); if (plan.do === 'stage') st.hidden = false;   // one-shot: the next token is visible again (playtest F9)
+    const taken = draftPos(view.game.pos, m.draft, m), kin = plan.do === 'submit' && pk[0] === 'm' ? freeTokens({ ...g, pos: taken }).find(([k]) => k[0] === 'm' && k !== pk && !(m.staged || {})[k] && k.replace(/\s+\d+$/, '') === pk.replace(/\s+\d+$/, '')) : null;   // the next one of the same pack is ready to place (run 16, 035)
+    st.placeKey = kin ? kin[0] : ''; st.hint = plan.hint || (kin ? `Next: ${kin[1]}. Tap its square.` : `${keyName(g, pk)} placed${plan.do === 'stage' ? ', hidden' : ''}`);
+  };
+  const editTap = (e, c) => {
+    const id = c.x + ',' + c.y; st.hint = ''; bar.lockAt = st.tool === 'L' && st.shape === 'free' && m.cells[c.y * m.w + c.x] === 'L' ? id : null;   // PD-458: with Lock in hand, a tap on a locked door sets its DC
+    if (bar.lockAt) return redo();
+    if (!isPaint(st.tool)) { tokenTap(c); return redo(); }
+    hist.begin(m); st.painting = true; st.strokeAt = st.paintTs = Date.now(); cv.dataset.hold = st.paintTs; st.lastCell = c; cv.setPointerCapture(e.pointerId);
+    if (shapeNow() === 'fill') { const fog = new Set(m.unrevealed), foggy = st.tool === 'reveal' || st.tool === 'hide'; for (const q of floodCells(c.x, c.y, m.w, m.h, (x, y) => m.cells[y * m.w + x] + (foggy && fog.has(x + ',' + y) ? '~' : ''))) paint(q); }
+    else if (shaping()) { st.fromTap = !!st.from; if (!st.from) st.from = c; st.to = c; }
+    else paint(c);
+    draw();
+  };
   const onDown = e => {
     if (inspect(e)) return;   // Describe is on: a tap reads the square and does nothing else
     if (st.aim) { const k = corner(e); cv.dispatchEvent(new CustomEvent('pd-map-tap', { bubbles: true, detail: { x: Math.floor(k.px), y: Math.floor(k.py) } }));
@@ -511,25 +615,13 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = false }
       return redo(); }
     const c = at(e); if (c.x < 0 || c.y < 0 || c.x >= m.w || c.y >= m.h) return;
     cv.dispatchEvent(new CustomEvent('pd-map-tap', { bubbles: true, detail: c }));   // the replay recorder records the cell
+    if (E) return editTap(e, c);
     const hit = tokenAt(c); const hint0 = st.hint; st.hint = ''; st.peek = null;
     /* PD-454: a token on a switched-off layer is not selected, moved or removed by a tap on its square: say why instead */
-    { const k = (st.tool === 'move' || st.tool === 'remove') && (hit || stagedAt(c) || [])[0]; if (k && !drawn(k)) { st.hint = `${keyName(g, k)} is there, on a layer you switched off.`; st.sel = st.dest = null; return redo(); } }
-    if (isDM && st.tool === 'place') { if (st.placeKey) { if (st.placeKey[0] === 'c' && !st.hidden && sightOn() && g.map && kindAt(g.map, c.x, c.y) === 'u' && stands(m, c.x, c.y, 1) && kindAt(m, c.x, c.y) !== 'u' && !(m.secret || []).includes(c.x + ',' + c.y) && !tokenAt(c) && !stagedAt(c)) lightFrom(t, g, m, c.x, c.y);   // PD-339: a sample starts dark, and a character put there became a hidden token
-      const plan = planPlace({ ...actx(), pub: t.view().game.map }, st.placeKey, c.x, c.y, { hidden: st.hidden, sz: sizeOf(st.placeKey) });
-      if (plan.do === 'refuse') { st.hint = plan.hint; return redo(); }
-      if (plan.do === 'stage') { m.staged = { ...(m.staged || {}), [st.placeKey]: plan.pos }; hideRow(st.placeKey); if (st.placeKey[0] === 'm') rowForNew(st.placeKey); saveLocal(t, m); st.hidden = false; /* one-shot: the next token is visible again (playtest F9) */ if (plan.hint) st.hint = plan.hint; }
-      else { if (st.placeKey[0] === 'm') rowForNew(st.placeKey); t.submit(plan.op.k, plan.op.d); }
-      const kin = plan.do === 'submit' && st.placeKey[0] === 'm' ? freeTokens(t.view().game).find(([k]) => k[0] === 'm' && k !== st.placeKey && !(m.staged || {})[k] && k.replace(/\s+\d+$/, '') === st.placeKey.replace(/\s+\d+$/, '')) : null;   // the next one of the same pack is ready to place (run 16, 035)
-      st.placeKey = kin ? kin[0] : ''; st.tool = kin ? 'place' : 'move'; if (kin) st.hint = `Next: ${kin[1]}. Tap its cell, or tap Move to stop.`; } return redo(); }
-    if (isDM && st.tool === 'remove') { const sg = stagedAt(c); if (sg) { const { [sg[0]]: _, ...rest } = m.staged; m.staged = rest; saveLocal(t, m); if (isLost(g.enc, sg[0])) t.submit('g/unplace', { key: sg[0] }); return redo(); } if (hit) t.submit('g/unplace', { key: hit[0] }); return; }
-    if (isDM && st.tool === 'move' && !hit && stagedAt(c)) { st.sel = stagedAt(c)[0]; st.dest = null; return redo(); }
+    { const k = (hit || stagedAt(c) || [])[0]; if (k && !drawn(k)) { st.hint = `${keyName(g, k)} is there, on a layer you switched off.`; st.sel = st.dest = null; return redo(); } }
+    if (isDM && !hit && stagedAt(c)) { st.sel = stagedAt(c)[0]; st.dest = null; return redo(); }
     // a hidden (staged) token moves with one tap, no rules: it is not on the public board yet (playtest run 2)
-    if (isDM && st.tool === 'move' && st.sel && (m.staged || {})[st.sel] && !hit && !stagedAt(c) && stands(m, c.x, c.y, m.staged[st.sel].sz || 1)) { m.staged = { ...m.staged, [st.sel]: { ...m.staged[st.sel], x: c.x, y: c.y } }; saveLocal(t, m); return redo(); }
-    if (isDM && st.tool !== 'move') { hist.begin(m); st.painting = true; st.strokeAt = st.paintTs = Date.now(); cv.dataset.hold = st.paintTs; st.lastCell = c; cv.setPointerCapture(e.pointerId);
-      if (shapeNow() === 'fill') { const fog = new Set(m.unrevealed), foggy = st.tool === 'reveal' || st.tool === 'hide'; for (const q of floodCells(c.x, c.y, m.w, m.h, (x, y) => m.cells[y * m.w + x] + (foggy && fog.has(x + ',' + y) ? '~' : ''))) paint(q); }
-      else if (shaping()) { st.fromTap = !!st.from; if (!st.from) st.from = c; st.to = c; }
-      else paint(c);
-      draw(); return; }
+    if (isDM && st.sel && (m.staged || {})[st.sel] && !hit && !stagedAt(c) && stands(m, c.x, c.y, m.staged[st.sel].sz || 1)) { m.staged = { ...m.staged, [st.sel]: { ...m.staged[st.sel], x: c.x, y: c.y } }; saveLocal(t, m); return redo(); }
     // movement: select own token, then tap a destination (preview), tap the same cell again to commit
     if (hit && mine(hit[0]) && st.sel !== hit[0]) { st.sel = hit[0]; st.dest = null; return redo(); }
     if (hit && !mine(hit[0]) && !st.sel) { st.peek = hit[0]; return redo(); }   // tapping someone else's token tells you who it is and what is on them
@@ -544,21 +636,20 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = false }
         else if (st.dest.path && offWhy(g, 'move', isDM)) st.hint = offWhy(g, 'move', isDM);
         else if (st.dest.path && g.enc && g.enc.phase === 'free' && key[0] === 'c') { t.submit('g/queue', { key, path: st.dest.path }); st.hint = !g.allow ? QUEUED : isDM ? '' : QUEUED_ASK; st.queued = { key, seen: false }; }
         else if (st.dest.path) { const from0 = { x: tok.x, y: tok.y }, want = st.dest; askFirst(t, { type: 'move', key, text: `${keyName(g, key)}: move to ${c.x},${c.y}` }, () => { t.submit('g/move', { key, from: from0, path: want.path, tell: true }); setTimeout(() => { const cur = st.g && st.g.pos[key]; if (cur && cur.x === from0.x && cur.y === from0.y) { st.hint = `${keyName(g, key)} could not move there: the cell was taken, or it is no longer ${keyName(g, key)}'s turn. Tap your token to try again.`; onChange(); } }, 1600); }); }
-        else if (isDM && st.free) { const plan = planFreeMove(actx(), key, tok, c.x, c.y, tok.sz || 1); if (plan.do === 'refuse') { st.hint = plan.hint; st.sel = null; st.dest = null; return redo(); } t.submit(plan.op.k, plan.op.d); }
         st.sel = null; st.dest = null; return redo();
       }
       const r = findPath(g.map || m, tok, c, others, g.mode.diag, (g.use[key] || {}).diagN || 0);
       if (!r && isDM && key[0] === 'm' && g.map && allDark(g.map, c.x, c.y, tok.sz || 1)) {   // PD-428: a monster may go where the party cannot see it; the way is found on the DM's own map
-        const all = others.concat(Object.values(m.staged || {})), way = findPath(m, tok, c, all, g.mode.diag, (g.use[key] || {}).diagN || 0), no = way ? '' : st.free ? refusal(actx(), key, c.x, c.y, tok.sz || 1, true) : doorInWay(m, tok, c, all) ? 'No way there: a door in between is closed.' : `${keyName(g, key)} cannot get there: no way through, or somebody is on that square.`;
+        const all = others.concat(Object.values(m.staged || {})), way = findPath(m, tok, c, all, g.mode.diag, (g.use[key] || {}).diagN || 0), no = way ? '' : doorInWay(m, tok, c, all) ? 'No way there: a door in between is closed.' : `${keyName(g, key)} cannot get there: no way through, or somebody is on that square.`;
         if (no) { st.dest = null; st.hint = no; return redo(); }
-        if (way && g.enc && g.enc.phase === 'combat' && budget(g, key).max < 5 && !st.free) { st.dest = null; st.hint = `${keyName(g, key)} cannot move: speed 0.`; return redo(); }
+        if (way && g.enc && g.enc.phase === 'combat' && budget(g, key).max < 5) { st.dest = null; st.hint = `${keyName(g, key)} cannot move: speed 0.`; return redo(); }
         st.dest = { x: c.x, y: c.y, dark: true, path: way && way.path, ft: way ? way.ft : 0 }; return redo();
       }
-      if (!r && kindAt(g.map || m, c.x, c.y) === 'u' && !(isDM && st.free)) st.hint = isDM ? 'That square is still dark on the players\' map.' : 'You have not seen that square yet: pick one you can see.';
+      if (!r && kindAt(g.map || m, c.x, c.y) === 'u') st.hint = isDM ? 'That square is still dark on the players\' map.' : 'You have not seen that square yet: pick one you can see.';
       if (!r && hit) st.hint = `${keyName(g, hit[0])} is on that square.`;
       if (!r && 'DL'.includes(kindAt(g.map || m, c.x, c.y))) st.hint = 'That door is closed: open it from Doors, below the map.';
       { const who = !r && (g.loot || []).find(l => l.kind === 'npc' && l.x === c.x && l.y === c.y); if (who) st.hint = `${plainName(who.label)} is on that square: stop next to them, then use Examine or Free below the map.`; }   // run 8: the tap did nothing and said nothing
-      if (r && g.enc && g.enc.phase === 'combat' && budget(g, key).max < 5 && !(isDM && st.free)) { st.dest = null; st.hint = `${keyName(g, key)} cannot move: speed 0.`; return redo(); }   // grappled, restrained, stunned (run 15, 026)
+      if (r && g.enc && g.enc.phase === 'combat' && budget(g, key).max < 5) { st.dest = null; st.hint = `${keyName(g, key)} cannot move: speed 0.`; return redo(); }   // grappled, restrained, stunned (run 15, 026)
       st.dest = { x: c.x, y: c.y, door: r && r.path ? null : doorInWay(g.map || m, tok, c, others), path: r && r.path, ft: r && r.ft * (carriedBy(g, key) ? 2 : 1) }; return redo();
     }
   };
@@ -570,33 +661,29 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = false }
     hist.end(m); saveLocal(t, m); redo(); } };
   cv.addEventListener('pointerup', endPaint); cv.addEventListener('pointercancel', endPaint);
   draw();
-  const below = [];   // rarely used DM controls go under the board so the everyday tools and the board share the screen on a phone (playtest F16)
-  if (isDM) {
-    const pick = $('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', 'aria-label': 'Map picture', style: 'display:none', onchange: async e => { const f = e.target.files[0]; if (!f) return; try { const r = await bgm.prepare(f); await bgm.saveBg(r.hash, r.url); st.note = ''; m.bg = { hash: r.hash, w: r.w, h: r.h }; saveLocal(t, m); bgImgs.delete(r.hash); redo(); } catch { st.note = 'That picture could not be used (2 MB limit).'; redo(); } } });
-    tools.push($('div', { class: 'row' }, pick, $('button', { class: 'small', onclick: () => pick.click() }, m.bg ? 'Change map picture' : 'Map picture'), m.bg ? $('button', { class: 'small', onclick: () => { m.bg = null; saveLocal(t, m); redo(); } }, 'Remove picture') : '', st.note ? $('span', { class: 'muted' }, st.note) : ''));
-    const MAIN = ['move', 'place', 'remove'], paintNow = !MAIN.includes(st.tool);   // terrain and fog tools live in one menu; the three everyday tools stay as buttons (F-8)
-    const H = hist.historyOf(m), held = (i, k) => blocks(k) && !!(tokenAt({ x: i % m.w, y: Math.floor(i / m.w) }) || stagedAt({ x: i % m.w, y: Math.floor(i / m.w) }));
-    const back = (fn, word) => { const r = fn(m, held); if (!r.ok) return; st.hint = r.kept ? `${word}, except where a token is standing.` : ''; saveLocal(t, m); redo(); };
-    const undoBtns = paintNow || H.done.length || H.undone.length ? [['Undo edit', hist.undo, H.done, 'Undone', '↶'], ['Redo edit', hist.redo, H.undone, 'Done again', '↷']].map(([l, fn, list, word, sign]) => $('button', Object.assign({ class: 'small', 'aria-label': l, title: l, onclick: () => back(fn, word) }, list.length ? {} : { disabled: '' }), sign)) : [];   // PD-348.16
-    const paint = $('select', { 'aria-label': 'Paint tool', style: 'flex:1;min-width:120px', class: paintNow ? 'primary' : '', onchange: e => { if (e.target.value) { st.tool = e.target.value; st.sel = null; dropShape(); redo(); } } }, $('option', { value: '' }, paintNow ? 'Painting: ' + (TOOLS.find(x => x[0] === st.tool) || [0, st.tool])[1] : 'Paint…'), ...TOOLS.filter(([k]) => !MAIN.includes(k)).map(([k, label]) => $('option', { value: k }, label)));
-    kids.push($('div', { class: 'row', style: 'flex-wrap:wrap' }, ...TOOLS.filter(([k]) => MAIN.includes(k)).map(([k, label]) => $('button', { class: 'small' + (st.tool === k ? ' primary' : ''), onclick: () => { st.tool = k; st.sel = null; dropShape(); redo(); } }, label)), paint, ...undoBtns));
-    if (paintNow && st.tool !== 'secret') kids.push($('div', { class: 'row' }, $('select', { 'aria-label': 'Paint shape', style: 'flex:1;min-width:0', onchange: e => { st.shape = e.target.value; dropShape(); redo(); } }, ...PAINT_SHAPES.map(([k, l]) => $('option', Object.assign({ value: k }, k === shapeNow() ? { selected: '' } : {}), l))), st.from ? $('button', { class: 'small', onclick: () => { dropShape(); redo(); } }, 'Cancel shape') : null));
-    if (st.tool === 'place') {
-      const free = freeTokens(g);
-      const sel = $('select', { 'aria-label': 'Token to place', onchange: () => { st.placeKey = sel.value; redo(); } }, $('option', { value: '' }, 'Pick a token, then tap the map…'), ...free.map(([k, n]) => $('option', Object.assign({ value: k }, k === st.placeKey ? { selected: '' } : {}), n)));
-      const isNew = !!st.placeKey && st.placeKey[0] === 'm' && !free.some(([k]) => k === st.placeKey), base = isNew ? st.placeKey.slice(2).replace(/\s+\d+$/, '') : '', groups = byDanger(pool());
-      kids.push($('div', { class: 'row' }, sel, $('label', { class: 'muted' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': 'Place hidden', onchange: e => { st.hidden = e.target.checked; } }, st.hidden ? { checked: '' } : {})), ' Hidden (only you see it until revealed)')));
-      if (groups.length) kids.push($('div', { class: 'row' }, $('select', { 'aria-label': 'New monster', style: 'flex:1;min-width:0', onchange: e => { const n = e.target.value, I = host().bag && host().bag.init; st.placeKey = n ? 'm:' + nextName(n, namesInUse(g, I && I.rows, m.staged)) : ''; st.hint = n ? `${st.placeKey.slice(2)}: tap its cell.` : ''; redo(); } }, $('option', { value: '' }, 'Or a new monster…'), ...groups.map(([cr, names]) => $('optgroup', { label: 'CR ' + cr }, ...names.map(n => $('option', Object.assign({ value: n }, n === base ? { selected: '' } : {}), n)))))));
-    }
-    tools.push($('div', { class: 'row' }, $('button', { class: 'small', onclick: () => { hist.begin(m); m.unrevealed = []; m.losSeen = []; hist.end(m); saveLocal(t, m); redo(); } }, 'Reveal all'), $('button', { class: 'small', onclick: () => { hist.begin(m); m.unrevealed = Array.from({ length: m.w * m.h }, (_, i) => (i % m.w) + ',' + Math.floor(i / m.w)); hist.end(m); saveLocal(t, m); redo(); } }, 'Hide all'),
-      $('label', { class: 'muted' }, $('input', Object.assign({ type: 'checkbox', onchange: e => { st.free = e.target.checked; } }, st.free ? { checked: '' } : {})), ' Free move (no rules)'),
-      m.cells.includes('L') ? $('label', { class: 'muted' }, 'Lock DC (whole map) ', $('input', { type: 'number', inputmode: 'numeric', min: '1', max: '30', style: 'width:4.5em', 'aria-label': 'Lock DC', 'data-keep': 'lockdc', value: String(cleanDc(m.lockDc)), onchange: e => { m.lockDc = cleanDc(Number(e.target.value)); e.target.value = String(m.lockDc); saveLocal(t, m); redo(); } })) : '',
-      m.cells.includes('L') ? $('label', { class: 'muted' }, 'Harder after a failed pick, by ', $('input', { type: 'number', inputmode: 'numeric', min: '0', max: '10', style: 'width:4.5em', 'aria-label': 'Lock DC rise after a failed pick', 'data-keep': 'lockstep', value: String(lockStep()), onchange: e => { try { localStorage.setItem(LOCK_STEP_KEY, e.target.value); } catch {} e.target.value = String(lockStep()); } })) : '',
-      ),
-    m.cells.includes('L') ? $('div', { class: 'row', 'data-locks': '' }, ...m.cells.flatMap((c, i) => { if (c !== 'L') return []; const x = i % m.w, y = Math.floor(i / m.w), at = x + ',' + y, own = (m.lockDcs || {})[at];   // each lock can have its own DC (owner, 2026-12-22); empty = the map's
-      return [$('label', { class: 'muted' }, `Door ${at} DC `, $('input', { type: 'number', inputmode: 'numeric', min: '1', max: '30', style: 'width:4.5em', 'aria-label': `Lock DC of the door at ${at}`, 'data-keep': 'lock:' + at, placeholder: String(cleanDc(m.lockDc)), value: own ? String(own) : '', onchange: e => { const v = Number(e.target.value), { [at]: _old, ...rest } = m.lockDcs || {}; m.lockDcs = e.target.value !== '' && Number.isInteger(v) && v >= 1 && v <= 30 ? { ...rest, [at]: v } : rest; e.target.value = m.lockDcs[at] ? String(m.lockDcs[at]) : ''; saveLocal(t, m); } }))]; })) : '',
-    $('div', { class: 'row' }, $('select', { 'aria-label': 'Movement mode', onchange: e => t.submit('g/mode', { move: e.target.value }) }, ...[['turn', 'Players move on their turn'], ['any', 'Players move any time'], ['dm', 'Only the DM moves']].map(([v, l]) => $('option', Object.assign({ value: v }, g.mode.move === v ? { selected: '' } : {}), l)))), allowSettings({ t, g, $ }));
+  if (E) {
+    const held = (i, k) => blocks(k) && !!(tokenAt({ x: i % m.w, y: Math.floor(i / m.w) }) || stagedAt({ x: i % m.w, y: Math.floor(i / m.w) }));
+    const back = (fn, word) => { const r = fn(m, held); if (!r.ok) return; st.from = st.to = st.sel = null; bar.lockAt = null; st.hint = r.kept ? `${word}, except where a token is standing.` : word; saveLocal(t, m); redo(); };
+    const H = hist.historyOf(m), ctx = { $, t, m, redo, close: () => { bar.sheet = null; redo(); }, say: x => { st.hint = x; }, change, swap: next => { hist.swap(m, next); st.from = st.to = st.sel = null; st.placeKey = ''; saveLocal(t, m); },
+      dark: (map, from) => Object.assign(litFrom(map, [{ x: from[0], y: from[1] }]), { wantSight: true }), pictured: hash => bgImgs.delete(hash) };
+    const lock = bar.lockAt && m.cells[bar.lockAt.split(',')[1] * m.w + +bar.lockAt.split(',')[0]] === 'L' ? { at: bar.lockAt, map: cleanDc(m.lockDc), value: String((m.lockDcs || {})[bar.lockAt] || ''), set: v => { setLock(ctx, bar.lockAt, v); redo(); } } : null;
+    const help = toolHelp({ placeKey: st.placeKey, picked: st.sel ? keyName(g, st.sel) : '', from: shaping() ? st.from : null });
+    return st.card = { tools: [], board: editView({ $, since: Date.now() - (st.entered || 0), redo: tool => { if (tool) { st.from = st.to = st.sel = null; st.hint = ''; } redo(); }, board: editScroller(cv, m, redo), sub: view.game.enc ? 'Play is paused. Players see it at Done' : 'Players see it at Done', hint: st.hint || help, lock,
+      can: { undo: !!H.done.length, redo: !!H.undone.length }, undo: () => back(hist.undo, 'Taken back'), redoEdit: () => back(hist.redo, 'Done again'), done: () => doneEdit(t),
+      who: () => tokenPickers(), entries: (m.entries || []).length, sheet: name => name === 'ways' ? waysSheet(ctx) : wholeSheet(ctx) }) };
   }
+  /** The choices of the characters and monsters tool: move, take off, or pick who to place. */
+  function tokenPickers() {
+    const free = freeTokens(g), set = who => () => { bar.who = who; st.sel = null; st.hint = ''; redo(); };
+    const pressed = who => ({ 'aria-pressed': String(bar.who === who), onclick: set(who) });
+    const sel = $('select', { 'aria-label': 'Token to place', onchange: () => { st.placeKey = sel.value; bar.who = 'place'; st.hint = ''; redo(); } }, $('option', { value: '' }, 'Place who…'), ...free.map(([k, n]) => $('option', Object.assign({ value: k }, k === st.placeKey ? { selected: '' } : {}), n)));
+    const isNew = !!st.placeKey && st.placeKey[0] === 'm' && !free.some(([k]) => k === st.placeKey), base = isNew ? st.placeKey.slice(2).replace(/\s+\d+$/, '') : '', groups = byDanger(pool());
+    if (isNew) sel.append($('option', { value: st.placeKey, selected: '' }, st.placeKey.slice(2)));
+    return [$('div', { class: 'o' }, $('button', pressed('move'), 'Move'), $('button', pressed('remove'), 'Take off'), $('button', { 'aria-pressed': String(!!st.hidden), 'aria-label': 'Place hidden', title: 'Only you see it until it is revealed', onclick: () => { st.hidden = !st.hidden; bar.who = 'place'; redo(); } }, st.hidden ? 'Placed hidden' : 'Placed in view')),
+      $('div', { class: 'o' }, sel, groups.length ? $('select', { 'aria-label': 'New monster', onchange: e => { const n = e.target.value, I = host().bag && host().bag.init; st.placeKey = n ? 'm:' + nextName(n, namesInUse(g, I && I.rows, m.staged)) : ''; bar.who = 'place'; st.hint = n ? `${st.placeKey.slice(2)}: tap its square.` : ''; redo(); } }, $('option', { value: '' }, 'New monster…'), ...groups.map(([cr, names]) => $('optgroup', { label: 'CR ' + cr }, ...names.map(n => $('option', Object.assign({ value: n }, n === base ? { selected: '' } : {}), n))))) : null)];
+  }
+  const below = [];   // DM rules of play go to the Settings fold (tools), not onto the board
+  if (isDM) tools.push($('div', { class: 'row' }, $('select', { 'aria-label': 'Movement mode', onchange: e => t.submit('g/mode', { move: e.target.value }) }, ...[['turn', 'Players move on their turn'], ['any', 'Players move any time'], ['dm', 'Only the DM moves']].map(([v, l]) => $('option', Object.assign({ value: v }, g.mode.move === v ? { selected: '' } : {}), l)))), allowSettings({ t, g, $ }));
   st.g = g;   // the freshest game state, for timers that check what happened to a move
   const info = [];
   if (isDM && st.withheld > 0) info.push($('p', { class: 'muted', 'data-withheld': st.withheld }, `${st.withheld} monster row${st.withheld > 1 ? 's' : ''} in the tracker ${st.withheld > 1 ? 'are' : 'is'} private: players see ${st.withheld > 1 ? 'them' : 'it'} once the token is placed visible on the map.`));
@@ -616,8 +703,13 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = false }
           askFirst(t, { type: pals.length ? 'friend' : 'attack', key: by, text: `${by ? keyName(g, by) : 'Someone'}: ${S ? 'cast ' + S.name : A.spell || 'spell area'}${hit.length ? ` on ${hit.map(k => keyName(g, k)).join(', ')}` : ''}` }, () => { if (S && !S.go()) return; t.submit('g/tpl', d); }); st.aim = null; redo(); bring('.mapscroll'); } }, aimTpl() && !far ? {} : { disabled: '' }), 'Cast'), $('button', { onclick: () => { st.aim = null; redo(); bring('.mapscroll'); } }, 'Cancel'))));
     }
   }
-  if (isDM && st.sel && (m.staged || {})[st.sel]) { const key = st.sel; info.push($('div', { class: 'row' }, $('span', { class: 'muted' }, `${keyName(g, key)} is hidden from players. Tap a cell to move it.`), $('button', { class: 'small primary', onclick: () => { const plan = planReveal(actx(), key); if (plan.do === 'refuse') { st.hint = plan.hint; return redo(); }
-      const { [key]: _, ...rest } = m.staged; m.staged = rest; showRow(key); saveLocal(t, m); t.submit(plan.op.k, plan.op.d); st.sel = null; redo(); } }, 'Reveal token'))); }
+  if (isDM && st.sel && (m.staged || {})[st.sel]) { const key = st.sel; info.push($('div', { class: 'row' }, $('span', { class: 'muted' }, `${keyName(g, key)} is hidden from players. Tap a cell to move it.`), $('button', { class: 'small primary', onclick: () => { const plan = planReveal({ local: m, pub: g.map, pos: g.pos }, key); if (plan.do === 'refuse') { st.hint = plan.hint; return redo(); }
+      const { [key]: _, ...rest } = m.staged; m.staged = rest; showRow(key); saveLocal(t, m); t.submit(plan.op.k, plan.op.d); st.sel = null; redo(); } }, 'Reveal token'),
+    $('button', { class: 'small', 'aria-label': 'Remove token', onclick: () => { const { [key]: _, ...rest } = m.staged; m.staged = rest; saveLocal(t, m); if (isLost(g.enc, key)) t.submit('g/unplace', { key }); st.sel = null; redo(); } }, 'Remove'))); }
+  else if (isDM && st.sel && g.pos[st.sel]) { const key = st.sel, tok = g.pos[key];   // PD-458: what the DM needs in play stays on a tapped token; the rest is Edit map
+    info.push($('div', { class: 'row' }, key[0] === 'm' && !isAlly(key) ? $('button', { class: 'small', 'aria-label': 'Hide token', title: 'Players no longer see it; it stays where it stands', onclick: () => { const e = g.enc, fight = !!(e && e.phase === 'combat' && !e.down[key] && (e.order.includes(key) || (e.join || []).some(j => j.key === key)));
+        m.staged = { ...(m.staged || {}), [key]: { x: tok.x, y: tok.y, sz: tok.sz || 1, reach: tok.reach || 5, ...(fight ? { veiled: true } : {}) } }; m.autoPlaced = (m.autoPlaced || []).filter(k => k !== key); if (!fight) hideRow(key); saveLocal(t, m); t.submit(fight ? 'g/veil' : 'g/unplace', fight ? { key, go: true } : { key }); st.dest = null; redo(); } }, 'Hide') : null,
+      $('button', { class: 'small', 'aria-label': 'Remove token', onclick: () => { t.submit('g/unplace', { key }); st.sel = st.dest = null; redo(); } }, 'Remove'))); }
   let note = null;
   if (st.sel && g.pos[st.sel] && st.dest && st.dest.path) {
     const u = g.use[st.sel], tok = g.pos[st.sel];
@@ -629,22 +721,22 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = false }
     }
   }
   if (st.sel && g.pos[st.sel] && blockReason(st.sel)) info.push($('p', { class: 'muted' }, `${keyName(g, st.sel)}: ${blockReason(st.sel)}`));
-  else if (st.sel && g.pos[st.sel]) { const b = budget(g, st.sel); info.push($('p', {}, `${keyName(g, st.sel)}: ${b.used}/${b.max} ft used.`, st.dest ? (st.dest.dark ? ` Tap again to move ${st.dest.path ? `${st.dest.ft} ft ` : ''}out of the party's sight${b.used + st.dest.ft > b.max ? ' (over budget)' : ''}.` : st.dest.path ? ` Tap again to move ${st.dest.ft} ft${b.used + st.dest.ft > b.max ? ' (over budget)' : ''}.` : (isDM && st.free ? (' ' + (refusal(actx(), st.sel, st.dest.x, st.dest.y, g.pos[st.sel].sz || 1) || 'Tap again to move freely.')) : st.dest.door ? ` No way there: the door at ${st.dest.door.x},${st.dest.door.y} is closed.` : ' No way there.')) : ' Tap a destination.')); }
+  else if (st.sel && g.pos[st.sel]) { const b = budget(g, st.sel); info.push($('p', {}, `${keyName(g, st.sel)}: ${b.used}/${b.max} ft used.`, st.dest ? (st.dest.dark ? ` Tap again to move ${st.dest.path ? `${st.dest.ft} ft ` : ''}out of the party's sight${b.used + st.dest.ft > b.max ? ' (over budget)' : ''}.` : st.dest.path ? ` Tap again to move ${st.dest.ft} ft${b.used + st.dest.ft > b.max ? ' (over budget)' : ''}.` : (st.dest.door ? ` No way there: the door at ${st.dest.door.x},${st.dest.door.y} is closed.` : ' No way there.')) : ' Tap a destination.')); }
   const step = c => c > 24 ? 8 : 4;   // below 24 px a cell is small, so the steps get finer
   const fit = (most = MAXC) => { const d = document.querySelector('#tabledrawer .mapscroll'); if (!d || !d.clientWidth) return false; const mh = parseFloat(getComputedStyle(d).maxHeight) || innerHeight * 0.7, c = Math.max(MINC, Math.min(most, Math.floor(Math.min(d.clientWidth / m.w, mh / m.h))));
     if (c === st.cell && most !== MAXC) return true; st.cell = c; st.scroll = { l: 0, t: 0 }; redo(); return true; };
   if (st.autoFit) requestAnimationFrame(() => { if (st.autoFit && !st.painting && !st.touching && fit(NORMAL)) st.autoFit = false; });   // a small map is not blown up; Fit does that
-  const zoom = $('div', { class: 'row' }, $('button', { class: 'small', onclick: () => { st.autoFit = false; st.cell = Math.max(MINC, st.cell - step(st.cell)); redo(); } }, 'Zoom −'), $('button', { class: 'small', onclick: () => { st.autoFit = false; st.cell = Math.min(MAXC, st.cell + step(st.cell)); redo(); } }, 'Zoom +'), $('button', { class: 'small', title: 'Zoom so the whole map is in view', onclick: () => fit() }, 'Fit'), preview ? null : $('button', { class: 'small' + (describing() ? ' primary' : ''), 'aria-pressed': describing() ? 'true' : 'false', title: 'Tap squares to read what is on them; tap again to go back to moving', onclick: () => { setDescribing(!describing()); redo(); } }, describing() ? 'Describing: tap a square' : 'Describe'));
+  const zoom = $('div', { class: 'row' }, $('button', { class: 'small', onclick: () => { st.autoFit = false; st.cell = Math.max(MINC, st.cell - step(st.cell)); redo(); } }, 'Zoom −'), $('button', { class: 'small', onclick: () => { st.autoFit = false; st.cell = Math.min(MAXC, st.cell + step(st.cell)); redo(); } }, 'Zoom +'), $('button', { class: 'small', title: 'Zoom so the whole map is in view', onclick: () => fit() }, 'Fit'), preview || (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches) ? null : $('button', { class: 'small' + (describing() ? ' primary' : ''), 'aria-pressed': describing() ? 'true' : 'false', title: 'Tap squares to read what is on them; tap again to go back to moving', onclick: () => { setDescribing(!describing()); redo(); } }, describing() ? 'Describing: tap a square' : 'Describe'));
   const legend = () => { const hd = haloData(); const used = [...new Set([...hd.per.values()].flat().map(l => l.toLowerCase()))].map(n => [[...hd.per.values()].flat().find(l => l.toLowerCase() === n), hd.cmap.get(n)]);
     return used.length ? $('div', { class: 'row muted', 'aria-label': 'Condition colours' }, ...used.map(([n, c]) => $('span', { style: 'display:inline-flex;align-items:center;gap:4px;font-size:.85rem' }, $('span', { style: `width:12px;height:12px;border-radius:50%;background:${c};border:1px solid #fff8;display:inline-block` }), n))) : ''; };
   if (preview) return st.card = { tools: [], board: $('div', { class: 'card', 'data-board': '' }, $('h2', {}, m.label || 'Map'), scroller(cv, m), zoom, legend()) };
   /* the status sits right UNDER the board, so a line that comes or goes never moves the squares under the finger; above it, that took a reserved empty band of 150 px on every phone (P25-1 a) */
-  if (isDM && !st.aim && !st.sel && !st.hint && st.tool !== 'move') info.push($('p', { class: 'muted' }, st.tool === 'place' ? (st.placeKey ? 'Tap a cell to put the token there.' : 'Pick a token, then tap a cell.') : st.tool === 'remove' ? 'Tap a token to take it off the board (hidden ones too).' : `Painting ${(TOOLS.find(x => x[0] === st.tool) || [0, st.tool])[1]}: ${shapeNow() === 'fill' ? 'tap an area; it fills up to where the ground changes.' : !shaping() ? 'tap or drag across cells.' : st.from ? 'now tap the other end.' : 'drag from one end to the other, or tap both ends.'}`));   // run 13 P3: say what the tool does
   if (!info.length && !st.aim && !isDM && g.mode.move === 'dm') info.push($('p', { class: 'muted' }, 'The DM moves the tokens at this table.'));
   if (!info.length && !st.aim && !g.enc) { const act = g.proj && g.proj.rows.find(r => r.active); if (act) { const mine = g.cards[me] && g.cards[me].card.cid && rowCid(Object.values(g.cards), act) === g.cards[me].card.cid; info.push($('p', { class: 'muted' }, mine ? `Your turn, ${rowLabel(g, act)}. Tap your token, then where it goes.` : `${rowLabel(g, act)}'s turn.`)); } }
   if (isDM) { const vis = new Set(((g.proj && g.proj.rows) || []).map(r => 'm:' + r.name)); const leaks = Object.keys(m.staged || {}).filter(k => vis.has(k)); if (leaks.length) info.push($('div', { class: 'row' }, $('span', { class: 'muted' }, `${leaks.map(k => k.slice(2)).join(', ')} ${leaks.length > 1 ? 'are' : 'is'} hidden on the map but still listed in the initiative.`), $('button', { class: 'small', onclick: () => { leaks.forEach(hideRow); saveLocal(t, m); redo(); } }, 'Hide the row'))); }   // playtest F8
   { const k = st.sel || st.peek; if (k && g.pos[k]) { const l = condsFor(k); if (st.peek || l.length) info.push($('p', { class: 'muted' }, `${keyName(g, k)}: ${l.length ? l.join(', ') : 'no conditions'}.`)); } }
   if (st.hint) info.unshift($('p', { class: 'muted' }, st.hint));
   /* what is waiting on me now lives in the Now strip at the top of the drawer (PD-347 R1) */
-  return st.card = { tools, board: $('div', { class: 'card', 'data-board': '' }, $('h2', {}, m.label || 'Map'), ...kids, note ? pinNote(scroller(cv, m), note, g.pos[st.sel], st.dest) : scroller(cv, m), $('div', { class: 'mapstatus' + (isDM ? ' dm' : ''), 'aria-live': 'polite' }, ...info), zoom, isDM ? layerControls({ t, $, redo }) : null, L.bars ? legend() : null, ...below) };
+  if (describing() && typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches) setDescribing(false);
+  return st.card = { tools: [zoom, ...tools], shown: isDM ? [layerControls({ t, $, redo })] : [], board: $('div', { class: 'card', 'data-board': '' }, $('h2', {}, m.label || 'Map'), ...kids, note ? pinNote(scroller(cv, m), note, g.pos[st.sel], st.dest) : scroller(cv, m), $('div', { class: 'mapstatus' + (isDM ? ' dm' : ''), 'aria-live': 'polite' }, ...info), isDM ? layersOff({ $, redo }) : null, L.bars ? legend() : null, ...below) };
 }

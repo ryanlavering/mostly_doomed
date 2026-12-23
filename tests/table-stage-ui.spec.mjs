@@ -1,6 +1,6 @@
 // PD-347 R2: one stage card at a time, folded More sections with stage defaults, and a board that leaves room for the controls on a phone.
 import { test, expect } from './helpers/app.mjs';
-import { openMore, randomIntoParty } from './helpers/table.mjs';
+import { openMore, randomIntoParty, createMap, editMap, done } from './helpers/table.mjs';
 
 const more = (page, id) => page.locator(`#tabledrawer details[data-more="${id}"]`);
 
@@ -17,7 +17,7 @@ test('stage cards and More sections follow the stage; a choice holds until the s
   await expect(page.locator('#tabledrawer h2', { hasText: 'Or choose a map yourself' })).toBeVisible();
   await expect(more(page, 'party')).toHaveCount(0);
   await expect(page.locator('#tabledrawer canvas')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Create map' }).click();
+  await createMap(page);
   await page.waitForFunction(() => !!window.__pdTable.view().game.map);
   // set the scene: Map tools is open, the board is there, the map pickers are gone from the party card
   await expect(page.locator('#tabledrawer h2', { hasText: 'Set the scene' })).toBeVisible();
@@ -35,12 +35,11 @@ test('stage cards and More sections follow the stage; a choice holds until the s
   await openMore(page, 'tools');
   await page.evaluate(() => window.__pdTable.emit('state'));
   await expect(more(page, 'tools')).toHaveJSProperty('open', true);
-  await expect(page.getByRole('button', { name: 'Reveal all' })).toBeVisible();
-  // the DM reaches Map tools from the map itself: Edit map opens the fold and brings it into view
+  await expect(page.locator('#tabledrawer select[aria-label="Movement mode"]')).toBeVisible();
+  // the DM changes the map from the map itself: Edit map takes the whole panel, Done brings it back (PD-458)
   await more(page, 'tools').locator('> summary').click(); await expect(more(page, 'tools')).toHaveJSProperty('open', false);
-  await page.getByRole('button', { name: 'Edit map' }).click();
-  await expect(more(page, 'tools')).toHaveJSProperty('open', true);
-  await expect(more(page, 'tools').locator('> summary')).toBeInViewport({ timeout: 5000 });
+  await editMap(page); await expect(page.locator('#tabledrawer canvas[data-map]')).toHaveCount(1);
+  await done(page); await expect(more(page, 'tools')).toHaveJSProperty('open', false);
   // Cast area opens its controls below the map, where the button is (PD-348.4)
   await page.getByRole('button', { name: 'Cast area' }).click();
   await expect(page.locator('#tabledrawer [data-spellform]')).toBeVisible();
@@ -59,8 +58,8 @@ test('a state change keeps the drawer where the person scrolled it (the panel do
   await app.nav.toPlay(); await page.click('#partybtn');
   await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
-  await page.getByRole('button', { name: 'Create map' }).click();
-  await page.waitForFunction(() => !!window.__pdTable.view().game.map);
+  await createMap(page);
+  await page.waitForFunction(() => !!window.__pdTable.view().game.map); await page.waitForTimeout(600);   // Done brings a new map into view
   const top = await page.evaluate(() => { const d = document.querySelector('#tabledrawer'); d.scrollTop = Math.min(300, d.scrollHeight - d.clientHeight); return d.scrollTop; });
   expect(top).toBeGreaterThan(50);
   for (let i = 0; i < 3; i++) { await page.evaluate(() => window.__pdTable.emit('state')); await page.waitForTimeout(150); }

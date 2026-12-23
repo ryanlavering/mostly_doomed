@@ -1,6 +1,6 @@
 // PD-348.6: Start over asks first; Cancel keeps the map; confirming clears map and encounter for everyone.
 import { test, expect } from './helpers/app.mjs';
-import { randomIntoParty } from './helpers/table.mjs';
+import { randomIntoParty, createMap, openMore } from './helpers/table.mjs';
 
 /** One random character into the party. */
 async function addChar(page) { await randomIntoParty(page); await page.waitForFunction(() => Object.values(window.__pdTable.view().game.cards).some(c => !c.away), null, { timeout: 8000 }); }
@@ -20,9 +20,9 @@ test('DM Start over asks first, Cancel keeps the map, confirm clears it', async 
   await app.nav.toPlay(); await page.click('#partybtn');
   await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
-  await page.getByRole('button', { name: 'Create map' }).click();
+  await createMap(page);
   await page.waitForFunction(() => !!window.__pdTable.view().game.map);
-  const so = page.locator('#tabledrawer button[aria-label="Start over"]');
+  await openMore(page, 'snaps'); const so = page.locator('#tabledrawer button[aria-label="Start over"]');
   await so.click();
   await expect(page.locator('[data-confirm-over]')).toBeVisible();
   await page.waitForTimeout(250);
@@ -45,7 +45,7 @@ test('Populate again replaces the hidden monsters and rewards instead of adding 
   await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
   await addChar(page);
-  await page.getByRole('button', { name: 'Create map' }).click();
+  await createMap(page);
   await page.waitForFunction(() => !!window.__pdTable.view().game.map);
   await seat(page);   // already seated by the entry rule on a fast run
   const rec = () => page.evaluate(() => { const k = Object.keys(localStorage).find(x => x.startsWith('pd.table.map.')); const j = JSON.parse(localStorage[k]); return { mons: Object.keys(j.staged || {}).length + Object.keys(window.__pdTable.view().game.pos).filter(k => k[0] === 'm').length, rows: (window.__pd.bag.init.rows || []).filter(r => r.kind === 'npc').length, loot: (j.loot || []).length }; });
@@ -69,7 +69,7 @@ test('the drawer shows Design until the encounter starts, then Play', async ({ a
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
   await expect(page.locator('#tabledrawer')).toHaveAttribute('data-mode', 'design');
   await expect(page.locator('#tabledrawer [data-now] .modebadge')).toHaveText('Design');
-  await page.getByRole('button', { name: 'Create map' }).click();
+  await createMap(page);
   await page.waitForFunction(() => !!window.__pdTable.view().game.map);
   await page.evaluate(() => window.__pdTable.submit('g/enc', {}));
   await expect(page.locator('#tabledrawer')).toHaveAttribute('data-mode', 'play');
@@ -84,7 +84,7 @@ test('Start encounter saves the starting state; Start over returns to it; End en
   await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
   await addChar(page);
-  await page.getByRole('button', { name: 'Create map' }).click();
+  await createMap(page);
   await page.waitForFunction(() => !!window.__pdTable.view().game.map);
   await seat(page);
   const key = await page.evaluate(() => Object.keys(window.__pdTable.view().game.pos).find(k => k[0] === 'c'));
@@ -100,7 +100,7 @@ test('Start encounter saves the starting state; Start over returns to it; End en
   expect(await at()).toEqual([start[0] + 3, start[1] + 2]);
   expect(await page.evaluate(() => { const k = Object.keys(localStorage).find(x => x.startsWith('pd.table.snap.')); return JSON.parse(localStorage[k]).final.kind; })).toBe('final');
   // Start over: discard and return to the initial state, not the final one
-  await page.locator('#tabledrawer button[aria-label="Start over"]').click();
+  await openMore(page, 'snaps'); await page.locator('#tabledrawer button[aria-label=\"Start over\"]').click();
   await expect(page.locator('[data-confirm-over]')).toContainText('Go back to how this encounter started');
   await page.locator('[data-confirm-over]').getByRole('button', { name: 'Start over' }).click();
   await page.waitForFunction(([k, x]) => window.__pdTable.view().game.pos[k] && window.__pdTable.view().game.pos[k].x === x, [key, start[0]]);
@@ -116,7 +116,7 @@ test('Snapshots: take one, move on, restore it after confirming; delete removes 
   await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
   await addChar(page);
-  await page.getByRole('button', { name: 'Create map' }).click();
+  await createMap(page);
   await page.waitForFunction(() => !!window.__pdTable.view().game.map);
   await seat(page);
   const key = await page.evaluate(() => Object.keys(window.__pdTable.view().game.pos).find(k => k[0] === 'c'));
@@ -145,7 +145,7 @@ test('Restore puts a character on this device back to its saved HP', async ({ ap
   await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
   await addChar(page);
-  await page.getByRole('button', { name: 'Create map' }).click();
+  await createMap(page);
   await page.waitForFunction(() => !!window.__pdTable.view().game.map);
   await seat(page);
   const cid = await page.evaluate(() => Object.values(window.__pdTable.view().game.cards)[0].card.cid);
@@ -209,7 +209,7 @@ test('a new table does not show the old table\'s map (run-2 R2-4)', async ({ app
   await app.nav.toPlay(); await page.click('#partybtn');
   await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
-  await page.getByRole('button', { name: 'Create map' }).click();
+  await createMap(page);
   await page.waitForFunction(() => !!window.__pdTable.view().game.map);
   await expect(page.locator('#tabledrawer canvas[data-map]').first()).toBeVisible();
   await page.evaluate(async () => { await window.__pdTable.start('Fresh'); });
@@ -225,7 +225,7 @@ test('Start over after Populate brings back the populated monsters and rewards (
   await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
   await addChar(page);
-  await page.getByRole('button', { name: 'Create map' }).click();
+  await createMap(page);
   await page.waitForFunction(() => !!window.__pdTable.view().game.map);
   await seat(page);
   await page.getByRole('button', { name: 'Populate scene' }).click();
@@ -236,7 +236,7 @@ test('Start over after Populate brings back the populated monsters and rewards (
   expect(before.staged.length + before.mons, 'populate placed monsters').toBeGreaterThan(0);
   await page.locator('#tabledrawer [data-now]').getByRole('button', { name: 'Start encounter' }).click();
   await page.waitForFunction(() => !!window.__pdTable.view().game.enc);
-  await page.locator('#tabledrawer button[aria-label="Start over"]').click();
+  await openMore(page, 'snaps'); await page.locator('#tabledrawer button[aria-label=\"Start over\"]').click();
   await page.locator('[data-confirm-over]').getByRole('button', { name: 'Start over' }).click();
   await page.waitForFunction(() => !window.__pdTable.view().game.enc);
   const after = await rec();

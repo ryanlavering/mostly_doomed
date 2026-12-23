@@ -1,6 +1,6 @@
 // PD-342 E5: bot seats and auto monsters play a whole fight on the DM device; the DM only starts it. Browser.
 import { test, expect } from './helpers/app.mjs';
-import { twoPlayers, until, openMore, randomIntoParty, openBag } from './helpers/table.mjs';
+import { twoPlayers, until, openMore, randomIntoParty, openBag, createMap, wholeMap, done } from './helpers/table.mjs';
 
 const addBots = async (page, n) => {   // a bag character joins the party, flagged as bot-played
   for (let i = 0; i < n; i++) {
@@ -14,7 +14,7 @@ test('two bot seats and an auto goblin play rounds of a fight on the DM device w
   const b = await twoPlayers(app, page, context);
   await page.evaluate(() => localStorage.setItem('pd.table.automon', '1'));   // with a person playing, autopilot is off unless the DM turns it on
   await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
-  await page.getByRole('button', { name: 'Create map' }).click();
+  await createMap(page);
   await until(b, () => !!window.__pdTable.view().game.map);
   await addBots(page, 2);
   const cids = await page.evaluate(() => Object.values(window.__pdTable.view().game.cards).filter(c => c.bot).map(c => c.card.cid));
@@ -33,7 +33,7 @@ test('autopilot off: the DM plays a monster turn with one button', async ({ app,
   await page.addInitScript(() => localStorage.setItem('pd.table.automon', '0'));
   await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
   await page.evaluate(() => localStorage.setItem('pd.table.automon', '0'));
-  await page.getByRole('button', { name: 'Create map' }).click();
+  await createMap(page);
   await until(b, () => !!window.__pdTable.view().game.map);
   await addBots(page, 1);
   const cid = await page.evaluate(() => Object.values(window.__pdTable.view().game.cards).find(c => c.bot).card.cid);
@@ -113,7 +113,7 @@ test('Hand-off cover hides the screen until a double tap', async ({ app, page, c
 test('bots in free movement follow the party: they queue after a human moves', async ({ app, page, context }) => {
   const b = await twoPlayers(app, page, context);
   await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
-  await page.getByRole('button', { name: 'Create map' }).click();
+  await createMap(page);
   await until(b, () => !!window.__pdTable.view().game.map);
   await addBots(page, 1);
   const cid = await page.evaluate(() => Object.values(window.__pdTable.view().game.cards).find(c => c.bot).card.cid);
@@ -130,7 +130,7 @@ test('a party of only bots walks to a reward on its own and takes it', async ({ 
   await app.nav.toPlay(); await page.click('#partybtn');
   await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
-  await page.getByRole('button', { name: 'Create map' }).click();
+  await createMap(page);
   await page.waitForFunction(() => !!window.__pdTable.view().game.map);
   await addBots(page, 2);
   await page.evaluate(() => { const t = window.__pdTable, cs = Object.values(t.view().game.cards).filter(c => c.bot); cs.forEach((c, i) => t.submit('g/place', { key: 'c:' + c.card.cid, x: 1, y: 1 + i })); t.submit('g/loot', { id: 'gem', x: 8, y: 8, label: 'a gem' }); t.submit('g/enc', {}); });
@@ -140,7 +140,7 @@ test('a party of only bots walks to a reward on its own and takes it', async ({ 
 test('damage aimed at a human character is a one-tap prompt on their device that edits their sheet', async ({ app, page, context }) => {
   const b = await twoPlayers(app, page, context);
   await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
-  await page.getByRole('button', { name: 'Create map' }).click();
+  await createMap(page);
   await until(b, () => !!window.__pdTable.view().game.map);
   await page.evaluate(() => { const t = window.__pdTable; t.submit('g/place', { key: 'c:thorn', x: 1, y: 1 }); t.submit('g/fx', { key: 'c:thorn', dmg: 4, label: 'Goblin hits Thorn for 4' }); });
   const hp0 = await b.evaluate(() => window.__pd.bag.characters.find(c => c.id === 'thorn').hp.cur);
@@ -156,11 +156,11 @@ test('a party of only bots gets through a closed door to the reward', async ({ a
   await app.nav.toPlay(); await page.click('#partybtn');
   await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
-  await page.getByRole('button', { name: 'Create map' }).click();
+  await createMap(page);
   await page.waitForFunction(() => !!window.__pdTable.view().game.map);
   await page.evaluate(() => { window.__pd.saveMap('Door room', { enc: '12x5:' + '5o1s6o5o1s6o5o1D6o5o1s6o5o1s6o'.replace(/^(.*)$/, '$1') }); window.__pdTable.emit('state'); });
-  await page.locator('#tabledrawer select[aria-label="Saved map"]').selectOption({ label: 'Door room' });
-  await page.getByRole('button', { name: 'Load', exact: true }).click();
+  await wholeMap(page); await page.locator('#tabledrawer select[aria-label="Saved map"]').selectOption({ label: 'Door room' });
+  await page.getByRole('button', { name: 'Load', exact: true }).click(); await done(page);
   await page.waitForFunction(() => { const m = window.__pdTable.view().game.map; return m && m.cells[2 * 12 + 5] === 'D'; }, null, { timeout: 8000 });
   await addBots(page, 2);
   await page.evaluate(() => { const t = window.__pdTable, cs = Object.values(t.view().game.cards).filter(c => c.bot); cs.forEach((c, i) => t.submit('g/place', { key: 'c:' + c.card.cid, x: 1, y: 1 + i })); t.submit('g/loot', { id: 'gem', x: 9, y: 2, label: 'a gem' }); t.submit('g/enc', {}); });
@@ -172,7 +172,7 @@ test('with a person playing a character, monster autopilot starts off; the DM ca
   test.setTimeout(90000);
   const b = await twoPlayers(app, page, context);
   await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
-  await page.getByRole('button', { name: 'Create map' }).click();
+  await createMap(page);
   await until(b, () => !!window.__pdTable.view().game.map);
   await addBots(page, 1);
   const cid = await page.evaluate(() => Object.values(window.__pdTable.view().game.cards).find(c => c.bot).card.cid);
@@ -188,7 +188,7 @@ test('bots wait for a person-played character (even a DM-held seat) instead of e
   await app.nav.toPlay(); await page.click('#partybtn');
   await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
-  await page.getByRole('button', { name: 'Create map' }).click();
+  await createMap(page);
   await page.waitForFunction(() => !!window.__pdTable.view().game.map);
   await randomIntoParty(page);   // the person-played character (a seat held by the DM, not a bot)
   await page.waitForFunction(() => Object.values(window.__pdTable.view().game.cards).some(c => !c.bot && !c.away));
@@ -226,7 +226,7 @@ test('desktop: the left edge of the table pane drags to resize it; the width is 
 test('the DC of a monster\'s save is for the DM only: the player\'s card asks for the save without the number (P17-4, owner)', async ({ app, page, context }) => {
   const b = await twoPlayers(app, page, context);
   await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
-  await page.getByRole('button', { name: 'Create map' }).click();
+  await createMap(page);
   await until(b, () => !!window.__pdTable.view().game.map);
   await page.evaluate(async () => {
     const { areaFor } = await import('/src/table/burst.js'), t = window.__pdTable, cid = Object.values(t.view().game.cards)[0].card.cid, m = t.view().game.map; let at = null;

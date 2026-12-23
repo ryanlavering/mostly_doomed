@@ -8,7 +8,8 @@ import { game } from './pd-game.js';
 import { renderExams } from './exam.js';
 import { projectTracker, publicRoll, rebuildTracker } from './project.js';
 import { deathOf } from '../characters.js';
-import { renderMap, refitMap, publishMap, revealDue, autoReveal, resolveDoors, bgWhisper, exportLocal, importLocal, loadLocal, hiddenRowsOf, clearLocal, syncRoom, monsterWithheld, noteWithheld, mapNote, creep, lurkRoll, lurkTick } from '../map/mappane.js';
+import { renderMap, refitMap, publishMap, revealDue, autoReveal, resolveDoors, bgWhisper, exportLocal, importLocal, loadLocal, hiddenRowsOf, clearLocal, syncRoom, monsterWithheld, noteWithheld, mapNote, creep, lurkRoll, lurkTick, enterEdit } from '../map/mappane.js';
+import { isEditing } from '../map/editmode.js';   // PD-458
 import { renderSceneRoll, sceneDone, SCENE_CSS } from './scenepane.js';
 import { renderEnc, renderFx, renderDoors, rollInitiative, tickEntry, tickTracker, autopilotOn } from './encpane.js';
 import { renderXp, tickFx, tickAward } from './xppane.js';
@@ -103,20 +104,18 @@ function tokenOf(card, token, $) {
 const MORE_KEY = 'pd.table.more';
 const loadMore = () => { try { return JSON.parse(sessionStorage.getItem(MORE_KEY) || '{}') || {}; } catch { return {}; } };
 const saveMore = (id, stage, open) => { try { const m = loadMore(); m[id] = { stage, open }; sessionStorage.setItem(MORE_KEY, JSON.stringify(m)); } catch {} };
-const MORE_TITLE = { party: 'Party', tools: 'Map tools', tracker: 'Log tab tracker', snaps: 'Snapshots', rolls: 'Rolls', device: 'This device' };
-function assemble({ t, g, me, isDM, $, B, board, tools, nowOpts }) {
+const MORE_TITLE = { party: 'Party', tools: 'Settings', shown: 'What is shown', tracker: 'Log tab tracker', snaps: 'Go back in time', rolls: 'Rolls', device: 'This device' };
+function assemble({ t, g, me, isDM, $, B, board, tools, shown = [], nowOpts }) {
   const stage = stageNow(g), role = isDM ? 'dm' : 'player', saved = loadMore();
   const mode = g.enc ? 'play' : 'design'; if (drawer) drawer.dataset.mode = mode;   // design (setting the scene, no encounter running) and play look different, at all times
   const notes = [], out = [renderNow({ table: t, g, me, isDM, $, opts: { ...nowOpts, notes } })];
   if (board) { board.style.setProperty('--board-max', stage === 'party' || stage === 'scene' ? '70dvh' : '55dvh'); out.push(board); }
   if (board || notes.length || (g.events || []).length) out.push(logBox({ t, g, $, notes }));   // PD-459: right under the board
-  if (board && isDM && tools.length) {   // the DM changes the map from the map: one tap opens Map tools and brings it into view (owner phone review: it was a scroll away)
+  if (board && isDM && tools.length) {   // PD-458: the map is changed in edit mode, and this is the way in
     const h = board.querySelector('h2'), row = $('div', { class: 'between' });
-    const edit = $('button', { class: 'small', 'aria-label': 'Edit map', title: 'Open Map tools: new map, sample, saved maps, picture, what players see', onclick: () => {
-      saveMore('tools', stage, true); t.emit('state');
-      setTimeout(() => { const d = document.querySelector('#tabledrawer details[data-more="tools"]'); if (d) { d.open = true; d.scrollIntoView({ block: 'start', behavior: 'smooth' }); } }, 80); } }, 'Edit map');
-    const over = $('button', { class: 'small', 'aria-label': 'Start over', title: 'End the encounter and clear the map for everyone', onclick: () => { inbox.confirmOver = true; t.emit('state'); } }, 'Start over');
-    if (h) { h.replaceWith(row); row.append(h, $('div', { class: 'row' }, edit, over)); }
+    if (h) { h.replaceWith(row); row.append(h, $('button', { class: 'small', 'aria-label': 'Edit map', title: 'Paint, ways in, monsters, other maps. Play pauses until Done.', onclick: () => enterEdit(t) }, 'Edit map')); }
+  }
+  if (board && isDM) {
     if (inbox.confirmOver) { const init = loadStore(t).initial;   // PD-348.10: Start over goes back to how the encounter started; with no start on record it clears the table
       const cc = $('div', { class: 'card', role: 'alertdialog', 'aria-label': 'Start over?', 'data-confirm-over': '' }, $('h2', {}, 'Start over?'),
         $('p', {}, init ? `Go back to how this encounter started (${init.pub.map ? init.pub.map.label || 'the map' : 'no map'}, ${Object.keys(init.pub.pos).length} tokens). Everything since is discarded, for everyone.` : 'No starting point is saved for this table, so this clears the encounter, the map, tokens and hidden monsters for everyone. Your saved maps and characters stay.'),
@@ -136,8 +135,8 @@ function assemble({ t, g, me, isDM, $, B, board, tools, nowOpts }) {
   const secs = moreSections(g, role, stage);
   if (B.tracker.length && g.enc) secs.splice(Math.max(0, secs.findIndex(x => x.id === 'rolls')), 0, { id: 'tracker', open: false });   // until the Order list shows bands (R3), the tracker stays reachable during a table encounter
   const cards = Object.values(g.cards).filter(c => !c.away), bots = cards.filter(c => c.bot).length;
-  const nodes = { party: [...B.party, ...B.held], tools, tracker: B.tracker, snaps: B.snaps, rolls: B.rolls, device: B.device };
-  if (role === 'dm' && g.map) nodes.snaps = [snapCard(t, g, $)];
+  const nodes = { party: [...B.party, ...B.held], tools, shown, tracker: B.tracker, snaps: B.snaps, rolls: B.rolls, device: B.device };
+  if (role === 'dm' && g.map) nodes.snaps = [$('div', { class: 'row' }, $('button', { class: 'small', 'aria-label': 'Start over', title: 'End the encounter and clear the map for everyone', onclick: () => { inbox.confirmOver = true; t.emit('state'); } }, 'Start over')), snapCard(t, g, $)];
   const sum = { party: `${cards.length}${bots ? ` (${bots} bot${bots === 1 ? '' : 's'})` : ''}`, tools: (g.map && g.map.label) || '', tracker: g.proj ? `Round ${g.proj.round}` : '', rolls: '', device: '' };
   const more = [];
   for (const sec of secs) {
@@ -152,7 +151,8 @@ function renderGame({ table: t, view, $ }) {
   const g = view.game, me = view.me, dm = g.dm || view.host, isDM = dm === me;
   const nameOf = u => (view.members.find(m => m.uid === u) || {}).name || 'Former player';
   const kids = [], B = { tracker: [], needs: [], stage: [], party: [], held: [], rolls: [], device: [], ask: [] };   // PD-347 R2: every card goes into the band it belongs to; the bands are assembled at the end
-  let board = null, tools = [];
+  let board = null, tools = [], shown = [];
+  if (isDM && isEditing(t)) { const mp = renderMap({ table: t, view, $, isDM, onChange: () => t.emit('state') }); if (mp.board) return mp.board; }   // PD-458: edit mode is the whole drawer
   /* tracker strip (the DM's projection) */
   if (g.proj && g.proj.rows.length) {
     B.tracker.push($('div', { class: 'card' }, $('div', { class: 'between' }, $('h2', {}, `Round ${g.proj.round}`), $('span', { class: 'muted' }, 'Initiative')),
@@ -161,7 +161,7 @@ function renderGame({ table: t, view, $ }) {
         $('div', { class: 'nm' }, $('div', {}, r.name), r.conds && r.conds.length ? $('div', { class: 'st' }, r.conds.join(', ')) : null),
         r.hp ? $('span', { class: 'st' }, `${r.hp.cur}/${r.hp.max}`) : null, $('span', { class: 'band ' + r.band }, r.band)))));
   }   // no tracker rows: nothing to show (the old 'Add rows in the Log tab tracker' hint card is gone)
-  { const mp = renderMap({ table: t, view, $, isDM, onChange: () => t.emit('state') }); board = mp.board; tools = mp.tools; }   // the board comes first: it is what a table looks at (F-8)
+  { const mp = renderMap({ table: t, view, $, isDM, onChange: () => t.emit('state') }); board = mp.board; tools = mp.tools; shown = mp.shown || []; }   // the board comes first: it is what a table looks at (F-8)
   { const fx = renderFx({ table: t, g, me, isDM, pd: pd(), $ }); if (fx) B.needs.push(fx); }
   { const xp = renderXp({ table: t, g, isDM, $ }); if (xp) B.needs.push(xp); }   // PD-360
   if (isDM) { const sv = renderSurvivors({ table: t, g, $ }); if (sv) B.needs.push(sv); }   // PD-451
@@ -298,7 +298,7 @@ function renderGame({ table: t, view, $ }) {
     B.ask.push($('div', { class: 'card' }, inp, $('div', { class: 'row' }, $('button', { onclick: () => { const text = inp.value.trim(); inp.value = ''; if (text) t.submit('g/req', { text }); } }, 'Send to DM'))));
   }
   { const ak = renderAsk({ table: t, g, view, $ }); if (ak) B.ask.push(ak); }   // PD-362: after Ask the DM, which tests and habits find as the first text box
-  return assemble({ t, g, me, isDM, $, view, B, board, tools, nowOpts: { autoMon: autopilotOn(g), offer: !!inbox.offer, memberName: nameOf, say: (n, own, ev) => { mapNote(n); if (isDM && g.enc && !own) t.submit('g/elog', { text: n, ...(ev !== undefined ? { ev } : {}) }); } } });
+  return assemble({ t, g, me, isDM, $, view, B, board, tools, shown, nowOpts: { autoMon: autopilotOn(g), offer: !!inbox.offer, memberName: nameOf, say: (n, own, ev) => { mapNote(n); if (isDM && g.enc && !own) t.submit('g/elog', { text: n, ...(ev !== undefined ? { ev } : {}) }); } } });
 }
 
 function wireWhispers(table) {

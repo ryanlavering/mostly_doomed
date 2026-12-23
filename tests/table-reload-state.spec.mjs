@@ -1,6 +1,6 @@
 // Run 6: the public log (g.elog and g.events) and an open opportunity-attack prompt survive a reload of the DM's page on a solo table (the op log replays them).
 import { test, expect } from './helpers/app.mjs';
-import { randomIntoParty } from './helpers/table.mjs';
+import { randomIntoParty, createMap } from './helpers/table.mjs';
 
 test('the log and an open opportunity-attack prompt survive a reload for the solo DM', async ({ app, page }) => {
   test.setTimeout(120000);
@@ -10,7 +10,7 @@ test('the log and an open opportunity-attack prompt survive a reload for the sol
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
   await randomIntoParty(page);
   await page.waitForFunction(() => Object.values(window.__pdTable.view().game.cards).some(c => !c.away), null, { timeout: 8000 });
-  await page.getByRole('button', { name: 'Create map' }).click();
+  await createMap(page);
   await page.waitForFunction(() => !!window.__pdTable.view().game.map);
   // a token next to a monster, a fight, then the character walks away from the monster's reach
   const key = await page.evaluate(() => { const t = window.__pdTable, g = t.view().game, c = Object.values(g.cards).find(x => !x.away); return 'c:' + c.card.cid; });

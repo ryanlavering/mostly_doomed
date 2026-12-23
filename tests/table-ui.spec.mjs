@@ -1,5 +1,6 @@
 // v5.1b: the Party drawer on two pages of one browser over the loopback net: DM tracker projection, party cards, roll feed, request inbox, privacy. Screenshots go to test-results for owner review.
 import { test, expect } from './helpers/app.mjs';
+import { createMap, openMore, ink, editView } from './helpers/table.mjs';
 const until = (page, fn, arg) => page.waitForFunction(fn, arg, { timeout: 8000 });
 
 async function twoPlayers(app, page, context) {
@@ -109,9 +110,7 @@ test('monster rows stay private until the token stands visible; New map keeps th
   await page.getByLabel('Show monsters to players').check();
   await page.waitForFunction(() => { const p = window.__pdTable.view().game.proj; return p && p.rows.some(r => r.name === 'Troll'); });
   // create a map from the UI, choosing 20x20
-  const card = page.locator('#tabledrawer').getByLabel('New map size');
-  await card.selectOption('20');
-  await page.getByRole('button', { name: 'Create map' }).click();
+  await createMap(page, '20');
   await page.waitForFunction(() => window.__pdTable.view().game.map);
   expect(await page.evaluate(() => window.__pdTable.view().game.map.w)).toBe(20);
   // with a map and no token, a new monster row is withheld
@@ -121,7 +120,7 @@ test('monster rows stay private until the token stands visible; New map keeps th
   // the board's scroll position survives a re-render
   await page.setViewportSize({ width: 390, height: 780 });
   await expect(page.locator('#tabledrawer canvas[data-map]')).not.toHaveAttribute('data-fitting', '');
-  for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'Zoom +' }).click();   // the map opens whole, with nothing to pan (PD-348.17)
+  await openMore(page, 'tools'); for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'Zoom +' }).click();   // the map opens whole, with nothing to pan (PD-348.17)
   await page.evaluate(() => { const d = document.querySelector('#tabledrawer .mapscroll'); d.scrollLeft = 150; d.scrollTop = 120; });
   await page.waitForTimeout(100);
   await page.evaluate(() => { window.__pd.bag.init.rows.push({ name: 'Imp', total: 3, kind: 'monster', hp: { cur: 5, max: 5 }, ac: 12 }); window.__pdTable.submit('g/mode', { move: 'any' }); });
@@ -140,12 +139,11 @@ test('with a paint tool on, a two-finger drag pans the board and does not paint 
   await app.nav.toPlay(); await page.click('#partybtn'); await expect(page.locator('#tabledrawer')).toBeVisible();
   await page.evaluate(() => window.__pdTable.start('Dana'));
   await page.waitForFunction(() => window.__pdTable.view().ready);
-  await page.locator('#tabledrawer').getByLabel('New map size').selectOption('20');
-  await page.getByRole('button', { name: 'Create map' }).click();
+  await createMap(page, '20');
   await page.waitForFunction(() => window.__pdTable.view().game.map);
   await expect(page.locator('#tabledrawer canvas[data-map]')).not.toHaveAttribute('data-fitting', '');
-  for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'Zoom +' }).click();   // the map opens whole, with nothing to pan (PD-348.17)
-  await page.locator('#tabledrawer select[aria-label="Paint tool"]').selectOption({ label: 'Wall' });
+  await openMore(page, 'tools'); for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'Zoom +' }).click();   // the map opens whole, with nothing to pan (PD-348.17)
+  await ink(page, 's');
   const r = await page.evaluate(async () => {
     const cv = document.querySelector('#tabledrawer canvas[data-map]'), sc = cv.parentElement, b = cv.getBoundingClientRect();
     const ev = (type, id, x, y) => cv.dispatchEvent(new PointerEvent(type, { pointerId: id, pointerType: 'touch', clientX: x, clientY: y, bubbles: true, cancelable: true, isPrimary: id === 1 }));
@@ -157,13 +155,13 @@ test('with a paint tool on, a two-finger drag pans the board and does not paint 
     return { before, after: document.querySelector('#tabledrawer .mapscroll').scrollLeft };
   });
   expect(r.after).toBeGreaterThan(r.before);
-  const walls = await page.evaluate(() => (window.__pdTable.view().game.map.enc || '').match(/[Ww#]/g)?.length || 0);
+  const walls = await page.evaluate(async () => (await import('/src/map/mappane.js')).loadLocal(window.__pdTable).cells.filter(c => c === 's').length);
   expect(walls).toBe(0);
 });
 
 test('a button being pressed survives a redraw: the click still lands, and the redraw follows (found by table-attack-ui, 2026-12-22)', async ({ app, page }) => {
   await app.open({ query: 'tablenet=loopback' }); await app.nav.toPlay(); await page.click('#partybtn'); await expect(page.locator('#tabledrawer')).toBeVisible(); await page.waitForFunction(() => !!window.__pdTable); await page.evaluate(() => window.__pdTable.start('Dana')); await page.waitForFunction(() => window.__pdTable.view().ready);
-  const b = page.getByRole('button', { name: 'Create map' }); await b.scrollIntoViewIfNeeded(); await page.waitForTimeout(300); let r; await expect(async () => { r = await b.boundingBox(); expect(r).not.toBeNull(); }).toPass({ timeout: 5000 });
+  const b = page.getByRole('button', { name: 'Build a map' }); await expect(async () => { await b.scrollIntoViewIfNeeded({ timeout: 1000 }); }).toPass({ timeout: 5000 }); await page.waitForTimeout(300); let r; await expect(async () => { r = await b.boundingBox(); expect(r).not.toBeNull(); }).toPass({ timeout: 5000 });
   await page.mouse.move(r.x + r.width / 2, r.y + r.height / 2); await page.mouse.down(); await page.evaluate(() => { window.__pdTable.submit('g/mode', { pace: 'slow' }); window.__pdTable.emit('state'); }); await page.waitForTimeout(250); await page.mouse.up();
-  await page.waitForFunction(() => !!window.__pdTable.view().game.map, null, { timeout: 5000 }); await expect(page.locator('#tabledrawer canvas[data-map]')).toBeVisible();
+  await expect(editView(page)).toBeVisible({ timeout: 5000 }); await expect(page.locator('#tabledrawer canvas[data-map]')).toBeVisible();
 });

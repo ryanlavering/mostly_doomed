@@ -10,7 +10,7 @@ const pubOf = ctx => ctx.pub || ctx.local;
 export function refusal(ctx, key, x, y, sz = 1, hidden = false) {
   const pub = pubOf(ctx);
   if (!fits(ctx.local, x, y, sz)) return 'That spot is a wall or off the board.';   // the DM's own map is ahead of the published one by up to a poll
-  if (!fits(pub, x, y, sz) && !(hidden && kindAt(pub, x, y) === 'u')) return kindAt(pub, x, y) === 'u' ? 'Reveal the fog on that spot first (Paint menu, Reveal).' : 'That spot is a wall or off the board.';
+  if (!fits(pub, x, y, sz) && !(hidden && kindAt(pub, x, y) === 'u')) return kindAt(pub, x, y) === 'u' ? 'Reveal the fog on that spot first (Edit map, Light).' : 'That spot is a wall or off the board.';
   if (Object.entries(ctx.pos || {}).some(([k, o]) => k !== key && overlaps(x, y, sz, o))) return 'Someone is standing there.';
   if (Object.entries(ctx.local.staged || {}).some(([k, o]) => k !== key && overlaps(x, y, sz, o))) return 'A hidden token is standing there.';
   return '';

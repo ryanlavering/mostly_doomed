@@ -12,5 +12,5 @@ test('Start game offers Just me, New table and Join; Just me makes a one-person 
   await expect(menu).toBeHidden();
   await expect(page.locator('.modal-back')).toHaveCount(0);   // no invite window
   expect(await page.evaluate(() => window.__pdTable.view().members.length)).toBe(1);
-  await expect(page.getByRole('button', { name: 'Create map' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Build a map' })).toBeVisible();
 });

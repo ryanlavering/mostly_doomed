@@ -1,7 +1,7 @@
 // v5.3c: the table/map matrix, each scenario in config A (DM desktop, player phone) and B (reverse). Ends with convergence, a log-leak check and no console errors.
 // Run at stage ends: npm test -- table-matrix. Shots: test-results/matrix/<scenario>/<cfg>/.
 import { test, expect } from './helpers/app.mjs';
-import { twoPlayers, until, extraPlayer, openMore, on } from './helpers/table.mjs';
+import { twoPlayers, until, extraPlayer, openMore, on, createMap, placeToken, done, wholeMap, ink } from './helpers/table.mjs';
 import { CONFIGS, setConfig, watchErrors, shot, converged, logClean, noOverflow, startRecording, finish } from './helpers/matrix.mjs';
 
 const cellAt = async (page, x, y) => page.locator('#tabledrawer canvas').click(await on(page.locator('#tabledrawer canvas'), { x: x * 40 + 20, y: y * 40 + 20 }));
@@ -9,15 +9,12 @@ const cid = b => b.evaluate(() => window.__pdTable.view().game.cards[window.__pd
 async function setup(app, page, context, cfg, id) {
   const errs = watchErrors(page); const b = await twoPlayers(app, page, context); watchErrors(b);
   await setConfig(page, b, cfg); await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
-  await page.getByRole('button', { name: 'Create map' }).click(); await until(b, () => !!window.__pdTable.view().game.map);
+  await createMap(page); await until(b, () => !!window.__pdTable.view().game.map);
   await noOverflow(page, b); await startRecording(page, b);
   return { b, errs, id, cfg };
 }
 const place = async (page, name, x, y, hidden = false) => {
-  await page.getByRole('button', { name: 'Place token' }).click();
-  await page.locator('#tabledrawer select[aria-label="Token to place"]').selectOption({ label: name });
-  const h = page.getByLabel('Place hidden'); if (hidden) await h.check(); else await h.uncheck();
-  await cellAt(page, x, y);
+  await placeToken(page, name, { hidden }); await cellAt(page, x, y); await done(page);
 };
 
 for (const cfg of Object.keys(CONFIGS)) {
@@ -26,10 +23,10 @@ for (const cfg of Object.keys(CONFIGS)) {
       const { b, errs, id } = await setup(app, page, context, cfg, 'M6');
       await place(page, 'Thorn', 4, 4);
       await until(b, () => Object.keys(window.__pdTable.view().game.pos).length === 1);
-      await page.getByRole('button', { name: 'Hide all' }).click();
+      await wholeMap(page); await page.getByRole('button', { name: 'All dark' }).click(); await done(page);
       await until(b, () => window.__pdTable.view().game.map.cells.every(c => c === 'u'));
       await shot('M6-fog', cfg, '01-hidden', page, b);
-      await page.locator('#tabledrawer select[aria-label="Paint tool"]').selectOption({ label: 'Reveal' }); await cellAt(page, 4, 4); await page.getByRole('button', { name: 'Move', exact: true }).click();
+      await ink(page, 'reveal'); await cellAt(page, 4, 4); await done(page);
       await until(b, () => window.__pdTable.view().game.map.cells[4 * 10 + 4] === 'o');
       expect(await b.evaluate(() => window.__pdTable.view().game.map.cells.filter(c => c === 'o').length)).toBe(1);
       await shot('M6-fog', cfg, '02-revealed', page, b);
@@ -41,7 +38,7 @@ for (const cfg of Object.keys(CONFIGS)) {
       await place(page, 'Thorn', 2, 2, true); await page.waitForTimeout(600);
       expect(await b.evaluate(() => Object.keys(window.__pdTable.view().game.pos).length)).toBe(0);
       await logClean(['"x":2,"y":2'], page, b); await shot('M7-hidden', cfg, '01-staged', page, b);
-      await page.getByRole('button', { name: 'Move', exact: true }).click(); await cellAt(page, 2, 2); await page.getByRole('button', { name: 'Reveal token' }).click();
+      await cellAt(page, 2, 2); await page.getByRole('button', { name: 'Reveal token' }).click();
       await until(b, () => Object.keys(window.__pdTable.view().game.pos).length === 1); await shot('M7-hidden', cfg, '02-revealed', page, b);
       await finish(page, b, { errs, id, cfg });
     });
@@ -51,7 +48,7 @@ for (const cfg of Object.keys(CONFIGS)) {
       await place(page, 'Thorn', 2, 2);
       await page.evaluate(() => { window.__pd.bag.init = { round: 1, turn: 0, rows: [{ name: 'Goblin', total: 12, kind: 'npc', vis: 'band', hp: { cur: 7, max: 7 } }] }; });
       await place(page, 'Goblin', 3, 2);
-      await page.locator('#tabledrawer select[aria-label="Movement mode"]').selectOption('any');
+      await openMore(page, 'tools'); await page.locator('#tabledrawer select[aria-label="Movement mode"]').selectOption('any');
       await until(b, () => { const g = window.__pdTable.view().game; return Object.keys(g.pos).length === 2 && g.mode.move === 'any'; });
       await until(b, () => { const p = window.__pdTable.view().game.proj; return p && p.rows.some(r => r.name === 'Goblin'); });
       const cb = b.locator('#tabledrawer canvas');
@@ -81,7 +78,8 @@ for (const cfg of Object.keys(CONFIGS)) {
       await context.addInitScript(() => { if (!window.__pdBgDb) window.__pdBgDb = 'pd-bg-' + Math.random().toString(36).slice(2); });
       const { b, errs, id } = await setup(app, page, context, cfg, 'M8');
       const b64 = await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 1200; c.height = 1200; const x = c.getContext('2d'); for (let i = 0; i < 4000; i++) { x.fillStyle = `hsl(${i * 7 % 360} 50% ${20 + i % 40}%)`; x.fillRect((i * 97) % 1200, (i * 53) % 1200, 40, 40); } return c.toDataURL('image/png').split(',')[1]; });
-      await page.locator('#tabledrawer input[aria-label="Map picture"]').setInputFiles({ name: 'big.png', mimeType: 'image/png', buffer: Buffer.from(b64, 'base64') });
+      await wholeMap(page); await page.locator('#tabledrawer input[aria-label="Map picture"]').setInputFiles({ name: 'big.png', mimeType: 'image/png', buffer: Buffer.from(b64, 'base64') });
+      await expect.poll(() => page.evaluate(async () => !!(await import('/src/map/mappane.js')).loadLocal(window.__pdTable).bg)).toBe(true); await done(page);
       await until(b, () => !!window.__pdTable.view().game.map.bg);
       const hash = await b.evaluate(() => window.__pdTable.view().game.map.bg.hash);
       await until(b, h => import('/src/map/bg.js').then(m => m.ready.has(h)), hash);
@@ -107,14 +105,14 @@ for (const cfg of Object.keys(CONFIGS)) {
       const { b, errs, id } = await setup(app, page, context, cfg, 'M3');
       await page.evaluate(() => { window.__pd.bag.init = { round: 2, turn: 0, rows: [{ name: 'Orc', total: 14, kind: 'npc', vis: 'band', hp: { cur: 5, max: 30 } }] }; });
       await place(page, 'Orc', 5, 5, true);
-      await page.getByRole('button', { name: 'Hide all' }).click(); await page.getByRole('button', { name: 'Reveal all' }).click();
+      await wholeMap(page); await page.getByRole('button', { name: 'All dark' }).click(); await wholeMap(page); await page.getByRole('button', { name: 'All light' }).click(); await done(page);
       await openMore(page, 'device');
       await page.locator('#tabledrawer select[aria-label="Hand over DM role"]').selectOption({ label: 'Ben' });
       await page.getByRole('button', { name: 'Hand over' }).click();
       await b.getByRole('button', { name: 'Accept' }).click();
       await until(b, () => { const v = window.__pdTable.view(); return v.game.dm === v.me; });
       await shot('M3-handoff', cfg, '01-new-dm', page, b);
-      await b.getByRole('button', { name: 'Move', exact: true }).click(); await cellAt(b, 5, 5);
+      await cellAt(b, 5, 5);
       await b.getByRole('button', { name: 'Reveal token' }).click();   // the hidden Orc came with the map
       await until(page, () => Object.keys(window.__pdTable.view().game.pos).length === 1);
       await finish(page, b, { errs, id, cfg });
@@ -148,7 +146,7 @@ for (const cfg of Object.keys(CONFIGS)) {
 
     test(`M10 move conflict: the DM and the player move one token at the same moment; both pages converge (${cfg})`, async ({ app, page, context }) => {
       const { b, errs, id } = await setup(app, page, context, cfg, 'M10');
-      await place(page, 'Thorn', 1, 1); await page.locator('#tabledrawer select[aria-label="Movement mode"]').selectOption('any');
+      await place(page, 'Thorn', 1, 1); await openMore(page, 'tools'); await page.locator('#tabledrawer select[aria-label="Movement mode"]').selectOption('any');
       await until(b, () => { const g = window.__pdTable.view().game; return Object.keys(g.pos).length === 1 && g.mode.move === 'any'; });
       const key = 'c:' + await cid(b);
       await Promise.all([page.evaluate(k => window.__pdTable.submit('g/move', { key: k, from: { x: 1, y: 1 }, path: [{ x: 1, y: 2 }] }), key), b.evaluate(k => window.__pdTable.submit('g/move', { key: k, from: { x: 1, y: 1 }, path: [{ x: 2, y: 1 }] }), key)]);

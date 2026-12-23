@@ -1,6 +1,6 @@
 // PD-348.34: the DM's Pause and a player's raised hand share one spot in the strip. PD-348.23: what the party has seen but does not see now is a third darker. PD-348.36: a second look, repeated searches, the sheet follows the turn.
 import { test, expect } from './helpers/app.mjs';
-import { twoPlayers, until } from './helpers/table.mjs';
+import { twoPlayers, until, createMap } from './helpers/table.mjs';
 import { game } from '../src/table/pd-game.js';
 import { HELD_OPS } from '../src/table/pause.js';
 import { tickBots } from '../src/table/botrun.js';
@@ -52,7 +52,7 @@ test('@quick out of sight is what is known and not in view; fog is never in it, 
 
 test('two phones: a raised hand reaches the DM, Pause and Resume, the sheet follows the turn, and the far room dims', async ({ app, page, context }) => {
   const b = await twoPlayers(app, page, context); for (const p of [page, b]) await p.setViewportSize({ width: 390, height: 844 }); await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
-  await page.getByRole('button', { name: 'Create map' }).click(); await until(b, () => !!window.__pdTable.view().game.map);
+  await createMap(page); await until(b, () => !!window.__pdTable.view().game.map);
   await page.evaluate(async () => { const [{ loadMapRecord }, { makeMap, setKind, encode }] = await Promise.all([import('/src/map/mappane.js'), import('/src/map/grid.js')]), m = makeMap(10, 8); for (let y = 0; y < 8; y++) setKind(m, 6, y, 's'); loadMapRecord(window.__pdTable, { enc: encode(m), name: 'Two rooms' }); });
   const cid = await b.evaluate(() => { window.__pd.bag.active.character = window.__pd.charOps.create('Spare'); return localStorage.getItem('pd.table.cid'); });
   await page.evaluate(c => { localStorage.setItem('pd.table.automon', '0'); localStorage.setItem('pd.table.los', '1'); const t = window.__pdTable; t.submit('g/place', { key: 'c:' + c, x: 1, y: 1 }); t.submit('g/enc', {}); }, cid);

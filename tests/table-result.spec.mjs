@@ -1,6 +1,6 @@
 // PD-425, second half: after the dice and before anything changes, the DM sees the result and sends it as it is, or changed.
 import { test, expect } from './helpers/app.mjs';
-import { twoPlayers, until } from './helpers/table.mjs';
+import { twoPlayers, until, createMap } from './helpers/table.mjs';
 import { game } from '../src/table/pd-game.js';
 import { playTurn, sendResult, tickResults, tickHits, healNow, tickBots } from '../src/table/botrun.js';
 import { pending } from '../src/table/allow.js';
@@ -66,7 +66,7 @@ test('@quick the setting: off, or without any, results go out at once; monsters\
 test('two phones: the DM changes the damage before the player hears of it, and keeps the rolled result in a list of their own', async ({ app, page, context }) => {
   test.setTimeout(90000); const b = await twoPlayers(app, page, context); for (const p of [page, b]) await p.setViewportSize({ width: 390, height: 844 });
   const cid = await b.evaluate(() => { const id = localStorage.getItem('pd.table.cid'); window.__pd.charOps.addItem(id, { name: 'Mace', type: 'melee', equipped: true }); window.__pd.rollAttack = (c, k) => ({ ok: true, total: /^dmg/.test(k) ? 5 : 25 }); return id; });
-  await page.getByRole('button', { name: 'Create map' }).click(); await until(page, id => !!window.__pdTable.view().game.map && Object.values(window.__pdTable.view().game.cards).some(c => c.card.cid === id), cid);
+  await createMap(page); await until(page, id => !!window.__pdTable.view().game.map && Object.values(window.__pdTable.view().game.cards).some(c => c.card.cid === id), cid);
   await page.evaluate(id => { const t = window.__pdTable; window.__pd.bag.init = { rows: [{ name: 'Goblin', hp: { cur: 7, max: 7 }, ac: 13, total: 1 }], turn: 0, round: 1 }; localStorage.setItem('pd.table.allow', '{}'); localStorage.setItem('pd.table.automon', '0'); t.submit('g/place', { key: 'c:' + id, x: 1, y: 1 }); t.submit('g/place', { key: 'm:Goblin', x: 2, y: 1 }); t.submit('g/enc', {}); }, cid);
   await page.waitForFunction(k => { const t = window.__pdTable, e = t.view().game.enc; if (!e || e.phase !== 'combat' || !t.view().game.allow) return false; if (e.order[e.turn] === k) return true; t.submit('g/endturn', {}); return false; }, 'c:' + cid, { timeout: 15000, polling: 500 });
   const top = () => page.locator('#tabledrawer [data-now]').evaluate(e => Math.round(e.getBoundingClientRect().height)), card = page.locator('#tabledrawer [data-result]'), strip = b.locator('#tabledrawer [data-now]');

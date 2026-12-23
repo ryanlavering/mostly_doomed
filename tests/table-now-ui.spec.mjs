@@ -1,6 +1,6 @@
 // PD-347 R1: the Now strip in the drawer: it names the stage, says what to do next, and stays in view.
 import { test, expect } from './helpers/app.mjs';
-import { randomIntoParty } from './helpers/table.mjs';
+import { randomIntoParty, createMap } from './helpers/table.mjs';
 
 const open = async (app, page) => {
   await app.open({ query: 'tablenet=loopback&seed=11' });
@@ -16,7 +16,7 @@ test('the strip follows the stage on a solo table: party, scene, explore, then t
   await open(app, page);
   await expect(now(page)).toContainText('Assemble party');
   await expect(now(page)).toContainText('No characters yet');
-  await page.getByRole('button', { name: 'Create map' }).click();
+  await createMap(page);
   await page.waitForFunction(() => !!window.__pdTable.view().game.map);
   await expect(now(page)).toContainText('Set the scene');
   await expect(now(page).getByRole('button', { name: 'Start encounter' })).toBeVisible();
@@ -44,7 +44,7 @@ test('the strip stays at the top of the drawer while it scrolls, and the old Nex
   test.setTimeout(90000);
   await app.nav; await open(app, page);
   await page.setViewportSize({ width: 390, height: 700 });
-  await page.getByRole('button', { name: 'Create map' }).click();
+  await createMap(page);
   await page.waitForFunction(() => !!window.__pdTable.view().game.map);
   const drawer = page.locator('#tabledrawer');
   await drawer.evaluate(el => { el.scrollTop = el.scrollHeight; });

@@ -1,6 +1,6 @@
 // PD-413: spells in the palette: what is ready, what it costs, whom it reaches; the slot and the action go when it is cast, saves and damage follow on one card.
 import { test, expect } from './helpers/app.mjs';
-import { randomIntoParty, on } from './helpers/table.mjs';
+import { randomIntoParty, on, createMap } from './helpers/table.mjs';
 import { game } from '../src/table/pd-game.js';
 import { encode, makeMap, setKind } from '../src/map/grid.js';
 import { spellsOf } from '../src/spellcast.js';
@@ -67,7 +67,7 @@ test('on a phone: heal yourself with a chosen slot, Sacred Flame to applied dama
   await page.evaluate(() => { localStorage.setItem('pd.table.newbot', '0'); localStorage.setItem('pd.table.automon', '0'); });
   await app.nav.toPlay(); await page.click('#partybtn'); await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 }); await randomIntoParty(page);
-  await page.getByRole('button', { name: 'Create map' }).click(); await page.waitForFunction(() => !!window.__pdTable.view().game.map);
+  await createMap(page); await page.waitForFunction(() => !!window.__pdTable.view().game.map);
   const cid = await page.evaluate(() => Object.values(window.__pdTable.view().game.cards).find(c => !c.away).card.cid);
   await page.evaluate(c => { const pd = window.__pd, t = window.__pdTable; pd.charOps.edit(c, { class: 'Cleric', level: 3, items: [], traits: [], slots: undefined, hp: { max: 40, cur: 10 }, spells: ['Sacred Flame', 'Cure Wounds', 'Bless', 'Burning Hands'].map((name, i) => ({ id: 'z' + i, name, mode: 'known' })) });
     pd.bag.init = { round: 1, turn: 0, rows: [{ name: 'Orc 1', total: 1, kind: 'monster', hp: { cur: 60, max: 60 }, ac: 13 }] };

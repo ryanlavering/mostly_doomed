@@ -3,11 +3,9 @@
 import { host } from './host.js';
 import { enterMap } from './encpane.js';
 import { settled } from './encounter.js';
-import { TABLES, THROW, entryFor, rolled, rollAll, rollRow, fromFaces, sceneWords, sceneLabel, moodOf } from '../map/scenetables.js';
-import { generate } from '../map/gen.js';
+import { TABLES, THROW, entryFor, rolled, rollAll, rollRow, fromFaces, sceneWords } from '../map/scenetables.js';
+import { sceneMap } from '../map/scenemap.js';
 import { hiddenLeft } from '../map/mappane.js';
-import { encode } from '../map/grid.js';
-import { SAMPLES, sampleExport } from '../map/samples.js';
 
 const KEY = t => 'pd.table.scene.' + ((t.meta && t.meta.roomId) || 'x');
 const load = t => { try { return JSON.parse(localStorage.getItem(KEY(t)) || '{}') || {}; } catch { return {}; } };
@@ -16,13 +14,7 @@ const state = { busy: false, note: '', rest: true };
 /** The dice of one throw, for the mat: 1d12+3d6+2d8. */
 export const throwNotation = () => { const n = {}; for (const [, d] of THROW) n[d] = (n[d] || 0) + 1; return Object.entries(n).sort((a, b) => b[0] - a[0]).map(([d, c]) => `${c}d${d}`).join('+'); };
 
-/** The map for a rolled scene, as a saved-map record: about one time in three a built map of that place, when there is one; else a new one. */
-export function sceneMap(rolls, rng = Math.random) {
-  const place = entryFor('place', rolls).id, layout = entryFor('layout', rolls).id, built = SAMPLES.filter(s => s.place === place), name = sceneLabel(rolls), mood = moodOf(rolls);
-  if (built.length && rng() < 1 / 3) { const s = built[Math.floor(rng() * built.length)]; return { ...sampleExport(s), start: s.start, name, mood }; }
-  const m = generate({ place, layout, w: 24, h: 18, seed: 1 + Math.floor(rng() * 2 ** 30) });
-  return { enc: encode(m), unrevealed: [], secret: m.secret || [], entries: m.entries, start: m.entries[0] && [m.entries[0].x, m.entries[0].y], name, mood };
-}
+export { sceneMap };
 /** Build it and go: the party (everyone at the table, on the map or not) enters. Returns false when there is nobody to play. */
 export function beginScene(t, g, rolls, rng = Math.random, rest = false) {
   const party = Object.values(g.cards).filter(c => !c.away && ((g.dying || {})[`c:${c.card.cid}`] || {}).st !== 'dead').map(c => 'c:' + c.card.cid);

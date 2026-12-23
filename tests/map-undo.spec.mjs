@@ -1,5 +1,6 @@
 // PD-348.16: undo and redo for what the DM paints on the map.
 import { test, expect } from './helpers/app.mjs';
+import { createMap, ink, done, openMore } from './helpers/table.mjs';
 import { makeMap, setKind } from '../src/map/grid.js';
 import * as hist from '../src/map/undo.js';
 
@@ -28,10 +29,10 @@ const open = async (app, page, size) => {
   await page.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); });
   await app.nav.toPlay(); await page.click('#partybtn'); await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
-  await page.locator('#tabledrawer select[aria-label="New map size"]').selectOption(size); await page.getByRole('button', { name: 'Create map' }).click(); await page.waitForFunction(() => !!window.__pdTable.view().game.map);
+  await createMap(page, size); await page.waitForFunction(() => !!window.__pdTable.view().game.map);
 };
 const dims = page => page.evaluate(() => { const cv = document.querySelector('#tabledrawer canvas[data-map]'), sc = cv.parentElement; return { cell: cv.width / +cv.dataset.w, cw: cv.width, ch: cv.height, sw: sc.clientWidth, sh: sc.clientHeight, l: sc.scrollLeft, t: sc.scrollTop }; });
-const walls = page => page.evaluate(() => window.__pdTable.view().game.map.cells.filter(c => c === 's').length);
+const walls = page => page.evaluate(async () => (await import('/src/map/mappane.js')).loadLocal(window.__pdTable).cells.filter(c => c === 's').length);   // the DM's own map: the players get it at Done
 /** Real touches through the browser, so the browser's own scrolling takes part. */
 const touch = async (page, context) => { const cdp = await context.newCDPSession(page); return (type, ...pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) }); };
 
@@ -39,14 +40,14 @@ test('one finger paints a stroke, Undo edit takes it back and Redo edit repeats 
   await open(app, page, '10'); const t = await touch(page, context), cv = page.locator('#tabledrawer canvas[data-map]');
   await page.evaluate(() => window.__pdTable.submit('g/place', { key: 'm:Orc 1', x: 8, y: 8 }));
   const at = async (x, y) => { const c = (await dims(page)).cell, r = await cv.boundingBox(); return [r.x + (x + .5) * c, r.y + (y + .5) * c]; };
-  await page.getByRole('button', { name: 'Fit', exact: true }).click();
+  await openMore(page, 'tools'); await page.getByRole('button', { name: 'Fit', exact: true }).click();
   await expect.poll(async () => (await dims(page)).cw <= (await dims(page)).sw).toBe(true);
-  await page.locator('#tabledrawer select[aria-label="Paint tool"]').selectOption('s'); await cv.scrollIntoViewIfNeeded();
+  await ink(page, 's');
   await t('touchStart', await at(1, 1)); await t('touchMove', await at(4, 1)); await t('touchEnd');
   await expect.poll(() => walls(page)).toBe(4);
   await page.getByRole('button', { name: 'Undo edit' }).click(); await expect.poll(() => walls(page)).toBe(0); await expect(page.getByRole('button', { name: 'Undo edit' })).toBeDisabled();
   await page.getByRole('button', { name: 'Redo edit' }).click(); await expect.poll(() => walls(page)).toBe(4);
-  await page.locator('#tabledrawer').getByRole('button', { name: 'Move', exact: true }).click(); await cv.scrollIntoViewIfNeeded();
+  await done(page); await cv.scrollIntoViewIfNeeded(); await page.waitForTimeout(600);
   const tap = async (x, y) => { await t('touchStart', await at(x, y)); await t('touchEnd'); await page.waitForTimeout(150); };
   await tap(8, 8); await tap(8, 6); await tap(8, 6);
   await expect.poll(() => page.evaluate(() => window.__pdTable.view().game.pos['m:Orc 1'].y)).toBe(6);

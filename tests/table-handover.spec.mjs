@@ -1,6 +1,6 @@
 // P29-1, P29-3: what goes along when the DM role changes hands: how the table is run, the DM's private map record, and the sheets of the bots.
 import { test, expect } from './helpers/app.mjs';
-import { twoPlayers, until, openMore } from './helpers/table.mjs';
+import { twoPlayers, until, openMore, createMap } from './helpers/table.mjs';
 import { packSheets, takeSheets, sendHome } from '../src/table/handover.js';
 import { exportLocal, importLocal, loadLocal, sightOn } from '../src/map/mappane.js';
 import { encode, makeMap } from '../src/map/grid.js';
@@ -42,7 +42,7 @@ test('two phones: the DM hands the role over and gets it back; the bot has its s
   test.setTimeout(90000); const b = await twoPlayers(app, page, context);
   const cid = await page.evaluate(() => { const o = window.__pd.charOps, id = o.create('Rook'); o.edit(id, { hp: { max: 20, cur: 20 }, ac: 14, class: 'Fighter', level: 1, stats: { str: { base: 16 } } }); o.addItem(id, { name: 'Mace', type: 'melee', equipped: true }); window.__pdTable.submit('g/seat', { bot: true, card: { cid: id, name: 'Rook', hp: { cur: 20, max: 20 }, ac: 14, speed: 30 }, token: { kind: 'disc', color: '#888888', initial: 'R' } }); return id; });
   await until(b, id => Object.values(window.__pdTable.view().game.cards).some(c => c.card.cid === id && c.bot), cid);
-  await page.getByRole('button', { name: 'Create map' }).click(); await until(page, () => !!window.__pdTable.view().game.map); await page.evaluate(id => window.__pdTable.submit('g/place', { key: 'c:' + id, x: 1, y: 1 }), cid); await until(b, id => !!window.__pdTable.view().game.pos['c:' + id], cid);   // damage lands only on somebody on the map
+  await createMap(page); await until(page, () => !!window.__pdTable.view().game.map); await page.evaluate(id => window.__pdTable.submit('g/place', { key: 'c:' + id, x: 1, y: 1 }), cid); await until(b, id => !!window.__pdTable.view().game.pos['c:' + id], cid);   // damage lands only on somebody on the map
   const hand = async (from, to, name) => { await openMore(from, 'device'); await from.locator('#tabledrawer select[aria-label="Hand over DM role"]').selectOption({ label: name }); await from.getByRole('button', { name: 'Hand over' }).click(); await to.getByRole('button', { name: 'Accept' }).click(); await until(to, () => window.__pdTable.view().game.dm === window.__pdTable.view().me); };
   const sheet = p => p.evaluate(id => { const c = window.__pd.charOps.find(id); return c && { hp: c.hp.cur, mace: window.__pd.attacksOf(id).some(a => a.label.startsWith('Mace')) }; }, cid);
   await hand(page, b, 'Ben'); expect(await sheet(b)).toEqual({ hp: 20, mace: true }); expect(await sheet(page)).toEqual({ hp: 20, mace: true });
