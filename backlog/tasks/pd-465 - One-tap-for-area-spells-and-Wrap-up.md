@@ -1,7 +1,7 @@
 ---
 id: PD-465
 title: 'One tap for area spells, and Wrap up'
-status: In Progress
+status: Needs Review
 assignee: []
 created_date: '2026-12-23T16:40:00Z'
 labels:
