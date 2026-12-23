@@ -21,6 +21,33 @@ test('roll the scene, change a row by hand, Begin: the party stands on the new m
   await page.waitForTimeout(900); await page.screenshot({ path: 'test-results/shots/scene-board.png' }); await expect(page.locator('#tabledrawer canvas').first()).toBeInViewport({ ratio: .3 }); expect(errs).toEqual([]);
 });
 
+// Owner 2026-12-23: "Roll all again on scene doesn't change drop downs": the redraw put the old roll back over the new one.
+test('Roll all again, and one row rolled again: every drop-down shows the roll that is stored', async ({ app, page }) => {
+  await page.setViewportSize({ width: 390, height: 700 }); await app.open({ query: 'tablenet=loopback' }); await app.nav.toPlay(); await page.click('#partybtn');
+  await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
+  await page.locator('#tabledrawer [data-now]').getByRole('button', { name: 'Roll the scene' }).click();
+  const card = page.locator('#tabledrawer [data-key="sceneroll"]'); await expect(card).toBeVisible();
+  const look = () => page.evaluate(() => { const k = Object.keys(localStorage).find(k => k.startsWith('pd.table.scene.')); return { stored: k && localStorage.getItem(k), shown: Object.fromEntries([...document.querySelectorAll('#tabledrawer [data-scenerow]')].map(r => [r.dataset.scenerow, +r.querySelector('select').value])) }; });
+  const agree = async () => { await expect(card.locator('[data-rollall]')).toHaveText('Roll all again', { timeout: 15000 }); const { stored, shown } = await look(), rolls = JSON.parse(stored); for (const [id, n] of Object.entries(shown)) expect(n, `${id} in ${stored}`).toBe(+rolls[id]); return JSON.stringify(shown); };
+  await card.locator('[data-rollall]').click(); await expect(card.locator('select').first()).not.toHaveValue(''); await agree();
+  const seen = new Set(); for (let i = 0; i < 5; i++) { await card.locator('[data-rollall]').click(); await page.waitForTimeout(150); seen.add(await agree()); }
+  expect(seen.size).toBeGreaterThan(1);
+  const one = new Set(), row = card.locator('[data-scenerow="place"]'); for (let i = 0; i < 6; i++) { await row.locator('button').first().click(); await page.waitForTimeout(150); await agree(); one.add(await row.locator('select').inputValue()); }
+  expect(one.size).toBeGreaterThan(1);
+});
+
+// Owner 2026-12-23: "Dropdown like bot speed reset when bots move": the redraw replaced the drop-down and shut its list.
+test('an open drop-down stays while the table moves on, and the choice counts', async ({ app, page }) => {
+  await app.open({ query: 'tablenet=loopback' }); await app.nav.toPlay(); await page.click('#partybtn'); await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
+  await page.locator('#tabledrawer [data-now]').getByRole('button', { name: 'Roll the scene' }).click();
+  const card = page.locator('#tabledrawer [data-key="sceneroll"]'), sel = card.locator('[data-scenerow="weather"] select'); await expect(card).toBeVisible();
+  const mark = () => sel.evaluate(e => { window.__sel = e; }), same = () => page.evaluate(() => window.__sel.isConnected), news = i => page.evaluate(i => window.__pdTable.submit('g/mode', { pace: i % 2 ? 'fast' : 'slow' }), i);
+  await mark(); await sel.dispatchEvent('pointerdown'); for (let i = 0; i < 6; i++) { await news(i); await page.waitForTimeout(120); expect(await same()).toBe(true); }
+  await sel.selectOption('6'); await expect.poll(same).toBe(false); await expect(sel).toHaveValue('6');   // chosen: the panel catches up, the choice stands
+  await mark(); await sel.dispatchEvent('pointerdown'); await news(0); await page.waitForTimeout(400); expect(await same()).toBe(true);
+  await card.locator('h2').dispatchEvent('pointerdown'); await expect.poll(same).toBe(false); await expect(sel).toHaveValue('6');   // a press elsewhere lets go
+});
+
 // The point of it (owner): watch the party fight. Nobody taps anything between Begin and the end.
 for (const [name, r] of Object.entries({ 'guards in a warehouse': { place: 1, layout: 4, time: 2, weather: 1, trouble: 2, prize: 1 }, 'a captive in a foggy forest at night': { place: 8, layout: 1, time: 5, weather: 6, trouble: 4, prize: 2 } }))
   test(`watching: ${name} plays itself to an end`, async ({ app, page }) => {
