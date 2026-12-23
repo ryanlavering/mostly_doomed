@@ -5,6 +5,7 @@ import { enterMap } from './encpane.js';
 import { settled } from './encounter.js';
 import { TABLES, THROW, entryFor, rolled, rollAll, rollRow, fromFaces, sceneWords, sceneLabel, moodOf } from '../map/scenetables.js';
 import { generate } from '../map/gen.js';
+import { hiddenLeft } from '../map/mappane.js';
 import { encode } from '../map/grid.js';
 import { SAMPLES, sampleExport } from '../map/samples.js';
 
@@ -26,20 +27,24 @@ export function sceneMap(rolls, rng = Math.random) {
 export function beginScene(t, g, rolls, rng = Math.random, rest = false) {
   const party = Object.values(g.cards).filter(c => !c.away && ((g.dying || {})[`c:${c.card.cid}`] || {}).st !== 'dead').map(c => 'c:' + c.card.cid);
   if (!party.length || !rolled(rolls)) return false;
+  keep(t, { ...load(t), from: g.combats | 0 });
   if (g.enc || g.map) t.submit('g/leave', {}); if (rest) t.submit('g/rest', { kind: 'long' });   // PD-452: rested before the next adventure
   return enterMap(t, g, sceneMap(rolls, rng), rolls, party);
 }
 async function rollEverything(t) {
   if (state.busy) return; const pd = host() || {}; let got = null;
   if (pd.throwDice) { state.busy = true; t.emit('state'); try { const r = await pd.throwDice(throwNotation(), 'The scene'); got = r && r.ok ? fromFaces(r.faces) : null; } catch {} state.busy = false; }
-  keep(t, got || rollAll()); t.emit('state');
+  keep(t, { ...load(t), ...(got || rollAll()) }); t.emit('state');
 }
 
 /** Do the thing, then back to the map: the board is at the top of the drawer. */
 const toMap = () => { const d = document.getElementById('tabledrawer'); if (d) { d.scrollTop = 0; setTimeout(() => { d.scrollTop = 0; }, 700); } };
 
-/** PD-452: the adventure is over and the next can be rolled: the party is down, a fight is done, or nothing is left to find. */
-export const adventureOver = g => !!g.enc && !!(g.enc.defeat || (g.enc.phase === 'free' && (g.enc.report || settled(g))));
+/** PD-452: the adventure is over and the next can be rolled: the party is down, or nothing is left to find, or it has fought here and no monster is left, seen or hidden (with one left, the card came and went between two fights).
+    `hidden`: monsters this device still hides; `from`: the table's fight count when the scene began. */
+export const adventureOver = (g, hidden = 0, from = 0) => !!g.enc && !!(g.enc.defeat || (g.enc.phase === 'free' && (settled(g) || ((g.combats | 0) > from && !hidden && !Object.keys(g.pos || {}).some(k => k[0] === 'm' && !(g.enc.down || {})[k])))));
+/** The same for this table, from what this device knows. */
+export const sceneDone = (t, g) => adventureOver(g, hiddenLeft(t), load(t).from | 0);
 
 export function renderSceneRoll({ table: t, g, $, next = false }) {
   const rolls = load(t), all = rolled(rolls), who = Object.values(g.cards).filter(c => !c.away).length;

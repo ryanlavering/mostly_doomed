@@ -8,6 +8,7 @@ import { initials } from './initials.js';
 import { isGone, deadTag } from './dead.js';
 import { sheetName } from './sheetlink.js';
 import { host } from './host.js';
+import { hiddenLeft } from '../map/mappane.js';
 
 export const PARTY_SIZE = 4;
 export const PARTY_CSS = `#tabledrawer [data-who] label.prow{min-height:44px;cursor:pointer;flex-wrap:nowrap;margin:0}#tabledrawer [data-who] label.prow input{flex:none;width:22px;height:22px}#tabledrawer [data-survivors] button{min-height:44px}`;
@@ -129,7 +130,7 @@ function undoGo(t) {
 /** The survivors card, or null when there is nothing to say (the DM's device). */
 export function renderSurvivors({ table: t, g, $ }) {
   const pd = host(); if (!pd || !pd.charOps) return null;
-  const temps = tempsAt(t, g), up = temps.some(c => overFor(g, c)), gone = goneOf(t), names = kept.room === roomOf(t) ? kept.names : [];
+  const temps = tempsAt(t, g), up = temps.some(c => overFor(g, c)) && !!(!g.enc || g.enc.defeat || !hiddenLeft(t) || temps.some(c => c.temporary.since < 0)), gone = goneOf(t), names = kept.room === roomOf(t) ? kept.names : [];
   if (!up && !gone.length && !names.length) return null;
   const living = up ? temps.filter(c => !isFallen(g, c)) : [], fallen = up ? temps.filter(c => isFallen(g, c)) : [];
   const done = () => { kept.names = []; setGone(t, []); if (up) stamp(t, g, g.combats | 0); t.emit('state'); };

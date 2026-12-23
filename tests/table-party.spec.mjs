@@ -98,3 +98,11 @@ test('tick a bag character, fill to four, reload in mid-fight, then keep a survi
   expect(await page.evaluate(() => window.__pd.bag.characters.map(c => c.name).sort())).toEqual(['Mira', hurt.name].sort());
   expect(await page.evaluate(id => window.__pd.bag.characters.find(c => c.id === id).hp, hurt.id)).toEqual(hp);
 });
+
+// The table saved its ops 300 ms late: a page closed at once lost the last moves.
+test('a page closed right after a move keeps the move', async ({ app, page }) => {
+  await app.open({ query: 'tablenet=loopback' }); await app.nav.toPlay(); await page.click('#partybtn'); await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
+  await page.waitForFunction(() => window.__pdTable.view().ready); await page.waitForTimeout(500);
+  await page.evaluate(() => { window.__pdTable.submit('g/mode', { pace: 'slow' }); location.reload(); }); await app.ready();
+  expect(await page.evaluate(() => { const k = Object.keys(localStorage).find(k => k.startsWith('game_table/v1')); return JSON.parse(localStorage.getItem(k)).ops.some(o => o.k === 'g/mode'); })).toBe(true);
+});

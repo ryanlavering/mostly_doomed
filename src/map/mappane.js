@@ -195,6 +195,8 @@ export function unpopulate(t, g) {
   m.hiddenRows = (m.hiddenRows || []).filter(r => !gone.includes(r)); m.autoPlaced = [];
   m.loot = (m.loot || []).filter(l => l.id !== 'reward' && l.id !== 'captive'); saveLocal(t, m); return [...new Set(gone)];
 }
+/** How many monsters this device still hides on the map. */
+export function hiddenLeft(t) { if (!st.local) st.local = loadLocal(t); return Object.keys((st.local || {}).staged || {}).filter(k => k[0] === 'm').length; }
 /** The outline of every monster token. */
 export const FOE_RING = '#ff4040';
 /** Monster names this map holds: on the board, still hidden, or placed by Populate (their tracker rows go when the party leaves the map). */

@@ -57,3 +57,9 @@ test('@quick whoever is in front goes on when the first explorer cannot step pas
   expect(explorePlan(g, 'c:a', { speed: 30 })).toEqual({ path: [], door: null, search: false });   // what stood still
   expect(exploreWho(g, ['c:a', 'c:b', 'c:c'], () => ({ speed: 30 }), new Set())).toEqual({ key: 'c:c', plan: { path: [], door: { x: 4, y: 1, act: 'open' }, search: false } });
 });
+
+test('@quick the next adventure is offered when the scene is done, not between two fights', async () => {
+  const { adventureOver } = await import('../src/table/scenepane.js'), g = (e, o = {}) => ({ enc: { down: {}, ...e }, loot: [], pos: {}, cards: {}, combats: 3, ...o });
+  expect(adventureOver(g({ phase: 'free' }), 2, 2)).toBe(false); expect(adventureOver(g({ phase: 'free' }), 0, 2)).toBe(true); expect(adventureOver(g({ phase: 'free' }), 0, 3)).toBe(false);
+  expect(adventureOver(g({ phase: 'free' }, { pos: { 'm:Rat': { x: 1, y: 1 } } }), 0, 2)).toBe(false); expect(adventureOver(g({ phase: 'combat', defeat: true }), 2, 2)).toBe(true); expect(adventureOver(g({ phase: 'combat' }), 0, 2)).toBe(false); expect(adventureOver({ enc: null }, 0, 0)).toBe(false);
+});
