@@ -38,7 +38,7 @@ function build($) {
   const head = el('div', { class: 'shead' }, back, h, x), waits = el('div', { class: 'swaits' }), body = el('div', { class: 'sbody' }), box = el('div', { class: 'hsheet', role: 'dialog' }, head, waits, body);
   foldBox(log, () => redraw());
   /* PD-467: the bar a folded sheet (or the character form left behind the table) is, and the same for a tall question in the actions area */
-  const bar = foldBar($, 'data-folded'), actBar = foldBar($, 'data-folded-q'), actVeil = el('button', { type: 'button', class: 'hactveil', 'aria-label': 'Look at the map', tabindex: '-1' });
+  const bar = foldBar($, 'data-folded'), actBar = foldBar($, 'data-folded-q'), actVeil = el('div', { class: 'hactveil', title: 'Look at the map' });
   actVeil.hidden = true; map.append(actVeil); mid.append(actBar);
   const home = el('div', { class: 'home', 'data-home': '' }, top, el('div', { class: 'hbody' }, map, deck), bar, veil, box);
   swipe(head, 1, foldSheet);   // PD-467: a swipe down on the sheet's head folds it
