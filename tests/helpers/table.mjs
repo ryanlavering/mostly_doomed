@@ -55,7 +55,9 @@ export async function closeSheet(page) { const x = page.locator('#tabledrawer .h
 export async function openMore(page, id) { return openSheet(page, SHEET_OF[id] || id); }
 
 /** PD-348.14: open the Party sheet and its Add from my bag fold (it remembers its state, so this is a no-op when it is already open). */
-export async function openBag(page) { await openSheet(page, 'party'); await page.locator('#tabledrawer details.addbag').evaluate(d => { d.open = true; }); }
+export async function openBag(page) { await openSheet(page, 'party');
+  await expect(async () => { await page.evaluate(() => { document.querySelector('#tabledrawer details.addbag').open = true; }); await page.waitForTimeout(80); expect(await page.evaluate(() => document.querySelector('#tabledrawer details.addbag').open)).toBe(true); }).toPass({ timeout: 8000 });   // a redraw in the same moment closes it before the app has noted it
+}
 /** A random bag character becomes a seat in the party: Random character, then the Add button on its row. Then back to the map. */
 export async function randomIntoParty(page) {
   await openBag(page);
