@@ -337,6 +337,7 @@ body #qbar.storyq .dact button.rbtn{flex:1 1 44px;max-width:72px;min-width:44px;
 #gamepanel.strip .drd-last{margin:0;padding:2px 8px;gap:8px;flex:none} #gamepanel.strip .drd-glyph{font-size:26px} #gamepanel.strip .drd-what{flex-direction:row;align-items:baseline;gap:8px;font-size:13px} #gamepanel.strip .drd-what b{font-size:15px}
 
 /* Characters tab (spike stage 3, mock-ups 1 to 3) */
+#tiles,#setlist,#charlist{overflow-x:hidden!important}#sheetpane #charlist{overflow-x:visible!important}   /* PD-446: the bag's lists scroll up and down only */
 #charlist{flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:10px;align-content:start} #charlist[hidden]{display:none}
 #charlist .btn{border:1px solid var(--line);background:#1d2130;color:var(--ink);border-radius:9px;padding:6px 12px;font:inherit;font-size:13px;cursor:pointer} #charlist .btn.pri{background:var(--accent);color:#1a1405;border-color:var(--accent);font-weight:700} #charlist .btn.danger{color:#e0715c;border-color:#5a3029}
 .ch-top{display:flex;justify-content:flex-end}
@@ -452,7 +453,7 @@ body:has(#bagsheet:not([hidden])) #toast{position:fixed;top:auto;bottom:calc(14p
 #bagcharmenu .th{width:20px;height:20px;border-radius:50%;background-size:cover;background-position:center;flex:none}
 #bagcharmenu .empty{padding:7px 8px;opacity:.6;font-size:12px}
 .ch-tsub{display:inline;margin-left:8px;font-size:12px;font-weight:400;color:var(--muted,#9aa3b5)}
-.ch-field.chk{justify-content:flex-start;flex-wrap:wrap;gap:4px 10px}.ch-field.chk input[type=checkbox]{flex:none;width:18px;height:18px;margin:0}.ch-field.chk b{font-weight:600}.ch-field.chk small{flex:1 0 100%;margin-left:28px;color:var(--dim);font-size:12px;line-height:1.4}
+.ch-field.chk{justify-content:flex-start;flex-wrap:wrap;gap:4px 10px}.ch-field.chk input[type=checkbox]{flex:none;width:18px;height:18px;margin:0}.ch-field.chk b{font-weight:600}.ch-field.chk small{flex:1 0 calc(100% - 28px);min-width:0;margin-left:28px;color:var(--dim);font-size:12px;line-height:1.4}
 
 /* PD-142.14.46: Edit actions beside the heading; on a narrow screen the bar wraps and they sit on their own right-aligned line */
 .ch-acts-top{margin:0;flex:none} .ch-acts-top .btn{padding:4px 10px;font-size:12px}
@@ -500,6 +501,7 @@ body:has(#bagsheet:not([hidden])) #toast{position:fixed;top:auto;bottom:calc(14p
 }
 .ch-types>*{min-width:0}.ch-iform{overflow-x:hidden}
 #logpanel .linkbtn[aria-pressed="true"]{font-weight:700;text-decoration:none;background:rgba(255,255,255,.14);border-radius:6px;padding:2px 8px}
+#charlist .ch-field:not(.chk):has(>input[type=checkbox])>span:first-child{flex:1 1 0;min-width:0}#charlist .ch-field:not(.chk)>input[type=checkbox]{flex:none;width:auto;min-width:0}   /* PD-446: a long label wraps instead of pushing its box off a narrow phone */
 .ch-iform .ch-field:has(>input[type=checkbox]){display:flex;align-items:center;justify-content:space-between;gap:10px}
 .ch-iform .ch-field>input[type=checkbox]{flex:none;width:auto!important;min-width:0}
 .ch-iform .ch-field:has(>input[type=checkbox])>span{min-width:0;flex:1 1 auto;overflow-wrap:anywhere}
