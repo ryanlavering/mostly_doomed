@@ -37,10 +37,10 @@ test('stage cards and More sections follow the stage; a choice holds until the s
   await expect(more(page, 'tools')).toHaveJSProperty('open', true);
   await expect(page.getByRole('button', { name: 'Reveal all' })).toBeVisible();
   // the DM reaches Map tools from the map itself: Edit map opens the fold and brings it into view
-  await more(page, 'tools').locator('summary').click(); await expect(more(page, 'tools')).toHaveJSProperty('open', false);
+  await more(page, 'tools').locator('> summary').click(); await expect(more(page, 'tools')).toHaveJSProperty('open', false);
   await page.getByRole('button', { name: 'Edit map' }).click();
   await expect(more(page, 'tools')).toHaveJSProperty('open', true);
-  await expect(more(page, 'tools').locator('summary')).toBeInViewport({ timeout: 5000 });
+  await expect(more(page, 'tools').locator('> summary')).toBeInViewport({ timeout: 5000 });
   // Cast area opens its controls below the map, where the button is (PD-348.4)
   await page.getByRole('button', { name: 'Cast area' }).click();
   await expect(page.locator('#tabledrawer [data-spellform]')).toBeVisible();
