@@ -97,3 +97,11 @@ test('two phones, in a fight: no die is rolled and no action spent until the DM 
   await expect(card).toHaveCount(0);
   await myTurn(); await strip.getByRole('button', { name: /^Attack( |$)/ }).click(); await card.getByRole('button', { name: 'Allow' }).click(); await expect.poll(async () => (await acted()).spent, { timeout: 8000 }).toBe(true); await expect(card).toHaveCount(0);
 });
+
+test('asking again right after a no is a new question, not "one thing at a time"', async ({ app, page }) => {
+  await app.open(); const sent = await page.evaluate(async () => {
+    const { askFirst } = await import('/src/table/allowpane.js'), { cleanAllow } = await import('/src/table/allow.js'), out = [];
+    const g = { dm: 'dm', allow: cleanAllow({}), enc: { phase: 'free', queue: [] }, decl: [], cards: {}, pos: {} }, t = { view: () => ({ me: 'ann', host: 'dm', game: g }), submit: (k, d) => out.push([k, d.text]), emit() {} }, ask = text => askFirst(t, { type: 'object', key: 'c:a', text }, () => out.push(['ran', text]));
+    ask('first'); g.decl = [{ id: 'ann:1', a: 'ann', type: 'object', text: 'first', st: 'ask' }]; ask('too early'); g.decl = [{ ...g.decl[0], st: 'no' }]; ask('again'); return out; });   // no tick in between
+  expect(sent).toEqual([['g/decl', 'first'], ['g/decl', 'again']]);
+});

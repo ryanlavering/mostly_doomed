@@ -23,6 +23,7 @@ export function askFirst(t, spec, run) {
   if (r === 'once' && v.me !== dmOf(v) && !g.halt) { const c = dmCall(g, dmOf(v), k => nameOf(g, k)); if (c) { stripNote(t, `${callText(c)} Then do that again.`); return false; } }   // PD-447: what needs asking lines up instead
   if (r === 'once' || g.halt) { run(g); return true; }   // a paused table says so itself
   if (r === 'deny') { stripNote(t, SWITCHED_OFF); return false; }
+  if (mem.mine && (g.decl || []).some(x => x.a === v.me && x.st === 'no')) mem.mine = null;   // it was answered; the tick that clears it away may still be to come
   if (mem.mine || (g.decl || []).some(x => x.a === v.me && x.st !== 'no')) { stripNote(t, 'One thing at a time: the DM still has your last one.'); return false; }
   mem.mine = { run, when: when(g), at: Date.now(), id: '' };
   t.submit('g/decl', spec); t.emit('state'); return false;
