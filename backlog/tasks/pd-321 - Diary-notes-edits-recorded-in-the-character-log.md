@@ -1,7 +1,7 @@
 ---
 id: PD-321
 title: 'Diary: notes edits recorded in the character log'
-status: Needs Review
+status: Review Complete
 assignee: []
 created_date: '2026-12-16T22:42:00Z'
 updated_date: '2026-12-18T01:50:00Z'
@@ -22,3 +22,5 @@ Owner 2026-12-16 (JC-37 item 6): Notes is the durable freeform log; it folds und
 <!-- SECTION:NOTES:BEGIN -->
 Built 2026-12-18 on v5.0-dev. Notes and the old Character log tabs are now one tab, Notes & log: a collapsed Notes box (alignment, backstory, notes) sits above the log list and opens only when wanted (the old notes sub-tab alias opens it). Editing the notes text adds a log line of the first 40 characters of what went in, e.g. Diary: "Afterward, we slept in the barn and the…"; what was cut shows struck through; an unchanged save adds nothing. The log list repaints in place so a click is not lost on blur. diaryDiff() in characters.js. Tests: tests/characters-notes-log.spec.mjs. Not done: backstory edits are not diaried (notes only, per the owner).
 <!-- SECTION:NOTES:END -->
+
+2026-12-23, closed by automated review (owner: keep reviews for decisions and look and feel): characters-notes-log.

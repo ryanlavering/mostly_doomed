@@ -58,7 +58,7 @@ export function resolveRoll(roll, character, tags = [], effects = null) {
     if (e.when && e.when.toggle !== undefined && scope[e.when.toggle] === 'roll' && !consumed.includes(e.when.toggle)) consumed.push(e.when.toggle);   // a one-roll switch (Guidance) is used up by the roll it fed
     if (e.kind === 'adv') advS.push({ label: e.src, id: e.featureId, text: e.note });
     else if (e.kind === 'dis') disS.push({ label: e.src, id: e.featureId, text: e.note });
-    else if (e.kind === 'reroll' && e.die === 'd20') { const next = applyRule(`d20 -> d20r${e.at}`, terms); if (next) { terms = next; notes.push({ trait: e.featureId, name: e.src, text: e.note }); } }
+    else if (e.kind === 'reroll' && e.die === 'd20') { const next = applyRule(`d20 -> d20r${e.at}`, terms); if (next) { terms = next; notes.push({ trait: e.featureId, name: e.src, text: e.note, reroll: true }); } }
     else if (e.kind === 'dice') { const n = (e.n === undefined ? 1 : e.n) * (roll.crit ? 2 : 1); if (!n) continue; extra.push({ count: n, sides: +String(e.die).slice(1), ...(e.sign < 0 ? { neg: true } : {}), src: e.src }); notes.push({ trait: e.featureId, name: e.src, text: e.note }); }
     else if (e.kind === 'bonus' && e.amount) { mod += e.amount; notes.push({ trait: e.featureId, name: e.src, text: e.note }); }
     else if (e.kind === 'min') { let hit = false; terms = terms.map(t => { if (t.sides !== 20 || t.faces || (t.min || 0) >= e.value) return t; hit = true; return { ...t, min: e.value }; }); if (hit) notes.push({ trait: e.featureId, name: e.src, text: e.note }); }
@@ -103,9 +103,9 @@ function gateOk(when, act, ability, tags = []) {
   return true;
 }
 
-/** What the traits did to a finished roll, one line each, for the result and the log. `notes` is resolveRoll's notes. */
+/** What the traits did to a finished roll, one line each, for the result and the log. `notes` is resolveRoll's notes. A reroll is told only when it happened, whichever pack the trait came from. */
 export function traitReports(notes, detail, table = TRAITS) {
-  return notes.map(n => { const tr = table[n.trait]; return tr && tr.report ? tr.report(detail) : n.text; }).filter(Boolean);
+  return notes.map(n => { const tr = table[n.trait]; return tr && tr.report ? tr.report(detail) : n.reroll && detail ? luckyReport(detail) : n.text; }).filter(Boolean);
 }
 
 /** Does a trait fit this character? Used to filter the Edit list when the standard rules are on. A trait with no `requires` fits everyone. */

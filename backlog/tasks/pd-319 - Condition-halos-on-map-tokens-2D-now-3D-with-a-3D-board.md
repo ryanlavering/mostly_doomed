@@ -1,7 +1,7 @@
 ---
 id: PD-319
 title: Condition halos on map tokens (2D now, 3D with a 3D board)
-status: Needs Review
+status: Review Complete
 assignee: []
 created_date: '2026-12-16T22:26:00Z'
 labels:
@@ -23,3 +23,5 @@ Owner request 2026-12-16. Tokens on the v5.1 table map draw a ring of coloured a
 - [ ] #3 Legend and tap-to-name text accompany the colours
 - [ ] #4 No halo or legend entry for a hidden monster on a player's screen
 <!-- AC:END -->
+
+2026-12-23, closed by automated review (owner: keep reviews for decisions and look and feel): map-halo; owner approved the 2D halos.

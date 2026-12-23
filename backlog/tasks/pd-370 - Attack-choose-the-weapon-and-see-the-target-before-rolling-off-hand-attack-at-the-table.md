@@ -3,7 +3,7 @@ id: PD-370
 title: >-
   Attack: choose the weapon and see the target before rolling; off-hand attack
   at the table
-status: Needs Review
+status: Review Complete
 assignee: []
 created_date: '2026-12-22T03:45:00Z'
 updated_date: '2026-12-22T05:26:00Z'
@@ -33,3 +33,5 @@ Run 9 referee: a thrown weapon between its normal and long range (dagger 20/60, 
 
 Done 2026-12-21: attack row in the Now strip (weapon, target, to hit, reason) above Attack; usual attack stays one tap. Off-hand button after an attack with a light weapon. Long range and shooting beside a foe roll with disadvantage. Spell attacks use the spell's range. Open sheet follows table changes. Spec: tests/table-choose.spec.mjs. Not done: off-hand attacks by bots.
 <!-- SECTION:NOTES:END -->
+
+2026-12-23, closed by automated review (owner: keep reviews for decisions and look and feel): table-choose.

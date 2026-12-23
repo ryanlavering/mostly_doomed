@@ -1,7 +1,7 @@
 ---
 id: PD-444
 title: 'Starting weapons, armor and spells for new characters'
-status: Needs Review
+status: Review Complete
 assignee: []
 created_date: '2026-12-23T07:15:00Z'
 labels:
@@ -25,3 +25,5 @@ Owner, 2026-12-22: "My level one characters keep getting ripped apart. I notice 
 - Bots draw a weapon when their hands are empty, and drop a bow for a blade when a foe closes in. They never put on armor, so the kits come with it worn.
 - Classes of the group's own making get no kit. Ammunition is not counted.
 - Test: `tests/start-kit.spec.mjs`.
+
+2026-12-23, closed by automated review (owner: keep reviews for decisions and look and feel): start-kit.

@@ -3,7 +3,7 @@ id: PD-309
 title: >-
   Tracker: nextTurn() redraws the Log tab; hand-typed PC rows link to the
   character
-status: Needs Review
+status: Review Complete
 assignee: []
 created_date: '2026-12-16T20:50:00Z'
 updated_date: '2026-12-16T20:51:00Z'
@@ -30,3 +30,5 @@ From the 5.1 agent playtest run 7. (1) window.__pd.nextTurn() now re-renders the
 <!-- SECTION:NOTES:BEGIN -->
 Bug found in 5.1 playtest run 7, tied to the hooks card PD-307 (H4 nextTurn) and the tracker (PD-290 area).
 <!-- SECTION:NOTES:END -->
+
+2026-12-23, closed by automated review (owner: keep reviews for decisions and look and feel): play-dm.

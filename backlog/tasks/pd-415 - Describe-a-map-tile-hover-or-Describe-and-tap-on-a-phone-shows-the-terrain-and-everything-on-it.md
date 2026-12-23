@@ -3,7 +3,7 @@ id: PD-415
 title: >-
   Describe a map tile: hover (or Describe and tap on a phone) shows the terrain
   and everything on it
-status: Needs Review
+status: Review Complete
 assignee: []
 created_date: '2026-12-22T06:54:00Z'
 updated_date: '2026-12-22T07:34:00Z'
@@ -32,3 +32,5 @@ Owner, 2026-12-21: 'We also need a hover-describe tool for map tiles that show a
 <!-- SECTION:NOTES:BEGIN -->
 Done 2026-12-21: src/map/describe.js (words), src/map/inspect.js (hover, and a Describe button for taps). Spec: tests/map-describe.spec.mjs. Checked in a browser at phone width, not on a real phone.
 <!-- SECTION:NOTES:END -->
+
+2026-12-23, closed by automated review (owner: keep reviews for decisions and look and feel): map-describe.

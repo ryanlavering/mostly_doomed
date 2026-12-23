@@ -3,7 +3,7 @@ id: PD-339
 title: >-
   Map visibility: sample maps start with unexplored areas hidden; DM 'auto
   unhide' by player line of sight
-status: Needs Review
+status: Review Complete
 assignee: []
 created_date: '2026-12-19T18:52:00Z'
 updated_date: '2026-12-22T22:05:00Z'
@@ -31,3 +31,5 @@ Design notes: needs computed line of sight (v5.2 design deliberately left LoS an
 2026-12-22. Line of sight (los.js), Populate scene starting dark and the dark way in to a next map were built before (PD-345, PD-348.13). Now also: Use sample map, and Move the party to a sample, start dark apart from what is seen from the map's way in, and turn on "Reveal the map by line of sight". A character the DM puts on a dark square lights up what it sees from there (it used to become a hidden token). Reveal all still shows everything, and the DM can switch reveal by sight off. Sight is 360 degrees, no facing, as recommended here. New blank maps and the DM's own saved maps are unchanged. Not built: light level and darkvision (PD-327). Spec map-sample-dark.
 2026-12-22, later: a new map now opens zoomed to fit on the first draw (on a quiet player's phone the lit way in was off the screen). Played on two phones with four sample maps (run 25): no major; nothing was sent to the players early. GitHub's full suite is green for 2ba80fb.
 <!-- SECTION:NOTES:END -->
+
+2026-12-23, closed by automated review (owner: keep reviews for decisions and look and feel): map-sample-dark.

@@ -1,7 +1,7 @@
 ---
 id: PD-362
 title: Table vote anyone can start
-status: Needs Review
+status: Review Complete
 assignee: []
 created_date: '2026-12-21T23:16:00Z'
 updated_date: '2026-12-22T00:03:00Z'
@@ -23,3 +23,5 @@ Owner, 2026-12-21: generic table vote mechanism any player or the DM could initi
 - [ ] #1 Any member can ask a yes/no question and everyone sees the live tally
 - [ ] #2 The asker or the DM can close it, and the result stays readable
 <!-- AC:END -->
+
+2026-12-23, closed by automated review (owner: keep reviews for decisions and look and feel): table-vote.

@@ -145,7 +145,7 @@ export function nowParts({ table: t, g, me, isDM, $, opts = {} }) {
     const name = p && p.target ? nameOf(g, p.target) : '', atk = now.actions.find(a => a.id === 'attack');
     if (p && !p.why && !off) {
       const a = p.attack; now.text = `${short(a.label)} on ${name}, ${a.bonus >= 0 ? '+' : ''}${a.bonus || 0} to hit${p.edge ? `, ${p.edge}` : ''}${p.cover && p.cover.ac ? `, +${p.cover.ac} AC for ${p.cover.by}` : ''}`;
-      if (atk) atk.label = `Attack ${name}`;
+      if (atk) atk.label = `Attack ${p.target[0] === 'c' ? name.split(' ')[0] : name}`;   // the line above has the whole name: the button has room for a first name
     } else if (p && p.why && !off) {
       now.text = p.why.replace('that foe is', `${name} is`);
       if (atk && /reach|clear line/.test(p.why) && aim && aim.mayWalk(act)) {

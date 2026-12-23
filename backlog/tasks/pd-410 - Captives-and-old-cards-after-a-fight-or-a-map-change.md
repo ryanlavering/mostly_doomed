@@ -1,7 +1,7 @@
 ---
 id: PD-410
 title: 'Captives and old cards after a fight or a map change'
-status: Needs Review
+status: Review Complete
 assignee:
   - '@leftovers-b8300b'
 created_date: '2026-12-22T06:40:00Z'
@@ -31,3 +31,5 @@ Runs 8 to 10: tapping a captive's square did nothing and gave no reason; an unco
 Claimed 2026-12-21 by session 'v5.1-e2e playtest backlog cleanup' [b8300b], branch v5.1-leftovers, worktree pretty_dice-leftovers.
 Decision: an open rest offer or vote goes along to the new map, because people still have to answer it.
 <!-- SECTION:NOTES:END -->
+
+2026-12-23, closed by automated review (owner: keep reviews for decisions and look and feel): table-leftovers, table-captives.

@@ -3,7 +3,7 @@ id: PD-347
 title: >-
   Encounter flow graph and top-down UI reorganisation (model, evaluation,
   proposal)
-status: Needs Review
+status: Review Complete
 assignee: []
 created_date: '2026-12-20T05:47:00Z'
 labels:
@@ -30,3 +30,5 @@ Durable action-sequence graph of an encounter (src/table/flow.js, spec), UI eval
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-22: playtest 14 at e7094fc was the first run with no major problem; full suite green on GitHub.
 <!-- SECTION:NOTES:END -->
+
+2026-12-23, closed by automated review (owner: keep reviews for decisions and look and feel): replaced by the approved panel design PD-457; table-now, table-now-ui.

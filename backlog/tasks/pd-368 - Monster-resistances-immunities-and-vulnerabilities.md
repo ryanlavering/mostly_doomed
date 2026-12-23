@@ -1,7 +1,7 @@
 ---
 id: PD-368
 title: Monster resistances, immunities and vulnerabilities
-status: Needs Review
+status: Review Complete
 assignee: []
 created_date: '2026-12-22T00:12:00Z'
 updated_date: '2026-12-22T03:36:00Z'
@@ -23,3 +23,5 @@ Run 8 friction 006: a Magmin took full damage from a nonmagical weapon; in 5e it
 - [ ] #1 Every SRD monster in the pack carries its damage resistances, immunities and vulnerabilities, including the nonmagical-weapon condition
 - [ ] #2 Table attacks by people and bots halve, ignore or double damage and the event list says why
 <!-- AC:END -->
+
+2026-12-23, closed by automated review (owner: keep reviews for decisions and look and feel): table-resist.

@@ -1,7 +1,7 @@
 ---
 id: PD-420
 title: Monster attacks use their reach, extra damage and saves
-status: Needs Review
+status: Review Complete
 assignee: []
 created_date: '2026-12-22T12:25:00Z'
 labels:
@@ -25,3 +25,5 @@ Playtest 14, actions 021 and 022: a Giant Poisonous Snake could not bite at 10 f
 - [x] #4 Traits that add to an attack (Trampling Charge, Pounce, Pack Tactics) are used or told
 - [x] #5 Grapples and other conditions from a hit are set at the table
 <!-- AC:END -->
+
+2026-12-23, closed by automated review (owner: keep reviews for decisions and look and feel): table-conditions, table-monster-riders.

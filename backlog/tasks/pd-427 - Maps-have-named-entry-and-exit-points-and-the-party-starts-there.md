@@ -1,7 +1,7 @@
 ---
 id: PD-427
 title: Maps have named entry and exit points, and the party starts there
-status: Needs Review
+status: Review Complete
 assignee: []
 created_date: '2026-12-22T23:55:00Z'
 updated_date: '2026-12-23T11:03:00Z'
@@ -37,3 +37,5 @@ Pure: the party lands around the entry, never in the dark or behind a wall; the 
 
 ### 2026-12-22: steps 1, 2 and 4 done
 The map record keeps `entries` (src/map/entries.js); samples list their real ways in; Place party gathers around the first, or the one picked in "Party enters at", and lights it. Players never get them. Test: tests/map-entries.spec.mjs. Left: 3 (editor tool), 5 to 7.
+
+2026-12-23, closed by automated review (owner: keep reviews for decisions and look and feel): map-entries.

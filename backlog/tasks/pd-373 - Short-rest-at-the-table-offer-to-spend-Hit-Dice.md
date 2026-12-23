@@ -1,7 +1,7 @@
 ---
 id: PD-373
 title: 'Short rest at the table: offer to spend Hit Dice'
-status: Needs Review
+status: Review Complete
 assignee:
   - '@cleanup-35f0f2'
 created_date: '2026-12-22T05:57:00Z'
@@ -32,3 +32,5 @@ Claimed 2026-12-21 by session 'pretty_dice backlog status' [35f0f2] (4ad60830), 
 
 Built (restpane.js, rest.js op g/resthd, charOps.hitDice). Decisions: a person or a human-run seat taps for each die, never automatic; a bot spends one at a time until it is at half HP; the offer ends at full HP, with no dice left, on Done, or when a fight starts; the table gets one line with the total. Known gap: the offer is lost on a page reload (the sheet's own button still works). Specs: table-rest, including the real page at 390 px.
 <!-- SECTION:NOTES:END -->
+
+2026-12-23, closed by automated review (owner: keep reviews for decisions and look and feel): table-rest.

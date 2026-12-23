@@ -24,7 +24,7 @@ nodeTest('@quick Halfling Lucky rerolls a natural 1 on tagged d20 rolls only', (
   for (const tag of ['attack', 'check', 'save']) nodeExpect(lucky([tag]).terms[0].reroll).toEqual({ op: '=', v: 1 });
   nodeExpect(lucky([]).terms[0].reroll).toBeUndefined();          // no tags, no trait
   nodeExpect(lucky(['damage']).terms[0].reroll).toBeUndefined();  // a damage roll is not lucky
-  nodeExpect(lucky(['check']).notes).toEqual([{ trait: 'halfling-lucky', name: 'Halfling Lucky', text: 'Lucky: a natural 1 is rerolled' }]);
+  nodeExpect(lucky(['check']).notes).toEqual([{ trait: 'halfling-lucky', name: 'Halfling Lucky', text: 'Lucky: a natural 1 is rerolled', reroll: true }]);
 });
 
 nodeTest('@quick Lucky touches only d20 terms, leaves existing rerolls alone, and works with advantage', () => {

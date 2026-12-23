@@ -1,7 +1,7 @@
 ---
 id: PD-417
 title: 'Playtest 11 leftovers: small table wording and layout'
-status: Needs Review
+status: Review Complete
 assignee: []
 created_date: '2026-12-22T10:13:00Z'
 labels:
@@ -34,3 +34,5 @@ Done 2026-12-22 (fifth batch): while More is open on a phone the event lines, th
 <!-- AC:BEGIN -->
 - [x] #1 Each item is fixed or answered by the owner
 <!-- AC:END -->
+
+2026-12-23, closed by automated review (owner: keep reviews for decisions and look and feel): table-leftovers, sheet-commit, table-tries.

@@ -1,7 +1,7 @@
 ---
 id: PD-422
 title: Captives are found with hit points or dying
-status: Needs Review
+status: Review Complete
 assignee: []
 created_date: '2026-12-22T18:00:00Z'
 labels:
@@ -24,3 +24,5 @@ Populate picks one of the four; the DM can change it while setting the scene. In
 - [x] #2 Held captives take no turn, are no target, are not hurt by areas, and only the dying roll
 - [x] #3 The dying can be stabilised, wake on a natural 20, or die; the dead are not counted as rescued
 <!-- AC:END -->
+
+2026-12-23, closed by automated review (owner: keep reviews for decisions and look and feel): table-captives.

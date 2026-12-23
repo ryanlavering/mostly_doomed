@@ -3,7 +3,7 @@ id: PD-336
 title: >-
   Simple monster picker: add monsters from the SRD tables to the tracker and map
   in a few taps
-status: Needs Review
+status: Review Complete
 assignee: []
 created_date: '2026-12-19T01:20:00Z'
 updated_date: '2026-12-19T18:41:00Z'
@@ -28,3 +28,5 @@ Built 2026-12-18: Browse button in the tracker add form (src/monsterbrowse.js pu
 
 Owner 2026-12-19: adding monsters in the initiative tracker is for on-the-fly changes only. The primary place to create/prepare monsters is the map builder (PD-338 placement tools); reuse this Browse picker there.
 <!-- SECTION:NOTES:END -->
+
+2026-12-23, closed by automated review (owner: keep reviews for decisions and look and feel): monster-browse.

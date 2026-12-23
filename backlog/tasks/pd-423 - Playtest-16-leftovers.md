@@ -1,7 +1,7 @@
 ---
 id: PD-423
 title: 'Playtest 16 leftovers: rules and layout'
-status: Needs Review
+status: Review Complete
 assignee: []
 created_date: '2026-12-22T19:15:00Z'
 labels:
@@ -29,3 +29,5 @@ Answered: no cover on a melee diagonal past a wall corner. The two squares share
 <!-- AC:BEGIN -->
 - [x] #1 Each item is fixed or answered by the owner
 <!-- AC:END -->
+
+2026-12-23, closed by automated review (owner: keep reviews for decisions and look and feel): table-rescue, table-conditions.

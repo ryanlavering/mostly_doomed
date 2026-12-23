@@ -1,7 +1,7 @@
 ---
 id: PD-428
 title: 'The DM can move a monster out of the party''s sight'
-status: Needs Review
+status: Review Complete
 assignee: []
 created_date: '2026-12-23T00:05:00Z'
 labels:
@@ -22,3 +22,5 @@ Owner, 2026-12-22: "I can't move a monster out of line of sight of characters in
 Known gap: when only the very step into the dark leaves somebody's reach, the DM's preview says so, but no opportunity attack is offered to the player.
 
 Test: tests/table-lurk.spec.mjs.
+
+2026-12-23, closed by automated review (owner: keep reviews for decisions and look and feel): table-lurk.

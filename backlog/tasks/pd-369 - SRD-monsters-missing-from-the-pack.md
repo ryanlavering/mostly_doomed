@@ -1,7 +1,7 @@
 ---
 id: PD-369
 title: SRD monsters missing from the pack
-status: Needs Review
+status: Review Complete
 assignee:
   - '@cleanup-35f0f2'
 created_date: '2026-12-22T03:25:00Z'
@@ -31,3 +31,5 @@ Claimed 2026-12-21 by session 'pretty_dice backlog status' [35f0f2] (4ad60830), 
 
 Built: 11 monsters added (Bandit and Bandit Captain were also missing), two names mended, old misspellings still resolve; 318 in the pack. Avatar of Death is left out: its HP is half its summoner's (docs/packs/FORMAT.md). Giant Fly has no CR or XP in the SRD. Six alignments had stray hyphen characters, fixed. Attack-list differences in older records: PD-390. Specs: packs.
 <!-- SECTION:NOTES:END -->
+
+2026-12-23, closed by automated review (owner: keep reviews for decisions and look and feel): packs.

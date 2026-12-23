@@ -1,7 +1,7 @@
 ---
 id: PD-308
 title: Undo history in the roll log (last action, confirm)
-status: Needs Review
+status: Review Complete
 assignee: []
 created_date: '2026-12-16T19:32:00Z'
 updated_date: '2026-12-16T22:25:00Z'
@@ -29,3 +29,5 @@ Owner request 2026-12-16: every undoable change leaves a roll-log line; the newe
 <!-- SECTION:NOTES:BEGIN -->
 Owner answered JC-36 with change (2026-12-16): the label 'undo expired' is removed (no Undo link says it) in this card; the diff-based undo stack is split to a new v5.1 card.
 <!-- SECTION:NOTES:END -->
+
+2026-12-23, closed by automated review (owner: keep reviews for decisions and look and feel): log-undo; owner answered JC-36.

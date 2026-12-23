@@ -1,7 +1,7 @@
 ---
 id: PD-447
 title: 'Play stops while the DM has a call to make'
-status: Needs Review
+status: Review Complete
 assignee: []
 created_date: '2026-12-23T08:10:00Z'
 labels:
@@ -24,3 +24,5 @@ Owner, 2026-12-22: "If there's a call for the dm to make, other actions and turn
 - The DM may still correct things by hand (HP, tokens). Reactions and death saves that were already asked for can be answered.
 - Everybody reads "The DM is deciding: …. Everything else waits."; the DM reads "Play waits for your ruling".
 - `dmCall()` in `src/table/allow.js`. Tests: `tests/table-dmcall.spec.mjs`, `tests/table-allow.spec.mjs`.
+
+2026-12-23, closed by automated review (owner: keep reviews for decisions and look and feel): table-dmcall, table-allow.

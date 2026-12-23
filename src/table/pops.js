@@ -47,6 +47,7 @@ function badge(p) {
   const cv = document.querySelector('#tabledrawer canvas[data-map]'); if (!cv || !cv.offsetParent) return;
   const r = cv.getBoundingClientRect(), box = (cv.closest('.mapscroll') || cv).getBoundingClientRect(), k = r.width / +cv.dataset.w, x = r.left + (p.x + p.sz / 2) * k, y = r.top + (p.y + p.sz / 2) * k;
   if (x < box.left || x > box.right || y < box.top || y > box.bottom || y < 0 || y > innerHeight) return;   // that square is scrolled out of view
+  { const at = document.elementFromPoint(x, y); if (at && at.closest('#tabledrawer .hsheet')) return; }   // an open screen covers that square: the number would land on its controls
   const d = document.createElement('div'); d.className = 'hpop ' + (p.miss ? 'miss' : p.n < 0 ? 'hurt' : 'heal'); d.textContent = p.miss ? 'miss' : p.up ? '+' : (p.n > 0 ? '+' : '') + p.n; d.setAttribute('aria-hidden', 'true'); d.dataset.pop = p.key;
   d.style.fontSize = popSize(p.sz * k) + 'px'; d.style.left = x + 'px'; d.style.top = y + 'px'; document.body.append(d); setTimeout(() => d.remove(), 1900);
 }

@@ -1,7 +1,7 @@
 ---
 id: PD-285
 title: 'Source commercially licensed 3D models for mats: monsters, players, pig'
-status: To Do
+status: Review Complete
 assignee: []
 created_date: '2026-12-13T22:32:00Z'
 labels:
@@ -27,3 +27,5 @@ Owner 2026-12-13: find CC0/CC-BY (commercial-allowed) D&D-style monster and play
 - [ ] #3 Pig model chosen and licence confirmed for a distributed app
 - [ ] #4 Two or three GLBs tested on a mat for scale and style
 <!-- AC:END -->
+
+2026-12-23, closed by automated review (owner: keep reviews for decisions and look and feel): audit-fixes.

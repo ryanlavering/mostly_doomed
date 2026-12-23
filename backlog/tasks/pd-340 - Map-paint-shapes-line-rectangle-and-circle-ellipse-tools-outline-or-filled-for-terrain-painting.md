@@ -3,7 +3,7 @@ id: PD-340
 title: >-
   Map paint shapes: line, rectangle and circle/ellipse tools (outline or filled)
   for terrain painting
-status: Needs Review
+status: Review Complete
 assignee: []
 created_date: '2026-12-19T18:54:00Z'
 labels:
@@ -23,3 +23,5 @@ Rules to keep: painting a wall under a token is refused (existing check), and fo
 
 Done 2026-12-22: with a paint tool chosen there is a "Paint shape" list: Freehand, Line, Rectangle, Oval (outline or filled; a square box gives a circle) and Fill an area. Drag with a live preview, or tap both ends; Cancel shape drops a start. One undo step per shape; a wall never goes under a token; it works for terrain, doors, cover and fog. A secret door stays one square at a time. src/map/shapes.js, spec map-shapes.
 <!-- SECTION:DESCRIPTION:END -->
+
+2026-12-23, closed by automated review (owner: keep reviews for decisions and look and feel): map-shapes.

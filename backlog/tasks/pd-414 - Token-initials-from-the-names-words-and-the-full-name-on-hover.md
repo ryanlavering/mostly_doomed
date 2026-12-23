@@ -1,7 +1,7 @@
 ---
 id: PD-414
 title: Token initials from the name's words, and the full name on hover
-status: Needs Review
+status: Review Complete
 assignee: []
 created_date: '2026-12-22T06:54:00Z'
 updated_date: '2026-12-22T07:34:00Z'
@@ -29,3 +29,5 @@ Owner, 2026-12-21: 'When monster and player tokens are placed, the two digits sh
 <!-- SECTION:NOTES:BEGIN -->
 Done 2026-12-21: src/table/initials.js; tables saved with the old letters are worked out again, chosen letters are kept. The name shows with the square on hover. Spec: tests/map-describe.spec.mjs.
 <!-- SECTION:NOTES:END -->
+
+2026-12-23, closed by automated review (owner: keep reviews for decisions and look and feel): map-describe.

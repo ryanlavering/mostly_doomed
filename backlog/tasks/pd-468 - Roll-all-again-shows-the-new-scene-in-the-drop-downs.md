@@ -1,7 +1,7 @@
 ---
 id: PD-468
 title: Roll all again shows the new scene in the drop-downs
-status: Needs Review
+status: Review Complete
 assignee: []
 created_date: '2026-12-23T17:30:00Z'
 labels:
@@ -22,3 +22,5 @@ Check: Roll the scene, then Roll all again, then one row's dice button. The drop
 
 Test: tests/scene-roll.spec.mjs.
 <!-- SECTION:DESCRIPTION:END -->
+
+2026-12-23, closed by automated review (owner: keep reviews for decisions and look and feel): scene-roll.

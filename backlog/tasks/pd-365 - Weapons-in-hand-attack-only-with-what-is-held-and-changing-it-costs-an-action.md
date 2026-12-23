@@ -3,7 +3,7 @@ id: PD-365
 title: >-
   Weapons in hand: attack only with what is held, and changing it costs an
   action
-status: Needs Review
+status: Review Complete
 assignee: []
 created_date: '2026-12-21T23:29:00Z'
 updated_date: '2026-12-22T03:25:00Z'
@@ -27,3 +27,5 @@ Owner, 2026-12-21: characters must use equipped weapons, and equipping or changi
 - [ ] #3 Bots follow the same rule, including a ranged bot caught in melee
 - [ ] #4 Free outside combat; existing sheets with too much equipped keep working
 <!-- AC:END -->
+
+2026-12-23, closed by automated review (owner: keep reviews for decisions and look and feel): table-range, hooks, table-weapons.

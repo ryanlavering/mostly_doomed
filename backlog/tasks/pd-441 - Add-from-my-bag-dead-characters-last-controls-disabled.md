@@ -1,7 +1,7 @@
 ---
 id: PD-441
 title: 'Add from my bag: dead characters last, controls disabled'
-status: Needs Review
+status: Review Complete
 assignee: []
 created_date: '2026-12-23T06:30:00Z'
 labels:
@@ -23,3 +23,5 @@ Owner, 2026-12-22: "Add from my bag should list dead characters last with a disa
 - The number beside the heading counts only characters who can be added.
 - "Bring back to life" in the Dying card also works for a character who has left the party, and names them (it said "?").
 - Test: `tests/table-bag-list.spec.mjs`.
+
+2026-12-23, closed by automated review (owner: keep reviews for decisions and look and feel): table-bag-list.

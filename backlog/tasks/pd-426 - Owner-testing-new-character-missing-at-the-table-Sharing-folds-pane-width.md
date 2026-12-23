@@ -1,7 +1,7 @@
 ---
 id: PD-426
 title: 'Owner testing: a new character is missing at the table, Sharing folds, the pane has a fixed width'
-status: Needs Review
+status: Review Complete
 assignee: []
 created_date: '2026-12-22T23:45:00Z'
 labels:
@@ -20,3 +20,5 @@ Owner, 2026-12-22: "Add new character goes to bag, and I can create them, but th
 - The save card and the event line give the DC of a monster's save to nobody but the DM (card only).
 
 Tests: tests/table-bots-ui.spec.mjs, tests/table-monster-riders.spec.mjs.
+
+2026-12-23, closed by automated review (owner: keep reviews for decisions and look and feel): table-bots-ui, table-monster-riders.

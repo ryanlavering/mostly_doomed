@@ -3,7 +3,7 @@ id: PD-371
 title: >-
   Monsters that do something when they die (Magmin Death Burst, mephits, Balor):
   roll it or remind the DM
-status: Needs Review
+status: Review Complete
 assignee:
   - '@cleanup-35f0f2'
 created_date: '2026-12-22T05:50:00Z'
@@ -35,3 +35,5 @@ Built (src/table/burst.js, burstpane.js); numbers checked against the SRD 5.1 te
 
 Found in review by the v5.1-e2e session: when the last foe dies its token leaves the map before the poll, so a lone Magmin gets no card. That session is fixing it while merging.
 <!-- SECTION:NOTES:END -->
+
+2026-12-23, closed by automated review (owner: keep reviews for decisions and look and feel): table-burst.
