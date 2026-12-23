@@ -26,7 +26,7 @@ test('@quick Ray of Frost: 10 ft less speed until the caster\'s next turn', () =
 test('@quick Chill Touch: no healing until the caster\'s next turn', () => {
   const g = cast('chill touch'), pd = pdOf('x', 5), T = { view: () => ({ me: 'dm' }), submit() {} }; expect(noHealing(g, 'm:Orc 1')).toBe(true);
   expect(changeHp(T, g, 'm:Orc 1', 'heal', 4, pd, true)).toContain('cannot regain HP'); expect(pd.row.hp.cur).toBe(5);
-  expect(changeHp(T, end(g, 3), 'm:Orc 1', 'heal', 4, pd, true)).toBe('Orc 1 regains 4 HP.'); expect(pd.row.hp.cur).toBe(9);
+  expect(changeHp(T, end(g, 3), 'm:Orc 1', 'heal', 4, pd, true)).toBe('Orc 1 looks better.'); expect(pd.row.hp.cur).toBe(9);
 });
 test('@quick Guiding Bolt: the next attack has advantage, once, and at the latest at the end of the caster\'s next turn', () => {
   let g = cast('Guiding Bolt'); const w = g => edgeText(edges(g, 'c:b', 'm:Orc 1')); expect(w(g)).toBe('advantage: Orc 1 glimmers from Guiding Bolt'); expect(usesUp(g, 'c:b', 'm:Orc 1')).toBe(true);

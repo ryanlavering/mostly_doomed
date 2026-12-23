@@ -1,5 +1,5 @@
 /* PD-432: a number that pops over a token when it is hurt (-4) or healed (+2), then drifts up like smoke. The DM's device sees every change of HP, whatever caused it
-   (attack, spell, hand edit, potion, the player's own sheet), and tells the table how much and where; never the totals. */
+   (attack, spell, hand edit, potion, the player's own sheet), and tells the table how much and where; never the totals, and never how much a monster heals (owner, 2026-12-22): that is a plus sign without a number. */
 import { seen } from '../map/grid.js';
 
 /** HP of each token on the board, from what the DM's device holds: monster rows, the public cards of the characters, allies. */
@@ -14,6 +14,9 @@ export function hpNow(g, rows = []) {
 /** What changed since `was`. A token seen for the first time, or with another maximum (a new creature of the same name), says nothing. */
 export const hpChanges = (was, now) => Object.entries(now).filter(([k, h]) => was[k] && was[k].max === h.max && was[k].cur !== h.cur).map(([k, h]) => ({ key: k, n: h.cur - was[k].cur }));
 
+/** What the table may know of a change: the number of a monster's healing never leaves the DM's device. */
+export const publicPop = c => c.key[0] === 'm' && c.n > 0 ? { key: c.key, up: true } : c;
+
 const kept = { room: null, hp: null, last: null };
 const roomOf = t => String((t.meta && t.meta.roomId) || '');
 const enter = t => { const r = roomOf(t); if (kept.room !== r) { kept.room = r; kept.hp = null; kept.last = null; } };
@@ -22,7 +25,7 @@ export function tickPops(t, g, pd) {
   enter(t); if (!g.enc) { kept.hp = null; return; }
   const now = hpNow(g, (((pd || {}).bag || {}).init || {}).rows || []), list = kept.hp ? hpChanges(kept.hp, now) : [];
   kept.hp = { ...(kept.hp || {}), ...now };   // a token off the board for a moment keeps its last number
-  if (list.length) t.submit('g/pop', { list: list.map(c => ({ ...c, x: g.pos[c.key].x, y: g.pos[c.key].y, sz: g.pos[c.key].sz || 1 })) });
+  if (list.length) t.submit('g/pop', { list: list.map(publicPop).map(c => ({ ...c, x: g.pos[c.key].x, y: g.pos[c.key].y, sz: g.pos[c.key].sz || 1 })) });
 }
 /** A device that is not the DM's: what it remembers goes stale, and would be told again as news if the role came back. */
 export const forgetPops = () => { kept.hp = null; };
@@ -38,7 +41,7 @@ function badge(p) {
   const cv = document.querySelector('#tabledrawer canvas[data-map]'); if (!cv || !cv.offsetParent) return;
   const r = cv.getBoundingClientRect(), box = (cv.closest('.mapscroll') || cv).getBoundingClientRect(), k = r.width / +cv.dataset.w, x = r.left + (p.x + p.sz / 2) * k, y = r.top + (p.y + p.sz / 2) * k;
   if (x < box.left || x > box.right || y < box.top || y > box.bottom || y < 0 || y > innerHeight) return;   // that square is scrolled out of view
-  const d = document.createElement('div'); d.className = 'hpop ' + (p.n < 0 ? 'hurt' : 'heal'); d.textContent = (p.n > 0 ? '+' : '') + p.n; d.setAttribute('aria-hidden', 'true'); d.dataset.pop = p.key;
+  const d = document.createElement('div'); d.className = 'hpop ' + (p.n < 0 ? 'hurt' : 'heal'); d.textContent = p.up ? '+' : (p.n > 0 ? '+' : '') + p.n; d.setAttribute('aria-hidden', 'true'); d.dataset.pop = p.key;
   d.style.left = x + 'px'; d.style.top = y + 'px'; document.body.append(d); setTimeout(() => d.remove(), 1900);
 }
 export const POP_CSS = '.hpop{position:fixed;z-index:65;transform:translate(-50%,-50%);pointer-events:none;font:800 20px/1 system-ui,sans-serif;color:#fff;padding:4px 9px;border-radius:999px;border:2px solid #fff;box-shadow:0 2px 8px #0009;animation:hpop 1.8s ease-out forwards}.hpop.hurt{background:#c62f23}.hpop.heal{background:#23854a}'
