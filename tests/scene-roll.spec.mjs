@@ -6,6 +6,7 @@ test('roll the scene, change a row by hand, Begin: the party stands on the new m
   const errs = []; page.on('pageerror', e => errs.push(String(e)));
   await page.setViewportSize({ width: 390, height: 700 }); await app.open({ query: 'tablenet=loopback' }); await openTable(page);
   await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
+  await page.locator('#tabledrawer [data-key="sceneroll"]').getByRole('button', { name: 'Open the table' }).click();   // PD-476: Just me opens on the scene screen
   const card = page.locator('#tabledrawer [data-key="sceneroll"]'); await expect(card).toBeHidden(); await page.locator('#tabledrawer [data-now]').getByRole('button', { name: 'Roll the scene' }).click(); await expect(card).toBeVisible(); await expect(card.locator('[data-begin]')).toBeDisabled();
   await card.locator('[data-rollall]').click(); await expect(card.locator('select').first()).not.toHaveValue('');
   for (const [id, n] of [['place', '8'], ['weather', '6'], ['time', '2'], ['trouble', '1']]) await card.locator(`[data-scenerow="${id}"] select`).selectOption(n);
@@ -25,6 +26,7 @@ test('roll the scene, change a row by hand, Begin: the party stands on the new m
 test('Roll all again, and one row rolled again: every drop-down shows the roll that is stored', async ({ app, page }) => {
   await page.setViewportSize({ width: 390, height: 700 }); await app.open({ query: 'tablenet=loopback' }); await openTable(page);
   await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
+  await page.locator('#tabledrawer [data-key="sceneroll"]').getByRole('button', { name: 'Open the table' }).click();   // PD-476: Just me opens on the scene screen
   await page.locator('#tabledrawer [data-now]').getByRole('button', { name: 'Roll the scene' }).click();
   const card = page.locator('#tabledrawer [data-key="sceneroll"]'); await expect(card).toBeVisible();
   const look = () => page.evaluate(() => { const k = Object.keys(localStorage).find(k => k.startsWith('md.table.scene.')); return { stored: k && localStorage.getItem(k), shown: Object.fromEntries([...document.querySelectorAll('#tabledrawer [data-scenerow]')].map(r => [r.dataset.scenerow, +r.querySelector('select').value])) }; });
@@ -39,6 +41,7 @@ test('Roll all again, and one row rolled again: every drop-down shows the roll t
 // Owner 2026-12-23: "Dropdown like bot speed reset when bots move": the redraw replaced the drop-down and shut its list.
 test('an open drop-down stays while the table moves on, and the choice counts', async ({ app, page }) => {
   await app.open({ query: 'tablenet=loopback' }); await openTable(page); await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
+  await page.locator('#tabledrawer [data-key="sceneroll"]').getByRole('button', { name: 'Open the table' }).click();   // PD-476: Just me opens on the scene screen
   await page.locator('#tabledrawer [data-now]').getByRole('button', { name: 'Roll the scene' }).click();
   const card = page.locator('#tabledrawer [data-key="sceneroll"]'), sel = card.locator('[data-scenerow="weather"] select'); await expect(card).toBeVisible();
   const press = () => page.evaluate(() => { const e = window.__sel = document.querySelector('#tabledrawer [data-key="sceneroll"] [data-scenerow="weather"] select'); e.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); }), same = () => page.evaluate(() => window.__sel.isConnected), news = i => page.evaluate(i => window.__pdTable.submit('g/mode', { pace: i % 2 ? 'fast' : 'slow' }), i);
@@ -54,6 +57,7 @@ for (const [name, r] of Object.entries({ 'guards in a warehouse': { place: 1, la
   test(`watching: ${name} plays itself to an end`, async ({ app, page }) => {
     test.setTimeout(150000); const errs = []; page.on('pageerror', e => errs.push(String(e)));
     await app.open({ query: 'tablenet=loopback' }); await openTable(page); await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
+  await page.locator('#tabledrawer [data-key="sceneroll"]').getByRole('button', { name: 'Open the table' }).click();   // PD-476: Just me opens on the scene screen
     const card = page.locator('#tabledrawer [data-key="sceneroll"]');
     for (let i = 0; i < 4; i++) { await randomIntoParty(page); await expect.poll(() => page.evaluate(() => Object.keys(window.__pdTable.view().game.cards).length)).toBe(i + 1); }
     await page.evaluate(() => window.__pdTable.submit('g/mode', { pace: 'fast' }));

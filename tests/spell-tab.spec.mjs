@@ -79,16 +79,9 @@ test('S4: Cast spends the lowest slot, offers a slot choice only when it can mat
   expect(await app.run((pd, id) => Object.keys(pd.charOps.find(id).active || {}), id)).toContain('conc:Detect Magic');
 });
 
-test('S5: the DM look-up of a caster lists prepared spell attacks and save spells (DC, damage), not unprepared ones; spellArea reads the list', async ({ app, page }) => {
+test('S5: spellArea reads the sheet\'s spell list', async ({ app }) => {
   await app.open({ seed: 5 });
   const id = await make(app, { class: 'Wizard', level: 5, stats: { int: { base: 16 } }, spells: [{ id: 'sp-fire-bolt', name: 'Fire Bolt', mode: 'known' }, { id: 'sp-fireball', name: 'Fireball', mode: 'book', prepared: true }, { id: 'sp-ice-knife', name: 'Cone of Cold', mode: 'book' }] });
-  await app.run(pd => pd.simRoll()); await app.nav.openLog();
-  await app.run((pd, id) => { pd.bag.init = { rows: [{ name: 'Mira', kind: 'pc', cid: id, init: 12 }], turn: 0, round: 1 }; pd.renderLog(); }, id);
-  await page.click('#logpanel .liopen');
-  await page.locator('[aria-label^="Look up Mira"]').first().click();
-  await expect(page.locator('#lookup [aria-label="Roll Fire Bolt spell to hit"]')).toBeVisible();
-  const dc = page.locator('#lookup [aria-label^="Cast Fireball"]'); await expect(dc).toContainText('Save DC 14');
-  await expect(page.locator('#lookup [aria-label^="Cast Cone of Cold"]')).toHaveCount(0);   // in the book, not prepared
   const area = await app.run((pd, id) => pd.spellArea(id, 'Fireball'), id); expect(area && area.save).toBeTruthy();
 });
 

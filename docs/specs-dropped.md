@@ -16,6 +16,7 @@ The repository was split from Pretty Dice at `fa24cdf`, where the specs below st
 | `initiative`, `tracker-layout`, `log-undo` | the roll log and initiative tracker panel of the dice app, Undo from its log | that panel is in `main.js`. The tracker's rules are in `dmkit`; the table's turn order is covered by the `table-*` specs |
 | `monster-browse` | the pack browser in the dice app's log panel | `monsterbrowse.js` belongs to the dice app; monsters on the table are in `table-newmon` and the encounter specs |
 | `tablelookup` | a dice set with a result table | dice sets are Pretty Dice's |
+| `play-dm` | a DM's evening run through the dice app's tracker panel and look-up | no such panel. Saving throws for pack monsters, damage to tracker rows reaching the sheet, Next skipping the defeated and its Undo are in `tracker` |
 | `audit-fixes` | jump row, switching character, advantage from the quick-roll button; also an attack on the mat offering its damage, Undo of a cleared log, debug download | the first three are ported to `sheet-controls`; the rest is dice-app only |
 | `notation`, `notation-reroll`, `notation-signed`, `groupnotation` | roll notation, typed and thrown | parser, reroll, floor, signed and group rolls ported to `notation` (no page); typed formula boxes and physical throws are gone |
 | `playtest2-fixes`, `hotfix-401`, `entry-fresh-visitor`, `entry-start-menu`, `deeplinks`, `replay-*`, `debuginfo*`, `about` | dice app entry points, deep links into its rooms, session replay, debug blobs, Help | dice app only. `about` also held the SRD attribution on screen: see "Lost" |
@@ -32,8 +33,27 @@ The repository was split from Pretty Dice at `fa24cdf`, where the specs below st
 | `save-dc` | no cast bar: the slot is still spent and the DC logged; there is no Undo for it |
 | `characters-sheetroll`, `characters-play`, `characters-roll`, `characters-creator` | dice set out on the mat and thrown are now rolled in code; same labels, tags, notes and totals checked |
 
+## Single tests dropped from kept specs
+
+| Spec | Tests | Why |
+|---|---|---|
+| `characters-findings` | stat name typed in the dock box; Save in the set editor; dock Roll button while dice move; two Log tabs' names; sheet roll titled on the mat; last-roll chip under the mat (PD-445); renaming and re-scoring initiative rows | dice box, dice sets, mat and tracker panel are the dice app's |
+| `characters-layout` | Bag header and its Table/Log buttons; dice chip in sheet headings; "Back to NAME" on the mat; character names on roll log lines (three tests) | dice app layout and log panel |
+| `characters-select` | Use button and selected-character header; a bag design per character, on the card and log; the header's character picker; names and reroll notes in the log panel | the game's list has no Use button and no dice designs or log panel; opening a sheet selects the character |
+| `dmkit` | tracker panel: group add, conditions on rows, tie order and monster presets; secret rolls | tracker panel and secret-roll chip are the dice app's. The pure rules stay tested in node; `bag.init` rows through the host are in `tracker` |
+| `packs` | tracker search and add of a pack monster; the Packs panel (licence, user pack import); reference search; no-match message | all in the dice app's tracker panel |
+| `spell-tab` | the DM look-up of a caster | `lookup.js` is the dice app's; `spellArea` is still checked |
+| `review-gaps` | players get no lag message | the lag monitor is the dice app's |
+| `sheet-death`, `sheet-slots` | the Undo and cast bar parts | see "Lost" |
+| `ux-scenarios` | the Pick up chip and Strip chips | mat and strip are the dice app's |
+| `characters-ui` | the card's AC, initiative and perception; the remembered bag tab | the game's card shows name, species, class, level and HP |
+| `characters-sheetroll` | the character log event pointing at its roll-log entry (`at`) | only rolls thrown on the mat set it; nothing reads it |
+| `play-page` | a first visit is visible in Pretty Dice; a design made there survives | separate storage by design; `bring` covers reading Pretty Dice's characters |
+
 ## Lost in the game (not a test matter; for the owner)
 
 - No Undo for a roll or a cast made from the sheet.
 - The SRD 5.1 attribution is in `NOTICE.md` (published with the site) but on no screen.
 - No export, import or backup of characters.
+- No way to import a monster pack file of your own, or to search the packs as a reference.
+- The character list card shows only HP, not AC, initiative or perception.

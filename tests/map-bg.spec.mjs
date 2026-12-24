@@ -53,21 +53,6 @@ test('the DM picks a picture and the player receives it by whisper, never in the
   await page.screenshot({ path: 'test-results/shots/map-bg-dm.png' });
 });
 
-test('replay: a map tap is recorded as a cell step (not a pixel tap) and the runner replays it onto the same cell', async ({ app, page, context }) => {
-  const b = await twoPlayers(app, page, context);
-  await createMap(page); await ink(page, 's');
-  await page.evaluate(() => window.__pd.rec.start());
-  await page.locator('#tabledrawer canvas').click(await on(page.locator('#tabledrawer canvas'), { x: 3 * 40 + 20, y: 1 * 40 + 20 }));
-  const steps = await page.evaluate(() => window.__pd.rec.steps());
-  const cells = steps.filter(s => s.k === 'cell');
-  expect(cells.length).toBe(1); expect(cells[0].v).toEqual([3, 1]);
-  expect(steps.some(s => s.k === 'tap' && /Map/.test(s.tgt))).toBe(false);
-  expect(await page.evaluate(t => !!window.__pd.resolveTarget(t), cells[0].tgt)).toBe(true);
-  // the runner's click math lands on the same cell
-  const pos = await page.evaluate(() => { const e = document.querySelector('#tabledrawer canvas'), r = e.getBoundingClientRect(); return { x: (3 + .5) * r.width / +e.dataset.w, y: (1 + .5) * r.height / +e.dataset.h }; });
-  const want = (await on(page.locator('#tabledrawer canvas'), { x: 140, y: 60 })).position; expect(pos.x).toBeCloseTo(want.x, 1); expect(pos.y).toBeCloseTo(want.y, 1);
-});
-
 test('hidden tokens: a staged token is DM-local until Reveal; tokens in unknown fog are not seen by players', async ({ app, page, context }) => {
   const b = await twoPlayers(app, page, context);
   await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);

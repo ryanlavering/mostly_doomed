@@ -89,12 +89,11 @@ utest('standard array: fill by leaning gives each value once; point buy stops at
   const [c] = await chars(page); uexpect(c.name).toBe('Budget Bob'); uexpect(c.class).toBe('Fighter'); uexpect(c.hitDie).toBe(10); uexpect(c.stats.str.base).toBe(15);
 });
 
-utest('To the mat: the score dice rest on the mat, and the rolled total returns to the creator', async ({ app, page }) => {
+utest('Roll it: the score dice are rolled here, and the total returns to the creator', async ({ app, page }) => {
   await openCreator(page, app, 8);
   await page.selectOption('#chcrlean', 'brute');
-  await page.locator('.ch-scorerow[data-ab="str"] [data-act="mat"]').click();
-  const r = await page.evaluate(() => { const pd = window.__pd; const n = pd.state.notation; pd.startRoll(false, false); pd.simRoll(); pd.settleRoll(); return n; });
-  uexpect(r).toBe('5d6kh3');
+  await page.locator('.ch-scorerow[data-ab="str"]').getByRole('button', { name: 'Roll it' }).click();
+  uexpect(await page.evaluate(() => window.__pd.bag.log.at(-1).notation)).toBe('5d6kh3');
   await uexpect(page.locator('.ch-scorerow[data-ab="str"] .ch-sval')).not.toHaveText('–', { timeout: 5000 });
   const v = +(await page.locator('.ch-scorerow[data-ab="str"] .ch-sval').textContent()); uexpect(v).toBeGreaterThanOrEqual(3); uexpect(v).toBeLessThanOrEqual(18);
 });
@@ -102,7 +101,7 @@ utest('To the mat: the score dice rest on the mat, and the rolled total returns 
 utest('every option has a dice button: Edit fields and the alignment square', async ({ app, page }) => {
   await app.open({ seed: 12 });
   const id = await page.evaluate(() => { for (const c of [...window.__pd.charOps.list()]) window.__pd.charOps.remove(c.id); return window.__pd.charOps.create('Temp'); });
-  await page.evaluate(i => window.__pd.showSheet(i, 'edit'), id); await app.nav.openChars();
+  await page.evaluate(i => window.__pd.showSheet(i, 'edit'), id);
   for (const f of ['chname', 'chspecies', 'chclass', 'chbackground']) await page.click(`#${f}-dice`);
   for (const f of ['chname', 'chspecies', 'chclass', 'chbackground']) uexpect((await page.inputValue('#' + f)).length).toBeGreaterThan(1);
   await uexpect(page.locator('#chhd')).not.toHaveValue('');   // a random standard class set the hit die

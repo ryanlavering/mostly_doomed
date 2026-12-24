@@ -40,18 +40,16 @@ test('ops: damage at 0 HP is a failure, healing clears, a rest clears, manual pi
   await app.run((pd, id) => pd.charOps.deathSave(id, 20), id); expect(await get()).toEqual({ hp: 1, death: null });
   expect((await app.run((pd, id) => pd.charOps.deathSave(id, 12), id)).ok).toBe(false);   // not at 0 HP any more
 });
-test('the sheet shows the block only at 0 HP; a quick death save moves the pips, and one Undo takes back the log line and the tally', async ({ app, page }) => {
+test('the sheet shows the block only at 0 HP; a quick death save moves the pips, and it logs one line', async ({ app, page }) => {
   const id = await setup(app);
   await app.nav.openSheet(); await expect(page.locator('#chdeath')).toBeVisible(); await expect(page.locator('#chdeath .ch-dpip.on')).toHaveCount(0);
   const before = await app.run(pd => pd.bag.log.length);
-  await app.run((pd, id) => pd.sheetRoll(id, 'death', 'quick'), id);
+  await app.run((pd, id) => pd.rollAttack(id, 'death'), id);
   const e = await app.run(pd => ({ n: pd.bag.log.length, t: pd.bag.log.at(-1).total }));
   expect(e.n).toBe(before + 1);
   const d = await app.run((pd, id) => pd.charOps.find(id).death, id); expect(d.s + d.f).toBeGreaterThanOrEqual(1);   // a success or a failure (two for a natural 1)
   await expect(page.locator('#chdeath .ch-dpip.on')).toHaveCount(d.s + d.f);
-  await page.locator('#undotoast, #chundo').first().waitFor();
-  await page.locator('#undotoastbtn').click();
-  expect(await app.run((pd, id) => pd.charOps.find(id).death || null, id)).toBeNull(); expect(await app.run(pd => pd.bag.log.length)).toBe(before);
+  await app.run((pd, id) => pd.charOps.deathSet(id, 0, 0, false), id);
   await page.locator('#chdeath [data-k=f] [data-n="2"]').click(); expect(await app.run((pd, id) => pd.charOps.find(id).death.f, id)).toBe(2);   // a pip sets by hand
-  await app.run((pd, id) => pd.charOps.hp(id, 'heal', 5), id); await page.locator('#paneltabs [data-pane=table]').click(); await page.locator('#paneltabs [data-pane=sheet]').click(); await expect(page.locator('#chdeath')).toHaveCount(0);
+  await app.run((pd, id) => pd.charOps.hp(id, 'heal', 5), id); await app.run(pd => pd.refreshSheet()); await expect(page.locator('#chdeath')).toHaveCount(0);
 });

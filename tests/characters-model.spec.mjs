@@ -71,7 +71,7 @@ test('@quick a full character survives validation unchanged; unknown fields are 
 
 test('@quick bad fields are dropped one by one with a reason; the rest is kept', () => {
   const r = C.normalizeCharacter({ id: 'x', name: 'X', level: 25, xp: -3, ac: 'high', hitDie: 7, alignment: 'zz', stats: { str: 99, dex: { base: 12 }, con: 'x' },
-    hp: { max: 0 }, traits: ['halfling-lucky', 7, 'halfling-lucky'], proficient: { skills: { stealth: 2, flying: 1, arcana: 3 }, saves: ['dex', 'dex', 'luck'] }, system: 'pathfinder' });
+    hp: { max: 0 }, traits: ['halfling-lucky', 7, 'halfling-lucky'], proficient: { skills: { stealth: 2, flying: 1, arcana: 3 }, saves: ['dex', 'dex', 'luck'] }, system: 7 });   // a system that is not text; an unknown name is kept (rule-sets)
   const c = r.character;
   for (const k of ['level', 'xp', 'ac', 'hitDie', 'alignment', 'hp', 'system']) expect(c).not.toHaveProperty(k);
   expect(c.stats).toEqual({ dex: { base: 12 } });

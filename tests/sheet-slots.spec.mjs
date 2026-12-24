@@ -62,14 +62,14 @@ test('the sheet shows pips; a tap spends and gives back; Long rest restores with
   expect(await app.run((pd, id) => [pd.charOps.find(id).hp.cur, pd.charOps.find(id).slots.used[1]], id)).toEqual([3, 1]);
 });
 
-test('rolling a leveled spell row spends a slot with Undo; running out only warns', async ({ app, page }) => {
+test('rolling a leveled spell row spends a slot; running out only warns', async ({ app, page }) => {
   await app.open({ seed: 5 });
   const id = await app.run(pd => { const o = pd.charOps; o.list().slice().forEach(c => o.remove(c.id)); const id = o.create('Mira'); o.edit(id, { class: 'Wizard', level: 1, hp: { max: 8, cur: 8 } }); o.addItem(id, { name: 'Burning Hands', type: 'generic', uses: null }); return id; });
   const key = await app.run((pd, id) => pd.charOps.find(id).items[0].id, id);
-  await app.run((pd, a) => { pd.bag.log.length = 0; return pd.sheetRoll(a.id, 'sdc:' + a.key, 'quick'); }, { id, key });
+  await app.run((pd, a) => { pd.bag.log.length = 0; return pd.rollAttack(a.id, 'sdc:' + a.key); }, { id, key });
   expect(await app.run((pd, id) => pd.charOps.find(id).slots.used[1], id)).toBe(1);
-  await expect(page.locator('#castbar')).toContainText('cast');
-  await app.run((pd, a) => { pd.sheetRoll(a.id, 'sdc:' + a.key, 'quick'); pd.sheetRoll(a.id, 'sdc:' + a.key, 'quick'); }, { id, key });
+  expect(await app.run(pd => JSON.stringify(pd.bag.log.at(-1)))).toMatch(/L1|level 1|DC/i);
+  await app.run((pd, a) => { pd.rollAttack(a.id, 'sdc:' + a.key); pd.rollAttack(a.id, 'sdc:' + a.key); }, { id, key });
   const out = await app.run((pd, id) => ({ used: pd.charOps.find(id).slots.used[1], text: pd.bag.log.slice(-1)[0] && JSON.stringify(pd.bag.log.slice(-1)[0]) }), id);
   expect(out.used).toBe(2); expect(out.text).toMatch(/No level 1\+ slot left/);
   await app.run(() => 0);

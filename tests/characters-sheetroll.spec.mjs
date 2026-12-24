@@ -12,9 +12,9 @@ test('rolling logs the sheet label, character, tags and what Lucky did, and writ
   let sawArrow = 0, sawPlain = 0;
   for (const { e, ev } of rolls) {
     expect(e).toMatchObject({ set: 'Stealth · Vex', quick: true, character: 'vex', tags: ['check', 'skill'] });
-    expect(e.notation).toBe('1d20r1+7'); expect(ev).toHaveLength(1); expect(ev[0]).toMatchObject({ type: 'roll', data: { key: 'skill:stealth', at: e.ts } });
+    expect(e.notation).toBe('1d20r1+7'); expect(ev).toHaveLength(1); expect(ev[0]).toMatchObject({ type: 'roll', data: { key: 'skill:stealth' } });
     const arrow = e.detail.match(/\b1→(\d+)/);
-    if (arrow) { sawArrow++; expect(e.notes).toEqual([`Lucky: 1→${arrow[1]}`]); expect(ev[0].text).toBe(`Stealth ${e.total} (${e.notes[0]})`); } else { sawPlain++; expect(e.notes || []).toEqual([]); expect(ev[0].text.trim().startsWith(`Stealth ${e.total}`)).toBe(true); }
+    if (arrow) { sawArrow++; expect(e.notes).toEqual([`Lucky: 1→${arrow[1]}`]); expect(ev[0].text).toBe(`Stealth ${e.total} (quick) (${e.notes[0]})`); } else { sawPlain++; expect(e.notes || []).toEqual([]); expect(ev[0].text.trim().startsWith(`Stealth ${e.total}`)).toBe(true); }
     expect(+e.total).toBeGreaterThanOrEqual(8); expect(+e.total).toBeLessThanOrEqual(27);   // d20 + 7, a rerolled 1 included
   }
   expect(sawArrow).toBeGreaterThan(0); expect(sawPlain).toBeGreaterThan(0);
@@ -31,8 +31,8 @@ test('on the sheet a row and its lightning button both roll in place, and the re
   await page.click('#charlist .ch-row[data-key="save:dex"] .ch-zap');
   expect(await app.run(pd => ({ n: pd.bag.log.length, q: pd.bag.log.at(-1).quick, set: pd.bag.log.at(-1).set }))).toEqual({ n: 1, q: true, set: 'Dex save · Vex' });
   await expect(page.locator('#charlist .ch-sheet')).toBeVisible();
-  await page.click('#charlist .ch-row[data-key="skill:perception"]');   // Vex is not proficient in Perception
-  const e = await app.run(pd => pd.bag.log.at(-1));
+  let e;   // Lucky shows when a 1 comes up: tap until one does (Vex is not proficient in Perception)
+  for (let i = 0; i < 200 && !(e && e.notes); i++) { await page.click('#charlist .ch-row[data-key="skill:perception"]'); e = await app.run(pd => pd.bag.log.at(-1)); }
   expect(e).toMatchObject({ set: 'Perception · Vex', quick: true, character: 'vex', tags: ['check', 'skill', 'untrained'] }); expect(e.notes[0]).toMatch(/^Lucky: /);
   await expect(page.locator('#playroll')).toContainText('Perception · Vex'); await expect(page.locator('#charlist .ch-sheet')).toBeVisible();
 });

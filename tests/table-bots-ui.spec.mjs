@@ -59,8 +59,9 @@ test('a character made with New character can be added to the party at once; so 
   await twoPlayers(app, page, context);
   await openBag(page);
   await page.getByRole('button', { name: 'New character', exact: true }).click();
-  await expect(page.locator('#bagsheet')).toBeVisible(); await expect(page.locator('#tabledrawer')).toBeHidden();
-  const made = await page.evaluate(() => { const c = window.__pd.bag.characters.at(-1); document.querySelector('#bagsheet').hidden = true; return { id: c.id, name: c.name }; });   // the sheet closes
+  await expect(page.locator('#charpanel')).toBeVisible();
+  const made = await page.evaluate(() => { const c = window.__pd.bag.characters.at(-1); return { id: c.id, name: c.name }; });
+  await page.locator('#charback').click();   // the sheet closes
   await expect(page.locator('#tabledrawer')).toBeVisible();
   await page.getByRole('button', { name: `Add ${made.name} to the party`, exact: true }).click();
   await until(page, id => Object.values(window.__pdTable.view().game.cards).some(c => c.card.cid === id), made.id);

@@ -5,6 +5,11 @@ export const until = (page, fn, arg) => page.waitForFunction(fn, arg, { timeout:
 export const fullAuto = page => page.evaluate(() => localStorage.setItem('md.table.decide.' + window.__pdTable.meta.roomId, 'auto'));
 /** The table, mounted as the page's own (the game mounts it at boot; this is what a second caller gets). */
 export async function openTable(page) { await page.evaluate(() => import('/src/table/tablepane.js').then(m => m.toggleTable())); await expect(page.locator('#tabledrawer')).toBeVisible(); }
+/* a second page that shares the first one's storage finds a stored table and waits at the start screen: tap Continue, as its player would */
+export async function continueIn(page) {
+  const cont = page.locator('#tabledrawer [data-start="Continue"]');
+  if (await cont.isVisible()) await cont.click();
+}
 export async function twoPlayers(app, page, context) {
   await app.open({ query: 'tablenet=loopback' });
   await page.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); });
@@ -18,6 +23,7 @@ export async function twoPlayers(app, page, context) {
   await openTable(b);
   await b.evaluate(async m => { const t = window.__pdTable; t.meta = m; await t.enter(); }, meta);
   await until(b, () => window.__pdTable.view().ready);
+  await continueIn(b);
   await b.evaluate(() => window.__pdTable.submit('join', { name: 'Ben' }));
   await until(page, () => window.__pdTable.view().members.length === 2);
   return b;
@@ -30,6 +36,7 @@ export async function extraPlayer(page, context, name, charName) {
   await openTable(c);
   await c.evaluate(async m => { const t = window.__pdTable; t.meta = m; await t.enter(); }, meta);
   await until(c, () => window.__pdTable.view().ready);
+  await continueIn(c);
   await c.evaluate(n => window.__pdTable.submit('join', { name: n }), name);
   return c;
 }

@@ -72,8 +72,8 @@ test('a pop-up of the table folds too, and keeps what was typed', async ({ app, 
 
 test('from the character form and the sheet there is a way back to the table that keeps what was typed', async ({ app, page }) => {
   test.setTimeout(90000); await solo(app, page, 390, 700); await openSheet(page, 'party'); await page.evaluate(() => { document.querySelector('#tabledrawer details.addbag').open = true; });
-  await page.getByRole('button', { name: 'New character', exact: true }).click(); await expect(page.locator('#bagsheet')).toBeVisible();
-  const typed = page.locator('#bagsheet input[type=text]:visible').first(); await typed.fill('Grimble');
+  await page.getByRole('button', { name: 'New character', exact: true }).click(); await expect(page.locator('#charpanel')).toBeVisible();
+  const typed = page.locator('#charpanel input[type=text]:visible').first(); await typed.fill('Grimble');
   const way = page.getByRole('button', { name: 'Back to the table' }); await expect(way).toBeVisible(); await shot(page, 'pd467-form-390x700'); await way.click();
   await expect(page.locator('#tabledrawer')).toBeVisible(); await expect(bar(page)).toContainText('New character'); await shot(page, 'pd467-form-away-390x700');
   await bar(page).click(); await expect(page.locator('#tabledrawer')).toBeHidden(); await expect(typed).toHaveValue('Grimble');

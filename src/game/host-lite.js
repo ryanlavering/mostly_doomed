@@ -57,7 +57,7 @@ export function createHost({ panel, listView=null, sheetTop=null }){
   const select=id=>{ if(id&&!chars.ops.find(id)) return; if(id) bag.active.character=id; else delete bag.active.character; write(SELECTED_KEY,id||null); };
 
   chars=mountCharacters({root:panel.root,castSpell:castFromList,packRef:packRef(),getBag:()=>bag,save,el,slug,uniqueId,uniqueName,setTitle:t=>panel.setTitle(t),rng:()=>random(),
-    listView,sheetTop,selected:()=>bag.active.character||null,select,rollRow:(cid,key,mode)=>sheetRoll(cid,key,mode),rollDie:(cid,sides,label,cb)=>rollNotation(cid,'1d'+sides,label,cb),rollNotation});
+    listView,sheetTop,selected:()=>bag.active.character||null,select,rollRow:(cid,key,mode)=>{ const ok=sheetRoll(cid,key,mode); if(ok&&mode==='mat') redraw(); return ok; },   /* there is no mat: a tapped row has rolled already, so the sheet is redrawn */ rollDie:(cid,sides,label,cb)=>rollNotation(cid,'1d'+sides,label,cb),rollNotation});
 
   const pd={ get bag(){ return bag; }, save, charOps:chars.ops,
     renderLog:()=>{}, dropUndo:()=>{},

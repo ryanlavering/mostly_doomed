@@ -55,7 +55,7 @@ utest('Bless shows on the sheet for anyone, adds 1d4 to a quick attack roll and 
   for (const k of ['bless', 'bane', 'guidance', 'reckless-attack']) await uexpect(page.locator(`#chsituation [data-sit="${k}"]`)).toHaveCount(1);
   await uexpect(page.locator('#chsituation [data-sit="bless"]')).toHaveAttribute('aria-pressed', 'true');
   await page.locator('.ch-row[data-key="ability:str"] .ch-zap').first().click().catch(() => {});
-  const r = await app.run(pd => { pd.initOps.add([{ name: 'Brun', total: 15, cid: pd.charOps.list()[0].id }, { name: 'Orc', total: 10 }]); pd.initOps.next(); return pd.charOps.list()[0].active; });
+  const r = await app.run(pd => { pd.bag.init = { rows: [{ name: 'Brun', total: 15, cid: pd.charOps.list()[0].id }, { name: 'Orc', total: 10 }], turn: 0, round: 1 }; pd.nextTurn(); return pd.charOps.list()[0].active; });
   uexpect(r['reckless-attack']).toBeUndefined(); uexpect(r.bless).toBe(true);
 });
 
@@ -94,8 +94,7 @@ utest('a natural 20 on an attack arms a critical hit: the next damage roll doubl
   await page.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); const i = o.create('Brun'); o.edit(i, { class: 'Barbarian', level: 5, hitDie: 12, hp: { max: 40, cur: 40 }, stats: { str: { base: 16 } } }); o.addItem(i, { name: 'Greataxe', type: 'melee', equipped: true }); });
   await app.nav.openChars(); await page.locator('#charlist [data-id]').first().click();
   let found = false;
-  for (let seed = 1; seed <= 200 && !found; seed++) {
-    await app.run((pd, s) => pd.reseed(s), seed);
+  for (let i = 0; i < 200 && !found; i++) {
     const n = await app.run(pd => pd.bag.log.length);
     await page.locator('.ch-row[data-key^="atk:"] .ch-zap').click();
     await expect.poll(() => app.run(pd => pd.bag.log.length)).toBe(n + 1);

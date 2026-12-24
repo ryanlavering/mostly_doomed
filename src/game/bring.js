@@ -55,7 +55,8 @@ export function found(env = {}) {
   try {
     const me = ours(storage, host); if (!me) return [];
     return theirs(storage).filter(t => !isHere(me.bag.characters, t)).map(({ key, from, character: c }) =>
-      ({ id: key, name: c.name, species: c.species || '', cls: c.class || '', level: levelOf(c), system: c.system || DEFAULT_RULES, from }));
+      ({ id: key, name: c.name, species: c.species || '', cls: c.class || '', level: Number.isInteger(c.level) ? c.level : levelOf(c),   // other rules may count past 20
+       system: c.system || DEFAULT_RULES, from }));
   } catch { return []; }
 }
 

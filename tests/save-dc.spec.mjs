@@ -8,8 +8,8 @@ test('DC row is before the damage row, posts to the log and spends the slot', as
   const rows = page.locator('.ch-row[data-key^="sdc:"], .ch-row[data-key^="sdmg:"]');
   await expect(rows.first()).toHaveAttribute('data-key', /^sdc:/);
   await expect(rows.nth(1)).toHaveAttribute('data-key', /^sdmg:/);
-  const before = await app.run((pd, id) => (pd.charOps.find(id).slots.used || {})[1] || 0, id);
+  const before = await app.run((pd, id) => (pd.charOps.find(id).slots?.used || {})[1] || 0, id);
   await page.locator('.ch-row[data-key^="sdc:"] .ch-zap').click();
-  expect(await app.run((pd, id) => (pd.charOps.find(id).slots.used || {})[1] || 0, id)).toBe(before + 1);
+  expect(await app.run((pd, id) => (pd.charOps.find(id).slots?.used || {})[1] || 0, id)).toBe(before + 1);
   expect(await app.run(pd => pd.bag.log.some(e => e.notation === 'DC' && /save DC/.test(e.label)))).toBe(true);
 });

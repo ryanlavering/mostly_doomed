@@ -1,6 +1,6 @@
 // v5.0 UX scenarios (owner, 2026-12-16): one character per class at level 5 on a phone, walked like a player.
 // Each scenario checks friction as numbers, not looks: nothing overflows sideways, every tap target is big enough, every roll row rolls once without errors
-// (the fixture fails a test on any page error), switches and the Features fold work, and the common actions take few taps. Screenshots go to docs/audit/2026-12-16/.
+// (the fixture fails a test on any page error), switches and the Features fold work, and the common actions take few taps. Screenshots go to test-results/shots/.
 import { test, expect } from './helpers/app.mjs';
 
 const KITS = {
@@ -44,7 +44,7 @@ for (const [cls, kit] of Object.entries(KITS)) {
     expect(feats.length).toBeGreaterThan(5); for (const f of feats) expect(f.text, `${f.id} has text`).toBeGreaterThan(10);
     await page.locator('#chfeatures summary').click();
 
-    await page.evaluate(() => { for (const e of document.querySelectorAll('#sheetpane, #charlist, .ch-sheet')) e.scrollTop = 0; window.scrollTo(0, 0); }); await page.screenshot({ path: `docs/audit/2026-12-16/ux-${cls.toLowerCase()}.png` });
+    await page.evaluate(() => { for (const e of document.querySelectorAll('#charpanel, #charlist, .ch-sheet')) e.scrollTop = 0; window.scrollTo(0, 0); }); await page.screenshot({ path: `test-results/shots/${cls.toLowerCase()}.png` });
 
     // 4. every roll row rolls once, without a page error (the fixture fails on any); the log grows by one entry each
     const keys = await page.locator('#charlist .ch-row.go[data-key]').evaluateAll(es => es.map(e => e.dataset.key));
@@ -57,23 +57,11 @@ for (const [cls, kit] of Object.entries(KITS)) {
   });
 }
 
-test('UX scenario: after tapping an attack on a phone, the Pick up chip sits clear of the title and the Ready line, and the Strip chips show full names', async ({ app, page }) => {
-  await page.setViewportSize({ width: 390, height: 844 }); await app.open({ seed: 5 });
-  await app.run(pd => { const o = pd.charOps; o.list().slice().forEach(c => o.remove(c.id)); const id = o.create('Larry'); o.edit(id, { class: 'Fighter', level: 5, stats: { str: { base: 16 } } }); o.addItem(id, { name: 'Longsword', type: 'melee', equipped: true }); });
-  await app.nav.openSheet();
-  const chips = await page.evaluate(() => [...document.querySelectorAll('#sheetstrip .ss-chip')].filter(e => e.offsetParent).map(e => { const s = e.querySelector('span'); return { list: e.dataset.list, text: s.textContent, clipped: s.scrollWidth > s.clientWidth + 1 }; }));
-  expect(chips.filter(c => c.clipped), 'Strip chip names clipped').toEqual([]); expect(chips.some(c => c.text === 'None'), 'empty chips hidden').toBe(false);
-  await page.locator('.ch-row[data-key^="atk:"]').first().click(); await page.waitForTimeout(500);
-  const clash = await page.evaluate(() => { const p = document.getElementById('pickup'); if (!p || p.hidden) return ['no pickup chip']; const q = p.getBoundingClientRect(), out = [];
-    for (const e of document.querySelectorAll('#stage *')) { if (p.contains(e) || e === p || !e.offsetParent || e.children.length || e.tagName === 'CANVAS' || !e.textContent.trim()) continue; const b = e.getBoundingClientRect(); if (b.width && b.left < q.right && b.right > q.left && b.top < q.bottom && b.bottom > q.top) out.push(e.textContent.trim().slice(0, 30)); } return out; });
-  expect(clash, 'Pick up overlaps').toEqual([]);
-});
-
-test('playtest round 2: the docked sheet header shows a long character name in full (wraps, no "Thor…")', async ({ app, page }) => {
+test('playtest round 2: the sheet header shows a long character name in full (wraps, no "Thor…")', async ({ app, page }) => {
   await page.setViewportSize({ width: 1280, height: 800 }); await app.open({ seed: 5 });
   await app.run(pd => { const o = pd.charOps; o.list().slice().forEach(c => o.remove(c.id)); const id = o.create('Thorin Stonehammer'); o.edit(id, { class: 'Rogue', level: 5, species: 'Hill Dwarf', hitDie: 8, hp: { max: 38, cur: 38 } }); });
   await app.nav.openSheet();
-  const t = page.locator('#sheetpane .ch-t').first(); await expect(t).toContainText('Thorin Stonehammer');
+  const t = page.locator('#charpanel .ch-t').first(); await expect(t).toContainText('Thorin Stonehammer');
   const fits = await t.evaluate(e => e.scrollHeight <= e.clientHeight + 1 && e.scrollWidth <= e.clientWidth + 1);
   expect(fits, 'name fits its box without clipping').toBe(true);
 });

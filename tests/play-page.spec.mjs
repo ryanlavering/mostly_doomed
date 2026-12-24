@@ -1,4 +1,4 @@
-// PD-475: the table on its own page, play.html, without the 3D code; one bag and one table between it and Pretty Dice.
+// PD-475: the game page, without any 3D code; one bag and one table between two windows of it.
 import { test, expect } from './helpers/app.mjs';
 import { HOST_MEMBERS } from '../src/table/host.js';
 import { openTable, openSheet, closeSheet, until, createMap } from './helpers/table.mjs';
@@ -14,9 +14,9 @@ const hurt = (p, name, n) => p.evaluate(([name, n]) => { const pd = window.__pd,
 const hpOf = (p, name) => p.evaluate(name => { const c = window.__pd.bag.characters.find(x => x.name === name); return c && c.hp && c.hp.cur; }, name);
 const make = (p, name) => p.evaluate(name => { const pd = window.__pd, id = pd.charOps.create(name); pd.charOps.edit(id, { class: 'Fighter', level: 1, hitDie: 10, hp: { max: 20, cur: 20 } }); pd.save(); return id; }, name);
 /* a second device in one browser context: its own stored bag and table */
-const otherDevice = page => page.addInitScript(() => { const S = Storage.prototype, m = k => /^(prettydice|game_table)/.test(k) ? 'dev2:' + k : k; for (const f of ['getItem', 'setItem', 'removeItem']) { const real = S[f]; S[f] = function (k, ...a) { return real.call(this, this === localStorage ? m(String(k)) : k, ...a); }; } });
+const otherDevice = page => page.addInitScript(() => { const S = Storage.prototype, m = k => /^(mostlydoomed|md\.|game_table)/.test(k) ? 'dev2:' + k : k; for (const f of ['getItem', 'setItem', 'removeItem']) { const real = S[f]; S[f] = function (k, ...a) { return real.call(this, this === localStorage ? m(String(k)) : k, ...a); }; } });
 
-test('play.html gives the table every host member, and asks for nothing 3D', async ({ app, page }) => {
+test('the game gives the table every host member, and asks for nothing 3D', async ({ app, page }) => {
   const asked = []; page.on('request', r => asked.push(r.url()));
   await page.setViewportSize({ width: 390, height: 700 }); await page.goto(PLAY + '&seed=3'); await ready(page);
   const missing = await page.evaluate(names => names.filter(k => window.__pd[k] === undefined), Object.keys(HOST_MEMBERS));
@@ -30,7 +30,7 @@ test('play.html gives the table every host member, and asks for nothing 3D', asy
   await page.evaluate(() => window.__pd.randomCharacter({ class: 'Wizard', level: 3 })); await page.locator('#charback').click(); await start(page).getByRole('button', { name: /Characters/ }).click();
   await shot(page, 'characters-list');
   await page.locator('#charlist .ch-card').first().click(); await expect(page.locator('#charback')).toBeInViewport(); await shot(page, 'sheet');
-  // a row tapped on the sheet is rolled here, and logged as in Pretty Dice
+  // a row tapped on the sheet is rolled here, and logged
   await page.locator('#charlist .ch-row.go').first().click(); await expect(page.locator('#playroll')).toBeVisible(); await shot(page, 'sheet-roll');
   const e = await page.evaluate(() => window.__pd.bag.log.at(-1)); expect(e.character).toBeTruthy(); expect(e.quick).toBe(true); expect(e.total).toMatch(/^\d+$/);
   await page.locator('#charback').click(); await expect(page.locator('#charpanel')).toBeHidden();
@@ -39,19 +39,15 @@ test('play.html gives the table every host member, and asks for nothing 3D', asy
   expect(bad).toEqual([]);
 });
 
-test('one bag: a design made in Pretty Dice survives play.html, and a character changed on one page shows on the other', async ({ app, page, context }) => {
+test('one bag: a character changed in one window shows in the other', async ({ app, page, context }) => {
   await app.open({ query: 'tablenet=loopback' });
-  await make(page, 'Mira'); await page.evaluate(() => { const pd = window.__pd; pd.setOps.saveCurrent('Keep me'); pd.save(); });
-  const before = await stored(page); expect(before.designs.length).toBeGreaterThan(0); expect(before.sets.map(s => s.name)).toContain('Keep me');
+  await make(page, 'Mira');
   const b = await context.newPage(); const errs = []; b.on('pageerror', e => errs.push(String(e))); await b.goto(PLAY); await ready(b);
   await hurt(b, 'Mira', 7); await make(b, 'Orla');
   await b.evaluate(() => { window.__pd.bag.init = { round: 2, turn: 0, rows: [{ name: 'Orc', total: 9, kind: 'npc' }] }; window.__pd.saveMap('Cellar', { enc: '10x10:100o', unrevealed: [], secret: [] }); });
-  const after = await stored(b);
-  for (const k of ['designs', 'sets', 'pending', 'draft', 'jail', 'name']) expect(after[k], k).toEqual(before[k]);
-  expect(after.active.design).toBe(before.active.design);
   await expect.poll(() => hpOf(page, 'Mira')).toBe(7); await expect.poll(() => hpOf(page, 'Orla')).toBe(20);
   expect(await page.evaluate(() => [window.__pd.bag.init.rows[0].name, window.__pd.savedMaps()[0].name])).toEqual(['Orc', 'Cellar']);
-  await page.evaluate(() => window.__pd.save()); expect((await stored(page)).characters.map(c => c.name)).toEqual(['Mira', 'Orla']);   // Pretty Dice's next save keeps them
+  await page.evaluate(() => window.__pd.save()); expect((await stored(page)).characters.map(c => c.name)).toEqual(['Mira', 'Orla']);   // the other window's next save keeps them
   await hurt(page, 'Orla', 3); await expect.poll(() => hpOf(b, 'Orla')).toBe(3);
   // while somebody types on the sheet, it waits
   await b.evaluate(() => window.__pd.showSheet(window.__pd.bag.characters[0].id, 'edit'));
@@ -59,12 +55,6 @@ test('one bag: a design made in Pretty Dice survives play.html, and a character 
   await hurt(page, 'Orla', 11); await b.waitForTimeout(300); expect(await hpOf(b, 'Orla')).toBe(3);
   await box.blur(); await expect.poll(() => hpOf(b, 'Orla')).toBe(11);
   expect(errs).toEqual([]);
-});
-
-test('a first visit on play.html: the characters are still there in Pretty Dice', async ({ app, page }) => {
-  await page.goto(PLAY); await ready(page); await make(page, 'Nim');
-  await app.open(); expect(await page.evaluate(() => window.__pd.bag.characters.map(c => c.name))).toEqual(['Nim']);
-  expect(await page.evaluate(() => window.__pd.bag.designs.length)).toBe(1);
 });
 
 test('one table per device: the other page says where it is and takes it over', async ({ app, page, context }) => {
@@ -126,7 +116,7 @@ test('a solo adventure on a phone, start to end, with a reload in the middle', a
   await expect(start(page)).toBeVisible({ timeout: 10000 });
 });
 
-test('two devices: one on play.html, one in Pretty Dice', async ({ app, page, context }) => {
+test('two devices: the DM\'s and a player\'s', async ({ app, page, context }) => {
   test.setTimeout(150000); await app.open({ query: 'tablenet=loopback' }); await openTable(page);
   await page.evaluate(() => window.__pdTable.start('Dana')); await until(page, () => window.__pdTable.view().ready);
   const meta = await page.evaluate(() => window.__pdTable.meta);

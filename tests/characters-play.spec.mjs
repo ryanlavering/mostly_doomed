@@ -9,9 +9,9 @@ async function openSheet(page, app) {
 }
 test('HP: damage and heal from the sheet, clamped, each one a character log line', async ({ app, page }) => {
   const id = await openSheet(page, app);
-  await page.click('#chhppill'); await page.fill('#chamt', '9'); await page.getByRole('button', { name: 'Damage' }).click();
+  await page.click('#chhppill'); await page.fill('#chamt', '9'); await page.getByRole('button', { name: 'Damage', exact: true }).click();
   await expect(page.locator('#chhppill')).toContainText('19 / 28');
-  await page.fill('#chamt', '99'); await page.getByRole('button', { name: 'Heal' }).click();
+  await page.fill('#chamt', '99'); await page.getByRole('button', { name: 'Heal', exact: true }).click();
   await expect(page.locator('#chamt')).toBeVisible();   // the panel stays open for the next change
   await expect(page.locator('#chhppill')).toContainText('28 / 28');
   const log = await page.evaluate(i => window.__pd.charOps.find(i).log.map(e => e.type + ':' + e.text), id);

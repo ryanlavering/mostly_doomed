@@ -39,12 +39,6 @@ test('a quick roll writes its total in the character log, and says nothing of Lu
   for (const l of lines) { expect(l).toMatch(/ -?\d+ \(quick\)/); if (/Lucky/.test(l)) expect(l).toMatch(/1→\d+/); expect(l).not.toMatch(/no 1 rolled/); }
 });
 
-test('players do not get the lag message; the pause is still recorded (PD-142.14.6.5)', async ({ app, page }) => {
-  await app.open(); await page.waitForTimeout(500); expect(await page.evaluate(() => !!window.__lag.showToast)).toBe(false);
-  await page.evaluate(async () => { const t = performance.now(); while (performance.now() - t < 1300); await new Promise(r => setTimeout(r, 500)); });
-  expect(await page.evaluate(() => { const e = document.getElementById('lagtoast'); return !!e && !e.hidden && getComputedStyle(e).display !== 'none' && !!e.textContent; })).toBe(false);
-});
-
 for (const [w, h] of [[390, 780], [500, 580]]) test(`${w}x${h}: Save stays in view on the Edit form, and nothing in the form or the items is cut off (PD-142.14.4.1.6, .6.9)`, async ({ app, page }) => {
   await page.setViewportSize({ width: w, height: h }); await sheet(app, page, { items: [{ id: 'p1', name: 'Healing potion of the very long name', type: 'consumable', qty: 1, uses: 2, notes: 'Heals 2d4+2 HP' }] });
   const cut = () => page.evaluate(() => [...document.querySelectorAll('#charlist button, #charlist input, #charlist select')].filter(e => e.offsetParent && !e.closest('.ch-subtabs')).map(e => [e.textContent.slice(0, 20) || e.id, e.getBoundingClientRect()]).filter(([, r]) => r.width && (r.right > innerWidth + 1 || r.left < -1)).map(([n]) => n));

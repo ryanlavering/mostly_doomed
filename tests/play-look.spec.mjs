@@ -84,13 +84,13 @@ test('Just me goes to the scene; Continue shows what is stored and resumes it; a
   await two.locator('#tabledrawer .hbrand').click(); await expect(start(two).getByRole('button', { name: /Continue/ })).toBeVisible();
 });
 
-test('My characters and the sheet; the sheet in Pretty Dice has no new head', async ({ app, page }) => {
+test('My characters and the sheet', async ({ app, page }) => {
   await page.setViewportSize({ width: 390, height: 700 }); await page.goto(PLAY + '&seed=3'); await ready(page);
   await page.evaluate(async () => { const pd = window.__pd; const mk = (name, cls, more) => { const id = pd.charOps.create(name); pd.charOps.edit(id, { species: 'Human', class: cls, level: 1, hitDie: 10, hp: { max: 20, cur: 20 }, ...more }); return id; };
     mk('Mabel', 'Barbarian', { death: { s: 0, f: 3 } }); mk('Thorn Ironbrow', 'Fighter', { xp: 900, stats: { str: 16, dex: 12, con: 14, int: 10, wis: 12, cha: 8 } }); await pd.randomCharacter({ class: 'Cleric', level: 3 }); pd.save(); });
   await start(page).getByRole('button', { name: /Characters/ }).click();
   const rows = page.locator('#charlist .ch-card'); await expect(rows).toHaveCount(3); await expect(rows.last()).toContainText('Mabel ('); await expect(rows.last()).toHaveClass(/fallen/);
-  await expect(rows.first()).toContainText('level up'); await expect(page.locator('#charpanelsub')).toHaveText('2 living, 1 fallen'); await expect(page.locator('#charlist')).toContainText('Pretty Dice');
+  await expect(rows.first()).toContainText('level up'); await expect(page.locator('#charpanelsub')).toHaveText('2 living, 1 fallen');
   await look(page, 'characters', '#charpanel');
   await page.getByRole('button', { name: 'Random' }).click(); await expect(rows).toHaveCount(4);
   await rows.filter({ hasText: 'Thorn' }).click();
@@ -99,5 +99,4 @@ test('My characters and the sheet; the sheet in Pretty Dice has no new head', as
   await head.getByRole('button', { name: 'Second Wind' }).click(); await expect(head.getByRole('button', { name: /Second Wind/ })).toBeDisabled();
   await look(page, 'sheet', '#charpanel .cphead, #charpanel .shd');
   await page.locator('#charlist .ch-row.go').first().scrollIntoViewIfNeeded(); await page.screenshot({ path: 'test-results/shots/pd476-sheet-below-390x700.png' });
-  await app.open(); await page.evaluate(() => window.__pd.showSheet(window.__pd.bag.characters[1].id)); await expect(page.locator('.ch-sheet').first()).toBeVisible(); await expect(page.locator('.shd')).toHaveCount(0);
 });

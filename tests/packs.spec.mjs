@@ -43,31 +43,6 @@ test('@quick user packs persist in storage, cannot shadow a built-in id, and are
   expect(P.removeUserPack(st, 'my-pack')).toEqual([]); st.setItem('mostlydoomed.packs', 'not json'); expect(P.loadUserPacks(st)).toEqual([]);
 });
 
-utest('tracker: search a pack, pick Goblin, add three; the row remembers its source and rolls its attacks', async ({ app, page }) => {
-  await app.open(); await app.run(pd => pd.simRoll()); await app.nav.openLog(); await app.run(pd => { pd.bag.init = { rows: [], turn: 0, round: 1 }; pd.renderLog(); });
-  await page.click('#logpanel .liopen');
-  await page.fill('#lipacksearch', 'gobl'); await uexpect(page.locator('#logpanel .lires [data-monster]').first()).toContainText('Goblin · CR 1/4 · AC 15 · HP 7');
-  await page.click('#logpanel .lires [data-monster="Goblin"]');
-  uexpect(await page.inputValue('.liadd input[aria-label="Hit points"]')).toBe('7'); uexpect(await page.inputValue('.liadd input[aria-label="Initiative modifier (rolls d20 + this when Score is empty)"]')).toBe('2');
-  await page.fill('.liadd input[aria-label="How many"]', '3'); await page.click('#liaddgo');
-  const rows = await app.run(pd => pd.bag.init.rows); uexpect(rows.map(r => r.name)).toEqual(expect.arrayContaining(['Goblin 1', 'Goblin 2', 'Goblin 3'])); uexpect(rows[0].pk).toEqual({ p: 'srd-5.1', n: 'Goblin' });
-  await page.click('.liadd .linkbtn:has-text("Done")'); await page.locator('#logpanel .liopenrow').first().click();
-  await uexpect(page.locator('.lidatk [data-act="hit"]').first()).toContainText('Scimitar +4');
-  const before = await app.run(pd => pd.bag.log.length); await page.locator('.lidatk [data-act="hit"]').first().click();
-  const e = await app.run(pd => pd.bag.log.at(-1)); uexpect(e.set).toMatch(/^Goblin \d: Scimitar to hit$/); uexpect(await app.run(pd => pd.bag.log.length)).toBe(before + 1);
-});
-utest('tracker: the Packs panel shows the licence and attribution; a user pack file imports, shows "stays on this device" when not redistributable, and bad files are refused', async ({ app, page }) => {
-  await app.open(); await app.run(pd => pd.simRoll()); await app.nav.openLog(); await app.run(pd => { pd.bag.init = { rows: [], turn: 0, round: 1 }; pd.renderLog(); });
-  await page.click('#logpanel .liopen'); await page.click('#lipacks');
-  await uexpect(page.locator('#lipackspanel')).toContainText('CC-BY-4.0'); await uexpect(page.locator('#lipackspanel')).toContainText('Wizards of the Coast LLC');
-  await page.setInputFiles('#lipackfile', { name: 'mine.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(good)) });
-  await uexpect(page.locator('#lipackspanel')).toContainText('stays on this device'); await uexpect(page.locator('#lipackspanel')).toContainText('Mine');
-  await page.fill('#lipacksearch', 'grib'); await uexpect(page.locator('#logpanel .lires [data-monster="Gribble"]')).toBeVisible();
-  await page.setInputFiles('#lipackfile', { name: 'bad.json', mimeType: 'application/json', buffer: Buffer.from('{"format":"nope"}') });
-  await uexpect(page.locator('#lipackspanel [role="status"]')).toContainText('pretty-dice-pack');
-  await page.click('#lipackspanel [data-act="rmpack"]'); await page.fill('#lipacksearch', 'grib'); await uexpect(page.locator('#logpanel .lires [data-monster="Gribble"]')).toHaveCount(0);
-});
-
 test('@quick the SRD pack carries spells, weapons, armor, gear and magic items with costs; search filters spells by level and class', () => {
   const pk = P.normalizePack(PACK_SRD51).pack, packs = [pk];
   expect(pk.spells.length).toBeGreaterThan(300); expect(pk.weapons.length).toBeGreaterThan(30); expect(pk.armor).toHaveLength(13); expect(pk.gear.length).toBeGreaterThan(90); expect(pk.magicItems.length).toBeGreaterThan(200);
@@ -83,14 +58,6 @@ test('@quick the SRD pack carries spells, weapons, armor, gear and magic items w
   const r = P.normalizePack({ format: 'pretty-dice-pack', version: 1, id: 'x', name: 'X', license: { name: 'mine' }, spells: [{ name: 'Zap', level: 1, school: 'evocation', evil: 1 }, { name: 'Bad', level: 12 }], gear: [{ name: 'Rope', cost: '1 gp' }] });
   expect(r.pack.spells).toEqual([{ name: 'Zap', school: 'evocation', level: 1 }]); expect(r.dropped).toEqual(['a spell entry was not valid']); expect(r.pack.gear[0].cost).toBe('1 gp');
 });
-utest('tracker: the reference search finds a spell by level, opens its text, and shows armor cost and condition rules', async ({ app, page }) => {
-  await app.open(); await app.nav.openLog();
-  await page.click('#logpanel .liopen'); await page.click('#lipacks');
-  await page.selectOption('#lireflv', '3'); await page.fill('#lirefq', 'fireb');
-  const it = page.locator('#liref [data-ref="Fireball"]'); await uexpect(it).toContainText('Level 3 evocation'); await it.locator('summary').click(); await uexpect(it).toContainText('20-foot-radius');
-  await page.selectOption('#lirefsec', 'armor'); await page.fill('#lirefq', 'plate'); await uexpect(page.locator('#liref [data-ref="Plate"]')).toContainText('1,500 gp');
-  await page.selectOption('#lirefsec', 'conditions'); await page.fill('#lirefq', 'prone'); await page.locator('#liref [data-ref="Prone"] summary').click(); await uexpect(page.locator('#liref [data-ref="Prone"]')).toContainText('disadvantage');
-});
 
 test('@quick pack weapons and spells give sheet rows: weapon attack/damage, spell attack/damage and save DC', async () => {
   const C = await import('../src/characters.js');
@@ -103,13 +70,6 @@ test('@quick pack weapons and spells give sheet rows: weapon attack/damage, spel
   expect(by('atk:u')).toBeUndefined();   // not equipped
   expect(by('satk:s').bonus).toBe(3 + 2); expect(by('sdmg:s').terms).toEqual([{ count: 1, sides: 10 }]);
   expect(by('sdc:t').label).toMatch(/DC 13 \(INT\)/); expect(C.sheetRolls(c).some(r => /^(atk|satk)/.test(r.key))).toBe(false);   // no ref: unchanged
-});
-
-utest('tracker: a search with no monster match says so and points to the Packs reference', async ({ app, page }) => {
-  await app.open(); await app.run(pd => pd.simRoll()); await app.nav.openLog(); await app.run(pd => { pd.bag.init = { rows: [], turn: 0, round: 1 }; pd.renderLog(); });
-  await page.click('#logpanel .liopen');
-  await page.fill('#lipacksearch', 'Magic Missile'); await uexpect(page.locator('#lipacknone')).toContainText('Spells, weapons, items and conditions are searched under Packs');
-  await page.fill('#lipacksearch', 'gobl'); await uexpect(page.locator('#lipacknone')).toHaveCount(0);
 });
 
 utest('items: Equipped is in the Add item form, labelled per item, and an equipped weapon gets sheet rows', async ({ app, page }) => {

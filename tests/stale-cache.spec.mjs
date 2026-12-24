@@ -9,12 +9,12 @@ test('index.html with another build id than the modules: one automatic reload, t
     if (served++ === 0) body = body.replace("__PD_BUILD='dev'", "__PD_BUILD='old-build'");   // the stale copy, first load only
     await route.fulfill({ response: res, body });
   });
-  await page.addInitScript(() => { if (!localStorage.getItem('prettydice.canary')) localStorage.setItem('prettydice.canary', 'kept'); });
+  await page.addInitScript(() => { if (!localStorage.getItem('mostlydoomed.canary')) localStorage.setItem('mostlydoomed.canary', 'kept'); });
   await page.goto('/index.html?libs=local&seed=1');
   await page.waitForFunction(() => window.__ready === true, null, { timeout: 90_000 });
   expect(served, 'index.html was fetched again by the reload').toBeGreaterThanOrEqual(2);
-  expect(await page.evaluate(() => localStorage.getItem('prettydice.canary'))).toBe('kept');
-  expect(await page.evaluate(() => document.getElementById('boot').style.display)).toBe('none');
+  expect(await page.evaluate(() => localStorage.getItem('mostlydoomed.canary'))).toBe('kept');
+  await expect(page.locator('.startmenu')).toBeVisible();
 });
 
 test('a build id that stays mismatched does not reload forever: it tries once, then starts', async ({ page }) => {

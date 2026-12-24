@@ -94,7 +94,7 @@ test('on a phone: weapon and target show before the roll, a choice survives redr
   }
   await dis.click(); await expect(line).not.toContainText('provokes an opportunity attack');
   // the open sheet follows a change made at the table
-  await page.evaluate(c => { window.__pd.showSheet(c); }, cid); await page.evaluate(() => { const d = document.querySelector('#bagsheet'); if (d.hidden) document.querySelector('#bagbtn').click(); }); await page.locator('#charlist .ch-subtab', { hasText: /^Items/ }).first().dispatchEvent('click');
+  await page.evaluate(c => { window.__pd.showSheet(c); }, cid); await page.locator('#charlist .ch-subtab', { hasText: /^Items/ }).first().dispatchEvent('click');
   const eq = page.locator('#charlist input[type=checkbox]:checked'); await expect(eq).toHaveCount(2);
   await page.evaluate(c => import('/src/table/hands.js').then(m => { const pd = window.__pd, id = pd.handsOf(c).find(h => h.name === 'Dagger').id; m.doHand(window.__pdTable, 'c:' + c, 'drop', id); }), cid);
   
