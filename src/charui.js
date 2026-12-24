@@ -283,7 +283,7 @@ const hue = id => { let h = 0; for (const ch of id) h = (h * 31 + ch.charCodeAt(
 /** Mount the tab into `root`. Returns {render, ops, view}. */
 /** 'AC 18 = Chain mail 16, Shield +2' (or '... (set by hand)') for the pill's tooltip. */
 const acWhy = a => `AC ${a.ac}${a.typed ? ' (set by hand)' : ' = ' + a.parts.map((p, i) => i ? `${p.src} ${p.value >= 0 ? '+' : ''}${p.value}` : `${p.src} ${p.value}`).join(', ')}`;
-export function mountCharacters({ root, getBag, save, el, slug, uniqueId, uniqueName, setTitle, rollRow = () => false, castSpell = () => false, rollDie = () => false, rollNotation = () => false, packRef = null, designThumb = () => null, rollDesign = () => null, editDesign = () => {}, selected = () => null, select = () => {}, lookups = () => [], openLookup = () => {}, docked = () => false, undock = () => {}, rng = Math.random, confirmDelete = n => confirm(`Delete ${n}?`) }) {
+export function mountCharacters({ root, getBag, save, el, slug, uniqueId, uniqueName, setTitle, rollRow = () => false, castSpell = () => false, rollDie = () => false, rollNotation = () => false, packRef = null, designThumb = () => null, rollDesign = () => null, editDesign = () => {}, selected = () => null, select = () => {}, lookups = () => [], openLookup = () => {}, docked = () => false, undock = () => {}, rng = Math.random, confirmDelete = n => confirm(`Delete ${n}?`), listView = null, sheetTop = null }) {   // PD-476: play.html draws its own list, and adds a short head to the sheet
   const ops = makeCharOps({ getBag, save, slug, uniqueId, uniqueName });
   const view = { mode: 'list', id: null };
   const go = (mode, id = null) => { if (mode !== 'sheet' && docked()) undock(); if (id !== view.id) { view.sub = 'sheet'; view.editItem = null; view.panel = null; view.lvSpells = null; } if (mode !== 'sheet') view.panel = null; if (mode !== 'create') view.cr = null; view.mode = mode; view.id = id; render(); for (let n = root; n; n = n.parentElement) if (n.scrollTop) n.scrollTop = 0; };   // PD-142.14.4.1.8: a new screen opens at its top
@@ -316,7 +316,9 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
   function list() {
     const cs = ops.list().filter(c => !c.temporary); setTitle(`${cs.length} character${cs.length === 1 ? '' : 's'}`);
     const top = el('div', 'ch-top'), sysKeys = Object.keys(SHEETS), sysSel = el('select'); sysSel.id = 'chsystem'; sysSel.setAttribute('aria-label', 'Rules system'); for (const k of sysKeys) sysSel.append(new Option(SHEETS[k].name, k));
-    top.append(btn('+ Add character', 'pri', () => { const id = ops.create('New character', sysSel.value || '5e'); go('create', id); })); if (sysKeys.length > 1) top.append(sysSel);
+    const add = () => { const id = ops.create('New character', sysSel.value || '5e'); go('create', id); };
+    if (listView) return listView({ root, chars: cs, open: id => go('sheet', id), add, system: sysKeys.length > 1 ? sysSel : null });
+    top.append(btn('+ Add character', 'pri', add)); if (sysKeys.length > 1) top.append(sysSel);
     const cards = cs.map(c => {
       const card = el('div', 'ch-card'); card.dataset.id = c.id; card.dataset.key = 'char:' + c.id; card.tabIndex = 0; card.setAttribute('role', 'button');
       let d = designThumb(c.design || null); if (d) d.classList.add('ch-dthumb'); else { d = el('div', 'ch-die', initials(c)); d.style.background = `radial-gradient(circle at 35% 30%, hsl(${hue(c.id)} 70% 75%), hsl(${hue(c.id)} 55% 40%) 70%)`; }
@@ -510,6 +512,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
       sel.onchange = () => { if (sel.value.startsWith('k:')) { const nm = sel.value.slice(2); sel.value = c.id; openLookup(nm); return; } if (sel.value === '__bag') { sel.value = c.id; go('list'); return; } select(sel.value); go('sheet', sel.value); };
       t.append(sel);
     }
+    if (sheetTop) wrap.prepend(sheetTop(c, { ops, packRef, again: () => go('sheet', c.id), roll: key => { if (rollRow(c.id, key, 'quick') && view.mode === 'sheet') render(); } }));
     root.replaceChildren(topBar, wrap);
   }
 

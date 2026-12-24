@@ -23,7 +23,7 @@ function plainNotation(){
 }
 
 /** panel: {root (where charui draws), open(), isOpen(), setTitle(t)}. Returns {pd, chars}; window.__pd is pd. */
-export function createHost({ panel }){
+export function createHost({ panel, listView=null, sheetTop=null }){
   const seed=+new URLSearchParams(location.search).get('seed')||0, random=seed?mulberry32(seed):Math.random;
   /* the bag: what is stored, with the shared parts cleaned. This page writes only those parts back. */
   const stored=()=>{ const raw=read(BAG_KEY); if(raw===null) return emptyBag(); try{ const o=JSON.parse(raw); return o&&typeof o==='object'?o:null; }catch{ return null; } };
@@ -45,7 +45,7 @@ export function createHost({ panel }){
   /* the result of a roll made on the character screens; it goes by itself or with a tap. The table's own rolls (a bot's, a save) are in its log, not over it. */
   const card=el('div'); card.id='playroll'; card.setAttribute('role','status'); card.hidden=true; card.onclick=()=>{ card.hidden=true; }; document.body.append(card);
   let cardT=0;
-  const show=(name,total,items,modText,look)=>{ if(!panel.isOpen()) return; card.replaceChildren(el('div','qn',name||''),el('div','tot',String(total)),...(look?[el('div','qn','→ '+look)]:[]),el('div','stk',[...(items||[]).map(i=>i.text),modText].filter(Boolean).join('  ·  ')));
+  const show=(name,total,items,modText,look)=>{ if(!panel.isOpen()) return; const said=el('div','said'); said.append(el('b','qn',name||''),...(look?[el('div','stk','→ '+look)]:[]),el('div','stk',[...(items||[]).map(i=>i.text),modText].filter(Boolean).join('  ·  '))); card.replaceChildren(el('div','tot',String(total)),said);
     card.hidden=false; clearTimeout(cardT); cardT=setTimeout(()=>{ card.hidden=true; },4000); };
   const say=m=>{ if(panel.isOpen()) showNote(m); };
   const quick=st=>quickLog(st,{quickRoll,notationOf:s=>fmtNotation(s.terms,s.mod||0,s.group),rng:()=>random(),addLog,show});
@@ -58,7 +58,7 @@ export function createHost({ panel }){
   const select=id=>{ if(id&&!chars.ops.find(id)) return; if(id) bag.active.character=id; else delete bag.active.character; write(SELECTED_KEY,id||null); };
 
   chars=mountCharacters({root:panel.root,castSpell:castFromList,packRef:packRef(),getBag:()=>bag,save,el,slug,uniqueId,uniqueName,setTitle:t=>panel.setTitle(t),rng:()=>random(),
-    selected:()=>bag.active.character||null,select,rollRow:(cid,key,mode)=>sheetRoll(cid,key,mode),rollDie:(cid,sides,label,cb)=>rollNotation(cid,'1d'+sides,label,cb),rollNotation});
+    listView,sheetTop,selected:()=>bag.active.character||null,select,rollRow:(cid,key,mode)=>sheetRoll(cid,key,mode),rollDie:(cid,sides,label,cb)=>rollNotation(cid,'1d'+sides,label,cb),rollNotation});
 
   const pd={ get bag(){ return bag; }, save, charOps:chars.ops,
     renderLog:()=>{}, dropUndo:()=>{},
