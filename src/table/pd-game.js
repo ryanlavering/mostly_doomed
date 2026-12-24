@@ -373,9 +373,9 @@ export const game = {
       case 'g/act': {
         if (!g.pos[d.key] || !['dash', 'disengage'].includes(d.act) || !(a === dm || owns(g, a, d.key))) return g;
         const u = freshUse(g, d.key), e = g.enc, live = e && e.phase === 'combat' && activeKey(g) === d.key, cur = live && e.acts[d.key] || {action: false, bonus: false};
-        if (live && cur.action) return g;   // Dash and Disengage are the turn's action: none left, no dash (run 7 friction 017: bots dashed and then attacked)
+        const cost = d.bonus === true ? 'bonus' : 'action'; if (live && cur[cost]) return g;   // MD-50: Cunning Action, Step of the Wind. Dash and Disengage are the turn's action: none left, no dash (run 7 friction 017: bots dashed and then attacked)
         const who = d.key[0] === 'c' ? (Object.values(g.cards).find(c => c.card.cid === d.key.slice(2)) || {card: {}}).card.name || '?' : d.key.slice(2), told = live && d.tell === true ? {elog: [...(g.elog || []), `${who} ${d.act === 'dash' ? 'dashes' : 'disengages (no opportunity attack)'}.`].slice(-8)} : {};   // a person's own tap is in the event list too; a bot tells it itself (run 10, 026)
-        return {...(live ? tell(g, null, {k: 'guard', a: d.key, w: d.act === 'dash' ? 'dashes' : 'disengages'}) : g), ...told, ...(live ? {enc: {...e, acts: {...e.acts, [d.key]: {...cur, action: true}}}} : {}), use: {...g.use, [d.key]: {...u, ...(d.act === 'dash' ? {dash: true} : {dis: true})}}};
+        return {...(live ? tell(g, null, {k: 'guard', a: d.key, w: d.act === 'dash' ? 'dashes' : 'disengages'}) : g), ...told, ...(live ? {enc: {...e, acts: {...e.acts, [d.key]: {...cur, [cost]: true}}}} : {}), use: {...g.use, [d.key]: {...u, ...(d.act === 'dash' ? {dash: true} : {dis: true})}}};
       }
       case 'g/tpl': {   // a spell template: the reducer works out who is hit from the PUBLIC positions (hidden tokens are never here); saves are recorded separately
         const t = g.map && cleanTpl(d, g.map.w, g.map.h), by = typeof d.by === 'string' && keyOk(d.by) ? d.by : null;

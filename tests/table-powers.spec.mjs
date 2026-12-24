@@ -87,6 +87,24 @@ test('@quick bots use them: rage near a foe, a die for whoever is in front, hand
   const T = table([hero('f', 'Fighter', 2)], [2, 3], 20); playTurn(T.t, T.g, 'c:f', T.pd, { rng: () => 0.5, say: T.say }); expect(T.said.filter(x => /hits Orc/.test(x)).length).toBe(2); expect(T.find('f').pools).toEqual({ actionsurge: 1 }); expect(T.g.enc.order[T.g.enc.turn]).toBe('m:Orc 1');
 });
 
+test('@quick Cunning Action and ki: Dash, Disengage, Hide or Dodge for the bonus action, and the action stays', () => {
+  const names = (c, l) => powersOf(hero('a', c, l)).filter(p => p.kind === 'quick').map(p => [p.name, p.acts.join(), p.left]);
+  expect(names('Rogue', 1)).toEqual([]); expect(names('Rogue', 2)).toEqual([['Cunning Action', 'dash,disengage,hide', undefined]]); expect(names('Monk', 3)).toEqual([['Step of the Wind', 'dash,disengage', 3], ['Patient Defense', 'dodge', 3]]);
+  const T = table([hero('r', 'Rogue', 2)], [2]), by = () => Object.fromEntries(legalActions(T.g, 'c:r', T.pd).map(a => [a.id, a]));
+  T.t.submit('g/eact', { key: 'c:r', act: 'action' }); expect(by().disengage.ok).toBe(false); expect(by()['quick:disengage']).toMatchObject({ ok: true, group: 'bonus', quick: { cost: 0 } }); expect(by()['quick:hide'].why).toBe('Orc 1 can see you.');
+  T.t.submit('g/act', { key: 'c:r', act: 'disengage', bonus: true }); expect(T.g.use['c:r'].dis).toBe(true); expect(T.g.enc.acts['c:r']).toMatchObject({ action: true, bonus: true }); expect(by()['quick:dash'].why).toMatch(/bonus action is used/); const was = T.g; T.t.submit('g/act', { key: 'c:r', act: 'dash', bonus: true }); expect(T.g).toBe(was);
+  const M = table([hero('m', 'Monk', 2)], [2]); M.t.submit('g/stance', { key: 'c:m', act: 'dodge', bonus: true, paid: true }); expect(M.g.enc.acts['c:m']).toMatchObject({ action: false, bonus: true }); expect(M.g.enc.stance['c:m'].dodge).toBe(true); expect(M.g.step).toBeUndefined();   // the ki comes back with the bigger Undo
+  const dry = table([hero('m', 'Monk', 2, { pools: { ki: 2 } })], [2]); expect(legalActions(dry.g, 'c:m', dry.pd).find(a => a.id === 'quick:dodge').why).toMatch(/No ki left/);
+});
+
+test('@quick bots strike a second time with the bonus action: a monk with the fist, and whoever holds two light weapons', () => {
+  const run = (c, o) => { const T = table([c], [2], 20); Object.assign(T.pd, o); playTurn(T.t, T.g, 'c:' + c.id, T.pd, { rng: () => .5, say: T.say }); return T.said.filter(x => /hits Orc/.test(x)); };
+  const at = (key, label) => ({ key, label, reach: 5, damageKey: key.replace('atk', 'dmg'), bonus: 5 }), held = (id, light) => ({ id, name: id, key: 'atk:' + id, kind: 'weapon', state: 'held', light, need: 1, reach: 5 });
+  expect(run(hero('m', 'Monk'), { attacksOf: () => [at('atk:sword', 'Shortsword attack'), at('atk:unarmed', 'Unarmed strike attack')], handsOf: () => [held('sword', true)] })).toEqual([expect.stringContaining('with Shortsword'), expect.stringMatching(/with Unarmed strike for/)]);
+  const two = { attacksOf: () => [at('atk:a', 'Dagger attack'), at('atk:b', 'Dagger attack')] };
+  expect(run(hero('r', 'Rogue'), { ...two, handsOf: () => [held('a', true), held('b', true)] })[1]).toContain('(off hand)'); expect(run(hero('r', 'Rogue'), { ...two, handsOf: () => [held('a', true), held('b', false)] }).length).toBe(1);
+});
+
 test('on a phone: the features stand in More, a die goes to the ally chosen, the sheet pays, and Undo gives it back', async ({ app, page }) => {
   test.setTimeout(90000); await page.setViewportSize({ width: 320, height: 700 }); await app.open({ query: 'tablenet=loopback&seed=11' });
   await page.evaluate(() => { localStorage.setItem('md.table.newbot', '0'); localStorage.setItem('md.table.automon', '0'); });

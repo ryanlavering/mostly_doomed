@@ -1,7 +1,7 @@
 /* PD-342 E5: lite scripted player brains. Pure: a brain reads the public table state plus what a seat knows about its own character and returns a plan (a list of steps);
    the caller turns steps into ops and rolls. An LLM brain can replace `plan` later behind the same call (bring-your-own key, JC-103).
    me: {key, hp, maxHp, speed (ft), role: 'melee'|'ranged'|'support', attacks: [{key, reach (ft), range (ft, ranged only), ranged}], heal: {key, range} | null}
-   Steps: {t:'move', path}, {t:'dash'}, {t:'disengage'}, {t:'attack', target, attack}, {t:'heal', target, heal}, {t:'word', target} (bonus action), {t:'give', target} (a healing potion to an ally), {t:'endturn'} */
+   Steps: {t:'move', path}, {t:'dash'}, {t:'disengage'}, {t:'attack', target, attack}, {t:'heal', target, heal}, {t:'word', target} (bonus action), {t:'give', target} (a healing potion to an ally), {t:'power', power, target} (a class feature), {t:'second'} (the bonus action's strike: the other light weapon, a monk's fist), {t:'endturn'} */
 import { findPath } from '../map/path.js';
 import { gap, clear, rangeOf, whyNot } from './range.js';
 import { wayOut } from './flee.js';
@@ -170,7 +170,7 @@ export function plan(g, me, opts = {}) {
       move(p, speed);
     }
   }
-  if (!dashed && strike()) { const more = (me.powers || []).find(p => p.kind === 'again' && p.left > 0); if (more && !((g.enc && g.enc.acts && g.enc.acts[key]) || {}).surged && (foes.length > 1 || me.hp <= me.maxHp / 2)) steps.push({t: 'power', power: more.id}); }   // Dash was the action
+  if (!dashed && strike()) { if (me.twin && atk && !atk.ranged) steps.push({t: 'second'}); const more = (me.powers || []).find(p => p.kind === 'again' && p.left > 0); if (more && !((g.enc && g.enc.acts && g.enc.acts[key]) || {}).surged && (foes.length > 1 || me.hp <= me.maxHp / 2)) steps.push({t: 'power', power: more.id}); }   // Dash was the action
   return [...steps, {t: 'endturn'}];
 }
 

@@ -6,6 +6,7 @@ const NEUTRAL = new Set(['g/pause', 'g/raise', 'g/req', 'g/reqdone', 'g/vote', '
 const same = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b);
 /** The words for the step `op` made, or '' when it is not one that can be taken back. */
 function labelFor(g, n, op, d) {
+  if (d.paid === true) return '';   // MD-50: it cost something on the sheet: undo.js gives both back
   switch (op.k) {
     case 'g/move': return d.tell === true && !d.forced && (n.oa || []).every(o => (g.oa || []).some(x => x.id === o.id)) ? 'move' : '';   // not after an opportunity attack
     case 'g/act': return d.tell === true ? (d.act === 'dash' ? 'Dash' : 'Disengage') : '';

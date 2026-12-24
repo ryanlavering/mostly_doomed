@@ -1,5 +1,5 @@
 // MD-28: what a class can do at the table with its own uses (SRD 5.1). Pure. The table knows only the kinds:
-//   die: an ally gets a die for a roll that fails; touch: healing out of a pool; heal: healing for oneself; rage; again: one more action.
+//   quick: things that take the action, for the bonus action (acts: dash, disengage, dodge, hide); die: an ally gets a die for a roll that fails; touch: healing out of a pool; heal: healing for oneself; rage; again: one more action.
 import { poolsOf } from '../../resources.js';
 import { levelOf } from '../../sheetmath.js';
 
@@ -11,5 +11,9 @@ const POWERS = {
   rage: ch => ({ kind: 'rage', name: 'Rage', time: 'bonus', on: !!(ch.active && ch.active.rage), hint: 'Half damage from weapons, more damage with Strength, until the fight is over' }),
   actionsurge: () => ({ kind: 'again', name: 'Action Surge', time: 'free', hint: 'One more action this turn' }),
 };
-/** [{id, kind, name, time: 'action'|'bonus'|'free', left, max, unit, hint, range?, die?, dice?, on?}] */
-export const powersOf = ch => poolsOf(ch).filter(p => Object.hasOwn(POWERS, p.id)).map(p => ({ id: p.id, left: p.left, max: p.max, unit: p.unit, ...POWERS[p.id](ch) }));
+/* what takes the bonus action instead of the action; `pool` = what it costs one of */
+const cls = ch => String((ch && ch.class) || '').trim().toLowerCase();
+const QUICK = [{ id: 'cunning', of: 'rogue', name: 'Cunning Action', acts: ['dash', 'disengage', 'hide'] }, { id: 'ki', of: 'monk', pool: 'ki', name: 'Step of the Wind', acts: ['dash', 'disengage'] }, { id: 'ki', of: 'monk', pool: 'ki', name: 'Patient Defense', acts: ['dodge'] }];
+const quickOf = (ch, pools) => QUICK.filter(q => q.of === cls(ch) && levelOf(ch) >= 2).map(({ of: _o, pool, ...q }) => { const p = pool && pools.find(x => x.id === pool); return { ...q, kind: 'quick', time: 'bonus', ...(p ? { left: p.left, max: p.max, unit: 'ki' } : {}), hint: p ? `${q.name}: 1 ki of ${p.left}` : q.name }; });
+/** [{id, kind, name, time: 'action'|'bonus'|'free', left, max, unit, hint, range?, die?, dice?, on?, acts?}] */
+export const powersOf = ch => { const pools = poolsOf(ch); return [...pools.filter(p => Object.hasOwn(POWERS, p.id)).map(p => ({ id: p.id, left: p.left, max: p.max, unit: p.unit, ...POWERS[p.id](ch) })), ...quickOf(ch, pools)]; };

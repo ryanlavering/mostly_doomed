@@ -41,7 +41,7 @@ export const HOST_MEMBERS = {
   nextTurn:        { group: 'rules',      doc: 'Advance the initiative tracker one turn; returns the tracker rows.' },
   healFor:         { group: 'rules',      doc: 'Where a support bot\'s heal comes from: {kind:"slot"|"standin"|"none"}.' },
   spellsOf:        { group: 'rules',      doc: 'What a character can cast with an action or bonus action now: [{id, name, level, time, range, kind, slots, conc, ...}] (src/spellcast.js).' },
-  powersOf:        { group: 'rules',      doc: 'Class features a character can use at the table: [{id, kind: die|touch|heal|rage|again, name, time, left, max, hint, range, die, dice, on}], by rule set (MD-28).' },
+  powersOf:        { group: 'rules',      doc: 'Class features a character can use at the table: [{id, kind: die|touch|heal|rage|again|quick, name, time, left, max, hint, range, die, dice, on}], by rule set (MD-28).' },
   usePower:        { group: 'rules',      doc: 'Spend n uses (or points) of a class feature on the sheet and switch a rage on; returns {ok}.' },
   endPower:        { group: 'rules',      doc: 'Switch a class feature that lasts (a rage) off on the sheet.' },
   castNow:         { group: 'rules',      doc: 'Cast a spell from the list by id, with a slot of the given level: spends the slot or innate use, sets concentration, logs it; returns {ok, level} or {ok: false, error}.' },

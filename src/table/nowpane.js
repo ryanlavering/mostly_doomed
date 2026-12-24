@@ -121,12 +121,14 @@ export function nowParts({ table: t, g, me, isDM, $, opts = {} }) {
     if (a.id === 'stand') { t.submit('g/stance', { key: act, act: 'stand' }); offSheet(pd0, act); } else ask(typeOf(a), a.label, () => act2(a));
     t.emit('state'); };
   const act2 = a => {
-    if (a.id === 'dash' || a.id === 'disengage') t.submit('g/act', { key: act, act: a.id, tell: true });
-    else if (a.id === 'dodge') t.submit('g/stance', { key: act, act: 'dodge' });
+    const q = a.quick, id = q ? q.act : a.id, quick = q ? { bonus: true, ...(q.cost ? { paid: true } : {}) } : {};   // MD-50: for the bonus action
+    if (q && q.cost) { undoPoint(t, 'power', a.label, act); if (!(pd0.usePower(act.slice(2), q.id, q.cost) || {}).ok) return; }
+    if (id === 'dash' || id === 'disengage') t.submit('g/act', { key: act, act: id, tell: true, ...quick });
+    else if (id === 'dodge') t.submit('g/stance', { key: act, act: 'dodge', ...quick });
     else if (a.tend) t.submit('g/tend', { key: act, on: a.tend, total: rollCheck(pd0 && pd0.bag, act, 'medicine').total });
     else if (a.id === 'escape') t.submit('g/stance', { key: act, act: 'escape', ...rollEscape(pd0 && pd0.bag, act) });
     else if (a.on) t.submit('g/stance', { key: act, act: 'help', on: a.on });
-    else if (a.id === 'hide') { const foes = Object.keys(g.pos).filter(k => k[0] === 'm' && !(e.down || {})[k]).map(k => (pd0.monsterInfo(baseName(k.slice(2))) || {}).passive || 10); t.submit('g/stance', { key: act, act: 'hide', total: rollCheck(pd0.bag, act, 'stealth').total, dc: Math.max(...foes, 0) }); }
+    else if (id === 'hide') { const foes = Object.keys(g.pos).filter(k => k[0] === 'm' && !(e.down || {})[k]).map(k => (pd0.monsterInfo(baseName(k.slice(2))) || {}).passive || 10); t.submit('g/stance', { key: act, act: 'hide', total: rollCheck(pd0.bag, act, 'stealth').total, dc: Math.max(...foes, 0), ...quick }); }
     else if (a.body) { undoPoint(t, 'loot', 'search', act); t.submit('g/search', { id: a.body, key: act }); }
     else if (a.feat) t.submit('g/featlook', { id: a.feat, key: act, total: rollCheck(pd0 && pd0.bag, act, lookSkill(g)).total });   // MD-24: a roll is not taken back
     else if (a.loot) { undoPoint(t, 'loot', 'loot', act); t.submit('g/take', { id: a.loot, key: act }); }

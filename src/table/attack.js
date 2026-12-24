@@ -11,8 +11,10 @@ import { PAUSED } from './pause.js';
 
 const handsFor = (key, pd) => key[0] === 'c' && pd && pd.handsOf ? pd.handsOf(key.slice(2)) || [] : [];
 /** The weapons a character may attack with as a bonus action right now: the action attacked with a light melee weapon and a different one is in the other hand (SRD, two-weapon fighting). */
+const isMonk = (key, pd) => key[0] === 'c' && /^monk$/i.test(String((((pd && pd.bag && pd.bag.characters) || []).find(c => c.id === key.slice(2)) || {}).class || '').trim());
 export function offHand(g, key, pd) {
   const u = (g.enc && g.enc.acts && g.enc.acts[key]) || {}; if (!u.action || u.bonus || !u.atk) return [];
+  if (isMonk(key, pd)) { const w = handsFor(key, pd).find(h => h.key === u.atk); return u.atk === 'atk:unarmed' || (w && !w.ranged) ? [{ key: 'atk:unarmed', name: 'Unarmed strike', free: true }] : []; }   // MD-50: Martial Arts
   const hv = handsFor(key, pd).filter(h => h.kind === 'weapon' && !h.ranged && h.light), first = hv.find(h => h.key === u.atk);   // a thrown first weapon now lies on the floor; it still counts
   return first ? hv.filter(h => h.key !== u.atk && h.state === 'held') : [];
 }
