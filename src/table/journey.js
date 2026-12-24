@@ -3,13 +3,13 @@
 import { host } from './host.js';
 import { settled } from './encounter.js';
 import { houseRule } from './allow.js';
-import { publicPlace, addPlace, emptyWorld, farSpot, landFor, nodeAt, openWay, past, stepFrom, toUnknown, walked, waysOf } from '../map/world.js';
+import { LANDS, publicPlace, addPlace, emptyWorld, farSpot, landFor, nodeAt, openWay, past, stepFrom, toUnknown, walked, waysOf } from '../map/world.js';
 import { arriveBy, cleanEntries, DIR_WORDS, OPPOSITE, wayDir } from '../map/entries.js';
 import { decode } from '../map/grid.js';
 import { loadLocal, mapMonsters, rawLocal, setEntries } from '../map/mappane.js';
 import { PLACES } from '../map/scenetables.js';
 
-const KEY = t => 'md.table.world.' + ((t.meta && t.meta.roomId) || 'x'), SIDES = ['n', 'e', 's', 'w'], RECS = 60, TOP = 2, BOTTOM = -4;
+const KEY = t => 'md.table.world.' + ((t.meta && t.meta.roomId) || 'x'), SIDES = ['n', 'e', 's', 'w'], RECS = 60, HANDED = 20, TOP = 2, BOTTOM = -4;
 const openAir = place => !!(PLACES.find(p => p.id === place) || {}).out && place !== 'ruined-keep';
 export function loadWorld(t) { try { const w = JSON.parse(localStorage.getItem(KEY(t))); if (w && w.v === 1 && w.nodes) return { recs: {}, ...w }; } catch {} return { ...emptyWorld(), recs: {} }; }
 /** Kept as long as there is room: the places left longest ago lose their record first (they are then laid out anew when the party comes back). */
@@ -18,6 +18,24 @@ function keep(t, w) {
   const ids = Object.keys(w.recs).sort((a, b) => (w.recs[a].left || 0) - (w.recs[b].left || 0)); while (ids.length > RECS) delete w.recs[ids.shift()];
   for (;;) { try { localStorage.setItem(KEY(t), JSON.stringify(w)); return; } catch { if (!ids.length) return; delete w.recs[ids.shift()]; } }
 }
+/** For whoever takes over as DM (whispered with the map, never an op): the world, with the places left last as they were left. */
+export function exportWorld(t) {
+  const { rested: _r, ...w } = loadWorld(t); if (!w.key) return null;
+  const ids = Object.keys(w.recs).sort((a, b) => (w.recs[b].left || 0) - (w.recs[a].left || 0)).slice(0, HANDED); return { ...w, recs: Object.fromEntries(ids.map(id => [id, w.recs[id]])) };
+}
+const DIRS = Object.keys(OPPOSITE), isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
+/** The new DM's device takes it on: only sound places, each on a spot of its own. */
+export function importWorld(t, w) {
+  if (!isObj(w) || w.v !== 1 || !/^\w{1,20}$/.test(w.key) || !isObj(w.nodes) || !Number.isInteger(w.n)) return; const nodes = {}, spots = new Set();
+  for (const [id, n] of Object.entries(w.nodes)) {
+    if (!/^p\d{1,4}$/.test(id) || +id.slice(1) > w.n || !isObj(n) || !PLACES.some(p => p.id === n.place) || !LANDS.includes(n.land) || !Array.isArray(n.at) || n.at.length !== 3 || !n.at.every(Number.isInteger) || spots.has(n.at.join())) continue; spots.add(n.at.join());
+    nodes[id] = { id, place: n.place, land: n.land, at: [...n.at], name: String(n.name || '').slice(0, 40), ways: cleanEntries(n.ways).filter(e => DIRS.includes(e.dir)), taken: DIRS.filter(d => Array.isArray(n.taken) && n.taken.includes(d)), w: n.w | 0, h: n.h | 0 };
+  }
+  const recs = {}; for (const [id, r] of Object.entries(isObj(w.recs) ? w.recs : {}).slice(0, RECS)) if (nodes[id] && isObj(r) && isObj(r.local) && typeof r.local.enc === 'string' && decode(r.local.enc)) recs[id] = { local: r.local, rows: Array.isArray(r.rows) ? r.rows : [], bodies: Array.isArray(r.bodies) ? r.bodies : [], quiet: r.quiet === true, left: Number(r.left) || 0, longs: r.longs | 0 };
+  keep(t, { v: 1, key: w.key, n: w.n, here: nodes[w.here] ? w.here : null, nodes, recs, longs: w.longs | 0 });
+}
+/** The party leaves by the side `dir` without walking there (the scene card): under the open sky a way is made on that edge when the map has none. */
+export function edgeWay(t, dir) { const l = loadLocal(t), list = l && openWay(l, l.entries, dir); if (list && list.length !== cleanEntries(l.entries).length) setEntries(t, list); }
 export const clearWorld = t => { try { localStorage.removeItem(KEY(t)); } catch {} };
 const sideList = l => JSON.stringify(l.map(e => [e.x, e.y, e.dir]).sort());
 /** The place the party is in: the one whose map this device holds. null for a map that came from elsewhere (built by hand, a rewind to an older table). */

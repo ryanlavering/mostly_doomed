@@ -1,10 +1,10 @@
 ---
 id: MD-5
 title: 'Maps flow into one another: a journey, not a list of scenes'
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-24T07:00:00Z'
-updated_date: '2026-12-24T18:41:00Z'
+updated_date: '2026-12-24T20:01:00Z'
 labels:
   - maps
 dependencies:
@@ -53,4 +53,6 @@ In progress since 2026-12-24 with the world map (MD-30). Plan and stages: docs/d
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-24: stages 1-4 of docs/design/world.md built: 2-4 ways per map, places kept as left, Full auto walks to ways nobody has taken, Big moments asks which way, the world map (MD-30). Left: the scene card's Way on row, handing the world to another DM.
+
+2026-12-24: stage 5 built: Way on row on the scene card, the world goes to the next DM. All five stages of docs/design/world.md are in. tests/table-journey.spec.mjs.
 <!-- SECTION:NOTES:END -->

@@ -31,7 +31,7 @@ export function card(node, { t, g, editParty }) {
   const rows = [...node.querySelectorAll(':scope > .scenerow')], box = el('div', 'sbox'); box.append(...rows, ...node.querySelectorAll(':scope > .dialrow'));   // the danger slider sits under the rows; it has no die
   for (const r of rows) {
     for (const o of r.querySelectorAll('option')) if (o.value) o.textContent = o.textContent.replace(/^\d+ · /, '');
-    const die = r.querySelector('button'); die.textContent = ''; iconed(die, 'die', 22);
+    const die = r.querySelector('button'); if (!die) continue; die.textContent = ''; iconed(die, 'die', 22);
   }
   const party = Object.values(g.cards).filter(c => !c.away), crew = el('div', 'sparty'); crew.append(...party.map(c => member(c, editParty)));
   const picks = el('div', 'spicks');

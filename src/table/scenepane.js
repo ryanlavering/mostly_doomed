@@ -1,7 +1,7 @@
 /* PD-450: the "Roll the scene" card: a row per characteristic with its die and what the number means; roll them all (real dice on the mat where they can be seen), roll one again, or pick by hand. Begin builds the map, brings the party in, hides what is there and starts.
    The rolls stay on this device; the players get the map with its time and weather, never the trouble or the prize. */
-import { leavePlace, joinPlace, openPlace, nextBy } from './journey.js';
-import { OPPOSITE } from '../map/entries.js';
+import { leavePlace, joinPlace, openPlace, nextBy, waysFrom, edgeWay } from './journey.js';
+import { OPPOSITE, DIR_WORDS } from '../map/entries.js';
 import { host } from './host.js';
 import { enterMap } from './encpane.js';
 import { settled } from './encounter.js';
@@ -39,13 +39,28 @@ const seeded = on => on ? { seed: 1 + Math.floor(Math.random() * 2 ** 30) } : {}
 async function rollEverything(t, seed) {
   if (state.busy) return; const pd = host() || {}; let got = null;
   if (pd.throwDice) { state.busy = true; t.emit('state'); try { const r = await pd.throwDice(throwNotation(), 'The scene'); got = r && r.ok ? fromFaces(r.faces) : null; } catch {} state.busy = false; }
-  keep(t, { ...load(t), ...(got || rollAll()), ...seeded(seed), arrive: null, via: null, pin: null }); t.emit('state');
+  keep(t, { ...load(t), ...(got || rollAll()), ...seeded(seed), arrive: null, via: null, pin: null }); if (load(t).way) takeWay(t, wayOn(t, t.view().game) ? load(t).way : ''); t.emit('state');
 }
 
 /** The rest between two scenes when the party moves on by itself (owner, 2026-12-23): a short one, unless somebody still alive is spent: out of hit points, spell slots or the like. */
 export function restFor(g, pd) {
   for (const c of Object.values(g.cards || {})) { if (c.away || ((g.dying || {})['c:' + c.card.cid] || {}).st === 'dead') continue; const why = pd && pd.spent ? pd.spent(c.card.cid) : ''; if (why) return { kind: 'long', why: `${c.card.name} is ${why}: the party takes a long rest.` }; }
   return { kind: 'short' };
+}
+/** MD-5: the way on, picked on the scene card: '' is a journey, anywhere. The place is then one that makes sense past that way, or the one they know there. */
+function takeWay(t, dir) {
+  const by = dir && nextBy(t, dir), place = by && (by.node ? by.node.place : by.places[Math.floor(Math.random() * by.places.length)]), at = by ? tableOf('place').list.findIndex(p => p.id === place) + 1 : 0;
+  const had = load(t), fresh = by ? rollAll() : {}; for (const k in fresh) if (had[k]) delete fresh[k];   // what nobody has rolled yet is rolled now
+  keep(t, { ...had, ...fresh, way: by ? dir : '', ...(at ? { place: at } : {}), arrive: by ? OPPOSITE[dir] : null, via: by && !by.node ? { from: by.from, dir: by.dir, ...(by.again ? { again: by.again } : {}) } : null });
+}
+/** The way picked, when the party still stands where it leads from: {dir, known: they have been past it}. */
+function wayOn(t, g) { const r = load(t), by = r.way && g.map && waysFrom(t).some(w => w.dir === r.way) && nextBy(t, r.way); return by ? { dir: r.way, known: !!by.node } : null; }
+/** Begin, by the way picked if any. */
+function begin(t, g, rng, rest) {
+  const way = wayOn(t, g), had = load(t); keep(t, { ...had, way: '', ...(way ? {} : { arrive: null, via: null }) });
+  if (!way) return beginScene(t, g, load(t), rng, rest);
+  edgeWay(t, way.dir); if (!way.known) return beginScene(t, g, load(t), rng, rest);
+  const by = nextBy(t, way.dir); leavePlace(t, g); return beginScene(t, g, load(t), rng, rest, openPlace(t, by, !!rest));
 }
 /** The party moves on by itself (onward.js): new rolls, the danger as it was set, a rest, and in. */
 export function beginNext(t, g, rngFor = null, arrive = null) {   // arrive: the way in must lead back there (entries.js)
@@ -68,6 +83,7 @@ export function renderSceneRoll({ table: t, g, $, next = false, rngFor = null })
   const runs = g.clock ? timeNo(after(g.clock, next && state.rest ? 'long' : '')) : 0;   // the time of day runs on from the last scene, unless it is picked by hand
   if (runs && !load(t).pin && load(t).time !== runs) keep(t, { ...load(t), time: runs });
   const rolls = load(t), all = rolled(rolls), who = Object.values(g.cards).filter(c => !c.away).length;
+  const ways = g.map ? waysFrom(t) : [], way = wayOn(t, g), word = d => DIR_WORDS[d][0].toUpperCase() + DIR_WORDS[d].slice(1), kept = !!(way && way.known);   // MD-5
   const set = (id, n) => { const had = load(t); keep(t, { ...(had.seed ? {} : seeded(rngFor)), ...had, [id]: n, ...(id === 'time' ? { pin: true } : {}) }); t.emit('state'); }, off = state.busy ? { disabled: '' } : {};
   const row = T => { const n = rolls[T.id] | 0; return $('div', { class: 'scenerow', 'data-scenerow': T.id }, $('span', { class: 'nm' }, T.name),
     $('select', Object.assign({ 'aria-label': `${T.name}: pick by hand`, 'data-keep': 'scene-' + T.id, onchange: ev => { if (+ev.target.value) set(T.id, +ev.target.value); } }, off), n ? null : $('option', { value: '' }, 'not rolled'),
@@ -75,12 +91,14 @@ export function renderSceneRoll({ table: t, g, $, next = false, rngFor = null })
     $('button', Object.assign({ class: 'small', 'aria-label': `Roll ${T.name.toLowerCase()} (d${T.die})`, title: `Roll the ${T.name.toLowerCase()} again`, onclick: () => set(T.id, rollRow(T.id)) }, off), `d${T.die}`)); };
   return $('div', { class: 'card', 'data-key': 'sceneroll' }, $('h2', {}, next ? 'Next adventure' : 'Roll the scene'),
     $('button', Object.assign({ class: all ? '' : 'primary', 'data-rollall': '', onclick: () => rollEverything(t, rngFor) }, off), state.busy ? 'Rolling…' : all ? 'Roll all again' : 'Roll all'),
-    ...TABLES.map(row), toughBox({ $ }),
+    ways.length ? $('div', { class: 'scenerow', 'data-wayon': '' }, $('span', { class: 'nm' }, 'Way on'), $('select', Object.assign({ 'aria-label': 'Way on', 'data-keep': 'scene-way', onchange: ev => { takeWay(t, ev.target.value); t.emit('state'); } }, off),
+      $('option', { value: '' }, 'A journey, anywhere'), ...ways.map(w => $('option', Object.assign({ value: w.dir }, way && way.dir === w.dir ? { selected: '' } : {}), `${word(w.dir)}: ${w.to ? w.to + ', been there' : 'unknown'}`)))) : null,
+    ...TABLES.filter(T => !kept || ['time', 'weather'].includes(T.id)).map(row), toughBox({ $ }),
     next ? $('label', { class: 'row' }, $('input', Object.assign({ type: 'checkbox', 'data-restfirst': '', onchange: ev => { state.rest = ev.target.checked; t.emit('state'); } }, state.rest ? { checked: '' } : {})), ' Long rest first') : null,
     runs ? $('p', { class: 'muted', 'data-clock': '' }, rolls.pin ? 'You set the time of day.' : `The time of day runs on from the last scene${next && state.rest ? ' and the rest' : ''}.`) : null,
     decideBox({ t, $ }),   // PD-466
-    $('p', { class: 'scenewords', role: 'status' }, all ? sceneWords(rolls) : 'Roll, or pick each line by hand.'),
-    $('button', Object.assign({ class: all ? 'primary' : '', 'data-begin': '', title: who ? '' : 'Add a character first', onclick: () => { state.note = ''; if (!beginScene(t, t.view().game, load(t), rngFor ? rngFor(load(t)) : Math.random, next && state.rest)) { state.note = 'The scene could not be built.'; t.emit('state'); } else toMap(); } }, all && who && !state.busy ? {} : { disabled: '' }), 'Begin'),
+    $('p', { class: 'scenewords', role: 'status' }, kept ? 'Back to a place you know: it is as you left it.' : all ? sceneWords(rolls) : 'Roll, or pick each line by hand.'),
+    $('button', Object.assign({ class: all ? 'primary' : '', 'data-begin': '', title: who ? '' : 'Add a character first', onclick: () => { state.note = ''; if (!begin(t, t.view().game, rngFor ? rngFor(load(t)) : Math.random, next && state.rest)) { state.note = 'The scene could not be built.'; t.emit('state'); } else toMap(); } }, all && who && !state.busy ? {} : { disabled: '' }), 'Begin'),
     who ? null : $('p', { class: 'muted' }, 'Add a character to the table first.'), state.note ? $('p', { class: 'warn' }, state.note) : null);
 }
-export const SCENE_CSS = TOUGH_CSS + '#tabledrawer .scenerow{display:grid;grid-template-columns:4.7em minmax(0,1fr) 3.2em;gap:6px;align-items:center;margin:6px 0}#tabledrawer .scenerow .nm{font-weight:600;max-width:none;overflow:visible;text-shadow:none}#tabledrawer .scenerow select{width:100%;min-width:0;min-height:40px;padding-inline:8px 4px}#tabledrawer .scenerow button{min-height:40px;width:100%;padding:0}#tabledrawer .scenewords{min-height:4.2em;margin:.6em 0;white-space:normal}';
+export const SCENE_CSS = TOUGH_CSS + '#tabledrawer .scenerow{display:grid;grid-template-columns:4.7em minmax(0,1fr) 3.2em;gap:6px;align-items:center;margin:6px 0}#tabledrawer .scenerow .nm{font-weight:600;max-width:none;overflow:visible;text-shadow:none}#tabledrawer .scenerow select{width:100%;min-width:0;min-height:40px;padding-inline:8px 4px}#tabledrawer .scenerow[data-wayon] select{grid-column:2/4;min-height:44px}#tabledrawer .scenerow button{min-height:40px;width:100%;padding:0}#tabledrawer .scenewords{min-height:4.2em;margin:.6em 0;white-space:normal}';
