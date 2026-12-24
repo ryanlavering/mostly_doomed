@@ -281,16 +281,16 @@ One setting for a *Just me* table, *Who decides*, in *Roll the scene* and in *Se
 | Big moment | The question | Answers |
 |---|---|---|
 | Foes come into view | who they are, as the players know them | *Fight on*, *Take over Vex* |
-| A closed or locked door on the way | which door, who stands there | *Open it* / *Try the lock*, *Leave it* |
 | A captive within reach | who it is | *Free*, *Examine*, *Leave* |
 | A friend falls | who, and that death saves have begun | *Fight on*, *Take over Oak* |
 | The fight is over | XP, who is hurt | *Take the XP*, then *Rest*, *Explore on* |
 | A save or a reaction of a character you play | as today | as today, but it never times out |
 
 - Such a question stops play until it is answered. No countdown, no default after a while. It has the one form of questions (section 1).
-- Each thing is asked once: a door left alone is not asked about again unless you tap it.
+- Each thing is asked once.
+- Doors are no decision (owner, 2026-12-23: "Opening doors doesn't need to be a stopping decision"): bots open them and try locks. After three failed tries they leave a lock and look for another way.
 - Loot is picked up and checks are rolled without asking: there is nothing to weigh.
-- A question must not tell more than the screen may show: a door does not say what is behind it.
+- A question must not tell more than the screen may show.
 - At a table with other people nothing changes: the DM's countdown and its rules (*Ask first*) stay as set there.
 
 ## 13. A look at the map (PD-467; owner, 2026-12-23)

@@ -1,7 +1,7 @@
 /* PD-342 E5: the DM device plays bot turns. Reads the table state, asks bots.js for a plan, turns steps into ops and rolls.
    pd = host() (bag, save, attacksOf, rollAttack, monsterInfo). Humans' characters are never edited here: a hit on one is a note for its player. */
 import { undoPending } from './undo.js';
-import { waits, decides, askDoor, askCaptive, leftDoors, leftCaptives } from './decide.js';   // PD-466
+import { waits, decides, askCaptive, leftCaptives } from './decide.js';   // PD-466
 import { rollCheck, rollEscape } from './exam.js';
 import { fromRider, tacticsFor, heldBy, marksOn, gripWhy } from './conds.js';
 import { modOf } from '../characters.js';
@@ -398,6 +398,15 @@ function searchBodies(t, g, pd, state, mine, opts, now, rng) {
   setTimeout(() => { state.exploring = false; state.quiet = Date.now(); try { const cur = t.view().game; if (!waits(t) && cur.enc && cur.enc.phase === 'free' && !cur.enc.queue.length) t.submit('g/queue', { key: plan.key, path: plan.path }); } catch (e) { console.warn('search', e); } }, 300 + Math.floor(rng() * 600));
   return true;
 }
+/* A door is no decision (owner, 2026-12-23): bots open it, or try the lock. A lock gets harder with every failed try, so after this many they look for another way; a person can still try it, and "keep exploring" gives them new tries. */
+const PICKS = 3;
+const lockAt = (g, x, y) => `${(g.map && g.map.label) || ''}|${x},${y}`;
+/** The locks that held, as "x,y": no way through for the plan. A lock that is gone starts again. */
+function heldLocks(g, state) {
+  const picks = state.picks || (state.picks = {}), held = new Set();
+  for (const at of Object.keys(picks)) { const xy = at.slice(at.lastIndexOf('|') + 1), [x, y] = xy.split(',').map(Number); if (lockAt(g, x, y) !== at || !g.map || g.map.cells[y * g.map.w + x] !== 'L') delete picks[at]; else if (picks[at] >= PICKS) held.add(xy); }
+  return held;
+}
 /** Free movement: each bot-played character watches the party and queues a move when its private roll says it is time (see botfree.js); a party of only bots has no one to follow, so after a quiet moment one of them explores toward a reward or the unrevealed edge. A bot next to a reward takes it. */
 function tickFree(t, g, pd, state, opts) {
   const v = t.view(), isDM = v.me === (g.dm || v.host), free = state.free || (state.free = {}), rng = opts.rng || Math.random, now = Date.now();
@@ -410,15 +419,14 @@ function tickFree(t, g, pd, state, opts) {
   const sig = JSON.stringify([g.enc.queue.map(q => q.id), Object.entries(g.pos).map(([k, p]) => k + p.x + ',' + p.y)]);
   if (sig !== state.sig) { state.sig = sig; state.quiet = now; }
   const humans = Object.values(g.cards).some(c => !c.away && !c.bot);   // a person-played character (held by its player or by the DM's seat) is who the bots follow; bots never explore ahead of one (run 6 friction 001)
-  const stop = settled(g); if (state.stopped && !stop) state.asked = {};   // told to keep exploring: every spot may be searched again
+  const stop = settled(g); if (state.stopped && !stop) { state.asked = {}; state.picks = {}; }   // told to keep exploring: every spot may be searched again
   state.stopped = stop;
   if (!humans && searchBodies(t, g, pd, state, mine, opts, now, rng)) return;   // PD-469: the fallen first, then on
   if (stop && !humans) return;   // three quiet rounds: the bots wait for the DM (PD-364)
   if (!humans && mine.length && !g.enc.queue.length && now - (state.quiet || now) > (opts.exploreAfter ?? 2500) && !state.exploring) {
-    const x0 = exploreWho(g, mine, y => meOf(g, y, pd), new Set([...Object.keys(state.took || {}).map(x => x.slice(x.indexOf('>') + 1)), ...leftCaptives(t)]), leftDoors(t)), k = x0.key, plan2 = x0.plan, asked = state.asked || (state.asked = {});
+    const x0 = exploreWho(g, mine, y => meOf(g, y, pd), new Set([...Object.keys(state.took || {}).map(x => x.slice(x.indexOf('>') + 1)), ...leftCaptives(t)]), heldLocks(g, state)), k = x0.key, plan2 = x0.plan, asked = state.asked || (state.asked = {});
     if (!plan2 && isDM && !(g.exams || []).some(x => x.st === 'ask' || x.st === 'roll')) t.submit('g/idle', { done: true });   // nothing left to find here
-    if (plan2 && plan2.door && isDM && decides(t)) askDoor(t, k, plan2.door);   // PD-466
-    else if (plan2 && plan2.door) { const tag = k + plan2.door.act + plan2.door.x + plan2.door.y; if (!asked[tag] || now - asked[tag] > 6000) { asked[tag] = now; state.quiet = now; t.submit('g/dreq', { key: k, ...plan2.door }); } }   // a door in the way: ask to open it or try the lock
+    if (plan2 && plan2.door) { const tag = k + plan2.door.act + plan2.door.x + plan2.door.y; if (!asked[tag] || now - asked[tag] > 6000) { asked[tag] = now; if (plan2.door.act === 'unlock') { const at = lockAt(g, plan2.door.x, plan2.door.y); state.picks[at] = (state.picks[at] || 0) + 1; } state.quiet = now; t.submit('g/dreq', { key: k, ...plan2.door }); } }   // a door in the way: ask to open it or try the lock
     else if (plan2 && plan2.search) { const p = g.pos[k], tag = 'search' + p.x + ',' + p.y; if ((asked[tag] || 0) < 3 && now - (asked.last || 0) > 6000) { asked[tag] = (asked[tag] || 0) + 1; asked.last = now; state.quiet = now; t.submit('g/dreq', { key: k, act: 'search' }); } else if ((asked[tag] || 0) >= 3 && isDM && !(g.dreq || []).length) t.submit('g/idle', { done: true }); }   // nowhere left to go: look for a secret door (three tries a spot)
     else if (plan2 && plan2.path.length) { const path = plan2.path; state.exploring = true; setTimeout(() => { state.exploring = false; state.quiet = Date.now(); try { const cur = t.view().game; if (!waits(t) && cur.enc && cur.enc.phase === 'free' && !cur.enc.queue.length) t.submit('g/queue', { key: k, path, way: true }); } catch (e) { console.warn('explore', e); } }, 300 + Math.floor(rng() * 600)); }
   }
