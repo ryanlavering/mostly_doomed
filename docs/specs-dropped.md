@@ -85,5 +85,5 @@ Two game pages in one browser share one stored bag and table, where a dice app p
 
 - No Undo for a roll or a cast made from the sheet.
 - The SRD 5.1 attribution is in `NOTICE.md` (published with the site) but on no screen.
-- No export, import or backup of characters.
+- ~~No export, import or backup of characters.~~ Back since 2026-12-24: "Save to a file" and "Load from a file" in My characters (`src/game/backup.js`).
 - No way to import a monster pack file of your own, or to search the packs as a reference.

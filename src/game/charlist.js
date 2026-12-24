@@ -4,6 +4,7 @@ import { rulesetOf } from '../rulesets/index.js';
 import { isGone } from '../table/dead.js';
 import { charCard } from './charcard.js';
 import { found, bring } from './bring.js';
+import { save, load, fromFile, BIGGEST } from './backup.js';
 
 /** `ctx`: {root, chars, packRef, open(id), add(), random(), again() (draw the list anew), system (a select, when there are several rules), sub(text)} */
 export function drawList({ root, chars, packRef, open, add, random, again, system, sub }) {
@@ -24,7 +25,7 @@ export function drawList({ root, chars, packRef, open, add, random, again, syste
   if (!chars.length) list.append(el('p', 'ch-empty', 'No characters yet. Make one, or roll a random one.'));
   if (system) { system.classList.add('lsys'); }
   const theirs = bringBox(again);
-  root.replaceChildren(top, ...(system ? [system] : []), list, ...(theirs ? [theirs] : []));
+  root.replaceChildren(top, ...(system ? [system] : []), list, ...(theirs ? [theirs] : []), backupBox(chars, again));
 }
 
 /* Characters of Pretty Dice on the same address that are not here yet: copied in on a tap (bring.js). Open when there is nothing else to see. */
@@ -40,5 +41,30 @@ function bringBox(again) {
     row.append(who, b); box.append(row);
   }
   if (theirs.length > 1) box.append(button('', 'Bring all', take(theirs.map(c => c.id))));
+  return box;
+}
+
+/* Save to a file, and load from one: what the file holds is listed first, then taken one by one or all together. */
+let filed = null, said = '';   // the opened file's characters, while the list is drawn anew
+function backupBox(chars, again) {
+  const box = el('div', 'lbring lbackup'), row = el('div', 'lfile'), pick = el('input'); pick.type = 'file'; pick.accept = '.json,application/json'; pick.hidden = true; pick.setAttribute('aria-label', 'File with characters');
+  const out = button('', 'Save to a file', () => { save(chars); }); out.disabled = !chars.length;
+  pick.onchange = async () => {
+    const f = pick.files[0]; if (!f) return; filed = null; said = '';
+    const r = f.size > BIGGEST ? { error: 'That file is too big.' } : await f.text().then(fromFile, () => ({ error: 'That file could not be read.' }));
+    if (r.error) said = r.error; else { filed = r.list.map(c => ({ c, done: false })); said = r.dropped ? `${r.dropped} more could not be read.` : ''; }
+    again(); const b = document.querySelector('.lbackup'); if (b) b.scrollIntoView({ block: 'nearest' });
+  };
+  row.append(out, button('', 'Load from a file', () => pick.click()), pick); box.append(row);
+  const here = x => chars.some(c => c.id === x.c.id), take = l => () => { const pd = window.__pd; for (const x of l) { load(pd.bag, x.c); x.done = true; } pd.save(); again(); };
+  if (filed) {
+    for (const x of filed) {
+      const r = el('div', 'lbrow'), who = el('span'), b = button('', x.done ? 'Loaded' : here(x) ? 'Load a copy' : 'Load', take([x])); b.disabled = x.done; b.setAttribute('aria-label', `${b.textContent}: ${x.c.name}`);
+      who.append(el('b', '', x.c.name), el('small', '', [x.c.species, x.c.class, `level ${x.c.level || 1}`, !x.done && here(x) ? 'here already' : ''].filter(Boolean).join(' · '))); r.append(who, b); box.append(r);
+    }
+    const rest = filed.filter(x => !x.done && !here(x)), foot = el('div', 'lfile'); if (rest.length > 1) foot.append(button('', `Load all ${rest.length}`, take(rest)));
+    foot.append(button('', 'Close the file', () => { filed = null; said = ''; again(); })); box.append(foot);
+  }
+  if (said) { const p = el('p', '', said); p.setAttribute('role', 'status'); box.append(p); }
   return box;
 }
