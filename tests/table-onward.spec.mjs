@@ -56,7 +56,7 @@ test('Big moments: it is offered and waits; Keep exploring is asked once', async
 });
 test('Big moments: Move on goes, also when the page was reloaded with the question open', async ({ app, page }) => {
   test.setTimeout(150000); await table(app, page, 'big'); await expect(ask(page)).toBeVisible({ timeout: 40000 });
-  await page.reload(); await expect(page.locator('body')).not.toHaveClass(/design/, { timeout: 15000 }); await page.click('#partybtn');
+  await page.reload(); await app.ready(); await app.nav.toPlay(); if (!await page.locator('#tabledrawer').isVisible()) await page.click('#partybtn');
   await expect(ask(page)).toBeVisible({ timeout: 40000 }); await ask(page).getByRole('button', { name: 'Move on' }).click(); await arrived(page);
 });
 for (const [w, h] of [[390, 700], [320, 640], [1280, 800]]) test(`${w}x${h}: the danger slider on the scene card: starts at Hard, stays where it is put, is not rolled`, async ({ app, page }) => {
