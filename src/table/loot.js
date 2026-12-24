@@ -10,7 +10,7 @@ export function parseLoot(label) {
   if (/^potions? of healing$|^healing potions?$/i.test(what)) return {item: {name: 'Healing potion', type: 'potion', uses: n, notes: 'Heals 2d4+2 HP.'}};
   if (/^potions?\b/i.test(what)) return {item: {name: cap(what.replace(/^potions/i, 'potion')), type: 'potion', uses: n}};
   if (/^scrolls? of /i.test(what)) return {item: {name: cap(what.replace(/^scrolls/i, 'scroll')), type: 'scroll', uses: n}};
-  const type = /\bshield\b/i.test(what) ? 'shield' : BOW.test(what) ? 'ranged' : WEAPON.test(what) ? 'melee' : /\b(mail|armor|plate|leather)\b/i.test(what) ? 'armor' : 'generic';
+  const type = /\bshield\b/i.test(what) ? 'shield' : BOW.test(what) ? 'ranged' : WEAPON.test(what) ? 'melee' : /\b(mail|armor|plate|leather|breastplate|splint|chain shirt)\b/i.test(what) ? 'armor' : 'generic';
   const name = type === 'generic' ? cap(what) : what.replace(/(^|\s)([a-z])/g, (_, a, b) => a + b.toUpperCase());   // "+1 Shield", "Silvered Dagger"
   return {item: {name: (n > 1 ? `${name} (${n})` : name).slice(0, 60), type, uses: null}};
 }
@@ -19,10 +19,25 @@ const key = t => 'pd.table.loot.' + ((t.meta && t.meta.roomId) || 'x');
 const load = t => { try { const a = JSON.parse(localStorage.getItem(key(t))); return Array.isArray(a) ? a : []; } catch { return []; } };
 const store = (t, a) => { try { localStorage.setItem(key(t), JSON.stringify(a.slice(-60))); } catch {} };
 
+const GEAR = ['melee', 'ranged', 'armor', 'shield'], cardOf = (g, cid) => Object.values(g.cards).find(c => !c.away && c.card.cid === cid);
+/** A weapon or armor a bot finds goes to the bot of this device it helps most; to the finder when it helps nobody more. */
+function whoFor(g, cid, item, mine, isDM, pd) {
+  if (typeof pd.gearGain !== 'function') return cid; let best = cid, n = pd.gearGain(cid, item);
+  for (const c of Object.values(g.cards)) { const id = c.card.cid; if (c.away || !c.bot || !c.seat || !isDM || id === cid || !mine.has(id) || (g.dying || {})['c:' + id]) continue; const k = pd.gearGain(id, item); if (k > n) { n = k; best = id; } }
+  return best;
+}
+/** Outside a fight a bot takes what it found into use when it is better than what it has. Once per find; a character somebody plays is left alone. */
+function tickGear(t, g, mine, me, isDM, pd) {
+  if (typeof pd.gearUp !== 'function' || g.halt || (g.enc && g.enc.phase !== 'free')) return;
+  const all = load(t); if (!all.some(x => x.gear)) return;
+  for (const x of all) { if (!x.gear || !mine.has(x.cid)) continue; const c = cardOf(g, x.cid); delete x.gear; store(t, all); if (!c || !c.bot || !((c.seat && isDM) || g.cards[me] === c)) continue;
+    const w = pd.gearUp(x.cid, x.item); if (w) { const text = `${c.card.name} ${w}.`; t.submit('g/elog', { text, ...(isDM ? {} : { key: 'c:' + x.cid }) }); if (pd.refreshSheet) pd.refreshSheet(); } }
+}
 /** Every device's poll: loot for a character whose sheet is here goes onto the sheet. No tap: the take was the tap. */
 export function tickLoot(t, g, me, isDM, pd) {
   if (!pd || !pd.charOps || typeof pd.charOps.list !== 'function') return;
   const mine = new Set(pd.charOps.list().map(c => c.id));
+  tickGear(t, g, mine, me, isDM, pd);
   for (const f of g.fx || []) {
     if (f.kind !== 'item') continue;
     const cid = String(f.key).slice(2), en = Object.values(g.cards).find(c => !c.away && c.card.cid === cid);
@@ -30,8 +45,10 @@ export function tickLoot(t, g, me, isDM, pd) {
     if (!t.submit('g/fxdone', { id: f.id })) continue;   // the op first, as for XP: a second poll adds nothing
     try {
       const l = parseLoot(f.label); if (!l) continue;
-      const r = l.item ? pd.charOps.addItem(cid, l.item) : pd.charOps.coin(cid, l.coin, l.n);
-      if (r && r.ok) store(t, [...load(t), { at: Date.now(), cid, ...(l.item ? { item: r.item.id } : { coin: l.coin, n: l.n }) }]);
+      const gear = !!l.item && GEAR.includes(l.item.type) && en.bot, to = gear ? whoFor(g, cid, l.item, mine, isDM, pd) : cid;
+      const r = l.item ? pd.charOps.addItem(to, l.item) : pd.charOps.coin(cid, l.coin, l.n);
+      if (r && r.ok && to !== cid) t.submit('g/elog', { text: `${en.card.name} hands ${l.item.name} to ${cardOf(g, to).card.name}.` });
+      if (r && r.ok) store(t, [...load(t), { at: Date.now(), cid: to, ...(gear ? { gear: 1 } : {}), ...(l.item ? { item: r.item.id } : { coin: l.coin, n: l.n }) }]);
       pd.save(); if (pd.refreshSheet) pd.refreshSheet();
     } catch (e) { console.warn('loot', e); }
   }
