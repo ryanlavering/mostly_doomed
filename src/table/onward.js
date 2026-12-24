@@ -8,11 +8,15 @@ import { beginNext } from './scenepane.js';
 import { loadLocal } from '../map/mappane.js';
 import { findPath, overlaps } from '../map/path.js';
 import { startSpots } from '../map/scene.js';
+import { motionMode, busyMs } from '../map/motion.js';
+import { waitK } from '../map/walk.js';
+import { closeVeil, tickVeil, underVeil, openVeil, veiled, FADE_MS } from './veil.js';
 import { wayDir, OPPOSITE, DIR_WORDS } from '../map/entries.js';
 
-export const WALK_MS = 60000, STUCK_MS = 20000, SETTLE_MS = 2500, STEPS = 12;   // longest walk out; how long a prize nobody can reach, or an award nobody can give, holds the party; a breath before it goes; squares a walker does at a time
+export const WALK_MS = 60000, STUCK_MS = 20000, SETTLE_MS = 600, STEPS = 60;   // longest walk out; how long a prize nobody can reach, or an award nobody can give, holds the party; a breath before it goes; squares a walker does at a time: the whole way in one go, a walk in stretches stopped and started (MD-40)
 const KEY = t => 'md.table.onward.' + String((t.meta && t.meta.roomId) || 'x');
-const fresh = room => ({ room, since: 0, at: 0, plan: null, sent: 0, tries: {} });
+const fresh = room => ({ room, since: 0, at: 0, plan: null, sent: 0, tries: {}, veil: 0 });
+let left = '', rested = '';   // the place just left, for the curtain
 let mem = fresh('');
 const going = t => { try { return localStorage.getItem(KEY(t)) || ''; } catch { return ''; } };
 const setGoing = (t, v) => { try { v ? localStorage.setItem(KEY(t), v) : localStorage.removeItem(KEY(t)); } catch {} };
@@ -59,11 +63,18 @@ function walk(t, g, now, rngFor) {
     const ready = next.filter(x => x.path.length); if (ready.length) { for (const x of ready) t.submit('g/queue', { key: x.key, path: x.path }); mem.tries = {}; return; }
     if (next.length) { if (now - mem.sent < 700) return; mem.sent = now; for (const x of next) mem.tries[x.key] = (mem.tries[x.key] || 0) + 1; return; }   // somebody stands in the way: another moment
   }
-  const { arrive } = mem.plan; setGoing(t, ''); mem = fresh(mem.room); beginNext(t, t.view().game, rngFor, arrive);
+  if (motionMode() !== 'off') {   // what is drawn catches up first: everybody walks out, then the curtain, then the next place (it used to cut in while they were still on their way)
+    if (busyMs(t) > 0) return;
+    if (!mem.veil) { mem.veil = now; closeVeil('The party moves on'); return; }
+    if (veiled() && now - mem.veil < FADE_MS) return;
+  }
+  const { arrive } = mem.plan; left = (g.map && g.map.label) || ''; setGoing(t, ''); mem = fresh(mem.room); underVeil();
+  if (beginNext(t, t.view().game, rngFor, arrive) === false) openVeil(); const r = t.view().game.rest; rested = r ? `After a ${r.kind} rest` : '';
 }
 /** Every tick on the device that runs the table. `solo`: a Just me table. */
 export function tickOnward(t, g, solo, rngFor = null, now = Date.now()) {
   const room = String((t.meta && t.meta.roomId) || 'x'); if (mem.room !== room) mem = fresh(room);
+  tickVeil(g, left, rested, waitK(g));
   if (!solo) return;
   const key = placeKey(g), told = toldOnward(); if (told) setGoing(t, told); const on = told || going(t);
   if (on) {

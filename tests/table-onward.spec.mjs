@@ -13,7 +13,7 @@ test('@quick the way out: another way than they came, else outdoors an edge, els
   const dark = makeMap(20, 10); setKind(dark, 18, 5, 'u'); expect(wayOut(dark, from, [came, back])).toEqual({ x: 1, y: 5 });   // never a way out nobody has seen
   const shut = makeMap(20, 10); for (let y = 0; y < 10; y++) setKind(shut, 15, y, 's'); expect(wayOut(shut, from, [came, back])).toEqual({ x: 1, y: 5 });
   const g = { map: m, pos: { 'c:a': { x: 1, y: 1, sz: 1 }, 'c:b': { x: 13, y: 1, sz: 1 } }, enc: { phase: 'free', queue: [], down: {} }, loot: [], cards: {} };
-  const far = stretch(g, 'c:a', { x: 18, y: 1 }); expect(far.length).toBe(12); expect(far.at(-1)).not.toEqual({ x: 13, y: 1 }); expect(stretch({ ...g, pos: { 'c:a': { x: 1, y: 1, sz: 1 }, 'c:b': { x: 5, y: 1, sz: 1 } } }, 'c:a', { x: 5, y: 1 }).at(-1)).not.toEqual({ x: 5, y: 1 }); expect(stretch(g, 'c:a', { x: 1, y: 1 })).toEqual([]);   // twelve squares at most, and never onto a friend
+  const far = stretch(g, 'c:a', { x: 18, y: 1 }); expect(far.length).toBe(17); expect(far.at(-1)).not.toEqual({ x: 13, y: 1 }); expect(stretch({ ...g, pos: { 'c:a': { x: 1, y: 1, sz: 1 }, 'c:b': { x: 5, y: 1, sz: 1 } } }, 'c:a', { x: 5, y: 1 }).at(-1)).not.toEqual({ x: 5, y: 1 }); expect(stretch(g, 'c:a', { x: 1, y: 1 })).toEqual([]);   // the whole way in one go (MD-40), and never onto a friend
 });
 
 test('@quick a short rest on the way, a long one when somebody alive is spent', async () => {

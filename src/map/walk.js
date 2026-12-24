@@ -3,14 +3,16 @@
 import { seen, kindAt } from './grid.js';
 import { outOfSight } from './los.js';
 
-export const PACE_K = { fast: .5, normal: 1, slow: 1.5 };
+export const PACE_K = { ludicrous: .1, faster: .25, fast: .5, normal: 1, slow: 1.5 };
+/** What the two quickest speeds make of the waits that are not a walk or a blow (MD-42). */
+export const waitK = g => ({ ludicrous: .15, faster: .5 })[g && g.mode && g.mode.pace] || 1;
 /** Owner, 2026-12-23: a fight a bit slower, so that it can be read; exploring a touch quicker. */
 export const FIGHT_K = 1.35, EXPLORE_K = .85;
 const fighting = g => !!(g && g.enc && g.enc.phase === 'combat');
 export const paceK = g => (PACE_K[g && g.mode && g.mode.pace] || 1) * (fighting(g) ? FIGHT_K : g && g.enc ? EXPLORE_K : 1);
 export const MOVE_MS = 3000, ACTION_MS = 2000, SHAKE_MS = 800, LUNGE_MS = 350, BREATH_MS = 200;
 /** The wait before a bot's turn while tokens are seen to move: the rest of the six seconds. */
-export const BREATH_START = { fast: 700, normal: 1600, slow: 2600 };
+export const BREATH_START = { ludicrous: 80, faster: 300, fast: 700, normal: 1600, slow: 2600 };
 
 const squares = path => Math.max(0, path.length - 1);
 /** How long a walk lasts: a whole move (the creature's speed) takes MOVE_MS, so a short one takes its share; a dash is quicker on each square. Very long walks are hurried. */

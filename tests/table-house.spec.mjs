@@ -18,7 +18,7 @@ test('@quick only the living share the XP; the dying count as living; the house 
   expect(sharers({ ...g, allow: { xp: 'all' } })).toEqual(['a', 'b', 'c']); expect(sharers({ ...g, dying: Object.fromEntries('abc'.split('').map(c => ['c:' + c, { st: 'dead' }])) })).toHaveLength(3);
 });
 test('@quick a fight goes slower than before and exploring a little faster, at every speed', () => {
-  for (const pace of ['fast', 'normal', 'slow']) { const k = phase => paceK({ mode: { pace }, enc: phase && { phase } }); expect(k('combat')).toBeGreaterThan(k(null)); expect(k('free')).toBeLessThan(k(null)); }
+  for (const pace of ['ludicrous', 'faster', 'fast', 'normal', 'slow']) { const k = phase => paceK({ mode: { pace }, enc: phase && { phase } }); expect(k('combat')).toBeGreaterThan(k(null)); expect(k('free')).toBeLessThan(k(null)); }
 });
 test('@quick the die badge: new rolls only, the attack\'s total and not its damage; a monster\'s only when the table may see it', () => {
   const ev = [{ id: '1', k: 'hit', a: 'c:a', t: 'm:Orc', n: 5, d: 17 }, { id: '2', k: 'miss', a: 'm:Orc', d: 9 }, { id: '3', k: 'heal', a: 'c:a', n: 4 }, { id: '4', k: 'check', a: 'c:b', n: 12 }, { id: '5', k: 'roll', n: 3 }, { id: '6', k: 'crit', a: 'c:a', n: 20, d: 24 }];
