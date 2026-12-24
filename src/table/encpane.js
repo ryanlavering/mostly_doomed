@@ -111,6 +111,8 @@ export function enterMap(t, g, rec, scene = null, who = null, back = null) {   /
   else if (sightOn() && spots.length) enterDark(t, spots);   // sight is on: the players get only what the party sees from the way in
   state.entering = { party, label: String(rec.name || '').slice(0, 40), spots, scene, back }; return true;
 }
+/** The party is between two places. */
+export const arriving = () => !!state.entering;
 export function tickEntry(t, g) {
   const e = state.entering; if (!e || !g.map) return;
   if (e.placed) {   // PD-450: the party stands: hide what the scene holds, and off they go
