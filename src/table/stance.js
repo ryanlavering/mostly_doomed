@@ -35,7 +35,11 @@ export const sheetProne = (g, k) => k[0] === 'c' && !out(g, k) && !stanceOf(g, k
 export const offSheet = (pd, k) => { try { pd.charOps.setCondition(k.slice(2), 'Prone', false); pd.save(); } catch {} };
 /** Lying on the ground, and what standing up costs: half the speed (0 when on its feet). */
 export const standCost = (g, k) => stanceOf(g, k).prone ? halfSpeed(g, k) : 0;
-export const halfSpeed = (g, k) => Math.floor((((Object.values(g.cards || {}).find(c => k[0] === 'c' && c.card && c.card.cid === k.slice(2)) || {card: {}}).card || {}).speed || 30) / 2);
+const cardOf = (g, k) => ((Object.values(g.cards || {}).find(c => k[0] === 'c' && c.card && c.card.cid === k.slice(2)) || {}).card) || {};
+/** MD-29, the 2014 rules: how exhausted, 0 to 6. From 2 on the speed is halved, from 3 on attacks have disadvantage, at 5 the speed is 0. The sheet sees to checks and saves; the halved maximum of level 4 and the death of level 6 it only says. */
+export const tired = (g, k) => cardOf(g, k).exh || 0;
+const lame = (g, k) => { const lv = tired(g, k), sp = cardOf(g, k).speed || 30; return lv >= 5 ? 1000 : lv >= 2 ? sp - Math.floor(sp / 2) : 0; };
+export const halfSpeed = (g, k) => Math.floor(Math.max(0, (cardOf(g, k).speed || 30) - lame(g, k)) / 2);
 /** Awake again after 0 HP: still on the ground, in a fight. */
 export const lieProne = (g, k) => g.enc && g.enc.phase === 'combat' && g.pos[k] && !out(g, k) ? put(g, k, {...stanceOf(g, k), prone: true}) : g;
 /** On its feet; the caller charges the movement. */
@@ -52,7 +56,7 @@ export const helpless = (g, k) => condsIn(g, k).find(c => LOST.includes(c)) || '
 const NEEDS_BODY = new Set(['g/search', 'g/move', 'g/eact', 'g/act', 'g/stance', 'g/cast', 'g/hand', 'g/hit', 'g/ready', 'g/take', 'g/tend', 'g/carry']);
 export const cannot = (g, op) => { const d = op.d || {}; return NEEDS_BODY.has(op.k) && !!g.enc && g.enc.phase === 'combat' && typeof d.key === 'string' && d.forced !== true && d.undo !== true && !!helpless(g, d.key); };
 /** Feet of speed a creature has lost: all of it when it is held (SRD: speed 0). */
-export const slowed = (g, k) => condsIn(g, k).some(c => HELD.includes(c)) ? 1000 : stanceOf(g, k).slow ? 10 : 0;
+export const slowed = (g, k) => condsIn(g, k).some(c => HELD.includes(c)) ? 1000 : lame(g, k) + (stanceOf(g, k).slow ? 10 : 0);
 export const noHealing = (g, k) => !!stanceOf(g, k).chill;
 /** Out cold in the rules' sense: Strength and Dexterity saves fail by themselves (SRD). */
 export const failsSave = (g, k) => condsIn(g, k).some(c => ['paralyzed', 'petrified', 'stunned', 'unconscious'].includes(c));
@@ -87,6 +91,7 @@ export function edges(g, key, target, why = '') {
   for (const c of ['blinded', 'paralyzed', 'petrified', 'restrained', 'stunned']) of(its, c, nameOf(g, target), adv); of(its, 'invisible', nameOf(g, target), dis);
   if ((it.prone || (!out(g, target) && its.includes('prone'))) && g.pos[key] && g.pos[target]) (gap(g.pos[key], g.pos[target]) <= 5 ? adv : dis).push(`${nameOf(g, target)} is prone${gap(g.pos[key], g.pos[target]) <= 5 ? '' : ', and not next to you'}`);
   if (me.prone || mine.includes('prone')) dis.push(`${nameOf(g, key)} is prone`);
+  if (tired(g, key) >= 3) dis.push(`${nameOf(g, key)} is exhausted`);
   if (me.mocked) dis.push(`${nameOf(g, key)} is stung by Vicious Mockery`);
   if (it.hide !== undefined) dis.push(`${nameOf(g, target)} is hidden`);
   return {adv, dis};

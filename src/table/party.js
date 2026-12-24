@@ -23,7 +23,7 @@ export const hexOf = s => { const h = hue(s), f = n => { const k = (n + h / 30) 
 export const cardFor = ch => {
   let d = null; try { d = host() && host().defenseOf && host().defenseOf(ch.id); } catch {}
   if (!d) { let ac = ch.ac; try { const a = (!ch.system || ch.system === '5e') && acOf(ch, null); if (a && Number.isFinite(a.ac)) ac = a.ac; } catch {} d = { ac, speed: speedOf(ch) }; }
-  return publicCard(ch, { ac: d.ac, hp: ch.hp && { cur: ch.hp.cur ?? ch.hp.max, max: ch.hp.max }, conds: ch.conditions, pp: passivePerception(ch), speed: d.speed, init: initiativeBonus(ch) });
+  return publicCard(ch, { ac: d.ac, hp: ch.hp && { cur: ch.hp.cur ?? ch.hp.max, max: ch.hp.max }, conds: ch.conditions, pp: passivePerception(ch), speed: d.speed, init: initiativeBonus(ch), exh: (ch.conditions || []).some(c => /^exhausted/i.test(c)) ? ch.exhaustion || 1 : 0 });
 };
 
 /* ---- pure ---- */

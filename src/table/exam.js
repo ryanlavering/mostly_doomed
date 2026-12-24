@@ -10,11 +10,11 @@ const nameOf = (g, k) => k[0] === 'c' ? (((Object.values(g.cards).find(c => c.ca
 const itemOf = (g, id) => (g.loot || []).find(l => l.id === id);
 const mineKey = (g, me, k) => k[0] === 'c' && !!g.cards[me] && g.cards[me].card.cid === k.slice(2);
 
-/** d20 plus the character's skill bonus (0 when the sheet is not on this device). */
+/** d20 plus the character's skill bonus (0 when the sheet is not on this device). Poisoned or exhausted: disadvantage, the lower of two (SRD). */
 export function rollCheck(bag, key, skill, rng = Math.random) {
   const ch = ((bag && bag.characters) || []).find(c => c.id === key.slice(2));
   let bonus = 0; try { bonus = ch ? skillBonus(ch, skill) || 0 : 0; } catch {}
-  const d20 = 1 + Math.floor(rng() * 20);
+  const one = () => 1 + Math.floor(rng() * 20), first = one(), d20 = ch && (ch.conditions || []).some(c => /^(poisoned|exhausted)/i.test(String((c && c.name) || c))) ? Math.min(first, one()) : first;
   return { total: d20 + bonus, d20, bonus };
 }
 
