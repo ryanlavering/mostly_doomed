@@ -101,7 +101,8 @@ test('a solo adventure on a phone, start to end, with a reload in the middle', a
   await expect.poll(() => page.evaluate(() => !window.__pdTable.view().game.award && window.__pd.charOps.list().some(c => c.xp > 0)), { timeout: 30000 }).toBe(true);
   // wrap up: rest, level up in the characters panel, and back
   // bots take their own levels in Full auto, so the player takes one hero in hand first: that one's level waits for them, in Wrap up
-  const lead = await page.evaluate(() => { const o = window.__pd.charOps, c = o.list().find(x => !(x.death && x.death.dead)); window.__pdTable.submit('g/autoplay', { cid: c.id, on: false }); o.edit(c.id, { xp: 2700 }); window.__pd.save(); return c.id; });
+  // taking over also keeps the party here (table-onward.spec)
+  const lead = await page.evaluate(() => { const o = window.__pd.charOps, tb = window.__pdTable, down = tb.view().game.dying || {}, c = o.list().find(x => !(x.death && x.death.dead) && !down['c:' + x.id]); tb.submit('g/autoplay', { cid: c.id, on: false }); o.edit(c.id, { xp: 2700 }); window.__pd.save(); return c.id; });
   // the party may already be on its next adventure: what still stands there runs, and Wrap up is offered again
   const wrapUp = page.locator('#tabledrawer [data-now]').getByRole('button', { name: 'Wrap up', exact: true });
   await expect.poll(async () => { await page.evaluate(() => { const t = window.__pdTable, e = t.view().game.enc; if (e && e.phase === 'combat') for (const k of e.order.filter(k => k[0] === 'm' && !e.down[k])) t.submit('g/down', { key: k, fled: true }); }); return wrapUp.isVisible(); }, { timeout: 60000 }).toBe(true);

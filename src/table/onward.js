@@ -20,6 +20,8 @@ let left = '', rested = '';   // the place just left, for the curtain
 let mem = fresh('');
 const going = t => { try { return localStorage.getItem(KEY(t)) || ''; } catch { return ''; } };
 const setGoing = (t, v) => { try { v ? localStorage.setItem(KEY(t), v) : localStorage.removeItem(KEY(t)); } catch {} };
+const AUTO = 'auto|';   // set in front of the key when nobody was asked: such a walk stops when somebody takes a character in hand or wants to decide
+const unasked = (t, g) => decideMode(t) === 'auto' && !Object.values(g.cards || {}).some(c => !c.away && !c.bot);   // a character you play yourself is not walked away
 /** What the party knows of this place: a question is asked once for each. */
 export const placeKey = g => `onward:${(g.map && g.map.label) || ''}:${g.combats | 0}:${knownOf(g)}`;
 const party = g => Object.keys(g.pos || {}).filter(k => k[0] === 'c');
@@ -78,11 +80,12 @@ export function tickOnward(t, g, solo, rngFor = null, now = Date.now()) {
   if (!solo) return;
   const key = placeKey(g), told = toldOnward(); if (told) setGoing(t, told); const on = told || going(t);
   if (on) {
+    if (on.startsWith(AUTO) && !unasked(t, g)) { const shut = mem.veil; setGoing(t, ''); mem = fresh(room); if (shut) openVeil(); for (const q of (g.enc && g.enc.queue) || []) if (q.key[0] === 'c') t.submit('g/unqueue', { id: q.id }); return; }   // taken over on the way out: the party stays
     if (g.halt || waits(t) || undoPending()) return;
-    if (on !== key || !g.enc || g.enc.phase !== 'free' || g.enc.defeat) { setGoing(t, ''); mem = fresh(room); return; }   // something new on the way out: that comes first
+    if ((on.startsWith(AUTO) ? on.slice(AUTO.length) : on) !== key || !g.enc || g.enc.phase !== 'free' || g.enc.defeat) { setGoing(t, ''); mem = fresh(room); return; }   // something new on the way out: that comes first
     return walk(t, g, now, rngFor);
   }
   if (!done(t, g, now) || waits(t)) return;
   if (decides(t)) return askOnward(t, key, party(g)[0]);
-  if (decideMode(t) === 'auto' && !Object.values(g.cards || {}).some(c => !c.away && !c.bot)) setGoing(t, key);   // a character you play yourself is not walked away
+  if (unasked(t, g)) setGoing(t, AUTO + key);
 }

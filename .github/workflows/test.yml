@@ -23,6 +23,7 @@ jobs:
       HOME: /root
     steps:
       - uses: actions/checkout@v5
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"   # the container's user does not own the checkout; pages-build.spec asks git for the commit
       - run: npm ci
       - run: npx playwright test --project=fast --shard=${{ matrix.shard }}/8
       - uses: actions/upload-artifact@v5
