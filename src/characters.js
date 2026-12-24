@@ -36,6 +36,9 @@ const SKILLS_5E = { acrobatics: 'dex', 'animal handling': 'wis', arcana: 'int', 
 const XP_5E = [0, 300, 900, 2700, 6500, 14000, 23000, 34000, 48000, 64000, 85000, 100000, 120000, 140000, 165000, 195000, 225000, 265000, 305000, 355000];
 export const ASI_LEVELS_5E = [4, 8, 12, 16, 19];
 
+/** The rule set of a character, or a table, that does not say (docs/design/rule-sets.md). */
+export const DEFAULT_RULES = '5e';
+export const rulesOf = x => (x && x.system) || DEFAULT_RULES;
 export const SHEETS = { '5e': { name: 'Dungeons & Dragons 5e', abilities: ABILITIES, skills: SKILLS_5E, saves: ABILITIES, xp: XP_5E, maxLevel: 20, asiLevels: ASI_LEVELS_5E } };
 /* Standard 5e class rules (owner 2026-12-11, "Standard rules" switch): hit die, the two saves the class fixes, and how many skills come from which list.
    skills:null means any skill. Background and species add a little more, so the rules allow BACKGROUND_EXTRA skills from outside the class list and one extra save. */

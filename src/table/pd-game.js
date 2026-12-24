@@ -1,5 +1,6 @@
 /* v5.1 game module for game_table (seam: {id, init, reduce(g, op, ctx), onLeave}). Design: docs/design/v5.1-table.md.
    Everything here is public to every member: private data never becomes an op (see project.js). */
+import { DEFAULT_RULES } from '../characters.js';
 import {noteStep, reduceUnstep} from './unstep.js';
 import { reducePause } from './pause.js';
 import { decode, seen } from '../map/grid.js';
@@ -53,6 +54,8 @@ const freshUse = (g, key) => { const u = g.use[key], tid = tidOf(g); return u &&
 const owns = (g, a, key) => key[0] === 'c' && g.cards[a] && g.cards[a].card.cid === key.slice(2);
 const PACE_IDS = ['fast', 'normal', 'slow'];
 export const CHECK_SKILLS = ['perception', 'investigation', 'medicine', 'insight', 'survival'];
+/** Only characters of the table's rule set can join it. */
+const ofRules = (g, card) => (card.rules || DEFAULT_RULES) === (g.rules || DEFAULT_RULES);
 export const game = {
   id: 'pretty-dice',
   /** PD-348.7: leaving as the DM strands the table (the map and hidden monsters are on this device); say so and point at the handoff. */
@@ -109,8 +112,10 @@ export const game = {
     switch (op.k) {
       case 'g/dm':   // the DM (default: the host) hands the role to an active member
         return a === dm && ctx.isActive(d.to) ? {...g, dm: d.to} : g;
+      case 'g/rules':   // the rule set of this game (docs/design/rule-sets.md): the DM, once, before anybody is in it
+        return a === dm && !g.rules && !g.map && !Object.keys(g.cards).length && typeof d.id === 'string' && /^[\w-]{1,20}$/.test(d.id) ? {...g, rules: d.id} : g;
       case 'g/card': {   // own public card only
-        if (!isObj(d.card)) return g;
+        if (!isObj(d.card) || !ofRules(g, d.card)) return g;
         const cid = d.card.cid;   // a character belongs to the first member to publish it; a second claimant is ignored until the holder leaves (JC-11: the DM confirms a takeover with g/claim)
         if (cid && Object.entries(g.cards).some(([u, c]) => u !== a && !c.away && c.card.cid === cid)) return g;
         if (cid && g.released[cid] && g.released[cid] !== a) return g;   // released by the DM to a named claimant only
@@ -220,7 +225,7 @@ export const game = {
         return tell({...g, exams: g.exams.filter(x => x.item !== l.id), loot: g.loot.filter(q => q !== l), found: [...g.found, {id: l.id, kind: l.kind, label: l.label, by: who, ...(l.kind === 'npc' && vitals(l).hp.cur < 1 ? {out: true} : {})}].slice(-20), ...(l.kind === 'loot' && who ? {fx: [...g.fx, {id: a + ':' + op.s, key, kind: 'item', n: 1, label: l.label}].slice(-30)} : {})}, null, {k: 'loot', ...(who ? {a: key, w: what} : {w: `The DM ${what}`})});   // the taker's own device puts it on the sheet (loot.js)
       }
       case 'g/share': {   // PD-332: a member offers one of their bag characters to the table (a public card, nothing private); the DM can seat it
-        if (!isObj(d.card) || !d.card.cid) return g;
+        if (!isObj(d.card) || !d.card.cid || !ofRules(g, d.card)) return g;
         const cid = String(d.card.cid).slice(0, 40), cur = g.pool[cid];
         if (cur && cur.a !== a) return g;
         if (!cur && Object.keys(g.pool).length >= 30) return g;
@@ -232,7 +237,7 @@ export const game = {
         const {[cid]: _p, ...pool} = g.pool; return {...g, pool};
       }
       case 'g/seat': {   // PD-342: the DM adds a character to the party with no member behind it; `bot` says whether a bot plays it (changeable later with g/autoplay)
-        if (a !== dm || !isObj(d.card) || !d.card.cid) return g;
+        if (a !== dm || !isObj(d.card) || !d.card.cid || !ofRules(g, d.card)) return g;
         const id = 'bot:' + String(d.card.cid).slice(0, 30);
         if (Object.values(g.cards).some(c => !c.away && c.card.cid === d.card.cid) && !g.cards[id]) return g;
         return {...g, cards: {...g.cards, [id]: {card: cleanCard(d.card), away: false, seat: true, ...(d.bot === false ? {} : {bot: true}), token: g.cards[id] ? g.cards[id].token : cleanToken(d.token) || undefined}}};

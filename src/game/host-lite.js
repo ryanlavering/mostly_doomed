@@ -66,7 +66,7 @@ export function createHost({ panel, listView=null, sheetTop=null }){
     throwAttack:(cid,key,o)=>Promise.resolve(pd.rollAttack(cid,key,o)),
     showSheet:(id,view='sheet')=>{ if(!chars.ops.find(id)) return false; select(id); panel.open(); chars.go('sheet',id); if(view!=='sheet') chars.go(view,id); return true; },
     playAs:id=>{ if(bag.active.character===id||!chars.ops.find(id)||panel.isOpen()) return false; select(id); return true; },
-    newCharacter:()=>new Promise(res=>{ const id=chars.ops.create('New character','5e'); panel.open(); chars.go('create',id); const t=setInterval(()=>{ if(!panel.isOpen()){ clearInterval(t); res(chars.ops.find(id)?id:null); } },400); }),
+    newCharacter:system=>new Promise(res=>{ const id=chars.ops.create('New character',system||undefined); panel.open(); chars.go('create',id); const t=setInterval(()=>{ if(!panel.isOpen()){ clearInterval(t); res(chars.ops.find(id)?id:null); } },400); }),
   };
   window.__pd=pd;
   installHostApi({pd,getBag:()=>bag,save,ops:()=>chars.ops,allPacks,packRef,monsterByName,initOps,rowChar,rowHpOf,sheetRoll,castFromList,addLog,root:()=>panel.root,render:()=>chars.render(),random:()=>random()});

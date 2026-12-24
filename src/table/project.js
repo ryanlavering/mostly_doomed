@@ -1,5 +1,6 @@
 /* v5.1 projection (docs/design/v5.1-table.md): the only functions that turn private state into what the table may see.
    Allow-lists, not deny-lists: a new private field cannot leak because nothing copies it unless named here. */
+import { rulesOf, DEFAULT_RULES } from '../characters.js';
 export const BANDS = ['healthy', 'bloodied', 'critical', 'defeated'];
 /** Fixed thresholds (sessions-and-table-state.md): healthy > 50%, bloodied <= 50%, critical <= 25%, 0 defeated. */
 export function bandOf(hp, dead) {
@@ -33,11 +34,12 @@ export function publicCard(ch, derived = {}) {
   return {
     cid: str(ch && ch.id, 40), name: str(ch && ch.name, 40), species: str(ch && ch.species, 30), cls: str(ch && ch.class, 30), level: int(ch && ch.level, 1, 20, 1),
     ac: int(derived.ac, 0, 40), hp: derived.hp ? {cur: int(derived.hp.cur, -9999, 9999, 0), max: int(derived.hp.max, 1, 9999, 1)} : null,
+    ...(rulesOf(ch) !== DEFAULT_RULES ? {rules: str(rulesOf(ch), 20)} : {}),   // said only when it is not the default, as g.rules
     conds: Array.isArray(derived.conds) ? derived.conds.slice(0, 12).map(c => str(c, 24)) : [], pp: int(derived.pp, 0, 40), speed: int(derived.speed, 0, 120, 30), init: int(derived.init, -10, 30, 0)
   };
 }
 /** The reducer's own allow-list for a published card (a client may send extra fields; they are never stored). */
-export const cleanCard = c => publicCard({id: c.cid, name: c.name, species: c.species, class: c.cls, level: c.level}, {ac: c.ac, hp: c.hp, conds: c.conds, pp: c.pp, speed: c.speed, init: c.init});
+export const cleanCard = c => publicCard({id: c.cid, name: c.name, species: c.species, class: c.cls, level: c.level, system: c.rules}, {ac: c.ac, hp: c.hp, conds: c.conds, pp: c.pp, speed: c.speed, init: c.init});
 /** A long notation (a word die's list, magic8) is cut with an ellipsis, never silently mid-word (PD-294.11). */
 const shortNotation = n => { const t = String(n == null ? '' : n); return t.length <= 40 ? t : t.slice(0, 39) + '…'; };
 /** A roll log entry to a public roll event, or null when secret. */
