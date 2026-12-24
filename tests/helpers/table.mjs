@@ -60,6 +60,13 @@ export async function closeSheet(page) { const x = page.locator('#tabledrawer .h
 /** Open the sheet that holds what a folded More section held (party, tools, tracker, rolls, device, shown, snaps). */
 export async function openMore(page, id) { return openSheet(page, SHEET_OF[id] || id); }
 
+/** A table of one on this device, without the New game steps (play-flow.spec.mjs walks those): the start screen goes, the map's home is up. */
+export async function justMe(page, name = 'Me') {
+  await page.evaluate(async name => { const t = window.__pdTable; await t.start(name); }, name);
+  await until(page, () => window.__pdTable.view().ready);
+  await page.evaluate(() => { const t = window.__pdTable; localStorage.setItem('md.party.solo.' + t.meta.roomId, '1'); t.emit('state'); });
+  await expect(page.locator('#tabledrawer [data-home]')).toBeVisible();
+}
 /** A character of mine (the first, or `cid`) becomes a seat in the party, played by a bot. The party screen itself: play-flow.spec.mjs, play-cards.spec.mjs. */
 export async function seatMine(page, cid) {
   await page.evaluate(async cid => {
