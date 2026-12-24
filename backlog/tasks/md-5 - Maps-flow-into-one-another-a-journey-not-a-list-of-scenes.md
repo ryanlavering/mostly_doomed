@@ -30,7 +30,9 @@ So the way taken matters as much as the place: each place lists what can lie pas
 | Cave, mine | cave, mine, or out into the open | deeper cave, crypt | the open country, or a cellar |
 | Ruined keep | open country | dungeon, crypt, cave | tower |
 
-A test walks thousands of random journeys and finds no step that is not in the table, and no place with nowhere to go.
+One exception (owner, 2026-12-23): "that rule is allowed to be broken if the map grows into itself. It just becomes canon in that game." The table is asked only when a new map is made. When a way leads to a spot on the grid where a map already lies, the two are joined, whatever they are: that tavern does have a cave behind it now, and it stays so for the rest of that game.
+
+A test walks thousands of random journeys: every newly made map follows the table, every step outside it leads onto a map that was already there, the join holds from both sides, and no place has nowhere to go.
 
 What it needs:
 - For each place, the places its ways can lead to: outdoors to outdoors, a cave mouth, a street or a keep; a street to a tavern, a warehouse, a sewer or the open country; and so on. A tavern is only reached from a street.
