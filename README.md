@@ -47,7 +47,7 @@ Test runs take a machine-wide lock, shared with Pretty Dice's, so two runs do no
 
 Work is tracked in `backlog/` ([backlog.md](https://github.com/MrLesk/Backlog.md), prefix `md`). Older cards the owner still refers to by PD number: [docs/from-pretty-dice.md](docs/from-pretty-dice.md).
 
-Pushing `main` publishes it with GitHub Pages (`.github/workflows/pages.yml`, `scripts/build-pages.sh`).
+Pushing `main` publishes it with GitHub Pages (`.github/workflows/pages.yml`, `scripts/build-pages.sh`): a page of links at the site root, the newest build under `main/`, each release under its tag. The site shares its address with Pretty Dice, so the published page keeps its storage apart (`scripts/pages-head.py`). The test workflow is switched off in the repository's settings for now.
 
 ## Licences
 

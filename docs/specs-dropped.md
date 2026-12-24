@@ -49,7 +49,7 @@ The repository was split from Pretty Dice at `fa24cdf`, where the specs below st
 | `review-gaps` | players get no lag message | the lag monitor is the dice app's |
 | `sheet-death`, `sheet-slots` | the Undo and cast bar parts | see "Lost" |
 | `ux-scenarios` | the Pick up chip and Strip chips | mat and strip are the dice app's |
-| `characters-ui` | the card's AC, initiative and perception; the remembered bag tab | the game's card shows name, species, class, level and HP |
+| `characters-ui` | the card's initiative and perception; the remembered bag tab | the game's card shows other things (src/game/charcard.js, play-cards.spec.mjs) |
 | `characters-sheetroll` | the character log event pointing at its roll-log entry (`at`) | only rolls thrown on the mat set it; nothing reads it |
 | `table-bots-ui` | dragging the edge of the table pane to resize it | the table is the whole page |
 | `map-bg` | a map tap recorded as a cell step and replayed | the replay recorder is the dice app's |
@@ -58,7 +58,7 @@ The repository was split from Pretty Dice at `fa24cdf`, where the specs below st
 
 ## Test setup that changed for two pages
 
-Two game pages in one browser share one stored bag and table, where a dice app page and `play.html` did not quite: the DM's page reads the player's new character and seats it. A second page in a test now has its own storage (`ownStorage` in `tests/helpers/table.mjs`), as a second device would.
+Two game pages in one browser share one stored bag and table, where a dice app page and the old `play.html` did not quite: the DM's page reads the player's new character and seats it. A second page in a test now has its own storage (`ownStorage` in `tests/helpers/table.mjs`), as a second device would.
 
 ## Lost in the game (not a test matter; for the owner)
 
@@ -66,4 +66,3 @@ Two game pages in one browser share one stored bag and table, where a dice app p
 - The SRD 5.1 attribution is in `NOTICE.md` (published with the site) but on no screen.
 - No export, import or backup of characters.
 - No way to import a monster pack file of your own, or to search the packs as a reference.
-- The character list card shows only HP, not AC, initiative or perception.
