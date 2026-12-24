@@ -125,6 +125,10 @@ body.tablepage #charlist :is(.btn,.ch-chip,.ch-subtab,.ch-fold,.ch-back){min-hei
 body.tablepage #charlist .ch-back{min-width:44px}
 body.tablepage #charlist .ch-zap{width:44px;height:44px}
 body.tablepage #charlist :is(.ch-qs .ch-q[role=button]){min-height:44px;display:flex;align-items:center}
+/* the HP bar lies under the figures, not over them */
+body.tablepage #charlist .ch-q.hp{isolation:isolate}
+body.tablepage #charlist .ch-q.hp i{z-index:-1}
+body.tablepage #charlist span.ch-chip{display:inline-flex;align-items:center}
 body.tablepage #charlist :is(input:not([type=checkbox]):not([type=radio]),select){min-height:44px;font-size:16px}
 
 body.tablepage #charlist:has(.shd) .ch-bar .ch-t{font-size:0}
