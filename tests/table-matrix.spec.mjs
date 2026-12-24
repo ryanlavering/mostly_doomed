@@ -93,7 +93,7 @@ for (const cfg of Object.keys(CONFIGS)) {
       const key = 'c:' + await cid(b), meBefore = await b.evaluate(() => window.__pdTable.view().me);
       await b.reload(); await b.waitForFunction(() => window.__pd && window.__pd.bag);
       for (const x of [2, 3, 4]) await page.evaluate(([k, x]) => window.__pdTable.submit('g/move', { key: k, from: { x: x - 1, y: 1 }, path: [{ x, y: 1 }], forced: true }), [key, x]);   // moves made while the player page is away
-      await b.evaluate(() => import('/src/table/tablepane.js').then(m => m.toggleTable()));
+      await b.evaluate(() => import('/src/table/tablepane.js').then(m => m.toggleTable(true)));
       await until(b, () => window.__pdTable.view().ready);
       await until(b, k => { const g = window.__pdTable.view().game; return g.pos[k] && g.pos[k].x === 4; }, key);
       expect(await b.evaluate(() => window.__pdTable.view().me)).toBe(meBefore);

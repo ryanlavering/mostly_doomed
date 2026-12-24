@@ -55,7 +55,7 @@ test('DM-confirmed takeover of a character held by another online device', async
   await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
   const c = await context.newPage(); await ownStorage(c, 'dev2'); await c.goto(page.url()); await c.waitForFunction(() => window.__pd && window.__pd.bag);
   const meta = await page.evaluate(() => window.__pdTable.meta);
-  await c.evaluate(() => import('/src/table/tablepane.js').then(m => m.toggleTable()));
+  await expect(c.locator('#tabledrawer')).toBeVisible();   // the page opens the table itself; a toggle here closed it again on a fast start (GitHub, 2026-12-24)
   await c.evaluate(async m => { const t = window.__pdTable; t.meta = m; await t.enter(); }, meta);
   await until(c, () => window.__pdTable.view().ready);
   await c.evaluate(() => window.__pdTable.submit('join', { name: 'Cy' }));

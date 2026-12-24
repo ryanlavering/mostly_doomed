@@ -41,7 +41,7 @@ test('a player who joins mid-encounter sees the current tracker and party; phone
   const c = await context.newPage(); await c.setViewportSize({ width: 390, height: 844 });
   await c.goto(page.url()); await c.waitForFunction(() => window.__pd && window.__pd.bag);
   const meta = await page.evaluate(() => window.__pdTable.meta);
-  await c.evaluate(() => import('/src/table/tablepane.js').then(m => m.toggleTable()));
+  await c.evaluate(() => import('/src/table/tablepane.js').then(m => m.toggleTable(true)));
   await c.evaluate(async m => { const t = window.__pdTable; t.meta = m; await t.enter(); }, meta);
   await until(c, () => window.__pdTable.view().ready);
   await c.evaluate(() => window.__pdTable.submit('join', { name: 'Cy' }));

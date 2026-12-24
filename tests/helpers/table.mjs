@@ -4,7 +4,7 @@ export const until = (page, fn, arg) => page.waitForFunction(fn, arg, { timeout:
 /** PD-466: a test that watches a "Just me" game play itself chooses Full auto: in the other settings play waits at big moments. */
 export const fullAuto = page => page.evaluate(() => localStorage.setItem('md.table.decide.' + window.__pdTable.meta.roomId, 'auto'));
 /** The table, mounted as the page's own (the game mounts it at boot; this is what a second caller gets). */
-export async function openTable(page) { await page.evaluate(() => import('/src/table/tablepane.js').then(m => m.toggleTable())); await expect(page.locator('#tabledrawer')).toBeVisible(); }
+export async function openTable(page) { await page.evaluate(() => import('/src/table/tablepane.js').then(m => m.toggleTable(true))); await expect(page.locator('#tabledrawer')).toBeVisible(); }
 /** Another page of one browser context as another device: what the game stores (characters, the table) is its own. */
 export const ownStorage = (page, tag) => page.addInitScript(tag => { const S = Storage.prototype, m = k => /^(mostlydoomed|md\.|game_table)/.test(k) ? k + '#' + tag : k; for (const f of ['getItem', 'setItem', 'removeItem']) { const real = S[f]; S[f] = function (k, ...a) { return real.call(this, this === localStorage ? m(String(k)) : k, ...a); }; } }, tag);
 export async function twoPlayers(app, page, context) {
