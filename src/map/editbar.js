@@ -60,7 +60,7 @@ const CSS = `#tabledrawer [data-editmap]{position:fixed;top:0;right:0;bottom:0;w
 #tabledrawer .esheet .head{flex:none;display:flex;align-items:center;padding:6px 6px 2px 12px}#tabledrawer .esheet h2{flex:1;margin:0;font-size:18px}#tabledrawer [data-editmap] .esheet .head button{width:44px;height:44px;background:none;border:0;font-size:22px}
 #tabledrawer .esheet .body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:2px 12px calc(12px + env(safe-area-inset-bottom,0px))}
 #tabledrawer .esheet .row{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px;align-items:center}#tabledrawer .esheet select,#tabledrawer .esheet input[type=text]{flex:1 1 9em;width:auto;min-width:0;min-height:42px}#tabledrawer [data-editmap] .esheet button{min-height:44px;padding:0 12px}
-#tabledrawer .esheet.down{visibility:hidden;pointer-events:none}#tabledrawer .everveil{position:absolute;inset:0;width:100%;border:0;border-radius:0;background:#0005;z-index:1;margin:0}
+#tabledrawer .esheet.down{visibility:hidden;pointer-events:none}#tabledrawer [data-editmap] button.everveil{position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:0;background:#0005;z-index:1;margin:0}
 #tabledrawer .esheet h3{margin:10px 0 4px;font-size:14px;color:var(--gt-mut)}#tabledrawer .esheet p{margin:0 0 8px}`;
 function style() { if (typeof document === 'undefined' || document.getElementById('editbar-css')) return; const e = document.createElement('style'); e.id = 'editbar-css'; e.textContent = CSS + FOLD_CSS; document.head.append(e); }
 const svg = inner => { const s = document.createElement('span'); s.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${inner}</svg>`; return s.firstChild; };
