@@ -12,8 +12,10 @@ import { deathOf } from '../characters.js';
 import { renderMap, refitMap, publishMap, revealDue, autoReveal, resolveDoors, bgWhisper, exportLocal, importLocal, loadLocal, hiddenRowsOf, clearLocal, syncRoom, monsterWithheld, noteWithheld, mapNote, creep, lurkRoll, lurkTick, } from '../map/mappane.js';
 import { playerViewOn } from '../map/layers.js';
 import { isEditing } from '../map/editmode.js';   // PD-458
-import { renderSceneRoll, sceneDone, SCENE_CSS } from './scenepane.js';
+import { renderSceneRoll, sceneDone, sceneRolls, SCENE_CSS } from './scenepane.js';
 import { tickOnward } from './onward.js';
+import { seenShare } from './sweep.js';
+import { waitK } from '../map/walk.js';
 import { renderEnc, encRules, renderFx, renderDoors, rollInitiative, tickEntry, tickTracker, autopilotOn, nextMapRow } from './encpane.js';
 import { renderXp, tickFx, tickAward, tickLevels } from './xppane.js';
 import { tickLoot } from './loot.js';
@@ -360,16 +362,19 @@ function tick() {
   tickAllow(table, g, me, dm === me);   // PD-425
   tickUndo(table, g, me);   // PD-464
   tickHits(table, g, dm === me, pd());   // P17-1
-  tickBots(table, g, pd(), last.bots = last.bots || {}, { autoMonsters: autopilotOn(g), solo: dm === me && soloNow(), mat: !(table.view().members || []).some(m => !m.me && m.online), creep: (g1, k) => creep(table, g1, k), rolled: k => lurkRoll(table.view().game, k), say: (n, own, ev) => { mapNote(n, { quiet: true }); if (dm === me && g.enc && !own) table.submit('g/elog', { text: n, ...(ev !== undefined ? { ev } : {}) }); } });   // PD-342: a character flagged as bot-played is played by the device that holds it (its player's, or the DM's for a seat); the DM device plays monsters
+  tickBots(table, g, pd(), last.bots = last.bots || {}, { autoMonsters: autopilotOn(g), fought: g1 => (g1.bodies || []).length > 0 || (sceneRolls(table).from !== undefined && (g1.combats | 0) > sceneRolls(table).from), share: g1 => seenShare(loadLocal(table), g1.map), solo: dm === me && soloNow(), mat: !(table.view().members || []).some(m => !m.me && m.online), creep: (g1, k) => creep(table, g1, k), rolled: k => lurkRoll(table.view().game, k), say: (n, own, ev) => { mapNote(n, { quiet: true }); if (dm === me && g.enc && !own) table.submit('g/elog', { text: n, ...(ev !== undefined ? { ev } : {}) }); } });   // PD-342: a character flagged as bot-played is played by the device that holds it (its player's, or the DM's for a seat); the DM device plays monsters
   if (dm === me) tickOnward(table, table.view().game, soloNow(), page && page.scene ? page.scene.rng : null);   // nothing new for three rounds: on to the next scene
   if (!g.halt) tickBurst(table, g, dm === me, pd());   // PD-371
   tickCast(table, table.view().game, me, dm === me, pd(), x => { const lm = loadLocal(table); return lm && lm.staged ? areaTargets(x, lm.staged).map(k => k.slice(2)) : []; });   // PD-465
   if (dm === me && !decides(table)) tickAward(table, g, soloNow());   // PD-452
   if (dm === me && soloNow() && !decides(table)) tickLevels(table, table.view().game, pd());
   tickFx(table, g, me, dm === me, pd()); tickRest(table, g, me, dm === me, pd()); tickLoot(table, g, me, dm === me, pd());   // PD-360: XP for characters this device holds without a person
+  { const g = table.view().game;   // as it is now: what the bots queued a moment ago sets off at once
   if (dm === me && !g.halt && g.enc && g.enc.phase === 'free' && g.enc.queue.length && !dmCall(g, dm) && !waits(table) && LS('pd.table.autorelease') !== '0') {   // PD-342: a bot's queued move is released for the DM (a person's is the DM's to release)
-    const q = g.enc.queue.find(x => !x.hold && (!g.allow || x.a === dm || Object.values(g.cards).some(c => !c.away && c.bot && 'c:' + c.card.cid === x.key))) || g.enc.queue[0], e = Object.values(g.cards).find(c => !c.away && 'c:' + c.card.cid === q.key);
-    if (e && (e.bot || (g.allow && q.a === dm)) && last.rel !== q.id) { last.rel = q.id; setTimeout(() => { try { if (waits(table)) { last.rel = null; return; } const cur = table.view().game; if (cur.enc && cur.enc.queue.some(x => x.id === q.id)) table.submit('g/qgo', { id: q.id }); } catch {} }, 600); }
+    const byBot = x => Object.values(g.cards).some(c => !c.away && c.bot && 'c:' + c.card.cid === x.key), crew = Object.values(g.cards).every(c => c.away || c.bot), rel = last.rel || (last.rel = new Set());   // MD-40: a party of only bots has nobody to wait for: they set out together, one just behind the other
+    const q0 = g.enc.queue.find(x => !x.hold && (!g.allow || x.a === dm || byBot(x))) || g.enc.queue[0], go = crew ? g.enc.queue.filter(x => !x.hold && byBot(x)) : [q0].filter(q => byBot(q) || (Object.values(g.cards).some(c => !c.away && 'c:' + c.card.cid === q.key) && g.allow && q.a === dm));
+    go.filter(q => !rel.has(q.id)).forEach((q, i) => { rel.add(q.id); setTimeout(() => { try { if (waits(table)) { rel.delete(q.id); return; } const cur = table.view().game; if (cur.enc && cur.enc.queue.some(x => x.id === q.id)) table.submit('g/qgo', { id: q.id }); } catch {} rel.delete(q.id); }, crew ? 40 + 90 * i * waitK(g) : 600 * waitK(g)); });
+  }
   }
   sendHome(table, dm === me, pd());   // the bots' sheets that came with the DM role go when it does (P29-3)
   if (dm === me) for (const [id, c] of Object.entries(g.cards)) if (c.seat && !c.away) {   // run-1 F5: a seat held by this device is republished when its HP or conditions change, so the table, the strip and snapshots see them (they were frozen at the moment of seating)
@@ -479,6 +484,7 @@ export function toggleTable(force) {
     wireWhispers(table); window.__pdTable = table; table.pdInbox = inbox;   // tests read the private inbox
     if (drawer.start) { drawer.was = table.active; let inside = false; try { inside = sessionStorage.getItem(IN_KEY) === '1'; } catch {} drawer.atStart = !table.active || !inside; table.on('state', watchStart); watchStart(); }
     if (onePageOn(location.search)) watchPages(table, { away: awayNote, back: awayDone });
+    setInterval(() => { try { if (timer && !document.hidden && table.active && waitK(table.view().game) < .5) tick(); } catch {} }, 170);   // MD-42: Ludicrous does not wait for the ordinary round of looking
     timer = setInterval(() => { watchStart(); if (drawer.menu && !drawer.start) drawer.menu.hidden = !!(table.active || (table.view && table.view().ready)); tick(); const lb = drawer.lanbox; if (!root.querySelector('[data-home]')) { if (lb && lb.parentNode !== drawer) drawer.insertBefore(lb, drawer.start ? drawer.start.el : drawer.menu); if (sheetId()) dropHome(); } if (lb) { const v = table.view(); lb.hidden = !!(table.active && v && v.me && !v.iAmHost) || !!(drawer.solo && table.active && !(v.members || []).some(m => !m.me)); if (!table.active && drawer.solo && !(drawer.start ? drawer.start.el.hidden : drawer.menu.hidden) && drawer.wasOn) drawer.solo = false; drawer.wasOn = !!table.active; }   /* only the host makes invite links */ const b = document.getElementById('partybtn'); if (b) { if (table.active) b.dataset.live = '1'; else delete b.dataset.live; } }, POLL_MS);
     drawer.hidden = false; if (!page) document.body.classList.add('tableopen'); return table;
   }

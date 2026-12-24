@@ -39,6 +39,7 @@ test('bots answer to one explorer, or to the character the DM plays by hand', ()
 
 test('the DM sets the bot speed; nobody else can, and an older table plays at Normal', () => {
   const T = table({ enc: free }); T.t.submit('g/mode', { pace: 'slow' }); expect(paceOf(T.g())).toBe(PACES.slow); expect(T.g().mode.move).toBe('turn');
+  for (const [fast, slow] of [['faster', 'fast'], ['ludicrous', 'faster']]) { T.t.submit('g/mode', { pace: fast }); expect(paceOf(T.g())).toBe(PACES[fast]); expect(PACES[fast].start).toBeLessThan(PACES[slow].start); expect(PACES[fast].step).toBeLessThan(PACES[slow].step); } T.t.submit('g/mode', { pace: 'slow' });   // MD-42
   T.t.submit('g/mode', { pace: 'warp' }); expect(T.g().mode.pace).toBe('slow');
   expect(game.reduce(T.g(), { k: 'g/mode', d: { pace: 'fast' }, a: 'p1', s: 99 }, { host: 'dm', isActive: () => true }).mode.pace).toBe('slow');
   expect(paceOf({ mode: { move: 'turn', diag: '555' } })).toBe(PACES.normal);

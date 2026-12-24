@@ -54,7 +54,7 @@ function rollEvent(g, uid, r, dm) {
 }
 const freshUse = (g, key) => { const u = g.use[key], tid = tidOf(g); return u && u.tid === tid ? u : {tid, ft: 0, dash: false, dis: false, diagN: 0}; };
 const owns = (g, a, key) => key[0] === 'c' && g.cards[a] && g.cards[a].card.cid === key.slice(2);
-const PACE_IDS = ['fast', 'normal', 'slow'];
+const PACE_IDS = ['ludicrous', 'faster', 'fast', 'normal', 'slow'];
 export const CHECK_SKILLS = ['perception', 'investigation', 'medicine', 'insight', 'survival'];
 /** Only characters of the table's rule set can join it. */
 const ofRules = (g, card) => (card.rules || DEFAULT_RULES) === (g.rules || DEFAULT_RULES);

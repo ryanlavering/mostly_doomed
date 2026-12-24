@@ -15,12 +15,13 @@ import { dmCall } from './allow.js';
 import { areaFor } from './burst.js';
 import { newMem, freeMove, exploreWho, bodyPlan } from './botfree.js';
 import { openBodies, searchWhy } from './bodies.js';
+import { sweepPlan, rallyPlan, walkTo, SEEN_ENOUGH, LAST_MOVES } from './sweep.js';
 import { activeKey, isMonsterKey, tidOf, settled, combatants, isOut, reactionSpent, isLost } from './encounter.js';
 import { reactorsFor } from './pd-game.js';
 import { provokes } from '../map/oa.js';
 import { noted } from './events.js';
 import { motionMode, busyMs, note as noteMotion, awaitDice, landed } from '../map/motion.js';
-import { paceK, BREATH_START, BREATH_MS, ACTION_MS, SHAKE_MS, LUNGE_MS } from '../map/walk.js';
+import { paceK, waitK, BREATH_START, BREATH_MS, ACTION_MS, SHAKE_MS, LUNGE_MS } from '../map/walk.js';
 
 export const rollDice = (expr, rng = Math.random) => { const m = /^\s*(\d+)d(\d+)\s*([+-]\s*\d+)?\s*$/.exec(String(expr || '')); if (!m) return Math.max(1, Math.floor(+expr) || 1); let t = +(m[3] || '0').replace(/\s/g, ''); for (let i = 0; i < +m[1]; i++) t += 1 + Math.floor(rng() * +m[2]); return Math.max(0, t); };
 /** A critical hit rolls the damage dice twice; the bonus counts once (SRD). */
@@ -96,7 +97,7 @@ export function hurt(g, k, dmg, pd, t, isDM, crit = false) {
 }
 
 /** How fast bots play, the DM's choice for the table (g.mode.pace): `start` = the wait before a turn, `step` = the wait after each step of it, in ms. */
-export const PACES = { fast: { start: 700, step: 300 }, normal: { start: 1200, step: 1500 }, slow: { start: 2500, step: 3500 } };
+export const PACES = { ludicrous: { start: 100, step: 60 }, faster: { start: 350, step: 150 }, fast: { start: 700, step: 300 }, normal: { start: 1200, step: 1500 }, slow: { start: 2500, step: 3500 } };
 export const paceOf = g => PACES[g && g.mode && g.mode.pace] || PACES.normal;
 /** PD-455: while tokens are seen to move, a turn is timed to six seconds: the wait after a step is what it takes to watch it (dice thrown on the mat were the action already). Else the plain step. */
 function stepWait(t, key, kind, step, diced) {
@@ -231,7 +232,7 @@ function* turnSteps(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, st
       const at = s.at || me.attacks.find(a => a.key === s.attack) || me.attacks[0], ac = acOfKey(g, s.target, pd);
       const toss = () => { if (key[0] === 'c' && at.thrown && !at.ranged && g.pos[s.target] && gap(pos, g.pos[s.target]) > (at.reach || 5) && /^atk:/.test(at.key)) { const r = doHand(t, key, 'drop', at.key.slice(4), pd, true); if (r.ok) say(`${name(key)}'s ${String(at.label || 'weapon').replace(/ attack.*$/i, '').toLowerCase()} is thrown and lies where it fell.`, { k: 'guard', a: key, w: `throws the ${String(at.label || 'weapon').replace(/ attack.*$/i, '').toLowerCase()}` }); } };   // PD-365: a thrown weapon leaves the hand
       let total, nat20 = false, nat1 = false, dmg, two = '';
-      const real = mat && !reaction && key[0] === 'c' && at.damageKey && pd.throwAttack;
+      const real = mat && waitK(g) === 1 && !reaction && key[0] === 'c' && at.damageKey && pd.throwAttack;
       function* roll(k, o) { if (!real) return pd.rollAttack(key.slice(2), k, o); const tid = tidOf(g), tag = key + '|' + tid; throwing.add(tag); try { return yield pd.throwAttack(key.slice(2), k, o); } finally { throwing.delete(tag); g = t.view().game; } }
       const ham = (!reaction || s.ready) && g.pos[s.target] ? hampered(pos, g.pos[s.target], at, foesOf(g, key).map(k => g.pos[k])) : '';   // long range, or shooting with a foe at your side (PD-370)
       const edge = edges({ ...g, pos: { ...g.pos, [key]: { ...g.pos[key], ...pos } } }, key, s.target, ham.replace('next to you', 'too close')), live = t.view().game, mv = (live.use || {})[key], tac = tacticsFor({ ...live, pos: { ...live.pos, [key]: { ...g.pos[key], ...pos } } }, key, s.target, at, me.tactics, !reaction && mv && mv.tid === tidOf(live) ? mv.run : null, k => !helpless(live, k)), adv = edge.adv.push(...tac.adv) > 0, dis = edge.dis.length > 0, why = [...edge.adv, ...edge.dis].join(', ');   // Dodge, Help, Hide (PD-413)
@@ -366,7 +367,7 @@ export function tickBots(t, g, pd, state, opts = {}) {
   rollBotSaves(t, g, pd, state, opts);
   { const seen = state.bites || (state.bites = {}), wait = (g.tpl || []).filter(x => x.on && x.save && isMonsterKey(x.by || '') && g.pos[x.on] && !isOut(g, x.on) && x.saves[x.on] === undefined && Date.now() - (seen[x.id] || (seen[x.id] = Date.now())) < (opts.biteWait ?? BITE_WAIT)); if (wait.length) return; }   // the save against a bite comes before the next turn; a card nobody answers does not stop the table (run 15, 008)
   { const v = t.view(), isDM = v.me === (g.dm || v.host), tid = tidOf(g), open = (g.oa || []).filter(o => o.tid === tid), hit = state.reacted || (state.reacted = {});
-    for (const o of open) if (!hit[o.id] && botKey(g, o.reactor, opts.autoMonsters, v.me, isDM)) { hit[o.id] = 1; setTimeout(() => { const g1 = t.view().game; if (waits(t)) { hit[o.id] = 0; return; } if ((g1.oa || []).some(x => x.id === o.id)) takeOA(t, g1, o, pd, opts); }, opts.delay ?? 700); }   // bots and autopilot monsters take theirs; a person is asked
+    for (const o of open) if (!hit[o.id] && botKey(g, o.reactor, opts.autoMonsters, v.me, isDM)) { hit[o.id] = 1; setTimeout(() => { const g1 = t.view().game; if (waits(t)) { hit[o.id] = 0; return; } if ((g1.oa || []).some(x => x.id === o.id)) takeOA(t, g1, o, pd, opts); }, opts.delay ?? 700 * waitK(g)); }   // bots and autopilot monsters take theirs; a person is asked
     for (const [key, h] of held) {
       if (h.tid !== tid || !g.pos[key]) { held.delete(key); continue; }   // the turn moved on (the mover fell, or the DM ended it)
       if (h.bot && !((entryOf(g, key) || [0, {}])[1] || {}).bot) { held.delete(key); state.done = ''; continue; }   // PD-461: taken over between two steps: the rest of the turn is the person's
@@ -375,7 +376,7 @@ export function tickBots(t, g, pd, state, opts = {}) {
       if (Date.now() < h.due || (motionMode() === 'full' && busyMs(t) > 0)) continue;
       const rd = h.moved && readyFor(g, key, k => reactionSpent(g, k));
       if (rd && (Date.now() - h.at < READY_WAIT || (decides(t) && !((entryOf(g, rd) || [0, { bot: true }])[1]).bot))) continue;   // someone readied an attack for this: a moment to use it, or to let it pass; PD-466: your own character waits for you
-      held.delete(key); const now0 = turnId(g); setTimeout(() => { const g1 = t.view().game; if (waits(t)) { held.set(key, h); return; } if (turnId(g1) === now0) playTurn(t, g1, key, pd, { ...h.opts, steps: h.rest, all: h.all }); }, h.oa ? opts.delay ?? 700 : 0);
+      held.delete(key); const now0 = turnId(g); setTimeout(() => { const g1 = t.view().game; if (waits(t)) { held.set(key, h); return; } if (turnId(g1) === now0) playTurn(t, g1, key, pd, { ...h.opts, steps: h.rest, all: h.all }); }, h.oa ? opts.delay ?? 700 * waitK(g) : 0);
     } }
   if (g.dying && g.dying[k]) return;   // a dying character's turn is its death save, rolled above
   const id = turnId(g);
@@ -392,12 +393,63 @@ function searchBodies(t, g, pd, state, mine, opts, now, rng) {
   const room = (t.meta && t.meta.roomId) || 'x', bodies = openBodies(g); if ((state.bodies || {}).room !== room) state.bodies = { room };
   const tried = state.bodies;
   if ((g.bodies || []).some(b => b.ask)) return true;   // waiting to hear what was there
-  for (const b of bodies) for (const k of mine) if (!tried['asked:' + b.id] && searchWhy(g, b, k) === '') { tried['asked:' + b.id] = 1; t.submit('g/search', { id: b.id, key: k }); return true; }
-  if (state.exploring || g.enc.queue.length || !(now - (state.quiet || now) > (opts.exploreAfter ?? 2500))) return bodies.some(b => !tried['asked:' + b.id] && (tried[b.id] || 0) < 8) && !!bodyPlan(g, mine, k => meOf(g, k, pd));
-  const plan = bodyPlan(g, mine, k => meOf(g, k, pd), new Set(bodies.filter(b => tried['asked:' + b.id] || (tried[b.id] || 0) >= 8).map(b => b.id))); if (!plan) return false;
-  tried[plan.id] = (tried[plan.id] || 0) + 1; state.exploring = true;
-  setTimeout(() => { state.exploring = false; state.quiet = Date.now(); try { const cur = t.view().game; if (!waits(t) && cur.enc && cur.enc.phase === 'free' && !cur.enc.queue.length) t.submit('g/queue', { key: plan.key, path: plan.path }); } catch (e) { console.warn('search', e); } }, 300 + Math.floor(rng() * 600));
+  const busy = new Set(); for (const b of bodies) for (const k of mine) if (!tried['asked:' + b.id] && !busy.has(k) && searchWhy(g, b, k) === '') { tried['asked:' + b.id] = 1; busy.add(k); t.submit('g/search', { id: b.id, key: k }); }
+  if (busy.size) return true;
+  if (state.exploring || g.enc.queue.length || (motionMode() === 'full' && busyMs(t) > 0) || !(now - (state.quiet || now) > (opts.exploreAfter ?? 2500))) return bodies.some(b => !tried['asked:' + b.id] && (tried[b.id] || 0) < 8) && !!bodyPlan(g, mine, k => meOf(g, k, pd));
+  const skip = new Set(bodies.filter(b => tried['asked:' + b.id] || (tried[b.id] || 0) >= 8).map(b => b.id)), plans = [], ends = new Set();
+  for (const free = [...mine]; free.length;) {   // MD-40: each of the fallen has its own searcher, all at once
+    const p = bodyPlan(g, free, k => meOf(g, k, pd), skip); if (!p) break;
+    skip.add(p.id); const e = p.path.at(-1), at = e.x + ',' + e.y; if (ends.has(at)) continue; ends.add(at); free.splice(free.indexOf(p.key), 1); tried[p.id] = (tried[p.id] || 0) + 1; plans.push(p);
+  }
+  if (!plans.length) return false;
+  state.exploring = true;
+  setTimeout(() => { state.exploring = false; state.quiet = Date.now(); try { const cur = t.view().game; if (!waits(t) && cur.enc && cur.enc.phase === 'free' && !cur.enc.queue.length) for (const p of plans) t.submit('g/queue', { key: p.key, path: p.path }); } catch (e) { console.warn('search', e); } }, (100 + Math.floor(rng() * 200)) * waitK(g));
   return true;
+}
+/** MD-41 (owner, 2026-12-23): after a fight the bots see to whoever is down before anything else: Cure Wounds or a healing potion (their own, or the fallen's) from beside them, Healing Word from where they stand. True while somebody is on the way or at it. */
+function tendFallen(t, g, pd, state, mine, opts, now, rng, isDM) {
+  const id = ((t.meta && t.meta.roomId) || 'x') + '|' + (g.combats | 0), s = state.tend && state.tend.id === id ? state.tend : (state.tend = { id, tries: {}, walks: {}, next: 0 });
+  const down = Object.entries(g.dying || {}).filter(([k, x]) => k[0] === 'c' && x.st !== 'dead' && g.pos[k] && (s.tries[k] || 0) < 3 && (s.walks[k] || 0) < 12 && !noHealing(g, k) && !(g.fx || []).some(f => f.key === k && f.kind === 'heal')).map(([k]) => k);
+  if (!down.length || !mine.length || !pd) return false;
+  const ways = [];
+  for (const target of down) {
+    const hp = hpNow(g, target, pd, t.view().me, isDM); if (hp && hp.cur > 0) return true;   // healed: on their feet in a moment
+    const p = g.pos[target], theirs = !!(pd.giveAwayPotion && pd.hasPotion && pd.hasPotion(target.slice(2)));
+    for (const key of mine) {
+      const me = meOf(g, key, pd), kind = me.heal ? 'heal' : theirs ? 'theirs' : me.potion && pd.giveAwayPotion ? 'give' : ''; if (!kind && !me.word) continue;
+      const w = kind ? walkTo(g, key, me, p, 1) : null; if (w) ways.push({ target, key, t: kind, w, cost: w.left + (kind === 'heal' ? 0 : 12) });
+      if (me.word && gap(g.pos[key], p) <= 60 && clear(g.map, g.pos[key], p)) ways.push({ target, key, t: 'word', w: { left: 0, path: [] }, cost: 9 });
+    }
+  }
+  const best = ways.sort((a, b) => a.cost - b.cost)[0]; if (!best) return false;
+  if (now < s.next || g.enc.queue.length || (motionMode() === 'full' && busyMs(t) > 0)) return true;
+  const { target, key } = best;
+  if (best.w.path.length) { s.walks[target] = (s.walks[target] || 0) + 1; s.next = now + 200 * waitK(g); t.submit('g/queue', { key, path: best.w.path }); return true; }
+  s.tries[target] = (s.tries[target] || 0) + 1; s.next = now + (opts.exploreAfter ?? 1200) * waitK(g);
+  const nm = k => ((entryOf(g, k) || [0, { card: {} }])[1].card || {}).name || 'Someone', say = (n, ev) => (opts.say || (() => {}))(n, false, ev);
+  if (best.t === 'theirs') { if ((pd.giveAwayPotion(target.slice(2)) || {}).ok) healNow(t, g, key, target, rollDice('2d4+2', rng), pd, `${nm(key)} gives ${nm(target)} the potion from their own pack`, '', say, isDM); return true; }
+  playTurn(t, g, key, pd, { rng, say: opts.say, steps: [{ t: best.t, target }] }); return true;
+}
+/** MD-40: one round of the search after a fight: all go at once. Whatever one of them finds brings the rest there, then they fan out again. */
+function tickSweep(t, g, pd, state, mine, opts, now) {
+  const id = [(t.meta && t.meta.roomId) || 'x', (g.map && g.map.label) || '', g.combats | 0].join('|'), s = state.sweep && state.sweep.id === id ? state.sweep : (state.sweep = { id, round: 0, seenAt: {}, been: new Set(), known: null, rally: null, last: 0, looked: 0, next: 0 });
+  if (!g.map || !mine.length || g.enc.queue.length || (g.dreq || []).length || now < s.next || (motionMode() === 'full' && busyMs(t) > 0)) return;
+  s.round++; g.map.cells.forEach((c, i) => { if (c !== 'u' && s.seenAt[i] === undefined) s.seenAt[i] = s.known ? s.round : -9; });
+  for (const k of mine) { const p = g.pos[k]; for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) s.been.add((p.x + x) + ',' + (p.y + y)); }
+  const skip = new Set([...Object.keys(state.took || {}).map(x => x.slice(x.indexOf('>') + 1).split('>')[0]), ...leftCaptives(t)]), meFor = k => meOf(g, k, pd), prizes = (g.loot || []).filter(l => !(l.kind === 'npc' && (l.known || skip.has(l.id))));
+  const fresh = s.known && prizes.find(l => !s.known.has(l.id)); s.known = new Set([...(s.known || []), ...prizes.map(l => l.id)]); if (fresh) s.rally = { x: fresh.x, y: fresh.y, n: 2 };
+  const over = () => t.submit('g/idle', { done: true }), enough = !prizes.length && opts.share && opts.share(g) >= SEEN_ENOUGH;
+  if (enough && s.last >= LAST_MOVES) return over();
+  const how = { seenAt: s.seenAt, round: s.round, been: s.been, skip, shut: heldLocks(g, state) }; let plan = [];
+  if (s.rally && s.rally.n-- > 0) { const all = rallyPlan(g, mine, meFor, s.rally), one = prizes.length ? sweepPlan(g, [[...mine].sort((a, b) => Math.hypot(g.pos[a].x - s.rally.x, g.pos[a].y - s.rally.y) - Math.hypot(g.pos[b].x - s.rally.x, g.pos[b].y - s.rally.y))[0]], meFor, how) : []; const e = one[0] && one[0].path.at(-1); plan = [...one, ...all.filter(p => !one.some(o => o.key === p.key) && !(e && p.path.at(-1).x === e.x && p.path.at(-1).y === e.y))]; }
+  if (!plan.length) { s.rally = null; plan = sweepPlan(g, mine, meFor, how); }
+  s.next = now + (opts.exploreAfter ?? 150);
+  const asked = state.asked || (state.asked = {}), walks = plan.filter(p => p.path.length), doors = plan.filter(p => p.door).filter(p => { const tag = p.key + p.door.act + p.door.x + p.door.y; if (asked[tag] && now - asked[tag] < 3000) return false; asked[tag] = now; return true; });
+  for (const p of doors) { if (p.door.act === 'unlock') { const at = lockAt(g, p.door.x, p.door.y); state.picks[at] = (state.picks[at] || 0) + 1; } t.submit('g/dreq', { key: p.key, ...p.door }); }
+  const send = enough ? walks.slice(0, LAST_MOVES - s.last) : walks; for (const p of send) t.submit('g/queue', { key: p.key, path: p.path }); if (enough) s.last += send.length;
+  if (doors.length || send.length || plan.some(p => p.door)) return;
+  if (enough || s.looked >= Math.min(2, mine.length)) return over();   // nowhere left to walk to: two of them look for a hidden door, then on
+  t.submit('g/dreq', { key: mine[s.looked++], act: 'search' });
 }
 /* A door is no decision (owner, 2026-12-23): bots open it, or try the lock. A lock gets harder with every failed try, so after this many they look for another way; a person can still try it, and "keep exploring" gives them new tries. */
 const PICKS = 3;
@@ -417,19 +469,22 @@ function tickFree(t, g, pd, state, opts) {
     for (const x of g.exams || []) if (x.key === k && x.st === 'roll' && !(state.rolled || (state.rolled = {}))[x.id]) { state.rolled[x.id] = 1; t.submit('g/checkres', { id: x.id, ...rollCheck(pd && pd.bag, k, x.skill, rng) }); }   // a bot rolls its own check
   }
   if (waits(t)) return;   // PD-466: asked just now
+  if (tendFallen(t, g, pd, state, mine, opts, now, rng, isDM)) return;   // MD-41: whoever is down first
   const sig = JSON.stringify([g.enc.queue.map(q => q.id), Object.entries(g.pos).map(([k, p]) => k + p.x + ',' + p.y)]);
   if (sig !== state.sig) { state.sig = sig; state.quiet = now; }
   const humans = Object.values(g.cards).some(c => !c.away && !c.bot);   // a person-played character (held by its player or by the DM's seat) is who the bots follow; bots never explore ahead of one (run 6 friction 001)
-  const stop = settled(g); if (state.stopped && !stop) { state.asked = {}; state.picks = {}; }   // told to keep exploring: every spot may be searched again
+  const stop = settled(g); if (state.stopped && !stop) { state.asked = {}; state.picks = {}; state.sweep = null; }   // told to keep exploring: every spot may be searched again
   state.stopped = stop;
-  if (!humans && searchBodies(t, g, pd, state, mine, opts, now, rng)) return;   // PD-469: the fallen first, then on
+  const alone = !humans && isDM && !!(opts.fought && opts.fought(g)) && Object.keys(g.pos).every(k => k[0] !== 'c' || (g.dying && g.dying[k]) || mine.includes(k));   // MD-40: a party of bots that has fought here
+  if (!humans && searchBodies(t, g, pd, state, mine, alone ? { ...opts, exploreAfter: opts.exploreAfter ?? 300 * waitK(g) } : opts, now, rng)) return;   // PD-469: the fallen first, then on
   if (stop && !humans) return;   // three quiet rounds: the bots wait for the DM (PD-364)
-  if (!humans && mine.length && !g.enc.queue.length && now - (state.quiet || now) > (opts.exploreAfter ?? 2500) && !state.exploring) {
+  if (alone) return tickSweep(t, g, pd, state, mine, opts, now);
+  if (!humans && mine.length && !g.enc.queue.length && now - (state.quiet || now) > (opts.exploreAfter ?? 2500 * waitK(g)) && !state.exploring) {
     const x0 = exploreWho(g, mine, y => meOf(g, y, pd), new Set([...Object.keys(state.took || {}).map(x => x.slice(x.indexOf('>') + 1)), ...leftCaptives(t)]), heldLocks(g, state)), k = x0.key, plan2 = x0.plan, asked = state.asked || (state.asked = {});
     if (!plan2 && isDM && !(g.exams || []).some(x => x.st === 'ask' || x.st === 'roll')) t.submit('g/idle', { done: true });   // nothing left to find here
     if (plan2 && plan2.door) { const tag = k + plan2.door.act + plan2.door.x + plan2.door.y; if (!asked[tag] || now - asked[tag] > 6000) { asked[tag] = now; if (plan2.door.act === 'unlock') { const at = lockAt(g, plan2.door.x, plan2.door.y); state.picks[at] = (state.picks[at] || 0) + 1; } state.quiet = now; t.submit('g/dreq', { key: k, ...plan2.door }); } }   // a door in the way: ask to open it or try the lock
     else if (plan2 && plan2.search) { const p = g.pos[k], tag = 'search' + p.x + ',' + p.y; if ((asked[tag] || 0) < 3 && now - (asked.last || 0) > 6000) { asked[tag] = (asked[tag] || 0) + 1; asked.last = now; state.quiet = now; t.submit('g/dreq', { key: k, act: 'search' }); } else if ((asked[tag] || 0) >= 3 && isDM && !(g.dreq || []).length) t.submit('g/idle', { done: true }); }   // nowhere left to go: look for a secret door (three tries a spot)
-    else if (plan2 && plan2.path.length) { const path = plan2.path; state.exploring = true; setTimeout(() => { state.exploring = false; state.quiet = Date.now(); try { const cur = t.view().game; if (!waits(t) && cur.enc && cur.enc.phase === 'free' && !cur.enc.queue.length) t.submit('g/queue', { key: k, path, way: true }); } catch (e) { console.warn('explore', e); } }, 300 + Math.floor(rng() * 600)); }
+    else if (plan2 && plan2.path.length) { const path = plan2.path; state.exploring = true; setTimeout(() => { state.exploring = false; state.quiet = Date.now(); try { const cur = t.view().game; if (!waits(t) && cur.enc && cur.enc.phase === 'free' && !cur.enc.queue.length) t.submit('g/queue', { key: k, path, way: true }); } catch (e) { console.warn('explore', e); } }, (300 + Math.floor(rng() * 600)) * waitK(g)); }
   }
   for (const k of mine) {   // with nobody playing, the first bot explores (above) and the others follow it
     if (!humans && k === mine[0]) continue;
@@ -438,7 +493,7 @@ function tickFree(t, g, pd, state, opts) {
     const me = meOf(g, k, pd), path = freeMove(g, k, me, mem.mem, rng);   // observes, decides, and re-rolls its private initiative when it goes
     if (!path) continue;
     mem.busy = true;
-    const wait = (opts.freeDelay ?? 400) + (20 - mem.mem.init) * 40 + Math.floor(rng() * 500);   // the (new) private roll also scatters who goes first
+    const wait = ((opts.freeDelay ?? 400) + (20 - mem.mem.init) * 40 + Math.floor(rng() * 500)) * waitK(g);   // the (new) private roll also scatters who goes first
     setTimeout(() => { mem.busy = false; try { const cur = t.view().game; if (!waits(t) && cur.enc && cur.enc.phase === 'free' && !cur.enc.queue.some(q => q.key === k)) t.submit('g/queue', { key: k, path }); } catch (e) { console.warn('free bot', e); } }, wait);
   }
 }
