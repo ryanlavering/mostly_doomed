@@ -58,9 +58,9 @@ test('@quick monsters mostly come as a pack of one kind, and stand together', ()
   expect(packs / n).toBeGreaterThan(.7); expect(mixed).toBeGreaterThan(0);
   const open = makeMap(30, 20), at = place(open, [{}, {}, {}, {}], { x: 1, y: 1 }, rng, { together: true }); for (const s of at.slice(1)) expect(Math.max(Math.abs(s.x - at[0].x), Math.abs(s.y - at[0].y))).toBeLessThanOrEqual(4);
 });
-test('@quick a scene is hard by default, and the house rule turns it down or up', () => {
+test('@quick a scene is hard by default, and the danger slider turns it down or up', () => {
   const m = sampleMap(SAMPLES[0]), start = { x: SAMPLES[0].start[0], y: SAMPLES[0].start[1] }, sum = tough => { let t = 0; for (let s = 1; s <= 60; s++) t += layScene(m, start, S.poolFor(pool, 'cave', x => crNum(x.cr) <= 2), [1, 1, 1, 1], seeded(s), 'guards', { taken: [start], tough }).picks.reduce((n, p) => n + xpOf(p.cr), 0); return t; };
-  expect(sum(TOUGH.medium)).toBeLessThan(sum(undefined)); expect(sum(TOUGH.hard)).toBe(sum(undefined)); expect(sum(undefined)).toBeLessThan(sum(TOUGH.deadly));
+  expect(sum(TOUGH.easy)).toBeLessThan(sum(TOUGH.medium)); expect(sum(TOUGH.deadly)).toBeLessThan(sum(TOUGH.doomed)); expect(sum(TOUGH.medium)).toBeLessThan(sum(undefined)); expect(sum(TOUGH.hard)).toBe(sum(undefined)); expect(sum(undefined)).toBeLessThan(sum(TOUGH.deadly));
 });
 
 // PD-452: watching stalls when the party's explorer stands behind the others in a passage one square wide.

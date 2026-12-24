@@ -15,8 +15,8 @@ const mult = n => n <= 1 ? 1 : n === 2 ? 1.5 : n <= 6 ? 2 : n <= 10 ? 2.5 : 3;
 /** Domestic animals are in the monster list but are not foes (a Draft Horse is not an encounter). */
 export const LIVESTOCK = /^(draft horse|riding horse|mule|pony|donkey|camel|cow|ox|goat|sheep|pig|chicken)s?$/i;
 
-/** How tough the monsters of a scene are, as a part of the medium budget (owner, 2026-12-23: tougher, now that characters start with gear): 5e's hard is one and a half times medium, its deadly twice. */
-export const TOUGH = {hard: 1.5, medium: 1, deadly: 2};
+/** How tough the monsters of a scene are, as a part of the medium budget (owner, 2026-12-23: tougher, now that characters start with gear): 5e's hard is one and a half times medium, its deadly twice, its easy half; doomed is ours. */
+export const TOUGH = {easy: .5, medium: 1, hard: 1.5, deadly: 2, doomed: 3};
 /** How often a scene's monsters are a pack of one kind (bands.js) and not a random mix. */
 export const PACK = .85;
 /** Pick monsters that fit the budget, out of the pool within reach of the party's level. Most often a pack: one creature, then more of it or of its band; otherwise a random mix. */

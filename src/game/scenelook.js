@@ -28,7 +28,7 @@ export function card(node, { t, g }) {
   if (!node.matches('[data-key="sceneroll"]')) return node;
   const rolls = sceneRolls(t), art = el('div', 'sart'); art.innerHTML = picture(rolls);
   const title = el('h1', 'gothic', rolled(rolls) ? sceneLabel(rolls) : node.querySelector('h2').textContent);
-  const rows = [...node.querySelectorAll(':scope > .scenerow')], box = el('div', 'sbox'); box.append(...rows);
+  const rows = [...node.querySelectorAll(':scope > .scenerow')], box = el('div', 'sbox'); box.append(...rows, ...node.querySelectorAll(':scope > .dialrow'));   // the danger slider sits under the rows; it has no die
   for (const r of rows) {
     for (const o of r.querySelectorAll('option')) if (o.value) o.textContent = o.textContent.replace(/^\d+ · /, '');
     const die = r.querySelector('button'); die.textContent = ''; iconed(die, 'die', 22);

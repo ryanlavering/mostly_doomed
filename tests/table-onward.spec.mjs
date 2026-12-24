@@ -35,7 +35,7 @@ const arrived = page => expect.poll(() => page.evaluate(() => { const g = window
 const ask = page => page.locator('#tabledrawer [data-question] [data-decide="onward"]');
 
 test('Full auto: with nothing left here the party walks to the other way out and arrives in a new scene', async ({ app, page }) => {
-  test.setTimeout(150000); await table(app, page, 'auto'); await arrived(page);
+  test.setTimeout(150000); await table(app, page, 'auto'); await page.evaluate(() => localStorage.setItem('pd.table.tough', 'easy')); await arrived(page); expect(await page.evaluate(() => localStorage.getItem('pd.table.tough'))).toBe('easy');   // moving on keeps the danger as it was set
   const s = await page.evaluate(() => [window.__right, window.__told]); expect(s[0]).toBeGreaterThanOrEqual(20); expect(s[1]).toContain('The party moves on.'); expect(s[1]).not.toMatch(/\bOut\b/); await expect(ask(page)).toHaveCount(0); await shot(page, 'onward-auto-390x700');
 });
 test('Big moments: it is offered and waits; Keep exploring is asked once', async ({ app, page }) => {
@@ -48,4 +48,13 @@ test('Big moments: Move on goes, also when the page was reloaded with the questi
   test.setTimeout(150000); await table(app, page, 'big'); await expect(ask(page)).toBeVisible({ timeout: 40000 });
   await page.reload(); await expect(page.locator('body')).not.toHaveClass(/design/, { timeout: 15000 }); await page.click('#partybtn');
   await expect(ask(page)).toBeVisible({ timeout: 40000 }); await ask(page).getByRole('button', { name: 'Move on' }).click(); await arrived(page);
+});
+for (const [w, h] of [[390, 700], [320, 640], [1280, 800]]) test(`${w}x${h}: the danger slider on the scene card: starts at Hard, stays where it is put, is not rolled`, async ({ app, page }) => {
+  test.setTimeout(60000); await page.setViewportSize({ width: w, height: h }); await app.open({ query: 'tablenet=loopback&seed=11' });
+  await app.nav.toPlay(); await page.click('#partybtn'); await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click(); await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 }); await randomIntoParty(page);
+  await page.locator('#tabledrawer [data-now]').getByRole('button', { name: 'Roll the scene' }).click(); const card = page.locator('#tabledrawer [data-key="sceneroll"]'), row = card.locator('[data-tough]'), dial = row.locator('input');
+  await expect(row).toContainText('Danger'); await expect(row).toContainText('Hard'); await dial.focus(); await page.keyboard.press('ArrowRight'); await expect(row).toContainText('Deadly');
+  await card.locator('[data-rollall]').click(); await page.waitForTimeout(800); await expect(row).toContainText('Deadly', { timeout: 15000 }); await row.scrollIntoViewIfNeeded(); await shot(page, `danger-${w}x${h}`);
+  const box = await row.evaluate(r => { const o = r.querySelector('output'), d = document.querySelector('#tabledrawer'); return [r.querySelector('input').getBoundingClientRect().height, o.scrollWidth - o.clientWidth, d.scrollWidth - d.clientWidth]; }); expect(box[0]).toBeGreaterThanOrEqual(40); expect(box[1]).toBeLessThanOrEqual(1); expect(box[2]).toBeLessThanOrEqual(1);
+  expect(await page.evaluate(async () => (await import('/src/table/tough.js')).toughNow())).toBe(2);
 });

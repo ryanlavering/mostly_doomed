@@ -292,6 +292,7 @@ One setting for a *Just me* table, *Who decides*, in *Roll the scene* and in *Se
 - Each thing is asked once.
 - Doors are no decision (owner, 2026-12-23: "Opening doors doesn't need to be a stopping decision"): bots open them and try locks. After three failed tries they leave a lock and look for another way.
 - Loot is picked up and checks are rolled without asking: there is nothing to weigh.
+- *Danger* (owner, 2026-12-23) is a slider on the scene card: Easy, Medium, Hard (start value), Deadly, Doomed. It is not rolled, stays where it was put, and moving on keeps it.
 - Moving on (owner, 2026-12-23): the party walks to a way out it has seen (another one than it came by, else outdoors the edge of the map, else back), the scene tables are rolled, it rests and arrives in the next scene. Full auto does this unasked, while bots play the whole party. Something new on the way out comes first. *Move on* is asked once for what is known of a place.
 - A question must not tell more than the screen may show.
 - At a table with other people nothing changes: the DM's countdown and its rules (*Ask first*) stay as set there.

@@ -57,6 +57,9 @@ body.tablepage #tabledrawer [data-key=sceneroll] .scenerow:last-child{border-bot
 body.tablepage #tabledrawer [data-key=sceneroll] .scenerow .nm{font-weight:400;font-size:15px;color:var(--dim)}
 body.tablepage #tabledrawer [data-key=sceneroll] .scenerow select{min-height:44px;border:0;background:var(--card);padding:0 2px;font-weight:600;font-size:16px}
 body.tablepage #tabledrawer [data-key=sceneroll] .scenerow button{min-height:44px;border:0;background:none;color:var(--gold);padding:0}
+body.tablepage #tabledrawer [data-key=sceneroll] .dialrow{grid-template-columns:74px minmax(0,1fr) 74px;min-height:50px;margin:0;padding:0 12px;border-top:1px solid var(--line)}
+body.tablepage #tabledrawer [data-key=sceneroll] .dialrow .nm{font-weight:400;font-size:15px;color:var(--dim)}
+body.tablepage #tabledrawer [data-key=sceneroll] .dialrow input{accent-color:var(--gold)}
 body.tablepage #tabledrawer [data-key=sceneroll] .scenewords{min-height:2.8em;font-size:15px;color:var(--dim)}
 body.tablepage .sparty{display:grid;grid-template-columns:repeat(auto-fit,minmax(86px,1fr));gap:6px}
 body.tablepage #tabledrawer [data-key=sceneroll] .smem{display:block;min-width:0;height:auto;padding:8px 6px;text-align:left;background:var(--card)}
