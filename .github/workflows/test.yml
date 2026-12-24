@@ -18,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]   # eight runners since 2026-12-21 (with five, shard 4 hit the 40-min limit while shard 5 took 5). PD-178: each takes an equal part of the tests (Playwright --shard); with three, shards 2 and 3 ran 25-30 min and hit the old 30-min limit
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]   # twelve since 2026-12-23: on slow runners (the same tests took 1.4 times as long) one of eight hit the 40-min limit. Eight runners since 2026-12-21 (with five, shard 4 hit the 40-min limit while shard 5 took 5). PD-178: each takes an equal part of the tests (Playwright --shard); with three, shards 2 and 3 ran 25-30 min and hit the old 30-min limit
     container:
       image: mcr.microsoft.com/playwright:v1.64.1-noble
       options: --ipc=host
@@ -28,7 +28,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: npm ci
-      - run: npx playwright test --project='fast-*' --shard=${{ matrix.shard }}/8
+      - run: npx playwright test --project='fast-*' --shard=${{ matrix.shard }}/12
       - uses: actions/upload-artifact@v5
         if: failure()
         with:
