@@ -1,9 +1,10 @@
 ---
 id: MD-48
 title: 'Random maps in named sizes: tiny, small, medium, large, huge'
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-24T21:45:00Z'
+updated_date: '2026-12-24T22:30:00Z'
 labels:
   - map
 dependencies: []

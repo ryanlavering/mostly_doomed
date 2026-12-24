@@ -1,10 +1,10 @@
 ---
 id: MD-44
 title: 'Manual: what still goes by itself'
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-24T15:30:00Z'
-updated_date: '2026-12-24T21:48:00Z'
+updated_date: '2026-12-24T22:30:00Z'
 labels:
   - table
 dependencies: []

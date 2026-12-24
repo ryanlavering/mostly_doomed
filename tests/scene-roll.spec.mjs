@@ -12,7 +12,7 @@ test('roll the scene, change a row by hand, Begin: the party stands on the new m
   await expect(card.locator('.scenewords')).toContainText('A forest at noon, in fog.'); await expect(card.locator('.scenewords')).toContainText('25 ft');
   await expect(card.locator('[data-begin]')).toBeDisabled();   // nobody to play yet
   await card.getByRole('button', { name: 'Open the table' }).click();   // closing this screen before there is a map goes back to the start screen (PD-476)
-  await randomIntoParty(page); await randomIntoParty(page); await expect.poll(() => page.evaluate(() => Object.keys(window.__pdTable.view().game.cards).length)).toBe(2); await page.locator('#tabledrawer [data-now]').getByRole('button', { name: 'Roll the scene' }).click(); await card.scrollIntoViewIfNeeded();
+  await randomIntoParty(page); await randomIntoParty(page); await expect.poll(() => page.evaluate(() => Object.keys(window.__pdTable.view().game.cards).length)).toBe(2); await page.locator('#tabledrawer [data-now]').getByRole('button', { name: 'Roll the scene' }).click(); await expect(() => card.scrollIntoViewIfNeeded({ timeout: 1000 })).toPass({ timeout: 8000 });   // it may be drawn anew at that very moment
   await page.waitForTimeout(400); await page.screenshot({ path: 'test-results/shots/scene-card.png' });
   expect(await page.evaluate(() => { const d = document.querySelector('#tabledrawer'); return d.scrollWidth - d.clientWidth; })).toBeLessThanOrEqual(1);
   await card.locator('[data-begin]').click();
