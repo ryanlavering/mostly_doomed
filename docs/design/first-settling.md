@@ -6,6 +6,8 @@ Picture of the state before: `before-2026-12-23.png` (top: our list, Pretty Dice
 
 Rules that hold for every lane: phone first (390 and 320 px, no sideways scroll), touch targets 44 px or more on new screens, text 14 px or more, function first and detail a tap away, always a visible way back, plain words. No browser `confirm()`. Nothing hidden (monster places, HP, AC, secrets) reaches players. A game op refused must be handled. Bugs found get a regression test.
 
+Rule sets (owner, same evening): the game will have others than 5e later. `rule-sets.md`, "Rules for new code" and step 1, hold for every lane.
+
 ## Lane A: the repository (branch lane/repo)
 
 - `index.html` becomes the game (today's `play.html`). The dice app goes: `src/main.js`, 3D code, story and dice games, sounds, packs and tools only it uses, its docs, its specs. Keep every file the import graph of `src/game/boot.js` reaches, `lib/game_table`, and what the kept tests and scripts need. Kept source files do not move.
