@@ -37,6 +37,20 @@ test('bots stop when settled, say so when nothing is left, and go on when told t
   S.t.submit('g/idle', {}); S.sent.length = 0; for (let i = 0; i < 80 && !S.sent.includes('g/queue'); i++) await run(S, st, 1).then(() => new Promise(r => setTimeout(r, 10))); expect(S.sent).toContain('g/queue');
 });
 
+test('the walk back to a closed door is not "nothing new": the bots get there and ask to open it (PD-478)', async () => {
+  // a long known corridor, the party at one end, the only unseen place behind the door at the other
+  const w = 60, map = encode({ w, h: 4, cells: Array.from({ length: w * 4 }, (_, i) => { const x = i % w, y = Math.floor(i / w); return y === 3 ? 's' : x === 0 ? 'u' : x === 1 ? (y === 1 ? 'D' : 's') : 'o'; }) });
+  const T = table(), ids = ['a', 'b', 'c', 'd'], st = {}; T.t.submit('g/enc', { stop: true }); T.t.submit('g/map', { enc: map, label: 'Corridor' });
+  Object.assign(T.g(), { cards: Object.fromEntries(ids.map(c => ['s' + c, { seat: true, bot: true, card: { cid: c, name: c, hp: { cur: 9, max: 9 }, conds: [] } }])) });
+  ids.forEach((c, i) => T.t.submit('g/place', { key: 'c:' + c, x: 58 - (i >> 1), y: i % 2 })); T.t.submit('g/enc', {});
+  for (let i = 0; i < 900 && !T.sent.includes('g/dreq') && !settled(T.g()); i++) { tickBots(T.t, T.g(), { bag: { characters: [] }, attacksOf: () => [] }, st, { exploreAfter: 0, freeDelay: 0, rng: () => 0 }); if (T.g().enc.queue.length) T.t.submit('g/qgo', {}); await new Promise(r => setTimeout(r, 10)); }
+  expect(settled(T.g())).toBe(false); expect(T.sent).toContain('g/dreq');
+});
+test('steps that lead nowhere new do end: a party that only goes back and forth settles', () => {
+  const T = table(); let n = 0; for (; n < 200 && !settled(T.g()); n++) { T.t.submit('g/queue', { key: 'c:a', path: [{ x: n % 2 ? 1 : 2, y: 1 }], way: true }); T.t.submit('g/qgo', {}); }
+  expect(settled(T.g())).toBe(true); expect(n).toBeLessThan(30);
+});
+
 test('a search never gives a hidden door away, and a closed vote and a taken rest stay in the event list (run 8)', async () => {
   const store = {}; globalThis.localStorage = { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } };
   const { resolveDoors, putRawLocal } = await import('../src/map/mappane.js');

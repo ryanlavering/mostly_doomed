@@ -36,11 +36,14 @@ export const QUIET = 3;
 /** The party has seen what there is: three quiet rounds and no reward left lying in view. The bots stop exploring and the DM is asked where to go. */
 export const settled = g => quietRounds(g) >= QUIET && !(g.loot || []).some(l => l.kind !== 'npc');
 const QUIET_OPS = ['g/qgo', 'g/map', 'g/loot', 'g/place', 'g/take', 'g/dreq'];
+/** PD-478: a bot's step towards a place it knows and has not seen (`way` on the queued move) is not a quiet one: the walk back through known rooms to a closed door used the three rounds up, and the party gave up at the door. At most this many since the last find, so two bots in each other's way do not walk for good. */
+export const WAYS = 16;
 /** After any op in free movement: a find starts the count again, a move or a search adds to it. */
 export function countQuiet(was, g, op) {
   if (g === was || !QUIET_OPS.includes(op.k) || !(g.enc && g.enc.phase === 'free' && was.enc && was.enc.phase === 'free')) return g;
-  const idle = known(g) > known(was) ? 0 : (g.enc.idle || 0) + (op.k === 'g/qgo' || (op.k === 'g/dreq' && op.d && op.d.act === 'search') ? 1 : 0);
-  return idle === (g.enc.idle || 0) ? g : {...g, enc: {...g.enc, idle}};
+  const news = known(g) > known(was), had = g.enc.ways || 0, way = !news && op.k === 'g/qgo' && had < WAYS && was.enc.queue.some(q => q.way && !g.enc.queue.some(x => x.id === q.id));
+  const idle = news || way ? 0 : (g.enc.idle || 0) + (op.k === 'g/qgo' || (op.k === 'g/dreq' && op.d && op.d.act === 'search') ? 1 : 0), ways = news ? 0 : had + (way ? 1 : 0);
+  return idle === (g.enc.idle || 0) && ways === had ? g : {...g, enc: {...g.enc, idle, ways}};
 }
 /** The id of the current turn, for per-turn bookkeeping (movement used, reactions): the encounter's round and turn in combat, else the legacy tracker's round and active row. */
 export const tidOf = g => g.enc && g.enc.phase === 'combat' ? g.enc.round * 100 + g.enc.turn : g.proj ? g.proj.round * 100 + Math.max(0, g.proj.rows.findIndex(r => r.active)) : 0;
@@ -158,12 +161,12 @@ export function reduceEnc(g, op, ctx, h) {   // h: {dm, owns(g, a, key), keyOk}
       const last = d.path[d.path.length - 1];
       if (!isObj(last) || !Number.isInteger(last.x) || !Number.isInteger(last.y)) return g;
       if (e.queue.filter(q => q.a === a).length >= QUEUE_MAX) return g;
-      return {...g, enc: {...e, report: null, queue: [...e.queue, {id: a + ':' + op.s, a, key: d.key, path: d.path.map(p => ({x: p.x | 0, y: p.y | 0}))}]}};   // the party is on the move again: the fight report (the aftermath) is over
+      return {...g, enc: {...e, report: null, queue: [...e.queue, {id: a + ':' + op.s, a, key: d.key, path: d.path.map(p => ({x: p.x | 0, y: p.y | 0})), ...(d.way === true ? {way: true} : {})}]}};   // the party is on the move again: the fight report (the aftermath) is over
     }
     case 'g/idle': {   // the DM: keep exploring (the count starts again), or the DM's device found nowhere left to go
       if (!isDM || !e || e.phase !== 'free') return g;
       const idle = d.done ? QUIET * Math.max(1, standing(g)) : 0;
-      return idle === (e.idle || 0) ? g : {...g, enc: {...e, idle}};
+      return idle === (e.idle || 0) && !e.ways ? g : {...g, enc: {...e, idle, ways: 0}};
     }
     case 'g/unqueue': {   // retract: the submitter or the DM
       const q = e && e.queue.find(x => x.id === d.id);

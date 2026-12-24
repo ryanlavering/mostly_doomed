@@ -100,12 +100,11 @@ test('a solo adventure on a phone, start to end, with a reload in the middle', a
     if (st.phase === 'combat') break; if (st.n + st.phase !== last) { last = st.n + st.phase; still = Date.now(); }
     expect(Date.now() - still, 'stuck: ' + JSON.stringify(st)).toBeLessThan(25000); await page.waitForTimeout(400); }
   await shot(page, 'fight');
-  const round = () => page.evaluate(() => window.__pdTable.view().game.enc.round);
   await page.reload(); await ready(page); await until(page, () => window.__pdTable.view().ready && !!window.__pdTable.view().game.enc && Object.keys(window.__pdTable.view().game.cards).length === 4);
   expect(await page.evaluate(() => window.__pd.bag.characters.length)).toBe(4);
   // the bots fight on by themselves; then whatever still stands runs, and the fight is over
   await expect.poll(() => page.evaluate(() => window.__pd.bag.log.filter(e => e.character).length), { timeout: 60000 }).toBeGreaterThan(1);
-  expect(await round()).toBeGreaterThanOrEqual(1);
+  expect(await page.evaluate(() => window.__pdTable.view().game.combats)).toBeGreaterThanOrEqual(1);   // not the round: a won fight sets it back to 0, and four bots can beat one bandit before this line
   await expect.poll(() => page.evaluate(() => { const t = window.__pdTable, e = t.view().game.enc; if (e.phase === 'combat') for (const k of e.order.filter(k => k[0] === 'm' && !e.down[k])) t.submit('g/down', { key: k, fled: true }); return !!document.querySelector('#tabledrawer [data-key="sceneroll"]'); }), { timeout: 60000 }).toBe(true);
   await expect.poll(() => page.evaluate(() => !window.__pdTable.view().game.award && window.__pd.charOps.list().some(c => c.xp > 0)), { timeout: 30000 }).toBe(true);
   // wrap up: rest, level up in the characters panel, and back
