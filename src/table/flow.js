@@ -19,8 +19,9 @@ export const STAGES = [
 /** Steps in the order a table would meet them. `ops` are table reducer ops (src/table/pd-game.js, encounter.js). */
 export const STEPS = [
   // party (arriving is part of it: the person is at the table or about to be)
-  {id: 'enter',       stage: 'party', actor: 'any',    does: 'Choose Just me or a Table; join or create it', ops: [], status: 'built', then: ['bring-char', 'share-char']},
+  {id: 'enter',       stage: 'party', actor: 'any',    does: 'Choose Just me or a Table; join or create it', ops: [], status: 'built', then: ['game-rules', 'bring-char', 'share-char']},
   {id: 'bring-char',  stage: 'party', actor: 'player', does: 'Publish my own character card and token to the table', ops: ['g/card', 'g/token'], status: 'built', then: ['place-party']},
+  {id: 'game-rules',  stage: 'party', actor: 'system', does: 'A new game records its rule set, once, before anybody is in it', ops: ['g/rules'], status: 'built', then: []},
   {id: 'share-char',  stage: 'party', actor: 'player', does: 'Offer a character from my bag so the DM or a bot seat can use it', ops: ['g/share', 'g/unshare'], status: 'built', then: ['seat-char', 'claim-char']},
   {id: 'seat-char',   stage: 'party', actor: 'dm',     does: 'Add a shared or fresh character to the party; say whether a bot plays it', ops: ['g/seat', 'g/unseat'], status: 'built', then: ['pick-map']},
   {id: 'claim-char',  stage: 'party', actor: 'player', does: 'Ask to take over a character another device holds', ops: ['g/claim', 'g/claimdone'], status: 'built', then: []},

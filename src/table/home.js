@@ -21,7 +21,10 @@ import { whySheet } from './allowpane.js';
 /** The limits of section 8, held by tests/table-home.spec.mjs. */
 export const MAX_BUTTONS = 4, MAX_MENU = 8;
 const MENU = [['party', 'Party', '🧑‍🤝‍🧑'], ['log', 'What happened', '📜'], ['edit', 'Edit the map', '🖌️', 'dm'], ['shown', 'What is shown', '👁️', 'dmmap'], ['snaps', 'Go back in time', '↶', 'dmmap'], ['ask', 'Ask or offer', '💬'], ['people', 'People', '👥'], ['settings', 'Settings', '⚙️']];
-const TITLE = { q: 'Waiting for you', why: 'Why?', menu: 'Menu', party: 'Party', log: 'What happened', shown: 'What is shown', snaps: 'Go back in time', ask: 'Ask or offer', people: 'People', settings: 'Settings', turns: 'Turn order', wrap: 'Wrap up', more: 'More', member: 'Character', foe: 'Foe', roll: 'Roll the scene' };
+/* the game page's menu starts with the party, a new scene and a new game; the map's three tools share one entry there, to stay within the limit */
+const MAPTOOLS = ['edit', 'shown', 'snaps'];
+const GAME_MENU = [MENU[0], ['newscene', 'New scene', '🗺️', 'dm'], ['newgame', 'New game', '🎲'], MENU[1], ['maptools', 'Map and time', '🖌️', 'dm'], ...MENU.filter(x => ['ask', 'people', 'settings'].includes(x[0]))];
+const TITLE = { maptools: 'Map and time', q: 'Waiting for you', why: 'Why?', menu: 'Menu', party: 'Party', log: 'What happened', shown: 'What is shown', snaps: 'Go back in time', ask: 'Ask or offer', people: 'People', settings: 'Settings', turns: 'Turn order', wrap: 'Wrap up', more: 'More', member: 'Character', foe: 'Foe', roll: 'Roll the scene' };
 /* the names the folded sections had before PD-460: tests and habits still find a section by them */
 const OLD = { party: 'party', settings: 'tools', shown: 'shown', snaps: 'snaps', log: 'rolls', people: 'device' };
 const TALL = new Set(['log', 'turns', 'party', 'roll', 'more', 'wrap']);
@@ -35,7 +38,11 @@ function build($) {
   const log = el('div', { class: 'hlog' }), scroll = el('div', { class: 'ascroll' }), btns = el('div', { class: 'abtns nowbtns' }), act = el('div', { class: 'hact', 'data-now': '', role: 'region', 'aria-label': 'Now' }, scroll, btns);
   const mid = el('div', { class: 'hmid' }, log, act), party = el('div', { class: 'hrowslot' }), deck = el('div', { class: 'hdeck' }, mid, party);
   const veil = el('button', { type: 'button', class: 'hveil', 'aria-label': 'Look at the map', tabindex: '-1', onclick: foldSheet });
-  const back = el('button', { type: 'button', class: 'sback', 'aria-label': 'One step back', onclick: backSheet }, '‹'), h = el('h2', {}), x = el('button', { type: 'button', class: 'sx', onclick: () => { const away = sheetId() === 'roll' && ctx && ctx.leaveRoll; homeSheets(); if (away) away(); } }, '✕');
+  const back = el('button', { type: 'button', class: 'sback', 'aria-label': 'One step back', onclick: backSheet }, '‹'), h = el('h2', {}), x = el('button', { type: 'button', class: 'sx', onclick: () => {
+    const full = ctx && ctx.head;   // the game page's full screens: their button goes back a step
+    if (full && full.stay) return full.leave();
+    if (full && sheetDepth() > 1) return backSheet();
+    homeSheets(); if (full && full.leave) full.leave(); } }, '✕');
   const head = el('div', { class: 'shead' }, back, h, x), waits = el('div', { class: 'swaits' }), body = el('div', { class: 'sbody' }), box = el('div', { class: 'hsheet', role: 'dialog' }, head, waits, body);
   foldBox(log, () => redraw());
   /* PD-467: the bar a folded sheet (or the character form left behind the table) is, and the same for a tall question in the actions area */
@@ -71,7 +78,7 @@ if (typeof document !== 'undefined') {
 
 /** Draw the table's present moment. `parts`: {board (the mappane's parts), tools, shown, B (tablepane's cards by band), nowOpts}. */
 export function drawHome({ t, g, view, me, isDM, $, B, board, tools, shown, nowOpts }) {
-  if (!ui) { ui = build($); ui.home.takeRoster = takeRoster; } ctx = { t };
+  if (!ui) { ui = build($); ui.home.takeRoster = takeRoster; } ctx = { t, head: ctx && ctx.head };
   const m = board || null, aim = (m && m.aim) || null, now = nowParts({ table: t, g, me, isDM, $, opts: { ...nowOpts, aim } }), stage = now.stage;
   const names = u => (view.members.find(x => x.uid === u) || {}).name || 'away';
   const who = g.enc && g.enc.phase === 'combat' && !g.enc.defeat ? activeKey(g) : '';
@@ -135,7 +142,7 @@ export function drawHome({ t, g, view, me, isDM, $, B, board, tools, shown, nowO
   ui.mid.classList.toggle('folded', foldable({ g, now, questions: queue }));
   ui.askKey = ask && !form ? ask.key : ''; ui.actBar.label(ask ? ask.text : ''); actSync();
   /* party */
-  put(ui.party, partyRow({ g, me, $, names, add: setup && isDM, onTap: key => { if (row.sel === key) return openSheet('member', key); row.sel = key; showToken(t, key); redraw(); } }));
+  put(ui.party, partyRow({ g, me, $, names, add: nowOpts.flow ? !(g.enc && g.enc.phase !== 'free' && !g.enc.defeat) : setup && isDM, addLabel: nowOpts.flow ? 'Edit' : '', onTap: key => { if (row.sel === key) return openSheet('member', key); row.sel = key; showToken(t, key); redraw(); } }));
   drawSheets({ t, g, view, me, isDM, $, B, now, m, tools, shown, asked, waiting: waiting && stops[0], nowOpts });
   return ui.home;
 }
@@ -146,13 +153,16 @@ function drawSheets({ t, g, view, me, isDM, $, B, now, m, tools, shown, asked, w
   const q = id === 'q' ? [...asked.queue, ...asked.later].find(x => x.key === cur.arg) : null;
   if (id === 'q' && !q) setTimeout(() => { if (sheet() && sheet().id === 'q' && sheet().arg === cur.arg) backSheet(); }, 0);   // answered: the sheet goes
   if (id === 'wrap' && !B.wrapOn) setTimeout(() => { if (sheet() && sheet().id === 'wrap') homeSheets(); }, 0);   // the fight is wrapped up
-  const menu = () => [...asked.later.map(x => $('button', { type: 'button', class: 'qwaiting', 'data-later': x.key, onclick: () => pushSheet('q', x.key) }, $('small', {}, 'Waiting for you'), x.text)), $('div', { class: 'menulist' }, ...MENU.filter(([, , , w]) => !w || (isDM && (w === 'dm' || g.map))).slice(0, MAX_MENU).map(([go, label, icon]) => $('button', { type: 'button', class: 'mi', 'data-go': go,
-    onclick: () => { if (go === 'edit') { homeSheets(); enterEdit(t); } else pushSheet(go); } }, $('span', { class: 'ic', 'aria-hidden': 'true' }, icon), label))),
+  const allowed = ([, , , w]) => !w || (isDM && (w === 'dm' || g.map));
+  const go = { edit: () => { homeSheets(); enterEdit(t); }, party: () => nowOpts.flow ? nowOpts.flow.toParty() : pushSheet('party'), newscene: () => nowOpts.flow.newScene(), newgame: () => { homeSheets(); nowOpts.newGame(); } };
+  const entry = ([key, label, icon]) => $('button', { type: 'button', class: 'mi', 'data-go': key, onclick: go[key] || (() => pushSheet(key)) }, $('span', { class: 'ic', 'aria-hidden': 'true' }, icon), label);
+  const menu = () => [...asked.later.map(x => $('button', { type: 'button', class: 'qwaiting', 'data-later': x.key, onclick: () => pushSheet('q', x.key) }, $('small', {}, 'Waiting for you'), x.text)), $('div', { class: 'menulist' }, ...(nowOpts.flow ? GAME_MENU : MENU).filter(allowed).slice(0, MAX_MENU).map(entry)),
     ...(nowOpts.leave ? [$('button', { type: 'button', class: 'mout', title: 'The table goes on; the Table button brings you back', onclick: () => nowOpts.leave() }, '🎲 Back to the dice')] : []),
     ...(nowOpts.start ? [$('button', { type: 'button', class: 'mout', 'data-tostart': '', title: 'The table is kept: Continue brings you back', onclick: () => { homeSheets(); nowOpts.start(); } }, '‹ Start screen')] : [])];   // PD-476, play.html   // not a ninth entry: the way out
   const encounter = [...B.enc, ...B.doors, ...(m && m.legend ? [m.legend] : [])];
   const bodies = {
     q: q ? [$('div', { class: 'qsheet' }, q.full || q.node)] : [], why: id === 'why' ? whySheet({ t, $, arg: cur.arg }) : [],
+    maptools: id === 'maptools' ? [$('div', { class: 'menulist' }, ...MENU.filter(x => MAPTOOLS.includes(x[0])).filter(allowed).map(entry))] : [],
     menu: menu(), party: [...B.party, ...B.held, ...(B.maps || []), ...B.tracker], log: id === 'log' ? [fullLog(t, $, cur.arg), ...B.rolls] : B.rolls,
     shown, snaps: B.snaps, ask: B.ask, people: B.device, settings: [...tools, ...B.rules],
     turns: [...encounter, ...B.idle, id !== 'more' && area ? area : null], more: id !== 'more' ? [] : [...now.more, area, $('button', { type: 'button', class: 'mi', onclick: () => pushSheet('turns') }, 'Doors, loot and everyone\'s turn ›')],
@@ -165,11 +175,12 @@ function drawSheets({ t, g, view, me, isDM, $, B, now, m, tools, shown, asked, w
   const down = sheetFolded(), form = !down && awayForm();   // PD-467
   ui.box.hidden = !cur; ui.veil.hidden = !cur || down; ui.box.classList.toggle('tall', TALL.has(id)); ui.box.classList.toggle('down', down);
   ui.bar.hidden = !(down || form); ui.bar.onclick = down ? () => openSheet(cur.id, cur.arg) : form ? form.go : null; if (form) ui.bar.label(form.title);
-  if (!cur) return;
+  if (!cur) { if (ctx) ctx.head = null; return; }
   const title = id === 'why' ? `Tell ${cur.arg.name} why?` : id === 'foe' ? cur.arg.slice(2) : id === 'member' ? (members(g).find(x => x.key === cur.arg) || {}).name || TITLE.member : id === 'turns' ? (g.enc ? (g.enc.phase === 'combat' ? 'Turn order' : 'Here') : g.map ? 'Set the scene' : 'Party') : TITLE[id];
   ui.h.textContent = title; if (down) ui.bar.label(title); ui.box.setAttribute('aria-label', title); ui.back.hidden = sheetDepth() < 2;
-  if (id === 'roll' && nowOpts.start) { ui.h.textContent = 'Set the scene'; ui.h.dataset.sub = B.solo ? 'Just me' : 'Your table'; ui.x.dataset.back = g.map ? 'Table' : 'Start'; ctx.leaveRoll = g.map ? null : nowOpts.start; }   // PD-476: play.html's scene screen; back from it is the start while there is no map yet
-  ui.x.setAttribute('aria-label', id === 'log' ? 'Close the log' : 'Close this sheet');
+  ctx.head = nowOpts.flow ? nowOpts.flow.head(id, g) : null;   // the game page's scene and party screens
+  if (ctx.head) { ui.h.textContent = ctx.head.title; ui.box.setAttribute('aria-label', ctx.head.title); ui.h.dataset.sub = ctx.head.sub; ui.x.dataset.back = ctx.head.back; }
+  ui.x.setAttribute('aria-label', ctx.head ? `Back: ${ctx.head.back}` : id === 'log' ? 'Close the log' : 'Close this sheet');
   if (ui.last !== id) { ui.last = id; ui.body.scrollTop = 0; if (id === 'log') requestAnimationFrame(() => { const at = ui.body.querySelector('.tlone.on'); if (at) at.scrollIntoView({ block: 'nearest' }); }); }
   put(ui.waits, waiting && !(id === 'q' && waiting.key === cur.arg) ? $('div', { class: 'row' }, $('span', {}, `Play waits: ${waiting.text}`), $('button', { type: 'button', onclick: foldSheet }, 'Show')) : null);
 }

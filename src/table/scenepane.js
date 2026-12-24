@@ -14,6 +14,8 @@ import { toughBox, TOUGH_CSS } from './tough.js';
 const KEY = t => 'pd.table.scene.' + ((t.meta && t.meta.roomId) || 'x');
 const load = t => { try { return JSON.parse(localStorage.getItem(KEY(t)) || '{}') || {}; } catch { return {}; } };
 export const sceneRolls = load;
+/** A new place is to be rolled: the old rolls go (what else is kept with them stays). */
+export function clearScene(t) { const r = load(t); for (const T of TABLES) delete r[T.id]; delete r.seed; keep(t, r); }
 const keep = (t, r) => { try { localStorage.setItem(KEY(t), JSON.stringify(r)); } catch {} };
 const state = { busy: false, note: '', rest: true };
 /** The dice of one throw, for the mat: 1d12+3d6+2d8. */

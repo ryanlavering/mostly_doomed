@@ -88,9 +88,9 @@ function draw(d, { size = 'full', tags = [], actions = [], open, conds, color } 
 
 /** `c` is a bag character. opts: {size: 'full'|'small', packRef, tags: [string], actions: [{label, primary, disabled, why, onclick}], open()}; also `conds` (the table's marks) and `color` (the token's). */
 export function charCard(c, opts = {}) {
-  const card = draw(fromSheet(c, opts.packRef), opts); card.dataset.cid = c.id; return card;
+  const card = draw(fromSheet(c, opts.packRef), opts); card.dataset.cid = c.id; card.dataset.card = c.name; return card;
 }
 /** The same look from a table's public card (project.js publicCard), showing only what that holds. `rules` is the table's rule set when it is not the game's. */
 export function publicCard(card, opts = {}) {
-  const node = draw(fromPublic(card, opts.rules), opts); node.dataset.cid = card.cid; return node;
+  const node = draw(fromPublic(card, opts.rules), opts); node.dataset.cid = card.cid; node.dataset.card = card.name; return node;
 }
