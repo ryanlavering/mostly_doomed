@@ -6,6 +6,7 @@ import { makeTracker } from '../tracker.js';
 import { makePacks } from '../packref.js';
 import { installHostApi } from '../hostapi.js';
 import { mountCharacters } from '../charui.js';
+import { makeHalf } from './half.js';
 import { BAG_KEY, sharedParts, applyShared, watchStore } from '../bagsync.js';
 import { emptyBag, slug, uniqueId, uniqueName } from '../bagcore.js';
 import { showNote } from '../undotoast.js';
@@ -64,8 +65,10 @@ export function createHost({ panel, listView=null, sheetTop=null }){
     const total=quick({name:`${label} · ${c.name}`,terms:p.terms,mod:p.mod,logExtra:()=>({character:cid})}); if(onResult) setTimeout(()=>onResult(+total),0); return true; };
   const select=id=>{ if(id&&!chars.ops.find(id)) return; if(id) bag.active.character=id; else delete bag.active.character; write(SELECTED_KEY,id||null); };
 
-  chars=mountCharacters({root:panel.root,castSpell:(cid,...a)=>byHand(cid,()=>castFromList(cid,...a)),packRef:packRef(),getBag:()=>bag,save,el,slug,uniqueId,uniqueName,setTitle:t=>panel.setTitle(t),rng:()=>random(),
+  const half=makeHalf({root:panel.root,open:()=>panel.open(),setTitle:t=>panel.setTitle(t)});
+  chars=mountCharacters({root:panel.root,resume:half.resume,castSpell:(cid,...a)=>byHand(cid,()=>castFromList(cid,...a)),packRef:packRef(),getBag:()=>bag,save,el,slug,uniqueId,uniqueName,setTitle:t=>panel.setTitle(t),rng:()=>random(),
     listView,sheetTop,selected:()=>bag.active.character||null,select,rollRow:(cid,key,mode)=>{ const ok=byHand(cid,()=>sheetRoll(cid,key,mode)); if(ok&&mode==='mat') redraw(); return ok; },   /* there is no mat: a tapped row has rolled already, so the sheet is redrawn */ rollDie:(cid,sides,label,cb)=>rollNotation(cid,'1d'+sides,label,cb),rollNotation});
+  half.use(chars); let closed=null; panel.onclose=()=>{ half.leave(); const f=closed; closed=null; if(f) f(); };
 
   const pd={ get bag(){ return bag; }, save, charOps:chars.ops,
     renderLog:()=>{}, dropUndo:()=>{},
@@ -73,7 +76,8 @@ export function createHost({ panel, listView=null, sheetTop=null }){
     throwAttack:(cid,key,o)=>Promise.resolve(pd.rollAttack(cid,key,o)),
     showSheet:(id,view='sheet')=>{ if(!chars.ops.find(id)) return false; select(id); panel.open(); chars.go('sheet',id); if(view!=='sheet') chars.go(view,id); return true; },
     playAs:id=>{ if(bag.active.character===id||!chars.ops.find(id)||panel.isOpen()) return false; select(id); return true; },
-    newCharacter:system=>new Promise(res=>{ const id=chars.ops.create('New character',system||undefined); panel.open(); chars.go('create',id); const t=setInterval(()=>{ if(!panel.isOpen()){ clearInterval(t); res(chars.ops.find(id)?id:null); } },400); }),
+    newCharacter:(system,later)=>new Promise(res=>{ const id=chars.ops.create('New character',system||undefined); panel.open(); chars.go('create',id); closed=()=>{ const c=chars.ops.find(id); res(c&&c.class?id:null); }; if(later) half.wait(id,later); }),
+    goOn:(id,later)=>half.goOn(id,later), halfMade:()=>half.list(), leftForm:()=>half.bar(),
   };
   window.__pd=pd;
   installHostApi({pd,getBag:()=>bag,save,ops:()=>chars.ops,allPacks,packRef,monsterByName,initOps,rowChar,rowHpOf,sheetRoll,castFromList,addLog,root:()=>panel.root,render:()=>chars.render(),random:()=>random()});

@@ -24,7 +24,7 @@ function makePanel(){
   const panel={ root, isOpen:()=>!box.hidden, setTitle:t=>{ title.textContent=t; setSub(''); }, setSub,
     open(){ const t=window.__pdTable, table=!!(t&&t.active&&!document.querySelector('#tabledrawer.atstart'));
       back.innerHTML=icon('back',20); back.append(el('span','',table?'Table':'Start')); back.setAttribute('aria-label',table?'Back to the table':'Back to the start screen'); box.hidden=false; },
-    close(){ box.hidden=true; const card=document.getElementById('playroll'); if(card) card.hidden=true; const t=window.__pdTable; if(t&&t.active) t.emit('state'); },
+    close(){ if(panel.onclose) panel.onclose(); box.hidden=true; const card=document.getElementById('playroll'); if(card) card.hidden=true; const t=window.__pdTable; if(t&&t.active) t.emit('state'); },
     list(c){ chars=c; panel.open(); chars.go('list'); } };
   back.onclick=()=>panel.close();
   /* the character screens are written for a page with a dice mat: say what happens here */

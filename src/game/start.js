@@ -3,6 +3,7 @@ import { el, button, icon, iconed } from './icons.js';
 import { startPicture } from './mapart.js';
 import { charCard } from './charcard.js';
 import { PACK_SRD51 } from '../pack-srd51.js';
+import { packBox } from './packbox.js';
 
 /** `api` (from the pane): {back(), flow, join(), lan: {needed, hint, get(), set(v)}}. Returns {el, menu, sync({table, drawer, on}), who(), newGame()}. */
 export function makeStart({ name, characters }) {
@@ -78,6 +79,7 @@ export function makeStart({ name, characters }) {
       part('Rules', PACK_SRD51.license.attribution, 'It has been arranged for this game.');
       part('Lettering', 'Grenze Gotisch, under the SIL Open Font License 1.1.');
       part('Libraries', 'Trystero and qrcode-generator, both under the MIT licence.');
+      part('Your own monsters'); body.append(packBox());
     }
     const newGame = () => { const info = flow.game(); if (info && !info.setting) ending(false, () => who()); else who(); };
     const join = () => { const go = async () => { close(); await flow.end(); api.join(); }; if (flow.game()) ending(true, go); else go(); };

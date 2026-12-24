@@ -57,17 +57,28 @@ async function randomHero(x, swap) {
   state.busy = false; state.pick = null; say(x, ok);
 }
 async function makeOne(x) {
-  const made = host().newCharacter(tableRules(x.g)); backToParty();
-  const id = await made, ch = id && sheetOf(id);
-  if (!ch || !ch.class) return say(x, false, 'No character was made, so nobody was added.');
-  replaceWith({ ...x, g: x.t.view().game }, ch);
+  const made = host().newCharacter(tableRules(x.g), joinMade(x)); backToParty();
+  if (await made) return;
+  say(x, false, unmade().length ? 'Not finished, so nobody was added yet.' : 'No character was made, so nobody was added.');
 }
+/** What a character made from here does once it is made, perhaps after a look at the map: it joins, in the place it was made for. */
+function joinMade(x) {
+  const p = state.pick, room = x.t.meta && x.t.meta.roomId;
+  return id => {
+    const ch = sheetOf(id), v = x.t.active && x.t.view(); if (!ch || !v || !v.ready || (x.t.meta && x.t.meta.roomId) !== room) return;
+    const g = v.game, swap = !!(p && p.uid && g.cards[p.uid]);
+    if (fighting(g) || (!swap && partyOf(g).length >= MAX_PARTY)) return say(x, false, `${ch.name} is made, and waits in My characters: ${fighting(g) ? 'there is a fight' : 'the party is full'}.`);
+    state.pick = swap ? p : null; replaceWith({ ...x, g }, ch);
+  };
+}
+const unmade = () => (host().halfMade ? host().halfMade() : []).filter(h => h.making);
 function newOnes(x, swap) {
   const row = el('div', 'pmore'), off = fighting(x.g) || (!swap && partyOf(x.g).length >= MAX_PARTY) || state.busy;
   if (!state.pick) row.append(button('', 'Add from my characters', () => { state.pick = {}; state.note = ''; redraw(x); }));
   const r = button('', swap ? 'Random hero instead' : 'Random hero', () => randomHero(x, swap)); r.dataset.random = '';
   row.append(r, button('', 'Make one', () => makeOne(x)));
   for (const b of row.children) b.disabled = !!off;
+  for (const h of unmade()) { const b = button('', `Go on with ${h.name}`, () => { if (host().goOn(h.id, joinMade(x))) backToParty(); }); b.dataset.goon = h.id; row.append(b); }   // MD-45
   return row;
 }
 
@@ -131,7 +142,8 @@ function sharing(x) {
   const { t, g } = x, d = el('details', 'pshare'); try { d.open = sessionStorage.getItem('md.table.sharing') === '1'; } catch {}
   d.ontoggle = () => { try { sessionStorage.setItem('md.table.sharing', d.open ? '1' : '0'); } catch {} };
   d.append(el('summary', '', 'Lend my characters to the table'));
-  for (const c of sheets().filter(c => !c.temporary && living(g, c) && fits(g, c))) {
+  const half = new Set(unmade().map(h => h.id));
+  for (const c of sheets().filter(c => !half.has(c.id) && !c.temporary && living(g, c) && fits(g, c))) {
     const l = el('label'), box = el('input'); box.type = 'checkbox'; box.checked = !!((g.pool && g.pool[c.id]) || c.public); box.setAttribute('aria-label', `Offer ${c.name} to tables`);
     box.onchange = () => { host().setPublic(c.id, box.checked); say(x, box.checked ? t.submit('g/share', { card: cardFor(c) }) !== false : t.submit('g/unshare', { cid: c.id }) !== false); };
     l.append(box, el('span', '', c.name)); d.append(l);
@@ -141,7 +153,7 @@ function sharing(x) {
 
 function pickView(root, x) {
   const { g, isDM, view } = x, p = state.pick, swap = !!p.uid, inParty = new Set(partyOf(g).map(({ c }) => c.card.cid));
-  const mine = sheets().filter(c => !c.temporary && !inParty.has(c.id)), list = el('div', 'pcards');
+  const half = new Set(unmade().map(h => h.id)), mine = sheets().filter(c => !c.temporary && !inParty.has(c.id) && !half.has(c.id)), list = el('div', 'pcards');
   const verb = swap ? 'Choose' : isDM ? 'Add' : 'Play';
   const why = c => !fits(g, c) ? `Made for ${rulesName(rulesOf(c))}. This game uses ${rulesName(tableRules(g))}.` : !living(g, c) ? 'Dead characters stay out of the party.' : '';
   const rank = c => !fits(g, c) ? 2 : !living(g, c) ? 1 : 0;   // who cannot come goes last

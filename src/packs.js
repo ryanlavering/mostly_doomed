@@ -61,7 +61,7 @@ function cleanMonster(m) {
 
 /** Validate a pack from any source. Returns {pack, dropped:[text]} or {error}. A pack must name its licence; `redistributable` defaults to false. */
 export function normalizePack(raw) {
-  if (!raw || typeof raw !== 'object' || raw.format !== PACK_FORMAT) return { error: 'Not a Pretty Dice data pack (format must be "pretty-dice-pack")' };
+  if (!raw || typeof raw !== 'object' || raw.format !== PACK_FORMAT) return { error: 'That file is not a pack (its format must be "pretty-dice-pack")' };
   if (raw.version !== PACK_VERSION && raw.version !== PACK_VERSION_RULES) return { error: `Unsupported pack version ${raw.version} (this app reads versions ${PACK_VERSION} and ${PACK_VERSION_RULES})` };
   const id = str(raw.id, 40).toLowerCase().replace(/[^a-z0-9._-]+/g, '-').replace(/^-+|-+$/g, ''), name = str(raw.name, 80);
   if (!id || !name) return { error: 'A pack needs an id and a name' };
@@ -105,7 +105,8 @@ export const conditionRules = (packs, name) => { for (const p of packs) { const 
 
 /** A DM's own packs: kept in this browser (not in the bag), bounded. `storage` is localStorage or a stand-in. */
 const KEY = 'mostlydoomed.packs';
-export function loadUserPacks(storage) { try { const raw = JSON.parse(storage.getItem(KEY) || '[]'); return (Array.isArray(raw) ? raw : []).map(normalizePack).filter(r => r.pack).map(r => r.pack); } catch { return []; } }
+let read = { text: '', packs: [] };   // asked for at every look-up: a big pack is cleaned once, until the stored text changes
+export function loadUserPacks(storage) { try { const text = storage.getItem(KEY) || '[]'; if (text !== read.text) { const raw = JSON.parse(text); read = { text, packs: (Array.isArray(raw) ? raw : []).map(normalizePack).filter(r => r.pack).map(r => r.pack) }; } return [...read.packs]; } catch { return []; } }
 export function saveUserPack(storage, pack, builtinIds = []) {
   if (builtinIds.includes(pack.id)) return { error: `"${pack.id}" is a built-in pack id; give your pack its own id` };
   const cur = loadUserPacks(storage).filter(p => p.id !== pack.id), next = [...cur, pack], text = JSON.stringify(next);

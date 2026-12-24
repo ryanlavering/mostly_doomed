@@ -181,7 +181,7 @@ function drawSheets({ t, g, view, me, isDM, $, B, now, m, tools, shown, asked, w
     let s = ui.secs.get(key); if (!s) { s = $('section', { 'data-sheet': key, ...(OLD[key] ? { 'data-more': OLD[key] } : {}) }); ui.secs.set(key, s); ui.body.append(s); }
     put(s, nodes); s.hidden = key !== id;
   }
-  const down = sheetFolded(), form = !down && awayForm();   // PD-467
+  const down = sheetFolded(), form = !cur && awayForm();   // PD-467; never over the foot of an open sheet
   ui.box.hidden = !cur; ui.veil.hidden = !cur || down; ui.box.classList.toggle('tall', TALL.has(id)); ui.box.classList.toggle('down', down);
   ui.bar.hidden = !(down || form); ui.bar.onclick = down ? () => openSheet(cur.id, cur.arg) : form ? form.go : null; if (form) ui.bar.label(form.title);
   if (!cur) { if (ctx) ctx.head = null; return; }

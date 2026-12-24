@@ -1,6 +1,8 @@
 /* PD-467: a look at the map (docs/design/table-panel-mobile.md, section 13). What covers the map folds to a 48 px bar, "Tap to go back", and comes back as it was:
    nothing is drawn again or thrown away, it is only not shown. Here: the bar, the swipe, the pop-ups of the table library, and the way back from the character sheet and form. */
 
+import { host } from './host.js';
+
 /** The bar. `label(title)` names what it brings back. Hidden until shown. */
 export function foldBar($, hook) {
   const name = $('b', {}), bar = $('button', { type: 'button', class: 'hfold', [hook]: '' }, name, $('span', {}, 'Tap to go back'));
@@ -50,6 +52,7 @@ export function leftFor(title, show) {
 export function backHere() { if (away && away.bar) { away.bar.remove(); away.bar = null; } document.body.classList.remove('tableaway'); }
 /** A form left open behind the table: {title, go} or null. */
 export function awayForm() {
+  const pd = host(); if (pd && pd.leftForm) return pd.leftForm();
   if (!away || !away.title) return null;
   if (!bagOpen()) { away = null; return null; }
   const { title } = away;

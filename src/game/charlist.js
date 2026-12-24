@@ -16,12 +16,14 @@ export function drawList({ root, chars, packRef, open, add, random, again, syste
   sub(fallen ? `${chars.length - fallen} living, ${fallen} fallen` : `${chars.length} living`);
   const top = el('div', 'lnew'), neu = iconed(button('gold', 'New', add), 'plus', 20), rnd = iconed(button('', 'Random', () => { rnd.disabled = true; random(); }), 'die', 20);
   top.append(neu, rnd);
+  const half = new Map(window.__pd.halfMade().map(h => [h.id, h]));   // MD-45: left half typed; a tap goes on with it
   const card = c => {
-    const n = charCard(c, { size, packRef, open: () => open(c.id), tags: !gone(c) && seated(c) ? [fight ? 'In a fight' : 'In the party'] : [] });
+    const h = half.get(c.id);
+    const n = charCard(h && h.making ? { ...c, name: h.name } : c, { size, packRef, open: () => open(c.id), tags: [h ? (h.making ? 'Not finished' : 'Changes not saved') : null, !gone(c) && seated(c) ? (fight ? 'In a fight' : 'In the party') : null] });
     n.classList.add('ch-card'); n.dataset.id = c.id; n.dataset.key = 'char:' + c.id;
     return n;
   };
-  const list = el('div', 'lrows'); list.append(...[...chars.filter(c => !gone(c)), ...chars.filter(gone)].map(card));
+  const list = el('div', 'lrows'); list.append(...[...chars.filter(c => half.has(c.id)), ...chars.filter(c => !half.has(c.id) && !gone(c)), ...chars.filter(c => !half.has(c.id) && gone(c))].map(card));
   if (!chars.length) list.append(el('p', 'ch-empty', 'No characters yet. Make one, or roll a random one.'));
   if (system) { system.classList.add('lsys'); }
   const theirs = bringBox(again);

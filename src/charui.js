@@ -286,10 +286,10 @@ const hue = id => { let h = 0; for (const ch of id) h = (h * 31 + ch.charCodeAt(
 /** Mount the tab into `root`. Returns {render, ops, view}. */
 /** 'AC 18 = Chain mail 16, Shield +2' (or '... (set by hand)') for the pill's tooltip. */
 const acWhy = a => `AC ${a.ac}${a.typed ? ' (set by hand)' : ' = ' + a.parts.map((p, i) => i ? `${p.src} ${p.value >= 0 ? '+' : ''}${p.value}` : `${p.src} ${p.value}`).join(', ')}`;
-export function mountCharacters({ root, getBag, save, el, slug, uniqueId, uniqueName, setTitle, rollRow = () => false, castSpell = () => false, rollDie = () => false, rollNotation = () => false, packRef = null, designThumb = () => null, rollDesign = () => null, editDesign = () => {}, selected = () => null, select = () => {}, lookups = () => [], openLookup = () => {}, docked = () => false, undock = () => {}, rng = Math.random, confirmDelete = n => confirm(`Delete ${n}?`), listView = null, sheetTop = null }) {   // PD-476: play.html draws its own list, and adds a short head to the sheet
+export function mountCharacters({ root, getBag, save, el, slug, uniqueId, uniqueName, setTitle, rollRow = () => false, castSpell = () => false, rollDie = () => false, rollNotation = () => false, packRef = null, designThumb = () => null, rollDesign = () => null, editDesign = () => {}, selected = () => null, select = () => {}, lookups = () => [], openLookup = () => {}, docked = () => false, undock = () => {}, rng = Math.random, confirmDelete = n => confirm(`Delete ${n}?`), listView = null, sheetTop = null, resume = () => false }) {   // PD-476: play.html draws its own list, and adds a short head to the sheet
   const ops = makeCharOps({ getBag, save, slug, uniqueId, uniqueName });
   const view = { mode: 'list', id: null };
-  const go = (mode, id = null) => { if (mode !== 'sheet' && docked()) undock(); if (id !== view.id) { view.sub = 'sheet'; view.editItem = null; view.panel = null; view.lvSpells = null; } if (mode !== 'sheet') view.panel = null; if (mode !== 'create') view.cr = null; view.mode = mode; view.id = id; render(); for (let n = root; n; n = n.parentElement) if (n.scrollTop) n.scrollTop = 0; };   // PD-142.14.4.1.8: a new screen opens at its top
+  const go = (mode, id = null) => { if (id && resume(mode, id)) return;   /* MD-45: a form left half typed comes back */ if (mode !== 'sheet' && docked()) undock(); if (id !== view.id) { view.sub = 'sheet'; view.editItem = null; view.panel = null; view.lvSpells = null; } if (mode !== 'sheet') view.panel = null; if (mode !== 'create') view.cr = null; view.mode = mode; view.id = id; render(); for (let n = root; n; n = n.parentElement) if (n.scrollTop) n.scrollTop = 0; };   // PD-142.14.4.1.8: a new screen opens at its top
   const btn = (txt, cls, fn) => { const b = el('button', 'btn ' + (cls || ''), txt); b.type = 'button'; b.onclick = fn; return b; };
   const pill = (label, value, extra) => { const p = el('span', 'ch-q' + (extra ? ' ' + extra : '')); if (label) p.append(el('b', '', label)); p.append(document.createTextNode(value)); return p; };
 
@@ -923,13 +923,17 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     chipRow('Traits', Object.entries(TRAITS).filter(([k, t]) => c.freeform || traits.has(k) || traitFits(t, c)).map(([k, t]) => ({ k, label: t.name })), k => traits.has(k), k => { traits.has(k) ? traits.delete(k) : traits.add(k); });
     refreshRules(); showHint();
     for (const e of [lvl, hd, ...Object.values(base), ...Object.values(bonus)]) { e.addEventListener('input', showHint); e.addEventListener('change', showHint); }
-    const save1 = () => {
+    const build = () => { const c0 = ops.find(c.id) || c;   // HP and slots go on being used while the form is open
       const patch = { name: name.value.trim() || c.name, class: cls.value.trim() || undefined, subclass: subclass.value.trim() || undefined, species: species.value.trim() || undefined, background: background.value.trim() || undefined, level: +lvl.value || 1, xp: xpF.value === '' ? 0 : +xpF.value, ac: ac.value === '' ? undefined : +ac.value,
-        hitDie: hd.value ? +hd.value : undefined, hp: hp.value === '' ? undefined : { max: +hp.value, cur: (c.hp && c.hp.cur !== undefined && c.hp.cur < c.hp.max) ? Math.min(c.hp.cur, +hp.value) : +hp.value },
+        hitDie: hd.value ? +hd.value : undefined, hp: hp.value === '' ? undefined : { max: +hp.value, cur: (c0.hp && c0.hp.cur !== undefined && c0.hp.cur < c0.hp.max) ? Math.min(c0.hp.cur, +hp.value) : +hp.value },
         stats: Object.fromEntries(ABILITIES.map(a => [a, +bonus[a].value ? { base: +base[a].value, bonus: +bonus[a].value } : { base: +base[a].value }])),
         proficient: { skills, saves: [...saves] }, traits: [...traits], freeform: ruleBox.checked ? undefined : true, design: design || undefined, castAbility: castSel.value || undefined, speed: spd.value === '' ? undefined : +spd.value, moves: mvF.value.trim() || undefined,
-        slots: (() => { const mx = {}; for (let l = 1; l <= 9; l++) if (slotIn[l].value !== '') mx[l] = +slotIn[l].value; const cur = { ...(c.slots || {}) }; if (Object.keys(mx).length) cur.max = mx; else delete cur.max; return Object.keys(cur).length ? cur : undefined; })() };
+        slots: (() => { const mx = {}; for (let l = 1; l <= 9; l++) if (slotIn[l].value !== '') mx[l] = +slotIn[l].value; const cur = { ...(c0.slots || {}) }; if (Object.keys(mx).length) cur.max = mx; else delete cur.max; return Object.keys(cur).length ? cur : undefined; })() };
       if (ruleBox.checked && patch.species !== c.species) for (const k of traitsForSpecies(patch.species)) if (!patch.traits.includes(k)) patch.traits.push(k);   // changing species to Halfling adds Halfling Lucky (it can be switched off again)
+      return patch; };
+    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b), was = structuredClone(c), first = build();
+    const save1 = () => {
+      const patch = build(), cur = ops.find(c.id) || c; for (const k of Object.keys(patch)) if (same(patch[k], first[k]) && !same(cur[k], was[k])) delete patch[k];   // MD-45: not touched here, changed elsewhere meanwhile (XP, a level): that stays
       const problems = []; if (!name.value.trim()) problems.push('Give the character a name.'); if (hp.value !== '' && !(+hp.value >= 1)) problems.push('Max HP must be 1 or more.');   // round 12: say it plainly, next to the Save the player just pressed
       if (problems.length) { errs.replaceChildren(...problems.map(e => el('div', '', e))); errs.scrollIntoView({ block: 'center' }); return; }
       const r = ops.edit(c.id, patch);
