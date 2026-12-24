@@ -30,7 +30,7 @@ export function sheetHead(c, { packRef, roll, hp, xp }) {
   }
   const tiles = el('div', 'stiles');
   const tile = (id, value, label, title, onclick) => { const n = onclick ? button('stile', null, onclick) : el('div', 'stile'); if (id) n.id = id; n.append(el('b', '', value), el('small', '', label)); if (title) n.title = title; tiles.append(n); return n; };
-  for (const f of d.facts) tile(f.dom || 'chf-' + f.id, f.value, f.short, f.label).dataset.fact = f.id;
+  for (const f of d.facts) tile(f.dom || 'chf-' + f.id, f.value, f.short, f.why || f.label).dataset.fact = f.id;
   const p = d.progress;
   if (p) {
     const x = tile(p.dom || 'chxppill', p.value, p.label, `Tap to add ${p.name} or level up`, xp); x.classList.add('sprog');

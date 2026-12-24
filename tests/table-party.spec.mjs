@@ -88,7 +88,7 @@ test('tick a bag character, fill to four, reload in mid-fight, then keep a survi
 
   const hp = await page.evaluate(id => window.__pd.bag.characters.find(c => c.id === id).hp, hurt.id);
   await card.getByRole('button', { name: `Keep ${hurt.name}` }).click(); await expect(card.locator('[data-kept]')).toContainText(hurt.name);
-  expect(await page.evaluate(() => window.__pd.bagFileJSON().characters.map(c => c.name).sort())).toEqual(['Mira', hurt.name].sort());
+  expect(await page.evaluate(() => window.__pd.bag.characters.filter(c => !c.temporary).map(c => c.name).sort())).toEqual(['Mira', hurt.name].sort());
   await card.getByRole('button', { name: 'Let the others go' }).click(); await expect(card.locator('[data-let-go]')).toContainText(third.name);
   await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 2);
   await card.getByRole('button', { name: 'Undo' }).click(); await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 4);

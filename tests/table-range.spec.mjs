@@ -99,5 +99,5 @@ test('monsters wear a red ring, characters do not; a sheet Undo bar never covers
   await expect(async () => { await page.locator('canvas[data-map]').screenshot({ path: 'test-results/shots/monster-ring.png', timeout: 2000 }); }).toPass({ timeout: 15000 });   // the drawer may redraw under it
   await page.evaluate(() => { let u = document.getElementById('undotoast'); if (!u) { u = document.createElement('div'); u.id = 'undotoast'; u.textContent = 'Medicine rolled.'; document.body.append(u); } u.hidden = false; });
   await expect(page.locator('#undotoast')).toBeHidden();
-  await page.evaluate(() => import('/src/table/tablepane.js').then(m => m.toggleTable(false))); await expect(page.locator('#undotoast')).toBeVisible();
+  await page.evaluate(() => { document.getElementById('charpanel').hidden = false; }); await expect(page.locator('#undotoast')).toBeVisible();   // over the character screens it shows
 });

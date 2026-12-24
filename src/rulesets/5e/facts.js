@@ -8,6 +8,11 @@ const identity = (level, species, cls) => ['Level ' + level, species, cls].filte
 const diceText = r => r.terms.map(t => `${t.count}d${t.sides}`).join('+') + (r.bonus ? signed(r.bonus) : '');
 const mean = r => r ? r.terms.reduce((n, t) => n + t.count * (t.sides + 1) / 2, 0) + r.bonus : 0;
 const speed = (c, ref) => speedOf(c) + (Number.isInteger(c.speed) ? 0 : speedBonusOf(c, ref).bonus);
+/** 'Chain mail 16, Shield +2': the parts of a worked-out AC. */
+const acParts = ac => ac.parts.map((p, i) => i ? `${p.src} ${signed(p.value)}` : `${p.src} ${p.value}`).join(', ');
+const acWhy = ac => `AC ${ac.ac}${ac.typed ? ' (set by hand)' : ' = ' + acParts(ac)}`;
+/** What goes into the speed: other ways of moving, bonuses and what takes from it. */
+const speedWhy = (c, ref) => [c.moves, ...(Number.isInteger(c.speed) ? [] : speedBonusOf(c, ref).parts.map(x => `${x.src} +${x.value} ft`)), ...speedAdvice(c.conditions, c.exhaustion)].filter(Boolean).join(' · ');
 
 /** Each attack with its damage row, when it has one. */
 function attacksOf(c, ref) {
@@ -32,7 +37,7 @@ const FACT = {
 };
 function facts(c, ref) {
   const ac = acOf(c, ref);
-  return [FACT.ac(ac.ac), FACT.speed(speed(c, ref)), FACT.init(initiativeBonus(c)), FACT.passive(passivePerception(c))];
+  return [{ ...FACT.ac(ac.ac), why: acWhy(ac) }, { ...FACT.speed(speed(c, ref)), why: speedWhy(c, ref) }, FACT.init(initiativeBonus(c)), FACT.passive(passivePerception(c))];
 }
 function down(c) {
   const s = deathOf(c);
@@ -70,9 +75,10 @@ function publicCard(p) {
 /** What the gear says that the numbers do not: {armor: {text, worked} | null, other: text}. `worked` is offered when AC was typed by hand and differs. */
 function advice(c, ref) {
   const ac = acOf(c, ref), differs = ac.typed && ac.worked !== ac.ac;
-  const why = ac.parts.map((p, i) => i ? `${p.src} ${signed(p.value)}` : `${p.src} ${p.value}`).join(', ');
+  const why = acParts(ac);
   const armor = differs || ac.warnings.length ? { text: [differs ? `AC ${ac.ac} is set by hand; your gear works out to ${ac.worked} (AC ${ac.worked} = ${why}).` : '', ...ac.warnings].filter(Boolean).join(' '), worked: differs ? ac.worked : null } : null;
   const other = speedAdvice(c.conditions, c.exhaustion); if (ac.speed) other.push(`${ac.speed.src}: speed is ${ac.speed.penalty} ft lower (set your speed by hand to apply it).`);
+  if (c.moves) other.push(`Other movement: ${c.moves}.`);   // swim, fly: a phone has no tooltip
   return { armor, other: other.join(' ') };
 }
 function head(c, ref) {

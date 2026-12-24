@@ -1,38 +1,21 @@
 // v5.1b: the Party drawer on two pages of one browser over the loopback net: DM tracker projection, party cards, roll feed, request inbox, privacy. Screenshots go to test-results for owner review.
 import { test, expect } from './helpers/app.mjs';
-import { openTable, createMap, openMore, ink, editView, openSheet, closeSheet } from './helpers/table.mjs';
+import { openTable, twoPlayers, createMap, openMore, ink, editView, openSheet, closeSheet } from './helpers/table.mjs';
 const until = (page, fn, arg) => page.waitForFunction(fn, arg, { timeout: 8000 });
-
-async function twoPlayers(app, page, context) {
-  await app.open({ query: 'tablenet=loopback' });
-  await page.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); });
-  await openTable(page);
-  await page.evaluate(() => window.__pdTable.start('Dana'));   // the DM starts the table
-  await until(page, () => window.__pdTable.view().ready);
-  const meta = await page.evaluate(() => window.__pdTable.meta);
-  const b = await context.newPage();
-  await b.goto(page.url()); await b.waitForFunction(() => window.__pd && window.__pd.bag);
-  await b.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); const id = o.create('Thorn'); o.edit(id, { hp: { max: 20, cur: 14 }, ac: 16, class: 'Fighter', level: 3 }); localStorage.setItem('md.table.cid', id); });
-  await b.evaluate(() => import('/src/table/tablepane.js').then(m => m.toggleTable()));
-  await b.evaluate(async m => { const t = window.__pdTable; t.meta = m; await t.enter(); }, meta);
-  await until(b, () => window.__pdTable.view().ready);
-  await b.evaluate(() => window.__pdTable.submit('join', { name: 'Ben' }));
-  await until(page, () => window.__pdTable.view().members.length === 2);
-  return b;
-}
 
 test('DM shares a tracker projection; the player sees bands, no hidden rows, and their own card', async ({ app, page, context }) => {
   const b = await twoPlayers(app, page, context);
+  await createMap(page); await until(b, () => !!window.__pdTable.view().game.map);   // the tracker's view is with the turn order, which there is once there is a map
   await page.evaluate(() => { window.__pd.bag.init = { round: 2, turn: 0, rows: [
     { name: 'Goblin 1', total: 15, kind: 'monster', vis: 'band', hp: { cur: 3, max: 7 }, ac: 15 },
     { name: 'Assassin', total: 12, kind: 'monster', hp: { cur: 30, max: 30 }, vis: 'hidden' },
     { name: 'Dana the Wise', total: 9, kind: 'pc', hp: { cur: 8, max: 20 } }] }; });
   await until(b, () => { const p = window.__pdTable.view().game.proj; return p && p.rows.length === 2; });
-  await openSheet(b, 'party'); const txt = await b.locator('#tabledrawer').innerText();
+  await openSheet(b, 'turns'); const txt = await b.locator('#tabledrawer').innerText();
   expect(txt).toContain('Goblin 1'); expect(txt).toContain('bloodied'); expect(txt).not.toContain('Assassin'); expect(txt).not.toContain('3/7');
   // the player's own card reaches the DM
   await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
-  await expect(page.locator('#tabledrawer')).toContainText('Thorn'); await expect(page.locator('#tabledrawer')).toContainText('HP 14/20');
+  await openSheet(page, 'party'); await expect(page.locator('#tabledrawer .pscreen')).toContainText('Thorn'); await expect(page.locator('#tabledrawer .pscreen')).toContainText(/14\s*\/\s*20/); await closeSheet(page);
   expect(await page.evaluate(() => JSON.stringify(window.__pdTable.view().game))).not.toContain('Assassin');
   await page.screenshot({ path: 'test-results/shots/table-dm.png' }); await b.screenshot({ path: 'test-results/shots/table-player.png' });
 });
@@ -92,6 +75,7 @@ test('invite link never uses localhost when a LAN address is set; the drawer ask
   });
   expect(r).toEqual(['http://192.168.1.20:8123/index.html', 'http://192.168.1.20:8123/index.html', 'http://localhost:8123/index.html', 'http://localhost:8123/index.html', 'http://192.168.1.5:8123/index.html']);
   await openTable(page);
+  await page.evaluate(() => window.__pdTable.start('Dana')); await page.waitForFunction(() => window.__pdTable.view().ready); await openSheet(page, 'people');
   const box = page.locator('#tabledrawer .lanbox input'); await expect(box).toBeVisible();
   await box.fill('192.168.1.20:8123'); await box.dispatchEvent('change');
   expect(await page.evaluate(() => window.__pdTable.base)).toBe('http://192.168.1.20:8123' + new URL(page.url()).pathname);
@@ -104,10 +88,11 @@ test('monster rows stay private until the token stands visible; New map keeps th
   await page.evaluate(() => window.__pdTable.start('Dana'));
   await page.waitForFunction(() => window.__pdTable.view().ready);
   await page.evaluate(() => { window.__pd.bag.init = { round: 1, turn: 0, rows: [{ name: 'Troll', total: 12, kind: 'monster', hp: { cur: 40, max: 40 }, ac: 15 }] }; });
-  // no map yet: a monster row is private by default (playtest run 11); the DM's checkbox publishes it
-  await openSheet(page, 'party'); await expect(page.locator('#tabledrawer [data-withheld]')).toBeVisible();
+  // no map yet: a monster row is private by default (playtest run 11); the DM's checkbox publishes it. Both are with the maps, in Roll the scene.
+  await page.locator('#tabledrawer [data-now]').getByRole('button', { name: 'Roll the scene' }).click(); await page.locator('#tabledrawer details.smaps > summary').click();
+  await expect(page.locator('#tabledrawer [data-withheld]')).toBeVisible();
   expect(await page.evaluate(() => { const p = window.__pdTable.view().game.proj; return !p || !p.rows.some(r => r.name === 'Troll'); })).toBe(true);
-  await page.getByLabel('Show monsters to players').check(); await closeSheet(page);
+  await page.getByLabel('Show monsters to players').check(); await page.evaluate(() => import('/src/table/sheets.js').then(s => s.homeSheets()));
   await page.waitForFunction(() => { const p = window.__pdTable.view().game.proj; return p && p.rows.some(r => r.name === 'Troll'); });
   // create a map from the UI, choosing 20x20
   await createMap(page, '20');
@@ -116,7 +101,7 @@ test('monster rows stay private until the token stands visible; New map keeps th
   // with a map and no token, a new monster row is withheld
   await page.evaluate(() => { window.__pd.bag.init.rows.push({ name: 'Orc', total: 9, kind: 'monster', hp: { cur: 15, max: 15 }, ac: 13 }); });
   await page.waitForFunction(() => { const p = window.__pdTable.view().game.proj; return p && !p.rows.some(r => r.name === 'Orc'); });
-  await openSheet(page, 'party'); await expect(page.locator('#tabledrawer [data-withheld]')).toBeVisible();
+  await openSheet(page, 'turns'); await expect(page.locator('#tabledrawer [data-withheld]')).toBeVisible(); await closeSheet(page);
   // the board's scroll position survives a re-render
   await page.setViewportSize({ width: 390, height: 780 });
   await expect(page.locator('#tabledrawer canvas[data-map]')).not.toHaveAttribute('data-fitting', '');

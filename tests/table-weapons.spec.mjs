@@ -131,8 +131,10 @@ test('the Weapons control on your turn, and the sheet follows the same rule (390
   // outside a fight the sheet is free: hands are full (sword and shield), so ticking Equipped on the dagger offers to put something away
   const state = () => page.evaluate(c => window.__pd.handsOf(c).map(i => i.name + ':' + i.state).join(' '), cid);
   expect(await state()).toContain('Longsword:held'); expect(await state()).toContain('Dagger:stowed');
-  await page.evaluate(c => { const t = window.__pdTable; t.submit('g/place', { key: 'c:' + c, x: 1, y: 1 }); t.submit('g/place', { key: 'm:Goblin', x: 5, y: 1 }); t.submit('g/enc', {}); }, cid);
+  await page.evaluate(c => { localStorage.setItem('md.table.automon', '0'); const t = window.__pdTable; t.submit('g/place', { key: 'c:' + c, x: 1, y: 1 }); t.submit('g/place', { key: 'm:Goblin', x: 5, y: 1 }); t.submit('g/enc', {}); }, cid);
   await page.waitForFunction(() => { const e = window.__pdTable.view().game.enc; return e && e.phase === 'combat'; }, null, { timeout: 15000 });
+  // the dice say who goes first: when it is the goblin, its turn is passed over (it has not moved)
+  await page.evaluate(() => { const t = window.__pdTable, e = t.view().game.enc; if (e.order[e.turn][0] === 'm') t.submit('g/endturn', {}); });
   const strip = page.locator('#tabledrawer [data-now]');
   await expect(strip.getByRole('button', { name: 'Move to it, 15 ft' })).toBeVisible({ timeout: 20000 });   // PD-462: the foe is out of reach, so the button walks there
   const box = page.locator('#tabledrawer details[data-hands]');

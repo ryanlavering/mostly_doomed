@@ -23,7 +23,7 @@ test('@quick only the dead are labelled, with a word that stays the same, and th
 test('the party list and the fight list show it on a player\'s phone', async ({ app, page, context }) => {
   const b = await twoPlayers(app, page, context); await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
   await createMap(page); await until(b, () => !!window.__pdTable.view().game.map);
-  const icon = b.locator('#tabledrawer .iconed', { hasText: 'Thorn' }).first().locator('.cicon'); await expect(icon).toHaveText('⚔️');   // PD-443
+  const icon = b.locator('#tabledrawer [data-partyrow] .mnm', { hasText: 'Thorn' }).locator('i'); await expect(icon).toHaveText('⚔️');   // PD-443
   await page.evaluate(() => { const t = window.__pdTable; t.submit('g/place', { key: 'c:thorn', x: 1, y: 1 }); t.submit('g/enc', {}); t.submit('g/down', { key: 'c:thorn', dead: true }); });
   await until(b, () => ((window.__pdTable.view().game.dying || {})['c:thorn'] || {}).st === 'dead');
   const tag = await b.evaluate(async () => (await import('/src/table/dead.js')).deadTag(window.__pdTable.view().game, 'c:thorn'));

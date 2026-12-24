@@ -56,7 +56,7 @@ utest('the sheet lists the features class, subclass and species give, switches R
   await uexpect(page.locator('#chsituation [data-sit="rage"]')).toBeVisible();
   await page.locator('#chfeatures summary').click();
   await uexpect(page.locator('#chfeatures .ch-feat[data-id="frenzy"]')).toContainText('Berserker'); await uexpect(page.locator('#chfeatures .ch-feat[data-id="danger-sense"]')).toBeVisible(); await uexpect(page.locator('#chfeatures .ch-feat[data-id="dwarven-resilience"]')).toBeVisible();
-  await page.locator('button:has-text("Edit")').first().click();
+  await page.locator('#charlist button:has-text("Edit")').first().click();
   await uexpect(page.locator('#chsubclass')).toHaveValue('Berserker');
 });
 

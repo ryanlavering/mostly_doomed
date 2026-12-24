@@ -11,7 +11,7 @@ test('the last foe down ends the fight and clears the fallen monsters off the bo
   g = red(g, op('g/place', { key: 'c:a', x: 1, y: 1 })); g = red(g, op('g/place', { key: 'm:Orc 1', x: 6, y: 3 })); g = red(g, op('g/place', { key: 'm:Orc 2', x: 6, y: 5 }));
   g = { ...g, enc: { phase: 'combat', order: ['c:a', 'm:Orc 1', 'm:Orc 2'], turn: 0, round: 1, init: { 'c:a': 15, 'm:Orc 1': 5, 'm:Orc 2': 4 }, acts: {}, down: {}, queue: [], tid: 1 } };
   g = red(g, op('g/down', { key: 'm:Orc 1' }));
-  expect(g.enc.phase).toBe('combat'); expect(g.pos['m:Orc 1']).toBeTruthy();   // a fight with a foe left keeps the body on the board
+  expect(g.enc.phase).toBe('combat'); expect(g.pos['m:Orc 1']).toBeUndefined(); expect(g.bodies.map(b => b.key)).toEqual(['m:Orc 1']);   // the token goes at once; the body stays where it fell, as a mark to search
   g = red(g, op('g/down', { key: 'm:Orc 2' }));
   expect(g.enc.phase).toBe('free'); expect(g.enc.report.foes).toEqual(['Orc 1', 'Orc 2']);
   expect(Object.keys(g.pos)).toEqual(['c:a']);

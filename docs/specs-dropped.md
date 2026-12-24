@@ -68,6 +68,19 @@ The game has one Party sheet (`src/game/partyscreen.js`); the dice app's "Add fr
 
 Two game pages in one browser share one stored bag and table, where a dice app page and the old `play.html` did not quite: the DM's page reads the player's new character and seats it. A second page in a test now has its own storage (`ownStorage` in `tests/helpers/table.mjs`), as a second device would.
 
+## Ported to the game's screens (the check changed, not dropped)
+
+| File | Was | Now | Why |
+| --- | --- | --- | --- |
+| `table-bots-ui` | "Close the table", make a character, reopen | menu, Start screen, Continue | the game page has no closing |
+| `table-fold` | New character from the party pane; "Back to the table" leaves a bar; typed text is kept | Make one; "Back to the party" returns to the party screen | lane B's path. Lost: you cannot look at the map and come back to a half-typed character |
+| `table-home`, `table-log` | wide: log under the map | wide: log in the column beside the map | `src/game/look.css` |
+| `table-ui` | tracker view in the party pane | in the turn order, which needs a map | one party screen |
+| `table-victory`, `table-oa-pc` | a fallen foe's token stays while a foe is left | the token goes at once, a body stays | owner's request |
+| `scene-roll`, `play-page` | wait for the Next adventure card / Wrap up | the outcome: XP and a new scene | bots move on by themselves |
+| `table-newmon` | a late monster is in the order at once | in the order or joining next round | main |
+| `table-weapons` | the player happens to go first | a goblin's first turn is passed over | dice |
+
 ## Lost in the game (not a test matter; for the owner)
 
 - No Undo for a roll or a cast made from the sheet.

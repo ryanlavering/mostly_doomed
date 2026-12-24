@@ -16,7 +16,7 @@ const hurt = (p, name, n) => p.evaluate(([name, n]) => { const pd = window.__pd,
 const hpOf = (p, name) => p.evaluate(name => { const c = window.__pd.bag.characters.find(x => x.name === name); return c && c.hp && c.hp.cur; }, name);
 const make = (p, name) => p.evaluate(name => { const pd = window.__pd, id = pd.charOps.create(name); pd.charOps.edit(id, { class: 'Fighter', level: 1, hitDie: 10, hp: { max: 20, cur: 20 } }); pd.save(); return id; }, name);
 /* a second device in one browser context: its own stored bag and table */
-const otherDevice = page => page.addInitScript(() => { const S = Storage.prototype, m = k => /^(mostlydoomed|md\.|game_table)/.test(k) ? 'dev2:' + k : k; for (const f of ['getItem', 'setItem', 'removeItem']) { const real = S[f]; S[f] = function (k, ...a) { return real.call(this, this === localStorage ? m(String(k)) : k, ...a); }; } });
+const otherDevice = page => page.addInitScript(() => { const S = Storage.prototype, m = k => /^(mostlydoomed|md\.|game_table)/.test(k) ? k + '#dev2' : k; for (const f of ['getItem', 'setItem', 'removeItem']) { const real = S[f]; S[f] = function (k, ...a) { return real.call(this, this === localStorage ? m(String(k)) : k, ...a); }; } });
 
 test('the game gives the table every host member, and asks for nothing 3D', async ({ app, page }) => {
   const asked = []; page.on('request', r => asked.push(r.url()));
@@ -100,13 +100,17 @@ test('a solo adventure on a phone, start to end, with a reload in the middle', a
   await expect.poll(() => page.evaluate(() => { const t = window.__pdTable, e = t.view().game.enc; if (e.phase === 'combat') for (const k of e.order.filter(k => k[0] === 'm' && !e.down[k])) t.submit('g/down', { key: k, fled: true }); return !!document.querySelector('#tabledrawer [data-key="sceneroll"]'); }), { timeout: 150000 }).toBe(true);   // the walk to two more hidden monsters took up to 62 s in 20 tables
   await expect.poll(() => page.evaluate(() => !window.__pdTable.view().game.award && window.__pd.charOps.list().some(c => c.xp > 0)), { timeout: 30000 }).toBe(true);
   // wrap up: rest, level up in the characters panel, and back
-  const lead = await page.evaluate(() => { const o = window.__pd.charOps, c = o.list().find(x => !(x.death && x.death.dead)); o.edit(c.id, { xp: 2700 }); window.__pd.save(); return c.id; });
-  await page.locator('#tabledrawer [data-now]').getByRole('button', { name: 'Wrap up', exact: true }).click();
+  // bots take their own levels in Full auto, so the player takes one hero in hand first: that one's level waits for them, in Wrap up
+  const lead = await page.evaluate(() => { const o = window.__pd.charOps, c = o.list().find(x => !(x.death && x.death.dead)); window.__pdTable.submit('g/autoplay', { cid: c.id, on: false }); o.edit(c.id, { xp: 2700 }); window.__pd.save(); return c.id; });
+  // the party may already be on its next adventure: what still stands there runs, and Wrap up is offered again
+  const wrapUp = page.locator('#tabledrawer [data-now]').getByRole('button', { name: 'Wrap up', exact: true });
+  await expect.poll(async () => { await page.evaluate(() => { const t = window.__pdTable, e = t.view().game.enc; if (e && e.phase === 'combat') for (const k of e.order.filter(k => k[0] === 'm' && !e.down[k])) t.submit('g/down', { key: k, fled: true }); }); return wrapUp.isVisible(); }, { timeout: 60000 }).toBe(true);
+  await wrapUp.click();
   const wrap = page.locator('#tabledrawer [data-sheet="wrap"]'); await expect(wrap).toBeVisible(); await shot(page, 'wrap');
   await wrap.getByRole('button', { name: /^Level up / }).first().click(); await expect(page.locator('#charpanel')).toBeVisible(); await expect(page.locator('#charback')).toHaveAccessibleName('Back to the table'); await shot(page, 'levelup');
   await page.evaluate(() => { const b = [...document.querySelectorAll('#charlist button')].find(x => x.textContent.startsWith('Roll the d')); if (b) b.click(); });
   await expect(page.locator('#charlist')).not.toContainText('mat');
-  await expect(page.locator('#chlvapply')).toBeEnabled(); await page.locator('#chlvapply').click(); await expect.poll(() => page.evaluate(() => Math.max(...window.__pd.charOps.list().map(c => c.level || 1)))).toBeGreaterThanOrEqual(2);
+  await expect(page.locator('#chlvapply')).toBeEnabled(); await page.locator('#chlvapply').click(); await expect.poll(() => page.evaluate(id => window.__pd.charOps.find(id).level, lead)).toBeGreaterThanOrEqual(2);
   await page.locator('#charback').click(); await expect(page.locator('#charpanel')).toBeHidden(); await expect(page.locator('#tabledrawer')).toBeVisible();
   await expect(page.locator('#tableback')).toHaveCount(0);
   // leave, and come back after a reload

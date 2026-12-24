@@ -69,7 +69,7 @@ for (const [w, h] of [[390, 700], [320, 640], [1280, 800]]) {
     await openSheet(page, 'menu'); expect(await sheetBody(page, 'menu').locator('.mi').count()).toBeLessThanOrEqual(MAX_MENU); await fits(page, 'menu', size);
     const [len, marked] = await stateNow(); expect(marked).toBe(true);
     await openSheet(page, 'party'); await expect(title).toHaveText('Party'); expect(await stateNow()).toEqual([len, true]); await fits(page, 'party-sheet', size);
-    await box.locator('.sback').click(); await expect(title).toHaveText('Menu'); await expect(box.locator('.sback')).toBeHidden();
+    await box.locator('.sx').click(); await expect(title).toHaveText('Menu'); await expect(box.locator('.sback')).toBeHidden();   // the party is a full screen: its one button goes back
     await openSheet(page, 'party'); await page.goBack(); await expect(title).toHaveText('Menu'); await page.goBack(); await expect(box).toBeHidden(); expect((await stateNow())[1]).toBe(false); expect(page.url()).toBe(url);
     for (const id of ['log', 'shown', 'snaps', 'ask', 'people', 'settings']) { await openSheet(page, id); await expect(box).toBeVisible(); await fits(page, 'sheet-' + id, size); await closeSheet(page); }
     await expect.poll(async () => (await stateNow())[1]).toBe(false); expect((await stateNow())[0]).toBeLessThanOrEqual(len);   // one entry, used again and again
@@ -86,7 +86,8 @@ test('a panel 760 px wide or more puts the map left and a column on the right', 
   await openTable(page); await justMe(page);
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 }); await createMap(page);
   await page.evaluate(() => document.documentElement.style.setProperty('--tablew', '900px')); await settled(page);
-  const r = await places(page); expect(r['.hmid'][2]).toBeGreaterThanOrEqual(348); expect(r['.hmid'][0]).toBeGreaterThanOrEqual(r['.hmap'][0] + r['.hmap'][2] - 1); expect(r['.hmap'][2]).toBeGreaterThan(500);
+  const r = await places(page), log = await page.evaluate(() => { const l = document.querySelector('#tabledrawer .hlog').getBoundingClientRect(); return [Math.round(l.left), Math.round(l.width)]; });
+  expect(log[1]).toBeGreaterThanOrEqual(348); expect(log[0]).toBeGreaterThanOrEqual(r['.hmap'][0] + r['.hmap'][2] - 1); expect(r['.hmap'][2]).toBeGreaterThan(500);   // the game's wide layout: the log in the column beside the map
   await fits(page, 'wide', '1280x800'); await openSheet(page, 'party'); await fits(page, 'wide-party', '1280x800');
 });
 
@@ -96,5 +97,6 @@ test('the menu has a way back to the start screen, and Continue brings the game 
   await page.locator('[data-menubtn]').click(); const box = page.locator('#tabledrawer .hsheet'); await expect(box).toBeVisible();
   await box.locator('.shead').evaluate(h => { const f = (type, y) => h.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 7, pointerType: 'touch', clientX: 60, clientY: y })); f('pointerdown', 100); f('pointercancel', 120); f('pointerup', 260); }); await expect(box).toBeVisible();
   const way = page.getByRole('button', { name: '‹ Start screen' }); await expect.poll(async () => (await way.boundingBox())?.height || 0).toBeGreaterThanOrEqual(40); await way.click(); await expect(page.locator('#tabledrawer .startscreen')).toBeVisible();
-  await page.locator('#tabledrawer [data-start="Continue"]').click(); await expect(page.locator('#tabledrawer [data-home]')).toBeVisible(); await expect(box).toBeHidden();
+  await page.locator('#tabledrawer [data-start="Continue"]').click(); await expect(page.locator('#tabledrawer [data-home]')).toBeVisible();
+  await expect(box.locator('.pscreen')).toBeVisible(); await closeSheet(page); await expect(box).toBeHidden();   // no map yet: Continue lands on the party
 });

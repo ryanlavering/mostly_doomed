@@ -156,7 +156,7 @@ function drawSheets({ t, g, view, me, isDM, $, B, now, m, tools, shown, asked, w
   if (id === 'q' && !q) setTimeout(() => { if (sheet() && sheet().id === 'q' && sheet().arg === cur.arg) backSheet(); }, 0);   // answered: the sheet goes
   if (id === 'wrap' && !B.wrapOn) setTimeout(() => { if (sheet() && sheet().id === 'wrap') homeSheets(); }, 0);   // the fight is wrapped up
   const allowed = ([, , , w]) => !w || (isDM && (w === 'dm' || g.map));
-  const go = { edit: () => { homeSheets(); enterEdit(t); }, party: () => nowOpts.flow ? nowOpts.flow.toParty() : pushSheet('party'), newscene: () => nowOpts.flow.newScene(), newgame: () => { homeSheets(); nowOpts.newGame(); } };
+  const go = { edit: () => { homeSheets(); enterEdit(t); }, party: () => nowOpts.flow ? nowOpts.flow.editParty() : pushSheet('party'), newscene: () => nowOpts.flow.newScene(), newgame: () => { homeSheets(); nowOpts.newGame(); } };
   const entry = ([key, label, icon]) => $('button', { type: 'button', class: 'mi', 'data-go': key, onclick: go[key] || (() => pushSheet(key)) }, $('span', { class: 'ic', 'aria-hidden': 'true' }, icon), label);
   const menu = () => [...asked.later.map(x => $('button', { type: 'button', class: 'qwaiting', 'data-later': x.key, onclick: () => pushSheet('q', x.key) }, $('small', {}, 'Waiting for you'), x.text)), $('div', { class: 'menulist' }, ...(nowOpts.flow ? GAME_MENU : MENU).filter(allowed).slice(0, MAX_MENU).map(entry)),
     ...(isDM && g.enc ? [$('button', { type: 'button', class: 'mout', 'data-tochain': '', onclick: () => pushSheet('chain') }, '☑ What follows')] : []),   // MD-35; not one of the eight

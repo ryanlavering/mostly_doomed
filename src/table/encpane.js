@@ -15,6 +15,7 @@ import { ruleOf, bodyRule } from './allow.js';
 import { stanceWords, stanceOf } from './stance.js';
 import { TABLE_CONDS, marksOn } from './conds.js';
 import { takeRest } from './restpane.js';
+import { takeXp } from './xppane.js';
 import { FOUND_AS, statsOf, vitals, vitalWords, isDead } from './npc.js';
 import { nowState, sceneChecklist } from './now.js';
 import { sheetName } from './sheetlink.js';

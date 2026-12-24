@@ -14,7 +14,9 @@ test('stage cards follow the stage; they are in sheets that open only when asked
   const top = page.locator('#tabledrawer [data-top]'), pickers = page.locator('#tabledrawer h2', { hasText: 'Or choose a map yourself' });
   // assemble the party: the party sheet holds the party card with the map pickers as its last step; no board
   await expect(top).toContainText('Assemble party'); await openSheet(page, 'party');
-  await expect(page.locator('#tabledrawer h2', { hasText: 'Assemble party' })).toBeVisible(); await expect(pickers).toBeVisible();
+  await expect(page.locator('#tabledrawer .pscreen')).toBeVisible(); await closeSheet(page);
+  await page.locator('#tabledrawer [data-now]').getByRole('button', { name: 'Roll the scene' }).click();
+  await page.locator('#tabledrawer details.smaps > summary').click(); await expect(pickers).toBeVisible(); await page.evaluate(() => import('/src/table/sheets.js').then(s => s.homeSheets()));   // the maps are with the scene
   await expect(page.locator('#tabledrawer canvas')).toHaveCount(0); await closeSheet(page);
   await createMap(page);
   await page.waitForFunction(() => !!window.__pdTable.view().game.map);

@@ -42,6 +42,6 @@ test('an opportunity attack fells the mover on the square it was leaving, not wh
   for (const [key, x] of [['c:a', 2], ['m:Magmin 1', 3], ['m:Orc 1', 10]]) g = go(g, 'g/place', { key, x, y: 2, reach: 5 });
   g = { ...g, enc: { phase: 'combat', order: ['m:Magmin 1', 'c:a', 'm:Orc 1'], turn: 0, round: 1, init: {}, acts: {}, down: {}, queue: [], stance: {} } };
   g = go(g, 'g/move', { key: 'm:Magmin 1', from: { x: 3, y: 2 }, path: [{ x: 4, y: 2 }, { x: 5, y: 2 }, { x: 6, y: 2 }] }); expect(g.oa).toMatchObject([{ reactor: 'c:a', at: { x: 3, y: 2 } }]); expect(g.pos['m:Magmin 1'].x).toBe(6);
-  const hit = go(g, 'g/down', { key: 'm:Magmin 1', by: 'c:a' }); expect(hit.pos['m:Magmin 1']).toMatchObject({ x: 3, y: 2 }); expect(hit.enc.burst).toEqual([{ name: 'Magmin 1', x: 3, y: 2, sz: 1, hits: ['c:a'] }]); expect(go(g, 'g/down', { key: 'm:Magmin 1' }).enc.burst[0].hits).toEqual([]);
+  const hit = go(g, 'g/down', { key: 'm:Magmin 1', by: 'c:a' }); expect(hit.pos['m:Magmin 1']).toBeUndefined(); expect(hit.bodies).toMatchObject([{ key: 'm:Magmin 1', x: 3, y: 2 }]); expect(hit.enc.burst).toEqual([{ name: 'Magmin 1', x: 3, y: 2, sz: 1, hits: ['c:a'] }]); expect(go(g, 'g/down', { key: 'm:Magmin 1' }).enc.burst[0].hits).toEqual([]);
   expect(go(g, 'g/down', { key: 'm:Magmin 1' }).enc.burst[0].x).toBe(6);   // felled some other way: where it stands
 });

@@ -81,7 +81,7 @@ apptest('a Barbarian level 9 with a critical armed rolls doubled dice plus the B
   await app.open({ seed: 1 });
   await page.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); const i = o.create('Brun'); o.edit(i, { class: 'Barbarian', level: 9, hitDie: 12, hp: { max: 90, cur: 90 }, stats: { str: { base: 16 } } }); o.addItem(i, { name: 'Greataxe', type: 'melee', equipped: true }); });
   await app.nav.openChars(); await page.locator('#charlist [data-id]').first().click();
-  const key = await page.evaluate(async () => (await import('/src/characters.js')).sheetRolls(window.__pd.charOps.list()[0], null).find(r => r.key.startsWith('dmg:')).key);
+  const key = await page.evaluate(() => 'dmg:' + window.__pd.charOps.list()[0].items[0].id);
   await app.run((pd, k) => { const o = pd.charOps, c = o.list()[0]; o.edit(c.id, { active: { ...(c.active || {}), ['crit:' + k]: true } }); }, key);
   await page.locator('.shd-body .atk button[aria-label*="roll damage"]').first().click();
   const d = await app.run(pd => pd.bag.log.at(-1).detail);

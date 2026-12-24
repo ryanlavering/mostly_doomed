@@ -149,20 +149,21 @@ body.tablepage #playroll .said{min-width:0}
 body.tablepage #playroll .stk{font-size:14px;color:var(--dim);overflow-wrap:anywhere}
 
 body.tablepage #undotoast{z-index:75}   /* an Undo from the character screens must be above them */
+@media (max-width:840px){body.tablepage:has(#charpanel[hidden]) #undotoast{display:none}}   /* over the map on a phone it would sit on the board (run 7 friction 021); it is there again with the character */
 /* before a game is on screen (join, lobby): one column, not the whole width of a desktop */
 body.tablepage #tabledrawer.page:not(:has([data-home]))>:not(.startscreen){width:100%;max-width:520px;box-sizing:border-box;margin-inline:auto!important}
 body.tablepage .hbrand{display:none}
 
 /* desktop: the map on the left as large as fits; turn, actions, party and log down the right */
 @media (min-width:900px){
-  body.tablepage #tabledrawer .home{display:grid;grid-template-columns:minmax(0,1fr) 380px;grid-template-rows:auto auto auto minmax(0,1fr) auto}
+  body.tablepage #tabledrawer .home{display:grid;grid-template-columns:minmax(0,1fr) 380px;grid-template-rows:auto clamp(220px,36dvh,320px) auto minmax(0,1fr) auto}
   body.tablepage #tabledrawer :is(.hbody,.hdeck,.hmid){display:contents}
   body.tablepage #tabledrawer .home .hbrand{display:flex;grid-area:1/1;align-items:center;justify-content:flex-start;gap:10px;min-height:64px;padding:0 20px;border:0;border-radius:0;background:var(--bg);color:var(--ink);text-align:left;cursor:pointer;min-width:0}
   body.tablepage .hbrand b{font-size:36px;line-height:1;white-space:nowrap}
   body.tablepage .hbrand span{margin-left:14px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dim)}
   body.tablepage #tabledrawer .hmap{grid-area:2/1/6/2;min-width:0;min-height:0}
   body.tablepage #tabledrawer .home .htop{grid-area:1/2;height:auto;min-height:64px;padding:6px 12px;border-left:1px solid var(--gt-line)}
-  body.tablepage #tabledrawer .home .hact{grid-area:2/2;position:static;max-height:46dvh;min-height:0;padding:8px 12px;border-left:1px solid var(--gt-line)}
+  body.tablepage #tabledrawer .home .hact{grid-area:2/2;position:static;max-height:none;min-height:0;overflow-y:auto;padding:8px 12px;border-left:1px solid var(--gt-line)}
   body.tablepage #tabledrawer .home .hact.off{display:none}
   body.tablepage #tabledrawer .home .hmid [data-folded-q]{grid-area:2/2}
   body.tablepage #tabledrawer .hrowslot{grid-area:3/2;border-left:1px solid var(--gt-line);padding:2px 8px}

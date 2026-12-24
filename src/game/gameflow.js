@@ -118,6 +118,7 @@ export function makeFlow({ packRef }) {
     return partyScreen({ t, g, view: v, me, isDM: isDM(v), packRef: packRef(), play: c.play, tokenImage: c.tokenImage, next });
   }
   /** "Roll the scene" as scenelook drew it: the warning, what the dead do, and the maps to choose by hand. */
+  let mapsOpen = false;   // the sheet is drawn again on every change of the table: the list stays open
   function scene(card, { t, g, maps }) {
     if (!card.matches('[data-key="sceneroll"]')) return card;
     const foot = card.querySelector('.sfoot'), begin = card.querySelector('[data-begin]');
@@ -133,7 +134,7 @@ export function makeFlow({ packRef }) {
       if (now.halt) t.submit('g/pause', { on: false });
       for (const { uid, c: e } of partyOf(now)) if (e.seat && ((now.dying || {})['c:' + e.card.cid] || {}).st === 'dead') t.submit('g/unseat', { id: uid });
     }, true);
-    if (maps.length && !g.map) { const d = el('details', 'smaps'); d.append(el('summary', '', 'Or choose a map yourself'), ...maps); foot.before(d); }
+    if (maps.length && !g.map) { const d = el('details', 'smaps'); d.open = mapsOpen; d.addEventListener('toggle', () => { mapsOpen = d.open; }); d.append(el('summary', '', 'Or choose a map yourself'), ...maps); foot.before(d); }
     return card;
   }
   return { bind: pane => { c = pane; }, game, rules, survivors, keep, end, begin, resume, newScene, editParty, toParty, watch, head, party, scene };

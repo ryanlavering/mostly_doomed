@@ -4,9 +4,9 @@ import { twoPlayers, until, openSheet } from './helpers/table.mjs';
 
 test('a player taps their own name and the sheet opens: in the characters panel, on a desktop and on a phone', async ({ app, page, context }) => {
   const b = await twoPlayers(app, page, context); await b.setViewportSize({ width: 1280, height: 800 }); await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
-  await expect(page.locator('#tabledrawer .namelink[data-sheet="thorn"]')).toHaveCount(0);   // the DM's device does not hold this sheet
-  const name = b.locator('#tabledrawer .namelink[data-sheet="thorn"]').first();
-  await openSheet(b, 'party'); await b.evaluate(() => { for (const d of document.querySelectorAll('#tabledrawer details')) d.open = true; });
+  await expect(page.locator('#tabledrawer [data-sheet="thorn"]')).toHaveCount(0);   // the DM's device does not hold this sheet
+  const name = b.locator('#tabledrawer .pscreen').getByRole('button', { name: 'Thorn: open' });
+  await openSheet(b, 'party');
   await name.click();
   const panel = b.locator('#charpanel');
   await expect(panel.locator('#charlist .ch-sheet')).toBeVisible(); await expect(panel).toContainText('Thorn');

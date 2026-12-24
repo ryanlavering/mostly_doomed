@@ -18,6 +18,7 @@ for (const [w, h] of [[390, 700], [320, 640], [1280, 800]]) test(`${w}x${h}: the
   test.setTimeout(90000); await solo(app, page, w, h); await randomIntoParty(page); await createMap(page);
   await openSheet(page, 'snaps'); const label = page.getByRole('textbox', { name: 'Snapshot label' }); await label.fill('before the door');
   for (let i = 0; i < 6; i++) await page.evaluate(() => window.__pdTable.emit('state'));
+  if (w >= 900) await closeSheet(page);   // wide, a sheet lies over the menu button: it is closed first
   await openSheet(page, 'settings'); await box(page).locator('.sbody').evaluate(b => { b.scrollTop = 80; }); const at = await box(page).locator('.sbody').evaluate(b => b.scrollTop);
   const pos = () => page.evaluate(() => window.__pdTable.view().game.pos);
   const map = page.locator('#tabledrawer .hmap'), before = await pos();
@@ -30,6 +31,7 @@ for (const [w, h] of [[390, 700], [320, 640], [1280, 800]]) test(`${w}x${h}: the
   await shot(page, `pd467-back-${w}x${h}`); await closeSheet(page); await expect(bar(page)).toBeHidden();
   // typed text and a choice, with redraws while folded
   await openSheet(page, 'snaps'); await label.fill('half typed');
+  if (w >= 900) await closeSheet(page);
   await openSheet(page, 'menu'); await page.locator('#tabledrawer [data-go="ask"]').click(); const q = box(page).locator('[data-sheet="ask"] input[type=text]').first(); await q.fill('the gate?');
   { const r = await box(page).locator('.shead').boundingBox(); await page.mouse.move(r.x + 150, r.y + 10); await page.mouse.down(); await page.mouse.move(r.x + 150, r.y + 90, { steps: 4 }); await page.mouse.up(); }   // a swipe down folds too
   await expect(bar(page)).toContainText('Ask or offer'); await stir(page); await bar(page).click(); await expect(q).toHaveValue('the gate?'); await expect(box(page).locator('.sback')).toBeVisible();   // two deep, as it was
@@ -41,7 +43,7 @@ test('the form in Roll the scene keeps its picked row while folded; the menu but
   test.setTimeout(90000); await solo(app, page, 390, 700); await randomIntoParty(page);
   await page.locator('#tabledrawer [data-now]').getByRole('button', { name: 'Roll the scene' }).click();
   const sel = page.locator('#tabledrawer [data-scenerow="weather"] select'); await sel.selectOption('6');
-  await page.locator('#tabledrawer .hveil').click({ position: { x: 10, y: 10 } }); await stir(page); await bar(page).click(); await expect(sel).toHaveValue('6');
+  { const r = await box(page).locator('.shead').boundingBox(); await page.mouse.move(r.x + 150, r.y + 10); await page.mouse.down(); await page.mouse.move(r.x + 150, r.y + 90, { steps: 4 }); await page.mouse.up(); }   // a full screen has no map beside it to tap: a swipe down folds it await stir(page); await bar(page).click(); await expect(sel).toHaveValue('6');
   await closeSheet(page); await openSheet(page, 'menu'); await page.locator('#tabledrawer .hveil').click({ position: { x: 10, y: 10 } });
   await page.locator('#tabledrawer [data-menubtn]').click(); await expect(box(page)).toBeVisible(); await expect(bar(page)).toBeHidden();
 });
@@ -70,11 +72,9 @@ test('a pop-up of the table folds too, and keeps what was typed', async ({ app, 
   await b.click(); await expect(back.locator('.modal')).toBeVisible();
 });
 
-test('from the character form and the sheet there is a way back to the table that keeps what was typed', async ({ app, page }) => {
-  test.setTimeout(90000); await solo(app, page, 390, 700); await openSheet(page, 'party'); await page.evaluate(() => { document.querySelector('#tabledrawer details.addbag').open = true; });
-  await page.getByRole('button', { name: 'New character', exact: true }).click(); await expect(page.locator('#charpanel')).toBeVisible();
-  const typed = page.locator('#charpanel input[type=text]:visible').first(); await typed.fill('Grimble');
-  const way = page.getByRole('button', { name: 'Back to the table' }); await expect(way).toBeVisible(); await shot(page, 'pd467-form-390x700'); await way.click();
-  await expect(page.locator('#tabledrawer')).toBeVisible(); await expect(bar(page)).toContainText('New character'); await shot(page, 'pd467-form-away-390x700');
-  await bar(page).click(); await expect(page.locator('#tabledrawer')).toBeHidden(); await expect(typed).toHaveValue('Grimble');
+test('Make one from the party screen: the character form opens, and its way back is to the party', async ({ app, page }) => {
+  test.setTimeout(90000); await solo(app, page, 390, 700); await openSheet(page, 'party');
+  await page.locator('#tabledrawer .pscreen').getByRole('button', { name: 'Make one', exact: true }).click(); await expect(page.locator('#charpanel')).toBeVisible();
+  const way = page.getByRole('button', { name: 'Back to the party' }); await expect(way).toBeVisible(); await shot(page, 'pd467-form-390x700'); await way.click();
+  await expect(page.locator('#charpanel')).toBeHidden(); await expect(page.locator('#tabledrawer .pscreen')).toBeVisible();
 });

@@ -64,8 +64,9 @@ test('a character made meanwhile can be added to the party at once; so can one m
   await sheet.getByRole('button', { name: 'Add from my characters' }).click();
   await add('Fresh Fred').click();
   await until(page, id => Object.values(window.__pdTable.view().game.cards).some(c => c.card.cid === id), made);
-  await closeSheet(page); await openSheet(page, 'people'); await page.getByRole('button', { name: 'Close the table', exact: true }).click();
+  await closeSheet(page); await openSheet(page, 'menu'); await page.getByRole('button', { name: '‹ Start screen' }).click(); await expect(page.locator('#tabledrawer .startscreen')).toBeVisible();   // away from the table
   const second = await page.evaluate(() => window.__pd.charOps.create('Late Lena', '5e')); expect(second).toBeTruthy();
+  await page.locator('#tabledrawer [data-start="Continue"]').click(); await expect(page.locator('#tabledrawer .hsheet')).toBeVisible(); await page.evaluate(() => import('/src/table/sheets.js').then(s => s.homeSheets()));   // Continue with no map lands on Set the scene
   await openSheet(page, 'party'); await sheet.getByRole('button', { name: 'Add from my characters' }).click(); await expect(add('Late Lena')).toBeVisible();
 });
 

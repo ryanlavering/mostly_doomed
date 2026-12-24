@@ -188,11 +188,11 @@ test('the member\'s card at the table: the sheet where this device holds it, els
   await crew.getByRole('button', { name: 'Next: set the scene' }).click();
   const scene = page.locator('#tabledrawer [data-key="sceneroll"]');
   await scene.locator('[data-rollall]').click(); await scene.locator('[data-begin]').click(); await until(page, () => !!window.__pdTable.view().game.enc);
-  const cell = page.locator('#tabledrawer [data-partyrow] [data-mem]').first(), member = page.locator('#tabledrawer [data-member]'), x = page.locator('#tabledrawer .hsheet .sx');
+  const cell = page.locator('#tabledrawer [data-partyrow] [data-mem]').first(), member = page.locator('#tabledrawer [data-sheet="member"] [data-member]'), x = page.locator('#tabledrawer .hsheet .sx');
   const cid = (await cell.getAttribute('data-mem')).slice(2);
   await cell.click(); await cell.click(); await expect(member.locator('.chc-atk')).toBeVisible(); await expect(member.getByRole('button', { name: 'Open sheet' })).toHaveAttribute('data-sheet', cid);
   await expect(member.getByRole('button', { name: /Damage or heal|HP/ }).first()).toBeVisible(); await expect(member.getByRole('button', { name: /Take over|Give back/ })).toBeVisible();
-  await tidy(page, '#tabledrawer [data-member]', 'member', [320, 390]);
+  await tidy(page, '#tabledrawer [data-sheet="member"] [data-member]', 'member', [320, 390]);
   await x.click(); await page.evaluate(cid => { window.__pd.charOps.remove(cid); window.__pdTable.emit('state'); }, cid);
   await cell.click(); if (!await member.isVisible()) await cell.click();
   await expect(member.locator('.chc')).toBeVisible(); await expect(member.locator('[data-fact="ac"]')).toBeVisible(); await expect(member.locator('.chc-atk, .chc-slots, .chc-xp, .chc-acts')).toHaveCount(0);

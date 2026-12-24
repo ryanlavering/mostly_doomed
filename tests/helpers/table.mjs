@@ -6,7 +6,7 @@ export const fullAuto = page => page.evaluate(() => localStorage.setItem('md.tab
 /** The table, mounted as the page's own (the game mounts it at boot; this is what a second caller gets). */
 export async function openTable(page) { await page.evaluate(() => import('/src/table/tablepane.js').then(m => m.toggleTable())); await expect(page.locator('#tabledrawer')).toBeVisible(); }
 /** Another page of one browser context as another device: what the game stores (characters, the table) is its own. */
-export const ownStorage = (page, tag) => page.addInitScript(tag => { const S = Storage.prototype, m = k => /^(mostlydoomed|md\.|game_table)/.test(k) ? tag + ':' + k : k; for (const f of ['getItem', 'setItem', 'removeItem']) { const real = S[f]; S[f] = function (k, ...a) { return real.call(this, this === localStorage ? m(String(k)) : k, ...a); }; } }, tag);
+export const ownStorage = (page, tag) => page.addInitScript(tag => { const S = Storage.prototype, m = k => /^(mostlydoomed|md\.|game_table)/.test(k) ? k + '#' + tag : k; for (const f of ['getItem', 'setItem', 'removeItem']) { const real = S[f]; S[f] = function (k, ...a) { return real.call(this, this === localStorage ? m(String(k)) : k, ...a); }; } }, tag);
 export async function twoPlayers(app, page, context) {
   await app.open({ query: 'tablenet=loopback' });
   await page.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); });
@@ -60,8 +60,8 @@ export async function openSheet(page, id) {
   }).toPass({ timeout: 10000 });
   return d;
 }
-/** Back to the map (✕); nothing happens when no sheet is open. */
-export async function closeSheet(page) { const x = page.locator('#tabledrawer .hsheet .sx'); if (await x.isVisible()) await x.click(); await expect(page.locator('#tabledrawer .hsheet')).toBeHidden(); }
+/** Back to the map (✕); nothing happens when no sheet is open. The party screen opened from the menu goes back to the menu first, so two presses may be needed. */
+export async function closeSheet(page) { const x = page.locator('#tabledrawer .hsheet .sx'); for (let i = 0; i < 2 && await x.isVisible(); i++) await x.click(); await expect(page.locator('#tabledrawer .hsheet')).toBeHidden(); }
 /** Open the sheet that holds what a folded More section held (party, tools, tracker, rolls, device, shown, snaps). */
 export async function openMore(page, id) { return openSheet(page, SHEET_OF[id] || id); }
 

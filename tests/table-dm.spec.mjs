@@ -59,6 +59,7 @@ test('DM-confirmed takeover of a character held by another online device', async
   await c.evaluate(async m => { const t = window.__pdTable; t.meta = m; await t.enter(); }, meta);
   await until(c, () => window.__pdTable.view().ready);
   await c.evaluate(() => window.__pdTable.submit('join', { name: 'Cy' }));
+  await c.locator('#tabledrawer [data-start="Continue"]').click();   // a second tab of a device that has been at a table starts at the start screen
   await expect(c.getByRole('button', { name: 'Ask the DM to move it here' })).toBeVisible();
   await c.getByRole('button', { name: 'Ask the DM to move it here' }).click();
   await expect(page.locator('#tabledrawer')).toContainText('Character claims');
