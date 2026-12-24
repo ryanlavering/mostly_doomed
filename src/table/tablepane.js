@@ -110,6 +110,7 @@ function tokenOf(card, token, $) {
 }
 
 function renderGame({ table: t, view, $ }) {
+  if (!table) table = t;   // a stored table is drawn while it is still being mounted, and the game page asks for it
   const g = view.game, me = view.me, dm = g.dm || view.host, isDM = dm === me;
   const nameOf = u => (view.members.find(m => m.uid === u) || {}).name || 'Former player';
   const B = { tracker: [], needs: [], later: [], enc: [], doors: [], roll: [], idle: [], party: [], held: [], rolls: [], device: [], ask: [], snaps: [], maps: [], rules: [] };   // PD-460: every card goes into the band it belongs to; home.js places the bands
@@ -143,7 +144,7 @@ function renderGame({ table: t, view, $ }) {
       return $('div', Object.assign({ class: 'prow', 'data-dying-key': k, 'data-qk': 'dying:' + k }, x.st === 'dying' && x.due && !auto ? {} : { 'data-nonstop': '' }), $('div', { class: 'nm' }, x.st === 'stable' ? `${nameKey(k)} is stable (unconscious).` : x.st === 'dead' ? `${nameKey(k)} is dead.` : `${nameKey(k)} is dying: ${tally}.${x.due ? (auto ? ' Rolling…' : ' A death save is due.') : ' Next save on their turn.'}`),
         x.st === 'dying' ? $('div', { class: 'row' }, x.due && !auto ? $('button', { class: 'small primary', onclick: () => t.submit('g/dsave', { key: k, n: 1 + Math.floor(Math.random() * 20) }) }, 'Roll death save') : null, isDM ? $('button', { class: 'small', onclick: () => t.submit('g/stabilize', { key: k }) }, 'Stabilise') : null) : x.st === 'dead' && isDM ? $('div', { class: 'row' }, $('button', { class: 'small', onclick: () => bringBack(t, t.view().game, k, pd()) }, 'Bring back to life')) : null);
     }))); }
-  { const solo0 = isDM && isSolo(t, view, drawer && drawer.solo), next = solo0 && sceneDone(t, g); B.solo = solo0; B.next = !!next; if (isDM && (!g.enc || next) && typeof (host() || {}).monsterPool === 'function') B.roll.push(renderSceneRoll({ table: t, g, $, next, rngFor: page && page.scene ? page.scene.rng : null })); }   // PD-450, PD-452
+  { const solo0 = isDM && isSolo(t, view, drawer && drawer.solo), next = solo0 && sceneDone(t, g); B.solo = solo0; B.next = !!next; const asked = !!(page && page.flow) && sheetId() === 'roll' && !!g.map; if (isDM && (!g.enc || next || asked) && typeof (host() || {}).monsterPool === 'function') B.roll.push(renderSceneRoll({ table: t, g, $, next: next || asked, rngFor: page && page.scene ? page.scene.rng : null })); }   // PD-450, PD-452
   { const ec = renderEnc({ table: t, g, me, isDM, $ }); if (ec) B.enc.push(ec); }
   { const dc = renderDoors({ table: t, g, me, isDM, $ }); if (dc) B.doors.push(dc); }
   /* spell areas (5.3e): who is hit, who has saved. Rolling goes through the 5.0 hook when it exists, never automatically (JC-138/139); until then the owner or DM marks pass/fail by hand */
@@ -279,9 +280,13 @@ function renderGame({ table: t, view, $ }) {
     B.wrap = renderWrap({ g, me, isDM, $, parts });
   }
   B.device.push(...(drawer.lanbox ? [drawer.lanbox] : []), ...(page ? [] : [$('div', { class: 'row' }, $('button', { class: 'small', 'aria-label': 'Close the table', title: 'Back to the dice; the table goes on', onclick: () => toggleTable(false) }, 'Close the table panel'))]));
+  if (page && page.flow) {   // the game page has one party screen (docs/design/first-settling.md); the tracker strip goes with the turn order
+    B.idle.push(...B.tracker); B.tracker = [];
+    B.party = [page.flow.party({ t, g, view, me })];
+  }
   drawer.dataset.mode = g.enc ? 'play' : 'design';   // design (setting the scene, no encounter running) and play look different, at all times
-  if (page && page.scene) B.roll = B.roll.map(card => page.scene.card(card, { t, g, view }));   // PD-476: play.html lays the scene out its own way
-  return drawHome({ t, g, view, me, isDM, $, B, board, tools: g.map ? tools : [], shown, nowOpts: { start: page && page.start ? () => setStart(true) : null, leave: page ? null : () => toggleTable(false), autoMon: autopilotOn(g), offer: !!inbox.offer, memberName: nameOf, say: (n, own, ev) => { mapNote(n); if (isDM && g.enc && !own) t.submit('g/elog', { text: n, ...(ev !== undefined ? { ev } : {}) }); } } });
+  if (page && page.scene) { B.roll = B.roll.map(card => page.flow.scene(page.scene.card(card, { t, g, view, editParty: page.flow.editParty }), { t, g, maps: B.maps })); B.maps = []; }   // PD-476: play.html lays the scene out its own way
+  return drawHome({ t, g, view, me, isDM, $, B, board, tools: g.map ? tools : [], shown, nowOpts: { flow: page && page.flow, newGame: () => { setStart(true); drawer.start.newGame(); }, start: page && page.start ? () => setStart(true) : null, leave: page ? null : () => toggleTable(false), autoMon: autopilotOn(g), offer: !!inbox.offer, memberName: nameOf, say: (n, own, ev) => { mapNote(n); if (isDM && g.enc && !own) t.submit('g/elog', { text: n, ...(ev !== undefined ? { ev } : {}) }); } } });
 }
 
 function wireWhispers(table) {
@@ -411,13 +416,12 @@ let page = null;   // PD-475, play.html: {el, title, start, scene} = the table i
 /* PD-476: play.html opens on a start screen. A reload in this tab goes back to where it was; a fresh visit starts there, with Continue for a stored table. */
 const IN_KEY = 'pd.play.in';
 function syncStart() { if (!drawer || !drawer.start) return; const on = drawer.atStart || !table.active; drawer.classList.toggle('atstart', on); drawer.start.el.hidden = !on; drawer.start.sync({ table, drawer, on }); }
-function setStart(on) { drawer.atStart = on; try { sessionStorage.setItem(IN_KEY, on ? '0' : '1'); } catch {} syncStart(); if (table.active) table.emit('state'); }
+function setStart(on, step) { drawer.atStart = on; try { sessionStorage.setItem(IN_KEY, on ? '0' : '1'); } catch {} syncStart(); if (on && step === 'who') drawer.start.who(); if (table.active) table.emit('state'); }
 function watchStart() {
   if (!drawer.start) return;
   if (table.active && !drawer.was) { drawer.was = true; drawer.atStart = false; try { sessionStorage.setItem(IN_KEY, '1'); } catch {} }
   else if (!table.active && drawer.was) { drawer.was = false; drawer.atStart = true; }
-  const v = table.view();
-  if (drawer.wantScene && table.active && !drawer.atStart && v.ready && v.me && v.game.dm === v.me && drawer.querySelector('[data-home]')) { drawer.wantScene = false; if (!v.game.map && !sheetId()) openSheet('roll'); }   // Just me and New table go straight to the scene
+  page.flow.watch();
   syncStart();
 }
 /** The sibling of toggleTable: mount the table in `el` as the whole page. */
@@ -453,13 +457,15 @@ export function toggleTable(force) {
     const menu = document.createElement('div'); menu.className = 'startmenu'; menu.style.cssText = 'display:grid;gap:8px;margin:0 0 12px';   // PD-342 E0: Start game -> Just me | Table (New | Join)
     const mk = (label, sub, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'primary'; b.dataset.start = label; b.innerHTML = `<b></b><br><small></small>`; b.querySelector('b').textContent = label; b.querySelector('small').textContent = sub; b.onclick = fn; return b; };
     menu.append(mk('Just me', 'Set up and play a scene on this device, no invites', justMe), mk('New table', 'Invite other players to your table', () => click('Start table')), mk('Join a table', 'Paste or scan an invite', () => click('Join table')));
-    if (page && page.start) {   // PD-476: the start screen. Choosing a new table while one is stored asks first: starting ends it
-      const fresh = async then => { if (table.active) { if (!confirm('You have a table going. Start another one? The stored one is ended.')) return; await table.leave(); } drawer.atStart = false; then(); };
-      const LAN = 'pd.table.lan';
-      drawer.start = page.start({ back: () => setStart(true), cont: () => { setStart(false); if (!table.view().game.map) drawer.wantScene = true; },
-        solo: () => fresh(async () => { drawer.wantScene = true; await justMe(); }),
-        host: name => fresh(() => { drawer.wantScene = true; const inp = root.querySelector('input[placeholder="Your name"]'); if (inp) inp.value = name || 'Host'; click('Start table'); }),
-        join: () => fresh(() => { drawer.atStart = true; click('Join table'); }),
+    if (page && page.start) {   // PD-476: the start screen; New game, the party and New scene are game/gameflow.js's
+      const LAN = 'pd.table.lan', flow = page.flow;
+      flow.bind({ table: () => table, drawer, setStart, startSolo: justMe,
+        startHost: name => { const inp = root.querySelector('input[placeholder="Your name"]'); if (inp) inp.value = name || 'Host'; click('Start table'); },
+        invite: () => click('Add players'),
+        play: cid => { try { localStorage.setItem('pd.table.cid', cid); } catch {} last.card = ''; table.emit('state'); },
+        tokenImage });
+      drawer.start = page.start({ flow, back: () => setStart(true),
+        join: () => { drawer.solo = false; drawer.atStart = true; click('Join table'); },
         lan: { needed: isLocalHost(location.hostname), hint: '192.168.1.20:' + (location.port || '80'), get: savedLan, set: v => { try { localStorage.setItem(LAN, v); } catch {} table.base = inviteBase(location, v); if (drawer.lanbox) drawer.lanbox.querySelector('input').value = v; } } });
       drawer.menu = drawer.start.menu; drawer.append(drawer.start.el);
     } else { drawer.append(menu); drawer.menu = menu; }

@@ -27,30 +27,31 @@ async function look(p, name, text) {
   }, text), name).toEqual([]);
 }
 
-test('the start screen: each choice asks for what it needs, once; New table goes on to the scene', async ({ app, page }) => {
+test('the start screen: each choice asks for what it needs, once; a game with friends goes on to the party', async ({ app, page }) => {
   await page.setViewportSize({ width: 390, height: 700 }); await page.goto(PLAY); await ready(page);
   const name = await page.evaluate(async () => (await import('./src/game/boot.js')).GAME_NAME);
   expect(await page.title()).toBe(name); await expect(start(page).locator('h1')).toHaveText(name);
-  await expect(start(page).getByRole('button')).toHaveText([/Just me/, /New table/, /Join a table/, /Characters/]);
+  await expect(start(page).getByRole('button')).toHaveText([/New game/, /Join a game/, /Characters/]);
   await expect(page.locator('#tabledrawer input[placeholder="Your name"]')).toBeHidden();   // no second Table box under the menu
   await expect(page.locator('#tabledrawer .lanbox')).toBeHidden();
   await page.evaluate(() => document.fonts.ready); expect(await page.evaluate(() => document.fonts.check('600 40px "Grenze Gotisch"'))).toBe(true);
   await look(page, 'start', '.startscreen');
-  await start(page).getByRole('button', { name: /Join a table/ }).click();
+  await start(page).getByRole('button', { name: /Join a game/ }).click();
   const join = page.locator('.gt.modal-back'); await expect(join.locator('input[placeholder="Your name"]')).toHaveCount(1); await join.getByRole('button', { name: 'Cancel' }).click(); await expect(start(page)).toBeVisible();
-  await start(page).getByRole('button', { name: /New table/ }).click();
-  const ask = page.getByRole('dialog', { name: 'New table' }); await expect(ask.getByLabel('Your name')).toHaveCount(1); await expect(ask.getByLabel('LAN address for invite links')).toBeVisible();   // the tests are on localhost
-  await look(page, 'newtable', '.askback'); await ask.getByLabel('Your name').fill('Dana'); await ask.getByRole('button', { name: 'Start table' }).click();
+  await start(page).getByRole('button', { name: /New game/ }).click();
+  const ask = page.locator('.gflow'); await ask.getByRole('button', { name: /With friends/ }).click(); await expect(ask.getByLabel('Your name')).toHaveCount(1); await expect(ask.getByLabel('LAN address for invite links')).toBeVisible();   // the tests are on localhost
+  await look(page, 'newtable', '.gflow'); await ask.getByLabel('Your name').fill('Dana'); await ask.getByRole('button', { name: 'Next: invite friends' }).click();
   await expect(page.locator('.gt.modal-back')).toContainText('Add players'); await page.locator('.gt.modal-back').getByRole('button', { name: 'Done' }).click();
-  await expect(roll(page)).toBeVisible(); await expect(page.locator('.gt.modal-back')).toHaveCount(0);
+  await expect(page.locator('#tabledrawer .pscreen')).toBeVisible(); await expect(page.locator('.gt.modal-back')).toHaveCount(0);
   expect(await page.evaluate(() => window.__pdTable.view().members[0].name)).toBe('Dana');
 });
 
-test('Just me goes to the scene; Continue shows what is stored and resumes it; a way back on every screen', async ({ app, page, context }) => {
+test('Just me goes by the party to the scene; Continue shows what is stored and resumes it; a way back on every screen', async ({ app, page, context }) => {
   test.setTimeout(150000); await page.setViewportSize({ width: 390, height: 700 }); await page.goto(PLAY + '&seed=5'); await ready(page);
-  await start(page).getByRole('button', { name: /Just me/ }).click();
+  await start(page).getByRole('button', { name: /New game/ }).click(); await page.locator('.gflow').getByRole('button', { name: /Just me/ }).click();
+  const crew = page.locator('#tabledrawer .pscreen'); await crew.locator('[data-fill]').click(); await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 4);
+  await crew.getByRole('button', { name: 'Next: set the scene' }).click();
   const card = roll(page); await expect(card).toBeVisible(); const back = page.locator('#tabledrawer .hsheet .sx'); await expect(back).toBeInViewport();
-  await card.locator('[data-fill]').click(); await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 4);
   await card.locator('[data-rollall]').click(); await expect(card.locator('[data-rollall]')).toHaveText('Roll all again');
   await expect(card.locator('h1')).not.toHaveText('Roll the scene'); await expect(card.locator('.scenerow')).toHaveCount(6); await expect(card.locator('[data-begin]')).toBeInViewport();
   for (const [id, n] of Object.entries({ place: 5, layout: 4, time: 2, weather: 1, trouble: 8, prize: 1 })) await card.locator(`[data-scenerow="${id}"] select`).selectOption(String(n));
@@ -63,7 +64,7 @@ test('Just me goes to the scene; Continue shows what is stored and resumes it; a
   await look(page, 'table');
   // the way back from the table is in its menu
   await openSheet(page, 'menu'); await page.locator('#tabledrawer [data-tostart]').click();
-  const cont = start(page).getByRole('button', { name: /Continue/ }); await expect(cont).toContainText('Continue: ' + label); await expect(cont.locator('small')).not.toHaveText('');
+  const cont = start(page).getByRole('button', { name: /Continue/ }); await expect(cont).toContainText('Continue: ' + label); await expect(cont.locator('small.where')).not.toHaveText(''); await expect(cont.locator('small.names')).not.toHaveText('');
   // while the start screen is up, a Just me game waits
   const n = await page.evaluate(() => window.__pdTable.ops.size); await page.waitForTimeout(2500); expect(await page.evaluate(() => window.__pdTable.ops.size)).toBeLessThanOrEqual(n + 1);
   await look(page, 'start-continue', '.startscreen');

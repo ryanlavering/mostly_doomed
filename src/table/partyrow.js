@@ -40,14 +40,14 @@ function cell({ g, me, $, m, short, one, up, names, weapon, onTap }) {
 }
 const weaponOf = m => { try { const h = host(); return (h.handsOf(m.key.slice(2)) || []).find(x => x.kind === 'weapon' && x.state === 'held')?.name || ''; } catch { return ''; } };
 /** The row: up to four in one line, up to eight in two, then the eighth is "+n". `add` puts a cell for changing who is going (setup). */
-export function partyRow({ g, me, $, names, onTap, add = false }) {
+export function partyRow({ g, me, $, names, onTap, add = false, addLabel = '' }) {
   const all = members(g), act = g.enc && g.enc.phase === 'combat' ? activeKey(g) : '';
   if (row.sel && !all.some(m => m.key === row.sel)) row.sel = '';
   const n = all.length + (add ? 1 : 0), room = add ? 7 : 8, shown = n > 8 ? all.slice(0, room - 1) : all.slice(0, room), rest = all.length - shown.length;
   const cells = shown.map(m => cell({ g, me, $, m, short: shortName(all, m), one: all.length === 1 && !add, up: m.key === act, names, weapon: all.length === 1 && m.c ? weaponOf(m) : '', onTap }));
   if (rest > 0) cells.push($('button', { type: 'button', class: 'mem more', 'data-mem': 'rest', 'aria-label': `${rest} more: the turn order`, onclick: () => openSheet('turns') }, `+${rest}`));
-  if (add) cells.push($('button', { type: 'button', class: 'mem add', 'data-mem': 'add', 'aria-label': all.length ? 'Change who is going' : 'Add characters', onclick: () => openSheet('party') }, all.length ? '＋ Change' : '＋ Add characters'));
-  return $('div', { class: `hparty n${Math.min(4, Math.max(1, cells.length))}`, 'data-partyrow': '', role: 'group', 'aria-label': 'Party' }, ...cells);
+  if (add) cells.push($('button', { type: 'button', class: 'mem add', 'data-mem': 'add', 'aria-label': addLabel && all.length ? 'Edit the party' : all.length ? 'Change who is going' : 'Add characters', onclick: () => openSheet('party') }, all.length ? addLabel || '＋ Change' : '＋ Add characters'));
+  return $('div', { class: `hparty n${Math.min(4, Math.max(1, cells.length))}${add && addLabel ? ' hedit' : ''}`, 'data-partyrow': '', role: 'group', 'aria-label': 'Party' }, ...cells);
 }
 /** Take over or give back (PD-452): the DM, for a character the DM's device holds. null when it does not apply. */
 export function takeOverOf(g, isDM, key) {
