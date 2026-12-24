@@ -57,7 +57,7 @@ function draw(d, { size = 'full', tags = [], actions = [], open, conds, color } 
   who.append(el('b', 'chc-name', d.name + d.dead)); if (d.sub) who.append(el('span', 'chc-sub', d.sub)); head.append(pic, who);
   if (small && d.hp && !d.dead) head.append(el('span', 'chc-hpn', d.down ? d.down.toLowerCase() : `${d.hp.cur}/${d.hp.max}`));
   card.append(head);
-  const all = [...d.tags, ...tags.filter(t => !d.tags.some(x => x.text === t)).map(text => ({ text }))];
+  const all = [...d.tags, ...tags.filter(t => t && !d.tags.some(x => x.text === t)).map(text => ({ text }))];
   if (all.length) { const row = el('div', 'chc-tags'); for (const t of all) row.append(el('span', t.due ? 'chc-tag due' : 'chc-tag', t.text)); who.append(row); }
   if (d.hp && !d.dead) card.append(hpRow(d, small));
   const list = d.dead ? [] : conds || d.conds;

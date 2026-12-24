@@ -30,7 +30,7 @@ body.tablepage #tabledrawer .pmore button{flex:1 1 130px}
 body.tablepage .pshare summary,body.tablepage .smaps summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-size:15px}
 body.tablepage .pshare label{display:flex;align-items:center;gap:10px;min-height:44px}
 body.tablepage .pshare input{width:22px;height:22px}
-body.tablepage .pfoot{position:sticky;bottom:0;margin-top:auto;display:grid;gap:6px;padding:10px 0 calc(16px + env(safe-area-inset-bottom,0px));background:var(--bg)}
+body.tablepage .pfoot{position:sticky;z-index:3;bottom:0;margin-top:auto;display:grid;gap:6px;padding:10px 0 calc(16px + env(safe-area-inset-bottom,0px));background:var(--bg)}
 body.tablepage .pfoot p{font-size:14px;color:var(--dim);text-align:center}
 body.tablepage #tabledrawer .pfoot button{min-height:54px;font-size:18px}
 
