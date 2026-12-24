@@ -110,9 +110,10 @@ test('editing the map on a desktop takes the main area', async ({ page }) => {
   await expect(page.locator('[data-begin]')).toBeEnabled({ timeout: 15000 }); await page.locator('[data-begin]').click(); await expect(page.locator('#tabledrawer canvas[data-map]')).toBeVisible({ timeout: 15000 });
   // editing the map there: the tools in a band above the map, which keeps the main area; the whole-map panel stands on the right and does not cover it
   await page.locator('#tabledrawer [data-menubtn]').first().click(); await page.locator('#tabledrawer [data-go="maptools"]').click(); await page.getByRole('button', { name: 'Edit the map' }).click();
-  const area = s => page.locator('#tabledrawer [data-editmap] ' + s).evaluate(e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round); });
-  await expect(page.locator('#tabledrawer [data-editmap]')).toBeVisible(); let [l, t, w, h] = await area('.emap'); expect([l, w]).toEqual([0, 1280]); expect(h).toBeGreaterThan(600); for (const s of ['.etools', '.epal']) { const b = await area(s); expect(b[1] + b[3], s).toBeLessThanOrEqual(t + 1); }
+  const area = s => page.evaluate(q => { const r = document.querySelector(q).getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round); }, '#tabledrawer [data-editmap] ' + s);   // found and measured in one go: a redraw swaps the element
+  await expect(page.locator('#tabledrawer [data-editmap]')).toBeVisible(); await expect.poll(async () => { const b = await area('.emap'); return [b[0], b[2]]; }).toEqual([0, 1280]); const [, t, , h] = await area('.emap');   // polled: a redraw swaps the element, and one just taken out measures 0
+  expect(h).toBeGreaterThan(600); for (const s of ['.etools', '.epal']) { const b = await area(s); expect(b[1] + b[3], s).toBeLessThanOrEqual(t + 1); }
   await expect.poll(() => page.evaluate(() => { const c = document.querySelector('[data-editmap] canvas').getBoundingClientRect(), b = document.querySelector('[data-editmap] .emap').getBoundingClientRect(); return c.right > b.left + 200 && c.bottom > b.top + 200 && c.left < b.right - 200; })).toBe(true);
-  await page.locator('[data-tool="whole"]').click(); expect(await area('.esheet')).toEqual([900, 0, 380, 800]); await page.screenshot({ path: 'test-results/shots/edit-desktop-1280x800.png' });
+  await page.locator('[data-tool="whole"]').click(); await expect.poll(() => area('.esheet')).toEqual([900, 0, 380, 800]); await page.screenshot({ path: 'test-results/shots/edit-desktop-1280x800.png' });
   await page.locator('.esheet [aria-label="Close"]').click(); await page.locator('[data-editmap] .done').click(); await expect(page.locator('#tabledrawer [data-editmap]')).toHaveCount(0);
 });
