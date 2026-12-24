@@ -5,6 +5,7 @@ import { castTemplate } from './castrun.js';
 import { stripNote } from './nowpane.js';
 import { targets } from '../map/template.js';
 import { plainName } from './npc.js';
+import { manual } from './decide.js';
 
 const seen = {}, stood = {}; let open = [], told = [], tid = '', back0 = '';   // open: [{name, pos, at, laid}] on the DM's device only
 
@@ -25,6 +26,14 @@ export function tickBurst(t, g, isDM, pd) {
   if (fresh.length) { open = [...open, ...fresh.map(name => card(name, stood[name]))].slice(-6); setTimeout(() => t.emit('state'), 0); }
   for (const b of open.slice()) resolve(t, g, b, kept.find(x => x.name === b.name));
 }
+/** MD-35: deaths seen whose area is not laid yet, and laying one by hand. */
+export const openBursts = t => String((t.meta && t.meta.roomId) || '') === tid ? open.filter(o => !o.laid && !o.seen).map(o => ({ name: o.name })) : [];
+export function layBurst(t, name) {
+  const g = t.view().game, kept = ((g.enc && g.enc.burst) || []).find(x => x.name === name);
+  let b = open.find(o => o.name === name); if (!b) { if (!kept) return false; b = { name, pos: kept, at: Date.now() }; open.push(b); }
+  if (b.laid) return false;
+  b.go = true; resolve(t, g, b, kept); return !!b.laid;
+}
 const WAIT = 1500, LOST = 8000;   // a death is in the tracker a moment before it is in the fight; an area sent and never seen again
 /** One death effect, a step at a time: lay it once, let it resolve, then the table hears that it is dealt with. `kept`: the death as the fight keeps it; its `laid` outlives a reload, so nobody is hurt twice. */
 function resolve(t, g, b, kept) {
@@ -33,7 +42,8 @@ function resolve(t, g, b, kept) {
   if (b.seen || (kept && kept.laid) || (b.laid && Date.now() - b.laid > LOST)) {
     open = open.filter(x => x !== b); if (kept) { told.push(b.name); t.submit('g/burst', { name: b.name }); } return;
   }
-  if (b.laid || (!kept && g.enc && Date.now() - b.at < WAIT)) return;
+  if (b.laid || (!b.go && !kept && g.enc && Date.now() - b.at < WAIT)) return;
+  if (!b.go && manual(t)) return;   // MD-35: a line of the DM's list
   const e = deathOf(b.name); b.laid = Date.now();
   t.submit('g/elog', { text: `${b.name} bursts as it dies.`, ev: { k: 'talk', w: `${b.name} bursts as it dies` } });
   castTemplate(t, { ...areaFor(b.pos, e), spell: `${e.name} (${b.name})`.slice(0, 40), save: e.save, dc: e.dc, burst: b.name, ...(e.dmg ? { dmg: e.dmg, type: e.type, half: !!e.half } : {}), ...(e.mark ? { cond: e.mark, again: true } : {}) });
