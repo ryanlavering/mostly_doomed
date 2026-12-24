@@ -18,7 +18,8 @@ import { renderXp, tickFx, tickAward } from './xppane.js';
 import { tickLoot } from './loot.js';
 import { tickBodies } from './bodies.js';
 import { renderRest, renderRestOffer, renderHitDice, tickRest } from './restpane.js';
-import { renderBurst, tickBurst, isBurst } from './burstpane.js';
+import { tickBurst } from './burstpane.js';
+import { deathOf as burstOf, sentence } from './burst.js';
 import { toWrap, levelRows, renderWrap } from './wrap.js';
 import { tickCast, castCard, castHeld, rollFailed, rollSaveFor } from './castrun.js';
 import { renderTries } from './triespane.js';
@@ -131,7 +132,6 @@ function renderGame({ table: t, view, $ }) {
   { const rc = renderRest({ table: t, g, isDM, $ }); if (rc) { if (wrap) parts.rest = rc; else B.later.push(rc); } }   // PD-361
   { const hc = renderHitDice({ table: t, pd: pd(), $ }); if (hc) B.needs.push(hc); }   // PD-373
   { const ro = renderRestOffer({ table: t, g, isDM, $ }); if (ro) B.ask.push(ro); }
-  { const bc = renderBurst({ table: t, g, isDM, pd: pd(), $ }); if (bc) B.needs.push(...bc); }   // PD-371
   { const tc = renderTries({ table: t, g, me, isDM, pd: pd(), $ }); if (tc) B.needs.push(tc); }   // PD-413
   { const vc = renderVote({ table: t, g, view, $ }); if (vc) B.needs.push(vc); }   // PD-362
   if (isDM) { const uc = undoQuestion({ table: t, g, $ }); if (uc) B.needs.push(uc); }   // PD-464
@@ -157,17 +157,17 @@ function renderGame({ table: t, view, $ }) {
     B.needs.push(...g.tpl.filter(e => !e.auto || castCard(g, e, me, isDM, dm)).map(e => $('div', Object.assign({ class: 'card', 'data-key': 'tpl:' + e.id }, e.save && e.hits.some(k => e.saves[k] === undefined) ? { 'data-pending': '' } : {},
       // PD-463: play waits while this person has a save to roll or damage to roll or apply
       (e.save && e.hits.some(k => e.saves[k] === undefined && (isDM || mineKey(k)))) || (e.dmg && e.hits.length && (isDM || (e.a === me && e.n === undefined)) && !(e.save && !e.half && e.hits.every(k => e.saves[k] === true))) ? {} : { 'data-nonstop': '' }),
-      $('div', { class: 'between' }, $('h2', {}, e.on ? `${e.spell || 'Spell'} on ${nameKey(e.on)}` : `${e.spell || 'Area'} · ${e.shape} ${e.size} ft`), $('span', { class: 'badge' }, e.save ? `${e.save.toUpperCase()}${!isDM && !(e.by && e.by[0] === 'c') ? ' save' : ` DC ${e.dc || '?'}`}` : 'no save')),
-      $('p', { class: 'muted' }, `Placed by ${e.by ? nameKey(e.by) : 'the DM'}.`),
+      $('div', { class: 'between' }, $('h2', {}, e.burst && burstOf(e.burst) ? `${e.burst} bursts: roll the saves` : e.on ? `${e.spell || 'Spell'} on ${nameKey(e.on)}` : `${e.spell || 'Area'} · ${e.shape} ${e.size} ft`), $('span', { class: 'badge' }, e.save ? `${e.save.toUpperCase()}${!isDM && !(e.by && e.by[0] === 'c') ? ' save' : ` DC ${e.dc || '?'}`}` : 'no save')),
+      $('p', { class: 'muted' }, e.burst && burstOf(e.burst) ? isDM ? sentence(burstOf(e.burst)) : 'You are close enough to be hit.' : `Placed by ${e.by ? nameKey(e.by) : 'the DM'}.`),
       ...(e.hits.length ? e.hits.map(k => { const st0 = e.saves[k], can = isDM || mineKey(k);
         return $('div', { class: 'row' }, $('span', { class: 'who' }, nameKey(k)), $('span', { class: 'badge' }, st0 === true ? 'saved' : st0 === false ? 'failed' : e.save ? 'pending' : 'hit'),
-          ...(st0 === undefined && can && e.save ? [hasRoll ? $('button', { class: 'small', onclick: () => { inbox.hint = ''; rollOne(e, k); } }, 'Roll save') : null, $('button', { class: 'small', onclick: () => t.submit('g/tplsave', { id: e.id, key: k, ok: true }) }, 'Saved'), $('button', { class: 'small', onclick: () => t.submit('g/tplsave', { id: e.id, key: k, ok: false }) }, 'Failed')] : [])); }) : [$('p', { class: 'muted' }, 'Nobody is in the area.')]),
+          ...(st0 === undefined && can && e.save ? [hasRoll ? $('button', { class: 'small primary', onclick: () => { inbox.hint = ''; rollOne(e, k); } }, 'Roll save') : null, $('button', { class: 'small', onclick: () => t.submit('g/tplsave', { id: e.id, key: k, ok: true }) }, 'Saved'), $('button', { class: 'small', onclick: () => t.submit('g/tplsave', { id: e.id, key: k, ok: false }) }, 'Failed')] : [])); }) : [$('p', { class: 'muted' }, 'Nobody is in the area.')]),
       isDM && hasRoll && e.save && (!e.auto || rollFailed(e)) && e.hits.some(k => k[0] === 'm' && e.saves[k] === undefined) ? $('button', { onclick: async () => { inbox.hint = ''; for (const k of e.hits.filter(k => k[0] === 'm' && e.saves[k] === undefined)) await rollOne(e, k); } }, 'Roll all monster saves') : null,
       inbox.hint && isDM ? $('p', { class: 'muted', role: 'status' }, inbox.hint) : null,
       (isDM || e.a === me) ? $('div', { class: 'row' }, $('button', { class: 'small', 'aria-label': `Close ${e.spell || 'the area'}`, onclick: () => t.submit('g/tplclose', { id: e.id }) }, 'Close')) : null,
       ...(isDM ? (() => { const lm = loadLocal(t), hid = lm && lm.staged ? areaTargets(e, lm.staged) : []; return hid.length ? [$('p', { class: 'muted' }, `Also in this area, hidden from players and not tracked here: ${hid.map(nameKey).join(', ')}. Roll ${hid.length > 1 ? 'their' : 'its'} save yourself.`)] : []; })() : []),
       ...damageRow({ t, g, x: e, me, isDM, pd: pd(), $, self: self(e) }),
-      isDM && !e.dmg && !isBurst(e) ? $('p', { class: 'muted' }, 'Apply damage in the tracker; the hits and saves are listed here.') : null)));
+      isDM && !e.dmg && !e.burst ? $('p', { class: 'muted' }, 'Apply damage in the tracker; the hits and saves are listed here.') : null)));
   }
   /* opportunity-attack prompts: the reactor's player and the DM; the game offers, never rolls (JC-131) */
   { const tidNow = tidOf(g);
