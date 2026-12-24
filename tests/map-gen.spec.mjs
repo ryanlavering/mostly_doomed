@@ -8,8 +8,8 @@ import { wayDir } from '../src/map/entries.js';
 
 const SIZES = [[24, 18], [16, 16], [40, 30], [30, 16], [16, 30]], SEEDS = 240;
 
-test('@quick the ids: twelve places, six layouts, three builders', () => {
-  expect(PLACES).toEqual(['warehouse', 'tavern', 'street-market', 'sewer', 'crypt', 'cave', 'mine', 'forest', 'desert', 'swamp', 'coast', 'ruined-keep']);
+test('@quick the ids: fourteen places, six layouts, three builders', () => {
+  expect(PLACES).toEqual(['warehouse', 'tavern', 'street-market', 'sewer', 'crypt', 'cave', 'mine', 'forest', 'desert', 'swamp', 'coast', 'ruined-keep', 'cellar', 'upper-floor']);
   expect(LAYOUTS).toEqual(['one-big-space', 'two-halves', 'ring', 'maze-of-rooms', 'long-passage', 'split-by-water-or-a-chasm']);
   expect([...new Set(PLACES.map(builderOf))].sort()).toEqual(['caves', 'open', 'rooms']);
   expect(() => generate({ place: 'moon', layout: 'ring' })).toThrow();
@@ -18,7 +18,7 @@ test('@quick the ids: twelve places, six layouts, three builders', () => {
 
 for (const place of PLACES) {
   test(`@quick ${place}: every layout over ${SEEDS} seeds is reachable, has a way in for six, room for monsters and cover`, () => {
-    const bad = []; let made = 0, tries = 0; const t0 = Date.now();
+    const bad = [], count = {}; let made = 0, tries = 0; const t0 = Date.now();
     for (const layout of LAYOUTS) for (let seed = 1; seed <= SEEDS; seed++) {
       const [w, h] = SIZES[seed % 3 ? 0 : (seed / 3) % SIZES.length], r = generateTries({ place, layout, w, h, seed }), m = r.map, at = `${layout} ${w}x${h} seed ${seed}`;
       made++; tries += r.tries;
@@ -30,17 +30,21 @@ for (const place of PLACES) {
       if (startSpots(m, [1, 2, 3, 4, 5, 6], [e.x, e.y]).length < 6) bad.push(at + ': no room for six');
       if ([...distances(m, e)].filter(([i, n]) => n >= 6 && m.cells[i] === 'o').length < 12) bad.push(at + ': no room for monsters');
       if (m.cells.filter(k => k === 'h' || k === 't').length < 6) bad.push(at + ': no cover');
-      const o = m.entries[1];   // and a way out: across the map, by the edge, on open floor the party can walk to and stand on
-      if (m.entries.length !== 2 || !o || o.name === e.name) bad.push(at + ': not two ways, each with its own name');
+      count[m.entries.length] = (count[m.entries.length] || 0) + 1; if (m.entries.length > 4 || new Set(m.entries.map(x => x.name)).size !== m.entries.length) bad.push(at + ': too many ways, or two of one name');
+      m.entries.slice(2).forEach((x, i) => { if (m.entries.slice(0, 2 + i).some(y => wayDir(m, y) === wayDir(m, x))) bad.push(at + ': a further way leads where another does'); });
+      for (const o of m.entries.slice(1)) {   // and a way out, or more: across the map, by the edge, on open floor the party can walk to and stand on
+      if (!o || o.name === e.name) bad.push(at + ': not two ways, each with its own name');
       else {
-        if (Math.min(o.x, o.y, w - 1 - o.x, h - 1 - o.y) > 1 || m.cells[o.y * w + o.x] !== 'o' || !got.has(o.y * w + o.x)) bad.push(at + ': way out not on open floor by the edge');
-        if (Math.max(Math.abs(o.x - e.x), Math.abs(o.y - e.y)) < 8) bad.push(at + ': way out too near');
+        if ((o === m.entries[1] || !o.dir) && Math.min(o.x, o.y, w - 1 - o.x, h - 1 - o.y) > 1 || m.cells[o.y * w + o.x] !== 'o' || !got.has(o.y * w + o.x)) bad.push(at + ': way out not on open floor by the edge');
+        if (Math.max(Math.abs(o.x - e.x), Math.abs(o.y - e.y)) < (o === m.entries[1] ? 8 : 6)) bad.push(at + ': way out too near');
         if (startSpots(m, [1, 2, 3, 4, 5, 6], [o.x, o.y]).length < 6) bad.push(at + ': no room for six at the way out');
       }
+      }
+      if (!m.entries[1]) bad.push(at + ': no way out');
       if (m.w !== w || m.h !== h || m.cells.length !== w * h || m.cells.some(k => !KINDS.includes(k))) bad.push(at + ': bad size or cells');
       if (builderOf(place) !== 'open' && m.cells.some((k, i) => k !== 's' && (i < w || i >= w * (h - 1) || i % w === 0 || i % w === w - 1))) bad.push(at + ': open border');
     }
-    expect(bad.slice(0, 8)).toEqual([]);
+    expect(bad.slice(0, 8)).toEqual([]); expect((count[3] || 0) + (count[4] || 0), JSON.stringify(count)).toBeGreaterThan(made * 0.4);   // journeys branch
     expect(tries / made).toBeLessThan(2);
     expect((Date.now() - t0) / made, 'ms per map').toBeLessThan(10);
   });

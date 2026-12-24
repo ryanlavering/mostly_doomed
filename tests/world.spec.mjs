@@ -17,7 +17,7 @@ test('@quick the owner\'s rules: what may lie past a way', () => {
     const l = beyond({ place, land }, dir, z), says = `${place} (${land}) ${dir} to ${z}: ${l}`, none = (...x) => !l.some(p => x.includes(p));
     must(l.length > 0 && l.every(p => ALL.includes(p)), says);
     must(z === 0 || none(...OUT), says);   // the open sky is on the ground only
-    must(z <= 0 || l.every(p => p === 'upper-floor'), says); must(z < 0 || none('sewer', 'crypt', 'cellar'), says);
+    must(z <= 0 || l.every(p => p === 'upper-floor' || p === place && ['cave', 'mine'].includes(p)), says); must(z < 0 || none('sewer', 'crypt', 'cellar'), says);
     must(land === 'town' || ['sewer', 'cellar', 'tavern', 'warehouse', 'street-market'].includes(place) || none('sewer', 'cellar'), says);   // no sewer under a desert
     must(z !== 0 || !SIDES.includes(dir) || none('tavern', 'warehouse') || place === 'street-market', says);   // a tavern is reached from a street
   }

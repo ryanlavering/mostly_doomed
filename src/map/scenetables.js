@@ -16,6 +16,8 @@ export const PLACES = [
   {id: 'swamp', name: 'Swamp', the: 'A swamp', out: true, like: ['lizardfolk', 'crocodile', 'frog', 'toad', 'snake', 'zombie', 'stirge', 'insects', 'ooze', 'will', 'hag', 'mephit']},
   {id: 'coast', name: 'Coast', the: 'A rocky coast', out: true, like: ['crab', 'sahuagin', 'harpy', 'lizardfolk', 'bandit', 'sea hag', 'eagle', 'steam mephit', 'hawk']},
   {id: 'ruined-keep', name: 'Ruined keep', the: 'A ruined keep', out: true, like: ['orc', 'goblin', 'hobgoblin', 'bugbear', 'undead', 'bandit', 'gargoyle', 'animated armor', 'flying sword', 'ogre', 'raven', 'harpy']},
+  {id: 'cellar', name: 'Cellar', the: 'A cellar', like: ['rat', 'wererat', 'ooze', 'spider', 'centipede', 'kobold', 'cultist', 'mimic', 'insects', 'bandit']},   // these two are not on the die: a building leads there (world.js), or a pick by hand
+  {id: 'upper-floor', name: 'Upper floor', the: 'An upper floor', like: ['bandit', 'thug', 'spy', 'cultist', 'noble', 'bat', 'rat', 'mimic', 'animated armor', 'flying sword']},
 ];
 export const LAYOUTS = [
   {id: 'one-big-space', name: 'One big space'}, {id: 'two-halves', name: 'Two halves'}, {id: 'ring', name: 'Ring'},
@@ -45,11 +47,11 @@ export const PRIZES = [
   {id: 'dagger', name: 'Silvered dagger', the: 'a silvered dagger', loot: 'a silvered dagger'}, {id: 'scroll', name: 'Scroll of Shield', the: 'a sealed scroll', loot: 'a scroll of Shield'},
   {id: 'cup', name: 'Jeweled cup, 100 gp', the: 'a jeweled cup', loot: 'a jeweled cup worth 100 gp'}, {id: 'potions', name: 'Two healing potions', the: 'a padded case', loot: '2 potions of healing'},
 ];
-/** The rows of the card, in order: the die has as many sides as the table has entries (Time has one more, Morning). */
+/** The rows of the card, in order: the die has as many sides as the table has entries (Time has one more, Morning; Place two, Cellar and Upper floor). */
 export const TABLES = [
   {id: 'place', name: 'Place', list: PLACES}, {id: 'layout', name: 'Layout', list: LAYOUTS}, {id: 'time', name: 'Time', list: TIMES},
   {id: 'weather', name: 'Weather', list: WEATHERS}, {id: 'trouble', name: 'Trouble', list: TROUBLES}, {id: 'prize', name: 'Prize', list: PRIZES},
-].map(t => ({...t, die: t.id === 'time' ? 6 : t.list.length}));
+].map(t => ({...t, die: {time: 6, place: 12}[t.id] || t.list.length}));
 export const tableOf = id => TABLES.find(t => t.id === id);
 
 /** The entry for a number; `rolls` = {place: 1..12, ...}. Snow turns into heat where it is hot. */

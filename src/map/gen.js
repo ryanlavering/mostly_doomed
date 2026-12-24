@@ -5,20 +5,23 @@ import { makeMap, kindAt, setKind } from './grid.js';
 import { startSpots, distances } from './scene.js';
 import { wayDir } from './entries.js';
 
-/* builder; way-in name (`dir`: it is a stair or a hatch); `out`: what the way out can be; label; for caves and open ground, what walls are made of is always solid ('s'); `gap` is what a split is made of: water, or a drop (solid) */
+/* builder; way-in name (`dir`: it is a stair or a hatch); `out`: what the way out can be; `more`: further ways, up to two (MD-5: so that a journey can branch); label; for caves and open ground, what walls are made of is always solid ('s'); `gap` is what a split is made of: water, or a drop (solid) */
 const PLACE = {
-  'warehouse': { b: 'rooms', label: 'Warehouse', way: 'Loading door', out: [['Back door']], gap: 'w' },
-  'tavern': { b: 'rooms', label: 'Tavern', way: 'Front door', out: [['Back door'], ['Cellar stairs', 'down']], gap: 'w' },
-  'street-market': { b: 'open', label: 'Street market', way: 'Street', out: [['Far street']], gap: 'w' },
-  'sewer': { b: 'rooms', label: 'Sewer', way: 'Drain hatch', dir: 'up', out: [['Outfall'], ['Ladder down', 'down']], gap: 'w' },
-  'crypt': { b: 'rooms', label: 'Crypt', way: 'Crypt stair', dir: 'up', out: [['Stairs down', 'down'], ['Old tunnel']], gap: 'w' },
-  'cave': { b: 'caves', label: 'Cave', way: 'Cave mouth', out: [['Far tunnel'], ['Shaft down', 'down']], gap: 'w' },
-  'mine': { b: 'caves', label: 'Mine', way: 'Adit', out: [['Ladder down', 'down'], ['Air shaft', 'up']], gap: 's' },
-  'forest': { b: 'open', label: 'Forest', way: 'Trail', out: [['Far trail']], gap: 'w' },
-  'desert': { b: 'open', label: 'Desert', way: 'Caravan track', out: [['Far track']], gap: 's' },
-  'swamp': { b: 'open', label: 'Swamp', way: 'Causeway', out: [['Far bank']], gap: 'w' },
-  'coast': { b: 'open', label: 'Coast', way: 'Shore path', out: [['Far shore']], gap: 'w' },
-  'ruined-keep': { b: 'rooms', label: 'Ruined keep', way: 'Broken gate', out: [['Postern'], ['Tower stairs', 'up'], ['Dungeon stairs', 'down']], gap: 'w' },
+  'warehouse': { b: 'rooms', label: 'Warehouse', way: 'Loading door', out: [['Back door']], more: [['Side door'], ['Cellar hatch', 'down'], ['Loft ladder', 'up']], gap: 'w' },
+  'tavern': { b: 'rooms', label: 'Tavern', way: 'Front door', out: [['Back door'], ['Cellar stairs', 'down']], more: [['Side door'], ['Kitchen door'], ['Stairs up', 'up'], ['Cellar stairs', 'down']], gap: 'w' },
+  'street-market': { b: 'open', label: 'Street market', way: 'Street', out: [['Far street']], more: [['Alley'], ['Side street'], ['Sewer grate', 'down']], gap: 'w' },
+  'sewer': { b: 'rooms', label: 'Sewer', way: 'Drain hatch', dir: 'up', out: [['Outfall'], ['Ladder down', 'down']], more: [['Side pipe'], ['Low pipe'], ['Manhole', 'up'], ['Ladder down', 'down']], gap: 'w' },
+  'crypt': { b: 'rooms', label: 'Crypt', way: 'Crypt stair', dir: 'up', out: [['Stairs down', 'down'], ['Old tunnel']], more: [['Broken wall'], ['Burial shaft', 'down'], ['Robbers\' hole', 'up']], gap: 'w' },
+  'cave': { b: 'caves', label: 'Cave', way: 'Cave mouth', out: [['Far tunnel'], ['Shaft down', 'down']], more: [['Narrow crack'], ['Side tunnel'], ['Shaft down', 'down'], ['Chimney', 'up']], gap: 'w' },
+  'mine': { b: 'caves', label: 'Mine', way: 'Adit', out: [['Ladder down', 'down'], ['Air shaft', 'up']], more: [['Side gallery'], ['Old shaft', 'down'], ['Air shaft', 'up']], gap: 's' },
+  'forest': { b: 'open', label: 'Forest', way: 'Trail', out: [['Far trail']], more: [['Side trail'], ['Deer path'], ['Hollow under roots', 'down']], gap: 'w' },
+  'desert': { b: 'open', label: 'Desert', way: 'Caravan track', out: [['Far track']], more: [['Dry gully'], ['Old road'], ['Buried steps', 'down']], gap: 's' },
+  'swamp': { b: 'open', label: 'Swamp', way: 'Causeway', out: [['Far bank']], more: [['Log path'], ['Dike'], ['Sinkhole', 'down']], gap: 'w' },
+  'coast': { b: 'open', label: 'Coast', way: 'Shore path', out: [['Far shore']], more: [['Cliff path'], ['Dune path'], ['Sea cave', 'down']], gap: 'w' },
+  'ruined-keep': { b: 'rooms', label: 'Ruined keep', way: 'Broken gate', out: [['Postern'], ['Tower stairs', 'up'], ['Dungeon stairs', 'down']], more: [['Breach'], ['Side gate'], ['Tower stairs', 'up'], ['Dungeon stairs', 'down']], gap: 'w' },
+  /* not on the die: a building leads to them (world.js) */
+  'cellar': { b: 'rooms', label: 'Cellar', way: 'Cellar steps', dir: 'up', out: [['Bricked-up arch'], ['Drain cover', 'down']], more: [['Low door'], ['Coal tunnel'], ['Old well', 'down']], gap: 'w' },
+  'upper-floor': { b: 'rooms', label: 'Upper floor', way: 'Stairs down', dir: 'down', out: [['Roof walk'], ['Attic ladder', 'up']], more: [['Balcony'], ['Plank to the next roof'], ['Ladder up', 'up']], gap: 's' },
 };
 export const PLACES = Object.keys(PLACE);
 export const LAYOUTS = ['one-big-space', 'two-halves', 'ring', 'maze-of-rooms', 'long-passage', 'split-by-water-or-a-chasm'];
@@ -156,6 +159,8 @@ const FURNISH = {
   'tavern': (m, R, n, keep) => { lay(m, R, [block(5, 1, 'h')], 1, keep); lay(m, R, [block(2, 1, 'h'), block(2, 2, 'h'), block(1, 2, 'h')], n * 15, keep); lay(m, R, [block(1, 1, 't')], n * 2, keep); },
   'sewer': (m, R, n, keep) => { patches(m, R, 'w', n * 4, 2, keep); patches(m, R, 'd', n * 2, 1, keep); lay(m, R, [block(1, 1, 'h'), block(2, 1, 'h')], n * 4, keep); lay(m, R, [block(1, 1, 's'), block(1, 1, 't')], n * 2, keep); },
   'crypt': (m, R, n, keep) => { lay(m, R, [block(1, 2, 'h'), block(2, 1, 'h')], n * 5, keep); lay(m, R, [block(1, 1, 's'), block(1, 1, 't')], n * 3, keep); patches(m, R, 'd', n, 1, keep); },
+  'cellar': (m, R, n, keep) => { lay(m, R, [block(3, 1, 'h'), block(1, 3, 'h'), block(2, 1, 't'), block(1, 2, 't')], n * 8, keep); lay(m, R, [block(1, 1, 'h'), block(1, 1, 't')], n * 7, keep); patches(m, R, 'd', n, 1, keep); patches(m, R, 'w', 1, 1, keep); },   // barrel racks, crates, a puddle
+  'upper-floor': (m, R, n, keep) => { lay(m, R, [block(2, 1, 'h'), block(1, 2, 'h'), block(2, 2, 'h')], n * 11, keep); lay(m, R, [block(1, 1, 't'), block(2, 1, 't')], n * 5, keep); patches(m, R, 'd', n, 1, keep); },   // beds and tables, wardrobes, broken boards
   'ruined-keep': (m, R, n, keep) => {
     for (let i = 0; i < n * 5; i++) { const x = R.int(2, m.w - 3), y = R.int(2, m.h - 3); if (kindAt(m, x, y) === 's') setKind(m, x, y, 'd'); }   // breaches in the inner walls
     patches(m, R, 'd', n * 5, 2, keep); lay(m, R, [block(1, 1, 'h'), block(2, 1, 'h'), [[0, 0, 't'], [1, 1, 'h']]], n * 6, keep); lay(m, R, [block(1, 1, 's'), block(1, 1, 't')], n * 2, keep);
@@ -326,6 +331,18 @@ function ways(place, at, far, arrive, R) {
   const way = SIDE_OF[arrive] !== undefined ? P.dir ? { name: P.b === 'rooms' ? 'Old tunnel' : P.way } : { name: P.way } : stair && P.dir !== arrive ? { name: arrive === 'up' ? 'Stairs up' : 'Stairs down', dir: arrive } : { name: P.way, ...(P.dir ? { dir: P.dir } : {}) };
   return [{ ...at, ...way }, { ...far, name: name === way.name ? 'Far tunnel' : name, ...(dir ? { dir } : {}) }];
 }
+/** Up to two more ways, each to a side of its own (by the edge), or up or down (anywhere), on floor with room for the party, well apart from the others. From dice of their own: the map itself stays what its seed says. */
+function moreWays(m, place, R) {
+  const list = [...m.entries], want = R.pick([0, 1, 1, 2]), got = reach(m, list[0].x, list[0].y, m.secret), spots = [];
+  for (const i of got) { const x = i % m.w, y = Math.floor(i / m.w), ends = [x, y, m.w - 1 - x, m.h - 1 - y].sort((a, b) => a - b); if (m.cells[i] === 'o') spots.push({ x, y, side: ends[0] <= 1 && ends[1] >= 3 }); }
+  const names = [...PLACE[place].more];
+  while (list.length < 2 + want && names.length) {
+    const [name, dir] = names.splice(R.int(0, names.length - 1), 1)[0], used = list.map(e => wayDir(m, e)); if (dir && used.includes(dir) || list.some(e => e.name === name)) continue;
+    const free = spots.filter(s => list.every(e => Math.max(Math.abs(s.x - e.x), Math.abs(s.y - e.y)) >= 6) && (dir || s.side && !used.includes(wayDir(m, s))));
+    for (let k = 0; k < 12 && free.length; k++) { const s = free.splice(R.int(0, free.length - 1), 1)[0], six = startSpots(m, [1, 2, 3, 4, 5, 6], [s.x, s.y]); if (six.length === 6 && six.every(p => Math.max(Math.abs(p.x - s.x), Math.abs(p.y - s.y)) <= 3)) { list.push({ x: s.x, y: s.y, name, ...(dir ? { dir } : {}) }); break; } }
+  }
+  return list;
+}
 /** The map of last resort: one walled room with rows of cover. Passes check() at every size. */
 function plain(place, w, h, arrive) {
   const turned = arrive === 'n' || arrive === 's', m = makeMap(w, h, 's'), y = h >> 1;
@@ -340,12 +357,12 @@ export function generateTries({ place, layout, w = 24, h = 18, seed = 1, arrive 
   if (!PLACE[place]) throw new Error('unknown place ' + place);
   if (!LAYOUTS.includes(layout)) throw new Error('unknown layout ' + layout);
   const side = v => Math.max(MIN, Math.min(MAXSIDE, Math.round(+v) || MIN)), W = side(w), H = side(h);
-  const done = (map, tries) => ({ map: { ...map, label: PLACE[place].label, seed }, tries });
+  const done = (map, tries) => ({ map: { ...map, entries: moreWays(map, place, random(hash(`${seed}|ways|${place}|${W}x${H}`))), label: PLACE[place].label, seed }, tries });
   for (let i = 0; i < TRIES; i++) {
     const map = attempt(random(hash(`${seed}|${place}|${layout}|${W}x${H}|${i}`)), place, layout, W, H, arrive);
     if (map && !check(map)) return done(map, i + 1);
   }
   return done(plain(place, W, H, arrive), 0);
 }
-/** A playable map: {w, h, cells, entries, secret, label, seed, start}. Sides are held to 16..40. entries: the way in, then the way out. */
+/** A playable map: {w, h, cells, entries, secret, label, seed, start}. Sides are held to 16..40. entries: the way in, then the way out, then up to two more. */
 export const generate = opts => generateTries(opts).map;

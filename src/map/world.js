@@ -16,6 +16,7 @@ export const floorOf = place => DEEP.includes(place) ? -1 : place === 'upper-flo
 
 /** The places that make sense past a way: `from` = {place, land}, `dir`, `z` = the floor it leads to. Never empty; one that is named twice is twice as likely. */
 export function beyond({ place, land }, dir, z) {
+  if ((place === 'cave' || place === 'mine') && (z > 0 || z === 0 && dir === 'down')) return [place];   // higher up in the same hill, and down again
   const town = land === 'town', open = [surface(land), surface(land), ...NEAR[land].map(surface)];
   if (dir === 'up') {
     if (z > 0) return ['upper-floor'];
