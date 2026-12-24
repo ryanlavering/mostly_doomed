@@ -49,7 +49,7 @@ test('@quick the built site: a page of links, and the game under main/ with its 
   expect(bad).toEqual([]);
 });
 
-const bag = (...names) => JSON.stringify({ format: 'pretty-dice-bag', version: 1, characters: names.map((name, i) => ({ id: 'id-' + name, name, species: 'Human', class: 'Fighter', level: i + 1, stats: {}, hp: { max: 10, cur: 10 }, items: [] })), packs: [] });
+const bag = (...names) => JSON.stringify({ format: 'pretty-dice-bag', version: 1, sets: [], designs: [], log: [], characters: names.map((name, i) => ({ id: 'id-' + name, name, species: 'Human', class: 'Fighter', level: i + 1, stats: {}, hp: { max: 10, cur: 10 }, items: [] })), packs: [] });
 const seed = (page, data) => page.addInitScript(data => { if (sessionStorage.getItem('seeded')) return; for (const [k, v] of Object.entries(data)) localStorage.setItem(k, v); sessionStorage.setItem('seeded', '1'); }, data);
 const mine = page => page.evaluate(() => window.__pd.charOps.list().map(c => c.name));
 
