@@ -26,6 +26,7 @@ export const HOUSE = {
   esc: {name: 'The number to escape a grapple', opts: {hide: 'only I see it', show: 'players see it'}},
   peek: {name: 'Whoever hides and steps into view', opts: {once: 'is seen at once', turn: 'stays unseen until the turn ends'}},
   flank: {name: 'Flanking: two on opposite sides of a foe', opts: {off: 'gives nothing', adv: 'gives advantage in melee'}},   // an optional rule of 5e, for both sides alike
+  tough: {name: 'Monsters of a new scene are', opts: {hard: 'hard', medium: 'medium', deadly: 'deadly'}},   // how much of them there is for the party (map/scene.js TOUGH)
   mdice: {name: 'What monsters roll to hit', opts: {show: 'shows on the map', hide: 'only I know'}},
 };
 export const houseRule = (g, id) => { const o = HOUSE[id].opts, v = g.allow && g.allow[id]; return Object.hasOwn(o, v) ? v : Object.keys(o)[0]; };
