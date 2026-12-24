@@ -2,8 +2,9 @@
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'fs';
 import * as S from '../src/map/scenetables.js';
-import { layScene, distances, budgetOf, xpOf, crNum } from '../src/map/scene.js';
+import { layScene, pickMonsters, place, distances, budgetOf, xpOf, crNum, TOUGH } from '../src/map/scene.js';
 import { sampleMap, SAMPLES } from '../src/map/samples.js';
+import { bandOf } from '../src/map/bands.js';
 import { kindAt, makeMap } from '../src/map/grid.js';
 import { projectMap } from '../src/table/project.js';
 import { whyNot, clear } from '../src/table/range.js';
@@ -41,12 +42,25 @@ test('@quick the trouble sets the scene: always on open floor, within the budget
     for (const T of S.TROUBLES) for (let seed = 1; seed <= 8; seed++) {
       const l = layScene(map, start, S.poolFor(pool, 'cave'), [1, 1, 1, 1], seeded(seed), T.id, { taken: [start] }), tag = `${s.id} ${T.id} ${seed}`;
       expect(l.picks.length, tag).toBeGreaterThan(0); expect(l.spots.length, tag).toBe(l.picks.length); expect(l.reward, tag).toBeTruthy();
-      expect(l.picks.reduce((n, p) => n + xpOf(p.cr), 0), tag).toBeLessThanOrEqual(budgetOf([1, 1, 1, 1]) * 1.1);
+      expect(l.picks.reduce((n, p) => n + xpOf(p.cr), 0), tag).toBeLessThanOrEqual(budgetOf([1, 1, 1, 1]) * TOUGH.hard * 1.1);
       const seen = new Set(); for (const p of l.spots.filter(Boolean)) { expect(kindAt(map, p.x, p.y), tag).toBe('o'); expect(at(p), tag).toBeGreaterThanOrEqual(3); expect(seen.has(p.x + ',' + p.y), tag).toBe(false); seen.add(p.x + ',' + p.y); }
       if (T.id === 'nest') { expect(l.picks.length, tag).toBeGreaterThanOrEqual(3); expect(new Set(l.picks.map(p => p.name)).size, tag).toBe(1); }
       if (T.id === 'captive' || T.id === 'wounded') expect(l.npc, tag).toBeTruthy(); else expect(l.npc, tag).toBe(null);
       if (T.id === 'wounded') expect(at(l.npc), tag).toBeLessThanOrEqual(6);
     } }
+});
+
+// Owner, 2026-12-23: enemies prefer their own kind, a random mix now and then; and a scene is tougher than medium.
+test('@quick monsters mostly come as a pack of one kind, and stand together', () => {
+  const like = n => pool.find(m => m.name === n); expect(['Goblin', 'Hobgoblin', 'Worg'].map(n => bandOf(like(n)))).toEqual(['goblins', 'goblins', 'goblins']); expect(bandOf(like('Giant Wolf Spider'))).toBe('spiders'); expect(bandOf(like('Owlbear'))).toBe('only:Owlbear'); expect(bandOf({ name: 'Grell', band: 'fey' })).toBe('fey');
+  const rng = seeded(7); let packs = 0, mixed = 0, n = 0;
+  for (const p of S.PLACES) for (let i = 0; i < 50; i++) { const l = pickMonsters(S.poolFor(pool, p.id, m => xpOf(m.cr) >= 25 && crNum(m.cr) <= 2), [1, 1, 1, 1], rng, { share: TOUGH.hard }); n++; if (l.length > 1) new Set(l.map(bandOf)).size === 1 ? packs++ : mixed++; }
+  expect(packs / n).toBeGreaterThan(.7); expect(mixed).toBeGreaterThan(0);
+  const open = makeMap(30, 20), at = place(open, [{}, {}, {}, {}], { x: 1, y: 1 }, rng, { together: true }); for (const s of at.slice(1)) expect(Math.max(Math.abs(s.x - at[0].x), Math.abs(s.y - at[0].y))).toBeLessThanOrEqual(4);
+});
+test('@quick a scene is hard by default, and the danger slider turns it down or up', () => {
+  const m = sampleMap(SAMPLES[0]), start = { x: SAMPLES[0].start[0], y: SAMPLES[0].start[1] }, sum = tough => { let t = 0; for (let s = 1; s <= 60; s++) t += layScene(m, start, S.poolFor(pool, 'cave', x => crNum(x.cr) <= 2), [1, 1, 1, 1], seeded(s), 'guards', { taken: [start], tough }).picks.reduce((n, p) => n + xpOf(p.cr), 0); return t; };
+  expect(sum(TOUGH.easy)).toBeLessThan(sum(TOUGH.medium)); expect(sum(TOUGH.deadly)).toBeLessThan(sum(TOUGH.doomed)); expect(sum(TOUGH.medium)).toBeLessThan(sum(undefined)); expect(sum(TOUGH.hard)).toBe(sum(undefined)); expect(sum(undefined)).toBeLessThan(sum(TOUGH.deadly));
 });
 
 // PD-452: watching stalls when the party's explorer stands behind the others in a passage one square wide.

@@ -8,6 +8,7 @@ import { sceneMap } from '../map/scenemap.js';
 import { hiddenLeft } from '../map/mappane.js';
 import { homeSheets } from './sheets.js';
 import { decideBox, newScene } from './decide.js';
+import { toughBox, TOUGH_CSS } from './tough.js';
 
 const KEY = t => 'pd.table.scene.' + ((t.meta && t.meta.roomId) || 'x');
 const load = t => { try { return JSON.parse(localStorage.getItem(KEY(t)) || '{}') || {}; } catch { return {}; } };
@@ -23,7 +24,7 @@ export function beginScene(t, g, rolls, rng = Math.random, rest = false) {
   const party = Object.values(g.cards).filter(c => !c.away && ((g.dying || {})[`c:${c.card.cid}`] || {}).st !== 'dead').map(c => 'c:' + c.card.cid);
   if (!party.length || !rolled(rolls)) return false;
   keep(t, { ...load(t), from: g.combats | 0 }); newScene(t);
-  if (g.enc || g.map) t.submit('g/leave', {}); if (rest) t.submit('g/rest', { kind: 'long' });   // PD-452: rested before the next adventure
+  if (g.enc || g.map) t.submit('g/leave', {}); if (rest) { if (rest.why) t.submit('g/elog', { text: rest.why }); t.submit('g/rest', { kind: rest.kind || 'long' }); }   // PD-452: rested before the next adventure
   return enterMap(t, g, sceneMap(rolls, rng), rolls, party);
 }
 /* PD-476: play.html keeps a seed with the rolls, so it can show the map Begin will build. Pretty Dice draws none: its own random numbers stay as they were. */
@@ -32,6 +33,16 @@ async function rollEverything(t, seed) {
   if (state.busy) return; const pd = host() || {}; let got = null;
   if (pd.throwDice) { state.busy = true; t.emit('state'); try { const r = await pd.throwDice(throwNotation(), 'The scene'); got = r && r.ok ? fromFaces(r.faces) : null; } catch {} state.busy = false; }
   keep(t, { ...load(t), ...(got || rollAll()), ...seeded(seed) }); t.emit('state');
+}
+
+/** The rest between two scenes when the party moves on by itself (owner, 2026-12-23): a short one, unless somebody still alive is spent: out of hit points, spell slots or the like. */
+export function restFor(g, pd) {
+  for (const c of Object.values(g.cards || {})) { if (c.away || ((g.dying || {})['c:' + c.card.cid] || {}).st === 'dead') continue; const why = pd && pd.spent ? pd.spent(c.card.cid) : ''; if (why) return { kind: 'long', why: `${c.card.name} is ${why}: the party takes a long rest.` }; }
+  return { kind: 'short' };
+}
+/** The party moves on by itself (onward.js): new rolls, the danger as it was set, a rest, and in. */
+export function beginNext(t, g, rngFor = null) {
+  const r = { ...load(t), ...rollAll(), ...seeded(rngFor) }; keep(t, r); const ok = beginScene(t, g, r, rngFor ? rngFor(r) : Math.random, restFor(g, host())); t.emit('state'); return ok;
 }
 
 /** Do the thing, then back to the map. */
@@ -52,11 +63,11 @@ export function renderSceneRoll({ table: t, g, $, next = false, rngFor = null })
     $('button', Object.assign({ class: 'small', 'aria-label': `Roll ${T.name.toLowerCase()} (d${T.die})`, title: `Roll the ${T.name.toLowerCase()} again`, onclick: () => set(T.id, rollRow(T.id)) }, off), `d${T.die}`)); };
   return $('div', { class: 'card', 'data-key': 'sceneroll' }, $('h2', {}, next ? 'Next adventure' : 'Roll the scene'),
     $('button', Object.assign({ class: all ? '' : 'primary', 'data-rollall': '', onclick: () => rollEverything(t, rngFor) }, off), state.busy ? 'Rolling…' : all ? 'Roll all again' : 'Roll all'),
-    ...TABLES.map(row),
+    ...TABLES.map(row), toughBox({ $ }),
     next ? $('label', { class: 'row' }, $('input', Object.assign({ type: 'checkbox', 'data-restfirst': '', onchange: ev => { state.rest = ev.target.checked; } }, state.rest ? { checked: '' } : {})), ' Long rest first') : null,
     decideBox({ t, $ }),   // PD-466
     $('p', { class: 'scenewords', role: 'status' }, all ? sceneWords(rolls) : 'Roll, or pick each line by hand.'),
     $('button', Object.assign({ class: all ? 'primary' : '', 'data-begin': '', title: who ? '' : 'Add a character first', onclick: () => { state.note = ''; if (!beginScene(t, t.view().game, load(t), rngFor ? rngFor(load(t)) : Math.random, next && state.rest)) { state.note = 'The scene could not be built.'; t.emit('state'); } else toMap(); } }, all && who && !state.busy ? {} : { disabled: '' }), 'Begin'),
     who ? null : $('p', { class: 'muted' }, 'Add a character to the table first.'), state.note ? $('p', { class: 'warn' }, state.note) : null);
 }
-export const SCENE_CSS = '#tabledrawer .scenerow{display:grid;grid-template-columns:4.7em minmax(0,1fr) 3.2em;gap:6px;align-items:center;margin:6px 0}#tabledrawer .scenerow .nm{font-weight:600;max-width:none;overflow:visible;text-shadow:none}#tabledrawer .scenerow select{width:100%;min-width:0;min-height:40px;padding-inline:8px 4px}#tabledrawer .scenerow button{min-height:40px;width:100%;padding:0}#tabledrawer .scenewords{min-height:4.2em;margin:.6em 0;white-space:normal}';
+export const SCENE_CSS = TOUGH_CSS + '#tabledrawer .scenerow{display:grid;grid-template-columns:4.7em minmax(0,1fr) 3.2em;gap:6px;align-items:center;margin:6px 0}#tabledrawer .scenerow .nm{font-weight:600;max-width:none;overflow:visible;text-shadow:none}#tabledrawer .scenerow select{width:100%;min-width:0;min-height:40px;padding-inline:8px 4px}#tabledrawer .scenerow button{min-height:40px;width:100%;padding:0}#tabledrawer .scenewords{min-height:4.2em;margin:.6em 0;white-space:normal}';

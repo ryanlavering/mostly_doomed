@@ -1,7 +1,7 @@
 /* PD-466: who decides at a "Just me" table (docs/design/table-panel-mobile.md, section 12). In "Big moments" and "Every turn" a big moment is a question that stops play: no bot, monster, countdown, XP or
    automatic step goes on until it is answered (`waits`, the one gate). Nothing here is shared game state: the setting, what is being asked and what was answered are kept on this device.
    Asked once: `done` holds what was answered. A question about something that is gone is dropped. At a table with other people, and in "Full auto", nothing here does anything. */
-import { activeKey, isOut, tidOf } from './encounter.js';
+import { activeKey, isOut, tidOf, quietRounds, QUIET } from './encounter.js';
 import { vitals, vitalWords, isDead, plainName } from './npc.js';
 import { CHECK_SKILLS } from './pd-game.js';
 import { rollCheck } from './exam.js';
@@ -68,6 +68,7 @@ function stands(g, q) {
     case 'fight': return !(g.enc && (g.enc.phase !== 'free' || g.enc.defeat));
     case 'turn': return !!(g.enc && g.enc.phase === 'combat' && !g.enc.defeat && turnKey(g) === q.key && botHeld(g, q.k) && up(g, q.k));
     case 'captive': { const l = lootOf(g, q.id); return free(g) && !!l && !isDead(l) && near(g, q.k, l.x, l.y) && up(g, q.k); }
+    case 'onward': return free(g) && !g.enc.defeat && quietRounds(g) >= QUIET;
     default: return false;
   }
 }
@@ -112,6 +113,10 @@ export function tickDecide(t, g, here) {
 /* ---- what the exploring bot meets (botrun.js) ---- */
 const push = (t, q) => { const m = use(t); if (asked(m, q.key)) return; m.open.push(q); keep(t); showToken(t, q.k); t.emit('state'); };
 export const askCaptive = (t, id, k) => push(t, { key: 'captive:' + id, kind: 'captive', id, k });
+/** Nothing new here (onward.js): move on? The answer is fetched once by the next tick, so it also works for a question that came through a reload. */
+let goOn = '';
+export const askOnward = (t, key, k) => push(t, { key, kind: 'onward', k });
+export const toldOnward = () => { const v = goOn; goOn = ''; return v; };
 export const leftCaptives = t => decides(t) ? Object.keys(use(t).done).filter(k => k.startsWith('captive:')).map(k => k.slice(8)) : [];
 
 /* ---- answers ---- */
@@ -151,6 +156,7 @@ function card(t, g, q) {
       ['Free', () => answer(t, q, () => t.submit('g/take', { id: q.id, key: q.k })), true],
       ...(q.seen ? [] : [['Examine', () => { if (!q.seen) { q.seen = examine(t, q) || 'Nothing more to see.'; keep(t); t.emit('state'); } }]]),
       ['Leave', () => answer(t, q)]]]; }
+    case 'onward': return ['Nothing new here. Move on to the next adventure?', [['Move on', () => { goOn = q.key; answer(t, q); }, true], ['Keep exploring', () => answer(t, q, () => t.submit('g/idle', {}))]]];
     case 'fight': {
       if (q.step === 'after') return [`The fight is over. ${hurtWords(g)}`, [
         ['Rest', () => answer(t, q, () => { undoPoint(t, 'rest', 'short rest'); t.submit('g/rest', { kind: 'short' }); }), true], ...(leftToWrap(g) ? [['Wrap up', () => answer(t, q, () => openSheet('wrap'))]] : []),   // PD-465

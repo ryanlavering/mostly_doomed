@@ -30,6 +30,7 @@ export const HOST_MEMBERS = {
   defenseOf:       { group: 'rules',      doc: 'What the sheet shows for a character id: {ac, speed}, with armor, shield and features counted.' },
   gearGain:        { group: 'rules',      doc: 'How much a found item would help a character over what it uses now; 0 = not at all.' },
   gearUp:          { group: 'characters', doc: 'Take a carried item into use when it is better than what is in use, and put that away; returns the words for the log, or an empty string.' },
+  spent:           { group: 'characters', doc: 'Why only a long rest helps this character now (out of hit points, spell slots or the like), in words; an empty string when a short rest will do.' },
   handsOf:         { group: 'rules',      doc: 'What a character holds: [{id, name, state: held|carried|dropped|stowed, need, kind, key, ranged, reach, range, long, thrown, light}] (PD-365); {equip, unequip, undrop} asks what it would be.' },
   monsterInfo:     { group: 'rules',      doc: 'Stat summary for a monster name: size, speed, ability mods, attacks, AC.' },
   damageFor:       { group: 'rules',      doc: 'Damage of a type against {cid} or {monster}: {applied, why} after resistance, immunity or vulnerability.' },

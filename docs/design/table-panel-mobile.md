@@ -285,12 +285,15 @@ One setting for a *Just me* table, *Who decides*, in *Roll the scene* and in *Se
 | A captive within reach | who it is | *Free*, *Examine*, *Leave* |
 | A friend falls | who, and that death saves have begun | *Fight on*, *Take over Oak* |
 | The fight is over | XP, who is hurt | *Take the XP*, then *Rest*, *Explore on* |
+| Three rounds of walking about brought nothing new | whether to move on | *Move on*, *Keep exploring* |
 | A save or a reaction of a character you play | as today | as today, but it never times out |
 
 - Such a question stops play until it is answered. No countdown, no default after a while. It has the one form of questions (section 1).
 - Each thing is asked once.
 - Doors are no decision (owner, 2026-12-23: "Opening doors doesn't need to be a stopping decision"): bots open them and try locks. After three failed tries they leave a lock and look for another way.
 - Loot is picked up and checks are rolled without asking: there is nothing to weigh.
+- *Danger* (owner, 2026-12-23) is a slider on the scene card: Easy, Medium, Hard (start value), Deadly, Doomed. It is not rolled, stays where it was put, and moving on keeps it.
+- Moving on (owner, 2026-12-23): the party walks to a way out it has seen (another one than it came by, else outdoors the edge of the map, else back), the scene tables are rolled, it rests and arrives in the next scene. The rest is short, unless somebody is spent: then it is long (0 HP, no spell slots left, badly hurt without Hit Dice, or a pool such as Rages used up); the log says who. *Next adventure* by hand keeps its *Long rest first* box. Full auto does this unasked, while bots play the whole party. Something new on the way out comes first. *Move on* is asked once for what is known of a place.
 - A question must not tell more than the screen may show.
 - At a table with other people nothing changes: the DM's countdown and its rules (*Ask first*) stay as set there.
 
