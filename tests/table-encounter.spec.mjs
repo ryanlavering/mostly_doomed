@@ -67,6 +67,18 @@ test('@quick a down token is skipped; leaving the map clears tokens', () => {
   expect(G().map).toBeNull(); expect(G().enc).toBeNull(); expect(Object.keys(G().pos).length).toBe(0);
 });
 
+test('@quick a foe that falls leaves the map at once, not when the fight ends; its square is free and its body is there; a character stays', () => {
+  fresh();
+  op('dm', 'g/place', { key: 'm:Goblin', x: 6, y: 1 }); op('dm', 'g/place', { key: 'm:Orc', x: 7, y: 2 });
+  op('dm', 'g/init', { rolls: [{ key: 'm:Goblin', total: 12 }, { key: 'c:c1', total: 10 }, { key: 'm:Orc', total: 8 }, { key: 'c:c2', total: 7 }] });
+  op('dm', 'g/down', { key: 'm:Goblin' });
+  expect(G().pos['m:Goblin']).toBeUndefined(); expect(G().enc.phase).toBe('combat'); expect(G().enc.down['m:Goblin']).toBe(true); expect(G().bodies.map(b => [b.key, b.x, b.y])).toEqual([['m:Goblin', 6, 1]]);
+  expect(G().enc.order[G().enc.turn], 'it fell on its own turn: the next one is up').toBe('c:c1');
+  op('dm', 'g/place', { key: 'c:c2', x: 6, y: 1 }); expect(G().pos['c:c2']).toMatchObject({ x: 6, y: 1 });
+  op('dm', 'g/down', { key: 'c:c2' }); expect(G().pos['c:c2']).toBeTruthy();
+  op('dm', 'g/down', { key: 'm:Orc' }); expect(G().enc.phase).toBe('free'); expect(G().award.foes).toEqual(['Goblin', 'Orc']);
+});
+
 test('@quick the fight report (the aftermath) ends when the party moves again: queue, release or a free move', () => {
   for (const how of ['queue', 'qgo', 'move']) {
     fresh();

@@ -68,6 +68,13 @@ test('@quick the roll stands in the line: to hit, a save of the party\'s, a chec
   expect(red(t, 'g/tplsave', { id, key: 'c:vex', ok: true }).tpl[0].rolls).toEqual({});
 });
 
+test('@quick a blow names what struck, and a save the spell', () => {
+  const name = k => ({ 'c:vex': 'Vex', 'm:Lizard': 'Lizard', 'm:Orc 1': 'Orc 1' })[k], line = e => lineText(e, name), at = { a: 'c:vex', t: 'm:Orc 1' }, foe = { a: 'm:Lizard', t: 'c:vex' };
+  expect(line({ k: 'miss', ...foe, w: 'Bite' })).toBe("Lizard's bite misses Vex, a miss"); expect(line({ k: 'miss', ...foe, w: 'Claws (Bear or Hybrid Form Only)' })).toBe("Lizard's claws miss Vex, a miss");
+  expect(line({ k: 'shot', ...at, n: 5, w: 'Longbow' })).toBe("Vex's arrow hits Orc 1, 5 damage"); expect(line({ k: 'hit', ...at, n: 5, w: 'Hand Crossbow' })).toBe("Vex's bolt hits Orc 1, 5 damage"); expect(line({ k: 'crit', ...at, n: 9, w: 'Fire Bolt spell' })).toBe("Vex's fire bolt hits Orc 1 hard, 9 damage");
+  expect(line({ k: 'hit', ...at, n: 5, w: 'Cutlass' })).toContain('cutlass hits'); expect(line({ k: 'hit', ...foe, n: 5, w: 'Hooves' })).toContain('hooves hit ');
+  expect(line({ k: 'burn', t: 'c:vex', n: 6, w: 'failed', x: 'Burning Hands: 6 fire' })).toBe('Vex fails against Burning Hands, 6 damage'); expect(line({ k: 'save', t: 'c:vex', n: 3, w: 'half', x: 'Death Burst (Steam Mephit 2): 6 fire' })).toBe('Vex saves against Death Burst, half, 3 damage');
+});
 test('@quick a player\'s device speaks only for its own creature; steps make one move line, folded away once the turn does more', () => {
   let g = fight(); g = red(g, 'g/card', { card: { cid: 'ben', name: 'Ben', hp: { cur: 9, max: 9 } } }, 'p2'); g = red(g, 'g/place', { key: 'c:ben', x: 1, y: 6 });
   const forged = red(g, 'g/elog', { key: 'c:ben', text: 'Ben hits.', ev: { k: 'hit', a: 'm:Orc 1', t: 'c:vex', n: 99 } }, 'p2'); expect(forged.events.at(-1)).toMatchObject({ a: 'c:ben' });

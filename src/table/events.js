@@ -60,10 +60,19 @@ export function noted(t, note, run) {
 }
 
 /* ---------- the words ---------- */
+/** What strikes, as it stands in a line: "Claws (Hybrid Form Only)" is "claws", a bow sends an arrow. */
+export function striker(w) {
+  const s = String(w || '').replace(/\s*[(,].*$/, '').trim().toLowerCase().replace(/ spell$/, '');
+  return /crossbow/.test(s) ? 'bolt' : /bow\b/.test(s) ? 'arrow' : /\bsling\b/.test(s) ? 'sling stone' : s;
+}
+const many = s => /[^su]s$/.test(s.split(' of ')[0]);   // claws hit, a claw hits
+const blow = (e, one, more, end = '') => { const s = striker(e.w); return s ? `{a}'s ${s} ${many(s) ? more : one} {t}${end}` : `{a} ${one} {t}${end}`; };
+/** The spell or burst a save was made against, from the start of its details. */
+const against = e => { const m = /^([^:(]{2,40})/.exec(e.x || ''); return m ? ` against ${m[1].trim()}` : ''; };
 const PHRASE = {
-  move: () => '{a} moves', hit: () => '{a} hits {t}', shot: () => '{a} hits {t}', crit: () => '{a} hits {t} hard', miss: () => '{a} misses {t}',
+  move: () => '{a} moves', hit: e => blow(e, 'hits', 'hit'), shot: e => blow(e, 'hits', 'hit'), crit: e => blow(e, 'hits', 'hit', ' hard'), miss: e => blow(e, 'misses', 'miss'),
   guard: e => `{a} ${e.w || 'holds back'}${e.t ? ' {t}' : ''}`, spell: e => `{a} casts ${e.w || 'a spell'}${e.t ? ' on {t}' : ''}`,
-  burn: e => e.a && !e.t ? `{a} ${e.w}` : e.w === 'failed' ? '{t} fails the save' : '{t} is caught in it', save: e => e.w === 'half' ? '{t} saves, half' : '{t} saves', hurt: () => '{t} is hurt',
+  burn: e => e.a && !e.t ? `{a} ${e.w}` : e.w === 'failed' ? against(e) ? `{t} fails${against(e)}` : '{t} fails the save' : '{t} is caught in it', save: e => `{t} saves${against(e)}${e.w === 'half' ? ', half' : ''}`, hurt: () => '{t} is hurt',
   heal: e => e.w === 'potion' ? '{a} drinks a potion' : e.a ? (e.a === e.t ? '{a} heals themselves' : '{a} heals {t}') : e.n === undefined ? '{t} looks better' : '{t} recovers',
   down: e => `{t} ${e.w || 'falls'}`, dsave: e => `${e.a ? '{a}: ' : ''}death save${e.w ? ', ' + e.w : ''}`, up: e => e.a ? `{a} ${e.w || 'sees to'} {t}` : e.t ? `{t} ${e.w || 'is up again'}` : e.w || 'is up again',
   cond: e => e.a ? `{a} ${e.w || ''} {t}` : `{t} ${e.w || ''}`, turn: () => "{a}'s turn is over", join: e => `{a} joins the fight${e.w ? ' ' + e.w : ''}`,

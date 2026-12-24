@@ -9,7 +9,7 @@ import { paceK } from '../src/map/walk.js';
 import { DEAD_WORDS } from '../src/table/dead.js';
 
 test('@quick house rules: every one has a start value, takes only its own choices, and survives cleaning', () => {
-  expect(Object.fromEntries(Object.keys(HOUSE).map(k => [k, houseRule({}, k)]))).toEqual({ xp: 'living', esc: 'hide', peek: 'once', flank: 'off', mdice: 'show' });
+  expect(Object.fromEntries(Object.keys(HOUSE).map(k => [k, houseRule({}, k)]))).toEqual({ xp: 'living', mile: 'on', esc: 'hide', peek: 'once', flank: 'off', mdice: 'show' });
   expect(cleanAllow({ xp: 'all', esc: 'constructor', mdice: 'hide' })).toMatchObject({ xp: 'all', esc: 'hide', peek: 'once', mdice: 'hide' });
 });
 test('@quick only the living share the XP; the dying count as living; the house rule brings the dead back in', () => {
