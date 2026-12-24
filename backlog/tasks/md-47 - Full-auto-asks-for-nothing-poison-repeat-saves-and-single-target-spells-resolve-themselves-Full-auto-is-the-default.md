@@ -3,9 +3,10 @@ id: MD-47
 title: >-
   Full auto asks for nothing: poison, repeat saves and single-target spells
   resolve themselves; Full auto is the default
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-24T17:43:00Z'
+updated_date: '2026-12-24T18:16:00Z'
 labels: []
 dependencies: []
 ordinal: 47000

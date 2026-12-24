@@ -65,8 +65,8 @@ test('Just me goes by the party to the scene; Continue shows what is stored and 
   // the way back from the table is in its menu
   await openSheet(page, 'menu'); await page.locator('#tabledrawer [data-tostart]').click();
   const cont = start(page).getByRole('button', { name: /Continue/ }); await expect(cont).toContainText('Continue: ' + label); await expect(cont.locator('small.where')).not.toHaveText(''); await expect(cont.locator('small.names')).not.toHaveText('');
-  // while the start screen is up, a Just me game waits
-  const n = await page.evaluate(() => window.__pdTable.ops.size); await page.waitForTimeout(2500); expect(await page.evaluate(() => window.__pdTable.ops.size)).toBeLessThanOrEqual(n + 1);
+  // while the start screen is up, a Just me game waits: a step already under way ends, then nothing more
+  await page.waitForTimeout(2500); const n = await page.evaluate(() => window.__pdTable.ops.size); await page.waitForTimeout(2500); expect(await page.evaluate(() => window.__pdTable.ops.size)).toBe(n);
   await look(page, 'start-continue', '.startscreen');
   await start(page).getByRole('button', { name: /Characters/ }).click(); await expect(page.locator('#charback')).toBeInViewport(); await expect(page.locator('#charback')).toHaveText('Start'); await page.locator('#charback').click();
   // another visit starts here, and Continue goes back to the same table

@@ -30,7 +30,7 @@ test('@quick what does not count: no fight, leaving a fight, the fallen, the hou
 for (const auto of [false, true]) test(`the fifth scene brings the level: ${auto ? 'Full auto takes it itself' : 'a question opens the level-up screen'}`, async ({ app, page }) => {
   await page.setViewportSize({ width: 390, height: 700 }); await app.open({ query: 'tablenet=loopback&seed=11' }); await openTable(page); await justMe(page); await page.waitForFunction(() => window.__pdTable.view().ready); await randomIntoParty(page);
   await expect.poll(() => page.evaluate(() => Object.keys(window.__pdTable.view().game.cards).length)).toBe(1);
-  const cid = await page.evaluate(async auto => { const t = window.__pdTable, cid = Object.values(t.view().game.cards)[0].card.cid; if (auto) localStorage.setItem('md.table.decide.' + t.meta.roomId, 'auto'); return cid; }, auto);
+  const cid = await page.evaluate(async auto => { const t = window.__pdTable, cid = Object.values(t.view().game.cards)[0].card.cid; localStorage.setItem('md.table.decide.' + t.meta.roomId, auto ? 'auto' : 'big'); return cid; }, auto);
   await page.evaluate(async cid => {
     const { encode } = await import('/src/map/grid.js'), t = window.__pdTable, enc = encode({ w: 8, h: 8, cells: Array(64).fill('o') }), key = 'c:' + cid;
     for (let i = 0; i < 6; i++) { t.submit('g/map', { enc, label: 'M' + i }); t.submit('g/place', { key, x: 1, y: 1 }); if (i === 5) { t.submit('g/enc', {}); return; }

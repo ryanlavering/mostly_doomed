@@ -126,7 +126,7 @@ test('Full auto does it all by itself, and the list is only there to read', asyn
 test('with another person at the table the DM has two choices, and the player is not sent the list', async ({ app, page, context }) => {
   test.setTimeout(150000); const b = await twoPlayers(app, page, context); await createMap(page); await until(b, () => !!window.__pdTable.view().game.map);
   await openSheet(page, 'settings'); const pick = page.locator('#tabledrawer [data-sheet="settings"] select[aria-label="Who decides"]');
-  await expect(pick.locator('option')).toHaveText(['The game', 'Manual']); await expect(pick).toHaveValue('auto'); await pick.selectOption('manual'); await closeSheet(page);
+  await expect(pick.locator('option')).toHaveText(['Manual', 'The game']); await expect(pick).toHaveValue('auto'); await pick.selectOption('manual'); await closeSheet(page);
   await page.evaluate(LAND, [['Steam Mephit 1', 5, 5, 21]]); await until(page, () => !!window.__pdTable.view().game.pos['m:Steam Mephit 1']);
   const cid = await b.evaluate(() => window.__pdTable.view().game.cards[window.__pdTable.view().me].card.cid);
   await page.evaluate(c => window.__pdTable.submit('g/place', { key: 'c:' + c, x: 5, y: 6 }), cid); await page.waitForTimeout(1500);

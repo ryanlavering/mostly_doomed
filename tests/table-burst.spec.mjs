@@ -44,6 +44,7 @@ test('a Magmin dies: who is near rolls and is hurt, once, with nothing to tap', 
 test('Just me, a Steam Mephit among three of the party: bots roll by themselves, the one played by hand is asked, and the fight ends', async ({ app, page }) => {
   test.setTimeout(150000); await page.setViewportSize({ width: 390, height: 700 }); await app.open({ query: 'tablenet=loopback&seed=11' });
   await justMe(page); await until(page, () => window.__pdTable.view().ready);
+  await page.evaluate(() => localStorage.setItem('md.table.decide.' + window.__pdTable.meta.roomId, 'big'));
   for (let i = 0; i < 3; i++) { await randomIntoParty(page); await until(page, n => Object.keys(window.__pdTable.view().game.cards).length === n, i + 1); }
   const cids = await page.evaluate(() => Object.values(window.__pdTable.view().game.cards).map(c => c.card.cid));
   await page.evaluate(c => { for (const id of c) window.__pd.charOps.edit(id, { hp: { max: 60, cur: 60 } }); window.__pd.save(); }, cids);
