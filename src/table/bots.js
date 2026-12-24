@@ -5,7 +5,8 @@
 import { findPath } from '../map/path.js';
 import { gap, clear, rangeOf, whyNot } from './range.js';
 import { wayOut } from './flee.js';
-import { gripWhy } from './conds.js';
+import { gripWhy, flankedBy } from './conds.js';
+import { houseRule } from './allow.js';
 import { isMonsterKey, isOut, captives } from './encounter.js';
 
 const cheb = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) * 5;   // feet, 5-ft cells
@@ -32,6 +33,20 @@ function approach(g, key, target, reach, budgetFt, diag) {
   for (const c of spots) { if (best.length && cheb(c, me) >= Math.min(...best.map(p => p.ft)) || ++tries > 80) break; const p = findPath(g.map, me, c, oth, diag); if (p) best.push(p); }   // nearest spots first; no spot farther off than the best path can beat it
   best.sort((a, b) => a.ft - b.ft);
   return best[0] || null;
+}
+/** MD-14: with the house rule on, the shortest walk to where a friend and this one have a foe between them, or null: none, or it flanks already. It leaves nobody's side on the way, so no foe gets a free swing for it. */
+function flankWay(g, key, foes, at, budgetFt, diag) {
+  if (houseRule(g, 'flank') !== 'adv' || !at || at.ranged || foes.some(k => flankedBy(g, key, k, at))) return null;
+  const me = g.pos[key], sz = me.sz || 1, oth = others(g, key), beside = c => foes.filter(k => gap({ ...c, sz }, g.pos[k]) <= 5); let best = null;
+  for (const f of foes) {
+    const t = g.pos[f]; if (gap(me, t) > budgetFt + 5) continue;
+    for (let y = t.y - sz; y <= t.y + (t.sz || 1); y++) for (let x = t.x - sz; x <= t.x + (t.sz || 1); x++) {
+      const c = { x, y, sz }; if (gap(c, t) > 5 || !clear(g.map, c, t) || !flankedBy({ ...g, pos: { ...g.pos, [key]: { ...me, x, y } } }, key, f, at)) continue;
+      const p = findPath(g.map, me, c, oth, diag); if (!p || !p.path.length || p.ft > budgetFt || (best && best.ft <= p.ft)) continue;
+      if ([me, ...p.path].every((q, i, all) => !all[i + 1] || beside(q).every(k => beside(all[i + 1]).includes(k)))) best = p;
+    }
+  }
+  return best;
 }
 /** Trim a path to the feet we may spend (steps cost 5, difficult 10: re-sum with the cheap rule that a path's ft is the total, so walk it by prefix). */
 function trim(g, key, p, budgetFt, diag) {
@@ -77,7 +92,7 @@ export function plan(g, me, opts = {}) {
   let dashed = false, speed = me.speed ?? 30, here = {...pos}, state = g;
   const move = (p, ft) => { const path = trim(state, key, p, ft, diag); if (!path.length) return 0; steps.push({t: 'move', path}); const last = path[path.length - 1]; here = {...here, x: last.x, y: last.y}; state = {...state, pos: {...state.pos, [key]: here}}; return p.ft; };
   const near = () => nearest(state, key, foesOf(state, key));
-  const option = (from = here, far = false) => { const fs = foesOf(state, key).map(k => ({k, d: gap(from, state.pos[k])})).sort((a, b) => a.d - b.d || (a.k < b.k ? -1 : 1)); for (const at of atks) for (const f of fs) if (!(some.length && dud(f.k, at)) && !gripWhy(g, key, f.k, at) && !whyNot(g.map, from, state.pos[f.k], at, far && at.ranged)) return {t: 'attack', target: f.k, attack: at.key}; return null; };   // in range and in sight
+  const option = (from = here, far = false) => { const fs = foesOf(state, key).map(k => ({k, d: gap(from, state.pos[k]), fl: flankedBy({...state, pos: {...state.pos, [key]: from}}, key, k, atk) ? 0 : 1})).sort((a, b) => a.d - b.d || a.fl - b.fl || (a.k < b.k ? -1 : 1)); for (const at of atks) for (const f of fs) if (!(some.length && dud(f.k, at)) && !gripWhy(g, key, f.k, at) && !whyNot(g.map, from, state.pos[f.k], at, far && at.ranged)) return {t: 'attack', target: f.k, attack: at.key}; return null; };   // in range and in sight
   const strike = () => { const o = option() || option(here, true); if (!o) return false; steps.push(o); return true; };
 
   let worded = false;   // a spell cast as a bonus action leaves only a cantrip for the action (SRD), so no Cure Wounds after Healing Word (run 7, verdict 014)
@@ -133,8 +148,9 @@ export function plan(g, me, opts = {}) {
     if (w) move(w, 15);
   }
   // 4. Close the distance: walk, and dash when a normal move would not arrive.
-  const n1 = near();
-  if (n1 && atk && whyNot(g.map, here, state.pos[n1.k], atk)) {
+  const n1 = near(), side = n1 && flankWay(state, key, foesOf(state, key).filter(k => !(some.length && dud(k, atk || {}))), atk, speed, diag);
+  if (side) move(side, speed);
+  else if (n1 && atk && whyNot(g.map, here, state.pos[n1.k], atk)) {
     const p = approach(state, key, n1.k, rangeOf(atk.thrown ? {reach: atk.reach} : atk), speed, diag);
     if (p) {
       if (p.ft > speed) { const cut = trim(state, key, p, speed, diag), end = cut.length ? {...here, ...cut[cut.length - 1]} : here; if (!option(end) && p.ft <= speed * 2) { steps.push({t: 'dash'}); speed *= 2; dashed = true; } }   // a javelin thrown on the way beats a dash

@@ -157,3 +157,19 @@ test('@quick a bot heals with its own modifier and a die a slot level, and the l
   const { healRoll } = await import('../src/table/botrun.js'), wis = { id: 'c', system: '5e', stats: { wis: { base: 17 }, cha: { base: 8 } } }, rng = () => .8;   // 7 on a d8, 4 on a d4
   expect(healRoll(wis, 'Cleric', 8, 1, rng)).toEqual({ n: 10, how: '1d8: 7, +3' }); expect(healRoll(wis, 'Cleric', 8, 2, rng)).toEqual({ n: 17, how: '2d8: 14, +3' }); expect(healRoll(wis, 'Bard', 4, 1, rng)).toEqual({ n: 3, how: '1d4: 4, -1' }); expect(healRoll(null, 'Cleric', 8, 1, rng).n).toBe(9);
 });
+
+test('@quick MD-14: with the flanking house rule on a bot walks to the other side of a friend\'s foe; not past a free swing, not when it flanks already, not with the rule off', () => {
+  const at = (x, y) => ({ x, y, sz: 1 }), on = { allow: { flank: 'adv' } }, scene = (pos, more = on) => ({ map: makeMap(14, 8), mode: { diag: '555' }, enc: { down: {} }, pos, ...more });
+  const pos = { 'c:f': at(2, 3), 'c:r': at(6, 3), 'm:G1': at(7, 3) }, end = s => { const m = s.find(x => x.t === 'move'); return m ? m.path.at(-1) : null; };
+  const s = plan(scene(pos), me()); expect(types(s)).toEqual(['move', 'attack', 'endturn']); expect(end(s)).toMatchObject({ x: 8, y: 3 }); expect(s[1].target).toBe('m:G1');
+  const off = plan(scene(pos, {}), me()); expect(end(off).x).toBeLessThan(7);
+  expect(types(plan(scene({ ...pos, 'c:f': at(8, 3) }), me()))).toEqual(['attack', 'endturn']);   // there already
+  // beside two foes: going round one would leave the other's side, so it stays and strikes
+  expect(types(plan(scene({ 'c:f': at(6, 4), 'c:r': at(6, 2), 'm:G1': at(7, 3), 'm:G2': at(5, 5) }), me()))).toEqual(['attack', 'endturn']);
+  // of two foes in reach the flanked one is struck
+  const two = plan(scene({ 'c:f': at(6, 3), 'c:r': at(8, 3), 'm:G2': at(7, 3), 'm:G1': at(5, 3) }), me()); expect(two[0]).toMatchObject({ t: 'attack', target: 'm:G2' });
+  // too far to walk there: it goes for the foe as before
+  expect(end(plan(scene({ 'c:f': at(0, 3), 'c:r': at(6, 3), 'm:G1': at(7, 3) }), me()))).toBeTruthy();
+  // monsters do the same to the party
+  const m = plan(scene({ 'm:G1': at(2, 3), 'm:G2': at(6, 3), 'c:f': at(7, 3) }), { ...me(), key: 'm:G1' }); expect(end(m)).toMatchObject({ x: 8, y: 3 });
+});
