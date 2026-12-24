@@ -38,7 +38,7 @@ test('@quick the table keeps only the listed fields, clipped, the last 60, witho
   const g = fight();
   expect(cleanEvent(g, { k: 'nonsense' })).toBeNull();
   const row = cleanEvent(g, { k: 'hit', a: 'c:vex', t: 'm:Orc 1', n: 3, ac: 13, hp: 9, dc: 12, x: 'y'.repeat(900), w: 'w'.repeat(900) });
-  expect(Object.keys(row).sort()).toEqual(['a', 'k', 'n', 'r', 't', 'tn', 'w', 'x']); expect(row.x).toHaveLength(200); expect(row.w).toHaveLength(140); expect(row).toMatchObject({ r: 1, tn: 0 });
+  expect(Object.keys(row).sort()).toEqual(['a', 'k', 'n', 'r', 't', 'tn', 'w', 'x']); for (const v of [row.x, row.w]) { expect(v.length).toBeLessThanOrEqual(300); expect(v.length).toBeGreaterThan(200); expect(v).toMatch(/…$/); } expect(row).toMatchObject({ r: 1, tn: 0 });
   expect(cleanEvent(g, { k: 'talk', w: 'breaks free (Athletics 15 against DC 13); AC 17; 4 of 9 HP; 7/9 HP (escape DC 12)' }).w).not.toMatch(/DC|AC|HP|13|17|9|12/);
   expect(cleanEvent(g, { k: 'talk', a: 'nobody', n: -4, w: 'hello' })).toEqual({ k: 'talk', r: 1, tn: 0, w: 'hello' });
   let many = g; for (let i = 0; i < EVENTS_MAX + 15; i++) many = red(many, 'g/elog', { text: 'Line ' + i });
@@ -155,4 +155,16 @@ test('watching bots fight fills the log with hits, and the DM alone reads armour
   for (const e of s.events.filter(e => ['hit', 'shot', 'crit', 'miss'].includes(e.k))) expect(e.d, 'every blow says what was rolled').toBeGreaterThan(0);
   await expect(page.locator('#tabledrawer [data-log] .ev').first()).toBeVisible(); await page.locator('#tabledrawer [data-log]').evaluate(e => e.scrollIntoView({ block: 'end' })); await page.waitForTimeout(500); await page.screenshot({ path: 'test-results/shots/log-watch-390x700.png' });
   expect(errs).toEqual([]);
+});
+
+test('the open log stands still while the fight goes on, counts what is new, and shows long texts whole', async ({ app, page }) => {
+  await page.setViewportSize({ width: 390, height: 700 }); await app.open({ query: 'tablenet=loopback' }); await openTable(page); await justMe(page); await randomIntoParty(page);
+  const say = (from, n) => page.evaluate(([from, n]) => { for (let i = from; i < from + n; i++) { const w = `line ${i} ${'and a long story about it '.repeat(8)}the end of ${i}`; window.__pdTable.submit('g/elog', { text: w, ev: { k: 'talk', w } }); } }, [from, n]);
+  await say(100, 40); const strip = page.locator('#tabledrawer [data-log] .ev'); await expect(strip.first()).toContainText('line 139'); await strip.first().click();
+  const full = page.locator('#tabledrawer .tlfull'), more = page.locator('#tabledrawer .tlmore'), line = full.locator('.tlone', { hasText: 'line 125 ' }); await expect(full).toContainText('the end of 139'); await expect(more).toBeHidden();
+  expect(await line.locator('.tx').evaluate(e => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0); await line.evaluate(e => e.scrollIntoView({ block: 'center' })); await page.waitForTimeout(200);
+  const y = async () => Math.round((await line.boundingBox()).y), was = await y(); await say(200, 45); await page.waitForTimeout(500);
+  expect(await y()).toBe(was); await expect(more).toHaveText('45 new ↑'); await page.screenshot({ path: 'test-results/shots/log-still-390x700.png' });
+  await more.click(); await expect(full.locator('.tlone').first()).toContainText('line 244'); await expect(more).toBeHidden(); await expect(full).toContainText('the end of 100');   // the table itself keeps 60, this device more
+  expect(await page.evaluate(() => { const b = document.querySelector('#tabledrawer .sbody'); return b.scrollWidth - b.clientWidth; })).toBeLessThanOrEqual(0);
 });

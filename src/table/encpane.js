@@ -253,8 +253,8 @@ export function renderFx({ table: t, g, me, isDM, pd, $ }) {
     $('button', { class: 'small primary', onclick: () => takeRest(t, pd, f.rid, f.key.slice(2), f.rk) }, `Take ${f.rk} rest`),
     $('button', { class: 'small', onclick: () => t.submit('g/restans', { id: f.rid, cid: f.key.slice(2), ok: false }) }, 'Not now')) : $('div', { class: 'prow', 'data-qk': 'fx:' + f.id, ...(f.kind === 'xp' ? { 'data-nonstop': '' } : {}) }, $('div', { class: 'nm' }, f.label || `${name(f.key)}: ${f.kind} ${f.n}`),
     mineKey(g, me, f.key) ? $('button', { class: 'small', onclick: () => {
-      if (f.kind === 'xp') { if (t.submit('g/fxdone', { id: f.id })) { try { pd.charOps.addXp(f.key.slice(2), f.n); pd.save(); } catch {} } return; }   // the op first: a second tap or a stale prompt is refused and adds nothing
-      try { pd.charOps.hp(f.key.slice(2), f.kind, f.n); pd.save(); } catch {} t.submit('g/fxdone', { id: f.id }); } }, f.kind === 'xp' ? `Take ${f.n} XP` : f.kind === 'heal' ? `Heal ${f.n}` : `Take ${f.n}`) : null,
+      if (f.kind === 'xp') { if (t.submit('g/fxdone', { id: f.id })) { takeXp(pd, f); } return; }   // the op first: a second tap or a stale prompt is refused and adds nothing
+      try { pd.charOps.hp(f.key.slice(2), f.kind, f.n); pd.save(); } catch {} t.submit('g/fxdone', { id: f.id }); } }, f.kind === 'xp' ? f.to ? 'Take the XP' : `Take ${f.n} XP` : f.kind === 'heal' ? `Heal ${f.n}` : `Take ${f.n}`) : null,
     $('button', { class: 'small', onclick: () => t.submit('g/fxdone', { id: f.id }) }, 'Dismiss'))));
 }
 

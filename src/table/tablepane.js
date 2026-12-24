@@ -15,7 +15,7 @@ import { isEditing } from '../map/editmode.js';   // PD-458
 import { renderSceneRoll, sceneDone, SCENE_CSS } from './scenepane.js';
 import { tickOnward } from './onward.js';
 import { renderEnc, encRules, renderFx, renderDoors, rollInitiative, tickEntry, tickTracker, autopilotOn, nextMapRow } from './encpane.js';
-import { renderXp, tickFx, tickAward } from './xppane.js';
+import { renderXp, tickFx, tickAward, tickLevels } from './xppane.js';
 import { tickLoot } from './loot.js';
 import { tickBodies } from './bodies.js';
 import { renderRest, renderRestOffer, renderHitDice, tickRest } from './restpane.js';
@@ -365,6 +365,7 @@ function tick() {
   if (!g.halt) tickBurst(table, g, dm === me, pd());   // PD-371
   tickCast(table, table.view().game, me, dm === me, pd(), x => { const lm = loadLocal(table); return lm && lm.staged ? areaTargets(x, lm.staged).map(k => k.slice(2)) : []; });   // PD-465
   if (dm === me && !decides(table)) tickAward(table, g, soloNow());   // PD-452
+  if (dm === me && soloNow() && !decides(table)) tickLevels(table, table.view().game, pd());
   tickFx(table, g, me, dm === me, pd()); tickRest(table, g, me, dm === me, pd()); tickLoot(table, g, me, dm === me, pd());   // PD-360: XP for characters this device holds without a person
   if (dm === me && !g.halt && g.enc && g.enc.phase === 'free' && g.enc.queue.length && !dmCall(g, dm) && !waits(table) && LS('pd.table.autorelease') !== '0') {   // PD-342: a bot's queued move is released for the DM (a person's is the DM's to release)
     const q = g.enc.queue.find(x => !x.hold && (!g.allow || x.a === dm || Object.values(g.cards).some(c => !c.away && c.bot && 'c:' + c.card.cid === x.key))) || g.enc.queue[0], e = Object.values(g.cards).find(c => !c.away && 'c:' + c.card.cid === q.key);

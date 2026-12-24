@@ -181,7 +181,7 @@ function drawSheets({ t, g, view, me, isDM, $, B, now, m, tools, shown, asked, w
   ctx.head = nowOpts.flow ? nowOpts.flow.head(id, g) : null;   // the game page's scene and party screens
   if (ctx.head) { ui.h.textContent = ctx.head.title; ui.box.setAttribute('aria-label', ctx.head.title); ui.h.dataset.sub = ctx.head.sub; ui.x.dataset.back = ctx.head.back; }
   ui.x.setAttribute('aria-label', ctx.head ? `Back: ${ctx.head.back}` : id === 'log' ? 'Close the log' : 'Close this sheet');
-  if (ui.last !== id) { ui.last = id; ui.body.scrollTop = 0; if (id === 'log') requestAnimationFrame(() => { const at = ui.body.querySelector('.tlone.on'); if (at) at.scrollIntoView({ block: 'nearest' }); }); }
+  if (ui.last !== id) { ui.last = id; ui.body.scrollTop = 0; if (id === 'log') requestAnimationFrame(() => { const at = ui.body.querySelector('.tlone.on'); if (at) at.scrollIntoView({ block: 'center' }); }); }
   put(ui.waits, waiting && !(id === 'q' && waiting.key === cur.arg) ? $('div', { class: 'row' }, $('span', {}, `Play waits: ${waiting.text}`), $('button', { type: 'button', onclick: foldSheet }, 'Show')) : null);
 }
 /** The table is not on screen (closed, left, or hidden): nothing stays open. */
