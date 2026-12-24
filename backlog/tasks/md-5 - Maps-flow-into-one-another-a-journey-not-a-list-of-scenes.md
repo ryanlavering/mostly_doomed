@@ -16,6 +16,22 @@ ordinal: 5000
 <!-- SECTION:DESCRIPTION:BEGIN -->
 Owner, 2026-12-23 (for a later iteration): "I would like encounter maps to flow into one another. If the party was just outside, they might encounter a cave, but they wouldn't encounter the inside of a tavern without first finding a street, and so on. Climbing up a ladder into a second story should lead down to the first floor before a forest, etc. Descending into a dungeon would need to climb up or exit a cave mouth before we see surface again."
 
+The rule above all others (owner, 2026-12-23): "The main point is that it makes sense. A sewer can pop up in any building, but not a desert or river. A tavern doesn't have a cave upstairs."
+
+So the way taken matters as much as the place: each place lists what can lie past each kind of way (side, up, down). For example:
+
+| From | Off the side | Down | Up |
+|---|---|---|---|
+| Tavern, warehouse | street | cellar, sewer, crypt | upper floor of the same building |
+| Upper floor | (none) | the floor below | another floor or the roof |
+| Street, market | street, tavern, warehouse, road out of town | sewer | (none) |
+| Sewer | sewer, crypt, cave | deeper sewer, crypt | street, or a building's cellar |
+| Forest, desert, swamp, coast | the same or a neighbour that fits, a keep, a cave mouth | cave, crypt, mine; never a sewer | (none) |
+| Cave, mine | cave, mine, or out into the open | deeper cave, crypt | the open country, or a cellar |
+| Ruined keep | open country | dungeon, crypt, cave | tower |
+
+A test walks thousands of random journeys and finds no step that is not in the table, and no place with nowhere to go.
+
 What it needs:
 - For each place, the places its ways can lead to: outdoors to outdoors, a cave mouth, a street or a keep; a street to a tavern, a warehouse, a sewer or the open country; and so on. A tavern is only reached from a street.
 - Where the party is: how many floors above or below the ground, and what lies at the surface. Up a ladder is an upper floor, whose only way on is down again (or a window). Down into a dungeon stays underground until a stair up or a cave mouth.
