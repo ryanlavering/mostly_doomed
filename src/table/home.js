@@ -17,6 +17,8 @@ import { host } from './host.js';
 import { sortQuestions, questionBox, QUESTION_CSS } from './questions.js';
 import { pending, counting } from './allow.js';
 import { whySheet } from './allowpane.js';
+import { chainSheet, CHAIN_CSS } from './chainpane.js';   // MD-35
+import { manual } from './decide.js';
 
 /** The limits of section 8, held by tests/table-home.spec.mjs. */
 export const MAX_BUTTONS = 4, MAX_MENU = 8;
@@ -24,10 +26,10 @@ const MENU = [['party', 'Party', '🧑‍🤝‍🧑'], ['log', 'What happened',
 /* the game page's menu starts with the party, a new scene and a new game; the map's three tools share one entry there, to stay within the limit */
 const MAPTOOLS = ['edit', 'shown', 'snaps'];
 const GAME_MENU = [MENU[0], ['newscene', 'New scene', '🗺️', 'dm'], ['newgame', 'New game', '🎲'], MENU[1], ['maptools', 'Map and time', '🖌️', 'dm'], ...MENU.filter(x => ['ask', 'people', 'settings'].includes(x[0]))];
-const TITLE = { maptools: 'Map and time', q: 'Waiting for you', why: 'Why?', menu: 'Menu', party: 'Party', log: 'What happened', shown: 'What is shown', snaps: 'Go back in time', ask: 'Ask or offer', people: 'People', settings: 'Settings', turns: 'Turn order', wrap: 'Wrap up', more: 'More', member: 'Character', foe: 'Foe', roll: 'Roll the scene' };
+const TITLE = { maptools: 'Map and time', q: 'Waiting for you', why: 'Why?', menu: 'Menu', party: 'Party', log: 'What happened', shown: 'What is shown', snaps: 'Go back in time', ask: 'Ask or offer', people: 'People', settings: 'Settings', turns: 'Turn order', wrap: 'Wrap up', more: 'More', member: 'Character', foe: 'Foe', roll: 'Roll the scene', chain: 'What follows' };
 /* the names the folded sections had before PD-460: tests and habits still find a section by them */
 const OLD = { party: 'party', settings: 'tools', shown: 'shown', snaps: 'snaps', log: 'rolls', people: 'device' };
-const TALL = new Set(['log', 'turns', 'party', 'roll', 'more', 'wrap']);
+const TALL = new Set(['log', 'turns', 'party', 'roll', 'more', 'wrap', 'chain']);
 
 let ui = null, ctx = null;
 const put = (slot, ...nodes) => { const l = nodes.flat().filter(Boolean); if (l.length !== slot.childNodes.length || l.some((n, i) => slot.childNodes[i] !== n)) slot.replaceChildren(...l); };
@@ -83,7 +85,7 @@ export function drawHome({ t, g, view, me, isDM, $, B, board, tools, shown, nowO
   const names = u => (view.members.find(x => x.uid === u) || {}).name || 'away';
   const who = g.enc && g.enc.phase === 'combat' && !g.enc.defeat ? activeKey(g) : '';
   /* PD-463: everything that asks this person something, one at a time; the one a countdown runs for is in view */
-  const cd = isDM && counting(pending(g, me), g), asked = sortQuestions([...now.asks, ...now.readies, ...B.needs, ...now.hands, ...B.later], cd ? (cd.res ? 'res:' : 'allow:') + cd.id : '');
+  const cd = isDM && counting(pending(g, me), g), asked = sortQuestions([...now.asks, ...now.readies, ...B.needs, ...now.hands, ...B.later], cd ? (cd.res ? 'res:' : 'allow:') + cd.id : manual(t) ? 'chain' : '');   // MD-35: in Manual the line that is due comes first
   const cur = sheet(), away = cur && cur.id === 'q' ? cur.arg : '', queue = asked.queue.filter(q => q.key !== away), top1 = queue[0] || null;
   const stops = asked.queue.filter(q => q.stop), waiting = !g.halt && stops.length > 0;
   /* top line: whose turn, pause or a raised hand, the menu */
@@ -157,10 +159,12 @@ function drawSheets({ t, g, view, me, isDM, $, B, now, m, tools, shown, asked, w
   const go = { edit: () => { homeSheets(); enterEdit(t); }, party: () => nowOpts.flow ? nowOpts.flow.toParty() : pushSheet('party'), newscene: () => nowOpts.flow.newScene(), newgame: () => { homeSheets(); nowOpts.newGame(); } };
   const entry = ([key, label, icon]) => $('button', { type: 'button', class: 'mi', 'data-go': key, onclick: go[key] || (() => pushSheet(key)) }, $('span', { class: 'ic', 'aria-hidden': 'true' }, icon), label);
   const menu = () => [...asked.later.map(x => $('button', { type: 'button', class: 'qwaiting', 'data-later': x.key, onclick: () => pushSheet('q', x.key) }, $('small', {}, 'Waiting for you'), x.text)), $('div', { class: 'menulist' }, ...(nowOpts.flow ? GAME_MENU : MENU).filter(allowed).slice(0, MAX_MENU).map(entry)),
+    ...(isDM && g.enc ? [$('button', { type: 'button', class: 'mout', 'data-tochain': '', onclick: () => pushSheet('chain') }, '☑ What follows')] : []),   // MD-35; not one of the eight
     ...(nowOpts.leave ? [$('button', { type: 'button', class: 'mout', title: 'The table goes on; the Table button brings you back', onclick: () => nowOpts.leave() }, '🎲 Back to the dice')] : []),
     ...(nowOpts.start ? [$('button', { type: 'button', class: 'mout', 'data-tostart': '', title: 'The table is kept: Continue brings you back', onclick: () => { homeSheets(); nowOpts.start(); } }, '‹ Start screen')] : [])];   // PD-476, play.html   // not a ninth entry: the way out
   const encounter = [...B.enc, ...B.doors, ...(m && m.legend ? [m.legend] : [])];
   const bodies = {
+    chain: id === 'chain' ? chainSheet({ t, g, $ }) : [],
     q: q ? [$('div', { class: 'qsheet' }, q.full || q.node)] : [], why: id === 'why' ? whySheet({ t, $, arg: cur.arg }) : [],
     maptools: id === 'maptools' ? [$('div', { class: 'menulist' }, ...MENU.filter(x => MAPTOOLS.includes(x[0])).filter(allowed).map(entry))] : [],
     menu: menu(), party: [...B.party, ...B.held, ...(B.maps || []), ...B.tracker], log: id === 'log' ? [fullLog(t, $, cur.arg), ...B.rolls] : B.rolls,
@@ -187,7 +191,7 @@ function drawSheets({ t, g, view, me, isDM, $, B, now, m, tools, shown, asked, w
 /** The table is not on screen (closed, left, or hidden): nothing stays open. */
 export function dropHome() { row.sel = ''; homeSheets(); }
 
-export const HOME_CSS = QUESTION_CSS + FOLD_CSS + `
+export const HOME_CSS = QUESTION_CSS + FOLD_CSS + CHAIN_CSS + `
 #tabledrawer:has([data-home]){padding:0;overflow:clip;display:flex;flex-direction:column}
 #tabledrawer:has([data-home])>.tdhead,#tabledrawer:has([data-home])>.lanbox,#tabledrawer:has([data-home])>.startmenu{display:none}
 #tabledrawer:has([data-home])>.gt{flex:1;min-height:0;display:block;overflow:clip;height:100%}

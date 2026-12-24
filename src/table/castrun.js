@@ -10,6 +10,7 @@ import { resultOn } from './result.js';
 import { isMonsterKey } from './encounter.js';
 import { nameOf } from './now.js';
 import { undoPoint } from './undo.js';
+import { manual } from './decide.js';
 import { stripNote } from './nowpane.js';
 
 const busy = new Set(), failed = new Set(), noted = new Set();
@@ -54,10 +55,12 @@ export function castCard(g, x, me, isDM, dm) {
 export function tickCast(t, g, me, isDM, pd, hidden = () => []) {
   if (g.halt || !pd) return;
   const cur = id => (t.view().game.tpl || []).find(y => y.id === id);
+  const byHand = isDM && manual(t);   // MD-35: the DM rolls and applies, line by line
   for (const x of g.tpl || []) {
     if (!x.auto || !x.save) continue;
     for (const k of x.hits) {
       const tag = tagOf(x, k), mine = isMonsterKey(k) || isAlly(k) ? isDM : botKey(g, k, false, me, isDM);
+      if (byHand) continue;
       if (x.saves[k] !== undefined || !mine || busy.has(tag) || failed.has(tag) || (!pd.rollSave && !isAlly(k))) continue;
       busy.add(tag);
       const no = e => { if (e) console.warn('area save', e); failed.add(tag); t.emit('state'); };   // the card stays: Saved or Failed by hand
@@ -73,7 +76,7 @@ export function tickCast(t, g, me, isDM, pd, hidden = () => []) {
     if (!x.auto) continue;
     if (!noted.has(x.id)) { noted.add(x.id); const h = hidden(x); if (h.length) stripNote(t, `Also in the area, hidden from players and not tracked: ${h.join(', ')}. Roll ${h.length > 1 ? 'their' : 'its'} save yourself.`); }
     if (!x.hits.length) { t.submit('g/tplclose', { id: x.id }); continue; }
-    if (castHeld(g, x, dm) || (x.dmg && x.n === undefined)) continue;
+    if (byHand || castHeld(g, x, dm) || (x.dmg && x.n === undefined)) continue;
     for (const k of x.hits) {
       if ((x.done || []).includes(k) || (x.save && x.saves[k] === undefined)) continue;
       if (t.submit('g/tplhit', { id: x.id, key: k }) && t.view().game.pos[k]) applyHit(t, t.view().game, x, k, x.n, pd);

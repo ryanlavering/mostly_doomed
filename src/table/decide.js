@@ -14,8 +14,9 @@ import { host } from './host.js';
 import { exploreOn, leftToWrap, levelRows } from './wrap.js';
 import { dueLevel } from './trail.js';
 import { openSheet } from './sheets.js';
+import { chainOpen } from './chainrun.js';   // MD-35
 
-export const DECIDE = { big: 'Big moments', turn: 'Every turn', auto: 'Full auto' };
+export const DECIDE = { big: 'Big moments', turn: 'Every turn', auto: 'Full auto', manual: 'Manual' };
 const roomOf = t => String((t.meta && t.meta.roomId) || 'x');
 const SET = t => 'md.table.decide.' + roomOf(t), KEEP = t => 'md.table.decisions.' + roomOf(t);
 export const decideMode = t => { try { const v = localStorage.getItem(SET(t)); return Object.hasOwn(DECIDE, v) ? v : 'big'; } catch { return 'big'; } };
@@ -32,6 +33,8 @@ const keep = t => { const s = JSON.stringify({ open: mem.open, done: mem.done })
 /** A new scene: what was asked belongs to the last one. */
 export function newScene(t) { const m = use(t); m.open = m.open.filter(q => q.kind === 'fight'); m.done = {}; keep(t); }
 
+/** MD-35: is this the DM's device, set to Manual? Every automation asks before it acts (docs/design/dm-checklist.md). */
+export const manual = t => { if (decideMode(t) !== 'manual') return false; const v = t.view(); return v.me === (v.game.dm || v.host); };
 /** Are questions asked at all here? */
 export const decides = t => solo && decideMode(t) !== 'auto';
 
@@ -52,6 +55,7 @@ function yours(g) {
   const e = g.enc; if (!e) return false;
   if ((g.oa || []).some(o => o.tid === tidOf(g) && mine(g, o.reactor) && !isOut(g, o.reactor))) return true;
   if ((g.tpl || []).some(x => x.save && [...(x.hits || []), ...(x.on ? [x.on] : [])].some(k => mine(g, k) && !isOut(g, k) && (x.saves || {})[k] === undefined))) return true;
+  if ((g.conc || []).some(c => c.ok === undefined && mine(g, c.key))) return true;
   return Object.entries(g.dying || {}).some(([k, x]) => x.st === 'dying' && x.due && mine(g, k));
 }
 
@@ -101,6 +105,7 @@ function sync(t, g) {
 }
 /** The one gate: is play waiting for this person's decision? Every automatic step asks this first. */
 export function waits(t) {
+  if (manual(t) && chainOpen(t)) return true;   // MD-35: a line is still to be done
   if (!decides(t)) return false;
   const g = t.view().game; sync(t, g);
   return mem.open.length > 0 || yours(g);
@@ -175,17 +180,18 @@ function card(t, g, q) {
 /** The questions as cards for the actions area (questions.js), oldest first. They all stop play. */
 export function renderDecide({ table: t, g, $ }) {
   if (!decides(t)) return [];
-  return use(t).open.filter(q => stands(g, q) && (q.kind !== 'fight' || q.step !== 'xp' || g.award)).map(q => {
+  return use(t).open.filter(q => stands(g, q) && (q.kind !== 'fight' || q.step !== 'xp' || (g.award && !manual(t)))).map(   // MD-35: in Manual the XP is a line of the list
+    q => {
     const [text, answers] = card(t, g, q);
     return $('div', { class: 'card', 'data-qk': 'decide:' + q.key, 'data-decide': q.kind }, $('p', { class: 'qline' }, text), $('div', { class: 'row' }, ...answers.map(([label, run, primary]) => $('button', { type: 'button', class: 'small' + (primary ? ' primary' : ''), onclick: run }, label))));
   });
 }
 /** Is the fight's XP in a question now? Its card is then not shown a second time. */
 export const asksAward = t => decides(t) && use(t).open.some(q => q.kind === 'fight' && q.step === 'xp');
-/** "Who decides": in Roll the scene and in Settings, at a Just me table only. */
+/** "Who decides": in Roll the scene and in Settings, for the DM. With other people at the table there are two choices: the game, or the DM by hand (MD-35). */
 export function decideBox({ t, $ }) {
-  if (!solo) return null;
-  const now = decideMode(t);
-  return $('label', { class: 'row', 'data-decidebox': '' }, $('span', {}, 'Who decides'), $('select', { 'aria-label': 'Who decides', onchange: ev => { try { localStorage.setItem(SET(t), ev.target.value); } catch {} sync(t, t.view().game); t.emit('state'); } },
-    ...Object.entries(DECIDE).map(([v, l]) => $('option', Object.assign({ value: v }, v === now ? { selected: '' } : {}), l))));
+  const mode = decideMode(t), now = solo ? mode : mode === 'manual' ? 'manual' : 'auto', options = solo ? DECIDE : { auto: 'The game', manual: DECIDE.manual };
+  return $('label', { class: 'row', 'data-decidebox': '' }, $('span', {}, 'Who decides'), $('select', { 'aria-label': 'Who decides', onchange: ev => { try { if (!solo && ev.target.value === 'auto') localStorage.removeItem(SET(t)); else localStorage.setItem(SET(t), ev.target.value); } catch {}   // 'The game' leaves a later Just me game at its own default
+    sync(t, t.view().game); t.emit('state'); } },
+    ...Object.entries(options).map(([v, l]) => $('option', Object.assign({ value: v }, v === now ? { selected: '' } : {}), l))));
 }

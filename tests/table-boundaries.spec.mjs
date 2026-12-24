@@ -26,6 +26,7 @@ const POLICY = {
   bodies: ['keep', 'new'], loot: ['keep', 'any'], proj: ['any', 'any'], projV: ['any', 'any'], reqs: ['any', 'any'], claims: ['any', 'any'], released: ['any', 'any'], dreq: ['any', 'any'], rest: ['any', 'any'], clock: ['any', 'keep'], vote: ['any', 'any'], halt: ['any', 'any'], hands: ['any', 'any'], quiet: ['any', 'any'], restored: ['any', 'any'],
   walks: ['any', 'any'], strikes: ['any', 'any'],   // PD-455: only for drawing; a device plays each once
   allow: ['keep', 'keep'], decl: ['new', 'new'], res: ['new', 'new'],
+  conc: ['any', 'new'],   // MD-35: a concentration save still to be made
   step: ['new', 'new'], undone: ['any', 'any'],   // PD-464: the Undo; a new fight or map drops the step
 };
 const empty = v => v == null || (Array.isArray(v) ? !v.length : typeof v === 'object' && !Object.keys(v).length);

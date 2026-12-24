@@ -1,4 +1,5 @@
 /* PD-342 E3: the Encounter card for the table drawer: start, free-movement queue, initiative, turns, end. Pure view over g.enc (see encounter.js). */
+import { concHit } from './conc.js';
 import { openBodies, searchWhy } from './bodies.js';
 import { undoPoint } from './undo.js';
 import { nextName, namesInUse } from '../map/newmon.js';
@@ -254,7 +255,7 @@ export function renderFx({ table: t, g, me, isDM, pd, $ }) {
     $('button', { class: 'small', onclick: () => t.submit('g/restans', { id: f.rid, cid: f.key.slice(2), ok: false }) }, 'Not now')) : $('div', { class: 'prow', 'data-qk': 'fx:' + f.id, ...(f.kind === 'xp' ? { 'data-nonstop': '' } : {}) }, $('div', { class: 'nm' }, f.label || `${name(f.key)}: ${f.kind} ${f.n}`),
     mineKey(g, me, f.key) ? $('button', { class: 'small', onclick: () => {
       if (f.kind === 'xp') { if (t.submit('g/fxdone', { id: f.id })) { takeXp(pd, f); } return; }   // the op first: a second tap or a stale prompt is refused and adds nothing
-      try { pd.charOps.hp(f.key.slice(2), f.kind, f.n); pd.save(); } catch {} t.submit('g/fxdone', { id: f.id }); } }, f.kind === 'xp' ? f.to ? 'Take the XP' : `Take ${f.n} XP` : f.kind === 'heal' ? `Heal ${f.n}` : `Take ${f.n}`) : null,
+      let r; try { r = pd.charOps.hp(f.key.slice(2), f.kind, f.n); pd.save(); } catch {} t.submit('g/fxdone', { id: f.id }); concHit(t, f.key, r); } }, f.kind === 'xp' ? f.to ? 'Take the XP' : `Take ${f.n} XP` : f.kind === 'heal' ? `Heal ${f.n}` : `Take ${f.n}`) : null,
     $('button', { class: 'small', onclick: () => t.submit('g/fxdone', { id: f.id }) }, 'Dismiss'))));
 }
 
