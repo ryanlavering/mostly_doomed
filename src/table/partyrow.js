@@ -5,7 +5,6 @@ import { marksOn } from './conds.js';
 import { stanceWords, stanceOf } from './stance.js';
 import { deadTag, isGone } from './dead.js';
 import { openSheetFor } from './sheetlink.js';
-import { charCard, publicCard } from '../game/charcard.js';
 import { hpControl, hpOf, hpBar } from './hppane.js';
 import { condPick } from './encpane.js';
 import { host } from './host.js';
@@ -74,10 +73,10 @@ export function memberCard({ table: t, g, me, isDM, $, key, aim }) {
 }
 /** The sheet is read only where this device holds the character for this seat; another player's is known by its public card alone. */
 function sheetCard(t, g, m, { me, isDM, conds }) {
-  const c = m.c, cid = c.card.cid, held = (c.seat ? isDM : m.uid === me) ? (((host() || {}).bag || {}).characters || []).find(x => x.id === cid) : null;
+  const c = m.c, cid = c.card.cid, held = (c.seat ? isDM : m.uid === me) && !!(((host() || {}).bag || {}).characters || []).find(x => x.id === cid);
   const tags = [c.bot ? 'A bot plays' : m.uid === me && !c.seat ? 'You' : null].filter(Boolean), color = g.cards[m.uid].token && g.cards[m.uid].token.color;
   const opts = { conds, color, tags, open: held ? () => openSheetFor(cid) : undefined, actions: held ? [{ label: 'Open sheet', onclick: () => openSheetFor(cid) }] : [] };
-  const node = held ? charCard(held, opts) : publicCard(c.card, opts);
+  const node = held ? host().memberCard(cid, opts) : host().publicMemberCard(c.card, opts);
   if (held) node.querySelector('.chc-acts button').dataset.sheet = cid;
   return node;
 }

@@ -13,6 +13,8 @@ export const HOST_MEMBERS = {
   saveMap:         { group: 'storage',    doc: 'Save or overwrite a map record in the bag by name; returns its id.' },
   deleteMap:       { group: 'storage',    doc: 'Remove a saved map from the bag by id.' },
   charOps:         { group: 'characters', doc: 'The character store operations (list, hp, find, hitDice, spendHitDie, editItem, setHandGuard, ...): HP changes, roster reads, drawing and stowing weapons, and the guard the table registers so the sheet follows the weapon rule.' },
+  memberCard:      { group: 'characters', doc: 'The character card (src/game/charcard.js) for one of this device\'s characters, by id, with the card\'s options; null when the bag does not hold it.' },
+  publicMemberCard: { group: 'characters', doc: 'The same card drawn from a public card, showing only what that holds (another player\'s character).' },
   showSheet:       { group: 'characters', doc: 'Open a character of this device\'s bag in the side pane, from its name anywhere on the table (PD-435); (id, \'levelup\') opens the level-up screen (PD-465).' },
   newCharacter:    { group: 'characters', doc: 'Open the bag creator; resolves with the new character id when the sheet closes.' },
   randomCharacter: { group: 'characters', doc: 'Create a quick random 5e character in the bag, {class, level, temporary} as asked (PD-451); resolves with its id.' },
