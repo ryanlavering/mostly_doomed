@@ -101,11 +101,12 @@ export function waits(t) {
   const g = t.view().game; sync(t, g);
   return mem.open.length > 0 || yours(g);
 }
+let shown = '';
 /** Every tick, on every device. `here` = a Just me table seen from its DM's device. */
 export function tickDecide(t, g, here) {
   solo = !!here; if (!here) return;
-  const was = JSON.stringify(use(t).open); sync(t, g);
-  if (JSON.stringify(mem.open) !== was) t.emit('state');
+  sync(t, g); const now = mem.room + JSON.stringify(mem.open);
+  if (now !== shown) { shown = now; t.emit('state'); }   // against what was last drawn: waits() may have opened the question between two ticks, and then nobody had drawn it
 }
 
 /* ---- what the exploring bot meets (botrun.js) ---- */
