@@ -52,7 +52,21 @@ export const TABLES = [
   {id: 'place', name: 'Place', list: PLACES}, {id: 'layout', name: 'Layout', list: LAYOUTS}, {id: 'time', name: 'Time', list: TIMES},
   {id: 'weather', name: 'Weather', list: WEATHERS}, {id: 'trouble', name: 'Trouble', list: TROUBLES}, {id: 'prize', name: 'Prize', list: PRIZES},
 ].map(t => ({...t, die: {time: 6, place: 12}[t.id] || t.list.length}));
-export const tableOf = id => TABLES.find(t => t.id === id);
+/** How big a new map is (owner, 2026-12-24): a name for a range, in squares; the sides fall somewhere in it, and one map in three stands upright. The smaller ones come up more often: `of` ten rolls.
+    Rolled with the rest, but a scene without it is whole too: that is a map of the old size (rolls kept from before). */
+export const SIZES = [
+  {id: 'tiny', name: 'Tiny', long: [14, 17], short: [12, 14], of: 2}, {id: 'small', name: 'Small', long: [18, 21], short: [14, 16], of: 3}, {id: 'medium', name: 'Medium', long: [22, 27], short: [16, 20], of: 3},
+  {id: 'large', name: 'Large', long: [29, 35], short: [21, 26], of: 1}, {id: 'huge', name: 'Huge', long: [37, 46], short: [28, 34], of: 1},
+];
+const SIZE = {id: 'size', name: 'Size', list: SIZES, die: 10}, OF_TEN = SIZES.flatMap((s, i) => Array(s.of).fill(i + 1));
+/** The rows as the card shows them. */
+export const ROWS = [...TABLES.slice(0, 2), SIZE, ...TABLES.slice(2)];
+export const tableOf = id => ROWS.find(t => t.id === id);
+/** The sides of a new map: {w, h}. */
+export function sidesOf(size, rng = Math.random) {
+  const at = ([lo, hi]) => lo + Math.floor(rng() * (hi - lo + 1)), long = at(size.long), short = at(size.short);
+  return rng() < 1 / 3 ? {w: short, h: long} : {w: long, h: short};
+}
 
 /** The entry for a number; `rolls` = {place: 1..12, ...}. Snow turns into heat where it is hot. */
 export function entryFor(id, rolls) {
@@ -60,8 +74,8 @@ export function entryFor(id, rolls) {
   return e && e.id === 'snow' && HOT.includes((entryFor('place', rolls) || {}).id) ? HEAT : e;
 }
 export const rolled = rolls => TABLES.every(t => !!entryFor(t.id, rolls || {}));
-export const rollRow = (id, rng = Math.random) => 1 + Math.floor(rng() * tableOf(id).die);
-export const rollAll = (rng = Math.random) => Object.fromEntries(TABLES.map(t => [t.id, rollRow(t.id, rng)]));
+export const rollRow = (id, rng = Math.random) => { const n = 1 + Math.floor(rng() * tableOf(id).die); return id === 'size' ? OF_TEN[n - 1] : n; };
+export const rollAll = (rng = Math.random) => Object.fromEntries([...TABLES, SIZE].map(t => [t.id, rollRow(t.id, rng)]));
 /** The one throw that rolls every row, and which row each die belongs to: [['place', 12], ...]. */
 export const THROW = TABLES.map(t => [t.id, t.die]);
 /** Numbers as they landed, by die size ({12: [4], 6: [2, 5, 1], 8: [3, 3]}), given to the rows in order; null when a die is missing. */

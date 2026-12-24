@@ -26,7 +26,7 @@ const PLACE = {
 export const PLACES = Object.keys(PLACE);
 export const LAYOUTS = ['one-big-space', 'two-halves', 'ring', 'maze-of-rooms', 'long-passage', 'split-by-water-or-a-chasm'];
 export const builderOf = place => PLACE[place]?.b;
-const MIN = 16, MAXSIDE = 40, TRIES = 40;
+const MIN = 12, MAXSIDE = 48, TRIES = 40;
 
 const hash = s => { let h = 2166136261; for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
 /** mulberry32 */
@@ -246,7 +246,7 @@ function ground(R, W, H, place, layout) {
     for (const x of xs) for (const [a, b] of spans(ys, H)) { const g = R.int(a, Math.max(a, b - 1)); setKind(m, x, g, 'o'); setKind(m, x, g + 1, 'o'); }
     for (const y of ys) for (const [a, b] of spans(xs, W)) { const g = R.int(a, Math.max(a, b - 1)); setKind(m, g, y, 'o'); setKind(m, g + 1, y, 'o'); }
   } else if (layout === 'long-passage') {
-    const wide = R.int(5, 7); let top = R.int(3, H - wide - 3);
+    const wide = R.int(5, 7) + Math.max(0, Math.round((H - 20) / 3)); let top = R.int(3, H - wide - 3);
     for (let x = 0; x < W; x++) {
       for (let y = 0; y < H; y++) if (y < top || y >= top + wide) thick(x, y);
       if (x > 3 && x % 2 === 0) top = Math.max(2, Math.min(H - wide - 2, top + R.int(-1, 1)));
@@ -364,5 +364,5 @@ export function generateTries({ place, layout, w = 24, h = 18, seed = 1, arrive 
   }
   return done(plain(place, W, H, arrive), 0);
 }
-/** A playable map: {w, h, cells, entries, secret, label, seed, start}. Sides are held to 16..40. entries: the way in, then the way out, then up to two more. */
+/** A playable map: {w, h, cells, entries, secret, label, seed, start}. Sides are held to 12..48. entries: the way in, then the way out, then up to two more. */
 export const generate = opts => generateTries(opts).map;

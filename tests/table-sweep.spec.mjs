@@ -46,8 +46,9 @@ const plain = { bag: { characters: [] }, attacksOf: () => [] };
 
 test('@quick with nine tenths seen, five more moves by the party and it is done; with less, three rounds in which nobody finds anything', async () => {
   const pos = { a: { x: 10, y: 4 }, b: { x: 11, y: 4 }, c: { x: 10, y: 5 }, d: { x: 11, y: 5 } }, moves = T => T.sent.filter(x => x[0] === 'g/qgo').length;
-  const A = table(hall(), pos); await play(A, plain, { fought: () => true, share: () => .95 }, T => settled(T.g())); expect(settled(A.g())).toBe(true); expect(moves(A)).toBe(5);
-  const B = table(hall(), pos); await play(B, plain, { fought: () => true, share: () => .5 }, T => settled(T.g())); expect(settled(B.g())).toBe(true); expect(moves(B)).toBeGreaterThan(5); expect(moves(B)).toBeLessThanOrEqual(12);
+  const after = T => { T.set({ enc: { ...T.g().enc, down: { 'm:Rat': true } } }); return T; };   // a foe has fallen here
+  const A = after(table(hall(), pos)); await play(A, plain, { fought: () => true, share: () => .95 }, T => settled(T.g())); expect(settled(A.g())).toBe(true); expect(moves(A)).toBe(5);
+  const B = after(table(hall(), pos)); await play(B, plain, { fought: () => true, share: () => .5 }, T => settled(T.g())); expect(settled(B.g())).toBe(true); expect(moves(B)).toBeGreaterThan(5); expect(moves(B)).toBeLessThanOrEqual(12);
   const C = table(hall(), pos); await play(C, plain, { fought: () => false }, T => moves(T) >= 1); expect(C.sent.find(x => x[0] === 'g/queue')[1].way).toBe(true);   // before a fight: one goes ahead, as ever
 });
 test('@quick the fallen are healed after a fight: the cleric walks over and spends a slot; else a potion, the fallen one\'s own too; the dead are left', async () => {

@@ -5,7 +5,7 @@ import { OPPOSITE, DIR_WORDS } from '../map/entries.js';
 import { host } from './host.js';
 import { enterMap } from './encpane.js';
 import { settled } from './encounter.js';
-import { TABLES, THROW, entryFor, rolled, rollAll, rollRow, fromFaces, sceneWords, sceneLabel, moodOf, tableOf } from '../map/scenetables.js';
+import { TABLES, ROWS, THROW, entryFor, rolled, rollAll, rollRow, fromFaces, sceneWords, sceneLabel, moodOf, tableOf } from '../map/scenetables.js';
 import { sceneMap } from '../map/scenemap.js';
 import { hiddenLeft } from '../map/mappane.js';
 import { homeSheets } from './sheets.js';
@@ -17,7 +17,7 @@ const KEY = t => 'md.table.scene.' + ((t.meta && t.meta.roomId) || 'x');
 const load = t => { try { return JSON.parse(localStorage.getItem(KEY(t)) || '{}') || {}; } catch { return {}; } };
 export const sceneRolls = load;
 /** A new place is to be rolled: the old rolls go (what else is kept with them stays). */
-export function clearScene(t) { const r = load(t); for (const T of TABLES) delete r[T.id]; delete r.seed; keep(t, r); }
+export function clearScene(t) { const r = load(t); for (const T of ROWS) delete r[T.id]; delete r.seed; keep(t, r); }
 const keep = (t, r) => { try { localStorage.setItem(KEY(t), JSON.stringify(r)); } catch {} };
 const state = { busy: false, note: '', rest: true };
 /** The dice of one throw, for the mat: 1d12+3d6+2d8. */
@@ -39,7 +39,7 @@ const seeded = on => on ? { seed: 1 + Math.floor(Math.random() * 2 ** 30) } : {}
 async function rollEverything(t, seed) {
   if (state.busy) return; const pd = host() || {}; let got = null;
   if (pd.throwDice) { state.busy = true; t.emit('state'); try { const r = await pd.throwDice(throwNotation(), 'The scene'); got = r && r.ok ? fromFaces(r.faces) : null; } catch {} state.busy = false; }
-  keep(t, { ...load(t), ...(got || rollAll()), ...seeded(seed), arrive: null, via: null, pin: null }); if (load(t).way) takeWay(t, wayOn(t, t.view().game) ? load(t).way : ''); t.emit('state');
+  keep(t, { ...load(t), ...rollAll(), ...got, ...seeded(seed), arrive: null, via: null, pin: null }); if (load(t).way) takeWay(t, wayOn(t, t.view().game) ? load(t).way : ''); t.emit('state');
 }
 
 /** The rest between two scenes when the party moves on by itself (owner, 2026-12-23): a short one, unless somebody still alive is spent: out of hit points, spell slots or the like. */
@@ -86,14 +86,14 @@ export function renderSceneRoll({ table: t, g, $, next = false, rngFor = null })
   const ways = g.map ? waysFrom(t) : [], way = wayOn(t, g), word = d => DIR_WORDS[d][0].toUpperCase() + DIR_WORDS[d].slice(1), kept = !!(way && way.known);   // MD-5
   const set = (id, n) => { const had = load(t); keep(t, { ...(had.seed ? {} : seeded(rngFor)), ...had, [id]: n, ...(id === 'time' ? { pin: true } : {}) }); t.emit('state'); }, off = state.busy ? { disabled: '' } : {};
   const row = T => { const n = rolls[T.id] | 0; return $('div', { class: 'scenerow', 'data-scenerow': T.id }, $('span', { class: 'nm' }, T.name),
-    $('select', Object.assign({ 'aria-label': `${T.name}: pick by hand`, 'data-keep': 'scene-' + T.id, onchange: ev => { if (+ev.target.value) set(T.id, +ev.target.value); } }, off), n ? null : $('option', { value: '' }, 'not rolled'),
+    $('select', Object.assign({ 'aria-label': `${T.name}: pick by hand`, 'data-keep': 'scene-' + T.id, onchange: ev => { if (+ev.target.value) set(T.id, +ev.target.value); } }, off), n ? null : $('option', { value: '' }, T.id === 'size' ? 'any' : 'not rolled'),
       ...T.list.map((_, i) => $('option', Object.assign({ value: i + 1 }, i + 1 === n ? { selected: '' } : {}), `${i + 1} · ${entryFor(T.id, { ...rolls, [T.id]: i + 1 }).name}`))),
     $('button', Object.assign({ class: 'small', 'aria-label': `Roll ${T.name.toLowerCase()} (d${T.die})`, title: `Roll the ${T.name.toLowerCase()} again`, onclick: () => set(T.id, rollRow(T.id)) }, off), `d${T.die}`)); };
   return $('div', { class: 'card', 'data-key': 'sceneroll' }, $('h2', {}, next ? 'Next adventure' : 'Roll the scene'),
     $('button', Object.assign({ class: all ? '' : 'primary', 'data-rollall': '', onclick: () => rollEverything(t, rngFor) }, off), state.busy ? 'Rolling…' : all ? 'Roll all again' : 'Roll all'),
     ways.length ? $('div', { class: 'scenerow', 'data-wayon': '' }, $('span', { class: 'nm' }, 'Way on'), $('select', Object.assign({ 'aria-label': 'Way on', 'data-keep': 'scene-way', onchange: ev => { takeWay(t, ev.target.value); t.emit('state'); } }, off),
       $('option', { value: '' }, 'A journey, anywhere'), ...ways.map(w => $('option', Object.assign({ value: w.dir }, way && way.dir === w.dir ? { selected: '' } : {}), `${word(w.dir)}: ${w.to ? w.to + ', been there' : 'unknown'}`)))) : null,
-    ...TABLES.filter(T => !kept || ['time', 'weather'].includes(T.id)).map(row), toughBox({ $ }),
+    ...ROWS.filter(T => !kept || ['time', 'weather'].includes(T.id)).map(row), toughBox({ $ }),
     next ? $('label', { class: 'row' }, $('input', Object.assign({ type: 'checkbox', 'data-restfirst': '', onchange: ev => { state.rest = ev.target.checked; t.emit('state'); } }, state.rest ? { checked: '' } : {})), ' Long rest first') : null,
     runs ? $('p', { class: 'muted', 'data-clock': '' }, rolls.pin ? 'You set the time of day.' : `The time of day runs on from the last scene${next && state.rest ? ' and the rest' : ''}.`) : null,
     decideBox({ t, $ }),   // PD-466

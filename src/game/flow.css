@@ -62,4 +62,6 @@ body.tablepage .gfchoice b{display:block;font-size:17px}
 body.tablepage .gfchoice small{display:block;font-weight:400;font-size:14px;color:var(--dim)}
 body.tablepage .startstack button.creditlink{display:block;min-height:44px;margin:4px auto 0;padding:0 20px;border:0;background:none;color:var(--dim);font:14px system-ui,sans-serif;text-decoration:underline;cursor:pointer}
 body.tablepage .gfbody h2{margin:8px 0 0;font:600 17px/1.3 system-ui,sans-serif;color:var(--gold)}
+body.tablepage .packbox{display:grid;gap:10px;justify-items:start}
+body.tablepage .packbox .lbrow{width:100%;margin:0}
 body.tablepage .gfbody a{color:inherit;overflow-wrap:anywhere}

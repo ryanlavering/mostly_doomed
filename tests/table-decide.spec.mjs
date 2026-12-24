@@ -131,6 +131,14 @@ test('Every turn: each friend\'s turn waits for Let it play or Take over; the fo
   await expect(ask(page, 'turn')).toBeVisible({ timeout: 30000 }); await press(page, 'turn', /^Take over /); await expect.poll(() => bot(page, cids[0])).toBe(false); await expect(ask(page)).toHaveCount(0);
 });
 
+// MD-44: Manual is the least the game does by itself, so it stops wherever "Every turn" does.
+test('Manual asks at a friend\'s turn too', async ({ app, page }) => {
+  test.setTimeout(90000); const cids = await solo(app, page); await choose(page, 'manual'); await fight(page, cids, { x: 10, y: 6 });
+  await press(page, 'foe', 'Fight on'); const send = page.locator('#tabledrawer').getByRole('button', { name: 'Send', exact: true });
+  await expect.poll(async () => { if (await send.count()) await send.first().click({ timeout: 1000 }).catch(() => {}); return ask(page, 'turn').count(); }, { timeout: 40000 }).toBe(1);   // the goblin may be first: its result waits for the DM
+  await expect(ask(page, 'turn')).toContainText(/'s turn\./); await stopped(page, 'turn', 3000);
+});
+
 test('an open question survives a reload, asked once; switching to Full auto goes on', async ({ app, page }) => {
   test.setTimeout(150000); const cids = await solo(app, page); await fight(page, cids);
   await expect(ask(page, 'foe')).toBeVisible(); await page.reload(); await app.ready();

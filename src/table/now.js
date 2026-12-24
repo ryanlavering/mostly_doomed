@@ -3,7 +3,7 @@
    nowState(g, me, opts) -> {stage, chip, text, actions: [{id, label, disabled, reason}], waiting: {you: [{kind, n, label}], table: [string]}} */
 import { triesFor } from './tries.js';
 import { STEPS, stageNow, openSteps, STAGES } from './flow.js';
-import { activeKey, tidOf, settled, isLost, quietFight } from './encounter.js';
+import { activeKey, tidOf, settled, quietNeed, isLost, quietFight } from './encounter.js';
 import { slowed, helpless } from './stance.js';
 import { deadTag } from './dead.js';
 import { dmCall, callText } from './allow.js';
@@ -106,8 +106,8 @@ export function nowState(g, me, opts = {}) {
     else out.text = 'The DM is setting the scene.';
   } else if (stage === 'explore' || stage === 'after') {
     const lead = stage === 'after' ? `Fight over${e.report ? ` · ${plural(e.report.rounds, 'round')}` : ''}` : '';
-    if (settled(g) && !q.length) {   // PD-364: three rounds with nothing new
-      out.text = isDM ? 'Nothing new for 3 rounds. Where next?' : 'Nothing new here. The DM chooses where to go.';
+    if (settled(g) && !q.length) {   // PD-364: enough rounds with nothing new
+      out.text = isDM ? `Nothing new for ${quietNeed(g)} rounds. Where next?` : 'Nothing new here. The DM chooses where to go.';
       if (isDM) { act('next-map', 'Next map'); act('offer-rest', 'Offer a rest'); act('keep-exploring', 'Keep exploring'); }
     } else if (isDM) {
       const n = q.length;

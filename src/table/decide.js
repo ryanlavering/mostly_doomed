@@ -1,7 +1,7 @@
 /* PD-466: who decides at a "Just me" table (docs/design/table-panel-mobile.md, section 12). In "Big moments" and "Every turn" a big moment is a question that stops play: no bot, monster, countdown, XP or
    automatic step goes on until it is answered (`waits`, the one gate). Nothing here is shared game state: the setting, what is being asked and what was answered are kept on this device.
    Asked once: `done` holds what was answered. A question about something that is gone is dropped. At a table with other people, and in "Full auto", nothing here does anything. */
-import { activeKey, isOut, tidOf, quietRounds, QUIET } from './encounter.js';
+import { activeKey, isOut, tidOf, quietRounds, quietNeed } from './encounter.js';
 import { vitals, vitalWords, isDead, plainName } from './npc.js';
 import { CHECK_SKILLS } from './pd-game.js';
 import { rollCheck } from './exam.js';
@@ -80,7 +80,7 @@ function stands(g, q) {
     case 'turn': return !!(g.enc && g.enc.phase === 'combat' && !g.enc.defeat && turnKey(g) === q.key && botHeld(g, q.k) && up(g, q.k));
     case 'captive': { const l = lootOf(g, q.id); return free(g) && !!l && !isDead(l) && near(g, q.k, l.x, l.y) && up(g, q.k); }
     case 'level': return free(g) && dueLevel(g, q.k.slice(2)) > 0;
-    case 'onward': return free(g) && !g.enc.defeat && quietRounds(g) >= QUIET;
+    case 'onward': return free(g) && !g.enc.defeat && quietRounds(g) >= quietNeed(g);
     default: return false;
   }
 }
@@ -102,7 +102,7 @@ function sync(t, g) {
     if (fresh.length) { const q = !auto && m.open.find(x => x.kind === 'foe'); if (auto || !friends) for (const k of fresh) m.done['foe:' + k] = 1; else if (q) q.keys.push(...fresh); else add({ key: 'foe:' + fresh[0], kind: 'foe', keys: fresh }); }
     for (const [k, x] of Object.entries(g.dying || {})) if (x.st === 'dying' && entry(g, k) && friends && !asked(m, 'fall:' + k)) add({ key: 'fall:' + k, kind: 'fall', k });
     const k = g.enc.phase === 'combat' && activeKey(g);
-    if (!auto && decideMode(t) === 'turn' && k && botHeld(g, k) && up(g, k) && !helpless(g, k) && !asked(m, turnKey(g))) add({ key: turnKey(g), kind: 'turn', k });
+    if (['manual', 'turn'].includes(decideMode(t)) && k && botHeld(g, k) && up(g, k) && !helpless(g, k) && !asked(m, turnKey(g))) add({ key: turnKey(g), kind: 'turn', k });
   }
   if (!auto && g.award && !(g.enc && (g.enc.phase !== 'free' || g.enc.defeat || (g.enc.burst || []).length)) && !asked(m, 'fight:' + g.award.id)) add({ key: 'fight:' + g.award.id, kind: 'fight', id: g.award.id, step: 'xp' });   // not over while the last foe's death burst is still to be saved against
   if (!auto && free(g) && g.map) for (const c of levelRows(g, '', true)) { const lv = dueLevel(g, c.id), key = `level:${c.id}:${lv}`; if (lv && !asked(m, key)) add({ key, kind: 'level', k: 'c:' + c.id }); }   // earned by scenes survived (trail.js)

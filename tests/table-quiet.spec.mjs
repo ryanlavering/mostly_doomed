@@ -19,20 +19,26 @@ function table({ seen = 8, bots = true } = {}) {
 test('three quiet rounds settle the party; any find starts the count again; the DM can keep exploring', () => {
   const T = table(); T.round(); T.round(); expect(quietRounds(T.g())).toBe(2); expect(settled(T.g())).toBe(false);
   T.t.submit('g/map', { enc: enc(9), label: 'T' }); expect(quietRounds(T.g())).toBe(0);   // new ground
-  T.round(); T.round(); T.round(); expect(settled(T.g())).toBe(true);
-  expect(nowState(T.g(), 'dm', { isDM: true })).toMatchObject({ text: 'Nothing new for 3 rounds. Where next?', actions: [{ id: 'next-map' }, { id: 'offer-rest' }, { id: 'keep-exploring' }] });
+  T.round(); T.round(); T.round(); expect(settled(T.g())).toBe(false);   // nobody met yet: a little longer than after a fight (owner, 2026-12-24)
+  T.round(); T.round(); expect(settled(T.g())).toBe(true);
+  expect(nowState(T.g(), 'dm', { isDM: true })).toMatchObject({ text: 'Nothing new for 5 rounds. Where next?', actions: [{ id: 'next-map' }, { id: 'offer-rest' }, { id: 'keep-exploring' }] });
   expect(nowState(T.g(), 'p', { isDM: false }).actions).toEqual([]);
   T.t.submit('g/queue', { key: 'c:a', path: [{ x: 3, y: 1 }] }); expect(nowState(T.g(), 'dm', { isDM: true }).actions[0].id).toBe('release-move');   // a person may still move
   T.t.submit('g/qgo', {}); T.t.submit('g/idle', {}); expect(settled(T.g())).toBe(false);
-  T.round(); T.round(); T.round(); T.t.submit('g/loot', { id: 'gem', x: 6, y: 6, label: 'gem' }); expect(settled(T.g())).toBe(false);
-  T.round(); T.round(); T.round(); expect(settled(T.g())).toBe(false);   // a reward in view is still something to do
+  for (let i = 0; i < 5; i++) T.round(); T.t.submit('g/loot', { id: 'gem', x: 6, y: 6, label: 'gem' }); expect(settled(T.g())).toBe(false);
+  for (let i = 0; i < 5; i++) T.round(); expect(settled(T.g())).toBe(false);   // a reward in view is still something to do
   T.t.submit('g/take', { id: 'gem', key: 'c:a' }); expect(quietRounds(T.g())).toBe(0);
   const p = game.reduce(T.g(), { k: 'g/idle', d: { done: true }, a: 'p1', s: 999 }, { host: 'dm', isActive: () => true }); expect(settled(p)).toBe(false);   // the DM's call only
+});
+test('after a fight three quiet rounds are enough, also for a DM who is asked', () => {
+  const T = table(); T.t.submit('g/place', { key: 'm:Rat', x: 6, y: 1 }); T.t.submit('g/init', { rolls: [['c:a', 9], ['c:b', 8], ['m:Rat', 7]].map(([key, total]) => ({ key, total })) }); expect(T.g().enc.phase).toBe('combat');
+  T.t.submit('g/down', { key: 'm:Rat' }); expect(T.g().enc.phase).toBe('free'); T.round(); T.round(); expect(settled(T.g())).toBe(false); T.round(); expect(settled(T.g())).toBe(true);
+  expect(nowState(T.g(), 'dm', { isDM: true }).text).toBe('Nothing new for 3 rounds. Where next?');
 });
 test('bots stop when settled, say so when nothing is left, and go on when told to', async () => {
   const run = async (T, state, n) => { for (let i = 0; i < n; i++) { tickBots(T.t, T.g(), { bag: { characters: [] }, attacksOf: () => [] }, state, { exploreAfter: 0, freeDelay: 0, rng: () => 0 }); await new Promise(r => setTimeout(r, 6)); } };
   const T = table({ seen: 20 }); await run(T, {}, 4); expect(settled(T.g())).toBe(true);   // the whole map is known: no wandering
-  const S = table({ seen: 8 }), st = {}; S.round(); S.round(); S.round(); expect(settled(S.g())).toBe(true); S.sent.length = 0;
+  const S = table({ seen: 8 }), st = {}; for (let i = 0; i < 5; i++) S.round(); expect(settled(S.g())).toBe(true); S.sent.length = 0;
   await run(S, st, 60); expect(S.sent).toEqual([]);
   S.t.submit('g/idle', {}); S.sent.length = 0; for (let i = 0; i < 80 && !S.sent.includes('g/queue'); i++) await run(S, st, 1).then(() => new Promise(r => setTimeout(r, 10))); expect(S.sent).toContain('g/queue');
 });

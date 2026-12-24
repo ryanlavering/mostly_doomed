@@ -53,7 +53,7 @@ test('Just me goes by the party to the scene; Continue shows what is stored and 
   await crew.getByRole('button', { name: 'Next: set the scene' }).click();
   const card = roll(page); await expect(card).toBeVisible(); const back = page.locator('#tabledrawer .hsheet .sx'); await expect(back).toBeInViewport();
   await card.locator('[data-rollall]').click(); await expect(card.locator('[data-rollall]')).toHaveText('Roll all again');
-  await expect(card.locator('h1')).not.toHaveText('Roll the scene'); await expect(card.locator('.scenerow')).toHaveCount(6); await expect(card.locator('[data-begin]')).toBeInViewport();
+  await expect(card.locator('h1')).not.toHaveText('Roll the scene'); await expect(card.locator('.scenerow')).toHaveCount(7); await expect(card.locator('[data-begin]')).toBeInViewport();
   for (const [id, n] of Object.entries({ place: 5, layout: 4, time: 2, weather: 1, trouble: 8, prize: 1 })) await card.locator(`[data-scenerow="${id}"] select`).selectOption(String(n));
   await expect(page.locator('#tabledrawer .hsheet .sback')).toBeHidden();
   await page.evaluate(() => { document.querySelector('#tabledrawer .sbody').scrollTop = 0; });

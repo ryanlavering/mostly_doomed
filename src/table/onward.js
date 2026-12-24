@@ -1,7 +1,7 @@
-/* The adventure goes on by itself (owner, 2026-12-23; docs/design/table-panel-mobile.md, section 12). At a "Just me" table, when three rounds of walking about brought nothing new, the party walks to a way out,
+/* The adventure goes on by itself (owner, 2026-12-23; docs/design/table-panel-mobile.md, section 12). At a "Just me" table, when three rounds of walking about after a fight, or five where they met nobody, brought nothing new, the party walks to a way out,
    the scene tables are rolled again and it arrives in the next scene. In "Full auto" unasked, otherwise after the answer to one question. Only the device that runs the table does this.
    The ways out come from the map this device keeps; nothing of them is sent: the log only says that the party leaves. */
-import { settled, quietRounds, knownOf, QUIET, isOut, captives } from './encounter.js';
+import { settled, quietRounds, knownOf, quietNeed, isOut, captives } from './encounter.js';
 import { decides, playsItself, waits, askOnward, toldOnward } from './decide.js';
 import { undoPending } from './undo.js';
 import { partyOver } from './over.js';
@@ -57,7 +57,7 @@ export function stretch(g, key, spot) {
 }
 /** Has this place nothing more to give, and is everything of the last fight dealt with? */
 function done(t, g, now) {
-  const e = g.enc; if (!g.map || !e || e.phase !== 'free' || e.defeat || g.halt || partyOver(g) || !party(g).length || quietRounds(g) < QUIET) { mem.since = 0; return false; }
+  const e = g.enc; if (!g.map || !e || e.phase !== 'free' || e.defeat || g.halt || partyOver(g) || !party(g).length || quietRounds(g) < quietNeed(g)) { mem.since = 0; return false; }
   if (e.queue.length || (e.burst || []).length || (g.rest && g.rest.rows.some(r => r.st === 'ask')) || (g.vote && g.vote.open) || (g.bodies || []).some(b => b.ask) || (g.exams || []).length || (g.dreq || []).length || undoPending()) { mem.since = 0; return false; }
   if (!mem.since) mem.since = now;
   return now - mem.since > (settled(g) && !g.award ? SETTLE_MS : STUCK_MS);

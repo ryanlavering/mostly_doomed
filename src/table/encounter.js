@@ -32,9 +32,13 @@ export const knownOf = g => (g.map ? g.map.cells.reduce((n, c) => n + (c !== 'u'
 const standing = g => Object.keys(g.pos || {}).filter(k => !isMonsterKey(k) && !isOut(g, k)).length;
 /** Rounds of free movement with nothing new: every standing character has had a move (or a search) since the last find, once per round. */
 export const quietRounds = g => g.enc && g.enc.phase === 'free' && standing(g) ? Math.floor((g.enc.idle || 0) / standing(g)) : 0;
-export const QUIET = 3;
-/** The party has seen what there is: three quiet rounds and no reward left lying in view. The bots stop exploring and the DM is asked where to go. */
-export const settled = g => quietRounds(g) >= QUIET && !(g.loot || []).some(l => l.kind !== 'npc');
+export const QUIET = 3, QUIET_FIRST = 5;
+/** Has there been a fight in this place? */
+export const foughtHere = g => !!(Object.keys((g.enc && g.enc.down) || {}).length || (g.bodies || []).length);   // the fallen and the fled of a fight stay noted after it
+/** How many quiet rounds are enough. A party that met nobody looks about a little longer before it goes on (owner, 2026-12-24). */
+export const quietNeed = g => foughtHere(g) ? QUIET : QUIET_FIRST;
+/** The party has seen what there is: enough quiet rounds and no reward left lying in view. The bots stop exploring and the DM is asked where to go. */
+export const settled = g => quietRounds(g) >= quietNeed(g) && !(g.loot || []).some(l => l.kind !== 'npc');
 const QUIET_OPS = ['g/qgo', 'g/map', 'g/loot', 'g/place', 'g/take', 'g/dreq'];
 /** PD-478: a bot's step towards a place it knows and has not seen (`way` on the queued move) is not a quiet one: the walk back through known rooms to a closed door used the three rounds up, and the party gave up at the door. At most this many since the last find, so two bots in each other's way do not walk for good. */
 export const WAYS = 16;
@@ -165,7 +169,7 @@ export function reduceEnc(g, op, ctx, h) {   // h: {dm, owns(g, a, key), keyOk}
     }
     case 'g/idle': {   // the DM: keep exploring (the count starts again), or the DM's device found nowhere left to go
       if (!isDM || !e || e.phase !== 'free') return g;
-      const idle = d.done ? QUIET * Math.max(1, standing(g)) : 0;
+      const idle = d.done ? quietNeed(g) * Math.max(1, standing(g)) : 0;
       return idle === (e.idle || 0) && !e.ways ? g : {...g, enc: {...e, idle, ways: 0}};
     }
     case 'g/unqueue': {   // retract: the submitter or the DM

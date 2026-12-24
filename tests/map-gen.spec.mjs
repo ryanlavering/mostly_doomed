@@ -6,7 +6,7 @@ import { decode, encode, KINDS } from '../src/map/grid.js';
 import { distances, startSpots } from '../src/map/scene.js';
 import { wayDir } from '../src/map/entries.js';
 
-const SIZES = [[24, 18], [16, 16], [40, 30], [30, 16], [16, 30]], SEEDS = 240;
+const SIZES = [[24, 18], [16, 16], [40, 30], [30, 16], [16, 30], [14, 12], [12, 17], [46, 34], [28, 40]], SEEDS = 240;
 
 test('@quick the ids: fourteen places, six layouts, three builders', () => {
   expect(PLACES).toEqual(['warehouse', 'tavern', 'street-market', 'sewer', 'crypt', 'cave', 'mine', 'forest', 'desert', 'swamp', 'coast', 'ruined-keep', 'cellar', 'upper-floor']);
@@ -60,7 +60,7 @@ test('@quick the same input gives the same map, another seed another one, and it
     expect([m.cells, m.secret, m.label, m.entries]).toEqual([a.cells, a.secret, a.label, a.entries]);
     expect(x.enc).toBe(encode(a)); expect(decode(x.enc).cells).toEqual(a.cells); expect(x.entries).toEqual(a.entries);
   }
-  expect(generate({ place: 'cave', layout: 'ring', w: 3, h: 200, seed: 'abc' })).toMatchObject({ w: 16, h: 40, seed: 'abc' });
+  expect(generate({ place: 'cave', layout: 'ring', w: 3, h: 200, seed: 'abc' })).toMatchObject({ w: 12, h: 48, seed: 'abc' });
 });
 
 test('@quick a secret door is a shortcut, never the only way', () => {

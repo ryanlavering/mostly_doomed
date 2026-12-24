@@ -348,6 +348,8 @@ const QUEUED_ASK = 'The DM sees your move; you can take it back with Retract.';
 const QUEUED = 'Move queued. The DM releases it; Retract takes it back.';
 /** PD-413: aim a spell chosen in the palette. `s`: {key, name, shape, size, save, dc, range, dmg, type, half, go()}; go() spends the action and the slot when Cast is tapped and says whether it went. */
 export function aimSpell(t, s) { leavePlayerView(); st.aim = { shape: s.shape, size: s.size, save: s.save, dc: s.dc, spell: s.name, x: null, y: null, dir: 0, cast: s }; st.sel = null; t.emit('state'); bring('[data-spellform]', 'start'); }
+/** MD-48: the smallest cell a map in play opens with; a map past medium size gets larger ones. A huge map on a phone is then larger than the pane, and the view goes with the party (follow); Fit still shows it whole. */
+const least = (g = st.g) => !(g && g.enc && g.map) ? MINC : Math.max(g.map.w, g.map.h) > 27 ? 18 : 12;
 /** The pane has a new width: fit the map to it at the next redraw. */
 export function refitMap() { st.autoFit = true; }
 /* PD-476: a window that changes size (a phone turned, a desktop window dragged) fits the map again, unless the person zoomed it. A phone's address bar only changes the height. */
@@ -378,9 +380,9 @@ function scroller(cv, m, redo) {
 function personMoved() { st.sliding = 0; if (st.g) st.movedAt = tidOf(st.g); }
 /** PD-461: while this person watches a fight, a map that is zoomed in slides to whoever is up. Never to a creature they cannot see, never under a finger or while something is aimed at. */
 function follow(t, g, me, isDM, shown) {
-  const e = g.enc; if (!e || e.phase !== 'combat' || e.defeat || g.halt) return;
-  const key = activeKey(g), tid = tidOf(g);
-  if (!key || isLost(e, key) || !shown.some(([k]) => k === key) || plays(g, key, me, { isDM, autoMon: autopilotOn(g) }) === 'me') return;
+  const e = g.enc; if (!e || !['combat', 'free'].includes(e.phase) || e.defeat || g.halt) return;
+  const walk = e.phase === 'free', key = walk ? middle(g, me, shown) : activeKey(g), tid = tidOf(g);
+  if (!key || isLost(e, key) || !shown.some(([k]) => k === key) || (!walk && plays(g, key, me, { isDM, autoMon: autopilotOn(g) }) === 'me')) return;
   requestAnimationFrame(() => requestAnimationFrame(() => {
     const d = st.sc, cv = st.cv, p = g.pos[key]; if (!d || !cv || !d.isConnected || !p || st.movedAt === tid || st.touching || st.painting || st.aim || st.sel || st.dest || st.peek || st.thing) return;
     if (d.scrollWidth <= d.clientWidth + 1 && d.scrollHeight <= d.clientHeight + 1) return;
@@ -392,6 +394,12 @@ function follow(t, g, me, isDM, shown) {
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
     st.scroll = st.slideTo = to; st.sliding = still ? 0 : Date.now() + 700; d.scrollTo({ left: to.l, top: to.t, behavior: still ? 'auto' : 'smooth' });
   }));
+}
+/** MD-48: whom the view goes with while the party walks about: the character this person plays, else whoever is nearest to the middle of the party. */
+function middle(g, me, shown) {
+  const l = shown.filter(([k]) => k[0] === 'c' && g.pos[k] && !(g.dying && g.dying[k])).map(([k]) => ({ k, ...g.pos[k] })); if (!l.length) return null;
+  const own = g.cards[me] && !g.cards[me].bot && l.find(p => p.k === 'c:' + g.cards[me].card.cid); if (own) return own.k;
+  const x = l.reduce((n, p) => n + p.x, 0) / l.length, y = l.reduce((n, p) => n + p.y, 0) / l.length; return l.sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0].k;
 }
 /** PD-460: bring a token into the middle of the board (a tap on its party cell). Nothing moves when the whole map is in view. */
 export function showToken(t, key) {
@@ -452,7 +460,7 @@ function editScroller(cv, m, redo) {
     if (st.scroll && st.wide && Math.abs(st.wide - a.width) > 1) st.scroll = null; st.wide = a.width;   // another width (the window, a turned phone): fitted again
     if (st.anchor) { const see = 80, mid = (v, len, room) => len <= room ? Math.max(0, Math.min(room - len, v)) : Math.max(see - len, Math.min(room - see, v));   // where it was; a map that fits moves just far enough to be whole beside the toolbar (PD-460), a larger one is nudged only when it would be out of reach
       st.scroll = { l: P - mid(st.anchor.x - a.left, cv.width, a.width), t: P - mid(st.anchor.y - a.top, cv.height, a.height) }; st.anchor = null; }
-    else if (!st.scroll) { const c = Math.max(MINC, Math.min(NORMAL, Math.floor(Math.min(a.width / m.w, a.height / m.h)))); if (c !== st.cell) { st.cell = c; st.autoFit = false; return redo(); }
+    else if (!st.scroll) { const c = Math.max(least(), Math.min(NORMAL, Math.floor(Math.min(a.width / m.w, a.height / m.h)))); if (c !== st.cell) { st.cell = c; st.autoFit = false; return redo(); }
       st.scroll = { l: P - Math.max(0, (a.width - cv.width) / 2), t: P - Math.max(0, (a.height - cv.height) / 2) }; }
     d.scrollLeft = st.scroll.l; d.scrollTop = st.scroll.t;
   };
@@ -746,6 +754,7 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = false }
   const below = [];   // DM rules of play go to the Settings fold (tools), not onto the board
   if (isDM) tools.push($('div', { class: 'row' }, $('select', { 'aria-label': 'Movement mode', onchange: e => t.submit('g/mode', { move: e.target.value }) }, ...[['turn', 'Players move on their turn'], ['any', 'Players move any time'], ['dm', 'Only the DM moves']].map(([v, l]) => $('option', Object.assign({ value: v }, g.mode.move === v ? { selected: '' } : {}), l)))), allowSettings({ t, g, $ }));
   st.g = g;   // the freshest game state, for timers that check what happened to a move
+  { const play = !!g.enc; if (play && !st.play && !st.ownZoom && st.cell < least(g)) st.autoFit = true; st.play = play; }   // MD-48: the map is laid out before play begins
   const info = [];
   if (isDM && !g.enc && st.withheld > 0) info.push($('p', { class: 'muted', 'data-withheld': st.withheld }, `${st.withheld} monster row${st.withheld > 1 ? 's' : ''} in the tracker ${st.withheld > 1 ? 'are' : 'is'} private: players see ${st.withheld > 1 ? 'them' : 'it'} once the token is placed visible on the map.`));
   const myKey = (g.cards[me] && g.cards[me].card.cid && g.pos['c:' + g.cards[me].card.cid]) ? 'c:' + g.cards[me].card.cid : null;
@@ -783,9 +792,9 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = false }
   if (st.sel && g.pos[st.sel] && blockReason(st.sel)) info.push($('p', { class: 'muted' }, `${keyName(g, st.sel)}: ${blockReason(st.sel)}`));
   else if (st.sel && g.pos[st.sel] && (!st.thing || st.dest)) { const b = budget(g, st.sel); info.push($('p', {}, `${keyName(g, st.sel)}: ${b.used}/${b.max} ft used.`, st.dest ? (st.dest.dark ? ` Tap again to move ${st.dest.path ? `${st.dest.ft} ft ` : ''}out of the party's sight${b.used + st.dest.ft > b.max ? ' (over budget)' : ''}.` : st.dest.path ? ` Tap again to move ${st.dest.ft} ft${b.used + st.dest.ft > b.max ? ' (over budget)' : ''}.` : (st.dest.door ? ` No way there: the door at ${st.dest.door.x},${st.dest.door.y} is closed.` : ' No way there.')) : ' Tap a destination.')); }
   const step = c => c > 24 ? 8 : 4;   // below 24 px a cell is small, so the steps get finer
-  const fit = (most = MAXC) => { const d = document.querySelector('#tabledrawer .mapscroll'); if (!d || !d.clientWidth || !d.clientHeight) return false; const mh = d.clientHeight, c = Math.max(MINC, Math.min(most, Math.floor(Math.min(d.clientWidth / m.w, mh / m.h))));
+  const fit = (most = MAXC, min = MINC) => { const d = document.querySelector('#tabledrawer .mapscroll'); if (!d || !d.clientWidth || !d.clientHeight) return false; const mh = d.clientHeight, c = Math.max(min, Math.min(most, Math.floor(Math.min(d.clientWidth / m.w, mh / m.h))));
     if (c === st.cell && most !== MAXC) return true; st.cell = c; st.scroll = { l: 0, t: 0 }; redo(); return true; };
-  if (st.autoFit) requestAnimationFrame(() => { if (st.autoFit && !st.painting && !st.touching && fit(document.body.classList.contains('tablepage') && innerWidth >= 900 ? MAXC : NORMAL)) { st.autoFit = false; delete cv.dataset.fitting; } });   // a small map is not blown up; Fit does that
+  if (st.autoFit) requestAnimationFrame(() => { if (st.autoFit && !st.painting && !st.touching && fit(document.body.classList.contains('tablepage') && innerWidth >= 900 ? MAXC : NORMAL, least())) { st.autoFit = false; delete cv.dataset.fitting; } });   // a small map is not blown up; Fit does that
   const zoom = $('div', { class: 'row' }, $('button', { class: 'small', onclick: () => { personMoved(); st.autoFit = false; st.ownZoom = true; st.cell = Math.max(MINC, st.cell - step(st.cell)); redo(); } }, 'Zoom −'), $('button', { class: 'small', onclick: () => { personMoved(); st.autoFit = false; st.ownZoom = true; st.cell = Math.min(MAXC, st.cell + step(st.cell)); redo(); } }, 'Zoom +'), $('button', { class: 'small', title: 'Zoom so the whole map is in view', onclick: () => { st.ownZoom = false; fit(); } }, 'Fit'), preview || (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches) ? null : $('button', { class: 'small' + (describing() ? ' primary' : ''), 'aria-pressed': describing() ? 'true' : 'false', title: 'Tap squares to read what is on them; tap again to go back to moving', onclick: () => { setDescribing(!describing()); if (describing()) homeSheets(); redo(); } }, describing() ? 'Describing: tap a square' : 'Describe'));
   const legend = () => { const hd = haloData(); const used = [...new Set([...hd.per.values()].flat().map(l => l.toLowerCase()))].map(n => [[...hd.per.values()].flat().find(l => l.toLowerCase() === n), hd.cmap.get(n)]);
     return used.length ? $('div', { class: 'row muted', 'aria-label': 'Condition colours' }, ...used.map(([n, c]) => $('span', { style: 'display:inline-flex;align-items:center;gap:4px;font-size:.85rem' }, $('span', { style: `width:12px;height:12px;border-radius:50%;background:${c};border:1px solid #fff8;display:inline-block` }), n))) : ''; };
