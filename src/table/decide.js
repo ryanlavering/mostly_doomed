@@ -14,6 +14,7 @@ import { host } from './host.js';
 import { exploreOn, leftToWrap, levelRows } from './wrap.js';
 import { dueLevel } from './trail.js';
 import { openSheet } from './sheets.js';
+import { isSolo } from './party.js';
 import { chainOpen } from './chainrun.js';   // MD-35
 
 export const DECIDE = { big: 'Big moments', turn: 'Every turn', auto: 'Full auto', manual: 'Manual' };
@@ -190,6 +191,7 @@ export function renderDecide({ table: t, g, $ }) {
 export const asksAward = t => decides(t) && use(t).open.some(q => q.kind === 'fight' && q.step === 'xp');
 /** "Who decides": in Roll the scene and in Settings, for the DM. With other people at the table there are two choices: the game, or the DM by hand (MD-35). */
 export function decideBox({ t, $ }) {
+  const solo = isSolo(t, t.view());   // asked now: the last tick may be from before this became a Just me game, and Full auto chosen then was thrown away
   const mode = decideMode(t), now = solo ? mode : mode === 'manual' ? 'manual' : 'auto', options = solo ? DECIDE : { auto: 'The game', manual: DECIDE.manual };
   return $('label', { class: 'row', 'data-decidebox': '' }, $('span', {}, 'Who decides'), $('select', { 'aria-label': 'Who decides', onchange: ev => { try { if (!solo && ev.target.value === 'auto') localStorage.removeItem(SET(t)); else localStorage.setItem(SET(t), ev.target.value); } catch {}   // 'The game' leaves a later Just me game at its own default
     sync(t, t.view().game); t.emit('state'); } },
