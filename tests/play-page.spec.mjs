@@ -82,7 +82,7 @@ test('one table per device: the other page says where it is and takes it over', 
 });
 
 test('a solo adventure on a phone, start to end, with a reload in the middle', async ({ app, page }) => {
-  test.setTimeout(240000); await page.setViewportSize({ width: 390, height: 700 }); await page.goto(PLAY + '&seed=11'); await ready(page);
+  test.setTimeout(360000); await page.setViewportSize({ width: 390, height: 700 }); await page.goto(PLAY + '&seed=11'); await ready(page);
   await start(page).getByRole('button', { name: /Just me/ }).click(); await until(page, () => window.__pdTable.view().ready);
   await page.locator('#tabledrawer [data-key="sceneroll"]').getByRole('button', { name: 'Open the table' }).click();   // PD-476: Just me opens on the scene screen
   await openSheet(page, 'party'); const who = page.locator('#tabledrawer [data-who]'); await who.getByRole('button', { name: 'Fill the party to 4' }).click();
@@ -105,7 +105,7 @@ test('a solo adventure on a phone, start to end, with a reload in the middle', a
   // the bots fight on by themselves; then whatever still stands runs, and the fight is over
   await expect.poll(() => page.evaluate(() => window.__pd.bag.log.filter(e => e.character).length), { timeout: 60000 }).toBeGreaterThan(1);
   expect(await page.evaluate(() => window.__pdTable.view().game.combats)).toBeGreaterThanOrEqual(1);   // not the round: a won fight sets it back to 0, and four bots can beat one bandit before this line
-  await expect.poll(() => page.evaluate(() => { const t = window.__pdTable, e = t.view().game.enc; if (e.phase === 'combat') for (const k of e.order.filter(k => k[0] === 'm' && !e.down[k])) t.submit('g/down', { key: k, fled: true }); return !!document.querySelector('#tabledrawer [data-key="sceneroll"]'); }), { timeout: 60000 }).toBe(true);
+  await expect.poll(() => page.evaluate(() => { const t = window.__pdTable, e = t.view().game.enc; if (e.phase === 'combat') for (const k of e.order.filter(k => k[0] === 'm' && !e.down[k])) t.submit('g/down', { key: k, fled: true }); return !!document.querySelector('#tabledrawer [data-key="sceneroll"]'); }), { timeout: 150000 }).toBe(true);   // the walk to two more hidden monsters took up to 62 s in 20 tables
   await expect.poll(() => page.evaluate(() => !window.__pdTable.view().game.award && window.__pd.charOps.list().some(c => c.xp > 0)), { timeout: 30000 }).toBe(true);
   // wrap up: rest, level up in the characters panel, and back
   const lead = await page.evaluate(() => { const o = window.__pd.charOps, c = o.list().find(x => !(x.death && x.death.dead)); o.edit(c.id, { xp: 2700 }); window.__pd.save(); return c.id; });
