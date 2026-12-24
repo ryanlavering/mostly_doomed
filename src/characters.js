@@ -397,6 +397,7 @@ function checkItem(it) {
 export function normalizeCharacter(raw) {
   if (!raw || typeof raw !== 'object' || typeof raw.id !== 'string' || !raw.id) return null;
   const c = structuredClone(raw), dropped = [], label = typeof c.name === 'string' && c.name ? c.name : c.id, drop = (k, why) => { delete c[k]; dropped.push(`character ${label}: ${k} ${why}`); };
+  if (typeof c.system === 'string' && c.system && !Object.hasOwn(SHEETS, c.system)) return { character: c, dropped };   // docs/design/rule-sets.md: rules this version does not know are kept as they are
   if (typeof c.name !== 'string' || !c.name.trim()) c.name = c.id; else c.name = c.name.slice(0, LIMITS.name);
   if ('system' in c && !SHEETS[c.system]) drop('system', 'is not a known sheet');
   if ('stats' in c) {
