@@ -46,22 +46,20 @@ test('tick a bag character, fill to four, reload in mid-fight, then keep a survi
   await page.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); const id = o.create('Mira'); o.edit(id, { class: 'Wizard', level: 3, xp: 900, hitDie: 6, hp: { max: 17, cur: 17 } }); });
   const start = async () => { await openTable(page); };
   await start(); await justMe(page); await until(page, () => window.__pdTable.view().ready); await fullAuto(page);
-  const who = page.locator('#tabledrawer [data-who]'), cards = () => page.evaluate(() => Object.values(window.__pdTable.view().game.cards).filter(c => !c.away).map(c => c.card));
-  await openSheet(page, 'party'); await who.getByLabel('Mira is going').check(); await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
-  await who.getByLabel('Mira is going').uncheck(); await until(page, () => !Object.keys(window.__pdTable.view().game.cards).length);
-  await who.getByLabel('Mira is going').check();
-  await who.getByRole('button', { name: 'Fill the party to 4' }).click(); await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 4);
-  await expect(who.getByRole('button', { name: 'Fill the party to 4' })).toBeDisabled();
+  const cards = () => page.evaluate(() => Object.values(window.__pdTable.view().game.cards).filter(c => !c.away).map(c => c.card));
+  const sheet = await openSheet(page, 'party'), mira = sheet.locator('.chc[data-card="Mira"]'), count = n => until(page, n => Object.values(window.__pdTable.view().game.cards).filter(c => !c.away).length === n, n);
+  const addMira = async () => { await sheet.getByRole('button', { name: 'Add from my characters' }).click(); await sheet.locator('[data-pick="Mira"]').getByRole('button', { name: 'Add', exact: true }).click(); await count(1); };
+  await addMira(); await mira.getByRole('button', { name: 'Remove' }).click(); await count(0); await addMira();
+  await sheet.locator('[data-fill]').click(); await count(4);
+  await expect(sheet.locator('[data-fill]')).toHaveCount(0);   // full: nothing left to fill
   const party = await cards(); expect(party.map(c => c.level)).toEqual([3, 3, 3, 3]); expect(new Set(party.map(c => c.cls)).size).toBe(4);
   const temps = await page.evaluate(() => window.__pd.bag.characters.filter(c => c.temporary).map(c => ({ id: c.id, name: c.name, items: c.items.length })));
   expect(temps.length).toBe(3); expect(temps.every(c => c.items)).toBe(true);
-  // not the bag's: not in its file, its list, or Add from my bag
-  expect(await page.evaluate(() => window.__pd.bagFileJSON().characters.map(c => c.name))).toEqual(['Mira']);
-  await openMore(page, 'party').catch(() => {});
-  expect(await page.locator('#tabledrawer [data-bag]').count()).toBe(1);
-  await expect(page.locator('#tabledrawer [data-party] .prow', { hasText: 'temporary' })).toHaveCount(3);
+  // not the player's to keep: not in My characters, nor offered to add
+  await sheet.getByRole('button', { name: 'Add from my characters' }).click(); await expect(sheet.locator('[data-pick]')).toHaveCount(0); await page.locator('#tabledrawer .hsheet .sx').click();
+  await expect(sheet.locator('.chc', { hasText: 'Temporary' })).toHaveCount(3);
   expect(await page.evaluate(() => document.querySelector('#tabledrawer').scrollWidth <= 390)).toBe(true);
-  await who.scrollIntoViewIfNeeded(); await page.screenshot({ path: 'test-results/shots/party-who-390.png' });
+  await page.screenshot({ path: 'test-results/shots/party-who-390.png' });
 
   // hurt one, begin a fight, reload in the middle of it
   await closeSheet(page);

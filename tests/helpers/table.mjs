@@ -60,25 +60,15 @@ export async function closeSheet(page) { const x = page.locator('#tabledrawer .h
 /** Open the sheet that holds what a folded More section held (party, tools, tracker, rolls, device, shown, snaps). */
 export async function openMore(page, id) { return openSheet(page, SHEET_OF[id] || id); }
 
-/** PD-348.14: open the Party sheet and its Add from my bag fold (it remembers its state, so this is a no-op when it is already open). */
-export async function openBag(page) { await openSheet(page, 'party');
-  await expect(async () => { await page.evaluate(() => { document.querySelector('#tabledrawer details.addbag').open = true; }); await page.waitForTimeout(80); expect(await page.evaluate(() => document.querySelector('#tabledrawer details.addbag').open)).toBe(true); }).toPass({ timeout: 8000 });   // a redraw in the same moment closes it before the app has noted it
-}
-/** A table of one on this device, without the New game steps (play-flow.spec.mjs walks those): the start screen goes, the map's home is up. */
-export async function justMe(page, name = 'Me') {
-  await page.evaluate(async name => { const t = window.__pdTable; await t.start(name); }, name);
-  await until(page, () => window.__pdTable.view().ready);
-  await page.evaluate(() => { const t = window.__pdTable; localStorage.setItem('md.party.solo.' + t.meta.roomId, '1'); t.emit('state'); });
-  await expect(page.locator('#tabledrawer [data-home]')).toBeVisible();
-}
-/** A random character of mine becomes a seat in the party, played by a bot (the party screen itself: play-flow.spec.mjs, play-cards.spec.mjs). */
-export async function randomIntoParty(page) {
-  await page.evaluate(async () => {
-    const { cardFor } = await import('/src/table/party.js'), t = window.__pdTable, id = await window.__pd.randomCharacter(), c = window.__pd.charOps.find(id);
+/** A character of mine (the first, or `cid`) becomes a seat in the party, played by a bot. The party screen itself: play-flow.spec.mjs, play-cards.spec.mjs. */
+export async function seatMine(page, cid) {
+  await page.evaluate(async cid => {
+    const { cardFor } = await import('/src/table/party.js'), t = window.__pdTable, c = window.__pd.charOps.find(cid || window.__pd.charOps.list()[0].id);
     t.submit('g/seat', { bot: true, card: cardFor(c), token: { kind: 'disc', initial: c.name.slice(0, 2) } });
-  });
+  }, cid || null);
   await closeSheet(page);
 }
+export async function randomIntoParty(page) { await seatMine(page, await page.evaluate(() => window.__pd.randomCharacter())); }
 
 /** Options for a click on the map canvas. The point is given as if cells were 40 px; a map opens at Fit (PD-348.17), so it is scaled to the size on screen. */
 export async function on(cv, { x, y }) {

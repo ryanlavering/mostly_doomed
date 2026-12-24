@@ -1,6 +1,6 @@
 // PD-455: tokens walk their path and wind up their blows; PD-456: the class badge. The pure parts first, then one bot's turn watched on the board.
 import { test, expect } from './helpers/app.mjs';
-import { openTable, until, openBag, createMap } from './helpers/table.mjs';
+import { openTable, until, seatMine, createMap } from './helpers/table.mjs';
 import { walkMs, walkAt, strikeAt, impactAt, strikeEnd, noteWalk, MOVE_MS } from '../src/map/walk.js';
 import { badgeFor, roundBadge } from '../src/map/classbadge.js';
 import { game } from '../src/table/pd-game.js';
@@ -58,7 +58,7 @@ test('a bot walks square by square to its foe, shakes and lunges only after it h
   await openTable(page);
   await page.evaluate(() => window.__pdTable.start('Dana')); await until(page, () => window.__pdTable.view().ready);
   await page.evaluate(() => { localStorage.setItem('md.table.newbot', '1'); localStorage.setItem('md.table.botdice', '0'); localStorage.setItem('md.table.motion', '1'); localStorage.setItem('md.table.automon', '1'); });
-  await openBag(page); await page.locator('#tabledrawer [data-bag-add]').first().click();
+  await seatMine(page);
   await until(page, () => Object.values(window.__pdTable.view().game.cards).some(c => c.bot));
   const cid = await page.evaluate(() => Object.values(window.__pdTable.view().game.cards).find(c => c.bot).card.cid);
   await page.evaluate(() => {

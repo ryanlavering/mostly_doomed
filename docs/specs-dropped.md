@@ -56,6 +56,14 @@ The repository was split from Pretty Dice at `fa24cdf`, where the specs below st
 | `play-look` | the dice app's sheet has no character head; the list says the characters are in Pretty Dice | separate app and storage now |
 | `play-page` | a first visit is visible in Pretty Dice; a design made there survives | separate storage by design; `bring` covers reading Pretty Dice's characters |
 
+## The party screen replaced the old party pane (lane B)
+
+The game has one Party sheet (`src/game/partyscreen.js`); the dice app's "Add from my bag" pane and "Who is going" ticks are not drawn in it. Specs that set a party up through them now seat characters directly (`seatMine` in `tests/helpers/table.mjs`), and tests of the pane were ported to the new buttons.
+
+| File | Dropped | Reason |
+| --- | --- | --- |
+| `table-bag-list` | the whole file: order and count of "Add from my bag" | the pane is not in the game; `play-flow` and `play-cards` cover the party screen's list |
+
 ## Test setup that changed for two pages
 
 Two game pages in one browser share one stored bag and table, where a dice app page and the old `play.html` did not quite: the DM's page reads the player's new character and seats it. A second page in a test now has its own storage (`ownStorage` in `tests/helpers/table.mjs`), as a second device would.

@@ -77,7 +77,8 @@ test('a player token picture is resized under the cap and reaches the DM; Remove
     for (let i = 0; i < 4000; i++) { x.fillStyle = `hsl(${(i * 37) % 360} 70% ${20 + (i % 60)}%)`; x.fillRect((i * 53) % 600, (i * 91) % 400, 30, 30); }
     const blob = await new Promise(r => c.toBlob(r, 'image/png')); return Array.from(new Uint8Array(await blob.arrayBuffer()));
   });
-  await b.setInputFiles('#tabledrawer input[type=file]', { name: 'pic.png', mimeType: 'image/png', buffer: Buffer.from(png) });
+  await openSheet(b, 'party'); await b.getByRole('button', { name: 'Token picture' }).click();
+  await b.setInputFiles('input[type=file][aria-label="Token picture"]', { name: 'pic.png', mimeType: 'image/png', buffer: Buffer.from(png) });
   await until(page, () => Object.values(window.__pdTable.view().game.cards).some(c => c.token && c.token.img));
   const len = await page.evaluate(() => Object.values(window.__pdTable.view().game.cards).find(c => c.token && c.token.img).token.img.length);
   expect(len).toBeLessThanOrEqual(12000); expect(len).toBeGreaterThan(500);

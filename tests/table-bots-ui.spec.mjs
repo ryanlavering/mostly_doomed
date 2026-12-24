@@ -1,6 +1,6 @@
 // PD-342 E5: bot seats and auto monsters play a whole fight on the DM device; the DM only starts it. Browser.
 import { test, expect } from './helpers/app.mjs';
-import { openTable, twoPlayers, until, openMore, randomIntoParty, openBag, createMap, wholeMap, done, openSheet, closeSheet, fullAuto, justMe } from './helpers/table.mjs';
+import { openTable, twoPlayers, until, openMore, randomIntoParty, createMap, wholeMap, done, openSheet, closeSheet, fullAuto, justMe } from './helpers/table.mjs';
 
 const addBots = async (page, n) => {   // a bag character joins the party, flagged as bot-played
   for (let i = 0; i < n; i++) {
@@ -45,54 +45,54 @@ test('autopilot off: the DM plays a monster turn with one button', async ({ app,
   await page.waitForFunction(() => { const e = window.__pdTable.view().game.enc; return e.order[e.turn] !== 'm:Goblin' || e.round > 1; }, null, { timeout: 10000 });
 });
 
-test('Random character adds exactly one character per click', async ({ app, page, context }) => {
+const present = page => page.evaluate(() => Object.values(window.__pdTable.view().game.cards).filter(c => !c.away).length);
+test('Random hero adds exactly one character per click', async ({ app, page, context }) => {
   await twoPlayers(app, page, context);
   const n0 = await page.evaluate(() => window.__pd.bag.characters.length);
-  await openBag(page);
-  const btn = page.getByRole('button', { name: 'Random character', exact: true });
-  await btn.click(); await page.waitForFunction(n => window.__pd.bag.characters.length === n + 1, n0);
-  await btn.click(); await btn.click(); await page.waitForFunction(n => window.__pd.bag.characters.length === n + 3, n0);
+  const sheet = await openSheet(page, 'party'), btn = sheet.getByRole('button', { name: 'Random hero', exact: true });
+  for (let i = 1; i <= 3; i++) {
+    await btn.click(); await until(page, n => window.__pd.bag.characters.length === n, n0 + i);
+    await expect(btn).toBeEnabled(); await expect.poll(() => present(page)).toBe(1 + i);
+  }
+  await page.waitForTimeout(500); expect(await present(page)).toBe(4);
 });
 
-test('a character made with New character can be added to the party at once; so can one made in the bag while the table was closed (owner, 2026-12-22)', async ({ app, page, context }) => {
+test('a character made meanwhile can be added to the party at once; so can one made while the table was closed (owner, 2026-12-22)', async ({ app, page, context }) => {
   await twoPlayers(app, page, context);
-  await openBag(page);
-  await page.getByRole('button', { name: 'New character', exact: true }).click();
-  await expect(page.locator('#charpanel')).toBeVisible();
-  const made = await page.evaluate(() => { const c = window.__pd.bag.characters.at(-1); return { id: c.id, name: c.name }; });
-  await page.locator('#charback').click();   // the sheet closes
-  await expect(page.locator('#tabledrawer')).toBeVisible();
-  await page.getByRole('button', { name: `Add ${made.name} to the party`, exact: true }).click();
-  await until(page, id => Object.values(window.__pdTable.view().game.cards).some(c => c.card.cid === id), made.id);
+  const sheet = await openSheet(page, 'party'), add = name => sheet.locator(`[data-pick="${name}"]`).getByRole('button', { name: 'Add', exact: true });
+  const made = await page.evaluate(() => { const o = window.__pd.charOps, id = o.create('Fresh Fred'); o.edit(id, { class: 'Fighter', level: 1, hp: { max: 10, cur: 10 } }); return id; });
+  await sheet.getByRole('button', { name: 'Add from my characters' }).click();
+  await add('Fresh Fred').click();
+  await until(page, id => Object.values(window.__pdTable.view().game.cards).some(c => c.card.cid === id), made);
   await closeSheet(page); await openSheet(page, 'people'); await page.getByRole('button', { name: 'Close the table', exact: true }).click();
-  const second = await page.evaluate(() => { const id = window.__pd.charOps.create('Late Lena', '5e'); return id; }); expect(second).toBeTruthy();
-  await page.evaluate(async () => { (await import('/src/table/tablepane.js')).toggleTable(true); });
-  await openBag(page); await expect(page.getByRole('button', { name: 'Add Late Lena to the party', exact: true })).toBeVisible();
+  const second = await page.evaluate(() => window.__pd.charOps.create('Late Lena', '5e')); expect(second).toBeTruthy();
+  await openSheet(page, 'party'); await sheet.getByRole('button', { name: 'Add from my characters' }).click(); await expect(add('Late Lena')).toBeVisible();
 });
 
 test('a player goes AFK: the bot flag is on their own character and they can turn it off again', async ({ app, page, context }) => {
   const b = await twoPlayers(app, page, context);
   await until(b, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
-  await openSheet(b, 'party'); await b.getByLabel(/Bot plays Thorn/).check();
+  const mine = (await openSheet(b, 'party')).locator('.chc', { hasText: 'Thorn' });
+  await mine.getByRole('button', { name: 'Let a bot play' }).click();
   await until(page, () => Object.values(window.__pdTable.view().game.cards).some(c => c.bot && !c.seat));
-  await b.getByLabel(/Bot plays Thorn/).uncheck();
+  await mine.getByRole('button', { name: 'Play it yourself' }).click();
   await until(page, () => !Object.values(window.__pdTable.view().game.cards).some(c => c.bot));
 });
 
-test('a player shares a character; the DM adds it to the party as a bot; a public one offers itself on joining', async ({ app, page, context }) => {
+test('a player lends a character; the DM adds it to the party; a public one offers itself on joining', async ({ app, page, context }) => {
   const b = await twoPlayers(app, page, context);
   await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
   const nm = await b.evaluate(async () => { const i = await window.__pd.randomCharacter(); return window.__pd.bag.characters.find(c => c.id === i).name; });
   await b.evaluate(() => window.__pdTable.emit('state'));
-  await openBag(b);
-  await b.locator('#tabledrawer details.mychars summary').click();
+  const theirs = await openSheet(b, 'party');
+  await theirs.locator('details.pshare summary').click();
   await b.getByLabel(`Offer ${nm} to tables`, { exact: true }).check();
   await until(b, () => Object.keys(window.__pdTable.view().game.pool).length === 1); await b.evaluate(() => window.__pdTable.emit('state'));
-  await expect(b.getByLabel(`Offer ${nm} to tables`, { exact: true })).toBeVisible();   // the tick redraws the table; Sharing stays open (owner, 2026-12-22)
+  await expect(b.getByLabel(`Offer ${nm} to tables`, { exact: true })).toBeVisible();   // the tick redraws the table; the fold stays open (owner, 2026-12-22)
   await until(page, () => Object.keys(window.__pdTable.view().game.pool).length === 1);
-  await openBag(page);
-  await page.locator('#tabledrawer [data-offer] [data-bag-add]').first().click();
-  await until(page, () => Object.values(window.__pdTable.view().game.cards).some(c => c.seat && c.bot));
+  const sheet = await openSheet(page, 'party'); await sheet.getByRole('button', { name: 'Add from my characters' }).click();
+  await sheet.locator(`[data-pick="${nm}"]`).getByRole('button', { name: 'Add', exact: true }).click();
+  await until(page, () => Object.values(window.__pdTable.view().game.cards).some(c => c.seat));
   // public: the flag makes a character offer itself without a click
   await b.evaluate(async () => { const i = await window.__pd.randomCharacter(); window.__pd.setPublic(i, true); });
   await until(page, () => Object.keys(window.__pdTable.view().game.pool).length === 2);
