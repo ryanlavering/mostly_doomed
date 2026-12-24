@@ -54,11 +54,15 @@ const hueOf = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charC
 import { host } from '../table/host.js';
 import { lockBonus, cleanDc, dcAt, lockPart, lockStep, LOCK_STEP_KEY } from '../table/locks.js';
 import { entryPart, MAX_ENTRIES, wayDir } from './entries.js';
+import { featPart } from './features.js';
+import { openFeats, featsOn } from '../table/feats.js';
 import { drawWay } from './waymark.js';
 import { deadTag } from '../table/dead.js';
 import { openBodies, atBody } from '../table/bodies.js';
 import { bodyRule } from '../table/allow.js';
 /** PD-469: where a monster fell. */
+/** MD-24: a thing in the room: a small cream star, unlike cover (squares), tokens (discs) and prizes (diamonds); hollow and violet while only the DM knows of it. */
+function drawFeat(x, f, C, hidden) { const R = Math.max(5, C * .36), cx = f.x * C + C / 2, cy = f.y * C + C / 2; x.save(); x.beginPath(); for (let i = 0; i < 8; i++) { const r = i % 2 ? R * .38 : R, a = i * Math.PI / 4; x.lineTo(cx + r * Math.sin(a), cy - r * Math.cos(a)); } x.closePath(); x.lineJoin = 'round'; x.lineWidth = Math.max(1.5, C * .07); if (hidden) x.strokeStyle = '#c9a0ff'; else { x.strokeStyle = '#1a1206'; x.stroke(); x.fillStyle = '#fff3d6'; x.fill(); } if (hidden) x.stroke(); x.restore(); }
 function drawBody(x, b, C) { const n = b.sz * C, cx = b.x * C + n / 2, cy = b.y * C + n / 2, r = C * .2; x.save(); x.globalAlpha = b.done ? .35 : .9; x.lineCap = 'round'; for (const [w, c] of [[C * .16, '#000'], [C * .08, '#cfc6b0']]) { x.lineWidth = w; x.strokeStyle = c; x.beginPath(); x.moveTo(cx - r, cy - r); x.lineTo(cx + r, cy + r); x.moveTo(cx + r, cy - r); x.lineTo(cx - r, cy + r); x.stroke(); } x.restore(); }
 const keyName = (g, key) => key[0] === 'c' ? (((Object.values(g.cards).find(c => c.card.cid === key.slice(2)) || {}).card || {}).name || '?') + deadTag(g, key) : key.slice(2);
 const tokenFor = (g, key) => key[0] === 'c' ? (Object.values(g.cards).find(c => c.card.cid === key.slice(2)) || {}).token : g.tokens[key];
@@ -109,13 +113,13 @@ export function putRawLocal(t, raw) { try { if (raw) localStorage.setItem(lsKey(
 export function clearLocal(t) { setEdit(t, null); try { localStorage.removeItem(lsKey(t)); } catch {} st.local = null; st.localSig = ''; }
 /** The private initiative of hidden monsters, for one fight: {n: the fight, rolls: {key: {total, acted: the last round it acted in}}} (PD-348.23). */
 const lurkPart = j => j.lurk && typeof j.lurk === 'object' && j.lurk.rolls && typeof j.lurk.rolls === 'object' ? { lurk: { n: j.lurk.n | 0, rolls: j.lurk.rolls } } : {};
-export function loadLocal(t) { try { const j = JSON.parse(localStorage.getItem(lsKey(t))); if (j && j.enc) { const m = decode(j.enc); if (m) return { ...m, unrevealed: j.unrevealed || [], secret: j.secret || [], label: j.label || '', bg: j.bg || null, staged: j.staged || {}, loot: Array.isArray(j.loot) ? j.loot : [], hiddenRows: Array.isArray(j.hiddenRows) ? j.hiddenRows : [], autoPlaced: Array.isArray(j.autoPlaced) ? j.autoPlaced : [], losSeen: Array.isArray(j.losSeen) ? j.losSeen : [], ...lurkPart(j), ...lockPart(j), ...entryPart(j), ...moodPart(j), ...draftPart(j) }; } } catch {} return null; }
-function saveLocal(t, m) { try { localStorage.setItem(lsKey(t), JSON.stringify({ enc: encode(m), unrevealed: m.unrevealed, secret: m.secret, label: m.label, bg: m.bg || null, staged: m.staged || {}, loot: m.loot || [], hiddenRows: m.hiddenRows || [], autoPlaced: m.autoPlaced || [], losSeen: m.losSeen || [], ...lurkPart(m), ...lockPart(m), ...entryPart(m), ...moodPart(m), ...draftPart(m) })); } catch {} }
+export function loadLocal(t) { try { const j = JSON.parse(localStorage.getItem(lsKey(t))); if (j && j.enc) { const m = decode(j.enc); if (m) return { ...m, unrevealed: j.unrevealed || [], secret: j.secret || [], label: j.label || '', bg: j.bg || null, staged: j.staged || {}, loot: Array.isArray(j.loot) ? j.loot : [], hiddenRows: Array.isArray(j.hiddenRows) ? j.hiddenRows : [], autoPlaced: Array.isArray(j.autoPlaced) ? j.autoPlaced : [], losSeen: Array.isArray(j.losSeen) ? j.losSeen : [], ...lurkPart(j), ...lockPart(j), ...entryPart(j), ...moodPart(j), ...featPart(j, m), ...draftPart(j) }; } } catch {} return null; }
+function saveLocal(t, m) { try { localStorage.setItem(lsKey(t), JSON.stringify({ enc: encode(m), unrevealed: m.unrevealed, secret: m.secret, label: m.label, bg: m.bg || null, staged: m.staged || {}, loot: m.loot || [], hiddenRows: m.hiddenRows || [], autoPlaced: m.autoPlaced || [], losSeen: m.losSeen || [], ...lurkPart(m), ...lockPart(m), ...entryPart(m), ...moodPart(m), ...featPart(m), ...draftPart(m) })); } catch {} }
 const HAND_RULES = ['md.table.los', 'md.table.automon', 'md.table.showmon', LOCK_STEP_KEY];   // reveal by sight, monster autopilot, monsters shown: the table's, though each device keeps them (P29-1)
 /** The DM's whole local map record (cells, fog, secret doors, hidden tokens and rewards, picture hash) and how the table is run, for a DM handoff, or null. */
 export function exportLocal(t) { try { if (st.local) saveLocal(t, st.local); const j = JSON.parse(localStorage.getItem(lsKey(t))); return j && j.enc ? { ...j, rules: Object.fromEntries(HAND_RULES.map(k => [k, localStorage.getItem(k)])) } : null; } catch { return null; } }
 /** A new DM adopts the previous DM's map record; the next poll republishes the projection. */
-export function importLocal(t, j) { if (!j || typeof j.enc !== 'string' || !decode(j.enc)) return; try { localStorage.setItem(lsKey(t), JSON.stringify({ enc: j.enc, unrevealed: Array.isArray(j.unrevealed) ? j.unrevealed : [], secret: Array.isArray(j.secret) ? j.secret : [], label: String(j.label || '').slice(0, 40), bg: j.bg && bgm.validHash(j.bg.hash) ? j.bg : null, staged: j.staged && typeof j.staged === 'object' ? j.staged : {}, hiddenRows: Array.isArray(j.hiddenRows) ? j.hiddenRows.map(x => String(x).slice(0, 40)).slice(0, 60) : [], loot: Array.isArray(j.loot) ? j.loot.slice(0, 60) : [], autoPlaced: Array.isArray(j.autoPlaced) ? j.autoPlaced.filter(x => typeof x === 'string').slice(0, 60) : [], losSeen: Array.isArray(j.losSeen) ? j.losSeen.filter(x => typeof x === 'string').slice(0, 6400) : [], ...lurkPart(j), ...lockPart(j), ...entryPart(j), ...moodPart(j) }));
+export function importLocal(t, j) { if (!j || typeof j.enc !== 'string' || !decode(j.enc)) return; try { localStorage.setItem(lsKey(t), JSON.stringify({ enc: j.enc, unrevealed: Array.isArray(j.unrevealed) ? j.unrevealed : [], secret: Array.isArray(j.secret) ? j.secret : [], label: String(j.label || '').slice(0, 40), bg: j.bg && bgm.validHash(j.bg.hash) ? j.bg : null, staged: j.staged && typeof j.staged === 'object' ? j.staged : {}, hiddenRows: Array.isArray(j.hiddenRows) ? j.hiddenRows.map(x => String(x).slice(0, 40)).slice(0, 60) : [], loot: Array.isArray(j.loot) ? j.loot.slice(0, 60) : [], autoPlaced: Array.isArray(j.autoPlaced) ? j.autoPlaced.filter(x => typeof x === 'string').slice(0, 60) : [], losSeen: Array.isArray(j.losSeen) ? j.losSeen.filter(x => typeof x === 'string').slice(0, 6400) : [], ...lurkPart(j), ...lockPart(j), ...entryPart(j), ...moodPart(j), ...featPart(j, decode(j.enc)) }));
   if (j.rules && typeof j.rules === 'object') for (const k of HAND_RULES) if (k in j.rules) { if (['0', '1'].includes(j.rules[k])) localStorage.setItem(k, j.rules[k]); else localStorage.removeItem(k); } } catch {} st.local = null; st.localSig = ''; st.losSig = ''; }
 /** PD-342 E3: the DM's local map becomes a saved record (a move to the next map); the next poll publishes it. */
 export function loadMapRecord(t, r) { const mm = r && decode(r.enc); if (!mm) return false; st.local = { ...mm, unrevealed: r.unrevealed || [], secret: r.secret || [], label: r.name || r.label || '', bg: null, staged: {}, loot: [], hiddenRows: [], ...lockPart(r), ...entryPart(r), ...moodPart(r) }; saveLocal(t, st.local); st.localSig = ''; return true; }
@@ -195,10 +199,10 @@ export function autoReveal(t, g) {
   saveLocal(t, m); st.localSig = ''; return before - m.unrevealed.length;
 }
 /** PD-342 E2: the DM hides things in the scene (monsters as staged tokens, rewards and captives as hidden loot); they join the board when their cell is revealed. */
-export function hideInScene(t, { monsters = [], loot = [] }) {
+export function hideInScene(t, { monsters = [], loot = [], feats = null }) {   // feats: what stands about, in place of what did
   if (!st.local) st.local = loadLocal(t); const m = st.local; if (!m) return false;
   m.staged = { ...(m.staged || {}) }; for (const q of monsters) { m.staged[q.key] = { x: q.x, y: q.y, sz: q.sz || 1, reach: 5, auto: true };   /* auto: Populate scene may reveal it by itself; a token the DM hid by hand never does */ m.hiddenRows = [...new Set([...(m.hiddenRows || []), q.key.slice(2)])]; }
-  m.loot = [...(m.loot || []), ...loot]; saveLocal(t, m); return true;
+  if (feats) m.feats = feats; m.loot = [...(m.loot || []), ...loot]; saveLocal(t, m); return true;
 }
 /** The enemies leave the place, those nobody has seen too (over.js). */
 export function leaveHidden(t) { if (!st.local) st.local = loadLocal(t); const m = st.local; if (!m) return; m.staged = Object.fromEntries(Object.entries(m.staged || {}).filter(([k]) => k[0] !== 'm')); m.hiddenRows = []; delete m.lurk; st.hint = ''; saveLocal(t, m); }
@@ -253,6 +257,8 @@ export function revealDue(t, g) {
   }
   const left = []; for (const { moved, ...l } of m.loot || []) { if (moved && (!g.enc || (sees && !sees(l.x, l.y, 1)))) { left.push({ ...l, moved }); continue; }   // MD-31: new in a place whose map is known: it shows when somebody sees it
     if (shown(l.x, l.y)) { t.submit('g/loot', l); n++; } else left.push(l); } m.loot = left;
+  if (featsOn(g)) { const on = new Set((g.feats || []).map(f => f.id)), due = (m.feats || []).filter(f => !on.has(f.id) && shown(f.x, f.y));   // MD-24: the DM's record keeps them all; the ones seen before come back without a word
+    for (const again of [true, false]) { const list = due.filter(f => !!f.out === again); if (list.length && t.submit('g/feats', { list: list.map(({ id, x, y, name, text }) => ({ id, x, y, name, text })), again })) { m.feats = m.feats.map(f => list.includes(f) ? { ...f, out: true } : f); n++; } } }
   if (n) saveLocal(t, m); return n;
 }
 /** What the party sees now, as a test on a footprint; null when reveal by sight is off or nobody is on the map. */
@@ -506,6 +512,7 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = false }
   const staged = isDM ? Object.entries(m.staged || {}) : [], tokens = Object.entries(g.pos).filter(([k, p]) => isDM || mine(k) || seen(g.map, p));   // players do not see tokens standing in unknown fog
   /* condition halos (owner request): a ring of coloured arcs per token; fixed colours for the standard conditions, a rotating palette for anything else */
   /* PD-454: layers change what is drawn, and what a tap or a hover finds there, never the rules */
+  const unseenFeats = isDM && featsOn(g) ? (m.feats || []).filter(f => !(g.feats || []).some(o => o.id === f.id)) : [], featNotes = isDM && featsOn(g) ? m.feats || [] : [];
   const L = layersFor(isDM), drawn = key => (m.staged || {})[key] && !g.pos[key] ? L.hidden : L[tokenLayer(key)];
   if (st.sel && !drawn(st.sel)) st.sel = st.dest = null; if (st.peek && !drawn(st.peek)) st.peek = null;
   const condsFor = key => { const cards = Object.values(g.cards), l = [], rows = (g.proj && g.proj.rows) || [];
@@ -530,6 +537,7 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = false }
     if (!E && isDM && L.entries) for (const en of m.entries || []) drawWay(x, en, wayDir(m, en), C, cv.width, cv.height);   // the ways in and out, by name; only the DM's record has them. PD-461: under the tokens
     if (st.from && painter()) { x.fillStyle = '#ffd16699'; for (const p of shapeSet()) x.fillRect(p.x * C + 2, p.y * C + 2, C - 4, C - 4); }
     if (st.sel && st.dest && st.dest.path) { x.fillStyle = '#7cc4ff66'; for (const p of st.dest.path) x.fillRect(p.x * C + 3, p.y * C + 3, C - 6, C - 6); }
+    for (const f of L.rewards ? openFeats(g) : []) drawFeat(x, f, C); for (const f of L.hidden ? unseenFeats : []) drawFeat(x, f, C, true);
     for (const l of L.rewards ? g.loot || [] : []) { const cx = l.x * C + C / 2, cy = l.y * C + C / 2; x.save(); x.fillStyle = l.kind === 'npc' ? '#9ad1ff' : '#ffd166'; x.strokeStyle = '#000'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(cx, cy - C * .32); x.lineTo(cx + C * .28, cy); x.lineTo(cx, cy + C * .32); x.lineTo(cx - C * .28, cy); x.closePath(); x.fill(); x.stroke(); x.fillStyle = '#000'; x.font = `700 ${C * .3}px system-ui`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(l.kind === 'npc' ? 'N' : '$', cx, cy); x.restore(); }
     for (const b of L.rewards && bodyRule(g) !== 'off' ? g.bodies || [] : []) if (seen(g.map, b)) drawBody(x, b, C);   // PD-469: a quiet mark, under the tokens
     mo.note(t, view.game); const HD = haloData(), bars = [], moving = [];   // PD-455: a token is drawn where it has got to, not where the state already has it
@@ -591,7 +599,7 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = false }
     const bag = isDM && host() && host().bag, own = bag && ((bag.init && bag.init.rows) || []).find(r => r.name === key.slice(2));   // the numbers are the DM's; players get the health band they already see in the list
     return { name: key.slice(2), what: own && own.ac ? `AC ${own.ac}` : '', hp: own && own.hp ? `${own.hp.cur}/${own.hp.max} HP` : (row && row.band) || '', state: down ? 'down' : '', conds };
   };
-  const inspect = attachInspect(cv, { signal, at, busy: () => st.painting || !!st.aim, describe: (x, y) => describeCell({ map: m, tokens: tokens.filter(([k]) => drawn(k)), loot: L.rewards ? g.loot || [] : [], info: about, areas: (g.tpl || []).map(a => ({ name: a.spell, save: a.save, dc: a.dc, cells: cellsOf(a, m.w, m.h) })), ...(isDM ? { unrevealed: L.sight ? m.unrevealed : [], secret: L.hidden ? m.secret : [], staged: L.hidden ? staged : [] } : {}) }, x, y) });
+  const inspect = attachInspect(cv, { signal, at, busy: () => st.painting || !!st.aim, describe: (x, y) => describeCell({ map: m, tokens: tokens.filter(([k]) => drawn(k)), loot: L.rewards ? g.loot || [] : [], feats: L.rewards ? openFeats(g) : [], info: about, areas: (g.tpl || []).map(a => ({ name: a.spell, save: a.save, dc: a.dc, cells: cellsOf(a, m.w, m.h) })), ...(isDM ? { unrevealed: L.sight ? m.unrevealed : [], secret: L.hidden ? m.secret : [], staged: L.hidden ? staged : [], featNotes: L.hidden ? featNotes : [] } : {}) }, x, y) });
   /* Two fingers pan and zoom the board and never edit it (PD-348.17). While they are down the canvas is only stretched; the real cell size is set when they lift, because replacing the canvas ends the touch.
      One finger: a paint stroke starts at once and is taken back if a second finger follows; everything else (select, move, place) waits for the finger to lift, so the first finger of a pinch or a scroll does nothing. */
   const pts = new Map(); let two = null, tapE = null;

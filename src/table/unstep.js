@@ -2,7 +2,7 @@
    g.step = {id, by, key, label, before, gone, made, merged, hand}: what the step changed, as it was. Any op that is not in NEUTRAL drops it, so a blow, a door, new ground or the next creature ends the offer. */
 import { tell } from './events.js';
 
-const NEUTRAL = new Set(['g/pause', 'g/raise', 'g/req', 'g/reqdone', 'g/vote', 'g/ask', 'g/vclose', 'g/claim', 'g/claimdone', 'g/share', 'g/unshare', 'g/token', 'g/pop', 'g/idle', 'g/allowset', 'g/decl', 'g/declans', 'g/declx', 'g/proj', 'g/world', 'g/roll', 'g/unroll', 'g/fxdone']);
+const NEUTRAL = new Set(['g/pause', 'g/raise', 'g/req', 'g/reqdone', 'g/vote', 'g/ask', 'g/vclose', 'g/claim', 'g/claimdone', 'g/share', 'g/unshare', 'g/token', 'g/pop', 'g/idle', 'g/allowset', 'g/decl', 'g/declans', 'g/declx', 'g/proj', 'g/world', 'g/roll', 'g/unroll', 'g/fxdone', 'g/feats']);
 const same = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b);
 /** The words for the step `op` made, or '' when it is not one that can be taken back. */
 function labelFor(g, n, op, d) {

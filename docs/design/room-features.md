@@ -2,7 +2,7 @@
 
 Owner, 2026-12-18: maps and rooms have 5 to 10 features the DM describes or the players discover: chests, furniture, wall hangings, a bar; outside graves, trees, wells. Placed with the map, with notes for the DM only and a found / not found state.
 
-Status: step 1 built (`src/map/features.js`, `tests/room-features.spec.mjs`); nothing of it shows in the game yet.
+Status: steps 1 and 2 built (`src/map/features.js`, `src/table/feats.js`, `tests/room-features.spec.mjs`): they stand on the map and come up when seen. Looking one over is step 3.
 
 ## What it is
 
@@ -28,7 +28,7 @@ A feature is a thing on one square with a name ("a cracked altar"), a sentence a
 ## State
 
 - DM's device: `m.feats = [{id, x, y, name, text, dc, hides}]` beside `m.loot`, saved with the place, so coming back finds it as it was left (`journey.js`).
-- Shared: `g.feats = [{id, x, y, name, text, by: {cid: total}, told}]`, only what the party has seen. Ops: `g/feat` (the DM's device puts one on the board), `g/featlook` (a search: who, total), `g/feattold` (what it showed).
+- Shared: `g.feats = [{id, x, y, name, text, by: {cid: total}, told}]`, only what the party has seen. Ops: `g/feats` (the DM's device puts those in sight on the board), `g/featlook` (a search: who, total), `g/feattold` (what it showed).
 - `hides` and `dc` are never sent, and neither is that a search failed because of the DC rather than because there was nothing: both say "nothing more to see".
 - House rule: features on (start value) or off.
 

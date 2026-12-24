@@ -20,6 +20,7 @@ import { reduceResult } from './result.js';
 import { reduceConc, cleanConc } from './conc.js';
 import { reduceTries } from './tries.js';
 import { reduceBodies } from './bodies.js';
+import { reduceFeats } from './feats.js';
 import { cannot, reduceStance, afterSave, standCost, standUp, failsSave, saveLaid, spotted } from './stance.js';
 import { runOf } from './conds.js';
 import { reduceSpells, cleanSpell } from './spells.js';
@@ -73,7 +74,7 @@ export const game = {
     return dm === v.me && typeof this.leaveHandoff === 'function' ? (v.members || []).filter(m => !m.me && m.online).map(m => ({uid: m.uid, name: m.name})) : [];
   },
   dropRefused: true, hostNote: 'The host runs the connection only. The DM role stays where it is; to change the DM use "Hand over the DM role" at the bottom of this panel.',   // a refused op is never published: the log is public (see lib/game_table Table.submit)
-  init: () => ({trail: {at: 0, by: {}}, dm: null, cards: {}, proj: null, projV: 0, feed: [], tokens: {}, reqs: [], claims: [], released: {}, map: null, pos: {}, use: {}, oa: [], tpl: [], pool: {}, loot: [], found: [], exams: [], tries: [], elog: [], events: [], dying: {}, fx: [], dreq: [], dlog: [], enc: null, npcs: {}, bodies: [], award: null, fights: 0, rest: null, clock: null, world: null, vote: null, reacted: {}, conc: [], mode: {move: 'turn', diag: '555', pace: 'normal'}}),
+  init: () => ({trail: {at: 0, by: {}}, dm: null, cards: {}, proj: null, projV: 0, feed: [], tokens: {}, reqs: [], claims: [], released: {}, map: null, pos: {}, use: {}, oa: [], tpl: [], pool: {}, loot: [], found: [], exams: [], tries: [], elog: [], events: [], dying: {}, fx: [], dreq: [], dlog: [], enc: null, npcs: {}, bodies: [], feats: [], award: null, fights: 0, rest: null, clock: null, world: null, vote: null, reacted: {}, conc: [], mode: {move: 'turn', diag: '555', pace: 'normal'}}),
 
   reduce(g, op, ctx) { const done = game.reduceAll(g, op, ctx), out = done !== g && (done.pos !== g.pos || done.map !== g.map) && op.k !== 'g/undo' && houseRule(done, 'peek') === 'once' ? spotted(done) : done, n = noteStep(g, runTrail(g, runClock(g, countQuiet(g, out === g ? g : stamp(out, op), op), op), op), op); return n !== g && ['g/enc', 'g/leave'].includes(op.k) && ((n.decl || []).length || (n.res || []).length) ? {...n, decl: [], res: []} : n; },   // what waited for the DM belongs to the encounter it came from (PD-425)
   reduceAll(g, op, ctx) {
@@ -91,6 +92,8 @@ export const game = {
     if (x !== undefined) return x;
     const bd = reduceBodies(g, op, ctx, {dm: g.dm || ctx.host, owns});   // PD-469
     if (bd !== undefined) return bd;
+    const ft = reduceFeats(g, op, ctx, {dm: g.dm || ctx.host});   // MD-24
+    if (ft !== undefined) return ft;
     const nr = reduceNpc(g, op, ctx, {dm: g.dm || ctx.host, owns, active: activeKey, free: openCell});   // PD-363
     if (nr !== undefined) return nr !== g && op.k === 'g/npc' ? afterChange(nr) : nr;
     const rs = reduceRest(g, op, ctx, {dm: g.dm || ctx.host});   // PD-361
@@ -305,7 +308,7 @@ export const game = {
         const m = a === dm && decode(d.enc);
         const b = d.bg && typeof d.bg.hash === 'string' && /^[0-9a-f]{32}$/.test(d.bg.hash) ? {hash: d.bg.hash, w: Math.min(4000, Math.max(1, d.bg.w | 0)), h: Math.min(4000, Math.max(1, d.bg.h | 0))} : null;   // the image itself is never an op (whispered, 5.2e)
         const pos = m ? Object.fromEntries(Object.entries(g.pos).filter(([, p]) => stands(m, p.x, p.y, p.sz))) : g.pos;   // a new map drops tokens that no longer stand on open floor; fog does not count (Hide all keeps them)
-        return m ? {...g, pos, ...(d.fresh === true ? {bodies: []} : {}), oa: g.oa.filter(o => pos[o.mover] && pos[o.reactor]), map: {...m, label: String(d.label || '').slice(0, 40), ...(b ? {bg: b} : {}), ...(d.sight === true ? {sight: true} : {}), ...moodPart(d)}} : g;   // sight: the party sees by line of sight, so what is out of view is drawn dimmer (PD-348.23)
+        return m ? {...g, pos, ...(d.fresh === true ? {bodies: [], feats: []} : {}), oa: g.oa.filter(o => pos[o.mover] && pos[o.reactor]), map: {...m, label: String(d.label || '').slice(0, 40), ...(b ? {bg: b} : {}), ...(d.sight === true ? {sight: true} : {}), ...moodPart(d)}} : g;   // sight: the party sees by line of sight, so what is out of view is drawn dimmer (PD-348.23)
       }
       case 'g/restore': {   // PD-348.10: the DM puts the public layer back to a snapshot (design: docs/design/encounter-snapshots.md). Validated like g/map and g/place; a bad payload changes nothing
         const p = d.pub, arr = (v, n) => Array.isArray(v) ? v.slice(-n) : [], obj = v => isObj(v) ? v : {};
@@ -320,9 +323,9 @@ export const game = {
         const back = obj(d.undo), undo = isObj(d.undo) && Array.isArray(back.ids);
         if (undo) {   // PD-464: one step back: the log keeps the line, struck through; what was asked or answered since stays as it is
           const {step: _s, ...rest} = g;
-          return tell({...rest, map: m ? {...m, label: String(p.map.label || '').slice(0, 40), ...(b ? {bg: b} : {})} : null, pos, enc: e, loot: arr(p.loot, 20), found: arr(p.found, 40), bodies: arr(p.bodies, 40), tpl: arr(p.tpl, 10), oa: arr(p.oa, 20), reacted: obj(p.reacted), use: obj(p.use), dying: obj(p.dying), npcs: obj(p.npcs), conc: cleanConc(p.conc), clock: cleanClock(p.clock) || g.clock || null, award: isObj(back.award) ? back.award : null, fx: [], hits: [], walks: [], strikes: [], decl: [], res: [], dreq: [], events: (g.events || []).map(x => back.ids.includes(x.id) ? {...x, gone: true} : x), undone: {id: op.a + ':' + op.s}}, null, {k: 'back', w: `Taken back: ${String(back.label || 'the last step').slice(0, 60)}`});
+          return tell({...rest, map: m ? {...m, label: String(p.map.label || '').slice(0, 40), ...(b ? {bg: b} : {})} : null, pos, enc: e, loot: arr(p.loot, 20), found: arr(p.found, 40), bodies: arr(p.bodies, 40), feats: arr(p.feats, 20), tpl: arr(p.tpl, 10), oa: arr(p.oa, 20), reacted: obj(p.reacted), use: obj(p.use), dying: obj(p.dying), npcs: obj(p.npcs), conc: cleanConc(p.conc), clock: cleanClock(p.clock) || g.clock || null, award: isObj(back.award) ? back.award : null, fx: [], hits: [], walks: [], strikes: [], decl: [], res: [], dreq: [], events: (g.events || []).map(x => back.ids.includes(x.id) ? {...x, gone: true} : x), undone: {id: op.a + ':' + op.s}}, null, {k: 'back', w: `Taken back: ${String(back.label || 'the last step').slice(0, 60)}`});
         }
-        return {...g, map: m ? {...m, label: String(p.map.label || '').slice(0, 40), ...(b ? {bg: b} : {})} : null, pos, enc: e, loot: arr(p.loot, 20), found: arr(p.found, 40), bodies: arr(p.bodies, 40), tpl: arr(p.tpl, 10), oa: arr(p.oa, 20), reacted: obj(p.reacted), use: obj(p.use), mode: {move: mv, diag: dg, pace}, fx: [], hits: [], walks: [], strikes: [], decl: [], res: [], dreq: [], dlog: [], reqs: [], exams: [], tries: [], elog: [], events: [{k: 'back', r: 0, tn: 0, w: `Back to ${String(d.label || 'an earlier moment').slice(0, 60)}`}], npcs: obj(p.npcs), clock: cleanClock(p.clock) || g.clock || null, award: null, rest: null, dying: obj(p.dying), conc: cleanConc(p.conc), restored: {label: String(d.label || 'an earlier moment').slice(0, 60), at: op.s}};
+        return {...g, map: m ? {...m, label: String(p.map.label || '').slice(0, 40), ...(b ? {bg: b} : {})} : null, pos, enc: e, loot: arr(p.loot, 20), found: arr(p.found, 40), bodies: arr(p.bodies, 40), feats: arr(p.feats, 20), tpl: arr(p.tpl, 10), oa: arr(p.oa, 20), reacted: obj(p.reacted), use: obj(p.use), mode: {move: mv, diag: dg, pace}, fx: [], hits: [], walks: [], strikes: [], decl: [], res: [], dreq: [], dlog: [], reqs: [], exams: [], tries: [], elog: [], events: [{k: 'back', r: 0, tn: 0, w: `Back to ${String(d.label || 'an earlier moment').slice(0, 60)}`}], npcs: obj(p.npcs), clock: cleanClock(p.clock) || g.clock || null, award: null, rest: null, dying: obj(p.dying), conc: cleanConc(p.conc), restored: {label: String(d.label || 'an earlier moment').slice(0, 60), at: op.s}};
       }
       case 'g/mode': {
         if (a !== dm) return g;

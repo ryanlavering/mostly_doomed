@@ -10,7 +10,8 @@ import { hpControl, hpOf, hpBar } from './hppane.js';
 import { healNow, rollDice, entryOf } from './botrun.js';
 import { askCheck } from './triespane.js';
 import { askFirst, offWhy } from './allowpane.js';
-import { toughNow, toughBelow } from './tough.js';
+import { toughNow, toughBelow, toughMode } from './tough.js';
+import { featuresFor } from '../map/features.js';
 import { ruleOf, bodyRule } from './allow.js';
 import { stanceWords, stanceOf } from './stance.js';
 import { TABLE_CONDS, marksOn } from './conds.js';
@@ -22,7 +23,7 @@ import { sheetName } from './sheetlink.js';
 import { withIcon } from './classicon.js';
 import { unpopulate, mapMonsters, lurkers } from '../map/mappane.js';
 import { endEncounter, startEncounter } from './snapctl.js';
-import { pickMonsters, place, rewardSpot, rewardFor, entrySpots, startSpots, layScene, xpOf, crNum } from '../map/scene.js';
+import { pickMonsters, place, rewardSpot, rewardFor, entrySpots, startSpots, layScene, xpOf, crNum, TOUGH } from '../map/scene.js';
 import { entryFor, tableOf, poolFor, landBound } from '../map/scenetables.js';
 import { setHiddenCaptive, hideInScene, loadMapRecord, reopenMap, lightAt, sightOn, setSight, darken, loadLocal, enterDark, lightWayIn } from '../map/mappane.js';
 import { fits } from '../map/path.js';
@@ -59,6 +60,7 @@ const SIZE = {Tiny: 1, Small: 1, Medium: 1, Large: 2, Huge: 3, Gargantuan: 4};
 const realMap = t => { const m = loadLocal(t); return m && { ...m, cells: m.cells.map((c, i) => (m.secret || []).includes((i % m.w) + ',' + Math.floor(i / m.w)) ? 's' : c) }; };
 const BUSY = ['ambush', 'nest', 'two-groups'].map(id => 1 + tableOf('trouble').list.findIndex(x => x.id === id));   // what is up when new ones have moved in
 const recent = [];   // names picked lately: the next Populate steers away from them
+const DANGER = Object.keys(TOUGH);
 export function populate(t, g, pd, rng = Math.random, scene = null, moved = false) {   // moved: into a place the party knows (MD-31): one level easier, a lesser prize, no captive, and the place stays as they left it
   // scene: the rolls of the scene tables (PD-450)
   const party = Object.keys(g.pos).filter(k => k[0] === 'c'); if (!party.length || !g.map) return 'Place at least one character on the map first.';
@@ -80,7 +82,8 @@ export function populate(t, g, pd, rng = Math.random, scene = null, moved = fals
   const cap = laid ? laid.npc : rng() < 0.5 ? place(map, [{}], start, rng, { taken: used.concat(r ? [r] : []), minFar: 4 })[0] : null;   // sometimes a captive lies unconscious somewhere along the way
   if (cap) { const [nm, fights] = CAPTIVES[Math.floor(rng() * CAPTIVES.length)], as = laid && laid.npc.hurt ? FOUND_AS[1 + Math.floor(rng() * 2)] : FOUND_AS[Math.floor(rng() * FOUND_AS.length)], max = statsOf({ fights }).hp, cur = as[2](max); loot.push({ id: 'captive', x: cap.x, y: cap.y, kind: 'npc', label: `${nm} (${as[1]} captive)`, awake: cur > 0, fights, hp: { cur, max } }); }
   if (moved) { const had = [...(loadLocal(t).loot || []), ...(g.loot || [])].some(l => l.id === 'reward'); hideInScene(t, { monsters: hidden, loot: r && !had ? [{ id: 'reward', x: r.x, y: r.y, kind: 'loot', label: entryFor('prize', scene).less, moved: true }] : [] }); setSight(true); return ''; }
-  hideInScene(t, { monsters: hidden, loot }); setSight(true); darken(t);   // the scene starts dark: the party sees by line of sight
+  const feats = scene ? featuresFor({ map: real || map, place: entryFor('place', scene).id, rng, danger: DANGER.indexOf(toughMode()) * 5 / (DANGER.length - 1), taken: loot }) : [];   // MD-24: what stands about; what one hides is for this device alone
+  hideInScene(t, { monsters: hidden, loot, feats }); setSight(true); darken(t);   // the scene starts dark: the party sees by line of sight
   return `Hid ${rows.length} monster${rows.length === 1 ? '' : 's'} (${Object.entries(counts).map(([n, c]) => c + ' ' + n).join(', ')}); they appear when their cell is revealed.${r ? ` Reward: ${what} at ${r.x},${r.y}, the spot farthest from the party.` : ''}${cap ? ` A captive lies at ${cap.x},${cap.y}.` : ''}`;
 }
 

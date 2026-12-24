@@ -166,6 +166,21 @@ export const FEATURES = {
 export const OUTSIDE = ['street-market', 'forest', 'desert', 'swamp', 'coast'];
 export const skillFor = place => OUTSIDE.includes(place) ? 'perception' : 'investigation';
 
+/** The most a map holds. */
+export const FEATS_MAX = 20;
+const str = (v, n) => typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, n) : '';
+/** What everybody may know of one, checked: {id, x, y, name, text}; null when it is no feature of that map. */
+export function plainFeat(f, m) {
+  if (!f || typeof f !== 'object') return null; const id = str(f.id, 20), name = str(f.name, 40), at = (v, n) => Number.isInteger(v) && v >= 0 && v < n;
+  return id && name && at(f.x, m.w) && at(f.y, m.h) ? { id, x: f.x, y: f.y, name, text: str(f.text, 140) } : null;
+}
+/** The part of the DM's record of a map that holds them, whole and checked (`out`: the party has seen it); nothing when there are none. */
+export function featPart(j, m = j) {
+  const list = (Array.isArray(j && j.feats) ? j.feats : []).slice(0, FEATS_MAX).map(f => { const p = plainFeat(f, m); if (!p) return null; const h = f.hides && typeof f.hides === 'object' ? f.hides : null;
+    return { ...p, dc: Math.max(5, Math.min(25, f.dc | 0)), ...(h ? { hides: { text: str(h.text, 160), ...(h.loot ? { loot: str(h.loot, 60) } : {}), ...(/^\d+,\d+$/.test(h.door) ? { door: h.door } : {}) } } : {}), ...(f.out === true ? { out: true } : {}) }; }).filter(Boolean);
+  return list.length ? { feats: list } : {};
+}
+
 const LEAST = 2, MOST = 10, PER = 60;
 /** How many for that much floor. */
 export const countFor = floor => Math.max(LEAST, Math.min(MOST, Math.round(floor / PER)));
