@@ -16,6 +16,7 @@ import { dmCall } from './allow.js';
 import { areaFor } from './burst.js';
 import { newMem, freeMove, exploreWho, bodyPlan } from './botfree.js';
 import { openBodies, searchWhy } from './bodies.js';
+import { powerWhy, soakOf, boost, boostSave } from './powers.js';
 import { openFeats, lookWhy, lookSkill } from './feats.js';
 import { sweepPlan, rallyPlan, walkTo, SEEN_ENOUGH, LAST_MOVES } from './sweep.js';
 import { activeKey, isMonsterKey, tidOf, settled, combatants, isOut, reactionSpent, isLost } from './encounter.js';
@@ -51,7 +52,7 @@ export function meOf(g, key, pd) {
   const at = (pd.attacksOf(cid) || []).map(a => ({ ...a, range: a.range || (a.ranged ? 60 : 0) }));
   const cls = String(card.cls || (ch && ch.class) || ''), ranged = at.some(a => a.ranged);
   const hf = pd.healFor ? pd.healFor(cid) : { kind: 'standin' }, supports = SUPPORT.test(cls) && (hf.kind === 'slot' ? hf.left > 0 : hf.kind === 'standin' && (healUses[key] || 0) < 3), potion = !!(pd.hasPotion && pd.hasPotion(cid)), word = SUPPORT.test(cls) && hf.kind === 'slot' && hf.left > 0 && pd.castWord ? { range: 60 } : null;
-  return { key, potion, word, heal: supports ? { key: 'cure', range: 5, kind: hf.kind } : null, hp: ch && ch.hp ? ch.hp.cur : card.hp ? card.hp.cur : 10, maxHp: ch && ch.hp ? ch.hp.max : card.hp ? card.hp.max : 10, speed: Math.max(0, (card.speed || 30) - slowed(g, key)), stance: SUPPORT.test(cls) ? 'stick' : RANGED.test(cls) ? 'trail' : 'lead', hands: pd.handsOf ? pd.handsOf(cid) || [] : [], role: SUPPORT.test(cls) ? 'support' : RANGED.test(cls) && ranged ? 'ranged' : 'melee', attacks: at.length ? at : [{ key: 'improv', label: 'Improvised attack', reach: 5, bonus: 4 + Math.floor(((card.level || 1) - 1) / 4), dmg: '1d8+2' }] };
+  return { key, potion, word, powers: pd.powersOf ? pd.powersOf(cid) : [], heal: supports ? { key: 'cure', range: 5, kind: hf.kind } : null, hp: ch && ch.hp ? ch.hp.cur : card.hp ? card.hp.cur : 10, maxHp: ch && ch.hp ? ch.hp.max : card.hp ? card.hp.max : 10, speed: Math.max(0, (card.speed || 30) - slowed(g, key)), stance: SUPPORT.test(cls) ? 'stick' : RANGED.test(cls) ? 'trail' : 'lead', hands: pd.handsOf ? pd.handsOf(cid) || [] : [], role: SUPPORT.test(cls) ? 'support' : RANGED.test(cls) && ranged ? 'ranged' : 'melee', attacks: at.length ? at : [{ key: 'improv', label: 'Improvised attack', reach: 5, bonus: 4 + Math.floor(((card.level || 1) - 1) / 4), dmg: '1d8+2' }] };
 }
 
 const hpFractions = (g, pd) => { const f = {}; for (const r of (pd.bag.init || {}).rows || []) if (r.hp && r.hp.max) f['m:' + r.name] = r.hp.cur / r.hp.max; for (const [k, n] of Object.entries(g.npcs || {})) f[k] = n.hp.cur / n.hp.max; for (const c of Object.values(g.cards)) if (!c.away && c.card.hp && c.card.hp.max) f['c:' + c.card.cid] = c.card.hp.cur / c.card.hp.max; for (const c of Object.values(g.cards)) if (c.bot) { const ch = (pd.bag.characters || []).find(x => x.id === c.card.cid); if (ch && ch.hp) f['c:' + c.card.cid] = ch.hp.cur / ch.hp.max; } return f; };
@@ -190,6 +191,16 @@ export function healNow(t, g, key, target, n, pd, head, detail, say, isDM) {
   if (resultOn(t.view().game, key, isDM) && t.submit('g/res', { kind: 'heal', key, target, n, head, detail })) return;
   applyEffect(t, g, target, { heal: n }, pd, head + detail, say, isDM, key);
 }
+/** MD-28: use a class feature: spent on the sheet here, told and paid for at the table. Returns why not, or ''. `n` = the HP out of a healing pool. */
+export function doPower(t, g, key, p, { on = key, n = 1, pd, isDM, rng = Math.random, say = () => {} }) {
+  const why = powerWhy(g, key, p); if (why) return why;
+  const nm = k => k[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {}).card || {}).name || '?' : k.slice(2), touch = p.kind === 'touch', pay = touch ? Math.max(1, Math.min(p.left, n)) : 1;
+  if (!(pd.usePower(key.slice(2), p.id, pay) || {}).ok) return 'That cannot be used now.';
+  t.submit('g/power', { key, kind: p.kind, name: p.name, ...(p.kind === 'die' || touch ? { on } : {}), ...(p.die ? { die: p.die } : {}) });
+  if (touch) healNow(t, g, key, on, pay, pd, `${nm(key)} lays hands on ${on === key ? 'themselves' : nm(on)}`, ` for ${pay}`, say, isDM);
+  if (p.kind === 'heal') { const got = rollDice(p.dice, rng); healNow(t, g, key, key, got, pd, `${nm(key)} finds a second wind`, ` for ${got}`, say, isDM); }
+  return '';
+}
 /** Play one bot turn. Returns the list of notes for the DM strip. Safe to call once per turn (the caller guards). */
 const throwing = new Set();   // PD-436: turns waiting for dice to land on the mat
 /** Runs a turn straight through; it only waits (and returns a promise) where dice are really thrown. */
@@ -246,7 +257,8 @@ function* turnSteps(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, st
       diced = false; if (real) { awaitDice(key); strike(); }   // the token shakes as long as the dice do
       if (key[0] === 'c' && at.damageKey) { const tid = tidOf(g), r = yield* roll(at.key, adv || dis ? { adv, dis, why } : {}); if (real && tidOf(g) !== tid) { dice(); return; } total = r && r.ok ? r.total : d20(rng) + (at.bonus || 0); nat20 = r && r.nat20; nat1 = r && r.nat1; }
       else { const r1 = d20(rng), r2 = adv === dis ? r1 : d20(rng), n = Math[adv ? 'max' : 'min'](r1, r2); if (adv !== dis) two = `; d20: ${r1} and ${r2}`; total = n + (at.bonus || 0); nat20 = n === 20; nat1 = n === 1; }
-      const cov = coverFor(g, key, pos, s.target), hit = nat20 || (!nat1 && total >= ac + cov.ac);
+      const cov = coverFor(g, key, pos, s.target); if (!nat20 && !nat1) total += boost(t, key, ac + cov.ac - total, rng);   // MD-28: an inspiration die, where it can still make it a hit
+      const hit = nat20 || (!nat1 && total >= ac + cov.ac);
       if (hit && s.target[0] === 'c' && g.dying && g.dying[s.target] && g.pos[s.target] && gap(pos, g.pos[s.target]) <= 5) nat20 = true;   // a hit from next to somebody unconscious is a critical hit (SRD)
       if (hit && condsIn(g, s.target).some(c => c === 'paralyzed' || c === 'unconscious') && g.pos[s.target] && gap(pos, g.pos[s.target]) <= 5) nat20 = true;
       const arm = at.label && at.key !== 'improv' ? ` with ${String(at.label).replace(/\s*\(.*\)$/, '').replace(/ attack$/i, '').slice(0, 24)}${s.off ? ' (off hand)' : ''}` : s.off ? ' (off hand)' : '', how = (s.ready ? ' (readied)' : reaction ? ' (opportunity attack)' : '') + (adv || dis ? ` (${edgeText(edge)}${two})` : ''), behind = cov.ac ? `, which has ${cov.by}` : '';
@@ -260,9 +272,9 @@ function* turnSteps(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, st
       if (at.flat) dmg = at.flat;   // an unarmed strike: 1 + Strength, no dice (run 16, 027)
       else if (key[0] === 'c' && at.damageKey) { const tid = tidOf(g), r = yield* roll(at.damageKey, { ...(isMonsterKey(key) || !/^dmg:/.test(at.damageKey) ? {} : { offhand: !!s.off }), ...(nat20 ? { crit: true } : {}) });   // P22-1: the sheet knows of a natural 20, not of a paralyzed target
         if (real && tidOf(g) !== tid) { dice(); return; } dmg = r && r.ok ? r.total : real ? rollDice(nat20 ? critDice(at.dmg) : at.dmg, rng) : 1; } else dmg = rollDice(nat20 ? critDice(at.dmg) : at.dmg, rng);
-      const tt = s.target, res = pd.damageFor && at.type && !isAlly(tt) ? pd.damageFor(isMonsterKey(tt) ? { monster: baseName(tt.slice(2)) } : { cid: tt.slice(2) }, dmg, at.type, at.how) : null;   // resistance, immunity, vulnerability (PD-368)
+      const tt = s.target, res = pd.damageFor && at.type && !isAlly(tt) ? pd.damageFor(isMonsterKey(tt) ? { monster: baseName(tt.slice(2)) } : soakOf(t.view().game, tt), dmg, at.type, at.how) : null;   // resistance, immunity, vulnerability (PD-368)
       const typed = res && res.why ? (res.why === 'immune' ? ` (immune to ${at.type})` : ` (${res.why} to ${at.type}: ${res.why === 'resistant' ? 'half' : 'double'} of ${dmg})`) : ''; if (res) dmg = res.applied; if (res && res.why === 'immune') shrugs.add(kindOf(tt) + '|' + at.type);
-      let extra = 0; const more = [...(at.plus || []), ...tac.plus].map(p => { let n = rollDice(nat20 ? critDice(p.damage) : p.damage, rng); const r = pd.damageFor && !isAlly(tt) ? pd.damageFor(isMonsterKey(tt) ? { monster: baseName(tt.slice(2)) } : { cid: tt.slice(2) }, n, p.type, {}) : null; if (r) n = r.applied; dmg += n; extra += n; return ` plus ${n} ${p.type}${p.why ? ` (${p.why})` : ''}${r && r.why ? ` (${r.why})` : ''}`; }).join(''), base = dmg;   // a dragon's bite burns too (PD-420)
+      let extra = 0; const more = [...(at.plus || []), ...tac.plus].map(p => { let n = rollDice(nat20 ? critDice(p.damage) : p.damage, rng); const r = pd.damageFor && !isAlly(tt) ? pd.damageFor(isMonsterKey(tt) ? { monster: baseName(tt.slice(2)) } : soakOf(t.view().game, tt), n, p.type, {}) : null; if (r) n = r.applied; dmg += n; extra += n; return ` plus ${n} ${p.type}${p.why ? ` (${p.why})` : ''}${r && r.why ? ` (${r.why})` : ''}`; }).join(''), base = dmg;   // a dragon's bite burns too (PD-420)
       if (real) dice();
       Object.assign(x, { crit: !!nat20, n: dmg, detail: more ? `${base - extra}${typed}${more}, ${base} in all` : `${dmg}${typed}` });
       if (!ask()) landHit(t, g, x, pd, isDM, say, { toss, after });
@@ -283,6 +295,14 @@ function* turnSteps(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, st
       const gave = pd.giveAwayPotion(key.slice(2)) || {}; if (!gave.ok) continue;
       t.submit('g/eact', { key, act: 'action' });
       healNow(t, g, key, s.target, rollDice(gave.dice || '2d4+2', rng), pd, `${name(key)} gives ${name(s.target)} a healing potion`, '', say, isDM);
+    } else if (s.t === 'power') {   // MD-28
+      const now = t.view().game, p = (pd.powersOf ? pd.powersOf(key.slice(2)) : []).find(x => x.id === s.power); if (!p || (p.kind === 'again' && !foesOf(now, key).length)) continue;
+      const hp = p.kind === 'touch' && hpNow(now, s.target, pd, t.view().me, isDM), lost = hp ? Math.max(1, hp.max - Math.max(0, hp.cur)) : p.left;
+      if (doPower(t, now, key, p, { on: s.target || key, n: lost, pd, isDM, rng, say })) continue;
+      if (p.kind === 'again') {   // one more action: what is left of the turn is thought through again from here
+        const at = t.view().game, use = (at.use || {})[key], went = use && use.tid === tidOf(at) ? use.ft || 0 : 0, base = meOf(at, key, pd);
+        steps.splice(i + 1, steps.length, ...plan(at, { ...base, speed: Math.max(0, base.speed - went) }, { hp: hpFractions(at, pd), retreat: false, immune: (k, type) => shrugs.has(kindOf(k) + '|' + type) }));
+      }
     } else if (s.t === 'endturn') t.submit('g/endturn', {});
   }
   fleeCheck(t, g, key, all || steps, say, isDM);
@@ -302,8 +322,9 @@ function rollBotSaves(t, g, pd, state, opts) {
   for (const x of g.tpl || []) {
     const k = x.on; if (!k || x.auto || !x.save || k[0] !== 'c' || x.saves[k] !== undefined || !g.pos[k] || !botKey(g, k, false, v.me, isDM) || at[x.id] === 'sent') continue;
     if (Date.now() - (at[x.id] || (at[x.id] = Date.now())) < (opts.delay ?? paceOf(g).start)) continue; at[x.id] = 'sent';
-    Promise.resolve().then(() => pd.rollSave(k.slice(2), x.save, { dc: x.dc, ...(dodgesSave(g, k, x.save) ? { adv: true, why: 'dodging' } : {}) })).then(r => {
-      const now = (t.view().game.tpl || []).find(y => y.id === x.id); if (r && r.ok && typeof r.pass === 'boolean' && now && now.saves[k] === undefined) t.submit('g/tplsave', { id: x.id, key: k, ok: r.pass, n: r.total });
+    Promise.resolve().then(() => pd.rollSave(k.slice(2), x.save, { dc: x.dc, ...(dodgesSave(g, k, x.save) ? { adv: true, why: 'dodging' } : {}) })).then(r0 => {
+      const now = (t.view().game.tpl || []).find(y => y.id === x.id); if (!now || now.saves[k] !== undefined) return;
+      const r = boostSave(t, k, r0, x.dc); if (r && r.ok && typeof r.pass === 'boolean') t.submit('g/tplsave', { id: x.id, key: k, ok: r.pass, n: r.total });
     }).catch(e => console.warn('bot save', e));   // not rolled: the DM marks it by hand, and the turn waits as long as for a person's
   }
 }
@@ -429,8 +450,9 @@ function tendFallen(t, g, pd, state, mine, opts, now, rng, isDM) {
     const hp = hpNow(g, target, pd, t.view().me, isDM); if (hp && hp.cur > 0) return true;   // healed: on their feet in a moment
     const p = g.pos[target], theirs = !!(pd.giveAwayPotion && pd.hasPotion && pd.hasPotion(target.slice(2)));
     for (const key of mine) {
-      const me = meOf(g, key, pd), kind = me.heal ? 'heal' : theirs ? 'theirs' : me.potion && pd.giveAwayPotion ? 'give' : ''; if (!kind && !me.word) continue;
+      const me = meOf(g, key, pd), kind = me.heal ? 'heal' : theirs ? 'theirs' : me.potion && pd.giveAwayPotion ? 'give' : ''; const lay = me.powers && me.powers.find(x => x.kind === 'touch' && x.left > 0); if (!kind && !me.word && !lay) continue;
       const w = kind ? walkTo(g, key, me, p, 1) : null; if (w) ways.push({ target, key, t: kind, w, cost: w.left + (kind === 'heal' ? 0 : 12) });
+      const lw = lay ? walkTo(g, key, me, p, 1) : null; if (lw) ways.push({ target, key, t: 'power', power: lay.id, w: lw, cost: lw.left });   // MD-28
       if (me.word && gap(g.pos[key], p) <= 60 && clear(g.map, g.pos[key], p)) ways.push({ target, key, t: 'word', w: { left: 0, path: [] }, cost: 9 });
     }
   }
@@ -441,7 +463,7 @@ function tendFallen(t, g, pd, state, mine, opts, now, rng, isDM) {
   s.tries[target] = (s.tries[target] || 0) + 1; s.next = now + (opts.exploreAfter ?? 1200) * waitK(g);
   const nm = k => ((entryOf(g, k) || [0, { card: {} }])[1].card || {}).name || 'Someone', say = (n, ev) => (opts.say || (() => {}))(n, false, ev);
   if (best.t === 'theirs') { const gave = pd.giveAwayPotion(target.slice(2)) || {}; if (gave.ok) healNow(t, g, key, target, rollDice(gave.dice || '2d4+2', rng), pd, `${nm(key)} gives ${nm(target)} the potion from their own pack`, '', say, isDM); return true; }
-  playTurn(t, g, key, pd, { rng, say: opts.say, steps: [{ t: best.t, target }] }); return true;
+  playTurn(t, g, key, pd, { rng, say: opts.say, steps: [{ t: best.t, target, ...(best.power ? { power: best.power } : {}) }] }); return true;
 }
 /** MD-40: one round of the search after a fight: all go at once. Whatever one of them finds brings the rest there, then they fan out again. */
 function tickSweep(t, g, pd, state, mine, opts, now) {

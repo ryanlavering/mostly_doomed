@@ -26,6 +26,7 @@ const POLICY = {
   bodies: ['keep', 'new'], feats: ['keep', 'new'], loot: ['keep', 'any'], proj: ['any', 'any'], projV: ['any', 'any'], reqs: ['any', 'any'], claims: ['any', 'any'], released: ['any', 'any'], dreq: ['any', 'any'], rest: ['any', 'any'], clock: ['any', 'keep'], world: ['keep', 'keep'], vote: ['any', 'any'], halt: ['any', 'any'], hands: ['any', 'any'], quiet: ['any', 'any'], restored: ['any', 'any'],
   walks: ['any', 'any'], strikes: ['any', 'any'],   // PD-455: only for drawing; a device plays each once
   allow: ['keep', 'keep'], decl: ['new', 'new'], res: ['new', 'new'],
+  boons: ['any', 'any'],   // MD-28: a rage goes on until the sheet has put it down (tickPowers); an inspiration die is dropped (table-powers)
   conc: ['any', 'new'],   // MD-35: a concentration save still to be made
   step: ['new', 'new'], undone: ['any', 'any'],   // PD-464: the Undo; a new fight or map drops the step
 };

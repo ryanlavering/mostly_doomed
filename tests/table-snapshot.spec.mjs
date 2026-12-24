@@ -69,7 +69,7 @@ test('restored tokens that no longer stand on the restored map are dropped', () 
 
 test('the public layer never carries DM-only data, and the store keeps one initial, one final and a ring of snaps', () => {
   const g = table();
-  expect(Object.keys(pubOf(g)).sort()).toEqual(['bodies', 'clock', 'conc', 'dying', 'enc', 'feats', 'found', 'loot', 'map', 'mode', 'npcs', 'oa', 'pos', 'reacted', 'tpl', 'use']);
+  expect(Object.keys(pubOf(g)).sort()).toEqual(['bodies', 'boons', 'clock', 'conc', 'dying', 'enc', 'feats', 'found', 'loot', 'map', 'mode', 'npcs', 'oa', 'pos', 'reacted', 'tpl', 'use']);
   let s = null;
   s = addSnap(s, capture(g, { kind: 'initial', label: 'a' })); s = addSnap(s, capture(g, { kind: 'initial', label: 'b' })); s = addSnap(s, capture(g, { kind: 'final' }));
   for (let i = 0; i < SNAP_MAX + 4; i++) s = addSnap(s, capture(g, { kind: 'snap', now: i }));

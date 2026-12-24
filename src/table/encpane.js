@@ -18,6 +18,8 @@ import { prizeOf, anyPrize } from '../map/treasure.js';
 import { ruleOf, bodyRule } from './allow.js';
 import { stanceWords, stanceOf } from './stance.js';
 import { TABLE_CONDS, marksOn } from './conds.js';
+import { powerWhy, powerTargets } from './powers.js';
+import { usePower } from './powerpane.js';
 import { takeRest } from './restpane.js';
 import { takeXp } from './xppane.js';
 import { FOUND_AS, statsOf, vitals, vitalWords, isDead } from './npc.js';
@@ -196,6 +198,12 @@ export function renderEnc({ table: t, g, me, isDM, $ }) {
     const say = (text, ev) => isDM ? t.submit('g/elog', { text, ...(ev !== undefined ? { ev } : {}) }) : t.submit('g/roll', { roll: { label: text.slice(0, 60), notation: 'bot', total: 0, faces: [], detail: text.slice(0, 120) } });
     return $('button', { class: 'small', 'data-give': to, title: `From ${who(from)}, who is next to them`, onclick: () => askFirst(t, { type: 'aid', key: from, text: `${who(from)}: give ${who(to)} a potion` }, () => { const gave = pd.giveAwayPotion(from.slice(2)) || {}; if (!gave.ok) return; const n = rollDice(gave.dice || '2d4+2'); healNow(t, t.view().game, from, to, n, pd, `${who(from)} gives ${who(to)} a healing potion`, ` (${n} HP)`, say, isDM); t.emit('state'); }) }, `Potion from ${who(from)}`);
   };
+  const lay = to => {   // MD-28: Lay on Hands between fights, from whoever is next to them (or for oneself)
+    const pd = host(), hp = hpOf(g, to, pd, me, isDM); if (e.phase !== 'free' || !pd || !pd.powersOf || !hp || hp.cur >= hp.max || ((g.dying || {})[to] || {}).st === 'dead') return null;
+    let p = null; const from = mineTok.find(k => { p = k[0] === 'c' && !isOut(g, k) && pd.powersOf(k.slice(2)).find(x => x.kind === 'touch'); return p && !powerWhy(g, k, p) && powerTargets(g, k, p).some(x => x.k === to); }); if (!from) return null;
+    const n = Math.min(p.left, hp.max - Math.max(0, hp.cur)), say = (text, ev) => t.submit('g/elog', { key: from, text, ...(ev !== undefined ? { ev } : {}) });
+    return $('button', { class: 'small', 'data-lay': to, onclick: () => usePower({ t, key: from, p, on: to, n, pd, isDM, say }) }, `${p.name}${from === to ? '' : ` from ${who(from)}`} (${n} HP)`);
+  };
   const allyRows = e.phase !== 'combat' ? [] : Object.entries(g.npcs || {}).map(([nk, n]) => {   // rescued captives while the fight goes on (PD-363)
     const act = e.order[e.turn], out = !!e.down[nk], mineAct = mineTok.includes(act), next = !n.by && g.pos[nk] && mineAct && Math.max(Math.abs(g.pos[act].x - g.pos[nk].x), Math.abs(g.pos[act].y - g.pos[nk].y)) <= (g.pos[act].sz || 1);
     const b = (label, op, d) => $('button', { class: 'small', onclick: () => t.submit(op, d) }, label);
@@ -219,7 +227,7 @@ export function renderEnc({ table: t, g, me, isDM, $ }) {
     kids.push($('p', { class: 'muted' }, e.queue.length ? 'Queued moves, oldest first:' : `Move your token on the board; ${g.allow && ruleOf(g, 'move') !== 'wait' ? 'it goes unless the DM stops it' : 'the DM releases each move'}. Bots move by themselves.`));
     for (const q of e.queue) kids.push($('div', { class: 'prow' }, $('div', { class: 'nm' }, `${who(q.key)} to ${q.path[q.path.length - 1].x},${q.path[q.path.length - 1].y}`),
       isDM ? $('button', { class: 'small', onclick: () => t.submit('g/unqueue', { id: q.id }) }, 'Retract') : null));   // a player retracts from the Now strip
-    for (const k of Object.keys(g.pos).filter(x => x[0] === 'c')) { const [hpb, hpe] = hpControl({ table: t, g, me, isDM, pd: host(), $ }, k); if (hpb) kids.push($('div', { class: 'prow' }, $('div', { class: 'nm' }, pic(k, who(k))), sip(k), give(k), takeOver(k), hpb)); if (hpe) kids.push(hpe); }   // HP from the table (PD-357)
+    for (const k of Object.keys(g.pos).filter(x => x[0] === 'c')) { const [hpb, hpe] = hpControl({ table: t, g, me, isDM, pd: host(), $ }, k); if (hpb) kids.push($('div', { class: 'prow' }, $('div', { class: 'nm' }, pic(k, who(k))), sip(k), give(k), lay(k), takeOver(k), hpb)); if (hpe) kids.push(hpe); }   // HP from the table (PD-357)
     if (isDM) kids.push(askCheck({ t, g, $ }));
     if (isDM) kids.push($('div', { class: 'row' }, $('button', { class: 'small', onclick: () => endEncounter(t, g) }, 'End encounter')));   // Next move is in the Now strip
   } else if (e.phase === 'rolling') {

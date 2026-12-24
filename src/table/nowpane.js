@@ -11,6 +11,7 @@ import { stanceOf, helpless, offSheet, READY_TEXT, READY_MAX } from './stance.js
 import { rollCheck, rollEscape } from './exam.js';
 import { lockBonus } from './locks.js';
 import { castForm } from './spellpane.js';
+import { powerForm, usePower, needsWhom } from './powerpane.js';
 import { tryBox } from './triespane.js';
 import { legalActions, likeliest } from './palette.js';
 import { nowState, nameOf, plays } from './now.js';
@@ -29,7 +30,7 @@ import { reactorsFor } from './pd-game.js';
 import { decides } from './decide.js';   // PD-466
 const mem = { rollingAt: 0, lastNext: 0, timer: null, handsOpen: false, ready: false, cast: null, pick: { tid: '' } };
 const short = l => String(l || '').replace(/ (spell )?attack\b.*$/i, '');
-const typeOf = a => a.spell ? (['heal', 'other'].includes(a.spell.kind) ? 'aid' : 'attack') : ['attack', 'offhand'].includes(a.id) ? 'attack' : a.loot || a.door || a.body || a.feat ? 'object' : a.tend || a.id === 'potion' ? 'aid' : a.id === 'stand' ? '' : 'basic';   // PD-425
+const typeOf = a => a.spell ? (['heal', 'other'].includes(a.spell.kind) ? 'aid' : 'attack') : ['attack', 'offhand'].includes(a.id) ? 'attack' : a.loot || a.door || a.body || a.feat ? 'object' : a.tend || a.power || a.id === 'potion' ? 'aid' : a.id === 'stand' ? '' : 'basic';   // PD-425
 const STATE = { held: 'in hand', carried: 'carried (hands full)', dropped: 'dropped', stowed: 'put away' };
 /** PD-365: the Weapons control on your own turn: what is in hand, and what each change costs. */
 function handsBox({ t, g, act, $, say }) {
@@ -73,7 +74,7 @@ export function nowParts({ table: t, g, me, isDM, $, opts = {} }) {
   const e = g.enc;
   if (e && e.phase === 'rolling') { if (!mem.rollingAt) { mem.rollingAt = Date.now(); clearTimeout(mem.timer); mem.timer = setTimeout(() => { try { t.emit('state'); } catch {} }, 2100); } } else mem.rollingAt = 0;
   const act = activeKey(g), pd0 = host(), mine = !g.halt && !!act && !helpless(g, act) && act[0] === 'c' && e.phase === 'combat' && !e.defeat && !(g.dying && g.dying[act]) && plays(g, act, me, { isDM, autoMon: opts.autoMon }) === 'me', offs = mine ? offHand(g, act, pd0) : [];
-  if (mem.pick.tid !== tidOf(g)) { mem.pick = { tid: tidOf(g) }; mem.ready = false; mem.cast = null; if (sheetId() === 'more') homeSheets(); }   // a choice lasts for the turn
+  if (mem.pick.tid !== tidOf(g)) { mem.pick = { tid: tidOf(g) }; mem.ready = false; mem.cast = null; mem.power = null; if (sheetId() === 'more') homeSheets(); }   // a choice lasts for the turn
   const spot = () => JSON.stringify([tidOf(g), g.pos[act], mem.pick]);   // a refusal is about this place and this choice: it goes when either changes
   /* PD-462: the target is the foe tapped on the map; with none, the nearest in reach */
   const aim = opts.aim || null, tapped = aim && aim.peek && act && g.pos[aim.peek] && (aim.peek[0] === 'm') !== (act[0] === 'm') ? aim.peek : '';
@@ -107,12 +108,14 @@ export function nowParts({ table: t, g, me, isDM, $, opts = {} }) {
     'tracker-next': () => { const pd = host(), n = Date.now(); if (n - mem.lastNext < 600) return; mem.lastNext = n; if (pd && typeof pd.nextTurn === 'function') pd.nextTurn(); },
   };
   /* PD-413: do one thing from the palette. Everything goes through the same ops as the other controls; the reducer still has the last word. */
-  const doIt = a => { mem.ready = a.id === 'ready' && !a.why; mem.cast = null;   // Ready asks for its trigger first
+  const tellAll = (text, ev) => t.submit('g/elog', { key: act, text, ...(ev !== undefined ? { ev } : {}) });
+  const doIt = a => { mem.ready = a.id === 'ready' && !a.why; mem.cast = null; mem.power = null;   // Ready asks for its trigger first
     if (mem.ready) return openSheet('more');
     if (!a.spell || a.why) homeSheets();   // do the thing, then back to the map
     if (a.spell && a.why) return note(a.why, true);
     if (a.spell && a.spell.kind === 'attack') { mem.pick = { ...mem.pick, attack: a.spell.key }; homeSheets(); note(`${a.spell.name} is chosen: tap the target, then Attack.`, true); return; }
     if (a.spell) { mem.cast = { id: a.spell.id }; return openSheet('more'); }
+    if (a.power && !a.why) { if (needsWhom(a.power)) { mem.power = { id: a.power.id }; return openSheet('more'); } return usePower({ t, key: act, p: a.power, pd: pd0, isDM, note, say: tellAll }); }
     if (a.id === 'attack' || a.id === 'offhand') return run[a.id]();
     if (a.why) return note(a.why, true);
     if (a.id === 'stand') { t.submit('g/stance', { key: act, act: 'stand' }); offSheet(pd0, act); } else ask(typeOf(a), a.label, () => act2(a));
@@ -129,7 +132,7 @@ export function nowParts({ table: t, g, me, isDM, $, opts = {} }) {
     else if (a.loot) { undoPoint(t, 'loot', 'loot', act); t.submit('g/take', { id: a.loot, key: act }); }
     else if (a.door) t.submit('g/dreq', { key: act, ...a.door, ...(a.door.act === 'unlock' ? { mod: lockBonus(pd0 && pd0.bag, act) } : {}) });
     else if (a.id === 'potion') { const cid = act.slice(2), hp = () => { const c = (pd0.bag.characters || []).find(x => x.id === cid); return c && c.hp ? c.hp.cur ?? c.hp.max : 0; }, was = hp(); undoPoint(t, 'potion', 'potion', act); if ((pd0.drinkPotion(cid) || {}).ok) t.submit('g/eact', { key: act, act: 'action', did: 'potion', n: Math.max(0, hp() - was) }); } };
-  run.more = () => { mem.cast = null; mem.ready = false; openSheet(mine || monMine ? 'more' : 'turns'); };
+  run.more = () => { mem.cast = null; mem.power = null; mem.ready = false; openSheet(mine || monMine ? 'more' : 'turns'); };
   run.spells = () => { run.more(); requestAnimationFrame(() => { const el = document.querySelector('#tabledrawer [data-sheet="more"] [data-group="spell"]'); if (el) el.scrollIntoView({ block: 'nearest' }); }); };
   const readyForm = () => { const ft = (pal.find(a => a.id === 'ready') || {}).ft, inp = $('input', { type: 'text', 'aria-label': 'Attack when', 'data-keep': 'ready:' + tidOf(g), maxlength: READY_MAX, value: READY_TEXT }), go = () => { const text = inp.value.trim(); if (!text) { inp.focus(); return; } mem.ready = false; ask('basic', `ready an attack, when ${text}`, () => t.submit('g/stance', { key: act, act: 'ready', text, ft })); homeSheets(); t.emit('state'); };
     inp.addEventListener('keydown', ev => { if (ev.key === 'Enter') go(); });
@@ -187,6 +190,7 @@ export function nowParts({ table: t, g, me, isDM, $, opts = {} }) {
   let more = [];
   if (mine) { const sp = mem.cast && (pal.find(a => a.spell && a.spell.id === mem.cast.id) || {}).spell;
     if (mem.ready) more = [readyForm()];
+    else if (mem.power && (pal.find(a => a.power && a.power.id === mem.power.id && a.ok))) more = [$('div', { class: 'palette', 'data-palette': '' }, powerForm({ t, g, key: act, p: pal.find(a => a.power && a.power.id === mem.power.id).power, mem, pd: pd0, $, note, isDM, say: tellAll, done: () => { mem.power = null; homeSheets(); t.emit('state'); } }))];
     else if (sp) more = [$('div', { class: 'palette', 'data-palette': '' }, castForm({ t, g, key: act, s: sp, mem, pd: pd0, $, note, isDM, done: () => { mem.cast = null; homeSheets(); t.emit('state'); } }))];
     else { const hb = handsBox({ t, g, act, $, say: opts.say }); more = [weapons, moreBox(), hb]; } }
   else if (monMine && weapons) more = [weapons];

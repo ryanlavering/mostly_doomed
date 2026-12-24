@@ -11,6 +11,7 @@ import { LEANINGS, quickCharacter, arrayForClass } from './creator.js';
 import { offerUndo } from './undotoast.js';
 import { lastRollOf } from './sheetroll.js';
 import { charCard, publicCard } from './game/charcard.js';
+import { rulesetOf } from './rulesets/index.js';
 
 /** env: pd (the host object), getBag, save, ops(), allPacks, packRef, monsterByName, initOps, rowChar, rowHpOf, sheetRoll, castFromList,
     addLog, renderLog, root() (where the sheet is drawn), render() (redraw it), renderBag, random() (the page's seeded rng) */
@@ -36,6 +37,9 @@ pd.saveMap=(name,rec)=>{ if(!rec||typeof rec.enc!=='string') return null; getBag
 pd.deleteMap=id=>{ getBag().maps=(getBag().maps||[]).filter(m=>m.id!==id); save(); };
 pd.healFor=cid=>{ const c=ops().find(cid); if(!c) return {kind:'none'}; return hasSlots(c)?{kind:'slot',left:slotsLeft(c).reduce((a,b)=>a+b,0)}:{kind:'standin'}; };   // PD-342: where a support bot's heal comes from
 pd.spellsOf=cid=>{ const c=ops().find(cid); return c?spellsReady(c,packRef(),poolsOf(c)):[]; };   // PD-413: the palette
+pd.powersOf=cid=>{ const c=ops().find(cid), r=c&&rulesetOf(c); return r&&r.powers?r.powers(c):[]; };   // MD-28: class features the table can use
+pd.usePower=(cid,id,n=1)=>{ const p=pd.powersOf(cid).find(x=>x.id===id); if(!p||p.left<n||n<1) return {ok:false}; const r=ops().setPoolUsed(cid,id,p.max-p.left+n); if(!r.ok) return r; if(p.kind==='rage') ops().edit(cid,{active:{...(ops().find(cid).active||{}),rage:true}}); save(); pd.refreshSheet(); return {ok:true}; };
+pd.endPower=(cid,id)=>{ const c=ops().find(cid); if(!c||!c.active||!c.active[id]) return; const a={...c.active}; delete a[id]; ops().edit(cid,{active:a}); save(); pd.refreshSheet(); };
 pd.castNow=(cid,id,at)=>{ const s=pd.spellsOf(cid).find(x=>x.id===id); if(!s) return {ok:false,error:'That spell is not ready.'}; if(s.innate?s.left<1:s.level>0&&!s.slots.length) return {ok:false,error:`No slot left for ${s.name}.`}; const lv=s.innate||(s.level?(s.slots.includes(at)?at:s.slots[0]):0); if(!castFromList(cid,id,s.name,{at:s.innate?undefined:lv||undefined,table:true})) return {ok:false,error:`${s.name} could not be cast.`}; pd.dropUndo(); return {ok:true,level:lv}; };
 pd.castHeal=cid=>{ const r=ops().castSpell(cid,1,'Cure Wounds'); return r&&!r.none?{ok:true,level:r.level}:{ok:false}; };
 pd.healChar=(cid,n)=>{ const r=ops().hp(cid,'heal',n); return !!(r&&r.ok); };
@@ -46,7 +50,7 @@ pd.hasPotion=cid=>!!potionOf(cid);
 pd.drinkPotion=cid=>{ const it=potionOf(cid); if(!it) return {ok:false}; const r=ops().useItem(cid,it.id); save(); return {ok:!!(r&&r.ok)}; };
 pd.monsterPool=()=>allPacks().flatMap(p=>p.monsters||[]);   // PD-342 E2: every monster record, for scene population
 pd.monsterInfo=name=>monsterInfo(monsterByName(name),packRef());   // H3: size, speed in feet, ability mods, attacks with reach
-pd.damageFor=(target,amount,type,how)=>damageTaken(amount,type,resistancesOf(target&&target.cid?ops().find(target.cid):monsterByName(target&&target.monster)),how||{});   // PD-368: {applied, why} after resistance, immunity or vulnerability
+pd.damageFor=(target,amount,type,how)=>damageTaken(amount,type,resistancesOf(target&&target.cid?(target.rage?{...(ops().find(target.cid)||{}),active:{rage:true}}:ops().find(target.cid)):monsterByName(target&&target.monster)),how||{});   // PD-368: {applied, why} after resistance, immunity or vulnerability
 pd.trackerRows=()=>{ const I=getBag().init||{rows:[],turn:0,round:1}; return {round:I.round,turn:I.turn,rows:I.rows.map(r=>{ const m=r.kind!=='pc'&&!r.cid?monsterInfo(monsterByName(r.name)):null; return {name:r.name,total:r.total,kind:r.kind||null,cid:r.cid||null,hp:r.hp||null,ac:r.ac??(m?m.ac:null),dead:!!r.dead,size:m?m.size:null,speed:m?m.speed:null}; })}; };
 /* H5: a saving throw for a character (by id: through the sheet, with every switch and feature) or a monster (by pack name: d20 + its ability modifier; the pack has no save proficiencies yet). opts: {dc, adv, dis} */
 pd.rollSave=(target,ability,opts={})=>{ const ab=String(ability||'').toLowerCase(), dc=Number.isFinite(+opts.dc)?+opts.dc:null;

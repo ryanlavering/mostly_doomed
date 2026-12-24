@@ -20,7 +20,7 @@ function fight() {
 test('@quick every kind of event has an icon and a line in words that stands without it', () => {
   const rows = {
     move: [{ a: 'c:vex', n: 15 }, 'Vex moves, 15 feet'], hit: [{ a: 'c:thorn', t: 'm:Goblin', n: 1 }, 'Thorn hits Goblin, 1 damage'], shot: [{ a: 'c:ottoline', t: 'm:Orc 1', n: 4 }, 'Ottoline hits Orc 1, 4 damage'],
-    crit: [{ a: 'c:vex', t: 'm:Orc 3', n: 19 }, 'Vex hits Orc 3 hard, 19 damage'], miss: [{ a: 'm:Orc 1', t: 'c:thorn' }, 'Orc 1 misses Thorn, a miss'], guard: [{ a: 'c:thorn', w: 'dodges' }, 'Thorn dodges'],
+    crit: [{ a: 'c:vex', t: 'm:Orc 3', n: 19 }, 'Vex hits Orc 3 hard, 19 damage'], miss: [{ a: 'm:Orc 1', t: 'c:thorn' }, 'Orc 1 misses Thorn, a miss'], guard: [{ a: 'c:thorn', w: 'dodges' }, 'Thorn dodges'], power: [{ a: 'c:vex', t: 'c:thorn', w: 'inspires' }, 'Vex inspires Thorn'],
     spell: [{ a: 'c:pia', w: 'Burning Hands' }, 'Pia casts Burning Hands'], burn: [{ t: 'm:Orc 1', n: 9 }, 'Orc 1 is caught in it, 9 damage'], save: [{ t: 'm:Orc 2', n: 4, w: 'half' }, 'Orc 2 saves, half, 4 damage'], hurt: [{ t: 'c:pia', n: 6 }, 'Pia is hurt, 6 damage'],
     heal: [{ a: 'c:oak', t: 'c:pia', n: 5 }, 'Oak heals Pia, plus 5'], down: [{ t: 'c:vex' }, 'Vex falls'], dsave: [{ a: 'c:vex', n: 14, w: '1 of 3' }, 'Vex: death save, 1 of 3, rolled 14'], up: [{ t: 'c:vex', w: 'is awake again' }, 'Vex is awake again'],
     cond: [{ t: 'm:Goblin', w: 'is prone' }, 'Goblin is prone'], turn: [{ a: 'c:vex' }, "Vex's turn is over"], join: [{ a: 'm:Orc 1' }, 'Orc 1 joins the fight'], door: [{ a: 'c:vex', w: 'opens the door.' }, 'Vex opens the door.'],

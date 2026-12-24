@@ -6,6 +6,7 @@ import { gap, rangeOf } from './range.js';
 import { spellWhy, costText } from './spells.js';
 import { beside, watchers, standCost, sheetProne, halfSpeed, helpless, slowed } from './stance.js';
 import { marksOn } from './conds.js';
+import { powerWhy, powerTargets } from './powers.js';
 import { houseRule } from './allow.js';
 import { foesOf } from './bots.js';
 import { plainName, dyingBy, isDead } from './npc.js';
@@ -40,6 +41,9 @@ export function legalActions(g, key, pd, want = {}) {
   for (const s of (pd && pd.spellsOf && key[0] === 'c' && pd.spellsOf(key.slice(2))) || []) {   // each spell says its cost and what is left
     const why = spellWhy(g, key, s), hurt = foes.length > 0 && Math.min(...foes) <= (s.kind === 'area' ? s.range + s.size : s.range), need = s.kind === 'heal' && Object.keys(g.dying || {}).some(k => g.pos[k] && g.dying[k].st !== 'dead' && gap(p, g.pos[k]) <= s.range);
     add('spell', 'spell:' + s.id, s.name, { why, weight: why ? 0 : need ? 92 : s.kind === 'heal' && hp <= 0.5 ? 65 : ['area', 'sure'].includes(s.kind) && hurt ? 58 : 1, data: { spell: s, hint: costText(s) } }); }
+  for (const p of (pd && pd.powersOf && key[0] === 'c' && pd.powersOf(key.slice(2))) || []) {   // MD-28: class features
+    const why = held ? `You are ${held}: no actions.` : powerWhy(g, key, p), need = p.kind === 'touch' && powerTargets(g, key, p).some(x => (g.dying || {})[x.k]);
+    add(p.time, 'power:' + p.id, p.name, { why, weight: why ? 0 : { rage: foes.some(d => d <= 35) ? 94 : 5, heal: hp <= 0.5 ? 89 : 3, die: 45, touch: need ? 93 : hp <= 0.5 ? 64 : 6, again: 86 }[p.kind], data: { power: p, hint: `${p.hint} (${p.left}${p.unit ? ' ' + p.unit : ''} left)` } }); }
   const off = offHand(g, key, pd)[0], two = off ? pickAttack(g, key, pd, want, true) : null;
   if (off) add('bonus', 'offhand', `Off-hand: ${off.name}`, { why: two.why || '', weight: two.why ? 0 : 95 });
   else if (pd && pd.handsOf && (pd.handsOf(key.slice(2)) || []).filter(h => h.kind === 'weapon' && h.state === 'held' && h.light && !h.ranged).length > 1) add('bonus', 'offhand', 'Off-hand attack', { why: u.bonus ? BSPENT : 'Attack with one light weapon first.' });

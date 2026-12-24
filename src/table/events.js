@@ -5,7 +5,7 @@ import { healRule, houseRule } from './allow.js';
 
 export const EVENTS_MAX = 60;
 /** kind: [icon, how the number is shown] */
-export const KINDS = {move: ['👣', 'ft'], hit: ['⚔️', 'dmg'], shot: ['🏹', 'dmg'], crit: ['💥', 'dmg'], miss: ['🛡️', 'miss'], guard: ['🌀', ''], spell: ['✨', ''], burn: ['💥', 'dmg'], save: ['💪', 'dmg'], hurt: ['💥', 'dmg'],
+export const KINDS = {move: ['👣', 'ft'], hit: ['⚔️', 'dmg'], shot: ['🏹', 'dmg'], crit: ['💥', 'dmg'], miss: ['🛡️', 'miss'], guard: ['🌀', ''], spell: ['✨', ''], power: ['🔥', ''], burn: ['💥', 'dmg'], save: ['💪', 'dmg'], hurt: ['💥', 'dmg'],
   heal: ['💚', 'heal'], down: ['💀', ''], dsave: ['🎲', 'roll'], up: ['💚', ''], cond: ['💫', ''], turn: ['💬', ''], join: ['➕', ''], door: ['🚪', ''], loot: ['💎', ''], check: ['🎲', 'roll'], roll: ['🎲', 'roll'], call: ['⚖️', ''], rest: ['🌙', ''], xp: ['⭐', 'roll'], vote: ['💬', ''], talk: ['💬', ''], sight: ['👁️', ''], back: ['↶', '']};
 
 const keyOk = k => typeof k === 'string' && /^[cmn]:.{1,38}$/.test(k);
@@ -75,6 +75,7 @@ const PHRASE = {
   burn: e => e.a && !e.t ? `{a} ${e.w}` : e.w === 'failed' ? against(e) ? `{t} fails${against(e)}` : '{t} fails the save' : '{t} is caught in it', save: e => `{t} saves${against(e)}${e.w === 'half' ? ', half' : ''}`, hurt: () => '{t} is hurt',
   heal: e => e.w === 'potion' ? '{a} drinks a potion' : e.a ? (e.a === e.t ? '{a} heals themselves' : '{a} heals {t}') : e.n === undefined ? '{t} looks better' : '{t} recovers',
   down: e => `{t} ${e.w || 'falls'}`, dsave: e => `${e.a ? '{a}: ' : ''}death save${e.w ? ', ' + e.w : ''}`, up: e => e.a ? `{a} ${e.w || 'sees to'} {t}` : e.t ? `{t} ${e.w || 'is up again'}` : e.w || 'is up again',
+  power: e => `{a} ${e.w || 'does something'}${e.t ? ' {t}' : ''}`,
   cond: e => e.a ? `{a} ${e.w || ''} {t}` : `{t} ${e.w || ''}`, turn: () => "{a}'s turn is over", join: e => `{a} joins the fight${e.w ? ' ' + e.w : ''}`,
   roll: e => `${e.a ? '{a} rolls ' : 'Roll: '}${e.w || ''}`, call: e => e.t ? `The DM ${e.w} {t}` : `The DM ${e.w || 'decides'}`, xp: e => e.w || 'The party earns XP',
 };

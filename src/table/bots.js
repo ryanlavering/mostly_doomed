@@ -7,6 +7,7 @@ import { gap, clear, rangeOf, whyNot } from './range.js';
 import { wayOut } from './flee.js';
 import { gripWhy, flankedBy } from './conds.js';
 import { houseRule } from './allow.js';
+import { powerWhy, powerTargets } from './powers.js';
 import { isMonsterKey, isOut, captives } from './encounter.js';
 
 const cheb = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) * 5;   // feet, 5-ft cells
@@ -99,6 +100,18 @@ export function plan(g, me, opts = {}) {
   const woundedAlly = patientsOf(state, key).map(k => ({k, f: fraction(state, k, opts.hp)})).filter(x => x.f <= 0.35).sort((x, y) => x.f - y.f)[0];
   // 0. Healing Word is a bonus action at range: spend it on a badly hurt ally before anything else, the action stays free.
   if (woundedAlly && me.word && gap(here, state.pos[woundedAlly.k]) <= (me.word.range || 60) && clear(g.map, here, state.pos[woundedAlly.k])) { steps.push({t: 'word', target: woundedAlly.k}); worded = true; }
+  // 0b. MD-28: what the class can do. One of them takes the bonus action.
+  const power = kind => (me.powers || []).find(p => p.kind === kind && !powerWhy(g, key, p)), quick = p => { if (!p || worded) return false; const nf = nearest(g, key, foes);
+    if (p.kind === 'rage') { if (hurt || !nf || nf.d > (me.speed ?? 30) + 5) return false; steps.push({t: 'power', power: p.id}); return true; }
+    if (p.kind === 'heal') { if (me.hp > me.maxHp / 2) return false; steps.push({t: 'power', power: p.id}); return true; }
+    const to = powerTargets(g, key, p).filter(x => (g.npcs || {})[x.k] ? g.npcs[x.k].mode === 'fight' : true).map(x => ({k: x.k, d: Math.min(...foes.map(f => gap(g.pos[x.k], g.pos[f])))})).sort((a, b) => a.d - b.d || (a.k < b.k ? -1 : 1))[0];   // whoever is nearest to the foes
+    if (!to) return false; steps.push({t: 'power', power: p.id, target: to.k}); return true; };
+  quick(power('rage')) || quick(power('heal')) || quick(power('die'));
+  const touch = power('touch'); if (touch && hurt) return [...steps, {t: 'power', power: touch.id, target: key}, {t: 'endturn'}];
+  if (touch && woundedAlly) {
+    if (gap(here, state.pos[woundedAlly.k]) > 5) { const p = approach(state, key, woundedAlly.k, 5, speed, diag); if (p && p.ft <= speed) move(p, speed); }
+    if (gap(here, state.pos[woundedAlly.k]) <= 5) return [...steps, {t: 'power', power: touch.id, target: woundedAlly.k}, {t: 'endturn'}];
+  }
   // 1. Badly hurt and not a lone last stand: break away (disengage, then run); a support with a heal tries that first.
   if (hurt && opts.retreat !== false) {
     if (role === 'support' && me.heal && !worded && (nearest(state, key, foes) || {d: 99}).d > 5) {   // a healer nobody stands next to stays and heals whoever is lowest (a fallen ally, or itself), instead of running
@@ -157,7 +170,7 @@ export function plan(g, me, opts = {}) {
       move(p, speed);
     }
   }
-  if (!dashed) strike();   // Dash was the action
+  if (!dashed && strike()) { const more = (me.powers || []).find(p => p.kind === 'again' && p.left > 0); if (more && !((g.enc && g.enc.acts && g.enc.acts[key]) || {}).surged && (foes.length > 1 || me.hp <= me.maxHp / 2)) steps.push({t: 'power', power: more.id}); }   // Dash was the action
   return [...steps, {t: 'endturn'}];
 }
 

@@ -1,4 +1,5 @@
 // D&D 5e's answers for cards and the sheet head. Every number comes from the rules' own functions.
+import { powersOf } from './powers.js';
 import { SHEETS, levelOf, levelUpReady, xpForNext, deathOf, deathText, speedOf, initiativeBonus, passivePerception, sheetRolls, slotMax, slotsUsed, casterKind, modOf, signed } from '../../characters.js';
 import { acOf, speedBonusOf } from '../../armor.js';
 import { choicesDue } from '../../rules.js';
@@ -90,4 +91,4 @@ function head(c, ref) {
     advice: advice(c, ref),
   };
 }
-export default { known: true, dead: c => deathOf(c).dead, facts, card, publicCard, head };
+export default { powers: powersOf, known: true, dead: c => deathOf(c).dead, facts, card, publicCard, head };

@@ -6,6 +6,7 @@ import { dodgesSave } from './stance.js';
 import { botKey, entryOf, rollDice } from './botrun.js';
 import { changeHp } from './hppane.js';
 import { takes } from './burst.js';
+import { soakOf, boostSave } from './powers.js';
 import { resultOn } from './result.js';
 import { isMonsterKey } from './encounter.js';
 import { nameOf } from './now.js';
@@ -33,7 +34,7 @@ export async function rollSaveFor(g, pd, x, k) {
 /** What one creature takes from template `x` with `all` damage: told in the log, then applied. Returns the words for the event list. DM's device. */
 export function applyHit(t, g, x, k, all, pd) {
   const saved = !!x.save && x.saves[k] === true; let n = x.dmg ? takes(x, all, saved) : undefined, why = '';
-  if (n && pd && pd.damageFor && k[0] !== 'n') { const r = pd.damageFor(k[0] === 'm' ? { monster: k.slice(2).replace(/\s+\d+$/, '') } : { cid: k.slice(2) }, n, x.type, {}); if (r) { n = r.applied; why = r.why ? ` (${r.why})` : ''; } }
+  if (n && pd && pd.damageFor && k[0] !== 'n') { const r = pd.damageFor(k[0] === 'm' ? { monster: k.slice(2).replace(/\s+\d+$/, '') } : soakOf(g, k), n, x.type, {}); if (r) { n = r.applied; why = r.why ? ` (${r.why})` : ''; } }
   const words = `${nameOf(g, k)}${saved ? ' saves' : x.save && x.auto ? ' fails' : ''}${n === undefined ? '' : `${x.auto ? ', ' : ' '}${n}`}${why}`;
   t.submit('g/elog', { text: x.auto ? `${x.spell}: ${words}.`.slice(0, 240) : '', ev: { k: saved ? 'save' : 'burn', ...(x.by ? { a: x.by } : {}), t: k, ...(n === undefined ? {} : { n }), d: (x.rolls || {})[k], ...(saved && n ? { w: 'half' } : !saved && x.save ? { w: 'failed' } : {}), x: x.dmg ? `${x.spell}: ${all} ${x.type}${why}` : x.spell } });   // told before it falls (PD-459)
   if (n) changeHp(t, t.view().game, k, 'damage', n, pd, true, null, !!x.auto);
@@ -64,8 +65,9 @@ export function tickCast(t, g, me, isDM, pd, hidden = () => []) {
       if (x.saves[k] !== undefined || !mine || busy.has(tag) || failed.has(tag) || (!pd.rollSave && !isAlly(k))) continue;
       busy.add(tag);
       const no = e => { if (e) console.warn('area save', e); failed.add(tag); t.emit('state'); };   // the card stays: Saved or Failed by hand
-      Promise.resolve().then(() => rollSaveFor(t.view().game, pd, x, k)).then(r => {
+      Promise.resolve().then(() => rollSaveFor(t.view().game, pd, x, k)).then(r0 => {
         const now = cur(x.id); if (!now || now.saves[k] !== undefined) return;
+        const r = boostSave(t, k, r0, x.dc);
         if (r && r.ok && typeof r.pass === 'boolean') t.submit('g/tplsave', { id: x.id, key: k, ok: r.pass, n: r.total }); else no();
       }).catch(no).finally(() => busy.delete(tag));
     }

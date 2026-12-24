@@ -201,7 +201,7 @@ export const HOME_CSS = WORLD_CSS + QUESTION_CSS + FOLD_CSS + CHAIN_CSS + `
 #tabledrawer:has([data-home])>.tdhead,#tabledrawer:has([data-home])>.lanbox,#tabledrawer:has([data-home])>.startmenu{display:none}
 #tabledrawer:has([data-home])>.gt{flex:1;min-height:0;display:block;overflow:clip;height:100%}
 #tabledrawer .home{position:relative;height:100%;display:flex;flex-direction:column;overflow:clip;container-type:inline-size;padding-top:env(safe-area-inset-top,0px);box-sizing:border-box}
-#tabledrawer .home button{box-sizing:border-box;margin:0;min-width:40px;min-height:40px}#tabledrawer .home [hidden]{display:none!important}
+#tabledrawer .home button{box-sizing:border-box;margin:0;min-width:40px;min-height:40px}#tabledrawer .home .palette button{min-width:44px;min-height:44px}#tabledrawer .home [hidden]{display:none!important}
 #tabledrawer .htop{flex:none;height:46px;box-sizing:border-box;display:flex;align-items:center;gap:5px;padding:0 4px;background:var(--gt-bg);border-bottom:1px solid var(--gt-line);z-index:3}
 #tabledrawer .home .hturn{flex:1;min-width:0;height:44px;text-align:left;padding:0 6px;border:0;background:none;color:inherit}
 #tabledrawer .hturn>b,#tabledrawer .hturn>span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#tabledrawer .hturn>b{font-size:16px;line-height:20px}#tabledrawer .hturn>span{font-size:14px;line-height:17px;color:var(--gt-mut)}

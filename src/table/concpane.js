@@ -1,4 +1,5 @@
 /* MD-35: the concentration save on the device that holds the sheet: a bot's is rolled at once, a person is asked; a failure ends the spell on the sheet. Rules: src/table/conc.js. */
+import { boost } from './powers.js';
 import { holderOf } from './conc.js';
 import { entryOf } from './botrun.js';
 import { host } from './host.js';
@@ -28,7 +29,8 @@ export async function rollConc(t, c, pd = host()) {
   try {
     const r = await pd.rollSave(cidOf(c), 'con', {dc: c.dc}), now = (t.view().game.conc || []).find(x => x.id === c.id);
     if (!now || !r || !r.ok || !Number.isInteger(r.total)) { if (now) { failed.add(c.id); t.emit('state'); } return false; }
-    return answerConc(t, now, {ok: r.total >= now.dc, total: r.total}, pd);
+    const total = r.total >= now.dc ? r.total : r.total + boost(t, now.key, now.dc - r.total);   // MD-28
+    return answerConc(t, now, {ok: total >= now.dc, total}, pd);
   } catch (e) { console.warn('concentration save', e); failed.add(c.id); t.emit('state'); return false; } finally { busy.delete(c.id); }
 }
 /** Every tick, on every device. */

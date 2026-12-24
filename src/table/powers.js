@@ -1,0 +1,83 @@
+/* MD-28: class features at the table. Rules only (no DOM, no dice). What a character has comes from the sheet (host powersOf, by rule set); here is what it costs, whom it reaches and what it leaves behind.
+   g.boons[key] = {die: {n: 6, by}, rage: true}: a die an ally gave, and a rage. Everything in it is public. */
+import { gap, clear } from './range.js';
+import { deadTag } from './dead.js';
+import { tell } from './events.js';
+
+const isObj = v => v && typeof v === 'object' && !Array.isArray(v), side = k => k[0] === 'm';
+const out = (g, k) => !!((g.enc && g.enc.down && g.enc.down[k]) || (g.dying && g.dying[k]));
+const nameOf = (g, k) => k[0] === 'c' ? (((Object.values(g.cards || {}).find(c => c.card && c.card.cid === k.slice(2)) || {card: {}}).card || {}).name || '?') + deadTag(g, k) : k.slice(2);
+export const boonsOf = (g, k) => (g.boons || {})[k] || {};
+const KINDS = {die: ['bonus'], touch: ['action'], heal: ['bonus'], rage: ['bonus'], again: ['free']}, DICE = [4, 6, 8, 10, 12], QUIET = ['touch', 'heal'];
+const without = (g, k, what) => { const {[what]: _x, ...left} = boonsOf(g, k), {[k]: _y, ...rest} = g.boons || {}; return {...g, boons: Object.keys(left).length ? {...rest, [k]: left} : rest}; };
+const give = (g, k, o) => ({...g, boons: {...(g.boons || {}), [k]: {...boonsOf(g, k), ...o}}});
+/** The state as a snapshot brings it back. */
+export const cleanBoons = v => Object.fromEntries(Object.entries(isObj(v) ? v : {}).filter(([k, x]) => /^[cmn]:.{1,38}$/.test(k) && isObj(x)).map(([k, x]) => [k, {...(isObj(x.die) && DICE.includes(x.die.n) ? {die: {n: x.die.n, by: String(x.die.by || '').slice(0, 40)}} : {}), ...(x.rage === true ? {rage: true} : {})}]).filter(([, x]) => Object.keys(x).length));
+
+/** Whom it can go to: [{k, d}], nearest first. A die goes to an ally on their feet who has none; a healing touch also to oneself and the fallen. */
+export function powerTargets(g, key, p) {
+  const here = g.pos[key]; if (!here || !['die', 'touch'].includes(p.kind)) return [];
+  const dead = k => ((g.dying || {})[k] || {}).st === 'dead', ft = Math.min(120, p.range || 5);
+  return Object.keys(g.pos).filter(k => side(k) === side(key) && (p.kind === 'die' ? k !== key && !out(g, k) && !boonsOf(g, k).die : !dead(k)))
+    .map(k => ({k, d: k === key ? 0 : gap(here, g.pos[k])})).filter(x => x.k === key || (x.d <= ft && (p.kind === 'die' || !g.map || clear(g.map, here, g.pos[x.k])))).sort((a, b) => a.d - b.d || (a.k < b.k ? -1 : 1));
+}
+/** Why it cannot be used now, or ''. */
+export function powerWhy(g, key, p) {
+  const e = g.enc, u = (e && e.acts && e.acts[key]) || {}, fight = !!e && e.phase === 'combat';
+  if (!e || !g.pos[key] || !Object.hasOwn(KINDS, p.kind) || (!fight && !(e.phase === 'free' && QUIET.includes(p.kind)))) return 'Only in a fight.';
+  if (p.kind === 'rage' && (boonsOf(g, key).rage || p.on)) return 'You are raging.';
+  if (p.left !== undefined && p.left < 1) return 'Used up: rest to get it back.';
+  if (fight && p.time !== 'free' && u[p.time]) return p.time === 'bonus' ? 'Your bonus action is used this turn.' : 'Your action is used this turn.';
+  if (p.kind === 'again') return u.surged ? 'Once a turn.' : u.action ? '' : 'Use your action first.';
+  if (['die', 'touch'].includes(p.kind) && !powerTargets(g, key, p).length) return p.kind === 'die' ? `No ally without a die within ${p.range} ft.` : 'Nobody is next to you.';
+  return '';
+}
+/** For host damageFor: a character, and whether the table knows that they rage (their sheet may be on another device). */
+export const soakOf = (g, k) => ({cid: k.slice(2), ...(boonsOf(g, k).rage ? {rage: true} : {})});
+
+export function reducePowers(g, op, ctx, h) {   // h: {dm, owns, active}
+  const d = isObj(op.d) ? op.d : {}, key = typeof d.key === 'string' ? d.key : '';
+  switch (op.k) {
+    case 'g/power': {   // {key, kind, time, name, on?, die?}: used; {key, kind: 'die'|'rage', end: true, n?}: the die is rolled, the rage is over
+      if (!Object.hasOwn(KINDS, d.kind) || !(op.a === h.dm || h.owns(g, op.a, key))) return g;
+      if (d.end === true) {
+        const b = boonsOf(g, key); if (!b[d.kind]) return g;
+        if (d.kind === 'rage') return tell(without(g, key, 'rage'), `${nameOf(g, key)} is no longer raging.`, {k: 'power', a: key, w: 'calms down'});
+        return Number.isInteger(d.n) && d.n >= 1 && d.n <= b.die.n ? tell(without(g, key, 'die'), `${nameOf(g, key)} adds the inspiration die: +${d.n}.`, {k: 'power', a: key, w: `adds the inspiration die: +${d.n}`}) : g;
+      }
+      const name = typeof d.name === 'string' ? d.name.replace(/\s+/g, ' ').trim().slice(0, 40) : '', time = KINDS[d.kind][0], e = g.enc;
+      const p = {kind: d.kind, time, range: d.kind === 'die' ? 60 : 5}; if (!name || !e || e.defeat || out(g, key) || (e.phase === 'combat' && h.active(g) !== key) || powerWhy(g, key, p)) return g;
+      const aimed = ['die', 'touch'].includes(d.kind); if (aimed && !powerTargets(g, key, p).some(x => x.k === d.on)) return g;
+      if (d.kind === 'die' && !DICE.includes(d.die)) return g;
+      const u = e.acts && e.acts[key] || {action: false, bonus: false};
+      const o = e.phase !== 'combat' ? g : {...g, enc: {...e, acts: {...e.acts, [key]: d.kind === 'again' ? {...u, action: false, surged: true} : {...u, [time]: true}}}}, who = nameOf(g, key);
+      if (d.kind === 'die') return tell(give(o, d.on, {die: {n: d.die, by: key}}), `${who} inspires ${nameOf(g, d.on)}: a d${d.die} for a roll that would fail.`, {k: 'power', a: key, t: d.on, w: 'inspires', x: `${name}: a d${d.die} for a roll that would fail`});
+      if (d.kind === 'rage') return tell(give(o, key, {rage: true}), `${who} flies into a rage.`, {k: 'power', a: key, w: 'flies into a rage'});
+      if (d.kind === 'again') return tell(o, `${who} uses ${name}: one more action.`, {k: 'power', a: key, w: 'surges: one more action'});
+      return o === g ? {...g} : o;   // healing is told where it lands
+    }
+    default: return undefined;
+  }
+}
+/** A die is good for ten minutes: it does not last into the next fight. */
+export const dropDice = g => Object.values(g.boons || {}).some(b => b.die) ? Object.keys(g.boons).reduce((x, k) => boonsOf(x, k).die ? without(x, k, 'die') : x, g) : g;
+
+/** The die an ally gave, rolled when it can still turn a failure (`need` more) round. Returns what it adds. */
+export function boost(t, key, need, rng = Math.random) {
+  const b = boonsOf(t.view().game, key).die; if (!b || !(need >= 1) || need > b.n) return 0;
+  const n = 1 + Math.floor(rng() * b.n); return t.submit('g/power', {key, kind: 'die', end: true, n}) ? n : 0;
+}
+/** The same for a save that was rolled: {ok, pass, total}. */
+export function boostSave(t, key, r, dc) {
+  if (!r || !r.ok || r.pass !== false || !Number.isInteger(dc) || !Number.isInteger(r.total)) return r;
+  const n = boost(t, key, dc - r.total); return n ? {...r, total: r.total + n, pass: r.total + n >= dc} : r;
+}
+/** Every tick: a rage ends with the fight, or when its owner falls; the sheet follows on the device that holds it. */
+export function tickPowers(t, g, me, isDM, pd) {
+  if (g.halt || !pd || !pd.endPower) return;
+  for (const [k, b] of Object.entries(g.boons || {})) {
+    if (!b.rage || (g.enc && g.enc.phase === 'combat' && !out(g, k))) continue;
+    const held = k[0] === 'c' && ((pd.bag && pd.bag.characters) || []).some(c => c.id === k.slice(2)); if (!held && !(isDM && !Object.values(g.cards || {}).some(c => !c.away && 'c:' + c.card.cid === k))) continue;
+    if (held) pd.endPower(k.slice(2), 'rage'); t.submit('g/power', {key: k, kind: 'rage', end: true});
+  }
+}

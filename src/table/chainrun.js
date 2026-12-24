@@ -5,6 +5,7 @@ import { hpOf } from './hppane.js';
 import { isAlly } from './npc.js';
 import { isMonsterKey } from './encounter.js';
 import { rollSaveFor, applyHit } from './castrun.js';
+import { soakOf, boostSave } from './powers.js';
 import { openBursts, layBurst } from './burstpane.js';
 import { sendResult } from './botrun.js';
 import { answerConc, rollConc, spellOn } from './concpane.js';
@@ -26,7 +27,7 @@ export function linesOf(t) {
   const pd = host() || {}, chars = (pd.bag && pd.bag.characters) || [], hp = {}, conc = {};
   // someone off the map may still have a save to make
   for (const k of new Set([...Object.keys(g.pos || {}), ...(g.conc || []).map(c => c.key)])) { const h = hpOf(g, k, pd, me, true); if (h) hp[k] = h.cur; if (k[0] === 'c' && isLocal(t, g, k)) { const s = spellOn(chars.find(c => c.id === k.slice(2))); if (s) conc[k] = s; } }
-  const takes = (k, n, type) => { if (!pd.damageFor || k[0] === 'n') return n; const r = pd.damageFor(isMonsterKey(k) ? { monster: k.slice(2).replace(/\s+\d+$/, '') } : { cid: k.slice(2) }, n, type, {}); return r ? r.applied : n; };
+  const takes = (k, n, type) => { if (!pd.damageFor || k[0] === 'n') return n; const r = pd.damageFor(isMonsterKey(k) ? { monster: k.slice(2).replace(/\s+\d+$/, '') } : soakOf(g, k), n, type, {}); return r ? r.applied : n; };
   return chainOf(g, { hp, conc, takes, xp: g.award ? xpOf(g, pd) : null, bursts: openBursts(t), local: k => isLocal(t, g, k) });
 }
 /** In Manual, does a line still wait? Bots and monsters do not go on meanwhile (decide.js waits). */
@@ -59,7 +60,7 @@ export async function applyLine(t, id, n) {
       let r = null; try { r = l.local || isMonsterKey(k) || isAlly(k) ? await rollSaveFor(g, pd, x, k) : null; } catch (e) { console.warn('save', e); }
       const now = (t.view().game.tpl || []).find(y => y.id === areaId); if (!now || now.saves[k] !== undefined) return false;
       if (!r || !r.ok || typeof r.pass !== 'boolean') return no();
-      done = t.submit('g/tplsave', { id: x.id, key: k, ok: r.pass, n: r.total });
+      r = boostSave(t, k, r, x.dc); done = t.submit('g/tplsave', { id: x.id, key: k, ok: r.pass, n: r.total });
     }
     closeZero(t);
   } else if (l.kind === 'conc') {
