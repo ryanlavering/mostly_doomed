@@ -10,16 +10,18 @@ const rng = seed => () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(se
 const ALL = [...new Set([...PLACES, 'cellar', 'upper-floor'])], OUT = ['street-market', 'forest', 'desert', 'swamp', 'coast'], SIDES = ['n', 's', 'e', 'w'];
 
 test('@quick the owner\'s rules: what may lie past a way', () => {
+  const bad = [], must = (ok, what) => { if (!ok && bad.length < 10) bad.push(what); };
   const all = (place, land, dir, z) => new Set(beyond({ place, land }, dir, z));
   for (const b of ['tavern', 'warehouse']) { expect([...all(b, 'town', 'up', 1)]).toEqual(['upper-floor']); expect([...all(b, 'town', 'e', 0)]).toEqual(['street-market']); expect(all(b, 'town', 'down', -1)).toEqual(new Set(['cellar', 'sewer', 'crypt'])); }
   for (const land of LANDS) for (const place of ALL) for (const dir of [...SIDES, 'up', 'down']) for (let z = -3; z <= 3; z++) {
-    const l = beyond({ place, land }, dir, z), at = `${place} (${land}) ${dir} to ${z}`; expect(l.length, at).toBeGreaterThan(0); for (const p of l) expect(ALL, at).toContain(p);
-    if (z !== 0) for (const p of l) expect(OUT, at).not.toContain(p);   // the open sky is on the ground only
-    if (z > 0) expect(new Set(l), at).toEqual(new Set(['upper-floor']));
-    if (z >= 0) for (const p of l) expect(['sewer', 'crypt', 'cellar'], at).not.toContain(p);
-    if (land !== 'town' && !['sewer', 'cellar', 'tavern', 'warehouse', 'street-market'].includes(place)) { expect(l, at).not.toContain('sewer'); expect(l, at).not.toContain('cellar'); }   // no sewer under a desert
-    if (z === 0 && SIDES.includes(dir) && (l.includes('tavern') || l.includes('warehouse'))) expect(place, at).toBe('street-market');   // a tavern is reached from a street
+    const l = beyond({ place, land }, dir, z), says = `${place} (${land}) ${dir} to ${z}: ${l}`, none = (...x) => !l.some(p => x.includes(p));
+    must(l.length > 0 && l.every(p => ALL.includes(p)), says);
+    must(z === 0 || none(...OUT), says);   // the open sky is on the ground only
+    must(z <= 0 || l.every(p => p === 'upper-floor'), says); must(z < 0 || none('sewer', 'crypt', 'cellar'), says);
+    must(land === 'town' || ['sewer', 'cellar', 'tavern', 'warehouse', 'street-market'].includes(place) || none('sewer', 'cellar'), says);   // no sewer under a desert
+    must(z !== 0 || !SIDES.includes(dir) || none('tavern', 'warehouse') || place === 'street-market', says);   // a tavern is reached from a street
   }
+  expect(bad).toEqual([]);
   expect(all('cave', 'desert', 'up', 0)).toEqual(new Set(['desert'])); expect(all('sewer', 'town', 'up', 0)).toEqual(new Set(['street-market']));
 });
 
