@@ -21,19 +21,22 @@ So the game always works out the same list of consequences. In Full auto it tick
 A fighter's hit kills a steam mephit that stands next to three characters:
 
 ```
-Oak hits Steam Mephit 2                          9 damage
- ✓ Steam Mephit 2 drops to 0 HP
- ✓ Death burst: everyone within 5 ft
-   ● Oak     Dexterity save, DC 10      [Roll] [Enter]
-   ✓ Vex     rolled 14: safe
-   ● Tamsin  Dexterity save, DC 10      asked, waiting
-      ○ if it fails: 1d8 fire damage
-         ○ holds Bless: Constitution save, or Bless ends
- ○ No foe left: the fight ends, XP for the living
-                                   [Do all that is certain]
+Oak hits Steam Mephit 2                              [Apply all]
+ ✓ 9 damage: Steam Mephit 2 drops to 0 HP             applied
+ ✓ Death burst: everyone within 5 ft                  applied
+   ● Oak     Dexterity save, DC 10          [Enter]   [Apply]
+   ✓ Vex     rolled 14: safe                          applied
+   ● Tamsin  Dexterity save, DC 10          asked, waiting
+      ○ if it fails: 1d8 fire damage                  (Apply)
+         ○ holds Bless: Constitution save, or Bless ends (Apply)
+ ○ No foe left: the fight ends, XP for the living     (Apply)
+
+[Apply] can be pressed, (Apply) not yet
 ```
 
 - **✓ done**, **● now**, **○ would follow**. A line says who, what and the number to beat.
+- **Apply** stands beside every line (owner, 2026-12-23), and can be pressed when the lines it follows from are done. On a line that needs a roll it makes the roll; *Enter* takes a number rolled at the table.
+- **Apply all** does them in order (owner, 2026-12-23). It stops at a line that only a person can answer (a player's own save, a choice, a ruling), says who it is waiting for, and goes on from there once it is answered.
 - It is live. A result ticks its line, opens what follows from it and removes what no longer can happen.
 - The DM can change a result, skip a line or add one. Lines after a changed one are worked out again; dice already rolled stay.
 - A tap on a line says why, in a sentence, with the rule it comes from. This is the part that trains a new DM.
@@ -54,11 +57,10 @@ Players see only the lines that ask something of them and the results everyone m
 
 1. The module, for one chain from end to end: damage, dropping to 0 HP, death burst, saves, concentration, the end of the fight. Full auto runs on it, and the tests that exist must still pass.
 2. The list on the screen, to read only, in every mode. This is useful at once: one can watch why things happen.
-3. Manual mode: the DM ticks, changes, skips and adds.
+3. Manual mode: *Apply* and *Apply all*; the DM changes, skips and adds.
 4. The other chains, one at a time: opportunity attacks, area spells, conditions that end, death saves, late arrivals, rests.
 5. The *why* texts for all lines, and the preview before an action is allowed.
 
 ## To decide
 
-- In Manual, does a certain consequence (HP goes down, a foe drops) wait for a tap? Proposed: it is listed and one tap does all that is certain; a setting can do those at once.
 - May players see that something is still being worked out? Proposed: yes, as "The DM is working something out", without saying what.

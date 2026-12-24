@@ -1,62 +1,42 @@
 #!/usr/bin/env bash
-# Assembles the GitHub Pages site into $1 (default _site): the newest release tag at the root, main (pre-release) under /main/,
-# every release tag (v1.0, v4.3, ...) in its own folder, preview branches (PREVIEWS, e.g. v5.0-dev) under /<branch>/, and /versions/ listing them. Runs from a full clone (fetch-depth 0). The app is plain static files, so a tag
-# is served exactly as it was released; nothing is built.
+# Assembles the GitHub Pages site into $1 (default _site). Needs a full clone (fetch-depth 0). Nothing is compiled; files are copied.
+#   /            a short page with links: main, the versions, the backlog
+#   /main/       the tip of main: ahead of full testing, may break (owner, 2026-12-23)
+#   /v1.0/ ...   every release tag as it was released (none yet)
+# Each copy keeps its files under b/<build>/ and its page points there (<base>), so a browser never mixes files of two builds: Pages lets it keep files for ten minutes.
 set -euo pipefail
 SITE="${1:-_site}"; rm -rf "$SITE"; mkdir -p "$SITE"
 MAIN=$(git rev-parse --verify -q origin/main || git rev-parse HEAD)
-LATEST=$(git tag -l 'v[0-9]*' | sort -rV | head -1)
-# Same origin as the live app: give each non-root copy its own localStorage namespace (settings, bags, tour flags).
-# The root keeps the plain keys, so people's saved data carries over from main to the release.
-shim() { python3 - "$1" "$2" <<'PY'
-import sys
-path, tag = sys.argv[1], sys.argv[2]
-s = open(path, encoding='utf-8').read()
-shim = ("<script>/* pages: per-release localStorage namespace */(function(){var P='pd@%s:',S=Storage.prototype,g=S.getItem,s=S.setItem,r=S.removeItem;"
-        "function m(o,k){return o===localStorage&&typeof k==='string'&&k.indexOf('prettydice')===0?P+k:k}"
-        "S.getItem=function(k){return g.call(this,m(this,k))};S.setItem=function(k,v){return s.call(this,m(this,k),v)};S.removeItem=function(k){return r.call(this,m(this,k))};})();</script>") % tag
-head = '<head>'
-if head in s: s = s.replace(head, head + shim, 1)
-else: s = shim + s
-open(path, 'w', encoding='utf-8').write(s)
-PY
+KEEP=3   # older builds of main kept beside the new one, for a page that is still open and loads one more file
+
+pageof() { local p; for p in play.html index.html; do if git cat-file -e "$1:$p" 2>/dev/null; then echo $p; return; fi; done; }
+files() {   # <commit> <folder>: the game's files of a commit, stamped for the stale-cache guard of src/game/boot.js
+  mkdir -p "$2"; git ls-tree --name-only "$1" -- LICENSE NOTICE.md src lib vendor | xargs git archive "$1" -- | tar -x -C "$2"
+  sed -i "s/^const PD_BUILD='dev';/const PD_BUILD='$3';/" "$2/src/game/boot.js"
 }
-# Build id for the stale-cache guard (src/main.js PD_BUILD vs index.html __PD_BUILD; play.html and src/game/boot.js the same way): stamped into every copy that has the placeholders.
-stamp() { local id="$2" f; for f in index.html play.html; do [ -f "$1/$f" ] && sed -i "s/__PD_BUILD='dev'/__PD_BUILD='$id'/" "$1/$f"; done; for f in src/main.js src/game/boot.js; do [ -f "$1/$f" ] && sed -i "s/^const PD_BUILD='dev';/const PD_BUILD='$id';/" "$1/$f"; done; return 0; }
-# every page of a copy gets the same storage namespace, or play.html would open another bag (PD-475). Copies from before play.html have only index.html.
-shimpages() { local f; for f in index.html play.html; do [ -f "$1/$f" ] && shim "$1/$f" "$2"; done; return 0; }
-mkdir -p "$SITE/main"; git archive "$MAIN" | tar -x -C "$SITE/main"; rm -f "$SITE/main/.gitignore"; stamp "$SITE/main" "main-$(git rev-parse --short "$MAIN")"; shimpages "$SITE/main" main   # pre-release: the whole current tree
-# Preview branches (owner 2026-12-15): published under /<branch>/ next to main, served from the branch tip, own localStorage namespace.
-PREVIEWS="v5.0-dev v5.1-dev v5.1-e2e"; PLINKS=""; PNOTE=""
-for br in $PREVIEWS; do
-  if ref=$(git rev-parse --verify -q "origin/$br^{commit}") || ref=$(git rev-parse --verify -q "$br^{commit}"); then
-    files=$(for p in index.html play.html src lib vendor sounds games; do git ls-tree --name-only "$ref" -- "$p" ; done)
-    echo "$files" | grep -qx index.html || { echo "skip preview $br: no index.html"; continue; }
-    mkdir -p "$SITE/$br"; echo "$files" | xargs git archive "$ref" -- | tar -x -C "$SITE/$br"
-    stamp "$SITE/$br" "$br-$(git rev-parse --short "$ref")"; shimpages "$SITE/$br" "$br"
-    PLINKS="$PLINKS &middot; <a href=\"../$br/\">Preview: $br</a>"; PNOTE="$PNOTE<br><small>Preview $br: built from the branch tip ($(git rev-parse --short "$ref"), $(git log -1 --format=%cs "$ref")), may change or break. Its settings and bags are kept separate.</small>"
-  else echo "skip preview $br: no such branch"; fi
-done
+copy() {   # <commit> <name> <build>
+  local dir="$SITE/$2" page; page=$(pageof "$1")
+  files "$1" "$dir/b/$3" "$3"; echo "$3" > "$dir/build.txt"
+  git show "$1:$page" | sed "s/__PD_BUILD='dev'/__PD_BUILD='$3'/" | python3 "$(dirname "$0")/pages-head.py" "$2" "$3" > "$dir/index.html"
+  grep -q "__PD_BUILD='$3'" "$dir/index.html" && grep -q "^const PD_BUILD='$3';" "$dir/b/$3/src/game/boot.js" || { echo "build stamp not applied: $2" >&2; exit 1; }
+}
+copy "$MAIN" main "main-$(git rev-parse --short "$MAIN")"
+for c in $(git rev-list --first-parent --skip=1 --max-count=$KEEP "$MAIN"); do id="main-$(git rev-parse --short "$c")"; files "$c" "$SITE/main/b/$id" "$id"; done
 ROWS=""
 for tag in $(git tag -l 'v[0-9]*' | sort -rV); do
-  ref="refs/tags/$tag"
-  files=$(for p in index.html play.html src lib vendor sounds games; do git ls-tree --name-only "$ref" -- "$p" ; done)
-  echo "$files" | grep -qx index.html || { echo "skip $tag: no index.html"; continue; }
-  mkdir -p "$SITE/$tag"; echo "$files" | xargs git archive "$ref" -- | tar -x -C "$SITE/$tag"
-  stamp "$SITE/$tag" "$tag-$(git rev-parse --short "$ref^{commit}")"
-  shimpages "$SITE/$tag" "$tag"
-  if [ "$tag" = "$LATEST" ]; then   # the root is the newest release, served unprefixed
-    echo "$files" | xargs git archive "$ref" -- | tar -x -C "$SITE"
-    stamp "$SITE" "$tag-$(git rev-parse --short "$ref^{commit}")"
-  fi
-  d=$(git log -1 --format=%cs "$ref"); n=$(git log -1 --format=%s "$ref" | sed 's/&/\&amp;/g; s/</\&lt;/g')
-  ROWS="$ROWS<tr><td><a href=\"../$tag/\">$tag</a></td><td>$d</td><td>$n</td></tr>"
+  ref=$(git rev-parse "refs/tags/$tag^{commit}")
+  git show "$ref:package.json" 2>/dev/null | grep -q '"mostly-doomed"\|"mostly_doomed"' || { echo "skip $tag: not a release of this game"; continue; }   # tags that came along from Pretty Dice
+  copy "$ref" "$tag" "$tag-$(git rev-parse --short "$ref")"
+  ROWS="$ROWS<li><a href=\"$tag/\">$tag</a> <small>$(git log -1 --format=%cs "$ref")</small></li>"
 done
-mkdir -p "$SITE/versions"
-cat > "$SITE/versions/index.html" <<HTML
-<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pretty Dice versions</title>
-<style>body{font:15px/1.5 system-ui,sans-serif;background:#14171f;color:#e8e6e1;max-width:760px;margin:32px auto;padding:0 16px}a{color:#e6b85c}td{padding:4px 14px 4px 0;vertical-align:top}h1{font-size:20px}small{color:#9aa0ab}</style></head>
-<body><h1>Pretty Dice versions</h1><p><a href="../">Current release ($LATEST)</a> &middot; <a href="../main/">Main (pre-release)</a>$PLINKS<br><small>Each release is served exactly as tagged. Its settings and bags are kept separate from the current version's.</small>$PNOTE</p>
-<table>$ROWS</table></body></html>
+LIST="<p>None yet.</p>"; [ -z "$ROWS" ] || LIST="<ul>$ROWS</ul>"
+say=$(git log -1 --format=%s "$MAIN" | sed 's/&/\&amp;/g; s/</\&lt;/g')
+cat > "$SITE/index.html" <<HTML
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mostly Doomed</title>
+<style>body{font:17px/1.55 system-ui,sans-serif;background:#14161a;color:#e8e6e1;max-width:620px;margin:0 auto;padding:32px 18px}a{color:#ffd166}.go{display:block;background:#ffd166;color:#14161a;font-weight:700;text-align:center;text-decoration:none;border-radius:10px;padding:14px}small{color:#a3a9b5}h2{font-size:18px;margin-top:32px}</style></head>
+<body><h1>Mostly Doomed</h1><p>A table game for phones: a party, a map, and what lives there.</p>
+<p><a class="go" href="main/">Play the newest build</a></p><p><small>Main, $(git rev-parse --short "$MAIN"), $(git log -1 --format=%cd --date=format:'%Y-%m-%d %H:%M %z' "$MAIN"). ${say}.<br>It is ahead of full testing and may break. Characters and tables made there stay on your device.</small></p>
+<h2>Versions</h2>$LIST
+<h2>Behind the scenes</h2><p><a href="https://github.com/ryanlavering/mostly_doomed/tree/main/backlog/tasks">Backlog</a> &middot; <a href="https://github.com/ryanlavering/mostly_doomed/commits/main">What changed</a></p></body></html>
 HTML
-echo "root = $LATEST; built $SITE: $(ls "$SITE" | wc -l) root entries, tags: $(git tag -l 'v[0-9]*' | wc -l)"
+echo "built $SITE: main $(git rev-parse --short "$MAIN"), $(du -sh "$SITE" | cut -f1)"
