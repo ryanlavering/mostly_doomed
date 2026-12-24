@@ -5,7 +5,7 @@ import { PLACES, SIZES, PRIZES, sidesOf } from '../src/map/scenetables.js';
 import { LAYOUTS, generate, reach } from '../src/map/gen.js';
 import { kindAt } from '../src/map/grid.js';
 import { mulberry32 } from '../src/rand.js';
-import { randomIntoParty, until, justMe } from './helpers/table.mjs';
+import { randomIntoParty, until, justMe, editMap, editView, tool, done } from './helpers/table.mjs';
 import { makeMap, encode } from '../src/map/grid.js';
 import { describeCell } from '../src/map/describe.js';
 import { game } from '../src/table/pd-game.js';
@@ -123,4 +123,18 @@ test('bots look over what they pass, two at most at each thing, and then go on',
   test.setTimeout(60000); await altars(app, page, true); await start(page); await page.evaluate(() => window.__pdTable.submit('g/mode', { pace: 'ludicrous' }));
   await until(page, () => window.__pdTable.view().game.feats.filter(f => f.by).length >= 2); const g = await page.evaluate(() => window.__pdTable.view().game); for (const f of g.feats) expect(Object.keys(f.by || {}).length).toBeLessThanOrEqual(2);
   await until(page, () => { const e = window.__pdTable.view().game.enc; return e && e.idle >= 6; });
+});
+
+/* ---- step 4: the DM puts them down, changes them and takes them away ---- */
+test('map editor at 320 px: put one down, rename it, give it a prize, undo; the party sees it at Done and never what it hides; removing takes it off the board', async ({ app, page }) => {
+  test.setTimeout(90000); await altars(app, page, false); await start(page); await page.setViewportSize({ width: 320, height: 640 }); const tap = async (x, y) => { const r = await page.evaluate(([x, y]) => { const r = document.querySelector('#tabledrawer canvas[data-map]').getBoundingClientRect(); return [r.x + (x + .5) * r.width / 14, r.y + (y + .5) * r.height / 12]; }, [x, y]); await page.mouse.click(...r); };
+  await until(page, () => window.__pdTable.view().game.feats.length === 3); await editMap(page); const V = editView(page); await tool(page, 'entry'); await V.getByRole('button', { name: 'Things' }).click(); await expect(V.getByRole('button', { name: 'List (3)' })).toBeVisible();
+  await V.getByLabel('Thing to put down').selectOption({ label: 'a public well' }); await page.waitForTimeout(400); await tap(5, 9); await expect(V.getByRole('button', { name: 'List (4)' })).toBeVisible(); if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/feat-edit.png` });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true); for (const b of await V.locator('.epal button:visible, .epal select').all()) expect((await b.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  await V.getByRole('button', { name: 'Undo edit' }).click(); await expect(V.getByRole('button', { name: 'List (3)' })).toBeVisible(); await V.getByRole('button', { name: 'Redo edit' }).click(); await V.getByRole('button', { name: 'List (4)' }).click();
+  await page.getByLabel('Name: a public well').fill('a wishing well'); await page.getByLabel('Name: a public well').press('Tab'); const p = page.getByLabel(/^Prize: a (public|wishing) well/); await p.fill('CANARY-ring'); await p.press('Tab'); if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/feat-list.png` }); await V.getByRole('button', { name: 'Close' }).click(); await done(page);
+  await until(page, () => window.__pdTable.view().game.feats.some(f => f.name === 'a wishing well')); expect(await sentAll(page)).not.toContain('CANARY');
+  // renamed and taken away: the board follows
+  await editMap(page); await tool(page, 'entry'); await V.getByRole('button', { name: 'Things' }).click(); await page.waitForTimeout(400); await tap(3, 3); await expect(V.getByRole('button', { name: 'List (3)' })).toBeVisible(); await V.getByRole('button', { name: 'List (3)' }).click(); const bell = page.getByLabel('Name: an iron bell'); await bell.fill('a cracked bell'); await bell.press('Tab'); await V.getByRole('button', { name: 'Close' }).click(); await done(page);
+  await expect.poll(() => page.evaluate(() => window.__pdTable.view().game.feats.map(f => f.name).sort())).toEqual(['a cracked bell', 'a stone coffin', 'a wishing well']); const n = await page.evaluate(() => [...window.__pdTable.ops.values()].filter(o => o.k === 'g/feats').length); await page.waitForTimeout(1500); expect(await page.evaluate(() => [...window.__pdTable.ops.values()].filter(o => o.k === 'g/feats').length), 'said once').toBe(n);
 });

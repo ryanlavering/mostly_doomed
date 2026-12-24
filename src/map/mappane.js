@@ -9,8 +9,8 @@ import { shapeCells, floodCells } from './shapes.js';
 import { byDanger, nextName, namesInUse, rowOf } from './newmon.js';
 import * as hist from './undo.js';
 import { editOf, isEditing, setEdit, draftPos, commitPlan } from './editmode.js';
-import { editView, boardTool, isPaint, toolHelp, resetBar, ui as bar } from './editbar.js';
-import { wholeSheet, waysSheet, blankMap, setLock } from './wholemap.js';
+import { editView, boardTool, isPaint, toolHelp, resetBar, thingPicked, ui as bar } from './editbar.js';
+import { wholeSheet, waysSheet, featsSheet, blankMap, setLock } from './wholemap.js';
 import { makeMap, setKind, kindAt, encode, decode, seen, blocks } from './grid.js';
 import { seenByAll, outOfSight } from './los.js';
 import { moodPart, seesOn, tintsOf } from './scenetables.js';
@@ -54,7 +54,7 @@ const hueOf = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charC
 import { host } from '../table/host.js';
 import { lockBonus, cleanDc, dcAt, lockPart, lockStep, LOCK_STEP_KEY } from '../table/locks.js';
 import { entryPart, MAX_ENTRIES, wayDir } from './entries.js';
-import { featPart, plainFeat } from './features.js';
+import { featPart, plainFeat, FEATS_MAX } from './features.js';
 import { openFeats, featsOn, lookFinds, capFirst } from '../table/feats.js';
 import { drawWay } from './waymark.js';
 import { deadTag } from '../table/dead.js';
@@ -266,6 +266,9 @@ export function revealDue(t, g) {
   }
   const left = []; for (const { moved, ...l } of m.loot || []) { if (moved && (!g.enc || (sees && !sees(l.x, l.y, 1)))) { left.push({ ...l, moved }); continue; }   // MD-31: new in a place whose map is known: it shows when somebody sees it
     if (shown(l.x, l.y)) { t.submit('g/loot', l); n++; } else left.push(l); } m.loot = left;
+  if (featsOn(g) && !(g.feats || []).some(f => f.ask)) {   // the DM edited what the party has seen: moved, renamed, taken away, or given something new to hide
+    const own = new Map((m.feats || []).map(f => [f.id, plainFeat(f, m)])), old = f => { const o = own.get(f.id); return !o || ['x', 'y', 'name', 'text'].some(k => o[k] !== f[k]) || !!f.told && !o.told; };
+    if ((g.feats || []).some(old)) { const list = g.feats.map(f => own.get(f.id)).filter(f => f && shown(f.x, f.y)); if (t.submit('g/feats', { list, set: true })) g = { ...g, feats: list }; } }
   if (featsOn(g)) { const on = new Set((g.feats || []).map(f => f.id)), due = (m.feats || []).filter(f => !on.has(f.id) && shown(f.x, f.y));   // MD-24: the DM's record keeps them all; the ones seen before come back without a word
     for (const again of [true, false]) { const list = due.filter(f => !!f.out === again); if (list.length && t.submit('g/feats', { list: list.map(f => plainFeat(f, m)), again })) { m.feats = m.feats.map(f => list.includes(f) ? { ...f, out: true } : f); n++; } } }
   if (n) saveLocal(t, m); return n;
@@ -546,7 +549,7 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = false }
     if (!E && isDM && L.entries) for (const en of m.entries || []) drawWay(x, en, wayDir(m, en), C, cv.width, cv.height);   // the ways in and out, by name; only the DM's record has them. PD-461: under the tokens
     if (st.from && painter()) { x.fillStyle = '#ffd16699'; for (const p of shapeSet()) x.fillRect(p.x * C + 2, p.y * C + 2, C - 4, C - 4); }
     if (st.sel && st.dest && st.dest.path) { x.fillStyle = '#7cc4ff66'; for (const p of st.dest.path) x.fillRect(p.x * C + 3, p.y * C + 3, C - 6, C - 6); }
-    for (const f of L.rewards ? openFeats(g) : []) drawFeat(x, f, C); for (const f of L.hidden ? unseenFeats : []) drawFeat(x, f, C, true);
+    if (E) for (const f of m.feats || []) drawFeat(x, f, C); else for (const f of L.rewards ? openFeats(g) : []) drawFeat(x, f, C); for (const f of L.hidden && !E ? unseenFeats : []) drawFeat(x, f, C, true);
     for (const l of L.rewards ? g.loot || [] : []) { const cx = l.x * C + C / 2, cy = l.y * C + C / 2; x.save(); x.fillStyle = l.kind === 'npc' ? '#9ad1ff' : '#ffd166'; x.strokeStyle = '#000'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(cx, cy - C * .32); x.lineTo(cx + C * .28, cy); x.lineTo(cx, cy + C * .32); x.lineTo(cx - C * .28, cy); x.closePath(); x.fill(); x.stroke(); x.fillStyle = '#000'; x.font = `700 ${C * .3}px system-ui`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(l.kind === 'npc' ? 'N' : '$', cx, cy); x.restore(); }
     for (const b of L.rewards && bodyRule(g) !== 'off' ? g.bodies || [] : []) if (seen(g.map, b)) drawBody(x, b, C);   // PD-469: a quiet mark, under the tokens
     mo.note(t, view.game); const HD = haloData(), bars = [], moving = [];   // PD-455: a token is drawn where it has got to, not where the state already has it
@@ -590,6 +593,7 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = false }
   const paint = c => {
     if (c.x < 0 || c.y < 0 || c.x >= m.w || c.y >= m.h) return;
     const id = c.x + ',' + c.y, tool = st.tool;
+    if (m.feats && (tool === 'erase' || blocks(tool))) m.feats = m.feats.filter(f => f.x !== c.x || f.y !== c.y);   // no altar inside a wall
     if (tool === 'erase') { m.secret = m.secret.filter(s => s !== id); if (m.entries) m.entries = m.entries.filter(q => q.x !== c.x || q.y !== c.y); setKind(m, c.x, c.y, 'o'); }   // back to plain floor
     else if (tool === 'reveal') { m.unrevealed = m.unrevealed.filter(s => s !== id); m.losSeen = (m.losSeen || []).filter(s => s !== id); }   // a hand reveal is permanent, not sight's
     else if (tool === 'hide') { if (!m.unrevealed.includes(id)) m.unrevealed.push(id); }
@@ -641,6 +645,12 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = false }
       else if (!stands(m, c.x, c.y, 1)) st.hint = 'A way in needs open floor';
       else if (list.length >= MAX_ENTRIES) st.hint = `${MAX_ENTRIES} ways is the most`;
       else { let n = list.length + 1; while (list.some(q => q.name === `Way ${n}`)) n++; change(() => { m.entries = [...list, { x: c.x, y: c.y, name: `Way ${n}` }]; }); st.hint = `Way ${list.length + 1} added`; }
+      return; }
+    if (st.tool === 'feat') { const list = m.feats || [], had = list.find(f => f.x === c.x && f.y === c.y), [name, text, found] = thingPicked();   // MD-24
+      if (had) { change(() => { m.feats = list.filter(f => f !== had); }); st.hint = `${capFirst(had.name)} is gone`; }
+      else if (!stands(m, c.x, c.y, 1)) st.hint = 'It needs open floor';
+      else if (list.length >= FEATS_MAX) st.hint = `${FEATS_MAX} things is the most`;
+      else { let n = 1; while (list.some(f => f.id === 'h' + n) || (g.feats || []).some(f => f.id === 'h' + n)) n++; change(() => { m.feats = [...list, { id: 'h' + n, x: c.x, y: c.y, name, text, dc: 12, hides: { text: found } }]; }); st.hint = `${capFirst(name)} is there`; }
       return; }
     const hit = tokenAt(c), sg = stagedAt(c), key = (sg || hit || [])[0];
     if (key && !drawn(key)) { st.hint = `${keyName(g, key)} is there, on a layer you switched off.`; st.sel = null; return; }
@@ -757,7 +767,7 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = false }
     const help = toolHelp({ placeKey: st.placeKey, picked: st.sel ? keyName(g, st.sel) : '', from: shaping() ? st.from : null });
     return st.card = { tools: [], board: editView({ $, since: Date.now() - (st.entered || 0), redo: tool => { if (tool) { st.from = st.to = st.sel = null; st.hint = ''; } redo(); }, board: editScroller(cv, m, redo), sub: view.game.enc ? 'Play is paused. Players see it at Done' : 'Players see it at Done', hint: st.hint || help, lock,
       can: { undo: !!H.done.length, redo: !!H.undone.length }, undo: () => back(hist.undo, 'Taken back'), redoEdit: () => back(hist.redo, 'Done again'), done: () => doneEdit(t),
-      who: () => tokenPickers(), entries: (m.entries || []).length, sheet: name => name === 'ways' ? waysSheet(ctx) : wholeSheet(ctx) }) };
+      who: () => tokenPickers(), entries: (m.entries || []).length, feats: (m.feats || []).length, sheet: name => name === 'ways' ? waysSheet(ctx) : name === 'feats' ? featsSheet(ctx) : wholeSheet(ctx) }) };
   }
   /** The choices of the characters and monsters tool: move, take off, or pick who to place. */
   function tokenPickers() {

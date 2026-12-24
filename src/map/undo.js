@@ -4,7 +4,7 @@
 export const KEEP = 60;
 const hist = new WeakMap();
 export const historyOf = m => { let h = hist.get(m); if (!h) hist.set(m, h = {done: [], undone: [], open: null}); return h; };
-const WHOLE = ['entries', 'bg', 'lockDc', 'lockDcs', 'label', 'mood', 'hiddenRows', 'autoPlaced', 'losSeen', 'wantSight'], KEYED = ['draft', 'staged'];   // compared as one value; key by key
+const WHOLE = ['entries', 'feats', 'bg', 'lockDc', 'lockDcs', 'label', 'mood', 'hiddenRows', 'autoPlaced', 'losSeen', 'wantSight'], KEYED = ['draft', 'staged'];   // compared as one value; key by key
 const str = v => v === undefined ? '' : JSON.stringify(v), val = s => s === '' ? undefined : JSON.parse(s);
 const flat = m => { const out = {}; for (const f of WHOLE) out[f] = str(m[f]); for (const f of KEYED) for (const [k, v] of Object.entries(m[f] || {})) out[f + ' ' + k] = str(v); return out; };
 const shot = m => ({cells: [...m.cells], fog: new Set(m.unrevealed || []), secret: new Set(m.secret || []), rest: flat(m)});

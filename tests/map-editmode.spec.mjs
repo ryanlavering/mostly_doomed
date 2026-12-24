@@ -37,7 +37,7 @@ const solo = async (app, page, size = { width: 390, height: 700 }) => {
 const tapCell = async (page, x, y) => { const p = await page.evaluate(([x, y]) => { const c = document.querySelector('#tabledrawer canvas[data-map]'), r = c.getBoundingClientRect(), k = r.width / +c.dataset.w; return [r.left + (x + .5) * k, r.top + (y + .5) * k]; }, [x, y]); await page.mouse.click(...p); await page.waitForTimeout(60); };
 const count = (page, k) => page.evaluate(k => window.__pdTable.view().game.map.cells.filter(c => c === k).length, k);
 /* every control that edits the map, by the name it had before or has now */
-const EDIT = /^(Brush|Line|Box.*|Fill an area|Erase.*|Way in or out|Characters and monsters|Whole map|Undo edit|Redo edit|Done|New map|Create map|Use sample map|Load|Save map|Map picture|Change map picture|Remove picture|Reveal all|Hide all|All light|All dark|Place token|Remove token tool|Move|Wall|Floor|Water)$/;
+const EDIT = /^(Brush|Line|Box.*|Fill an area|Erase.*|Way in or out.*|Characters and monsters|Whole map|Undo edit|Redo edit|Done|New map|Create map|Use sample map|Load|Save map|Map picture|Change map picture|Remove picture|Reveal all|Hide all|All light|All dark|Place token|Remove token tool|Move|Wall|Floor|Water)$/;
 const scan = async page => {
   await page.evaluate(() => { for (const d of document.querySelectorAll('#tabledrawer details:not([open])')) { d.open = true; d.dataset.scanned = ''; } });
   await expect(editView(page)).toHaveCount(0);

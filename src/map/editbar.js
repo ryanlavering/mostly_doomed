@@ -1,32 +1,34 @@
 /* PD-458: the screen of map edit mode (docs/design/table-panel-mobile.md, section 5): a top line, one row of tools, a drawn palette, the board, and a bottom line with undo, redo and Done.
    It draws and asks; what a tool does on the board is mappane.js. */
 import { PAINT_SHAPES } from './shapes.js';
+import { FEATURES } from './features.js';
+import { PLACES } from './scenetables.js';
 import { foldBar, swipe, FOLD_CSS } from '../table/fold.js';   // PD-467
 
 /* [id, name, icon path] */
 const TOOLS = [['brush', 'Brush', 'M4 20c3 0 5-1 5-4a3 3 0 0 0-4-2c-2 1 0 4-3 5M10 14L20 4M9 13l3 3'], ['line', 'Line', 'M5 19L19 5M3 19h4M17 5h4'], ['box', 'Box', 'M4 5h16v14H4z'], ['fill', 'Fill an area', 'M5 11l7-7 7 7-7 7zM5 11h14M20 15c1 2 1.5 3 0 4-1.5-1-1-2 0-4'],
-  ['erase', 'Erase, back to floor', 'M8 19l-5-5 9-9 7 7-7 7zM8 9l7 7M8 19h13'], ['entry', 'Way in or out', 'M12 3h8v18h-8M3 12h11M10 8l4 4-4 4'], ['who', 'Characters and monsters', 'M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-5 3-7 8-7s8 2 8 7'], ['whole', 'Whole map', 'M4 7h16M4 12h16M4 17h10']];
+  ['erase', 'Erase, back to floor', 'M8 19l-5-5 9-9 7 7-7 7zM8 9l7 7M8 19h13'], ['entry', 'Way in or out, or a thing to look over', 'M12 3h8v18h-8M3 12h11M10 8l4 4-4 4'], ['who', 'Characters and monsters', 'M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-5 3-7 8-7s8 2 8 7'], ['whole', 'Whole map', 'M4 7h16M4 12h16M4 17h10']];
 const BOXES = ['rect', 'rectfill', 'oval', 'ovalfill'];
 /* [paint tool, name on the swatch, full name, swatch background]: the colours are the board's own (mappane.js) */
 const PAL = [['o', 'Floor', 'Floor', '#2a2f3a'], ['s', 'Wall', 'Wall', '#0b0c0f'], ['d', 'Rough', 'Rough ground', 'repeating-linear-gradient(45deg,#5a4a2a 0 7px,#6d5a34 7px 9px)'], ['w', 'Water', 'Water', 'repeating-linear-gradient(0deg,#1f4f7a 0 8px,#2c6699 8px 10px)'],
   ['h', '½ cov', 'Half cover', 'linear-gradient(0deg,#33506b 50%,#2a2f3a 50%)'], ['t', '¾ cov', 'Three-quarters cover', 'linear-gradient(0deg,#2b4560 75%,#2a2f3a 75%)'], ['D', 'Door', 'Door', '#8a6a2a'], ['O', 'Open', 'Open door', '#3f6a45'], ['L', 'Lock', 'Locked door', '#9a3a3a'], ['secret', 'Secret', 'Secret door', '#2f2540'],
   ['hide', 'Dark', 'Dark: players do not see it', 'repeating-linear-gradient(135deg,#000 0 8px,#17191f 8px 12px)'], ['reveal', 'Light', 'Light: players see it', '#59616f']];
 /** What the DM has in hand. Kept while the page is open. */
-export const ui = { tool: 'brush', ink: 's', box: 1, who: 'place', sheet: null, lockAt: null, down: null, scroll: 0 };
+export const ui = { tool: 'brush', ink: 's', box: 1, who: 'place', mark: 'way', thing: 'tavern|0', sheet: null, lockAt: null, down: null, scroll: 0 };
 export const resetBar = () => { ui.sheet = null; ui.lockAt = null; ui.down = null; };
 /** The board's tool and shape for it: a paint tool, 'erase', 'entry', or 'place' | 'move' | 'remove'. */
 export function boardTool() {
-  if (ui.tool === 'entry') return ['entry', 'free'];
+  if (ui.tool === 'entry') return [ui.mark === 'way' ? 'entry' : 'feat', 'free'];
   if (ui.tool === 'who') return [ui.who, 'free'];
   if (ui.tool === 'erase') return ['erase', 'free'];
   return [ui.ink, ui.tool === 'line' ? 'line' : ui.tool === 'box' ? BOXES[ui.box] : ui.tool === 'fill' ? 'fill' : 'free'];
 }
-export const isPaint = tool => !['entry', 'place', 'move', 'remove'].includes(tool);
+export const isPaint = tool => !['entry', 'feat', 'place', 'move', 'remove'].includes(tool);
 /** What the tool in hand does, for the bottom line. */
 export function toolHelp({ placeKey = '', picked = '', from = null } = {}) {
   const ink = PAL.find(p => p[0] === ui.ink)[2].split(':')[0];
   if (ui.tool === 'erase') return 'Erase: drag to go back to floor';
-  if (ui.tool === 'entry') return 'Ways in and out';
+  if (ui.tool === 'entry') return ui.mark === 'way' ? 'Tap a square to add a way in or out, a marker to remove it' : 'Tap a square to put it there, a star to remove it';
   if (ui.tool === 'who') return ui.who === 'remove' ? 'Tap a token to take it off (hidden ones too)' : ui.who === 'move' ? (picked ? `Tap where ${picked} goes` : 'Tap a token, then where it goes') : placeKey ? 'Tap a square to put the token there' : 'Pick a token, then tap a square';
   if (ui.ink === 'secret') return 'Secret door: tap a square';
   if (from) return `${ink}: now tap the other end`;
@@ -66,10 +68,14 @@ function style() { if (typeof document === 'undefined' || document.getElementByI
 const svg = inner => { const s = document.createElement('span'); s.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${inner}</svg>`; return s.firstChild; };
 
 /** The palette, or for the two tools that do not paint their choices, at the same height. `who` is the row of token pickers. */
-function palette({ $, redo, who, entries }) {
+/** The thing picked in the list: [name, what one sees, what it hides, where it stands]. */
+export const thingPicked = () => { const [p, i] = ui.thing.split('|'); return (FEATURES[p] || FEATURES.tavern)[+i] || FEATURES.tavern[0]; };
+function palette({ $, redo, who, entries, feats }) {
   if (ui.tool === 'who') return $('div', { class: 'epal opts', role: 'group', 'aria-label': 'Characters and monsters' }, ...who());
-  if (ui.tool === 'entry') return $('div', { class: 'epal opts', role: 'group', 'aria-label': 'Ways in and out' }, $('p', {}, 'Tap a square to add one, a marker to remove it. The party starts at 1.'),
-    $('div', { class: 'o' }, $('button', { onclick: () => { ui.sheet = 'ways'; redo(); } }, `Names (${entries})`)));
+  if (ui.tool === 'entry') return $('div', { class: 'epal opts', role: 'group', 'aria-label': 'Ways and things' },
+    $('div', { class: 'o' }, ...[['way', 'Ways in and out'], ['feat', 'Things']].map(([k, n]) => $('button', { type: 'button', 'data-mark': k, 'aria-pressed': String(ui.mark === k), onclick: () => { ui.mark = k; redo(true); } }, n))),
+    ui.mark === 'way' ? $('div', { class: 'o' }, $('button', { onclick: () => { ui.sheet = 'ways'; redo(); } }, `Names (${entries})`))
+      : $('div', { class: 'o' }, $('select', { 'aria-label': 'Thing to put down', onchange: e => { ui.thing = e.target.value; redo(); } }, ...PLACES.map(p => $('optgroup', { label: p.name }, ...FEATURES[p.id].map((f, i) => $('option', Object.assign({ value: `${p.id}|${i}` }, ui.thing === `${p.id}|${i}` ? { selected: '' } : {}), f[0]))))), $('button', { style: 'flex:0 0 6.5em', onclick: () => { ui.sheet = 'feats'; redo(); } }, `List (${feats})`)));
   return $('div', { class: 'epal ink', role: 'group', 'aria-label': 'Palette' }, ...PAL.map(([k, short, full, bg]) => $('button', { type: 'button', class: 'DOL'.includes(k) ? 'gate' : '', 'data-ink': k, 'aria-label': full, title: full, 'aria-pressed': String(ui.ink === k && ui.tool !== 'erase'), style: `background:${bg}`,
     onclick: () => { ui.ink = k; ui.lockAt = null; if (ui.tool === 'erase') ui.tool = 'brush'; redo(true); } }, short)));
 }

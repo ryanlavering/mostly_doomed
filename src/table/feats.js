@@ -30,8 +30,9 @@ export function lookWhy(g, f, key) {
 export function reduceFeats(g, op, ctx, h) {   // h: {dm, owns}
   const d = isObj(op.d) ? op.d : {}, a = op.a, had = g.feats || [];
   switch (op.k) {
-    case 'g/feats': {   // {list, again}: they have come into view; again = the party has seen them before
+    case 'g/feats': {   // {list, again}: they have come into view; again = the party has seen them before. {list, set}: the DM changed the map: these are the ones in sight now
       if (a !== h.dm || !g.map || !featsOn(g) || !Array.isArray(d.list)) return g;
+      if (d.set === true) return { ...g, feats: d.list.map(f => plainFeat(f, g.map)).filter((f, i, l) => f && l.findIndex(x => x && x.id === f.id) === i).slice(0, FEATS_MAX) };
       const ids = new Set(had.map(f => f.id)), list = [];
       for (const raw of d.list) { const f = plainFeat(raw, g.map); if (f && !ids.has(f.id)) { ids.add(f.id); list.push(f); } }
       if (!list.length) return g; const o = { ...g, feats: [...had, ...list].slice(0, FEATS_MAX) };
@@ -57,5 +58,5 @@ export function lookFinds(f, total, secret = []) {
   const h = f && f.hides; if (!h || total < f.dc) return {};
   const door = h.door && secret.includes(h.door) ? h.door : '', [x, y] = door ? door.split(',').map(Number) : [f.x, f.y], dx = x - f.x, dy = y - f.y;
   const way = Math.abs(dx) >= Math.abs(dy) ? dx < 0 ? 'west' : 'east' : dy < 0 ? 'north' : 'south';
-  return { text: h.text + (door ? ` It gives away a hidden door to the ${way}.` : ''), ...(h.loot ? { loot: h.loot } : {}), ...(door ? { door } : {}) };
+  return { text: (h.text || 'Something is tucked away here.') + (door ? ` It gives away a hidden door to the ${way}.` : ''), ...(h.loot ? { loot: h.loot } : {}), ...(door ? { door } : {}) };
 }

@@ -2,7 +2,7 @@
 
 Owner, 2026-12-18: maps and rooms have 5 to 10 features the DM describes or the players discover: chests, furniture, wall hangings, a bar; outside graves, trees, wells. Placed with the map, with notes for the DM only and a found / not found state.
 
-Status: steps 1 to 3 built (`src/map/features.js`, `src/table/feats.js`, `settleFeats` in `src/map/mappane.js`, `tests/room-features.spec.mjs`). Placing and renaming them in the map editor is step 4.
+Status: built (`src/map/features.js`, `src/table/feats.js`, `settleFeats` in `src/map/mappane.js`, the map editor's "Things"; `tests/room-features.spec.mjs`).
 
 ## What it is
 
