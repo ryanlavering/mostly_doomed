@@ -15,6 +15,7 @@ The repository was split from Pretty Dice at `fa24cdf`, where the specs below st
 | `table-load-fail` | the dice app's message when the table's code cannot be loaded | the table is the page and is loaded with it |
 | `initiative`, `tracker-layout`, `log-undo` | the roll log and initiative tracker panel of the dice app, Undo from its log | that panel is in `main.js`. The tracker's rules are in `dmkit`; the table's turn order is covered by the `table-*` specs |
 | `monster-browse` | the pack browser in the dice app's log panel | `monsterbrowse.js` belongs to the dice app; monsters on the table are in `table-newmon` and the encounter specs |
+| `table-bot-dice` | a bot's attack thrown as dice on the mat, the turn waiting for them | there is no mat; bots' rolls are made in code (`table-bots`, `table-bots-ui`) |
 | `tablelookup` | a dice set with a result table | dice sets are Pretty Dice's |
 | `play-dm` | a DM's evening run through the dice app's tracker panel and look-up | no such panel. Saving throws for pack monsters, damage to tracker rows reaching the sheet, Next skipping the defeated and its Undo are in `tracker` |
 | `audit-fixes` | jump row, switching character, advantage from the quick-roll button; also an attack on the mat offering its damage, Undo of a cleared log, debug download | the first three are ported to `sheet-controls`; the rest is dice-app only |
@@ -26,6 +27,8 @@ The repository was split from Pretty Dice at `fa24cdf`, where the specs below st
 | Spec | Change |
 |---|---|
 | all table specs | the table is mounted by the page; there is no Table button to press (`#partybtn`) |
+| `table-bots-ui` | the bots' play is checked in the table's log, not the map's status line |
+| `scene-roll` | the scene screen is opened and left as the game does it ("Open the table"); a finished fight is followed by Wrap up |
 | `table-home` | "Back to the dice" is "‹ Start screen", and Continue brings the game back |
 | `table-pause` | the dice app's Table button showed a raised hand; the game has no such button (the strip's line is still checked) |
 | `table-matrix`, `table-session` | no replay recording saved next to the screenshots (the recorder is the dice app's) |
@@ -48,7 +51,14 @@ The repository was split from Pretty Dice at `fa24cdf`, where the specs below st
 | `ux-scenarios` | the Pick up chip and Strip chips | mat and strip are the dice app's |
 | `characters-ui` | the card's AC, initiative and perception; the remembered bag tab | the game's card shows name, species, class, level and HP |
 | `characters-sheetroll` | the character log event pointing at its roll-log entry (`at`) | only rolls thrown on the mat set it; nothing reads it |
+| `table-bots-ui` | dragging the edge of the table pane to resize it | the table is the whole page |
+| `map-bg` | a map tap recorded as a cell step and replayed | the replay recorder is the dice app's |
+| `play-look` | the dice app's sheet has no character head; the list says the characters are in Pretty Dice | separate app and storage now |
 | `play-page` | a first visit is visible in Pretty Dice; a design made there survives | separate storage by design; `bring` covers reading Pretty Dice's characters |
+
+## Test setup that changed for two pages
+
+Two game pages in one browser share one stored bag and table, where a dice app page and `play.html` did not quite: the DM's page reads the player's new character and seats it. A second page in a test now has its own storage (`ownStorage` in `tests/helpers/table.mjs`), as a second device would.
 
 ## Lost in the game (not a test matter; for the owner)
 
