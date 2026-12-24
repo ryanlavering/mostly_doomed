@@ -298,7 +298,7 @@ function rollBotSaves(t, g, pd, state, opts) {
     const k = x.on; if (!k || !x.save || k[0] !== 'c' || x.saves[k] !== undefined || !g.pos[k] || !botKey(g, k, false, v.me, isDM) || at[x.id] === 'sent') continue;
     if (Date.now() - (at[x.id] || (at[x.id] = Date.now())) < (opts.delay ?? paceOf(g).start)) continue; at[x.id] = 'sent';
     Promise.resolve().then(() => pd.rollSave(k.slice(2), x.save, { dc: x.dc, ...(dodgesSave(g, k, x.save) ? { adv: true, why: 'dodging' } : {}) })).then(r => {
-      const now = (t.view().game.tpl || []).find(y => y.id === x.id); if (r && r.ok && typeof r.pass === 'boolean' && now && now.saves[k] === undefined) t.submit('g/tplsave', { id: x.id, key: k, ok: r.pass });
+      const now = (t.view().game.tpl || []).find(y => y.id === x.id); if (r && r.ok && typeof r.pass === 'boolean' && now && now.saves[k] === undefined) t.submit('g/tplsave', { id: x.id, key: k, ok: r.pass, n: r.total });
     }).catch(e => console.warn('bot save', e));   // not rolled: the DM marks it by hand, and the turn waits as long as for a person's
   }
 }

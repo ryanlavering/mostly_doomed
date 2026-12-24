@@ -81,6 +81,7 @@ Newest on top, right under the map, so the eye always goes to the same spot. One
 **Data.** Today `g.elog` is the last 8 plain strings, written in about ten files, and the feed and the door log are separate. Icons and names cannot be read safely from sentences, so the log should become structured.
 
 - Add `g.events`, the last 60: `{id, k, a, t, n, r, tn, x, w}` = kind, who, to whom, number, round, turn, dice in words, free text. One shared `tell(g, text, event)` writes both. `elog` stays for now, because many tests read it. An event without a kind shows as 💬 with its text.
+- Every line that came from a roll shows it as a small die before the number (owner, 2026-12-23: "Log should mention roll values"): the total to hit, a save of the party's, a check, a death save. With room, the dice in words stand under the line. What monsters roll to hit follows the house rule; a monster's save is only passed or failed.
 - The feed and the door log become events too. The sheet's own roll log stays as it is.
 - **Secrecy.** The reducer keeps only those fields, so HP, AC, DC and hidden rolls cannot get in. A creature the players cannot see makes no event. On a player's phone a monster's bar and card stay rough ("hurt"), as now. A monster's healing number follows the house rule (`healRule`). The DM's extra part (AC, HP before and after, what was changed) stays on the DM's device, keyed by event id, as "Results you changed" is today. A roll total beside "hits" is public today and stays so.
 

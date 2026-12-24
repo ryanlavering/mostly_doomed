@@ -33,7 +33,7 @@ function apply(t, g, b, e, a, pd) {
   for (const k of a.hits) {
     let dmg = takes(e, n, a.saves[k] === true), why = '';
     if (dmg && pd.damageFor && k[0] !== 'n') { const r = pd.damageFor(k[0] === 'm' ? { monster: k.slice(2).replace(/\s+\d+$/, '') } : { cid: k.slice(2) }, dmg, e.type, {}); if (r) { dmg = r.applied; why = r.why ? ` (${r.why})` : ''; } }
-    t.submit('g/elog', { text: '', ev: { k: e.save && a.saves[k] === true ? 'save' : 'burn', t: k, n: dmg, ...(e.save && a.saves[k] === true && dmg ? { w: 'half' } : {}), x: `${name}: ${n} ${e.type}${why}` } });   // PD-459: told before it falls
+    t.submit('g/elog', { text: '', ev: { k: e.save && a.saves[k] === true ? 'save' : 'burn', t: k, n: dmg, d: (a.rolls || {})[k], ...(e.save && a.saves[k] === true && dmg ? { w: 'half' } : {}), x: `${name}: ${n} ${e.type}${why}` } });   // PD-459: told before it falls
     if (dmg) changeHp(t, t.view().game, k, 'damage', dmg, pd, true);
     parts.push(`${nameOf(g, k)} ${dmg}${why}`);
   }

@@ -1,5 +1,5 @@
 /* PD-459: what happened, as facts instead of sentences. Pure (the DM's notes alone touch localStorage).
-   g.events (last 60) = [{id, k, a, t, n, d, r, tn, x, w}]: kind, who, to whom (token keys), the number that matters, what was rolled to hit, round, turn, the dice in words, free text.
+   g.events (last 60) = [{id, k, a, t, n, d, r, tn, x, w}]: kind, who, to whom (token keys), the number that matters, what was rolled (to hit; for save and burn the total of the save by `t`, never a monster's), round, turn, the dice in words, free text.
    Everything here is public: only these fields are kept, no HP, AC or DC, nothing about a creature the players cannot see. The DM's extra stays on the DM's device, by event id. */
 import { healRule, houseRule } from './allow.js';
 
@@ -22,7 +22,7 @@ export function cleanEvent(g, ev) {
   const e = g.enc && g.enc.phase === 'combat' ? g.enc : null, out = {k: ev.k, r: e ? e.round | 0 : 0, tn: e ? e.turn | 0 : 0};
   if (keyOk(ev.a)) out.a = ev.a; if (keyOk(ev.t)) out.t = ev.t;
   if (Number.isInteger(ev.n) && ev.n >= 0 && ev.n <= 99999) out.n = ev.n;
-  if (Number.isInteger(ev.d) && ev.d >= 0 && ev.d <= 999 && !(out.a && out.a[0] === 'm' && houseRule(g, 'mdice') === 'hide')) out.d = ev.d;
+  if (Number.isInteger(ev.d) && ev.d >= 0 && ev.d <= 999 && !(['save', 'burn'].includes(ev.k) && !(out.t && out.t[0] !== 'm')) && !(out.a && out.a[0] === 'm' && houseRule(g, 'mdice') === 'hide')) out.d = ev.d;
   const x = text(ev.x, 200), w = text(ev.w, 140); if (x) out.x = x; if (w) out.w = w;
   if (out.k === 'heal' && out.t && out.t[0] === 'm') {   // the house rule on a monster's healing (allow.js HEALS)
     const rule = healRule(g); if (rule === 'none') return null; if (rule !== 'number') { delete out.n; delete out.x; }
@@ -79,8 +79,13 @@ export function lineNumber(e) {
   if (n === undefined || (kind === 'dmg' && !n && e.k === 'save')) return null;
   return kind === 'dmg' ? {text: '−' + n, tone: 'dmg', say: `${n} damage`} : kind === 'heal' ? {text: '+' + n, tone: 'heal', say: `plus ${n}`} : kind === 'ft' ? {text: `${n} ft`, tone: 'no', say: `${n} feet`} : kind === 'roll' ? {text: String(n), tone: 'no', say: e.k === 'xp' ? `${n} XP` : `rolled ${n}`} : null;
 }
+/** What was rolled for a line whose number says something else (the damage): {n, say} or null. A check or a death save has its roll as its number. */
+export function lineRoll(e) {
+  if ((KINDS[e.k] || [])[1] === 'roll') return e.k === 'xp' || e.n === undefined ? null : {n: e.n, say: ''};   // its number, drawn as a die; lineNumber says it
+  return e.d === undefined ? null : {n: e.d, say: ['save', 'burn'].includes(e.k) ? `save ${e.d}` : `rolled ${e.d} to hit`};
+}
 /** The whole line as a sentence: what a screen reader says, and what the tests read. */
-export const lineText = (e, name) => { const n = lineNumber(e); return lineParts(e).map(p => typeof p === 'string' ? p : p.key ? name(p.key) : '').join('').replace(/\s+/g, ' ').trim() + (n && n.say ? `, ${n.say}` : ''); };
+export const lineText = (e, name) => { const n = lineNumber(e), r = lineRoll(e); return lineParts(e).map(p => typeof p === 'string' ? p : p.key ? name(p.key) : '').join('').replace(/\s+/g, ' ').trim() + (r && r.say ? `, ${r.say}` : '') + (n && n.say ? `, ${n.say}` : ''); };
 /** Whose line it is, for the colour and the edge: 'us' (party, blue), 'them' (foes, red), 'dm' (gold) or ''. */
 export const sideOf = e => e.k === 'call' ? 'dm' : (e.a || e.t) ? (e.a || e.t)[0] === 'm' ? 'them' : 'us' : '';
 /** The lines of the main screen, newest first: a move is folded away once the same creature has done something else in that turn, and so is its own roll. */

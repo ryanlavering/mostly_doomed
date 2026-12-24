@@ -3,7 +3,8 @@ import { test, expect } from './helpers/app.mjs';
 import { randomIntoParty } from './helpers/table.mjs';
 import { game } from '../src/table/pd-game.js';
 import { encode, makeMap } from '../src/map/grid.js';
-import { KINDS, EVENTS_MAX, cleanEvent, tell, lineText, lineNumber, sideOf, shownEvents } from '../src/table/events.js';
+import { KINDS, EVENTS_MAX, cleanEvent, tell, lineText, lineNumber, sideOf, shownEvents, lineRoll } from '../src/table/events.js';
+import { rollBadges } from '../src/table/pops.js';
 import { playTurn, tickBots } from '../src/table/botrun.js';
 
 const name = k => k[0] === 'c' ? k.slice(2).replace(/^./, c => c.toUpperCase()) : k.slice(2);
@@ -52,6 +53,19 @@ test('@quick a creature the players cannot see makes no event, and a monster\'s 
   expect(cleanEvent({ ...g, enc: { ...g.enc, down: { 'm:Orc 9': true } } }, { k: 'down', t: 'm:Orc 9' })).toBeTruthy();
   const heal = rule => cleanEvent({ ...g, allow: { heal: rule } }, { k: 'heal', t: 'm:Orc 1', n: 8, x: 'Orc 1 regains 8 HP.' });
   expect(heal('number').n).toBe(8); expect(heal('sign')).toEqual({ k: 'heal', t: 'm:Orc 1', r: 1, tn: 0 }); expect(heal('none')).toBeNull(); expect(heal(undefined).n).toBeUndefined();
+});
+
+test('@quick the roll stands in the line: to hit, a save of the party\'s, a check; never a monster\'s save', () => {
+  const g = fight(), line = ev => lineText(cleanEvent(g, ev), name);
+  expect(line({ k: 'hit', a: 'c:vex', t: 'm:Orc 1', n: 8, d: 17 })).toBe('Vex hits Orc 1, rolled 17 to hit, 8 damage'); expect(line({ k: 'miss', a: 'm:Orc 1', t: 'c:vex', d: 9 })).toBe('Orc 1 misses Vex, rolled 9 to hit, a miss');
+  expect(line({ k: 'burn', a: 'm:Orc 1', t: 'c:vex', w: 'failed', n: 6, d: 11 })).toBe('Vex fails the save, save 11, 6 damage'); expect(cleanEvent(g, { k: 'save', a: 'c:vex', t: 'm:Orc 1', n: 3, d: 16 }).d).toBeUndefined(); expect(cleanEvent(g, { k: 'burn', a: 'c:vex', d: 16 }).d).toBeUndefined();
+  expect(lineRoll({ k: 'check', a: 'c:vex', n: 15 })).toEqual({ n: 15, say: '' }); expect(lineRoll({ k: 'xp', n: 300 })).toBeNull(); expect(lineRoll({ k: 'move', n: 30 })).toBeNull(); expect(lineRoll({ k: 'hit', n: 3 })).toBeNull();
+  expect(rollBadges([{ id: '1', k: 'burn', a: 'c:vex', t: 'c:pia', d: 11 }], '')).toEqual([]);   // the die over a token is its own roll
+  // through the table: the total comes with the save, a mark by hand has none, a monster's is dropped
+  let t = red(g, 'g/tpl', { shape: 'sphere', x: 2, y: 2, size: 20, spell: 'Shatter', save: 'con', dc: 12 }); const id = t.tpl[0].id; expect(t.tpl[0].hits).toEqual(expect.arrayContaining(['c:vex', 'c:pia', 'm:Orc 1']));
+  t = red(t, 'g/tplsave', { id, key: 'm:Orc 1', ok: true, n: 18 }); t = red(t, 'g/tplsave', { id, key: 'c:pia', ok: true }); t = red(t, 'g/tplsave', { id, key: 'c:vex', ok: false, n: 7 });
+  expect(t.tpl[0].rolls).toEqual({ 'c:vex': 7 }); expect(t.events.filter(e => ['save', 'burn'].includes(e.k)).map(e => [e.t, e.d])).toEqual(expect.arrayContaining([['c:vex', 7], ['c:pia', undefined], ['m:Orc 1', undefined]]));
+  expect(red(t, 'g/tplsave', { id, key: 'c:vex', ok: true }).tpl[0].rolls).toEqual({});
 });
 
 test('@quick a player\'s device speaks only for its own creature; steps make one move line, folded away once the turn does more', () => {
@@ -104,14 +118,17 @@ for (const [w, h] of [[390, 700], [320, 640], [1280, 800]])
       const t = window.__pdTable, g = t.view().game, [v, th] = Object.keys(g.pos).filter(k => k[0] === 'c'), say = (ev, text = 'x') => t.submit('g/elog', { text, ev });
       const at = g.pos[v]; for (let r = 1; r < 8 && !t.view().game.pos['m:Orc 1']; r++) for (const [dx, dy] of [[r, 0], [-r, 0], [0, r], [0, -r]]) if (!t.view().game.pos['m:Orc 1']) t.submit('g/place', { key: 'm:Orc 1', x: at.x + dx, y: at.y + dy });
       const foe = t.view().game.pos['m:Orc 1'] ? 'm:Orc 1' : v;
-      say({ k: 'move', a: foe, n: 30 }); say({ k: 'hit', a: foe, t: th, n: 4 }); say({ k: 'guard', a: th, w: 'dodges' }); say({ k: 'miss', a: foe, t: th, x: 'Axe, 11 to hit: misses' });
-      say({ k: 'heal', a: v, t: th, n: 7, x: 'Healing Word (level 1 slot)' }); say({ k: 'crit', a: v, t: foe, n: 19, x: 'Greataxe, 24 to hit, 19 damage' }); say({ k: 'down', t: foe });
+      say({ k: 'move', a: foe, n: 30 }); say({ k: 'hit', a: foe, t: th, n: 4 }); say({ k: 'guard', a: th, w: 'dodges' }); say({ k: 'miss', a: foe, t: th, d: 11, x: 'Axe, 11 to hit: misses' });
+      say({ k: 'heal', a: v, t: th, n: 7, x: 'Healing Word (level 1 slot)' }); say({ k: 'crit', a: v, t: foe, n: 19, d: 24, x: 'Greataxe, 24 to hit, 19 damage' }); say({ k: 'down', t: foe });
     });
     await expect(log.locator('.now1 .ev')).toContainText('falls'); await expect(log.locator('.ev[data-kind="crit"]')).toContainText('−19'); await expect(log.locator('.ev[data-kind="heal"]')).toContainText('+7');
-    await expect(log.locator('.ev[data-kind="crit"]')).toHaveAttribute('aria-label', /hits Orc 1 hard, 19 damage/);
+    await expect(log.locator('.ev[data-kind="crit"]')).toHaveAttribute('aria-label', /hits Orc 1 hard, rolled 24 to hit, 19 damage/); await expect(log.locator('.ev[data-kind="crit"] .evroll')).toHaveText('24'); await expect(log.locator('.ev[data-kind="miss"] .evroll')).toHaveText('11');
     await expect.poll(() => page.evaluate(() => { const r = q => document.querySelector('#tabledrawer ' + q).getBoundingClientRect(), m = r('.hmid'); return [Math.round(m.height), Math.abs(Math.round(m.top - r('.hmap').bottom)) <= 1]; }), 'log and actions share a fixed height, directly under the board (PD-460)').toEqual([150, true]); await expect.poll(board, 'the board does not move').toBe(top);   // polled: a redraw replaces the canvas, and one just replaced measures 0
     expect(await page.evaluate(() => { const d = document.querySelector('#tabledrawer'); return d.scrollWidth - d.clientWidth; })).toBeLessThanOrEqual(1);
-    await log.evaluate(e => e.scrollIntoView({ block: 'end' })); await page.waitForTimeout(900); await page.screenshot({ path: `test-results/shots/log-${w}x${h}.png` });
+    await log.evaluate(e => e.scrollIntoView({ block: 'end' })); await page.waitForTimeout(900);
+    // with room (a desktop) the dice in words stand under each line, and no line lies over the next
+    const rows = await log.evaluate(l => ({ dice: [...l.querySelectorAll('.dx')].some(n => n.getClientRects().length), over: [...l.querySelectorAll('.tllines > *')].filter((n, i, all) => all[i + 1] && Math.max(...[n, ...n.querySelectorAll('*')].map(x => x.getBoundingClientRect().bottom)) > all[i + 1].getBoundingClientRect().top + 5).length }));
+    if (w === 1280) expect(rows.over).toBe(0); if (w < 1280) expect(rows.dice).toBe(false); await page.screenshot({ path: `test-results/shots/log-${w}x${h}.png` });
     await page.evaluate(() => window.__pdTable.submit('g/pause', { on: false })); await log.locator('.ev[data-kind="crit"]').click(); const full = page.locator('#tabledrawer .tlfull'); await expect(full).toContainText('Greataxe, 24 to hit'); await expect(full.locator('.tlone.on')).toContainText('hard');
     await expect(full).toContainText('moves');   // folded away on the board's side, kept here
     await page.screenshot({ path: `test-results/shots/log-full-${w}x${h}.png` });
@@ -135,6 +152,7 @@ test('watching bots fight fills the log with hits, and the DM alone reads armour
   await expect.poll(() => page.evaluate(() => (window.__pdTable.view().game.events || []).filter(e => ['hit', 'shot', 'crit', 'miss'].includes(e.k)).length), { timeout: 90000 }).toBeGreaterThanOrEqual(4);
   const s = await page.evaluate(() => ({ events: window.__pdTable.view().game.events, notes: Object.entries(localStorage).filter(([k]) => k.startsWith('pd.table.dmnote.')).map(([, v]) => v).join() }));
   expect(JSON.stringify(s.events)).not.toMatch(/\bDC\b|\bAC\b|\bHP\b|Armour/); expect(s.notes).toMatch(/Armour \d+\./);
+  for (const e of s.events.filter(e => ['hit', 'shot', 'crit', 'miss'].includes(e.k))) expect(e.d, 'every blow says what was rolled').toBeGreaterThan(0);
   await expect(page.locator('#tabledrawer [data-log] .ev').first()).toBeVisible(); await page.locator('#tabledrawer [data-log]').evaluate(e => e.scrollIntoView({ block: 'end' })); await page.waitForTimeout(500); await page.screenshot({ path: 'test-results/shots/log-watch-390x700.png' });
   expect(errs).toEqual([]);
 });
