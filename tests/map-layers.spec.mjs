@@ -99,9 +99,9 @@ test('layers change only the DM\'s drawing, survive a reload, are never sent, an
   await closeSheet(page); await page.getByRole('button', { name: 'Show all' }).click(); await openMore(page, 'shown'); await expect.poll(async () => (await pixels(page)) === mine).toBe(true);
   await layer(page, 'monsters').uncheck(); await layer(page, 'hidden').uncheck();
   expect(await pixels(b)).toBe(players);
-  await page.setViewportSize({ width: 390, height: 700 }); await list.scrollIntoViewIfNeeded(); await page.screenshot({ path: 'test-results/shots/layers-list-phone.png' });
+  await page.setViewportSize({ width: 390, height: 700 }); await expect(async () => list.scrollIntoViewIfNeeded({ timeout: 1000 })).toPass({ timeout: 10000 }); await page.screenshot({ path: 'test-results/shots/layers-list-phone.png' });
   expect(await page.locator('#tabledrawer').evaluate(d => d.scrollWidth <= d.clientWidth)).toBe(true);
-  await page.setViewportSize({ width: 1280, height: 800 }); await list.scrollIntoViewIfNeeded(); await page.screenshot({ path: 'test-results/shots/layers-list-desk.png' });
+  await page.setViewportSize({ width: 1280, height: 800 }); await expect(async () => list.scrollIntoViewIfNeeded({ timeout: 1000 })).toPass({ timeout: 10000 }); await page.screenshot({ path: 'test-results/shots/layers-list-desk.png' });
   await page.setViewportSize(b.viewportSize());
   // taps on the squares of the switched-off monsters select, move and remove nothing
   await closeSheet(page);

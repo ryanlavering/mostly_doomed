@@ -47,7 +47,7 @@ function bringBox(again) {
 /* Save to a file, and load from one: what the file holds is listed first, then taken one by one or all together. */
 let filed = null, said = '';   // the opened file's characters, while the list is drawn anew
 function backupBox(chars, again) {
-  const box = el('div', 'lbring lbackup'), row = el('div', 'lfile'), pick = el('input'); pick.type = 'file'; pick.accept = '.json,application/json'; pick.hidden = true; pick.setAttribute('aria-label', 'File with characters');
+  const box = el('div', 'lbackup'), row = el('div', 'lfile'), pick = el('input'); pick.type = 'file'; pick.accept = '.json,application/json'; pick.hidden = true; pick.setAttribute('aria-label', 'File with characters');
   const out = button('', 'Save to a file', () => { save(chars); }); out.disabled = !chars.length;
   pick.onchange = async () => {
     const f = pick.files[0]; if (!f) return; filed = null; said = '';

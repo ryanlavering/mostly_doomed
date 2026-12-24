@@ -15,5 +15,5 @@ ordinal: 43000
 <!-- SECTION:DESCRIPTION:BEGIN -->
 The SRD 5.1 attribution (CC BY 4.0) is in NOTICE.md but on no screen of the game. Show it, or a link to it, where people can find it.
 
-Done 2026-12-24: Credits, under the buttons of the start screen. Test: play-flow.spec, "Credits".
+Done 2026-12-24: "About", under the buttons of the start screen. Test: play-flow.spec, "About".
 <!-- SECTION:DESCRIPTION:END -->

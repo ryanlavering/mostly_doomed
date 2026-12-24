@@ -197,7 +197,7 @@ body.tablepage .hbrand{display:none}
 }
 @media (prefers-reduced-motion:reduce){ body.tablepage *,body.tablepage *::before,body.tablepage *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important} }
 /* bring.js: characters offered from Pretty Dice, under the list */
-body.tablepage .lbring{margin:14px 0 0}
+body.tablepage :is(.lbring,.lbackup){margin:14px 0 0}
 body.tablepage .lfile{margin:6px 0 0}
 body.tablepage .lbring summary{min-height:48px;display:flex;align-items:center;cursor:pointer;font-size:15px}
 body.tablepage .lbrow{display:flex;align-items:center;gap:10px;margin:6px 0}

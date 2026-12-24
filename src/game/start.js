@@ -74,7 +74,7 @@ export function makeStart({ name, characters }) {
     }
     /* the licence of the rules asks for these words where people can read them, and for no other mention of their publisher (MD-43; NOTICE.md has the same) */
     function credits() {
-      const body = screen('Credits', ''), part = (title, ...lines) => { body.append(el('h2', '', title)); for (const x of lines) { const p = el('p'); for (const bit of x.split(/(https:\/\/\S+[\w/])/)) { if (!bit.startsWith('https://')) { p.append(bit); continue; } const a = el('a', '', bit); a.href = bit; a.target = '_blank'; a.rel = 'noopener'; p.append(a); } body.append(p); } };
+      const body = screen('About this game', ''), part = (title, ...lines) => { body.append(el('h2', '', title)); for (const x of lines) { const p = el('p'); for (const bit of x.split(/(https:\/\/\S+[\w/])/)) { if (!bit.startsWith('https://')) { p.append(bit); continue; } const a = el('a', '', bit); a.href = bit; a.target = '_blank'; a.rel = 'noopener'; p.append(a); } body.append(p); } };
       part('Rules', PACK_SRD51.license.attribution, 'It has been arranged for this game.');
       part('Lettering', 'Grenze Gotisch, under the SIL Open Font License 1.1.');
       part('Libraries', 'Trystero and qrcode-generator, both under the MIT licence.');
@@ -84,7 +84,7 @@ export function makeStart({ name, characters }) {
 
     menu.append(contbox, choice('New game', 'Choose who plays, the party and the place', 'plus', newGame), choice('Join a game', 'Paste or scan an invite', 'door', join),
       choice('Characters', '', 'book', characters, 'wide'));
-    const about = button('creditlink', 'Credits', credits); about.dataset.start = 'Credits';
+    const about = button('creditlink', 'About', credits); about.dataset.start = 'About';
     stack.append(el('h1', 'gothic', name), menu, about); root.append(hero, stack);
 
     /* the game's name over the map on a desktop: the way back to this screen */

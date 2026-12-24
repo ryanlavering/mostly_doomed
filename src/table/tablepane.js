@@ -1,5 +1,6 @@
 /* v5.1 Table drawer (docs/design/v5.1-table.md): mounts the game_table library with the pretty-dice game, draws the party, the tracker strip, the roll feed and the DM's request inbox,
    and bridges the local bag to the table by polling (no edits in the sheet/tracker code). Loaded lazily from the Party button; hosted pages only. */
+import { folds } from './folds.js';
 import { undoPoint, tickUndo, undoWhisper, undoQuestion } from './undo.js';
 import { handsUp, HELD_OPS, PAUSED } from './pause.js';
 import { bringBack } from './hppane.js';
@@ -227,7 +228,7 @@ function renderGame({ table: t, view, $ }) {
         $('button', { class: 'small', onclick: () => showCover('Pass the device') }, 'Hand-off cover'),
         $('label', { class: 'st' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': 'Cover the screen after my turn', onchange: ev => { try { localStorage.setItem('md.table.passafter', ev.target.checked ? '1' : '0'); } catch {} } }, LS('md.table.passafter') === '1' ? { checked: '' } : {})), ' after my turn')));
     const open = (() => { try { const v = sessionStorage.getItem('md.table.addbag'); return v === null ? !solo && !cards.some(([, c]) => !c.away) : v === '1'; } catch { return true; } })();   // open while nobody is in the party (a Just me table has Who is going? instead); after that it stays as the person left it
-    B.party.push($('details', Object.assign({ class: 'card addbag', 'data-addbag': '', ontoggle: ev => { try { sessionStorage.setItem('md.table.addbag', ev.target.open ? '1' : '0'); } catch {} } }, open ? { open: '' } : {}),
+    B.party.push($('details', Object.assign({ class: 'card addbag', 'data-addbag': '', ...folds(v => { try { sessionStorage.setItem('md.table.addbag', v ? '1' : '0'); } catch {} }) }, open ? { open: '' } : {}),
       $('summary', {}, $('div', { class: 'between' }, $('h2', {}, 'Add from my bag'), $('span', { class: 'st' }, `${bagChars.filter(c => !inParty.has(c.id) && !goneMine(c)).length + (isDM ? offers.filter(c => !c.dead).length : 0)}`))),
       $('div', { class: 'row' },
         typeof pd().newCharacter === 'function' ? $('button', { class: 'small', onclick: async () => { const back = sheetId(); toggleTable(false); try { const made = pd().newCharacter(); leftFor('New character', () => toggleTable(true)); await made; } finally { if (drawer.hidden) { toggleTable(true); if (back) openSheet(back); } else t.emit('state'); } } }, 'New character')   /* PD-460: back to the sheet it was made from, unless the person came back by the bar already (PD-467) */ : null,
@@ -236,7 +237,7 @@ function renderGame({ table: t, view, $ }) {
       last.made ? $('p', { class: 'muted', role: 'status', 'data-made': '' }, last.made) : null,   // said here, not under the board: that note scrolls the panel up to itself (PD-440)
       bagChars.length ? bagChars.map(bagRow) : $('p', { class: 'muted' }, 'Your bag has no characters yet. Make one above.'),
       isDM && offers.length ? $('div', {}, $('div', { class: 'st' }, 'Offered by players'), ...offers.map(offerRow)) : null,
-      bagChars.length ? $('details', Object.assign({ class: 'mychars', ontoggle: ev => { try { sessionStorage.setItem('md.table.sharing', ev.target.open ? '1' : '0'); } catch {} } }, (() => { try { return sessionStorage.getItem('md.table.sharing') === '1'; } catch { return false; } })() ? { open: '' } : {}), $('summary', {}, $('span', {}, 'Sharing')), ...mineRows) : null));
+      bagChars.length ? $('details', Object.assign({ class: 'mychars', ...folds(v => { try { sessionStorage.setItem('md.table.sharing', v ? '1' : '0'); } catch {} }) }, (() => { try { return sessionStorage.getItem('md.table.sharing') === '1'; } catch { return false; } })() ? { open: '' } : {}), $('summary', {}, $('span', {}, 'Sharing')), ...mineRows) : null));
   }
   /* my character is held by someone else: ask the DM */
   { const want = LS('md.table.cid'), mine = g.cards[me], held = want && Object.entries(g.cards).find(([u, c]) => u !== me && !c.away && c.card.cid === want);

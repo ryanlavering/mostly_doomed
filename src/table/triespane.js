@@ -1,4 +1,5 @@
 /* PD-413, step 2: the cards for "Other". The DM rules with one tap (a check, yes, no) and says what it costs; the player rolls and reads the answer. Rules: src/table/tries.js. */
+import { folds } from './folds.js';
 import { OPEN, SKILLS, TRY_MAX, capital } from './tries.js';
 import { rollCheck } from './exam.js';
 import { openSheet } from './sheets.js';
@@ -19,7 +20,7 @@ export function askCheck({ t, g, $ }) {
   const name = k => ((Object.values(g.cards).find(c => 'c:' + c.card.cid === k) || {}).card || {}).name || '?';
   const w = pick($, 'Who rolls', 'askwho', who.map(k => [k, name(k)]), who[0]), skill = pick($, 'Skill to ask for', 'askskill', SKILLS.map(s => [s, capital(s)]), 'perception'), dc = pick($, 'DC of the check', 'askdc', [5, 10, 15, 20, 25, 30].map(v => [String(v), 'DC ' + v]), '15');
   const what = $('input', { type: 'text', 'aria-label': 'What the check is for', 'data-keep': 'askwhat', maxlength: TRY_MAX, placeholder: 'What for? (listen at the door…)' });
-  return $('details', Object.assign({ 'data-askcheck': '', ontoggle: ev => { askOpen = ev.target.open; } }, askOpen ? { open: '' } : {}), $('summary', {}, 'Ask for a check'), $('div', { class: 'row' }, w, dc), $('div', { class: 'row' }, skill), what, $('button', { class: 'small', onclick: () => { const text = what.value.trim() || `${capital(skill.value)} check`; what.value = ''; askOpen = false; t.submit('g/try', { key: w.value, text, check: { skill: skill.value, dc: +dc.value } }); } }, 'Ask'));
+  return $('details', Object.assign({ 'data-askcheck': '', ...folds(v => { askOpen = v; }) }, askOpen ? { open: '' } : {}), $('summary', {}, 'Ask for a check'), $('div', { class: 'row' }, w, dc), $('div', { class: 'row' }, skill), what, $('button', { class: 'small', onclick: () => { const text = what.value.trim() || `${capital(skill.value)} check`; what.value = ''; askOpen = false; t.submit('g/try', { key: w.value, text, check: { skill: skill.value, dc: +dc.value } }); } }, 'Ask'));
 }
 export function renderTries({ table: t, g, me, isDM, pd, $ }) {
   const mine = k => !!g.cards[me] && 'c:' + g.cards[me].card.cid === k, rows = [];

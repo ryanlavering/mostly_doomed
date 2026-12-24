@@ -83,7 +83,7 @@ test('@quick only characters of the table\'s rule set can join, and the rules ar
 
 test('New game: who plays, the party, the scene; Back loses nothing; a reload keeps the step', async ({ app, page }) => {
   test.setTimeout(150000); await open(page);
-  await expect(startScreen(page).getByRole('button')).toHaveText([/New game/, /Join a game/, /Characters/, 'Credits']);
+  await expect(startScreen(page).getByRole('button')).toHaveText([/New game/, /Join a game/, /Characters/, 'About']);
   await look(page, 'start-first', '.startscreen');
   await startScreen(page).getByRole('button', { name: /New game/ }).click();
   await expect(over(page).locator('.gfhead')).toContainText('Who plays?'); await expect(over(page).locator('select')).toHaveCount(0);   // one rule set: no choice
@@ -256,10 +256,10 @@ test('a second rule set: New game asks, random heroes are of it, others stand la
   await back(page).click(); await expect(over(page).getByLabel('Rules')).toHaveValue('other');
 });
 
-test('Credits: the rules licence in its own words, one tap from the start screen (MD-43)', async ({ app, page }) => {
+test('About: the rules licence in its own words, one tap from the start screen (MD-43)', async ({ app, page }) => {
   test.setTimeout(90000); await open(page); const { readFile } = await import('node:fs/promises');
   const words = JSON.parse(await readFile('packs/srd-5.1.pack.json', 'utf8')).license.attribution; expect(await readFile('NOTICE.md', 'utf8')).toContain(words);
-  await startScreen(page).getByRole('button', { name: 'Credits' }).click(); await expect(over(page)).toContainText(words); await expect(over(page)).toContainText('Trystero');
+  await startScreen(page).getByRole('button', { name: 'About' }).click(); await expect(over(page)).toContainText(words); await expect(over(page)).toContainText('Trystero');
   expect(await over(page).locator('a').evaluateAll(l => l.map(a => a.href))).toEqual(['https://dnd.wizards.com/resources/systems-reference-document', 'https://creativecommons.org/licenses/by/4.0/legalcode']);
-  await look(page, 'credits', '.gflow'); await over(page).getByRole('button', { name: /Back/ }).click(); await expect(over(page)).toHaveCount(0);
+  await look(page, 'about', '.gflow'); await over(page).getByRole('button', { name: /Back/ }).click(); await expect(over(page)).toHaveCount(0);
 });

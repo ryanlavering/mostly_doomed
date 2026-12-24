@@ -1,5 +1,6 @@
 /* PD-425: asking the DM first, on screen. askFirst() stands before a player's action; tickAllow() runs the countdown on the DM's device and carries out the answer on the asker's;
    renderAllow() is the card in the strip; allowSettings() the DM's "Advanced table rules". Rules: src/table/allow.js. */
+import { folds } from './folds.js';
 import { ruleOf, pending, counting, dmCall, callText, cleanAllow, healRule, HEALS, HOUSE, houseRule, bodyRule, BODIES, TYPES, MODES, SECS_MAX, WHY_MAX, SWITCHED_OFF } from './allow.js';
 import { nameOf } from './now.js';
 import { stripNote } from './nowpane.js';
@@ -137,7 +138,7 @@ export function allowSettings({ t, g, $ }) {
   const c = cleanAllow(g.allow || { on: false, res: 'off' }), put = p => { const n = cleanAllow({ ...c, ...p }); try { localStorage.setItem(KEY, JSON.stringify(n)); } catch {} t.submit('g/allowset', n); };
   const sel = (label, list, cur, set, off) => $('select', Object.assign({ 'aria-label': label, onchange: ev => set(ev.target.value) }, off ? { disabled: '' } : {}), ...list.map(([v, n]) => $('option', Object.assign({ value: String(v) }, String(v) === String(cur) ? { selected: '' } : {}), n)));
   const modes = Object.entries(MODES);
-  return $('details', Object.assign({ class: 'allowset', 'data-allowset': '', ontoggle: ev => { mem.open = ev.target.open; } }, mem.open ? { open: '' } : {}), $('summary', {}, 'Advanced table rules'),
+  return $('details', Object.assign({ class: 'allowset', 'data-allowset': '', ...folds(v => { mem.open = v; }) }, mem.open ? { open: '' } : {}), $('summary', {}, 'Advanced table rules'),
     $('label', { class: 'row' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': 'Ask me before players act', onchange: ev => put({ on: ev.target.checked }) }, c.on ? { checked: '' } : {})), $('span', {}, 'Ask me before players act')),
     $('label', { class: 'row' }, $('span', {}, 'Countdown'), sel('Countdown', [...Array.from({ length: SECS_MAX }, (_, i) => [i + 1, `${i + 1} s, then it is allowed`]), [0, 'none: always wait for me']], c.secs, v => put({ secs: +v }), !c.on && c.res === 'off')),
     $('label', { class: 'row' }, $('span', {}, 'Results in a fight'), sel('Results in a fight', Object.entries(RES), c.res, v => put({ res: v }))),

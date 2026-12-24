@@ -41,13 +41,13 @@ test('the picker lists the maps in their categories, and nothing scrolls sideway
   await twoPlayers(app, page, context);
   await wholeMap(page);
   for (const [w, h] of [[390, 700], [1280, 800]]) {
-    await page.setViewportSize({ width: w, height: h });
+    await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(500);   // the panel is drawn anew after a change of size
     const sel = page.locator('#tabledrawer select[aria-label="Sample map"]');
     expect(await sel.evaluate(s => [...s.querySelectorAll('optgroup')].map(g => `${g.label} ${g.children.length}`))).toEqual(CATEGORIES.map(c => c + ' 3'));
     await sel.selectOption('orrery'); await sel.scrollIntoViewIfNeeded();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await sel.evaluate(s => { s.size = s.options.length + 6; });   // a headless browser does not draw the open list
-    await sel.screenshot({ path: `test-results/shots/pd453-picker-list-${w}.png` });
+    await expect(async () => sel.screenshot({ timeout: 2000, path: `test-results/shots/pd453-picker-list-${w}.png` })).toPass({ timeout: 10000 });
     await sel.evaluate(s => { s.size = 0; }); await page.screenshot({ path: `test-results/shots/pd453-picker-${w}.png` });
   }
   await page.getByRole('button', { name: 'Use sample map' }).click(); await done(page);

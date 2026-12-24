@@ -1,4 +1,5 @@
 /* PD-347 R1, PD-460: what this person can do now, as parts for the home screen (home.js): stage chip, one line, buttons, questions, and what is behind More. A view over nowState (now.js). */
+import { folds } from './folds.js';
 import { openBodies } from './bodies.js';
 import { searchDo } from './encpane.js';
 import { undoPoint } from './undo.js';
@@ -33,7 +34,7 @@ const STATE = { held: 'in hand', carried: 'carried (hands full)', dropped: 'drop
 function handsBox({ t, g, act, $, say }) {
   const rows = handsPlan(g, act, host()); if (!rows.length) return null;
   const held = rows.filter(r => r.state === 'held').map(r => r.name);
-  return $('details', Object.assign({ class: 'nowhands', 'data-hands': '', ontoggle: ev => { mem.handsOpen = ev.target.open; } }, mem.handsOpen ? { open: '' } : {}),
+  return $('details', Object.assign({ class: 'nowhands', 'data-hands': '', ...folds(v => { mem.handsOpen = v; }) }, mem.handsOpen ? { open: '' } : {}),
     $('summary', {}, `Weapons: ${held.length ? held.join(', ') : 'nothing in hand'}`),
     ...rows.map(r => $('div', { class: 'hrow', 'data-item': r.id }, $('b', {}, `${r.name}: ${STATE[r.state] || r.state}`),
       ...r.options.map(o => $('button', Object.assign({ class: 'small', title: o.why || '', onclick: () => { const res = doHand(t, act, o.act, r.id); if (!res.ok && say) say(res.why); t.emit('state'); } }, o.ok ? {} : { disabled: '' }), o.label)),

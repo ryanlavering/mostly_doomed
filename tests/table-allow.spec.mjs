@@ -88,6 +88,11 @@ test('two phones: a type switched off greys the button, and the settings are the
   await page.getByLabel('Ask me before players act').uncheck(); await expect(btn).toBeEnabled(); await btn.click(); await expect.poll(() => cell(b)).toBe('O');
 });
 
+test('the settings box stays open when the table is drawn anew in the very moment it is opened, and closed when it is closed', async ({ app, page, context }) => {
+  test.setTimeout(60000); await doorScene(app, page, context, {}); await openMore(page, 'tools'); const tap = () => page.evaluate(() => { document.querySelector('[data-allowset] summary').click(); window.__pdTable.emit('state'); }), box = page.locator('[data-allowset]');
+  await tap(); await page.waitForTimeout(500); await expect(box).toHaveAttribute('open', ''); await tap(); await page.waitForTimeout(500); await expect(box).not.toHaveAttribute('open', '');
+});
+
 test('two phones, in a fight: no die is rolled and no action spent until the DM allows the attack; one that comes after the turn does nothing', async ({ app, page, context }) => {
   test.setTimeout(90000); const wait = { rules: { attack: { free: 'count', fight: 'wait' } } }, b = await twoPlayers(app, page, context);
   const cid = await b.evaluate(() => { const id = localStorage.getItem('md.table.cid'); window.__pd.charOps.addItem(id, { name: 'Mace', type: 'melee', equipped: true }); return id; });
