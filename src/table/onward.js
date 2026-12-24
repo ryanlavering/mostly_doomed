@@ -6,6 +6,7 @@ import { decides, playsItself, waits, askOnward, toldOnward } from './decide.js'
 import { undoPending } from './undo.js';
 import { partyOver } from './over.js';
 import { beginNext } from './scenepane.js';
+import { wantedSides, markEdge } from './journey.js';
 import { loadLocal } from '../map/mappane.js';
 import { findPath, overlaps } from '../map/path.js';
 import { startSpots } from '../map/scene.js';
@@ -28,13 +29,15 @@ export const placeKey = g => `onward:${(g.map && g.map.label) || ''}:${g.combats
 const party = g => Object.keys(g.pos || {}).filter(k => k[0] === 'c');
 
 /** Where the party leaves: a way out that is not the one it came by (the first), else outdoors the nearest edge of the map well away from there, else the way it came. Only what it has seen and can walk to. {x, y} or null. Pure. */
-export function wayOut(map, from, entries = [], out = false) {
+export function wayOut(map, from, entries = [], out = false, want = null) {   // want: the sides worth leaving by (journey.js)
   const reach = c => { if (map.cells[c.y * map.w + c.x] === 'u') return null; if (c.x === from.x && c.y === from.y) return 0; const p = findPath(map, from, c, []); return p ? p.path.length : null; };
   const nearest = l => { let best = null; for (const c of l) { const n = reach(c); if (n !== null && (!best || n < best.n)) best = { x: c.x, y: c.y, n }; } return best && { x: best.x, y: best.y }; };
-  const other = nearest(entries.slice(1)); if (other) return other;
+  if (want && want.length) { const w = nearest(entries.filter(e => want.includes(wayDir(map, e)))); if (w) return w; }
+  const other = !(want && want.length && out) && nearest(entries.slice(1)); if (other) return other;
   if (out) {
     const came = entries[0], edge = [];
     for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) if (Math.min(x, y, map.w - 1 - x, map.h - 1 - y) <= 1 && map.cells[y * map.w + x] === 'o' && (!came || Math.max(Math.abs(x - came.x), Math.abs(y - came.y)) >= 8)) edge.push({ x, y });
+    const good = c => !want || want.includes(wayDir(map, c)); if (want && want.length && edge.some(good)) edge.splice(0, edge.length, ...edge.filter(good));
     edge.sort((a, b) => Math.hypot(a.x - from.x, a.y - from.y) - Math.hypot(b.x - from.x, b.y - from.y)); for (const c of edge.slice(0, 12)) if (reach(c) !== null) return c;
   }
   return nearest(entries.slice(0, 1));
@@ -55,9 +58,9 @@ function done(t, g, now) {
 }
 function walk(t, g, now, rngFor) {
   if (!mem.plan) {
-    const keys = party(g).filter(k => !(g.dying && g.dying[k]) && !isOut(g, k)), l = loadLocal(t) || {}, exit = keys.length ? wayOut(g.map, g.pos[keys[0]], l.entries || [], !!(g.map.mood && g.map.mood.out)) : null;
+    const keys = party(g).filter(k => !(g.dying && g.dying[k]) && !isOut(g, k)), l = loadLocal(t) || {}, exit = keys.length ? wayOut(g.map, g.pos[keys[0]], l.entries || [], !!(g.map.mood && g.map.mood.out), wantedSides(t)) : null;
     const dir = exit && wayDir(g.map, (l.entries || []).find(e => e.x === exit.x && e.y === exit.y) || exit);
-    mem.plan = { spots: exit ? startSpots(g.map, keys, [exit.x, exit.y]) : [], arrive: dir ? OPPOSITE[dir] : null }; mem.at = now; mem.tries = {};
+    mem.plan = { exit, dir, spots: exit ? startSpots(g.map, keys, [exit.x, exit.y]) : [], arrive: dir ? OPPOSITE[dir] : null }; mem.at = now; mem.tries = {};
     t.submit('g/elog', { text: `Nothing new here. The party moves on${dir ? ', ' + (dir.length > 1 ? DIR_WORDS[dir] : 'to the ' + DIR_WORDS[dir]) : ''}.` });
   }
   if (g.enc.queue.length) return;
@@ -71,7 +74,7 @@ function walk(t, g, now, rngFor) {
     if (!mem.veil) { mem.veil = now; closeVeil('The party moves on'); return; }
     if (veiled() && now - mem.veil < FADE_MS) return;
   }
-  const { arrive } = mem.plan; left = (g.map && g.map.label) || ''; setGoing(t, ''); mem = fresh(mem.room); underVeil();
+  const { arrive, exit, dir } = mem.plan; if (exit && dir) markEdge(t, exit, dir); left = (g.map && g.map.label) || ''; setGoing(t, ''); mem = fresh(mem.room); underVeil();
   if (beginNext(t, t.view().game, rngFor, arrive) === false) openVeil(); const r = t.view().game.rest; rested = r ? `After a ${r.kind} rest` : '';
 }
 /** Every tick on the device that runs the table. `solo`: a Just me table. */

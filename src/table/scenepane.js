@@ -1,9 +1,11 @@
 /* PD-450: the "Roll the scene" card: a row per characteristic with its die and what the number means; roll them all (real dice on the mat where they can be seen), roll one again, or pick by hand. Begin builds the map, brings the party in, hides what is there and starts.
    The rolls stay on this device; the players get the map with its time and weather, never the trouble or the prize. */
+import { leavePlace, joinPlace, openPlace, nextBy } from './journey.js';
+import { OPPOSITE } from '../map/entries.js';
 import { host } from './host.js';
 import { enterMap } from './encpane.js';
 import { settled } from './encounter.js';
-import { TABLES, THROW, entryFor, rolled, rollAll, rollRow, fromFaces, sceneWords } from '../map/scenetables.js';
+import { TABLES, THROW, entryFor, rolled, rollAll, rollRow, fromFaces, sceneWords, sceneLabel, moodOf, tableOf } from '../map/scenetables.js';
 import { sceneMap } from '../map/scenemap.js';
 import { hiddenLeft } from '../map/mappane.js';
 import { homeSheets } from './sheets.js';
@@ -23,20 +25,21 @@ export const throwNotation = () => { const n = {}; for (const [, d] of THROW) n[
 
 export { sceneMap };
 /** Build it and go: the party (everyone at the table, on the map or not) enters. Returns false when there is nobody to play. */
-export function beginScene(t, g, rolls, rng = Math.random, rest = false) {
+export function beginScene(t, g, rolls, rng = Math.random, rest = false, back = null) {   // back: openPlace()'s answer, a place they have been to
   const party = Object.values(g.cards).filter(c => !c.away && ((g.dying || {})[`c:${c.card.cid}`] || {}).st !== 'dead').map(c => 'c:' + c.card.cid);
   if (!party.length || !rolled(rolls)) return false;
-  keep(t, { ...load(t), from: g.combats | 0, pin: null }); newScene(t);
+  keep(t, { ...load(t), from: g.combats | 0, pin: null }); newScene(t); if (!back) leavePlace(t, g);
   if (g.enc || g.map) t.submit('g/leave', {}); if (rest) { if (rest.why) t.submit('g/elog', { text: rest.why }); t.submit('g/rest', { kind: rest.kind || 'long' }); }   // PD-452: rested before the next adventure
   { const c = t.view().game.clock, time = entryFor('time', rolls).id; if (!c || timeOf(c) !== time) t.submit('g/clock', { time }); }   // the first scene starts the clock; a time picked by hand sets it on
-  return enterMap(t, g, sceneMap(rolls, rng), rolls, party);
+  if (back) return enterMap(t, g, { ...back.rec, name: sceneLabel(rolls), mood: moodOf(rolls) }, rolls, party, back);
+  const rec = sceneMap(rolls, rng); joinPlace(t, rec, entryFor('place', rolls).id, rolls.via || null); return enterMap(t, g, rec, rolls, party);
 }
 /* PD-476: play.html keeps a seed with the rolls, so it can show the map Begin will build. Pretty Dice draws none: its own random numbers stay as they were. */
 const seeded = on => on ? { seed: 1 + Math.floor(Math.random() * 2 ** 30) } : {};
 async function rollEverything(t, seed) {
   if (state.busy) return; const pd = host() || {}; let got = null;
   if (pd.throwDice) { state.busy = true; t.emit('state'); try { const r = await pd.throwDice(throwNotation(), 'The scene'); got = r && r.ok ? fromFaces(r.faces) : null; } catch {} state.busy = false; }
-  keep(t, { ...load(t), ...(got || rollAll()), ...seeded(seed), arrive: null, pin: null }); t.emit('state');
+  keep(t, { ...load(t), ...(got || rollAll()), ...seeded(seed), arrive: null, via: null, pin: null }); t.emit('state');
 }
 
 /** The rest between two scenes when the party moves on by itself (owner, 2026-12-23): a short one, unless somebody still alive is spent: out of hit points, spell slots or the like. */
@@ -46,7 +49,10 @@ export function restFor(g, pd) {
 }
 /** The party moves on by itself (onward.js): new rolls, the danger as it was set, a rest, and in. */
 export function beginNext(t, g, rngFor = null, arrive = null) {   // arrive: the way in must lead back there (entries.js)
-  const rest = restFor(g, host()), r = { ...load(t), ...rollAll(), ...seeded(rngFor), arrive, ...(g.clock ? { time: timeNo(after(g.clock, rest.kind)) } : {}) }; keep(t, r); const ok = beginScene(t, g, r, rngFor ? rngFor(r) : Math.random, rest); t.emit('state'); return ok;
+  const by = arrive && nextBy(t, OPPOSITE[arrive]); let rest = restFor(g, host()), back = null;
+  if (by && by.node) { leavePlace(t, g); back = openPlace(t, by); if (back && rest.kind === 'short') rest = null; }   // a way through a place they know is no rest
+  const place = back ? back.place : by && by.places ? by.places[Math.floor(Math.random() * by.places.length)] : '', at = tableOf('place').list.findIndex(p => p.id === place) + 1;
+  const r = { ...load(t), ...rollAll(), ...(at ? { place: at } : {}), ...seeded(rngFor), arrive, via: by && !back ? { from: by.from, dir: by.dir, ...(by.again ? { again: by.again } : {}) } : null, ...(g.clock ? { time: timeNo(after(g.clock, rest ? rest.kind : '')) } : {}) }; keep(t, r); const ok = beginScene(t, g, r, rngFor ? rngFor(r) : Math.random, rest || false, back); t.emit('state'); return ok;
 }
 
 /** Do the thing, then back to the map. */

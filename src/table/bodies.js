@@ -42,6 +42,11 @@ export function reduceBodies(g, op, ctx, h) {   // h: {dm, owns}
       const e = g.enc, pay = e && e.phase === 'combat' && bodyRule(g) !== 'free';
       return { ...g, ...(pay ? { enc: { ...e, acts: { ...e.acts, [key]: { ...(e.acts[key] || { action: false, bonus: false }), action: true } } } } : {}), bodies: g.bodies.map(x => x === b ? { ...b, ask: { id: a + ':' + op.s, key } } : x) };
     }
+    case 'g/bodies': {   // the party is back in a place it knows: the bodies lie where they lay (journey.js)
+      if (a !== h.dm || !g.map || (g.bodies || []).length || !Array.isArray(d.list)) return g;
+      const num = (v, n) => Number.isInteger(v) && v >= 0 && v < n, list = d.list.filter(b => isObj(b) && typeof b.id === 'string' && typeof b.key === 'string' && isMonsterKey(b.key) && num(b.x, g.map.w) && num(b.y, g.map.h)).slice(-BODIES_MAX);
+      return list.length ? { ...g, bodies: list.map(b => ({ id: b.id.slice(0, 60), key: b.key.slice(0, 60), x: b.x, y: b.y, sz: num(b.sz, 5) && b.sz ? b.sz : 1, n: b.n | 0, ...(b.done === true ? { done: true } : {}) })) } : g;
+    }
     case 'g/searched': {   // the DM's device says what was there
       const b = (g.bodies || []).find(x => x.id === d.id);
       if (a !== h.dm || !b || !b.ask || b.ask.id !== d.req) return g;

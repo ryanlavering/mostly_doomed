@@ -119,6 +119,12 @@ export function importLocal(t, j) { if (!j || typeof j.enc !== 'string' || !deco
   if (j.rules && typeof j.rules === 'object') for (const k of HAND_RULES) if (k in j.rules) { if (['0', '1'].includes(j.rules[k])) localStorage.setItem(k, j.rules[k]); else localStorage.removeItem(k); } } catch {} st.local = null; st.localSig = ''; st.losSig = ''; }
 /** PD-342 E3: the DM's local map becomes a saved record (a move to the next map); the next poll publishes it. */
 export function loadMapRecord(t, r) { const mm = r && decode(r.enc); if (!mm) return false; st.local = { ...mm, unrevealed: r.unrevealed || [], secret: r.secret || [], label: r.name || r.label || '', bg: null, staged: {}, loot: [], hiddenRows: [], ...lockPart(r), ...entryPart(r), ...moodPart(r) }; saveLocal(t, st.local); st.localSig = ''; return true; }
+/** What is seen from these squares is known from now on. */
+export function lightAt(t, viewers) { if (!st.local) st.local = loadLocal(t); const m = st.local; if (!m) return; const now = seenByAll(m, viewers, { radius: seesOn(m), secret: new Set(m.secret || []) }); m.unrevealed = (m.unrevealed || []).filter(c => !now.has(c)); saveLocal(t, m); }
+/** The ways of this map, as the DM's record has them. */
+export function setEntries(t, entries) { if (!st.local) st.local = loadLocal(t); if (st.local) { st.local.entries = entries; saveLocal(t, st.local); } }
+/** A place the party comes back to, as it was left (journey.js): doors, light, what is hidden there; the name and the hour are today's. */
+export function reopenMap(t, local, { label, mood }) { putRawLocal(t, JSON.stringify({ ...local, label, ...(mood ? { mood } : {}) })); st.local = loadLocal(t); return !!st.local; }
 /** PD-346: the DM's device settles door requests against the real map (open, close, unlock, search), then the next poll republishes the new state. */
 export function resolveDoors(t, g, rng = Math.random) {
   if (!g.dreq || !g.dreq.length || isEditing(t)) return 0;

@@ -24,7 +24,7 @@ import { unpopulate, mapMonsters, lurkers } from '../map/mappane.js';
 import { endEncounter, startEncounter } from './snapctl.js';
 import { pickMonsters, place, rewardSpot, rewardFor, entrySpots, startSpots, layScene, xpOf, crNum } from '../map/scene.js';
 import { entryFor, poolFor, landBound } from '../map/scenetables.js';
-import { setHiddenCaptive, hideInScene, loadMapRecord, sightOn, setSight, darken, loadLocal, enterDark, lightWayIn } from '../map/mappane.js';
+import { setHiddenCaptive, hideInScene, loadMapRecord, reopenMap, lightAt, sightOn, setSight, darken, loadLocal, enterDark, lightWayIn } from '../map/mappane.js';
 import { fits } from '../map/path.js';
 import { SAMPLES, CATEGORIES, sampleExport } from '../map/samples.js';
 import { deadTag, isGone } from './dead.js';
@@ -100,20 +100,24 @@ export function tickTracker(t, g) {
   dropRows(was.filter(n => !hid.includes(n) && !(g.pos['m:' + n] && !(g.enc && g.enc.down && g.enc.down['m:' + n]))));
 }
 /** Move the party to another saved map: leave this one, load the other, and once it is published put the party inside the entry (the first open cells from the top left). */
-export function enterMap(t, g, rec, scene = null, who = null) {   // scene: rolled (PD-450); it is laid out once the party stands on the map
+export function enterMap(t, g, rec, scene = null, who = null, back = null) {   // scene: rolled (PD-450); it is laid out once the party stands on the map. back: a place they have been to (journey.js), which is as they left it
   const on = Object.keys(g.pos).filter(k => k[0] === 'c'), party = who || (on.length || !state.entering ? on : state.entering.party);   // a second move before the first has placed anyone keeps the party
-  dropRows(mapMonsters(t, g)); t.submit('g/leave', {}); if (!loadMapRecord(t, rec)) return false;
+  dropRows(mapMonsters(t, g)); t.submit('g/leave', {}); if (scene || back) for (const l of g.loot || []) t.submit('g/unloot', { id: l.id });   // what lay there stays there
+  if (!(back ? reopenMap(t, rec, { label: rec.name, mood: rec.mood }) : loadMapRecord(t, rec))) return false;
   const real = realMap(t);
   const way = (rec.entries || [])[0], from = way ? [way.x, way.y] : rec.start;
-  let spots = real && from ? startSpots(real, party, from) : []; if (spots.length < party.length) spots = real ? entrySpots(real, party) : [];
-  if (sightOn() && spots.length) enterDark(t, spots);   // sight is on: the players get only what the party sees from the way in
-  state.entering = { party, label: rec.name, spots, scene }; return true;
+  let spots = real && from ? startSpots(real, party, from, back ? Object.values(rec.staged || {}) : []) : []; if (spots.length < party.length) spots = real ? entrySpots(real, party) : [];
+  if (back) { if (spots.length) lightAt(t, spots); const I = host() && host().bag; if (I && back.rows.length) { const init = I.init || (I.init = { round: 1, turn: 0, rows: [] }); init.rows = [...(init.rows || []), ...back.rows.filter(r => !(init.rows || []).some(x => x.name === r.name))]; try { host().save(); } catch {} } }
+  else if (sightOn() && spots.length) enterDark(t, spots);   // sight is on: the players get only what the party sees from the way in
+  state.entering = { party, label: String(rec.name || '').slice(0, 40), spots, scene, back }; return true;
 }
 export function tickEntry(t, g) {
   const e = state.entering; if (!e || !g.map) return;
   if (e.placed) {   // PD-450: the party stands: hide what the scene holds, and off they go
     if ((e.party.some(k => !g.pos[k]) || (g.rest && g.rest.rows.some(r => r.st === 'ask'))) && Date.now() - e.placed < 4000) return; if (g.rest) t.submit('g/rest', { stop: true });
-    state.entering = null; if (!Object.keys(g.pos).some(k => k[0] === 'c')) return; state.note = populate(t, g, host(), Math.random, e.scene); startEncounter(t, t.view().game); t.emit('state'); return;
+    state.entering = null; if (!Object.keys(g.pos).some(k => k[0] === 'c')) return;
+    if (e.back) { if (e.back.bodies.length) t.submit('g/bodies', { list: e.back.bodies }); startEncounter(t, t.view().game); if (e.back.quiet) t.submit('g/idle', { done: true }); t.emit('state'); return; }   // nothing new is laid out in a place they know
+    state.note = populate(t, g, host(), Math.random, e.scene); startEncounter(t, t.view().game); t.emit('state'); return;
   }
   if (g.map.label !== e.label || Object.keys(g.pos).length) return;
   for (const sp of e.spots && e.spots.length ? e.spots : entrySpots(g.map, e.party)) t.submit('g/place', sp);

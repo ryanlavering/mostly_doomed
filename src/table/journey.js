@@ -1,0 +1,76 @@
+/* MD-5, stage 3: the world on the device that runs the table (docs/design/world.md). Which place lies past a way, and each place as it was left. The rules of what may lie where are src/map/world.js's.
+   Kept under md.table.world.<room>: the world, and `recs`: {place id: {local: the DM's record of its map, rows: its monsters in the tracker, bodies, quiet}}. Nothing of it is sent; what everybody may see of it goes out on its own (stage 4). */
+import { host } from './host.js';
+import { settled } from './encounter.js';
+import { addPlace, emptyWorld, farSpot, landFor, nodeAt, openWay, past, stepFrom, toUnknown, walked, waysOf } from '../map/world.js';
+import { arriveBy, cleanEntries, DIR_WORDS, OPPOSITE, wayDir } from '../map/entries.js';
+import { decode } from '../map/grid.js';
+import { loadLocal, mapMonsters, rawLocal, setEntries } from '../map/mappane.js';
+import { PLACES } from '../map/scenetables.js';
+
+const KEY = t => 'md.table.world.' + ((t.meta && t.meta.roomId) || 'x'), SIDES = ['n', 'e', 's', 'w'], RECS = 60;
+const openAir = place => !!(PLACES.find(p => p.id === place) || {}).out && place !== 'ruined-keep';
+export function loadWorld(t) { try { const w = JSON.parse(localStorage.getItem(KEY(t))); if (w && w.v === 1 && w.nodes) return { recs: {}, ...w }; } catch {} return { ...emptyWorld(), recs: {} }; }
+/** Kept as long as there is room: the places left longest ago lose their record first (they are then laid out anew when the party comes back). */
+function keep(t, w) {
+  const ids = Object.keys(w.recs).sort((a, b) => (w.recs[a].left || 0) - (w.recs[b].left || 0)); while (ids.length > RECS) delete w.recs[ids.shift()];
+  for (;;) { try { localStorage.setItem(KEY(t), JSON.stringify(w)); return; } catch { if (!ids.length) return; delete w.recs[ids.shift()]; } }
+}
+export const clearWorld = t => { try { localStorage.removeItem(KEY(t)); } catch {} };
+const sideList = l => JSON.stringify(l.map(e => [e.x, e.y, e.dir]).sort());
+/** The place the party is in: the one whose map this device holds. null for a map that came from elsewhere (built by hand, a rewind to an older table). */
+export function hereIn(w, local) {
+  if (!local) return null; const now = sideList(waysOf(local, local.entries)), same = n => n && n.w === local.w && n.h === local.h && sideList(n.ways) === now;
+  const h = w.nodes[w.here]; if (h && h.w === local.w && h.h === local.h && h.name === local.label) return h;   // also when the DM has moved a way since
+  return same(h) ? h : Object.values(w.nodes).find(same) || null;
+}
+/** The ways out of a place the party knows of: those whose square it has seen, and under the open sky every side. */
+export function knownWays(n, unseen = new Set()) {
+  const seen = n.ways.filter(e => !unseen.has(e.x + ',' + e.y) || n.taken.includes(e.dir)); if (openAir(n.place)) for (const dir of SIDES) if (!seen.some(e => e.dir === dir)) seen.push({ dir }); return seen;
+}
+const unseenOf = (w, id, local, here) => new Set(((id === here ? local : (w.recs[id] || {}).local) || {}).unrevealed || []);
+/** Which sides to leave by, best first: ways nobody has taken, else the first step back towards the nearest place that has one. null: this map is not one of the world's; []: everything has been walked. */
+export function wantedSides(t) {
+  const w = loadWorld(t), local = loadLocal(t), n = hereIn(w, local); if (!n) return null;
+  const known = x => knownWays(x, unseenOf(w, x.id, local, n.id)), path = toUnknown(w, n.id, known); if (!path) return [];
+  return path.length ? [path[0]] : known(n).map(x => x.dir).filter(d => !n.taken.includes(d) && !past(w, n.id, d).node);
+}
+/** What lies past the side `dir` of the place the party is in: {from, dir, node} (been there), {from, dir, places} to choose from, or null: a journey, anywhere. */
+export function nextBy(t, dir) {
+  const w = loadWorld(t), n = dir && hereIn(w, loadLocal(t)); if (!n) return null;
+  const p = past(w, n.id, dir); return p.node ? w.recs[p.node.id] ? { from: n.id, dir, node: p.node } : { from: n.id, dir, places: [p.node.place], again: p.node.id } : { from: n.id, dir, places: p.places };
+}
+/** Before the party leaves: this place as it is now. Monsters still about hide where they stood, a prize in the open lies there again, bodies stay. */
+export function leavePlace(t, g) {
+  const w = loadWorld(t), n = hereIn(w, loadLocal(t)); if (!n || !g.map) return;
+  let r; try { r = JSON.parse(rawLocal(t)); } catch { return; } const down = (g.enc && g.enc.down) || {}, pd = host();
+  const staged = Object.fromEntries(Object.entries(r.staged || {}).filter(([k]) => k[0] !== 'm' || !down[k]).map(([k, p]) => { const { veiled: _v, ...q } = p; return [k, q]; }));
+  for (const [k, p] of Object.entries(g.pos)) if (k[0] === 'm' && !down[k]) staged[k] = { x: p.x, y: p.y, sz: p.sz || 1, reach: p.reach || 5, auto: true };
+  const loot = [...(r.loot || []), ...(g.loot || []).filter(l => !(r.loot || []).some(x => x.id === l.id))], names = new Set(Object.keys(staged).map(k => k.slice(2))), { lurk: _l, draft: _d, ...rest } = r;
+  const mine = new Set(mapMonsters(t, g)), rows = (((pd && pd.bag && pd.bag.init) || {}).rows || []).filter(x => names.has(x.name) && mine.has(x.name));
+  w.recs[n.id] = JSON.parse(JSON.stringify({ local: { ...rest, staged, loot, autoPlaced: [], hiddenRows: [...names] }, rows, bodies: (g.bodies || []).map(({ ask: _a, ...b }) => b), quiet: settled(g) && !names.size && !loot.length, left: Date.now() }));
+  w.here = n.id; w.nodes[n.id] = { ...n, ways: waysOf(loadLocal(t), r.entries) }; keep(t, w);
+}
+/** An edge of the open country was the way out: from now on it is a way like the others, on both of its sides. */
+export function markEdge(t, spot, dir) {
+  const w = loadWorld(t), l = loadLocal(t), n = hereIn(w, l); if (!n || n.ways.some(e => e.dir === dir)) return;
+  const e = { x: spot.x, y: spot.y, name: `${DIR_WORDS[dir][0].toUpperCase() + DIR_WORDS[dir].slice(1)} side`, ...(wayDir(l, spot) === dir ? {} : { dir }) }, entries = cleanEntries([...(l.entries || []), e]);
+  setEntries(t, entries); w.nodes[n.id] = { ...n, ways: waysOf(l, entries) }; w.here = n.id; keep(t, w);
+}
+/** A new place: `rec` = its map as built, `via` = nextBy()'s answer when a way led here. Without one, or when the spot has been taken since, it lies apart from the rest. */
+export function joinPlace(t, rec, place, via = null) {
+  const m = decode(rec.enc); if (!m) return ''; let w = loadWorld(t), id; const { recs, ...bare } = w, from = via && bare.nodes[via.from];
+  if (from && via.again && bare.nodes[via.again]) { id = via.again; w = { ...bare, nodes: { ...bare.nodes, [id]: { ...bare.nodes[id], ways: waysOf(m, rec.entries), w: m.w, h: m.h, name: rec.name } } }; }
+  else {
+    const at = from && stepFrom(from.at, via.dir), joined = at && !nodeAt(bare, at);
+    [w, id] = addPlace(bare, { place, at: joined ? at : farSpot(bare, place), land: landFor(place, joined ? from : null), name: rec.name, ways: waysOf(m, rec.entries) }); w.nodes[id] = { ...w.nodes[id], w: m.w, h: m.h };
+    if (!joined) { keep(t, { ...w, here: id, recs }); return id; }
+  }
+  keep(t, { ...walked(w, via.from, via.dir, id), recs }); return id;
+}
+/** Back to a place the party knows: {rec, rows, bodies, quiet} with the way they come by first (made now when the two maps only met by growing together), or null when it cannot be entered. */
+export function openPlace(t, via) {
+  const { recs, ...w } = loadWorld(t), id = via.node.id, r = recs[id], m = r && decode(r.local.enc), back = OPPOSITE[via.dir], ways = m && openWay(m, r.local.entries, back), list = ways && arriveBy(m, ways, back); if (!list) return null;
+  r.local.entries = list; const next = { ...w, nodes: { ...w.nodes, [id]: { ...w.nodes[id], ways: waysOf(m, list) } } };
+  keep(t, { ...walked(next, via.from, via.dir, id), recs }); return { rec: r.local, rows: r.rows || [], bodies: r.bodies || [], quiet: !!r.quiet, place: via.node.place };
+}

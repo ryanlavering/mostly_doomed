@@ -1,0 +1,58 @@
+// MD-5: the party walks from place to place in one world: what lies past a way makes sense, and a place they come back to is as they left it (docs/design/world.md).
+import { test, expect } from './helpers/app.mjs';
+import { randomIntoParty, until, justMe } from './helpers/table.mjs';
+import { beyond, stepFrom } from '../src/map/world.js';
+import { wayOut } from '../src/table/onward.js';
+import { makeMap } from '../src/map/grid.js';
+import { game } from '../src/table/pd-game.js';
+import { encode } from '../src/map/grid.js';
+
+async function table(app, page) {
+  await page.setViewportSize({ width: 390, height: 700 }); await app.open({ query: 'tablenet=loopback&seed=11' }); await justMe(page); await page.waitForFunction(() => window.__pdTable.view().ready);
+  for (let i = 0; i < 2; i++) { await randomIntoParty(page); await until(page, k => Object.keys(window.__pdTable.view().game.cards).length === k, i + 1); }
+  await page.evaluate(() => { localStorage.setItem('md.table.decide.' + window.__pdTable.meta.roomId, 'big'); });   // it goes only when this test says so
+}
+/** Set out: `place` rolled by hand, or past the side `dir` of where the party is. */
+const go = async (page, how) => {
+  await page.evaluate(async ({ place, dir }) => { const S = await import('/src/table/scenepane.js'), T = await import('/src/map/scenetables.js'), { OPPOSITE } = await import('/src/map/entries.js'), t = window.__pdTable; window.__was = t.view().game.map; t.submit('g/pause', { on: false });
+    if (dir) S.beginNext(t, t.view().game, null, OPPOSITE[dir]); else S.beginScene(t, t.view().game, { ...T.rollAll(), trouble: 8, place: 1 + T.tableOf('place').list.findIndex(p => p.id === place) }); }, how);
+  await page.waitForFunction(() => { const g = window.__pdTable.view().game; return g.map && g.map !== window.__was && g.enc && Object.keys(g.pos).filter(k => k[0] === 'c').length === 2; }, null, { timeout: 15000 }).catch(async e => { throw new Error('did not arrive: ' + await page.evaluate(() => { const g = window.__pdTable.view().game; return JSON.stringify({ how: 0, label: g.map && g.map.label, same: g.map === window.__was, enc: g.enc && g.enc.phase, pos: Object.keys(g.pos), halt: g.halt, rest: g.rest, dying: g.dying, cards: Object.values(g.cards).map(c => [c.card.cid, c.card.hp]), scene: localStorage.getItem('md.table.scene.' + window.__pdTable.meta.roomId) }); })); });
+  await page.evaluate(() => window.__pdTable.submit('g/pause', { on: true })); await page.waitForTimeout(300);
+};
+const world = page => page.evaluate(async () => (await import('/src/table/journey.js')).loadWorld(window.__pdTable));
+const local = page => page.evaluate(async () => { const l = (await import('/src/map/mappane.js')).loadLocal(window.__pdTable); return { cells: l.cells.join(''), staged: l.staged, loot: l.loot, entries: l.entries, unrevealed: l.unrevealed.length, w: l.w, h: l.h }; });
+
+test('@quick the way out goes by the sides that are worth it', () => {
+  const m = makeMap(20, 12), from = { x: 10, y: 5 }, e = [{ x: 1, y: 5, name: 'In' }, { x: 18, y: 5, name: 'Known' }, { x: 10, y: 10, name: 'New' }];
+  expect(wayOut(m, from, e, false, ['s'])).toEqual({ x: 10, y: 10 }); expect(wayOut(m, from, e, false, ['w'])).toEqual({ x: 1, y: 5 }); expect(wayOut(m, from, e, false, null)).toEqual({ x: 10, y: 10 });
+  expect(wayOut(m, from, e.slice(0, 2), true, ['n']).y).toBeLessThanOrEqual(1); expect(wayOut(m, from, e, false, [])).toEqual({ x: 10, y: 10 });
+});
+test('@quick the bodies come back with the place: only from the DM, only sound ones', () => {
+  let n = 0; const red = (g, k, d, a = 'dm') => game.reduce(g, { k, d, a, s: ++n }, { host: 'dm', isActive: () => true }), g = red({ ...game.init(), dm: 'dm' }, 'g/map', { enc: encode(makeMap(10, 10)), label: 'T' }), b = { id: 'x:1', key: 'm:Orc 1', x: 2, y: 2, sz: 1, n: 1, done: true };
+  expect(red(g, 'g/bodies', { list: [b] }, 'p')).toBe(g); expect(red(g, 'g/bodies', { list: [{ ...b, x: 99 }, { ...b, key: 'c:a' }, null] })).toBe(g); const on = red(g, 'g/bodies', { list: [b, { ...b, x: 99 }] }); expect(on.bodies).toEqual([b]); expect(red(on, 'g/bodies', { list: [b, b] })).toBe(on);
+});
+test('there and back: the next place fits the way, the old one is as it was left, and coming back is no new scene', async ({ app, page }) => {
+  test.setTimeout(120000); await table(app, page); await go(page, { place: 'tavern' }); let w = await world(page); expect(Object.keys(w.nodes)).toHaveLength(1); const home = w.nodes[w.here]; expect(home).toMatchObject({ place: 'tavern', land: 'town', at: [0, 0, 0], taken: [] });
+  // leave marks: a door that stands open, a body, a monster in the open and one still hidden, a prize that was seen and left
+  const left = await page.evaluate(async () => { const M = await import('/src/map/mappane.js'), t = window.__pdTable, g = t.view().game, l = M.loadLocal(t), free = l.cells.map((c, i) => [c, i % l.w, Math.floor(i / l.w)]).filter(([c, x, y]) => c === 'o' && !Object.values(g.pos).some(p => p.x === x && p.y === y) && !l.entries.some(e => Math.abs(e.x - x) < 3 && Math.abs(e.y - y) < 3));
+    const lit = l.cells.map((c, i) => [c, i % l.w, Math.floor(i / l.w)]).filter(([c, x, y], i) => c === 'o' && g.map.cells[i] === 'o' && !Object.values(g.pos).some(p => p.x === x && p.y === y)), [a, b, c, d] = [lit.at(-1), free.at(-3), free[20], free.at(-20)].map(q => q), pd = window.__pd; pd.bag.init = pd.bag.init || { round: 1, turn: 0, rows: [] }; pd.bag.init.rows.push({ name: 'Orc 7', total: 0, kind: 'npc', ac: 13, hp: { cur: 4, max: 15 } }, { name: 'Orc 8', total: 0, kind: 'npc', ac: 13, hp: { cur: 15, max: 15 } }); pd.save();
+    M.hideInScene(t, { monsters: [{ key: 'm:Orc 8', x: b[1], y: b[2] }] }); t.submit('g/place', { key: 'm:Orc 7', x: a[1], y: a[2], fog: true }); t.submit('g/loot', { id: 'cup', kind: 'loot', label: 'a jeweled cup', x: c[1], y: c[2] }); t.submit('g/bodies', { list: [{ id: 'z:1', key: 'm:Rat 1', x: d[1], y: d[2], sz: 1, n: 1, done: true }] });
+    if (!t.view().game.pos['m:Orc 7']) throw new Error('orc not placed at ' + a + ' ' + JSON.stringify(t.view().game.enc));
+    return { orc7: [a[1], a[2]], orc8: [b[1], b[2]], cup: [c[1], c[2]] }; });
+  const before = await local(page), dir = home.ways[1].dir; await go(page, { dir }); w = await world(page); const there = w.nodes[w.here], after = await page.evaluate(() => { const g = window.__pdTable.view().game; return { loot: g.loot, rows: window.__pd.bag.init.rows.map(r => r.name), npc: Object.keys(g.pos).filter(k => k[0] === 'm') }; });
+  expect(there.id).not.toBe(home.id); expect(there.at).toEqual(stepFrom([0, 0, 0], dir)); expect(beyond(home, dir, there.at[2])).toContain(there.place); expect(after.rows).not.toContain('Orc 7'); expect(after.npc).not.toContain('m:Orc 7'); expect(after.loot.filter(l => l.label === 'a jeweled cup')).toEqual([]);
+  const back = { n: 's', s: 'n', e: 'w', w: 'e', up: 'down', down: 'up' }[dir]; expect(there.ways[0].dir).toBe(back); await page.reload(); await app.ready(); await until(page, () => window.__pdTable.view().ready && !!window.__pdTable.view().game.map);
+  const fights = await page.evaluate(() => (window.__pdTable.view().game.trail || {}).at); await go(page, { dir: back }); w = await world(page); expect(w.here).toBe(home.id); expect(Object.keys(w.nodes)).toHaveLength(2); expect(w.nodes[home.id].taken).toEqual([dir]);
+  const now = await local(page), g = await page.evaluate(() => { const g = window.__pdTable.view().game; return { label: g.map.label, pos: g.pos, loot: g.loot, bodies: g.bodies, rest: g.rest, at: (g.trail || {}).at, rows: window.__pd.bag.init.rows.map(r => [r.name, r.hp && r.hp.cur]) }; });
+  expect(now.cells).toBe(before.cells); expect(now.unrevealed).toBeLessThanOrEqual(before.unrevealed); expect(g.label).toMatch(/^Tavern/); expect(g.at).toBe(fights); expect(g.rest).toBe(null);
+  const where = k => now.staged[k] || g.pos[k]; expect([where('m:Orc 7').x, where('m:Orc 7').y]).toEqual(left.orc7); expect([where('m:Orc 8').x, where('m:Orc 8').y]).toEqual(left.orc8); expect(g.rows).toContainEqual(['Orc 7', 4]);
+  expect([...now.loot, ...g.loot].filter(l => l.label === 'a jeweled cup').map(l => [l.x, l.y])).toEqual([left.cup]); expect(g.bodies.map(b => [b.key, b.done])).toEqual([['m:Rat 1', true]]);
+  const door = now.entries[0], near = Object.entries(g.pos).filter(([k]) => k[0] === 'c').map(([, p]) => Math.max(Math.abs(p.x - door.x), Math.abs(p.y - door.y))); expect(Math.max(...near)).toBeLessThanOrEqual(3); expect(w.nodes[home.id].ways[0].dir).toBe(dir);   // they come in by the way they left by
+});
+test('ten places on: every step fits, nothing of the world is sent to anybody', async ({ app, page }) => {
+  test.setTimeout(150000); await table(app, page); await go(page, { place: 'street-market' }); const bad = [];
+  for (let i = 0; i < 9; i++) { const w = await world(page), n = w.nodes[w.here], dir = await page.evaluate(async () => { const s = await (await import('/src/table/journey.js')).wantedSides(window.__pdTable); return s && s[0]; }); if (!dir) { bad.push(`step ${i}: no side from ${n.place}`); break; }
+    await go(page, { dir }); const w2 = await world(page), m = w2.nodes[w2.here]; if (m.at.join() !== stepFrom(n.at, dir).join()) bad.push(`step ${i}: ${n.place} ${dir} led to ${m.at}`); if (!w.nodes[m.id] && !beyond(n, dir, m.at[2]).includes(m.place)) bad.push(`step ${i}: ${n.place} ${dir} to ${m.place}`); }
+  expect(bad).toEqual([]); const sent = await page.evaluate(() => JSON.stringify([...window.__pdTable.ops.values()].map(o => o.d))); expect(sent).not.toMatch(/"recs"|"taken"|"nodes"/);
+  const size = await page.evaluate(() => localStorage.getItem('md.table.world.' + window.__pdTable.meta.roomId).length); console.log('world of ten places:', size, 'characters'); expect(size).toBeLessThan(150000);
+});
