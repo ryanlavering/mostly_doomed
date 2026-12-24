@@ -4,7 +4,8 @@ import { iconFor } from './classicon.js';
 import { marksOn } from './conds.js';
 import { stanceWords, stanceOf } from './stance.js';
 import { deadTag, isGone } from './dead.js';
-import { sheetName } from './sheetlink.js';
+import { openSheetFor } from './sheetlink.js';
+import { charCard, publicCard } from '../game/charcard.js';
 import { hpControl, hpOf, hpBar } from './hppane.js';
 import { condPick } from './encpane.js';
 import { host } from './host.js';
@@ -54,21 +55,29 @@ export function takeOverOf(g, isDM, key) {
   const c = isDM && key[0] === 'c' && Object.values(g.cards).find(x => !x.away && x.seat && 'c:' + x.card.cid === key);
   return !c || isGone(g, key) ? null : { label: c.bot ? 'Take over' : 'Give back', title: c.bot ? 'You play this character from their next step' : 'A bot plays this character again', on: !c.bot };
 }
-/** A member's card: HP, conditions, who plays, and what the DM may do to it. */
+/** A member's card: the character's card (charcard.js), then what may be done. This device's own sheet (yours, or a seat the DM holds) shows from the bag; anyone else's from the public card. */
 export function memberCard({ table: t, g, me, isDM, $, key, aim }) {
   const m = members(g).find(x => x.key === key); if (!m) return [$('p', { class: 'muted' }, 'Not at the table any more.')];
   const hp = hpOfMember(g, m), conds = condsOf(g, m), c = m.c, dy = (g.dying || {})[key], [hpb, hpe] = c ? hpControl({ table: t, g, me, isDM, pd: host(), $ }, key) : [];
   const to = takeOverOf(g, isDM, key), fight = g.enc && g.enc.phase === 'combat' && (g.enc.order || []).includes(key), down = !!(g.enc && g.enc.down && g.enc.down[key]), mine = !!c && m.uid === me;
-  return [$('div', { class: 'card', 'data-member': key }, $('h2', {}, c ? sheetName($, key.slice(2), m.name + deadTag(g, key)) : m.name),
-    $('p', { class: 'muted' }, c ? [c.card.species, c.card.cls, c.card.level].filter(Boolean).join(' ') : 'rescued ally'),
-    hp ? $('div', { class: 'row' }, $('span', {}, `HP ${hp.cur}/${hp.max}`), c && c.card.ac != null ? $('span', {}, `AC ${c.card.ac}`) : null, c && c.card.pp != null ? $('span', {}, `PP ${c.card.pp}`) : null, hpb) : null, hpe,
-    $('p', {}, conds.length ? conds.join(', ') : 'No conditions'),
+  if (hpb && hpb.tagName === 'BUTTON') hpb.textContent = 'Damage or heal';   // the card above shows the number
+  return [$('div', { class: 'card', 'data-member': key }, c ? sheetCard(t, g, m, { me, isDM, conds }) : [$('h2', {}, m.name), $('p', { class: 'muted' }, 'rescued ally'), hp ? $('p', {}, `HP ${hp.cur}/${hp.max}`) : null, $('p', {}, conds.length ? conds.join(', ') : 'No conditions')],
     dy ? $('p', { class: 'muted' }, dy.st === 'dying' ? `Dying: ${dy.s} saves, ${dy.f} failures.` : dy.st === 'stable' ? 'Stable, unconscious.' : 'Dead.') : null,
     $('div', { class: 'row' },
+      hpb && hpb.tagName === 'BUTTON' ? hpb : null,
       to ? $('button', { class: 'small', title: to.title, onclick: () => t.submit('g/autoplay', { cid: key.slice(2), on: to.on }) }, to.label) : null,
       c && mine && !isDM ? $('button', { class: 'small', onclick: () => t.submit('g/autoplay', { cid: key.slice(2), on: !c.bot }) }, c.bot ? 'Play it yourself' : 'Let a bot play it') : null,
       isDM && fight && !down && !dy ? condPick({ t, g, $ }, key) : null,
       isDM && fight && !down ? $('button', { class: 'small', onclick: () => t.submit('g/down', { key }) }, 'Down') : null,
       isDM && aim && aim.remove && g.pos[key] ? $('button', { class: 'small', 'aria-label': 'Remove token', onclick: () => aim.remove(key) }, 'Remove from the map') : null,
-      stanceOf(g, key).prone ? $('span', { class: 'chip' }, 'prone') : null))];
+      stanceOf(g, key).prone && !c ? $('span', { class: 'chip' }, 'prone') : null), hpe)];
+}
+/** The sheet is read only where this device holds the character for this seat; another player's is known by its public card alone. */
+function sheetCard(t, g, m, { me, isDM, conds }) {
+  const c = m.c, cid = c.card.cid, held = (c.seat ? isDM : m.uid === me) ? (((host() || {}).bag || {}).characters || []).find(x => x.id === cid) : null;
+  const tags = [c.bot ? 'A bot plays' : m.uid === me && !c.seat ? 'You' : null].filter(Boolean), color = g.cards[m.uid].token && g.cards[m.uid].token.color;
+  const opts = { conds, color, tags, open: held ? () => openSheetFor(cid) : undefined, actions: held ? [{ label: 'Open sheet', onclick: () => openSheetFor(cid) }] : [] };
+  const node = held ? charCard(held, opts) : publicCard(c.card, opts);
+  if (held) node.querySelector('.chc-acts button').dataset.sheet = cid;
+  return node;
 }
