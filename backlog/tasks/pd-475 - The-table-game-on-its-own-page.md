@@ -1,7 +1,7 @@
 ---
 id: PD-475
 title: 'The table game on its own page (play.html), without the 3D code'
-status: In Progress
+status: Needs Review
 assignee: []
 created_date: '2026-12-23T23:30:00Z'
 labels:
