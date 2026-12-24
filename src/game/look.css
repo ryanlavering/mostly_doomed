@@ -167,6 +167,21 @@ body.tablepage .hbrand{display:none}
   body.tablepage #tabledrawer .home>[data-folded]{grid-area:5/2}
   body.tablepage #tabledrawer .home .hsheet{left:auto;width:380px;top:0}
   body.tablepage #tabledrawer .home .hveil{right:380px;top:0}
+  /* editing the map: the whole window, with the tools in a band above the map (owner, 2026-12-23) */
+  body.tablepage #tabledrawer [data-editmap]{left:0;width:auto;border-left:0;display:grid;grid-template-columns:minmax(260px,1fr) minmax(0,560px);grid-template-rows:auto auto minmax(0,1fr) auto}
+  body.tablepage #tabledrawer [data-editmap] .eunfurl{display:contents}
+  body.tablepage #tabledrawer [data-editmap] .ehead{grid-area:1/1;padding:8px 20px}
+  body.tablepage #tabledrawer [data-editmap] .etools{grid-area:1/2;border-bottom:1px solid #6b5a35}
+  body.tablepage #tabledrawer [data-editmap] .etools button{height:100%;min-height:54px}
+  body.tablepage #tabledrawer [data-editmap] .epal{grid-area:2/1/3/3;height:56px;padding:6px 16px;gap:6px}
+  body.tablepage #tabledrawer [data-editmap] .epal.ink{grid-template-columns:repeat(12,minmax(0,1fr))}
+  body.tablepage #tabledrawer [data-editmap] .epal.opts{flex-direction:row;align-items:center;justify-content:flex-start;gap:12px}
+  body.tablepage #tabledrawer [data-editmap] .epal.opts .o{flex:0 1 460px}
+  body.tablepage #tabledrawer [data-editmap] .emap{grid-area:3/1/4/3}
+  body.tablepage #tabledrawer [data-editmap] .ebar{grid-area:4/1/5/3;padding-inline:20px 16px}
+  body.tablepage #tabledrawer [data-editmap] .esheet{left:auto;top:0;width:380px;max-height:none;border:0;border-left:1px solid #4a5468;border-radius:0}
+  body.tablepage #tabledrawer [data-editmap] button.everveil{display:none}
+  body.tablepage #tabledrawer [data-editmap]>[data-folded]{grid-area:4/1/5/3}
 }
 @media (max-width:359px){
   body.tablepage .startstack h1{font-size:50px}

@@ -81,6 +81,13 @@ test('Just me goes to the scene; Continue shows what is stored and resumes it; a
   const at = await two.evaluate(() => Object.fromEntries(['.hbrand', '.hmap', '.htop', '.hrowslot', '.hlog'].map(s => { const r = document.querySelector('#tabledrawer ' + s).getBoundingClientRect(); return [s, [Math.round(r.left), Math.round(r.width), Math.round(r.height)]]; })));
   expect(at['.hmap'][1]).toBe(900); for (const s of ['.htop', '.hrowslot', '.hlog']) expect(at[s][0], s).toBeGreaterThanOrEqual(900); expect(at['.hlog'][2]).toBeGreaterThan(200);
   await two.screenshot({ path: 'test-results/shots/pd476-desktop-1280x800.png' });
+  // editing the map there: the tools in a band above the map, which keeps the main area; the whole-map panel stands on the right and does not cover it
+  await two.locator('#tabledrawer [data-menubtn]').first().click(); await two.getByRole('button', { name: 'Edit the map' }).click();
+  const area = s => two.locator('#tabledrawer [data-editmap] ' + s).evaluate(e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round); });
+  await expect(two.locator('#tabledrawer [data-editmap]')).toBeVisible(); let [l, t, w, h] = await area('.emap'); expect([l, w]).toEqual([0, 1280]); expect(h).toBeGreaterThan(600); for (const s of ['.etools', '.epal']) { const b = await area(s); expect(b[1] + b[3], s).toBeLessThanOrEqual(t + 1); }
+  await expect.poll(() => two.evaluate(() => { const c = document.querySelector('[data-editmap] canvas').getBoundingClientRect(), b = document.querySelector('[data-editmap] .emap').getBoundingClientRect(); return c.right > b.left + 200 && c.bottom > b.top + 200 && c.left < b.right - 200; })).toBe(true);
+  await two.locator('[data-tool="whole"]').click(); expect(await area('.esheet')).toEqual([900, 0, 380, 800]); await two.screenshot({ path: 'test-results/shots/edit-desktop-1280x800.png' });
+  await two.locator('.esheet [aria-label="Close"]').click(); await two.locator('[data-editmap] .done').click(); await expect(two.locator('#tabledrawer [data-editmap]')).toHaveCount(0);
   await two.locator('#tabledrawer .hbrand').click(); await expect(start(two).getByRole('button', { name: /Continue/ })).toBeVisible();
 });
 

@@ -134,7 +134,7 @@ This picks up **PD-348.15** (still open: "I'd like to pick terrain types and ove
 - For the two tools that do not paint, the palette's place holds their choices at the same height, so nothing jumps.
 - **Bottom line:** what the tool does or what just happened, ↶, ↷, *Done*.
 - One finger paints. A second finger takes the stroke back, then pans and zooms, as now.
-- **Desktop:** the toolbar is above the map only, with the same two rows of swatches. The party stays in the side column.
+- **Desktop:** editing takes the whole window: the tools and the palette (one row) in a band above the map, the map below as large as fits, *Whole map* as a panel on the right (owner, 2026-12-23: the controls belong in the main area, not in the side column).
 
 | Control today | Goes to |
 |---|---|
