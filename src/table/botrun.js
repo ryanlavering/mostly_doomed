@@ -16,6 +16,7 @@ import { dmCall } from './allow.js';
 import { areaFor } from './burst.js';
 import { newMem, freeMove, exploreWho, bodyPlan } from './botfree.js';
 import { openBodies, searchWhy } from './bodies.js';
+import { openFeats, lookWhy, lookSkill } from './feats.js';
 import { sweepPlan, rallyPlan, walkTo, SEEN_ENOUGH, LAST_MOVES } from './sweep.js';
 import { activeKey, isMonsterKey, tidOf, settled, combatants, isOut, reactionSpent, isLost } from './encounter.js';
 import { reactorsFor } from './pd-game.js';
@@ -408,6 +409,16 @@ function searchBodies(t, g, pd, state, mine, opts, now, rng) {
   setTimeout(() => { state.exploring = false; state.quiet = Date.now(); try { const cur = t.view().game; if (!waits(t) && cur.enc && cur.enc.phase === 'free' && !cur.enc.queue.length) for (const p of plans) t.submit('g/queue', { key: p.key, path: p.path }); } catch (e) { console.warn('search', e); } }, (100 + Math.floor(rng() * 200)) * waitK(g));
   return true;
 }
+const LOOKS = 2, ASIDE = 15;
+/** MD-24: a party of only bots looks over what it passes: from next to it at once, or up to 15 ft aside; two of them at most have a look at each thing. It asks nobody. True while one is on the way or waits to hear. */
+function lookAbout(t, g, pd, state, mine, opts, now) {
+  const at = ((t.meta && t.meta.roomId) || 'x') + '|' + ((g.map && g.map.label) || ''), s = state.looks && state.looks.at === at ? state.looks : (state.looks = { at, sent: {}, walks: {} }), all = openFeats(g); if (all.some(f => f.ask)) return true;
+  const left = all.filter(f => !f.told && Object.keys(f.by || {}).length < LOOKS);
+  for (const f of left) for (const k of mine) { const tag = f.id + '>' + k; if (s.sent[tag] || lookWhy(g, f, k) !== '') continue; s.sent[tag] = 1; t.submit('g/featlook', { id: f.id, key: k, total: rollCheck(pd && pd.bag, k, lookSkill(g)).total }); return true; }
+  if (state.exploring || g.enc.queue.length || (motionMode() === 'full' && busyMs(t) > 0) || !(now - (state.quiet || now) > (opts.exploreAfter ?? 900 * waitK(g)))) return false;
+  const near = left.filter(f => (s.walks[f.id] || 0) < 2 && !Object.keys(f.by || {}).length && mine.some(k => Math.max(Math.abs(g.pos[k].x - f.x), Math.abs(g.pos[k].y - f.y)) <= 4)).map(f => ({ ...f, sz: 1 })), p = near.length ? bodyPlan(g, mine, k => meOf(g, k, pd), new Set(), near, ASIDE) : null;
+  if (!p) return false; s.walks[p.id] = (s.walks[p.id] || 0) + 1; state.quiet = now; t.submit('g/queue', { key: p.key, path: p.path }); return true;
+}
 /** MD-41 (owner, 2026-12-23): after a fight the bots see to whoever is down before anything else: Cure Wounds or a healing potion (their own, or the fallen's) from beside them, Healing Word from where they stand. True while somebody is on the way or at it. */
 function tendFallen(t, g, pd, state, mine, opts, now, rng, isDM) {
   const id = ((t.meta && t.meta.roomId) || 'x') + '|' + (g.combats | 0), s = state.tend && state.tend.id === id ? state.tend : (state.tend = { id, tries: {}, walks: {}, next: 0 });
@@ -479,6 +490,7 @@ function tickFree(t, g, pd, state, opts) {
   state.stopped = stop;
   const alone = !humans && isDM && !!(opts.fought && opts.fought(g)) && Object.keys(g.pos).every(k => k[0] !== 'c' || (g.dying && g.dying[k]) || mine.includes(k));   // MD-40: a party of bots that has fought here
   if (!humans && searchBodies(t, g, pd, state, mine, alone ? { ...opts, exploreAfter: opts.exploreAfter ?? 300 * waitK(g) } : opts, now, rng)) return;   // PD-469: the fallen first, then on
+  if (!humans && lookAbout(t, g, pd, state, mine, alone ? { ...opts, exploreAfter: opts.exploreAfter ?? 300 * waitK(g) } : opts, now)) return;   // MD-24
   if (stop && !humans) return;   // three quiet rounds: the bots wait for the DM (PD-364)
   if (alone) return tickSweep(t, g, pd, state, mine, opts, now);
   if (!humans && mine.length && !g.enc.queue.length && now - (state.quiet || now) > (opts.exploreAfter ?? (decides(t) ? 2500 : 900) * waitK(g)) && !state.exploring && !(motionMode() === 'full' && busyMs(t) > 0)) {   // in Full auto nobody is about to step in: a shorter pause

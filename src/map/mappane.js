@@ -54,15 +54,15 @@ const hueOf = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charC
 import { host } from '../table/host.js';
 import { lockBonus, cleanDc, dcAt, lockPart, lockStep, LOCK_STEP_KEY } from '../table/locks.js';
 import { entryPart, MAX_ENTRIES, wayDir } from './entries.js';
-import { featPart } from './features.js';
-import { openFeats, featsOn } from '../table/feats.js';
+import { featPart, plainFeat } from './features.js';
+import { openFeats, featsOn, lookFinds, capFirst } from '../table/feats.js';
 import { drawWay } from './waymark.js';
 import { deadTag } from '../table/dead.js';
 import { openBodies, atBody } from '../table/bodies.js';
 import { bodyRule } from '../table/allow.js';
 /** PD-469: where a monster fell. */
-/** MD-24: a thing in the room: a small cream star, unlike cover (squares), tokens (discs) and prizes (diamonds); hollow and violet while only the DM knows of it. */
-function drawFeat(x, f, C, hidden) { const R = Math.max(5, C * .36), cx = f.x * C + C / 2, cy = f.y * C + C / 2; x.save(); x.beginPath(); for (let i = 0; i < 8; i++) { const r = i % 2 ? R * .38 : R, a = i * Math.PI / 4; x.lineTo(cx + r * Math.sin(a), cy - r * Math.cos(a)); } x.closePath(); x.lineJoin = 'round'; x.lineWidth = Math.max(1.5, C * .07); if (hidden) x.strokeStyle = '#c9a0ff'; else { x.strokeStyle = '#1a1206'; x.stroke(); x.fillStyle = '#fff3d6'; x.fill(); } if (hidden) x.stroke(); x.restore(); }
+/** MD-24: a thing in the room: a small cream star, unlike cover (squares), tokens (discs) and prizes (diamonds); hollow and violet while only the DM knows of it, dim when it has told what it hid. */
+function drawFeat(x, f, C, hidden) { const R = Math.max(5, C * .36), cx = f.x * C + C / 2, cy = f.y * C + C / 2; x.save(); if (f.told) x.globalAlpha = .45; x.beginPath(); for (let i = 0; i < 8; i++) { const r = i % 2 ? R * .38 : R, a = i * Math.PI / 4; x.lineTo(cx + r * Math.sin(a), cy - r * Math.cos(a)); } x.closePath(); x.lineJoin = 'round'; x.lineWidth = Math.max(1.5, C * .07); if (hidden) x.strokeStyle = '#c9a0ff'; else { x.strokeStyle = '#1a1206'; x.stroke(); x.fillStyle = '#fff3d6'; x.fill(); } if (hidden) x.stroke(); x.restore(); }
 function drawBody(x, b, C) { const n = b.sz * C, cx = b.x * C + n / 2, cy = b.y * C + n / 2, r = C * .2; x.save(); x.globalAlpha = b.done ? .35 : .9; x.lineCap = 'round'; for (const [w, c] of [[C * .16, '#000'], [C * .08, '#cfc6b0']]) { x.lineWidth = w; x.strokeStyle = c; x.beginPath(); x.moveTo(cx - r, cy - r); x.lineTo(cx + r, cy + r); x.moveTo(cx + r, cy - r); x.lineTo(cx - r, cy + r); x.stroke(); } x.restore(); }
 const keyName = (g, key) => key[0] === 'c' ? (((Object.values(g.cards).find(c => c.card.cid === key.slice(2)) || {}).card || {}).name || '?') + deadTag(g, key) : key.slice(2);
 const tokenFor = (g, key) => key[0] === 'c' ? (Object.values(g.cards).find(c => c.card.cid === key.slice(2)) || {}).token : g.tokens[key];
@@ -154,6 +154,15 @@ export function resolveDoors(t, g, rng = Math.random) {
   }
   if (n) { saveLocal(t, m); st.localSig = ''; st.losSig = ''; }
   return n;
+}
+/** MD-24: the DM's device answers whoever looks something over, from its own record; a find that gives a secret door away opens it to everybody. True when the map changed. */
+export function settleFeats(t, g) {
+  const asked = (g.feats || []).filter(f => f.ask); if (!asked.length || isEditing(t)) return false;
+  if (!st.local) st.local = loadLocal(t); const m = st.local; if (!m) return false; const done = st.looksDone || (st.looksDone = new Set()); let door = false;
+  for (const f of asked) { const tag = [lsKey(t), f.ask.id, g.restored ? g.restored.at : '', (g.undone && g.undone.id) || ''].join('|'); if (done.has(tag)) continue;
+    const r = lookFinds((m.feats || []).find(x => x.id === f.id), f.ask.total, m.secret || []); if (!t.submit('g/feattold', { id: f.id, req: f.ask.id, ...(r.text ? { text: r.text } : {}), ...(r.loot ? { loot: r.loot } : {}) })) continue;
+    done.add(tag); m.feats = (m.feats || []).map(x => x.id === f.id ? { ...x, by: f.by, ...(r.text ? { told: r.text } : {}) } : x); if (r.door) { m.secret = m.secret.filter(c => c !== r.door); door = true; } }
+  saveLocal(t, m); if (door) { st.localSig = ''; st.losSig = ''; } return door;
 }
 const LOS_KEY = 'md.table.los';
 export const sightOn = () => { try { return localStorage.getItem(LOS_KEY) === '1'; } catch { return false; } };
@@ -258,7 +267,7 @@ export function revealDue(t, g) {
   const left = []; for (const { moved, ...l } of m.loot || []) { if (moved && (!g.enc || (sees && !sees(l.x, l.y, 1)))) { left.push({ ...l, moved }); continue; }   // MD-31: new in a place whose map is known: it shows when somebody sees it
     if (shown(l.x, l.y)) { t.submit('g/loot', l); n++; } else left.push(l); } m.loot = left;
   if (featsOn(g)) { const on = new Set((g.feats || []).map(f => f.id)), due = (m.feats || []).filter(f => !on.has(f.id) && shown(f.x, f.y));   // MD-24: the DM's record keeps them all; the ones seen before come back without a word
-    for (const again of [true, false]) { const list = due.filter(f => !!f.out === again); if (list.length && t.submit('g/feats', { list: list.map(({ id, x, y, name, text }) => ({ id, x, y, name, text })), again })) { m.feats = m.feats.map(f => list.includes(f) ? { ...f, out: true } : f); n++; } } }
+    for (const again of [true, false]) { const list = due.filter(f => !!f.out === again); if (list.length && t.submit('g/feats', { list: list.map(f => plainFeat(f, m)), again })) { m.feats = m.feats.map(f => list.includes(f) ? { ...f, out: true } : f); n++; } } }
   if (n) saveLocal(t, m); return n;
 }
 /** What the party sees now, as a test on a footprint; null when reveal by sight is off or nobody is on the map. */
@@ -706,9 +715,10 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = false }
     if (hit && !mine(hit[0]) && !(st.dest && st.dest.x === c.x && st.dest.y === c.y)) { st.peek = hit[0]; st.sel = st.dest = null; return redo(); }   // tapping someone else's token tells you who it is and what is on them
     if (hit && st.sel === hit[0] && c.x === g.pos[hit[0]].x && c.y === g.pos[hit[0]].y) { st.dest = null; return redo(); }   // a second tap on the chosen token keeps it (P23-2 a: it counted as a move of 0 ft, and the choice was gone)
     /* PD-462: a door or a reward is aimed at, not walked into. An open door out of reach is just floor. */
-    if (!hit && !moving) { const k = kindAt(g.map || m, c.x, c.y), loot = (g.loot || []).find(l => l.x === c.x && l.y === c.y), near = !!nearOf(c), body = openBodies(g).find(b => c.x >= b.x && c.x < b.x + b.sz && c.y >= b.y && c.y < b.y + b.sz);
+    if (!hit && !moving) { const k = kindAt(g.map || m, c.x, c.y), loot = (g.loot || []).find(l => l.x === c.x && l.y === c.y), near = !!nearOf(c), body = openBodies(g).find(b => c.x >= b.x && c.x < b.x + b.sz && c.y >= b.y && c.y < b.y + b.sz), feat = openFeats(g).find(f => f.x === c.x && f.y === c.y);
       if (loot) { st.thing = { x: c.x, y: c.y, loot: loot.id }; st.dest = null; return redo(); }
       if (body) st.thing = { x: c.x, y: c.y, body: body.id };   // PD-469: aimed at, and still a square to walk to
+      else if (feat) st.thing = { x: c.x, y: c.y, feat: feat.id };   // MD-24: the same
       else if (k === 'D' || k === 'L' || (k === 'O' && near)) { st.thing = { x: c.x, y: c.y, door: k }; st.dest = null; if (k !== 'O') return redo(); } }
     if (!st.sel && !hit) { const own = tokenMeant(g, me, isDM);   // a tap on a square with nothing chosen means the one whose move it is
       if (own && g.pos[own] && drawn(own)) { const no = blockReason(own); if (no) { st.hint = no; return redo(); } st.sel = own; } }
@@ -815,7 +825,8 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = false }
   const target = !!(st.peek && g.pos[st.peek] && g.enc && g.enc.phase === 'combat' && activeKey(g) && (st.peek[0] === 'm') !== (activeKey(g)[0] === 'm') && plays(g, activeKey(g), me, { isDM, autoMon: autopilotOn(g) }) === 'me');
   { const k = st.sel || (target ? null : st.peek); if (k && g.pos[k]) { const l = condsFor(k), how = k[0] === 'm' ? about(k).hp : ''; if (st.peek || l.length) info.push($('p', { class: 'muted' }, `${keyName(g, k)}: ${l.length ? l.join(', ') : 'no conditions'}.${how ? ` ${how[0].toUpperCase()}${how.slice(1)}.` : ''}`)); } }
   if (st.thing && st.thing.body) { const b = openBodies(g).find(x => x.id === st.thing.body); if (!b) st.thing = null; else info.push($('p', {}, `The body of ${b.key.slice(2)}${g.pos && Object.keys(g.pos).some(k => k[0] === 'c' && atBody(g.pos[k], b)) ? '.' : ', out of reach.'}`)); }
-  if (st.thing && !st.thing.body) { const q = st.thing, l = q.loot && (g.loot || []).find(x => x.id === q.loot);
+  if (st.thing && st.thing.feat) { const f = openFeats(g).find(x => x.id === st.thing.feat); if (!f) st.thing = null; else info.push($('p', { 'data-feat': f.id }, `${capFirst(f.name)}: ${f.text}${f.told ? ' ' + f.told : ''}`)); }
+  if (st.thing && !st.thing.body && !st.thing.feat) { const q = st.thing, l = q.loot && (g.loot || []).find(x => x.id === q.loot);
     if (q.loot && !l) st.thing = null; else { const kind = q.door ? kindAt(g.map || m, q.x, q.y) : '', near = !!nearOf(q), what = q.door ? ({ D: 'A closed door', O: 'An open door', L: 'A locked door' })[kind] : `${l.kind === 'npc' ? 'Captive' : 'Reward'}: ${l.label}`;
       if (!what) st.thing = null; else info.push($('p', {}, `${what}${near ? '.' : ', out of reach.'}${l && l.fact ? ' ' + l.fact : ''}`)); } }
   if (st.hint) info.unshift($('p', { class: 'muted' }, st.hint));

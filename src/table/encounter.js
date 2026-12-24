@@ -28,7 +28,7 @@ const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
 export const captives = g => (g.loot || []).filter(l => l.kind === 'npc').map(l => ({x: l.x, y: l.y, sz: 1, hostile: false}));
 export const fresh = () => ({phase: 'free', queue: [], order: [], init: {}, turn: 0, round: 0, acts: {}, dropped: {}, down: {}, report: null, idle: 0});
 /** PD-364: how much of the scene is known; it only grows when something new turns up (ground, an opened door, a reward or captive, one taken, a monster). */
-export const knownOf = g => (g.map ? g.map.cells.reduce((n, c) => n + (c !== 'u') + (c === 'O'), 0) : 0) + (g.loot || []).length + 2 * (g.found || []).length + Object.keys(g.pos || {}).filter(isMonsterKey).length;
+export const knownOf = g => (g.map ? g.map.cells.reduce((n, c) => n + (c !== 'u') + (c === 'O'), 0) : 0) + (g.loot || []).length + 2 * (g.found || []).length + 2 * (g.feats || []).filter(f => f.told).length + Object.keys(g.pos || {}).filter(isMonsterKey).length;
 const standing = g => Object.keys(g.pos || {}).filter(k => !isMonsterKey(k) && !isOut(g, k)).length;
 /** Rounds of free movement with nothing new: every standing character has had a move (or a search) since the last find, once per round. */
 export const quietRounds = g => g.enc && g.enc.phase === 'free' && standing(g) ? Math.floor((g.enc.idle || 0) / standing(g)) : 0;
@@ -39,7 +39,7 @@ export const foughtHere = g => !!(Object.keys((g.enc && g.enc.down) || {}).lengt
 export const quietNeed = g => foughtHere(g) ? QUIET : QUIET_FIRST;
 /** The party has seen what there is: enough quiet rounds and no reward left lying in view. The bots stop exploring and the DM is asked where to go. */
 export const settled = g => quietRounds(g) >= quietNeed(g) && !(g.loot || []).some(l => l.kind !== 'npc');
-const QUIET_OPS = ['g/qgo', 'g/map', 'g/loot', 'g/place', 'g/take', 'g/dreq'];
+const QUIET_OPS = ['g/qgo', 'g/map', 'g/loot', 'g/place', 'g/take', 'g/dreq', 'g/feattold'];
 /** PD-478: a bot's step towards a place it knows and has not seen (`way` on the queued move) is not a quiet one: the walk back through known rooms to a closed door used the three rounds up, and the party gave up at the door. At most this many since the last find, so two bots in each other's way do not walk for good. */
 export const WAYS = 16;
 /** After any op in free movement: a find starts the count again, a move or a search adds to it. */

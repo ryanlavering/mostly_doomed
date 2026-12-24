@@ -92,7 +92,7 @@ export const game = {
     if (x !== undefined) return x;
     const bd = reduceBodies(g, op, ctx, {dm: g.dm || ctx.host, owns});   // PD-469
     if (bd !== undefined) return bd;
-    const ft = reduceFeats(g, op, ctx, {dm: g.dm || ctx.host});   // MD-24
+    const ft = reduceFeats(g, op, ctx, {dm: g.dm || ctx.host, owns});   // MD-24
     if (ft !== undefined) return ft;
     const nr = reduceNpc(g, op, ctx, {dm: g.dm || ctx.host, owns, active: activeKey, free: openCell});   // PD-363
     if (nr !== undefined) return nr !== g && op.k === 'g/npc' ? afterChange(nr) : nr;

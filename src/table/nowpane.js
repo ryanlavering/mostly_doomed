@@ -1,7 +1,8 @@
 /* PD-347 R1, PD-460: what this person can do now, as parts for the home screen (home.js): stage chip, one line, buttons, questions, and what is behind More. A view over nowState (now.js). */
 import { folds } from './folds.js';
 import { openBodies } from './bodies.js';
-import { searchDo } from './encpane.js';
+import { openFeats, lookSkill } from './feats.js';
+import { searchDo, lookDo } from './encpane.js';
 import { undoPoint } from './undo.js';
 import { handsUp } from './pause.js';
 import { attackNow, offHand, pickAttack } from './attack.js';
@@ -28,7 +29,7 @@ import { reactorsFor } from './pd-game.js';
 import { decides } from './decide.js';   // PD-466
 const mem = { rollingAt: 0, lastNext: 0, timer: null, handsOpen: false, ready: false, cast: null, pick: { tid: '' } };
 const short = l => String(l || '').replace(/ (spell )?attack\b.*$/i, '');
-const typeOf = a => a.spell ? (['heal', 'other'].includes(a.spell.kind) ? 'aid' : 'attack') : ['attack', 'offhand'].includes(a.id) ? 'attack' : a.loot || a.door || a.body ? 'object' : a.tend || a.id === 'potion' ? 'aid' : a.id === 'stand' ? '' : 'basic';   // PD-425
+const typeOf = a => a.spell ? (['heal', 'other'].includes(a.spell.kind) ? 'aid' : 'attack') : ['attack', 'offhand'].includes(a.id) ? 'attack' : a.loot || a.door || a.body || a.feat ? 'object' : a.tend || a.id === 'potion' ? 'aid' : a.id === 'stand' ? '' : 'basic';   // PD-425
 const STATE = { held: 'in hand', carried: 'carried (hands full)', dropped: 'dropped', stowed: 'put away' };
 /** PD-365: the Weapons control on your own turn: what is in hand, and what each change costs. */
 function handsBox({ t, g, act, $, say }) {
@@ -124,6 +125,7 @@ export function nowParts({ table: t, g, me, isDM, $, opts = {} }) {
     else if (a.on) t.submit('g/stance', { key: act, act: 'help', on: a.on });
     else if (a.id === 'hide') { const foes = Object.keys(g.pos).filter(k => k[0] === 'm' && !(e.down || {})[k]).map(k => (pd0.monsterInfo(baseName(k.slice(2))) || {}).passive || 10); t.submit('g/stance', { key: act, act: 'hide', total: rollCheck(pd0.bag, act, 'stealth').total, dc: Math.max(...foes, 0) }); }
     else if (a.body) { undoPoint(t, 'loot', 'search', act); t.submit('g/search', { id: a.body, key: act }); }
+    else if (a.feat) t.submit('g/featlook', { id: a.feat, key: act, total: rollCheck(pd0 && pd0.bag, act, lookSkill(g)).total });   // MD-24: a roll is not taken back
     else if (a.loot) { undoPoint(t, 'loot', 'loot', act); t.submit('g/take', { id: a.loot, key: act }); }
     else if (a.door) t.submit('g/dreq', { key: act, ...a.door, ...(a.door.act === 'unlock' ? { mod: lockBonus(pd0 && pd0.bag, act) } : {}) });
     else if (a.id === 'potion') { const cid = act.slice(2), hp = () => { const c = (pd0.bag.characters || []).find(x => x.id === cid); return c && c.hp ? c.hp.cur ?? c.hp.max : 0; }, was = hp(); undoPoint(t, 'potion', 'potion', act); if ((pd0.drinkPotion(cid) || {}).ok) t.submit('g/eact', { key: act, act: 'action', did: 'potion', n: Math.max(0, hp() - was) }); } };
@@ -170,6 +172,7 @@ export function nowParts({ table: t, g, me, isDM, $, opts = {} }) {
   if (mine && now.actions.some(a => (a.id === 'attack' && a.pal && a.pal.ok) || a.id === 'moveto')) { const out = a => a.pal && a.pal.id !== 'attack' && a.pal.weight < 75 && !a.kept; aside = now.actions.filter(out); now.actions = now.actions.filter(a => !out(a)); }   // PD-462: with a blow to make, the rest is in More
   run.moveto = a => aim.walk(act, a.way);
   run.search = a => { const b = openBodies(g).find(x => x.id === a.bid); if (b) searchDo(t, g, b, a.key, isDM).run(); };   // PD-469
+  run.lookover = a => { const f = openFeats(g).find(x => x.id === a.fid); if (f) lookDo(t, g, f, a.key, isDM).run(); };   // MD-24
   run.foecard = () => openFoe(tapped);
   if (g.allow && isDM) now.actions = now.actions.filter(a => a.id !== 'release-move');   // each queued move has its own Allow (PD-425)
   if (!now.actions.some(a => a.id === 'more') && (now.stage === 'explore' || now.stage === 'after')) now.actions.push({ id: 'more', label: 'More…', reason: 'Doors, loot and everyone\'s turn' });

@@ -58,7 +58,7 @@ export function stretch(g, key, spot) {
 /** Has this place nothing more to give, and is everything of the last fight dealt with? */
 function done(t, g, now) {
   const e = g.enc; if (!g.map || !e || e.phase !== 'free' || e.defeat || g.halt || partyOver(g) || !party(g).length || quietRounds(g) < quietNeed(g)) { mem.since = 0; return false; }
-  if (e.queue.length || (e.burst || []).length || (g.rest && g.rest.rows.some(r => r.st === 'ask')) || (g.vote && g.vote.open) || (g.bodies || []).some(b => b.ask) || (g.exams || []).length || (g.dreq || []).length || undoPending()) { mem.since = 0; return false; }
+  if (e.queue.length || (e.burst || []).length || (g.rest && g.rest.rows.some(r => r.st === 'ask')) || (g.vote && g.vote.open) || (g.bodies || []).some(b => b.ask) || (g.feats || []).some(f => f.ask) || (g.exams || []).length || (g.dreq || []).length || undoPending()) { mem.since = 0; return false; }
   if (!mem.since) mem.since = now;
   return now - mem.since > (settled(g) && !g.award ? SETTLE_MS : STUCK_MS);
 }

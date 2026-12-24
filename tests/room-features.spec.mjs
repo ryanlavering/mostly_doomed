@@ -9,6 +9,8 @@ import { randomIntoParty, until, justMe } from './helpers/table.mjs';
 import { makeMap, encode } from '../src/map/grid.js';
 import { describeCell } from '../src/map/describe.js';
 import { game } from '../src/table/pd-game.js';
+import { lookWhy, lookFinds, lookSkill } from '../src/table/feats.js';
+import { knownOf } from '../src/table/encounter.js';
 
 test('@quick every place has its own list: eight or more, no name twice, texts that fit a phone', () => {
   expect(Object.keys(F.FEATURES).sort()).toEqual(PLACES.map(p => p.id).sort()); const bad = [];
@@ -16,7 +18,7 @@ test('@quick every place has its own list: eight or more, no name twice, texts t
     if (rows.length < 8) bad.push(`${place}: only ${rows.length}`); if (new Set(rows.map(r => r[0])).size !== rows.length) bad.push(`${place}: a name twice`);
     for (const [name, text, found, at] of rows) if (!/^(an?|the) \S/.test(name) || name.length > 30 || !text || text.length > 90 || !found || found.length > 100 || !'wor'.includes(at)) bad.push(`${place}: ${name} (${name.length}, ${text.length}, ${found.length})`);
   }
-  expect(bad).toEqual([]); expect(F.skillFor('forest')).toBe('perception'); expect(F.skillFor('crypt')).toBe('investigation');
+  expect(bad).toEqual([]);
 });
 
 test('@quick over all places, layouts and sizes: enough of them, on dry floor one can walk to, off the ways and doors, apart; the same seed gives the same', () => {
@@ -74,4 +76,51 @@ test('a rolled scene has them: hidden until seen, nothing unseen or hidden is ev
   await until(page, () => window.__pdTable.view().game.feats.some(f => f.id === 'near')); const b = await read(); clean(b); expect(b.sent).toContain('In plain view.'); expect(b.sent).not.toContain('CANARY'); expect(b.all.find(f => f.id === 'near')).toMatchObject({ out: true, dc: 14 });
   await expect(page.locator('#tabledrawer')).toContainText('a test altar'); if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/feats-map.png` });
   await page.reload(); await app.ready(); await until(page, () => window.__pdTable.view().ready && window.__pdTable.view().game.feats.length > 0); const c = await read(); expect(c.all.map(f => f.id)).toEqual(b.all.map(f => f.id)); expect(c.on.some(f => f.id === 'near')).toBe(true);
+});
+
+/* ---- step 3: looking one over ---- */
+test('@quick a look: from next to it, once each, the action in a fight; the answer is the DM\'s, and nothing found says nothing about why', () => {
+  let n = 0; const red = (g, k, d, a = 'dm') => game.reduce(g, { k, d, a, s: ++n }, { host: 'dm', isActive: () => true }); let g = red({ ...game.init(), dm: 'dm' }, 'g/map', { enc: encode(makeMap(12, 10)), label: 'T' });
+  for (const cid of ['a', 'b']) g = red(g, 'g/card', { card: { cid, name: cid.toUpperCase(), hp: { cur: 9, max: 9 }, speed: 30 } }, 'p' + cid);
+  for (const [key, x] of [['c:a', 2], ['c:b', 9]]) g = red(g, 'g/place', { key, x, y: 3 }); g = red(g, 'g/enc', {}); g = red(g, 'g/feats', { list: [WELL] });
+  const f = g.feats[0]; expect(lookWhy(g, f, 'c:a')).toBe(''); expect(lookWhy(g, f, 'c:b')).toBe(null); expect(red(g, 'g/featlook', { id: 'f1', key: 'c:b', total: 12 }, 'pb')).toBe(g); expect(red(g, 'g/featlook', { id: 'f1', key: 'c:a', total: 12 }, 'pb'), 'not theirs').toBe(g); expect(red(g, 'g/featlook', { id: 'f1', key: 'c:a', total: 99 }, 'pa')).toBe(g);
+  const ask = red(g, 'g/featlook', { id: 'f1', key: 'c:a', total: 12 }, 'pa'), req = ask.feats[0].ask.id; expect(ask.feats[0]).toMatchObject({ by: { 'c:a': 12 }, ask: { key: 'c:a', total: 12 } }); expect(red(ask, 'g/feattold', { id: 'f1', req, text: 'Gold!' }, 'pa'), 'only the DM says').toBe(ask);
+  const no = red(ask, 'g/feattold', { id: 'f1', req }); expect(no.feats[0]).toEqual({ ...WELL, by: { 'c:a': 12 } }); expect(no.events.at(-1)).toMatchObject({ a: 'c:a', n: 12, w: 'looks over the old well: nothing more to see' }); expect(lookWhy(no, no.feats[0], 'c:a'), 'once each').toBe(null); expect(knownOf(no)).toBe(knownOf(g));
+  const yes = red(ask, 'g/feattold', { id: 'f1', req, text: 'A rope.', loot: 'a dagger' }); expect(yes.feats[0]).toMatchObject({ told: 'A rope.' }); expect(yes.feats[0].ask).toBeUndefined(); expect(yes.fx.at(-1)).toMatchObject({ key: 'c:a', kind: 'item', label: 'a dagger' }); expect(knownOf(yes), 'a find').toBeGreaterThan(knownOf(g)); expect(red(yes, 'g/feattold', { id: 'f1', req, text: 'A rope.', loot: 'a dagger' })).toBe(yes);
+  const fight = { ...g, enc: { ...g.enc, phase: 'combat', order: ['c:a', 'c:b'], turn: 0, round: 1 } }, spent = red(fight, 'g/featlook', { id: 'f1', key: 'c:a', total: 3 }, 'pa'); expect(spent.enc.acts['c:a'].action).toBe(true); expect(lookWhy({ ...fight, enc: { ...fight.enc, turn: 1 } }, f, 'c:a')).toBe('On your own turn.');
+  expect(red({ ...g, halt: true }, 'g/featlook', { id: 'f1', key: 'c:a', total: 3 }, 'pa').feats[0].ask).toBeUndefined();
+  const own = { ...WELL, dc: 12, hides: { text: 'Scratches.', door: '1,3' } }; expect(lookFinds(own, 11, ['1,3'])).toEqual({}); expect(lookFinds({ ...own, hides: undefined }, 30)).toEqual({}); expect(lookFinds(own, 12, ['1,3'])).toEqual({ text: 'Scratches. It gives away a hidden door to the west.', door: '1,3' }); expect(lookFinds(own, 12, []), 'found before').toEqual({ text: 'Scratches.' });
+  expect(lookSkill(g)).toBe('investigation'); expect(lookSkill({ map: { mood: { out: true } } })).toBe('perception');
+});
+/** Two characters on a plain floor with an altar next to the first and one across the room; `bots`: who plays them. */
+async function altars(app, page, bots) {
+  await page.setViewportSize({ width: 390, height: 740 }); await app.open({ query: 'tablenet=loopback&seed=11' }); await justMe(page); await page.waitForFunction(() => window.__pdTable.view().ready);
+  for (let i = 0; i < 2; i++) { await randomIntoParty(page); await until(page, k => Object.keys(window.__pdTable.view().game.cards).length === k, i + 1); }
+  await page.evaluate(async bots => { const M = await import('/src/map/mappane.js'), G = await import('/src/map/grid.js'), t = window.__pdTable, m = G.makeMap(14, 12), cids = Object.values(t.view().game.cards).map(c => c.card.cid); localStorage.setItem('md.table.decide.' + t.meta.roomId, 'big'); for (let y = 0; y < 12; y++) G.setKind(m, 9, y, y === 6 ? 'D' : 's');
+    for (const cid of cids) t.submit('g/autoplay', { cid, on: bots }); M.loadMapRecord(t, { enc: G.encode(m), name: 'Hall', secret: ['9,6'], unrevealed: [] });
+    M.hideInScene(t, { feats: [{ id: 'f1', x: 3, y: 3, name: 'a cracked altar', text: 'Old.', dc: 5, hides: { text: 'CANARY-one.', loot: 'a silver cup worth 40 gp' } }, { id: 'f2', x: 3, y: 7, name: 'a stone coffin', text: 'Shut.', dc: 5, hides: { text: 'CANARY-two.', door: '9,6' } }, { id: 'f3', x: 7, y: 3, name: 'an iron bell', text: 'Quiet.', dc: 25, hides: { text: 'CANARY-three.' } }] }); window.__cids = cids; }, bots);
+  await until(page, () => (window.__pdTable.view().game.map || {}).label === 'Hall');
+}
+const start = page => page.evaluate(() => { const t = window.__pdTable; t.submit('g/place', { key: 'c:' + window.__cids[0], x: 2, y: 3 }); t.submit('g/place', { key: 'c:' + window.__cids[1], x: 1, y: 4 }); t.submit('g/enc', {}); });
+const sentAll = page => page.evaluate(() => JSON.stringify([...window.__pdTable.ops.values()].map(o => o.d)));
+
+test('by hand: the button under the map looks it over; the find is told and goes onto the sheet; what is still hidden is not sent', async ({ app, page }) => {
+  test.setTimeout(60000); await page.addInitScript(() => { Math.random = () => .6; }); await altars(app, page, false); await start(page);
+  const b = page.getByRole('button', { name: 'Look over the cracked altar' }); await expect(b).toBeVisible(); const box = await b.boundingBox(); expect(box.height).toBeGreaterThanOrEqual(44); expect(await sentAll(page)).not.toContain('CANARY');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true); if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/feat-look.png` }); await b.click();
+  await until(page, () => (window.__pdTable.view().game.feats.find(f => f.id === 'f1') || {}).told === 'CANARY-one.'); await expect(b).toHaveCount(0); await expect(page.locator('#tabledrawer')).toContainText('looks over the cracked altar: CANARY-one. There is also a silver cup');
+  await expect.poll(() => page.evaluate(() => JSON.stringify(window.__pd.bag.characters.map(c => c.items)))).toMatch(/silver cup/i); const sent = await sentAll(page); expect(sent).not.toContain('CANARY-two'); expect(sent).not.toContain('CANARY-three'); if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/feat-told.png` });
+  // the coffin gives the hidden door away to everybody, and what the bell hides stays unsaid
+  await page.evaluate(() => { const t = window.__pdTable; t.submit('g/place', { key: 'c:' + window.__cids[0], x: 2, y: 7 }); t.submit('g/place', { key: 'c:' + window.__cids[1], x: 6, y: 3 }); }); expect(await page.evaluate(() => window.__pdTable.view().game.map.cells[6 * 14 + 9])).toBe('s');
+  await page.evaluate(() => { const t = window.__pdTable; t.submit('g/featlook', { id: 'f3', key: 'c:' + window.__cids[1], total: 18 }); t.submit('g/featlook', { id: 'f2', key: 'c:' + window.__cids[0], total: 18 }); });
+  await until(page, () => window.__pdTable.view().game.map.cells[6 * 14 + 9] === 'D'); const g = await page.evaluate(() => window.__pdTable.view().game); expect(g.feats.find(f => f.id === 'f2').told).toContain('hidden door to the east'); expect(g.feats.find(f => f.id === 'f3').told).toBeUndefined(); expect(await sentAll(page)).not.toContain('CANARY-three');
+});
+test('a tap on one tells what it is; out of reach it offers the walk', async ({ app, page }) => {
+  await altars(app, page, false); await start(page); await page.waitForTimeout(400); const cv = page.locator('#tabledrawer canvas[data-map]'), tap = async (x, y) => { const r = await cv.boundingBox(); await page.mouse.click(r.x + (x + .5) * r.width / 14, r.y + (y + .5) * r.height / 12); };
+  await tap(7, 3); await expect(page.locator('#tabledrawer')).toContainText('An iron bell: Quiet.'); await expect(page.getByRole('button', { name: 'Walk to it' })).toBeVisible(); await tap(3, 3); await expect(page.locator('#tabledrawer')).toContainText('A cracked altar: Old.'); await expect(page.getByRole('button', { name: 'Look it over' })).toBeVisible();
+});
+test('bots look over what they pass, two at most at each thing, and then go on', async ({ app, page }) => {
+  test.setTimeout(60000); await altars(app, page, true); await start(page); await page.evaluate(() => window.__pdTable.submit('g/mode', { pace: 'ludicrous' }));
+  await until(page, () => window.__pdTable.view().game.feats.filter(f => f.by).length >= 2); const g = await page.evaluate(() => window.__pdTable.view().game); for (const f of g.feats) expect(Object.keys(f.by || {}).length).toBeLessThanOrEqual(2);
+  await until(page, () => { const e = window.__pdTable.view().game.enc; return e && e.idle >= 6; });
 });

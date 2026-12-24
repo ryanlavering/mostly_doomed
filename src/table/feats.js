@@ -1,7 +1,10 @@
 /* MD-24: what stands about in a room, once the party has seen it (docs/design/room-features.md). Pure (no DOM).
-   g.feats = [{id, x, y, name, text}]: public, so only what anybody sees who looks. What one hides and its DC stay in the DM's record of the map (m.feats, map/features.js), and so does every one not seen yet. */
+   g.feats = [{id, x, y, name, text, by?: {key: total}, told?, ask?: {id, key, total}}]: public, so only what anybody sees who looks. What one hides and its DC stay in the DM's record of the map (m.feats, map/features.js), and so does every one not seen yet.
+   A character next to one looks it over, once each; the DM's device answers from its record (settleFeats in map/mappane.js). "Nothing more to see" is all that is said when the roll was too low, and when there was nothing. */
 import { houseRule } from './allow.js';
 import { tell } from './events.js';
+import { activeKey, isOut } from './encounter.js';
+import { atBody } from './bodies.js';
 import { plainFeat, FEATS_MAX } from '../map/features.js';
 
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
@@ -9,12 +12,50 @@ export const featsOn = g => houseRule(g, 'feats') === 'on';
 /** The ones on the board: none with the house rule off. */
 export const openFeats = g => featsOn(g) ? g.feats || [] : [];
 const and = l => l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : l[0];
+/** "a cracked altar" as one speaks of it the second time. */
+export const the = name => name.replace(/^an? /, 'the ');
+export const capFirst = s => s.charAt(0).toUpperCase() + s.slice(1);
+/** What one looks with: by eye out of doors, inside by thinking. */
+export const lookSkill = g => g.map && g.map.mood && g.map.mood.out ? 'perception' : 'investigation';
+/** Why `key` cannot look over `f` now: '' when it can, null when there is no offer to make (not next to it, not up, looked already, nothing left in it). */
+export function lookWhy(g, f, key) {
+  const e = g.enc;
+  if (!featsOn(g) || g.halt || f.told || f.ask || !key || key[0] !== 'c' || (f.by || {})[key] !== undefined || !g.pos[key] || !atBody(g.pos[key], f) || (g.dying && g.dying[key]) || isOut(g, key)) return null;
+  if (!e || e.phase === 'free') return '';
+  if (e.phase !== 'combat' || e.defeat) return null;
+  if (activeKey(g) !== key) return 'On your own turn.';
+  return (e.acts[key] || {}).action ? 'Your action is used this turn.' : '';
+}
 
-export function reduceFeats(g, op, ctx, h) {   // h: {dm}
-  if (op.k !== 'g/feats') return undefined;   // {list, again}: they have come into view; again = the party has seen them before
-  const d = isObj(op.d) ? op.d : {}; if (op.a !== h.dm || !g.map || !featsOn(g) || !Array.isArray(d.list)) return g;
-  const had = g.feats || [], ids = new Set(had.map(f => f.id)), list = [];
-  for (const raw of d.list) { const f = plainFeat(raw, g.map); if (f && !ids.has(f.id)) { ids.add(f.id); list.push(f); } }
-  if (!list.length) return g; const o = { ...g, feats: [...had, ...list].slice(0, FEATS_MAX) };
-  return d.again === true ? o : tell(o, null, { k: 'sight', w: `In sight: ${and(list.map(f => f.name))}` });
+export function reduceFeats(g, op, ctx, h) {   // h: {dm, owns}
+  const d = isObj(op.d) ? op.d : {}, a = op.a, had = g.feats || [];
+  switch (op.k) {
+    case 'g/feats': {   // {list, again}: they have come into view; again = the party has seen them before
+      if (a !== h.dm || !g.map || !featsOn(g) || !Array.isArray(d.list)) return g;
+      const ids = new Set(had.map(f => f.id)), list = [];
+      for (const raw of d.list) { const f = plainFeat(raw, g.map); if (f && !ids.has(f.id)) { ids.add(f.id); list.push(f); } }
+      if (!list.length) return g; const o = { ...g, feats: [...had, ...list].slice(0, FEATS_MAX) };
+      return d.again === true ? o : tell(o, null, { k: 'sight', w: `In sight: ${and(list.map(f => f.name))}` });
+    }
+    case 'g/featlook': {   // {id, key, total}: a character looks one over; in a fight that is the turn's action
+      const f = had.find(x => x.id === d.id), key = typeof d.key === 'string' ? d.key : '', e = g.enc;
+      if (!f || !Number.isInteger(d.total) || d.total < -10 || d.total > 60 || !(a === h.dm || h.owns(g, a, key)) || lookWhy(g, f, key) !== '') return g;
+      return { ...g, ...(e && e.phase === 'combat' ? { enc: { ...e, acts: { ...e.acts, [key]: { ...(e.acts[key] || { action: false, bonus: false }), action: true } } } } : {}),
+        feats: had.map(x => x === f ? { ...f, by: { ...(f.by || {}), [key]: d.total }, ask: { id: a + ':' + op.s, key, total: d.total } } : x) };
+    }
+    case 'g/feattold': {   // {id, req, text?, loot?}: the DM's device says what it showed; no text = nothing more to see
+      const f = had.find(x => x.id === d.id); if (a !== h.dm || !f || !f.ask || f.ask.id !== d.req) return g;
+      const { ask, ...rest } = f, text = typeof d.text === 'string' ? d.text.trim().slice(0, 220) : '', loot = text && typeof d.loot === 'string' ? d.loot.trim().slice(0, 60) : '', key = ask.key;
+      const o = { ...g, feats: had.map(x => x === f ? { ...rest, ...(text ? { told: text } : {}) } : x), fx: loot ? [...g.fx, { id: `${a}:${op.s}`, key, kind: 'item', n: 1, label: loot }].slice(-30) : g.fx };   // loot.js puts it on the sheet, once
+      return tell(o, null, { k: 'check', a: key, n: Math.max(0, ask.total), w: `looks over ${the(f.name)}: ${text || 'nothing more to see'}${loot ? ` There is also ${loot}.` : ''}` });
+    }
+    default: return undefined;
+  }
+}
+/** What the DM's device answers to a look, from its own record `f` of the thing: {text, loot?, door?}, or {} for nothing. `secret`: the doors still to be found. */
+export function lookFinds(f, total, secret = []) {
+  const h = f && f.hides; if (!h || total < f.dc) return {};
+  const door = h.door && secret.includes(h.door) ? h.door : '', [x, y] = door ? door.split(',').map(Number) : [f.x, f.y], dx = x - f.x, dy = y - f.y;
+  const way = Math.abs(dx) >= Math.abs(dy) ? dx < 0 ? 'west' : 'east' : dy < 0 ? 'north' : 'south';
+  return { text: h.text + (door ? ` It gives away a hidden door to the ${way}.` : ''), ...(h.loot ? { loot: h.loot } : {}), ...(door ? { door } : {}) };
 }

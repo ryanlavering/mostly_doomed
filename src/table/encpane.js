@@ -1,6 +1,8 @@
 /* PD-342 E3: the Encounter card for the table drawer: start, free-movement queue, initiative, turns, end. Pure view over g.enc (see encounter.js). */
 import { concHit } from './conc.js';
 import { openBodies, searchWhy } from './bodies.js';
+import { rollCheck } from './exam.js';
+import { openFeats, lookWhy, lookSkill, the, capFirst } from './feats.js';
 import { undoPoint } from './undo.js';
 import { nextName, namesInUse } from '../map/newmon.js';
 import { activeKey, combatants, isOut, isLost } from './encounter.js';
@@ -205,6 +207,8 @@ export function renderEnc({ table: t, g, me, isDM, $ }) {
     k ? $('div', { class: 'row' }, !openLook(l) ? $('button', { class: 'small', onclick: () => t.submit('g/exam', { id: l.id, key: k }) }, l.known ? 'Look closer' : 'Examine') : null, isDead(l) ? null : freeBtn(l, k)) : $('span', { class: 'st' }, 'not within reach')); });
   const bodyRows = openBodies(g).map(b => { const k = mineTok.find(x => searchWhy(g, b, x) !== null); if (!k) return null; const r = searchDo(t, g, b, k, isDM);   // PD-469
     return $('div', { class: 'prow fight', 'data-body': b.id }, $('div', { class: 'nm' }, `Body: ${b.key.slice(2)}`), $('div', { class: 'row' }, $('button', Object.assign({ class: 'small', title: r.title, onclick: r.run }, r.why ? { disabled: '' } : {}), 'Search the body'))); }).filter(Boolean);
+  const featRows = openFeats(g).map(f => { const k = mineTok.find(x => lookWhy(g, f, x) !== null); if (!k) return null; const r = lookDo(t, g, f, k, isDM);   // MD-24
+    return $('div', { class: 'prow fight', 'data-featrow': f.id }, $('div', { class: 'nm' }, capFirst(f.name)), $('div', { class: 'row' }, $('button', Object.assign({ class: 'small', title: r.title, onclick: r.run }, r.why ? { disabled: '' } : {}), 'Look it over'))); }).filter(Boolean);
   const foundRows = (g.found || []).slice(-4).map(f => $('div', { class: 'st' }, `${f.by || 'Someone'} ${f.kind === 'npc' ? 'freed' : 'took'} ${f.label}`));
   const takeOver = k => {   // PD-452: watching, one tap makes a character yours and one gives it back; it counts from their next step
     const c = isDM && k[0] === 'c' && Object.values(g.cards).find(x => !x.away && x.seat && 'c:' + x.card.cid === k); if (!c || isGone(g, k)) return null;
@@ -237,7 +241,7 @@ export function renderEnc({ table: t, g, me, isDM, $ }) {
   }
   if (e.phase === 'free' && e.report) kids.push($('p', { class: 'muted', role: 'status' }, `Encounter over after ${e.report.rounds} round${e.report.rounds === 1 ? '' : 's'}: ${e.report.foes.join(', ')} down or fled${e.report.party ? `; ${e.report.party} of the party fell` : ''}.`));
   if (isDM) kids.push(...orphanRows(t, g, $));
-  kids.push(...allyRows, ...lootRows, ...bodyRows, ...foundRows);
+  kids.push(...allyRows, ...lootRows, ...bodyRows, ...featRows, ...foundRows);
   if (isDM) kids.push(...nextMapRow({ t, g, $ }));
   return $('div', { class: 'card', 'data-key': 'enc' }, ...kids);
 }
@@ -281,6 +285,11 @@ export const tellTimes = msgs => msgs.reduce((out, m) => { const o = out[out.len
 export function searchDo(t, g, b, k, isDM) {
   const no = searchWhy(g, b, k), why = no === null ? 'Out of reach' : no || offWhy(g, 'object', isDM), pay = g.enc && g.enc.phase === 'combat' && bodyRule(g) !== 'free';
   return { label: pay ? 'Search (action)' : 'Search', why, title: why || (pay ? 'Uses the action' : ''), run: () => askFirst(t, { type: 'object', key: k, text: `${nameOf(g, k)}: search the body of ${b.key.slice(2)}` }, () => { undoPoint(t, 'loot', 'search', k); t.submit('g/search', { id: b.id, key: k }); }) };
+}
+/** MD-24: looking `f` over as `k`: {why, title, run}. The roll is made here, where the sheet is. */
+export function lookDo(t, g, f, k, isDM) {
+  const no = lookWhy(g, f, k), why = no === null ? (f.by || {})[k] !== undefined ? 'Looked it over already' : 'Not now' : no || offWhy(g, 'object', isDM), pay = g.enc && g.enc.phase === 'combat';
+  return { why, title: why || (pay ? 'Uses the action' : ''), run: () => askFirst(t, { type: 'object', key: k, text: `${nameOf(g, k)}: look over ${the(f.name)}` }, () => t.submit('g/featlook', { id: f.id, key: k, total: rollCheck((host() || {}).bag, k, lookSkill(g)).total })) };
 }
 /** Taking a reward, or freeing a captive, as `k` who stands next to it: {label, why, title, run}. In a fight a captive is freed on the turn of one next to them, with the action (PD-363). */
 export function lootDo(t, g, l, k, me, isDM) {

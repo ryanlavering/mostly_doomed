@@ -2,7 +2,7 @@
 
 Owner, 2026-12-18: maps and rooms have 5 to 10 features the DM describes or the players discover: chests, furniture, wall hangings, a bar; outside graves, trees, wells. Placed with the map, with notes for the DM only and a found / not found state.
 
-Status: steps 1 and 2 built (`src/map/features.js`, `src/table/feats.js`, `tests/room-features.spec.mjs`): they stand on the map and come up when seen. Looking one over is step 3.
+Status: steps 1 to 3 built (`src/map/features.js`, `src/table/feats.js`, `settleFeats` in `src/map/mappane.js`, `tests/room-features.spec.mjs`). Placing and renaming them in the map editor is step 4.
 
 ## What it is
 
@@ -21,7 +21,7 @@ A feature is a thing on one square with a name ("a cracked altar"), a sentence a
 
 ## Who does what
 
-- **Full auto**: after a fight, and when a place is quiet, bots that pass within two squares search what nobody has searched. It counts as a find, so the quiet rounds start again; each is searched at most twice.
+- **Full auto**: after a fight, and when a place is quiet, bots look over what they stand next to, and go up to 15 ft aside for what nobody has looked at. It counts as a find, so the quiet rounds start again; each is searched at most twice.
 - **Big moments**: the same. No question: it is no decision.
 - **Manual, and with friends**: the character's own action, "Look over the altar"; the DM sees what it hides beforehand and may tell it without a roll.
 

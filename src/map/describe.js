@@ -17,9 +17,9 @@ export function describeCell(o, x, y) {
   if ((o.unrevealed || []).includes(id)) lines.push('Hidden from players.');
   for (const [key, p] of tokens) if (on(p, x, y)) lines.push(tokenLine(o, key, p));
   for (const [key, p] of o.staged || []) if (on(p, x, y)) lines.push(`${tokenLine(o, key, p)} Hidden from players.`);
-  for (const f of featNotes) if (f.x === x && f.y === y) { if (!feats.some(p => p.id === f.id)) lines.push(`${cap(f.name)}: ${f.text} The party has not seen it.`); if (f.hides) lines.push(`Only you know (DC ${f.dc}): ${f.hides.text}${f.hides.loot ? ` It holds ${f.hides.loot}.` : f.hides.door ? ' It points to the secret door.' : ''}`); }
+  for (const f of featNotes) if (f.x === x && f.y === y) { if (!feats.some(p => p.id === f.id)) lines.push(`${cap(f.name)}: ${f.text} The party has not seen it.`); if (f.hides && !f.told) lines.push(`Only you know (DC ${f.dc}): ${f.hides.text}${f.hides.loot ? ` It holds ${f.hides.loot}.` : f.hides.door ? ' It points to the secret door.' : ''}`); }
   if (k !== 'u') {
-    for (const f of feats) if (f.x === x && f.y === y) lines.push(`${cap(f.name)}: ${f.text}`);
+    for (const f of feats) if (f.x === x && f.y === y) lines.push(`${cap(f.name)}: ${f.text}${f.told ? ' ' + f.told : ''}`);
     for (const l of loot) if (l.x === x && l.y === y) lines.push(l.kind === 'npc' ? `${cap(l.label || 'a captive')}: stand next to them to Examine or Free.` : `${cap(l.label || 'a reward')}: stand next to it to take it.`);
     for (const a of areas) if (a.cells.some(([i, j]) => i === x && j === y)) lines.push(`In the area of ${a.name || 'a spell'}${a.save ? ` (${a.dc ? `DC ${a.dc} ` : ''}${a.save.toUpperCase()} save)` : ''}.`);
   }

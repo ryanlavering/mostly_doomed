@@ -8,6 +8,7 @@ import { slowed, helpless } from './stance.js';
 import { deadTag } from './dead.js';
 import { dmCall, callText } from './allow.js';
 import { openBodies, searchWhy } from './bodies.js';
+import { openFeats, lookWhy, the } from './feats.js';
 
 const isMonster = k => typeof k === 'string' && k[0] === 'm';
 const cardEntry = (g, key) => Object.entries(g.cards || {}).find(([, c]) => c.card.cid === String(key).slice(2));
@@ -119,6 +120,7 @@ export function nowState(g, me, opts = {}) {
     }
     // PD-469: a character of mine on or next to a body (a bot searches by itself)
     found: for (const b of openBodies(g)) for (const k of Object.keys(g.pos)) if (k[0] === 'c' && plays(g, k, me, {isDM}) === 'me' && searchWhy(g, b, k) === '') { act('search', 'Search the body', {bid: b.id, key: k}); break found; }
+    look: for (const f of openFeats(g)) for (const k of Object.keys(g.pos)) if (k[0] === 'c' && plays(g, k, me, {isDM}) === 'me' && lookWhy(g, f, k) === '') { act('lookover', `Look over ${the(f.name)}`, {fid: f.id, key: k}); break look; }   // MD-24
   } else if (stage === 'initiative') {
     out.text = isDM ? 'Rolling initiative…' : 'A monster is in view: rolling initiative.';
     if (isDM && (opts.rollingMs || 0) >= 2000 && open.has('auto-init')) act('auto-init', 'Roll initiative');
@@ -174,7 +176,7 @@ export const elsewhere = (g, me, k) => { const e = cardEntry(g, k); return k[0] 
 export const STEP_UI = {
   'enter': 'menu', 'bring-char': 'card', 'share-char': 'card', 'seat-char': 'card', 'claim-char': 'card',
   'pick-map': 'card', 'place-party': 'card', 'populate': 'card', 'rules': 'more:tools', 'move-free': 'board', 'open-enc': 'strip', 'rewind': 'board', 'defeat-choice': 'strip',
-  'declare': 'strip', 'send-result': 'strip', 'answer-decl': 'strip', 'allow-rules': 'more:tools', 'queue-move': 'board', 'release-move': 'strip', 'reveal-manual': 'board', 'door': 'card', 'take-loot': 'card', 'search-body': 'card', 'death-saves': 'needs', 'stabilize': 'needs', 'revive': 'needs', 'examine': 'card', 'request-check': 'needs', 'answer-check': 'card', 'reveal-fact': 'needs', 'end-enc': 'card',
+  'declare': 'strip', 'send-result': 'strip', 'answer-decl': 'strip', 'allow-rules': 'more:tools', 'queue-move': 'board', 'release-move': 'strip', 'reveal-manual': 'board', 'door': 'card', 'take-loot': 'card', 'search-body': 'card', 'look-feat': 'card', 'death-saves': 'needs', 'stabilize': 'needs', 'revive': 'needs', 'examine': 'card', 'request-check': 'needs', 'answer-check': 'card', 'reveal-fact': 'needs', 'end-enc': 'card',
   'roll-init': 'strip', 'auto-init': 'strip',
   'turn-move': 'board', 'turn-action': 'strip', 'turn-hands': 'strip', 'turn-bonus': 'strip', 'other': 'strip', 'other-rule': 'needs', 'other-roll': 'needs', 'ready-go': 'strip', 'opp-attack': 'needs', 'apply-effect': 'needs', 'conc-save': 'needs', 'area': 'needs',
   'hp-badge': 'board', 'condition': 'card', 'down': 'card', 'bot-turn': 'strip', 'turn-end': 'strip', 'end-fight': 'card', 'unstep': 'strip',
