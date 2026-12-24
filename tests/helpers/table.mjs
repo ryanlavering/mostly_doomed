@@ -38,6 +38,7 @@ export async function extraPlayer(page, context, name, charName) {
 
 /* PD-460: what was folded under the board is in sheets over the home screen. These open and close them the way a person does. */
 const SHEET_OF = { tools: 'settings', device: 'people', rolls: 'log', tracker: 'party' };
+const MAPTOOLS = ['edit', 'shown', 'snaps'];
 const INMENU = ['party', 'log', 'shown', 'snaps', 'ask', 'people', 'settings'];
 export const sheetBody = (page, id) => page.locator(`#tabledrawer [data-sheet="${id}"]`);
 /** Open a sheet by its id (menu, party, log, shown, snaps, ask, people, settings, turns) and return its body. */
@@ -48,7 +49,11 @@ export async function openSheet(page, id) {
     if (id === 'turns') await page.locator('#tabledrawer .hturn').click({ timeout: 2000 });
     else {
       const entry = page.locator(`#tabledrawer [data-go="${id}"]`);
-      if (!(await entry.isVisible())) await page.locator('#tabledrawer [data-menubtn]').click({ timeout: 2000 });
+      if (!(await entry.isVisible())) {   // the map's three are behind one entry of the game's menu
+        const maps = page.locator('#tabledrawer [data-go="maptools"]');
+        if (!(await maps.isVisible())) await page.locator('#tabledrawer [data-menubtn]').click({ timeout: 2000 });
+        if (MAPTOOLS.includes(id)) await maps.click({ timeout: 2000 });
+      }
       if (id !== 'menu') { expect(INMENU).toContain(id); await entry.click({ timeout: 2000 }); }
     }
     expect(await isOpen()).toBe(true);
@@ -87,11 +92,13 @@ export async function on(cv, { x, y }) {
 
 /* PD-458: the map is changed in edit mode. `editMap` goes in (a no-op when already there), `done` is the one way out: players see the changes then. */
 export const editView = page => page.locator('#tabledrawer [data-editmap]');
+/** Menu, Map and time, Edit the map. */
+export async function goEdit(page) { await openSheet(page, 'menu'); await page.locator('#tabledrawer [data-go="maptools"]').click(); await page.locator('#tabledrawer [data-go="edit"]').click(); }
 export async function editMap(page) {
   if (!(await editView(page).count())) {
     await closeSheet(page);   // what is behind a sheet cannot be tapped
     const build = page.locator('#tabledrawer [data-now]').getByRole('button', { name: 'Build a map' });
-    if (await build.isVisible()) await build.click(); else { await openSheet(page, 'menu'); await page.locator('#tabledrawer [data-go="edit"]').click(); }
+    if (await build.isVisible()) await build.click(); else await goEdit(page);
   }
   await expect(editView(page)).toBeVisible();
 }

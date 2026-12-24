@@ -2,13 +2,13 @@
    A scene counts for a character that was in it, is on their feet at the end, and saw a fight there; leaving in the middle of a fight does not count.
    g.trail = {at: the table's fight count when this place was entered, by: {cid: {lv, n, due?}}}   n scenes at level lv; due = the level the scenes have earned. A level gained in any way starts the count anew.
    The XP goes out as a g.fx entry with `to`, the total to reach: the device with the sheet adds what is missing. */
-import { SHEETS } from '../characters.js';
+import { SHEETS, DEFAULT_RULES } from '../characters.js';
 import { houseRule } from './allow.js';
 import { tell } from './events.js';
 import { FX_MAX } from './xp.js';
 
 export const scenesFor = lv => 4 + lv;
-const xpOf = card => (SHEETS[card.rules || '5e'] || SHEETS['5e']).xp;
+const xpOf = card => (SHEETS[card.rules || DEFAULT_RULES] || SHEETS[DEFAULT_RULES]).xp;
 const names = l => l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : l[0];
 /** What leaving a place brings: `g` before, `n` after. */
 export function runTrail(g, n, op) {

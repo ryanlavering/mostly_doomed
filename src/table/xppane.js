@@ -3,7 +3,7 @@ import { undoPoint } from './undo.js';
 import { host } from './host.js';
 import { share, sharers, XP_MAX } from './xp.js';
 import { xpGain } from './trail.js';
-import { levelUpReady, levelOf, scoreOf, SHEETS } from '../characters.js';
+import { levelUpReady, levelOf, scoreOf, SHEETS, DEFAULT_RULES } from '../characters.js';
 
 const baseName = n => String(n).replace(/\s+\d+$/, '');   // pack copies are "Goblin 1", "Goblin 2"
 /** The XP of the fight's foes from the monster records: {total, unknown: [names with no known XP, counted as 0]}. */
@@ -39,7 +39,7 @@ export function tickLevels(t, g, pd) {
   if (!pd || !pd.charOps || !g.map || !g.enc || g.enc.phase !== 'free') return;
   for (const c of Object.values(g.cards || {})) {
     const ch = !c.away && c.seat && c.bot && !(g.dying || {})['c:' + c.card.cid] && pd.charOps.find(c.card.cid); if (!ch || !levelUpReady(ch)) continue;
-    const sh = SHEETS[ch.system || '5e'], best = [...sh.abilities].sort((a, b) => scoreOf(ch, b) - scoreOf(ch, a)), a = best.find(k => scoreOf(ch, k) <= 18), asi = sh.asiLevels.includes(levelOf(ch) + 1) && a ? { [a]: 2 } : null;
+    const sh = SHEETS[ch.system || DEFAULT_RULES], best = [...sh.abilities].sort((a, b) => scoreOf(ch, b) - scoreOf(ch, a)), a = best.find(k => scoreOf(ch, k) <= 18), asi = sh.asiLevels.includes(levelOf(ch) + 1) && a ? { [a]: 2 } : null;
     const r = pd.charOps.levelUp(ch.id, null, asi); if (r.ok) { pd.save(); t.submit('g/elog', { text: `${ch.name} reaches level ${r.level}.`, ev: { k: 'up', t: 'c:' + ch.id, w: `reaches level ${r.level}` } }); }
   }
 }

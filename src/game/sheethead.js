@@ -8,7 +8,18 @@ import { css } from './css.js';
 
 css(new URL('./sheet.css', import.meta.url));
 
-/** `ctx`: {packRef, roll(key), hp(), xp()} */
+/* to hit is a d20 roll: hold for advantage (Shift-click on a computer), Alt-click for disadvantage, as on the rows of the sheet (PD-293) */
+function d20Button(label, key, roll) {
+  let held = false, t = 0; const stop = () => clearTimeout(t);
+  const b = button('', label); b.title = 'Hold for advantage (Shift-click on a computer), Alt-click for disadvantage.';
+  b.addEventListener('pointerdown', () => { held = false; stop(); t = setTimeout(() => { held = true; roll(key, 'adv'); }, 550); });
+  for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, stop);
+  b.addEventListener('contextmenu', e => { if (held) e.preventDefault(); });
+  b.onclick = e => { if (held) { held = false; return; } roll(key, e.shiftKey ? 'adv' : e.altKey ? 'dis' : undefined); };
+  return b;
+}
+
+/** `ctx`: {packRef, roll(key, 'adv' | 'dis'?), hp(), xp()} */
 export function sheetHead(c, { packRef, roll, hp, xp }) {
   const head = el('div', 'shd'), d = rulesetOf(c).head(c, packRef);
   if (c.hp) {
@@ -31,7 +42,7 @@ export function sheetHead(c, { packRef, roll, hp, xp }) {
   if (d.attacks.length) {
     body.append(el('h2', '', 'Attacks'));
     for (const a of d.attacks) {
-      const row = el('div', 'atk'), hit = button('', `Hit ${a.hit.text}`, () => roll(a.hit.key)); hit.setAttribute('aria-label', `${a.name}: roll to hit, ${a.hit.text}`); row.append(el('span', '', a.name), hit);
+      const row = el('div', 'atk'), hit = d20Button(`Hit ${a.hit.text}`, a.hit.key, roll); hit.setAttribute('aria-label', `${a.name}: roll to hit, ${a.hit.text}`); row.append(el('span', '', a.name), hit);
       if (a.dmg) { const n = button('', a.dmg.text, () => roll(a.dmg.key)); n.setAttribute('aria-label', `${a.name}: roll damage, ${a.dmg.text}`); row.append(n); }
       body.append(row);
     }

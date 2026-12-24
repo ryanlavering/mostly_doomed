@@ -31,7 +31,7 @@ test('PD-292: the name is a chooser that switches character in two taps; a lone 
 
 test('PD-293: Shift-click and a hold on the quick-roll button roll with advantage; a plain tap does not', async ({ app, page }) => {
   await fighter(page, app);
-  const zap = page.locator('#charlist button[aria-label^="Quick roll Longsword attack"]'), last = () => page.evaluate(() => ({ n: window.__pd.bag.log.length, notation: window.__pd.bag.log.at(-1).notation }));
+  const zap = page.locator('#charlist button[aria-label^="Longsword: roll to hit"]'), last = () => page.evaluate(() => ({ n: window.__pd.bag.log.length, notation: window.__pd.bag.log.at(-1).notation }));
   await zap.click(); expect(await last()).toEqual({ n: 1, notation: '1d20+5' });
   await zap.click({ modifiers: ['Shift'] }); expect(await last()).toEqual({ n: 2, notation: '2d20kh1+5' });
   await zap.scrollIntoViewIfNeeded(); const box = await zap.boundingBox(); await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await page.mouse.down(); await page.waitForTimeout(800); await page.mouse.up();

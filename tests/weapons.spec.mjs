@@ -66,13 +66,13 @@ utest('the Items tab lets a finesse weapon pick Str or Dex, and the attack row f
   await app.open({ seed: 4 });
   await app.run(pd => { const o = pd.charOps; o.list().slice().forEach(c => o.remove(c.id)); const i = o.create('Rue'); o.edit(i, { class: 'Rogue', level: 5, stats: { str: { base: 16 }, dex: { base: 12 } } }); o.addItem(i, { name: 'Rapier', type: 'melee', equipped: true }); });
   await app.nav.openSheet();
-  const bonus = () => page.locator('.ch-row[data-key^="atk:"]:not([data-key="atk:unarmed"]) .ch-bonus').first();
-  await uexpect(bonus()).toHaveText('+6');
+  const bonus = () => page.locator('.shd-body .atk', { hasText: 'Rapier' }).locator('button[aria-label*="roll to hit"]');
+  await uexpect(bonus()).toHaveText('Hit +6');
   await page.locator('.ch-subtab[data-sub="items"]').click();
   await page.locator('.ch-item .iab').click(); await uexpect(page.locator('.ch-item .iab')).toHaveText('Uses STR');
   await page.locator('.ch-item .iab').click(); await uexpect(page.locator('.ch-item .iab')).toHaveText('Uses DEX');
   await page.locator('.ch-subtab[data-sub="sheet"]').click();
-  await uexpect(bonus()).toHaveText('+4');   // Dex 12 (+1) + prof 3
-  await page.locator('.ch-row[data-key^="atk:"]:not([data-key="atk:unarmed"]) .ch-zap').click();
+  await uexpect(bonus()).toHaveText('Hit +4');   // Dex 12 (+1) + prof 3
+  await bonus().click();
   await expect.poll(() => app.run(pd => pd.bag.log.at(-1).detail)).toMatch(/\+4/);
 });

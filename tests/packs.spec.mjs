@@ -78,7 +78,7 @@ utest('items: Equipped is in the Add item form, labelled per item, and an equipp
   await app.nav.openChars(); await page.locator('#charlist [data-id]').first().click();
   await page.getByRole('tab', { name: /^Items/ }).click(); await page.click('#chitemadd'); await page.fill('#chiname', 'Longsword'); await page.click('#chiform .ch-type[data-t="melee"]'); await page.check('#chiequipped'); await page.click('#chisave');
   await uexpect(page.getByRole('checkbox', { name: 'Equipped Longsword' })).toBeChecked();
-  await page.getByRole('tab', { name: 'Sheet' }).click(); await uexpect(page.locator('.ch-sheet .ch-row', { hasText: 'Longsword attack' })).toBeVisible();
+  await page.getByRole('tab', { name: 'Sheet' }).click(); await uexpect(page.locator('.ch-sheet .atk', { hasText: 'Longsword' })).toBeVisible();
 });
 
 utest('creator: Fill in by hand carries the typed name, species, class and AC into the Edit form', async ({ app, page }) => {

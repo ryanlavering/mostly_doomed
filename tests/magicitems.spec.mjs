@@ -49,12 +49,12 @@ utest('the Items tab attunes up to three items and the sheet numbers follow', as
   await app.open({ seed: 4 });
   await app.run(pd => { const o = pd.charOps; o.list().slice().forEach(c => o.remove(c.id)); const i = o.create('Ina'); o.edit(i, { class: 'Paladin', level: 5, stats: { str: { base: 10 }, dex: { base: 12 } } }); for (const n of ['Cloak of Protection', 'Ring of Protection', 'Stone of Good Luck', 'Gauntlets of Ogre Power']) o.addItem(i, { name: n, type: 'other', equipped: true }); });
   await app.nav.openSheet();
-  await uexpect(page.locator('#chacpill')).toContainText('11');                                // 10 + Dex 1
+  await uexpect(page.locator('#chf-ac')).toContainText('11');                                // 10 + Dex 1
   await page.locator('.ch-subtab[data-sub="items"]').click();
   const boxes = page.locator('.ch-att input');
   for (let i = 0; i < 3; i++) await boxes.nth(i).check();
   await boxes.nth(3).check().catch(() => {});
   uexpect(await app.run(pd => pd.charOps.list()[0].items.filter(i => i.attuned).length)).toBe(3);
   await page.locator('.ch-subtab[data-sub="sheet"]').click();
-  await uexpect(page.locator('#chacpill')).toContainText('13');                                // cloak and ring: +1 AC each
+  await uexpect(page.locator('#chf-ac')).toContainText('13');                                // cloak and ring: +1 AC each
 });

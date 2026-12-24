@@ -169,7 +169,7 @@ test('another rule set: its own facts, no AC, no slots; one this version does no
   await expect(cog.locator('.chc-slots, .chc-atk')).toHaveCount(0); await expect(cog.locator('.chc-xp')).toHaveText('100 marks to rank 2');
   await expect(other).toContainText('Rules not known here'); await expect(other.locator('.chc-hpn, .chc-hp b')).toHaveText('12'); await expect(other.locator('.chc-stats, .chc-open, .chc-sub')).toHaveCount(0);
   await tidy(page, '#charlist .chc', 'rules');
-  await cog.click(); await expect(page.locator('#charlist .shd .stile small')).toHaveText(['Init', 'Hauling', 'Hiding', 'of 100']); await expect(page.locator('#chacpill, #chslots')).toHaveCount(0);
+  await cog.click(); await expect(page.locator('#charlist .shd .stile small')).toHaveText(['Init', 'Hauling', 'Hiding', 'of 100']); await expect(page.locator('#chf-ac, #chslots')).toHaveCount(0);
   await tidy(page, '#charpanel .shd', 'toy-sheet');
   await page.evaluate(() => window.__pd.showSheet('kyra')); await expect(page.locator('#charlist .chc')).toContainText('Rules not known here'); await expect(page.locator('#charlist .shd, #charlist .ch-subtab')).toHaveCount(0);
   await page.evaluate(() => window.__pd.save()); expect(await stored()).toEqual(kyra);

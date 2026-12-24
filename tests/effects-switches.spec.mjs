@@ -96,15 +96,15 @@ utest('a natural 20 on an attack arms a critical hit: the next damage roll doubl
   let found = false;
   for (let i = 0; i < 200 && !found; i++) {
     const n = await app.run(pd => pd.bag.log.length);
-    await page.locator('.ch-row[data-key^="atk:"] .ch-zap').click();
+    await page.locator('.shd-body .atk button[aria-label*="roll to hit"]').first().click();
     await expect.poll(() => app.run(pd => pd.bag.log.length)).toBe(n + 1);
     if (/^1d20: 20\b/.test(await app.run(pd => pd.bag.log.at(-1).detail))) found = true;
   }
   uexpect(found).toBe(true);
   uexpect((await app.run(pd => Object.keys(pd.charOps.list()[0].active || {}))).some(k => /^crit:dmg:/.test(k))).toBe(true);
-  await page.locator('.ch-row[data-key^="dmg:"] .ch-zap').click();
+  await page.locator('.shd-body .atk button[aria-label*="roll damage"]').first().click();
   uexpect(await app.run(pd => pd.bag.log.at(-1).detail)).toMatch(/^2d12/);
   uexpect((await app.run(pd => Object.keys(pd.charOps.list()[0].active || {}))).some(k => /^crit:/.test(k))).toBe(false);
-  await page.locator('.ch-row[data-key^="dmg:"] .ch-zap').click();
+  await page.locator('.shd-body .atk button[aria-label*="roll damage"]').first().click();
   uexpect(await app.run(pd => pd.bag.log.at(-1).detail)).toMatch(/^1d12/);
 });

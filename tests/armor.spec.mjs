@@ -62,10 +62,10 @@ utest('the sheet shows worked-out AC with its parts, a typed AC can switch back 
   await app.open({ seed: 4 });
   await app.run(pd => { const o = pd.charOps; o.list().slice().forEach(c => o.remove(c.id)); const i = o.create('Fenn'); o.edit(i, { class: 'Fighter', level: 3, stats: { str: { base: 16 }, dex: { base: 12 } }, ac: 12 }); o.addItem(i, { name: 'Chain mail', type: 'armor', equipped: true }); o.addItem(i, { name: 'Shield', type: 'shield', equipped: true }); });
   await app.nav.openSheet();
-  await uexpect(page.locator('#chacpill')).toContainText('12'); await uexpect(page.locator('#chacpill')).toHaveAttribute('title', /set by hand/);
+  await uexpect(page.locator('#chf-ac')).toContainText('12'); await uexpect(page.locator('#chf-ac')).toHaveAttribute('title', /set by hand/);
   await uexpect(page.locator('#chacadv')).toContainText('works out to 18');
   await page.locator('#chacuse').click();
-  await uexpect(page.locator('#chacpill')).toContainText('18'); await uexpect(page.locator('#chacpill')).toHaveAttribute('title', /Chain mail 16, Shield \+2/);
+  await uexpect(page.locator('#chf-ac')).toContainText('18'); await uexpect(page.locator('#chf-ac')).toHaveAttribute('title', /Chain mail 16, Shield \+2/);
   uexpect(await app.run(pd => pd.charOps.list()[0].ac)).toBeUndefined();
   await page.locator('.ch-row[data-key="skill:stealth"] .ch-zap').click();
   await expect.poll(() => app.run(pd => JSON.stringify(pd.bag.log.at(-1)))).toMatch(/Chain mail: disadvantage on Stealth/);
