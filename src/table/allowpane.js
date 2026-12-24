@@ -9,6 +9,7 @@ import { hpOf } from './hppane.js';
 import { host } from './host.js';
 import { openSheet, backSheet, homeSheets } from './sheets.js';
 import { waits } from './decide.js';   // PD-466
+import { moreButton } from './chainpane.js';   // MD-35
 
 const KEY = 'md.table.allow', GRACE = 5000;   // how long after the countdown the asker's device goes on by itself, when the DM's is gone
 const mem = { mine: null, count: { id: '', left: 0, at: 0, sent: 0 }, edit: null, open: false, set: '' };
@@ -73,7 +74,7 @@ export function renderAllow({ t, g, me, isDM, $ }) {
   }
   const shown = list.filter(x => x.secs === null || x === cur), more = list.length - shown.length;
   return [...[...shown].sort((a, b) => (b === cur) - (a === cur)).map(x => {
-    if (x.res) return resultCard({ t, g, me, x, cur, num, $ });
+    if (x.res) { const c = resultCard({ t, g, me, x, cur, num, $ }), more = moreButton(t, $); if (more) c.append(more); return c; }
     const name = (t.view().members.find(m => m.uid === x.a) || {}).name || 'them';
     return $('div', { class: 'askrow', 'data-allow': x.id, role: 'alert' }, $('span', {}, x.text),
       $('button', { class: 'small primary', onclick: () => answer(t, x, 'ok', true) }, 'Allow', x.secs === null ? null : $('b', { 'data-count': x.id }, num(x))),

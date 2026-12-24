@@ -23,6 +23,8 @@ import { tickBurst } from './burstpane.js';
 import { deathOf as burstOf, sentence } from './burst.js';
 import { toWrap, levelRows, renderWrap } from './wrap.js';
 import { tickConc, renderConc } from './concpane.js';   // MD-35
+import { tickChain } from './chainrun.js';
+import { renderChain } from './chainpane.js';
 import { tickCast, castCard, castHeld, rollFailed, rollSaveFor } from './castrun.js';
 import { renderTries } from './triespane.js';
 import { damageRow } from './spellpane.js';
@@ -30,7 +32,7 @@ import { renderVote, renderAsk } from './votepane.js';
 import { stripNote } from './nowpane.js';
 import { LOG_CSS } from './logview.js';
 import { drawHome, dropHome, HOME_CSS } from './home.js';
-import { tickDecide, waits, decides, renderDecide, asksAward, decideBox } from './decide.js';   // PD-466
+import { tickDecide, waits, decides, renderDecide, asksAward, decideBox, manual } from './decide.js';   // PD-466
 import { sheetId, openSheet, pushSheet } from './sheets.js';
 import { leftFor, backHere, foldModals } from './fold.js';
 import { tickAllow, asksDM, changedLog, deniedWhy } from './allowpane.js';
@@ -130,12 +132,12 @@ function renderGame({ table: t, view, $ }) {
   { const mp = renderMap({ table: t, view, $, isDM, onChange: () => t.emit('state') }); board = mp.parts || null; tools = mp.tools; shown = mp.shown || []; }
   { const fx = renderFx({ table: t, g, me, isDM, pd: pd(), $ }); if (fx) B.needs.push(fx); }
   const wrap = toWrap(t, g) && (isDM || levelRows(g, me, false).length > 0), parts = {};   // PD-465: after a fight these are in Wrap up, not in the line of questions
-  { const xp = !(isDM && asksAward(t)) && renderXp({ table: t, g, isDM, $ }); if (xp) { if (wrap) parts.xp = xp; else B.later.push(xp); } }   // PD-360
+  { const xp = !(isDM && (asksAward(t) || (manual(t) && !wrap))) && renderXp({ table: t, g, isDM, $ }); if (xp) { if (wrap) parts.xp = xp; else B.later.push(xp); } }   // PD-360
   if (isDM) { const sv = renderSurvivors({ table: t, g, $ }); if (sv && wrap) parts.survivors = sv; else if (sv) { const names = [...sv.querySelectorAll('[data-survivor] .nm > div:first-child, [data-fallen] .nm > div:first-child')].map(n => n.textContent), c = $('div', { class: 'card', 'data-qk': 'survivors', 'data-nonstop': '' }, $('h2', {}, 'Survivors'), $('p', {}, names.join(', ') || 'Who is kept'), $('div', { class: 'row' }, $('button', { class: 'small primary', onclick: () => openSheet('q', 'survivors') }, 'Choose who stays'))); sv.dataset.qk = 'survivors'; c.qFull = sv; B.later.push(c); } }   // PD-451; PD-463: the list is a sheet
   { const rc = renderRest({ table: t, g, isDM, $ }); if (rc) { if (wrap) parts.rest = rc; else B.later.push(rc); } }   // PD-361
   { const hc = renderHitDice({ table: t, pd: pd(), $ }); if (hc) B.needs.push(hc); }   // PD-373
   { const ro = renderRestOffer({ table: t, g, isDM, $ }); if (ro) B.ask.push(ro); }
-  B.needs.push(...renderConc({ table: t, g, isDM, $ }));   // MD-35
+  if (!manual(t)) B.needs.push(...renderConc({ table: t, g, isDM, $ }));   // MD-35: in Manual they are lines of the list
   { const tc = renderTries({ table: t, g, me, isDM, pd: pd(), $ }); if (tc) B.needs.push(tc); }   // PD-413
   { const vc = renderVote({ table: t, g, view, $ }); if (vc) B.needs.push(vc); }   // PD-362
   if (isDM) { const uc = undoQuestion({ table: t, g, $ }); if (uc) B.needs.push(uc); }   // PD-464
@@ -158,7 +160,7 @@ function renderGame({ table: t, view, $ }) {
     const rollOne = async (e, k) => { try { const r = await rollSaveFor(g, pd(), e, k);
       if (r && r.ok && typeof r.pass === 'boolean') { t.submit('g/tplsave', { id: e.id, key: k, ok: r.pass, n: r.total }); } else { inbox.hint = `Could not roll ${nameKey(k)}'s save${r && r.error ? ' (' + r.error + ')' : ''}; mark Saved or Failed by hand.`; t.emit('state'); } } catch (er) { inbox.hint = `Could not roll ${nameKey(k)}'s save; mark Saved or Failed by hand.`; t.emit('state'); } };
     const dm = g.dm || view.host, self = e => !!e.auto && !castHeld(g, e, dm);   // PD-465: an area that resolves itself has a card only while somebody is waited for
-    B.needs.push(...g.tpl.filter(e => !e.auto || castCard(g, e, me, isDM, dm)).map(e => $('div', Object.assign({ class: 'card', 'data-key': 'tpl:' + e.id }, e.save && e.hits.some(k => e.saves[k] === undefined) ? { 'data-pending': '' } : {},
+    B.needs.push(...g.tpl.filter(e => !e.auto || (!manual(t) && castCard(g, e, me, isDM, dm))).map(e => $('div', Object.assign({ class: 'card', 'data-key': 'tpl:' + e.id }, e.save && e.hits.some(k => e.saves[k] === undefined) ? { 'data-pending': '' } : {},
       // PD-463: play waits while this person has a save to roll or damage to roll or apply
       (e.save && e.hits.some(k => e.saves[k] === undefined && (isDM || mineKey(k)))) || (e.dmg && e.hits.length && (isDM || (e.a === me && e.n === undefined)) && !(e.save && !e.half && e.hits.every(k => e.saves[k] === true))) ? {} : { 'data-nonstop': '' }),
       $('div', { class: 'between' }, $('h2', {}, e.burst && burstOf(e.burst) ? `${e.burst} bursts: roll the saves` : e.on ? `${e.spell || 'Spell'} on ${nameKey(e.on)}` : `${e.spell || 'Area'} · ${e.shape} ${e.size} ft`), $('span', { class: 'badge' }, e.save ? `${e.save.toUpperCase()}${!isDM && !(e.by && e.by[0] === 'c') ? ' save' : ` DC ${e.dc || '?'}`}` : 'no save')),
@@ -274,6 +276,7 @@ function renderGame({ table: t, view, $ }) {
     B.snaps.push($('div', { class: 'row' }, $('button', { class: 'small', 'aria-label': 'Start over', title: 'End the encounter and clear the map for everyone', onclick: () => startOver(t, g) }, 'Start over')));
     B.snaps.push(snapCard(t, g, $));
   }
+  if (isDM) B.needs.unshift(...renderChain({ table: t, g, $ }));   // MD-35
   if (isDM) { B.needs.unshift(...renderDecide({ table: t, g, $ })); const box = decideBox({ t, $ }); if (box) B.rules.unshift(box); }   // PD-466
   if (!g.map && tools.length) B.maps.push($('div', { class: 'card', 'data-stage': 'party', 'data-key': 'maps' }, $('h2', {}, 'Or choose a map yourself'), ...tools));
   B.wrapOn = wrap; B.wrap = [];
@@ -359,14 +362,15 @@ function tick() {
     if (ak && ak !== prev && ak[0] === 'c' && pd().playAs && plays(g, ak, me, { isDM: dm === me }) === 'me') pd().playAs(ak.slice(2));   // R4-3: the Sheet tab shows whose turn it is, when I play them   // PD-342 E4: after my turn, cover the screen for the next person (opt-in: 'Pass the device after my turn')
     if (prev && ak !== prev && LS('md.table.passafter') === '1' && g.cards[me] && prev === 'c:' + g.cards[me].card.cid) showCover(`Pass the device${ak ? ': ' + (ak[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === ak.slice(2)) || {}).card || {}).name || '' : ak.slice(2)) + ' is up' : ''}`); }
   tickDecide(table, g, dm === me && soloNow());   // PD-466: before anything that goes by itself
-  tickAllow(table, g, me, dm === me);   // PD-425
+  tickChain(table, g, dm === me);   // MD-35: before anything that goes by itself
+  tickAllow(table, table.view().game, me, dm === me);   // PD-425
   tickUndo(table, g, me);   // PD-464
   tickHits(table, g, dm === me, pd());   // P17-1
   tickBots(table, g, pd(), last.bots = last.bots || {}, { autoMonsters: autopilotOn(g), solo: dm === me && soloNow(), mat: !(table.view().members || []).some(m => !m.me && m.online), creep: (g1, k) => creep(table, g1, k), rolled: k => lurkRoll(table.view().game, k), say: (n, own, ev) => { mapNote(n, { quiet: true }); if (dm === me && g.enc && !own) table.submit('g/elog', { text: n, ...(ev !== undefined ? { ev } : {}) }); } });   // PD-342: a character flagged as bot-played is played by the device that holds it (its player's, or the DM's for a seat); the DM device plays monsters
   if (dm === me) tickOnward(table, table.view().game, soloNow(), page && page.scene ? page.scene.rng : null);   // nothing new for three rounds: on to the next scene
   if (!g.halt) tickBurst(table, g, dm === me, pd());   // PD-371
   tickCast(table, table.view().game, me, dm === me, pd(), x => { const lm = loadLocal(table); return lm && lm.staged ? areaTargets(x, lm.staged).map(k => k.slice(2)) : []; });   // PD-465
-  if (dm === me && !decides(table)) tickAward(table, g, soloNow());   // PD-452
+  if (dm === me && !decides(table) && !manual(table)) tickAward(table, g, soloNow());   // PD-452
   tickConc(table, table.view().game, dm === me, pd());   // MD-35
   tickFx(table, g, me, dm === me, pd()); tickRest(table, g, me, dm === me, pd()); tickLoot(table, g, me, dm === me, pd());   // PD-360: XP for characters this device holds without a person
   if (dm === me && !g.halt && g.enc && g.enc.phase === 'free' && g.enc.queue.length && !dmCall(g, dm) && !waits(table) && LS('md.table.autorelease') !== '0') {   // PD-342: a bot's queued move is released for the DM (a person's is the DM's to release)
