@@ -275,9 +275,9 @@ One setting for a *Just me* table, *Who decides*, in *Roll the scene* and in *Se
 
 | Choice | What waits for you |
 |---|---|
-| **Big moments** (start value) | the list below |
+| **Big moments** | the list below |
 | Every turn | the same, and each friend's turn: *Let it play*, *Take over* |
-| Full auto | nothing. It plays as it did before |
+| **Full auto** (start value since 2026-12-24, owner) | nothing, except the saves of a character you play yourself |
 
 | Big moment | The question | Answers |
 |---|---|---|

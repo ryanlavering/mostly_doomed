@@ -248,8 +248,10 @@ export function encRules({ table: t, g, $ }) {
 }
 
 /** Damage or healing waiting for the characters on this device: one tap applies it to the sheet. */
+/** A bot's heal or damage that the DM's device puts on the sheet by itself (botrun.js): no question. */
+const selfTaken = (g, pd, f) => { const c = ['heal', 'damage'].includes(f.kind) && Object.values(g.cards || {}).find(x => 'c:' + x.card.cid === f.key); return !!c && !!c.bot && !!c.seat && !!((pd && pd.bag && pd.bag.characters) || []).some(x => x.id === c.card.cid); };
 export function renderFx({ table: t, g, me, isDM, pd, $ }) {
-  const mine = (g.fx || []).filter(f => f.kind !== 'item' && (f.kind === 'xp' || f.kind === 'rest' ? mineKey(g, me, f.key) : isDM || mineKey(g, me, f.key))); if (!mine.length) return null;   // XP is for the person holding the sheet (the DM's own seats take it by themselves)
+  const mine = (g.fx || []).filter(f => f.kind !== 'item' && (f.kind === 'xp' || f.kind === 'rest' ? mineKey(g, me, f.key) : (isDM && !selfTaken(g, pd, f)) || mineKey(g, me, f.key))); if (!mine.length) return null;   // XP is for the person holding the sheet (the DM's own seats take it by themselves)
   const name = k => nameOf(g, k);
   return $('div', { class: 'card', 'data-pending': '', 'data-key': 'fx', 'data-split': '' }, $('h2', {}, 'For your character'), ...mine.map(f => f.kind === 'rest' ? $('div', { class: 'prow', 'data-rest-prompt': f.rid, 'data-qk': 'fx:' + f.id, 'data-nonstop': '' }, $('div', { class: 'nm' }, f.label || 'Take a rest now?'),
     $('button', { class: 'small primary', onclick: () => takeRest(t, pd, f.rid, f.key.slice(2), f.rk) }, `Take ${f.rk} rest`),

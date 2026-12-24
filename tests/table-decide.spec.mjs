@@ -10,7 +10,7 @@ async function solo(app, page, { w = 390, h = 700, n = 1, pace = 'fast' } = {}) 
   await openTable(page); await justMe(page);
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
   for (let i = 0; i < n; i++) { await randomIntoParty(page); await until(page, k => Object.keys(window.__pdTable.view().game.cards).length === k, i + 1); }
-  await page.evaluate(p => window.__pdTable.submit('g/mode', { pace: p }), pace);
+  await page.evaluate(p => { localStorage.setItem('md.table.decide.' + window.__pdTable.meta.roomId, 'big'); window.__pdTable.submit('g/mode', { pace: p }); }, pace);   // these tests are about Big moments; Full auto is what a new game starts with
   return page.evaluate(() => Object.values(window.__pdTable.view().game.cards).map(c => c.card.cid));
 }
 /** A map from rows of cells: 'o' floor, 's' wall, 'D' door, 'L' locked door. */
@@ -186,4 +186,8 @@ for (const [w, h] of [[320, 640], [1280, 800]]) test(`${w}x${h}: the question fi
   for (const b of await ask(page, 'foe').getByRole('button').all()) { await expect(b).toBeInViewport({ ratio: 1 }); expect((await b.boundingBox()).height).toBeGreaterThanOrEqual(40); }
   await press(page, 'foe', 'Fight on'); await page.waitForTimeout(1500); await sub(page, 'g/down', { key: 'm:Goblin' }); await expect(ask(page, 'fight')).toBeVisible({ timeout: 20000 }); await shot(page, `pd466-over-${w}x${h}`); expect(await sideways(page)).toBeLessThanOrEqual(1);
   await openSheet(page, 'settings'); await expect(page.locator('#tabledrawer [data-sheet="settings"] select[aria-label="Who decides"]')).toHaveValue('big'); await shot(page, `pd466-settings-${w}x${h}`); expect(await sideways(page)).toBeLessThanOrEqual(1);
+});
+test('a new Just me game starts in Full auto; the choices go from Manual to Full auto', async ({ app, page }) => {
+  await page.setViewportSize({ width: 390, height: 700 }); await app.open({ query: 'tablenet=loopback&seed=11' }); await openTable(page); await justMe(page); await page.waitForFunction(() => window.__pdTable.view().ready); await openSheet(page, 'settings');
+  const s = page.locator('#tabledrawer [data-sheet="settings"] select[aria-label="Who decides"]'); await expect(s).toHaveValue('auto'); expect(await s.locator('option').allTextContents()).toEqual(['Manual', 'Every turn', 'Big moments', 'Full auto']);
 });

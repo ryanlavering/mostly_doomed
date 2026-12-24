@@ -22,20 +22,25 @@ const ICONS = { prone: '🔻', poisoned: '🤢', grappled: '✊', stunned: '💫
 const downed = (g, m) => !!(g.enc && g.enc.down && g.enc.down[m.key]) || (m.c ? isGone(g, m.key) : false) || (hpOfMember(g, m)?.cur ?? 1) <= 0 || !!(g.dying || {})[m.key];
 const hpOfMember = (g, m) => m.c ? m.c.card.hp : m.npc.hp;
 
+/** The death saves of somebody who is dying, as marks (owner, 2026-12-24): three rounds for the good ones, three crosses for the bad. null for anyone else. */
+export function deathMarks($, dy) {
+  if (!dy || dy.st !== 'dying') return null; const line = (n, kind) => [0, 1, 2].map(i => $('i', { class: `${kind}${i < n ? ' on' : ''}` }));
+  return $('span', { class: 'dsaves', role: 'img', 'data-dsaves': `${dy.s}/${dy.f}`, 'aria-label': `Death saves: ${dy.s} good, ${dy.f} bad` }, ...line(dy.s, 'ok'), $('i', { class: 'gap' }), ...line(dy.f, 'bad'));
+}
 /** A tap on a cell aims it (`aim`), a second one opens the card. */
 export const row = { sel: '' };
 /* a cell has room for a first name, unless two share it */
 const shortName = (all, m) => { const first = n => n.split(' ')[0]; return all.filter(x => first(x.name) === first(m.name)).length > 1 || !m.c ? m.name : first(m.name); };
 function cell({ g, me, $, m, short, one, up, names, weapon, onTap }) {
-  const hp = hpOfMember(g, m), bar = hpBar(hp), conds = condsOf(g, m), down = downed(g, m), c = m.c;
+  const hp = hpOfMember(g, m), bar = hpBar(hp), conds = condsOf(g, m), down = downed(g, m), c = m.c, dy = (g.dying || {})[m.key], marks = deathMarks($, dy);
   const who = !c ? 'ally' : m.uid === me && !c.bot && !c.seat ? 'you' : c.bot ? '🤖' : c.seat ? 'DM' : names(m.uid);
   const mineSeat = c && c.seat && !c.bot && (g.dm || '') === me;
   const label = mineSeat ? 'you' : who, st = conds.length ? (ICONS[conds[0].toLowerCase()] || conds[0].slice(0, 4)) + (conds.length > 1 ? '+' : '') : '';
-  const icon = down ? '💀' : iconFor(c && c.card.cls) || (c ? '' : '🕊️');
+  const icon = dy && dy.st === 'dying' ? '💔' : dy && dy.st === 'stable' ? '💤' : down ? '💀' : iconFor(c && c.card.cls) || (c ? '' : '🕊️');
   return $('button', { type: 'button', class: `mem${one ? ' one' : ''}${up ? ' up' : ''}${row.sel === m.key ? ' sel' : ''}${down ? ' down' : ''}${c ? '' : ' ally'}`, 'data-mem': m.key, 'aria-pressed': String(row.sel === m.key),
-    'aria-label': `${m.name}${hp ? `, ${hp.cur} of ${hp.max} HP` : ''}${conds.length ? ', ' + conds.join(', ') : ''}${up ? ', up now' : ''}`, onclick: () => onTap(m.key) },
+    'aria-label': `${m.name}${hp ? `, ${hp.cur} of ${hp.max} HP` : ''}${conds.length ? ', ' + conds.join(', ') : ''}${marks ? `, dying, death saves ${dy.s} good, ${dy.f} bad` : dy && dy.st === 'stable' ? ', stable, unconscious' : ''}${up ? ', up now' : ''}`, onclick: () => onTap(m.key) },
     $('span', { class: 'mnm' }, icon ? $('i', { 'aria-hidden': 'true' }, icon) : null, (one ? m.name : short) + (c ? deadTag(g, m.key) : '')),
-    $('span', { class: 'mbar', 'data-tone': bar ? bar.tone : null }, $('i', { style: `width:${bar ? bar.pct : 0}%` })),
+    marks || $('span', { class: 'mbar', 'data-tone': bar ? bar.tone : null }, $('i', { style: `width:${bar ? bar.pct : 0}%` })),
     $('span', { class: 'mst' }, $('span', {}, hp ? `${hp.cur}` : '', hp ? $('span', { class: 'mx' }, `/${hp.max}`) : null, one && c && c.card.ac != null ? ` · Armour ${c.card.ac}` : '', one && weapon ? ` · ${weapon}` : '', st ? ' ' + st : ''), $('span', { class: label === 'you' ? 'me' : 'pl' }, label)));
 }
 const weaponOf = m => { try { const h = host(); return (h.handsOf(m.key.slice(2)) || []).find(x => x.kind === 'weapon' && x.state === 'held')?.name || ''; } catch { return ''; } };
@@ -61,7 +66,7 @@ export function memberCard({ table: t, g, me, isDM, $, key, aim }) {
   const to = takeOverOf(g, isDM, key), fight = g.enc && g.enc.phase === 'combat' && (g.enc.order || []).includes(key), down = !!(g.enc && g.enc.down && g.enc.down[key]), mine = !!c && m.uid === me;
   if (hpb && hpb.tagName === 'BUTTON') hpb.textContent = 'Damage or heal';   // the card above shows the number
   return [$('div', { class: 'card', 'data-member': key }, c ? sheetCard(t, g, m, { me, isDM, conds }) : [$('h2', {}, m.name), $('p', { class: 'muted' }, 'rescued ally'), hp ? $('p', {}, `HP ${hp.cur}/${hp.max}`) : null, $('p', {}, conds.length ? conds.join(', ') : 'No conditions')],
-    dy ? $('p', { class: 'muted' }, dy.st === 'dying' ? `Dying: ${dy.s} saves, ${dy.f} failures.` : dy.st === 'stable' ? 'Stable, unconscious.' : 'Dead.') : null,
+    dy ? $('p', { class: 'muted dsline' }, deathMarks($, dy), dy.st === 'dying' ? `Dying: ${dy.s} of 3 good death saves, ${dy.f} of 3 bad.` : dy.st === 'stable' ? 'Stable, unconscious.' : 'Dead.') : null,
     $('div', { class: 'row' },
       hpb && hpb.tagName === 'BUTTON' ? hpb : null,
       to ? $('button', { class: 'small', title: to.title, onclick: () => t.submit('g/autoplay', { cid: key.slice(2), on: to.on }) }, to.label) : null,
@@ -80,3 +85,7 @@ function sheetCard(t, g, m, { me, isDM, conds }) {
   if (held) node.querySelector('.chc-acts button').dataset.sheet = cid;
   return node;
 }
+export const DSAVE_CSS = `
+#tabledrawer .dsaves{display:flex;align-items:center;gap:2px;height:9px}#tabledrawer .dsaves i{flex:none;width:8px;height:8px;box-sizing:border-box;border:1px solid #9aa3ad;border-radius:50%}#tabledrawer .dsaves .gap{width:3px;border:0}
+#tabledrawer .dsaves .bad{border-radius:1px}#tabledrawer .dsaves .ok.on{background:#58c26a;border-color:#58c26a}#tabledrawer .dsaves .bad.on{border-color:#ff6b5e;background:linear-gradient(45deg,transparent 38%,#fff 38% 62%,transparent 62%),linear-gradient(-45deg,transparent 38%,#fff 38% 62%,transparent 62%),#d23b2e}
+#tabledrawer .dsline .dsaves{display:inline-flex;height:16px;margin-right:8px;vertical-align:middle}#tabledrawer .dsline .dsaves i{width:14px;height:14px}#tabledrawer .dsline .dsaves .gap{width:5px}`;

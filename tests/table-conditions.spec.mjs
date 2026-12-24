@@ -1,4 +1,5 @@
 // PD-421: the DM sets a condition from the fight list. PD-420: grapples and conditions that come with a hit, and the traits that add to an attack (Pack Tactics, Martial Advantage, Pounce, Charge).
+import { tickCast } from '../src/table/castrun.js';
 import { test, expect } from './helpers/app.mjs';
 import { game } from '../src/table/pd-game.js';
 import { encode, makeMap } from '../src/map/grid.js';
@@ -98,7 +99,7 @@ test('@quick a bot\'s save against a hit is rolled by the device that plays it, 
   for (const bot of [true, false]) {
     const T = table([['m:Ghoul 1', 2]]), i = monsterInfo(mon('Ghoul')).attacks.filter(a => a.damage).findIndex(a => a.name === 'Claws'); T.g = { ...T.g, cards: { p1: { ...T.g.cards.p1, bot, seat: true } } }; T.hit(undefined, 0.7, 'm' + i);
     expect(T.said.join(' ')).toContain('or be paralyzed'); T.g = red(T.g, 'g/endturn'); const asked = [], sent = []; T.pd.rollSave = (id, ab, o) => { asked.push([id, ab, o.dc]); return { ok: true, pass: false }; }; const go = T.t.submit; T.t.submit = (k, d) => { sent.push(k); return go(k, d); };
-    const st = {}, told = []; for (let n = 0; n < 3; n++) { tickBots(T.t, T.g, T.pd, st, { autoMonsters: false, delay: 0, say: x => told.push(x) }); await new Promise(r => setTimeout(r, 10)); }
+    const st = {}, told = []; for (let n = 0; n < 3; n++) { tickBots(T.t, T.g, T.pd, st, { autoMonsters: false, delay: 0, say: x => told.push(x) }); tickCast(T.t, T.g, 'dm', true, T.pd); await new Promise(r => setTimeout(r, 10)); }
     expect(asked).toEqual(bot ? [['a', 'con', 10]] : []); expect(sent.filter(k => k === 'g/move' || k === 'g/act' || k === 'g/eact')).toEqual([]); expect(condsIn(T.g, 'c:a')).toEqual(bot ? ['paralyzed'] : []);
     expect(told).toEqual(bot ? ['Vex is paralyzed and can do nothing this turn.'] : []);
   }

@@ -15,6 +15,7 @@ import { playerViewOn } from '../map/layers.js';
 import { isEditing } from '../map/editmode.js';   // PD-458
 import { renderSceneRoll, sceneDone, sceneRolls, SCENE_CSS } from './scenepane.js';
 import { tickOnward } from './onward.js';
+import { renderOver, tickOver, OVER_CSS } from './over.js';
 import { seenShare } from './sweep.js';
 import { waitK } from '../map/walk.js';
 import { renderEnc, encRules, renderFx, renderDoors, rollInitiative, tickEntry, tickTracker, autopilotOn, nextMapRow } from './encpane.js';
@@ -35,7 +36,8 @@ import { renderVote, renderAsk } from './votepane.js';
 import { stripNote } from './nowpane.js';
 import { LOG_CSS } from './logview.js';
 import { drawHome, dropHome, HOME_CSS } from './home.js';
-import { tickDecide, waits, decides, renderDecide, asksAward, decideBox, manual } from './decide.js';   // PD-466
+import { tickDecide, waits, decides, renderDecide, asksAward, decideBox, manual, playsItself } from './decide.js';
+import { DSAVE_CSS } from './partyrow.js';   // PD-466
 import { sheetId, openSheet, pushSheet } from './sheets.js';
 import { leftFor, backHere, foldModals } from './fold.js';
 import { tickAllow, asksDM, changedLog, deniedWhy } from './allowpane.js';
@@ -147,7 +149,8 @@ function renderGame({ table: t, view, $ }) {
   { const ex = renderExams({ table: t, g, me, isDM, pd: pd(), $ }); if (ex) B.needs.push(ex); }
   { const nameKey = k => k[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {}).card || {}).name || (((pd() && pd().bag && pd().bag.characters) || []).find(c => c.id === k.slice(2)) || {}).name || '?' : k.slice(2), mineKey = k => k[0] === 'c' && g.cards[me] && g.cards[me].card.cid === k.slice(2);
     const dy = Object.entries(g.dying || {}).filter(([k]) => isDM || mineKey(k));   // PD-353: death saves, stabilise
-    if (dy.length) (dy.some(([, x]) => x.st === 'dying') ? B.needs : B.idle).push($('div', { class: 'card', 'data-pending': dy.some(([, x]) => x.st === 'dying' && x.due) ? '' : null, 'data-dying': '', 'data-split': '' }, $('h2', {}, 'Dying'), ...dy.map(([k, x]) => {
+    const byBots = playsItself(t) && dy.every(([k]) => ((entryOf(g, k) || [0, {}])[1] || {}).bot);   // Full auto: nothing to ask; the party's cards show the saves
+    if (dy.length) (!byBots && dy.some(([, x]) => x.st === 'dying') ? B.needs : B.idle).push($('div', { class: 'card', 'data-pending': dy.some(([, x]) => x.st === 'dying' && x.due) ? '' : null, 'data-dying': '', 'data-split': '' }, $('h2', {}, 'Dying'), ...dy.map(([k, x]) => {
       const c = (entryOf(g, k) || [0, { bot: false, seat: false }])[1], auto = c.bot || (c.seat && !isDM), tally = `${x.s} success${x.s === 1 ? '' : 'es'}, ${x.f} failure${x.f === 1 ? '' : 's'}`;
       return $('div', Object.assign({ class: 'prow', 'data-dying-key': k, 'data-qk': 'dying:' + k }, x.st === 'dying' && x.due && !auto ? {} : { 'data-nonstop': '' }), $('div', { class: 'nm' }, x.st === 'stable' ? `${nameKey(k)} is stable (unconscious).` : x.st === 'dead' ? `${nameKey(k)} is dead.` : `${nameKey(k)} is dying: ${tally}.${x.due ? (auto ? ' Rolling…' : ' A death save is due.') : ' Next save on their turn.'}`),
         x.st === 'dying' ? $('div', { class: 'row' }, x.due && !auto ? $('button', { class: 'small primary', onclick: () => t.submit('g/dsave', { key: k, n: 1 + Math.floor(Math.random() * 20) }) }, 'Roll death save') : null, isDM ? $('button', { class: 'small', onclick: () => t.submit('g/stabilize', { key: k }) }, 'Stabilise') : null) : x.st === 'dead' && isDM ? $('div', { class: 'row' }, $('button', { class: 'small', onclick: () => bringBack(t, t.view().game, k, pd()) }, 'Bring back to life')) : null);
@@ -281,6 +284,10 @@ function renderGame({ table: t, view, $ }) {
   }
   if (isDM) B.needs.unshift(...renderChain({ table: t, g, $ }));   // MD-35
   if (isDM) { B.needs.unshift(...renderDecide({ table: t, g, $ })); const box = decideBox({ t, $ }); if (box) B.rules.unshift(box); }   // PD-466
+  {   // nobody is up: one panel, and besides it only a death save that is this person's to roll
+    const newGame = () => { setStart(true); drawer.start.newGame(); }, over = renderOver({ t, g, isDM, solo: B.solo, $, newGame });
+    if (over) { B.over = true; B.needs = [over, ...B.needs.filter(n => n && n.matches && n.matches('[data-dying]')).flatMap(n => { for (const r of [...n.querySelectorAll('[data-dying-key]')]) if (!r.querySelector('.primary')) r.remove(); return n.querySelector('.primary') ? [n] : []; })]; B.later = []; }
+  }
   if (!g.map && tools.length) B.maps.push($('div', { class: 'card', 'data-stage': 'party', 'data-key': 'maps' }, $('h2', {}, 'Or choose a map yourself'), ...tools));
   B.wrapOn = wrap; B.wrap = [];
   if (wrap && sheetId() === 'wrap') {   // built only while it is open: the same cards are in other sheets too
@@ -370,6 +377,7 @@ function tick() {
   tickUndo(table, g, me);   // PD-464
   tickHits(table, g, dm === me, pd());   // P17-1
   tickBots(table, g, pd(), last.bots = last.bots || {}, { autoMonsters: autopilotOn(g), fought: g1 => (g1.bodies || []).length > 0 || (sceneRolls(table).from !== undefined && (g1.combats | 0) > sceneRolls(table).from), share: g1 => seenShare(loadLocal(table), g1.map), solo: dm === me && soloNow(), mat: !(table.view().members || []).some(m => !m.me && m.online), creep: (g1, k) => creep(table, g1, k), rolled: k => lurkRoll(table.view().game, k), say: (n, own, ev) => { mapNote(n, { quiet: true }); if (dm === me && g.enc && !own) table.submit('g/elog', { text: n, ...(ev !== undefined ? { ev } : {}) }); } });   // PD-342: a character flagged as bot-played is played by the device that holds it (its player's, or the DM's for a seat); the DM device plays monsters
+  if (dm === me) tickOver(table, table.view().game, soloNow());
   if (dm === me) tickOnward(table, table.view().game, soloNow(), page && page.scene ? page.scene.rng : null);   // nothing new for three rounds: on to the next scene
   if (!g.halt) tickBurst(table, g, dm === me, pd());   // PD-371
   tickCast(table, table.view().game, me, dm === me, pd(), x => { const lm = loadLocal(table); return lm && lm.staged ? areaTargets(x, lm.staged).map(k => k.slice(2)) : []; });   // PD-465
@@ -454,7 +462,7 @@ function awayDone() { drawer.classList.remove('elsewhere'); const b = drawer.que
 const soloNow = () => isSolo(table, table.view(), drawer && drawer.solo);
 export function toggleTable(force) {
   if (!drawer) {
-    const st = document.createElement('style'); st.textContent = CSS + POP_CSS + SCENE_CSS + PARTY_CSS + LOG_CSS + HOME_CSS; document.head.append(st);
+    const st = document.createElement('style'); st.textContent = CSS + POP_CSS + SCENE_CSS + PARTY_CSS + LOG_CSS + HOME_CSS + OVER_CSS + DSAVE_CSS; document.head.append(st);
     const lk = document.createElement('link'); lk.rel = 'stylesheet'; lk.href = new URL('../../lib/game_table/src/table.css', import.meta.url).href; document.head.append(lk);
     drawer = document.createElement('div'); drawer.id = 'tabledrawer'; drawer.setAttribute('role', 'complementary'); drawer.setAttribute('aria-label', (page && page.title) || 'Table');
     const head = document.createElement('div'); head.className = 'tdhead'; head.innerHTML = '<b></b>'; head.firstChild.textContent = (page && page.title) || 'Table';

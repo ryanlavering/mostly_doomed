@@ -1,5 +1,6 @@
 /* PD-460: the home screen of a running table (docs/design/table-panel-mobile.md, sections 1, 3, 4 and 9): the top line, the map, the log and actions in one fixed height, the party, and the sheets over them.
    One tree that stays for as long as the table is shown: a redraw replaces what is in its parts, never the parts, so the map's canvas lives through it. Holds no game logic. */
+import { partyOver, overWords } from './over.js';
 import { offerOf } from './undo.js';
 import { exploreOn } from './wrap.js';
 import { nowParts, nameOf } from './nowpane.js';
@@ -85,11 +86,11 @@ export function drawHome({ t, g, view, me, isDM, $, B, board, tools, shown, nowO
   const names = u => (view.members.find(x => x.uid === u) || {}).name || 'away';
   const who = g.enc && g.enc.phase === 'combat' && !g.enc.defeat ? activeKey(g) : '';
   /* PD-463: everything that asks this person something, one at a time; the one a countdown runs for is in view */
-  const cd = isDM && counting(pending(g, me), g), asked = sortQuestions([...now.asks, ...now.readies, ...B.needs, ...now.hands, ...B.later], cd ? (cd.res ? 'res:' : 'allow:') + cd.id : manual(t) ? 'chain' : '');   // MD-35: in Manual the line that is due comes first
+  const cd = isDM && counting(pending(g, me), g), asked = sortQuestions(B.over ? B.needs : [...now.asks, ...now.readies, ...B.needs, ...now.hands, ...B.later], cd ? (cd.res ? 'res:' : 'allow:') + cd.id : manual(t) ? 'chain' : '');   // MD-35: in Manual the line that is due comes first
   const cur = sheet(), away = cur && cur.id === 'q' ? cur.arg : '', queue = asked.queue.filter(q => q.key !== away), top1 = queue[0] || null;
   const stops = asked.queue.filter(q => q.stop), waiting = !g.halt && stops.length > 0;
   /* top line: whose turn, pause or a raised hand, the menu */
-  const title = g.halt ? 'Paused' : isDM && waiting ? 'Needs you' : who ? (now.mine ? 'Your turn' : `${nameOf(g, who)}'s turn`) : stage === 'combat' && g.enc.defeat ? 'The party is down' : now.chip;
+  const title = g.halt ? 'Paused' : B.over ? overWords(g, partyOver(g)).title : isDM && waiting ? 'Needs you' : who ? (now.mine ? 'Your turn' : `${nameOf(g, who)}'s turn`) : now.chip;
   const sub = title === now.chip ? (m && m.name) || (g.enc ? '' : 'The players wait') : now.chip;
   put(ui.top, $('button', { type: 'button', class: 'hturn', 'aria-label': `${title}. ${sub}. Open ${g.enc ? 'the turn order' : 'the details'}`, onclick: () => openSheet(g.enc || g.map ? 'turns' : 'party') },
     $('b', {}, title), $('span', {}, $('span', { class: 'modebadge', title: g.enc ? 'An encounter is running: changes are live' : 'Designing the scene: players are not in a fight yet' }, now.mode), ' · ', $('span', { class: 'badge' }, sub))),
@@ -135,8 +136,8 @@ export function drawHome({ t, g, view, me, isDM, $, B, board, tools, shown, nowO
   buttons = buttons.slice(0, MAX_BUTTONS);
   const status = m && m.status, form = m && m.form, said = status && (m.said || !!status.querySelector('button'));
   if (ask) buttons = ask.status ? buttons.slice(0, MAX_BUTTONS - ask.node.querySelectorAll('button').length) : [];   // the question's answers stand where the buttons were
-  const offered = !!offerOf(t), said2 = x => offered && x && (g.elog || []).includes(x.textContent.trim()), notes = now.notes.filter(x => !said2(x));   // PD-464: what the log line with Undo says is not said twice
-  const content = [ask ? questionBox($, ask, queue.length - 1, redraw) : hint, ...notes, ...asked.notes, ...now.extras, told || said2(status) ? null : status, form];
+  const offered = !!offerOf(t), said2 = x => offered && x && (g.elog || []).includes(x.textContent.trim()), notes = B.over ? [] : now.notes.filter(x => !said2(x));   // PD-464: what the log line with Undo says is not said twice
+  const content = [ask ? questionBox($, ask, queue.length - 1, redraw) : hint, ...notes, ...(B.over ? [] : [...asked.notes, ...now.extras]), B.over || told || said2(status) ? null : status, form];
   put(ui.scroll, content); put(ui.btns, buttons);
   const show = !!(buttons.length || ask || asked.notes.length || now.notes.length || said || form || setup || stage === 'explore' || g.halt);
   ui.act.dataset.stage = stage; ui.act.className = 'hact' + (show ? '' : ' off') + (now.mine ? ' mine' : '') + (ask ? ' need' : '') + (ask && !ask.stop && !ask.status ? ' low' : ''); ui.mid.classList.toggle('acting', show);

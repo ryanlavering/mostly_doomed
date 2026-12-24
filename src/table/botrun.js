@@ -127,10 +127,10 @@ export function takeOA(t, g, o, pd, opts = {}) {
   return done;
 }
 export const BITE_WAIT = 20000;   // ms the bots leave for the save against a monster's hit
-/** What a monster's hit brings besides damage: a save becomes a card with its damage, and the words of the stat block are in the event list. */
+/** What a monster's hit brings besides damage: a save is laid on the table and resolves itself like an area's (castrun.js: a bot's is rolled, a person is asked, the damage follows; owner, 2026-12-24: poison still asked for a tap in Full auto), and the words of the stat block are in the event list. */
 export function riderCard(t, g, key, target, at, say) {
   const s = at.save, who = target[0] === 'c' ? (((entryOf(g, target) || [0, {}])[1].card || {}).name || '?') : target.slice(2), text = String(at.rider || ''), more = fromRider(text, !!s), gr = more.grapple, has = heldBy(t.view().game, key);
-  if (s && g.pos[target]) t.submit('g/tpl', { ...areaFor(g.pos[target], { r: 0 }), by: key, spell: at.label, save: s.ability, dc: s.dc, on: target, ...(s.damage ? { dmg: s.damage, type: s.type, half: !!s.half } : {}), ...(/knocked prone/i.test(text) ? { prone: true } : {}), ...(more.cond ? { cond: more.cond, ...(more.again ? { again: true } : {}) } : {}) });
+  if (s && g.pos[target]) t.submit('g/tpl', { ...areaFor(g.pos[target], { r: 0 }), by: key, spell: at.label, save: s.ability, dc: s.dc, on: target, auto: true, ...(s.damage ? { dmg: s.damage, type: s.type, half: !!s.half, n: rollDice(s.damage) } : {}), ...(/knocked prone/i.test(text) ? { prone: true } : {}), ...(more.cond ? { cond: more.cond, ...(more.again ? { again: true } : {}) } : {}) });
   if (gr && !has.includes(target) && !(gr.one && has.length)) t.submit('g/cond', { key: target, name: 'grappled', on: true, by: key, src: at.label, dc: gr.dc, ft: at.reach || 5, also: gr.also });
   if (text) say(`${at.label} on ${who}: ${text.replace(/\bDC \d+ (?=\w+ (?:saving throw|save)\b)/gi, '').replace(/^If the target is a[^.]*?, (it|the target) must /i, 'it must ')}`.replace(/^(.{0,136}\S)(\s.*)$/s, (m, a, b) => m.length > 140 ? a + '...' : m));
 }
@@ -295,11 +295,11 @@ export function tickHits(t, g, isDM, pd) {
     if (hurt(g, x.target, x.n, pd, t, true).down) t.submit('g/down', { key: x.target, ...(x.oa ? { by: x.key } : {}) });
   }
 }
-/** P19-2: a save on one creature that no person plays is rolled by the device that plays it, after a beat in which the DM can still mark it by hand. Without it, a bot walked off before the save that would have paralyzed it. */
+/** For a card laid by hand; one that resolves itself is castrun.js's. P19-2: a save on one creature that no person plays is rolled by the device that plays it, after a beat in which the DM can still mark it by hand. Without it, a bot walked off before the save that would have paralyzed it. */
 function rollBotSaves(t, g, pd, state, opts) {
   if (!pd || typeof pd.rollSave !== 'function') return; const v = t.view(), isDM = v.me === (g.dm || v.host), at = state.saveAt || (state.saveAt = {});
   for (const x of g.tpl || []) {
-    const k = x.on; if (!k || !x.save || k[0] !== 'c' || x.saves[k] !== undefined || !g.pos[k] || !botKey(g, k, false, v.me, isDM) || at[x.id] === 'sent') continue;
+    const k = x.on; if (!k || x.auto || !x.save || k[0] !== 'c' || x.saves[k] !== undefined || !g.pos[k] || !botKey(g, k, false, v.me, isDM) || at[x.id] === 'sent') continue;
     if (Date.now() - (at[x.id] || (at[x.id] = Date.now())) < (opts.delay ?? paceOf(g).start)) continue; at[x.id] = 'sent';
     Promise.resolve().then(() => pd.rollSave(k.slice(2), x.save, { dc: x.dc, ...(dodgesSave(g, k, x.save) ? { adv: true, why: 'dodging' } : {}) })).then(r => {
       const now = (t.view().game.tpl || []).find(y => y.id === x.id); if (r && r.ok && typeof r.pass === 'boolean' && now && now.saves[k] === undefined) t.submit('g/tplsave', { id: x.id, key: k, ok: r.pass, n: r.total });
@@ -363,7 +363,7 @@ export function tickBots(t, g, pd, state, opts = {}) {
   if (!k || !g.enc || g.enc.phase !== 'combat') { state.done = ''; return; }
   if (!g.enc.defeat) joinLate(t, g, pd, state, opts);
   { const v = t.view(), sent = state.capt || (state.capt = {}), rng1 = opts.rng || Math.random; if (v.me === (g.dm || v.host)) for (const x of capSaves(g)) { const tag = (x.id || x.key) + '|' + roundTag(g) + '|' + (g.restored ? g.restored.at : ''); if (sent[tag]) continue; sent[tag] = 1; t.submit(x.id ? 'g/capt' : 'g/npc', { ...x, save: d20(rng1) }); } }   // captives and allies at 0 HP: a death save each round
-  { const v = t.view(), laid = state.laid || (state.laid = {}); let any = false; if (v.me === (g.dm || v.host)) for (const { key, name, mark } of savesDue(g)) { const tag = [key, name, tidOf(g)].join('|'); if (laid[tag] || (g.tpl || []).some(x => x.ends && x.on === key && x.cond === name && x.saves[key] === undefined)) continue; laid[tag] = any = true; t.submit('g/tpl', { ...areaFor(g.pos[key], { r: 0 }), ...(mark.by ? { by: mark.by } : {}), spell: mark.src || name, save: mark.save, dc: mark.dc, on: key, cond: name, again: true, ends: true }); } if (any) return; }   // the save at the end of its turn (PD-420)
+  { const v = t.view(), laid = state.laid || (state.laid = {}); let any = false; if (v.me === (g.dm || v.host)) for (const { key, name, mark } of savesDue(g)) { const tag = [key, name, tidOf(g)].join('|'); if (laid[tag] || (g.tpl || []).some(x => x.ends && x.on === key && x.cond === name && x.saves[key] === undefined)) continue; laid[tag] = any = true; t.submit('g/tpl', { ...areaFor(g.pos[key], { r: 0 }), ...(mark.by ? { by: mark.by } : {}), spell: mark.src || name, save: mark.save, dc: mark.dc, on: key, cond: name, again: true, ends: true, auto: true }); } if (any) return; }   // the save at the end of its turn (PD-420)
   if (g.enc.defeat) return;   // the party is down: nobody takes a turn until the DM chooses
   if (Object.entries(g.dying || {}).some(([dk, x]) => x.st === 'dying' && x.due && !((entryOf(g, dk) || [0, {}])[1].bot))) return;   // a person's death save is waiting: the clock holds until it is rolled (run 6 friction 016)
   rollBotSaves(t, g, pd, state, opts);

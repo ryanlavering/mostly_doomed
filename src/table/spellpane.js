@@ -2,7 +2,7 @@
 import { undoPoint } from './undo.js';
 import { spellTargets, diceAt, costText } from './spells.js';
 import { takes, areaFor } from './burst.js';
-import { applyHit } from './castrun.js';
+import { applyHit, castTemplate } from './castrun.js';
 import { rollDice, healNow } from './botrun.js';
 import { resultOn } from './result.js';
 import { nameOf } from './now.js';
@@ -31,7 +31,7 @@ export function castForm({ t, g, key, s, mem, pd, $, note, done, isDM }) {
   const cast = g => {   // with the table as it is when the DM has allowed it
     const n = s.kind === 'heal' ? rollDice(dice) : 0, got = Math.min(n, missing(g, on)); if (spend({ t, key, s, at, pd, note, extra: { ...(on ? { on } : {}), ...(s.kind === 'heal' && !resultOn(g, key, isDM) ? { heal: got } : {}) } }) === null) return;
     if (s.kind === 'heal') healNow(t, g, key, on, n, pd, `${nameOf(g, key)}'s ${s.name} heals ${nameOf(g, on)}`, ` for ${got}`, () => {}, isDM);
-    else if (s.kind !== 'other') t.submit('g/tpl', { ...areaFor(g.pos[on], { r: 0 }), by: key, spell: s.name, save: s.save, dc: s.dc, on, ...(dice ? { dmg: dice, type: s.type, half: !!s.half } : {}) }); };
+    else if (s.kind !== 'other') castTemplate(t, { ...areaFor(g.pos[on], { r: 0 }), by: key, spell: s.name, save: s.save, dc: s.dc, on, ...(dice ? { dmg: dice, type: s.type, half: !!s.half } : {}) }); };
   return $('div', { class: 'palgroup', 'data-group': 'cast' }, $('b', {}, s.name), $('small', { class: 'muted' }, what),
     list.length ? $('div', { class: 'arow' }, $('span', {}, 'On'), sel('Cast on', list.map(x => [x.k, x.k === key ? `yourself${s.kind === 'heal' && !missing(g, x.k) ? ', at full HP' : ''}` : `${nameOf(g, x.k)}${g.dying && g.dying[x.k] ? ' (down)' : ''}, ${x.d} ft${s.kind === 'heal' && !missing(g, x.k) ? ', at full HP' : ''}`]), on, v => { mem.cast = { ...pick, on: v }; })) : null,
     s.slots.length > 1 ? $('div', { class: 'arow' }, $('span', {}, 'With'), sel('Spell slot', s.slots.map(n => [n, `a ${ordinal(n)} level slot`]), at, v => { mem.cast = { ...pick, at: +v }; })) : null,

@@ -20,7 +20,7 @@ function split(card) {
 export function sortQuestions(nodes, first = '') {
   const queue = [], notes = [], later = [], live = new Set();
   for (const node of nodes.filter(Boolean).flatMap(split)) {
-    if (!node.querySelector || !node.querySelector('button, input, select')) { notes.push(node); continue; }
+    if (!node.querySelector || (!node.querySelector('button, input, select') && !(node.dataset && node.dataset.overkind))) { notes.push(node); continue; }
     const key = keyOf(node); live.add(key); if (!seen.has(key)) seen.set(key, ++seq);
     const stop = node.dataset.nonstop === undefined && node.dataset.status === undefined, status = node.dataset.status !== undefined;
     const q = { key, node, full: node.qFull || null, stop, status, rank: key === first ? 0 : stop ? 1 : status ? 2 : node.dataset.after === undefined ? 3 : 4, at: seen.get(key), text: textOf(node) };

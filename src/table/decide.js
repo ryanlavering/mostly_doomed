@@ -15,12 +15,14 @@ import { exploreOn, leftToWrap, levelRows } from './wrap.js';
 import { dueLevel } from './trail.js';
 import { openSheet } from './sheets.js';
 import { isSolo } from './party.js';
+import { partyOver } from './over.js';
 import { chainOpen } from './chainrun.js';   // MD-35
 
-export const DECIDE = { big: 'Big moments', turn: 'Every turn', auto: 'Full auto', manual: 'Manual' };
+/** From nothing by itself to everything (owner, 2026-12-24: sorted by how much is automatic, and Full auto is the default). */
+export const DECIDE = { manual: 'Manual', turn: 'Every turn', big: 'Big moments', auto: 'Full auto' };
 const roomOf = t => String((t.meta && t.meta.roomId) || 'x');
 const SET = t => 'md.table.decide.' + roomOf(t), KEEP = t => 'md.table.decisions.' + roomOf(t);
-export const decideMode = t => { try { const v = localStorage.getItem(SET(t)); return Object.hasOwn(DECIDE, v) ? v : 'big'; } catch { return 'big'; } };
+export const decideMode = t => { try { const v = localStorage.getItem(SET(t)); return Object.hasOwn(DECIDE, v) ? v : 'auto'; } catch { return 'auto'; } };
 
 let solo = false, mem = { room: '', open: [], done: {} };
 const blank = room => ({ room, open: [], done: {} });
@@ -37,6 +39,8 @@ export function newScene(t) { const m = use(t); m.open = m.open.filter(q => q.ki
 /** MD-35: is this the DM's device, set to Manual? Every automation asks before it acts (docs/design/dm-checklist.md). */
 export const manual = t => { if (decideMode(t) !== 'manual') return false; const v = t.view(); return v.me === (v.game.dm || v.host); };
 /** Are questions asked at all here? */
+/** Full auto at a Just me table. With other people the setting says nothing, so 'auto' alone is not enough to go by. */
+export const playsItself = t => solo && decideMode(t) === 'auto';
 export const decides = t => solo && decideMode(t) !== 'auto';
 
 /* ---- who is who ---- */
@@ -89,6 +93,7 @@ function sync(t, g) {
     for (const q of m.open) if (q.kind === 'foe') for (const k of q.keys) m.done['foe:' + k] = 1; else if (q.kind === 'fall' || q.kind === 'turn') m.done[q.key] = 1;
     m.open = []; if (!solo) return keep(t);
   } else m.open = m.open.filter(q => stands(g, q));
+  if (partyOver(g)) { m.open = []; return keep(t); }   // nobody is up: the one panel (over.js) is all there is to answer, and nothing behind it holds the death saves
   const add = q => { if (auto) m.done[q.key] = 1; else m.open.push(q); };
   const friends = Object.values(g.cards || {}).some(c => !c.away && c.bot && c.seat);   // with every character in your own hands, a foe or a fall is nothing to stop for
   if (g.enc && !g.enc.defeat) {
@@ -192,7 +197,7 @@ export const asksAward = t => decides(t) && use(t).open.some(q => q.kind === 'fi
 /** "Who decides": in Roll the scene and in Settings, for the DM. With other people at the table there are two choices: the game, or the DM by hand (MD-35). */
 export function decideBox({ t, $ }) {
   const solo = isSolo(t, t.view());   // asked now: the last tick may be from before this became a Just me game, and Full auto chosen then was thrown away
-  const mode = decideMode(t), now = solo ? mode : mode === 'manual' ? 'manual' : 'auto', options = solo ? DECIDE : { auto: 'The game', manual: DECIDE.manual };
+  const mode = decideMode(t), now = solo ? mode : mode === 'manual' ? 'manual' : 'auto', options = solo ? DECIDE : { manual: DECIDE.manual, auto: 'The game' };
   return $('label', { class: 'row', 'data-decidebox': '' }, $('span', {}, 'Who decides'), $('select', { 'aria-label': 'Who decides', onchange: ev => { try { if (!solo && ev.target.value === 'auto') localStorage.removeItem(SET(t)); else localStorage.setItem(SET(t), ev.target.value); } catch {}   // 'The game' leaves a later Just me game at its own default
     sync(t, t.view().game); t.emit('state'); } },
     ...Object.entries(options).map(([v, l]) => $('option', Object.assign({ value: v }, v === now ? { selected: '' } : {}), l))));

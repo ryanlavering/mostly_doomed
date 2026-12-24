@@ -194,6 +194,8 @@ export function hideInScene(t, { monsters = [], loot = [] }) {
   m.staged = { ...(m.staged || {}) }; for (const q of monsters) { m.staged[q.key] = { x: q.x, y: q.y, sz: q.sz || 1, reach: 5, auto: true };   /* auto: Populate scene may reveal it by itself; a token the DM hid by hand never does */ m.hiddenRows = [...new Set([...(m.hiddenRows || []), q.key.slice(2)])]; }
   m.loot = [...(m.loot || []), ...loot]; saveLocal(t, m); return true;
 }
+/** The enemies leave the place, those nobody has seen too (over.js). */
+export function leaveHidden(t) { if (!st.local) st.local = loadLocal(t); const m = st.local; if (!m) return; m.staged = Object.fromEntries(Object.entries(m.staged || {}).filter(([k]) => k[0] !== 'm')); m.hiddenRows = []; delete m.lurk; st.hint = ''; saveLocal(t, m); }
 /** Scene setup: how a captive still hidden in the DM's scene is found. */
 export function setHiddenCaptive(t, id, state) { if (!st.local) st.local = loadLocal(t); const m = st.local; if (!m) return; m.loot = (m.loot || []).map(l => l.id === id && l.kind === 'npc' ? { ...l, ...(foundAs(l, state) || {}) } : l); saveLocal(t, m); }
 /** Populate again starts over: forget the hidden auto monsters, the monsters an earlier Populate already revealed (sight reveals are provisional while designing) and the generated reward and captive; returns the monster names removed (their tracker rows go too). */

@@ -2,8 +2,9 @@
    the scene tables are rolled again and it arrives in the next scene. In "Full auto" unasked, otherwise after the answer to one question. Only the device that runs the table does this.
    The ways out come from the map this device keeps; nothing of them is sent: the log only says that the party leaves. */
 import { settled, quietRounds, knownOf, QUIET, isOut, captives } from './encounter.js';
-import { decides, decideMode, waits, askOnward, toldOnward } from './decide.js';
+import { decides, playsItself, waits, askOnward, toldOnward } from './decide.js';
 import { undoPending } from './undo.js';
+import { partyOver } from './over.js';
 import { beginNext } from './scenepane.js';
 import { loadLocal } from '../map/mappane.js';
 import { findPath, overlaps } from '../map/path.js';
@@ -21,7 +22,7 @@ let mem = fresh('');
 const going = t => { try { return localStorage.getItem(KEY(t)) || ''; } catch { return ''; } };
 const setGoing = (t, v) => { try { v ? localStorage.setItem(KEY(t), v) : localStorage.removeItem(KEY(t)); } catch {} };
 const AUTO = 'auto|';   // set in front of the key when nobody was asked: such a walk stops when somebody takes a character in hand or wants to decide
-const unasked = (t, g) => decideMode(t) === 'auto' && !Object.values(g.cards || {}).some(c => !c.away && !c.bot);   // a character you play yourself is not walked away
+const unasked = (t, g) => playsItself(t) && !Object.values(g.cards || {}).some(c => !c.away && !c.bot);   // a character you play yourself is not walked away
 /** What the party knows of this place: a question is asked once for each. */
 export const placeKey = g => `onward:${(g.map && g.map.label) || ''}:${g.combats | 0}:${knownOf(g)}`;
 const party = g => Object.keys(g.pos || {}).filter(k => k[0] === 'c');
@@ -47,7 +48,7 @@ export function stretch(g, key, spot) {
 }
 /** Has this place nothing more to give, and is everything of the last fight dealt with? */
 function done(t, g, now) {
-  const e = g.enc; if (!g.map || !e || e.phase !== 'free' || e.defeat || g.halt || !party(g).length || quietRounds(g) < QUIET) { mem.since = 0; return false; }
+  const e = g.enc; if (!g.map || !e || e.phase !== 'free' || e.defeat || g.halt || partyOver(g) || !party(g).length || quietRounds(g) < QUIET) { mem.since = 0; return false; }
   if (e.queue.length || (e.burst || []).length || (g.rest && g.rest.rows.some(r => r.st === 'ask')) || (g.vote && g.vote.open) || (g.bodies || []).some(b => b.ask) || (g.exams || []).length || (g.dreq || []).length || undoPending()) { mem.since = 0; return false; }
   if (!mem.since) mem.since = now;
   return now - mem.since > (settled(g) && !g.award ? SETTLE_MS : STUCK_MS);
