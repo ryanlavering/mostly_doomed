@@ -24,7 +24,8 @@ const xpOf = (g, pd) => { let pool = []; try { pool = pd.monsterPool(); } catch 
 export function linesOf(t) {
   const v = t.view(), g = v.game, me = v.me; if (!g || me !== (g.dm || v.host)) return [];
   const pd = host() || {}, chars = (pd.bag && pd.bag.characters) || [], hp = {}, conc = {};
-  for (const k of Object.keys(g.pos || {})) { const h = hpOf(g, k, pd, me, true); if (h) hp[k] = h.cur; if (k[0] === 'c' && isLocal(t, g, k)) { const s = spellOn(chars.find(c => c.id === k.slice(2))); if (s) conc[k] = s; } }
+  // someone off the map may still have a save to make
+  for (const k of new Set([...Object.keys(g.pos || {}), ...(g.conc || []).map(c => c.key)])) { const h = hpOf(g, k, pd, me, true); if (h) hp[k] = h.cur; if (k[0] === 'c' && isLocal(t, g, k)) { const s = spellOn(chars.find(c => c.id === k.slice(2))); if (s) conc[k] = s; } }
   const takes = (k, n, type) => { if (!pd.damageFor || k[0] === 'n') return n; const r = pd.damageFor(isMonsterKey(k) ? { monster: k.slice(2).replace(/\s+\d+$/, '') } : { cid: k.slice(2) }, n, type, {}); return r ? r.applied : n; };
   return chainOf(g, { hp, conc, takes, xp: g.award ? xpOf(g, pd) : null, bursts: openBursts(t), local: k => isLocal(t, g, k) });
 }

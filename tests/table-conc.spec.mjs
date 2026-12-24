@@ -61,3 +61,13 @@ test('at 0 HP there is no save: the sheet has ended the spell', async ({ app, pa
   test.setTimeout(120000); const cid = await solo(app, page); await hit(page, cid, 70);
   await page.waitForTimeout(1500); expect(await conc(page, cid)).toEqual([]); expect(await page.evaluate(() => window.__sent)).toEqual([]);
 });
+test('Manual: the game does not roll a bot\'s save; it is a line, and Apply rolls it once', async ({ app, page }) => {
+  test.setTimeout(120000); const cid = await solo(app, page);
+  await page.evaluate(() => localStorage.setItem('md.table.decide.' + window.__pdTable.meta.roomId, 'manual'));
+  await hit(page, cid, 8);
+  const card = page.locator('#tabledrawer [data-question] [data-chain]'); await expect(card).toContainText('Constitution save, DC 10, or Bless ends');
+  await expect(page.locator('#tabledrawer [data-conc]')).toHaveCount(0); await page.waitForTimeout(2500); expect(await page.evaluate(() => window.__sent)).toEqual(['g/conc']);
+  await card.getByRole('button', { name: 'Apply', exact: true }).click();
+  await until(page, () => !window.__pdTable.view().game.conc.length); await expect(card).toHaveCount(0);
+  expect(await page.evaluate(() => window.__sent)).toEqual(['g/conc', 'g/concres']); expect((await told(page))[0]).toMatch(/(keeps concentration|loses Bless) \(\d+\)\./);
+});

@@ -3,6 +3,7 @@ import { test, expect } from './helpers/app.mjs';
 import { game } from '../src/table/pd-game.js';
 import { encode, makeMap } from '../src/map/grid.js';
 import { chainOf, isOpen } from '../src/table/chain.js';
+import { until, justMe, randomIntoParty, twoPlayers, createMap, openSheet, closeSheet } from './helpers/table.mjs';
 
 let n = 0; const red = (g, k, d, a = 'dm') => game.reduce(g, { k, d, a, s: ++n }, { host: 'dm', isActive: () => true });
 function fight() {
@@ -49,4 +50,103 @@ test('@quick a concentration save is a line: a person\'s waits, a bot\'s is due'
   let g = red(fight(), 'g/conc', { key: 'c:o', dc: 12 }); g = red(g, 'g/conc', { key: 'c:t', dc: 10 });
   const l = chainOf(g, extra()); expect(l.map(x => x.state)).toEqual(['waiting', 'due']); expect(l[1].does).toBe('Constitution save, DC 10, or Bless ends'); expect(l.filter(isOpen)).toHaveLength(2);
   g = red(g, 'g/concres', { id: g.conc[0].id, ok: true }); expect(chainOf(g, extra()).map(x => x.state)).toEqual(['due']);
+});
+
+const shot = (p, name) => p.screenshot({ path: `test-results/shots/${name}.png` });
+const sideways = p => p.evaluate(() => { const d = document.querySelector('#tabledrawer'); return Math.max(d.scrollWidth - d.clientWidth, document.documentElement.scrollWidth - innerWidth); });
+const view = page => page.evaluate(() => window.__pdTable.view().game);
+const by = (page, value) => page.evaluate(v => localStorage.setItem('md.table.decide.' + window.__pdTable.meta.roomId, v), value);
+const card = page => page.locator('#tabledrawer [data-question] [data-chain]');
+const lineEl = (page, id) => page.locator(`#tabledrawer [data-sheet="chain"] [data-line^="${id}"]`);
+const LAND = async rows => { const pd = window.__pd, t = window.__pdTable, { encode, makeMap } = await import('/src/map/grid.js'); pd.bag.init = { round: 1, turn: 0, rows: rows.map(([name, , , hp]) => ({ name, ac: 12, hp: { cur: hp, max: hp } })) };
+  t.submit('g/map', { enc: encode(makeMap(20, 12)) }); for (const [name, x, y] of rows) t.submit('g/place', { key: 'm:' + name, x, y, sz: 1 }); };
+/** A Just me game in `mode`: three characters round a Steam Mephit, the first played by hand, in a fight. */
+async function mephit(app, page, mode, size = { width: 390, height: 844 }) {
+  await page.setViewportSize(size); await app.open({ query: 'tablenet=loopback&seed=11' });
+  await justMe(page); await until(page, () => window.__pdTable.view().ready);
+  for (let i = 0; i < 3; i++) { await randomIntoParty(page); await until(page, k => Object.keys(window.__pdTable.view().game.cards).length === k, i + 1); }
+  const cids = Object.values((await view(page)).cards).map(c => c.card.cid);
+  await page.evaluate(c => { for (const id of c) window.__pd.charOps.edit(id, { hp: { max: 60, cur: 60 } }); window.__pd.save(); }, cids);
+  await by(page, mode); await page.evaluate(LAND, [['Steam Mephit 1', 5, 5, 21]]);
+  await page.evaluate(c => { const t = window.__pdTable; c.forEach((id, i) => t.submit('g/place', { key: 'c:' + id, x: 4 + i, y: 6 })); t.submit('g/autoplay', { cid: c[0], on: false }); }, cids);
+  await until(page, () => Object.keys(window.__pdTable.view().game.pos).length === 4); await page.waitForTimeout(1500);
+  await page.evaluate(() => window.__pdTable.submit('g/enc', {}));
+  await page.evaluate(c => window.__pdTable.submit('g/init', { rolls: [...c.map((id, i) => ({ key: 'c:' + id, total: 20 - i })), { key: 'm:Steam Mephit 1', total: 5 }] }), cids);
+  await until(page, () => (window.__pdTable.view().game.enc || {}).phase === 'combat');
+  await page.evaluate(() => { const t = window.__pdTable, was = t.submit.bind(t); window.__sent = []; t.submit = (k, d) => { const ok = was(k, d); if (ok && /^g\/(tpl|tplsave|tplhit|award|burst)$/.test(k)) window.__sent.push(k); return ok; }; });
+  return cids;
+}
+const kill = page => page.evaluate(async () => { const { changeHp } = await import('/src/table/hppane.js'), t = window.__pdTable; changeHp(t, t.view().game, 'm:Steam Mephit 1', 'damage', 99, window.__pd, true); });
+const count = (page, op) => page.evaluate(o => window.__sent.filter(k => k === o).length, op);
+
+test('Manual: the game waits; Apply all does the lines, stops at the hand-played character\'s save and goes on after it', async ({ app, page }) => {
+  test.setTimeout(180000); const cids = await mephit(app, page, 'manual'); await kill(page);
+  await expect(card(page)).toContainText('Steam Mephit 1: Death Burst: everyone within 5 ft', { timeout: 15000 });
+  await page.waitForTimeout(4000); expect((await view(page)).tpl).toEqual([]); expect(await count(page, 'g/tpl')).toBe(0); expect((await view(page)).allow.res).toBe('all');   // nothing by itself
+  await shot(page, 'md35-due-line-390x844'); expect(await sideways(page)).toBeLessThanOrEqual(1);
+  await card(page).getByRole('button', { name: 'Apply', exact: true }).click(); await until(page, () => window.__pdTable.view().game.tpl.length === 1);
+  await page.waitForTimeout(2500); expect((await view(page)).tpl[0].saves).toEqual({});   // bots wait too
+  await expect(card(page).locator('[data-chainmore]')).toHaveText(/\d+ more to do/); await card(page).locator('[data-chainmore]').click();
+  const sheet = page.locator('#tabledrawer [data-sheet="chain"]');
+  await expect(lineEl(page, 'save:')).toHaveCount(3); await expect(lineEl(page, `save:`).filter({ hasText: 'asked, waiting' })).toHaveCount(1);
+  await expect(lineEl(page, 'hit:').filter({ hasText: 'if it fails: 1d8 fire damage' })).toHaveCount(3);
+  await lineEl(page, 'save:').first().locator('.chaintext').click(); await expect(sheet.locator('.chainwhy').first()).toContainText('saving throw');
+  await sheet.getByRole('button', { name: 'Apply all' }).click();
+  await expect.poll(async () => Object.keys((await view(page)).tpl[0].saves).sort()).toEqual(cids.slice(1).map(c => 'c:' + c).sort());
+  await expect(sheet.getByRole('status')).toHaveText(/Waiting for /); await page.waitForTimeout(2500);
+  expect((await view(page)).tpl[0].saves['c:' + cids[0]]).toBeUndefined(); expect((await view(page)).award, 'the XP waits for the burst').toBeTruthy();
+  await shot(page, 'md35-list-waiting-390x844'); expect(await sideways(page)).toBeLessThanOrEqual(1);
+  for (const b of await sheet.locator('button:visible').all()) expect((await b.boundingBox()).height).toBeGreaterThanOrEqual(43);
+  const mine = lineEl(page, `save:`).filter({ hasText: 'asked, waiting' });
+  await mine.getByRole('button', { name: 'Enter' }).click(); await mine.getByRole('spinbutton').fill('17'); await mine.getByRole('button', { name: 'OK' }).click();
+  await until(page, () => !window.__pdTable.view().game.tpl.length && !window.__pdTable.view().game.award);   // it went on by itself, XP and all
+  expect([await count(page, 'g/tpl'), await count(page, 'g/tplsave'), await count(page, 'g/tplhit'), await count(page, 'g/award')]).toEqual([1, 3, 3, 1]);
+});
+
+test('Manual after a reload: the list is the same and nothing lands twice', async ({ app, page }) => {
+  test.setTimeout(180000); const cids = await mephit(app, page, 'manual'); await kill(page);
+  await card(page).getByRole('button', { name: 'Apply', exact: true }).click({ timeout: 15000 }); await until(page, () => window.__pdTable.view().game.tpl.length === 1);
+  await card(page).getByRole('button', { name: 'Apply', exact: true }).click(); await until(page, () => Object.keys(window.__pdTable.view().game.tpl[0].saves).length === 1);
+  const before = await page.evaluate(async () => (await import('/src/table/chainrun.js')).linesOf(window.__pdTable).map(l => [l.id, l.state]));
+  await page.reload(); await until(page, () => window.__ready && window.__pdTable && window.__pdTable.view().ready && window.__pdTable.view().game.tpl.length === 1);
+  await expect.poll(() => page.evaluate(async () => (await import('/src/table/chainrun.js')).linesOf(window.__pdTable).map(l => [l.id, l.state]))).toEqual(before);
+  await page.waitForTimeout(2500); expect((await view(page)).tpl).toHaveLength(1);
+});
+
+test('Full auto does it all by itself, and the list is only there to read', async ({ app, page }) => {
+  test.setTimeout(150000); const cids = await mephit(app, page, 'auto', { width: 320, height: 700 }); await kill(page);
+  await page.locator('#tabledrawer [data-key^="tpl:"]').getByRole('button', { name: 'Roll save' }).waitFor({ timeout: 15000 });
+  await expect(card(page)).toHaveCount(0); await openSheet(page, 'menu'); await page.locator('#tabledrawer [data-tochain]').click();
+  const sheet = page.locator('#tabledrawer [data-sheet="chain"]'); await expect(lineEl(page, 'save:')).toHaveCount(3);
+  await expect(sheet.getByRole('button', { name: /^Apply|^Enter/ })).toHaveCount(0); expect(await sideways(page)).toBeLessThanOrEqual(1); await shot(page, 'md35-read-only-320x700');
+  await closeSheet(page); await page.locator('#tabledrawer [data-key^="tpl:"]').getByRole('button', { name: 'Roll save' }).click();
+  await until(page, () => !window.__pdTable.view().game.tpl.length && !(window.__pdTable.view().game.enc.burst || []).length); expect(await count(page, 'g/tplhit')).toBe(3);
+});
+
+test('with another person at the table the DM has two choices, and the player is not sent the list', async ({ app, page, context }) => {
+  test.setTimeout(150000); const b = await twoPlayers(app, page, context); await createMap(page); await until(b, () => !!window.__pdTable.view().game.map);
+  await openSheet(page, 'settings'); const pick = page.locator('#tabledrawer [data-sheet="settings"] select[aria-label="Who decides"]');
+  await expect(pick.locator('option')).toHaveText(['The game', 'Manual']); await expect(pick).toHaveValue('auto'); await pick.selectOption('manual'); await closeSheet(page);
+  await page.evaluate(LAND, [['Steam Mephit 1', 5, 5, 21]]); await until(page, () => !!window.__pdTable.view().game.pos['m:Steam Mephit 1']);
+  const cid = await b.evaluate(() => window.__pdTable.view().game.cards[window.__pdTable.view().me].card.cid);
+  await page.evaluate(c => window.__pdTable.submit('g/place', { key: 'c:' + c, x: 5, y: 6 }), cid); await page.waitForTimeout(1500);
+  await page.evaluate(() => window.__pdTable.submit('g/enc', {})); await page.evaluate(c => window.__pdTable.submit('g/init', { rolls: [{ key: 'c:' + c, total: 20 }, { key: 'm:Steam Mephit 1', total: 5 }] }), cid);
+  await kill(page);
+  await expect(card(page)).toContainText('Death Burst', { timeout: 15000 }); await card(page).getByRole('button', { name: 'Apply', exact: true }).click();
+  await expect(card(page)).toContainText('Asked, waiting');
+  await expect(b.locator('#tabledrawer [data-key^="tpl:"]').getByRole('button', { name: 'Roll save' })).toBeVisible();
+  await expect(b.locator('#tabledrawer [data-chain], #tabledrawer [data-line]')).toHaveCount(0); await openSheet(b, 'menu'); await expect(b.locator('#tabledrawer [data-tochain]')).toHaveCount(0); await closeSheet(b);
+  await b.locator('#tabledrawer [data-key^="tpl:"]').getByRole('button', { name: 'Roll save' }).click();
+  // a save here takes nothing (the line closes by itself); a failure is the DM's to apply
+  await expect.poll(async () => { if (/fire damage/.test(await card(page).textContent().catch(() => ''))) await card(page).getByRole('button', { name: 'Apply', exact: true }).click(); return (await view(page)).tpl.length; }, { timeout: 15000 }).toBe(0);
+});
+
+test('Manual: a result of an attack is held with no countdown, and is a line', async ({ app, page }) => {
+  test.setTimeout(150000); const cids = await mephit(app, page, 'manual'); await until(page, () => (window.__pdTable.view().game.allow || {}).res === 'all');
+  await page.evaluate(c => window.__pdTable.submit('g/res', { kind: 'attack', key: 'c:' + c, target: 'm:Steam Mephit 1', total: 18, hit: true, n: 4, detail: '4 slashing' }), cids[0]);
+  await until(page, () => ((window.__pdTable.view().game.res || [])[0] || {}).st === 'hold'); await page.waitForTimeout(5000); expect((await view(page)).res).toHaveLength(1);
+  await openSheet(page, 'menu'); await page.locator('#tabledrawer [data-tochain]').click(); await lineEl(page, 'res:').getByRole('button', { name: 'Apply', exact: true }).click();
+  await until(page, () => !window.__pdTable.view().game.res.length); expect(await page.evaluate(() => window.__pd.bag.init.rows[0].hp.cur)).toBe(17);
+  await closeSheet(page); await openSheet(page, 'settings'); await page.locator('#tabledrawer [data-sheet="settings"] select[aria-label="Who decides"]').selectOption('big');
+  await expect.poll(async () => (await view(page)).allow.res).not.toBe('all');   // what it was before Manual
 });

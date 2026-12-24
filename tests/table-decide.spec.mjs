@@ -154,7 +154,8 @@ test('a table with another person at it asks nothing', async ({ app, page, conte
   test.setTimeout(90000); const { twoPlayers } = await import('./helpers/table.mjs'); const b = await twoPlayers(app, page, context); await createMap(page);
   await sub(page, 'g/place', { key: 'm:Goblin', x: 3, y: 3 }); await sub(page, 'g/enc', {}); await page.waitForTimeout(2500);
   await expect(page.locator('[data-decide]')).toHaveCount(0); await expect(b.locator('[data-decide]')).toHaveCount(0);
-  await openSheet(page, 'settings'); await expect(page.locator('select[aria-label="Who decides"]')).toHaveCount(0);
+  await openSheet(page, 'settings'); await expect(page.locator('#tabledrawer [data-sheet="settings"] select[aria-label="Who decides"] option')).toHaveText(['The game', 'Manual']);   // MD-35
+  await openSheet(b, 'settings'); await expect(b.locator('select[aria-label="Who decides"]')).toHaveCount(0);
 });
 
 // Big moments on a rolled scene: every question is answered with its first button, and the adventure still comes to an end.
