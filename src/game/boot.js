@@ -7,7 +7,7 @@ import { drawList } from './charlist.js';
 import { sheetHead } from './sheethead.js';
 import { icon, el } from './icons.js';
 
-export const GAME_NAME='Table';   // the working title, until the game has a name
+export const GAME_NAME='Mostly Doomed';   // the working title (owner, 2026-12-23)
 const PD_BUILD='dev';
 
 /* the same stale-cache guard as src/main.js: a page and modules from different releases reload once */
