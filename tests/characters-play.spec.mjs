@@ -19,9 +19,9 @@ test('HP: damage and heal from the sheet, clamped, each one a character log line
 });
 test('XP adds, shows the level-up threshold, and Level up with the average applies once and is final', async ({ app, page }) => {
   const id = await openSheet(page, app);
-  await expect(page.locator('#chxppill')).toContainText('1000 / 2700');
+  await expect(page.locator('#chxppill')).toContainText(/1000\s*of 2700/);
   await page.click('#chxppill'); await page.fill('#chamt', '1800'); await page.getByRole('button', { name: 'Add XP' }).click();
-  await expect(page.locator('#chxppill')).toContainText('2800 / 2700');
+  await expect(page.locator('#chxppill')).toContainText(/2800\s*Level up/);
   await page.getByRole('button', { name: 'Level up…' }).click();
   await expect(page.locator('#chlvapply')).toBeDisabled();   // nothing chosen yet: the user decides
   await page.click('#chlvavg');

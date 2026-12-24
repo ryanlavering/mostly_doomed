@@ -105,7 +105,8 @@ test('My characters and the sheet', async ({ app, page }) => {
 // Owner, 2026-12-23: "Edit the map shows all editor controls in the sidebar, not the main area on desktop."
 test('editing the map on a desktop takes the main area', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 }); await page.goto(PLAY + '&seed=5'); await ready(page);
-  await start(page).getByRole('button', { name: /Just me/ }).click(); await roll(page).locator('[data-fill]').click(); await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 4); await page.locator('[data-rollall]').click();
+  await start(page).getByRole('button', { name: /New game/ }).click(); await page.locator('.gflow').getByRole('button', { name: /Just me/ }).click();
+  const crew = page.locator('#tabledrawer .pscreen'); await crew.locator('[data-fill]').click(); await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 4); await crew.getByRole('button', { name: 'Next: set the scene' }).click(); await page.locator('[data-rollall]').click();
   await expect(page.locator('[data-begin]')).toBeEnabled({ timeout: 15000 }); await page.locator('[data-begin]').click(); await expect(page.locator('#tabledrawer canvas[data-map]')).toBeVisible({ timeout: 15000 });
   // editing the map there: the tools in a band above the map, which keeps the main area; the whole-map panel stands on the right and does not cover it
   await page.locator('#tabledrawer [data-menubtn]').first().click(); await page.getByRole('button', { name: 'Edit the map' }).click();

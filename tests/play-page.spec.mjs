@@ -61,7 +61,7 @@ test('one bag: a character changed in one window shows in the other', async ({ a
 
 test('one table per device: the other page says where it is and takes it over', async ({ app, page, context }) => {
   await app.open({ query: 'tablenet=loopback&onetable' }); await openTable(page);
-  await start(page).getByRole('button', { name: /Just me/ }).click(); await until(page, () => window.__pdTable.view().ready);
+  await newSolo(page); await until(page, () => window.__pdTable.view().ready);
   await page.evaluate(() => window.__pdTable.submit('g/mode', { pace: 'slow' }));
   const b = await context.newPage(); const errs = []; b.on('pageerror', e => errs.push(String(e))); await b.setViewportSize({ width: 390, height: 700 }); await b.goto(PLAY + '&onetable'); await ready(b);
   const away = b.locator('#tabledrawer [data-away]'); await expect(away).toContainText('open in another window'); await expect(start(b)).toBeHidden();

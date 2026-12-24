@@ -8,7 +8,9 @@ const mkChar = (app, spec) => app.run((pd, s) => { const o = pd.charOps; o.list(
 const char = app => app.run(pd => structuredClone(pd.charOps.list()[0]));
 const logLen = app => app.run(pd => pd.bag.log.length);
 const lastLog = app => app.run(pd => { const e = pd.bag.log.at(-1); return e && { detail: e.detail, total: e.total, label: e.label || e.set, notes: e.notes }; });
-const tapRow = async (page, app, prefix) => { const n = await logLen(app); await page.locator(`.ch-row[data-key^="${prefix}"] .ch-zap`).first().click(); await expect.poll(() => logLen(app)).toBe(n + 1); return lastLog(app); };
+/* the sheet's head has two buttons for each attack; everything else is a row */
+const roller = (page, prefix) => prefix === 'atk:' || prefix === 'dmg:' ? page.locator('.shd-body .atk').first().locator('button').nth(prefix === 'atk:' ? 0 : 1) : page.locator(`.ch-row[data-key^="${prefix}"] .ch-zap`).first();
+const tapRow = async (page, app, prefix) => { const n = await logLen(app); await roller(page, prefix).click(); await expect.poll(() => logLen(app)).toBe(n + 1); return lastLog(app); };
 const active = app => app.run(pd => Object.keys(pd.charOps.list()[0].active || {}));
 
 test('player session: a rogue plays a fight start to finish (switches clear, sneak dice, hurt, rest, level, reload)', async ({ app, page }) => {
@@ -83,7 +85,7 @@ test('player session: a cleric casts, holds concentration, is hit, and the long 
   await page.locator('#chslots .ch-pip:not(.spent)').first().click(); expect(await slots()).toBe(full - 1);   // tap a pip to spend it
   await page.locator('#chslots .ch-pip.spent').first().click(); expect(await slots()).toBe(full);           // tap a spent one to give it back
   // the AC pill agrees with the gear: chain mail 16 + shield 2
-  await expect(page.locator('#chacpill')).toContainText('18');
+  await expect(page.locator('#chf-ac')).toContainText('18');
   // concentration set by hand and cleared again
   await app.run(pd => { const c = pd.charOps.list()[0]; pd.charOps.setConcentration(c.id, 'Bless'); });
   expect(await active(app)).toContain('conc:Bless');
@@ -101,14 +103,14 @@ test('player session: two characters keep their own switches, gear changes move 
   const open = async name => { const t = page.locator('#charlist .ch-t'); if (!(await t.first().innerText().catch(() => '')).includes(name)) { await page.locator('#charlist .ch-pick, #charlist .ch-t').first().click(); } };
   await app.run((pd, id) => pd.showSheet(id), ids[0]); await page.waitForTimeout(200);
   // Aldric: AC 18 (chain 16 + shield 2); unequip the shield and the pill follows without a reload
-  await expect(page.locator('#chacpill')).toContainText('18');
+  await expect(page.locator('#chf-ac')).toContainText('18');
   await app.run((pd, id) => { const c = pd.charOps.find(id), sh = c.items.find(i => i.name === 'Shield'); pd.charOps.editItem(id, sh.id, { equipped: false }); pd.showSheet(id); }, ids[0]);
-  await expect(page.locator('#chacpill')).toContainText('16');
+  await expect(page.locator('#chf-ac')).toContainText('16');
   // a switch on Aldric does not leak to Lyra
   await page.locator('#chsituation [data-sit="adv"]').click(); expect(await app.run((pd, id) => Object.keys(pd.charOps.find(id).active || {}), ids[1])).toEqual([]);
   await app.run((pd, id) => pd.showSheet(id), ids[1]); await page.waitForTimeout(200);
   await expect(page.locator('#chsituation [data-sit="adv"]')).toHaveAttribute('aria-pressed', 'false');
-  await expect(page.locator('#chacpill')).toContainText('12');   // 10 + Dex 2 (unarmored)
+  await expect(page.locator('#chf-ac')).toContainText('12');   // 10 + Dex 2 (unarmored)
   // Lyra drops to 0: death saves appear, healing clears them
   await page.locator('#chhppill').click(); await page.locator('#chamt').fill('17'); await page.getByRole('button', { name: 'Damage', exact: true }).click();
   await expect(page.locator('#chdeath')).toBeVisible();

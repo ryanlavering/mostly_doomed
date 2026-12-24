@@ -1,6 +1,6 @@
 // New game and party (docs/design/first-settling.md, lane B): every path to a new game, a new scene and a changed party, at 390 px; then the screens at 320, 390 and 1280.
 import { test, expect } from './helpers/app.mjs';
-import { until, openSheet, closeSheet } from './helpers/table.mjs';
+import { until, openSheet, closeSheet, ownStorage } from './helpers/table.mjs';
 import { game } from '../src/table/pd-game.js';
 
 const PLAY = '/index.html?tablenet=loopback&libs=local';
@@ -134,7 +134,7 @@ test('at the table: Edit in the party row, the menu, swap, remove, add, random, 
   await member(page, 'Mira').getByRole('button', { name: 'Remove' }).click(); await count(page, 3);
   await party(page).getByRole('button', { name: 'Add from my characters' }).click(); await party(page).locator('[data-pick="Mira"]').getByRole('button', { name: 'Add' }).click(); await count(page, 4);
   // the sheet, and back
-  await member(page, 'Mira').getByRole('button', { name: 'Mira: open the sheet' }).click(); await expect(page.locator('#charpanel')).toBeVisible(); await expect(page.locator('#charback')).toHaveText('Party'); await page.locator('#charback').click(); await expect(party(page)).toBeVisible();
+  await member(page, 'Mira').getByRole('button', { name: 'Mira: open' }).click(); await expect(page.locator('#charpanel')).toBeVisible(); await expect(page.locator('#charback')).toHaveText('Party'); await page.locator('#charback').click(); await expect(party(page)).toBeVisible();
   // make one: left unfinished nobody joins, finished they do
   await party(page).getByRole('button', { name: 'Make one' }).click(); await expect(page.locator('#charback')).toHaveText('Party'); await page.locator('#charback').click(); await expect(party(page).getByRole('alert')).toContainText('nobody was added'); expect((await cards(page)).length).toBe(4);
   await party(page).getByRole('button', { name: 'Make one' }).click(); await expect(page.locator('#charpanel')).toBeVisible();
@@ -213,7 +213,7 @@ test('with friends at the table: New game keeps them; a player changes only thei
   await expect(page.locator('.gt.modal-back')).toContainText('Add players'); await page.locator('.gt.modal-back').getByRole('button', { name: 'Done' }).click(); await expect(party(page)).toBeVisible();
   const meta = await page.evaluate(() => window.__pdTable.meta);
   const b = await context.newPage(); const errs = []; b.on('pageerror', e => errs.push(String(e)));
-  await b.addInitScript(() => { const S = Storage.prototype, m = k => /^(prettydice|game_table|pd\.)/.test(k) ? 'dev2:' + k : k; for (const f of ['getItem', 'setItem', 'removeItem']) { const real = S[f]; S[f] = function (k, ...a) { return real.call(this, this === localStorage ? m(String(k)) : k, ...a); }; } });
+  await ownStorage(b, 'dev2');
   await open(b); await make(b, 'Thorn');
   await b.evaluate(async m => { const t = window.__pdTable; t.meta = m; await t.enter(); }, meta); await until(b, () => window.__pdTable.view().ready); await b.evaluate(() => window.__pdTable.submit('join', { name: 'Ben' }));
   await until(page, () => window.__pdTable.view().members.length === 2);
@@ -247,7 +247,7 @@ test('a second rule set: New game asks, random heroes are of it, others stand la
   await over(page).getByLabel('Rules').selectOption('other'); await over(page).getByRole('button', { name: /Just me/ }).click(); await expect(party(page)).toBeVisible();
   expect(await page.evaluate(() => window.__pdTable.view().game.rules)).toBe('other');
   await party(page).getByRole('button', { name: 'Add from my characters' }).click();
-  await expect(party(page).locator('[data-pick]').last()).toHaveAttribute('data-pick', 'Mira'); await expect(party(page).locator('[data-pick="Mira"]').getByRole('button')).toContainText([/Mira/, 'Add']);
+  await expect(party(page).locator('[data-pick]').last()).toHaveAttribute('data-pick', 'Mira'); await expect(party(page).locator('[data-pick="Mira"]')).toContainText('Mira'); await expect(party(page).locator('[data-pick="Mira"]').getByRole('button')).toHaveText(['', 'Add']);   // the card's own open button, then Add
   await expect(party(page).locator('[data-pick="Mira"]').getByRole('button', { name: 'Add' })).toBeDisabled(); await expect(party(page).locator('[data-pick="Mira"]')).toContainText('This game uses Other rules.');
   await party(page).locator('[data-pick="Gizmo"]').getByRole('button', { name: 'Add' }).click(); await count(page, 1);
   await party(page).getByRole('button', { name: 'Fill the empty places' }).click(); await count(page, 4);

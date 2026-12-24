@@ -183,8 +183,10 @@ test('another rule set: its own facts, no AC, no slots; one this version does no
 
 test('the member\'s card at the table: the sheet where this device holds it, else only the public card', async ({ app, page }) => {
   test.setTimeout(120000); await open(page, '&seed=5');
-  await page.locator('#tabledrawer .startscreen').getByRole('button', { name: /Just me/ }).click();
-  const scene = page.locator('#tabledrawer [data-key="sceneroll"]'); await scene.locator('[data-fill]').click(); await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 4);
+  await page.locator('#tabledrawer .startscreen').getByRole('button', { name: /New game/ }).click(); await page.locator('.gflow').getByRole('button', { name: /Just me/ }).click();
+  const crew = page.locator('#tabledrawer .pscreen'); await crew.locator('[data-fill]').click(); await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 4);
+  await crew.getByRole('button', { name: 'Next: set the scene' }).click();
+  const scene = page.locator('#tabledrawer [data-key="sceneroll"]');
   await scene.locator('[data-rollall]').click(); await scene.locator('[data-begin]').click(); await until(page, () => !!window.__pdTable.view().game.enc);
   const cell = page.locator('#tabledrawer [data-partyrow] [data-mem]').first(), member = page.locator('#tabledrawer [data-member]'), x = page.locator('#tabledrawer .hsheet .sx');
   const cid = (await cell.getAttribute('data-mem')).slice(2);

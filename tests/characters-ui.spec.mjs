@@ -48,14 +48,14 @@ test('the Characters tab: add, edit, see the sheet and the card, and it all surv
   await expect(page.locator('#charlist .ch-row[data-key="save:dex"] .ch-bonus')).toHaveText('+5');
   await expect(page.locator('#charlist .ch-row[data-key="init"] .ch-bonus')).toHaveText('+8');   // v5.0: Alert's +5 is in the number the sheet shows (+3 Dex)
   await expect(page.locator('#charlist .ch-chip.trait')).toHaveText("Alert");
-  await expect(page.locator('#charlist .ch-sheet .ch-q.hp')).toContainText('24 / 24');
+  await expect(page.locator('#charlist #chhppill')).toContainText('24 / 24');
   await page.click('#charlist .ch-back');                                // back to the list: one card with its quick stats
   const card = page.locator('#charlist .ch-card');
-  await expect(card).toHaveCount(1); await expect(card.locator('.cwho b')).toHaveText('Vex'); await expect(card.locator('.cwho small')).toHaveText('Rogue 3');
-  await expect(card).toContainText('24/24');
+  await expect(card).toHaveCount(1); await expect(card.locator('.chc-name')).toHaveText('Vex'); await expect(card.locator('.chc-sub')).toHaveText('Level 3 Rogue');
+  await expect(card).toContainText('24 / 24');
   await page.reload(); await app.ready();
   await app.nav.openChars();
-  await expect(page.locator('#charlist .ch-card .cwho b')).toHaveText('Vex');
+  await expect(page.locator('#charlist .ch-card .chc-name')).toHaveText('Vex');
   /* the id was made when the character was added and stays put when it is renamed */
   const saved = await app.run(pd => pd.bag.characters[0]);
   expect(saved).toMatchObject({ id: 'new-character', name: 'Vex', class: 'Rogue', level: 3, ac: 15, hp: { max: 24, cur: 24 }, hitDie: 8, traits: ['alert'],

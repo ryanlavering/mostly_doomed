@@ -70,7 +70,7 @@ test('round 11: a lightning attack roll carries the applied condition note; leve
   await app.open();
   const id = await page.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); const i = o.create('Mira'); o.edit(i, { class: 'Cleric', hitDie: 8, hp: { max: 10, cur: 10 }, conditions: ['Poisoned'] }); o.addItem(i, { name: 'Mace', type: 'melee', equipped: true }); return i; });
   await app.nav.openChars(); await page.locator(`#charlist [data-id="${id}"]`).click();
-  await page.locator('.ch-row[data-key^="atk:"] .ch-zap').click();
+  await page.locator('.shd-body .atk button').first().click();
   await expect.poll(() => page.evaluate(() => JSON.stringify(window.__pd.bag.log.at(-1)))).toMatch(/Disadvantage: Poisoned/);
   const r = await page.evaluate(i => { const o = window.__pd.charOps; const x = o.levelUp(i, null, null); const c = o.find(i); return { ok: x.ok, level: c.level, xp: c.xp }; }, id);
   expect(r).toEqual({ ok: true, level: 2, xp: 300 });
