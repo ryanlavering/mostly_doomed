@@ -116,7 +116,7 @@ test('by hand: the button under the map looks it over; the find is told and goes
   await until(page, () => window.__pdTable.view().game.map.cells[6 * 14 + 9] === 'D'); const g = await page.evaluate(() => window.__pdTable.view().game); expect(g.feats.find(f => f.id === 'f2').told).toContain('hidden door to the east'); expect(g.feats.find(f => f.id === 'f3').told).toBeUndefined(); expect(await sentAll(page)).not.toContain('CANARY-three');
 });
 test('a tap on one tells what it is; out of reach it offers the walk', async ({ app, page }) => {
-  await altars(app, page, false); await start(page); await page.waitForTimeout(400); const cv = page.locator('#tabledrawer canvas[data-map]'), tap = async (x, y) => { const r = await cv.boundingBox(); await page.mouse.click(r.x + (x + .5) * r.width / 14, r.y + (y + .5) * r.height / 12); };
+  await altars(app, page, false); await start(page); await until(page, () => window.__pdTable.view().game.feats.length === 3); await page.waitForTimeout(200); const cv = page.locator('#tabledrawer canvas[data-map]'), tap = async (x, y) => { const r = await cv.boundingBox(); await page.mouse.click(r.x + (x + .5) * r.width / 14, r.y + (y + .5) * r.height / 12); };
   await tap(7, 3); await expect(page.locator('#tabledrawer')).toContainText('An iron bell: Quiet.'); await expect(page.getByRole('button', { name: 'Walk to it' })).toBeVisible(); await tap(3, 3); await expect(page.locator('#tabledrawer')).toContainText('A cracked altar: Old.'); await expect(page.getByRole('button', { name: 'Look it over' })).toBeVisible();
 });
 test('bots look over what they pass, two at most at each thing, and then go on', async ({ app, page }) => {
