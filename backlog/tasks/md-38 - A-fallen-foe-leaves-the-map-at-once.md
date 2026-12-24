@@ -1,7 +1,7 @@
 ---
 id: MD-38
 title: 'A fallen foe leaves the map at once'
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-24T11:30:00Z'
 labels:

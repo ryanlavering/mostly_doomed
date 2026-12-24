@@ -1,7 +1,7 @@
 ---
 id: MD-6
 title: 'The party moves on by itself when a place has nothing more to give'
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-24T07:00:00Z'
 labels:

@@ -1,7 +1,7 @@
 ---
 id: MD-7
 title: 'Danger slider on the scene card'
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-24T07:00:00Z'
 labels:

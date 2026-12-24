@@ -1,7 +1,7 @@
 ---
 id: MD-35
 title: 'Manual mode: a live checklist of what follows, for the DM'
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-24T09:10:00Z'
 labels:

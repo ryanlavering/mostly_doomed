@@ -1,7 +1,7 @@
 ---
 id: MD-37
 title: 'The open log stands still and shows long texts whole'
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-24T11:00:00Z'
 labels:

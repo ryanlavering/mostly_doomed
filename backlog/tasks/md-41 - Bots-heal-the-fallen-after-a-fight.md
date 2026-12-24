@@ -1,7 +1,7 @@
 ---
 id: MD-41
 title: 'Bots heal the fallen after a fight'
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-24T10:30:00Z'
 labels:

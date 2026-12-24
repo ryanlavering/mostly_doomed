@@ -1,0 +1,17 @@
+---
+id: MD-45
+title: 'Lost in the split: sheet undo, export and import, back to a half-made character'
+status: To Do
+assignee: []
+created_date: '2026-12-24T15:30:00Z'
+labels:
+  - table
+dependencies: []
+ordinal: 45000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+Found by the repository split (docs/specs-dropped.md): no Undo for sheet rolls or casts; no character export or import; no monster pack import; no way to look at the map and come back to a half-typed character; with no map yet, a tracker row can only be shown or hidden from inside Roll the scene.
+<!-- SECTION:DESCRIPTION:END -->

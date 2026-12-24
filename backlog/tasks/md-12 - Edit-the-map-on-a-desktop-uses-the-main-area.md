@@ -1,7 +1,7 @@
 ---
 id: MD-12
 title: 'Edit the map on a desktop uses the main area'
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-24T07:00:00Z'
 labels:

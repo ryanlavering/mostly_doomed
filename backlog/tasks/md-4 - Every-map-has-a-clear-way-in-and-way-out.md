@@ -1,7 +1,7 @@
 ---
 id: MD-4
 title: 'Every map has a clear way in and way out'
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-24T07:00:00Z'
 labels:

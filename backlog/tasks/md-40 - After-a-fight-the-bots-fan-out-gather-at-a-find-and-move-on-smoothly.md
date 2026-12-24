@@ -1,7 +1,7 @@
 ---
 id: MD-40
 title: 'After a fight the bots fan out, gather at a find, and move on smoothly'
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-24T10:30:00Z'
 labels:

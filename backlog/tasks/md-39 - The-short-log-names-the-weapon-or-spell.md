@@ -1,7 +1,7 @@
 ---
 id: MD-39
 title: 'The short log names the weapon or spell'
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-24T11:30:00Z'
 labels:
