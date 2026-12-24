@@ -58,6 +58,7 @@ test('Just me, a Steam Mephit among three of the party: bots roll by themselves,
   await expect.poll(saves).toBe(2); await page.screenshot({ path: 'test-results/shots/burst-390x700.png' });
   await card.getByRole('button', { name: 'Roll save' }).click(); await until(page, () => !window.__pdTable.view().game.tpl.length && !(window.__pdTable.view().game.enc.burst || []).length);
   const told = await page.evaluate(() => window.__pdTable.view().game.events.filter(e => ['save', 'burn'].includes(e.k)).map(e => [e.t, Number.isInteger(e.d)])); expect(told.map(x => x[0]).sort()).toEqual(cids.map(c => 'c:' + c).sort()); expect(told.every(x => x[1]), 'each save says what was rolled').toBe(true);
+  await expect(page.locator('#tabledrawer [data-decide="fight"]')).toContainText('The fight is over', { timeout: 15000 });   // only now, with who is hurt
 });
 
 /** tickBurst against a table that only writes down what is sent. */
