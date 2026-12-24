@@ -81,13 +81,6 @@ test('Just me goes to the scene; Continue shows what is stored and resumes it; a
   const at = await two.evaluate(() => Object.fromEntries(['.hbrand', '.hmap', '.htop', '.hrowslot', '.hlog'].map(s => { const r = document.querySelector('#tabledrawer ' + s).getBoundingClientRect(); return [s, [Math.round(r.left), Math.round(r.width), Math.round(r.height)]]; })));
   expect(at['.hmap'][1]).toBe(900); for (const s of ['.htop', '.hrowslot', '.hlog']) expect(at[s][0], s).toBeGreaterThanOrEqual(900); expect(at['.hlog'][2]).toBeGreaterThan(200);
   await two.screenshot({ path: 'test-results/shots/pd476-desktop-1280x800.png' });
-  // editing the map there: the tools in a band above the map, which keeps the main area; the whole-map panel stands on the right and does not cover it
-  await two.locator('#tabledrawer [data-menubtn]').first().click(); await two.getByRole('button', { name: 'Edit the map' }).click();
-  const area = s => two.locator('#tabledrawer [data-editmap] ' + s).evaluate(e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round); });
-  await expect(two.locator('#tabledrawer [data-editmap]')).toBeVisible(); let [l, t, w, h] = await area('.emap'); expect([l, w]).toEqual([0, 1280]); expect(h).toBeGreaterThan(600); for (const s of ['.etools', '.epal']) { const b = await area(s); expect(b[1] + b[3], s).toBeLessThanOrEqual(t + 1); }
-  await expect.poll(() => two.evaluate(() => { const c = document.querySelector('[data-editmap] canvas').getBoundingClientRect(), b = document.querySelector('[data-editmap] .emap').getBoundingClientRect(); return c.right > b.left + 200 && c.bottom > b.top + 200 && c.left < b.right - 200; })).toBe(true);
-  await two.locator('[data-tool="whole"]').click(); expect(await area('.esheet')).toEqual([900, 0, 380, 800]); await two.screenshot({ path: 'test-results/shots/edit-desktop-1280x800.png' });
-  await two.locator('.esheet [aria-label="Close"]').click(); await two.locator('[data-editmap] .done').click(); await expect(two.locator('#tabledrawer [data-editmap]')).toHaveCount(0);
   await two.locator('#tabledrawer .hbrand').click(); await expect(start(two).getByRole('button', { name: /Continue/ })).toBeVisible();
 });
 
@@ -107,4 +100,18 @@ test('My characters and the sheet; the sheet in Pretty Dice has no new head', as
   await look(page, 'sheet', '#charpanel .cphead, #charpanel .shd');
   await page.locator('#charlist .ch-row.go').first().scrollIntoViewIfNeeded(); await page.screenshot({ path: 'test-results/shots/pd476-sheet-below-390x700.png' });
   await app.open(); await page.evaluate(() => window.__pd.showSheet(window.__pd.bag.characters[1].id)); await expect(page.locator('.ch-sheet').first()).toBeVisible(); await expect(page.locator('.shd')).toHaveCount(0);
+});
+
+// Owner, 2026-12-23: "Edit the map shows all editor controls in the sidebar, not the main area on desktop."
+test('editing the map on a desktop takes the main area', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 }); await page.goto(PLAY + '&seed=5'); await ready(page);
+  await start(page).getByRole('button', { name: /Just me/ }).click(); await roll(page).locator('[data-fill]').click(); await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 4); await page.locator('[data-rollall]').click();
+  await expect(page.locator('[data-begin]')).toBeEnabled({ timeout: 15000 }); await page.locator('[data-begin]').click(); await expect(page.locator('#tabledrawer canvas[data-map]')).toBeVisible({ timeout: 15000 });
+  // editing the map there: the tools in a band above the map, which keeps the main area; the whole-map panel stands on the right and does not cover it
+  await page.locator('#tabledrawer [data-menubtn]').first().click(); await page.getByRole('button', { name: 'Edit the map' }).click();
+  const area = s => page.locator('#tabledrawer [data-editmap] ' + s).evaluate(e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round); });
+  await expect(page.locator('#tabledrawer [data-editmap]')).toBeVisible(); let [l, t, w, h] = await area('.emap'); expect([l, w]).toEqual([0, 1280]); expect(h).toBeGreaterThan(600); for (const s of ['.etools', '.epal']) { const b = await area(s); expect(b[1] + b[3], s).toBeLessThanOrEqual(t + 1); }
+  await expect.poll(() => page.evaluate(() => { const c = document.querySelector('[data-editmap] canvas').getBoundingClientRect(), b = document.querySelector('[data-editmap] .emap').getBoundingClientRect(); return c.right > b.left + 200 && c.bottom > b.top + 200 && c.left < b.right - 200; })).toBe(true);
+  await page.locator('[data-tool="whole"]').click(); expect(await area('.esheet')).toEqual([900, 0, 380, 800]); await page.screenshot({ path: 'test-results/shots/edit-desktop-1280x800.png' });
+  await page.locator('.esheet [aria-label="Close"]').click(); await page.locator('[data-editmap] .done').click(); await expect(page.locator('#tabledrawer [data-editmap]')).toHaveCount(0);
 });
