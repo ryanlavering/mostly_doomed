@@ -24,6 +24,7 @@ export const LAYOUTS = [
 export const TIMES = [
   {id: 'dawn', name: 'Dawn', words: 'at dawn', far: 10}, {id: 'noon', name: 'Noon', words: 'at noon', far: FAR}, {id: 'afternoon', name: 'Afternoon', words: 'in the afternoon', far: FAR},
   {id: 'evening', name: 'Evening', words: 'in the evening', far: 9}, {id: 'night', name: 'Night', words: 'at night', far: 6}, {id: 'moonless', name: 'Moonless night', words: 'on a moonless night', far: 4},
+  {id: 'morning', name: 'Morning', words: 'in the morning', far: FAR},   // not on the die: the clock brings it (clock.js), or a pick by hand
 ];
 export const WEATHERS = [
   {id: 'clear', name: 'Clear', words: 'under a clear sky', far: FAR}, {id: 'clear', name: 'Clear', words: 'under a clear sky', far: FAR}, {id: 'wind', name: 'Wind', words: 'in a hard wind', far: FAR},
@@ -44,11 +45,11 @@ export const PRIZES = [
   {id: 'dagger', name: 'Silvered dagger', the: 'a silvered dagger', loot: 'a silvered dagger'}, {id: 'scroll', name: 'Scroll of Shield', the: 'a sealed scroll', loot: 'a scroll of Shield'},
   {id: 'cup', name: 'Jeweled cup, 100 gp', the: 'a jeweled cup', loot: 'a jeweled cup worth 100 gp'}, {id: 'potions', name: 'Two healing potions', the: 'a padded case', loot: '2 potions of healing'},
 ];
-/** The rows of the card, in order: the die has as many sides as the table has entries. */
+/** The rows of the card, in order: the die has as many sides as the table has entries (Time has one more, Morning). */
 export const TABLES = [
   {id: 'place', name: 'Place', list: PLACES}, {id: 'layout', name: 'Layout', list: LAYOUTS}, {id: 'time', name: 'Time', list: TIMES},
   {id: 'weather', name: 'Weather', list: WEATHERS}, {id: 'trouble', name: 'Trouble', list: TROUBLES}, {id: 'prize', name: 'Prize', list: PRIZES},
-].map(t => ({...t, die: t.list.length}));
+].map(t => ({...t, die: t.id === 'time' ? 6 : t.list.length}));
 export const tableOf = id => TABLES.find(t => t.id === id);
 
 /** The entry for a number; `rolls` = {place: 1..12, ...}. Snow turns into heat where it is hot. */
