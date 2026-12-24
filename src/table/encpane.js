@@ -14,6 +14,7 @@ import { askCheck } from './triespane.js';
 import { askFirst, offWhy } from './allowpane.js';
 import { toughNow, toughBelow, toughMode } from './tough.js';
 import { featuresFor } from '../map/features.js';
+import { prizeOf, anyPrize } from '../map/treasure.js';
 import { ruleOf, bodyRule } from './allow.js';
 import { stanceWords, stanceOf } from './stance.js';
 import { TABLE_CONDS, marksOn } from './conds.js';
@@ -25,7 +26,7 @@ import { sheetName } from './sheetlink.js';
 import { withIcon } from './classicon.js';
 import { unpopulate, mapMonsters, lurkers } from '../map/mappane.js';
 import { endEncounter, startEncounter } from './snapctl.js';
-import { pickMonsters, place, rewardSpot, rewardFor, entrySpots, startSpots, layScene, xpOf, crNum, TOUGH } from '../map/scene.js';
+import { pickMonsters, place, rewardSpot, entrySpots, startSpots, layScene, xpOf, crNum, TOUGH } from '../map/scene.js';
 import { entryFor, tableOf, poolFor, landBound } from '../map/scenetables.js';
 import { setHiddenCaptive, hideInScene, loadMapRecord, reopenMap, lightAt, sightOn, setSight, darken, loadLocal, enterDark, lightWayIn } from '../map/mappane.js';
 import { fits } from '../map/path.js';
@@ -79,12 +80,12 @@ export function populate(t, g, pd, rng = Math.random, scene = null, moved = fals
   const inUse = namesInUse(g, pd.bag.init && pd.bag.init.rows);   // a Goblin 1 the DM placed by hand keeps its name to itself
   picks.forEach((m, i) => { if (!spots[i]) return; counts[m.name] = (counts[m.name] || 0) + 1; const name = nextName(m.name, [...inUse, ...rows.map(r => r.name)]); hidden.push({ key: 'm:' + name, x: spots[i].x, y: spots[i].y, sz: SIZE[m.size] || 1 }); rows.push({ name, total: 0, kind: 'npc', ac: m.ac, hp: { cur: m.hp, max: m.hp } }); });
   const init = pd.bag.init || (pd.bag.init = { round: 1, turn: 0, rows: [] }); init.rows = [...(init.rows || []), ...rows]; try { pd.save(); } catch {}
-  const used = Object.values(g.pos).concat(spots.filter(Boolean)), r = laid ? laid.reward : rewardSpot(map, start, used), what = laid ? entryFor('prize', scene).loot : rewardFor(lv, rng), loot = [];
+  const used = Object.values(g.pos).concat(spots.filter(Boolean)), r = laid ? laid.reward : rewardSpot(map, start, used), rich = { levels: lv, tough: toughNow() }, what = laid ? prizeOf(entryFor('prize', scene).id, rich) : anyPrize(rich, rng), loot = [];
   if (r) loot.push({ id: 'reward', x: r.x, y: r.y, kind: 'loot', label: what });
   const cap = laid ? laid.npc : rng() < 0.5 ? place(map, [{}], start, rng, { taken: used.concat(r ? [r] : []), minFar: 4 })[0] : null;   // sometimes a captive lies unconscious somewhere along the way
   if (cap) { const [nm, fights] = CAPTIVES[Math.floor(rng() * CAPTIVES.length)], as = laid && laid.npc.hurt ? FOUND_AS[1 + Math.floor(rng() * 2)] : FOUND_AS[Math.floor(rng() * FOUND_AS.length)], max = statsOf({ fights }).hp, cur = as[2](max); loot.push({ id: 'captive', x: cap.x, y: cap.y, kind: 'npc', label: `${nm} (${as[1]} captive)`, awake: cur > 0, fights, hp: { cur, max } }); }
-  if (moved) { const had = [...(loadLocal(t).loot || []), ...(g.loot || [])].some(l => l.id === 'reward'); hideInScene(t, { monsters: hidden, loot: r && !had ? [{ id: 'reward', x: r.x, y: r.y, kind: 'loot', label: entryFor('prize', scene).less, moved: true }] : [] }); setSight(true); return ''; }
-  const feats = scene ? featuresFor({ map: real || map, place: entryFor('place', scene).id, rng, danger: DANGER.indexOf(toughMode()) * 5 / (DANGER.length - 1), taken: loot }) : [];   // MD-24: what stands about; what one hides is for this device alone
+  if (moved) { const had = [...(loadLocal(t).loot || []), ...(g.loot || [])].some(l => l.id === 'reward'); hideInScene(t, { monsters: hidden, loot: r && !had ? [{ id: 'reward', x: r.x, y: r.y, kind: 'loot', label: prizeOf(entryFor('prize', scene).id, { ...rich, less: true }), moved: true }] : [] }); setSight(true); return ''; }
+  const feats = scene ? featuresFor({ map: real || map, place: entryFor('place', scene).id, rng, danger: DANGER.indexOf(toughMode()) * 5 / (DANGER.length - 1), taken: loot, ...rich }) : [];   // MD-24: what stands about; what one hides is for this device alone
   hideInScene(t, { monsters: hidden, loot, feats }); setSight(true); darken(t);   // the scene starts dark: the party sees by line of sight
   return `Hid ${rows.length} monster${rows.length === 1 ? '' : 's'} (${Object.entries(counts).map(([n, c]) => c + ' ' + n).join(', ')}); they appear when their cell is revealed.${r ? ` Reward: ${what} at ${r.x},${r.y}, the spot farthest from the party.` : ''}${cap ? ` A captive lies at ${cap.x},${cap.y}.` : ''}`;
 }
@@ -193,7 +194,7 @@ export function renderEnc({ table: t, g, me, isDM, $ }) {
     const pd = host(), hp = hpOf(g, to, pd, me, isDM); if (!pd || !pd.hasPotion || !pd.giveAwayPotion || !hp || hp.cur >= hp.max || ((g.dying || {})[to] || {}).st === 'dead') return null;
     const p = g.pos[to], from = mineTok.find(k => { const q = g.pos[k]; return k !== to && !isOut(g, k) && ((pd.bag || {}).characters || []).some(c => c.id === k.slice(2)) && pd.hasPotion(k.slice(2)) && Math.max(Math.abs(p.x - q.x), Math.abs(p.y - q.y)) <= 1; }); if (!from) return null;
     const say = (text, ev) => isDM ? t.submit('g/elog', { text, ...(ev !== undefined ? { ev } : {}) }) : t.submit('g/roll', { roll: { label: text.slice(0, 60), notation: 'bot', total: 0, faces: [], detail: text.slice(0, 120) } });
-    return $('button', { class: 'small', 'data-give': to, title: `From ${who(from)}, who is next to them`, onclick: () => askFirst(t, { type: 'aid', key: from, text: `${who(from)}: give ${who(to)} a potion` }, () => { if (!(pd.giveAwayPotion(from.slice(2)) || {}).ok) return; const n = rollDice('2d4+2'); healNow(t, t.view().game, from, to, n, pd, `${who(from)} gives ${who(to)} a healing potion`, ` (${n} HP)`, say, isDM); t.emit('state'); }) }, `Potion from ${who(from)}`);
+    return $('button', { class: 'small', 'data-give': to, title: `From ${who(from)}, who is next to them`, onclick: () => askFirst(t, { type: 'aid', key: from, text: `${who(from)}: give ${who(to)} a potion` }, () => { const gave = pd.giveAwayPotion(from.slice(2)) || {}; if (!gave.ok) return; const n = rollDice(gave.dice || '2d4+2'); healNow(t, t.view().game, from, to, n, pd, `${who(from)} gives ${who(to)} a healing potion`, ` (${n} HP)`, say, isDM); t.emit('state'); }) }, `Potion from ${who(from)}`);
   };
   const allyRows = e.phase !== 'combat' ? [] : Object.entries(g.npcs || {}).map(([nk, n]) => {   // rescued captives while the fight goes on (PD-363)
     const act = e.order[e.turn], out = !!e.down[nk], mineAct = mineTok.includes(act), next = !n.by && g.pos[nk] && mineAct && Math.max(Math.abs(g.pos[act].x - g.pos[nk].x), Math.abs(g.pos[act].y - g.pos[nk].y)) <= (g.pos[act].sz || 1);

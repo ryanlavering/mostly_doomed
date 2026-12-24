@@ -279,10 +279,10 @@ function* turnSteps(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, st
       t.submit('g/eact', { key, act: 'bonus' });
       const w = healRoll(((pd.bag && pd.bag.characters) || []).find(c => c.id === key.slice(2)), ((entryOf(g, key) || [0, {}])[1].card || {}).cls, 4, r.level, rng), amt = w.n;
       healNow(t, g, key, s.target, amt, pd, `${name(key)} speaks Healing Word to ${name(s.target)}`, ` for ${amt} (${w.how})`, say, isDM);
-    } else if (s.t === 'give' && pd.giveAwayPotion) {   // a healing potion handed to an ally: 2d4+2
-      if (!(pd.giveAwayPotion(key.slice(2)) || {}).ok) continue;
+    } else if (s.t === 'give' && pd.giveAwayPotion) {   // a healing potion handed to an ally
+      const gave = pd.giveAwayPotion(key.slice(2)) || {}; if (!gave.ok) continue;
       t.submit('g/eact', { key, act: 'action' });
-      healNow(t, g, key, s.target, rollDice('2d4+2', rng), pd, `${name(key)} gives ${name(s.target)} a healing potion`, '', say, isDM);
+      healNow(t, g, key, s.target, rollDice(gave.dice || '2d4+2', rng), pd, `${name(key)} gives ${name(s.target)} a healing potion`, '', say, isDM);
     } else if (s.t === 'endturn') t.submit('g/endturn', {});
   }
   fleeCheck(t, g, key, all || steps, say, isDM);
@@ -440,7 +440,7 @@ function tendFallen(t, g, pd, state, mine, opts, now, rng, isDM) {
   if (best.w.path.length) { s.walks[target] = (s.walks[target] || 0) + 1; s.next = now + 200 * waitK(g); t.submit('g/queue', { key, path: best.w.path }); return true; }
   s.tries[target] = (s.tries[target] || 0) + 1; s.next = now + (opts.exploreAfter ?? 1200) * waitK(g);
   const nm = k => ((entryOf(g, k) || [0, { card: {} }])[1].card || {}).name || 'Someone', say = (n, ev) => (opts.say || (() => {}))(n, false, ev);
-  if (best.t === 'theirs') { if ((pd.giveAwayPotion(target.slice(2)) || {}).ok) healNow(t, g, key, target, rollDice('2d4+2', rng), pd, `${nm(key)} gives ${nm(target)} the potion from their own pack`, '', say, isDM); return true; }
+  if (best.t === 'theirs') { const gave = pd.giveAwayPotion(target.slice(2)) || {}; if (gave.ok) healNow(t, g, key, target, rollDice(gave.dice || '2d4+2', rng), pd, `${nm(key)} gives ${nm(target)} the potion from their own pack`, '', say, isDM); return true; }
   playTurn(t, g, key, pd, { rng, say: opts.say, steps: [{ t: best.t, target }] }); return true;
 }
 /** MD-40: one round of the search after a fight: all go at once. Whatever one of them finds brings the rest there, then they fan out again. */

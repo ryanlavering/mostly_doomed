@@ -84,8 +84,6 @@ export function rewardSpot(map, start, taken = []) {
   for (const [k, n] of dist) { const x = k % map.w, y = Math.floor(k / map.w); if (!plain(map, x, y, 1) || taken.some(t => Math.abs(t.x - x) <= 1 && Math.abs(t.y - y) <= 1)) continue; if (!best || n > best.n) best = {x, y, n}; }
   return best && {x: best.x, y: best.y};
 }
-const LOOT = ['a pouch of 40 gp', 'a potion of healing', 'a silvered dagger', 'a scroll of Shield', 'a jeweled cup worth 100 gp', 'a +1 shield', '2 potions of healing'];
-export const rewardFor = (levels, rng = Math.random) => LOOT[Math.min(LOOT.length - 1, Math.floor(rng() * LOOT.length))];
 
 /** Where the party starts: for each key in turn, the first open, seen cell from the top left that fits a Medium token and is not already taken. Keys with no room are left out. */
 /** Squares around a map's own starting point, nearest first, that can be walked to from it without opening a door. */

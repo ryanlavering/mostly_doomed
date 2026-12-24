@@ -1,7 +1,7 @@
 // MD-24: what stands about in a room: the lists, how many, where they stand, what they hide.
 import { test, expect } from './helpers/app.mjs';
 import * as F from '../src/map/features.js';
-import { PLACES, SIZES, PRIZES, sidesOf } from '../src/map/scenetables.js';
+import { PLACES, SIZES, sidesOf } from '../src/map/scenetables.js';
 import { LAYOUTS, generate, reach } from '../src/map/gen.js';
 import { kindAt } from '../src/map/grid.js';
 import { mulberry32 } from '../src/rand.js';
@@ -34,7 +34,7 @@ test('@quick over all places, layouts and sizes: enough of them, on dry floor on
       if (list.some(g => g !== f && Math.max(Math.abs(g.x - f.x), Math.abs(g.y - f.y)) < 3)) say(`${f.name} too close`); if (f.dc < 10 || f.dc > 15) say(`DC ${f.dc}`);
       if (side.some((c, i) => 'DLO'.includes(c) && !map.secret.includes([[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => `${f.x + a},${f.y + b}`)[i]))) say(`${f.name} before a door`);
       if (fit[row[3]]) fit[row[3]][(row[3] === 'w') === wall ? 0 : 1]++;
-      if (f.hides) { n.hides++; expect(f.hides.text).toBe(row[2]); if (f.hides.loot) { n.loot++; expect(PRIZES.map(p => p.less)).toContain(f.hides.loot); } if (f.hides.door) { n.door++; expect(map.secret).toContain(f.hides.door); } }
+      if (f.hides) { n.hides++; expect(f.hides.text).toBe(row[2]); if (f.hides.loot) { n.loot++; expect(f.hides.loot).toMatch(/^a (pouch of|dagger|silver cup|potion of healing)/); } if (f.hides.door) { n.door++; expect(map.secret).toContain(f.hides.door); } }
     }
   }
   expect(bad.slice(0, 8)).toEqual([]); const mean = l => l.reduce((a, b) => a + b, 0) / l.length;
@@ -132,7 +132,7 @@ test('map editor at 320 px: put one down, rename it, give it a prize, undo; the 
   await V.getByLabel('Thing to put down').selectOption({ label: 'a public well' }); await page.waitForTimeout(400); await tap(5, 9); await expect(V.getByRole('button', { name: 'List (4)' })).toBeVisible(); if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/feat-edit.png` });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true); for (const b of await V.locator('.epal button:visible, .epal select').all()) expect((await b.boundingBox()).height).toBeGreaterThanOrEqual(44);
   await V.getByRole('button', { name: 'Undo edit' }).click(); await expect(V.getByRole('button', { name: 'List (3)' })).toBeVisible(); await V.getByRole('button', { name: 'Redo edit' }).click(); await V.getByRole('button', { name: 'List (4)' }).click();
-  await page.getByLabel('Name: a public well').fill('a wishing well'); await page.getByLabel('Name: a public well').press('Tab'); const p = page.getByLabel(/^Prize: a (public|wishing) well/); await p.fill('CANARY-ring'); await p.press('Tab'); if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/feat-list.png` }); await V.getByRole('button', { name: 'Close' }).click(); await done(page);
+  await page.getByLabel('Name: a public well').fill('a wishing well'); await page.getByLabel('Name: a public well').press('Tab'); const p = page.getByLabel(/^Prize: a (public|wishing) well/); await V.getByRole('button', { name: /^Suggest a prize: a (public|wishing) well/ }).click(); await expect(p).toHaveValue(/^a (pouch|dagger|silver cup|potion)/); await p.fill('CANARY-ring'); await p.press('Tab'); if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/feat-list.png` }); await V.getByRole('button', { name: 'Close' }).click(); await done(page);
   await until(page, () => window.__pdTable.view().game.feats.some(f => f.name === 'a wishing well')); expect(await sentAll(page)).not.toContain('CANARY');
   // renamed and taken away: the board follows
   await editMap(page); await tool(page, 'entry'); await V.getByRole('button', { name: 'Things' }).click(); await page.waitForTimeout(400); await tap(3, 3); await expect(V.getByRole('button', { name: 'List (3)' })).toBeVisible(); await V.getByRole('button', { name: 'List (3)' }).click(); const bell = page.getByLabel('Name: an iron bell'); await bell.fill('a cracked bell'); await bell.press('Tab'); await V.getByRole('button', { name: 'Close' }).click(); await done(page);

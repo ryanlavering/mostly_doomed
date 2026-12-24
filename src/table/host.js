@@ -46,7 +46,7 @@ export const HOST_MEMBERS = {
   castWord:        { group: 'rules',      doc: 'Spend a level-1 slot on Healing Word; returns {ok, level}.' },
   hasPotion:       { group: 'rules',      doc: 'Does the character carry a healing potion.' },
   drinkPotion:     { group: 'rules',      doc: 'Drink the character\'s healing potion; returns {ok, ...}.' },
-  giveAwayPotion:  { group: 'rules',      doc: 'Hand the character\'s potion to an ally; returns {ok}.' },
+  giveAwayPotion:  { group: 'rules',      doc: 'Hand the character\'s potion to an ally; returns {ok, dice}: what it heals.' },
 };
 
 /** The dice app's window.__pd, or undefined before it has booted (or under node). */

@@ -1,7 +1,7 @@
 // The host members about characters, rules and saved maps (PD-475, moved out of main.js): what the table asks of either page.
 // The dice members that differ (throwAttack, throwDice, dropUndo, renderLog) and the sheet on screen (showSheet, newCharacter, playAs) are the page's own.
 import { betterGear, gearWords } from './gear.js';
-import { speedOf, hasSlots, slotsLeft } from './characters.js';
+import { speedOf, hasSlots, slotsLeft, healingDice } from './characters.js';
 import { acOf, speedBonusOf } from './armor.js';
 import { handsView, attacksOf as hookAttacksOf, monsterInfo, saveModOf, resistancesOf, damageTaken, spellAreaOf } from './hooks.js';
 import { spellsOf as spellsReady } from './spellcast.js';
@@ -41,7 +41,7 @@ pd.castHeal=cid=>{ const r=ops().castSpell(cid,1,'Cure Wounds'); return r&&!r.no
 pd.healChar=(cid,n)=>{ const r=ops().hp(cid,'heal',n); return !!(r&&r.ok); };
 const potionOf=cid=>{ const c=ops().find(cid); return c&&(c.items||[]).find(i=>/healing/i.test(i.name)&&!(i.uses===0)); };
 pd.castWord=cid=>{ const r=ops().castSpell(cid,1,'Healing Word'); return r&&!r.none?{ok:true,level:r.level}:{ok:false}; };   // PD-344: a bonus-action heal at range
-pd.giveAwayPotion=cid=>{ const it=potionOf(cid); if(!it||typeof it.uses!=='number'||it.uses<1) return {ok:false}; const c=ops().find(cid), r=ops().edit(cid,{items:c.items.map(i=>i.id===it.id?{...i,uses:i.uses-1}:i)}); save(); return {ok:!!(r&&r.ok)}; };   // a potion handed to someone else: spends a use without healing its owner
+pd.giveAwayPotion=cid=>{ const it=potionOf(cid); if(!it||typeof it.uses!=='number'||it.uses<1) return {ok:false}; const c=ops().find(cid), r=ops().edit(cid,{items:c.items.map(i=>i.id===it.id?{...i,uses:i.uses-1}:i)}); save(); const h=healingDice(it)||{n:2,d:4,mod:2}; return {ok:!!(r&&r.ok),dice:`${h.n}d${h.d}+${h.mod}`}; };   // a potion handed to someone else: spends a use without healing its owner
 pd.hasPotion=cid=>!!potionOf(cid);
 pd.drinkPotion=cid=>{ const it=potionOf(cid); if(!it) return {ok:false}; const r=ops().useItem(cid,it.id); save(); return {ok:!!(r&&r.ok)}; };
 pd.monsterPool=()=>allPacks().flatMap(p=>p.monsters||[]);   // PD-342 E2: every monster record, for scene population

@@ -8,12 +8,16 @@ import { rollAll, moodPart, entryFor } from './scenetables.js';
 import { cleanDc, lockPart, lockStep, LOCK_STEP_KEY } from '../table/locks.js';
 import { entryPart } from './entries.js';
 import { featPart, featuresFor } from './features.js';
+import { anyPrize } from './treasure.js';
+import { toughNow } from '../table/tough.js';
 import { host } from '../table/host.js';
 
 const keep = { size: 10, sample: '', saved: '', askDelete: '', note: '' };
 const blank = n => Object.assign(makeMap(n, n), { unrevealed: [], secret: [], label: '' });
 /** A saved or rolled record as the DM's map: nothing hidden in it yet. */
 const fromRecord = r => ({ ...decode(r.enc), ...featPart(r, decode(r.enc)), unrevealed: r.unrevealed || [], secret: r.secret || [], label: r.name || r.label || '', bg: null, staged: {}, loot: [], hiddenRows: [], ...lockPart(r), ...entryPart(r), ...moodPart(r) });
+/** The party's levels and the danger set on the scene card: what a prize goes by. */
+const rich = t => { const l = Object.values(t.view().game.cards || {}).filter(c => !c.away).map(c => Number(c.card.level) || 1); return { levels: l.length ? l : [1], tough: toughNow() }; };
 export const blankMap = () => blank(10);
 
 /** `ctx`: {$, t, m, redo, close(), say(text), change(fn), swap(next), dark(map, from): the map with only what is seen from there lit} */
@@ -30,7 +34,7 @@ export function wholeSheet(ctx) {
   const all = () => Array.from({ length: m.w * m.h }, (_, i) => (i % m.w) + ',' + Math.floor(i / m.w));
   return { title: 'Whole map', body: [
     $('h3', {}, 'New'), $('div', { class: 'row' }, size, $('button', { onclick: () => { swap(blank(+size.value)); done('New, empty map'); } }, 'New map'),
-      $('button', { onclick: () => { const rolls = rollAll(), r = sceneMap(rolls), mm = fromRecord(r); mm.feats = featuresFor({ map: mm, place: entryFor('place', rolls).id }); swap(r.start ? ctx.dark(mm, r.start) : mm); done(`Rolled: ${r.name}`); } }, 'Roll a scene’s map')),
+      $('button', { onclick: () => { const rolls = rollAll(), r = sceneMap(rolls), mm = fromRecord(r); mm.feats = featuresFor({ map: mm, place: entryFor('place', rolls).id, ...rich(ctx.t) }); swap(r.start ? ctx.dark(mm, r.start) : mm); done(`Rolled: ${r.name}`); } }, 'Roll a scene’s map')),
     $('h3', {}, 'Samples'), $('div', { class: 'row' }, sp, $('button', { 'aria-label': 'Use sample map', onclick: () => { if (!smp) return (keep.note = 'Pick a sample map from the list first.', redo()); keep.note = ''; swap(ctx.dark(sampleMap(smp), smp.start)); done(`${smp.name.replace(/ \(.*\)$/, '')}: dark but for the way in`); } }, 'Use sample')),
     smp ? $('p', { class: 'muted' }, smp.note) : null,
     $('h3', {}, 'Saved'), $('div', { class: 'row' }, sm,
@@ -68,5 +72,6 @@ export function featsSheet(ctx) {
   return { title: 'Things to look over', body: list.length ? list.flatMap(f => { const h = f.hides || {}; return [$('h3', {}, `${f.name} · ${f.x},${f.y}`), line(f, 'Name', f.name, 40, v => put(f, { name: v || 'a thing' })), line(f, 'One sees', f.text, 140, v => put(f, { text: v })),
     line(f, 'It hides', h.text || '', 160, v => put(f, { hides: { ...now(f), text: v } }, true)), line(f, 'Prize', h.loot || '', 60, v => { const { loot: _l, ...rest } = now(f); put(f, { hides: v ? { ...rest, loot: v } : rest }, true); }),
     $('div', { class: 'row' }, $('label', { class: 'muted' }, 'DC to find it ', $('input', { type: 'number', inputmode: 'numeric', min: '5', max: '25', style: 'width:4.5em;min-height:44px', 'aria-label': `DC: ${f.name}`, 'data-keep': `feat:${f.id}:dc`, value: String(f.dc), onchange: e => { const v = Math.max(5, Math.min(25, e.target.value | 0)); e.target.value = String(v); put(f, { dc: v }); } })),
+      $('button', { 'aria-label': `Suggest a prize: ${f.name}`, title: 'By the party\'s level and the danger', onclick: () => { put(f, { hides: { ...now(f), loot: anyPrize({ ...rich(ctx.t), less: true }) } }, true); ctx.redo(); } }, 'Suggest a prize'),
       $('button', { 'aria-label': `Remove ${f.name}`, onclick: () => change(() => { m.feats = (m.feats || []).filter(q => q.id !== f.id); }) }, 'Remove'))]; }) : [$('p', { class: 'muted' }, 'None yet. Pick one, then tap a floor square.')] };
 }

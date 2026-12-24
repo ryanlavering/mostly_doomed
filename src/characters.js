@@ -495,8 +495,10 @@ export function diaryDiff(before, after) {
   if (!add && !del) return { add: '', del: '', text: 'Diary: edited' };
   return { add, del, text: 'Diary:' + (add ? ` "${add}"` : '') + (del ? ` struck "${del}"` : '') };
 }
-/** Healing dice in an item's notes ("Heals 2d4+2 HP") as {n,d,mod}, or null. */
-export function healingDice(item) { const m = item && /\bheals?\s+(\d+)d(\d+)\s*([+-]\s*\d+)?/i.exec(item.notes || ''); return m ? { n: Math.min(+m[1], 50), d: Math.max(+m[2], 1), mod: m[3] ? +m[3].replace(/\s+/g, '') : 0 } : null; }
+/** What the healing potions of the SRD give, by name: for one found with no notes on it. */
+const POTIONS = { '': [2, 2], greater: [4, 4], superior: [8, 8], supreme: [10, 20] };
+/** Healing dice in an item's notes ("Heals 2d4+2 HP"), else those its name stands for (a potion of greater healing), as {n,d,mod}, or null. */
+export function healingDice(item) { const m = item && /\bheals?\s+(\d+)d(\d+)\s*([+-]\s*\d+)?/i.exec(item.notes || ''), nm = String((item && item.name) || ''), p = !m && /potion/i.test(nm) && !/\bheals?\b/i.test(item.notes || '') && /\b(?:(greater|superior|supreme) )?healing\b/i.exec(nm); if (p) { const [n, mod] = POTIONS[(p[1] || '').toLowerCase()]; return { n, d: 4, mod }; } return m ? { n: Math.min(+m[1], 50), d: Math.max(+m[2], 1), mod: m[3] ? +m[3].replace(/\s+/g, '') : 0 } : null; }
 export function useItem(item) { if (!item || item.uses === null || item.uses === undefined) return { error: 'this item is durable' }; if (item.uses <= 0) return { error: 'no uses left' }; return { ok: true, item: { ...item, uses: item.uses - 1 } }; }
 
 /** Traits a species brings with it under the standard rules (PD-142.14.5: Pip typed Halfling and never got Lucky). */

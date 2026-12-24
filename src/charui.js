@@ -248,7 +248,7 @@ export function makeCharOps({ getBag, save, slug, uniqueId, uniqueName }) {
       const c = find(id); const cur = c && (c.items || []).find(i => i.id === itemId); if (!cur) return { ok: false, errors: ['No such item'] };
       const u = useItem(cur); if (u.error) return { ok: false, errors: [u.error] };
       const r = this.edit(id, { items: c.items.map(i => i.id === itemId ? u.item : i) }); if (!r.ok) return r;
-      const hd = healingDice(cur); let heal = null;
+      const hd = find(id).hp && healingDice(cur); let heal = null;   // no hit points on the sheet yet: nothing to heal
       if (hd) { let t = hd.mod; const rolls = []; for (let k = 0; k < hd.n; k++) { const v = 1 + Math.floor(Math.random() * hd.d); rolls.push(v); t += v; } t = Math.max(0, t); const c2 = find(id), from = c2.hp.cur ?? c2.hp.max, r2 = changeHp(c2, 'heal', t); if (!r2.error) { c2.hp = r2.hp; heal = { from, to: r2.hp.cur, total: t, rolls }; } }
       const e = this.event(id, 'item', `Used ${cur.name} (${cur.uses} → ${u.item.uses})` + (heal ? `, healed ${heal.total} (${hd.n}d${hd.d}${hd.mod ? (hd.mod > 0 ? '+' : '') + hd.mod : ''}: ${heal.rolls.join('+')}${hd.mod ? (hd.mod > 0 ? ' +' : ' ') + hd.mod : ''}) → ${heal.to}/${find(id).hp.max}` : ''), { kind: 'use', item: itemId, before: cur.uses, after: u.item.uses, ...(heal ? { heal } : {}) }); return { ok: true, entry: e, item: u.item, ...(heal ? { heal } : {}) };
     },
