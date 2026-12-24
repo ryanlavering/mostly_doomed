@@ -5,11 +5,8 @@ export const until = (page, fn, arg) => page.waitForFunction(fn, arg, { timeout:
 export const fullAuto = page => page.evaluate(() => localStorage.setItem('md.table.decide.' + window.__pdTable.meta.roomId, 'auto'));
 /** The table, mounted as the page's own (the game mounts it at boot; this is what a second caller gets). */
 export async function openTable(page) { await page.evaluate(() => import('/src/table/tablepane.js').then(m => m.toggleTable())); await expect(page.locator('#tabledrawer')).toBeVisible(); }
-/* a second page that shares the first one's storage finds a stored table and waits at the start screen: tap Continue, as its player would */
-export async function continueIn(page) {
-  const cont = page.locator('#tabledrawer [data-start="Continue"]');
-  if (await cont.isVisible()) await cont.click();
-}
+/** Another page of one browser context as another device: what the game stores (characters, the table) is its own. */
+export const ownStorage = (page, tag) => page.addInitScript(tag => { const S = Storage.prototype, m = k => /^(mostlydoomed|md\.|game_table)/.test(k) ? tag + ':' + k : k; for (const f of ['getItem', 'setItem', 'removeItem']) { const real = S[f]; S[f] = function (k, ...a) { return real.call(this, this === localStorage ? m(String(k)) : k, ...a); }; } }, tag);
 export async function twoPlayers(app, page, context) {
   await app.open({ query: 'tablenet=loopback' });
   await page.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); });
@@ -17,13 +14,12 @@ export async function twoPlayers(app, page, context) {
   await page.evaluate(() => window.__pdTable.start('Dana'));   // the DM starts the table
   await until(page, () => window.__pdTable.view().ready);
   const meta = await page.evaluate(() => window.__pdTable.meta);
-  const b = await context.newPage();
+  const b = await context.newPage(); await ownStorage(b, 'dev2');
   await b.goto(page.url()); await b.waitForFunction(() => window.__pd && window.__pd.bag);
   await b.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); const id = o.create('Thorn'); o.edit(id, { hp: { max: 20, cur: 14 }, ac: 16, class: 'Fighter', level: 3 }); localStorage.setItem('md.table.cid', id); });
   await openTable(b);
   await b.evaluate(async m => { const t = window.__pdTable; t.meta = m; await t.enter(); }, meta);
   await until(b, () => window.__pdTable.view().ready);
-  await continueIn(b);
   await b.evaluate(() => window.__pdTable.submit('join', { name: 'Ben' }));
   await until(page, () => window.__pdTable.view().members.length === 2);
   return b;
@@ -31,12 +27,11 @@ export async function twoPlayers(app, page, context) {
 /** A further player page (v5.3c): joins the running table with its own character. */
 export async function extraPlayer(page, context, name, charName) {
   const meta = await page.evaluate(() => window.__pdTable.meta);
-  const c = await context.newPage(); await c.goto(page.url()); await c.waitForFunction(() => window.__pd && window.__pd.bag);
+  const c = await context.newPage(); await ownStorage(c, 'dev-' + name); await c.goto(page.url()); await c.waitForFunction(() => window.__pd && window.__pd.bag);
   await c.evaluate(cn => { const o = window.__pd.charOps; for (const x of [...o.list()]) o.remove(x.id); const id = o.create(cn); o.edit(id, { hp: { max: 12, cur: 12 }, ac: 13, class: 'Rogue', level: 2 }); localStorage.setItem('md.table.cid', id); }, charName);
   await openTable(c);
   await c.evaluate(async m => { const t = window.__pdTable; t.meta = m; await t.enter(); }, meta);
   await until(c, () => window.__pdTable.view().ready);
-  await continueIn(c);
   await c.evaluate(n => window.__pdTable.submit('join', { name: n }), name);
   return c;
 }

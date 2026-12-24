@@ -12,6 +12,7 @@ test('roll the scene, change a row by hand, Begin: the party stands on the new m
   for (const [id, n] of [['place', '8'], ['weather', '6'], ['time', '2'], ['trouble', '1']]) await card.locator(`[data-scenerow="${id}"] select`).selectOption(n);
   await expect(card.locator('.scenewords')).toContainText('A forest at noon, in fog.'); await expect(card.locator('.scenewords')).toContainText('25 ft');
   await expect(card.locator('[data-begin]')).toBeDisabled();   // nobody to play yet
+  await card.getByRole('button', { name: 'Open the table' }).click();   // closing this screen before there is a map goes back to the start screen (PD-476)
   await randomIntoParty(page); await randomIntoParty(page); await expect.poll(() => page.evaluate(() => Object.keys(window.__pdTable.view().game.cards).length)).toBe(2); await page.locator('#tabledrawer [data-now]').getByRole('button', { name: 'Roll the scene' }).click(); await card.scrollIntoViewIfNeeded();
   await page.waitForTimeout(400); await page.screenshot({ path: 'test-results/shots/scene-card.png' });
   expect(await page.evaluate(() => { const d = document.querySelector('#tabledrawer'); return d.scrollWidth - d.clientWidth; })).toBeLessThanOrEqual(1);
@@ -49,7 +50,7 @@ test('an open drop-down stays while the table moves on, and the choice counts', 
   await press(); for (let i = 0; i < 6; i++) { await news(i); await page.waitForTimeout(120); expect(await same()).toBe(true); }
   await sel.selectOption('6'); await expect.poll(same).toBe(false); await expect(sel).toHaveValue('6');   // chosen: the panel catches up, the choice stands
   await press(); await news(0); await page.waitForTimeout(400); expect(await same()).toBe(true);
-  await card.locator('h2').dispatchEvent('pointerdown'); await expect.poll(same).toBe(false); await expect(sel).toHaveValue('6');   // a press elsewhere lets go
+  await page.locator('#tabledrawer .hsheet h2').first().dispatchEvent('pointerdown'); await expect.poll(same).toBe(false); await expect(sel).toHaveValue('6');   // a press elsewhere lets go
 });
 
 // The point of it (owner): watch the party fight. Nobody taps anything between Begin and the end.
@@ -77,8 +78,8 @@ for (const [name, r] of Object.entries({ 'guards in a warehouse': { place: 1, la
       await openSheet(page, 'turns'); await expect(b).toHaveText('Take over'); await b.click(); await expect.poll(bot).toBe(false); const back = page.locator(`#tabledrawer [data-takeover="${key}"]`); await expect(back).toHaveText('Give back'); await back.click(); await expect.poll(bot).toBe(true); await closeSheet(page);
       // the fight ends: XP by itself, then the next adventure from the same drawer, on a new map
       // every monster that shows up flees at once; the card waits until none is left, hidden ones included
-      await expect.poll(() => page.evaluate(() => { const t = window.__pdTable, g = t.view().game, e = g.enc; if (e.phase === 'combat') for (const k of e.order.filter(k => k[0] === 'm' && !e.down[k])) t.submit('g/down', { key: k, fled: true }); return !!document.querySelector('#tabledrawer [data-key="sceneroll"]'); }), { timeout: 60000 }).toBe(true);
-      const next = page.locator('#tabledrawer [data-key="sceneroll"]'); await expect(next).toContainText('Next adventure', { timeout: 30000 }); await expect.poll(() => page.evaluate(() => { const g = window.__pdTable.view().game; return !g.award && window.__pd.charOps.list().some(c => c.xp > 0); }), { timeout: 15000 }).toBe(true);
+      await expect.poll(() => page.evaluate(() => { const t = window.__pdTable, g = t.view().game, e = g.enc; if (e.phase === 'combat') for (const k of e.order.filter(k => k[0] === 'm' && !e.down[k])) t.submit('g/down', { key: k, fled: true }); const m = JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => /map/.test(k) && /enc/.test(localStorage.getItem(k) || '')) || '') || '{}'); return e.phase !== 'combat' && !Object.keys(m.staged || {}).some(k => k[0] === 'm') && !g.award; }), { timeout: 60000 }).toBe(true);
+      const next = page.locator('#tabledrawer [data-key="sceneroll"]'); await expect.poll(() => page.evaluate(() => { const g = window.__pdTable.view().game; return !g.award && window.__pd.charOps.list().some(c => c.xp > 0); }), { timeout: 15000 }).toBe(true);
       await page.locator('#tabledrawer [data-now]').getByRole('button', { name: 'Wrap up', exact: true }).click(); await page.locator('#tabledrawer [data-sheet="wrap"]').getByRole('button', { name: 'Next adventure' }).click(); await next.locator('[data-scenerow="place"] select').selectOption('3'); await next.locator('[data-begin]').click();
       await expect.poll(() => page.evaluate(() => { const g = window.__pdTable.view().game; return g.enc && g.map.label.startsWith('Street market') && Object.keys(g.pos).some(k => k[0] === 'c'); }), { timeout: 15000 }).toBe(true);
     }

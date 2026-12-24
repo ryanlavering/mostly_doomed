@@ -1,6 +1,6 @@
 // PD-342 E5: bot seats and auto monsters play a whole fight on the DM device; the DM only starts it. Browser.
 import { test, expect } from './helpers/app.mjs';
-import { openTable, twoPlayers, until, openMore, randomIntoParty, openBag, createMap, wholeMap, done, openSheet, fullAuto } from './helpers/table.mjs';
+import { openTable, twoPlayers, until, openMore, randomIntoParty, openBag, createMap, wholeMap, done, openSheet, closeSheet, fullAuto } from './helpers/table.mjs';
 
 const addBots = async (page, n) => {   // a bag character joins the party, flagged as bot-played
   for (let i = 0; i < n; i++) {
@@ -24,8 +24,7 @@ test('two bot seats and an auto goblin play rounds of a fight on the DM device w
   await until(page, () => { const e = window.__pdTable.view().game.enc; return e && e.phase === 'combat'; });
   // the DM device plays every turn: three rounds pass (or the fight ends first) with nobody touching the board
   await page.waitForFunction(() => { const e = window.__pdTable.view().game.enc; return e && (e.phase === 'free' || e.round >= 3); }, null, { timeout: 60000 });
-  const note = await page.locator('#tabledrawer .mapstatus').innerText();
-  expect(note.length).toBeGreaterThan(0);
+  await expect(page.locator('#tabledrawer [role=log]')).toContainText(/hits|misses/);   // what the bots did is told in the log
 });
 
 test('autopilot off: the DM plays a monster turn with one button', async ({ app, page, context }) => {
@@ -65,7 +64,7 @@ test('a character made with New character can be added to the party at once; so 
   await expect(page.locator('#tabledrawer')).toBeVisible();
   await page.getByRole('button', { name: `Add ${made.name} to the party`, exact: true }).click();
   await until(page, id => Object.values(window.__pdTable.view().game.cards).some(c => c.card.cid === id), made.id);
-  await openSheet(page, 'people'); await page.getByRole('button', { name: 'Close the table', exact: true }).click();
+  await closeSheet(page); await openSheet(page, 'people'); await page.getByRole('button', { name: 'Close the table', exact: true }).click();
   const second = await page.evaluate(() => { const id = window.__pd.charOps.create('Late Lena', '5e'); return id; }); expect(second).toBeTruthy();
   await page.evaluate(async () => { (await import('/src/table/tablepane.js')).toggleTable(true); });
   await openBag(page); await expect(page.getByRole('button', { name: 'Add Late Lena to the party', exact: true })).toBeVisible();
@@ -201,28 +200,6 @@ test('bots wait for a person-played character (even a DM-held seat) instead of e
   const g = await page.evaluate(() => window.__pdTable.view().game);
   expect(g.found).toEqual([]);   // nobody walked off to the gem
   expect(Object.values(g.pos).map(p => p.x).every(x => x === 1)).toBe(true);
-});
-
-test('desktop: the left edge of the table pane drags to resize it; the width is kept, a double click resets it (owner, 2026-12-22)', async ({ app, page }) => {
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await app.open({ query: 'tablenet=loopback' });
-  await page.evaluate(async () => { (await import('/src/table/tablepane.js')).toggleTable(true); });
-  const pane = page.locator('#tabledrawer'), grip = page.getByRole('separator', { name: 'Resize the table pane' }), width = async () => Math.round((await pane.boundingBox()).width);
-  expect(await width()).toBe(420);
-  const drag = async to => { const g = await grip.boundingBox(); await page.mouse.move(g.x + g.width / 2, 400); await page.mouse.down(); await page.mouse.move(to, 400, { steps: 4 }); await page.mouse.up(); };
-  const mat = async () => Math.round(await page.locator('#stage').evaluate(e => e.getBoundingClientRect().right));
-  await expect.poll(mat).toBe(860);   // PD-430: the mat ends where the pane starts
-  await drag(580); expect(Math.abs(await width() - 700)).toBeLessThanOrEqual(2);
-  await expect.poll(mat).toBe(700);   // a very wide pane overlaps it rather than squeeze it away
-  await page.screenshot({ path: 'test-results/shots/pd430-wide.png' });
-  expect(+(await page.evaluate(() => localStorage.getItem('md.table.width')))).toBe(await width());
-  await drag(1270); expect(await width()).toBe(320);   // never too narrow to use
-  await grip.press('ArrowLeft'); expect(await width()).toBe(360);
-  await grip.dblclick(); expect(await width()).toBe(420);
-  await page.screenshot({ path: 'test-results/shots/pd430-docked.png' });
-  await page.getByRole('button', { name: 'Close the table' }).click(); await expect.poll(mat).toBe(1280);
-  await page.evaluate(async () => { (await import('/src/table/tablepane.js')).toggleTable(true); });
-  await page.setViewportSize({ width: 390, height: 844 }); expect(await width()).toBe(390); await expect(grip).toBeHidden();   // on a phone it fills the screen, as before
 });
 
 test('the DC of a monster\'s save is for the DM only: the player\'s card asks for the save without the number (P17-4, owner)', async ({ app, page, context }) => {

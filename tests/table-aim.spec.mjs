@@ -21,7 +21,7 @@ async function solo(app, page, size = [390, 700]) {
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 }); await randomIntoParty(page); await createMap(page);
   await until(page, () => !!window.__pdTable.view().game.map);
   const cid = await page.evaluate(() => Object.values(window.__pdTable.view().game.cards).find(c => !c.away).card.cid);
-  await page.evaluate(c => { const pd = window.__pd, o = pd.charOps; o.edit(c, { class: 'Fighter', stats: { ...o.find(c).stats, str: { base: 16 } }, items: [], hp: { max: 30, cur: 30 } }); o.addItem(c, { name: 'Mace', type: 'melee', equipped: true });
+  await page.evaluate(c => { const pd = window.__pd, o = pd.charOps; o.edit(c, { class: 'Fighter', species: 'Human', stats: { ...o.find(c).stats, str: { base: 16 } }, items: [], spells: [], hp: { max: 30, cur: 30 } }); o.addItem(c, { name: 'Mace', type: 'melee', equipped: true });
     pd.bag.init = { round: 1, turn: 0, rows: ['Orc 1', 'Lurker'].map(name => ({ name, kind: 'npc', total: 0, ac: 1, hp: { cur: 90, max: 90 } })) }; pd.save(); window.__pdTable.emit('state'); }, cid);
   return { cid, key: 'c:' + cid };
 }
