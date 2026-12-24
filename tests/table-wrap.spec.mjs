@@ -1,15 +1,15 @@
 // PD-465: after a fight: Wrap up and Explore on. Wrap up is one sheet: who made it, XP, level up, keep a stranger, a rest, the next adventure.
 import { test, expect } from './helpers/app.mjs';
-import { twoPlayers, createMap, randomIntoParty, until, closeSheet } from './helpers/table.mjs';
+import { openTable, twoPlayers, createMap, randomIntoParty, until, closeSheet } from './helpers/table.mjs';
 
 const btns = p => p.locator('#tabledrawer [data-now] .abtns button');
 const sideways = p => p.evaluate(() => { const d = document.querySelector('#tabledrawer'); return Math.max(d.scrollWidth - d.clientWidth, document.documentElement.scrollWidth - innerWidth); });
 
 test('Just me after a fight: Wrap up holds XP, level up, the stranger, rest and the next adventure; Explore on puts it away', async ({ app, page }) => {
   test.setTimeout(150000); await page.setViewportSize({ width: 390, height: 700 }); await app.open({ query: 'tablenet=loopback&seed=11' });
-  await page.evaluate(() => { localStorage.setItem('pd.table.newbot', '0'); localStorage.setItem('pd.table.automon', '0'); });
-  await app.nav.toPlay(); await page.click('#partybtn'); await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
-  await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 }); await page.evaluate(() => localStorage.setItem('pd.table.decide.' + window.__pdTable.meta.roomId, 'auto'));
+  await page.evaluate(() => { localStorage.setItem('md.table.newbot', '0'); localStorage.setItem('md.table.automon', '0'); });
+  await openTable(page); await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
+  await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 }); await page.evaluate(() => localStorage.setItem('md.table.decide.' + window.__pdTable.meta.roomId, 'auto'));
   await randomIntoParty(page); await createMap(page); await until(page, () => !!window.__pdTable.view().game.map);
   const cid = await page.evaluate(() => Object.values(window.__pdTable.view().game.cards).find(x => !x.away).card.cid);
   await page.evaluate(c => { const t = window.__pdTable, pd = window.__pd; pd.charOps.edit(c, { level: 1, xp: 290, temporary: { room: t.meta.roomId, since: 0 } }); pd.save();

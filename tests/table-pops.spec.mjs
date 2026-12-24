@@ -16,7 +16,7 @@ test('@quick the badge grows with the token, within what can be read', () => { e
 
 test('damage to a monster and healing of a character pop over their tokens for DM and player', async ({ app, page, context }) => {
   const b = await twoPlayers(app, page, context); for (const p of [page, b]) await p.setViewportSize({ width: 1280, height: 1400 });   // the map and the fight list both in view
-  await page.evaluate(() => localStorage.setItem('pd.table.automon', '0'));
+  await page.evaluate(() => localStorage.setItem('md.table.automon', '0'));
   await createMap(page); await until(b, () => !!window.__pdTable.view().game.map);
   await page.evaluate(() => { const t = window.__pdTable, pd = window.__pd; pd.bag.init = { round: 1, turn: 0, rows: [{ name: 'Orc 1', kind: 'npc', total: 0, ac: 12, hp: { cur: 15, max: 15 } }] }; pd.save(); t.submit('g/place', { key: 'c:thorn', x: 1, y: 1 }); t.submit('g/enc', {}); t.submit('g/place', { key: 'm:Orc 1', x: 4, y: 2 }); });
   await until(page, () => (window.__pdTable.view().game.enc || {}).phase === 'combat'); await expect(page.locator('.hpop')).toHaveCount(0);
@@ -38,7 +38,7 @@ test('damage to a monster and healing of a character pop over their tokens for D
 });
 
 test('a number never pops over an open screen; with the map in view it does', async ({ app, page, context }) => {
-  await page.setViewportSize({ width: 390, height: 700 }); await twoPlayers(app, page, context); await page.evaluate(() => localStorage.setItem('pd.table.automon', '0')); await createMap(page);
+  await page.setViewportSize({ width: 390, height: 700 }); await twoPlayers(app, page, context); await page.evaluate(() => localStorage.setItem('md.table.automon', '0')); await createMap(page);
   await page.evaluate(() => { const t = window.__pdTable, pd = window.__pd; pd.bag.init = { round: 1, turn: 0, rows: [{ name: 'Orc 1', kind: 'npc', total: 0, ac: 12, hp: { cur: 15, max: 15 } }] }; pd.save(); t.submit('g/place', { key: 'c:thorn', x: 1, y: 1 }); t.submit('g/enc', {}); t.submit('g/place', { key: 'm:Orc 1', x: 4, y: 8 }); });
   await until(page, () => (window.__pdTable.view().game.enc || {}).phase === 'combat'); await page.waitForTimeout(700);   // the table notes the hit points it starts from
   await page.evaluate(() => { window.__pops = []; new MutationObserver(l => l.forEach(m => m.addedNodes.forEach(n => n.classList && n.classList.contains('hpop') && window.__pops.push(n.textContent)))).observe(document.body, { childList: true }); });

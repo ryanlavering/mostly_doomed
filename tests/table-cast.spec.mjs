@@ -1,6 +1,6 @@
 // PD-465: one tap on Cast for a spell with an area: the slot, the damage once, the monsters' saves, full, half or none applied, the log. A person rolls their own save.
 import { test, expect } from './helpers/app.mjs';
-import { twoPlayers, extraPlayer, until, createMap, randomIntoParty, placeAt, on, openSheet, closeSheet } from './helpers/table.mjs';
+import { openTable, twoPlayers, extraPlayer, until, createMap, randomIntoParty, placeAt, on, openSheet, closeSheet } from './helpers/table.mjs';
 import { game } from '../src/table/pd-game.js';
 import { encode, makeMap } from '../src/map/grid.js';
 import { tickCast } from '../src/table/castrun.js';
@@ -82,8 +82,8 @@ test('a player casts: the monsters are done at once, the other player rolls thei
 
 test('Just me: one tap casts and applies; Undo takes back the damage and the slot; nothing is left to tap', async ({ app, page }) => {
   test.setTimeout(150000); await page.setViewportSize({ width: 390, height: 700 }); await app.open({ query: 'tablenet=loopback&seed=11' });
-  await page.evaluate(() => { localStorage.setItem('pd.table.newbot', '0'); localStorage.setItem('pd.table.automon', '0'); });
-  await app.nav.toPlay(); await page.click('#partybtn'); await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
+  await page.evaluate(() => { localStorage.setItem('md.table.newbot', '0'); localStorage.setItem('md.table.automon', '0'); });
+  await openTable(page); await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 }); await randomIntoParty(page); await createMap(page); await until(page, () => !!window.__pdTable.view().game.map);
   const cid = await page.evaluate(() => Object.values(window.__pdTable.view().game.cards).find(x => !x.away).card.cid);
   await page.evaluate(wizard, cid);

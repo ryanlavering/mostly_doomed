@@ -1,6 +1,6 @@
 // PD-459: the structured log under the board: one line per event, nothing in it that players may not know, and a box that never moves the board.
 import { test, expect } from './helpers/app.mjs';
-import { randomIntoParty } from './helpers/table.mjs';
+import { openTable, randomIntoParty } from './helpers/table.mjs';
 import { game } from '../src/table/pd-game.js';
 import { encode, makeMap } from '../src/map/grid.js';
 import { KINDS, EVENTS_MAX, cleanEvent, tell, lineText, lineNumber, sideOf, shownEvents } from '../src/table/events.js';
@@ -88,7 +88,7 @@ test('@quick a whole fight with a hidden monster: nothing a player receives tell
 for (const [w, h] of [[390, 700], [320, 640], [1280, 800]])
   test(`a fight's log at ${w}x${h}: under the board, a fixed height, colours, numbers, and the dice one tap away`, async ({ app, page }) => {
     test.setTimeout(90000); const errs = []; page.on('pageerror', e => errs.push(String(e)));
-    await page.setViewportSize({ width: w, height: h }); await app.open({ query: 'tablenet=loopback' }); await app.nav.toPlay(); await page.click('#partybtn');
+    await page.setViewportSize({ width: w, height: h }); await app.open({ query: 'tablenet=loopback' }); await openTable(page);
     await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
     const card = page.locator('#tabledrawer [data-key="sceneroll"]');
     for (let i = 0; i < 2; i++) { await randomIntoParty(page); await expect.poll(() => page.evaluate(() => Object.keys(window.__pdTable.view().game.cards).length)).toBe(i + 1); }
@@ -123,7 +123,7 @@ for (const [w, h] of [[390, 700], [320, 640], [1280, 800]])
 
 test('watching bots fight fills the log with hits, and the DM alone reads armour and HP', async ({ app, page }) => {
   test.setTimeout(120000); const errs = []; page.on('pageerror', e => errs.push(String(e)));
-  await page.setViewportSize({ width: 390, height: 700 }); await app.open({ query: 'tablenet=loopback' }); await app.nav.toPlay(); await page.click('#partybtn');
+  await page.setViewportSize({ width: 390, height: 700 }); await app.open({ query: 'tablenet=loopback' }); await openTable(page);
   await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
   const card = page.locator('#tabledrawer [data-key="sceneroll"]');
   for (let i = 0; i < 3; i++) { await randomIntoParty(page); await expect.poll(() => page.evaluate(() => Object.keys(window.__pdTable.view().game.cards).length)).toBe(i + 1); }
@@ -133,7 +133,7 @@ test('watching bots fight fills the log with hits, and the DM alone reads armour
   for (const [id, v] of Object.entries({ place: 1, layout: 4, time: 2, weather: 1, trouble: 2, prize: 1 })) await card.locator(`[data-scenerow="${id}"] select`).selectOption(String(v));
   await card.locator('[data-begin]').click();
   await expect.poll(() => page.evaluate(() => (window.__pdTable.view().game.events || []).filter(e => ['hit', 'shot', 'crit', 'miss'].includes(e.k)).length), { timeout: 90000 }).toBeGreaterThanOrEqual(4);
-  const s = await page.evaluate(() => ({ events: window.__pdTable.view().game.events, notes: Object.entries(localStorage).filter(([k]) => k.startsWith('pd.table.dmnote.')).map(([, v]) => v).join() }));
+  const s = await page.evaluate(() => ({ events: window.__pdTable.view().game.events, notes: Object.entries(localStorage).filter(([k]) => k.startsWith('md.table.dmnote.')).map(([, v]) => v).join() }));
   expect(JSON.stringify(s.events)).not.toMatch(/\bDC\b|\bAC\b|\bHP\b|Armour/); expect(s.notes).toMatch(/Armour \d+\./);
   await expect(page.locator('#tabledrawer [data-log] .ev').first()).toBeVisible(); await page.locator('#tabledrawer [data-log]').evaluate(e => e.scrollIntoView({ block: 'end' })); await page.waitForTimeout(500); await page.screenshot({ path: 'test-results/shots/log-watch-390x700.png' });
   expect(errs).toEqual([]);

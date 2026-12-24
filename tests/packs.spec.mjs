@@ -40,7 +40,7 @@ test('@quick user packs persist in storage, cannot shadow a built-in id, and are
   const mem = new Map(), st = { getItem: k => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) }, pack = P.normalizePack(good).pack;
   expect(P.saveUserPack(st, pack, ['srd-5.1']).ok).toBe(true); expect(P.loadUserPacks(st).map(p => p.id)).toEqual(['my-pack']);
   expect(P.saveUserPack(st, { ...pack, id: 'srd-5.1' }, ['srd-5.1']).error).toMatch(/built-in/);
-  expect(P.removeUserPack(st, 'my-pack')).toEqual([]); st.setItem('prettydice.packs', 'not json'); expect(P.loadUserPacks(st)).toEqual([]);
+  expect(P.removeUserPack(st, 'my-pack')).toEqual([]); st.setItem('mostlydoomed.packs', 'not json'); expect(P.loadUserPacks(st)).toEqual([]);
 });
 
 utest('tracker: search a pack, pick Goblin, add three; the row remembers its source and rolls its attacks', async ({ app, page }) => {

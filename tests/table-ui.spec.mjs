@@ -1,18 +1,18 @@
 // v5.1b: the Party drawer on two pages of one browser over the loopback net: DM tracker projection, party cards, roll feed, request inbox, privacy. Screenshots go to test-results for owner review.
 import { test, expect } from './helpers/app.mjs';
-import { createMap, openMore, ink, editView, openSheet, closeSheet } from './helpers/table.mjs';
+import { openTable, createMap, openMore, ink, editView, openSheet, closeSheet } from './helpers/table.mjs';
 const until = (page, fn, arg) => page.waitForFunction(fn, arg, { timeout: 8000 });
 
 async function twoPlayers(app, page, context) {
   await app.open({ query: 'tablenet=loopback' });
   await page.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); });
-  await app.nav.toPlay(); await page.click('#partybtn'); await expect(page.locator('#tabledrawer')).toBeVisible();
+  await openTable(page);
   await page.evaluate(() => window.__pdTable.start('Dana'));   // the DM starts the table
   await until(page, () => window.__pdTable.view().ready);
   const meta = await page.evaluate(() => window.__pdTable.meta);
   const b = await context.newPage();
   await b.goto(page.url()); await b.waitForFunction(() => window.__pd && window.__pd.bag);
-  await b.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); const id = o.create('Thorn'); o.edit(id, { hp: { max: 20, cur: 14 }, ac: 16, class: 'Fighter', level: 3 }); localStorage.setItem('pd.table.cid', id); });
+  await b.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); const id = o.create('Thorn'); o.edit(id, { hp: { max: 20, cur: 14 }, ac: 16, class: 'Fighter', level: 3 }); localStorage.setItem('md.table.cid', id); });
   await b.evaluate(() => import('/src/table/tablepane.js').then(m => m.toggleTable()));
   await b.evaluate(async m => { const t = window.__pdTable; t.meta = m; await t.enter(); }, meta);
   await until(b, () => window.__pdTable.view().ready);
@@ -91,7 +91,7 @@ test('invite link never uses localhost when a LAN address is set; the drawer ask
       m.inviteBase({ ...loc, hostname: '192.168.1.5', origin: 'http://192.168.1.5:8123' }, '10.0.0.1:1')];
   });
   expect(r).toEqual(['http://192.168.1.20:8123/index.html', 'http://192.168.1.20:8123/index.html', 'http://localhost:8123/index.html', 'http://localhost:8123/index.html', 'http://192.168.1.5:8123/index.html']);
-  await app.nav.toPlay(); await page.click('#partybtn');
+  await openTable(page);
   const box = page.locator('#tabledrawer .lanbox input'); await expect(box).toBeVisible();
   await box.fill('192.168.1.20:8123'); await box.dispatchEvent('change');
   expect(await page.evaluate(() => window.__pdTable.base)).toBe('http://192.168.1.20:8123' + new URL(page.url()).pathname);
@@ -100,7 +100,7 @@ test('invite link never uses localhost when a LAN address is set; the drawer ask
 // playtest run 10 P1: a monster row added to the tracker before its token must not be published
 test('monster rows stay private until the token stands visible; New map keeps the chosen size; scroll survives re-render', async ({ app, page }) => {
   await app.open({ query: 'tablenet=loopback' });
-  await app.nav.toPlay(); await page.click('#partybtn'); await expect(page.locator('#tabledrawer')).toBeVisible();
+  await openTable(page);
   await page.evaluate(() => window.__pdTable.start('Dana'));
   await page.waitForFunction(() => window.__pdTable.view().ready);
   await page.evaluate(() => { window.__pd.bag.init = { round: 1, turn: 0, rows: [{ name: 'Troll', total: 12, kind: 'monster', hp: { cur: 40, max: 40 }, ac: 15 }] }; });
@@ -136,7 +136,7 @@ test('monster rows stay private until the token stands visible; New map keeps th
 test('with a paint tool on, a two-finger drag pans the board and does not paint (run 10 P2)', async ({ app, page }) => {
   await app.open({ query: 'tablenet=loopback' });
   await page.setViewportSize({ width: 390, height: 780 });
-  await app.nav.toPlay(); await page.click('#partybtn'); await expect(page.locator('#tabledrawer')).toBeVisible();
+  await openTable(page);
   await page.evaluate(() => window.__pdTable.start('Dana'));
   await page.waitForFunction(() => window.__pdTable.view().ready);
   await createMap(page, '20');
@@ -160,7 +160,7 @@ test('with a paint tool on, a two-finger drag pans the board and does not paint 
 });
 
 test('a button being pressed survives a redraw: the click still lands, and the redraw follows (found by table-attack-ui, 2026-12-22)', async ({ app, page }) => {
-  await app.open({ query: 'tablenet=loopback' }); await app.nav.toPlay(); await page.click('#partybtn'); await expect(page.locator('#tabledrawer')).toBeVisible(); await page.waitForFunction(() => !!window.__pdTable); await page.evaluate(() => window.__pdTable.start('Dana')); await page.waitForFunction(() => window.__pdTable.view().ready);
+  await app.open({ query: 'tablenet=loopback' }); await openTable(page); await page.waitForFunction(() => !!window.__pdTable); await page.evaluate(() => window.__pdTable.start('Dana')); await page.waitForFunction(() => window.__pdTable.view().ready);
   const b = page.getByRole('button', { name: 'Build a map' }); await expect(async () => { await b.scrollIntoViewIfNeeded({ timeout: 1000 }); }).toPass({ timeout: 5000 }); await page.waitForTimeout(300); let r; await expect(async () => { r = await b.boundingBox(); expect(r).not.toBeNull(); }).toPass({ timeout: 5000 });
   await page.mouse.move(r.x + r.width / 2, r.y + r.height / 2); await page.mouse.down(); await page.evaluate(() => { window.__pdTable.submit('g/mode', { pace: 'slow' }); window.__pdTable.emit('state'); }); await page.waitForTimeout(250); await page.mouse.up();
   await expect(editView(page)).toBeVisible({ timeout: 5000 }); await expect(page.locator('#tabledrawer canvas[data-map]')).toBeVisible();

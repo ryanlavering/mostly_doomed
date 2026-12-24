@@ -1,4 +1,4 @@
-import { createMap as buildMap } from '../helpers/table.mjs';
+import { openTable, createMap as buildMap } from '../helpers/table.mjs';
 // Shared setup for playtest repro scripts. No Pretty Dice imports beyond the page globals (window.__pd, window.__pdTable), so the shape can move to a game_table testkit later.
 export const until = (page, fn, arg) => page.waitForFunction(fn, arg, { timeout: 8000 });
 
@@ -6,7 +6,7 @@ export const until = (page, fn, arg) => page.waitForFunction(fn, arg, { timeout:
 export async function startTable(app, page, { name = 'Dana', phone = false } = {}) {
   if (phone) await page.setViewportSize({ width: 390, height: 844 });
   await app.open({ query: 'tablenet=loopback' });
-  await app.nav.toPlay(); await page.click('#partybtn');
+  await openTable(page);
   await page.locator('#tabledrawer').waitFor({ state: 'visible' });
   await page.evaluate(n => window.__pdTable.start(n), name);
   await until(page, () => window.__pdTable.view().ready);

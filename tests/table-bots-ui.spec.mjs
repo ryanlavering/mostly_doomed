@@ -1,6 +1,6 @@
 // PD-342 E5: bot seats and auto monsters play a whole fight on the DM device; the DM only starts it. Browser.
 import { test, expect } from './helpers/app.mjs';
-import { twoPlayers, until, openMore, randomIntoParty, openBag, createMap, wholeMap, done, openSheet, fullAuto } from './helpers/table.mjs';
+import { openTable, twoPlayers, until, openMore, randomIntoParty, openBag, createMap, wholeMap, done, openSheet, fullAuto } from './helpers/table.mjs';
 
 const addBots = async (page, n) => {   // a bag character joins the party, flagged as bot-played
   for (let i = 0; i < n; i++) {
@@ -12,7 +12,7 @@ const addBots = async (page, n) => {   // a bag character joins the party, flagg
 test('two bot seats and an auto goblin play rounds of a fight on the DM device without anyone touching the board', async ({ app, page, context }) => {
   test.setTimeout(120000);
   const b = await twoPlayers(app, page, context);
-  await page.evaluate(() => localStorage.setItem('pd.table.automon', '1'));   // with a person playing, autopilot is off unless the DM turns it on
+  await page.evaluate(() => localStorage.setItem('md.table.automon', '1'));   // with a person playing, autopilot is off unless the DM turns it on
   await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
   await createMap(page);
   await until(b, () => !!window.__pdTable.view().game.map);
@@ -30,9 +30,9 @@ test('two bot seats and an auto goblin play rounds of a fight on the DM device w
 
 test('autopilot off: the DM plays a monster turn with one button', async ({ app, page, context }) => {
   const b = await twoPlayers(app, page, context);
-  await page.addInitScript(() => localStorage.setItem('pd.table.automon', '0'));
+  await page.addInitScript(() => localStorage.setItem('md.table.automon', '0'));
   await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
-  await page.evaluate(() => localStorage.setItem('pd.table.automon', '0'));
+  await page.evaluate(() => localStorage.setItem('md.table.automon', '0'));
   await createMap(page);
   await until(b, () => !!window.__pdTable.view().game.map);
   await addBots(page, 1);
@@ -128,7 +128,7 @@ test('a party of only bots walks to a reward on its own and takes it', async ({ 
   test.setTimeout(120000);
   await app.open({ query: 'tablenet=loopback' });
   await page.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); });
-  await app.nav.toPlay(); await page.click('#partybtn');
+  await openTable(page);
   await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
   await createMap(page);
@@ -154,7 +154,7 @@ test('a party of only bots gets through a closed door to the reward', async ({ a
   test.setTimeout(150000);
   await app.open({ query: 'tablenet=loopback' });
   await page.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); });
-  await app.nav.toPlay(); await page.click('#partybtn');
+  await openTable(page);
   await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 }); await fullAuto(page);
   await createMap(page);
@@ -185,15 +185,15 @@ test('with a person playing a character, monster autopilot starts off; the DM ca
 test('bots wait for a person-played character (even a DM-held seat) instead of exploring ahead (run-6 friction 001)', async ({ app, page }) => {
   test.setTimeout(90000);
   await app.open({ query: 'tablenet=loopback' });
-  await page.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); localStorage.setItem('pd.table.newbot', '0'); });
-  await app.nav.toPlay(); await page.click('#partybtn');
+  await page.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); localStorage.setItem('md.table.newbot', '0'); });
+  await openTable(page);
   await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
   await createMap(page);
   await page.waitForFunction(() => !!window.__pdTable.view().game.map);
   await randomIntoParty(page);   // the person-played character (a seat held by the DM, not a bot)
   await page.waitForFunction(() => Object.values(window.__pdTable.view().game.cards).some(c => !c.bot && !c.away));
-  await page.evaluate(() => localStorage.setItem('pd.table.newbot', '1'));
+  await page.evaluate(() => localStorage.setItem('md.table.newbot', '1'));
   await addBots(page, 2);
   await page.evaluate(() => { const t = window.__pdTable, cs = Object.values(t.view().game.cards).filter(c => !c.away); cs.forEach((c, i) => t.submit('g/place', { key: 'c:' + c.card.cid, x: 1, y: 1 + i })); t.submit('g/loot', { id: 'gem', x: 8, y: 8, label: 'a gem' }); t.submit('g/enc', {}); });
   await page.waitForTimeout(9000);
@@ -214,7 +214,7 @@ test('desktop: the left edge of the table pane drags to resize it; the width is 
   await drag(580); expect(Math.abs(await width() - 700)).toBeLessThanOrEqual(2);
   await expect.poll(mat).toBe(700);   // a very wide pane overlaps it rather than squeeze it away
   await page.screenshot({ path: 'test-results/shots/pd430-wide.png' });
-  expect(+(await page.evaluate(() => localStorage.getItem('pd.table.width')))).toBe(await width());
+  expect(+(await page.evaluate(() => localStorage.getItem('md.table.width')))).toBe(await width());
   await drag(1270); expect(await width()).toBe(320);   // never too narrow to use
   await grip.press('ArrowLeft'); expect(await width()).toBe(360);
   await grip.dblclick(); expect(await width()).toBe(420);

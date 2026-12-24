@@ -32,7 +32,7 @@ const layer = (page, id) => page.locator(`#tabledrawer input[data-layer="${id}"]
 
 async function setup(app, page, context) {
   const b = await twoPlayers(app, page, context);
-  await page.evaluate(() => localStorage.setItem('pd.table.automon', '0'));
+  await page.evaluate(() => localStorage.setItem('md.table.automon', '0'));
   await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
   await page.evaluate(async j => { const M = await import('/src/map/mappane.js'); M.importLocal(window.__pdTable, j); window.__pdTable.emit('state'); }, RECORD());
   await until(page, () => !!window.__pdTable.view().game.map);
@@ -117,7 +117,7 @@ test('layers change only the DM\'s drawing, survive a reload, are never sent, an
   expect(await mapLen(page)).toBe(ops + 2);
   // kept on this device through a reload
   await page.reload(); await page.waitForFunction(() => window.__pd && window.__pd.bag);
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('pd.table.layers')).sort())).toEqual(['hidden', 'monsters']);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('md.table.layers')).sort())).toEqual(['hidden', 'monsters']);
   if (!(await canvas(page).isVisible())) await page.evaluate(() => import('/src/table/tablepane.js').then(m => m.toggleTable(true)));
   await openMore(page, 'shown'); await expect(page.getByRole('button', { name: 'Layers (2 off)' })).toBeVisible({ timeout: 15000 });
 });

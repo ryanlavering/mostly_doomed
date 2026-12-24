@@ -1,4 +1,4 @@
-// The table's host on play.html (PD-475): window.__pd without the dice app. Rolls are made in code; the character screens are a full-screen panel.
+// The table's host (PD-475): window.__pd. Rolls are made in code; the character screens are a full-screen panel.
 import { mulberry32, range } from '../rand.js';
 import { createNotation } from '../notation.js';
 import { makeSheetRoller, quickLog, appendLog } from '../sheetroll.js';
@@ -6,18 +6,18 @@ import { makeTracker } from '../tracker.js';
 import { makePacks } from '../packref.js';
 import { installHostApi } from '../hostapi.js';
 import { mountCharacters } from '../charui.js';
-import { BAG_KEY, PLAY_SAVED_KEY, sharedParts, applyShared, watchStore } from '../bagsync.js';
+import { BAG_KEY, sharedParts, applyShared, watchStore } from '../bagsync.js';
 import { emptyBag, slug, uniqueId, uniqueName } from '../bagcore.js';
 import { showNote } from '../undotoast.js';
 
-const SELECTED_KEY='prettydice.play.character';
+const SELECTED_KEY='mostlydoomed.character';
 const el=(tag,cls,txt)=>{ const n=document.createElement(tag); if(cls) n.className=cls; if(txt!=null) n.textContent=txt; return n; };
 const read=key=>{ try{ return localStorage.getItem(key); }catch{ return null; } };
 const write=(key,v)=>{ try{ if(v===null) localStorage.removeItem(key); else localStorage.setItem(key,v); return true; }catch{ return false; } };
 
 /** Plain dice only: no shapes, face packs or designs on this page. */
 function plainNotation(){
-  const SIDES=Object.fromEntries(range(2,120).filter(n=>n!==100).map(n=>[n,'d'+n])), no={error:'Custom dice need Pretty Dice'};
+  const SIDES=Object.fromEntries(range(2,120).filter(n=>n!==100).map(n=>[n,'d'+n])), no={error:'Only plain dice here'};
   return createNotation({SIDES,MAXDICE:24,SIDE_LIST:()=>'any N from 2 to 120',nearSides:()=>'',supported:()=>range(2,120),defaultVariant:()=>null,resolveVariant:()=>no,registerRound:()=>{},mappedTag:()=>'',
     findDesign:()=>null,strict:()=>false,MAGIC_8_BODY:'',isMagic8:()=>false,fmtFaces:()=>'',parseFaceBlock:()=>no,listError:()=>null,dealError:()=>null,dealTerms:terms=>terms.map(()=>null),faceName:()=>''});
 }
@@ -25,16 +25,15 @@ function plainNotation(){
 /** panel: {root (where charui draws), open(), isOpen(), setTitle(t)}. Returns {pd, chars}; window.__pd is pd. */
 export function createHost({ panel, listView=null, sheetTop=null }){
   const seed=+new URLSearchParams(location.search).get('seed')||0, random=seed?mulberry32(seed):Math.random;
-  /* the bag: what is stored, with the shared parts cleaned. This page writes only those parts back. */
+  /* the bag: what is stored, with the shared parts cleaned. Only those parts are written back. */
   const stored=()=>{ const raw=read(BAG_KEY); if(raw===null) return emptyBag(); try{ const o=JSON.parse(raw); return o&&typeof o==='object'?o:null; }catch{ return null; } };
   const first=stored(), bag={...(first||emptyBag())};
   const blank=()=>({characters:[],log:[],maps:[],init:undefined,itemLibrary:undefined});
   bag.characters=[]; applyShared(bag,first?sharedParts(first):blank()); bag.active={design:null,set:null,draft:false,...(bag.active||{})};
   { const id=read(SELECTED_KEY)||bag.active.character; if(id&&bag.characters.some(c=>c.id===id)) bag.active.character=id; else delete bag.active.character; }
-  const save=()=>{ const now=stored(); if(!now){ showNote('The saved bag cannot be read, so nothing was saved. Open Pretty Dice to repair it.'); return; }
+  const save=()=>{ const now=stored(); if(!now){ showNote('The saved characters cannot be read, so nothing was saved.'); return; }
     const out={...now,characters:bag.characters,log:bag.log,maps:bag.maps,init:bag.init,itemLibrary:bag.itemLibrary};
-    if(!write(BAG_KEY,JSON.stringify(out))){ showNote('This device could not save: its storage is full or blocked.'); return; }
-    write(PLAY_SAVED_KEY,Date.now()+':'+Math.random()); };
+    if(!write(BAG_KEY,JSON.stringify(out))){ showNote('This device could not save: its storage is full or blocked.'); return; } };
 
   const {parseNotation,fmtNotation,quickRoll}=plainNotation();
   let chars=null;

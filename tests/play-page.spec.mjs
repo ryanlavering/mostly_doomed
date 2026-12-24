@@ -1,14 +1,14 @@
 // PD-475: the table on its own page, play.html, without the 3D code; one bag and one table between it and Pretty Dice.
 import { test, expect } from './helpers/app.mjs';
 import { HOST_MEMBERS } from '../src/table/host.js';
-import { openSheet, closeSheet, until, createMap } from './helpers/table.mjs';
+import { openTable, openSheet, closeSheet, until, createMap } from './helpers/table.mjs';
 
-const PLAY = '/play.html?tablenet=loopback';
+const PLAY = '/index.html?tablenet=loopback';
 const ready = p => p.waitForFunction(() => window.__ready === true && window.__pdTable, null, { timeout: 30000 });
 const shot = async (p, name) => { for (const [w, h] of [[390, 700], [1280, 800]]) { await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(500); await p.screenshot({ path: `test-results/shots/pd475-${name}-${w}x${h}.png` });
   expect(await p.evaluate(() => Math.max(document.documentElement.scrollWidth - innerWidth, ...[...document.querySelectorAll('#tabledrawer, #charlist')].map(n => n.scrollWidth - n.clientWidth))), `${name} ${w} sideways`).toBeLessThanOrEqual(1); }
   await p.setViewportSize({ width: 390, height: 700 }); };
-const stored = p => p.evaluate(() => JSON.parse(localStorage.getItem('prettydice.bag.v1')));
+const stored = p => p.evaluate(() => JSON.parse(localStorage.getItem('mostlydoomed.bag.v1')));
 const start = page => page.locator('#tabledrawer .startmenu');
 const hurt = (p, name, n) => p.evaluate(([name, n]) => { const pd = window.__pd, c = pd.charOps.list().find(x => x.name === name); pd.charOps.edit(c.id, { hp: { max: 20, cur: n } }); pd.save(); }, [name, n]);
 const hpOf = (p, name) => p.evaluate(name => { const c = window.__pd.bag.characters.find(x => x.name === name); return c && c.hp && c.hp.cur; }, name);
@@ -68,7 +68,7 @@ test('a first visit on play.html: the characters are still there in Pretty Dice'
 });
 
 test('one table per device: the other page says where it is and takes it over', async ({ app, page, context }) => {
-  await app.open({ query: 'tablenet=loopback&onetable' }); await app.nav.toPlay(); await page.click('#partybtn');
+  await app.open({ query: 'tablenet=loopback&onetable' }); await openTable(page);
   await start(page).getByRole('button', { name: /Just me/ }).click(); await until(page, () => window.__pdTable.view().ready);
   await page.evaluate(() => window.__pdTable.submit('g/mode', { pace: 'slow' }));
   const b = await context.newPage(); const errs = []; b.on('pageerror', e => errs.push(String(e))); await b.setViewportSize({ width: 390, height: 700 }); await b.goto(PLAY + '&onetable'); await ready(b);
@@ -127,11 +127,11 @@ test('a solo adventure on a phone, start to end, with a reload in the middle', a
 });
 
 test('two devices: one on play.html, one in Pretty Dice', async ({ app, page, context }) => {
-  test.setTimeout(150000); await app.open({ query: 'tablenet=loopback' }); await app.nav.toPlay(); await page.click('#partybtn'); await expect(page.locator('#tabledrawer')).toBeVisible();
+  test.setTimeout(150000); await app.open({ query: 'tablenet=loopback' }); await openTable(page);
   await page.evaluate(() => window.__pdTable.start('Dana')); await until(page, () => window.__pdTable.view().ready);
   const meta = await page.evaluate(() => window.__pdTable.meta);
   const b = await context.newPage(); const errs = []; b.on('pageerror', e => errs.push(String(e))); await otherDevice(b); await b.setViewportSize({ width: 390, height: 700 }); await b.goto(PLAY); await ready(b);
-  const id = await make(b, 'Thorn'); await b.evaluate(async ([m, id]) => { localStorage.setItem('pd.table.cid', id); const t = window.__pdTable; t.meta = m; await t.enter(); }, [meta, id]);
+  const id = await make(b, 'Thorn'); await b.evaluate(async ([m, id]) => { localStorage.setItem('md.table.cid', id); const t = window.__pdTable; t.meta = m; await t.enter(); }, [meta, id]);
   await until(b, () => window.__pdTable.view().ready); await b.evaluate(() => window.__pdTable.submit('join', { name: 'Ben' }));
   await until(page, () => window.__pdTable.view().members.length === 2);
   await until(page, () => Object.values(window.__pdTable.view().game.cards).some(c => c.card.name === 'Thorn'));

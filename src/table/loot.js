@@ -15,7 +15,7 @@ export function parseLoot(label) {
   return {item: {name: (n > 1 ? `${name} (${n})` : name).slice(0, 60), type, uses: null}};
 }
 
-const key = t => 'pd.table.loot.' + ((t.meta && t.meta.roomId) || 'x');
+const key = t => 'md.table.loot.' + ((t.meta && t.meta.roomId) || 'x');
 const load = t => { try { const a = JSON.parse(localStorage.getItem(key(t))); return Array.isArray(a) ? a : []; } catch { return []; } };
 const store = (t, a) => { try { localStorage.setItem(key(t), JSON.stringify(a.slice(-60))); } catch {} };
 

@@ -1,6 +1,6 @@
 // PD-365: weapons in hand. Two hands; in a fight, on your own turn, one draw or stow is free and the next uses the action; a shield uses the action; dropping is free; free outside a fight.
 import { test, expect } from './helpers/app.mjs';
-import { randomIntoParty, createMap, fullAuto } from './helpers/table.mjs';
+import { openTable, randomIntoParty, createMap, fullAuto } from './helpers/table.mjs';
 import { reduce } from '../lib/game_table/src/reducer.js';
 import { game } from '../src/table/pd-game.js';
 import { makeMap, setKind, encode } from '../src/map/grid.js';
@@ -112,8 +112,8 @@ test('@quick bots: a ranged bot in melee drops the bow and draws a dagger, once 
 const openFight = async (app, page) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await app.open({ query: 'tablenet=loopback&seed=11' });
-  await page.evaluate(() => localStorage.setItem('pd.table.newbot', '0'));
-  await app.nav.toPlay(); await page.click('#partybtn');
+  await page.evaluate(() => localStorage.setItem('md.table.newbot', '0'));
+  await openTable(page);
   await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
   await randomIntoParty(page);
@@ -194,7 +194,7 @@ test('a ranged bot caught in melee drops the bow and draws a dagger, and says so
   test.setTimeout(120000);
   await app.open({ query: 'tablenet=loopback&seed=11' });
   await page.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); });
-  await app.nav.toPlay(); await page.click('#partybtn');
+  await openTable(page);
   await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 }); await fullAuto(page);   // PD-466
   await createMap(page);

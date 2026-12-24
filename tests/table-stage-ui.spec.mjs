@@ -1,6 +1,6 @@
 // PD-347 R2, PD-460: one stage card at a time, in the sheets over the home screen.
 import { test, expect } from './helpers/app.mjs';
-import { openMore, randomIntoParty, createMap, editMap, done, openSheet, closeSheet } from './helpers/table.mjs';
+import { openTable, openMore, randomIntoParty, createMap, editMap, done, openSheet, closeSheet } from './helpers/table.mjs';
 
 
 test('stage cards follow the stage; they are in sheets that open only when asked for (PD-460)', async ({ app, page }) => {
@@ -8,7 +8,7 @@ test('stage cards follow the stage; they are in sheets that open only when asked
   await page.setViewportSize({ width: 390, height: 844 });
   await app.open({ query: 'tablenet=loopback&seed=11' });
   await page.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); });
-  await app.nav.toPlay(); await page.click('#partybtn');
+  await openTable(page);
   await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
   const top = page.locator('#tabledrawer [data-top]'), pickers = page.locator('#tabledrawer h2', { hasText: 'Or choose a map yourself' });
@@ -46,7 +46,7 @@ test('a state change keeps a sheet where the person scrolled it (the panel does 
   test.setTimeout(90000);
   await page.setViewportSize({ width: 390, height: 600 });
   await app.open({ query: 'tablenet=loopback&seed=11' });
-  await app.nav.toPlay(); await page.click('#partybtn');
+  await openTable(page);
   await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
   await createMap(page);

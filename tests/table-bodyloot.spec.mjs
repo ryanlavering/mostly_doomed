@@ -7,7 +7,7 @@ import { cleanAllow } from '../src/table/allow.js';
 import { capture, restoreOp } from '../src/table/snapshot.js';
 import { makeMap, encode } from '../src/map/grid.js';
 import { PACK_SRD51 as P } from '../src/pack-srd51.js';
-import { twoPlayers, until, createMap, openSheet, closeSheet, fullAuto, randomIntoParty } from './helpers/table.mjs';
+import { openTable, twoPlayers, until, createMap, openSheet, closeSheet, fullAuto, randomIntoParty } from './helpers/table.mjs';
 
 const seeded = n => () => ((n = (n * 1103515245 + 12345) % 2147483648) / 2147483648);
 const mon = name => P.monsters.find(m => m.name === name);
@@ -79,9 +79,9 @@ test('@quick PD-469 fled monsters and unseen ones leave none; house rule; new sc
 
 test('PD-469 a player searches on a phone: the DM is asked, nothing is known before, the find is on the sheet once', async ({ app, page, context }) => {
   test.setTimeout(120000); await page.setViewportSize({ width: 390, height: 700 });
-  await page.addInitScript(() => { localStorage.setItem('pd.table.automon', '0'); });
+  await page.addInitScript(() => { localStorage.setItem('md.table.automon', '0'); });
   const b = await twoPlayers(app, page, context); await b.setViewportSize({ width: 390, height: 700 });
-  const cid = await b.evaluate(() => localStorage.getItem('pd.table.cid'));
+  const cid = await b.evaluate(() => localStorage.getItem('md.table.cid'));
   await b.evaluate(c => window.__pd.charOps.edit(c, { items: [], purse: undefined }), cid);
   await createMap(page); await until(b, () => !!window.__pdTable.view().game.map);
   await page.evaluate(c => { const t = window.__pdTable; t.submit('g/allowset', { on: true, secs: 0, rules: { object: { free: 'wait', fight: 'wait' } } }); t.submit('g/place', { key: 'c:' + c, x: 1, y: 1 }); t.submit('g/place', { key: 'm:Goblin 1', x: 2, y: 1 }); t.submit('g/enc', {});
@@ -106,8 +106,8 @@ test('PD-469 a player searches on a phone: the DM is asked, nothing is known bef
 
 test('PD-469 solo: after a fight the bots walk to the bodies and search them, then nothing is left', async ({ app, page }) => {
   test.setTimeout(120000); await page.setViewportSize({ width: 1280, height: 800 }); await app.open({ query: 'tablenet=loopback&seed=11' });
-  await page.evaluate(() => { localStorage.setItem('pd.table.newbot', '1'); });
-  await app.nav.toPlay(); await page.click('#partybtn'); await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
+  await page.evaluate(() => { localStorage.setItem('md.table.newbot', '1'); });
+  await openTable(page); await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 }); await fullAuto(page); await randomIntoParty(page);
   await createMap(page); await page.waitForFunction(() => !!window.__pdTable.view().game.map);
   const cid = await page.evaluate(() => Object.values(window.__pdTable.view().game.cards).find(c => !c.away).card.cid);
@@ -120,8 +120,8 @@ test('PD-469 solo: after a fight the bots walk to the bodies and search them, th
 
 test('PD-469 on the turn it fell: a body under the token, the action is used, once through a reload; Undo gives it back and it holds the same', async ({ app, page }) => {
   test.setTimeout(150000); await page.setViewportSize({ width: 1280, height: 800 }); await app.open({ query: 'tablenet=loopback&seed=11&freshplay' });
-  await page.evaluate(() => { localStorage.setItem('pd.table.newbot', '0'); localStorage.setItem('pd.table.automon', '0'); });
-  await app.nav.toPlay(); await page.click('#partybtn'); await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
+  await page.evaluate(() => { localStorage.setItem('md.table.newbot', '0'); localStorage.setItem('md.table.automon', '0'); });
+  await openTable(page); await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 }); await fullAuto(page); await randomIntoParty(page);
   await createMap(page); await page.waitForFunction(() => !!window.__pdTable.view().game.map);
   const cid = await page.evaluate(() => Object.values(window.__pdTable.view().game.cards).find(c => !c.away).card.cid);
@@ -138,8 +138,8 @@ test('PD-469 on the turn it fell: a body under the token, the action is used, on
   await expect.poll(async () => (await g()).done).toBe(false); await expect.poll(have).toBe(bare); const back = await g(); expect([back.ask, (back.acts['c:' + cid] || {}).action || false, back.log.length]).toEqual([false, false, 0]);
   await page.evaluate(c => { const t = window.__pdTable; t.submit('g/search', { id: t.view().game.bodies[0].id, key: 'c:' + c }); }, cid);
   await expect.poll(async () => (await g()).done).toBe(true); await expect.poll(have).toBe(got); expect((await g()).log).toEqual(one.log);
-  await page.waitForFunction(() => { try { return JSON.parse(localStorage.getItem('game_table/v1')).ops.some(o => JSON.stringify(o).includes('g/searched')); } catch { return false; } });
-  await page.reload(); await expect(page.locator('body')).not.toHaveClass(/design/, { timeout: 15000 }); await page.click('#partybtn');
+  await page.waitForFunction(() => { try { return JSON.parse(localStorage.getItem('md.game_table/v1')).ops.some(o => JSON.stringify(o).includes('g/searched')); } catch { return false; } });
+  await page.reload();
   await page.waitForFunction(() => window.__pdTable && window.__pdTable.view().ready && !!window.__pdTable.view().game.map, null, { timeout: 15000 }); await page.waitForTimeout(2000);
   expect(await have()).toBe(got); expect((await g()).fx).toBe(0);
   await openSheet(page, 'settings'); await page.locator('#tabledrawer [data-allowset] summary').click(); await expect(page.locator('#tabledrawer select[aria-label="Searching bodies"]')).toBeVisible(); await page.screenshot({ path: 'test-results/shots/pd469-rule-1280.png' });

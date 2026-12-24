@@ -1,6 +1,6 @@
 // PD-413, step 3: Dodge, Help, Hide and Ready do something: attacks ask stance.js for advantage and disadvantage, and each lasts as long as the rules say.
 import { test, expect } from './helpers/app.mjs';
-import { randomIntoParty, createMap } from './helpers/table.mjs';
+import { openTable, randomIntoParty, createMap } from './helpers/table.mjs';
 import { game } from '../src/table/pd-game.js';
 import { encode, makeMap, setKind } from '../src/map/grid.js';
 import { edges, edgeText, stanceOf, stanceWords, dodgesSave, watchers } from '../src/table/stance.js';
@@ -80,8 +80,8 @@ test('a monster that walks into reach waits for the readied attack; "Not now" le
 
 test('on a phone: Dodge, Ready with its trigger, and the readied attack on the monster\'s turn', async ({ app, page }) => {
   test.setTimeout(90000); await page.setViewportSize({ width: 390, height: 844 }); await app.open({ query: 'tablenet=loopback&seed=11' });
-  await page.evaluate(() => { localStorage.setItem('pd.table.newbot', '0'); localStorage.setItem('pd.table.automon', '0'); });
-  await app.nav.toPlay(); await page.click('#partybtn'); await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
+  await page.evaluate(() => { localStorage.setItem('md.table.newbot', '0'); localStorage.setItem('md.table.automon', '0'); });
+  await openTable(page); await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 }); await randomIntoParty(page);
   await createMap(page); await page.waitForFunction(() => !!window.__pdTable.view().game.map);
   const cid = await page.evaluate(() => Object.values(window.__pdTable.view().game.cards).find(c => !c.away).card.cid);

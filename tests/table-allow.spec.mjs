@@ -59,9 +59,9 @@ test('@quick the DM\'s own and the bots\' moves are not asked about; a player wh
 
 /** Two phones with free movement on a small map, and a closed door beside Thorn. */
 async function doorScene(app, page, context, allow) {
-  const b = await twoPlayers(app, page, context), cid = await b.evaluate(() => localStorage.getItem('pd.table.cid'));
+  const b = await twoPlayers(app, page, context), cid = await b.evaluate(() => localStorage.getItem('md.table.cid'));
   await createMap(page); await until(page, () => !!window.__pdTable.view().game.map); await until(page, id => Object.values(window.__pdTable.view().game.cards).some(c => c.card.cid === id), cid);
-  await page.evaluate(async ({ id, allow }) => { const { exportLocal, importLocal } = await import('/src/map/mappane.js'), { decode, encode } = await import('/src/map/grid.js'), t = window.__pdTable, j = exportLocal(t), m = decode(j.enc); m.cells[m.w + 2] = 'D'; importLocal(t, { ...j, enc: encode(m) }); t.submit('g/place', { key: 'c:' + id, x: 1, y: 1 }); t.submit('g/enc', {}); localStorage.setItem('pd.table.allow', JSON.stringify(allow));   /* the DM's saved choice is told to the table */ t.emit('state'); }, { id: cid, allow });
+  await page.evaluate(async ({ id, allow }) => { const { exportLocal, importLocal } = await import('/src/map/mappane.js'), { decode, encode } = await import('/src/map/grid.js'), t = window.__pdTable, j = exportLocal(t), m = decode(j.enc); m.cells[m.w + 2] = 'D'; importLocal(t, { ...j, enc: encode(m) }); t.submit('g/place', { key: 'c:' + id, x: 1, y: 1 }); t.submit('g/enc', {}); localStorage.setItem('md.table.allow', JSON.stringify(allow));   /* the DM's saved choice is told to the table */ t.emit('state'); }, { id: cid, allow });
   await until(b, id => { const g = window.__pdTable.view().game; return g.enc && g.allow && g.pos['c:' + id] && g.map.cells[g.map.w + 2] === 'D'; }, cid); return b;
 }
 const cell = p => p.evaluate(() => { const m = window.__pdTable.view().game.map; return m.cells[m.w + 2]; });
@@ -90,9 +90,9 @@ test('two phones: a type switched off greys the button, and the settings are the
 
 test('two phones, in a fight: no die is rolled and no action spent until the DM allows the attack; one that comes after the turn does nothing', async ({ app, page, context }) => {
   test.setTimeout(90000); const wait = { rules: { attack: { free: 'count', fight: 'wait' } } }, b = await twoPlayers(app, page, context);
-  const cid = await b.evaluate(() => { const id = localStorage.getItem('pd.table.cid'); window.__pd.charOps.addItem(id, { name: 'Mace', type: 'melee', equipped: true }); return id; });
+  const cid = await b.evaluate(() => { const id = localStorage.getItem('md.table.cid'); window.__pd.charOps.addItem(id, { name: 'Mace', type: 'melee', equipped: true }); return id; });
   await createMap(page); await until(page, id => !!window.__pdTable.view().game.map && Object.values(window.__pdTable.view().game.cards).some(c => c.card.cid === id), cid);
-  await page.evaluate(({ id, wait }) => { const t = window.__pdTable; localStorage.setItem('pd.table.allow', JSON.stringify(wait)); localStorage.setItem('pd.table.automon', '0'); t.submit('g/place', { key: 'c:' + id, x: 1, y: 1 }); t.submit('g/place', { key: 'm:Goblin', x: 2, y: 1 }); t.submit('g/enc', {}); }, { id: cid, wait });
+  await page.evaluate(({ id, wait }) => { const t = window.__pdTable; localStorage.setItem('md.table.allow', JSON.stringify(wait)); localStorage.setItem('md.table.automon', '0'); t.submit('g/place', { key: 'c:' + id, x: 1, y: 1 }); t.submit('g/place', { key: 'm:Goblin', x: 2, y: 1 }); t.submit('g/enc', {}); }, { id: cid, wait });
   const myTurn = () => page.waitForFunction(k => { const t = window.__pdTable, e = t.view().game.enc; if (!e || e.phase !== 'combat' || !t.view().game.allow) return false; if (e.order[e.turn] === k) return true; t.submit('g/endturn', {}); return false; }, 'c:' + cid, { timeout: 15000, polling: 500 });
   await myTurn(); const strip = b.locator('#tabledrawer [data-now]'), card = page.locator('#tabledrawer [data-allow]'), acted = () => b.evaluate(k => { const g = window.__pdTable.view().game; return { spent: !!(g.enc.acts[k] || {}).action, rolls: g.feed.length }; }, 'c:' + cid);
   const before = await acted(); expect(before.spent).toBe(false); await strip.getByRole('button', { name: /^Attack( |$)/ }).click();

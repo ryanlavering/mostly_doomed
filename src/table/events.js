@@ -49,7 +49,7 @@ export function stamp(g, op) {
 }
 
 /* The DM's extra part (armour, HP before and after, what was changed): on this device only, by event id. */
-const noteKey = t => 'pd.table.dmnote.' + ((t.meta && t.meta.roomId) || 'x');
+const noteKey = t => 'md.table.dmnote.' + ((t.meta && t.meta.roomId) || 'x');
 export function dmNotes(t) { try { const v = JSON.parse(localStorage.getItem(noteKey(t))); return v && typeof v === 'object' ? v : {}; } catch { return {}; } }
 const newest = t => (((t.view().game || {}).events || []).at(-1) || {}).id;
 /** Runs `run` (which tells something); `note` is kept beside the event it made. */

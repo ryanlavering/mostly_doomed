@@ -1,15 +1,15 @@
 // PD-436: playing alone, a bot's attack is thrown as real dice on the mat and the landed result is what counts.
 import { test, expect } from './helpers/app.mjs';
-import { until, randomIntoParty } from './helpers/table.mjs';
+import { openTable, until, randomIntoParty } from './helpers/table.mjs';
 import { encode, makeMap } from '../src/map/grid.js';
 
 test('a bot throws its attack on the mat and the turn waits for the dice', async ({ app, page }) => {
   await page.setViewportSize({ width: 1400, height: 900 });
   await app.open({ query: 'tablenet=loopback' });
   await page.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); });
-  await app.nav.toPlay(); await page.click('#partybtn'); await expect(page.locator('#tabledrawer')).toBeVisible();
+  await openTable(page);
   await page.evaluate(() => window.__pdTable.start('Dana')); await until(page, () => window.__pdTable.view().ready);   // nobody else joins
-  await page.evaluate(() => { localStorage.setItem('pd.table.newbot', '1'); localStorage.setItem('pd.table.botdice', '1'); });
+  await page.evaluate(() => { localStorage.setItem('md.table.newbot', '1'); localStorage.setItem('md.table.botdice', '1'); });
   await randomIntoParty(page);
   await until(page, () => Object.values(window.__pdTable.view().game.cards).some(c => c.bot));
   const cid = await page.evaluate(() => Object.values(window.__pdTable.view().game.cards).find(c => c.bot).card.cid);

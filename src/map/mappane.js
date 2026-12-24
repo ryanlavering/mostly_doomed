@@ -76,7 +76,7 @@ export async function bgWhisper(t, from, d, dm, me) {
   if (d.t === 'bg' && from === dm) { const url = await bgm.take(d); if (url) { bgImgs.delete(d.hash); t.emit('state'); } return true; }
   return false;
 }
-const lsKey = t => 'pd.table.map.' + ((t.meta && t.meta.roomId) || 'x');
+const lsKey = t => 'md.table.map.' + ((t.meta && t.meta.roomId) || 'x');
 /** Everyone the DM can still put on the board: [key, name], characters first, then the tracker's monsters. */
 const freeTokens = g => [...Object.values(g.cards).filter(c => c.card.cid).map(c => ['c:' + c.card.cid, c.card.name + deadTag(g, 'c:' + c.card.cid)]), ...(((host() && host().bag && host().bag.init && host().bag.init.rows) || []).filter(r => r.kind !== 'pc' && !rowCid(Object.values(g.cards), r)).map(r => ['m:' + r.name, r.name]))].filter(([k]) => !g.pos[k]);
 const pool = () => { try { return host().monsterPool() || []; } catch { return []; } };
@@ -89,12 +89,12 @@ const SIZES = { Large: 2, Huge: 3, Gargantuan: 4 };
 /** Squares a side of a monster takes, from its stat block (run 16, 012: a Large snake got one square). */
 const sizeOf = key => { try { return key[0] === 'm' ? SIZES[(host().monsterInfo(key.slice(2).replace(/\s+\d+$/, '')) || {}).size] || 1 : 1; } catch { return 1; } };
 /** The in-memory DM map belongs to one room: a new table (another roomId) must not show or save the old one's map (run-2 R2-4). The first key ('x', before the room exists) is not a room. */
-export function syncRoom(t) { const k = lsKey(t); if (st.roomKey !== k) { if (st.roomKey && st.roomKey !== 'pd.table.map.x') { st.local = null; st.localSig = ''; } st.roomKey = k; } }
+export function syncRoom(t) { const k = lsKey(t); if (st.roomKey !== k) { if (st.roomKey && st.roomKey !== 'md.table.map.x') { st.local = null; st.localSig = ''; } st.roomKey = k; } }
 
 /** Tracker rows the DM keeps from players (for hidden monsters), read from the already-loaded local record. */
 export const hiddenRowsOf = () => (st.local && st.local.hiddenRows) || [];
 /** Once a map exists, a monster's initiative row stays private until its token stands on the board for players; a row added before placement used to be published (and kept in the public op log) (playtest run 10 P1). */
-const SHOWMON = 'pd.table.showmon';
+const SHOWMON = 'md.table.showmon';
 const showMon = () => { try { return localStorage.getItem(SHOWMON) === '1'; } catch { return false; } };
 export const monsterWithheld = (g, r) => !!((st.local || !showMon()) && r && r.kind !== 'pc' && !rowCid(Object.values(g.cards || {}), r) && r.vis !== 'band' && r.vis !== 'exact' && !(g.pos && g.pos['m:' + r.name]) && !isLost(g.enc, 'm:' + r.name));
 export const noteWithheld = n => { const was = st.withheld; st.withheld = n; if (was !== n && st.onWithheld) setTimeout(st.onWithheld, 0); return n; };   // the note and the checkbox must appear without another change
@@ -110,7 +110,7 @@ export function clearLocal(t) { setEdit(t, null); try { localStorage.removeItem(
 const lurkPart = j => j.lurk && typeof j.lurk === 'object' && j.lurk.rolls && typeof j.lurk.rolls === 'object' ? { lurk: { n: j.lurk.n | 0, rolls: j.lurk.rolls } } : {};
 export function loadLocal(t) { try { const j = JSON.parse(localStorage.getItem(lsKey(t))); if (j && j.enc) { const m = decode(j.enc); if (m) return { ...m, unrevealed: j.unrevealed || [], secret: j.secret || [], label: j.label || '', bg: j.bg || null, staged: j.staged || {}, loot: Array.isArray(j.loot) ? j.loot : [], hiddenRows: Array.isArray(j.hiddenRows) ? j.hiddenRows : [], autoPlaced: Array.isArray(j.autoPlaced) ? j.autoPlaced : [], losSeen: Array.isArray(j.losSeen) ? j.losSeen : [], ...lurkPart(j), ...lockPart(j), ...entryPart(j), ...moodPart(j), ...draftPart(j) }; } } catch {} return null; }
 function saveLocal(t, m) { try { localStorage.setItem(lsKey(t), JSON.stringify({ enc: encode(m), unrevealed: m.unrevealed, secret: m.secret, label: m.label, bg: m.bg || null, staged: m.staged || {}, loot: m.loot || [], hiddenRows: m.hiddenRows || [], autoPlaced: m.autoPlaced || [], losSeen: m.losSeen || [], ...lurkPart(m), ...lockPart(m), ...entryPart(m), ...moodPart(m), ...draftPart(m) })); } catch {} }
-const HAND_RULES = ['pd.table.los', 'pd.table.automon', 'pd.table.showmon', LOCK_STEP_KEY];   // reveal by sight, monster autopilot, monsters shown: the table's, though each device keeps them (P29-1)
+const HAND_RULES = ['md.table.los', 'md.table.automon', 'md.table.showmon', LOCK_STEP_KEY];   // reveal by sight, monster autopilot, monsters shown: the table's, though each device keeps them (P29-1)
 /** The DM's whole local map record (cells, fog, secret doors, hidden tokens and rewards, picture hash) and how the table is run, for a DM handoff, or null. */
 export function exportLocal(t) { try { if (st.local) saveLocal(t, st.local); const j = JSON.parse(localStorage.getItem(lsKey(t))); return j && j.enc ? { ...j, rules: Object.fromEntries(HAND_RULES.map(k => [k, localStorage.getItem(k)])) } : null; } catch { return null; } }
 /** A new DM adopts the previous DM's map record; the next poll republishes the projection. */
@@ -144,7 +144,7 @@ export function resolveDoors(t, g, rng = Math.random) {
   if (n) { saveLocal(t, m); st.localSig = ''; st.losSig = ''; }
   return n;
 }
-const LOS_KEY = 'pd.table.los';
+const LOS_KEY = 'md.table.los';
 export const sightOn = () => { try { return localStorage.getItem(LOS_KEY) === '1'; } catch { return false; } };
 export const setSight = on => { try { localStorage.setItem(LOS_KEY, on ? '1' : '0'); } catch {} st.losSig = ''; };
 /** PD-345: with "reveal by sight" on, the board starts dark and every cell a party token can see is revealed for good (what players have seen stays shown). */
@@ -276,7 +276,7 @@ function slipAway(t, g, m, key, to) {
   m.staged = { ...(m.staged || {}), [key]: { x: to.x, y: to.y, sz, reach: tok.reach || 5, auto: true, ...(fight ? { veiled: true } : {}) } }; m.autoPlaced = (m.autoPlaced || []).filter(k => k !== key);
   if (!fight) m.hiddenRows = [...new Set([...(m.hiddenRows || []), name])];
   saveLocal(t, m);
-  if (fight) { t.submit('g/veil', { key, go: true }); let auto = false; try { auto = localStorage.getItem('pd.table.automon') === '1'; } catch {} if (auto && activeKey(g) === key) t.submit('g/endturn', {}); } else t.submit('g/unplace', { key });   // on autopilot it would walk straight back
+  if (fight) { t.submit('g/veil', { key, go: true }); let auto = false; try { auto = localStorage.getItem('md.table.automon') === '1'; } catch {} if (auto && activeKey(g) === key) t.submit('g/endturn', {}); } else t.submit('g/unplace', { key });   // on autopilot it would walk straight back
   return `${name} is out of the party's sight now. Only you see where it stands; it shows again when they see it.`;
 }
 /** The turn of a foe that is out of sight (called by tickBots on the DM's device). */

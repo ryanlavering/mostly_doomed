@@ -43,9 +43,9 @@ for (const [w, h] of [[390, 700], [320, 640], [1280, 800]]) {
     test.setTimeout(120000); const errors = []; await page.setViewportSize({ width: w, height: h });
     const b = await twoPlayers(app, page, context); await b.setViewportSize({ width: w, height: h }); page.on('pageerror', e => errors.push(e.message)); b.on('pageerror', e => errors.push(e.message));
     const shot = (p, name) => p.screenshot({ path: `test-results/shots/pd463-${name}-${size}.png` });
-    const cid = await b.evaluate(() => localStorage.getItem('pd.table.cid'));
+    const cid = await b.evaluate(() => localStorage.getItem('md.table.cid'));
     await createMap(page); await until(page, id => !!window.__pdTable.view().game.map && Object.values(window.__pdTable.view().game.cards).some(c => c.card.cid === id), cid);
-    await page.evaluate(id => { const t = window.__pdTable; localStorage.setItem('pd.table.allow', JSON.stringify({ rules: { object: { free: 'wait' } } })); localStorage.setItem('pd.table.automon', '0'); t.submit('g/place', { key: 'c:' + id, x: 1, y: 1 }); t.submit('g/enc', {}); t.emit('state'); }, cid);
+    await page.evaluate(id => { const t = window.__pdTable; localStorage.setItem('md.table.allow', JSON.stringify({ rules: { object: { free: 'wait' } } })); localStorage.setItem('md.table.automon', '0'); t.submit('g/place', { key: 'c:' + id, x: 1, y: 1 }); t.submit('g/enc', {}); t.emit('state'); }, cid);
     await until(b, id => !!window.__pdTable.view().game.pos['c:' + id] && !!window.__pdTable.view().game.enc && !!window.__pdTable.view().game.allow, cid);
     const title = page.locator('#tabledrawer .hturn b'), area = page.locator('#tabledrawer .hact'), q = area.locator('[data-question]'), badge = page.locator('#tabledrawer .qbadge');
     const at = await places(page), same = async name => { expect(await places(page), name).toEqual(at); await fits(page, name); };

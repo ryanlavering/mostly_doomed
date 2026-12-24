@@ -18,8 +18,7 @@ test('moving the party in design mode shows and hides a monster and the reward',
   test.setTimeout(90000);
   await page.goto('/index.html?lite&freshplay&tablenet=loopback');
   await page.waitForFunction(() => window.__pd && window.__pd.state);
-  await page.evaluate(() => localStorage.setItem('pd.table.los', '1'));
-  await page.click('#partybtn');
+  await page.evaluate(() => localStorage.setItem('md.table.los', '1'));
   await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
   // two rooms and a door at 12,1; the party stands in the left room; the DM opens and closes the door (stand-in for the party moving: sight is worked out again either way)
@@ -27,7 +26,7 @@ test('moving the party in design mode shows and hides a monster and the reward',
     const M = await import('/src/map/mappane.js'), G = await import('/src/map/grid.js'), t = window.__pdTable;
     const w = 24, h = 3, cells = Array.from({ length: w * h }, (_, i) => (i % w === 12 ? (i === w + 12 ? door : 's') : 'o'));
     const all = []; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) all.push(x + ',' + y);
-    const g = t.view().game, prev = JSON.parse(localStorage[Object.keys(localStorage).find(x => x.startsWith('pd.table.map.'))] || 'null');
+    const g = t.view().game, prev = JSON.parse(localStorage[Object.keys(localStorage).find(x => x.startsWith('md.table.map.'))] || 'null');
     M.putRawLocal(t, JSON.stringify(prev && prev.autoPlaced !== undefined && unrevealed === null ? { ...prev, enc: G.encode({ w, h, cells }) } : { enc: G.encode({ w, h, cells }), unrevealed: unrevealed ? all : [], secret: [], label: 'Two rooms', bg: null, staged: { 'm:Orc 1': { x: 14, y: 1, sz: 1, reach: 5, auto: true } }, loot: [{ id: 'reward', x: 13, y: 1, kind: 'loot', label: 'a cup' }], hiddenRows: ['Orc 1'], autoPlaced: [], losSeen: [] }));
     M.publishMap(t, g);
   }, [unrevealed, door]);

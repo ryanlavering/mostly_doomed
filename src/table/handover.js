@@ -2,7 +2,7 @@
    A character's id is made from its name, so two people can each have a "rook": a sheet that was not lent is never written over. */
 import { normalizeCharacter } from '../characters.js';
 
-const KEY = t => 'pd.table.lent.' + ((t.meta && t.meta.roomId) || 'x') + '.' + ((t.view() || {}).me || '');   // by member too: two tabs of one browser share the storage
+const KEY = t => 'md.table.lent.' + ((t.meta && t.meta.roomId) || 'x') + '.' + ((t.view() || {}).me || '');   // by member too: two tabs of one browser share the storage
 /** {here: ids of sheets that visit this device, out: ids this device lent, base: each as it was lent, dm: this device has been the DM since they came} */
 export function lentOf(t) { try { const j = JSON.parse(localStorage.getItem(KEY(t))) || {}; return { here: Array.isArray(j.here) ? j.here : [], out: Array.isArray(j.out) ? j.out : [], base: j.base || {}, dm: !!j.dm }; } catch { return { here: [], out: [], base: {}, dm: false }; } }
 const keep = (t, l) => { try { localStorage.setItem(KEY(t), JSON.stringify(l)); } catch {} };

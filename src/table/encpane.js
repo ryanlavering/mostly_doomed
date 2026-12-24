@@ -86,7 +86,7 @@ export function dropRows(names) {
   try { pd.save(); } catch {} try { if (typeof pd.renderLog === 'function') pd.renderLog(); } catch {}
   return before - I.rows.length;
 }
-const FIGHT = t => 'pd.table.fight.' + ((t.meta && t.meta.roomId) || 'x');
+const FIGHT = t => 'md.table.fight.' + ((t.meta && t.meta.roomId) || 'x');
 /** DM poll: when a fight is over, however it ended, its defeated and fled monsters leave the tracker; one still standing on the board or hidden again by a rewind keeps its row. */
 export function tickTracker(t, g) {
   let was = []; try { was = JSON.parse(localStorage.getItem(FIGHT(t)) || '[]'); } catch {}
@@ -118,7 +118,7 @@ export function tickEntry(t, g) {
   state.entering = null; state.note = `The party enters ${e.label}.`; t.emit('state');
 }
 /** Monster autopilot: the DM's own choice when set; unset, it is on only while every character is played by a bot or a seat (nobody at the table is playing one), so a table with people playing leaves the monsters to the DM (run 4/5). */
-export const autopilotOn = g => { let v = null; try { v = localStorage.getItem('pd.table.automon'); } catch {} if (v === '0') return false; if (v === '1') return true; return !(g && Object.values(g.cards || {}).some(c => !c.away && !c.bot && !c.seat)); };
+export const autopilotOn = g => { let v = null; try { v = localStorage.getItem('md.table.automon'); } catch {} if (v === '0') return false; if (v === '1') return true; return !(g && Object.values(g.cards || {}).some(c => !c.away && !c.bot && !c.seat)); };
 /** PD-359: how fast bots and autopilot monsters play, for the whole table. */
 const paceBox = ($, t, g) => { const now = (g.mode && g.mode.pace) || 'normal'; return $('label', { class: 'row' }, 'Bot speed ', $('select', { 'aria-label': 'Bot speed', onchange: ev => t.submit('g/mode', { pace: ev.target.value }) }, ...[['fast', 'Fast'], ['normal', 'Normal'], ['slow', 'Slow: easy to follow']].map(([v, l]) => $('option', Object.assign({ value: v }, v === now ? { selected: '' } : {}), l)))); };
 const sightBox = ($, t) => $('label', { class: 'row' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': 'Reveal by sight', onchange: ev => { setSight(ev.target.checked); t.emit('state'); } }, sightOn() ? { checked: '' } : {})), ' Reveal the map by line of sight');
@@ -240,7 +240,7 @@ export function nextMapRow({ t, g, $ }) {
 /** PD-460: the rules of play in a running encounter, for the Settings sheet. */
 export function encRules({ table: t, g, $ }) {
   const auto = autopilotOn(g);
-  return [g.enc.phase === 'combat' ? $('label', { class: 'row autopilot' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': 'Monster autopilot', onchange: ev => { try { localStorage.setItem('pd.table.automon', ev.target.checked ? '1' : '0'); } catch {} t.emit('state'); } }, auto ? { checked: '' } : {})), $('span', {}, 'Monster autopilot (close in, keep range if archers, retreat when hurt)')) : null,
+  return [g.enc.phase === 'combat' ? $('label', { class: 'row autopilot' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': 'Monster autopilot', onchange: ev => { try { localStorage.setItem('md.table.automon', ev.target.checked ? '1' : '0'); } catch {} t.emit('state'); } }, auto ? { checked: '' } : {})), $('span', {}, 'Monster autopilot (close in, keep range if archers, retreat when hurt)')) : null,
     paceBox($, t, g), sightBox($, t)].filter(Boolean);
 }
 

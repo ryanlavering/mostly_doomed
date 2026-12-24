@@ -59,7 +59,7 @@ export function unsafe(g, p) {
   if (['rest', 'xp', 'loot'].includes(p.kind) && Object.keys(p.snap.party || {}).some(c => !(p.snap.sheets || {})[c])) return 'A sheet is on another device.';
   return '';
 }
-const botKey = (g, key, isDM) => !key ? false : isMonsterKey(key) ? (() => { try { return localStorage.getItem('pd.table.automon') === '1'; } catch { return false; } })() : Object.values(g.cards || {}).some(c => c.bot && 'c:' + c.card.cid === key);
+const botKey = (g, key, isDM) => !key ? false : isMonsterKey(key) ? (() => { try { return localStorage.getItem('md.table.automon') === '1'; } catch { return false; } })() : Object.values(g.cards || {}).some(c => c.bot && 'c:' + c.card.cid === key);
 /** The words on the button's result: an attack is named for whom it was on. */
 function labelOf(g, p) { const e = p.kind === 'attack' && (g.events || []).find(x => p.own.includes(x.id) && x.t); return e ? `attack ${nameOf(g, e.t)}` : p.label; }
 

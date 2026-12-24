@@ -68,7 +68,7 @@ test('two devices: in free movement the DM asks for Perception, and a hurt compa
 });
 
 test('two devices: the player tells the DM from the palette, the DM asks for a check, the player rolls, the DM says what happens', async ({ app, page, context }) => {
-  test.setTimeout(90000); const b = await twoPlayers(app, page, context); await page.evaluate(() => { localStorage.setItem('pd.table.automon', '0'); localStorage.setItem('pd.table.newbot', '0'); });
+  test.setTimeout(90000); const b = await twoPlayers(app, page, context); await page.evaluate(() => { localStorage.setItem('md.table.automon', '0'); localStorage.setItem('md.table.newbot', '0'); });
   await createMap(page); await until(b, () => !!window.__pdTable.view().game.map); await b.setViewportSize({ width: 390, height: 844 }); await page.setViewportSize({ width: 390, height: 844 });
   await page.evaluate(() => { const t = window.__pdTable; t.submit('g/place', { key: 'c:thorn', x: 1, y: 1 }); t.submit('g/place', { key: 'm:Orc', x: 2, y: 1 }); t.submit('g/enc', {}); });
   await expect(async () => { expect(await page.evaluate(() => { const t = window.__pdTable, e = t.view().game.enc, a = e && e.phase === 'combat' && e.order[e.turn]; if (a && a[0] === 'm') t.submit('g/endturn', {}); return a; })).toBe('c:thorn'); }).toPass({ timeout: 20000 });

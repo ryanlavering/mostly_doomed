@@ -29,7 +29,7 @@ test('@quick the words for the dead are short and all different', () => { expect
 
 test('a roll shows as a die over its token for DM and player; one in the fog shows only to the DM', async ({ app, page, context }) => {
   const b = await twoPlayers(app, page, context); for (const p of [page, b]) await p.setViewportSize({ width: 390, height: 700 });
-  await page.evaluate(() => localStorage.setItem('pd.table.automon', '0')); await createMap(page); await until(b, () => !!window.__pdTable.view().game.map);
+  await page.evaluate(() => localStorage.setItem('md.table.automon', '0')); await createMap(page); await until(b, () => !!window.__pdTable.view().game.map);
   await page.evaluate(() => { const t = window.__pdTable; t.submit('g/place', { key: 'c:thorn', x: 3, y: 3 }); t.submit('g/place', { key: 'm:Orc 1', x: 6, y: 3 }); }); await until(b, () => !!window.__pdTable.view().game.pos['m:Orc 1']);
   for (const p of [page, b]) { await closeSheet(p); await p.evaluate(() => { window.__dice = []; new MutationObserver(l => l.forEach(m => m.addedNodes.forEach(n => n.classList && n.classList.contains('die') && window.__dice.push(n.dataset.pop + ' ' + n.textContent)))).observe(document.body, { childList: true }); }); }
   await page.evaluate(() => { const t = window.__pdTable; t.submit('g/elog', { text: 'x', ev: { k: 'miss', a: 'm:Orc 1', t: 'c:thorn', d: 13 } }); t.submit('g/elog', { text: 'y', ev: { k: 'hit', a: 'c:thorn', t: 'm:Orc 1', n: 4, d: 21 } }); });

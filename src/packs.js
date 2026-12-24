@@ -104,7 +104,7 @@ export const attackRolls = m => (m.attacks || []).map(a => ({ label: a.name, hit
 export const conditionRules = (packs, name) => { for (const p of packs) { const c = (p.conditions || []).find(x => x.name.toLowerCase() === String(name).toLowerCase()); if (c) return c.rules; } return null; };
 
 /** A DM's own packs: kept in this browser (not in the bag), bounded. `storage` is localStorage or a stand-in. */
-const KEY = 'prettydice.packs';
+const KEY = 'mostlydoomed.packs';
 export function loadUserPacks(storage) { try { const raw = JSON.parse(storage.getItem(KEY) || '[]'); return (Array.isArray(raw) ? raw : []).map(normalizePack).filter(r => r.pack).map(r => r.pack); } catch { return []; } }
 export function saveUserPack(storage, pack, builtinIds = []) {
   if (builtinIds.includes(pack.id)) return { error: `"${pack.id}" is a built-in pack id; give your pack its own id` };

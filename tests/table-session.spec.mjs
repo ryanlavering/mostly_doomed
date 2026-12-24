@@ -3,7 +3,7 @@
 // Shots (every step, both seats): test-results/session/<cfg>/. Findings: docs/playtest/v5.4-session-findings.md. Run: npm test -- table-session
 import { test, expect } from './helpers/app.mjs';
 import { twoPlayers, until, extraPlayer, openMore, on, createMap, placeAt, placeToken, tool, done, ink, wholeMap, newMap, openSheet, closeSheet } from './helpers/table.mjs';
-import { CONFIGS, setConfig, watchErrors, converged, noOverflow, startRecording, saveRecording, logClean } from './helpers/matrix.mjs';
+import { CONFIGS, setConfig, watchErrors, converged, noOverflow, logClean } from './helpers/matrix.mjs';
 import { audit } from './helpers/friction.mjs';
 import { mkdirSync } from 'node:fs';
 
@@ -18,7 +18,7 @@ for (const cfg of Object.keys(CONFIGS)) {
     const mira = await extraPlayer(page, context, 'Mia', 'Mira'); watchErrors(mira); who.set(page, 'dm'); who.set(thorn, 'thorn'); who.set(mira, 'mira');
     await setConfig(page, thorn, cfg); await mira.setViewportSize({ width: CONFIGS[cfg].pl[0], height: CONFIGS[cfg].pl[1] });
     await until(page, () => Object.keys(window.__pdTable.view().game.cards).length >= 1);
-    await startRecording(page, thorn);
+   
     await snap('01-table-no-map', page, thorn, mira);
     await createMap(page); await until(thorn, () => !!window.__pdTable.view().game.map);
     await snap('02-map-created', page, thorn, mira);
@@ -72,7 +72,7 @@ for (const cfg of Object.keys(CONFIGS)) {
     await page.locator('#tabledrawer').getByRole('button', { name: /^Close (?!the table)/ }).last().click();   // the spell card's own Close, not the drawer's
     await until(thorn, () => window.__pdTable.view().game.tpl.length === 0);
     console.log('SESSION findings', JSON.stringify(findings.slice(0, 40)));
-    await converged(page, thorn); await saveRecording('session', cfg, page, thorn);
+    await converged(page, thorn);
     expect(errs).toEqual([]);
   });
 }
@@ -115,7 +115,7 @@ test('DM at the table (playtest run 2): Next turn on the board, hidden monster m
   // hidden monster: select and move it with taps (run 2: it silently did nothing)
   await placeAt(page, 'Goblin', 2, 2, { hidden: true });
   await cellAt(page, 2, 2); await cellAt(page, 6, 3);
-  expect(await page.evaluate(() => Object.values(JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => k.startsWith('pd.table.map.'))) || '{}').staged || {}).map(p => [p.x, p.y]))).toEqual([[6, 3]]);
+  expect(await page.evaluate(() => Object.values(JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => k.startsWith('md.table.map.'))) || '{}').staged || {}).map(p => [p.x, p.y]))).toEqual([[6, 3]]);
   // touch painting: the canvas must not claim the gesture for scrolling while a paint tool is on (run 2 #2)
   await ink(page, 's');
   await expect.poll(() => page.locator('#tabledrawer canvas').evaluate(c => getComputedStyle(c).touchAction)).toBe('none');   // polled: a canvas replaced by a redraw reads ''
@@ -155,7 +155,7 @@ test('DM safety and signals (playtest run 4): a new map over a drawn one is one 
   await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
   await createMap(page); await until(b, () => !!window.__pdTable.view().game.map);
   await placeToken(page, 'Thorn'); await cellAt(page, 2, 2); await ink(page, 's'); await cellAt(page, 5, 5); await done(page);
-  const walls = () => page.evaluate(() => JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => k.startsWith('pd.table.map.')))).enc);
+  const walls = () => page.evaluate(() => JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => k.startsWith('md.table.map.')))).enc);
   const before = await walls();
   await newMap(page);                      // no second tap to ask: one Undo takes it back (PD-458)
   expect(await walls()).not.toBe(before);
@@ -182,7 +182,7 @@ test('DM places a visible monster into a fogged room (playtest run 5 P2): it is 
   await expect(page.locator('#tabledrawer [data-ink="s"]')).toHaveAttribute('aria-pressed', 'true');
   let box, was = ''; await expect(async () => { await page.locator('#tabledrawer canvas').scrollIntoViewIfNeeded({ timeout: 1000 }); box = await page.locator('#tabledrawer canvas').boundingBox(); const now = JSON.stringify(box), same = now === was; was = now; expect(box && same).toBeTruthy(); }).toPass({ timeout: 8000, intervals: [250] }); const C = box.width / 10;   // the drawer may still be scrolling to the note
   await page.mouse.move(box.x + C / 2, box.y + 2.5 * C); await page.mouse.down(); await page.mouse.move(box.x + 3.5 * C, box.y + 2.5 * C); await page.evaluate(() => { window.__pdTable.submit('g/elog', { text: 'news in the middle of a stroke' }); window.__pdTable.emit('state'); }); await page.mouse.move(box.x + 6.5 * C, box.y + 2.5 * C); await page.mouse.up();
-  const walls = await page.evaluate(() => { const j = JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => k.startsWith('pd.table.map.')))); return j.enc; });
+  const walls = await page.evaluate(() => { const j = JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => k.startsWith('md.table.map.')))); return j.enc; });
   const m = await page.evaluate(async enc => { const g = await import('/src/map/grid.js'); const d = g.decode(enc); return [0, 1, 2, 3, 4, 5, 6].map(x => d.cells[2 * d.w + x]).join(''); }, walls);
   expect(m).toBe('sssssss');
   await done(page); await converged(page, b); expect(errs).toEqual([]);
@@ -260,10 +260,10 @@ test('Reveal token on a fogged cell is refused and the token stays staged; hand-
   await cellAt(page, 6, 6);
   await page.getByRole('button', { name: 'Show to players' }).click();
   await expect(page.locator('#tabledrawer .mapstatus')).toContainText('Reveal the fog');
-  const stagedLeft = await page.evaluate(() => { const j = JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => k.startsWith('pd.table.map.')))); return Object.keys(j.staged || {}); });
+  const stagedLeft = await page.evaluate(() => { const j = JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => k.startsWith('md.table.map.')))); return Object.keys(j.staged || {}); });
   expect(stagedLeft).toEqual(['m:Troll']);
   await page.waitForTimeout(800);
-  expect(await b.evaluate(() => (localStorage.getItem('game_table/v1') || '').includes('m:Troll'))).toBe(false);   // no refused op in the public log
+  expect(await b.evaluate(() => (localStorage.getItem('md.game_table/v1') || '').includes('m:Troll'))).toBe(false);   // no refused op in the public log
   // the hand-typed PC row (no kind) links to Thorn's card by name and is published; the Troll row stays private
   await until(b, () => { const p = window.__pdTable.view().game.proj; return p && p.rows.some(r => r.name === 'Thorn') && !p.rows.some(r => r.name === 'Troll'); });
 });
@@ -274,7 +274,7 @@ test('the DM UI never submits a placement the board will refuse: wall, occupied,
   await createMap(page); await until(b, () => !!window.__pdTable.view().game.map);
   await page.evaluate(() => { window.__pd.bag.init = { round: 1, turn: 0, rows: [{ name: 'Wraith', total: 12, kind: 'npc', vis: 'band', hp: { cur: 7, max: 7 } }, { name: 'Gorbag', total: 9, kind: 'npc', vis: 'band', hp: { cur: 7, max: 7 } }, { name: 'Orc', total: 8, kind: 'npc', vis: 'band', hp: { cur: 7, max: 7 } }] }; });
   const place = async (name, x, y, hidden) => { await placeToken(page, name, { hidden }); await cellAt(page, x, y); };   // stays in edit mode: the refusals are told there
-  const logHas = n => b.evaluate(s => (localStorage.getItem('game_table/v1') || '').includes(s), n);
+  const logHas = n => b.evaluate(s => (localStorage.getItem('md.game_table/v1') || '').includes(s), n);
   // a wall cell
   await ink(page, 's'); await cellAt(page, 5, 5);
   await place('Wraith', 5, 5, false);

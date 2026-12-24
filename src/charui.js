@@ -475,7 +475,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
       row.append(el('span', 'ch-tag ' + r.kind, r.kind), el('div', 'ch-grow', r.label), r.noRoll ? el('span', 'ch-bonus', 'DC ' + r.dc) : whyBonus(r), zap); return row; };
     // PD-142.14.32 / .42: Actions (weapon and spell rows) first, then initiative, then saves and skills that fold up (the choice is remembered on this device)
     const rolls = sheetRolls(c, packRef), isAct = r => ['ATTACK', 'DAMAGE', 'DC'].includes(r.kind);
-    const FOLD = 'prettydice.sheetFolded', folded = () => { try { return JSON.parse(localStorage.getItem(FOLD) || '{}'); } catch { return {}; } };
+    const FOLD = 'mostlydoomed.sheetFolded', folded = () => { try { return JSON.parse(localStorage.getItem(FOLD) || '{}'); } catch { return {}; } };
     const section = (id, title, rows) => { if (!rows.length) return; const fo = folded(), shut = !!fo[id], h = el('button', 'ch-fold', `${shut ? '▸' : '▾'} ${title} (${rows.length})`); h.type = 'button'; h.dataset.fold = id; h.setAttribute('aria-expanded', !shut);
       const body = el('div', 'ch-foldbody'); body.hidden = shut; for (const r of rows) body.append(mkRow(r));
       h.onclick = () => { const f = folded(); f[id] = !f[id]; try { localStorage.setItem(FOLD, JSON.stringify(f)); } catch {} body.hidden = !!f[id]; h.textContent = `${f[id] ? '▸' : '▾'} ${title} (${rows.length})`; h.setAttribute('aria-expanded', !f[id]); }; wrap.append(h, body); };

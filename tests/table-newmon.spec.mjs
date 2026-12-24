@@ -22,7 +22,7 @@ test('on a phone: a dropped pick leaves nothing; a hidden one stays private; a v
   await place(true); await pick.selectOption('Goblin'); await cell(5, 1); await done(page); await expect.poll(rows).toEqual(['Goblin 1']);
   await place(); await pick.selectOption('Ogre'); await cell(5, 4); await done(page); await until(b, () => !!window.__pdTable.view().game.pos['m:Ogre 1']); expect(await b.evaluate(() => window.__pdTable.view().game.pos['m:Ogre 1'].sz)).toBe(2);
   expect(await b.evaluate(() => JSON.stringify(window.__pdTable.view().game))).not.toContain('Goblin');
-  await page.evaluate(() => { localStorage.setItem('pd.table.automon', '0'); window.__pdTable.submit('g/enc', {}); }); await until(page, () => (window.__pdTable.view().game.enc || {}).phase);
+  await page.evaluate(() => { localStorage.setItem('md.table.automon', '0'); window.__pdTable.submit('g/enc', {}); }); await until(page, () => (window.__pdTable.view().game.enc || {}).phase);
   await place(); await pick.selectOption('Goblin'); await cell(3, 5); await done(page); await until(b, () => !!window.__pdTable.view().game.pos['m:Goblin 2']); expect(await rows()).toEqual(['Goblin 1', 'Ogre 1', 'Goblin 2']);
   await expect.poll(() => page.evaluate(() => (window.__pdTable.view().game.enc.order || []).filter(k => k[0] === 'm').sort()), { timeout: 20000 }).toEqual(['m:Goblin 2', 'm:Ogre 1']);
 });

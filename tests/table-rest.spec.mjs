@@ -2,7 +2,7 @@
 import { test, expect } from './helpers/app.mjs';
 import { game } from '../src/table/pd-game.js';
 import { takeRest, tickRest, renderHitDice, hd, hdRng } from '../src/table/restpane.js';
-import { twoPlayers, until, randomIntoParty, openSheet } from './helpers/table.mjs';
+import { openTable, twoPlayers, until, randomIntoParty, openSheet } from './helpers/table.mjs';
 
 /** The drawer is rebuilt on every op, so a locator screenshot can lose its element mid-capture: clip the page to the box instead. */
 const shot = (loc, path) => expect(async () => { await loc.scrollIntoViewIfNeeded({ timeout: 1000 }); const clip = await loc.boundingBox(); await loc.page().screenshot({ path, clip }); }).toPass({ timeout: 10000 });   // the drawer may be redrawn between the steps
@@ -188,7 +188,7 @@ test('@quick a bot with dice that is not below half spends none; an odd Hit Dice
 
 test('PD-373 in the real page, phone width: a seat is offered its Hit Dice, a tap heals, Done tells the table', async ({ app, page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await app.open({ query: 'tablenet=loopback' }); await app.nav.toPlay(); await page.click('#partybtn'); await expect(page.locator('#tabledrawer')).toBeVisible(); await until(page, () => window.__pdTable);
+  await app.open({ query: 'tablenet=loopback' }); await openTable(page); await until(page, () => window.__pdTable);
   await page.evaluate(() => window.__pdTable.start('Dana')); await until(page, () => window.__pdTable.view().ready && window.__pdTable.view().game.dm);
   const cid = await page.evaluate(() => { const o = window.__pd.charOps, id = o.create('Vex'); o.edit(id, { hp: { max: 30, cur: 3 }, hitDie: 8, level: 4, class: 'Rogue' }); window.__pdTable.submit('g/seat', { bot: false, card: { cid: id, name: 'Vex', hp: { cur: 3, max: 30 } } }); return id; });
   await until(page, c => Object.values(window.__pdTable.view().game.cards).some(x => x.card.cid === c), cid);

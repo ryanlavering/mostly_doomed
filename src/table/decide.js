@@ -17,7 +17,7 @@ import { openSheet } from './sheets.js';
 
 export const DECIDE = { big: 'Big moments', turn: 'Every turn', auto: 'Full auto' };
 const roomOf = t => String((t.meta && t.meta.roomId) || 'x');
-const SET = t => 'pd.table.decide.' + roomOf(t), KEEP = t => 'pd.table.decisions.' + roomOf(t);
+const SET = t => 'md.table.decide.' + roomOf(t), KEEP = t => 'md.table.decisions.' + roomOf(t);
 export const decideMode = t => { try { const v = localStorage.getItem(SET(t)); return Object.hasOwn(DECIDE, v) ? v : 'big'; } catch { return 'big'; } };
 
 let solo = false, mem = { room: '', open: [], done: {}, left: {} };

@@ -30,7 +30,7 @@ test('@quick a monster taken out of the tracker is offered for removal from the 
   expect(orphans(g, rows, 'r')).toEqual([]); expect(orphans(g, [rows[1]], 'r')).toEqual(['m:Wolf']); expect(orphans({ ...g, enc: { down: { 'm:Wolf': true } } }, [rows[1]], 'r')).toEqual([]); expect(orphans(g, rows, 'r')).toEqual([]); expect(orphans(g, [], 'other')).toEqual([]);
 });
 test('on a phone: tap the HP, type, tap Heal; a half-typed number survives a redraw; the player does it for their own character', async ({ app, page, context }) => {
-  const b = await twoPlayers(app, page, context); for (const p of [page, b]) await p.setViewportSize({ width: 390, height: 844 }); await page.evaluate(() => localStorage.setItem('pd.table.automon', '0'));
+  const b = await twoPlayers(app, page, context); for (const p of [page, b]) await p.setViewportSize({ width: 390, height: 844 }); await page.evaluate(() => localStorage.setItem('md.table.automon', '0'));
   await createMap(page); await until(b, () => !!window.__pdTable.view().game.map);
   await page.evaluate(() => { const t = window.__pdTable, pd = window.__pd; pd.bag.init = { round: 1, turn: 0, rows: [{ name: 'Orc 1', kind: 'npc', total: 0, ac: 12, hp: { cur: 15, max: 15 } }] }; pd.save(); t.submit('g/place', { key: 'c:thorn', x: 1, y: 1 }); t.submit('g/enc', {}); });
   await openSheet(b, 'turns'); const own = b.locator('#tabledrawer [data-hp="c:thorn"]'); await expect(own).toHaveText('14/20 HP'); await own.click();

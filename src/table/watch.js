@@ -20,7 +20,7 @@ export function takeButton({ t, g, me, isDM, $ }) {
     label, $('small', { 'aria-hidden': 'true' }, name.split(' ')[0]));
 }
 
-const KEY = 'pd.table.logfold';
+const KEY = 'md.table.logfold';
 export const folded = () => { try { return localStorage.getItem(KEY) === '1'; } catch { return false; } };
 export const setFolded = on => { try { localStorage.setItem(KEY, on ? '1' : '0'); } catch {} };
 /** The log gives its room to the map only while this person watches a fight with nothing to answer. */

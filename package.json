@@ -1,19 +1,16 @@
 {
-  "name": "pretty-dice-tests",
-  "version": "3.0.0",
+  "name": "mostly-doomed",
+  "version": "0.1.0",
   "private": true,
-  "description": "Dev-only test tooling. The app itself needs no install (see README).",
+  "description": "Mostly Doomed: a D&D 5e table game for phones (working title). The game needs no install and no build; this is the test tooling (see README).",
   "type": "module",
   "scripts": {
-    "test": "sh scripts/with-test-lock.sh playwright test --project='fast-*'",
+    "serve": "node scripts/serve.mjs 8123",
+    "test": "sh scripts/with-test-lock.sh playwright test --project=fast",
     "test:docker": "sh scripts/with-test-lock.sh sh scripts/test-docker.sh",
-    "test:update": "sh scripts/with-test-lock.sh sh scripts/test-docker.sh --update-snapshots",
-    "test:shard": "sh scripts/with-test-lock.sh playwright test --project='fast-*' --shard",
-    "test:slow": "sh scripts/with-test-lock.sh playwright test --project=slow --pass-with-no-tests",
-    "probe": "node scripts/probe.mjs",
-    "guide": "node scripts/guide-shots.mjs",
+    "test:shard": "sh scripts/with-test-lock.sh playwright test --project=fast --shard",
     "test:lock": "sh scripts/test-lock-status.sh",
-    "test:quick": "sh scripts/with-test-lock.sh playwright test --project='fast-*' --grep \"physics.spec|logic.spec|bag.spec|bagsets.spec|@quick\" --grep-invert @slow"
+    "test:quick": "sh scripts/with-test-lock.sh playwright test --project=fast --grep @quick"
   },
   "devDependencies": {
     "@playwright/test": "1.64.1"

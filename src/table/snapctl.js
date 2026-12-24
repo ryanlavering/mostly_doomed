@@ -6,9 +6,9 @@ import { nameOf } from './now.js';
 import { host } from './host.js';
 import { undoLoot } from './loot.js';
 
-const RULES = ['pd.table.los', 'pd.table.automon', 'pd.table.showmon'];
+const RULES = ['md.table.los', 'md.table.automon', 'md.table.showmon'];
 const room = t => (t.meta && t.meta.roomId) || 'x';
-const skey = t => 'pd.table.snap.' + room(t);
+const skey = t => 'md.table.snap.' + room(t);
 
 export function loadStore(t) { try { const j = JSON.parse(localStorage.getItem(skey(t))); if (j && typeof j === 'object') return { initial: j.initial || null, final: j.final || null, snaps: Array.isArray(j.snaps) ? j.snaps : [] }; } catch {} return { initial: null, final: null, snaps: [] }; }
 function saveStore(t, s) { try { localStorage.setItem(skey(t), JSON.stringify(s)); return true; } catch { return false; } }

@@ -78,13 +78,13 @@ test('hidden tokens: a staged token is DM-local until Reveal; tokens in unknown 
   await page.waitForTimeout(800);
   expect(await b.evaluate(() => Object.keys(window.__pdTable.view().game.pos).length)).toBe(0);   // nothing in the log
   expect(await page.evaluate(() => Object.keys(window.__pdTable.view().game.pos).length)).toBe(0);
-  expect(await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('pd.table.map.' + window.__pdTable.meta.roomId)).staged).length)).toBe(1);
+  expect(await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('md.table.map.' + window.__pdTable.meta.roomId)).staged).length)).toBe(1);
   await page.screenshot({ path: 'test-results/shots/map-hidden-staged.png' });
   await done(page);
   await page.locator('#tabledrawer canvas').click(await on(page.locator('#tabledrawer canvas'), { x: 2 * 40 + 20, y: 2 * 40 + 20 }));
   await page.getByRole('button', { name: 'Show to players' }).click();
   await until(b, () => Object.keys(window.__pdTable.view().game.pos).length === 1);
-  expect(await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('pd.table.map.' + window.__pdTable.meta.roomId)).staged).length)).toBe(0);
+  expect(await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('md.table.map.' + window.__pdTable.meta.roomId)).staged).length)).toBe(0);
 });
 
 test('seen(): a token is hidden from players only when its whole footprint is unknown fog', async () => {

@@ -1,10 +1,9 @@
-// One bag, two pages (PD-475): the parts play.html writes (characters, tracker, saved maps, log), read back by either page when the other one saved.
+// The stored bag (PD-475): the parts the game writes (characters, tracker, saved maps, log), read back when another tab of the game saved.
 import { normalizeCharacter, normalizeItemLibrary } from './characters.js';
 import { cleanRow } from './dmkit.js';
 import { LOG_MAX } from './bagcore.js';
 
-export const BAG_KEY='prettydice.bag.v1';
-export const PLAY_SAVED_KEY='prettydice.play.saved';   // play.html touches it after each save: Pretty Dice re-reads only for that page, not for a second tab of itself
+export const BAG_KEY='mostlydoomed.bag.v1';
 
 /** The shared parts of a stored bag (its parsed JSON), cleaned. */
 export function sharedParts(obj){
@@ -23,7 +22,7 @@ export function applyShared(bag,parts,keep=null){
   if(parts.init) bag.init=parts.init; else delete bag.init;
   if(parts.itemLibrary) bag.itemLibrary=parts.itemLibrary;
 }
-/** Call reread(waited) when another page saved (a `storage` event on `key`) and when this one comes back from the browser's back cache.
+/** Call reread(waited) when another tab saved (a `storage` event on `key`) and when this one comes back from the browser's back cache.
     While somebody types inside root(), it waits until they are done (waited is then true). */
 export function watchStore({ key, root, reread }){
   let waiting=false;

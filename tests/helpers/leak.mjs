@@ -11,7 +11,7 @@ export async function findLeaks(seats, names) {
         dom: (document.querySelector('#tabledrawer') || document.body).innerText || '',
         game: JSON.stringify(v.game || {}),
         log: JSON.stringify([...t.ops.values()]),
-        store: localStorage.getItem('game_table/v1') || '',
+        store: localStorage.getItem('md.game_table/v1') || '',
       };
       const hits = [];
       const seen = (window.__leakSeen = window.__leakSeen || new Set()); for (const k of Object.keys(pos)) seen.add(k);   // once public, a name stays in the log for good: that is not a leak

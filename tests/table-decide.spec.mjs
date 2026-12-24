@@ -1,13 +1,13 @@
 // PD-466: at a Just me table a big moment stops play until the player has decided (docs/design/table-panel-mobile.md, section 12).
 import { test, expect } from './helpers/app.mjs';
-import { createMap, randomIntoParty, openSheet, closeSheet, until } from './helpers/table.mjs';
+import { openTable, createMap, randomIntoParty, openSheet, closeSheet, until } from './helpers/table.mjs';
 
 const shot = (p, name) => p.screenshot({ path: `test-results/shots/${name}.png` });
 const sideways = p => p.evaluate(() => { const d = document.querySelector('#tabledrawer'); return Math.max(d.scrollWidth - d.clientWidth, document.documentElement.scrollWidth - innerWidth); });
 
 async function solo(app, page, { w = 390, h = 700, n = 1, pace = 'fast' } = {}) {
   await page.setViewportSize({ width: w, height: h }); await app.open({ query: 'tablenet=loopback&seed=11' });
-  await app.nav.toPlay(); await page.click('#partybtn'); await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
+  await openTable(page); await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
   for (let i = 0; i < n; i++) { await randomIntoParty(page); await until(page, k => Object.keys(window.__pdTable.view().game.cards).length === k, i + 1); }
   await page.evaluate(p => window.__pdTable.submit('g/mode', { pace: p }), pace);
@@ -127,12 +127,12 @@ test('Every turn: each friend\'s turn waits for Let it play or Take over; the fo
 
 test('an open question survives a reload, asked once; switching to Full auto goes on', async ({ app, page }) => {
   test.setTimeout(150000); const cids = await solo(app, page); await fight(page, cids);
-  await expect(ask(page, 'foe')).toBeVisible(); await page.reload(); await app.ready(); await app.nav.toPlay(); if (!await page.locator('#tabledrawer').isVisible()) await page.click('#partybtn');
+  await expect(ask(page, 'foe')).toBeVisible(); await page.reload(); await app.ready();
   await until(page, () => window.__pdTable && window.__pdTable.view().ready); await expect(ask(page, 'foe')).toHaveCount(1, { timeout: 15000 }); await stopped(page, 'foe', 3000);
   let was = await still(page); await choose(page, 'auto'); await expect(ask(page)).toHaveCount(0); await moved(page, was);
   await choose(page, 'big'); await page.waitForTimeout(1500); await expect(ask(page)).toHaveCount(0);   // the foes it went on past are not asked about again
   await sub(page, 'g/down', { key: 'm:Goblin' }); await expect(ask(page, 'fight')).toBeVisible({ timeout: 20000 });
-  await page.reload(); await app.ready(); await app.nav.toPlay(); if (!await page.locator('#tabledrawer').isVisible()) await page.click('#partybtn');
+  await page.reload(); await app.ready();
   await until(page, () => window.__pdTable && window.__pdTable.view().ready); await expect(ask(page, 'fight')).toHaveCount(1, { timeout: 15000 });
   await choose(page, 'auto'); await expect(ask(page)).toHaveCount(0); await until(page, () => !window.__pdTable.view().game.award);   // the XP is given, as automatic play gives it
 });

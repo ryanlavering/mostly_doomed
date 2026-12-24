@@ -101,7 +101,7 @@ test('@quick fighters attack, the others run, monsters may go for them but not f
 
 test('on a phone the DM frees, carries and wakes a captive from the Encounter card', async ({ app, page, context }) => {
   const b = await twoPlayers(app, page, context); await page.setViewportSize({ width: 390, height: 844 }); await b.setViewportSize({ width: 390, height: 844 });
-  await page.evaluate(() => localStorage.setItem('pd.table.automon', '0')); await createMap(page); await until(b, () => !!window.__pdTable.view().game.map);
+  await page.evaluate(() => localStorage.setItem('md.table.automon', '0')); await createMap(page); await until(b, () => !!window.__pdTable.view().game.map);
   await page.evaluate(() => { const t = window.__pdTable; t.submit('g/place', { key: 'c:thorn', x: 1, y: 1 }); t.submit('g/loot', { id: 'cap', kind: 'npc', x: 2, y: 1, label: 'Old Bram (unconscious captive)', fights: true }); t.submit('g/place', { key: 'm:Orc 1', x: 8, y: 8 }); t.submit('g/enc', {}); });
   await until(page, () => { const e = window.__pdTable.view().game.enc; return e && e.phase === 'combat'; });
   await page.evaluate(() => { const t = window.__pdTable, e = t.view().game.enc; if (e.order[e.turn] !== 'c:thorn') t.submit('g/endturn', {}); });

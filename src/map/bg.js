@@ -8,7 +8,7 @@ const mem = new Map();                // hash -> data URL, in-memory fallback an
 const asm = new Map();                // hash -> {n, parts[], got}
 const asked = new Map();              // hash -> last request time
 
-const dbName = () => (typeof window !== 'undefined' && window.__pdBgDb) || 'pd-table-bg';
+const dbName = () => (typeof window !== 'undefined' && window.__pdBgDb) || 'md-table-bg';
 const idb = () => new Promise((res, rej) => { try { const r = indexedDB.open(dbName(), 1); r.onupgradeneeded = () => r.result.createObjectStore('bg'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); } catch (e) { rej(e); } });
 
 /** Hash of the data URL: SHA-256 (first 32 hex) where available, else FNV-1a doubled. */

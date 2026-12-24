@@ -1,13 +1,13 @@
 // PD-342 E5: one person, a table with no invites, three bot characters and the scene populated: the whole flow through the UI to the end of the fight, op log kept as a replay.
 import { test, expect } from './helpers/app.mjs';
-import { randomIntoParty, createMap, openSheet, closeSheet, fullAuto } from './helpers/table.mjs';
+import { openTable, randomIntoParty, createMap, openSheet, closeSheet, fullAuto } from './helpers/table.mjs';
 import fs from 'node:fs';
 
 test('solo table: start game, party of three bots, populate, start encounter, play to the end', async ({ app, page }, info) => {
   test.setTimeout(240000);
   await app.open({ query: 'tablenet=loopback&seed=11' });
   await page.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); });
-  await app.nav.toPlay(); await page.click('#partybtn');
+  await openTable(page);
   await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 }); await fullAuto(page);   // PD-466
   await createMap(page);

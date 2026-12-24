@@ -6,7 +6,7 @@ import { projectMap } from '../table/project.js';
 import { homeSheets } from '../table/sheets.js';
 
 export const LAYERS = [['monsters', 'Monsters'], ['characters', 'Characters'], ['hidden', 'Hidden things'], ['rewards', 'Rewards and captives'], ['sight', 'Fog and sight'], ['bars', 'HP bars and halos'], ['grid', 'Grid'], ['entries', 'Entry names']];
-export const LAYERS_KEY = 'pd.table.layers';   // the ids switched off
+export const LAYERS_KEY = 'md.table.layers';   // the ids switched off
 const offList = () => { try { const v = JSON.parse(localStorage.getItem(LAYERS_KEY)); return Array.isArray(v) ? v : []; } catch { return []; } };
 /** {id: shown} for this person: everything for a player. */
 export function layersFor(isDM, off = isDM ? offList() : []) { return Object.fromEntries(LAYERS.map(([id]) => [id, !(isDM && off.includes(id))])); }

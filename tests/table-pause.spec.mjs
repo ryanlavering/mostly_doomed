@@ -54,14 +54,14 @@ test('two phones: a raised hand reaches the DM, Pause and Resume, the sheet foll
   const b = await twoPlayers(app, page, context); for (const p of [page, b]) await p.setViewportSize({ width: 390, height: 844 }); await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
   await createMap(page); await until(b, () => !!window.__pdTable.view().game.map);
   await page.evaluate(async () => { const [{ loadMapRecord }, { makeMap, setKind, encode }] = await Promise.all([import('/src/map/mappane.js'), import('/src/map/grid.js')]), m = makeMap(10, 8); for (let y = 0; y < 8; y++) setKind(m, 6, y, 's'); loadMapRecord(window.__pdTable, { enc: encode(m), name: 'Two rooms' }); });
-  const cid = await b.evaluate(() => { window.__pd.bag.active.character = window.__pd.charOps.create('Spare'); return localStorage.getItem('pd.table.cid'); });
-  await page.evaluate(c => { localStorage.setItem('pd.table.automon', '0'); localStorage.setItem('pd.table.los', '1'); const t = window.__pdTable; t.submit('g/place', { key: 'c:' + c, x: 1, y: 1 }); t.submit('g/enc', {}); }, cid);
+  const cid = await b.evaluate(() => { window.__pd.bag.active.character = window.__pd.charOps.create('Spare'); return localStorage.getItem('md.table.cid'); });
+  await page.evaluate(c => { localStorage.setItem('md.table.automon', '0'); localStorage.setItem('md.table.los', '1'); const t = window.__pdTable; t.submit('g/place', { key: 'c:' + c, x: 1, y: 1 }); t.submit('g/enc', {}); }, cid);
   await until(b, () => window.__pdTable.view().game.map.sight === true);
   const light = (x, y) => b.evaluate(([x, y]) => { const c = document.querySelector('#tabledrawer canvas'), k = c.width / +c.dataset.w, d = c.getContext('2d').getImageData(Math.round((x + .5) * k), Math.round((y + .5) * k), 1, 1).data; return d[0] + d[1] + d[2]; }, [x, y]);
   await expect.poll(async () => { const near = await light(3, 5), far = await light(8, 5); return far / near; }).toBeLessThan(.8); expect(await light(8, 5) / await light(3, 5)).toBeGreaterThan(.5);   // a third darker, not dark
   await b.locator('#tabledrawer canvas').scrollIntoViewIfNeeded(); await b.screenshot({ path: 'test-results/shots/pd348-23-dim.png' });
   const strip = p => p.locator('#tabledrawer [data-now]'), top = p => p.locator('#tabledrawer [data-top]');   // PD-460: hand and pause are in the top line
-  await top(b).getByRole('button', { name: 'Raise your hand' }).click(); await expect(strip(page)).toContainText('Ben raised a hand.'); await expect(page.locator('#partybtn')).toHaveText('Table ✋');
+  await top(b).getByRole('button', { name: 'Raise your hand' }).click(); await expect(strip(page)).toContainText('Ben raised a hand.');
   await page.screenshot({ path: 'test-results/shots/pd348-34-hand.png' }); await strip(page).locator('.nowhand').getByRole('button', { name: 'Pause' }).click();
   await expect(strip(b)).toContainText('Paused by the DM'); await b.screenshot({ path: 'test-results/shots/pd348-34-paused.png' });
   await strip(page).getByRole('button', { name: 'Lower it' }).click(); await expect(top(b).getByRole('button', { name: 'Raise your hand' })).toBeVisible();

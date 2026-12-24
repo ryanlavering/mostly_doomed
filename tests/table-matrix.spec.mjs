@@ -2,7 +2,7 @@
 // Run at stage ends: npm test -- table-matrix. Shots: test-results/matrix/<scenario>/<cfg>/.
 import { test, expect } from './helpers/app.mjs';
 import { twoPlayers, until, extraPlayer, openMore, on, createMap, placeToken, done, wholeMap, ink, closeSheet, openSheet } from './helpers/table.mjs';
-import { CONFIGS, setConfig, watchErrors, shot, converged, logClean, noOverflow, startRecording, finish } from './helpers/matrix.mjs';
+import { CONFIGS, setConfig, watchErrors, shot, converged, logClean, noOverflow, finish } from './helpers/matrix.mjs';
 
 const cellAt = async (page, x, y) => page.locator('#tabledrawer canvas').click(await on(page.locator('#tabledrawer canvas'), { x: x * 40 + 20, y: y * 40 + 20 }));
 const cid = b => b.evaluate(() => window.__pdTable.view().game.cards[window.__pdTable.view().me].card.cid);
@@ -10,7 +10,7 @@ async function setup(app, page, context, cfg, id) {
   const errs = watchErrors(page); const b = await twoPlayers(app, page, context); watchErrors(b);
   await setConfig(page, b, cfg); await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
   await createMap(page); await until(b, () => !!window.__pdTable.view().game.map);
-  await noOverflow(page, b); await startRecording(page, b);
+  await noOverflow(page, b);
   return { b, errs, id, cfg };
 }
 const place = async (page, name, x, y, hidden = false) => {
@@ -133,9 +133,9 @@ for (const cfg of Object.keys(CONFIGS)) {
     test(`M4 character takeover: a third page asks, the DM grants, the old page is released (${cfg})`, async ({ app, page, context }) => {
       const { b, errs, id } = await setup(app, page, context, cfg, 'M4');
       await place(page, 'Thorn', 1, 1); await until(b, () => Object.keys(window.__pdTable.view().game.pos).length === 1);
-      const thorn = await b.evaluate(() => localStorage.getItem('pd.table.cid'));
+      const thorn = await b.evaluate(() => localStorage.getItem('md.table.cid'));
       const c = await extraPlayer(page, context, 'Cy', 'Thorn-2');
-      await c.evaluate(t => { localStorage.setItem('pd.table.cid', t); }, thorn);
+      await c.evaluate(t => { localStorage.setItem('md.table.cid', t); }, thorn);
       await expect(c.getByRole('button', { name: 'Ask the DM to move it here' })).toBeVisible().catch(() => {});
       await c.evaluate(c2 => window.__pdTable.submit('g/claim', { cid: c2 }), thorn);
       await expect(page.locator('#tabledrawer')).toContainText('Character claims'); await shot('M4-takeover', cfg, '01-claim', page, b);

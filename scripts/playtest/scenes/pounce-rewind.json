@@ -1,6 +1,0 @@
-{ "about": "Replay of P23-1, P24-1 and P23-2 a. A Panther in the hall behind the door at 6,3, with a free row to run along. Everybody has more hit points than usual.",
-  "seed": 1711, "captive": null, "party": { "vex": { "at": [4, 3], "hp": [30, 30] }, "rook": { "at": [2, 2], "hp": [20, 20] }, "thessaly": { "at": [3, 4], "hp": [20, 20] } },
-  "foes": [{ "name": "Panther", "at": [[12, 3]], "hp": 60 }],
-  "aims": ["P23-1: the DM sends the Panther 20 ft or more along a free row with one move (token, target, target): it stays in the row, and its Claw then gives Pounce (STR DC 12 or prone)",
-    "P23-1: a move past the Panther takes the way that does not leave its reach, when it is as short", "P24-1: play a whole round, go back to its start with the DM's round snapshot, and play on: each bot takes its turn again, once, without help; and once more after a second rewind to the same round",
-    "P23-2 a: the chosen token stands out on the map (a shot), a tap on a square without choosing a token works on your turn, a second tap on the chosen token keeps it, refused taps say why"] }

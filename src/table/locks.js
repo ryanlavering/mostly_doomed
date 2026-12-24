@@ -11,7 +11,7 @@ export const dcAt = (m, x, y) => cleanDc(((m && m.lockDcs) || {})[x + ',' + y] ?
 /** What a stored map says about its locks: only what is set. */
 export const lockPart = j => { const l = cleanLocks(j && j.lockDcs); return {...(j && j.lockDc ? {lockDc: cleanDc(j.lockDc)} : {}), ...(Object.keys(l).length ? {lockDcs: l} : {})}; };
 /** PD-431: how much harder a lock gets after each failed pick (a common table ruling); the DM's own setting, 0 turns it off. */
-export const LOCK_STEP_KEY = 'pd.table.lockstep';
+export const LOCK_STEP_KEY = 'md.table.lockstep';
 export const lockStep = () => { let v = null; try { v = localStorage.getItem(LOCK_STEP_KEY); } catch {} const n = v === null || v === '' ? 2 : Number(v); return Number.isInteger(n) && n >= 0 && n <= 10 ? n : 2; };
 export const trained = ch => /rogue/i.test((ch && ch.class) || '') || /criminal/i.test((ch && ch.background) || '');
 /** The bonus from a sheet, or undefined when it is not on this device. */

@@ -7,7 +7,7 @@ import { putOff } from './questions.js';
 import { homeSheets } from './sheets.js';
 import { host } from './host.js';
 
-const KEY = t => 'pd.table.wrap.' + String((t.meta && t.meta.roomId) || 'x');
+const KEY = t => 'md.table.wrap.' + String((t.meta && t.meta.roomId) || 'x');
 const read = t => { try { return JSON.parse(localStorage.getItem(KEY(t))) || {}; } catch { return {}; } };
 const write = (t, v) => { try { localStorage.setItem(KEY(t), JSON.stringify(v)); } catch {} };
 const over = g => !!(g.enc && g.enc.phase === 'free' && !g.enc.defeat);

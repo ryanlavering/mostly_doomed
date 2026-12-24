@@ -64,11 +64,11 @@ test('@quick the Attack button and the attack itself both refuse what is out of 
 });
 
 test('defeated monsters leave the tracker when the fight ends, by victory or by hand; leaving the map takes the rest', async ({ app, page, context }) => {
-  const b = await twoPlayers(app, page, context); await page.evaluate(() => localStorage.setItem('pd.table.automon', '0'));
+  const b = await twoPlayers(app, page, context); await page.evaluate(() => localStorage.setItem('md.table.automon', '0'));
   await createMap(page); await until(b, () => !!window.__pdTable.view().game.map);
   const rows = () => page.evaluate(() => window.__pd.bag.init.rows.map(r => r.name));
   const setup = names => page.evaluate(ns => { const pd = window.__pd, t = window.__pdTable; pd.bag.init = { round: 1, turn: 0, rows: ['By hand', ...ns].map(name => ({ name, kind: 'npc', total: 0, ac: 12, hp: { cur: 5, max: 5 } })) }; pd.save(); t.submit('g/place', { key: 'c:thorn', x: 1, y: 1 }); ns.forEach((n, i) => t.submit('g/place', { key: 'm:' + n, x: 6 + i, y: 2 })); t.submit('g/enc', {}); }, names);
-  const fighting = () => page.waitForFunction(() => { const e = window.__pdTable.view().game.enc; return e && e.phase === 'combat' && Object.keys(localStorage).some(k => k.startsWith('pd.table.fight.')); });
+  const fighting = () => page.waitForFunction(() => { const e = window.__pdTable.view().game.enc; return e && e.phase === 'combat' && Object.keys(localStorage).some(k => k.startsWith('md.table.fight.')); });
   await setup(['Orc 1', 'Orc 2']); await fighting();
   await page.evaluate(() => { for (const n of ['Orc 1', 'Orc 2']) window.__pdTable.submit('g/down', { key: 'm:' + n }); });
   await expect.poll(rows).toEqual(['By hand']);
@@ -80,7 +80,7 @@ test('defeated monsters leave the tracker when the fight ends, by victory or by 
   await page.waitForFunction(() => { const g = window.__pdTable.view().game; return g.map && g.map.label === 'Next' && g.pos['c:thorn']; });
   await page.evaluate(() => { const t = window.__pdTable; t.submit('g/enc', {}); window.__pd.bag.log.push({ ts: Date.now() + 5, note: true, text: 'Long rest' }); });   // a rest in the log is not a roll
   await b.evaluate(() => { window.__most = 0; const t = window.__pdTable; setInterval(() => { const m = t.view().game.map; if (m && m.label.includes('Tankard')) window.__most = Math.max(window.__most, m.cells.filter(c => c !== 'u').length / m.cells.length); }, 30); });
-  await page.evaluate(() => { localStorage.setItem('pd.table.los', '1'); window.__pdTable.emit('state'); });
+  await page.evaluate(() => { localStorage.setItem('md.table.los', '1'); window.__pdTable.emit('state'); });
   await openSheet(page, 'turns'); const sel = page.locator('#tabledrawer select[aria-label="Next map"]'); await sel.selectOption({ index: 1 }); await sel.locator('xpath=..').getByRole('button', { name: 'Go' }).click();   // a built-in sample, with nothing saved
   await page.waitForFunction(() => { const g = window.__pdTable.view().game; return g.map && g.map.label !== 'Next' && g.pos['c:thorn']; });
   await page.waitForTimeout(1200); expect(await page.evaluate(() => window.__pdTable.view().game.feed.length)).toBe(0);
@@ -91,7 +91,7 @@ test('defeated monsters leave the tracker when the fight ends, by victory or by 
 
 test('monsters wear a red ring, characters do not; a sheet Undo bar never covers the table on a phone', async ({ app, page, context }) => {
   const b = await twoPlayers(app, page, context); await page.setViewportSize({ width: 390, height: 844 });
-  await page.evaluate(() => localStorage.setItem('pd.table.automon', '0'));
+  await page.evaluate(() => localStorage.setItem('md.table.automon', '0'));
   await createMap(page); await until(b, () => !!window.__pdTable.view().game.map);
   await page.evaluate(() => { const t = window.__pdTable; t.submit('g/place', { key: 'c:thorn', x: 1, y: 1 }); t.submit('g/place', { key: 'm:Orc 1', x: 4, y: 1 }); });
   const red = () => page.evaluate(() => { const cv = document.querySelector('canvas[data-map]'), C = cv.width / +cv.dataset.w, x = cv.getContext('2d'); const n = cx => { const d = x.getImageData(cx * C, C, C, C).data; let k = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 235 && Math.abs(d[i + 1] - 64) < 25 && Math.abs(d[i + 2] - 64) < 25) k++; return k; }; return [n(1), n(4)]; });

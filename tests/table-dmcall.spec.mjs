@@ -17,7 +17,7 @@ test('@quick what counts as a call, in what order, and that a countdown never ru
 
 test('a player\'s idea stops the fight until the DM rules: no end of turn, no monster turn, and both sides are told why', async ({ app, page, context }) => {
   const b = await twoPlayers(app, page, context); for (const p of [page, b]) await p.setViewportSize({ width: 1280, height: 1200 });
-  await page.evaluate(() => localStorage.setItem('pd.table.automon', '1'));
+  await page.evaluate(() => localStorage.setItem('md.table.automon', '1'));
   await createMap(page); await until(b, () => !!window.__pdTable.view().game.map);
   await page.evaluate(() => { const t = window.__pdTable, pd = window.__pd; pd.bag.init = { round: 1, turn: 0, rows: [{ name: 'Orc 1', kind: 'npc', total: 0, ac: 12, hp: { cur: 15, max: 15 } }] }; pd.save(); t.submit('g/place', { key: 'c:thorn', x: 1, y: 1 }); t.submit('g/enc', {}); t.submit('g/place', { key: 'm:Orc 1', x: 7, y: 6 }); });
   const mine = () => { const e = window.__pdTable.view().game.enc; return e && e.phase === 'combat' && e.order[e.turn] === 'c:thorn'; };

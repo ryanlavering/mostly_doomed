@@ -69,11 +69,11 @@ test('two phones: a door shuts and the orc is gone for the player; a second one 
   test.setTimeout(90000);
   const b = await twoPlayers(app, page, context); for (const p of [page, b]) await p.setViewportSize({ width: 390, height: 844 }); await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
   await createMap(page); await until(b, () => !!window.__pdTable.view().game.map);
-  const cid = await b.evaluate(() => localStorage.getItem('pd.table.cid'));
+  const cid = await b.evaluate(() => localStorage.getItem('md.table.cid'));
   await page.evaluate(async c => {
     const [{ putRawLocal }, { makeMap, setKind, encode }] = await Promise.all([import('/src/map/mappane.js'), import('/src/map/grid.js')]), m = makeMap(14, 7), t = window.__pdTable; window.__ops = []; const send = t.submit.bind(t); t.submit = (k, d) => { window.__ops.push(JSON.stringify([k, d])); return send(k, d); };
     for (let y = 0; y < 7; y++) setKind(m, 6, y, 's'); setKind(m, 6, 3, 'O'); const dark = []; for (let y = 0; y < 7; y++) for (let x = 0; x < 14; x++) dark.push(x + ',' + y);
-    localStorage.setItem('pd.table.automon', '0'); localStorage.setItem('pd.table.los', '1');
+    localStorage.setItem('md.table.automon', '0'); localStorage.setItem('md.table.los', '1');
     putRawLocal(t, JSON.stringify({ enc: encode(m), unrevealed: dark, secret: [], label: 'Two rooms', staged: { 'm:Orc 1': { x: 9, y: 3, sz: 1, reach: 5, auto: true }, 'm:Ogre 7': { x: 7, y: 0, sz: 1, reach: 5, auto: true } }, hiddenRows: ['Orc 1', 'Ogre 7'], loot: [] }));
     t.submit('g/place', { key: 'c:' + c, x: 2, y: 3 });
   }, cid);
@@ -106,11 +106,11 @@ test('the DM walks a monster out of the party\'s sight by two taps, before a fig
   test.setTimeout(90000);
   const b = await twoPlayers(app, page, context); await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
   await createMap(page); await until(b, () => !!window.__pdTable.view().game.map);
-  const cid = await b.evaluate(() => localStorage.getItem('pd.table.cid'));
+  const cid = await b.evaluate(() => localStorage.getItem('md.table.cid'));
   await page.evaluate(async c => {
     const [{ putRawLocal }, { makeMap, setKind, encode }] = await Promise.all([import('/src/map/mappane.js'), import('/src/map/grid.js')]), m = makeMap(12, 5), t = window.__pdTable; window.__ops = []; const send = t.submit.bind(t); t.submit = (k, d) => { window.__ops.push(JSON.stringify([k, d])); return send(k, d); };
     for (let y = 0; y < 5; y++) if (y !== 2) setKind(m, 5, y, 's'); const dark = []; for (let y = 0; y < 5; y++) for (let x = 0; x < 12; x++) dark.push(x + ',' + y);
-    localStorage.setItem('pd.table.automon', '0'); localStorage.setItem('pd.table.los', '1');
+    localStorage.setItem('md.table.automon', '0'); localStorage.setItem('md.table.los', '1');
     putRawLocal(t, JSON.stringify({ enc: encode(m), unrevealed: dark, secret: [], label: 'Gap', staged: { 'm:Orc 1': { x: 7, y: 2, sz: 1, reach: 5, auto: true } }, hiddenRows: ['Orc 1'], loot: [] }));
     t.submit('g/place', { key: 'c:' + c, x: 1, y: 2 });
   }, cid);

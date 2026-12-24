@@ -1,4 +1,4 @@
-// play.html (PD-475): the table as its own page. No three, no cannon-es, no dice app.
+// index.html: the game. No three, no cannon-es, no dice app (PD-475).
 import { createHost } from './host-lite.js';
 import { mountTablePage } from '../table/tablepane.js';
 import { makeStart } from './start.js';
@@ -10,9 +10,9 @@ import { icon, el } from './icons.js';
 export const GAME_NAME='Mostly Doomed';   // the working title (owner, 2026-12-23)
 const PD_BUILD='dev';
 
-/* the same stale-cache guard as src/main.js: a page and modules from different releases reload once */
-function stale(){ if(window.__PD_BUILD===PD_BUILD) return false; let tried=false; try{ tried=sessionStorage.getItem('pd.stale.play')===PD_BUILD; }catch{}
-  if(tried) return false; try{ sessionStorage.setItem('pd.stale.play',PD_BUILD); }catch{} location.reload(); return true; }
+/* stale-cache guard: a page and modules from different builds reload once (scripts/build-pages.sh stamps both) */
+function stale(){ if(window.__PD_BUILD===PD_BUILD) return false; let tried=false; try{ tried=sessionStorage.getItem('md.stale')===PD_BUILD; }catch{}
+  if(tried) return false; try{ sessionStorage.setItem('md.stale',PD_BUILD); }catch{} location.reload(); return true; }
 
 function makePanel(){
   const box=document.getElementById('charpanel'), root=document.getElementById('charlist'), title=document.getElementById('charpaneltitle'), sub=document.getElementById('charpanelsub'), back=document.getElementById('charback');
@@ -32,7 +32,7 @@ function makePanel(){
   return panel;
 }
 
-/* the old-style lettering: from Google's copy, else the one in vendor/ (offline, or ?libs=local), as index.html does */
+/* the old-style lettering: from Google's copy, else the one in vendor/ (offline, or ?libs=local) */
 function fonts(){ const add=href=>{ const l=document.createElement('link'); l.rel='stylesheet'; l.href=href; document.head.append(l); return l; }, local=()=>add('vendor/fonts/grenze.css');
   if(new URLSearchParams(location.search).get('libs')==='local') return local(); add('https://fonts.googleapis.com/css2?family=Grenze+Gotisch:wght@600&display=swap').onerror=local; }
 

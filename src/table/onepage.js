@@ -1,6 +1,6 @@
 /* PD-475: one table per device. The table session is stored, so a second page of this browser would pick it up too. A page that opens while another
    one holds the table lets go of it and offers to move it here. A BroadcastChannel carries it. */
-const CHANNEL = 'pd-table-page';
+const CHANNEL = 'md-table-page';
 /** Under the tests' loopback net two tabs are two devices, unless ?onetable says otherwise. */
 export const onePageOn = search => !/[?&]tablenet=loopback/.test(search) || /[?&]onetable/.test(search);
 const mute = { getItem: () => null, setItem() {}, removeItem() {} };

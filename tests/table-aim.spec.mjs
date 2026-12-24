@@ -1,6 +1,6 @@
 // PD-462: a tap on the map aims at what is there, a button acts (docs/design/table-panel-mobile.md, section 4).
 import { test, expect } from './helpers/app.mjs';
-import { twoPlayers, until, createMap, randomIntoParty, ink, done, on, placeAt } from './helpers/table.mjs';
+import { openTable, twoPlayers, until, createMap, randomIntoParty, ink, done, on, placeAt } from './helpers/table.mjs';
 
 const board = p => p.locator('#tabledrawer canvas[data-map]');
 const tap = async (p, x, y) => { await expect(board(p)).toHaveCount(1); await board(p).click(await on(board(p), { x: x * 40 + 20, y: y * 40 + 20 })); };
@@ -16,8 +16,8 @@ async function whole(p) {
 /** A table for one: a person-held character at 1,1 who carries a mace, on a blank map; monsters wait to be played. */
 async function solo(app, page, size = [390, 700]) {
   await page.setViewportSize({ width: size[0], height: size[1] }); await app.open({ query: 'tablenet=loopback&seed=11' });
-  await page.evaluate(() => { localStorage.setItem('pd.table.newbot', '0'); localStorage.setItem('pd.table.automon', '0'); });
-  await app.nav.toPlay(); await page.click('#partybtn'); await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
+  await page.evaluate(() => { localStorage.setItem('md.table.newbot', '0'); localStorage.setItem('md.table.automon', '0'); });
+  await openTable(page); await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 }); await randomIntoParty(page); await createMap(page);
   await until(page, () => !!window.__pdTable.view().game.map);
   const cid = await page.evaluate(() => Object.values(window.__pdTable.view().game.cards).find(c => !c.away).card.cid);
@@ -99,9 +99,9 @@ test('the DM: a hidden monster (HP told to nobody, then shown) and a foe\'s card
 test('a player: a friend, a foe (bands only), nothing to see on a square that hides a monster; a whole turn by taps', async ({ app, page, context }) => {
   test.setTimeout(150000); await page.setViewportSize({ width: 390, height: 700 });
   const b = await twoPlayers(app, page, context); await b.setViewportSize({ width: 390, height: 700 }); const errors = []; b.on('pageerror', e => errors.push(e.message));
-  const cid = await b.evaluate(() => { const id = localStorage.getItem('pd.table.cid'); window.__pd.charOps.addItem(id, { name: 'Mace', type: 'melee', equipped: true }); return id; }), key = 'c:' + cid;
+  const cid = await b.evaluate(() => { const id = localStorage.getItem('md.table.cid'); window.__pd.charOps.addItem(id, { name: 'Mace', type: 'melee', equipped: true }); return id; }), key = 'c:' + cid;
   await createMap(page); await until(page, id => !!window.__pdTable.view().game.map && Object.values(window.__pdTable.view().game.cards).some(c => c.card.cid === id), cid);
-  await page.evaluate(() => { localStorage.setItem('pd.table.automon', '0'); const pd = window.__pd; pd.bag.init = { round: 1, turn: 0, rows: [['Orc 1', 17, 41], ['Lurker', 12, 9]].map(([name, ac, cur]) => ({ name, kind: 'npc', total: 0, ac, hp: { cur, max: 90 } })) }; pd.save(); window.__pdTable.emit('state'); });
+  await page.evaluate(() => { localStorage.setItem('md.table.automon', '0'); const pd = window.__pd; pd.bag.init = { round: 1, turn: 0, rows: [['Orc 1', 17, 41], ['Lurker', 12, 9]].map(([name, ac, cur]) => ({ name, kind: 'npc', total: 0, ac, hp: { cur, max: 90 } })) }; pd.save(); window.__pdTable.emit('state'); });
   await placeAt(page, 'Lurker', 7, 7, { hidden: true });
   await page.evaluate(k => { const t = window.__pdTable; t.submit('g/place', { key: k, x: 1, y: 1 }); t.submit('g/place', { key: 'm:Orc 1', x: 4, y: 1 }); t.submit('g/enc', {}); }, key);
   await until(b, () => window.__pdTable.view().game.enc?.phase === 'combat');

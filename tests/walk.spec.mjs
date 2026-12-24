@@ -1,6 +1,6 @@
 // PD-455: tokens walk their path and wind up their blows; PD-456: the class badge. The pure parts first, then one bot's turn watched on the board.
 import { test, expect } from './helpers/app.mjs';
-import { until, openBag, createMap } from './helpers/table.mjs';
+import { openTable, until, openBag, createMap } from './helpers/table.mjs';
 import { walkMs, walkAt, strikeAt, impactAt, strikeEnd, noteWalk, MOVE_MS } from '../src/map/walk.js';
 import { badgeFor, roundBadge } from '../src/map/classbadge.js';
 import { game } from '../src/table/pd-game.js';
@@ -55,9 +55,9 @@ test('a bot walks square by square to its foe, shakes and lunges only after it h
   await page.setViewportSize({ width: 1280, height: 800 });
   await app.open({ query: 'tablenet=loopback' });
   await page.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); const id = o.create('Brom'); o.edit(id, { class: 'Fighter', level: 3, hp: { max: 28, cur: 28 }, ac: 17 }); });
-  await app.nav.toPlay(); await page.click('#partybtn'); await expect(page.locator('#tabledrawer')).toBeVisible();
+  await openTable(page);
   await page.evaluate(() => window.__pdTable.start('Dana')); await until(page, () => window.__pdTable.view().ready);
-  await page.evaluate(() => { localStorage.setItem('pd.table.newbot', '1'); localStorage.setItem('pd.table.botdice', '0'); localStorage.setItem('pd.table.motion', '1'); localStorage.setItem('pd.table.automon', '1'); });
+  await page.evaluate(() => { localStorage.setItem('md.table.newbot', '1'); localStorage.setItem('md.table.botdice', '0'); localStorage.setItem('md.table.motion', '1'); localStorage.setItem('md.table.automon', '1'); });
   await openBag(page); await page.locator('#tabledrawer [data-bag-add]').first().click();
   await until(page, () => Object.values(window.__pdTable.view().game.cards).some(c => c.bot));
   const cid = await page.evaluate(() => Object.values(window.__pdTable.view().game.cards).find(c => c.bot).card.cid);

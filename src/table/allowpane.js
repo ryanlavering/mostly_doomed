@@ -10,7 +10,7 @@ import { host } from './host.js';
 import { openSheet, backSheet, homeSheets } from './sheets.js';
 import { waits } from './decide.js';   // PD-466
 
-const KEY = 'pd.table.allow', GRACE = 5000;   // how long after the countdown the asker's device goes on by itself, when the DM's is gone
+const KEY = 'md.table.allow', GRACE = 5000;   // how long after the countdown the asker's device goes on by itself, when the DM's is gone
 const mem = { mine: null, count: { id: '', left: 0, at: 0, sent: 0 }, edit: null, open: false, set: '' };
 const dmOf = v => v.game.dm || v.host;
 const when = g => { const e = g.enc; return !e ? '' : e.phase === 'combat' ? `combat|${e.round}|${e.turn}` : e.phase; };
@@ -116,7 +116,7 @@ function resultCard({ t, g, me, x, cur, num, $ }) {
   return card;
 }
 /** The DM's own log of what was changed: the result as rolled beside what was sent. On this device only. */
-const LOG = 'pd.table.reslog', logged = () => { try { return JSON.parse(sessionStorage.getItem(LOG)) || []; } catch { return []; } };
+const LOG = 'md.table.reslog', logged = () => { try { return JSON.parse(sessionStorage.getItem(LOG)) || []; } catch { return []; } };
 const keep = (was, sent, n) => { try { sessionStorage.setItem(LOG, JSON.stringify([...logged(), { was, sent, n }].slice(-20))); } catch {} };
 export const changedLog = $ => { const l = logged(); return l.length ? $('div', { class: 'card', 'data-reslog': '' }, $('h2', {}, 'Results you changed'), ...l.reverse().map(x => $('div', { class: 'prow' }, $('div', { class: 'nm' }, x.sent, $('div', { class: 'st' }, `Rolled: ${x.was}${x.n ? ` (${x.n})` : ''}`))))) : null; };
 /** Room for a result card, kept for the whole fight so that the table does not move when one comes. */

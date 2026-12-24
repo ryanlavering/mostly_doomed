@@ -15,12 +15,12 @@ test('@quick every sample has a way in on open ground, sees something from there
 
 test('a sample starts dark for the player, a character placed in the dark is on the board and sees, and All light shows everything', async ({ app, page, context }) => {
   const b = await twoPlayers(app, page, context); for (const p of [page, b]) await p.setViewportSize({ width: 390, height: 844 }); await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
-  await page.evaluate(() => localStorage.setItem('pd.table.los', '0'));
+  await page.evaluate(() => localStorage.setItem('md.table.los', '0'));
   await wholeMap(page); await page.getByRole('button', { name: 'Use sample map' }).click(); await expect(page.locator('#tabledrawer')).toContainText('Pick a sample map from the list first.');   // P25-1 f: it said nothing
   await page.locator('#tabledrawer select[aria-label="Sample map"]').selectOption('crypt'); await page.getByRole('button', { name: 'Use sample map' }).click(); await done(page);
   await until(b, () => { const m = window.__pdTable.view().game.map; return !!m && m.w === 24; });
   const at = (p, x, y) => p.evaluate(([x, y]) => { const m = window.__pdTable.view().game.map; return m.cells[y * m.w + x]; }, [x, y]), dark = p => p.evaluate(() => window.__pdTable.view().game.map.cells.filter(c => c === 'u').length);
-  expect(await at(b, 3, 15)).not.toBe('u'); const n0 = await dark(b); expect(n0).toBeGreaterThan(100); expect(await page.evaluate(() => localStorage.getItem('pd.table.los'))).toBe('1');
+  expect(await at(b, 3, 15)).not.toBe('u'); const n0 = await dark(b); expect(n0).toBeGreaterThan(100); expect(await page.evaluate(() => localStorage.getItem('md.table.los'))).toBe('1');
   await page.waitForTimeout(1200); expect(await dark(b)).toBe(n0);   // nobody on the map yet: it stays as it was
   await expect.poll(() => b.evaluate(() => { const c = document.querySelector('#tabledrawer canvas'), d = c.closest('.mapscroll'); return c.getBoundingClientRect().width <= d.clientWidth + 1; }), { message: 'the player sees the whole map, so the lit way in is not off the screen' }).toBe(true);
   expect(await b.evaluate(() => { const a = document.querySelector('#tabledrawer [data-board]').getBoundingClientRect(), c = document.querySelector('#tabledrawer canvas').getBoundingClientRect(); return Math.abs((c.top - a.top) - (a.bottom - c.bottom)); })).toBeLessThan(40);   // PD-460: the map sits in the middle of its area

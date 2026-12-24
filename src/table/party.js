@@ -83,7 +83,7 @@ async function fill(t, size, rng) {
   pd.save(); t.emit('state'); return made;
 }
 
-const SOLO = t => 'pd.party.solo.' + roomOf(t);
+const SOLO = t => 'md.party.solo.' + roomOf(t);
 /** A "Just me" table: started from that button (remembered across reloads), with nobody else here. */
 export function isSolo(t, view, started) {
   try { if (started) localStorage.setItem(SOLO(t), '1'); return localStorage.getItem(SOLO(t)) === '1' && !(view.members || []).some(m => !m.me); } catch { return !!started; }
@@ -103,7 +103,7 @@ export function renderWho({ table: t, g, $ }) {
 }
 
 /* The card after a fight. Letting go can be undone until Done, so what left is kept on this device. */
-const GONE = t => 'pd.party.gone.' + roomOf(t);
+const GONE = t => 'md.party.gone.' + roomOf(t);
 const goneOf = t => { try { return JSON.parse(localStorage.getItem(GONE(t))) || []; } catch { return []; } };
 const setGone = (t, l) => { try { l.length ? localStorage.setItem(GONE(t), JSON.stringify(l)) : localStorage.removeItem(GONE(t)); } catch {} };
 let kept = { room: '', names: [] };

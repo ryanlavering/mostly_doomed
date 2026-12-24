@@ -2,7 +2,7 @@
 import { test, expect } from './helpers/app.mjs';
 import { until, openSheet, closeSheet } from './helpers/table.mjs';
 
-const PLAY = '/play.html?tablenet=loopback&libs=local';
+const PLAY = '/index.html?tablenet=loopback&libs=local';
 const SIZES = [[390, 700], [320, 640], [1280, 800]];
 const ready = p => p.waitForFunction(() => window.__ready === true && window.__pdTable, null, { timeout: 30000 });
 const start = p => p.locator('#tabledrawer .startscreen');

@@ -1,6 +1,6 @@
 // PD-461: watching and taking over (docs/design/table-panel-mobile.md, sections 1, 3 and 4): one tap in the top line, the map follows whoever is up, the log folds away.
 import { test, expect } from './helpers/app.mjs';
-import { twoPlayers, until, createMap, randomIntoParty, fullAuto } from './helpers/table.mjs';
+import { openTable, twoPlayers, until, createMap, randomIntoParty, fullAuto } from './helpers/table.mjs';
 
 const take = p => p.locator('#tabledrawer .htop .take');
 const bot = (p, c) => p.evaluate(id => !!Object.values(window.__pdTable.view().game.cards).find(x => x.card.cid === id).bot, c);
@@ -13,8 +13,8 @@ async function fitsTop(p) {
 }
 async function solo(app, page, size, mapSize = '10') {
   await page.setViewportSize({ width: size[0], height: size[1] }); await app.open({ query: 'tablenet=loopback&seed=11' });
-  await page.evaluate(() => localStorage.setItem('pd.table.automon', '0'));
-  await app.nav.toPlay(); await page.click('#partybtn'); await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
+  await page.evaluate(() => localStorage.setItem('md.table.automon', '0'));
+  await openTable(page); await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 }); await fullAuto(page); await randomIntoParty(page); await createMap(page, mapSize);
   await until(page, () => !!window.__pdTable.view().game.map);
   return page.evaluate(() => Object.values(window.__pdTable.view().game.cards).find(c => !c.away).card.cid);
@@ -40,7 +40,7 @@ test('a character taken over while the bot is between two steps: the rest of the
 });
 
 test('a player has the button for their own character only', async ({ app, page, context }) => {
-  test.setTimeout(90000); const b = await twoPlayers(app, page, context), cid = await b.evaluate(() => localStorage.getItem('pd.table.cid'));
+  test.setTimeout(90000); const b = await twoPlayers(app, page, context), cid = await b.evaluate(() => localStorage.getItem('md.table.cid'));
   await b.setViewportSize({ width: 390, height: 700 }); await createMap(page);
   await page.evaluate(() => window.__pdTable.submit('g/enc', {})); await until(b, () => !!window.__pdTable.view().game.enc);
   await expect(take(b)).toContainText('Give back'); await expect(take(b)).toContainText('Thorn'); await expect(take(page)).toHaveCount(0); await fitsTop(b);
@@ -54,9 +54,9 @@ const where = p => p.evaluate(() => { const d = document.querySelector('#tabledr
 test('a player watching: the zoomed map slides to whoever is up, stays where the player put it until the next turn, and gives no sign of a hidden monster', async ({ app, page, context }) => {
   test.setTimeout(150000); await page.emulateMedia({ reducedMotion: 'reduce' });
   const b = await twoPlayers(app, page, context); await b.emulateMedia({ reducedMotion: 'reduce' }); await b.setViewportSize({ width: 390, height: 700 });
-  const cid = await b.evaluate(() => localStorage.getItem('pd.table.cid')), key = 'c:' + cid;
+  const cid = await b.evaluate(() => localStorage.getItem('md.table.cid')), key = 'c:' + cid;
   await createMap(page, '30'); await until(page, () => !!window.__pdTable.view().game.map);
-  await page.evaluate(k => { const t = window.__pdTable; localStorage.setItem('pd.table.automon', '0'); t.submit('g/place', { key: k, x: 1, y: 1 }); t.submit('g/place', { key: 'm:Goblin', x: 28, y: 28 }); t.submit('g/place', { key: 'm:Orc', x: 28, y: 1 }); t.submit('g/enc', {}); }, key);
+  await page.evaluate(k => { const t = window.__pdTable; localStorage.setItem('md.table.automon', '0'); t.submit('g/place', { key: k, x: 1, y: 1 }); t.submit('g/place', { key: 'm:Goblin', x: 28, y: 28 }); t.submit('g/place', { key: 'm:Orc', x: 28, y: 1 }); t.submit('g/enc', {}); }, key);
   await until(b, () => window.__pdTable.view().game.enc?.phase === 'combat');
   await b.evaluate(async () => (await import('/src/map/mappane.js')).mapNote(''));
   for (let i = 0; i < 6; i++) await b.evaluate(() => document.querySelector('#tabledrawer .mapscroll').dispatchEvent(new WheelEvent('wheel', { deltaY: -120, clientX: 60, clientY: 200, cancelable: true })));
@@ -75,16 +75,16 @@ test('a player watching: the zoomed map slides to whoever is up, stays where the
 
 test('watching, a swipe down folds the log to one line and the map takes the room; a swipe up brings it back; your turn has it all', async ({ app, page, context }) => {
   test.setTimeout(150000); const b = await twoPlayers(app, page, context); await b.setViewportSize({ width: 390, height: 700 });
-  const cid = await b.evaluate(() => localStorage.getItem('pd.table.cid')), key = 'c:' + cid;
+  const cid = await b.evaluate(() => localStorage.getItem('md.table.cid')), key = 'c:' + cid;
   await createMap(page); await until(page, () => !!window.__pdTable.view().game.map);
-  await page.evaluate(k => { const t = window.__pdTable; localStorage.setItem('pd.table.automon', '0'); t.submit('g/place', { key: k, x: 1, y: 1 }); t.submit('g/place', { key: 'm:Goblin', x: 8, y: 8 }); t.submit('g/enc', {}); }, key);
+  await page.evaluate(k => { const t = window.__pdTable; localStorage.setItem('md.table.automon', '0'); t.submit('g/place', { key: k, x: 1, y: 1 }); t.submit('g/place', { key: 'm:Goblin', x: 8, y: 8 }); t.submit('g/enc', {}); }, key);
   await until(b, () => window.__pdTable.view().game.enc?.phase === 'combat'); await upIs(page, 'm:Goblin'); await until(b, k => { const e = window.__pdTable.view().game.enc; return e.order[e.turn] !== k; }, key);
   const size = () => b.evaluate(() => ['.hmap', '.hmid'].map(s => Math.round(document.querySelector('#tabledrawer ' + s).getBoundingClientRect().height)));
   const swipe = async dy => { const r = await b.locator('#tabledrawer .hlog').boundingBox(); await b.mouse.move(r.x + 100, r.y + r.height / 2); await b.mouse.down(); await b.mouse.move(r.x + 100, r.y + r.height / 2 + dy, { steps: 4 }); await b.mouse.up(); };
   const [map, mid] = await size(); expect(mid).toBe(150);
   await swipe(60); await expect.poll(size).toEqual([map + 106, 44]); await b.screenshot({ path: 'test-results/shots/pd461-folded-390x700.png' });
   await expect(b.locator('#tabledrawer .hsheet')).toBeHidden();   // a swipe is not a tap on the line
-  await b.evaluate(() => window.__pdTable.emit('state')); expect(await size()).toEqual([map + 106, 44]); expect(await b.evaluate(() => localStorage.getItem('pd.table.logfold'))).toBe('1');
+  await b.evaluate(() => window.__pdTable.emit('state')); expect(await size()).toEqual([map + 106, 44]); expect(await b.evaluate(() => localStorage.getItem('md.table.logfold'))).toBe('1');
   await upIs(page, key); await expect.poll(size).toEqual([map, 150]);
   await upIs(page, 'm:Goblin'); await expect.poll(size).toEqual([map + 106, 44]);
   await swipe(-40); await expect.poll(size).toEqual([map, 150]);

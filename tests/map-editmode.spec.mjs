@@ -3,7 +3,7 @@ import { test, expect } from './helpers/app.mjs';
 import { makeMap, setKind } from '../src/map/grid.js';
 import * as hist from '../src/map/undo.js';
 import { commitPlan, draftPos } from '../src/map/editmode.js';
-import { twoPlayers, until, on, editView, editMap, done, tool, ink, createMap, useSampleMap, wholeMap, placeToken, randomIntoParty } from './helpers/table.mjs';
+import { openTable, twoPlayers, until, on, editView, editMap, done, tool, ink, createMap, useSampleMap, wholeMap, placeToken, randomIntoParty } from './helpers/table.mjs';
 
 const fresh = () => Object.assign(makeMap(4, 4), { unrevealed: [], secret: [], label: '' });
 test('@quick one history: entries, tokens, a new map and paint are all taken back in turn', () => {
@@ -30,7 +30,7 @@ test('@quick the tokens held back go out in an order the table takes: removals f
 const solo = async (app, page, size = { width: 390, height: 700 }) => {
   await page.setViewportSize(size); await app.open({ query: 'tablenet=loopback&seed=11' });
   await page.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); });
-  await app.nav.toPlay(); await page.click('#partybtn'); await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
+  await openTable(page); await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
 };
 /* a plain tap where the square is: a locator click may slide the map first, and then the test, not the app, has moved it */
@@ -67,7 +67,7 @@ test('the toolbar unfurls above the board, the map is whole beside it and back i
   await expect.poll(() => count(page, 's')).toBe(1); await expect.poll(() => count(page, 'w')).toBe(1);
   await page.waitForTimeout(700); (await spot()).forEach((v, i) => expect(Math.abs(v - before[i]), 'the squares are back where they were').toBeLessThanOrEqual(1));
   expect(await page.evaluate(() => JSON.stringify(window.__pdTable.view().game).includes('Front door'))).toBe(false);
-  expect(await page.evaluate(() => Object.entries(localStorage).some(([k, v]) => k.startsWith('pd.table.map.') && v.includes('Front door')))).toBe(true);
+  expect(await page.evaluate(() => Object.entries(localStorage).some(([k, v]) => k.startsWith('md.table.map.') && v.includes('Front door')))).toBe(true);
   await editMap(page); await expect(undo).toBeDisabled(); await tool(page, 'entry'); await tapCell(page, 1, 4); await expect(editView(page)).toContainText('Names (0)'); await done(page);
 });
 

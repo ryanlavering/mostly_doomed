@@ -2,7 +2,7 @@
    token changes are held in the map record as `draft` ({key: {x,y,sz,reach} | null}) until Done. Pure but for localStorage. */
 import { overlaps, stands } from './path.js';
 
-const keyOf = t => 'pd.table.edit.' + ((t && t.meta && t.meta.roomId) || 'x');
+const keyOf = t => 'md.table.edit.' + ((t && t.meta && t.meta.roomId) || 'x');
 /** {paused: edit mode paused the game, fresh: it made the map, key: the map it opened on} while editing, else null. */
 export function editOf(t) { try { const v = JSON.parse(localStorage.getItem(keyOf(t))); return v && typeof v === 'object' ? v : null; } catch { return null; } }
 export const isEditing = t => !!editOf(t);

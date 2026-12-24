@@ -33,8 +33,8 @@ test('@quick coins, a used-up item and a new note made while away come home; wha
 
 test('@quick the DM\'s record goes whole: hidden rewards, what sight showed, and reveal by sight (P29-1)', () => {
   const A = device('dm'), B = device('ben'), m = { enc: encode(makeMap(8, 6)), unrevealed: ['1,1'], secret: ['2,2'], label: 'Hall', staged: { 'm:Orc 1': { x: 3, y: 3, sz: 1 } }, loot: [{ id: 'gem', x: 4, y: 4, label: 'Gem' }], autoPlaced: ['m:Rat 1'], losSeen: ['0,0'] };
-  const j = on(A.store, () => { importLocal(A.t, m); localStorage.setItem('pd.table.los', '1'); localStorage.setItem('pd.table.automon', '0'); return JSON.parse(JSON.stringify(exportLocal(A.t))); });
-  on(B.store, () => { expect(sightOn()).toBe(false); importLocal(B.t, j); expect(sightOn()).toBe(true); expect(localStorage.getItem('pd.table.automon')).toBe('0'); expect(localStorage.getItem('pd.table.showmon')).toBe(null);
+  const j = on(A.store, () => { importLocal(A.t, m); localStorage.setItem('md.table.los', '1'); localStorage.setItem('md.table.automon', '0'); return JSON.parse(JSON.stringify(exportLocal(A.t))); });
+  on(B.store, () => { expect(sightOn()).toBe(false); importLocal(B.t, j); expect(sightOn()).toBe(true); expect(localStorage.getItem('md.table.automon')).toBe('0'); expect(localStorage.getItem('md.table.showmon')).toBe(null);
     expect(loadLocal(B.t)).toMatchObject({ loot: m.loot, autoPlaced: m.autoPlaced, losSeen: m.losSeen, staged: m.staged, secret: m.secret, unrevealed: m.unrevealed }); });
 });
 

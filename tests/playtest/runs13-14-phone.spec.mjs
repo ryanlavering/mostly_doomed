@@ -53,5 +53,5 @@ test('owner report: a paint stroke keeps its canvas (a mid-stroke re-render froz
   });
   expect(r).toBe(false);
   await page.waitForTimeout(800);
-  expect(await page.evaluate(() => { const j = JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => k.startsWith('pd.table.map.')))); return !!j.enc; })).toBe(true);
+  expect(await page.evaluate(() => { const j = JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => k.startsWith('md.table.map.')))); return !!j.enc; })).toBe(true);
 });

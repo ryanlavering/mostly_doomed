@@ -1,6 +1,6 @@
 // PD-340: line, rectangle, oval and fill for the map's paint tools: by drag with a preview, or by tapping both ends; one undo step each.
 import { test, expect } from './helpers/app.mjs';
-import { on, createMap, ink, tool } from './helpers/table.mjs';
+import { openTable, on, createMap, ink, tool } from './helpers/table.mjs';
 import { shapeCells, floodCells } from '../src/map/shapes.js';
 
 const pic = (cells, w, h) => Array.from({ length: h }, (_, y) => Array.from({ length: w }, (_, x) => cells.some(c => c.x === x && c.y === y) ? '#' : '.').join(''));
@@ -20,7 +20,7 @@ test('@quick a fill stops where the ground changes and does not slip through a c
 });
 
 test('on a phone: a rectangle by drag, a line by two taps, a dropped shape, a filled room, one undo step each, and no wall over a token', async ({ app, page }) => {
-  await page.setViewportSize({ width: 390, height: 844 }); await app.open({ query: 'tablenet=loopback' }); await app.nav.toPlay(); await page.click('#partybtn'); await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
+  await page.setViewportSize({ width: 390, height: 844 }); await app.open({ query: 'tablenet=loopback' }); await openTable(page); await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 }); await createMap(page, '10'); await page.waitForFunction(() => !!window.__pdTable.view().game.map);
   await page.evaluate(() => window.__pdTable.submit('g/place', { key: 'm:Orc 1', x: 1, y: 3 })); await page.waitForFunction(() => !!window.__pdTable.view().game.pos['m:Orc 1']);
   const cv = page.locator('#tabledrawer canvas[data-map]'), count = k => page.evaluate(async k => (await import('/src/map/mappane.js')).loadLocal(window.__pdTable).cells.filter(c => c === k).length, k), shape = async v => { await tool(page, { rect: 'box', free: 'brush', line: 'line', fill: 'fill' }[v]); if (v === 'rect') while (!/Box, rectangle$/.test(await panel.locator('[data-tool="box"]').getAttribute('aria-label'))) await panel.locator('[data-tool="box"]').click(); }, panel = page.locator('#tabledrawer');

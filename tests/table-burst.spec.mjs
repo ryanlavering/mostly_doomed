@@ -4,7 +4,7 @@ import { DEATHS, areaFor, newDeaths, sentence, takes, deathOf } from '../src/tab
 import { targets, clean } from '../src/map/template.js';
 import { gap } from '../src/table/range.js';
 import { PACK_SRD51 as P } from '../src/pack-srd51.js';
-import { until } from './helpers/table.mjs';
+import { openTable, until } from './helpers/table.mjs';
 
 test('@quick every listed monster is in the pack, and numbered copies are found', () => {
   for (const n of Object.keys(DEATHS)) expect(P.monsters.some(m => m.name === n), n).toBe(true);
@@ -26,7 +26,7 @@ test('@quick a death is announced once, not for one already dead at first sight,
   expect([takes(DEATHS.Magmin, 7, true), takes(DEATHS.Magmin, 7, false), takes(DEATHS['Steam Mephit'], 7, true)]).toEqual([3, 7, 0]);
 });
 test('the DM sees the prompt, places the area, marks the saves and applies the damage once', async ({ app, page }) => {
-  await app.open({ query: 'tablenet=loopback' }); await app.nav.toPlay(); await page.click('#partybtn'); await expect(page.locator('#tabledrawer')).toBeVisible(); await until(page, () => window.__pdTable);
+  await app.open({ query: 'tablenet=loopback' }); await openTable(page); await until(page, () => window.__pdTable);
   await page.evaluate(() => window.__pdTable.start('Dana')); await until(page, () => window.__pdTable.view().ready && window.__pdTable.view().game.dm);
   await page.evaluate(async () => {
     const pd = window.__pd, t = window.__pdTable, { encode, makeMap } = await import('/src/map/grid.js');

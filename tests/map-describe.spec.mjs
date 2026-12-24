@@ -20,7 +20,7 @@ test('@quick a square in words: terrain and its rule, tokens (all of a big one\'
 });
 
 test('hover shows a token\'s full name and the square; a player sees the band and a plain wall where the DM sees numbers and a secret; Describe works by tap and moves nothing', async ({ app, page, context }) => {
-  test.setTimeout(90000); const b = await twoPlayers(app, page, context); await page.evaluate(() => localStorage.setItem('pd.table.automon', '0'));
+  test.setTimeout(90000); const b = await twoPlayers(app, page, context); await page.evaluate(() => localStorage.setItem('md.table.automon', '0'));
   await createMap(page); await until(b, () => !!window.__pdTable.view().game.map);
   await page.evaluate(async () => { const pd = window.__pd, t = window.__pdTable, mp = await import('/src/map/mappane.js'); pd.bag.init = { round: 1, turn: 0, rows: [{ name: 'Giant Owl 1', kind: 'npc', total: 0, ac: 12, hp: { cur: 5, max: 19 } }] }; pd.save(); t.submit('g/mode', { move: 'any' });
     t.submit('g/place', { key: 'c:thorn', x: 1, y: 1 }); t.submit('g/place', { key: 'm:Giant Owl 1', x: 4, y: 1 }); const G = await import('/src/map/grid.js'), j = JSON.parse(mp.rawLocal(t)), m = G.decode(j.enc); m.cells[2 * m.w + 4] = 'D'; mp.putRawLocal(t, JSON.stringify({ ...j, enc: G.encode(m), secret: ['4,2'] })); mp.publishMap(t, t.view().game); });

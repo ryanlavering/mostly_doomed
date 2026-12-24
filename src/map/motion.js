@@ -1,8 +1,8 @@
 /* PD-455: this device playing what walk.js works out. Reads the public walk and strike records, keeps who is moving, and redraws the board only while something does.
-   Off in a hidden tab and under automated tests (localStorage pd.table.motion = '1' turns it on there, '0' off anywhere); with reduced motion a walk is a jump and a strike only a glow. */
+   Off in a hidden tab and under automated tests (localStorage md.table.motion = '1' turns it on there, '0' off anywhere); with reduced motion a walk is a jump and a strike only a glow. */
 import { walkMs, walkAt, strikeAt, impactAt, strikeEnd, paceK, lit, goneFrom, SHAKE_MS } from './walk.js';
 
-const KEY = 'pd.table.motion', DICE_CAP = 26000;   // two throws on the mat, each at most 12 s
+const KEY = 'md.table.motion', DICE_CAP = 26000;   // two throws on the mat, each at most 12 s
 export function motionMode() {
   if (typeof document === 'undefined' || document.hidden) return 'off';
   let v = null; try { v = localStorage.getItem(KEY); } catch {}

@@ -1,67 +1,45 @@
-// Roll notation: keep highest/lowest, drop, advantage/disadvantage (PD-142.2, playtest .1).
-import { test, expect } from './helpers/app.mjs';
+// Roll notation (src/notation.js): the parser, keep, reroll, a floor, signed dice, group rolls and the roll made in code.
+// Ported from Pretty Dice's notation, notation-reroll, notation-signed and groupnotation specs: plain dice only, no page.
+import { test, expect } from '@playwright/test';
+import { createNotation, applyReroll, keepSum } from '../src/notation.js';
+import { range, mulberry32 } from '../src/rand.js';
 
-test('parses kh/kl/dh/dl and adv/dis, and round-trips them', async ({ shared: app }) => {
-  await app.reset(1);
-  const r = await app.run(pd => {
-    const f = s => { const p = pd.parseNotation(s); return p.error ? 'ERR ' + p.error : pd.fmtNotation(p.terms, p.mod); };
-    return { kh: f('4d6kh3+2'), kl: f('2d20kl'), dl: f('4d6dl1'), dh: f('5d8dh2'), adv: f('d20adv+5'), dis: f('d20dis'), all: f('3d6kh3'),
-      badAdv: f('2d20adv'), tooMany: f('3d6kh4'), dropAll: f('3d6dl3'), sum: pd.keepSum([3, 6, 2, 5], { mode: 'h', n: 2 }).sum, low: pd.keepSum([3, 6, 2, 5], { mode: 'l', n: 1 }).sum, plain: pd.keepSum([3, 6], null).sum };
-  });
-  expect(r.kh).toBe('4d6kh3+2'); expect(r.kl).toBe('2d20kl1'); expect(r.dl).toBe('4d6kh3'); expect(r.dh).toBe('5d8kl3');
-  expect(r.adv).toBe('2d20kh1+5'); expect(r.dis).toBe('2d20kl1'); expect(r.all).toBe('3d6');
-  expect(r.badAdv).toMatch(/^ERR/); expect(r.tooMany).toMatch(/^ERR/); expect(r.dropAll).toMatch(/^ERR/);
-  expect(r.sum).toBe(11); expect(r.low).toBe(2); expect(r.plain).toBe(9);
+/* as src/game/host-lite.js sets it up */
+const SIDES = Object.fromEntries(range(2, 120).filter(n => n !== 100).map(n => [n, 'd' + n])), no = { error: 'Only plain dice here' };
+const { parseNotation, fmtNotation, quickRoll } = createNotation({ SIDES, MAXDICE: 24, SIDE_LIST: () => 'any N from 2 to 120', nearSides: () => '', supported: () => range(2, 120), defaultVariant: () => null, resolveVariant: () => no, registerRound: () => {}, mappedTag: () => '',
+  findDesign: () => null, strict: () => false, MAGIC_8_BODY: '', isMagic8: () => false, fmtFaces: () => '', parseFaceBlock: () => no, listError: () => null, dealError: () => null, dealTerms: terms => terms.map(() => null), faceName: () => '' });
+const f = s => { const p = parseNotation(s); return p.error ? 'ERR ' + p.error : fmtNotation(p.terms, p.mod, p.group); };
+
+test('@quick parses kh/kl/dh/dl and adv/dis, with or without a count, and round-trips them', () => {
+  expect(['4d6kh3+2', '2d20kl', '4d6dl1', '5d8dh2', 'd20adv+5', 'd20dis', '3d6kh3', 'd20+5 adv', '2d20kh', '2d20kh+3', '4d6dl', '4d6dh', '2D20 KH + 3'].map(f))
+    .toEqual(['4d6kh3+2', '2d20kl1', '4d6kh3', '5d8kl3', '2d20kh1+5', '2d20kl1', '3d6', '2d20kh1+5', '2d20kh1', '2d20kh1+3', '4d6kh3', '4d6kl3', '2d20kh1+3']);
+  for (const bad of ['2d20adv', '3d6kh4', '3d6dl3', '2d20k', '4d6d', '2d20kh0']) expect(f(bad), bad).toMatch(/^ERR/);
+  expect([keepSum([3, 6, 2, 5], { mode: 'h', n: 2 }).sum, keepSum([3, 6, 2, 5], { mode: 'l', n: 1 }).sum]).toEqual([11, 2]);
 });
 
-// PD-142.14.1.1.4: the count after kh / kl / dh / dl is optional and means 1.
-test('kh, kl, dh and dl without a number default to 1', async ({ shared: app }) => {
-  await app.reset(1);
-  const r = await app.run(pd => {
-    const f = s => { const p = pd.parseNotation(s); return p.error ? 'ERR ' + p.error : pd.fmtNotation(p.terms, p.mod); };
-    return { kh: f('2d20kh'), khp: f('2d20kh+3'), kl: f('2d20kl'), dl: f('4d6dl'), dh: f('4d6dh'), spaced: f('2D20 KH + 3'), full: f('2d20kh1'), k: f('2d20k'), d: f('4d6d'), kh0: f('2d20kh0'), dl0: f('4d6dl0'), tooMany: f('1d20dl'), mixed: f('2d20kh+4d6dl') };
-  });
-  expect(r.kh).toBe('2d20kh1'); expect(r.khp).toBe('2d20kh1+3'); expect(r.kl).toBe('2d20kl1'); expect(r.dl).toBe('4d6kh3'); expect(r.dh).toBe('4d6kl3');
-  expect(r.spaced).toBe('2d20kh1+3'); expect(r.full).toBe(r.kh);
-  expect(r.mixed).toBe('2d20kh1+4d6kh3');
-  for (const bad of [r.k, r.d, r.kh0, r.dl0, r.tooMany]) expect(bad).toMatch(/^ERR/);
+test('@quick rerolls: forms, errors, order and the cap', () => {
+  expect(['d20r1+5', '4d6r<=2', '2d6r<3', 'd20r>18', 'd20r>=19', '2d20kh1r1', 'd20advr1+5', '4D6 R1 KH3', '4d6kh3r<=2+2', '4x d20r1+2', 'd20r1+d6r<3', '24d6r1'].map(f))
+    .toEqual(['1d20r1+5', '4d6r<=2', '2d6r<3', '1d20r>18', '1d20r>=19', '2d20r1kh1', '2d20r1kh1+5', '4d6r1kh3', '4d6r<=2kh3+2', '4x 1d20r1+2', '1d20r1+1d6r<3', '24d6r1']);
+  for (const bad of ['4d6r', '4d6r<', 'd6r<7', 'd6r<=6', 'd6r>0', 'd6r7', 'd%r1', '25d6r1', '5x 5d6r1']) expect(f(bad), bad).toMatch(/^ERR/);
+  expect(f('d6r<7')).toMatch(/would reroll every face/); expect(f('25d6r1')).toMatch(/Too many dice/);
+  const t = { count: 2, sides: 20, reroll: { op: '=', v: 1 }, keep: { mode: 'h', n: 1 } };
+  const a = applyReroll([1, 7], t, () => 14), b = applyReroll([1, 7], t, () => 1);   // once only: rerolled to 1 again, it stays 1
+  expect([a.vals, a.orig[0], keepSum(a.vals, t.keep).sum, b.vals]).toEqual([[14, 7], 1, 14, [1, 7]]);
 });
 
-test('a roll with advantage logs both dice, sets one aside and totals the kept one; quick roll agrees', async ({ shared: app }) => {
-  await app.reset(1);
-  const r = await app.run(async pd => {
-    await pd.importBag({ format: 'pretty-dice-bag', version: 1, name: 'T', designs: [{ id: 'a', name: 'A', design: { ...pd.designToJSON(), name: 'A' } }],
-      sets: [{ id: 'adv', name: 'Adv', terms: [{ count: 2, sides: 20, keep: { mode: 'h', n: 1 } }], mod: 3 }], active: { design: 'a' } }, { replace: true });
-    const tot = pd.setOps.quick('adv'); const e = pd.bag.log.at(-1);
-    return { tot, notation: e.notation, detail: e.detail };
-  });
-  expect(r.notation).toBe('2d20kh1+3');
-  const m = r.detail.match(/2d20kh1: (\(?\d+\)?)\+(\(?\d+\)?) = (\d+)/); expect(m).toBeTruthy();
-  expect(m.slice(1, 3).filter(x => x.startsWith('(')).length).toBe(1);   // exactly one die set aside
-  expect(+m[3] + 3).toBe(r.tot);
+test('@quick signed dice, a floor per die and group rolls', () => {
+  expect(['d20+5-1d4', '1d20+5 - 2d4', '2d6m2', '2d6m2kh1', '-d4', '1d8+2d6m3+4', '4x d20+2', '3X2d6kh1-1', '12x 2d6', '4d6'].map(f))
+    .toEqual(['1d20-1d4+5', '1d20-2d4+5', '2d6m2', '2d6m2kh1', '-1d4', '1d8+2d6m3+4', '4x 1d20+2', '3x 2d6kh1-1', '12x 2d6', '4d6']);
+  expect(f('2d6m1')).toMatch(/m needs 2/); expect(f('1x d20')).toMatch(/^ERR/); expect(f('13x 2d6')).toMatch(/Too many dice/);
 });
 
-test('Adv and Dis buttons: click replaces the formula with d20adv / d20dis, double-click adds it (PD-142.38.32)', async ({ app, page }) => {
-  await app.open();
-  await page.locator('#shapes button[data-id="custom"]').click();
-  await page.locator('#notation').fill('d20+4'); await page.locator('#notadv').click();
-  await expect(page.locator('#notation')).toHaveValue('2d20kh1');
-  await page.locator('#notdis').click();
-  await expect(page.locator('#notation')).toHaveValue('2d20kl1');
-  await page.locator('#notation').fill('3d6+4'); await page.locator('#notapply').click();
-  await page.waitForTimeout(500); await page.evaluate(() => { const b = document.getElementById('notadv'); b.click(); b.click(); b.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })); });   // the real double-click sequence: click, click, dblclick
-  await expect(page.locator('#notation')).toHaveValue('3d6+2d20kh1+4');
-});
-
-test('a physical 2d20kh1 roll totals only the higher die and shows the other in brackets', async ({ shared: app }) => {
-  await app.reset(1);
-  const r = await app.run(pd => {
-    pd.state.notation = '2d20kh1+2'; pd.state.shape = 'custom'; pd.buildDice(); pd.startRoll(false, false);
-    pd.simRoll(); const e = pd.bag.log.at(-1);
-    return { total: +e.total, detail: e.detail, text: document.querySelector('#result .tot').textContent };
-  });
-  const m = r.detail.match(/2d20kh1: (\(?\d+\)?)\+(\(?\d+\)?) = (\d+)/); expect(m).toBeTruthy();
-  const vals = [m[1], m[2]].map(x => +x.replace(/[()]/g, '')); expect(+m[3]).toBe(Math.max(...vals));
-  expect([m[1], m[2]].filter(x => x.startsWith('(')).length).toBe(vals[0] === vals[1] ? 1 : 1);
-  expect(r.total).toBe(+m[3] + 2); expect(r.text).toBe(String(r.total));
+test('@quick a roll made in code totals what it shows, and the same seed rolls the same', () => {
+  const roll = (s, seed) => { const p = parseNotation(s); return quickRoll({ terms: p.terms, mod: p.mod, group: p.group }, mulberry32(seed)); };
+  for (let seed = 1; seed < 20; seed++) {
+    const a = roll('1d20-1d4+2d6m3+1', seed), m = a.detail.match(/^1d20: (\d+)\s+·\s+−1d4: (\d+)\s+·\s+2d6m3: ([^·]*?) = (\d+)/); expect(m, a.detail).toBeTruthy();
+    expect(Math.min(...m[3].split('+').map(x => +x.trim().replace(/^.*→/, '')))).toBeGreaterThanOrEqual(3);
+    expect(a.total).toBe(+m[1] - +m[2] + +m[4] + 1); expect(roll('1d20-1d4+2d6m3+1', seed)).toEqual(a);
+    const k = roll('2d20kh1+2', seed), d = k.detail.match(/2d20kh1: (\(?\d+\)?)\+(\(?\d+\)?) = (\d+)/); expect(+d[3]).toBe(Math.max(...[d[1], d[2]].map(x => +x.replace(/[()]/g, '')))); expect(k.total).toBe(+d[3] + 2);
+    const g = roll('3x d20+4', seed); expect(g.items).toHaveLength(3); g.items.forEach(i => { const x = i.text.match(/^#\d+: (\d+) \+ 4 = (\d+)$/); expect(x, i.text).toBeTruthy(); expect(+x[2]).toBe(+x[1] + 4); });
+  }
 });

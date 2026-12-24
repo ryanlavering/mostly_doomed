@@ -1,6 +1,6 @@
 // PD-460: the phone's home screen (docs/design/table-panel-mobile.md, sections 1, 3, 4, 8 and 9): one screen that does not scroll, the map, log and party never move, sheets and Back.
 import { test, expect } from './helpers/app.mjs';
-import { twoPlayers, until, createMap, openSheet, closeSheet, sheetBody, on } from './helpers/table.mjs';
+import { openTable, twoPlayers, until, createMap, openSheet, closeSheet, sheetBody, on } from './helpers/table.mjs';
 import { DEPTH } from '../src/table/sheets.js';
 import { MAX_BUTTONS, MAX_MENU } from '../src/table/home.js';
 
@@ -30,10 +30,10 @@ for (const [w, h] of [[390, 700], [320, 640], [1280, 800]]) {
   test(`${size}: nothing scrolls; map, log and party stay put in free movement, watching, my turn and a DM question`, async ({ app, page, context }) => {
     test.setTimeout(120000); const errors = []; await page.setViewportSize({ width: w, height: h });
     const b = await twoPlayers(app, page, context); await b.setViewportSize({ width: w, height: h }); b.on('pageerror', e => errors.push(e.message));
-    const cid = await b.evaluate(() => { const id = localStorage.getItem('pd.table.cid'); window.__pd.charOps.addItem(id, { name: 'Mace', type: 'melee', equipped: true }); return id; });
+    const cid = await b.evaluate(() => { const id = localStorage.getItem('md.table.cid'); window.__pd.charOps.addItem(id, { name: 'Mace', type: 'melee', equipped: true }); return id; });
     await fits(page, 'dm-setup', size); await fits(b, 'player-setup', size);
     await createMap(page); await until(page, id => !!window.__pdTable.view().game.map && Object.values(window.__pdTable.view().game.cards).some(c => c.card.cid === id), cid);
-    await page.evaluate(id => { const t = window.__pdTable; localStorage.setItem('pd.table.allow', JSON.stringify({ rules: { attack: { free: 'count', fight: 'wait' } } })); localStorage.setItem('pd.table.automon', '0'); t.submit('g/place', { key: 'c:' + id, x: 1, y: 1 }); t.emit('state'); }, cid);
+    await page.evaluate(id => { const t = window.__pdTable; localStorage.setItem('md.table.allow', JSON.stringify({ rules: { attack: { free: 'count', fight: 'wait' } } })); localStorage.setItem('md.table.automon', '0'); t.submit('g/place', { key: 'c:' + id, x: 1, y: 1 }); t.emit('state'); }, cid);
     await until(b, id => !!window.__pdTable.view().game.pos['c:' + id], cid); await settled(b); await settled(page);
     const at = { dm: await places(page), player: await places(b) };
     const same = async (p, who, state) => { await settled(p); expect(await places(p), `${who} ${state}`).toEqual(at[who]); await fits(p, state, size); };
@@ -63,7 +63,7 @@ for (const [w, h] of [[390, 700], [320, 640], [1280, 800]]) {
 
   test(`${size}: sheets, ‹, ✕, the map, Esc, swipe down and the browser's Back`, async ({ app, page }) => {
     test.setTimeout(90000); await page.setViewportSize({ width: w, height: h }); await app.open({ query: 'tablenet=loopback&seed=11' });
-    await app.nav.toPlay(); await page.click('#partybtn'); await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
+    await openTable(page); await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
     await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 }); await createMap(page);
     const box = page.locator('#tabledrawer .hsheet'), title = box.locator('.shead h2'), url = page.url(), stateNow = () => page.evaluate(() => [history.length, !!history.state?.pdSheet]);
     await openSheet(page, 'menu'); expect(await sheetBody(page, 'menu').locator('.mi').count()).toBeLessThanOrEqual(MAX_MENU); await fits(page, 'menu', size);
@@ -83,18 +83,18 @@ for (const [w, h] of [[390, 700], [320, 640], [1280, 800]]) {
 
 test('a panel 760 px wide or more puts the map left and a column on the right', async ({ app, page }) => {
   test.setTimeout(60000); await page.setViewportSize({ width: 1280, height: 800 }); await app.open({ query: 'tablenet=loopback&seed=11' });
-  await app.nav.toPlay(); await page.click('#partybtn'); await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
+  await openTable(page); await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 }); await createMap(page);
   await page.evaluate(() => document.documentElement.style.setProperty('--tablew', '900px')); await settled(page);
   const r = await places(page); expect(r['.hmid'][2]).toBeGreaterThanOrEqual(348); expect(r['.hmid'][0]).toBeGreaterThanOrEqual(r['.hmap'][0] + r['.hmap'][2] - 1); expect(r['.hmap'][2]).toBeGreaterThan(500);
   await fits(page, 'wide', '1280x800'); await openSheet(page, 'party'); await fits(page, 'wide-party', '1280x800');
 });
 
-test('the menu has a way back to the dice, and the Table button brings the game back; a cancelled swipe closes nothing', async ({ app, page }) => {
-  await page.setViewportSize({ width: 390, height: 700 }); await app.open({ query: 'tablenet=loopback' }); await app.nav.toPlay(); await page.click('#partybtn');
+test('the menu has a way back to the start screen, and Continue brings the game back; a cancelled swipe closes nothing', async ({ app, page }) => {
+  await page.setViewportSize({ width: 390, height: 700 }); await app.open({ query: 'tablenet=loopback' }); await openTable(page);
   await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click(); await expect(page.locator('#tabledrawer [data-home]')).toBeVisible();
   await page.locator('[data-menubtn]').click(); const box = page.locator('#tabledrawer .hsheet'); await expect(box).toBeVisible();
   await box.locator('.shead').evaluate(h => { const f = (type, y) => h.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 7, pointerType: 'touch', clientX: 60, clientY: y })); f('pointerdown', 100); f('pointercancel', 120); f('pointerup', 260); }); await expect(box).toBeVisible();
-  const way = page.getByRole('button', { name: 'Back to the dice' }); await expect.poll(async () => (await way.boundingBox())?.height || 0).toBeGreaterThanOrEqual(40); await way.click(); await expect(page.locator('#tabledrawer')).toBeHidden();
-  await page.click('#partybtn'); await expect(page.locator('#tabledrawer [data-home]')).toBeVisible(); await expect(box).toBeHidden();
+  const way = page.getByRole('button', { name: '‹ Start screen' }); await expect.poll(async () => (await way.boundingBox())?.height || 0).toBeGreaterThanOrEqual(40); await way.click(); await expect(page.locator('#tabledrawer .startscreen')).toBeVisible();
+  await page.locator('#tabledrawer [data-start="Continue"]').click(); await expect(page.locator('#tabledrawer [data-home]')).toBeVisible(); await expect(box).toBeHidden();
 });

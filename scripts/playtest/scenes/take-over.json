@@ -1,6 +1,0 @@
-{ "about": "Two phones: a character changes hands during a fight, and a foe attacks somebody hidden. Ben plays Vex. A Zombie (passive Perception 8) behind the door at 6,3.",
-  "seed": 1829, "phones": 2, "player": "vex", "captive": null, "party": { "vex": { "at": [4, 3] }, "rook": { "at": [2, 2], "hp": [20, 20] }, "thessaly": { "at": [3, 4], "hp": [20, 20] } },
-  "foes": [{ "name": "Zombie", "at": [[9, 3]] }],
-  "aims": ["Characters: Ben gets Rook as well, or instead of Vex (the DM gives it, or Ben asks and the DM confirms); each phone shows who plays whom, and the next turn comes to the right phone",
-    "Hiding ends: Vex hides (Stealth 9 or more), attacks from hiding, and is no longer hidden afterwards on both phones; before that, an attack on the hidden Vex has disadvantage",
-    "The DM role in a fight: the DM hands it to Ben while it is the Zombie's turn or just before it; the Zombie still plays, the damage and requests reach the new DM, and nothing is lost when it is handed back"] }

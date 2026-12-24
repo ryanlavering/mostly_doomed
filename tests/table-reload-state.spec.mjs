@@ -1,11 +1,11 @@
 // Run 6: the public log (g.elog and g.events) and an open opportunity-attack prompt survive a reload of the DM's page on a solo table (the op log replays them).
 import { test, expect } from './helpers/app.mjs';
-import { randomIntoParty, createMap } from './helpers/table.mjs';
+import { openTable, randomIntoParty, createMap } from './helpers/table.mjs';
 
 test('the log and an open opportunity-attack prompt survive a reload for the solo DM', async ({ app, page }) => {
   test.setTimeout(120000);
   await app.open({ query: 'tablenet=loopback&seed=11&freshplay' });
-  await app.nav.toPlay(); await page.click('#partybtn');
+  await openTable(page);
   await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
   await randomIntoParty(page);
@@ -23,10 +23,8 @@ test('the log and an open opportunity-attack prompt survive a reload for the sol
   await page.evaluate(([k, c]) => { const t = window.__pdTable; t.submit('g/move', { key: k, from: { x: c.x + 1, y: c.y }, path: [{ x: c.x + 2, y: c.y }, { x: c.x + 3, y: c.y }] }); t.submit('g/elog', { text: 'Rook hits the Orc for 4' }); }, [key, cell]);
   await page.waitForFunction(() => { const g = window.__pdTable.view().game; return g.oa.length === 1 && g.elog.length === 1; }, null, { timeout: 8000 });
   const before = await page.evaluate(() => { const g = window.__pdTable.view().game; return { oa: g.oa, elog: g.elog, events: g.events }; });
-  await page.waitForFunction(() => { try { return (JSON.parse(localStorage.getItem('game_table/v1')).ops || []).length > 6; } catch { return false; } }, null, { timeout: 8000 });
+  await page.waitForFunction(() => { try { return (JSON.parse(localStorage.getItem('md.game_table/v1')).ops || []).length > 6; } catch { return false; } }, null, { timeout: 8000 });
   await page.reload();
-  await expect(page.locator('body')).not.toHaveClass(/design/, { timeout: 15000 });
-  await page.click('#partybtn');
   await page.waitForFunction(() => window.__pdTable && window.__pdTable.view().ready && !!window.__pdTable.view().game.map, null, { timeout: 15000 });
   const after = await page.evaluate(() => { const g = window.__pdTable.view().game; return { oa: g.oa, elog: g.elog, events: g.events }; });
   expect(after).toEqual(before);

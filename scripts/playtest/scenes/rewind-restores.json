@@ -1,7 +1,0 @@
-{ "about": "Going back a round gives everything back: HP, spell slots, used features, conditions. An Orc beside the party in the first room; Rook (Half-Orc) is nearly down, so Relentless Endurance comes into play.",
-  "seed": 1937, "captive": null, "party": { "vex": { "at": [2, 3], "hp": [4, 9] }, "rook": { "at": [4, 2], "hp": [2, 12] }, "thessaly": { "at": [2, 4], "hp": [20, 20] } },
-  "foes": [{ "name": "Orc", "at": [[5, 2]], "hp": 60 }],
-  "aims": ["Relentless Endurance: a blow that would drop Rook leaves him at 1 HP, once, and the table is told; a second one drops him",
-    "Note Thessaly's spell slots, everybody's HP and conditions at the start of a round; let her heal somebody (a slot), let somebody be hurt or set prone; then go back to the start of that round with the DM's round snapshot: HP, slots, prone and the used Relentless Endurance are all as they were",
-    "After the rewind the round plays on: the bots act once each, the slot can be spent again, and Relentless Endurance works again if it was given back",
-    "Edge against edge: an attacker with both an advantage and a disadvantage (for example prone, against a prone foe next to it) rolls one die, and the reason is shown"] }

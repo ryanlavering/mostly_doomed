@@ -1,6 +1,6 @@
 // PD-464: Undo (docs/design/table-panel-mobile.md, section 7): the last step goes back, at once; never something hidden, half done or already answered.
 import { test, expect } from './helpers/app.mjs';
-import { twoPlayers, until, createMap, openSheet, closeSheet, randomIntoParty, fullAuto } from './helpers/table.mjs';
+import { openTable, twoPlayers, until, createMap, openSheet, closeSheet, randomIntoParty, fullAuto } from './helpers/table.mjs';
 import { game } from '../src/table/pd-game.js';
 import { encode } from '../src/map/grid.js';
 
@@ -60,14 +60,14 @@ test('@quick no offer after an opportunity attack, once the next creature acts, 
 /** A solo table in a fight: one random character beside a goblin, the character to move. */
 async function solo(app, page, { hidden = false } = {}) {
   await page.setViewportSize({ width: 390, height: 844 });
-  await app.open({ query: 'tablenet=loopback&seed=11' }); await app.nav.toPlay(); await page.click('#partybtn');
+  await app.open({ query: 'tablenet=loopback&seed=11' }); await openTable(page);
   await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 }); await fullAuto(page);
   await randomIntoParty(page); await until(page, () => Object.values(window.__pdTable.view().game.cards).some(c => !c.away));
   await closeSheet(page); await createMap(page); await until(page, () => !!window.__pdTable.view().game.map);
   const key = await page.evaluate(hidden => {
     const t = window.__pdTable, pd = window.__pd, key = 'c:' + Object.values(t.view().game.cards)[0].card.cid;
-    localStorage.setItem('pd.table.automon', '0');
+    localStorage.setItem('md.table.automon', '0');
     t.submit('g/autoplay', { cid: key.slice(2), on: false });   // taken over: a person's turn, not the bot's
     pd.bag.init = { round: 1, turn: 0, rows: [{ name: 'Goblin', total: 1, kind: 'npc', vis: 'band', ac: 5, hp: { cur: 1, max: 7 } }, ...(hidden ? [{ name: 'Orc', total: 1, kind: 'npc', vis: 'hidden', hp: { cur: 9, max: 9 } }] : [])] }; pd.save();
     t.submit('g/unplace', { key }); t.submit('g/place', { key, x: 1, y: 1 }); t.submit('g/enc', {}); t.submit('g/place', { key: 'm:Goblin', x: 2, y: 1 });
@@ -113,7 +113,7 @@ test('a spell slot comes back; twice in a row goes two steps back; after a reloa
   await page.waitForTimeout(1500);   // the party card catches up with the sheet after the undos
   await page.evaluate(async k => { const t = window.__pdTable, p = t.view().game.pos[k]; t.submit('g/move', { key: k, from: { x: p.x, y: p.y }, path: [{ x: p.x, y: p.y + 1 }], tell: true }); }, key);
   await expect(link(page)).toHaveCount(1);
-  await page.reload(); await app.ready(); await app.nav.toPlay(); if (!await page.locator('#tabledrawer').isVisible()) await page.click('#partybtn');
+  await page.reload(); await app.ready();
   await until(page, () => window.__pdTable && window.__pdTable.view().ready && !!window.__pdTable.view().game.enc);
   await page.waitForTimeout(1500); await expect(link(page)).toHaveCount(0);
   expect(errors).toEqual([]);
@@ -122,7 +122,7 @@ test('a spell slot comes back; twice in a row goes two steps back; after a reloa
 test('a bot about to act waits for the undone turn and plays it once when it comes again; a hidden monster stays unseen', async ({ app, page }) => {
   test.setTimeout(120000); const errors = []; page.on('pageerror', e => errors.push(e.message));
   const key = await solo(app, page, { hidden: true });
-  await page.evaluate(() => localStorage.setItem('pd.table.automon', '1'));
+  await page.evaluate(() => localStorage.setItem('md.table.automon', '1'));
   const turn = () => page.evaluate(() => { const e = window.__pdTable.view().game.enc; return e.order[e.turn]; });
   const places = () => page.evaluate(() => ['.htop', '.hmap', '.hmid', '.hrowslot'].map(x => { const r = document.querySelector('#tabledrawer ' + x).getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round); })), at = await places();
   await page.locator('#tabledrawer [data-now]').getByRole('button', { name: 'End turn', exact: true }).click();
@@ -142,9 +142,9 @@ test('a bot about to act waits for the undone turn and plays it once when it com
 test('at a real table a player\'s attack goes back only when the DM allows it', async ({ app, page, context }) => {
   test.setTimeout(120000); const b = await twoPlayers(app, page, context); const errors = []; page.on('pageerror', e => errors.push(e.message)); b.on('pageerror', e => errors.push(e.message));
   await page.setViewportSize({ width: 390, height: 844 }); await b.setViewportSize({ width: 390, height: 844 });
-  const cid = await b.evaluate(() => localStorage.getItem('pd.table.cid'));
+  const cid = await b.evaluate(() => localStorage.getItem('md.table.cid'));
   await createMap(page); await until(page, id => !!window.__pdTable.view().game.map && Object.values(window.__pdTable.view().game.cards).some(c => c.card.cid === id), cid);
-  await page.evaluate(id => { const t = window.__pdTable; localStorage.setItem('pd.table.automon', '0'); window.__pd.bag.init = { round: 1, turn: 0, rows: [{ name: 'Goblin', total: 1, kind: 'npc', vis: 'band', ac: 5, hp: { cur: 40, max: 40 } }] }; window.__pd.save(); t.submit('g/place', { key: 'c:' + id, x: 1, y: 1 }); t.submit('g/enc', {}); t.submit('g/place', { key: 'm:Goblin', x: 2, y: 1 }); }, cid);
+  await page.evaluate(id => { const t = window.__pdTable; localStorage.setItem('md.table.automon', '0'); window.__pd.bag.init = { round: 1, turn: 0, rows: [{ name: 'Goblin', total: 1, kind: 'npc', vis: 'band', ac: 5, hp: { cur: 40, max: 40 } }] }; window.__pd.save(); t.submit('g/place', { key: 'c:' + id, x: 1, y: 1 }); t.submit('g/enc', {}); t.submit('g/place', { key: 'm:Goblin', x: 2, y: 1 }); }, cid);
   await until(b, () => window.__pdTable.view().game.enc?.phase === 'combat');
   await page.waitForFunction(k => { const t = window.__pdTable, e = t.view().game.enc; if (e.order[e.turn] === k) return true; t.submit('g/endturn', {}); return false; }, 'c:' + cid, { timeout: 15000, polling: 500 });
   await b.waitForTimeout(700);

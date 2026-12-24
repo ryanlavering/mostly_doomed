@@ -2,18 +2,20 @@
 import { expect } from '@playwright/test';
 export const until = (page, fn, arg) => page.waitForFunction(fn, arg, { timeout: 8000 });
 /** PD-466: a test that watches a "Just me" game play itself chooses Full auto: in the other settings play waits at big moments. */
-export const fullAuto = page => page.evaluate(() => localStorage.setItem('pd.table.decide.' + window.__pdTable.meta.roomId, 'auto'));
+export const fullAuto = page => page.evaluate(() => localStorage.setItem('md.table.decide.' + window.__pdTable.meta.roomId, 'auto'));
+/** The table, mounted as the page's own (the game mounts it at boot; this is what a second caller gets). */
+export async function openTable(page) { await page.evaluate(() => import('/src/table/tablepane.js').then(m => m.toggleTable())); await expect(page.locator('#tabledrawer')).toBeVisible(); }
 export async function twoPlayers(app, page, context) {
   await app.open({ query: 'tablenet=loopback' });
   await page.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); });
-  await app.nav.toPlay(); await page.click('#partybtn'); await expect(page.locator('#tabledrawer')).toBeVisible();
+  await openTable(page);
   await page.evaluate(() => window.__pdTable.start('Dana'));   // the DM starts the table
   await until(page, () => window.__pdTable.view().ready);
   const meta = await page.evaluate(() => window.__pdTable.meta);
   const b = await context.newPage();
   await b.goto(page.url()); await b.waitForFunction(() => window.__pd && window.__pd.bag);
-  await b.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); const id = o.create('Thorn'); o.edit(id, { hp: { max: 20, cur: 14 }, ac: 16, class: 'Fighter', level: 3 }); localStorage.setItem('pd.table.cid', id); });
-  await b.evaluate(() => import('/src/table/tablepane.js').then(m => m.toggleTable()));
+  await b.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); const id = o.create('Thorn'); o.edit(id, { hp: { max: 20, cur: 14 }, ac: 16, class: 'Fighter', level: 3 }); localStorage.setItem('md.table.cid', id); });
+  await openTable(b);
   await b.evaluate(async m => { const t = window.__pdTable; t.meta = m; await t.enter(); }, meta);
   await until(b, () => window.__pdTable.view().ready);
   await b.evaluate(() => window.__pdTable.submit('join', { name: 'Ben' }));
@@ -24,8 +26,8 @@ export async function twoPlayers(app, page, context) {
 export async function extraPlayer(page, context, name, charName) {
   const meta = await page.evaluate(() => window.__pdTable.meta);
   const c = await context.newPage(); await c.goto(page.url()); await c.waitForFunction(() => window.__pd && window.__pd.bag);
-  await c.evaluate(cn => { const o = window.__pd.charOps; for (const x of [...o.list()]) o.remove(x.id); const id = o.create(cn); o.edit(id, { hp: { max: 12, cur: 12 }, ac: 13, class: 'Rogue', level: 2 }); localStorage.setItem('pd.table.cid', id); }, charName);
-  await c.evaluate(() => import('/src/table/tablepane.js').then(m => m.toggleTable()));
+  await c.evaluate(cn => { const o = window.__pd.charOps; for (const x of [...o.list()]) o.remove(x.id); const id = o.create(cn); o.edit(id, { hp: { max: 12, cur: 12 }, ac: 13, class: 'Rogue', level: 2 }); localStorage.setItem('md.table.cid', id); }, charName);
+  await openTable(c);
   await c.evaluate(async m => { const t = window.__pdTable; t.meta = m; await t.enter(); }, meta);
   await until(c, () => window.__pdTable.view().ready);
   await c.evaluate(n => window.__pdTable.submit('join', { name: n }), name);

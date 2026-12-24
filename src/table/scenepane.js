@@ -9,7 +9,7 @@ import { hiddenLeft } from '../map/mappane.js';
 import { homeSheets } from './sheets.js';
 import { decideBox, newScene } from './decide.js';
 
-const KEY = t => 'pd.table.scene.' + ((t.meta && t.meta.roomId) || 'x');
+const KEY = t => 'md.table.scene.' + ((t.meta && t.meta.roomId) || 'x');
 const load = t => { try { return JSON.parse(localStorage.getItem(KEY(t)) || '{}') || {}; } catch { return {}; } };
 export const sceneRolls = load;
 const keep = (t, r) => { try { localStorage.setItem(KEY(t), JSON.stringify(r)); } catch {} };

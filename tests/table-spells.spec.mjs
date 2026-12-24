@@ -1,6 +1,6 @@
 // PD-413: spells in the palette: what is ready, what it costs, whom it reaches; the slot and the action go when it is cast, saves and damage follow on one card.
 import { test, expect } from './helpers/app.mjs';
-import { randomIntoParty, on, createMap } from './helpers/table.mjs';
+import { openTable, randomIntoParty, on, createMap } from './helpers/table.mjs';
 import { game } from '../src/table/pd-game.js';
 import { encode, makeMap, setKind } from '../src/map/grid.js';
 import { spellsOf } from '../src/spellcast.js';
@@ -64,8 +64,8 @@ test('@quick the palette lists spells with their cost, puts healing first for so
 
 test('on a phone: heal yourself with a chosen slot, Sacred Flame to applied damage, Burning Hands aimed on the map', async ({ app, page }) => {
   test.setTimeout(120000); await page.setViewportSize({ width: 390, height: 844 }); await app.open({ query: 'tablenet=loopback&seed=11' });
-  await page.evaluate(() => { localStorage.setItem('pd.table.newbot', '0'); localStorage.setItem('pd.table.automon', '0'); });
-  await app.nav.toPlay(); await page.click('#partybtn'); await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
+  await page.evaluate(() => { localStorage.setItem('md.table.newbot', '0'); localStorage.setItem('md.table.automon', '0'); });
+  await openTable(page); await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 }); await randomIntoParty(page);
   await createMap(page); await page.waitForFunction(() => !!window.__pdTable.view().game.map);
   const cid = await page.evaluate(() => Object.values(window.__pdTable.view().game.cards).find(c => !c.away).card.cid);

@@ -198,10 +198,10 @@ function renderGame({ table: t, view, $ }) {
   const solo = isDM && isSolo(t, view, drawer && drawer.solo);   // PD-451: a Just me table picks its party by ticking
   if (solo) { const w = renderWho({ table: t, g, $ }); if (w) B.party.push(w); }
   if (pd() && typeof pd().randomCharacter === 'function') {   // PD-332/334/342: my characters, a creator round trip, quick random ones, and what the DM can seat
-    const cur = LS('pd.table.cid') || '', botOn = LS('pd.table.newbot') !== '0';
+    const cur = LS('md.table.cid') || '', botOn = LS('md.table.newbot') !== '0';
     const offers = Object.entries(g.pool || {}).filter(([cid]) => !inParty.has(cid)).map(([cid, p]) => ({ cid, card: p.card, from: nameOf(p.a), dead: isGone(g, 'c:' + cid) })).sort((a, b) => a.dead - b.dead);
     const mineLocal = bagChars.filter(c => !inParty.has(c.id) && !(g.pool && g.pool[c.id])).map(c => ({ cid: c.id, card: cardOf(c), from: 'my bag' }));
-    const botBox = isDM ? $('input', Object.assign({ type: 'checkbox', 'aria-label': 'Played by a bot', onchange: ev => { try { localStorage.setItem('pd.table.newbot', ev.target.checked ? '1' : '0'); } catch {} } }, botOn ? { checked: '' } : {})) : null;
+    const botBox = isDM ? $('input', Object.assign({ type: 'checkbox', 'aria-label': 'Played by a bot', onchange: ev => { try { localStorage.setItem('md.table.newbot', ev.target.checked ? '1' : '0'); } catch {} } }, botOn ? { checked: '' } : {})) : null;
     const seat = c => t.submit('g/seat', { bot: botBox.checked, card: c.card, token: { kind: 'disc', color: hexOf(c.card.name), initial: initialOf(c.card.name) } });
     const line = c => `${c.card.species ? c.card.species + ' ' : ''}${c.card.class || c.card.cls || ''}${c.card.level ? ' ' + c.card.level : ''}`.trim();
     const off = dead => dead ? { disabled: '', title: 'Dead. Bring them back to life to play them again.' } : {};
@@ -210,16 +210,16 @@ function renderGame({ table: t, view, $ }) {
         inParty.has(c.id) ? $('span', { class: 'st' }, 'in the party')
           : isDM ? $('button', { class: 'small', ...(dead ? {} : { 'data-bag-add': '' }), 'aria-label': `Add ${c.name} to the party`, ...off(dead), onclick: () => seat({ card: cardOf(c) }) }, 'Add')
           : mineNow ? $('span', { class: 'st' }, 'you play this one')
-          : $('button', { class: 'small', 'aria-label': `Play ${c.name}`, ...off(dead), onclick: () => { try { localStorage.setItem('pd.table.cid', c.id); } catch {} last.card = ''; t.emit('state'); } }, 'Play')); };
+          : $('button', { class: 'small', 'aria-label': `Play ${c.name}`, ...off(dead), onclick: () => { try { localStorage.setItem('md.table.cid', c.id); } catch {} last.card = ''; t.emit('state'); } }, 'Play')); };
     const offerRow = c => $('div', { class: 'prow', 'data-offer': c.card.name }, $('div', { class: 'nm' }, $('div', {}, withIcon($, c.card.cls, c.dead, c.card.name + deadTag(g, 'c:' + c.cid))), $('div', { class: 'st' }, `offered by ${c.from} · ${line(c)}`)),
       isDM ? $('button', { class: 'small', 'data-bag-add': '', 'aria-label': `Add ${c.card.name} to the party`, ...off(c.dead), onclick: () => seat(c) }, 'Add') : null);
     const mineRows = bagChars.map(c => $('div', { class: 'prow' }, $('div', { class: 'nm' }, withIcon($, c.class || c.cls, goneMine(c), sheetName($, c.id, c.name + deadTag(g, 'c:' + c.id, goneMine(c))))),
       $('label', { class: 'st', title: 'Offer this character to tables: the DM (or a bot seat) can use it here, and it is offered automatically whenever you join a table' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': `Offer ${c.name} to tables`, onchange: ev => { try { pd().setPublic(c.id, ev.target.checked); } catch {} ev.target.checked ? t.submit('g/share', { card: cardOf(c) }) : t.submit('g/unshare', { cid: c.id }); } }, (g.pool && g.pool[c.id]) || c.public ? { checked: '' } : off(goneMine(c)))), ' offer')));
     B.device.push($('div', { class: 'row' },
         $('button', { class: 'small', onclick: () => showCover('Pass the device') }, 'Hand-off cover'),
-        $('label', { class: 'st' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': 'Cover the screen after my turn', onchange: ev => { try { localStorage.setItem('pd.table.passafter', ev.target.checked ? '1' : '0'); } catch {} } }, LS('pd.table.passafter') === '1' ? { checked: '' } : {})), ' after my turn')));
-    const open = (() => { try { const v = sessionStorage.getItem('pd.table.addbag'); return v === null ? !solo && !cards.some(([, c]) => !c.away) : v === '1'; } catch { return true; } })();   // open while nobody is in the party (a Just me table has Who is going? instead); after that it stays as the person left it
-    B.party.push($('details', Object.assign({ class: 'card addbag', 'data-addbag': '', ontoggle: ev => { try { sessionStorage.setItem('pd.table.addbag', ev.target.open ? '1' : '0'); } catch {} } }, open ? { open: '' } : {}),
+        $('label', { class: 'st' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': 'Cover the screen after my turn', onchange: ev => { try { localStorage.setItem('md.table.passafter', ev.target.checked ? '1' : '0'); } catch {} } }, LS('md.table.passafter') === '1' ? { checked: '' } : {})), ' after my turn')));
+    const open = (() => { try { const v = sessionStorage.getItem('md.table.addbag'); return v === null ? !solo && !cards.some(([, c]) => !c.away) : v === '1'; } catch { return true; } })();   // open while nobody is in the party (a Just me table has Who is going? instead); after that it stays as the person left it
+    B.party.push($('details', Object.assign({ class: 'card addbag', 'data-addbag': '', ontoggle: ev => { try { sessionStorage.setItem('md.table.addbag', ev.target.open ? '1' : '0'); } catch {} } }, open ? { open: '' } : {}),
       $('summary', {}, $('div', { class: 'between' }, $('h2', {}, 'Add from my bag'), $('span', { class: 'st' }, `${bagChars.filter(c => !inParty.has(c.id) && !goneMine(c)).length + (isDM ? offers.filter(c => !c.dead).length : 0)}`))),
       $('div', { class: 'row' },
         typeof pd().newCharacter === 'function' ? $('button', { class: 'small', onclick: async () => { const back = sheetId(); toggleTable(false); try { const made = pd().newCharacter(); leftFor('New character', () => toggleTable(true)); await made; } finally { if (drawer.hidden) { toggleTable(true); if (back) openSheet(back); } else t.emit('state'); } } }, 'New character')   /* PD-460: back to the sheet it was made from, unless the person came back by the bar already (PD-467) */ : null,
@@ -228,10 +228,10 @@ function renderGame({ table: t, view, $ }) {
       last.made ? $('p', { class: 'muted', role: 'status', 'data-made': '' }, last.made) : null,   // said here, not under the board: that note scrolls the panel up to itself (PD-440)
       bagChars.length ? bagChars.map(bagRow) : $('p', { class: 'muted' }, 'Your bag has no characters yet. Make one above.'),
       isDM && offers.length ? $('div', {}, $('div', { class: 'st' }, 'Offered by players'), ...offers.map(offerRow)) : null,
-      bagChars.length ? $('details', Object.assign({ class: 'mychars', ontoggle: ev => { try { sessionStorage.setItem('pd.table.sharing', ev.target.open ? '1' : '0'); } catch {} } }, (() => { try { return sessionStorage.getItem('pd.table.sharing') === '1'; } catch { return false; } })() ? { open: '' } : {}), $('summary', {}, $('span', {}, 'Sharing')), ...mineRows) : null));
+      bagChars.length ? $('details', Object.assign({ class: 'mychars', ontoggle: ev => { try { sessionStorage.setItem('md.table.sharing', ev.target.open ? '1' : '0'); } catch {} } }, (() => { try { return sessionStorage.getItem('md.table.sharing') === '1'; } catch { return false; } })() ? { open: '' } : {}), $('summary', {}, $('span', {}, 'Sharing')), ...mineRows) : null));
   }
   /* my character is held by someone else: ask the DM */
-  { const want = LS('pd.table.cid'), mine = g.cards[me], held = want && Object.entries(g.cards).find(([u, c]) => u !== me && !c.away && c.card.cid === want);
+  { const want = LS('md.table.cid'), mine = g.cards[me], held = want && Object.entries(g.cards).find(([u, c]) => u !== me && !c.away && c.card.cid === want);
     if (held && !(mine && mine.card.cid === want)) (isDM || mine ? B.held : B.later).push($('div', { class: 'card', 'data-qk': 'held', 'data-nonstop': '', 'data-after': '' }, $('p', { class: 'muted' }, `${held[1].card.name} is already played by ${nameOf(held[0])} on another device.`),
       g.claims.some(c => c.a === me && c.cid === want) ? $('p', {}, 'Waiting for the DM to confirm…') : $('button', { onclick: () => t.submit('g/claim', { cid: want }) }, 'Ask the DM to move it here'))); }
   if (inbox.offer) B.needs.push($('div', { class: 'card', 'data-pending': '', 'data-qk': 'offer', 'data-nonstop': '' }, $('p', {}, `${nameOf(inbox.offer.from)} wants to hand you the DM role, with the tracker.`),
@@ -336,7 +336,7 @@ function tick() {
   try { registerGuard(table, pd()); } catch (e) { console.warn('hand guard', e); }   // PD-365: the sheet follows the table's weapon rule during that character's fight
   if (pd().refreshSheet && pd().handsOf) { const sig = JSON.stringify(Object.values(g.cards).filter(c => (bag.characters || []).some(x => x.id === c.card.cid)).map(c => (pd().handsOf(c.card.cid) || []).map(h => h.id + h.state))); if (last.hands !== undefined && sig !== last.hands) pd().refreshSheet(); last.hands = sig; }   // PD-370: an open sheet shows a weapon drawn or dropped at the table at once
   if (v.iAmHost && !g.dm) { table.submit('g/dm', { to: me }); return; }   // the creator becomes the DM (JC-8)
-  const cid = LS('pd.table.cid'), ch = cid && (bag.characters || []).find(c => c.id === cid);
+  const cid = LS('md.table.cid'), ch = cid && (bag.characters || []).find(c => c.id === cid);
   if (ch) {
     const mine = g.cards[me], busy = Object.entries(g.cards).some(([u, c]) => u !== me && !c.away && c.card.cid === cid);
     if (!busy && !(mine && mine.card.cid === cid && !mine.away)) last.card = '';   // the character was freed for us (leave or DM-granted claim): publish again
@@ -349,7 +349,7 @@ function tick() {
   for (const e of log) if (e.ts > last.ts) { last.ts = e.ts; const r = publicRoll({ ...e, label: rollLabel(bag, e) }); if (r) table.submit('g/roll', { roll: { ...r, at: e.ts } }); else if (e.secret && dm !== me) { const sr = publicRoll({ ...e, label: rollLabel(bag, e), secret: false }); if (sr) stripNote(table, table.whisper(dm, { t: 'secret', roll: sr }) ? 'Your secret roll went to the DM only.' : 'The DM cannot be reached: your secret roll was not sent.'); } }   // a secret roll goes to the DM only (JC-117)
   { const ak = activeKey(g), prev = last.active; last.active = ak;
     if (ak && ak !== prev && ak[0] === 'c' && pd().playAs && plays(g, ak, me, { isDM: dm === me }) === 'me') pd().playAs(ak.slice(2));   // R4-3: the Sheet tab shows whose turn it is, when I play them   // PD-342 E4: after my turn, cover the screen for the next person (opt-in: 'Pass the device after my turn')
-    if (prev && ak !== prev && LS('pd.table.passafter') === '1' && g.cards[me] && prev === 'c:' + g.cards[me].card.cid) showCover(`Pass the device${ak ? ': ' + (ak[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === ak.slice(2)) || {}).card || {}).name || '' : ak.slice(2)) + ' is up' : ''}`); }
+    if (prev && ak !== prev && LS('md.table.passafter') === '1' && g.cards[me] && prev === 'c:' + g.cards[me].card.cid) showCover(`Pass the device${ak ? ': ' + (ak[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === ak.slice(2)) || {}).card || {}).name || '' : ak.slice(2)) + ' is up' : ''}`); }
   tickDecide(table, g, dm === me && soloNow());   // PD-466: before anything that goes by itself
   tickAllow(table, g, me, dm === me);   // PD-425
   tickUndo(table, g, me);   // PD-464
@@ -359,7 +359,7 @@ function tick() {
   tickCast(table, table.view().game, me, dm === me, pd(), x => { const lm = loadLocal(table); return lm && lm.staged ? areaTargets(x, lm.staged).map(k => k.slice(2)) : []; });   // PD-465
   if (dm === me && !decides(table)) tickAward(table, g, soloNow());   // PD-452
   tickFx(table, g, me, dm === me, pd()); tickRest(table, g, me, dm === me, pd()); tickLoot(table, g, me, dm === me, pd());   // PD-360: XP for characters this device holds without a person
-  if (dm === me && !g.halt && g.enc && g.enc.phase === 'free' && g.enc.queue.length && !dmCall(g, dm) && !waits(table) && LS('pd.table.autorelease') !== '0') {   // PD-342: a bot's queued move is released for the DM (a person's is the DM's to release)
+  if (dm === me && !g.halt && g.enc && g.enc.phase === 'free' && g.enc.queue.length && !dmCall(g, dm) && !waits(table) && LS('md.table.autorelease') !== '0') {   // PD-342: a bot's queued move is released for the DM (a person's is the DM's to release)
     const q = g.enc.queue.find(x => !x.hold && (!g.allow || x.a === dm || Object.values(g.cards).some(c => !c.away && c.bot && 'c:' + c.card.cid === x.key))) || g.enc.queue[0], e = Object.values(g.cards).find(c => !c.away && 'c:' + c.card.cid === q.key);
     if (e && (e.bot || (g.allow && q.a === dm)) && last.rel !== q.id) { last.rel = q.id; setTimeout(() => { try { if (waits(table)) { last.rel = null; return; } const cur = table.view().game; if (cur.enc && cur.enc.queue.some(x => x.id === q.id)) table.submit('g/qgo', { id: q.id }); } catch {} }, 600); }
   }
@@ -388,10 +388,10 @@ export function inviteBase(loc = location, saved = '') {
   if (isLocalHost(loc.hostname) && /^[\w.-]+(:\d+)?$/.test(lan)) return loc.protocol + '//' + lan + loc.pathname;
   return loc.origin + loc.pathname;
 }
-const LAN_KEY = 'pd.table.lan';
+const LAN_KEY = 'md.table.lan';
 const savedLan = () => { try { const m = /[?&]lan=([^&]+)/.exec(location.search); if (m) localStorage.setItem(LAN_KEY, decodeURIComponent(m[1])); return localStorage.getItem(LAN_KEY) || ''; } catch { return ''; } };
 
-const WIDTH_KEY = 'pd.table.width', clampW = w => Math.round(Math.max(320, Math.min(innerWidth * 0.9, w)));
+const WIDTH_KEY = 'md.table.width', clampW = w => Math.round(Math.max(320, Math.min(innerWidth * 0.9, w)));
 /** Desktop: the left edge of the pane drags to make it wider or narrower; arrow keys do the same, a double click goes back to the usual width. Kept on this device. */
 function widthGrip(d) {
   const grip = document.createElement('div'); grip.className = 'tdgrip'; grip.tabIndex = 0; grip.title = 'Drag to resize; double-click for the usual width';
@@ -409,7 +409,7 @@ function widthGrip(d) {
 }
 let page = null;   // PD-475, play.html: {el, title, start, scene} = the table is the whole page, with no way to close it
 /* PD-476: play.html opens on a start screen. A reload in this tab goes back to where it was; a fresh visit starts there, with Continue for a stored table. */
-const IN_KEY = 'pd.play.in';
+const IN_KEY = 'md.play.in';
 function syncStart() { if (!drawer || !drawer.start) return; const on = drawer.atStart || !table.active; drawer.classList.toggle('atstart', on); drawer.start.el.hidden = !on; drawer.start.sync({ table, drawer, on }); }
 function setStart(on) { drawer.atStart = on; try { sessionStorage.setItem(IN_KEY, on ? '0' : '1'); } catch {} syncStart(); if (table.active) table.emit('state'); }
 function watchStart() {
@@ -455,7 +455,7 @@ export function toggleTable(force) {
     menu.append(mk('Just me', 'Set up and play a scene on this device, no invites', justMe), mk('New table', 'Invite other players to your table', () => click('Start table')), mk('Join a table', 'Paste or scan an invite', () => click('Join table')));
     if (page && page.start) {   // PD-476: the start screen. Choosing a new table while one is stored asks first: starting ends it
       const fresh = async then => { if (table.active) { if (!confirm('You have a table going. Start another one? The stored one is ended.')) return; await table.leave(); } drawer.atStart = false; then(); };
-      const LAN = 'pd.table.lan';
+      const LAN = 'md.table.lan';
       drawer.start = page.start({ back: () => setStart(true), cont: () => { setStart(false); if (!table.view().game.map) drawer.wantScene = true; },
         solo: () => fresh(async () => { drawer.wantScene = true; await justMe(); }),
         host: name => fresh(() => { drawer.wantScene = true; const inp = root.querySelector('input[placeholder="Your name"]'); if (inp) inp.value = name || 'Host'; click('Start table'); }),
@@ -465,7 +465,7 @@ export function toggleTable(force) {
     } else { drawer.append(menu); drawer.menu = menu; }
     drawer.append(root); ((page && page.el) || document.body).append(drawer);
     const loop = /[?&]tablenet=loopback/.test(location.search);
-    table = mountTable({ root, appId: 'pretty-dice', game, renderGame, net: loop ? openLoopbackRoom : undefined, base: inviteBase(location, savedLan()) });
+    table = mountTable({ root, appId: 'pretty-dice', key: 'md.game_table/v1', game, renderGame, net: loop ? openLoopbackRoom : undefined, base: inviteBase(location, savedLan()) });
     foldModals(drawer);   // PD-467
     wireWhispers(table); window.__pdTable = table; table.pdInbox = inbox;   // tests read the private inbox
     if (drawer.start) { drawer.was = table.active; let inside = false; try { inside = sessionStorage.getItem(IN_KEY) === '1'; } catch {} drawer.atStart = !table.active || !inside; table.on('state', watchStart); watchStart(); }
