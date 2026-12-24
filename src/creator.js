@@ -1,5 +1,6 @@
 /* Character creation helpers (pure): starting scores (roll with a leaning, standard array, point buy), leanings, and random picks for every option.
    Everything takes a seeded rng() returning [0,1) so `?seed=N` reproduces a quick character. Rules-system data (classes, species, backgrounds) comes from the SHEETS entry. */
+import { randomName } from './names.js';
 import { startItems, startSpells } from './startkit.js';
 import { SHEETS, ALIGNMENTS, classRules, newCharacter, hpGuide, modOf, levelUp, applyAsi } from './characters.js';
 export const STANDARD_ARRAY = [15, 14, 13, 12, 10, 8];
@@ -37,10 +38,6 @@ export function pickAlignment(rng, lean) {
   return wpick(rng, ALIGNMENTS, a => { const i = ALIGNMENTS.indexOf(a), col = i % 3, row = Math.floor(i / 3);   // col 0 lawful .. 2 chaotic; row 0 good .. 2 evil
     const l = col === 0 ? law : col === 2 ? -law : 0, g = row === 0 ? good : row === 2 ? -good : 0; return Math.max(.25, 1 + 1.5 * l + 1.5 * g); });
 }
-const NAME_A = ['Vex', 'Bram', 'Tilda', 'Orrin', 'Mabel', 'Grix', 'Pip', 'Sorrel', 'Dunstan', 'Ysolde', 'Fennick', 'Hob', 'Marrow', 'Quill', 'Zeb', 'Ottoline', 'Brannoch', 'Wick', 'Thessaly', 'Garrick', 'Nim', 'Odalys', 'Rook', 'Sable', 'Tamsin'];
-const NAME_B = ['of the Long Hall', 'Underbridge', 'Thistlewick', 'Ashgrove', 'Copperkettle', 'Nine-Fingers', 'the Unlikely', 'Bramblefoot', 'Quickstep', 'Greywater', 'Oddsock', 'Mudlark', 'the Thorough', 'Hollowell', 'Lanternjaw', 'Pennywhistle'];
-/** A made-up name: a first name, usually with a family or by-name. */
-export function randomName(rng) { const a = NAME_A[Math.floor(rng() * NAME_A.length)]; return rng() < .75 ? `${a} ${NAME_B[Math.floor(rng() * NAME_B.length)]}` : a; }
 export const randomOf = (rng, list) => list.length ? list[Math.floor(rng() * list.length)] : '';
 /** A random pick for one option of a system: kind is 'species' | 'background' | 'class'. A leaning favours its classes (three times the odds). */
 export function randomOption(rng, kind, system = '5e', lean) {
@@ -75,10 +72,11 @@ function raise(patch, system, level) {
   return { ...patch, level: ch.level, hp: ch.hp, stats: ch.stats, xp: sh.xp[ch.level - 1] };
 }
 /** A whole character patch (what Edit would hold) from random picks, ready for charOps.edit. scores: {ab: number} or null for a leaning roll. */
-export function quickCharacter(rng, { system = '5e', leaning = 'balanced', name, scores, alignment = true, skills = true, gear = true, spells = true, species, background, class: cls0, level = 1 } = {}) {
+export function quickCharacter(rng, { system = '5e', leaning = 'balanced', name, scores, alignment = true, skills = true, gear = true, spells = true, species, background, class: cls0, level = 1, avoid = [] } = {}) {
   const sh = SHEETS[system] || SHEETS['5e'], lean = LEANINGS[leaning] || LEANINGS.balanced, cls = cls0 || randomOption(rng, 'class', system, lean), rules = classRules(cls, system);
   const rolled = scores ? null : quickScores(rng, lean, sh.abilities), base = scores || Object.fromEntries(sh.abilities.map(a => [a, rolled[a].total]));
-  const patch = { name: name || randomName(rng), species: species ?? randomOption(rng, 'species', system), background: background ?? randomOption(rng, 'background', system), class: cls,
+  const kin = species ?? randomOption(rng, 'species', system);
+  const patch = { name: name || randomName(rng, { species: kin, avoid }), species: kin, background: background ?? randomOption(rng, 'background', system), class: cls,
     stats: Object.fromEntries(sh.abilities.map(a => [a, { base: base[a] }])), proficient: { skills: skills ? pickSkills(rng, lean, rules, Object.keys(sh.skills)) : {}, saves: rules ? [...rules.saves] : [] }, level: 1, xp: 0 };
   if (rules) patch.hitDie = rules.die; if (alignment) patch.alignment = pickAlignment(rng, lean);
   let probe = { ...newCharacter('x', system), ...patch }; const g = hpGuide(probe); if (g) patch.hp = { max: g.first, cur: g.first };

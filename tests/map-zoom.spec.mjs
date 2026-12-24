@@ -1,6 +1,6 @@
 // PD-348.3: Zoom out reaches a whole big map, and Fit does it in one tap.
 import { test, expect } from './helpers/app.mjs';
-import { openTable, createMap, openMore } from './helpers/table.mjs';
+import { openTable, createMap, openMore, justMe } from './helpers/table.mjs';
 
 test('Fit shows the whole map in the board on a phone; Zoom − goes below the old 24 px floor', async ({ app, page }) => {
   test.setTimeout(60000);
@@ -8,7 +8,7 @@ test('Fit shows the whole map in the board on a phone; Zoom − goes below the o
   await app.open({ query: 'tablenet=loopback&seed=11' });
   await page.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); });
   await openTable(page);
-  await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
+  await justMe(page);
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
   await createMap(page, '30');
   await page.waitForFunction(() => !!window.__pdTable.view().game.map);

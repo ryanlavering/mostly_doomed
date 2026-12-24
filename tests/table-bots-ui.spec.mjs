@@ -1,6 +1,6 @@
 // PD-342 E5: bot seats and auto monsters play a whole fight on the DM device; the DM only starts it. Browser.
 import { test, expect } from './helpers/app.mjs';
-import { openTable, twoPlayers, until, openMore, randomIntoParty, openBag, createMap, wholeMap, done, openSheet, closeSheet, fullAuto } from './helpers/table.mjs';
+import { openTable, twoPlayers, until, openMore, randomIntoParty, openBag, createMap, wholeMap, done, openSheet, closeSheet, fullAuto, justMe } from './helpers/table.mjs';
 
 const addBots = async (page, n) => {   // a bag character joins the party, flagged as bot-played
   for (let i = 0; i < n; i++) {
@@ -129,7 +129,7 @@ test('a party of only bots walks to a reward on its own and takes it', async ({ 
   await app.open({ query: 'tablenet=loopback' });
   await page.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); });
   await openTable(page);
-  await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
+  await justMe(page);
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
   await createMap(page);
   await page.waitForFunction(() => !!window.__pdTable.view().game.map);
@@ -155,7 +155,7 @@ test('a party of only bots gets through a closed door to the reward', async ({ a
   await app.open({ query: 'tablenet=loopback' });
   await page.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); });
   await openTable(page);
-  await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
+  await justMe(page);
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 }); await fullAuto(page);
   await createMap(page);
   await page.waitForFunction(() => !!window.__pdTable.view().game.map);
@@ -187,7 +187,7 @@ test('bots wait for a person-played character (even a DM-held seat) instead of e
   await app.open({ query: 'tablenet=loopback' });
   await page.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); localStorage.setItem('md.table.newbot', '0'); });
   await openTable(page);
-  await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
+  await justMe(page);
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
   await createMap(page);
   await page.waitForFunction(() => !!window.__pdTable.view().game.map);

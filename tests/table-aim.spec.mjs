@@ -1,6 +1,6 @@
 // PD-462: a tap on the map aims at what is there, a button acts (docs/design/table-panel-mobile.md, section 4).
 import { test, expect } from './helpers/app.mjs';
-import { openTable, twoPlayers, until, createMap, randomIntoParty, ink, done, on, placeAt } from './helpers/table.mjs';
+import { openTable, twoPlayers, until, createMap, randomIntoParty, ink, done, on, placeAt, justMe } from './helpers/table.mjs';
 
 const board = p => p.locator('#tabledrawer canvas[data-map]');
 const tap = async (p, x, y) => { await expect(board(p)).toHaveCount(1); await board(p).click(await on(board(p), { x: x * 40 + 20, y: y * 40 + 20 })); };
@@ -17,7 +17,7 @@ async function whole(p) {
 async function solo(app, page, size = [390, 700]) {
   await page.setViewportSize({ width: size[0], height: size[1] }); await app.open({ query: 'tablenet=loopback&seed=11' });
   await page.evaluate(() => { localStorage.setItem('md.table.newbot', '0'); localStorage.setItem('md.table.automon', '0'); });
-  await openTable(page); await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
+  await openTable(page); await justMe(page);
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 }); await randomIntoParty(page); await createMap(page);
   await until(page, () => !!window.__pdTable.view().game.map);
   const cid = await page.evaluate(() => Object.values(window.__pdTable.view().game.cards).find(c => !c.away).card.cid);

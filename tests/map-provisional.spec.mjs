@@ -1,5 +1,6 @@
 // PD-348.13: while designing, what sight shows is provisional (recalculated when the party moves); hand reveals stay; monsters and the reward go back into hiding.
 import { test, expect } from '@playwright/test';
+import { justMe } from './helpers/table.mjs';
 import { designFog } from '../src/map/provisional.js';
 
 test('designFog: sight reveals come and go, hand reveals never', () => {
@@ -19,7 +20,7 @@ test('moving the party in design mode shows and hides a monster and the reward',
   await page.goto('/index.html?lite&freshplay&tablenet=loopback');
   await page.waitForFunction(() => window.__pd && window.__pdTable);
   await page.evaluate(() => localStorage.setItem('md.table.los', '1'));
-  await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
+  await justMe(page);
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
   // two rooms and a door at 12,1; the party stands in the left room; the DM opens and closes the door (stand-in for the party moving: sight is worked out again either way)
   const rec = (unrevealed, door) => page.evaluate(async ([unrevealed, door]) => {

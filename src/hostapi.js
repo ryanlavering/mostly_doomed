@@ -1,14 +1,16 @@
 // The host members about characters, rules and saved maps (PD-475, moved out of main.js): what the table asks of either page.
 // The dice members that differ (throwAttack, throwDice, dropUndo, renderLog) and the sheet on screen (showSheet, newCharacter, playAs) are the page's own.
+import { betterGear, gearWords } from './gear.js';
 import { speedOf, hasSlots, slotsLeft } from './characters.js';
 import { acOf, speedBonusOf } from './armor.js';
 import { handsView, attacksOf as hookAttacksOf, monsterInfo, saveModOf, resistancesOf, damageTaken, spellAreaOf } from './hooks.js';
 import { spellsOf as spellsReady } from './spellcast.js';
-import { poolsOf } from './resources.js';
+import { poolsOf, spentOf } from './resources.js';
 import { rowHp } from './dmkit.js';
 import { LEANINGS, quickCharacter, arrayForClass } from './creator.js';
 import { offerUndo } from './undotoast.js';
 import { lastRollOf } from './sheetroll.js';
+import { charCard, publicCard } from './game/charcard.js';
 
 /** env: pd (the host object), getBag, save, ops(), allPacks, packRef, monsterByName, initOps, rowChar, rowHpOf, sheetRoll, castFromList,
     addLog, renderLog, root() (where the sheet is drawn), render() (redraw it), renderBag, random() (the page's seeded rng) */
@@ -17,11 +19,17 @@ export function installHostApi(env){
 pd.nextTurn=()=>{ initOps.next(); try{ renderLog(); }catch(e){} return pd.trackerRows(); };   // H4: step the tracker (also fires the pd:turn event)
 pd.handsOf=(cid,o)=>handsView(ops().find(cid),packRef(),o).items;   // PD-365: what is in hand: [{id,name,state,need,kind,key,...}]
 pd.defenseOf=cid=>{ const c=ops().find(cid); if(!c) return null; const five=!c.system||c.system==='5e', a=five?acOf(c,packRef()):null; return {ac:a?a.ac:c.ac,speed:speedOf(c)+(five&&!Number.isInteger(c.speed)?speedBonusOf(c,packRef()).bonus:0)}; };   // the table's card shows the same AC and speed as the sheet
+pd.memberCard=(cid,o)=>{ const c=ops().find(cid); return c?charCard(c,{packRef:packRef(),...o}):null; };   // the member's card at the table
+pd.publicMemberCard=(card,o)=>publicCard(card,o);
 pd.attacksOf=cid=>hookAttacksOf(ops().find(cid),packRef());   // H2: [{key,label,bonus,ranged,reach,damageKey}]
+pd.gearGain=(cid,item)=>{ const c=ops().find(cid); if(!c) return 0; const r=betterGear({...c,items:[...(c.items||[]),{...item,id:'?',equipped:false}]},packRef(),'?'); return r?(r.what==='armor'?100:0)+r.gain:0; };   // how much a found thing would help this character: 0 = not at all
+pd.gearUp=(cid,id)=>{ const c=ops().find(cid), r=c&&betterGear(c,packRef(),id); if(!r||!ops().edit(cid,{items:r.items}).ok) return ''; save(); return gearWords(c.items.find(i=>i.id===id).name,r); };   // take a carried thing into use when it is better; says what was done
+pd.spent=cid=>spentOf(ops().find(cid));   // why only a long rest helps this character, or ''
 pd.refreshSheet=()=>{ const box=root(), f=document.activeElement; if(!box||!box.querySelector('.ch-subtab')||(f&&box.contains(f)&&/^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName)&&f.type!=='checkbox')) return false; try{ render(); }catch(e){} return true; };   // PD-370: the table changed the character (a weapon drawn, dropped): the open sheet follows
 pd.rollAttack=(cid,key,o={})=>{ const b=getBag().log.length, c=(o.dis||o.adv)&&ops().find(cid); if(c) ops().edit(cid,{active:{...(c.active||{}),...(o.dis?{dis:true}:{}),...(o.adv?{adv:true}:{})}});   /* the switch clears after the roll that used it, and cancels against advantage */ if(o.crit){ const cc=ops().find(cid); if(cc) ops().edit(cid,{active:{...(cc.active||{}),['crit:'+key]:true}}); }   /* P22-1: a critical the table knows of (a paralyzed target); the same switch a natural 20 sets, so it never doubles twice */
   if(!sheetRoll(cid,key,'quick',o)) return {ok:false,error:'no such attack or no character'}; const r={key,...lastRollOf(getBag(),b)}; pd.dropUndo(); return r; };   // H1: the normal roll pipeline (switches, crit arming, log)
-pd.randomCharacter=async opts=>{ const rng=Math.random, leans=Object.keys(LEANINGS), q=quickCharacter(rng,{system:'5e',leaning:(opts&&opts.leaning)||leans[Math.floor(rng()*leans.length)],class:opts&&opts.class,level:(opts&&opts.level)||1,scores:opts&&opts.class?arrayForClass(opts.class):null}), id=ops().create(q.patch.name); ops().edit(id,{...q.patch,...(opts&&opts.temporary?{temporary:opts.temporary}:{})});   /* PD-451: class, level and the temporary mark */ save(); try{ renderBag(); }catch{} return id; };   // PD-334/342: a quick random 5e character in the bag
+const MET='md.names.met', metNames=()=>{ try{ const l=JSON.parse(localStorage.getItem(MET)); return Array.isArray(l)?l:[]; }catch{ return []; } }, metName=n=>{ try{ localStorage.setItem(MET,JSON.stringify([...metNames(),String(n).split(' ')[0]].slice(-120))); }catch{} };   // first names given lately, so companions that are gone do not come back under the same name
+pd.randomCharacter=async opts=>{ const rng=Math.random, leans=Object.keys(LEANINGS), q=quickCharacter(rng,{system:(opts&&opts.system)||'5e',leaning:(opts&&opts.leaning)||leans[Math.floor(rng()*leans.length)],class:opts&&opts.class,level:(opts&&opts.level)||1,scores:opts&&opts.class?arrayForClass(opts.class):null,avoid:[...(getBag().characters||[]).map(c=>c.name),...metNames()]}); metName(q.patch.name); const id=ops().create(q.patch.name,(opts&&opts.system)||undefined); ops().edit(id,{...q.patch,...(opts&&opts.temporary?{temporary:opts.temporary}:{})});   /* PD-451: class, level and the temporary mark */ save(); try{ renderBag(); }catch{} return id; };   // PD-334/342: a quick random 5e character in the bag
 pd.setPublic=(id,on)=>{ const r=ops().edit(id,{public:on?true:undefined}); save(); return r.ok; };   // PD-332: the bag flag: shared automatically when its owner joins a table
 pd.savedMaps=()=>(getBag().maps||[]).map(m=>({...m}));   // PD-342 E2: maps saved in the bag
 pd.saveMap=(name,rec)=>{ if(!rec||typeof rec.enc!=='string') return null; getBag().maps=getBag().maps||[]; const nm=String(name||rec.label||'Map').slice(0,40), cur=getBag().maps.find(m=>m.name===nm), id=cur?cur.id:('map-'+Date.now().toString(36)), o={id,name:nm,enc:rec.enc,unrevealed:rec.unrevealed||[],secret:rec.secret||[],lockDc:rec.lockDc,lockDcs:rec.lockDcs,entries:rec.entries}; if(cur) Object.assign(cur,o); else getBag().maps.push(o); save(); return id; };

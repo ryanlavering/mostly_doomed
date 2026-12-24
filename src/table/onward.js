@@ -1,0 +1,77 @@
+/* The adventure goes on by itself (owner, 2026-12-23; docs/design/table-panel-mobile.md, section 12). At a "Just me" table, when three rounds of walking about brought nothing new, the party walks to a way out,
+   the scene tables are rolled again and it arrives in the next scene. In "Full auto" unasked, otherwise after the answer to one question. Only the device that runs the table does this.
+   The ways out come from the map this device keeps; nothing of them is sent: the log only says that the party leaves. */
+import { settled, quietRounds, knownOf, QUIET, isOut, captives } from './encounter.js';
+import { decides, decideMode, waits, askOnward, toldOnward } from './decide.js';
+import { undoPending } from './undo.js';
+import { beginNext } from './scenepane.js';
+import { loadLocal } from '../map/mappane.js';
+import { findPath, overlaps } from '../map/path.js';
+import { startSpots } from '../map/scene.js';
+import { wayDir, OPPOSITE, DIR_WORDS } from '../map/entries.js';
+
+export const WALK_MS = 60000, STUCK_MS = 20000, SETTLE_MS = 2500, STEPS = 12;   // longest walk out; how long a prize nobody can reach, or an award nobody can give, holds the party; a breath before it goes; squares a walker does at a time
+const KEY = t => 'md.table.onward.' + String((t.meta && t.meta.roomId) || 'x');
+const fresh = room => ({ room, since: 0, at: 0, plan: null, sent: 0, tries: {} });
+let mem = fresh('');
+const going = t => { try { return localStorage.getItem(KEY(t)) || ''; } catch { return ''; } };
+const setGoing = (t, v) => { try { v ? localStorage.setItem(KEY(t), v) : localStorage.removeItem(KEY(t)); } catch {} };
+/** What the party knows of this place: a question is asked once for each. */
+export const placeKey = g => `onward:${(g.map && g.map.label) || ''}:${g.combats | 0}:${knownOf(g)}`;
+const party = g => Object.keys(g.pos || {}).filter(k => k[0] === 'c');
+
+/** Where the party leaves: a way out that is not the one it came by (the first), else outdoors the nearest edge of the map well away from there, else the way it came. Only what it has seen and can walk to. {x, y} or null. Pure. */
+export function wayOut(map, from, entries = [], out = false) {
+  const reach = c => { if (map.cells[c.y * map.w + c.x] === 'u') return null; if (c.x === from.x && c.y === from.y) return 0; const p = findPath(map, from, c, []); return p ? p.path.length : null; };
+  const nearest = l => { let best = null; for (const c of l) { const n = reach(c); if (n !== null && (!best || n < best.n)) best = { x: c.x, y: c.y, n }; } return best && { x: best.x, y: best.y }; };
+  const other = nearest(entries.slice(1)); if (other) return other;
+  if (out) {
+    const came = entries[0], edge = [];
+    for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) if (Math.min(x, y, map.w - 1 - x, map.h - 1 - y) <= 1 && map.cells[y * map.w + x] === 'o' && (!came || Math.max(Math.abs(x - came.x), Math.abs(y - came.y)) >= 8)) edge.push({ x, y });
+    edge.sort((a, b) => Math.hypot(a.x - from.x, a.y - from.y) - Math.hypot(b.x - from.x, b.y - from.y)); for (const c of edge.slice(0, 12)) if (reach(c) !== null) return c;
+  }
+  return nearest(entries.slice(0, 1));
+}
+/** The next stretch for one walker towards its spot: at most STEPS squares, never ending on somebody. [] = there, or no way. */
+export function stretch(g, key, spot) {
+  const pos = g.pos[key]; if (!pos || (pos.x === spot.x && pos.y === spot.y)) return [];
+  const oth = Object.entries(g.pos).filter(([k]) => k !== key).map(([k, p]) => ({ ...p, hostile: k[0] === 'm' && !isOut(g, k) })).concat(captives(g)), p = findPath(g.map, pos, spot, oth, (g.mode && g.mode.diag) || '555');
+  if (!p) return []; let n = Math.min(STEPS, p.path.length); while (n > 0 && oth.some(o => overlaps(p.path[n - 1].x, p.path[n - 1].y, pos.sz || 1, o))) n--;
+  return p.path.slice(0, n);
+}
+/** Has this place nothing more to give, and is everything of the last fight dealt with? */
+function done(t, g, now) {
+  const e = g.enc; if (!g.map || !e || e.phase !== 'free' || e.defeat || g.halt || !party(g).length || quietRounds(g) < QUIET) { mem.since = 0; return false; }
+  if (e.queue.length || (e.burst || []).length || (g.rest && g.rest.rows.some(r => r.st === 'ask')) || (g.vote && g.vote.open) || (g.bodies || []).some(b => b.ask) || (g.exams || []).length || (g.dreq || []).length || undoPending()) { mem.since = 0; return false; }
+  if (!mem.since) mem.since = now;
+  return now - mem.since > (settled(g) && !g.award ? SETTLE_MS : STUCK_MS);
+}
+function walk(t, g, now, rngFor) {
+  if (!mem.plan) {
+    const keys = party(g).filter(k => !(g.dying && g.dying[k]) && !isOut(g, k)), l = loadLocal(t) || {}, exit = keys.length ? wayOut(g.map, g.pos[keys[0]], l.entries || [], !!(g.map.mood && g.map.mood.out)) : null;
+    const dir = exit && wayDir(g.map, (l.entries || []).find(e => e.x === exit.x && e.y === exit.y) || exit);
+    mem.plan = { spots: exit ? startSpots(g.map, keys, [exit.x, exit.y]) : [], arrive: dir ? OPPOSITE[dir] : null }; mem.at = now; mem.tries = {};
+    t.submit('g/elog', { text: `Nothing new here. The party moves on${dir ? ', ' + (dir.length > 1 ? DIR_WORDS[dir] : 'to the ' + DIR_WORDS[dir]) : ''}.` });
+  }
+  if (g.enc.queue.length) return;
+  if (now - mem.at < WALK_MS) {
+    const next = mem.plan.spots.filter(s => (mem.tries[s.key] || 0) < 3).map(s => ({ key: s.key, path: stretch(g, s.key, s), spot: s })).filter(x => { const p = g.pos[x.key]; return p && !(p.x === x.spot.x && p.y === x.spot.y); });
+    const ready = next.filter(x => x.path.length); if (ready.length) { for (const x of ready) t.submit('g/queue', { key: x.key, path: x.path }); mem.tries = {}; return; }
+    if (next.length) { if (now - mem.sent < 700) return; mem.sent = now; for (const x of next) mem.tries[x.key] = (mem.tries[x.key] || 0) + 1; return; }   // somebody stands in the way: another moment
+  }
+  const { arrive } = mem.plan; setGoing(t, ''); mem = fresh(mem.room); beginNext(t, t.view().game, rngFor, arrive);
+}
+/** Every tick on the device that runs the table. `solo`: a Just me table. */
+export function tickOnward(t, g, solo, rngFor = null, now = Date.now()) {
+  const room = String((t.meta && t.meta.roomId) || 'x'); if (mem.room !== room) mem = fresh(room);
+  if (!solo) return;
+  const key = placeKey(g), told = toldOnward(); if (told) setGoing(t, told); const on = told || going(t);
+  if (on) {
+    if (g.halt || waits(t) || undoPending()) return;
+    if (on !== key || !g.enc || g.enc.phase !== 'free' || g.enc.defeat) { setGoing(t, ''); mem = fresh(room); return; }   // something new on the way out: that comes first
+    return walk(t, g, now, rngFor);
+  }
+  if (!done(t, g, now) || waits(t)) return;
+  if (decides(t)) return askOnward(t, key, party(g)[0]);
+  if (decideMode(t) === 'auto' && !Object.values(g.cards || {}).some(c => !c.away && !c.bot)) setGoing(t, key);   // a character you play yourself is not walked away
+}

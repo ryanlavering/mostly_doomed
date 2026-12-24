@@ -1,6 +1,6 @@
 // PD-348 F11 in the drawer: the DM's own character examines a captive; the DM calls for a check, rolls, and tells what it shows.
 import { test, expect } from './helpers/app.mjs';
-import { openTable, randomIntoParty, createMap, openSheet, closeSheet } from './helpers/table.mjs';
+import { openTable, randomIntoParty, createMap, openSheet, closeSheet, justMe } from './helpers/table.mjs';
 
 test('Examine on a captive leads to a check, a result, and a fact the table can read', async ({ app, page }) => {
   test.setTimeout(90000);
@@ -8,7 +8,7 @@ test('Examine on a captive leads to a check, a result, and a fact the table can 
   await app.open({ query: 'tablenet=loopback&seed=11' });
   await page.evaluate(() => localStorage.setItem('md.table.newbot', '0'));   // a person plays the character: a bot would roll its own check before the DM's button shows
   await openTable(page);
-  await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
+  await justMe(page);
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
   await randomIntoParty(page);
   await createMap(page);

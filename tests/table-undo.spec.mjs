@@ -1,6 +1,6 @@
 // PD-464: Undo (docs/design/table-panel-mobile.md, section 7): the last step goes back, at once; never something hidden, half done or already answered.
 import { test, expect } from './helpers/app.mjs';
-import { openTable, twoPlayers, until, createMap, openSheet, closeSheet, randomIntoParty, fullAuto } from './helpers/table.mjs';
+import { openTable, twoPlayers, until, createMap, openSheet, closeSheet, randomIntoParty, fullAuto, justMe } from './helpers/table.mjs';
 import { game } from '../src/table/pd-game.js';
 import { encode } from '../src/map/grid.js';
 
@@ -61,7 +61,7 @@ test('@quick no offer after an opportunity attack, once the next creature acts, 
 async function solo(app, page, { hidden = false } = {}) {
   await page.setViewportSize({ width: 390, height: 844 });
   await app.open({ query: 'tablenet=loopback&seed=11' }); await openTable(page);
-  await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
+  await justMe(page);
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 }); await fullAuto(page);
   await randomIntoParty(page); await until(page, () => Object.values(window.__pdTable.view().game.cards).some(c => !c.away));
   await closeSheet(page); await createMap(page); await until(page, () => !!window.__pdTable.view().game.map);

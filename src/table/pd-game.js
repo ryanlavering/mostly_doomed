@@ -1,5 +1,7 @@
 /* v5.1 game module for game_table (seam: {id, init, reduce(g, op, ctx), onLeave}). Design: docs/design/v5.1-table.md.
    Everything here is public to every member: private data never becomes an op (see project.js). */
+import { reduceClock, runClock, cleanClock } from './clock.js';
+import { DEFAULT_RULES } from '../characters.js';
 import {noteStep, reduceUnstep} from './unstep.js';
 import { reducePause } from './pause.js';
 import { decode, seen } from '../map/grid.js';
@@ -53,6 +55,8 @@ const freshUse = (g, key) => { const u = g.use[key], tid = tidOf(g); return u &&
 const owns = (g, a, key) => key[0] === 'c' && g.cards[a] && g.cards[a].card.cid === key.slice(2);
 const PACE_IDS = ['fast', 'normal', 'slow'];
 export const CHECK_SKILLS = ['perception', 'investigation', 'medicine', 'insight', 'survival'];
+/** Only characters of the table's rule set can join it. */
+const ofRules = (g, card) => (card.rules || DEFAULT_RULES) === (g.rules || DEFAULT_RULES);
 export const game = {
   id: 'pretty-dice',
   /** PD-348.7: leaving as the DM strands the table (the map and hidden monsters are on this device); say so and point at the handoff. */
@@ -66,9 +70,9 @@ export const game = {
     return dm === v.me && typeof this.leaveHandoff === 'function' ? (v.members || []).filter(m => !m.me && m.online).map(m => ({uid: m.uid, name: m.name})) : [];
   },
   dropRefused: true, hostNote: 'The host runs the connection only. The DM role stays where it is; to change the DM use "Hand over the DM role" at the bottom of this panel.',   // a refused op is never published: the log is public (see lib/game_table Table.submit)
-  init: () => ({dm: null, cards: {}, proj: null, projV: 0, feed: [], tokens: {}, reqs: [], claims: [], released: {}, map: null, pos: {}, use: {}, oa: [], tpl: [], pool: {}, loot: [], found: [], exams: [], tries: [], elog: [], events: [], dying: {}, fx: [], dreq: [], dlog: [], enc: null, npcs: {}, bodies: [], award: null, fights: 0, rest: null, vote: null, reacted: {}, mode: {move: 'turn', diag: '555', pace: 'normal'}}),
+  init: () => ({dm: null, cards: {}, proj: null, projV: 0, feed: [], tokens: {}, reqs: [], claims: [], released: {}, map: null, pos: {}, use: {}, oa: [], tpl: [], pool: {}, loot: [], found: [], exams: [], tries: [], elog: [], events: [], dying: {}, fx: [], dreq: [], dlog: [], enc: null, npcs: {}, bodies: [], award: null, fights: 0, rest: null, clock: null, vote: null, reacted: {}, mode: {move: 'turn', diag: '555', pace: 'normal'}}),
 
-  reduce(g, op, ctx) { const done = game.reduceAll(g, op, ctx), out = done !== g && (done.pos !== g.pos || done.map !== g.map) && op.k !== 'g/undo' && houseRule(done, 'peek') === 'once' ? spotted(done) : done, n = noteStep(g, countQuiet(g, out === g ? g : stamp(out, op), op), op); return n !== g && ['g/enc', 'g/leave'].includes(op.k) && ((n.decl || []).length || (n.res || []).length) ? {...n, decl: [], res: []} : n; },   // what waited for the DM belongs to the encounter it came from (PD-425)
+  reduce(g, op, ctx) { const done = game.reduceAll(g, op, ctx), out = done !== g && (done.pos !== g.pos || done.map !== g.map) && op.k !== 'g/undo' && houseRule(done, 'peek') === 'once' ? spotted(done) : done, n = noteStep(g, runClock(g, countQuiet(g, out === g ? g : stamp(out, op), op), op), op); return n !== g && ['g/enc', 'g/leave'].includes(op.k) && ((n.decl || []).length || (n.res || []).length) ? {...n, decl: [], res: []} : n; },   // what waited for the DM belongs to the encounter it came from (PD-425)
   reduceAll(g, op, ctx) {
     if (CALL_OPS.has(op.k) && op.a !== (g.dm || ctx.host) && dmCall(g, g.dm || ctx.host)) return g;   // PD-447: the DM's call comes first
     const pz = reducePause(g, op, ctx, {dm: g.dm || ctx.host});   // PD-348.34: first, a paused table takes no moves
@@ -76,6 +80,7 @@ export const game = {
     const us = reduceUnstep(g, op, ctx, {dm: g.dm || ctx.host});   // PD-464
     if (us !== undefined) return us;
     if (cannot(g, op)) return g;   // P19-1: paralyzed, stunned, ...: no action, reaction or movement
+    const ck = reduceClock(g, op, ctx, {dm: g.dm || ctx.host}); if (ck !== undefined) return ck;
     const e = reduceEnc(g, op, ctx, {dm: g.dm || ctx.host, owns, keyOk});
     if (e !== undefined) return e;
     const x = reduceXp(g, op, ctx, {dm: g.dm || ctx.host});   // PD-360
@@ -109,8 +114,10 @@ export const game = {
     switch (op.k) {
       case 'g/dm':   // the DM (default: the host) hands the role to an active member
         return a === dm && ctx.isActive(d.to) ? {...g, dm: d.to} : g;
+      case 'g/rules':   // the rule set of this game (docs/design/rule-sets.md): the DM, once, before anybody is in it
+        return a === dm && !g.rules && !g.map && !Object.keys(g.cards).length && typeof d.id === 'string' && /^[\w-]{1,20}$/.test(d.id) ? {...g, rules: d.id} : g;
       case 'g/card': {   // own public card only
-        if (!isObj(d.card)) return g;
+        if (!isObj(d.card) || !ofRules(g, d.card)) return g;
         const cid = d.card.cid;   // a character belongs to the first member to publish it; a second claimant is ignored until the holder leaves (JC-11: the DM confirms a takeover with g/claim)
         if (cid && Object.entries(g.cards).some(([u, c]) => u !== a && !c.away && c.card.cid === cid)) return g;
         if (cid && g.released[cid] && g.released[cid] !== a) return g;   // released by the DM to a named claimant only
@@ -220,7 +227,7 @@ export const game = {
         return tell({...g, exams: g.exams.filter(x => x.item !== l.id), loot: g.loot.filter(q => q !== l), found: [...g.found, {id: l.id, kind: l.kind, label: l.label, by: who, ...(l.kind === 'npc' && vitals(l).hp.cur < 1 ? {out: true} : {})}].slice(-20), ...(l.kind === 'loot' && who ? {fx: [...g.fx, {id: a + ':' + op.s, key, kind: 'item', n: 1, label: l.label}].slice(-30)} : {})}, null, {k: 'loot', ...(who ? {a: key, w: what} : {w: `The DM ${what}`})});   // the taker's own device puts it on the sheet (loot.js)
       }
       case 'g/share': {   // PD-332: a member offers one of their bag characters to the table (a public card, nothing private); the DM can seat it
-        if (!isObj(d.card) || !d.card.cid) return g;
+        if (!isObj(d.card) || !d.card.cid || !ofRules(g, d.card)) return g;
         const cid = String(d.card.cid).slice(0, 40), cur = g.pool[cid];
         if (cur && cur.a !== a) return g;
         if (!cur && Object.keys(g.pool).length >= 30) return g;
@@ -232,7 +239,7 @@ export const game = {
         const {[cid]: _p, ...pool} = g.pool; return {...g, pool};
       }
       case 'g/seat': {   // PD-342: the DM adds a character to the party with no member behind it; `bot` says whether a bot plays it (changeable later with g/autoplay)
-        if (a !== dm || !isObj(d.card) || !d.card.cid) return g;
+        if (a !== dm || !isObj(d.card) || !d.card.cid || !ofRules(g, d.card)) return g;
         const id = 'bot:' + String(d.card.cid).slice(0, 30);
         if (Object.values(g.cards).some(c => !c.away && c.card.cid === d.card.cid) && !g.cards[id]) return g;
         return {...g, cards: {...g.cards, [id]: {card: cleanCard(d.card), away: false, seat: true, ...(d.bot === false ? {} : {bot: true}), token: g.cards[id] ? g.cards[id].token : cleanToken(d.token) || undefined}}};
@@ -307,9 +314,9 @@ export const game = {
         const back = obj(d.undo), undo = isObj(d.undo) && Array.isArray(back.ids);
         if (undo) {   // PD-464: one step back: the log keeps the line, struck through; what was asked or answered since stays as it is
           const {step: _s, ...rest} = g;
-          return tell({...rest, map: m ? {...m, label: String(p.map.label || '').slice(0, 40), ...(b ? {bg: b} : {})} : null, pos, enc: e, loot: arr(p.loot, 20), found: arr(p.found, 40), bodies: arr(p.bodies, 40), tpl: arr(p.tpl, 10), oa: arr(p.oa, 20), reacted: obj(p.reacted), use: obj(p.use), dying: obj(p.dying), npcs: obj(p.npcs), award: isObj(back.award) ? back.award : null, fx: [], hits: [], walks: [], strikes: [], decl: [], res: [], dreq: [], events: (g.events || []).map(x => back.ids.includes(x.id) ? {...x, gone: true} : x), undone: {id: op.a + ':' + op.s}}, null, {k: 'back', w: `Taken back: ${String(back.label || 'the last step').slice(0, 60)}`});
+          return tell({...rest, map: m ? {...m, label: String(p.map.label || '').slice(0, 40), ...(b ? {bg: b} : {})} : null, pos, enc: e, loot: arr(p.loot, 20), found: arr(p.found, 40), bodies: arr(p.bodies, 40), tpl: arr(p.tpl, 10), oa: arr(p.oa, 20), reacted: obj(p.reacted), use: obj(p.use), dying: obj(p.dying), npcs: obj(p.npcs), clock: cleanClock(p.clock) || g.clock || null, award: isObj(back.award) ? back.award : null, fx: [], hits: [], walks: [], strikes: [], decl: [], res: [], dreq: [], events: (g.events || []).map(x => back.ids.includes(x.id) ? {...x, gone: true} : x), undone: {id: op.a + ':' + op.s}}, null, {k: 'back', w: `Taken back: ${String(back.label || 'the last step').slice(0, 60)}`});
         }
-        return {...g, map: m ? {...m, label: String(p.map.label || '').slice(0, 40), ...(b ? {bg: b} : {})} : null, pos, enc: e, loot: arr(p.loot, 20), found: arr(p.found, 40), bodies: arr(p.bodies, 40), tpl: arr(p.tpl, 10), oa: arr(p.oa, 20), reacted: obj(p.reacted), use: obj(p.use), mode: {move: mv, diag: dg, pace}, fx: [], hits: [], walks: [], strikes: [], decl: [], res: [], dreq: [], dlog: [], reqs: [], exams: [], tries: [], elog: [], events: [{k: 'back', r: 0, tn: 0, w: `Back to ${String(d.label || 'an earlier moment').slice(0, 60)}`}], npcs: obj(p.npcs), award: null, rest: null, dying: obj(p.dying), restored: {label: String(d.label || 'an earlier moment').slice(0, 60), at: op.s}};
+        return {...g, map: m ? {...m, label: String(p.map.label || '').slice(0, 40), ...(b ? {bg: b} : {})} : null, pos, enc: e, loot: arr(p.loot, 20), found: arr(p.found, 40), bodies: arr(p.bodies, 40), tpl: arr(p.tpl, 10), oa: arr(p.oa, 20), reacted: obj(p.reacted), use: obj(p.use), mode: {move: mv, diag: dg, pace}, fx: [], hits: [], walks: [], strikes: [], decl: [], res: [], dreq: [], dlog: [], reqs: [], exams: [], tries: [], elog: [], events: [{k: 'back', r: 0, tn: 0, w: `Back to ${String(d.label || 'an earlier moment').slice(0, 60)}`}], npcs: obj(p.npcs), clock: cleanClock(p.clock) || g.clock || null, award: null, rest: null, dying: obj(p.dying), restored: {label: String(d.label || 'an earlier moment').slice(0, 60), at: op.s}};
       }
       case 'g/mode': {
         if (a !== dm) return g;
@@ -364,21 +371,23 @@ export const game = {
         const save = ABILITIES.includes(d.save) ? d.save : null, dc = Number.isInteger(d.dc) && d.dc >= 1 && d.dc <= 30 ? d.dc : null;
         const boom = a === dm && typeof d.burst === 'string' && ((g.enc && g.enc.burst) || []).find(b => b.name === d.burst);   // a death effect: who was there when it happened
         const ex = cleanSpell(d, g, a === dm ? 'dm' : ''), e = {id: a + ':' + op.s, a, by, ...t, ...ex, spell: String(d.spell || '').slice(0, 40), save, dc, hits: ex.on ? [ex.on] : (boom && boom.hits ? boom.hits.filter(k => g.pos[k]) : targets(t, g.pos)).filter(k => !(k[0] === 'm' && g.enc && g.enc.down && g.enc.down[k])), saves: {}};
+        if (a === dm && typeof d.burst === 'string' && d.burst) e.burst = d.burst.slice(0, 40);
         if (d.auto === true) { e.auto = true; if (e.dmg && Number.isInteger(d.n) && d.n >= 0 && d.n <= 999) e.n = d.n; }   // PD-465: resolves itself; the caster's damage roll comes with it
         if (save === 'str' || save === 'dex') for (const k of e.hits) if ((g.dying && g.dying[k]) || (g.enc && g.enc.down && g.enc.down[k]) || failsSave(g, k)) e.saves[k] = false;   // the unconscious fail Strength and Dexterity saves (SRD)
-        let laid = {...(e.ends ? saveLaid(g, e.on, e.cond) : g), tpl: [...g.tpl, e].slice(-10)};
+        let laid = {...(e.ends ? saveLaid(g, e.on, e.cond) : g), ...(boom ? {enc: {...g.enc, burst: g.enc.burst.map(b => b === boom ? {...b, laid: true} : b)}} : {}), tpl: [...g.tpl, e].slice(-10)};
         if (e.auto && e.n !== undefined) laid = tell(laid, `${e.spell}: ${e.n} ${e.type} damage rolled (${e.dmg}).`, {k: 'roll', ...(by ? {a: by} : {}), n: e.n, w: `${e.spell} damage`, x: `${e.dmg} ${e.type}`});
         return e.on && e.saves[e.on] === false && (e.cond || e.prone) ? afterSave(laid, e.on, e, false, undefined) : laid;   // failed already: what comes with it does too
       }
-      case 'g/tplsave': {   // pass or fail for one target: its owner or the DM. Monster saves are pass/fail only (no totals in the log)
+      case 'g/tplsave': {   // pass or fail for one target: its owner or the DM. Monster saves are pass/fail only (no totals in the log); the party's own come with `n`, the total rolled
         const e = g.tpl.find(x => x.id === d.id);
         if (!e || typeof d.ok !== 'boolean' || !e.hits.includes(d.key) || !(a === dm || owns(g, a, d.key))) return g;
-        const e2 = {...e, saves: {...e.saves, [d.key]: d.ok}}, o = {...g, tpl: g.tpl.map(x => x === e ? e2 : x)};
+        const {[d.key]: _, ...rolls} = e.rolls || {}; if (d.key[0] !== 'm' && Number.isInteger(d.n) && d.n >= 0 && d.n <= 99) rolls[d.key] = d.n;   // marked by hand: no number, and an old one goes
+        const e2 = {...e, saves: {...e.saves, [d.key]: d.ok}, ...(e.rolls || Object.keys(rolls).length ? {rolls} : {})}, o = {...g, tpl: g.tpl.map(x => x === e ? e2 : x)};
         if (e.hits.some(k => e2.saves[k] === undefined) || e.hits.every(k => e.saves[k] !== undefined)) return afterSave(o, d.key, e, d.ok, e.saves[d.key]);   // told once, when the last save is in (run 11)
         const nm = k => k[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {card: {}}).card.name || 'Someone') : k.slice(2), who = ok => e.hits.filter(k => e2.saves[k] === ok).map(nm).join(', '), y = who(true), n = who(false);
         // PD-459: with damage to come, its lines tell who was caught; without, the saves are the news
         const evs = e.auto || (e.dmg && (e.half || e.hits.some(k => !e2.saves[k]))) ? false :   // PD-465: one that resolves itself tells each creature as it gets its share
-           e.hits.map(k => ({k: e2.saves[k] ? 'save' : 'burn', t: k, x: e.spell || 'Spell area'}));
+           e.hits.map(k => ({k: e2.saves[k] ? 'save' : 'burn', t: k, d: (e2.rolls || {})[k], ...(e2.saves[k] ? {} : {w: 'failed'}), x: e.spell || 'Spell area'}));
         return afterSave(tell(o, `${e.spell || 'Spell area'}: ${[y && `${y} saved`, n && `${n} failed`].filter(Boolean).join('; ')}.`.slice(0, 140), evs), d.key, e, d.ok, e.saves[d.key]);
       }
       case 'g/tplclose': {

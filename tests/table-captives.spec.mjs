@@ -1,6 +1,6 @@
 // Owner, 2026-12-22: a captive is found full of life, bloodied, at 1 HP, or unconscious with death saves to make; their HP is fixed and they do nothing but death saves until they are rescued, and monsters leave them alone until then. Every lock can have its own DC.
 import { test, expect } from './helpers/app.mjs';
-import { openTable, wholeMap, done, openSheet, closeSheet } from './helpers/table.mjs';
+import { openTable, wholeMap, done, openSheet, closeSheet, justMe } from './helpers/table.mjs';
 import { game } from '../src/table/pd-game.js';
 import { encode, makeMap } from '../src/map/grid.js';
 import { FOUND_AS, vitals, capSaves } from '../src/table/npc.js';
@@ -49,7 +49,7 @@ test('@quick each lock has its own DC, else the map\'s, else 13', () => {
   const m = { lockDc: 15, lockDcs: { '2,1': 20 } }; expect([dcAt(m, 2, 1), dcAt(m, 5, 5), dcAt({}, 1, 1)]).toEqual([20, 15, 13]); expect(cleanLocks({ '2,1': 20, '3,1': 99, x: 5, '4,1': '7' })).toEqual({ '2,1': 20 }); expect(lockPart({})).toEqual({}); expect(lockPart(m)).toEqual(m);
 });
 test('on a phone the DM sets how a captive is found and the DC of one door', async ({ app, page }) => {
-  await page.setViewportSize({ width: 390, height: 844 }); await app.open({ query: 'tablenet=loopback' }); await openTable(page); await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click(); await page.waitForFunction(() => window.__pdTable.view().ready);
+  await page.setViewportSize({ width: 390, height: 844 }); await app.open({ query: 'tablenet=loopback' }); await openTable(page); await justMe(page); await page.waitForFunction(() => window.__pdTable.view().ready);
   const m = makeMap(12, 6); m.cells[1 * 12 + 5] = 'L'; m.cells[3 * 12 + 5] = 'L';
   await page.evaluate(async enc => { const t = window.__pdTable, mp = await import('./src/map/mappane.js'); mp.putRawLocal(t, JSON.stringify({ enc, unrevealed: ['9,3'], secret: [], label: 'T', loot: [{ id: 'captive', kind: 'npc', x: 9, y: 3, label: 'Old Bram (bound captive)', awake: true, fights: true }] })); t.submit('g/map', { enc, label: 'T' }); t.emit('state'); }, encode(m));
   const row = page.locator('#tabledrawer [data-captive]'); await openSheet(page, 'turns'); await expect(row).toContainText('still hidden'); await row.locator('select').selectOption('hurt'); await expect(row).toContainText('bloodied, bound'); await expect(row).toContainText('4/9 HP');

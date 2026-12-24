@@ -19,6 +19,7 @@ test('@quick every sample entry is on open ground with room for a party of four 
     expect(sampleExport(smp).entries).toEqual(smp.entries);
   }
   expect(entryPart({})).toEqual({});
+  expect(cleanEntries([{ x: 1, y: 2, name: 'Ladder', dir: 'down' }, { x: 3, y: 2, name: 'B', dir: 'sideways' }])).toEqual([{ x: 1, y: 2, name: 'Ladder', dir: 'down' }, { x: 3, y: 2, name: 'B' }]);
   expect(cleanEntries([{ x: 1, y: 2 }, { x: -1, y: 0 }, null])).toEqual([{ x: 1, y: 2, name: 'Entry' }]);
 });
 

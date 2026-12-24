@@ -1,12 +1,12 @@
 // PD-347 R1: the Now strip in the drawer: it names the stage, says what to do next, and stays in view.
 import { test, expect } from './helpers/app.mjs';
-import { openTable, randomIntoParty, createMap, openSheet, closeSheet } from './helpers/table.mjs';
+import { openTable, randomIntoParty, createMap, openSheet, closeSheet, justMe } from './helpers/table.mjs';
 
 const open = async (app, page) => {
   await app.open({ query: 'tablenet=loopback&seed=11' });
   await page.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); });
   await openTable(page);
-  await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
+  await justMe(page);
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
 };
 const now = page => page.locator('#tabledrawer [data-now]');

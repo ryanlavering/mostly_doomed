@@ -5,6 +5,9 @@ import { makeStart } from './start.js';
 import * as scene from './scenelook.js';
 import { drawList } from './charlist.js';
 import { sheetHead } from './sheethead.js';
+import { makeFlow } from './gameflow.js';
+import { adopt } from './bring.js';
+import { makePacks } from '../packref.js';
 import { icon, el } from './icons.js';
 
 export const GAME_NAME='Mostly Doomed';   // the working title (owner, 2026-12-23)
@@ -39,9 +42,12 @@ function fonts(){ const add=href=>{ const l=document.createElement('link'); l.re
 if(!stale()){
   document.title=GAME_NAME;
   fonts();
+  adopt();   // what the page published before this repository stored, once
   const panel=makePanel(), { chars }=createHost({ panel,
-    listView:ctx=>{ panel.setTitle('My characters'); drawList({ ...ctx, sub:panel.setSub, random:()=>Promise.resolve(window.__pd.randomCharacter()).then(()=>chars.go('list')) }); },
+    listView:ctx=>{ panel.setTitle('My characters'); drawList({ ...ctx, sub:panel.setSub, again:()=>chars.go('list'), random:()=>Promise.resolve(window.__pd.randomCharacter()).then(()=>chars.go('list')) }); },
     sheetTop:(c,ctx)=>{ panel.setSub([c.species,c.class,c.level||1].filter(Boolean).join(' ')); return sheetHead(c,ctx); } });
-  mountTablePage(document.getElementById('play'),{ title:GAME_NAME, scene, start:makeStart({ name:GAME_NAME, characters:()=>panel.list(chars) }) });
+  { const l=document.createElement('link'); l.rel='stylesheet'; l.href=new URL('./flow.css',import.meta.url).href; document.head.append(l); }
+  const { packRef }=makePacks({ ops:()=>chars.ops }), flow=makeFlow({ packRef });
+  mountTablePage(document.getElementById('play'),{ title:GAME_NAME, scene, flow, start:makeStart({ name:GAME_NAME, characters:()=>panel.list(chars) }) });
   window.__ready=true;
 }

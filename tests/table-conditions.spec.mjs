@@ -12,7 +12,7 @@ import { pickAttack } from '../src/table/attack.js';
 import { legalActions, likeliest } from '../src/table/palette.js';
 import { playTurn, tickBots, baseName, oaAttack, meOf } from '../src/table/botrun.js';
 import { plan } from '../src/table/bots.js';
-import { openTable, openSheet } from './helpers/table.mjs';
+import { openTable, openSheet, justMe } from './helpers/table.mjs';
 
 const mon = n => P.monsters.find(m => m.name === n);
 let n = 0; const red = (g, k, d = {}, a = 'dm') => game.reduce(g, { k, d, a, s: ++n }, { host: 'dm', isActive: () => true });
@@ -80,7 +80,7 @@ test('@quick a charge needs its straight run toward the target; then the save is
   expect(go('Boar', straight, 'tusk').line).toMatch(/plus \d+ slashing \(Charge\)/); expect(runOf({ x: 0, y: 0 }, [{ x: 1, y: 0 }, { x: 2, y: 0 }], { dx: 1, dy: 0, ft: 10 }).ft).toBe(20);
 });
 test('the DM picks a condition in the fight list, sees it on the row, and ends it there', async ({ app, page }) => {
-  await app.open({ query: 'tablenet=loopback' }); await openTable(page); await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click(); await page.waitForFunction(() => window.__pdTable.view().ready);
+  await app.open({ query: 'tablenet=loopback' }); await openTable(page); await justMe(page); await page.waitForFunction(() => window.__pdTable.view().ready);
   const g = table([['m:Orc 1', 6]]).g, enc = encode(makeMap(16, 6));
   await page.evaluate(({ enc }) => { const t = window.__pdTable; localStorage.setItem('md.table.automon', '0'); t.submit('g/map', { enc, label: 'T' }); t.submit('g/seat', { bot: false, card: { cid: 'a', name: 'Vex', hp: { cur: 60, max: 60 }, speed: 30, ac: 10 } }); t.submit('g/place', { key: 'c:a', x: 1, y: 1 }); t.submit('g/place', { key: 'm:Orc 1', x: 6, y: 1 }); t.submit('g/enc', {}); t.submit('g/init', { rolls: [{ key: 'm:Orc 1', total: 20 }, { key: 'c:a', total: 5 }] }); }, { enc });
   expect(g.enc.phase).toBe('combat'); const pick = page.locator('[data-cond-for="c:a"]'), row = page.locator('.prow', { has: pick });

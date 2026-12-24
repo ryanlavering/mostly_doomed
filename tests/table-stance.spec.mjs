@@ -1,10 +1,11 @@
 // PD-413, step 3: Dodge, Help, Hide and Ready do something: attacks ask stance.js for advantage and disadvantage, and each lasts as long as the rules say.
 import { test, expect } from './helpers/app.mjs';
-import { openTable, randomIntoParty, createMap } from './helpers/table.mjs';
+import { openTable, randomIntoParty, createMap, justMe } from './helpers/table.mjs';
 import { game } from '../src/table/pd-game.js';
 import { encode, makeMap, setKind } from '../src/map/grid.js';
 import { edges, edgeText, stanceOf, stanceWords, dodgesSave, watchers } from '../src/table/stance.js';
 import { legalActions } from '../src/table/palette.js';
+import { opposite, tacticsFor } from '../src/table/conds.js';
 import { attackNow, pickAttack } from '../src/table/attack.js';
 import { playTurn, tickBots } from '../src/table/botrun.js';
 
@@ -25,6 +26,19 @@ test('@quick Dodge: attacks on the dodger have disadvantage until its next turn,
   expect(red(g, 'g/stance', { key: 'c:a', act: 'dodge' })).toBe(g); expect(red(fight(), 'g/stance', { key: 'c:a', act: 'dodge' }, 'p2').enc.stance).toEqual({}); expect(red(fight(), 'g/stance', { key: 'c:b', act: 'dodge' }, 'p2').enc.stance).toEqual({});   // the action, the owner, the turn
   g = end(g, 2); expect(words(g, 'm:Orc 1', 'c:a')).toBe('disadvantage: Vex is dodging'); expect(dodgesSave(g, 'c:a', 'dex')).toBe(true); expect(dodgesSave(g, 'c:a', 'con')).toBe(false); expect(stanceWords(g, 'c:a')).toEqual(['dodging']);
   expect(stanceOf(red(g, 'g/down', { key: 'c:a' }, 'dm'), 'c:a')).toEqual({}); expect(red(g, 'g/down', { key: 'c:a' }, 'dm').enc.stance).toEqual({}); expect(words(end(g), 'm:Orc 1', 'c:a')).toBe('');
+});
+
+// The owner, 2026-12-23: "When two or more players are on opposite sides of an enemy that's a special condition (surrounded?) and gives bonus to attacks, right?" An optional rule of 5e: a house rule here, off to start with.
+test('@quick flanking: off unless the house rule is on; opposite sides or corners, melee, a friend who can fight; monsters too', () => {
+  const at = (x, y, sz = 1) => ({ x, y, sz }), q = at(5, 5), big = at(5, 5, 2);
+  for (const [a, b, yes] of [[at(4, 5), at(6, 5), true], [at(4, 4), at(6, 6), true], [at(5, 4), at(5, 6), true], [at(4, 5), at(5, 4), false], [at(4, 5), at(6, 4), false], [at(4, 4), at(6, 4), false]]) expect(opposite(a, b, q), JSON.stringify([a, b])).toBe(yes);
+  for (const [a, b, yes] of [[at(4, 5), at(7, 6), true], [at(4, 4), at(7, 7), true], [at(5, 4), at(6, 7), true], [at(4, 5), at(5, 4), false], [at(4, 4), at(7, 4), false]]) expect(opposite(a, b, big), 'large ' + JSON.stringify([a, b])).toBe(yes);
+  let g = red(fight(), 'g/place', { key: 'c:b', x: 3, y: 1 }, 'dm'); const sword = { label: 'Longsword', reach: 5 }, bow = { label: 'Shortbow', ranged: true }, adv = (g, a, b, x = sword, able) => tacticsFor(g, a, b, x, null, null, able).adv;
+  expect(adv(g, 'c:a', 'm:Orc 1')).toEqual([]);
+  g = { ...g, allow: { ...(g.allow || {}), flank: 'adv' } }; expect(adv(g, 'c:a', 'm:Orc 1')).toEqual(['flanking']); expect(adv(g, 'c:b', 'm:Orc 1')).toEqual(['flanking']); expect(adv(g, 'c:a', 'm:Orc 1', bow)).toEqual([]); expect(adv(g, 'c:a', 'm:Orc 1', sword, () => false)).toEqual([]);
+  expect(adv(red(g, 'g/down', { key: 'c:b' }, 'dm'), 'c:a', 'm:Orc 1')).toEqual([]);
+  const ring = { ...g, pos: { 'm:Orc 1': at(4, 2), 'm:Orc 2': at(6, 2), 'c:a': at(5, 2), 'c:b': at(9, 4) } }; expect(adv(ring, 'm:Orc 1', 'c:a')).toEqual(['flanking']); expect(adv({ ...ring, enc: { ...ring.enc, down: { 'm:Orc 2': true } } }, 'm:Orc 1', 'c:a')).toEqual([]);
+  expect(pickAttack(g, 'c:a', pdOf()).edge).toBe('advantage: flanking');   // the strip says it before the roll
 });
 
 test('@quick Help: the next attack by an ally on that foe has advantage, once; not after the helper\'s next turn, and only for a foe beside them', () => {
@@ -81,7 +95,7 @@ test('a monster that walks into reach waits for the readied attack; "Not now" le
 test('on a phone: Dodge, Ready with its trigger, and the readied attack on the monster\'s turn', async ({ app, page }) => {
   test.setTimeout(90000); await page.setViewportSize({ width: 390, height: 844 }); await app.open({ query: 'tablenet=loopback&seed=11' });
   await page.evaluate(() => { localStorage.setItem('md.table.newbot', '0'); localStorage.setItem('md.table.automon', '0'); });
-  await openTable(page); await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
+  await openTable(page); await justMe(page);
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 }); await randomIntoParty(page);
   await createMap(page); await page.waitForFunction(() => !!window.__pdTable.view().game.map);
   const cid = await page.evaluate(() => Object.values(window.__pdTable.view().game.cards).find(c => !c.away).card.cid);

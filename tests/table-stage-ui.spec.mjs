@@ -1,6 +1,6 @@
 // PD-347 R2, PD-460: one stage card at a time, in the sheets over the home screen.
 import { test, expect } from './helpers/app.mjs';
-import { openTable, openMore, randomIntoParty, createMap, editMap, done, openSheet, closeSheet } from './helpers/table.mjs';
+import { openTable, openMore, randomIntoParty, createMap, editMap, done, openSheet, closeSheet, justMe } from './helpers/table.mjs';
 
 
 test('stage cards follow the stage; they are in sheets that open only when asked for (PD-460)', async ({ app, page }) => {
@@ -9,7 +9,7 @@ test('stage cards follow the stage; they are in sheets that open only when asked
   await app.open({ query: 'tablenet=loopback&seed=11' });
   await page.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); });
   await openTable(page);
-  await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
+  await justMe(page);
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
   const top = page.locator('#tabledrawer [data-top]'), pickers = page.locator('#tabledrawer h2', { hasText: 'Or choose a map yourself' });
   // assemble the party: the party sheet holds the party card with the map pickers as its last step; no board
@@ -47,7 +47,7 @@ test('a state change keeps a sheet where the person scrolled it (the panel does 
   await page.setViewportSize({ width: 390, height: 600 });
   await app.open({ query: 'tablenet=loopback&seed=11' });
   await openTable(page);
-  await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
+  await justMe(page);
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
   await createMap(page);
   await page.waitForFunction(() => !!window.__pdTable.view().game.map); await page.waitForTimeout(600);   // Done brings a new map into view

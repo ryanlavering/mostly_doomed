@@ -10,6 +10,8 @@ const shot = async (p, name) => { for (const [w, h] of [[390, 700], [1280, 800]]
   await p.setViewportSize({ width: 390, height: 700 }); };
 const stored = p => p.evaluate(() => JSON.parse(localStorage.getItem('mostlydoomed.bag.v1')));
 const start = page => page.locator('#tabledrawer .startmenu');
+/* the game page's way into a solo game (docs/design/first-settling.md): New game, Just me, which opens the party screen */
+const newSolo = async page => { await start(page).getByRole('button', { name: /New game/ }).click(); await page.locator('.gflow').getByRole('button', { name: /Just me/ }).click(); await expect(page.locator('#tabledrawer .pscreen')).toBeVisible(); };
 const hurt = (p, name, n) => p.evaluate(([name, n]) => { const pd = window.__pd, c = pd.charOps.list().find(x => x.name === name); pd.charOps.edit(c.id, { hp: { max: 20, cur: n } }); pd.save(); }, [name, n]);
 const hpOf = (p, name) => p.evaluate(name => { const c = window.__pd.bag.characters.find(x => x.name === name); return c && c.hp && c.hp.cur; }, name);
 const make = (p, name) => p.evaluate(name => { const pd = window.__pd, id = pd.charOps.create(name); pd.charOps.edit(id, { class: 'Fighter', level: 1, hitDie: 10, hp: { max: 20, cur: 20 } }); pd.save(); return id; }, name);
@@ -22,7 +24,7 @@ test('the game gives the table every host member, and asks for nothing 3D', asyn
   const missing = await page.evaluate(names => names.filter(k => window.__pd[k] === undefined), Object.keys(HOST_MEMBERS));
   expect(missing).toEqual([]);
   expect(await page.evaluate(names => names.filter(k => k !== 'bag' && k !== 'charOps' && typeof window.__pd[k] !== 'function'), Object.keys(HOST_MEMBERS))).toEqual([]);
-  await expect(start(page).getByRole('button')).toHaveText([/Just me/, /New table/, /Join a table/, /Characters/]);
+  await expect(start(page).getByRole('button')).toHaveText([/New game/, /Join a game/, /Characters/]);
   await expect(page.locator('#tabledrawer [aria-label^="Close the table"]')).toHaveCount(0);
   await shot(page, 'start');
   await page.setViewportSize({ width: 1280, height: 800 }); const off = await start(page).evaluate(n => { const r = n.getBoundingClientRect(); return Math.abs(r.left + r.width / 2 - innerWidth / 2); }); expect(off).toBeLessThan(2); await page.setViewportSize({ width: 390, height: 700 });
@@ -34,7 +36,7 @@ test('the game gives the table every host member, and asks for nothing 3D', asyn
   await page.locator('#charlist .ch-row.go').first().click(); await expect(page.locator('#playroll')).toBeVisible(); await shot(page, 'sheet-roll');
   const e = await page.evaluate(() => window.__pd.bag.log.at(-1)); expect(e.character).toBeTruthy(); expect(e.quick).toBe(true); expect(e.total).toMatch(/^\d+$/);
   await page.locator('#charback').click(); await expect(page.locator('#charpanel')).toBeHidden();
-  await start(page).getByRole('button', { name: /Just me/ }).click(); await until(page, () => window.__pdTable.view().ready);
+  await newSolo(page); await until(page, () => window.__pdTable.view().ready);
   const bad = asked.filter(u => /three|cannon|\/src\/main\.js|\/src\/sound|\/sounds\/|\/games\/|\/src\/story/i.test(u));
   expect(bad).toEqual([]);
 });
@@ -73,10 +75,10 @@ test('one table per device: the other page says where it is and takes it over', 
 
 test('a solo adventure on a phone, start to end, with a reload in the middle', async ({ app, page }) => {
   test.setTimeout(360000); await page.setViewportSize({ width: 390, height: 700 }); await page.goto(PLAY + '&seed=11'); await ready(page);
-  await start(page).getByRole('button', { name: /Just me/ }).click(); await until(page, () => window.__pdTable.view().ready);
-  await page.locator('#tabledrawer [data-key="sceneroll"]').getByRole('button', { name: 'Open the table' }).click();   // PD-476: Just me opens on the scene screen
-  await openSheet(page, 'party'); const who = page.locator('#tabledrawer [data-who]'); await who.getByRole('button', { name: 'Fill the party to 4' }).click();
-  await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 4); await closeSheet(page);
+  await newSolo(page);
+  await page.locator('#tabledrawer .pscreen').getByRole('button', { name: 'Fill with random heroes' }).click(); await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 4);
+  await page.locator('#tabledrawer .pscreen').getByRole('button', { name: 'Next: set the scene' }).click();
+  await page.locator('#tabledrawer [data-key="sceneroll"]').getByRole('button', { name: 'Open the table' }).click();
   await page.evaluate(() => window.__pdTable.submit('g/mode', { pace: 'fast' }));
   const card = page.locator('#tabledrawer [data-key="sceneroll"]');
   await page.locator('#tabledrawer [data-now]').getByRole('button', { name: 'Roll the scene' }).click(); await expect(card).toBeVisible();

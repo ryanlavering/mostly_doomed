@@ -1,6 +1,6 @@
 // PD-370: the strip shows the weapon and the target before Attack rolls, and both can be changed; long range has disadvantage; the off-hand attack is a bonus action.
 import { test, expect } from './helpers/app.mjs';
-import { openTable, randomIntoParty, createMap, closeSheet, on } from './helpers/table.mjs';
+import { openTable, randomIntoParty, createMap, closeSheet, on, justMe } from './helpers/table.mjs';
 import { whyNot, hampered } from '../src/table/range.js';
 import { pickAttack, offHand } from '../src/table/attack.js';
 import { playTurn } from '../src/table/botrun.js';
@@ -58,7 +58,7 @@ test('@quick the off-hand attack: two light weapons, after the action attacked w
 test('on a phone: weapon and target show before the roll, a choice survives redraws, then the off-hand attack; the open sheet follows the table', async ({ app, page }) => {
   test.setTimeout(120000); await page.setViewportSize({ width: 390, height: 844 });
   await app.open({ query: 'tablenet=loopback&seed=11' }); await page.evaluate(() => { localStorage.setItem('md.table.newbot', '0'); localStorage.setItem('md.table.automon', '0'); });
-  await openTable(page); await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
+  await openTable(page); await justMe(page);
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 }); await randomIntoParty(page);
   await createMap(page); await page.waitForFunction(() => !!window.__pdTable.view().game.map);
   const cid = await page.evaluate(() => Object.values(window.__pdTable.view().game.cards).find(c => !c.away).card.cid);
@@ -109,7 +109,7 @@ test('@quick a bot does not repeat an attack its foe was seen to be immune to', 
 test('the table card has the sheet\'s AC: armor and a shield in hand count (run 10 friction 003)', async ({ app, page }) => {
   test.setTimeout(90000); await app.open({ query: 'tablenet=loopback&seed=11' });
   await page.evaluate(() => { localStorage.setItem('md.table.newbot', '0'); localStorage.setItem('md.table.automon', '0'); });
-  await openTable(page); await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
+  await openTable(page); await justMe(page);
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 }); await randomIntoParty(page);
   const card = () => page.evaluate(() => { const c = Object.values(window.__pdTable.view().game.cards).find(x => !x.away).card; return { ac: c.ac, cid: c.cid }; }), { cid } = await card();
   const gear = (list, stats) => page.evaluate(([c, l, s]) => { const o = window.__pd.charOps; o.edit(c, { class: 'Cleric', ac: undefined, stats: { ...o.find(c).stats, dex: { base: s } }, items: [] }); for (const [name, type] of l) o.addItem(c, { name, type, equipped: true }); }, [cid, list, stats]);
@@ -124,7 +124,7 @@ test('the table card has the sheet\'s AC: armor and a shield in hand count (run 
 test('Restore on the device that holds the sheets gives back spell slots, the hand and Relentless Endurance (run 10 friction 004)', async ({ app, page }) => {
   test.setTimeout(90000); await app.open({ query: 'tablenet=loopback&seed=11' });
   await page.evaluate(() => { localStorage.setItem('md.table.newbot', '0'); localStorage.setItem('md.table.automon', '0'); });
-  await openTable(page); await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
+  await openTable(page); await justMe(page);
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 }); await randomIntoParty(page);
   await createMap(page); await page.waitForFunction(() => !!window.__pdTable.view().game.map);
   const r = await page.evaluate(async () => { const m = await import('/src/table/snapctl.js'), t = window.__pdTable, pd = window.__pd, o = pd.charOps, g = () => t.view().game, cid = Object.values(g().cards).find(c => !c.away).card.cid, now = () => { const c = o.find(cid); return JSON.stringify([c.hp.cur, (c.slots || {}).used || {}, c.pools || {}, c.items.map(i => i.equipped)]); };

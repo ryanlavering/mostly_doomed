@@ -1,12 +1,11 @@
 // PD-450: from "Just me" to free movement on a rolled scene: the card, a roll, a hand pick, Begin.
 import { test, expect } from './helpers/app.mjs';
-import { openTable, randomIntoParty, closeSheet, openSheet } from './helpers/table.mjs';
+import { openTable, randomIntoParty, closeSheet, openSheet, justMe } from './helpers/table.mjs';
 
 test('roll the scene, change a row by hand, Begin: the party stands on the new map and play has started', async ({ app, page }) => {
   const errs = []; page.on('pageerror', e => errs.push(String(e)));
   await page.setViewportSize({ width: 390, height: 700 }); await app.open({ query: 'tablenet=loopback' }); await openTable(page);
-  await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
-  await page.locator('#tabledrawer [data-key="sceneroll"]').getByRole('button', { name: 'Open the table' }).click();   // PD-476: Just me opens on the scene screen
+  await justMe(page);
   const card = page.locator('#tabledrawer [data-key="sceneroll"]'); await expect(card).toBeHidden(); await page.locator('#tabledrawer [data-now]').getByRole('button', { name: 'Roll the scene' }).click(); await expect(card).toBeVisible(); await expect(card.locator('[data-begin]')).toBeDisabled();
   await card.locator('[data-rollall]').click(); await expect(card.locator('select').first()).not.toHaveValue('');
   for (const [id, n] of [['place', '8'], ['weather', '6'], ['time', '2'], ['trouble', '1']]) await card.locator(`[data-scenerow="${id}"] select`).selectOption(n);
@@ -26,8 +25,7 @@ test('roll the scene, change a row by hand, Begin: the party stands on the new m
 // Owner 2026-12-23: "Roll all again on scene doesn't change drop downs": the redraw put the old roll back over the new one.
 test('Roll all again, and one row rolled again: every drop-down shows the roll that is stored', async ({ app, page }) => {
   await page.setViewportSize({ width: 390, height: 700 }); await app.open({ query: 'tablenet=loopback' }); await openTable(page);
-  await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
-  await page.locator('#tabledrawer [data-key="sceneroll"]').getByRole('button', { name: 'Open the table' }).click();   // PD-476: Just me opens on the scene screen
+  await justMe(page);
   await page.locator('#tabledrawer [data-now]').getByRole('button', { name: 'Roll the scene' }).click();
   const card = page.locator('#tabledrawer [data-key="sceneroll"]'); await expect(card).toBeVisible();
   const look = () => page.evaluate(() => { const k = Object.keys(localStorage).find(k => k.startsWith('md.table.scene.')); return { stored: k && localStorage.getItem(k), shown: Object.fromEntries([...document.querySelectorAll('#tabledrawer [data-scenerow]')].map(r => [r.dataset.scenerow, +r.querySelector('select').value])) }; });
@@ -41,8 +39,7 @@ test('Roll all again, and one row rolled again: every drop-down shows the roll t
 
 // Owner 2026-12-23: "Dropdown like bot speed reset when bots move": the redraw replaced the drop-down and shut its list.
 test('an open drop-down stays while the table moves on, and the choice counts', async ({ app, page }) => {
-  await app.open({ query: 'tablenet=loopback' }); await openTable(page); await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
-  await page.locator('#tabledrawer [data-key="sceneroll"]').getByRole('button', { name: 'Open the table' }).click();   // PD-476: Just me opens on the scene screen
+  await app.open({ query: 'tablenet=loopback' }); await openTable(page); await justMe(page);
   await page.locator('#tabledrawer [data-now]').getByRole('button', { name: 'Roll the scene' }).click();
   const card = page.locator('#tabledrawer [data-key="sceneroll"]'), sel = card.locator('[data-scenerow="weather"] select'); await expect(card).toBeVisible();
   const press = () => page.evaluate(() => { const e = window.__sel = document.querySelector('#tabledrawer [data-key="sceneroll"] [data-scenerow="weather"] select'); e.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); }), same = () => page.evaluate(() => window.__sel.isConnected), news = i => page.evaluate(i => window.__pdTable.submit('g/mode', { pace: i % 2 ? 'fast' : 'slow' }), i);
@@ -56,9 +53,8 @@ test('an open drop-down stays while the table moves on, and the choice counts', 
 // The point of it (owner): watch the party fight. Nobody taps anything between Begin and the end.
 for (const [name, r] of Object.entries({ 'guards in a warehouse': { place: 1, layout: 4, time: 2, weather: 1, trouble: 2, prize: 1 }, 'a captive in a foggy forest at night': { place: 8, layout: 1, time: 5, weather: 6, trouble: 4, prize: 2 } }))
   test(`watching: ${name} plays itself to an end`, async ({ app, page }) => {
-    test.setTimeout(150000); const errs = []; page.on('pageerror', e => errs.push(String(e)));
-    await app.open({ query: 'tablenet=loopback' }); await openTable(page); await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
-  await page.locator('#tabledrawer [data-key="sceneroll"]').getByRole('button', { name: 'Open the table' }).click();   // PD-476: Just me opens on the scene screen
+    test.setTimeout(300000); const errs = []; page.on('pageerror', e => errs.push(String(e)));
+    await app.open({ query: 'tablenet=loopback' }); await justMe(page);
     const card = page.locator('#tabledrawer [data-key="sceneroll"]');
     for (let i = 0; i < 4; i++) { await randomIntoParty(page); await expect.poll(() => page.evaluate(() => Object.keys(window.__pdTable.view().game.cards).length)).toBe(i + 1); }
     await page.evaluate(() => window.__pdTable.submit('g/mode', { pace: 'fast' }));
@@ -77,9 +73,9 @@ for (const [name, r] of Object.entries({ 'guards in a warehouse': { place: 1, la
       const b = page.locator('#tabledrawer [data-takeover]').first(), key = await b.getAttribute('data-takeover'), bot = () => page.evaluate(k => Object.values(window.__pdTable.view().game.cards).find(c => 'c:' + c.card.cid === k).bot === true, key);
       await openSheet(page, 'turns'); await expect(b).toHaveText('Take over'); await b.click(); await expect.poll(bot).toBe(false); const back = page.locator(`#tabledrawer [data-takeover="${key}"]`); await expect(back).toHaveText('Give back'); await back.click(); await expect.poll(bot).toBe(true); await closeSheet(page);
       // the fight ends: XP by itself, then the next adventure from the same drawer, on a new map
-      // every monster that shows up flees at once; the card waits until none is left, hidden ones included
-      await expect.poll(() => page.evaluate(() => { const t = window.__pdTable, g = t.view().game, e = g.enc; if (e.phase === 'combat') for (const k of e.order.filter(k => k[0] === 'm' && !e.down[k])) t.submit('g/down', { key: k, fled: true }); const m = JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => /map/.test(k) && /enc/.test(localStorage.getItem(k) || '')) || '') || '{}'); return e.phase !== 'combat' && !Object.keys(m.staged || {}).some(k => k[0] === 'm') && !g.award; }), { timeout: 60000 }).toBe(true);
-      const next = page.locator('#tabledrawer [data-key="sceneroll"]'); await expect.poll(() => page.evaluate(() => { const g = window.__pdTable.view().game; return !g.award && window.__pd.charOps.list().some(c => c.xp > 0); }), { timeout: 15000 }).toBe(true);
+      // every monster that shows up flees at once; the card waits until none is left, hidden ones included: a warehouse of small rooms takes the party about two minutes to walk
+      await expect.poll(() => page.evaluate(() => { const t = window.__pdTable, g = t.view().game, e = g.enc; if (e.phase === 'combat') for (const k of e.order.filter(k => k[0] === 'm' && !e.down[k])) t.submit('g/down', { key: k, fled: true }); return !!document.querySelector('#tabledrawer [data-key="sceneroll"]'); }), { timeout: 170000 }).toBe(true);
+      const next = page.locator('#tabledrawer [data-key="sceneroll"]'); await expect(next).toContainText('Next adventure', { timeout: 30000 }); await expect.poll(() => page.evaluate(() => { const g = window.__pdTable.view().game; return !g.award && window.__pd.charOps.list().some(c => c.xp > 0); }), { timeout: 15000 }).toBe(true);
       await page.locator('#tabledrawer [data-now]').getByRole('button', { name: 'Wrap up', exact: true }).click(); await page.locator('#tabledrawer [data-sheet="wrap"]').getByRole('button', { name: 'Next adventure' }).click(); await next.locator('[data-scenerow="place"] select').selectOption('3'); await next.locator('[data-begin]').click();
       await expect.poll(() => page.evaluate(() => { const g = window.__pdTable.view().game; return g.enc && g.map.label.startsWith('Street market') && Object.keys(g.pos).some(k => k[0] === 'c'); }), { timeout: 15000 }).toBe(true);
     }

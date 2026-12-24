@@ -27,30 +27,31 @@ async function look(p, name, text) {
   }, text), name).toEqual([]);
 }
 
-test('the start screen: each choice asks for what it needs, once; New table goes on to the scene', async ({ app, page }) => {
+test('the start screen: each choice asks for what it needs, once; a game with friends goes on to the party', async ({ app, page }) => {
   await page.setViewportSize({ width: 390, height: 700 }); await page.goto(PLAY); await ready(page);
   const name = await page.evaluate(async () => (await import('./src/game/boot.js')).GAME_NAME);
   expect(await page.title()).toBe(name); await expect(start(page).locator('h1')).toHaveText(name);
-  await expect(start(page).getByRole('button')).toHaveText([/Just me/, /New table/, /Join a table/, /Characters/]);
+  await expect(start(page).getByRole('button')).toHaveText([/New game/, /Join a game/, /Characters/]);
   await expect(page.locator('#tabledrawer input[placeholder="Your name"]')).toBeHidden();   // no second Table box under the menu
   await expect(page.locator('#tabledrawer .lanbox')).toBeHidden();
   await page.evaluate(() => document.fonts.ready); expect(await page.evaluate(() => document.fonts.check('600 40px "Grenze Gotisch"'))).toBe(true);
   await look(page, 'start', '.startscreen');
-  await start(page).getByRole('button', { name: /Join a table/ }).click();
+  await start(page).getByRole('button', { name: /Join a game/ }).click();
   const join = page.locator('.gt.modal-back'); await expect(join.locator('input[placeholder="Your name"]')).toHaveCount(1); await join.getByRole('button', { name: 'Cancel' }).click(); await expect(start(page)).toBeVisible();
-  await start(page).getByRole('button', { name: /New table/ }).click();
-  const ask = page.getByRole('dialog', { name: 'New table' }); await expect(ask.getByLabel('Your name')).toHaveCount(1); await expect(ask.getByLabel('LAN address for invite links')).toBeVisible();   // the tests are on localhost
-  await look(page, 'newtable', '.askback'); await ask.getByLabel('Your name').fill('Dana'); await ask.getByRole('button', { name: 'Start table' }).click();
+  await start(page).getByRole('button', { name: /New game/ }).click();
+  const ask = page.locator('.gflow'); await ask.getByRole('button', { name: /With friends/ }).click(); await expect(ask.getByLabel('Your name')).toHaveCount(1); await expect(ask.getByLabel('LAN address for invite links')).toBeVisible();   // the tests are on localhost
+  await look(page, 'newtable', '.gflow'); await ask.getByLabel('Your name').fill('Dana'); await ask.getByRole('button', { name: 'Next: invite friends' }).click();
   await expect(page.locator('.gt.modal-back')).toContainText('Add players'); await page.locator('.gt.modal-back').getByRole('button', { name: 'Done' }).click();
-  await expect(roll(page)).toBeVisible(); await expect(page.locator('.gt.modal-back')).toHaveCount(0);
+  await expect(page.locator('#tabledrawer .pscreen')).toBeVisible(); await expect(page.locator('.gt.modal-back')).toHaveCount(0);
   expect(await page.evaluate(() => window.__pdTable.view().members[0].name)).toBe('Dana');
 });
 
-test('Just me goes to the scene; Continue shows what is stored and resumes it; a way back on every screen', async ({ app, page, context }) => {
+test('Just me goes by the party to the scene; Continue shows what is stored and resumes it; a way back on every screen', async ({ app, page, context }) => {
   test.setTimeout(150000); await page.setViewportSize({ width: 390, height: 700 }); await page.goto(PLAY + '&seed=5'); await ready(page);
-  await start(page).getByRole('button', { name: /Just me/ }).click();
+  await start(page).getByRole('button', { name: /New game/ }).click(); await page.locator('.gflow').getByRole('button', { name: /Just me/ }).click();
+  const crew = page.locator('#tabledrawer .pscreen'); await crew.locator('[data-fill]').click(); await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 4);
+  await crew.getByRole('button', { name: 'Next: set the scene' }).click();
   const card = roll(page); await expect(card).toBeVisible(); const back = page.locator('#tabledrawer .hsheet .sx'); await expect(back).toBeInViewport();
-  await card.locator('[data-fill]').click(); await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 4);
   await card.locator('[data-rollall]').click(); await expect(card.locator('[data-rollall]')).toHaveText('Roll all again');
   await expect(card.locator('h1')).not.toHaveText('Roll the scene'); await expect(card.locator('.scenerow')).toHaveCount(6); await expect(card.locator('[data-begin]')).toBeInViewport();
   for (const [id, n] of Object.entries({ place: 5, layout: 4, time: 2, weather: 1, trouble: 8, prize: 1 })) await card.locator(`[data-scenerow="${id}"] select`).selectOption(String(n));
@@ -63,7 +64,7 @@ test('Just me goes to the scene; Continue shows what is stored and resumes it; a
   await look(page, 'table');
   // the way back from the table is in its menu
   await openSheet(page, 'menu'); await page.locator('#tabledrawer [data-tostart]').click();
-  const cont = start(page).getByRole('button', { name: /Continue/ }); await expect(cont).toContainText('Continue: ' + label); await expect(cont.locator('small')).not.toHaveText('');
+  const cont = start(page).getByRole('button', { name: /Continue/ }); await expect(cont).toContainText('Continue: ' + label); await expect(cont.locator('small.where')).not.toHaveText(''); await expect(cont.locator('small.names')).not.toHaveText('');
   // while the start screen is up, a Just me game waits
   const n = await page.evaluate(() => window.__pdTable.ops.size); await page.waitForTimeout(2500); expect(await page.evaluate(() => window.__pdTable.ops.size)).toBeLessThanOrEqual(n + 1);
   await look(page, 'start-continue', '.startscreen');
@@ -90,13 +91,27 @@ test('My characters and the sheet', async ({ app, page }) => {
     mk('Mabel', 'Barbarian', { death: { s: 0, f: 3 } }); mk('Thorn Ironbrow', 'Fighter', { xp: 900, stats: { str: 16, dex: 12, con: 14, int: 10, wis: 12, cha: 8 } }); await pd.randomCharacter({ class: 'Cleric', level: 3 }); pd.save(); });
   await start(page).getByRole('button', { name: /Characters/ }).click();
   const rows = page.locator('#charlist .ch-card'); await expect(rows).toHaveCount(3); await expect(rows.last()).toContainText('Mabel ('); await expect(rows.last()).toHaveClass(/fallen/);
-  await expect(rows.first()).toContainText('level up'); await expect(page.locator('#charpanelsub')).toHaveText('2 living, 1 fallen');
+  await expect(rows.first()).toContainText('Level up'); await expect(page.locator('#charpanelsub')).toHaveText('2 living, 1 fallen');
   await look(page, 'characters', '#charpanel');
   await page.getByRole('button', { name: 'Random' }).click(); await expect(rows).toHaveCount(4);
   await rows.filter({ hasText: 'Thorn' }).click();
-  const head = page.locator('#charlist .shd'); await expect(head.locator('.abs > div')).toHaveCount(6); await expect(head).toContainText('Second Wind'); await expect(page.locator('#charpanelsub')).toHaveText('Human Fighter 1'); await expect(page.locator('#charback')).toBeInViewport();
+  const head = page.locator('#charlist .shd-body'); await expect(head.locator('.abs > div')).toHaveCount(6); await expect(head).toContainText('Second Wind'); await expect(page.locator('#charpanelsub')).toHaveText('Human Fighter 1'); await expect(page.locator('#charback')).toBeInViewport();
   await head.locator('.atk button').first().click(); await expect(page.locator('#playroll .tot')).toHaveText(/^\d+$/);
-  await head.getByRole('button', { name: 'Second Wind' }).click(); await expect(head.getByRole('button', { name: /Second Wind/ })).toBeDisabled();
+  await head.getByRole('button', { name: /^Second Wind 1 of 1: available/ }).click(); await expect(head.getByRole('button', { name: /^Second Wind 1 of 1: spent/ })).toBeVisible();
   await look(page, 'sheet', '#charpanel .cphead, #charpanel .shd');
   await page.locator('#charlist .ch-row.go').first().scrollIntoViewIfNeeded(); await page.screenshot({ path: 'test-results/shots/pd476-sheet-below-390x700.png' });
+});
+
+// Owner, 2026-12-23: "Edit the map shows all editor controls in the sidebar, not the main area on desktop."
+test('editing the map on a desktop takes the main area', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 }); await page.goto(PLAY + '&seed=5'); await ready(page);
+  await start(page).getByRole('button', { name: /Just me/ }).click(); await roll(page).locator('[data-fill]').click(); await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 4); await page.locator('[data-rollall]').click();
+  await expect(page.locator('[data-begin]')).toBeEnabled({ timeout: 15000 }); await page.locator('[data-begin]').click(); await expect(page.locator('#tabledrawer canvas[data-map]')).toBeVisible({ timeout: 15000 });
+  // editing the map there: the tools in a band above the map, which keeps the main area; the whole-map panel stands on the right and does not cover it
+  await page.locator('#tabledrawer [data-menubtn]').first().click(); await page.getByRole('button', { name: 'Edit the map' }).click();
+  const area = s => page.locator('#tabledrawer [data-editmap] ' + s).evaluate(e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round); });
+  await expect(page.locator('#tabledrawer [data-editmap]')).toBeVisible(); let [l, t, w, h] = await area('.emap'); expect([l, w]).toEqual([0, 1280]); expect(h).toBeGreaterThan(600); for (const s of ['.etools', '.epal']) { const b = await area(s); expect(b[1] + b[3], s).toBeLessThanOrEqual(t + 1); }
+  await expect.poll(() => page.evaluate(() => { const c = document.querySelector('[data-editmap] canvas').getBoundingClientRect(), b = document.querySelector('[data-editmap] .emap').getBoundingClientRect(); return c.right > b.left + 200 && c.bottom > b.top + 200 && c.left < b.right - 200; })).toBe(true);
+  await page.locator('[data-tool="whole"]').click(); expect(await area('.esheet')).toEqual([900, 0, 380, 800]); await page.screenshot({ path: 'test-results/shots/edit-desktop-1280x800.png' });
+  await page.locator('.esheet [aria-label="Close"]').click(); await page.locator('[data-editmap] .done').click(); await expect(page.locator('#tabledrawer [data-editmap]')).toHaveCount(0);
 });

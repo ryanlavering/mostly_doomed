@@ -1,12 +1,12 @@
 // PD-467: a sheet folds down to look at the map and comes back as it was (docs/design/table-panel-mobile.md, section 13).
 import { test, expect } from './helpers/app.mjs';
-import { openTable, createMap, randomIntoParty, openSheet, closeSheet, done, wholeMap } from './helpers/table.mjs';
+import { openTable, createMap, randomIntoParty, openSheet, closeSheet, done, wholeMap, justMe } from './helpers/table.mjs';
 
 const shot = (p, name) => p.screenshot({ path: `test-results/shots/${name}.png` });
 const sideways = p => p.evaluate(() => { const d = document.querySelector('#tabledrawer'); return Math.max(d.scrollWidth - d.clientWidth, document.documentElement.scrollWidth - innerWidth); });
 async function solo(app, page, w, h) {
   await page.setViewportSize({ width: w, height: h }); await app.open({ query: 'tablenet=loopback&seed=11' });
-  await openTable(page); await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
+  await openTable(page); await justMe(page);
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
 }
 /** Bots moving = the state changes and the panel is drawn again. */

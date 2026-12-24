@@ -64,11 +64,19 @@ export async function openMore(page, id) { return openSheet(page, SHEET_OF[id] |
 export async function openBag(page) { await openSheet(page, 'party');
   await expect(async () => { await page.evaluate(() => { document.querySelector('#tabledrawer details.addbag').open = true; }); await page.waitForTimeout(80); expect(await page.evaluate(() => document.querySelector('#tabledrawer details.addbag').open)).toBe(true); }).toPass({ timeout: 8000 });   // a redraw in the same moment closes it before the app has noted it
 }
-/** A random bag character becomes a seat in the party: Random character, then the Add button on its row. Then back to the map. */
+/** A table of one on this device, without the New game steps (play-flow.spec.mjs walks those): the start screen goes, the map's home is up. */
+export async function justMe(page, name = 'Me') {
+  await page.evaluate(async name => { const t = window.__pdTable; await t.start(name); }, name);
+  await until(page, () => window.__pdTable.view().ready);
+  await page.evaluate(() => { const t = window.__pdTable; localStorage.setItem('md.party.solo.' + t.meta.roomId, '1'); t.emit('state'); });
+  await expect(page.locator('#tabledrawer [data-home]')).toBeVisible();
+}
+/** A random character of mine becomes a seat in the party, played by a bot (the party screen itself: play-flow.spec.mjs, play-cards.spec.mjs). */
 export async function randomIntoParty(page) {
-  await openBag(page);
-  await page.getByRole('button', { name: 'Random character', exact: true }).click();
-  await page.locator('#tabledrawer [data-bag-add]').first().click();
+  await page.evaluate(async () => {
+    const { cardFor } = await import('/src/table/party.js'), t = window.__pdTable, id = await window.__pd.randomCharacter(), c = window.__pd.charOps.find(id);
+    t.submit('g/seat', { bot: true, card: cardFor(c), token: { kind: 'disc', initial: c.name.slice(0, 2) } });
+  });
   await closeSheet(page);
 }
 

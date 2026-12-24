@@ -19,8 +19,9 @@ export const STAGES = [
 /** Steps in the order a table would meet them. `ops` are table reducer ops (src/table/pd-game.js, encounter.js). */
 export const STEPS = [
   // party (arriving is part of it: the person is at the table or about to be)
-  {id: 'enter',       stage: 'party', actor: 'any',    does: 'Choose Just me or a Table; join or create it', ops: [], status: 'built', then: ['bring-char', 'share-char']},
+  {id: 'enter',       stage: 'party', actor: 'any',    does: 'Choose Just me or a Table; join or create it', ops: [], status: 'built', then: ['game-rules', 'bring-char', 'share-char']},
   {id: 'bring-char',  stage: 'party', actor: 'player', does: 'Publish my own character card and token to the table', ops: ['g/card', 'g/token'], status: 'built', then: ['place-party']},
+  {id: 'game-rules',  stage: 'party', actor: 'system', does: 'A new game records its rule set, once, before anybody is in it', ops: ['g/rules'], status: 'built', then: []},
   {id: 'share-char',  stage: 'party', actor: 'player', does: 'Offer a character from my bag so the DM or a bot seat can use it', ops: ['g/share', 'g/unshare'], status: 'built', then: ['seat-char', 'claim-char']},
   {id: 'seat-char',   stage: 'party', actor: 'dm',     does: 'Add a shared or fresh character to the party; say whether a bot plays it', ops: ['g/seat', 'g/unseat'], status: 'built', then: ['pick-map']},
   {id: 'claim-char',  stage: 'party', actor: 'player', does: 'Ask to take over a character another device holds', ops: ['g/claim', 'g/claimdone'], status: 'built', then: []},
@@ -89,7 +90,8 @@ export const STEPS = [
   // after
   {id: 'report',      stage: 'after', actor: 'system',  does: 'Show the fight report (rounds, foes, party down)', ops: [], status: 'built', then: ['take-loot', 'award-xp', 'rest', 'next-map']},
   {id: 'award-xp',   stage: 'after', actor: 'dm',      does: 'Award the fight\'s XP, split evenly between the party; the offer stays until awarded or dismissed', ops: ['g/award'], status: 'built', then: ['next-map'], also: ['explore', 'scene'], note: 'PD-360; each character takes it with one tap (g/fx kind xp); a seat or bot takes it by itself'},
-  {id: 'rest',        stage: 'after', actor: 'dm',      does: 'Offer a short or long rest to the table (not in a fight); each person takes it or says not now; seats and bots rest at once', ops: ['g/rest', 'g/restans', 'g/resthd'], status: 'built', then: [], also: ['explore', 'scene'], note: 'PD-361; the sheet still has its own Rest buttons'},
+  {id: 'rest',        stage: 'after', actor: 'dm',      does: 'Offer a short or long rest to the table (not in a fight); each person takes it or says not now; seats and bots rest at once', ops: ['g/rest', 'g/restans', 'g/resthd'], status: 'built', then: ['clock'], also: ['explore', 'scene'], note: 'PD-361; the sheet still has its own Rest buttons'},
+  {id: 'clock',       stage: 'scene', actor: 'dm',      does: 'Say what time of day it is; after that the clock runs with rounds, moves and rests, and the next scene takes its time from it', ops: ['g/clock'], status: 'built', then: [], also: ['after']},
   {id: 'next-map',    stage: 'after', actor: 'dm',      does: 'Move the party to another saved map, or clear the map', ops: ['g/leave'], status: 'built', then: ['place-party']},
   // any time
   {id: 'bot-toggle',  stage: 'party', actor: 'player', does: 'Hand a character to a bot, or take it back (AFK)', ops: ['g/autoplay'], status: 'built', then: [], any_time: true},

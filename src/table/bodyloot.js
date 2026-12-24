@@ -15,6 +15,8 @@ const WEAPONS = /(sword|scimitar|rapier|dagger|axe|mace|club|hammer|maul|flail|m
 /** 'humanoid', 'beast', 'undead', 'construct', 'ooze', 'dragon', 'fiend', … from "humanoid (orc)" or "swarm of Tiny beasts". */
 export const kindOf = m => { const t = String((m && m.type) || '').toLowerCase(); return /swarm/.test(t) ? 'beast' : t.replace(/\s*\(.*$/, '').trim(); };
 
+/** The armor and shield a creature wears, from the note at its armor class: "chain shirt, shield". */
+const wears = m => { const s = String((m && m.acNote) || '').toLowerCase(), a = /studded leather|leather armor|hide armor|scale mail|chain shirt|chain mail|breastplate|splint|\bplate\b/.exec(s); return [...(a ? [{ 'studded leather': 'studded leather armor', splint: 'splint armor', plate: 'plate armor' }[a[0]] || a[0]] : []), ...(/\bshield\b/.test(s) ? ['shield'] : [])]; };
 const roll = (rng, n, sides) => { let s = 0; for (let i = 0; i < n; i++) s += 1 + Math.floor(rng() * sides); return s; };
 const pick = (rng, list) => list[Math.floor(rng() * list.length)];
 /** Coins of one body, on the scale of the 2014 individual treasure by challenge rating, in rounded figures of our own. */
@@ -41,6 +43,7 @@ export function bodyLoot(mon, rng = Math.random, { leader = false } = {}) {
     if (p(.12)) found.push('a potion of healing');
     if (p(.12)) found.push(pick(rng, TOOLS));
     if (used.length && p(.35)) weapon();
+    for (const w of wears(mon)) if (p(.2)) found.push(`a ${w}`);   // what still serves after the fight
   } else if (kind === 'beast' || kind === 'monstrosity') {
     if (p(.35)) trophy();
   } else if (kind === 'plant') {

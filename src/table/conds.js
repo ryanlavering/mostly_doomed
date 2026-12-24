@@ -2,6 +2,7 @@
    They live in g.enc.stance[key].conds = {poisoned: {by, src, save, dc, again}, grappled: {by, dc, ft, also: ['restrained']}, ...}; a sheet or a tracker row keeps its own (stance.js condsIn reads all three).
    A grapple holds as long as the one that holds is up, able to act and within `ft`. `again`: the save is repeated at the end of each of its turns (`on`: that turn has begun, `due`: the card is still to be laid). */
 import { gap } from './range.js';
+import { houseRule } from './allow.js';
 
 export const TABLE_CONDS = ['blinded', 'charmed', 'deafened', 'frightened', 'grappled', 'incapacitated', 'invisible', 'paralyzed', 'petrified', 'poisoned', 'prone', 'restrained', 'stunned', 'unconscious'];
 const LOST = ['incapacitated', 'paralyzed', 'petrified', 'stunned', 'unconscious'], ABIL = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
@@ -39,9 +40,23 @@ export function fromRider(text, hasSave) {
   if (c) { o.cond = c[1].toLowerCase(); if (/can repeat the saving throw at the end of each of its turns/i.test(s)) o.again = true; }
   return o;
 }
+/** Does the straight line between the middles of `a` and `b` pass through opposite sides or corners of `q`? The grid rule for flanking, for any size. */
+export function opposite(a, b, q) {
+  const mid = p => [p.x + (p.sz || 1) / 2, p.y + (p.sz || 1) / 2], [ax, ay] = mid(a), [bx, by] = mid(b), s = q.sz || 1; let t0 = 0, t1 = 1;
+  for (const [o, d, lo] of [[ax, bx - ax, q.x], [ay, by - ay, q.y]]) { if (Math.abs(d) < 1e-9) { if (o <= lo || o >= lo + s) return false; continue; } const u = (lo - o) / d, v = (lo + s - o) / d; t0 = Math.max(t0, Math.min(u, v)); t1 = Math.min(t1, Math.max(u, v)); }
+  if (t1 - t0 < 1e-9) return false;
+  const near = (v, w) => Math.abs(v - w) < 1e-6, across = (o, d, lo) => { const p = o + d * t0, r = o + d * t1; return (near(p, lo) && near(r, lo + s)) || (near(p, lo + s) && near(r, lo)); };
+  return across(ax, bx - ax, q.x) || across(ay, by - ay, q.y);
+}
+/** Who flanks `target` together with `key`, for a melee attack `at`: the friend's key or ''. Both stand next to it, on opposite sides, and the friend can fight. Off unless the house rule is on. */
+export function flankedBy(g, key, target, at, able = () => true) {
+  const p = g.pos[key], q = g.pos[target]; if (houseRule(g, 'flank') !== 'adv' || !p || !q || !at || at.ranged || gap(p, q) > 5) return '';
+  const foe = k => k[0] === 'm', fights = k => k[0] !== 'n' || ((g.npcs || {})[k] || {}).mode === 'fight';
+  return Object.keys(g.pos).find(k => k !== key && k !== target && foe(k) === foe(key) && fights(k) && up(g, k) && able(k) && gap(g.pos[k], q) <= 5 && opposite(p, g.pos[k], q)) || '';
+}
 /** What a monster's traits add to its attack (PD-420): why it has advantage, extra damage, and the save of a charge. `run`: its last straight stretch this turn, {dx, dy, ft}. */
 export function tacticsFor(g, key, target, at, tactics, run, able = () => true) {
-  const o = { adv: [], plus: [], charge: null }, p = g.pos[key], q = g.pos[target]; if (!tactics || !p || !q) return o;
+  const o = { adv: [], plus: [], charge: null }, p = g.pos[key], q = g.pos[target]; if (flankedBy(g, key, target, at, able)) o.adv.push('flanking'); if (!tactics || !p || !q) return o;
   const pal = (tactics.pack || tactics.martial) && Object.keys(g.pos).some(k => k !== key && k[0] === key[0] && up(g, k) && able(k) && gap(g.pos[k], q) <= 5);
   if (pal && tactics.pack) o.adv.push('Pack Tactics'); if (pal && tactics.martial) o.plus.push({ damage: tactics.martial, type: at.type || 'weapon', why: 'Martial Advantage' });
   const c = tactics.charge; if (!c || !run || run.ft < c.ft || !String(at.label || '').toLowerCase().includes(c.with.replace(/s$/, ''))) return o;

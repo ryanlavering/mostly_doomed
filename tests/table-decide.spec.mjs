@@ -1,13 +1,13 @@
 // PD-466: at a Just me table a big moment stops play until the player has decided (docs/design/table-panel-mobile.md, section 12).
 import { test, expect } from './helpers/app.mjs';
-import { openTable, createMap, randomIntoParty, openSheet, closeSheet, until } from './helpers/table.mjs';
+import { openTable, createMap, randomIntoParty, openSheet, closeSheet, until, justMe } from './helpers/table.mjs';
 
 const shot = (p, name) => p.screenshot({ path: `test-results/shots/${name}.png` });
 const sideways = p => p.evaluate(() => { const d = document.querySelector('#tabledrawer'); return Math.max(d.scrollWidth - d.clientWidth, document.documentElement.scrollWidth - innerWidth); });
 
 async function solo(app, page, { w = 390, h = 700, n = 1, pace = 'fast' } = {}) {
   await page.setViewportSize({ width: w, height: h }); await app.open({ query: 'tablenet=loopback&seed=11' });
-  await openTable(page); await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
+  await openTable(page); await justMe(page);
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
   for (let i = 0; i < n; i++) { await randomIntoParty(page); await until(page, k => Object.keys(window.__pdTable.view().game.cards).length === k, i + 1); }
   await page.evaluate(p => window.__pdTable.submit('g/mode', { pace: p }), pace);
@@ -60,37 +60,43 @@ test('foes come into view: play waits, Fight on goes on; a fall and the end of t
   await stopped(page, 'fight', 3000); await shot(page, 'pd466-rest-390x700'); await press(page, 'fight', 'Explore on'); await expect(ask(page)).toHaveCount(0);
 });
 
-test('a closed door on the way: Leave it is not asked again; another door, Open it', async ({ app, page }) => {
-  test.setTimeout(150000); const cids = await solo(app, page); await map(page, WALLED('D'));
+const opened = page => page.evaluate(() => window.__pdTable.view().game.map.cells[2 * 10 + 5]);
+/** Every question that comes up from now on, by kind. */
+const listen = page => page.evaluate(() => { window.__askedKinds = []; new MutationObserver(() => { for (const n of document.querySelectorAll('#tabledrawer [data-question] [data-decide]')) if (!window.__askedKinds.includes(n.dataset.decide)) window.__askedKinds.push(n.dataset.decide); }).observe(document.body, { childList: true, subtree: true, attributes: true }); });
+const askedKinds = page => page.evaluate(() => window.__askedKinds);
+
+for (const value of ['big', 'turn']) test(`a closed door on the way is opened without a question (${value})`, async ({ app, page }) => {
+  test.setTimeout(150000); const cids = await solo(app, page); if (value !== 'big') await choose(page, value); await listen(page); await map(page, WALLED('D'));
   await sub(page, 'g/place', { key: 'c:' + cids[0], x: 1, y: 2 }); await sub(page, 'g/loot', { id: 'l1', x: 8, y: 2, kind: 'loot', label: 'a chest' }); await sub(page, 'g/enc', {});
-  await expect(ask(page, 'door')).toContainText('is at a closed door', { timeout: 30000 }); await expect(ask(page, 'door')).not.toContainText('chest');
-  await stopped(page, 'door', 8000); await shot(page, 'pd466-door-390x700'); await press(page, 'door', 'Leave it');
-  await page.waitForTimeout(9000); await expect(ask(page, 'door')).toHaveCount(0); expect(await page.evaluate(() => window.__pdTable.view().game.map.cells[2 * 10 + 5])).toBe('D');
-  // a new scene: the door is asked about afresh
-  await sub(page, 'g/leave', {}); await page.waitForTimeout(1200); await map(page, WALLED('D'));
-  await sub(page, 'g/place', { key: 'c:' + cids[0], x: 1, y: 2 }); await sub(page, 'g/loot', { id: 'l2', x: 8, y: 2, kind: 'loot', label: 'a chest' }); await sub(page, 'g/enc', {});
-  await expect(ask(page, 'door')).toBeVisible({ timeout: 30000 }); await press(page, 'door', 'Open it');
-  await until(page, () => window.__pdTable.view().game.map.cells[2 * 10 + 5] === 'O'); await until(page, () => !(window.__pdTable.view().game.loot || []).length);   // and on through it
+  await long(page, () => window.__pdTable.view().game.map.cells[2 * 10 + 5] === 'O', null); await long(page, () => !(window.__pdTable.view().game.loot || []).length, null);   // and on through it
+  expect(await askedKinds(page)).toEqual([]);
 });
 
-test('a door opened by hand while asked, and a captive gone: nothing blocks', async ({ app, page }) => {
+test('a door question kept from before does not hold play up; a captive gone does not either', async ({ app, page }) => {
   test.setTimeout(150000); const cids = await solo(app, page); await map(page, WALLED('D'));
-  await sub(page, 'g/place', { key: 'c:' + cids[0], x: 1, y: 2 }); await sub(page, 'g/loot', { id: 'l1', x: 8, y: 2, kind: 'loot', label: 'a chest' }); await sub(page, 'g/enc', {});
-  await expect(ask(page, 'door')).toBeVisible({ timeout: 30000 });
-  await page.evaluate(c => window.__pdTable.submit('g/dreq', { key: 'c:' + c, act: 'open', x: 5, y: 2 }), cids[0]);
-  await expect(ask(page, 'door')).toHaveCount(0); await until(page, () => !(window.__pdTable.view().game.loot || []).length);
+  await sub(page, 'g/place', { key: 'c:' + cids[0], x: 1, y: 2 }); await sub(page, 'g/loot', { id: 'l1', x: 8, y: 2, kind: 'loot', label: 'a chest' });
+  await page.evaluate(k => { const key = Object.keys(localStorage).find(x => x.includes('table.decisions.')); if (!key) throw new Error('no kept decisions'); localStorage.setItem(key, JSON.stringify({ open: [{ key: 'door:5,2', kind: 'door', k, x: 5, y: 2, act: 'open' }], done: {}, left: { '5,2': 1 } })); }, 'c:' + cids[0]);
+  await page.reload(); await app.ready(); await until(page, () => window.__pdTable && window.__pdTable.view().ready);
+  await sub(page, 'g/enc', {}); await long(page, () => window.__pdTable.view().game.map.cells[2 * 10 + 5] === 'O', null); await long(page, () => !(window.__pdTable.view().game.loot || []).length, null);
   await sub(page, 'g/loot', { id: 'n1', x: 8, y: 3, kind: 'npc', label: 'Old Bram (unconscious captive)', hp: { cur: 0, max: 8 } });
   await expect(ask(page, 'captive')).toBeVisible({ timeout: 30000 }); await sub(page, 'g/unloot', { id: 'n1' }); await expect(ask(page)).toHaveCount(0);
 });
 
 const long = (page, fn, arg) => page.waitForFunction(fn, arg, { timeout: 60000 });
-test('a locked door: a failed try is asked again, a good one opens it; then Leave it is final', async ({ app, page }) => {
-  test.setTimeout(150000); const cids = await solo(app, page), lock = dc => page.evaluate(async dc => { const { rawLocal, putRawLocal } = await import('/src/map/mappane.js'), t = window.__pdTable, r = JSON.parse(rawLocal(t)); r.lockDc = dc; delete r.lockDcs; putRawLocal(t, JSON.stringify(r)); }, dc);
-  await map(page, WALLED('L')); await sub(page, 'g/place', { key: 'c:' + cids[0], x: 1, y: 2 }); await sub(page, 'g/loot', { id: 'l1', x: 8, y: 2, kind: 'loot', label: 'a chest' }); await sub(page, 'g/enc', {});
-  await expect(ask(page, 'door')).toContainText('is at a locked door.', { timeout: 30000 }); await expect(ask(page, 'door')).not.toContainText(/DC|chest/);
-  await lock(30); await press(page, 'door', 'Try the lock'); await expect(ask(page, 'door')).toContainText('The lock holds', { timeout: 20000 }); await stopped(page, 'door', 4000);
-  await lock(1); await press(page, 'door', 'Try again');
-  await long(page, () => window.__pdTable.view().game.map.cells[2 * 10 + 5] === 'O', null); await long(page, () => !(window.__pdTable.view().game.loot || []).length, null); await expect(ask(page)).toHaveCount(0);
+const lockDc = (page, dc) => page.evaluate(async dc => { const { rawLocal, putRawLocal } = await import('/src/map/mappane.js'), t = window.__pdTable, r = JSON.parse(rawLocal(t)); r.lockDc = dc; delete r.lockDcs; putRawLocal(t, JSON.stringify(r)); }, dc);
+test('a locked door is tried without a question; one that holds is left after three tries, and play goes on to its end', async ({ app, page }) => {
+  test.setTimeout(200000); const cids = await solo(app, page); await listen(page); await map(page, WALLED('L')); await lockDc(page, 30);
+  await page.evaluate(() => { const t = window.__pdTable, was = t.submit.bind(t); window.__picks = 0; t.submit = (k, d) => { if (k === 'g/dreq' && d.act === 'unlock') window.__picks++; return was(k, d); }; });
+  await sub(page, 'g/place', { key: 'c:' + cids[0], x: 1, y: 2 }); await sub(page, 'g/loot', { id: 'l1', x: 8, y: 2, kind: 'loot', label: 'a chest' }); await sub(page, 'g/enc', {});
+  await long(page, () => window.__picks === 3, null); await page.waitForTimeout(15000);   // a try comes every 6 s
+  expect(await page.evaluate(() => window.__picks)).toBe(3); expect(await opened(page)).toBe('L'); expect(await askedKinds(page)).toEqual([]);
+  // a person still can, and then the bots go on through it
+  await lockDc(page, 1); await page.evaluate(c => window.__pdTable.submit('g/dreq', { key: 'c:' + c, act: 'unlock', x: 5, y: 2, mod: 5 }), cids[0]); await until(page, () => window.__pdTable.view().game.map.cells[2 * 10 + 5] !== 'L');
+});
+test('a lock that gives way: opened and walked through without a question', async ({ app, page }) => {
+  test.setTimeout(150000); const cids = await solo(app, page); await listen(page); await map(page, WALLED('L')); await lockDc(page, 1);
+  await sub(page, 'g/place', { key: 'c:' + cids[0], x: 1, y: 2 }); await sub(page, 'g/loot', { id: 'l1', x: 8, y: 2, kind: 'loot', label: 'a chest' }); await sub(page, 'g/enc', {});
+  await long(page, () => window.__pdTable.view().game.map.cells[2 * 10 + 5] === 'O', null); await long(page, () => !(window.__pdTable.view().game.loot || []).length, null); expect(await askedKinds(page)).toEqual([]);
 });
 
 test('Undo of the XP asks for it again; a death save of your own character waits as long as it takes', async ({ app, page }) => {
@@ -137,10 +143,10 @@ test('an open question survives a reload, asked once; switching to Full auto goe
   await choose(page, 'auto'); await expect(ask(page)).toHaveCount(0); await until(page, () => !window.__pdTable.view().game.award);   // the XP is given, as automatic play gives it
 });
 
-test('Full auto at a door and a captive: opens and frees by itself; switching mid-question too', async ({ app, page }) => {
+test('Full auto at a captive: frees by itself; switching mid-question too', async ({ app, page }) => {
   test.setTimeout(150000); const cids = await solo(app, page); await map(page, WALLED('D'));
   await sub(page, 'g/place', { key: 'c:' + cids[0], x: 1, y: 2 }); await sub(page, 'g/loot', { id: 'n1', x: 8, y: 2, kind: 'npc', label: 'Mira (captive)', hp: { cur: 5, max: 8 }, awake: true }); await sub(page, 'g/enc', {});
-  await expect(ask(page, 'door')).toBeVisible({ timeout: 30000 }); await choose(page, 'auto');
+  await expect(ask(page, 'captive')).toBeVisible({ timeout: 60000 }); await choose(page, 'auto');
   await until(page, () => window.__pdTable.view().game.map.cells[2 * 10 + 5] === 'O'); await expect.poll(() => page.evaluate(() => (window.__pdTable.view().game.loot || []).length), { timeout: 30000 }).toBe(0); await expect(ask(page)).toHaveCount(0);
 });
 

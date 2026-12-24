@@ -1,0 +1,62 @@
+/* New game and party (docs/design/first-settling.md, lane B). Everything is under body.tablepage. */
+
+/* the party's steps are full screens, as Roll the scene is */
+body.tablepage #tabledrawer .home .hsheet:has(section[data-sheet=party]:not([hidden])){top:0;left:0;right:0;width:auto;max-height:none;border:0;border-radius:0;background:var(--bg);box-shadow:none}
+body.tablepage #tabledrawer .hsheet:has(section[data-sheet=party]:not([hidden])) .shead{min-height:56px;box-sizing:border-box;gap:10px;padding:0 8px;border-bottom:1px solid var(--line)}
+body.tablepage #tabledrawer .hsheet:has(section[data-sheet=party]:not([hidden])) .shead::before{display:none}
+body.tablepage #tabledrawer .hsheet:has(section[data-sheet=party]:not([hidden])) .sx{order:-1;width:auto;min-width:44px;padding:0 12px 0 8px;border:1px solid var(--line);border-radius:10px;background:var(--ctl);font-size:0}
+body.tablepage #tabledrawer .hsheet:has(section[data-sheet=party]:not([hidden])) .sx::before{content:'‹ ' attr(data-back);font:600 15px system-ui}
+body.tablepage #tabledrawer .hsheet:has(section[data-sheet=party]:not([hidden])) .shead h2{font-size:17px;line-height:21px}
+body.tablepage #tabledrawer .hsheet:has(section[data-sheet=party]:not([hidden])) .shead h2::after{content:attr(data-sub);display:block;font-weight:400;font-size:14px;line-height:18px;color:var(--dim)}
+/* one way back on these two screens, the labelled one */
+body.tablepage #tabledrawer .home .hsheet:has(section:is([data-sheet=party],[data-sheet=roll]):not([hidden])) .shead .sback{display:none}
+body.tablepage #tabledrawer .hsheet:has(section[data-sheet=party]:not([hidden])) .sbody{padding:0 12px}
+body.tablepage #tabledrawer section[data-sheet=party]{min-height:100%;display:flex;flex-direction:column;max-width:520px;margin:0 auto}
+
+body.tablepage .pscreen{flex:1 0 auto;display:flex;flex-direction:column;gap:10px;padding-top:10px;font-size:16px;line-height:1.35}
+body.tablepage .pscreen p,body.tablepage .preason{margin:0}
+body.tablepage #tabledrawer :is(.pscreen,.smaps) button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;margin:0;padding:4px 12px;box-sizing:border-box;border-radius:10px;border:1px solid var(--line);background:var(--ctl);color:var(--ink);font:600 16px/1.3 system-ui,sans-serif;cursor:pointer}
+body.tablepage #tabledrawer .pscreen button.gold{background:var(--gold);border-color:var(--gold);color:var(--dark)}
+body.tablepage #tabledrawer .pscreen button:disabled{opacity:.45;cursor:default}
+body.tablepage .preason{padding:10px 12px;border-radius:10px;background:#1c2a3f;font-size:15px}
+body.tablepage .pnote{padding:10px 12px;border-radius:10px;background:#4a390f;font-size:15px}
+body.tablepage .ptop{display:grid;gap:8px}
+body.tablepage #tabledrawer .pscreen button.psame{flex-direction:column;gap:0;min-height:56px}
+body.tablepage .psame small{font-weight:400;font-size:14px;color:var(--dim);overflow-wrap:anywhere}
+body.tablepage .pcards{display:grid;grid-template-columns:minmax(0,1fr);gap:9px}
+body.tablepage .pempty{min-height:52px;display:grid;place-items:center;border:1px dashed #4a5264;border-radius:12px;color:var(--dim);font-size:15px}
+body.tablepage .pmore{display:flex;flex-wrap:wrap;gap:8px}
+body.tablepage #tabledrawer .pmore button{flex:1 1 130px}
+body.tablepage .pshare summary,body.tablepage .smaps summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-size:15px}
+body.tablepage .pshare label{display:flex;align-items:center;gap:10px;min-height:44px}
+body.tablepage .pshare input{width:22px;height:22px}
+body.tablepage .pfoot{position:sticky;z-index:3;bottom:0;margin-top:auto;display:grid;gap:6px;padding:10px 0 calc(16px + env(safe-area-inset-bottom,0px));background:var(--bg)}
+body.tablepage .pfoot p{font-size:14px;color:var(--dim);text-align:center}
+body.tablepage #tabledrawer .pfoot button{min-height:54px;font-size:18px}
+
+/* the party row ends in Edit */
+body.tablepage #tabledrawer .hparty.hedit{display:flex;flex-wrap:wrap}
+body.tablepage #tabledrawer .hparty.hedit>.mem{flex:1 1 calc(25% - 16px)}
+body.tablepage #tabledrawer .home .hparty.hedit>.mem.add{flex:0 0 48px;padding:2px}
+body.tablepage #tabledrawer .home .hparty.hedit>.mem.add:only-child{flex:1 1 auto}
+
+/* the start screen: Continue's party button, and the screens New game opens over it */
+body.tablepage .startmenu .contbox{display:grid;gap:6px}
+body.tablepage .startmenu button.cont small{overflow-wrap:anywhere}
+body.tablepage #tabledrawer .startmenu button.contparty{justify-content:center;min-height:48px}
+body.tablepage .gflow{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;overflow-y:auto;background:var(--bg);color:var(--ink)}
+body.tablepage .gflow .gfhead{flex:none;display:flex;align-items:center;gap:10px;min-height:56px;padding:0 8px;border-bottom:1px solid var(--line);box-sizing:border-box}
+body.tablepage .gfhead b{display:block;font-size:17px;line-height:21px}
+body.tablepage .gfhead small{display:block;font-size:14px;color:var(--dim)}
+body.tablepage .gfbody{width:100%;max-width:520px;margin:0 auto;box-sizing:border-box;padding:16px;display:grid;gap:12px}
+body.tablepage .gfbody p{margin:0}
+body.tablepage .gfbody small{font-size:14px}
+body.tablepage .gfbody label{display:grid;gap:4px;font-size:14px;color:var(--dim)}
+body.tablepage .gfbody :is(input,select){width:100%;box-sizing:border-box;min-height:48px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:16px system-ui}
+body.tablepage .gflow button{display:flex;align-items:center;justify-content:center;gap:10px;min-height:48px;margin:0;padding:6px 14px;box-sizing:border-box;border-radius:10px;border:1px solid var(--line);background:var(--ctl);color:var(--ink);font:600 16px/1.3 system-ui,sans-serif;cursor:pointer}
+body.tablepage .gflow button.gold{background:var(--gold);border-color:var(--gold);color:var(--dark)}
+body.tablepage .gflow button:disabled{opacity:.5}
+body.tablepage .gflow button.gfchoice{justify-content:flex-start;text-align:left;min-height:72px;gap:14px}
+body.tablepage .gflow button.gfchoice>.ic{color:var(--gold)}
+body.tablepage .gfchoice b{display:block;font-size:17px}
+body.tablepage .gfchoice small{display:block;font-weight:400;font-size:14px;color:var(--dim)}

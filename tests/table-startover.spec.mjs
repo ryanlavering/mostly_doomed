@@ -1,6 +1,6 @@
 // PD-348.6, PD-464: Start over clears map and encounter for everyone, with no question: Undo on the log line brings them back.
 import { test, expect } from './helpers/app.mjs';
-import { openTable, randomIntoParty, createMap, openMore, openSheet, closeSheet } from './helpers/table.mjs';
+import { openTable, randomIntoParty, createMap, openMore, openSheet, closeSheet, justMe } from './helpers/table.mjs';
 
 /** One random character into the party. */
 async function addChar(page) { await randomIntoParty(page); await page.waitForFunction(() => Object.values(window.__pdTable.view().game.cards).some(c => !c.away), null, { timeout: 8000 }); }
@@ -18,7 +18,7 @@ test('DM Start over asks first, Cancel keeps the map, confirm clears it', async 
   await page.setViewportSize({ width: 390, height: 844 });
   await app.open({ query: 'tablenet=loopback&seed=11' });
   await openTable(page);
-  await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
+  await justMe(page);
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
   await createMap(page);
   await page.waitForFunction(() => !!window.__pdTable.view().game.map);
@@ -37,7 +37,7 @@ test('Populate again replaces the hidden monsters and rewards instead of adding 
   await page.setViewportSize({ width: 390, height: 844 });
   await app.open({ query: 'tablenet=loopback&seed=11' });
   await openTable(page);
-  await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
+  await justMe(page);
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
   await addChar(page);
   await createMap(page);
@@ -60,7 +60,7 @@ test('the drawer shows Design until the encounter starts, then Play', async ({ a
   test.setTimeout(90000);
   await app.open({ query: 'tablenet=loopback&seed=11' });
   await openTable(page);
-  await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
+  await justMe(page);
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
   await expect(page.locator('#tabledrawer')).toHaveAttribute('data-mode', 'design');
   await expect(page.locator('#tabledrawer [data-top] .modebadge')).toHaveText('Design');
@@ -76,7 +76,7 @@ test('Start encounter saves the starting state; Start over returns to it; End en
   await page.setViewportSize({ width: 390, height: 844 });
   await app.open({ query: 'tablenet=loopback&seed=11' });
   await openTable(page);
-  await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
+  await justMe(page);
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
   await addChar(page);
   await createMap(page);
@@ -106,7 +106,7 @@ test('Snapshots: take one, move on, restore it after confirming; delete removes 
   await page.setViewportSize({ width: 390, height: 844 });
   await app.open({ query: 'tablenet=loopback&seed=11' });
   await openTable(page);
-  await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
+  await justMe(page);
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
   await addChar(page);
   await createMap(page);
@@ -133,7 +133,7 @@ test('Restore puts a character on this device back to its saved HP', async ({ ap
   await page.setViewportSize({ width: 390, height: 844 });
   await app.open({ query: 'tablenet=loopback&seed=11' });
   await openTable(page);
-  await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
+  await justMe(page);
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
   await addChar(page);
   await createMap(page);
@@ -166,7 +166,7 @@ test('a DM-held seat\'s HP reaches the table when it changes (run-1 F5)', async 
   test.setTimeout(90000);
   await app.open({ query: 'tablenet=loopback&seed=11' });
   await openTable(page);
-  await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
+  await justMe(page);
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
   await randomIntoParty(page);
   const cid = await page.evaluate(() => Object.values(window.__pdTable.view().game.cards)[0].card.cid);
@@ -179,7 +179,7 @@ test('a reload goes back to the play mat with the saved table, and a new table s
   test.setTimeout(90000);
   await app.open({ query: 'tablenet=loopback&seed=11&freshplay' });
   await openTable(page);
-  await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
+  await justMe(page);
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
   await randomIntoParty(page);
   await page.waitForFunction(() => { try { return (JSON.parse(localStorage.getItem('md.game_table/v1')).ops || []).some(o => o.k === 'g/seat' || o.k === 'g/card'); } catch { return false; } }, null, { timeout: 8000 });
@@ -195,7 +195,7 @@ test('a new table does not show the old table\'s map (run-2 R2-4)', async ({ app
   await page.setViewportSize({ width: 390, height: 844 });
   await app.open({ query: 'tablenet=loopback&seed=11' });
   await openTable(page);
-  await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
+  await justMe(page);
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
   await createMap(page);
   await page.waitForFunction(() => !!window.__pdTable.view().game.map);
@@ -210,7 +210,7 @@ test('Start over after Populate brings back the populated monsters and rewards (
   await page.setViewportSize({ width: 390, height: 844 });
   await app.open({ query: 'tablenet=loopback&seed=11' });
   await openTable(page);
-  await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
+  await justMe(page);
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
   await addChar(page);
   await createMap(page);

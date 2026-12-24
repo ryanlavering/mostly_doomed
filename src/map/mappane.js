@@ -53,7 +53,8 @@ const imgs = new Map();
 const hueOf = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) % 360; return `hsl(${h} 50% 50%)`; };
 import { host } from '../table/host.js';
 import { lockBonus, cleanDc, dcAt, lockPart, lockStep, LOCK_STEP_KEY } from '../table/locks.js';
-import { entryPart, MAX_ENTRIES } from './entries.js';
+import { entryPart, MAX_ENTRIES, wayDir } from './entries.js';
+import { drawWay } from './waymark.js';
 import { deadTag } from '../table/dead.js';
 import { openBodies, atBody } from '../table/bodies.js';
 import { bodyRule } from '../table/allow.js';
@@ -437,6 +438,7 @@ function editScroller(cv, m, redo) {
   d.addEventListener('scroll', () => { st.scroll = { l: d.scrollLeft, t: d.scrollTop }; }, { passive: true });
   const set = () => {
     if (!d.isConnected) return; const a = d.getBoundingClientRect(); if (!a.width || !a.height) return;
+    if (st.scroll && st.wide && Math.abs(st.wide - a.width) > 1) st.scroll = null; st.wide = a.width;   // another width (the window, a turned phone): fitted again
     if (st.anchor) { const see = 80, mid = (v, len, room) => len <= room ? Math.max(0, Math.min(room - len, v)) : Math.max(see - len, Math.min(room - see, v));   // where it was; a map that fits moves just far enough to be whole beside the toolbar (PD-460), a larger one is nudged only when it would be out of reach
       st.scroll = { l: P - mid(st.anchor.x - a.left, cv.width, a.width), t: P - mid(st.anchor.y - a.top, cv.height, a.height) }; st.anchor = null; }
     else if (!st.scroll) { const c = Math.max(MINC, Math.min(NORMAL, Math.floor(Math.min(a.width / m.w, a.height / m.h)))); if (c !== st.cell) { st.cell = c; st.autoFit = false; return redo(); }
@@ -506,9 +508,7 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = false }
       if (k === 'D' || k === 'L' || k === 'O') { x.strokeStyle = '#d8b36a'; x.lineWidth = 2; x.strokeRect(i * C + 5, j * C + 5, C - 10, C - 10); x.lineWidth = 1; }
     }
     if (L.sight) for (const c of tintsOf(m)) { x.fillStyle = c; x.fillRect(0, 0, m.w * C, m.h * C); }   // time and weather (PD-450)
-    if (!E && isDM && L.entries) for (const en of m.entries || []) {   // the ways in, by name; only the DM's record has them. PD-461: under the tokens, which used to be written over
-      x.save(); x.font = `700 ${Math.max(10, C * .3)}px system-ui`; x.textAlign = 'center'; x.textBaseline = 'bottom'; const w = x.measureText(en.name).width / 2 + 2, cx = Math.max(w, Math.min(cv.width - w, (en.x + .5) * C)), cy = (en.y + 1) * C - 2;
-      x.lineWidth = 3; x.strokeStyle = '#000'; x.strokeText(en.name, cx, cy); x.fillStyle = '#9ff0b0'; x.fillText(en.name, cx, cy); x.restore(); }
+    if (!E && isDM && L.entries) for (const en of m.entries || []) drawWay(x, en, wayDir(m, en), C, cv.width, cv.height);   // the ways in and out, by name; only the DM's record has them. PD-461: under the tokens
     if (st.from && painter()) { x.fillStyle = '#ffd16699'; for (const p of shapeSet()) x.fillRect(p.x * C + 2, p.y * C + 2, C - 4, C - 4); }
     if (st.sel && st.dest && st.dest.path) { x.fillStyle = '#7cc4ff66'; for (const p of st.dest.path) x.fillRect(p.x * C + 3, p.y * C + 3, C - 6, C - 6); }
     for (const l of L.rewards ? g.loot || [] : []) { const cx = l.x * C + C / 2, cy = l.y * C + C / 2; x.save(); x.fillStyle = l.kind === 'npc' ? '#9ad1ff' : '#ffd166'; x.strokeStyle = '#000'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(cx, cy - C * .32); x.lineTo(cx + C * .28, cy); x.lineTo(cx, cy + C * .32); x.lineTo(cx - C * .28, cy); x.closePath(); x.fill(); x.stroke(); x.fillStyle = '#000'; x.font = `700 ${C * .3}px system-ui`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(l.kind === 'npc' ? 'N' : '$', cx, cy); x.restore(); }

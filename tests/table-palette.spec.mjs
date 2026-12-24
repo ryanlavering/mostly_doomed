@@ -1,6 +1,6 @@
 // PD-413: the palette shows what a character can do now, in one place, with its cost; what cannot be done says why; and the last few actions, people's own included, are in the event list.
 import { test, expect } from './helpers/app.mjs';
-import { openTable, randomIntoParty, createMap, closeSheet } from './helpers/table.mjs';
+import { openTable, randomIntoParty, createMap, closeSheet, justMe } from './helpers/table.mjs';
 import { legalActions, likeliest } from '../src/table/palette.js';
 import { game } from '../src/table/pd-game.js';
 import { encode, makeMap, setKind } from '../src/map/grid.js';
@@ -41,7 +41,7 @@ test('@quick people\'s own moves, Dash, Disengage and a potion are told; steps i
 test('on a phone: three likeliest, More with reasons, a potion through it, Dash through it, and the longer event list', async ({ app, page }) => {
   test.setTimeout(90000); await page.setViewportSize({ width: 390, height: 844 }); await app.open({ query: 'tablenet=loopback&seed=11' });
   await page.evaluate(() => { localStorage.setItem('md.table.newbot', '0'); localStorage.setItem('md.table.automon', '0'); });
-  await openTable(page); await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
+  await openTable(page); await justMe(page);
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 }); await randomIntoParty(page);
   await createMap(page); await page.waitForFunction(() => !!window.__pdTable.view().game.map);
   const cid = await page.evaluate(() => Object.values(window.__pdTable.view().game.cards).find(c => !c.away).card.cid);

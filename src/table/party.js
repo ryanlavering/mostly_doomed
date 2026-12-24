@@ -1,7 +1,7 @@
 /* PD-451: the party for a "Just me" table (docs/design/solo-adventure.md): tick bag characters, fill up to four with temporary ones, and keep the survivors.
    A temporary character is an ordinary sheet in the bag's store with `temporary: {room, at, since}`, so it plays, saves and reloads like any other; the bag's own lists and files leave it out.
    Nothing here is shared game state: who is temporary is this device's business alone. `since` is the table's fight count when it joined or was last dealt with: a later fight that is over offers the survivors card. */
-import { passivePerception, speedOf, initiativeBonus, deathOf, levelOf, levelUpReady } from '../characters.js';
+import { SHEETS, DEFAULT_RULES, passivePerception, speedOf, initiativeBonus, deathOf, levelOf, levelUpReady } from '../characters.js';
 import { acOf } from '../armor.js';
 import { publicCard } from './project.js';
 import { initials } from './initials.js';
@@ -75,9 +75,10 @@ async function fill(t, size, rng) {
   const g = t.view().game, here = Object.values(g.cards).filter(c => !c.away && !isGone(g, 'c:' + c.card.cid));
   const sheets = here.map(c => chars().find(x => x.id === c.card.cid)).filter(x => !x || !deathOf(x).dead);
   const level = partyLevel(here.map(c => (chars().find(x => x.id === c.card.cid) ? levelOf(chars().find(x => x.id === c.card.cid)) : c.card.level) || 1));
-  const made = [];
-  for (const cls of pickClasses(here.map(c => c.card.cls), size - sheets.length, rng)) {
-    const id = await pd.randomCharacter({ class: cls, level, temporary: { room, at: Date.now(), since: g.combats | 0 } });
+  const made = [], system = g.rules || DEFAULT_RULES, known = Object.keys((SHEETS[system] || {}).classes || {});
+  for (const want of pickClasses(here.map(c => c.card.cls), size - sheets.length, rng)) {
+    const cls = !known.length || known.includes(want) ? want : known[Math.floor(rng() * known.length)];   // a class the table's rules do not have
+    const id = await pd.randomCharacter({ system, class: cls, level, temporary: { room, at: Date.now(), since: g.combats | 0 } });
     seatCharacter(t, chars().find(c => c.id === id)); made.push(id);
   }
   pd.save(); t.emit('state'); return made;

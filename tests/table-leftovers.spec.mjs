@@ -3,7 +3,7 @@ import { test, expect } from './helpers/app.mjs';
 import { game } from '../src/table/pd-game.js';
 import { encode, makeMap } from '../src/map/grid.js';
 import { doorInWay } from '../src/map/path.js';
-import { openTable, openSheet, closeSheet } from './helpers/table.mjs';
+import { openTable, openSheet, closeSheet, justMe } from './helpers/table.mjs';
 
 let n = 0; const red = (g, k, d = {}, a = 'dm') => game.reduce(g, { k, d, a, s: ++n }, { host: 'dm', isActive: () => true });
 /** A wall at x = 5 with one door in it at 5,1. */
@@ -22,7 +22,7 @@ test('@quick in a fight the outcome at a door is in the event list', () => {
 });
 test('Just me shows no invite address; dismissing XP and leaving a captive behind ask first', async ({ app, page }) => {
   await app.open({ query: 'tablenet=loopback' }); await openTable(page); await expect(page.locator('#tabledrawer .lanbox')).toBeVisible();
-  await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click(); await page.waitForFunction(() => window.__pdTable.view().ready); await expect(page.locator('#tabledrawer .lanbox')).toBeHidden();
+  await justMe(page); await page.waitForFunction(() => window.__pdTable.view().ready); await expect(page.locator('#tabledrawer .lanbox')).toBeHidden();
   await page.evaluate(enc => { const t = window.__pdTable; localStorage.setItem('md.table.automon', '0'); t.submit('g/map', { enc, label: 'T' }); t.submit('g/seat', { bot: false, card: { cid: 'a', name: 'Vex', hp: { cur: 9, max: 9 }, speed: 30, ac: 10 } }); t.submit('g/place', { key: 'c:a', x: 1, y: 1 }); t.submit('g/place', { key: 'm:Orc 1', x: 6, y: 1 }); t.submit('g/loot', { id: 'cap', x: 9, y: 3, kind: 'npc', label: 'Old Bram (bound captive)' }); t.submit('g/enc', {}); t.submit('g/init', { rolls: [{ key: 'm:Orc 1', total: 20 }, { key: 'c:a', total: 5 }] }); t.submit('g/down', { key: 'm:Orc 1' }); }, encode(makeMap(12, 6)));
   await page.locator('#tabledrawer [data-now]').getByRole('button', { name: 'Wrap up', exact: true }).click();   // PD-465
   const xp = page.locator('#tabledrawer [data-key="xp"]'); await xp.getByRole('button', { name: 'Dismiss' }).click(); await xp.getByRole('button', { name: 'Give no XP?' }).click(); await expect(xp).toHaveCount(0); await closeSheet(page);

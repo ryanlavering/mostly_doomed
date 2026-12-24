@@ -7,7 +7,7 @@ import { cleanAllow } from '../src/table/allow.js';
 import { capture, restoreOp } from '../src/table/snapshot.js';
 import { makeMap, encode } from '../src/map/grid.js';
 import { PACK_SRD51 as P } from '../src/pack-srd51.js';
-import { openTable, twoPlayers, until, createMap, openSheet, closeSheet, fullAuto, randomIntoParty } from './helpers/table.mjs';
+import { openTable, twoPlayers, until, createMap, openSheet, closeSheet, fullAuto, randomIntoParty, justMe } from './helpers/table.mjs';
 
 const seeded = n => () => ((n = (n * 1103515245 + 12345) % 2147483648) / 2147483648);
 const mon = name => P.monsters.find(m => m.name === name);
@@ -107,7 +107,7 @@ test('PD-469 a player searches on a phone: the DM is asked, nothing is known bef
 test('PD-469 solo: after a fight the bots walk to the bodies and search them, then nothing is left', async ({ app, page }) => {
   test.setTimeout(120000); await page.setViewportSize({ width: 1280, height: 800 }); await app.open({ query: 'tablenet=loopback&seed=11' });
   await page.evaluate(() => { localStorage.setItem('md.table.newbot', '1'); });
-  await openTable(page); await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
+  await openTable(page); await justMe(page);
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 }); await fullAuto(page); await randomIntoParty(page);
   await createMap(page); await page.waitForFunction(() => !!window.__pdTable.view().game.map);
   const cid = await page.evaluate(() => Object.values(window.__pdTable.view().game.cards).find(c => !c.away).card.cid);
@@ -121,7 +121,7 @@ test('PD-469 solo: after a fight the bots walk to the bodies and search them, th
 test('PD-469 on the turn it fell: a body under the token, the action is used, once through a reload; Undo gives it back and it holds the same', async ({ app, page }) => {
   test.setTimeout(150000); await page.setViewportSize({ width: 1280, height: 800 }); await app.open({ query: 'tablenet=loopback&seed=11&freshplay' });
   await page.evaluate(() => { localStorage.setItem('md.table.newbot', '0'); localStorage.setItem('md.table.automon', '0'); });
-  await openTable(page); await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
+  await openTable(page); await justMe(page);
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 }); await fullAuto(page); await randomIntoParty(page);
   await createMap(page); await page.waitForFunction(() => !!window.__pdTable.view().game.map);
   const cid = await page.evaluate(() => Object.values(window.__pdTable.view().game.cards).find(c => !c.away).card.cid);

@@ -54,5 +54,7 @@ export function setLock({ m, change }, at, text) {
 export function waysSheet(ctx) {
   const { $, m, change } = ctx, list = m.entries || [];
   return { title: 'Ways in and out', body: list.length ? list.map((e, i) => $('div', { class: 'row' }, $('b', {}, String(i + 1)), $('input', { type: 'text', maxlength: '30', 'aria-label': `Name of way ${i + 1}`, 'data-keep': 'way:' + e.x + ',' + e.y, value: e.name, onchange: ev => change(() => { m.entries = list.map((q, j) => j === i ? { ...q, name: ev.target.value.trim().slice(0, 30) || `Way ${i + 1}` } : q); }) }),
+    $('select', { 'aria-label': `Way ${i + 1} leads`, onchange: ev => { const v = ev.target.value; change(() => { m.entries = list.map((q, j) => { if (j !== i) return q; const { dir, ...rest } = q; return v ? { ...rest, dir: v } : rest; }); }); } },
+      ...[['', 'Off the map'], ['up', 'Up'], ['down', 'Down']].map(([v, n]) => $('option', { value: v, ...((e.dir || '') === v ? { selected: '' } : {}) }, n))),
     $('button', { 'aria-label': `Remove way ${i + 1}`, onclick: () => change(() => { m.entries = list.filter((_, j) => j !== i); }) }, 'Remove'))) : [$('p', { class: 'muted' }, 'None yet. Tap a floor square to add one.')] };
 }

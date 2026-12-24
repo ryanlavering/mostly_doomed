@@ -11,7 +11,7 @@ const enc = encode({ w: 12, h: 8, cells: Array.from({ length: 96 }, () => 'o') }
 const start = g => { for (const [key, x] of [['c:a', 1], ['c:b', 2], ['m:Orc 1', 3], ['m:Orc 2', 9]]) g = red(g, 'g/place', { key, x, y: 1 }); g = red(g, 'g/enc', {}); return red(g, 'g/init', { rolls: ['c:a', 'm:Orc 1', 'c:b', 'm:Orc 2'].map((key, i) => ({ key, total: 20 - i })) }); };
 /** A fight in full swing: something in every field that play can fill. */
 function busy() {
-  let g = { ...game.init(), dm: 'dm' }; g = red(g, 'g/map', { enc, label: 'One' });
+  let g = { ...game.init(), dm: 'dm' }; g = red(g, 'g/rules', { id: '5e' }); g = red(g, 'g/map', { enc, label: 'One' });
   for (const cid of ['a', 'b']) g = red(g, 'g/seat', { bot: false, card: { cid, name: cid.toUpperCase(), hp: { cur: 9, max: 9 }, speed: 30 } });
   g = start(g); g = red(g, 'g/loot', { id: 'gem', x: 1, y: 2, label: 'a gem' }); g = red(g, 'g/take', { id: 'gem', key: 'c:a' }); g = red(g, 'g/loot', { id: 'cup', x: 6, y: 6, label: 'a cup' });
   g = red(g, 'g/allowset', { res: 'all' }); g = red(g, 'g/res', { kind: 'attack', key: 'c:a', target: 'm:Orc 1', total: 15, hit: true, n: 4 }); g = { ...g, decl: [{ id: 'p:1', a: 'p', key: 'c:a', type: 'move', text: 'x', st: 'ask' }] };
@@ -22,8 +22,8 @@ function busy() {
 // what a field does when the next fight starts, and when the party leaves for another map: 'new' = starts empty, 'keep' = goes along
 const POLICY = {
   use: ['new', 'any'], reacted: ['new', 'any'], oa: ['new', 'new'], pos: ['keep', 'new'], enc: ['new', 'new'], map: ['keep', 'new'], tpl: ['any', 'new'], dying: ['keep', 'new'], elog: ['any', 'new'], events: ['any', 'any'], dlog: ['any', 'new'], exams: ['any', 'new'], tries: ['any', 'new'], npcs: ['any', 'new'],
-  cards: ['keep', 'keep'], dm: ['keep', 'keep'], found: ['keep', 'keep'], mode: ['keep', 'keep'], fx: ['keep', 'keep'], hits: ['any', 'any'], feed: ['keep', 'keep'], tokens: ['keep', 'keep'], pool: ['keep', 'keep'], award: ['any', 'any'], fights: ['any', 'any'], combats: ['any', 'any'],
-  bodies: ['keep', 'new'], loot: ['keep', 'any'], proj: ['any', 'any'], projV: ['any', 'any'], reqs: ['any', 'any'], claims: ['any', 'any'], released: ['any', 'any'], dreq: ['any', 'any'], rest: ['any', 'any'], vote: ['any', 'any'], halt: ['any', 'any'], hands: ['any', 'any'], quiet: ['any', 'any'], restored: ['any', 'any'],
+  rules: ['keep', 'keep'], cards: ['keep', 'keep'], dm: ['keep', 'keep'], found: ['keep', 'keep'], mode: ['keep', 'keep'], fx: ['keep', 'keep'], hits: ['any', 'any'], feed: ['keep', 'keep'], tokens: ['keep', 'keep'], pool: ['keep', 'keep'], award: ['any', 'any'], fights: ['any', 'any'], combats: ['any', 'any'],
+  bodies: ['keep', 'new'], loot: ['keep', 'any'], proj: ['any', 'any'], projV: ['any', 'any'], reqs: ['any', 'any'], claims: ['any', 'any'], released: ['any', 'any'], dreq: ['any', 'any'], rest: ['any', 'any'], clock: ['any', 'keep'], vote: ['any', 'any'], halt: ['any', 'any'], hands: ['any', 'any'], quiet: ['any', 'any'], restored: ['any', 'any'],
   walks: ['any', 'any'], strikes: ['any', 'any'],   // PD-455: only for drawing; a device plays each once
   allow: ['keep', 'keep'], decl: ['new', 'new'], res: ['new', 'new'],
   step: ['new', 'new'], undone: ['any', 'any'],   // PD-464: the Undo; a new fight or map drops the step

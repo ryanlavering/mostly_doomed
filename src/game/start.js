@@ -1,32 +1,80 @@
-// The start screen of play.html (PD-476) and the way back to it: Continue, Just me, New table, Join a table, Characters. The table pane says when it shows and does what is chosen.
+// The start screen (PD-476) and New game's first step: Continue, New game, Join a game, Characters. The table pane says when it shows; gameflow.js does what is chosen.
 import { el, button, icon, iconed } from './icons.js';
 import { startPicture } from './mapart.js';
+import { charCard } from './charcard.js';
 
-/** `api` (from the pane): {cont(), solo(), host(), join(), lan: {needed, get(), set(v)}, sheet()}. Returns {el, menu, sync({table, drawer, on})}. */
+/** `api` (from the pane): {back(), flow, join(), lan: {needed, hint, get(), set(v)}}. Returns {el, menu, sync({table, drawer, on}), who(), newGame()}. */
 export function makeStart({ name, characters }) {
   return api => {
-    const root = el('div', 'startscreen'), hero = el('div', 'hero'), stack = el('div', 'startstack'), menu = el('div', 'startmenu');
+    const flow = api.flow, root = el('div', 'startscreen'), hero = el('div', 'hero'), stack = el('div', 'startstack'), menu = el('div', 'startmenu');
     hero.innerHTML = startPicture();
     const choice = (label, sub, glyph, fn, cls = '') => { const b = iconed(button(cls, null, fn), glyph, 25); b.dataset.start = label; const t = el('span', 'lbl'); t.append(el('b', '', label)); if (sub) t.append(el('small', '', sub)); b.append(t); return b; };
-    const cont = button('gold cont', null, () => api.cont()); cont.dataset.start = 'Continue'; { const t = el('span', 'lbl'); t.append(el('b'), el('small')); cont.append(t); iconed(cont, 'sword', 26); cont.append(cont.firstChild); } cont.hidden = true;
+    const contbox = el('div', 'contbox'), cont = button('gold cont', null, () => flow.resume(false)); cont.dataset.start = 'Continue';
+    { const t = el('span', 'lbl'); t.append(el('b'), el('small', 'where'), el('small', 'names')); cont.append(t); iconed(cont, 'sword', 26); cont.append(cont.firstChild); }
+    const contParty = button('contparty', 'Edit party', () => flow.resume(true)); contParty.dataset.start = 'Edit party';
+    contbox.append(cont, contParty); contbox.hidden = true;
 
-    /* a new table needs a name, and on localhost the address its invites point at */
-    const newTable = () => {
-      let kept = ''; try { kept = localStorage.getItem('game_table/name') || ''; } catch {}
-      const back = el('div', 'askback'), box = el('form', 'askbox'); box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'New table');
-      const field = (label, input) => { const l = el('label', '', label); l.append(input); return l; };
-      const who = el('input'); who.type = 'text'; who.maxLength = 24; who.value = kept; who.autocomplete = 'nickname'; who.placeholder = 'Your name';
-      box.append(el('h2', '', 'New table'), field('Your name', who));
-      if (api.lan.needed) { const lan = el('input'); lan.type = 'text'; lan.value = api.lan.get(); lan.placeholder = api.lan.hint; lan.onchange = () => api.lan.set(lan.value.trim()); lan.setAttribute('aria-label', 'LAN address for invite links');
-        const l = field('Address for invites', lan); l.append(el('small', '', `This page is on localhost. Other devices need your computer's LAN address, for example ${api.lan.hint}.`)); box.append(l); }
-      const row = el('div', 'askrow2'), go = button('gold', 'Start table'); go.type = 'submit';
-      const close = () => back.remove();
-      row.append(button('', 'Cancel', close), go); box.append(row); back.append(box);
-      box.onsubmit = e => { e.preventDefault(); close(); api.host(who.value.trim()); };
-      back.onkeydown = e => { if (e.key === 'Escape') close(); };
-      root.append(back); who.focus();
+    /* ---- the screens over the start screen ---- */
+    let over = null;
+    const close = () => { if (over) over.remove(); over = null; };
+    const screen = (title, sub) => {
+      close(); over = el('div', 'gflow'); over.setAttribute('role', 'dialog'); over.setAttribute('aria-label', title);
+      const head = el('div', 'gfhead'), b = button('', '‹ Back', close), t = el('div'); t.append(el('b', '', title)); if (sub) t.append(el('small', '', sub));
+      head.append(b, t); const body = el('div', 'gfbody'); over.append(head, body); over.onkeydown = e => { if (e.key === 'Escape') close(); }; root.append(over); b.focus(); return body;
     };
-    menu.append(cont, choice('Just me', 'Bots play whoever you do not', 'one', () => api.solo()), choice('New table', 'Invite others with a link or a code', 'many', newTable), choice('Join a table', 'Paste or scan an invite', 'door', () => api.join()),
+    /* step 1. The rules are chosen here, when there is more than one set of them */
+    let chosen = '';
+    function who(asked = false) {
+      const body = screen('Who plays?', 'New game, step 1 of 3'), rules = flow.rules(), info = flow.game(), friends = (info && info.dm && info.friends) || [];
+      if (!rules.list.some(r => r.id === chosen)) chosen = rules.last;
+      const say = el('p', 'preason'); say.setAttribute('role', 'alert'); say.hidden = true;
+      const go = async (mode, name_) => { const all = [...body.querySelectorAll('button')]; for (const b of all) b.disabled = true; if (await flow.begin(mode, name_, chosen)) return close(); for (const b of all) b.disabled = false; say.textContent = 'That did not work. Try again.'; say.hidden = false; };
+      const big = (label, sub, glyph, fn) => { const b = iconed(button('gfchoice', null, fn), glyph, 28); b.dataset.who = label; const t = el('span'); t.append(el('b', '', label), el('small', '', sub)); b.append(t); return b; };
+      if (rules.list.length > 1) {
+        const pick = el('select'); for (const r of rules.list) pick.append(new Option(r.name, r.id)); pick.value = chosen; pick.onchange = () => { chosen = pick.value; };
+        const l = el('label', '', 'Rules'); l.append(pick); body.append(l);
+      }
+      body.append(big('Just me', friends.length ? `Bots play whoever you do not. The game of ${friends.join(', ')} ends.` : 'Bots play whoever you do not', 'one', () => go('solo')),
+        big('With friends', friends.length ? `${friends.join(', ')} stay${friends.length > 1 ? '' : 's'} at the table` : 'Invite others with a link or a code', 'many', () => friends.length ? go('friends') : who(true)), say);
+      if (!asked) return;
+      let kept = ''; try { kept = localStorage.getItem('game_table/name') || ''; } catch {}
+      const form = el('form', 'gfbody'); form.style.padding = '0';
+      const field = (label, input) => { const l = el('label', '', label); l.append(input); return l; };
+      const nm = el('input'); nm.type = 'text'; nm.maxLength = 24; nm.value = kept; nm.autocomplete = 'nickname'; nm.placeholder = 'Your name';
+      form.append(field('Your name', nm));
+      if (api.lan.needed) {
+        const lan = el('input'); lan.type = 'text'; lan.value = api.lan.get(); lan.placeholder = api.lan.hint; lan.onchange = () => api.lan.set(lan.value.trim()); lan.setAttribute('aria-label', 'LAN address for invite links');
+        const l = field('Address for invites', lan); l.append(el('small', '', `This page is on localhost. Other devices need your computer's LAN address, for example ${api.lan.hint}.`)); form.append(l);
+      }
+      const send = button('gold', 'Next: invite friends'); send.type = 'submit'; form.append(send);
+      form.onsubmit = e => { e.preventDefault(); try { localStorage.setItem('game_table/name', nm.value.trim()); } catch {} go('friends', nm.value.trim()); };
+      body.append(form); nm.focus();
+    }
+    /* a game is stored: say what ends, and offer to keep the temporary heroes first */
+    function ending(joining, then) {
+      const info = flow.game(); if (!info) return then();
+      const what = info.place || info.title, body = screen(joining ? 'Join another game?' : 'Start a new game?', '');
+      const p = el('p', '', info.dm ? `This ends ${what}. Your characters are kept${info.friends.length ? '' : ', and rest before the next game'}.` : `This leaves ${what}. Your characters are kept.`); p.dataset.ends = '';
+      body.append(p);
+      if (info.dm && info.friends.length) body.append(el('p', 'preason', `At the table: ${info.friends.join(', ')}.`));
+      const stay = button('', 'Keep playing', () => { close(); flow.resume(false); });
+      const go = button('gold', !info.dm ? (joining ? 'Leave and join' : 'Leave and start new') : joining ? 'End it and join' : 'End it and start new', () => survivors(then));
+      body.append(stay, go);
+    }
+    function survivors(then) {
+      const list = flow.survivors(); if (!list.length) return then();
+      const body = screen('Keep any of these?', 'Temporary heroes still standing');
+      body.append(el('p', '', 'Keep puts a hero in My characters. The others are gone with this game.'));
+      for (const c of list) {
+        const card = charCard(c, { size: 'small', actions: [{ label: 'Keep', onclick: () => { if (flow.keep(c.id)) { const b = card.querySelector('.chc-acts button'); b.textContent = 'Kept'; b.disabled = true; } } }] });
+        body.append(card);
+      }
+      const on = button('gold', 'Continue', then); on.dataset.kept = ''; body.append(on);
+    }
+    const newGame = () => { const info = flow.game(); if (info && !info.setting) ending(false, () => who()); else who(); };
+    const join = () => { const go = async () => { close(); await flow.end(); api.join(); }; if (flow.game()) ending(true, go); else go(); };
+
+    menu.append(contbox, choice('New game', 'Choose who plays, the party and the place', 'plus', newGame), choice('Join a game', 'Paste or scan an invite', 'door', join),
       choice('Characters', '', 'book', characters, 'wide'));
     stack.append(el('h1', 'gothic', name), menu); root.append(hero, stack);
 
@@ -34,18 +82,20 @@ export function makeStart({ name, characters }) {
     const brand = button('hbrand', null, () => api.back()); brand.setAttribute('aria-label', `${name}: back to the start screen`); brand.append(el('b', 'gothic', name), el('span'));
     brand.insertAdjacentHTML('afterbegin', icon('back', 20));
 
+    const put = (n, t) => { if (n.textContent !== t) n.textContent = t; };
     function sync({ table, drawer, on }) {
       const home = drawer.querySelector('.home');
-      if (home) { if (brand.parentNode !== home) home.append(brand); const map = table.view().game.map; const t = (map && map.label) || ''; if (brand.lastChild.textContent !== t) brand.lastChild.textContent = t; }
-      if (!on) return;
+      if (home) { if (brand.parentNode !== home) home.append(brand); const map = table.view().game.map; put(brand.lastChild, (map && map.label) || ''); }
+      if (!on) { close(); return; }
       /* what the table's own top line says, so nothing is told here that the table hides */
-      const stored = table.active; cont.hidden = !stored;
-      if (!stored) return;
-      const v = table.view(), g = v.ready ? v.game : null, turn = drawer.querySelector('.hturn > b'), round = g && g.enc && g.enc.phase === 'combat' && !g.enc.defeat ? g.enc.round : 0;
-      const title = 'Continue: ' + ((g && g.map && g.map.label) || 'your table');
-      const sub = !g ? 'Waiting for the others' : !g.map ? 'Setting the scene' : [round ? `Round ${round}` : '', turn ? turn.textContent : ''].filter(Boolean).join(', ');
-      const t = cont.querySelector('b'), s = cont.querySelector('small'); if (t.textContent !== title) t.textContent = title; if (s.textContent !== sub) s.textContent = sub;
+      const info = flow.game(); contbox.hidden = !info;
+      if (!info) return;
+      const turn = drawer.querySelector('.hturn > b');
+      put(cont.querySelector('b'), 'Continue: ' + (info.place || 'your table'));
+      put(cont.querySelector('.where'), !info.ready ? 'Waiting for the others' : !info.place ? 'Setting the scene' : [info.round ? `Round ${info.round}` : '', turn ? turn.textContent : ''].filter(Boolean).join(', '));
+      put(cont.querySelector('.names'), info.party.join(', '));
+      contParty.hidden = !info.ready;
     }
-    return { el: root, menu, sync };
+    return { el: root, menu, sync, who: () => who(), newGame };
   };
 }

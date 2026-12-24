@@ -4,6 +4,7 @@ import { generate, generateTries, check, reach, PLACES, LAYOUTS, builderOf } fro
 import { sampleMap, sampleExport } from '../src/map/samples.js';
 import { decode, encode, KINDS } from '../src/map/grid.js';
 import { distances, startSpots } from '../src/map/scene.js';
+import { wayDir } from '../src/map/entries.js';
 
 const SIZES = [[24, 18], [16, 16], [40, 30], [30, 16], [16, 30]], SEEDS = 240;
 
@@ -29,6 +30,13 @@ for (const place of PLACES) {
       if (startSpots(m, [1, 2, 3, 4, 5, 6], [e.x, e.y]).length < 6) bad.push(at + ': no room for six');
       if ([...distances(m, e)].filter(([i, n]) => n >= 6 && m.cells[i] === 'o').length < 12) bad.push(at + ': no room for monsters');
       if (m.cells.filter(k => k === 'h' || k === 't').length < 6) bad.push(at + ': no cover');
+      const o = m.entries[1];   // and a way out: across the map, by the edge, on open floor the party can walk to and stand on
+      if (m.entries.length !== 2 || !o || o.name === e.name) bad.push(at + ': not two ways, each with its own name');
+      else {
+        if (Math.min(o.x, o.y, w - 1 - o.x, h - 1 - o.y) > 1 || m.cells[o.y * w + o.x] !== 'o' || !got.has(o.y * w + o.x)) bad.push(at + ': way out not on open floor by the edge');
+        if (Math.max(Math.abs(o.x - e.x), Math.abs(o.y - e.y)) < 8) bad.push(at + ': way out too near');
+        if (startSpots(m, [1, 2, 3, 4, 5, 6], [o.x, o.y]).length < 6) bad.push(at + ': no room for six at the way out');
+      }
       if (m.w !== w || m.h !== h || m.cells.length !== w * h || m.cells.some(k => !KINDS.includes(k))) bad.push(at + ': bad size or cells');
       if (builderOf(place) !== 'open' && m.cells.some((k, i) => k !== 's' && (i < w || i >= w * (h - 1) || i % w === 0 || i % w === w - 1))) bad.push(at + ': open border');
     }
@@ -55,4 +63,15 @@ test('@quick a secret door is a shortcut, never the only way', () => {
   let n = 0;
   for (let seed = 1; seed <= 60; seed++) { const m = generate({ place: 'crypt', layout: 'maze-of-rooms', seed }); for (const c of m.secret) { n++; const [x, y] = c.split(',').map(Number); expect(m.cells[y * m.w + x]).toBe('D'); } }
   expect(n).toBeGreaterThan(5);
+});
+
+test('@quick a map can be made to be entered from a given side, or by stairs from above or below', () => {
+  const bad = [];
+  for (const place of PLACES) for (const layout of LAYOUTS) for (const arrive of ['n', 's', 'e', 'w', 'up', 'down']) for (let seed = 1; seed <= 6; seed++) {
+    const m = generate({ place, layout, seed, arrive }), at = `${place} ${layout} ${arrive} ${seed}`, dir = wayDir(m, m.entries[0]);
+    if (check(m)) bad.push(at + ': ' + check(m));
+    if (arrive === 'up' && builderOf(place) === 'open' ? dir.length > 1 : dir !== arrive) bad.push(`${at}: arrives by ${m.entries[0].name}, ${dir}`);
+    if (m.entries[0].name === m.entries[1].name) bad.push(at + ': two ways of one name');
+  }
+  expect(bad.slice(0, 8)).toEqual([]);
 });

@@ -46,7 +46,8 @@ const dice = { room: null, last: null };
 /** What was rolled, over whoever rolled it: a die-shaped badge from the public events (attack: the total to hit; a check, a save against death, a roll from the sheet). A roller out of this viewer's sight shows none. */
 export function rollBadges(events, last) {
   const at = events.findIndex(e => e.id === last), fresh = last === null || (at < 0 && last !== '') ? [] : events.slice(at + 1);
-  return fresh.map(e => { const n = ['roll', 'check', 'dsave'].includes(e.k) ? e.n : e.d; return e.a && Number.isInteger(n) ? { key: e.a, n, crit: e.k === 'crit' } : null; }).filter(Boolean);
+  return fresh.map(e => { if (e.k === 'save' || e.k === 'burn') return null;   // that roll is the target's, and `a` is the caster
+    const n = ['roll', 'check', 'dsave'].includes(e.k) ? e.n : e.d; return e.a && Number.isInteger(n) ? { key: e.a, n, crit: e.k === 'crit' } : null; }).filter(Boolean);
 }
 export function showDice(t, g, all) {
   const r = roomOf(t), ev = g.events || []; if (dice.room !== r) { dice.room = r; dice.last = null; }

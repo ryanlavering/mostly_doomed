@@ -9,6 +9,7 @@ import { hpControl, hpOf, hpBar } from './hppane.js';
 import { healNow, rollDice, entryOf } from './botrun.js';
 import { askCheck } from './triespane.js';
 import { askFirst, offWhy } from './allowpane.js';
+import { toughNow } from './tough.js';
 import { ruleOf, bodyRule } from './allow.js';
 import { stanceWords, stanceOf } from './stance.js';
 import { TABLE_CONDS, marksOn } from './conds.js';
@@ -63,10 +64,10 @@ export function populate(t, g, pd, rng = Math.random, scene = null) {   // scene
   const real = realMap(t), map = real && real.w === g.map.w && real.h === g.map.h ? real : g.map;   // the published map hides rock and floor alike under the fog: rewards and monsters landed in rock (run 11 friction 035)
   const start = fits(map, mid.x, mid.y, 1) ? mid : (({ x, y }) => ({ x, y }))(g.pos[party[0]]);   // the middle of a party spread round a corner can be a wall
   { const rows0 = (pd.bag.init && pd.bag.init.rows) || []; if (gone.length && pd.bag.init) pd.bag.init.rows = rows0.filter(r => !gone.some(n => r.name === n)); }
-  const taken = Object.values(g.pos), top = Math.max(...lv) + 1, laid = scene && layScene(map, start, poolFor(pd.monsterPool(), entryFor('place', scene).id, m => xpOf(m.cr) >= 25 && crNum(m.cr) <= top), lv, rng, entryFor('trouble', scene).id, { taken, avoid: recent });
-  const picks = laid ? laid.picks : pickMonsters(pd.monsterPool().filter(landBound), lv, rng, { avoid: recent });
-  const spots = laid ? laid.spots : place(map, picks.map(m => ({ sz: SIZE[m.size] || 1 })), start, rng, { taken }), counts = {}, rows = [], hidden = [];
-  recent.push(...picks.map(m => m.name)); recent.splice(0, Math.max(0, recent.length - 6));
+  const taken = Object.values(g.pos), top = Math.max(...lv) + 1, laid = scene && layScene(map, start, poolFor(pd.monsterPool(), entryFor('place', scene).id, m => xpOf(m.cr) >= 25 && crNum(m.cr) <= top), lv, rng, entryFor('trouble', scene).id, { taken, avoid: recent, tough: toughNow() });
+  const picks = laid ? laid.picks : pickMonsters(pd.monsterPool().filter(landBound), lv, rng, { avoid: recent, share: toughNow() });
+  const spots = laid ? laid.spots : place(map, picks.map(m => ({ sz: SIZE[m.size] || 1 })), start, rng, { taken, together: true }), counts = {}, rows = [], hidden = [];
+  recent.push(...new Set(picks.map(m => m.name))); recent.splice(0, Math.max(0, recent.length - 6));
   const inUse = namesInUse(g, pd.bag.init && pd.bag.init.rows);   // a Goblin 1 the DM placed by hand keeps its name to itself
   picks.forEach((m, i) => { if (!spots[i]) return; counts[m.name] = (counts[m.name] || 0) + 1; const name = nextName(m.name, [...inUse, ...rows.map(r => r.name)]); hidden.push({ key: 'm:' + name, x: spots[i].x, y: spots[i].y, sz: SIZE[m.size] || 1 }); rows.push({ name, total: 0, kind: 'npc', ac: m.ac, hp: { cur: m.hp, max: m.hp } }); });
   const init = pd.bag.init || (pd.bag.init = { round: 1, turn: 0, rows: [] }); init.rows = [...(init.rows || []), ...rows]; try { pd.save(); } catch {}

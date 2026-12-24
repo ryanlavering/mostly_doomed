@@ -5,6 +5,26 @@ import { BAG_KEY } from '../bagsync.js';
 import { emptyBag, uniqueId, uniqueName } from '../bagcore.js';
 import { DEFAULT_RULES } from '../rulesets/default.js';
 
+/* The published site patches Storage so that 'prettydice*' means this game's own copy (scripts/pages-head.py). Pretty Dice's real keys
+   are read as properties of the storage, which the patch does not touch. */
+const real = (storage, key) => Object.prototype.hasOwnProperty.call(storage, key) ? storage[key] : storage.getItem(key);
+
+/* What the page published before this repository stored: the same names as the game's then, under the site's prefix. */
+const BEFORE = 'md@main:';
+const RENAMED = { 'prettydice.bag.v1': BAG_KEY, 'prettydice.character': 'mostlydoomed.character', 'prettydice.packs': 'mostlydoomed.packs', 'prettydice.sheetFolded': 'mostlydoomed.sheetFolded' };
+
+/** At the first start: take over the characters, settings and table of that page. Copies only, and never over something this game has stored. */
+export function adopt(storage = globalThis.localStorage) {
+  try {
+    if (storage.getItem(BAG_KEY) !== null || storage.getItem(BEFORE + 'prettydice.bag.v1') === null) return false;
+    const keys = Array.from({ length: storage.length }, (_, i) => storage.key(i)).filter(k => k && k.startsWith(BEFORE));
+    const take = (from, to) => { const v = real(storage, from); if (v !== null && v !== undefined && storage.getItem(to) === null) storage.setItem(to, v); };
+    for (const k of keys) { const name = k.slice(BEFORE.length); if (RENAMED[name]) take(k, RENAMED[name]); else if (name.startsWith('pd.')) take(k, 'md.' + name.slice(3)); }
+    take('game_table/v1', 'md.game_table/v1');   // that page kept its table under the library's own name
+    return true;
+  } catch { return false; }
+}
+
 const THEIRS = /^(?:pd@([^:]+):)?prettydice\.bag\.v1$/;
 
 const parse = raw => { try { const o = JSON.parse(raw); return o && typeof o === 'object' ? o : null; } catch { return null; } };
@@ -18,7 +38,7 @@ function theirBags(storage) {
   let keys = []; try { keys = Array.from({ length: storage.length }, (_, i) => storage.key(i)); } catch { return out; }
   for (const key of keys) {
     const m = THEIRS.exec(key || ''); if (!m) continue;
-    const bag = parse(storage.getItem(key)); if (!bag || !Array.isArray(bag.characters)) continue;
+    const bag = parse(real(storage, key)); if (!bag || !Array.isArray(bag.characters)) continue;
     const last = Array.isArray(bag.log) && bag.log.length ? +bag.log[bag.log.length - 1].ts || 0 : 0;
     out.push({ version: m[1] || '', characters: bag.characters, last });
   }

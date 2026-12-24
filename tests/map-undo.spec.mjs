@@ -1,6 +1,6 @@
 // PD-348.16: undo and redo for what the DM paints on the map.
 import { test, expect } from './helpers/app.mjs';
-import { openTable, createMap, ink, done, openMore } from './helpers/table.mjs';
+import { openTable, createMap, ink, done, openMore, justMe } from './helpers/table.mjs';
 import { makeMap, setKind } from '../src/map/grid.js';
 import * as hist from '../src/map/undo.js';
 
@@ -27,7 +27,7 @@ test('@quick undo leaves play alone: a door opened since, a token on the cell, a
 const open = async (app, page, size) => {
   await page.setViewportSize({ width: 390, height: 844 }); await app.open({ query: 'tablenet=loopback&seed=11' });
   await page.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); });
-  await openTable(page); await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
+  await openTable(page); await justMe(page);
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
   await createMap(page, size); await page.waitForFunction(() => !!window.__pdTable.view().game.map);
 };

@@ -1,8 +1,8 @@
 /* PD-371: monsters that do something when they die. Pure (no DOM). The pack carries no trait text, so the effects are listed here, from the SRD 5.1 stat blocks.
-   {name, r (feet from the creature), save, dc, dmg, type, half (half damage on a success)} or {cond} instead of damage. */
+   {name, r (feet from the creature), save, dc, dmg, type, half (half damage on a success)} or {cond, mark} instead of damage: the words, and the condition the table keeps. */
 export const DEATHS = {
   'Magmin': {name: 'Death Burst', r: 10, save: 'dex', dc: 11, dmg: '2d6', type: 'fire', half: true},
-  'Dust Mephit': {name: 'Death Burst', r: 5, save: 'con', dc: 10, cond: 'blinded for 1 minute (a new save at the end of each of its turns)'},
+  'Dust Mephit': {name: 'Death Burst', r: 5, save: 'con', dc: 10, cond: 'blinded for 1 minute (a new save at the end of each of its turns)', mark: 'blinded'},
   'Ice Mephit': {name: 'Death Burst', r: 5, save: 'dex', dc: 10, dmg: '1d8', type: 'slashing', half: true},
   'Magma Mephit': {name: 'Death Burst', r: 5, save: 'dex', dc: 11, dmg: '2d6', type: 'fire', half: true},
   'Steam Mephit': {name: 'Death Burst', r: 5, save: 'dex', dc: 10, dmg: '1d8', type: 'fire', half: false},

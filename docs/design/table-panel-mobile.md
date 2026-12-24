@@ -81,6 +81,7 @@ Newest on top, right under the map, so the eye always goes to the same spot. One
 **Data.** Today `g.elog` is the last 8 plain strings, written in about ten files, and the feed and the door log are separate. Icons and names cannot be read safely from sentences, so the log should become structured.
 
 - Add `g.events`, the last 60: `{id, k, a, t, n, r, tn, x, w}` = kind, who, to whom, number, round, turn, dice in words, free text. One shared `tell(g, text, event)` writes both. `elog` stays for now, because many tests read it. An event without a kind shows as 💬 with its text.
+- Every line that came from a roll shows it as a small die before the number (owner, 2026-12-23: "Log should mention roll values"): the total to hit, a save of the party's, a check, a death save. With room, the dice in words stand under the line. What monsters roll to hit follows the house rule; a monster's save is only passed or failed.
 - The feed and the door log become events too. The sheet's own roll log stays as it is.
 - **Secrecy.** The reducer keeps only those fields, so HP, AC, DC and hidden rolls cannot get in. A creature the players cannot see makes no event. On a player's phone a monster's bar and card stay rough ("hurt"), as now. A monster's healing number follows the house rule (`healRule`). The DM's extra part (AC, HP before and after, what was changed) stays on the DM's device, keyed by event id, as "Results you changed" is today. A roll total beside "hits" is public today and stays so.
 
@@ -133,7 +134,7 @@ This picks up **PD-348.15** (still open: "I'd like to pick terrain types and ove
 - For the two tools that do not paint, the palette's place holds their choices at the same height, so nothing jumps.
 - **Bottom line:** what the tool does or what just happened, ↶, ↷, *Done*.
 - One finger paints. A second finger takes the stroke back, then pans and zooms, as now.
-- **Desktop:** the toolbar is above the map only, with the same two rows of swatches. The party stays in the side column.
+- **Desktop:** editing takes the whole window: the tools and the palette (one row) in a band above the map, the map below as large as fits, *Whole map* as a panel on the right (owner, 2026-12-23: the controls belong in the main area, not in the side column).
 
 | Control today | Goes to |
 |---|---|
@@ -281,16 +282,21 @@ One setting for a *Just me* table, *Who decides*, in *Roll the scene* and in *Se
 | Big moment | The question | Answers |
 |---|---|---|
 | Foes come into view | who they are, as the players know them | *Fight on*, *Take over Vex* |
-| A closed or locked door on the way | which door, who stands there | *Open it* / *Try the lock*, *Leave it* |
 | A captive within reach | who it is | *Free*, *Examine*, *Leave* |
 | A friend falls | who, and that death saves have begun | *Fight on*, *Take over Oak* |
 | The fight is over | XP, who is hurt | *Take the XP*, then *Rest*, *Explore on* |
+| Three rounds of walking about brought nothing new | whether to move on | *Move on*, *Keep exploring* |
 | A save or a reaction of a character you play | as today | as today, but it never times out |
 
 - Such a question stops play until it is answered. No countdown, no default after a while. It has the one form of questions (section 1).
-- Each thing is asked once: a door left alone is not asked about again unless you tap it.
+- Each thing is asked once.
+- Doors are no decision (owner, 2026-12-23: "Opening doors doesn't need to be a stopping decision"): bots open them and try locks. After three failed tries they leave a lock and look for another way.
 - Loot is picked up and checks are rolled without asking: there is nothing to weigh.
-- A question must not tell more than the screen may show: a door does not say what is behind it.
+- *Danger* (owner, 2026-12-23) is a slider on the scene card: Easy, Medium, Hard (start value), Deadly, Doomed. It is not rolled, stays where it was put, and moving on keeps it.
+- Moving on (owner, 2026-12-23): the party walks to a way out it has seen (another one than it came by, else outdoors the edge of the map, else back), the scene tables are rolled, it rests and arrives in the next scene. The rest is short, unless somebody is spent: then it is long (0 HP, no spell slots left, badly hurt without Hit Dice, or a pool such as Rages used up); the log says who. *Next adventure* by hand keeps its *Long rest first* box. Full auto does this unasked, while bots play the whole party. Something new on the way out comes first. *Move on* is asked once for what is known of a place.
+- Ways (owner, 2026-12-23): every map has a way in and at least one other way, off a side of the map or up or down a stair or ladder. Who runs the game sees each as an arrow or steps with its name; players at a networked table are not sent them. When the party moves on, the next map is entered from the matching side: out by the east, in from the west; down a stair, in by a stair that leads up (out of doors there is none: they come in by the trail). *Whole map*, *Ways in and out* sets a way to *Off the map*, *Up* or *Down*. Which place comes after which is not decided yet (MD-5).
+- Time of day (owner, 2026-12-23): only the first scene rolls it. From then on a clock runs: 6 seconds a round, an hour for a short rest, 8 hours for a long one; a long rest begun between 6 in the evening and 10 at night lasts until dawn at 6. The *Time* row shows the time that comes of it, *Roll all* leaves it alone, and picking one by hand sets the clock on.
+- A question must not tell more than the screen may show.
 - At a table with other people nothing changes: the DM's countdown and its rules (*Ask first*) stay as set there.
 
 ## 13. A look at the map (PD-467; owner, 2026-12-23)

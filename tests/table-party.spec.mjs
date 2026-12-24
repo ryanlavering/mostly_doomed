@@ -1,6 +1,6 @@
 // PD-451: a Just me party. Tick bag characters, fill up to four with temporary ones, keep the survivors.
 import { test, expect } from './helpers/app.mjs';
-import { openTable, openMore, until, createMap, openSheet, closeSheet, fullAuto } from './helpers/table.mjs';
+import { openTable, openMore, until, createMap, openSheet, closeSheet, fullAuto, justMe } from './helpers/table.mjs';
 import { pickClasses, partyLevel, overFor, ROLES } from '../src/table/party.js';
 import { quickCharacter, arrayForClass } from '../src/creator.js';
 import { normalizeCharacter, spellLimits, CLASS_RULES } from '../src/characters.js';
@@ -45,7 +45,7 @@ test('tick a bag character, fill to four, reload in mid-fight, then keep a survi
   await page.setViewportSize({ width: 390, height: 700 }); await app.open({ query: 'tablenet=loopback&seed=7' });
   await page.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); const id = o.create('Mira'); o.edit(id, { class: 'Wizard', level: 3, xp: 900, hitDie: 6, hp: { max: 17, cur: 17 } }); });
   const start = async () => { await openTable(page); };
-  await start(); await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click(); await until(page, () => window.__pdTable.view().ready); await fullAuto(page);
+  await start(); await justMe(page); await until(page, () => window.__pdTable.view().ready); await fullAuto(page);
   const who = page.locator('#tabledrawer [data-who]'), cards = () => page.evaluate(() => Object.values(window.__pdTable.view().game.cards).filter(c => !c.away).map(c => c.card));
   await openSheet(page, 'party'); await who.getByLabel('Mira is going').check(); await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
   await who.getByLabel('Mira is going').uncheck(); await until(page, () => !Object.keys(window.__pdTable.view().game.cards).length);
@@ -103,7 +103,7 @@ test('tick a bag character, fill to four, reload in mid-fight, then keep a survi
 
 // The table saved its ops 300 ms late: a page closed at once lost the last moves.
 test('a page closed right after a move keeps the move', async ({ app, page }) => {
-  await app.open({ query: 'tablenet=loopback' }); await openTable(page); await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
+  await app.open({ query: 'tablenet=loopback' }); await openTable(page); await justMe(page);
   await page.waitForFunction(() => window.__pdTable.view().ready); await page.waitForTimeout(500);
   await page.evaluate(() => { window.__pdTable.submit('g/mode', { pace: 'slow' }); location.reload(); }); await app.ready();
   expect(await page.evaluate(() => { const k = Object.keys(localStorage).find(k => k.startsWith('md.game_table/v1')); return JSON.parse(localStorage.getItem(k)).ops.some(o => o.k === 'g/mode'); })).toBe(true);

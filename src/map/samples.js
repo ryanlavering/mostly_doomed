@@ -11,7 +11,7 @@ const KIND = { '.': 'o', '#': 's', ',': 'd', '~': 'w', h: 'h', t: 't', '+': 'D',
 export const CATEGORIES = ['Town', 'Dungeon', 'Underground', 'Wilderness', 'Water', 'Strange places'];
 export const SAMPLES = [
   { id: 'tavern', name: 'The Gilded Tankard (tavern)', category: 'Town', place: 'tavern', where: 'indoor', start: [12, 12],
-    entries: [{ x: 12, y: 12, name: 'Front door' }, { x: 2, y: 10, name: 'Kitchen' }],
+    entries: [{ x: 12, y: 12, name: 'Front door' }, { x: 20, y: 1, name: 'Back door' }, { x: 2, y: 10, name: 'Kitchen' }],
     note: 'A busy roadside tavern. Front door south, kitchen west with a locked cellar stair, tables and a long bar. Good for a brawl or a meeting.',
     rows: [
       '########################',
@@ -30,7 +30,7 @@ export const SAMPLES = [
       '############/###########',
     ] },
   { id: 'crypt', name: 'Crypt of Whispers (dungeon)', category: 'Dungeon', place: 'crypt', where: 'indoor', start: [3, 15],
-    entries: [{ x: 3, y: 15, name: 'Entrance' }],
+    entries: [{ x: 3, y: 15, name: 'Entrance' }, { x: 9, y: 1, name: 'Stairs down', dir: 'down' }],
     note: 'A cramped crypt entered at the bottom left: a pillared hall, a flooded side chamber, a locked vault and a secret door on the east wall of the hall.',
     rows: [
       '########################',
@@ -52,7 +52,7 @@ export const SAMPLES = [
       '########################',
     ] },
   { id: 'cave', name: 'Goblin Warren (cave)', category: 'Underground', place: 'cave', where: 'indoor', start: [3, 15],
-    entries: [{ x: 3, y: 15, name: 'Cave mouth' }],
+    entries: [{ x: 3, y: 15, name: 'Cave mouth' }, { x: 22, y: 4, name: 'Far tunnel' }],
     note: 'A twisting cave: rough floor, an underground stream, stalagmites for cover and narrow chokepoints that suit an ambush.',
     rows: [
       '########################',
@@ -120,7 +120,7 @@ export const SAMPLES = [
       '########################',
     ] },
   { id: 'graveyard', name: 'Moonlit Graveyard (ruined chapel)', category: 'Strange places', where: 'outdoor', start: [11, 18],
-    entries: [{ x: 11, y: 18, name: 'South gate' }],
+    entries: [{ x: 11, y: 18, name: 'South gate' }, { x: 18, y: 1, name: 'North stile' }],
     note: 'A walled graveyard with a ruined chapel, graves for cover, a well and a locked crypt hatch inside the chapel. Gate on the south wall.',
     rows: [
       '########################',
@@ -190,7 +190,7 @@ export const SAMPLES = [
       '~~~~~~...~~~~~~~...~~~~~',
     ] },
   { id: 'prison', name: 'The Iron Ward (prison)', category: 'Dungeon', where: 'indoor', start: [1, 8],
-    entries: [{ x: 1, y: 8, name: 'Guard stair' }],
+    entries: [{ x: 1, y: 8, name: 'Guard stair', dir: 'up' }, { x: 22, y: 8, name: 'Yard door' }],
     note: 'A cell block: a long ward with cells on both sides, a guard room by the stair and a warden\'s room at the far end.',
     rows: [
       '########################',
@@ -237,7 +237,7 @@ export const SAMPLES = [
       '........................',
     ] },
   { id: 'sewer', name: 'Gallows Street Sewer (junction)', category: 'Underground', place: 'sewer', where: 'indoor', start: [1, 3],
-    entries: [{ x: 1, y: 3, name: 'Drain hatch' }],
+    entries: [{ x: 1, y: 3, name: 'Drain hatch', dir: 'up' }, { x: 22, y: 8, name: 'Outfall' }],
     note: 'Two foul channels cross under the city. Narrow walks, a few planks across, a pump room and a smugglers\' nook behind a hidden door.',
     rows: [
       '########################',
@@ -258,7 +258,7 @@ export const SAMPLES = [
       '########################',
     ] },
   { id: 'mine', name: 'Deepdelve Mine (galleries)', category: 'Underground', place: 'mine', where: 'indoor', start: [1, 9],
-    entries: [{ x: 1, y: 9, name: 'Adit' }],
+    entries: [{ x: 1, y: 9, name: 'Adit' }, { x: 21, y: 16, name: 'Ladder down', dir: 'down' }],
     note: 'A timbered haulage way with side galleries, ore carts for cover, a collapsed stretch and a flooded shaft.',
     rows: [
       '########################',
@@ -396,7 +396,7 @@ export const SAMPLES = [
       '........................',
     ] },
   { id: 'orrery', name: 'The Sunken Orrery (mage\'s vault)', category: 'Strange places', where: 'indoor', start: [1, 9],
-    entries: [{ x: 1, y: 9, name: 'Stair down' }],
+    entries: [{ x: 1, y: 9, name: 'Stair down', dir: 'down' }, { x: 22, y: 9, name: 'Stair up', dir: 'up' }],
     note: 'A round vault built as a model of the heavens: a moat of quicksilver, brass planets on their rings and a sealed eye at the centre.',
     rows: [
       '########################',

@@ -1,6 +1,6 @@
 /* PD-459: the log under the board (docs/design/table-panel-mobile.md section 2): one event, one line: icon, who, what, to whom, number. Newest on top and large.
    A view over g.events (events.js); the home screen places logBox() where it likes. A blow's line waits for the blow on the board (motion.js). */
-import { KINDS, shownEvents, lineParts, lineNumber, lineText, sideOf, dmNotes } from './events.js';
+import { KINDS, shownEvents, lineParts, lineNumber, lineRoll, lineText, sideOf, dmNotes } from './events.js';
 import { newsIn } from '../map/motion.js';
 import { openSheet } from './sheets.js';
 import { offerOf } from './undo.js';
@@ -31,9 +31,9 @@ function arrived(t, g) {
 }
 
 function lineEl($, g, e, { cls = '', tag = 'button', onclick } = {}) {
-  const name = namer(g), shown = tag === 'button' ? short(g) : name, num = lineNumber(e), words = lineParts(e).map(p => typeof p === 'string' ? p : p.key ? $('b', { class: p.key[0] === 'm' ? 'them' : 'us' }, shown(p.key)) : '');
+  const name = namer(g), shown = tag === 'button' ? short(g) : name, roll = lineRoll(e), num = roll && !roll.say ? null : lineNumber(e), words = lineParts(e).map(p => typeof p === 'string' ? p : p.key ? $('b', { class: p.key[0] === 'm' ? 'them' : 'us' }, shown(p.key)) : '');
   return $(tag, { class: `ev ${sideOf(e)} ${cls}`, 'data-ev': e.id, 'data-kind': e.k, ...(tag === 'button' ? { type: 'button', 'aria-label': lineText(e, name), onclick } : {}) },
-    $('span', { class: 'ic', 'aria-hidden': 'true' }, (KINDS[e.k] || ['💬'])[0]), $('span', { class: 'tx' }, ...words), num ? $('span', { class: 'n ' + num.tone }, num.text) : null);
+    $('span', { class: 'ic', 'aria-hidden': 'true' }, (KINDS[e.k] || ['💬'])[0]), $('span', { class: 'tx' }, ...words, tag === 'button' && e.x ? $('small', { class: 'dx' }, e.x) : null), roll ? $('span', { class: 'evroll', title: roll.say || `rolled ${roll.n}`, 'data-roll': String(roll.n) }, String(roll.n)) : null, num ? $('span', { class: 'n ' + num.tone }, num.text) : null);
 }
 const rule = ($, r) => $('div', { class: 'rd' }, `Round ${r}`);
 /** Lines, newest first, with a rule where a round begins and a hairline gap between turns. */
@@ -71,6 +71,8 @@ export const LOG_CSS = `
 #tabledrawer .ev .tx{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #tabledrawer .ev b{font-weight:600}#tabledrawer .ev b.us{color:#9ecbff}#tabledrawer .ev b.them{color:#ff9f8f}
 #tabledrawer .ev .n{flex:none;font-weight:800;font-size:16px;font-variant-numeric:tabular-nums}#tabledrawer .ev .n.dmg{color:#ff8f8f}#tabledrawer .ev .n.heal{color:#7fe3a4}#tabledrawer .ev .n.no{color:var(--gt-mut);font-weight:500;font-size:14px}
+#tabledrawer .ev .evroll{flex:none;width:30px;height:24px;display:grid;place-items:center;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:#3b4a66;color:#fff;font-weight:700;font-size:14px;line-height:1;font-variant-numeric:tabular-nums}#tabledrawer .now1 .ev .evroll{width:34px;height:28px;font-size:16px}
+#tabledrawer .ev .dx{display:none}
 #tabledrawer .ev.first{margin-top:4px;box-shadow:0 -1px 0 #363c47}
 #tabledrawer .now1 .ev{flex:1;min-width:0;width:auto}#tabledrawer .ev.gone .tx,#tabledrawer .ev.gone .n{text-decoration:line-through;opacity:.6}
 #tabledrawer .home button.undo{flex:none;max-width:45%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:52px;min-height:40px;height:40px;margin:-6px 0;padding:0 6px;border:0;background:none;color:#a9cbff;text-decoration:underline;font-size:15px}
@@ -83,4 +85,7 @@ export const LOG_CSS = `
 #tabledrawer .rd{display:flex;align-items:center;gap:8px;height:20px;font-size:14px;line-height:20px;color:var(--gt-mut)}#tabledrawer .rd::before,#tabledrawer .rd::after{content:'';flex:1;height:1px;background:#4a5262}
 #tabledrawer .tlone{padding:2px 0}#tabledrawer .tlone.on{background:#ffd16618}#tabledrawer .tlone .ev{cursor:auto}#tabledrawer .tlone .ev .tx{white-space:normal}
 #tabledrawer .tldice,#tabledrawer .tlyou{margin:0 0 2px 38px;font-size:14px;line-height:1.35;color:var(--gt-mut);overflow-wrap:anywhere}#tabledrawer .tlyou{color:#ffd166}
+/* with room to spare (a desktop, a tall phone out of a fight) each line has its dice in words under it, and long names are not cut */
+#tabledrawer .tllines{container-type:size}
+@container (min-height:220px){#tabledrawer .tllines .ev .dx{display:block;font-size:14px;line-height:17px;color:var(--gt-mut);font-weight:400}#tabledrawer .tllines>.ev{height:auto;min-height:27px;padding-top:2px;padding-bottom:2px}#tabledrawer .tllines .ev .tx,#tabledrawer .now1 .ev .tx{white-space:normal;display:block;overflow:visible}#tabledrawer .now1{padding:3px 0}}
 `;

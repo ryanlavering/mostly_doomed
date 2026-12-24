@@ -1,6 +1,6 @@
 // PD-348 run 5 (friction 009): a person playing a character attacks from the Now strip: one tap rolls against the nearest foe in reach and lands in the Recent events list.
 import { test, expect } from './helpers/app.mjs';
-import { openTable, randomIntoParty, createMap } from './helpers/table.mjs';
+import { openTable, randomIntoParty, createMap, justMe } from './helpers/table.mjs';
 
 test('the Attack button in the Now strip attacks the adjacent foe and uses the action', async ({ app, page }) => {
   test.setTimeout(90000);
@@ -8,7 +8,7 @@ test('the Attack button in the Now strip attacks the adjacent foe and uses the a
   await app.open({ query: 'tablenet=loopback&seed=11' });
   await page.evaluate(() => localStorage.setItem('md.table.newbot', '0'));
   await openTable(page);
-  await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
+  await justMe(page);
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
   await randomIntoParty(page);
   await createMap(page);
@@ -29,7 +29,7 @@ test('the Attack button on an opportunity-attack prompt rolls the monster\'s att
   await app.open({ query: 'tablenet=loopback&seed=11' });
   await page.evaluate(() => localStorage.setItem('md.table.newbot', '0'));
   await openTable(page);
-  await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
+  await justMe(page);
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
   await randomIntoParty(page);
   await createMap(page);

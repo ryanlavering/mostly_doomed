@@ -3,7 +3,7 @@ import { test, expect } from './helpers/app.mjs';
 import { makeMap, setKind } from '../src/map/grid.js';
 import * as hist from '../src/map/undo.js';
 import { commitPlan, draftPos } from '../src/map/editmode.js';
-import { openTable, twoPlayers, until, on, editView, editMap, done, tool, ink, createMap, useSampleMap, wholeMap, placeToken, randomIntoParty } from './helpers/table.mjs';
+import { openTable, twoPlayers, until, on, editView, editMap, done, tool, ink, createMap, useSampleMap, wholeMap, placeToken, randomIntoParty, justMe } from './helpers/table.mjs';
 
 const fresh = () => Object.assign(makeMap(4, 4), { unrevealed: [], secret: [], label: '' });
 test('@quick one history: entries, tokens, a new map and paint are all taken back in turn', () => {
@@ -30,7 +30,7 @@ test('@quick the tokens held back go out in an order the table takes: removals f
 const solo = async (app, page, size = { width: 390, height: 700 }) => {
   await page.setViewportSize(size); await app.open({ query: 'tablenet=loopback&seed=11' });
   await page.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); });
-  await openTable(page); await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
+  await openTable(page); await justMe(page);
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
 };
 /* a plain tap where the square is: a locator click may slide the map first, and then the test, not the app, has moved it */

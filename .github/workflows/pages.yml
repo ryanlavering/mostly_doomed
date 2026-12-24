@@ -1,9 +1,10 @@
-# GitHub Pages: main at the site root, with the build stamp of the stale-cache guard (scripts/build-pages.sh).
+# GitHub Pages: the tip of main under /main/, every v* tag in its own folder, a page with links at the root (scripts/build-pages.sh). It does not wait for the tests (owner, 2026-12-23).
 # One-time repo setting: Settings > Pages > Source = GitHub Actions (build_type "workflow").
 name: pages
 on:
   push:
     branches: [main]
+    tags: ['v*']
   workflow_dispatch:
 permissions:
   contents: read
@@ -11,14 +12,17 @@ permissions:
   id-token: write
 concurrency:
   group: pages
-  cancel-in-progress: false
+  cancel-in-progress: false   # a newer push waits; of several waiting ones only the last runs
 jobs:
   # Two jobs, as in GitHub's own template: deploy-pages looks the uploaded artifact up through the API, and in one job it sometimes asked
-  # before the upload was listed ("Found 0 artifact(s)"). The second job starts later, and retries once after a pause.
+  # before the upload was listed ("Found 0 artifact(s)", 6 of 13 runs failed). The second job starts later, and retries once after a pause.
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - run: git fetch --tags --force origin
       - run: bash scripts/build-pages.sh _site
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4

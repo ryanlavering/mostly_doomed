@@ -1,12 +1,12 @@
 // Run 6: the public log (g.elog and g.events) and an open opportunity-attack prompt survive a reload of the DM's page on a solo table (the op log replays them).
 import { test, expect } from './helpers/app.mjs';
-import { openTable, randomIntoParty, createMap } from './helpers/table.mjs';
+import { openTable, randomIntoParty, createMap, justMe } from './helpers/table.mjs';
 
 test('the log and an open opportunity-attack prompt survive a reload for the solo DM', async ({ app, page }) => {
   test.setTimeout(120000);
   await app.open({ query: 'tablenet=loopback&seed=11&freshplay' });
   await openTable(page);
-  await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
+  await justMe(page);
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
   await randomIntoParty(page);
   await page.waitForFunction(() => Object.values(window.__pdTable.view().game.cards).some(c => !c.away), null, { timeout: 8000 });
