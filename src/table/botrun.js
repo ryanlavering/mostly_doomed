@@ -479,7 +479,7 @@ function tickFree(t, g, pd, state, opts) {
   if (!humans && searchBodies(t, g, pd, state, mine, alone ? { ...opts, exploreAfter: opts.exploreAfter ?? 300 * waitK(g) } : opts, now, rng)) return;   // PD-469: the fallen first, then on
   if (stop && !humans) return;   // three quiet rounds: the bots wait for the DM (PD-364)
   if (alone) return tickSweep(t, g, pd, state, mine, opts, now);
-  if (!humans && mine.length && !g.enc.queue.length && now - (state.quiet || now) > (opts.exploreAfter ?? 2500 * waitK(g)) && !state.exploring) {
+  if (!humans && mine.length && !g.enc.queue.length && now - (state.quiet || now) > (opts.exploreAfter ?? (decides(t) ? 2500 : 900) * waitK(g)) && !state.exploring && !(motionMode() === 'full' && busyMs(t) > 0)) {   // in Full auto nobody is about to step in: a shorter pause
     const x0 = exploreWho(g, mine, y => meOf(g, y, pd), new Set([...Object.keys(state.took || {}).map(x => x.slice(x.indexOf('>') + 1)), ...leftCaptives(t)]), heldLocks(g, state)), k = x0.key, plan2 = x0.plan, asked = state.asked || (state.asked = {});
     if (!plan2 && isDM && !(g.exams || []).some(x => x.st === 'ask' || x.st === 'roll')) t.submit('g/idle', { done: true });   // nothing left to find here
     if (plan2 && plan2.door) { const tag = k + plan2.door.act + plan2.door.x + plan2.door.y; if (!asked[tag] || now - asked[tag] > 6000) { asked[tag] = now; if (plan2.door.act === 'unlock') { const at = lockAt(g, plan2.door.x, plan2.door.y); state.picks[at] = (state.picks[at] || 0) + 1; } state.quiet = now; t.submit('g/dreq', { key: k, ...plan2.door }); } }   // a door in the way: ask to open it or try the lock

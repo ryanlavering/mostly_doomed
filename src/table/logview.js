@@ -91,7 +91,7 @@ export const LOG_CSS = `
 #tabledrawer .ev.first{margin-top:4px;box-shadow:0 -1px 0 #363c47}
 #tabledrawer .now1 .ev{flex:1;min-width:0;width:auto}#tabledrawer .ev.gone .tx,#tabledrawer .ev.gone .n{text-decoration:line-through;opacity:.6}
 #tabledrawer .home button.undo{flex:none;max-width:45%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:52px;min-height:40px;height:40px;margin:-6px 0;padding:0 6px;border:0;background:none;color:#a9cbff;text-decoration:underline;font-size:15px}
-#tabledrawer .hmid.acting:has([data-undo]) .hact{max-height:107px}
+#tabledrawer .hmid.acting:has([data-undo]) .hact:not(.need),#tabledrawer .hmid.acting:has([data-undo]) .hact.low{max-height:107px}
 #tabledrawer .now1{display:flex;align-items:center;min-height:42px;border-bottom:1px solid var(--gt-line)}
 #tabledrawer .now1 .ev{min-height:40px;font-size:16px;color:var(--gt-fg)}#tabledrawer .now1 .ev .tx{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 #tabledrawer .now1 .ev .ic{width:27px;height:27px;font-size:16px}#tabledrawer .now1 .ev .n{font-size:20px}#tabledrawer .now1 .ev .n.no{font-size:14px}
