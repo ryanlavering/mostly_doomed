@@ -1,6 +1,6 @@
 // v5.1d: DM-only secret rolls by whisper, two-phase DM handoff, Rebuild from table, DM-confirmed character takeover. Loopback net; screenshots for owner review.
 import { test, expect } from './helpers/app.mjs';
-import { twoPlayers, until, openMore, openSheet } from './helpers/table.mjs';
+import { twoPlayers, until, openMore, openSheet, ownStorage } from './helpers/table.mjs';
 
 test('a player secret roll reaches the DM by whisper and never enters the shared log', async ({ app, page, context }) => {
   const b = await twoPlayers(app, page, context);
@@ -53,7 +53,7 @@ test('Rebuild from table seeds a tracker from the projection, approximate for mo
 test('DM-confirmed takeover of a character held by another online device', async ({ app, page, context }) => {
   const b = await twoPlayers(app, page, context);
   await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
-  const c = await context.newPage(); await c.goto(page.url()); await c.waitForFunction(() => window.__pd && window.__pd.bag);
+  const c = await context.newPage(); await ownStorage(c, 'dev2'); await c.goto(page.url()); await c.waitForFunction(() => window.__pd && window.__pd.bag);
   const meta = await page.evaluate(() => window.__pdTable.meta);
   await c.evaluate(() => import('/src/table/tablepane.js').then(m => m.toggleTable()));
   await c.evaluate(async m => { const t = window.__pdTable; t.meta = m; await t.enter(); }, meta);

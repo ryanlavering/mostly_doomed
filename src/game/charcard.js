@@ -49,11 +49,11 @@ function hpRow(d, small) {
   return row;
 }
 
-function draw(d, { size = 'full', tags = [], actions = [], open, conds, color } = {}) {
+function draw(d, { size = 'full', tags = [], actions = [], open, conds, color, img } = {}) {
   const small = size === 'small', card = el('div', `chc ${small ? 'small' : 'full'}${d.dead ? ' fallen' : ''}`);
   card.style.setProperty('--cc', d.dead ? '#4a4f5c' : color || d.color);
   if (open && d.known !== false) { const o = button('chc-open', null, () => open()); o.setAttribute('aria-label', `${d.name}${d.dead}: open`); card.append(o); }
-  const head = el('div', 'chc-head'), pic = el('span', 'chc-pic'), who = el('div', 'chc-who'); pic.innerHTML = icon(classGlyph(d.cls, !!d.dead), small ? 20 : 26);
+  const head = el('div', 'chc-head'), pic = el('span', 'chc-pic'), who = el('div', 'chc-who'); if (img && !d.dead) { const i = el('img', 'tok'); i.src = img; i.alt = ''; pic.append(i); } else pic.innerHTML = icon(classGlyph(d.cls, !!d.dead), small ? 20 : 26);
   who.append(el('b', 'chc-name', d.name + d.dead)); if (d.sub) who.append(el('span', 'chc-sub', d.sub)); head.append(pic, who);
   if (small && d.hp && !d.dead) head.append(el('span', 'chc-hpn', d.down ? d.down.toLowerCase() : `${d.hp.cur}/${d.hp.max}`));
   card.append(head);

@@ -93,7 +93,7 @@ function memberCard(x, { uid, c }, size) {
     actions.push({ label: 'Token picture', onclick: file });
     if (c.token && c.token.img) actions.push({ label: 'Remove picture', onclick: () => say(x, t.submit('g/token', { token: { kind: c.token.kind || 'disc', color: c.token.color, initial: c.token.initial } }) !== false) });
   }
-  const opts = { size, packRef: x.packRef, tags, actions, open: ch ? sheetButton(ch.id) : undefined };
+  const opts = { size, packRef: x.packRef, tags, actions, open: ch ? sheetButton(ch.id) : undefined, img: c.token && c.token.img };   // the picture they gave their token
   const card = ch ? charCard(ch, opts) : publicCard(c.card, opts); card.dataset.member = c.card.cid; return card;
 }
 

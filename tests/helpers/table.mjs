@@ -72,11 +72,12 @@ export async function justMe(page, name = 'Me') {
   await page.evaluate(() => { const t = window.__pdTable; localStorage.setItem('md.party.solo.' + t.meta.roomId, '1'); t.emit('state'); });
   await expect(page.locator('#tabledrawer [data-home]')).toBeVisible();
 }
-/** A character of mine (the first, or `cid`) becomes a seat in the party, played by a bot. The party screen itself: play-flow.spec.mjs, play-cards.spec.mjs. */
+/** A character of mine (the first, or `cid`) becomes a seat in the party, played by a bot unless 'md.table.newbot' is '0'. The party screen itself: play-flow.spec.mjs, play-cards.spec.mjs. */
 export async function seatMine(page, cid) {
   await page.evaluate(async cid => {
     const { cardFor } = await import('/src/table/party.js'), t = window.__pdTable, c = window.__pd.charOps.find(cid || window.__pd.charOps.list()[0].id);
-    t.submit('g/seat', { bot: true, card: cardFor(c), token: { kind: 'disc', initial: c.name.slice(0, 2) } });
+    const { hexOf } = await import('/src/table/party.js');
+    t.submit('g/seat', { bot: localStorage.getItem('md.table.newbot') !== '0', card: cardFor(c), token: { kind: 'disc', color: hexOf(c.name), initial: c.name.slice(0, 2) } });
   }, cid || null);
   await closeSheet(page);
 }
