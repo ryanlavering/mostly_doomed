@@ -22,6 +22,7 @@ import { renderEnc, encRules, renderFx, renderDoors, rollInitiative, tickEntry, 
 import { renderXp, tickFx, tickAward, tickLevels } from './xppane.js';
 import { tickLoot } from './loot.js';
 import { tickBodies } from './bodies.js';
+import { tickWorld } from './worldpane.js';
 import { renderRest, renderRestOffer, renderHitDice, tickRest } from './restpane.js';
 import { tickBurst } from './burstpane.js';
 import { deathOf as burstOf, sentence } from './burst.js';
@@ -140,7 +141,7 @@ function renderGame({ table: t, view, $ }) {
   { const xp = !(isDM && (asksAward(t) || (manual(t) && !wrap))) && renderXp({ table: t, g, isDM, $ }); if (xp) { if (wrap) parts.xp = xp; else if (!playsItself(t)) B.later.push(xp); }   // in Full auto it is given out a moment later
     }   // PD-360
   if (isDM) { const sv = !arriving() && renderSurvivors({ table: t, g, $ }); if (sv && wrap) parts.survivors = sv; else if (sv) { const names = [...sv.querySelectorAll('[data-survivor] .nm > div:first-child, [data-fallen] .nm > div:first-child')].map(n => n.textContent), c = $('div', { class: 'card', 'data-qk': 'survivors', 'data-nonstop': '' }, $('h2', {}, 'Survivors'), $('p', {}, names.join(', ') || 'Who is kept'), $('div', { class: 'row' }, $('button', { class: 'small primary', onclick: () => openSheet('q', 'survivors') }, 'Choose who stays'))); sv.dataset.qk = 'survivors'; c.qFull = sv; B.later.push(c); } }   // PD-451; PD-463: the list is a sheet
-  { const rc = renderRest({ table: t, g, isDM, $ }); if (rc) { if (wrap) parts.rest = rc; else B.later.push(rc); } }   // PD-361
+  { const rc = (arriving() || !g.map) && playsItself(t) && Object.values(g.cards).every(c => c.away || c.bot) ? null : renderRest({ table: t, g, isDM, $ }); if (rc) { if (wrap) parts.rest = rc; else B.later.push(rc); } }   // PD-361
   { const hc = renderHitDice({ table: t, pd: pd(), $ }); if (hc) B.needs.push(hc); }   // PD-373
   { const ro = renderRestOffer({ table: t, g, isDM, $ }); if (ro) B.ask.push(ro); }
   if (!manual(t)) B.needs.push(...renderConc({ table: t, g, isDM, $ }));   // MD-35: in Manual they are lines of the list
@@ -402,6 +403,7 @@ function tick() {
   if (dm === me) { tickTracker(table, g); tickEntry(table, g); const rk = g.enc && g.enc.phase === 'combat' ? g.enc.round : 0; if (rk && rk !== last.autoRound) { last.autoRound = rk; try { autoSnapshot(table, g); } catch {} } else if (!rk) last.autoRound = 0; }
   if (dm === me) tickPops(table, g, pd()); else forgetPops();
   showDice(table, g, dm === me && !playerViewOn(table)); showPops(table, g, dm === me);
+  if (dm === me) tickWorld(table, table.view().game);   // MD-30
   if (dm === me) tickBodies(table, table.view().game, pd());   // PD-469: what a searched body held
   if (dm === me && resolveDoors(table, g)) table.emit('state');   // PD-346: doors opened, closed, unlocked or found
   if (dm === me && autoReveal(table, g)) table.emit('state');   // PD-345: sight reveals the map first, then what stood in it

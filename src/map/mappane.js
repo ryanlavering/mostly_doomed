@@ -39,7 +39,7 @@ import { homeSheets } from '../table/sheets.js';
 import { cellsOf, targets, snap45, SHAPES, ABILITIES } from './template.js';
 import { layersFor, tokenLayer, layerControls, layersOff, playerViewOn, leavePlayerView, renderPlayerView } from './layers.js';
 
-const COLORS = { o: '#2a2f3a', d: '#5a4a2a', s: '#0b0c0f', D: '#8a6a2a', L: '#9a3a3a', O: '#3f6a45', h: '#33506b', t: '#2b4560', w: '#1f4f7a', u: '#000' };
+export const COLORS = { o: '#2a2f3a', d: '#5a4a2a', s: '#0b0c0f', D: '#8a6a2a', L: '#9a3a3a', O: '#3f6a45', h: '#33506b', t: '#2b4560', w: '#1f4f7a', u: '#000' };
 const HP_TONE = { ok: '#3fae5a', half: '#e0a02a', low: '#e0483a' };
 /** PD-442: a token's hit points as a small bar along its foot, sized with the token. A rough one (what players see of a monster) is three blocks. */
 function drawBar(x, b, left, top, r) {

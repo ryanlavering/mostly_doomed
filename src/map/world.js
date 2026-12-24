@@ -93,7 +93,8 @@ export function openWay(m, entries, dir) {
 
 /** What everybody may see of a place on the world map: its shape as far as the party has seen it, and the ways whose square it has seen. `map` is the published map, never the DM's. */
 export function publicPlace(node, map) {
-  const ways = node.ways.filter(e => kindAt(map, e.x, e.y) !== 'u' && e.x < map.w && e.y < map.h).map(e => ({ x: e.x, y: e.y, dir: e.dir, name: e.name, ...(node.taken.includes(e.dir) ? { taken: true } : {}) }));
+  const ways = node.ways.filter(e => e.x < map.w && e.y < map.h && (node.taken.includes(e.dir) || !['u', 's'].includes(kindAt(map, e.x, e.y))))   // 's': a secret square looks like a wall
+    .map(e => ({ x: e.x, y: e.y, dir: e.dir, ...(node.taken.includes(e.dir) ? { name: e.name, taken: true } : { name: '' }) }));   // what the DM calls a way is told once it has been taken
   return { id: node.id, place: node.place, name: node.name, at: node.at, enc: encode(map), ways };
 }
 const DIRS = Object.keys(STEP), int = v => Number.isInteger(v) && Math.abs(v) < 1000;

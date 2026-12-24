@@ -78,6 +78,7 @@ export function resetTable(t) {
   if (g.halt) t.submit('g/pause', { on: false });
   if (g.enc || g.map) ok = t.submit('g/leave', {}) !== false;
   if (ok) { clearLocal(t); clearScene(t); clearWorld(t); }   // this device's copy of the map would otherwise be sent to the table again
+  if (ok && t.view().game.world) t.submit('g/world', { clear: true });
   if (t.view().game.rest) t.submit('g/rest', { stop: true });
   for (const { uid, c } of partyOf(t.view().game)) if (c.seat) {
     if (t.submit('g/unseat', { id: uid }) === false) { ok = false; continue; }

@@ -20,6 +20,7 @@ import { pending, counting } from './allow.js';
 import { whySheet } from './allowpane.js';
 import { chainSheet, CHAIN_CSS } from './chainpane.js';   // MD-35
 import { manual } from './decide.js';
+import { worldSheet, hasWorld, WORLD_CSS } from './worldpane.js';   // MD-30
 
 /** The limits of section 8, held by tests/table-home.spec.mjs. */
 export const MAX_BUTTONS = 4, MAX_MENU = 8;
@@ -27,10 +28,10 @@ const MENU = [['party', 'Party', '🧑‍🤝‍🧑'], ['log', 'What happened',
 /* the game page's menu starts with the party, a new scene and a new game; the map's three tools share one entry there, to stay within the limit */
 const MAPTOOLS = ['edit', 'shown', 'snaps'];
 const GAME_MENU = [MENU[0], ['newscene', 'New scene', '🗺️', 'dm'], ['newgame', 'New game', '🎲'], MENU[1], ['maptools', 'Map and time', '🖌️', 'dm'], ...MENU.filter(x => ['ask', 'people', 'settings'].includes(x[0]))];
-const TITLE = { maptools: 'Map and time', q: 'Waiting for you', why: 'Why?', menu: 'Menu', party: 'Party', log: 'What happened', shown: 'What is shown', snaps: 'Go back in time', ask: 'Ask or offer', people: 'People', settings: 'Settings', turns: 'Turn order', wrap: 'Wrap up', more: 'More', member: 'Character', foe: 'Foe', roll: 'Roll the scene', chain: 'What follows' };
+const TITLE = { world: 'World map', maptools: 'Map and time', q: 'Waiting for you', why: 'Why?', menu: 'Menu', party: 'Party', log: 'What happened', shown: 'What is shown', snaps: 'Go back in time', ask: 'Ask or offer', people: 'People', settings: 'Settings', turns: 'Turn order', wrap: 'Wrap up', more: 'More', member: 'Character', foe: 'Foe', roll: 'Roll the scene', chain: 'What follows' };
 /* the names the folded sections had before PD-460: tests and habits still find a section by them */
 const OLD = { party: 'party', settings: 'tools', shown: 'shown', snaps: 'snaps', log: 'rolls', people: 'device' };
-const TALL = new Set(['log', 'turns', 'party', 'roll', 'more', 'wrap', 'chain']);
+const TALL = new Set(['world', 'log', 'turns', 'party', 'roll', 'more', 'wrap', 'chain']);
 
 let ui = null, ctx = null;
 const put = (slot, ...nodes) => { const l = nodes.flat().filter(Boolean); if (l.length !== slot.childNodes.length || l.some((n, i) => slot.childNodes[i] !== n)) slot.replaceChildren(...l); };
@@ -50,13 +51,13 @@ function build($) {
   foldBox(log, () => redraw());
   /* PD-467: the bar a folded sheet (or the character form left behind the table) is, and the same for a tall question in the actions area */
   const bar = foldBar($, 'data-folded'), actBar = foldBar($, 'data-folded-q'), actVeil = el('div', { class: 'hactveil', title: 'Look at the map' });
-  actVeil.hidden = true; map.append(actVeil); mid.append(actBar);
+  actVeil.hidden = true; const world = el('button', { type: 'button', class: 'hworld', 'data-worldbtn': '', 'aria-label': 'World map', title: 'World map', onclick: () => openSheet('world') }, '🧭'); world.hidden = true; map.append(world, actVeil); mid.append(actBar);
   const home = el('div', { class: 'home', 'data-home': '' }, top, el('div', { class: 'hbody' }, map, deck), bar, veil, box);
   swipe(head, 1, foldSheet);   // PD-467: a swipe down on the sheet's head folds it
   actVeil.addEventListener('click', () => foldAct(true)); actBar.addEventListener('click', () => foldAct(false)); swipe(actBar, -1, () => foldAct(false));
   swipe(act, 1, () => foldAct(true), e => e.target.closest('.qtext') && !actVeil.hidden);
   if (typeof ResizeObserver === 'function') new ResizeObserver(() => actSync()).observe(act);
-  return { bar, actBar, actVeil, home, top, map, mapin, over, mid, log, act, scroll, btns, party, veil, box, back, h, x, waits, body, secs: new Map() };
+  return { bar, actBar, actVeil, home, top, map, world, mapin, over, mid, log, act, scroll, btns, party, veil, box, back, h, x, waits, body, secs: new Map() };
 }
 /* the library's roster card (who is here, invite, leave, close) is the People sheet's */
 function takeRoster(card) {
@@ -101,6 +102,7 @@ export function drawHome({ t, g, view, me, isDM, $, B, board, tools, shown, nowO
   if (m && m.scroller) ui.map.setAttribute('data-board', ''); else ui.map.removeAttribute('data-board');
   ui.map.classList.toggle('see', !!(m && m.banner));
   put(ui.over, m && m.banner, m && m.off);
+  ui.world.hidden = !hasWorld(g) || !g.map;
   /* log */
   put(ui.log, logBox({ t, g, $ }));
   /* actions */
@@ -161,10 +163,12 @@ function drawSheets({ t, g, view, me, isDM, $, B, now, m, tools, shown, asked, w
   const entry = ([key, label, icon]) => $('button', { type: 'button', class: 'mi', 'data-go': key, onclick: go[key] || (() => pushSheet(key)) }, $('span', { class: 'ic', 'aria-hidden': 'true' }, icon), label);
   const menu = () => [...asked.later.map(x => $('button', { type: 'button', class: 'qwaiting', 'data-later': x.key, onclick: () => pushSheet('q', x.key) }, $('small', {}, 'Waiting for you'), x.text)), $('div', { class: 'menulist' }, ...(nowOpts.flow ? GAME_MENU : MENU).filter(allowed).slice(0, MAX_MENU).map(entry)),
     ...(isDM && g.enc ? [$('button', { type: 'button', class: 'mout', 'data-tochain': '', onclick: () => pushSheet('chain') }, '☑ What follows')] : []),   // MD-35; not one of the eight
+    ...(hasWorld(g) ? [$('button', { type: 'button', class: 'mout', 'data-toworld': '', onclick: () => pushSheet('world') }, '🧭 World map')] : []),   // MD-30
     ...(nowOpts.leave ? [$('button', { type: 'button', class: 'mout', title: 'The table goes on; the Table button brings you back', onclick: () => nowOpts.leave() }, '🎲 Back to the dice')] : []),
     ...(nowOpts.start ? [$('button', { type: 'button', class: 'mout', 'data-tostart': '', title: 'The table is kept: Continue brings you back', onclick: () => { homeSheets(); nowOpts.start(); } }, '‹ Start screen')] : [])];   // PD-476, play.html   // not a ninth entry: the way out
   const encounter = [...B.enc, ...B.doors, ...(m && m.legend ? [m.legend] : [])];
   const bodies = {
+    world: worldSheet({ g, $, open: id === 'world' }),
     chain: id === 'chain' ? chainSheet({ t, g, $ }) : [],
     q: q ? [$('div', { class: 'qsheet' }, q.full || q.node)] : [], why: id === 'why' ? whySheet({ t, $, arg: cur.arg }) : [],
     maptools: id === 'maptools' ? [$('div', { class: 'menulist' }, ...MENU.filter(x => MAPTOOLS.includes(x[0])).filter(allowed).map(entry))] : [],
@@ -192,7 +196,7 @@ function drawSheets({ t, g, view, me, isDM, $, B, now, m, tools, shown, asked, w
 /** The table is not on screen (closed, left, or hidden): nothing stays open. */
 export function dropHome() { row.sel = ''; homeSheets(); }
 
-export const HOME_CSS = QUESTION_CSS + FOLD_CSS + CHAIN_CSS + `
+export const HOME_CSS = WORLD_CSS + QUESTION_CSS + FOLD_CSS + CHAIN_CSS + `
 #tabledrawer:has([data-home]){padding:0;overflow:clip;display:flex;flex-direction:column}
 #tabledrawer:has([data-home])>.tdhead,#tabledrawer:has([data-home])>.lanbox,#tabledrawer:has([data-home])>.startmenu{display:none}
 #tabledrawer:has([data-home])>.gt{flex:1;min-height:0;display:block;overflow:clip;height:100%}

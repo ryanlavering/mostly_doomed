@@ -2,17 +2,18 @@
    Kept under md.table.world.<room>: the world, and `recs`: {place id: {local: the DM's record of its map, rows: its monsters in the tracker, bodies, quiet}}. Nothing of it is sent; what everybody may see of it goes out on its own (stage 4). */
 import { host } from './host.js';
 import { settled } from './encounter.js';
-import { addPlace, emptyWorld, farSpot, landFor, nodeAt, openWay, past, stepFrom, toUnknown, walked, waysOf } from '../map/world.js';
+import { publicPlace, addPlace, emptyWorld, farSpot, landFor, nodeAt, openWay, past, stepFrom, toUnknown, walked, waysOf } from '../map/world.js';
 import { arriveBy, cleanEntries, DIR_WORDS, OPPOSITE, wayDir } from '../map/entries.js';
 import { decode } from '../map/grid.js';
 import { loadLocal, mapMonsters, rawLocal, setEntries } from '../map/mappane.js';
 import { PLACES } from '../map/scenetables.js';
 
-const KEY = t => 'md.table.world.' + ((t.meta && t.meta.roomId) || 'x'), SIDES = ['n', 'e', 's', 'w'], RECS = 60;
+const KEY = t => 'md.table.world.' + ((t.meta && t.meta.roomId) || 'x'), SIDES = ['n', 'e', 's', 'w'], RECS = 60, TOP = 2, BOTTOM = -4;
 const openAir = place => !!(PLACES.find(p => p.id === place) || {}).out && place !== 'ruined-keep';
 export function loadWorld(t) { try { const w = JSON.parse(localStorage.getItem(KEY(t))); if (w && w.v === 1 && w.nodes) return { recs: {}, ...w }; } catch {} return { ...emptyWorld(), recs: {} }; }
 /** Kept as long as there is room: the places left longest ago lose their record first (they are then laid out anew when the party comes back). */
 function keep(t, w) {
+  if (!w.key) w.key = Math.random().toString(36).slice(2, 10) || 'w';   // so that a table that knew another world starts its map afresh
   const ids = Object.keys(w.recs).sort((a, b) => (w.recs[a].left || 0) - (w.recs[b].left || 0)); while (ids.length > RECS) delete w.recs[ids.shift()];
   for (;;) { try { localStorage.setItem(KEY(t), JSON.stringify(w)); return; } catch { if (!ids.length) return; delete w.recs[ids.shift()]; } }
 }
@@ -50,6 +51,7 @@ export function leavePlace(t, g) {
   const mine = new Set(mapMonsters(t, g)), rows = (((pd && pd.bag && pd.bag.init) || {}).rows || []).filter(x => names.has(x.name) && mine.has(x.name));
   w.recs[n.id] = JSON.parse(JSON.stringify({ local: { ...rest, staged, loot, autoPlaced: [], hiddenRows: [...names] }, rows, bodies: (g.bodies || []).map(({ ask: _a, ...b }) => b), quiet: settled(g) && !names.size && !loot.length, left: Date.now() }));
   w.here = n.id; w.nodes[n.id] = { ...n, ways: waysOf(loadLocal(t), r.entries) }; keep(t, w);
+  if (n.w === g.map.w && n.h === g.map.h) t.submit('g/world', { w: w.key, here: n.id, place: publicPlace(w.nodes[n.id], g.map) });   // MD-30: the world map keeps it as the party saw it last
 }
 /** An edge of the open country was the way out: from now on it is a way like the others, on both of its sides. */
 export function markEdge(t, spot, dir) {
@@ -59,7 +61,8 @@ export function markEdge(t, spot, dir) {
 }
 /** A new place: `rec` = its map as built, `via` = nextBy()'s answer when a way led here. Without one, or when the spot has been taken since, it lies apart from the rest. */
 export function joinPlace(t, rec, place, via = null) {
-  const m = decode(rec.enc); if (!m) return ''; let w = loadWorld(t), id; const { recs, ...bare } = w, from = via && bare.nodes[via.from];
+  const m = decode(rec.enc); if (!m) return ''; let w = loadWorld(t), id; const { recs, ...bare } = w, from = via && bare.nodes[via.from], z = from ? stepFrom(from.at, via.dir)[2] : 0;
+  const end = z >= TOP ? 'up' : z <= BOTTOM ? 'down' : ''; if (end && via.dir !== OPPOSITE[end]) rec.entries = cleanEntries(rec.entries).filter(e => wayDir(m, e) !== end);   // a mine does not climb for ever
   if (from && via.again && bare.nodes[via.again]) { id = via.again; w = { ...bare, nodes: { ...bare.nodes, [id]: { ...bare.nodes[id], ways: waysOf(m, rec.entries), w: m.w, h: m.h, name: rec.name } } }; }
   else {
     const at = from && stepFrom(from.at, via.dir), joined = at && !nodeAt(bare, at);

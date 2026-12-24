@@ -17,7 +17,7 @@ Owner, 2026-12-24: "I'd like MD-5 and a world map viewer with it." The rule abov
 | The world: nodes, ways, each place as it was left | `md.table.world.<room>` on the device that runs the table; goes along in a DM handover | that device |
 | The world map: shape as seen, ways whose square was seen | `g.world = {here, places: {id: publicPlace}}`, op `g/world`, one place at a time, on leaving and on arriving | everybody |
 
-`publicPlace()` is made from the **published** map, never from the DM's record. A way nobody has seen is not in it.
+`publicPlace()` is made from the **published** map, never from the DM's record. A way nobody has seen is not in it, one on a secret square neither, and what the DM calls a way is told only once it has been taken. The last 60 places keep their picture, the last 200 stay on the map. A new game starts an empty one; going back in time leaves it. No way leads above floor 2 or below floor -4.
 
 ## A place as it was left
 
@@ -41,8 +41,8 @@ Opens from a button on the map and from the menu, for everybody. Floors as tabs 
 ## Stages
 
 1. The model and its test (done 2026-12-24).
-2. Cellar and upper-floor maps; two to four ways on generated maps (today two, so journeys branch little).
-3. The world on the DM's device: arriving, leaving, coming back as it was left; Full auto and the question use it.
-4. The world map: `g.world`, the viewer.
+2. Cellar and upper-floor maps; two to four ways on generated maps (done 2026-12-24).
+3. The world on the DM's device: arriving, leaving, coming back as it was left; Full auto uses it (done 2026-12-24); the Big moments question does not name the ways yet.
+4. The world map: `g.world` (`src/table/worldstate.js`), the viewer (`src/table/worldpane.js`), `tests/table-worldmap.spec.mjs` (done 2026-12-24).
 5. The scene card's "Way on" row; handover; size measured on a phone.
 Later: MD-31. Proposed: a place is quiet until the party has had a long rest since it left; after that new monsters may have moved in, one time in two. **Waits for the owner.**
