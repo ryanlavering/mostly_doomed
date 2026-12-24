@@ -92,7 +92,7 @@ utest('exhaustion levels on the sheet: the palette raises the level, it changes 
 utest('a natural 20 on an attack arms a critical hit: the next damage roll doubles its dice once', async ({ app, page }) => {
   await app.open({ seed: 1 });
   await page.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); const i = o.create('Brun'); o.edit(i, { class: 'Barbarian', level: 5, hitDie: 12, hp: { max: 40, cur: 40 }, stats: { str: { base: 16 } } }); o.addItem(i, { name: 'Greataxe', type: 'melee', equipped: true }); });
-  await page.click('#bagbtn'); await page.click('#sheettabs button[data-tab="characters"]'); await page.locator('#charlist [data-id]').first().click();
+  await app.nav.openChars(); await page.locator('#charlist [data-id]').first().click();
   let found = false;
   for (let seed = 1; seed <= 200 && !found; seed++) {
     await app.run((pd, s) => pd.reseed(s), seed);

@@ -17,7 +17,7 @@ test('designFog: sight reveals come and go, hand reveals never', () => {
 test('moving the party in design mode shows and hides a monster and the reward', async ({ page }) => {
   test.setTimeout(90000);
   await page.goto('/index.html?lite&freshplay&tablenet=loopback');
-  await page.waitForFunction(() => window.__pd && window.__pd.state);
+  await page.waitForFunction(() => window.__pd && window.__pdTable);
   await page.evaluate(() => localStorage.setItem('md.table.los', '1'));
   await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });

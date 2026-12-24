@@ -5,7 +5,7 @@ import { encode } from '../src/map/grid.js';
 
 const sheet = async (app, page, patch = {}) => {
   await app.open(); const id = await app.run((pd, patch) => { const o = pd.charOps; for (const c of [...o.list()]) o.remove(c.id); o.create('Anya'); const c = o.list()[0]; o.edit(c.id, patch); return c.id; }, patch);
-  await page.click('#bagbtn'); await page.click('#sheettabs button[data-tab="characters"]'); await page.locator('#charlist [data-id]').first().click(); return id;
+  await app.nav.openChars(); await page.locator('#charlist [data-id]').first().click(); return id;
 };
 
 test('@quick a bonus action marked by hand comes off again; one that was really used does not (PD-411)', () => {

@@ -3,12 +3,13 @@
 import { normalizeCharacter, levelOf } from '../characters.js';
 import { BAG_KEY } from '../bagsync.js';
 import { emptyBag, uniqueId, uniqueName } from '../bagcore.js';
+import { DEFAULT_RULES } from '../rulesets/default.js';
 
 const THEIRS = /^(?:pd@([^:]+):)?prettydice\.bag\.v1$/;
 
 const parse = raw => { try { const o = JSON.parse(raw); return o && typeof o === 'object' ? o : null; } catch { return null; } };
 /* who a character is, whatever level it has reached and whatever id it was given here */
-const who = c => [c.name, c.species, c.class].map(x => String(x || '').trim().toLowerCase()).join('|');
+const who = c => [c.system || DEFAULT_RULES, c.name, c.species, c.class].map(x => String(x || '').trim().toLowerCase()).join('|');
 const mark = c => c.id + '|' + who(c);   // kept on a copy as `broughtFrom`, so that renaming it here does not offer theirs again
 
 /** Every Pretty Dice bag on this address, the one played most recently first (the plain one first among equals). */
@@ -48,13 +49,13 @@ function ours(storage, host) {
 const isHere = (mine, t) => mine.some(m => m.broughtFrom === mark(t.character) || mark(m) === mark(t.character));
 const defaults = env => ({ storage: env.storage || globalThis.localStorage, host: 'host' in env ? env.host : globalThis.window && window.__pd });
 
-/** [{id, name, species, cls, level, from}] of the characters in Pretty Dice that are not here yet. `env` ({storage, host}) is for tests. */
+/** [{id, name, species, cls, level, system, from}] of the characters in Pretty Dice that are not here yet. `env` ({storage, host}) is for tests. */
 export function found(env = {}) {
   const { storage, host } = defaults(env);
   try {
     const me = ours(storage, host); if (!me) return [];
     return theirs(storage).filter(t => !isHere(me.bag.characters, t)).map(({ key, from, character: c }) =>
-      ({ id: key, name: c.name, species: c.species || '', cls: c.class || '', level: levelOf(c), from }));
+      ({ id: key, name: c.name, species: c.species || '', cls: c.class || '', level: levelOf(c), system: c.system || DEFAULT_RULES, from }));
   } catch { return []; }
 }
 
@@ -68,7 +69,6 @@ export function bring(ids, env = {}) {
     c.id = uniqueId(c.id, new Set(list.map(x => x.id)));
     c.name = uniqueName(list.map(x => x.name), c.name);
     c.broughtFrom = mark(t.character);
-    delete c.design;   // a dice design of Pretty Dice's: there are none here
     list.push(c); added.push(c.id);
   }
   if (added.length) me.save();

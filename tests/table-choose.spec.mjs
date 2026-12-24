@@ -94,7 +94,7 @@ test('on a phone: weapon and target show before the roll, a choice survives redr
   }
   await dis.click(); await expect(line).not.toContainText('provokes an opportunity attack');
   // the open sheet follows a change made at the table
-  await page.evaluate(c => { window.__pd.chars.go('sheet', c); }, cid); await page.evaluate(() => { const d = document.querySelector('#bagsheet'); if (d.hidden) document.querySelector('#bagbtn').click(); }); await page.locator('#charlist .ch-subtab', { hasText: /^Items/ }).first().dispatchEvent('click');
+  await page.evaluate(c => { window.__pd.showSheet(c); }, cid); await page.evaluate(() => { const d = document.querySelector('#bagsheet'); if (d.hidden) document.querySelector('#bagbtn').click(); }); await page.locator('#charlist .ch-subtab', { hasText: /^Items/ }).first().dispatchEvent('click');
   const eq = page.locator('#charlist input[type=checkbox]:checked'); await expect(eq).toHaveCount(2);
   await page.evaluate(c => import('/src/table/hands.js').then(m => { const pd = window.__pd, id = pd.handsOf(c).find(h => h.name === 'Dagger').id; m.doHand(window.__pdTable, 'c:' + c, 'drop', id); }), cid);
   
@@ -117,7 +117,7 @@ test('the table card has the sheet\'s AC: armor and a shield in hand count (run 
   await gear([['Shield', 'shield'], ['Chain mail', 'armor']], 10); await expect.poll(async () => (await card()).ac).toBe(18);
   expect(await page.evaluate(c => window.__pd.defenseOf(c).ac, cid)).toBe(18);
   await gear([], 16); await expect.poll(() => page.evaluate(() => Object.values(window.__pdTable.view().game.cards).find(x => !x.away).card.init)).toBe(3);   // the table rolls initiative with the sheet's bonus
-  await page.evaluate(c => { window.__pd.chars.go('sheet', c); }, cid); await page.locator('#charlist .ch-subtab', { hasText: /^Spells/ }).first().dispatchEvent('click');
+  await page.evaluate(c => { window.__pd.showSheet(c); }, cid); await page.locator('#charlist .ch-subtab', { hasText: /^Spells/ }).first().dispatchEvent('click');
   await expect(page.locator('#chspellhead')).toHaveCount(1); expect(await page.locator('#charlist').innerText()).not.toMatch(/\bShield\b/);   // the item is not the spell (run 10, 007)
 });
 

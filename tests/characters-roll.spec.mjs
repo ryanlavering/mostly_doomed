@@ -1,7 +1,8 @@
 // Characters spike, stage 2: stat names in notation, resolveRoll and the Halfling Lucky trait.
-import { test, expect } from './helpers/app.mjs';
 import { test as nodeTest, expect as nodeExpect } from '@playwright/test';
 import { resolveRoll, TRAITS } from '../src/traits.js';
+import { createNotation } from '../src/notation.js';
+import { range, mulberry32 } from '../src/rand.js';
 
 const vex = { id: 'vex', name: 'Vex', level: 3, stats: { dex: { base: 14, bonus: 3 }, wis: 14 }, proficient: { skills: {}, saves: [] }, traits: ['halfling-lucky'] };
 const d20 = [{ count: 1, sides: 20 }];
@@ -46,44 +47,42 @@ nodeTest('@quick resolving never changes the roll or the character; unknown trai
   nodeExpect(Object.keys(TRAITS)).toEqual(['halfling-lucky', 'feral-instinct', 'rage', 'reckless-attack', 'unarmored-defense-barbarian', 'unarmored-defense-monk', 'style-archery', 'style-defense', 'style-dueling', 'style-gwf', 'style-protection', 'style-twf', 'disciple-of-life', 'empowered-evocation', 'alert', 'jack-of-all-trades']);
 });
 
-test('@quick the notation box reads stat names only when a caller asks for them, and says what is missing otherwise', async ({ app }) => {
-  await app.open();
-  const r = await app.run(pd => ({
-    plain: pd.parseNotation('d20+dex+prof').error, strict: pd.parseNotation('d20+dex', true).error,
-    asked: pd.parseNotation('d20+dex+prof+2-str', false, { stats: true }),
-    adv: pd.parseNotation('d20adv+dex', false, { stats: true }).stats, group: pd.parseNotation('3x d20+wis', false, { stats: true }),
-    noDice: pd.parseNotation('dex+prof', false, { stats: true }).error, dis: pd.parseNotation('d20dis+5').terms[0], bad: pd.parseNotation('d20+luck', false, { stats: true }).error,
-    fmt: pd.fmtNotation(pd.parseNotation('d20+dex', false, { stats: true }).terms, 0),
-  }));
-  expect(r.plain).toBe('dex needs a character'); expect(r.strict).toBe('dex needs a character');
-  expect(r.asked.terms).toEqual([{ count: 1, sides: 20 }]); expect(r.asked.mod).toBe(2); expect(r.asked.stats).toEqual([{ name: 'dex', sign: 1 }, { name: 'prof', sign: 1 }, { name: 'str', sign: -1 }]);
-  expect(r.adv).toEqual([{ name: 'dex', sign: 1 }]); expect(r.group.group).toBe(3); expect(r.group.stats).toEqual([{ name: 'wis', sign: 1 }]);
-  expect(r.noDice).toBe('Add at least one die'); expect(r.dis).toMatchObject({ count: 2, sides: 20, keep: { mode: 'l', n: 1 } });
-  expect(r.bad).toBe(`Can't read "luck"`); expect(r.fmt).toBe('1d20');
+/* src/notation.js as src/game/host-lite.js sets it up: plain dice only */
+const no = { error: 'Only plain dice here' };
+const { parseNotation, fmtNotation, quickRoll } = createNotation({ SIDES: Object.fromEntries(range(2, 120).filter(n => n !== 100).map(n => [n, 'd' + n])), MAXDICE: 24, SIDE_LIST: () => '', nearSides: () => '', supported: () => range(2, 120), defaultVariant: () => null, resolveVariant: () => no, registerRound: () => {}, mappedTag: () => '',
+  findDesign: () => null, strict: () => false, MAGIC_8_BODY: '', isMagic8: () => false, fmtFaces: () => '', parseFaceBlock: () => no, listError: () => null, dealError: () => null, dealTerms: terms => terms.map(() => null), faceName: () => '' });
+
+nodeTest('@quick notation reads stat names only when a caller asks for them, and says what is missing otherwise', () => {
+  const r = {
+    plain: parseNotation('d20+dex+prof').error, strict: parseNotation('d20+dex', true).error,
+    asked: parseNotation('d20+dex+prof+2-str', false, { stats: true }),
+    adv: parseNotation('d20adv+dex', false, { stats: true }).stats, group: parseNotation('3x d20+wis', false, { stats: true }),
+    noDice: parseNotation('dex+prof', false, { stats: true }).error, dis: parseNotation('d20dis+5').terms[0], bad: parseNotation('d20+luck', false, { stats: true }).error,
+    fmt: fmtNotation(parseNotation('d20+dex', false, { stats: true }).terms, 0),
+  };
+  nodeExpect(r.plain).toBe('dex needs a character'); nodeExpect(r.strict).toBe('dex needs a character');
+  nodeExpect(r.asked.terms).toEqual([{ count: 1, sides: 20 }]); nodeExpect(r.asked.mod).toBe(2); nodeExpect(r.asked.stats).toEqual([{ name: 'dex', sign: 1 }, { name: 'prof', sign: 1 }, { name: 'str', sign: -1 }]);
+  nodeExpect(r.adv).toEqual([{ name: 'dex', sign: 1 }]); nodeExpect(r.group.group).toBe(3); nodeExpect(r.group.stats).toEqual([{ name: 'wis', sign: 1 }]);
+  nodeExpect(r.noDice).toBe('Add at least one die'); nodeExpect(r.dis).toMatchObject({ count: 2, sides: 20, keep: { mode: 'l', n: 1 } });
+  nodeExpect(r.bad).toBe(`Can't read "luck"`); nodeExpect(r.fmt).toBe('1d20');
 });
 
-test('Lucky end to end: Vex\'s 6d20+dex resolves to r1 and the real engine rerolls only natural 1s, showing 1→n in the log', async ({ shared: app }) => {
+nodeTest('@quick Lucky end to end: Vex\'s 6d20+dex resolves to r1 and only natural 1s are rolled again, shown as 1→n', () => {
+  const hero = { id: 'vex', name: 'Vex', level: 3, stats: { dex: { base: 14, bonus: 3 } }, traits: ['halfling-lucky'] };
   let arrows = 0;
   for (const seed of [21, 22, 23, 24, 25, 26, 27, 28]) {
-    await app.reset(seed);
-    const r = await app.run(async pd => {
-      const T = await import('/src/traits.js');
-      const vex = { id: 'vex', name: 'Vex', level: 3, stats: { dex: { base: 14, bonus: 3 } }, traits: ['halfling-lucky'] };
-      const res = T.resolveRoll(pd.parseNotation('6d20+dex', false, { stats: true }), vex, ['check']);
-      const text = pd.fmtNotation(res.terms, res.mod, res.group);
-      pd.state.autoReroll = true; pd.state.notation = text; pd.state.shape = 'custom'; pd.buildDice(); pd.startRoll(false, false); pd.simRoll(); pd.settleRoll();
-      const e = pd.bag.log.at(-1); return { text, detail: e.detail, total: +e.total };
-    });
-    expect(r.text).toBe('6d20r1+3');
-    const m = r.detail.match(/^6d20r1: (.+) = (\d+)  ·  \+3 = (\d+)$/); expect(m, r.detail).toBeTruthy();
-    const dice = m[1].split('+'); const vals = dice.map(x => +x.split('→').at(-1));
-    expect(vals.reduce((a, b) => a + b, 0) + 3).toBe(r.total); expect(+m[3]).toBe(r.total);
-    for (const d of dice) if (d.includes('→')) { arrows++; expect(d.startsWith('1→')).toBe(true); }   // only a natural 1 is ever rerolled
+    const res = resolveRoll(parseNotation('6d20+dex', false, { stats: true }), hero, ['check']);
+    nodeExpect(fmtNotation(res.terms, res.mod, res.group)).toBe('6d20r1+3');
+    const r = quickRoll({ terms: res.terms, mod: res.mod }, mulberry32(seed));
+    const m = r.detail.match(/^6d20r1: (.+) = (\d+)  ·  \+3$/); nodeExpect(m, r.detail).toBeTruthy();
+    const dice = m[1].split('+'), vals = dice.map(x => +x.split('→').at(-1));
+    nodeExpect(vals.reduce((a, b) => a + b, 0) + 3).toBe(r.total);
+    for (const d of dice) if (d.includes('→')) { arrows++; nodeExpect(d.startsWith('1→')).toBe(true); }
   }
-  expect(arrows).toBeGreaterThan(0);   // over 48 dice a 1 turns up
+  nodeExpect(arrows).toBeGreaterThan(0);
 });
 
-test('@quick rule traits: advantage on initiative, Alert +5, Jack of All Trades only on untrained skills, a shaped d20 is left alone', async () => {
+nodeTest('@quick rule traits: advantage on initiative, Alert +5, Jack of All Trades only on untrained skills, a shaped d20 is left alone', async () => {
   const { sheetRolls } = await import('../src/characters.js');
   const bard = { id: 'b', name: 'B', level: 5, stats: { dex: { base: 14 } }, proficient: { skills: { stealth: 1 }, saves: [] }, traits: ['feral-instinct', 'alert', 'jack-of-all-trades'] };   // prof +3
   const rows = Object.fromEntries(sheetRolls(bard).map(r => [r.key, r]));

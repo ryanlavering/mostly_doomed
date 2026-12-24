@@ -92,10 +92,10 @@ const cleanUses = u => (u === undefined || u === null) ? null : isInt(u, 0, 9999
 
 /* ---- derived numbers ---- */
 /** Level that a total XP reaches. */
-export function levelForXp(xp, system = '5e') { const t = SHEETS[system].xp; let l = 1; for (let i = 1; i < t.length; i++) if (xp >= t[i]) l = i + 1; return l; }
+export function levelForXp(xp, system = '5e') { const t = sheetOf({ system }).xp; let l = 1; for (let i = 1; i < t.length; i++) if (xp >= t[i]) l = i + 1; return l; }
 /** XP needed for the next level, or null at the top. */
 export function xpForNext(ch) { const t = sheetOf(ch).xp, l = levelOf(ch); return l >= t.length ? null : t[l]; }
-export const levelUpReady = ch => !!ch && typeof ch.xp === 'number' && levelForXp(ch.xp, ch.system || '5e') > levelOf(ch);
+export const levelUpReady = ch => !!ch && !(ch.system && !SHEETS[ch.system]) && typeof ch.xp === 'number' && levelForXp(ch.xp, ch.system || '5e') > levelOf(ch);
 /** A skill's proficiency rank: 0 = untrained; 5e has 1 = proficient, 2 = expertise; a system with more ranks lists them in rankNames (index = rank). */
 export const rankMax = ch => ((sheetOf(ch).rankNames || ['', 'proficient', 'expert']).length - 1);
 export const skillLevel = (ch, skill) => { const v = ch && ch.proficient && ch.proficient.skills && ch.proficient.skills[skill], own = Number.isInteger(v) && v > 0 ? Math.min(v, rankMax(ch)) : 0; return own || (ch && grantsOf(ch).skills.includes(skill) ? 1 : 0); };   /* slice 7: a feature or background can hand out the proficiency */
@@ -398,7 +398,8 @@ export function normalizeCharacter(raw) {
   if (!raw || typeof raw !== 'object' || typeof raw.id !== 'string' || !raw.id) return null;
   const c = structuredClone(raw), dropped = [], label = typeof c.name === 'string' && c.name ? c.name : c.id, drop = (k, why) => { delete c[k]; dropped.push(`character ${label}: ${k} ${why}`); };
   if (typeof c.name !== 'string' || !c.name.trim()) c.name = c.id; else c.name = c.name.slice(0, LIMITS.name);
-  if ('system' in c && !SHEETS[c.system]) drop('system', 'is not a known sheet');
+  if ('system' in c && typeof c.system !== 'string') drop('system', 'must be text');
+  else if (c.system && !SHEETS[c.system]) return { character: c, dropped };   // rules this version does not know: kept as written, nothing checked or changed (docs/design/rule-sets.md)
   if ('stats' in c) {
     if (!c.stats || typeof c.stats !== 'object' || Array.isArray(c.stats)) drop('stats', 'is not an object');
     else for (const [k, v] of Object.entries(c.stats)) if (!checkStat(v)) { delete c.stats[k]; dropped.push(`character ${label}: stat ${k} is not a valid score`); }

@@ -4,7 +4,7 @@ import { test, expect } from './helpers/app.mjs';
 async function openCreator(page, app, seed = 6) {
   await app.open({ seed });
   await page.evaluate(() => { for (const c of [...window.__pd.charOps.list()]) window.__pd.charOps.remove(c.id); });
-  await page.click('#bagbtn'); await page.click('#sheettabs button[data-tab="characters"]'); await page.click('#charlist .ch-top .btn.pri');
+  await app.nav.openChars(); await page.click('#charlist .lnew button.gold');
 }
 
 test('Roll the rest only fills the empty scores; with none thrown it rolls all six', async ({ app, page }) => {
@@ -37,7 +37,7 @@ test('the sheet last-roll chip skips creator and level-up die throws; HP changes
 });
 
 test('a stat name typed in the dock box says why it did not roll', async ({ app, page }) => {
-  await app.open({ seed: 4 }); await app.nav.toPlay();
+  await app.open({ seed: 4 });
   const box = page.locator('#rollbox'); await box.fill('d20+str+prof'); await box.press('Enter');
   await expect(page.locator('#qerr')).toContainText('needs a character'); await expect(page.locator('#qerr')).toContainText("character's sheet rows"); await expect(box).toHaveClass(/bad/);
 });
@@ -116,7 +116,7 @@ test('the last-roll chip scrolls away with the sheet and covers nothing; a light
   await page.setViewportSize({ width: 390, height: 700 });
   await app.open();
   const id = await page.evaluate(() => { const pd = window.__pd, o = pd.charOps; for (const c of [...o.list()]) o.remove(c.id); const id = o.create('Vex'); o.edit(id, { class: 'Rogue', level: 3 }); pd.sheetRoll(id, 'skill:stealth', 'quick'); return id; });
-  await app.nav.toPlay(); await page.evaluate(i => window.__pd.showSheet(i), id);   // docked under the mat, as at the table
+  await page.evaluate(i => window.__pd.showSheet(i), id);   // docked under the mat, as at the table
   const chip = page.locator('#sheetpane #chlast'), box = l => l.evaluate(e => { const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom }; });
   await expect(chip).toBeVisible(); await expect.poll(async () => (await box(page.locator('aside'))).top).toBeLessThan(500); const top0 = (await box(chip)).top;
   await page.evaluate(() => { const q = document.getElementById('quickres'); q.classList.remove('on'); q.querySelectorAll('*').forEach(e => { e.textContent = ''; }); });
@@ -130,7 +130,7 @@ test('the last-roll chip scrolls away with the sheet and covers nothing; a light
 
 test('renaming initiative rows by clicking from one name to the next keeps every rename (DM reports, rounds 6 and 7)', async ({ app, page }) => {
   await app.open();
-  await app.nav.toPlay();
+ 
   await app.run(pd => pd.simRoll());
   await app.nav.openLog();
   await app.run(pd => pd.renderLog());
@@ -155,7 +155,7 @@ test('raising max HP on a character at full health raises current HP too; a hurt
 });
 
 test('an initiative score can be edited in place, the row re-sorts, and equal scores show a tie mark (round 7)', async ({ app, page }) => {
-  await app.open(); await app.nav.toPlay(); await app.run(pd => pd.simRoll()); await app.nav.openLog(); await app.run(pd => pd.renderLog());
+  await app.open(); await app.run(pd => pd.simRoll()); await app.nav.openLog(); await app.run(pd => pd.renderLog());
   await page.click('#logpanel .liopen');
   for (const [n, s] of [['Thorn', '11'], ['Pip', '14'], ['Mira', '9']]) { await page.fill('.liadd input[placeholder="Name"]', n); await page.fill('.liadd input[aria-label="Initiative score"]', s); await page.click('.liadd .linkbtn:has-text("Add")'); }
   await page.click('.liadd .linkbtn:has-text("Done")');

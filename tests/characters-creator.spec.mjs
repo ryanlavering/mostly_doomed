@@ -49,7 +49,7 @@ import { test as utest, expect as uexpect } from './helpers/app.mjs';
 async function openCreator(page, app, seed = 6) {
   await app.open({ seed });
   await page.evaluate(() => { for (const c of [...window.__pd.charOps.list()]) window.__pd.charOps.remove(c.id); });
-  await page.click('#bagbtn'); await page.click('#sheettabs button[data-tab="characters"]'); await page.click('#charlist .ch-top .btn.pri');
+  await app.nav.openChars(); await page.click('#charlist .lnew button.gold');
 }
 const chars = page => page.evaluate(() => window.__pd.charOps.list().map(c => ({ ...c })));
 
@@ -102,11 +102,11 @@ utest('To the mat: the score dice rest on the mat, and the rolled total returns 
 utest('every option has a dice button: Edit fields and the alignment square', async ({ app, page }) => {
   await app.open({ seed: 12 });
   const id = await page.evaluate(() => { for (const c of [...window.__pd.charOps.list()]) window.__pd.charOps.remove(c.id); return window.__pd.charOps.create('Temp'); });
-  await page.evaluate(i => window.__pd.chars.go('edit', i), id); await page.click('#bagbtn'); await page.click('#sheettabs button[data-tab="characters"]');
+  await page.evaluate(i => window.__pd.showSheet(i, 'edit'), id); await app.nav.openChars();
   for (const f of ['chname', 'chspecies', 'chclass', 'chbackground']) await page.click(`#${f}-dice`);
   for (const f of ['chname', 'chspecies', 'chclass', 'chbackground']) uexpect((await page.inputValue('#' + f)).length).toBeGreaterThan(1);
   await uexpect(page.locator('#chhd')).not.toHaveValue('');   // a random standard class set the hit die
-  await page.evaluate(i => window.__pd.chars.go('sheet', i), id); await page.click('.ch-subtab[data-sub="log"]'); await page.click('#chnotesbox > summary'); await page.click('#chalignrnd');
+  await page.evaluate(i => window.__pd.showSheet(i), id); await page.click('.ch-subtab[data-sub="log"]'); await page.click('#chnotesbox > summary'); await page.click('#chalignrnd');
   uexpect(await page.evaluate(i => window.__pd.charOps.find(i).alignment, id)).toMatch(/^(lg|ng|cg|ln|n|cn|le|ne|ce)$/);
 });
 

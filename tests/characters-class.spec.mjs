@@ -3,9 +3,8 @@ import { test, expect } from './helpers/app.mjs';
 test('Class list: picking a standard class sets the hit die; a write-in class keeps it', async ({ app, page }) => {
   await app.open();
   await page.evaluate(() => { for (const c of [...window.__pd.charOps.list()]) window.__pd.charOps.remove(c.id); });   // the shared page keeps characters between tests
-  await page.click('#bagbtn');
-  await page.click('#sheettabs button[data-tab="characters"]');
-  await page.click('#charlist .ch-top .btn.pri'); await page.click('#chcrhand');
+  await app.nav.openChars();
+  await page.click('#charlist .lnew button.gold'); await page.click('#chcrhand');
   await page.locator('.ch-combo:has(#chclass) .ch-arrow').click();
   await page.locator('.ch-combo:has(#chclass) .ch-opt', { hasText: 'Wizard' }).click();
   await expect(page.locator('#chclass')).toHaveValue('Wizard'); await expect(page.locator('#chhd')).toHaveValue('6');
@@ -17,7 +16,7 @@ test('Class list: picking a standard class sets the hit die; a write-in class ke
 test('Species and Background: pick or type, saved on the character', async ({ app, page }) => {
   await app.open();
   await page.evaluate(() => { for (const c of [...window.__pd.charOps.list()]) window.__pd.charOps.remove(c.id); });
-  await page.click('#bagbtn'); await page.click('#sheettabs button[data-tab="characters"]'); await page.click('#charlist .ch-top .btn.pri'); await page.click('#chcrhand');
+  await app.nav.openChars(); await page.click('#charlist .lnew button.gold'); await page.click('#chcrhand');
   await page.locator('.ch-combo:has(#chspecies) .ch-arrow').click();
   await page.locator('.ch-combo:has(#chspecies) .ch-opt', { hasText: 'Halfling' }).click();
   await page.fill('#chbackground', 'Ship\'s cat');   // write-in
@@ -29,7 +28,7 @@ test('Species and Background: pick or type, saved on the character', async ({ ap
 test('Standard rules: class sets the saves, skills are limited, the switch frees them', async ({ app, page }) => {
   await app.open();
   await page.evaluate(() => { for (const c of [...window.__pd.charOps.list()]) window.__pd.charOps.remove(c.id); });
-  await page.click('#bagbtn'); await page.click('#sheettabs button[data-tab="characters"]'); await page.click('#charlist .ch-top .btn.pri'); await page.click('#chcrhand');
+  await app.nav.openChars(); await page.click('#charlist .lnew button.gold'); await page.click('#chcrhand');
   await page.locator('.ch-combo:has(#chclass) .ch-arrow').click(); await page.locator('.ch-combo:has(#chclass) .ch-opt', { hasText: 'Wizard' }).click();
   const on = k => page.locator(`#charlist .ch-chip[data-k="${k}"]`).getAttribute('aria-pressed');
   expect(await on('int')).toBe('true'); expect(await on('wis')).toBe('true'); expect(await on('str')).toBe('false');

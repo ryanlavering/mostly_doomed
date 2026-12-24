@@ -3,7 +3,7 @@
 import { test, expect } from './helpers/app.mjs';
 
 async function openTracker(page, app, seed = 5) {
-  await app.open({ seed }); await app.nav.toPlay(); await app.run(pd => pd.simRoll()); await app.nav.openLog(); await app.run(pd => { pd.bag.init = { rows: [], turn: 0, round: 1 }; pd.renderLog(); });
+  await app.open({ seed }); await app.run(pd => pd.simRoll()); await app.nav.openLog(); await app.run(pd => { pd.bag.init = { rows: [], turn: 0, round: 1 }; pd.renderLog(); });
   await page.click('#logpanel .liopen');
 }
 const rows = page => page.locator('#logpanel .lir input[aria-label="Initiative name"]').evaluateAll(a => a.map(x => x.value));

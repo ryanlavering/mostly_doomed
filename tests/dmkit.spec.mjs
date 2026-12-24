@@ -66,7 +66,7 @@ utest('a character can have conditions: chips on the sheet, a palette, a log lin
 });
 
 async function openTracker(page, app) {
-  await app.open(); await app.nav.toPlay(); await app.run(pd => pd.simRoll()); await app.nav.openLog(); await app.run(pd => { pd.bag.init = { rows: [], turn: 0, round: 1 }; pd.renderLog(); });
+  await app.open(); await app.run(pd => pd.simRoll()); await app.nav.openLog(); await app.run(pd => { pd.bag.init = { rows: [], turn: 0, round: 1 }; pd.renderLog(); });
   await page.click('#logpanel .liopen');
 }
 const names = page => page.locator('#logpanel .lir input[aria-label="Initiative name"]').evaluateAll(a => a.map(x => x.value));
@@ -117,7 +117,7 @@ utest('tracker: a tie can be ordered by hand; presets save, fill the form and su
 });
 
 utest('secret roll: armed for one roll, marked in the log, left out of copies and bag files, then it resets', async ({ app, page }) => {
-  await app.open(); await app.nav.toPlay();
+  await app.open();
   const chip = page.locator('#qchips [data-secret]'); await uexpect(chip).toHaveAttribute('aria-pressed', 'false');
   await chip.click(); await uexpect(chip).toHaveAttribute('aria-pressed', 'true');
   await app.run(pd => { pd.state.notation = 'd20+6'; pd.state.shape = 'custom'; pd.buildDice(); pd.startRoll(false, false); pd.simRoll(); });

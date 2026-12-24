@@ -3,7 +3,7 @@ import { test, expect } from './helpers/app.mjs';
 for (const [w, h] of [[1100, 800], [390, 800]]) test(`Edit: dice-button rows line up at ${w}px`, async ({ app, page }) => {
   await page.setViewportSize({ width: w, height: h }); await app.open();
   await page.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); o.create('Anya'); });
-  await page.click('#bagbtn'); await page.click('#sheettabs button[data-tab="characters"]'); await page.locator('#charlist [data-id]').first().click();
+  await app.nav.openChars(); await page.locator('#charlist [data-id]').first().click();
   await page.getByRole('button', { name: 'Edit' }).click();
   const rows = await page.evaluate(() => [...document.querySelectorAll('#charlist .ch-field')].filter(f => f.querySelector(':scope>.btn.dice')).map(f => { const r = e => e && Math.round(e.getBoundingClientRect().right); return { dice: r(f.querySelector('.btn.dice')), arrow: r(f.querySelector('.ch-arrow')), input: r(f.querySelector('input')), ta: getComputedStyle(f.querySelector('input')).textAlign }; }));
   expect(rows.length).toBeGreaterThanOrEqual(4);
@@ -23,7 +23,7 @@ test('the Bag has its own Table and Log buttons that close it (PD-142.14.38)', a
 test('phone: the Bag header keeps design, set and character on one row (PD-142.14.36)', async ({ app, page }) => {
   await page.setViewportSize({ width: 390, height: 800 }); await app.open();
   const id = await page.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); return o.create('Brunhilde the Long-Named Wanderer'); });
-  await page.click('#bagbtn'); await page.click('#sheettabs button[data-tab="characters"]'); await page.locator(`.ch-use[data-use="${id}"]`).first().click().catch(() => {});
+  await app.nav.openChars(); await page.locator(`.ch-use[data-use="${id}"]`).first().click().catch(() => {});
   const g = await page.evaluate(() => { const r = s => document.querySelector(s).getBoundingClientRect(); return { open: r('#bagopen'), set: r('#bagsetchip'), ch: r('#bagchar'), tabs: r('#sheettabs'), w: innerWidth }; });
   expect(g.tabs.top).toBeLessThan(200);                       // was about 245
   expect(g.set.left).toBeGreaterThanOrEqual(g.open.right - 1); // set chip to the right of the design card
@@ -34,7 +34,7 @@ test('the sheet puts Actions first and folds Saves and Skills, remembered (PD-14
   await app.open();
   const id = await page.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); return o.create('Mira'); });
   await page.evaluate(i => { window.__pd.charOps.edit(i, { class: 'Cleric', castAbility: 'wis' }); }, id);
-  await page.click('#bagbtn'); await page.click('#sheettabs button[data-tab="characters"]'); await page.locator(`#charlist [data-id="${id}"]`).click();
+  await app.nav.openChars(); await page.locator(`#charlist [data-id="${id}"]`).click();
   await expect(page.locator('.ch-row[data-key="skill:stealth"]')).toBeVisible();
   const skills = page.locator('[data-fold="skill"]'); await expect(skills).toContainText('Skills (');
   await skills.click(); await expect(page.locator('.ch-row[data-key="skill:stealth"]')).toBeHidden(); await expect(page.locator('.ch-row[data-key="init"]')).toBeVisible();
@@ -51,7 +51,7 @@ test('Spellcasting ability is set in Edit, validated, and used by spell rows (PD
 test('the sheet and Edit headings show the character\'s dice chip beside the name', async ({ app, page }) => {
   await app.open();
   const id = await page.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); return o.create('Tamsin'); });
-  await page.click('#bagbtn'); await page.click('#sheettabs button[data-tab="characters"]'); await page.locator(`#charlist [data-id="${id}"]`).click();
+  await app.nav.openChars(); await page.locator(`#charlist [data-id="${id}"]`).click();
   await expect(page.locator('.ch-bar .ch-t .ch-barthumb')).toHaveCount(1);
   await page.getByRole('button', { name: 'Edit' }).click(); await expect(page.locator('.ch-bar .ch-t .ch-barthumb')).toHaveCount(1);
 });
@@ -90,7 +90,7 @@ test('round 11: opening a sheet from a log name starts at the top', async ({ app
   await page.setViewportSize({ width: 390, height: 700 }); await app.open();
   const id = await page.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); const i = o.create('Tamsin'); window.__pd.bag.log.push({ ts: Date.now(), notation: 'd20', total: '12', detail: '', character: i }); return i; });
   await page.evaluate(() => document.body.classList.remove('design'));
-  await page.click('#bagbtn'); await page.click('#sheettabs button[data-tab="characters"]'); await page.locator(`#charlist [data-id="${id}"]`).click();
+  await app.nav.openChars(); await page.locator(`#charlist [data-id="${id}"]`).click();
   await page.evaluate(() => { for (let n = document.getElementById('charlist'); n && n !== document.body; n = n.parentElement) n.scrollTop = 9999; });
   await page.click('#sheetgo [data-go="log"]'); await app.run(pd => pd.renderLog());
   await page.locator('#logpanel .who.go').first().click(); await page.waitForTimeout(300);

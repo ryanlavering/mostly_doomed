@@ -1,4 +1,4 @@
-// Characters spike, stage 5: HP, XP and level-up on the sheet; the level-up hit die rolled on the mat.
+// Characters spike, stage 5: HP, XP and level-up on the sheet; the level-up hit die, rolled in code.
 import { test, expect } from './helpers/app.mjs';
 const HERO = { class: 'Fighter', level: 3, xp: 1000, hitDie: 10, ac: 16, hp: { max: 28, cur: 28 }, stats: { con: { base: 14 } } };
 async function openSheet(page, app) {
@@ -32,16 +32,13 @@ test('XP adds, shows the level-up threshold, and Level up with the average appli
   expect(c.level).toBe(4); expect(c.hp).toEqual({ max: 36, cur: 36 }); expect(c.log.map(e => e.type)).toEqual(['xp', 'level']);
   expect(c.log[1].text).toContain('ability score increase due');
 });
-test('Level up on the mat: the die rests, the player throws it, the result comes back to the level-up screen', async ({ app, page }) => {
+test('Level up with the hit die: it is rolled here, and the number comes back to the level-up screen', async ({ app, page }) => {
   const id = await openSheet(page, app);
   await page.click('#chxppill'); await page.getByRole('button', { name: 'Level up…' }).click();
-  await page.click('#chlvmat');
-  await expect(page.locator('#bagsheet')).toBeHidden();
-  expect(await page.evaluate(() => window.__pd.state.notation)).toBe('1d10');
-  await page.evaluate(() => { window.__pd.startRoll(false, false); window.__pd.simRoll(); window.__pd.settleRoll(); });
-  await expect(page.locator('#bagsheet')).toBeVisible();
+  await page.getByRole('button', { name: 'Roll the d10' }).click();
   await expect(page.locator('#chlvres')).toContainText(/Rolled \d+: \d+ \+2 = \+\d+ HP/);
   const rolled = +(await page.locator('#chlvres').textContent()).match(/Rolled (\d+)/)[1];
+  expect(await page.evaluate(() => window.__pd.bag.log.at(-1).notation)).toBe('1d10');
   await page.click('#chlvapply');
   const c = await page.evaluate(i => window.__pd.charOps.find(i), id);
   expect(c.level).toBe(4); expect(c.hp.max).toBe(28 + rolled + 2);
@@ -54,16 +51,14 @@ test('Max HP: the form shows what 5e would give and uses what you type', async (
   await expect(page.locator('#chhppill')).toContainText('/ 50');
 });
 
-test('an Initiative roll from the sheet puts the character in the tracker, once', async ({ shared: app }) => {
-  await app.reset(7);
-  const r = await app.run(pd => {
-    pd.charOps.list().slice().forEach(c => pd.charOps.remove(c.id)); pd.bag.init = { rows: [], turn: 0, round: 1 };
-    const id = pd.charOps.create('Vex'); pd.charOps.edit(id, { class: 'Rogue', stats: { dex: { base: 14, bonus: 0 } } });
-    pd.sheetRoll(id, 'init', 'quick'); const first = pd.bag.init.rows.map(x => x.name);
-    pd.sheetRoll(id, 'init', 'quick');
+test('an Initiative roll from the sheet puts the character in the tracker, once', async ({ app, page }) => {
+  const id = await openSheet(page, app);
+  const r = await page.evaluate(i => {
+    const pd = window.__pd; pd.rollAttack(i, 'init'); const first = pd.bag.init.rows.map(x => x.name);
+    pd.rollAttack(i, 'init');
     return { first, rows: pd.bag.init.rows.map(x => ({ n: x.name, t: x.total })), logged: pd.bag.log.at(-1).total };
-  });
-  expect(r.first).toEqual(['Vex']); expect(r.rows).toHaveLength(1); expect(r.rows[0].t).toBe(+r.logged);
+  }, id);
+  expect(r.first).toEqual(['Brann']); expect(r.rows).toHaveLength(1); expect(r.rows[0].t).toBe(+r.logged);
 });
 
 test('level 4 brings the ability score increase picker; applying spends two points and logs them', async ({ app, page }) => {
@@ -77,49 +72,44 @@ test('level 4 brings the ability score increase picker; applying spends two poin
   expect(c.level).toBe(4); expect(c.stats.str.base).toBe(17); expect(c.log.at(-1).text).toMatch(/STR \+2/);
 });
 
-test('after a sheet row is rolled on the mat, a chip leads back to that sheet; XP can be set in Edit', async ({ app, page }) => {
+test('XP can be set in Edit', async ({ app, page }) => {
   const id = await openSheet(page, app);
-  await page.evaluate(i => { const pd = window.__pd; pd.sheetRoll(i, 'init', 'mat'); pd.startRoll(false, false); pd.simRoll(); pd.settleRoll(); }, id);
-  const chip = page.locator('#backtosheet'); await expect(chip).toBeVisible(); await expect(chip).toHaveText('Back to Brann');
-  await chip.click(); await expect(page.locator('#chxppill')).toBeVisible();
-  await page.evaluate(i => window.__pd.chars.go('edit', i), id); await page.fill('#chxp', '2750');
+  await page.getByRole('button', { name: 'Edit' }).click(); await page.fill('#chxp', '2750');
   await page.locator('#charlist .ch-acts:not(.ch-acts-top) .btn.pri').click();
   expect(await page.evaluate(i => window.__pd.charOps.find(i).xp, id)).toBe(2750);
 });
 
-test('without ?debug only 5e is offered', async ({ app, page }) => {
-  await app.open();
-  await page.click('#bagbtn'); await page.click('#sheettabs button[data-tab="characters"]');
-  await expect(page.locator('#charlist .btn.pri').first()).toBeVisible(); await expect(page.locator('#chsystem')).toHaveCount(0);
+test('New offers no choice of rules while 5e is the only set', async ({ app, page }) => {
+  await app.open(); await app.nav.openChars();
+  await expect(page.locator('#charlist .lnew .btn, #charlist .lnew button').first()).toBeVisible(); await expect(page.locator('#chsystem')).toHaveCount(0);
 });
 
-test('?debug offers the toy rules system; a toy character uses its own system', async ({ app, page }) => {
-  await app.open({ query: 'oddball&debug=1' });
-  await page.locator('#bagbtn').dispatchEvent('click'); await page.locator('#sheettabs button[data-tab="characters"]').dispatchEvent('click');
-  const r = await page.evaluate(() => {
-    const sel = document.querySelector('#chsystem'), opts = [...sel.options].map(o => o.textContent); sel.value = 'toy';
-    document.querySelector('#charlist .btn.pri').click(); return { opts, system: window.__pd.charOps.list().at(-1).system };
-  });
-  expect(r.opts).toEqual(['Dungeons & Dragons 5e', 'Toy system (debug)']); expect(r.system).toBe('toy');
+/* the tiny second rule set in characters.js stands in for one to come (docs/design/rule-sets.md) */
+const toy = page => page.evaluate(() => import('/src/characters.js').then(m => m.enableDebugSystems()));
+
+test('a second rule set is offered once it exists; a character made with it uses it', async ({ app, page }) => {
+  await app.open(); await toy(page); await app.nav.openChars();
+  const sel = page.locator('#chsystem');
+  expect(await sel.locator('option').allTextContents()).toEqual(['Dungeons & Dragons 5e', 'Toy system (debug)']);
+  await sel.selectOption('toy'); await page.getByRole('button', { name: 'New', exact: true }).click();
+  await expect.poll(() => page.evaluate(() => (window.__pd.charOps.list().at(-1) || {}).system)).toBe('toy');
 });
 
-test('the sheet shows the character\'s last roll at the top, and the Back chip lands on it', async ({ app, page }) => {
+test('the sheet shows the character\'s last roll at the top', async ({ app, page }) => {
   const id = await openSheet(page, app);
   await expect(page.locator('#chlast')).toHaveCount(0);
-  await page.evaluate(i => { const pd = window.__pd; pd.sheetRoll(i, 'init', 'mat'); pd.startRoll(false, false); pd.simRoll(); pd.settleRoll(); }, id);
-  await page.locator('#backtosheet').click();
+  await page.locator('#charlist .ch-row.go').first().click();
   const total = await page.evaluate(() => window.__pd.bag.log.at(-1).total);
-  await expect(page.locator('#chlast .ch-lastt')).toHaveText(String(total)); await expect(page.locator('#chlast .ch-lastn')).toHaveText('Initiative');
+  await expect(page.locator('#chlast .ch-lastt')).toHaveText(String(total));
 });
 
 test('a toy character levels up with flat HP and no roll, and its skill chips cycle four ranks', async ({ app, page }) => {
-  await app.open({ query: 'oddball&debug=1' });
-  const id = await page.evaluate(() => { const pd = window.__pd, id = pd.charOps.create('Tink', 'toy'); pd.charOps.edit(id, { hp: { max: 8, cur: 8 }, stats: { dex: { base: 14 } } }); pd.chars.go('levelup', id); return id; });
-  await page.locator('#bagbtn').dispatchEvent('click'); await page.locator('#sheettabs button[data-tab="characters"]').dispatchEvent('click');
-  await expect(page.locator('#chlvmat')).toHaveCount(0); await expect(page.locator('#chlvres')).toContainText('+8 HP');
-  await page.locator('#chlvapply').dispatchEvent('click');
+  await app.open(); await toy(page);
+  const id = await page.evaluate(() => { const pd = window.__pd, id = pd.charOps.create('Tink', 'toy'); pd.charOps.edit(id, { hp: { max: 8, cur: 8 }, stats: { dex: { base: 14 } }, xp: 100 }); pd.showSheet(id, 'levelup'); return id; });
+  await expect(page.locator('#chlvres')).toContainText('+8 HP'); await expect(page.locator('#charlist').getByRole('button', { name: /^Roll the d/ })).toHaveCount(0);
+  await page.locator('#chlvapply').click();
   expect(await page.evaluate(i => { const c = window.__pd.charOps.find(i); return [c.level, c.hp.max]; }, id)).toEqual([2, 16]);
-  await page.evaluate(i => window.__pd.chars.go('edit', i), id);
-  const chip = page.locator('.ch-chip[data-k="fixing"]'); for (let n = 0; n < 3; n++) await chip.dispatchEvent('click');
+  await page.evaluate(i => window.__pd.showSheet(i, 'edit'), id);
+  const chip = page.locator('.ch-chip[data-k="fixing"]'); for (let n = 0; n < 3; n++) await chip.click();
   await expect(chip).toContainText('master');
 });

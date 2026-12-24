@@ -80,7 +80,7 @@ test('@quick critical hits: Champion range, Brutal Critical and Savage Attacks d
 apptest('a Barbarian level 9 with a critical armed rolls doubled dice plus the Brutal Critical die on the sheet, then it is used up', async ({ app, page }) => {
   await app.open({ seed: 1 });
   await page.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); const i = o.create('Brun'); o.edit(i, { class: 'Barbarian', level: 9, hitDie: 12, hp: { max: 90, cur: 90 }, stats: { str: { base: 16 } } }); o.addItem(i, { name: 'Greataxe', type: 'melee', equipped: true }); });
-  await page.click('#bagbtn'); await page.click('#sheettabs button[data-tab="characters"]'); await page.locator('#charlist [data-id]').first().click();
+  await app.nav.openChars(); await page.locator('#charlist [data-id]').first().click();
   const key = await page.locator('.ch-row[data-key^="dmg:"]').first().getAttribute('data-key');
   await app.run((pd, k) => { const o = pd.charOps, c = o.list()[0]; o.edit(c.id, { active: { ...(c.active || {}), ['crit:' + k]: true } }); }, key);
   await page.locator('.ch-row[data-key^="dmg:"] .ch-zap').click();

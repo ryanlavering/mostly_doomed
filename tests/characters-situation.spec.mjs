@@ -27,7 +27,7 @@ nodeTest('@quick traits fit by species and class', () => {
 test('the sheet has Advantage and Disadvantage; a roll uses the switch and clears it (decision 13)', async ({ app, page }) => {
   await app.open();
   const id = await page.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); return o.create('Brun'); });
-  await page.click('#bagbtn'); await page.click('#sheettabs button[data-tab="characters"]'); await page.locator(`#charlist [data-id="${id}"]`).click();
+  await app.nav.openChars(); await page.locator(`#charlist [data-id="${id}"]`).click();
   await expect(page.locator('#chsituation [data-sit="rage"]')).toHaveCount(0);
   await page.click('#chsituation [data-sit="adv"]'); await expect(page.locator('#chsituation [data-sit="adv"]')).toHaveAttribute('aria-pressed', 'true');
   expect(await page.evaluate(i => window.__pd.charOps.find(i).active, id)).toEqual({ adv: true });
@@ -39,7 +39,7 @@ test('the sheet has Advantage and Disadvantage; a roll uses the switch and clear
 test('a Barbarian gets a Rage switch; Edit offers only traits that fit unless Standard rules is off', async ({ app, page }) => {
   await app.open();
   const id = await page.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); const i = o.create('Brun'); o.edit(i, { class: 'Barbarian', traits: ['rage'] }); return i; });
-  await page.click('#bagbtn'); await page.click('#sheettabs button[data-tab="characters"]'); await page.locator(`#charlist [data-id="${id}"]`).click();
+  await app.nav.openChars(); await page.locator(`#charlist [data-id="${id}"]`).click();
   await expect(page.locator('#chsituation [data-sit="rage"]')).toBeVisible();
   await page.getByRole('button', { name: 'Edit' }).click();
   await expect(page.locator('[data-k="rage"]')).toBeVisible(); await expect(page.locator('[data-k="halfling-lucky"]')).toHaveCount(0);
@@ -55,7 +55,7 @@ nodeTest('@quick a Halfling with Lucky can still have advantage, disadvantage or
 test('round 10: Max HP starts at the 5e value for the starting level; ability checks are rolls; Standard rules note follows its state', async ({ app, page }) => {
   await app.open();
   await page.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); });
-  await page.click('#bagbtn'); await page.click('#sheettabs button[data-tab="characters"]'); await page.click('#charlist .ch-top .btn.pri');
+  await app.nav.openChars(); await page.click('#charlist .lnew button.gold');
   await page.click('#chcrall-in'); await page.fill('#chcrlevel', '3'); await expect(page.locator('#chcrfilled')).toContainText('Filled in: scores');
   const note = page.locator('#chcrrules + b + small, #chcrrules ~ small'); const before = await note.first().textContent();
   await page.uncheck('#chcrrules'); expect(await note.first().textContent()).not.toBe(before); expect(await note.first().textContent()).toMatch(/^Off/);
@@ -69,7 +69,7 @@ test('round 10: Max HP starts at the 5e value for the starting level; ability ch
 test('round 11: a lightning attack roll carries the applied condition note; level up brings XP to the threshold', async ({ app, page }) => {
   await app.open();
   const id = await page.evaluate(() => { const o = window.__pd.charOps; for (const c of [...o.list()]) o.remove(c.id); const i = o.create('Mira'); o.edit(i, { class: 'Cleric', hitDie: 8, hp: { max: 10, cur: 10 }, conditions: ['Poisoned'] }); o.addItem(i, { name: 'Mace', type: 'melee', equipped: true }); return i; });
-  await page.click('#bagbtn'); await page.click('#sheettabs button[data-tab="characters"]'); await page.locator(`#charlist [data-id="${id}"]`).click();
+  await app.nav.openChars(); await page.locator(`#charlist [data-id="${id}"]`).click();
   await page.locator('.ch-row[data-key^="atk:"] .ch-zap').click();
   await expect.poll(() => page.evaluate(() => JSON.stringify(window.__pd.bag.log.at(-1)))).toMatch(/Disadvantage: Poisoned/);
   const r = await page.evaluate(i => { const o = window.__pd.charOps; const x = o.levelUp(i, null, null); const c = o.find(i); return { ok: x.ok, level: c.level, xp: c.xp }; }, id);

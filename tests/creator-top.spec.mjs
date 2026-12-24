@@ -2,7 +2,7 @@
 import { test, expect } from './helpers/app.mjs';
 test('creator: Cancel, Fill it all in, Skip to the full form and Create are also at the top', async ({ app, page }) => {
   await app.open({ seed: 5 });
-  await page.click('#bagbtn'); await page.click('#sheettabs button[data-tab="characters"]'); await page.click('text=+ Add character');
+  await app.nav.openChars(); await page.click('#charlist .lnew button.gold');
   const top = page.locator('.ch-acts-top');
   await expect(top.getByRole('button')).toHaveText(['Cancel', 'Fill it all in for me', 'Skip to the full form', 'Create']);
   await top.getByRole('button', { name: 'Fill it all in for me' }).click(); await expect(page.locator('#chcrfilled')).toBeVisible();

@@ -99,14 +99,14 @@ test('player session: two characters keep their own switches, gear changes move 
     return [a, b]; });
   await app.nav.openSheet();
   const open = async name => { const t = page.locator('#charlist .ch-t'); if (!(await t.first().innerText().catch(() => '')).includes(name)) { await page.locator('#charlist .ch-pick, #charlist .ch-t').first().click(); } };
-  await app.run((pd, id) => pd.chars.go('sheet', id), ids[0]); await page.waitForTimeout(200);
+  await app.run((pd, id) => pd.showSheet(id), ids[0]); await page.waitForTimeout(200);
   // Aldric: AC 18 (chain 16 + shield 2); unequip the shield and the pill follows without a reload
   await expect(page.locator('#chacpill')).toContainText('18');
-  await app.run((pd, id) => { const c = pd.charOps.find(id), sh = c.items.find(i => i.name === 'Shield'); pd.charOps.editItem(id, sh.id, { equipped: false }); pd.chars.go('sheet', id); }, ids[0]);
+  await app.run((pd, id) => { const c = pd.charOps.find(id), sh = c.items.find(i => i.name === 'Shield'); pd.charOps.editItem(id, sh.id, { equipped: false }); pd.showSheet(id); }, ids[0]);
   await expect(page.locator('#chacpill')).toContainText('16');
   // a switch on Aldric does not leak to Lyra
   await page.locator('#chsituation [data-sit="adv"]').click(); expect(await app.run((pd, id) => Object.keys(pd.charOps.find(id).active || {}), ids[1])).toEqual([]);
-  await app.run((pd, id) => pd.chars.go('sheet', id), ids[1]); await page.waitForTimeout(200);
+  await app.run((pd, id) => pd.showSheet(id), ids[1]); await page.waitForTimeout(200);
   await expect(page.locator('#chsituation [data-sit="adv"]')).toHaveAttribute('aria-pressed', 'false');
   await expect(page.locator('#chacpill')).toContainText('12');   // 10 + Dex 2 (unarmored)
   // Lyra drops to 0: death saves appear, healing clears them
