@@ -2,7 +2,7 @@
 
 Owner, 2026-12-18: maps and rooms have 5 to 10 features the DM describes or the players discover: chests, furniture, wall hangings, a bar; outside graves, trees, wells. Placed with the map, with notes for the DM only and a found / not found state.
 
-Status: plan, not built.
+Status: step 1 built (`src/map/features.js`, `tests/room-features.spec.mjs`); nothing of it shows in the game yet.
 
 ## What it is
 
@@ -15,7 +15,7 @@ A feature is a thing on one square with a name ("a cracked altar"), a sentence a
 | Found | What it hid is told, and a prize goes the way of all prizes (`g/loot`, `g/take`). |
 
 - About one feature in three hides something; of those half a sentence only, a third a small prize (the `less` prizes), the rest a secret door on this map.
-- How many: one for about 60 squares of floor, 2 to 10. A tiny map gets 2 or 3, a huge one 10.
+- How many: one for about 60 squares of floor, 2 to 9 (no name comes twice, and a list has nine). A tiny map gets 2 or 3, a huge one 9.
 - Which: a list for each place in `src/map/features.js` (14 places, at least 8 each, two sentences each).
 - Where: against a wall or on cover for furniture, on open ground for graves and wells; never on a way in or out, in a door, or where it would close a passage. A feature does not block movement.
 
