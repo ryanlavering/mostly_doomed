@@ -1,5 +1,6 @@
 /* PD-342 E5: the DM device plays bot turns. Reads the table state, asks bots.js for a plan, turns steps into ops and rolls.
    pd = host() (bag, save, attacksOf, rollAttack, monsterInfo). Humans' characters are never edited here: a hit on one is a note for its player. */
+import { concHit } from './conc.js';
 import { undoPending } from './undo.js';
 import { waits, decides, askCaptive, leftCaptives } from './decide.js';   // PD-466
 import { rollCheck, rollEscape } from './exam.js';
@@ -90,6 +91,7 @@ export function hurt(g, k, dmg, pd, t, isDM, crit = false) {
     const from = ch.hp.cur ?? ch.hp.max;
     const r = pd.charOps && pd.charOps.hp ? pd.charOps.hp(cid, 'damage', dmg) : null;
     if (!(r && r.ok)) ch.hp.cur = Math.max(0, (ch.hp.cur ?? ch.hp.max) - dmg);
+    concHit(t, k, r);
     const dead = from > 0 && ch.hp.cur <= 0 && dmg - from >= ch.hp.max;   // what is left over reaches the maximum: killed outright (SRD; run 8 friction 008). On the DM's device g/down tells the table so, once (run 14, 023)
     pd.save(); return { down: ch.hp.cur <= 0, dead, note: dead && !isDM ? ', which kills outright' : r && r.relentless ? '; Relentless Endurance keeps them at 1 HP' : '' }; }
   t.submit('g/fx', { key: k, dmg, label: `${(Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || { card: {} }).card.name || 'Your character'} takes ${dmg} damage` }); return { down: false, note: ' (their player taps Take)' };

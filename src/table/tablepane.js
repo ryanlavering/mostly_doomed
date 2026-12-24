@@ -22,6 +22,7 @@ import { renderRest, renderRestOffer, renderHitDice, tickRest } from './restpane
 import { tickBurst } from './burstpane.js';
 import { deathOf as burstOf, sentence } from './burst.js';
 import { toWrap, levelRows, renderWrap } from './wrap.js';
+import { tickConc, renderConc } from './concpane.js';   // MD-35
 import { tickCast, castCard, castHeld, rollFailed, rollSaveFor } from './castrun.js';
 import { renderTries } from './triespane.js';
 import { damageRow } from './spellpane.js';
@@ -134,6 +135,7 @@ function renderGame({ table: t, view, $ }) {
   { const rc = renderRest({ table: t, g, isDM, $ }); if (rc) { if (wrap) parts.rest = rc; else B.later.push(rc); } }   // PD-361
   { const hc = renderHitDice({ table: t, pd: pd(), $ }); if (hc) B.needs.push(hc); }   // PD-373
   { const ro = renderRestOffer({ table: t, g, isDM, $ }); if (ro) B.ask.push(ro); }
+  B.needs.push(...renderConc({ table: t, g, isDM, $ }));   // MD-35
   { const tc = renderTries({ table: t, g, me, isDM, pd: pd(), $ }); if (tc) B.needs.push(tc); }   // PD-413
   { const vc = renderVote({ table: t, g, view, $ }); if (vc) B.needs.push(vc); }   // PD-362
   if (isDM) { const uc = undoQuestion({ table: t, g, $ }); if (uc) B.needs.push(uc); }   // PD-464
@@ -365,6 +367,7 @@ function tick() {
   if (!g.halt) tickBurst(table, g, dm === me, pd());   // PD-371
   tickCast(table, table.view().game, me, dm === me, pd(), x => { const lm = loadLocal(table); return lm && lm.staged ? areaTargets(x, lm.staged).map(k => k.slice(2)) : []; });   // PD-465
   if (dm === me && !decides(table)) tickAward(table, g, soloNow());   // PD-452
+  tickConc(table, table.view().game, dm === me, pd());   // MD-35
   tickFx(table, g, me, dm === me, pd()); tickRest(table, g, me, dm === me, pd()); tickLoot(table, g, me, dm === me, pd());   // PD-360: XP for characters this device holds without a person
   if (dm === me && !g.halt && g.enc && g.enc.phase === 'free' && g.enc.queue.length && !dmCall(g, dm) && !waits(table) && LS('md.table.autorelease') !== '0') {   // PD-342: a bot's queued move is released for the DM (a person's is the DM's to release)
     const q = g.enc.queue.find(x => !x.hold && (!g.allow || x.a === dm || Object.values(g.cards).some(c => !c.away && c.bot && 'c:' + c.card.cid === x.key))) || g.enc.queue[0], e = Object.values(g.cards).find(c => !c.away && 'c:' + c.card.cid === q.key);

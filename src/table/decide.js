@@ -15,6 +15,8 @@ import { exploreOn, leftToWrap } from './wrap.js';
 import { openSheet } from './sheets.js';
 
 export const DECIDE = { big: 'Big moments', turn: 'Every turn', auto: 'Full auto' };
+/** MD-35: is this device the DM's, in Manual? Nothing yet. */
+export const manual = () => false;
 const roomOf = t => String((t.meta && t.meta.roomId) || 'x');
 const SET = t => 'md.table.decide.' + roomOf(t), KEEP = t => 'md.table.decisions.' + roomOf(t);
 export const decideMode = t => { try { const v = localStorage.getItem(SET(t)); return Object.hasOwn(DECIDE, v) ? v : 'big'; } catch { return 'big'; } };
@@ -51,6 +53,7 @@ function yours(g) {
   const e = g.enc; if (!e) return false;
   if ((g.oa || []).some(o => o.tid === tidOf(g) && mine(g, o.reactor) && !isOut(g, o.reactor))) return true;
   if ((g.tpl || []).some(x => x.save && [...(x.hits || []), ...(x.on ? [x.on] : [])].some(k => mine(g, k) && !isOut(g, k) && (x.saves || {})[k] === undefined))) return true;
+  if ((g.conc || []).some(c => c.ok === undefined && mine(g, c.key))) return true;
   return Object.entries(g.dying || {}).some(([k, x]) => x.st === 'dying' && x.due && mine(g, k));
 }
 
