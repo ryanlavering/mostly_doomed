@@ -31,8 +31,10 @@ export function setTo(c, id) {
 export const cleanClock = c => c && Number.isFinite(c.t) && c.t >= 0 && c.t < 1e9 && Number.isInteger(c.moon) ? {t: c.t, moon: c.moon, ...(Number.isFinite(c.was) ? {was: c.was} : {})} : null;
 /** g/clock {time}: who runs the game says what time it is. */
 export function reduceClock(g, op, ctx, {dm}) {
-  if (op.k !== 'g/clock') return undefined;
-  const id = op.d && op.d.time; return op.a === dm && Object.hasOwn(START, id) ? {...g, clock: setTo(g.clock, id)} : g;
+  switch (op.k) {
+    case 'g/clock': { const id = op.d && op.d.time; return op.a === dm && Object.hasOwn(START, id) ? {...g, clock: setTo(g.clock, id)} : g; }
+    default: return undefined;
+  }
 }
 const taken = r => r.rows.some(x => x.st === 'taken');
 /** What an accepted op took: `g` before, `n` after. */
