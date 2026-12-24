@@ -1,0 +1,75 @@
+// MD-5: the places of a game as one world that makes sense.
+import { test, expect } from './helpers/app.mjs';
+import { emptyWorld, addPlace, past, beyond, walked, farSpot, landFor, waysOf, openWay, nodeAt, toUnknown, publicPlace, cleanPlace, stepFrom, floorOf, LANDS } from '../src/map/world.js';
+import { OPPOSITE, wayDir, arriveBy } from '../src/map/entries.js';
+import { generate, reach, LAYOUTS, PLACES } from '../src/map/gen.js';
+import { sampleExport, SAMPLES } from '../src/map/samples.js';
+import { decode, encode, makeMap, setKind, kindAt } from '../src/map/grid.js';
+
+const rng = seed => () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32; };
+const ALL = [...new Set([...PLACES, 'cellar', 'upper-floor'])], OUT = ['street-market', 'forest', 'desert', 'swamp', 'coast'], SIDES = ['n', 's', 'e', 'w'];
+
+test('@quick the owner\'s rules: what may lie past a way', () => {
+  const all = (place, land, dir, z) => new Set(beyond({ place, land }, dir, z));
+  for (const b of ['tavern', 'warehouse']) { expect([...all(b, 'town', 'up', 1)]).toEqual(['upper-floor']); expect([...all(b, 'town', 'e', 0)]).toEqual(['street-market']); expect(all(b, 'town', 'down', -1)).toEqual(new Set(['cellar', 'sewer', 'crypt'])); }
+  for (const land of LANDS) for (const place of ALL) for (const dir of [...SIDES, 'up', 'down']) for (let z = -3; z <= 3; z++) {
+    const l = beyond({ place, land }, dir, z), at = `${place} (${land}) ${dir} to ${z}`; expect(l.length, at).toBeGreaterThan(0); for (const p of l) expect(ALL, at).toContain(p);
+    if (z !== 0) for (const p of l) expect(OUT, at).not.toContain(p);   // the open sky is on the ground only
+    if (z > 0) expect(new Set(l), at).toEqual(new Set(['upper-floor']));
+    if (z >= 0) for (const p of l) expect(['sewer', 'crypt', 'cellar'], at).not.toContain(p);
+    if (land !== 'town' && !['sewer', 'cellar', 'tavern', 'warehouse', 'street-market'].includes(place)) { expect(l, at).not.toContain('sewer'); expect(l, at).not.toContain('cellar'); }   // no sewer under a desert
+    if (z === 0 && SIDES.includes(dir) && (l.includes('tavern') || l.includes('warehouse'))) expect(place, at).toBe('street-market');   // a tavern is reached from a street
+  }
+  expect(all('cave', 'desert', 'up', 0)).toEqual(new Set(['desert'])); expect(all('sewer', 'town', 'up', 0)).toEqual(new Set(['street-market']));
+});
+
+/** One journey: `steps` ways taken at random. Every new place gets up to four ways of its own, as maps with more ways will have. */
+function journey(seed, steps) {
+  const r = rng(seed), pick = l => l[Math.floor(r() * l.length)]; let w = emptyWorld(), id; const first = pick(PLACES), made = [];
+  const ways = (place, back) => { const d = new Set(back ? [back] : []); const can = [...SIDES, ...(OUT.includes(place) ? ['down'] : place === 'upper-floor' ? ['down', 'up'] : ['down', 'up'])]; for (let i = 0; i < 3; i++) d.add(pick(can)); return [...d].map((dir, i) => ({ x: i, y: 0, name: dir, dir })); };
+  [w, id] = addPlace(w, { place: first, at: farSpot(w, first), land: landFor(first), ways: ways(first) }); w = { ...w, here: id };
+  for (let i = 0; i < steps; i++) {
+    const from = w.nodes[w.here], dir = pick(from.ways).dir, p = past(w, from.id, dir); let to = p.node && p.node.id;
+    if (!to) { const place = pick(p.places); [w, to] = addPlace(w, { place, at: p.at, land: landFor(place, from), ways: ways(place, OPPOSITE[dir]) }); made.push({ from, dir, to: w.nodes[to] }); }
+    else if (!w.nodes[to].ways.some(x => x.dir === OPPOSITE[dir])) w = { ...w, nodes: { ...w.nodes, [to]: { ...w.nodes[to], ways: [...w.nodes[to].ways, { x: 0, y: 0, name: 'new', dir: OPPOSITE[dir] }] } } };
+    w = walked(w, from.id, dir, to);
+  }
+  return { w, made };
+}
+test('@quick thousands of random journeys: every new place makes sense, every join holds from both sides, nobody is stuck', () => {
+  let places = 0, joins = 0; const bad = [], must = (ok, what) => { if (!ok && bad.length < 10) bad.push(what); };   // one check at the end: half a million of them are slow
+  for (let s = 1; s <= 3000; s++) {
+    const { w, made } = journey(s, 30); places += Object.keys(w.nodes).length; joins += 30 - made.length;
+    for (const { from, dir, to } of made) must(beyond(from, dir, to.at[2]).includes(to.place), `seed ${s}: ${from.place} ${dir} to ${to.place}`);
+    const at = new Set(); for (const n of Object.values(w.nodes)) {
+      const says = `seed ${s}: ${n.place} at ${n.at}`; must(!at.has(n.at.join()), says + ': two on one spot'); at.add(n.at.join()); must(n.ways.length > 0, says + ': no way'); must(LANDS.includes(n.land), says + ': land');
+      must(!OUT.includes(n.place) || n.at[2] === 0, says + ': open sky off the ground');
+      for (const d of n.taken) { const o = past(w, n.id, d).node; must(o && o.taken.includes(OPPOSITE[d]) && past(w, o.id, OPPOSITE[d]).node.id === n.id && n.ways.some(x => x.dir === d), says + `: ${d} does not hold`); }
+    }
+    must(w.nodes[w.here], `seed ${s}: nowhere`);
+  }
+  expect(bad).toEqual([]);
+  expect(places).toBeGreaterThan(20000); expect(joins).toBeGreaterThan(20000);
+});
+test('@quick under a desert one stays under the desert; the road back to a way nobody took', () => {
+  const from = { place: 'desert', land: 'desert' }; expect(landFor('cave', from)).toBe('desert'); expect(landFor('crypt', { place: 'cave', land: 'desert' })).toBe('desert'); expect(landFor('coast', from)).toBe('coast'); expect(landFor('sewer')).toBe('town');
+  let w = emptyWorld(), a, b, c; const way = (...d) => d.map(dir => ({ x: 0, y: 0, name: dir, dir }));
+  [w, a] = addPlace(w, { place: 'forest', land: 'forest', at: [0, 0, 0], ways: way('e', 'n') }); [w, b] = addPlace(w, { place: 'cave', land: 'forest', at: [1, 0, 0], ways: way('w', 'down') }); [w, c] = addPlace(w, { place: 'crypt', land: 'forest', at: [1, 0, -1], ways: way('up') });
+  w = walked(walked(w, a, 'e', b), b, 'down', c); expect(w.here).toBe(c); expect(toUnknown(w)).toEqual(['up', 'w']); expect(toUnknown(w, a)).toEqual([]); expect(toUnknown(w, c, n => n.id === a ? way('e') : n.ways)).toBe(null);
+  expect(() => addPlace(w, { place: 'cave', land: 'forest', at: [1, 0, 0] })).toThrow(); expect(nodeAt(w, farSpot(w, 'sewer'))).toBe(null); expect(farSpot(w, 'sewer')[2]).toBe(floorOf('sewer'));
+});
+test('@quick maps that grow together: every map can be given a way on every side, on floor one can walk to', () => {
+  const maps = SAMPLES.map(s => { const r = sampleExport(s); return { m: decode(r.enc), entries: r.entries || [], secret: r.secret || [], id: s.id }; });
+  for (const place of PLACES) for (const layout of LAYOUTS) for (let seed = 1; seed <= 4; seed++) { const m = generate({ place, layout, seed }); maps.push({ m, entries: m.entries, secret: m.secret || [], id: `${place} ${layout} ${seed}` }); }
+  for (const { m, entries, id } of maps) for (const dir of Object.keys(OPPOSITE)) {
+    const l = openWay(m, entries, dir); expect(l, `${id} ${dir}`).toBeTruthy(); const e = l.find(x => wayDir(m, x) === dir); expect(e, `${id} ${dir}`).toBeTruthy(); expect(['o', 'd', 'w'].includes(kindAt(m, e.x, e.y)), `${id} ${dir}`).toBe(true);
+    if (!entries.some(x => wayDir(m, x) === dir)) { expect(l.length).toBe(entries.length + 1); expect(kindAt(m, e.x, e.y)).toBe('o'); expect(reach(m, entries[0].x, entries[0].y, []).has(e.y * m.w + e.x), `${id} ${dir} cut off`).toBe(true); expect(arriveBy(m, l, dir)[0]).toEqual(e); }
+  }
+});
+test('@quick the world map tells players only what they have seen', () => {
+  const m = makeMap(16, 16, 'u'); for (let x = 0; x < 8; x++) setKind(m, x, 5, 'o');
+  const node = { id: 'p1', place: 'cave', land: 'forest', at: [0, 0, 0], name: 'Cave', taken: ['w'], ways: [{ x: 0, y: 5, name: 'Mouth', dir: 'w' }, { x: 15, y: 9, name: 'Secret tunnel', dir: 'e' }], rec: { secret: ['3,3'] } };
+  const p = publicPlace(node, m); expect(p.ways).toEqual([{ x: 0, y: 5, dir: 'w', name: 'Mouth', taken: true }]); expect(JSON.stringify(p)).not.toMatch(/Secret|secret|land|rec/); expect(cleanPlace(JSON.parse(JSON.stringify(p)))).toEqual(p);
+  for (const bad of [null, {}, { ...p, id: 'x' }, { ...p, at: [0, 0] }, { ...p, enc: '9' }, { ...p, at: [0, 0, 1e9] }]) expect(cleanPlace(bad)).toBe(null);
+  expect(encode(decode(p.enc))).toBe(p.enc); expect(stepFrom([0, 0, 0], 'down')).toEqual([0, 0, -1]);
+});

@@ -1,0 +1,48 @@
+# One world: maps that flow into one another, and the world map (MD-5, MD-30)
+
+Owner, 2026-12-24: "I'd like MD-5 and a world map viewer with it." The rule above all others (2026-12-23): "The main point is that it makes sense." Cards: MD-5 (journey), MD-30 (world map), MD-31 (old places fill up again; later).
+
+## The model (built: `src/map/world.js`, `tests/world.spec.mjs`)
+
+- Every place has a spot `[x, y, z]` on a large grid; z 0 is the ground. A way east from `[0,0,0]` leads to `[1,0,0]`, stairs down to `[0,0,-1]`. **Where a way leads is not stored**: it is what lies there.
+- Nothing there: `beyond()` lists the places that make sense past that kind of way, and one is rolled. Something there: the two are joined whatever they are ("It just becomes canon in that game"), and `openWay()` gives the old map a way on that side when it has none.
+- Each place keeps its **land** (town, forest, desert, swamp, coast), underground too: who goes down in a desert comes up in a desert, and there is no sewer under it.
+- The DM may pick any place by hand. One that no way leads to is a journey: `farSpot()`, apart from the rest.
+- New places not on the die: `cellar` and `upper-floor` (like Morning in the time table).
+
+## Where things live
+
+| What | Where | Who sees it |
+|---|---|---|
+| The world: nodes, ways, each place as it was left | `md.table.world.<room>` on the device that runs the table; goes along in a DM handover | that device |
+| The world map: shape as seen, ways whose square was seen | `g.world = {here, places: {id: publicPlace}}`, op `g/world`, one place at a time, on leaving and on arriving | everybody |
+
+`publicPlace()` is made from the **published** map, never from the DM's record. A way nobody has seen is not in it.
+
+## A place as it was left
+
+On leaving, the DM's record of the map (doors, light, secrets, hidden monsters and loot, locks) is kept with:
+- monsters still alive on the board: back among the hidden ones where they stood, with their tracker rows (their HP), so they are seen again only when somebody looks;
+- loot in the open: back among the hidden loot, the same way;
+- bodies, searched or not: put back by the DM's device (needs an op).
+
+Coming back does not populate the place, gives no rest unless somebody is spent, and in Full auto a place with nothing left counts as quiet at once, so the party passes through.
+
+## Which way
+
+- **Full auto**: a way in this place that nobody has taken, else `toUnknown()`: back through known places to the nearest one that has such a way. Outdoors the edge of the map is always a way.
+- **Big moments**: the question names the ways: "North road: unknown", "Stairs down: Crypt (you were there)", and Keep exploring.
+- **The scene card**: a row "Way on" with the known ways and "A journey, anywhere". The place roll picks among `beyond()`; a place picked by hand is always allowed. A way to a known place shows that place, and Begin goes there.
+
+## The world map
+
+Opens from a button on the map and from the menu, for everybody. Floors as tabs (Ground, Above, Below) only when there is more than one. Each place is a small picture of its map as far as seen, with its name; a line for each way taken; a stub with "?" for one seen and not taken; the party's place is marked. Drag and pinch; a tap on a place shows it large. "Here" brings the party's place back into view. 44 px targets, 320 px wide without a sideways scroll.
+
+## Stages
+
+1. The model and its test (done 2026-12-24).
+2. Cellar and upper-floor maps; two to four ways on generated maps (today two, so journeys branch little).
+3. The world on the DM's device: arriving, leaving, coming back as it was left; Full auto and the question use it.
+4. The world map: `g.world`, the viewer.
+5. The scene card's "Way on" row; handover; size measured on a phone.
+Later: MD-31. Proposed: a place is quiet until the party has had a long rest since it left; after that new monsters may have moved in, one time in two. **Waits for the owner.**

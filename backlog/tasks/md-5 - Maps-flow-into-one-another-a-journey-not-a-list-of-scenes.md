@@ -1,7 +1,7 @@
 ---
 id: MD-5
 title: 'Maps flow into one another: a journey, not a list of scenes'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-24T07:00:00Z'
 labels:
@@ -44,4 +44,6 @@ What it needs:
 - New small maps: an upper floor and a cellar.
 
 Builds on MD-4, which gives each way a direction and matches the side of arrival.
+
+In progress since 2026-12-24 with the world map (MD-30). Plan and stages: docs/design/world.md. Stage 1 (the model, world.spec) is in.
 <!-- SECTION:DESCRIPTION:END -->
