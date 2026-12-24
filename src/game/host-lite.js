@@ -52,8 +52,8 @@ export function createHost({ panel, listView=null, sheetTop=null }){
   const redraw=()=>{ if(panel.isOpen()) pd.refreshSheet(); };
   /* Undo, for what a person taps on the sheet; the table's own rolls (a bot's, an attack from the strip) go through the same code and offer none */
   let tapped=null; const byHand=(cid,fn)=>{ tapped=cid; try{ return fn(); } finally{ tapped=null; } };
-  const snapshot=()=>{ const c=tapped&&chars.ops.find(tapped); return c?before(c,bag.log):null; };
-  const offer=(text,snap)=>{ const c=snap&&chars.ops.find(snap.c.id); if(!c) return; const ch=change(snap,c,bag.log);
+  const snapshot=()=>{ const c=tapped&&chars.ops.find(tapped); return c?before(c,bag.log,bag.init):null; };
+  const offer=(text,snap)=>{ const c=snap&&chars.ops.find(snap.c.id); if(!c) return; const ch=change(snap,c,bag.log,bag.init);
     /* on the result's own card, not a second box over the sheet; it stays a little longer for it. The table marks the roll as taken back */
     const b=el('button','','Undo'); b.type='button'; b.setAttribute('aria-label',`Undo: ${text}`); b.onclick=ev=>{ ev.stopPropagation(); takeBack(ch,bag); save(); card.hidden=true; redraw(); window.dispatchEvent(new CustomEvent('pd:undone',{detail:{ats:ch.ats}})); };
     card.append(b); clearTimeout(cardT); cardT=setTimeout(()=>{ card.hidden=true; },8000); };

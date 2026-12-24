@@ -75,6 +75,6 @@ function deathFromEntry(cid,e){ if(!e) return; const tot=+e.total, nat=naturalD2
 /* slice 3 (design 2.4): a natural 20 on a sheet attack arms a critical hit on that weapon's damage row: its dice double on the next damage roll (the modifier does not). */
 function armCrit(cid,key,detail){ const m=/^(s?)atk:(.+)$/.exec(key||''); if(!m) return; const c=ops().find(cid); if(!c) return; const at=Math.min(20,...effectsOf(c).filter(e=>e.kind==='crit'&&e.range).map(e=>e.range)); if(!nat20(detail,at)) return; const dk=(m[1]?'sdmg:':'dmg:')+m[2]; if(!sheetRolls(c,packRef()).some(r=>r.key===dk)) return; ops().edit(cid,{active:{...(c.active||{}),['crit:'+dk]:true}}); try{ note('Critical hit: your next damage roll for this attack doubles its dice.'); }catch(e){} }
 function initFromRoll(cid,key,total){ if(key!=='init'||!Number.isFinite(+total)) return; const c=ops().find(cid), name=(c&&c.name)||'Character', I=initOps.get(), i=I.rows.findIndex(r=>r.name===name);
-  if(i>=0) I.rows.splice(i,1); initOps.add([{name,total:+total,kind:'pc',cid}]); toast(`${name} added to initiative (${+total}). It is in the Log tab of the table pane.`);   /* PD-142.14.4.1.11: say where the tracker is */ }
+  if(i>=0) I.rows.splice(i,1); initOps.add([{name,total:+total,kind:'pc',cid}]); }   /* no message: the result's card says it */
   return { spendInnate, castFromList, sheetRoll, deathFromEntry, armCrit, initFromRoll };
 }
