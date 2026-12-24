@@ -1,0 +1,33 @@
+/* The game's sheet (sheethead.js): the head over every tab, the tabs that stay in view, and the Sheet tab under them. */
+body.tablepage .shd{gap:8px}
+body.tablepage #charpanel .shd button.shp{position:relative;isolation:isolate;overflow:hidden;justify-content:space-between;width:100%;min-height:52px;padding:0 12px;border:0;background:#343a46}
+body.tablepage .shd .shp i{position:absolute;left:0;top:0;bottom:0;z-index:-1;background:#24733b}
+body.tablepage .shd .shp[data-tone=half] i{background:#8a5f10}
+body.tablepage .shd .shp[data-tone=low] i{background:#a32f24}
+body.tablepage .shd .shp b{font-size:26px}
+body.tablepage .shd .shp small{color:var(--ink)}
+body.tablepage .shd .shpnote{font-size:14px;font-weight:600;text-align:right}
+body.tablepage .shd .stiles{display:flex;flex-wrap:wrap;gap:6px}
+body.tablepage #charpanel .shd .stile{flex:1 1 60px}
+body.tablepage #charpanel .shd .stile.sprog{flex:1.5 1 86px}
+body.tablepage .shd .stile small{max-width:100%;text-align:center;overflow-wrap:anywhere}
+body.tablepage #charpanel .shd .stile{flex-direction:column;gap:0;justify-content:center;align-items:center;min-height:50px;padding:4px 2px;line-height:1.2}
+body.tablepage .shd .stile b{font-size:20px}
+body.tablepage #charpanel .shd button.stile{border:1px solid var(--line)}
+body.tablepage #charpanel .shd .stile.ready{border-color:var(--gold);background:var(--gold);color:var(--dark)}
+body.tablepage .shd .stile.ready small{color:var(--dark);font-weight:700}
+body.tablepage #charlist .ch-sheet{gap:8px}
+body.tablepage #charlist .ch-sheet>*{flex:none}
+body.tablepage #charlist .ch-conds{margin:0}
+body.tablepage #charlist .ch-conds .ch-chip[data-cond]{border-color:#8a5a24;background:#4a2f14;color:#ffc98a;font-weight:600}
+body.tablepage #charlist .ch-sheet>.ch-subtabs{position:sticky;top:-12px;z-index:5;gap:4px;margin:0 -12px;padding:6px 12px;background:var(--bg);border-bottom:1px solid var(--line)}
+body.tablepage #charlist .ch-subtabs .ch-subtab{flex:1 1 auto;min-width:0;min-height:44px;padding:0 4px;white-space:nowrap}
+body.tablepage #charlist .ch-subtabs .ch-subtab.on{border-color:var(--gold);background:#2b2616;color:var(--gold);font-weight:700}
+body.tablepage .shd-body>*{min-width:0}
+body.tablepage #charlist .shd-body .ch-slots{gap:6px}
+body.tablepage #charlist .shd-body .ch-lbl{margin:6px 0 0;font-size:17px;font-weight:700;letter-spacing:0;text-transform:none;color:var(--ink)}
+body.tablepage #charlist .shd-body .ch-pip{width:44px;height:44px;border-width:3px;background-clip:padding-box}
+body.tablepage #charlist .shd-body .ch-slotl{flex:1 0 100%}
+body.tablepage #charlist .ch-dpip{min-width:44px;min-height:44px}
+body.tablepage .shd .atk{flex-wrap:wrap;justify-content:flex-end}
+body.tablepage #charpanel .shd .atk span{flex:1 1 7em;overflow-wrap:break-word}

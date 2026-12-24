@@ -10,6 +10,7 @@ import { rowHp } from './dmkit.js';
 import { LEANINGS, quickCharacter, arrayForClass } from './creator.js';
 import { offerUndo } from './undotoast.js';
 import { lastRollOf } from './sheetroll.js';
+import { charCard, publicCard } from './game/charcard.js';
 
 /** env: pd (the host object), getBag, save, ops(), allPacks, packRef, monsterByName, initOps, rowChar, rowHpOf, sheetRoll, castFromList,
     addLog, renderLog, root() (where the sheet is drawn), render() (redraw it), renderBag, random() (the page's seeded rng) */
@@ -18,6 +19,8 @@ export function installHostApi(env){
 pd.nextTurn=()=>{ initOps.next(); try{ renderLog(); }catch(e){} return pd.trackerRows(); };   // H4: step the tracker (also fires the pd:turn event)
 pd.handsOf=(cid,o)=>handsView(ops().find(cid),packRef(),o).items;   // PD-365: what is in hand: [{id,name,state,need,kind,key,...}]
 pd.defenseOf=cid=>{ const c=ops().find(cid); if(!c) return null; const five=!c.system||c.system==='5e', a=five?acOf(c,packRef()):null; return {ac:a?a.ac:c.ac,speed:speedOf(c)+(five&&!Number.isInteger(c.speed)?speedBonusOf(c,packRef()).bonus:0)}; };   // the table's card shows the same AC and speed as the sheet
+pd.memberCard=(cid,o)=>{ const c=ops().find(cid); return c?charCard(c,{packRef:packRef(),...o}):null; };   // the member's card at the table
+pd.publicMemberCard=(card,o)=>publicCard(card,o);
 pd.attacksOf=cid=>hookAttacksOf(ops().find(cid),packRef());   // H2: [{key,label,bonus,ranged,reach,damageKey}]
 pd.gearGain=(cid,item)=>{ const c=ops().find(cid); if(!c) return 0; const r=betterGear({...c,items:[...(c.items||[]),{...item,id:'?',equipped:false}]},packRef(),'?'); return r?(r.what==='armor'?100:0)+r.gain:0; };   // how much a found thing would help this character: 0 = not at all
 pd.gearUp=(cid,id)=>{ const c=ops().find(cid), r=c&&betterGear(c,packRef(),id); if(!r||!ops().edit(cid,{items:r.items}).ok) return ''; save(); return gearWords(c.items.find(i=>i.id===id).name,r); };   // take a carried thing into use when it is better; says what was done

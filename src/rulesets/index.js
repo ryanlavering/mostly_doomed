@@ -1,0 +1,26 @@
+// Rule sets (docs/design/rule-sets.md): the game asks the character's rule set what to show; screens never name AC, Speed or spell slots themselves.
+// A rule set answers:
+//   dead(c)              true when the sheet says the character is dead
+//   facts(c, packRef)    ordered [{id, label, short, value, head?: false, dom?}]: `short` is what a tile says, `label` what it means, head:false stays off the sheet's head
+//   card(c, packRef)     {identity, facts, down, attack, pips: {label, groups: [{id, name, n, left}]} | null, conditions, progress, tags: [{text, due}], note}
+//   publicCard(card)     {identity, facts, down, conditions}: only what the table's public card holds
+//   head(c, packRef)     the sheet: {down, facts, progress, attacks: [{name, hit: {key, text}, dmg: {key, text} | null}], abilities: [{id, label, value}], advice: {armor, other}}
+// progress is {value, label, text, ready, dom} or null. down is '' or the words for someone at 0 HP.
+import { SHEETS } from '../characters.js';
+import five from './5e/facts.js';
+import toy from './toy/facts.js';
+
+export const RULESETS = { '5e': five, toy };
+/** A rule set this version does not know: the character is shown by name and HP, and never changed. */
+export const UNKNOWN = {
+  known: false,
+  dead: () => false,
+  facts: () => [],
+  card: () => ({ identity: '', facts: [], down: '', attack: '', pips: null, conditions: [], progress: null, tags: [], note: 'Rules not known here' }),
+  publicCard: () => ({ identity: '', facts: [], down: '', conditions: [], note: 'Rules not known here' }),
+};
+/** The rule set of a character (or anything with `system`); missing means 5e. */
+export function rulesetOf(c) {
+  const id = (c && c.system) || '5e';
+  return Object.hasOwn(SHEETS, id) && Object.hasOwn(RULESETS, id) ? RULESETS[id] : UNKNOWN;
+}

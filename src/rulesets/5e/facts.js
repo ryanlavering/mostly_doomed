@@ -1,0 +1,87 @@
+// D&D 5e's answers for cards and the sheet head. Every number comes from the rules' own functions.
+import { SHEETS, levelOf, levelUpReady, xpForNext, deathOf, deathText, speedOf, initiativeBonus, passivePerception, sheetRolls, slotMax, slotsUsed, casterKind, modOf, signed } from '../../characters.js';
+import { acOf, speedBonusOf } from '../../armor.js';
+import { choicesDue } from '../../rules.js';
+import { cleanConds, speedAdvice } from '../../dmkit.js';
+
+const identity = (level, species, cls) => ['Level ' + level, species, cls].filter(Boolean).join(' ');
+const diceText = r => r.terms.map(t => `${t.count}d${t.sides}`).join('+') + (r.bonus ? signed(r.bonus) : '');
+const mean = r => r ? r.terms.reduce((n, t) => n + t.count * (t.sides + 1) / 2, 0) + r.bonus : 0;
+const speed = (c, ref) => speedOf(c) + (Number.isInteger(c.speed) ? 0 : speedBonusOf(c, ref).bonus);
+
+/** Each attack with its damage row, when it has one. */
+function attacksOf(c, ref) {
+  const rows = sheetRolls(c, ref);
+  return rows.filter(r => r.kind === 'ATTACK').map(a => {
+    const spell = a.key.startsWith('satk:'), id = a.key.slice(a.key.indexOf(':') + 1);
+    return { name: a.label.replace(/ (spell )?attack( \(.*\))?$/i, ''), hit: a, dmg: rows.find(r => r.kind === 'DAMAGE' && r.key === (spell ? 'sdmg:' : 'dmg:') + id) || null };
+  });
+}
+/** The attack a card shows: the hardest hitting one that costs no spell slot (a weapon or a cantrip), else the hardest hitting one. */
+function bestAttack(c, ref) {
+  const all = attacksOf(c, ref), free = all.filter(a => !a.hit.spell && !a.hit.innate);
+  const a = (free.length ? free : all).sort((x, y) => mean(y.dmg) - mean(x.dmg) || y.hit.bonus - x.hit.bonus)[0];
+  return a ? `${a.name} ${signed(a.hit.bonus)}${a.dmg ? ', ' + diceText(a.dmg) : ''}` : '';
+}
+
+const FACT = {
+  ac: value => ({ id: 'ac', label: 'Armor class', short: 'AC', value: String(value) }),
+  speed: value => ({ id: 'speed', label: 'Speed in feet', short: 'Speed', value: String(value) }),
+  init: value => ({ id: 'init', label: 'Initiative', short: 'Init', value: signed(value) }),
+  passive: value => ({ id: 'passive', label: 'Passive Perception', short: 'Passive', value: String(value), head: false }),
+};
+function facts(c, ref) {
+  const ac = acOf(c, ref);
+  return [FACT.ac(ac.ac), FACT.speed(speed(c, ref)), FACT.init(initiativeBonus(c)), FACT.passive(passivePerception(c))];
+}
+function down(c) {
+  const s = deathOf(c);
+  if (s.dead) return 'Dead';
+  if (!c.hp || (c.hp.cur ?? c.hp.max) > 0) return '';
+  return s.stable ? 'Stable' : s.s || s.f ? deathText(s) : 'Down';
+}
+function progress(c) {
+  const next = xpForNext(c), ready = levelUpReady(c), xp = c.xp || 0;
+  return { value: String(xp), label: ready ? 'Level up' : next ? 'of ' + next : 'XP', text: !ready && next ? `${Math.max(0, next - xp)} XP to level ${levelOf(c) + 1}` : '', ready, next, dom: 'chxppill', name: 'XP' };
+}
+function conditions(c) {
+  const list = cleanConds(c.conditions).map(n => n === 'Exhausted' && c.exhaustion ? `${n} ${c.exhaustion}` : n);
+  for (const k of Object.keys(c.active || {})) if (k.startsWith('conc:')) list.push('Concentrating: ' + k.slice(5));
+  return list;
+}
+function pips(c) {
+  const used = slotsUsed(c), groups = slotMax(c).map((n, i) => ({ id: i + 1, name: `level ${i + 1} spell slots`, n, left: n - used[i] })).filter(g => g.n);
+  return groups.length ? { label: casterKind(c) === 'pact' ? 'Pact slots' : 'Slots', groups } : null;
+}
+function card(c, ref) {
+  const tags = [], due = choicesDue(c).length;
+  if (levelUpReady(c)) tags.push({ text: 'Level up', due: true });
+  if (due) tags.push({ text: `${due} choice${due > 1 ? 's' : ''} to make`, due: true });
+  return { identity: identity(levelOf(c), c.species, c.class), facts: facts(c, ref), down: down(c), attack: bestAttack(c, ref), pips: pips(c), conditions: conditions(c), progress: progress(c), tags, note: '' };
+}
+function publicCard(p) {
+  const list = [];
+  if (p.ac != null) list.push(FACT.ac(p.ac));
+  if (p.speed != null) list.push(FACT.speed(p.speed));
+  if (p.init != null) list.push(FACT.init(p.init));
+  if (p.pp != null) list.push(FACT.passive(p.pp));
+  return { identity: identity(p.level || 1, p.species, p.cls), facts: list, down: p.hp && p.hp.cur <= 0 ? 'Down' : '', conditions: [...(p.conds || [])] };
+}
+/** What the gear says that the numbers do not: {armor: {text, worked} | null, other: text}. `worked` is offered when AC was typed by hand and differs. */
+function advice(c, ref) {
+  const ac = acOf(c, ref), differs = ac.typed && ac.worked !== ac.ac;
+  const why = ac.parts.map((p, i) => i ? `${p.src} ${signed(p.value)}` : `${p.src} ${p.value}`).join(', ');
+  const armor = differs || ac.warnings.length ? { text: [differs ? `AC ${ac.ac} is set by hand; your gear works out to ${ac.worked} (AC ${ac.worked} = ${why}).` : '', ...ac.warnings].filter(Boolean).join(' '), worked: differs ? ac.worked : null } : null;
+  const other = speedAdvice(c.conditions, c.exhaustion); if (ac.speed) other.push(`${ac.speed.src}: speed is ${ac.speed.penalty} ft lower (set your speed by hand to apply it).`);
+  return { armor, other: other.join(' ') };
+}
+function head(c, ref) {
+  const roll = r => r && ({ key: r.key, text: r.kind === 'ATTACK' ? signed(r.bonus) : diceText(r) });
+  return {
+    down: down(c), facts: facts(c, ref).filter(f => f.head !== false), progress: progress(c),
+    attacks: attacksOf(c, ref).map(a => ({ name: a.name, hit: roll(a.hit), dmg: roll(a.dmg) })),
+    abilities: SHEETS['5e'].abilities.map(a => ({ id: a, label: a[0].toUpperCase() + a.slice(1), value: modOf(c, a) ? signed(modOf(c, a)) : '0' })),
+    advice: advice(c, ref),
+  };
+}
+export default { known: true, dead: c => deathOf(c).dead, facts, card, publicCard, head };

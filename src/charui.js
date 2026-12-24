@@ -16,6 +16,8 @@ import { randomName } from './names.js';
 import { LEANINGS, STANDARD_ARRAY, POINT_BUY, pointBuyCost, diceRule, rollScore, arrayByLeaning, randomOption, pickAlignment, quickCharacter } from './creator.js';
 import { genBackstory, renderBackstory } from './backstory.js';
 import { offerUndo, showNote } from './undotoast.js';
+import { rulesetOf } from './rulesets/index.js';
+import { charCard } from './game/charcard.js';
 import { expandedNames, TERRAINS } from './spellgrants.js';
 import { itemIcon, ITEM_ICONS, ITEM_LABELS } from './itemicons.js';
 
@@ -318,7 +320,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     const cs = ops.list().filter(c => !c.temporary); setTitle(`${cs.length} character${cs.length === 1 ? '' : 's'}`);
     const top = el('div', 'ch-top'), sysKeys = Object.keys(SHEETS), sysSel = el('select'); sysSel.id = 'chsystem'; sysSel.setAttribute('aria-label', 'Rules system'); for (const k of sysKeys) sysSel.append(new Option(SHEETS[k].name, k));
     const add = () => { const id = ops.create('New character', sysSel.value || '5e'); go('create', id); };
-    if (listView) return listView({ root, chars: cs, open: id => go('sheet', id), add, system: sysKeys.length > 1 ? sysSel : null });
+    if (listView) return listView({ root, chars: cs, packRef, open: id => go('sheet', id), add, system: sysKeys.length > 1 ? sysSel : null });
     top.append(btn('+ Add character', 'pri', add)); if (sysKeys.length > 1) top.append(sysSel);
     const cards = cs.map(c => {
       const card = el('div', 'ch-card'); card.dataset.id = c.id; card.dataset.key = 'char:' + c.id; card.tabIndex = 0; card.setAttribute('role', 'button');
@@ -339,14 +341,17 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
 
   function sheet(c) {
     setTitle(c.name);
-    const wrap = el('div', 'ch-sheet');
+    const wrap = el('div', 'ch-sheet'), game = !!sheetTop, later = [];   // the game's sheet: one HP, the head over every tab, the rest under the tabs
+    let head = null;
+    if (game && !rulesetOf(c).known) {   // rules this version does not know: shown, and left exactly as it is
+      wrap.append(charCard(c, { packRef })); root.replaceChildren(bar(c.name, () => go('list'), null), wrap); return; }
     {   // the character's most recent roll, big enough to read at a glance (the "Back to NAME" chip returns here)
       const e = [...(getBag().log || [])].reverse().find(x => x.character === c.id && !/ score · | hit die · /.test(String(x.set || '')));   // creator and level-up die throws are not sheet rolls (PD-142.14.4.1.2)
       if (e) { const chip = el('div', 'ch-last'); chip.id = 'chlast'; const head = el('div', 'ch-lastl');
         head.append(el('span', 'ch-lastn', String(e.set || e.label || e.notation).split(' · ')[0] + (e.quick ? ' ⚡' : '')), el('b', 'ch-lastt', String(e.total)));   // round 14: save-DC lines have a label, not a set name
         chip.append(head); const sub = [e.notation === 'DC' ? '' : e.notation, ...(e.notes || [])].filter(Boolean).join(' · '); if (sub) chip.append(el('small', 'ch-lasts', sub));
         const dtl = e.detail || (e.notation === 'DC' && e.items && e.items[0] && e.items[0].text) || ''; if (dtl) chip.append(el('small', 'ch-lastd', dtl));
-        chip.title = 'Last roll for this character'; wrap.append(chip); }
+        chip.title = 'Last roll for this character'; if (game) later.push(chip); else wrap.append(chip); }
     }
     {   // HP, AC and XP: tap HP or XP to change it (stage 5)
       const r = el('div', 'ch-qs ch-top2'), panel = el('div', 'ch-panel'); panel.hidden = true;
@@ -358,17 +363,19 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
           act((c.active && c.active.rage) ? 'Resist ½ (raging)' : 'Resist ½', '', n => { const r0 = Number.isFinite(n) && n >= 0 ? ops.hp(c.id, 'damage', Math.floor(n / 2)) : ops.hp(c.id, 'damage', n); if (r0 && r0.ok && r0.conc) showNote(`Concentrating on ${r0.conc.spell}: Constitution save DC ${r0.conc.dc} or it ends.`); return r0; }); panel.lastChild.title = 'Resistance: take half the damage, rounded down'; panel.lastChild.dataset.act = 'halve';
           act('Heal', '', n => ops.hp(c.id, 'heal', n));   /* decision 3: no highlighted default */ act('Set', '', n => ops.hp(c.id, 'set', n)); }
         else { act('Add XP', 'pri', n => ops.addXp(c.id, n)); if (levelOf(c) < SHEETS[c.system || '5e'].maxLevel) act('Level up…', levelUpReady(c) ? 'pri' : '', () => { view.lvRoll = undefined; go('levelup', c.id); return { ok: true, stay: true }; }); } };
-      if (c.hp) { const p = pill('HP', `${c.hp.cur ?? c.hp.max} / ${c.hp.max}`, 'hp wide'); p.id = 'chhppill'; p.tabIndex = 0; p.setAttribute('role', 'button'); p.title = 'Tap to take damage or heal'; const f = el('i'); f.style.width = Math.max(0, Math.min(100, 100 * (c.hp.cur ?? c.hp.max) / c.hp.max)) + '%'; p.prepend(f); p.onclick = () => open('hp'); r.append(p); }
+      if (game) head = sheetTop(c, { ops, packRef, again: fresh, hp: () => open('hp'), xp: () => open('xp'), roll: key => { if (rollRow(c.id, key, 'quick') && view.mode === 'sheet') render(); } });
+      else { if (c.hp) { const p = pill('HP', `${c.hp.cur ?? c.hp.max} / ${c.hp.max}`, 'hp wide'); p.id = 'chhppill'; p.tabIndex = 0; p.setAttribute('role', 'button'); p.title = 'Tap to take damage or heal'; const f = el('i'); f.style.width = Math.max(0, Math.min(100, 100 * (c.hp.cur ?? c.hp.max) / c.hp.max)) + '%'; p.prepend(f); p.onclick = () => open('hp'); r.append(p); }
       const acr = (!c.system || c.system === '5e') ? acOf(c, packRef) : null;
       if (acr) { const p = pill('AC', acr.ac, 'wide2'); p.id = 'chacpill'; p.title = acWhy(acr); r.append(p); } else if (typeof c.ac === 'number') r.append(pill('AC', c.ac, 'wide2'));
       if (!c.system || c.system === '5e') { const sb = Number.isInteger(c.speed) ? { bonus: 0, parts: [] } : speedBonusOf(c, packRef), sp = pill('Speed', `${speedOf(c) + sb.bonus} ft`, 'wide2'); sp.id = 'chspeed'; sp.title = [c.moves, ...sb.parts.map(x => `${x.src} +${x.value} ft`), ...speedAdvice(c.conditions, c.exhaustion)].filter(Boolean).join(' · '); r.append(sp); if (c.moves) { const mv = pill('Other moves', c.moves, 'wide2'); mv.id = 'chmovespill'; r.append(mv); } }   // card .72
-      const nx = xpForNext(c), xp = pill('XP', `${c.xp || 0}${nx ? ' / ' + nx : ''}`, levelUpReady(c) ? 'on wide2' : 'wide2'); xp.id = 'chxppill'; xp.tabIndex = 0; xp.setAttribute('role', 'button'); xp.title = 'Tap to add XP or level up'; xp.onclick = () => open('xp'); r.append(xp);
-      wrap.append(r, panel);
-      if (acr && (acr.warnings.length || (acr.typed && acr.worked !== acr.ac))) {   // slice 4: what the gear says that the number does not
-        const h = el('div', 'ch-hint'); h.id = 'chacadv'; h.append(el('span', '', [acr.typed && acr.worked !== acr.ac ? `AC ${acr.ac} is set by hand; your gear works out to ${acr.worked} (${acWhy({ ...acr, ac: acr.worked, typed: false })}).` : '', ...acr.warnings].filter(Boolean).join(' ') + ' '));
-        if (acr.typed && acr.worked !== acr.ac) { const u = btn(`Use worked-out AC (${acr.worked})`, '', () => { if (ops.edit(c.id, { ac: undefined }).ok) go('sheet', c.id); }); u.id = 'chacuse'; h.append(u); }
-        wrap.append(h); }
-      { const adv = speedAdvice(c.conditions, c.exhaustion); if (acr && acr.speed) adv.push(`${acr.speed.src}: speed is ${acr.speed.penalty} ft lower (set your speed by hand to apply it).`); if (adv.length && (!c.system || c.system === '5e')) { const h = el('div', 'ch-hint'); h.id = 'chspeedadv'; h.textContent = adv.join(' '); wrap.append(h); } } if (view.panel === 'hp' && c.hp || view.panel === 'xp') open(view.panel);
+      const nx = xpForNext(c), xp = pill('XP', `${c.xp || 0}${nx ? ' / ' + nx : ''}`, levelUpReady(c) ? 'on wide2' : 'wide2'); xp.id = 'chxppill'; xp.tabIndex = 0; xp.setAttribute('role', 'button'); xp.title = 'Tap to add XP or level up'; xp.onclick = () => open('xp'); r.append(xp); }
+      const note = h => { if (game) later.push(h); else wrap.append(h); }, { advice } = head || { advice: rulesetOf(c).head(c, packRef).advice };
+      wrap.append(game ? head : r, panel);
+      if (advice.armor) {   // slice 4: what the gear says that the number does not
+        const h = el('div', 'ch-hint'); h.id = 'chacadv'; h.append(el('span', '', advice.armor.text + ' '));
+        if (advice.armor.worked !== null) { const u = btn(`Use worked-out AC (${advice.armor.worked})`, '', () => { if (ops.edit(c.id, { ac: undefined }).ok) go('sheet', c.id); }); u.id = 'chacuse'; h.append(u); }
+        note(h); }
+      if (advice.other) { const h = el('div', 'ch-hint'); h.id = 'chspeedadv'; h.textContent = advice.other; note(h); } if (view.panel === 'hp' && c.hp || view.panel === 'xp') open(view.panel);
       {   // conditions (round 7: Frightened and Poisoned had nowhere to live): chips for the active ones, a palette to turn more on or off
         const cr = el('div', 'ch-conds'); cr.id = 'chconds'; const act = cleanConds(c.conditions);
         for (const n of act) { const ex = n.toLowerCase() === 'exhausted' ? (c.exhaustion || 1) : 0, ch = el('button', 'ch-chip trait', (ex ? `${n} ${ex}` : n) + ' ✕'); ch.type = 'button'; ch.dataset.cond = n; ch.setAttribute('aria-label', `${n}: tap to remove`); ch.onclick = () => { if (ex) ops.setExhaustion(c.id, 0); else ops.setCondition(c.id, n, false); fresh(); }; cr.append(ch); }
@@ -377,11 +384,12 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
         if (view.condOpen) { const pal = el('div', 'ch-chips'); pal.id = 'chcondpal'; for (const n of CONDITIONS) { const on = act.some(x => x.toLowerCase() === n.toLowerCase()), lv = n === 'Exhausted' && on ? (c.exhaustion || 1) : 0, ch = el('button', 'ch-chip' + (on ? ' trait' : ''), lv ? `${n} ${lv}` : n); ch.type = 'button'; ch.dataset.cond = n; ch.setAttribute('aria-pressed', on); ch.onclick = () => { if (n === 'Exhausted') ops.setExhaustion(c.id, on ? (lv >= 6 ? 0 : lv + 1) : 1); else ops.setCondition(c.id, n, !on); fresh(); }; if (n === 'Exhausted') ch.title = 'Exhaustion levels 0 to 6: each tap raises it by one, past 6 clears it. A long rest lowers it by one.'; pal.append(ch); } wrap.append(pal); }
       }
       { const latest = (c.log || []).length && c.log[c.log.length - 1].type === 'hp' ? c.log[c.log.length - 1] : null;   // only while it is the newest thing in the log (a level-up makes it stale)   // PD-142.14.4.1.3: the last HP change can be undone right where it was made
-        if (latest && !latest.undone && Number.isInteger(latest.data && latest.data.from)) { const u = el('div', 'ch-undo'); u.id = 'chhpundo'; u.append(el('span', '', latest.text), btn('Undo', '', () => { ops.undo(c.id, latest.id); fresh(); })); wrap.append(u); } } }
+        if (latest && !latest.undone && Number.isInteger(latest.data && latest.data.from)) { const u = el('div', 'ch-undo'); u.id = 'chhpundo'; u.append(el('span', '', latest.text), btn('Undo', '', () => { ops.undo(c.id, latest.id); fresh(); })); note(u); } } }
     if (view.sub === 'notes') { view.sub = 'log'; view.notesOpen = true; }   // the old Notes tab now lives under Notes & log
     const sub = view.sub || 'sheet', tabs = el('div', 'ch-subtabs'); tabs.setAttribute('role', 'tablist');
     for (const [k, t] of [['sheet', 'Sheet'], ...(hasSpellTab(c) ? [['spells', 'Spells']] : []), ['items', `Items${(c.items || []).length ? ' ' + c.items.length : ''}`], ['log', 'Notes & log']]) { const b = el('button', 'ch-subtab' + (sub === k ? ' on' : ''), t); b.type = 'button'; b.dataset.sub = k; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', sub === k); b.onclick = () => { view.sub = k; view.editItem = null; render(); }; tabs.append(b); }
     wrap.append(tabs);
+    if (head && sub === 'sheet') wrap.append(head.body);
     if (sub !== 'sheet') { ({ items: itemsPanel, spells: spellsPanel, notes: notesPanel, log: logPanel })[sub](c, wrap); root.replaceChildren(withChip(bar(c.name, () => go('list'), [c.species, c.class].filter(Boolean).join(' ') + ` · level ${levelOf(c)}${c.temporary ? ' · temporary' : ''}`, useBtn(c), btn('Edit', '', () => go('edit', c.id))), c), wrap); return; }
     const stats = el('div', 'ch-stats');
     for (const a of ABILITIES) { const t = el('div', 'ch-stat'); t.dataset.ab = a; const v = c.stats && c.stats[a], bonus = v && typeof v === 'object' ? (v.bonus || 0) : 0;
@@ -417,7 +425,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     }
     {   // slice 7: what the class, subclass, species and background give, with the SRD text; the ones the app applies to your rolls say so
       const due = choicesDue(c); if (due.length) { const box = el('div', 'ch-hint ch-due'); box.id = 'chdue'; box.append(el('b', '', 'To decide: '), document.createTextNode(due.map(x => x.text).join(' ')));
-        const pick = (label, fn) => { const b = btn(label, '', () => { fn(); go('sheet', c.id); }); b.classList.add('ch-chip'); b.style.minHeight = '34px'; return b; };
+        const pick = (label, fn) => { const b = btn(label, '', () => { fn(); go('sheet', c.id); }); b.classList.add('ch-chip'); if (!game) b.style.minHeight = '34px'; return b; };
         if (due.some(x => x.id === 'fighting-style')) { const row = el('div', 'ch-chips'); row.dataset.pick = 'fighting-style';   // slice 7c: one tap picks the style (it is a trait, so Edit can still change it)
           for (const [id, tr] of Object.entries(TRAITS)) if (/^style-/.test(id) && traitFits(tr, c)) { const b = pick(tr.name.replace(/^Fighting Style: /, ''), () => ops.edit(c.id, { traits: [...(c.traits || []), id] })); b.title = tr.summary; b.dataset.id = id; row.append(b); }
           box.append(row); }
@@ -456,11 +464,11 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
         row.append(btn('Cancel', '', close)); rbox.append(row); };
       const sb = btn('Short rest', '', () => openRest('short')), lb = btn('Long rest', '', () => openRest('long')); sb.id = 'chshort'; lb.id = 'chlong'; rr.append(sb, lb); wrap.append(rr, rbox);
     }
-    const own = getBag().sets.filter(s => s.character === c.id);
+    const own = game ? [] : getBag().sets.filter(s => s.character === c.id);
     if (own.length) { wrap.append(el('div', 'ch-lbl', `${c.name}'s sets`)); for (const s of own) { const r = el('div', 'ch-row'); r.append(el('div', 'ch-grow', s.name)); wrap.append(r); } }
     wrap.append(el('div', 'ch-lbl', `From ${c.name}'s sheet`));
     const mkRow = r => {
-      const row = el('div', 'ch-row go'); row.dataset.key = r.key; row.tabIndex = 0; row.setAttribute('role', 'button'); row.title = r.noRoll ? 'Post the DC to the roll log' : 'Set the dice out on the mat';
+      const row = el('div', 'ch-row go'); row.dataset.key = r.key; row.tabIndex = 0; row.setAttribute('role', 'button'); row.title = r.noRoll ? 'Post the DC to the roll log' : game ? 'Roll' : 'Set the dice out on the mat';
       const zap = el('button', 'ch-zap', '⚡'); zap.type = 'button'; zap.title = r.noRoll ? 'Post the DC to the roll log' : 'Quick roll'; if (r.noRoll) { zap.textContent = 'Log'; zap.classList.add('ch-logbtn'); } zap.setAttribute('aria-label', 'Quick roll ' + r.label);
       const d20row = !r.noRoll && ['ATTACK', 'CHECK', 'SAVE', 'SKILL', 'INIT'].includes(r.kind);
       const quickAs = sit => { if (sit) { const n = { ...((ops.find(c.id) || c).active || {}) }; delete n.adv; delete n.dis; n[sit] = true; ops.edit(c.id, { active: n }); } if (rollRow(c.id, r.key, 'quick') && view.mode === 'sheet') render(); };
@@ -480,7 +488,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     const section = (id, title, rows) => { if (!rows.length) return; const fo = folded(), shut = !!fo[id], h = el('button', 'ch-fold', `${shut ? '▸' : '▾'} ${title} (${rows.length})`); h.type = 'button'; h.dataset.fold = id; h.setAttribute('aria-expanded', !shut);
       const body = el('div', 'ch-foldbody'); body.hidden = shut; for (const r of rows) body.append(mkRow(r));
       h.onclick = () => { const f = folded(); f[id] = !f[id]; try { localStorage.setItem(FOLD, JSON.stringify(f)); } catch {} body.hidden = !!f[id]; h.textContent = `${f[id] ? '▸' : '▾'} ${title} (${rows.length})`; h.setAttribute('aria-expanded', !f[id]); }; wrap.append(h, body); };
-    const acts = rolls.filter(isAct);
+    const acts = rolls.filter(r => isAct(r) && !(head && head.attackKeys.includes(r.key)));   // the game's attacks have their two buttons above
     { const dstate = deathOf(c); if (atZeroHp(c) || c.death) {   // death saves: pips for successes and failures (tap one to set it by hand), the roll row, and the state in words
         const box = el('div', 'ch-death'); box.id = 'chdeath'; box.append(el('div', 'ch-lbl', 'Death saves'));
         const pips = (k, n, label) => { const r = el('div', 'ch-dpips'); r.dataset.k = k; r.append(el('span', 'ch-dl', label)); for (let i = 1; i <= 3; i++) { const b = el('button', 'ch-dpip' + (i <= n ? ' on' : ''), i <= n ? '●' : '○'); b.type = 'button'; b.dataset.n = i; b.setAttribute('aria-label', `${label} ${i}`); b.setAttribute('aria-pressed', i <= n);
@@ -494,7 +502,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
         for (const [id, label] of jumps) { const b = el('button', 'ch-chip', label); b.type = 'button'; b.dataset.jump = id; b.setAttribute('aria-label', 'Jump to ' + label);
           b.onclick = () => { const h = wrap.querySelector(`[data-fold="${id}"]`); if (!h) return; if (h.getAttribute('aria-expanded') === 'false') h.click(); if (h.scrollIntoView) h.scrollIntoView({ block: 'start' }); }; js.append(b); }
         wrap.append(js); } }
-    if (acts.length) { const ca = castingAbility(c); wrap.append(el('div', 'ch-lbl', 'Actions')); if (acts.some(r => /spell|save DC/.test(r.label)) && ca) { const n = el('div', 'ch-hint', `Spellcasting ability: ${(ABILITY_NAMES[ca.ab] || ca.ab)} (${ca.from === 'set' ? 'set in Edit' : 'from the class'}). Change it in Edit.`); n.id = 'chcastnote'; wrap.append(n); } for (const r of acts) wrap.append(mkRow(r)); }
+    if (acts.length) { const ca = castingAbility(c); wrap.append(el('div', 'ch-lbl', game ? 'Spells and other actions' : 'Actions')); if (acts.some(r => /spell|save DC/.test(r.label)) && ca) { const n = el('div', 'ch-hint', `Spellcasting ability: ${(ABILITY_NAMES[ca.ab] || ca.ab)} (${ca.from === 'set' ? 'set in Edit' : 'from the class'}). Change it in Edit.`); n.id = 'chcastnote'; wrap.append(n); } for (const r of acts) wrap.append(mkRow(r)); }
     for (const r of rolls.filter(r => r.kind === 'INIT')) wrap.append(mkRow(r));
     section('ability', 'Ability checks', rolls.filter(r => r.kind === 'CHECK'));
     section('save', 'Saving throws', rolls.filter(r => r.kind === 'SAVE' && r.key !== 'death'));
@@ -508,12 +516,16 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
       const g1 = document.createElement('optgroup'); g1.label = 'Play as';
       for (const x of ops.list().filter(x => !x.temporary || x.id === c.id)) { const o = el('option', '', x.name); o.value = x.id; if (x.id === c.id) o.selected = true; g1.append(o); }
       if (looks.length) { const gl = document.createElement('optgroup'); gl.label = 'Look up'; for (const n of looks) { const o = el('option', '', n); o.value = 'k:' + n; gl.append(o); } sel.append(g1, gl); }
-      const g2 = document.createElement('optgroup'); g2.label = 'More'; const ob = el('option', '', 'Open the bag…'); ob.value = '__bag'; g2.append(ob);
+      const g2 = document.createElement('optgroup'); g2.label = 'More'; const ob = el('option', '', 'Open the bag…'); ob.value = '__bag'; if (game) ob.textContent = 'All my characters'; g2.append(ob);
       if (!looks.length) sel.append(g1); sel.append(g2); sel.onclick = e => e.stopPropagation();
       sel.onchange = () => { if (sel.value.startsWith('k:')) { const nm = sel.value.slice(2); sel.value = c.id; openLookup(nm); return; } if (sel.value === '__bag') { sel.value = c.id; go('list'); return; } select(sel.value); go('sheet', sel.value); };
       t.append(sel);
     }
-    if (sheetTop) wrap.prepend(sheetTop(c, { ops, packRef, again: () => go('sheet', c.id), roll: key => { if (rollRow(c.id, key, 'quick') && view.mode === 'sheet') render(); } }));
+    if (head) {   // what matters now comes first under the tabs: the last roll, death saves, what is still to decide; then what gets used up
+      const body = head.body, q = id => wrap.querySelector(':scope > #' + id);
+      body.prepend(...[q('chdeath'), ...later].filter(Boolean));
+      body.append(...[q('chdue'), q('chslots'), q('chpools'), q('chrest'), q('chrestbox')].filter(Boolean));
+    }
     root.replaceChildren(topBar, wrap);
   }
 
