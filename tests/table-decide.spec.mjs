@@ -159,7 +159,7 @@ test('a table with another person at it asks nothing', async ({ app, page, conte
 
 // Big moments on a rolled scene: every question is answered with its first button, and the adventure still comes to an end.
 test('a rolled scene with its questions answered runs to an end', async ({ app, page }) => {
-  test.setTimeout(280000); await solo(app, page, { n: 4 });
+  test.setTimeout(280000); await solo(app, page, { n: 4 }); await page.evaluate(() => window.__pdTable.submit('g/mode', { pace: 'ludicrous' }));   // a warehouse with several fights outlasted the test at Normal
   await page.locator('#tabledrawer [data-now]').getByRole('button', { name: 'Roll the scene' }).click(); const card = page.locator('#tabledrawer [data-key="sceneroll"]');
   for (const [id, n] of Object.entries({ place: 1, layout: 4, time: 2, weather: 1, trouble: 2, prize: 1 })) await card.locator(`[data-scenerow="${id}"] select`).selectOption(String(n));
   await expect(card.locator('select[aria-label="Who decides"]')).toHaveValue('big'); await shot(page, 'pd466-scene-390x700'); await card.locator('[data-begin]').click();

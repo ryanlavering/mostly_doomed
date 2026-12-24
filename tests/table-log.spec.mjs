@@ -151,7 +151,7 @@ test('watching bots fight fills the log with hits, and the DM alone reads armour
   await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
   const card = page.locator('#tabledrawer [data-key="sceneroll"]');
   for (let i = 0; i < 3; i++) { await randomIntoParty(page); await expect.poll(() => page.evaluate(() => Object.keys(window.__pdTable.view().game.cards).length)).toBe(i + 1); }
-  await page.evaluate(() => window.__pdTable.submit('g/mode', { pace: 'fast' }));
+  await page.evaluate(() => window.__pdTable.submit('g/mode', { pace: 'faster' }));
   await page.locator('#tabledrawer [data-now]').getByRole('button', { name: 'Roll the scene' }).click(); await expect(card).toBeVisible(); await card.locator('select[aria-label="Who decides"]').selectOption('auto');   // PD-466: the bots play on their own
    
   for (const [id, v] of Object.entries({ place: 1, layout: 4, time: 2, weather: 1, trouble: 2, prize: 1 })) await card.locator(`[data-scenerow="${id}"] select`).selectOption(String(v));
