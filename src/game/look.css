@@ -1,0 +1,175 @@
+/* The look of play.html (PD-476), after docs/design/own-game-mockup. Everything here is under body.tablepage: Pretty Dice does not load it. */
+body.tablepage{--bg:#14161a;--panel:#1d2026;--line:#343a46;--ink:#e8eaee;--dim:#a9b0bc;--accent:#ffd166;--card:#1d2026;--ctl:#252932;--gold:#ffd166;--dark:#1a1405;
+  font-family:system-ui,-apple-system,'Segoe UI',sans-serif;font-size:16px;line-height:1.35;color-scheme:dark}
+body.tablepage #tabledrawer{--gt-line:#343a46;--gt-mut:#a9b0bc}
+body.tablepage #play{height:100%}
+body.tablepage .gothic{font-family:'Grenze Gotisch',Georgia,serif;font-weight:600}
+body.tablepage .ic{flex:none;display:block}
+body.tablepage :where(.startscreen,.askback,[data-key=sceneroll],#charpanel) button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;margin:0;padding:0 14px;box-sizing:border-box;border-radius:10px;border:1px solid var(--line);background:var(--ctl);color:var(--ink);font:600 16px/1.3 system-ui,sans-serif;cursor:pointer}
+body.tablepage :where(.startscreen,.askback,[data-key=sceneroll],#charpanel) button.gold{background:var(--gold);border-color:var(--gold);color:var(--dark)}
+body.tablepage :where(.startscreen,.askback,[data-key=sceneroll],#charpanel) button:disabled{opacity:.5;cursor:default}
+
+/* start screen */
+body.tablepage #tabledrawer.atstart:not(.elsewhere){padding:0;overflow:clip}
+body.tablepage #tabledrawer>.startscreen{position:absolute;inset:0;z-index:40;width:auto;max-width:none;margin:0!important;display:flex;flex-direction:column;align-items:center;overflow-y:auto;background:var(--bg);font-size:16px;line-height:1.35}
+body.tablepage .startscreen[hidden],body.tablepage .startscreen [hidden]{display:none!important}
+body.tablepage .startscreen .hero{position:relative;flex:1 1 0;min-height:150px;width:100%;max-width:520px;overflow:hidden;background:#050608}
+body.tablepage .startscreen .hero>svg{position:absolute;inset:0}
+body.tablepage .startscreen .hero::after{content:'';position:absolute;left:0;right:0;bottom:0;height:min(150px,60%);background:linear-gradient(to bottom,#14161a00,var(--bg))}
+body.tablepage .startstack{flex:none;width:100%;max-width:520px;box-sizing:border-box;padding:0 16px calc(16px + env(safe-area-inset-bottom,0px));position:relative;margin-top:-34px}
+body.tablepage .startstack h1{margin:0 0 4px;color:var(--ink);letter-spacing:0;font-size:62px;line-height:1;text-shadow:0 2px 12px #000;overflow-wrap:anywhere}
+body.tablepage .startmenu{display:grid;grid-template-columns:minmax(0,1fr);gap:9px}
+body.tablepage .startmenu button{justify-content:flex-start;gap:14px;min-height:62px;padding:6px 14px;text-align:left}
+body.tablepage .startmenu button:not(.gold)>.ic{color:var(--gold)}
+body.tablepage .startmenu .lbl{display:block;min-width:0}
+body.tablepage .startmenu .lbl b{display:block;font-size:17px;overflow-wrap:anywhere}
+body.tablepage .startmenu .lbl small{display:block;font-weight:400;font-size:14px;color:var(--dim)}
+body.tablepage .startmenu button.cont{justify-content:space-between;min-height:66px}
+body.tablepage .startmenu button.cont small{color:var(--dark)}
+body.tablepage .startmenu button.wide{justify-content:center;min-height:48px;gap:8px}
+body.tablepage .startmenu button.wide>.ic{color:var(--ink);width:19px;height:19px}
+body.tablepage .startmenu button.wide b{font-size:16px}
+body.tablepage .askback{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:12px;background:#000a;overflow:auto}
+body.tablepage .askbox{width:min(400px,100%);box-sizing:border-box;padding:16px;display:grid;gap:12px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+body.tablepage .askbox h2{margin:0;font-size:20px;letter-spacing:0;text-transform:none;color:var(--ink)}
+body.tablepage .askbox label{display:grid;gap:4px;font-size:14px;color:var(--dim)}
+body.tablepage .askbox input{width:100%;box-sizing:border-box;min-height:48px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:16px system-ui}
+body.tablepage .askbox small{font-size:14px}
+body.tablepage .askrow2{display:grid;grid-template-columns:1fr 1.5fr;gap:8px}
+
+/* roll the scene: a screen of its own */
+body.tablepage #tabledrawer .home .hsheet:has(section[data-sheet=roll]:not([hidden])){top:0;left:0;right:0;width:auto;max-height:none;border:0;border-radius:0;background:var(--bg);box-shadow:none}
+body.tablepage #tabledrawer .hsheet:has(section[data-sheet=roll]:not([hidden])) .shead{min-height:56px;box-sizing:border-box;gap:10px;padding:0 8px;border-bottom:1px solid var(--line)}
+body.tablepage #tabledrawer .hsheet:has(section[data-sheet=roll]:not([hidden])) .shead::before{display:none}
+body.tablepage #tabledrawer .hsheet:has(section[data-sheet=roll]:not([hidden])) .sx{order:-1;width:auto;padding:0 12px 0 8px;border:1px solid var(--line);border-radius:10px;background:var(--ctl);font-size:0}
+body.tablepage #tabledrawer .hsheet:has(section[data-sheet=roll]:not([hidden])) .sx::before{content:'‹ ' attr(data-back);font:600 15px system-ui}
+body.tablepage #tabledrawer .hsheet:has(section[data-sheet=roll]:not([hidden])) .shead h2{font-size:17px;line-height:21px}
+body.tablepage #tabledrawer .hsheet:has(section[data-sheet=roll]:not([hidden])) .shead h2::after{content:attr(data-sub);display:block;font-weight:400;font-size:14px;line-height:18px;color:var(--dim)}
+body.tablepage #tabledrawer .hsheet:has(section[data-sheet=roll]:not([hidden])) .sbody{padding:0}
+body.tablepage #tabledrawer section[data-sheet=roll]{height:100%}
+body.tablepage #tabledrawer section[data-sheet=roll]>.card[data-key=sceneroll]{display:flex;flex-direction:column;width:100%;max-width:520px;min-height:100%;margin:0 auto;padding:0 12px;border:0;border-radius:0;background:none;box-sizing:border-box}
+body.tablepage [data-key=sceneroll]>*{flex:none}
+body.tablepage [data-key=sceneroll] .sart{height:min(236px,28dvh);min-height:120px;margin:0 -12px;background:#050608}
+body.tablepage #tabledrawer [data-key=sceneroll] h1{margin:10px 0 0;color:var(--ink);letter-spacing:0;font-size:34px;line-height:1.1;overflow-wrap:anywhere}
+body.tablepage [data-key=sceneroll] .sbox{margin-top:8px;border-radius:10px;background:var(--card)}
+body.tablepage #tabledrawer [data-key=sceneroll] .scenerow{grid-template-columns:74px minmax(0,1fr) 48px;gap:6px;min-height:50px;margin:0;padding:0 2px 0 12px;border-bottom:1px solid var(--line)}
+body.tablepage #tabledrawer [data-key=sceneroll] .scenerow:last-child{border-bottom:0}
+body.tablepage #tabledrawer [data-key=sceneroll] .scenerow .nm{font-weight:400;font-size:15px;color:var(--dim)}
+body.tablepage #tabledrawer [data-key=sceneroll] .scenerow select{min-height:44px;border:0;background:var(--card);padding:0 2px;font-weight:600;font-size:16px}
+body.tablepage #tabledrawer [data-key=sceneroll] .scenerow button{min-height:44px;border:0;background:none;color:var(--gold);padding:0}
+body.tablepage #tabledrawer [data-key=sceneroll] .scenewords{min-height:2.8em;font-size:15px;color:var(--dim)}
+body.tablepage .sparty{display:grid;grid-template-columns:repeat(auto-fit,minmax(86px,1fr));gap:6px}
+body.tablepage #tabledrawer [data-key=sceneroll] .smem{display:block;min-width:0;height:auto;padding:8px 6px;text-align:left;background:var(--card)}
+body.tablepage .smem b{display:flex;gap:4px;align-items:center;font-size:15px}
+body.tablepage .smem b span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.tablepage .smem .bar{display:block;height:7px;margin:6px 0 4px;border-radius:4px;overflow:hidden;background:#4a4f5c}
+body.tablepage .smem .bar i{display:block;height:7px;background:#3fae5a}
+body.tablepage .smem .bar i.half{background:#e0a02a}
+body.tablepage .smem .bar i.low{background:#e0483a}
+body.tablepage .smem small{font-weight:400;font-size:14px;color:var(--dim)}
+body.tablepage .spicks{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+body.tablepage #tabledrawer [data-key=sceneroll] .spicks button{flex:1 1 auto;min-height:44px;font-size:14px}
+body.tablepage #tabledrawer [data-key=sceneroll]>label.row{align-items:center;min-height:44px}
+body.tablepage [data-key=sceneroll]>.sfoot{position:sticky;bottom:0;margin-top:auto;display:grid;grid-template-columns:1fr 1.25fr;gap:8px;padding:10px 0 calc(16px + env(safe-area-inset-bottom,0px));background:var(--bg)}
+body.tablepage #tabledrawer [data-key=sceneroll] .sfoot button{min-height:54px;width:100%;padding:0 6px}
+body.tablepage #tabledrawer [data-key=sceneroll] .sfoot button.gold{font-size:18px}
+
+/* the character screens cover the table */
+body.tablepage #charpanel{position:fixed;inset:0;z-index:70;display:flex;flex-direction:column;background:var(--bg)}
+body.tablepage #charpanel[hidden]{display:none}
+body.tablepage #charpanel .cphead{display:flex;align-items:center;gap:10px;flex:none;min-height:56px;box-sizing:border-box;padding:max(6px,env(safe-area-inset-top)) 8px 6px;border-bottom:1px solid var(--line)}
+body.tablepage #charpanel .cphead>div{min-width:0}
+body.tablepage #charpanel .cphead b,body.tablepage #charpanel .cphead small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.tablepage #charpanel .cphead b{font-size:17px;line-height:21px}
+body.tablepage #charpanel .cphead small{font-size:14px;line-height:18px;color:var(--dim)}
+body.tablepage #charpanel #charback{flex:none;gap:2px;min-height:44px;padding:0 12px 0 6px;font-size:15px}
+body.tablepage #charpanel #charlist{flex:1;min-height:0;width:100%;max-width:640px;margin:0 auto;box-sizing:border-box;padding:12px;gap:9px}
+body.tablepage #charlist>*{flex:none}
+/* no dice designs, no mat and no "rolling as" on this page */
+body.tablepage #charpanel .ch-designbox,body.tablepage #charpanel .ch-use{display:none}
+body.tablepage .lnew{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+body.tablepage .lrows{display:grid;gap:9px}
+body.tablepage #charpanel .lrows button.ch-card{justify-content:flex-start;gap:12px;width:100%;padding:11px 12px;border-radius:12px;background:var(--card);text-align:left;font-weight:400}
+body.tablepage .ch-card .cdot{width:46px;height:46px;flex:none;display:grid;place-items:center;border-radius:50%;color:#fff;box-shadow:inset 0 0 0 46px #0003;background:#4a4f5c}
+body.tablepage .ch-card .cwho{flex:1;min-width:0}
+body.tablepage .ch-card .cwho b{display:block;font-size:17px;overflow-wrap:anywhere}
+body.tablepage .ch-card small{display:block;font-size:14px;color:var(--dim)}
+body.tablepage .ch-card .end{flex:none;text-align:right;font-size:15px}
+body.tablepage .ch-card.fallen :is(.cwho b,.end){color:var(--dim)}
+body.tablepage .ch-card.fallen .dot{opacity:.8}
+body.tablepage #charlist>.lrows{flex:1 0 auto;align-content:start}
+body.tablepage .bagline{display:flex;gap:12px;align-items:center;margin:0;padding:12px 14px;border-radius:12px;background:#1c2a3f;font-size:15px}
+body.tablepage .bagline .ic{color:#9ecbff}
+
+/* the head of the sheet */
+body.tablepage .shd{display:grid;gap:10px}
+body.tablepage .shd .stiles{display:flex;gap:8px}
+body.tablepage #charpanel .shd .stile{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:6px 2px;border:0;border-radius:10px;background:var(--card);color:var(--ink)}
+body.tablepage .shd .stile .ic{color:var(--gold)}
+body.tablepage .shd .stile b{font-size:21px}
+body.tablepage .shd small{font-size:14px;font-weight:400;color:var(--dim)}
+body.tablepage .shd .abs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+body.tablepage .shd .abs>div{text-align:center;padding:8px 0;border-radius:10px;background:var(--card)}
+body.tablepage .shd .abs small{display:block}
+body.tablepage .shd .abs b{font-size:21px}
+body.tablepage #charlist .shd h2{margin:6px 0 0;font-size:17px;letter-spacing:0;text-transform:none;color:var(--ink)}
+body.tablepage .shd .atk{display:flex;align-items:center;gap:8px;padding:8px 8px 8px 12px;border-radius:10px;background:var(--card)}
+body.tablepage .shd .atk span{flex:1;min-width:0;font-weight:600;overflow-wrap:anywhere}
+body.tablepage #charpanel .shd .atk button{min-height:44px;flex:none}
+body.tablepage .shd .uses{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+body.tablepage #charpanel .shd .uses button{flex-direction:column;gap:0;padding:4px 8px}
+/* the sheet under it, as charui draws it: sized for a thumb and to be read. Abilities, AC and speed are in the head already. */
+body.tablepage .ch-sheet:has(>.shd) :is(.ch-stats,#chacpill,#chspeed){display:none}
+body.tablepage #charlist :is(.ch-q,.ch-lbl,.ch-hint,.ch-tag,.ch-chip,.ch-sitl,.ch-tsub,.ch-slotl,.ch-slotn,.ch-bonus,.ch-lastn,.ch-lasts,.ch-lastd,.ch-feat small,.ch-feat p,.ch-empty,small){font-size:max(14px,1em)}
+body.tablepage #charlist :is(.btn,.ch-chip,.ch-subtab,.ch-fold,.ch-back){min-height:44px;font-size:14px}
+body.tablepage #charlist .ch-back{min-width:44px}
+body.tablepage #charlist .ch-zap{width:44px;height:44px}
+body.tablepage #charlist :is(.ch-qs .ch-q[role=button]){min-height:44px;display:flex;align-items:center}
+body.tablepage #charlist :is(input:not([type=checkbox]):not([type=radio]),select){min-height:44px;font-size:16px}
+
+body.tablepage #charlist:has(.shd) .ch-bar .ch-t{font-size:0}
+body.tablepage #charlist:has(.shd) .ch-bar .ch-tsub{display:none}
+body.tablepage #charlist:has(.shd) .ch-bar .ch-t.ch-switch::before{content:'Switch character';font-size:14px;font-weight:600}
+body.tablepage #charlist:has(.shd) .ch-bar .ch-caret{font-size:14px}
+body.tablepage #charlist:has(.shd) .ch-bar .ch-back{display:flex;align-items:center;gap:4px;padding:0 10px}
+body.tablepage #charlist:has(.shd) .ch-bar .ch-back::after{content:'All';font-size:14px}
+
+/* the result of a roll on the sheet */
+body.tablepage #playroll{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:80;width:min(366px,calc(100vw - 24px));box-sizing:border-box;display:flex;align-items:center;gap:14px;padding:12px 14px;border:1px solid var(--gold);border-radius:12px;background:var(--card);box-shadow:0 8px 24px #000a;cursor:pointer}
+body.tablepage #playroll[hidden]{display:none}
+body.tablepage #playroll .tot{flex:none;width:56px;height:60px;display:grid;place-items:center;background:var(--gold);clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);font:800 25px system-ui;color:var(--dark)}
+body.tablepage #playroll .said{min-width:0}
+body.tablepage #playroll .stk{font-size:14px;color:var(--dim);overflow-wrap:anywhere}
+
+body.tablepage #undotoast{z-index:75}   /* an Undo from the character screens must be above them */
+/* before a game is on screen (join, lobby): one column, not the whole width of a desktop */
+body.tablepage #tabledrawer.page:not(:has([data-home]))>:not(.startscreen){width:100%;max-width:520px;box-sizing:border-box;margin-inline:auto!important}
+body.tablepage .hbrand{display:none}
+
+/* desktop: the map on the left as large as fits; turn, actions, party and log down the right */
+@media (min-width:900px){
+  body.tablepage #tabledrawer .home{display:grid;grid-template-columns:minmax(0,1fr) 380px;grid-template-rows:auto auto auto minmax(0,1fr) auto}
+  body.tablepage #tabledrawer :is(.hbody,.hdeck,.hmid){display:contents}
+  body.tablepage #tabledrawer .home .hbrand{display:flex;grid-area:1/1;align-items:center;justify-content:flex-start;gap:10px;min-height:64px;padding:0 20px;border:0;border-radius:0;background:var(--bg);color:var(--ink);text-align:left;cursor:pointer;min-width:0}
+  body.tablepage .hbrand b{font-size:36px;line-height:1;white-space:nowrap}
+  body.tablepage .hbrand span{margin-left:14px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dim)}
+  body.tablepage #tabledrawer .hmap{grid-area:2/1/6/2;min-width:0;min-height:0}
+  body.tablepage #tabledrawer .home .htop{grid-area:1/2;height:auto;min-height:64px;padding:6px 12px;border-left:1px solid var(--gt-line)}
+  body.tablepage #tabledrawer .home .hact{grid-area:2/2;position:static;max-height:46dvh;min-height:0;padding:8px 12px;border-left:1px solid var(--gt-line)}
+  body.tablepage #tabledrawer .home .hact.off{display:none}
+  body.tablepage #tabledrawer .home .hmid [data-folded-q]{grid-area:2/2}
+  body.tablepage #tabledrawer .hrowslot{grid-area:3/2;border-left:1px solid var(--gt-line);padding:2px 8px}
+  body.tablepage #tabledrawer .home .hmid .hlog{grid-area:4/2;height:auto;min-height:0;margin:6px 12px 12px;padding:4px 6px;border-radius:12px;background:var(--card)}
+  body.tablepage #tabledrawer .home>[data-folded]{grid-area:5/2}
+  body.tablepage #tabledrawer .home .hsheet{left:auto;width:380px;top:0}
+  body.tablepage #tabledrawer .home .hveil{right:380px;top:0}
+}
+@media (max-width:359px){
+  body.tablepage .startstack h1{font-size:50px}
+  body.tablepage .shd .abs{gap:4px}
+  body.tablepage .shd .stile .ic,body.tablepage #tabledrawer [data-key=sceneroll] .sfoot .ic{display:none}
+  body.tablepage #tabledrawer [data-key=sceneroll] .scenerow{grid-template-columns:64px minmax(0,1fr) 44px;padding-left:8px;gap:2px}
+  body.tablepage #tabledrawer [data-key=sceneroll] .scenerow select{font-size:14px}
+  body.tablepage .sparty{grid-template-columns:repeat(auto-fit,minmax(66px,1fr));gap:4px}
+}
+@media (prefers-reduced-motion:reduce){ body.tablepage *,body.tablepage *::before,body.tablepage *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important} }

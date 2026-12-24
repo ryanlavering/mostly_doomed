@@ -3,33 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Table</title>
+<meta name="theme-color" content="#14161a">
+<title></title>
 <link rel="stylesheet" href="src/app.css">
-<style>
-/* PD-475: the table is the whole page; the character screens cover it */
-#play{height:100%}
-#charpanel{position:fixed;inset:0;z-index:70;display:flex;flex-direction:column;background:var(--bg)}
-#charpanel[hidden]{display:none}
-#charpanel .cphead{display:flex;align-items:center;gap:10px;flex:none;padding:max(6px,env(safe-area-inset-top)) 10px 6px;border-bottom:1px solid var(--line)}
-#charback{flex:none;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:9px;background:#1c2a3f;color:#f2efe8;font:600 15px system-ui;cursor:pointer}
-#charpaneltitle{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#charpanel #charlist{flex:1;min-height:0;width:100%;max-width:640px;margin:0 auto;box-sizing:border-box}
-/* no dice designs, no mat and no "rolling as" on this page */
-#charpanel .ch-designbox,#charpanel .ch-use{display:none}
-/* before a game is on screen (start, join, lobby): one column, not the whole width of a desktop */
-#tabledrawer.page:not(:has([data-home]))>*{width:100%;max-width:520px;box-sizing:border-box;margin-inline:auto!important}
-#undotoast{z-index:75}   /* an Undo from the character screens must be above them */
-#playroll{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:80;width:min(360px,92vw);box-sizing:border-box;padding:10px 16px 12px;text-align:center;border:1px solid var(--line);border-radius:14px;background:#0e1015f2;box-shadow:0 8px 24px #000a;cursor:pointer}
-#playroll[hidden]{display:none}
-#playroll .qn{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
-#playroll .tot{font:800 40px/1.15 system-ui;color:var(--accent)}
-#playroll .stk{font-size:12px;color:var(--dim);overflow-wrap:anywhere}
-</style>
+<link rel="stylesheet" href="src/game/look.css">
 </head>
-<body>
+<body class="tablepage">
 <div id="play"></div>
 <div id="charpanel" hidden role="dialog" aria-label="Characters">
-  <div class="cphead"><button id="charback" type="button">‹ Back</button><b id="charpaneltitle"></b></div>
+  <div class="cphead"><button id="charback" type="button"></button><div><b id="charpaneltitle"></b><small id="charpanelsub" hidden></small></div></div>
   <div id="charlist"></div>
 </div>
 <script>window.__PD_BUILD='dev'; /* build id: stamped by scripts/build-pages.sh, must equal PD_BUILD in src/game/boot.js */</script>

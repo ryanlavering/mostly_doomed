@@ -22,12 +22,12 @@ test('play.html gives the table every host member, and asks for nothing 3D', asy
   const missing = await page.evaluate(names => names.filter(k => window.__pd[k] === undefined), Object.keys(HOST_MEMBERS));
   expect(missing).toEqual([]);
   expect(await page.evaluate(names => names.filter(k => k !== 'bag' && k !== 'charOps' && typeof window.__pd[k] !== 'function'), Object.keys(HOST_MEMBERS))).toEqual([]);
-  await expect(start(page).getByRole('button')).toHaveText([/Just me/, /New table/, /Join a table/, /My characters/]);
+  await expect(start(page).getByRole('button')).toHaveText([/Just me/, /New table/, /Join a table/, /Characters/]);
   await expect(page.locator('#tabledrawer [aria-label^="Close the table"]')).toHaveCount(0);
   await shot(page, 'start');
   await page.setViewportSize({ width: 1280, height: 800 }); const off = await start(page).evaluate(n => { const r = n.getBoundingClientRect(); return Math.abs(r.left + r.width / 2 - innerWidth / 2); }); expect(off).toBeLessThan(2); await page.setViewportSize({ width: 390, height: 700 });
-  await start(page).getByRole('button', { name: /My characters/ }).click(); await expect(page.locator('#charback')).toBeInViewport();
-  await page.evaluate(() => window.__pd.randomCharacter({ class: 'Wizard', level: 3 })); await page.locator('#charback').click(); await start(page).getByRole('button', { name: /My characters/ }).click();
+  await start(page).getByRole('button', { name: /Characters/ }).click(); await expect(page.locator('#charback')).toBeInViewport();
+  await page.evaluate(() => window.__pd.randomCharacter({ class: 'Wizard', level: 3 })); await page.locator('#charback').click(); await start(page).getByRole('button', { name: /Characters/ }).click();
   await shot(page, 'characters-list');
   await page.locator('#charlist .ch-card').first().click(); await expect(page.locator('#charback')).toBeInViewport(); await shot(page, 'sheet');
   // a row tapped on the sheet is rolled here, and logged as in Pretty Dice
@@ -84,6 +84,7 @@ test('one table per device: the other page says where it is and takes it over', 
 test('a solo adventure on a phone, start to end, with a reload in the middle', async ({ app, page }) => {
   test.setTimeout(240000); await page.setViewportSize({ width: 390, height: 700 }); await page.goto(PLAY + '&seed=11'); await ready(page);
   await start(page).getByRole('button', { name: /Just me/ }).click(); await until(page, () => window.__pdTable.view().ready);
+  await page.locator('#tabledrawer [data-key="sceneroll"]').getByRole('button', { name: 'Open the table' }).click();   // PD-476: Just me opens on the scene screen
   await openSheet(page, 'party'); const who = page.locator('#tabledrawer [data-who]'); await who.getByRole('button', { name: 'Fill the party to 4' }).click();
   await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 4); await closeSheet(page);
   await page.evaluate(() => window.__pdTable.submit('g/mode', { pace: 'fast' }));
@@ -111,7 +112,7 @@ test('a solo adventure on a phone, start to end, with a reload in the middle', a
   const lead = await page.evaluate(() => { const o = window.__pd.charOps, c = o.list().find(x => !(x.death && x.death.dead)); o.edit(c.id, { xp: 2700 }); window.__pd.save(); return c.id; });
   await page.locator('#tabledrawer [data-now]').getByRole('button', { name: 'Wrap up', exact: true }).click();
   const wrap = page.locator('#tabledrawer [data-sheet="wrap"]'); await expect(wrap).toBeVisible(); await shot(page, 'wrap');
-  await wrap.getByRole('button', { name: /^Level up / }).first().click(); await expect(page.locator('#charpanel')).toBeVisible(); await expect(page.locator('#charback')).toHaveText('‹ Back to the table'); await shot(page, 'levelup');
+  await wrap.getByRole('button', { name: /^Level up / }).first().click(); await expect(page.locator('#charpanel')).toBeVisible(); await expect(page.locator('#charback')).toHaveAccessibleName('Back to the table'); await shot(page, 'levelup');
   await page.evaluate(() => { const b = [...document.querySelectorAll('#charlist button')].find(x => x.textContent.startsWith('Roll the d')); if (b) b.click(); });
   await expect(page.locator('#charlist')).not.toContainText('mat');
   await expect(page.locator('#chlvapply')).toBeEnabled(); await page.locator('#chlvapply').click(); await expect.poll(() => page.evaluate(() => Math.max(...window.__pd.charOps.list().map(c => c.level || 1)))).toBeGreaterThanOrEqual(2);

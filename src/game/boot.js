@@ -1,6 +1,11 @@
 // play.html (PD-475): the table as its own page. No three, no cannon-es, no dice app.
 import { createHost } from './host-lite.js';
 import { mountTablePage } from '../table/tablepane.js';
+import { makeStart } from './start.js';
+import * as scene from './scenelook.js';
+import { drawList } from './charlist.js';
+import { sheetHead } from './sheethead.js';
+import { icon, el } from './icons.js';
 
 export const GAME_NAME='Table';   // the working title, until the game has a name
 const PD_BUILD='dev';
@@ -10,10 +15,12 @@ function stale(){ if(window.__PD_BUILD===PD_BUILD) return false; let tried=false
   if(tried) return false; try{ sessionStorage.setItem('pd.stale.play',PD_BUILD); }catch{} location.reload(); return true; }
 
 function makePanel(){
-  const box=document.getElementById('charpanel'), root=document.getElementById('charlist'), title=document.getElementById('charpaneltitle'), back=document.getElementById('charback');
+  const box=document.getElementById('charpanel'), root=document.getElementById('charlist'), title=document.getElementById('charpaneltitle'), sub=document.getElementById('charpanelsub'), back=document.getElementById('charback');
   let chars=null;
-  const panel={ root, isOpen:()=>!box.hidden, setTitle:t=>{ title.textContent=t; },
-    open(){ back.textContent=window.__pdTable&&window.__pdTable.active?'‹ Back to the table':'‹ Back'; box.hidden=false; },
+  const setSub=t=>{ sub.textContent=t; sub.hidden=!t; };
+  const panel={ root, isOpen:()=>!box.hidden, setTitle:t=>{ title.textContent=t; setSub(''); }, setSub,
+    open(){ const t=window.__pdTable, table=!!(t&&t.active&&!document.querySelector('#tabledrawer.atstart'));
+      back.innerHTML=icon('back',20); back.append(el('span','',table?'Table':'Start')); back.setAttribute('aria-label',table?'Back to the table':'Back to the start screen'); box.hidden=false; },
     close(){ box.hidden=true; const card=document.getElementById('playroll'); if(card) card.hidden=true; const t=window.__pdTable; if(t&&t.active) t.emit('state'); },
     list(c){ chars=c; panel.open(); chars.go('list'); } };
   back.onclick=()=>panel.close();
@@ -25,9 +32,16 @@ function makePanel(){
   return panel;
 }
 
+/* the old-style lettering: from Google's copy, else the one in vendor/ (offline, or ?libs=local), as index.html does */
+function fonts(){ const add=href=>{ const l=document.createElement('link'); l.rel='stylesheet'; l.href=href; document.head.append(l); return l; }, local=()=>add('vendor/fonts/grenze.css');
+  if(new URLSearchParams(location.search).get('libs')==='local') return local(); add('https://fonts.googleapis.com/css2?family=Grenze+Gotisch:wght@600&display=swap').onerror=local; }
+
 if(!stale()){
   document.title=GAME_NAME;
-  const panel=makePanel(), { chars }=createHost({ panel });
-  mountTablePage(document.getElementById('play'),{ title:GAME_NAME, menu:[{ label:'My characters', sub:'Make, roll up and level your characters', fn:()=>panel.list(chars) }] });
+  fonts();
+  const panel=makePanel(), { chars }=createHost({ panel,
+    listView:ctx=>{ panel.setTitle('My characters'); drawList({ ...ctx, sub:panel.setSub, random:()=>Promise.resolve(window.__pd.randomCharacter()).then(()=>chars.go('list')) }); },
+    sheetTop:(c,ctx)=>{ panel.setSub([c.species,c.class,c.level||1].filter(Boolean).join(' ')); return sheetHead(c,ctx); } });
+  mountTablePage(document.getElementById('play'),{ title:GAME_NAME, scene, start:makeStart({ name:GAME_NAME, characters:()=>panel.list(chars) }) });
   window.__ready=true;
 }

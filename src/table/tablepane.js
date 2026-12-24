@@ -81,7 +81,8 @@ const CSS = `
 #partybtn[data-live]::after{content:'•';color:#6fcf97;margin-left:4px}
 #tabledrawer.page{left:0;width:100%;border-left:0;box-shadow:none}
 #tabledrawer .awaybox{margin:24px auto;max-width:420px;display:grid;gap:10px;text-align:center}#tabledrawer .awaybox button{min-height:44px}
-#tabledrawer.elsewhere>.startmenu,#tabledrawer.elsewhere>.tdroot,#tabledrawer.elsewhere>.lanbox{display:none!important}`;
+#tabledrawer.elsewhere>.startmenu,#tabledrawer.elsewhere>.startscreen,#tabledrawer.elsewhere>.tdroot,#tabledrawer.elsewhere>.lanbox{display:none!important}
+#tabledrawer.atstart:not(.elsewhere)>.tdroot,#tabledrawer.atstart>.lanbox,#tabledrawer.page>.tdhead{display:none!important}`;
 
 const initialOf = initials;
 const pd = host;
@@ -142,7 +143,7 @@ function renderGame({ table: t, view, $ }) {
       return $('div', Object.assign({ class: 'prow', 'data-dying-key': k, 'data-qk': 'dying:' + k }, x.st === 'dying' && x.due && !auto ? {} : { 'data-nonstop': '' }), $('div', { class: 'nm' }, x.st === 'stable' ? `${nameKey(k)} is stable (unconscious).` : x.st === 'dead' ? `${nameKey(k)} is dead.` : `${nameKey(k)} is dying: ${tally}.${x.due ? (auto ? ' Rolling…' : ' A death save is due.') : ' Next save on their turn.'}`),
         x.st === 'dying' ? $('div', { class: 'row' }, x.due && !auto ? $('button', { class: 'small primary', onclick: () => t.submit('g/dsave', { key: k, n: 1 + Math.floor(Math.random() * 20) }) }, 'Roll death save') : null, isDM ? $('button', { class: 'small', onclick: () => t.submit('g/stabilize', { key: k }) }, 'Stabilise') : null) : x.st === 'dead' && isDM ? $('div', { class: 'row' }, $('button', { class: 'small', onclick: () => bringBack(t, t.view().game, k, pd()) }, 'Bring back to life')) : null);
     }))); }
-  { const solo0 = isDM && isSolo(t, view, drawer && drawer.solo), next = solo0 && sceneDone(t, g); B.solo = solo0; B.next = !!next; if (isDM && (!g.enc || next) && typeof (host() || {}).monsterPool === 'function') B.roll.push(renderSceneRoll({ table: t, g, $, next })); }   // PD-450, PD-452
+  { const solo0 = isDM && isSolo(t, view, drawer && drawer.solo), next = solo0 && sceneDone(t, g); B.solo = solo0; B.next = !!next; if (isDM && (!g.enc || next) && typeof (host() || {}).monsterPool === 'function') B.roll.push(renderSceneRoll({ table: t, g, $, next, rngFor: page && page.scene ? page.scene.rng : null })); }   // PD-450, PD-452
   { const ec = renderEnc({ table: t, g, me, isDM, $ }); if (ec) B.enc.push(ec); }
   { const dc = renderDoors({ table: t, g, me, isDM, $ }); if (dc) B.doors.push(dc); }
   /* spell areas (5.3e): who is hit, who has saved. Rolling goes through the 5.0 hook when it exists, never automatically (JC-138/139); until then the owner or DM marks pass/fail by hand */
@@ -279,7 +280,8 @@ function renderGame({ table: t, view, $ }) {
   }
   B.device.push(...(drawer.lanbox ? [drawer.lanbox] : []), ...(page ? [] : [$('div', { class: 'row' }, $('button', { class: 'small', 'aria-label': 'Close the table', title: 'Back to the dice; the table goes on', onclick: () => toggleTable(false) }, 'Close the table panel'))]));
   drawer.dataset.mode = g.enc ? 'play' : 'design';   // design (setting the scene, no encounter running) and play look different, at all times
-  return drawHome({ t, g, view, me, isDM, $, B, board, tools: g.map ? tools : [], shown, nowOpts: { leave: page ? null : () => toggleTable(false), autoMon: autopilotOn(g), offer: !!inbox.offer, memberName: nameOf, say: (n, own, ev) => { mapNote(n); if (isDM && g.enc && !own) t.submit('g/elog', { text: n, ...(ev !== undefined ? { ev } : {}) }); } } });
+  if (page && page.scene) B.roll = B.roll.map(card => page.scene.card(card, { t, g, view }));   // PD-476: play.html lays the scene out its own way
+  return drawHome({ t, g, view, me, isDM, $, B, board, tools: g.map ? tools : [], shown, nowOpts: { start: page && page.start ? () => setStart(true) : null, leave: page ? null : () => toggleTable(false), autoMon: autopilotOn(g), offer: !!inbox.offer, memberName: nameOf, say: (n, own, ev) => { mapNote(n); if (isDM && g.enc && !own) t.submit('g/elog', { text: n, ...(ev !== undefined ? { ev } : {}) }); } } });
 }
 
 function wireWhispers(table) {
@@ -327,6 +329,7 @@ const isDMnow = () => { const v = table.view(); return v.me === (v.game.dm || v.
 function tick() {
   if (!table || !table.active) return;
   syncRoom(table);
+  if (page && drawer.atStart && soloNow()) return;   // PD-476: the start screen is up: a Just me game waits
   { const pb = document.getElementById('partybtn'), want = table.active ? (table.view().ready && isDMnow() && handsUp(table.view().game).length ? 'Table ✋' : table.view().ready && isDMnow() && asksDM(table.view()) ? 'Table !' : 'Table') : 'Start game'; if (pb && pb.textContent !== want) pb.textContent = want; }   // once a game exists the button is the way back to it (run-4 R4-4)
   const v = table.view(); if (!v.ready || !pd() || !pd().bag) return;
   const bag = pd().bag, g = v.game, me = v.me, dm = g.dm || v.host;
@@ -404,7 +407,19 @@ function widthGrip(d) {
   grip.onkeydown = e => { const n = { ArrowLeft: 40, ArrowRight: -40 }[e.key]; if (n) { e.preventDefault(); show(w + n); done(); } };
   return grip;
 }
-let page = null;   // PD-475, play.html: {el, title, menu} = the table is the whole page, with no way to close it
+let page = null;   // PD-475, play.html: {el, title, start, scene} = the table is the whole page, with no way to close it
+/* PD-476: play.html opens on a start screen. A reload in this tab goes back to where it was; a fresh visit starts there, with Continue for a stored table. */
+const IN_KEY = 'pd.play.in';
+function syncStart() { if (!drawer || !drawer.start) return; const on = drawer.atStart || !table.active; drawer.classList.toggle('atstart', on); drawer.start.el.hidden = !on; drawer.start.sync({ table, drawer, on }); }
+function setStart(on) { drawer.atStart = on; try { sessionStorage.setItem(IN_KEY, on ? '0' : '1'); } catch {} syncStart(); if (table.active) table.emit('state'); }
+function watchStart() {
+  if (!drawer.start) return;
+  if (table.active && !drawer.was) { drawer.was = true; drawer.atStart = false; try { sessionStorage.setItem(IN_KEY, '1'); } catch {} }
+  else if (!table.active && drawer.was) { drawer.was = false; drawer.atStart = true; }
+  const v = table.view();
+  if (drawer.wantScene && table.active && !drawer.atStart && v.ready && v.me && v.game.dm === v.me && drawer.querySelector('[data-home]')) { drawer.wantScene = false; if (!v.game.map && !sheetId()) openSheet('roll'); }   // Just me and New table go straight to the scene
+  syncStart();
+}
 /** The sibling of toggleTable: mount the table in `el` as the whole page. */
 export function mountTablePage(el, opts = {}) { page = { ...opts, el }; document.body.classList.add('tablepage'); return toggleTable(true); }
 /** Another page of this browser holds the table (PD-475): say so, and offer to move it here. */
@@ -421,7 +436,7 @@ export function toggleTable(force) {
   if (!drawer) {
     const st = document.createElement('style'); st.textContent = CSS + POP_CSS + SCENE_CSS + PARTY_CSS + LOG_CSS + HOME_CSS; document.head.append(st);
     const lk = document.createElement('link'); lk.rel = 'stylesheet'; lk.href = new URL('../../lib/game_table/src/table.css', import.meta.url).href; document.head.append(lk);
-    drawer = document.createElement('div'); drawer.id = 'tabledrawer'; drawer.setAttribute('role', 'complementary'); drawer.setAttribute('aria-label', 'Table');
+    drawer = document.createElement('div'); drawer.id = 'tabledrawer'; drawer.setAttribute('role', 'complementary'); drawer.setAttribute('aria-label', (page && page.title) || 'Table');
     const head = document.createElement('div'); head.className = 'tdhead'; head.innerHTML = '<b></b>'; head.firstChild.textContent = (page && page.title) || 'Table';
     const x = document.createElement('button'); x.type = 'button'; x.textContent = 'Close'; x.setAttribute('aria-label', 'Close the table'); x.className = 'gt'; x.onclick = () => toggleTable(false); if (!page) head.append(x);
     const root = document.createElement('div'); root.className = 'tdroot'; if (page) { drawer.classList.add('page'); drawer.append(head); } else drawer.append(head, widthGrip(drawer));
@@ -432,20 +447,30 @@ export function toggleTable(force) {
       inp.onchange = () => { try { localStorage.setItem(LAN_KEY, inp.value.trim()); } catch {} if (table) table.base = inviteBase(location, inp.value); };
       lab.append(inp); box.append(lab); drawer.append(box); drawer.lanbox = box;
     }
+    const lobbyBtn = txt => [...root.querySelectorAll('button')].find(b => b.textContent.trim() === txt);
+    const justMe = async () => { drawer.solo = true; let n = ''; try { n = localStorage.getItem('game_table/name') || ''; } catch {} try { await table.start(n.trim() || 'Me'); } catch (e) { console.warn(e); } };
+    const click = txt => { const b = lobbyBtn(txt); if (b) b.click(); };
     const menu = document.createElement('div'); menu.className = 'startmenu'; menu.style.cssText = 'display:grid;gap:8px;margin:0 0 12px';   // PD-342 E0: Start game -> Just me | Table (New | Join)
     const mk = (label, sub, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'primary'; b.dataset.start = label; b.innerHTML = `<b></b><br><small></small>`; b.querySelector('b').textContent = label; b.querySelector('small').textContent = sub; b.onclick = fn; return b; };
-    const lobbyBtn = txt => [...root.querySelectorAll('button')].find(b => b.textContent.trim() === txt);
-    menu.append(mk('Just me', 'Set up and play a scene on this device, no invites', async () => { drawer.solo = true; let n = ''; try { n = localStorage.getItem('game_table/name') || ''; } catch {} try { await table.start(n.trim() || 'Me'); } catch (e) { console.warn(e); } }),
-      mk('New table', 'Invite other players to your table', () => { const b = lobbyBtn('Start table'); if (b) b.click(); }),
-      mk('Join a table', 'Paste or scan an invite', () => { const b = lobbyBtn('Join table'); if (b) b.click(); }), ...((page && page.menu) || []).map(m => mk(m.label, m.sub, m.fn)));
-    drawer.append(menu); drawer.menu = menu;
+    menu.append(mk('Just me', 'Set up and play a scene on this device, no invites', justMe), mk('New table', 'Invite other players to your table', () => click('Start table')), mk('Join a table', 'Paste or scan an invite', () => click('Join table')));
+    if (page && page.start) {   // PD-476: the start screen. Choosing a new table while one is stored asks first: starting ends it
+      const fresh = async then => { if (table.active) { if (!confirm('You have a table going. Start another one? The stored one is ended.')) return; await table.leave(); } drawer.atStart = false; then(); };
+      const LAN = 'pd.table.lan';
+      drawer.start = page.start({ back: () => setStart(true), cont: () => { setStart(false); if (!table.view().game.map) drawer.wantScene = true; },
+        solo: () => fresh(async () => { drawer.wantScene = true; await justMe(); }),
+        host: name => fresh(() => { drawer.wantScene = true; const inp = root.querySelector('input[placeholder="Your name"]'); if (inp) inp.value = name || 'Host'; click('Start table'); }),
+        join: () => fresh(() => { drawer.atStart = true; click('Join table'); }),
+        lan: { needed: isLocalHost(location.hostname), hint: '192.168.1.20:' + (location.port || '80'), get: savedLan, set: v => { try { localStorage.setItem(LAN, v); } catch {} table.base = inviteBase(location, v); if (drawer.lanbox) drawer.lanbox.querySelector('input').value = v; } } });
+      drawer.menu = drawer.start.menu; drawer.append(drawer.start.el);
+    } else { drawer.append(menu); drawer.menu = menu; }
     drawer.append(root); ((page && page.el) || document.body).append(drawer);
     const loop = /[?&]tablenet=loopback/.test(location.search);
     table = mountTable({ root, appId: 'pretty-dice', game, renderGame, net: loop ? openLoopbackRoom : undefined, base: inviteBase(location, savedLan()) });
     foldModals(drawer);   // PD-467
     wireWhispers(table); window.__pdTable = table; table.pdInbox = inbox;   // tests read the private inbox
+    if (drawer.start) { drawer.was = table.active; let inside = false; try { inside = sessionStorage.getItem(IN_KEY) === '1'; } catch {} drawer.atStart = !table.active || !inside; table.on('state', watchStart); watchStart(); }
     if (onePageOn(location.search)) watchPages(table, { away: awayNote, back: awayDone });
-    timer = setInterval(() => { if (drawer.menu) drawer.menu.hidden = !!(table.active || (table.view && table.view().ready)); tick(); const lb = drawer.lanbox; if (!root.querySelector('[data-home]')) { if (lb && lb.parentNode !== drawer) drawer.insertBefore(lb, drawer.menu); if (sheetId()) dropHome(); } if (lb) { const v = table.view(); lb.hidden = !!(table.active && v && v.me && !v.iAmHost) || !!(drawer.solo && table.active && !(v.members || []).some(m => !m.me)); if (!table.active && drawer.solo && !drawer.menu.hidden && drawer.wasOn) drawer.solo = false; drawer.wasOn = !!table.active; }   /* only the host makes invite links */ const b = document.getElementById('partybtn'); if (b) { if (table.active) b.dataset.live = '1'; else delete b.dataset.live; } }, POLL_MS);
+    timer = setInterval(() => { watchStart(); if (drawer.menu && !drawer.start) drawer.menu.hidden = !!(table.active || (table.view && table.view().ready)); tick(); const lb = drawer.lanbox; if (!root.querySelector('[data-home]')) { if (lb && lb.parentNode !== drawer) drawer.insertBefore(lb, drawer.start ? drawer.start.el : drawer.menu); if (sheetId()) dropHome(); } if (lb) { const v = table.view(); lb.hidden = !!(table.active && v && v.me && !v.iAmHost) || !!(drawer.solo && table.active && !(v.members || []).some(m => !m.me)); if (!table.active && drawer.solo && !(drawer.start ? drawer.start.el.hidden : drawer.menu.hidden) && drawer.wasOn) drawer.solo = false; drawer.wasOn = !!table.active; }   /* only the host makes invite links */ const b = document.getElementById('partybtn'); if (b) { if (table.active) b.dataset.live = '1'; else delete b.dataset.live; } }, POLL_MS);
     drawer.hidden = false; if (!page) document.body.classList.add('tableopen'); return table;
   }
   if (page) { if (table.active) table.emit('state'); return table; }
