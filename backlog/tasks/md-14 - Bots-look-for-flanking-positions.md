@@ -1,10 +1,10 @@
 ---
 id: MD-14
 title: Bots look for flanking positions
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-24T07:00:00Z'
-updated_date: '2026-12-24T22:18:00Z'
+updated_date: '2026-12-24T22:32:00Z'
 labels:
   - bots
 dependencies: []

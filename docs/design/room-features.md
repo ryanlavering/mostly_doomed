@@ -1,0 +1,40 @@
+# Room features (MD-24)
+
+Owner, 2026-12-18: maps and rooms have 5 to 10 features the DM describes or the players discover: chests, furniture, wall hangings, a bar; outside graves, trees, wells. Placed with the map, with notes for the DM only and a found / not found state.
+
+Status: plan, not built.
+
+## What it is
+
+A feature is a thing on one square with a name ("a cracked altar"), a sentence anybody sees who looks at it, and for some of them something hidden: a sentence, a prize, or a secret door it points to.
+
+| | In play |
+|---|---|
+| Seen | The square comes into sight: a small mark on the map, the name in the Describe box and in the log once ("Vex sees a cracked altar"). |
+| Looked over | Somebody next to it searches it: Investigation (Perception outdoors) against a DC of 10 to 15 by danger. Once for each character. |
+| Found | What it hid is told, and a prize goes the way of all prizes (`g/loot`, `g/take`). |
+
+- About one feature in three hides something; of those half a sentence only, a third a small prize (the `less` prizes), the rest a secret door on this map.
+- How many: one for about 60 squares of floor, 2 to 10. A tiny map gets 2 or 3, a huge one 10.
+- Which: a list for each place in `src/map/features.js` (14 places, at least 8 each, two sentences each).
+- Where: against a wall or on cover for furniture, on open ground for graves and wells; never on a way in or out, in a door, or where it would close a passage. A feature does not block movement.
+
+## Who does what
+
+- **Full auto**: after a fight, and when a place is quiet, bots that pass within two squares search what nobody has searched. It counts as a find, so the quiet rounds start again; each is searched at most twice.
+- **Big moments**: the same. No question: it is no decision.
+- **Manual, and with friends**: the character's own action, "Look over the altar"; the DM sees what it hides beforehand and may tell it without a roll.
+
+## State
+
+- DM's device: `m.feats = [{id, x, y, name, text, dc, hides}]` beside `m.loot`, saved with the place, so coming back finds it as it was left (`journey.js`).
+- Shared: `g.feats = [{id, x, y, name, text, by: {cid: total}, told}]`, only what the party has seen. Ops: `g/feat` (the DM's device puts one on the board), `g/featlook` (a search: who, total), `g/feattold` (what it showed).
+- `hides` and `dc` are never sent, and neither is that a search failed because of the DC rather than because there was nothing: both say "nothing more to see".
+- House rule: features on (start value) or off.
+
+## In steps
+
+1. The lists, choosing and placing: pure, over all places, layouts and sizes, like the map generator's tests.
+2. On the board: hidden until seen, the mark, Describe, the log line. A canary test that nothing hidden is sent.
+3. Looking one over, by hand and by bots; prizes and secret doors.
+4. The DM: place, rename and remove one in the map editor.
