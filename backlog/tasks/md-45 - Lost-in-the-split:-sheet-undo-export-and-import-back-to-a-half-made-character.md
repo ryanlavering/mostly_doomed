@@ -15,5 +15,5 @@ ordinal: 45000
 <!-- SECTION:DESCRIPTION:BEGIN -->
 Found by the repository split (docs/specs-dropped.md): no Undo for sheet rolls or casts; no character export or import; no monster pack import; no way to look at the map and come back to a half-typed character; with no map yet, a tracker row can only be shown or hidden from inside Roll the scene.
 
-Done 2026-12-24: characters saved to a file and loaded back (My characters; backup.spec). Still open: Undo for sheet rolls and casts, back to a half-typed character, monster pack import, tracker rows without a map.
+Done 2026-12-24: characters saved to a file and loaded back (My characters; backup.spec). Undo for sheet rolls and casts, on the result's card (sheet-undo.spec). Still open: back to a half-typed character, monster pack import, tracker rows without a map.
 <!-- SECTION:DESCRIPTION:END -->

@@ -9,6 +9,7 @@ import { mountCharacters } from '../charui.js';
 import { BAG_KEY, sharedParts, applyShared, watchStore } from '../bagsync.js';
 import { emptyBag, slug, uniqueId, uniqueName } from '../bagcore.js';
 import { showNote } from '../undotoast.js';
+import { before, change, takeBack } from './rollundo.js';
 
 const SELECTED_KEY='mostlydoomed.character';
 const el=(tag,cls,txt)=>{ const n=document.createElement(tag); if(cls) n.className=cls; if(txt!=null) n.textContent=txt; return n; };
@@ -44,20 +45,27 @@ export function createHost({ panel, listView=null, sheetTop=null }){
   /* the result of a roll made on the character screens; it goes by itself or with a tap. The table's own rolls (a bot's, a save) are in its log, not over it. */
   const card=el('div'); card.id='playroll'; card.setAttribute('role','status'); card.hidden=true; card.onclick=()=>{ card.hidden=true; }; document.body.append(card);
   let cardT=0;
-  const show=(name,total,items,modText,look)=>{ if(!panel.isOpen()) return; const said=el('div','said'); said.append(el('b','qn',name||''),...(look?[el('div','stk','→ '+look)]:[]),el('div','stk',[...(items||[]).map(i=>i.text),modText].filter(Boolean).join('  ·  '))); card.replaceChildren(el('div','tot',String(total)),said);
+  const show=(name,total,items,modText,look)=>{ if(!panel.isOpen()) return; const said=el('div','said'); said.append(el('b','qn',name||''),...(look?[el('div','stk','→ '+look)]:[]),el('div','stk',[...(items||[]).map(i=>i.text),modText].filter(Boolean).join('  ·  '))); card.replaceChildren(el('div',String(total).length>3?'tot long':'tot',String(total)),said);
     card.hidden=false; clearTimeout(cardT); cardT=setTimeout(()=>{ card.hidden=true; },4000); };
   const say=m=>{ if(panel.isOpen()) showNote(m); };
   const quick=st=>quickLog(st,{quickRoll,notationOf:s=>fmtNotation(s.terms,s.mod||0,s.group),rng:()=>random(),addLog,show});
   const redraw=()=>{ if(panel.isOpen()) pd.refreshSheet(); };
-  const {castFromList,sheetRoll}=makeSheetRoller({getBag:()=>bag,save,ops:()=>chars.ops,packRef:()=>packRef(),fmtNotation,initOps,quick,forceQuick:true,show,redraw,toast:say,note:say});
+  /* Undo, for what a person taps on the sheet; the table's own rolls (a bot's, an attack from the strip) go through the same code and offer none */
+  let tapped=null; const byHand=(cid,fn)=>{ tapped=cid; try{ return fn(); } finally{ tapped=null; } };
+  const snapshot=()=>{ const c=tapped&&chars.ops.find(tapped); return c?before(c,bag.log):null; };
+  const offer=(text,snap)=>{ const c=snap&&chars.ops.find(snap.c.id); if(!c) return; const ch=change(snap,c,bag.log);
+    /* on the result's own card, not a second box over the sheet; it stays a little longer for it. The table marks the roll as taken back */
+    const b=el('button','','Undo'); b.type='button'; b.setAttribute('aria-label',`Undo: ${text}`); b.onclick=ev=>{ ev.stopPropagation(); takeBack(ch,bag); save(); card.hidden=true; redraw(); window.dispatchEvent(new CustomEvent('pd:undone',{detail:{ats:ch.ats}})); };
+    card.append(b); clearTimeout(cardT); cardT=setTimeout(()=>{ card.hidden=true; },8000); };
+  const {castFromList,sheetRoll}=makeSheetRoller({snapshot,offer,getBag:()=>bag,save,ops:()=>chars.ops,packRef:()=>packRef(),fmtNotation,initOps,quick,forceQuick:true,show,redraw,toast:say,note:say});
 
   /* one die or a formula for a screen of the character UI (level-up hit die, ability scores): rolled here, the number goes to onResult */
   const rollNotation=(cid,notation,label,onResult)=>{ const c=chars.ops.find(cid), p=parseNotation(notation); if(!c||p.error) return false;
     const total=quick({name:`${label} · ${c.name}`,terms:p.terms,mod:p.mod,logExtra:()=>({character:cid})}); if(onResult) setTimeout(()=>onResult(+total),0); return true; };
   const select=id=>{ if(id&&!chars.ops.find(id)) return; if(id) bag.active.character=id; else delete bag.active.character; write(SELECTED_KEY,id||null); };
 
-  chars=mountCharacters({root:panel.root,castSpell:castFromList,packRef:packRef(),getBag:()=>bag,save,el,slug,uniqueId,uniqueName,setTitle:t=>panel.setTitle(t),rng:()=>random(),
-    listView,sheetTop,selected:()=>bag.active.character||null,select,rollRow:(cid,key,mode)=>{ const ok=sheetRoll(cid,key,mode); if(ok&&mode==='mat') redraw(); return ok; },   /* there is no mat: a tapped row has rolled already, so the sheet is redrawn */ rollDie:(cid,sides,label,cb)=>rollNotation(cid,'1d'+sides,label,cb),rollNotation});
+  chars=mountCharacters({root:panel.root,castSpell:(cid,...a)=>byHand(cid,()=>castFromList(cid,...a)),packRef:packRef(),getBag:()=>bag,save,el,slug,uniqueId,uniqueName,setTitle:t=>panel.setTitle(t),rng:()=>random(),
+    listView,sheetTop,selected:()=>bag.active.character||null,select,rollRow:(cid,key,mode)=>{ const ok=byHand(cid,()=>sheetRoll(cid,key,mode)); if(ok&&mode==='mat') redraw(); return ok; },   /* there is no mat: a tapped row has rolled already, so the sheet is redrawn */ rollDie:(cid,sides,label,cb)=>rollNotation(cid,'1d'+sides,label,cb),rollNotation});
 
   const pd={ get bag(){ return bag; }, save, charOps:chars.ops,
     renderLog:()=>{}, dropUndo:()=>{},
