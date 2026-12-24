@@ -1,6 +1,6 @@
 // Is a found thing better than what this character uses, and what would they put away for it? (owner, 2026-12-23: "Are bots smart enough to equip better weapons and armor if they find them?")
 // 5e, pure: no DOM, no app state. It tries the change on a copy and lets the sheet's own rules (armor.js, weapons.js, characters.js) say what comes of it, so training, Strength, Dexterity, hands and +1 all count.
-import { sheetRolls } from './characters.js';
+import { sheetRolls, DEFAULT_RULES } from './characters.js';
 import { acOf } from './armor.js';
 import { handsOf, wieldOf, weaponRec, trainedWith } from './weapons.js';
 
@@ -14,7 +14,7 @@ function worth(ch, ref) {
 const put = (ch, on, off) => ({ ...ch, items: ch.items.map(i => i.id === on ? { ...i, equipped: true } : off.includes(i.id) ? { ...i, equipped: false } : i) });
 /** {items, off: [names put away], gain, what: 'armor'|'weapon', ac: [before, after]} when `itemId` is better than what it would replace; else null. */
 export function betterGear(ch, ref, itemId) {
-  const it = ch && (ch.items || []).find(i => i.id === itemId); if (!it || it.equipped || (ch.system && ch.system !== '5e')) return null;
+  const it = ch && (ch.items || []).find(i => i.id === itemId); if (!it || it.equipped || (ch.system && ch.system !== DEFAULT_RULES)) return null;
   const was = acOf(ch, ref), nameOf = id => ch.items.find(i => i.id === id).name;
   if (it.type === 'armor' || it.type === 'shield') {
     const off = ch.items.filter(i => i.equipped && i.type === it.type).map(i => i.id), next = put(ch, itemId, off), now = acOf(next, ref), had = handsOf(ch, ref), has = handsOf(next, ref);

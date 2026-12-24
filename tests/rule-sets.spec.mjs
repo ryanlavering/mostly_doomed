@@ -6,10 +6,8 @@ import { readFileSync, readdirSync } from 'node:fs';
 /* Lower these when a file loses some (a merge included); never raise one, and give a new file none. */
 const ALLOWED = {
   'src/characters.js': 14,
-  'src/charui.js': 24,
+  'src/charui.js': 23,
   'src/creator.js': 5,
-  'src/game/host-lite.js': 1,
-  'src/game/sheethead.js': 2,
   'src/hostapi.js': 2,
   'src/rules.js': 3,
   'src/spellgrants.js': 1,

@@ -1,6 +1,7 @@
 // Characters in the bag (spike, docs/design/characters-spike.md): the 5e sheet table, derived numbers, validation and generated sheet rolls.
 // Pure: no DOM, no app state, no imports, so it runs in node and in the page. A character is stored as typed; every derived number is computed here and never saved.
 
+import { DEFAULT_RULES } from './rulesets/default.js';
 import { cleanPurse, purseEmpty } from './economy.js';
 import { effectsOf, isStatic } from './effects.js';
 import { armorRollEffects } from './armor.js';
@@ -37,7 +38,7 @@ const XP_5E = [0, 300, 900, 2700, 6500, 14000, 23000, 34000, 48000, 64000, 85000
 export const ASI_LEVELS_5E = [4, 8, 12, 16, 19];
 
 /** The rule set of a character, or a table, that does not say (docs/design/rule-sets.md). */
-export const DEFAULT_RULES = '5e';
+export { DEFAULT_RULES };
 export const rulesOf = x => (x && x.system) || DEFAULT_RULES;
 export const SHEETS = { '5e': { name: 'Dungeons & Dragons 5e', abilities: ABILITIES, skills: SKILLS_5E, saves: ABILITIES, xp: XP_5E, maxLevel: 20, asiLevels: ASI_LEVELS_5E } };
 /* Standard 5e class rules (owner 2026-12-11, "Standard rules" switch): hit die, the two saves the class fixes, and how many skills come from which list.
