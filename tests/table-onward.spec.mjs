@@ -16,6 +16,16 @@ test('@quick the way out: another way than they came, else outdoors an edge, els
   const far = stretch(g, 'c:a', { x: 18, y: 1 }); expect(far.length).toBe(12); expect(far.at(-1)).not.toEqual({ x: 13, y: 1 }); expect(stretch({ ...g, pos: { 'c:a': { x: 1, y: 1, sz: 1 }, 'c:b': { x: 5, y: 1, sz: 1 } } }, 'c:a', { x: 5, y: 1 }).at(-1)).not.toEqual({ x: 5, y: 1 }); expect(stretch(g, 'c:a', { x: 1, y: 1 })).toEqual([]);   // twelve squares at most, and never onto a friend
 });
 
+test('@quick a short rest on the way, a long one when somebody alive is spent', async () => {
+  const { spentOf } = await import('../src/resources.js'), { restFor } = await import('../src/table/scenepane.js');
+  const ch = (cls, o = {}) => ({ id: 'x', system: '5e', class: cls, level: 1, stats: {}, hitDie: 8, hp: { max: 10, cur: 10 }, ...o });
+  expect(spentOf(ch('Fighter'))).toBe(''); expect(spentOf(ch('Fighter', { hp: { max: 10, cur: 0 } }))).toBe('out of hit points'); expect(spentOf(ch('Fighter', { pools: { secondwind: 1 } }))).toBe('');
+  expect(spentOf(ch('Wizard', { slots: { used: { 1: 1 } } }))).toBe(''); expect(spentOf(ch('Wizard', { slots: { used: { 1: 2 } } }))).toBe('out of spell slots'); expect(spentOf(ch('Warlock', { slots: { used: { 1: 1 } } }))).toBe('');   // pact slots come back on a short rest
+  expect(spentOf(ch('Fighter', { hp: { max: 10, cur: 4 } }))).toBe(''); expect(spentOf(ch('Fighter', { hp: { max: 10, cur: 4 }, hdUsed: 1 }))).toBe('hurt and out of Hit Dice'); expect(spentOf(ch('Barbarian', { pools: { rage: 2 } }))).toBe('out of Rages');
+  const g = { cards: { a: { card: { cid: 'a', name: 'Ann' } }, b: { card: { cid: 'b', name: 'Bob' } } }, dying: {} }, pd = { spent: c => c === 'b' ? 'out of spell slots' : '' };
+  expect(restFor(g, pd)).toEqual({ kind: 'long', why: 'Bob is out of spell slots: the party takes a long rest.' }); expect(restFor({ ...g, dying: { 'c:b': { st: 'dead' } } }, pd)).toEqual({ kind: 'short' });
+});
+
 async function table(app, page, mode, n = 2) {
   await page.setViewportSize({ width: 390, height: 700 }); await app.open({ query: 'tablenet=loopback&seed=11' });
   await app.nav.toPlay(); await page.click('#partybtn'); await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Just me/ }).click();
@@ -28,7 +38,7 @@ async function table(app, page, mode, n = 2) {
     loadMapRecord(t, { enc: encode({ w: 24, h: 6, cells: Array(24 * 6).fill('o') }), unrevealed: [], secret: [], name: 'Old hall', entries: [{ x: 1, y: 2, name: 'In' }, { x: 22, y: 2, name: 'Out' }] }); t.emit('state'); });
   await until(page, () => !!window.__pdTable.view().game.map);
   await page.evaluate(() => { const t = window.__pdTable; Object.values(t.view().game.cards).forEach((c, i) => t.submit('g/place', { key: 'c:' + c.card.cid, x: 2, y: 1 + i })); t.submit('g/enc', {});
-    window.__right = 0; window.__told = ''; t.on('state', () => { const g = t.view().game; if (g.map && g.map.label === 'Old hall') { for (const p of Object.values(g.pos)) window.__right = Math.max(window.__right, p.x); window.__told += (g.elog || []).map(x => x.text || x).join('|'); } }); });
+    window.__right = 0; window.__told = ''; window.__rests = []; t.on('state', () => { const g = t.view().game; if (g.rest && window.__rests.at(-1) !== g.rest.kind) window.__rests.push(g.rest.kind); if (g.map && g.map.label === 'Old hall') { for (const p of Object.values(g.pos)) window.__right = Math.max(window.__right, p.x); window.__told += (g.elog || []).map(x => x.text || x).join('|'); } }); });
 }
 const label = page => page.evaluate(() => { const g = window.__pdTable.view().game; return g.map && g.map.label; });
 const arrived = page => expect.poll(() => page.evaluate(() => { const g = window.__pdTable.view().game; return !!g.map && g.map.label !== 'Old hall' && Object.keys(g.pos).filter(k => k[0] === 'c').length === 2 && !!g.enc; }), { timeout: 90000 }).toBe(true);
@@ -36,7 +46,7 @@ const ask = page => page.locator('#tabledrawer [data-question] [data-decide="onw
 
 test('Full auto: with nothing left here the party walks to the other way out and arrives in a new scene', async ({ app, page }) => {
   test.setTimeout(150000); await table(app, page, 'auto'); await page.evaluate(() => localStorage.setItem('pd.table.tough', 'easy')); await arrived(page); expect(await page.evaluate(() => localStorage.getItem('pd.table.tough'))).toBe('easy');   // moving on keeps the danger as it was set
-  const s = await page.evaluate(() => [window.__right, window.__told]); expect(s[0]).toBeGreaterThanOrEqual(20); expect(s[1]).toContain('The party moves on.'); expect(s[1]).not.toMatch(/\bOut\b/); await expect(ask(page)).toHaveCount(0); await shot(page, 'onward-auto-390x700');
+  const s = await page.evaluate(() => [window.__right, window.__told]); expect(s[0]).toBeGreaterThanOrEqual(20); expect(s[1]).toContain('The party moves on.'); expect(s[1]).not.toMatch(/\bOut\b/); expect(await page.evaluate(() => window.__rests)).toEqual(['short']); await expect(ask(page)).toHaveCount(0); await shot(page, 'onward-auto-390x700');
 });
 test('Big moments: it is offered and waits; Keep exploring is asked once', async ({ app, page }) => {
   test.setTimeout(150000); await table(app, page, 'big'); await expect(ask(page)).toContainText('Nothing new here. Move on', { timeout: 40000 }); await shot(page, 'onward-ask-390x700');

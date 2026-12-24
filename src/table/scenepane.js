@@ -24,7 +24,7 @@ export function beginScene(t, g, rolls, rng = Math.random, rest = false) {
   const party = Object.values(g.cards).filter(c => !c.away && ((g.dying || {})[`c:${c.card.cid}`] || {}).st !== 'dead').map(c => 'c:' + c.card.cid);
   if (!party.length || !rolled(rolls)) return false;
   keep(t, { ...load(t), from: g.combats | 0 }); newScene(t);
-  if (g.enc || g.map) t.submit('g/leave', {}); if (rest) t.submit('g/rest', { kind: 'long' });   // PD-452: rested before the next adventure
+  if (g.enc || g.map) t.submit('g/leave', {}); if (rest) { if (rest.why) t.submit('g/elog', { text: rest.why }); t.submit('g/rest', { kind: rest.kind || 'long' }); }   // PD-452: rested before the next adventure
   return enterMap(t, g, sceneMap(rolls, rng), rolls, party);
 }
 /* PD-476: play.html keeps a seed with the rolls, so it can show the map Begin will build. Pretty Dice draws none: its own random numbers stay as they were. */
@@ -35,9 +35,14 @@ async function rollEverything(t, seed) {
   keep(t, { ...load(t), ...(got || rollAll()), ...seeded(seed) }); t.emit('state');
 }
 
-/** The party moves on by itself (onward.js): new rolls, the danger as it was set, a long rest unless that was switched off, and in. */
+/** The rest between two scenes when the party moves on by itself (owner, 2026-12-23): a short one, unless somebody still alive is spent: out of hit points, spell slots or the like. */
+export function restFor(g, pd) {
+  for (const c of Object.values(g.cards || {})) { if (c.away || ((g.dying || {})['c:' + c.card.cid] || {}).st === 'dead') continue; const why = pd && pd.spent ? pd.spent(c.card.cid) : ''; if (why) return { kind: 'long', why: `${c.card.name} is ${why}: the party takes a long rest.` }; }
+  return { kind: 'short' };
+}
+/** The party moves on by itself (onward.js): new rolls, the danger as it was set, a rest, and in. */
 export function beginNext(t, g, rngFor = null) {
-  const r = { ...load(t), ...rollAll(), ...seeded(rngFor) }; keep(t, r); const ok = beginScene(t, g, r, rngFor ? rngFor(r) : Math.random, state.rest); t.emit('state'); return ok;
+  const r = { ...load(t), ...rollAll(), ...seeded(rngFor) }; keep(t, r); const ok = beginScene(t, g, r, rngFor ? rngFor(r) : Math.random, restFor(g, host())); t.emit('state'); return ok;
 }
 
 /** Do the thing, then back to the map. */

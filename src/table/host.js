@@ -28,6 +28,7 @@ export const HOST_MEMBERS = {
   attacksOf:       { group: 'rules',      doc: 'A character\'s attacks: [{key, label, bonus, ranged, reach, range, long, thrown, spell, slot, damageKey, flat}] (flat = the damage of a hit that rolls no dice).' },
   refreshSheet:    { group: 'characters', doc: 'Redraw the open character sheet after the table changed the character under it (not while someone types in it).' },
   defenseOf:       { group: 'rules',      doc: 'What the sheet shows for a character id: {ac, speed}, with armor, shield and features counted.' },
+  spent:           { group: 'characters', doc: 'Why only a long rest helps this character now (out of hit points, spell slots or the like), in words; an empty string when a short rest will do.' },
   handsOf:         { group: 'rules',      doc: 'What a character holds: [{id, name, state: held|carried|dropped|stowed, need, kind, key, ranged, reach, range, long, thrown, light}] (PD-365); {equip, unequip, undrop} asks what it would be.' },
   monsterInfo:     { group: 'rules',      doc: 'Stat summary for a monster name: size, speed, ability mods, attacks, AC.' },
   damageFor:       { group: 'rules',      doc: 'Damage of a type against {cid} or {monster}: {applied, why} after resistance, immunity or vulnerability.' },

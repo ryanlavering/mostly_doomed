@@ -4,7 +4,7 @@ import { speedOf, hasSlots, slotsLeft } from './characters.js';
 import { acOf, speedBonusOf } from './armor.js';
 import { handsView, attacksOf as hookAttacksOf, monsterInfo, saveModOf, resistancesOf, damageTaken, spellAreaOf } from './hooks.js';
 import { spellsOf as spellsReady } from './spellcast.js';
-import { poolsOf } from './resources.js';
+import { poolsOf, spentOf } from './resources.js';
 import { rowHp } from './dmkit.js';
 import { LEANINGS, quickCharacter, arrayForClass } from './creator.js';
 import { offerUndo } from './undotoast.js';
@@ -18,6 +18,7 @@ pd.nextTurn=()=>{ initOps.next(); try{ renderLog(); }catch(e){} return pd.tracke
 pd.handsOf=(cid,o)=>handsView(ops().find(cid),packRef(),o).items;   // PD-365: what is in hand: [{id,name,state,need,kind,key,...}]
 pd.defenseOf=cid=>{ const c=ops().find(cid); if(!c) return null; const five=!c.system||c.system==='5e', a=five?acOf(c,packRef()):null; return {ac:a?a.ac:c.ac,speed:speedOf(c)+(five&&!Number.isInteger(c.speed)?speedBonusOf(c,packRef()).bonus:0)}; };   // the table's card shows the same AC and speed as the sheet
 pd.attacksOf=cid=>hookAttacksOf(ops().find(cid),packRef());   // H2: [{key,label,bonus,ranged,reach,damageKey}]
+pd.spent=cid=>spentOf(ops().find(cid));   // why only a long rest helps this character, or ''
 pd.refreshSheet=()=>{ const box=root(), f=document.activeElement; if(!box||!box.querySelector('.ch-subtab')||(f&&box.contains(f)&&/^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName)&&f.type!=='checkbox')) return false; try{ render(); }catch(e){} return true; };   // PD-370: the table changed the character (a weapon drawn, dropped): the open sheet follows
 pd.rollAttack=(cid,key,o={})=>{ const b=getBag().log.length, c=(o.dis||o.adv)&&ops().find(cid); if(c) ops().edit(cid,{active:{...(c.active||{}),...(o.dis?{dis:true}:{}),...(o.adv?{adv:true}:{})}});   /* the switch clears after the roll that used it, and cancels against advantage */ if(o.crit){ const cc=ops().find(cid); if(cc) ops().edit(cid,{active:{...(cc.active||{}),['crit:'+key]:true}}); }   /* P22-1: a critical the table knows of (a paralyzed target); the same switch a natural 20 sets, so it never doubles twice */
   if(!sheetRoll(cid,key,'quick',o)) return {ok:false,error:'no such attack or no character'}; const r={key,...lastRollOf(getBag(),b)}; pd.dropUndo(); return r; };   // H1: the normal roll pipeline (switches, crit arming, log)
