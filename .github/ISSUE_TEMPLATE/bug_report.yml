@@ -1,0 +1,25 @@
+name: Report a bug
+description: Three plain questions. That is all we need.
+labels: ["bug"]
+body:
+  - type: textarea
+    id: did
+    attributes:
+      label: I did ...
+      description: What you were doing, step by step if you can. Which phone and browser helps.
+    validations:
+      required: true
+  - type: textarea
+    id: saw
+    attributes:
+      label: I saw ...
+      description: What happened.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: I expected ...
+      description: What you thought would happen instead.
+    validations:
+      required: true

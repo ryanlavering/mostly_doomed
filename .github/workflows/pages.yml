@@ -1,10 +1,9 @@
-# GitHub Pages: main under /main/, previews under /<branch>/, every v* tag in its own folder, /versions/ as the index (scripts/build-pages.sh).
+# GitHub Pages: main at the site root, with the build stamp of the stale-cache guard (scripts/build-pages.sh).
 # One-time repo setting: Settings > Pages > Source = GitHub Actions (build_type "workflow").
 name: pages
 on:
   push:
-    branches: [main, v5.0-dev, v5.1-dev, v5.1-e2e]   # v5.0-dev is a preview (scripts/build-pages.sh PREVIEWS); the github-pages environment must allow it
-    tags: ['v*']
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
@@ -15,14 +14,11 @@ concurrency:
   cancel-in-progress: false
 jobs:
   # Two jobs, as in GitHub's own template: deploy-pages looks the uploaded artifact up through the API, and in one job it sometimes asked
-  # before the upload was listed ("Found 0 artifact(s)", 6 of 13 runs failed). The second job starts later, and retries once after a pause.
+  # before the upload was listed ("Found 0 artifact(s)"). The second job starts later, and retries once after a pause.
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-        with:
-          fetch-depth: 0
-      - run: git fetch --tags --force origin
       - run: bash scripts/build-pages.sh _site
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
