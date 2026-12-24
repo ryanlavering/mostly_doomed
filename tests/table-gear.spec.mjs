@@ -35,7 +35,7 @@ test('a bot that finds better armor wears it, says so in the log, and a characte
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 }); await randomIntoParty(page); await randomIntoParty(page);
   await page.waitForFunction(() => Object.keys(window.__pdTable.view().game.cards).length === 2); await createMap(page); await page.waitForFunction(() => !!window.__pdTable.view().game.map);
   const [a, b] = await page.evaluate(() => { const t = window.__pdTable, o = window.__pd.charOps, ids = Object.values(t.view().game.cards).map(c => c.card.cid);
-    ids.forEach((c, i) => { o.edit(c, { class: i ? 'Wizard' : 'Fighter', ac: null, stats: { ...o.find(c).stats, str: { base: 16 }, dex: { base: 10 } }, items: [] }); t.submit('g/place', { key: 'c:' + c, x: 1, y: 1 + i }); }); window.__pd.save(); return ids; });
+    ids.forEach((c, i) => { const r = o.edit(c, { class: i ? 'Wizard' : 'Fighter', subclass: undefined, ac: undefined, stats: { ...o.find(c).stats, str: { base: 16 }, dex: { base: 10 } }, items: [] }); if (!r.ok) throw new Error(r.errors.join()); t.submit('g/place', { key: 'c:' + c, x: 1, y: 1 + i }); }); window.__pd.save(); return ids; });
   const take = (label, by) => page.evaluate(([label, by]) => { const t = window.__pdTable; t.submit('g/loot', { id: 'r' + label.length, x: 2, y: 1, label }); t.submit('g/take', { id: 'r' + label.length, key: 'c:' + by }); }, [label, by]);
   const has = cid => page.evaluate(c => window.__pd.charOps.find(c).items.map(i => [i.name, !!i.equipped]), cid);
   await page.evaluate(() => window.__pdTable.submit('g/enc', {}));
