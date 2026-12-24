@@ -46,7 +46,7 @@ const ask = page => page.locator('#tabledrawer [data-question] [data-decide="onw
 
 test('Full auto: with nothing left here the party walks to the other way out and arrives in a new scene', async ({ app, page }) => {
   test.setTimeout(150000); await table(app, page, 'auto'); await page.evaluate(() => localStorage.setItem('pd.table.tough', 'easy')); await arrived(page); expect(await page.evaluate(() => localStorage.getItem('pd.table.tough'))).toBe('easy');   // moving on keeps the danger as it was set
-  const s = await page.evaluate(() => [window.__right, window.__told]); expect(s[0]).toBeGreaterThanOrEqual(20); expect(s[1]).toContain('The party moves on.'); expect(s[1]).not.toMatch(/\bOut\b/); expect(await page.evaluate(() => window.__rests)).toEqual(['short']); await expect(ask(page)).toHaveCount(0); await shot(page, 'onward-auto-390x700');
+  const s = await page.evaluate(() => [window.__right, window.__told]); expect(s[0]).toBeGreaterThanOrEqual(20); expect(s[1]).toContain('The party moves on, to the east.'); expect(s[1]).not.toMatch(/\bOut\b/); expect(await page.evaluate(() => window.__rests)).toEqual(['short']); await expect(ask(page)).toHaveCount(0); await shot(page, 'onward-auto-390x700');
 });
 test('Big moments: it is offered and waits; Keep exploring is asked once', async ({ app, page }) => {
   test.setTimeout(150000); await table(app, page, 'big'); await expect(ask(page)).toContainText('Nothing new here. Move on', { timeout: 40000 }); await shot(page, 'onward-ask-390x700');

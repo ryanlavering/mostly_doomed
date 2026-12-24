@@ -2,22 +2,23 @@
    Three builders: rooms and doors, caves (cellular automaton), open ground. Each is drawn with the way in on the left, then turned to a random side.
    A try that fails check() is thrown away and the next derived seed is used, so what comes out is always playable. No Math.random. */
 import { makeMap, kindAt, setKind } from './grid.js';
-import { startSpots } from './scene.js';
+import { startSpots, distances } from './scene.js';
+import { wayDir } from './entries.js';
 
-/* builder; way-in name; label; for caves and open ground, what walls are made of is always solid ('s'); `gap` is what a split is made of: water, or a drop (solid) */
+/* builder; way-in name (`dir`: it is a stair or a hatch); `out`: what the way out can be; label; for caves and open ground, what walls are made of is always solid ('s'); `gap` is what a split is made of: water, or a drop (solid) */
 const PLACE = {
-  'warehouse': { b: 'rooms', label: 'Warehouse', way: 'Loading door', gap: 'w' },
-  'tavern': { b: 'rooms', label: 'Tavern', way: 'Front door', gap: 'w' },
-  'street-market': { b: 'open', label: 'Street market', way: 'Street', gap: 'w' },
-  'sewer': { b: 'rooms', label: 'Sewer', way: 'Drain hatch', gap: 'w' },
-  'crypt': { b: 'rooms', label: 'Crypt', way: 'Crypt stair', gap: 'w' },
-  'cave': { b: 'caves', label: 'Cave', way: 'Cave mouth', gap: 'w' },
-  'mine': { b: 'caves', label: 'Mine', way: 'Adit', gap: 's' },
-  'forest': { b: 'open', label: 'Forest', way: 'Trail', gap: 'w' },
-  'desert': { b: 'open', label: 'Desert', way: 'Caravan track', gap: 's' },
-  'swamp': { b: 'open', label: 'Swamp', way: 'Causeway', gap: 'w' },
-  'coast': { b: 'open', label: 'Coast', way: 'Shore path', gap: 'w' },
-  'ruined-keep': { b: 'rooms', label: 'Ruined keep', way: 'Broken gate', gap: 'w' },
+  'warehouse': { b: 'rooms', label: 'Warehouse', way: 'Loading door', out: [['Back door']], gap: 'w' },
+  'tavern': { b: 'rooms', label: 'Tavern', way: 'Front door', out: [['Back door'], ['Cellar stairs', 'down']], gap: 'w' },
+  'street-market': { b: 'open', label: 'Street market', way: 'Street', out: [['Far street']], gap: 'w' },
+  'sewer': { b: 'rooms', label: 'Sewer', way: 'Drain hatch', dir: 'up', out: [['Outfall'], ['Ladder down', 'down']], gap: 'w' },
+  'crypt': { b: 'rooms', label: 'Crypt', way: 'Crypt stair', dir: 'up', out: [['Stairs down', 'down'], ['Old tunnel']], gap: 'w' },
+  'cave': { b: 'caves', label: 'Cave', way: 'Cave mouth', out: [['Far tunnel'], ['Shaft down', 'down']], gap: 'w' },
+  'mine': { b: 'caves', label: 'Mine', way: 'Adit', out: [['Ladder down', 'down'], ['Air shaft', 'up']], gap: 's' },
+  'forest': { b: 'open', label: 'Forest', way: 'Trail', out: [['Far trail']], gap: 'w' },
+  'desert': { b: 'open', label: 'Desert', way: 'Caravan track', out: [['Far track']], gap: 's' },
+  'swamp': { b: 'open', label: 'Swamp', way: 'Causeway', out: [['Far bank']], gap: 'w' },
+  'coast': { b: 'open', label: 'Coast', way: 'Shore path', out: [['Far shore']], gap: 'w' },
+  'ruined-keep': { b: 'rooms', label: 'Ruined keep', way: 'Broken gate', out: [['Postern'], ['Tower stairs', 'up'], ['Dungeon stairs', 'down']], gap: 'w' },
 };
 export const PLACES = Object.keys(PLACE);
 export const LAYOUTS = ['one-big-space', 'two-halves', 'ring', 'maze-of-rooms', 'long-passage', 'split-by-water-or-a-chasm'];
@@ -71,6 +72,9 @@ export function check(m) {
   const six = startSpots(m, [1, 2, 3, 4, 5, 6], [e.x, e.y], []);
   if (six.length < 6 || six.some(s => kindAt(m, s.x, s.y) !== 'o' || Math.max(Math.abs(s.x - e.x), Math.abs(s.y - e.y)) > 3)) return 'no room for the party';
   if (far < 12 || !big) return 'no room for monsters';
+  const x = m.entries[1]; if (!x) return 'no way out';
+  if (Math.min(x.x, x.y, m.w - 1 - x.x, m.h - 1 - x.y) > 1 || kindAt(m, x.x, x.y) !== 'o' || !got.has(x.y * m.w + x.x)) return 'way out not on open floor by the edge';
+  if (Math.max(Math.abs(x.x - e.x), Math.abs(x.y - e.y)) < 8) return 'way out too near';
   if (cover < 6) return 'no cover';
   return open < m.w * m.h * 0.2 ? 'too cramped' : '';
 }
@@ -273,9 +277,21 @@ const UNDER = {
   'mine': (m, R, n, keep) => { patches(m, R, 'd', n * 3, 1, keep); lay(m, R, [block(2, 1, 'h'), block(1, 2, 'h'), block(1, 1, 't')], n * 8, keep); lay(m, R, [block(2, 2, 't')], n, keep); },
 };
 
-/** One try. Cells that cannot be walked to become solid. */
-function attempt(R, place, layout, w, h) {
-  const P = PLACE[place], side = R.int(0, 3), turn = side > 1, W = turn ? h : w, H = turn ? w : h;
+/** The way out: open floor by an edge with room for the party around it, on the side across from the way in when it can be, and as long a walk as there is. {x, y} or null. */
+function farWay(m, e, secret) {
+  const no = new Set(secret), walk = distances({ ...m, cells: m.cells.map((k, i) => no.has((i % m.w) + ',' + Math.floor(i / m.w)) ? 's' : k) }, e), list = [];
+  for (const [i, n] of walk) {
+    const x = i % m.w, y = Math.floor(i / m.w), ends = [x, y, m.w - 1 - x, m.h - 1 - y].sort((a, b) => a - b);
+    if (m.cells[i] === 'o' && ends[0] <= 1 && ends[1] >= 3 && Math.max(Math.abs(x - e.x), Math.abs(y - e.y)) >= 8) list.push({ x, y, n: n + (x >= m.w - 2 ? 100 : 0) });
+  }
+  list.sort((a, b) => b.n - a.n);
+  for (const c of list.slice(0, 30)) { const six = startSpots(m, [1, 2, 3, 4, 5, 6], [c.x, c.y]); if (six.length === 6 && six.every(p => Math.max(Math.abs(p.x - c.x), Math.abs(p.y - c.y)) <= 3)) return { x: c.x, y: c.y }; }
+  return null;
+}
+const SIDE_OF = { w: 0, e: 1, n: 2, s: 3 };
+/** One try. Cells that cannot be walked to become solid. `arrive`: the side of the map the way in must be on, or 'up' / 'down' for a stair that leads there. */
+function attempt(R, place, layout, w, h, arrive) {
+  const P = PLACE[place], any = R.int(0, 3), side = SIDE_OF[arrive] ?? any, turn = side > 1, W = turn ? h : w, H = turn ? w : h;
   const built = (P.b === 'rooms' ? rooms : P.b === 'caves' ? caves : ground)(R, W, H, place, layout), m = built.m;
   let ey = built.entryY;
   if (ey === null) {   // rooms: any stretch of the left wall with a clear 3 x 3 in front
@@ -284,6 +300,10 @@ function attempt(R, place, layout, w, h) {
     ey = R.pick(ok);
   }
   if (P.b !== 'rooms') fill(m, 1, ey - 1, 3, ey + 1, 'o');
+  if (P.b === 'caves') {   // a tunnel from the farthest floor on the right to the edge
+    let best = null; each(m, (x, y, k) => { if (k === 'o' && y > 2 && y < H - 3 && (!best || x > best[0])) best = [x, y]; });
+    if (best) fill(m, Math.min(best[0], W - 4), best[1] - 1, W - 2, best[1] + 1, 'o');
+  }
   const keep = (x, y) => x <= 3 && Math.abs(y - ey) <= 2, n = Math.max(1, Math.round(W * H / 430));
   (P.b === 'rooms' ? FURNISH : P.b === 'caves' ? UNDER : OUTDOOR)[place](m, R, n, keep);
   const got = reach(m, 1, ey), secret = [];
@@ -292,32 +312,40 @@ function attempt(R, place, layout, w, h) {
     const ok = []; each(m, (x, y, k) => { if (k !== 's' || !inner(m, x, y)) return; const f = (dx, dy) => kindAt(m, x + dx, y + dy), floor = c => c === 'o' || c === 'd'; if (floor(f(1, 0)) && floor(f(-1, 0)) && f(0, 1) === 's' && f(0, -1) === 's' || floor(f(0, 1)) && floor(f(0, -1)) && f(1, 0) === 's' && f(-1, 0) === 's') ok.push([x, y]); });
     if (ok.length) { const [x, y] = R.pick(ok); setKind(m, x, y, 'D'); secret.push([x, y]); }
   }
+  const far = farWay(m, { x: 1, y: ey }, secret.map(c => c.join(','))); if (!far) return null;
   /* turn the way in to its side: 0 left, 1 right, 2 top, 3 bottom */
   const spin = (x, y) => side === 0 ? [x, y] : side === 1 ? [W - 1 - x, y] : side === 2 ? [y, x] : [y, W - 1 - x];
   const out = makeMap(w, h);
   each(m, (x, y, k) => { const [a, b] = spin(x, y); out.cells[b * w + a] = k; });
-  const [x, y] = spin(1, ey);
-  return { ...out, entries: [{ x, y, name: P.way }], secret: secret.map(c => spin(...c).join(',')), start: [x, y] };
+  const [x, y] = spin(1, ey), [a, b] = spin(far.x, far.y);
+  return { ...out, entries: ways(place, { x, y }, { x: a, y: b }, arrive, R), secret: secret.map(c => spin(...c).join(',')), start: [x, y] };
+}
+/** The two ways of a map, named. Someone who took a stair arrives by one, except out of doors, where nothing leads down from the sky. */
+function ways(place, at, far, arrive, R) {
+  const P = PLACE[place], stair = arrive === 'down' || arrive === 'up' && P.b !== 'open', [name, dir] = R.pick(P.out);
+  const way = SIDE_OF[arrive] !== undefined ? P.dir ? { name: P.b === 'rooms' ? 'Old tunnel' : P.way } : { name: P.way } : stair && P.dir !== arrive ? { name: arrive === 'up' ? 'Stairs up' : 'Stairs down', dir: arrive } : { name: P.way, ...(P.dir ? { dir: P.dir } : {}) };
+  return [{ ...at, ...way }, { ...far, name: name === way.name ? 'Far tunnel' : name, ...(dir ? { dir } : {}) }];
 }
 /** The map of last resort: one walled room with rows of cover. Passes check() at every size. */
-function plain(place, w, h) {
-  const m = makeMap(w, h, 's'), y = h >> 1;
+function plain(place, w, h, arrive) {
+  const turned = arrive === 'n' || arrive === 's', m = makeMap(w, h, 's'), y = h >> 1;
   fill(m, 1, 1, w - 2, h - 2, 'o');
   for (let x = 6; x < w - 3; x += 3) { setKind(m, x, 3, 'h'); setKind(m, x, h - 4, 'h'); }
-  return { ...m, entries: [{ x: 1, y, name: PLACE[place].way }], secret: [], start: [1, y] };
+  const mid = w >> 1, l = { x: 1, y }, r = { x: w - 2, y }, t = { x: mid, y: 1 }, b = { x: mid, y: h - 2 }, [at, far] = turned ? arrive === 'n' ? [t, b] : [b, t] : arrive === 'e' ? [r, l] : [l, r];
+  return { ...m, entries: ways(place, at, far, arrive, random(1)), secret: [], start: [at.x, at.y] };
 }
 
 /** generate() plus how many tries it took (0 = the last resort), for the tests. */
-export function generateTries({ place, layout, w = 24, h = 18, seed = 1 } = {}) {
+export function generateTries({ place, layout, w = 24, h = 18, seed = 1, arrive = null } = {}) {
   if (!PLACE[place]) throw new Error('unknown place ' + place);
   if (!LAYOUTS.includes(layout)) throw new Error('unknown layout ' + layout);
   const side = v => Math.max(MIN, Math.min(MAXSIDE, Math.round(+v) || MIN)), W = side(w), H = side(h);
   const done = (map, tries) => ({ map: { ...map, label: PLACE[place].label, seed }, tries });
   for (let i = 0; i < TRIES; i++) {
-    const map = attempt(random(hash(`${seed}|${place}|${layout}|${W}x${H}|${i}`)), place, layout, W, H);
+    const map = attempt(random(hash(`${seed}|${place}|${layout}|${W}x${H}|${i}`)), place, layout, W, H, arrive);
     if (map && !check(map)) return done(map, i + 1);
   }
-  return done(plain(place, W, H), 0);
+  return done(plain(place, W, H, arrive), 0);
 }
-/** A playable map: {w, h, cells, entries, secret, label, seed, start}. Sides are held to 16..40. */
+/** A playable map: {w, h, cells, entries, secret, label, seed, start}. Sides are held to 16..40. entries: the way in, then the way out. */
 export const generate = opts => generateTries(opts).map;

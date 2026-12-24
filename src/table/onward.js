@@ -8,6 +8,7 @@ import { beginNext } from './scenepane.js';
 import { loadLocal } from '../map/mappane.js';
 import { findPath, overlaps } from '../map/path.js';
 import { startSpots } from '../map/scene.js';
+import { wayDir, OPPOSITE, DIR_WORDS } from '../map/entries.js';
 
 export const WALK_MS = 60000, STUCK_MS = 20000, SETTLE_MS = 2500, STEPS = 12;   // longest walk out; how long a prize nobody can reach, or an award nobody can give, holds the party; a breath before it goes; squares a walker does at a time
 const KEY = t => 'pd.table.onward.' + String((t.meta && t.meta.roomId) || 'x');
@@ -48,8 +49,9 @@ function done(t, g, now) {
 function walk(t, g, now, rngFor) {
   if (!mem.plan) {
     const keys = party(g).filter(k => !(g.dying && g.dying[k]) && !isOut(g, k)), l = loadLocal(t) || {}, exit = keys.length ? wayOut(g.map, g.pos[keys[0]], l.entries || [], !!(g.map.mood && g.map.mood.out)) : null;
-    mem.plan = { spots: exit ? startSpots(g.map, keys, [exit.x, exit.y]) : [] }; mem.at = now; mem.tries = {};
-    t.submit('g/elog', { text: 'Nothing new here. The party moves on.' });
+    const dir = exit && wayDir(g.map, (l.entries || []).find(e => e.x === exit.x && e.y === exit.y) || exit);
+    mem.plan = { spots: exit ? startSpots(g.map, keys, [exit.x, exit.y]) : [], arrive: dir ? OPPOSITE[dir] : null }; mem.at = now; mem.tries = {};
+    t.submit('g/elog', { text: `Nothing new here. The party moves on${dir ? ', ' + (dir.length > 1 ? DIR_WORDS[dir] : 'to the ' + DIR_WORDS[dir]) : ''}.` });
   }
   if (g.enc.queue.length) return;
   if (now - mem.at < WALK_MS) {
@@ -57,7 +59,7 @@ function walk(t, g, now, rngFor) {
     const ready = next.filter(x => x.path.length); if (ready.length) { for (const x of ready) t.submit('g/queue', { key: x.key, path: x.path }); mem.tries = {}; return; }
     if (next.length) { if (now - mem.sent < 700) return; mem.sent = now; for (const x of next) mem.tries[x.key] = (mem.tries[x.key] || 0) + 1; return; }   // somebody stands in the way: another moment
   }
-  setGoing(t, ''); mem = fresh(mem.room); beginNext(t, t.view().game, rngFor);
+  const { arrive } = mem.plan; setGoing(t, ''); mem = fresh(mem.room); beginNext(t, t.view().game, rngFor, arrive);
 }
 /** Every tick on the device that runs the table. `solo`: a Just me table. */
 export function tickOnward(t, g, solo, rngFor = null, now = Date.now()) {
