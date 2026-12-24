@@ -32,7 +32,7 @@ const seeded = on => on ? { seed: 1 + Math.floor(Math.random() * 2 ** 30) } : {}
 async function rollEverything(t, seed) {
   if (state.busy) return; const pd = host() || {}; let got = null;
   if (pd.throwDice) { state.busy = true; t.emit('state'); try { const r = await pd.throwDice(throwNotation(), 'The scene'); got = r && r.ok ? fromFaces(r.faces) : null; } catch {} state.busy = false; }
-  keep(t, { ...load(t), ...(got || rollAll()), ...seeded(seed) }); t.emit('state');
+  keep(t, { ...load(t), ...(got || rollAll()), ...seeded(seed), arrive: null }); t.emit('state');
 }
 
 /** The rest between two scenes when the party moves on by itself (owner, 2026-12-23): a short one, unless somebody still alive is spent: out of hit points, spell slots or the like. */
@@ -41,8 +41,8 @@ export function restFor(g, pd) {
   return { kind: 'short' };
 }
 /** The party moves on by itself (onward.js): new rolls, the danger as it was set, a rest, and in. */
-export function beginNext(t, g, rngFor = null) {
-  const r = { ...load(t), ...rollAll(), ...seeded(rngFor) }; keep(t, r); const ok = beginScene(t, g, r, rngFor ? rngFor(r) : Math.random, restFor(g, host())); t.emit('state'); return ok;
+export function beginNext(t, g, rngFor = null, arrive = null) {   // arrive: the way in must lead back there (entries.js)
+  const r = { ...load(t), ...rollAll(), ...seeded(rngFor), arrive }; keep(t, r); const ok = beginScene(t, g, r, rngFor ? rngFor(r) : Math.random, restFor(g, host())); t.emit('state'); return ok;
 }
 
 /** Do the thing, then back to the map. */

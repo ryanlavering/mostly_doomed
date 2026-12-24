@@ -14,7 +14,7 @@ export const emptyBag=_emptyBag;
 /** The lock difficulties of a saved table map: one for the map, and single doors by 'x,y' (as src/table/locks.js lockPart; this module is bundled and cannot import from src/table). */
 function lockDcsOf(m){ const ok=n=>Number.isInteger(n)&&n>=1&&n<=30, l=Object.fromEntries(Object.entries(m.lockDcs&&typeof m.lockDcs==='object'?m.lockDcs:{}).filter(([k,n])=>/^\d{1,2},\d{1,2}$/.test(k)&&ok(n)).slice(0,200)); return {...(ok(m.lockDc)?{lockDc:m.lockDc}:{}),...(Object.keys(l).length?{lockDcs:l}:{})}; }
 /** A saved table map's ways in (as src/map/entries.js entryPart). */
-function entriesOf(m){ const l=(Array.isArray(m.entries)?m.entries:[]).filter(e=>e&&Number.isInteger(e.x)&&Number.isInteger(e.y)&&e.x>=0&&e.y>=0&&e.x<80&&e.y<80).slice(0,8).map(e=>({x:e.x,y:e.y,name:String(e.name||'Entry').slice(0,30)})); return l.length?{entries:l}:{}; }
+function entriesOf(m){ const l=(Array.isArray(m.entries)?m.entries:[]).filter(e=>e&&Number.isInteger(e.x)&&Number.isInteger(e.y)&&e.x>=0&&e.y>=0&&e.x<80&&e.y<80).slice(0,8).map(e=>({x:e.x,y:e.y,name:String(e.name||'Entry').slice(0,30),...(e.dir==='up'||e.dir==='down'?{dir:e.dir}:{})})); return l.length?{entries:l}:{}; }
 export const designOK=d=>d&&d.format==='pretty-dice'&&d.version===1&&(SHAPES[d.shape]||(registerRound(d.shape)&&SHAPES[d.shape]))&&SUBSTRATES[d.substrate];
 /* Parse any bag or single-design file into a bag. Pure: touches no app state. Returns {bag, dropped:[reasons]}. */
 export function parseBag(obj,{allowEmpty=false}={}){   /* allowEmpty: the stored bag of somebody who has only been on play.html has characters and no design yet (PD-475) */

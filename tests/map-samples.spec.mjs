@@ -5,6 +5,11 @@ import { SAMPLES, CATEGORIES, sampleMap, sampleExport } from '../src/map/samples
 import { reach, PLACES } from '../src/map/gen.js';
 import { distances, startSpots } from '../src/map/scene.js';
 import { decode, encode, kindAt, blocks } from '../src/map/grid.js';
+import { wayDir } from '../src/map/entries.js';
+import { sceneMap } from '../src/map/scenemap.js';
+import { rollAll } from '../src/map/scenetables.js';
+import { decode as decodeMap } from '../src/map/grid.js';
+import { mulberry32 } from '../src/rand.js';
 
 test('@quick eighteen maps with unique ids, three in each category, the first six ids unchanged (PD-453)', () => {
   expect(SAMPLES).toHaveLength(18);
@@ -70,4 +75,22 @@ test('@quick the crypt has a secret door that reads as a closed door and a locke
   expect(m.secret).toHaveLength(1);
   const [x, y] = m.secret[0].split(',').map(Number); expect(kindAt(m, x, y)).toBe('D');
   expect(m.cells).toContain('L');
+});
+
+test('@quick every built map has two ways or more that lead to different places, and a second one the party can walk to without a key', () => {
+  for (const s of SAMPLES) {
+    const m = sampleMap(s), got = reach(m, ...s.start, m.secret), dirs = s.entries.map(e => wayDir(m, e));
+    expect(new Set(dirs).size, `${s.id} ${dirs}`).toBeGreaterThanOrEqual(2);
+    expect(s.entries.slice(1).some(e => got.has(e.y * m.w + e.x)), s.id).toBe(true);
+  }
+});
+test('@quick a scene the party walks into is entered from where it came', () => {
+  let built = 0; const bad = [];
+  for (const arrive of ['n', 's', 'e', 'w', 'up', 'down']) for (let i = 1; i <= 80; i++) {
+    const rng = mulberry32(i * 7919), rolls = { ...rollAll(rng), arrive }, r = sceneMap(rolls, rng), m = decodeMap(r.enc), dir = wayDir(m, r.entries[0]);
+    if (SAMPLES.some(s => s.entries.some(e => e.name === r.entries[0].name && e.x === r.entries[0].x))) built++;
+    if (dir !== arrive && !(arrive === 'up' && dir.length === 1)) bad.push(`${r.name} ${arrive} ${dir}`);
+    expect(r.start).toEqual([r.entries[0].x, r.entries[0].y]); expect(r.entries.length).toBeGreaterThanOrEqual(2);
+  }
+  expect(bad).toEqual([]); expect(built).toBeGreaterThan(5);
 });
