@@ -34,6 +34,11 @@ async function rollEverything(t, seed) {
   keep(t, { ...load(t), ...(got || rollAll()), ...seeded(seed) }); t.emit('state');
 }
 
+/** The party moves on by itself (onward.js): new rolls, a long rest unless that was switched off, and in. */
+export function beginNext(t, g, rngFor = null) {
+  const r = { ...load(t), ...rollAll(), ...seeded(rngFor) }; keep(t, r); const ok = beginScene(t, g, r, rngFor ? rngFor(r) : Math.random, state.rest); t.emit('state'); return ok;
+}
+
 /** Do the thing, then back to the map. */
 const toMap = () => homeSheets();
 

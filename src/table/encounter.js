@@ -28,7 +28,7 @@ const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
 export const captives = g => (g.loot || []).filter(l => l.kind === 'npc').map(l => ({x: l.x, y: l.y, sz: 1, hostile: false}));
 export const fresh = () => ({phase: 'free', queue: [], order: [], init: {}, turn: 0, round: 0, acts: {}, dropped: {}, down: {}, report: null, idle: 0});
 /** PD-364: how much of the scene is known; it only grows when something new turns up (ground, an opened door, a reward or captive, one taken, a monster). */
-const known = g => (g.map ? g.map.cells.reduce((n, c) => n + (c !== 'u') + (c === 'O'), 0) : 0) + (g.loot || []).length + 2 * (g.found || []).length + Object.keys(g.pos || {}).filter(isMonsterKey).length;
+export const knownOf = g => (g.map ? g.map.cells.reduce((n, c) => n + (c !== 'u') + (c === 'O'), 0) : 0) + (g.loot || []).length + 2 * (g.found || []).length + Object.keys(g.pos || {}).filter(isMonsterKey).length;
 const standing = g => Object.keys(g.pos || {}).filter(k => !isMonsterKey(k) && !isOut(g, k)).length;
 /** Rounds of free movement with nothing new: every standing character has had a move (or a search) since the last find, once per round. */
 export const quietRounds = g => g.enc && g.enc.phase === 'free' && standing(g) ? Math.floor((g.enc.idle || 0) / standing(g)) : 0;
@@ -41,7 +41,7 @@ export const WAYS = 16;
 /** After any op in free movement: a find starts the count again, a move or a search adds to it. */
 export function countQuiet(was, g, op) {
   if (g === was || !QUIET_OPS.includes(op.k) || !(g.enc && g.enc.phase === 'free' && was.enc && was.enc.phase === 'free')) return g;
-  const news = known(g) > known(was), had = g.enc.ways || 0, way = !news && op.k === 'g/qgo' && had < WAYS && was.enc.queue.some(q => q.way && !g.enc.queue.some(x => x.id === q.id));
+  const news = knownOf(g) > knownOf(was), had = g.enc.ways || 0, way = !news && op.k === 'g/qgo' && had < WAYS && was.enc.queue.some(q => q.way && !g.enc.queue.some(x => x.id === q.id));
   const idle = news || way ? 0 : (g.enc.idle || 0) + (op.k === 'g/qgo' || (op.k === 'g/dreq' && op.d && op.d.act === 'search') ? 1 : 0), ways = news ? 0 : had + (way ? 1 : 0);
   return idle === (g.enc.idle || 0) && ways === had ? g : {...g, enc: {...g.enc, idle, ways}};
 }
