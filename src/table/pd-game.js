@@ -1,5 +1,6 @@
 /* v5.1 game module for game_table (seam: {id, init, reduce(g, op, ctx), onLeave}). Design: docs/design/v5.1-table.md.
    Everything here is public to every member: private data never becomes an op (see project.js). */
+import { runTrail } from './trail.js';
 import { reduceClock, runClock, cleanClock } from './clock.js';
 import { DEFAULT_RULES } from '../characters.js';
 import {noteStep, reduceUnstep} from './unstep.js';
@@ -70,9 +71,9 @@ export const game = {
     return dm === v.me && typeof this.leaveHandoff === 'function' ? (v.members || []).filter(m => !m.me && m.online).map(m => ({uid: m.uid, name: m.name})) : [];
   },
   dropRefused: true, hostNote: 'The host runs the connection only. The DM role stays where it is; to change the DM use "Hand over the DM role" at the bottom of this panel.',   // a refused op is never published: the log is public (see lib/game_table Table.submit)
-  init: () => ({dm: null, cards: {}, proj: null, projV: 0, feed: [], tokens: {}, reqs: [], claims: [], released: {}, map: null, pos: {}, use: {}, oa: [], tpl: [], pool: {}, loot: [], found: [], exams: [], tries: [], elog: [], events: [], dying: {}, fx: [], dreq: [], dlog: [], enc: null, npcs: {}, bodies: [], award: null, fights: 0, rest: null, clock: null, vote: null, reacted: {}, mode: {move: 'turn', diag: '555', pace: 'normal'}}),
+  init: () => ({trail: {at: 0, by: {}}, dm: null, cards: {}, proj: null, projV: 0, feed: [], tokens: {}, reqs: [], claims: [], released: {}, map: null, pos: {}, use: {}, oa: [], tpl: [], pool: {}, loot: [], found: [], exams: [], tries: [], elog: [], events: [], dying: {}, fx: [], dreq: [], dlog: [], enc: null, npcs: {}, bodies: [], award: null, fights: 0, rest: null, clock: null, vote: null, reacted: {}, mode: {move: 'turn', diag: '555', pace: 'normal'}}),
 
-  reduce(g, op, ctx) { const done = game.reduceAll(g, op, ctx), out = done !== g && (done.pos !== g.pos || done.map !== g.map) && op.k !== 'g/undo' && houseRule(done, 'peek') === 'once' ? spotted(done) : done, n = noteStep(g, runClock(g, countQuiet(g, out === g ? g : stamp(out, op), op), op), op); return n !== g && ['g/enc', 'g/leave'].includes(op.k) && ((n.decl || []).length || (n.res || []).length) ? {...n, decl: [], res: []} : n; },   // what waited for the DM belongs to the encounter it came from (PD-425)
+  reduce(g, op, ctx) { const done = game.reduceAll(g, op, ctx), out = done !== g && (done.pos !== g.pos || done.map !== g.map) && op.k !== 'g/undo' && houseRule(done, 'peek') === 'once' ? spotted(done) : done, n = noteStep(g, runTrail(g, runClock(g, countQuiet(g, out === g ? g : stamp(out, op), op), op), op), op); return n !== g && ['g/enc', 'g/leave'].includes(op.k) && ((n.decl || []).length || (n.res || []).length) ? {...n, decl: [], res: []} : n; },   // what waited for the DM belongs to the encounter it came from (PD-425)
   reduceAll(g, op, ctx) {
     if (CALL_OPS.has(op.k) && op.a !== (g.dm || ctx.host) && dmCall(g, g.dm || ctx.host)) return g;   // PD-447: the DM's call comes first
     const pz = reducePause(g, op, ctx, {dm: g.dm || ctx.host});   // PD-348.34: first, a paused table takes no moves

@@ -178,7 +178,7 @@ export const STEP_UI = {
   'roll-init': 'strip', 'auto-init': 'strip',
   'turn-move': 'board', 'turn-action': 'strip', 'turn-hands': 'strip', 'turn-bonus': 'strip', 'other': 'strip', 'other-rule': 'needs', 'other-roll': 'needs', 'ready-go': 'strip', 'opp-attack': 'needs', 'apply-effect': 'needs', 'area': 'needs',
   'hp-badge': 'board', 'condition': 'card', 'down': 'card', 'bot-turn': 'strip', 'turn-end': 'strip', 'end-fight': 'card', 'unstep': 'strip',
-  'rescue': 'card', 'report': 'card', 'award-xp': 'needs', 'vote': 'needs', 'pause': 'strip', 'raise-hand': 'strip', 'rest': 'card', 'next-map': 'card',
+  'rescue': 'card', 'report': 'card', 'award-xp': 'needs', 'vote': 'needs', 'pause': 'strip', 'raise-hand': 'strip', 'rest': 'card', 'next-map': 'card', 'clock': 'card',
   'bot-toggle': 'card', 'dm-role': 'more:device', 'ask-dm': 'card', 'check-roll': 'more:rolls', 'secret-roll': 'more:rolls', 'tracker': 'more:tracker', 'dm-fix': 'card',
 };
 /** Steps a person can take that have no home yet (the spec expects none). */

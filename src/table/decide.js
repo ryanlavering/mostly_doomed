@@ -11,7 +11,8 @@ import { share, sharers } from './xp.js';
 import { undoPoint } from './undo.js';
 import { showToken } from '../map/mappane.js';
 import { host } from './host.js';
-import { exploreOn, leftToWrap } from './wrap.js';
+import { exploreOn, leftToWrap, levelRows } from './wrap.js';
+import { dueLevel } from './trail.js';
 import { openSheet } from './sheets.js';
 
 export const DECIDE = { big: 'Big moments', turn: 'Every turn', auto: 'Full auto' };
@@ -68,6 +69,7 @@ function stands(g, q) {
     case 'fight': return !(g.enc && (g.enc.phase !== 'free' || g.enc.defeat));
     case 'turn': return !!(g.enc && g.enc.phase === 'combat' && !g.enc.defeat && turnKey(g) === q.key && botHeld(g, q.k) && up(g, q.k));
     case 'captive': { const l = lootOf(g, q.id); return free(g) && !!l && !isDead(l) && near(g, q.k, l.x, l.y) && up(g, q.k); }
+    case 'level': return free(g) && dueLevel(g, q.k.slice(2)) > 0;
     case 'onward': return free(g) && !g.enc.defeat && quietRounds(g) >= QUIET;
     default: return false;
   }
@@ -92,6 +94,7 @@ function sync(t, g) {
     if (!auto && decideMode(t) === 'turn' && k && botHeld(g, k) && up(g, k) && !helpless(g, k) && !asked(m, turnKey(g))) add({ key: turnKey(g), kind: 'turn', k });
   }
   if (!auto && g.award && !(g.enc && (g.enc.phase !== 'free' || g.enc.defeat || (g.enc.burst || []).length)) && !asked(m, 'fight:' + g.award.id)) add({ key: 'fight:' + g.award.id, kind: 'fight', id: g.award.id, step: 'xp' });   // not over while the last foe's death burst is still to be saved against
+  if (!auto && free(g) && g.map) for (const c of levelRows(g, '', true)) { const lv = dueLevel(g, c.id), key = `level:${c.id}:${lv}`; if (lv && !asked(m, key)) add({ key, kind: 'level', k: 'c:' + c.id }); }   // earned by scenes survived (trail.js)
   for (const q of m.open) if (q.kind === 'fight' && q.step === 'xp' && (!g.award || g.award.id !== q.id)) q.step = 'after';   // the XP was taken on its card
     else if (q.kind === 'fight' && q.step === 'after' && g.award && g.award.id === q.id) q.step = 'xp';   // and it was taken back (Undo)
   keep(t);
@@ -156,6 +159,7 @@ function card(t, g, q) {
       ['Free', () => answer(t, q, () => t.submit('g/take', { id: q.id, key: q.k })), true],
       ...(q.seen ? [] : [['Examine', () => { if (!q.seen) { q.seen = examine(t, q) || 'Nothing more to see.'; keep(t); t.emit('state'); } }]]),
       ['Leave', () => answer(t, q)]]]; }
+    case 'level': return [`${who} has survived enough for level ${dueLevel(g, q.k.slice(2))}.`, [['Level up', () => answer(t, q, () => host().showSheet(q.k.slice(2), 'levelup')), true], ['Later', () => answer(t, q)]]];
     case 'onward': return ['Nothing new here. Move on to the next adventure?', [['Move on', () => { goOn = q.key; answer(t, q); }, true], ['Keep exploring', () => answer(t, q, () => t.submit('g/idle', {}))]]];
     case 'fight': {
       if (q.step === 'after') return [`The fight is over. ${hurtWords(g)}`, [

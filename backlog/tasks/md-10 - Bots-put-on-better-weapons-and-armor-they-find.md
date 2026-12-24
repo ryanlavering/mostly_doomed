@@ -1,7 +1,7 @@
 ---
 id: MD-10
 title: 'Bots put on better weapons and armor they find'
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-24T07:00:00Z'
 labels:

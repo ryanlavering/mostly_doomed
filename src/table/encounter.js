@@ -234,6 +234,7 @@ export function reduceEnc(g, op, ctx, h) {   // h: {dm, owns(g, a, key), keyOk}
       let e2 = {...g.enc, down: {...e.down, [d.key]: true}, ...boom}, g2 = {...g, enc: e2};
       if (d.key[0] === 'c' && !(g.dying && g.dying[d.key])) g2 = say({...g2, dying: {...(g.dying || {}), [d.key]: d.dead === true ? {s: 0, f: 3, st: 'dead', due: false} : {s: 0, f: 0, st: 'dying', due: false}}}, `${cname(g, d.key)} is ${d.dead === true ? 'killed outright' : 'down and dying'}.`, {k: 'down', t: d.key, w: d.dead === true ? 'is killed outright' : 'is down and dying'});
       else if (d.key[0] !== 'c' && !e.down[d.key]) g2 = say(g2, null, d.fled === true ? {k: 'guard', a: d.key, w: 'flees'} : {k: 'down', t: d.key});
+      if (isMonsterKey(d.key)) { const {[d.key]: _t, ...pos} = g2.pos; g2 = {...g2, pos, oa: (g2.oa || []).filter(o => o.mover !== d.key && o.reactor !== d.key)}; }   // its token goes at once, not when the fight ends (owner, 2026-12-23): the body's mark stays, and its square is free
       const ended = checkEnd(g2); if (ended !== g2) return ended;   // the fight is over or lost: nobody's turn
       return wasActive ? passTurn(g2) : g2;
     }

@@ -14,7 +14,7 @@ const unseen = (g, k) => keyOk(k) && k[0] === 'm' && !(g.pos && g.pos[k]) && !(g
 /** Numbers that belong to the DM never travel in words (a second guard: the callers leave them out). */
 export const scrub = s => String(s).replace(/\s*\((escape )?DC \d+\)/gi, '').replace(/ (against|vs\.?) DC ?\d+/gi, '').replace(/\b(DC|AC) ?\d+\b/g, '')
   .replace(/,? ?\b(who has )?\d+ of \d+ HP/gi, '').replace(/\b\d+\/\d+( HP)?\b/g, '').replace(/ ?\b(with|at|to|keeps them at)? ?\d+ HP\b( healed)?/gi, '').replace(/\s+/g, ' ').replace(/ ([.,:;])/g, '$1').trim();
-const text = (v, n) => typeof v === 'string' ? scrub(v.replace(/[\u0000-\u001f\u007f]+/g, ' ')).slice(0, n) : '';
+const text = (v, n) => { const s = typeof v === 'string' ? scrub(v.replace(/[\u0000-\u001f\u007f]+/g, ' ')) : ''; return s.length <= n ? s : s.slice(0, n - 1).replace(/\s+\S*$/, '') + '…'; };
 /** One event as the table keeps it, or null when there is nothing it may say. */
 export function cleanEvent(g, ev) {
   if (!ev || typeof ev !== 'object' || !Object.hasOwn(KINDS, ev.k)) return null;
@@ -23,7 +23,7 @@ export function cleanEvent(g, ev) {
   if (keyOk(ev.a)) out.a = ev.a; if (keyOk(ev.t)) out.t = ev.t;
   if (Number.isInteger(ev.n) && ev.n >= 0 && ev.n <= 99999) out.n = ev.n;
   if (Number.isInteger(ev.d) && ev.d >= 0 && ev.d <= 999 && !(['save', 'burn'].includes(ev.k) && !(out.t && out.t[0] !== 'm')) && !(out.a && out.a[0] === 'm' && houseRule(g, 'mdice') === 'hide')) out.d = ev.d;
-  const x = text(ev.x, 200), w = text(ev.w, 140); if (x) out.x = x; if (w) out.w = w;
+  const x = text(ev.x, 300), w = text(ev.w, 300); if (x) out.x = x; if (w) out.w = w;
   if (out.k === 'heal' && out.t && out.t[0] === 'm') {   // the house rule on a monster's healing (allow.js HEALS)
     const rule = healRule(g); if (rule === 'none') return null; if (rule !== 'number') { delete out.n; delete out.x; }
   }
@@ -60,14 +60,23 @@ export function noted(t, note, run) {
 }
 
 /* ---------- the words ---------- */
+/** What strikes, as it stands in a line: "Claws (Hybrid Form Only)" is "claws", a bow sends an arrow. */
+export function striker(w) {
+  const s = String(w || '').replace(/\s*[(,].*$/, '').trim().toLowerCase().replace(/ spell$/, '');
+  return /crossbow/.test(s) ? 'bolt' : /bow\b/.test(s) ? 'arrow' : /\bsling\b/.test(s) ? 'sling stone' : s;
+}
+const many = s => /[^su]s$/.test(s.split(' of ')[0]);   // claws hit, a claw hits
+const blow = (e, one, more, end = '') => { const s = striker(e.w); return s ? `{a}'s ${s} ${many(s) ? more : one} {t}${end}` : `{a} ${one} {t}${end}`; };
+/** The spell or burst a save was made against, from the start of its details. */
+const against = e => { const m = /^([^:(]{2,40})/.exec(e.x || ''); return m ? ` against ${m[1].trim()}` : ''; };
 const PHRASE = {
-  move: () => '{a} moves', hit: () => '{a} hits {t}', shot: () => '{a} hits {t}', crit: () => '{a} hits {t} hard', miss: () => '{a} misses {t}',
+  move: () => '{a} moves', hit: e => blow(e, 'hits', 'hit'), shot: e => blow(e, 'hits', 'hit'), crit: e => blow(e, 'hits', 'hit', ' hard'), miss: e => blow(e, 'misses', 'miss'),
   guard: e => `{a} ${e.w || 'holds back'}${e.t ? ' {t}' : ''}`, spell: e => `{a} casts ${e.w || 'a spell'}${e.t ? ' on {t}' : ''}`,
-  burn: e => e.a && !e.t ? `{a} ${e.w}` : e.w === 'failed' ? '{t} fails the save' : '{t} is caught in it', save: e => e.w === 'half' ? '{t} saves, half' : '{t} saves', hurt: () => '{t} is hurt',
+  burn: e => e.a && !e.t ? `{a} ${e.w}` : e.w === 'failed' ? against(e) ? `{t} fails${against(e)}` : '{t} fails the save' : '{t} is caught in it', save: e => `{t} saves${against(e)}${e.w === 'half' ? ', half' : ''}`, hurt: () => '{t} is hurt',
   heal: e => e.w === 'potion' ? '{a} drinks a potion' : e.a ? (e.a === e.t ? '{a} heals themselves' : '{a} heals {t}') : e.n === undefined ? '{t} looks better' : '{t} recovers',
   down: e => `{t} ${e.w || 'falls'}`, dsave: e => `${e.a ? '{a}: ' : ''}death save${e.w ? ', ' + e.w : ''}`, up: e => e.a ? `{a} ${e.w || 'sees to'} {t}` : e.t ? `{t} ${e.w || 'is up again'}` : e.w || 'is up again',
   cond: e => e.a ? `{a} ${e.w || ''} {t}` : `{t} ${e.w || ''}`, turn: () => "{a}'s turn is over", join: e => `{a} joins the fight${e.w ? ' ' + e.w : ''}`,
-  roll: e => `${e.a ? '{a} rolls ' : 'Roll: '}${e.w || ''}`, call: e => e.t ? `The DM ${e.w} {t}` : `The DM ${e.w || 'decides'}`, xp: () => 'The party earns XP',
+  roll: e => `${e.a ? '{a} rolls ' : 'Roll: '}${e.w || ''}`, call: e => e.t ? `The DM ${e.w} {t}` : `The DM ${e.w || 'decides'}`, xp: e => e.w || 'The party earns XP',
 };
 /** The line in parts: strings, and {key} where a name goes. */
 export const lineParts = e => (PHRASE[e.k] || (x => `${x.a ? String(x.w).startsWith(':') ? '{a}' : '{a} ' : ''}${x.w || ''}`))(e).split(/(\{a\}|\{t\})/).filter(Boolean).map(p => p === '{a}' ? {key: e.a} : p === '{t}' ? {key: e.t} : p);

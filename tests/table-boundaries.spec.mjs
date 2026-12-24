@@ -22,7 +22,7 @@ function busy() {
 // what a field does when the next fight starts, and when the party leaves for another map: 'new' = starts empty, 'keep' = goes along
 const POLICY = {
   use: ['new', 'any'], reacted: ['new', 'any'], oa: ['new', 'new'], pos: ['keep', 'new'], enc: ['new', 'new'], map: ['keep', 'new'], tpl: ['any', 'new'], dying: ['keep', 'new'], elog: ['any', 'new'], events: ['any', 'any'], dlog: ['any', 'new'], exams: ['any', 'new'], tries: ['any', 'new'], npcs: ['any', 'new'],
-  rules: ['keep', 'keep'], cards: ['keep', 'keep'], dm: ['keep', 'keep'], found: ['keep', 'keep'], mode: ['keep', 'keep'], fx: ['keep', 'keep'], hits: ['any', 'any'], feed: ['keep', 'keep'], tokens: ['keep', 'keep'], pool: ['keep', 'keep'], award: ['any', 'any'], fights: ['any', 'any'], combats: ['any', 'any'],
+  rules: ['keep', 'keep'], cards: ['keep', 'keep'], dm: ['keep', 'keep'], found: ['keep', 'keep'], mode: ['keep', 'keep'], fx: ['keep', 'keep'], hits: ['any', 'any'], feed: ['keep', 'keep'], tokens: ['keep', 'keep'], pool: ['keep', 'keep'], award: ['any', 'any'], fights: ['any', 'any'], combats: ['any', 'any'], trail: ['keep', 'any'],
   bodies: ['keep', 'new'], loot: ['keep', 'any'], proj: ['any', 'any'], projV: ['any', 'any'], reqs: ['any', 'any'], claims: ['any', 'any'], released: ['any', 'any'], dreq: ['any', 'any'], rest: ['any', 'any'], clock: ['any', 'keep'], vote: ['any', 'any'], halt: ['any', 'any'], hands: ['any', 'any'], quiet: ['any', 'any'], restored: ['any', 'any'],
   walks: ['any', 'any'], strikes: ['any', 'any'],   // PD-455: only for drawing; a device plays each once
   allow: ['keep', 'keep'], decl: ['new', 'new'], res: ['new', 'new'],

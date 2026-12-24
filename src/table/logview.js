@@ -26,7 +26,7 @@ function arrived(t, g) {
     const due = wait.due.get(e.id); prev = Math.max(prev, due); if (due <= now) return true;
     next = next ? Math.min(next, due) : due; return false;
   });
-  clearTimeout(wait.timer); if (next) wait.timer = setTimeout(() => { try { t.emit('state'); } catch {} }, Math.ceil(next - now) + 20);
+  hear(out, first); clearTimeout(wait.timer); if (next) wait.timer = setTimeout(() => { try { t.emit('state'); } catch {} }, Math.ceil(next - now) + 20);
   return out;
 }
 
@@ -54,11 +54,26 @@ export function logBox({ t, g, $ }) {
 
 /* The full log: every event kept, moves included, with its dice; the DM also reads their own part. It is the "What happened" sheet (PD-460). */
 export const openLog = (t, $, id) => openSheet('log', id);
+/* What this device has heard, longer than the table keeps it (events.js, the last 60); gone with the page. */
+const HEARD = 400, heard = new Map();
+function hear(all, first) { if (first) heard.clear(); for (const e of all) heard.set(e.id, e); while (heard.size > HEARD) heard.delete(heard.keys().next().value); }
+/* While it is open the list stands still (owner, 2026-12-23: it jumped under the reader): what happens meanwhile is counted in the bar on top, and a tap brings it. */
+let read = { node: null };
 export function fullLog(t, $, id) {
+  const room = String((t.meta && t.meta.roomId) || ''), all = arrived(t, t.view().game).length ? [...heard.values()] : [];
+  if (!(read.node && read.node.isConnected && read.id === id && read.room === room)) {
+    const list = $('div', { class: 'tlfull' }), more = $('button', { type: 'button', class: 'tlmore', onclick: () => { fill(); const b = read.node.closest('.sbody'); if (b) b.scrollTop = 0; } }), node = $('div', {}, $('div', { class: 'tlbar' }, $('span', { class: 'muted' }, 'Newest first'), more), list);
+    const fill = () => { const l = [...heard.values()]; read.last = l.length ? l.at(-1).id : ''; more.hidden = true; list.replaceChildren(...fullLines(t, $, id, l)); };
+    read = { node, id, room, more }; fill();
+  }
+  const at = all.findIndex(e => e.id === read.last), n = all.length - 1 - at; read.more.hidden = !n; const say = `${n} new ↑`; if (n && read.more.textContent !== say) read.more.textContent = say;
+  return read.node;
+}
+function fullLines(t, $, id, list) {
   const v = t.view(), g = v.game, mine = v.me === (g.dm || v.host) ? dmNotes(t) : {};
-  const els = lines($, g, (g.events || []).slice().reverse(), (e, cls) => [$('div', { class: 'tlone' + (e.id === id ? ' on' : ''), 'data-full': e.id }, lineEl($, g, e, { cls: cls + (e.gone ? ' gone' : ''), tag: 'div' }),
+  const els = lines($, g, list.slice().reverse(), (e, cls) => [$('div', { class: 'tlone' + (e.id === id ? ' on' : ''), 'data-full': e.id }, lineEl($, g, e, { cls: cls + (e.gone ? ' gone' : ''), tag: 'div' }),
     e.x ? $('div', { class: 'tldice' }, e.x) : null, mine[e.id] ? $('div', { class: 'tlyou' }, $('b', {}, 'Only you: '), mine[e.id]) : null)]);
-  return $('div', { class: 'tlfull' }, ...(els.length ? els : [$('p', { class: 'muted' }, 'Nothing has happened yet.')]));
+  return els.length ? els : [$('p', { class: 'muted' }, 'Nothing has happened yet.')];
 }
 
 export const LOG_CSS = `
@@ -83,6 +98,7 @@ export const LOG_CSS = `
 #tabledrawer .now1.new .ev{animation:tlarrive .3s ease-out}@keyframes tlarrive{from{background:#ffffff26;transform:translateY(-8px)}}
 @media (prefers-reduced-motion:reduce){#tabledrawer .now1.new .ev{animation:none}}
 #tabledrawer .rd{display:flex;align-items:center;gap:8px;height:20px;font-size:14px;line-height:20px;color:var(--gt-mut)}#tabledrawer .rd::before,#tabledrawer .rd::after{content:'';flex:1;height:1px;background:#4a5262}
+#tabledrawer .tlbar{position:sticky;top:-2px;z-index:1;display:flex;align-items:center;justify-content:space-between;height:44px;background:var(--gt-card);border-bottom:1px solid var(--gt-line)}#tabledrawer .home .tlmore{min-height:40px;min-width:88px;border-radius:20px;border:1px solid #c8963c;background:#4a390f;color:inherit;font-size:15px}
 #tabledrawer .tlone{padding:2px 0}#tabledrawer .tlone.on{background:#ffd16618}#tabledrawer .tlone .ev{cursor:auto}#tabledrawer .tlone .ev .tx{white-space:normal}
 #tabledrawer .tldice,#tabledrawer .tlyou{margin:0 0 2px 38px;font-size:14px;line-height:1.35;color:var(--gt-mut);overflow-wrap:anywhere}#tabledrawer .tlyou{color:#ffd166}
 /* with room to spare (a desktop, a tall phone out of a fight) each line has its dice in words under it, and long names are not cut */

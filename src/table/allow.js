@@ -23,6 +23,7 @@ export const HEALS = {sign: 'a plus sign, no number', number: 'the number', none
 /** House rules on what the books leave open (owner, 2026-12-23: decide, and let the table change it): who shares the XP, whether players see the number that breaks a grapple, and whether they see what monsters roll. */
 export const HOUSE = {
   xp: {name: 'XP of a fight goes to', opts: {living: 'the living', all: 'everyone, the dead too'}},
+  mile: {name: 'Levels for scenes survived', opts: {on: '5 scenes, then 1 more each level', off: 'no, XP only'}},
   esc: {name: 'The number to escape a grapple', opts: {hide: 'only I see it', show: 'players see it'}},
   peek: {name: 'Whoever hides and steps into view', opts: {once: 'is seen at once', turn: 'stays unseen until the turn ends'}},
   flank: {name: 'Flanking: two on opposite sides of a foe', opts: {off: 'gives nothing', adv: 'gives advantage in melee'}},   // an optional rule of 5e, for both sides alike

@@ -2,6 +2,8 @@
 import { undoPoint } from './undo.js';
 import { host } from './host.js';
 import { share, sharers, XP_MAX } from './xp.js';
+import { xpGain } from './trail.js';
+import { levelUpReady, levelOf, scoreOf, SHEETS } from '../characters.js';
 
 const baseName = n => String(n).replace(/\s+\d+$/, '');   // pack copies are "Goblin 1", "Goblin 2"
 /** The XP of the fight's foes from the monster records: {total, unknown: [names with no known XP, counted as 0]}. */
@@ -30,6 +32,18 @@ export function renderXp({ table: t, g, isDM, $ }) {
     $('div', { class: 'row' }, $('button', { class: 'primary', onclick: award }, 'Award XP'), $('button', { class: 'small', onclick: () => { if (sure !== w.id) { sure = w.id; t.emit('state'); return; } sure = ''; t.submit('g/award', { id: w.id, dismiss: true }); } }, sure === w.id ? 'Give no XP?' : 'Dismiss')));
 }
 
+/** An XP entry onto the sheet on this device, and saved. */
+export function takeXp(pd, f) { const cid = String(f.key).slice(2); try { const n = xpGain(f, pd.charOps.find(cid)); if (n > 0) pd.charOps.addXp(cid, n); pd.save(); } catch {} }
+/** In "Full auto" the bots take their levels themselves, between fights: average HP, and an increase goes to the best score that is below 20. New spells are left for a person to choose. */
+export function tickLevels(t, g, pd) {
+  if (!pd || !pd.charOps || !g.map || !g.enc || g.enc.phase !== 'free') return;
+  for (const c of Object.values(g.cards || {})) {
+    const ch = !c.away && c.seat && c.bot && !(g.dying || {})['c:' + c.card.cid] && pd.charOps.find(c.card.cid); if (!ch || !levelUpReady(ch)) continue;
+    const sh = SHEETS[ch.system || '5e'], best = [...sh.abilities].sort((a, b) => scoreOf(ch, b) - scoreOf(ch, a)), a = best.find(k => scoreOf(ch, k) <= 18), asi = sh.asiLevels.includes(levelOf(ch) + 1) && a ? { [a]: 2 } : null;
+    const r = pd.charOps.levelUp(ch.id, null, asi); if (r.ok) { pd.save(); t.submit('g/elog', { text: `${ch.name} reaches level ${r.level}.`, ev: { k: 'up', t: 'c:' + ch.id, w: `reaches level ${r.level}` } }); }
+  }
+}
+
 /** Characters this device holds without a person tapping (seats on the DM device, a bot-played character on its own device) take their prompts at once. The op goes first: only an accepted op applies, so nothing lands twice. */
 export function tickFx(t, g, me, isDM, pd) {
   if (!pd || !pd.charOps || typeof pd.charOps.list !== 'function') return;
@@ -38,7 +52,7 @@ export function tickFx(t, g, me, isDM, pd) {
     if (f.kind !== 'xp') continue;
     const cid = String(f.key).slice(2), en = Object.values(g.cards).find(c => !c.away && c.card.cid === cid);
     if (!en || !mine.has(cid) || !((en.seat && isDM) || (en.bot && g.cards[me] === en))) continue;
-    if (t.submit('g/fxdone', { id: f.id })) { try { pd.charOps.addXp(cid, f.n); pd.save(); } catch {} t.emit('state'); }   // PD-465: drawn again with the XP on the sheet: Wrap up offers the level
+    if (t.submit('g/fxdone', { id: f.id })) { takeXp(pd, f); t.emit('state'); }   // PD-465: drawn again with the XP on the sheet: Wrap up offers the level
   }
 }
 
