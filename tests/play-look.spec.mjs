@@ -31,7 +31,7 @@ test('the start screen: each choice asks for what it needs, once; a game with fr
   await page.setViewportSize({ width: 390, height: 700 }); await page.goto(PLAY); await ready(page);
   const name = await page.evaluate(async () => (await import('./src/game/boot.js')).GAME_NAME);
   expect(await page.title()).toBe(name); await expect(start(page).locator('h1')).toHaveText(name);
-  await expect(start(page).getByRole('button')).toHaveText([/New game/, /Join a game/, /Characters/]);
+  await expect(start(page).getByRole('button')).toHaveText([/New game/, /Join a game/, /Characters/, 'Credits']);
   await expect(page.locator('#tabledrawer input[placeholder="Your name"]')).toBeHidden();   // no second Table box under the menu
   await expect(page.locator('#tabledrawer .lanbox')).toBeHidden();
   await page.evaluate(() => document.fonts.ready); expect(await page.evaluate(() => document.fonts.check('600 40px "Grenze Gotisch"'))).toBe(true);

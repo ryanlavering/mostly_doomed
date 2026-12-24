@@ -2,6 +2,7 @@
 import { el, button, icon, iconed } from './icons.js';
 import { startPicture } from './mapart.js';
 import { charCard } from './charcard.js';
+import { PACK_SRD51 } from '../pack-srd51.js';
 
 /** `api` (from the pane): {back(), flow, join(), lan: {needed, hint, get(), set(v)}}. Returns {el, menu, sync({table, drawer, on}), who(), newGame()}. */
 export function makeStart({ name, characters }) {
@@ -71,12 +72,20 @@ export function makeStart({ name, characters }) {
       }
       const on = button('gold', 'Continue', then); on.dataset.kept = ''; body.append(on);
     }
+    /* the licence of the rules asks for these words where people can read them, and for no other mention of their publisher (MD-43; NOTICE.md has the same) */
+    function credits() {
+      const body = screen('Credits', ''), part = (title, ...lines) => { body.append(el('h2', '', title)); for (const x of lines) { const p = el('p'); for (const bit of x.split(/(https:\/\/\S+[\w/])/)) { if (!bit.startsWith('https://')) { p.append(bit); continue; } const a = el('a', '', bit); a.href = bit; a.target = '_blank'; a.rel = 'noopener'; p.append(a); } body.append(p); } };
+      part('Rules', PACK_SRD51.license.attribution, 'It has been arranged for this game.');
+      part('Lettering', 'Grenze Gotisch, under the SIL Open Font License 1.1.');
+      part('Libraries', 'Trystero and qrcode-generator, both under the MIT licence.');
+    }
     const newGame = () => { const info = flow.game(); if (info && !info.setting) ending(false, () => who()); else who(); };
     const join = () => { const go = async () => { close(); await flow.end(); api.join(); }; if (flow.game()) ending(true, go); else go(); };
 
     menu.append(contbox, choice('New game', 'Choose who plays, the party and the place', 'plus', newGame), choice('Join a game', 'Paste or scan an invite', 'door', join),
       choice('Characters', '', 'book', characters, 'wide'));
-    stack.append(el('h1', 'gothic', name), menu); root.append(hero, stack);
+    const about = button('creditlink', 'Credits', credits); about.dataset.start = 'Credits';
+    stack.append(el('h1', 'gothic', name), menu, about); root.append(hero, stack);
 
     /* the game's name over the map on a desktop: the way back to this screen */
     const brand = button('hbrand', null, () => api.back()); brand.setAttribute('aria-label', `${name}: back to the start screen`); brand.append(el('b', 'gothic', name), el('span'));
