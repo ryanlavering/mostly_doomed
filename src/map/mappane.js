@@ -123,8 +123,8 @@ export function loadMapRecord(t, r) { const mm = r && decode(r.enc); if (!mm) re
 export function lightAt(t, viewers) { if (!st.local) st.local = loadLocal(t); const m = st.local; if (!m) return; const now = seenByAll(m, viewers, { radius: seesOn(m), secret: new Set(m.secret || []) }); m.unrevealed = (m.unrevealed || []).filter(c => !now.has(c)); saveLocal(t, m); }
 /** The ways of this map, as the DM's record has them. */
 export function setEntries(t, entries) { if (!st.local) st.local = loadLocal(t); if (st.local) { st.local.entries = entries; saveLocal(t, st.local); } }
-/** A place the party comes back to, as it was left (journey.js): doors, light, what is hidden there; the name and the hour are today's. */
-export function reopenMap(t, local, { label, mood }) { putRawLocal(t, JSON.stringify({ ...local, label, ...(mood ? { mood } : {}) })); st.local = loadLocal(t); return !!st.local; }
+/** A place the party comes back to, as it was left (journey.js): doors, light, what is hidden there; the name and the hour are today's. What sight had shown stays known (losSeen: only while a scene is being set up). */
+export function reopenMap(t, local, { label, mood }) { putRawLocal(t, JSON.stringify({ ...local, losSeen: [], label, ...(mood ? { mood } : {}) })); st.local = loadLocal(t); return !!st.local; }
 /** PD-346: the DM's device settles door requests against the real map (open, close, unlock, search), then the next poll republishes the new state. */
 export function resolveDoors(t, g, rng = Math.random) {
   if (!g.dreq || !g.dreq.length || isEditing(t)) return 0;
@@ -202,6 +202,8 @@ export function hideInScene(t, { monsters = [], loot = [] }) {
 }
 /** The enemies leave the place, those nobody has seen too (over.js). */
 export function leaveHidden(t) { if (!st.local) st.local = loadLocal(t); const m = st.local; if (!m) return; m.staged = Object.fromEntries(Object.entries(m.staged || {}).filter(([k]) => k[0] !== 'm')); m.hiddenRows = []; delete m.lurk; st.hint = ''; saveLocal(t, m); }
+/** Take a thing still hidden out of the DM's scene. */
+export function dropHiddenLoot(t, id) { if (!st.local) st.local = loadLocal(t); const m = st.local; if (!m) return; m.loot = (m.loot || []).filter(l => l.id !== id); saveLocal(t, m); }
 /** Scene setup: how a captive still hidden in the DM's scene is found. */
 export function setHiddenCaptive(t, id, state) { if (!st.local) st.local = loadLocal(t); const m = st.local; if (!m) return; m.loot = (m.loot || []).map(l => l.id === id && l.kind === 'npc' ? { ...l, ...(foundAs(l, state) || {}) } : l); saveLocal(t, m); }
 /** Populate again starts over: forget the hidden auto monsters, the monsters an earlier Populate already revealed (sight reveals are provisional while designing) and the generated reward and captive; returns the monster names removed (their tracker rows go too). */
@@ -249,7 +251,8 @@ export function revealDue(t, g) {
     }
     for (const l of g.loot || []) if ((l.id === 'reward' || l.id === 'captive') && !shown(l.x, l.y)) { t.submit('g/unloot', { id: l.id }); m.loot = [...(m.loot || []), l]; n++; }
   }
-  const left = []; for (const l of m.loot || []) { if (shown(l.x, l.y)) { t.submit('g/loot', l); n++; } else left.push(l); } m.loot = left;
+  const left = []; for (const { moved, ...l } of m.loot || []) { if (moved && (!g.enc || (sees && !sees(l.x, l.y, 1)))) { left.push({ ...l, moved }); continue; }   // MD-31: new in a place whose map is known: it shows when somebody sees it
+    if (shown(l.x, l.y)) { t.submit('g/loot', l); n++; } else left.push(l); } m.loot = left;
   if (n) saveLocal(t, m); return n;
 }
 /** What the party sees now, as a test on a footprint; null when reveal by sight is off or nobody is on the map. */

@@ -10,7 +10,7 @@ import { hpControl, hpOf, hpBar } from './hppane.js';
 import { healNow, rollDice, entryOf } from './botrun.js';
 import { askCheck } from './triespane.js';
 import { askFirst, offWhy } from './allowpane.js';
-import { toughNow } from './tough.js';
+import { toughNow, toughBelow } from './tough.js';
 import { ruleOf, bodyRule } from './allow.js';
 import { stanceWords, stanceOf } from './stance.js';
 import { TABLE_CONDS, marksOn } from './conds.js';
@@ -23,7 +23,7 @@ import { withIcon } from './classicon.js';
 import { unpopulate, mapMonsters, lurkers } from '../map/mappane.js';
 import { endEncounter, startEncounter } from './snapctl.js';
 import { pickMonsters, place, rewardSpot, rewardFor, entrySpots, startSpots, layScene, xpOf, crNum } from '../map/scene.js';
-import { entryFor, poolFor, landBound } from '../map/scenetables.js';
+import { entryFor, tableOf, poolFor, landBound } from '../map/scenetables.js';
 import { setHiddenCaptive, hideInScene, loadMapRecord, reopenMap, lightAt, sightOn, setSight, darken, loadLocal, enterDark, lightWayIn } from '../map/mappane.js';
 import { fits } from '../map/path.js';
 import { SAMPLES, CATEGORIES, sampleExport } from '../map/samples.js';
@@ -57,17 +57,19 @@ const SIZE = {Tiny: 1, Small: 1, Medium: 1, Large: 2, Huge: 3, Gargantuan: 4};
 /** Fill the scene (DM): monsters sized to the party on plain floor away from the party, tracker rows for them, a reward in the far room. Returns a note for the DM. */
 /** The DM's own map: what is under the fog, with secret doors as walls. null when this device has none. */
 const realMap = t => { const m = loadLocal(t); return m && { ...m, cells: m.cells.map((c, i) => (m.secret || []).includes((i % m.w) + ',' + Math.floor(i / m.w)) ? 's' : c) }; };
+const BUSY = ['ambush', 'nest', 'two-groups'].map(id => 1 + tableOf('trouble').list.findIndex(x => x.id === id));   // what is up when new ones have moved in
 const recent = [];   // names picked lately: the next Populate steers away from them
-export function populate(t, g, pd, rng = Math.random, scene = null) {   // scene: the rolls of the scene tables (PD-450)
+export function populate(t, g, pd, rng = Math.random, scene = null, moved = false) {   // moved: into a place the party knows (MD-31): one level easier, a lesser prize, no captive, and the place stays as they left it
+  // scene: the rolls of the scene tables (PD-450)
   const party = Object.keys(g.pos).filter(k => k[0] === 'c'); if (!party.length || !g.map) return 'Place at least one character on the map first.';
-  const levels = Object.values(g.cards).filter(c => !c.away).map(c => Number(c.card.level) || 1), lv = levels.length ? levels : [1];
+  const tough = moved ? toughBelow() : toughNow(), levels = Object.values(g.cards).filter(c => !c.away).map(c => Number(c.card.level) || 1), lv = levels.length ? levels : [1];
   const mid = { x: Math.round(party.reduce((n, k) => n + g.pos[k].x, 0) / party.length), y: Math.round(party.reduce((n, k) => n + g.pos[k].y, 0) / party.length) };
-  const gone = unpopulate(t, g);   // Populate again starts over instead of piling on
+  const gone = moved ? [] : unpopulate(t, g);   // Populate again starts over instead of piling on
   const real = realMap(t), map = real && real.w === g.map.w && real.h === g.map.h ? real : g.map;   // the published map hides rock and floor alike under the fog: rewards and monsters landed in rock (run 11 friction 035)
   const start = fits(map, mid.x, mid.y, 1) ? mid : (({ x, y }) => ({ x, y }))(g.pos[party[0]]);   // the middle of a party spread round a corner can be a wall
   { const rows0 = (pd.bag.init && pd.bag.init.rows) || []; if (gone.length && pd.bag.init) pd.bag.init.rows = rows0.filter(r => !gone.some(n => r.name === n)); }
-  const taken = Object.values(g.pos), top = Math.max(...lv) + 1, laid = scene && layScene(map, start, poolFor(pd.monsterPool(), entryFor('place', scene).id, m => xpOf(m.cr) >= 25 && crNum(m.cr) <= top), lv, rng, entryFor('trouble', scene).id, { taken, avoid: recent, tough: toughNow() });
-  const picks = laid ? laid.picks : pickMonsters(pd.monsterPool().filter(landBound), lv, rng, { avoid: recent, share: toughNow() });
+  const taken = Object.values(g.pos), top = Math.max(...lv) + 1, laid = scene && layScene(map, start, poolFor(pd.monsterPool(), entryFor('place', scene).id, m => xpOf(m.cr) >= 25 && crNum(m.cr) <= top), lv, rng, entryFor('trouble', scene).id, { taken, avoid: recent, tough: tough });
+  const picks = laid ? laid.picks : pickMonsters(pd.monsterPool().filter(landBound), lv, rng, { avoid: recent, share: tough });
   const spots = laid ? laid.spots : place(map, picks.map(m => ({ sz: SIZE[m.size] || 1 })), start, rng, { taken, together: true }), counts = {}, rows = [], hidden = [];
   recent.push(...new Set(picks.map(m => m.name))); recent.splice(0, Math.max(0, recent.length - 6));
   const inUse = namesInUse(g, pd.bag.init && pd.bag.init.rows);   // a Goblin 1 the DM placed by hand keeps its name to itself
@@ -77,6 +79,7 @@ export function populate(t, g, pd, rng = Math.random, scene = null) {   // scene
   if (r) loot.push({ id: 'reward', x: r.x, y: r.y, kind: 'loot', label: what });
   const cap = laid ? laid.npc : rng() < 0.5 ? place(map, [{}], start, rng, { taken: used.concat(r ? [r] : []), minFar: 4 })[0] : null;   // sometimes a captive lies unconscious somewhere along the way
   if (cap) { const [nm, fights] = CAPTIVES[Math.floor(rng() * CAPTIVES.length)], as = laid && laid.npc.hurt ? FOUND_AS[1 + Math.floor(rng() * 2)] : FOUND_AS[Math.floor(rng() * FOUND_AS.length)], max = statsOf({ fights }).hp, cur = as[2](max); loot.push({ id: 'captive', x: cap.x, y: cap.y, kind: 'npc', label: `${nm} (${as[1]} captive)`, awake: cur > 0, fights, hp: { cur, max } }); }
+  if (moved) { const had = [...(loadLocal(t).loot || []), ...(g.loot || [])].some(l => l.id === 'reward'); hideInScene(t, { monsters: hidden, loot: r && !had ? [{ id: 'reward', x: r.x, y: r.y, kind: 'loot', label: entryFor('prize', scene).less, moved: true }] : [] }); setSight(true); return ''; }
   hideInScene(t, { monsters: hidden, loot }); setSight(true); darken(t);   // the scene starts dark: the party sees by line of sight
   return `Hid ${rows.length} monster${rows.length === 1 ? '' : 's'} (${Object.entries(counts).map(([n, c]) => c + ' ' + n).join(', ')}); they appear when their cell is revealed.${r ? ` Reward: ${what} at ${r.x},${r.y}, the spot farthest from the party.` : ''}${cap ? ` A captive lies at ${cap.x},${cap.y}.` : ''}`;
 }
@@ -118,7 +121,7 @@ export function tickEntry(t, g) {
   if (e.placed) {   // PD-450: the party stands: hide what the scene holds, and off they go
     if ((e.party.some(k => !g.pos[k]) || (g.rest && g.rest.rows.some(r => r.st === 'ask'))) && Date.now() - e.placed < 4000) return; if (g.rest) t.submit('g/rest', { stop: true });
     state.entering = null; if (!Object.keys(g.pos).some(k => k[0] === 'c')) return;
-    if (e.back) { if (e.back.bodies.length) t.submit('g/bodies', { list: e.back.bodies }); startEncounter(t, t.view().game); if (e.back.quiet) t.submit('g/idle', { done: true }); t.emit('state'); return; }   // nothing new is laid out in a place they know
+    if (e.back) { if (e.back.bodies.length) t.submit('g/bodies', { list: e.back.bodies }); if (e.back.refill) populate(t, g, host(), Math.random, { ...e.scene, trouble: BUSY[Math.floor(Math.random() * BUSY.length)] }, true); startEncounter(t, t.view().game); if (e.back.quiet) t.submit('g/idle', { done: true }); t.emit('state'); return; }   // nothing new is laid out in a place they know
     state.note = populate(t, g, host(), Math.random, e.scene); startEncounter(t, t.view().game); t.emit('state'); return;
   }
   if (g.map.label !== e.label || Object.keys(g.pos).length) return;

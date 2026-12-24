@@ -6,7 +6,7 @@ import { decides, playsItself, waits, askOnward, toldOnward } from './decide.js'
 import { undoPending } from './undo.js';
 import { partyOver } from './over.js';
 import { beginNext } from './scenepane.js';
-import { wantedSides, markEdge } from './journey.js';
+import { wantedSides, waysFrom, markEdge } from './journey.js';
 import { loadLocal } from '../map/mappane.js';
 import { findPath, overlaps } from '../map/path.js';
 import { startSpots } from '../map/scene.js';
@@ -24,6 +24,12 @@ const going = t => { try { return localStorage.getItem(KEY(t)) || ''; } catch { 
 const setGoing = (t, v) => { try { v ? localStorage.setItem(KEY(t), v) : localStorage.removeItem(KEY(t)); } catch {} };
 const AUTO = 'auto|';   // set in front of the key when nobody was asked: such a walk stops when somebody takes a character in hand or wants to decide
 const unasked = (t, g) => playsItself(t) && !Object.values(g.cards || {}).some(c => !c.away && !c.bot);   // a character you play yourself is not walked away
+const TO = /^to:(\w+)\|/;   // likewise: the way somebody picked
+/** The known ways the party can walk to from where it stands. */
+function openWays(t, g) {
+  const l = loadLocal(t) || {}, key = party(g).find(k => !(g.dying && g.dying[k]) && !isOut(g, k)), sideOf = e => wayDir(g.map, (l.entries || []).find(x => x.x === e.x && x.y === e.y) || e);
+  return key ? waysFrom(t).filter(({ dir }) => { const e = wayOut(g.map, g.pos[key], l.entries || [], !!(g.map.mood && g.map.mood.out), [dir]); return e && sideOf(e) === dir; }) : [];
+}
 /** What the party knows of this place: a question is asked once for each. */
 export const placeKey = g => `onward:${(g.map && g.map.label) || ''}:${g.combats | 0}:${knownOf(g)}`;
 const party = g => Object.keys(g.pos || {}).filter(k => k[0] === 'c');
@@ -56,9 +62,9 @@ function done(t, g, now) {
   if (!mem.since) mem.since = now;
   return now - mem.since > (settled(g) && !g.award ? SETTLE_MS : STUCK_MS);
 }
-function walk(t, g, now, rngFor) {
+function walk(t, g, now, rngFor, to = '') {
   if (!mem.plan) {
-    const keys = party(g).filter(k => !(g.dying && g.dying[k]) && !isOut(g, k)), l = loadLocal(t) || {}, exit = keys.length ? wayOut(g.map, g.pos[keys[0]], l.entries || [], !!(g.map.mood && g.map.mood.out), wantedSides(t)) : null;
+    const keys = party(g).filter(k => !(g.dying && g.dying[k]) && !isOut(g, k)), l = loadLocal(t) || {}, exit = keys.length ? wayOut(g.map, g.pos[keys[0]], l.entries || [], !!(g.map.mood && g.map.mood.out), to ? [to] : wantedSides(t)) : null;
     const dir = exit && wayDir(g.map, (l.entries || []).find(e => e.x === exit.x && e.y === exit.y) || exit);
     mem.plan = { exit, dir, spots: exit ? startSpots(g.map, keys, [exit.x, exit.y]) : [], arrive: dir ? OPPOSITE[dir] : null }; mem.at = now; mem.tries = {};
     t.submit('g/elog', { text: `Nothing new here. The party moves on${dir ? ', ' + (dir.length > 1 ? DIR_WORDS[dir] : 'to the ' + DIR_WORDS[dir]) : ''}.` });
@@ -86,10 +92,10 @@ export function tickOnward(t, g, solo, rngFor = null, now = Date.now()) {
   if (on) {
     if (on.startsWith(AUTO) && !unasked(t, g)) { const shut = mem.veil; setGoing(t, ''); mem = fresh(room); if (shut) openVeil(); for (const q of (g.enc && g.enc.queue) || []) if (q.key[0] === 'c') t.submit('g/unqueue', { id: q.id }); return; }   // taken over on the way out: the party stays
     if (g.halt || waits(t) || undoPending()) return;
-    if ((on.startsWith(AUTO) ? on.slice(AUTO.length) : on) !== key || !g.enc || g.enc.phase !== 'free' || g.enc.defeat) { setGoing(t, ''); mem = fresh(room); return; }   // something new on the way out: that comes first
-    return walk(t, g, now, rngFor);
+    const to = (on.match(TO) || [])[1] || ''; if ((on.startsWith(AUTO) ? on.slice(AUTO.length) : on.replace(TO, '')) !== key || !g.enc || g.enc.phase !== 'free' || g.enc.defeat) { setGoing(t, ''); mem = fresh(room); return; }   // something new on the way out: that comes first
+    return walk(t, g, now, rngFor, to);
   }
   if (!done(t, g, now) || waits(t)) return;
-  if (decides(t)) return askOnward(t, key, party(g)[0]);
+  if (decides(t)) return askOnward(t, key, party(g)[0], openWays(t, g));
   if (unasked(t, g)) setGoing(t, AUTO + key);
 }

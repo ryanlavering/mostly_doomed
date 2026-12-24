@@ -4,6 +4,7 @@ title: 'Maps flow into one another: a journey, not a list of scenes'
 status: In Progress
 assignee: []
 created_date: '2026-12-24T07:00:00Z'
+updated_date: '2026-12-24T18:41:00Z'
 labels:
   - maps
 dependencies:
@@ -47,3 +48,9 @@ Builds on MD-4, which gives each way a direction and matches the side of arrival
 
 In progress since 2026-12-24 with the world map (MD-30). Plan and stages: docs/design/world.md. Stage 1 (the model, world.spec) is in.
 <!-- SECTION:DESCRIPTION:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-24: stages 1-4 of docs/design/world.md built: 2-4 ways per map, places kept as left, Full auto walks to ways nobody has taken, Big moments asks which way, the world map (MD-30). Left: the scene card's Way on row, handing the world to another DM.
+<!-- SECTION:NOTES:END -->

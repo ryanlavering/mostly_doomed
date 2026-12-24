@@ -2,6 +2,7 @@
    Kept under md.table.world.<room>: the world, and `recs`: {place id: {local: the DM's record of its map, rows: its monsters in the tracker, bodies, quiet}}. Nothing of it is sent; what everybody may see of it goes out on its own (stage 4). */
 import { host } from './host.js';
 import { settled } from './encounter.js';
+import { houseRule } from './allow.js';
 import { publicPlace, addPlace, emptyWorld, farSpot, landFor, nodeAt, openWay, past, stepFrom, toUnknown, walked, waysOf } from '../map/world.js';
 import { arriveBy, cleanEntries, DIR_WORDS, OPPOSITE, wayDir } from '../map/entries.js';
 import { decode } from '../map/grid.js';
@@ -36,11 +37,25 @@ export function wantedSides(t) {
   const known = x => knownWays(x, unseenOf(w, x.id, local, n.id)), path = toUnknown(w, n.id, known); if (!path) return [];
   return path.length ? [path[0]] : known(n).map(x => x.dir).filter(d => !n.taken.includes(d) && !past(w, n.id, d).node);
 }
+/** The ways out the party knows of here, for the question which way to go: [{dir, to: the kind of place, when they have been that way}]. */
+export function waysFrom(t) {
+  const w = loadWorld(t), local = loadLocal(t), n = hereIn(w, local); if (!n) return [];
+  return knownWays(n, unseenOf(w, n.id, local, n.id)).map(({ dir }) => { const to = n.taken.includes(dir) && past(w, n.id, dir).node; return { dir, to: to ? (PLACES.find(p => p.id === to.place) || {}).name || to.name : '' }; });
+}
 /** What lies past the side `dir` of the place the party is in: {from, dir, node} (been there), {from, dir, places} to choose from, or null: a journey, anywhere. */
 export function nextBy(t, dir) {
   const w = loadWorld(t), n = dir && hereIn(w, loadLocal(t)); if (!n) return null;
   const p = past(w, n.id, dir); return p.node ? w.recs[p.node.id] ? { from: n.id, dir, node: p.node } : { from: n.id, dir, places: [p.node.place], again: p.node.id } : { from: n.id, dir, places: p.places };
 }
+let counted = '';
+/** MD-31: a long rest somebody has taken is counted once; a place remembers how many there had been when the party left it. */
+export function noteRest(t, g) {
+  const r = g.rest; if (!r || r.kind !== 'long' || counted === r.id || !r.rows.some(x => x.st === 'taken')) return; counted = r.id;
+  const w = loadWorld(t); if (!w.key || w.rested === r.id) return; w.rested = r.id; w.longs = (w.longs | 0) + 1; keep(t, w);
+}
+const REFILL = { half: 0.5, always: 1, never: 0 };
+/** Have new monsters moved into a place the party comes back to? (owner, 2026-12-24: quiet until a long rest, then half the time). Not where some of the old ones are still about. `resting`: the long rest on the way there. */
+export const movedIn = (rec, longs, resting, rule, rng = Math.random) => !Object.keys((rec.local || {}).staged || {}).some(k => k[0] === 'm') && ((longs | 0) > (rec.longs | 0) || resting) && rng() < REFILL[rule];
 /** Before the party leaves: this place as it is now. Monsters still about hide where they stood, a prize in the open lies there again, bodies stay. */
 export function leavePlace(t, g) {
   const w = loadWorld(t), n = hereIn(w, loadLocal(t)); if (!n || !g.map) return;
@@ -49,7 +64,7 @@ export function leavePlace(t, g) {
   for (const [k, p] of Object.entries(g.pos)) if (k[0] === 'm' && !down[k]) staged[k] = { x: p.x, y: p.y, sz: p.sz || 1, reach: p.reach || 5, auto: true };
   const loot = [...(r.loot || []), ...(g.loot || []).filter(l => !(r.loot || []).some(x => x.id === l.id))], names = new Set(Object.keys(staged).map(k => k.slice(2))), { lurk: _l, draft: _d, ...rest } = r;
   const mine = new Set(mapMonsters(t, g)), rows = (((pd && pd.bag && pd.bag.init) || {}).rows || []).filter(x => names.has(x.name) && mine.has(x.name));
-  w.recs[n.id] = JSON.parse(JSON.stringify({ local: { ...rest, staged, loot, autoPlaced: [], hiddenRows: [...names] }, rows, bodies: (g.bodies || []).map(({ ask: _a, ...b }) => b), quiet: settled(g) && !names.size && !loot.length, left: Date.now() }));
+  w.recs[n.id] = JSON.parse(JSON.stringify({ local: { ...rest, staged, loot, autoPlaced: [], hiddenRows: [...names] }, rows, bodies: (g.bodies || []).map(({ ask: _a, ...b }) => b), quiet: settled(g) && !names.size && !loot.length, left: Date.now(), longs: w.longs | 0 }));
   w.here = n.id; w.nodes[n.id] = { ...n, ways: waysOf(loadLocal(t), r.entries) }; keep(t, w);
   if (n.w === g.map.w && n.h === g.map.h) t.submit('g/world', { w: w.key, here: n.id, place: publicPlace(w.nodes[n.id], g.map) });   // MD-30: the world map keeps it as the party saw it last
 }
@@ -72,8 +87,8 @@ export function joinPlace(t, rec, place, via = null) {
   keep(t, { ...walked(w, via.from, via.dir, id), recs }); return id;
 }
 /** Back to a place the party knows: {rec, rows, bodies, quiet} with the way they come by first (made now when the two maps only met by growing together), or null when it cannot be entered. */
-export function openPlace(t, via) {
+export function openPlace(t, via, resting = false) {
   const { recs, ...w } = loadWorld(t), id = via.node.id, r = recs[id], m = r && decode(r.local.enc), back = OPPOSITE[via.dir], ways = m && openWay(m, r.local.entries, back), list = ways && arriveBy(m, ways, back); if (!list) return null;
-  r.local.entries = list; const next = { ...w, nodes: { ...w.nodes, [id]: { ...w.nodes[id], ways: waysOf(m, list) } } };
-  keep(t, { ...walked(next, via.from, via.dir, id), recs }); return { rec: r.local, rows: r.rows || [], bodies: r.bodies || [], quiet: !!r.quiet, place: via.node.place };
+  const refill = movedIn(r, w.longs, resting, houseRule(t.view().game, 'refill')); r.local.entries = list; const next = { ...w, nodes: { ...w.nodes, [id]: { ...w.nodes[id], ways: waysOf(m, list) } } };
+  keep(t, { ...walked(next, via.from, via.dir, id), recs }); return { rec: r.local, rows: r.rows || [], bodies: r.bodies || [], quiet: !!r.quiet && !refill, refill, place: via.node.place };
 }

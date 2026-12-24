@@ -10,6 +10,7 @@ import { foeXp } from './xppane.js';
 import { share, sharers } from './xp.js';
 import { undoPoint } from './undo.js';
 import { showToken } from '../map/mappane.js';
+import { DIR_WORDS } from '../map/entries.js';
 import { host } from './host.js';
 import { exploreOn, leftToWrap, levelRows } from './wrap.js';
 import { dueLevel } from './trail.js';
@@ -129,7 +130,7 @@ const push = (t, q) => { const m = use(t); if (asked(m, q.key)) return; m.open.p
 export const askCaptive = (t, id, k) => push(t, { key: 'captive:' + id, kind: 'captive', id, k });
 /** Nothing new here (onward.js): move on? The answer is fetched once by the next tick, so it also works for a question that came through a reload. */
 let goOn = '';
-export const askOnward = (t, key, k) => push(t, { key, kind: 'onward', k });
+export const askOnward = (t, key, k, ways = []) => push(t, { key, kind: 'onward', k, ways });   // ways: journey.js waysFrom()
 export const toldOnward = () => { const v = goOn; goOn = ''; return v; };
 export const leftCaptives = t => decides(t) ? Object.keys(use(t).done).filter(k => k.startsWith('captive:')).map(k => k.slice(8)) : [];
 
@@ -171,7 +172,11 @@ function card(t, g, q) {
       ...(q.seen ? [] : [['Examine', () => { if (!q.seen) { q.seen = examine(t, q) || 'Nothing more to see.'; keep(t); t.emit('state'); } }]]),
       ['Leave', () => answer(t, q)]]]; }
     case 'level': return [`${who} has survived enough for level ${dueLevel(g, q.k.slice(2))}.`, [['Level up', () => answer(t, q, () => host().showSheet(q.k.slice(2), 'levelup')), true], ['Later', () => answer(t, q)]]];
-    case 'onward': return ['Nothing new here. Move on to the next adventure?', [['Move on', () => { goOn = q.key; answer(t, q); }, true], ['Keep exploring', () => answer(t, q, () => t.submit('g/idle', {}))]]];
+    case 'onward': {
+      const ways = q.ways || [], step = v => () => { q.step = v; keep(t); t.emit('state'); }, go = to => () => { goOn = to + q.key; answer(t, q); };
+      if (q.step === 'ways' && ways.length > 1) return ['Which way? A “?” is new ground.', [...ways.map((w, i) => [`${DIR_WORDS[w.dir][0].toUpperCase() + DIR_WORDS[w.dir].slice(1)}: ${w.to || '?'}`, go(`to:${w.dir}|`), i === ways.findIndex(x => !x.to)]), ['‹ Back', step('')]]];
+      return ['Nothing new here. Move on to the next adventure?', [['Move on', go(''), true], ...(ways.length > 1 ? [['Which way…', step('ways')]] : []), ['Keep exploring', () => answer(t, q, () => t.submit('g/idle', {}))]]];
+    }
     case 'fight': {
       if (q.step === 'after') return [`The fight is over. ${hurtWords(g)}`, [
         ['Rest', () => answer(t, q, () => { undoPoint(t, 'rest', 'short rest'); t.submit('g/rest', { kind: 'short' }); }), true], ...(leftToWrap(g) ? [['Wrap up', () => answer(t, q, () => openSheet('wrap'))]] : []),   // PD-465

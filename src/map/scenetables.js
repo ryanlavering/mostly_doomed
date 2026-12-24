@@ -42,10 +42,10 @@ export const TROUBLES = [
   {id: 'race', name: 'Race for the prize', words: 'Others are after PRIZE too.'}, {id: 'wounded', name: 'Wounded survivor', words: 'A survivor lies near the way in.'},
   {id: 'two-groups', name: 'Two groups', words: 'Two groups are about.'}, {id: 'quiet', name: 'Quiet', words: 'Nothing stirs, at first.'},
 ];
-export const PRIZES = [
-  {id: 'coins', name: 'Strongbox, 40 gp', the: 'a strongbox', loot: 'a pouch of 40 gp'}, {id: 'potion', name: 'Healing potion', the: 'a small flask', loot: 'a potion of healing'},
-  {id: 'dagger', name: 'Silvered dagger', the: 'a silvered dagger', loot: 'a silvered dagger'}, {id: 'scroll', name: 'Scroll of Shield', the: 'a sealed scroll', loot: 'a scroll of Shield'},
-  {id: 'cup', name: 'Jeweled cup, 100 gp', the: 'a jeweled cup', loot: 'a jeweled cup worth 100 gp'}, {id: 'potions', name: 'Two healing potions', the: 'a padded case', loot: '2 potions of healing'},
+export const PRIZES = [   // less: what lies there when new monsters have moved into a place already cleared (owner, 2026-12-24)
+  {id: 'coins', name: 'Strongbox, 40 gp', the: 'a strongbox', loot: 'a pouch of 40 gp', less: 'a pouch of 20 gp'}, {id: 'potion', name: 'Healing potion', the: 'a small flask', loot: 'a potion of healing', less: 'a pouch of 15 gp'},
+  {id: 'dagger', name: 'Silvered dagger', the: 'a silvered dagger', loot: 'a silvered dagger', less: 'a dagger'}, {id: 'scroll', name: 'Scroll of Shield', the: 'a sealed scroll', loot: 'a scroll of Shield', less: 'a pouch of 15 gp'},
+  {id: 'cup', name: 'Jeweled cup, 100 gp', the: 'a jeweled cup', loot: 'a jeweled cup worth 100 gp', less: 'a silver cup worth 40 gp'}, {id: 'potions', name: 'Two healing potions', the: 'a padded case', loot: '2 potions of healing', less: 'a potion of healing'},
 ];
 /** The rows of the card, in order: the die has as many sides as the table has entries (Time has one more, Morning; Place two, Cellar and Upper floor). */
 export const TABLES = [

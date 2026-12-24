@@ -50,7 +50,7 @@ export function restFor(g, pd) {
 /** The party moves on by itself (onward.js): new rolls, the danger as it was set, a rest, and in. */
 export function beginNext(t, g, rngFor = null, arrive = null) {   // arrive: the way in must lead back there (entries.js)
   const by = arrive && nextBy(t, OPPOSITE[arrive]); let rest = restFor(g, host()), back = null;
-  if (by && by.node) { leavePlace(t, g); back = openPlace(t, by); if (back && rest.kind === 'short') rest = null; }   // a way through a place they know is no rest
+  if (by && by.node) { leavePlace(t, g); back = openPlace(t, by, rest.kind === 'long'); if (back && rest.kind === 'short') rest = null; }   // a way through a place they know is no rest
   const place = back ? back.place : by && by.places ? by.places[Math.floor(Math.random() * by.places.length)] : '', at = tableOf('place').list.findIndex(p => p.id === place) + 1;
   const r = { ...load(t), ...rollAll(), ...(at ? { place: at } : {}), ...seeded(rngFor), arrive, via: by && !back ? { from: by.from, dir: by.dir, ...(by.again ? { again: by.again } : {}) } : null, ...(g.clock ? { time: timeNo(after(g.clock, rest ? rest.kind : '')) } : {}) }; keep(t, r); const ok = beginScene(t, g, r, rngFor ? rngFor(r) : Math.random, rest || false, back); t.emit('state'); return ok;
 }

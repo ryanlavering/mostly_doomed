@@ -1,6 +1,7 @@
 // MD-5: the party walks from place to place in one world: what lies past a way makes sense, and a place they come back to is as they left it (docs/design/world.md).
 import { test, expect } from './helpers/app.mjs';
 import { randomIntoParty, until, justMe } from './helpers/table.mjs';
+import { movedIn } from '../src/table/journey.js';
 import { beyond, stepFrom } from '../src/map/world.js';
 import { wayOut } from '../src/table/onward.js';
 import { makeMap } from '../src/map/grid.js';
@@ -67,4 +68,33 @@ test('Full auto rests between two places without a card; a mine does not climb f
   const sides = await page.evaluate(async () => { const J = await import('/src/table/journey.js'), { makeMap, encode } = await import('/src/map/grid.js'), t = { meta: { roomId: 'climb' } }, out = [];
     const rec = () => ({ enc: encode(makeMap(10, 10)), name: 'Mine', entries: [{ x: 1, y: 1, name: 'Down', dir: 'down' }, { x: 8, y: 8, name: 'Up', dir: 'up' }, { x: 9, y: 5, name: 'East', dir: 'e' }] }); let id = J.joinPlace(t, rec(), 'mine'); for (let i = 0; i < 2; i++) { const r = rec(); id = J.joinPlace(t, r, 'mine', { from: id, dir: 'up' }); out.push([J.loadWorld(t).nodes[id].at[2], r.entries.map(e => e.dir)]); } return out; });
   expect(sides).toEqual([[1, ['down', 'up', 'e']], [2, ['down', 'e']]]);
+});
+test('Big moments: which way is the party\'s to say, and a way they came by has its name', async ({ app, page }) => {
+  test.setTimeout(150000); await table(app, page); await page.evaluate(() => { for (const c of Object.values(window.__pdTable.view().game.cards)) window.__pdTable.submit('g/autoplay', { cid: c.card.cid, on: true }); window.__pdTable.submit('g/mode', { pace: 'ludicrous' }); });
+  await go(page, { place: 'forest' }); const dir = (await world(page)).nodes.p1.ways[1].dir; await go(page, { dir }); const back = { n: 's', s: 'n', e: 'w', w: 'e', up: 'down', down: 'up' }[dir], word = { n: 'North', s: 'South', e: 'East', w: 'West', up: 'Up', down: 'Down' }[back];
+  // nothing in it, everything seen, and quiet: the question comes at once
+  await page.evaluate(async back => { const M = await import('/src/map/mappane.js'), t = window.__pdTable, l = M.loadLocal(t); M.reopenMap(t, { ...JSON.parse(M.rawLocal(t)), unrevealed: [], staged: {}, loot: [], hiddenRows: [] }, { label: l.label, mood: t.view().game.map.mood }); for (const k of Object.keys(t.view().game.pos)) if (k[0] === 'm') t.submit('g/unplace', { key: k }); for (const x of t.view().game.loot) t.submit('g/unloot', { id: x.id }); t.submit('g/pause', { on: false }); t.submit('g/idle', { done: true }); }, back);
+  const ask = page.locator('#tabledrawer [data-question] [data-decide="onward"]'); await expect(ask).toBeVisible({ timeout: 60000 }); await ask.getByRole('button', { name: 'Which way…' }).click(); await expect(ask).toContainText('Which way?'); await expect(ask.getByRole('button', { name: `${word}: Forest` })).toBeVisible(); await expect(ask.getByRole('button', { name: /: \?$/ }).first()).toBeVisible();
+  await page.screenshot({ path: 'test-results/shots/which-way-390x700.png' }); expect(await ask.evaluate(q => [...q.querySelectorAll('button')].filter(e => e.offsetHeight < 44 || e.scrollWidth > e.clientWidth + 1).map(e => e.textContent))).toEqual([]);
+  await ask.getByRole('button', { name: '‹ Back' }).click(); await expect(ask.getByRole('button', { name: 'Move on' })).toBeVisible(); await ask.getByRole('button', { name: 'Which way…' }).click(); await ask.getByRole('button', { name: `${word}: Forest` }).click();
+  await expect.poll(async () => (await world(page)).here, { timeout: 60000 }).toBe('p1');
+});
+test('@quick new monsters move in only after a long rest, half the time, and not where old ones are left', () => {
+  const rec = { local: { staged: { 'c:x': {} } }, longs: 2 }, at = (longs, resting, rule, roll) => movedIn(rec, longs, resting, rule, () => roll);
+  expect(at(2, false, 'always', 0)).toBe(false); expect(at(3, false, 'half', 0.49)).toBe(true); expect(at(3, false, 'half', 0.5)).toBe(false); expect(at(2, true, 'half', 0)).toBe(true); expect(at(3, false, 'always', 0.99)).toBe(true); expect(at(3, true, 'never', 0)).toBe(false);
+  expect(movedIn({ ...rec, local: { staged: { 'm:Orc 1': {} } } }, 9, true, 'always', () => 0)).toBe(false); expect(movedIn({ local: {} }, 1, false, 'half', () => 0)).toBe(true);
+});
+test('a long rest, and the tavern has new guests: hidden, on the same map, one level easier, with a lesser prize', async ({ app, page }) => {
+  test.setTimeout(120000); await table(app, page); await page.evaluate(() => window.__pdTable.submit('g/allowset', { refill: 'always' })); await go(page, { place: 'tavern' }); const dir = (await world(page)).nodes.p1.ways[1].dir, back = { n: 's', s: 'n', e: 'w', w: 'e', up: 'down', down: 'up' }[dir];
+  const clear = () => page.evaluate(async () => { const M = await import('/src/map/mappane.js'), t = window.__pdTable, g = t.view().game; M.leaveHidden(t); const l = M.loadLocal(t); for (const x of l.loot) M.dropHiddenLoot(t, x.id); for (const x of g.loot) t.submit('g/unloot', { id: x.id }); for (const k of Object.keys(g.pos)) if (k[0] === 'm') t.submit('g/unplace', { key: k }); });
+  const monsters = async () => page.evaluate(async () => { const l = (await import('/src/map/mappane.js')).loadLocal(window.__pdTable), g = window.__pdTable.view().game; return [...Object.keys(l.staged), ...Object.keys(g.pos)].filter(k => k[0] === 'm').length; });
+  await clear(); const was = await local(page);
+  expect(await page.evaluate(async () => { const M = await import('/src/map/mappane.js'), t = window.__pdTable, l = M.loadLocal(t), r = JSON.parse(M.rawLocal(t)), lit = l.cells.map((_, i) => `${i % l.w},${Math.floor(i / l.w)}`).filter(c => !l.unrevealed.includes(c)); M.reopenMap(t, { ...r, losSeen: lit }, { label: l.label }); return JSON.parse(M.rawLocal(t)).losSeen; })).toEqual([]);   // left before the fight's first look round: a place forgot what had been seen there
+  await go(page, { dir }); await clear(); await go(page, { dir: back }); expect(await monsters()).toBe(0);   // no rest: quiet
+  await go(page, { dir }); await clear(); await page.evaluate(() => { const t = window.__pdTable; t.submit('g/pause', { on: false }); if (t.view().game.enc) t.submit('g/enc', { stop: true }); t.submit('g/rest', { kind: 'long' }); }); await expect.poll(async () => (await world(page)).longs | 0).toBe(1); await page.evaluate(() => { window.__pdTable.submit('g/rest', { stop: true }); window.__pdTable.submit('g/enc', {}); });
+  await go(page, { dir: back }); expect((await world(page)).here).toBe('p1'); expect(await monsters()).toBeGreaterThan(0); const now = await local(page); expect(now.cells).toBe(was.cells); expect(now.unrevealed).toBeLessThanOrEqual(was.unrevealed); const prize = await page.evaluate(async () => { const { PRIZES } = await import('/src/map/scenetables.js'), l = (await import('/src/map/mappane.js')).loadLocal(window.__pdTable), all = [...l.loot, ...window.__pdTable.view().game.loot].filter(x => x.id === 'reward'); return [all.length, PRIZES.some(p => p.less === all[0].label), JSON.stringify(window.__pdTable.view().game.loot).includes('moved')]; }); expect(prize).toEqual([1, true, false]);
+});
+test('@quick a place cleared before is one danger level easier', async () => {
+  const { toughBelow } = await import('../src/table/tough.js'), { TOUGH } = await import('../src/map/scene.js'), { PRIZES } = await import('../src/map/scenetables.js'), ids = Object.keys(TOUGH);
+  ids.slice(1).forEach((id, i) => expect(toughBelow(id), id).toBe(TOUGH[ids[i]])); expect(toughBelow(ids[0])).toBe(TOUGH[ids[0]] / 2); for (const p of PRIZES) { expect(p.less).toBeTruthy(); expect(p.less).not.toBe(p.loot); }
 });

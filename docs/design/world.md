@@ -42,7 +42,7 @@ Opens from a button on the map and from the menu, for everybody. Floors as tabs 
 
 1. The model and its test (done 2026-12-24).
 2. Cellar and upper-floor maps; two to four ways on generated maps (done 2026-12-24).
-3. The world on the DM's device: arriving, leaving, coming back as it was left; Full auto uses it (done 2026-12-24); the Big moments question does not name the ways yet.
+3. The world on the DM's device: arriving, leaving, coming back as it was left; Full auto uses it (done 2026-12-24); in Big moments "Which way…" lists the ways the party can walk to.
 4. The world map: `g.world` (`src/table/worldstate.js`), the viewer (`src/table/worldpane.js`), `tests/table-worldmap.spec.mjs` (done 2026-12-24).
 5. The scene card's "Way on" row; handover; size measured on a phone.
-Later: MD-31. Proposed: a place is quiet until the party has had a long rest since it left; after that new monsters may have moved in, one time in two. **Waits for the owner.**
+6. Old places fill up again (MD-31, done 2026-12-24). Owner: "Yes, quiet until a long rest, then half the time". A place where some of the old monsters are left gets no new ones. New monsters and treasure are one danger level lower (owner, 2026-12-24; below Easy: half of Easy; each prize has a lesser one, and bodies pay by the monster), without a captive. Both are hidden until somebody sees them; nothing tells the players that they are there. House rule: half the time, always, never.

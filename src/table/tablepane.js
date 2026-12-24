@@ -23,6 +23,7 @@ import { renderXp, tickFx, tickAward, tickLevels } from './xppane.js';
 import { tickLoot } from './loot.js';
 import { tickBodies } from './bodies.js';
 import { tickWorld } from './worldpane.js';
+import { noteRest } from './journey.js';
 import { renderRest, renderRestOffer, renderHitDice, tickRest } from './restpane.js';
 import { tickBurst } from './burstpane.js';
 import { deathOf as burstOf, sentence } from './burst.js';
@@ -403,6 +404,7 @@ function tick() {
   if (dm === me) { tickTracker(table, g); tickEntry(table, g); const rk = g.enc && g.enc.phase === 'combat' ? g.enc.round : 0; if (rk && rk !== last.autoRound) { last.autoRound = rk; try { autoSnapshot(table, g); } catch {} } else if (!rk) last.autoRound = 0; }
   if (dm === me) tickPops(table, g, pd()); else forgetPops();
   showDice(table, g, dm === me && !playerViewOn(table)); showPops(table, g, dm === me);
+  if (dm === me) noteRest(table, table.view().game);   // MD-31
   if (dm === me) tickWorld(table, table.view().game);   // MD-30
   if (dm === me) tickBodies(table, table.view().game, pd());   // PD-469: what a searched body held
   if (dm === me && resolveDoors(table, g)) table.emit('state');   // PD-346: doors opened, closed, unlocked or found
