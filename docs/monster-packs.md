@@ -1,6 +1,6 @@
 # Monster packs
 
-You can also make monsters in the game, without a file: start screen, About, "Your monsters" (or "Make a monster" among the map editor's tools). They are kept as a pack with the id `my-monsters`, which can be saved to a file; adding such a file adds its monsters to yours.
+You can also make monsters in the game, without a file: start screen, About, "Your monsters" (or "Make your own" in the map editor's "New monster" list). They are kept as a pack with the id `my-monsters`, which can be saved to a file; adding such a file adds its monsters to yours.
 
 A pack is a JSON file. Add it on the start screen: About, "Add a monster pack". Its monsters turn up in new scenes (by challenge rating and type) and in the map editor. The file stays on that device; only the DM's device needs it.
 

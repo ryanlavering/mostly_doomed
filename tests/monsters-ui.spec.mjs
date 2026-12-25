@@ -51,7 +51,9 @@ test('one made from the map editor is placed, stays the DM\'s secret, and attack
   await createMap(page); await until(b, () => !!window.__pdTable.view().game.map);
   const cv = page.locator('#tabledrawer canvas'), cell = async (x, y) => cv.click(await on(cv, { x: x * 40 + 20, y: y * 40 + 20 }));
   await placeToken(page, 'Thorn'); await cell(1, 1); await done(page);
-  await placeToken(page, null); await page.locator('#tabledrawer [data-make-monster]').scrollIntoViewIfNeeded(); await page.screenshot({ path: SHOTS + 'maptool.png' }); await page.locator('#tabledrawer [data-make-monster]').click(); await box(page).getByRole('button', { name: 'New monster' }).click();
+  await placeToken(page, null); const pick = page.locator('#tabledrawer select[aria-label="New monster"]');
+  await page.setViewportSize({ width: 320, height: 640 }); await pick.scrollIntoViewIfNeeded(); await page.screenshot({ path: SHOTS + 'maptool-320.png' }); await page.setViewportSize({ width: 390, height: 844 });
+  await pick.selectOption({ label: 'Make your own…' }); await box(page).getByRole('button', { name: 'New monster' }).click();
   await field(page, 'name').fill('Ember Hound'); await field(page, 'hp').fill('77'); await field(page, 'ac').fill('19');
   await field(page, 'atk.0.name').fill('Cinder Bite'); await field(page, 'atk.0.toHit').fill('30'); await field(page, 'atk.0.damage').fill('1d4+1'); await field(page, 'atk.0.type').selectOption('fire'); await field(page, 'traits').fill('Smells of smoke.');
   await box(page).locator('[data-save]').click(); await expect(box(page)).toHaveCount(0);

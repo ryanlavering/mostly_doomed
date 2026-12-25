@@ -86,6 +86,7 @@ export async function bgWhisper(t, from, d, dm, me) {
 const lsKey = t => 'md.table.map.' + ((t.meta && t.meta.roomId) || 'x');
 /** Everyone the DM can still put on the board: [key, name], characters first, then the tracker's monsters. */
 const freeTokens = g => [...Object.values(g.cards).filter(c => c.card.cid).map(c => ['c:' + c.card.cid, c.card.name + deadTag(g, 'c:' + c.card.cid)]), ...(((host() && host().bag && host().bag.init && host().bag.init.rows) || []).filter(r => r.kind !== 'pc' && !rowCid(Object.values(g.cards), r)).map(r => ['m:' + r.name, r.name]))].filter(([k]) => !g.pos[k]);
+const MAKE = ' make';   // the choice in the list that opens "Your monsters" (MD-27); no monster's name starts with a space
 const pool = () => { try { return host().monsterPool() || []; } catch { return []; } };
 /** A monster picked from the packs gets its tracker row when it is placed, not before: a pick that is dropped leaves nothing behind (PD-348.33). */
 function rowForNew(key) {
@@ -803,8 +804,7 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = false }
     const isNew = !!st.placeKey && st.placeKey[0] === 'm' && !free.some(([k]) => k === st.placeKey), base = isNew ? st.placeKey.slice(2).replace(/\s+\d+$/, '') : '', groups = byDanger(pool());
     if (isNew) sel.append($('option', { value: st.placeKey, selected: '' }, st.placeKey.slice(2)));
     return [$('div', { class: 'o' }, $('button', pressed('move'), 'Move'), $('button', pressed('remove'), 'Take off'), $('button', { 'aria-pressed': String(!!st.hidden), 'aria-label': 'Place hidden', title: 'Only you see it until it is revealed', onclick: () => { st.hidden = !st.hidden; bar.who = 'place'; redo(); } }, st.hidden ? 'Placed hidden' : 'Placed in view')),
-      $('div', { class: 'o' }, sel, groups.length ? $('select', { 'aria-label': 'New monster', onchange: e => pickNew(e.target.value) }, $('option', { value: '' }, 'New monster…'), ...groups.map(([cr, names]) => $('optgroup', { label: 'CR ' + cr }, ...names.map(n => $('option', Object.assign({ value: n }, n === base ? { selected: '' } : {}), n))))) : null,
-        host().makeMonster ? $('button', { 'data-make-monster': '', onclick: () => Promise.resolve(host().makeMonster()).then(n => { if (n) pickNew(n); else redo(); }) }, 'Make a monster') : null)];
+      $('div', { class: 'o' }, sel, groups.length ? $('select', { 'aria-label': 'New monster', onchange: e => { const v = e.target.value; if (v !== MAKE) return pickNew(v); e.target.value = ''; Promise.resolve(host().makeMonster()).then(n => { if (n) pickNew(n); else redo(); }); } }, $('option', { value: '' }, 'New monster…'), host().makeMonster ? $('option', { value: MAKE }, 'Make your own…') : null, ...groups.map(([cr, names]) => $('optgroup', { label: 'CR ' + cr }, ...names.map(n => $('option', Object.assign({ value: n }, n === base ? { selected: '' } : {}), n))))) : null)];
   }
   const below = [];   // DM rules of play go to the Settings fold (tools), not onto the board
   if (isDM) tools.push($('div', { class: 'row' }, $('select', { 'aria-label': 'Movement mode', onchange: e => t.submit('g/mode', { move: e.target.value }) }, ...[['turn', 'Players move on their turn'], ['any', 'Players move any time'], ['dm', 'Only the DM moves']].map(([v, l]) => $('option', Object.assign({ value: v }, g.mode.move === v ? { selected: '' } : {}), l)))), allowSettings({ t, g, $ }));
