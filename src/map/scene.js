@@ -82,14 +82,25 @@ export function distances(map, start) {
 const CELLS = {Tiny: 1, Small: 1, Medium: 1, Large: 2, Huge: 3, Gargantuan: 4};
 const plain = (map, x, y, sz) => { for (let j = 0; j < sz; j++) for (let i = 0; i < sz; i++) if (!'ou'.includes(kindAt(map, x + i, y + j))) return false; return true; };   // open floor (or fog over it): never walls, doors, water, rough, cover
 
+/** Where a creature of `sz` squares a side can get to when it sets out from about `start`, doors standing open: a Set of cells (its top left corner). null for one square: `distances` says it. */
+export function roams(map, start, sz) {
+  if (sz < 2) return null;
+  const open = {...map, cells: map.cells.map(c => c === 'D' || c === 'L' ? 'O' : c === 'u' ? 'o' : c)}, ok = (x, y) => x >= 0 && y >= 0 && x + sz <= map.w && y + sz <= map.h && fits(open, x, y, sz), seen = new Set(), q = [];
+  const add = (x, y) => { const k = y * map.w + x; if (!seen.has(k) && ok(x, y)) { seen.add(k); q.push([x, y]); } };
+  for (let y = start.y - sz; y <= start.y + 1; y++) for (let x = start.x - sz; x <= start.x + 1; x++) add(x, y);   // next to the start or on it
+  while (q.length) { const [x, y] = q.shift(); for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if ((dx || dy) && (!dx || !dy || (ok(x + dx, y) && ok(x, y + dy)))) add(x + dx, y + dy); }
+  return seen;
+}
 /** Place `things` ({sz}) on plain floor: far from `start` (>= minFar cells), not touching each other; the later a thing, the farther. Returns [{x, y}] aligned with things (null if nowhere). */
 export function place(map, things, start, rng = Math.random, {minFar = 6, maxFar = Infinity, taken = [], near = null, together = false} = {}) {   // near: a spot to gather around instead of the way in (PD-450); together: a pack: the others stand around the first
-  const dist = distances(map, start), used = [...taken], out = [];
+  const dist = distances(map, start), used = [...taken], out = [], big = new Map();   // big: MD-75
   const cells = [...dist.entries()].map(([k, n]) => ({x: k % map.w, y: Math.floor(k / map.w), n})).filter(c => c.n >= minFar && c.n <= maxFar); if (near) { const by = distances(map, near); for (const c of cells) c.n = by.get(c.y * map.w + c.x) ?? 9999; }
   let by = null; for (const t of things) {
     if (together && !by && out[0]) by = distances(map, out[0]);
-    const sz = t.sz || 1, ok = cells.filter(c => plain(map, c.x, c.y, sz) && dist.has(c.y * map.w + c.x) && !used.some(u => Math.abs(u.x - c.x) <= (u.sz || 1) && Math.abs(u.y - c.y) <= (u.sz || 1) || (c.x < u.x + (u.sz || 1) + 1 && u.x < c.x + sz + 1 && c.y < u.y + (u.sz || 1) + 1 && u.y < c.y + sz + 1)));
+    const sz = t.sz || 1; if (!big.has(sz)) big.set(sz, roams(map, start, sz));
+    let ok = cells.filter(c => plain(map, c.x, c.y, sz) && dist.has(c.y * map.w + c.x) && !used.some(u => Math.abs(u.x - c.x) <= (u.sz || 1) && Math.abs(u.y - c.y) <= (u.sz || 1) || (c.x < u.x + (u.sz || 1) + 1 && u.x < c.x + sz + 1 && c.y < u.y + (u.sz || 1) + 1 && u.y < c.y + sz + 1)));
     if (!ok.length) { out.push(null); continue; }
+    if (big.get(sz)) { const free = ok.filter(c => big.get(sz).has(c.y * map.w + c.x) && (!near || c.n <= 7)); if (free.length) ok = free; }   // MD-75: a big one stands where it can come out, if there is such a place; one with a post (the prize, a captive) stays by it
     const far = c => by ? by.get(c.y * map.w + c.x) ?? 9999 : c.n; ok.sort((a, b) => far(a) - far(b));
     const c = ok[Math.min(ok.length - 1, Math.floor(rng() * Math.min(ok.length, by ? 4 : 12)))];   // a random one of the dozen nearest qualifying cells: monsters spread through the map, not all at the far end
     used.push({x: c.x, y: c.y, sz}); out.push({x: c.x, y: c.y});
