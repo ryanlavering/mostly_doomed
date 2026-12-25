@@ -86,7 +86,7 @@ function hpNow(g, k, pd, me, isDM) {
 }
 /** Apply damage to a target: a tracker row (monster) or a bot's own character; a human PC only gets a note. Returns {down, note}. */
 export function hurt(g, k, dmg, pd, t, isDM, crit = false) {
-  if (dmg > 0 && spellsOn(t.view().game, k).turned) t.submit('g/boon', { name: 'turned', on: [k], end: true });   // MD-50: hurt, it comes back to itself
+  if (dmg > 0 && spellsOn(g, k).turned) t.submit('g/boon', { name: 'turned', on: [k], end: true });   // MD-50: hurt, it comes back to itself
   const lying = k[0] === 'c' && g.dying && g.dying[k];
   if (lying && isDM) {   // damage at 0 HP is a failed death save, not lost HP (run 11 friction 019)
     if (lying.st === 'dead' || dmg < 1) return { down: false };
