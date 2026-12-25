@@ -68,6 +68,7 @@ test('two phones: the DM drops out, the other runs the table without seeing anyt
   await createMap(page); await until(page, () => !!window.__pdTable.view().game.map);
   await placeAt(page, 'Zzyzx', 8, 8, { hidden: true }); await placeAt(page, 'Orc', 5, 5);
   await page.evaluate(id => window.__pdTable.submit('g/place', { key: 'c:' + id, x: 1, y: 1 }), rook); await until(b, id => !!window.__pdTable.view().game.pos['c:' + id], rook);
+  await until(b, () => ((window.__pdTable.view().game.proj || {}).rows || []).some(r => r.name === 'Orc'));   // the DM's tracker has reached the table before they go
   const dana = (await view(page)).me, ben = (await view(b)).me;
   expect(await mine(b)).not.toContain('Zzyzx');
   await b.evaluate(() => { window.__pdAwayMs = 1500; });
