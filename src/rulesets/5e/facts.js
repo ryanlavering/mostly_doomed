@@ -1,6 +1,7 @@
 // D&D 5e's answers for cards and the sheet head. Every number comes from the rules' own functions.
 import { powersOf } from './powers.js';
 import { nerveOf } from './nerve.js';
+import { settle } from './settle.js';
 import { SHEETS, levelOf, levelUpReady, xpForNext, deathOf, deathText, speedOf, initiativeBonus, passivePerception, sheetRolls, slotMax, slotsUsed, casterKind, modOf, signed } from '../../characters.js';
 import { acOf, speedBonusOf } from '../../armor.js';
 import { choicesDue } from '../../rules.js';
@@ -62,8 +63,8 @@ function pips(c) {
 }
 function card(c, ref) {
   const tags = [], due = choicesDue(c).length;
-  if (levelUpReady(c)) tags.push({ text: 'Level up', due: true });
-  if (due) tags.push({ text: `${due} choice${due > 1 ? 's' : ''} to make`, due: true });
+  if (levelUpReady(c)) tags.push({ text: 'Level up', due: true, act: 'levelup' });
+  if (due) tags.push({ text: `${due} choice${due > 1 ? 's' : ''} to make`, due: true, act: 'choices' });
   return { identity: identity(levelOf(c), c.species, c.class), facts: facts(c, ref), down: down(c), attack: bestAttack(c, ref), pips: pips(c), conditions: conditions(c), progress: progress(c), tags, note: '' };
 }
 function publicCard(p) {
@@ -92,4 +93,4 @@ function head(c, ref) {
     advice: advice(c, ref),
   };
 }
-export default { powers: powersOf, nerve: nerveOf, known: true, dead: c => deathOf(c).dead, facts, card, publicCard, head };
+export default { powers: powersOf, nerve: nerveOf, settle, known: true, dead: c => deathOf(c).dead, facts, card, publicCard, head };
