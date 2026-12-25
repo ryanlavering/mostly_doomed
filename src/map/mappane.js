@@ -521,7 +521,7 @@ function editScroller(cv, m, redo) {
 export function renderMap({ table: t, view, $, isDM, onChange, preview = null }) {   // MD-56: preview {eyes}: the DM's device draws what a player gets; what a tap does stays the DM's (`boss`)
   syncRoom(t);
   st.onWithheld = onChange;
-  if (isDM && playerViewOn() && view.game.map && !editOf(t)) return renderPlayerView({ table: t, view, $, onChange, render: renderMap, local: st.local || (st.local = loadLocal(t)), sight: !!view.game.enc && sightOn() });   // PD-454
+  if (isDM && playerViewOn(t) && view.game.map && !editOf(t)) return renderPlayerView({ table: t, view, $, onChange, render: renderMap, local: st.local || (st.local = loadLocal(t)), sight: !!view.game.enc && sightOn() });   // PD-454
   /* a stroke in progress must keep its canvas: a re-render (a published map, a poll) replaces the element under the finger, and iOS Safari then stops delivering the touch (owner report: painting locked up Safari) */
   if ((st.painting || st.touching) && st.card && Date.now() - (st.paintTs || 0) < 4000) return st.card;
   st.painting = st.touching = false;   // a gesture that never ended

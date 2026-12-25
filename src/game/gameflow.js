@@ -6,6 +6,7 @@ import { partyOf, fighting, isDM, others, remember, markDead, settle, resetTable
 import { sheet, sheetId, sheetDepth, openSheet, pushSheet, backSheet, homeSheets } from '../table/sheets.js';
 import { keepCharacter } from '../table/party.js';
 import { clearScene } from '../table/scenepane.js';
+import { viewByMode } from '../map/layers.js';
 
 const NEW = 'md.play.newgame';
 const get = () => { try { return sessionStorage.getItem(NEW) === '1'; } catch { return false; } };
@@ -65,6 +66,7 @@ export function makeFlow({ packRef }) {
       if (fresh) { try { localStorage.removeItem('md.table.cid'); } catch {} if (mode === 'solo') await c.startSolo(); else c.startHost(name); }
       await until(() => t.active && view().ready && isDM(view()));
       try { if (mode === 'friends') localStorage.removeItem('md.party.solo.' + t.meta.roomId); else localStorage.setItem('md.party.solo.' + t.meta.roomId, '1'); } catch {}
+      if (mode === 'solo') viewByMode(t.meta.roomId); else try { localStorage.removeItem('md.table.eyes.' + t.meta.roomId); } catch {}   // MD-79
       if (!view().game.rules && t.submit('g/rules', { id: ruleId }) === false) return false;
       set(true); c.setStart(false);
       await until(() => c.drawer.querySelector('[data-home]'));

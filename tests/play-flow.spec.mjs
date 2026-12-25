@@ -263,3 +263,15 @@ test('About: the rules licence in its own words, one tap from the start screen (
   expect(await over(page).locator('a').evaluateAll(l => l.map(a => a.href))).toEqual(['https://dnd.wizards.com/resources/systems-reference-document', 'https://creativecommons.org/licenses/by/4.0/legalcode']);
   await look(page, 'about', '.gflow'); await over(page).getByRole('button', { name: /Back/ }).click(); await expect(over(page)).toHaveCount(0);
 });
+
+test('MD-79 a new Just me game opens in the Party view while it is on Full auto; by hand the DM sees everything; a view once picked stays', async ({ page }) => {
+  await playing(page, '&seed=7'); const word = page.locator('#tabledrawer .hview > span').nth(1), mode = v => page.evaluate(async v => { const { setDecide } = await import('/src/table/decide.js'); setDecide(window.__pdTable, v); window.__pdTable.emit('state'); }, v);
+  await expect(word).toHaveText('Party');
+  for (const [m, w] of [['manual', 'DM'], ['big', 'DM'], ['auto', 'Party']]) { await mode(m); await expect(word, m).toHaveText(w); }
+  await page.locator('#tabledrawer [data-viewchip] select').selectOption('dm'); await expect(word).toHaveText('DM');
+  await mode('manual'); await mode('auto'); await expect(word).toHaveText('DM');
+  await page.reload(); await ready(page); await expect(word).toHaveText('DM');
+  // a game from before this has no view of its own: it keeps the shared choice
+  await page.evaluate(() => { localStorage.removeItem('md.table.eyes.' + window.__pdTable.meta.roomId); window.__pdTable.emit('state'); }); await expect(word).toHaveText('DM');
+  await page.locator('#tabledrawer [data-viewchip] select').selectOption('party'); expect(await page.evaluate(() => localStorage.getItem('md.table.eyes'))).toBe('party');
+});

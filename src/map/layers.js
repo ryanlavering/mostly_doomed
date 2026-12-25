@@ -3,6 +3,8 @@
    The party's view (or one character's) draws the board through the players' own path (renderMap with isDM = false, on the published map), so it shows what was really sent. */
 import { encode } from './grid.js';
 import { projectMap } from '../table/project.js';
+import { isSolo } from '../table/party.js';
+import { decideMode } from '../table/decide.js';
 
 export const LAYERS = [['monsters', 'Monsters'], ['characters', 'Characters'], ['hidden', 'Hidden things'], ['rewards', 'Rewards and captives'], ['sight', 'Fog and sight'], ['bars', 'HP bars and halos'], ['grid', 'Grid'], ['entries', 'Entry names']];
 export const LAYERS_KEY = 'md.table.layers';   // the ids switched off
@@ -20,27 +22,31 @@ export function unpublished(local, pub, sight) {
   return p.enc !== encode(pub) || p.label !== (pub.label || '') || !!p.sight !== !!pub.sight || ((p.bg || {}).hash || '') !== ((pub.bg || {}).hash || '');
 }
 
-/* MD-56: whose eyes the map is drawn with on the device that runs the table: 'dm' (everything), 'party', or a character's id. This device's choice: kept, so it holds from scene to scene and over a reload. */
+/* MD-56: whose eyes the map is drawn with on the device that runs the table: 'dm' (everything), 'party', or a character's id. This device's choice: kept, so it holds from scene to scene and over a reload.
+   MD-79: a new Just me game has a choice of its own (EYES_KEY.<room>). It starts as 'mode': the party's view in Full auto, everything when the person runs the monsters. Picking a view ends that. Games from before share one choice. */
 export const EYES_KEY = 'md.table.eyes';
 let open = false;
-const eyes = () => { try { return localStorage.getItem(EYES_KEY) || 'dm'; } catch { return 'dm'; } };
+const mine = t => EYES_KEY + '.' + ((t && t.meta && t.meta.roomId) || 'x');
+const eyes = t => { try { const own = localStorage.getItem(mine(t)); return own === 'mode' ? isSolo(t, t.view()) && decideMode(t) === 'auto' ? 'party' : 'dm' : own || localStorage.getItem(EYES_KEY) || 'dm'; } catch { return 'dm'; } };
+/** A new game alone: the view goes by the mode until one is picked. */
+export const viewByMode = room => { try { localStorage.setItem(EYES_KEY + '.' + room, 'mode'); } catch {} };
 const seats = g => Object.entries(g.cards).filter(([, c]) => c.card.cid && !c.away);
 /** 'dm' | 'party' | a character at the table (the party's view when they have gone). */
-export const eyesOf = g => { const e = eyes(); return e === 'dm' || seats(g).some(([, c]) => c.card.cid === e) ? e : 'party'; };
-export const setEyes = (t, v) => { try { v === 'dm' ? localStorage.removeItem(EYES_KEY) : localStorage.setItem(EYES_KEY, v); } catch {} t.emit('state'); };
-export const playerViewOn = () => eyes() !== 'dm';
+export const eyesOf = (t, g) => { const e = eyes(t); return e === 'dm' || seats(g).some(([, c]) => c.card.cid === e) ? e : 'party'; };
+export const setEyes = (t, v) => { try { if (localStorage.getItem(mine(t))) localStorage.setItem(mine(t), v); else if (v === 'dm') localStorage.removeItem(EYES_KEY); else localStorage.setItem(EYES_KEY, v); } catch {} t.emit('state'); };
+export const playerViewOn = t => eyes(t) !== 'dm';
 const choices = g => [['dm', 'DM: everything'], ['party', 'Party'], ...seats(g).map(([, c]) => [c.card.cid, c.card.name])];
-const fill = (sel, g, $) => { const list = choices(g), now = eyesOf(g), sig = JSON.stringify(list); if (sel.dataset.sig !== sig) { sel.dataset.sig = sig; sel.replaceChildren(...list.map(([v, n]) => $('option', { value: v }, n))); } if (sel.value !== now) sel.value = now; return list.find(([v]) => v === now)[1]; };
+const fill = (sel, t, g, $) => { const list = choices(g), now = eyesOf(t, g), sig = JSON.stringify(list); if (sel.dataset.sig !== sig) { sel.dataset.sig = sig; sel.replaceChildren(...list.map(([v, n]) => $('option', { value: v }, n))); } if (sel.value !== now) sel.value = now; return list.find(([v]) => v === now)[1]; };
 /** Beside Bot speed in the Settings, and on the scene card. */
 export function viewBox({ t, g, $ }) {
-  const sel = $('select', { 'aria-label': 'Map shows', onchange: e => setEyes(t, e.target.value) }); fill(sel, g, $);
+  const sel = $('select', { 'aria-label': 'Map shows', onchange: e => setEyes(t, e.target.value) }); fill(sel, t, g, $);
   return $('label', { class: 'row', 'data-viewbox': '' }, $('span', {}, 'Map shows'), sel);
 }
 /** The chip on the map: made once, so an open list is not closed by the bots' moves; `chip.show(t, g)` keeps it current. */
 export function viewChip($) {
   let t = null; const word = $('span', {}), sel = $('select', { 'aria-label': 'Whose view', onchange: e => setEyes(t, e.target.value) });
   const el = $('label', { class: 'hview', 'data-viewchip': '', title: 'Whose view of the map' }, $('span', { 'aria-hidden': 'true' }, '👁'), word, sel);
-  el.show = (t1, g) => { t = t1; const w = fill(sel, g, $).replace(/:.*/, ''); if (word.textContent !== w) word.textContent = w; };
+  el.show = (t1, g) => { t = t1; const w = fill(sel, t, g, $).replace(/:.*/, ''); if (word.textContent !== w) word.textContent = w; };
   return el;
 }
 
@@ -62,7 +68,7 @@ export function layersOff({ $, redo }) {
 
 /** The board through the players' eyes. `render` is renderMap itself: the drawing is the players' own; taps still do what the DM may do. */
 export function renderPlayerView({ table: t, view: tv, $, onChange, render, local, sight }) {
-  const g = tv.game, who = eyesOf(g), uid = (seats(g).find(([, c]) => c.card.cid === who) || [''])[0], mp = render({ table: t, view: tv, $, isDM: false, onChange, preview: { eyes: uid } });
+  const g = tv.game, who = eyesOf(t, g), uid = (seats(g).find(([, c]) => c.card.cid === who) || [''])[0], mp = render({ table: t, view: tv, $, isDM: false, onChange, preview: { eyes: uid } });
   if (mp.parts && !mp.parts.off && unpublished(local, g.map, sight)) mp.parts.off = $('div', { class: 'row', 'data-unpublished': '' }, 'The players do not have your last changes yet.');
   return mp;
 }
