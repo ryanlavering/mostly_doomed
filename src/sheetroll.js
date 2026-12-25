@@ -18,10 +18,22 @@ export function appendLog(bag,e){ bag.log.push({ts:Date.now(),...(bag.roller?{ro
     env: {quickRoll, notationOf(st), rng, addLog, show(name,total,items,modText,look), lookup(table,total)} */
 export function quickLog(st,env){
   const { quickRoll, notationOf, rng, addLog, show, lookup = () => null } = env;
-  const q=quickRoll(st,()=>rng());
+  const q=quickRoll(st,()=>rng(),env.again&&(()=>env.again()));
   if(q.group){ st.last={total:q.total,at:Date.now()}; addLog({set:st.name,notation:notationOf(st),total:q.total,items:q.items,modText:'',quick:true}); show(st.name,q.total,q.items,''); return q.total; }
   const {total,items,modText,detail,glyphOnly}=q; st.last={total,at:Date.now()};
   const look=st.table?lookup(st.table,total):null; const ex=typeof st.logExtra==='function'?st.logExtra(detail,total):{}; addLog({set:st.name,notation:notationOf(st),total:glyphOnly?'':String(total),detail,items,modText,quick:true,...(look?{lookup:look}:{}),...ex}); if(ex.notes&&ex.notes.length) st.onNotes&&st.onNotes(ex.notes); show(st.name,total,items,modText,look||(ex.notes&&ex.notes.join(' · '))); return total;
+}
+
+/** The dice a row would throw: the upcast and a critical hit's doubling applied, traits resolved. Nothing is written (the row object is changed). peek(level,at): the slot level a cast would spend. null: it cannot be rolled. */
+export function planRoll(c,row,opts,key,peek){
+  let upKey;
+  if(row.uc){   /* slice 9: a spell cast from a higher slot adds its upcast dice: on the cast row from the slot that will be spent, otherwise from the cast remembered on the sheet (consumed) */
+    const castLvl=row.spell?peek(row.spell.level,opts&&opts.at):null, uk=upKey=Object.keys(c.active||{}).find(k=>k.startsWith('up:'+row.uc.name+':')), lvl=castLvl||(uk?+uk.split(':').pop():0);
+    if(lvl>row.uc.base){ const extra=(lvl-row.uc.base)*row.uc.n, first=row.terms[0]; row.terms=first&&first.sides===row.uc.sides?[{...first,count:first.count+extra},...row.terms.slice(1)]:[...row.terms,{count:extra,sides:row.uc.sides,src:'Upcast'}]; row.notes=[...(row.notes||[]),{trait:'upcast',name:'Upcast',text:`Cast at level ${lvl}: +${extra}d${row.uc.sides}`}]; } }
+  const critKey='crit:'+key, crit=row.tags.includes('damage')&&c.active&&c.active[critKey];
+  const critExtra=crit?(row.critDice||0):0, die0=row.terms[0]&&row.terms[0].sides;   /* slice 7b: Brutal Critical, Savage Attacks: extra weapon dice on a critical hit */
+  const res=resolveRoll({terms:crit?[...row.terms.map(t=>({...t,count:t.count*2})),...(critExtra&&die0?[{count:critExtra,sides:die0,src:'Critical'}]:[])]:row.terms,crit:!!crit,mod:row.bonus,ability:row.ability,sheet:true},c,row.tags,row.fx?[...effectsOf(c),...row.fx]:null); if(res.error) return null;
+  return {res,crit,critKey,critExtra,die0,upKey};
 }
 
 /** env: getBag, save, ops() (character store), packRef(), fmtNotation, initOps,
@@ -55,13 +67,8 @@ function sheetRoll(cid,key,mode,opts){ const c=ops().find(cid); if(!c||blocked()
     try{ show(`${row.label} · ${c.name}`,'DC '+row.dc,[{text:`Targets save against DC ${row.dc}.${slot}`}],''); if(r&&r.none) toast(`No level ${sp.level}+ slot left for ${sp.name}. Cast anyway (advisory).`); }catch(e){}
     redraw();   /* round 14: the pips repaint at once (the first tap used to leave them stale) */
     offer(sp?`${sp.name}: cast${r&&!r.none?` (level ${r.level} slot spent)`:''}.`:`${row.label}: DC ${row.dc}.`,snap,{cast:!!sp}); return true; }
-  if(row.uc){   /* slice 9: a spell cast from a higher slot adds its upcast dice: on the cast row from the slot that will be spent, otherwise from the cast remembered on the sheet (consumed) */
-    const castLvl=row.spell?ops().peekSlot(cid,row.spell.level,opts&&opts.at):null, uk=Object.keys(c.active||{}).find(k=>k.startsWith('up:'+row.uc.name+':')), lvl=castLvl||(uk?+uk.split(':').pop():0);
-    if(lvl>row.uc.base){ const extra=(lvl-row.uc.base)*row.uc.n, first=row.terms[0]; row.terms=first&&first.sides===row.uc.sides?[{...first,count:first.count+extra},...row.terms.slice(1)]:[...row.terms,{count:extra,sides:row.uc.sides,src:'Upcast'}]; row.notes=[...(row.notes||[]),{trait:'upcast',name:'Upcast',text:`Cast at level ${lvl}: +${extra}d${row.uc.sides}`}]; }
-    if(uk&&!row.spell) ops().edit(cid,{active:Object.fromEntries(Object.entries(c.active).filter(([k])=>k!==uk))}); }
-  const critKey='crit:'+key, crit=row.tags.includes('damage')&&c.active&&c.active[critKey];
-  const critExtra=crit?(row.critDice||0):0, die0=row.terms[0]&&row.terms[0].sides;   /* slice 7b: Brutal Critical, Savage Attacks: extra weapon dice on a critical hit */
-  const res=resolveRoll({terms:crit?[...row.terms.map(t=>({...t,count:t.count*2})),...(critExtra&&die0?[{count:critExtra,sides:die0,src:'Critical'}]:[])]:row.terms,crit:!!crit,mod:row.bonus,ability:row.ability,sheet:true},c,row.tags,row.fx?[...effectsOf(c),...row.fx]:null); if(res.error) return false;
+  const plan=planRoll(c,row,opts,key,(level,at)=>ops().peekSlot(cid,level,at)); if(!plan) return false; const {res,crit,critKey,critExtra,die0,upKey}=plan;
+  if(upKey&&!row.spell) ops().edit(cid,{active:Object.fromEntries(Object.entries(c.active).filter(([k])=>k!==upKey))});
   if(opts&&opts.why) for(const n of res.notes) if((n.trait==='dis'||n.trait==='adv')&&/switched on/.test(n.text)) n.text=`${n.trait==='dis'?'Disadvantage':'Advantage'}: ${opts.why}`;   /* the table gave the disadvantage: the log says why (run 10, 030) */
   if(row.notes) for(const n of row.notes) res.notes.push(n);   /* slice 5: a weapon row names its own sources (proficiency, fighting style, off-hand) */
   if(crit){ res.consumed.push(critKey); res.notes.push({trait:'crit',name:'Critical hit',text:'Critical hit: the dice are doubled'+(critExtra?`, plus ${critExtra} more ${'d'+die0}`:'')}); for(const n of row.critNotes||[]) res.notes.push(n); }

@@ -1,7 +1,7 @@
 /* PD-342 E3: the Encounter card for the table drawer: start, free-movement queue, initiative, turns, end. Pure view over g.enc (see encounter.js). */
 import { concHit } from './conc.js';
 import { openBodies, searchWhy } from './bodies.js';
-import { rollCheck } from './exam.js';
+import { ownCheck } from './exam.js';
 import { handCheck } from './inspire.js';
 import { handsFor } from './hands.js';
 import { spellTargets } from './spells.js';
@@ -347,7 +347,7 @@ function secretLine(t, l, $) { const s = speakUp(t) ? null : secretsOf(t, l); re
 /** MD-24: looking `f` over as `k`: {why, title, run}. The roll is made here, where the sheet is. */
 export function lookDo(t, g, f, k, isDM) {
   const no = lookWhy(g, f, k), why = no === null ? (f.by || {})[k] !== undefined ? f.who ? 'Talked to already' : 'Looked it over already' : 'Not now' : no || offWhy(g, 'object', isDM), pay = g.enc && g.enc.phase === 'combat';
-  return { why, title: why || (pay ? 'Uses the action' : ''), run: () => askFirst(t, { type: 'object', key: k, text: `${nameOf(g, k)}: ${lookWords(f).replace(/^./, c => c.toLowerCase())}` }, () => handCheck(t, { op: 'g/featlook', base: { id: f.id, key: k }, key: k, r: rollCheck((host() || {}).bag, k, lookSkill(g, f)), label: `${capFirst(lookSkill(g, f))}` })) };
+  return { why, title: why || (pay ? 'Uses the action' : ''), run: () => askFirst(t, { type: 'object', key: k, text: `${nameOf(g, k)}: ${lookWords(f).replace(/^./, c => c.toLowerCase())}` }, () => ownCheck(t, (host() || {}).bag, k, lookSkill(g, f), capFirst(lookSkill(g, f)), r => handCheck(t, { op: 'g/featlook', base: { id: f.id, key: k }, key: k, r, label: `${capFirst(lookSkill(g, f))}` }))) };
 }
 /** Taking a reward, or freeing a captive, as `k` who stands next to it: {label, why, title, run}. In a fight a captive is freed on the turn of one next to them, with the action (PD-363). */
 export function lootDo(t, g, l, k, me, isDM) {

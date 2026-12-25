@@ -58,7 +58,8 @@ export async function applyLine(t, id, n) {
     const [areaId, k] = id.slice(5).split('|'), x = (g.tpl || []).find(y => y.id === areaId); if (!x) return false;
     if (n !== undefined) done = t.submit('g/tplsave', { id: x.id, key: k, ok: n >= x.dc, n });
     else {
-      let r = null; try { r = l.local || isMonsterKey(k) || isAlly(k) ? await rollSaveFor(g, pd, x, k) : null; } catch (e) { console.warn('save', e); }
+      let r = null; try { r = l.local || isMonsterKey(k) || isAlly(k) ? await rollSaveFor(g, pd, x, k, t) : null; } catch (e) { console.warn('save', e); }
+      if (r && r.cancelled) return false;
       const now = (t.view().game.tpl || []).find(y => y.id === areaId); if (!now || now.saves[k] !== undefined) return false;
       if (!r || !r.ok || typeof r.pass !== 'boolean') return no();
       r = boostSave(t, k, r, x.dc); done = t.submit('g/tplsave', { id: x.id, key: k, ok: r.pass, n: r.total });

@@ -4,6 +4,7 @@ import { concHit } from './conc.js';
 import { undoPending } from './undo.js';
 import { waits, decides, askCaptive, leftCaptives } from './decide.js';   // PD-466
 import { rollCheck, rollEscape } from './exam.js';
+import { ownRoll, throwsOwn } from './ownroll.js';   // MD-16
 import { botCheck } from './inspire.js';
 import { fromRider, tacticsFor, heldBy, marksOn, gripWhy } from './conds.js';
 import { modOf } from '../characters.js';
@@ -230,7 +231,7 @@ export function doPower(t, g, key, p, { on = key, n = 1, pd, isDM, rng = Math.ra
 const throwing = new Set();   // PD-436: turns waiting for dice to land on the mat
 /** Runs a turn straight through; it only waits (and returns a promise) where dice are really thrown. */
 export function playTurn(...args) { const it = turnSteps(...args), go = v => { const s = it.next(v); return s.done ? s.value : s.value.then(go); }; return go(); }
-function* turnSteps(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, steps: forced = null, reaction = false, all = null, step = 0, mat = false } = {}) {   // `steps` overrides the plan (a person's one Attack from the strip)
+function* turnSteps(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, steps: forced = null, reaction = false, all = null, step = 0, mat = false, own = false, before = null, onBack = null } = {}) {   // `steps` overrides the plan (a person's one Attack from the strip); own: this person's tap, so their dice may be theirs to throw (MD-16)
   { const h = held.get(key); if (!forced && h && h.tid === tidOf(g)) return; if (!forced && throwing.has(key + '|' + tidOf(g))) return; }   // this turn is already being played, step by step (a second tap on Play)
   const acted = () => { const e = t.view().game.enc; return !!(e && e.phase === 'combat' && (e.acts[key] || {}).action); };   // asked of the table as it is now, not as it was at the tap
   if (!forced && acted()) { t.submit('g/endturn', {}); return; }   // the action is spent: there is no second turn to play (run 13 friction 006)
@@ -273,20 +274,28 @@ function* turnSteps(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, st
       if (!reaction && !s.off && acted()) continue;   // one action a turn, whichever button asks
       if (!reaction && g.map && g.pos[s.target]) { const no = whyNot(g.map, pos, g.pos[s.target], me.attacks.find(a => a.key === s.attack) || me.attacks[0], true); if (no) { say0(`${name(key)} cannot attack ${name(s.target)}: ${no}.`, true); continue; } }   // the plan was made before the move: check again from where the attacker really stands
       { const no = gripWhy(t.view().game, key, s.target, s.at || me.attacks.find(a => a.key === s.attack) || me.attacks[0]); if (no) { say0(`${name(key)} cannot attack ${name(s.target)} with that: ${no}.`, true); continue; } }   // P26-1
-      if (!reaction) t.submit('g/eact', s.off ? { key, act: 'bonus' } : { key, act: 'action', ...(s.attack ? { atk: s.attack } : {}), ...((me.attacks.find(a => a.key === s.attack) || {}).slot ? { leveled: true } : {}) });   // an opportunity attack costs the reaction, not the action
       const at = s.at || me.attacks.find(a => a.key === s.attack) || me.attacks[0], ac = acOfKey(g, s.target, pd);
-      const toss = () => { if (key[0] === 'c' && at.thrown && !at.ranged && g.pos[s.target] && gap(pos, g.pos[s.target]) > (at.reach || 5) && /^atk:/.test(at.key)) { const r = doHand(t, key, 'drop', at.key.slice(4), pd, true); if (r.ok) say(`${name(key)}'s ${String(at.label || 'weapon').replace(/ attack.*$/i, '').toLowerCase()} is thrown and lies where it fell.`, { k: 'guard', a: key, w: `throws the ${String(at.label || 'weapon').replace(/ attack.*$/i, '').toLowerCase()}` }); } };   // PD-365: a thrown weapon leaves the hand
-      let total, nat20 = false, nat1 = false, dmg, two = '';
-      const real = mat && waitK(g) === 1 && !reaction && key[0] === 'c' && at.damageKey && pd.throwAttack;
-      function* roll(k, o) { if (!real) return pd.rollAttack(key.slice(2), k, o); const tid = tidOf(g), tag = key + '|' + tid; throwing.add(tag); try { return yield pd.throwAttack(key.slice(2), k, o); } finally { throwing.delete(tag); g = t.view().game; } }
       const ham = (!reaction || s.ready) && g.pos[s.target] ? hampered(pos, g.pos[s.target], at, foesOf(g, key).map(k => g.pos[k])) : '';   // long range, or shooting with a foe at your side (PD-370)
       const edge = edges({ ...g, pos: { ...g.pos, [key]: { ...g.pos[key], ...pos } } }, key, s.target, ham.replace('next to you', 'too close')), live = t.view().game, mv = (live.use || {})[key], tac = tacticsFor({ ...live, pos: { ...live.pos, [key]: { ...g.pos[key], ...pos } } }, key, s.target, at, me.tactics, !reaction && mv && mv.tid === tidOf(live) ? mv.run : null, k => !helpless(live, k)), adv = edge.adv.push(...tac.adv) > 0, dis = edge.dis.length > 0, why = [...edge.adv, ...edge.dis].join(', ');   // Dodge, Help, Hide (PD-413)
+      // MD-16: the dice are thrown before anything is spent, so that a throw taken back leaves the turn as it was
+      let pre = null; const swing = adv || dis ? { adv, dis, why } : {}, cid = key.slice(2), aim = own && key[0] === 'c' && at.damageKey && pd.diceFor && throwsOwn(t, g, key) ? pd.diceFor(cid, at.key, swing) : null;
+      function* thrown(ask, run) { const tag = key + '|' + tidOf(g); throwing.add(tag); try { const v = ownRoll(t, ask, run); return v && typeof v.then === 'function' ? yield v : v; } finally { throwing.delete(tag); g = t.view().game; } }
+      if (aim) {
+        pre = yield* thrown({ key, title: `${name(key)} attacks ${name(s.target)}`, sub: `${at.label}, ${aim.mod < 0 ? '' : '+'}${aim.mod} to hit`, dice: aim.dice, back: !reaction, anyTurn: reaction, alive: now => reaction || !((((now.enc || {}).acts || {})[key] || {})[s.off ? 'bonus' : 'action']) },
+          () => { if (before) before(); return pd.rollAttack(cid, at.key, swing); });
+        if (pre === null) { if (onBack) onBack(); return; }
+      } else if (before) before();
+      if (!reaction) t.submit('g/eact', s.off ? { key, act: 'bonus' } : { key, act: 'action', ...(s.attack ? { atk: s.attack } : {}), ...((me.attacks.find(a => a.key === s.attack) || {}).slot ? { leveled: true } : {}) });   // an opportunity attack costs the reaction, not the action
+      const toss = () => { if (key[0] === 'c' && at.thrown && !at.ranged && g.pos[s.target] && gap(pos, g.pos[s.target]) > (at.reach || 5) && /^atk:/.test(at.key)) { const r = doHand(t, key, 'drop', at.key.slice(4), pd, true); if (r.ok) say(`${name(key)}'s ${String(at.label || 'weapon').replace(/ attack.*$/i, '').toLowerCase()} is thrown and lies where it fell.`, { k: 'guard', a: key, w: `throws the ${String(at.label || 'weapon').replace(/ attack.*$/i, '').toLowerCase()}` }); } };   // PD-365: a thrown weapon leaves the hand
+      let total, nat20 = false, nat1 = false, dmg, two = '';
+      const real = !pre && mat && waitK(g) === 1 && !reaction && key[0] === 'c' && at.damageKey && pd.throwAttack;
+      function* roll(k, o) { if (!real) return pd.rollAttack(key.slice(2), k, o); const tid = tidOf(g), tag = key + '|' + tid; throwing.add(tag); try { return yield pd.throwAttack(key.slice(2), k, o); } finally { throwing.delete(tag); g = t.view().game; } }
       if (usesUp(g, key, s.target)) t.submit('g/struck', { key, target: s.target });
       const far = !!(at.ranged || at.spell || (g.pos[s.target] && gap(pos, g.pos[s.target]) > (at.reach || 5)));
       const strike = miss => { t.submit('g/strike', { key, target: s.target, ...(far ? { far: true } : {}), ...(miss ? { miss: true } : {}) }); noteMotion(t, t.view().game); };   // PD-455: every device shows the blow
       const thrownAt = Date.now(), dice = miss => { diced = Date.now() - thrownAt > 1000; landed(key, miss); };   // dice that landed at once (the mat could not be seen) were not the action
       diced = false; if (real) { awaitDice(key); strike(); }   // the token shakes as long as the dice do
-      if (key[0] === 'c' && at.damageKey) { const tid = tidOf(g), r = yield* roll(at.key, adv || dis ? { adv, dis, why } : {}); if (real && tidOf(g) !== tid) { dice(); return; } total = r && r.ok ? r.total : d20(rng) + (at.bonus || 0); nat20 = r && r.nat20; nat1 = r && r.nat1; }
+      if (key[0] === 'c' && at.damageKey) { const tid = tidOf(g), r = pre || (yield* roll(at.key, swing)); if (real && tidOf(g) !== tid) { dice(); return; } total = r && r.ok ? r.total : d20(rng) + (at.bonus || 0); nat20 = r && r.nat20; nat1 = r && r.nat1; }
       else { const r1 = d20(rng), r2 = adv === dis ? r1 : d20(rng), n = Math[adv ? 'max' : 'min'](r1, r2); if (adv !== dis) two = `; d20: ${r1} and ${r2}`; total = n + (at.bonus || 0); nat20 = n === 20; nat1 = n === 1; }
       const sd = spellDie(t.view().game, key, rng); total += sd;   // MD-50: Bless and Bane on whoever has no sheet
       const cov = coverFor(g, key, pos, s.target); if (!nat20 && !nat1) total += boost(t, key, ac + cov.ac - total, rng);   // MD-28: an inspiration die, where it can still make it a hit
@@ -302,7 +311,10 @@ function* turnSteps(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, st
       if (!real) strike(!hit && !resultOn(t.view().game, key, isDM));
       if (!hit) { if (real) dice(!resultOn(t.view().game, key, isDM)); if (ask()) continue; noted(t, isDM ? dmLine(g, x, pd) : '', () => say(resText(x, name), missEvent(x))); toss(); continue; }   // the AC stays the DM's (run 8)
       if (at.flat) dmg = at.flat;   // an unarmed strike: 1 + Strength, no dice (run 16, 027)
-      else if (key[0] === 'c' && at.damageKey) { const tid = tidOf(g), r = yield* roll(at.damageKey, { ...(isMonsterKey(key) || !/^dmg:/.test(at.damageKey) ? {} : { offhand: !!s.off }), ...(nat20 ? { crit: true } : {}) });   // P22-1: the sheet knows of a natural 20, not of a paralyzed target
+      else if (key[0] === 'c' && at.damageKey) { const tid = tidOf(g), more0 = { ...(isMonsterKey(key) || !/^dmg:/.test(at.damageKey) ? {} : { offhand: !!s.off }), ...(nat20 ? { crit: true } : {}) };   // P22-1: the sheet knows of a natural 20, not of a paralyzed target
+        const dd = pre ? pd.diceFor(cid, at.damageKey, more0) : null;
+        const r = dd ? yield* thrown({ key, title: `${name(key)} attacks ${name(s.target)}`, sub: `${at.label}, ${dd.words} damage`, line: `${total} to hit: ${nat20 ? 'a critical hit' : 'a hit'}. Now throw ${dd.words}.`, dice: dd.dice, back: false, anyTurn: reaction }, () => pd.rollAttack(cid, at.damageKey, more0)) : yield* roll(at.damageKey, more0);
+        if (dd && (r === null || (!reaction && tidOf(g) !== tid))) return;
         if (real && tidOf(g) !== tid) { dice(); return; } dmg = r && r.ok ? r.total : at.dmg ? rollDice(nat20 ? critDice(at.dmg) : at.dmg, rng) : 1; } else dmg = rollDice(nat20 ? critDice(at.dmg) : at.dmg, rng);
       const tt = s.target, res = pd.damageFor && at.type && !isAlly(tt) ? pd.damageFor(isMonsterKey(tt) ? { monster: baseName(tt.slice(2)) } : soakOf(t.view().game, tt), dmg, at.type, at.how) : null;   // resistance, immunity, vulnerability (PD-368)
       const typed = res && res.why ? (res.why === 'immune' ? ` (immune to ${at.type})` : ` (${res.why} to ${at.type}: ${res.why === 'resistant' ? 'half' : 'double'} of ${dmg})`) : ''; if (res) dmg = res.applied; if (res && res.why === 'immune') shrugs.add(kindOf(tt) + '|' + at.type);

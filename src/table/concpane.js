@@ -5,6 +5,7 @@ import { entryOf } from './botrun.js';
 import { host } from './host.js';
 import { nameOf } from './now.js';
 import { manual } from './decide.js';
+import { ownRoll, throwsOwn } from './ownroll.js';   // MD-16
 
 const busy = new Set(), failed = new Set();
 const dmOf = t => { const v = t.view(); return v.game.dm || v.host; };
@@ -27,7 +28,10 @@ export async function rollConc(t, c, pd = host()) {
   if (busy.has(c.id) || !pd || typeof pd.rollSave !== 'function') return false;
   busy.add(c.id);
   try {
-    const r = await pd.rollSave(cidOf(c), 'con', {dc: c.dc}), now = (t.view().game.conc || []).find(x => x.id === c.id);
+    const g = t.view().game, own = pd.diceFor && throwsOwn(t, g, c.key) ? pd.diceFor(cidOf(c), 'save:con') : null, run = () => pd.rollSave(cidOf(c), 'con', {dc: c.dc});
+    const r = own ? await ownRoll(t, {key: c.key, title: `Concentration: CON save`, sub: `DC ${c.dc}`, dice: own.dice, back: false, anyTurn: true, alive: n => (n.conc || []).some(x => x.id === c.id && x.ok === undefined)}, run) : await run();
+    if (own && r === null) return false;
+    const now = (t.view().game.conc || []).find(x => x.id === c.id);
     if (!now || !r || !r.ok || !Number.isInteger(r.total)) { if (now) { failed.add(c.id); t.emit('state'); } return false; }
     const total = r.total >= now.dc ? r.total : r.total + boost(t, now.key, now.dc - r.total);   // MD-28
     return answerConc(t, now, {ok: total >= now.dc, total}, pd);

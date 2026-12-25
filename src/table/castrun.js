@@ -16,6 +16,7 @@ import { undoPoint } from './undo.js';
 import { manual, playsItself } from './decide.js';
 import { stripNote } from './nowpane.js';
 import { inHand } from './hand.js';
+import { ownRoll, throwsOwn } from './ownroll.js';
 
 const busy = new Set(), failed = new Set(), noted = new Set();
 const tagOf = (x, k) => `${x.id}|${k}`;
@@ -27,13 +28,16 @@ export function castTemplate(t, d, rng = Math.random) { t.submit('g/tpl', { ...d
 export function dmCast(t, d) { undoPoint(t, 'spell', d.spell, d.by || null); castTemplate(t, d); }
 
 /** One target's save against the template: an ally's from its own numbers, else the app's. */
-export async function rollSaveFor(g, pd, x, k) {
-  const r = await plainSave(g, pd, x, k), n = r && r.ok && Number.isInteger(r.total) ? spellDie(g, k) : 0;   // MD-50: Bless and Bane on whoever has no sheet
+export async function rollSaveFor(g, pd, x, k, t = null) {   // t: this person's tap, so the die may be theirs to throw (MD-16); {cancelled} = not rolled
+  const r = await plainSave(g, pd, x, k, t), n = r && r.ok && Number.isInteger(r.total) ? spellDie(g, k) : 0;   // MD-50: Bless and Bane on whoever has no sheet
   return n ? { ...r, total: r.total + n, pass: x.dc ? r.total + n >= x.dc : r.pass } : r;
 }
-async function plainSave(g, pd, x, k) {
+async function plainSave(g, pd, x, k, t) {
   const nm = k.slice(2), how = dodgesSave(g, k, x.save) ? { adv: true, why: 'dodging' } : {};
   if (isAlly(k) && x.dc) return allySave((g.npcs || {})[k], x.dc, !!how.adv);
+  const own = t && pd.diceFor && throwsOwn(t, g, k) ? pd.diceFor(nm, 'save:' + String(x.save).toLowerCase(), how) : null;
+  if (own) return await ownRoll(t, { key: k, title: `${nameOf(g, k)}: ${String(x.save).toUpperCase()} save`, sub: `${x.spell || 'Area'}${x.dc ? `, DC ${x.dc}` : ''}`, dice: own.dice, back: false, anyTurn: true,
+    alive: now => (now.tpl || []).some(y => y.id === x.id && y.saves[k] === undefined) }, () => pd.rollSave(nm, x.save, { dc: x.dc, ...how })) || { ok: false, cancelled: true };
   let r = await pd.rollSave(nm, x.save, { dc: x.dc, ...how });
   if (r && !r.ok && k[0] === 'm' && /\s+\d+$/.test(nm)) r = await pd.rollSave(nm.replace(/\s+\d+$/, ''), x.save, { dc: x.dc, ...how });   // pack copies are "Goblin 1", "Goblin 2": roll as the base monster (run 6 P2)
   return r;

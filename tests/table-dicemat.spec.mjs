@@ -1,0 +1,231 @@
+// MD-16 (docs/design/dice-mat.md): a person who throws their own dice. The mat here is a stand-in (tests/helpers/standmat) with Pretty Dice's messages and no dice.
+import { test, expect } from './helpers/app.mjs';
+import { existsSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { openTable, randomIntoParty, createMap, justMe, openSheet, closeSheet } from './helpers/table.mjs';
+
+const STAND = '/tests/helpers/standmat/';
+/** A Just me fight: one character next to one goblin, on the character's turn. opts: mode ('throw'), decide ('big'), mat (the stand-in's behaviour) */
+async function fight(app, page, { mode = 'throw', decide = 'big', mat = { mode: 'ok' }, at = STAND, height = 844, party = 1, foe = 'Goblin' } = {}) {
+  await page.addInitScript(([a, m, f]) => { window.__mdDiceAt = a; window.__mat = m; window.__foe = f; }, [at, mat, foe]);
+  await page.setViewportSize({ width: 390, height });
+  await app.open({ query: 'tablenet=loopback&seed=11' });
+  await page.evaluate(() => localStorage.setItem('md.table.newbot', '0'));
+  await openTable(page); await justMe(page);
+  await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
+  for (let i = 0; i < party; i++) await randomIntoParty(page);
+  await createMap(page);
+  await page.waitForFunction(() => !!window.__pdTable.view().game.map);
+  await page.evaluate(([mode, decide]) => { localStorage.setItem('md.table.dice', mode); localStorage.setItem('md.table.decide.' + window.__pdTable.meta.roomId, decide); }, [mode, decide]);
+  const cid = await page.evaluate(() => Object.values(window.__pdTable.view().game.cards).find(c => !c.away).card.cid);
+  await page.evaluate(c => { const t = window.__pdTable; Object.values(t.view().game.cards).filter(x => !x.away && x.card.cid !== c).forEach((x, i) => t.submit('g/place', { key: 'c:' + x.card.cid, x: 1, y: 4 + i })); t.submit('g/place', { key: 'c:' + c, x: 1, y: 1 }); t.submit('g/place', { key: 'm:' + window.__foe, x: 2, y: 1 }); t.submit('g/enc', {}); }, cid);
+  await page.waitForFunction(() => { const e = window.__pdTable.view().game.enc; return e && e.phase === 'combat'; }, null, { timeout: 15000 });
+  await expect(attackBtn(page)).toBeVisible({ timeout: 30000 });
+  return { cid, key: 'c:' + cid };
+}
+const attackBtn = page => page.locator('#tabledrawer [data-now]').getByRole('button', { name: /^Attack( |$)/ });
+const mat = page => page.locator('#dicemat');
+const throwBtn = page => mat(page).getByRole('button', { name: 'Throw', exact: true });
+const state = (page, key) => page.evaluate(k => { const g = window.__pdTable.view().game; return { acted: !!((g.enc.acts || {})[k] || {}).action, log: window.__pd.bag.log.length, asks: window.__asks || [], elog: g.elog || [], events: (g.events || []).map(e => e.k) }; }, key);
+const rolls = page => page.evaluate(() => window.__pd.bag.log.filter(e => e.items && e.items.length).map(e => ({ label: e.label, total: e.total, detail: e.detail })));
+const acted = (page, key) => page.waitForFunction(k => !!((window.__pdTable.view().game.enc.acts || {})[k] || {}).action, key, { timeout: 8000 });
+
+test('Rolled for you (the default) rolls at once and loads nothing of Pretty Dice', async ({ app, page }) => {
+  const seen = []; page.on('request', r => seen.push(r.url()));
+  const { key } = await fight(app, page, { mode: 'code' });
+  await attackBtn(page).click();
+  await acted(page, key);
+  await expect(mat(page)).toHaveCount(0);
+  expect(seen.filter(u => /standmat|pretty_dice|throw=1/.test(u))).toEqual([]);
+});
+
+test('Full auto never opens the mat', async ({ app, page }) => {
+  const { key } = await fight(app, page, { decide: 'big' });
+  await page.evaluate(() => localStorage.setItem('md.table.decide.' + window.__pdTable.meta.roomId, 'auto'));
+  await expect(mat(page)).toHaveCount(0);
+  await page.waitForTimeout(2500);
+  expect((await state(page, key)).asks).toEqual([]);
+  await expect(mat(page)).toHaveCount(0);
+});
+
+test('an attack then its damage: the dice asked, the faces in the log, one of each', async ({ app, page }) => {
+  const { key } = await fight(app, page, { mat: { mode: 'ok', faces: [19] } });
+  const before = (await rolls(page)).length;
+  await attackBtn(page).click();
+  await expect(mat(page)).toContainText('attacks Goblin');
+  await expect(mat(page)).toContainText('to hit');
+  expect((await state(page, key)).acted).toBe(false);   // nothing is spent before the throw
+  await expect(throwBtn(page)).toBeEnabled();
+  await throwBtn(page).click();
+  await expect(mat(page)).toContainText('a hit. Now throw');
+  await acted(page, key);
+  await throwBtn(page).click();
+  await expect(mat(page)).toBeHidden({ timeout: 8000 });
+  const made = (await rolls(page)).slice(before), s = await state(page, key);
+  expect(s.asks.length).toBe(2);
+  expect(s.asks[0]).toEqual([20]);
+  expect(made.length).toBe(2);
+  expect(made[0].detail).toContain('19');
+  const die = s.asks[1][0];
+  expect(made[1].detail).toContain(String(Math.ceil(die / 2)));
+});
+
+test('a natural 20 doubles the damage dice asked', async ({ app, page }) => {
+  const { key } = await fight(app, page, { mat: { mode: 'ok', faces: [20] } });
+  await attackBtn(page).click();
+  await throwBtn(page).click();
+  await expect(mat(page)).toContainText('a critical hit. Now throw');
+  await throwBtn(page).click();
+  await acted(page, key);
+  await expect(mat(page)).toBeHidden({ timeout: 8000 });
+  const s = await state(page, key);
+  expect(s.asks[1].length).toBeGreaterThanOrEqual(2);
+});
+
+test('advantage asks for two d20', async ({ app, page }) => {
+  const { key } = await fight(app, page, { mat: { mode: 'ok', faces: [2, 3] } });
+  await page.evaluate(() => window.__pdTable.submit('g/cond', { key: 'm:Goblin', name: 'prone', on: true }));
+  await attackBtn(page).click();
+  await throwBtn(page).click();
+  await acted(page, key);
+  expect((await state(page, key)).asks[0]).toEqual([20, 20]);
+});
+
+test('back before the throw: nothing is rolled or spent, and Attack is still there', async ({ app, page }) => {
+  const { key } = await fight(app, page);
+  const before = (await state(page, key)).log;
+  await attackBtn(page).click();
+  await expect(throwBtn(page)).toBeVisible();
+  await mat(page).getByRole('button', { name: /Map/ }).click();
+  await expect(mat(page)).toBeHidden();
+  const s = await state(page, key);
+  expect([s.acted, s.log]).toEqual([false, before]);
+  await attackBtn(page).click();   // at once: not taken for a double tap
+  await expect(throwBtn(page)).toBeVisible();
+});
+
+test('Roll for me on the mat rolls in code', async ({ app, page }) => {
+  const { key } = await fight(app, page);
+  const before = (await rolls(page)).length;
+  await attackBtn(page).click();
+  await mat(page).getByRole('button', { name: 'Roll for me' }).click();
+  await acted(page, key);
+  await page.waitForTimeout(500);
+  if (await mat(page).isVisible()) await mat(page).getByRole('button', { name: 'Roll for me' }).click().catch(() => {});   // the damage, if it hit
+  await expect(mat(page)).toBeHidden({ timeout: 8000 });
+  expect((await rolls(page)).length).toBeGreaterThan(before);
+});
+
+for (const [name, cfg] of [['a wrong number', { mode: 'ok', faces: [25] }], ['a mat that says no', { mode: 'no' }], ['a mat that is never ready', { mode: 'mute' }], ['dice that never land', { mode: 'hang' }]]) {
+  test(`${name}: rolled in code, once`, async ({ app, page }) => {
+    const { key } = await fight(app, page, { mat: cfg });
+    const before = (await rolls(page)).filter(r => /d20/.test(r.detail)).length;
+    await attackBtn(page).click();
+    if (cfg.mode !== 'mute') await throwBtn(page).click();
+    await page.waitForFunction(k => !!((window.__pdTable.view().game.enc.acts || {})[k] || {}).action, key, { timeout: 25000 });
+    // a hit asks for damage next: the same trouble, the same way out
+    await page.waitForTimeout(500);
+    if (await mat(page).isVisible() && await throwBtn(page).isEnabled().catch(() => false)) await throwBtn(page).click().catch(() => {});
+    await expect(mat(page)).toBeHidden({ timeout: 25000 });
+    expect((await rolls(page)).filter(r => /d20/.test(r.detail)).length).toBe(before + 1);
+  });
+}
+
+test('landing twice counts once', async ({ app, page }) => {
+  const { key } = await fight(app, page, { mat: { mode: 'twice', faces: [19] } });
+  await attackBtn(page).click();
+  await throwBtn(page).click();
+  await expect(mat(page)).toContainText('Now throw');
+  await throwBtn(page).click();
+  await acted(page, key);
+  await expect(mat(page)).toBeHidden({ timeout: 8000 });
+  expect((await state(page, key)).asks.length).toBe(2);
+  expect((await rolls(page)).find(r => /d20/.test(r.detail)).detail).toContain('19');
+});
+
+test('the turn gone while the mat is open: the attack is not made', async ({ app, page }) => {
+  const { key } = await fight(app, page);
+  const before = (await state(page, key)).log;
+  await attackBtn(page).click();
+  await expect(throwBtn(page)).toBeVisible();
+  await page.evaluate(() => window.__pdTable.submit('g/endturn', {}));
+  await expect(mat(page)).toBeHidden({ timeout: 8000 });
+  expect((await state(page, key)).asks.length).toBe(1);
+  expect((await rolls(page)).filter(r => /d20/.test(r.detail)).length).toBe(0);
+  expect(before).toBeGreaterThanOrEqual(0);
+});
+
+test('a saving throw asked of a person is thrown', async ({ app, page }) => {
+  const { key } = await fight(app, page, { mat: { mode: 'ok', faces: [17] } });
+  await page.evaluate(k => { const t = window.__pdTable, g = t.view().game; t.submit('g/tpl', { shape: 'cube', size: 5, dir: 0, x: g.pos[k].x, y: g.pos[k].y, by: 'm:Goblin', spell: 'Fumes', save: 'dex', dc: 12, on: k, auto: true }); }, key);
+  await page.waitForFunction(() => (window.__pdTable.view().game.tpl || []).length > 0, null, { timeout: 8000 });
+  await page.locator('#tabledrawer [data-key^="tpl:"]').getByRole('button', { name: /^Roll/ }).first().click();
+  await expect(mat(page)).toContainText('DEX save');
+  await throwBtn(page).click();
+  await page.waitForFunction(k => (window.__pdTable.view().game.tpl || []).every(x => x.saves[k] !== undefined), key, { timeout: 8000 });
+  expect((await rolls(page)).at(-1).detail).toContain('17');
+});
+
+test('a death save is thrown', async ({ app, page }) => {
+  const { cid, key } = await fight(app, page, { mat: { mode: 'ok', faces: [14] }, party: 2 });
+  await page.evaluate(c => { const pd = window.__pd, ch = pd.bag.characters.find(x => x.id === c); pd.charOps.edit(c, { hp: { ...ch.hp, cur: 0 } }); pd.save(); window.__pdTable.submit('g/down', { key: 'c:' + c }); }, cid);
+  const roll = page.locator('#tabledrawer').getByRole('button', { name: /^(Roll )?(a )?death save/i }).first();
+  await expect(async () => { await page.evaluate(k => { const t = window.__pdTable, e = t.view().game.enc; if (e.order[e.turn] !== k) t.submit('g/endturn', {}); }, key); await expect(roll).toBeVisible({ timeout: 1500 }); }).toPass({ timeout: 40000 });   // round to their turn
+  await roll.click();
+  await expect(mat(page)).toContainText('death save');
+  await throwBtn(page).click();
+  await page.waitForFunction(k => { const d = (window.__pdTable.view().game.dying || {})[k]; return d && (d.ok || d.succ || d.s); }, key, { timeout: 8000 });
+});
+
+test('the Dice choice: in the menu, two cards, and Full auto says nothing is thrown', async ({ app, page }) => {
+  let looks = 0; page.on('request', r => { if (r.method() === 'HEAD' && r.url().includes('throwpage')) looks++; });
+  await fight(app, page, { mode: 'code', decide: 'big' });
+  await page.evaluate(() => localStorage.setItem('md.table.decide.' + window.__pdTable.meta.roomId, 'auto'));
+  await openSheet(page, 'menu');
+  await page.locator('#tabledrawer [data-todice]').click();
+  const box = page.locator('#tabledrawer [data-dicebox]');
+  await expect(box.getByRole('radio', { name: /Rolled for you/ })).toHaveAttribute('aria-checked', 'true');
+  await box.getByRole('radio', { name: /I throw mine/ }).click();
+  await expect(box.locator('[data-fullauto]')).toBeVisible();
+  await box.getByRole('button', { name: 'Ask me at big moments' }).click();
+  await expect(box.locator('[data-fullauto]')).toHaveCount(0);
+  for (const b of await box.locator('button').all()) expect((await b.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  await page.waitForTimeout(1500);
+  expect(looks).toBe(1);   // the sheet's redraws do not look again, again and again
+  await closeSheet(page);
+});
+
+test('with no Pretty Dice at the address the choice stays on Rolled for you, and says so', async ({ app, page }) => {
+  await fight(app, page, { mode: 'code', at: '/tests/helpers/nothing-here/' });
+  await openSheet(page, 'menu');
+  await page.locator('#tabledrawer [data-todice]').click();
+  const box = page.locator('#tabledrawer [data-dicebox]');
+  await expect(box.locator('[data-nomat]')).toBeVisible();
+  await expect(box.getByRole('radio', { name: /I throw mine/ })).toBeDisabled();
+  expect(app.errors.every(e => /404/.test(e))).toBe(true);   // the browser's own note of the look that found nothing
+  app.errors.length = 0;
+});
+
+// The real page, from a Pretty Dice checkout beside this one (PD_THROW_DIR); it is not in this repository, so without it the test is skipped.
+const REAL = resolve(process.env.PD_THROW_DIR || '../pretty_dice-throw');
+test('the real Pretty Dice throw page: a save, then an attack after the mat was put away', async ({ app, page }) => {
+  test.skip(!existsSync(join(REAL, 'src/throwpage.js')), 'no Pretty Dice with a throw page beside this checkout');
+  test.setTimeout(240000);
+  await page.route('**/pretty_dice/**', route => { const path = join(REAL, new URL(route.request().url()).pathname.replace(/^\/pretty_dice\//, '') || 'index.html'); return existsSync(path) ? route.fulfill({ path }) : route.fulfill({ status: 404 }); });
+  const { key } = await fight(app, page, { at: '/pretty_dice/' });
+  const asked = [];
+  await page.exposeFunction('__heard', d => asked.push(d));
+  await page.evaluate(() => addEventListener('message', e => { if (e.data && e.data.pd === 'landed') window.__heard(e.data.values); }));
+  const throwAll = async () => { for (let i = 0; i < 2; i++) { await expect(throwBtn(page).or(page.locator('#dicemat[hidden]')).first()).toBeAttached(); if (!await mat(page).isVisible()) return; await expect(throwBtn(page)).toBeEnabled({ timeout: 30000 }); const n = asked.length; await throwBtn(page).click(); await expect.poll(() => asked.length, { timeout: 30000 }).toBe(n + 1); await page.waitForTimeout(1500); } };
+  await page.evaluate(k => { const t = window.__pdTable, g = t.view().game; t.submit('g/tpl', { shape: 'cube', size: 5, dir: 0, x: g.pos[k].x, y: g.pos[k].y, by: 'm:Goblin', spell: 'Fumes', save: 'dex', dc: 12, on: k, auto: true }); }, key);   // a first roll: a save
+  await page.locator('#tabledrawer [data-key^="tpl:"]').getByRole('button', { name: /^Roll/ }).first().click();
+  await throwAll();
+  await expect(mat(page)).toBeHidden({ timeout: 15000 });
+  const first = asked.length;
+  await attackBtn(page).click();   // and another, the frame having been put away
+  await throwAll();
+  await expect(mat(page)).toBeHidden({ timeout: 15000 });
+  expect(asked.length).toBeGreaterThan(first);
+  const logged = (await rolls(page)).filter(r => /d20/.test(r.detail));
+  for (const [i, v] of [asked[0], asked[first]].entries()) { expect(v[0]).toBeGreaterThanOrEqual(1); expect(v[0]).toBeLessThanOrEqual(20); expect(logged[i].detail).toContain(String(v[0])); }
+});

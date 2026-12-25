@@ -2,6 +2,7 @@
 import { mulberry32, range } from '../rand.js';
 import { createNotation } from '../notation.js';
 import { makeSheetRoller, quickLog, appendLog } from '../sheetroll.js';
+import { nextFace } from '../table/owndice.js';
 import { makeTracker } from '../tracker.js';
 import { makePacks } from '../packref.js';
 import { installHostApi } from '../hostapi.js';
@@ -53,7 +54,7 @@ export function createHost({ panel, listView=null, sheetTop=null }){
   const show=(name,total,items,modText,look)=>{ if(!panel.isOpen()) return; const said=el('div','said'); said.append(el('b','qn',name||''),...(look?[el('div','stk','→ '+look)]:[]),el('div','stk',[...(items||[]).map(i=>i.text),modText].filter(Boolean).join('  ·  '))); card.replaceChildren(el('div',String(total).length>3?'tot long':'tot',String(total)),said);
     card.hidden=false; clearTimeout(cardT); cardT=setTimeout(()=>{ card.hidden=true; },4000); };
   const say=m=>{ if(panel.isOpen()) showNote(m); };
-  const quick=st=>quickLog(st,{quickRoll,notationOf:s=>fmtNotation(s.terms,s.mod||0,s.group),rng:()=>random(),addLog,show});
+  const quick=st=>quickLog(st,{quickRoll,notationOf:s=>fmtNotation(s.terms,s.mod||0,s.group),rng:()=>nextFace(random),again:()=>random(),addLog,show});
   const redraw=()=>{ if(panel.isOpen()) pd.refreshSheet(); };
   /* Undo, for what a person taps on the sheet; the table's own rolls (a bot's, an attack from the strip) go through the same code and offer none */
   let tapped=null; const byHand=(cid,fn)=>{ tapped=cid; try{ return fn(); } finally{ tapped=null; } };

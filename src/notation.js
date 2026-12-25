@@ -17,7 +17,7 @@ export const sgn=t=>t.neg?-1:1;
 export const RR_CAP=100;
 export const dieTxt=(v,o)=>o!==undefined?`${o}→${v}`:v;
 /* the values of one term in a simulated roll (quick roll / group): rerolls come from the same stream, after the first throw of the term */
-export function drawTerm(t,rnd){ const raw=[]; for(let i=0;i<t.count;i++) raw.push(1+Math.floor(rnd()*t.sides)); return applyReroll(raw,t,()=>1+Math.floor(rnd()*t.sides)); }
+export function drawTerm(t,rnd,again=rnd){ const raw=[]; for(let i=0;i<t.count;i++) raw.push(1+Math.floor(rnd()*t.sides)); return applyReroll(raw,t,()=>1+Math.floor(again()*t.sides)); }
 export const minTxt=t=>t.min?`m${t.min}`:'';
 /* keep-highest / keep-lowest (PD-142.2): the dice that count and the ones set aside; ties keep the earlier die */
 export function keepSum(vals,keep){ const idx=vals.map((_,i)=>i); if(keep&&keep.n<vals.length) idx.sort((a,b)=>keep.mode==='h'?vals[b]-vals[a]||a-b:vals[a]-vals[b]||a-b);
@@ -81,10 +81,10 @@ const fmtNotation=(terms,mod,group)=>(group>1?group+'x ':'')+terms.map(t=>(t.neg
 const termTag=t=>t.variant?`~${t.variant}${mappedTag('d'+t.sides+'~'+t.variant)}`:'';   // the die as typed, mapped dice labelled
 const keepLine=(t,vals,ks,names,noSum,orig=[])=>`${t.neg?'−':''}${t.count}d${t.sides===100?'%':t.sides}${rerollTxt(t)}${minTxt(t)}${keepTxt(t)}${termTag(t)}${t.src?' ('+t.src+')':''}: ${vals.map((v,i)=>{ const s=names&&names[i]?names[i]+'='+v:dieTxt(v,orig[i]); return ks.kept.has(i)?s:`(${s})`; }).join(names?' + ':'+')}${vals.length>1&&!noSum?' = '+(t.neg?'−':'')+ks.sum:''}`;   // noSum: glyph-only dice have no meaningful total. names: glyph names beside the values (PD-167)
   /* a result without the mat: the dice of {terms, mod, group} drawn from rnd, in the order they always were */
-  function quickRoll(st,rnd){
+  function quickRoll(st,rnd,again=rnd){   // again: the source of a rerolled die (MD-16: dice thrown by hand give only the first)
     let total=st.mod||0;
     if(st.group>1){ const g=rollGroup(st.terms,st.mod||0,st.group,rnd), shown=g.totals.join(' · ');  return {group:true,total:shown,items:g.items,modText:''}; }
-    const dealt=dealTerms(st.terms), glyphOnly=!st.mod&&st.terms.every((t,ti)=>dealt[ti]&&!hasFaceVals(dealt[ti])), items=st.terms.map((t,ti)=>{ const {vals:r0,orig}=drawTerm(t,rnd), r=dealt[ti]?r0.map((v,i)=>{ const g=dealt[ti][i][v-1]; return g&&g.value!==undefined?g.value:v; }):r0;   /* a face's own value (list item =7) replaces its index in the total */ const ks=keepSum(r,t.keep); total+=sgn(t)*ks.sum; return {sides:t.sides,design:t.design,text:keepLine({count:t.count,sides:t.sides,keep:t.keep,reroll:t.reroll,neg:t.neg,min:t.min,src:t.src},r,ks,dealt[ti]?r0.map((v,i)=>faceName(dealt[ti][i][v-1])):null,glyphOnly,orig).replace(/^\d+d\d+/,m=>t.count+dieName(t.sides))}; });
+    const dealt=dealTerms(st.terms), glyphOnly=!st.mod&&st.terms.every((t,ti)=>dealt[ti]&&!hasFaceVals(dealt[ti])), items=st.terms.map((t,ti)=>{ const {vals:r0,orig}=drawTerm(t,rnd,again), r=dealt[ti]?r0.map((v,i)=>{ const g=dealt[ti][i][v-1]; return g&&g.value!==undefined?g.value:v; }):r0;   /* a face's own value (list item =7) replaces its index in the total */ const ks=keepSum(r,t.keep); total+=sgn(t)*ks.sum; return {sides:t.sides,design:t.design,text:keepLine({count:t.count,sides:t.sides,keep:t.keep,reroll:t.reroll,neg:t.neg,min:t.min,src:t.src},r,ks,dealt[ti]?r0.map((v,i)=>faceName(dealt[ti][i][v-1])):null,glyphOnly,orig).replace(/^\d+d\d+/,m=>t.count+dieName(t.sides))}; });
     const modText=st.mod?`${st.mod>0?'+':''}${st.mod}`:'', detail=items.map(i=>i.text).join('  ·  ')+(modText?'  ·  '+modText:'');
     return {total,items,modText,detail,glyphOnly};
   }

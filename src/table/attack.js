@@ -47,8 +47,7 @@ export function attackNow(t, g, key, pd, say = () => {}, want = {}, off = false,
   if (g.halt && t.view().me !== (g.dm || t.view().host)) { say(PAUSED, true); return false; }
   if (p.why) { say(p.why, true); return false; }   // true: for this person only, not the table's event list
   const id = `${tidOf(g)}|${key}|${off}|${ready}`; if (last.id === id && Date.now() - last.at < 2500) return false; last = { id, at: Date.now() };   // a double tap is one attack, even before the host has answered
-  undoPoint(t, 'attack', 'attack', key);   // PD-464
-  if (ready) t.submit('g/ready', { key, act: 'go' });
-  playTurn(t, g, key, pd, { say, reaction: ready, steps: [{ t: 'attack', target: p.target, attack: p.attack.key, ...(off ? { off: true } : {}), ...(ready ? { ready: true } : {}) }] });
+  const before = () => { undoPoint(t, 'attack', 'attack', key); if (ready) t.submit('g/ready', { key, act: 'go' }); };   // PD-464; not before a throw that may be taken back (MD-16)
+  playTurn(t, g, key, pd, { say, reaction: ready, own: true, before, onBack: () => { last = { id: '', at: 0 }; }, steps: [{ t: 'attack', target: p.target, attack: p.attack.key, ...(off ? { off: true } : {}), ...(ready ? { ready: true } : {}) }] });
   return true;
 }

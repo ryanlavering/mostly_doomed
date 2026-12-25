@@ -10,7 +10,8 @@ import { poolsOf, spentOf } from './resources.js';
 import { rowHp } from './dmkit.js';
 import { LEANINGS, quickCharacter, arrayForClass } from './creator.js';
 import { offerUndo } from './undotoast.js';
-import { lastRollOf, logMark } from './sheetroll.js';
+import { lastRollOf, logMark, planRoll } from './sheetroll.js';
+import { sheetRolls, inHand } from './characters.js';
 import { charCard, publicCard } from './game/charcard.js';
 import { purseCopper, formatPurse, spend, earn } from './economy.js';
 import { sellableOf, boughtItem } from './selling.js';
@@ -32,6 +33,12 @@ pd.gearUp=(cid,id)=>{ const c=ops().find(cid), r=c&&betterGear(c,packRef(),id); 
 pd.spent=cid=>spentOf(ops().find(cid));   // why only a long rest helps this character, or ''
 pd.xpLeft=cid=>{ const c=ops().find(cid), n=c&&typeof c.xp==='number'?xpForNext(c):null; return n===null?null:n-c.xp; };   // MD-60: the XP missing to the next level, null when not known
 pd.refreshSheet=()=>{ const box=root(), f=document.activeElement; if(!box||!box.querySelector('.ch-subtab')||(f&&box.contains(f)&&/^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName)&&f.type!=='checkbox')) return false; try{ render(); }catch(e){} return true; };   // PD-370: the table changed the character (a weapon drawn, dropped): the open sheet follows
+/* MD-16: the dice rollAttack and rollSave would draw for this key, in order, with the same switches; nothing is spent or logged */
+pd.diceFor=(cid,key,o={})=>{ const c=ops().find(cid); if(!c) return null;
+  const as={...c,active:{...(c.active||{}),...(o.dis?{dis:true}:{}),...(o.adv?{adv:true}:{}),...(o.crit?{['crit:'+key]:true}:{})}};
+  let row=sheetRolls(as,packRef()).find(r=>r.key===key); if(!row||row.noRoll||(c.form&&/^s(atk|dc|dmg|heal):/.test(key))) return null; if(o.offhand!==undefined) row=inHand(row,o.offhand);
+  const p=planRoll(as,row,o,key,(level,at)=>ops().peekSlot(cid,level,at)); if(!p) return null;
+  return {dice:p.res.terms.flatMap(t=>Array(t.count).fill(t.sides)),mod:p.res.mod,words:p.res.terms.map(t=>`${t.count}d${t.sides}`).join(' + ')+(p.res.mod?`${p.res.mod<0?'':'+'}${p.res.mod}`:'')}; };
 pd.rollAttack=(cid,key,o={})=>{ const b=logMark(getBag()), c=(o.dis||o.adv)&&ops().find(cid); if(c) ops().edit(cid,{active:{...(c.active||{}),...(o.dis?{dis:true}:{}),...(o.adv?{adv:true}:{})}});   /* the switch clears after the roll that used it, and cancels against advantage */ if(o.crit){ const cc=ops().find(cid); if(cc) ops().edit(cid,{active:{...(cc.active||{}),['crit:'+key]:true}}); }   /* P22-1: a critical the table knows of (a paralyzed target); the same switch a natural 20 sets, so it never doubles twice */
   if(!sheetRoll(cid,key,'quick',o)) return {ok:false,error:'no such attack or no character'}; const r={key,...lastRollOf(getBag(),b)}; pd.dropUndo(); return r; };   // H1: the normal roll pipeline (switches, crit arming, log)
 const MET='md.names.met', metNames=()=>{ try{ const l=JSON.parse(localStorage.getItem(MET)); return Array.isArray(l)?l:[]; }catch{ return []; } }, metName=n=>{ try{ localStorage.setItem(MET,JSON.stringify([...metNames(),String(n).split(' ')[0]].slice(-120))); }catch{} };   // first names given lately, so companions that are gone do not come back under the same name

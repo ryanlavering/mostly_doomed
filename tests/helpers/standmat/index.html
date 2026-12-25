@@ -1,0 +1,26 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Stand-in mat</title>
+<!-- MD-16 tests: the protocol of Pretty Dice's ?throw=1, with no dice. The test steers it through parent.__mat:
+     {mode: 'ok' | 'mute' (never ready) | 'hang' (never lands) | 'no' | 'twice', faces: [values given in order, then the middle face]} -->
+<body style="margin:0;background:#173f2a;color:#fff;font:14px sans-serif">
+<p id="asked">stand-in mat</p>
+<script>
+  const P = window.parent, cfg = () => P.__mat || {}, say = m => P.postMessage(m, location.origin);
+  let ask = null;
+  addEventListener('message', e => {
+    const d = e.data || {};
+    if (e.source !== P || e.origin !== location.origin) return;
+    if (d.pd === 'dice') { ask = d; (P.__asks = P.__asks || []).push(d.dice); document.getElementById('asked').textContent = d.dice.map(s => 'd' + s).join(' '); }
+    if (d.pd === 'throw' && ask && ask.id === d.id) {
+      const mode = cfg().mode;
+      if (mode === 'no') return say({ pd: 'no', id: d.id, why: 'test' });
+      say({ pd: 'thrown', id: d.id });
+      if (mode === 'hang') return;
+      const values = ask.dice.map(s => { const f = cfg().faces; return f && f.length ? f.shift() : Math.ceil(s / 2); });
+      say({ pd: 'landed', id: d.id, values });
+      if (mode === 'twice') say({ pd: 'landed', id: d.id, values: ask.dice.map(() => 1) });
+    }
+  });
+  if (cfg().mode !== 'mute') say({ pd: 'ready', v: 1 });
+</script>

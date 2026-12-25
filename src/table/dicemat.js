@@ -1,0 +1,106 @@
+/* MD-16: the Pretty Dice mat over the lower half of the table (docs/design/dice-mat.md). The mat is Pretty Dice's own throw page in a frame of the same web address;
+   nothing of it is loaded until a throw is asked for. openMat() always answers, once: {faces} thrown, {code} roll it in code, or {back} taken back before anything was thrown. */
+import { diceWords } from './owndice.js';
+
+export const READY_MS = 12000, LAND_MS = 15000, LINGER_MS = 900;
+/** Where Pretty Dice is. The tests serve a stand-in and say so. */
+export const diceAt = () => String((typeof window !== 'undefined' && window.__mdDiceAt) || '/pretty_dice/');
+let there = null;
+/** Is a Pretty Dice with a throw page at that address? Asked once a page. */
+export function matThere() {
+  if (!there || there.at !== diceAt()) there = { at: diceAt(), p: fetch(diceAt() + 'src/throwpage.js', { method: 'HEAD', cache: 'no-store' }).then(r => r.ok, () => false) };
+  return there.p;
+}
+
+const el = (tag, attrs = {}, ...kids) => { const n = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) if (k === 'class') n.className = v; else n.setAttribute(k, v); n.append(...kids); return n; };
+let ui = null, cur = null, chain = Promise.resolve(), seq = 0, hideT = 0;
+
+function build() {
+  const back = el('button', { type: 'button', class: 'dm-back' }, '‹ Map'), title = el('b'), sub = el('span');
+  const head = el('div', { class: 'dm-head' }, back, el('div', { class: 'dm-title' }, title, sub));
+  const hold = el('div', { class: 'dm-hold' }), line = el('p', { class: 'dm-line', role: 'status' });
+  const code = el('button', { type: 'button', class: 'dm-code' }, 'Roll for me'), go = el('button', { type: 'button', class: 'dm-throw primary' }, 'Throw');
+  const panel = el('div', { class: 'dm-panel' }, hold, line, el('div', { class: 'dm-btns' }, code, go));
+  const root = el('div', { id: 'dicemat', role: 'dialog', 'aria-label': 'Your dice' }, head, el('div', { class: 'dm-veil' }), panel);
+  root.hidden = true; document.head.append(el('style', {}, CSS)); document.body.append(root);
+  back.onclick = () => done({ back: true }); code.onclick = () => done({ code: true });
+  go.onclick = () => { if (!cur || cur.phase !== 'laid') return; go.disabled = true; post({ pd: 'throw', id: cur.id }); rolling(); };
+  return { root, back, title, sub, hold, line, code, go, frame: null, ready: false };
+}
+const post = m => { const f = ui && ui.frame; if (f && f.contentWindow) f.contentWindow.postMessage(m, location.origin); };
+function frame() {
+  if (ui.frame) return;
+  ui.ready = false; ui.frame = el('iframe', { src: diceAt() + '?throw=1', title: 'Pretty Dice: your throw' }); ui.hold.append(ui.frame);
+}
+function onMessage(e) {
+  if (!ui || !ui.frame || e.source !== ui.frame.contentWindow || e.origin !== location.origin) return;
+  const m = e.data; if (!m || typeof m !== 'object') return;
+  if (m.pd === 'ready') { ui.ready = true; if (cur && cur.phase === 'wait') lay(); return; }
+  if (!cur) return;
+  if (m.pd === 'no' && (m.id === cur.id || m.id === null)) { done({ code: true }); return; }
+  if (m.id !== cur.id) return;
+  if (m.pd === 'thrown') rolling();
+  else if (m.pd === 'landed') {
+    const v = m.values, ok = Array.isArray(v) && v.length === cur.dice.length && v.every((f, i) => Number.isInteger(f) && f >= 1 && f <= cur.dice[i]);
+    if (!ok) { done({ code: true }); return; }
+    const c = cur; if (c.phase === 'landed') return; c.phase = 'landed'; clearTimeout(c.timer);
+    ui.line.textContent = `You threw ${v.join(', ')}.`; c.timer = setTimeout(() => { if (cur === c) done({ faces: v }); }, LINGER_MS);
+  }
+}
+function lay() {
+  cur.phase = 'laid'; clearTimeout(cur.timer); post({ pd: 'dice', id: cur.id, dice: cur.dice });
+  ui.go.disabled = false; ui.line.textContent = cur.line || `Throw ${diceWords(cur.dice)}, or flick them.`;
+}
+function rolling() {
+  if (!cur || cur.phase !== 'laid') return;
+  cur.phase = 'rolling'; ui.go.disabled = true; ui.code.disabled = true; ui.back.hidden = true; ui.line.textContent = 'Rolling…';
+  const c = cur; c.timer = setTimeout(() => { if (cur === c) done({ code: true }); }, LAND_MS);
+}
+/** A page put away. */
+function away() { if (document.visibilityState === 'hidden') done({ code: true }); }
+function done(result) {
+  const c = cur; if (!c) return; cur = null;
+  clearTimeout(c.timer); clearInterval(c.poll); document.removeEventListener('visibilitychange', away);
+  if (result.code && ui.frame && !ui.ready) { ui.frame.remove(); ui.frame = null; }   // never got ready: the next throw asks for it again
+  hideT = setTimeout(() => { if (!cur && ui) ui.root.hidden = true; }, 0);   // the next throw of the same action comes at once
+  c.resolve(result);
+}
+function show(ask) {
+  return new Promise(resolve => {
+    if (ask.alive && !ask.alive()) { resolve({ code: true }); return; }
+    if (document.visibilityState === 'hidden') { resolve({ code: true }); return; }
+    if (!ui) { ui = build(); addEventListener('message', onMessage); }
+    clearTimeout(hideT);
+    cur = { id: 'md' + (++seq), dice: ask.dice, line: ask.line, phase: 'wait', resolve };
+    ui.title.textContent = ask.title; ui.sub.textContent = ask.sub || ''; ui.line.textContent = 'Fetching your dice…';
+    ui.back.hidden = !ask.back; ui.go.disabled = true; ui.code.disabled = false; ui.root.hidden = false; frame();
+    document.addEventListener('visibilitychange', away);
+    const c = cur; if (ask.alive) c.poll = setInterval(() => { if (cur === c && !ask.alive()) done({ code: true }); }, 250);
+    if (ui.ready) lay(); else c.timer = setTimeout(() => { if (cur === c) done({ code: true }); }, READY_MS);
+    ui.go.focus({ preventScroll: true });
+  });
+}
+/** ask: {title, sub, line, dice: [sides], back: may it be taken back, alive(): is it still wanted}. One at a time. */
+export function openMat(ask) {
+  const p = chain.then(() => show(ask)); chain = p.then(() => {}, () => {}); return p;
+}
+/** The choice changed, or the table was left: what waits is rolled in code and the frame goes. */
+export function dropMat() {
+  if (!ui) return; done({ code: true });
+  if (ui.frame) { ui.frame.remove(); ui.frame = null; ui.ready = false; } ui.root.hidden = true;
+}
+
+const CSS = `#dicemat{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;justify-content:space-between;pointer-events:none;color:#e8ecf4;font-size:15px}
+#dicemat[hidden]{display:none}
+#dicemat>*{pointer-events:auto}
+#dicemat .dm-head{display:flex;gap:10px;align-items:center;padding:8px;background:#14171f;border-bottom:1px solid #2b303d}
+#dicemat .dm-title{display:flex;flex-direction:column;min-width:0}#dicemat .dm-title b{font-size:17px}#dicemat .dm-title span{color:#9aa1b2;font-size:14px}
+#dicemat .dm-veil{flex:1 1 auto;min-height:60px}
+#dicemat .dm-panel{display:flex;flex-direction:column;background:#14171f;border-top:2px solid #e6b85c}
+#dicemat .dm-hold{height:min(330px,46vh);background:#0e1015}#dicemat iframe{display:block;width:100%;height:100%;border:0}
+#dicemat .dm-line{margin:8px 12px;min-height:20px}
+#dicemat .dm-btns button{white-space:nowrap}#dicemat .dm-btns{display:flex;gap:8px;padding:0 8px max(8px,env(safe-area-inset-bottom))}
+#dicemat button{min-height:48px;font-size:16px;font-weight:600;padding:8px 14px;border-radius:10px}
+#dicemat .dm-back{flex:none}#dicemat .dm-code{flex:1 1 0}#dicemat .dm-throw{flex:2 1 0}
+#dicemat button:disabled{opacity:.45}
+@media (min-width:760px){#dicemat{left:auto;right:12px;bottom:12px;top:12px;width:440px}#dicemat .dm-head,#dicemat .dm-panel{border:1px solid #3a4052;border-radius:12px;overflow:hidden}#dicemat .dm-veil{pointer-events:none}#dicemat .dm-hold{height:min(360px,56vh)}}`;

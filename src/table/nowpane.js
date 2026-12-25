@@ -8,7 +8,8 @@ import { handsUp } from './pause.js';
 import { attackNow, offHand, pickAttack } from './attack.js';
 import { host } from './host.js';
 import { stanceOf, helpless, offSheet, READY_TEXT, READY_MAX } from './stance.js';
-import { rollCheck, rollEscape } from './exam.js';
+import { rollEscape, escapeSkill, ownCheck } from './exam.js';
+import { ownRoll, after } from './ownroll.js';
 import { handCheck } from './inspire.js';
 import { capital } from './tries.js';
 import { lockBonus } from './locks.js';
@@ -106,7 +107,7 @@ export function nowParts({ table: t, g, me, isDM, $, opts = {} }) {
     'offhand': () => strike(true),
     'use-action': a => t.submit('g/eact', { key: act, act: 'action', ...(a.undo ? { undo: true } : { hand: true }) }),
     'use-bonus': a => t.submit('g/eact', { key: act, act: 'bonus', ...(a.undo ? { undo: true } : { hand: true }) }),
-    'death-save': () => t.submit('g/dsave', { key: act, n: 1 + Math.floor(Math.random() * 20) }),
+    'death-save': () => after(ownRoll(t, { key: act, title: `${nameOf(g, act)}: death save`, sub: '10 or more is a success', dice: [20], back: true }, rng => 1 + Math.floor(rng() * 20)), n => t.submit('g/dsave', { key: act, n })),
     'end-turn': () => t.submit('g/endturn', {hand: true}),
     'play-turn': () => playTurn(t, g, act, host(), { step: paceOf(g).step, say: opts.say || (() => {}) }),
     'tracker-next': () => { const pd = host(), n = Date.now(); if (n - mem.lastNext < 600) return; mem.lastNext = n; if (pd && typeof pd.nextTurn === 'function') pd.nextTurn(); },
@@ -129,14 +130,14 @@ export function nowParts({ table: t, g, me, isDM, $, opts = {} }) {
     if (q && q.cost) { undoPoint(t, 'power', a.label, act); if (!(pd0.usePower(act.slice(2), q.id, q.cost) || {}).ok) return; }
     if (id === 'dash' || id === 'disengage') t.submit('g/act', { key: act, act: id, tell: true, ...quick });
     else if (id === 'dodge') t.submit('g/stance', { key: act, act: 'dodge', ...quick });
-    else if (a.tend) handCheck(t, { op: 'g/tend', base: { key: act, on: a.tend }, key: act, r: rollCheck(pd0 && pd0.bag, act, 'medicine'), label: 'Medicine' });
-    else if (a.id === 'escape') { const r = rollEscape(pd0 && pd0.bag, act); handCheck(t, { op: 'g/stance', base: { key: act, act: 'escape' }, key: act, r, label: r.skill === 'athletics' ? 'Athletics' : 'Acrobatics' }); }
+    else if (a.tend) ownCheck(t, pd0 && pd0.bag, act, 'medicine', 'Medicine', r => handCheck(t, { op: 'g/tend', base: { key: act, on: a.tend }, key: act, r, label: 'Medicine' }));
+    else if (a.id === 'escape') { const skill = escapeSkill(pd0 && pd0.bag, act); ownCheck(t, pd0 && pd0.bag, act, skill, capital(skill), r => handCheck(t, { op: 'g/stance', base: { key: act, act: 'escape' }, key: act, r, label: capital(skill) }), rng => rollEscape(pd0 && pd0.bag, act, rng)); }
     else if (a.id === 'out') t.submit('g/out', { key: act });
     else if (a.lift || a.lay) t.submit('g/carry', { key: a.lift || a.lay, by: a.lift ? act : null });   // MD-53
     else if (a.on) t.submit('g/stance', { key: act, act: 'help', on: a.on });
-    else if (id === 'hide') { const foes = Object.keys(g.pos).filter(k => k[0] === 'm' && !(e.down || {})[k]).map(k => (pd0.monsterInfo(baseName(k.slice(2))) || {}).passive || 10); handCheck(t, { op: 'g/stance', base: { key: act, act: 'hide', dc: Math.max(...foes, 0), ...quick }, key: act, r: rollCheck(pd0.bag, act, 'stealth'), label: 'Stealth' }); }
+    else if (id === 'hide') { const foes = Object.keys(g.pos).filter(k => k[0] === 'm' && !(e.down || {})[k]).map(k => (pd0.monsterInfo(baseName(k.slice(2))) || {}).passive || 10); ownCheck(t, pd0.bag, act, 'stealth', 'Stealth', r => handCheck(t, { op: 'g/stance', base: { key: act, act: 'hide', dc: Math.max(...foes, 0), ...quick }, key: act, r, label: 'Stealth' })); }
     else if (a.body) { undoPoint(t, 'loot', 'search', act); t.submit('g/search', { id: a.body, key: act }); }
-    else if (a.feat) { const skill = lookSkill(g, openFeats(g).find(x => x.id === a.feat)); handCheck(t, { op: 'g/featlook', base: { id: a.feat, key: act }, key: act, r: rollCheck(pd0 && pd0.bag, act, skill), label: capital(skill) }); }   // MD-24: a roll is not taken back
+    else if (a.feat) { const skill = lookSkill(g, openFeats(g).find(x => x.id === a.feat)); ownCheck(t, pd0 && pd0.bag, act, skill, capital(skill), r => handCheck(t, { op: 'g/featlook', base: { id: a.feat, key: act }, key: act, r, label: capital(skill) })); }   // MD-24: a roll is not taken back
     else if (a.loot) { undoPoint(t, 'loot', 'loot', act); t.submit('g/take', { id: a.loot, key: act }); }
     else if (a.door && a.door.act === 'unlock') handCheck(t, { op: 'g/dreq', base: { key: act, ...a.door, mod: lockBonus(pd0 && pd0.bag, act) }, key: act, label: 'picking the lock' });
     else if (a.door) t.submit('g/dreq', { key: act, ...a.door });

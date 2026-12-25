@@ -214,11 +214,14 @@ export function renderDecide({ table: t, g, $ }) {
 }
 /** Is the fight's XP in a question now? Its card is then not shown a second time. */
 export const asksAward = t => decides(t) && use(t).open.some(q => q.kind === 'fight' && q.step === 'xp');
+export function setDecide(t, v) {
+  try { if (!isSolo(t, t.view()) && v === 'auto') localStorage.removeItem(SET(t)); else localStorage.setItem(SET(t), v); } catch {}   // 'The game' leaves a later Just me game at its own default
+  sync(t, t.view().game);
+}
 /** "Who decides": in Roll the scene and in Settings, for the DM. With other people at the table there are two choices: the game, or the DM by hand (MD-35). */
 export function decideBox({ t, $ }) {
   const solo = isSolo(t, t.view());   // asked now: the last tick may be from before this became a Just me game, and Full auto chosen then was thrown away
   const mode = decideMode(t), now = solo ? mode : mode === 'manual' ? 'manual' : 'auto', options = solo ? DECIDE : { manual: DECIDE.manual, auto: 'The game' };
-  return $('label', { class: 'row', 'data-decidebox': '' }, $('span', {}, 'Who decides'), $('select', { 'aria-label': 'Who decides', onchange: ev => { try { if (!solo && ev.target.value === 'auto') localStorage.removeItem(SET(t)); else localStorage.setItem(SET(t), ev.target.value); } catch {}   // 'The game' leaves a later Just me game at its own default
-    sync(t, t.view().game); t.emit('state'); } },
+  return $('label', { class: 'row', 'data-decidebox': '' }, $('span', {}, 'Who decides'), $('select', { 'aria-label': 'Who decides', onchange: ev => { setDecide(t, ev.target.value); t.emit('state'); } },
     ...Object.entries(options).map(([v, l]) => $('option', Object.assign({ value: v }, v === now ? { selected: '' } : {}), l))));
 }

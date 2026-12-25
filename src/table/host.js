@@ -25,6 +25,7 @@ export const HOST_MEMBERS = {
   dropUndo:        { group: 'dice',       doc: 'Drop the sheet roll Undo, because the table replaced the state under it.' },
   renderLog:       { group: 'dice',       doc: 'Redraw the roll log and tracker UI after the table changed the bag under it.' },
   rollAttack:      { group: 'dice',       doc: 'Roll a character attack or damage key through the normal roll pipeline ({dis, adv, why} = with disadvantage or advantage, and the reason for the log; both cancel; {offhand} = this damage is, or is not, for the off hand; {crit} = this damage is a critical hit); returns {ok, total, nat20, nat1, ...}.' },
+  diceFor:         { group: 'dice',       doc: 'What rollAttack or rollSave would throw for a character key, without rolling: {dice: [sides], mod, words}, or null when it rolls no dice (MD-16).' },
   throwDice:       { group: 'dice',       doc: 'Throw loose dice ("1d12+3d6") on the mat for the table; resolves with {ok, faces: {sides: [values]}}, or {ok: false} where the mat is not free or not seen (PD-450).' },
   throwAttack:     { group: 'dice',       doc: 'Throw a bot character\'s attack or damage dice on the mat and resolve with the landed result; canThrow() says whether the mat is free (PD-436).' },
   rollSave:        { group: 'rules',      doc: 'Roll a saving throw for a target (character or monster) against a DC ({dc, adv, dis, why}).' },

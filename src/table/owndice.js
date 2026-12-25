@@ -1,0 +1,14 @@
+/* MD-16: faces thrown by hand, used as the random numbers of a roll that is made in code (docs/design/dice-mat.md). The roll stays the same code:
+   face f of a die of s sides is (f - .5) / s, taken in the order the roll draws. With nothing thrown the numbers come from the roll's own source. */
+let queue = [];
+export const nextFace = rng => queue.length ? queue.shift() : rng();
+/** Run `run()` (synchronous) with `faces` as the first numbers drawn; `dice` are the sides, in the same order. */
+export function withFaces(dice, faces, run) {
+  const was = queue; queue = faces.map((f, i) => (f - .5) / dice[i]);
+  try { return run(); } finally { queue = was; }
+}
+export const MAT_SIDES = [4, 6, 8, 10, 12, 20, 100];
+/** Can the mat throw these? 1 to 12 of its dice; anything else is rolled in code. */
+export const throwable = dice => Array.isArray(dice) && dice.length >= 1 && dice.length <= 12 && dice.every(s => MAT_SIDES.includes(s));
+/** "2d20 + 1d4" for a list of sides. */
+export const diceWords = dice => { const n = new Map(); for (const s of dice) n.set(s, (n.get(s) || 0) + 1); return [...n].map(([s, c]) => `${c}d${s}`).join(' + '); };

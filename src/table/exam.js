@@ -6,6 +6,7 @@ import { vitals } from './npc.js';
 import { deadTag } from './dead.js';
 import { host } from './host.js';
 import { handCheck } from './inspire.js';
+import { ownRoll, after } from './ownroll.js';
 import { inHand } from './hand.js';
 
 const cap = s => String(s).replace(/\b\w/g, c => c.toUpperCase());
@@ -14,17 +15,26 @@ const itemOf = (g, id) => (g.loot || []).find(l => l.id === id);
 const mineKey = (g, me, k) => inHand(g, me, k);
 
 /** d20 plus the character's skill bonus (0 when the sheet is not on this device). Poisoned or exhausted: disadvantage, the lower of two (SRD). */
+const clumsy = ch => !!ch && (ch.conditions || []).some(c => /^(poisoned|exhausted)/i.test(String((c && c.name) || c)));
+/** The dice rollCheck draws, in its order (MD-16). */
+export function checkDice(bag, key) { const ch = ((bag && bag.characters) || []).find(c => c.id === key.slice(2)); return [20, ...(clumsy(ch) ? [20] : []), ...(ch && ch.active && ch.active.guidance ? [4] : [])]; }
+/** MD-16: a person's own check: their dice where they throw them; `send(r)` puts the result on the table. */
+export function ownCheck(t, bag, key, skill, label, send, run = rng => rollCheck(bag, key, skill, rng)) {
+  const g = t.view().game, name = ((Object.values(g.cards || {}).find(c => c.card.cid === key.slice(2)) || {}).card || {}).name || '?', bonus = rollCheck(bag, key, skill, () => 0, true).bonus;
+  return after(ownRoll(t, { key, title: `${name}: ${label}`, sub: `${label}, ${bonus < 0 ? '' : '+'}${bonus}`, dice: checkDice(bag, key), back: true }, run), send);
+}
 export function rollCheck(bag, key, skill, rng = Math.random, peek = false) {
   const ch = ((bag && bag.characters) || []).find(c => c.id === key.slice(2));
   let bonus = 0; try { bonus = ch ? skillBonus(ch, skill) || 0 : 0; } catch {}
-  const one = () => 1 + Math.floor(rng() * 20), first = one(), d20 = ch && (ch.conditions || []).some(c => /^(poisoned|exhausted)/i.test(String((c && c.name) || c))) ? Math.min(first, one()) : first;
+  const one = () => 1 + Math.floor(rng() * 20), first = one(), d20 = clumsy(ch) ? Math.min(first, one()) : first;
   const guided = ch && ch.active && ch.active.guidance && !peek ? 1 + Math.floor(rng() * 4) : 0;   // MD-50: Guidance, used up by this check
   if (guided) { const pd = host(), a = { ...ch.active }; delete a.guidance; if (pd && pd.charOps) { pd.charOps.edit(ch.id, { active: a }); pd.save(); } else ch.active = a; }
   return { total: d20 + bonus + guided, d20, bonus: bonus + guided, ...(guided ? { guided } : {}) };
 }
 
 /** Breaking out of a grapple: Athletics or Acrobatics, whichever is better on the sheet. */
-export function rollEscape(bag, key, rng = Math.random) { const [a, b] = ['athletics', 'acrobatics'].map(s => rollCheck(bag, key, s, () => 0, true).bonus); const skill = b > a ? 'acrobatics' : 'athletics', {total, d20} = rollCheck(bag, key, skill, rng); return {total, d20, skill}; }
+export const escapeSkill = (bag, key) => { const [a, b] = ['athletics', 'acrobatics'].map(s => rollCheck(bag, key, s, () => 0, true).bonus); return b > a ? 'acrobatics' : 'athletics'; };
+export function rollEscape(bag, key, rng = Math.random) { const skill = escapeSkill(bag, key), {total, d20} = rollCheck(bag, key, skill, rng); return {total, d20, skill}; }
 
 /** The open looks that wait on this person, for the Needs band and the Now strip: the DM rules on each; a player rolls their own. */
 export function examsFor(g, me, isDM) {
@@ -33,7 +43,7 @@ export function examsFor(g, me, isDM) {
 
 /** The Needs card (null when there is nothing to do). */
 export function renderExams({ table: t, g, me, isDM, pd, $ }) {
-  const rows = [], roll = x => handCheck(t, { op: 'g/checkres', base: { id: x.id }, key: x.key, r: rollCheck(pd && pd.bag, x.key, x.skill), label: `the ${cap(x.skill)} check` });
+  const rows = [], roll = x => ownCheck(t, pd && pd.bag, x.key, x.skill, cap(x.skill), r => handCheck(t, { op: 'g/checkres', base: { id: x.id }, key: x.key, r, label: `the ${cap(x.skill)} check` }));
   for (const x of g.exams || []) {
     const l = itemOf(g, x.item), who = nameOf(g, x.key), what = l ? `${l.kind === 'npc' ? 'the captive' : 'the reward'} ${l.label}` : 'it';
     if (isDM) {

@@ -1,7 +1,7 @@
 /* PD-413, step 2: the cards for "Other". The DM rules with one tap (a check, yes, no) and says what it costs; the player rolls and reads the answer. Rules: src/table/tries.js. */
 import { folds } from './folds.js';
 import { OPEN, SKILLS, TRY_MAX, capital } from './tries.js';
-import { rollCheck } from './exam.js';
+import { ownCheck } from './exam.js';
 import { handCheck } from './inspire.js';
 import { openSheet } from './sheets.js';
 import { inHand } from './hand.js';
@@ -28,7 +28,7 @@ export function renderTries({ table: t, g, me, isDM, pd, $ }) {
   const mine = k => inHand(g, me, k), rows = [];
   const edgeBox = x => { if (!(g.enc && g.enc.phase === 'combat')) return null; const box = $('input', Object.assign({ type: 'checkbox', 'aria-label': 'Advantage on their next attack', onchange: () => { ticked[box.checked ? 'add' : 'delete'](x.id); } }, ticked.has(x.id) ? { checked: '' } : {})); return { box, row: $('label', { class: 'muted' }, box, ' Advantage on their next attack') }; };
   for (const x of g.tries || []) {
-    const roll = l => $('button', { class: 'small primary', onclick: () => handCheck(t, { op: 'g/tryroll', base: { id: x.id }, key: x.key, r: rollCheck(pd && pd.bag, x.key, x.skill), label: `the ${capital(x.skill)} check` }) }, l), close = l => $('button', { class: 'small', onclick: () => t.submit('g/tryclose', { id: x.id }) }, l);
+    const roll = l => $('button', { class: 'small primary', onclick: () => ownCheck(t, pd && pd.bag, x.key, x.skill, capital(x.skill), r => handCheck(t, { op: 'g/tryroll', base: { id: x.id }, key: x.key, r, label: `the ${capital(x.skill)} check` })) }, l), close = l => $('button', { class: 'small', onclick: () => t.submit('g/tryclose', { id: x.id }) }, l);
     const make = (text, ...kids) => $('div', { class: 'tryrow', 'data-try': x.st, 'data-pending': '', 'data-qk': 'try:' + x.id }, $('div', { class: 'nm' }, text), ...kids), row = (text, ...kids) => { const r = make(text, ...kids); rows.push(r); return r; };   // PD-463: each row is one question
     if (isDM && x.st === 'ask') {
       const inTurn = g.enc && g.enc.phase === 'combat' && g.enc.order[g.enc.turn] === x.key, u = (inTurn && g.enc.acts[x.key]) || {};
