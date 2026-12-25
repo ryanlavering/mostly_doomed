@@ -44,7 +44,7 @@ test('a stop: people come into view with their wares, nobody to fight, and what 
   await page.evaluate(async () => { const S = await import('/src/table/scenepane.js'), T = await import('/src/map/scenetables.js'), t = window.__pdTable; localStorage.setItem('md.table.decide.' + t.meta.roomId, 'big'); S.beginScene(t, t.view().game, { ...T.rollAll(), trouble: 9, size: 1, layout: 1, place: 1 + T.tableOf('place').list.findIndex(p => p.id === 'tavern') }, (await import('/src/rand.js')).mulberry32(5)); });
   await expect.poll(() => page.evaluate(() => (window.__pdTable.view().game.feats || []).some(f => f.trade === 'inn')), { timeout: 20000 }).toBe(true);
   const r = await page.evaluate(async () => { const t = window.__pdTable, m = (await import('/src/map/mappane.js')).loadLocal(t); return { staged: Object.keys(m.staged), loot: m.loot, all: m.feats, on: t.view().game.feats, sent: JSON.stringify([...t.ops.values()].map(o => o.d)) }; });
-  expect(r.staged).toEqual([]); expect(r.loot).toEqual([]); expect(r.on.find(f => f.trade === 'inn').wares.length).toBeGreaterThan(2); for (const f of r.all) { expect(r.sent).not.toContain(f.hides.text); expect(r.sent).not.toContain(f.wants); }
+  expect(r.staged).toEqual([]); expect(r.loot).toEqual([]); expect(r.on.find(f => f.trade === 'inn').wares.length).toBeGreaterThan(2); for (const f of r.all) { expect(r.sent).not.toContain(f.hides.text); if (f.id !== 'f0') expect(r.sent).not.toContain(f.wants); }   // f0: a clue of the story (MD-33)
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/stop-390.png` });
 });
 
