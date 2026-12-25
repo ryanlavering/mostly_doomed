@@ -1,7 +1,7 @@
 // The host members about characters, rules and saved maps (PD-475, moved out of main.js): what the table asks of either page.
 // The dice members that differ (throwAttack, throwDice, dropUndo, renderLog) and the sheet on screen (showSheet, newCharacter, playAs) are the page's own.
 import { betterGear, gearWords } from './gear.js';
-import { speedOf, hasSlots, slotsLeft, healingDice } from './characters.js';
+import { speedOf, hasSlots, slotsLeft, healingDice, xpForNext } from './characters.js';
 import { acOf, speedBonusOf } from './armor.js';
 import { handsView, attacksOf as hookAttacksOf, monsterInfo, saveModOf, resistancesOf, damageTaken, spellAreaOf } from './hooks.js';
 import { spellsOf as spellsReady } from './spellcast.js';
@@ -27,6 +27,7 @@ pd.attacksOf=cid=>hookAttacksOf(ops().find(cid),packRef());   // H2: [{key,label
 pd.gearGain=(cid,item)=>{ const c=ops().find(cid); if(!c) return 0; const r=betterGear({...c,items:[...(c.items||[]),{...item,id:'?',equipped:false}]},packRef(),'?'); return r?(r.what==='armor'?100:0)+r.gain:0; };   // how much a found thing would help this character: 0 = not at all
 pd.gearUp=(cid,id)=>{ const c=ops().find(cid), r=c&&betterGear(c,packRef(),id); if(!r||!ops().edit(cid,{items:r.items}).ok) return ''; save(); return gearWords(c.items.find(i=>i.id===id).name,r); };   // take a carried thing into use when it is better; says what was done
 pd.spent=cid=>spentOf(ops().find(cid));   // why only a long rest helps this character, or ''
+pd.xpLeft=cid=>{ const c=ops().find(cid), n=c&&typeof c.xp==='number'?xpForNext(c):null; return n===null?null:n-c.xp; };   // MD-60: the XP missing to the next level, null when not known
 pd.refreshSheet=()=>{ const box=root(), f=document.activeElement; if(!box||!box.querySelector('.ch-subtab')||(f&&box.contains(f)&&/^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName)&&f.type!=='checkbox')) return false; try{ render(); }catch(e){} return true; };   // PD-370: the table changed the character (a weapon drawn, dropped): the open sheet follows
 pd.rollAttack=(cid,key,o={})=>{ const b=logMark(getBag()), c=(o.dis||o.adv)&&ops().find(cid); if(c) ops().edit(cid,{active:{...(c.active||{}),...(o.dis?{dis:true}:{}),...(o.adv?{adv:true}:{})}});   /* the switch clears after the roll that used it, and cancels against advantage */ if(o.crit){ const cc=ops().find(cid); if(cc) ops().edit(cid,{active:{...(cc.active||{}),['crit:'+key]:true}}); }   /* P22-1: a critical the table knows of (a paralyzed target); the same switch a natural 20 sets, so it never doubles twice */
   if(!sheetRoll(cid,key,'quick',o)) return {ok:false,error:'no such attack or no character'}; const r={key,...lastRollOf(getBag(),b)}; pd.dropUndo(); return r; };   // H1: the normal roll pipeline (switches, crit arming, log)

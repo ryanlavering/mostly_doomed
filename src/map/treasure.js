@@ -14,16 +14,16 @@ const POTION = [[1, 'healing'], [5, 'greater healing'], [11, 'superior healing']
 const BLADE = [[1, 'a silvered dagger'], [5, 'a +1 dagger'], [11, 'a +2 dagger'], [17, 'a +3 dagger']], SHIELD = [[1, 'a +1 shield'], [11, 'a +2 shield'], [17, 'a +3 shield']];
 const SCROLL = [[1, 'Shield'], [3, 'Misty Step'], [5, 'Fireball'], [7, 'Greater Invisibility'], [9, 'Hold Monster'], [11, 'Heal'], [13, 'Teleport']];
 /** The prize `id` of the scene card in words. `less`: a small one, for a place cleared before or a thing in the room. */
-export function prizeOf(id, { levels = [1], tough = TOUGH.hard, less = false } = {}) {
-  const k = richness(levels, tough), level = Math.floor(mean(levels)), gp = n => `a pouch of ${round(n * k)} gp`, potion = upTo(level, POTION);
+export function prizeOf(id, { levels = [1], tough = TOUGH.hard, less = false, more = false } = {}) {   // more: what a boss guards (MD-60)
+  const k = richness(levels, tough) * (more ? 1.5 : 1), level = Math.floor(mean(levels)), later = level + (more ? 4 : 0), gp = n => `a pouch of ${round(n * k)} gp`, potion = upTo(level, POTION);
   switch (id) {
     case 'coins': return gp(less ? 20 : 40);
-    case 'potion': return less ? gp(15) : `a potion of ${potion}`;
-    case 'dagger': return less ? level < 5 ? 'a dagger' : 'a silvered dagger' : upTo(level, BLADE);
-    case 'scroll': return less ? gp(15) : `a scroll of ${upTo(level, SCROLL)}`;
+    case 'potion': return less ? gp(15) : `${more ? '2 potions' : 'a potion'} of ${potion}`;
+    case 'dagger': return less ? level < 5 ? 'a dagger' : 'a silvered dagger' : upTo(later, BLADE);
+    case 'scroll': return less ? gp(15) : `a scroll of ${upTo(later, SCROLL)}`;
     case 'cup': return less ? `a silver cup worth ${round(40 * k)} gp` : `a jeweled cup worth ${round(100 * k)} gp`;
-    case 'shield': return less ? gp(20) : upTo(level, SHIELD);
-    default: return less ? `a potion of ${potion}` : `2 potions of ${potion}`;   // 'potions'
+    case 'shield': return less ? gp(20) : upTo(later, SHIELD);
+    default: return less ? `a potion of ${potion}` : `${more ? 3 : 2} potions of ${potion}`;   // 'potions'
   }
 }
 export const KINDS = ['coins', 'potion', 'dagger', 'scroll', 'cup', 'shield', 'potions'];
