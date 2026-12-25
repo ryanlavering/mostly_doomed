@@ -76,6 +76,11 @@ test('@quick a rage ends with a turn without an attack or a wound, and only then
   T = start(); T.t.submit('g/eact', { key: 'c:r', act: 'action', hand: true }); T.t.submit('g/endturn', {}); expect(raging(T)).toBe(true);   // an attack made at the real table
 });
 
+test('@quick a bot rages only on a turn in which it attacks', () => {
+  const me = { key: 'c:r', hp: 20, maxHp: 20, speed: 30, role: 'melee', attacks: [{ key: 'x', reach: 5 }], powers: [{ id: 'rage', kind: 'rage', time: 'bonus', left: 2 }] }, g = fight([hero('r', 'Barbarian')], [6]), wall = { ...g, map: { ...g.map, cells: g.map.cells.map((c, i) => i % 24 === 4 && i < 120 ? 's' : c) } };
+  expect(plan(g, me).map(s => s.t)).toEqual(['power', 'move', 'attack', 'endturn']); const round = plan(wall, me).map(s => s.t); expect(round).toContain('move'); expect(round).not.toContain('attack'); expect(round).not.toContain('power');   // near, but a wall is in the way
+});
+
 test('on a phone: Bless goes to those chosen, their sheets roll the d4, and Undo takes it back', async ({ app, page }) => {
   test.setTimeout(90000); await page.setViewportSize({ width: 320, height: 700 }); await app.open({ query: 'tablenet=loopback&seed=11' });
   await page.evaluate(() => { localStorage.setItem('md.table.newbot', '0'); localStorage.setItem('md.table.automon', '0'); });

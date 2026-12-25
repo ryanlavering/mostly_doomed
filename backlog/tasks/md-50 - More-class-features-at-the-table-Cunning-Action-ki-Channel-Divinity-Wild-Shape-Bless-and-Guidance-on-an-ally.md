@@ -3,10 +3,10 @@ id: MD-50
 title: >-
   More class features at the table: Cunning Action, ki, Channel Divinity, Wild
   Shape, Bless and Guidance on an ally
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-24T23:18:00Z'
-updated_date: '2026-12-24T23:24:00Z'
+updated_date: '2026-12-25T05:37:00Z'
 labels:
   - rules
 dependencies: []
@@ -23,4 +23,6 @@ After MD-28 (g/power, src/rulesets/5e/powers.js). Cunning Action: Dash, Disengag
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-24, first part: Cunning Action (Dash, Disengage, Hide), Step of the Wind and Patient Defense for the bonus action; a monk's second strike with the fist; bots strike twice with two light weapons or as a monk. Still open: Flurry of Blows, Channel Divinity, Wild Shape, Bless/Bane/Guidance reaching the target's rolls, a rage that ends early, inspiration on checks, bots using Cunning Action and ki.
+
+2026-12-24, second part: Bless, Bane, Guidance on the target's rolls (src/table/boons.js, tests/table-boons.spec.mjs); a rage ends after a turn without an attack or a wound; Flurry of Blows, Turn Undead with Destroy Undead, Preserve Life (src/table/channel.js, tests/table-channel.spec.mjs); bots bless, flurry, turn, share healing, dash and slip away with the bonus action, rage only on a turn with an attack. The rest is its own card.
 <!-- SECTION:NOTES:END -->

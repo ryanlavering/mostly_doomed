@@ -72,7 +72,11 @@ function away(g, key, foes, budgetFt, diag) {
   return best;
 }
 
+/** The turn. A rage is kept for a turn with an attack in it: without one it would end with the turn (MD-50). */
 export function plan(g, me, opts = {}) {
+  const steps = turnPlan(g, me, opts), rage = steps.some(s => s.t === 'attack') ? null : (me.powers || []).find(p => p.kind === 'rage'); return rage ? steps.filter(s => !(s.t === 'power' && s.power === rage.id)) : steps;
+}
+function turnPlan(g, me, opts) {
   const key = me.key, steps = [], diag = (g.mode && g.mode.diag) || '555', pos = g.pos[key];
   if (!pos || !g.map) return [{t: 'endturn'}];
   const foes = foesOf(g, key), role = me.role || 'melee', hurt = key[0] !== 'n' && me.hp <= Math.ceil(me.maxHp / 4);   // a rescued captive told to fight stands, however hurt: the DM decides when they run (run 13 friction 019)
