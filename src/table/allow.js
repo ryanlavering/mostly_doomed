@@ -29,6 +29,7 @@ export const HOUSE = {
   flank: {name: 'Flanking: two on opposite sides of a foe', opts: {off: 'gives nothing', adv: 'gives advantage in melee'}},   // an optional rule of 5e, for both sides alike
   mdice: {name: 'What monsters roll to hit', opts: {show: 'shows on the map', hide: 'only I know'}},
   feats: {name: 'Things to look over in a room', opts: {on: 'chests, graves, wells and the like, and people to talk to', off: 'none'}},   // MD-24
+  dead: {name: 'When some of the party died (Just me games)', opts: {both: 'a point brings one back, or somebody new comes', points: 'a point brings one back', new: 'somebody new comes', none: 'they are gone'}},   // MD-51
   refill: {name: 'After a long rest, new monsters in places you left', opts: {half: 'half the time', always: 'always', never: 'never'}},   // MD-31
 };
 export const houseRule = (g, id) => { const o = HOUSE[id].opts, v = g.allow && g.allow[id]; return Object.hasOwn(o, v) ? v : Object.keys(o)[0]; };

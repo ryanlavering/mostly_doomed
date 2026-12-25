@@ -1,0 +1,69 @@
+/* MD-51 (owner, 2026-12-24): some of the party died, the others go on. Two answers, by house rule `dead` (allow.js), at a "Just me" table:
+   a point of deus ex machina brings one back between two scenes (g/deus; the points are in g.trail, trail.js); whoever stays dead is replaced by a newcomer, who comes in by the party's own way in once the next scene is under way (g/recruit).
+   Full auto never spends a point: it asks nobody. Who is awaited is this device's business alone: `late` = {n: the fight count at the start, who: [cids], at: [x, y] where the party came in}. */
+import { SHEETS, DEFAULT_RULES, levelOf } from '../characters.js';
+import { houseRule } from './allow.js';
+import { isGone } from './dead.js';
+import { quietRounds, captives } from './encounter.js';
+import { deusOf, deusWhy } from './trail.js';
+import { changeHp } from './hppane.js';
+import { seatCharacter, pickClasses } from './party.js';
+import { startSpots } from '../map/scene.js';
+import { host } from './host.js';
+
+const KEY = t => 'md.table.late.' + ((t.meta && t.meta.roomId) || 'x');
+const load = t => { try { const v = JSON.parse(localStorage.getItem(KEY(t))); return v && Array.isArray(v.who) ? v : null; } catch { return null; } };
+const keep = (t, v) => { try { v ? localStorage.setItem(KEY(t), JSON.stringify(v)) : localStorage.removeItem(KEY(t)); } catch {} };
+const seats = g => Object.values(g.cards || {}).filter(c => !c.away);
+/** The dead of the party whose seat this device holds. */
+export const deadSeats = g => seats(g).filter(c => c.seat && isGone(g, 'c:' + c.card.cid)).map(c => c.card);
+const comes = g => ['both', 'new'].includes(houseRule(g, 'dead'));
+/** One below the average of the living, never below 1. */
+export const newcomerLevel = levels => levels.length ? Math.max(1, Math.round(levels.reduce((a, b) => a + b, 0) / levels.length) - 1) : 1;
+/** Nine tenths of the way from this level to the next. */
+export const nearlyXp = (lv, table) => { const a = table[lv - 1] || 0, b = table[lv]; return b ? Math.floor(a + (b - a) * 0.9) : a; };
+
+/** Spend a point on `cid`: back on their feet with half their HP. */
+export function spendDeus(t, cid) {
+  if (deusWhy(t.view().game, cid) !== '' || !t.submit('g/deus', { cid })) return false;
+  const pd = host(), ch = pd && pd.bag && (pd.bag.characters || []).find(c => c.id === cid); if (ch && ch.hp) changeHp(t, t.view().game, 'c:' + cid, 'heal', Math.max(1, Math.floor(ch.hp.max / 2)), pd, true, null, true);
+  t.emit('state'); return true;
+}
+export const pointsLeft = g => { const n = deusOf(g).n; return `${n} point${n === 1 ? '' : 's'} left`; };
+/** For the card of the next scene: who is dead and what can be done about it. */
+export function deusRows({ t, g, $ }) {
+  return deadSeats(g).filter(() => houseRule(g, 'dead') !== 'none').map(c => { const can = deusWhy(g, c.cid) === '';
+    return $('div', { class: 'prow', 'data-deusrow': c.cid }, $('div', { class: 'nm' }, `${c.name} is dead.`, $('div', { class: 'muted' }, [can && `Deus ex machina: ${pointsLeft(g)}.`, comes(g) && `${can ? 'Or somebody' : 'Somebody'} new turns up early in the next scene.`].filter(Boolean).join(' ') || 'No points left.')),
+      can ? $('button', { type: 'button', style: 'min-height:44px', 'aria-label': `Bring ${c.name} back for 1 point`, onclick: () => spendDeus(t, c.cid) }, 'Bring back') : null); });
+}
+
+/** A new scene begins: the dead who come no further are to be replaced. */
+export function awaitNewcomers(t, g) { const who = comes(g) ? deadSeats(g).map(c => c.cid) : []; keep(t, who.length ? { n: g.combats | 0, who } : null); }
+/** Is it time for them? In the second round of the fight, or when it is already over, or when nobody has met anything for two rounds. Pure. */
+export function timeFor(g, late) {
+  const e = g.enc; if (!e || e.defeat || g.halt || !g.map) return false;
+  if (!Object.keys(g.pos).some(k => k[0] === 'c' && !(g.dying || {})[k])) return false;
+  return e.phase === 'combat' ? e.round >= 2 : e.phase === 'free' && ((g.combats | 0) > late.n || quietRounds(g) >= 2);
+}
+let busy = false;
+/** Every tick on the device that runs a Just me table. */
+export async function tickNewcomers(t, g, solo, rng = Math.random) {
+  const late = solo && !busy && load(t); if (!late) return;
+  if (!late.at) { const k = g.enc && Object.keys(g.pos).find(x => x[0] === 'c' && !(g.dying || {})[x]); if (k) keep(t, { ...late, at: [g.pos[k].x, g.pos[k].y] }); return; }
+  if (!timeFor(g, late)) return;
+  const pd = host(); if (!pd || !pd.randomCharacter || !pd.charOps) return;
+  busy = true;
+  try {
+    if (comes(g)) for (const cid of late.who) {
+      const now = t.view().game, old = seats(now).find(c => c.card.cid === cid && c.seat); if (!old || !isGone(now, 'c:' + cid)) continue;   // brought back, or sent away
+      const alive = seats(now).filter(c => !isGone(now, 'c:' + c.card.cid)), system = now.rules || DEFAULT_RULES, S = SHEETS[system] || {}, known = Object.keys(S.classes || {}), sheet = id => (pd.bag.characters || []).find(c => c.id === id);
+      const want = pickClasses(alive.map(c => c.card.cls), 1, rng)[0], level = newcomerLevel(alive.map(c => (sheet(c.card.cid) ? levelOf(sheet(c.card.cid)) : c.card.level) || 1));
+      const id = await pd.randomCharacter({ system, class: !known.length || known.includes(want) ? want : known[Math.floor(rng() * known.length)], level, temporary: { room: (t.meta && t.meta.roomId) || 'x', at: Date.now(), since: (now.combats | 0) - (now.enc && now.enc.phase === 'combat' ? 1 : 0) } });
+      if (S.xp) pd.charOps.edit(id, { xp: nearlyXp(level, S.xp) });
+      seatCharacter(t, sheet(id), !!old.bot);
+      const g2 = t.view().game, at = startSpots(g2.map, ['c:' + id], late.at, [...Object.values(g2.pos), ...captives(g2)])[0];
+      if (at) t.submit('g/place', at); t.submit('g/recruit', { cid: id, for: cid });
+    }
+    keep(t, null); pd.save();
+  } finally { busy = false; t.emit('state'); }
+}

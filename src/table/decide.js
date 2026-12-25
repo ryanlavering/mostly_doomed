@@ -13,7 +13,9 @@ import { showToken } from '../map/mappane.js';
 import { DIR_WORDS } from '../map/entries.js';
 import { host } from './host.js';
 import { exploreOn, leftToWrap, levelRows } from './wrap.js';
-import { dueLevel } from './trail.js';
+import { dueLevel, deusWhy } from './trail.js';
+import { spendDeus, deadSeats, pointsLeft } from './deus.js';
+import { houseRule } from './allow.js';
 import { openSheet } from './sheets.js';
 import { isSolo } from './party.js';
 import { partyOver } from './over.js';
@@ -82,6 +84,7 @@ function stands(g, q) {
     case 'turn': return !!(g.enc && g.enc.phase === 'combat' && !g.enc.defeat && turnKey(g) === q.key && botHeld(g, q.k) && up(g, q.k));
     case 'captive': { const l = lootOf(g, q.id); return free(g) && !!l && !isDead(l) && near(g, q.k, l.x, l.y) && up(g, q.k); }
     case 'level': return free(g) && dueLevel(g, q.k.slice(2)) > 0;
+    case 'deus': return deusWhy(g, q.k.slice(2)) === '';
     case 'onward': return free(g) && !g.enc.defeat && quietRounds(g) >= quietNeed(g);
     default: return false;
   }
@@ -130,6 +133,11 @@ export function tickDecide(t, g, here) {
 /* ---- what the exploring bot meets (botrun.js) ---- */
 const push = (t, q) => { const m = use(t); if (asked(m, q.key)) return; m.open.push(q); keep(t); showToken(t, q.k); t.emit('state'); };
 export const askCaptive = (t, id, k) => push(t, { key: 'captive:' + id, kind: 'captive', id, k });
+/** MD-51: before the party moves on, one question for each of its dead. True while one is open. */
+export function askDeus(t, g) {
+  for (const c of deadSeats(g)) if (deusWhy(g, c.cid) === '') push(t, { key: `deus:${c.cid}`, kind: 'deus', k: 'c:' + c.cid });
+  return use(t).open.some(q => q.kind === 'deus');
+}
 /** Nothing new here (onward.js): move on? The answer is fetched once by the next tick, so it also works for a question that came through a reload. */
 let goOn = '';
 export const askOnward = (t, key, k, ways = []) => push(t, { key, kind: 'onward', k, ways });   // ways: journey.js waysFrom()
@@ -173,6 +181,8 @@ function card(t, g, q) {
       ['Free', () => answer(t, q, () => t.submit('g/take', { id: q.id, key: q.k })), true],
       ...(q.seen ? [] : [['Examine', () => { if (!q.seen) { q.seen = examine(t, q) || 'Nothing more to see.'; keep(t); t.emit('state'); } }]]),
       ['Leave', () => answer(t, q)]]]; }
+    case 'deus': return [`${who} is dead. Bring them back? ${pointsLeft(g)}.${houseRule(g, 'dead') === 'both' ? ' If not, somebody new takes their place.' : ''}`, [
+      ['Bring them back (1 point)', () => answer(t, q, () => spendDeus(t, q.k.slice(2))), true], ['Leave them', () => answer(t, q)]]];
     case 'level': return [`${who} has survived enough for level ${dueLevel(g, q.k.slice(2))}.`, [['Level up', () => answer(t, q, () => host().showSheet(q.k.slice(2), 'levelup')), true], ['Later', () => answer(t, q)]]];
     case 'onward': {
       const ways = q.ways || [], step = v => () => { q.step = v; keep(t); t.emit('state'); }, go = to => () => { goOn = to + q.key; answer(t, q); };

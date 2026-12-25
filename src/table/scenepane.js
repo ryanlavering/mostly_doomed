@@ -11,6 +11,8 @@ import { hiddenLeft } from '../map/mappane.js';
 import { homeSheets } from './sheets.js';
 import { decideBox, newScene } from './decide.js';
 import { timeOf, timeNo, after } from './clock.js';
+import { isSolo } from './party.js';
+import { deusRows, awaitNewcomers } from './deus.js';
 import { toughBox, TOUGH_CSS } from './tough.js';
 
 const KEY = t => 'md.table.scene.' + ((t.meta && t.meta.roomId) || 'x');
@@ -28,7 +30,7 @@ export { sceneMap };
 export function beginScene(t, g, rolls, rng = Math.random, rest = false, back = null) {   // back: openPlace()'s answer, a place they have been to
   const party = Object.values(g.cards).filter(c => !c.away && ((g.dying || {})[`c:${c.card.cid}`] || {}).st !== 'dead').map(c => 'c:' + c.card.cid);
   if (!party.length || !rolled(rolls)) return false;
-  keep(t, { ...load(t), from: g.combats | 0, pin: null }); newScene(t); if (!back) leavePlace(t, g);
+  keep(t, { ...load(t), from: g.combats | 0, pin: null }); newScene(t); awaitNewcomers(t, g); if (!back) leavePlace(t, g);
   if (g.enc || g.map) t.submit('g/leave', {}); if (rest) { if (rest.why) t.submit('g/elog', { text: rest.why }); t.submit('g/rest', { kind: rest.kind || 'long' }); }   // PD-452: rested before the next adventure
   { const c = t.view().game.clock, time = entryFor('time', rolls).id; if (!c || timeOf(c) !== time) t.submit('g/clock', { time }); }   // the first scene starts the clock; a time picked by hand sets it on
   if (back) return enterMap(t, g, { ...back.rec, name: sceneLabel(rolls), mood: moodOf(rolls) }, rolls, party, back);
@@ -96,6 +98,7 @@ export function renderSceneRoll({ table: t, g, $, next = false, rngFor = null })
     ...ROWS.filter(T => !kept || ['time', 'weather'].includes(T.id)).map(row), toughBox({ $ }),
     next ? $('label', { class: 'row' }, $('input', Object.assign({ type: 'checkbox', 'data-restfirst': '', onchange: ev => { state.rest = ev.target.checked; t.emit('state'); } }, state.rest ? { checked: '' } : {})), ' Long rest first') : null,
     runs ? $('p', { class: 'muted', 'data-clock': '' }, rolls.pin ? 'You set the time of day.' : `The time of day runs on from the last scene${next && state.rest ? ' and the rest' : ''}.`) : null,
+    ...(isSolo(t, t.view()) ? deusRows({ t, g, $ }) : []),   // MD-51
     decideBox({ t, $ }),   // PD-466
     $('p', { class: 'scenewords', role: 'status' }, kept ? 'Back to a place you know: it is as you left it.' : all ? sceneWords(rolls) : 'Roll, or pick each line by hand.'),
     $('button', Object.assign({ class: all ? 'primary' : '', 'data-begin': '', title: who ? '' : 'Add a character first', onclick: () => { state.note = ''; if (!begin(t, t.view().game, rngFor ? rngFor(load(t)) : Math.random, next && state.rest)) { state.note = 'The scene could not be built.'; t.emit('state'); } else toMap(); } }, all && who && !state.busy ? {} : { disabled: '' }), 'Begin'),

@@ -2,7 +2,7 @@
    the scene tables are rolled again and it arrives in the next scene. In "Full auto" unasked, otherwise after the answer to one question. Only the device that runs the table does this.
    The ways out come from the map this device keeps; nothing of them is sent: the log only says that the party leaves. */
 import { settled, quietRounds, knownOf, quietNeed, isOut, captives } from './encounter.js';
-import { decides, playsItself, waits, askOnward, toldOnward } from './decide.js';
+import { decides, playsItself, waits, askOnward, askDeus, toldOnward } from './decide.js';
 import { undoPending } from './undo.js';
 import { partyOver } from './over.js';
 import { beginNext } from './scenepane.js';
@@ -96,6 +96,7 @@ export function tickOnward(t, g, solo, rngFor = null, now = Date.now()) {
     return walk(t, g, now, rngFor, to);
   }
   if (!done(t, g, now) || waits(t)) return;
+  if (decides(t) && askDeus(t, g)) return;   // MD-51
   if (decides(t)) return askOnward(t, key, party(g)[0], openWays(t, g));
   if (unasked(t, g)) setGoing(t, AUTO + key);
 }
