@@ -4,6 +4,7 @@ import { host } from './host.js';
 import { share, sharers, XP_MAX } from './xp.js';
 import { xpGain } from './trail.js';
 import { levelUpReady, levelOf, scoreOf, SHEETS, DEFAULT_RULES } from '../characters.js';
+import { isMine } from './owners.js';
 
 const baseName = n => String(n).replace(/\s+\d+$/, '');   // pack copies are "Goblin 1", "Goblin 2"
 /** The XP of the fight's foes from the monster records: {total, unknown: [names with no known XP, counted as 0]}. */
@@ -53,7 +54,7 @@ export function tickFx(t, g, me, isDM, pd) {
   for (const f of g.fx || []) {
     if (f.kind !== 'xp') continue;
     const cid = String(f.key).slice(2), en = Object.values(g.cards).find(c => !c.away && c.card.cid === cid);
-    if (!en || !mine.has(cid) || !((en.seat && isDM) || (en.bot && g.cards[me] === en))) continue;
+    if (!en || !mine.has(cid) || !((en.seat && isDM) || (en.bot && isMine(g, me, en)))) continue;
     if (t.submit('g/fxdone', { id: f.id })) { takeXp(pd, f); t.emit('state'); }   // PD-465: drawn again with the XP on the sheet: Wrap up offers the level
   }
 }

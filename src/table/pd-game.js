@@ -35,6 +35,7 @@ import { noteWalk, lit, goneFrom } from '../map/walk.js';
 import { targets, clean as cleanTpl, ABILITIES } from '../map/template.js';
 import { tell, stamp } from './events.js';
 import { moodPart } from '../map/scenetables.js';
+import { owns, firstOf } from './owners.js';
 export const FEED_MAX = 200, IMG_MAX = 12000;
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
 const TOKEN_KINDS = ['disc', 'standee'];
@@ -58,12 +59,11 @@ function rollEvent(g, uid, r, dm) {
   const label = String(r.label || '').slice(0, 120), bot = r.notation === 'bot';
   if (bot) return {k: 'talk', w: label};
   const chars = Object.values(g.cards).filter(c => !c.away && c.card.name).map(c => ['c:' + c.card.cid, c.card.name]), foes = Object.keys(g.pos).filter(k => k[0] === 'm').map(k => [k, k.slice(2)]);
-  const hit = [...chars, ...foes].sort((x, y) => y[1].length - x[1].length).find(([, n]) => label === n || label.startsWith(n + ' ') || label.startsWith(n + ':')), own = uid !== dm && g.cards[uid];
+  const hit = [...chars, ...foes].sort((x, y) => y[1].length - x[1].length).find(([, n]) => label === n || label.startsWith(n + ' ') || label.startsWith(n + ':')), own = uid !== dm && firstOf(g, uid);
   const a = hit ? hit[0] : own ? 'c:' + own.card.cid : null, rest = hit ? label.slice(hit[1].length).replace(/^[\s·:]+/, '') : a || uid !== dm ? label : '';
   return {k: 'roll', ...(a ? {a} : {}), n: Number.isInteger(r.total) && r.total >= 0 ? r.total : undefined, w: rest || String(r.notation || '').slice(0, 40), x: [r.notation, r.detail].filter(Boolean).join(': ')};
 }
 const freshUse = (g, key) => { const u = g.use[key], tid = tidOf(g); return u && u.tid === tid ? u : {tid, ft: 0, dash: false, dis: false, diagN: 0}; };
-const owns = (g, a, key) => key[0] === 'c' && g.cards[a] && g.cards[a].card.cid === key.slice(2);
 const PACE_IDS = ['ludicrous', 'faster', 'fast', 'normal', 'slow'];
 export const CHECK_SKILLS = ['perception', 'investigation', 'medicine', 'insight', 'survival'];
 /** Only characters of the table's rule set can join it. */

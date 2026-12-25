@@ -63,6 +63,8 @@ import { listeners } from '../table/orders.js';
 import { deadTag } from '../table/dead.js';
 import { openBodies, atBody } from '../table/bodies.js';
 import { bodyRule } from '../table/allow.js';
+import { keyOf } from '../table/owners.js';
+import { inHand, handKey, handEntry } from '../table/hand.js';
 /** PD-469: where a monster fell. */
 /** MD-24: a thing in the room: a small cream star, unlike cover (squares), tokens (discs) and prizes (diamonds); hollow and violet while only the DM knows of it, dim when it has told what it hid. */
 function drawFeat(x, f, C, hidden) { const R = Math.max(5, C * .36), cx = f.x * C + C / 2, cy = f.y * C + C / 2; x.save(); if (f.told) x.globalAlpha = .45; x.beginPath(); if (f.who) { x.arc(cx, cy - R * .42, R * .42, 0, 7); x.moveTo(cx + R * .8, cy + R); x.arc(cx, cy + R, R * .8, 0, Math.PI, true); } else for (let i = 0; i < 8; i++) { const r = i % 2 ? R * .38 : R, a = i * Math.PI / 4; x.lineTo(cx + r * Math.sin(a), cy - r * Math.cos(a)); } x.closePath(); x.lineJoin = 'round'; x.lineWidth = Math.max(1.5, C * .07); if (hidden) x.strokeStyle = '#c9a0ff'; else { x.strokeStyle = '#1a1206'; x.stroke(); x.fillStyle = '#fff3d6'; x.fill(); } if (hidden) x.stroke(); x.restore(); }
@@ -441,7 +443,7 @@ function follow(t, g, me, isDM, shown) {
 /** MD-48: whom the view goes with while the party walks about: the character this person plays, else whoever is nearest to the middle of the party. */
 function middle(g, me, shown) {
   const l = shown.filter(([k]) => k[0] === 'c' && g.pos[k] && !(g.dying && g.dying[k])).map(([k]) => ({ k, ...g.pos[k] })); if (!l.length) return null;
-  const own = g.cards[me] && !g.cards[me].bot && l.find(p => p.k === 'c:' + g.cards[me].card.cid); if (own) return own.k;
+  const held = handEntry(g, me), own = held && !held.bot && l.find(p => p.k === keyOf(held)); if (own) return own.k;
   const x = l.reduce((n, p) => n + p.x, 0) / l.length, y = l.reduce((n, p) => n + p.y, 0) / l.length; return l.sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0].k;
 }
 /** PD-460: bring a token into the middle of the board (a tap on its party cell). Nothing moves when the whole map is in view. */
@@ -526,7 +528,7 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = null })
   if (st.queued) { const on = !!(g.enc && (g.enc.queue || []).some(q => q.key === st.queued.key)); if (on) st.queued.seen = true; else if (st.queued.seen) { if (st.hint === QUEUED || st.hint === QUEUED_ASK) st.hint = ''; st.queued = null; } }   // released or taken back: the note goes with it (run 7 friction 002)
   { const es = (g.enc ? g.enc.phase : '') + '|' + (g.restored ? g.restored.at : ''); if (st.encSig !== es) { if (st.encSig !== undefined) st.hint = ''; st.encSig = es; } }   // a note about the last fight or move does not outlive the phase change or a restore (run-4 R4-6/R4-9)
   const m = isDM ? st.local || (st.local = loadLocal(t)) : g.map, kids = [], tools = [];   // kids: the board's own band; tools: map files, picture, what players see, rules (the drawer puts them in Map tools, or in the party card before a map exists)
-  const of = (key, uid) => key[0] === 'c' && !!g.cards[uid] && g.cards[uid].card.cid === key.slice(2), mine = key => isDM || (preview ? key[0] !== 'm' : of(key, me));
+  const of = (key, id) => key === keyOf(g.cards[id]), mine = key => isDM || (preview ? key[0] !== 'm' : inHand(g, me, key));
   const rec = boss ? st.local || (st.local = loadLocal(t)) || m : m;   // the DM's own record, whatever is drawn
   { const tn = tidOf(g); const act = g.enc && g.enc.phase === 'combat' ? g.enc.order[g.enc.turn] : null; if (st.tid !== tn) { if (st.tid !== undefined && (!boss || st.sel && st.sel === st.actWas && st.sel !== act)) st.sel = null; st.dest = st.peek = st.thing = null; st.moving = false; st.tid = tn; st.actWas = act; } }   // a new turn drops a stale selection; the DM keeps one of a token whose turn it was not (P18-1 f)
   /* a hidden monster's initiative row is hidden from players too, on the DM's device only (the tracker has no such control; the published projection drops the row) (playtest run 7 P1) */
@@ -822,7 +824,7 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = null })
   { const play = !!g.enc; if (play && !st.play && !st.ownZoom && st.cell < least(g)) st.autoFit = true; st.play = play; }   // MD-48: the map is laid out before play begins
   const info = [];
   if (isDM && !g.enc && st.withheld > 0) info.push($('p', { class: 'muted', 'data-withheld': st.withheld }, `${st.withheld} monster row${st.withheld > 1 ? 's' : ''} in the tracker ${st.withheld > 1 ? 'are' : 'is'} private: players see ${st.withheld > 1 ? 'them' : 'it'} once the token is placed visible on the map.`));
-  const myKey = (g.cards[me] && g.cards[me].card.cid && g.pos['c:' + g.cards[me].card.cid]) ? 'c:' + g.cards[me].card.cid : null;
+  const myKey = g.pos[handKey(g, me)] ? handKey(g, me) : null;
   if (boss || myKey) {
     if (!st.aim) below.push($('div', { class: 'row' }, $('button', { class: 'small', onclick: () => { homeSheets(); st.aim = { shape: 'cone', size: 15, save: 'dex', dc: 13, spell: '', x: null, y: null, dir: 0 }; st.sel = null; redo(); bring('[data-spellform]', 'start'); } }, 'Cast area')));
     else {
@@ -865,7 +867,7 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = null })
     return used.length ? $('div', { class: 'row muted', 'aria-label': 'Condition colours' }, ...used.map(([n, c]) => $('span', { style: 'display:inline-flex;align-items:center;gap:4px;font-size:.85rem' }, $('span', { style: `width:12px;height:12px;border-radius:50%;background:${c};border:1px solid #fff8;display:inline-block` }), n))) : ''; };
   /* the status sits right UNDER the board, so a line that comes or goes never moves the squares under the finger; above it, that took a reserved empty band of 150 px on every phone (P25-1 a) */
   if (!info.length && !st.aim && !boss && g.mode.move === 'dm') info.push($('p', { class: 'muted' }, 'The DM moves the tokens at this table.'));
-  if (!info.length && !st.aim && !g.enc && !g.flight) { const act = g.proj && g.proj.rows.find(r => r.active); if (act) { const mine = g.cards[me] && g.cards[me].card.cid && rowCid(Object.values(g.cards), act) === g.cards[me].card.cid; info.push($('p', { class: 'muted' }, mine ? `Your turn, ${rowLabel(g, act)}. Tap your token, then where it goes.` : `${rowLabel(g, act)}'s turn.`)); } }
+  if (!info.length && !st.aim && !g.enc && !g.flight) { const act = g.proj && g.proj.rows.find(r => r.active); if (act) { const mine = inHand(g, me, 'c:' + rowCid(Object.values(g.cards), act)); info.push($('p', { class: 'muted' }, mine ? `Your turn, ${rowLabel(g, act)}. Tap your token, then where it goes.` : `${rowLabel(g, act)}'s turn.`)); } }
   if (isDM) { const vis = new Set(((g.proj && g.proj.rows) || []).map(r => 'm:' + r.name)); const leaks = Object.keys(m.staged || {}).filter(k => vis.has(k)); if (leaks.length) info.push($('div', { class: 'row' }, $('span', { class: 'muted' }, `${leaks.map(k => k.slice(2)).join(', ')} ${leaks.length > 1 ? 'are' : 'is'} hidden on the map but still listed in the initiative.`), $('button', { class: 'small', onclick: () => { leaks.forEach(hideRow); saveLocal(t, m); redo(); } }, 'Hide the row'))); }   // playtest F8
   /* a foe aimed at on your own turn is the target: the line under the log speaks of it */
   const target = !!(st.peek && g.pos[st.peek] && g.enc && g.enc.phase === 'combat' && activeKey(g) && (st.peek[0] === 'm') !== (activeKey(g)[0] === 'm') && plays(g, activeKey(g), me, { isDM: boss, autoMon: autopilotOn(g) }) === 'me');

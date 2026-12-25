@@ -59,11 +59,11 @@ export function seat(t, ch, bot) {
   return seated(t, ch.id);
 }
 /** Take a seat out of the party. A temporary hero goes for good: it was rolled for this place. */
-export function unseat(t, uid) {
-  const g = t.view().game, e = g.cards[uid]; if (!e || !e.seat) return false;
+export function unseat(t, id) {
+  const g = t.view().game, e = g.cards[id]; if (!e || !e.seat) return false;
   const cid = e.card.cid;
   if (g.pos['c:' + cid] && t.submit('g/unplace', { key: 'c:' + cid }) === false) return false;
-  if (t.submit('g/unseat', { id: uid }) === false) return false;
+  if (t.submit('g/unseat', { id }) === false) return false;
   if (isTemporary(cid)) { host().charOps.remove(cid); host().save(); }
   return true;
 }

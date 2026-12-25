@@ -6,6 +6,7 @@ import { partyOf, sheets, sheetOf, living, fits, fighting, seat, unseat, seatLas
 import { fillParty, keepCharacter, cardFor, PARTY_SIZE } from '../table/party.js';
 import { rulesOf } from '../characters.js';
 import { host } from '../table/host.js';
+import { isMine } from '../table/owners.js';
 
 export const MAX_PARTY = 8;   // the table's party row shows eight
 const FIGHT = 'In a fight: the party can be changed when it is over.';
@@ -26,7 +27,7 @@ const say = (x, ok, words = 'That did not work. Try again.') => { state.note = o
 function backToParty() { const back = document.getElementById('charback'); if (back && back.lastChild) { back.lastChild.textContent = 'Party'; back.setAttribute('aria-label', 'Back to the party'); } }
 const sheetButton = cid => () => { if (host().showSheet(cid)) backToParty(); };
 /** Who plays a new member: you, until you play somebody; after that a bot. */
-const botNext = x => partyOf(x.g).some(({ uid, c }) => !c.bot && (c.seat ? x.isDM : uid === x.me));
+const botNext = x => partyOf(x.g).some(({ uid, c }) => !c.bot && (c.seat ? x.isDM : isMine(x.g, x.me, c)));
 
 /* the ways to get a new character into the party */
 function join(x, ch) {
@@ -85,7 +86,7 @@ function newOnes(x, swap) {
 function memberCard(x, { uid, c }, size) {
   const { t, g, me, isDM, view } = x, ch = sheetOf(c.card.cid), fight = fighting(g), dead = ch ? !living(g, ch) : ((g.dying || {})['c:' + c.card.cid] || {}).st === 'dead';
   const name = c.card.name, owner = (view.members.find(m => m.uid === uid) || {}).name || 'A player';
-  const own = !c.seat && uid === me, you = own ? !c.bot : c.seat && !c.bot && isDM;
+  const own = !c.seat && isMine(g, me, c), you = own ? !c.bot : c.seat && !c.bot && isDM;
   const tags = [dead ? 'Dead' : null, you ? 'You' : c.bot ? 'Bot plays' : c.seat ? 'The DM plays' : owner, ch && ch.temporary ? 'Temporary' : null];
   const actions = [];
   if (!dead && (isDM || own)) actions.push({ label: c.bot ? 'Play it yourself' : 'Let a bot play', onclick: () => say(x, t.submit('g/autoplay', { cid: c.card.cid, on: !c.bot }) !== false) });

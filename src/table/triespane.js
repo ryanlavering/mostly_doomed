@@ -4,6 +4,7 @@ import { OPEN, SKILLS, TRY_MAX, capital } from './tries.js';
 import { rollCheck } from './exam.js';
 import { handCheck } from './inspire.js';
 import { openSheet } from './sheets.js';
+import { inHand } from './hand.js';
 
 const pick = ($, label, keep, list, cur) => $('select', { 'aria-label': label, 'data-keep': keep }, ...list.map(([v, n]) => $('option', Object.assign({ value: v }, v === cur ? { selected: '' } : {}), n)));
 let askOpen = false;
@@ -24,7 +25,7 @@ export function askCheck({ t, g, $ }) {
   return $('details', Object.assign({ 'data-askcheck': '', ...folds(v => { askOpen = v; }) }, askOpen ? { open: '' } : {}), $('summary', {}, 'Ask for a check'), $('div', { class: 'row' }, w, dc), $('div', { class: 'row' }, skill), what, $('button', { class: 'small', onclick: () => { const text = what.value.trim() || `${capital(skill.value)} check`; what.value = ''; askOpen = false; t.submit('g/try', { key: w.value, text, check: { skill: skill.value, dc: +dc.value } }); } }, 'Ask'));
 }
 export function renderTries({ table: t, g, me, isDM, pd, $ }) {
-  const mine = k => !!g.cards[me] && 'c:' + g.cards[me].card.cid === k, rows = [];
+  const mine = k => inHand(g, me, k), rows = [];
   const edgeBox = x => { if (!(g.enc && g.enc.phase === 'combat')) return null; const box = $('input', Object.assign({ type: 'checkbox', 'aria-label': 'Advantage on their next attack', onchange: () => { ticked[box.checked ? 'add' : 'delete'](x.id); } }, ticked.has(x.id) ? { checked: '' } : {})); return { box, row: $('label', { class: 'muted' }, box, ' Advantage on their next attack') }; };
   for (const x of g.tries || []) {
     const roll = l => $('button', { class: 'small primary', onclick: () => handCheck(t, { op: 'g/tryroll', base: { id: x.id }, key: x.key, r: rollCheck(pd && pd.bag, x.key, x.skill), label: `the ${capital(x.skill)} check` }) }, l), close = l => $('button', { class: 'small', onclick: () => t.submit('g/tryclose', { id: x.id }) }, l);

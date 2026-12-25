@@ -13,12 +13,13 @@ import { foeXp } from './xppane.js';
 import { undoPoint } from './undo.js';
 import { manual } from './decide.js';
 import { cleanAllow } from './allow.js';
+import { isMine } from './owners.js';
 
 /** Is this character's sheet on the DM's device? */
 function isLocal(t, g, k) {
   if (k[0] !== 'c') return true;
   const e = Object.entries(g.cards || {}).find(([, c]) => !c.away && 'c:' + c.card.cid === k);
-  return !e || !!e[1].seat || e[0] === t.view().me;
+  return !e || !!e[1].seat || isMine(g, t.view().me, e[1]);
 }
 const xpOf = (g, pd) => { let pool = []; try { pool = pd.monsterPool(); } catch {} return foeXp(g.award.foes, pool); };
 /** The list as the DM's device sees it; [] anywhere else. */

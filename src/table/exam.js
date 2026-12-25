@@ -6,11 +6,12 @@ import { vitals } from './npc.js';
 import { deadTag } from './dead.js';
 import { host } from './host.js';
 import { handCheck } from './inspire.js';
+import { inHand } from './hand.js';
 
 const cap = s => String(s).replace(/\b\w/g, c => c.toUpperCase());
 const nameOf = (g, k) => k[0] === 'c' ? (((Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {}).card || {}).name || '?') + deadTag(g, k) : k.slice(2);
 const itemOf = (g, id) => (g.loot || []).find(l => l.id === id);
-const mineKey = (g, me, k) => k[0] === 'c' && !!g.cards[me] && g.cards[me].card.cid === k.slice(2);
+const mineKey = (g, me, k) => inHand(g, me, k);
 
 /** d20 plus the character's skill bonus (0 when the sheet is not on this device). Poisoned or exhausted: disadvantage, the lower of two (SRD). */
 export function rollCheck(bag, key, skill, rng = Math.random, peek = false) {

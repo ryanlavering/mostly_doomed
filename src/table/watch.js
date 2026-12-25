@@ -2,12 +2,13 @@
 import { activeKey, isOut } from './encounter.js';
 import { takeOverOf } from './partyrow.js';
 import { nameOf } from './now.js';
+import { handEntry } from './hand.js';
 
 /** Whom the top-line button is about, or null. A player: their own character. The DM: the friend held on this device while a foe is up, else the friend up now, else the next one in the order. */
 export function takerOf(g, me, isDM) {
   const e = g.enc; if (!e || e.defeat) return null;
-  if (!isDM) { const c = g.cards[me]; return c && !c.away && c.card.cid ? { key: 'c:' + c.card.cid, cid: c.card.cid, bot: !!c.bot } : null; }
-  const order = e.phase === 'combat' ? [...e.order.slice(e.turn), ...e.order.slice(0, e.turn)] : Object.keys(g.cards).map(u => 'c:' + g.cards[u].card.cid);
+  if (!isDM) { const c = handEntry(g, me); return c && !c.away && c.card.cid ? { key: 'c:' + c.card.cid, cid: c.card.cid, bot: !!c.bot } : null; }
+  const order = e.phase === 'combat' ? [...e.order.slice(e.turn), ...e.order.slice(0, e.turn)] : Object.values(g.cards).map(c => 'c:' + c.card.cid);
   const can = [...new Set(order)].filter(k => takeOverOf(g, isDM, k) && !isOut(g, k));
   const held = can.filter(k => takeOverOf(g, isDM, k).on), up = e.phase === 'combat' ? activeKey(g) : '';
   const key = can.includes(up) ? up : held.length === 1 ? held[0] : can[0];

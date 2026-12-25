@@ -15,6 +15,7 @@ import { nameOf } from './now.js';
 import { undoPoint } from './undo.js';
 import { manual, playsItself } from './decide.js';
 import { stripNote } from './nowpane.js';
+import { inHand } from './hand.js';
 
 const busy = new Set(), failed = new Set(), noted = new Set();
 const tagOf = (x, k) => `${x.id}|${k}`;
@@ -55,7 +56,7 @@ export const castHeld = (g, x, dm) => !!x.dmg && x.hits.length > 0 && resultOn(g
 /** Is there anything on this card for this person to do or to wait for? An area that resolves itself shows no card otherwise. */
 export function castCard(g, x, me, isDM, dm) {
   const open = x.save ? x.hits.filter(k => x.saves[k] === undefined && byPerson(g, k)) : [];
-  if (!isDM) return open.some(k => { const e = entryOf(g, k); return e && e[0] === me; });
+  if (!isDM) return open.some(k => inHand(g, me, k));
   return castHeld(g, x, dm) || rollFailed(x) || open.length > 0;
 }
 

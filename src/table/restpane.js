@@ -1,5 +1,6 @@
 /* PD-361: the DM's "Offer a rest" control, the table's status card, and the device-side tick for characters held without a person. Design: src/table/rest.js. */
 import { undoPoint } from './undo.js';   // PD-464
+import { isMine } from './owners.js';
 
 /** Take a rest on this device's own character, after the reducer accepted the answer (so a second tap or a stale prompt applies nothing). */
 export function takeRest(t, pd, rid, cid, kind, bot = false) {
@@ -64,6 +65,6 @@ export function tickRest(t, g, me, isDM, pd) {
   for (const row of r.rows) {
     if (row.st !== 'ask' || !mine.has(row.cid)) continue;
     const en = Object.values(g.cards).find(c => !c.away && c.card.cid === row.cid);
-    if (en && ((en.seat && isDM) || (en.bot && g.cards[me] === en))) takeRest(t, pd, r.id, row.cid, r.kind, !!en.bot);
+    if (en && ((en.seat && isDM) || (en.bot && isMine(g, me, en)))) takeRest(t, pd, r.id, row.cid, r.kind, !!en.bot);
   }
 }

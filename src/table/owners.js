@@ -1,0 +1,25 @@
+/* MD-19: whose character is whose (docs/design/one-phone-two-players.md). Pure.
+   A member's first character is g.cards[uid]; each further one of the same phone is g.cards['also:' + cid] with `of: uid`. A DM's seat ('bot:' + cid) has no member.
+   Every "is it mine" goes through here (tests/table-owners.spec.mjs greps for comparisons made by hand). */
+export const ALSO_MAX = 3;   // characters a member may have besides the first
+export const alsoId = cid => 'also:' + cid;
+/** The member an entry belongs to. */
+export const uidOf = (id, e) => (e && e.of) || id;
+export const keyOf = e => e && e.card && e.card.cid ? 'c:' + e.card.cid : null;
+/** A member's entries as [id, entry], the first card first. */
+export function entriesOf(g, uid) {
+  const cards = (g && g.cards) || {}, first = firstOf(g, uid) ? [[uid, cards[uid]]] : [];
+  return [...first, ...Object.entries(cards).filter(([, e]) => e.of === uid)];
+}
+export const firstOf = (g, uid) => { const e = ((g && g.cards) || {})[uid]; return e && !e.of ? e : null; };
+/** All character keys of a member, the first card first. */
+export const minesOf = (g, uid) => entriesOf(g, uid).map(([, e]) => keyOf(e)).filter(Boolean);
+export const owns = (g, uid, key) => !!key && entriesOf(g, uid).some(([, e]) => keyOf(e) === key);
+/** Is this very entry one of the member's (the panes that decide by entry, not by character)? */
+export const isMine = (g, uid, entry) => !!entry && entriesOf(g, uid).some(([, e]) => e === entry);
+export const ownersOf = (g, key) => [...new Set(Object.entries((g && g.cards) || {}).filter(([, e]) => keyOf(e) === key).map(([id, e]) => uidOf(id, e)))];
+/** The entry a phone shows: the one asked for if it is still this member's and here, else the first that is here and played by a person, else the first. */
+export function handOf(g, uid, cid = '') {
+  const all = entriesOf(g, uid), here = all.filter(([, e]) => !e.away);
+  return here.find(([, e]) => e.card.cid === cid) || here.find(([, e]) => !e.bot) || here[0] || all[0] || null;
+}

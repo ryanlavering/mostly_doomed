@@ -34,6 +34,7 @@ import { provokes } from '../map/oa.js';
 import { noted } from './events.js';
 import { motionMode, busyMs, note as noteMotion, awaitDice, landed } from '../map/motion.js';
 import { paceK, waitK, BREATH_START, BREATH_MS, ACTION_MS, SHAKE_MS, LUNGE_MS } from '../map/walk.js';
+import { isMine } from './owners.js';
 
 export const rollDice = (expr, rng = Math.random) => { const m = /^\s*(\d+)d(\d+)\s*([+-]\s*\d+)?\s*$/.exec(String(expr || '')); if (!m) return Math.max(1, Math.floor(+expr) || 1); let t = +(m[3] || '0').replace(/\s/g, ''); for (let i = 0; i < +m[1]; i++) t += 1 + Math.floor(rng() * +m[2]); return Math.max(0, t); };
 /** A critical hit rolls the damage dice twice; the bonus counts once (SRD). */
@@ -47,7 +48,7 @@ const SUPPORT = /cleric|druid|bard/i, RANGED = /ranger|wizard|sorcerer|warlock|r
 /** Is this the key of a token the DM device should play (a bot seat, or a monster when autoMonsters is on)? */
 export const entryOf = (g, k) => Object.entries(g.cards).find(([, c]) => !c.away && c.card.cid === k.slice(2));
 /** A bot plays a character when its party entry is flagged, on the device that holds it: the player's own (AFK), or the DM's for a seat with no player. */
-export const botKey = (g, k, autoMonsters, me, isDM) => { if (isMonsterKey(k)) return !!autoMonsters && !!isDM; if (isAlly(k)) return !!isDM; const e = entryOf(g, k); return !!e && !!e[1].bot && (e[0] === me || (e[1].seat && !!isDM)); };
+export const botKey = (g, k, autoMonsters, me, isDM) => { if (isMonsterKey(k)) return !!autoMonsters && !!isDM; if (isAlly(k)) return !!isDM; const e = entryOf(g, k); return !!e && !!e[1].bot && (isMine(g, me, e[1]) || (e[1].seat && !!isDM)); };
 
 /** A swarm at half its hit points or fewer bites with fewer dice; its stat block says so in words. Those words are then done with, whatever the swarm's state. */
 const THINNED = /\s*Or \d+ \(([^)]+)\) \w+ damage if the swarm has half of its hit points or fewer\.\s*/i;
@@ -88,14 +89,14 @@ export function applyEffect(t, g, target, eff, pd, text, say0, isDM, by = '') {
   const say = line => say0(line, eff.heal !== undefined && !/Chill Touch/.test(line) ? { k: 'heal', ...(by ? { a: by } : {}), t: target, n: eff.heal, x: line } : undefined);   // PD-459
   if (eff.heal && noHealing(g, target)) { say(text + ', but Chill Touch lets no healing through.'); return; }
   if (isAlly(target)) { if (eff.heal) t.submit('g/npc', { key: target, heal: eff.heal }); say(text + '.'); return; }
-  const e = entryOf(g, target), cid = target.slice(2), local = e && (pd.bag.characters || []).some(c => c.id === cid) && (e[1].seat ? isDM : e[0] === t.view().me);
+  const e = entryOf(g, target), cid = target.slice(2), local = e && (pd.bag.characters || []).some(c => c.id === cid) && (e[1].seat ? isDM : isMine(g, t.view().me, e[1]));
   if (local && pd.healChar && eff.heal !== undefined) { pd.healChar(cid, eff.heal); say(text + '.'); return; }
   t.submit('g/fx', { key: target, ...eff, label: text }); say(text + ' (their player taps Heal).');
 }
 
 /** A character's HP right now: from the sheet when it lives on this device, else from the card its player published. The card lags the sheet by a poll, so a hit that dropped a character used to read as "healed" and stand them up again (run 7 friction 005). */
 function hpNow(g, k, pd, me, isDM) {
-  const e = entryOf(g, k), ch = e && (e[1].seat ? isDM : e[0] === me) && ((pd && pd.bag && pd.bag.characters) || []).find(c => c.id === k.slice(2));
+  const e = entryOf(g, k), ch = e && (e[1].seat ? isDM : isMine(g, me, e[1])) && ((pd && pd.bag && pd.bag.characters) || []).find(c => c.id === k.slice(2));
   if (ch && ch.form) return { max: ch.form.max, cur: ch.form.hp };   // MD-52: what is hit and healed is the beast
   if (!ch && formOn(g, k)) return { max: formOn(g, k).max, cur: formOn(g, k).hp };
   return ch && ch.hp ? { max: ch.hp.max, cur: ch.hp.cur ?? ch.hp.max } : e ? e[1].card.hp : undefined;
@@ -112,7 +113,7 @@ export function hurt(g, k, dmg, pd, t, isDM, crit = false) {
   if (isAlly(k)) { t.submit('g/npc', { key: k, dmg }); return { down: false }; }   // the reducer keeps an ally's HP
   if (isMonsterKey(k)) { const r = ((pd.bag.init || {}).rows || []).find(x => x.name === k.slice(2)); if (r && r.hp) { r.hp.cur = Math.max(0, r.hp.cur - dmg); if (r.hp.cur <= 0) { r.dead = true; pd.save(); return { down: true }; } pd.save(); return { down: false }; } loose[k] = (loose[k] ?? 7) - dmg; return loose[k] <= 0 ? { down: true } : { down: false }; }   // no tracker row: a loose 7 hp (a goblin) keeps the fight honest
   const cid = k.slice(2), mine = entryOf(g, k), ch = (pd.bag.characters || []).find(c => c.id === cid);
-  if (mine && ch && ch.hp && (mine[1].seat ? isDM : mine[0] === t.view().me)) {   // through the sheet's own damage rules (concentration, Relentless Endurance, the character log)
+  if (mine && ch && ch.hp && (mine[1].seat ? isDM : isMine(g, t.view().me, mine[1]))) {   // through the sheet's own damage rules (concentration, Relentless Endurance, the character log)
     const from = ch.hp.cur ?? ch.hp.max;
     const r = pd.charOps && pd.charOps.hp ? pd.charOps.hp(cid, 'damage', dmg) : null;
     if (!(r && r.ok)) ch.hp.cur = Math.max(0, (ch.hp.cur ?? ch.hp.max) - dmg);

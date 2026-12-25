@@ -44,9 +44,10 @@ import { secretsOf, untold, tellUntold, setHiddenCaptive, hideInScene, loadMapRe
 import { fits } from '../map/path.js';
 import { SAMPLES, CATEGORIES, sampleExport } from '../map/samples.js';
 import { deadTag, isGone } from './dead.js';
+import { inHand } from './hand.js';
 
 const nameOf = (g, k) => k[0] === 'c' ? (((Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {}).card || {}).name || '?') + deadTag(g, k) : k.slice(2);
-const mineKey = (g, me, k) => k[0] === 'c' && g.cards[me] && g.cards[me].card.cid === k.slice(2);
+const mineKey = (g, me, k) => inHand(g, me, k);
 const d20 = () => 1 + Math.floor(Math.random() * 20);
 
 const monsterDex = n => { try { const i = host().monsterInfo(n.replace(/\s+\d+$/, '')); return i ? i.mods.dex : 0; } catch { return 0; } };

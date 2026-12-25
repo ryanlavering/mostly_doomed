@@ -8,11 +8,13 @@ import { host } from './host.js';
 import { loadLocal } from '../map/mappane.js';
 import { waitK } from '../map/walk.js';
 import { goThrough } from './onward.js';
+import { isMine } from './owners.js';
+import { putAway } from './hand.js';
 
 const THINK_MS = 1400;
 const entry = (g, k) => Object.entries(g.cards || {}).find(([, c]) => !c.away && 'c:' + c.card.cid === k);
 /** The characters this person answers for: their own, the DM's seats that no bot plays, and, where the big moments are theirs, the bots too. */
-function mineToAsk(t, g, me, isDM) { return voters(g).filter(k => { const e = entry(g, k); return e && (e[0] === me || (e[1].seat && isDM)) && (!e[1].bot || (isDM && decides(t))); }); }
+function mineToAsk(t, g, me, isDM) { return voters(g).filter(k => { const e = entry(g, k); return e && ((isMine(g, me, e[1]) && !putAway(g, me, k)) || (e[1].seat && isDM)) && (!e[1].bot || (isDM && decides(t))); }); }
 let mem = { id: '', at: 0 };
 /** Every tick: the way out, and the bots' votes one after another. */
 export function tickFlight(t, g, me, isDM, now = Date.now(), rng = Math.random) {
@@ -20,7 +22,7 @@ export function tickFlight(t, g, me, isDM, now = Date.now(), rng = Math.random) 
   const f = g.flight; if (!f.at) { if (isDM) t.submit('g/flightway', nearestWay(g, (loadLocal(t) || {}).entries || [], !!(g.map.mood && g.map.mood.out)) || { none: true }); return; }
   const id = `${f.n}:${f.downs}:${g.restored ? g.restored.at : ''}`; if (mem.id !== id) mem = { id, at: now };
   if (now - mem.at < THINK_MS * waitK(g)) return;
-  const asked = mineToAsk(t, g, me, isDM), k = voters(g).find(x => { const e = entry(g, x); return !f.votes[x] && e[1].bot && !asked.includes(x) && (e[0] === me || (e[1].seat && isDM)); }); if (!k) return;
+  const asked = mineToAsk(t, g, me, isDM), k = voters(g).find(x => { const e = entry(g, x); return !f.votes[x] && e[1].bot && !asked.includes(x) && (isMine(g, me, e[1]) || (e[1].seat && isDM)); }); if (!k) return;
   const pd = host(), hp = entry(g, k)[1].card.hp, c = castVote(g, k, pd && pd.nerve ? pd.nerve(k.slice(2)) : 0, hp && hp.max ? Math.max(0, hp.cur) / hp.max : 1, rng);
   mem.at = now - THINK_MS * waitK(g) * .5; t.submit('g/flightvote', { v: c.v, keys: [k], why: c.why });
 }

@@ -10,6 +10,8 @@ import { dmCall, callText } from './allow.js';
 import { gotAway, voteOpen, fleeing, wayWords } from './flight.js';
 import { openBodies, searchWhy } from './bodies.js';
 import { openFeats, lookWhy, lookWords } from './feats.js';
+import { uidOf } from './owners.js';
+import { inHand, putAway, handKey, handEntry } from './hand.js';
 
 const isMonster = k => typeof k === 'string' && k[0] === 'm';
 const cardEntry = (g, key) => Object.entries(g.cards || {}).find(([, c]) => c.card.cid === String(key).slice(2));
@@ -17,7 +19,7 @@ const cardEntry = (g, key) => Object.entries(g.cards || {}).find(([, c]) => c.ca
 const NEWS = /death save 20\b|killed outright|: dead\.$/;
 export function lastLines(log, n = 3) { const last = (log || []).slice(-n), old = (log || []).slice(0, -n).filter(l => NEWS.test(l)).at(-1); return old ? [old, ...last.slice(1)] : last; }
 export const nameOf = (g, k) => k[0] === 'c' ? ((cardEntry(g, k) || [])[1] || {card: {}}).card.name ? (cardEntry(g, k))[1].card.name + deadTag(g, k) : '?' : String(k).slice(2);
-const ownKey = (g, me, k) => k[0] === 'c' && !!g.cards[me] && g.cards[me].card.cid === k.slice(2);
+const ownKey = (g, me, k) => inHand(g, me, k);
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const ordinal = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10 < 4 ? n % 10 : 0]);
 
@@ -28,13 +30,13 @@ export function plays(g, key, me, {isDM = false, autoMon = true} = {}) {
   const e = cardEntry(g, key); if (!e) return 'other';
   const [uid, c] = e;
   if (c.bot) return 'bot';
-  if (uid === me || (isDM && c.seat)) return 'me';
+  if ((uidOf(uid, c) === me && !putAway(g, me, key)) || (isDM && c.seat)) return 'me';
   return 'other';
 }
 
 /** Whose move a tap on a square is about when no token is chosen: a player's own character; for the DM, whoever's turn it is, when this device plays it (a monster, or a character held here: P27-1 a). */
 export function tokenMeant(g, me, isDM) {
-  if (!isDM) return g.cards[me] && g.cards[me].card.cid ? 'c:' + g.cards[me].card.cid : null;
+  if (!isDM) return handKey(g, me);
   const a = activeKey(g); return a && plays(g, a, me, {isDM, autoMon: false}) === 'me' ? a : null;
 }
 
@@ -68,7 +70,7 @@ export function waitingFor(g, me, {isDM = false, offer = false} = {}) {
   { const n = triesFor(g, k => ownKey(g, me, k), isDM).filter(x => !isDM || x.st !== 'roll' || ownKey(g, me, x.key)).length; add('try', n, 'idea', isDM ? `${n} idea${n > 1 ? 's' : ''} to rule on` : 'a check to roll for your idea');   // PD-413
     if (!isDM && (g.tries || []).some(x => ownKey(g, me, x.key) && ['ask', 'pass', 'fail'].includes(x.st))) table.push('the DM to answer your idea'); }
   if (isDM) add('request', (g.reqs || []).length + (g.claims || []).length, 'player request');
-  const q = g.enc && g.enc.queue || [], myQ = q.filter(x => x.a === me);
+  const q = g.enc && g.enc.queue || [], myQ = q.filter(x => x.a === me && !putAway(g, me, x.key));
   if (!isDM && myQ.length) table.push(`the DM to release your move (${ordinal(q.findIndex(x => x.a === me) + 1)} in line)`);
   const myDoors = (g.dreq || []).filter(r => mine(r.key)).length;
   if (myDoors && !isDM) table.push(`the DM device: ${plural(myDoors, 'door request')}`);
@@ -85,13 +87,13 @@ const feet = (g, key) => {
 /** The Now strip: stage chip, one line of text, up to three buttons for the next step. `opts`: {isDM, autoMon, offer, rollingMs, memberName(uid)}. */
 export function nowState(g, me, opts = {}) {
   const isDM = !!opts.isDM, role = isDM ? 'dm' : 'player', stage = stageNow(g), e = g.enc, open = new Set(openSteps(g, role).map(s => s.id));
-  const chars = Object.values(g.cards || {}).filter(c => !c.away), bots = chars.filter(c => c.bot).length, mineCard = g.cards[me];
+  const chars = Object.values(g.cards || {}).filter(c => !c.away), bots = chars.filter(c => c.bot).length, mineCard = handEntry(g, me);
   const waiting = waitingFor(g, me, {isDM, offer: opts.offer});
   const out = {stage, chip: STAGES.find(s => s.id === stage).title, text: '', actions: [], waiting};
   const act = (id, label, extra = {}) => out.actions.push({id, label, ...extra});
   if (g.halt) { out.chip = 'Paused'; out.text = isDM ? 'You paused the game' : 'Paused by the DM'; if (isDM) act('resume', 'Resume'); return out; }   // PD-348.34
   if (gotAway(g)) { out.chip = 'Fled'; out.text = 'The party got away.'; return out; }   // MD-53
-  const q = e && e.queue || [], myQ = q.filter(x => x.a === me);
+  const q = e && e.queue || [], myQ = q.filter(x => x.a === me && !putAway(g, me, x.key));
   // A fight run from the Log tab: no table encounter, and either no map or rows with initiative rolled. Rows Populate adds (total 0) are scenery, not a fight: they must never take Start encounter away (playtest run 1, F1).
   const rows = g.proj && g.proj.rows || [], legacy = !e && rows.length && (!g.map || rows.some(r => r.total > 0)) ? (rows.find(r => r.active) || {name: ''}) : null;
   if (legacy) {   // a DM running a fight from the Log tab: no table encounter
@@ -174,7 +176,7 @@ export function nowState(g, me, opts = {}) {
 }
 
 /** A character whose sheet is on another person's device: what it does is theirs to choose, and only their device can roll it (P34-3). */
-export const elsewhere = (g, me, k) => { const e = cardEntry(g, k); return k[0] === 'c' && !!e && !e[1].seat && e[0] !== me; };
+export const elsewhere = (g, me, k) => { const e = cardEntry(g, k); return k[0] === 'c' && !!e && !e[1].seat && uidOf(...e) !== me; };
 /** The registry that ties each graph step to a control home. A spec asserts every step a person can take has one, so a new step cannot ship without a place on screen.
     Homes: strip | card (the stage card) | board | needs (the Needs you band) | more:<section> | menu (the library's start menu). */
 export const STEP_UI = {

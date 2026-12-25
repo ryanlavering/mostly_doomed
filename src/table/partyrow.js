@@ -9,11 +9,13 @@ import { hpControl, hpOf, hpBar } from './hppane.js';
 import { condPick } from './encpane.js';
 import { host } from './host.js';
 import { openSheet } from './sheets.js';
+import { uidOf, isMine } from './owners.js';
+import { handEntry, putAway } from './hand.js';
 
 const cap = s => s[0].toUpperCase() + s.slice(1);
 /** Everyone of the party, then its allies: [{key, uid, c (a card entry) | npc, name}]. */
 export function members(g) {
-  const chars = Object.entries(g.cards || {}).filter(([, c]) => !c.away).map(([uid, c]) => ({ key: 'c:' + c.card.cid, uid, c, name: c.card.name || '?' }));
+  const chars = Object.entries(g.cards || {}).filter(([, c]) => !c.away).map(([id, c]) => ({ key: 'c:' + c.card.cid, uid: uidOf(id, c), c, name: c.card.name || '?' }));
   const allies = Object.entries(g.npcs || {}).map(([key, npc]) => ({ key, npc, name: key.slice(2) }));
   return [...chars, ...allies];
 }
@@ -36,7 +38,7 @@ export const row = { sel: '' };
 const shortName = (all, m) => { const first = n => n.split(' ')[0]; return all.filter(x => first(x.name) === first(m.name)).length > 1 || !m.c ? m.name : first(m.name); };
 function cell({ g, me, $, m, short, one, up, names, weapon, onTap }) {
   const hp = hpOfMember(g, m), bar = hpBar(hp), conds = condsOf(g, m), down = downed(g, m), c = m.c, dy = (g.dying || {})[m.key], marks = deathMarks($, dy);
-  const who = !c ? 'ally' : m.uid === me && !c.bot && !c.seat ? 'you' : c.bot ? '🤖' : c.seat ? 'DM' : names(m.uid);
+  const who = !c ? 'ally' : c === handEntry(g, me) && !c.bot && !c.seat ? 'you' : c.bot ? '🤖' : c.seat ? 'DM' : names(m.uid);
   const mineSeat = c && c.seat && !c.bot && (g.dm || '') === me;
   const label = mineSeat ? 'you' : who, st = formOf(g, m) ? '🐾' : conds.length ? (ICONS[conds[0].toLowerCase()] || conds[0].slice(0, 4)) + (conds.length > 1 ? '+' : '') : '';
   const icon = dy && dy.st === 'dying' ? '💔' : dy && dy.st === 'stable' ? '💤' : down ? '💀' : iconFor(c && c.card.cls) || (c ? '' : '🕊️');
@@ -66,7 +68,7 @@ export function takeOverOf(g, isDM, key) {
 export function memberCard({ table: t, g, me, isDM, $, key, aim }) {
   const m = members(g).find(x => x.key === key); if (!m) return [$('p', { class: 'muted' }, 'Not at the table any more.')];
   const hp = hpOfMember(g, m), conds = condsOf(g, m), c = m.c, dy = (g.dying || {})[key], [hpb, hpe] = c ? hpControl({ table: t, g, me, isDM, pd: host(), $ }, key) : [];
-  const to = takeOverOf(g, isDM, key), fight = g.enc && g.enc.phase === 'combat' && (g.enc.order || []).includes(key), down = !!(g.enc && g.enc.down && g.enc.down[key]), mine = !!c && m.uid === me;
+  const to = takeOverOf(g, isDM, key), fight = g.enc && g.enc.phase === 'combat' && (g.enc.order || []).includes(key), down = !!(g.enc && g.enc.down && g.enc.down[key]), mine = !!c && isMine(g, me, c);
   const f = formOf(g, m), beast = f ? $('p', { 'data-form': '' }, $('b', {}, `${f.name} form`), `: ${f.hp}/${f.max} HP · Armour ${f.ac} · Speed ${f.speed} ft · ${f.atk.join(' · ')}.`, c.card.hp ? ` Own HP ${c.card.hp.cur}/${c.card.hp.max}.` : '') : null;
   if (hpb && hpb.tagName === 'BUTTON') hpb.textContent = 'Damage or heal';   // the card above shows the number
   return [$('div', { class: 'card', 'data-member': key }, beast, c ? sheetCard(t, g, m, { me, isDM, conds }) : [$('h2', {}, m.name), $('p', { class: 'muted' }, 'rescued ally'), hp ? $('p', {}, `HP ${hp.cur}/${hp.max}`) : null, $('p', {}, conds.length ? conds.join(', ') : 'No conditions')],
@@ -82,8 +84,8 @@ export function memberCard({ table: t, g, me, isDM, $, key, aim }) {
 }
 /** The sheet is read only where this device holds the character for this seat; another player's is known by its public card alone. */
 function sheetCard(t, g, m, { me, isDM, conds }) {
-  const c = m.c, cid = c.card.cid, held = (c.seat ? isDM : m.uid === me) && !!(((host() || {}).bag || {}).characters || []).find(x => x.id === cid);
-  const tags = [c.bot ? 'A bot plays' : m.uid === me && !c.seat ? 'You' : null].filter(Boolean), color = g.cards[m.uid].token && g.cards[m.uid].token.color;
+  const c = m.c, key = m.key, cid = c.card.cid, held = (c.seat ? isDM : isMine(g, me, c) && !putAway(g, me, key)) && !!(((host() || {}).bag || {}).characters || []).find(x => x.id === cid);
+  const tags = [c.bot ? 'A bot plays' : isMine(g, me, c) && !c.seat ? 'You' : null].filter(Boolean), color = c.token && c.token.color;
   const opts = { conds, color, tags, act: held ? view => openSheetFor(cid, view) : undefined, open: held ? () => openSheetFor(cid) : undefined, actions: held ? [{ label: 'Open sheet', onclick: () => openSheetFor(cid) }] : [] };
   const node = held ? host().memberCard(cid, opts) : host().publicMemberCard(c.card, opts);
   if (held) node.querySelector('.chc-acts button').dataset.sheet = cid;

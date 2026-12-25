@@ -25,6 +25,7 @@ import { chainSheet, CHAIN_CSS } from './chainpane.js';   // MD-35
 import { manual } from './decide.js';
 import { journalSheet, hasJournal } from './storypane.js';   // MD-33
 import { worldSheet, hasWorld, WORLD_CSS } from './worldpane.js';   // MD-30
+import { handEntry } from './hand.js';
 
 /** The limits of section 8, held by tests/table-home.spec.mjs. */
 export const MAX_BUTTONS = 4, MAX_MENU = 8;
@@ -128,7 +129,7 @@ export function drawHome({ t, g, view, me, isDM, $, B, board, tools, shown, nowO
       canRoll ? b('Roll the scene', () => openSheet('roll'), { class: n ? 'primary' : '' }) : null,
       b('Build a map', () => enterEdit(t))].filter(Boolean);
     else buttons = [...buttons, canRoll ? b('Roll the scene', () => openSheet('roll')) : null, b('Set up…', () => openSheet('turns'))].filter(Boolean);
-  } else if (stage === 'party' && !g.cards[me]) buttons = [b('Pick a character', () => openSheet('party'), { class: 'primary' })];
+  } else if (stage === 'party' && !handEntry(g, me)) buttons = [b('Pick a character', () => openSheet('party'), { class: 'primary' })];
   const wrapping = B.wrapOn && !g.halt && (stage === 'after' || stage === 'explore');   // PD-465
   if (wrapping) buttons = [b('Wrap up', () => openSheet('wrap'), { class: 'primary' }), b('Explore on', () => exploreOn(t, g, isDM)), ...buttons].slice(0, MAX_BUTTONS);
   else if (B.next && canRoll && !setup) buttons = [b('Next adventure', () => openSheet('roll'), { class: 'primary' }), ...buttons].slice(0, MAX_BUTTONS);
