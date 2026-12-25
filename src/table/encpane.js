@@ -8,6 +8,7 @@ import { spellTargets } from './spells.js';
 import { spellsOn } from './boons.js';
 import { openFeats, lookWhy, lookSkill, lookWords, capFirst } from './feats.js';
 import { undoPoint } from './undo.js';
+import { viewBox } from '../map/layers.js';
 import { nextName, namesInUse } from '../map/newmon.js';
 import { activeKey, combatants, isOut, isLost } from './encounter.js';
 import { host } from './host.js';
@@ -282,7 +283,7 @@ export function nextMapRow({ t, g, $ }) {
 export function encRules({ table: t, g, $ }) {
   const auto = autopilotOn(g);
   return [g.enc.phase === 'combat' ? $('label', { class: 'row autopilot' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': 'Monster autopilot', onchange: ev => { try { localStorage.setItem('md.table.automon', ev.target.checked ? '1' : '0'); } catch {} t.emit('state'); } }, auto ? { checked: '' } : {})), $('span', {}, 'Monster autopilot (close in, keep range if archers, retreat when hurt)')) : null,
-    paceBox($, t, g), sightBox($, t)].filter(Boolean);
+    paceBox($, t, g), viewBox({ t, g, $ }), sightBox($, t)].filter(Boolean);
 }
 
 /** Damage or healing waiting for the characters on this device: one tap applies it to the sheet. */

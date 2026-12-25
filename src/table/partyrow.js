@@ -17,6 +17,8 @@ export function members(g) {
   const allies = Object.entries(g.npcs || {}).map(([key, npc]) => ({ key, npc, name: key.slice(2) }));
   return [...chars, ...allies];
 }
+/** MD-58 (owner, 2026-12-24): during a fight the tiles stand in turn order; after it they are back where they were. Who is not in the order (yet) comes last. */
+export function inTurnOrder(g) { const all = members(g), o = g.enc && g.enc.phase === 'combat' ? g.enc.order : [], at = m => { const i = o.indexOf(m.key); return i < 0 ? o.length : i; }; return all.sort((a, b) => at(a) - at(b)); }
 const condsOf = (g, m) => { const l = [...(m.c ? m.c.card.conds || [] : [])]; for (const w of [...Object.keys(marksOn(g, m.key)), ...stanceWords(g, m.key)]) if (!l.some(x => String(x).toLowerCase() === w.toLowerCase())) l.push(cap(w)); return l; };
 const ICONS = { prone: '🔻', poisoned: '🤢', grappled: '✊', stunned: '💫', raging: '🔥', dodging: '🌀', restrained: '⛓', frightened: '😱', charmed: '💗', blinded: '🕶', paralyzed: '🧊', unconscious: '💤' };
 const downed = (g, m) => !!(g.enc && g.enc.down && g.enc.down[m.key]) || (m.c ? isGone(g, m.key) : false) || (hpOfMember(g, m)?.cur ?? 1) <= 0 || !!(g.dying || {})[m.key];
@@ -47,7 +49,7 @@ function cell({ g, me, $, m, short, one, up, names, weapon, onTap }) {
 const weaponOf = m => { try { const h = host(); return (h.handsOf(m.key.slice(2)) || []).find(x => x.kind === 'weapon' && x.state === 'held')?.name || ''; } catch { return ''; } };
 /** The row: up to four in one line, up to eight in two, then the eighth is "+n". `add` puts a cell for changing who is going (setup). */
 export function partyRow({ g, me, $, names, onTap, add = false, addLabel = '' }) {
-  const all = members(g), act = g.enc && g.enc.phase === 'combat' ? activeKey(g) : '';
+  const all = inTurnOrder(g), act = g.enc && g.enc.phase === 'combat' ? activeKey(g) : '';
   if (row.sel && !all.some(m => m.key === row.sel)) row.sel = '';
   const n = all.length + (add ? 1 : 0), room = add ? 7 : 8, shown = n > 8 ? all.slice(0, room - 1) : all.slice(0, room), rest = all.length - shown.length;
   const cells = shown.map(m => cell({ g, me, $, m, short: shortName(all, m), one: all.length === 1 && !add, up: m.key === act, names, weapon: all.length === 1 && m.c ? weaponOf(m) : '', onTap }));
