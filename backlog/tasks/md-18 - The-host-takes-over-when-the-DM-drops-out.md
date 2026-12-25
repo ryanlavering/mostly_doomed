@@ -1,7 +1,7 @@
 ---
 id: MD-18
 title: The host takes over when the DM drops out
-status: Needs Review
+status: Done
 assignee: []
 created_date: '2026-12-24T07:00:00Z'
 updated_date: '2026-12-25T11:30:00Z'
