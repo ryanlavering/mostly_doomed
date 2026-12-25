@@ -81,7 +81,7 @@ function walk(t, g, now, rngFor, to = '') {
     const keys = party(g).filter(k => !(g.dying && g.dying[k]) && !isOut(g, k)), l = loadLocal(t) || {}, exit = keys.length ? wayOut(g.map, g.pos[keys[0]], l.entries || [], !!(g.map.mood && g.map.mood.out), to ? [to] : pickSide(wantedSides(t), openWays(t, g).map(w => w.dir))) : null;
     const dir = exit && wayDir(g.map, (l.entries || []).find(e => e.x === exit.x && e.y === exit.y) || exit);
     mem.plan = { exit, dir, spots: exit ? startSpots(g.map, keys, [exit.x, exit.y]) : [], arrive: dir ? OPPOSITE[dir] : null }; mem.at = now; mem.tries = {};
-    t.submit('g/elog', { text: `Nothing new here. The party moves on${dir ? ', ' + (dir.length > 1 ? DIR_WORDS[dir] : 'to the ' + DIR_WORDS[dir]) : ''}.` });
+    t.submit('g/elog', { text: `${g.orders && g.orders.go ? '' : 'Nothing new here. '}The party moves on${dir ? ', ' + (dir.length > 1 ? DIR_WORDS[dir] : 'to the ' + DIR_WORDS[dir]) : ''}.` });
   }
   if (g.enc.queue.length) return;
   if (now - mem.at < WALK_MS) {
@@ -103,6 +103,9 @@ export function tickOnward(t, g, solo, rngFor = null, now = Date.now()) {
   tickVeil(g, left, rested, waitK(g));
   if (gotAway(g)) return fled(t, g, now, rngFor, solo);
   through = false; if (!solo) return;
+  const go = g.orders && g.orders.go;   // MD-59: told to look about somewhere, or to leave this way
+  if (go && go.k === 'pin') { if (going(t)) { setGoing(t, ''); if (mem.veil) openVeil(); } mem = fresh(room); return; }
+  if (go && !going(t).startsWith(`to:${go.dir}|`) && !g.award && !waits(t) && !Object.values(g.dying || {}).some(d => d.st === 'dying')) { if (decides(t) && askDeus(t, g)) return; mem = fresh(room); setGoing(t, `to:${go.dir}|${placeKey(g)}`); }
   const key = placeKey(g), told = toldOnward(); if (told) setGoing(t, told); const on = told || going(t);
   if (on) {
     if (on.startsWith(AUTO) && !unasked(t, g)) { const shut = mem.veil; setGoing(t, ''); mem = fresh(room); if (shut) openVeil(); for (const q of (g.enc && g.enc.queue) || []) if (q.key[0] === 'c') t.submit('g/unqueue', { id: q.id }); return; }   // taken over on the way out: the party stays

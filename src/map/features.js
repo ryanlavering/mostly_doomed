@@ -5,6 +5,7 @@
 import { kindAt } from './grid.js';
 import { reach } from './gen.js';
 import { anyPrize } from './treasure.js';
+import { tradePart } from './traders.js';
 
 export const FEATURES = {
   'warehouse': [
@@ -169,7 +170,7 @@ const looks = v => Object.fromEntries(Object.entries(v && typeof v === 'object' 
 /** What everybody may know of one, checked: {id, x, y, name, text, by?: who has looked it over, told?: what that showed}; null when it is no feature of that map. */
 export function plainFeat(f, m) {
   if (!f || typeof f !== 'object') return null; const id = str(f.id, 20), name = str(f.name, 40), at = (v, n) => Number.isInteger(v) && v >= 0 && v < n;
-  return id && name && at(f.x, m.w) && at(f.y, m.h) ? { id, x: f.x, y: f.y, ...(f.who === true ? { who: true } : {}), name, text: str(f.text, 140), ...(Object.keys(looks(f.by)).length ? { by: looks(f.by) } : {}), ...(str(f.told, 220) ? { told: str(f.told, 220) } : {}) } : null;
+  return id && name && at(f.x, m.w) && at(f.y, m.h) ? { id, x: f.x, y: f.y, ...(f.who === true ? { who: true } : {}), name, text: str(f.text, 140), ...tradePart(f), ...(Object.keys(looks(f.by)).length ? { by: looks(f.by) } : {}), ...(str(f.told, 220) ? { told: str(f.told, 220) } : {}) } : null;
 }
 /** The part of the DM's record of a map that holds them, whole and checked (`out`: the party has seen it); nothing when there are none. */
 export function featPart(j, m = j) {

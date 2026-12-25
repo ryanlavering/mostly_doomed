@@ -2,7 +2,7 @@
    g.halt = true while paused (absent otherwise); g.hands = {uid: true}. While paused no player and no automation makes a move: the DM alone can still put things right. */
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
 /** What a paused table does not take from anybody but the DM. Answers, votes, rolls, sheets and seats still go through. */
-export const HELD_OPS = new Set(['g/strike', 'g/move', 'g/queue', 'g/endturn', 'g/eact', 'g/act', 'g/stance', 'g/ready', 'g/react', 'g/cast', 'g/power', 'g/boon', 'g/hit', 'g/tpl', 'g/hand', 'g/tend', 'g/carry', 'g/out', 'g/take', 'g/search', 'g/featlook', 'g/exam', 'g/dreq', 'g/try', 'g/dsave', 'g/decl', 'g/unstep']);
+export const HELD_OPS = new Set(['g/strike', 'g/move', 'g/queue', 'g/endturn', 'g/eact', 'g/act', 'g/stance', 'g/ready', 'g/react', 'g/cast', 'g/power', 'g/boon', 'g/hit', 'g/tpl', 'g/hand', 'g/tend', 'g/carry', 'g/out', 'g/take', 'g/search', 'g/featlook', 'g/trade', 'g/exam', 'g/dreq', 'g/try', 'g/dsave', 'g/decl', 'g/unstep']);
 /** What a player reads who tries anyway (P17-2). */
 export const PAUSED = 'Paused by the DM: that did not happen. Do it again when the game goes on.';
 export const handsUp = g => Object.keys(g.hands || {});

@@ -16,7 +16,7 @@ import { exploreOn, leftToWrap, levelRows } from './wrap.js';
 import { dueLevel, deusWhy } from './trail.js';
 import { spendDeus, deadSeats, pointsLeft } from './deus.js';
 import { houseRule } from './allow.js';
-import { openSheet } from './sheets.js';
+import { openSheet, sheetId, sheetFolded } from './sheets.js';
 import { isSolo } from './party.js';
 import { partyOver } from './over.js';
 import { voteOpen, gotAway } from './flight.js';   // MD-53
@@ -86,7 +86,7 @@ function stands(g, q) {
     case 'captive': { const l = lootOf(g, q.id); return free(g) && !!l && !isDead(l) && near(g, q.k, l.x, l.y) && up(g, q.k); }
     case 'level': return free(g) && dueLevel(g, q.k.slice(2)) > 0;
     case 'deus': return deusWhy(g, q.k.slice(2)) === '';
-    case 'onward': return free(g) && !g.enc.defeat && quietRounds(g) >= quietNeed(g);
+    case 'onward': return free(g) && !g.enc.defeat && quietRounds(g) >= quietNeed(g) && !(g.orders && g.orders.go);   // MD-59: an order says it already
     default: return false;
   }
 }
@@ -119,6 +119,7 @@ function sync(t, g) {
 }
 /** The one gate: is play waiting for this person's decision? Every automatic step asks this first. */
 export function waits(t) {
+  if (sheetId() === 'trade' && !sheetFolded()) return true;   // MD-32: somebody is at a trader
   if (manual(t) && chainOpen(t)) return true;   // MD-35: a line is still to be done
   if (!decides(t)) return false;
   const g = t.view().game; sync(t, g);

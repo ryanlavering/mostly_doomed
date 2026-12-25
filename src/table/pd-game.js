@@ -15,6 +15,7 @@ import { reduceXp } from './xp.js';
 import { reduceNpc, freeInFight, dragOf, cleanVitals, isDead, vitals } from './npc.js';
 import { reduceRest } from './rest.js';
 import { reduceVote } from './vote.js';
+import { runOrders, reduceOrders } from './orders.js';   // MD-59
 import { runFlight, reduceFlight, voteOpen, cleanFlight, cleanCarry } from './flight.js';   // MD-53
 import { reduceAllow, pending, counting, dmCall, CALL_OPS, healRule, houseRule } from './allow.js';
 import { reduceResult } from './result.js';
@@ -22,6 +23,7 @@ import { reduceConc, cleanConc } from './conc.js';
 import { reduceTries } from './tries.js';
 import { reduceBodies } from './bodies.js';
 import { reduceFeats } from './feats.js';
+import { reduceTrade } from './trade.js';
 import { reducePowers, cleanBoons, dropDice, rageTurn } from './powers.js';
 import { reduceBoons, failedBoon, spellsOn } from './boons.js';
 import { cannot, reduceStance, afterSave, standCost, standUp, failsSave, saveLaid, spotted } from './stance.js';
@@ -77,9 +79,9 @@ export const game = {
     return dm === v.me && typeof this.leaveHandoff === 'function' ? (v.members || []).filter(m => !m.me && m.online).map(m => ({uid: m.uid, name: m.name})) : [];
   },
   dropRefused: true, hostNote: 'The host runs the connection only. The DM role stays where it is; to change the DM use "Hand over the DM role" at the bottom of this panel.',   // a refused op is never published: the log is public (see lib/game_table Table.submit)
-  init: () => ({trail: {at: 0, by: {}}, dm: null, cards: {}, proj: null, projV: 0, feed: [], tokens: {}, reqs: [], claims: [], released: {}, map: null, pos: {}, use: {}, oa: [], tpl: [], pool: {}, loot: [], found: [], exams: [], tries: [], elog: [], events: [], dying: {}, fx: [], dreq: [], dlog: [], enc: null, npcs: {}, bodies: [], feats: [], boons: {}, flight: null, carry: {}, award: null, fights: 0, rest: null, clock: null, world: null, vote: null, reacted: {}, conc: [], mode: {move: 'turn', diag: '555', pace: 'normal'}}),
+  init: () => ({trail: {at: 0, by: {}}, dm: null, cards: {}, proj: null, projV: 0, feed: [], tokens: {}, reqs: [], claims: [], released: {}, map: null, pos: {}, use: {}, oa: [], tpl: [], pool: {}, loot: [], found: [], exams: [], tries: [], elog: [], events: [], dying: {}, fx: [], dreq: [], dlog: [], enc: null, npcs: {}, bodies: [], feats: [], boons: {}, flight: null, carry: {}, orders: null, award: null, fights: 0, rest: null, clock: null, world: null, vote: null, reacted: {}, conc: [], mode: {move: 'turn', diag: '555', pace: 'normal'}}),
 
-  reduce(g, op, ctx) { const done = runFlight(g, rageTurn(game.reduceAll(g, op, ctx), g, op), op), out = done !== g && (done.pos !== g.pos || done.map !== g.map) && op.k !== 'g/undo' && houseRule(done, 'peek') === 'once' ? spotted(done) : done, n = noteStep(g, runTrail(g, runClock(g, countQuiet(g, out === g ? g : stamp(out, op), op), op), op), op); return n !== g && ['g/enc', 'g/leave'].includes(op.k) && ((n.decl || []).length || (n.res || []).length) ? {...n, decl: [], res: []} : n; },   // what waited for the DM belongs to the encounter it came from (PD-425)
+  reduce(g, op, ctx) { const done = runOrders(g, runFlight(g, rageTurn(game.reduceAll(g, op, ctx), g, op), op)), out = done !== g && (done.pos !== g.pos || done.map !== g.map) && op.k !== 'g/undo' && houseRule(done, 'peek') === 'once' ? spotted(done) : done, n = noteStep(g, runTrail(g, runClock(g, countQuiet(g, out === g ? g : stamp(out, op), op), op), op), op); return n !== g && ['g/enc', 'g/leave'].includes(op.k) && ((n.decl || []).length || (n.res || []).length) ? {...n, decl: [], res: []} : n; },   // what waited for the DM belongs to the encounter it came from (PD-425)
   reduceAll(g, op, ctx) {
     if (CALL_OPS.has(op.k) && op.a !== (g.dm || ctx.host) && (dmCall(g, g.dm || ctx.host) || voteOpen(g))) return g;   // PD-447: the DM's call comes first, and so does the vote (MD-53)
     const pz = reducePause(g, op, ctx, {dm: g.dm || ctx.host});   // PD-348.34: first, a paused table takes no moves
@@ -95,6 +97,7 @@ export const game = {
     if (pw !== undefined) return pw;
     const bo = reduceBoons(g, op, ctx, {dm: g.dm || ctx.host, owns}); if (bo !== undefined) return bo;   // MD-50
     const fl = reduceFlight(g, op, {dm: g.dm || ctx.host, owns}); if (fl !== undefined) return fl;   // MD-53
+    const od = reduceOrders(g, op, {dm: g.dm || ctx.host}); if (od !== undefined) return od;   // MD-59
     const x = reduceXp(g, op, ctx, {dm: g.dm || ctx.host});   // PD-360
     if (x !== undefined) return x;
     const bd = reduceBodies(g, op, ctx, {dm: g.dm || ctx.host, owns});   // PD-469
@@ -102,6 +105,7 @@ export const game = {
     const dx = reduceDeus(g, op, {dm: g.dm || ctx.host}); if (dx !== undefined) return dx;   // MD-51
     const ft = reduceFeats(g, op, ctx, {dm: g.dm || ctx.host, owns});   // MD-24
     if (ft !== undefined) return ft;
+    const td = reduceTrade(g, op, ctx, {dm: g.dm || ctx.host, owns}); if (td !== undefined) return td;   // MD-32
     const nr = reduceNpc(g, op, ctx, {dm: g.dm || ctx.host, owns, active: activeKey, free: openCell});   // PD-363
     if (nr !== undefined) return nr !== g && op.k === 'g/npc' ? afterChange(nr) : nr;
     const rs = reduceRest(g, op, ctx, {dm: g.dm || ctx.host});   // PD-361

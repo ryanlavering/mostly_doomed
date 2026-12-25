@@ -17,6 +17,8 @@ import { healNow, rollDice, entryOf } from './botrun.js';
 import { askCheck } from './triespane.js';
 import { askFirst, offWhy } from './allowpane.js';
 import { toughNow, toughBelow, toughMode } from './tough.js';
+import { folkFor } from '../map/traders.js';
+import { bossNow, bossLaid, tickBoss } from './boss.js';
 import { featuresFor } from '../map/features.js';
 import { person, secretOf } from '../map/people.js';
 import { speakUp } from './decide.js';
@@ -34,7 +36,7 @@ import { sheetName } from './sheetlink.js';
 import { withIcon } from './classicon.js';
 import { unpopulate, mapMonsters, lurkers } from '../map/mappane.js';
 import { endEncounter, startEncounter } from './snapctl.js';
-import { pickMonsters, place, rewardSpot, entrySpots, startSpots, layScene, xpOf, crNum, TOUGH } from '../map/scene.js';
+import { pickMonsters, place, rewardSpot, entrySpots, startSpots, layScene, pickBoss, budgetOf, xpOf, crNum, TOUGH } from '../map/scene.js';
 import { entryFor, tableOf, poolFor, landBound } from '../map/scenetables.js';
 import { secretsOf, untold, tellUntold, setHiddenCaptive, hideInScene, loadMapRecord, reopenMap, lightAt, sightOn, setSight, darken, loadLocal, enterDark, lightWayIn } from '../map/mappane.js';
 import { fits } from '../map/path.js';
@@ -81,22 +83,30 @@ export function populate(t, g, pd, rng = Math.random, scene = null, moved = fals
   const start = fits(map, mid.x, mid.y, 1) ? mid : (({ x, y }) => ({ x, y }))(g.pos[party[0]]);   // the middle of a party spread round a corner can be a wall
   { const rows0 = (pd.bag.init && pd.bag.init.rows) || []; if (gone.length && pd.bag.init) pd.bag.init.rows = rows0.filter(r => !gone.some(n => r.name === n)); }
   const rolled = pd.monsterPool().filter(m => m.random !== false);   // MD-27: one's own may be kept out of random scenes
-  const taken = Object.values(g.pos), top = Math.max(...lv) + 1, laid = scene && layScene(map, start, poolFor(rolled, entryFor('place', scene).id, m => xpOf(m.cr) >= 25 && crNum(m.cr) <= top), lv, rng, entryFor('trouble', scene).id, { taken, avoid: recent, tough: tough });
+  const taken = Object.values(g.pos), top = Math.max(...lv) + 1, near = n => poolFor(rolled, entryFor('place', scene).id, m => xpOf(m.cr) >= 25 && crNum(m.cr) <= n), full = Object.values(g.cards).filter(c => !c.away && c.card.hp).map(c => c.card.hp.max);
+  const stop = scene && !moved && entryFor('trouble', scene).id === 'welcome';   // MD-32: a stop: people, some of them traders, and nobody to fight
+  if (stop) {
+    const place = entryFor('place', scene).id, folk = folkFor({ map: real || map, place, rng, taken: Object.values(g.pos), near: start, bed: pd.bedPrice ? pd.bedPrice(g.rules) : 0, stock: k => pd.stock ? pd.stock(k, Math.round(lv.reduce((a, b) => a + b, 0) / lv.length), rng, g.rules) : [], newName: () => pd.newName ? pd.newName(rng, Object.values(g.cards).map(c => c.card.name)).split(' ')[0] : 'A stranger' });
+    hideInScene(t, { feats: folk }); setSight(true); darken(t); return `Nobody to fight here. About: ${folk.map(f => f.name).join('; ')}.`;
+  }
+  const boss = scene && !moved && bossNow(t, g, pd, budgetOf(lv) * tough / lv.length) ? pickBoss(near(top + 1), lv, rng, { avoid: recent, share: tough, hp: full.length ? full.reduce((a, b) => a + b, 0) / full.length : 0 }) : [];   // MD-60
+  const laid = scene && layScene(map, start, near(top), lv, rng, entryFor('trouble', scene).id, { taken, avoid: recent, tough: tough, boss });
   const picks = laid ? laid.picks : pickMonsters(rolled.filter(landBound), lv, rng, { avoid: recent, share: tough });
   const spots = laid ? laid.spots : place(map, picks.map(m => ({ sz: SIZE[m.size] || 1 })), start, rng, { taken, together: true }), counts = {}, rows = [], hidden = [];
   recent.push(...new Set(picks.map(m => m.name))); recent.splice(0, Math.max(0, recent.length - 6));
   const inUse = namesInUse(g, pd.bag.init && pd.bag.init.rows);   // a Goblin 1 the DM placed by hand keeps its name to itself
   picks.forEach((m, i) => { if (!spots[i]) return; counts[m.name] = (counts[m.name] || 0) + 1; const name = nextName(m.name, [...inUse, ...rows.map(r => r.name)]); hidden.push({ key: 'm:' + name, x: spots[i].x, y: spots[i].y, sz: SIZE[m.size] || 1 }); rows.push({ name, total: 0, kind: 'npc', ac: m.ac, hp: { cur: m.hp, max: m.hp } }); });
   const init = pd.bag.init || (pd.bag.init = { round: 1, turn: 0, rows: [] }); init.rows = [...(init.rows || []), ...rows]; try { pd.save(); } catch {}
-  const used = Object.values(g.pos).concat(spots.filter(Boolean)), r = laid ? laid.reward : rewardSpot(map, start, used), rich = { levels: lv, tough: toughNow() }, what = laid ? prizeOf(entryFor('prize', scene).id, rich) : anyPrize(rich, rng), loot = [];
+  const used = Object.values(g.pos).concat(spots.filter(Boolean)), r = laid ? laid.reward : rewardSpot(map, start, used), rich = { levels: lv, tough: toughNow(), ...(boss.length ? { more: true } : {}) }, what = laid ? prizeOf(entryFor('prize', scene).id, rich) : anyPrize(rich, rng), loot = [];
   if (r) loot.push({ id: 'reward', x: r.x, y: r.y, kind: 'loot', label: what });
   const cap = laid ? laid.npc : rng() < 0.5 ? place(map, [{}], start, rng, { taken: used.concat(r ? [r] : []), minFar: 4 })[0] : null;   // sometimes a captive lies unconscious somewhere along the way
   const people = {};
   if (cap) { const who = person(rng, { place: scene ? entryFor('place', scene).id : '', name: pd.newName ? pd.newName(rng, Object.values(g.cards).map(c => c.card.name)) : undefined }), { fights } = who, as = laid && laid.npc.hurt ? FOUND_AS[1 + Math.floor(rng() * 2)] : FOUND_AS[Math.floor(rng() * FOUND_AS.length)], max = statsOf({ fights }).hp, cur = as[2](max); loot.push({ id: 'captive', x: cap.x, y: cap.y, kind: 'npc', label: `${who.name} (${as[1]} captive)`, about: who.about, awake: cur > 0, fights, hp: { cur, max } }); people.captive = secretOf(who); }
   if (moved) { const had = [...(loadLocal(t).loot || []), ...(g.loot || [])].some(l => l.id === 'reward'); hideInScene(t, { monsters: hidden, loot: r && !had ? [{ id: 'reward', x: r.x, y: r.y, kind: 'loot', label: prizeOf(entryFor('prize', scene).id, { ...rich, less: true }), moved: true }] : [] }); setSight(true); return ''; }
+  if (boss.length && spots[0]) bossLaid(t, g, hidden[0].key);
   const feats = scene ? featuresFor({ map: real || map, place: entryFor('place', scene).id, rng, danger: DANGER.indexOf(toughMode()) * 5 / (DANGER.length - 1), taken: loot, ...rich }) : [];   // MD-24: what stands about; what one hides is for this device alone
   hideInScene(t, { monsters: hidden, loot, feats, people }); setSight(true); darken(t);   // the scene starts dark: the party sees by line of sight
-  return `Hid ${rows.length} monster${rows.length === 1 ? '' : 's'} (${Object.entries(counts).map(([n, c]) => c + ' ' + n).join(', ')}); they appear when their cell is revealed.${r ? ` Reward: ${what} at ${r.x},${r.y}, the spot farthest from the party.` : ''}${cap ? ` A captive lies at ${cap.x},${cap.y}.` : ''}`;
+  return `Hid ${rows.length} monster${rows.length === 1 ? '' : 's'} (${Object.entries(counts).map(([n, c]) => c + ' ' + n).join(', ')}); they appear when their cell is revealed.${boss.length && spots[0] ? ` ${rows[0].name} is a boss: the party is close to a new level.` : ''}${r ? ` Reward: ${what} at ${r.x},${r.y}, the spot farthest from the party.` : ''}${cap ? ` A captive lies at ${cap.x},${cap.y}.` : ''}`;
 }
 
 const state = { note: '', entering: null, leaving: '' };
@@ -132,6 +142,7 @@ export function enterMap(t, g, rec, scene = null, who = null, back = null) {   /
 /** The party is between two places. */
 export const arriving = () => !!state.entering;
 export function tickEntry(t, g) {
+  tickBoss(t, g);
   const e = state.entering; if (!e || !g.map) return;
   if (e.placed) {   // PD-450: the party stands: hide what the scene holds, and off they go
     if ((e.party.some(k => !g.pos[k]) || (g.rest && g.rest.rows.some(r => r.st === 'ask'))) && Date.now() - e.placed < 4000) return; if (g.rest) t.submit('g/rest', { stop: true });

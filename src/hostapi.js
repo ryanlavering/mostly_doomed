@@ -1,7 +1,7 @@
 // The host members about characters, rules and saved maps (PD-475, moved out of main.js): what the table asks of either page.
 // The dice members that differ (throwAttack, throwDice, dropUndo, renderLog) and the sheet on screen (showSheet, newCharacter, playAs) are the page's own.
 import { betterGear, gearWords } from './gear.js';
-import { speedOf, hasSlots, slotsLeft, healingDice } from './characters.js';
+import { speedOf, hasSlots, slotsLeft, healingDice, xpForNext } from './characters.js';
 import { acOf, speedBonusOf } from './armor.js';
 import { handsView, attacksOf as hookAttacksOf, monsterInfo, saveModOf, resistancesOf, damageTaken, spellAreaOf } from './hooks.js';
 import { spellsOf as spellsReady } from './spellcast.js';
@@ -12,6 +12,8 @@ import { LEANINGS, quickCharacter, arrayForClass } from './creator.js';
 import { offerUndo } from './undotoast.js';
 import { lastRollOf, logMark } from './sheetroll.js';
 import { charCard, publicCard } from './game/charcard.js';
+import { purseCopper, formatPurse, spend, earn } from './economy.js';
+import { sellableOf, boughtItem } from './selling.js';
 import { rulesetOf } from './rulesets/index.js';
 import { randomName } from './names.js';
 
@@ -28,6 +30,7 @@ pd.attacksOf=cid=>hookAttacksOf(ops().find(cid),packRef());   // H2: [{key,label
 pd.gearGain=(cid,item)=>{ const c=ops().find(cid); if(!c) return 0; const r=betterGear({...c,items:[...(c.items||[]),{...item,id:'?',equipped:false}]},packRef(),'?'); return r?(r.what==='armor'?100:0)+r.gain:0; };   // how much a found thing would help this character: 0 = not at all
 pd.gearUp=(cid,id)=>{ const c=ops().find(cid), r=c&&betterGear(c,packRef(),id); if(!r||!ops().edit(cid,{items:r.items}).ok) return ''; save(); return gearWords(c.items.find(i=>i.id===id).name,r); };   // take a carried thing into use when it is better; says what was done
 pd.spent=cid=>spentOf(ops().find(cid));   // why only a long rest helps this character, or ''
+pd.xpLeft=cid=>{ const c=ops().find(cid), n=c&&typeof c.xp==='number'?xpForNext(c):null; return n===null?null:n-c.xp; };   // MD-60: the XP missing to the next level, null when not known
 pd.refreshSheet=()=>{ const box=root(), f=document.activeElement; if(!box||!box.querySelector('.ch-subtab')||(f&&box.contains(f)&&/^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName)&&f.type!=='checkbox')) return false; try{ render(); }catch(e){} return true; };   // PD-370: the table changed the character (a weapon drawn, dropped): the open sheet follows
 pd.rollAttack=(cid,key,o={})=>{ const b=logMark(getBag()), c=(o.dis||o.adv)&&ops().find(cid); if(c) ops().edit(cid,{active:{...(c.active||{}),...(o.dis?{dis:true}:{}),...(o.adv?{adv:true}:{})}});   /* the switch clears after the roll that used it, and cancels against advantage */ if(o.crit){ const cc=ops().find(cid); if(cc) ops().edit(cid,{active:{...(cc.active||{}),['crit:'+key]:true}}); }   /* P22-1: a critical the table knows of (a paralyzed target); the same switch a natural 20 sets, so it never doubles twice */
   if(!sheetRoll(cid,key,'quick',o)) return {ok:false,error:'no such attack or no character'}; const r={key,...lastRollOf(getBag(),b)}; pd.dropUndo(); return r; };   // H1: the normal roll pipeline (switches, crit arming, log)
@@ -39,7 +42,16 @@ pd.saveMap=(name,rec)=>{ if(!rec||typeof rec.enc!=='string') return null; getBag
 pd.deleteMap=id=>{ getBag().maps=(getBag().maps||[]).filter(m=>m.id!==id); save(); };
 pd.healFor=cid=>{ const c=ops().find(cid); if(!c) return {kind:'none'}; return hasSlots(c)?{kind:'slot',left:slotsLeft(c).reduce((a,b)=>a+b,0)}:{kind:'standin'}; };   // PD-342: where a support bot's heal comes from
 pd.spellsOf=cid=>{ const c=ops().find(cid); return c?spellsReady(c,packRef(),poolsOf(c)):[]; };   // PD-413: the palette
+pd.stock=(kind,level,rng=Math.random,rules)=>{ const R=rulesetOf({system:rules}); return R.stock?R.stock(kind,level,rng,listed):[]; };   // MD-32: what a trader keeps
+pd.bedPrice=rules=>rulesetOf({system:rules}).bed||0;
+const listed=n=>packRef().shop(n,40).find(w=>w.name.toLowerCase()===String(n).toLowerCase())||null;
+pd.purseOf=cid=>{ const c=ops().find(cid); return {cp:c?purseCopper(c.purse):0,text:c?formatPurse(c.purse):''}; };
+pd.sellable=cid=>sellableOf(ops().find(cid),listed);
+pd.shopping=(cid,f,price)=>{ const c=ops().find(cid), R=c&&rulesetOf(c); return R&&R.shopping?R.shopping(c,f,{purse:purseCopper(c.purse),sellable:sellableOf(c,listed),price,gain:w=>pd.gearGain(cid,boughtItem(w))}):null; };   // what a bot does there next
+pd.payCoins=(cid,cp)=>{ const c=ops().find(cid); if(!c) return false; const r=cp<0?earn(c.purse,-cp):spend(c.purse,cp); return r.ok&&!!ops().edit(cid,{purse:r.purse}).ok; };   // below 0: they get it
+pd.trade=(cid,d)=>{ if(d.act==='bed') return {ok:pd.payCoins(cid,d.cp)}; if(d.act==='sell') return {ok:!!ops().sell(cid,d.item,d.cp).ok}; const r=ops().buy(cid,boughtItem(d),d.cp); return {ok:!!r.ok,item:r.item&&r.item.id}; };   // the sheet's side of a deal the table took
 pd.newName=(rng,avoid=[])=>randomName(rng,{avoid});   // MD-25: for somebody the party meets
+pd.heed=cid=>{ const c=ops().find(cid), r=c&&rulesetOf(c); return r&&r.heed?r.heed(c):1; };   // MD-59
 pd.nerve=cid=>{ const c=ops().find(cid), r=c&&rulesetOf(c); return r&&r.nerve?r.nerve(c):0; };   // MD-53
 pd.settle=cid=>{ const c=ops().find(cid), r=c&&rulesetOf(c), s=r&&r.settle?r.settle(c):null; if(!s||!ops().edit(cid,s.patch).ok) return ''; save(); return s.words; };   // a bot's open choices, decided; says what was chosen
 pd.powersOf=cid=>{ const c=ops().find(cid), r=c&&rulesetOf(c); return r&&r.powers?r.powers(c):[]; };   // MD-28: class features the table can use

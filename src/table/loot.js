@@ -53,9 +53,11 @@ export function tickLoot(t, g, me, isDM, pd) {
     } catch (e) { console.warn('loot', e); }
   }
 }
+/** MD-32: a deal on this device's sheet, for a rewind: {cid, cp: what it brought (below 0: cost), item?: what was bought}. What was sold comes back with the snapshot. */
+export const noteTrade = (t, x) => store(t, [...load(t), { at: Date.now(), ...x }]);
 /** A rewind to `at`: what was found since is out of the pack again. */
 export function undoLoot(t, at, pd) {
   const all = load(t), late = all.filter(x => x.at > at); if (!late.length) return;
   store(t, all.filter(x => x.at <= at));
-  for (const x of late) { try { if (x.item) pd.charOps.removeItem(x.cid, x.item); else pd.charOps.coin(x.cid, x.coin, -x.n); } catch {} }
+  for (const x of late) { try { if (x.cp) pd.payCoins(x.cid, x.cp); if (x.item) pd.charOps.removeItem(x.cid, x.item); else if (x.coin) pd.charOps.coin(x.cid, x.coin, -x.n); } catch {} }
 }

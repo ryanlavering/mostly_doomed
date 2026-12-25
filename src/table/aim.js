@@ -1,5 +1,7 @@
 /* PD-462: a tap aims, a button acts (docs/design/table-panel-mobile.md, section 4): the buttons for what is aimed at on the map, and the way to get there. No rules of its own:
    moving, doors, rewards, captives, showing and hiding are the map's, encpane's and attack's. `aim` is what mappane.js says is aimed at. */
+import { mayOrder, order, spotOrders } from './orderspane.js';
+import { mayTarget } from './orders.js';
 import { findPath } from '../map/path.js';
 import { isAlly } from './npc.js';
 import { activeKey } from './encounter.js';
@@ -10,6 +12,7 @@ import { openBodies } from './bodies.js';
 import { openFeats, lookWhy } from './feats.js';
 import { hpControl, openHp } from './hppane.js';
 import { host } from './host.js';
+import { dealers } from './tradepane.js';
 import { openSheet } from './sheets.js';
 
 /** The cheapest way for `key` to a square within `cells` squares of `to` ({x, y, sz}) that `ok` accepts: {x, y, path, ft}, or null. */
@@ -31,7 +34,8 @@ export function aimButtons({ t, g, me, isDM, $, aim, mine }) {
   const b = (label, onclick, attrs = {}) => $('button', Object.assign({ type: 'button', onclick }, attrs), label);
   const off = why => (why ? { disabled: '', title: why } : {});
   const let_go = (word = 'Cancel') => b(word, aim.clear);
-  const q = aim.thing;
+  const q = aim.thing, able = mayOrder(g, isDM), say = d => () => { order(t, t.view().game, d); aim.clear(); };
+  if (q && q.spot) return able ? [...spotOrders(t, g, q).map((o, i) => b(o.label, say(o.d), i ? {} : { class: 'primary' })), let_go()] : null;   // MD-59
   if (q) {
     const go = aim.dest && aim.dest.path ? b(`Go ${aim.dest.ft} ft`, aim.go) : null, k = aim.near;
     if (!k) {
@@ -43,7 +47,8 @@ export function aimButtons({ t, g, me, isDM, $, aim, mine }) {
     if (q.body) { const x = openBodies(g).find(o => o.id === q.body); if (!x) return null; const r = searchDo(t, g, x, k, isDM);   // PD-469
       return [b('Search the body', () => { r.run(); aim.clear(); }, { class: 'primary', ...off(r.why) }), go, let_go()]; }
     if (q.feat) { const x = openFeats(g).find(o => o.id === q.feat); if (!x) return null; const can = [k, ...Object.keys(g.pos)].find(o => plays(g, o, me, { isDM }) === 'me' && lookWhy(g, x, o) === '') || k, r = lookDo(t, g, x, can, isDM);   // MD-24
-      return [x.told ? null : b(x.who ? 'Talk' : 'Look it over', () => { r.run(); aim.clear(); }, { class: 'primary', ...off(r.why) }), go, let_go()]; }
+      const deals = dealers(g, x, me, isDM).length;   // MD-32
+      return [deals ? b('Trade', () => { aim.clear(); openSheet('trade', x.id); }, { class: 'primary' }) : null, x.told ? null : b(x.who ? 'Talk' : 'Look it over', () => { r.run(); aim.clear(); }, { ...(deals ? {} : { class: 'primary' }), ...off(r.why) }), go, let_go()]; }
     const l = (g.loot || []).find(x => x.id === q.loot); if (!l) return null;
     const act = lootDo(t, g, l, k, me, isDM), looking = (g.exams || []).some(x => x.item === l.id), dead = l.kind === 'npc' && l.ds && l.ds.st === 'dead';
     return [dead ? null : b(l.kind === 'npc' ? 'Free' : 'Take it', () => { act.run(); aim.clear(); }, { class: 'primary', ...off(act.why) }),
@@ -59,6 +64,8 @@ export function aimButtons({ t, g, me, isDM, $, aim, mine }) {
   const k = aim.peek || aim.sel; if (!k || !g.pos[k]) return null;
   const up = g.enc && g.enc.phase === 'combat' ? activeKey(g) : '';
   if (mine && (k === up ? !(isDM && k[0] === 'm') : (k[0] === 'm') !== (up[0] === 'm'))) return null;   // your own turn: whoever is aimed at is the target; the DM's tap on the monster up is about the monster
+  if (able && mayTarget(g, k)) { const on = g.orders && g.orders.foe === k;   // MD-59
+    return [b(on ? 'Leave it' : 'Target', say(on ? { k: 'off', what: 'foe' } : { k: 'foe', key: k }), { class: 'primary', title: on ? 'The party picks its own foes again' : 'The party goes for this one' }), b('HP and more', () => openFoe(k)), aim.sel ? b('Move', () => aim.moveHint(k)) : null, b('Close', aim.clear)]; }
   if (k[0] === 'm') return isDM ? [b('HP and more', () => openFoe(k), { class: 'primary' }), aim.sel && !isAlly(k) ? b('Hide', () => aim.hide(k), { 'aria-label': 'Hide token', title: 'Players no longer see it; it stays where it stands' }) : null, aim.sel ? b('Move', () => aim.moveHint(k)) : null, b('Close', aim.clear)] : [b('Close', aim.clear)];
   const m = members(g).find(x => x.key === k); if (!m) return null;
   const to = takeOverOf(g, isDM, k);

@@ -41,16 +41,17 @@ export const TROUBLES = [
   {id: 'nest', name: 'Nest', words: 'It is a nest: many small ones.'}, {id: 'captive', name: 'Captive held', words: 'Somebody is being held here.'},
   {id: 'race', name: 'Race for the prize', words: 'Others are after PRIZE too.'}, {id: 'wounded', name: 'Wounded survivor', words: 'A survivor lies near the way in.'},
   {id: 'two-groups', name: 'Two groups', words: 'Two groups are about.'}, {id: 'quiet', name: 'Quiet', words: 'Nothing stirs, at first.'},
+  {id: 'welcome', name: 'Welcome', words: 'Nobody here wants a fight.'},   // not on the die: a stop between scenes (MD-32), or a pick by hand
 ];
 export const PRIZES = [   // what each holds goes by the party's level and the danger: treasure.js
   {id: 'coins', name: 'Strongbox', the: 'a strongbox'}, {id: 'potion', name: 'Healing potion', the: 'a small flask'}, {id: 'dagger', name: 'Fine dagger', the: 'a fine dagger'},
   {id: 'scroll', name: 'Spell scroll', the: 'a sealed scroll'}, {id: 'cup', name: 'Jeweled cup', the: 'a jeweled cup'}, {id: 'potions', name: 'Two healing potions', the: 'a padded case'},
 ];
-/** The rows of the card, in order: the die has as many sides as the table has entries (Time has one more, Morning; Place two, Cellar and Upper floor). */
+/** The rows of the card, in order: the die has as many sides as the table has entries (Time has one more, Morning; Trouble one, Welcome; Place two, Cellar and Upper floor). */
 export const TABLES = [
   {id: 'place', name: 'Place', list: PLACES}, {id: 'layout', name: 'Layout', list: LAYOUTS}, {id: 'time', name: 'Time', list: TIMES},
   {id: 'weather', name: 'Weather', list: WEATHERS}, {id: 'trouble', name: 'Trouble', list: TROUBLES}, {id: 'prize', name: 'Prize', list: PRIZES},
-].map(t => ({...t, die: {time: 6, place: 12}[t.id] || t.list.length}));
+].map(t => ({...t, die: {time: 6, place: 12, trouble: 8}[t.id] || t.list.length}));
 /** How big a new map is (owner, 2026-12-24): a name for a range, in squares; the sides fall somewhere in it, and one map in three stands upright. The smaller ones come up more often: `of` ten rolls.
     Rolled with the rest, but a scene without it is whole too: that is a map of the old size (rolls kept from before). */
 export const SIZES = [

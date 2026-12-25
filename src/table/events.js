@@ -76,7 +76,7 @@ const PHRASE = {
   heal: e => e.w === 'potion' ? '{a} drinks a potion' : e.a ? (e.a === e.t ? '{a} heals themselves' : '{a} heals {t}') : e.n === undefined ? '{t} looks better' : '{t} recovers',
   down: e => `{t} ${e.w || 'falls'}`, dsave: e => `${e.a ? '{a}: ' : ''}death save${e.w ? ', ' + e.w : ''}`, up: e => e.a ? `{a} ${e.w || 'sees to'} {t}` : e.t ? `{t} ${e.w || 'is up again'}` : e.w || 'is up again',
   power: e => `{a} ${e.w || 'does something'}${e.t ? ' {t}' : ''}`,
-  cond: e => e.a ? `{a} ${e.w || ''} {t}` : `{t} ${e.w || ''}`, turn: () => "{a}'s turn is over", join: e => `{a} joins the fight${e.w ? ' ' + e.w : ''}`,
+  cond: e => e.a ? `{a} ${e.w || ''} {t}` : `{t} ${e.w || ''}`, turn: () => "{a}'s turn is over", join: e => `{a} joins the fight${e.w ? (/^from /.test(e.w) ? ' ' : ' and ') + e.w : ''}`,
   roll: e => `${e.a ? '{a} rolls ' : 'Roll: '}${e.w || ''}`, call: e => e.t ? `The DM ${e.w} {t}` : `The DM ${e.w || 'decides'}`, xp: e => e.w || 'The party earns XP',
 };
 /** The line in parts: strings, and {key} where a name goes. */

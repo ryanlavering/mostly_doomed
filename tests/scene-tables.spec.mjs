@@ -39,7 +39,7 @@ test('@quick every place has monsters of its own at low level, none that only sw
 
 test('@quick the trouble sets the scene: always on open floor, within the budget, where it should be', () => {
   for (const s of SAMPLES.slice(0, 6)) { const m = sampleMap(s), map = { ...m, cells: m.cells.map((c, i) => m.secret.includes((i % m.w) + ',' + Math.floor(i / m.w)) ? 's' : c) }, start = { x: s.start[0], y: s.start[1] }, dist = distances(map, start), at = p => dist.get(p.y * map.w + p.x);
-    for (const T of S.TROUBLES) for (let seed = 1; seed <= 8; seed++) {
+    for (const T of S.TROUBLES.filter(x => x.id !== 'welcome')) for (let seed = 1; seed <= 8; seed++) {
       const l = layScene(map, start, S.poolFor(pool, 'cave'), [1, 1, 1, 1], seeded(seed), T.id, { taken: [start] }), tag = `${s.id} ${T.id} ${seed}`;
       expect(l.picks.length, tag).toBeGreaterThan(0); expect(l.spots.length, tag).toBe(l.picks.length); expect(l.reward, tag).toBeTruthy();
       expect(l.picks.reduce((n, p) => n + xpOf(p.cr), 0), tag).toBeLessThanOrEqual(budgetOf([1, 1, 1, 1]) * TOUGH.hard * 1.1);

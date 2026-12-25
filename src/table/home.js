@@ -1,5 +1,6 @@
 /* PD-460: the home screen of a running table (docs/design/table-panel-mobile.md, sections 1, 3, 4 and 9): the top line, the map, the log and actions in one fixed height, the party, and the sheets over them.
    One tree that stays for as long as the table is shown: a redraw replaces what is in its parts, never the parts, so the map's canvas lives through it. Holds no game logic. */
+import { tradeSheet } from './tradepane.js';
 import { partyOver, overWords } from './over.js';
 import { offerOf } from './undo.js';
 import { exploreOn } from './wrap.js';
@@ -10,6 +11,7 @@ import { foldBar, swipe, awayForm, FOLD_CSS } from './fold.js';
 import { partyRow, memberCard, takeOverOf, members, row } from './partyrow.js';
 import { showToken, enterEdit } from '../map/mappane.js';
 import { viewChip } from '../map/layers.js';
+import { orderChip, mayOrder } from './orderspane.js';
 import { fillParty, PARTY_SIZE } from './party.js';
 import { activeKey } from './encounter.js';
 import { plays } from './now.js';
@@ -29,10 +31,10 @@ const MENU = [['party', 'Party', '🧑‍🤝‍🧑'], ['log', 'What happened',
 /* the game page's menu starts with the party, a new scene and a new game; the map's three tools share one entry there, to stay within the limit */
 const MAPTOOLS = ['edit', 'shown', 'snaps'];
 const GAME_MENU = [MENU[0], ['newscene', 'New scene', '🗺️', 'dm'], ['newgame', 'New game', '🎲'], MENU[1], ['maptools', 'Map and time', '🖌️', 'dm'], ...MENU.filter(x => ['ask', 'people', 'settings'].includes(x[0]))];
-const TITLE = { world: 'World map', maptools: 'Map and time', q: 'Waiting for you', why: 'Why?', menu: 'Menu', party: 'Party', log: 'What happened', shown: 'What is shown', snaps: 'Go back in time', ask: 'Ask or offer', people: 'People', settings: 'Settings', turns: 'Turn order', wrap: 'Wrap up', more: 'More', member: 'Character', foe: 'Foe', roll: 'Roll the scene', chain: 'What follows' };
+const TITLE = { world: 'World map', maptools: 'Map and time', q: 'Waiting for you', why: 'Why?', menu: 'Menu', party: 'Party', log: 'What happened', shown: 'What is shown', snaps: 'Go back in time', ask: 'Ask or offer', people: 'People', settings: 'Settings', turns: 'Turn order', wrap: 'Wrap up', more: 'More', member: 'Character', foe: 'Foe', roll: 'Roll the scene', chain: 'What follows', trade: 'Trade' };
 /* the names the folded sections had before PD-460: tests and habits still find a section by them */
 const OLD = { party: 'party', settings: 'tools', shown: 'shown', snaps: 'snaps', log: 'rolls', people: 'device' };
-const TALL = new Set(['world', 'log', 'turns', 'party', 'roll', 'more', 'wrap', 'chain']);
+const TALL = new Set(['world', 'log', 'turns', 'party', 'roll', 'more', 'wrap', 'chain', 'trade']);
 
 let ui = null, ctx = null;
 const put = (slot, ...nodes) => { const l = nodes.flat().filter(Boolean); if (l.length !== slot.childNodes.length || l.some((n, i) => slot.childNodes[i] !== n)) slot.replaceChildren(...l); };
@@ -52,13 +54,13 @@ function build($) {
   foldBox(log, () => redraw());
   /* PD-467: the bar a folded sheet (or the character form left behind the table) is, and the same for a tall question in the actions area */
   const bar = foldBar($, 'data-folded'), actBar = foldBar($, 'data-folded-q'), actVeil = el('div', { class: 'hactveil', title: 'Look at the map' });
-  actVeil.hidden = true; const world = el('button', { type: 'button', class: 'hworld', 'data-worldbtn': '', 'aria-label': 'World map', title: 'World map', onclick: () => openSheet('world') }, '🧭'), eye = viewChip($); map.append(actVeil); mid.append(actBar);
+  actVeil.hidden = true; const world = el('button', { type: 'button', class: 'hworld', 'data-worldbtn': '', 'aria-label': 'World map', title: 'World map', onclick: () => openSheet('world') }, '🧭'), eye = viewChip($), flag = orderChip($), chips = el('div', { class: 'hchips' }, eye, flag); map.append(actVeil); mid.append(actBar);
   const home = el('div', { class: 'home', 'data-home': '' }, top, el('div', { class: 'hbody' }, map, deck), bar, veil, box);
   swipe(head, 1, foldSheet);   // PD-467: a swipe down on the sheet's head folds it
   actVeil.addEventListener('click', () => foldAct(true)); actBar.addEventListener('click', () => foldAct(false)); swipe(actBar, -1, () => foldAct(false));
   swipe(act, 1, () => foldAct(true), e => e.target.closest('.qtext') && !actVeil.hidden);
   if (typeof ResizeObserver === 'function') new ResizeObserver(() => actSync()).observe(act);
-  return { bar, actBar, actVeil, home, top, map, world, eye, mapin, over, mid, log, act, scroll, btns, party, veil, box, back, h, x, waits, body, secs: new Map() };
+  return { bar, actBar, actVeil, home, top, map, world, eye, flag, chips, mapin, over, mid, log, act, scroll, btns, party, veil, box, back, h, x, waits, body, secs: new Map() };
 }
 /* the library's roster card (who is here, invite, leave, close) is the People sheet's */
 function takeRoster(card) {
@@ -102,7 +104,7 @@ export function drawHome({ t, g, view, me, isDM, $, B, board, tools, shown, nowO
   put(ui.mapin, m && m.scroller ? m.scroller : empty);
   if (m && m.scroller) ui.map.setAttribute('data-board', ''); else ui.map.removeAttribute('data-board');
   put(ui.over, m && m.off);
-  if (!isDM || !g.map) ui.eye.remove(); else { ui.eye.show(t, g); if (!ui.eye.isConnected) ui.map.insertBefore(ui.eye, ui.actVeil); }   // MD-56
+  if (!isDM || !g.map) ui.chips.remove(); else { ui.eye.show(t, g); const o = mayOrder(g, isDM); ui.flag.hidden = !o; if (o) ui.flag.show(t, g); if (!ui.chips.isConnected) ui.map.insertBefore(ui.chips, ui.actVeil); }   // MD-56, MD-59
   if (!hasWorld(g) || !g.map) ui.world.remove(); else if (!ui.world.isConnected) ui.map.insertBefore(ui.world, ui.actVeil);
   /* log */
   put(ui.log, logBox({ t, g, $ }));
@@ -170,6 +172,7 @@ function drawSheets({ t, g, view, me, isDM, $, B, now, m, tools, shown, asked, w
   const encounter = [...B.enc, ...B.doors, ...(m && m.legend ? [m.legend] : [])];
   const bodies = {
     world: worldSheet({ g, $, open: id === 'world' }),
+    trade: id === 'trade' ? tradeSheet({ t, g, me, isDM, $, id: cur.arg }) : [],
     chain: id === 'chain' ? chainSheet({ t, g, $ }) : [],
     q: q ? [$('div', { class: 'qsheet' }, q.full || q.node)] : [], why: id === 'why' ? whySheet({ t, $, arg: cur.arg }) : [],
     maptools: id === 'maptools' ? [$('div', { class: 'menulist' }, ...MENU.filter(x => MAPTOOLS.includes(x[0])).filter(allowed).map(entry))] : [],
@@ -214,7 +217,7 @@ export const HOME_CSS = WORLD_CSS + QUESTION_CSS + FOLD_CSS + CHAIN_CSS + `
 #tabledrawer .hmapin{position:absolute;inset:0}#tabledrawer .hempty{margin:0;padding:24px 16px;text-align:center}#tabledrawer .hempty button{display:block;margin:8px auto}
 #tabledrawer .hover{position:absolute;left:0;right:0;top:0;z-index:2;pointer-events:none}#tabledrawer .hover>*{pointer-events:auto}
 #tabledrawer .hover [data-describing]{margin:4px}#tabledrawer .hover [data-layers-off]{margin:4px;padding:4px 8px;border-radius:8px;background:#1d2026e6;font-size:14px;align-items:center}
-#tabledrawer .hview{position:absolute;left:8px;bottom:8px;height:44px;min-width:44px;max-width:150px;box-sizing:border-box;display:flex;align-items:center;gap:6px;padding:0 12px;border-radius:22px;background:#1d2026e6;border:1px solid var(--gt-line);font-size:14px;z-index:1}#tabledrawer .hview span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#tabledrawer .hview>span:first-child{flex:none}#tabledrawer .hview select{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px;cursor:pointer}#tabledrawer .hview:focus-within{outline:2px solid #7cc4ff}
+#tabledrawer .hchips{position:absolute;left:8px;right:60px;bottom:8px;display:flex;gap:6px;z-index:1;pointer-events:none}#tabledrawer .hord[hidden]{display:none}#tabledrawer .hord.on{border-color:#ffd166;color:#ffd166}#tabledrawer .hview{position:relative;pointer-events:auto;flex:0 1 auto;height:44px;min-width:44px;max-width:150px;box-sizing:border-box;display:flex;align-items:center;gap:6px;padding:0 12px;border-radius:22px;background:#1d2026e6;border:1px solid var(--gt-line);font-size:14px}#tabledrawer .hview span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#tabledrawer .hview>span:first-child{flex:none}#tabledrawer .hview select{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px;cursor:pointer}#tabledrawer .hview:focus-within{outline:2px solid #7cc4ff}
 #tabledrawer .hover [data-unpublished]{margin:4px;padding:4px 8px;border-radius:8px;background:#1d2026e6;font-size:14px}
 #tabledrawer .hdeck{flex:none;position:relative;background:var(--gt-bg);border-top:1px solid var(--gt-line);padding-bottom:env(safe-area-inset-bottom,0px);z-index:3}
 #tabledrawer .hmid{height:150px;position:relative;display:flex;flex-direction:column}
