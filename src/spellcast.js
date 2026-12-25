@@ -6,8 +6,10 @@ import { spellAreaOf } from './hooks.js';
 const ABN = { strength: 'str', dexterity: 'dex', constitution: 'con', intelligence: 'int', wisdom: 'wis', charisma: 'cha' };
 /** Spells one foe saves against, by name: the text alone does not tell them from spells cast on a friend or an object. */
 const ONE = new Set(['acid splash', 'poison spray', 'sacred flame', 'vicious mockery', 'animal friendship', 'charm person', 'command', 'hideous laughter', 'blindness/deafness', 'hold person', 'suggestion', 'bestow curse', 'banishment', 'blight', 'phantasmal killer', 'dominate beast', 'dominate person', 'hold monster']);
+/** Spells that change the rolls of whoever they are on (MD-50): `many` = how many creatures at the spell's own level. */
+const BOON = { bless: { boon: 'bless', many: 3, does: '+1d4 to attack rolls and saves' }, bane: { boon: 'bane', many: 3, save: 'cha', does: '−1d4 to attack rolls and saves' }, guidance: { boon: 'guidance', many: 1, does: '+1d4 to one ability check' } };
 /** Every spell with a casting time of one action or bonus action that is ready to cast: [{id, name, level, time: 'action'|'bonus', range (feet; 0 = yourself), conc, ends, kind, ...}].
-    kind: 'attack' (key: the attack row), 'heal' (dice), 'area' (shape, size, save, dc, dmg, type, half), 'save' (one target: save, dc, dmg, type, half), 'sure' (one target, no roll to hit: Magic Missile), 'other' (the DM says what it does; text).
+    kind: 'attack' (key: the attack row), 'heal' (dice), 'area' (shape, size, save, dc, dmg, type, half), 'save' (one target: save, dc, dmg, type, half), 'sure' (one target, no roll to hit: Magic Missile), 'boon' (boon, many, does, save and dc for Bane), 'other' (the DM says what it does; text).
     slots: the slot levels it can be cast with now; left: uses of an innate spell; per: {n, sides, plus}, what each higher slot level adds to the dice. */
 export function spellsOf(ch, ref, pools = []) {
   if (!ch || !ref || !ref.spell) return [];
@@ -23,6 +25,7 @@ export function spellsOf(ch, ref, pools = []) {
     if (atk && time === 'action' && /make a (?:ranged|melee) spell attack/i.test(t) && !sp.concentration) out.push({ ...s, kind: 'attack', key: atk.key });
     else if (/^magic missile$/i.test(sp.name)) out.push({ ...s, kind: 'sure', dmg: '3d4+3', type: 'force', per: { n: 1, sides: 4, plus: 1 } });   // every dart at one target
     else if (hm && !/up to six|creatures of your choice/i.test(t)) { const mod = heal ? heal.bonus : wordMod(rows, ch, sp); out.push({ ...s, kind: 'heal', dice: hm[1] + (mod > 0 ? '+' + mod : mod < 0 ? String(mod) : '') }); }
+    else if (BOON[sp.name.toLowerCase()]) { const b = BOON[sp.name.toLowerCase()]; if (!b.save || dc) out.push({ ...s, kind: 'boon', ...b, ...(b.save ? { dc: dc.dc } : {}) }); else out.push({ ...s, kind: 'other' }); }
     else if (dc && area && area.save) out.push({ ...s, kind: 'area', shape: area.shape, size: area.size, save: area.save, dc: dc.dc, ...(/takes? \d+d\d+ \w+ damage on a fail|on a failed save,? [^.]{0,40}takes \d+d\d+/i.test(t) ? hurt : {}) });
     else if (dc && sv && ONE.has(sp.name.toLowerCase())) out.push({ ...s, kind: 'save', save: ABN[sv[1].toLowerCase()], dc: dc.dc, ...(!/^phantasmal/i.test(sp.name) && /or (?:it )?takes? \d+d\d+|takes \d+d\d+ \w+ damage on a failed/i.test(t) ? hurt : {}) });
     else out.push({ ...s, kind: 'other' });

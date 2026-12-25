@@ -8,7 +8,7 @@ const POWERS = {
   inspiration: ch => ({ kind: 'die', name: 'Bardic Inspiration', time: 'bonus', range: 60, die: DIE(levelOf(ch)), hint: `An ally within 60 ft gets a d${DIE(levelOf(ch))} for an attack or save that would fail` }),
   layonhands: () => ({ kind: 'touch', name: 'Lay on Hands', time: 'action', range: 5, hint: 'Heals you or someone next to you' }),
   secondwind: ch => ({ kind: 'heal', name: 'Second Wind', time: 'bonus', dice: `1d10+${levelOf(ch)}`, hint: `You regain 1d10+${levelOf(ch)} HP` }),
-  rage: ch => ({ kind: 'rage', name: 'Rage', time: 'bonus', on: !!(ch.active && ch.active.rage), hint: 'Half damage from weapons, more damage with Strength, until the fight is over' }),
+  rage: ch => ({ kind: 'rage', name: 'Rage', time: 'bonus', on: !!(ch.active && ch.active.rage), hint: 'Half damage from weapons, more damage with Strength. It ends when a turn of yours passes without an attack or a wound' }),
   actionsurge: () => ({ kind: 'again', name: 'Action Surge', time: 'free', hint: 'One more action this turn' }),
 };
 /* what takes the bonus action instead of the action; `pool` = what it costs one of */

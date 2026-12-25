@@ -30,7 +30,7 @@ import { reactorsFor } from './pd-game.js';
 import { decides } from './decide.js';   // PD-466
 const mem = { rollingAt: 0, lastNext: 0, timer: null, handsOpen: false, ready: false, cast: null, pick: { tid: '' } };
 const short = l => String(l || '').replace(/ (spell )?attack\b.*$/i, '');
-const typeOf = a => a.spell ? (['heal', 'other'].includes(a.spell.kind) ? 'aid' : 'attack') : ['attack', 'offhand'].includes(a.id) ? 'attack' : a.loot || a.door || a.body || a.feat ? 'object' : a.tend || a.power || a.id === 'potion' ? 'aid' : a.id === 'stand' ? '' : 'basic';   // PD-425
+const typeOf = a => a.spell ? (['heal', 'other'].includes(a.spell.kind) || (a.spell.kind === 'boon' && !a.spell.save) ? 'aid' : 'attack') : ['attack', 'offhand'].includes(a.id) ? 'attack' : a.loot || a.door || a.body || a.feat ? 'object' : a.tend || a.power || a.id === 'potion' ? 'aid' : a.id === 'stand' ? '' : 'basic';   // PD-425
 const STATE = { held: 'in hand', carried: 'carried (hands full)', dropped: 'dropped', stowed: 'put away' };
 /** PD-365: the Weapons control on your own turn: what is in hand, and what each change costs. */
 function handsBox({ t, g, act, $, say }) {

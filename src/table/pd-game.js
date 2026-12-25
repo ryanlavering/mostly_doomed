@@ -21,7 +21,8 @@ import { reduceConc, cleanConc } from './conc.js';
 import { reduceTries } from './tries.js';
 import { reduceBodies } from './bodies.js';
 import { reduceFeats } from './feats.js';
-import { reducePowers, cleanBoons, dropDice } from './powers.js';
+import { reducePowers, cleanBoons, dropDice, rageTurn } from './powers.js';
+import { reduceBoons, failedBoon } from './boons.js';
 import { cannot, reduceStance, afterSave, standCost, standUp, failsSave, saveLaid, spotted } from './stance.js';
 import { runOf } from './conds.js';
 import { reduceSpells, cleanSpell } from './spells.js';
@@ -77,7 +78,7 @@ export const game = {
   dropRefused: true, hostNote: 'The host runs the connection only. The DM role stays where it is; to change the DM use "Hand over the DM role" at the bottom of this panel.',   // a refused op is never published: the log is public (see lib/game_table Table.submit)
   init: () => ({trail: {at: 0, by: {}}, dm: null, cards: {}, proj: null, projV: 0, feed: [], tokens: {}, reqs: [], claims: [], released: {}, map: null, pos: {}, use: {}, oa: [], tpl: [], pool: {}, loot: [], found: [], exams: [], tries: [], elog: [], events: [], dying: {}, fx: [], dreq: [], dlog: [], enc: null, npcs: {}, bodies: [], feats: [], boons: {}, award: null, fights: 0, rest: null, clock: null, world: null, vote: null, reacted: {}, conc: [], mode: {move: 'turn', diag: '555', pace: 'normal'}}),
 
-  reduce(g, op, ctx) { const done = game.reduceAll(g, op, ctx), out = done !== g && (done.pos !== g.pos || done.map !== g.map) && op.k !== 'g/undo' && houseRule(done, 'peek') === 'once' ? spotted(done) : done, n = noteStep(g, runTrail(g, runClock(g, countQuiet(g, out === g ? g : stamp(out, op), op), op), op), op); return n !== g && ['g/enc', 'g/leave'].includes(op.k) && ((n.decl || []).length || (n.res || []).length) ? {...n, decl: [], res: []} : n; },   // what waited for the DM belongs to the encounter it came from (PD-425)
+  reduce(g, op, ctx) { const done = rageTurn(game.reduceAll(g, op, ctx), g, op), out = done !== g && (done.pos !== g.pos || done.map !== g.map) && op.k !== 'g/undo' && houseRule(done, 'peek') === 'once' ? spotted(done) : done, n = noteStep(g, runTrail(g, runClock(g, countQuiet(g, out === g ? g : stamp(out, op), op), op), op), op); return n !== g && ['g/enc', 'g/leave'].includes(op.k) && ((n.decl || []).length || (n.res || []).length) ? {...n, decl: [], res: []} : n; },   // what waited for the DM belongs to the encounter it came from (PD-425)
   reduceAll(g, op, ctx) {
     if (CALL_OPS.has(op.k) && op.a !== (g.dm || ctx.host) && dmCall(g, g.dm || ctx.host)) return g;   // PD-447: the DM's call comes first
     const pz = reducePause(g, op, ctx, {dm: g.dm || ctx.host});   // PD-348.34: first, a paused table takes no moves
@@ -91,6 +92,7 @@ export const game = {
     if (e !== undefined) return e !== g && ['g/init', 'g/leave'].includes(op.k) ? dropDice(e) : e;
     const pw = reducePowers(g, op, ctx, {dm: g.dm || ctx.host, owns, active: activeKey});   // MD-28
     if (pw !== undefined) return pw;
+    const bo = reduceBoons(g, op, ctx, {dm: g.dm || ctx.host, owns}); if (bo !== undefined) return bo;   // MD-50
     const x = reduceXp(g, op, ctx, {dm: g.dm || ctx.host});   // PD-360
     if (x !== undefined) return x;
     const bd = reduceBodies(g, op, ctx, {dm: g.dm || ctx.host, owns});   // PD-469
@@ -396,12 +398,12 @@ export const game = {
         if (!e || typeof d.ok !== 'boolean' || !e.hits.includes(d.key) || !(a === dm || owns(g, a, d.key))) return g;
         const {[d.key]: _, ...rolls} = e.rolls || {}; if (d.key[0] !== 'm' && Number.isInteger(d.n) && d.n >= 0 && d.n <= 99) rolls[d.key] = d.n;   // marked by hand: no number, and an old one goes
         const e2 = {...e, saves: {...e.saves, [d.key]: d.ok}, ...(e.rolls || Object.keys(rolls).length ? {rolls} : {})}, o = {...g, tpl: g.tpl.map(x => x === e ? e2 : x)};
-        if (e.hits.some(k => e2.saves[k] === undefined) || e.hits.every(k => e.saves[k] !== undefined)) return afterSave(o, d.key, e, d.ok, e.saves[d.key]);   // told once, when the last save is in (run 11)
+        if (e.hits.some(k => e2.saves[k] === undefined) || e.hits.every(k => e.saves[k] !== undefined)) return failedBoon(afterSave(o, d.key, e, d.ok, e.saves[d.key]), d.key, e, d.ok, e.saves[d.key]);   // told once, when the last save is in (run 11)
         const nm = k => k[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {card: {}}).card.name || 'Someone') : k.slice(2), who = ok => e.hits.filter(k => e2.saves[k] === ok).map(nm).join(', '), y = who(true), n = who(false);
         // PD-459: with damage to come, its lines tell who was caught; without, the saves are the news
         const evs = e.auto || (e.dmg && (e.half || e.hits.some(k => !e2.saves[k]))) ? false :   // PD-465: one that resolves itself tells each creature as it gets its share
            e.hits.map(k => ({k: e2.saves[k] ? 'save' : 'burn', t: k, d: (e2.rolls || {})[k], ...(e2.saves[k] ? {} : {w: 'failed'}), x: e.spell || 'Spell area'}));
-        return afterSave(tell(o, `${e.spell || 'Spell area'}: ${[y && `${y} saved`, n && `${n} failed`].filter(Boolean).join('; ')}.`.slice(0, 140), evs), d.key, e, d.ok, e.saves[d.key]);
+        return failedBoon(afterSave(tell(o, `${e.spell || 'Spell area'}: ${[y && `${y} saved`, n && `${n} failed`].filter(Boolean).join('; ')}.`.slice(0, 140), evs), d.key, e, d.ok, e.saves[d.key]), d.key, e, d.ok, e.saves[d.key]);
       }
       case 'g/tplclose': {
         const e = g.tpl.find(x => x.id === d.id);

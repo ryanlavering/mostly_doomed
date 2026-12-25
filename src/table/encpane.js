@@ -2,6 +2,8 @@
 import { concHit } from './conc.js';
 import { openBodies, searchWhy } from './bodies.js';
 import { rollCheck } from './exam.js';
+import { spellTargets } from './spells.js';
+import { spellsOn } from './boons.js';
 import { openFeats, lookWhy, lookSkill, lookWords, capFirst } from './feats.js';
 import { undoPoint } from './undo.js';
 import { nextName, namesInUse } from '../map/newmon.js';
@@ -206,6 +208,11 @@ export function renderEnc({ table: t, g, me, isDM, $ }) {
     const n = Math.min(p.left, hp.max - Math.max(0, hp.cur)), say = (text, ev) => t.submit('g/elog', { key: from, text, ...(ev !== undefined ? { ev } : {}) });
     return $('button', { class: 'small', 'data-lay': to, onclick: () => usePower({ t, key: from, p, on: to, n, pd, isDM, say }) }, `${p.name}${from === to ? '' : ` from ${who(from)}`} (${n} HP)`);
   };
+  const guide = to => {   // MD-50: Guidance between fights, for the next check, from whoever is next to them
+    const pd = host(); if (e.phase !== 'free' || !pd || !pd.spellsOf || isOut(g, to) || spellsOn(g, to).guidance) return null;
+    let s = null; const from = mineTok.find(k => { s = k[0] === 'c' && !isOut(g, k) && (pd.spellsOf(k.slice(2)) || []).find(x => x.boon === 'guidance'); return s && !s.ends && spellTargets(g, k, s).some(x => x.k === to); }); if (!from) return null;
+    return $('button', { class: 'small', 'data-guide': to, title: 'A d4 more on the next ability check', onclick: () => askFirst(t, { type: 'aid', key: from, text: `${who(from)}: ${s.name} on ${who(to)}` }, () => { if ((pd.castNow(from.slice(2), s.id) || {}).ok) t.submit('g/boon', { key: from, name: 'guidance', on: [to] }); t.emit('state'); }) }, `Guidance${from === to ? '' : ` from ${who(from)}`}`);
+  };
   const allyRows = e.phase !== 'combat' ? [] : Object.entries(g.npcs || {}).map(([nk, n]) => {   // rescued captives while the fight goes on (PD-363)
     const act = e.order[e.turn], out = !!e.down[nk], mineAct = mineTok.includes(act), next = !n.by && g.pos[nk] && mineAct && Math.max(Math.abs(g.pos[act].x - g.pos[nk].x), Math.abs(g.pos[act].y - g.pos[nk].y)) <= (g.pos[act].sz || 1);
     const b = (label, op, d) => $('button', { class: 'small', onclick: () => t.submit(op, d) }, label);
@@ -231,7 +238,7 @@ export function renderEnc({ table: t, g, me, isDM, $ }) {
     kids.push($('p', { class: 'muted' }, e.queue.length ? 'Queued moves, oldest first:' : `Move your token on the board; ${g.allow && ruleOf(g, 'move') !== 'wait' ? 'it goes unless the DM stops it' : 'the DM releases each move'}. Bots move by themselves.`));
     for (const q of e.queue) kids.push($('div', { class: 'prow' }, $('div', { class: 'nm' }, `${who(q.key)} to ${q.path[q.path.length - 1].x},${q.path[q.path.length - 1].y}`),
       isDM ? $('button', { class: 'small', onclick: () => t.submit('g/unqueue', { id: q.id }) }, 'Retract') : null));   // a player retracts from the Now strip
-    for (const k of Object.keys(g.pos).filter(x => x[0] === 'c')) { const [hpb, hpe] = hpControl({ table: t, g, me, isDM, pd: host(), $ }, k); if (hpb) kids.push($('div', { class: 'prow' }, $('div', { class: 'nm' }, pic(k, who(k))), sip(k), give(k), lay(k), takeOver(k), hpb)); if (hpe) kids.push(hpe); }   // HP from the table (PD-357)
+    for (const k of Object.keys(g.pos).filter(x => x[0] === 'c')) { const [hpb, hpe] = hpControl({ table: t, g, me, isDM, pd: host(), $ }, k); if (hpb) kids.push($('div', { class: 'prow' }, $('div', { class: 'nm' }, pic(k, who(k))), sip(k), give(k), lay(k), guide(k), takeOver(k), hpb)); if (hpe) kids.push(hpe); }   // HP from the table (PD-357)
     if (isDM) kids.push(askCheck({ t, g, $ }));
     if (isDM) kids.push($('div', { class: 'row' }, $('button', { class: 'small', onclick: () => endEncounter(t, g) }, 'End encounter')));   // Next move is in the Now strip
   } else if (e.phase === 'rolling') {

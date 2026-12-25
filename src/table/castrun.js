@@ -7,6 +7,7 @@ import { botKey, entryOf, rollDice } from './botrun.js';
 import { changeHp } from './hppane.js';
 import { takes } from './burst.js';
 import { soakOf, boostSave } from './powers.js';
+import { spellDie } from './boons.js';
 import { resultOn } from './result.js';
 import { isMonsterKey } from './encounter.js';
 import { nameOf } from './now.js';
@@ -25,6 +26,10 @@ export function dmCast(t, d) { undoPoint(t, 'spell', d.spell, d.by || null); cas
 
 /** One target's save against the template: an ally's from its own numbers, else the app's. */
 export async function rollSaveFor(g, pd, x, k) {
+  const r = await plainSave(g, pd, x, k), n = r && r.ok && Number.isInteger(r.total) ? spellDie(g, k) : 0;   // MD-50: Bless and Bane on whoever has no sheet
+  return n ? { ...r, total: r.total + n, pass: x.dc ? r.total + n >= x.dc : r.pass } : r;
+}
+async function plainSave(g, pd, x, k) {
   const nm = k.slice(2), how = dodgesSave(g, k, x.save) ? { adv: true, why: 'dodging' } : {};
   if (isAlly(k) && x.dc) return allySave((g.npcs || {})[k], x.dc, !!how.adv);
   let r = await pd.rollSave(nm, x.save, { dc: x.dc, ...how });

@@ -2,6 +2,8 @@
    the caller turns steps into ops and rolls. An LLM brain can replace `plan` later behind the same call (bring-your-own key, JC-103).
    me: {key, hp, maxHp, speed (ft), role: 'melee'|'ranged'|'support', attacks: [{key, reach (ft), range (ft, ranged only), ranged}], heal: {key, range} | null}
    Steps: {t:'move', path}, {t:'dash'}, {t:'disengage'}, {t:'attack', target, attack}, {t:'heal', target, heal}, {t:'word', target} (bonus action), {t:'give', target} (a healing potion to an ally), {t:'power', power, target} (a class feature), {t:'second'} (the bonus action's strike: the other light weapon, a monk's fist), {t:'endturn'} */
+import { spellTargets } from './spells.js';
+import { spellsOn } from './boons.js';
 import { findPath } from '../map/path.js';
 import { gap, clear, rangeOf, whyNot } from './range.js';
 import { wayOut } from './flee.js';
@@ -138,6 +140,11 @@ export function plan(g, me, opts = {}) {
       if (gapNow > me.heal.range) { const p = approach(state, key, wounded.k, me.heal.range, speed, diag); if (p) move(p, speed); }
       if (gap(here, state.pos[wounded.k]) <= me.heal.range) { steps.push({t: 'heal', target: wounded.k, heal: me.heal.key}); return [...steps, {t: 'endturn'}]; }
     }
+  }
+  // 2a. MD-50: Bless early in a fight, on whoever stands nearest to the foes.
+  if (me.boon && !worded && !hurt && g.enc && g.enc.round <= 2 && !((g.enc.acts || {})[key] || {}).action) {
+    const on = spellTargets(state, key, me.boon).filter(x => !spellsOn(g, x.k).bless && !((g.npcs || {})[x.k] && g.npcs[x.k].mode !== 'fight')).map(x => ({k: x.k, d: Math.min(...foes.map(f => gap(state.pos[x.k], g.pos[f])))})).sort((a, b) => a.d - b.d || (a.k < b.k ? -1 : 1)).slice(0, me.boon.many).map(x => x.k);
+    if (on.length > 1) return [...steps, {t: 'boon', spell: me.boon, on}, {t: 'endturn'}];
   }
   // 2b. A healing potion in the pack goes to a badly hurt ally next to us (or one we can walk up to), unless we are in trouble ourselves.
   if (me.potion && woundedAlly && !hurt) {

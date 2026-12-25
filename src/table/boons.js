@@ -1,0 +1,64 @@
+/* MD-50: spells that change somebody's rolls for a while (Bless, Bane, Guidance). Rules and the tick; no DOM.
+   g.boons[key].spells = {bless: {by, until?}}: public. A character's own sheet has the switch and rolls the d4 with everything else; the device that holds the sheet follows the table (tickBoons).
+   Monsters and allies have no sheet: spellDie gives their d4 where they roll. The spell ends with its caster's concentration, the fight, ten rounds, or its one use (Guidance). */
+import { tell } from './events.js';
+import { out, nameOf, boonsOf, give, without } from './powers.js';
+
+const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
+/** What each does: `fight` = over when the fight is, `once` = used up by one roll, `sign` for attacks and saves. The ids are the sheet's switches (effects.js). */
+export const BOONS = {bless: {name: 'Bless', word: 'blessed', sign: 1, fight: true}, bane: {name: 'Bane', word: 'under Bane', sign: -1, fight: true, foe: true}, guidance: {name: 'Guidance', word: 'guided', sign: 0, once: true}};
+const ROUNDS = 10;   // a minute
+export const spellsOn = (g, k) => boonsOf(g, k).spells || {};
+export const boonWords = (g, k) => Object.keys(spellsOn(g, k)).map(n => BOONS[n].word);
+export const lay = (g, k, name, by) => give(g, k, {spells: {...spellsOn(g, k), [name]: {by, ...(g.enc && g.enc.phase === 'combat' ? {until: g.enc.round + ROUNDS} : {})}}});
+const lift = (g, k, name) => { const {[name]: _x, ...left} = spellsOn(g, k); return Object.keys(left).length ? give(g, k, {spells: left}) : without(g, k, 'spells'); };
+
+/** g/boon {key: the caster, name, on: [keys]}: laid (the cast itself is g/cast); {name, on: [keys], end: true}: over. */
+export function reduceBoons(g, op, ctx, h) {   // h: {dm, owns}
+  if (op.k !== 'g/boon') return undefined;
+  const d = isObj(op.d) ? op.d : {}, b = Object.hasOwn(BOONS, d.name) && BOONS[d.name], isDM = op.a === h.dm, on = Array.isArray(d.on) ? [...new Set(d.on.filter(k => typeof k === 'string'))].slice(0, 12) : [];
+  if (!b || !on.length) return g;
+  if (d.end === true) {
+    const hit = on.filter(k => spellsOn(g, k)[d.name] && (isDM || h.owns(g, op.a, k) || h.owns(g, op.a, spellsOn(g, k)[d.name].by))); if (!hit.length) return g;
+    const who = hit.map(k => nameOf(g, k)).join(', '); return tell(hit.reduce((x, k) => lift(x, k, d.name), g), `${b.name} ends for ${who}.`, {k: 'power', a: hit[0], w: `${b.name} ends`, x: who});
+  }
+  if (b.foe || !g.enc || !g.pos[d.key] || out(g, d.key) || !(isDM || h.owns(g, op.a, d.key)) || (g.enc.phase !== 'combat' && !(g.enc.phase === 'free' && !b.fight))) return g;   // Bane is laid by a failed save (failedBoon)
+  const to = on.filter(k => g.pos[k] && k[0] !== 'm' && !out(g, k)); if (!to.length) return g;
+  return tell(to.reduce((x, k) => lay(x, k, d.name, d.key), g), `${b.name} is on ${to.map(k => nameOf(g, k)).join(', ')}.`, {k: 'power', a: d.key, w: `puts ${b.name} on ${to.map(k => nameOf(g, k)).join(', ')}`});
+}
+/** The save against a spell on the table (g/tpl with `boon`): a failure lays it, a corrected result takes it back. */
+export function failedBoon(g, k, e, ok, was) {
+  if (!e.boon || was === ok || !g.pos[k]) return g; const mine = (spellsOn(g, k)[e.boon] || {}).by === e.by;
+  return ok ? (mine ? lift(g, k, e.boon) : g) : out(g, k) ? g : lay(g, k, e.boon, e.by || '');
+}
+/** What a monster or an ally adds to (or takes from) an attack or a save; 0 for a character, whose sheet rolls it. */
+export function spellDie(g, k, rng = Math.random) {
+  return k[0] === 'c' ? 0 : Object.keys(spellsOn(g, k)).reduce((n, s) => BOONS[s].sign ? n + BOONS[s].sign * (1 + Math.floor(rng() * 4)) : n, 0);
+}
+
+/* What this device has switched on, kept over a reload: 'cid|bless' = the switch on the sheet, 'cid>bless' = this caster's spell is on somebody. */
+const KEY = 'md.table.boons';
+const readLaid = () => { try { const v = JSON.parse(localStorage.getItem(KEY) || '[]'); return new Set(Array.isArray(v) ? v : []); } catch { return new Set(); } };
+const saveLaid = s => { try { localStorage.setItem(KEY, JSON.stringify([...s].slice(-60))); } catch { /* private mode */ } };
+/** Every tick, on every device: end what is over, and make the sheets here follow the table. */
+export function tickBoons(t, g, me, isDM, pd, laid = readLaid(), keep = saveLaid) {
+  const all = Object.keys(g.boons || {}).flatMap(k => Object.entries(spellsOn(g, k)).map(([name, x]) => ({k, name, ...x})));
+  if (g.halt || !pd || !pd.charOps || (!all.length && !laid.size)) return;
+  const sheet = cid => ((pd.bag && pd.bag.characters) || []).find(c => c.id === cid), conc = ch => (Object.keys((ch && ch.active) || {}).find(k => k.startsWith('conc:')) || '').slice(5).toLowerCase(), was = [...laid].join();
+  const fight = !!g.enc && g.enc.phase === 'combat', done = x => t.submit('g/boon', {name: x.name, on: [x.k], end: true}), flip = (cid, name, on) => { const a = {...(sheet(cid).active || {})}; if (!!a[name] === on) return; if (on) a[name] = true; else delete a[name]; pd.charOps.edit(cid, {active: a}); pd.save(); try { pd.refreshSheet && pd.refreshSheet(); } catch { /* no sheet open */ } };
+  for (const x of all) {
+    const by = String(x.by).slice(2), caster = sheet(by), cid = x.k.slice(2), mine = x.k[0] === 'c' && sheet(cid), tag = `${cid}|${x.name}`;
+    if (caster) laid.add(`${by}>${x.name}`);
+    if ((caster && conc(caster) !== x.name) || (isDM && ((x.until && fight && g.enc.round >= x.until) || !g.enc || (BOONS[x.name].fight && !fight)))) { done(x); continue; }
+    if (!mine) continue;
+    if (!laid.has(tag)) { laid.add(tag); flip(cid, x.name, true); } else if (!(mine.active || {})[x.name]) { laid.delete(tag); done(x); }   // used up by a roll, or switched off by hand
+  }
+  const now = t.view().game;
+  for (const tag of [...laid]) {
+    const [cid, name] = tag.split(/[|>]/), cast = tag.includes('>');
+    if (cast ? Object.keys(now.boons || {}).some(k => (spellsOn(now, k)[name] || {}).by === 'c:' + cid) : spellsOn(now, 'c:' + cid)[name]) continue;
+    laid.delete(tag); const ch = sheet(cid); if (!ch) continue;
+    if (!cast) flip(cid, name, false); else if (conc(ch) === name) { pd.charOps.setConcentration(cid, ''); pd.save(); }
+  }
+  if ([...laid].join() !== was) keep(laid);
+}

@@ -1,6 +1,7 @@
 /* PD-413: the form a spell opens in the palette (whom, which slot, what it does), and the damage buttons on a spell's card. Rules: src/table/spells.js. */
 import { undoPoint } from './undo.js';
-import { spellTargets, diceAt, costText } from './spells.js';
+import { spellTargets, diceAt, costText, manyAt } from './spells.js';
+import { spellsOn } from './boons.js';
 import { takes, areaFor } from './burst.js';
 import { applyHit, castTemplate } from './castrun.js';
 import { rollDice, healNow } from './botrun.js';
@@ -24,20 +25,23 @@ function spend({ t, key, s, at, pd, note, extra = {} }) {
 export function castForm({ t, g, key, s, mem, pd, $, note, done, isDM }) {
   const list = spellTargets(g, key, s), pick = mem.cast, on = list.some(x => x.k === pick.on) ? pick.on : s.kind === 'heal' ? healFirst(g, list) : (list[0] || {}).k, at = s.slots.includes(pick.at) ? pick.at : s.slots[0] || 0;
   const hold = { onpointerdown: ev => { ev.target.dataset.hold = Date.now(); }, onblur: ev => { delete ev.target.dataset.hold; } }, sel = (label, opts, cur, set) => $('select', { 'aria-label': label, ...hold, onchange: ev => { delete ev.target.dataset.hold; set(ev.target.value); t.emit('state'); } }, ...opts.map(([v, n]) => $('option', Object.assign({ value: String(v) }, v === cur ? { selected: '' } : {}), n)));
-  const lv = s.innate || at || s.level, dice = diceAt(s.dice || s.dmg, s, at), aimed = s.kind === 'area', what = [s.kind === 'heal' && `heals ${dice}`, dice && s.kind !== 'heal' && `${dice} ${s.type}`, s.save && `DC ${s.dc} ${s.save.toUpperCase()} save${s.half ? ' for half' : ''}`, aimed && `${s.size} ft ${s.shape}`, costText(s)].filter(Boolean).join(', ');
+  const several = s.kind === 'boon' && s.many > 1, most = manyAt(s, at), has = x => !!spellsOn(g, x.k)[s.boon], ons = !several ? [on] : (pick.ons || [...list].sort((a, b) => has(a) - has(b)).slice(0, most).map(x => x.k)).filter(k => list.some(x => x.k === k)).slice(0, most);   // MD-50: Bless and Bane reach several
+  const lv = s.innate || at || s.level, dice = diceAt(s.dice || s.dmg, s, at), aimed = s.kind === 'area', what = [s.kind === 'heal' && `heals ${dice}`, s.does, dice && s.kind !== 'heal' && `${dice} ${s.type}`, s.save && `DC ${s.dc} ${s.save.toUpperCase()} save${s.half ? ' for half' : ''}`, aimed && `${s.size} ft ${s.shape}`, costText(s)].filter(Boolean).join(', ');
   const go = () => {
     if (aimed) { done(); aimSpell(t, { ...s, dmg: dice, key, go: () => spend({ t, key, s, at, pd, note }) !== null }); return; }
-    askFirst(t, { type: s.kind === 'heal' || s.kind === 'other' ? 'aid' : 'attack', key, text: `${nameOf(g, key)}: cast ${s.name}${on && on !== key ? ` on ${nameOf(g, on)}` : ''}` }, cast); done(); };
+    askFirst(t, { type: s.kind === 'heal' || s.kind === 'other' || (s.kind === 'boon' && !s.save) ? 'aid' : 'attack', key, text: `${nameOf(g, key)}: cast ${s.name}${several ? ` on ${ons.map(k => nameOf(g, k)).join(', ')}` : on && on !== key ? ` on ${nameOf(g, on)}` : ''}` }, cast); done(); };
   const cast = g => {   // with the table as it is when the DM has allowed it
-    const n = s.kind === 'heal' ? rollDice(dice) : 0, got = Math.min(n, missing(g, on)); if (spend({ t, key, s, at, pd, note, extra: { ...(on ? { on } : {}), ...(s.kind === 'heal' && !resultOn(g, key, isDM) ? { heal: got } : {}) } }) === null) return;
+    const n = s.kind === 'heal' ? rollDice(dice) : 0, got = Math.min(n, missing(g, on)); if (spend({ t, key, s, at, pd, note, extra: { ...(on && !several ? { on } : {}), ...(s.kind === 'heal' && !resultOn(g, key, isDM) ? { heal: got } : {}) } }) === null) return;
     if (s.kind === 'heal') healNow(t, g, key, on, n, pd, `${nameOf(g, key)}'s ${s.name} heals ${nameOf(g, on)}`, ` for ${got}`, () => {}, isDM);
+    else if (s.kind === 'boon') { if (!s.save) t.submit('g/boon', { key, name: s.boon, on: ons }); else for (const k of ons) castTemplate(t, { ...areaFor(g.pos[k], { r: 0 }), by: key, spell: s.name, save: s.save, dc: s.dc, on: k, boon: s.boon }); }
     else if (s.kind !== 'other') castTemplate(t, { ...areaFor(g.pos[on], { r: 0 }), by: key, spell: s.name, save: s.save, dc: s.dc, on, ...(dice ? { dmg: dice, type: s.type, half: !!s.half } : {}) }); };
   return $('div', { class: 'palgroup', 'data-group': 'cast' }, $('b', {}, s.name), $('small', { class: 'muted' }, what),
-    list.length ? $('div', { class: 'arow' }, $('span', {}, 'On'), sel('Cast on', list.map(x => [x.k, x.k === key ? `yourself${s.kind === 'heal' && !missing(g, x.k) ? ', at full HP' : ''}` : `${nameOf(g, x.k)}${g.dying && g.dying[x.k] ? ' (down)' : ''}, ${x.d} ft${s.kind === 'heal' && !missing(g, x.k) ? ', at full HP' : ''}`]), on, v => { mem.cast = { ...pick, on: v }; })) : null,
+    several ? $('div', { class: 'row', role: 'group', 'aria-label': `Cast ${s.name} on` }, $('span', {}, `On up to ${most}`), ...list.map(x => { const yes = ons.includes(x.k); return $('button', { class: 'small' + (yes ? ' primary' : ''), 'aria-pressed': String(yes), onclick: () => { mem.cast = { ...pick, ons: yes ? ons.filter(k => k !== x.k) : [...ons, x.k].slice(-most) }; t.emit('state'); } }, `${x.k === key ? 'yourself' : nameOf(g, x.k)}, ${x.d} ft${has(x) ? ' (has it)' : ''}`); })) : null,
+    list.length && !several ? $('div', { class: 'arow' }, $('span', {}, 'On'), sel('Cast on', list.map(x => [x.k, x.k === key ? `yourself${s.kind === 'heal' && !missing(g, x.k) ? ', at full HP' : ''}` : `${nameOf(g, x.k)}${g.dying && g.dying[x.k] ? ' (down)' : ''}, ${x.d} ft${s.kind === 'heal' && !missing(g, x.k) ? ', at full HP' : ''}`]), on, v => { mem.cast = { ...pick, on: v }; })) : null,
     s.slots.length > 1 ? $('div', { class: 'arow' }, $('span', {}, 'With'), sel('Spell slot', s.slots.map(n => [n, `a ${ordinal(n)} level slot`]), at, v => { mem.cast = { ...pick, at: +v }; })) : null,
     s.ends ? $('small', { class: 'warn' }, `This ends your concentration on ${s.ends}.`) : null,
     s.kind === 'other' ? $('small', { class: 'spelltext' }, s.text) : null, s.kind === 'other' ? $('small', { class: 'muted' }, 'The app spends the action and the slot; the DM says what happens.') : null,
-    $('div', { class: 'row' }, $('button', { class: 'small primary', onclick: go }, aimed ? 'Aim it on the map' : `Cast${lv && s.slots.length ? ` (${ordinal(lv)} level)` : ''}`), $('button', { class: 'small', onclick: done }, 'Cancel')));
+    $('div', { class: 'row' }, $('button', { class: 'small primary', ...(several && !ons.length ? { disabled: '' } : {}), onclick: go }, aimed ? 'Aim it on the map' : `Cast${lv && s.slots.length ? ` (${ordinal(lv)} level)` : ''}`), $('button', { class: 'small', onclick: done }, 'Cancel')));
 }
 
 /** The damage buttons on a spell's card (x = its g.tpl entry): roll it, then the DM applies it by the saves. Empty for a spell without damage. */

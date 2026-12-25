@@ -5,14 +5,15 @@ import { deadTag } from './dead.js';
 import { tell } from './events.js';
 
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v), side = k => k[0] === 'm';
-const out = (g, k) => !!((g.enc && g.enc.down && g.enc.down[k]) || (g.dying && g.dying[k]));
-const nameOf = (g, k) => k[0] === 'c' ? (((Object.values(g.cards || {}).find(c => c.card && c.card.cid === k.slice(2)) || {card: {}}).card || {}).name || '?') + deadTag(g, k) : k.slice(2);
+export const out = (g, k) => !!((g.enc && g.enc.down && g.enc.down[k]) || (g.dying && g.dying[k]));
+export const nameOf = (g, k) => k[0] === 'c' ? (((Object.values(g.cards || {}).find(c => c.card && c.card.cid === k.slice(2)) || {card: {}}).card || {}).name || '?') + deadTag(g, k) : k.slice(2);
 export const boonsOf = (g, k) => (g.boons || {})[k] || {};
 const KINDS = {die: ['bonus'], touch: ['action'], heal: ['bonus'], rage: ['bonus'], again: ['free']}, DICE = [4, 6, 8, 10, 12], QUIET = ['touch', 'heal'];
-const without = (g, k, what) => { const {[what]: _x, ...left} = boonsOf(g, k), {[k]: _y, ...rest} = g.boons || {}; return {...g, boons: Object.keys(left).length ? {...rest, [k]: left} : rest}; };
-const give = (g, k, o) => ({...g, boons: {...(g.boons || {}), [k]: {...boonsOf(g, k), ...o}}});
+export const without = (g, k, what) => { const {[what]: _x, ...left} = boonsOf(g, k), {[k]: _y, ...rest} = g.boons || {}; return {...g, boons: Object.keys(left).length ? {...rest, [k]: left} : rest}; };
+export const give = (g, k, o) => ({...g, boons: {...(g.boons || {}), [k]: {...boonsOf(g, k), ...o}}});
+const spellsIn = v => { const s = Object.entries(isObj(v) ? v : {}).filter(([n, x]) => ['bless', 'bane', 'guidance'].includes(n) && isObj(x)).map(([n, x]) => [n, {by: String(x.by || '').slice(0, 40), ...(Number.isInteger(x.until) ? {until: x.until} : {})}]); return s.length ? {spells: Object.fromEntries(s)} : {}; };   // boons.js
 /** The state as a snapshot brings it back. */
-export const cleanBoons = v => Object.fromEntries(Object.entries(isObj(v) ? v : {}).filter(([k, x]) => /^[cmn]:.{1,38}$/.test(k) && isObj(x)).map(([k, x]) => [k, {...(isObj(x.die) && DICE.includes(x.die.n) ? {die: {n: x.die.n, by: String(x.die.by || '').slice(0, 40)}} : {}), ...(x.rage === true ? {rage: true} : {})}]).filter(([, x]) => Object.keys(x).length));
+export const cleanBoons = v => Object.fromEntries(Object.entries(isObj(v) ? v : {}).filter(([k, x]) => /^[cmn]:.{1,38}$/.test(k) && isObj(x)).map(([k, x]) => [k, {...(isObj(x.die) && DICE.includes(x.die.n) ? {die: {n: x.die.n, by: String(x.die.by || '').slice(0, 40)}} : {}), ...(x.rage === true ? {rage: true, ...(x.hot === true ? {hot: true} : {}), ...(Number.isInteger(x.hp) ? {hp: x.hp} : {})} : {}), ...spellsIn(x.spells)}]).filter(([, x]) => Object.keys(x).length));
 
 /** Whom it can go to: [{k, d}], nearest first. A die goes to an ally on their feet who has none; a healing touch also to oneself and the fallen. */
 export function powerTargets(g, key, p) {
@@ -32,6 +33,16 @@ export function powerWhy(g, key, p) {
   if (['die', 'touch'].includes(p.kind) && !powerTargets(g, key, p).length) return p.kind === 'die' ? `No ally without a die within ${p.range} ft.` : 'Nobody is next to you.';
   return '';
 }
+const cardHp = (g, k) => { const h = ((Object.values(g.cards || {}).find(c => c.card && 'c:' + c.card.cid === k) || {card: {}}).card || {}).hp; return h && Number.isInteger(h.cur) ? h.cur : null; };
+const hpAt = (g, k) => { const n = cardHp(g, k); return n === null ? {} : {hp: n}; };
+const calm = (g, k) => without(without(without(g, k, 'rage'), k, 'hot'), k, 'hp');
+/** MD-50: a rage is over when its owner's turn ends and they have neither attacked nor been hurt since their last one (SRD). `hot` = an attack since then, `hp` = what they had then. */
+export function rageTurn(g, was, op) {
+  const d = isObj(op.d) ? op.d : {}; if (op.k === 'g/strike') return g !== was && boonsOf(g, d.key).rage && !boonsOf(g, d.key).hot ? give(g, d.key, {hot: true}) : g;
+  const e = was.enc, k = op.k === 'g/endturn' && g !== was && e && e.phase === 'combat' ? e.order[e.turn] : ''; if (!k || !boonsOf(g, k).rage) return g;
+  const b = boonsOf(g, k), n = cardHp(g, k); if (b.hot || ((e.acts[k] || {}).byHand || []).includes('action') || n === null || b.hp === undefined || n < b.hp) return give(without(g, k, 'hot'), k, hpAt(g, k));
+  return tell(calm(g, k), `${nameOf(g, k)}'s rage ends: no attack and no wound since the last turn.`, {k: 'power', a: k, w: 'calms down', x: 'no attack and no wound since the last turn'});
+}
 /** For host damageFor: a character, and whether the table knows that they rage (their sheet may be on another device). */
 export const soakOf = (g, k) => ({cid: k.slice(2), ...(boonsOf(g, k).rage ? {rage: true} : {})});
 
@@ -42,7 +53,7 @@ export function reducePowers(g, op, ctx, h) {   // h: {dm, owns, active}
       if (!Object.hasOwn(KINDS, d.kind) || !(op.a === h.dm || h.owns(g, op.a, key))) return g;
       if (d.end === true) {
         const b = boonsOf(g, key); if (!b[d.kind]) return g;
-        if (d.kind === 'rage') return tell(without(g, key, 'rage'), `${nameOf(g, key)} is no longer raging.`, {k: 'power', a: key, w: 'calms down'});
+        if (d.kind === 'rage') return tell(calm(g, key), `${nameOf(g, key)} is no longer raging.`, {k: 'power', a: key, w: 'calms down'});
         return Number.isInteger(d.n) && d.n >= 1 && d.n <= b.die.n ? tell(without(g, key, 'die'), `${nameOf(g, key)} adds the inspiration die: +${d.n}.`, {k: 'power', a: key, w: `adds the inspiration die: +${d.n}`}) : g;
       }
       const name = typeof d.name === 'string' ? d.name.replace(/\s+/g, ' ').trim().slice(0, 40) : '', time = KINDS[d.kind][0], e = g.enc;
@@ -52,7 +63,7 @@ export function reducePowers(g, op, ctx, h) {   // h: {dm, owns, active}
       const u = e.acts && e.acts[key] || {action: false, bonus: false};
       const o = e.phase !== 'combat' ? g : {...g, enc: {...e, acts: {...e.acts, [key]: d.kind === 'again' ? {...u, action: false, surged: true} : {...u, [time]: true}}}}, who = nameOf(g, key);
       if (d.kind === 'die') return tell(give(o, d.on, {die: {n: d.die, by: key}}), `${who} inspires ${nameOf(g, d.on)}: a d${d.die} for a roll that would fail.`, {k: 'power', a: key, t: d.on, w: 'inspires', x: `${name}: a d${d.die} for a roll that would fail`});
-      if (d.kind === 'rage') return tell(give(o, key, {rage: true}), `${who} flies into a rage.`, {k: 'power', a: key, w: 'flies into a rage'});
+      if (d.kind === 'rage') return tell(give(o, key, {rage: true, ...hpAt(g, key)}), `${who} flies into a rage.`, {k: 'power', a: key, w: 'flies into a rage'});
       if (d.kind === 'again') return tell(o, `${who} uses ${name}: one more action.`, {k: 'power', a: key, w: 'surges: one more action'});
       return o === g ? {...g} : o;   // healing is told where it lands
     }
@@ -72,10 +83,13 @@ export function boostSave(t, key, r, dc) {
   if (!r || !r.ok || r.pass !== false || !Number.isInteger(dc) || !Number.isInteger(r.total)) return r;
   const n = boost(t, key, dc - r.total); return n ? {...r, total: r.total + n, pass: r.total + n >= dc} : r;
 }
+const raged = new Set();   // rages this device has seen
 /** Every tick: a rage ends with the fight, or when its owner falls; the sheet follows on the device that holds it. */
 export function tickPowers(t, g, me, isDM, pd) {
   if (g.halt || !pd || !pd.endPower) return;
+  for (const k of raged) if (!boonsOf(g, k).rage) { raged.delete(k); const c = ((pd.bag && pd.bag.characters) || []).find(x => x.id === k.slice(2)); if (c && c.active && c.active.rage) pd.endPower(c.id, 'rage'); }   // over by the rules: the sheet follows
   for (const [k, b] of Object.entries(g.boons || {})) {
+    if (b.rage) raged.add(k);
     if (!b.rage || (g.enc && g.enc.phase === 'combat' && !out(g, k))) continue;
     const held = k[0] === 'c' && ((pd.bag && pd.bag.characters) || []).some(c => c.id === k.slice(2)); if (!held && !(isDM && !Object.values(g.cards || {}).some(c => !c.away && 'c:' + c.card.cid === k))) continue;
     if (held) pd.endPower(k.slice(2), 'rage'); t.submit('g/power', {key: k, kind: 'rage', end: true});

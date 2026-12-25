@@ -13,18 +13,21 @@ export function turnWhy(u, s) {
   u = u || {}; if (s.time === 'bonus') return u.bonus ? 'Your bonus action is used this turn.' : u.leveled ? 'You cast a spell of 1st level or higher this turn.' : '';
   return u.action ? 'Your action is used this turn.' : u.bspell && s.level > 0 ? ONE_SPELL : '';
 }
+const friendly = s => s.kind === 'heal' || (s.kind === 'boon' && !s.save);
+/** How many a spell for several reaches, cast with a slot of level `at`: one more for each level above its own. */
+export const manyAt = (s, at) => (s.many || 1) + (s.many > 1 && s.level ? Math.max(0, (at || s.level) - s.level) : 0);
 /** Whom it can be cast on: [{k, d}], nearest first. Healing reaches friends, the fallen (not the dead) and yourself; a spell to be saved against reaches foes. A wall or a closed door is in the way of both. */
 export function spellTargets(g, key, s) {
-  const here = g.pos[key]; if (!here || !['heal', 'save', 'sure'].includes(s.kind)) return [];
-  const heal = s.kind === 'heal', dead = k => g.dying && g.dying[k] && g.dying[k].st === 'dead';
+  const here = g.pos[key]; if (!here || !['heal', 'save', 'sure', 'boon'].includes(s.kind)) return [];
+  const heal = friendly(s), dead = k => s.kind === 'boon' ? out(g, k) : g.dying && g.dying[k] && g.dying[k].st === 'dead';
   return Object.keys(g.pos).filter(k => heal ? k[0] !== 'm' && !dead(k) : k[0] === 'm' && !out(g, k)).map(k => ({k, d: k === key ? 0 : gap(here, g.pos[k])})).filter(x => x.k === key || (x.d <= s.range && (!g.map || clear(g.map, here, g.pos[x.k])))).sort((a, b) => a.d - b.d || (a.k < b.k ? -1 : 1));
 }
 /** Why it cannot be cast now, or ''. */
 export function spellWhy(g, key, s) {
   const u = (g.enc && g.enc.acts && g.enc.acts[key]) || {}, t = turnWhy(u, s); if (t) return t;
   if (s.innate ? s.left < 1 : s.level > 0 && !s.slots.length) return s.innate ? 'Used until a long rest.' : `No level ${s.level} slot left.`;
-  if (!['heal', 'save', 'sure'].includes(s.kind) || spellTargets(g, key, s).length) return '';
-  const near = g.pos[key] && Object.keys(g.pos).some(k => (k[0] === 'm') === (s.kind !== 'heal') && !out(g, k) && gap(g.pos[key], g.pos[k]) <= s.range);
+  if (!['heal', 'save', 'sure', 'boon'].includes(s.kind) || spellTargets(g, key, s).length) return '';
+  const near = g.pos[key] && Object.keys(g.pos).some(k => (k[0] === 'm') === !friendly(s) && !out(g, k) && gap(g.pos[key], g.pos[k]) <= s.range);
   return near ? 'No clear line: a wall or a closed door is in the way.' : `Nobody within ${s.range} ft.`;
 }
 /** The dice of a spell cast with a slot of level `at`: "3d6" at level 1 is "4d6" at level 2. */
@@ -67,6 +70,6 @@ export function reduceSpells(g, op, ctx, h) {   // h: {dm, owns, active}
 export function cleanSpell(d, g, a = '') {
   const o = {}; if (typeof d.dmg === 'string' && /^\d{1,2}d\d{1,2}([+-]\d{1,2})?$/.test(d.dmg) && typeof d.type === 'string' && /^[a-z]{3,20}$/.test(d.type)) Object.assign(o, {dmg: d.dmg, type: d.type, half: d.half === true});
   if (typeof d.burst === 'string' && a === 'dm' && TABLE_CONDS.includes(d.cond) && d.cond !== 'prone') Object.assign(o, {cond: d.cond, again: d.again === true});   // a Dust Mephit's burst blinds each one that fails
-  if (typeof d.on === 'string' && g.pos[d.on]) o.on = d.on; if (o.on && d.prone === true) o.prone = true;
+  if (typeof d.on === 'string' && g.pos[d.on]) o.on = d.on; if (o.on && d.prone === true) o.prone = true; if (o.on && d.boon === 'bane') o.boon = 'bane';   // MD-50
   if (o.on && a === 'dm' && TABLE_CONDS.includes(d.cond) && d.cond !== 'prone') Object.assign(o, {cond: d.cond, ...(d.again === true ? {again: true} : {}), ...(d.ends === true ? {ends: true} : {})}); return o;   // PD-420: poisoned, paralyzed, ... on a failed save; `ends`: the save repeated at the end of a turn
 }
