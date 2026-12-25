@@ -79,3 +79,6 @@ test('@quick a map can be made to be entered from a given side, or by stairs fro
   }
   expect(bad.slice(0, 8)).toEqual([]);
 });
+test('@quick an upper floor always has a way down, wherever the party comes from', () => {
+  for (const arrive of [null, 'n', 's', 'e', 'w', 'up', 'down']) for (let seed = 1; seed <= 12; seed++) { const m = generate({ place: 'upper-floor', layout: LAYOUTS[seed % LAYOUTS.length], seed, arrive }), dirs = m.entries.map(e => e.dir); expect(dirs.filter(d => d === 'down'), `${arrive} ${seed}: ${JSON.stringify(m.entries)}`).toHaveLength(1); }
+});

@@ -329,6 +329,7 @@ function attempt(R, place, layout, w, h, arrive) {
 function ways(place, at, far, arrive, R) {
   const P = PLACE[place], stair = arrive === 'down' || arrive === 'up' && P.b !== 'open', [name, dir] = R.pick(P.out);
   const way = SIDE_OF[arrive] !== undefined ? P.dir ? { name: P.b === 'rooms' ? 'Old tunnel' : P.way } : { name: P.way } : stair && P.dir !== arrive ? { name: arrive === 'up' ? 'Stairs up' : 'Stairs down', dir: arrive } : { name: P.way, ...(P.dir ? { dir: P.dir } : {}) };
+  if (P.dir === 'down' && way.dir !== 'down') return [{ ...at, ...way }, { ...far, name: P.way, dir: P.dir }];   // MD-69: whoever comes over the roofs finds stairs down: past an upper floor there are only more of them, and a party stayed up there for nine places
   return [{ ...at, ...way }, { ...far, name: name === way.name ? 'Far tunnel' : name, ...(dir ? { dir } : {}) }];
 }
 /** Up to two more ways, each to a side of its own (by the edge), or up or down (anywhere), on floor with room for the party, well apart from the others. From dice of their own: the map itself stays what its seed says. */
