@@ -1,10 +1,10 @@
 ---
 id: MD-32
 title: 'Shops and taverns: meeting people without a fight'
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-24T07:40:00Z'
-updated_date: '2026-12-25T08:04:00Z'
+updated_date: '2026-12-25T08:27:00Z'
 labels:
   - people
 dependencies:
