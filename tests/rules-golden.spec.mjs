@@ -11,7 +11,16 @@ import { tickCast } from '../src/table/castrun.js';
 import { handCost, reactionSpent } from '../src/table/encounter.js';
 import { allySave, vitalWords } from '../src/table/npc.js';
 import { takes } from '../src/table/burst.js';
-import { dodgesSave, edges } from '../src/table/stance.js';
+import { dodgesSave, edges, cannot, slowed, helpless, standCost, halfSpeed, tired, failsSave, savesDue, stanceWords } from '../src/table/stance.js';
+import { TABLE_CONDS, cleanMark, fromRider, gripWhy, marksOn, namesOn } from '../src/table/conds.js';
+import { gap } from '../src/table/range.js';
+import { stepCost, pathCost, findPath } from '../src/map/path.js';
+import { after } from '../src/table/clock.js';
+import { sharers, share, awardOf } from '../src/table/xp.js';
+import { foeXp } from '../src/table/xppane.js';
+import { scenesFor, xpGain } from '../src/table/trail.js';
+import { rollCheck } from '../src/table/exam.js';
+import { takeRest, tickRest, hd, hdRng } from '../src/table/restpane.js';
 
 const FILE = new URL('fixtures/rules-golden.json', import.meta.url), WRITE = !!process.env.GOLD;
 const gold = existsSync(FILE) ? JSON.parse(readFileSync(FILE, 'utf8')) : {};
@@ -175,3 +184,98 @@ function scripted() {
   return trace;
 }
 test('@quick golden rule ops: turn, death saves, damage while down, saves and checks', () => { const trace = scripted(); compare('ops', trace, {}); });
+
+/* ---------- conditions, distance, rest, reward (MD-15, second round) ---------- */
+function yard() {
+  const trace = [], t = table(trace), note = (name, v) => trace.push(`= ${name} ${JSON.stringify(v)}`);
+  t.submit('g/map', { enc: room(), label: 'Gold' });
+  t.g = { ...t.g, cards: Object.fromEntries(['ada', 'bo', 'cy'].map((id, i) => ['p' + i, { card: { cid: id, name: id, level: 1, hp: { cur: 9, max: 9 }, ac: 14, speed: 30, conds: [] } }])) };
+  const where = { 'c:ada': [2, 3], 'c:bo': [2, 4], 'c:cy': [0, 0], 'm:Orc 1': [3, 3], 'm:Orc 2': [3, 4], 'm:Orc 3': [9, 3] };
+  for (const [k, [x, y]] of Object.entries(where)) t.submit('g/place', { key: k, x, y });
+  const base = t.g, fight = (turn = 0, more = {}) => { t.g = { ...base, enc: { phase: 'combat', n: 1, order: Object.keys(where), turn, round: 1, init: {}, acts: {}, down: {}, queue: [], stance: {}, ...more } }; };
+  return { trace, t, note, base, fight, where };
+}
+
+test('@quick golden rule ops: conditions', () => {
+  const { trace, t, note, base, fight } = yard();
+  const look = k => note('look ' + k, [helpless(t.g, k), slowed(t.g, k), standCost(t.g, k), halfSpeed(t.g, k), tired(t.g, k), failsSave(t.g, k), namesOn(t.g, k), stanceWords(t.g, k), edges(t.g, k, 'm:Orc 1'), edges(t.g, 'm:Orc 1', k), edges(t.g, 'm:Orc 3', k, 'long range'),
+    ['g/move', 'g/eact', 'g/endturn', 'g/cast'].map(op => cannot(t.g, { k: op, d: { key: k } })), cannot(t.g, { k: 'g/move', d: { key: k, forced: true } })]);
+  for (const name of [...TABLE_CONDS, 'exhausted', 'PRONE']) {
+    fight(); t.submit('g/cond', { key: 'c:ada', name, on: true }); look('c:ada'); t.submit('g/cond', { key: 'c:ada', name, on: true }); t.submit('g/cond', { key: 'c:ada', name, on: false }); look('c:ada');
+    fight(); t.submit('g/cond', { key: 'm:Orc 1', name, on: true, by: 'c:ada', dc: 13 }); look('m:Orc 1');
+  }
+  for (const name of TABLE_CONDS) {   // from the sheet and from the tracker
+    fight(); t.g = { ...t.g, cards: { ...base.cards, p0: { card: { ...base.cards.p0.card, conds: [name[0].toUpperCase() + name.slice(1)] } } }, proj: { rows: [{ name: 'Orc 2', conds: [name] }] } }; look('c:ada'); look('m:Orc 2');
+  }
+  for (let exh = 0; exh <= 6; exh++) for (const speed of [25, 30, 0]) { fight(); t.g = { ...t.g, cards: { ...base.cards, p0: { card: { ...base.cards.p0.card, speed, exh } } } }; look('c:ada'); }
+  for (const x of [null, 'grappled', 'x']) note('mark', [cleanMark({ name: x, by: 'c:ada', src: ' Bite ', dc: 13, ft: 10, also: ['restrained', 'prone', 'grappled', 'nope', 'blinded', 'stunned', 'charmed'], save: 'con', again: true }), cleanMark({ name: x, dc: 31, ft: 4, by: 'x', save: 'luck', again: true })]);
+  for (const text of ['The target is grappled (escape DC 14). Until this grapple ends, the target is restrained, and the snake can\'t constrict another target.', 'grappled (escape DC 12)', 'DC 11 Constitution saving throw or be poisoned for 1 minute.', 'saving throw or be paralyzed. It can repeat the saving throw at the end of each of its turns', 'On a failed save, the target is restrained.', 'knocked prone', '']) note('rider', [fromRider(text, true), fromRider(text, false)]);
+  for (const src of [{}, { by: 'm:Orc 1', src: 'Claw' }]) for (const rider of ['grappled (escape DC 12). can\'t claw another target', 'grappled']) { fight(); t.submit('g/cond', { key: 'c:ada', name: 'grappled', on: true, by: 'm:Orc 1', dc: 12, ...src }); note('grip', ['c:bo', 'c:ada'].map(k => gripWhy(t.g, 'm:Orc 1', k, { label: 'Claw', rider }))); }
+  // a grapple ends by itself: the holder out of reach, down, dying or unable to act
+  for (const more of [{}, { pos: { ...base.pos, 'm:Orc 1': { x: 8, y: 3, sz: 1 } } }, { pos: { ...base.pos, 'm:Orc 1': { x: 4, y: 3, sz: 1 } } }]) for (const ft of [5, 10]) for (const holder of [null, 'stunned', 'poisoned', 'down']) {
+    fight(); t.submit('g/cond', { key: 'c:ada', name: 'grappled', on: true, by: 'm:Orc 1', dc: 12, ft, also: ['restrained'] });
+    if (holder === 'down') t.g = { ...t.g, enc: { ...t.g.enc, down: { 'm:Orc 1': true } } }; else if (holder) t.submit('g/cond', { key: 'm:Orc 1', name: holder, on: true });
+    t.g = { ...t.g, ...more }; note('held', [marksOn(t.g, 'c:ada'), slowed(t.g, 'c:ada')]); t.submit('g/endturn', {});
+  }
+  // escaping, standing up, moving while prone, a save repeated each turn, automatic failures
+  for (const total of [11, 12]) { fight(); t.submit('g/cond', { key: 'c:ada', name: 'grappled', on: true, by: 'm:Orc 1', dc: 12 }); t.submit('g/stance', { key: 'c:ada', act: 'escape', total, d20: total - 2, skill: 'athletics' }, 'p0'); }
+  for (const speed of [30, 25]) for (const exh of [0, 2, 5]) { fight(); t.g = { ...t.g, cards: { ...base.cards, p0: { card: { ...base.cards.p0.card, speed, exh } } } }; t.submit('g/cond', { key: 'c:ada', name: 'prone', on: true }); t.submit('g/stance', { key: 'c:ada', act: 'stand' }, 'p0');
+    t.submit('g/cond', { key: 'c:ada', name: 'prone', on: true }); t.submit('g/move', { key: 'c:ada', from: { x: 2, y: 3 }, path: [{ x: 1, y: 3 }], tell: true }, 'p0'); }
+  fight(); t.submit('g/cond', { key: 'm:Orc 1', name: 'poisoned', on: true, save: 'con', dc: 11, again: true });
+  for (let i = 0; i < 16; i++) { t.submit('g/endturn', {}); note('due', savesDue(t.g)); }
+  for (const name of TABLE_CONDS) for (const save of ['str', 'dex', 'con']) { fight(); t.submit('g/cond', { key: 'm:Orc 1', name, on: true }); t.submit('g/tpl', { shape: 'cube', x: 2, y: 3, dir: 0, size: 10, spell: 'Boom', save, dc: 12 }); }
+  const seq = l => () => l.shift();
+  for (const conditions of [[], ['Poisoned'], [{ name: 'Exhausted' }], ['Prone'], ['Frightened']]) note('check', rollCheck({ characters: [{ id: 'ada', level: 1, conditions }] }, 'c:ada', 'stealth', seq([.9, .1, .5])));
+  compare('conditions', trace, {});
+});
+
+test('@quick golden rule ops: distance', () => {
+  const { trace, t, note, base, fight } = yard();
+  for (let dx = -4; dx <= 4; dx++) for (let dy = -4; dy <= 4; dy++) note('gap', [1, 2, 3].map(a => [1, 2].map(b => gap({ x: 0, y: 0, sz: a }, { x: dx, y: dy, sz: b }))));
+  const m = makeMap(12, 12); setKind(m, 5, 5, 'r'); setKind(m, 6, 5, 'w'); setKind(m, 2, 2, 'h'); for (let y = 0; y < 6; y++) setKind(m, 8, y, 'r');
+  const others = [{ x: 3, y: 3, sz: 1, hostile: false }, { x: 7, y: 7, sz: 1, hostile: true }];
+  for (const diag of ['555', '5105', undefined]) {
+    for (const from of [{ x: 4, y: 4 }, { x: 2, y: 2 }]) for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (const n of [0, 1, 2, 3]) note('step', stepCost(m, { ...from, sz: 1 }, from, { x: from.x + dx, y: from.y + dy }, others, diag, n));
+    for (const n of [0, 1]) { const path = [1, 2, 3, 4, 5].map(i => ({ x: i, y: i })); note('path', [pathCost(m, { x: 0, y: 0, sz: 1 }, path, others, diag, n), pathCost(m, { x: 0, y: 0, sz: 2 }, path, others, diag, n)]);
+      for (const goal of [{ x: 6, y: 6 }, { x: 11, y: 3 }, { x: 4, y: 9 }, { x: 10, y: 10 }, { x: 6, y: 5 }]) note('find', findPath(m, { x: 0, y: 1, sz: 1 }, goal, others, diag, n)); }
+  }
+  for (const diag of ['555', '5105']) { fight(); t.submit('g/mode', { diag }); t.g = { ...t.g, pos: { ...base.pos, 'c:cy': { x: 0, y: 1, sz: 1 } } };
+    let at = { x: 0, y: 1 }; for (const to of [{ x: 1, y: 2 }, { x: 0, y: 1 }, { x: 1, y: 2 }, { x: 1, y: 1 }, { x: 2, y: 2 }]) { t.submit('g/move', { key: 'c:cy', from: at, path: [to], tell: true }, 'p2'); at = to; } }
+  compare('distance', trace, {});
+});
+
+test('@quick golden rule ops: rest', () => {
+  const { trace, t, note, base, fight } = yard();
+  const seated = dying => { t.g = { ...base, clock: { t: 14 * 3600, moon: 0 }, dying, cards: { ...base.cards, p1: { ...base.cards.p1, seat: true } }, loot: [{ id: 'l1', kind: 'npc', label: 'Ona (dying)', x: 1, y: 1, hp: { cur: 0, max: 4 }, ds: { s: 1, f: 0, st: 'stable' } }, { id: 'l2', kind: 'npc', label: 'Pim', x: 1, y: 1, hp: { cur: 0, max: 4 }, ds: { s: 0, f: 3, st: 'dead' } }], found: [{ kind: 'npc', label: 'Quil (unconscious)', out: true, hp: { cur: 0, max: 6 } }] }; };
+  const dy = st => ({ s: 0, f: 0, st, due: false });
+  for (const kind of ['long', 'short', 'nap']) for (const dying of [{}, { 'c:ada': dy('dying') }, { 'c:ada': dy('dead'), 'c:bo': dy('stable') }, { 'c:ada': dy('dead'), 'c:bo': dy('dead'), 'c:cy': dy('dying') }]) {
+    seated(dying); t.submit('g/rest', { kind }, 'p0'); t.submit('g/rest', { kind }); const id = t.g.rest && t.g.rest.id;
+    t.submit('g/restans', { id, cid: 'ada', ok: true }, 'p0'); t.submit('g/restans', { id, cid: 'ada', ok: true }, 'p0'); t.submit('g/restans', { id, cid: 'bo', ok: true }); t.submit('g/restans', { id, cid: 'cy', ok: false }, 'p2'); t.submit('g/rest', { stop: true });
+  }
+  fight(); t.submit('g/rest', { kind: 'long' });
+  seated({}); for (const [n, hp] of [[0, 1], [1, 0], [1, 5], [2, 9], [20, 999], [21, 1], [1, 1000], [1.5, 2], [1, -1]]) t.submit('g/resthd', { cid: 'ada', n, hp }, 'p0');
+  for (let h = 0; h < 24; h += .5) note('after', ['long', 'short', 'none'].map(k => after({ t: h * 3600 + 86400, moon: 3 }, k)));
+  // the device that holds the sheet: bots spend Hit Dice while below half
+  for (const [cur, left, die, kind] of [[1, 3, 8, 'short'], [8, 3, 8, 'short'], [9, 3, 8, 'short'], [2, 0, 8, 'short'], [1, 3, 8, 'long'], [3, 5, 12, 'short']]) for (const bot of [true, false]) {
+    seated({}); t.submit('g/rest', { kind }); const sheet = { name: 'ada', cur, max: 20, left, die }, did = [], random = hdRng.fn; hd.clear(); hdRng.fn = seeded(cur + left);
+    const pd = { save() {}, charOps: { list: () => [{ id: 'bo' }], rest: (c, k) => did.push([c, k]), hitDice: () => ({ ...sheet }), spendHitDie: (c, roll) => { sheet.left--; const healed = Math.min(sheet.max - sheet.cur, roll); sheet.cur += healed; did.push([c, roll]); return { ok: true, healed }; } } };
+    try { note('take', [takeRest(t, pd, t.g.rest.id, 'ada', kind, bot), did, sheet, [...hd]]); tickRest(t, t.g, 'dm', true, pd); note('seat', [did, sheet, [...hd]]); } finally { hdRng.fn = random; hd.clear(); }
+  }
+  compare('rest', trace, {});
+});
+
+test('@quick golden rule ops: reward', () => {
+  const { trace, t, note, base, fight } = yard();
+  const dead = { s: 0, f: 3, st: 'dead' }, w = { id: 'x1', foes: ['Orc 1'], cids: ['ada', 'bo', 'cy'], rounds: 2 };
+  note('of', [awardOf(base, { order: ['c:ada', 'm:Orc 1', 'c:bo'], round: 3 }, ['m:Orc 1']), awardOf({ ...base, fights: 4 }, { order: ['c:ada'], round: 1 }, []), awardOf(base, { order: ['m:Orc 1'] }, ['m:Orc 1'])]);
+  for (const allow of [{}, { xp: 'all' }]) for (const dying of [{}, { 'c:ada': dead }, { 'c:ada': dead, 'c:bo': dead, 'c:cy': dead }]) for (const d of [{ total: 100 }, { total: 0 }, { total: 2 }, { total: 99999 }, { total: 100000 }, { total: -1 }, { total: 1.5 }, { dismiss: true }]) {
+    t.g = { ...base, allow, dying, award: w }; note('who', sharers(t.g)); t.submit('g/award', { id: 'x1', ...d }); t.submit('g/award', { id: 'x1', total: 5 }); }
+  note('share', [0, 1, 3, 7].map(n => share(100, n)));
+  note('foes', [foeXp(['Goblin 1', 'Goblin 2', 'Orc', 'Odd 3', 'Bad'], [{ name: 'Goblin', xp: 50 }, { name: 'Orc', xp: 100.9 }, { name: 'Bad', xp: -1 }]), foeXp([], undefined)]);
+  note('scenes', [1, 2, 3, 19].map(scenesFor)); note('gain', [xpGain({ n: 5 }), xpGain({ n: 0, to: 300 }, { xp: 120 }), xpGain({ to: 300 }, { xp: 400 }), xpGain({ to: 300 })]);
+  // scenes survived: a level after five, then six
+  t.g = { ...base, combats: 0 };
+  for (let i = 0; i < 13; i++) { t.g = { ...t.g, pos: base.pos, map: base.map, combats: i + 1, fx: [], cards: i === 8 ? { ...t.g.cards, p0: { card: { ...t.g.cards.p0.card, level: 2 } } } : t.g.cards }; t.submit('g/leave', {}); }
+  fight(); t.submit('g/enc', { stop: true });
+  compare('reward', trace, {});
+});
