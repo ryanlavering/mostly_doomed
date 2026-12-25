@@ -29,9 +29,9 @@ export function undoPoint(t, kind, label, key = null) {
     const v = t.view(); if (!v || !v.game) return;
     const g = v.game, m = use(t), me = v.me, dm = dmOf(v);
     if (me === dm) { m.points = [...m.points, point(g, { kind, label, key, by: me, snap: captureSnap(t, g, label), award: g.award || null })].slice(-KEEP); return; }
-    const c = myChar(g, me); if (!c || REWIND.has(kind)) return;
+    const c = owns(g, me, key) ? host().charOps.find(key.slice(2)) : myChar(g, me); if (!c || REWIND.has(kind)) return;   // MD-19: the one who acts, first or further
     const p = point(g, { kind, label, key, by: me, sheet: sheetOf(c), cid: c.id }); m.mine = [...m.mine, p].slice(-KEEP);
-    t.whisper(dm, { t: 'undo-point', id: p.id, kind, label, key });
+    t.whisper(dm, { t: 'undo-point', id: p.id, kind, label, key: 'c:' + c.id });
   } catch (e) { console.warn('undo point', e); }
 }
 
@@ -87,7 +87,7 @@ function apply(t, p) {
   const v = t.view(), g = v.game, m = use(t); follows(g, p);
   if (unsafe(g, p)) return false;
   const label = labelOf(g, p);
-  restoreSnap(t, g, p.snap, REWIND.has(p.kind) ? null : { ids: p.own, label, award: p.award, owner: p.by !== v.me ? p.by : null });
+  restoreSnap(t, g, p.snap, REWIND.has(p.kind) ? null : { ids: p.own, label, award: p.award, owner: p.by !== v.me ? p.key : null });
   m.points = m.points.filter(x => x !== p); const prev = m.points.at(-1); if (prev) m.shown.delete(prev.id);
   if (p.by !== v.me) t.whisper(p.by, { t: 'undo-done', id: p.id, ok: true });
   t.emit('state'); return true;

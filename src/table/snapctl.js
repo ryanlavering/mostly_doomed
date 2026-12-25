@@ -1,6 +1,6 @@
 /* PD-348.10 S2: the DM device's side of encounter snapshots: where they are stored (this device only, per room), and how to capture and restore all three layers.
    Pure model: snapshot.js. Design: docs/design/encounter-snapshots.md. */
-import { capture, addSnap, dropSnap, restoreOp, hpDeltas, sheetOf, sheetPatch } from './snapshot.js';
+import { capture, addSnap, dropSnap, restoreOp, remoteDeltas, sheetOf, sheetPatch } from './snapshot.js';
 import { rawLocal, putRawLocal } from '../map/mappane.js';
 import { nameOf } from './now.js';
 import { host } from './host.js';
@@ -36,14 +36,14 @@ export function captureSnap(t, g, label, kind = 'snap', auto = false) {
   return snap;
 }
 /** Put the table back as the snapshot had it: the DM-local record, tracker and rules here, then the public layer for everyone. */
-export function restoreSnap(t, g, snap, undo = null) {   // undo (PD-464): {ids, label, award, owner}: one step back; `owner` restores their own sheet
+export function restoreSnap(t, g, snap, undo = null) {   // undo (PD-464): {ids, label, award, owner}: one step back; `owner`: the character whose own phone restores its sheet
   const pd = host();
   try { pd && pd.dropUndo && pd.dropUndo(); } catch {}   // a sheet Undo from before the restore would undo the restore's characters
   if (!undo) { const st = loadStore(t); saveStore(t, { ...st, snaps: st.snaps.filter(x => !x.auto || x.at <= snap.at) }); }   // automatic snapshots of the play that is being undone would block the new ones
   putRawLocal(t, snap.local);
   for (const [k, v] of Object.entries(snap.rules || {})) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch {} }
   if (pd && pd.bag) { pd.bag.init = snap.tracker ? JSON.parse(JSON.stringify(snap.tracker)) : { rows: [], turn: 0, round: 1 }; try { pd.save(); } catch {} try { if (typeof pd.renderLog === 'function') pd.renderLog(); } catch {} }
-  const mine = new Map(((pd && pd.charOps && pd.charOps.list && pd.charOps.list()) || []).map(c => [c.id, c])), remote = hpDeltas(g, snap).filter(d => !mine.has(d.cid) && !(undo && undo.owner && ((g.cards[undo.owner] || {}).card || {}).cid === d.cid));
+  const mine = new Map(((pd && pd.charOps && pd.charOps.list && pd.charOps.list()) || []).map(c => [c.id, c])), remote = remoteDeltas(g, snap, cid => mine.has(cid), undo && undo.owner);
   for (const [cid, want] of Object.entries(snap.party || {})) { const c = mine.get(cid); if (c && want.hp && c.hp && c.hp.cur !== want.hp.cur) { try { pd.charOps.hp(cid, 'set', want.hp.cur); } catch {} } }   // sheets on this device are set exactly (the public card of a seated character can lag); the rest get a one-tap card on their own device
   for (const [cid, was] of Object.entries(snap.sheets || {})) { const c = mine.get(cid) && pd.charOps.find(cid); if (!c) continue; try { const p = sheetPatch(c, was); if (Object.keys(p).length) pd.charOps.edit(cid, p); } catch (e) { console.warn('restore sheet', e); } }   // spell slots, class resources, weapons in hand, used items
   if (pd && pd.charOps) undoLoot(t, snap.at, pd);   // the reward is back on the map

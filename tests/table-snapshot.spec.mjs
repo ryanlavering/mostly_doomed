@@ -1,7 +1,7 @@
 // PD-348.10 S1: snapshots capture the public layer and the party's HP, and g/restore puts them back.
 import { test, expect } from '@playwright/test';
 import { game } from '../src/table/pd-game.js';
-import { capture, addSnap, hpDeltas, labelOf, pubOf, SNAP_MAX, sheetOf, sheetPatch, restoreOp } from '../src/table/snapshot.js';
+import { capture, addSnap, hpDeltas, remoteDeltas, labelOf, pubOf, SNAP_MAX, sheetOf, sheetPatch, restoreOp } from '../src/table/snapshot.js';
 import { encode, decode, makeMap } from '../src/map/grid.js';
 
 const ctx = { host: 'dm', isActive: () => true };
@@ -82,6 +82,9 @@ test('hpDeltas lists only the characters whose HP differs, as heal or damage', (
   const snap = capture(g);
   g = { ...g, cards: { dm: { card: { ...g.cards.dm.card, hp: { cur: 5, max: 12 } } }, p2: { card: { ...g.cards.p2.card, hp: { cur: 9, max: 9 } } } } };
   expect(hpDeltas(g, snap).sort((a, b) => a.cid.localeCompare(b.cid))).toEqual([{ cid: 'mira', dmg: 1 }, { cid: 'thorn', heal: 7 }]);
+  // MD-19: a step taken back by a further character of a phone: that character's own phone restores it, the member's first one is still asked
+  expect(remoteDeltas(g, snap, () => false, 'c:thorn')).toEqual([{ cid: 'mira', dmg: 1 }]);
+  expect(remoteDeltas(g, snap, cid => cid === 'mira')).toEqual([{ cid: 'thorn', heal: 7 }]);
 });
 
 test('labelOf names the moment', () => {

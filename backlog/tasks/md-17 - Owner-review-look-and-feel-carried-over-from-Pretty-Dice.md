@@ -20,4 +20,5 @@ Only the owner can answer these. Everything a test can prove is already closed.
 - One tap for area spells, and Wrap up (PD-465)
 - The words for the dead, after the cheekier round (PD-434)
 - The look of the new game (PD-476)
+- Two players on one phone: the words and look of the cover, and "Bryn's view" at the top (MD-19)
 <!-- SECTION:DESCRIPTION:END -->

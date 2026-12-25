@@ -52,6 +52,8 @@ export function hpDeltas(g, snap) {
   }
   return out;
 }
+/** Those that other phones must be asked to put right: not the sheets on this device (`here(cid)`), nor the character `owner` ('c:' + id), whose own phone takes its step back by itself. */
+export const remoteDeltas = (g, snap, here, owner = null) => hpDeltas(g, snap).filter(d => !here(d.cid) && 'c:' + d.cid !== owner);
 
 /* What play uses up on a character sheet (run 10 friction 004: a restore gave the HP back but not the spell slots). Kept with the snapshot on the device that holds the sheet; never sent to anyone. */
 const SPENT = ['slots', 'pools', 'hdUsed', 'conditions', 'exhaustion', 'death', 'active', 'conc', 'xp', 'form'];
