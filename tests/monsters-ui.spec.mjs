@@ -52,7 +52,7 @@ test('one made from the map editor is placed, stays the DM\'s secret, and attack
   const cv = page.locator('#tabledrawer canvas'), cell = async (x, y) => cv.click(await on(cv, { x: x * 40 + 20, y: y * 40 + 20 }));
   await placeToken(page, 'Thorn'); await cell(1, 1); await done(page);
   await placeToken(page, null); const pick = page.locator('#tabledrawer select[aria-label="New monster"]');
-  await page.setViewportSize({ width: 320, height: 640 }); await pick.scrollIntoViewIfNeeded(); await page.screenshot({ path: SHOTS + 'maptool-320.png' }); await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 320, height: 640 }); await expect(pick).toBeVisible(); await page.evaluate(() => document.querySelector('#tabledrawer select[aria-label="New monster"]').scrollIntoView({ block: 'nearest' })); await page.screenshot({ path: SHOTS + 'maptool-320.png' }); await page.setViewportSize({ width: 390, height: 844 });
   await pick.selectOption({ label: 'Make your own…' }); await box(page).getByRole('button', { name: 'New monster' }).click();
   await field(page, 'name').fill('Ember Hound'); await field(page, 'hp').fill('77'); await field(page, 'ac').fill('19');
   await field(page, 'atk.0.name').fill('Cinder Bite'); await field(page, 'atk.0.toHit').fill('30'); await field(page, 'atk.0.damage').fill('1d4+1'); await field(page, 'atk.0.type').selectOption('fire'); await field(page, 'traits').fill('Smells of smoke.');
@@ -67,6 +67,6 @@ test('one made from the map editor is placed, stays the DM\'s secret, and attack
   await b.getByRole('button', { name: 'Accept' }).click(); await until(b, () => window.__pdTable.view().game.dm === window.__pdTable.view().me);
   expect(await b.evaluate(() => window.__pd.monsterInfo('Ember Hound').attacks[0].name)).toBe('Cinder Bite');
   await b.evaluate(() => { localStorage.setItem('md.table.automon', '1'); window.__pdTable.submit('g/enc', {}); }); await until(b, () => (window.__pdTable.view().game.enc || {}).phase);
-  await expect.poll(async () => b.evaluate(() => { const t = window.__pdTable, e = t.view().game.enc; if (e && e.phase === 'combat' && e.order[e.turn] && e.order[e.turn][0] === 'c') t.submit('g/eact', { key: e.order[e.turn], act: 'end' }); return JSON.stringify(t.view().game); }), { timeout: 40000 }).toContain('Cinder Bite');
+  await expect.poll(async () => b.evaluate(() => { const t = window.__pdTable, e = t.view().game.enc; if (e && e.phase === 'combat' && e.order[e.turn] && e.order[e.turn][0] === 'c') t.submit('g/endturn', { key: e.order[e.turn] }); return JSON.stringify(t.view().game); }), { timeout: 40000 }).toContain('Cinder Bite');
   await b.screenshot({ path: SHOTS + 'fight.png' });
 });
