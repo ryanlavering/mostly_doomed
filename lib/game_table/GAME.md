@@ -9,5 +9,5 @@ A game is a plain object `{id, init(), reduce(g, op, ctx), onLeave(g, uid, ctx)}
 - Every op is visible to every member. Never put private data in an op. For private traffic use `table.whisper(uid, data)` (not logged; receiver gets the `whisper` event `(fromUid, data)`).
 - Writes: `table.submit('g/<kind>', data)`. Reads: `table.view().game`.
 - Transport: `new Table({appId, game, net})`; `net` defaults to Trystero (`net.js`); `net-loopback.js` runs several tables in one browser (tests, demos).
-- Sync: version-vector gossip on join and every 20 s; ops are sent in chunks of 200; messages carry `pv` (protocol) and newer protocols are ignored.
+- Sync: version-vector gossip on join and every 20 s; ops are sent in chunks of 200; messages carry `pv` (protocol) and those of another version are not merged (the newer side says so). Ops are signed by their authors (README, "Signed actions"), so a game may believe `op.a`.
 - Persistence is debounced; `view().persistError` is set when storage is full (the table keeps working but will not survive a reload).
