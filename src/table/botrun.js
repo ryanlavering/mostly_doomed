@@ -109,7 +109,8 @@ export function hurt(g, k, dmg, pd, t, isDM, crit = false) {
   if (lying && isDM) {   // damage at 0 HP is a failed death save, not lost HP (run 11 friction 019)
     if (lying.st === 'dead' || dmg < 1) return { down: false };
     const c = entryOf(g, k), max = c && c[1].card.hp ? c[1].card.hp.max : 0;
-    t.submit('g/dfail', { key: k, n: crit ? 2 : 1, ...(max && dmg >= max ? { dead: true } : {}) }); return { down: false, note: max && dmg >= max ? ', which kills outright' : crit ? ' (two failed death saves)' : ' (a failed death save)' };
+    const blow = rulesetOfTable(g).down.blowAtZero(crit, dmg, max);
+    t.submit('g/dfail', { key: k, n: blow.n, ...(blow.dead ? { dead: true } : {}) }); return { down: false, note: blow.dead ? ', which kills outright' : crit ? ' (two failed death saves)' : ' (a failed death save)' };
   }
   if (isAlly(k)) { t.submit('g/npc', { key: k, dmg }); return { down: false }; }   // the reducer keeps an ally's HP
   if (isMonsterKey(k)) { const r = ((pd.bag.init || {}).rows || []).find(x => x.name === k.slice(2)); if (r && r.hp) { r.hp.cur = Math.max(0, r.hp.cur - dmg); if (r.hp.cur <= 0) { r.dead = true; pd.save(); return { down: true }; } pd.save(); return { down: false }; } loose[k] = (loose[k] ?? 7) - dmg; return loose[k] <= 0 ? { down: true } : { down: false }; }   // no tracker row: a loose 7 hp (a goblin) keeps the fight honest
@@ -119,7 +120,7 @@ export function hurt(g, k, dmg, pd, t, isDM, crit = false) {
     const r = pd.charOps && pd.charOps.hp ? pd.charOps.hp(cid, 'damage', dmg) : null;
     if (!(r && r.ok)) ch.hp.cur = Math.max(0, (ch.hp.cur ?? ch.hp.max) - dmg);
     concHit(t, k, r);
-    const dead = from > 0 && ch.hp.cur <= 0 && (r && r.took !== undefined ? r.took : dmg) - from >= ch.hp.max;   // what is left over reaches the maximum: killed outright (SRD; run 8 friction 008). On the DM's device g/down tells the table so, once (run 14, 023)
+    const dead = ch.hp.cur <= 0 && rulesetOfTable(g).down.massive(from, r && r.took !== undefined ? r.took : dmg, ch.hp.max);   // what is left over reaches the maximum: killed outright (SRD; run 8 friction 008). On the DM's device g/down tells the table so, once (run 14, 023)
     pd.save(); return { down: ch.hp.cur <= 0, dead, note: dead && !isDM ? ', which kills outright' : r && r.relentless ? '; Relentless Endurance keeps them at 1 HP' : '' }; }
   t.submit('g/fx', { key: k, dmg, label: `${(Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || { card: {} }).card.name || 'Your character'} takes ${dmg} damage` }); return { down: false, note: ' (their player taps Take)' };
 }

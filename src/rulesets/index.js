@@ -16,6 +16,7 @@
 // At the table (table.js, by the table's g.rules: rulesetOfTable(g), or UNKNOWN_TABLE) a rule set also answers, in pure modules:
 //   check                attacks, saves and checks: hits(total, ac, nat20, nat1), attackDie, natural, critDice, closeCrit, meets(total, dc), save, autoFails, takes (5e/check.js)
 //   turn                 what a turn holds: SPENDS, unspent, freshMove, reach, MOVES (dash, disengage), moveCost, stanceCost, dodgeHinders, dodgeHelpsSave, reactionBack, reactionSpent, handCost (5e/turn.js)
+//   down                 at 0 HP: fallen, deathSave, getsUp, hurtDown, blowAtZero, massive, stable, savesNow, tends, tallyWords (5e/down.js)
 import { SHEETS } from '../characters.js';
 import five from './5e/facts.js';
 import toy from './toy/facts.js';

@@ -3,6 +3,7 @@
    g.carry  = {'c:<the wounded>': 'c:<who carries them>'}: their token goes where the carrier goes. One for each free hand (the carrier's own device knows the hands); each step costs double with one, three times with two.
    A tie stands. 'gone': whoever was on their feet is out; who was not carried is dead. The next place is entered at once, without a rest (flightrun.js). */
 import { tell } from './events.js';
+import { rulesetOfTable } from '../rulesets/table.js';
 import { houseRule } from './allow.js';
 import { awardOf } from './xp.js';
 import { isDead, rescued, besideSpot } from './npc.js';
@@ -60,7 +61,7 @@ function decide(g) {
 /** Whoever was up is out: the fight is over, and who lies there uncarried is lost. */
 function escaped(g) {
   const e = g.enc, f = g.flight, on = party(g), lost = on.filter(k => ((g.dying || {})[k] || {}).st !== 'dead'), pals = Object.entries(g.npcs || {}).filter(([k, n]) => !isDead(n) && !n.by && e.down[k]).map(([k]) => k.slice(2));
-  const dead = Object.fromEntries(lost.map(k => [k, { s: 0, f: 3, st: 'dead', due: false }])), r = rescued({ ...g, dying: { ...g.dying, ...dead } }, true);
+  const dead = Object.fromEntries(lost.map(k => [k, rulesetOfTable(g).down.fallen(true)])), r = rescued({ ...g, dying: { ...g.dying, ...dead } }, true);
   let o = { ...r, ...awardOf(g, e, e.order.filter(k => isMonsterKey(k) && e.down[k])), enc: null, carry: {}, oa: [], tpl: [], pos: Object.fromEntries(Object.entries(r.pos).filter(([k]) => !(isMonsterKey(k) && e.down[k]))), flight: { ...f, st: 'gone', left: [...on, ...pals.map(p => 'n:' + p)] } };
   o = tell(o, `${names(f.out.map(k => nameOf(g, k)))} got away.`, { k: 'guard', w: `${names(f.out.map(k => nameOf(g, k)))} got away` });
   for (const k of lost) o = tell(o, `${nameOf(g, k)} was left behind.`, { k: 'down', t: k, w: 'was left behind' });
