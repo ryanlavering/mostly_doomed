@@ -1,8 +1,8 @@
 // PD-348.23 (D114): in a fight with reveal by sight on, a monster nobody sees is not on the players' board. It rolls, listens and moves on the DM's device; the op log never names one the table has not met.
 import { test, expect } from './helpers/app.mjs';
-import { twoPlayers, until, on, createMap, openSheet, closeSheet } from './helpers/table.mjs';
+import { justMe, randomIntoParty, twoPlayers, until, on, createMap, openSheet, closeSheet } from './helpers/table.mjs';
 import { game } from '../src/table/pd-game.js';
-import { quietFight, activeKey } from '../src/table/encounter.js';
+import { calmDue, quietFight, activeKey } from '../src/table/encounter.js';
 import { nowState } from '../src/table/now.js';
 import { tickBots } from '../src/table/botrun.js';
 import { encode, makeMap, setKind } from '../src/map/grid.js';
@@ -58,6 +58,10 @@ test('@quick after a full round with no foe in sight the DM, and only the DM, ma
   const o = red(g, 'g/enc', { calm: true }); expect(o.enc.phase).toBe('free'); expect(o.enc.lost).toBeUndefined(); expect(o.award.foes).toEqual(['Orc 2']); expect(red(o, 'g/place', { key: 'm:Orc 1', x: 5, y: 3 }).enc.phase).toBe('rolling');
 });
 
+test('@quick by itself such a fight ends after three rounds, not before', () => {
+  let g = red(red(table(), 'g/down', { key: 'm:Orc 2' }), 'g/veil', { key: 'm:Orc 1' }); const at = g.enc.round; let n = 0; while (!calmDue(g) && n++ < 40) g = red(g, 'g/endturn', {});
+  expect(g.enc.round).toBe(at + 3); expect(calmDue(red(g, 'g/place', { key: 'm:Orc 1', x: 5, y: 3 }))).toBe(false);
+});
 test('@quick the turn of a foe out of sight is played off the board, once, and then ends', async () => {
   let g = red(red(table(), 'g/veil', { key: 'm:Orc 1' }), 'g/endturn', {}); const sent = [], crept = [], state = {};
   const t = { view: () => ({ me: 'dm', host: 'dm', game: g }), submit: (k, d) => { sent.push(k); g = red(g, k, d); }, emit() {} }, opts = { autoMonsters: true, delay: 0, creep: (x, k) => { crept.push(k); return false; } };
@@ -133,4 +137,16 @@ test('the DM walks a monster out of the party\'s sight by two taps, before a fig
   expect((await local()).staged['m:Orc 1']).toMatchObject({ x: 7, y: 0 });
   expect(await page.evaluate(() => window.__ops.filter(o => /"x":7,"y":[01]\b/.test(o)))).toEqual([]);   // the squares in the dark were never sent
   await page.getByRole('button', { name: 'End turn' }).first().click(); await until(page, () => { const e = window.__pdTable.view().game.enc; return e.order[e.turn] !== 'm:Orc 1'; });
+});
+
+test('Full auto: a fight whose last foe has gone out of sight does not go on for ever (playtest: round 94)', async ({ app, page }) => {
+  test.setTimeout(90000); await page.setViewportSize({ width: 390, height: 800 }); await app.open({ query: 'tablenet=loopback', seed: 5 }); await justMe(page); await page.waitForFunction(() => window.__pdTable.view().ready);
+  for (let i = 0; i < 2; i++) { await randomIntoParty(page); await page.waitForFunction(k => Object.keys(window.__pdTable.view().game.cards).length === k, i + 1); }
+  await page.evaluate(async () => { const S = await import('/src/table/scenepane.js'), T = await import('/src/map/scenetables.js'), t = window.__pdTable; localStorage.setItem('md.table.decide.' + t.meta.roomId, 'manual'); t.submit('g/mode', { pace: 'ludicrous' }); S.beginScene(t, t.view().game, { ...T.rollAll(), trouble: 8, place: 1 }); });
+  await page.waitForFunction(() => { const g = window.__pdTable.view().game; return g.enc && Object.keys(g.pos).filter(k => k[0] === 'c').length === 2; });
+  await page.evaluate(() => { const t = window.__pdTable, g = () => t.view().game, m = g().map, at = m.cells.findIndex((c, i) => c === 'o' && !Object.values(g().pos).some(p => p.y * m.w + p.x === i)); window.__pd.bag.init = { round: 1, turn: 0, rows: [{ name: 'Goblin 91', hp: { cur: 7, max: 7 }, ac: 15, total: 1 }] };
+    t.submit('g/place', { key: 'm:Goblin 91', x: at % m.w, y: Math.floor(at / m.w) }); if (g().enc.phase !== 'combat') t.submit('g/init', { rolls: Object.keys(g().pos).map((k, i) => ({ key: k, total: k[0] === 'm' ? 1 : 20 - i })) }); t.submit('g/veil', { key: 'm:Goblin 91' }); });
+  expect(await page.evaluate(() => { const e = window.__pdTable.view().game.enc; return [e.phase, !!e.unseen]; })).toEqual(['combat', true]);
+  await page.evaluate(() => { const t = window.__pdTable; localStorage.setItem('md.table.decide.' + t.meta.roomId, 'auto'); t.emit('state'); });
+  await page.waitForFunction(() => (window.__pdTable.view().game.enc || {}).phase !== 'combat', null, { timeout: 45000 });
 });
