@@ -1,6 +1,6 @@
 // v5.1: two Table instances over the library's loopback net: join, op sync, late join, whisper, dropped-forward repair. Node only.
 import { test, expect } from '@playwright/test';
-import { Table } from '../lib/game_table/src/table.js';
+import { Table, PROTOCOL } from '../lib/game_table/src/table.js';
 import { openLoopbackRoom } from '../lib/game_table/src/net-loopback.js';
 import { game } from '../src/table/pd-game.js';
 
@@ -45,7 +45,7 @@ test('@quick anti-entropy re-sends an op whose forward was lost', async () => {
   a.submit('g/roll', { roll: { label: 'lost', notation: '1d4', faces: [2], total: 2 } });
   a.room.send = send; await new Promise(r => setTimeout(r, 150));
   expect(b.view().game.feed.length).toBe(0);
-  b.room.send({ t: 'vv', pv: 2, vv: b.vv() });   // what the 20 s gossip does
+  b.room.send({ t: 'vv', pv: PROTOCOL, vv: b.vv() });   // what the 20 s gossip does
   await until(() => b.view().game.feed.length === 1);
   close(a, b);
 });
