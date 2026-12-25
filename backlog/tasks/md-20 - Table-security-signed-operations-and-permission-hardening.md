@@ -14,4 +14,6 @@ ordinal: 20000
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
 Was PD-266.
+
+Since MD-21 also: a cut of the log (lib/game_table takeCut) is believed from anybody when the receiver was away, and `by` is only a claim, as the author of an op is. Signing must cover both.
 <!-- SECTION:DESCRIPTION:END -->

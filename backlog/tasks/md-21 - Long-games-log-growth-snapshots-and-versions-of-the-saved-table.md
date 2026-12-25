@@ -1,7 +1,7 @@
 ---
 id: MD-21
 title: 'Long games: log growth, snapshots and versions of the saved table'
-status: Needs Review
+status: Done
 assignee: []
 created_date: '2026-12-24T07:00:00Z'
 updated_date: '2026-12-25T12:41:00Z'
