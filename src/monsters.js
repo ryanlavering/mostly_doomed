@@ -2,6 +2,8 @@
 // They are one user pack like any other (id "my-monsters"), so the table, the scene roller and the bots find them as they find the rest.
 import { normalizePack, loadUserPacks, saveUserPack, removeUserPack, PACK_FORMAT } from './packs.js';
 import { speedsOf } from './hooks.js';
+import { freeName } from './map/freename.js';
+export { freeName };
 
 export const OWN_ID = 'my-monsters', OWN_NAME = 'Your monsters';
 export const SIZES = ['Tiny', 'Small', 'Medium', 'Large', 'Huge', 'Gargantuan'];
@@ -93,12 +95,6 @@ export function recordOf(form, { taken = [], base = null } = {}) {
   for (const k of ['resist', 'immune', 'vulnerable']) { const kept = ((base || {})[k] || []).filter(x => !DAMAGE.includes(x)), v = [...DAMAGE.filter(x => (form[k] || []).includes(x)), ...kept]; if (v.length) m[k] = v; else delete m[k]; }
   const p = normalizePack(ownPack([m])); if (p.error || !p.pack.monsters) return { errors: { name: 'This monster could not be read back.' } };   // the same reading a file gets
   return { errors, monster: p.pack.monsters[0] };
-}
-
-/** `name`, or "name copy", "name copy (2)", ... that nobody else has. */
-export function freeName(name, taken) {
-  const used = new Set(taken.map(x => x.toLowerCase())), base = name.replace(/ copy( \(\d+\))?$/, '').slice(0, 30);
-  for (let n = 1; ; n++) { const t = n === 1 ? `${base} copy` : `${base} copy (${n})`; if (!used.has(t.toLowerCase())) return t; }
 }
 
 /* ---- the pack they live in ---- */

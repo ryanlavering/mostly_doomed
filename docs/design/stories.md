@@ -23,9 +23,10 @@ After the first clue, one on paper in three is not in the room but on the strong
 
 House rule `story`: on (default) or off.
 
-## Your own story (MD-63, not built yet)
-- A screen "Your stories", made like "Your monsters" (`src/game/monsterbox.js`: list, form, draft that outlives a reload, copy, delete with Undo, save to and add from a file). Opened from the About screen and from the Journal's DM fold.
-- The form, top to bottom: title; three or four clues, each "a letter" or "a person" with what lies there or who it is, what anybody sees, and what it says; the villain's name; where it can be found (places as chips, none = anywhere); the end; what somebody says in thanks (may be empty). Counters for the lengths `cleanStory` allows. "Start from one of ours" copies a built-in one.
-- Kept in `mostlydoomed.stories` as a list of templates, checked on reading; a clue has one variant, or more when a file has them. `makeStory` gets them as a second list, so drawing and playing do not change.
-- In the DM fold "Another story" gets a picker: Any, then own ones, then ours. At a Just me table own ones join the draw unless "Only when I pick it" is ticked, as for monsters.
-- A story in play is a copy: changing the template later does not touch it.
+## Your own story (MD-63, built)
+- A screen "Your stories" (`src/game/storybox.js`; what it shares with "Your monsters" is `src/game/boxui.js`): list, form, draft that outlives a reload, copy, delete with Undo, save to and add from a file. Opened from the About screen and from the Journal's DM fold (host member `yourStories`).
+- The form, top to bottom: title (60); three or four clues, each "a letter" (what lies there 40, what anybody sees 140, what it says 160) or "a person" (who it is 20, what anybody sees 140 or empty, what they say 160); the villain's name (40); where it can be found (places as chips, none = anywhere); the end (160); thanks (160, may be empty: nobody says it); "Only when I pick it". "Start from one of ours" copies a built-in one, the first way of each clue.
+- Kept in `mostlydoomed.stories` as templates, checked on reading (`src/map/ownstories.js`); a clue has one way of telling, or more when a file has them (the form shows each). A bad one is left out and never reaches the draw.
+- `makeStory` gets them as a second list. They join the draw unless "Only when I pick it", at every table, as own monsters do.
+- In the DM fold a picker: Any, then own ones, then ours. The fold is there with no story going too ("Start a story").
+- A story in play is a copy: changing or deleting the template does not touch it. What is said in thanks is kept on the DM's device by story id (`owe`) and goes to the next DM with the rest.

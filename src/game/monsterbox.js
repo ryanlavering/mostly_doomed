@@ -1,7 +1,7 @@
 // "Your monsters" (MD-27): make, copy, change and delete monsters on the phone, without writing a file. The numbers and checks: src/monsters.js.
 // A screen of its own over whatever asked for it (About, or the map editor's "Make a monster"), so a redraw of the table leaves it alone.
 import { el, button } from './icons.js';
-import { css } from './css.js';
+import { openBox, note, label, grid, tick, errSlot, showErrors, toFirstError, draftStore, saveFile } from './boxui.js';
 import { normalizePack, loadUserPacks, PACK_LIMITS } from '../packs.js';
 import { BUILTIN_PACKS, makePacks } from '../packref.js';
 import { monsterInfo } from '../hooks.js';
@@ -15,32 +15,16 @@ const others = () => [...BUILTIN_PACKS, ...loadUserPacks(localStorage).filter(p 
 const taken = except => [...others().map(x => x.m.name), ...M.loadOwn(localStorage).map(m => m.name).filter(n => n !== except)];
 const oneLine = m => `CR ${m.cr || '0'} · AC ${m.ac} · ${m.hp} HP`;
 
-/* drafts: what was typed and not saved, one per monster being made or changed; it outlives a reload */
-const KEY = M.DRAFT_KEY, MOST = 10;
-const drafts = () => { try { const l = JSON.parse(localStorage.getItem(KEY) || '[]'); return Array.isArray(l) ? l.filter(d => d && d.id && d.form && Array.isArray(d.form.attacks) && d.form.speed && d.form.abilities) : []; } catch { return []; } };
-const keepDrafts = l => { try { if (l.length) localStorage.setItem(KEY, JSON.stringify(l.slice(-MOST))); else localStorage.removeItem(KEY); } catch {} };
-const putDraft = d => keepDrafts([...drafts().filter(x => x.id !== d.id), d]);
-const dropDraft = id => keepDrafts(drafts().filter(x => x.id !== id));
+const DRAFTS = draftStore(M.DRAFT_KEY, f => Array.isArray(f.attacks) && f.speed && f.abilities);
+const drafts = DRAFTS.all, putDraft = DRAFTS.put, dropDraft = DRAFTS.drop;
 
-let open = null;   // one screen at a time
 /** Show the screen. `pick`: somebody wants a monster to use; resolves with its name, or null when the screen is just closed. */
 export function openMonsters({ pick = false } = {}) {
-  if (open) open(null);
-  css(new URL('./monsterbox.css', import.meta.url));
-  return new Promise(resolve => {
-    const was = document.activeElement, root = el('div', 'monbox'), head = el('div', 'monhead'), body = el('div', 'monbody'), title = el('b');
-    let back = () => done(null), said = null;   // said: {text, undo} shown once on the next draw of the list
-    const done = name => { open = null; root.remove(); if (was && was.isConnected) was.focus(); resolve(name); };
-    open = done;
-    const backBtn = button('', '‹ Back', () => back()); head.append(backBtn, title); root.append(head, body);
-    root.setAttribute('role', 'dialog'); root.setAttribute('aria-label', 'Your monsters'); root.onkeydown = e => { e.stopPropagation(); if (e.key === 'Escape') back(); };
-    document.body.append(root);
-
-    const note = (text, undo) => { const p = el('div', 'monsaid'); p.setAttribute('role', 'status'); p.append(el('span', '', text)); if (undo) p.append(button('', 'Undo', undo)); return p; };
-    const label = (text, ...kids) => { const l = el('label'); l.append(el('span', '', text), ...kids); return l; };
+  return openBox('Your monsters', ({ body, title, done, back }) => {
+    let said = null;   // said: {text, undo} shown once on the next draw of the list
 
     function list() {
-      back = () => done(null); title.textContent = 'Your monsters';
+      back(); title.textContent = 'Your monsters';
       const own = M.loadOwn(localStorage), top = el('div', 'monrow');
       top.append(button('gold', 'New monster', () => edit({ id: 'd' + Date.now(), editing: null, base: null, credit: '', form: M.blankForm() })));
       const from = el('select'); from.append(new Option('Copy a monster…', ''));
@@ -81,8 +65,7 @@ export function openMonsters({ pick = false } = {}) {
       return s.error || (s.added.length ? `Added: ${s.added.join(', ')}.` : 'Those are here already.');
     };
     function save() {
-      const a = document.createElement('a'), url = URL.createObjectURL(new Blob([JSON.stringify(M.ownPack(M.loadOwn(localStorage), M.ownCredit(localStorage)), null, 1)], { type: 'application/json' }));
-      a.href = url; a.download = `mostly-doomed-monsters-${new Date().toISOString().slice(0, 10)}.json`; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 10000);
+      saveFile('mostly-doomed-monsters', M.ownPack(M.loadOwn(localStorage), M.ownCredit(localStorage)));
     }
     const formFor = m => { let r = []; try { r = monsterInfo(m, makePacks({ ops: () => null }).packRef()).attacks; } catch {} return M.formOf(m, r); };
     function copy(m, pack) {
@@ -92,22 +75,17 @@ export function openMonsters({ pick = false } = {}) {
 
     /* the form. Typing changes d.form in place; only what changes the form's shape draws it anew */
     function edit(d) {
-      back = list; title.textContent = d.editing ? `Edit ${d.editing}` : 'New monster';
+      back(list); title.textContent = d.editing ? `Edit ${d.editing}` : 'New monster';
       let tried = false, undo = null;   // undo: {text, form}, the last thing that was written over or taken out
       const f = () => d.form, keep = () => { putDraft(d); if (tried) show(check()); };
       const check = () => M.recordOf(f(), { taken: taken(d.editing), base: d.base });
-      const errs = () => [...body.querySelectorAll('[data-err]')];
-      const show = r => {
-        for (const e of errs()) { const t = r.errors[e.dataset.err] || ''; e.textContent = t; e.hidden = !t; const c = e.parentElement.querySelector('input,select,textarea'); if (c) c.setAttribute('aria-invalid', String(!!t)); }
-      };
-      const err = k => { const s = el('small', 'err'); s.dataset.err = k; s.hidden = true; return s; };
+      const show = r => showErrors(body, r.errors), err = errSlot;
       const input = (key, text, obj, prop, { numbers = false, max = 40, hint = '' } = {}) => {
         const i = el('input'); i.type = 'text'; i.value = obj[prop] ?? ''; i.maxLength = max; i.dataset.f = key; i.autocomplete = 'off'; if (numbers) i.inputMode = 'numeric'; if (hint) i.placeholder = hint;
         i.oninput = () => { obj[prop] = i.value; keep(); }; return label(text, i, err(key));
       };
       const select = (key, text, value, options, set) => { const s = el('select'); s.dataset.f = key; for (const [v, t] of options) s.append(new Option(t, v)); s.value = value; s.onchange = () => { set(s.value); keep(); }; return label(text, s, err(key)); };
-      const check_ = (text, on, set) => { const i = el('input'); i.type = 'checkbox'; i.checked = on; i.onchange = () => { set(i.checked); keep(); }; const l = el('label', 'tick'); l.append(i, el('span', '', text)); return l; };
-      const grid = (cls, ...kids) => { const g = el('div', cls); g.append(...kids); return g; };
+      const check_ = (text, on, set) => tick(text, on, v => { set(v); keep(); });
       const change = (text, fn) => { undo = { text, form: structuredClone(d.form) }; fn(); putDraft(d); draw(); };
       const dmg = (value, extra) => [['', 'No type'], ...M.DAMAGE.map(x => [x, cap(x)]), ...(extra && !M.DAMAGE.includes(extra) ? [[extra, cap(extra)]] : [])];
 
@@ -153,7 +131,7 @@ export function openMonsters({ pick = false } = {}) {
       }
       function commit() {
         const r = check(); tried = true; show(r);
-        if (!r.monster) { const first = errs().find(e => !e.hidden); if (first) { const det = first.closest('details'); if (det) det.open = true; first.parentElement.scrollIntoView({ block: 'center' }); const c = first.parentElement.querySelector('input,select'); if (c) c.focus(); } return; }
+        if (!r.monster) return toFirstError(body);
         const now = M.loadOwn(localStorage), at = now.findIndex(m => m.name === d.editing); if (at >= 0) now[at] = r.monster; else now.push(r.monster);
         const s = M.storeOwn(localStorage, now, d.credit);
         if (s.error) { undo = null; body.querySelector('.monacts').before(note(s.error)); return; }
@@ -163,6 +141,6 @@ export function openMonsters({ pick = false } = {}) {
       }
       body.scrollTop = 0; draw();
     }
-    list(); backBtn.focus();
+    list();
   });
 }

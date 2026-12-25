@@ -1,10 +1,10 @@
 ---
 id: MD-63
 title: 'Write your own story: clues, villain and end, on the phone'
-status: To Do
+status: Needs Review
 assignee: []
 created_date: '2026-12-25T08:54:00Z'
-updated_date: '2026-12-25T09:05:00Z'
+updated_date: '2026-12-25T11:24:00Z'
 labels:
   - story
 dependencies: []
@@ -20,5 +20,5 @@ Like 'Your monsters' (MD-27, src/game/monsterbox.js): make, copy, change, delete
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-Plan: docs/design/stories.md, 'Your own story'. Ready to build.
+Built on branch md-63: Your stories screen (About and Journal DM fold), picker, own stories in the draw. Tests: tests/stories-own.spec.mjs. See docs/design/stories.md, 'Your own story'.
 <!-- SECTION:NOTES:END -->

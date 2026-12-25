@@ -3,6 +3,7 @@
    A variant: ['note', what lies there, what anybody sees, what it says] or ['who', a trade, what they say]. All of it but the title is for the DM's device alone until it is found. */
 import { spotsFor } from './features.js';
 import { person } from './people.js';
+import { PLACES } from './scenetables.js';
 
 const UNDER = ['crypt', 'cellar', 'sewer', 'cave', 'mine'], ROOF = ['tavern', 'cellar', 'upper-floor', 'warehouse', 'ruined-keep'], WET = ['coast', 'swamp', 'sewer', 'cave'], WILD = ['forest', 'desert', 'ruined-keep', 'mine', 'cave'];
 export const STORIES = [
@@ -64,21 +65,22 @@ export const STORIES = [
     ], end: 'The rope is cut. The moon goes up like a cork, and the wolves give it a standing ovation.', thanks: 'I saw it go up again, right on time! I have written it down, and they gave me my job back. This is from all of us.' },
 ];
 const str = (v, n) => typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, n) : '', any = (rng, l) => l[Math.floor(rng() * l.length)];
-/** A story ready to be told: {id, tpl, title, foe, lair, clues: [{how: 'note' | 'who', name, look, text}], end}. `had`: the templates told already; `newName()`: a name for a person. */
-export function makeStory(rng = Math.random, { had = [], newName = () => 'A stranger' } = {}) {
-  const left = STORIES.filter(s => !had.includes(s.id)), s = any(rng, left.length ? left : STORIES.filter(x => x.id !== had.at(-1))), names = new Set();
+/** A story ready to be told: {id, tpl, title, foe, lair, clues: [{how: 'note' | 'who', name, look, text}], end, thanks}. `had`: the templates told already; `newName()`: a name for a person;
+    `own`: the player's templates (ownstories.js), drawn with ours unless `only`; `pick`: the id of the one wanted. */
+export function makeStory(rng = Math.random, { had = [], newName = () => 'A stranger', own = [], pick = '' } = {}) {
+  const pool = [...STORIES, ...own.filter(x => !x.only)], left = pool.filter(s => !had.includes(s.id)), s = [...STORIES, ...own].find(x => x.id === pick) || any(rng, left.length ? left : pool.filter(x => x.id !== had.at(-1))), names = new Set();
   const name = () => { let n = 'A stranger'; for (let i = 0; i < 5; i++) { n = str(newName(), 18) || n; if (!names.has(n)) break; } names.add(n); return n; };
   const clues = s.clues.map(l => { const v = any(rng, l); if (v[0] === 'note') return { how: 'note', name: v[1], look: v[2], text: v[3] };
-    const p = person(rng, { name: 'x' }), look = p.about.slice(p.about.indexOf(': ') + 2); return { how: 'who', name: `${name()}, ${v[1]}`.slice(0, 40), look: look.charAt(0).toUpperCase() + look.slice(1), text: v[2] }; });
-  return { id: Math.floor(rng() * 36 ** 6).toString(36).padStart(6, '0'), tpl: s.id, title: s.title, foe: s.foe, lair: [...s.lair], clues, end: s.end };
+    const p = person(rng, { name: 'x' }), seen = v[3] || p.about.slice(p.about.indexOf(': ') + 2); return { how: 'who', name: `${name()}, ${v[1]}`.slice(0, 40), look: seen.charAt(0).toUpperCase() + seen.slice(1), text: v[2] }; });
+  return { id: Math.floor(rng() * 36 ** 6).toString(36).padStart(6, '0'), tpl: s.id, title: s.title, foe: s.foe, lair: s.lair.length ? [...s.lair] : PLACES.map(p => p.id), clues, end: s.end, thanks: s.thanks || '' };
 }
 /** One that was stored or handed over, checked; null when it is none. */
 export function cleanStory(j) {
   if (!j || typeof j !== 'object' || !/^\w{1,12}$/.test(j.id) || !str(j.title, 60) || !str(j.foe, 40) || !Array.isArray(j.clues)) return null;
   const clues = j.clues.slice(0, 8).map(c => c && str(c.name, 40) && str(c.text, 160) ? { how: c.how === 'who' ? 'who' : 'note', name: str(c.name, 40), look: str(c.look, 140), text: str(c.text, 160) } : null);
-  return clues.length && clues.every(Boolean) ? { id: j.id, tpl: str(j.tpl, 20), title: str(j.title, 60), foe: str(j.foe, 40), lair: (Array.isArray(j.lair) ? j.lair : []).filter(x => typeof x === 'string').slice(0, 14), clues, end: str(j.end, 160) } : null;
+  return clues.length && clues.every(Boolean) ? { id: j.id, tpl: str(j.tpl, 20), title: str(j.title, 60), foe: str(j.foe, 40), lair: (Array.isArray(j.lair) ? j.lair : []).filter(x => typeof x === 'string').slice(0, 14), clues, end: str(j.end, 160), thanks: str(j.thanks, 160) } : null;
 }
-/** What they say who are met again after the end of the story called `title`; '' for one that is not from here. */
+/** What they say who are met again after the end of our story called `title`; '' for one that is not ours. Only for a story begun before the DM's record kept the words (story.js, `owe`). */
 export const thanksFor = title => (STORIES.find(s => s.title === title) || {}).thanks || '';
 const apart = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 /** The clue as a feature for the DM's record of the map `m`, not beside the way in; null when there is no room. `loot`: what they hand over with it. */

@@ -36,3 +36,6 @@
 .monbox .monsaid span{flex:1;min-width:0}
 .monbox .monacts{position:sticky;bottom:-24px;display:flex;gap:8px;padding:10px 0;margin-bottom:-14px;background:var(--bg)}
 .monbox .monacts>*{flex:1}
+/* "Your stories" (MD-63): the count under a text */
+.monbox .count{align-self:flex-end;font-size:14px;color:var(--dim)}
+.monbox textarea.tall{padding:8px 10px;line-height:1.35}
