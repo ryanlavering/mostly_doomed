@@ -17,6 +17,7 @@ import { healNow, rollDice, entryOf } from './botrun.js';
 import { askCheck } from './triespane.js';
 import { askFirst, offWhy } from './allowpane.js';
 import { toughNow, toughBelow, toughMode } from './tough.js';
+import { folkFor } from '../map/traders.js';
 import { bossNow, bossLaid, tickBoss } from './boss.js';
 import { featuresFor } from '../map/features.js';
 import { person, secretOf } from '../map/people.js';
@@ -82,6 +83,11 @@ export function populate(t, g, pd, rng = Math.random, scene = null, moved = fals
   const start = fits(map, mid.x, mid.y, 1) ? mid : (({ x, y }) => ({ x, y }))(g.pos[party[0]]);   // the middle of a party spread round a corner can be a wall
   { const rows0 = (pd.bag.init && pd.bag.init.rows) || []; if (gone.length && pd.bag.init) pd.bag.init.rows = rows0.filter(r => !gone.some(n => r.name === n)); }
   const taken = Object.values(g.pos), top = Math.max(...lv) + 1, near = n => poolFor(pd.monsterPool(), entryFor('place', scene).id, m => xpOf(m.cr) >= 25 && crNum(m.cr) <= n), full = Object.values(g.cards).filter(c => !c.away && c.card.hp).map(c => c.card.hp.max);
+  const stop = scene && !moved && entryFor('trouble', scene).id === 'welcome';   // MD-32: a stop: people, some of them traders, and nobody to fight
+  if (stop) {
+    const place = entryFor('place', scene).id, folk = folkFor({ map: real || map, place, rng, taken: Object.values(g.pos), near: start, stock: k => pd.stock ? pd.stock(k, Math.round(lv.reduce((a, b) => a + b, 0) / lv.length), rng, g.rules) : [], newName: () => pd.newName ? pd.newName(rng, Object.values(g.cards).map(c => c.card.name)).split(' ')[0] : 'A stranger' });
+    hideInScene(t, { feats: folk }); setSight(true); darken(t); return `Nobody to fight here. About: ${folk.map(f => f.name).join('; ')}.`;
+  }
   const boss = scene && !moved && bossNow(t, g, pd, budgetOf(lv) * tough / lv.length) ? pickBoss(near(top + 1), lv, rng, { avoid: recent, share: tough, hp: full.length ? full.reduce((a, b) => a + b, 0) / full.length : 0 }) : [];   // MD-60
   const laid = scene && layScene(map, start, near(top), lv, rng, entryFor('trouble', scene).id, { taken, avoid: recent, tough: tough, boss });
   const picks = laid ? laid.picks : pickMonsters(pd.monsterPool().filter(landBound), lv, rng, { avoid: recent, share: tough });

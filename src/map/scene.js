@@ -129,6 +129,7 @@ export function entrySpots(map, keys, taken = []) {
 export function layScene(map, start, pool, levels, rng, trouble, {taken = [], avoid = [], tough = TOUGH.hard, boss = null} = {}) {
   const sizeOf = m => ({sz: CELLS[m.size] || 1}), opt = {avoid, share: tough}, reward = rewardSpot(map, start, taken), busy = reward ? [...taken, reward] : [...taken];
   const lay = (picks, o) => { const at = place(map, picks.map(sizeOf), start, rng, {taken: busy, together: true, ...o}); picks.forEach((p, i) => { if (!at[i]) at[i] = place(map, [sizeOf(p)], start, rng, {taken: busy.concat(at.filter(Boolean)), minFar: 3})[0]; if (at[i]) busy.push({...at[i], ...sizeOf(p)}); }); return at; };   // no room where they belong: anywhere away from the party
+  if (trouble === 'welcome') return {picks: [], spots: [], reward: null, npc: null};   // MD-32: only people (traders.js)
   let npc = null; const spot = o => { const p = place(map, [{}], start, rng, {taken: busy, ...o})[0] || place(map, [{}], start, rng, {taken: busy, minFar: 2})[0]; if (p) busy.push(p); return p; };
   if (trouble === 'captive') npc = spot({minFar: 9}); if (trouble === 'wounded') { npc = spot({minFar: 2, maxFar: 5}); if (npc) npc = {...npc, hurt: true}; }
   if (boss && boss.length) return {picks: boss, spots: lay(boss, reward ? {near: reward} : {minFar: 10}), reward, npc};   // MD-60: it guards the prize, whatever else goes on

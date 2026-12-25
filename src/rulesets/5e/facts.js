@@ -1,4 +1,5 @@
 // D&D 5e's answers for cards and the sheet head. Every number comes from the rules' own functions.
+import { stockOf, BED } from './wares.js';
 import { powersOf } from './powers.js';
 import { nerveOf, heedOf } from './nerve.js';
 import { settle } from './settle.js';
@@ -93,4 +94,4 @@ function head(c, ref) {
     advice: advice(c, ref),
   };
 }
-export default { powers: powersOf, nerve: nerveOf, heed: heedOf, settle, known: true, dead: c => deathOf(c).dead, facts, card, publicCard, head };
+export default { stock: stockOf, bed: BED, powers: powersOf, nerve: nerveOf, heed: heedOf, settle, known: true, dead: c => deathOf(c).dead, facts, card, publicCard, head };

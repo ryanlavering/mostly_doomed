@@ -21,7 +21,7 @@ test('@quick a boss: one big foe and small helpers, in every place, within the d
 });
 test('@quick the boss guards the prize, whatever the trouble, and the prize is a better one', () => {
   const map = sampleMap(SAMPLES[0]), start = { x: SAMPLES[0].start[0], y: SAMPLES[0].start[1] }, boss = pickBoss(S.poolFor(pool, 'cave', m => crNum(m.cr) <= 4), [2, 2, 2], mulberry32(3), { share: 1.5 });
-  for (const t of S.TROUBLES) { const l = layScene(map, start, pool, [2, 2, 2], mulberry32(4), t.id, { taken: [start], boss }), d = Math.max(Math.abs(l.spots[0].x - l.reward.x), Math.abs(l.spots[0].y - l.reward.y)); expect(l.picks, t.id).toBe(boss); expect(d, t.id).toBeLessThanOrEqual(7); }
+  for (const t of S.TROUBLES.filter(x => x.id !== 'welcome')) { const l = layScene(map, start, pool, [2, 2, 2], mulberry32(4), t.id, { taken: [start], boss }), d = Math.max(Math.abs(l.spots[0].x - l.reward.x), Math.abs(l.spots[0].y - l.reward.y)); expect(l.picks, t.id).toBe(boss); expect(d, t.id).toBeLessThanOrEqual(7); }
   expect(prizeOf('coins', { levels: [1], more: true })).toBe('a pouch of 60 gp'); expect(prizeOf('potion', { more: true })).toBe('2 potions of healing'); expect(prizeOf('dagger', { levels: [1], more: true })).toBe('a +1 dagger'); expect(prizeOf('dagger', { levels: [1] })).toBe('a silvered dagger');
 });
 test('@quick a boss is due when half the living are one fight from a level, once per level', () => {
