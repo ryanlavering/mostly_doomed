@@ -1,5 +1,6 @@
 /* MD-35: carrying out the lines of chain.js in Manual, with the functions the automations call. Nothing here has rules of its own, and every op refuses a second time, so nothing lands twice. */
 import { chainOf, isOpen } from './chain.js';
+import { rulesetOfTable } from '../rulesets/table.js';
 import { host } from './host.js';
 import { hpOf } from './hppane.js';
 import { isAlly } from './npc.js';
@@ -56,7 +57,7 @@ export async function applyLine(t, id, n) {
   else if (l.kind === 'hit') done = hit(t, ...id.slice(4).split('|'));
   else if (l.kind === 'save') {
     const [areaId, k] = id.slice(5).split('|'), x = (g.tpl || []).find(y => y.id === areaId); if (!x) return false;
-    if (n !== undefined) done = t.submit('g/tplsave', { id: x.id, key: k, ok: n >= x.dc, n });
+    if (n !== undefined) done = t.submit('g/tplsave', { id: x.id, key: k, ok: rulesetOfTable(g).check.meets(n, x.dc), n });
     else {
       let r = null; try { r = l.local || isMonsterKey(k) || isAlly(k) ? await rollSaveFor(g, pd, x, k) : null; } catch (e) { console.warn('save', e); }
       const now = (t.view().game.tpl || []).find(y => y.id === areaId); if (!now || now.saves[k] !== undefined) return false;

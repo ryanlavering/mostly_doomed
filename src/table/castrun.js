@@ -2,6 +2,7 @@
    a person rolls their own (the card asks as before) and a bot's device rolls the bot's. g.tpl[i].done (g/tplhit) says who has had it, so it lands once, also after a reload or a hand-over.
    The saves, the damage after resistance and the log lines here are the ones the card's own buttons use (tablepane.js, spellpane.js): there is no second rules path. */
 import { allySave, isAlly } from './npc.js';
+import { rulesetOfTable } from '../rulesets/table.js';
 import { dodgesSave } from './stance.js';
 import { botKey, entryOf, rollDice } from './botrun.js';
 import { changeHp } from './hppane.js';
@@ -29,18 +30,18 @@ export function dmCast(t, d) { undoPoint(t, 'spell', d.spell, d.by || null); cas
 /** One target's save against the template: an ally's from its own numbers, else the app's. */
 export async function rollSaveFor(g, pd, x, k) {
   const r = await plainSave(g, pd, x, k), n = r && r.ok && Number.isInteger(r.total) ? spellDie(g, k) : 0;   // MD-50: Bless and Bane on whoever has no sheet
-  return n ? { ...r, total: r.total + n, pass: x.dc ? r.total + n >= x.dc : r.pass } : r;
+  return n ? { ...r, total: r.total + n, pass: x.dc ? rulesetOfTable(g).check.meets(r.total + n, x.dc) : r.pass } : r;
 }
 async function plainSave(g, pd, x, k) {
   const nm = k.slice(2), how = dodgesSave(g, k, x.save) ? { adv: true, why: 'dodging' } : {};
-  if (isAlly(k) && x.dc) return allySave((g.npcs || {})[k], x.dc, !!how.adv);
+  if (isAlly(k) && x.dc) return allySave((g.npcs || {})[k], x.dc, !!how.adv, Math.random, g);
   let r = await pd.rollSave(nm, x.save, { dc: x.dc, ...how });
   if (r && !r.ok && k[0] === 'm' && /\s+\d+$/.test(nm)) r = await pd.rollSave(nm.replace(/\s+\d+$/, ''), x.save, { dc: x.dc, ...how });   // pack copies are "Goblin 1", "Goblin 2": roll as the base monster (run 6 P2)
   return r;
 }
 /** What one creature takes from template `x` with `all` damage: told in the log, then applied. Returns the words for the event list. DM's device. */
 export function applyHit(t, g, x, k, all, pd) {
-  const saved = !!x.save && x.saves[k] === true; let n = x.dmg ? takes(x, all, saved) : undefined, why = '';
+  const saved = !!x.save && x.saves[k] === true; let n = x.dmg ? takes(x, all, saved, g) : undefined, why = '';
   if (n && pd && pd.damageFor && k[0] !== 'n') { const r = pd.damageFor(k[0] === 'm' ? { monster: k.slice(2).replace(/\s+\d+$/, '') } : soakOf(g, k), n, x.type, {}); if (r) { n = r.applied; why = r.why ? ` (${r.why})` : ''; } }
   const words = `${nameOf(g, k)}${saved ? ' saves' : x.save && x.auto ? ' fails' : ''}${n === undefined ? '' : `${x.auto ? ', ' : ' '}${n}`}${why}`;
   t.submit('g/elog', { text: x.auto ? `${x.spell}: ${words}.`.slice(0, 240) : '', ev: { k: saved ? 'save' : 'burn', ...(x.by ? { a: x.by } : {}), t: k, ...(n === undefined ? {} : { n }), d: (x.rolls || {})[k], ...(saved && n ? { w: 'half' } : !saved && x.save ? { w: 'failed' } : {}), x: x.dmg ? `${x.spell}: ${all} ${x.type}${why}` : x.spell } });   // told before it falls (PD-459)
@@ -72,7 +73,7 @@ export function tickCast(t, g, me, isDM, pd, hidden = () => []) {
       if (byHand) continue;
       if (x.saves[k] !== undefined || !mine || busy.has(tag) || failed.has(tag) || (!pd.rollSave && !isAlly(k))) continue;
       busy.add(tag);
-      const no = e => { if (e) console.warn('area save', e); if (playsItself(t)) { const now = cur(x.id), n = rollDice('1d20'); if (now && now.saves[k] === undefined) t.submit('g/tplsave', { id: x.id, key: k, ok: n >= x.dc, n }); return; } failed.add(tag); t.emit('state'); };   // Full auto asks nobody: a plain d20   // the card stays: Saved or Failed by hand
+      const no = e => { if (e) console.warn('area save', e); if (playsItself(t)) { const now = cur(x.id), n = rollDice('1d20'); if (now && now.saves[k] === undefined) t.submit('g/tplsave', { id: x.id, key: k, ok: rulesetOfTable(g).check.meets(n, x.dc), n }); return; } failed.add(tag); t.emit('state'); };   // Full auto asks nobody: a plain d20   // the card stays: Saved or Failed by hand
       Promise.resolve().then(() => rollSaveFor(t.view().game, pd, x, k)).then(r0 => {
         const now = cur(x.id); if (!now || now.saves[k] !== undefined) return;
         const r = boostSave(t, k, r0, x.dc);

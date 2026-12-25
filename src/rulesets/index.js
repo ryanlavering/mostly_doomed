@@ -13,9 +13,13 @@
 //   shopping(c, trader, h)   optional: the next deal a bot makes there, or null (5e/shopping.js)
 //   head(c, packRef)     the sheet: {down, facts, progress, attacks: [{name, hit: {key, text}, dmg: {key, text} | null}], abilities: [{id, label, value}], advice: {armor, other}}
 // progress is {value, label, text, ready, dom} or null. down is '' or the words for someone at 0 HP.
+// At the table (table.js, by the table's g.rules: rulesetOfTable(g), or UNKNOWN_TABLE) a rule set also answers, in pure modules:
+//   check                attacks, saves and checks: hits(total, ac, nat20, nat1), attackDie, natural, critDice, closeCrit, meets(total, dc), save, autoFails, takes (5e/check.js)
 import { SHEETS } from '../characters.js';
 import five from './5e/facts.js';
 import toy from './toy/facts.js';
+
+export { rulesetOfTable, TABLE_RULES, UNKNOWN_TABLE } from './table.js';
 
 export const RULESETS = { '5e': five, toy };
 /** A rule set this version does not know: the character is shown by name and HP, and never changed. */

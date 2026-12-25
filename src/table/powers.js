@@ -3,6 +3,7 @@
 import { gap, clear } from './range.js';
 import { deadTag } from './dead.js';
 import { tell } from './events.js';
+import { rulesetOfTable } from '../rulesets/table.js';
 
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v), side = k => k[0] === 'm';
 export const out = (g, k) => !!((g.enc && g.enc.down && g.enc.down[k]) || (g.dying && g.dying[k]));
@@ -96,7 +97,7 @@ export function boost(t, key, need, rng = Math.random) {
 /** The same for a save that was rolled: {ok, pass, total}. */
 export function boostSave(t, key, r, dc) {
   if (!r || !r.ok || r.pass !== false || !Number.isInteger(dc) || !Number.isInteger(r.total)) return r;
-  const n = boost(t, key, dc - r.total); return n ? {...r, total: r.total + n, pass: r.total + n >= dc} : r;
+  const n = boost(t, key, dc - r.total); return n ? {...r, total: r.total + n, pass: rulesetOfTable(t.view().game).check.meets(r.total + n, dc)} : r;
 }
 const raged = new Set();   // rages this device has seen
 /** Every tick: a rage ends with the fight, or when its owner falls; the sheet follows on the device that holds it. */

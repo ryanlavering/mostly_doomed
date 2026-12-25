@@ -5,6 +5,7 @@
    enc.join = [{key, total}]: joined with a higher roll than the creature now acting, so they act from the next round on (the order is never shifted under a running turn). */
 import { lieProne } from './stance.js';
 import { tell } from './events.js';
+import { rulesetOfTable } from '../rulesets/table.js';
 
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
 const say = (g, text, ev) => tell(g, text, ev);   // PD-459
@@ -13,10 +14,7 @@ export const plainName = label => String(label || 'Captive').replace(/\s*\(.*\)$
 export const NPC = {fighter: {hp: 9, ac: 11, mod: 1, atk: {key: 'n0', label: 'Club', type: 'bludgeoning', how: {weapon: true}, reach: 5, bonus: 3, dmg: '1d6+1'}}, commoner: {hp: 4, ac: 10, mod: 0, atk: {key: 'n0', label: 'Improvised weapon', type: 'bludgeoning', how: {weapon: true}, reach: 5, bonus: 2, dmg: '1d4'}}};
 export const statsOf = n => n && n.fights ? NPC.fighter : NPC.commoner;
 /** A freed ally's saving throw: d20 and its one modifier, the better of two when it dodges (run 13: the DM's Roll button knew only characters and monsters). */
-export function allySave(n, dc, adv = false, rng = Math.random) {
-  const d20 = () => 1 + Math.floor(rng() * 20), die = adv ? Math.max(d20(), d20()) : d20(), total = die + ((n || {}).mod || 0);
-  return {ok: true, die, total, pass: total >= dc};
-}
+export const allySave = (n, dc, adv = false, rng = Math.random, g = null) => rulesetOfTable(g).check.save((n || {}).mod || 0, dc, adv, rng);
 /** How a captive is found (owner, 2026-12-22): full of life in a cell, bloodied and bound, barely breathing at 1 HP, or unconscious and dying, with death saves to make. [id, words, HP of its maximum]. */
 export const FOUND_AS = [['well', 'bound', m => m], ['hurt', 'bloodied, bound', m => Math.max(1, Math.floor(m / 2))], ['barely', 'barely breathing', () => 1], ['dying', 'unconscious', () => 0]];
 const DS = {s: 0, f: 0, st: 'dying'};

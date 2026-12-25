@@ -6,6 +6,7 @@ import { reduceWorld } from './worldstate.js';   // MD-30
 import { reduceStory } from './story.js';   // MD-33
 import { reduceClock, runClock, cleanClock } from './clock.js';
 import { DEFAULT_RULES } from '../characters.js';
+import { rulesetOfTable } from '../rulesets/table.js';
 import {noteStep, reduceUnstep} from './unstep.js';
 import { reducePause } from './pause.js';
 import { decode, seen } from '../map/grid.js';
@@ -220,7 +221,7 @@ export const game = {
       case 'g/checkres': {   // the character's player (or bot) reports the total; pass or fail is worked out here, from the DM's DC
         const x = g.exams.find(q => q.id === d.id), total = d.total;
         if (!x || x.st !== 'roll' || !Number.isInteger(total) || total < -5 || total > 60 || !(a === dm || owns(g, a, x.key))) return g;
-        const pass = total >= x.dc, die = Number.isInteger(d.d20) && d.d20 >= 1 && d.d20 <= 20 && total - d.d20 === d.bonus, who = (Object.values(g.cards).find(c => c.card.cid === x.key.slice(2)) || {card: {}}).card.name || '?', mod = die && d.bonus ? (d.bonus > 0 ? '+' : '') + d.bonus : '';
+        const pass = rulesetOfTable(g).check.meets(total, x.dc), die = Number.isInteger(d.d20) && d.d20 >= 1 && d.d20 <= 20 && total - d.d20 === d.bonus, who = (Object.values(g.cards).find(c => c.card.cid === x.key.slice(2)) || {card: {}}).card.name || '?', mod = die && d.bonus ? (d.bonus > 0 ? '+' : '') + d.bonus : '';
         const line = {id: a + ':' + op.s, a, label: `${who} · ${x.skill[0].toUpperCase() + x.skill.slice(1)}`.slice(0, 60), notation: '1d20' + mod, faces: die ? [d.d20] : [], total, detail: die ? `1d20: ${d.d20}${mod ? '  ·  ' + mod : ''}` : '', notes: [], at: 0};   // a check is a roll like any other: the table sees the die and the modifier (run 7, verdict 010)
         return tell({...g, feed: [...g.feed, line].slice(-FEED_MAX), exams: g.exams.map(q => q === x ? {...q, st: pass ? 'pass' : 'fail', total} : q), loot: pass ? g.loot.map(l => l.id === x.item ? {...l, known: true} : l) : g.loot}, null, {k: 'check', a: x.key, n: total >= 0 ? total : undefined, w: `${x.skill[0].toUpperCase() + x.skill.slice(1)} check: ${pass ? 'success' : 'failure'}`, x: line.detail});
       }
@@ -413,7 +414,7 @@ export const game = {
         const ex = cleanSpell(d, g, a === dm ? 'dm' : ''), e = {id: a + ':' + op.s, a, by, ...t, ...ex, spell: String(d.spell || '').slice(0, 40), save, dc, hits: ex.on ? [ex.on] : (boom && boom.hits ? boom.hits.filter(k => g.pos[k]) : targets(t, g.pos)).filter(k => !(k[0] === 'm' && g.enc && g.enc.down && g.enc.down[k])), saves: {}};
         if (a === dm && typeof d.burst === 'string' && d.burst) e.burst = d.burst.slice(0, 40);
         if (d.auto === true) { e.auto = true; if (e.dmg && Number.isInteger(d.n) && d.n >= 0 && d.n <= 999) e.n = d.n; }   // PD-465: resolves itself; the caster's damage roll comes with it
-        if (save === 'str' || save === 'dex') for (const k of e.hits) if ((g.dying && g.dying[k]) || (g.enc && g.enc.down && g.enc.down[k]) || failsSave(g, k)) e.saves[k] = false;   // the unconscious fail Strength and Dexterity saves (SRD)
+        if (rulesetOfTable(g).check.autoFails(save)) for (const k of e.hits) if ((g.dying && g.dying[k]) || (g.enc && g.enc.down && g.enc.down[k]) || failsSave(g, k)) e.saves[k] = false;   // the unconscious fail Strength and Dexterity saves (SRD)
         let laid = {...(e.ends ? saveLaid(g, e.on, e.cond) : g), ...(boom ? {enc: {...g.enc, burst: g.enc.burst.map(b => b === boom ? {...b, laid: true} : b)}} : {}), tpl: [...g.tpl, e].slice(-10)};
         if (e.auto && e.n !== undefined) laid = tell(laid, `${e.spell}: ${e.n} ${e.type} damage rolled (${e.dmg}).`, {k: 'roll', ...(by ? {a: by} : {}), n: e.n, w: `${e.spell} damage`, x: `${e.dmg} ${e.type}`});
         return e.on && e.saves[e.on] === false && (e.cond || e.prone) ? afterSave(laid, e.on, e, false, undefined) : laid;   // failed already: what comes with it does too
