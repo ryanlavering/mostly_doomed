@@ -1,7 +1,8 @@
 /* MD-18: the device side of standing in for a DM who has dropped out (standin.js has the rules).
    Nothing hidden is ever sent ahead: the stand-in starts from what everybody knows (the published map, the tracker as "Rebuild from table" makes it, seats rebuilt from their public cards).
-   Kept on the device: md.table.standin.<room>.<me> = {id, for, moved} while this device stands in; md.table.away.<room>.<me> = {from} after its DM took the table back, until the stand-in's answer is in. */
-import { standInOf, openedSince, trackerSince } from './standin.js';
+   Kept on the device: md.table.standin.<room>.<me> = {id, for, moved, watch} while this device stands in; md.table.away.<room>.<me> = {from, moved, map, at} after its DM took the table back, until the stand-in's answer is in.
+   Monsters (MD-66): the stand-in's device makes its own HP and AC (standin.js fillRows) and notes the damage done on its watch, which goes home with that answer. */
+import { standInOf, openedSince, trackerSince, fillRows, startWatch, noteWatch, reportOf, homeRows } from './standin.js';
 import { rebuildTracker } from './project.js';
 import { visitSeats, visitorGains, takeGains } from './handover.js';
 import { importWorld, leavePlace } from './journey.js';
@@ -18,6 +19,10 @@ const setInit = init => { const pd = host(); if (!pd || !pd.bag) return; pd.bag.
 const awayMs = () => Number.isFinite(window.__pdAwayMs) ? window.__pdAwayMs : AWAY_MS;   // tests set it
 const dmOf = v => v.game.dm || v.host;
 const mapSig = g => g.map ? encode(g.map) : '';
+const mapName = g => g.map ? `${g.map.w}x${g.map.h}:${g.map.label || ''}` : '';   // the same place, however much of it has been opened since
+const myInit = () => ((host() || {}).bag || {}).init;
+const pool = () => { try { return host().monsterPool(); } catch { return []; } };
+const rebuilt = proj => { const i = rebuildTracker(proj); return {...i, rows: fillRows(i.rows, proj, pool())}; };
 let gone = {dm: '', since: 0, due: false}, busy = false;
 
 /** What everybody knows becomes this device's record: nothing hidden, no secrets; what is under the fog stays unknown. */
@@ -30,29 +35,44 @@ function takePublic(t, g) {
 }
 function standIn(t, g) {
   const s = g.standin; if (read(key('standin', t))?.id === s.id) return;
-  write(key('standin', t), {id: s.id, for: s.for}); write(key('away', t), null);
-  takePublic(t, g); setInit(rebuildTracker(g.proj));
+  const init = rebuilt(g.proj);
+  write(key('standin', t), {id: s.id, for: s.for, watch: startWatch(init.rows)}); write(key('away', t), null);
+  takePublic(t, g); setInit(init);
   busy = true; visitSeats(t, g, host()).catch(e => console.warn('stand-in sheets', e)).finally(() => { busy = false; t.emit('state'); });
+}
+/** From the DM's poll, after the tracker has been tidied: what this stand-in has seen happen to the monsters. */
+export function watchStandIn(t, g) {
+  const f = read(key('standin', t)); if (!f || !myInit()) return;
+  const watch = noteWatch(f.watch, myInit().rows, g); if (JSON.stringify(watch) !== JSON.stringify(f.watch)) write(key('standin', t), {...f, watch});
 }
 /** The DM who was away, before the role is theirs again (so their old record is never published over what happened since). True when this device was the one away. */
 export function comeHome(t) {
   const g = t.view().game, me = t.view().me, s = g.standin; if (!s || s.for !== me) return false;
   takeGains(t, g, [], host());   // HP as the table shows it, before this device publishes its sheets again
   const l = loadLocal(t), moved = !!s.moved || !g.map || !l || l.w !== g.map.w || l.h !== g.map.h;
-  if (!moved) { putRawLocal(t, JSON.stringify(openedSince(JSON.parse(rawLocal(t)), g.map))); setInit(trackerSince(((host() || {}).bag || {}).init, g.proj)); }
+  let at = {};
+  if (!moved) { putRawLocal(t, JSON.stringify(openedSince(JSON.parse(rawLocal(t)), g.map))); const {at: was, ...init} = trackerSince(myInit(), g.proj, pool()); at = was; setInit(init); }
   else {
     if (l) { const map = {w: l.w, h: l.h, cells: l.cells.map((c, i) => (l.unrevealed || []).includes(`${i % l.w},${(i / l.w) | 0}`) ? 'u' : (l.secret || []).includes(`${i % l.w},${(i / l.w) | 0}`) ? 's' : c)}; leavePlace(t, {...g, map, pos: {}, loot: [], bodies: [], enc: null}); }   // the old place goes to the DM's world as they left it
-    takePublic(t, {...g, world: null}); setInit(rebuildTracker(g.proj));
+    takePublic(t, {...g, world: null}); setInit(rebuilt(g.proj));
   }
-  write(key('away', t), {from: dmOf(t.view()), moved}); write(key('standin', t), null);
+  write(key('away', t), {from: dmOf(t.view()), moved, map: mapName(g), at}); write(key('standin', t), null);
   return {moved};
 }
-/** Whisper {t: 'standback'}: what the stand-in's visiting sheets gained, and their record when the party is on another map. */
+/** Whisper {t: 'standback'}: what the stand-in's visiting sheets gained, and what happened to the monsters, or their record when the party is on another map. */
 export function standBack(t, from, d) {
   const a = read(key('away', t)), v = t.view(); if (!a || a.from !== from || dmOf(v) !== v.me) return;
   write(key('away', t), null);
   takeGains(t, v.game, d.gains, host());
+  if (!a.moved && d.watch && a.map === mapName(v.game)) monstersHome(t, v.game, a.at, d.watch);
   if (a.moved && d.map && d.sig === mapSig(v.game)) { try { host().takeMonsters(d.monsters); } catch {} importLocal(t, d.map); if (d.init && Array.isArray(d.init.rows)) setInit(d.init); }
+}
+function monstersHome(t, g, at, report) {
+  const init = myInit(); if (!init || !Array.isArray(init.rows)) return;
+  const h = homeRows(init.rows, report, at, g), fight = g.enc && g.enc.phase === 'combat', up = (init.rows[init.turn] || {}).name;
+  const rows = fight ? h.rows : h.rows.filter(r => !h.gone.includes(r.name));   // as at the end of a fight: the fallen leave the tracker
+  setInit({...init, rows, turn: Math.max(0, rows.findIndex(r => r.name === up))});
+  if (fight) for (const n of [...h.down, ...h.gone]) if (g.pos['m:' + n] && !g.enc.down['m:' + n]) t.submit('g/down', {key: 'm:' + n});
 }
 /** From the poll. 'busy': the stand-in's device is still getting ready, do nothing else yet; 'hold': visiting sheets stay for now. */
 export function tickStandIn(t, v, monsters) {
@@ -65,7 +85,8 @@ export function tickStandIn(t, v, monsters) {
   const f = read(key('standin', t)); if (!f) return '';
   if (dm === me) { write(key('standin', t), null); return ''; }   // left with this device: it is the DM like any other
   if (dm !== f.for) { write(key('standin', t), null); return ''; }
-  if (!t.whisper(f.for, {t: 'standback', gains: visitorGains(t, host()), ...(f.moved ? {map: exportLocal(t), sig: mapSig(g), init: ((host() || {}).bag || {}).init, monsters: monsters()} : {})})) return 'hold';
+  watchStandIn(t, g);   // what was done since the last poll
+  if (!t.whisper(f.for, {t: 'standback', gains: visitorGains(t, host()), ...(f.moved ? {map: exportLocal(t), sig: mapSig(g), init: myInit(), monsters: monsters()} : {watch: reportOf((read(key('standin', t)) || f).watch)})})) return 'hold';
   write(key('standin', t), null); return '';
 }
 /** The quiet note and the button for those who are here, and the two answers for the DM who is back. */
