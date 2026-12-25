@@ -87,3 +87,18 @@ test('moving on by itself, the party comes to a place where the villain can be; 
   expect(r.empty).toEqual([]); expect(r.lair).toContain(r.place); expect(r.same).toBe(true); expect(r.kept).toBe(true);
   await expect.poll(() => page.evaluate(() => (JSON.parse(localStorage.getItem('md.table.story.' + window.__pdTable.meta.roomId)) || {}).key || ''), { timeout: 15000 }).toMatch(/^m:/);
 });
+
+test('@quick MD-71: a villain the party ran from is not in the very next scene, and then comes back', async () => {
+  const had = globalThis.localStorage, box = new Map(); globalThis.localStorage = { getItem: k => box.get(k) ?? null, setItem: (k, v) => box.set(k, String(v)), removeItem: k => box.delete(k) };
+  try {
+    const { newStory, storyScene, storyPlan, lairNow } = await import('../src/table/story.js');
+    const t = { meta: { roomId: 'r71' }, submit: () => true }, g0 = { cards: {}, rules: '5e' }, plan = newStory(t, g0, null, () => .3);
+    const g = { ...g0, story: { list: [{ id: plan.id, title: plan.title, of: plan.clues.length, notes: plan.clues.map(c => ({ how: c.how, from: '', at: '', text: c.text })), foe: plan.foe }] } };
+    expect(storyPlan(t, g).due).toBe(true);
+    const at = place => storyScene(t, g, { map: null, place }).villain, lair = plan.lair[0], none = 'nowhere';
+    expect(lairNow(t, g)).toEqual(plan.lair);
+    expect(at(lair)).toBe(true); expect(lairNow(t, g)).toEqual([]);   // the way on is not led back to it at once either
+    expect(at(lair)).toBe(false); expect(at(lair)).toBe(true);
+    expect([at(none), at(none), at(none), at(none), at(none)]).toEqual([false, false, false, true, false]);   // one of rest, two without a fitting place, then it comes to them
+  } finally { if (had === undefined) delete globalThis.localStorage; else globalThis.localStorage = had; }
+});

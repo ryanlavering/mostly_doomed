@@ -14,7 +14,7 @@ A clue is a room feature (MD-24): id `f0`, DC 5, the text in `hides`. So walking
 - One op, `g/story`, from the DM only (`src/table/story.js`): a note, the villain seen, the end, or clear.
 
 ## Pace
-The first clue is in the first new scene. After a clue: the next one in the next scene one time in two, else in the one after. A clue nobody found is laid out again in the next scene. When all are found, a place that fits (`lair`) is taken when a way can lead there; after two scenes without one the villain comes wherever the party is. No stop (MD-32) in between. A villain who gets away, or from whom the party runs, comes back.
+The first clue is in the first new scene. After a clue: the next one in the next scene one time in two, else in the one after. A clue nobody found is laid out again in the next scene. When all are found, a place that fits (`lair`) is taken when a way can lead there; after two scenes without one the villain comes wherever the party is. No stop (MD-32) in between. A villain who gets away, or from whom the party runs, comes back. There is one scene without the villain in between (MD-71), so that a beaten party can get its breath back.
 
 ## Screen
 "Journal" in the menu, for everybody: the story so far, older stories folded. The DM has a closed fold with the next clue, "Tell the party now" and "Another story". At a Just me table it stays closed, so nobody has the end spoiled by accident.

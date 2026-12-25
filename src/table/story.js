@@ -49,14 +49,17 @@ export function newStory(t, g, pd, rng = Math.random, pick = '') {
   const plan = makeStory(rng, { had, own: loadStories(localStorage), pick, newName: () => pd && pd.newName ? pd.newName(rng, Object.values(g.cards || {}).map(c => c.card.name)).split(' ')[0] : 'A stranger' }); keep(t, { plan, had, since: 0, hunt: 0, thanked: r.thanked || [], owe: owed({ ...r.owe, [plan.id]: plan.thanks }) }); return plan;
 }
 /** The places where the villain can be, when it is next; [] = no matter. */
-export const lairNow = (t, g) => { const p = storyOn(g) && storyPlan(t, g); return p && p.due ? p.plan.lair : []; };
+export const lairNow = (t, g) => { const p = storyOn(g) && storyPlan(t, g); return p && p.due && !load(t).met ? p.plan.lair : []; };
 export const HUNT = 2;   // scenes without a fitting place before the villain comes to the party
 /** What the story puts into a new scene at `place`: {feat: a clue for the DM's record | null, villain: true when it leads the enemies here}. `fight`: there are enemies here (not a stop). */
 export function storyScene(t, g, { map, place, taken = [], fight = true, pd = null, rng = Math.random }) {
   const none = { feat: null, villain: false, carried: false }; { const r = load(t); if (r.key || r.on) { delete r.key; delete r.on; keep(t, r); } }
   if (!storyOn(g)) return none; let p = storyPlan(t, g); if (!p) { newStory(t, g, pd, rng); p = storyPlan(t, g); }
   const r = load(t);
-  if (p.due) { if (!fight) return none; const now = p.plan.lair.includes(place) || (r.hunt | 0) >= HUNT; if (!now) keep(t, { ...r, hunt: (r.hunt | 0) + 1 }); return { ...none, villain: now }; }
+  if (p.due) {   // `met`: it was in the last fight and lived: one scene without it, then it is looked for again (MD-71)
+    if (!fight) return none; if (r.met) { keep(t, { ...r, met: false, hunt: 0 }); return none; }
+    const now = p.plan.lair.includes(place) || (r.hunt | 0) >= HUNT; keep(t, now ? { ...r, met: true } : { ...r, hunt: (r.hunt | 0) + 1 }); return { ...none, villain: now };
+  }
   const wait = !(r.since | 0) && p.n > 0 && rng() < .5; keep(t, { ...r, since: (r.since | 0) + 1 }); if (wait) return none;
   if (fight && p.n > 0 && p.clue.how === 'note' && bodyRule(g) !== 'off' && rng() < 1 / 3) return { ...none, carried: true };   // one of the enemies has it on them
   return { ...none, feat: clueAt({ map, clue: p.clue, rng, taken }) };
