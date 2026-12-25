@@ -102,6 +102,7 @@ const settledCard = x => !!x.on && !!x.save && x.saves[x.on] !== undefined && (!
 /** Pass the turn on from `e` (g's encounter, already updated): to the next creature that is up, or to a dying character, whose save is then due. */
 export const passTurn = (g, e = g.enc) => {
   let nx = nextLive(e, e.turn, g.pos, g.dying); if (!nx) return {...g, enc: e};
+  if (!e.unseen && e.turn >= 0 && Object.keys(e.lost || {}).length && !visibleMonsters(g).length) e = {...e, unseen: {round: e.round, turn: e.turn}};   // the last one in sight fell while another was hidden: from now on nobody is in sight either (MD-70)
   if (nx.wrapped && (e.join || []).length) { e = seatJoined(e); nx = {...nextLive(e, -1, g.pos, g.dying), wrapped: true}; }   // a new round: late arrivals take their place in the order
   const k = e.order[nx.turn], x = g.dying && g.dying[k];
   if ((g.tpl || []).some(settledCard)) g = {...g, tpl: g.tpl.filter(x => !settledCard(x))};

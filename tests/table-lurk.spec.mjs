@@ -150,3 +150,10 @@ test('Full auto: a fight whose last foe has gone out of sight does not go on for
   await page.evaluate(() => { const t = window.__pdTable; localStorage.setItem('md.table.decide.' + t.meta.roomId, 'auto'); t.emit('state'); });
   await page.waitForFunction(() => (window.__pdTable.view().game.enc || {}).phase !== 'combat', null, { timeout: 45000 });
 });
+
+test('@quick MD-70: one hides first and the last one in sight falls after it: that fight ends by itself too', () => {
+  let g = red(red(table(), 'g/veil', { key: 'm:Orc 1' }), 'g/down', { key: 'm:Orc 2' }); const at = g.enc.round; expect(g.enc.phase).toBe('combat');
+  let n = 0; while (!calmDue(g) && n++ < 40) g = red(g, 'g/endturn', {});
+  expect(g.enc.round).toBe(at + 3); expect(red(g, 'g/enc', { calm: true }).enc.phase).toBe('free');
+  expect(red(g, 'g/place', { key: 'm:Orc 1', x: 5, y: 3 }).enc.unseen).toBeUndefined();   // it shows itself again: the fight goes on
+});
