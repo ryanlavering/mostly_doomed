@@ -50,7 +50,7 @@ test('MD-56 the party\'s view on the DM\'s device draws what a player\'s device 
   test.setTimeout(120000);
   const { b, cid } = await setup(app, page, context);
   const sent = await b.evaluate(() => JSON.stringify(window.__pdTable.view().game));
-  for (const secret of ['Lurker', 'a crown', 'Back door']) expect(sent).not.toContain(secret); expect(sent).toContain('Front door');   // MD-82: a way in view is theirs to see
+  for (const secret of ['Lurker', 'a crown', 'Front door', 'Back door']) expect(sent).not.toContain(secret); expect(JSON.parse(sent).map.ways).toEqual([{ x: 0, y: 5 }]);   // MD-82: a way in view is theirs to see
   expect(await b.evaluate(() => { const m = window.__pdTable.view().game.map; return [m.cells[33], m.cells[88]]; })).toEqual(['s', 'u']);   // the secret door reads as wall, the far side as unknown
   expect((await pixels(page)) === (await pixels(b))).toBe(false);   // the DM's own board is not the players'
   await expect(chip(b)).toHaveCount(0); await expect(word(page)).toHaveText('DM');

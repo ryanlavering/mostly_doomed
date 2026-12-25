@@ -600,7 +600,7 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = null })
       if (k === 'D' || k === 'L' || k === 'O') { x.strokeStyle = '#d8b36a'; x.lineWidth = 2; x.strokeRect(i * C + 5, j * C + 5, C - 10, C - 10); x.lineWidth = 1; }
     }
     if (L.sight) for (const c of tintsOf(m)) { x.fillStyle = c; x.fillRect(0, 0, m.w * C, m.h * C); }   // time and weather (PD-450)
-    if (!E && L.entries) for (const en of (isDM ? m.entries : m.ways) || []) drawWay(x, en, wayDir(m, en), C, cv.width, cv.height);   // the ways in and out, by name; players have those they have seen (MD-82). PD-461: under the tokens
+    if (!E && L.entries) for (const en of (isDM ? m.entries : m.ways) || []) drawWay(x, { name: '', ...en }, wayDir(m, en), C, cv.width, cv.height);   // the ways in and out, by name; players have those they have seen, without the names (MD-82). PD-461: under the tokens
     if (!E && fleeing(g, 'c')) drawWay(x, { ...g.flight.at, name: 'Way out' }, g.flight.at.dir || wayDir(m, g.flight.at), C, cv.width, cv.height);   // MD-53: everybody sees where they run to
     if (st.from && painter()) { x.fillStyle = '#ffd16699'; for (const p of shapeSet()) x.fillRect(p.x * C + 2, p.y * C + 2, C - 4, C - 4); }
     if (st.sel && st.dest && st.dest.path) { x.fillStyle = '#7cc4ff66'; for (const p of st.dest.path) x.fillRect(p.x * C + 3, p.y * C + 3, C - 6, C - 6); }
