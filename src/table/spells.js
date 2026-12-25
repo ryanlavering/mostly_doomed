@@ -70,6 +70,6 @@ export function reduceSpells(g, op, ctx, h) {   // h: {dm, owns, active}
 export function cleanSpell(d, g, a = '') {
   const o = {}; if (typeof d.dmg === 'string' && /^\d{1,2}d\d{1,2}([+-]\d{1,2})?$/.test(d.dmg) && typeof d.type === 'string' && /^[a-z]{3,20}$/.test(d.type)) Object.assign(o, {dmg: d.dmg, type: d.type, half: d.half === true});
   if (typeof d.burst === 'string' && a === 'dm' && TABLE_CONDS.includes(d.cond) && d.cond !== 'prone') Object.assign(o, {cond: d.cond, again: d.again === true});   // a Dust Mephit's burst blinds each one that fails
-  if (typeof d.on === 'string' && g.pos[d.on]) o.on = d.on; if (o.on && d.prone === true) o.prone = true; if (o.on && d.boon === 'bane') o.boon = 'bane';   // MD-50
+  if (typeof d.on === 'string' && g.pos[d.on]) o.on = d.on; if (o.on && d.prone === true) o.prone = true; if (o.on && ['bane', 'turned'].includes(d.boon)) Object.assign(o, {boon: d.boon, ...([.5, 1, 2, 3, 4].includes(d.destroy) ? {destroy: d.destroy} : {})});   // MD-50
   if (o.on && a === 'dm' && TABLE_CONDS.includes(d.cond) && d.cond !== 'prone') Object.assign(o, {cond: d.cond, ...(d.again === true ? {again: true} : {}), ...(d.ends === true ? {ends: true} : {})}); return o;   // PD-420: poisoned, paralyzed, ... on a failed save; `ends`: the save repeated at the end of a turn
 }

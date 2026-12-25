@@ -22,7 +22,7 @@ import { reduceTries } from './tries.js';
 import { reduceBodies } from './bodies.js';
 import { reduceFeats } from './feats.js';
 import { reducePowers, cleanBoons, dropDice, rageTurn } from './powers.js';
-import { reduceBoons, failedBoon } from './boons.js';
+import { reduceBoons, failedBoon, spellsOn } from './boons.js';
 import { cannot, reduceStance, afterSave, standCost, standUp, failsSave, saveLaid, spotted } from './stance.js';
 import { runOf } from './conds.js';
 import { reduceSpells, cleanSpell } from './spells.js';
@@ -46,7 +46,7 @@ const activeCid = g => { const r = g.proj && g.proj.rows.find(x => x.active); re
 const tokenOf = (g, key) => g.pos[key] && {...g.pos[key]};
 const othersOf = (g, key) => Object.entries(g.pos).filter(([k]) => k !== key).map(([k, p]) => ({...p, hostile: isMonsterKey(k) !== isMonsterKey(key) && !isOut(g, k)})).concat(captives(g));
 /** Everyone who could react to `key` moving, as map/oa.js provokes() wants them. */
-export const reactorsFor = (g, key) => Object.entries(g.pos).filter(([k]) => k !== key).map(([k, p]) => ({key: k, ...p, hostile: isMonsterKey(k) !== isMonsterKey(key) && !isOut(g, k), reacted: reactionSpent(g, k), conds: condsOf(g, k)}));
+export const reactorsFor = (g, key) => Object.entries(g.pos).filter(([k]) => k !== key).map(([k, p]) => ({key: k, ...p, hostile: isMonsterKey(k) !== isMonsterKey(key) && !isOut(g, k), reacted: reactionSpent(g, k) || !!spellsOn(g, k).turned, conds: condsOf(g, k)}));
 const nameIn = (g, k) => k[0] === 'c' ? (Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {card: {}}).card.name || '?' : k.slice(2);
 /** PD-459: a roll as an event: whose it is by its label or its roller; a label of the DM's that names nobody on the board is left out (a set's name could give a hidden monster away). */
 function rollEvent(g, uid, r, dm) {

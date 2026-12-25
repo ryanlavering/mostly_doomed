@@ -59,7 +59,7 @@ test('@quick Bane: a failed save lays it, a corrected one takes it back; the mon
   expect(spellDie(T.g, 'm:Orc 1', () => .5)).toBe(-3); expect(spellDie(T.g, 'c:c', () => .5)).toBe(0);
   for (let i = 0; i < 12; i++) { const r = await rollSaveFor(T.g, { rollSave: () => ({ ok: true, total: 12, pass: true }) }, { save: 'wis', dc: 12 }, 'm:Orc 1'); expect(r.pass).toBe(false); expect(r.total).toBeGreaterThan(7); expect(r.total).toBeLessThan(12); }
   T.t.submit('g/endturn', {}); playTurn(T.t, T.g, 'm:Orc 1', T.pd, { rng: () => .5, say: s => T.said.push(s), steps: [{ t: 'attack', target: 'c:c', attack: 'm0' }] }); expect(T.said.join()).toContain('(Bane −3)'); expect(T.said.join()).toMatch(/miss/);   // 11 + 3 - 3 against 12
-  expect(Object.keys(BOONS)).toEqual(['bless', 'bane', 'guidance']);
+  expect(Object.keys(BOONS)).toEqual(['bless', 'bane', 'guidance', 'turned']);
 });
 
 test('@quick a bot blesses two or more friends early in a fight, not later and not again', () => {

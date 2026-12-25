@@ -109,6 +109,8 @@ export function plan(g, me, opts = {}) {
     const to = powerTargets(g, key, p).filter(x => (g.npcs || {})[x.k] ? g.npcs[x.k].mode === 'fight' : true).map(x => ({k: x.k, d: Math.min(...foes.map(f => gap(g.pos[x.k], g.pos[f])))})).sort((a, b) => a.d - b.d || (a.k < b.k ? -1 : 1))[0];   // whoever is nearest to the foes
     if (!to) return false; steps.push({t: 'power', power: p.id, target: to.k}); return true; };
   quick(power('rage')) || quick(power('heal')) || quick(power('die'));
+  const act = (kind, least) => { const p = !worded && !((g.enc && g.enc.acts && g.enc.acts[key]) || {}).action && power(kind); return p && p.n >= least ? [...steps, {t: 'power', power: p.id, kind}, {t: 'endturn'}] : null; };   // MD-50: Channel Divinity takes the action
+  const divine = act('share', Math.max(6, Math.ceil(me.maxHp / 3))) || act('turn', 2); if (divine) return divine;
   const touch = power('touch'); if (touch && hurt) return [...steps, {t: 'power', power: touch.id, target: key}, {t: 'endturn'}];
   if (touch && woundedAlly) {
     if (gap(here, state.pos[woundedAlly.k]) > 5) { const p = approach(state, key, woundedAlly.k, 5, speed, diag); if (p && p.ft <= speed) move(p, speed); }
@@ -156,6 +158,8 @@ export function plan(g, me, opts = {}) {
     const c = spare.filter(h => h.need <= 2 - shieldNeed).sort((a, b) => role === 'ranged' ? (b.ranged - a.ranged) || b.range - a.range : (a.ranged - b.ranged) || b.reach - a.reach)[0];
     if (c) { steps.push({t: 'hands', drop: [], draw: c.id, names: names([], c)}); freeUsed = true; atks = [asAttack(c)]; atk = atks[0]; }
   }
+  // MD-50: Cunning Action, Step of the Wind: Dash or Disengage for the bonus action, where nothing else has taken it.
+  const fast = a => { const p = (me.powers || []).find(q => q.kind === 'quick' && q.acts.includes(a) && (q.left === undefined || q.left > 0)); return p && !worded && !steps.some(s => s.t === 'power') && !((g.enc && g.enc.acts && g.enc.acts[key]) || {}).bonus ? {bonus: true, ...(p.left === undefined ? {} : {pay: p.id})} : null; };
   // 3. Ranged: do not stand in melee; step back first (disengage), then shoot.
   if (role === 'ranged' && atk && atk.ranged && n0 && n0.d <= 5) {   // Disengage is an action, so it cannot be followed by a shot: use a melee weapon when there is one, else step back (it may be hit for it) and shoot
     let blade = atks.find(a => !a.ranged && n0.d <= (a.reach || 5));
@@ -165,7 +169,7 @@ export function plan(g, me, opts = {}) {
     }
     if (blade) { steps.push({t: 'attack', target: n0.k, attack: blade.key}); return [...steps, {t: 'endturn'}]; }
     const w = away(state, key, foesOf(state, key), Math.min(speed, 15), diag);
-    if (w) move(w, 15);
+    if (w) { const b = fast('disengage'); if (b) steps.push({t: 'disengage', ...b}); move(w, 15); }
   }
   // 4. Close the distance: walk, and dash when a normal move would not arrive.
   const n1 = near(), side = n1 && flankWay(state, key, foesOf(state, key).filter(k => !(some.length && dud(k, atk || {}))), atk, speed, diag);
@@ -173,11 +177,11 @@ export function plan(g, me, opts = {}) {
   else if (n1 && atk && whyNot(g.map, here, state.pos[n1.k], atk)) {
     const p = approach(state, key, n1.k, rangeOf(atk.thrown ? {reach: atk.reach} : atk), speed, diag);
     if (p) {
-      if (p.ft > speed) { const cut = trim(state, key, p, speed, diag), end = cut.length ? {...here, ...cut[cut.length - 1]} : here; if (!option(end) && p.ft <= speed * 2) { steps.push({t: 'dash'}); speed *= 2; dashed = true; } }   // a javelin thrown on the way beats a dash
+      if (p.ft > speed) { const cut = trim(state, key, p, speed, diag), end = cut.length ? {...here, ...cut[cut.length - 1]} : here; if (!option(end) && p.ft <= speed * 2) { const b = fast('dash'); steps.push({t: 'dash', ...(b || {})}); speed *= 2; dashed = !b; } }   // a javelin thrown on the way beats a dash
       move(p, speed);
     }
   }
-  if (!dashed && strike()) { if (me.twin && atk && !atk.ranged) steps.push({t: 'second'}); const more = (me.powers || []).find(p => p.kind === 'again' && p.left > 0); if (more && !((g.enc && g.enc.acts && g.enc.acts[key]) || {}).surged && (foes.length > 1 || me.hp <= me.maxHp / 2)) steps.push({t: 'power', power: more.id}); }   // Dash was the action
+  if (!dashed && strike()) { if (me.twin && atk && !atk.ranged && !steps.some(s => s.bonus)) steps.push({t: (me.powers || []).some(p => p.kind === 'flurry' && p.left > 0) ? 'flurry' : 'second'}); const more = (me.powers || []).find(p => p.kind === 'again' && p.left > 0); if (more && !((g.enc && g.enc.acts && g.enc.acts[key]) || {}).surged && (foes.length > 1 || me.hp <= me.maxHp / 2)) steps.push({t: 'power', power: more.id}); }   // Dash was the action
   return [...steps, {t: 'endturn'}];
 }
 

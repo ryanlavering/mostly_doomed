@@ -8,6 +8,7 @@ import { changeHp } from './hppane.js';
 import { takes } from './burst.js';
 import { soakOf, boostSave } from './powers.js';
 import { spellDie } from './boons.js';
+import { crNum } from '../map/scene.js';
 import { resultOn } from './result.js';
 import { isMonsterKey } from './encounter.js';
 import { nameOf } from './now.js';
@@ -43,6 +44,7 @@ export function applyHit(t, g, x, k, all, pd) {
   const words = `${nameOf(g, k)}${saved ? ' saves' : x.save && x.auto ? ' fails' : ''}${n === undefined ? '' : `${x.auto ? ', ' : ' '}${n}`}${why}`;
   t.submit('g/elog', { text: x.auto ? `${x.spell}: ${words}.`.slice(0, 240) : '', ev: { k: saved ? 'save' : 'burn', ...(x.by ? { a: x.by } : {}), t: k, ...(n === undefined ? {} : { n }), d: (x.rolls || {})[k], ...(saved && n ? { w: 'half' } : !saved && x.save ? { w: 'failed' } : {}), x: x.dmg ? `${x.spell}: ${all} ${x.type}${why}` : x.spell } });   // told before it falls (PD-459)
   if (n) changeHp(t, t.view().game, k, 'damage', n, pd, true, null, !!x.auto);
+  if (x.destroy && !saved && x.save && k[0] === 'm' && crNum(((pd && pd.monsterInfo && pd.monsterInfo(k.slice(2).replace(/\s+\d+$/, ''))) || {}).cr) <= x.destroy) { const r = ((pd.bag.init || {}).rows || []).find(y => y.name === k.slice(2)); changeHp(t, t.view().game, k, 'damage', Math.max(1, (r && r.hp && r.hp.cur) || 1), pd, true, null, true); t.submit('g/elog', { text: `${nameOf(g, k)} is destroyed.`, ev: false }); }   // Destroy Undead (MD-50)
   return words;
 }
 

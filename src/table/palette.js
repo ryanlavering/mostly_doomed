@@ -1,5 +1,6 @@
 /* PD-413: what a character can do right now, in one place: the palette on the strip shows it, and a spec checks it against the reducer. Pure (no DOM, no dice).
    legalActions(g, key, pd) -> [{id, group: 'action'|'bonus'|'free', label, ok, why, weight, ...data}]. Things that do not apply (no captive next to you) are left out; standard things that cannot be done now stay, with the reason. */
+import { isChannel, channelWhy, turnable } from './channel.js';
 import { activeKey, isOut, reactionSpent } from './encounter.js';
 import { pickAttack, offHand } from './attack.js';
 import { gap, rangeOf } from './range.js';
@@ -44,8 +45,8 @@ export function legalActions(g, key, pd, want = {}) {
   for (const p of (pd && pd.powersOf && key[0] === 'c' && pd.powersOf(key.slice(2))) || []) {   // MD-28: class features
     if (p.kind === 'quick') { for (const act of p.acts) { const seen = act === 'hide' && watchers(g, key)[0], no = held ? `You are ${held}: no actions.` : u.bonus ? BSPENT : p.left !== undefined && p.left < 1 ? 'No ki left: rest to get it back.' : act === 'dash' && use.dash ? 'You have already dashed.' : act === 'disengage' && use.dis ? 'You have already disengaged.' : seen ? `${seen.slice(2)} can see you.` : '';   // MD-50
       add('bonus', `quick:${act}`, `${act[0].toUpperCase()}${act.slice(1)} (bonus action)`, { why: no, weight: no ? 0 : { dash: a.why && !close ? 72 : 7, disengage: close ? 52 : 3, hide: 48, dodge: close && u.action ? 53 : 5 }[act], data: { quick: { act, id: p.id, cost: p.left === undefined ? 0 : 1 }, hint: p.hint } }); } continue; }
-    const why = held ? `You are ${held}: no actions.` : powerWhy(g, key, p), need = p.kind === 'touch' && powerTargets(g, key, p).some(x => (g.dying || {})[x.k]);
-    add(p.time, 'power:' + p.id, p.name, { why, weight: why ? 0 : { rage: foes.some(d => d <= 35) ? 94 : 5, heal: hp <= 0.5 ? 89 : 3, die: 45, touch: need ? 93 : hp <= 0.5 ? 64 : 6, again: 86 }[p.kind], data: { power: p, hint: `${p.hint} (${p.left}${p.unit ? ' ' + p.unit : ''} left)` } }); }
+    const why = held ? `You are ${held}: no actions.` : isChannel(p) ? channelWhy(g, key, p, pd) : p.kind === 'flurry' && !powerWhy(g, key, p) ? pickAttack(g, key, pd, {}, true).why || '' : powerWhy(g, key, p), need = p.kind === 'touch' && powerTargets(g, key, p).some(x => (g.dying || {})[x.k]);
+    add(p.time, 'power:' + (isChannel(p) || p.kind === 'flurry' ? p.kind : p.id), p.name, { why, weight: why ? 0 : { rage: foes.some(d => d <= 35) ? 94 : 5, heal: hp <= 0.5 ? 89 : 3, die: 45, touch: need ? 93 : hp <= 0.5 ? 64 : 6, again: 86, flurry: 98, turn: turnable(g, key, p, pd).length > 1 ? 91 : 50, share: 62 }[p.kind], data: { power: p, hint: `${p.hint} (${p.left}${p.unit ? ' ' + p.unit : ''} left)` } }); }
   const off = offHand(g, key, pd)[0], two = off ? pickAttack(g, key, pd, want, true) : null;
   if (off) add('bonus', 'offhand', off.free ? off.name : `Off-hand: ${off.name}`, { why: two.why || '', weight: two.why ? 0 : 95 });
   else if (pd && pd.handsOf && (pd.handsOf(key.slice(2)) || []).filter(h => h.kind === 'weapon' && h.state === 'held' && h.light && !h.ranged).length > 1) add('bonus', 'offhand', 'Off-hand attack', { why: u.bonus ? BSPENT : 'Attack with one light weapon first.' });

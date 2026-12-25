@@ -1,6 +1,6 @@
 /* MD-28: the form a class feature opens when it asks for whom (Bardic Inspiration, Lay on Hands). Rules: src/table/powers.js. */
 import { powerTargets } from './powers.js';
-import { doPower } from './botrun.js';
+import { doPower, playTurn } from './botrun.js';
 import { missing, healFirst } from './spellpane.js';
 import { undoPoint } from './undo.js';
 import { askFirst } from './allowpane.js';
@@ -10,7 +10,7 @@ export const needsWhom = p => ['die', 'touch'].includes(p.kind);
 /** Use it, by hand: the DM's leave first where the table asks for it. */
 export function usePower({ t, key, p, on, n, pd, isDM, note = () => {}, say = () => {} }) {
   const g = t.view().game;
-  askFirst(t, { type: 'aid', key, text: `${nameOf(g, key)}: ${p.name}${on && on !== key ? ` for ${nameOf(g, on)}` : ''}` }, () => { undoPoint(t, 'power', p.name, key); const why = doPower(t, t.view().game, key, p, { on, n, pd, isDM, say }); if (why) note(why, true); t.emit('state'); });
+  askFirst(t, { type: 'aid', key, text: `${nameOf(g, key)}: ${p.name}${on && on !== key ? ` for ${nameOf(g, on)}` : ''}` }, () => { undoPoint(t, 'power', p.name, key); if (p.kind === 'flurry') { playTurn(t, t.view().game, key, pd, { say: x => say(x), steps: [{ t: 'flurry' }] }); return; } const why = doPower(t, t.view().game, key, p, { on, n, pd, isDM, say }); if (why) note(why, true); t.emit('state'); });
 }
 /** `mem` is the strip's memory: {power: {id, on, n}}; `done` closes the palette. */
 export function powerForm({ t, g, key, p, mem, pd, $, note, done, isDM, say }) {
