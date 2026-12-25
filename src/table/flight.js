@@ -10,6 +10,7 @@ import { activeKey, isMonsterKey, isOut, openCell, passTurn } from './encounter.
 import { seen } from '../map/grid.js';
 import { WALKS_KEPT } from '../map/walk.js';
 import { DIR_WORDS } from '../map/entries.js';
+import { isMine } from './owners.js';
 
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
 const cardOf = (g, k) => Object.entries(g.cards || {}).find(([, c]) => !c.away && 'c:' + c.card.cid === k);
@@ -87,7 +88,7 @@ export function runFlight(was, g, op) {
   if (!half || (f && f.n === e.n && downs <= f.downs)) return g;
   return tell({ ...g, flight: { n: e.n, st: 'ask', downs, votes: {}, at: null, out: [], left: [] } }, null, { k: 'vote', w: 'Half the party is down: stand or flee?' });
 }
-const mayVote = (g, h, a, k) => { const c = cardOf(g, k); return !!c && (c[0] === a || (c[1].seat && a === h.dm)); };
+const mayVote = (g, h, a, k) => { const c = cardOf(g, k); return !!c && (isMine(g, a, c[1]) || (c[1].seat && a === h.dm)); };
 
 export function reduceFlight(g, op, h) {   // h: {dm, owns}
   const d = isObj(op.d) ? op.d : {}, a = op.a, isDM = a === h.dm, f = g.flight, e = g.enc;

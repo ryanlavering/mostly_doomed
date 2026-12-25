@@ -65,3 +65,7 @@ body.tablepage .gfbody h2{margin:8px 0 0;font:600 17px/1.3 system-ui,sans-serif;
 body.tablepage .packbox{display:grid;gap:10px;justify-items:start}
 body.tablepage .packbox .lbrow{width:100%;margin:0}
 body.tablepage .gfbody a{color:inherit;overflow-wrap:anywhere}
+/* MD-19: two players on one phone */
+body.tablepage #tabledrawer .pscreen button.pbeside{width:100%;min-height:48px;font-size:15px;white-space:normal}
+body.tablepage .pundo{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;border-radius:10px;background:#1c2a3f;font-size:15px}
+body.tablepage #tabledrawer .pundo button{flex:none;min-height:44px;min-width:72px}

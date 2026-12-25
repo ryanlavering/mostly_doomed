@@ -35,6 +35,7 @@ import { noteWalk, lit, goneFrom } from '../map/walk.js';
 import { targets, clean as cleanTpl, ABILITIES } from '../map/template.js';
 import { tell, stamp } from './events.js';
 import { moodPart } from '../map/scenetables.js';
+import { owns, firstOf, entriesOf, uidOf, alsoId, ALSO_MAX } from './owners.js';
 export const FEED_MAX = 200, IMG_MAX = 12000;
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
 const TOKEN_KINDS = ['disc', 'standee'];
@@ -58,14 +59,20 @@ function rollEvent(g, uid, r, dm) {
   const label = String(r.label || '').slice(0, 120), bot = r.notation === 'bot';
   if (bot) return {k: 'talk', w: label};
   const chars = Object.values(g.cards).filter(c => !c.away && c.card.name).map(c => ['c:' + c.card.cid, c.card.name]), foes = Object.keys(g.pos).filter(k => k[0] === 'm').map(k => [k, k.slice(2)]);
-  const hit = [...chars, ...foes].sort((x, y) => y[1].length - x[1].length).find(([, n]) => label === n || label.startsWith(n + ' ') || label.startsWith(n + ':')), own = uid !== dm && g.cards[uid];
+  const hit = [...chars, ...foes].sort((x, y) => y[1].length - x[1].length).find(([, n]) => label === n || label.startsWith(n + ' ') || label.startsWith(n + ':')), own = uid !== dm && firstOf(g, uid);
   const a = hit ? hit[0] : own ? 'c:' + own.card.cid : null, rest = hit ? label.slice(hit[1].length).replace(/^[\s·:]+/, '') : a || uid !== dm ? label : '';
   return {k: 'roll', ...(a ? {a} : {}), n: Number.isInteger(r.total) && r.total >= 0 ? r.total : undefined, w: rest || String(r.notation || '').slice(0, 40), x: [r.notation, r.detail].filter(Boolean).join(': ')};
 }
 const freshUse = (g, key) => { const u = g.use[key], tid = tidOf(g); return u && u.tid === tid ? u : {tid, ft: 0, dash: false, dis: false, diagN: 0}; };
-const owns = (g, a, key) => key[0] === 'c' && g.cards[a] && g.cards[a].card.cid === key.slice(2);
 const PACE_IDS = ['ludicrous', 'faster', 'fast', 'normal', 'slow'];
 export const CHECK_SKILLS = ['perception', 'investigation', 'medicine', 'insight', 'survival'];
+/** MD-19: a member takes one of their further characters out of the party again; not in the middle of a fight, where it holds a place in the order. */
+function dropAlso(g, a, cid) {
+  const id = alsoId(cid), e = g.cards[id], key = 'c:' + cid;
+  if (!e || e.of !== a || (g.enc && g.enc.phase !== 'free' && !g.enc.defeat)) return g;
+  const {[id]: _e, ...cards} = g.cards, {[key]: _p, ...pos} = g.pos, not = x => x.key !== key;
+  return {...g, cards, pos, dreq: g.dreq.filter(not), fx: g.fx.filter(not), ...(g.enc ? {enc: {...g.enc, queue: g.enc.queue.filter(not)}} : {})};
+}
 /** Only characters of the table's rule set can join it. */
 const ofRules = (g, card) => (card.rules || DEFAULT_RULES) === (g.rules || DEFAULT_RULES);
 export const game = {
@@ -141,13 +148,20 @@ export const game = {
       case 'g/rules':   // the rule set of this game (docs/design/rule-sets.md): the DM, once, before anybody is in it
         return a === dm && !g.rules && !g.map && !Object.keys(g.cards).length && typeof d.id === 'string' && /^[\w-]{1,20}$/.test(d.id) ? {...g, rules: d.id} : g;
       case 'g/card': {   // own public card only
+        const also = d.also === true;   // MD-19: one more character of this member's, for somebody beside them
+        if (also && d.gone === true) return dropAlso(g, a, String(d.cid || ''));
         if (!isObj(d.card) || !ofRules(g, d.card)) return g;
         const cid = d.card.cid;   // a character belongs to the first member to publish it; a second claimant is ignored until the holder leaves (JC-11: the DM confirms a takeover with g/claim)
-        if (cid && Object.entries(g.cards).some(([u, c]) => u !== a && !c.away && c.card.cid === cid)) return g;
+        if (also && (typeof cid !== 'string' || !cid || cid.length > 40 || !firstOf(g, a))) return g;
+        const id = also ? alsoId(cid) : a, was = g.cards[id];
+        if (cid && Object.entries(g.cards).some(([u, c]) => u !== id && !c.away && c.card.cid === cid)) return g;
         if (cid && g.released[cid] && g.released[cid] !== a) return g;   // released by the DM to a named claimant only
+        const cur = also && !(was && was.of === a) ? null : was;   // last write wins by fold order (no client version: a cleared storage must not freeze the card)
+        if (also && !cur && ((was && !was.away) || entriesOf(g, a).filter(([, c]) => c.of).length >= ALSO_MAX)) return g;
         const released = cid && g.released[cid] === a ? Object.fromEntries(Object.entries(g.released).filter(([k]) => k !== cid)) : g.released;
-        const cur = g.cards[a];   // last write wins by fold order (no client version: a cleared storage must not freeze the card)
-        return {...g, released, claims: cid ? g.claims.filter(c => !(c.a === a && c.cid === cid)) : g.claims, cards: {...g.cards, [a]: {card: cleanCard(d.card), away: false, token: cur && cur.token, ...(cur && cur.bot ? {bot: true} : {})}}};
+        const cards = {...g.cards, [id]: {card: cleanCard(d.card), away: false, token: cur && cur.token, ...(also ? {of: a} : {}), ...(cur && cur.bot ? {bot: true} : {})}};
+        if (!also && g.cards[alsoId(cid)] && g.cards[alsoId(cid)].of === a) delete cards[alsoId(cid)];   // it is their first card now
+        return {...g, released, claims: cid ? g.claims.filter(c => !(c.a === a && c.cid === cid)) : g.claims, cards};
       }
       case 'g/dreq': {   // PD-346: a character next to a door asks to open, close or unlock it, or to search for secret doors; the DM's device resolves it against the real map
         const key = d.key, tok = keyOk(key) && g.pos[key], act = d.act;
@@ -271,7 +285,7 @@ export const game = {
       }
       case 'g/autoplay': {   // a character is played by a bot (or not): its player (AFK) or the DM
         const cid = String(d.cid || ''), e = Object.entries(g.cards).find(([, c]) => !c.away && c.card.cid === cid);
-        if (!e || typeof d.on !== 'boolean' || !(a === dm || a === e[0])) return g;
+        if (!e || typeof d.on !== 'boolean' || !(a === dm || a === uidOf(...e))) return g;
         const {bot: _b, ...rest} = e[1];
         return {...g, cards: {...g.cards, [e[0]]: d.on ? {...rest, bot: true} : rest}};
       }
@@ -300,8 +314,9 @@ export const game = {
         const t = cleanToken(d.token), key = String(d.key || '');
         if (!t) return g;
         if (key.startsWith('m:')) return a === dm ? {...g, tokens: {...g.tokens, [key.slice(0, 40)]: t}} : g;
-        if (!g.cards[a]) return g;
-        return {...g, cards: {...g.cards, [a]: {...g.cards[a], token: t}}};
+        const own = d.cid === undefined ? firstOf(g, a) && a : (entriesOf(g, a).find(([, c]) => c.card.cid === d.cid) || [])[0];   // MD-19: `cid` names another of theirs
+        if (!own) return g;
+        return {...g, cards: {...g.cards, [own]: {...g.cards[own], token: t}}};
       }
       case 'g/req': {   // player request to the DM; applied only if the DM accepts (separate DM-local step)
         const text = String(d.text || '').slice(0, 120);
@@ -309,7 +324,7 @@ export const game = {
       }
       case 'g/claim': {   // ask the DM for a character another online device holds (JC-111)
         const cid = String(d.cid || '').slice(0, 40);
-        const holder = Object.keys(g.cards).find(u => u !== a && !g.cards[u].away && g.cards[u].card.cid === cid);
+        const holder = (Object.entries(g.cards).find(([id, c]) => uidOf(id, c) !== a && !c.away && c.card.cid === cid) || [])[0];
         if (!cid || !holder || g.claims.some(c => c.a === a && c.cid === cid)) return g;
         return {...g, claims: [...g.claims, {id: a + ':' + op.s, a, cid, holder}].slice(-20)};
       }
@@ -427,7 +442,7 @@ export const game = {
 
   onLeave(g, uid, ctx) {
     g = {...g, pool: Object.fromEntries(Object.entries(g.pool || {}).filter(([, p]) => p.a !== uid))};   // a leaver's offered characters stay only while they are here
-    const cards = g.cards[uid] ? {...g.cards, [uid]: {...g.cards[uid], away: true}} : g.cards;
+    const cards = {...g.cards, ...Object.fromEntries(entriesOf(g, uid).map(([id, c]) => [id, {...c, away: true}]))};
     const dm = g.dm === uid ? null : g.dm;   // falls back to the host
     return {...g, cards, dm, ...(g.standin && g.standin.for === uid ? {standin: null} : {}), ...(g.decl ? {decl: g.decl.filter(x => x.a !== uid)} : {}), ...(g.res ? {res: g.res.filter(x => x.a !== uid || x.kind === 'attack')} : {})};
   }

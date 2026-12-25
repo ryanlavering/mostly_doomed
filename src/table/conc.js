@@ -1,11 +1,12 @@
 /* MD-35: concentration saves. Pure (no DOM). Damage from the table to someone concentrating asks for a Constitution save, DC 10 or half the damage (SRD 5.1); the sheet works out the DC and already ends the spell at 0 HP.
    g.conc = [{id, key, dc, ok?, total?}], one for each hit. The spell's name stays off it (the sheet knows it). `ok` = the DM answered for a sheet on another device, which then carries it out. */
 import { tell } from './events.js';
+import { uidOf } from './owners.js';
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
 export const CONC_MAX = 20;
 const entry = (g, key) => Object.entries(g.cards || {}).find(([, c]) => !c.away && 'c:' + c.card.cid === key) || Object.entries(g.cards || {}).find(([, c]) => 'c:' + c.card.cid === key);
 /** Who holds the sheet: the DM for a seat (and for a player who is away), else the player. */
-export const holderOf = (g, key, dm) => { const e = entry(g, key); return !e || e[1].seat || e[1].away ? dm : e[0]; };
+export const holderOf = (g, key, dm) => { const e = entry(g, key); return !e || e[1].seat || e[1].away ? dm : uidOf(...e); };
 const nameOf = (g, key) => ((entry(g, key) || [0, {card: {}}])[1].card || {}).name || '?';
 const total = v => Number.isInteger(v) && v >= -10 && v <= 99;
 /** What a snapshot may put back. */

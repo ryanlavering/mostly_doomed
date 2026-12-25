@@ -55,7 +55,8 @@ for (const [what, act] of [['a character is taken over', () => { const t = windo
 });
 test('Big moments: it is offered and waits; Keep exploring is asked once', async ({ app, page }) => {
   test.setTimeout(150000); await table(app, page, 'big'); await expect(ask(page)).toContainText('Nothing new here. Move on', { timeout: 40000 }); await shot(page, 'onward-ask-390x700');
-  for (const b of await ask(page).getByRole('button').all()) expect((await b.boundingBox()).height).toBeGreaterThanOrEqual(40);
+  // all heights in one look: the panel is drawn anew as time passes, and a button held from before has no box
+  await expect.poll(() => ask(page).getByRole('button').evaluateAll(bs => bs.length && Math.min(...bs.map(b => b.getBoundingClientRect().height)))).toBeGreaterThanOrEqual(40);
   await page.waitForTimeout(6000); await expect(ask(page)).toBeVisible(); expect(await label(page)).toBe('Old hall');
   await ask(page).getByRole('button', { name: 'Keep exploring' }).click(); await page.waitForTimeout(9000); await expect(ask(page)).toHaveCount(0); expect(await label(page)).toBe('Old hall');
 });

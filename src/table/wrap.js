@@ -6,6 +6,8 @@ import { isDead } from './npc.js';
 import { putOff } from './questions.js';
 import { homeSheets } from './sheets.js';
 import { host } from './host.js';
+import { handEntry } from './hand.js';
+import { isMine } from './owners.js';
 
 const KEY = t => 'md.table.wrap.' + String((t.meta && t.meta.roomId) || 'x');
 const read = t => { try { return JSON.parse(localStorage.getItem(KEY(t))) || {}; } catch { return {}; } };
@@ -32,13 +34,13 @@ export function exploreOn(t, g, isDM) {
 /** The characters this person may level up now: the sheet is on this device, and it is theirs (the DM's: every one seated here). */
 export function levelRows(g, me, isDM) {
   const bag = ((host() || {}).bag || {}).characters || [];
-  return Object.entries(g.cards || {}).filter(([u, c]) => !c.away && (u === me || (isDM && c.seat))).map(([, c]) => bag.find(x => x.id === c.card.cid)).filter(x => x && levelUpReady(x));
+  return Object.entries(g.cards || {}).filter(([, c]) => !c.away && (handEntry(g, me) === c || (isDM && c.seat))).map(([, c]) => bag.find(x => x.id === c.card.cid)).filter(x => x && levelUpReady(x));
 }
 /** Is there more to this fight than the XP and a rest: a level to take or a stranger to keep? */
 export const leftToWrap = g => levelRows(g, '', true).length > 0 || Object.values(g.cards || {}).some(c => !c.away && (((host() || {}).bag || {}).characters || []).some(x => x.id === c.card.cid && x.temporary));
 /** Who made it and who fell. A player is told their own. */
 function whoMadeIt(g, me, isDM, $) {
-  const rows = Object.entries(g.cards || {}).filter(([u, c]) => !c.away && (isDM || u === me)).map(([, c]) => {
+  const rows = Object.entries(g.cards || {}).filter(([, c]) => !c.away && (isDM || isMine(g, me, c))).map(([, c]) => {
     const x = (g.dying || {})['c:' + c.card.cid], hp = c.card.hp;
     return `${c.card.name}: ${x ? x.st === 'dead' ? 'fell and died' : x.st === 'stable' ? 'down, stable' : 'down, dying' : hp ? `${hp.cur}/${hp.max} HP` : 'made it'}`;
   });

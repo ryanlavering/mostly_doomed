@@ -8,6 +8,8 @@ import { follow } from './hands.js';
 import { nameOf } from './now.js';
 import { stripNote } from './nowpane.js';
 import { host } from './host.js';
+import { owns, firstOf, keyOf } from './owners.js';
+import { handEntry } from './hand.js';
 
 const WAIT = 60000;   // a player's question to the DM: after this long without an answer (their page was loaded again) the player may ask again
 const KEEP = 10, SHOWN = 15000, REWIND = new Set(['over', 'rewind', 'map']);
@@ -17,7 +19,7 @@ function blank(room) { return { room, points: [], mine: [], old: null, shown: ne
 const roomOf = t => String((t.meta && t.meta.roomId) || '');
 const use = t => { if (mem.room !== roomOf(t)) mem = blank(roomOf(t)); return mem; };
 const dmOf = v => v.game.dm || v.host;
-const myChar = (g, me) => { const cid = g.cards[me] && g.cards[me].card.cid, pd = host(); return cid && pd && pd.charOps ? pd.charOps.find(cid) : null; };
+const myChar = (g, me) => { const cid = (handEntry(g, me) || { card: {} }).card.cid, pd = host(); return cid && pd && pd.charOps ? pd.charOps.find(cid) : null; };
 let n = 0;
 const point = (g, p) => ({ ...p, id: p.id || `${Date.now().toString(36)}-${++n}`, known: new Set((g.events || []).map(e => e.id)), own: [] });
 
@@ -98,7 +100,7 @@ function ask(t, p) {
 export function undoWhisper(t, from, d) {
   if (!d || !String(d.t).startsWith('undo-')) return false;
   const v = t.view(), g = v.game, m = use(t), isDM = v.me === dmOf(v);
-  if (isDM && d.t === 'undo-point' && g.cards[from]) m.points = [...m.points, point(g, { id: String(d.id), kind: String(d.kind), label: String(d.label).slice(0, 60), key: 'c:' + g.cards[from].card.cid, by: from, snap: captureSnap(t, g, String(d.label)), award: g.award || null })].slice(-KEEP);
+  if (isDM && d.t === 'undo-point' && firstOf(g, from)) m.points = [...m.points, point(g, { id: String(d.id), kind: String(d.kind), label: String(d.label).slice(0, 60), key: owns(g, from, d.key) ? d.key : keyOf(firstOf(g, from)), by: from, snap: captureSnap(t, g, String(d.label)), award: g.award || null })].slice(-KEEP);
   else if (isDM && d.t === 'undo-ask') { const p = m.points.at(-1); if (p && p.id === d.id && p.by === from && follows(g, p) && !unsafe(g, p)) m.ask = p; else t.whisper(from, { t: 'undo-done', id: d.id, ok: false }); t.emit('state'); }
   else if (!isDM && from === dmOf(v) && d.t === 'undo-done') {
     const p = m.mine.find(x => x.id === d.id); if (m.asked === d.id) m.asked = '';

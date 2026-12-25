@@ -11,6 +11,7 @@ import { host } from './host.js';
 import { openSheet, backSheet, homeSheets } from './sheets.js';
 import { waits } from './decide.js';   // PD-466
 import { moreButton } from './chainpane.js';   // MD-35
+import { putAway } from './hand.js';
 
 const KEY = 'md.table.allow', GRACE = 5000;   // how long after the countdown the asker's device goes on by itself, when the DM's is gone
 const mem = { mine: null, count: { id: '', left: 0, at: 0, sent: 0 }, edit: null, open: false, set: '' };
@@ -54,7 +55,7 @@ export function deniedWhy(t, why) { mem.why = why.replace(/\s+/g, ' ').slice(0, 
 /** The asker's side: carry out what was allowed, say what was not. */
 function settle(t, g, me) {
   const d = (g.decl || []).find(x => x.a === me), m = mem.mine;
-  if (d && d.st === 'no') { t.submit('g/declx', { id: d.id }); mem.mine = null; saidNo(t, d.why || mem.why); return; }
+  if (d && d.st === 'no') { if (putAway(g, me, d.key)) return; t.submit('g/declx', { id: d.id }); mem.mine = null; saidNo(t, d.why || mem.why); return; }   // MD-19: a no waits for whose it was
   if (!d) { if (m && (m.id || Date.now() - m.at > 8000)) mem.mine = null; return; }
   if (!m) { t.submit('g/declx', { id: d.id }); return; }   // this page was loaded again: what was to be done is lost, and nothing was spent
   m.id = d.id;
@@ -69,7 +70,7 @@ export function renderAllow({ t, g, me, isDM, $ }) {
   const num = x => x === cur && mem.count.id !== x.id && x.secs ? ` ${x.secs}` : countText(x.id);   // the full number until the first tick
   if (!isDM) {
     const other = () => { const c = dmCall(g, dm, k => nameOf(g, k)); return c ? [$('div', { class: 'askrow', 'data-deciding': c.id, role: 'status' }, $('span', {}, callText(c)))] : []; };   // PD-447
-    const x = list.find(y => y.a === me), r = list.find(y => y.res); if (!x || x.res) return r ? [$('div', { class: 'askrow', 'data-deciding': r.id, role: 'status' }, $('span', {}, `The DM is deciding what comes of ${nameOf(g, r.key)}'s ${r.res.kind === 'heal' ? 'healing' : 'attack'}.`))] : other();
+    const x = list.find(y => y.a === me && !putAway(g, me, y.key)), r = list.find(y => y.res); if (!x || x.res) return r ? [$('div', { class: 'askrow', 'data-deciding': r.id, role: 'status' }, $('span', {}, `The DM is deciding what comes of ${nameOf(g, r.key)}'s ${r.res.kind === 'heal' ? 'healing' : 'attack'}.`))] : other();
     return [$('div', { class: 'askrow', 'data-asking': x.id, role: 'status' }, $('span', {}, x.secs === null ? 'The DM is thinking about it: ' : 'Waiting for the DM', x.secs === null ? null : $('b', { 'data-count': x.id }, num(x)), x.secs === null ? x.text : `: ${x.text}`),
       x.move ? null : $('button', { class: 'small', onclick: () => { mem.mine = null; t.submit('g/declx', { id: x.id }); } }, 'Take it back'))];
   }

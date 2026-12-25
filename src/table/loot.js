@@ -1,5 +1,6 @@
 /* Taken loot reaches the sheet (run 10 friction 024: "Thessaly took 2 potions of healing" and no sheet had a potion). The g/take op leaves a g.fx entry (kind 'item') for the taker; the device that holds that sheet
    turns the reward's words into an item or coins here, once. What was added is remembered on that device, so a rewind to before the find takes it out again (the reward is back on the map). */
+import { isMine } from './owners.js';
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 const WEAPON = /\b(sword|longsword|shortsword|greatsword|scimitar|rapier|dagger|axe|handaxe|greataxe|battleaxe|mace|club|hammer|warhammer|maul|flail|morningstar|spear|javelin|trident|halberd|glaive|pike|staff|quarterstaff|whip|sickle)s?\b/i, BOW = /\b(bow|shortbow|longbow|crossbow|sling|dart)s?\b/i;
 /** "a pouch of 40 gp" -> {coin: 'gp', n: 40}; "2 potions of healing" -> {item: {name, type, uses, notes}}. Unknown words become a plain item, so nothing is ever lost. */
@@ -30,7 +31,7 @@ function whoFor(g, cid, item, mine, isDM, pd) {
 function tickGear(t, g, mine, me, isDM, pd) {
   if (typeof pd.gearUp !== 'function' || g.halt || (g.enc && g.enc.phase !== 'free')) return;
   const all = load(t); if (!all.some(x => x.gear)) return;
-  for (const x of all) { if (!x.gear || !mine.has(x.cid)) continue; const c = cardOf(g, x.cid); delete x.gear; store(t, all); if (!c || !c.bot || !((c.seat && isDM) || g.cards[me] === c)) continue;
+  for (const x of all) { if (!x.gear || !mine.has(x.cid)) continue; const c = cardOf(g, x.cid); delete x.gear; store(t, all); if (!c || !c.bot || !((c.seat && isDM) || isMine(g, me, c))) continue;
     const w = pd.gearUp(x.cid, x.item); if (w) { const text = `${c.card.name} ${w}.`; t.submit('g/elog', { text, ...(isDM ? {} : { key: 'c:' + x.cid }) }); if (pd.refreshSheet) pd.refreshSheet(); } }
 }
 /** Every device's poll: loot for a character whose sheet is here goes onto the sheet. No tap: the take was the tap. */
@@ -41,7 +42,7 @@ export function tickLoot(t, g, me, isDM, pd) {
   for (const f of g.fx || []) {
     if (f.kind !== 'item') continue;
     const cid = String(f.key).slice(2), en = Object.values(g.cards).find(c => !c.away && c.card.cid === cid);
-    if (!en || !mine.has(cid) || !((en.seat && isDM) || g.cards[me] === en)) continue;
+    if (!en || !mine.has(cid) || !((en.seat && isDM) || isMine(g, me, en))) continue;
     if (!t.submit('g/fxdone', { id: f.id })) continue;   // the op first, as for XP: a second poll adds nothing
     try {
       const l = parseLoot(f.label); if (!l) continue;

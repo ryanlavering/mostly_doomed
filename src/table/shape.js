@@ -6,6 +6,7 @@
    - While it lasts: the beast's AC, speed and attacks; its Str, Dex and Con (sheetmath modOf); no spells, weapons or potions (hostapi). Which beasts: src/rulesets/5e/shape.js. */
 import { out, nameOf, powerWhy, formOn, cleanForm } from './powers.js';
 import { activeKey } from './encounter.js';
+import { isMine } from './owners.js';
 
 /** What of a sheet's form the table is told. */
 export const shownForm = f => f ? cleanForm({ ...f, atk: (f.atk || []).map(a => `${a.name} +${a.toHit}, ${a.damage}`) }) : null;
@@ -22,8 +23,8 @@ export function doShape(t, g, key, p, { pd, form }) {
 export function tickShape(t, g, me, isDM, pd) {
   if (g.halt || !pd || !pd.formOf) return;
   const fight = !!g.enc && g.enc.phase === 'combat';
-  for (const [uid, c] of Object.entries(g.cards || {})) {
-    if (c.away) continue; const cid = c.card.cid, key = 'c:' + cid, held = (c.seat ? isDM : uid === me) && ((pd.bag && pd.bag.characters) || []).some(x => x.id === cid);
+  for (const c of Object.values(g.cards || {})) {
+    if (c.away) continue; const cid = c.card.cid, key = 'c:' + cid, held = (c.seat ? isDM : isMine(g, me, c)) && ((pd.bag && pd.bag.characters) || []).some(x => x.id === cid);
     let f = pd.formOf(cid);
     if (f && (!fight || !g.pos[key] || out(g, key))) { pd.unshape(cid); f = null; }
     const was = formOn(g, key), now = held ? shownForm(f) : isDM && !fight ? null : was;

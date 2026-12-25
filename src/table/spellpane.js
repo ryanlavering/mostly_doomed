@@ -9,6 +9,7 @@ import { resultOn } from './result.js';
 import { nameOf } from './now.js';
 import { askFirst } from './allowpane.js';
 import { aimSpell } from '../map/mappane.js';
+import { putAway } from './hand.js';
 
 /** HP a creature has lost, from what the table knows (0 = full; unknown counts as hurt). */
 export const missing = (g, k) => { const hp = k[0] === 'n' ? ((g.npcs || {})[k] || {}).hp : ((Object.values(g.cards || {}).find(c => c.card && 'c:' + c.card.cid === k) || {card: {}}).card || {}).hp; return hp && hp.max ? Math.max(0, hp.max - (hp.cur ?? hp.max)) : 999; };
@@ -49,7 +50,7 @@ export function damageRow({ t, g, x, me, isDM, pd, $, self = false }) {
   if (!x.dmg || !x.hits.length) return [];
   if (self) return [$('p', { class: 'muted' }, `${x.n} ${x.type} damage: each gets their share when their save is in.`)];   // PD-465
   if (x.save && !x.half && x.hits.every(k => x.saves[k] === true)) return [$('p', { class: 'muted' }, `${x.spell} has no effect: ${x.hits.length > 1 ? 'everyone' : nameOf(g, x.hits[0])} saved.`)];   // nothing to roll
-  const left = x.save ? x.hits.filter(k => x.saves[k] === undefined).length : 0, mine = x.a === me;
+  const left = x.save ? x.hits.filter(k => x.saves[k] === undefined).length : 0, mine = x.a === me && !putAway(g, me, x.by);
   const inp = isDM && x.n !== undefined ? $('input', { type: 'number', inputmode: 'numeric', min: '0', max: '999', value: String(x.n), style: 'width:5em', 'aria-label': `Damage of ${x.spell}, before the saves`, 'data-keep': 'tpln:' + x.id }) : null;   // PD-425: the DM may change it
   const typed = inp && document.querySelector(`#tabledrawer [data-keep="tpln:${x.id}"]`), label = v => { const n = /^\d{1,3}$/.test(v) ? +v : x.n; return `Apply ${x.save && x.hits.every(k => x.saves[k] === true) ? takes(x, n, true) : n} ${x.type}`; };
   if (inp) inp.addEventListener('input', () => { const b = inp.parentElement && inp.parentElement.querySelector('[data-apply]'); if (b) b.textContent = label(inp.value); });

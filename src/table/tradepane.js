@@ -7,13 +7,14 @@ import { nameOf } from './now.js';
 import { undoPoint } from './undo.js';
 import { noteTrade } from './loot.js';
 import { backSheet } from './sheets.js';
+import { handEntry } from './hand.js';
 
 const mem = { key: '', tab: 'buy', note: '' };
 const cidOf = k => k.slice(2);
 /** Characters whose sheet is on this device and who stand next to `f`. */
 export function dealers(g, f, me, isDM) {
   const pd = host(), ops = pd && pd.charOps; if (!ops || !f || !f.trade) return [];
-  return Object.values(g.cards || {}).filter(c => !c.away && (g.cards[me] === c || (isDM && c.seat)) && ops.find(c.card.cid)).map(c => 'c:' + c.card.cid).filter(k => tradeWhy(g, f, k) === '');
+  return Object.values(g.cards || {}).filter(c => !c.away && (handEntry(g, me) === c || (isDM && c.seat)) && ops.find(c.card.cid)).map(c => 'c:' + c.card.cid).filter(k => tradeWhy(g, f, k) === '');
 }
 /** `key` deals: {act: 'buy', name, cp} | {act: 'sell', item, name, cp} | {act: 'bed', cp}. Returns '' or why not. */
 export function deal(t, f, key, d, bot = false) {   // bot: nobody tapped, so there is nothing to undo by itself

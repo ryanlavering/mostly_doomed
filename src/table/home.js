@@ -25,6 +25,8 @@ import { chainSheet, CHAIN_CSS } from './chainpane.js';   // MD-35
 import { manual } from './decide.js';
 import { journalSheet, hasJournal } from './storypane.js';   // MD-33
 import { worldSheet, hasWorld, WORLD_CSS } from './worldpane.js';   // MD-30
+import { handEntry } from './hand.js';
+import { takeTile, several } from './phone.js';
 
 /** The limits of section 8, held by tests/table-home.spec.mjs. */
 export const MAX_BUTTONS = 4, MAX_MENU = 8;
@@ -97,8 +99,9 @@ export function drawHome({ t, g, view, me, isDM, $, B, board, tools, shown, nowO
   /* top line: whose turn, pause or a raised hand, the menu */
   const title = g.halt ? 'Paused' : B.over ? overWords(g, partyOver(g)).title : isDM && waiting ? 'Needs you' : who ? (now.mine ? 'Your turn' : `${nameOf(g, who)}'s turn`) : now.chip;
   const sub = title === now.chip ? (m && m.name) || (g.enc ? '' : 'The players wait') : now.chip;
-  put(ui.top, $('button', { type: 'button', class: 'hturn', 'aria-label': `${title}. ${sub}. Open ${g.enc ? 'the turn order' : 'the details'}`, onclick: () => openSheet(g.enc || g.map ? 'turns' : 'party') },
-    $('b', {}, title), $('span', {}, $('span', { class: 'modebadge', title: g.enc ? 'An encounter is running: changes are live' : 'Designing the scene: players are not in a fight yet' }, now.mode), ' · ', $('span', { class: 'badge' }, sub))),
+  const hand = several(g, me, isDM) ? handEntry(g, me) : null, whose = hand ? `${hand.card.name}'s view. ` : '';   // MD-19: whose view it is, all the time
+  put(ui.top, $('button', { type: 'button', class: 'hturn', 'aria-label': `${whose}${title}. ${sub}. Open ${g.enc ? 'the turn order' : 'the details'}`, onclick: () => openSheet(g.enc || g.map ? 'turns' : 'party') },
+    $('b', {}, title), $('span', {}, hand ? $('em', { class: 'hwho', 'data-whose': hand.card.cid }, `${hand.card.name}'s view`) : null, hand ? ' · ' : null, $('span', { class: 'modebadge', title: g.enc ? 'An encounter is running: changes are live' : 'Designing the scene: players are not in a fight yet' }, now.mode), ' · ', $('span', { class: 'badge' }, sub))),
     takeButton({ t, g, me, isDM, $ }), now.corner, $('button', { type: 'button', class: 'hico', 'data-menubtn': '', 'aria-label': 'Menu', 'aria-expanded': String(sheetId() === 'menu' && !sheetFolded()), onclick: () => (sheetId() === 'menu' && !sheetFolded() ? homeSheets() : openSheet('menu')) }, '☰', asked.later.length ? $('i', { class: 'qbadge', 'aria-label': `${asked.later.length} waiting` }, String(asked.later.length)) : null));
   /* the map */
   const empty = !m || !m.scroller ? $('p', { class: 'muted hempty' }, ...(m && m.empty ? m.empty : [isDM ? 'No map yet. Roll a scene, or build your own.' : 'The DM has not shared a map yet.'])) : null;
@@ -128,7 +131,7 @@ export function drawHome({ t, g, view, me, isDM, $, B, board, tools, shown, nowO
       canRoll ? b('Roll the scene', () => openSheet('roll'), { class: n ? 'primary' : '' }) : null,
       b('Build a map', () => enterEdit(t))].filter(Boolean);
     else buttons = [...buttons, canRoll ? b('Roll the scene', () => openSheet('roll')) : null, b('Set up…', () => openSheet('turns'))].filter(Boolean);
-  } else if (stage === 'party' && !g.cards[me]) buttons = [b('Pick a character', () => openSheet('party'), { class: 'primary' })];
+  } else if (stage === 'party' && !handEntry(g, me)) buttons = [b('Pick a character', () => openSheet('party'), { class: 'primary' })];
   const wrapping = B.wrapOn && !g.halt && (stage === 'after' || stage === 'explore');   // PD-465
   if (wrapping) buttons = [b('Wrap up', () => openSheet('wrap'), { class: 'primary' }), b('Explore on', () => exploreOn(t, g, isDM)), ...buttons].slice(0, MAX_BUTTONS);
   else if (B.next && canRoll && !setup) buttons = [b('Next adventure', () => openSheet('roll'), { class: 'primary' }), ...buttons].slice(0, MAX_BUTTONS);
@@ -151,7 +154,7 @@ export function drawHome({ t, g, view, me, isDM, $, B, board, tools, shown, nowO
   ui.mid.classList.toggle('folded', foldable({ g, now, questions: queue }));
   ui.askKey = ask && !form ? ask.key : ''; ui.actBar.label(ask ? ask.text : ''); actSync();
   /* party */
-  put(ui.party, partyRow({ g, me, $, names, add: nowOpts.flow ? !(g.enc && g.enc.phase !== 'free' && !g.enc.defeat) : setup && isDM, addLabel: nowOpts.flow ? 'Edit' : '', onTap: key => { if (row.sel === key) return openSheet('member', key); row.sel = key; showToken(t, key); redraw(); } }));
+  put(ui.party, partyRow({ g, me, $, names, add: nowOpts.flow ? !(g.enc && g.enc.phase !== 'free' && !g.enc.defeat) : setup && isDM, addLabel: nowOpts.flow ? 'Edit' : '', onTap: key => { if (takeTile(t, g, me, isDM, key)) return; if (row.sel === key) return openSheet('member', key); row.sel = key; showToken(t, key); redraw(); } }));
   drawSheets({ t, g, view, me, isDM, $, B, now, m, tools, shown, asked, waiting: waiting && stops[0], nowOpts });
   return ui.home;
 }
@@ -212,6 +215,7 @@ export const HOME_CSS = WORLD_CSS + QUESTION_CSS + FOLD_CSS + CHAIN_CSS + `
 #tabledrawer .htop{flex:none;height:46px;box-sizing:border-box;display:flex;align-items:center;gap:5px;padding:0 4px;background:var(--gt-bg);border-bottom:1px solid var(--gt-line);z-index:3}
 #tabledrawer .home .hturn{flex:1;min-width:0;height:44px;text-align:left;padding:0 6px;border:0;background:none;color:inherit}
 #tabledrawer .hturn>b,#tabledrawer .hturn>span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#tabledrawer .hturn>b{font-size:16px;line-height:20px}#tabledrawer .hturn>span{font-size:14px;line-height:17px;color:var(--gt-mut)}
+#tabledrawer .hturn .hwho{font-style:normal;font-weight:700;color:#ffd166}
 #tabledrawer .hturn .modebadge,#tabledrawer .hturn .badge{font:inherit;padding:0;background:none;color:inherit;border:0}
 #tabledrawer .htop .nowrole{flex:none;align-self:center}#tabledrawer .home .nowcorner,#tabledrawer .home .hico{flex:none;width:44px;height:40px;padding:0;font-size:18px}
 #tabledrawer[data-mode=design] .htop,#tabledrawer[data-mode=design] .hdeck{background:#241d10;border-color:#c8963c}

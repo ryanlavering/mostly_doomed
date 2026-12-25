@@ -8,11 +8,13 @@ import { nameOf } from './now.js';
 import { noHealing } from './stance.js';
 import { healRule } from './allow.js';
 import { noted } from './events.js';
+import { isMine } from './owners.js';
+import { inHand } from './hand.js';
 
 const state = { open: null };
 /** PD-462: the editor is open as soon as a foe's card is. */
 export const openHp = k => { state.open = k; };
-const sheetOf = (g, k, pd, me, isDM) => { const e = entryOf(g, k); return e && (e[1].seat ? isDM : e[0] === me) ? ((pd && pd.bag && pd.bag.characters) || []).find(c => c.id === k.slice(2)) || null : null; };
+const sheetOf = (g, k, pd, me, isDM) => { const e = entryOf(g, k); return e && (e[1].seat ? isDM : isMine(g, me, e[1])) ? ((pd && pd.bag && pd.bag.characters) || []).find(c => c.id === k.slice(2)) || null : null; };
 const rowOf = (k, pd) => ((pd && pd.bag && pd.bag.init && pd.bag.init.rows) || []).find(r => r.name === k.slice(2));
 /** {cur, max} as this person may see it, or null. */
 export function hpOf(g, k, pd, me, isDM) {
@@ -34,7 +36,7 @@ export function tokenBar(g, k, pd, me, isDM) {
   if (b) return { f: b.pct / 100, tone: b.tone };
   const r = row && Object.hasOwn(ROUGH, row.band) ? ROUGH[row.band] : null; return r ? { of: 3, n: r[0], tone: r[1] } : null;
 }
-export const mayChange = (g, k, me, isDM) => isDM || (k[0] === 'c' && !!g.cards[me] && g.cards[me].card.cid === k.slice(2));
+export const mayChange = (g, k, me, isDM) => isDM || inHand(g, me, k);
 /** Apply `n` damage or healing. `quiet`: part of a bigger step (PD-465), which has its own Undo point.
      Returns the line for the event list, or '' when nothing was done. With `tell`, damage that fells somebody is told through it before the fall itself, and nothing is returned. */
 export function changeHp(t, g, k, kind, n, pd, isDM, tell = null, quiet = false) {
