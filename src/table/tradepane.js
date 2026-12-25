@@ -16,10 +16,10 @@ export function dealers(g, f, me, isDM) {
   return Object.values(g.cards || {}).filter(c => !c.away && (g.cards[me] === c || (isDM && c.seat)) && ops.find(c.card.cid)).map(c => 'c:' + c.card.cid).filter(k => tradeWhy(g, f, k) === '');
 }
 /** `key` deals: {act: 'buy', name, cp} | {act: 'sell', item, name, cp} | {act: 'bed', cp}. Returns '' or why not. */
-export function deal(t, f, key, d) {
+export function deal(t, f, key, d, bot = false) {   // bot: nobody tapped, so there is nothing to undo by itself
   const pd = host(), cid = cidOf(key), v = t.view(), isDM = v.me === (v.game.dm || v.host), pays = d.act !== 'sell';
   if (pays && pd.purseOf(cid).cp < d.cp) return `Short by ${coinWords(d.cp - pd.purseOf(cid).cp)}.`;
-  if (isDM) undoPoint(t, 'trade', d.act === 'bed' ? 'a night at the inn' : d.name, key);   // a player's own device cannot give the thing back with the rest (loot.js), so it offers no Undo
+  if (isDM && !bot) undoPoint(t, 'trade', d.act === 'bed' ? 'a night at the inn' : d.name, key);   // a player's own device cannot give the thing back with the rest (loot.js), so it offers no Undo
   if (!t.submit('g/trade', { id: f.id, key, act: d.act, name: d.name || '', cp: d.cp })) return 'Not now.';
   const r = pd.trade(cid, d); if (!r.ok) { console.warn('trade', r); return 'The sheet did not take it.'; }
   noteTrade(t, { cid, cp: pays ? -d.cp : d.cp, ...(r.item ? { item: r.item } : {}) });

@@ -37,6 +37,7 @@ export const HOST_MEMBERS = {
   bedPrice:        { group: 'rules',      doc: 'A night at an inn per head, in copper, by the rule set; 0 = no such thing.' },
   purseOf:         { group: 'characters', doc: 'What a character has in coins: {cp: all of it in copper, text: the coins in words}.' },
   sellable:        { group: 'characters', doc: 'What a character could sell now and what a trader gives: [{id, name, cp}]; things in use are left out.' },
+  shopping:        { group: 'rules',      doc: 'The next thing a bot buys from or sells to a trader ({trade, wares, off}, price(cp)): {act, name, type, cp, item, wear}, or null when it is done there.' },
   payCoins:        { group: 'characters', doc: 'Take copper out of a purse, change made (below 0: put it in); false when it is short.' },
   trade:           { group: 'characters', doc: 'The side of the sheet of a deal the table took: {act: buy|sell|bed, name, type, cp, item}; {ok, item}.' },
   stock:           { group: 'rules',      doc: 'What a trader of a kind (inn, arms, goods, healer) keeps for a party of that level: [{name, type, cp, q}], by the rule set.' },

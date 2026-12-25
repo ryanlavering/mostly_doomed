@@ -24,6 +24,7 @@ import { fleePlan } from './fleebot.js';
 import { planOf, lingers, heeds, pinPlan } from './orders.js';   // MD-59
 import { isChannel, doChannel, turnable, shares } from './channel.js';
 import { openFeats, lookWhy, lookSkill } from './feats.js';
+import { shopAbout } from './shopbots.js';
 import { sweepPlan, rallyPlan, walkTo, SEEN_ENOUGH, LAST_MOVES } from './sweep.js';
 import { activeKey, isMonsterKey, tidOf, settled, combatants, isOut, reactionSpent, isLost } from './encounter.js';
 import { reactorsFor } from './pd-game.js';
@@ -556,6 +557,7 @@ function tickFree(t, g, pd, state, opts) {
   const alone = !humans && isDM && !!(opts.fought && opts.fought(g)) && Object.keys(g.pos).every(k => k[0] !== 'c' || (g.dying && g.dying[k]) || mine.includes(k));   // MD-40: a party of bots that has fought here
   if (!humans && searchBodies(t, g, pd, state, mine, alone ? { ...opts, exploreAfter: opts.exploreAfter ?? 300 * waitK(g) } : opts, now, rng)) return;   // PD-469: the fallen first, then on
   if (!humans && lookAbout(t, g, pd, state, mine, alone ? { ...opts, exploreAfter: opts.exploreAfter ?? 300 * waitK(g) } : opts, now)) return;   // MD-24
+  if (!humans && isDM && opts.solo && shopAbout(t, g, pd, state, mine, k => meOf(g, k, pd), now)) return;   // MD-32
   if (stop && !humans) return;   // three quiet rounds: the bots wait for the DM (PD-364)
   if (alone) return tickSweep(t, g, pd, state, mine, opts, now);
   if (!humans && mine.length && !g.enc.queue.length && now - (state.quiet || now) > (opts.exploreAfter ?? (decides(t) ? 2500 : 900) * waitK(g)) && !state.exploring && !(motionMode() === 'full' && busyMs(t) > 0)) {   // in Full auto nobody is about to step in: a shorter pause

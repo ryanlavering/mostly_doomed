@@ -46,6 +46,7 @@ pd.bedPrice=rules=>rulesetOf({system:rules}).bed||0;
 const listed=n=>packRef().shop(n,40).find(w=>w.name.toLowerCase()===String(n).toLowerCase())||null;
 pd.purseOf=cid=>{ const c=ops().find(cid); return {cp:c?purseCopper(c.purse):0,text:c?formatPurse(c.purse):''}; };
 pd.sellable=cid=>sellableOf(ops().find(cid),listed);
+pd.shopping=(cid,f,price)=>{ const c=ops().find(cid), R=c&&rulesetOf(c); return R&&R.shopping?R.shopping(c,f,{purse:purseCopper(c.purse),sellable:sellableOf(c,listed),price,gain:w=>pd.gearGain(cid,boughtItem(w))}):null; };   // what a bot does there next
 pd.payCoins=(cid,cp)=>{ const c=ops().find(cid); if(!c) return false; const r=cp<0?earn(c.purse,-cp):spend(c.purse,cp); return r.ok&&!!ops().edit(cid,{purse:r.purse}).ok; };   // below 0: they get it
 pd.trade=(cid,d)=>{ if(d.act==='bed') return {ok:pd.payCoins(cid,d.cp)}; if(d.act==='sell') return {ok:!!ops().sell(cid,d.item,d.cp).ok}; const r=ops().buy(cid,boughtItem(d),d.cp); return {ok:!!r.ok,item:r.item&&r.item.id}; };   // the sheet's side of a deal the table took
 pd.newName=(rng,avoid=[])=>randomName(rng,{avoid});   // MD-25: for somebody the party meets

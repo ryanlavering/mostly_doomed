@@ -12,6 +12,7 @@ import { makeMap } from '../src/map/grid.js';
 import { bedsAt } from '../src/table/trade.js';
 import { coinWords } from '../src/map/traders.js';
 import { offerFor, sellableOf, boughtItem } from '../src/selling.js';
+import { shopping } from '../src/rulesets/5e/shopping.js';
 import { justMe, randomIntoParty, until } from './helpers/table.mjs';
 
 const ref = makePacks({ ops: () => ({}) }).packRef(), shop = n => ref.shop(n, 40).find(w => w.name === n) || null;
@@ -77,4 +78,29 @@ for (const [w, h] of [[390, 800], [320, 640]]) test(`the trader's sheet at ${w} 
   await expect.poll(() => page.evaluate(async () => (await import('/src/map/mappane.js')).loadLocal(window.__pdTable).feats.find(f => f.id === 'p2').wares[0].q)).toBe(0);
   await sh.getByRole('button', { name: 'Sell', exact: true }).click(); await sh.getByRole('button', { name: 'Sell Dagger' }).click(); await expect.poll(state).toEqual([350, 'Shield', 0]);
   await page.evaluate(async () => { (await import('/src/table/sheets.js')).homeSheets(); }); const undo = page.getByRole('button', { name: /^Undo/ }).first(); await undo.click(); await expect.poll(state).toEqual([250, 'Dagger,Shield', 0]);
+});
+
+test('@quick what a bot does there: treasure and spare arms go, then a potion, then something better for part of the purse; the rest stays', () => {
+  const smith = { trade: 'arms', wares: [{ name: 'Chain shirt', type: 'armor', cp: 5000, q: 1 }, { name: 'Shield', type: 'shield', cp: 1000, q: 1 }] }, healer = { trade: 'healer', wares: [{ name: 'Potion of healing', type: 'generic', cp: 5000, q: 1 }] };
+  const h = (items, purse, gain = {}) => ({ purse, sellable: sellableOf({ items }, shop), price: cp => cp, gain: w => gain[w.name] || 0 }), at = (items, f, purse, gain) => shopping({ items }, f, h(items, purse, gain));
+  const cup = { id: 'c', name: 'A silver cup worth 40 gp', type: 'generic' }, sword = { id: 's', name: 'Longsword', type: 'melee', equipped: true }, mace = { id: 'm', name: 'Mace', type: 'melee' }, jav = { id: 'j', name: 'Javelin', type: 'melee' }, rope = { id: 'r', name: 'Rope, hempen (50 feet)', type: 'generic' }, magic = { id: 'x', name: '+1 Dagger', type: 'melee' };
+  expect(at([cup, sword, mace], smith, 0)).toEqual({ act: 'sell', item: 'c', name: cup.name, cp: 4000 }); expect(at([sword, mace], smith, 0)).toMatchObject({ act: 'sell', item: 'm' }); expect(at([sword, jav, rope, magic], smith, 0)).toBeNull(); expect(at([mace], smith, 0), 'nothing better in hand').toBeNull(); expect(at([cup], { ...healer, trade: 'inn', wares: [] }, 0), 'an inn buys nothing').toBeNull();
+  expect(at([sword], healer, 5000)).toMatchObject({ act: 'buy', name: 'Potion of healing' }); expect(at([sword], healer, 4999)).toBeNull(); expect(at([{ id: 'p', name: 'Healing potion', type: 'potion', uses: 1 }], healer, 9999)).toBeNull(); expect(at([{ id: 'p', name: 'Healing potion', type: 'potion', uses: 0 }], healer, 9999)).toMatchObject({ act: 'buy' });
+  expect(at([sword], smith, 9000, { 'Chain shirt': 2, Shield: 2 })).toMatchObject({ name: 'Shield', wear: true }); expect(at([sword], smith, 9000, { 'Chain shirt': 3, Shield: 2 })).toMatchObject({ name: 'Chain shirt' }); expect(at([sword], smith, 8000, { 'Chain shirt': 3 }), 'more than six tenths of the purse').toBeNull(); expect(at([sword], smith, 99999)).toBeNull();
+});
+test('@quick a stop comes from the third fought scene on, at the latest after the fifth; the house rule leaves it to a pick by hand', async () => {
+  const { stopDue } = await import('../src/table/scenepane.js'), g = {}; expect([0, 2].map(n => stopDue(g, n, () => 0))).toEqual([false, false]); expect([3, 4].map(n => stopDue(g, n, () => .4))).toEqual([true, true]); expect(stopDue(g, 4, () => .6)).toBe(false); expect(stopDue(g, 5, () => .99)).toBe(true);
+  expect(stopDue({ allow: { stops: 'hand' } }, 9, () => 0)).toBe(false); expect(stopDue({ allow: { feats: 'off' } }, 9, () => 0)).toBe(false);
+});
+test('Full auto: after enough fights the party comes to a stop, shops, sleeps, and goes on to the next scene', async ({ app, page }) => {
+  test.setTimeout(100000); await page.setViewportSize({ width: 390, height: 800 }); await app.open({ query: 'tablenet=loopback&seed=11' }); await justMe(page); await page.waitForFunction(() => window.__pdTable.view().ready);
+  for (let i = 0; i < 2; i++) { await randomIntoParty(page); await until(page, k => Object.keys(window.__pdTable.view().game.cards).length === k, i + 1); }
+  await page.evaluate(async () => { const { encode, makeMap } = await import('/src/map/grid.js'), S = await import('/src/table/scenepane.js'), t = window.__pdTable, pd = window.__pd, room = t.meta.roomId, cids = window.__cids = Object.values(t.view().game.cards).map(c => c.card.cid); localStorage.setItem('md.table.decide.' + room, 'auto'); t.submit('g/mode', { pace: 'ludicrous' });
+    pd.charOps.edit(cids[0], { purse: { gp: 60 } }); pd.charOps.addItem(cids[0], { name: 'A silver cup worth 40 gp', type: 'generic' });
+    t.submit('g/map', { enc: encode(makeMap(12, 10)), label: 'Old' }); cids.forEach((c, i) => t.submit('g/place', { key: 'c:' + c, x: 2, y: 2 + i })); const k = 'md.table.scene.' + room; localStorage.setItem(k, JSON.stringify({ ...JSON.parse(localStorage.getItem(k) || '{}'), fought: 5 })); S.beginNext(t, t.view().game); for (const c of cids) pd.charOps.hp(c, 'damage', 5); });
+  const log = () => page.evaluate(() => (window.__pdTable.view().game.events || []).map(e => e.w || '').join(' | ')), label = () => page.evaluate(() => ((window.__pdTable.view().game.map || {}).label) || '');
+  await expect.poll(label, { timeout: 15000 }).toMatch(/^(Tavern|Street market)/); const here = await label(); await expect.poll(() => page.evaluate(() => (window.__pdTable.view().game.feats || []).filter(f => f.trade).length), { timeout: 15000 }).toBeGreaterThan(0);
+  let seen = ''; await expect.poll(async () => { seen += await log(); return (await label()) !== here; }, { timeout: 70000, intervals: [300] }).toBe(true);
+  if (/Street market/.test(here)) expect(seen).toMatch(/sells A silver cup worth 40 gp to \S+ for 40 gp/); else expect(seen).toMatch(/pays \S+ .* for a night's rest/);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('md.table.scene.' + window.__pdTable.meta.roomId)).fought)).toBeLessThan(2);
 });

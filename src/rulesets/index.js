@@ -9,6 +9,7 @@
 //   nerve(c)             optional: how a bot leans when the party votes to stand (above 0) or flee (below)
 //   settle(c)            optional: what a bot decides where the sheet leaves a choice open: {patch, words} or null
 //   stock(kind, level, rng, shop)   optional: what a trader keeps, [{name, type, cp, q}] (5e/wares.js); bed = a night at an inn in copper
+//   shopping(c, trader, h)   optional: the next deal a bot makes there, or null (5e/shopping.js)
 //   head(c, packRef)     the sheet: {down, facts, progress, attacks: [{name, hit: {key, text}, dmg: {key, text} | null}], abilities: [{id, label, value}], advice: {armor, other}}
 // progress is {value, label, text, ready, dom} or null. down is '' or the words for someone at 0 HP.
 import { SHEETS } from '../characters.js';
