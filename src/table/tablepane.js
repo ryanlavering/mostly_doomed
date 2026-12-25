@@ -48,6 +48,8 @@ import { stripNote } from './nowpane.js';
 import { makeRoom } from './makeroom.js';
 import { LOG_CSS } from './logview.js';
 import { drawHome, dropHome, HOME_CSS } from './home.js';
+import { startState, startCard } from './tostartpane.js';   // MD-23
+import { connNote, CONN_CSS } from './connsay.js';
 import { tickDecide, waits, decides, renderDecide, asksAward, decideBox, manual, playsItself, speakUp } from './decide.js';
 import { DSAVE_CSS } from './partyrow.js';   // PD-466
 import { sheetId, openSheet, pushSheet } from './sheets.js';
@@ -323,11 +325,12 @@ function renderGame({ table: t, view, $ }) {
   B.device.push(...(drawer.lanbox ? [drawer.lanbox] : []), ...(page ? [] : [$('div', { class: 'row' }, $('button', { class: 'small', 'aria-label': 'Close the table', title: 'Back to the dice; the table goes on', onclick: () => toggleTable(false) }, 'Close the table panel'))]));
   if (page && page.flow) {   // the game page has one party screen (docs/design/first-settling.md); the tracker strip goes with the turn order
     B.idle.push(...B.tracker); B.tracker = [];
-    B.party = [page.flow.party({ t, g, view, me })];
+    const first = startCard({ t, $, s: startState({ t, g, view, isDM, solo: isSolo(t, view), canRoll: B.roll.length > 0 }), acts: { invite: drawer.invite, roll: () => pushSheet('roll') } });   // MD-23: the DM waits for players here
+    B.party = [first, page.flow.party({ t, g, view, me })].filter(Boolean);
   }
   drawer.dataset.mode = g.enc ? 'play' : 'design';   // design (setting the scene, no encounter running) and play look different, at all times
   if (page && page.scene) { B.roll = B.roll.map(card => page.flow.scene(page.scene.card(card, { t, g, view, editParty: page.flow.editParty }), { t, g, maps: B.maps })); B.maps = []; }   // PD-476: play.html lays the scene out its own way
-  return drawHome({ t, g, view, me, isDM, $, B, board, tools: g.map ? tools : [], shown, nowOpts: { flow: page && page.flow, newGame: () => { setStart(true); drawer.start.newGame(); }, start: page && page.start ? () => setStart(true) : null, leave: page ? null : () => toggleTable(false), autoMon: autopilotOn(g), offer: !!inbox.offer, memberName: nameOf, say: (n, own, ev) => { mapNote(n); if (isDM && g.enc && !own) t.submit('g/elog', { text: n, ...(ev !== undefined ? { ev } : {}) }); } } });
+  return drawHome({ t, g, view, me, isDM, $, B, board, tools: g.map ? tools : [], shown, nowOpts: { invite: drawer.invite, flow: page && page.flow, newGame: () => { setStart(true); drawer.start.newGame(); }, start: page && page.start ? () => setStart(true) : null, leave: page ? null : () => toggleTable(false), autoMon: autopilotOn(g), offer: !!inbox.offer, memberName: nameOf, say: (n, own, ev) => { mapNote(n); if (isDM && g.enc && !own) t.submit('g/elog', { text: n, ...(ev !== undefined ? { ev } : {}) }); } } });
 }
 
 function wireWhispers(table) {
@@ -508,7 +511,7 @@ function awayDone() { drawer.classList.remove('elsewhere'); const b = drawer.que
 const soloNow = () => isSolo(table, table.view(), drawer && drawer.solo);
 export function toggleTable(force) {
   if (!drawer) {
-    const st = document.createElement('style'); st.textContent = CSS + STORY_CSS + POP_CSS + SCENE_CSS + PARTY_CSS + LOG_CSS + HOME_CSS + OVER_CSS + DSAVE_CSS + TRADE_CSS; document.head.append(st);
+    const st = document.createElement('style'); st.textContent = CSS + STORY_CSS + POP_CSS + SCENE_CSS + PARTY_CSS + LOG_CSS + HOME_CSS + OVER_CSS + DSAVE_CSS + TRADE_CSS + CONN_CSS; document.head.append(st);
     const lk = document.createElement('link'); lk.rel = 'stylesheet'; lk.href = new URL('../../lib/game_table/src/table.css', import.meta.url).href; document.head.append(lk);
     drawer = document.createElement('div'); drawer.id = 'tabledrawer'; drawer.setAttribute('role', 'complementary'); drawer.setAttribute('aria-label', (page && page.title) || 'Table');
     const head = document.createElement('div'); head.className = 'tdhead'; head.innerHTML = '<b></b>'; head.firstChild.textContent = (page && page.title) || 'Table';
@@ -524,6 +527,7 @@ export function toggleTable(force) {
     const lobbyBtn = txt => [...root.querySelectorAll('button')].find(b => b.textContent.trim() === txt);
     const justMe = async () => { drawer.solo = true; let n = ''; try { n = localStorage.getItem('game_table/name') || ''; } catch {} try { await table.start(n.trim() || 'Me'); } catch (e) { console.warn(e); } };
     const click = txt => { const b = lobbyBtn(txt); if (b) b.click(); };
+    drawer.invite = () => click('Add players');
     const menu = document.createElement('div'); menu.className = 'startmenu'; menu.style.cssText = 'display:grid;gap:8px;margin:0 0 12px';   // PD-342 E0: Start game -> Just me | Table (New | Join)
     const mk = (label, sub, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'primary'; b.dataset.start = label; b.innerHTML = `<b></b><br><small></small>`; b.querySelector('b').textContent = label; b.querySelector('small').textContent = sub; b.onclick = fn; return b; };
     menu.append(mk('Just me', 'Set up and play a scene on this device, no invites', justMe), mk('New table', 'Invite other players to your table', () => click('Start table')), mk('Join a table', 'Paste or scan an invite', () => click('Join table')));
@@ -531,7 +535,7 @@ export function toggleTable(force) {
       const LAN = 'md.table.lan', flow = page.flow;
       flow.bind({ table: () => table, drawer, setStart, startSolo: justMe,
         startHost: name => { const inp = root.querySelector('input[placeholder="Your name"]'); if (inp) inp.value = name || 'Host'; click('Start table'); },
-        invite: () => click('Add players'),
+        invite: drawer.invite,
         play: cid => { try { localStorage.setItem('md.table.cid', cid); } catch {} last.card = ''; table.emit('state'); },
         tokenImage });
       drawer.start = page.start({ flow, back: () => setStart(true),
@@ -543,6 +547,8 @@ export function toggleTable(force) {
     const loop = /[?&]tablenet=loopback/.test(location.search);
     table = mountTable({ root, appId: 'pretty-dice', key: 'md.game_table/v1', game, renderGame, net: loop ? openLoopbackRoom : undefined, base: inviteBase(location, savedLan()), makeRoom });
     foldModals(drawer);   // PD-467
+    /* MD-22: the library's Join window says what others can see too, however it was opened (the button, or an invite link) */
+    new MutationObserver(recs => { for (const r of recs) for (const n of r.addedNodes) { const h = n.classList && n.classList.contains('modal-back') && n.querySelector('.modal > h2'); if (h && h.textContent === 'Join table') h.after(connNote()); } }).observe(document.body, { childList: true });
     wireWhispers(table); window.__pdTable = table; table.pdInbox = inbox;   // tests read the private inbox
     if (drawer.start) { drawer.was = table.active; let inside = false; try { inside = sessionStorage.getItem(IN_KEY) === '1'; } catch {} drawer.atStart = !table.active || !inside; table.on('state', watchStart); watchStart(); }
     if (onePageOn(location.search)) watchPages(table, { away: awayNote, back: awayDone });
