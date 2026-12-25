@@ -1,7 +1,7 @@
 ---
 id: MD-20
 title: 'Table security: signed operations and permission hardening'
-status: Needs Review
+status: Done
 assignee: []
 created_date: '2026-12-24T07:00:00Z'
 updated_date: '2026-12-25T14:23:00Z'
