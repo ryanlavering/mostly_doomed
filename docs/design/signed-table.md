@@ -1,5 +1,7 @@
 # Signed actions (MD-20)
 
+Built 2026-12-25. Code: `lib/game_table/src/table.js`, `identity.js`, `net.js`. Tests: `lib/game_table/test/signed.test.mjs`, `tests/table-signed.spec.mjs`.
+
 **The hole.** The table is a log of actions that every device passes on. `op.a` says who did it, but only the direct sender is known for certain, so somebody at the table with a changed page could write actions in another's name, the DM's too. A cut of the log (MD-21) names its maker in `by`, and that is only a claim as well.
 
 **What it is not.** Players still see everything that is in the public log; rolls are still made on the roller's device; a member can still say foolish things in their own name. This is about names only.
@@ -17,6 +19,14 @@
 ## Going over
 
 Protocol 3, saved table 3. A table saved by version 2 opens: the device signs its own actions; those of others stay on this device but are not passed on; the host cuts at once, over everything, so that everybody starts from one signed cut. The same people, the same game; everybody reloads once.
+
+## Found while building
+
+- **The start of the table.** A member could sign a `create` of their own dated before the real one and be the host from then on. The invite now passes on who founded the table (`meta.founder`), and only their `create` is taken.
+- **Order.** What is said after an action (a whisper, a cut) leaves after it, though the signature takes time.
+- **The vendor file** does not give out the identity. `identity.js` reads the record Trystero stored (same database and key) and hands Trystero that identity, so ids are unchanged and nothing was rebuilt.
+- **A leave names no successor**, so `hosts` carries every `leave`, not only the host's.
+- **The upgrade's cut** takes its number 1000 up, so no unsigned cut anybody holds counts as newer. A member away over both a change of host and the upgrade has no signed chain and needs a fresh invite.
 
 ## Left out
 
