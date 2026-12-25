@@ -234,7 +234,7 @@ export function renderEnc({ table: t, g, me, isDM, $ }) {
   const give = to => {   // a potion for a hurt companion beside you, between fights (run 14, 016)
     const pd = host(), hp = hpOf(g, to, pd, me, isDM); if (!pd || !pd.hasPotion || !pd.giveAwayPotion || !hp || hp.cur >= hp.max || ((g.dying || {})[to] || {}).st === 'dead') return null;
     const p = g.pos[to], from = mineTok.find(k => { const q = g.pos[k]; return k !== to && !isOut(g, k) && ((pd.bag || {}).characters || []).some(c => c.id === k.slice(2)) && pd.hasPotion(k.slice(2)) && Math.max(Math.abs(p.x - q.x), Math.abs(p.y - q.y)) <= 1; }); if (!from) return null;
-    const say = (text, ev) => isDM ? t.submit('g/elog', { text, ...(ev !== undefined ? { ev } : {}) }) : t.submit('g/roll', { roll: { label: text.slice(0, 60), notation: 'bot', total: 0, faces: [], detail: text.slice(0, 120) } });
+    const say = (text, ev) => isDM ? t.submit('g/elog', { text, ...(ev !== undefined ? { ev } : {}) }) : t.submit('g/roll', { roll: { label: text.slice(0, 120), notation: 'bot', total: 0, faces: [], detail: text.slice(0, 120) } });
     return $('button', { class: 'small', 'data-give': to, title: `From ${who(from)}, who is next to them`, onclick: () => askFirst(t, { type: 'aid', key: from, text: `${who(from)}: give ${who(to)} a potion` }, () => { const gave = pd.giveAwayPotion(from.slice(2)) || {}; if (!gave.ok) return; const n = rollDice(gave.dice || '2d4+2'); healNow(t, t.view().game, from, to, n, pd, `${who(from)} gives ${who(to)} a healing potion`, ` (${n} HP)`, say, isDM); t.emit('state'); }) }, `Potion from ${who(from)}`);
   };
   const lay = to => {   // MD-28: Lay on Hands between fights, from whoever is next to them (or for oneself)

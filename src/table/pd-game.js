@@ -54,7 +54,7 @@ export const reactorsFor = (g, key) => Object.entries(g.pos).filter(([k]) => k !
 const nameIn = (g, k) => k[0] === 'c' ? (Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {card: {}}).card.name || '?' : k.slice(2);
 /** PD-459: a roll as an event: whose it is by its label or its roller; a label of the DM's that names nobody on the board is left out (a set's name could give a hidden monster away). */
 function rollEvent(g, uid, r, dm) {
-  const label = String(r.label || '').slice(0, 60), bot = r.notation === 'bot';
+  const label = String(r.label || '').slice(0, 120), bot = r.notation === 'bot';
   if (bot) return {k: 'talk', w: label};
   const chars = Object.values(g.cards).filter(c => !c.away && c.card.name).map(c => ['c:' + c.card.cid, c.card.name]), foes = Object.keys(g.pos).filter(k => k[0] === 'm').map(k => [k, k.slice(2)]);
   const hit = [...chars, ...foes].sort((x, y) => y[1].length - x[1].length).find(([, n]) => label === n || label.startsWith(n + ' ') || label.startsWith(n + ':')), own = uid !== dm && g.cards[uid];
@@ -284,7 +284,7 @@ export const game = {
         if (!isObj(r) || !Array.isArray(faces) || !faces.every(Number.isInteger) || r.secret || !(Number.isFinite(r.total) || (typeof r.total === 'string' && r.total.length <= 40))) return g;
         const id = a + ':' + op.s;
         if (g.feed.some(e => e.id === id)) return g;
-        return tell({...g, feed: [...g.feed, {id, a, label: String(r.label || '').slice(0, 60), notation: String(r.notation || '').slice(0, 40), faces: faces.slice(0, 40), total: typeof r.total === 'string' ? r.total : r.total, detail: String(r.detail || '').slice(0, 120), notes: (r.notes || []).slice(0, 6).map(n => String(n).slice(0, 80)), at: Number.isFinite(r.at) ? r.at : Number.isFinite(d.at) ? d.at : 0}].slice(-FEED_MAX)}, null, rollEvent(g, a, r, dm));
+        return tell({...g, feed: [...g.feed, {id, a, label: String(r.label || '').slice(0, 120), notation: String(r.notation || '').slice(0, 40), faces: faces.slice(0, 40), total: typeof r.total === 'string' ? r.total : r.total, detail: String(r.detail || '').slice(0, 120), notes: (r.notes || []).slice(0, 6).map(n => String(n).slice(0, 80)), at: Number.isFinite(r.at) ? r.at : Number.isFinite(d.at) ? d.at : 0}].slice(-FEED_MAX)}, null, rollEvent(g, a, r, dm));
       }
       case 'g/unroll': {   // the roller took a roll back with Undo: it stays in the list, marked, so nobody can make a bad roll vanish
         if (!Number.isFinite(d.at) || !d.at || !g.feed.some(e => e.a === a && e.at === d.at && !e.undone)) return g;

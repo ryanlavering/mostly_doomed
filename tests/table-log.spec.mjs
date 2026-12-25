@@ -179,3 +179,9 @@ test('the open log stands still while the fight goes on, counts what is new, and
   await more.click(); await expect(full.locator('.tlone').first()).toContainText('line 244'); await expect(more).toBeHidden(); await expect(full).toContainText('the end of 100');   // the table itself keeps 60, this device more
   expect(await page.evaluate(() => { const b = document.querySelector('#tabledrawer .sbody'); return b.scrollWidth - b.clientWidth; })).toBeLessThanOrEqual(0);
 });
+test('@quick a long name does not cut off what was rolled (playtest: "Unarmed strike damage (1d4 Martial Arts")', () => {
+  let g = { ...game.init(), dm: 'dm' }; const name = 'Mehen Pepperfinger of the Long Road', what = 'Unarmed strike damage (1d4 Martial Arts)';
+  g = red(g, 'g/seat', { card: { cid: 'mehen', name, cls: 'Monk', hp: { cur: 9, max: 9 }, speed: 30, ac: 13 } }); const had = Object.values(g.cards)[0].card.name;
+  g = red(g, 'g/roll', { roll: { label: `${had} ${what}`, notation: '1d4+2', total: 5, faces: [3], detail: '1d4: 3 + 2' } });
+  expect(g.events.at(-1)).toMatchObject({ k: 'roll', a: 'c:mehen', w: what }); expect(g.feed.at(-1).label).toBe(`${had} ${what}`);
+});
