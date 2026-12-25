@@ -12,7 +12,7 @@
 .monbox button.gold,.monbox button[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:var(--dark)}
 .monbox label{display:flex;flex-direction:column;justify-content:flex-end;gap:4px;min-width:0;font-size:14px;color:var(--dim)}
 .monbox :is(input[type=text],select,textarea){width:100%;min-width:0;min-height:48px;margin:0;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:16px system-ui,sans-serif}
-.monbox textarea{padding:8px 10px}
+.monbox textarea[data-f]{padding:8px 10px;line-height:1.35}
 .monbox [aria-invalid=true]{border-color:#e0605a}
 .monbox .err{font-size:14px;color:#f0b4b0}
 .monbox [hidden]{display:none!important}
@@ -38,4 +38,3 @@
 .monbox .monacts>*{flex:1}
 /* "Your stories" (MD-63): the count under a text */
 .monbox .count{align-self:flex-end;font-size:14px;color:var(--dim)}
-.monbox textarea.tall{padding:8px 10px;line-height:1.35}

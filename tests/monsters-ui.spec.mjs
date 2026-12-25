@@ -17,6 +17,7 @@ for (const [width, height] of [[390, 844], [320, 640]]) test(`at ${width} px: co
   await about(); await expect(box(page)).toContainText('None yet'); expect(await fits(page)).toEqual(OK); await page.screenshot({ path: SHOTS + `empty-${width}.png` });
   await box(page).getByLabel('Copy a monster').selectOption('Goblin'); await expect(field(page, 'name')).toHaveValue('Goblin copy'); await expect(field(page, 'ac')).toHaveValue('15'); await expect(field(page, 'hp')).toHaveValue('2d6');
   expect(await fits(page)).toEqual(OK); await page.screenshot({ path: SHOTS + `form-${width}.png` });
+  expect(await box(page).locator('[data-f="traits"]').evaluate(e => getComputedStyle(e).paddingTop)).toBe('8px');   // the text sat on the upper edge
   await field(page, 'name').fill('Goblin'); await field(page, 'ac').fill('99'); await field(page, 'atk.0.damage').fill('lots'); await box(page).locator('[data-save]').click();
   await expect(box(page).locator('[data-err="name"]')).toContainText('already'); await expect(box(page).locator('[data-err="ac"]')).toContainText('1 to 30'); await expect(box(page).locator('[data-err="atk.0.damage"]')).toContainText('1d8+2');
   await page.screenshot({ path: SHOTS + `errors-${width}.png` });

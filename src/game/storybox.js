@@ -68,7 +68,7 @@ export function openStories() {
       const keep = () => { drafts.put(d); if (tried) showErrors(body, check().errors); };
       /* a text with its count; `lines` > 1 makes it a box of that height */
       function text(key, words, obj, prop, max, { lines = 1, hint = '' } = {}) {
-        const i = el(lines > 1 ? 'textarea' : 'input'), count = el('small', 'count'); if (lines > 1) { i.rows = lines; i.className = 'tall'; } else i.type = 'text';
+        const i = el(lines > 1 ? 'textarea' : 'input'), count = el('small', 'count'); if (lines > 1) i.rows = lines; else i.type = 'text';
         i.value = obj[prop] || ''; i.maxLength = max; i.dataset.f = key; i.autocomplete = 'off'; if (hint) i.placeholder = hint;
         const tell = () => { count.textContent = `${i.value.length} of ${max}`; }; tell();
         i.oninput = () => { obj[prop] = i.value; tell(); keep(); };
