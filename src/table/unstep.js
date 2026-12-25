@@ -1,6 +1,7 @@
 /* PD-464 (7a): taking back the last step: a move, Dash, Disengage, Dodge, Help, Hide, a weapon drawn or put away, End turn. Pure (no DOM), the same on every device.
    g.step = {id, by, key, label, before, gone, made, merged, hand}: what the step changed, as it was. Any op that is not in NEUTRAL drops it, so a blow, a door, new ground or the next creature ends the offer. */
 import { tell } from './events.js';
+import { alsoId } from './owners.js';
 
 const NEUTRAL = new Set(['g/pause', 'g/raise', 'g/req', 'g/reqdone', 'g/vote', 'g/ask', 'g/vclose', 'g/claim', 'g/claimdone', 'g/share', 'g/unshare', 'g/token', 'g/pop', 'g/idle', 'g/allowset', 'g/decl', 'g/declans', 'g/declx', 'g/proj', 'g/world', 'g/story', 'g/roll', 'g/unroll', 'g/fxdone', 'g/feats', 'g/order']);
 const same = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b);
@@ -34,7 +35,7 @@ export function noteStep(g, n, op) {
   if (!n.step) return n;
   // an op that leaves the step alone may still change what the step would put back (a hit that has since been applied to a sheet would land twice): then the offer ends
   if (NEUTRAL.has(op.k) && ![...Object.keys(n.step.before), ...n.step.gone].some(k => k !== 'elog' && g[k] !== n[k])) return n;
-  if (op.k === 'g/card') { const a = (g.cards || {})[op.a], b = (n.cards || {})[op.a]; if (a && b && same(a.card.hp, b.card.hp) && same(a.card.conds, b.card.conds)) return n; }   // a sheet published again with nothing hurt
+  if (op.k === 'g/card') { const id = d.also === true ? alsoId((d.card || {}).cid) : op.a, a = (g.cards || {})[id], b = (n.cards || {})[id]; if (a && b && same(a.card.hp, b.card.hp) && same(a.card.conds, b.card.conds)) return n; }   // a sheet published again with nothing hurt
   const { step: _s, ...rest } = n; return rest;
 }
 /** g/unstep {id}: by who took the step, or the DM. */

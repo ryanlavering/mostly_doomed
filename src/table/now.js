@@ -162,7 +162,7 @@ export function nowState(g, me, opts = {}) {
       }
       { const wait = (g.oa || []).some(o => o.tid === tidOf(g)); act('end-turn', 'End turn', wait ? {disabled: true, reason: 'An opportunity attack is waiting for its answer'} : {}); }   // the prompt lives only as long as the turn
     } else if (who === 'bot') out.text = `${nm}${isMonster(key) ? '' : ' (bot)'} is taking its turn…`;
-    else { const uid = (cardEntry(g, key) || [])[0], who2 = uid && opts.memberName ? opts.memberName(uid) : ''; out.text = `Waiting for ${nm}${who2 ? ` (${who2})` : ''}`; }
+    else { const held = cardEntry(g, key), uid = held && uidOf(...held), who2 = uid && opts.memberName ? opts.memberName(uid) : ''; out.text = `Waiting for ${nm}${who2 ? ` (${who2})` : ''}`; }
     if (who === 'me' && fleeing(g, key)) out.text += ` · way out: ${wayWords(g.flight.at)}`;
     if (voteOpen(g)) { out.text = 'Stand or flee? The party votes'; out.actions = []; return out; }   // MD-53
     { const call = dmCall(g, opts.dm || (isDM ? me : g.dm), k => nameOf(g, k)); if (call) out.actions = out.actions.map(a => a.pal || ['attack', 'offhand', 'play-turn', 'end-turn', 'use-action', 'use-bonus'].includes(a.id) ? {...a, disabled: true, reason: isDM ? `Your ruling comes first: ${call.text}` : callText(call)} : a); }   // PD-447; it may fell somebody, whoever's turn it is (P34-1)

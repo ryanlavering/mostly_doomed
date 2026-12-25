@@ -71,7 +71,7 @@ import { onePageOn, watchPages } from './onepage.js';
 import { deadTag, isGone } from './dead.js';
 import { dmCall } from './allow.js';
 import { cardFor, hexOf, isSolo, renderWho, renderSurvivors, PARTY_CSS } from './party.js';   // PD-451
-import { uidOf, firstOf, isMine } from './owners.js';
+import { uidOf, firstOf, isMine, entriesOf } from './owners.js';
 import { inHand, putAway, handEntry } from './hand.js';
 
 const POLL_MS = 500;
@@ -270,7 +270,7 @@ function renderGame({ table: t, view, $ }) {
   if (!isDM && g.restored && inbox.seenRestore !== g.restored.at) B.needs.push($('div', { class: 'card', 'data-pending': '', 'data-restored': '', 'data-qk': 'restored:' + g.restored.at, 'data-nonstop': '', role: 'status' }, $('p', {}, `The DM put the table back to "${g.restored.label}".`), $('button', { class: 'small', onclick: () => { inbox.seenRestore = g.restored.at; t.emit('state'); } }, 'OK')));
   /* requests */
   if (isDM) {
-    if (g.claims.length) B.later.push($('div', { class: 'card', 'data-pending': '', 'data-split': '' }, $('h2', {}, 'Character claims'), ...g.claims.map(c => $('div', { class: 'prow', 'data-qk': 'claim:' + c.id, 'data-nonstop': '' }, $('div', { class: 'nm' }, $('div', {}, `${nameOf(c.a)} asks to play ${(g.cards[c.holder] && g.cards[c.holder].card.name) || 'a character'}`), $('div', { class: 'st' }, `now on ${nameOf(c.holder)}'s device`)),
+    if (g.claims.length) B.later.push($('div', { class: 'card', 'data-pending': '', 'data-split': '' }, $('h2', {}, 'Character claims'), ...g.claims.map(c => $('div', { class: 'prow', 'data-qk': 'claim:' + c.id, 'data-nonstop': '' }, $('div', { class: 'nm' }, $('div', {}, `${nameOf(c.a)} asks to play ${(g.cards[c.holder] && g.cards[c.holder].card.name) || 'a character'}`), $('div', { class: 'st' }, `now on ${nameOf(uidOf(c.holder, g.cards[c.holder]))}'s device`)),
       $('button', { class: 'small', onclick: () => t.submit('g/claimdone', { id: c.id, ok: true }) }, 'Move'), $('button', { class: 'small', onclick: () => t.submit('g/claimdone', { id: c.id, ok: false }) }, 'No')))));
     { const cl = changedLog($); if (cl) B.rolls.push(cl); }   // PD-425
     if (inbox.secrets.length) B.rolls.push($('div', { class: 'card' }, $('h2', {}, 'Secret rolls'), ...inbox.secrets.slice(-10).reverse().map(r => $('div', { class: 'prow' }, $('div', { class: 'nm' }, `${r.who} · ${r.roll.label || r.roll.notation}: `, $('b', {}, String(r.roll.total)), r.roll.detail ? ` (${r.roll.detail})` : '')))));
@@ -385,6 +385,11 @@ function tick() {
     if (!busy && !(mine && mine.card.cid === cid && !mine.away)) last.card = '';   // the character was freed for us (leave or DM-granted claim): publish again
     const card = cardFor(ch), sig = JSON.stringify(card);
     if (sig !== last.card) { last.card = sig; table.submit('g/card', { card }); if (!(firstOf(g, me) || {}).token) table.submit('g/token', { token: { kind: 'disc', color: hexOf(card.name), initial: initialOf(card.name) } }); }
+  }
+  for (const [id, e] of entriesOf(g, me)) {   // MD-19: the others on this phone are kept up to date the same way, and come back when their member does
+    const also = e.of && (bag.characters || []).find(c => c.id === e.card.cid); if (!also) continue;
+    const card = cardFor(also), sig = JSON.stringify([card, !!e.away]), sent = last.also || (last.also = {});
+    if (sent[id] !== sig) { sent[id] = sig; table.submit('g/card', { card, also: true }); if (!e.token) table.submit('g/token', { cid: card.cid, token: { kind: 'disc', color: hexOf(card.name), initial: initialOf(card.name) } }); }
   }
   for (const c of bag.characters || []) if (c.public && !(g.pool && g.pool[c.id]) && !Object.values(g.cards).some(x => !x.away && x.card.cid === c.id) && !(last.shared || (last.shared = {}))[c.id]) { last.shared[c.id] = 1; table.submit('g/share', { card: cardFor(c) }); }   // PD-332: public characters offer themselves on joining
   const log = bag.log || [];

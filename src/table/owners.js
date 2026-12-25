@@ -6,10 +6,12 @@ export const alsoId = cid => 'also:' + cid;
 /** The member an entry belongs to. */
 export const uidOf = (id, e) => (e && e.of) || id;
 export const keyOf = e => e && e.card && e.card.cid ? 'c:' + e.card.cid : null;
+/** An entry whose character has since gone to somebody else (the DM's release): it is nobody's any more. */
+const lost = (g, uid, e) => !!(e.away && e.card && e.card.cid && (((g.released || {})[e.card.cid] || uid) !== uid || Object.values(g.cards).some(x => x !== e && !x.away && x.card.cid === e.card.cid)));
 /** A member's entries as [id, entry], the first card first. */
 export function entriesOf(g, uid) {
   const cards = (g && g.cards) || {}, first = firstOf(g, uid) ? [[uid, cards[uid]]] : [];
-  return [...first, ...Object.entries(cards).filter(([, e]) => e.of === uid)];
+  return [...first, ...Object.entries(cards).filter(([, e]) => e.of === uid)].filter(([, e]) => !lost(g, uid, e));
 }
 export const firstOf = (g, uid) => { const e = ((g && g.cards) || {})[uid]; return e && !e.of ? e : null; };
 /** All character keys of a member, the first card first. */
