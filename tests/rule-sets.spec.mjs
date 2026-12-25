@@ -33,15 +33,16 @@ test('@quick no new literal 5e outside the rule set\'s own files', () => {
   expect(over, 'ask the rule set instead (SHEETS, src/rulesets/)').toEqual([]);
 });
 
-/* MD-15: check, turn and down are asked for through the table's rule set. */
+/* MD-15: these parts are asked for through the table's rule set. */
+const PARTS = ['check', 'turn', 'down', 'conditions'];
 test('@quick the table asks g.rules: missing means 5e, and an unknown set answers every member of 5e', () => {
   expect(rulesetOfTable(null)).toBe(TABLE_RULES['5e']); expect(rulesetOfTable({})).toBe(TABLE_RULES['5e']); expect(rulesetOfTable({ rules: 'pf9' })).toBe(UNKNOWN_TABLE); expect(rulesetOfTable({ rules: 'toString' })).toBe(UNKNOWN_TABLE);
   for (const id of Object.keys(RULESETS)) expect(rulesetOfTable({ rules: id }).known, id).toBe(true);
-  for (const part of ['check', 'turn', 'down']) expect(Object.keys(UNKNOWN_TABLE[part]).sort(), part).toEqual(Object.keys(TABLE_RULES['5e'][part]).sort());
+  for (const part of PARTS) expect(Object.keys(UNKNOWN_TABLE[part]).sort(), part).toEqual(Object.keys(TABLE_RULES['5e'][part]).sort());
 });
 
 test('@quick the parts of a rule set that the table uses are pure: they import nothing', () => {
-  for (const f of ['check', 'turn', 'down']) expect(readFileSync(new URL(`src/rulesets/5e/${f}.js`, root), 'utf8'), f).not.toMatch(/^\s*import\b|^export[^\n]*\bfrom\s*['"]/m);
+  for (const f of PARTS) expect(readFileSync(new URL(`src/rulesets/5e/${f}.js`, root), 'utf8'), f).not.toMatch(/^\s*import\b|^export[^\n]*\bfrom\s*['"]/m);
 });
 
 test('@quick a table of rules this version does not know is kept: the rule ops change nothing, nothing throws, no bot plays', () => {
