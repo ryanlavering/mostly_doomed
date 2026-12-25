@@ -56,12 +56,15 @@ const tempsAt = (t, g) => chars().filter(c => c.temporary && (c.temporary.room =
 export function seatCharacter(t, ch, bot = true) {
   const card = cardFor(ch); t.submit('g/seat', { bot, card, token: { kind: 'disc', color: hexOf(card.name), initial: initials(card.name) } });
 }
-function unseat(t, cid) {
+export function unseat(t, cid) {
   const g = t.view().game, e = seatOf(g, cid); if (!e || !e[1].seat) return;
   if (g.pos['c:' + cid]) t.submit('g/unplace', { key: 'c:' + cid });
   t.submit('g/unseat', { id: e[0] });
 }
 
+const FILLED = t => 'md.party.filled.' + roomOf(t);
+/** How many were added while some of the party lay dead (MD-51): they are the replacements, nobody else comes for those. Asked once: it is forgotten then. */
+export function takeFilled(t) { try { const n = localStorage.getItem(FILLED(t)) | 0; localStorage.removeItem(FILLED(t)); return n; } catch { return 0; } }
 let filling = null;
 /** Make temporary characters until `size` living ones are at the table; resolves with their ids. Their level matches the party's and their classes fill its gaps. */
 export function fillParty(t, { size = PARTY_SIZE, rng = Math.random } = {}) {
@@ -81,6 +84,7 @@ async function fill(t, size, rng) {
     const id = await pd.randomCharacter({ system, class: cls, level, temporary: { room, at: Date.now(), since: g.combats | 0 } });
     seatCharacter(t, chars().find(c => c.id === id)); made.push(id);
   }
+  if (made.length && Object.values(g.cards).some(c => !c.away && isGone(g, 'c:' + c.card.cid))) try { localStorage.setItem(FILLED(t), String((localStorage.getItem(FILLED(t)) | 0) + made.length)); } catch {}
   pd.save(); t.emit('state'); return made;
 }
 

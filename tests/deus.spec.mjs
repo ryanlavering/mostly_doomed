@@ -61,5 +61,10 @@ for (const mode of ['auto', 'big']) test(`not brought back: a newcomer walks in 
 test('the card of the next scene names the dead at 320 px, and a point can be spent there, in Full auto too', async ({ app, page }) => {
   test.setTimeout(60000); await party(app, page, 'auto'); await page.setViewportSize({ width: 320, height: 640 }); await page.evaluate(async () => (await import('/src/table/sheets.js')).openSheet('roll'));
   const row = page.locator('#tabledrawer [data-deusrow]'); await expect(row).toContainText('3 points left. Or somebody new turns up early in the next scene.'); const b = row.getByRole('button', { name: /^Bring .* back for 1 point$/ }); await b.scrollIntoViewIfNeeded(); expect((await b.boundingBox()).height).toBeGreaterThanOrEqual(44); expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true); if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/deus-card.png` });
-  await b.click(); await expect(row).toHaveCount(0); expect((await state(page)).deus.n).toBe(2);
+  await expect(page.locator('.smem[data-gone]')).toHaveText(/dead$/); await b.click(); await expect(row).toHaveCount(0); await expect(page.locator('.smem[data-gone]')).toHaveCount(0); expect((await state(page)).deus.n).toBe(2);
+});
+test('a place filled by hand counts as the replacement: nobody else comes for it', async ({ app, page }) => {
+  test.setTimeout(60000); await party(app, page, 'auto'); const r = await page.evaluate(async () => { const P = await import('/src/table/party.js'), D = await import('/src/table/deus.js'), t = window.__pdTable, late = () => JSON.parse(localStorage.getItem('md.table.late.' + t.meta.roomId)), g = () => t.view().game;
+    D.awaitNewcomers(t, g()); const before = late().who.length; await P.fillParty(t, { size: 3 }); const dead = D.deadSeats(g()).length; D.awaitNewcomers(t, g()); return { before, dead, late: late(), n: Object.keys(g().cards).length }; });
+  expect(r).toEqual({ before: 1, dead: 1, late: null, n: 3 });   // until the scene begins the dead one can still be brought back
 });

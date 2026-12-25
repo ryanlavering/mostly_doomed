@@ -7,7 +7,7 @@ import { isGone } from './dead.js';
 import { quietRounds, captives } from './encounter.js';
 import { deusOf, deusWhy } from './trail.js';
 import { changeHp } from './hppane.js';
-import { seatCharacter, pickClasses } from './party.js';
+import { seatCharacter, pickClasses, takeFilled, unseat } from './party.js';
 import { startSpots } from '../map/scene.js';
 import { host } from './host.js';
 
@@ -38,7 +38,10 @@ export function deusRows({ t, g, $ }) {
 }
 
 /** A new scene begins: the dead who come no further are to be replaced. */
-export function awaitNewcomers(t, g) { const who = comes(g) ? deadSeats(g).map(c => c.cid) : []; keep(t, who.length ? { n: g.combats | 0, who } : null); }
+export function awaitNewcomers(t, g) {
+  const n = takeFilled(t), dead = comes(g) ? deadSeats(g).map(c => c.cid) : [], who = dead.slice(n); for (const cid of dead.slice(0, n)) unseat(t, cid);   // their place was filled by hand
+  keep(t, who.length ? { n: g.combats | 0, who } : null);
+}
 /** Is it time for them? In the second round of the fight, or when it is already over, or when nobody has met anything for two rounds. Pure. */
 export function timeFor(g, late) {
   const e = g.enc; if (!e || e.defeat || g.halt || !g.map) return false;

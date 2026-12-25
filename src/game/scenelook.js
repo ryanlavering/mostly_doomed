@@ -7,6 +7,7 @@ import { sceneLabel, rolled } from '../map/scenetables.js';
 import { decode } from '../map/grid.js';
 import { mulberry32 } from '../rand.js';
 import { homeSheets } from '../table/sheets.js';
+import { isGone } from '../table/dead.js';
 import { fillParty, PARTY_SIZE } from '../table/party.js';
 
 export const rng = rolls => rolls.seed ? mulberry32(rolls.seed) : Math.random;
@@ -16,12 +17,12 @@ function picture(rolls) {
   if (key !== drawn.key || !drawn.html) drawn = { key, html: mapPicture(key ? decode(sceneMap(rolls, rng(rolls)).enc) : null) };
   return drawn.html;
 }
-function member(c, editParty) {
-  const hp = c.card.hp, pct = hp && hp.max ? Math.max(0, Math.min(100, 100 * hp.cur / hp.max)) : 0;
+function member(c, editParty, gone) {   // gone: dead, and not coming along (MD-51)
+  const hp = gone && c.card.hp ? { ...c.card.hp, cur: 0 } : c.card.hp, pct = hp && hp.max ? Math.max(0, Math.min(100, 100 * hp.cur / hp.max)) : 0;
   const b = button('smem', null, editParty), name = el('b'); name.append(el('span', '', String(c.card.name || '?').split(' ')[0]));
-  iconed(name, classGlyph(c.card.cls), 17);
+  if (gone) { name.prepend('💀 '); b.dataset.gone = ''; b.style.opacity = '.6'; } else iconed(name, classGlyph(c.card.cls), 17);
   const bar = el('i', 'bar'), fill = el('i'); fill.style.width = pct + '%'; if (pct <= 50) fill.className = pct <= 25 ? 'low' : 'half'; bar.append(fill);
-  b.append(name, bar, el('small', '', hp ? `${hp.cur}/${hp.max}` : ''));
+  b.append(name, bar, el('small', '', gone ? 'dead' : hp ? `${hp.cur}/${hp.max}` : ''));
   return b;
 }
 export function card(node, { t, g, editParty }) {
@@ -33,9 +34,9 @@ export function card(node, { t, g, editParty }) {
     for (const o of r.querySelectorAll('option')) if (o.value) o.textContent = o.textContent.replace(/^\d+ · /, '');
     const die = r.querySelector('button'); if (!die) continue; die.textContent = ''; iconed(die, 'die', 22);
   }
-  const party = Object.values(g.cards).filter(c => !c.away), crew = el('div', 'sparty'); crew.append(...party.map(c => member(c, editParty)));
+  const party = Object.values(g.cards).filter(c => !c.away), crew = el('div', 'sparty'); crew.append(...party.map(c => member(c, editParty, isGone(g, 'c:' + c.card.cid))));
   const picks = el('div', 'spicks');
-  if (party.length < PARTY_SIZE) { const f = button('', `Fill the party to ${PARTY_SIZE}`, () => { f.disabled = true; fillParty(t).catch(e => console.warn('fill party', e)); }); f.dataset.fill = ''; picks.append(f); }
+  if (party.filter(c => !isGone(g, 'c:' + c.card.cid)).length < PARTY_SIZE) { const f = button('', `Fill the party to ${PARTY_SIZE}`, () => { f.disabled = true; fillParty(t).catch(e => console.warn('fill party', e)); }); f.dataset.fill = ''; picks.append(f); }
   const edit = button('', party.length ? 'Edit party' : 'Choose party', editParty); edit.dataset.editparty = '';
   picks.append(edit, button('', 'Open the table', homeSheets));
   const foot = el('div', 'sfoot'), all = node.querySelector('[data-rollall]'), begin = node.querySelector('[data-begin]');
