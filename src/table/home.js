@@ -9,6 +9,7 @@ import { sheet, sheetId, sheetDepth, openSheet, pushSheet, backSheet, homeSheets
 import { foldBar, swipe, awayForm, FOLD_CSS } from './fold.js';
 import { partyRow, memberCard, takeOverOf, members, row } from './partyrow.js';
 import { showToken, enterEdit } from '../map/mappane.js';
+import { viewChip } from '../map/layers.js';
 import { fillParty, PARTY_SIZE } from './party.js';
 import { activeKey } from './encounter.js';
 import { plays } from './now.js';
@@ -51,13 +52,13 @@ function build($) {
   foldBox(log, () => redraw());
   /* PD-467: the bar a folded sheet (or the character form left behind the table) is, and the same for a tall question in the actions area */
   const bar = foldBar($, 'data-folded'), actBar = foldBar($, 'data-folded-q'), actVeil = el('div', { class: 'hactveil', title: 'Look at the map' });
-  actVeil.hidden = true; const world = el('button', { type: 'button', class: 'hworld', 'data-worldbtn': '', 'aria-label': 'World map', title: 'World map', onclick: () => openSheet('world') }, '🧭'); map.append(actVeil); mid.append(actBar);
+  actVeil.hidden = true; const world = el('button', { type: 'button', class: 'hworld', 'data-worldbtn': '', 'aria-label': 'World map', title: 'World map', onclick: () => openSheet('world') }, '🧭'), eye = viewChip($); map.append(actVeil); mid.append(actBar);
   const home = el('div', { class: 'home', 'data-home': '' }, top, el('div', { class: 'hbody' }, map, deck), bar, veil, box);
   swipe(head, 1, foldSheet);   // PD-467: a swipe down on the sheet's head folds it
   actVeil.addEventListener('click', () => foldAct(true)); actBar.addEventListener('click', () => foldAct(false)); swipe(actBar, -1, () => foldAct(false));
   swipe(act, 1, () => foldAct(true), e => e.target.closest('.qtext') && !actVeil.hidden);
   if (typeof ResizeObserver === 'function') new ResizeObserver(() => actSync()).observe(act);
-  return { bar, actBar, actVeil, home, top, map, world, mapin, over, mid, log, act, scroll, btns, party, veil, box, back, h, x, waits, body, secs: new Map() };
+  return { bar, actBar, actVeil, home, top, map, world, eye, mapin, over, mid, log, act, scroll, btns, party, veil, box, back, h, x, waits, body, secs: new Map() };
 }
 /* the library's roster card (who is here, invite, leave, close) is the People sheet's */
 function takeRoster(card) {
@@ -100,8 +101,8 @@ export function drawHome({ t, g, view, me, isDM, $, B, board, tools, shown, nowO
   const empty = !m || !m.scroller ? $('p', { class: 'muted hempty' }, ...(m && m.empty ? m.empty : [isDM ? 'No map yet. Roll a scene, or build your own.' : 'The DM has not shared a map yet.'])) : null;
   put(ui.mapin, m && m.scroller ? m.scroller : empty);
   if (m && m.scroller) ui.map.setAttribute('data-board', ''); else ui.map.removeAttribute('data-board');
-  ui.map.classList.toggle('see', !!(m && m.banner));
-  put(ui.over, m && m.banner, m && m.off);
+  put(ui.over, m && m.off);
+  if (!isDM || !g.map) ui.eye.remove(); else { ui.eye.show(t, g); if (!ui.eye.isConnected) ui.map.insertBefore(ui.eye, ui.actVeil); }   // MD-56
   if (!hasWorld(g) || !g.map) ui.world.remove(); else if (!ui.world.isConnected) ui.map.insertBefore(ui.world, ui.actVeil);
   /* log */
   put(ui.log, logBox({ t, g, $ }));
@@ -213,8 +214,8 @@ export const HOME_CSS = WORLD_CSS + QUESTION_CSS + FOLD_CSS + CHAIN_CSS + `
 #tabledrawer .hmapin{position:absolute;inset:0}#tabledrawer .hempty{margin:0;padding:24px 16px;text-align:center}#tabledrawer .hempty button{display:block;margin:8px auto}
 #tabledrawer .hover{position:absolute;left:0;right:0;top:0;z-index:2;pointer-events:none}#tabledrawer .hover>*{pointer-events:auto}
 #tabledrawer .hover [data-describing]{margin:4px}#tabledrawer .hover [data-layers-off]{margin:4px;padding:4px 8px;border-radius:8px;background:#1d2026e6;font-size:14px;align-items:center}
-#tabledrawer [data-playerview]{background:#c77dff;color:#160a22;padding:6px 8px;font-size:14px}#tabledrawer [data-playerview] select{flex:1;min-width:0;padding:6px;color:var(--gt-fg)}#tabledrawer [data-playerview] button{color:var(--gt-fg)}
-#tabledrawer .hmap.see::after{content:'';position:absolute;inset:0;border:3px solid #7cc4ff;pointer-events:none;z-index:2}
+#tabledrawer .hview{position:absolute;left:8px;bottom:8px;height:44px;min-width:44px;max-width:150px;box-sizing:border-box;display:flex;align-items:center;gap:6px;padding:0 12px;border-radius:22px;background:#1d2026e6;border:1px solid var(--gt-line);font-size:14px;z-index:1}#tabledrawer .hview span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#tabledrawer .hview>span:first-child{flex:none}#tabledrawer .hview select{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px;cursor:pointer}#tabledrawer .hview:focus-within{outline:2px solid #7cc4ff}
+#tabledrawer .hover [data-unpublished]{margin:4px;padding:4px 8px;border-radius:8px;background:#1d2026e6;font-size:14px}
 #tabledrawer .hdeck{flex:none;position:relative;background:var(--gt-bg);border-top:1px solid var(--gt-line);padding-bottom:env(safe-area-inset-bottom,0px);z-index:3}
 #tabledrawer .hmid{height:150px;position:relative;display:flex;flex-direction:column}
 #tabledrawer .hlog{flex:1;min-height:0;overflow:clip;padding:0 6px;touch-action:none}

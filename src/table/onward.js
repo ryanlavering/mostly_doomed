@@ -74,9 +74,11 @@ function fled(t, g, now, rngFor, solo) {
   const { at } = g.flight; through = false; if (at && at.dir) markEdge(t, at, at.dir); left = (g.map && g.map.label) || ''; rested = 'No time to rest'; setGoing(t, ''); mem = fresh(mem.room); underVeil();
   if (beginNext(t, t.view().game, rngFor, (at && OPPOSITE[at.dir]) || null, false) === false) openVeil();
 }
+/** Which side to leave by, when nobody said: any of the sides worth it that can be walked to, by chance. The nearest one was nearly always straight ahead, and the world grew in a line (owner, 2026-12-24). */
+export function pickSide(want, open, rng = Math.random) { const l = (want || []).filter(d => open.includes(d)); return l.length ? [l[Math.floor(rng() * l.length)]] : want; }
 function walk(t, g, now, rngFor, to = '') {
   if (!mem.plan) {
-    const keys = party(g).filter(k => !(g.dying && g.dying[k]) && !isOut(g, k)), l = loadLocal(t) || {}, exit = keys.length ? wayOut(g.map, g.pos[keys[0]], l.entries || [], !!(g.map.mood && g.map.mood.out), to ? [to] : wantedSides(t)) : null;
+    const keys = party(g).filter(k => !(g.dying && g.dying[k]) && !isOut(g, k)), l = loadLocal(t) || {}, exit = keys.length ? wayOut(g.map, g.pos[keys[0]], l.entries || [], !!(g.map.mood && g.map.mood.out), to ? [to] : pickSide(wantedSides(t), openWays(t, g).map(w => w.dir))) : null;
     const dir = exit && wayDir(g.map, (l.entries || []).find(e => e.x === exit.x && e.y === exit.y) || exit);
     mem.plan = { exit, dir, spots: exit ? startSpots(g.map, keys, [exit.x, exit.y]) : [], arrive: dir ? OPPOSITE[dir] : null }; mem.at = now; mem.tries = {};
     t.submit('g/elog', { text: `Nothing new here. The party moves on${dir ? ', ' + (dir.length > 1 ? DIR_WORDS[dir] : 'to the ' + DIR_WORDS[dir]) : ''}.` });
