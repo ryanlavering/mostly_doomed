@@ -33,6 +33,7 @@ import { tickConc, renderConc } from './concpane.js';   // MD-35
 import { tickChain } from './chainrun.js';
 import { renderChain } from './chainpane.js';
 import { boostSave, tickPowers } from './powers.js';
+import { renderChecks, tickChecks } from './inspire.js';
 import { tickBoons } from './boons.js';
 import { tickCast, castCard, castHeld, rollFailed, rollSaveFor } from './castrun.js';
 import { renderTries } from './triespane.js';
@@ -155,6 +156,7 @@ function renderGame({ table: t, view, $ }) {
   { const vc = renderVote({ table: t, g, view, $ }); if (vc) B.needs.push(vc); }   // PD-362
   if (isDM) { const uc = undoQuestion({ table: t, g, $ }); if (uc) B.needs.push(uc); }   // PD-464
   { const ex = renderExams({ table: t, g, me, isDM, pd: pd(), $ }); if (ex) B.needs.push(ex); }
+  { const bi = renderChecks({ table: t, g, $ }); if (bi) B.needs.unshift(bi); }   // MD-52
   { const nameKey = k => k[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {}).card || {}).name || (((pd() && pd().bag && pd().bag.characters) || []).find(c => c.id === k.slice(2)) || {}).name || '?' : k.slice(2), mineKey = k => k[0] === 'c' && g.cards[me] && g.cards[me].card.cid === k.slice(2);
     const dy = Object.entries(g.dying || {}).filter(([k]) => isDM || mineKey(k));   // PD-353: death saves, stabilise
     const byBots = playsItself(t) && dy.every(([k]) => ((entryOf(g, k) || [0, {}])[1] || {}).bot);   // Full auto: nothing to ask; the party's cards show the saves
@@ -384,6 +386,7 @@ function tick() {
   tickAllow(table, table.view().game, me, dm === me);   // PD-425
   tickUndo(table, g, me);   // PD-464
   tickPowers(table, g, me, dm === me, pd());   // MD-28
+  tickChecks(table, table.view().game);   // MD-52
   tickBoons(table, table.view().game, me, dm === me, pd());   // MD-50
   tickFlight(table, table.view().game, me, dm === me);   // MD-53
   tickHits(table, g, dm === me, pd());   // P17-1

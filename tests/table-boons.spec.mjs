@@ -11,6 +11,7 @@ import { plan } from '../src/table/bots.js';
 import { playTurn } from '../src/table/botrun.js';
 import { game } from '../src/table/pd-game.js';
 import { encode } from '../src/map/grid.js';
+import { handCheck, botCheck, answerCheck, tickChecks } from '../src/table/inspire.js';
 
 let n = 0; const red = (g, k, d, a = 'dm') => game.reduce(g, { k, d, a, s: ++n }, { host: 'dm', isActive: () => true });
 const hero = (id, cls = 'Fighter') => ({ id, name: id.toUpperCase(), system: '5e', class: cls, level: 1, stats: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, hp: { cur: 20, max: 20 }, items: [], active: {} });
@@ -107,4 +108,40 @@ test('@quick a monk bot with foes all round takes Patient Defense instead of ano
   expect(does(2)).toEqual(['attack', 'second', 'endturn']); expect(does(1, { hp: 9 })).toEqual(['attack', 'second', 'endturn']); expect(does(3, { powers: [{ ...ki, left: 0 }] })).toEqual(['attack', 'second', 'endturn']);
   const T = table([hero('m', 'Monk')]), paid = []; T.pd.usePower = (id, p, n) => { paid.push([id, p, n]); return { ok: true }; }; playTurn(T.t, T.g, 'c:m', T.pd, { steps: [guard] });
   expect(paid).toEqual([['m', 'ki', 1]]); expect(T.g.enc.acts['c:m']).toMatchObject({ bonus: true, action: false }); expect(stanceWords(T.g, 'c:m')).toContain('dodging');
+});
+
+test('@quick Bardic Inspiration on a check: it waits for its holder, who adds the die or not; a bot adds it to a poor d20', () => {
+  const start = () => { const T = table([hero('b', 'Bard'), hero('f')]); T.t.submit('g/power', { key: 'c:b', kind: 'die', name: 'Bardic Inspiration', on: 'c:f', die: 6 }); T.t.submit('g/try', { key: 'c:f', text: 'climb', check: { skill: 'athletics', dc: 15 } }); return T; };
+  const check = T => ({ op: 'g/tryroll', base: { id: T.g.tries[0].id }, key: 'c:f', r: { total: 12, d20: 10, bonus: 2 }, label: 'an Athletics check' }), die = T => (T.g.boons['c:f'] || {}).die, st = T => T.g.tries[0].st;
+  let T = start(); handCheck(T.t, check(T)); expect(st(T)).toBe('roll'); expect(die(T)).toBeTruthy(); const id = `g/tryroll|c:f|${T.g.tries[0].id}||`;
+  handCheck(T.t, { ...check(T), r: { total: 22, d20: 20, bonus: 2 } }); answerCheck(T.t, id, true, () => .5); expect(T.g.tries[0]).toMatchObject({ st: 'pass', total: 16 }); expect(die(T)).toBeUndefined();   // asked again, the first roll stands
+  expect(T.g.events.some(e => e.w === 'adds the inspiration die: +4')).toBe(true); expect(JSON.stringify(T.g.events.filter(e => e.a === 'c:f'))).not.toContain('15');
+  T = start(); handCheck(T.t, check(T)); answerCheck(T.t, `g/tryroll|c:f|${T.g.tries[0].id}||`, false); expect(T.g.tries[0]).toMatchObject({ st: 'fail', total: 12 }); expect(die(T)).toBeTruthy();
+  T = start(); botCheck(T.t, check(T), () => .5); expect(T.g.tries[0].total).toBe(16); expect(die(T)).toBeUndefined();
+  T = start(); botCheck(T.t, { ...check(T), r: { total: 17, d20: 15, bonus: 2 } }, () => .5); expect(T.g.tries[0].total).toBe(17); expect(die(T)).toBeTruthy();
+  T = start(); handCheck(T.t, check(T)); T.g = { ...T.g, boons: {} }; tickChecks(T.t, T.g); expect(T.g.tries[0].total).toBe(12);   // the die ran out: the roll goes as it is
+  T = start(); T.g = { ...T.g, boons: {} }; handCheck(T.t, check(T)); expect(T.g.tries[0].total).toBe(12);   // nothing to ask without one
+});
+
+test('@quick Bardic Inspiration on a lock or a search: asked before the DM device rolls, and it comes with the request', () => {
+  const T = table([hero('b', 'Bard'), hero('f')]); T.t.submit('g/power', { key: 'c:b', kind: 'die', name: 'Bardic Inspiration', on: 'c:f', die: 6 });
+  handCheck(T.t, { op: 'g/dreq', base: { key: 'c:f', act: 'search' }, key: 'c:f', label: 'the search' }); expect(T.g.dreq).toEqual([]);
+  answerCheck(T.t, 'g/dreq|c:f|search||', true, () => .5); expect(T.g.dreq[0]).toMatchObject({ act: 'search', die: 4 }); expect(T.g.boons['c:f']).toBeUndefined();
+});
+
+test('in the page: the one with the die is asked before a check goes to the DM', async ({ app, page }) => {
+  test.setTimeout(90000); await page.setViewportSize({ width: 320, height: 700 }); await app.open({ query: 'tablenet=loopback&seed=11' });
+  await page.evaluate(() => { localStorage.setItem('md.table.newbot', '0'); localStorage.setItem('md.table.automon', '0'); });
+  await openTable(page); await justMe(page); await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
+  const c = await page.evaluate(enc => { const o = window.__pd.charOps, t = window.__pdTable, make = (name, cls) => { const id = o.create(name); o.edit(id, { class: cls, level: 2, hp: { max: 20, cur: 20 } }); t.submit('g/seat', { bot: false, card: { cid: id, name, cls, level: 2, hp: { max: 20, cur: 20 }, speed: 30 } }); return id; };
+    localStorage.setItem('md.table.decide.' + ((t.meta && t.meta.roomId) || 'x'), 'big');
+    t.submit('g/map', { enc, label: 'T' }); const bard = make('Lark', 'Bard'), id = make('Wren', 'Fighter'); t.submit('g/place', { key: 'c:' + bard, x: 1, y: 1 }); t.submit('g/place', { key: 'c:' + id, x: 2, y: 1 }); t.submit('g/place', { key: 'm:Goblin 1', x: 9, y: 1 });
+    t.submit('g/enc', {}); t.submit('g/init', { rolls: [{ key: 'c:' + bard, total: 20 }, { key: 'c:' + id, total: 10 }, { key: 'm:Goblin 1', total: 4 }] }); return { id, bard }; }, encode({ w: 12, h: 6, cells: Array.from({ length: 72 }, () => 'o') }));
+  await expect.poll(() => page.evaluate(() => { const e = window.__pdTable.view().game.enc; return e.phase + e.order[e.turn]; }), { timeout: 15000 }).toBe('combatc:' + c.bard);
+  const has = () => page.evaluate(id => !!((window.__pdTable.view().game.boons || {})['c:' + id] || {}).die, c.id);
+  await page.evaluate(c => { const t = window.__pdTable; t.submit('g/power', { key: 'c:' + c.bard, kind: 'die', name: 'Bardic Inspiration', on: 'c:' + c.id, die: 6 }); t.submit('g/try', { key: 'c:' + c.id, text: 'climb the wall', check: { skill: 'athletics', dc: 25 } }); }, c); expect(await has()).toBe(true);
+  await page.locator('#tabledrawer').getByRole('button', { name: 'Roll for them' }).click(); const q = page.locator('#tabledrawer [data-inspire]');
+  await expect(q).toContainText('before the DM says how it went'); await expect(q).not.toContainText('25'); await page.screenshot({ path: 'test-results/shots/inspire.png' });
+  expect(await page.evaluate(() => window.__pdTable.view().game.tries[0].st)).toBe('roll'); await q.getByRole('button', { name: 'Add the d6' }).click();
+  await expect.poll(() => page.evaluate(() => window.__pdTable.view().game.tries[0].st)).not.toBe('roll'); expect(await has()).toBe(false); expect(await page.evaluate(() => document.scrollingElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
