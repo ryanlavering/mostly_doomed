@@ -38,13 +38,13 @@ export function poolsOf(ch) {
   for (const p of innatePools(ch)) { const used = Math.max(0, Math.min(1, Number.isInteger(ch.pools && ch.pools[p.id]) ? ch.pools[p.id] : 0)); out.push({ id: p.id, name: p.name, unit: '', max: 1, used, left: 1 - used, recharge: 'long', summary: p.summary }); }   // innate spells: one use per long rest
   return out;
 }
-/** Is this character spent, so that only a long rest helps (owner, 2026-12-23)? The words why, or ''. Pact slots and the pools a short rest brings back do not count, nor does a single use of something (a species spell, Second Wind). */
+/** Is this character spent, so that only a long rest helps (owner, 2026-12-23)? The words why, or ''. Pact slots and the pools a short rest brings back do not count, nor do hit points to hand out (Lay on Hands: five of them at level 1, gone in nearly every fight) or a single use of something (a species spell, Second Wind). */
 export function spentOf(ch) {
   if (!ch) return ''; const hp = ch.hp && ch.hp.max ? ch.hp.cur ?? ch.hp.max : null;
   if (hp !== null && hp <= 0) return 'out of hit points';
   if (hasSlots(ch) && casterKind(ch) !== 'pact' && !slotsLeft(ch).some(n => n > 0)) return 'out of spell slots';
   if (hp !== null && ch.hitDie && hp * 2 < ch.hp.max && hitDiceLeft(ch) < 1) return 'hurt and out of Hit Dice';
-  const p = poolsOf(ch).find(x => x.recharge === 'long' && x.max > 1 && x.left < 1); return p ? `out of ${p.name}` : '';
+  const p = poolsOf(ch).find(x => x.recharge === 'long' && x.unit !== 'HP' && x.max > 1 && x.left < 1); return p ? `out of ${p.name}` : '';
 }
 /** The `pools` patch for a rest: 'short' restores the short-rest pools, 'long' restores everything. Returns {pools, restored:[names]} or null when nothing changes. */
 export function restPools(ch, kind) {

@@ -22,6 +22,7 @@ test('@quick a short rest on the way, a long one when somebody alive is spent', 
   expect(spentOf(ch('Fighter'))).toBe(''); expect(spentOf(ch('Fighter', { hp: { max: 10, cur: 0 } }))).toBe('out of hit points'); expect(spentOf(ch('Fighter', { pools: { secondwind: 1 } }))).toBe('');
   expect(spentOf(ch('Wizard', { slots: { used: { 1: 1 } } }))).toBe(''); expect(spentOf(ch('Wizard', { slots: { used: { 1: 2 } } }))).toBe('out of spell slots'); expect(spentOf(ch('Warlock', { slots: { used: { 1: 1 } } }))).toBe('');   // pact slots come back on a short rest
   expect(spentOf(ch('Fighter', { hp: { max: 10, cur: 4 } }))).toBe(''); expect(spentOf(ch('Fighter', { hp: { max: 10, cur: 4 }, hdUsed: 1 }))).toBe('hurt and out of Hit Dice'); expect(spentOf(ch('Barbarian', { pools: { rage: 2 } }))).toBe('out of Rages');
+  expect(spentOf(ch('Paladin', { pools: { layonhands: 5 } }))).toBe('');   // hit points to hand out: gone in nearly every fight, and each time the party slept a night
   const g = { cards: { a: { card: { cid: 'a', name: 'Ann' } }, b: { card: { cid: 'b', name: 'Bob' } } }, dying: {} }, pd = { spent: c => c === 'b' ? 'out of spell slots' : '' };
   expect(restFor(g, pd)).toEqual({ kind: 'long', why: 'Bob is out of spell slots: the party takes a long rest.' }); expect(restFor({ ...g, dying: { 'c:b': { st: 'dead' } } }, pd)).toEqual({ kind: 'short' });
 });
