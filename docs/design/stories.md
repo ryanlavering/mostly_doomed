@@ -19,7 +19,9 @@ The first clue is in the first new scene. After a clue: the next one in the next
 ## Screen
 "Journal" in the menu, for everybody: the story so far, older stories folded. The DM has a closed fold with the next clue, "Tell the party now" and "Another story". At a Just me table it stays closed, so nobody has the end spoiled by accident.
 
+After the first clue, one on paper in three is not in the room but on the strongest enemy: whoever searches its body finds it. After a story that ended well, somebody the party talked to in it waits at the next stop, says thanks and hands over a small prize.
+
 House rule `story`: on (default) or off.
 
 ## Later
-A story of one's own (written on the device, like a monster); people who turn up twice; a clue on a body.
+A story of one's own (written on the device, like a monster).

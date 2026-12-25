@@ -1,0 +1,17 @@
+---
+id: MD-63
+title: 'Write your own story: clues, villain and end, on the phone'
+status: To Do
+assignee: []
+created_date: '2026-12-25T08:54:00Z'
+labels:
+  - story
+dependencies: []
+ordinal: 63000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+Like 'Your monsters' (MD-27, src/game/monsterbox.js): make, copy, change, delete, save to a file. The shape is a plan of src/map/stories.js (cleanStory). The DM picks which story comes next in the Journal; own ones can join the random draw. Plan: docs/design/stories.md, Later.
+<!-- SECTION:DESCRIPTION:END -->

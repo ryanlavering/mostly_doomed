@@ -10,7 +10,7 @@ import { mulberry32 } from '../src/rand.js';
 
 test('@quick every story is whole: its places exist, each clue fits the record, and the ends are there', () => {
   const ids = PLACES.map(p => p.id), m = { ...makeMap(20, 16), entries: [{ x: 0, y: 5, dir: 'west' }], secret: [] };
-  for (const s of STORIES) { expect(s.lair.every(p => ids.includes(p)), s.id).toBe(true); expect(s.clues.length, s.id).toBeGreaterThanOrEqual(3); expect(s.end.length, s.id).toBeLessThanOrEqual(160); for (const v of s.clues.flat()) expect(['note', 'who']).toContain(v[0]); }
+  for (const s of STORIES) { expect(s.lair.every(p => ids.includes(p)), s.id).toBe(true); expect(s.clues.length, s.id).toBeGreaterThanOrEqual(3); expect(s.end.length, s.id).toBeLessThanOrEqual(160); expect(s.thanks.length, s.id).toBeGreaterThan(20); expect(s.thanks.length, s.id).toBeLessThanOrEqual(160); for (const v of s.clues.flat()) expect(['note', 'who']).toContain(v[0]); }
   for (let i = 0; i < 200; i++) { const s = makeStory(mulberry32(i), { newName: () => 'Bartholomew-Maximilian' }); expect(cleanStory(JSON.parse(JSON.stringify(s)))).toEqual(s);
     for (const c of s.clues) { const f = clueAt({ map: m, clue: c, rng: mulberry32(i) }), [kept] = featPart({ feats: [f] }, m).feats; expect(kept, c.name).toEqual(f); expect(Math.max(Math.abs(f.x), Math.abs(f.y - 5))).toBeGreaterThanOrEqual(4); } }
   expect(new Set(Array.from({ length: 60 }, (_, i) => makeStory(mulberry32(i), { had: STORIES.slice(1).map(s => s.id) }).tpl))).toEqual(new Set([STORIES[0].id]));   // none twice until all are told
@@ -66,6 +66,18 @@ test('the journal at 320 px: nothing sideways, targets of 44 px; another story a
   const sh = page.locator('[data-sheet="journal"]'), dm = sh.locator('[data-storydm] summary'); await dm.click(); await expect(sh.getByRole('button', { name: 'Another story' })).toBeVisible();
   for (const l of [dm, sh.getByRole('button', { name: 'Tell the party now' }), sh.getByRole('button', { name: 'Another story' })]) expect((await l.boundingBox()).height).toBeGreaterThanOrEqual(44); expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true); if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/journal-320.png` });
   await sh.getByRole('button', { name: 'Another story' }).click(); await sh.getByRole('button', { name: 'Really drop this one' }).click(); await expect(sh.getByText('Nobody ever learned how it ended.')).toBeVisible();
+});
+test('a clue on an enemy is found with its body; somebody from a story that ended well says thanks at the next stop, once', async ({ app, page }) => {
+  test.setTimeout(80000); await start(app, page); await scene(page, 'crypt', 5);
+  const r = await page.evaluate(async () => { const S = await import('/src/table/story.js'), { STORIES } = await import('/src/map/stories.js'), M = await import('/src/map/mappane.js'), t = window.__pdTable, g = () => t.view().game, note = { how: 'note', name: 'a bill', look: 'Paper.', text: 'Eleven bells.' };
+    S.importStory(t, { plan: { ...S.storyPlan(t, g()).plan, title: STORIES[0].title, clues: [{ ...note, text: 'Take every bell.' }, note, { how: 'who', name: 'Marta, a carter', look: 'Mud.', text: 'I carted them.' }] } }); S.tellClue(t, g()); const map = M.loadLocal(t), rng = () => .1;
+    S.storyScene(t, g(), { map, place: 'crypt', rng }); const laid = S.storyScene(t, g(), { map, place: 'crypt', rng }), stop = S.storyScene(t, g(), { map, place: 'tavern', rng, fight: false }); const pc = Object.keys(g().pos).find(k => k[0] === 'c'), p = g().pos[pc]; S.clueCarried(t, 'm:Ogre 7'); t.submit('g/enc', { end: true }); t.submit('g/bodies', { list: [{ id: 'b1', key: 'm:Ogre 7', x: p.x, y: p.y, sz: 1, n: 0 }] });
+    S.tickStory(t, g()); const before = S.storyNow(g()).notes.length, ok = t.submit('g/search', { id: 'b1', key: pc }); return { laid: [laid.carried, laid.feat], stop: [stop.carried, stop.feat && stop.feat.name], before, ok: !!ok }; });
+  expect(r).toEqual({ laid: [true, null], stop: [false, 'a bill'], before: 1, ok: true });
+  await expect.poll(() => page.evaluate(() => (((window.__pdTable.view().game.story || {}).list || [])[0] || { notes: [] }).notes.slice(1).map(n => [n.how, n.from, n.text])), { timeout: 8000 }).toEqual([['body', 'on Ogre 7, a bill', 'Eleven bells.']]);
+  const thanks = await page.evaluate(async () => { const S = await import('/src/table/story.js'), M = await import('/src/map/mappane.js'), t = window.__pdTable, g = () => t.view().game, map = M.loadLocal(t), id = S.storyNow(g()).id, ask = () => S.thanksAt(t, g(), { map });
+    t.submit('g/story', { id, title: 'x', of: 3, n: 2, note: { how: 'who', from: 'Marta, a carter', at: 'Crypt', text: 'I carted them.' } }); const early = ask(); t.submit('g/story', { id, end: 'Done.' }); return [early, ask(), ask()]; });
+  expect(thanks[0]).toBeNull(); expect(thanks[1]).toMatchObject({ id: 'f9', who: true, name: 'Marta, a carter', dc: 5 }); expect(thanks[1].hides.loot).toBeTruthy(); expect(thanks[1].hides.text).toMatch(/bell/); expect(thanks[2]).toBeNull();
 });
 test('moving on by itself, the party comes to a place where the villain can be; the plan goes to the next DM', async ({ app, page }) => {
   test.setTimeout(80000); await start(app, page); await scene(page, 'crypt', 5);

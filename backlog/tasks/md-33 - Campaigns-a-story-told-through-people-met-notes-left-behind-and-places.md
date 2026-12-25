@@ -1,10 +1,10 @@
 ---
 id: MD-33
 title: 'Campaigns: a story told through people met, notes left behind and places'
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-24T07:40:00Z'
-updated_date: '2026-12-25T08:41:00Z'
+updated_date: '2026-12-25T08:51:00Z'
 labels:
   - story
 dependencies:
