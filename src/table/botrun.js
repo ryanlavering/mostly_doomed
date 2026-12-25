@@ -18,11 +18,12 @@ import { dmCall } from './allow.js';
 import { areaFor } from './burst.js';
 import { newMem, freeMove, exploreWho, bodyPlan } from './botfree.js';
 import { openBodies, searchWhy } from './bodies.js';
-import { powerWhy, soakOf, boost, boostSave } from './powers.js';
+import { powerWhy, soakOf, boost, boostSave, formOn } from './powers.js';
 import { spellDie, spellsOn } from './boons.js';
 import { fleeing, voteOpen } from './flight.js';   // MD-53
 import { fleePlan } from './fleebot.js';
 import { isChannel, doChannel, turnable, shares } from './channel.js';
+import { doShape } from './shape.js';
 import { openFeats, lookWhy, lookSkill } from './feats.js';
 import { sweepPlan, rallyPlan, walkTo, SEEN_ENOUGH, LAST_MOVES } from './sweep.js';
 import { activeKey, isMonsterKey, tidOf, settled, combatants, isOut, reactionSpent, isLost } from './encounter.js';
@@ -59,12 +60,17 @@ export function meOf(g, key, pd) {
   const cls = String(card.cls || (ch && ch.class) || ''), ranged = at.some(a => a.ranged);
   const hf = pd.healFor ? pd.healFor(cid) : { kind: 'standin' }, supports = SUPPORT.test(cls) && (hf.kind === 'slot' ? hf.left > 0 : hf.kind === 'standin' && (healUses[key] || 0) < 3), potion = !!(pd.hasPotion && pd.hasPotion(cid)), word = SUPPORT.test(cls) && hf.kind === 'slot' && hf.left > 0 && pd.castWord ? { range: 60 } : null;
   const hands = pd.handsOf ? pd.handsOf(cid) || [] : [], twin = /^monk$/i.test(cls.trim()) || hands.filter(h => h.kind === 'weapon' && h.state === 'held' && h.light && !h.ranged).length > 1;   // a second strike with the bonus action
+  const powers = (pd.powersOf ? pd.powersOf(cid) : []).map(p => p.kind === 'turn' ? { ...p, n: turnable(g, key, p, pd).length } : p.kind === 'share' ? { ...p, n: shares(g, key, p).reduce((a, x) => a + x.n, 0) } : p);
+  const own = card.hp ? card.hp : { cur: 10, max: 10 }, hpCur = ch && ch.hp ? ch.hp.cur ?? ch.hp.max : own.cur, hpMax = ch && ch.hp ? ch.hp.max : own.max, form = ch && ch.form;
+  if (form) return { key, powers, formed: true, potion: false, word: null, heal: null, twin: false, hp: form.hp, maxHp: form.max, speed: Math.max(0, form.speed - slowed(g, key)), stance: 'lead', hands: [], role: 'melee', attacks: at };   // MD-52: a beast fights as one
+  // MD-52: the form a druid would take: one that hits at least as well as the druid does, or any when the druid is half down
+  const beast = powers.some(p => p.kind === 'shape' && p.left > 0) ? (pd.formsOf(cid) || [])[0] : null, better = beast && (hpCur <= hpMax / 2 || beast.atk[0].toHit >= Math.max(0, ...at.filter(a => !a.slot).map(a => a.bonus || 0)));
   const boon = hf.kind === 'slot' && hf.left > 1 && pd.spellsOf ? (pd.spellsOf(cid) || []).find(s => s.boon === 'bless' && !s.ends && s.slots.length) : null;   // MD-50: a slot stays for healing
-  return { key, potion, word, twin, ...(boon ? { boon } : {}), powers: (pd.powersOf ? pd.powersOf(cid) : []).map(p => p.kind === 'turn' ? { ...p, n: turnable(g, key, p, pd).length } : p.kind === 'share' ? { ...p, n: shares(g, key, p).reduce((a, x) => a + x.n, 0) } : p), heal: supports ? { key: 'cure', range: 5, kind: hf.kind } : null, hp: ch && ch.hp ? ch.hp.cur : card.hp ? card.hp.cur : 10, maxHp: ch && ch.hp ? ch.hp.max : card.hp ? card.hp.max : 10, speed: Math.max(0, (card.speed || 30) - slowed(g, key)), stance: SUPPORT.test(cls) ? 'stick' : RANGED.test(cls) ? 'trail' : 'lead', hands, role: SUPPORT.test(cls) ? 'support' : RANGED.test(cls) && ranged ? 'ranged' : 'melee', attacks: at.length ? at : [{ key: 'improv', label: 'Improvised attack', reach: 5, bonus: 4 + Math.floor(((card.level || 1) - 1) / 4), dmg: '1d8+2' }] };
+  return { key, potion, word, twin, ...(boon ? { boon } : {}), ...(better ? { beast } : {}), powers, heal: supports ? { key: 'cure', range: 5, kind: hf.kind } : null, hp: ch && ch.hp ? ch.hp.cur : card.hp ? card.hp.cur : 10, maxHp: ch && ch.hp ? ch.hp.max : card.hp ? card.hp.max : 10, speed: Math.max(0, (card.speed || 30) - slowed(g, key)), stance: SUPPORT.test(cls) ? 'stick' : RANGED.test(cls) ? 'trail' : 'lead', hands, role: SUPPORT.test(cls) ? 'support' : RANGED.test(cls) && ranged ? 'ranged' : 'melee', attacks: at.length ? at : [{ key: 'improv', label: 'Improvised attack', reach: 5, bonus: 4 + Math.floor(((card.level || 1) - 1) / 4), dmg: '1d8+2' }] };
 }
 
-const hpFractions = (g, pd) => { const f = {}; for (const r of (pd.bag.init || {}).rows || []) if (r.hp && r.hp.max) f['m:' + r.name] = r.hp.cur / r.hp.max; for (const [k, n] of Object.entries(g.npcs || {})) f[k] = n.hp.cur / n.hp.max; for (const c of Object.values(g.cards)) if (!c.away && c.card.hp && c.card.hp.max) f['c:' + c.card.cid] = c.card.hp.cur / c.card.hp.max; for (const c of Object.values(g.cards)) if (c.bot) { const ch = (pd.bag.characters || []).find(x => x.id === c.card.cid); if (ch && ch.hp) f['c:' + c.card.cid] = ch.hp.cur / ch.hp.max; } return f; };
-export const acOfKey = (g, k, pd) => { if (isAlly(k)) return ((g.npcs || {})[k] || {}).ac || 10; if (isMonsterKey(k)) { const r = ((pd.bag.init || {}).rows || []).find(x => x.name === k.slice(2)); if (r && r.ac) return +r.ac; const i = pd.monsterInfo(baseName(k.slice(2))); return i && i.ac ? +i.ac : 12; } const c = Object.values(g.cards).find(x => x.card.cid === k.slice(2)); return c && c.card.ac != null ? +c.card.ac : 12; };
+const hpFractions = (g, pd) => { const f = {}; for (const r of (pd.bag.init || {}).rows || []) if (r.hp && r.hp.max) f['m:' + r.name] = r.hp.cur / r.hp.max; for (const [k, n] of Object.entries(g.npcs || {})) f[k] = n.hp.cur / n.hp.max; for (const c of Object.values(g.cards)) if (!c.away && c.card.hp && c.card.hp.max) f['c:' + c.card.cid] = c.card.hp.cur / c.card.hp.max; for (const c of Object.values(g.cards)) if (c.bot) { const ch = (pd.bag.characters || []).find(x => x.id === c.card.cid); if (ch && ch.hp) f['c:' + c.card.cid] = ch.hp.cur / ch.hp.max; } for (const k of Object.keys(g.boons || {})) if (formOn(g, k)) f[k] = formOn(g, k).hp / formOn(g, k).max; return f; };
+export const acOfKey = (g, k, pd) => { if (formOn(g, k)) return formOn(g, k).ac; if (isAlly(k)) return ((g.npcs || {})[k] || {}).ac || 10; if (isMonsterKey(k)) { const r = ((pd.bag.init || {}).rows || []).find(x => x.name === k.slice(2)); if (r && r.ac) return +r.ac; const i = pd.monsterInfo(baseName(k.slice(2))); return i && i.ac ? +i.ac : 12; } const c = Object.values(g.cards).find(x => x.card.cid === k.slice(2)); return c && c.card.ac != null ? +c.card.ac : 12; };
 
 /** The cover `target` has from an attack by `key` standing at `from`: everyone else on their feet may be in the line (PD-372). */
 export function coverFor(g, key, from, target) {
@@ -85,6 +91,8 @@ export function applyEffect(t, g, target, eff, pd, text, say0, isDM, by = '') {
 /** A character's HP right now: from the sheet when it lives on this device, else from the card its player published. The card lags the sheet by a poll, so a hit that dropped a character used to read as "healed" and stand them up again (run 7 friction 005). */
 function hpNow(g, k, pd, me, isDM) {
   const e = entryOf(g, k), ch = e && (e[1].seat ? isDM : e[0] === me) && ((pd && pd.bag && pd.bag.characters) || []).find(c => c.id === k.slice(2));
+  if (ch && ch.form) return { max: ch.form.max, cur: ch.form.hp };   // MD-52: what is hit and healed is the beast
+  if (!ch && formOn(g, k)) return { max: formOn(g, k).max, cur: formOn(g, k).hp };
   return ch && ch.hp ? { max: ch.hp.max, cur: ch.hp.cur ?? ch.hp.max } : e ? e[1].card.hp : undefined;
 }
 /** Apply damage to a target: a tracker row (monster) or a bot's own character; a human PC only gets a note. Returns {down, note}. */
@@ -104,7 +112,7 @@ export function hurt(g, k, dmg, pd, t, isDM, crit = false) {
     const r = pd.charOps && pd.charOps.hp ? pd.charOps.hp(cid, 'damage', dmg) : null;
     if (!(r && r.ok)) ch.hp.cur = Math.max(0, (ch.hp.cur ?? ch.hp.max) - dmg);
     concHit(t, k, r);
-    const dead = from > 0 && ch.hp.cur <= 0 && dmg - from >= ch.hp.max;   // what is left over reaches the maximum: killed outright (SRD; run 8 friction 008). On the DM's device g/down tells the table so, once (run 14, 023)
+    const dead = from > 0 && ch.hp.cur <= 0 && (r && r.took !== undefined ? r.took : dmg) - from >= ch.hp.max;   // what is left over reaches the maximum: killed outright (SRD; run 8 friction 008). On the DM's device g/down tells the table so, once (run 14, 023)
     pd.save(); return { down: ch.hp.cur <= 0, dead, note: dead && !isDM ? ', which kills outright' : r && r.relentless ? '; Relentless Endurance keeps them at 1 HP' : '' }; }
   t.submit('g/fx', { key: k, dmg, label: `${(Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || { card: {} }).card.name || 'Your character'} takes ${dmg} damage` }); return { down: false, note: ' (their player taps Take)' };
 }
@@ -202,6 +210,7 @@ export function healNow(t, g, key, target, n, pd, head, detail, say, isDM) {
 }
 /** MD-28: use a class feature: spent on the sheet here, told and paid for at the table. Returns why not, or ''. `n` = the HP out of a healing pool. */
 export function doPower(t, g, key, p, { on = key, n = 1, pd, isDM, rng = Math.random, say = () => {} }) {
+  if (p.kind === 'shape' || p.kind === 'unshape') return doShape(t, g, key, p, { pd, form: on });   // MD-52
   if (isChannel(p)) return doChannel(t, g, key, p, { pd, heal: (k, n, text) => healNow(t, t.view().game, key, k, n, pd, text, ` for ${n}`, say, isDM) });   // MD-50
   const why = powerWhy(g, key, p); if (why) return why;
   const nm = k => k[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {}).card || {}).name || '?' : k.slice(2), touch = p.kind === 'touch', pay = touch ? Math.max(1, Math.min(p.left, n)) : 1;

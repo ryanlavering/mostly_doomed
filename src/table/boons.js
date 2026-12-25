@@ -37,7 +37,7 @@ export function failedBoon(g, k, e, ok, was) {
 }
 /** What a monster or an ally adds to (or takes from) an attack or a save; 0 for a character, whose sheet rolls it. */
 export function spellDie(g, k, rng = Math.random) {
-  return k[0] === 'c' ? 0 : Object.keys(spellsOn(g, k)).reduce((n, s) => BOONS[s].sign ? n + BOONS[s].sign * (1 + Math.floor(rng() * 4)) : n, 0);
+  return k[0] === 'c' && !boonsOf(g, k).form ? 0 : Object.keys(spellsOn(g, k)).reduce((n, s) => BOONS[s].sign ? n + BOONS[s].sign * (1 + Math.floor(rng() * 4)) : n, 0);
 }
 
 /* What this device has switched on, kept over a reload: 'cid|bless' = the switch on the sheet, 'cid>bless' = this caster's spell is on somebody. */

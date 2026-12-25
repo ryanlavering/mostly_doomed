@@ -8,12 +8,17 @@ const isObj = v => v && typeof v === 'object' && !Array.isArray(v), side = k => 
 export const out = (g, k) => !!((g.enc && g.enc.down && g.enc.down[k]) || (g.dying && g.dying[k]));
 export const nameOf = (g, k) => k[0] === 'c' ? (((Object.values(g.cards || {}).find(c => c.card && c.card.cid === k.slice(2)) || {card: {}}).card || {}).name || '?') + deadTag(g, k) : k.slice(2);
 export const boonsOf = (g, k) => (g.boons || {})[k] || {};
-const KINDS = {die: ['bonus'], touch: ['action'], heal: ['bonus'], rage: ['bonus'], again: ['free'], flurry: ['bonus'], turn: ['action'], share: ['action'], sacred: ['action']}, DICE = [4, 6, 8, 10, 12], QUIET = ['touch', 'heal'];
+const KINDS = {die: ['bonus'], touch: ['action'], heal: ['bonus'], rage: ['bonus'], again: ['free'], flurry: ['bonus'], turn: ['action'], share: ['action'], sacred: ['action'], shape: ['action'], unshape: ['bonus']}, DICE = [4, 6, 8, 10, 12], QUIET = ['touch', 'heal'];
 export const without = (g, k, what) => { const {[what]: _x, ...left} = boonsOf(g, k), {[k]: _y, ...rest} = g.boons || {}; return {...g, boons: Object.keys(left).length ? {...rest, [k]: left} : rest}; };
 export const give = (g, k, o) => ({...g, boons: {...(g.boons || {}), [k]: {...boonsOf(g, k), ...o}}});
 const spellsIn = v => { const s = Object.entries(isObj(v) ? v : {}).filter(([n, x]) => ['bless', 'bane', 'guidance', 'turned', 'sacred-weapon'].includes(n) && isObj(x)).map(([n, x]) => [n, {by: String(x.by || '').slice(0, 40), ...(Number.isInteger(x.until) ? {until: x.until} : {})}]); return s.length ? {spells: Object.fromEntries(s)} : {}; };   // boons.js
+/* MD-52: what the table shows of a beast form; the sheet holds the whole of it */
+const num = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
+export const cleanForm = f => isObj(f) && typeof f.name === 'string' && f.name && num(f.hp, 1, 999) && num(f.max, 1, 999) && num(f.ac, 0, 40) && num(f.speed, 0, 200)
+  ? {name: f.name.slice(0, 40), hp: f.hp, max: f.max, ac: f.ac, speed: f.speed, atk: (Array.isArray(f.atk) ? f.atk : []).slice(0, 3).map(a => String(a).slice(0, 60))} : null;
+export const formOn = (g, k) => boonsOf(g, k).form || null;
 /** The state as a snapshot brings it back. */
-export const cleanBoons = v => Object.fromEntries(Object.entries(isObj(v) ? v : {}).filter(([k, x]) => /^[cmn]:.{1,38}$/.test(k) && isObj(x)).map(([k, x]) => [k, {...(isObj(x.die) && DICE.includes(x.die.n) ? {die: {n: x.die.n, by: String(x.die.by || '').slice(0, 40)}} : {}), ...(x.rage === true ? {rage: true, ...(x.hot === true ? {hot: true} : {}), ...(Number.isInteger(x.hp) ? {hp: x.hp} : {})} : {}), ...spellsIn(x.spells)}]).filter(([, x]) => Object.keys(x).length));
+export const cleanBoons = v => Object.fromEntries(Object.entries(isObj(v) ? v : {}).filter(([k, x]) => /^[cmn]:.{1,38}$/.test(k) && isObj(x)).map(([k, x]) => [k, {...(isObj(x.die) && DICE.includes(x.die.n) ? {die: {n: x.die.n, by: String(x.die.by || '').slice(0, 40)}} : {}), ...(x.rage === true ? {rage: true, ...(x.hot === true ? {hot: true} : {}), ...(Number.isInteger(x.hp) ? {hp: x.hp} : {})} : {}), ...spellsIn(x.spells), ...(cleanForm(x.form) ? {form: cleanForm(x.form)} : {})}]).filter(([, x]) => Object.keys(x).length));
 
 /** Whom it can go to: [{k, d}], nearest first. A die goes to an ally on their feet who has none; a healing touch also to oneself and the fallen. */
 export function powerTargets(g, key, p) {
@@ -52,6 +57,11 @@ export function reducePowers(g, op, ctx, h) {   // h: {dm, owns, active}
   switch (op.k) {
     case 'g/power': {   // {key, kind, time, name, on?, die?}: used; {key, kind: 'die'|'rage', end: true, n?}: the die is rolled, the rage is over
       if (!Object.hasOwn(KINDS, d.kind) || !(op.a === h.dm || h.owns(g, op.a, key))) return g;
+      if (d.sync === true) {   // MD-52: the sheet's beast form, as it is now (the device that holds the sheet says so)
+        const f = cleanForm(d.form), was = formOn(g, key); if (d.kind !== 'shape' || JSON.stringify(f) === JSON.stringify(was)) return g;
+        if (!f) return tell(without(g, key, 'form'), `${nameOf(g, key)} is no longer a ${was.name}.`, {k: 'power', a: key, w: `is no longer a ${was.name}`});
+        return give(g, key, {form: f});
+      }
       if (d.end === true) {
         const b = boonsOf(g, key); if (!b[d.kind]) return g;
         if (d.kind === 'rage') return tell(calm(g, key), `${nameOf(g, key)} is no longer raging.`, {k: 'power', a: key, w: 'calms down'});
@@ -61,8 +71,11 @@ export function reducePowers(g, op, ctx, h) {   // h: {dm, owns, active}
       const p = {kind: d.kind, time, range: d.kind === 'die' ? 60 : 5}; if (!name || !e || e.defeat || out(g, key) || (e.phase === 'combat' && h.active(g) !== key) || powerWhy(g, key, p)) return g;
       const aimed = ['die', 'touch'].includes(d.kind); if (aimed && !powerTargets(g, key, p).some(x => x.k === d.on)) return g;
       if (d.kind === 'die' && !DICE.includes(d.die)) return g;
+      const form = d.kind === 'shape' ? cleanForm(d.form) : null; if ((d.kind === 'shape' && (!form || formOn(g, key))) || (d.kind === 'unshape' && !formOn(g, key))) return g;
       const u = e.acts && e.acts[key] || {action: false, bonus: false};
       const o = e.phase !== 'combat' ? g : {...g, enc: {...e, acts: {...e.acts, [key]: d.kind === 'again' ? {...u, action: false, surged: true} : {...u, [time]: true}}}}, who = nameOf(g, key);
+      if (d.kind === 'shape') return tell(give(o, key, {form}), `${who} takes the shape of a ${form.name}.`, {k: 'power', a: key, w: `takes the shape of a ${form.name}`, x: `${form.hp} HP, armour ${form.ac}, speed ${form.speed} ft`});
+      if (d.kind === 'unshape') return tell(without(o, key, 'form'), `${who} is no longer a ${formOn(g, key).name}.`, {k: 'power', a: key, w: `is no longer a ${formOn(g, key).name}`});
       if (d.kind === 'die') return tell(give(o, d.on, {die: {n: d.die, by: key}}), `${who} inspires ${nameOf(g, d.on)}: a d${d.die} for a roll that would fail.`, {k: 'power', a: key, t: d.on, w: 'inspires', x: `${name}: a d${d.die} for a roll that would fail`});
       if (d.kind === 'rage') return tell(give(o, key, {rage: true, ...hpAt(g, key)}), `${who} flies into a rage.`, {k: 'power', a: key, w: 'flies into a rage'});
       if (d.kind === 'again') return tell(o, `${who} uses ${name}: one more action.`, {k: 'power', a: key, w: 'surges: one more action'});

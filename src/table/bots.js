@@ -79,7 +79,7 @@ export function plan(g, me, opts = {}) {
 function turnPlan(g, me, opts) {
   const key = me.key, steps = [], diag = (g.mode && g.mode.diag) || '555', pos = g.pos[key];
   if (!pos || !g.map) return [{t: 'endturn'}];
-  const foes = foesOf(g, key), role = me.role || 'melee', hurt = key[0] !== 'n' && me.hp <= Math.ceil(me.maxHp / 4);   // a rescued captive told to fight stands, however hurt: the DM decides when they run (run 13 friction 019)
+  const foes = foesOf(g, key), role = me.role || 'melee', hurt = !me.formed && key[0] !== 'n' && me.hp <= Math.ceil(me.maxHp / 4);   // a rescued captive told to fight stands, however hurt: the DM decides when they run (run 13 friction 019)
   if (!foes.length) return [{t: 'endturn'}];
   if (me.flee) {   // a rescued captive who does not fight: away from every foe, by Disengage when one is next to it, else at a dash
     const close = Math.min(...foes.map(f => gap(pos, g.pos[f]))) <= 5, sp = me.speed ?? 30, pals = alliesOf(g, key).filter(k => k[0] === 'c').map(k => g.pos[k]);
@@ -113,6 +113,12 @@ function turnPlan(g, me, opts) {
     const to = powerTargets(g, key, p).filter(x => (g.npcs || {})[x.k] ? g.npcs[x.k].mode === 'fight' : true).map(x => ({k: x.k, d: Math.min(...foes.map(f => gap(g.pos[x.k], g.pos[f])))})).sort((a, b) => a.d - b.d || (a.k < b.k ? -1 : 1))[0];   // whoever is nearest to the foes
     if (!to) return false; steps.push({t: 'power', power: p.id, target: to.k}); return true; };
   quick(power('rage')) || quick(power('heal')) || quick(power('die'));
+  // MD-52: Wild Shape with a fight close at hand and better numbers in the beast (botrun.js). Not with a friend to patch up: a beast casts nothing. It takes the action; the walk is the beast's.
+  const change = me.beast && !worded && !woundedAlly && power('shape');
+  if (change && !((g.enc && g.enc.acts && g.enc.acts[key]) || {}).action && nearest(g, key, foes).d <= me.beast.speed + 10) {
+    steps.push({t: 'power', power: change.id, target: me.beast.name}); const f = nearest(g, key, foes); if (f.d > 5) { const p = approach(state, key, f.k, 5, me.beast.speed, diag); if (p) move(p, me.beast.speed); }
+    return [...steps, {t: 'endturn'}];
+  }
   const act = (kind, least) => { const p = !worded && !((g.enc && g.enc.acts && g.enc.acts[key]) || {}).action && power(kind); return p && (p.n ?? 0) >= least ? [...steps, {t: 'power', power: p.id, kind}, {t: 'endturn'}] : null; };   // MD-50: Channel Divinity takes the action
   const divine = act('share', Math.max(6, Math.ceil(me.maxHp / 3))) || act('turn', 2); if (divine) return divine;
   // MD-52: Sacred Weapon early in a fight worth it: three foes or more, or two that cannot be reached this turn anyway. It takes the action, the walk is still free.

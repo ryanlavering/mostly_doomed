@@ -34,6 +34,7 @@ import { tickChain } from './chainrun.js';
 import { renderChain } from './chainpane.js';
 import { boostSave, tickPowers } from './powers.js';
 import { renderChecks, tickChecks } from './inspire.js';
+import { tickShape } from './shape.js';
 import { tickBoons } from './boons.js';
 import { tickCast, castCard, castHeld, rollFailed, rollSaveFor } from './castrun.js';
 import { renderTries } from './triespane.js';
@@ -387,6 +388,7 @@ function tick() {
   tickUndo(table, g, me);   // PD-464
   tickPowers(table, g, me, dm === me, pd());   // MD-28
   tickChecks(table, table.view().game);   // MD-52
+  tickShape(table, table.view().game, me, dm === me, pd());   // MD-52: after the hits of the last tick have landed on the sheets
   tickBoons(table, table.view().game, me, dm === me, pd());   // MD-50
   tickFlight(table, table.view().game, me, dm === me);   // MD-53
   tickHits(table, g, dm === me, pd());   // P17-1

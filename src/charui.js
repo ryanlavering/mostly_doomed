@@ -55,6 +55,15 @@ export function makeCharOps({ getBag, save, slug, uniqueId, uniqueName }) {
     /** Damage, heal or set current HP (kind 'damage' | 'heal' | 'set'); one `hp` line in the character log. */
     hp(id, kind, n) {
       const c = find(id); if (!c) return { ok: false, errors: ['No such character'] };
+      let took = n;
+      if (c.form && kind !== 'set' && Number.isInteger(n) && n >= 0) {   // MD-52: in a beast's form damage and healing go to the beast; what is left over when it falls carries on to the druid (SRD)
+        const f = c.form, cur = kind === 'heal' ? Math.min(f.max, f.hp + n) : Math.max(0, f.hp - n); took = kind === 'heal' ? 0 : Math.max(0, n - f.hp);
+        this.event(id, 'hp', `${f.name} form ${kind === 'heal' ? 'healed ' + (cur - f.hp) : 'took ' + (f.hp - cur)} (${cur}/${f.max})`, { kind, n, form: f.name, cur, max: f.max });
+        if (cur > 0) { c.form = { ...f, hp: cur }; const k = Object.keys(c.active || {}).find(x => x.startsWith('conc:')); save(); return { ok: true, hp: c.hp, death: c.death || null, conc: k && kind === 'damage' && n > 0 ? { spell: k.slice(5), dc: Math.max(10, Math.floor(n / 2)) } : null, relentless: false, took: 0 }; }
+        delete c.form; this.event(id, 'trait', `The ${f.name} form ends${took ? `: ${took} damage carries over` : ''}`, { form: f.name });
+        if (!took) { save(); return { ok: true, hp: c.hp, death: c.death || null, conc: null, relentless: false, took: 0 }; }
+        n = took;
+      }
       const r = changeHp(c, kind, n); if (r.error) return { ok: false, errors: [r.error] };
       const from = c.hp.cur ?? c.hp.max;
       const relentless = kind === 'damage' && from > 0 && r.hp.cur <= 0 && n - from < c.hp.max && poolsOf(c).some(p => p.id === 'relentless' && p.left > 0);   // Half-Orc: 1 HP instead of 0, once per long rest, unless the blow kills outright (what is left over reaches the maximum)
@@ -65,7 +74,7 @@ export function makeCharOps({ getBag, save, slug, uniqueId, uniqueName }) {
       else if (from === 0 && kind === 'damage' && n > 0 && !deathOf(c).dead) { c.death = deathDamage(c); const d = deathOf(c); this.event(id, 'death', `Damage at 0 HP: a failure (${deathText(d)})`, { damage: true, death: c.death }); }   /* damage at 0 HP is a failure */
       let conc = null; { const k = Object.keys(c.active || {}).find(x => x.startsWith('conc:'));   // damage while concentrating: a Constitution save, DC 10 or half the damage; at 0 HP it simply ends
         if (k && kind === 'damage' && n > 0) { if (r.hp.cur <= 0) { const a2 = { ...c.active }; delete a2[k]; c.active = Object.keys(a2).length ? a2 : undefined; if (!c.active) delete c.active; this.event(id, 'conc', `Concentration on ${k.slice(5)} ended (0 HP)`, { ended: k.slice(5) }); } else conc = { spell: k.slice(5), dc: Math.max(10, Math.floor(n / 2)) }; } }
-      save(); return { ok: true, hp: r.hp, death: c.death || null, conc, relentless };
+      save(); return { ok: true, hp: r.hp, death: c.death || null, conc, relentless, took };
     },
     /** A death save from its natural d20 and total (only at 0 HP). A natural 20 brings the character back at 1 HP. One `death` line in the log. */
     deathSave(id, nat, total) {
@@ -171,6 +180,7 @@ export function makeCharOps({ getBag, save, slug, uniqueId, uniqueName }) {
       if (Object.keys(c.active || {}).some(k => k.startsWith('up:'))) patch.active = Object.fromEntries(Object.entries(c.active).filter(([k]) => !k.startsWith('up:')));   // a remembered upcast does not survive a rest
       { const rp = restPools(c, kind); if (rp) { patch.pools = Object.keys(rp.pools).length ? rp.pools : undefined; bits.push(rp.restored.join(', ')); } }
       if (c.death) { delete c.death; bits.push('death saves'); }
+      if (c.form) { patch.form = undefined; bits.push('own shape'); }
       const exLv = long && Number.isInteger(c.exhaustion) ? c.exhaustion : (long && cleanConds(c.conditions).some(x => x.toLowerCase() === 'exhausted') ? 1 : 0);
       if (Object.keys(patch).length) { const r = this.edit(id, patch); if (!r.ok) return r; }
       if (exLv) { this.setExhaustion(id, exLv - 1); bits.push('1 exhaustion level'); }
@@ -407,6 +417,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
             if (id === 'rage') { const rg = poolsOf(c).find(x => x.id === 'rage'); if (rg) { if (!rg.left) { showNote('No rages left until a long rest. (Switch it on anyway from Edit if the DM allows it.)'); return; } ops.setPoolUsed(c.id, 'rage', rg.used + 1); } } }   /* slice 8: raging spends one of the day's rages */
           if (ops.edit(c.id, { active: n }).ok) go('sheet', c.id); }; strip.append(b); };
       tog('adv', 'Advantage', 'Your next d20 roll is made with advantage (two dice, keep the higher), then this switches off'); tog('dis', 'Disadvantage', 'Your next d20 roll is made with disadvantage (two dice, keep the lower), then this switches off');
+      if (c.form) { const f = c.form, b = el('button', 'ch-chip trait', `${f.name} form ${f.hp}/${f.max}: change back`); b.type = 'button'; b.dataset.sit = 'form'; b.title = `AC ${f.ac}, speed ${f.speed} ft. Tap to be yourself again.`; b.onclick = () => { if (ops.edit(c.id, { form: undefined }).ok) go('sheet', c.id); }; strip.append(b); }   // MD-52
       for (const id of traitIds) { const tr = TRAITS[id]; if (tr && tr.toggle) tog(id, tr.name, tr.summary + (id === 'reckless-attack' ? '' : ' Stays on until you switch it off.')); }
       for (const e of effectsOf(c)) if (e.kind === 'offer') tog('offer:' + e.id, e.label, `${e.src}: ${e.text || e.label}. Applies to your next roll only, then switches off.`);   // slice 7b: situational features the app cannot know (against poison, against being charmed)
       if (cleanConds(c.conditions).some(x => x.toLowerCase() === 'frightened')) tog('notinsight', 'Not in sight', 'Frightened: the source of your fear is out of sight for your next roll, so Frightened gives no disadvantage on it. Switches off after one roll.');

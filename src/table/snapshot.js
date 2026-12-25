@@ -54,7 +54,7 @@ export function hpDeltas(g, snap) {
 }
 
 /* What play uses up on a character sheet (run 10 friction 004: a restore gave the HP back but not the spell slots). Kept with the snapshot on the device that holds the sheet; never sent to anyone. */
-const SPENT = ['slots', 'pools', 'hdUsed', 'conditions', 'exhaustion', 'death', 'active', 'conc', 'xp'];
+const SPENT = ['slots', 'pools', 'hdUsed', 'conditions', 'exhaustion', 'death', 'active', 'conc', 'xp', 'form'];
 export const sheetOf = c => copy({level: c.level || 1, hp: c.hp ? c.hp.cur ?? c.hp.max : null, ...Object.fromEntries(SPENT.filter(k => c[k] !== undefined).map(k => [k, c[k]])), items: c.items || []});
 /** The patch that takes a sheet back: everything spent since, what was in hand, and items used up since. What the character gained or had edited since (new items, a new level with its HP and XP) stays: a rewind must not eat somebody's work. */
 export function sheetPatch(c, was) {
