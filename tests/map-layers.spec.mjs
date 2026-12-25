@@ -22,7 +22,7 @@ test('@quick unpublished: the DM map differs from what the players have', () => 
 const RECORD = () => {
   const m = makeMap(10, 10); setKind(m, 3, 3, 'D'); setKind(m, 4, 6, 's');
   const unrevealed = []; for (let y = 0; y < 10; y++) for (let x = 7; x < 10; x++) unrevealed.push(x + ',' + y);
-  return { enc: encode(m), unrevealed, secret: ['3,3'], label: 'T', staged: { 'm:Lurker': { x: 8, y: 8, sz: 1 } }, loot: [{ id: 'hid', kind: 'loot', x: 9, y: 9, label: 'a crown' }], hiddenRows: ['Lurker'], entries: [{ x: 0, y: 5, name: 'Front door' }] };
+  return { enc: encode(m), unrevealed, secret: ['3,3'], label: 'T', staged: { 'm:Lurker': { x: 8, y: 8, sz: 1 } }, loot: [{ id: 'hid', kind: 'loot', x: 9, y: 9, label: 'a crown' }], hiddenRows: ['Lurker'], entries: [{ x: 0, y: 5, name: 'Front door' }, { x: 9, y: 5, name: 'Back door' }] };
 };
 const canvas = p => p.locator('#tabledrawer canvas');
 const pixels = async p => { await expect(canvas(p)).not.toHaveAttribute('data-fitting', '', { timeout: 8000 }); return canvas(p).evaluate(c => c.width + 'x' + c.height + ' ' + c.toDataURL()); };
@@ -50,7 +50,7 @@ test('MD-56 the party\'s view on the DM\'s device draws what a player\'s device 
   test.setTimeout(120000);
   const { b, cid } = await setup(app, page, context);
   const sent = await b.evaluate(() => JSON.stringify(window.__pdTable.view().game));
-  for (const secret of ['Lurker', 'a crown', 'Front door']) expect(sent).not.toContain(secret);
+  for (const secret of ['Lurker', 'a crown', 'Back door']) expect(sent).not.toContain(secret); expect(sent).toContain('Front door');   // MD-82: a way in view is theirs to see
   expect(await b.evaluate(() => { const m = window.__pdTable.view().game.map; return [m.cells[33], m.cells[88]]; })).toEqual(['s', 'u']);   // the secret door reads as wall, the far side as unknown
   expect((await pixels(page)) === (await pixels(b))).toBe(false);   // the DM's own board is not the players'
   await expect(chip(b)).toHaveCount(0); await expect(word(page)).toHaveText('DM');

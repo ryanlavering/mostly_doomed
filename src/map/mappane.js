@@ -370,7 +370,7 @@ export function publishMap(t, g) {
   if (isEditing(t)) return;   // PD-458: the players get the changes at Done, not stroke by stroke
   if (!st.local) st.local = loadLocal(t);
   if (!st.local) return;
-  const p = projectMap({ ...st.local, sight: !!g.enc && sightOn() }), sig = p.enc + '|' + p.label + '|' + (st.local.fresh ? 'new' : '') + (p.sight ? 's' : '') + '|' + (p.bg ? p.bg.hash : '') + (p.mood ? '|' + JSON.stringify(p.mood) : '');
+  const p = projectMap({ ...st.local, sight: !!g.enc && sightOn() }), sig = p.enc + '|' + p.label + '|' + (st.local.fresh ? 'new' : '') + (p.sight ? 's' : '') + '|' + (p.bg ? p.bg.hash : '') + (p.mood ? '|' + JSON.stringify(p.mood) : '') + (p.ways ? '|w' + JSON.stringify(p.ways) : '');
   if (sig !== st.localSig) { st.localSig = sig; if (t.submit('g/map', st.local.fresh ? { ...p, fresh: true } : p) && st.local.fresh) { delete st.local.fresh; st.localSig = sig.replace('|new', '|'); } }   // PD-469: another map: the old bodies are gone
 }
 
@@ -578,7 +578,7 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = null })
       if (k === 'D' || k === 'L' || k === 'O') { x.strokeStyle = '#d8b36a'; x.lineWidth = 2; x.strokeRect(i * C + 5, j * C + 5, C - 10, C - 10); x.lineWidth = 1; }
     }
     if (L.sight) for (const c of tintsOf(m)) { x.fillStyle = c; x.fillRect(0, 0, m.w * C, m.h * C); }   // time and weather (PD-450)
-    if (!E && isDM && L.entries) for (const en of m.entries || []) drawWay(x, en, wayDir(m, en), C, cv.width, cv.height);   // the ways in and out, by name; only the DM's record has them. PD-461: under the tokens
+    if (!E && L.entries) for (const en of (isDM ? m.entries : m.ways) || []) drawWay(x, en, wayDir(m, en), C, cv.width, cv.height);   // the ways in and out, by name; players have those they have seen (MD-82). PD-461: under the tokens
     if (!E && fleeing(g, 'c')) drawWay(x, { ...g.flight.at, name: 'Way out' }, g.flight.at.dir || wayDir(m, g.flight.at), C, cv.width, cv.height);   // MD-53: everybody sees where they run to
     if (st.from && painter()) { x.fillStyle = '#ffd16699'; for (const p of shapeSet()) x.fillRect(p.x * C + 2, p.y * C + 2, C - 4, C - 4); }
     if (st.sel && st.dest && st.dest.path) { x.fillStyle = '#7cc4ff66'; for (const p of st.dest.path) x.fillRect(p.x * C + 3, p.y * C + 3, C - 6, C - 6); }

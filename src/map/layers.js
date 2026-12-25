@@ -19,7 +19,7 @@ export const tokenLayer = key => key[0] === 'm' ? 'monsters' : 'characters';
 export function unpublished(local, pub, sight) {
   if (!local) return false; if (!pub) return true;
   const p = projectMap({ ...local, sight });
-  return p.enc !== encode(pub) || p.label !== (pub.label || '') || !!p.sight !== !!pub.sight || ((p.bg || {}).hash || '') !== ((pub.bg || {}).hash || '');
+  return p.enc !== encode(pub) || p.label !== (pub.label || '') || !!p.sight !== !!pub.sight || ((p.bg || {}).hash || '') !== ((pub.bg || {}).hash || '') || JSON.stringify(p.ways || []) !== JSON.stringify(pub.ways || []);
 }
 
 /* MD-56: whose eyes the map is drawn with on the device that runs the table: 'dm' (everything), 'party', or a character's id. This device's choice: kept, so it holds from scene to scene and over a reload.

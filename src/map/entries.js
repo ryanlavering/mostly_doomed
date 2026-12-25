@@ -1,8 +1,10 @@
-/* PD-427: a map's ways in and out, [{x, y, name}]. Part of the DM's own record, like secrets; players never get them. Pure. */
+/* PD-427: a map's ways in and out, [{x, y, name}]. Part of the DM's own record, like secrets; players get those whose square they have seen (seenWays). Pure. */
 export const MAX_ENTRIES = 8;
 export const cleanEntries = v => (Array.isArray(v) ? v : []).filter(e => e && Number.isInteger(e.x) && Number.isInteger(e.y) && e.x >= 0 && e.y >= 0 && e.x < 80 && e.y < 80).slice(0, MAX_ENTRIES).map(e => ({ x: e.x, y: e.y, name: String(e.name || 'Entry').slice(0, 30), ...(Object.hasOwn(OPPOSITE, e.dir) ? { dir: e.dir } : {}) }));
 /** What a stored map says about its entries: only when there are some. */
 export const entryPart = j => { const l = cleanEntries(j && j.entries); return l.length ? { entries: l } : {}; };
+/** MD-82: the ways the players know: {ways} of those on a square their map shows, only when there are some. `pub` = the players' map {w, h, cells}: a way in the fog, or behind a secret door that still reads as wall, is not told. */
+export function seenWays(pub, entries) { const l = cleanEntries(entries).filter(e => e.x < pub.w && e.y < pub.h && !['u', 's'].includes(pub.cells[e.y * pub.w + e.x])); return l.length ? { ways: l } : {}; }
 /* Where a way leads (owner, 2026-12-23): `dir` is stored for stairs, ladders and shafts ('up', 'down'), and for a way made where two maps grew together (world.js); any other way leads off the side of the map it is nearest to. */
 export const OPPOSITE = { n: 's', s: 'n', e: 'w', w: 'e', up: 'down', down: 'up' };
 export const DIR_WORDS = { n: 'north', s: 'south', e: 'east', w: 'west', up: 'up', down: 'down' };
