@@ -11,8 +11,8 @@ A **rule set** is one object with an id (`5e`, later `pf2`, `doomed`). The game 
 ## Where it stands (2026-12-25)
 
 - Characters: mostly there. `SHEETS[system]` in `src/characters.js` supplies abilities, skills, saves, XP table, classes. But `charui.js` asks "is it 5e?" in 24 places.
-- The table: `check`, `turn` and `down` are the rule set's (MD-15, first round). `rulesetOfTable(g)` (`src/rulesets/table.js`, also exported by `index.js`) gives the parts for `g.rules`; `src/rulesets/5e/check.js`, `turn.js` and `down.js` are pure and import nothing. `toy` borrows 5e's until step 3. Rules this version does not know: the ops those parts decide (`RULE_OPS` in `src/table/pd-game.js`) change nothing and no bot plays.
-- Still written into `src/table`: conditions (speed, stand up, who is helpless, advantage and disadvantage in `stance.js`; `conds.js`), rests, concentration, XP, passive perception, monsters, spells, class features, the bots' choices.
+- The table: `check`, `turn`, `down`, `conditions`, `distance`, `rest` and `reward` are the rule set's (MD-15, two rounds). `rulesetOfTable(g)` (`src/rulesets/table.js`, also exported by `index.js`) gives the parts for `g.rules`; `src/rulesets/5e/<part>.js` are pure and import nothing. `toy` borrows 5e's until step 3. Rules this version does not know: the ops those parts decide (`RULE_OPS` in `src/table/pd-game.js`) change nothing, no XP is offered, an inn takes no money and no bot plays.
+- Still written into `src/table`: concentration, passive perception, monsters, spells, class features, the bots' choices, and what the second round left (below).
 
 ### What the first round left in the table's code
 
@@ -20,9 +20,16 @@ A **rule set** is one object with an id (`5e`, later `pf2`, `doomed`). The game 
 - **The turn's shape.** `acts.action`, `acts.bonus`, `use.dash` and `use.dis` are state that screens, `palette.js`, spells, class features, feats, bodies and ideas read by name. Three actions need another shape there, not only another `turn.js`. The toy rule set (step 3) will show how far that goes.
 - **The death state.** `g.dying` is `{s, f, st, due}`, and `over.js`, `flight.js`, `rest.js`, `now.js` and the captives read `s`, `f` and `st`. A "dying 1 to 4" needs those to ask the rule set.
 - **Checks.** A check has two outcomes (`meets`, `hits`, `takes` with a saved flag). Four degrees of success need the cards to carry a degree instead of `saved` and `hit`.
-- **Not moved because they belong to conditions or later parts:** the half speed to stand up, exhaustion, grapple and Hide totals against a DC, Strength and Dexterity saves failing while helpless (`failsSave`; `autoFails` itself is in `check.js`), two-weapon and monk bonus attacks (`attack.js`), "one spell with a slot" (`spells.js`), the concentration DC, the bots' Dash distance (`fleebot.js`, `bots.js`), and the sheet's own death save (`src/characters.js`).
+- **Also still there:** grapple and Hide totals against a DC, two-weapon and monk bonus attacks (`attack.js`), "one spell with a slot" (`spells.js`), the concentration DC, the bots' Dash distance (`fleebot.js`, `bots.js`), and the sheet's own death save (`src/characters.js`).
 
-**Next round:** `conditions` (`conds.js` and the condition half of `stance.js`), then `distance` (`src/map/path.js`, `range.js`), then `rest` and `reward`. After that step 3, the made-up rule set playing a whole fight.
+### What the second round left
+
+- **Distance.** Only the move itself (`g/move`) is priced by the table's rules. `gap` (`range.js`) and `findPath` (bots, the move preview, `aim.js`) take the rules as a last argument that nobody passes yet, so they count 5e's way; a second set has to pass it from `g`. Also fixed in the game: the 5 ft square, area shapes (`template.js`), the straight run of a charge (`conds.js` `runOf`), and the search's two-step diagonal rhythm (`path.js`).
+- **Conditions.** The screens list 5e's names (`TABLE_CONDS`). A check is rolled with disadvantage when poisoned or exhausted in `exam.js` (`rollCheck` gets no table). Prone as the table's own mark, the escape from a grapple as an action, what spells leave behind (slow, lit, chill), flanking and monster tactics are still in `stance.js` and `conds.js`. Which ops a helpless creature cannot send is the game's list.
+- **Rest.** What a rest gives back is the sheet's (`characters.js`). The buttons and lines say "short" and "long", and a night at an inn is a long rest.
+- **Reward.** The XP a level takes is `SHEETS`; XP by challenge rating (`monsters.js`, `map/scene.js`) belongs to the monsters part. The bots' level-up choices are still `xppane.js`.
+
+**Next:** step 3, the made-up rule set playing a whole fight.
 
 The safety net for every round: `tests/rules-golden.spec.mjs` plays five seeded fights and every rule op and compares a hash of every state with `tests/fixtures/rules-golden.json` (`GOLD=1` writes it anew, only for a change of behaviour that is meant).
 
