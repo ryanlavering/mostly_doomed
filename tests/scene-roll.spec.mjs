@@ -19,7 +19,9 @@ test('roll the scene, change a row by hand, Begin: the party stands on the new m
   await expect.poll(() => page.evaluate(() => { const g = window.__pdTable.view().game; return !!g.enc && Object.keys(g.pos).filter(k => k[0] === 'c').length; }), { timeout: 15000 }).toBe(2);
   const g = await page.evaluate(() => { const g = window.__pdTable.view().game; return { mood: g.map.mood, label: g.map.label, pub: JSON.stringify(g.map) }; });
   expect(g.mood).toEqual({ far: 5, time: 'noon', sky: 'fog', out: true }); expect(g.label).toBe('Forest, noon, fog'); expect(g.pub).not.toMatch(/ambush|seed|entries/i);
-  await page.waitForTimeout(900); await page.screenshot({ path: 'test-results/shots/scene-board.png' }); await expect(page.locator('#tabledrawer canvas').first()).toBeInViewport({ ratio: .3 }); expect(errs).toEqual([]);
+  await page.waitForTimeout(900); await page.screenshot({ path: 'test-results/shots/scene-board.png' }); await expect(page.locator('#tabledrawer .mapscroll')).toBeInViewport({ ratio: .9 });
+  await expect.poll(() => page.evaluate(() => { const d = document.querySelector('#tabledrawer .mapscroll').getBoundingClientRect(), cv = document.querySelector('#tabledrawer .mapscroll canvas'), r = cv.getBoundingClientRect(), C = r.width / +cv.dataset.w, g = window.__pdTable.view().game;   // the map may be zoomed in on a fight (MD-83): the party is in view either way
+    return Object.entries(g.pos).filter(([k]) => k[0] === 'c').every(([, p]) => { const x = r.left + (p.x + .5) * C, y = r.top + (p.y + .5) * C; return x > d.left && x < d.right && y > d.top && y < d.bottom; }); })).toBe(true); expect(errs).toEqual([]);
 });
 
 // Owner 2026-12-23: "Roll all again on scene doesn't change drop downs": the redraw put the old roll back over the new one.
