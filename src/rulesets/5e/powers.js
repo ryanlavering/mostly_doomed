@@ -21,7 +21,11 @@ const moreOf = (ch, pools) => {
   const l = levelOf(ch), ki = pools.find(p => p.id === 'ki'), cd = pools.find(p => p.id === 'channel'), from = (p, o) => ({ id: p.id, left: p.left, max: p.max, unit: p.unit, ...o }), d = destroyAt(l);
   return [...(cls(ch) === 'monk' && l >= 2 && ki ? [from(ki, { kind: 'flurry', name: 'Flurry of Blows', time: 'bonus', unit: 'ki', hint: 'After your attack: two strikes with the fist for 1 ki' })] : []),
     ...(cls(ch) === 'cleric' && l >= 2 && cd ? [from(cd, { kind: 'turn', name: 'Turn Undead', time: 'action', range: 30, foe: 'undead', save: 'wis', dc: 8 + profOf(ch) + modOf(ch, 'wis'), ...(d ? { destroy: d } : {}), hint: `Undead within 30 ft that fail a Wisdom save flee until they are hurt${d ? `; the weak ones (CR ${d === .5 ? '1/2' : d} or less) are destroyed` : ''}` })] : []),
-    ...(cls(ch) === 'cleric' && l >= 2 && cd && /life/i.test(String(ch.subclass || '')) ? [from(cd, { kind: 'share', name: 'Preserve Life', time: 'action', range: 30, pool: 5 * l, hint: `${5 * l} HP shared among the worst hurt within 30 ft, up to half their HP` })] : [])];
+    ...(cls(ch) === 'cleric' && l >= 2 && cd && /life/i.test(String(ch.subclass || '')) ? [from(cd, { kind: 'share', name: 'Preserve Life', time: 'action', range: 30, pool: 5 * l, hint: `${5 * l} HP shared among the worst hurt within 30 ft, up to half their HP` })] : []),
+    ...(cls(ch) === 'paladin' && l >= 3 && cd && devoted(ch) ? [from(cd, { kind: 'sacred', name: 'Sacred Weapon', time: 'action', hint: `+${Math.max(1, modOf(ch, 'cha'))} to your weapon attack rolls for a minute` }),
+      from(cd, { kind: 'turn', name: 'Turn the Unholy', time: 'action', range: 30, foe: ['fiend', 'undead'], save: 'wis', dc: 8 + profOf(ch) + modOf(ch, 'cha'), hint: 'Fiends and undead within 30 ft that fail a Wisdom save flee until they are hurt' })] : [])];
 };
+/* MD-52: the SRD has one oath, so a paladin who has not named one yet follows it (quick characters name none) */
+const devoted = ch => !String(ch.subclass || '').trim() || /devotion/i.test(String(ch.subclass));
 /** [{id, kind, name, time: 'action'|'bonus'|'free', left, max, unit, hint, range?, die?, dice?, on?, acts?}] */
 export const powersOf = ch => { const pools = poolsOf(ch); return [...pools.filter(p => Object.hasOwn(POWERS, p.id)).map(p => ({ id: p.id, left: p.left, max: p.max, unit: p.unit, ...POWERS[p.id](ch) })), ...quickOf(ch, pools), ...moreOf(ch, pools)]; };

@@ -8,10 +8,10 @@ const isObj = v => v && typeof v === 'object' && !Array.isArray(v), side = k => 
 export const out = (g, k) => !!((g.enc && g.enc.down && g.enc.down[k]) || (g.dying && g.dying[k]));
 export const nameOf = (g, k) => k[0] === 'c' ? (((Object.values(g.cards || {}).find(c => c.card && c.card.cid === k.slice(2)) || {card: {}}).card || {}).name || '?') + deadTag(g, k) : k.slice(2);
 export const boonsOf = (g, k) => (g.boons || {})[k] || {};
-const KINDS = {die: ['bonus'], touch: ['action'], heal: ['bonus'], rage: ['bonus'], again: ['free'], flurry: ['bonus'], turn: ['action'], share: ['action']}, DICE = [4, 6, 8, 10, 12], QUIET = ['touch', 'heal'];
+const KINDS = {die: ['bonus'], touch: ['action'], heal: ['bonus'], rage: ['bonus'], again: ['free'], flurry: ['bonus'], turn: ['action'], share: ['action'], sacred: ['action']}, DICE = [4, 6, 8, 10, 12], QUIET = ['touch', 'heal'];
 export const without = (g, k, what) => { const {[what]: _x, ...left} = boonsOf(g, k), {[k]: _y, ...rest} = g.boons || {}; return {...g, boons: Object.keys(left).length ? {...rest, [k]: left} : rest}; };
 export const give = (g, k, o) => ({...g, boons: {...(g.boons || {}), [k]: {...boonsOf(g, k), ...o}}});
-const spellsIn = v => { const s = Object.entries(isObj(v) ? v : {}).filter(([n, x]) => ['bless', 'bane', 'guidance', 'turned'].includes(n) && isObj(x)).map(([n, x]) => [n, {by: String(x.by || '').slice(0, 40), ...(Number.isInteger(x.until) ? {until: x.until} : {})}]); return s.length ? {spells: Object.fromEntries(s)} : {}; };   // boons.js
+const spellsIn = v => { const s = Object.entries(isObj(v) ? v : {}).filter(([n, x]) => ['bless', 'bane', 'guidance', 'turned', 'sacred-weapon'].includes(n) && isObj(x)).map(([n, x]) => [n, {by: String(x.by || '').slice(0, 40), ...(Number.isInteger(x.until) ? {until: x.until} : {})}]); return s.length ? {spells: Object.fromEntries(s)} : {}; };   // boons.js
 /** The state as a snapshot brings it back. */
 export const cleanBoons = v => Object.fromEntries(Object.entries(isObj(v) ? v : {}).filter(([k, x]) => /^[cmn]:.{1,38}$/.test(k) && isObj(x)).map(([k, x]) => [k, {...(isObj(x.die) && DICE.includes(x.die.n) ? {die: {n: x.die.n, by: String(x.die.by || '').slice(0, 40)}} : {}), ...(x.rage === true ? {rage: true, ...(x.hot === true ? {hot: true} : {}), ...(Number.isInteger(x.hp) ? {hp: x.hp} : {})} : {}), ...spellsIn(x.spells)}]).filter(([, x]) => Object.keys(x).length));
 
@@ -66,7 +66,7 @@ export function reducePowers(g, op, ctx, h) {   // h: {dm, owns, active}
       if (d.kind === 'die') return tell(give(o, d.on, {die: {n: d.die, by: key}}), `${who} inspires ${nameOf(g, d.on)}: a d${d.die} for a roll that would fail.`, {k: 'power', a: key, t: d.on, w: 'inspires', x: `${name}: a d${d.die} for a roll that would fail`});
       if (d.kind === 'rage') return tell(give(o, key, {rage: true, ...hpAt(g, key)}), `${who} flies into a rage.`, {k: 'power', a: key, w: 'flies into a rage'});
       if (d.kind === 'again') return tell(o, `${who} uses ${name}: one more action.`, {k: 'power', a: key, w: 'surges: one more action'});
-      if (d.kind === 'flurry' || d.kind === 'turn' || d.kind === 'share') return tell(o, `${who} uses ${name}.`, {k: 'power', a: key, w: `uses ${name}`});   // MD-50
+      if (d.kind === 'flurry' || d.kind === 'turn' || d.kind === 'share' || d.kind === 'sacred') return tell(o, `${who} uses ${name}.`, {k: 'power', a: key, w: `uses ${name}`});   // MD-50
       return o === g ? {...g} : o;   // healing is told where it lands
     }
     default: return undefined;

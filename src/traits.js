@@ -97,6 +97,7 @@ function gateOk(when, act, ability, tags = []) {
     if (k === 'toggle') { if (!act[v]) return false; }
     else if (k === 'offer') { if (!act['offer:' + v]) return false; }
     else if (k === 'proficient') { if ((!tags.includes('untrained') && tags.includes('skill')) !== !!v) return false; }   // a skill you are trained in (not untrained)
+    else if (k === 'unspelled') { if (tags.includes('spell')) return false; }   // MD-52: a weapon, not a spell attack
     else if (k === 'ability') { if (!v.includes(ability)) return false; }
     else return false;
   }

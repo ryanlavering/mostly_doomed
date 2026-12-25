@@ -113,8 +113,11 @@ function turnPlan(g, me, opts) {
     const to = powerTargets(g, key, p).filter(x => (g.npcs || {})[x.k] ? g.npcs[x.k].mode === 'fight' : true).map(x => ({k: x.k, d: Math.min(...foes.map(f => gap(g.pos[x.k], g.pos[f])))})).sort((a, b) => a.d - b.d || (a.k < b.k ? -1 : 1))[0];   // whoever is nearest to the foes
     if (!to) return false; steps.push({t: 'power', power: p.id, target: to.k}); return true; };
   quick(power('rage')) || quick(power('heal')) || quick(power('die'));
-  const act = (kind, least) => { const p = !worded && !((g.enc && g.enc.acts && g.enc.acts[key]) || {}).action && power(kind); return p && p.n >= least ? [...steps, {t: 'power', power: p.id, kind}, {t: 'endturn'}] : null; };   // MD-50: Channel Divinity takes the action
+  const act = (kind, least) => { const p = !worded && !((g.enc && g.enc.acts && g.enc.acts[key]) || {}).action && power(kind); return p && (p.n ?? 0) >= least ? [...steps, {t: 'power', power: p.id, kind}, {t: 'endturn'}] : null; };   // MD-50: Channel Divinity takes the action
   const divine = act('share', Math.max(6, Math.ceil(me.maxHp / 3))) || act('turn', 2); if (divine) return divine;
+  // MD-52: Sacred Weapon early in a fight worth it: three foes or more, or two that cannot be reached this turn anyway. It takes the action, the walk is still free.
+  const far = nearest(g, key, foes).d > speed + 5, shine = g.enc && g.enc.round <= 2 && !hurt && (foes.length >= 3 || (foes.length === 2 && far)) && !spellsOn(g, key)['sacred-weapon'] && act('sacred', 0);
+  if (shine) { steps.push(shine[shine.length - 2]); const f = nearest(g, key, foes); if (f.d > 5) { const p = approach(state, key, f.k, 5, speed, diag); if (p) move(p, speed); } return [...steps, {t: 'endturn'}]; }
   const touch = power('touch'); if (touch && hurt) return [...steps, {t: 'power', power: touch.id, target: key}, {t: 'endturn'}];
   if (touch && woundedAlly) {
     if (gap(here, state.pos[woundedAlly.k]) > 5) { const p = approach(state, key, woundedAlly.k, 5, speed, diag); if (p && p.ft <= speed) move(p, speed); }
