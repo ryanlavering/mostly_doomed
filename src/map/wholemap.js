@@ -10,6 +10,7 @@ import { entryPart } from './entries.js';
 import { featPart, featuresFor } from './features.js';
 import { anyPrize } from './treasure.js';
 import { toughNow } from '../table/tough.js';
+import { isGone } from '../table/dead.js';
 import { host } from '../table/host.js';
 
 const keep = { size: 10, sample: '', saved: '', askDelete: '', note: '' };
@@ -17,7 +18,7 @@ const blank = n => Object.assign(makeMap(n, n), { unrevealed: [], secret: [], la
 /** A saved or rolled record as the DM's map: nothing hidden in it yet. */
 const fromRecord = r => ({ ...decode(r.enc), ...featPart(r, decode(r.enc)), unrevealed: r.unrevealed || [], secret: r.secret || [], label: r.name || r.label || '', bg: null, staged: {}, loot: [], hiddenRows: [], ...lockPart(r), ...entryPart(r), ...moodPart(r) });
 /** The party's levels and the danger set on the scene card: what a prize goes by. */
-const rich = t => { const l = Object.values(t.view().game.cards || {}).filter(c => !c.away).map(c => Number(c.card.level) || 1); return { levels: l.length ? l : [1], tough: toughNow() }; };
+const rich = t => { const l = Object.values(t.view().game.cards || {}).filter(c => !c.away && !isGone(t.view().game, 'c:' + c.card.cid)).map(c => Number(c.card.level) || 1); return { levels: l.length ? l : [1], tough: toughNow() }; };
 export const blankMap = () => blank(10);
 
 /** `ctx`: {$, t, m, redo, close(), say(text), change(fn), swap(next), dark(map, from): the map with only what is seen from there lit} */

@@ -80,15 +80,16 @@ const DANGER = Object.keys(TOUGH);
 export function populate(t, g, pd, rng = Math.random, scene = null, moved = false) {   // moved: into a place the party knows (MD-31): one level easier, a lesser prize, no captive, and the place stays as they left it
   // scene: the rolls of the scene tables (PD-450)
   const party = Object.keys(g.pos).filter(k => k[0] === 'c'); if (!party.length || !g.map) return 'Place at least one character on the map first.';
-  const tough = moved ? toughBelow() : toughNow(), levels = Object.values(g.cards).filter(c => !c.away).map(c => Number(c.card.level) || 1), lv = levels.length ? levels : [1];
+  const here = Object.values(g.cards).filter(c => !c.away && !isGone(g, 'c:' + c.card.cid));   // the living: nobody is sure to come for the dead (MD-80)
+  const tough = moved ? toughBelow() : toughNow(), levels = here.map(c => Number(c.card.level) || 1), lv = levels.length ? levels : [1];
   const mid = { x: Math.round(party.reduce((n, k) => n + g.pos[k].x, 0) / party.length), y: Math.round(party.reduce((n, k) => n + g.pos[k].y, 0) / party.length) };
   const gone = moved ? [] : unpopulate(t, g);   // Populate again starts over instead of piling on
   const real = realMap(t), map = real && real.w === g.map.w && real.h === g.map.h ? real : g.map;   // the published map hides rock and floor alike under the fog: rewards and monsters landed in rock (run 11 friction 035)
   const start = fits(map, mid.x, mid.y, 1) ? mid : (({ x, y }) => ({ x, y }))(g.pos[party[0]]);   // the middle of a party spread round a corner can be a wall
   { const rows0 = (pd.bag.init && pd.bag.init.rows) || []; if (gone.length && pd.bag.init) pd.bag.init.rows = rows0.filter(r => !gone.some(n => r.name === n)); }
-  const can = hurtable(pd, Object.values(g.cards).filter(c => !c.away).map(c => c.card.cid));   // MD-74
+  const can = hurtable(pd, here.map(c => c.card.cid));   // MD-74
   const rolled = pd.monsterPool().filter(m => m.random !== false && can(m));   // MD-27: one's own may be kept out of random scenes
-  const taken = Object.values(g.pos), top = Math.max(...lv) + 1, near = n => poolFor(rolled, entryFor('place', scene).id, m => xpOf(m.cr) >= 25 && crNum(m.cr) <= n), full = Object.values(g.cards).filter(c => !c.away && c.card.hp).map(c => c.card.hp.max);
+  const taken = Object.values(g.pos), top = Math.max(...lv) + 1, near = n => poolFor(rolled, entryFor('place', scene).id, m => xpOf(m.cr) >= 25 && crNum(m.cr) <= n), full = here.filter(c => c.card.hp).map(c => c.card.hp.max);
   const stop = scene && !moved && entryFor('trouble', scene).id === 'welcome';   // MD-32: a stop: people, some of them traders, and nobody to fight
   if (stop) {
     const place = entryFor('place', scene).id, folk = folkFor({ map: real || map, place, rng, taken: Object.values(g.pos), near: start, bed: pd.bedPrice ? pd.bedPrice(g.rules) : 0, stock: k => pd.stock ? pd.stock(k, Math.round(lv.reduce((a, b) => a + b, 0) / lv.length), rng, g.rules) : [], newName: () => pd.newName ? pd.newName(rng, Object.values(g.cards).map(c => c.card.name)).split(' ')[0] : 'A stranger' });

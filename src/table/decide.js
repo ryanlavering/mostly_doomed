@@ -184,7 +184,7 @@ function card(t, g, q) {
       ['Free', () => answer(t, q, () => t.submit('g/take', { id: q.id, key: q.k })), true],
       ...(q.seen ? [] : [['Examine', () => { if (!q.seen) { q.seen = examine(t, q) || 'Nothing more to see.'; keep(t); t.emit('state'); } }]]),
       ['Leave', () => answer(t, q)]]]; }
-    case 'deus': return [`${who} is dead. Bring them back? ${pointsLeft(g)}.${houseRule(g, 'dead') === 'both' ? ' If not, somebody new takes their place.' : ''}`, [
+    case 'deus': return [`${who} is dead. Bring them back? ${pointsLeft(g)}.${houseRule(g, 'dead') === 'both' ? ' If not, somebody new may take their place.' : ''}`, [
       ['Bring them back (1 point)', () => answer(t, q, () => spendDeus(t, q.k.slice(2))), true], ['Leave them', () => answer(t, q)]]];
     case 'level': return [`${who} has survived enough for level ${dueLevel(g, q.k.slice(2))}.`, [['Level up', () => answer(t, q, () => host().showSheet(q.k.slice(2), 'levelup')), true], ['Later', () => answer(t, q)]]];
     case 'onward': {

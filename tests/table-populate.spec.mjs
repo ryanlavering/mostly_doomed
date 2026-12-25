@@ -53,3 +53,14 @@ test('@quick MD-75: a big monster is placed where it can come out, if there is s
   const shut = { ...map, cells: map.cells.map((c, i) => i % 14 > 3 && i < 42 ? 's' : c) }; shut.cells[3 * 14 + 2] = 'o';
   expect(place(shut, [{ sz: 2 }], start, seeded(3))[0]).toBeTruthy();   // nowhere better: it still turns up
 });
+
+test('@quick MD-80: the dead bring no more monsters: two living of four meet what two would meet', async () => {
+  const store = {}; globalThis.localStorage = { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } };
+  const { populate } = await import('../src/table/encpane.js'), { loadMapRecord, loadLocal } = await import('../src/map/mappane.js');
+  const met = (n, dead) => { let sum = 0; for (let seed = 1; seed <= 20; seed++) {
+    const s = SAMPLES[0], t = { meta: { roomId: `d${n}${dead}${seed}` }, submit() {}, emit() {}, view: () => ({ me: 'dm', game: g }) }; loadMapRecord(t, { ...sampleExport(s), name: s.name });
+    const m = loadLocal(t), i = m.cells.indexOf('o'), ids = ['a', 'b', 'c', 'd'].slice(0, n), g = { map: { w: m.w, h: m.h, label: s.name, cells: m.cells }, pos: { 'c:a': { x: i % m.w, y: Math.floor(i / m.w), sz: 1 } }, cards: Object.fromEntries(ids.map(c => ['p' + c, { card: { cid: c, level: 3 } }])), dying: Object.fromEntries(ids.slice(n - dead).map(c => ['c:' + c, { s: 0, f: 3, st: 'dead' }])), loot: [] };
+    populate(t, g, { bag: {}, save() {}, monsterPool: () => [pool[0]] }, seeded(seed)); sum += Object.keys(loadLocal(t).staged).filter(k => k[0] === 'm').length;
+  } return sum; };
+  const two = met(2, 0); expect(two).toBeGreaterThan(0); expect(met(4, 2)).toBe(two); expect(met(4, 0)).toBeGreaterThan(two);
+});
