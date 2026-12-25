@@ -1,12 +1,15 @@
 /* PD-361: the DM's "Offer a rest" control, the table's status card, and the device-side tick for characters held without a person. Design: src/table/rest.js. */
 import { undoPoint } from './undo.js';   // PD-464
 import { isMine } from './owners.js';
+import { rulesetOfTable } from '../rulesets/table.js';
+
+const rulesOf = t => rulesetOfTable(t.view && t.view().game).rest;   // MD-15
 
 /** Take a rest on this device's own character, after the reducer accepted the answer (so a second tap or a stale prompt applies nothing). */
 export function takeRest(t, pd, rid, cid, kind, bot = false) {
   if (!t.submit('g/restans', { id: rid, cid, ok: true })) return false;
   try { pd.charOps.rest(cid, kind); pd.save(); } catch {}
-  if (kind === 'short') { try { bot ? botHitDice(t, pd, cid) : openHitDice(pd, cid); } catch {} }   // PD-373
+  if (rulesOf(t).spendsDice(kind)) { try { bot ? botHitDice(t, pd, cid) : openHitDice(t, pd, cid); } catch {} }   // PD-373
   return true;
 }
 
@@ -14,17 +17,16 @@ export function takeRest(t, pd, rid, cid, kind, bot = false) {
    Nothing is spent without a tap, except for a bot, which spends one at a time while below half its maximum HP. */
 export const hd = new Map(), hdRng = { fn: Math.random };
 const hdInfo = (pd, cid) => { const o = pd && pd.charOps; try { return o && o.hitDice ? o.hitDice(cid) : null; } catch { return null; } };
-const hdOpen = i => !!i && i.left > 0 && i.cur < i.max;
 /** Roll one Hit Die for the character, apply it through the sheet and count it. Returns the HP regained, or null. */
-function spendOne(pd, cid) {
-  const i = hdInfo(pd, cid); if (!hdOpen(i) || !(i.die > 0)) return null;
+function spendOne(t, pd, cid) {
+  const i = hdInfo(pd, cid); if (!rulesOf(t).diceOpen(i) || !(i.die > 0)) return null;
   const r = pd.charOps.spendHitDie(cid, 1 + Math.floor(hdRng.fn() * i.die)); if (!r || !r.ok) return null;
   try { pd.save(); } catch {}
   const o = hd.get(cid) || { n: 0, hp: 0 }; o.n++; o.hp += r.healed; hd.set(cid, o); return r.healed;
 }
-function openHitDice(pd, cid) { if (hdOpen(hdInfo(pd, cid))) hd.set(cid, { n: 0, hp: 0 }); }
+function openHitDice(t, pd, cid) { if (rulesOf(t).diceOpen(hdInfo(pd, cid))) hd.set(cid, { n: 0, hp: 0 }); }
 function botHitDice(t, pd, cid) {
-  for (let i = hdInfo(pd, cid); i && i.left > 0 && i.cur * 2 < i.max; i = hdInfo(pd, cid)) if (spendOne(pd, cid) === null) break;
+  for (let i = hdInfo(pd, cid); rulesOf(t).botSpends(i); i = hdInfo(pd, cid)) if (spendOne(t, pd, cid) === null) break;
   flushHd(t, cid);
 }
 /** Tell the table what was spent, once, and forget the offer. */
@@ -32,10 +34,10 @@ function flushHd(t, cid) { const o = hd.get(cid); hd.delete(cid); if (o && o.n >
 
 /** The Hit Dice card: one row per character on this device that is hurt, has dice left and took a short rest. */
 export function renderHitDice({ table: t, pd, $ }) {
-  const rows = [...hd.keys()].map(cid => [cid, hdInfo(pd, cid)]).filter(([, i]) => hdOpen(i)); if (!rows.length) return null;
+  const rows = [...hd.keys()].map(cid => [cid, hdInfo(pd, cid)]).filter(([, i]) => rulesOf(t).diceOpen(i)); if (!rows.length) return null;
   return $('div', { class: 'card', 'data-key': 'hd', 'data-split': '' }, $('h2', {}, 'For your character'), ...rows.map(([cid, i]) => $('div', { class: 'prow', 'data-hd': cid, 'data-qk': 'hd:' + cid, 'data-nonstop': '' },
     $('div', { class: 'nm' }, `${i.name}: ${i.cur}/${i.max} HP`),
-    $('button', { class: 'small primary', onclick: () => { spendOne(pd, cid); t.emit('state'); } }, `Spend a Hit Die (${i.left} left)`),
+    $('button', { class: 'small primary', onclick: () => { spendOne(t, pd, cid); t.emit('state'); } }, `Spend a Hit Die (${i.left} left)`),
     $('button', { class: 'small', onclick: () => { flushHd(t, cid); t.emit('state'); } }, 'Done'))));
 }
 const inFight = g => !!(g.enc && g.enc.phase !== 'free');
@@ -59,7 +61,7 @@ export function renderRest({ table: t, g, isDM, $ }) {
 
 /** Seats on the DM device and bot-played characters on their own device rest at once. */
 export function tickRest(t, g, me, isDM, pd) {
-  for (const cid of [...hd.keys()]) if (inFight(g) || !hdOpen(hdInfo(pd, cid))) flushHd(t, cid);   // full HP, no dice left or a fight: the offer ends by itself
+  for (const cid of [...hd.keys()]) if (inFight(g) || !rulesOf(t).diceOpen(hdInfo(pd, cid))) flushHd(t, cid);   // full HP, no dice left or a fight: the offer ends by itself
   const r = g.rest; if (!r || !pd || !pd.charOps || typeof pd.charOps.list !== 'function') return;
   const mine = new Set(pd.charOps.list().map(c => c.id));
   for (const row of r.rows) {

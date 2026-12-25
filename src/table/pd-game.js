@@ -75,7 +75,7 @@ function dropAlso(g, a, cid) {
   return {...g, cards, pos, dreq: g.dreq.filter(not), fx: g.fx.filter(not), ...(g.enc ? {enc: {...g.enc, queue: g.enc.queue.filter(not)}} : {})};
 }
 /** The ops that the rule set's check, turn and down decide: at a table of rules this version does not know they change nothing (rule 4 of docs/design/rule-sets.md). */
-export const RULE_OPS = new Set(['g/tpl', 'g/tplsave', 'g/checkres', 'g/tryroll', 'g/eact', 'g/act', 'g/hand', 'g/stance', 'g/cond', 'g/ready', 'g/move', 'g/react', 'g/endturn', 'g/down', 'g/dsave', 'g/dfail', 'g/stabilize', 'g/revive', 'g/npc', 'g/capt', 'g/tend']);
+export const RULE_OPS = new Set(['g/tpl', 'g/tplsave', 'g/checkres', 'g/tryroll', 'g/eact', 'g/act', 'g/hand', 'g/stance', 'g/cond', 'g/ready', 'g/move', 'g/react', 'g/endturn', 'g/down', 'g/dsave', 'g/dfail', 'g/stabilize', 'g/revive', 'g/npc', 'g/capt', 'g/tend', 'g/rest', 'g/restans', 'g/resthd']);
 /** Only characters of the table's rule set can join it. */
 const ofRules = (g, card) => (card.rules || DEFAULT_RULES) === (g.rules || DEFAULT_RULES);
 export const game = {

@@ -6,6 +6,7 @@ import { featsOn } from './feats.js';
 import { atBody } from './bodies.js';
 import { isOut } from './encounter.js';
 import { reduceRest } from './rest.js';
+import { rulesetOfTable } from '../rulesets/table.js';
 import { coinWords } from '../map/traders.js';
 
 /** What a thing costs there now, friendlier once the trader likes the party. */
@@ -30,7 +31,7 @@ export function reduceTrade(g, op, ctx, h) {   // h: {dm, owns}
         return say({ ...g, feats: g.feats.map(x => x === f ? { ...f, wares: f.wares.map(y => y === w ? { ...w, q: w.q - 1 } : y) } : x) }, `buys ${w.name} from ${who} for ${coinWords(d.cp)}`);
       }
       if (d.act === 'sell') return name && f.trade !== 'inn' ? say(g, `sells ${name} to ${who} for ${coinWords(d.cp)}`) : g;
-      if (d.act === 'bed') return f.bed && d.cp === bedsAt(g, f) ? reduceRest(say(g, `pays ${who} ${coinWords(d.cp)} for a night's rest`), { ...op, k: 'g/rest', d: { kind: 'long' } }, ctx, { dm: a }) : g;
+      if (d.act === 'bed') return f.bed && rulesetOfTable(g).rest.KINDS.includes('long') && d.cp === bedsAt(g, f) ? reduceRest(say(g, `pays ${who} ${coinWords(d.cp)} for a night's rest`), { ...op, k: 'g/rest', d: { kind: 'long' } }, ctx, { dm: a }) : g;
       return g;
     }
     default: return undefined;

@@ -4,8 +4,9 @@
 import { TIMES } from '../map/scenetables.js';
 import { tell } from './events.js';
 import { isMonsterKey, isOut } from './encounter.js';
+import { rulesetOfTable } from '../rulesets/table.js';
 
-const H = 3600, DAY = 24 * H, MONTH = 29, DAWN = 6 * H, DUSK = 18 * H;
+const H = 3600, DAY = 24 * H, MONTH = 29;
 const FROM = [['night', 0], ['dawn', 5], ['morning', 7], ['noon', 11], ['afternoon', 14], ['evening', 18], ['night', 21]];
 const START = {dawn: 6, morning: 8, noon: 12, afternoon: 15, evening: 19, night: 22, moonless: 22};   // the hour a scene at that time begins, when nothing says more
 const mod = (a, b) => ((a % b) + b) % b;
@@ -15,12 +16,8 @@ const dark = (t, moon) => [0, 1, MONTH - 1].includes(mod(nightOf(t) - moon, MONT
 export function timeOf(c) { const s = mod(c.t, DAY), id = FROM.filter(([, h]) => h * H <= s).at(-1)[0]; return id === 'night' && dark(c.t, c.moon) ? 'moonless' : id; }
 /** Its number in the Time row. */
 export const timeNo = c => TIMES.findIndex(x => x.id === timeOf(c)) + 1;
-/** The clock after a rest. A long one begun in the evening or at night lasts at least until dawn. */
-export function after(c, kind) {
-  if (kind !== 'long') return {t: c.t + (kind === 'short' ? H : 0), moon: c.moon};
-  const s = mod(c.t, DAY), end = c.t + 8 * H, dawn = c.t - s + DAY + DAWN;
-  return {t: s >= DUSK ? Math.max(end, dawn) : end, moon: c.moon};
-}
+/** The clock after a rest: how long one takes is the rules' (5e's when none are passed). */
+export const after = (c, kind, R = rulesetOfTable(null).rest) => ({t: R.ends(c.t, kind), moon: c.moon});
 /** The clock set to a time by hand: the start, or the next time it is that late. */
 export function setTo(c, id) {
   if (c && timeOf(c) === id) return {t: c.t, moon: c.moon};
@@ -43,7 +40,7 @@ export function runClock(g, n, op) {
   let c = g.clock;
   if (n.rest !== g.rest) {
     if (g.rest && !taken(g.rest) && c.was !== undefined && (!n.rest || n.rest.id !== g.rest.id)) c = {t: c.was, moon: c.moon};   // offered, and nobody took it: no time went by
-    if (n.rest && (!g.rest || n.rest.id !== g.rest.id)) { const later = {...after(c, n.rest.kind), was: c.t}; return n.rest.kind === 'long' ? told({...n, clock: later}) : {...n, clock: later}; }
+    if (n.rest && (!g.rest || n.rest.id !== g.rest.id)) { const later = {...after(c, n.rest.kind, rulesetOfTable(n).rest), was: c.t}; return n.rest.kind === 'long' ? told({...n, clock: later}) : {...n, clock: later}; }
   }
   const a = g.enc, b = n.enc;
   if (a && b && a.phase === 'combat' && b.phase === 'combat' && b.round > a.round) c = {...c, t: c.t + 6 * (b.round - a.round)};

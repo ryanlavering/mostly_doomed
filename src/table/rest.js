@@ -5,19 +5,20 @@
 import { wakeRested } from './npc.js';
 import { tell } from './events.js';
 import { entriesOf, isMine } from './owners.js';
+import { rulesetOfTable } from '../rulesets/table.js';
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
 const entryOfCid = (g, cid) => Object.entries(g.cards || {}).find(([, c]) => !c.away && c.card && c.card.cid === cid);
 export const FX_MAX = 30;
-/** No rest helps the dead, or somebody still dying (run 11 friction 025: a long rest raised the dead). */
-const cannot = (g, cid) => { const x = (g.dying || {})['c:' + cid]; return x && x.st !== 'stable' ? x.st : ''; };
+/** Who cannot rest: the rules say (run 11 friction 025: a long rest raised the dead). */
+const cannot = (g, cid) => rulesetOfTable(g).rest.barred((g.dying || {})['c:' + cid]);
 
 export function reduceRest(g, op, ctx, h) {   // h: {dm}
-  const d = isObj(op.d) ? op.d : {}, a = op.a, isDM = a === h.dm;
+  const d = isObj(op.d) ? op.d : {}, a = op.a, isDM = a === h.dm, R = rulesetOfTable(g).rest;
   switch (op.k) {
     case 'g/rest': {   // the DM offers a short or long rest to everyone at the table; not in a fight
       if (!isDM) return g;
       if (d.stop === true) return g.rest ? {...g, rest: null, fx: (g.fx || []).filter(f => f.kind !== 'rest')} : g;
-      if (!['long', 'short'].includes(d.kind) || (g.enc && g.enc.phase !== 'free')) return g;
+      if (!R.KINDS.includes(d.kind) || (g.enc && g.enc.phase !== 'free')) return g;
       const rows = Object.values(g.cards || {}).filter(c => !c.away && c.card && c.card.cid).slice(0, FX_MAX).map(c => ({cid: String(c.card.cid).slice(0, 40), name: String(c.card.name || 'Character').slice(0, 40), st: cannot(g, c.card.cid) || 'ask'}));
       if (!rows.some(r => r.st === 'ask')) return g;
       const id = a + ':' + op.s, word = d.kind === 'long' ? 'long' : 'short';
@@ -30,13 +31,13 @@ export function reduceRest(g, op, ctx, h) {   // h: {dm}
       const en = entryOfCid(g, d.cid), mine = entriesOf(g, a).some(([, c]) => !c.away && c.card.cid === d.cid);
       if (!mine && !(isDM && en && en[1].seat)) return g;
       const o = {...(d.ok ? tell(g, `${row.name} takes a ${r.kind} rest.`, {k: 'rest', a: 'c:' + d.cid, w: `takes a ${r.kind} rest`}) : g), rest: {...r, rows: r.rows.map(x => x === row ? {...x, st: d.ok ? 'taken' : 'declined'} : x)}, fx: (g.fx || []).filter(f => !(f.kind === 'rest' && f.rid === r.id && f.key === 'c:' + d.cid))};
-      return d.ok && r.kind === 'long' ? wakeRested(o) : o;
+      return d.ok && R.wakes(r.kind) ? wakeRested(o) : o;
     }
     case 'g/resthd': {   // PD-373: one line for the table about Hit Dice spent on a short rest, from the device that holds the sheet (or the DM for a seat)
       const en = typeof d.cid === 'string' && entryOfCid(g, d.cid), n = d.n, hp = d.hp;
-      if (!en || !Number.isInteger(n) || n < 1 || n > 20 || !Number.isInteger(hp) || hp < 0 || hp > 999) return g;
+      if (!en || !R.diceOk(n, hp)) return g;
       if (!(isMine(g, a, en[1]) || (isDM && en[1].seat))) return g;
-      return tell(g, `${String(en[1].card.name || 'Character').slice(0, 40)} spends ${n} Hit ${n === 1 ? 'Die' : 'Dice'} and regains ${hp} HP.`, {k: 'heal', t: 'c:' + d.cid, n: hp, x: `${n} Hit ${n === 1 ? 'Die' : 'Dice'}`});
+      return tell(g, `${String(en[1].card.name || 'Character').slice(0, 40)} spends ${R.diceWords(n)} and regains ${hp} HP.`, {k: 'heal', t: 'c:' + d.cid, n: hp, x: R.diceWords(n)});
     }
     default: return undefined;
   }
