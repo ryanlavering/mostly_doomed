@@ -5,6 +5,7 @@ import { charCard } from './charcard.js';
 import { PACK_SRD51 } from '../pack-srd51.js';
 import { packBox } from './packbox.js';
 import { storyBox } from './storybox.js';
+import { connNote } from '../table/connsay.js';   // MD-23
 
 /** `api` (from the pane): {back(), flow, join(), lan: {needed, hint, get(), set(v)}}. Returns {el, menu, sync({table, drawer, on}), who(), newGame()}. */
 export function makeStart({ name, characters }) {
@@ -49,7 +50,7 @@ export function makeStart({ name, characters }) {
         const lan = el('input'); lan.type = 'text'; lan.value = api.lan.get(); lan.placeholder = api.lan.hint; lan.onchange = () => api.lan.set(lan.value.trim()); lan.setAttribute('aria-label', 'LAN address for invite links');
         const l = field('Address for invites', lan); l.append(el('small', '', `This page is on localhost. Other devices need your computer's LAN address, for example ${api.lan.hint}.`)); form.append(l);
       }
-      const send = button('gold', 'Next: invite friends'); send.type = 'submit'; form.append(send);
+      const send = button('gold', 'Next: invite friends'); send.type = 'submit'; form.append(connNote(), send);
       form.onsubmit = e => { e.preventDefault(); try { localStorage.setItem('game_table/name', nm.value.trim()); } catch {} go('friends', nm.value.trim()); };
       body.append(form); nm.focus();
     }

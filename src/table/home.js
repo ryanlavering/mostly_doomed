@@ -27,6 +27,9 @@ import { journalSheet, hasJournal } from './storypane.js';   // MD-33
 import { worldSheet, hasWorld, WORLD_CSS } from './worldpane.js';   // MD-30
 import { handEntry } from './hand.js';
 import { takeTile, several } from './phone.js';
+import { playerWaits } from './tostart.js';   // MD-23
+import { startState, startCard, bringBack, TOSTART_CSS } from './tostartpane.js';
+import { isSolo } from './party.js';
 
 /** The limits of section 8, held by tests/table-home.spec.mjs. */
 export const MAX_BUTTONS = 4, MAX_MENU = 8;
@@ -104,7 +107,10 @@ export function drawHome({ t, g, view, me, isDM, $, B, board, tools, shown, nowO
     $('b', {}, title), $('span', {}, hand ? $('em', { class: 'hwho', 'data-whose': hand.card.cid }, `${hand.card.name}'s view`) : null, hand ? ' · ' : null, $('span', { class: 'modebadge', title: g.enc ? 'An encounter is running: changes are live' : 'Designing the scene: players are not in a fight yet' }, now.mode), ' · ', $('span', { class: 'badge' }, sub))),
     takeButton({ t, g, me, isDM, $ }), now.corner, $('button', { type: 'button', class: 'hico', 'data-menubtn': '', 'aria-label': 'Menu', 'aria-expanded': String(sheetId() === 'menu' && !sheetFolded()), onclick: () => (sheetId() === 'menu' && !sheetFolded() ? homeSheets() : openSheet('menu')) }, '☰', asked.later.length ? $('i', { class: 'qbadge', 'aria-label': `${asked.later.length} waiting` }, String(asked.later.length)) : null));
   /* the map */
-  const empty = !m || !m.scroller ? $('p', { class: 'muted hempty' }, ...(m && m.empty ? m.empty : [isDM ? 'No map yet. Roll a scene, or build your own.' : 'The DM has not shared a map yet.'])) : null;
+  /* MD-23: what a game with friends needs before its first scene: in place of the empty map, or one line over the buttons once a map is up */
+  const first = startState({ t, g, view, isDM, solo: isSolo(t, view), canRoll: isDM && B.roll.length > 0 }), firstCard = startCard({ t, s: first, $, folds: !!g.map, acts: { invite: nowOpts.invite, roll: () => openSheet('roll') } }), waits = playerWaits({ g, me, isDM });
+  const empty = !m || !m.scroller ? (firstCard && !g.map ? $('div', { class: 'hempty' }, firstCard) : waits ? $('div', { class: 'hempty' }, $('p', { class: 'pwait', 'data-pwait': waits.id }, waits.text))
+    : $('p', { class: 'muted hempty' }, ...(m && m.empty ? m.empty : [isDM ? 'No map yet. Roll a scene, or build your own.' : 'The DM has not shared a map yet.']))) : null;
   put(ui.mapin, m && m.scroller ? m.scroller : empty);
   if (m && m.scroller) ui.map.setAttribute('data-board', ''); else ui.map.removeAttribute('data-board');
   put(ui.over, m && m.off);
@@ -135,6 +141,7 @@ export function drawHome({ t, g, view, me, isDM, $, B, board, tools, shown, nowO
   const wrapping = B.wrapOn && !g.halt && (stage === 'after' || stage === 'explore');   // PD-465
   if (wrapping) buttons = [b('Wrap up', () => openSheet('wrap'), { class: 'primary' }), b('Explore on', () => exploreOn(t, g, isDM)), ...buttons].slice(0, MAX_BUTTONS);
   else if (B.next && canRoll && !setup) buttons = [b('Next adventure', () => openSheet('roll'), { class: 'primary' }), ...buttons].slice(0, MAX_BUTTONS);
+  if (firstCard && !g.map && firstCard.classList.contains('tostart')) for (const x of buttons) x.classList.remove('primary');   // MD-23: the card's row has the one gold button
   let hint = $('div', { class: 'ahint' }, $('div', { class: 'ht' }, told || text, now.left ? $('small', {}, now.left) : null));
   if (aimed) buttons = aimed.filter(Boolean);
   if (sel) {
@@ -146,20 +153,20 @@ export function drawHome({ t, g, view, me, isDM, $, B, board, tools, shown, nowO
   const status = m && m.status, form = m && m.form, said = status && (m.said || !!status.querySelector('button'));
   if (ask) buttons = ask.status ? buttons.slice(0, MAX_BUTTONS - ask.node.querySelectorAll('button').length) : [];   // the question's answers stand where the buttons were
   const offered = !!offerOf(t), said2 = x => offered && x && (g.elog || []).includes(x.textContent.trim()), notes = B.over ? [] : now.notes.filter(x => !said2(x));   // PD-464: what the log line with Undo says is not said twice
-  const content = [ask ? questionBox($, ask, queue.length - 1, redraw) : hint, ...notes, ...(B.over ? [] : [...asked.notes, ...now.extras]), B.over || told || said2(status) ? null : status, form];
+  const content = [ask ? questionBox($, ask, queue.length - 1, redraw) : hint, ...notes, ...(B.over ? [] : [...asked.notes, ...now.extras]), B.over || told || said2(status) ? null : status, form, g.map && !B.over ? firstCard : null];
   put(ui.scroll, content); put(ui.btns, buttons);
-  const show = !!(buttons.length || ask || asked.notes.length || now.notes.length || said || form || setup || stage === 'explore' || g.halt);
+  const show = !!(buttons.length || ask || asked.notes.length || now.notes.length || said || form || setup || stage === 'explore' || g.halt || (g.map && firstCard));
   ui.act.dataset.stage = stage; ui.act.className = 'hact' + (show ? '' : ' off') + (now.mine ? ' mine' : '') + (ask ? ' need' : '') + (ask && !ask.stop && !ask.status ? ' low' : ''); ui.mid.classList.toggle('acting', show);
   if (ask && ui.asking !== ask.key) { ui.asking = ask.key; ui.scroll.scrollTop = 0; }
   ui.mid.classList.toggle('folded', foldable({ g, now, questions: queue }));
   ui.askKey = ask && !form ? ask.key : ''; ui.actBar.label(ask ? ask.text : ''); actSync();
   /* party */
   put(ui.party, partyRow({ g, me, $, names, add: nowOpts.flow ? !(g.enc && g.enc.phase !== 'free' && !g.enc.defeat) : setup && isDM, addLabel: nowOpts.flow ? 'Edit' : '', onTap: key => { if (takeTile(t, g, me, isDM, key)) return; if (row.sel === key) return openSheet('member', key); row.sel = key; showToken(t, key); redraw(); } }));
-  drawSheets({ t, g, view, me, isDM, $, B, now, m, tools, shown, asked, waiting: waiting && stops[0], nowOpts });
+  drawSheets({ t, g, view, me, isDM, $, B, now, m, tools, shown, asked, waiting: waiting && stops[0], nowOpts, first });
   return ui.home;
 }
 
-function drawSheets({ t, g, view, me, isDM, $, B, now, m, tools, shown, asked, waiting, nowOpts }) {
+function drawSheets({ t, g, view, me, isDM, $, B, now, m, tools, shown, asked, waiting, nowOpts, first }) {
   const cur = sheet(), id = cur ? cur.id : '';
   const area = m && m.area;
   const q = id === 'q' ? [...asked.queue, ...asked.later].find(x => x.key === cur.arg) : null;
@@ -169,6 +176,7 @@ function drawSheets({ t, g, view, me, isDM, $, B, now, m, tools, shown, asked, w
   const go = { edit: () => { homeSheets(); enterEdit(t); }, party: () => nowOpts.flow ? nowOpts.flow.editParty() : pushSheet('party'), newscene: () => nowOpts.flow.newScene(), newgame: () => { homeSheets(); nowOpts.newGame(); } };
   const entry = ([key, label, icon]) => $('button', { type: 'button', class: 'mi', 'data-go': key, onclick: go[key] || (() => pushSheet(key)) }, $('span', { class: 'ic', 'aria-hidden': 'true' }, icon), label);
   const menu = () => [...asked.later.map(x => $('button', { type: 'button', class: 'qwaiting', 'data-later': x.key, onclick: () => pushSheet('q', x.key) }, $('small', {}, 'Waiting for you'), x.text)), $('div', { class: 'menulist' }, ...(nowOpts.flow ? GAME_MENU : MENU).filter(allowed).slice(0, MAX_MENU).map(entry)),
+    ...(first && first.away ? [$('button', { type: 'button', class: 'mout', 'data-toneeds': '', onclick: () => { homeSheets(); bringBack(t); } }, 'What you need to start')] : []),   // MD-23: put away, and back
     ...(isDM && g.enc ? [$('button', { type: 'button', class: 'mout', 'data-tochain': '', onclick: () => pushSheet('chain') }, '☑ What follows')] : []),   // MD-35; not one of the eight
     ...(hasWorld(g) ? [$('button', { type: 'button', class: 'mout', 'data-toworld': '', onclick: () => pushSheet('world') }, '🧭 World map')] : []),   // MD-30
     ...(hasJournal(g) ? [$('button', { type: 'button', class: 'mout', 'data-tojournal': '', onclick: () => pushSheet('journal') }, '📜 Journal')] : []),   // MD-33
@@ -206,7 +214,7 @@ function drawSheets({ t, g, view, me, isDM, $, B, now, m, tools, shown, asked, w
 /** The table is not on screen (closed, left, or hidden): nothing stays open. */
 export function dropHome() { row.sel = ''; homeSheets(); }
 
-export const HOME_CSS = WORLD_CSS + QUESTION_CSS + FOLD_CSS + CHAIN_CSS + `
+export const HOME_CSS = WORLD_CSS + QUESTION_CSS + FOLD_CSS + CHAIN_CSS + TOSTART_CSS + `
 #tabledrawer:has([data-home]){padding:0;overflow:clip;display:flex;flex-direction:column}
 #tabledrawer:has([data-home])>.tdhead,#tabledrawer:has([data-home])>.lanbox,#tabledrawer:has([data-home])>.startmenu{display:none}
 #tabledrawer:has([data-home])>.gt{flex:1;min-height:0;display:block;overflow:clip;height:100%}
