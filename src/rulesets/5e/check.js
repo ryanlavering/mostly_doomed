@@ -1,5 +1,7 @@
 // D&D 5e's `check` (SRD 5.1) at the table: an attack against AC, a natural 20 or 1, critical damage, saves and checks against a DC. Pure, no imports (src/rulesets/table.js hands it to the game).
 
+/** A natural 20 on an attack is a critical hit; the target's armour class (and cover) decides a hit. */
+export const crits = true, armour = true;
 /** A critical hit rolls the damage dice twice; the bonus counts once. */
 export const critDice = expr => String(expr || '').replace(/^\s*(\d+)d/, (_, n) => `${2 * n}d`);
 export const natural = n => ({ nat20: n === 20, nat1: n === 1 });

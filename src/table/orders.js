@@ -1,6 +1,7 @@
 /* MD-59 (owner, 2026-12-24): a word to the party while the bots play it: target this foe, stand, flee, explore over here, leave this way. An order changes what the bots want, not what they may do; whoever is dying still comes first.
    g.orders = null | {foe?: key, will?: 'stand' | 'flee', go?: {k: 'pin' | 'way', x, y, dir?}, rd, at: the map's name, deaf: {foe, will, go: [keys who go their own way this time]}}. Pure (no DOM, no dice: the device that gives the order rolls who listens). */
 import { isMonsterKey, isOut, captives } from './encounter.js';
+import { distOf } from './range.js';
 import { startFlight, holdFast, nameOf, wayWords, names } from './flight.js';
 import { tell } from './events.js';
 import { houseRule } from './allow.js';
@@ -76,7 +77,7 @@ export function pinPlan(g, keys, meFor, pin, shut = new Set()) {
     const pos = g.pos[key], sz = pos.sz || 1, oth = [...Object.entries(g.pos).filter(([k]) => k !== key).map(([k, p]) => ({ ...p, hostile: isMonsterKey(k) && !isOut(g, k) })), ...captives(g), ...ends];
     for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
       const c = { x: goal.x + dx, y: goal.y + dy }; if (!reach.has(c.y * w + c.x) || c.x < 0 || c.x >= w) continue; if (c.x === pos.x && c.y === pos.y) break;
-      const p = findPath(open, pos, c, oth, diag); if (!p || !p.path.length) continue;
+      const p = findPath(open, pos, c, oth, diag, 0, undefined, distOf(g)); if (!p || !p.path.length) continue;
       const k = p.path.findIndex(s => 'DL'.includes(cells[s.y * w + s.x])); if (k === 0) { const q = p.path[0]; if (!steps.some(s => s.door)) steps.push({ key, door: { x: q.x, y: q.y, act: cells[q.y * w + q.x] === 'D' ? 'open' : 'unlock' } }); break; }
       const path = upTo(k < 0 ? p.path : p.path.slice(0, k), Math.max(1, Math.floor(((meFor(key) || {}).speed ?? 30) / 5)), oth, sz); if (path.length) { const e = path.at(-1); ends.push({ x: e.x, y: e.y, sz }); steps.push({ key, path }); break; }
     }

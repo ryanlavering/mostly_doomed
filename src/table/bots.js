@@ -5,7 +5,7 @@
 import { spellTargets } from './spells.js';
 import { spellsOn } from './boons.js';
 import { findPath } from '../map/path.js';
-import { gap, clear, rangeOf, whyNot } from './range.js';
+import { gap, clear, rangeOf, whyNot, distOf } from './range.js';
 import { wayOut } from './flee.js';
 import { gripWhy, flankedBy } from './conds.js';
 import { houseRule } from './allow.js';
@@ -20,7 +20,7 @@ export function alliesOf(g, key) { return Object.keys(g.pos).filter(k => k !== k
 /** Friends who can still be saved: hurt ones on their feet and the fallen who are not dead (run 8 friction 008: healers ignored the dying). */
 export const patientsOf = (g, key) => Object.keys(g.pos).filter(k => k !== key && isMonsterKey(k) === isMonsterKey(key) && (live(g)(k) || (k[0] === 'c' && g.dying && g.dying[k] && g.dying[k].st !== 'dead') || (k[0] === 'n' && (g.npcs || {})[k])));
 const fraction = (g, k, hp) => !live(g)(k) ? 0 : (hp && hp[k]) ?? 1;
-const nearest = (g, key, list) => list.map(k => ({k, d: gap(g.pos[key], g.pos[k])})).sort((a, b) => a.d - b.d || (a.k < b.k ? -1 : 1))[0] || null;
+const nearest = (g, key, list) => list.map(k => ({k, d: gap(g.pos[key], g.pos[k], distOf(g))})).sort((a, b) => a.d - b.d || (a.k < b.k ? -1 : 1))[0] || null;
 export const others = (g, key) => Object.entries(g.pos).filter(([k]) => k !== key).map(([k, p]) => ({...p, hostile: isMonsterKey(k) !== isMonsterKey(key) && !isOut(g, k)})).concat(captives(g));
 
 /** The cells within `reach` feet of the target's edge, nearest first by path cost: where a mover wants to end. */
@@ -29,23 +29,23 @@ export function approach(g, key, target, reach, budgetFt, diag) {
   const r = Math.max(1, Math.round(reach / 5));
   const spots = [];
   for (let y = t.y - r - (me.sz || 1) + 1; y <= t.y + (t.sz || 1) + r - 1; y++) for (let x = t.x - r - (me.sz || 1) + 1; x <= t.x + (t.sz || 1) + r - 1; x++) {
-    const c = {x, y, sz: me.sz}; if (gap(c, t) <= reach && clear(g.map, c, t)) spots.push(c);
+    const c = {x, y, sz: me.sz}; if (gap(c, t, distOf(g)) <= reach && clear(g.map, c, t, distOf(g))) spots.push(c);
   }
   spots.sort((a, b) => cheb(a, me) - cheb(b, me));
   let tries = 0;
-  for (const c of spots) { if (best.length && cheb(c, me) >= Math.min(...best.map(p => p.ft)) || ++tries > 80) break; const p = findPath(g.map, me, c, oth, diag); if (p) best.push(p); }   // nearest spots first; no spot farther off than the best path can beat it
+  for (const c of spots) { if (best.length && cheb(c, me) >= Math.min(...best.map(p => p.ft)) || ++tries > 80) break; const p = findPath(g.map, me, c, oth, diag, 0, undefined, distOf(g)); if (p) best.push(p); }   // nearest spots first; no spot farther off than the best path can beat it
   best.sort((a, b) => a.ft - b.ft);
   return best[0] || null;
 }
 /** MD-14: with the house rule on, the shortest walk to where a friend and this one have a foe between them, or null: none, or it flanks already. It leaves nobody's side on the way, so no foe gets a free swing for it. */
 function flankWay(g, key, foes, at, budgetFt, diag) {
   if (houseRule(g, 'flank') !== 'adv' || !at || at.ranged || foes.some(k => flankedBy(g, key, k, at))) return null;
-  const me = g.pos[key], sz = me.sz || 1, oth = others(g, key), beside = c => foes.filter(k => gap({ ...c, sz }, g.pos[k]) <= 5); let best = null;
+  const me = g.pos[key], sz = me.sz || 1, oth = others(g, key), beside = c => foes.filter(k => gap({ ...c, sz }, g.pos[k], distOf(g)) <= 5); let best = null;
   for (const f of foes) {
-    const t = g.pos[f]; if (gap(me, t) > budgetFt + 5) continue;
+    const t = g.pos[f]; if (gap(me, t, distOf(g)) > budgetFt + 5) continue;
     for (let y = t.y - sz; y <= t.y + (t.sz || 1); y++) for (let x = t.x - sz; x <= t.x + (t.sz || 1); x++) {
-      const c = { x, y, sz }; if (gap(c, t) > 5 || !clear(g.map, c, t) || !flankedBy({ ...g, pos: { ...g.pos, [key]: { ...me, x, y } } }, key, f, at)) continue;
-      const p = findPath(g.map, me, c, oth, diag); if (!p || !p.path.length || p.ft > budgetFt || (best && best.ft <= p.ft)) continue;
+      const c = { x, y, sz }; if (gap(c, t, distOf(g)) > 5 || !clear(g.map, c, t, distOf(g)) || !flankedBy({ ...g, pos: { ...g.pos, [key]: { ...me, x, y } } }, key, f, at)) continue;
+      const p = findPath(g.map, me, c, oth, diag, 0, undefined, distOf(g)); if (!p || !p.path.length || p.ft > budgetFt || (best && best.ft <= p.ft)) continue;
       if ([me, ...p.path].every((q, i, all) => !all[i + 1] || beside(q).every(k => beside(all[i + 1]).includes(k)))) best = p;
     }
   }
@@ -55,7 +55,7 @@ function flankWay(g, key, foes, at, budgetFt, diag) {
 export function trim(g, key, p, budgetFt, diag) {
   const me = g.pos[key], oth = others(g, key);
   let best = [];
-  for (let n = 1; n <= p.path.length; n++) { const sub = findPath(g.map, me, p.path[n - 1], oth, diag); if (!sub) continue; if (sub.ft > budgetFt) break; best = p.path.slice(0, n); }   // a cell someone lies or stands in is walked through, never stopped on
+  for (let n = 1; n <= p.path.length; n++) { const sub = findPath(g.map, me, p.path[n - 1], oth, diag, 0, undefined, distOf(g)); if (!sub) continue; if (sub.ft > budgetFt) break; best = p.path.slice(0, n); }   // a cell someone lies or stands in is walked through, never stopped on
   return best;
 }
 /** The farthest reachable cell from the foes within budget (a retreat). */
@@ -64,9 +64,9 @@ function away(g, key, foes, budgetFt, diag) {
   const r = Math.max(1, Math.floor(budgetFt / 5));
   for (let y = me.y - r; y <= me.y + r; y++) for (let x = me.x - r; x <= me.x + r; x++) {
     if (x < 0 || y < 0 || x >= g.map.w || y >= g.map.h || (x === me.x && y === me.y)) continue;
-    const dist = Math.min(...foes.map(f => gap({x, y, sz: me.sz}, g.pos[f])));
+    const dist = Math.min(...foes.map(f => gap({x, y, sz: me.sz}, g.pos[f], distOf(g))));
     if (best && dist <= bd) continue;
-    const p = findPath(g.map, me, {x, y}, oth, diag);
+    const p = findPath(g.map, me, {x, y}, oth, diag, 0, undefined, distOf(g));
     if (p && p.ft <= budgetFt) { best = p; bd = dist; }
   }
   return best;
@@ -82,8 +82,8 @@ function turnPlan(g, me, opts) {
   const foes = foesOf(g, key), role = me.role || 'melee', hurt = !me.formed && key[0] !== 'n' && me.hp <= Math.ceil(me.maxHp / 4);   // a rescued captive told to fight stands, however hurt: the DM decides when they run (run 13 friction 019)
   if (!foes.length) return [{t: 'endturn'}];
   if (me.flee) {   // a rescued captive who does not fight: away from every foe, by Disengage when one is next to it, else at a dash
-    const close = Math.min(...foes.map(f => gap(pos, g.pos[f]))) <= 5, sp = me.speed ?? 30, pals = alliesOf(g, key).filter(k => k[0] === 'c').map(k => g.pos[k]);
-    const out = pull => wayOut(g.map, pos, foes.map(f => g.pos[f]), others(g, key), pals.length ? pals : null, pull), near = out(2), w = near || !close || !pals.length ? near : out(0.5), path = w && w !== 'safe' ? trim(g, key, w, close ? sp : sp * 2, diag) : [];
+    const close = Math.min(...foes.map(f => gap(pos, g.pos[f], distOf(g)))) <= 5, sp = me.speed ?? 30, pals = alliesOf(g, key).filter(k => k[0] === 'c').map(k => g.pos[k]);
+    const out = pull => wayOut(g.map, pos, foes.map(f => g.pos[f]), others(g, key), pals.length ? pals : null, pull, distOf(g)), near = out(2), w = near || !close || !pals.length ? near : out(0.5), path = w && w !== 'safe' ? trim(g, key, w, close ? sp : sp * 2, diag) : [];
     return path.length ? [{t: close ? 'disengage' : 'dash'}, {t: 'move', path}, {t: 'endturn'}] : close ? [{t: 'dodge'}, {t: 'endturn'}] : [{t: 'endturn'}];   // a foe at their side counts for more than staying close to the party (run 16, 030); cornered, they dodge (027)
   }
   const sortA = list => [...list].sort((a, b) => role === 'ranged' ? rangeOf(b) - rangeOf(a) : (!!a.ranged - !!b.ranged) || (b.reach || 5) - (a.reach || 5));
@@ -99,19 +99,19 @@ function turnPlan(g, me, opts) {
   let dashed = false, speed = me.speed ?? 30, here = {...pos}, state = g;
   const move = (p, ft) => { const path = trim(state, key, p, ft, diag); if (!path.length) return 0; steps.push({t: 'move', path}); const last = path[path.length - 1]; here = {...here, x: last.x, y: last.y}; state = {...state, pos: {...state.pos, [key]: here}}; return p.ft; };
   const near = () => nearest(state, key, foesOf(state, key));
-  const option = (from = here, far = false) => { if (aimed && !far) for (const at of atks) if (!(some.length && dud(aimed, at)) && !gripWhy(g, key, aimed, at) && !whyNot(g.map, from, state.pos[aimed], at)) return {t: 'attack', target: aimed, attack: at.key}; const fs = foesOf(state, key).map(k => ({k, d: gap(from, state.pos[k]), fl: flankedBy({...state, pos: {...state.pos, [key]: from}}, key, k, atk) ? 0 : 1})).sort((a, b) => a.d - b.d || a.fl - b.fl || (a.k < b.k ? -1 : 1)); for (const at of atks) for (const f of fs) if (!(some.length && dud(f.k, at)) && !gripWhy(g, key, f.k, at) && !whyNot(g.map, from, state.pos[f.k], at, far && at.ranged)) return {t: 'attack', target: f.k, attack: at.key}; return null; };   // in range and in sight
+  const option = (from = here, far = false) => { if (aimed && !far) for (const at of atks) if (!(some.length && dud(aimed, at)) && !gripWhy(g, key, aimed, at) && !whyNot(g.map, from, state.pos[aimed], at, false, distOf(g))) return {t: 'attack', target: aimed, attack: at.key}; const fs = foesOf(state, key).map(k => ({k, d: gap(from, state.pos[k], distOf(g)), fl: flankedBy({...state, pos: {...state.pos, [key]: from}}, key, k, atk) ? 0 : 1})).sort((a, b) => a.d - b.d || a.fl - b.fl || (a.k < b.k ? -1 : 1)); for (const at of atks) for (const f of fs) if (!(some.length && dud(f.k, at)) && !gripWhy(g, key, f.k, at) && !whyNot(g.map, from, state.pos[f.k], at, far && at.ranged, distOf(g))) return {t: 'attack', target: f.k, attack: at.key}; return null; };   // in range and in sight
   const aimed = opts.focus && foes.includes(opts.focus) ? opts.focus : '';   // MD-59: the foe the party was told to go for
   const strike = () => { const o = option() || option(here, true); if (!o) return false; steps.push(o); return true; };
 
   let worded = false;   // a spell cast as a bonus action leaves only a cantrip for the action (SRD), so no Cure Wounds after Healing Word (run 7, verdict 014)
   const woundedAlly = patientsOf(state, key).map(k => ({k, f: fraction(state, k, opts.hp)})).filter(x => x.f <= 0.35).sort((x, y) => x.f - y.f)[0];
   // 0. Healing Word is a bonus action at range: spend it on a badly hurt ally before anything else, the action stays free.
-  if (woundedAlly && me.word && gap(here, state.pos[woundedAlly.k]) <= (me.word.range || 60) && clear(g.map, here, state.pos[woundedAlly.k])) { steps.push({t: 'word', target: woundedAlly.k}); worded = true; }
+  if (woundedAlly && me.word && gap(here, state.pos[woundedAlly.k], distOf(g)) <= (me.word.range || 60) && clear(g.map, here, state.pos[woundedAlly.k], distOf(g))) { steps.push({t: 'word', target: woundedAlly.k}); worded = true; }
   // 0b. MD-28: what the class can do. One of them takes the bonus action.
   const power = kind => (me.powers || []).find(p => p.kind === kind && !powerWhy(g, key, p)), quick = p => { if (!p || worded) return false; const nf = nearest(g, key, foes);
     if (p.kind === 'rage') { if (hurt || !nf || nf.d > (me.speed ?? 30) + 5) return false; steps.push({t: 'power', power: p.id}); return true; }
     if (p.kind === 'heal') { if (me.hp > me.maxHp / 2) return false; steps.push({t: 'power', power: p.id}); return true; }
-    const to = powerTargets(g, key, p).filter(x => (g.npcs || {})[x.k] ? g.npcs[x.k].mode === 'fight' : true).map(x => ({k: x.k, d: Math.min(...foes.map(f => gap(g.pos[x.k], g.pos[f])))})).sort((a, b) => a.d - b.d || (a.k < b.k ? -1 : 1))[0];   // whoever is nearest to the foes
+    const to = powerTargets(g, key, p).filter(x => (g.npcs || {})[x.k] ? g.npcs[x.k].mode === 'fight' : true).map(x => ({k: x.k, d: Math.min(...foes.map(f => gap(g.pos[x.k], g.pos[f], distOf(g))))})).sort((a, b) => a.d - b.d || (a.k < b.k ? -1 : 1))[0];   // whoever is nearest to the foes
     if (!to) return false; steps.push({t: 'power', power: p.id, target: to.k}); return true; };
   quick(power('rage')) || quick(power('heal')) || quick(power('die'));
   // MD-52: Wild Shape with a fight close at hand and better numbers in the beast (botrun.js). Not with a friend to patch up: a beast casts nothing. It takes the action; the walk is the beast's.
@@ -127,19 +127,19 @@ function turnPlan(g, me, opts) {
   if (shine) { steps.push(shine[shine.length - 2]); const f = nearest(g, key, foes); if (f.d > 5) { const p = approach(state, key, f.k, 5, speed, diag); if (p) move(p, speed); } return [...steps, {t: 'endturn'}]; }
   const touch = power('touch'); if (touch && hurt) return [...steps, {t: 'power', power: touch.id, target: key}, {t: 'endturn'}];
   if (touch && woundedAlly) {
-    if (gap(here, state.pos[woundedAlly.k]) > 5) { const p = approach(state, key, woundedAlly.k, 5, speed, diag); if (p && p.ft <= speed) move(p, speed); }
-    if (gap(here, state.pos[woundedAlly.k]) <= 5) return [...steps, {t: 'power', power: touch.id, target: woundedAlly.k}, {t: 'endturn'}];
+    if (gap(here, state.pos[woundedAlly.k], distOf(g)) > 5) { const p = approach(state, key, woundedAlly.k, 5, speed, diag); if (p && p.ft <= speed) move(p, speed); }
+    if (gap(here, state.pos[woundedAlly.k], distOf(g)) <= 5) return [...steps, {t: 'power', power: touch.id, target: woundedAlly.k}, {t: 'endturn'}];
   }
   // 1. Badly hurt and not a lone last stand: break away (disengage, then run); a support with a heal tries that first.
   if (hurt && opts.retreat !== false) {
     if (role === 'support' && me.heal && !worded && (nearest(state, key, foes) || {d: 99}).d > 5) {   // a healer nobody stands next to stays and heals whoever is lowest (a fallen ally, or itself), instead of running
       const f = k => k === key ? me.hp / me.maxHp : isOut(state, k) ? 0 : (opts.hp && opts.hp[k]) ?? 1;
       const pick = [key, ...Object.keys(state.pos).filter(k => k !== key && isMonsterKey(k) === isMonsterKey(key) && !(state.dying && state.dying[k] && state.dying[k].st === 'dead'))]
-        .filter(k => state.pos[k] && f(k) <= 0.35 && gap(here, state.pos[k]) <= me.heal.range).sort((a, b) => f(a) - f(b))[0];
+        .filter(k => state.pos[k] && f(k) <= 0.35 && gap(here, state.pos[k], distOf(g)) <= me.heal.range).sort((a, b) => f(a) - f(b))[0];
       if (pick) return [...steps, {t: 'heal', target: pick, heal: me.heal.key}, {t: 'endturn'}];
     }
     // PD-366: toward a way out at full speed: Disengage when a foe is next to us, else Dash. Out of everyone's reach it waits; cornered, it fights on below.
-    const w = wayOut(state.map, here, foes.map(k => state.pos[k]), others(state, key));
+    const w = wayOut(state.map, here, foes.map(k => state.pos[k]), others(state, key), null, 2, distOf(g));
     if (w === 'safe') return [...steps, {t: 'endturn'}];
     if (w) {
       const nr = near(), close = nr && nr.d <= 5, budget = close || w.ft <= speed ? speed : speed * 2, n = steps.length;
@@ -152,20 +152,20 @@ function turnPlan(g, me, opts) {
   if (role === 'support' && me.heal && !worded) {
     const wounded = patientsOf(state, key).map(k => ({k, f: fraction(state, k, opts.hp)})).filter(a => a.f <= 0.5).sort((a, b) => a.f - b.f)[0];
     if (wounded) {
-      const gapNow = gap(here, state.pos[wounded.k]);
+      const gapNow = gap(here, state.pos[wounded.k], distOf(g));
       if (gapNow > me.heal.range) { const p = approach(state, key, wounded.k, me.heal.range, speed, diag); if (p) move(p, speed); }
-      if (gap(here, state.pos[wounded.k]) <= me.heal.range) { steps.push({t: 'heal', target: wounded.k, heal: me.heal.key}); return [...steps, {t: 'endturn'}]; }
+      if (gap(here, state.pos[wounded.k], distOf(g)) <= me.heal.range) { steps.push({t: 'heal', target: wounded.k, heal: me.heal.key}); return [...steps, {t: 'endturn'}]; }
     }
   }
   // 2a. MD-50: Bless early in a fight, on whoever stands nearest to the foes.
   if (me.boon && !worded && !hurt && g.enc && g.enc.round <= 2 && !((g.enc.acts || {})[key] || {}).action) {
-    const on = spellTargets(state, key, me.boon).filter(x => !spellsOn(g, x.k).bless && !((g.npcs || {})[x.k] && g.npcs[x.k].mode !== 'fight')).map(x => ({k: x.k, d: Math.min(...foes.map(f => gap(state.pos[x.k], g.pos[f])))})).sort((a, b) => a.d - b.d || (a.k < b.k ? -1 : 1)).slice(0, me.boon.many).map(x => x.k);
+    const on = spellTargets(state, key, me.boon).filter(x => !spellsOn(g, x.k).bless && !((g.npcs || {})[x.k] && g.npcs[x.k].mode !== 'fight')).map(x => ({k: x.k, d: Math.min(...foes.map(f => gap(state.pos[x.k], g.pos[f], distOf(g))))})).sort((a, b) => a.d - b.d || (a.k < b.k ? -1 : 1)).slice(0, me.boon.many).map(x => x.k);
     if (on.length > 1) return [...steps, {t: 'boon', spell: me.boon, on}, {t: 'endturn'}];
   }
   // 2b. A healing potion in the pack goes to a badly hurt ally next to us (or one we can walk up to), unless we are in trouble ourselves.
   if (me.potion && woundedAlly && !hurt) {
-    if (gap(here, state.pos[woundedAlly.k]) > 5) { const p = approach(state, key, woundedAlly.k, 5, speed, diag); if (p) move(p, speed); }
-    if (gap(here, state.pos[woundedAlly.k]) <= 5) { steps.push({t: 'give', target: woundedAlly.k}); return [...steps, {t: 'endturn'}]; }
+    if (gap(here, state.pos[woundedAlly.k], distOf(g)) > 5) { const p = approach(state, key, woundedAlly.k, 5, speed, diag); if (p) move(p, speed); }
+    if (gap(here, state.pos[woundedAlly.k], distOf(g)) <= 5) { steps.push({t: 'give', target: woundedAlly.k}); return [...steps, {t: 'endturn'}]; }
   }
   const n0 = near();
   if (hands.length && !freeUsed && !held.length) {   // 2c. Empty hands: draw before anything else (the free interaction)
@@ -187,9 +187,9 @@ function turnPlan(g, me, opts) {
   }
   // 4. Close the distance: walk, and dash when a normal move would not arrive.
   const beside = near(), walk = aimed && atk && approach(state, key, aimed, rangeOf(atk.thrown ? {reach: atk.reach} : atk), speed, diag), told = !!walk && (!beside || beside.d > 5 || walk.ft <= speed);   // MD-59: to the one they were told to go for; not past somebody at their side when it is too far for this turn
-  const n1 = told ? {k: aimed, d: gap(here, state.pos[aimed])} : beside, side = n1 && flankWay(state, key, foesOf(state, key).filter(k => !told || k === aimed).filter(k => !(some.length && dud(k, atk || {}))), atk, speed, diag);
+  const n1 = told ? {k: aimed, d: gap(here, state.pos[aimed], distOf(g))} : beside, side = n1 && flankWay(state, key, foesOf(state, key).filter(k => !told || k === aimed).filter(k => !(some.length && dud(k, atk || {}))), atk, speed, diag);
   if (side) move(side, speed);
-  else if (n1 && atk && whyNot(g.map, here, state.pos[n1.k], atk)) {
+  else if (n1 && atk && whyNot(g.map, here, state.pos[n1.k], atk, false, distOf(g))) {
     const p = approach(state, key, n1.k, rangeOf(atk.thrown ? {reach: atk.reach} : atk), speed, diag);
     if (p) {
       if (p.ft > speed) { const cut = trim(state, key, p, speed, diag), end = cut.length ? {...here, ...cut[cut.length - 1]} : here; if (!option(end) && p.ft <= speed * 2) { const b = fast('dash'); steps.push({t: 'dash', ...(b || {})}); speed *= 2; dashed = !b; } }   // a javelin thrown on the way beats a dash
@@ -197,7 +197,7 @@ function turnPlan(g, me, opts) {
     }
   }
   // MD-52: Patient Defense. With several foes at its side a monk would rather be hard to hit than strike once more: hurt, or three of them.
-  const beset = () => { const n = foesOf(state, key).filter(k => gap(here, state.pos[k]) <= 5).length; return n >= 3 || (n === 2 && me.hp <= me.maxHp / 2); };
+  const beset = () => { const n = foesOf(state, key).filter(k => gap(here, state.pos[k], distOf(g)) <= 5).length; return n >= 3 || (n === 2 && me.hp <= me.maxHp / 2); };
   const struck = !dashed && strike(), guard = beset() && fast('dodge'); if (guard) steps.push({t: 'dodge', ...guard});
   if (struck) { if (me.twin && atk && !atk.ranged && !steps.some(s => s.bonus)) steps.push({t: (me.powers || []).some(p => p.kind === 'flurry' && p.left > 0) ? 'flurry' : 'second'}); const more = (me.powers || []).find(p => p.kind === 'again' && p.left > 0); if (more && !((g.enc && g.enc.acts && g.enc.acts[key]) || {}).surged && (foes.length > 1 || me.hp <= me.maxHp / 2)) steps.push({t: 'power', power: more.id}); }   // Dash was the action
   return [...steps, {t: 'endturn'}];
@@ -206,6 +206,6 @@ function turnPlan(g, me, opts) {
 /** Free-movement phase (no tracked turns): a bot queues one step toward the nearest hidden or visible point of interest `goal` ({x, y}), if any. */
 export function wander(g, key, goal, diag = '555') {
   const me = g.pos[key]; if (!me || !goal || !g.map) return null;
-  const p = findPath(g.map, me, goal, others(g, key), diag);
+  const p = findPath(g.map, me, goal, others(g, key), diag, 0, undefined, distOf(g));
   return p ? p.path.slice(0, 6) : null;
 }

@@ -1,0 +1,14 @@
+// The made-up `toy` set's `down` (?debug only): at 0 HP a creature is simply out. No saves, nothing more happens to it, and it stays out until somebody heals it. Pure, no imports.
+// The table keeps its shape {s, f, st, due}: 'stable' is its word for somebody who lies there and rolls nothing.
+
+export const fallen = dead => ({ s: 0, f: 0, st: dead ? 'dead' : 'stable', due: false });
+export const fallWords = dead => dead ? 'killed outright' : 'out of the fight';
+export const getsUp = () => false;
+export const deathSave = x => x;
+export const hurtDown = x => x;
+export const blowAtZero = () => ({ n: 0, dead: false });
+export const massive = () => false;
+export const stable = x => ({ ...x, st: 'stable', due: false });
+export const savesNow = () => false;
+export const tends = () => false;
+export const tallyWords = () => '';

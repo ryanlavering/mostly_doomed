@@ -6,7 +6,7 @@
    Given (PD-417: the DM allows something and grants advantage): on its next attack, until the end of its next turn.
    What a spell that hit leaves behind (PD-418), {by: the caster, r: the round}: slow (Ray of Frost, 10 ft less) and chill (Chill Touch, no healing) until the caster's next turn starts, lit (Guiding Bolt) for the next attack on it, or until the caster's next turn ends. Shocking Grasp spends the target's reaction (g.reacted), which its own next turn gives back.
    Ops: g/rider (a spell attack hit), g/stance (the action), g/struck (an attack was made: a hiding place and a Help are used up), g/ready (use the readied attack, or let this one pass). */
-import { gap, clear } from './range.js';
+import { gap, clear, distOf } from './range.js';
 import { marksOn, namesOn, holds } from './conds.js';
 import { deadTag } from './dead.js';
 import { tell } from './events.js';
@@ -26,9 +26,9 @@ export const stanceOf = (g, k) => (g.enc && g.enc.phase === 'combat' && !out(g, 
 const put = (g, k, v) => ({...g, enc: {...g.enc, stance: v && Object.keys(v).length ? {...g.enc.stance, [k]: v} : without(g.enc.stance, k)}});
 const foes = (g, k) => Object.keys(g.pos).filter(o => monster(o) !== monster(k) && !out(g, o));
 /** The foes with a clear line to this creature: nobody hides from them. */
-export const watchers = (g, k) => g.map && g.pos[k] ? foes(g, k).filter(o => clear(g.map, g.pos[o], g.pos[k])) : [];
+export const watchers = (g, k) => g.map && g.pos[k] ? foes(g, k).filter(o => clear(g.map, g.pos[o], g.pos[k], distOf(g))) : [];
 /** The foes right next to this creature: the ones it can Help an ally against. */
-export const beside = (g, k) => g.pos[k] ? foes(g, k).filter(o => gap(g.pos[k], g.pos[o]) <= 5) : [];
+export const beside = (g, k) => g.pos[k] ? foes(g, k).filter(o => gap(g.pos[k], g.pos[o], distOf(g)) <= 5) : [];
 /** The conditions everybody can see on a creature, in lower case: from the character's sheet and from the tracker (PD-421). */
 export const condsIn = (g, k) => { const c = k[0] === 'c' ? Object.values(g.cards || {}).find(q => q.card && q.card.cid === k.slice(2)) : null, r = ((g.proj && g.proj.rows) || []).find(x => x.name === (c ? c.card.name : k.slice(2))); return [...((c && c.card.conds) || []), ...((r && r.conds) || []), ...(out(g, k) ? [] : namesOn(g, k))].map(x => String(x).toLowerCase()); };
 /** Prone by the sheet: the table cannot take that off, so nobody stands up by moving; "Stand up" does it. */
@@ -42,7 +42,7 @@ const cardOf = (g, k) => ((Object.values(g.cards || {}).find(c => k[0] === 'c' &
 export const tired = (g, k) => cardOf(g, k).exh || 0;
 export const halfSpeed = (g, k) => rulesetOfTable(g).conditions.standFt(cardOf(g, k).speed, tired(g, k));
 /** Awake again after 0 HP: still on the ground, in a fight. */
-export const lieProne = (g, k) => g.enc && g.enc.phase === 'combat' && g.pos[k] && !out(g, k) ? put(g, k, {...stanceOf(g, k), prone: true}) : g;
+export const lieProne = (g, k) => rulesetOfTable(g).conditions.LIST.includes('prone') && g.enc && g.enc.phase === 'combat' && g.pos[k] && !out(g, k) ? put(g, k, {...stanceOf(g, k), prone: true}) : g;
 /** On its feet; the caller charges the movement. */
 export const standUp = (g, k) => stanceOf(g, k).prone ? put(g, k, without(stanceOf(g, k), 'prone')) : g;
 /** The spells that do more than damage when they hit, by the name of the attack. */
@@ -84,7 +84,7 @@ export function edges(g, key, target, why = '') {
   if (hidden) adv.push('unseen');
   if (me.given) adv.push('the DM grants it');
   if (it.lit) adv.push(`${nameOf(g, target)} glimmers from Guiding Bolt`);
-  const C = rulesetOfTable(g).conditions, near = g.pos[key] && g.pos[target] ? gap(g.pos[key], g.pos[target]) <= 5 : null;
+  const C = rulesetOfTable(g).conditions, near = g.pos[key] && g.pos[target] ? gap(g.pos[key], g.pos[target], distOf(g)) <= 5 : null;
   if (target[0] === 'c' && g.dying && g.dying[target]) { const x = C.dyingEdges(nameOf(g, target), near === false); adv.push(...x.adv); dis.push(...x.dis); }
   if (rulesetOfTable(g).turn.dodgeHinders(it.dodge, hidden)) dis.push(`${nameOf(g, target)} is dodging`);   // dodging helps only against an attacker the target can see
   const mine = condsIn(g, key), its = condsIn(g, target);   // PD-421: what the sheet or the tracker says counts too
@@ -106,7 +106,7 @@ export function stanceWords(g, k) {
   return [s.prone && 'prone', ...(s.conds ? namesOn(g, k) : []), s.dodge && 'dodging', s.hide !== undefined && 'hidden', s.help && `helping against ${nameOf(g, s.help)}`, s.ready && 'attack readied', s.mocked && 'mocked', s.given && 'advantage on the next attack', s.slow && 'slowed', s.lit && 'glimmering', s.chill && 'no healing', b.rage && 'raging', b.form && `in ${b.form.name} form`, b.die && `inspired (d${b.die.n})`, ...boonWords(g, k)].filter(Boolean);
 }
 /** Someone with a readied attack who could use it on `mover` where it stands now. The monster's turn waits a little for them. */
-export const readyFor = (g, mover, reacted) => Object.keys((g.enc && g.enc.stance) || {}).find(k => { const r = stanceOf(g, k).ready; return r && !r.hush && !reacted(k) && monster(k) !== monster(mover) && g.pos[k] && g.pos[mover] && gap(g.pos[k], g.pos[mover]) <= r.ft && clear(g.map, g.pos[k], g.pos[mover]); }) || null;
+export const readyFor = (g, mover, reacted) => Object.keys((g.enc && g.enc.stance) || {}).find(k => { const r = stanceOf(g, k).ready; return r && !r.hush && !reacted(k) && monster(k) !== monster(mover) && g.pos[k] && g.pos[mover] && gap(g.pos[k], g.pos[mover], distOf(g)) <= r.ft && clear(g.map, g.pos[k], g.pos[mover], distOf(g)); }) || null;
 
 /** The turn has passed to `k` (g is already updated): what `k` did last round ends, a held "not now" is over, and whoever hides in clear view is found. */
 export function turnStance(g, k) {
@@ -173,12 +173,12 @@ export function reduceStance(g, op, ctx, h) {   // h: {dm, owns, active, spent(g
         if (!may || h.active(g) !== key || !(cur.prone || sheetProne(g, key))) return g; const cost = halfSpeed(g, key), use = h.use(g, key);
         return say({...standUp(g, key), use: {...g.use, [key]: {...use, ft: use.ft + cost, ...(cur.prone ? {} : {stood: true})}}}, `${nm} stands up (${cost} ft).`, {k: 'guard', a: key, w: 'stands up', x: `${cost} ft of movement`});
       }
-      const T = rulesetOfTable(g).turn, u = (may && e.acts[key]) || T.unspent(); const cost = T.stanceCost(d.act, d.bonus); if (!may || h.active(g) !== key || u[cost] || e.defeat) return g;
+      const T = rulesetOfTable(g).turn, u = (may && e.acts[key]) || T.unspent(); const cost = T.stanceCost(d.act, d.bonus), next = cost && T.take(u, cost); if (!may || h.active(g) !== key || !next || e.defeat) return g;
       if (d.act === 'escape') {   // out of a grapple: Athletics or Acrobatics against its DC, for the action
         const c = marksOn(g, key).grappled; if (!c || !c.dc || !Number.isInteger(d.total) || d.total < -10 || d.total > 80 || helpless(g, key)) return g; const free = d.total >= c.dc, o = free ? setCond(g, key, 'grappled', null) : g;
         return {...say({...o, elog: g.elog, events: g.events}, `${nm} ${free ? 'breaks free' : 'tries to break free and is still held'} (${['athletics', 'acrobatics'].includes(d.skill) && Number.isInteger(d.d20) && d.d20 >= 1 && d.d20 <= 20 ? `${d.skill === 'athletics' ? 'Athletics' : 'Acrobatics'}: ${d.d20}${d.total === d.d20 ? '' : ` ${d.total < d.d20 ? '-' : '+'} ${Math.abs(d.total - d.d20)}`} = ` : ''}${d.total}${told(g) ? ` against DC ${c.dc}` : ''}).`, {k: 'guard', a: key, w: free ? 'breaks free' : 'is still held', x: `${d.skill === 'acrobatics' ? 'Acrobatics' : 'Athletics'} ${d.total}`, d: d.total}), enc: {...o.enc, acts: {...e.acts, [key]: {...u, action: true}}}};
       }
-      const act = (v, text, w, more = {}) => { const o = say(put(g, key, {...cur, ...v}), text, {k: 'guard', a: key, w, ...more}); return {...o, enc: {...o.enc, acts: {...e.acts, [key]: {...u, [cost]: true}}}}; };
+      const act = (v, text, w, more = {}) => { const o = say(put(g, key, {...cur, ...v}), text, {k: 'guard', a: key, w, ...more}); return {...o, enc: {...o.enc, acts: {...e.acts, [key]: next}}}; };
       if (d.act === 'dodge') return act({dodge: true}, `${nm} dodges: attacks on them have disadvantage until their next turn.`, 'dodges', {x: 'Attacks on them have disadvantage until their next turn.'});
       if (d.act === 'help') return beside(g, key).includes(d.on) ? act({help: d.on}, `${nm} helps: an ally's next attack on ${nameOf(g, d.on)} has advantage.`, 'helps against', {t: d.on}) : g;
       if (d.act === 'ready') {

@@ -3,6 +3,8 @@
 
 /** Just fallen; `dead` = killed outright. */
 export const fallen = dead => ({ s: 0, f: dead ? 3 : 0, st: dead ? 'dead' : 'dying', due: false });
+/** What is said of somebody who has just fallen: '<name> is ...'. */
+export const fallWords = dead => dead ? 'killed outright' : 'down and dying';
 /** A natural 20 on a death save: up at once with 1 HP. */
 export const getsUp = n => n === 20;
 /** Any other die: 10 or more is a success, less a failure, a 1 two failures. Three of a kind settle it. */

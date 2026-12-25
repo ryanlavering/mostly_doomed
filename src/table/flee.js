@@ -6,14 +6,14 @@ import { gap } from './range.js';
 
 const HORIZON = 120, FAR = 200, UNSEEN = 60;   // feet: how far ahead to look, the distance of a foe that cannot get there, and what an unexplored edge is worth
 /** Every cell a footprint can walk to within `max` feet: 'x,y' -> {x, y, ft, prev}. */
-export function walks(map, mover, others = [], max = HORIZON) {
+export function walks(map, mover, others = [], max = HORIZON, D = undefined) {
   const at = new Map(), start = {x: mover.x, y: mover.y, ft: 0, prev: null}, rings = [[start]];
   at.set(start.x + ',' + start.y, start);
   for (let r = 0; r < rings.length; r++) for (const c of rings[r] || []) {
     if (at.get(c.x + ',' + c.y) !== c) continue;   // a cheaper way was found since
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
       if (!dx && !dy) continue;
-      const to = {x: c.x + dx, y: c.y + dy}, cost = stepCost(map, mover, c, to, others); if (cost === null) continue;
+      const to = {x: c.x + dx, y: c.y + dy}, cost = stepCost(map, mover, c, to, others, '555', 0, D); if (cost === null) continue;
       const ft = c.ft + cost, k = to.x + ',' + to.y, had = at.get(k); if (ft > max || (had && had.ft <= ft)) continue;
       const n = {...to, ft, prev: c}; at.set(k, n); (rings[ft / 5] = rings[ft / 5] || []).push(n);
     }
@@ -24,10 +24,10 @@ const unseenNext = (map, c) => { for (let dy = -1; dy <= 1; dy++) for (let dx = 
 /** The way out for `me` (a footprint) from `foes` (footprints): {path, ft}, 'safe' when no foe can walk to it within two moves, or null when cornered (nowhere better by more than a square).
     Only cells it reaches before every foe count, so it does not run past one to a door behind it.
     `friends` (footprints): for a rescued captive, who stays near the party and never heads for unexplored ground (run 9, 024); `pull`: how much each foot away from them counts. */
-export function wayOut(map, me, foes, others = [], friends = null, pull = 2) {
-  const mine = walks(map, me, others), theirs = foes.map(f => walks(map, f, [], FAR));
-  const reach = c => Math.min(...theirs.map((w, i) => { let d = FAR; for (const n of [c, {x: c.x + 1, y: c.y}, {x: c.x - 1, y: c.y}, {x: c.x, y: c.y + 1}, {x: c.x, y: c.y - 1}]) { const h = w.get(n.x + ',' + n.y); if (h) d = Math.min(d, h.ft + (n === c ? 0 : 5)); } return Math.max(d, gap({...c, sz: me.sz}, foes[i])); }));
-  const worth = c => reach(c) + (friends ? -pull * Math.min(...friends.map(f => gap({...c, sz: me.sz}, f)), FAR) : unseenNext(map, c) ? UNSEEN : 0), here = mine.get(me.x + ',' + me.y), now = worth(here);
+export function wayOut(map, me, foes, others = [], friends = null, pull = 2, D = undefined) {
+  const mine = walks(map, me, others, HORIZON, D), theirs = foes.map(f => walks(map, f, [], FAR, D));
+  const reach = c => Math.min(...theirs.map((w, i) => { let d = FAR; for (const n of [c, {x: c.x + 1, y: c.y}, {x: c.x - 1, y: c.y}, {x: c.x, y: c.y + 1}, {x: c.x, y: c.y - 1}]) { const h = w.get(n.x + ',' + n.y); if (h) d = Math.min(d, h.ft + (n === c ? 0 : 5)); } return Math.max(d, gap({...c, sz: me.sz}, foes[i], D)); }));
+  const worth = c => reach(c) + (friends ? -pull * Math.min(...friends.map(f => gap({...c, sz: me.sz}, f, D)), FAR) : unseenNext(map, c) ? UNSEEN : 0), here = mine.get(me.x + ',' + me.y), now = worth(here);
   let best = null, bw = now + 5;
   for (const c of mine.values()) {
     if (c === here || others.some(o => overlaps(c.x, c.y, me.sz || 1, o))) continue;

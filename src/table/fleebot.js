@@ -3,7 +3,7 @@ import { findPath, overlaps } from '../map/path.js';
 import { walks } from './flee.js';
 import { kindAt } from '../map/grid.js';
 import { wayDir } from '../map/entries.js';
-import { gap, clear } from './range.js';
+import { gap, clear, distOf } from './range.js';
 import { loadOf } from './npc.js';
 import { voters, atWay } from './flight.js';
 import { approach, trim, others, foesOf } from './bots.js';
@@ -31,7 +31,7 @@ export function nearestWay(g, entries = [], out = false) {
 export function toFetch(g, key, cap) {
   const up = voters(g), room = Object.fromEntries(up.map(k => [k, cap(k)])), mine = [];
   const lying = Object.entries(g.dying || {}).filter(([k, x]) => x.st !== 'dead' && g.pos[k] && !(g.carry || {})[k]).map(([k]) => k);
-  const pairs = lying.flatMap(w => up.map(k => ({ w, k, d: gap(g.pos[k], g.pos[w]) }))).sort((a, b) => a.d - b.d || (a.k + a.w < b.k + b.w ? -1 : 1)), done = new Set();
+  const pairs = lying.flatMap(w => up.map(k => ({ w, k, d: gap(g.pos[k], g.pos[w], distOf(g)) }))).sort((a, b) => a.d - b.d || (a.k + a.w < b.k + b.w ? -1 : 1)), done = new Set();
   for (const p of pairs) if (!done.has(p.w) && room[p.k] > 0) { done.add(p.w); room[p.k]--; if (p.k === key) mine.push(p.w); }
   return mine;
 }
@@ -41,22 +41,22 @@ export function fleePlan(g, me, { cap = k => 1 - loadOf(g, k) } = {}) {
   const key = me.key, at = g.flight && g.flight.at, diag = (g.mode && g.mode.diag) || '555', sp = me.speed ?? 30; if (!at || !g.pos[key]) return null;
   if (sp < 5) return [{ t: 'dodge' }, { t: 'endturn' }];   // held: breaking free comes first (botrun.js)
   const first = []; let mine = toFetch(g, key, cap);
-  if (me.word) { const w = Object.keys(g.dying || {}).filter(k => g.dying[k].st !== 'dead' && g.pos[k] && !(g.carry || {})[k] && gap(g.pos[key], g.pos[k]) <= (me.word.range || 60) && clear(g.map, g.pos[key], g.pos[k])).sort((a, b) => mine.includes(a) - mine.includes(b) || (a < b ? -1 : 1))[0]; if (w) { first.push({ t: 'word', target: w }); mine = mine.filter(k => k !== w); } }   // whoever can walk again need not be carried
+  if (me.word) { const w = Object.keys(g.dying || {}).filter(k => g.dying[k].st !== 'dead' && g.pos[k] && !(g.carry || {})[k] && gap(g.pos[key], g.pos[k], distOf(g)) <= (me.word.range || 60) && clear(g.map, g.pos[key], g.pos[k], distOf(g))).sort((a, b) => mine.includes(a) - mine.includes(b) || (a < b ? -1 : 1))[0]; if (w) { first.push({ t: 'word', target: w }); mine = mine.filter(k => k !== w); } }   // whoever can walk again need not be carried
   const run = total => {
     let st = g, left = total, load = loadOf(g, key); const out = [], here = () => st.pos[key];
-    const go = p => { const path = trim(st, key, p, Math.floor(left / (1 + load)), diag); if (!path.length) return; const end = path.at(-1), f = findPath(st.map, here(), end, others(st, key), diag); out.push({ t: 'move', path }); left -= (f ? f.ft : path.length * 5) * (1 + load); st = { ...st, pos: { ...st.pos, [key]: { ...here(), x: end.x, y: end.y } } }; };
+    const go = p => { const path = trim(st, key, p, Math.floor(left / (1 + load)), diag); if (!path.length) return; const end = path.at(-1), f = findPath(st.map, here(), end, others(st, key), diag, 0, undefined, distOf(g)); out.push({ t: 'move', path }); left -= (f ? f.ft : path.length * 5) * (1 + load); st = { ...st, pos: { ...st.pos, [key]: { ...here(), x: end.x, y: end.y } } }; };
     for (const w of mine) {
-      if (gap(here(), st.pos[w]) > 5) { const p = approach(st, key, w, 5, left, diag); if (!p || p.ft > sp * 4) continue; go(p); if (gap(here(), st.pos[w]) > 5) return { out, end: 'way' }; }
+      if (gap(here(), st.pos[w], distOf(g)) > 5) { const p = approach(st, key, w, 5, left, diag); if (!p || p.ft > sp * 4) continue; go(p); if (gap(here(), st.pos[w], distOf(g)) > 5) return { out, end: 'way' }; }
       out.push({ t: 'lift', target: w }); load++; st = { ...st, pos: { ...st.pos, [w]: { ...st.pos[w], x: here().x, y: here().y } } };
     }
     if (!atWay(st, key)) {
       const oth = others(st, key); let p = null;
-      for (let y = at.y - 1; y <= at.y + 1; y++) for (let x = at.x - 1; x <= at.x + 1; x++) { if (oth.some(o => overlaps(x, y, 1, o))) continue; const q = findPath(st.map, here(), { x, y }, oth, diag); if (q && (!p || q.ft < p.ft)) p = q; }
+      for (let y = at.y - 1; y <= at.y + 1; y++) for (let x = at.x - 1; x <= at.x + 1; x++) { if (oth.some(o => overlaps(x, y, 1, o))) continue; const q = findPath(st.map, here(), { x, y }, oth, diag, 0, undefined, distOf(g)); if (q && (!p || q.ft < p.ft)) p = q; }
       if (!p) return { out, end: 'shut' }; go(p);
     }
     return atWay(st, key) ? { out: [...out, { t: 'out' }], end: 'out' } : { out, end: 'way' };
   };
-  const close = foesOf(g, key).some(k => gap(g.pos[key], g.pos[k]) <= 5), walk = run(sp), last = o => o.at(-1) && o.at(-1).t === 'out' ? o : [...o, { t: 'endturn' }];
+  const close = foesOf(g, key).some(k => gap(g.pos[key], g.pos[k], distOf(g)) <= 5), walk = run(sp), last = o => o.at(-1) && o.at(-1).t === 'out' ? o : [...o, { t: 'endturn' }];
   if (walk.end === 'shut' && !walk.out.some(s => s.t === 'lift')) return null;
   const spent = ((g.enc && g.enc.acts && g.enc.acts[key]) || {}).action;
   if (walk.end === 'out' || spent) return last([...first, ...(close && !spent ? [{ t: 'disengage' }] : []), ...walk.out]);

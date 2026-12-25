@@ -1,7 +1,7 @@
 /* PD-413: casting from the palette. Rules only (no DOM). What a character can cast comes from the sheet (host spellsOf); here is what a spell costs, whom it reaches, and what is told.
    g/cast = the action or bonus action is spent and the table is told; g/tpl then shows who is hit and takes the saves, and g/tpldmg the damage roll. */
 import { rulesetOfTable } from '../rulesets/table.js';
-import { gap, clear } from './range.js';
+import { gap, clear, distOf } from './range.js';
 import { deadTag } from './dead.js';
 import { tell } from './events.js';
 
@@ -20,14 +20,14 @@ export const manyAt = (s, at) => (s.many || 1) + (s.many > 1 && s.level ? Math.m
 export function spellTargets(g, key, s) {
   const here = g.pos[key]; if (!here || !['heal', 'save', 'sure', 'boon'].includes(s.kind)) return [];
   const heal = friendly(s), dead = k => s.kind === 'boon' ? out(g, k) : g.dying && g.dying[k] && g.dying[k].st === 'dead';
-  return Object.keys(g.pos).filter(k => heal ? k[0] !== 'm' && !dead(k) : k[0] === 'm' && !out(g, k)).map(k => ({k, d: k === key ? 0 : gap(here, g.pos[k])})).filter(x => x.k === key || (x.d <= s.range && (!g.map || clear(g.map, here, g.pos[x.k])))).sort((a, b) => a.d - b.d || (a.k < b.k ? -1 : 1));
+  return Object.keys(g.pos).filter(k => heal ? k[0] !== 'm' && !dead(k) : k[0] === 'm' && !out(g, k)).map(k => ({k, d: k === key ? 0 : gap(here, g.pos[k], distOf(g))})).filter(x => x.k === key || (x.d <= s.range && (!g.map || clear(g.map, here, g.pos[x.k], distOf(g))))).sort((a, b) => a.d - b.d || (a.k < b.k ? -1 : 1));
 }
 /** Why it cannot be cast now, or ''. */
 export function spellWhy(g, key, s) {
   const u = (g.enc && g.enc.acts && g.enc.acts[key]) || {}, t = turnWhy(u, s); if (t) return t;
   if (s.innate ? s.left < 1 : s.level > 0 && !s.slots.length) return s.innate ? 'Used until a long rest.' : `No level ${s.level} slot left.`;
   if (!['heal', 'save', 'sure', 'boon'].includes(s.kind) || spellTargets(g, key, s).length) return '';
-  const near = g.pos[key] && Object.keys(g.pos).some(k => (k[0] === 'm') === !friendly(s) && !out(g, k) && gap(g.pos[key], g.pos[k]) <= s.range);
+  const near = g.pos[key] && Object.keys(g.pos).some(k => (k[0] === 'm') === !friendly(s) && !out(g, k) && gap(g.pos[key], g.pos[k], distOf(g)) <= s.range);
   return near ? 'No clear line: a wall or a closed door is in the way.' : `Nobody within ${s.range} ft.`;
 }
 /** The dice of a spell cast with a slot of level `at`: "3d6" at level 1 is "4d6" at level 2. */

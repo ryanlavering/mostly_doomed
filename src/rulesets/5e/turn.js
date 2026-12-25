@@ -3,6 +3,11 @@
 /** What a turn has to spend besides movement, and a turn with none of it spent. */
 export const SPENDS = ['action', 'bonus'];
 export const unspent = () => ({ action: false, bonus: false });
+/** The turn's entry with one `what` spent, or null when that one is gone; and one given back. */
+export const take = (cur, what) => cur[what] ? null : { ...cur, [what]: true };
+export const giveBack = (cur, what) => ({ ...cur, [what]: false });
+/** What a move takes besides movement: nothing. */
+export const moveSpends = () => null;
 /** A turn's movement before any of it is used. */
 export const freshMove = tid => ({ tid, ft: 0, dash: false, dis: false, diagN: 0 });
 /** How far this turn goes: the speed, twice with a Dash. */

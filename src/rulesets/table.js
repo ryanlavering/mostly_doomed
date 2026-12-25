@@ -7,17 +7,23 @@ import * as conditions from './5e/conditions.js';
 import * as distance from './5e/distance.js';
 import * as rest from './5e/rest.js';
 import * as reward from './5e/reward.js';
+import * as toyCheck from './toy/check.js';
+import * as toyTurn from './toy/turn.js';
+import * as toyDown from './toy/down.js';
+import * as toyConditions from './toy/conditions.js';
+import * as toyDistance from './toy/distance.js';
 import { DEFAULT_RULES } from './default.js';
 
 const FIVE = { known: true, check, turn, down, conditions, distance, rest, reward };
-/** A set with no table parts of its own yet borrows 5e's (the ?debug toy, until step 3 of the design). */
-export const TABLE_RULES = { '5e': FIVE, toy: FIVE };
+// The ?debug toy (step 3 of the design) has its own check, turn, down, conditions and distance; rest and reward it borrows from 5e.
+const TOY = { known: true, check: toyCheck, turn: toyTurn, down: toyDown, conditions: toyConditions, distance: toyDistance, rest, reward };
+export const TABLE_RULES = { '5e': FIVE, toy: TOY };
 /** Rules this version does not know: nothing hits, nothing is settled. */
 export const UNKNOWN_TABLE = {
   known: false,
-  check: { critDice: e => String(e || ''), natural: () => ({ nat20: false, nat1: false }), attackDie: (adv, dis, die) => { const r = die(); return { n: r, r1: r, r2: r }; }, hits: () => false, closeCrit: () => false, meets: () => false, save: () => ({ ok: false }), autoFails: () => false, takes: () => 0 },
-  turn: { SPENDS: [], MOVES: {}, unspent: turn.unspent, freshMove: turn.freshMove, reach: speed => speed, moveCost: () => 'action', stanceCost: () => 'action', dodgeHinders: () => false, dodgeHelpsSave: () => false, reactionBack: reacted => reacted, reactionSpent: () => false, handCost: () => ({ ok: false, use: 'none', why: 'Rules not known here' }) },
-  down: { fallen: down.fallen, getsUp: () => false, deathSave: x => x, hurtDown: x => x, blowAtZero: () => ({ n: 0, dead: false }), massive: () => false, stable: x => x, savesNow: () => false, tends: () => false, tallyWords: down.tallyWords },
+  check: { crits: false, armour: false, critDice: e => String(e || ''), natural: () => ({ nat20: false, nat1: false }), attackDie: (adv, dis, die) => { const r = die(); return { n: r, r1: r, r2: r }; }, hits: () => false, closeCrit: () => false, meets: () => false, save: () => ({ ok: false }), autoFails: () => false, takes: () => 0 },
+  turn: { SPENDS: [], take: () => null, giveBack: cur => cur, moveSpends: () => null, MOVES: {}, unspent: turn.unspent, freshMove: turn.freshMove, reach: speed => speed, moveCost: () => 'action', stanceCost: () => 'action', dodgeHinders: () => false, dodgeHelpsSave: () => false, reactionBack: reacted => reacted, reactionSpent: () => false, handCost: () => ({ ok: false, use: 'none', why: 'Rules not known here' }) },
+  down: { fallen: down.fallen, fallWords: down.fallWords, getsUp: () => false, deathSave: x => x, hurtDown: x => x, blowAtZero: () => ({ n: 0, dead: false }), massive: () => false, stable: x => x, savesNow: () => false, tends: () => false, tallyWords: down.tallyWords },
   conditions: { LIST: [], clean: () => null, fromRider: () => ({}), onlyOne: () => false, holds: () => true, nextTurn: c => c, helpless: () => '', failsSave: () => false, speedLost: () => 0, standFt: () => 0, dyingEdges: () => ({ adv: [], dis: [] }), edges: () => ({ adv: [], dis: [] }) },
   distance: { feet: () => Infinity, alternates: () => false, step: () => null },
   rest: { KINDS: [], barred: () => '', wakes: () => false, spendsDice: () => false, diceOpen: () => false, botSpends: () => false, diceOk: () => false, diceWords: () => '', ends: t => t },

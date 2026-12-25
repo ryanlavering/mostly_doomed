@@ -3,6 +3,7 @@
 import { castTemplate, dmCast } from '../table/castrun.js';
 import { stanceWords, standCost, slowed, stanceOf, helpless } from '../table/stance.js';
 import { TABLE_CONDS, namesOn } from '../table/conds.js';
+import { distOf } from '../table/range.js';
 import { originOk } from '../table/spells.js';
 import { designFog } from './provisional.js';
 import { shapeCells, floodCells } from './shapes.js';
@@ -772,9 +773,9 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = null })
       if (blockReason(st.sel)) return redo();
       const key = st.sel, tok = g.pos[key], others = Object.entries(g.pos).filter(([k]) => k !== key).map(([k, p]) => ({ ...p, hostile: (k[0] === 'm') !== (key[0] === 'm') && !isOut(g, k) })).concat(captives(g));
       if (st.dest && st.dest.x === c.x && st.dest.y === c.y) return commit();
-      const r = findPath(g.map || m, tok, c, others, g.mode.diag, (g.use[key] || {}).diagN || 0);
+      const r = findPath(g.map || m, tok, c, others, g.mode.diag, (g.use[key] || {}).diagN || 0, 6000, distOf(g));
       if (!r && isDM && key[0] === 'm' && g.map && allDark(g.map, c.x, c.y, tok.sz || 1)) {   // PD-428: a monster may go where the party cannot see it; the way is found on the DM's own map
-        const all = others.concat(Object.values(m.staged || {})), way = findPath(m, tok, c, all, g.mode.diag, (g.use[key] || {}).diagN || 0), no = way ? '' : doorInWay(m, tok, c, all) ? 'No way there: a door in between is closed.' : `${keyName(g, key)} cannot get there: no way through, or somebody is on that square.`;
+        const all = others.concat(Object.values(m.staged || {})), way = findPath(m, tok, c, all, g.mode.diag, (g.use[key] || {}).diagN || 0, 6000, distOf(g)), no = way ? '' : doorInWay(m, tok, c, all) ? 'No way there: a door in between is closed.' : `${keyName(g, key)} cannot get there: no way through, or somebody is on that square.`;
         if (no) { st.dest = null; st.hint = no; return redo(); }
         if (way && g.enc && g.enc.phase === 'combat' && budget(g, key).max < 5) { st.dest = null; st.hint = `${keyName(g, key)} cannot move: speed 0.`; return redo(); }
         st.dest = { x: c.x, y: c.y, dark: true, path: way && way.path, ft: way ? way.ft : 0 }; return redo();

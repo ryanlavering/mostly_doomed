@@ -2,6 +2,7 @@
    and queues its own move after the party starts moving: leaders aim ahead of the party's average, sticklers at it, trailers behind it.
    First move: once enough of the others have moved (a high roll needs fewer). Always: once at least half of the human players have moved since this bot last moved, nudged by its private roll. */
 import { findPath, overlaps } from '../map/path.js';
+import { distOf } from './range.js';
 import { isMonsterKey, isOut, captives, settled } from './encounter.js';
 import { openBodies, atBody } from './bodies.js';
 
@@ -56,7 +57,7 @@ export function freeMove(g, key, me, mem, rng = Math.random) {
   for (let r = 0; r <= 4 && !best; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
     if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
     const cell = {x: goal.x + dx, y: goal.y + dy}; if (cell.x === pos.x && cell.y === pos.y) { best = {path: [], stay: true}; break; }
-    const p = findPath(g.map, pos, cell, oth, (g.mode && g.mode.diag) || '555');
+    const p = findPath(g.map, pos, cell, oth, (g.mode && g.mode.diag) || '555', 0, undefined, distOf(g));
     if (p && (!best || p.ft < best.ft)) best = p;
   }
   mem.moved = new Set(); mem.dir = {x: 0, y: 0}; mem.moves++; mem.init = d20(rng);
@@ -81,7 +82,7 @@ export function explorePlan(g, key, me, seen = new Set(), shut = null) {   // `s
   }
   let best = null;
   for (const gl of goals.sort((a, b) => Math.hypot(a.x - pos.x, a.y - pos.y) - Math.hypot(b.x - pos.x, b.y - pos.y)).slice(0, shut && shut.size ? 30 : 6)) {
-    for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) { const c = {x: gl.x + dx, y: gl.y + dy}; if (c.x === pos.x && c.y === pos.y) continue; const p = findPath(open, pos, c, oth, diag); if (p && (!best || p.ft < best.ft)) best = p; }
+    for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) { const c = {x: gl.x + dx, y: gl.y + dy}; if (c.x === pos.x && c.y === pos.y) continue; const p = findPath(open, pos, c, oth, diag, 0, undefined, distOf(g)); if (p && (!best || p.ft < best.ft)) best = p; }
   }
   if (!best || !best.path.length) return real.cells.includes('u') ? {path: [], door: null, search: true} : null;   // search only where something is still hidden
   const k = best.path.findIndex(c => 'DL'.includes(real.cells[c.y * real.w + c.x]));
@@ -103,7 +104,7 @@ export function bodyPlan(g, keys, meFor, skip = new Set(), list = openBodies(g),
   for (const b of list) { if (skip.has(b.id) || keys.some(k => atBody(g.pos[k], b))) continue;
     for (const key of keys) { const pos = g.pos[key], sz = pos.sz || 1, oth = Object.entries(g.pos).filter(([o]) => o !== key).map(([o, p]) => ({...p, hostile: isMonsterKey(o) && !isOut(g, o)})).concat(captives(g));
       for (let y = b.y - sz; y <= b.y + b.sz; y++) for (let x = b.x - sz; x <= b.x + b.sz; x++) {
-        const p = x >= 0 && y >= 0 && x < g.map.w && y < g.map.h && findPath(g.map, pos, {x, y}, oth, (g.mode && g.mode.diag) || '555');
+        const p = x >= 0 && y >= 0 && x < g.map.w && y < g.map.h && findPath(g.map, pos, {x, y}, oth, (g.mode && g.mode.diag) || '555', 0, undefined, distOf(g));
         if (p && p.path.length && p.ft <= most && (!best || p.ft < best.ft)) best = {key, id: b.id, ft: p.ft, path: p.path, oth, sz};
       } } }
   if (!best) return null;

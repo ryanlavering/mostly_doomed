@@ -1,7 +1,7 @@
 /* PD-421, PD-420: conditions the table itself puts on a creature for the length of a fight: the DM's pick in the fight list, a grapple that comes with a hit, a failed save. Pure (no DOM, no dice).
    They live in g.enc.stance[key].conds = {poisoned: {by, src, save, dc, again}, grappled: {by, dc, ft, also: ['restrained']}, ...}; a sheet or a tracker row keeps its own (stance.js condsIn reads all three).
    A grapple holds as long as the one that holds is up, able to act and within `ft`. `again`: the save is repeated at the end of each of its turns (`on`: that turn has begun, `due`: the card is still to be laid). */
-import { gap } from './range.js';
+import { gap, distOf } from './range.js';
 import { houseRule } from './allow.js';
 import { rulesetOfTable } from '../rulesets/table.js';
 
@@ -10,7 +10,7 @@ export const TABLE_CONDS = rulesetOfTable(null).conditions.LIST;
 const raw = (g, k) => ((((g.enc || {}).stance || {})[k] || {}).conds) || {};
 const up = (g, k) => !!g.pos[k] && !((g.enc.down || {})[k]) && !(g.dying && g.dying[k]);
 /** Does this mark still hold? Only a grapple by somebody can end by itself. */
-export const holds = (g, k, name, c) => rulesetOfTable(g).conditions.holds(name, c, ft => up(g, c.by) && !!g.pos[k] && gap(g.pos[k], g.pos[c.by]) <= ft, () => Object.keys(raw(g, c.by)));
+export const holds = (g, k, name, c) => rulesetOfTable(g).conditions.holds(name, c, ft => up(g, c.by) && !!g.pos[k] && gap(g.pos[k], g.pos[c.by], distOf(g)) <= ft, () => Object.keys(raw(g, c.by)));
 /** The marks that hold on a creature: {name: mark}. */
 export const marksOn = (g, k) => Object.fromEntries(Object.entries(raw(g, k)).filter(([n, c]) => holds(g, k, n, c)));
 /** Their names, with what comes along (grappled and restrained). */
@@ -37,17 +37,17 @@ export function opposite(a, b, q) {
 }
 /** Who flanks `target` together with `key`, for a melee attack `at`: the friend's key or ''. Both stand next to it, on opposite sides, and the friend can fight. Off unless the house rule is on. */
 export function flankedBy(g, key, target, at, able = () => true) {
-  const p = g.pos[key], q = g.pos[target]; if (houseRule(g, 'flank') !== 'adv' || !p || !q || !at || at.ranged || gap(p, q) > 5) return '';
+  const p = g.pos[key], q = g.pos[target]; if (houseRule(g, 'flank') !== 'adv' || !p || !q || !at || at.ranged || gap(p, q, distOf(g)) > 5) return '';
   const foe = k => k[0] === 'm', fights = k => k[0] !== 'n' || ((g.npcs || {})[k] || {}).mode === 'fight';
-  return Object.keys(g.pos).find(k => k !== key && k !== target && foe(k) === foe(key) && fights(k) && up(g, k) && able(k) && gap(g.pos[k], q) <= 5 && opposite(p, g.pos[k], q)) || '';
+  return Object.keys(g.pos).find(k => k !== key && k !== target && foe(k) === foe(key) && fights(k) && up(g, k) && able(k) && gap(g.pos[k], q, distOf(g)) <= 5 && opposite(p, g.pos[k], q)) || '';
 }
 /** What a monster's traits add to its attack (PD-420): why it has advantage, extra damage, and the save of a charge. `run`: its last straight stretch this turn, {dx, dy, ft}. */
 export function tacticsFor(g, key, target, at, tactics, run, able = () => true) {
   const o = { adv: [], plus: [], charge: null }, p = g.pos[key], q = g.pos[target]; if (flankedBy(g, key, target, at, able)) o.adv.push('flanking'); if (!tactics || !p || !q) return o;
-  const pal = (tactics.pack || tactics.martial) && Object.keys(g.pos).some(k => k !== key && k[0] === key[0] && up(g, k) && able(k) && gap(g.pos[k], q) <= 5);
+  const pal = (tactics.pack || tactics.martial) && Object.keys(g.pos).some(k => k !== key && k[0] === key[0] && up(g, k) && able(k) && gap(g.pos[k], q, distOf(g)) <= 5);
   if (pal && tactics.pack) o.adv.push('Pack Tactics'); if (pal && tactics.martial) o.plus.push({ damage: tactics.martial, type: at.type || 'weapon', why: 'Martial Advantage' });
   const c = tactics.charge; if (!c || !run || run.ft < c.ft || !String(at.label || '').toLowerCase().includes(c.with.replace(/s$/, ''))) return o;
-  const n = c.ft / 5, back = { ...p, x: p.x - run.dx * n, y: p.y - run.dy * n }; if (gap(back, q) - gap(p, q) < c.ft) return o;   // straight toward it
+  const n = c.ft / 5, back = { ...p, x: p.x - run.dx * n, y: p.y - run.dy * n }; if (gap(back, q, distOf(g)) - gap(p, q, distOf(g)) < c.ft) return o;   // straight toward it
   if (c.damage) o.plus.push({ damage: c.damage, type: c.type, why: c.name }); o.charge = c; return o;
 }
 /** The last straight stretch of a move, added to the one before it when the direction is the same. */

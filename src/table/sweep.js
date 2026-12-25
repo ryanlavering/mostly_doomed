@@ -1,6 +1,7 @@
 /* After a fight the bots fan out over what is still unseen, and gather where one of them finds something (owner, 2026-12-23, MD-40). Pure.
    Before the first fight of a place they keep together behind one explorer (botfree.js). */
 import { findPath, overlaps } from '../map/path.js';
+import { distOf } from './range.js';
 import { isMonsterKey, isOut, captives } from './encounter.js';
 
 export const SEEN_ENOUGH = .9, LAST_MOVES = 5, RALLY = 3;   // with this much of the open ground seen, this many more moves by the whole party; a gathering stands within RALLY squares
@@ -22,7 +23,7 @@ export function walkTo(g, key, me, to, reach = 1, taken = []) {
   if (near(pos.x, pos.y)) return {path: [], left: 0};
   const spots = []; for (let y = to.y - reach - sz + 1; y < to.y + ts + reach; y++) for (let x = to.x - reach - sz + 1; x < to.x + ts + reach; x++) if (x >= 0 && y >= 0 && x < g.map.w && y < g.map.h) spots.push({x, y});
   spots.sort((a, b) => cheb(a, pos) - cheb(b, pos) || Math.hypot(a.x - pos.x, a.y - pos.y) - Math.hypot(b.x - pos.x, b.y - pos.y));
-  let tries = 0; for (const s of spots) { const p = findPath(g.map, pos, s, oth, (g.mode && g.mode.diag) || '555'); if (p && p.path.length) { const path = trim(p.path, stepsOf(me), oth, sz); return path.length ? {path, left: p.path.length} : null; } if (++tries >= 12) break; }
+  let tries = 0; for (const s of spots) { const p = findPath(g.map, pos, s, oth, (g.mode && g.mode.diag) || '555', 0, undefined, distOf(g)); if (p && p.path.length) { const path = trim(p.path, stepsOf(me), oth, sz); return path.length ? {path, left: p.path.length} : null; } if (++tries >= 12) break; }
   return null;
 }
 /** Everybody to where something was found: [{key, path}] for those not there yet. */
@@ -47,7 +48,7 @@ export function sweepPlan(g, keys, meFor, {seenAt = {}, round = 0, been = new Se
     const pos = g.pos[key], sz = pos.sz || 1, oth = [...othersOf(g, key), ...ends];
     for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const c = {x: goal.x + dx, y: goal.y + dy}; if ((c.x === pos.x && c.y === pos.y) || !reach.has(c.y * w + c.x)) continue;
-      const p = findPath(open, pos, c, oth, diag); if (!p || !p.path.length) continue;
+      const p = findPath(open, pos, c, oth, diag, 0, undefined, distOf(g)); if (!p || !p.path.length) continue;
       const k = p.path.findIndex(s => 'DL'.includes(cells[s.y * w + s.x]));
       if (k === 0) { const d = p.path[0]; if (out.some(o => o.door && o.door.x === d.x && o.door.y === d.y)) return false; out.push({key, path: [], door: {x: d.x, y: d.y, act: cells[d.y * w + d.x] === 'D' ? 'open' : 'unlock'}}); return true; }
       const path = trim(k < 0 ? p.path : p.path.slice(0, k), stepsOf(meFor(key)), oth, sz); if (!path.length) continue;

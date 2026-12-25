@@ -3,7 +3,7 @@
 import { isChannel, channelWhy, turnable } from './channel.js';
 import { activeKey, isOut, reactionSpent } from './encounter.js';
 import { pickAttack, offHand } from './attack.js';
-import { gap, rangeOf } from './range.js';
+import { gap, rangeOf, distOf } from './range.js';
 import { spellWhy, costText } from './spells.js';
 import { beside, watchers, standCost, sheetProne, halfSpeed, helpless, slowed } from './stance.js';
 import { marksOn } from './conds.js';
@@ -24,7 +24,7 @@ const short = l => String(l || '').replace(/ (spell )?attack\b.*$/i, '');
 export function legalActions(g, key, pd, want = {}) {
   const p = g.pos[key], e = g.enc; if (!p || !e || e.phase !== 'combat' || activeKey(g) !== key || isOut(g, key) || e.defeat) return [];
   const u = e.acts[key] || {}, use = (g.use || {})[key] || {}, out = [], add = (group, id, label, o = {}) => out.push({ id, group, label, ok: !o.why, why: o.why || '', weight: o.weight || 0, ...(o.data || {}) });
-  const foes = foesOf(g, key).map(k => gap(p, g.pos[k])), close = foes.some(d => d <= 5), held = helpless(g, key), act = why => u.action ? SPENT : held ? `You are ${held}: no actions.` : why || '';
+  const foes = foesOf(g, key).map(k => gap(p, g.pos[k], distOf(g))), close = foes.some(d => d <= 5), held = helpless(g, key), act = why => u.action ? SPENT : held ? `You are ${held}: no actions.` : why || '';
   const a = pickAttack(g, key, pd, want), named = a.target ? a.target.slice(2) : '';
   add('action', 'attack', 'Attack', { why: act(a.why), weight: a.why ? 0 : 100, data: { hint: a.attack && !a.why ? `${short(a.attack.label)} on ${named}` : '' } });
   for (const l of g.loot || []) if (near(p, l) && l.kind === 'npc' && !isDead(l)) add('action', 'free:' + l.id, `Free ${plainName(l.label)}`, { why: act(), weight: 80, data: { loot: l.id } });
@@ -42,7 +42,7 @@ export function legalActions(g, key, pd, want = {}) {
   const shots = (a.attacks || []).filter(x => !x.slot), ft = shots.length ? Math.max(...shots.map(rangeOf)) : 0;
   add('action', 'ready', 'Ready an attack', { why: act(!ft ? 'No attack to ready.' : reactionSpent(g, key) ? 'Your reaction is used.' : ''), weight: a.why ? 35 : 2, data: { ft, hint: 'Attack later, with your reaction' } });
   for (const s of (pd && pd.spellsOf && key[0] === 'c' && pd.spellsOf(key.slice(2))) || []) {   // each spell says its cost and what is left
-    const why = spellWhy(g, key, s), hurt = foes.length > 0 && Math.min(...foes) <= (s.kind === 'area' ? s.range + s.size : s.range), need = s.kind === 'heal' && Object.keys(g.dying || {}).some(k => g.pos[k] && g.dying[k].st !== 'dead' && gap(p, g.pos[k]) <= s.range);
+    const why = spellWhy(g, key, s), hurt = foes.length > 0 && Math.min(...foes) <= (s.kind === 'area' ? s.range + s.size : s.range), need = s.kind === 'heal' && Object.keys(g.dying || {}).some(k => g.pos[k] && g.dying[k].st !== 'dead' && gap(p, g.pos[k], distOf(g)) <= s.range);
     add('spell', 'spell:' + s.id, s.name, { why, weight: why ? 0 : need ? 92 : s.kind === 'heal' && hp <= 0.5 ? 65 : ['area', 'sure'].includes(s.kind) && hurt ? 58 : s.many > 1 && !s.ends && g.enc.round < 3 ? 57 : 1, data: { spell: s, hint: costText(s) } }); }
   for (const p of (pd && pd.powersOf && key[0] === 'c' && pd.powersOf(key.slice(2))) || []) {   // MD-28: class features
     if (p.kind === 'quick') { for (const act of p.acts) { const seen = act === 'hide' && watchers(g, key)[0], no = held ? `You are ${held}: no actions.` : u.bonus ? BSPENT : p.left !== undefined && p.left < 1 ? 'No ki left: rest to get it back.' : act === 'dash' && use.dash ? 'You have already dashed.' : act === 'disengage' && use.dis ? 'You have already disengaged.' : seen ? `${seen.slice(2)} can see you.` : '';   // MD-50

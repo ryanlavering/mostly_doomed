@@ -7,6 +7,8 @@ import { rulesetOfTable } from '../rulesets/table.js';
 
 const FIVE = rulesetOfTable(null).distance;
 
+/** The distance rules of the table `g`, to pass on to what measures here. A table of rules this version does not know is still shown, and its queued free moves still run: counted 5e's way. */
+export const distOf = g => { const R = rulesetOfTable(g); return R.known ? R.distance : FIVE; };
 const BLOCK = new Set(['s', 'D', 'L']);
 const cells = t => { const n = t.sz || 1, o = []; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) o.push([t.x + i, t.y + j]); return o; };
 /** Feet between two footprints (adjacent = 5), as the rules `D` count them (5e's when none are passed). */
@@ -27,7 +29,7 @@ function cornerClear(map, ax, ay, bx, by) {
   }
   return false;
 }
-export const clear = (map, a, b) => gap(a, b) <= aimsOn(map) * 5 && open(map, a, b);   // near enough to be seen (night, fog: PD-450), and nothing in the way
+export const clear = (map, a, b, D = FIVE) => gap(a, b, D) <= aimsOn(map) * 5 && open(map, a, b);   // near enough to be seen (night, fog: PD-450), and nothing in the way
 const open = (map, a, b) => centreClear(map, a, b) || cells(a).some(([ax, ay]) => cells(b).some(([bx, by]) => cornerClear(map, ax, ay, bx, by)));
 const centreClear = (map, a, b) => { const free = l => l.slice(1, -1).every(([x, y]) => !BLOCK.has(kindAt(map, x, y))); return cells(a).some(([ax, ay]) => cells(b).some(([bx, by]) => free(line(ax, ay, bx, by)) || free(line(bx, by, ax, ay)))); };
 /** The farthest an attack goes, in feet. */
@@ -35,26 +37,26 @@ export const rangeOf = at => at.ranged ? at.range || 60 : at.thrown ? Math.max(a
 /** The farthest it goes at all, long range included. */
 export const longOf = at => at.ranged || at.thrown ? Math.max(rangeOf(at), at.long || 0) : rangeOf(at);
 /** null when the attack can be made from `a` to `b`, else why not. `far` also allows long range. */
-export function whyNot(map, a, b, at, far = false) {
-  const d = gap(a, b), max = far ? longOf(at) : rangeOf(at);
+export function whyNot(map, a, b, at, far = false, D = FIVE) {
+  const d = gap(a, b, D), max = far ? longOf(at) : rangeOf(at);
   if (d > max) return `${d} ft away, and ${at.label || 'the attack'} reaches ${max} ft`;
   if (map && d > aimsOn(map) * 5) return `${d} ft away, and nobody sees farther than ${aimsOn(map) * 5} ft here`;   // night or fog (PD-450)
-  return map && !clear(map, a, b) ? 'a wall or a closed door is in the way' : null;
+  return map && !clear(map, a, b, D) ? 'a wall or a closed door is in the way' : null;
 }
 /** Why an attack from `a` to `b` is rolled with disadvantage (SRD), or '': at long range, or a ranged attack with a foe right next to the attacker. `near` = the footprints of the attacker's foes who could get in the way. */
-export function hampered(a, b, at, near = []) {
-  const d = gap(a, b), shot = at.ranged || (at.thrown && d > (at.reach || 5));
+export function hampered(a, b, at, near = [], D = FIVE) {
+  const d = gap(a, b, D), shot = at.ranged || (at.thrown && d > (at.reach || 5));
   if (!shot) return '';
   if (d > rangeOf(at)) return `long range (over ${rangeOf(at)} ft)`;
-  return near.some(f => gap(a, f) <= 5) ? 'a foe is next to you' : '';
+  return near.some(f => gap(a, f, D) <= 5) ? 'a foe is next to you' : '';
 }
 
 const HIDES = {h: 2, t: 5};
 /** Cover (SRD) for a target at `b` against an attack from `a`: {ac: 0|2|5, by}. The clearest open line counts. Another creature standing in the line (`bodies`: [{x, y, sz, name}]) and a half-cover square give +2, a three-quarters square +5;
    the target's own square counts too, unless the attacker is right next to it. The best cover counts, not the sum (PD-372). */
-export function coverOf(map, a, b, bodies = []) {
+export function coverOf(map, a, b, bodies = [], D = FIVE) {
   if (!map) return {ac: 0, by: ''};
-  let best = null; const close = gap(a, b) <= 5;
+  let best = null; const close = gap(a, b, D) <= 5;
   const look = l => {
     const mid = l.slice(1, -1); if (mid.some(([x, y]) => BLOCK.has(kindAt(map, x, y)))) return;
     let ac = 0, by = '';

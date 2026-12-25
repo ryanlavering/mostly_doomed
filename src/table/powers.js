@@ -1,6 +1,6 @@
 /* MD-28: class features at the table. Rules only (no DOM, no dice). What a character has comes from the sheet (host powersOf, by rule set); here is what it costs, whom it reaches and what it leaves behind.
    g.boons[key] = {die: {n: 6, by}, rage: true}: a die an ally gave, and a rage. Everything in it is public. */
-import { gap, clear } from './range.js';
+import { gap, clear, distOf } from './range.js';
 import { deadTag } from './dead.js';
 import { tell } from './events.js';
 import { rulesetOfTable } from '../rulesets/table.js';
@@ -26,7 +26,7 @@ export function powerTargets(g, key, p) {
   const here = g.pos[key]; if (!here || !['die', 'touch'].includes(p.kind)) return [];
   const dead = k => ((g.dying || {})[k] || {}).st === 'dead', ft = Math.min(120, p.range || 5);
   return Object.keys(g.pos).filter(k => side(k) === side(key) && (p.kind === 'die' ? k !== key && !out(g, k) && !boonsOf(g, k).die : !dead(k)))
-    .map(k => ({k, d: k === key ? 0 : gap(here, g.pos[k])})).filter(x => x.k === key || (x.d <= ft && (p.kind === 'die' || !g.map || clear(g.map, here, g.pos[x.k])))).sort((a, b) => a.d - b.d || (a.k < b.k ? -1 : 1));
+    .map(k => ({k, d: k === key ? 0 : gap(here, g.pos[k], distOf(g))})).filter(x => x.k === key || (x.d <= ft && (p.kind === 'die' || !g.map || clear(g.map, here, g.pos[x.k], distOf(g))))).sort((a, b) => a.d - b.d || (a.k < b.k ? -1 : 1));
 }
 /** Why it cannot be used now, or ''. */
 export function powerWhy(g, key, p) {

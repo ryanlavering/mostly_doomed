@@ -9,6 +9,7 @@ import { beginNext } from './scenepane.js';
 import { wantedSides, waysFrom, markEdge } from './journey.js';
 import { loadLocal } from '../map/mappane.js';
 import { findPath, overlaps } from '../map/path.js';
+import { distOf } from './range.js';
 import { startSpots } from '../map/scene.js';
 import { motionMode, busyMs } from '../map/motion.js';
 import { waitK } from '../map/walk.js';
@@ -52,7 +53,7 @@ export function wayOut(map, from, entries = [], out = false, want = null) {   //
 /** The next stretch for one walker towards its spot: at most STEPS squares, never ending on somebody. [] = there, or no way. */
 export function stretch(g, key, spot) {
   const pos = g.pos[key]; if (!pos || (pos.x === spot.x && pos.y === spot.y)) return [];
-  const oth = Object.entries(g.pos).filter(([k]) => k !== key).map(([k, p]) => ({ ...p, hostile: k[0] === 'm' && !isOut(g, k) })).concat(captives(g)), p = findPath(g.map, pos, spot, oth, (g.mode && g.mode.diag) || '555');
+  const oth = Object.entries(g.pos).filter(([k]) => k !== key).map(([k, p]) => ({ ...p, hostile: k[0] === 'm' && !isOut(g, k) })).concat(captives(g)), p = findPath(g.map, pos, spot, oth, (g.mode && g.mode.diag) || '555', 0, undefined, distOf(g));
   if (!p) return []; let n = Math.min(STEPS, p.path.length); while (n > 0 && oth.some(o => overlaps(p.path[n - 1].x, p.path[n - 1].y, pos.sz || 1, o))) n--;
   return p.path.slice(0, n);
 }

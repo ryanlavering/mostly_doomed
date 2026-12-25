@@ -1,14 +1,14 @@
 /* MD-50: class features that work on several creatures at once (the kinds `turn` and `share`: Turn Undead, Turn the Unholy, Preserve Life), and MD-52 the other Channel Divinity, `sacred`. Whom they reach and how they are done; no DOM. What a character has comes from the rule set (host powersOf). */
-import { gap, clear } from './range.js';
+import { gap, clear, distOf } from './range.js';
 import { out, nameOf, powerWhy } from './powers.js';
 import { spellsOn } from './boons.js';
 import { areaFor } from './burst.js';
 import { castTemplate } from './castrun.js';
 
 const base = k => k.slice(2).replace(/\s+\d+$/, '');
-const inReach = (g, key, k, ft) => k === key || (gap(g.pos[key], g.pos[k]) <= ft && (!g.map || clear(g.map, g.pos[key], g.pos[k])));
+const inReach = (g, key, k, ft) => k === key || (gap(g.pos[key], g.pos[k], distOf(g)) <= ft && (!g.map || clear(g.map, g.pos[key], g.pos[k], distOf(g))));
 /** The foes of the kind it works on, near enough and in sight, that are not turned yet. */
-export const turnable = (g, key, p, pd) => !g.pos[key] || !pd || !pd.monsterInfo ? [] : Object.keys(g.pos).filter(k => k[0] === 'm' && !out(g, k) && !spellsOn(g, k).turned && inReach(g, key, k, p.range) && [].concat(p.foe).includes((pd.monsterInfo(base(k)) || {}).kind)).sort((a, b) => gap(g.pos[key], g.pos[a]) - gap(g.pos[key], g.pos[b]) || (a < b ? -1 : 1)).slice(0, 8);
+export const turnable = (g, key, p, pd) => !g.pos[key] || !pd || !pd.monsterInfo ? [] : Object.keys(g.pos).filter(k => k[0] === 'm' && !out(g, k) && !spellsOn(g, k).turned && inReach(g, key, k, p.range) && [].concat(p.foe).includes((pd.monsterInfo(base(k)) || {}).kind)).sort((a, b) => gap(g.pos[key], g.pos[a], distOf(g)) - gap(g.pos[key], g.pos[b], distOf(g)) || (a < b ? -1 : 1)).slice(0, 8);
 const hpOn = (g, k) => k[0] === 'n' ? ((g.npcs || {})[k] || {}).hp : ((Object.values(g.cards || {}).find(c => c.card && 'c:' + c.card.cid === k) || {card: {}}).card || {}).hp;
 /** Who gets how much of a pool that heals up to half of the maximum: the fallen first, then the worst hurt. [{k, n}] */
 export function shares(g, key, p) {

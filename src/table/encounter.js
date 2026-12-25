@@ -3,6 +3,7 @@
    free: players queue moves, the DM releases them one at a time (untracked); a visible monster flips to 'rolling'; the DM's g/init sets the order and starts combat;
    combat ends when every monster in the order is down or fled, then back to 'free'. */
 import { addBody } from './bodies.js';
+import { distOf } from './range.js';
 import { rulesetOfTable } from '../rulesets/table.js';
 import { tell } from './events.js';
 import { houseRule } from './allow.js';
@@ -181,7 +182,7 @@ export function reduceEnc(g, op, ctx, h) {   // h: {dm, owns(g, a, key), keyOk}
       const rest = e.queue.filter(x => x !== q), tok = g.pos[q.key], last = q.path[q.path.length - 1];
       let pos = g.pos, walks = g.walks;
       const others = Object.entries(g.pos).filter(([k]) => k !== q.key).map(([k, o]) => ({...o, hostile: isMonsterKey(k) !== isMonsterKey(q.key) && !isOut(g, k)})).concat(captives(g));
-      if (tok && g.map && fits(g.map, last.x, last.y, tok.sz) && !pathCost(g.map, tok, q.path, others, (g.mode && g.mode.diag) || '555').error) { pos = {...g.pos, [q.key]: {...tok, x: last.x, y: last.y}}; walks = noteWalk(g, op.s, q.key, tok, q.path); }   // the whole path is walked: a closed door in the way stops it
+      if (tok && g.map && fits(g.map, last.x, last.y, tok.sz) && !pathCost(g.map, tok, q.path, others, (g.mode && g.mode.diag) || '555', 0, distOf(g)).error) { pos = {...g.pos, [q.key]: {...tok, x: last.x, y: last.y}}; walks = noteWalk(g, op.s, q.key, tok, q.path); }   // the whole path is walked: a closed door in the way stops it
       return afterChange({...g, pos, ...(walks ? {walks} : {}), enc: {...e, queue: rest, report: null}});
     }
     case 'g/init': {   // the DM submits the rolls: [{key, total}] for exactly the combatants; starts combat
@@ -199,12 +200,12 @@ export function reduceEnc(g, op, ctx, h) {   // h: {dm, owns(g, a, key), keyOk}
       const n = Number.isInteger(d.n) && d.n > 0 && d.n < 1000 ? ` and regains ${d.n} HP` : '';
       if (e && e.phase === 'free' && d.did === 'potion' && g.pos[d.key] && d.key[0] === 'c' && !(g.dying && g.dying[d.key]) && (isDM || h.owns(g, a, d.key))) return say(g, `${cname(g, d.key)} drinks a healing potion${n}.`, {k: 'heal', a: d.key, t: d.key, n: n ? d.n : undefined, w: 'potion'});   // no fight: it costs no action (run 11)
       if (!e || e.phase !== 'combat' || !rulesetOfTable(g).turn.SPENDS.includes(d.act) || activeKey(g) !== d.key || !(isDM || h.owns(g, a, d.key))) return g;
-      const cur = e.acts[d.key] || rulesetOfTable(g).turn.unspent(), by = cur.byHand || [];
-      if (d.undo === true) return by.includes(d.act) ? {...g, enc: {...e, acts: {...e.acts, [d.key]: {...cur, [d.act]: false, byHand: by.filter(x => x !== d.act)}}}} : g;   // only a mark set by hand comes off: an attack, a dash or a shield really used it (run 10)
-      if (cur[d.act]) return g;
+      const T = rulesetOfTable(g).turn, cur = e.acts[d.key] || T.unspent(), by = cur.byHand || [];
+      if (d.undo === true) return by.includes(d.act) ? {...g, enc: {...e, acts: {...e.acts, [d.key]: {...T.giveBack(cur, d.act), byHand: by.filter((_, i) => i !== by.lastIndexOf(d.act))}}}} : g;   // only a mark set by hand comes off: an attack, a dash or a shield really used it (run 10)
+      const next = T.take(cur, d.act); if (!next) return g;
       const atk = d.act === 'action' && typeof d.atk === 'string' && d.atk.length <= 60 ? {atk: d.atk} : {};   // which weapon the action attacked with: an off-hand attack needs to know (PD-370)
       if (d.did === 'potion' && d.act === 'action') g = say(g, `${cname(g, d.key)} drinks a healing potion${n}.`, {k: 'heal', a: d.key, t: d.key, n: n ? d.n : undefined, w: 'potion'});   // PD-413: what a person did with the action is told like a bot's
-      return {...g, enc: {...e, acts: {...e.acts, [d.key]: {...cur, [d.act]: true, ...atk, ...(d.leveled === true && d.act === 'action' ? {leveled: true} : {}), ...(d.hand === true ? {byHand: [...by, d.act]} : {})}}}};
+      return {...g, enc: {...e, acts: {...e.acts, [d.key]: {...next, ...atk, ...(d.leveled === true && d.act === 'action' ? {leveled: true} : {}), ...(d.hand === true ? {byHand: [...by, d.act]} : {})}}}};
     }
     case 'g/hand': {   // PD-365: draw, stow or drop a weapon or shield; the reducer works out what it costs (handCost), so the free change is once a turn whoever sends it
       if (!e || e.phase !== 'combat' || !['draw', 'stow', 'drop'].includes(d.act) || typeof d.item !== 'string' || !d.item || d.item.length > 40 || activeKey(g) !== d.key || !(isDM || h.owns(g, a, d.key))) return g;
@@ -212,7 +213,8 @@ export function reduceEnc(g, op, ctx, h) {   // h: {dm, owns(g, a, key), keyOk}
       const cur = e.acts[d.key] || rulesetOfTable(g).turn.unspent(), lost = (e.dropped || {})[d.key] || [];
       let dropped = lost;
       if (d.act === 'drop') { if (lost.includes(d.item) || lost.length >= 8) return g; dropped = [...lost, d.item]; } else if (lost.includes(d.item)) dropped = lost.filter(x => x !== d.item);
-      const o = {...g, enc: {...e, acts: c.use === 'none' ? e.acts : {...e.acts, [d.key]: {...cur, [c.use]: true}}, dropped: {...(e.dropped || {}), [d.key]: dropped}}}, what = typeof d.name === 'string' ? d.name.replace(/\s+/g, ' ').trim().slice(0, 40) : '';
+      const paid = c.use === 'none' || c.use === 'free' ? {...cur, [c.use]: true} : rulesetOfTable(g).turn.take(cur, c.use); if (!paid) return g;   // 'free' is the turn's one free change, not an action
+      const o = {...g, enc: {...e, acts: c.use === 'none' ? e.acts : {...e.acts, [d.key]: paid}, dropped: {...(e.dropped || {}), [d.key]: dropped}}}, what = typeof d.name === 'string' ? d.name.replace(/\s+/g, ' ').trim().slice(0, 40) : '';
       const did = `${d.act === 'draw' ? (lost.includes(d.item) ? 'picks up' : d.shield === true ? 'puts on' : 'draws') : d.act === 'drop' ? 'drops' : d.shield === true ? 'takes off' : 'puts away'} the ${what}`;
       return what ? say(o, `${cname(g, d.key)} ${did}${c.use === 'action' ? ' (action)' : ''}.`, {k: 'guard', a: d.key, w: did}) : o;   // the table sees a change of weapon (run 9)
     }
@@ -226,8 +228,8 @@ export function reduceEnc(g, op, ctx, h) {   // h: {dm, owns(g, a, key), keyOk}
     }
     case 'g/down': {   // the DM marks a token down (or fled); the active token going down passes the turn; the last foe ends the fight
       if (isDM && d.key && d.key[0] === 'c' && g.pos[d.key] && !(g.dying && g.dying[d.key]) && !(e && e.phase === 'combat')) {   // a character falls outside a fight: dying all the same, and any move they had waiting is off
-        const g1 = dropAll(g, d.key), dead = d.dead === true;
-        return settle(say({...g1, dying: {...(g.dying || {}), [d.key]: rulesetOfTable(g).down.fallen(dead)}, ...(e ? {enc: {...e, queue: (e.queue || []).filter(q => q.key !== d.key)}} : {})}, `${cname(g, d.key)} is ${dead ? 'killed outright' : 'down and dying'}.`, {k: 'down', t: d.key, w: dead ? 'is killed outright' : 'is down and dying'}));
+        const g1 = dropAll(g, d.key), dead = d.dead === true, D = rulesetOfTable(g).down, is = `is ${D.fallWords(dead)}`;
+        return settle(say({...g1, dying: {...(g.dying || {}), [d.key]: D.fallen(dead)}, ...(e ? {enc: {...e, queue: (e.queue || []).filter(q => q.key !== d.key)}} : {})}, `${cname(g, d.key)} ${is}.`, {k: 'down', t: d.key, w: is}));
       }
       if (!isDM || !e || e.phase !== 'combat' || !(g.pos[d.key] || isLost(e, d.key)) || !e.order.includes(d.key)) return g;
       const hitAt = typeof d.by === 'string' && ((g.oa || []).find(o => o.mover === d.key && o.reactor === d.by && o.tid === tidOf(g)) || {}).at, tk = g.pos[d.key];
@@ -237,7 +239,7 @@ export function reduceEnc(g, op, ctx, h) {   // h: {dm, owns(g, a, key), keyOk}
       g = dropStance(g, d.key); if (d.fled !== true && !e.down[d.key]) g = addBody(g, d.key, a + ':' + op.s);   // PD-469: it can be searched
       const p = g.pos[d.key], nm = d.key.slice(2), boom = isMonsterKey(d.key) && d.fled !== true && !e.down[d.key] && g.map && p && deathOf(nm) ? {burst: [...(e.burst || []), {name: nm, x: p.x, y: p.y, sz: p.sz || 1, hits: caught(g, d.key, nm)}]} : {};
       let e2 = {...g.enc, down: {...e.down, [d.key]: true}, ...boom}, g2 = {...g, enc: e2};
-      if (d.key[0] === 'c' && !(g.dying && g.dying[d.key])) g2 = say({...g2, dying: {...(g.dying || {}), [d.key]: rulesetOfTable(g).down.fallen(d.dead === true)}}, `${cname(g, d.key)} is ${d.dead === true ? 'killed outright' : 'down and dying'}.`, {k: 'down', t: d.key, w: d.dead === true ? 'is killed outright' : 'is down and dying'});
+      if (d.key[0] === 'c' && !(g.dying && g.dying[d.key])) { const D = rulesetOfTable(g).down, is = `is ${D.fallWords(d.dead === true)}`; g2 = say({...g2, dying: {...(g.dying || {}), [d.key]: D.fallen(d.dead === true)}}, `${cname(g, d.key)} ${is}.`, {k: 'down', t: d.key, w: is}); }
       else if (d.key[0] !== 'c' && !e.down[d.key]) g2 = say(g2, null, d.fled === true ? {k: 'guard', a: d.key, w: 'flees'} : {k: 'down', t: d.key});
       if (isMonsterKey(d.key)) { const {[d.key]: _t, ...pos} = g2.pos; g2 = {...g2, pos, oa: (g2.oa || []).filter(o => o.mover !== d.key && o.reactor !== d.key)}; }   // its token goes at once, not when the fight ends (owner, 2026-12-23): the body's mark stays, and its square is free
       const ended = checkEnd(g2); if (ended !== g2) return ended;   // the fight is over or lost: nobody's turn
@@ -261,7 +263,7 @@ export function reduceEnc(g, op, ctx, h) {   // h: {dm, owns(g, a, key), keyOk}
     }
     case 'g/dfail': {   // damage at 0 HP: a failed death save, two from a critical hit; as much as the maximum kills (SRD). It ends being stable
       const x = g.dying && g.dying[d.key]; if (!isDM || !x || x.st === 'dead' || ![1, 2].includes(d.n)) return g;
-      const now = rulesetOfTable(g).down.hurtDown(x, d.n, d.dead === true), {f, st} = now;
+      const now = rulesetOfTable(g).down.hurtDown(x, d.n, d.dead === true), {f, st} = now; if (now === x) return g;   // rules under which a blow does nothing more to the fallen
       const o = say({...g, dying: {...g.dying, [d.key]: {...now, due: st === 'dying' && !!x.due}}}, `${cname(g, d.key)} is hurt while down: ${st === 'dead' ? 'dead' : `${f} failed death save${f === 1 ? '' : 's'}`}.`, {k: 'down', t: d.key, w: `is hurt while down: ${st === 'dead' ? 'dead' : `${f} failed death save${f === 1 ? '' : 's'}`}`});
       return st === 'dead' && x.due ? onward(o, d.key) : settle(o);
     }

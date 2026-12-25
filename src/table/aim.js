@@ -1,6 +1,7 @@
 /* PD-462: a tap aims, a button acts (docs/design/table-panel-mobile.md, section 4): the buttons for what is aimed at on the map, and the way to get there. No rules of its own:
    moving, doors, rewards, captives, showing and hiding are the map's, encpane's and attack's. `aim` is what mappane.js says is aimed at. */
 import { mayOrder, order, spotOrders } from './orderspane.js';
+import { distOf } from './range.js';
 import { mayTarget } from './orders.js';
 import { findPath } from '../map/path.js';
 import { isAlly } from './npc.js';
@@ -21,7 +22,7 @@ export function approach(g, key, aim, to, cells = 1, ok = () => true) {
   let best = null;
   for (let y = to.y - cells - sz + 1; y < to.y + far + cells; y++) for (let x = to.x - cells - sz + 1; x < to.x + far + cells; x++) {
     if (x < 0 || y < 0 || x >= aim.map.w || y >= aim.map.h || !ok({ x, y })) continue;
-    const r = findPath(aim.map, me, { x, y }, others, diag, diagN);
+    const r = findPath(aim.map, me, { x, y }, others, diag, diagN, undefined, distOf(g));
     if (r && r.path && r.path.length && (!best || r.ft < best.ft)) best = { x, y, path: r.path, ft: r.ft };
   }
   return best;

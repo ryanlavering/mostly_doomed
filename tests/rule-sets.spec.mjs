@@ -39,6 +39,7 @@ test('@quick the table asks g.rules: missing means 5e, and an unknown set answer
   expect(rulesetOfTable(null)).toBe(TABLE_RULES['5e']); expect(rulesetOfTable({})).toBe(TABLE_RULES['5e']); expect(rulesetOfTable({ rules: 'pf9' })).toBe(UNKNOWN_TABLE); expect(rulesetOfTable({ rules: 'toString' })).toBe(UNKNOWN_TABLE);
   for (const id of Object.keys(RULESETS)) expect(rulesetOfTable({ rules: id }).known, id).toBe(true);
   for (const part of PARTS) expect(Object.keys(UNKNOWN_TABLE[part]).sort(), part).toEqual(Object.keys(TABLE_RULES['5e'][part]).sort());
+  for (const part of PARTS) for (const m of Object.keys(TABLE_RULES['5e'][part])) expect(Object.keys(TABLE_RULES.toy[part]), `toy ${part}.${m}`).toContain(m);
 });
 
 test('@quick the parts of a rule set that the table uses are pure: they import nothing', () => {
