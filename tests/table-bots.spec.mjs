@@ -173,3 +173,21 @@ test('@quick MD-14: with the flanking house rule on a bot walks to the other sid
   // monsters do the same to the party
   const m = plan(scene({ 'm:G1': at(2, 3), 'm:G2': at(6, 3), 'c:f': at(7, 3) }), { ...me(), key: 'm:G1' }); expect(end(m)).toMatchObject({ x: 8, y: 3 });
 });
+
+test('@quick MD-77: a monster with no way to its nearest foe takes another, closes up behind its own, hides, or dodges (playtest: a rat shot at six rounds running)', () => {
+  const at = (rows, pos) => { const m = makeMap(rows[0].length, rows.length); rows.forEach((r, y) => [...r].forEach((c, x) => { if (c !== '.') setKind(m, x, y, c); })); return { map: m, mode: { diag: '555', move: 'turn' }, pos, enc: { down: {} } }; };
+  const rat = (g, k = 'm:Rat') => plan(g, { key: k, hp: 7, maxHp: 7, speed: 30, role: 'melee', attacks: [{ key: 'bite', reach: 5 }] }), end = s => { const p = s.find(x => x.t === 'move'); return p && p.path[p.path.length - 1]; };
+  const hero = (x, y) => ({ x, y, sz: 1 });
+  // one hero in a cell of its own behind a door; another in the open, farther off
+  const shut = ['..........', '..........', 'sss.......', '..s.......', '..s.......'];
+  const two = rat(at(shut, { 'c:a': hero(0, 4), 'c:b': hero(9, 0), 'm:Rat': hero(3, 4) })); expect(two.some(s => s.t === 'attack' && s.target === 'c:b') || end(two).x > 3).toBe(true);
+  // a corridor with its own kind in front: it closes up
+  const hall = ['ssssssssss', '..........', 'ssssssssss'], mates = rat(at(hall, { 'c:a': hero(1, 1), 'm:Rat 2': hero(2, 1), 'm:Rat': hero(8, 1) })); expect(end(mates)).toEqual({ x: 3, y: 1 });
+  expect(rat(at(hall, { 'c:a': hero(1, 1), 'm:Rat 2': hero(2, 1), 'm:Rat': hero(3, 1) })).map(s => s.t)).toEqual(['endturn']);   // as near as it gets
+  // a body fills the only square next to the hero: it hides from the arrows, and with nowhere to hide it dodges
+  const nook = ['ssssss...s', 'ssssss.sss', '..........', 'ssssssssss'], body = (rows, x) => { const y = rows.length - 2, g = at(rows, { 'c:a': hero(0, y), 'm:Rat 2': hero(1, y), 'm:Rat': hero(x, y) }); g.enc.down['m:Rat 2'] = true; return g; };
+  const into = end(rat(body(nook, 4))); expect(into && into.y < 2, JSON.stringify(into)).toBe(true); expect(rat(body(hall, 4)).map(s => s.t)).toEqual(['dodge', 'endturn']);
+  const hid = body(nook, 4); Object.assign(hid.pos['m:Rat'], into); expect(rat(hid).map(s => s.t)).toEqual(['endturn']);   // hidden: it stays
+  // heroes are as they were: they wait
+  const g = body(hall, 4); expect(plan({ ...g, pos: { 'm:Rat': hero(0, 1), 'c:b': hero(1, 1), 'c:a': hero(4, 1) } }, { key: 'c:a', hp: 7, maxHp: 7, speed: 30, role: 'melee', attacks: [{ key: 'sword', reach: 5 }] }).map(s => s.t)).toEqual(['endturn']);
+});

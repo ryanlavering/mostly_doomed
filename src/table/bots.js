@@ -4,9 +4,9 @@
    Steps: {t:'move', path}, {t:'dash'}, {t:'disengage'}, {t:'attack', target, attack}, {t:'heal', target, heal}, {t:'word', target} (bonus action), {t:'give', target} (a healing potion to an ally), {t:'power', power, target} (a class feature), {t:'second'} (the bonus action's strike: the other light weapon, a monk's fist), {t:'endturn'} */
 import { spellTargets } from './spells.js';
 import { spellsOn } from './boons.js';
-import { findPath } from '../map/path.js';
+import { findPath, overlaps } from '../map/path.js';
 import { gap, clear, rangeOf, whyNot, distOf } from './range.js';
-import { wayOut } from './flee.js';
+import { wayOut, walks } from './flee.js';
 import { gripWhy, flankedBy } from './conds.js';
 import { houseRule } from './allow.js';
 import { powerWhy, powerTargets } from './powers.js';
@@ -194,6 +194,10 @@ function turnPlan(g, me, opts) {
     if (p) {
       if (p.ft > speed) { const cut = trim(state, key, p, speed, diag), end = cut.length ? {...here, ...cut[cut.length - 1]} : here; if (!option(end) && p.ft <= speed * 2) { const b = fast('dash'); steps.push({t: 'dash', ...(b || {})}); speed *= 2; dashed = !b; } }   // a javelin thrown on the way beats a dash
       move(p, speed);
+    } else if (isMonsterKey(key) && speed > 0 && !option()) {
+      const o = noWay(state, key, foesOf(state, key), rangeOf(atk.thrown ? {reach: atk.reach} : atk), speed, diag);
+      if (o && o.path) { if (o.path.ft > speed) { steps.push({t: 'dash'}); speed *= 2; dashed = true; } move(o.path, speed); }
+      else if (o && o.dodge) return [...steps, {t: 'dodge'}, {t: 'endturn'}];
     }
   }
   // MD-52: Patient Defense. With several foes at its side a monk would rather be hard to hit than strike once more: hurt, or three of them.
@@ -201,6 +205,18 @@ function turnPlan(g, me, opts) {
   const struck = !dashed && strike(), guard = beset() && fast('dodge'); if (guard) steps.push({t: 'dodge', ...guard});
   if (struck) { if (me.twin && atk && !atk.ranged && !steps.some(s => s.bonus)) steps.push({t: (me.powers || []).some(p => p.kind === 'flurry' && p.left > 0) ? 'flurry' : 'second'}); const more = (me.powers || []).find(p => p.kind === 'again' && p.left > 0); if (more && !((g.enc && g.enc.acts && g.enc.acts[key]) || {}).surged && (foes.length > 1 || me.hp <= me.maxHp / 2)) steps.push({t: 'power', power: more.id}); }   // Dash was the action
   return [...steps, {t: 'endturn'}];
+}
+
+/** MD-77: a monster with no way to its nearest foe. Another foe it can get to; else, when only its own side is in the way (standing, not a body: that stays), up close behind them; else out of the foes' line of sight.
+    {path: findPath's or null, dodge: nowhere to go and in somebody's sight}; null = it is hidden already. */
+export function noWay(g, key, foes, reach, speed, diag) {
+  const pos = g.pos[key], D = distOf(g), byWay = foes.map(k => ({k, d: gap(pos, g.pos[k], D)})).sort((a, b) => a.d - b.d || (a.k < b.k ? -1 : 1));
+  for (const {k} of byWay.slice(1)) { const p = approach(g, key, k, reach, speed, diag); if (p) return {path: p}; }
+  const own = {...g, pos: Object.fromEntries(Object.entries(g.pos).filter(([k]) => k === key || isMonsterKey(k) !== isMonsterKey(key) || isOut(g, k)))}, cells = [...walks(g.map, pos, others(g, key), speed * 2, D).values()].filter(c => !Object.entries(g.pos).some(([k, o]) => k !== key && overlaps(c.x, c.y, pos.sz || 1, o)));
+  const best = (list, worth) => { let b = null; for (const c of list) { const w = worth(c); if (!b || w < b.w || (w === b.w && c.ft < b.c.ft)) b = {c, w}; } return b && b.c.ft ? {path: findPath(g.map, pos, {x: b.c.x, y: b.c.y}, others(g, key), diag, 0, undefined, D)} : null; };
+  for (const {k} of byWay) if (approach(own, key, k, reach, speed, diag)) return best(cells.filter(c => c.ft <= speed), c => gap({...c, sz: pos.sz}, g.pos[k], D)) || {path: null};
+  const seen = c => foes.some(k => clear(g.map, g.pos[k], {...c, sz: pos.sz}, D)); if (!seen(pos)) return null;
+  return best(cells.filter(c => !seen(c)), c => c.ft) || {path: null, dodge: true};
 }
 
 /** Free-movement phase (no tracked turns): a bot queues one step toward the nearest hidden or visible point of interest `goal` ({x, y}), if any. */
