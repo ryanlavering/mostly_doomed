@@ -439,7 +439,7 @@ const LOOKS = 2, ASIDE = 15;
 function lookAbout(t, g, pd, state, mine, opts, now) {
   const at = ((t.meta && t.meta.roomId) || 'x') + '|' + ((g.map && g.map.label) || ''), s = state.looks && state.looks.at === at ? state.looks : (state.looks = { at, sent: {}, walks: {} }), all = openFeats(g); if (all.some(f => f.ask)) return true;
   const left = all.filter(f => !f.told && Object.keys(f.by || {}).length < LOOKS);
-  for (const f of left) for (const k of mine) { const tag = f.id + '>' + k; if (s.sent[tag] || lookWhy(g, f, k) !== '') continue; s.sent[tag] = 1; t.submit('g/featlook', { id: f.id, key: k, total: rollCheck(pd && pd.bag, k, lookSkill(g)).total }); return true; }
+  for (const f of left) for (const k of mine) { const tag = f.id + '>' + k; if (s.sent[tag] || lookWhy(g, f, k) !== '') continue; s.sent[tag] = 1; t.submit('g/featlook', { id: f.id, key: k, total: rollCheck(pd && pd.bag, k, lookSkill(g, f)).total }); return true; }
   if (state.exploring || g.enc.queue.length || (motionMode() === 'full' && busyMs(t) > 0) || !(now - (state.quiet || now) > (opts.exploreAfter ?? 900 * waitK(g)))) return false;
   const near = left.filter(f => (s.walks[f.id] || 0) < 2 && !Object.keys(f.by || {}).length && mine.some(k => Math.max(Math.abs(g.pos[k].x - f.x), Math.abs(g.pos[k].y - f.y)) <= 4)).map(f => ({ ...f, sz: 1 })), p = near.length ? bodyPlan(g, mine, k => meOf(g, k, pd), new Set(), near, ASIDE) : null;
   if (!p) return false; s.walks[p.id] = (s.walks[p.id] || 0) + 1; state.quiet = now; t.submit('g/queue', { key: p.key, path: p.path }); return true;

@@ -2,7 +2,7 @@
 import { concHit } from './conc.js';
 import { openBodies, searchWhy } from './bodies.js';
 import { rollCheck } from './exam.js';
-import { openFeats, lookWhy, lookSkill, the, capFirst } from './feats.js';
+import { openFeats, lookWhy, lookSkill, lookWords, capFirst } from './feats.js';
 import { undoPoint } from './undo.js';
 import { nextName, namesInUse } from '../map/newmon.js';
 import { activeKey, combatants, isOut, isLost } from './encounter.js';
@@ -14,6 +14,8 @@ import { askCheck } from './triespane.js';
 import { askFirst, offWhy } from './allowpane.js';
 import { toughNow, toughBelow, toughMode } from './tough.js';
 import { featuresFor } from '../map/features.js';
+import { person, secretOf } from '../map/people.js';
+import { speakUp } from './decide.js';
 import { prizeOf, anyPrize } from '../map/treasure.js';
 import { ruleOf, bodyRule } from './allow.js';
 import { stanceWords, stanceOf } from './stance.js';
@@ -30,7 +32,7 @@ import { unpopulate, mapMonsters, lurkers } from '../map/mappane.js';
 import { endEncounter, startEncounter } from './snapctl.js';
 import { pickMonsters, place, rewardSpot, entrySpots, startSpots, layScene, xpOf, crNum, TOUGH } from '../map/scene.js';
 import { entryFor, tableOf, poolFor, landBound } from '../map/scenetables.js';
-import { setHiddenCaptive, hideInScene, loadMapRecord, reopenMap, lightAt, sightOn, setSight, darken, loadLocal, enterDark, lightWayIn } from '../map/mappane.js';
+import { secretsOf, untold, tellUntold, setHiddenCaptive, hideInScene, loadMapRecord, reopenMap, lightAt, sightOn, setSight, darken, loadLocal, enterDark, lightWayIn } from '../map/mappane.js';
 import { fits } from '../map/path.js';
 import { SAMPLES, CATEGORIES, sampleExport } from '../map/samples.js';
 import { deadTag, isGone } from './dead.js';
@@ -58,7 +60,6 @@ export function condPick({ t, g, $ }, k) {
     $('option', { value: '' }, 'Condition…'), ...TABLE_CONDS.map(c => $('option', { value: c }, on.includes(c) ? `✓ ${cap(c)} (end)` : cap(c))));
 }
 
-const CAPTIVES = [['Mira the cartographer', false], ['Old Bram', true], ['A young squire', true], ['Sister Odalys', false]];   // name, whether they can fight
 const SIZE = {Tiny: 1, Small: 1, Medium: 1, Large: 2, Huge: 3, Gargantuan: 4};
 /** Fill the scene (DM): monsters sized to the party on plain floor away from the party, tracker rows for them, a reward in the far room. Returns a note for the DM. */
 /** The DM's own map: what is under the fog, with secret doors as walls. null when this device has none. */
@@ -85,10 +86,11 @@ export function populate(t, g, pd, rng = Math.random, scene = null, moved = fals
   const used = Object.values(g.pos).concat(spots.filter(Boolean)), r = laid ? laid.reward : rewardSpot(map, start, used), rich = { levels: lv, tough: toughNow() }, what = laid ? prizeOf(entryFor('prize', scene).id, rich) : anyPrize(rich, rng), loot = [];
   if (r) loot.push({ id: 'reward', x: r.x, y: r.y, kind: 'loot', label: what });
   const cap = laid ? laid.npc : rng() < 0.5 ? place(map, [{}], start, rng, { taken: used.concat(r ? [r] : []), minFar: 4 })[0] : null;   // sometimes a captive lies unconscious somewhere along the way
-  if (cap) { const [nm, fights] = CAPTIVES[Math.floor(rng() * CAPTIVES.length)], as = laid && laid.npc.hurt ? FOUND_AS[1 + Math.floor(rng() * 2)] : FOUND_AS[Math.floor(rng() * FOUND_AS.length)], max = statsOf({ fights }).hp, cur = as[2](max); loot.push({ id: 'captive', x: cap.x, y: cap.y, kind: 'npc', label: `${nm} (${as[1]} captive)`, awake: cur > 0, fights, hp: { cur, max } }); }
+  const people = {};
+  if (cap) { const who = person(rng, { place: scene ? entryFor('place', scene).id : '', name: pd.newName ? pd.newName(rng, Object.values(g.cards).map(c => c.card.name)) : undefined }), { fights } = who, as = laid && laid.npc.hurt ? FOUND_AS[1 + Math.floor(rng() * 2)] : FOUND_AS[Math.floor(rng() * FOUND_AS.length)], max = statsOf({ fights }).hp, cur = as[2](max); loot.push({ id: 'captive', x: cap.x, y: cap.y, kind: 'npc', label: `${who.name} (${as[1]} captive)`, about: who.about, awake: cur > 0, fights, hp: { cur, max } }); people.captive = secretOf(who); }
   if (moved) { const had = [...(loadLocal(t).loot || []), ...(g.loot || [])].some(l => l.id === 'reward'); hideInScene(t, { monsters: hidden, loot: r && !had ? [{ id: 'reward', x: r.x, y: r.y, kind: 'loot', label: prizeOf(entryFor('prize', scene).id, { ...rich, less: true }), moved: true }] : [] }); setSight(true); return ''; }
   const feats = scene ? featuresFor({ map: real || map, place: entryFor('place', scene).id, rng, danger: DANGER.indexOf(toughMode()) * 5 / (DANGER.length - 1), taken: loot, ...rich }) : [];   // MD-24: what stands about; what one hides is for this device alone
-  hideInScene(t, { monsters: hidden, loot, feats }); setSight(true); darken(t);   // the scene starts dark: the party sees by line of sight
+  hideInScene(t, { monsters: hidden, loot, feats, people }); setSight(true); darken(t);   // the scene starts dark: the party sees by line of sight
   return `Hid ${rows.length} monster${rows.length === 1 ? '' : 's'} (${Object.entries(counts).map(([n, c]) => c + ' ' + n).join(', ')}); they appear when their cell is revealed.${r ? ` Reward: ${what} at ${r.x},${r.y}, the spot farthest from the party.` : ''}${cap ? ` A captive lies at ${cap.x},${cap.y}.` : ''}`;
 }
 
@@ -168,7 +170,7 @@ export function renderScene({ table: t, g, $ }, extra = null) {
     row(by.party, unplaced.length && ways.length > 1 ? $('select', { 'aria-label': 'Party enters at', onchange: ev => { state.way = +ev.target.value; t.emit('state'); } }, ...ways.map((w, i) => $('option', Object.assign({ value: i }, w === way ? { selected: '' } : {}), w.name))) : null,
       unplaced.length ? $('button', { class: 'small', title: way ? `Put every unplaced character at ${way.name}` : 'Put every unplaced character on the first open cells', onclick: placeParty }, 'Place party') : null),
     row(by.populate, canPop ? $('button', Object.assign({ class: 'small', title: placed ? '' : 'Place someone first', onclick: () => { const n = populate(t, g, host()); try { window.__pdMapNote && window.__pdMapNote(n); } catch {} state.note = n; t.emit('state'); } }, placed ? {} : { disabled: '' }), by.populate.ok ? 'Populate again' : 'Populate scene') : null),
-    ...[...(g.loot || []).map(l => [l, false]), ...(local.loot || []).map(l => [l, true])].filter(([l]) => l.kind === 'npc').map(([l, hid]) => $('div', { class: 'prow fight', 'data-captive': l.id }, $('div', { class: 'nm' }, `Captive: ${l.label}${hid ? ', still hidden' : ''}`, $('div', { class: 'st' }, vitalWords(vitals(l)))),
+    ...[...(g.loot || []).map(l => [l, false]), ...(local.loot || []).map(l => [l, true])].filter(([l]) => l.kind === 'npc').map(([l, hid]) => $('div', { class: 'prow fight', 'data-captive': l.id }, $('div', { class: 'nm' }, `Captive: ${l.label}${hid ? ', still hidden' : ''}`, $('div', { class: 'st' }, vitalWords(vitals(l))), l.about ? $('div', { class: 'st' }, l.about) : null, secretLine(t, l, $)),
       $('select', { 'aria-label': `How ${l.label} is found`, onchange: ev => { const v = ev.target.value; ev.target.value = ''; if (!v) return; if (hid) setHiddenCaptive(t, l.id, v); else t.submit('g/capt', { id: l.id, state: v }); t.emit('state'); } }, $('option', { value: '' }, 'Found as…'), ...FOUND_AS.map(([id, words, hp]) => $('option', { value: id }, `${words[0].toUpperCase() + words.slice(1)}: ${hp(vitals(l).hp.max)} HP`))))),
     ...orphanRows(t, g, $),
     $('div', { class: 'prow' }, sightBox($, t)),
@@ -212,13 +214,15 @@ export function renderEnc({ table: t, g, me, isDM, $ }) {
         isDM && out && !isDead(n) ? b('Wakes up', 'g/npc', { key: nk, wake: true }) : null, isDM && !out ? b(n.mode === 'fight' ? 'Send to safety' : 'Let them fight', 'g/npc', { key: nk, mode: n.mode === 'fight' ? 'flee' : 'fight' }) : null));
   });
   const lootRows = (g.loot || []).map(l => { const k = near(l); return $('div', { class: 'prow fight', 'data-loot': l.id }, $('div', { class: 'nm' }, `${l.kind === 'npc' ? 'Captive' : 'Reward'}: ${l.label}`, l.fact ? $('div', { class: 'st' }, l.fact) : l.known ? $('div', { class: 'st' }, 'looked over') : l.kind === 'npc' ? $('div', { class: 'st' }, 'not looked over yet') : null,
-    l.kind === 'npc' && (isDM || vitals(l).hp.cur < 1) ? $('div', { class: 'st', 'data-vitals': '' }, vitalWords(vitals(l))) : null),
+    l.kind === 'npc' && (isDM || vitals(l).hp.cur < 1) ? $('div', { class: 'st', 'data-vitals': '' }, vitalWords(vitals(l))) : null, l.about ? $('div', { class: 'st' }, l.about) : null, isDM ? secretLine(t, l, $) : null),
     k ? $('div', { class: 'row' }, !openLook(l) ? $('button', { class: 'small', onclick: () => t.submit('g/exam', { id: l.id, key: k }) }, l.known ? 'Look closer' : 'Examine') : null, isDead(l) ? null : freeBtn(l, k)) : $('span', { class: 'st' }, 'not within reach')); });
   const bodyRows = openBodies(g).map(b => { const k = mineTok.find(x => searchWhy(g, b, x) !== null); if (!k) return null; const r = searchDo(t, g, b, k, isDM);   // PD-469
     return $('div', { class: 'prow fight', 'data-body': b.id }, $('div', { class: 'nm' }, `Body: ${b.key.slice(2)}`), $('div', { class: 'row' }, $('button', Object.assign({ class: 'small', title: r.title, onclick: r.run }, r.why ? { disabled: '' } : {}), 'Search the body'))); }).filter(Boolean);
   const featRows = openFeats(g).map(f => { const k = mineTok.find(x => lookWhy(g, f, x) !== null); if (!k) return null; const r = lookDo(t, g, f, k, isDM);   // MD-24
-    return $('div', { class: 'prow fight', 'data-featrow': f.id }, $('div', { class: 'nm' }, capFirst(f.name)), $('div', { class: 'row' }, $('button', Object.assign({ class: 'small', title: r.title, onclick: r.run }, r.why ? { disabled: '' } : {}), 'Look it over'))); }).filter(Boolean);
+    return $('div', { class: 'prow fight', 'data-featrow': f.id }, $('div', { class: 'nm' }, capFirst(f.name)), $('div', { class: 'row' }, $('button', Object.assign({ class: 'small', title: r.title, onclick: r.run }, r.why ? { disabled: '' } : {}), f.who ? 'Talk' : 'Look it over'))); }).filter(Boolean);
   const foundRows = (g.found || []).slice(-4).map(f => $('div', { class: 'st' }, `${f.by || 'Someone'} ${f.kind === 'npc' ? 'freed' : 'took'} ${f.label}`));
+  if (isDM) foundRows.push(...untold(t, g).map(p => $('div', { class: 'prow fight', 'data-untold': p.id }, $('div', { class: 'nm' }, `${p.name} has something to say`, $('div', { class: 'st' }, `Only you know: wants ${p.wants}. Knows: “${p.text}”`)),   // MD-25
+    $('div', { class: 'row' }, $('button', { class: 'small', onclick: () => { tellUntold(t, p); t.emit('state'); } }, 'Tell the party'), $('button', { class: 'small', onclick: () => { tellUntold(t, p, true); t.emit('state'); } }, 'Keep it back')))));
   const takeOver = k => {   // PD-452: watching, one tap makes a character yours and one gives it back; it counts from their next step
     const c = isDM && k[0] === 'c' && Object.values(g.cards).find(x => !x.away && x.seat && 'c:' + x.card.cid === k); if (!c || isGone(g, k)) return null;
     return $('button', { class: 'small', 'data-takeover': k, title: c.bot ? 'You play this character from their next step' : 'A bot plays this character again', onclick: () => t.submit('g/autoplay', { cid: k.slice(2), on: !c.bot }) }, c.bot ? 'Take over' : 'Give back'); };
@@ -295,10 +299,12 @@ export function searchDo(t, g, b, k, isDM) {
   const no = searchWhy(g, b, k), why = no === null ? 'Out of reach' : no || offWhy(g, 'object', isDM), pay = g.enc && g.enc.phase === 'combat' && bodyRule(g) !== 'free';
   return { label: pay ? 'Search (action)' : 'Search', why, title: why || (pay ? 'Uses the action' : ''), run: () => askFirst(t, { type: 'object', key: k, text: `${nameOf(g, k)}: search the body of ${b.key.slice(2)}` }, () => { undoPoint(t, 'loot', 'search', k); t.submit('g/search', { id: b.id, key: k }); }) };
 }
+/** What only the DM knows about a captive (MD-25); nothing at a table where they tell it by themselves, or it would be told twice. */
+function secretLine(t, l, $) { const s = speakUp(t) ? null : secretsOf(t, l); return s ? $('div', { class: 'st', 'data-secret': '' }, `Only you know: wants ${s.wants}. Knows: “${s.text}”`) : null; }
 /** MD-24: looking `f` over as `k`: {why, title, run}. The roll is made here, where the sheet is. */
 export function lookDo(t, g, f, k, isDM) {
-  const no = lookWhy(g, f, k), why = no === null ? (f.by || {})[k] !== undefined ? 'Looked it over already' : 'Not now' : no || offWhy(g, 'object', isDM), pay = g.enc && g.enc.phase === 'combat';
-  return { why, title: why || (pay ? 'Uses the action' : ''), run: () => askFirst(t, { type: 'object', key: k, text: `${nameOf(g, k)}: look over ${the(f.name)}` }, () => t.submit('g/featlook', { id: f.id, key: k, total: rollCheck((host() || {}).bag, k, lookSkill(g)).total })) };
+  const no = lookWhy(g, f, k), why = no === null ? (f.by || {})[k] !== undefined ? f.who ? 'Talked to already' : 'Looked it over already' : 'Not now' : no || offWhy(g, 'object', isDM), pay = g.enc && g.enc.phase === 'combat';
+  return { why, title: why || (pay ? 'Uses the action' : ''), run: () => askFirst(t, { type: 'object', key: k, text: `${nameOf(g, k)}: ${lookWords(f).replace(/^./, c => c.toLowerCase())}` }, () => t.submit('g/featlook', { id: f.id, key: k, total: rollCheck((host() || {}).bag, k, lookSkill(g, f)).total })) };
 }
 /** Taking a reward, or freeing a captive, as `k` who stands next to it: {label, why, title, run}. In a fight a captive is freed on the turn of one next to them, with the action (PD-363). */
 export function lootDo(t, g, l, k, me, isDM) {

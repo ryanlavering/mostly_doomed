@@ -69,13 +69,14 @@ const svg = inner => { const s = document.createElement('span'); s.innerHTML = `
 
 /** The palette, or for the two tools that do not paint their choices, at the same height. `who` is the row of token pickers. */
 /** The thing picked in the list: [name, what one sees, what it hides, where it stands]. */
-export const thingPicked = () => { const [p, i] = ui.thing.split('|'); return (FEATURES[p] || FEATURES.tavern)[+i] || FEATURES.tavern[0]; };
+/** [name, what one sees, what it hides], or null for a person, who is made up on the spot (MD-25). */
+export const thingPicked = () => { if (ui.thing === 'who') return null; const [p, i] = ui.thing.split('|'); return (FEATURES[p] || FEATURES.tavern)[+i] || FEATURES.tavern[0]; };
 function palette({ $, redo, who, entries, feats }) {
   if (ui.tool === 'who') return $('div', { class: 'epal opts', role: 'group', 'aria-label': 'Characters and monsters' }, ...who());
   if (ui.tool === 'entry') return $('div', { class: 'epal opts', role: 'group', 'aria-label': 'Ways and things' },
     $('div', { class: 'o' }, ...[['way', 'Ways in and out'], ['feat', 'Things']].map(([k, n]) => $('button', { type: 'button', 'data-mark': k, 'aria-pressed': String(ui.mark === k), onclick: () => { ui.mark = k; redo(true); } }, n))),
     ui.mark === 'way' ? $('div', { class: 'o' }, $('button', { onclick: () => { ui.sheet = 'ways'; redo(); } }, `Names (${entries})`))
-      : $('div', { class: 'o' }, $('select', { 'aria-label': 'Thing to put down', onchange: e => { ui.thing = e.target.value; redo(); } }, ...PLACES.map(p => $('optgroup', { label: p.name }, ...FEATURES[p.id].map((f, i) => $('option', Object.assign({ value: `${p.id}|${i}` }, ui.thing === `${p.id}|${i}` ? { selected: '' } : {}), f[0]))))), $('button', { style: 'flex:0 0 6.5em', onclick: () => { ui.sheet = 'feats'; redo(); } }, `List (${feats})`)));
+      : $('div', { class: 'o' }, $('select', { 'aria-label': 'Thing to put down', onchange: e => { ui.thing = e.target.value; redo(); } }, $('option', Object.assign({ value: 'who' }, ui.thing === 'who' ? { selected: '' } : {}), 'a person to talk to'), ...PLACES.map(p => $('optgroup', { label: p.name }, ...FEATURES[p.id].map((f, i) => $('option', Object.assign({ value: `${p.id}|${i}` }, ui.thing === `${p.id}|${i}` ? { selected: '' } : {}), f[0]))))), $('button', { style: 'flex:0 0 6.5em', onclick: () => { ui.sheet = 'feats'; redo(); } }, `List (${feats})`)));
   return $('div', { class: 'epal ink', role: 'group', 'aria-label': 'Palette' }, ...PAL.map(([k, short, full, bg]) => $('button', { type: 'button', class: 'DOL'.includes(k) ? 'gate' : '', 'data-ink': k, 'aria-label': full, title: full, 'aria-pressed': String(ui.ink === k && ui.tool !== 'erase'), style: `background:${bg}`,
     onclick: () => { ui.ink = k; ui.lockAt = null; if (ui.tool === 'erase') ui.tool = 'brush'; redo(true); } }, short)));
 }

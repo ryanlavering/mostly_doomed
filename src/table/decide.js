@@ -42,6 +42,8 @@ export const manual = t => { if (decideMode(t) !== 'manual') return false; const
 /** Are questions asked at all here? */
 /** Full auto at a Just me table. With other people the setting says nothing, so 'auto' alone is not enough to go by. */
 export const playsItself = t => solo && decideMode(t) === 'auto';
+/** MD-25: do freed captives speak for themselves here, or does the DM say when? */
+export const speakUp = t => solo && decideMode(t) !== 'manual';
 export const decides = t => solo && decideMode(t) !== 'auto';
 
 /* ---- who is who ---- */
@@ -167,7 +169,7 @@ function card(t, g, q) {
     case 'foe': { const k = takeable(g); return [`Foes in view: ${list(q.keys.map(x => x.slice(2)))}.`, [['Fight on', () => answer(t, q), true], ...(k ? [over(k)] : [])]]; }
     case 'fall': return [`${who} falls. Death saves have begun.`, [['Fight on', () => answer(t, q), true], ...(botHeld(g, q.k) ? [over(q.k)] : [])]];
     case 'turn': return [`${who}'s turn.`, [['Let it play', () => answer(t, q), true], over(q.k)]];
-    case 'captive': { const l = lootOf(g, q.id) || { label: 'a captive' }; return [`${who} is next to ${l.label}.${q.seen ? ' ' + q.seen : ''}`, [
+    case 'captive': { const l = lootOf(g, q.id) || { label: 'a captive' }; return [`${who} is next to ${l.label}.${l.about ? ' ' + l.about : ''}${q.seen ? ' ' + q.seen : ''}`, [
       ['Free', () => answer(t, q, () => t.submit('g/take', { id: q.id, key: q.k })), true],
       ...(q.seen ? [] : [['Examine', () => { if (!q.seen) { q.seen = examine(t, q) || 'Nothing more to see.'; keep(t); t.emit('state'); } }]]),
       ['Leave', () => answer(t, q)]]]; }

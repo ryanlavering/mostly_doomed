@@ -8,7 +8,7 @@ import { slowed, helpless } from './stance.js';
 import { deadTag } from './dead.js';
 import { dmCall, callText } from './allow.js';
 import { openBodies, searchWhy } from './bodies.js';
-import { openFeats, lookWhy, the } from './feats.js';
+import { openFeats, lookWhy, lookWords } from './feats.js';
 
 const isMonster = k => typeof k === 'string' && k[0] === 'm';
 const cardEntry = (g, key) => Object.entries(g.cards || {}).find(([, c]) => c.card.cid === String(key).slice(2));
@@ -120,7 +120,7 @@ export function nowState(g, me, opts = {}) {
     }
     // PD-469: a character of mine on or next to a body (a bot searches by itself)
     found: for (const b of openBodies(g)) for (const k of Object.keys(g.pos)) if (k[0] === 'c' && plays(g, k, me, {isDM}) === 'me' && searchWhy(g, b, k) === '') { act('search', 'Search the body', {bid: b.id, key: k}); break found; }
-    look: for (const f of openFeats(g)) for (const k of Object.keys(g.pos)) if (k[0] === 'c' && plays(g, k, me, {isDM}) === 'me' && lookWhy(g, f, k) === '') { act('lookover', `Look over ${the(f.name)}`, {fid: f.id, key: k}); break look; }   // MD-24
+    look: for (const f of openFeats(g)) for (const k of Object.keys(g.pos)) if (k[0] === 'c' && plays(g, k, me, {isDM}) === 'me' && lookWhy(g, f, k) === '') { act('lookover', lookWords(f), {fid: f.id, key: k}); break look; }   // MD-24
   } else if (stage === 'initiative') {
     out.text = isDM ? 'Rolling initiative…' : 'A monster is in view: rolling initiative.';
     if (isDM && (opts.rollingMs || 0) >= 2000 && open.has('auto-init')) act('auto-init', 'Roll initiative');

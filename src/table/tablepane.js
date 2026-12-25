@@ -10,7 +10,7 @@ import { game } from './pd-game.js';
 import { renderExams } from './exam.js';
 import { projectTracker, publicRoll, rebuildTracker } from './project.js';
 import { deathOf } from '../characters.js';
-import { renderMap, refitMap, publishMap, revealDue, autoReveal, resolveDoors, settleFeats, bgWhisper, exportLocal, importLocal, loadLocal, hiddenRowsOf, clearLocal, syncRoom, monsterWithheld, noteWithheld, mapNote, creep, lurkRoll, lurkTick, } from '../map/mappane.js';
+import { renderMap, refitMap, publishMap, revealDue, autoReveal, resolveDoors, settleFeats, untold, tellUntold, bgWhisper, exportLocal, importLocal, loadLocal, hiddenRowsOf, clearLocal, syncRoom, monsterWithheld, noteWithheld, mapNote, creep, lurkRoll, lurkTick, } from '../map/mappane.js';
 import { playerViewOn } from '../map/layers.js';
 import { isEditing } from '../map/editmode.js';   // PD-458
 import { renderSceneRoll, sceneDone, sceneRolls, SCENE_CSS } from './scenepane.js';
@@ -39,7 +39,7 @@ import { renderVote, renderAsk } from './votepane.js';
 import { stripNote } from './nowpane.js';
 import { LOG_CSS } from './logview.js';
 import { drawHome, dropHome, HOME_CSS } from './home.js';
-import { tickDecide, waits, decides, renderDecide, asksAward, decideBox, manual, playsItself } from './decide.js';
+import { tickDecide, waits, decides, renderDecide, asksAward, decideBox, manual, playsItself, speakUp } from './decide.js';
 import { DSAVE_CSS } from './partyrow.js';   // PD-466
 import { sheetId, openSheet, pushSheet } from './sheets.js';
 import { leftFor, backHere, foldModals } from './fold.js';
@@ -410,6 +410,7 @@ function tick() {
   if (dm === me) tickWorld(table, table.view().game);   // MD-30
   if (dm === me) tickBodies(table, table.view().game, pd());   // PD-469: what a searched body held
   if (dm === me && settleFeats(table, table.view().game)) table.emit('state');   // MD-24: what a look over something showed
+  if (dm === me && speakUp(table)) for (const p of untold(table, table.view().game)) if (tellUntold(table, p)) table.emit('state');   // MD-25: a freed captive tells what they know
   if (dm === me && resolveDoors(table, g)) table.emit('state');   // PD-346: doors opened, closed, unlocked or found
   if (dm === me && autoReveal(table, g)) table.emit('state');   // PD-345: sight reveals the map first, then what stood in it
   if (dm === me && !waits(table) && lurkTick(table, g, { auto: autopilotOn(g) })) table.emit('state');   // PD-348.23: monsters out of the party's sight live on this device only

@@ -28,7 +28,7 @@ export const HOUSE = {
   peek: {name: 'Whoever hides and steps into view', opts: {once: 'is seen at once', turn: 'stays unseen until the turn ends'}},
   flank: {name: 'Flanking: two on opposite sides of a foe', opts: {off: 'gives nothing', adv: 'gives advantage in melee'}},   // an optional rule of 5e, for both sides alike
   mdice: {name: 'What monsters roll to hit', opts: {show: 'shows on the map', hide: 'only I know'}},
-  feats: {name: 'Things to look over in a room', opts: {on: 'chests, graves, wells and the like', off: 'none'}},   // MD-24
+  feats: {name: 'Things to look over in a room', opts: {on: 'chests, graves, wells and the like, and people to talk to', off: 'none'}},   // MD-24
   refill: {name: 'After a long rest, new monsters in places you left', opts: {half: 'half the time', always: 'always', never: 'never'}},   // MD-31
 };
 export const houseRule = (g, id) => { const o = HOUSE[id].opts, v = g.allow && g.allow[id]; return Object.hasOwn(o, v) ? v : Object.keys(o)[0]; };

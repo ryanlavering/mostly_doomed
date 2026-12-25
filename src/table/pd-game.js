@@ -175,7 +175,7 @@ export const game = {
         if (a !== dm || !g.map || !Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0 || x >= g.map.w || y >= g.map.h) return g;
         const id = String(d.id || a + ':' + op.s).slice(0, 30);
         if (g.loot.some(l => l.id === id)) return g;
-        return {...g, loot: [...g.loot, {id, x, y, kind, label: String(d.label || '').slice(0, 60), ...(kind === 'npc' && d.awake === true ? {awake: true} : {}), ...(kind === 'npc' && d.fights === true ? {fights: true} : {}), ...(kind === 'npc' ? cleanVitals(d) : {})}].slice(-20)};
+        return {...g, loot: [...g.loot, {id, x, y, kind, label: String(d.label || '').slice(0, 60), ...(kind === 'npc' && d.awake === true ? {awake: true} : {}), ...(kind === 'npc' && d.fights === true ? {fights: true} : {}), ...(kind === 'npc' && typeof d.about === 'string' && d.about.trim() ? {about: d.about.trim().slice(0, 160)} : {}), ...(kind === 'npc' ? cleanVitals(d) : {})}].slice(-20)};
       }
       case 'g/exam': {   // PD-348 F11: a character within reach of a captive or reward looks it over; the DM decides what check, if any, that takes
         const l = g.loot.find(q => q.id === d.id), key = typeof d.key === 'string' ? d.key : '', tok = g.pos[key];

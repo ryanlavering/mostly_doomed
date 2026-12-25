@@ -12,6 +12,7 @@ import { offerUndo } from './undotoast.js';
 import { lastRollOf } from './sheetroll.js';
 import { charCard, publicCard } from './game/charcard.js';
 import { rulesetOf } from './rulesets/index.js';
+import { randomName } from './names.js';
 
 /** env: pd (the host object), getBag, save, ops(), allPacks, packRef, monsterByName, initOps, rowChar, rowHpOf, sheetRoll, castFromList,
     addLog, renderLog, root() (where the sheet is drawn), render() (redraw it), renderBag, random() (the page's seeded rng) */
@@ -37,6 +38,7 @@ pd.saveMap=(name,rec)=>{ if(!rec||typeof rec.enc!=='string') return null; getBag
 pd.deleteMap=id=>{ getBag().maps=(getBag().maps||[]).filter(m=>m.id!==id); save(); };
 pd.healFor=cid=>{ const c=ops().find(cid); if(!c) return {kind:'none'}; return hasSlots(c)?{kind:'slot',left:slotsLeft(c).reduce((a,b)=>a+b,0)}:{kind:'standin'}; };   // PD-342: where a support bot's heal comes from
 pd.spellsOf=cid=>{ const c=ops().find(cid); return c?spellsReady(c,packRef(),poolsOf(c)):[]; };   // PD-413: the palette
+pd.newName=(rng,avoid=[])=>randomName(rng,{avoid});   // MD-25: for somebody the party meets
 pd.powersOf=cid=>{ const c=ops().find(cid), r=c&&rulesetOf(c); return r&&r.powers?r.powers(c):[]; };   // MD-28: class features the table can use
 pd.usePower=(cid,id,n=1)=>{ const p=pd.powersOf(cid).find(x=>x.id===id); if(!p||p.left<n||n<1) return {ok:false}; const r=ops().setPoolUsed(cid,id,p.max-p.left+n); if(!r.ok) return r; if(p.kind==='rage') ops().edit(cid,{active:{...(ops().find(cid).active||{}),rage:true}}); save(); pd.refreshSheet(); return {ok:true}; };
 pd.endPower=(cid,id)=>{ const c=ops().find(cid); if(!c||!c.active||!c.active[id]) return; const a={...c.active}; delete a[id]; ops().edit(cid,{active:a}); save(); pd.refreshSheet(); };

@@ -130,7 +130,7 @@ export function nowParts({ table: t, g, me, isDM, $, opts = {} }) {
     else if (a.on) t.submit('g/stance', { key: act, act: 'help', on: a.on });
     else if (id === 'hide') { const foes = Object.keys(g.pos).filter(k => k[0] === 'm' && !(e.down || {})[k]).map(k => (pd0.monsterInfo(baseName(k.slice(2))) || {}).passive || 10); t.submit('g/stance', { key: act, act: 'hide', total: rollCheck(pd0.bag, act, 'stealth').total, dc: Math.max(...foes, 0), ...quick }); }
     else if (a.body) { undoPoint(t, 'loot', 'search', act); t.submit('g/search', { id: a.body, key: act }); }
-    else if (a.feat) t.submit('g/featlook', { id: a.feat, key: act, total: rollCheck(pd0 && pd0.bag, act, lookSkill(g)).total });   // MD-24: a roll is not taken back
+    else if (a.feat) t.submit('g/featlook', { id: a.feat, key: act, total: rollCheck(pd0 && pd0.bag, act, lookSkill(g, openFeats(g).find(x => x.id === a.feat))).total });   // MD-24: a roll is not taken back
     else if (a.loot) { undoPoint(t, 'loot', 'loot', act); t.submit('g/take', { id: a.loot, key: act }); }
     else if (a.door) t.submit('g/dreq', { key: act, ...a.door, ...(a.door.act === 'unlock' ? { mod: lockBonus(pd0 && pd0.bag, act) } : {}) });
     else if (a.id === 'potion') { const cid = act.slice(2), hp = () => { const c = (pd0.bag.characters || []).find(x => x.id === cid); return c && c.hp ? c.hp.cur ?? c.hp.max : 0; }, was = hp(); undoPoint(t, 'potion', 'potion', act); if ((pd0.drinkPotion(cid) || {}).ok) t.submit('g/eact', { key: act, act: 'action', did: 'potion', n: Math.max(0, hp() - was) }); } };

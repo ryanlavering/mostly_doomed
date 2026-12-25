@@ -4,6 +4,7 @@
    combat ends when every monster in the order is down or fled, then back to 'free'. */
 import { addBody } from './bodies.js';
 import { tell } from './events.js';
+import { houseRule } from './allow.js';
 import { noteWalk } from '../map/walk.js';
 import { seatJoined, rescued, putDown, isAlly, isDead, dyingCaptives, steady } from './npc.js';
 import { seen } from '../map/grid.js';
@@ -25,7 +26,7 @@ export const QUEUE_MAX = 12;
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
 
 /** Captives on the board take up their square like anyone else: nobody ends a move there (owner, 2026-12-21). */
-export const captives = g => (g.loot || []).filter(l => l.kind === 'npc').map(l => ({x: l.x, y: l.y, sz: 1, hostile: false}));
+export const captives = g => [...(g.loot || []).filter(l => l.kind === 'npc'), ...(houseRule(g, 'feats') === 'on' ? (g.feats || []).filter(f => f.who) : [])].map(l => ({x: l.x, y: l.y, sz: 1, hostile: false}));
 export const fresh = () => ({phase: 'free', queue: [], order: [], init: {}, turn: 0, round: 0, acts: {}, dropped: {}, down: {}, report: null, idle: 0});
 /** PD-364: how much of the scene is known; it only grows when something new turns up (ground, an opened door, a reward or captive, one taken, a monster). */
 export const knownOf = g => (g.map ? g.map.cells.reduce((n, c) => n + (c !== 'u') + (c === 'O'), 0) : 0) + (g.loot || []).length + 2 * (g.found || []).length + 2 * (g.feats || []).filter(f => f.told).length + Object.keys(g.pos || {}).filter(isMonsterKey).length;
