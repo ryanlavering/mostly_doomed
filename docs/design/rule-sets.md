@@ -11,25 +11,29 @@ A **rule set** is one object with an id (`5e`, later `pf2`, `doomed`). The game 
 ## Where it stands (2026-12-25)
 
 - Characters: mostly there. `SHEETS[system]` in `src/characters.js` supplies abilities, skills, saves, XP table, classes. But `charui.js` asks "is it 5e?" in 24 places.
-- The table: `check`, `turn`, `down`, `conditions`, `distance`, `rest` and `reward` are the rule set's (MD-15, two rounds). `rulesetOfTable(g)` (`src/rulesets/table.js`, also exported by `index.js`) gives the parts for `g.rules`; `src/rulesets/5e/<part>.js` are pure and import nothing. `toy` borrows 5e's until step 3. Rules this version does not know: the ops those parts decide (`RULE_OPS` in `src/table/pd-game.js`) change nothing, no XP is offered, an inn takes no money and no bot plays.
+- The table: `check`, `turn`, `down`, `conditions`, `distance`, `rest` and `reward` are the rule set's (MD-15, two rounds). `rulesetOfTable(g)` (`src/rulesets/table.js`, also exported by `index.js`) gives the parts for `g.rules`; `src/rulesets/5e/<part>.js` are pure and import nothing. The ?debug `toy` has its own `check`, `turn`, `down`, `conditions` and `distance` (`src/rulesets/toy/`, step 3) and borrows `rest` and `reward`. Rules this version does not know: the ops those parts decide (`RULE_OPS` in `src/table/pd-game.js`) change nothing, no XP is offered, an inn takes no money and no bot plays.
 - Still written into `src/table`: concentration, passive perception, monsters, spells, class features, the bots' choices, and what the second round left (below).
 
-### What the first round left in the table's code
+### Step 3: what the toy showed
 
-- **Words.** The sentences of the event list and the palette ("death save", "dodges", "readies") are still in the reducers and screens. The rule set gives the hand-change reasons, the Dash and Disengage words and the tally; the rest needs the events to be words the rule set supplies.
-- **The turn's shape.** `acts.action`, `acts.bonus`, `use.dash` and `use.dis` are state that screens, `palette.js`, spells, class features, feats, bodies and ideas read by name. Three actions need another shape there, not only another `turn.js`. The toy rule set (step 3) will show how far that goes.
-- **The death state.** `g.dying` is `{s, f, st, due}`, and `over.js`, `flight.js`, `rest.js`, `now.js` and the captives read `s`, `f` and `st`. A "dying 1 to 4" needs those to ask the rule set.
-- **Checks.** A check has two outcomes (`meets`, `hits`, `takes` with a saved flag). Four degrees of success need the cards to carry a degree instead of `saved` and `hit`.
-- **Also still there:** grapple and Hide totals against a DC, two-weapon and monk bonus attacks (`attack.js`), "one spell with a slot" (`spells.js`), the concentration DC, the bots' Dash distance (`fleebot.js`, `bots.js`), and the sheet's own death save (`src/characters.js`).
+`toy`: three actions a turn (the first move of a turn costs one, "Hurry" is a second move), no bonus action, reaction or dodge; no armor class (an attack's d20 and bonus hit on 10 or more, no criticals, cover does not count); at 0 HP a creature is out (`g.dying` says `stable`, nothing is rolled); dazed, held and shaken; a diagonal is two squares. `tests/toy-rules.spec.mjs` plays a fight won and one lost over the reducer with the table's bot loop.
 
-### What the second round left
+What the table now asks, where it assumed 5e: `turn.take` / `giveBack` (spending; a toy entry is `{action, bonus, used}`, `action` and `bonus` true when all three are gone, so "is an action left?" needs no new question), `turn.moveSpends`, `check.crits` and `check.armour`, `down.fallWords`; a blow that does nothing to the fallen sends nothing; a bot skips a move the turn does not have; `gap`, `clear`, `whyNot`, `hampered`, `coverOf`, `findPath`, `pathCost` and the flight from a fight are given the table's distance (`distOf(g)` in `range.js`; rules not known here are still measured 5e's way). The saved table and the protocol are as before for 5e.
 
-- **Distance.** Only the move itself (`g/move`) is priced by the table's rules. `gap` (`range.js`) and `findPath` (bots, the move preview, `aim.js`) take the rules as a last argument that nobody passes yet, so they count 5e's way; a second set has to pass it from `g`. Also fixed in the game: the 5 ft square, area shapes (`template.js`), the straight run of a charge (`conds.js` `runOf`), and the search's two-step diagonal rhythm (`path.js`).
-- **Conditions.** The screens list 5e's names (`TABLE_CONDS`). A check is rolled with disadvantage when poisoned or exhausted in `exam.js` (`rollCheck` gets no table). Prone as the table's own mark, the escape from a grapple as an action, what spells leave behind (slow, lit, chill), flanking and monster tactics are still in `stance.js` and `conds.js`. Which ops a helpless creature cannot send is the game's list.
-- **Rest.** What a rest gives back is the sheet's (`characters.js`). The buttons and lines say "short" and "long", and a night at an inn is a long rest.
-- **Reward.** The XP a level takes is `SHEETS`; XP by challenge rating (`monsters.js`, `map/scene.js`) belongs to the monsters part. The bots' level-up choices are still `xppane.js`.
+### Still 5e only
 
-**Next:** step 3, the made-up rule set playing a whole fight.
+Found by the toy or by reading for it; none of it stops a toy fight.
+
+- **The turn elsewhere.** A spell, a class feature, a feat, searching a body, freeing a captive, stabilising, picking a lock and an idea's check still set `action: true` or `bonus: true` themselves: in the toy each would use up the whole turn (`spells.js`, `powers.js`, `feats.js`, `bodies.js`, `npc.js`, `pd-game.js` `g/dreq`, `tries.js`, `stance.js` escape).
+- **The turn on screens.** "Use action", "Use bonus action", "Action (used)", "one action left" (`nowpane.js`, `now.js`, `encpane.js`, `palette.js`, `triespane.js`): no screen shows three actions, or that a move costs one. The palette offers Dodge, Disengage, Help, Hide and Ready, which the toy refuses.
+- **At 0 HP on screens and around them.** Death-save marks and words (`partyrow.js`, `tablepane.js`, `nowpane.js`, `over.js`); the toy's fallen read "stable". Captives and allies at 0 HP have 5e's saves and words (`npc.js`, `DS`). The flee vote counts the uncarried as dead (`flight.js`).
+- **The sheet's side.** The damage roll after a natural 20 doubles itself, and the sheet's own HP rules (concentration, Relentless Endurance, its death save) run whatever the table's rules are (`src/characters.js`). The toy sheet has no attacks: a toy character at a real table swings the improvised one, with 5e's bonus from its level (`botrun.js` `meOf`).
+- **Conditions.** Screens list 5e's names (`TABLE_CONDS` in the fight list and the map's colours); opportunity attacks have their own list (`map/oa.js`); a check is rolled with disadvantage when poisoned or exhausted (`exam.js`); flanking, monster tactics, what spells leave behind and the escape from a grapple are in `stance.js` and `conds.js`.
+- **Distance.** Adjacent for looting, doors, looks and opportunity attacks is a king's move everywhere (`pd-game.js`, `map/oa.js`, `npc.js`); the 5 ft square, area shapes, the straight run of a charge, a monster lurking (`map/lurk.js`) and the way to the next place (`onward.js`) count 5e's way.
+- **Words.** The sentences of the event list and the palette are in the reducers and screens ("saves", "dodges", "Armour", "stabilised").
+- **Checks.** Two outcomes only (`meets`, `hits`, `takes` with a saved flag); four degrees of success need the cards to carry a degree.
+- **The rest of the game.** Concentration, passive Perception, monsters (stat blocks, attack riders, resistances, XP), spells, class features, the bots' choices (`bots.js` plans one attack and 5e's bonus actions), grapple and Hide totals against a DC, "one spell with a slot". A short and a long rest, a night at an inn, XP and level-up are the toy's too, borrowed.
+- **New game.** No screen makes a toy table (`ruleSets()` leaves it out): it is a test's and `?debug`'s only.
 
 The safety net for every round: `tests/rules-golden.spec.mjs` plays five seeded fights and every rule op and compares a hash of every state with `tests/fixtures/rules-golden.json` (`GOLD=1` writes it anew, only for a change of behaviour that is meant).
 
@@ -63,5 +67,5 @@ What stays in the game, whatever the rules: maps, scenes, sight and hiding on th
 
 1. Now, with the first settling: the rules above, `facts(c)` for cards, `g.rules`, the counting test.
 2. Move the table's 5e into `src/rulesets/5e/`, one part of the list at a time, starting with `check`, `turn` and `down`. Behaviour and seeded rolls stay the same.
-3. Prove it with a tiny made-up rule set (three actions, no AC, no death saves) that a test plays a whole fight with. It shows what is still fixed long before Pathfinder does.
+3. Done (2026-12-25). Prove it with a tiny made-up rule set (three actions, no AC, no death saves) that a test plays a whole fight with. It shows what is still fixed long before Pathfinder does.
 4. Then a real second one. Before Pathfinder: check which of its texts and monsters its licence lets us ship.
