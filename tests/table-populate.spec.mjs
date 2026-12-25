@@ -43,3 +43,13 @@ test('@quick MD-74: a rolled scene holds no monster that most of the party canno
   }
   expect(met.axe).toBe(0); expect(met.magic).toBeGreaterThan(0);
 });
+
+test('@quick MD-75: a big monster is placed where it can come out, if there is such a place (playtest: a winter wolf shut in by rocks)', async () => {
+  const { place, roams } = await import('../src/map/scene.js');
+  const rows = ['##############', '#oooooooooooo#', '#oooooooooooo#', '######o#######', '#oooooooooooo#', '#oooooooooooo#', '##############'], map = { w: 14, h: 7, cells: rows.join('').split('').map(c => c === '#' ? 's' : c) }, start = { x: 1, y: 1 };
+  expect(roams(map, start, 1)).toBe(null); const can = roams(map, start, 2); expect(can.has(1 * 14 + 11)).toBe(true); expect(can.has(4 * 14 + 5)).toBe(false);
+  const rooms = sz => new Set(Array.from({ length: 40 }, (_, i) => place(map, [{ sz }], start, seeded(i * 31 + 7))[0].y > 3 ? 'far' : 'near'));
+  expect([...rooms(2)]).toEqual(['near']); expect(rooms(1).has('far')).toBe(true);   // one square: through the gap
+  const shut = { ...map, cells: map.cells.map((c, i) => i % 14 > 3 && i < 42 ? 's' : c) }; shut.cells[3 * 14 + 2] = 'o';
+  expect(place(shut, [{ sz: 2 }], start, seeded(3))[0]).toBeTruthy();   // nowhere better: it still turns up
+});
