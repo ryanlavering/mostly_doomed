@@ -5,6 +5,7 @@ import { speedOf, hasSlots, slotsLeft, healingDice } from './characters.js';
 import { acOf, speedBonusOf } from './armor.js';
 import { handsView, attacksOf as hookAttacksOf, monsterInfo, saveModOf, resistancesOf, damageTaken, spellAreaOf } from './hooks.js';
 import { spellsOf as spellsReady } from './spellcast.js';
+import { OWN_ID, loadOwn, mergeOwn } from './monsters.js';
 import { poolsOf, spentOf } from './resources.js';
 import { rowHp } from './dmkit.js';
 import { LEANINGS, quickCharacter, arrayForClass } from './creator.js';
@@ -53,6 +54,9 @@ pd.hasPotion=cid=>!!potionOf(cid);
 pd.drinkPotion=cid=>{ const it=potionOf(cid); if(!it) return {ok:false}; const r=ops().useItem(cid,it.id); save(); return {ok:!!(r&&r.ok)}; };
 pd.monsterPool=()=>allPacks().flatMap(p=>p.monsters||[]);   // PD-342 E2: every monster record, for scene population
 pd.monsterInfo=name=>monsterInfo(monsterByName(name),packRef());   // H3: size, speed in feet, ability mods, attacks with reach
+/* MD-27: one's own monsters go along when the DM hands over, only those the game names */
+pd.ownMonsters=names=>{ const want=new Set(names.map(n=>String(n).replace(/\s+\d+$/,'').toLowerCase())); return loadOwn(localStorage).filter(m=>want.has(m.name.toLowerCase())); };
+pd.takeMonsters=list=>Array.isArray(list)&&list.length?mergeOwn(localStorage,list.slice(0,60),{taken:allPacks().filter(p=>p.id!==OWN_ID).flatMap(p=>(p.monsters||[]).map(m=>m.name)),rename:false}):{added:[]};
 pd.damageFor=(target,amount,type,how)=>damageTaken(amount,type,resistancesOf(target&&target.cid?(target.rage?{...(ops().find(target.cid)||{}),active:{rage:true}}:ops().find(target.cid)):monsterByName(target&&target.monster)),how||{});   // PD-368: {applied, why} after resistance, immunity or vulnerability
 pd.trackerRows=()=>{ const I=getBag().init||{rows:[],turn:0,round:1}; return {round:I.round,turn:I.turn,rows:I.rows.map(r=>{ const m=r.kind!=='pc'&&!r.cid?monsterInfo(monsterByName(r.name)):null; return {name:r.name,total:r.total,kind:r.kind||null,cid:r.cid||null,hp:r.hp||null,ac:r.ac??(m?m.ac:null),dead:!!r.dead,size:m?m.size:null,speed:m?m.speed:null}; })}; };
 /* H5: a saving throw for a character (by id: through the sheet, with every switch and feature) or a monster (by pack name: d20 + its ability modifier; the pack has no save proficiencies yet). opts: {dc, adv, dis} */

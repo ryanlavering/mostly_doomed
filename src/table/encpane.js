@@ -79,8 +79,9 @@ export function populate(t, g, pd, rng = Math.random, scene = null, moved = fals
   const real = realMap(t), map = real && real.w === g.map.w && real.h === g.map.h ? real : g.map;   // the published map hides rock and floor alike under the fog: rewards and monsters landed in rock (run 11 friction 035)
   const start = fits(map, mid.x, mid.y, 1) ? mid : (({ x, y }) => ({ x, y }))(g.pos[party[0]]);   // the middle of a party spread round a corner can be a wall
   { const rows0 = (pd.bag.init && pd.bag.init.rows) || []; if (gone.length && pd.bag.init) pd.bag.init.rows = rows0.filter(r => !gone.some(n => r.name === n)); }
-  const taken = Object.values(g.pos), top = Math.max(...lv) + 1, laid = scene && layScene(map, start, poolFor(pd.monsterPool(), entryFor('place', scene).id, m => xpOf(m.cr) >= 25 && crNum(m.cr) <= top), lv, rng, entryFor('trouble', scene).id, { taken, avoid: recent, tough: tough });
-  const picks = laid ? laid.picks : pickMonsters(pd.monsterPool().filter(landBound), lv, rng, { avoid: recent, share: tough });
+  const rolled = pd.monsterPool().filter(m => m.random !== false);   // MD-27: one's own may be kept out of random scenes
+  const taken = Object.values(g.pos), top = Math.max(...lv) + 1, laid = scene && layScene(map, start, poolFor(rolled, entryFor('place', scene).id, m => xpOf(m.cr) >= 25 && crNum(m.cr) <= top), lv, rng, entryFor('trouble', scene).id, { taken, avoid: recent, tough: tough });
+  const picks = laid ? laid.picks : pickMonsters(rolled.filter(landBound), lv, rng, { avoid: recent, share: tough });
   const spots = laid ? laid.spots : place(map, picks.map(m => ({ sz: SIZE[m.size] || 1 })), start, rng, { taken, together: true }), counts = {}, rows = [], hidden = [];
   recent.push(...new Set(picks.map(m => m.name))); recent.splice(0, Math.max(0, recent.length - 6));
   const inUse = namesInUse(g, pd.bag.init && pd.bag.init.rows);   // a Goblin 1 the DM placed by hand keeps its name to itself

@@ -52,6 +52,8 @@ function cleanMonster(m) {
     if (c && str(c.name, 30) && str(c.with, 20) && isInt(c.ft, 5, 100)) t.charge = { name: str(c.name, 30), ft: c.ft, with: str(c.with, 20).toLowerCase(), ...(DICE.test(String(c.damage || '')) ? { damage: c.damage, type: str(c.type, 24) } : {}), ...(isInt(c.dc, 1, 30) ? { dc: c.dc, prone: c.prone === true } : {}) };
     if (Object.keys(t).length) o.tactics = t;
   }
+  if (typeof m.traits === 'string' && m.traits.trim()) o.traits = m.traits.trim().slice(0, 2000);   // MD-27: free text, for the DM; its lines are kept
+  if (m.random === false) o.random = false;   // MD-27: never picked for a random scene
   if (Array.isArray(m.attacks)) {
     const at = []; for (const a of m.attacks.slice(0, PACK_LIMITS.attacks)) { if (!a || !str(a.name, 40) || !isInt(a.toHit, -10, 30) || !DICE.test(String(a.damage || ''))) continue; at.push({ name: str(a.name, 40), kind: str(a.kind, 30), toHit: a.toHit, damage: a.damage, ...(str(a.type, 24) ? { type: str(a.type, 24) } : {}), ...attackMore(a) }); }
     if (at.length) o.attacks = at;

@@ -790,6 +790,11 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = false }
       can: { undo: !!H.done.length, redo: !!H.undone.length }, undo: () => back(hist.undo, 'Taken back'), redoEdit: () => back(hist.redo, 'Done again'), done: () => doneEdit(t),
       who: () => tokenPickers(), entries: (m.entries || []).length, feats: (m.feats || []).length, sheet: name => name === 'ways' ? waysSheet(ctx) : name === 'feats' ? featsSheet(ctx) : wholeSheet(ctx) }) };
   }
+  /** A monster from the packs, chosen to be placed. Its traits (MD-27) are the DM's to read. */
+  function pickNew(n) {
+    const I = host().bag && host().bag.init, rec = n && pool().find(x => x.name === n);
+    st.placeKey = n ? 'm:' + nextName(n, namesInUse(g, I && I.rows, m.staged)) : ''; bar.who = 'place'; st.hint = n ? `${st.placeKey.slice(2)}: tap its square.${rec && rec.traits ? ' ' + rec.traits : ''}` : ''; redo();
+  }
   /** The choices of the characters and monsters tool: move, take off, or pick who to place. */
   function tokenPickers() {
     const free = freeTokens(g), set = who => () => { bar.who = who; st.sel = null; st.hint = ''; redo(); };
@@ -798,7 +803,8 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = false }
     const isNew = !!st.placeKey && st.placeKey[0] === 'm' && !free.some(([k]) => k === st.placeKey), base = isNew ? st.placeKey.slice(2).replace(/\s+\d+$/, '') : '', groups = byDanger(pool());
     if (isNew) sel.append($('option', { value: st.placeKey, selected: '' }, st.placeKey.slice(2)));
     return [$('div', { class: 'o' }, $('button', pressed('move'), 'Move'), $('button', pressed('remove'), 'Take off'), $('button', { 'aria-pressed': String(!!st.hidden), 'aria-label': 'Place hidden', title: 'Only you see it until it is revealed', onclick: () => { st.hidden = !st.hidden; bar.who = 'place'; redo(); } }, st.hidden ? 'Placed hidden' : 'Placed in view')),
-      $('div', { class: 'o' }, sel, groups.length ? $('select', { 'aria-label': 'New monster', onchange: e => { const n = e.target.value, I = host().bag && host().bag.init; st.placeKey = n ? 'm:' + nextName(n, namesInUse(g, I && I.rows, m.staged)) : ''; bar.who = 'place'; st.hint = n ? `${st.placeKey.slice(2)}: tap its square.` : ''; redo(); } }, $('option', { value: '' }, 'New monster…'), ...groups.map(([cr, names]) => $('optgroup', { label: 'CR ' + cr }, ...names.map(n => $('option', Object.assign({ value: n }, n === base ? { selected: '' } : {}), n))))) : null)];
+      $('div', { class: 'o' }, sel, groups.length ? $('select', { 'aria-label': 'New monster', onchange: e => pickNew(e.target.value) }, $('option', { value: '' }, 'New monster…'), ...groups.map(([cr, names]) => $('optgroup', { label: 'CR ' + cr }, ...names.map(n => $('option', Object.assign({ value: n }, n === base ? { selected: '' } : {}), n))))) : null,
+        host().makeMonster ? $('button', { 'data-make-monster': '', onclick: () => Promise.resolve(host().makeMonster()).then(n => { if (n) pickNew(n); else redo(); }) }, 'Make a monster') : null)];
   }
   const below = [];   // DM rules of play go to the Settings fold (tools), not onto the board
   if (isDM) tools.push($('div', { class: 'row' }, $('select', { 'aria-label': 'Movement mode', onchange: e => t.submit('g/mode', { move: e.target.value }) }, ...[['turn', 'Players move on their turn'], ['any', 'Players move any time'], ['dm', 'Only the DM moves']].map(([v, l]) => $('option', Object.assign({ value: v }, g.mode.move === v ? { selected: '' } : {}), l)))), allowSettings({ t, g, $ }));

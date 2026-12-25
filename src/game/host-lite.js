@@ -7,6 +7,7 @@ import { makePacks } from '../packref.js';
 import { installHostApi } from '../hostapi.js';
 import { mountCharacters } from '../charui.js';
 import { makeHalf } from './half.js';
+import { openMonsters } from './monsterbox.js';
 import { BAG_KEY, sharedParts, applyShared, watchStore } from '../bagsync.js';
 import { emptyBag, slug, uniqueId, uniqueName } from '../bagcore.js';
 import { showNote } from '../undotoast.js';
@@ -77,6 +78,7 @@ export function createHost({ panel, listView=null, sheetTop=null }){
     showSheet:(id,view='sheet')=>{ if(!chars.ops.find(id)) return false; select(id); panel.open(); chars.go('sheet',id); if(view!=='sheet') chars.go(view,id); return true; },
     playAs:id=>{ if(bag.active.character===id||!chars.ops.find(id)||panel.isOpen()) return false; select(id); return true; },
     newCharacter:(system,later)=>new Promise(res=>{ const id=chars.ops.create('New character',system||undefined); panel.open(); chars.go('create',id); closed=()=>{ const c=chars.ops.find(id); res(c&&c.class?id:null); }; if(later) half.wait(id,later); }),
+    makeMonster:()=>openMonsters({pick:true}),   // MD-27: resolves with the name of the monster to use, or null
     goOn:(id,later)=>half.goOn(id,later), halfMade:()=>half.list(), leftForm:()=>half.bar(),
   };
   window.__pd=pd;
