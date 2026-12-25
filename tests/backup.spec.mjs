@@ -27,7 +27,8 @@ test('save, lose everything, load it back, on a phone', async ({ app, page }) =>
   await page.evaluate(() => { for (const c of [...window.__pd.bag.characters]) window.__pd.charOps.remove(c.id); window.__pd.save(); }); await page.reload(); await page.waitForFunction(() => window.__ready === true && window.__pdTable); expect(await all()).toEqual([]);
   await page.locator('#tabledrawer .startmenu').getByRole('button', { name: /Characters/ }).click(); await expect(box.getByRole('button', { name: 'Save to a file' })).toBeDisabled();
   await open(Buffer.from('hello')); await expect(box.getByRole('status')).toHaveText('There are no characters in that file.');
-  await open(await readFile(path)); for (const b of await box.getByRole('button').all()) expect((await b.boundingBox()).height).toBeGreaterThanOrEqual(43.5);
+  await open(await readFile(path)); await expect(box.locator('.lbrow')).toHaveCount(2);   // the file is read later: measure once its list is drawn, not while it is replaced
+  for (const b of await box.getByRole('button').all()) expect((await b.boundingBox()).height).toBeGreaterThanOrEqual(43.5);
   expect(await page.evaluate(() => Math.max(document.documentElement.scrollWidth - innerWidth, document.querySelector('#charlist').scrollWidth - document.querySelector('#charlist').clientWidth))).toBeLessThanOrEqual(1);
   await box.scrollIntoViewIfNeeded(); await page.screenshot({ path: 'test-results/shots/backup-320.png' });
   await box.getByRole('button', { name: 'Load all 2' }).click(); await expect(page.locator('#charlist .ch-card')).toHaveCount(2); await expect(box.getByRole('button', { name: /^Loaded/ })).toHaveCount(2);
