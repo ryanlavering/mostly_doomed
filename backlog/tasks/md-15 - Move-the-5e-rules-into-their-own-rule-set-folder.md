@@ -1,9 +1,10 @@
 ---
 id: MD-15
-title: 'Move the 5e rules into their own rule set folder'
-status: To Do
+title: Move the 5e rules into their own rule set folder
+status: In Progress
 assignee: []
 created_date: '2026-12-24T07:00:00Z'
+updated_date: '2026-12-25T17:05:00Z'
 labels:
   - rules
 dependencies:
@@ -16,3 +17,9 @@ ordinal: 15000
 <!-- SECTION:DESCRIPTION:BEGIN -->
 docs/design/rule-sets.md: other rule sets (Pathfinder, our own) must be able to stand beside 5e.
 <!-- SECTION:DESCRIPTION:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+First round (2026-12-25, branch md-15): check, turn and down of the table's 5e rules are in src/rulesets/5e/{check,turn,down}.js, asked for through rulesetOfTable(g) (src/rulesets/table.js). No behaviour change: tests/rules-golden.spec.mjs (five seeded fights and every rule op, hashed from the code before the move). Also rule-sets.spec (unknown rules are shown and kept, the parts import nothing) and table-boundary.spec (src/table and src/map may import rulesets/table.js). Left to do and what stands in the way: docs/design/rule-sets.md, 'Where it stands'.
+<!-- SECTION:NOTES:END -->
