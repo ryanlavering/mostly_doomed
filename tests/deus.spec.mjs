@@ -3,7 +3,7 @@ import { test, expect } from './helpers/app.mjs';
 import { justMe, randomIntoParty, until } from './helpers/table.mjs';
 import { game } from '../src/table/pd-game.js';
 import { deusOf, deusWhy } from '../src/table/trail.js';
-import { newcomerLevel, nearlyXp, timeFor, deadSeats, roundChance, COMES } from '../src/table/deus.js';
+import { newcomerLevel, nearlyXp, timeFor, deadSeats, roundChance, COMES, START_POINTS } from '../src/table/deus.js';
 import { TOUGH } from '../src/map/scene.js';
 import { encode, makeMap } from '../src/map/grid.js';
 
@@ -38,6 +38,18 @@ test('@quick MD-80: the chance of a newcomer within three rounds goes from half 
   expect(Object.keys(COMES)).toEqual(Object.keys(TOUGH)); const in3 = m => +(1 - (1 - roundChance(m)) ** 3).toFixed(6); expect(Object.keys(TOUGH).map(in3)).toEqual([.5, .4, .3, .2, .1]); expect(roundChance('easy')).toBeCloseTo(.206, 3); expect(roundChance('doomed')).toBeCloseTo(.035, 3);
 });
 
+test('@quick MD-81: the points a game begins with go by the danger: 3, 3, 2, 1, 0; set once, by the DM', () => {
+  expect(Object.keys(TOUGH).map(k => START_POINTS[k])).toEqual([3, 3, 2, 1, 0]); const g = dead(enter(start()), 'a'), none = red(g, 'g/deus', { start: 0 });
+  expect(deusOf(none)).toEqual({ n: 0, s: 0 }); expect(deusWhy(none, 'a')).toBe('No points left.'); expect(red(none, 'g/deus', { start: 3 }), 'once').toBe(none); expect(red(g, 'g/deus', { start: 2 }, 'p')).toBe(g);
+  for (const bad of [4, -1, 1.5, '2', null]) expect(red(g, 'g/deus', { start: bad })).toBe(g);
+  let on = red(start(), 'g/deus', { start: 0 }); for (let i = 0; i < 5; i++) on = scene(on); expect(deusOf(on), 'they can still be earned').toEqual({ n: 1, s: 5 });
+});
+test('MD-81: a game that begins at doomed has no points, and an easier danger later gives none', async ({ app, page }) => {
+  test.setTimeout(60000); await page.addInitScript(() => { if (!localStorage.getItem('md.table.tough')) localStorage.setItem('md.table.tough', 'doomed'); }); await party(app, page, 'manual');
+  await until(page, () => ((window.__pdTable.view().game.trail || {}).deus || {}).n === 0); await page.evaluate(() => { localStorage.setItem('md.table.tough', 'easy'); window.__pdTable.emit('state'); }); await page.waitForTimeout(500); expect((await state(page)).deus.n).toBe(0);
+  await page.evaluate(async () => (await import('/src/table/sheets.js')).openSheet('roll')); const row = page.locator('#tabledrawer [data-deusrow]'); await expect(row).toContainText('Somebody new may turn up in a later fight.'); await expect(row.getByRole('button')).toHaveCount(0);
+});
+
 /** Three heroes of level 3 on a floor, the first of them dead; `mode`: who decides. */
 async function party(app, page, mode) {
   await page.setViewportSize({ width: 390, height: 740 }); await app.open({ query: 'tablenet=loopback&seed=11' }); await justMe(page); await page.waitForFunction(() => window.__pdTable.view().ready);
@@ -49,9 +61,9 @@ async function party(app, page, mode) {
 const state = page => page.evaluate(() => { const g = window.__pdTable.view().game, c = window.__pd.bag.characters.find(x => x.id === window.__cids[0]); return { dying: g.dying, deus: (g.trail || {}).deus, hp: c && c.hp, death: c && c.death }; });
 test('before the party moves on the game asks about each of the dead; a point brings them back with half their HP', async ({ app, page }) => {
   test.setTimeout(60000); await party(app, page, 'big'); await page.evaluate(async () => { const { askDeus } = await import('/src/table/decide.js'); askDeus(window.__pdTable, window.__pdTable.view().game); });
-  const q = page.locator('#tabledrawer [data-decide="deus"]'); await expect(q).toContainText('is dead. Bring them back? 3 points left.'); expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true); if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/deus-ask.png` });
+  const q = page.locator('#tabledrawer [data-decide="deus"]'); await expect(q).toContainText('is dead. Bring them back? 2 points left.'); expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true); if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/deus-ask.png` });
   const b = q.getByRole('button', { name: 'Bring them back (1 point)' }); expect((await b.boundingBox()).height).toBeGreaterThanOrEqual(44); await b.click(); await expect(q).toHaveCount(0);
-  await expect.poll(async () => { const s = await state(page); return [Object.keys(s.dying).length, s.deus && s.deus.n, s.hp.cur === Math.floor(s.hp.max / 2)]; }).toEqual([0, 2, true]); await page.waitForTimeout(800); expect(Object.keys((await state(page)).dying)).toEqual([]);
+  await expect.poll(async () => { const s = await state(page); return [Object.keys(s.dying).length, s.deus && s.deus.n, s.hp.cur === Math.floor(s.hp.max / 2)]; }).toEqual([0, 1, true]); await page.waitForTimeout(800); expect(Object.keys((await state(page)).dying)).toEqual([]);
 });
 test('MD-80: one roll a round in a fight: a bad one brings nobody, a good one brings a newcomer who takes the seat, one at a time', async ({ app, page }) => {
   test.setTimeout(60000); await party(app, page, 'manual');
@@ -66,14 +78,14 @@ test('MD-80: one roll a round in a fight: a bad one brings nobody, a good one br
 });
 test('the card of the next scene names the dead at 320 px, and a point can be spent there, in Full auto too', async ({ app, page }) => {
   test.setTimeout(60000); await party(app, page, 'auto'); await page.setViewportSize({ width: 320, height: 640 }); await page.evaluate(async () => (await import('/src/table/sheets.js')).openSheet('roll'));
-  const row = page.locator('#tabledrawer [data-deusrow]'); await expect(row).toContainText('3 points left. Or somebody new may turn up in a later fight.'); const b = row.getByRole('button', { name: /^Bring .* back for 1 point$/ }); await expect(async () => { await b.scrollIntoViewIfNeeded(); expect((await b.boundingBox()).height).toBeGreaterThanOrEqual(44); }).toPass();   /* the card is drawn anew while bots play */ expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true); if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/deus-card.png` });
-  await expect(page.locator('.smem[data-gone]')).toHaveText(/dead$/); await b.click(); await expect(row).toHaveCount(0); await expect(page.locator('.smem[data-gone]')).toHaveCount(0); expect((await state(page)).deus.n).toBe(2);
+  const row = page.locator('#tabledrawer [data-deusrow]'); await expect(row).toContainText('2 points left. Or somebody new may turn up in a later fight.'); const b = row.getByRole('button', { name: /^Bring .* back for 1 point$/ }); await expect(async () => { await b.scrollIntoViewIfNeeded(); expect((await b.boundingBox()).height).toBeGreaterThanOrEqual(44); }).toPass();   /* the card is drawn anew while bots play */ expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true); if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/deus-card.png` });
+  await expect(page.locator('.smem[data-gone]')).toHaveText(/dead$/); await b.click(); await expect(row).toHaveCount(0); await expect(page.locator('.smem[data-gone]')).toHaveCount(0); expect((await state(page)).deus.n).toBe(1);
 });
 test('a slow press on the scene card lands although the table changes under the finger (MD-61)', async ({ app, page }) => {
   test.setTimeout(60000); await party(app, page, 'auto'); await page.setViewportSize({ width: 320, height: 640 }); await page.evaluate(async () => (await import('/src/table/sheets.js')).openSheet('roll'));
   const row = page.locator('#tabledrawer [data-deusrow]'), b = row.getByRole('button', { name: /^Bring .* back for 1 point$/ }); await expect(async () => { await b.scrollIntoViewIfNeeded(); await b.hover({ timeout: 1000 }); }).toPass();
   await page.mouse.down(); const same = await b.evaluate(async el => { for (let i = 0; i < 12; i++) { window.__pdTable.emit('state'); await new Promise(r => setTimeout(r, 50)); } return el.isConnected; }); await page.mouse.up();
-  expect(same, 'the pressed button is not replaced').toBe(true); await expect(row).toHaveCount(0); expect((await state(page)).deus.n).toBe(2);
+  expect(same, 'the pressed button is not replaced').toBe(true); await expect(row).toHaveCount(0); expect((await state(page)).deus.n).toBe(1);
   await page.evaluate(() => { document.querySelector('#tabledrawer [data-rollall]').dataset.old = '1'; window.__pdTable.emit('state'); }); await expect(page.locator('#tabledrawer [data-rollall][data-old]'), 'and the card is drawn anew after it').toHaveCount(0);
 });
 test('a place filled by hand counts as the replacement: nobody else comes for it', async ({ app, page }) => {

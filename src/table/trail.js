@@ -32,7 +32,7 @@ export function runTrail(g, n, op) {
   return out;
 }
 
-/* MD-51: points of deus ex machina, g.trail.deus = {n: points in hand, s: scenes survived}: 3 at the start, one more for every 5 scenes, never more than 3. */
+/* MD-51: points of deus ex machina, g.trail.deus = {n: points in hand, s: scenes survived}: 3 at the start (fewer at a higher danger: START_POINTS in deus.js, MD-81), one more for every 5 scenes, never more than 3. */
 export const DEUS_MAX = 3, DEUS_EVERY = 5;
 export const deusOf = g => ((g.trail || {}).deus) || {n: DEUS_MAX, s: 0};
 const deusOn = g => ['both', 'points'].includes(houseRule(g, 'dead'));
@@ -50,7 +50,8 @@ export function deusWhy(g, cid) {
 export function reduceDeus(g, op, h) {   // h: {dm}
   const d = op.d && typeof op.d === 'object' ? op.d : {}, name = cid => ((Object.values(g.cards || {}).find(c => !c.away && c.card.cid === cid) || {card: {}}).card.name) || 'Someone';
   switch (op.k) {
-    case 'g/deus': {   // {cid}: a point brings a dead one back; their device sees to the sheet
+    case 'g/deus': {   // {cid}: a point brings a dead one back; their device sees to the sheet. {start: 0-3}: the points a game begins with, once, before anything is counted
+      if (d.start !== undefined) return op.a !== h.dm || (g.trail || {}).deus || !Number.isInteger(d.start) || d.start < 0 || d.start > DEUS_MAX ? g : {...g, trail: {...(g.trail || {at: 0, by: {}}), deus: {n: d.start, s: 0}}};
       if (op.a !== h.dm || typeof d.cid !== 'string' || deusWhy(g, d.cid) !== '') return g;
       const key = 'c:' + d.cid, {[key]: _x, ...dying} = g.dying, u = deusOf(g), e = g.enc, w = 'is back from the dead. Do not ask how';
       return tell({...g, dying, trail: {...(g.trail || {at: 0, by: {}}), deus: {...u, n: u.n - 1}}, ...(e ? {enc: {...e, down: Object.fromEntries(Object.entries(e.down || {}).filter(([k]) => k !== key))}} : {})}, `${name(d.cid)} ${w}.`, {k: 'up', t: key, w});

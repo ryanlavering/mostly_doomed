@@ -18,7 +18,7 @@ import { TRADE_CSS } from './tradepane.js';
 import { STORY_CSS } from './storypane.js';
 import { tickStory, exportStory, importStory } from './story.js';   // MD-33
 import { tickOnward } from './onward.js';
-import { tickNewcomers } from './deus.js';
+import { tickNewcomers, tickPoints } from './deus.js';
 import { renderOver, tickOver, OVER_CSS } from './over.js';
 import { seenShare } from './sweep.js';
 import { waitK } from '../map/walk.js';
@@ -423,6 +423,7 @@ function tick() {
   tickBots(table, g, pd(), last.bots = last.bots || {}, { autoMonsters: autopilotOn(g), fought: g1 => (g1.bodies || []).length > 0 || (sceneRolls(table).from !== undefined && (g1.combats | 0) > sceneRolls(table).from), share: g1 => seenShare(loadLocal(table), g1.map), solo: dm === me && soloNow(), mat: !(table.view().members || []).some(m => !m.me && m.online), creep: (g1, k) => creep(table, g1, k), rolled: k => lurkRoll(table.view().game, k), say: (n, own, ev) => { mapNote(n, { quiet: true }); if (dm === me && g.enc && !own) table.submit('g/elog', { text: n, ...(ev !== undefined ? { ev } : {}) }); } });   // PD-342: a character flagged as bot-played is played by the device that holds it (its player's, or the DM's for a seat); the DM device plays monsters
   if (dm === me) tickOver(table, table.view().game, soloNow());
   if (dm === me) tickOnward(table, table.view().game, soloNow(), page && page.scene ? page.scene.rng : null);   // nothing new for three rounds: on to the next scene
+  if (dm === me) tickPoints(table, table.view().game, soloNow());   // MD-81
   if (dm === me) tickNewcomers(table, table.view().game, soloNow() && !arriving()).catch(e => console.warn('newcomer', e));   // MD-51
   if (!g.halt) tickBurst(table, g, dm === me, pd());   // PD-371
   tickCast(table, table.view().game, me, dm === me, pd(), x => { const lm = loadLocal(table); return lm && lm.staged ? areaTargets(x, lm.staged).map(k => k.slice(2)) : []; });   // PD-465

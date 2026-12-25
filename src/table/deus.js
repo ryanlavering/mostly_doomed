@@ -53,6 +53,9 @@ export function timeFor(g, late) {
   if (!Object.keys(g.pos).some(k => k[0] === 'c' && !(g.dying || {})[k])) return false;
   const [fight, round] = late.done || [-1, 0]; return e.phase === 'combat' && e.round >= 2 && ((g.combats | 0) !== fight || e.round > round);
 }
+/** The points of deus ex machina a game begins with, by the danger when its first scene opens (owner, 2026-12-25, MD-81). Moving the slider later changes nothing in hand. */
+export const START_POINTS = { easy: 3, medium: 3, hard: 2, deadly: 1, doomed: 0 };
+export function tickPoints(t, g, solo) { if (solo && g.enc && !(g.trail || {}).deus) t.submit('g/deus', { start: START_POINTS[toughMode()] }); }
 let busy = false;
 /** Every tick on the device that runs a Just me table. */
 export async function tickNewcomers(t, g, solo, rng = Math.random) {
