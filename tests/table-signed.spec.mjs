@@ -24,3 +24,21 @@ test('@quick a device keeps its member id: the vendor\'s own and ours are the sa
   expect([r.stored, r.hashed, r.now.id, r.after]).toEqual([r.old, r.old, r.old, r.old]);
   expect(r.now.ok).toBe(true); expect(r.made.ok).toBe(true); expect(r.taken).toBe(r.made.id);
 });
+
+test('@quick MD-72: a table nobody was invited to contacts nobody; the first invite connects it, and it stays so', async ({ app, page }) => {
+  await page.addInitScript(() => { window.__calls = []; window.WebSocket = class { constructor(u) { window.__calls.push(String(u)); this.readyState = 0; } send() {} close() {} addEventListener() {} }; });   // no relay is called, only noted
+  await app.open();
+  const run = first => page.evaluate(async first => {
+    const { Table } = await import('/lib/game_table/src/table.js'), { game } = await import('/lib/game_table/src/game-highest-die.js');
+    const t = new Table({ appId: 'alone', game, key: 'alone-test' }), wait = () => new Promise(r => setTimeout(r, 400)), n = () => window.__calls.length, out = {};
+    if (first === 'start') await t.start('Me'); else await t.resume();
+    t.submit('g/roll', { v: 3 }); await wait(); out.before = n(); out.uid = t.uid; out.me = t.view().members.map(m => [m.name, m.online]); out.signed = [...t.ops.values()].every(o => !!o.g);
+    if (first !== 'start') { if (first === 'invite') { const i = await t.createInvite(); await wait(); i.close(); } out.after = n(); }
+    t.persistNow(); return out;
+  }, first);
+  const a = await run('start'); expect(a).toMatchObject({ before: 0, me: [['Me', true]], signed: true });
+  await page.reload(); await page.waitForFunction(() => window.__ready === true);
+  const b = await run('invite'); expect(b.uid).toBe(a.uid); expect(b.before).toBe(0); expect(b.after).toBeGreaterThan(0);
+  await page.reload(); await page.waitForFunction(() => window.__ready === true);
+  const c = await run('again'); expect(c.uid).toBe(a.uid); expect(c.before).toBeGreaterThan(0);   // whoever was let in finds it after a reload
+});

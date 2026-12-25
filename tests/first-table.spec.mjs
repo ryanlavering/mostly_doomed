@@ -47,7 +47,7 @@ test('@quick what is said about connections is plain, and still true of the vend
   // the only address servers it uses are Google's and Cloudflare's, and it has no server that passes the game on: if either changes, so must the words
   expect(v).toContain('.l.google.com:19302'); expect(v).toContain('stun.cloudflare.com'); expect(said).toContain('Google and Cloudflare');
   expect(v).not.toMatch(/["'`]turns?:[a-z0-9.-]+\.[a-z]/i);
-  expect(fs.readFileSync(new URL('../lib/game_table/src/net.js', import.meta.url), 'utf8')).toContain('joinRoom({appId, password}, roomId)');   // the library's own meeting points, and a password on every room
+  expect(fs.readFileSync(new URL('../lib/game_table/src/net.js', import.meta.url), 'utf8')).toContain('joinRoom({appId, password, identity}, roomId)');   // the library's own meeting points, and a password on every room
 });
 
 const PLAY = '/index.html?tablenet=loopback&libs=local';
