@@ -54,6 +54,16 @@ test('there and back: the next place fits the way, the old one is as it was left
   expect([...now.loot, ...g.loot].filter(l => l.label === 'a jeweled cup').map(l => [l.x, l.y])).toEqual([left.cup]); expect(g.bodies.map(b => [b.key, b.done])).toEqual([['m:Rat 1', true]]);
   const door = now.entries[0], near = Object.entries(g.pos).filter(([k]) => k[0] === 'c').map(([, p]) => Math.max(Math.abs(p.x - door.x), Math.abs(p.y - door.y))); expect(Math.max(...near)).toBeLessThanOrEqual(3); expect(w.nodes[home.id].ways[0].dir).toBe(dir);   // they come in by the way they left by
 });
+test('monsters left at the way in do not keep the party out: everybody gets a free square, and the scene begins', async ({ app, page }) => {
+  test.setTimeout(120000); await table(app, page); await go(page, { place: 'tavern' }); let w = await world(page); const home = w.nodes[w.here], dir = home.ways[1].dir, back = { n: 's', s: 'n', e: 'w', w: 'e', up: 'down', down: 'up' }[dir];
+  const foes = await page.evaluate(async ([dir]) => { const M = await import('/src/map/mappane.js'), { startSpots } = await import('/src/map/scene.js'), t = window.__pdTable, l = M.loadLocal(t), way = l.entries.find(e => e.dir === dir) || l.entries[1];
+    const at = startSpots(l, [1, 2, 3, 4, 5, 6, 7, 8], [way.x, way.y], []).slice(3); window.__pd.bag.init.rows.push(...at.map((_, i) => ({ name: 'Orc ' + (71 + i), total: 0, kind: 'npc', ac: 13, hp: { cur: 15, max: 15 } }))); M.hideInScene(t, { monsters: at.map((s, i) => ({ key: 'm:Orc ' + (71 + i), x: s.x, y: s.y })) }); return at.length; }, [dir]);
+  expect(foes).toBe(5); await go(page, { dir });
+  // the first square they would take is lost to a monster that got onto the board before them
+  await page.evaluate(() => { const t = window.__pdTable, submit = t.submit.bind(t); let n = 0; t.submit = (k, d) => { if (k === 'g/place' && d.key[0] === 'c' && !n++) submit('g/place', { key: 'm:Orc 99', x: d.x, y: d.y, fog: true }); return submit(k, d); }; });
+  await go(page, { dir: back }); expect((await world(page)).here).toBe(home.id);
+  const g = await page.evaluate(() => { const g = window.__pdTable.view().game; return { pos: g.pos, enc: g.enc.phase }; }), at = Object.values(g.pos).map(p => p.x + ',' + p.y); expect(g.pos['m:Orc 99']).toBeTruthy(); expect(new Set(at).size).toBe(at.length);
+});
 test('ten places on: every step fits, only what the party has seen of the world is sent', async ({ app, page }) => {
   test.setTimeout(150000); await table(app, page); await go(page, { place: 'street-market' }); const bad = [];
   for (let i = 0; i < 9; i++) { const w = await world(page), n = w.nodes[w.here], dir = await page.evaluate(async () => { const s = await (await import('/src/table/journey.js')).wantedSides(window.__pdTable); return s && s[0]; }); if (!dir) { bad.push(`step ${i}: no side from ${n.place}`); break; }

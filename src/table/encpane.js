@@ -10,7 +10,7 @@ import { openFeats, lookWhy, lookSkill, lookWords, capFirst } from './feats.js';
 import { undoPoint } from './undo.js';
 import { viewBox } from '../map/layers.js';
 import { nextName, namesInUse } from '../map/newmon.js';
-import { activeKey, combatants, isOut, isLost } from './encounter.js';
+import { activeKey, combatants, isOut, isLost, captives } from './encounter.js';
 import { host } from './host.js';
 import { lockBonus } from './locks.js';
 import { hpControl, hpOf, hpBar } from './hppane.js';
@@ -150,17 +150,29 @@ export function enterMap(t, g, rec, scene = null, who = null, back = null) {   /
 }
 /** The party is between two places. */
 export const arriving = () => !!state.entering;
+const TRIES = 6;
+/** Whoever is not on the map yet gets a square: the ones worked out before the map was published, as far as they are free, then the nearest free ones to the way in, lit first. True once everybody stands. */
+function putIn(t, g, e) {
+  const missing = () => { const now = t.view().game; return e.party.filter(k => !now.pos[k] && Object.values(now.cards).some(c => 'c:' + c.card.cid === k)); };
+  if (!e.tried) for (const sp of e.spots && e.spots.length ? e.spots : entrySpots(g.map, e.party)) if (!g.pos[sp.key]) t.submit('g/place', sp);
+  if (e.tried && Date.now() - e.tried < 500) return !missing().length;   // a table over the network answers in its own time
+  if (e.tried) { const left = missing(), now = t.view().game, real = realMap(t), door = (loadLocal(t).entries || [])[0] || (e.spots || [])[0], taken = [...Object.values(now.pos), ...captives(now), ...Object.values(loadLocal(t).staged || {})];
+    if (left.length) { const spots = real && door ? startSpots(real, left, [door.x, door.y], taken) : []; if (spots.length) lightWayIn(t, now, spots);
+      for (const sp of [...spots, ...entrySpots(t.view().game.map, left.slice(spots.length), [...taken, ...spots])]) t.submit('g/place', sp); } }
+  e.tried = Date.now(); e.n = (e.n || 0) + 1; return !missing().length;
+}
 export function tickEntry(t, g) {
   tickBoss(t, g);
   const e = state.entering; if (!e || !g.map) return;
+  if (g.map.label !== e.label) return;
+  if (!putIn(t, g, e) && e.n < TRIES) return;   // a square lost to somebody else is no reason to stay outside: they were left out for good, and with nobody in no scene began
+  g = t.view().game;
   if (e.placed) {   // PD-450: the party stands: hide what the scene holds, and off they go
-    if ((e.party.some(k => !g.pos[k]) || (g.rest && g.rest.rows.some(r => r.st === 'ask'))) && Date.now() - e.placed < 4000) return; if (g.rest) t.submit('g/rest', { stop: true });
+    if (g.rest && g.rest.rows.some(r => r.st === 'ask') && Date.now() - e.placed < 4000) return; if (g.rest) t.submit('g/rest', { stop: true });
     state.entering = null; if (!Object.keys(g.pos).some(k => k[0] === 'c')) return;
     if (e.back) { if (e.back.bodies.length) t.submit('g/bodies', { list: e.back.bodies }); if (e.back.refill) populate(t, g, host(), Math.random, { ...e.scene, trouble: BUSY[Math.floor(Math.random() * BUSY.length)] }, true); startEncounter(t, t.view().game); if (e.back.quiet) t.submit('g/idle', { done: true }); t.emit('state'); return; }   // nothing new is laid out in a place they know
     state.note = populate(t, g, host(), Math.random, e.scene); startEncounter(t, t.view().game); t.emit('state'); return;
   }
-  if (g.map.label !== e.label || Object.keys(g.pos).length) return;
-  for (const sp of e.spots && e.spots.length ? e.spots : entrySpots(g.map, e.party)) t.submit('g/place', sp);
   if (e.scene) { e.placed = Date.now(); return; }
   state.entering = null; state.note = `The party enters ${e.label}.`; t.emit('state');
 }
