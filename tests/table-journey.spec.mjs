@@ -3,7 +3,7 @@ import { test, expect } from './helpers/app.mjs';
 import { randomIntoParty, until, justMe } from './helpers/table.mjs';
 import { movedIn } from '../src/table/journey.js';
 import { beyond, stepFrom } from '../src/map/world.js';
-import { wayOut } from '../src/table/onward.js';
+import { wayOut, pickSide } from '../src/table/onward.js';
 import { makeMap } from '../src/map/grid.js';
 import { game } from '../src/table/pd-game.js';
 import { encode, decode } from '../src/map/grid.js';
@@ -27,6 +27,10 @@ test('@quick the way out goes by the sides that are worth it', () => {
   const m = makeMap(20, 12), from = { x: 10, y: 5 }, e = [{ x: 1, y: 5, name: 'In' }, { x: 18, y: 5, name: 'Known' }, { x: 10, y: 10, name: 'New' }];
   expect(wayOut(m, from, e, false, ['s'])).toEqual({ x: 10, y: 10 }); expect(wayOut(m, from, e, false, ['w'])).toEqual({ x: 1, y: 5 }); expect(wayOut(m, from, e, false, null)).toEqual({ x: 10, y: 10 });
   expect(wayOut(m, from, e.slice(0, 2), true, ['n']).y).toBeLessThanOrEqual(1); expect(wayOut(m, from, e, false, [])).toEqual({ x: 10, y: 10 });
+});
+test('@quick with nobody asked the party leaves by any side worth it that it can walk to, by chance', () => {
+  const n = {}; for (let i = 0; i < 300; i++) { const [d] = pickSide(['n', 'e', 's'], ['e', 's', 'w'], () => i / 300); n[d] = (n[d] || 0) + 1; }
+  expect(n).toEqual({ e: 150, s: 150 }); expect(pickSide(['n'], ['s'])).toEqual(['n']); expect(pickSide([], ['s'])).toEqual([]); expect(pickSide(null, [])).toBe(null);
 });
 test('@quick the bodies come back with the place: only from the DM, only sound ones', () => {
   let n = 0; const red = (g, k, d, a = 'dm') => game.reduce(g, { k, d, a, s: ++n }, { host: 'dm', isActive: () => true }), g = red({ ...game.init(), dm: 'dm' }, 'g/map', { enc: encode(makeMap(10, 10)), label: 'T' }), b = { id: 'x:1', key: 'm:Orc 1', x: 2, y: 2, sz: 1, n: 1, done: true };

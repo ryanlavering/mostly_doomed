@@ -414,7 +414,7 @@ function tick() {
   }
   if (dm === me) { tickTracker(table, g); tickEntry(table, g); const rk = g.enc && g.enc.phase === 'combat' ? g.enc.round : 0; if (rk && rk !== last.autoRound) { last.autoRound = rk; try { autoSnapshot(table, g); } catch {} } else if (!rk) last.autoRound = 0; }
   if (dm === me) tickPops(table, g, pd()); else forgetPops();
-  showDice(table, g, dm === me && !playerViewOn(table)); showPops(table, g, dm === me);
+  showDice(table, g, dm === me && !playerViewOn()); showPops(table, g, dm === me && !playerViewOn());
   if (dm === me) noteRest(table, table.view().game);   // MD-31
   if (dm === me) tickWorld(table, table.view().game);   // MD-30
   if (dm === me) tickBodies(table, table.view().game, pd());   // PD-469: what a searched body held

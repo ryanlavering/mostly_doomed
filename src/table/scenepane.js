@@ -10,6 +10,7 @@ import { sceneMap } from '../map/scenemap.js';
 import { hiddenLeft } from '../map/mappane.js';
 import { homeSheets } from './sheets.js';
 import { decideBox, newScene } from './decide.js';
+import { viewBox } from '../map/layers.js';
 import { timeOf, timeNo, after } from './clock.js';
 import { isSolo } from './party.js';
 import { deusRows, awaitNewcomers } from './deus.js';
@@ -100,7 +101,7 @@ export function renderSceneRoll({ table: t, g, $, next = false, rngFor = null })
     next && !gotAway(g) ? $('label', { class: 'row' }, $('input', Object.assign({ type: 'checkbox', 'data-restfirst': '', onchange: ev => { state.rest = ev.target.checked; t.emit('state'); } }, state.rest ? { checked: '' } : {})), ' Long rest first') : null,
     runs ? $('p', { class: 'muted', 'data-clock': '' }, rolls.pin ? 'You set the time of day.' : `The time of day runs on from the last scene${next && state.rest ? ' and the rest' : ''}.`) : null,
     ...(isSolo(t, t.view()) ? deusRows({ t, g, $ }) : []),   // MD-51
-    decideBox({ t, $ }),   // PD-466
+    decideBox({ t, $ }), viewBox({ t, g, $ }),   // PD-466, MD-56
     $('p', { class: 'scenewords', role: 'status' }, kept ? 'Back to a place you know: it is as you left it.' : all ? sceneWords(rolls) : 'Roll, or pick each line by hand.'),
     $('button', Object.assign({ class: all ? 'primary' : '', 'data-begin': '', title: who ? '' : 'Add a character first', onclick: () => { state.note = ''; if (!begin(t, t.view().game, rngFor ? rngFor(load(t)) : Math.random, next && state.rest && !gotAway(g))) { state.note = 'The scene could not be built.'; t.emit('state'); } else toMap(); } }, all && who && !state.busy ? {} : { disabled: '' }), 'Begin'),
     who ? null : $('p', { class: 'muted' }, 'Add a character to the table first.'), state.note ? $('p', { class: 'warn' }, state.note) : null);
