@@ -3,13 +3,14 @@
    A grapple holds as long as the one that holds is up, able to act and within `ft`. `again`: the save is repeated at the end of each of its turns (`on`: that turn has begun, `due`: the card is still to be laid). */
 import { gap } from './range.js';
 import { houseRule } from './allow.js';
+import { rulesetOfTable } from '../rulesets/table.js';
 
-export const TABLE_CONDS = ['blinded', 'charmed', 'deafened', 'frightened', 'grappled', 'incapacitated', 'invisible', 'paralyzed', 'petrified', 'poisoned', 'prone', 'restrained', 'stunned', 'unconscious'];
-const LOST = ['incapacitated', 'paralyzed', 'petrified', 'stunned', 'unconscious'], ABIL = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
+/** 5e's list, for the screens. Who checks a mark asks the table's rules (rulesetOfTable(g).conditions, MD-15). */
+export const TABLE_CONDS = rulesetOfTable(null).conditions.LIST;
 const raw = (g, k) => ((((g.enc || {}).stance || {})[k] || {}).conds) || {};
 const up = (g, k) => !!g.pos[k] && !((g.enc.down || {})[k]) && !(g.dying && g.dying[k]);
 /** Does this mark still hold? Only a grapple by somebody can end by itself. */
-export const holds = (g, k, name, c) => name !== 'grappled' || !c.by || (up(g, c.by) && !!g.pos[k] && gap(g.pos[k], g.pos[c.by]) <= (c.ft || 5) && !Object.keys(raw(g, c.by)).some(n => LOST.includes(n)));
+export const holds = (g, k, name, c) => rulesetOfTable(g).conditions.holds(name, c, ft => up(g, c.by) && !!g.pos[k] && gap(g.pos[k], g.pos[c.by]) <= ft, () => Object.keys(raw(g, c.by)));
 /** The marks that hold on a creature: {name: mark}. */
 export const marksOn = (g, k) => Object.fromEntries(Object.entries(raw(g, k)).filter(([n, c]) => holds(g, k, n, c)));
 /** Their names, with what comes along (grappled and restrained). */
@@ -18,28 +19,14 @@ export const namesOn = (g, k) => [...new Set(Object.entries(marksOn(g, k)).flatM
 export const heldBy = (g, by) => Object.keys((g.enc || {}).stance || {}).filter(k => (marksOn(g, k).grappled || {}).by === by);
 /** Why this attack cannot be made on `target`, or '': "the snake can't constrict another target" while its grapple holds somebody (P26-1). Its other attacks stay open; one whose text only limits the grapple (a crab's two claws) does too. */
 export function gripWhy(g, key, target, at) {
-  if (!at || !/\bgrappled\b[\s\S]*can't [^.]*\banother target/i.test(String(at.rider || ''))) return '';
+  if (!at || !rulesetOfTable(g).conditions.onlyOne(at.rider)) return '';
   const k = heldBy(g, key).find(x => x !== target && [undefined, at.label].includes(marksOn(g, x).grappled.src)); if (!k || heldBy(g, key).includes(target)) return '';
   const c = k[0] === 'c' && Object.values(g.cards || {}).find(x => x.card && x.card.cid === k.slice(2)); return `it already holds ${k[0] === 'c' ? (c && c.card.name) || 'somebody' : k.slice(2)}`;
 }
 /** A mark as it comes in an op, checked; null when it is none. */
-export function cleanMark(d) {
-  const name = String(d.name || '').toLowerCase(); if (!TABLE_CONDS.includes(name)) return null; const c = {};
-  if (typeof d.by === 'string' && /^[cmn]:.{1,38}$/.test(d.by)) c.by = d.by; if (typeof d.src === 'string' && d.src.trim()) c.src = d.src.trim().slice(0, 40);
-  if (Number.isInteger(d.dc) && d.dc >= 1 && d.dc <= 30) c.dc = d.dc; if (Number.isInteger(d.ft) && d.ft >= 5 && d.ft <= 60) c.ft = d.ft;
-  const also = (Array.isArray(d.also) ? d.also : []).filter(x => TABLE_CONDS.includes(x) && x !== name && x !== 'prone').slice(0, 3); if (also.length) c.also = also;
-  if (d.again === true && ABIL.includes(d.save) && c.dc) Object.assign(c, { save: d.save, again: true });
-  return [name, c];
-}
+export const cleanMark = (d, g = null) => rulesetOfTable(g).conditions.clean(d);
 /** What the words of an attack put on whoever it hits: {grapple: {dc, also, one}} at once, {cond, again} on a failed save. */
-export function fromRider(text, hasSave) {
-  const s = String(text || ''), o = {}, m = /\bgrappled \(escape DC (\d+)\)/i.exec(s);
-  if (m) o.grapple = { dc: +m[1], also: /\brestrained\b[^.]*until|until this grapple ends, the (?:target|creature) is restrained/i.test(s) ? ['restrained'] : [], one: /already (?:constricting|grappling)|can't [^.]*\b(?:another target|other targets)/i.test(s) };
-  if (!hasSave) return o;
-  const c = /saving throw[^.]*? (?:or|and) (?:be|become) (poisoned|paralyzed|stunned|blinded|frightened|restrained|petrified|unconscious)\b/i.exec(s) || /On a failed save, [^.]*\bis (restrained|paralyzed|poisoned|stunned|blinded)\b/i.exec(s);
-  if (c) { o.cond = c[1].toLowerCase(); if (/can repeat the saving throw at the end of each of its turns/i.test(s)) o.again = true; }
-  return o;
-}
+export const fromRider = (text, hasSave, g = null) => rulesetOfTable(g).conditions.fromRider(text, hasSave);
 /** Does the straight line between the middles of `a` and `b` pass through opposite sides or corners of `q`? The grid rule for flanking, for any size. */
 export function opposite(a, b, q) {
   const mid = p => [p.x + (p.sz || 1) / 2, p.y + (p.sz || 1) / 2], [ax, ay] = mid(a), [bx, by] = mid(b), s = q.sz || 1; let t0 = 0, t1 = 1;

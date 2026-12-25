@@ -7,7 +7,7 @@
    What a spell that hit leaves behind (PD-418), {by: the caster, r: the round}: slow (Ray of Frost, 10 ft less) and chill (Chill Touch, no healing) until the caster's next turn starts, lit (Guiding Bolt) for the next attack on it, or until the caster's next turn ends. Shocking Grasp spends the target's reaction (g.reacted), which its own next turn gives back.
    Ops: g/rider (a spell attack hit), g/stance (the action), g/struck (an attack was made: a hiding place and a Help are used up), g/ready (use the readied attack, or let this one pass). */
 import { gap, clear } from './range.js';
-import { cleanMark, marksOn, namesOn, holds } from './conds.js';
+import { marksOn, namesOn, holds } from './conds.js';
 import { deadTag } from './dead.js';
 import { tell } from './events.js';
 import { rulesetOfTable } from '../rulesets/table.js';
@@ -35,13 +35,12 @@ export const condsIn = (g, k) => { const c = k[0] === 'c' ? Object.values(g.card
 export const sheetProne = (g, k) => k[0] === 'c' && !out(g, k) && !stanceOf(g, k).prone && condsIn(g, k).includes('prone') && !((g.use || {})[k] || {}).stood;
 /** Take Prone off the sheet, when it is on this device. */
 export const offSheet = (pd, k) => { try { pd.charOps.setCondition(k.slice(2), 'Prone', false); pd.save(); } catch {} };
-/** Lying on the ground, and what standing up costs: half the speed (0 when on its feet). */
+/** Lying on the ground, and what standing up costs (0 when on its feet). */
 export const standCost = (g, k) => stanceOf(g, k).prone ? halfSpeed(g, k) : 0;
 const cardOf = (g, k) => ((Object.values(g.cards || {}).find(c => k[0] === 'c' && c.card && c.card.cid === k.slice(2)) || {}).card) || {};
-/** MD-29, the 2014 rules: how exhausted, 0 to 6. From 2 on the speed is halved, from 3 on attacks have disadvantage, at 5 the speed is 0. The sheet sees to checks and saves; the halved maximum of level 4 and the death of level 6 it only says. */
+/** MD-29: how exhausted, 0 to 6 (what it does is the rules'; the sheet sees to the rest). */
 export const tired = (g, k) => cardOf(g, k).exh || 0;
-const lame = (g, k) => { const lv = tired(g, k), sp = cardOf(g, k).speed || 30; return lv >= 5 ? 1000 : lv >= 2 ? sp - Math.floor(sp / 2) : 0; };
-export const halfSpeed = (g, k) => Math.floor(Math.max(0, (cardOf(g, k).speed || 30) - lame(g, k)) / 2);
+export const halfSpeed = (g, k) => rulesetOfTable(g).conditions.standFt(cardOf(g, k).speed, tired(g, k));
 /** Awake again after 0 HP: still on the ground, in a fight. */
 export const lieProne = (g, k) => g.enc && g.enc.phase === 'combat' && g.pos[k] && !out(g, k) ? put(g, k, {...stanceOf(g, k), prone: true}) : g;
 /** On its feet; the caller charges the movement. */
@@ -51,22 +50,21 @@ const RIDERS = {'ray of frost': ['slow', 'is slowed: 10 ft less speed until PC\'
 export const riderOf = label => { const k = String(label || '').replace(/\s*\(.*\)$/, '').replace(/ (spell )?attack$/i, '').trim().toLowerCase(); return RIDERS[k] ? k : ''; };
 /** The DM grants advantage on the next attack. */
 export const grant = (g, k) => g.enc && g.enc.phase === 'combat' && g.pos[k] && !out(g, k) ? put(g, k, {...stanceOf(g, k), given: {}}) : g;
-const HELD = ['grappled', 'restrained', 'paralyzed', 'petrified', 'stunned', 'unconscious'], LOST = ['incapacitated', 'paralyzed', 'petrified', 'stunned', 'unconscious'];
 /** The condition that leaves a creature without actions, or ''. */
-export const helpless = (g, k) => condsIn(g, k).find(c => LOST.includes(c)) || '';
+export const helpless = (g, k) => rulesetOfTable(g).conditions.helpless(condsIn(g, k));
 /** What such a creature cannot do in a fight, whoever plays it (P19-1). Ending its turn, saves and a forced move by the DM still go through. */
 const NEEDS_BODY = new Set(['g/power', 'g/boon', 'g/search', 'g/move', 'g/eact', 'g/act', 'g/stance', 'g/cast', 'g/hand', 'g/hit', 'g/ready', 'g/take', 'g/tend', 'g/carry', 'g/out']);
 export const cannot = (g, op) => { const d = op.d || {}; return NEEDS_BODY.has(op.k) && !!g.enc && g.enc.phase === 'combat' && typeof d.key === 'string' && d.forced !== true && d.undo !== true && d.end !== true && !!helpless(g, d.key); };
-/** Feet of speed a creature has lost: all of it when it is held (SRD: speed 0). */
-export const slowed = (g, k) => condsIn(g, k).some(c => HELD.includes(c)) ? 1000 : lame(g, k) + (stanceOf(g, k).slow ? 10 : 0);
+/** Feet of speed a creature has lost: all of it when it is held. */
+export const slowed = (g, k) => rulesetOfTable(g).conditions.speedLost(condsIn(g, k), tired(g, k), cardOf(g, k).speed, stanceOf(g, k).slow);
 export const noHealing = (g, k) => !!stanceOf(g, k).chill;
-/** Out cold in the rules' sense: Strength and Dexterity saves fail by themselves (SRD). */
-export const failsSave = (g, k) => condsIn(g, k).some(c => ['paralyzed', 'petrified', 'stunned', 'unconscious'].includes(c));
+/** Out cold in the rules' sense: Strength and Dexterity saves fail by themselves. */
+export const failsSave = (g, k) => rulesetOfTable(g).conditions.failsSave(condsIn(g, k));
 /** Whoever `k` was holding is free, and the list says so at once (run 16). */
 const letGo = (g, k) => Object.keys((g.enc && g.enc.stance) || {}).filter(o => o !== k && (((g.enc.stance[o] || {}).conds || {}).grappled || {}).by === k).reduce((x, o) => setCond(x, o, 'grappled', null), g);
 /** Falling ends whatever the creature was doing; poison and the like stay, a grapple does not. */
 export const dropStance = (g, k) => { const s = g.enc && g.enc.stance && g.enc.stance[k]; if (!s) return letGo(g, k); const left = without(s.conds, 'grappled'); return letGo(put(g, k, Object.keys(left).length ? {conds: left} : null), k); };
-/** Put a condition on a creature (mark from conds.js cleanMark), or take it off. Prone is the table's own mark. */
+/** Put a condition on a creature (mark from the rules' conditions.clean), or take it off. Prone is the table's own mark. */
 export function setCond(g, k, name, mark) {
   const cur = stanceOf(g, k); if (!g.enc || g.enc.phase !== 'combat' || !g.pos[k] || out(g, k)) return g;
   if (name === 'prone') return mark ? (cur.prone ? g : say(lieProne(g, k), `${nameOf(g, k)} is knocked prone.`, {k: 'cond', t: k, w: 'is knocked prone'})) : cur.prone ? say(standUp(g, k), `${nameOf(g, k)} is no longer prone.`, {k: 'cond', t: k, w: 'is no longer prone'}) : g;
@@ -86,14 +84,12 @@ export function edges(g, key, target, why = '') {
   if (hidden) adv.push('unseen');
   if (me.given) adv.push('the DM grants it');
   if (it.lit) adv.push(`${nameOf(g, target)} glimmers from Guiding Bolt`);
-  if (target[0] === 'c' && g.dying && g.dying[target]) { adv.push(`${nameOf(g, target)} is unconscious`); if (g.pos[key] && g.pos[target] && gap(g.pos[key], g.pos[target]) > 5) dis.push('lying down, and not next to you'); }   // SRD: unconscious and prone
+  const C = rulesetOfTable(g).conditions, near = g.pos[key] && g.pos[target] ? gap(g.pos[key], g.pos[target]) <= 5 : null;
+  if (target[0] === 'c' && g.dying && g.dying[target]) { const x = C.dyingEdges(nameOf(g, target), near === false); adv.push(...x.adv); dis.push(...x.dis); }
   if (rulesetOfTable(g).turn.dodgeHinders(it.dodge, hidden)) dis.push(`${nameOf(g, target)} is dodging`);   // dodging helps only against an attacker the target can see
-  const mine = condsIn(g, key), its = condsIn(g, target), of = (list, c, name, why) => { if (list.includes(c)) why.push(`${name} is ${c}`); };   // PD-421: what the sheet or the tracker says counts too (SRD conditions)
-  for (const c of ['blinded', 'poisoned', 'restrained', 'frightened']) of(mine, c, nameOf(g, key), dis); of(mine, 'invisible', nameOf(g, key), adv);
-  for (const c of ['blinded', 'paralyzed', 'petrified', 'restrained', 'stunned']) of(its, c, nameOf(g, target), adv); of(its, 'invisible', nameOf(g, target), dis);
-  if ((it.prone || (!out(g, target) && its.includes('prone'))) && g.pos[key] && g.pos[target]) (gap(g.pos[key], g.pos[target]) <= 5 ? adv : dis).push(`${nameOf(g, target)} is prone${gap(g.pos[key], g.pos[target]) <= 5 ? '' : ', and not next to you'}`);
-  if (me.prone || mine.includes('prone')) dis.push(`${nameOf(g, key)} is prone`);
-  if (tired(g, key) >= 3) dis.push(`${nameOf(g, key)} is exhausted`);
+  const mine = condsIn(g, key), its = condsIn(g, target);   // PD-421: what the sheet or the tracker says counts too
+  const cond = C.edges({name: nameOf(g, key), conds: mine, prone: me.prone || mine.includes('prone'), exh: tired(g, key)}, {name: nameOf(g, target), conds: its, prone: it.prone || (!out(g, target) && its.includes('prone'))}, near);
+  adv.push(...cond.adv); dis.push(...cond.dis);
   if (me.mocked) dis.push(`${nameOf(g, key)} is stung by Vicious Mockery`);
   if (it.hide !== undefined) dis.push(`${nameOf(g, target)} is hidden`);
   return {adv, dis};
@@ -118,7 +114,7 @@ export function turnStance(g, k) {
   for (const [o, s] of Object.entries(was)) if (o !== k) for (const m of ['mocked', 'given']) if (s[m] && s[m].on) g = put(g, o, without(g.enc.stance[o], m));   // its turn is over
   for (const o of Object.keys(was)) { const s = g.enc.stance[o]; if (!s || !s.conds) continue;   // grapples that ended; repeated saves: begun with its turn, due when it is over
     for (const [n, c] of Object.entries(s.conds)) if (!holds(g, o, n, c)) g = setCond(g, o, n, null);
-    const now = g.enc.stance[o]; if (now && now.conds) g = put(g, o, {...now, conds: Object.fromEntries(Object.entries(now.conds).map(([n, c]) => [n, !c.again ? c : o === k ? {...c, on: true} : c.on ? {...without(c, 'on'), due: true} : c]))}); }
+    const now = g.enc.stance[o]; if (now && now.conds) g = put(g, o, {...now, conds: Object.fromEntries(Object.entries(now.conds).map(([n, c]) => [n, rulesetOfTable(g).conditions.nextTurn(c, o === k)]))}); }
   const over = m => !!m && (g.enc.round > m.r + 1);   // the caster's turn never came (left the order): it ends all the same
   for (const o of Object.keys(was)) for (const m of ['slow', 'chill', 'lit']) {
     const s = g.enc.stance[o], x = s && s[m]; if (!x) continue;
@@ -143,7 +139,7 @@ export function spotted(g) {
 /** A save against a spell was marked (g/tplsave): a failed one against Vicious Mockery leaves its sting, a corrected one takes it back (run 12 friction 004). */
 export function afterSave(g, k, e, ok, was) {
   const {spell, prone, cond} = e; if (e.ends) g = saveLaid(g, k, cond);
-  if (cond && was !== ok) g = ok ? (e.ends || was === false ? setCond(g, k, cond, null) : g) : stanceOf(g, k).conds && stanceOf(g, k).conds[cond] ? g : setCond(g, k, cond, cleanMark({name: cond, by: e.by, src: spell, save: e.save, dc: e.dc, again: e.again})[1]);
+  if (cond && was !== ok) g = ok ? (e.ends || was === false ? setCond(g, k, cond, null) : g) : stanceOf(g, k).conds && stanceOf(g, k).conds[cond] ? g : setCond(g, k, cond, (rulesetOfTable(g).conditions.clean({name: cond, by: e.by, src: spell, save: e.save, dc: e.dc, again: e.again}) || [])[1]);
   if (prone && was !== ok && g.enc && g.enc.phase === 'combat' && !out(g, k)) return ok ? standUp(g, k) : stanceOf(g, k).prone ? g : say(lieProne(g, k), `${nameOf(g, k)} is knocked prone.`, {k: 'cond', t: k, w: 'is knocked prone'});   // Wolf, Warhorse, ... (PD-420)
   if (!/^vicious mockery$/i.test(spell || '') || !g.enc || g.enc.phase !== 'combat' || out(g, k) || was === ok) return g;
   const cur = stanceOf(g, k); if (ok) return cur.mocked ? put(g, k, without(cur, 'mocked')) : g;
@@ -165,7 +161,7 @@ export function reduceStance(g, op, ctx, h) {   // h: {dm, owns, active, spent(g
       return m === 'jolt' ? say({...g, reacted: {...g.reacted, [on]: h.round(g)}, oa: (g.oa || []).filter(o => o.reactor !== on)}, line, ev) : say(put(g, on, {...stanceOf(g, on), [m]: {by: key, r: e.round}}), line, ev);
     }
     case 'g/cond': {   // the DM sets or ends a condition (the fight list, a grapple that came with a hit)
-      const m = cleanMark(d); return op.a === h.dm && may && m ? setCond(g, key, m[0], d.on === true ? m[1] : null) : g;
+      const m = rulesetOfTable(g).conditions.clean(d); return op.a === h.dm && may && m ? setCond(g, key, m[0], d.on === true ? m[1] : null) : g;
     }
     case 'g/ready': {
       if (!may || !cur.ready || h.active(g) === key) return g;

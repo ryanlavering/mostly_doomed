@@ -75,7 +75,7 @@ function dropAlso(g, a, cid) {
   return {...g, cards, pos, dreq: g.dreq.filter(not), fx: g.fx.filter(not), ...(g.enc ? {enc: {...g.enc, queue: g.enc.queue.filter(not)}} : {})};
 }
 /** The ops that the rule set's check, turn and down decide: at a table of rules this version does not know they change nothing (rule 4 of docs/design/rule-sets.md). */
-export const RULE_OPS = new Set(['g/tpl', 'g/tplsave', 'g/checkres', 'g/tryroll', 'g/eact', 'g/act', 'g/hand', 'g/stance', 'g/ready', 'g/move', 'g/react', 'g/endturn', 'g/down', 'g/dsave', 'g/dfail', 'g/stabilize', 'g/revive', 'g/npc', 'g/capt', 'g/tend']);
+export const RULE_OPS = new Set(['g/tpl', 'g/tplsave', 'g/checkres', 'g/tryroll', 'g/eact', 'g/act', 'g/hand', 'g/stance', 'g/cond', 'g/ready', 'g/move', 'g/react', 'g/endturn', 'g/down', 'g/dsave', 'g/dfail', 'g/stabilize', 'g/revive', 'g/npc', 'g/capt', 'g/tend', 'g/rest', 'g/restans', 'g/resthd', 'g/award']);
 /** Only characters of the table's rule set can join it. */
 const ofRules = (g, card) => (card.rules || DEFAULT_RULES) === (g.rules || DEFAULT_RULES);
 export const game = {
@@ -389,7 +389,7 @@ export const game = {
         if (!isDM) { if (!owns(g, a, key) || g.mode.move === 'dm' || (g.mode.move === 'turn' && (g.enc && g.enc.phase === 'combat' ? activeKey(g) !== key : activeCid(g) !== key.slice(2)))) return g; }
         const last = d.path[d.path.length - 1], u = freshUse(g, key);
         if (forced) { if (!Number.isInteger(last.x) || !Number.isInteger(last.y) || !fits(g.map, last.x, last.y, tok.sz) || othersOf(g, key).some(o => overlaps(last.x, last.y, tok.sz, o))) return g; return {...g, pos: {...g.pos, [key]: {...tok, x: last.x, y: last.y}}}; }
-        const r = pathCost(g.map, tok, d.path, othersOf(g, key), g.mode.diag, u.diagN);
+        const r = pathCost(g.map, tok, d.path, othersOf(g, key), g.mode.diag, u.diagN, rulesetOfTable(g).distance);
         if (r.error) return g;
         const fresh = provokes(tok, d.path, reactorsFor(g, key), {disengaged: u.dis}).map(k => ({id: a + ':' + op.s + ':' + k, reactor: k, mover: key, tid: u.tid, at: leavingFrom(tok, d.path, g.pos[k])}));
         const oa = [...g.oa.filter(o => o.tid === u.tid), ...fresh].slice(-20);

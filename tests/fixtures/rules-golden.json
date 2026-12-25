@@ -1,4 +1,14 @@
 {
+ "conditions": {
+  "hash": "f5a3e296eaec5caff6e2547176742a4dc6d046728188d190f5845d77f4003b17",
+  "steps": 420,
+  "counts": {}
+ },
+ "distance": {
+  "hash": "3e543552fd1c00b857288a7976d20c23abd5dd2c88df39d9fc4ed66bb01b9d80",
+  "steps": 352,
+  "counts": {}
+ },
  "ghouls": {
   "hash": "6d4fe90df04a5cdc5bc5feef7dbd61ed0a8c87aa0230a1fc26d4d7585bb51265",
   "steps": 255,
@@ -70,6 +80,16 @@
  "ops": {
   "hash": "c92c4c19a470813f1edd1f82f561d9e18c5f5a23dc0f6eb502af3ab39d0d49d7",
   "steps": 243,
+  "counts": {}
+ },
+ "rest": {
+  "hash": "2c6b8026f33f6ca46ba8b8d3bfd96bd2b6f0a8a0a2595108c115e137da4b5f08",
+  "steps": 209,
+  "counts": {}
+ },
+ "reward": {
+  "hash": "3bf4bc87c3344047c8406f7b70c0f606fb3922317f0b47412b774360bcd9d767",
+  "steps": 170,
   "counts": {}
  },
  "wolves": {

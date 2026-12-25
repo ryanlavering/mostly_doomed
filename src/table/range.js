@@ -3,11 +3,14 @@
 import { line } from '../map/los.js';
 import { kindAt } from '../map/grid.js';
 import { aimsOn } from '../map/scenetables.js';
+import { rulesetOfTable } from '../rulesets/table.js';
+
+const FIVE = rulesetOfTable(null).distance;
 
 const BLOCK = new Set(['s', 'D', 'L']);
 const cells = t => { const n = t.sz || 1, o = []; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) o.push([t.x + i, t.y + j]); return o; };
-/** Feet between two footprints (adjacent = 5). */
-export const gap = (a, b) => Math.max(0, Math.max(Math.abs(a.x - b.x) - ((a.x < b.x ? (a.sz || 1) : (b.sz || 1)) - 1), Math.abs(a.y - b.y) - ((a.y < b.y ? (a.sz || 1) : (b.sz || 1)) - 1))) * 5;
+/** Feet between two footprints (adjacent = 5), as the rules `D` count them (5e's when none are passed). */
+export const gap = (a, b, D = FIVE) => D.feet(Math.max(0, Math.abs(a.x - b.x) - ((a.x < b.x ? (a.sz || 1) : (b.sz || 1)) - 1)), Math.max(0, Math.abs(a.y - b.y) - ((a.y < b.y ? (a.sz || 1) : (b.sz || 1)) - 1)));
 /** Is there a line from some square of a to some square of b with no wall or closed door between? */
 /** Is there a straight line from a corner of one square to a corner of the other (a hair inside each) that enters no wall or closed door? One is enough (the grid rule; run 11). */
 const corners = (x, y) => [[x + .1, y + .1], [x + .9, y + .1], [x + .1, y + .9], [x + .9, y + .9]];

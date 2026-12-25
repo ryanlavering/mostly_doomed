@@ -7,8 +7,9 @@ import { houseRule } from './allow.js';
 import { tell } from './events.js';
 import { isGone } from './dead.js';
 import { FX_MAX } from './xp.js';
+import { rulesetOfTable } from '../rulesets/table.js';
 
-export const scenesFor = lv => 4 + lv;
+export const scenesFor = (lv, g = null) => rulesetOfTable(g).reward.scenes(lv);
 const xpOf = card => (SHEETS[card.rules || DEFAULT_RULES] || SHEETS[DEFAULT_RULES]).xp;
 const names = l => l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : l[0];
 /** What leaving a place brings: `g` before, `n` after. */
@@ -20,13 +21,13 @@ export function runTrail(g, n, op) {
   const by = {...old.by}, fx = [], up = [], left = [];
   for (const c of Object.values(g.cards || {})) {
     const {cid, name, level} = c.card || {}, k = 'c:' + cid; if (c.away || !cid || !(g.pos || {})[k] || (g.dying || {})[k]) continue;
-    const lv = level || 1, had = by[cid] && by[cid].lv === lv ? by[cid] : {lv, n: 0}, to = xpOf(c.card)[lv], need = scenesFor(lv); if (!to || had.due) continue;
+    const lv = level || 1, had = by[cid] && by[cid].lv === lv ? by[cid] : {lv, n: 0}, to = xpOf(c.card)[lv], need = scenesFor(lv, g); if (!to || !need || had.due) continue;
     if (had.n + 1 < need) { by[cid] = {lv, n: had.n + 1}; left.push(need - had.n - 1); continue; }
     by[cid] = {lv, n: need, due: lv + 1}; up.push({name: name || 'A character', lv: lv + 1});
     fx.push({id: `${op.a}:${op.s}:${cid}`, key: k, kind: 'xp', n: 0, to, label: `${name || 'Character'}: ${need} scenes survived, enough for level ${lv + 1}`});
   }
   let out = {...n, trail: {...(n.trail || {}), at, by}, ...(fx.length ? {fx: [...(n.fx || []), ...fx].slice(-FX_MAX)} : {})};
-  for (const lv of new Set(up.map(x => x.lv))) { const w = `${names(up.filter(x => x.lv === lv).map(x => x.name))} survived ${scenesFor(lv - 1)} scenes: enough for level ${lv}`; out = tell(out, w + '.', {k: 'xp', w}); }
+  for (const lv of new Set(up.map(x => x.lv))) { const w = `${names(up.filter(x => x.lv === lv).map(x => x.name))} survived ${scenesFor(lv - 1, g)} scenes: enough for level ${lv}`; out = tell(out, w + '.', {k: 'xp', w}); }
   if (!up.length && left.length) { const m = Math.min(...left), w = `Scene survived. ${m} more to the next level`; out = tell(out, w + '.', {k: 'xp', w}); }
   return out;
 }
@@ -58,7 +59,7 @@ export function reduceDeus(g, op, h) {   // h: {dm}
       const c = Object.values(g.cards || {}).find(x => !x.away && x.card.cid === d.cid), out = Object.entries(g.cards || {}).find(([, x]) => !x.away && x.seat && x.card.cid === d.for);
       if (op.a !== h.dm || !c || !out || d.cid === d.for || !isGone(g, 'c:' + d.for) || isGone(g, 'c:' + d.cid)) return g;
       const old = 'c:' + d.for, {[out[0]]: _c, ...cards} = g.cards, {[old]: _p, ...pos} = g.pos || {}, {[old]: _d, ...dying} = g.dying, lv = c.card.level || 1, t = g.trail || {at: 0, by: {}}, {[d.for]: _b, ...by} = t.by || {}, w = `comes to take the place of ${out[1].card.name}`;
-      return tell({...g, cards, pos, dying, trail: {...t, by: {...by, [d.cid]: {lv, n: scenesFor(lv) - 1}}}}, `${c.card.name} ${w}.`, {k: 'join', a: 'c:' + d.cid, w});
+      return tell({...g, cards, pos, dying, trail: {...t, by: {...by, [d.cid]: {lv, n: Math.max(0, scenesFor(lv, g) - 1)}}}}, `${c.card.name} ${w}.`, {k: 'join', a: 'c:' + d.cid, w});
     }
     default: return undefined;
   }
