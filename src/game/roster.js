@@ -8,6 +8,7 @@ import { host } from '../table/host.js';
 import { clearLocal } from '../map/mappane.js';
 import { clearScene } from '../table/scenepane.js';
 import { clearWorld } from '../table/journey.js';
+import { clearStory } from '../table/story.js';
 
 /** The rule sets a game can be made with. The debug toy system is not one of them. */
 export const ruleSets = () => Object.keys(SHEETS).filter(k => k !== 'toy');
@@ -77,8 +78,9 @@ export function resetTable(t) {
   let ok = true; const g = t.view().game;
   if (g.halt) t.submit('g/pause', { on: false });
   if (g.enc || g.map) ok = t.submit('g/leave', {}) !== false;
-  if (ok) { clearLocal(t); clearScene(t); clearWorld(t); }   // this device's copy of the map would otherwise be sent to the table again
+  if (ok) { clearLocal(t); clearScene(t); clearWorld(t); clearStory(t); }   // this device's copy of the map would otherwise be sent to the table again
   if (ok && t.view().game.world) t.submit('g/world', { clear: true });
+  if (ok && t.view().game.story) t.submit('g/story', { clear: true });
   if (t.view().game.rest) t.submit('g/rest', { stop: true });
   for (const { uid, c } of partyOf(t.view().game)) if (c.seat) {
     if (t.submit('g/unseat', { id: uid }) === false) { ok = false; continue; }

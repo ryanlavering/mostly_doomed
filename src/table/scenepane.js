@@ -7,6 +7,7 @@ import { enterMap } from './encpane.js';
 import { settled } from './encounter.js';
 import { houseRule } from './allow.js';
 import { featsOn } from './feats.js';
+import { lairNow } from './story.js';
 import { TABLES, ROWS, THROW, entryFor, rolled, rollAll, rollRow, fromFaces, sceneWords, sceneLabel, moodOf, tableOf } from '../map/scenetables.js';
 import { sceneMap } from '../map/scenemap.js';
 import { hiddenLeft } from '../map/mappane.js';
@@ -75,8 +76,9 @@ export const stopDue = (g, n, rng = Math.random) => houseRule(g, 'stops') === 'o
 export function beginNext(t, g, rngFor = null, arrive = null, resting = true) {   // arrive: the way in must lead back there (entries.js); resting: false when they had to run (MD-53)
   const by = arrive && nextBy(t, OPPOSITE[arrive]); let rest = resting ? restFor(g, host()) : null, back = null;
   if (by && by.node) { leavePlace(t, g); back = openPlace(t, by, !!rest && rest.kind === 'long'); if (back && rest && rest.kind === 'short') rest = null; }   // a way through a place they know is no rest
-  const n = (load(t).fought | 0) + ((g.combats | 0) > (load(t).from | 0) ? 1 : 0), may = by && by.places ? by.places.filter(p => STOPS.includes(p)) : STOPS, stop = !back && resting && may.length > 0 && stopDue(g, n); if (stop && by && by.places) by.places = may;
-  const place = back ? back.place : stop && !(by && by.places) ? may[Math.floor(Math.random() * may.length)] : by && by.places ? by.places[Math.floor(Math.random() * by.places.length)] : '', at = tableOf('place').list.findIndex(p => p.id === place) + 1;
+  const n = (load(t).fought | 0) + ((g.combats | 0) > (load(t).from | 0) ? 1 : 0), may = by && by.places ? by.places.filter(p => STOPS.includes(p)) : STOPS, lair = back ? [] : lairNow(t, g), near = by && by.places ? by.places.filter(p => lair.includes(p)) : lair, stop = !back && !lair.length && resting && may.length > 0 && stopDue(g, n); if (near.length && by && by.places) by.places = near;   // MD-33: a place where the villain of the story can be, when a way leads to one
+  if (stop && by && by.places) by.places = may;
+  const place = back ? back.place : near.length && !(by && by.places) ? near[Math.floor(Math.random() * near.length)] : stop && !(by && by.places) ? may[Math.floor(Math.random() * may.length)] : by && by.places ? by.places[Math.floor(Math.random() * by.places.length)] : '', at = tableOf('place').list.findIndex(p => p.id === place) + 1;
   const r = { ...load(t), ...rollAll(), ...(at ? { place: at } : {}), ...(stop ? { trouble: tableOf('trouble').list.findIndex(x => x.id === 'welcome') + 1 } : {}), fought: stop ? 0 : n, ...seeded(rngFor), arrive, via: by && !back ? { from: by.from, dir: by.dir, ...(by.again ? { again: by.again } : {}) } : null, ...(g.clock ? { time: timeNo(after(g.clock, rest ? rest.kind : '')) } : {}) }; keep(t, r); const ok = beginScene(t, g, r, rngFor ? rngFor(r) : Math.random, rest || false, back); t.emit('state'); return ok;
 }
 

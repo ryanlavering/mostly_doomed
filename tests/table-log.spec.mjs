@@ -26,7 +26,7 @@ test('@quick every kind of event has an icon and a line in words that stands wit
     cond: [{ t: 'm:Goblin', w: 'is prone' }, 'Goblin is prone'], turn: [{ a: 'c:vex' }, "Vex's turn is over"], join: [{ a: 'm:Orc 1' }, 'Orc 1 joins the fight'], door: [{ a: 'c:vex', w: 'opens the door.' }, 'Vex opens the door.'],
     loot: [{ a: 'c:vex', w: 'takes a strongbox' }, 'Vex takes a strongbox'], check: [{ a: 'c:bram', w: 'Perception: a success', n: 15 }, 'Bram Perception: a success, rolled 15'], roll: [{ a: 'c:bram', w: 'Athletics', n: 7 }, 'Bram rolls Athletics, rolled 7'],
     call: [{ t: 'c:vex', w: 'rules it out for' }, 'The DM rules it out for Vex'], rest: [{ a: 'c:vex', w: 'takes a short rest' }, 'Vex takes a short rest'], xp: [{ n: 300 }, 'The party earns XP, 300 XP'], vote: [{ w: 'Vote: “Go?” Yes 2, No 0.' }, 'Vote: “Go?” Yes 2, No 0.'],
-    talk: [{ w: 'Encounter ended by the DM.' }, 'Encounter ended by the DM.'], back: [{ w: 'Back to Round 2' }, 'Back to Round 2'], sight: [{ w: 'In sight: a well' }, 'In sight: a well'],
+    talk: [{ w: 'Encounter ended by the DM.' }, 'Encounter ended by the DM.'], back: [{ w: 'Back to Round 2' }, 'Back to Round 2'], sight: [{ w: 'In sight: a well' }, 'In sight: a well'], story: [{ w: 'So this is the Host: Ogre 1' }, 'So this is the Host: Ogre 1'],
   };
   expect(Object.keys(rows).sort()).toEqual(Object.keys(KINDS).sort());
   for (const [k, [ev, line]] of Object.entries(rows)) { expect(KINDS[k][0], k).toBeTruthy(); expect(lineText({ k, ...ev }, name), k).toBe(line); }

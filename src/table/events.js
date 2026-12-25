@@ -6,7 +6,7 @@ import { healRule, houseRule } from './allow.js';
 export const EVENTS_MAX = 60;
 /** kind: [icon, how the number is shown] */
 export const KINDS = {move: ['👣', 'ft'], hit: ['⚔️', 'dmg'], shot: ['🏹', 'dmg'], crit: ['💥', 'dmg'], miss: ['🛡️', 'miss'], guard: ['🌀', ''], spell: ['✨', ''], power: ['🔥', ''], burn: ['💥', 'dmg'], save: ['💪', 'dmg'], hurt: ['💥', 'dmg'],
-  heal: ['💚', 'heal'], down: ['💀', ''], dsave: ['🎲', 'roll'], up: ['💚', ''], cond: ['💫', ''], turn: ['💬', ''], join: ['➕', ''], door: ['🚪', ''], loot: ['💎', ''], check: ['🎲', 'roll'], roll: ['🎲', 'roll'], call: ['⚖️', ''], rest: ['🌙', ''], xp: ['⭐', 'roll'], vote: ['💬', ''], talk: ['💬', ''], sight: ['👁️', ''], back: ['↶', '']};
+  heal: ['💚', 'heal'], down: ['💀', ''], dsave: ['🎲', 'roll'], up: ['💚', ''], cond: ['💫', ''], turn: ['💬', ''], join: ['➕', ''], door: ['🚪', ''], loot: ['💎', ''], check: ['🎲', 'roll'], roll: ['🎲', 'roll'], call: ['⚖️', ''], rest: ['🌙', ''], xp: ['⭐', 'roll'], vote: ['💬', ''], talk: ['💬', ''], sight: ['👁️', ''], story: ['📜', ''], back: ['↶', '']};
 
 const keyOk = k => typeof k === 'string' && /^[cmn]:.{1,38}$/.test(k);
 /** A monster the players have not got in sight (hidden, or gone from view) makes no event; one that fell or fled was seen. */

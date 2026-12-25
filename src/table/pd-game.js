@@ -2,6 +2,7 @@
    Everything here is public to every member: private data never becomes an op (see project.js). */
 import { runTrail, reduceDeus } from './trail.js';
 import { reduceWorld } from './worldstate.js';   // MD-30
+import { reduceStory } from './story.js';   // MD-33
 import { reduceClock, runClock, cleanClock } from './clock.js';
 import { DEFAULT_RULES } from '../characters.js';
 import {noteStep, reduceUnstep} from './unstep.js';
@@ -79,7 +80,7 @@ export const game = {
     return dm === v.me && typeof this.leaveHandoff === 'function' ? (v.members || []).filter(m => !m.me && m.online).map(m => ({uid: m.uid, name: m.name})) : [];
   },
   dropRefused: true, hostNote: 'The host runs the connection only. The DM role stays where it is; to change the DM use "Hand over the DM role" at the bottom of this panel.',   // a refused op is never published: the log is public (see lib/game_table Table.submit)
-  init: () => ({trail: {at: 0, by: {}}, dm: null, cards: {}, proj: null, projV: 0, feed: [], tokens: {}, reqs: [], claims: [], released: {}, map: null, pos: {}, use: {}, oa: [], tpl: [], pool: {}, loot: [], found: [], exams: [], tries: [], elog: [], events: [], dying: {}, fx: [], dreq: [], dlog: [], enc: null, npcs: {}, bodies: [], feats: [], boons: {}, flight: null, carry: {}, orders: null, award: null, fights: 0, rest: null, clock: null, world: null, vote: null, reacted: {}, conc: [], mode: {move: 'turn', diag: '555', pace: 'normal'}}),
+  init: () => ({trail: {at: 0, by: {}}, dm: null, cards: {}, proj: null, projV: 0, feed: [], tokens: {}, reqs: [], claims: [], released: {}, map: null, pos: {}, use: {}, oa: [], tpl: [], pool: {}, loot: [], found: [], exams: [], tries: [], elog: [], events: [], dying: {}, fx: [], dreq: [], dlog: [], enc: null, npcs: {}, bodies: [], feats: [], boons: {}, flight: null, carry: {}, orders: null, award: null, fights: 0, rest: null, clock: null, world: null, story: null, vote: null, reacted: {}, conc: [], mode: {move: 'turn', diag: '555', pace: 'normal'}}),
 
   reduce(g, op, ctx) { const done = runOrders(g, runFlight(g, rageTurn(game.reduceAll(g, op, ctx), g, op), op)), out = done !== g && (done.pos !== g.pos || done.map !== g.map) && op.k !== 'g/undo' && houseRule(done, 'peek') === 'once' ? spotted(done) : done, n = noteStep(g, runTrail(g, runClock(g, countQuiet(g, out === g ? g : stamp(out, op), op), op), op), op); return n !== g && ['g/enc', 'g/leave'].includes(op.k) && ((n.decl || []).length || (n.res || []).length) ? {...n, decl: [], res: []} : n; },   // what waited for the DM belongs to the encounter it came from (PD-425)
   reduceAll(g, op, ctx) {
@@ -91,6 +92,7 @@ export const game = {
     if (cannot(g, op)) return g;   // P19-1: paralyzed, stunned, ...: no action, reaction or movement
     const ck = reduceClock(g, op, ctx, {dm: g.dm || ctx.host}); if (ck !== undefined) return ck;
     const wd = reduceWorld(g, op, ctx, {dm: g.dm || ctx.host}); if (wd !== undefined) return wd;
+    const sy = reduceStory(g, op, {dm: g.dm || ctx.host}); if (sy !== undefined) return sy;   // MD-33
     const e = reduceEnc(g, op, ctx, {dm: g.dm || ctx.host, owns, keyOk});
     if (e !== undefined) return e !== g && ['g/init', 'g/leave'].includes(op.k) ? dropDice(e) : e;
     const pw = reducePowers(g, op, ctx, {dm: g.dm || ctx.host, owns, active: activeKey});   // MD-28

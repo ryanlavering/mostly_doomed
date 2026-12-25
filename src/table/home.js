@@ -23,6 +23,7 @@ import { pending, counting } from './allow.js';
 import { whySheet } from './allowpane.js';
 import { chainSheet, CHAIN_CSS } from './chainpane.js';   // MD-35
 import { manual } from './decide.js';
+import { journalSheet, hasJournal } from './storypane.js';   // MD-33
 import { worldSheet, hasWorld, WORLD_CSS } from './worldpane.js';   // MD-30
 
 /** The limits of section 8, held by tests/table-home.spec.mjs. */
@@ -31,10 +32,10 @@ const MENU = [['party', 'Party', '🧑‍🤝‍🧑'], ['log', 'What happened',
 /* the game page's menu starts with the party, a new scene and a new game; the map's three tools share one entry there, to stay within the limit */
 const MAPTOOLS = ['edit', 'shown', 'snaps'];
 const GAME_MENU = [MENU[0], ['newscene', 'New scene', '🗺️', 'dm'], ['newgame', 'New game', '🎲'], MENU[1], ['maptools', 'Map and time', '🖌️', 'dm'], ...MENU.filter(x => ['ask', 'people', 'settings'].includes(x[0]))];
-const TITLE = { world: 'World map', maptools: 'Map and time', q: 'Waiting for you', why: 'Why?', menu: 'Menu', party: 'Party', log: 'What happened', shown: 'What is shown', snaps: 'Go back in time', ask: 'Ask or offer', people: 'People', settings: 'Settings', turns: 'Turn order', wrap: 'Wrap up', more: 'More', member: 'Character', foe: 'Foe', roll: 'Roll the scene', chain: 'What follows', trade: 'Trade' };
+const TITLE = { journal: 'Journal', world: 'World map', maptools: 'Map and time', q: 'Waiting for you', why: 'Why?', menu: 'Menu', party: 'Party', log: 'What happened', shown: 'What is shown', snaps: 'Go back in time', ask: 'Ask or offer', people: 'People', settings: 'Settings', turns: 'Turn order', wrap: 'Wrap up', more: 'More', member: 'Character', foe: 'Foe', roll: 'Roll the scene', chain: 'What follows', trade: 'Trade' };
 /* the names the folded sections had before PD-460: tests and habits still find a section by them */
 const OLD = { party: 'party', settings: 'tools', shown: 'shown', snaps: 'snaps', log: 'rolls', people: 'device' };
-const TALL = new Set(['world', 'log', 'turns', 'party', 'roll', 'more', 'wrap', 'chain', 'trade']);
+const TALL = new Set(['journal', 'world', 'log', 'turns', 'party', 'roll', 'more', 'wrap', 'chain', 'trade']);
 
 let ui = null, ctx = null;
 const put = (slot, ...nodes) => { const l = nodes.flat().filter(Boolean); if (l.length !== slot.childNodes.length || l.some((n, i) => slot.childNodes[i] !== n)) slot.replaceChildren(...l); };
@@ -167,11 +168,13 @@ function drawSheets({ t, g, view, me, isDM, $, B, now, m, tools, shown, asked, w
   const menu = () => [...asked.later.map(x => $('button', { type: 'button', class: 'qwaiting', 'data-later': x.key, onclick: () => pushSheet('q', x.key) }, $('small', {}, 'Waiting for you'), x.text)), $('div', { class: 'menulist' }, ...(nowOpts.flow ? GAME_MENU : MENU).filter(allowed).slice(0, MAX_MENU).map(entry)),
     ...(isDM && g.enc ? [$('button', { type: 'button', class: 'mout', 'data-tochain': '', onclick: () => pushSheet('chain') }, '☑ What follows')] : []),   // MD-35; not one of the eight
     ...(hasWorld(g) ? [$('button', { type: 'button', class: 'mout', 'data-toworld': '', onclick: () => pushSheet('world') }, '🧭 World map')] : []),   // MD-30
+    ...(hasJournal(g) ? [$('button', { type: 'button', class: 'mout', 'data-tojournal': '', onclick: () => pushSheet('journal') }, '📜 Journal')] : []),   // MD-33
     ...(nowOpts.leave ? [$('button', { type: 'button', class: 'mout', title: 'The table goes on; the Table button brings you back', onclick: () => nowOpts.leave() }, '🎲 Back to the dice')] : []),
     ...(nowOpts.start ? [$('button', { type: 'button', class: 'mout', 'data-tostart': '', title: 'The table is kept: Continue brings you back', onclick: () => { homeSheets(); nowOpts.start(); } }, '‹ Start screen')] : [])];   // PD-476, play.html   // not a ninth entry: the way out
   const encounter = [...B.enc, ...B.doors, ...(m && m.legend ? [m.legend] : [])];
   const bodies = {
     world: worldSheet({ g, $, open: id === 'world' }),
+    journal: id === 'journal' ? journalSheet({ t, g, isDM, $ }) : [],
     trade: id === 'trade' ? tradeSheet({ t, g, me, isDM, $, id: cur.arg }) : [],
     chain: id === 'chain' ? chainSheet({ t, g, $ }) : [],
     q: q ? [$('div', { class: 'qsheet' }, q.full || q.node)] : [], why: id === 'why' ? whySheet({ t, $, arg: cur.arg }) : [],

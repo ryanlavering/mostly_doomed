@@ -107,6 +107,7 @@ export const STEPS = [
   {id: 'next-map',    stage: 'after', actor: 'dm',      does: 'Move the party to another saved map, or clear the map', ops: ['g/leave'], status: 'built', then: ['place-party']},
   // any time
   {id: 'bot-toggle',  stage: 'party', actor: 'player', does: 'Hand a character to a bot, or take it back (AFK)', ops: ['g/autoplay'], status: 'built', then: [], any_time: true},
+  {id: 'story',       stage: 'explore', actor: 'system', does: 'A clue that was found, the villain seen or fallen: the DM device writes it into everybody\'s journal', ops: ['g/story'], status: 'built', then: [], any_time: true, note: 'MD-33; clues to come stay on the DM device. The DM can tell the next one by hand'},
   {id: 'dm-role',     stage: 'party', actor: 'dm',     does: 'Hand the DM role to another member', ops: ['g/dm'], status: 'built', then: [], any_time: true, note: 'the DM-local map record moves by whisper (exportLocal/importLocal); the host takes over if the DM leaves'},
   {id: 'ask-dm',      stage: 'explore', actor: 'player', does: 'Ask the DM for something that needs a ruling', ops: ['g/req', 'g/reqdone'], status: 'built', then: [], any_time: true},
   {id: 'check-roll',  stage: 'explore', actor: 'any',    does: 'Roll a check (public)', ops: ['g/roll', 'g/unroll'], status: 'built', then: [], any_time: true},

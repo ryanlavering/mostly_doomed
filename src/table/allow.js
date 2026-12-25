@@ -33,6 +33,7 @@ export const HOUSE = {
   flee: {name: 'When half the party is down in a fight', opts: {vote: 'the others vote: stand or flee', off: 'nobody asks'}},   // MD-53
   boss: {name: 'A boss when the party is close to a new level', opts: {on: 'yes, once per level', off: 'no'}},   // MD-60
   stops: {name: 'Taverns and markets between fights (when the party moves on by itself)', opts: {on: 'now and then', hand: 'only when I pick one'}},   // MD-32
+  story: {name: 'A story told by letters and people on the way', opts: {on: 'yes: clues, then a villain', off: 'no'}},   // MD-33
   heed: {name: 'Whether bots follow your orders', opts: {align: 'by alignment: the chaotic not always', all: 'always'}},   // MD-59
   refill: {name: 'After a long rest, new monsters in places you left', opts: {half: 'half the time', always: 'always', never: 'never'}},   // MD-31
 };
