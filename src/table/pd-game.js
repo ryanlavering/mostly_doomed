@@ -1,5 +1,6 @@
 /* v5.1 game module for game_table (seam: {id, init, reduce(g, op, ctx), onLeave}). Design: docs/design/v5.1-table.md.
    Everything here is public to every member: private data never becomes an op (see project.js). */
+import { reduceDm, noteMoved } from './standin.js';
 import { runTrail, reduceDeus } from './trail.js';
 import { reduceWorld } from './worldstate.js';   // MD-30
 import { reduceStory } from './story.js';   // MD-33
@@ -80,9 +81,9 @@ export const game = {
     return dm === v.me && typeof this.leaveHandoff === 'function' ? (v.members || []).filter(m => !m.me && m.online).map(m => ({uid: m.uid, name: m.name})) : [];
   },
   dropRefused: true, hostNote: 'The host runs the connection only. The DM role stays where it is; to change the DM use "Hand over the DM role" at the bottom of this panel.',   // a refused op is never published: the log is public (see lib/game_table Table.submit)
-  init: () => ({trail: {at: 0, by: {}}, dm: null, cards: {}, proj: null, projV: 0, feed: [], tokens: {}, reqs: [], claims: [], released: {}, map: null, pos: {}, use: {}, oa: [], tpl: [], pool: {}, loot: [], found: [], exams: [], tries: [], elog: [], events: [], dying: {}, fx: [], dreq: [], dlog: [], enc: null, npcs: {}, bodies: [], feats: [], boons: {}, flight: null, carry: {}, orders: null, award: null, fights: 0, rest: null, clock: null, world: null, story: null, vote: null, reacted: {}, conc: [], mode: {move: 'turn', diag: '555', pace: 'normal'}}),
+  init: () => ({trail: {at: 0, by: {}}, dm: null, cards: {}, proj: null, projV: 0, feed: [], tokens: {}, reqs: [], claims: [], released: {}, map: null, pos: {}, use: {}, oa: [], tpl: [], pool: {}, loot: [], found: [], exams: [], tries: [], elog: [], events: [], dying: {}, fx: [], dreq: [], dlog: [], enc: null, npcs: {}, bodies: [], feats: [], boons: {}, flight: null, carry: {}, orders: null, award: null, fights: 0, rest: null, clock: null, world: null, story: null, vote: null, reacted: {}, conc: [], standin: null, mode: {move: 'turn', diag: '555', pace: 'normal'}}),
 
-  reduce(g, op, ctx) { const done = runOrders(g, runFlight(g, rageTurn(game.reduceAll(g, op, ctx), g, op), op)), out = done !== g && (done.pos !== g.pos || done.map !== g.map) && op.k !== 'g/undo' && houseRule(done, 'peek') === 'once' ? spotted(done) : done, n = noteStep(g, runTrail(g, runClock(g, countQuiet(g, out === g ? g : stamp(out, op), op), op), op), op); return n !== g && ['g/enc', 'g/leave'].includes(op.k) && ((n.decl || []).length || (n.res || []).length) ? {...n, decl: [], res: []} : n; },   // what waited for the DM belongs to the encounter it came from (PD-425)
+  reduce(g, op, ctx) { const done = runOrders(g, runFlight(g, rageTurn(game.reduceAll(g, op, ctx), g, op), op)), out = done !== g && (done.pos !== g.pos || done.map !== g.map) && op.k !== 'g/undo' && houseRule(done, 'peek') === 'once' ? spotted(done) : done, n = noteMoved(noteStep(g, runTrail(g, runClock(g, countQuiet(g, out === g ? g : stamp(out, op), op), op), op), op), g, op); return n !== g && ['g/enc', 'g/leave'].includes(op.k) && ((n.decl || []).length || (n.res || []).length) ? {...n, decl: [], res: []} : n; },   // what waited for the DM belongs to the encounter it came from (PD-425)
   reduceAll(g, op, ctx) {
     if (CALL_OPS.has(op.k) && op.a !== (g.dm || ctx.host) && (dmCall(g, g.dm || ctx.host) || voteOpen(g))) return g;   // PD-447: the DM's call comes first, and so does the vote (MD-53)
     const pz = reducePause(g, op, ctx, {dm: g.dm || ctx.host});   // PD-348.34: first, a paused table takes no moves
@@ -135,8 +136,8 @@ export const game = {
     const d = isObj(op.d) ? op.d : {}, a = op.a;
     const dm = g.dm || ctx.host;
     switch (op.k) {
-      case 'g/dm':   // the DM (default: the host) hands the role to an active member
-        return a === dm && ctx.isActive(d.to) ? {...g, dm: d.to} : g;
+      case 'g/dm':   // the DM (default: the host) hands the role on; somebody stands in for a DM who is away (MD-18)
+        return reduceDm(g, op, ctx, dm);
       case 'g/rules':   // the rule set of this game (docs/design/rule-sets.md): the DM, once, before anybody is in it
         return a === dm && !g.rules && !g.map && !Object.keys(g.cards).length && typeof d.id === 'string' && /^[\w-]{1,20}$/.test(d.id) ? {...g, rules: d.id} : g;
       case 'g/card': {   // own public card only
@@ -428,6 +429,6 @@ export const game = {
     g = {...g, pool: Object.fromEntries(Object.entries(g.pool || {}).filter(([, p]) => p.a !== uid))};   // a leaver's offered characters stay only while they are here
     const cards = g.cards[uid] ? {...g.cards, [uid]: {...g.cards[uid], away: true}} : g.cards;
     const dm = g.dm === uid ? null : g.dm;   // falls back to the host
-    return {...g, cards, dm, ...(g.decl ? {decl: g.decl.filter(x => x.a !== uid)} : {}), ...(g.res ? {res: g.res.filter(x => x.a !== uid || x.kind === 'attack')} : {})};
+    return {...g, cards, dm, ...(g.standin && g.standin.for === uid ? {standin: null} : {}), ...(g.decl ? {decl: g.decl.filter(x => x.a !== uid)} : {}), ...(g.res ? {res: g.res.filter(x => x.a !== uid || x.kind === 'attack')} : {})};
   }
 };

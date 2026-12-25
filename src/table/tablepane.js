@@ -53,6 +53,7 @@ import { sheetId, openSheet, pushSheet } from './sheets.js';
 import { leftFor, backHere, foldModals } from './fold.js';
 import { tickAllow, asksDM, changedLog, deniedWhy } from './allowpane.js';
 import { packSheets, takeSheets, sendHome } from './handover.js';
+import { tickStandIn, standInCards, standBack, comeHome } from './standinpane.js';   // MD-18
 import { registerGuard } from './hands.js';
 import { initials, lettersFor } from './initials.js';
 import { loadStore, restoreSnap, captureNow, autoSnapshot, deleteSnap } from './snapctl.js';
@@ -263,7 +264,7 @@ function renderGame({ table: t, view, $ }) {
     if (held && !(mine && mine.card.cid === want)) (isDM || mine ? B.held : B.later).push($('div', { class: 'card', 'data-qk': 'held', 'data-nonstop': '', 'data-after': '' }, $('p', { class: 'muted' }, `${held[1].card.name} is already played by ${nameOf(held[0])} on another device.`),
       g.claims.some(c => c.a === me && c.cid === want) ? $('p', {}, 'Waiting for the DM to confirm…') : $('button', { onclick: () => t.submit('g/claim', { cid: want }) }, 'Ask the DM to move it here'))); }
   if (inbox.offer) B.needs.push($('div', { class: 'card', 'data-pending': '', 'data-qk': 'offer', 'data-nonstop': '' }, $('p', {}, `${nameOf(inbox.offer.from)} wants to hand you the DM role, with the tracker.`),
-    $('div', { class: 'row' }, $('button', { onclick: () => { const o = inbox.offer; inbox.offer = null; try { (pd() || {}).takeMonsters(o.monsters); } catch {} applyInit(o.init); importLocal(t, o.map); importWorld(t, o.world); importStory(t, o.story); takeSheets(t, t.view().game, o.sheets, pd()); t.whisper(o.from, { t: 'ack' }); t.emit('state'); } }, 'Accept'), $('button', { class: 'small', onclick: () => { inbox.offer = null; t.emit('state'); } }, 'Decline'))));
+    $('div', { class: 'row' }, $('button', { onclick: () => { const o = inbox.offer; inbox.offer = null; try { (pd() || {}).takeMonsters(o.monsters); } catch {} const home = comeHome(t); if (!home || home.moved) { applyInit(o.init); importLocal(t, o.map); } if (!home) { importWorld(t, o.world); importStory(t, o.story); } takeSheets(t, t.view().game, o.sheets, pd()); t.whisper(o.from, { t: 'ack' }); t.emit('state'); } }, 'Accept'), $('button', { class: 'small', onclick: () => { inbox.offer = null; t.emit('state'); } }, 'Decline'))));
   if (!isDM && g.restored && inbox.seenRestore !== g.restored.at) B.needs.push($('div', { class: 'card', 'data-pending': '', 'data-restored': '', 'data-qk': 'restored:' + g.restored.at, 'data-nonstop': '', role: 'status' }, $('p', {}, `The DM put the table back to "${g.restored.label}".`), $('button', { class: 'small', onclick: () => { inbox.seenRestore = g.restored.at; t.emit('state'); } }, 'OK')));
   /* requests */
   if (isDM) {
@@ -304,6 +305,7 @@ function renderGame({ table: t, view, $ }) {
     const newGame = () => { setStart(true); drawer.start.newGame(); }, over = renderOver({ t, g, isDM, solo: B.solo, $, newGame });
     if (over) { B.over = true; B.needs = [over, ...B.needs.filter(n => n && n.matches && n.matches('[data-dying]')).flatMap(n => { for (const r of [...n.querySelectorAll('[data-dying-key]')]) if (!r.querySelector('.primary')) r.remove(); return n.querySelector('.primary') ? [n] : []; })]; B.later = []; }
   }
+  B.needs.unshift(...standInCards({ t, view, $ }));   // MD-18
   if (!g.map && tools.length) B.maps.push($('div', { class: 'card', 'data-stage': 'party', 'data-key': 'maps' }, $('h2', {}, 'Or choose a map yourself'), ...tools));
   B.wrapOn = wrap; B.wrap = [];
   if (wrap && sheetId() === 'wrap') {   // built only while it is open: the same cards are in other sheets too
@@ -328,6 +330,7 @@ function wireWhispers(table) {
     if (!d || typeof d !== 'object') return;
     const v2 = table.view(), who = (v2.members.find(m => m.uid === from) || {}).name || 'Player', dm2 = v2.game.dm || v2.host;
     if (undoWhisper(table, from, d)) return;   // PD-464
+    if (d.t === 'standback') { standBack(table, from, d); table.emit('state'); return; }   // MD-18
     if (d.t === 'bgreq' || d.t === 'bg') { bgWhisper(table, from, d, dm2, v2.me); return; }
     if (d.t === 'secret' && dm2 === v2.me) { const roll = publicRoll({ ...d.roll, secret: false }) || {}; inbox.secrets.push({ who, roll }); stripNote(table, `${who} rolled in secret: ${roll.total}${roll.label ? ` (${roll.label})` : ''}. It is kept under Rolls.`); }   // only the DM keeps these
     else if (d.t === 'why' && from === dm2 && typeof d.why === 'string') deniedWhy(table, d.why);   // PD-463: the reason, after
@@ -373,6 +376,7 @@ function tick() {
   try { registerGuard(table, pd()); } catch (e) { console.warn('hand guard', e); }   // PD-365: the sheet follows the table's weapon rule during that character's fight
   if (pd().refreshSheet && pd().handsOf) { const sig = JSON.stringify(Object.values(g.cards).filter(c => (bag.characters || []).some(x => x.id === c.card.cid)).map(c => (pd().handsOf(c.card.cid) || []).map(h => h.id + h.state))); if (last.hands !== undefined && sig !== last.hands) pd().refreshSheet(); last.hands = sig; }   // PD-370: an open sheet shows a weapon drawn or dropped at the table at once
   if (v.iAmHost && !g.dm) { table.submit('g/dm', { to: me }); return; }   // the creator becomes the DM (JC-8)
+  const stand = tickStandIn(table, v, monstersInUse); if (stand === 'busy') return;   // MD-18: before anything this device would publish as DM
   const cid = LS('md.table.cid'), ch = cid && (bag.characters || []).find(c => c.id === cid);
   if (ch) {
     const mine = g.cards[me], busy = Object.entries(g.cards).some(([u, c]) => u !== me && !c.away && c.card.cid === cid);
@@ -414,7 +418,7 @@ function tick() {
     go.filter(q => !rel.has(q.id)).forEach((q, i) => { rel.add(q.id); setTimeout(() => { try { if (waits(table)) { rel.delete(q.id); return; } const cur = table.view().game; if (cur.enc && cur.enc.queue.some(x => x.id === q.id)) table.submit('g/qgo', { id: q.id }); } catch {} rel.delete(q.id); }, crew ? 40 + 90 * i * waitK(g) : 600 * waitK(g)); });
   }
   }
-  sendHome(table, dm === me, pd());   // the bots' sheets that came with the DM role go when it does (P29-3)
+  if (stand !== 'hold') sendHome(table, dm === me, pd());   // the bots' sheets that came with the DM role go when it does (P29-3)
   if (dm === me) for (const [id, c] of Object.entries(g.cards)) if (c.seat && !c.away) {   // run-1 F5: a seat held by this device is republished when its HP or conditions change, so the table, the strip and snapshots see them (they were frozen at the moment of seating)
     const ch = (bag.characters || []).find(x => x.id === c.card.cid); if (!ch) continue;
     const card = cardFor(ch), sg = JSON.stringify(card), sl = last.seatSig || (last.seatSig = {});

@@ -45,3 +45,35 @@ export function sendHome(t, isDM, pd) {
   const bag = pd && pd.bag; if (!bag || !Array.isArray(bag.characters)) return false;
   bag.characters = bag.characters.filter(c => !l.here.includes(c.id)); keep(t, { here: [], out: l.out, base: l.base, dm: false }); try { pd.save(); } catch {} return true;
 }
+/** MD-18: a stand-in's device has no sheets for the seats. Playable ones are made from the public cards (class, level, starting gear; HP from the table), under the seat's id; they visit, and leave with the role. A sheet this device has under that id is left alone. */
+export async function visitSeats(t, g, pd) {
+  const bag = pd && pd.bag; if (!bag || !Array.isArray(bag.characters) || !pd.randomCharacter) return [];
+  const made = [];
+  for (const { card } of seats(g)) {
+    if (bag.characters.some(c => c.id === card.cid)) continue;
+    const id = await pd.randomCharacter({ system: card.rules || g.rules || undefined, class: card.cls || undefined, level: card.level || 1 }), c = bag.characters.find(x => x.id === id); if (!c) continue;
+    Object.assign(c, { id: card.cid, name: card.name || c.name, ...(card.species ? { species: card.species } : {}), ...(card.hp ? { hp: { max: card.hp.max, cur: card.hp.cur } } : {}), ...((card.conds || []).length ? { conditions: [...card.conds] } : {}) });
+    made.push(c);
+  }
+  const l = lentOf(t), ids = made.map(c => c.id);
+  keep(t, { ...l, dm: true, here: [...new Set([...l.here, ...ids])], base: { ...l.base, ...Object.fromEntries(made.map(c => [c.id, JSON.parse(JSON.stringify(c))])) } });
+  try { pd.save(); } catch {} return ids;
+}
+/** The visiting sheets as they are and as they came: what the difference is goes home. */
+export function visitorGains(t, pd) {
+  const l = lentOf(t), list = (pd && pd.bag && pd.bag.characters) || [];
+  return JSON.parse(JSON.stringify(list.filter(c => l.here.includes(c.id) && l.base[c.id]).map(now => ({ now, was: l.base[now.id] }))));
+}
+/** The DM who was away: their own sheets stay as they are, with the table's HP, and XP, coins and new items from the stand-in's time added. Nothing of theirs is replaced. */
+export function takeGains(t, g, gains, pd) {
+  const bag = pd && pd.bag; if (!bag || !Array.isArray(bag.characters)) return;
+  for (const { card } of seats(g)) { const c = bag.characters.find(x => x.id === card.cid); if (c && c.hp && card.hp && Number.isFinite(card.hp.cur)) c.hp = { ...c.hp, cur: Math.max(0, Math.min(c.hp.max, card.hp.cur)) }; }
+  for (const { now, was } of (Array.isArray(gains) ? gains : []).slice(0, 20)) {
+    const a = (normalizeCharacter(now) || {}).character, b = (normalizeCharacter(was) || {}).character, c = a && b && a.id === b.id && bag.characters.find(x => x.id === a.id); if (!c) continue;
+    if (a.xp > b.xp) c.xp = (c.xp || 0) + a.xp - b.xp;
+    for (const k of new Set([...Object.keys(a.purse || {}), ...Object.keys(b.purse || {})])) { const d = ((a.purse || {})[k] || 0) - ((b.purse || {})[k] || 0); if (d) c.purse = { ...(c.purse || {}), [k]: Math.max(0, ((c.purse || {})[k] || 0) + d) }; }
+    const had = new Set((b.items || []).map(i => i.id)), ids = new Set((c.items || []).map(i => i.id));
+    for (const i of (a.items || []).filter(i => !had.has(i.id))) { let id = i.id; for (let n = 2; ids.has(id); n++) id = `${i.id.slice(0, 36)}-${n}`; ids.add(id); c.items = [...(c.items || []), { ...i, id, equipped: false }]; }
+  }
+  try { pd.save(); } catch {}
+}
