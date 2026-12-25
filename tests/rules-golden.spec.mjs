@@ -22,6 +22,8 @@ import { scenesFor, xpGain } from '../src/table/trail.js';
 import { rollCheck } from '../src/table/exam.js';
 import { takeRest, tickRest, hd, hdRng } from '../src/table/restpane.js';
 
+// One process for the whole file: with two, GOLD=1 wrote over each other's entries and lost some.
+test.describe.configure({ mode: 'default' });
 const FILE = new URL('fixtures/rules-golden.json', import.meta.url), WRITE = !!process.env.GOLD;
 const gold = existsSync(FILE) ? JSON.parse(readFileSync(FILE, 'utf8')) : {};
 const seeded = seed => () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
