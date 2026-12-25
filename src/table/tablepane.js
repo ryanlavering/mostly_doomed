@@ -14,6 +14,7 @@ import { renderMap, refitMap, publishMap, revealDue, autoReveal, resolveDoors, s
 import { playerViewOn } from '../map/layers.js';
 import { isEditing } from '../map/editmode.js';   // PD-458
 import { renderSceneRoll, sceneDone, sceneRolls, SCENE_CSS } from './scenepane.js';
+import { TRADE_CSS } from './tradepane.js';
 import { tickOnward } from './onward.js';
 import { tickNewcomers } from './deus.js';
 import { renderOver, tickOver, OVER_CSS } from './over.js';
@@ -478,7 +479,7 @@ function awayDone() { drawer.classList.remove('elsewhere'); const b = drawer.que
 const soloNow = () => isSolo(table, table.view(), drawer && drawer.solo);
 export function toggleTable(force) {
   if (!drawer) {
-    const st = document.createElement('style'); st.textContent = CSS + POP_CSS + SCENE_CSS + PARTY_CSS + LOG_CSS + HOME_CSS + OVER_CSS + DSAVE_CSS; document.head.append(st);
+    const st = document.createElement('style'); st.textContent = CSS + POP_CSS + SCENE_CSS + PARTY_CSS + LOG_CSS + HOME_CSS + OVER_CSS + DSAVE_CSS + TRADE_CSS; document.head.append(st);
     const lk = document.createElement('link'); lk.rel = 'stylesheet'; lk.href = new URL('../../lib/game_table/src/table.css', import.meta.url).href; document.head.append(lk);
     drawer = document.createElement('div'); drawer.id = 'tabledrawer'; drawer.setAttribute('role', 'complementary'); drawer.setAttribute('aria-label', (page && page.title) || 'Table');
     const head = document.createElement('div'); head.className = 'tdhead'; head.innerHTML = '<b></b>'; head.firstChild.textContent = (page && page.title) || 'Table';

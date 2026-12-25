@@ -23,6 +23,7 @@ import { reduceConc, cleanConc } from './conc.js';
 import { reduceTries } from './tries.js';
 import { reduceBodies } from './bodies.js';
 import { reduceFeats } from './feats.js';
+import { reduceTrade } from './trade.js';
 import { reducePowers, cleanBoons, dropDice, rageTurn } from './powers.js';
 import { reduceBoons, failedBoon, spellsOn } from './boons.js';
 import { cannot, reduceStance, afterSave, standCost, standUp, failsSave, saveLaid, spotted } from './stance.js';
@@ -104,6 +105,7 @@ export const game = {
     const dx = reduceDeus(g, op, {dm: g.dm || ctx.host}); if (dx !== undefined) return dx;   // MD-51
     const ft = reduceFeats(g, op, ctx, {dm: g.dm || ctx.host, owns});   // MD-24
     if (ft !== undefined) return ft;
+    const td = reduceTrade(g, op, ctx, {dm: g.dm || ctx.host, owns}); if (td !== undefined) return td;   // MD-32
     const nr = reduceNpc(g, op, ctx, {dm: g.dm || ctx.host, owns, active: activeKey, free: openCell});   // PD-363
     if (nr !== undefined) return nr !== g && op.k === 'g/npc' ? afterChange(nr) : nr;
     const rs = reduceRest(g, op, ctx, {dm: g.dm || ctx.host});   // PD-361

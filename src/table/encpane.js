@@ -85,7 +85,7 @@ export function populate(t, g, pd, rng = Math.random, scene = null, moved = fals
   const taken = Object.values(g.pos), top = Math.max(...lv) + 1, near = n => poolFor(pd.monsterPool(), entryFor('place', scene).id, m => xpOf(m.cr) >= 25 && crNum(m.cr) <= n), full = Object.values(g.cards).filter(c => !c.away && c.card.hp).map(c => c.card.hp.max);
   const stop = scene && !moved && entryFor('trouble', scene).id === 'welcome';   // MD-32: a stop: people, some of them traders, and nobody to fight
   if (stop) {
-    const place = entryFor('place', scene).id, folk = folkFor({ map: real || map, place, rng, taken: Object.values(g.pos), near: start, stock: k => pd.stock ? pd.stock(k, Math.round(lv.reduce((a, b) => a + b, 0) / lv.length), rng, g.rules) : [], newName: () => pd.newName ? pd.newName(rng, Object.values(g.cards).map(c => c.card.name)).split(' ')[0] : 'A stranger' });
+    const place = entryFor('place', scene).id, folk = folkFor({ map: real || map, place, rng, taken: Object.values(g.pos), near: start, bed: pd.bedPrice ? pd.bedPrice(g.rules) : 0, stock: k => pd.stock ? pd.stock(k, Math.round(lv.reduce((a, b) => a + b, 0) / lv.length), rng, g.rules) : [], newName: () => pd.newName ? pd.newName(rng, Object.values(g.cards).map(c => c.card.name)).split(' ')[0] : 'A stranger' });
     hideInScene(t, { feats: folk }); setSight(true); darken(t); return `Nobody to fight here. About: ${folk.map(f => f.name).join('; ')}.`;
   }
   const boss = scene && !moved && bossNow(t, g, pd, budgetOf(lv) * tough / lv.length) ? pickBoss(near(top + 1), lv, rng, { avoid: recent, share: tough, hp: full.length ? full.reduce((a, b) => a + b, 0) / full.length : 0 }) : [];   // MD-60

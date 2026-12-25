@@ -180,7 +180,7 @@ export const elsewhere = (g, me, k) => { const e = cardEntry(g, k); return k[0] 
 export const STEP_UI = {
   'enter': 'menu', 'bring-char': 'card', 'share-char': 'card', 'seat-char': 'card', 'claim-char': 'card',
   'pick-map': 'card', 'place-party': 'card', 'populate': 'card', 'rules': 'more:tools', 'move-free': 'board', 'open-enc': 'strip', 'rewind': 'board', 'defeat-choice': 'strip',
-  'declare': 'strip', 'send-result': 'strip', 'answer-decl': 'strip', 'allow-rules': 'more:tools', 'queue-move': 'board', 'release-move': 'strip', 'reveal-manual': 'board', 'door': 'card', 'take-loot': 'card', 'search-body': 'card', 'look-feat': 'card', 'death-saves': 'needs', 'stabilize': 'needs', 'revive': 'needs', 'examine': 'card', 'request-check': 'needs', 'answer-check': 'card', 'reveal-fact': 'needs', 'end-enc': 'card',
+  'declare': 'strip', 'send-result': 'strip', 'answer-decl': 'strip', 'allow-rules': 'more:tools', 'queue-move': 'board', 'release-move': 'strip', 'reveal-manual': 'board', 'door': 'card', 'take-loot': 'card', 'search-body': 'card', 'look-feat': 'card', 'trade': 'card', 'death-saves': 'needs', 'stabilize': 'needs', 'revive': 'needs', 'examine': 'card', 'request-check': 'needs', 'answer-check': 'card', 'reveal-fact': 'needs', 'end-enc': 'card',
   'roll-init': 'strip', 'auto-init': 'strip',
   'turn-move': 'board', 'turn-action': 'strip', 'turn-hands': 'strip', 'turn-bonus': 'strip', 'other': 'strip', 'other-rule': 'needs', 'other-roll': 'needs', 'ready-go': 'strip', 'opp-attack': 'needs', 'apply-effect': 'needs', 'conc-save': 'needs', 'area': 'needs',
   'hp-badge': 'board', 'condition': 'card', 'down': 'card', 'bot-turn': 'strip', 'turn-end': 'strip', 'end-fight': 'card', 'unstep': 'strip',

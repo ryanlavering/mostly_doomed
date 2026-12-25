@@ -7,6 +7,11 @@ import { TROUBLES, TABLES, rollAll } from '../src/map/scenetables.js';
 import { LAYOUTS, generate, reach } from '../src/map/gen.js';
 import { makePacks } from '../src/packref.js';
 import { mulberry32 } from '../src/rand.js';
+import { game } from '../src/table/pd-game.js';
+import { makeMap } from '../src/map/grid.js';
+import { bedsAt } from '../src/table/trade.js';
+import { coinWords } from '../src/map/traders.js';
+import { offerFor, sellableOf, boughtItem } from '../src/selling.js';
 import { justMe, randomIntoParty, until } from './helpers/table.mjs';
 
 const ref = makePacks({ ops: () => ({}) }).packRef(), shop = n => ref.shop(n, 40).find(w => w.name === n) || null;
@@ -40,4 +45,36 @@ test('a stop: people come into view with their wares, nobody to fight, and what 
   const r = await page.evaluate(async () => { const t = window.__pdTable, m = (await import('/src/map/mappane.js')).loadLocal(t); return { staged: Object.keys(m.staged), loot: m.loot, all: m.feats, on: t.view().game.feats, sent: JSON.stringify([...t.ops.values()].map(o => o.d)) }; });
   expect(r.staged).toEqual([]); expect(r.loot).toEqual([]); expect(r.on.find(f => f.trade === 'inn').wares.length).toBeGreaterThan(2); for (const f of r.all) { expect(r.sent).not.toContain(f.hides.text); expect(r.sent).not.toContain(f.wants); }
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/stop-390.png` });
+});
+
+const INN = { id: 'p1', x: 3, y: 2, who: true, name: 'Marta, the innkeeper', text: 'Ink.', trade: 'inn', bed: 50, wares: [{ name: 'Torch', type: 'generic', cp: 1, q: 1 }] }, SMITH = { id: 'p2', x: 3, y: 4, who: true, name: 'Odo, the armorer', text: 'Hands.', trade: 'arms', wares: [{ name: 'Shield', type: 'shield', cp: 1000, q: 1 }] };
+const card = (cid, name) => ({ card: { cid, name, hp: { cur: 9, max: 9 }, level: 1 } }), table = (o = {}) => ({ ...game.init(), dm: 'dm', cards: { pa: card('a', 'Ada'), pb: card('b', 'Bo') }, map: makeMap(12, 10), pos: { 'c:a': { x: 3, y: 3, sz: 1 }, 'c:b': { x: 9, y: 8, sz: 1 } }, enc: { phase: 'free', queue: [], down: {}, order: [], acts: {} }, feats: [INN, SMITH], ...o });
+let seq = 0; const red = (g, k, d, a = 'pa') => game.reduce(g, { k, d, a, s: ++seq }, { host: 'dm' }), T = (g, d, a) => red(g, 'g/trade', { id: 'p2', key: 'c:a', act: 'buy', name: 'Shield', cp: 1000, ...d }, a);
+test('@quick a deal: next to the trader, at the trader\'s price, while there is one left, not in a fight, only for oneself', () => {
+  const g = table(), o = T(g, {}); expect(o.feats[1].wares[0].q).toBe(0); expect(o.events.at(-1)).toMatchObject({ k: 'loot', a: 'c:a', w: 'buys Shield from Odo for 10 gp' }); expect(T(o, {})).toBe(o);   // sold out
+  for (const d of [{ cp: 999 }, { cp: 0 }, { cp: 1000.5 }, { name: 'Plate' }, { id: 'p9' }, { act: 'steal' }, { key: 'c:b' }]) expect(T(g, d), JSON.stringify(d)).toBe(g); expect(T(g, {}, 'pb')).toBe(g); expect(T(g, {}, 'dm')).not.toBe(g);
+  expect(T(table({ enc: { ...g.enc, phase: 'combat', order: ['c:a'], turn: 0, round: 1 } }), {}).feats[1].wares[0].q).toBe(1); expect(T(table({ halt: true }), {}).feats[1].wares[0].q).toBe(1); expect(T(table({ allow: { feats: 'off' } }), {}).feats[1].wares[0].q).toBe(1); expect(T(table({ dying: { 'c:a': { st: 'dying' } } }), {}).feats[1].wares[0].q).toBe(1);
+  const s = T(g, { act: 'sell', name: 'Old boots', cp: 25 }); expect(s.events.at(-1).w).toBe('sells Old boots to Odo for 2 sp 5 cp'); expect(T(g, { id: 'p1', act: 'sell', name: 'Old boots', cp: 25 })).toBe(g);   // an innkeeper buys nothing
+  const off = table({ feats: [INN, { ...SMITH, off: 10 }] }); expect(T(off, {})).toBe(off); expect(T(off, { cp: 900 }).feats[1].wares[0].q).toBe(0);
+});
+test('@quick a night at the inn: the price is for everybody alive, and a long rest is offered to all of them', () => {
+  const g = table({ clock: { t: 20 * 3600, moon: -14 } }), bed = (g, cp, a) => red(g, 'g/trade', { id: 'p1', key: 'c:a', act: 'bed', cp }, a); expect(bedsAt(g, INN)).toBe(100); expect(bedsAt(g, SMITH)).toBe(0); expect(bed(g, 50)).toBe(g);
+  const o = bed(g, 100); expect(o.rest).toMatchObject({ kind: 'long' }); expect(o.rest.rows.map(r => r.st)).toEqual(['ask', 'ask']); expect(o.fx.filter(f => f.kind === 'rest').length).toBe(2); expect(o.clock.t).toBeGreaterThan(g.clock.t); expect(o.events.map(e => e.w)).toContain("pays Marta 1 gp for a night's rest");
+  expect(bedsAt(table({ dying: { 'c:b': { st: 'dead' } } }), INN)).toBe(50); expect(red({ ...g, dm: 'dm' }, 'g/rest', { kind: 'long' })).not.toMatchObject({ rest: { kind: 'long' } });   // paying is the only way for a player
+});
+test('@quick what a trader gives: half the list price, all of what treasure is worth, nothing for what is in use or has no price', () => {
+  expect(offerFor({ name: 'Longsword', type: 'melee' }, shop)).toBe(750); expect(offerFor({ name: 'A jeweled cup worth 100 gp', type: 'generic' }, shop)).toBe(10000); expect(offerFor({ name: 'Healing potion', type: 'potion', uses: 2 }, shop)).toBe(5000); expect(offerFor({ name: 'Healing potion', type: 'potion', uses: 0 }, shop)).toBe(0); expect(offerFor({ name: 'A letter', type: 'generic' }, shop)).toBe(0);
+  expect(sellableOf({ items: [{ id: '1', name: 'Longsword', equipped: true }, { id: '2', name: 'Dagger' }, { id: '3', name: 'A letter' }] }, shop)).toEqual([{ id: '2', name: 'Dagger', cp: 100 }]); expect(boughtItem({ name: 'Potion of healing', type: 'generic' })).toMatchObject({ name: 'Healing potion', type: 'potion', uses: 1 });
+  expect([coinWords(1), coinWords(1234), coinWords(150000), coinWords(0)]).toEqual(['1 cp', '12 gp 3 sp 4 cp', '1,500 gp', '0 cp']);
+});
+for (const [w, h] of [[390, 800], [320, 640]]) test(`the trader's sheet at ${w} px: buy, sell and Undo change purse, pack and wares together`, async ({ app, page }) => {
+  test.setTimeout(60000); await page.setViewportSize({ width: w, height: h }); await app.open({ query: 'tablenet=loopback&seed=11' }); await justMe(page); await page.waitForFunction(() => window.__pdTable.view().ready); await randomIntoParty(page); await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
+  await page.evaluate(async ([INN, SMITH]) => { const { encode, makeMap } = await import('/src/map/grid.js'), M = await import('/src/map/mappane.js'), t = window.__pdTable, pd = window.__pd, cid = window.__cid = Object.values(t.view().game.cards)[0].card.cid; localStorage.setItem('md.table.decide.' + t.meta.roomId, 'manual');
+    pd.charOps.edit(cid, { purse: { gp: 12, sp: 5 }, items: [{ id: 'i1', name: 'Dagger', type: 'melee' }] }); M.loadMapRecord(t, { enc: encode(makeMap(12, 10)), name: 'Market' }); t.submit('g/map', { enc: encode(makeMap(12, 10)), label: 'Market' }); t.submit('g/place', { key: 'c:' + cid, x: 3, y: 3 }); M.hideInScene(t, { feats: [{ ...INN, dc: 10 }, { ...SMITH, dc: 10 }] }); t.submit('g/feats', { list: [INN, SMITH] }); (await import('/src/table/sheets.js')).openSheet('trade', 'p2'); }, [INN, SMITH]);
+  const sh = page.locator('[data-sheet="trade"]'), buy = sh.getByRole('button', { name: 'Buy Shield' }), state = () => page.evaluate(async () => { const c = window.__pd.charOps.find(window.__cid); return [window.__pd.purseOf(window.__cid).cp, c.items.map(i => i.name).sort().join(), window.__pdTable.view().game.feats.find(f => f.id === 'p2').wares[0].q]; });
+  await expect(sh.locator('[data-purse]')).toHaveText('12 gp 5 sp'); const box = await buy.boundingBox(); expect(box.height).toBeGreaterThanOrEqual(44); expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true); if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/trade-${w}.png` });
+  await buy.click(); await expect.poll(state).toEqual([250, 'Dagger,Shield', 0]); await expect(sh.getByText('Bought: Shield.')).toBeVisible(); await expect(sh.getByRole('button', { name: 'Buy Shield' })).toBeDisabled();
+  await expect.poll(() => page.evaluate(async () => (await import('/src/map/mappane.js')).loadLocal(window.__pdTable).feats.find(f => f.id === 'p2').wares[0].q)).toBe(0);
+  await sh.getByRole('button', { name: 'Sell', exact: true }).click(); await sh.getByRole('button', { name: 'Sell Dagger' }).click(); await expect.poll(state).toEqual([350, 'Shield', 0]);
+  await page.evaluate(async () => { (await import('/src/table/sheets.js')).homeSheets(); }); const undo = page.getByRole('button', { name: /^Undo/ }).first(); await undo.click(); await expect.poll(state).toEqual([250, 'Dagger,Shield', 0]);
 });

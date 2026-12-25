@@ -158,9 +158,14 @@ export function resolveDoors(t, g, rng = Math.random) {
   if (n) { saveLocal(t, m); st.localSig = ''; st.losSig = ''; }
   return n;
 }
+/** MD-32: what a trader sold is gone when the party comes back: the DM's record follows the table. */
+function followWares(t, g) {
+  const on = (g.feats || []).filter(f => f.trade); if (!on.length || isEditing(t)) return; if (!st.local) st.local = loadLocal(t); const m = st.local; if (!m || !m.feats) return; let n = 0;
+  m.feats = m.feats.map(f => { const o = on.find(x => x.id === f.id && x.name === f.name); if (!o || (o.off === f.off && JSON.stringify(o.wares) === JSON.stringify(f.wares))) return f; n++; return { ...f, wares: o.wares, ...(o.off ? { off: o.off } : {}) }; }); if (n) saveLocal(t, m);
+}
 /** MD-24: the DM's device answers whoever looks something over, from its own record; a find that gives a secret door away opens it to everybody. True when the map changed. */
 export function settleFeats(t, g) {
-  const asked = (g.feats || []).filter(f => f.ask); if (!asked.length || isEditing(t)) return false;
+  followWares(t, g); const asked = (g.feats || []).filter(f => f.ask); if (!asked.length || isEditing(t)) return false;
   if (!st.local) st.local = loadLocal(t); const m = st.local; if (!m) return false; const done = st.looksDone || (st.looksDone = new Set()); let door = false;
   for (const f of asked) { const tag = [lsKey(t), f.ask.id, g.restored ? g.restored.at : '', (g.undone && g.undone.id) || ''].join('|'); if (done.has(tag)) continue;
     const r = lookFinds((m.feats || []).find(x => x.id === f.id), f.ask.total, m.secret || []); if (!t.submit('g/feattold', { id: f.id, req: f.ask.id, ...(r.text ? { text: r.text } : {}), ...(r.loot ? { loot: r.loot } : {}) })) continue;
