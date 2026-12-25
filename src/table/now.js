@@ -7,6 +7,7 @@ import { activeKey, tidOf, settled, quietNeed, isLost, quietFight } from './enco
 import { slowed, helpless } from './stance.js';
 import { deadTag } from './dead.js';
 import { dmCall, callText } from './allow.js';
+import { gotAway, voteOpen, fleeing, wayWords } from './flight.js';
 import { openBodies, searchWhy } from './bodies.js';
 import { openFeats, lookWhy, lookWords } from './feats.js';
 
@@ -89,6 +90,7 @@ export function nowState(g, me, opts = {}) {
   const out = {stage, chip: STAGES.find(s => s.id === stage).title, text: '', actions: [], waiting};
   const act = (id, label, extra = {}) => out.actions.push({id, label, ...extra});
   if (g.halt) { out.chip = 'Paused'; out.text = isDM ? 'You paused the game' : 'Paused by the DM'; if (isDM) act('resume', 'Resume'); return out; }   // PD-348.34
+  if (gotAway(g)) { out.chip = 'Fled'; out.text = 'The party got away.'; return out; }   // MD-53
   const q = e && e.queue || [], myQ = q.filter(x => x.a === me);
   // A fight run from the Log tab: no table encounter, and either no map or rows with initiative rolled. Rows Populate adds (total 0) are scenery, not a fight: they must never take Start encounter away (playtest run 1, F1).
   const rows = g.proj && g.proj.rows || [], legacy = !e && rows.length && (!g.map || rows.some(r => r.total > 0)) ? (rows.find(r => r.active) || {name: ''}) : null;
@@ -159,6 +161,8 @@ export function nowState(g, me, opts = {}) {
       { const wait = (g.oa || []).some(o => o.tid === tidOf(g)); act('end-turn', 'End turn', wait ? {disabled: true, reason: 'An opportunity attack is waiting for its answer'} : {}); }   // the prompt lives only as long as the turn
     } else if (who === 'bot') out.text = `${nm}${isMonster(key) ? '' : ' (bot)'} is taking its turn…`;
     else { const uid = (cardEntry(g, key) || [])[0], who2 = uid && opts.memberName ? opts.memberName(uid) : ''; out.text = `Waiting for ${nm}${who2 ? ` (${who2})` : ''}`; }
+    if (who === 'me' && fleeing(g, key)) out.text += ` · way out: ${wayWords(g.flight.at)}`;
+    if (voteOpen(g)) { out.text = 'Stand or flee? The party votes'; out.actions = []; return out; }   // MD-53
     { const call = dmCall(g, opts.dm || (isDM ? me : g.dm), k => nameOf(g, k)); if (call) out.actions = out.actions.map(a => a.pal || ['attack', 'offhand', 'play-turn', 'end-turn', 'use-action', 'use-bonus'].includes(a.id) ? {...a, disabled: true, reason: isDM ? `Your ruling comes first: ${call.text}` : callText(call)} : a); }   // PD-447; it may fell somebody, whoever's turn it is (P34-1)
     if (isDM && quietFight(g)) act('call-off', 'End the fight', {reason: 'Nobody has seen an enemy for a round. The party moves freely again; a monster that shows itself starts a new fight.'});
     if (!isDM && who !== 'me') {
@@ -180,7 +184,7 @@ export const STEP_UI = {
   'roll-init': 'strip', 'auto-init': 'strip',
   'turn-move': 'board', 'turn-action': 'strip', 'turn-hands': 'strip', 'turn-bonus': 'strip', 'other': 'strip', 'other-rule': 'needs', 'other-roll': 'needs', 'ready-go': 'strip', 'opp-attack': 'needs', 'apply-effect': 'needs', 'conc-save': 'needs', 'area': 'needs',
   'hp-badge': 'board', 'condition': 'card', 'down': 'card', 'bot-turn': 'strip', 'turn-end': 'strip', 'end-fight': 'card', 'unstep': 'strip',
-  'deus': 'card', 'rescue': 'card', 'report': 'card', 'award-xp': 'needs', 'vote': 'needs', 'pause': 'strip', 'raise-hand': 'strip', 'rest': 'card', 'next-map': 'card', 'clock': 'card',
+  'flight-vote': 'needs', 'flight-out': 'strip', 'deus': 'card', 'rescue': 'card', 'report': 'card', 'award-xp': 'needs', 'vote': 'needs', 'pause': 'strip', 'raise-hand': 'strip', 'rest': 'card', 'next-map': 'card', 'clock': 'card',
   'bot-toggle': 'card', 'dm-role': 'more:device', 'ask-dm': 'card', 'check-roll': 'more:rolls', 'secret-roll': 'more:rolls', 'tracker': 'more:tracker', 'dm-fix': 'card',
 };
 /** Steps a person can take that have no home yet (the spec expects none). */

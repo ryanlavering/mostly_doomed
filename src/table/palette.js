@@ -10,7 +10,9 @@ import { marksOn } from './conds.js';
 import { powerWhy, powerTargets } from './powers.js';
 import { houseRule } from './allow.js';
 import { foesOf } from './bots.js';
-import { plainName, dyingBy, isDead } from './npc.js';
+import { plainName, dyingBy, isDead, loadOf } from './npc.js';
+import { fleeing, atWay } from './flight.js';   // MD-53
+import { handsFor } from './hands.js';
 import { kindAt } from '../map/grid.js';
 import { openBodies, searchWhy } from './bodies.js';
 import { openFeats, lookWhy, lookWords } from './feats.js';
@@ -51,6 +53,12 @@ export function legalActions(g, key, pd, want = {}) {
   if (off) add('bonus', 'offhand', off.free ? off.name : `Off-hand: ${off.name}`, { why: two.why || '', weight: two.why ? 0 : 95 });
   else if (pd && pd.handsOf && (pd.handsOf(key.slice(2)) || []).filter(h => h.kind === 'weapon' && h.state === 'held' && h.light && !h.ranged).length > 1) add('bonus', 'offhand', 'Off-hand attack', { why: u.bonus ? BSPENT : 'Attack with one light weapon first.' });
   if (standCost(g, key) || sheetProne(g, key)) add('free', 'stand', 'Stand up', { why: slowed(g, key) > 30 ? 'Your speed is 0.' : '', weight: 97, data: { hint: `Costs ${halfSpeed(g, key)} ft of movement. Prone: your attacks have disadvantage, attacks from next to you have advantage` } });
+  if (key[0] === 'c') {   // MD-53: the wounded, and the way out
+    const run = fleeing(g, key), nm = k => ((Object.values(g.cards || {}).find(c => 'c:' + c.card.cid === k) || { card: {} }).card || {}).name || k.slice(2);
+    if (run && atWay(g, key)) add('free', 'out', 'Leave by the way out', { weight: 99, data: { hint: loadOf(g, key) ? 'With whoever you carry' : 'Off the map: your part in this fight is over' } });
+    for (const [w, x] of Object.entries(g.dying || {})) if (w !== key && x.st !== 'dead' && g.pos[w] && !(g.carry || {})[w] && near(p, g.pos[w])) add('free', 'lift:' + w, `Carry ${nm(w)}`, { why: pd && pd.handsOf && !handsFor(g, key, pd).now ? 'Free a hand first.' : '', weight: run ? 98 : 25, data: { lift: w, hint: 'Takes a hand, and each step costs more' } });
+    for (const w of Object.keys(g.carry || {})) if (g.carry[w] === key) add('free', 'drop:' + w, `Put ${nm(w)} down`, { weight: run ? 1 : 30, data: { lay: w } });
+  }
   for (const l of g.loot || []) if (near(p, l) && l.kind !== 'npc') add('free', 'take:' + l.id, `Take ${l.label || 'the reward'}`, { weight: 75, data: { loot: l.id } });
   const bodies = openBodies(g).filter(b => searchWhy(g, b, key) !== null), free = bodyRule(g) === 'free';   // PD-469
   for (const b of bodies) add(free ? 'free' : 'action', 'body:' + b.id, bodies.length > 1 ? `Search the body (${b.key.slice(2)})` : 'Search the body', { why: free ? '' : act(), weight: free ? 60 : 30, data: { body: b.id, hint: `${b.key.slice(2)}${free ? '' : ': takes your action'}` } });

@@ -27,6 +27,7 @@ const POLICY = {
   walks: ['any', 'any'], strikes: ['any', 'any'],   // PD-455: only for drawing; a device plays each once
   allow: ['keep', 'keep'], decl: ['new', 'new'], res: ['new', 'new'],
   boons: ['any', 'any'],   // MD-28: a rage goes on until the sheet has put it down (tickPowers); an inspiration die is dropped (table-powers)
+  flight: ['any', 'new'], carry: ['new', 'new'],   // MD-53: a fight notes who was down when it began
   conc: ['any', 'new'],   // MD-35: a concentration save still to be made
   step: ['new', 'new'], undone: ['any', 'any'],   // PD-464: the Undo; a new fight or map drops the step
 };

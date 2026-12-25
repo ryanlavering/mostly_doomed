@@ -14,6 +14,7 @@ import { motionMode, busyMs } from '../map/motion.js';
 import { waitK } from '../map/walk.js';
 import { closeVeil, tickVeil, underVeil, openVeil, veiled, FADE_MS } from './veil.js';
 import { wayDir, OPPOSITE, DIR_WORDS } from '../map/entries.js';
+import { gotAway } from './flight.js';   // MD-53
 
 export const WALK_MS = 60000, STUCK_MS = 20000, SETTLE_MS = 600, STEPS = 60;   // longest walk out; how long a prize nobody can reach, or an award nobody can give, holds the party; a breath before it goes; squares a walker does at a time: the whole way in one go, a walk in stretches stopped and started (MD-40)
 const KEY = t => 'md.table.onward.' + String((t.meta && t.meta.roomId) || 'x');
@@ -62,6 +63,17 @@ function done(t, g, now) {
   if (!mem.since) mem.since = now;
   return now - mem.since > (settled(g) && !g.award ? SETTLE_MS : STUCK_MS);
 }
+/** MD-53: the party fled. Straight on through the way out, without a rest: by itself in Full auto once it has been read, else on a tap. */
+const READ_MS = 4500; let through = false;
+export const goThrough = t => { through = true; t.emit('state'); };
+function fled(t, g, now, rngFor, solo) {
+  if (!mem.since) mem.since = now;
+  if (g.halt || undoPending()) return;
+  if (!through) { if (solo && decides(t) && askDeus(t, g)) return; if (!(solo && unasked(t, g)) || now - mem.since < (g.award ? STUCK_MS : READ_MS * waitK(g))) return; }
+  if (motionMode() !== 'off') { if (!mem.veil) { mem.veil = now; closeVeil('The party runs for it'); return; } if (veiled() && now - mem.veil < FADE_MS) return; }
+  const { at } = g.flight; through = false; if (at && at.dir) markEdge(t, at, at.dir); left = (g.map && g.map.label) || ''; rested = 'No time to rest'; setGoing(t, ''); mem = fresh(mem.room); underVeil();
+  if (beginNext(t, t.view().game, rngFor, (at && OPPOSITE[at.dir]) || null, false) === false) openVeil();
+}
 function walk(t, g, now, rngFor, to = '') {
   if (!mem.plan) {
     const keys = party(g).filter(k => !(g.dying && g.dying[k]) && !isOut(g, k)), l = loadLocal(t) || {}, exit = keys.length ? wayOut(g.map, g.pos[keys[0]], l.entries || [], !!(g.map.mood && g.map.mood.out), to ? [to] : wantedSides(t)) : null;
@@ -87,7 +99,8 @@ function walk(t, g, now, rngFor, to = '') {
 export function tickOnward(t, g, solo, rngFor = null, now = Date.now()) {
   const room = String((t.meta && t.meta.roomId) || 'x'); if (mem.room !== room) mem = fresh(room);
   tickVeil(g, left, rested, waitK(g));
-  if (!solo) return;
+  if (gotAway(g)) return fled(t, g, now, rngFor, solo);
+  through = false; if (!solo) return;
   const key = placeKey(g), told = toldOnward(); if (told) setGoing(t, told); const on = told || going(t);
   if (on) {
     if (on.startsWith(AUTO) && !unasked(t, g)) { const shut = mem.veil; setGoing(t, ''); mem = fresh(room); if (shut) openVeil(); for (const q of (g.enc && g.enc.queue) || []) if (q.key[0] === 'c') t.submit('g/unqueue', { id: q.id }); return; }   // taken over on the way out: the party stays

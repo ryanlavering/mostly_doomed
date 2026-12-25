@@ -30,7 +30,7 @@ import { reactorsFor } from './pd-game.js';
 import { decides } from './decide.js';   // PD-466
 const mem = { rollingAt: 0, lastNext: 0, timer: null, handsOpen: false, ready: false, cast: null, pick: { tid: '' } };
 const short = l => String(l || '').replace(/ (spell )?attack\b.*$/i, '');
-const typeOf = a => a.spell ? (['heal', 'other'].includes(a.spell.kind) || (a.spell.kind === 'boon' && !a.spell.save) ? 'aid' : 'attack') : ['attack', 'offhand'].includes(a.id) ? 'attack' : a.loot || a.door || a.body || a.feat ? 'object' : a.tend || a.power || a.id === 'potion' ? 'aid' : a.id === 'stand' ? '' : 'basic';   // PD-425
+const typeOf = a => a.spell ? (['heal', 'other'].includes(a.spell.kind) || (a.spell.kind === 'boon' && !a.spell.save) ? 'aid' : 'attack') : ['attack', 'offhand'].includes(a.id) ? 'attack' : a.loot || a.door || a.body || a.feat ? 'object' : a.tend || a.power || a.id === 'potion' ? 'aid' : a.id === 'stand' || a.id === 'out' || a.lift || a.lay ? '' : 'basic';   // PD-425
 const STATE = { held: 'in hand', carried: 'carried (hands full)', dropped: 'dropped', stowed: 'put away' };
 /** PD-365: the Weapons control on your own turn: what is in hand, and what each change costs. */
 function handsBox({ t, g, act, $, say }) {
@@ -127,6 +127,8 @@ export function nowParts({ table: t, g, me, isDM, $, opts = {} }) {
     else if (id === 'dodge') t.submit('g/stance', { key: act, act: 'dodge', ...quick });
     else if (a.tend) t.submit('g/tend', { key: act, on: a.tend, total: rollCheck(pd0 && pd0.bag, act, 'medicine').total });
     else if (a.id === 'escape') t.submit('g/stance', { key: act, act: 'escape', ...rollEscape(pd0 && pd0.bag, act) });
+    else if (a.id === 'out') t.submit('g/out', { key: act });
+    else if (a.lift || a.lay) t.submit('g/carry', { key: a.lift || a.lay, by: a.lift ? act : null });   // MD-53
     else if (a.on) t.submit('g/stance', { key: act, act: 'help', on: a.on });
     else if (id === 'hide') { const foes = Object.keys(g.pos).filter(k => k[0] === 'm' && !(e.down || {})[k]).map(k => (pd0.monsterInfo(baseName(k.slice(2))) || {}).passive || 10); t.submit('g/stance', { key: act, act: 'hide', total: rollCheck(pd0.bag, act, 'stealth').total, dc: Math.max(...foes, 0), ...quick }); }
     else if (a.body) { undoPoint(t, 'loot', 'search', act); t.submit('g/search', { id: a.body, key: act }); }

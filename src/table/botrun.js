@@ -10,7 +10,7 @@ import { plan, foesOf } from './bots.js';
 import { whyNot, gap, clear, hampered, coverOf } from './range.js';
 import { edges, edgeText, usesUp, readyFor, standCost, sheetProne, halfSpeed, offSheet, condsIn, helpless, slowed, noHealing, riderOf, savesDue, dodgesSave, READY_WAIT } from './stance.js';
 import { isAlly, statsOf, capSaves, roundTag, isDead } from './npc.js';
-import { doHand } from './hands.js';
+import { doHand, handsFor } from './hands.js';
 import { pickAttack } from './attack.js';
 import { resultOn, resText } from './result.js';
 import { dmCall } from './allow.js';
@@ -19,6 +19,8 @@ import { newMem, freeMove, exploreWho, bodyPlan } from './botfree.js';
 import { openBodies, searchWhy } from './bodies.js';
 import { powerWhy, soakOf, boost, boostSave } from './powers.js';
 import { spellDie, spellsOn } from './boons.js';
+import { fleeing, voteOpen } from './flight.js';   // MD-53
+import { fleePlan } from './fleebot.js';
 import { isChannel, doChannel, turnable, shares } from './channel.js';
 import { openFeats, lookWhy, lookSkill } from './feats.js';
 import { sweepPlan, rallyPlan, walkTo, SEEN_ENOUGH, LAST_MOVES } from './sweep.js';
@@ -220,8 +222,9 @@ function* turnSteps(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, st
   { const h = !forced && helpless(g, key); if (h) { say(`${key[0] === 'c' ? ((entryOf(g, key) || [0, { card: {} }])[1].card || {}).name : key.slice(2)} is ${h} and can do nothing this turn.`, { k: 'talk', a: key, w: `is ${h} and can do nothing` }); t.submit('g/endturn', {}); return; } }   // PD-421
   const low = !forced && slowed(g, key) < 1000 && sheetProne(g, key), up = forced ? 0 : low ? halfSpeed(g, key) : standCost(g, key); if (up) { t.submit('g/stance', { key, act: 'stand' }); if (low) offSheet(pd, key); g = t.view().game; }   // back from 0 HP: on its feet first, for half its speed (PD-416)
   let me = meOf(g, key, pd); { const u = !forced && g.use && g.use[key]; if (u && u.came && u.tid === tidOf(g)) me = { ...me, speed: Math.max(0, me.speed - u.ft) }; } if (up) me = { ...me, speed: Math.max(0, me.speed - up) };
-  if (!forced && me.potion && me.hp <= Math.ceil(me.maxHp * 0.4) && pd.drinkPotion) { const hpOf0 = () => { const c = ((pd.bag && pd.bag.characters) || []).find(y => y.id === key.slice(2)); return c && c.hp ? c.hp.cur ?? c.hp.max : 0; }, was = hpOf0(), r = pd.drinkPotion(key.slice(2)); if (r && r.ok) { t.submit('g/eact', { key, act: 'action' }); say(`${(g.cards && (entryOf(g, key) || [0, { card: {} }])[1].card.name) || key} drinks a healing potion.`, { k: 'heal', a: key, t: key, ...(hpOf0() > was ? { n: hpOf0() - was } : {}), w: 'potion' }); t.submit('g/endturn', {}); return; } }
-  const steps = forced || plan(g, me, { hp: hpFractions(g, pd), immune: (k, type) => shrugs.has(kindOf(k) + '|' + type) }), name = k => k[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {}).card || {}).name || '?' : k.slice(2);
+  const flee = !forced && fleeing(g, key);
+  if (!forced && !flee && me.potion && me.hp <= Math.ceil(me.maxHp * 0.4) && pd.drinkPotion) { const hpOf0 = () => { const c = ((pd.bag && pd.bag.characters) || []).find(y => y.id === key.slice(2)); return c && c.hp ? c.hp.cur ?? c.hp.max : 0; }, was = hpOf0(), r = pd.drinkPotion(key.slice(2)); if (r && r.ok) { t.submit('g/eact', { key, act: 'action' }); say(`${(g.cards && (entryOf(g, key) || [0, { card: {} }])[1].card.name) || key} drinks a healing potion.`, { k: 'heal', a: key, t: key, ...(hpOf0() > was ? { n: hpOf0() - was } : {}), w: 'potion' }); t.submit('g/endturn', {}); return; } }
+  const steps = forced || (flee && fleePlan(g, me, { cap: k => handsFor(g, k, pd).most })) || plan(g, me, { ...(flee ? { retreat: false } : {}), hp: hpFractions(g, pd), immune: (k, type) => shrugs.has(kindOf(k) + '|' + type) }), name = k => k[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {}).card || {}).name || '?' : k.slice(2);
   if (!forced && key[0] === 'c' && (marksOn(g, key).grappled || {}).dc && !steps.some(s => ['attack', 'heal', 'word', 'give'].includes(s.t))) {   // held, and nothing within reach: break free
     t.submit('g/stance', { key, act: 'escape', ...rollEscape(pd.bag, key, rng) }); t.submit('g/endturn', {}); return;
   }
@@ -243,6 +246,11 @@ function* turnSteps(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, st
       if (dr.length || drew) say(`${name(key)} ${dr.length ? 'drops the ' + dr.join(' and the ') : ''}${dr.length && drew ? ' and ' : ''}${drew ? 'draws ' + (/^[aeiou]/i.test(names.draw || '') ? 'an ' : 'a ') + (names.draw || 'weapon') : ''}.`, false);
       me = meOf(g, key, pd);
     }
+    else if (s.t === 'lift') {   // MD-53: one weapon is put away (the turn's free change), the rest is dropped
+      for (let i = 0; i < 3 && !handsFor(t.view().game, key, pd).now; i++) { const w = (pd.handsOf(key.slice(2)) || []).find(x => x.state === 'held' && x.kind === 'weapon'); if (!w) break; const u = ((t.view().game.enc || {}).acts || {})[key] || {}, act = u.free ? 'drop' : 'stow'; if (!doHand(t, key, act, w.id, pd, true).ok) break; say(`${name(key)} ${act === 'drop' ? 'drops' : 'puts away'} the ${String(w.name).toLowerCase()}.`, false); }
+      if (handsFor(t.view().game, key, pd).now) t.submit('g/carry', { key: s.target, by: key });
+    }
+    else if (s.t === 'out') { if (!t.submit('g/out', { key })) t.submit('g/endturn', {}); }
     else if (s.t === 'dodge') t.submit('g/stance', { key, act: 'dodge' });
     else if (s.t === 'dash' || s.t === 'disengage') { { if (s.pay && !(pd.usePower(key.slice(2), s.pay, 1) || {}).ok) continue; if (!t.submit('g/act', { key, act: s.t, ...(s.bonus ? { bonus: true } : {}) }) && s.bonus) continue; } say(`${name(key)} ${s.t === 'dash' ? 'dashes' : 'disengages (no opportunity attack)'}.`, false); }
     else if (s.t === 'attack') {
@@ -375,7 +383,7 @@ const lineOf = g => (g.combats | 0) + '|' + (g.restored ? g.restored.at : ''), t
 export function tickBots(t, g, pd, state, opts = {}) {
   { const back = g.restored ? g.restored.at : ''; if (state.back !== back) { if (state.back !== undefined) { state.done = state.crept = ''; state.laid = {}; state.reacted = {}; state.bites = {}; state.saveAt = {}; held.clear(); } state.back = back; } }   // the cards and prompts of the restored moment are open again, under their old ids
   if (throwing.size) return;   // PD-436: dice are in the air
-  if (g.halt || dmCall(g, g.dm || t.view().host) || waits(t)) { state.halted = state.halted || Date.now(); return; }   // PD-348.34: paused, or (PD-447) the DM has a call to make, or (PD-466) the player a decision; what was waiting keeps the time it had left
+  if (g.halt || dmCall(g, g.dm || t.view().host) || voteOpen(g) || waits(t)) { state.halted = state.halted || Date.now(); return; }   // PD-348.34: paused, or (PD-447) the DM has a call to make, or (PD-466) the player a decision; what was waiting keeps the time it had left
   if (state.halted) { const gone = Date.now() - state.halted; state.halted = 0; state.quiet = Date.now(); for (const h of held.values()) { h.at += gone; h.due += gone; } }
   if (!g.enc || g.enc.phase !== 'combat') { for (const o of [loose, fled, healUses]) for (const k of Object.keys(o)) delete o[k]; held.clear(); }   // counts for one fight end with it
   { const v = t.view(), isDM0 = v.me === (g.dm || v.host), rng0 = opts.rng || Math.random, done = state.dsaved || (state.dsaved = {});   // death saves: a bot's or a DM-held seat's is rolled by the device that plays it; a healed character is brought back by the DM's device

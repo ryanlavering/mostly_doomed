@@ -21,10 +21,10 @@ export function alliesOf(g, key) { return Object.keys(g.pos).filter(k => k !== k
 export const patientsOf = (g, key) => Object.keys(g.pos).filter(k => k !== key && isMonsterKey(k) === isMonsterKey(key) && (live(g)(k) || (k[0] === 'c' && g.dying && g.dying[k] && g.dying[k].st !== 'dead') || (k[0] === 'n' && (g.npcs || {})[k])));
 const fraction = (g, k, hp) => !live(g)(k) ? 0 : (hp && hp[k]) ?? 1;
 const nearest = (g, key, list) => list.map(k => ({k, d: gap(g.pos[key], g.pos[k])})).sort((a, b) => a.d - b.d || (a.k < b.k ? -1 : 1))[0] || null;
-const others = (g, key) => Object.entries(g.pos).filter(([k]) => k !== key).map(([k, p]) => ({...p, hostile: isMonsterKey(k) !== isMonsterKey(key) && !isOut(g, k)})).concat(captives(g));
+export const others = (g, key) => Object.entries(g.pos).filter(([k]) => k !== key).map(([k, p]) => ({...p, hostile: isMonsterKey(k) !== isMonsterKey(key) && !isOut(g, k)})).concat(captives(g));
 
 /** The cells within `reach` feet of the target's edge, nearest first by path cost: where a mover wants to end. */
-function approach(g, key, target, reach, budgetFt, diag) {
+export function approach(g, key, target, reach, budgetFt, diag) {
   const me = g.pos[key], t = g.pos[target], oth = others(g, key), best = [];
   const r = Math.max(1, Math.round(reach / 5));
   const spots = [];
@@ -52,7 +52,7 @@ function flankWay(g, key, foes, at, budgetFt, diag) {
   return best;
 }
 /** Trim a path to the feet we may spend (steps cost 5, difficult 10: re-sum with the cheap rule that a path's ft is the total, so walk it by prefix). */
-function trim(g, key, p, budgetFt, diag) {
+export function trim(g, key, p, budgetFt, diag) {
   const me = g.pos[key], oth = others(g, key);
   let best = [];
   for (let n = 1; n <= p.path.length; n++) { const sub = findPath(g.map, me, p.path[n - 1], oth, diag); if (!sub) continue; if (sub.ft > budgetFt) break; best = p.path.slice(0, n); }   // a cell someone lies or stands in is walked through, never stopped on

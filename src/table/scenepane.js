@@ -13,6 +13,7 @@ import { decideBox, newScene } from './decide.js';
 import { timeOf, timeNo, after } from './clock.js';
 import { isSolo } from './party.js';
 import { deusRows, awaitNewcomers } from './deus.js';
+import { gotAway } from './flight.js';
 import { toughBox, TOUGH_CSS } from './tough.js';
 
 const KEY = t => 'md.table.scene.' + ((t.meta && t.meta.roomId) || 'x');
@@ -65,9 +66,9 @@ function begin(t, g, rng, rest) {
   const by = nextBy(t, way.dir); leavePlace(t, g); return beginScene(t, g, load(t), rng, rest, openPlace(t, by, !!rest));
 }
 /** The party moves on by itself (onward.js): new rolls, the danger as it was set, a rest, and in. */
-export function beginNext(t, g, rngFor = null, arrive = null) {   // arrive: the way in must lead back there (entries.js)
-  const by = arrive && nextBy(t, OPPOSITE[arrive]); let rest = restFor(g, host()), back = null;
-  if (by && by.node) { leavePlace(t, g); back = openPlace(t, by, rest.kind === 'long'); if (back && rest.kind === 'short') rest = null; }   // a way through a place they know is no rest
+export function beginNext(t, g, rngFor = null, arrive = null, resting = true) {   // arrive: the way in must lead back there (entries.js); resting: false when they had to run (MD-53)
+  const by = arrive && nextBy(t, OPPOSITE[arrive]); let rest = resting ? restFor(g, host()) : null, back = null;
+  if (by && by.node) { leavePlace(t, g); back = openPlace(t, by, !!rest && rest.kind === 'long'); if (back && rest && rest.kind === 'short') rest = null; }   // a way through a place they know is no rest
   const place = back ? back.place : by && by.places ? by.places[Math.floor(Math.random() * by.places.length)] : '', at = tableOf('place').list.findIndex(p => p.id === place) + 1;
   const r = { ...load(t), ...rollAll(), ...(at ? { place: at } : {}), ...seeded(rngFor), arrive, via: by && !back ? { from: by.from, dir: by.dir, ...(by.again ? { again: by.again } : {}) } : null, ...(g.clock ? { time: timeNo(after(g.clock, rest ? rest.kind : '')) } : {}) }; keep(t, r); const ok = beginScene(t, g, r, rngFor ? rngFor(r) : Math.random, rest || false, back); t.emit('state'); return ok;
 }
@@ -96,12 +97,12 @@ export function renderSceneRoll({ table: t, g, $, next = false, rngFor = null })
     ways.length ? $('div', { class: 'scenerow', 'data-wayon': '' }, $('span', { class: 'nm' }, 'Way on'), $('select', Object.assign({ 'aria-label': 'Way on', 'data-keep': 'scene-way', onchange: ev => { takeWay(t, ev.target.value); t.emit('state'); } }, off),
       $('option', { value: '' }, 'A journey, anywhere'), ...ways.map(w => $('option', Object.assign({ value: w.dir }, way && way.dir === w.dir ? { selected: '' } : {}), `${word(w.dir)}: ${w.to ? w.to + ', been there' : 'unknown'}`)))) : null,
     ...ROWS.filter(T => !kept || ['time', 'weather'].includes(T.id)).map(row), toughBox({ $ }),
-    next ? $('label', { class: 'row' }, $('input', Object.assign({ type: 'checkbox', 'data-restfirst': '', onchange: ev => { state.rest = ev.target.checked; t.emit('state'); } }, state.rest ? { checked: '' } : {})), ' Long rest first') : null,
+    next && !gotAway(g) ? $('label', { class: 'row' }, $('input', Object.assign({ type: 'checkbox', 'data-restfirst': '', onchange: ev => { state.rest = ev.target.checked; t.emit('state'); } }, state.rest ? { checked: '' } : {})), ' Long rest first') : null,
     runs ? $('p', { class: 'muted', 'data-clock': '' }, rolls.pin ? 'You set the time of day.' : `The time of day runs on from the last scene${next && state.rest ? ' and the rest' : ''}.`) : null,
     ...(isSolo(t, t.view()) ? deusRows({ t, g, $ }) : []),   // MD-51
     decideBox({ t, $ }),   // PD-466
     $('p', { class: 'scenewords', role: 'status' }, kept ? 'Back to a place you know: it is as you left it.' : all ? sceneWords(rolls) : 'Roll, or pick each line by hand.'),
-    $('button', Object.assign({ class: all ? 'primary' : '', 'data-begin': '', title: who ? '' : 'Add a character first', onclick: () => { state.note = ''; if (!begin(t, t.view().game, rngFor ? rngFor(load(t)) : Math.random, next && state.rest)) { state.note = 'The scene could not be built.'; t.emit('state'); } else toMap(); } }, all && who && !state.busy ? {} : { disabled: '' }), 'Begin'),
+    $('button', Object.assign({ class: all ? 'primary' : '', 'data-begin': '', title: who ? '' : 'Add a character first', onclick: () => { state.note = ''; if (!begin(t, t.view().game, rngFor ? rngFor(load(t)) : Math.random, next && state.rest && !gotAway(g))) { state.note = 'The scene could not be built.'; t.emit('state'); } else toMap(); } }, all && who && !state.busy ? {} : { disabled: '' }), 'Begin'),
     who ? null : $('p', { class: 'muted' }, 'Add a character to the table first.'), state.note ? $('p', { class: 'warn' }, state.note) : null);
 }
 export const SCENE_CSS = TOUGH_CSS + '#tabledrawer .scenerow{display:grid;grid-template-columns:4.7em minmax(0,1fr) 3.2em;gap:6px;align-items:center;margin:6px 0}#tabledrawer .scenerow .nm{font-weight:600;max-width:none;overflow:visible;text-shadow:none}#tabledrawer .scenerow select{width:100%;min-width:0;min-height:40px;padding-inline:8px 4px}#tabledrawer .scenerow[data-wayon] select{grid-column:2/4;min-height:44px}#tabledrawer .scenerow button{min-height:40px;width:100%;padding:0}#tabledrawer .scenewords{min-height:4.2em;margin:.6em 0;white-space:normal}';

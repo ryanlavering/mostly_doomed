@@ -98,7 +98,7 @@ export const openCell = (g, x, y) => !!g.map && fits(g.map, x, y, 1) && !Object.
 /** A card for one creature whose save is in and that has nothing left to do: gone when the turn passes (run 15: they piled up). */
 const settledCard = x => !!x.on && !!x.save && x.saves[x.on] !== undefined && (!x.dmg || (!x.half && x.saves[x.on] === true));
 /** Pass the turn on from `e` (g's encounter, already updated): to the next creature that is up, or to a dying character, whose save is then due. */
-const passTurn = (g, e = g.enc) => {
+export const passTurn = (g, e = g.enc) => {
   let nx = nextLive(e, e.turn, g.pos, g.dying); if (!nx) return {...g, enc: e};
   if (nx.wrapped && (e.join || []).length) { e = seatJoined(e); nx = {...nextLive(e, -1, g.pos, g.dying), wrapped: true}; }   // a new round: late arrivals take their place in the order
   const k = e.order[nx.turn], x = g.dying && g.dying[k];
@@ -119,6 +119,7 @@ const rescueAfter = (was, g) => {
   const r = rescued({...g, enc: was.enc}), helper = Object.keys(g.pos).find(k => k[0] === 'c' && !isOut({...g, enc: was.enc}, k)), lying = Object.keys(g.npcs || {}).filter(k => was.enc.down[k]);
   return lying.reduce((x, k) => say(x, isDead(g.npcs[k]) ? `${k.slice(2)} did not survive.` : `${g.npcs[k].by ? cname(g, g.npcs[k].by) : 'The party'} carries ${k.slice(2)}, still unconscious, out of danger.`, isDead(g.npcs[k]) ? {k: 'down', t: k, w: 'did not survive'} : {k: 'loot', ...(g.npcs[k].by ? {a: g.npcs[k].by, w: `carries ${k.slice(2)} out of danger`} : {w: `The party carries ${k.slice(2)} out of danger`})}), {...r, enc: g.enc});   // run 10: an unconscious captive left the board without a word
 };
+const dropAll = (g, key) => Object.keys(g.npcs || {}).filter(n => g.npcs[n].by === key).reduce((x, n) => putDown(x, n, openCell), g);
 /** Who a death effect catches: those in its area at the moment of the death. Whoever walks in or out before the DM deals with it changes nothing (run 12 friction 033). */
 const caught = (g, key, name) => { const a = cleanTpl(areaFor(g.pos[key], deathOf(name)), g.map.w, g.map.h); return a ? targets(a, g.pos).filter(k => k !== key && !(isMonsterKey(k) && g.enc.down[k])) : []; };
 /** Combat ends when every monster that fights is down or fled: back to free movement. Downed monsters leave the board (a fallen foe in a doorway must not block the way: run-3 R3-2). */
@@ -226,14 +227,14 @@ export function reduceEnc(g, op, ctx, h) {   // h: {dm, owns(g, a, key), keyOk}
     }
     case 'g/down': {   // the DM marks a token down (or fled); the active token going down passes the turn; the last foe ends the fight
       if (isDM && d.key && d.key[0] === 'c' && g.pos[d.key] && !(g.dying && g.dying[d.key]) && !(e && e.phase === 'combat')) {   // a character falls outside a fight: dying all the same, and any move they had waiting is off
-        const nk = Object.keys(g.npcs || {}).find(n => g.npcs[n].by === d.key), g1 = nk ? putDown(g, nk, openCell) : g, dead = d.dead === true;
+        const g1 = dropAll(g, d.key), dead = d.dead === true;
         return settle(say({...g1, dying: {...(g.dying || {}), [d.key]: {s: 0, f: dead ? 3 : 0, st: dead ? 'dead' : 'dying', due: false}}, ...(e ? {enc: {...e, queue: (e.queue || []).filter(q => q.key !== d.key)}} : {})}, `${cname(g, d.key)} is ${dead ? 'killed outright' : 'down and dying'}.`, {k: 'down', t: d.key, w: dead ? 'is killed outright' : 'is down and dying'}));
       }
       if (!isDM || !e || e.phase !== 'combat' || !(g.pos[d.key] || isLost(e, d.key)) || !e.order.includes(d.key)) return g;
       const hitAt = typeof d.by === 'string' && ((g.oa || []).find(o => o.mover === d.key && o.reactor === d.by && o.tid === tidOf(g)) || {}).at, tk = g.pos[d.key];
       if (hitAt && fits(g.map, hitAt.x, hitAt.y, tk.sz || 1) && !Object.entries(g.pos).some(([k, o]) => k !== d.key && overlaps(hitAt.x, hitAt.y, tk.sz || 1, o))) g = {...g, pos: {...g.pos, [d.key]: {...tk, x: hitAt.x, y: hitAt.y}}};   // an opportunity attack lands before the mover leaves: it falls there, and a death effect starts there (run 12 friction 027)
       const wasActive = activeKey(g) === d.key;
-      { const nk = Object.keys(g.npcs || {}).find(n => g.npcs[n].by === d.key); if (nk) g = putDown(g, nk, openCell); }   // whoever falls drops the one they carry
+      g = dropAll(g, d.key);   // whoever falls drops the one they carry
       g = dropStance(g, d.key); if (d.fled !== true && !e.down[d.key]) g = addBody(g, d.key, a + ':' + op.s);   // PD-469: it can be searched
       const p = g.pos[d.key], nm = d.key.slice(2), boom = isMonsterKey(d.key) && d.fled !== true && !e.down[d.key] && g.map && p && deathOf(nm) ? {burst: [...(e.burst || []), {name: nm, x: p.x, y: p.y, sz: p.sz || 1, hits: caught(g, d.key, nm)}]} : {};
       let e2 = {...g.enc, down: {...e.down, [d.key]: true}, ...boom}, g2 = {...g, enc: e2};
@@ -279,7 +280,7 @@ export function reduceEnc(g, op, ctx, h) {   // h: {dm, owns(g, a, key), keyOk}
       g = rescued(g, true);
       if (g.rest && !g.rest.rows.some(r => r.st === 'ask')) g = {...g, rest: null};   // a rest everyone has answered and a closed vote belong to the place left behind (runs 8 and 9); an open one still wants its answers
       if (g.vote && !g.vote.open) g = {...g, vote: null};
-      return {...g, enc: null, map: d.keep ? g.map : null, pos: {}, oa: [], tpl: [], conc: [], dlog: [], exams: [], tries: [], elog: [], bodies: [], feats: [], dying: Object.fromEntries(Object.entries(g.dying || {}).filter(([, x]) => x.st === 'dead'))};   // the dead stay dead; the door lines belong to the map left behind (run-1 F10)
+      return {...g, enc: null, map: d.keep ? g.map : null, pos: {}, oa: [], tpl: [], conc: [], dlog: [], exams: [], tries: [], elog: [], bodies: [], feats: [], dying: Object.fromEntries(Object.entries(g.dying || {}).filter(([, x]) => x.st === 'dead' || (x.st === 'stable' && g.flight && g.flight.st === 'gone')))};   // the dead stay dead, and whoever was carried out of a lost fight is still out cold (MD-53); the door lines belong to the map left behind (run-1 F10)
     }
     default: return undefined;
   }

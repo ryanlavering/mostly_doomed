@@ -2,6 +2,7 @@
 import { concHit } from './conc.js';
 import { openBodies, searchWhy } from './bodies.js';
 import { rollCheck } from './exam.js';
+import { handsFor } from './hands.js';
 import { spellTargets } from './spells.js';
 import { spellsOn } from './boons.js';
 import { openFeats, lookWhy, lookSkill, lookWords, capFirst } from './feats.js';
@@ -190,7 +191,7 @@ export function renderEnc({ table: t, g, me, isDM, $ }) {
   const mineTok = Object.keys(g.pos).filter(k => k[0] === 'c' && (isDM || mineKey(g, me, k))), near = l => mineTok.find(k => Math.max(Math.abs(g.pos[k].x - l.x), Math.abs(g.pos[k].y - l.y)) <= (g.pos[k].sz || 1));
   const openLook = l => (g.exams || []).some(x => x.item === l.id);
   const freeBtn = (l, k) => { const r = lootDo(t, g, l, k, me, isDM); return $('button', Object.assign({ class: 'small', title: r.title, onclick: r.run }, r.why ? { disabled: '' } : {}), r.label); };
-  const handsFull = k => { const pd = host(); if (!pd || !pd.handsOf || k[0] !== 'c') return false; return (pd.handsOf(k.slice(2)) || []).filter(x => x.state === 'held').reduce((n, x) => n + (x.need || 1), 0) >= 2; };   // carrying someone takes a hand (run 9); a sheet on another device is not known here
+  const handsFull = k => { const pd = host(); return !!pd && !!pd.handsOf && k[0] === 'c' && handsFor(g, k, pd).now < 1; };   // carrying someone takes a hand (run 9); a sheet on another device is not known here
   const sip = k => {   // a healing potion between fights (run 11): only on the device that holds the sheet, and only when hurt
     const pd = host(), cid = k.slice(2), find = () => pd && ((pd.bag || {}).characters || []).find(c => c.id === cid), ch = find(), hp = () => { const c = find(); return c.hp.cur ?? c.hp.max; };   // looked up each time: using an item replaces the record
     if (!ch || !ch.hp || !mineTok.includes(k) || isOut(g, k) || !pd.hasPotion || !pd.hasPotion(cid) || hp() >= ch.hp.max) return null;

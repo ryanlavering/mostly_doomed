@@ -27,7 +27,8 @@ import { tokenMeant, plays } from '../table/now.js';
 import { autopilotOn } from '../table/encpane.js';
 import { tidOf, reactionSpent, isOut, captives, isLost, activeKey } from '../table/encounter.js';
 import * as bgm from './bg.js';
-import { carriedBy, isAlly, plainName, foundAs } from '../table/npc.js';
+import { fleeing } from '../table/flight.js';   // MD-53
+import { dragOf, isAlly, plainName, foundAs } from '../table/npc.js';
 import { lettersFor } from '../table/initials.js';
 import { tokenBar } from '../table/hppane.js';
 import * as mo from './motion.js';
@@ -369,6 +370,8 @@ function dimCells(g) {
   if (sig !== dimSig) { dimSig = sig; dimSet = outOfSight(g.map, eyes, { radius: seesOn(g.map) }); } return dimSet;
 }
 const monsterSpeed = key => { try { return (host().monsterInfo(key.slice(2).replace(/\s+\d+$/, '')) || {}).speed || 0; } catch { return 0; } };
+/** Who is carried is drawn small at the foot of the carrier: the first on the right, a second on the left. */
+const carriedLeft = (g, key) => Object.keys(g.carry).filter(k => g.carry[k] === g.carry[key]).indexOf(key) === 1;
 function speedOf(g, key) { const c = key[0] === 'c' && Object.values(g.cards).find(x => x.card.cid === key.slice(2)); return Math.max(0, ((c && c.card.speed) || (key[0] === 'm' && monsterSpeed(key)) || 30) - slowed(g, key)); }
 function budget(g, key) { const u = g.use[key], used = u && u.tid === tidOf(g) ? u : { ft: 0, dash: false };
   return { used: used.ft + standCost(g, key), max: speedOf(g, key) * (used.dash ? 2 : 1) }; }
@@ -536,7 +539,7 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = false }
   if (cv.width !== m.w * C || cv.height !== m.h * C) { cv.width = m.w * C; cv.height = m.h * C; } cv.dataset.w = m.w; cv.dataset.h = m.h; if (st.autoFit && !E) cv.dataset.fitting = ''; else delete cv.dataset.fitting;
   cv.style.cssText = `touch-action:${E && isPaint(st.tool) ? 'none' : 'pan-x pan-y'};max-width:none;background:#000;border-radius:8px${preview ? ';pointer-events:none' : ''}`;
   if (st.wired) st.wired.abort(); const { signal } = (st.wired = new AbortController());
-  const staged = isDM ? Object.entries(m.staged || {}) : [], tokens = Object.entries(g.pos).filter(([k, p]) => isDM || mine(k) || seen(g.map, p));   // players do not see tokens standing in unknown fog
+  const staged = isDM ? Object.entries(m.staged || {}) : [], tokens = Object.entries(g.pos).filter(([k, p]) => isDM || mine(k) || seen(g.map, p)).sort(([a], [b]) => !!(g.carry || {})[a] - !!(g.carry || {})[b]);   // players do not see tokens standing in unknown fog
   /* condition halos (owner request): a ring of coloured arcs per token; fixed colours for the standard conditions, a rotating palette for anything else */
   /* PD-454: layers change what is drawn, and what a tap or a hover finds there, never the rules */
   const unseenFeats = isDM && featsOn(g) ? (m.feats || []).filter(f => !(g.feats || []).some(o => o.id === f.id)) : [], featNotes = isDM && featsOn(g) ? m.feats || [] : [];
@@ -562,6 +565,7 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = false }
     }
     if (L.sight) for (const c of tintsOf(m)) { x.fillStyle = c; x.fillRect(0, 0, m.w * C, m.h * C); }   // time and weather (PD-450)
     if (!E && isDM && L.entries) for (const en of m.entries || []) drawWay(x, en, wayDir(m, en), C, cv.width, cv.height);   // the ways in and out, by name; only the DM's record has them. PD-461: under the tokens
+    if (!E && fleeing(g, 'c')) drawWay(x, { ...g.flight.at, name: 'Way out' }, g.flight.at.dir || wayDir(m, g.flight.at), C, cv.width, cv.height);   // MD-53: everybody sees where they run to
     if (st.from && painter()) { x.fillStyle = '#ffd16699'; for (const p of shapeSet()) x.fillRect(p.x * C + 2, p.y * C + 2, C - 4, C - 4); }
     if (st.sel && st.dest && st.dest.path) { x.fillStyle = '#7cc4ff66'; for (const p of st.dest.path) x.fillRect(p.x * C + 3, p.y * C + 3, C - 6, C - 6); }
     if (E) for (const f of m.feats || []) drawFeat(x, f, C); else for (const f of L.rewards ? openFeats(g) : []) drawFeat(x, f, C); for (const f of L.hidden && !E ? unseenFeats : []) drawFeat(x, f, C, true);
@@ -570,11 +574,11 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = false }
     mo.note(t, view.game); const HD = haloData(), bars = [], moving = [];   // PD-455: a token is drawn where it has got to, not where the state already has it
     for (const [key, p] of mo.withStruck(tokens, g.map, g.pos)) {
       if (!L[tokenLayer(key)]) continue;
-      const tk = tokenFor(g, key), r = p.sz * C, at = mo.look(key, p), cx = at.x * C + r / 2, cy = (at.y - at.lift) * C + r / 2, badge = badgeFor(g, key, r);
+      const tk = tokenFor(g, key), up = (g.carry || {})[key], fit = up ? .55 : 1, r = p.sz * C * fit, at = mo.look(key, p), cx = at.x * C + r / 2 + (up && !carriedLeft(g, key) ? C * (1 - fit) : 0), cy = (at.y - at.lift) * C + r / 2 + (up ? C * (1 - fit) : 0), badge = badgeFor(g, key, r);
       if (at.moving) { moving.push(`${key} ${at.phase} ${at.x.toFixed(2)},${at.y.toFixed(2)}`); noteUnder(x, at, C, r, (tk && tk.color) || hueOf(key)); }
       x.save(); x.beginPath(); x.arc(cx, cy, r / 2 - 3, 0, 7); x.clip(); if (at.lean) { x.translate(cx, cy); x.rotate(at.lean); x.translate(-cx, -cy); }
       if (tk && tk.img) { let im = imgs.get(tk.img); if (!im) { im = new Image(); im.onload = draw; im.src = tk.img; imgs.set(tk.img, im); } if (im.complete && im.naturalWidth) x.drawImage(im, cx - r / 2, cy - r / 2, r, r); else { x.fillStyle = '#555'; x.fillRect(cx - r / 2, cy - r / 2, r, r); } }
-      else { x.fillStyle = (tk && tk.color) || hueOf(key); x.fillRect(cx - r / 2, cy - r / 2, r, r); x.fillStyle = '#fff'; x.font = `700 ${C * .42}px system-ui`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(lettersFor(keyName(g, key), tk && tk.initial), cx, cy); }
+      else { x.fillStyle = (tk && tk.color) || hueOf(key); x.fillRect(cx - r / 2, cy - r / 2, r, r); x.fillStyle = '#fff'; x.font = `700 ${C * .42 * fit}px system-ui`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(lettersFor(keyName(g, key), tk && tk.initial), cx, cy); }
       x.restore(); const foe = key[0] === 'm', ring = (c, w) => { x.strokeStyle = c; x.lineWidth = w; x.beginPath(); x.arc(cx, cy, r / 2 - 3, 0, 7); x.stroke(); x.lineWidth = 1; };
       if (st.sel === key) { x.fillStyle = '#ffd16688'; x.fillRect(cx - r / 2, cy - r / 2, r, r); x.strokeStyle = '#ffd166'; x.lineWidth = 3; x.strokeRect(cx - r / 2 + 1.5, cy - r / 2 + 1.5, r - 3, r - 3); x.lineWidth = 1; }   // the chosen token stands on a lit square, so it shows on a small phone map too (P23-2 a)
       if (foe) { ring('#000', 6); ring(st.sel === key ? '#ffd166' : FOE_RING, 3.5); } else if (isAlly(key)) { ring('#000', 6); ring(st.sel === key ? '#ffd166' : '#5fd38a', 3.5); } else ring(st.sel === key ? '#ffd166' : '#000', st.sel === key ? 3 : 1.5);   // monsters wear a red ring edged in black, so it shows on a red token too (owner, 2026-12-21)
@@ -763,7 +767,7 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = false }
       if (!r && kindAt(g.map || m, c.x, c.y) === 'u') st.hint = isDM ? 'That square is still dark on the players\' map.' : 'You have not seen that square yet: pick one you can see.';
       if (!r && hit) st.hint = `${keyName(g, hit[0])} is on that square.`;
       if (r && g.enc && g.enc.phase === 'combat' && budget(g, key).max < 5) { st.dest = null; st.hint = `${keyName(g, key)} cannot move: speed 0.`; return redo(); }   // grappled, restrained, stunned (run 15, 026)
-      st.dest = { x: c.x, y: c.y, door: r && r.path ? null : doorInWay(g.map || m, tok, c, others), path: r && r.path, ft: r && r.ft * (carriedBy(g, key) ? 2 : 1) }; return redo();
+      st.dest = { x: c.x, y: c.y, door: r && r.path ? null : doorInWay(g.map || m, tok, c, others), path: r && r.path, ft: r && r.ft * dragOf(g, key) }; return redo();
     }
     if (st.thing) redo();
   };
@@ -846,7 +850,7 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = false }
   if (preview) return st.card = { tools: [], board: null, parts: { name: m.label || 'Map', scroller: scroller(cv, m, redo), legend: legend(), zoom } };
   /* the status sits right UNDER the board, so a line that comes or goes never moves the squares under the finger; above it, that took a reserved empty band of 150 px on every phone (P25-1 a) */
   if (!info.length && !st.aim && !isDM && g.mode.move === 'dm') info.push($('p', { class: 'muted' }, 'The DM moves the tokens at this table.'));
-  if (!info.length && !st.aim && !g.enc) { const act = g.proj && g.proj.rows.find(r => r.active); if (act) { const mine = g.cards[me] && g.cards[me].card.cid && rowCid(Object.values(g.cards), act) === g.cards[me].card.cid; info.push($('p', { class: 'muted' }, mine ? `Your turn, ${rowLabel(g, act)}. Tap your token, then where it goes.` : `${rowLabel(g, act)}'s turn.`)); } }
+  if (!info.length && !st.aim && !g.enc && !g.flight) { const act = g.proj && g.proj.rows.find(r => r.active); if (act) { const mine = g.cards[me] && g.cards[me].card.cid && rowCid(Object.values(g.cards), act) === g.cards[me].card.cid; info.push($('p', { class: 'muted' }, mine ? `Your turn, ${rowLabel(g, act)}. Tap your token, then where it goes.` : `${rowLabel(g, act)}'s turn.`)); } }
   if (isDM) { const vis = new Set(((g.proj && g.proj.rows) || []).map(r => 'm:' + r.name)); const leaks = Object.keys(m.staged || {}).filter(k => vis.has(k)); if (leaks.length) info.push($('div', { class: 'row' }, $('span', { class: 'muted' }, `${leaks.map(k => k.slice(2)).join(', ')} ${leaks.length > 1 ? 'are' : 'is'} hidden on the map but still listed in the initiative.`), $('button', { class: 'small', onclick: () => { leaks.forEach(hideRow); saveLocal(t, m); redo(); } }, 'Hide the row'))); }   // playtest F8
   /* a foe aimed at on your own turn is the target: the line under the log speaks of it */
   const target = !!(st.peek && g.pos[st.peek] && g.enc && g.enc.phase === 'combat' && activeKey(g) && (st.peek[0] === 'm') !== (activeKey(g)[0] === 'm') && plays(g, activeKey(g), me, { isDM, autoMon: autopilotOn(g) }) === 'me');

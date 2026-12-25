@@ -3,6 +3,7 @@
    Works on what the host says is in hand (pd.handsOf), never on the sheet's own code. */
 import { handCost } from './encounter.js';
 import { host } from './host.js';
+import { loadOf } from './npc.js';
 
 /** Items this character dropped in the current fight (out of hand until it is over). */
 export const droppedOf = (g, key) => g && g.enc && g.enc.phase === 'combat' ? (g.enc.dropped || {})[key] || [] : [];
@@ -30,6 +31,13 @@ export function handsPlan(g, key, pd) {
 }
 const roomFor = (pd, cid, x, undrop) => { const w = (pd.handsOf(cid, undrop ? { undrop: x.id } : { equip: x.id }) || []).find(y => y.id === x.id); return w && w.state === 'held' ? {} : { ok: false, why: 'Your hands are full: put something away first.' }; };
 
+const CARRYING = 'You are carrying somebody: put them down first.';
+/** MD-53: hands that carry somebody hold nothing else. */
+const busyHands = (g, key, pd, it) => { const n = loadOf(g, key); return n > 0 && n + handsUsed(pd, key) + (it.need || 1) > 2; };
+/** How many hands are full of weapons and shields. */
+export const handsUsed = (pd, key) => ((pd && pd.handsOf && pd.handsOf(key.slice(2))) || []).filter(x => x.state === 'held').reduce((n, x) => n + (x.need || 1), 0);
+/** How many more somebody could carry: now, and with the weapons put away (a shield is strapped on). */
+export const handsFor = (g, key, pd) => { const l = loadOf(g, key), hs = ((pd && pd.handsOf && pd.handsOf(key.slice(2))) || []).filter(x => x.state === 'held' && x.kind === 'shield').length; return { now: Math.max(0, 2 - handsUsed(pd, key) - l), most: Math.max(0, 2 - hs - l) }; };
 /** Do one change of hands for `key` (a person's tap or a bot's step). Returns {ok, why, use}. Draw and stow go through the sheet's own Equipped switch (and so through the guard); drop and pick-up are table-only. */
 let known = false;   // the table has already accepted and paid for the change: the sheet only follows
 export const follow = (pd, cid, id, equipped) => { known = true; try { return pd.charOps.editItem(cid, id, { equipped }); } finally { known = false; } };
@@ -46,6 +54,7 @@ function doHandNow(t, key, act, id, pd) {
   // draw
   if (inFight(g, key)) settle(pd, cid);
   const room = roomFor(pd, cid, it, it.state === 'dropped'); if (room.ok === false) return room;
+  if (busyHands(g, key, pd, it)) return { ok: false, why: CARRYING };
   if (it.state === 'dropped') { if (!t.submit('g/hand', { key, act, item: id, shield, ...(hush ? {} : { name: it.name }) })) return { ok: false, why: 'The table refused it.' }; follow(pd, cid, id, true); return { ok: true, use: c.use }; }
   const r = pd.charOps.editItem(cid, id, { equipped: true });
   return r.ok ? { ok: true, use: c.use } : { ok: false, why: (r.errors || []).join(' ') };
@@ -65,7 +74,7 @@ export function registerGuard(t, pd = host()) {
       const draw = !!patch.equipped;
       if (!draw && me.state !== 'held') return { ok: true };   // putting away what is not in hand costs nothing
       const cost = handCost(g, key, draw ? 'draw' : 'stow', me.kind === 'shield'); if (!cost.ok) return { ok: false, why: cost.why };
-      if (draw && me.state === 'stowed') { settle(pd, c.id); const w = (pd.handsOf(c.id, { equip: it.id }) || []).find(x => x.id === it.id); if (!w || w.state !== 'held') return { ok: false, why: 'Your hands are full: put something away first.' }; }
+      if (draw && me.state === 'stowed') { settle(pd, c.id); const w = (pd.handsOf(c.id, { equip: it.id }) || []).find(x => x.id === it.id); if (!w || w.state !== 'held') return { ok: false, why: 'Your hands are full: put something away first.' }; if (busyHands(g, key, pd, me)) return { ok: false, why: CARRYING }; }
       const quiet = hush;
       return { ok: true, commit: () => { t.submit('g/hand', { key, act: draw ? 'draw' : 'stow', item: it.id, shield: me.kind === 'shield', ...(quiet ? {} : { name: it.name }) }); } };
     },

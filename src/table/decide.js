@@ -19,6 +19,7 @@ import { houseRule } from './allow.js';
 import { openSheet } from './sheets.js';
 import { isSolo } from './party.js';
 import { partyOver } from './over.js';
+import { voteOpen, gotAway } from './flight.js';   // MD-53
 import { chainOpen } from './chainrun.js';   // MD-35
 
 /** From nothing by itself to everything (owner, 2026-12-24: sorted by how much is automatic, and Full auto is the default). */
@@ -80,7 +81,7 @@ function stands(g, q) {
   switch (q.kind) {
     case 'foe': { q.keys = q.keys.filter(k => g.pos[k] && !((g.enc && g.enc.down) || {})[k]); return !!g.enc && !g.enc.defeat && q.keys.length > 0; }
     case 'fall': return !!(g.enc && !g.enc.defeat && ((g.dying || {})[q.k] || {}).st === 'dying');
-    case 'fight': return !(g.enc && (g.enc.phase !== 'free' || g.enc.defeat));
+    case 'fight': if (q.step === 'after' && gotAway(g)) return false; return !(g.enc && (g.enc.phase !== 'free' || g.enc.defeat));
     case 'turn': return !!(g.enc && g.enc.phase === 'combat' && !g.enc.defeat && turnKey(g) === q.key && botHeld(g, q.k) && up(g, q.k));
     case 'captive': { const l = lootOf(g, q.id); return free(g) && !!l && !isDead(l) && near(g, q.k, l.x, l.y) && up(g, q.k); }
     case 'level': return free(g) && dueLevel(g, q.k.slice(2)) > 0;
@@ -105,6 +106,7 @@ function sync(t, g) {
   if (g.enc && !g.enc.defeat) {
     const fresh = foesSeen(g).filter(k => !m.done['foe:' + k] && !m.open.some(q => q.kind === 'foe' && q.keys.includes(k)));
     if (fresh.length) { const q = !auto && m.open.find(x => x.kind === 'foe'); if (auto || !friends) for (const k of fresh) m.done['foe:' + k] = 1; else if (q) q.keys.push(...fresh); else add({ key: 'foe:' + fresh[0], kind: 'foe', keys: fresh }); }
+    if (voteOpen(g)) { for (const k of Object.keys(g.dying || {})) m.done['fall:' + k] = 1; m.open = m.open.filter(q => q.kind !== 'fall'); }   // the vote says it all
     for (const [k, x] of Object.entries(g.dying || {})) if (x.st === 'dying' && entry(g, k) && friends && !asked(m, 'fall:' + k)) add({ key: 'fall:' + k, kind: 'fall', k });
     const k = g.enc.phase === 'combat' && activeKey(g);
     if (['manual', 'turn'].includes(decideMode(t)) && k && botHeld(g, k) && up(g, k) && !helpless(g, k) && !asked(m, turnKey(g))) add({ key: turnKey(g), kind: 'turn', k });

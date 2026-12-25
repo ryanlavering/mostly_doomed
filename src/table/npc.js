@@ -61,7 +61,16 @@ export function wakeRested(g) {
   return [...held, ...safe].reduce((x, l) => say(x, `${plainName(l.label)} wakes up after the long rest, with 1 HP.`, {k: 'up', w: `${plainName(l.label)} wakes up after the long rest`}), o);
 }
 const cname = (g, k) => k[0] === 'c' ? ((Object.values(g.cards || {}).find(c => c.card && c.card.cid === k.slice(2)) || {card: {}}).card || {}).name || 'Someone' : k.slice(2);
-export const carriedBy = (g, key) => Object.keys(g.npcs || {}).find(n => g.npcs[n].by === key) || null;
+/** How many somebody carries: rescued captives and the party's own wounded (g.carry, flight.js). At most one for each hand. */
+export const loadOf = (g, key) => Object.values(g.npcs || {}).filter(n => n.by === key).length + Object.values(g.carry || {}).filter(by => by === key).length;
+/** What a step costs somebody who carries one or two: twice, three times. */
+export const dragOf = (g, key) => 1 + Math.min(2, loadOf(g, key));
+/** The nearest free square around `c` (its own with `own`, when that is free). */
+export function besideSpot(g, c, free, own = false) {
+  if (own && free(g, c.x, c.y)) return {x: c.x, y: c.y};
+  for (let r = 1; r <= 4; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (Math.max(Math.abs(dx), Math.abs(dy)) === r && free(g, c.x + dx, c.y + dy)) return {x: c.x + dx, y: c.y + dy};
+  return {x: c.x, y: c.y};
+}
 const near = (a, b, sz = 1) => Math.max(a.x < b.x ? b.x - a.x - (sz - 1) : a.x - b.x, a.y < b.y ? b.y - a.y - (sz - 1) : a.y - b.y) <= 1;
 
 /** Freed in a fight by `key` on its own turn: takes the action and leaves the captive standing (or lying) where it was. */
@@ -144,11 +153,18 @@ export function reduceNpc(g, op, ctx, h) {   // h: {dm, owns, active, free}
       return steady(o, d);
     }
     case 'g/carry': {   // pick up an unconscious ally next to you (on your turn), or put it down
+      if (typeof d.key === 'string' && d.key[0] === 'c') {   // MD-53: one of the party's own
+        const w = d.key, x = (g.dying || {})[w], has = (g.carry || {})[w], by = d.by === null ? has : d.by, c = typeof by === 'string' && by[0] === 'c' && g.pos[by];
+        if (!fight || !c || !x || !g.pos[w] || w === by || h.active(g) !== by || !(isDM || h.owns(g, op.a, by)) || e.down[by]) return g;
+        if (d.by === null) { const {[w]: _w, ...carry} = g.carry, at = besideSpot(g, c, h.free); return say({...g, carry, pos: {...g.pos, [w]: {...g.pos[w], ...at}}}, `${cname(g, by)} puts ${cname(g, w)} down.`, {k: 'guard', a: by, t: w, w: 'puts down'}); }
+        if (has || x.st === 'dead' || loadOf(g, by) >= 2 || !near(c, g.pos[w], c.sz || 1)) return g;
+        return say({...g, carry: {...(g.carry || {}), [w]: by}, pos: {...g.pos, [w]: {...g.pos[w], x: c.x, y: c.y}}}, `${cname(g, by)} picks up ${cname(g, w)} and is slower for it.`, {k: 'guard', a: by, t: w, w: 'picks up'});
+      }
       const n = (g.npcs || {})[d.key]; if (!n || !fight) return g;
       const by = d.by === null ? n.by : d.by, c = by && by[0] === 'c' && g.pos[by];
       if (!c || h.active(g) !== by || !(isDM || h.owns(g, op.a, by)) || e.down[by]) return g;
       if (d.by === null) { const o = putDown(g, d.key, h.free, Number.isInteger(d.x) && Number.isInteger(d.y) ? {x: d.x, y: d.y} : null); return o === g ? g : say(o, `${cname(g, by)} puts ${d.key.slice(2)} down.`, {k: 'guard', a: by, w: `puts ${d.key.slice(2)} down`}); }
-      if (n.by || !e.down[d.key] || !g.pos[d.key] || carriedBy(g, by) || !near(c, g.pos[d.key], c.sz || 1)) return g;
+      if (n.by || !e.down[d.key] || !g.pos[d.key] || loadOf(g, by) >= 2 || !near(c, g.pos[d.key], c.sz || 1)) return g;
       const {[d.key]: _p, ...pos} = g.pos;
       return say({...g, pos, npcs: {...g.npcs, [d.key]: {...n, by}}}, `${cname(g, by)} picks up ${d.key.slice(2)} and moves at half speed.`, {k: 'guard', a: by, w: `picks up ${d.key.slice(2)}, at half speed`});
     }
