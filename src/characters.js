@@ -29,7 +29,13 @@ export const ALIGNMENT_LINES = {
 import { cleanConds } from './dmkit.js';
 export const ITEM_TYPES = ['ranged', 'melee', 'twohand', 'shield', 'potion', 'jewelry', 'armor', 'helmet', 'gloves', 'pouch', 'scroll', 'food', 'tool', 'generic'];
 export const HIT_DICE = [4, 6, 8, 10, 12];
-export const LIMITS = { name: 80, text: 20000, itemNotes: 2000, items: 300, log: 1000, traits: 20, itemName: 80 };
+export const LIMITS = { name: 80, text: 20000, itemNotes: 2000, items: 300, log: 1000, traits: 20, itemName: 80, churn: 200 };
+// MD-21: the lines a fight writes by the hundred. Only the newest of these are kept; notes, levels, XP, coins, items and rests stay.
+const CHURN = new Set(['roll', 'hp', 'cond', 'conc', 'death', 'slot', 'pool']);
+export function trimLog(log) {
+  let n = log.reduce((t, e) => t + (CHURN.has(e.type) ? 1 : 0), 0) - LIMITS.churn;
+  return (n > 0 ? log.filter(e => !(CHURN.has(e.type) && n-- > 0)) : log).slice(-LIMITS.log);
+}
 
 const SKILLS_5E = { acrobatics: 'dex', 'animal handling': 'wis', arcana: 'int', athletics: 'str', deception: 'cha', history: 'int', insight: 'wis', intimidation: 'cha', investigation: 'int', medicine: 'wis',
   nature: 'int', perception: 'wis', performance: 'cha', persuasion: 'cha', religion: 'int', 'sleight of hand': 'dex', stealth: 'dex', survival: 'wis' };

@@ -45,7 +45,7 @@ test('@quick anti-entropy re-sends an op whose forward was lost', async () => {
   a.submit('g/roll', { roll: { label: 'lost', notation: '1d4', faces: [2], total: 2 } });
   a.room.send = send; await new Promise(r => setTimeout(r, 150));
   expect(b.view().game.feed.length).toBe(0);
-  b.room.send({ t: 'vv', pv: 1, vv: b.vv() });   // what the 20 s gossip does
+  b.room.send({ t: 'vv', pv: 2, vv: b.vv() });   // what the 20 s gossip does
   await until(() => b.view().game.feed.length === 1);
   close(a, b);
 });
