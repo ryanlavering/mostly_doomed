@@ -193,3 +193,14 @@ test('a death effect catches who was there at the death: walking in or out befor
   expect(red(g, op('g/tpl', area, 'dm', 40)).tpl[0].hits).toEqual(['c:a', 'c:b']); const { burst, ...spell } = area; expect(red(g, op('g/tpl', spell, 'dm', 40)).tpl[0].hits).toEqual(['c:a', 'c:z']);   // an ordinary spell looks at the board as it is
   const sent = []; tickBots({ view: () => ({ me: 'dm', host: 'dm', game: g }), submit: k => sent.push(k) }, g, { bag: { characters: [] }, save() {} }, {}, { delay: 0 }); expect(sent.filter(k => k === 'g/queue' || k === 'g/move')).toEqual([]);
 });
+for (const st of ['stable', 'dying', 'dead']) test(`@quick a fight begins with somebody who has a turn, whatever the ${st} rolled (playtest: it stood still for good)`, async () => {
+  const { game } = await import('../src/table/pd-game.js'), { encode, makeMap } = await import('../src/map/grid.js'), { activeKey } = await import('../src/table/encounter.js'); let s = 0;
+  const red = (g, k, d = {}) => game.reduce(g, { k, d, a: 'dm', s: ++s }, { host: 'dm', isActive: () => true });
+  let g = red({ ...game.init(), dm: 'dm' }, 'g/map', { enc: encode(makeMap(12, 6)), label: 'T' });
+  g = { ...g, cards: Object.fromEntries(['a', 'b'].map(cid => ['p' + cid, { card: { cid, name: cid, hp: { cur: 9, max: 9 }, speed: 30 } }])) };
+  g = red(red(g, 'g/place', { key: 'c:a', x: 1, y: 1 }), 'g/place', { key: 'c:b', x: 1, y: 3 }); g = red(g, 'g/enc');
+  g = { ...g, dying: { 'c:a': { s: 0, f: 0, st, due: false } } }; g = red(g, 'g/place', { key: 'm:Orc 1', x: 8, y: 1 }); expect(g.enc.phase).toBe('rolling');
+  g = red(g, 'g/init', { rolls: [{ key: 'c:a', total: 22 }, { key: 'c:b', total: 12 }, { key: 'm:Orc 1', total: 5 }] }); expect(g.enc.round).toBe(1);
+  if (st === 'dying') { expect(activeKey(g)).toBe('c:a'); expect(g.dying['c:a'].due).toBe(true); } else { expect(activeKey(g)).toBe('c:b'); g = red(red(g, 'g/endturn'), 'g/endturn'); expect(activeKey(g)).toBe('c:b'); }   // the dying one's turn is its save
+  expect(red(g, 'g/down', { key: 'c:b' }).enc.defeat).toBeTruthy();   // and the one who lies there does not count as up
+});
