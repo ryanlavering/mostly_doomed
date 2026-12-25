@@ -44,6 +44,13 @@ function runCarry(was, g, op) {
   }
   return changed ? { ...g, carry, pos, ...(walks ? { walks } : {}) } : g;
 }
+/** MD-59: by order, without a vote: the party runs for `at` now. */
+export function startFlight(g, at) {
+  if (!fighting(g) || !voters(g).length || (g.flight && ['flee', 'gone'].includes(g.flight.st))) return g;
+  return { ...g, flight: { n: g.enc.n, st: 'flee', downs: party(g).length - voters(g).length, votes: {}, at, out: [], left: [] }, npcs: Object.fromEntries(Object.entries(g.npcs || {}).map(([k, n]) => [k, n.mode === 'fight' ? { ...n, mode: 'flee' } : n])) };
+}
+/** MD-59: "stand": an open vote is settled, and a flight nobody has got away by yet is called off. */
+export const holdFast = g => { const f = g.flight; return f && (f.st === 'ask' || (f.st === 'flee' && !f.out.length)) ? { ...g, flight: { ...f, st: 'stand' } } : g; };
 function decide(g) {
   const f = g.flight, c = tallyOf(g), flee = c.flee > c.stand, w = `${flee ? 'flees' : 'stands and fights'} (${c.flee} to flee, ${c.stand} to stand)`;
   const o = { ...g, flight: { ...f, st: flee ? 'flee' : 'stand' }, ...(flee ? { npcs: Object.fromEntries(Object.entries(g.npcs || {}).map(([k, n]) => [k, n.mode === 'fight' ? { ...n, mode: 'flee' } : n])) } : {}) };
@@ -72,7 +79,7 @@ export function runFlight(was, g, op) {
   if (e === was.enc && g.dying === was.dying && f === was.flight && g.pos === was.pos) return g;
   if (!fighting(was) && op.k === 'g/init') { const n0 = party(g).length - voters(g).length; return n0 ? { ...g, flight: { n: e.n, st: 'stand', downs: n0, votes: {}, at: null, out: [], left: [] } } : drop(); }   // whoever was already out cold when it began did not fall in this fight
   if (e.defeat) return f ? drop() : g;
-  const on = party(g), up = voters(g).length, downs = on.length - up, half = on.length > 1 && up > 0 && downs * 2 >= on.length && houseRule(g, 'flee') === 'vote';
+  const on = party(g), up = voters(g).length, downs = on.length - up, half = on.length > 1 && up > 0 && downs * 2 >= on.length && houseRule(g, 'flee') === 'vote' && !(g.orders && g.orders.will === 'stand');
   if (f && f.n === e.n) {
     if (f.st === 'ask') return !half ? drop() : f.at && !tallyOf(g).open ? decide(g) : g;
     if (downs < f.downs) return { ...g, flight: { ...f, downs } };   // somebody is up again: the next one to fall is a new question

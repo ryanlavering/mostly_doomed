@@ -86,7 +86,7 @@ function stands(g, q) {
     case 'captive': { const l = lootOf(g, q.id); return free(g) && !!l && !isDead(l) && near(g, q.k, l.x, l.y) && up(g, q.k); }
     case 'level': return free(g) && dueLevel(g, q.k.slice(2)) > 0;
     case 'deus': return deusWhy(g, q.k.slice(2)) === '';
-    case 'onward': return free(g) && !g.enc.defeat && quietRounds(g) >= quietNeed(g);
+    case 'onward': return free(g) && !g.enc.defeat && quietRounds(g) >= quietNeed(g) && !(g.orders && g.orders.go);   // MD-59: an order says it already
     default: return false;
   }
 }

@@ -99,7 +99,8 @@ function turnPlan(g, me, opts) {
   let dashed = false, speed = me.speed ?? 30, here = {...pos}, state = g;
   const move = (p, ft) => { const path = trim(state, key, p, ft, diag); if (!path.length) return 0; steps.push({t: 'move', path}); const last = path[path.length - 1]; here = {...here, x: last.x, y: last.y}; state = {...state, pos: {...state.pos, [key]: here}}; return p.ft; };
   const near = () => nearest(state, key, foesOf(state, key));
-  const option = (from = here, far = false) => { const fs = foesOf(state, key).map(k => ({k, d: gap(from, state.pos[k]), fl: flankedBy({...state, pos: {...state.pos, [key]: from}}, key, k, atk) ? 0 : 1})).sort((a, b) => a.d - b.d || a.fl - b.fl || (a.k < b.k ? -1 : 1)); for (const at of atks) for (const f of fs) if (!(some.length && dud(f.k, at)) && !gripWhy(g, key, f.k, at) && !whyNot(g.map, from, state.pos[f.k], at, far && at.ranged)) return {t: 'attack', target: f.k, attack: at.key}; return null; };   // in range and in sight
+  const option = (from = here, far = false) => { if (aimed && !far) for (const at of atks) if (!(some.length && dud(aimed, at)) && !gripWhy(g, key, aimed, at) && !whyNot(g.map, from, state.pos[aimed], at)) return {t: 'attack', target: aimed, attack: at.key}; const fs = foesOf(state, key).map(k => ({k, d: gap(from, state.pos[k]), fl: flankedBy({...state, pos: {...state.pos, [key]: from}}, key, k, atk) ? 0 : 1})).sort((a, b) => a.d - b.d || a.fl - b.fl || (a.k < b.k ? -1 : 1)); for (const at of atks) for (const f of fs) if (!(some.length && dud(f.k, at)) && !gripWhy(g, key, f.k, at) && !whyNot(g.map, from, state.pos[f.k], at, far && at.ranged)) return {t: 'attack', target: f.k, attack: at.key}; return null; };   // in range and in sight
+  const aimed = opts.focus && foes.includes(opts.focus) ? opts.focus : '';   // MD-59: the foe the party was told to go for
   const strike = () => { const o = option() || option(here, true); if (!o) return false; steps.push(o); return true; };
 
   let worded = false;   // a spell cast as a bonus action leaves only a cantrip for the action (SRD), so no Cure Wounds after Healing Word (run 7, verdict 014)
@@ -185,7 +186,8 @@ function turnPlan(g, me, opts) {
     if (w) { const b = fast('disengage'); if (b) steps.push({t: 'disengage', ...b}); move(w, 15); }
   }
   // 4. Close the distance: walk, and dash when a normal move would not arrive.
-  const n1 = near(), side = n1 && flankWay(state, key, foesOf(state, key).filter(k => !(some.length && dud(k, atk || {}))), atk, speed, diag);
+  const beside = near(), walk = aimed && atk && approach(state, key, aimed, rangeOf(atk.thrown ? {reach: atk.reach} : atk), speed, diag), told = !!walk && (!beside || beside.d > 5 || walk.ft <= speed);   // MD-59: to the one they were told to go for; not past somebody at their side when it is too far for this turn
+  const n1 = told ? {k: aimed, d: gap(here, state.pos[aimed])} : beside, side = n1 && flankWay(state, key, foesOf(state, key).filter(k => !told || k === aimed).filter(k => !(some.length && dud(k, atk || {}))), atk, speed, diag);
   if (side) move(side, speed);
   else if (n1 && atk && whyNot(g.map, here, state.pos[n1.k], atk)) {
     const p = approach(state, key, n1.k, rangeOf(atk.thrown ? {reach: atk.reach} : atk), speed, diag);

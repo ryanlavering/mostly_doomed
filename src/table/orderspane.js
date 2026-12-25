@@ -1,0 +1,47 @@
+/* MD-59: giving the party an order: the ⚑ chip on the map, and what a tap on a foe, a square or a way out offers. Only on the device that runs the bots; the rules are orders.js's. */
+import { listeners, mayTarget, orderWords, whoIsDeaf } from './orders.js';
+import { nearestWay } from './fleebot.js';
+import { waysFrom } from './journey.js';
+import { isSolo } from './party.js';
+import { nameOf } from './flight.js';
+import { host } from './host.js';
+import { loadLocal } from '../map/mappane.js';
+import { kindAt } from '../map/grid.js';
+import { wayDir, DIR_WORDS } from '../map/entries.js';
+
+const outside = g => !!(g.map.mood && g.map.mood.out), entries = t => (loadLocal(t) || {}).entries || [], fight = g => g.enc.phase === 'combat';
+/** Is there anybody to give an order to, and something to order? */
+export const mayOrder = (g, isDM) => !!(isDM && g.map && g.enc && !g.enc.defeat && !g.halt && ['combat', 'free'].includes(g.enc.phase) && !(g.flight && g.flight.st === 'gone') && listeners(g).length);
+export function order(t, g, d) { const pd = host(); return t.submit('g/order', { ...d, ...(d.k === 'off' || d.k === 'way' ? {} : { deaf: whoIsDeaf(g, k => pd && pd.heed ? pd.heed(k.slice(2)) : 1) }) }); }
+const cap = s => s[0].toUpperCase() + s.slice(1), leave = d => d.length > 1 ? `Take the way ${DIR_WORDS[d]}` : `Leave to the ${DIR_WORDS[d]}`;
+const spotOf = (t, g, dir) => { const e = entries(t).find(x => wayDir(g.map, x) === dir && kindAt(g.map, x.x, x.y) !== 'u'); return e ? { x: e.x, y: e.y } : {}; };
+/** The ways out the party knows of; on a map from elsewhere (built or loaded by hand), the ones it has seen. */
+const waysOut = (t, g) => { const l = waysFrom(t); return l.length ? l : [...new Set(entries(t).filter(e => kindAt(g.map, e.x, e.y) !== 'u').map(e => wayDir(g.map, e)))].map(dir => ({ dir, to: '' })); };
+/** What can be ordered now: [{v, label, d, group}]. */
+export function choicesNow(t, g) {
+  const o = g.orders || {}, l = [];
+  if (fight(g)) {
+    const run = g.flight && g.flight.st === 'flee'; if (o.will !== 'stand' && !(run && g.flight.out.length)) l.push({ v: 'stand', label: 'Stand and fight', d: { k: 'stand' } });
+    const at = !run && nearestWay(g, entries(t), outside(g)); if (at) l.push({ v: 'flee', label: 'Flee', d: { k: 'flee', ...at } });
+    if (!run) for (const k of g.enc.order) if (o.foe !== k && mayTarget(g, k)) l.push({ v: k, label: nameOf(g, k), d: { k: 'foe', key: k }, group: 'Target' });
+  } else if (isSolo(t, t.view())) for (const w of waysOut(t, g)) if (!(o.go && o.go.dir === w.dir)) l.push({ v: 'way:' + w.dir, label: leave(w.dir) + (w.to ? ` (${w.to})` : ''), d: { k: 'way', dir: w.dir, ...spotOf(t, g, w.dir) }, group: 'Go on' });
+  return l;
+}
+/** The chip: made once, like the view chip, so that an open list lives through the bots' moves. */
+export function orderChip($) {
+  let t = null, now = []; const word = $('span', {}), sel = $('select', { 'aria-label': 'Orders for the party', onchange: () => { const v = sel.value, g = t.view().game; sel.value = ''; if (v === 'off') return order(t, g, { k: 'off' }); const c = choicesNow(t, g).find(x => x.v === v); if (c) order(t, g, c.d); } });
+  const el = $('label', { class: 'hview hord', 'data-orderchip': '', title: 'What the party should do' }, $('span', { 'aria-hidden': 'true' }, '⚑'), word, sel);
+  el.show = (t1, g) => {
+    t = t1; now = choicesNow(t, g); const w = orderWords(g), sig = JSON.stringify([now.map(c => c.label), w, fight(g)]); if (sel.dataset.sig === sig) return; sel.dataset.sig = sig;
+    if (word.textContent !== (w || 'Orders')) word.textContent = w || 'Orders'; el.classList.toggle('on', !!w);
+    const opt = c => $('option', { value: c.v }, c.label), groups = [...new Set(now.map(c => c.group).filter(Boolean))];
+    sel.replaceChildren($('option', { value: '' }, w || 'Orders for the party'), ...(w ? [$('option', { value: 'off' }, 'Take the order back')] : []), ...now.filter(c => !c.group).map(opt), ...groups.map(n => $('optgroup', { label: n }, ...now.filter(c => c.group === n).map(opt))), ...(fight(g) ? [] : [$('option', { disabled: '', value: '-' }, 'Explore: tap a spot on the map')])); sel.value = '';
+  };
+  return el;
+}
+/** The buttons for a tapped square between fights: [{label, d}]: explore there, and leave when a way out is beside it. */
+export function spotOrders(t, g, c) {
+  const l = [{ label: 'Explore here', d: { k: 'pin', x: c.x, y: c.y } }]; if (!isSolo(t, t.view())) return l;
+  const m = g.map, near = entries(t).find(e => kindAt(m, e.x, e.y) !== 'u' && Math.max(Math.abs(e.x - c.x), Math.abs(e.y - c.y)) <= 1), edge = Math.min(c.x, c.y, m.w - 1 - c.x, m.h - 1 - c.y) <= 1 && outside(g) && kindAt(m, c.x, c.y) === 'o';
+  const dir = near ? wayDir(m, near) : edge ? wayDir(m, c) : ''; if (dir && waysOut(t, g).some(w => w.dir === dir)) l.push({ label: cap(leave(dir)), d: { k: 'way', dir, x: near ? near.x : c.x, y: near ? near.y : c.y } }); return l;
+}

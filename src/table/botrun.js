@@ -22,6 +22,7 @@ import { powerWhy, soakOf, boost, boostSave, formOn } from './powers.js';
 import { spellDie, spellsOn } from './boons.js';
 import { fleeing, voteOpen } from './flight.js';   // MD-53
 import { fleePlan } from './fleebot.js';
+import { planOf, lingers, heeds, pinPlan } from './orders.js';   // MD-59
 import { isChannel, doChannel, turnable, shares } from './channel.js';
 import { doShape } from './shape.js';
 import { openFeats, lookWhy, lookSkill } from './feats.js';
@@ -232,9 +233,9 @@ function* turnSteps(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, st
   { const h = !forced && helpless(g, key); if (h) { say(`${key[0] === 'c' ? ((entryOf(g, key) || [0, { card: {} }])[1].card || {}).name : key.slice(2)} is ${h} and can do nothing this turn.`, { k: 'talk', a: key, w: `is ${h} and can do nothing` }); t.submit('g/endturn', {}); return; } }   // PD-421
   const low = !forced && slowed(g, key) < 1000 && sheetProne(g, key), up = forced ? 0 : low ? halfSpeed(g, key) : standCost(g, key); if (up) { t.submit('g/stance', { key, act: 'stand' }); if (low) offSheet(pd, key); g = t.view().game; }   // back from 0 HP: on its feet first, for half its speed (PD-416)
   let me = meOf(g, key, pd); { const u = !forced && g.use && g.use[key]; if (u && u.came && u.tid === tidOf(g)) me = { ...me, speed: Math.max(0, me.speed - u.ft) }; } if (up) me = { ...me, speed: Math.max(0, me.speed - up) };
-  const flee = !forced && fleeing(g, key);
+  const flee = !forced && fleeing(g, key) && !lingers(g, key);
   if (!forced && !flee && me.potion && me.hp <= Math.ceil(me.maxHp * 0.4) && pd.drinkPotion) { const hpOf0 = () => { const c = ((pd.bag && pd.bag.characters) || []).find(y => y.id === key.slice(2)); return c && c.hp ? c.hp.cur ?? c.hp.max : 0; }, was = hpOf0(), r = pd.drinkPotion(key.slice(2)); if (r && r.ok) { t.submit('g/eact', { key, act: 'action' }); say(`${(g.cards && (entryOf(g, key) || [0, { card: {} }])[1].card.name) || key} drinks a healing potion.`, { k: 'heal', a: key, t: key, ...(hpOf0() > was ? { n: hpOf0() - was } : {}), w: 'potion' }); t.submit('g/endturn', {}); return; } }
-  const steps = forced || (flee && fleePlan(g, me, { cap: k => handsFor(g, k, pd).most })) || plan(g, me, { ...(flee ? { retreat: false } : {}), hp: hpFractions(g, pd), immune: (k, type) => shrugs.has(kindOf(k) + '|' + type) }), name = k => k[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {}).card || {}).name || '?' : k.slice(2);
+  const steps = forced || (flee && fleePlan(g, me, { cap: k => handsFor(g, k, pd).most })) || plan(g, me, { ...planOf(g, key), ...(flee ? { retreat: false } : {}), hp: hpFractions(g, pd), immune: (k, type) => shrugs.has(kindOf(k) + '|' + type) }), name = k => k[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {}).card || {}).name || '?' : k.slice(2);
   if (!forced && key[0] === 'c' && (marksOn(g, key).grappled || {}).dc && !steps.some(s => ['attack', 'heal', 'word', 'give'].includes(s.t))) {   // held, and nothing within reach: break free
     botCheck(t, { op: 'g/stance', base: { key, act: 'escape' }, key, r: rollEscape(pd.bag, key, rng) }, rng); t.submit('g/endturn', {}); return;
   }
@@ -338,7 +339,7 @@ function* turnSteps(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, st
       if (doPower(t, now, key, p, { on: s.target || key, n: lost, pd, isDM, rng, say })) continue;
       if (p.kind === 'again') {   // one more action: what is left of the turn is thought through again from here
         const at = t.view().game, use = (at.use || {})[key], went = use && use.tid === tidOf(at) ? use.ft || 0 : 0, base = meOf(at, key, pd);
-        steps.splice(i + 1, steps.length, ...plan(at, { ...base, speed: Math.max(0, base.speed - went) }, { hp: hpFractions(at, pd), retreat: false, immune: (k, type) => shrugs.has(kindOf(k) + '|' + type) }));
+        steps.splice(i + 1, steps.length, ...plan(at, { ...base, speed: Math.max(0, base.speed - went) }, { ...planOf(at, key), hp: hpFractions(at, pd), retreat: false, immune: (k, type) => shrugs.has(kindOf(k) + '|' + type) }));
       }
     } else if (s.t === 'endturn') t.submit('g/endturn', {});
   }
@@ -534,6 +535,18 @@ function heldLocks(g, state) {
   for (const at of Object.keys(picks)) { const xy = at.slice(at.lastIndexOf('|') + 1), [x, y] = xy.split(',').map(Number); if (lockAt(g, x, y) !== at || !g.map || g.map.cells[y * g.map.w + x] !== 'L') delete picks[at]; else if (picks[at] >= PICKS) held.add(xy); }
   return held;
 }
+/** MD-59: the pin the person dropped: who listens goes there, who does not looks about by themselves. The pin goes when somebody is there, or after as many rounds as a large map takes. True while it stands. */
+function toPin(t, g, pd, state, mine, now) {
+  const go = g.orders && g.orders.go; if (!go) { state.pin = null; return false; } if (go.k === 'way') return true;   // they are leaving (onward.js)
+  const id = `${go.x},${go.y}|${g.orders.at}`, s = state.pin && state.pin.id === id ? state.pin : (state.pin = { id, n: 0, next: 0, asked: {} }), keys = mine.filter(k => heeds(g, k, 'go'));
+  if (now < s.next || g.enc.queue.length || (g.dreq || []).length || (motionMode() === 'full' && busyMs(t) > 0)) return true;
+  const shut = heldLocks(g, state), meFor = k => meOf(g, k, pd), p = keys.length && s.n++ < 25 ? pinPlan(g, keys, meFor, go, shut) : { done: true }; s.next = now + 250 * waitK(g);
+  if (p.done) { state.quiet = now; state.stopped = false; t.submit('g/order', { k: 'off', what: 'go' }); return true; }
+  for (const x of p.steps) { if (!x.door) { t.submit('g/queue', { key: x.key, path: x.path }); continue; }
+    if (x.door.act === 'unlock') { const at = lockAt(g, x.door.x, x.door.y); state.picks[at] = (state.picks[at] || 0) + 1; } t.submit('g/dreq', { key: x.key, ...x.door }); }
+  const own = mine.filter(k => !keys.includes(k)); if (own.length) for (const x of sweepPlan(g, own, meFor, { shut })) if (x.path.length) t.submit('g/queue', { key: x.key, path: x.path });
+  return true;
+}
 /** Free movement: each bot-played character watches the party and queues a move when its private roll says it is time (see botfree.js); a party of only bots has no one to follow, so after a quiet moment one of them explores toward a reward or the unrevealed edge. A bot next to a reward takes it. */
 function tickFree(t, g, pd, state, opts) {
   const v = t.view(), isDM = v.me === (g.dm || v.host), free = state.free || (state.free = {}), rng = opts.rng || Math.random, now = Date.now();
@@ -544,6 +557,7 @@ function tickFree(t, g, pd, state, opts) {
   }
   if (waits(t)) return;   // PD-466: asked just now
   if (tendFallen(t, g, pd, state, mine, opts, now, rng, isDM)) return;   // MD-41: whoever is down first
+  if (toPin(t, g, pd, state, mine, now)) return;   // MD-59
   const sig = JSON.stringify([g.enc.queue.map(q => q.id), Object.entries(g.pos).map(([k, p]) => k + p.x + ',' + p.y)]);
   if (sig !== state.sig) { state.sig = sig; state.quiet = now; }
   const humans = Object.values(g.cards).some(c => !c.away && !c.bot);   // a person-played character (held by its player or by the DM's seat) is who the bots follow; bots never explore ahead of one (run 6 friction 001)

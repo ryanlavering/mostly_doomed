@@ -1,0 +1,84 @@
+// MD-59 (owner, 2026-12-24): orders to the party while bots play it: target this foe, stand, flee, explore over here, leave this way; by alignment some go their own way.
+import { test, expect } from './helpers/app.mjs';
+import { justMe, randomIntoParty, until, openSheet, closeSheet } from './helpers/table.mjs';
+import { game } from '../src/table/pd-game.js';
+import { encode, makeMap, setKind } from '../src/map/grid.js';
+import { heedOf } from '../src/rulesets/5e/nerve.js';
+import { heeds, lingers, orderWords, pinPlan, planOf, whoIsDeaf } from '../src/table/orders.js';
+import { plan } from '../src/table/bots.js';
+
+let n = 0; const red = (g, k, d, a = 'dm') => game.reduce(g, { k, d, a, s: ++n }, { host: 'dm', isActive: () => true });
+/** Three bots at x 5 to 7 and a person's Ann at x 4; foes as given; free movement, or a fight. */
+function table(foes = [], map = makeMap(24, 9)) {
+  let g = red({ ...game.init(), dm: 'dm' }, 'g/map', { enc: encode(map), label: 'T' });
+  g = { ...g, cards: Object.fromEntries('abcd'.split('').map((c, i) => [i ? 's' + c : 'ann', { ...(i ? { seat: true, bot: true } : {}), card: { cid: c, name: c.toUpperCase(), cls: 'Fighter', level: 1, hp: { cur: 10, max: 10 }, ac: 12, speed: 30, conds: [] } }])) };
+  'abcd'.split('').forEach((c, i) => { g = red(g, 'g/place', { key: 'c:' + c, x: 4 + i, y: 4 }); }); for (const [k, x, y] of foes) g = red(g, 'g/place', { key: 'm:' + k, x, y });
+  g = red(g, 'g/enc', {}); return foes.length ? red(g, 'g/init', { rolls: [...'abcd'].map((c, i) => ({ key: 'c:' + c, total: 30 - i })).concat(foes.map(([k], i) => ({ key: 'm:' + k, total: 5 - i }))) }) : g;
+}
+const log = g => (g.elog || []).map(x => x.text || x).join('\n'), order = (g, d, a) => red(g, 'g/order', d, a);
+const sword = { key: 'sword', label: 'Sword', reach: 5, range: 0 }, me = (key, o = {}) => ({ key, hp: 10, maxHp: 10, speed: 30, role: 'melee', attacks: [sword], powers: [], hands: [], ...o });
+
+test('@quick target: only the DM\'s device, only a foe in sight; it ends with the foe, and with the fight', () => {
+  const g = table([['Orc 1', 10, 4], ['Orc 2', 12, 7]]); expect(order(g, { k: 'foe', key: 'm:Orc 2' }, 'ann')).toBe(g); expect(order(g, { k: 'foe', key: 'm:Nobody' })).toBe(g); expect(order(g, { k: 'foe', key: 'c:a' })).toBe(g);
+  const o = order(g, { k: 'foe', key: 'm:Orc 2', deaf: ['c:c', 'c:a', 'm:Orc 1'] }); expect(o.orders.foe).toBe('m:Orc 2'); expect(o.orders.deaf.foe).toEqual(['c:c']); expect(log(o)).toContain('Order: all on Orc 2.'); expect(log(o)).toContain('C has other ideas.'); expect(orderWords(o)).toBe('Target Orc 2');
+  expect([heeds(o, 'c:b', 'foe'), heeds(o, 'c:c', 'foe')]).toEqual([true, false]); expect(red(o, 'g/down', { key: 'm:Orc 2' }).orders).toBe(null); expect(red(o, 'g/enc', { stop: true }).orders).toBe(null); expect(order(o, { k: 'off', what: 'foe' }).orders).toBe(null);
+  const dark = makeMap(24, 9); setKind(dark, 12, 7, 'u'); const h = table([['Orc 1', 10, 4], ['Orc 2', 12, 7]], dark); expect(order(h, { k: 'foe', key: 'm:Orc 2' })).toBe(h);   // never one the party cannot see
+});
+test('@quick a bot goes for the target past a nearer foe; not away from one at its side when it is out of reach; who does not listen hits the nearest', () => {
+  const at = (g, key) => { const s = plan(g, me(key), planOf(g, key)); return [(s.find(x => x.t === 'attack') || {}).target, (s.find(x => x.t === 'move') || { path: [] }).path.length]; };
+  let g = table([['Orc 1', 9, 4], ['Orc 2', 10, 6]]); expect(at(g, 'c:d')[0]).toBe('m:Orc 1'); g = order(g, { k: 'foe', key: 'm:Orc 2', deaf: ['c:c'] }); expect(at(g, 'c:d')[0]).toBe('m:Orc 2'); expect(at(g, 'c:c')[0]).toBe('m:Orc 1');
+  g = order(table([['Orc 1', 8, 4], ['Orc 2', 21, 4]]), { k: 'foe', key: 'm:Orc 2' }); expect(at(g, 'c:d')).toEqual(['m:Orc 1', 0]);
+});
+test('@quick stand: nobody breaks away, the vote is not asked, and a flight is called off; flee: at once, without a vote', () => {
+  let g = table([['Orc 1', 8, 4]]); const hurt = me('c:d', { hp: 1 }), kinds = g => plan(g, hurt, planOf(g, 'c:d')).map(s => s.t); expect(kinds(g)).toContain('disengage'); g = order(g, { k: 'stand' }); expect(kinds(g)).toContain('attack'); expect(kinds(g)).not.toContain('disengage');
+  for (const c of 'ab') g = red(g, 'g/down', { key: 'c:' + c }); expect(g.flight).toBe(null);
+  let f = table([['Orc 1', 12, 4]]); expect(order(f, { k: 'flee' })).toBe(f); f = order(f, { k: 'flee', x: 0, y: 4, dir: 'w', deaf: ['c:c'] }); expect(f.flight).toMatchObject({ st: 'flee', at: { x: 0, y: 4, dir: 'w' } }); expect(log(f)).toContain('Order: flee, to the west.');
+  expect([lingers(f, 'c:c'), lingers(f, 'c:b')]).toEqual([true, false]); expect(lingers({ ...f, enc: { ...f.enc, round: 2 } }, 'c:c')).toBe(false); expect(order(f, { k: 'stand' }).flight.st).toBe('stand');
+});
+test('@quick by alignment: the lawful always listen, the chaotic not always, and never does nobody', () => {
+  expect(['lg', 'ln', 'n', 'ng', 'cg', 'ce', ''].map(a => heedOf({ alignment: a }))).toEqual([1, 1, .9, .9, .67, .67, 1]);
+  const g = table(); expect(whoIsDeaf(g, () => 1, () => .99)).toEqual([]); expect(whoIsDeaf(g, k => k === 'c:c' ? .67 : 1, () => .8)).toEqual(['c:c']); expect(whoIsDeaf(g, () => 0, () => .5)).toEqual(['c:c', 'c:d']); expect(whoIsDeaf(red(g, 'g/allowset', { heed: 'all' }), () => 0, () => .5)).toEqual([]);
+});
+test('@quick a pin: only between fights, the search starts again; walked to in steps, through doors, and to the edge nearest an unseen spot', () => {
+  const m = makeMap(24, 9); for (let y = 0; y < 9; y++) setKind(m, 12, y, y === 4 ? 'D' : 's'); let g = table([], m); g = { ...g, enc: { ...g.enc, idle: 9 } }; g = order(g, { k: 'pin', x: 20, y: 4 }); expect(g.enc.idle).toBe(0); expect(g.orders.go).toEqual({ k: 'pin', x: 20, y: 4 }); expect(order(g, { k: 'pin', x: 24, y: 4 })).toBe(g);
+  const p = pinPlan(g, ['c:b', 'c:d'], () => ({ speed: 30 }), g.orders.go), d = p.steps.find(s => s.key === 'c:d'); expect(d.path.at(-1)).toMatchObject({ x: 11, y: 4 });
+  const by = { ...g, pos: { ...g.pos, 'c:d': { ...g.pos['c:d'], x: 11, y: 4 } } }; expect(pinPlan(by, ['c:d'], () => ({ speed: 30 }), g.orders.go).steps).toEqual([{ key: 'c:d', door: { x: 12, y: 4, act: 'open' } }]);
+  const there = { ...g, pos: { ...g.pos, 'c:d': { ...g.pos['c:d'], x: 19, y: 4 } } }; expect(pinPlan(there, ['c:d'], () => ({}), g.orders.go).done).toBe(true);
+  const dark = makeMap(24, 9); for (let y = 0; y < 9; y++) for (let x = 15; x < 24; x++) setKind(dark, x, y, 'u'); expect(pinPlan(table([], dark), ['c:d'], () => ({ speed: 30 }), { x: 22, y: 7 }).goal).toEqual({ x: 14, y: 7 });
+  const fight = table([['Orc 1', 12, 4]]); expect(order(fight, { k: 'pin', x: 2, y: 2 })).toBe(fight); expect(red(g, 'g/leave', {}).orders).toBe(null);
+});
+
+async function hall(app, page, w = 390, mode = 'auto') {
+  await page.setViewportSize({ width: w, height: 700 }); await app.open({ query: 'tablenet=loopback&seed=11' }); await justMe(page); await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
+  for (let i = 0; i < 3; i++) { await randomIntoParty(page); await until(page, k => Object.keys(window.__pdTable.view().game.cards).length === k, i + 1); }
+  await page.evaluate(() => { const t = window.__pdTable; t.submit('g/mode', { pace: 'faster' }); t.submit('g/allowset', { heed: 'all', feats: 'off' }); });
+  await openSheet(page, 'settings'); await page.locator('#tabledrawer [data-sheet="settings"] select[aria-label="Who decides"]').selectOption(mode); await closeSheet(page);
+  await page.evaluate(async () => { const { loadMapRecord } = await import('/src/map/mappane.js'), { encode } = await import('/src/map/grid.js'), t = window.__pdTable;
+    loadMapRecord(t, { enc: encode({ w: 20, h: 16, cells: Array(320).fill('o') }), unrevealed: [], secret: [], name: 'Old hall', entries: [{ x: 1, y: 8, name: 'In' }, { x: 18, y: 8, name: 'Out' }, { x: 9, y: 0, name: 'Up north' }] }); t.emit('state'); });
+  await until(page, () => !!window.__pdTable.view().game.map);
+  await page.evaluate(() => { const t = window.__pdTable; window.__told = ''; window.__near = {}; t.on('state', () => { const g = t.view().game; if (!g.map || g.map.label !== 'Old hall') return; window.__told += (g.elog || []).map(x => x.text || x).join('|'); for (const [k, p] of Object.entries(g.pos)) if (k[0] === 'c' && Math.abs(p.x - 15) <= 2 && Math.abs(p.y - 13) <= 2) window.__near[k] = 1; });
+    Object.values(t.view().game.cards).forEach((c, i) => t.submit('g/place', { key: 'c:' + c.card.cid, x: 2, y: 7 + i })); });
+}
+const chip = page => page.locator('#tabledrawer [data-orderchip]'), word = page => chip(page).locator('> span').nth(1), told = page => page.evaluate(() => window.__told);
+const tap = async (page, x, y) => { const b = await page.locator('#tabledrawer canvas[data-map]').boundingBox(); await page.mouse.click(b.x + (x + .5) * b.width / 20, b.y + (y + .5) * b.height / 16); };
+for (const w of [390, 320]) test(`Full auto at ${w} px: a tap on the map sends the party there`, async ({ app, page }) => {
+  test.setTimeout(90000); await hall(app, page, w); await page.evaluate(() => window.__pdTable.submit('g/enc', {})); await expect(chip(page)).toBeVisible(); const r = await chip(page).boundingBox(); expect(r.height).toBeGreaterThanOrEqual(44); expect(r.x + r.width).toBeLessThanOrEqual(w);
+  await expect(page.locator('#tabledrawer canvas[data-map]')).not.toHaveAttribute('data-fitting', ''); await tap(page, 15, 13); await page.locator('#tabledrawer .abtns').getByRole('button', { name: 'Explore here' }).click();
+  await expect(word(page)).toHaveText('Explore there'); await page.screenshot({ path: `test-results/shots/md59-pin-${w}.png` });
+  await expect.poll(() => page.evaluate(() => Object.keys(window.__near).length), { timeout: 20000 }).toBeGreaterThan(0); await expect(word(page)).toHaveText('Orders', { timeout: 10000 }); expect(await told(page)).toContain('Order: explore over there.');
+});
+test('Big moments: the way out is an order too, also with the question open whether to move on', async ({ app, page }) => {
+  test.setTimeout(90000); await hall(app, page, 390, 'big'); await page.evaluate(() => window.__pdTable.submit('g/enc', {})); await expect(page.locator('#tabledrawer [data-question] [data-decide="onward"]')).toBeVisible({ timeout: 40000 }); await chip(page).locator('select').selectOption('way:n'); await expect(word(page)).toHaveText('Leave north'); await page.screenshot({ path: 'test-results/shots/md59-way-390.png' });
+  await expect.poll(() => told(page), { timeout: 20000 }).toContain('The party moves on, to the north.'); expect(await told(page)).toContain('Order: leave to the north.'); expect(await told(page)).not.toContain('Nothing new here');
+  await expect.poll(() => page.evaluate(() => (window.__pdTable.view().game.map || {}).label || 'Old hall'), { timeout: 40000 }).not.toBe('Old hall'); await expect(word(page)).toHaveText('Orders', { timeout: 20000 });
+});
+test('Full auto in a fight: tap a foe, Target; the chip says so; Stand; Flee from the chip', async ({ app, page }) => {
+  test.setTimeout(90000); await hall(app, page);
+  await page.evaluate(() => { const t = window.__pdTable; window.__pd.bag.init = { round: 1, turn: 0, rows: ['Ogre 1', 'Ogre 2'].map(name => ({ name, total: 1, kind: 'npc', ac: 11, hp: { cur: 90, max: 90 } })) }; localStorage.setItem('md.table.automon', '0');
+    t.submit('g/mode', { pace: 'slow' }); t.submit('g/place', { key: 'm:Ogre 1', x: 12, y: 8 }); t.submit('g/place', { key: 'm:Ogre 2', x: 14, y: 12 }); t.submit('g/enc', {}); t.submit('g/init', { rolls: [...Object.keys(t.view().game.pos)].map((key, i) => ({ key, total: key[0] === 'c' ? 20 - i : 1 })) }); });
+  await expect(page.locator('#tabledrawer canvas[data-map]')).not.toHaveAttribute('data-fitting', ''); await tap(page, 14, 12); await page.locator('#tabledrawer .abtns').getByRole('button', { name: 'Target' }).click();
+  await expect(word(page)).toHaveText('Target Ogre 2'); await page.screenshot({ path: 'test-results/shots/md59-target-390.png' });
+  await chip(page).locator('select').selectOption('stand'); await expect(word(page)).toHaveText('Target Ogre 2, Stand');
+  await chip(page).locator('select').selectOption('flee'); await expect(word(page)).toHaveText('Flee'); expect(await page.evaluate(() => window.__pdTable.view().game.flight.st)).toBe('flee');
+  await expect.poll(() => told(page), { timeout: 60000 }).toContain('is out.');
+});
