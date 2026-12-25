@@ -29,6 +29,8 @@ import { autopilotOn } from '../table/encpane.js';
 import { tidOf, reactionSpent, isOut, captives, isLost, activeKey } from '../table/encounter.js';
 import { rulesetOfTable } from '../rulesets/table.js';
 import * as bgm from './bg.js';
+import { isGone } from '../table/dead.js';
+import { fightBox, roomy, cellFor, framing } from './frame.js';
 import { fleeing } from '../table/flight.js';   // MD-53
 import { dragOf, isAlly, plainName, foundAs } from '../table/npc.js';
 import { lettersFor } from '../table/initials.js';
@@ -405,7 +407,7 @@ if (typeof window !== 'undefined') { let w = innerWidth, h = innerHeight; window
 export function forgetLook() { st.hint = ''; st.sel = st.dest = st.aim = st.peek = st.from = st.to = st.thing = null; }
 export function mapNote(text, { quiet = false } = {}) { st.hint = String(text || ''); if (!quiet) { st.tapped = Date.now(); bring('.mapstatus', 'nearest'); } }   // quiet: what a bot or monster did on its own must not move the page under the reader (PD-433)   // the note sits right under the board: scroll just far enough to show it (run 14 P2)
 const scrollKeyOf = m => m ? m.w + 'x' + m.h + '|' + (m.label || '') + '|' + st.roomKey : '';
-function newBoard(m) { const key = scrollKeyOf(m); if (st.scrollKey !== key) { st.scrollKey = key; st.scroll = { l: 0, t: 0 }; st.sliding = 0; st.movedAt = ''; st.thing = null; st.cell = NORMAL; st.autoFit = true; st.ownZoom = false; return true; } return false; }   // PD-348.17: another map opens whole. Asked before the board is drawn: asked after it, the fit waited for a second redraw, and on a quiet player's phone none came (PD-339)
+function newBoard(m) { const key = scrollKeyOf(m); if (st.scrollKey !== key) { st.scrollKey = key; st.scroll = { l: 0, t: 0 }; st.sliding = 0; st.movedAt = ''; st.thing = null; st.cell = NORMAL; st.autoFit = true; st.ownZoom = false; st.base = 0; st.framed = false; st.framedAt = ''; return true; } return false; }   // PD-348.17: another map opens whole. Asked before the board is drawn: asked after it, the fit waited for a second redraw, and on a quiet player's phone none came (PD-339)
 /* PD-460: one scroller and one canvas for as long as the page lives: a redraw draws into them, so a touch or a pinch survives it. The map sits in the middle while it is smaller than its room. */
 function scroller(cv, m, redo) {
   let d = st.sc;
@@ -427,13 +429,33 @@ function scroller(cv, m, redo) {
 }
 /** PD-461: the person moved the map: it stays where they put it until the next turn. */
 function personMoved() { st.sliding = 0; if (st.g) st.movedAt = tidOf(st.g); }
+/** MD-83: the map to `cell` px a square with (x, y) in the middle, in one smooth move. */
+function glideTo(d, cv, cell, x, y) {
+  const was = cv.getBoundingClientRect(), W = d.clientWidth, H = d.clientHeight, still = matchMedia('(prefers-reduced-motion: reduce)').matches, hold = (v, max) => Math.round(Math.max(0, Math.min(max, v)));
+  const to = { l: hold(x * cell - W / 2, cv.dataset.w * cell - W), t: hold(y * cell - H / 2, cv.dataset.h * cell - H) }, same = cell === st.cell; st.scroll = st.slideTo = to;
+  if (same) { st.sliding = still ? 0 : Date.now() + 700; d.scrollTo({ left: to.l, top: to.t, behavior: still ? 'auto' : 'smooth' }); return; }
+  st.cell = cell; if (!still) { st.zooming = Date.now() + 450; st.sliding = st.zooming; } st.redo(); d.scrollLeft = to.l; d.scrollTop = to.t; if (still) return;
+  const now = cv.getBoundingClientRect(), a = cv.animate([{ transformOrigin: '0 0', transform: `translate(${was.left - now.left}px, ${was.top - now.top}px) scale(${was.width / now.width})` }, { transformOrigin: '0 0', transform: 'none' }], { duration: 400, easing: 'ease-in-out' });
+  a.finished.catch(() => {}).then(() => { st.zooming = 0; if (!st.autoFit) delete cv.dataset.fitting; });
+}
+/** MD-83: in a fight the map comes as close as it can with everybody involved in view, and goes back when they spread out or the fight ends. Not over a zoom of the person's own. True: the map is where it should be. `mine`: the token this person is to move. */
+function frame(g, d, cv, shown, key, mine) {
+  if (st.ownZoom || st.autoFit || !st.base || !st.redo) return false; const e = g.enc, p = g.pos[key], back = () => { st.framed = false; st.framedAt = tidOf(g); glideTo(d, cv, st.base, p.x + .5, p.y + .5); return true; };
+  if (e.phase !== 'combat') return st.framed ? back() : false;
+  const box = fightBox(shown.filter(([k]) => !isLost(e, k)).map(([k]) => [k, g.pos[k]]).filter(([, q]) => q), e.order, { out: k => isGone(g, k) || !!(e.down || {})[k], mine, also: fleeing(g, 'c') ? g.flight.at : null }); if (!box) return st.framed ? back() : false;
+  const w = +cv.dataset.w, h = +cv.dataset.h, b = roomy(box, w, h), C = st.cell, l = d.scrollLeft - cv.offsetLeft, u = d.scrollTop - cv.offsetTop, seen = Math.max(0, box.x0) * C >= l - 1 && Math.max(0, box.y0) * C >= u - 1 && Math.min(w, box.x1) * C <= l + d.clientWidth + 1 && Math.min(h, box.y1) * C <= u + d.clientHeight + 1;
+  const want = cellFor(b, d.clientWidth, d.clientHeight), does = framing({ want, cell: C, base: st.base, seen, framed: st.framed, fresh: st.framedAt !== tidOf(g) });
+  if (does === 'out') return back(); if (does !== 'move') return does === 'stay';
+  st.framed = true; st.framedAt = tidOf(g); glideTo(d, cv, want, (b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2); return true;
+}
 /** PD-461: while this person watches a fight, a map that is zoomed in slides to whoever is up. Never to a creature they cannot see, never under a finger or while something is aimed at. */
 function follow(t, g, me, isDM, shown) {
   const e = g.enc; if (!e || !['combat', 'free'].includes(e.phase) || e.defeat || g.halt) return;
   const walk = e.phase === 'free', key = walk ? middle(g, me, shown) : activeKey(g), tid = tidOf(g);
-  if (!key || isLost(e, key) || !shown.some(([k]) => k === key) || (!walk && plays(g, key, me, { isDM, autoMon: autopilotOn(g) }) === 'me')) return;
+  if (!key || isLost(e, key) || !shown.some(([k]) => k === key)) return; const own = !walk && plays(g, key, me, { isDM, autoMon: autopilotOn(g) }) === 'me';
   requestAnimationFrame(() => requestAnimationFrame(() => {
-    const d = st.sc, cv = st.cv, p = g.pos[key]; if (!d || !cv || !d.isConnected || !p || st.movedAt === tid || st.touching || st.painting || st.aim || st.sel || st.dest || st.peek || st.thing) return;
+    const d = st.sc, cv = st.cv, p = g.pos[key]; if (!d || !cv || !d.isConnected || !p || st.movedAt === tid || st.touching || st.painting || st.aim || st.sel || st.dest || st.peek || st.thing || st.zooming > Date.now()) return;
+    if (frame(g, d, cv, shown, key, own ? key : '') || own) return;
     if (d.scrollWidth <= d.clientWidth + 1 && d.scrollHeight <= d.clientHeight + 1) return;
     const C = cv.getBoundingClientRect().width / +cv.dataset.w, half = (p.sz || 1) / 2, x = (p.x + half) * C + cv.offsetLeft, y = (p.y + half) * C + cv.offsetTop;
     const off = (at, from, size) => at < from + size * .2 || at > from + size * .8, from = st.slideTo && st.sliding > Date.now() ? st.slideTo : { l: d.scrollLeft, t: d.scrollTop };
@@ -549,7 +571,7 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = null })
   if (!m && isDM && st.withheld > 0) tools.push($('p', { class: 'muted', 'data-withheld': st.withheld }, `${st.withheld} monster row${st.withheld > 1 ? 's' : ''} in the tracker ${st.withheld > 1 ? 'are' : 'is'} private. Tick the box above to show monsters in the players' initiative.`));
   if (!m) return st.card = { board: null, tools: [...tools, isDM && st.hint ? $('p', { role: 'status' }, st.hint) : '', $('p', { class: 'muted' }, isDM ? 'It stays on this device until you tap Done; players see only what you reveal.' : 'The DM has not shared a map yet.')] };
   if (newBoard(m) && E) st.scroll = null; const C = st.cell, cv = st.cv || (st.cv = $('canvas', { 'aria-label': 'Map', 'data-map': '1' }));
-  if (cv.width !== m.w * C || cv.height !== m.h * C) { cv.width = m.w * C; cv.height = m.h * C; } cv.dataset.w = m.w; cv.dataset.h = m.h; if (st.autoFit && !E) cv.dataset.fitting = ''; else delete cv.dataset.fitting;
+  if (cv.width !== m.w * C || cv.height !== m.h * C) { cv.width = m.w * C; cv.height = m.h * C; } cv.dataset.w = m.w; cv.dataset.h = m.h; if ((st.autoFit || st.zooming > Date.now()) && !E) cv.dataset.fitting = ''; else delete cv.dataset.fitting;
   cv.style.cssText = `touch-action:${E && isPaint(st.tool) ? 'none' : 'pan-x pan-y'};max-width:none;background:#000;border-radius:8px`;
   if (st.wired) st.wired.abort(); const { signal } = (st.wired = new AbortController());
   const staged = isDM ? Object.entries(m.staged || {}) : [], tokens = Object.entries(g.pos).filter(([k, p]) => isDM || of(k, eyes) || seen(g.map, p)).sort(([a], [b]) => !!(g.carry || {})[a] - !!(g.carry || {})[b]);   // players do not see tokens standing in unknown fog
@@ -865,8 +887,8 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = null })
   const step = c => c > 24 ? 8 : 4;   // below 24 px a cell is small, so the steps get finer
   const fit = (most = MAXC, min = MINC) => { const d = document.querySelector('#tabledrawer .mapscroll'); if (!d || !d.clientWidth || !d.clientHeight) return false; const mh = d.clientHeight, c = Math.max(min, Math.min(most, Math.floor(Math.min(d.clientWidth / m.w, mh / m.h))));
     if (c === st.cell && most !== MAXC) return true; st.cell = c; st.scroll = { l: 0, t: 0 }; redo(); return true; };
-  if (st.autoFit) requestAnimationFrame(() => { if (st.autoFit && !st.painting && !st.touching && fit(document.body.classList.contains('tablepage') && innerWidth >= 900 ? MAXC : NORMAL, least())) { st.autoFit = false; delete cv.dataset.fitting; } });   // a small map is not blown up; Fit does that
-  const zoom = $('div', { class: 'row' }, $('button', { class: 'small', onclick: () => { personMoved(); st.autoFit = false; st.ownZoom = true; st.cell = Math.max(MINC, st.cell - step(st.cell)); redo(); } }, 'Zoom −'), $('button', { class: 'small', onclick: () => { personMoved(); st.autoFit = false; st.ownZoom = true; st.cell = Math.min(MAXC, st.cell + step(st.cell)); redo(); } }, 'Zoom +'), $('button', { class: 'small', title: 'Zoom so the whole map is in view', onclick: () => { st.ownZoom = false; fit(); } }, 'Fit'), (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches) ? null : $('button', { class: 'small' + (describing() ? ' primary' : ''), 'aria-pressed': describing() ? 'true' : 'false', title: 'Tap squares to read what is on them; tap again to go back to moving', onclick: () => { setDescribing(!describing()); if (describing()) homeSheets(); redo(); } }, describing() ? 'Describing: tap a square' : 'Describe'));
+  if (st.autoFit) requestAnimationFrame(() => { if (st.autoFit && !st.painting && !st.touching && fit(document.body.classList.contains('tablepage') && innerWidth >= 900 ? MAXC : NORMAL, least())) { st.autoFit = false; st.base = st.cell; st.framed = false; st.framedAt = ''; delete cv.dataset.fitting; } });   // a small map is not blown up; Fit does that
+  const zoom = $('div', { class: 'row' }, $('button', { class: 'small', onclick: () => { personMoved(); st.autoFit = false; st.ownZoom = true; st.cell = Math.max(MINC, st.cell - step(st.cell)); redo(); } }, 'Zoom −'), $('button', { class: 'small', onclick: () => { personMoved(); st.autoFit = false; st.ownZoom = true; st.cell = Math.min(MAXC, st.cell + step(st.cell)); redo(); } }, 'Zoom +'), $('button', { class: 'small', title: 'Zoom so the whole map is in view', onclick: () => { personMoved(); st.ownZoom = false; st.framed = false; fit(); st.base = st.cell; } }, 'Fit'), (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches) ? null : $('button', { class: 'small' + (describing() ? ' primary' : ''), 'aria-pressed': describing() ? 'true' : 'false', title: 'Tap squares to read what is on them; tap again to go back to moving', onclick: () => { setDescribing(!describing()); if (describing()) homeSheets(); redo(); } }, describing() ? 'Describing: tap a square' : 'Describe'));
   const legend = () => { const hd = haloData(); const used = [...new Set([...hd.per.values()].flat().map(l => l.toLowerCase()))].map(n => [[...hd.per.values()].flat().find(l => l.toLowerCase() === n), hd.cmap.get(n)]);
     return used.length ? $('div', { class: 'row muted', 'aria-label': 'Condition colours' }, ...used.map(([n, c]) => $('span', { style: 'display:inline-flex;align-items:center;gap:4px;font-size:.85rem' }, $('span', { style: `width:12px;height:12px;border-radius:50%;background:${c};border:1px solid #fff8;display:inline-block` }), n))) : ''; };
   /* the status sits right UNDER the board, so a line that comes or goes never moves the squares under the finger; above it, that took a reserved empty band of 150 px on every phone (P25-1 a) */
