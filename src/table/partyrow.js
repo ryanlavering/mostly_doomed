@@ -80,7 +80,7 @@ export function memberCard({ table: t, g, me, isDM, $, key, aim }) {
 function sheetCard(t, g, m, { me, isDM, conds }) {
   const c = m.c, cid = c.card.cid, held = (c.seat ? isDM : m.uid === me) && !!(((host() || {}).bag || {}).characters || []).find(x => x.id === cid);
   const tags = [c.bot ? 'A bot plays' : m.uid === me && !c.seat ? 'You' : null].filter(Boolean), color = g.cards[m.uid].token && g.cards[m.uid].token.color;
-  const opts = { conds, color, tags, open: held ? () => openSheetFor(cid) : undefined, actions: held ? [{ label: 'Open sheet', onclick: () => openSheetFor(cid) }] : [] };
+  const opts = { conds, color, tags, act: held ? view => openSheetFor(cid, view) : undefined, open: held ? () => openSheetFor(cid) : undefined, actions: held ? [{ label: 'Open sheet', onclick: () => openSheetFor(cid) }] : [] };
   const node = held ? host().memberCard(cid, opts) : host().publicMemberCard(c.card, opts);
   if (held) node.querySelector('.chc-acts button').dataset.sheet = cid;
   return node;

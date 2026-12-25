@@ -2,10 +2,10 @@
 import { host } from './host.js';
 import { leftFor } from './fold.js';
 
-export function openSheetFor(cid) {
+export function openSheetFor(cid, view) {
   const pd = host(); if (!pd || typeof pd.showSheet !== 'function') return false;
   if (matchMedia('(max-width:840px)').matches) { const x = document.querySelector('#tabledrawer [aria-label="Close the table"]'); if (x) { x.click(); leftFor('', () => import('./tablepane.js').then(m => m.toggleTable(true))); } }   // the pane covers a phone's whole screen; PD-467: a way back
-  return pd.showSheet(cid);
+  return pd.showSheet(cid, view);
 }
 export function sheetName($, cid, text) {
   const held = (((host() || {}).bag || {}).characters || []).some(c => c.id === cid);
