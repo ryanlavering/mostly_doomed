@@ -17,7 +17,7 @@ npm run serve        # or: python3 -m http.server 8123
 
 A phone on the same network needs your computer's LAN address; the game asks for it when you start a table from `localhost`.
 
-`?seed=N` makes the game's rolls reproducible. `?libs=local` takes the lettering from `vendor/` instead of Google Fonts.
+`?seed=N` makes the game's rolls reproducible.
 
 ## Characters from Pretty Dice
 

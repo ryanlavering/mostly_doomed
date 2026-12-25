@@ -1,7 +1,7 @@
 ---
 id: MD-23
 title: 'Gentler DM setup: what you really need to start'
-status: Needs Review
+status: Done
 assignee: []
 created_date: '2026-12-24T07:00:00Z'
 updated_date: '2026-12-25T14:16:00Z'

@@ -35,9 +35,8 @@ function makePanel(){
   return panel;
 }
 
-/* the old-style lettering: from Google's copy, else the one in vendor/ (offline, or ?libs=local) */
-function fonts(){ const add=href=>{ const l=document.createElement('link'); l.rel='stylesheet'; l.href=href; document.head.append(l); return l; }, local=()=>add('vendor/fonts/grenze.css');
-  if(new URLSearchParams(location.search).get('libs')==='local') return local(); add('https://fonts.googleapis.com/css2?family=Grenze+Gotisch:wght@600&display=swap').onerror=local; }
+/* the old-style lettering: our own copy in vendor/, so that opening the page tells nobody else about it (MD-22) */
+function fonts(){ const l=document.createElement('link'); l.rel='stylesheet'; l.href='vendor/fonts/grenze.css'; document.head.append(l); }
 
 if(!stale()){
   document.title=GAME_NAME;

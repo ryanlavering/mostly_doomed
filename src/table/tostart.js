@@ -16,7 +16,8 @@ export function toStart({ g, members = [], isDM = false, solo = false, canRoll =
     { id: 'map', title: 'A map', text: g.map ? g.map.label || 'Ready' : 'Optional, but it helps', ok: !!g.map, act: !g.map && canRoll ? { id: 'roll', label: 'Roll a scene' } : null },
   ];
   const need = rows.slice(0, 3), done = need.filter(r => r.ok).length, first = rows.find(r => !r.ok);   // the map never holds anything up: it is not counted
-  return { rows, done, of: need.length, ready: done === need.length, next: first ? first.id : '' };
+  const ready = done === need.length, stands = Object.keys(g.pos || {}).some(k => k[0] === 'c');   // on a map the start waits for a character standing there
+  return { rows, done, of: need.length, ready, say: !ready ? '' : !party.length ? 'Now the players pick their characters.' : g.map && !stands ? 'Now put the characters on the map.' : 'That is all. You can start.', next: first ? first.id : '' };
 }
 
 /** What a player sees in place of an empty map before the first scene, or null. */

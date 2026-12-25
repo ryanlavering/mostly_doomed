@@ -24,7 +24,7 @@ export function startCard({ t, s, $, folds = false, acts = {} }) {
     $('span', { class: 'tw' }, $('b', {}, r.title), $('span', {}, r.text)),
     r.act && acts[r.act.id] ? $('button', { type: 'button', class: r.id === s.next ? 'primary' : '', 'data-needact': r.act.id, onclick: acts[r.act.id] }, r.act.label) : null);
   return $('div', { class: 'card tostart', 'data-tostart-card': '' }, $('h2', {}, 'To start you need'), $('ul', {}, ...s.rows.map(row)),
-    s.ready ? $('p', { class: 'allset' }, 'That is all. You can start.') : null,
+    s.ready ? $('p', { class: 'allset' }, s.say) : null,
     $('div', { class: 'tfoot' }, $('button', { type: 'button', 'data-fold': '', 'aria-expanded': 'true', onclick: () => set(t, FOLD, '1') }, 'Fold'), $('button', { type: 'button', 'data-putaway': '', onclick: () => set(t, AWAY, '1') }, 'Put away')));
 }
 

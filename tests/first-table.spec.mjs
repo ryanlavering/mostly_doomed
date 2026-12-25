@@ -23,6 +23,10 @@ test('@quick to start: four rows ticked from the table, three of which count; th
   const all = ask(base({ map: { label: 'Old mill' } }), { members: [me, ben] });
   expect(all.rows[3]).toMatchObject({ ok: true, text: 'Old mill', act: null }); expect([all.done, all.next]).toEqual([3, '']);
   expect(ask(base(), { canRoll: false }).rows[3].act).toBe(null);
+  // "You can start" only when Start would work: somebody plays somebody, and on a map one of them stands there
+  const party = { cards: { x: card('Thorn') } }, map = { label: 'Old mill' };
+  expect([empty, joined, one, ask(base({ ...party, map, pos: {} })), ask(base({ ...party, map, pos: { 'c:thorn': { x: 1, y: 1 } } }))].map(x => x.say))
+    .toEqual(['', 'Now the players pick their characters.', 'That is all. You can start.', 'Now put the characters on the map.', 'That is all. You can start.']);
 });
 
 test('@quick no card for Just me, for a player, or once a scene was started', () => {
@@ -39,11 +43,11 @@ test('@quick a player is told what they need: a character, then the DM', () => {
 
 test('@quick what is said about connections is plain, and still true of the vendored library', () => {
   for (const s of [CONN_LINE, CONN_MORE, ...CONN_POINTS]) expect(s).not.toMatch(/\b(STUN|TURN|relays?|peers?|WebRTC|Nostr)\b/i);
-  const v = fs.readFileSync(new URL('../lib/game_table/vendor/table-vendor.js', import.meta.url), 'utf8'), said = CONN_POINTS.join(' ');
+  const v = fs.fs.readFileSync(new URL('../lib/game_table/vendor/table-vendor.js', import.meta.url), 'utf8'), said = CONN_POINTS.join(' ');
   // the only address servers it uses are Google's and Cloudflare's, and it has no server that passes the game on: if either changes, so must the words
   expect(v).toContain('.l.google.com:19302'); expect(v).toContain('stun.cloudflare.com'); expect(said).toContain('Google and Cloudflare');
   expect(v).not.toMatch(/["'`]turns?:[a-z0-9.-]+\.[a-z]/i);
-  expect(fs.readFileSync(new URL('../lib/game_table/src/net.js', import.meta.url), 'utf8')).toContain('joinRoom({appId, password}, roomId)');   // the library's own meeting points, and a password on every room
+  expect(fs.fs.readFileSync(new URL('../lib/game_table/src/net.js', import.meta.url), 'utf8')).toContain('joinRoom({appId, password}, roomId)');   // the library's own meeting points, and a password on every room
 });
 
 const PLAY = '/index.html?tablenet=loopback&libs=local';
@@ -125,4 +129,9 @@ test('Join a game says what others can see, on the same screen', async ({ app, p
   const say = page.locator('.modal [data-connsay]'); await expect(say.locator('p')).toHaveText(CONN_LINE);
   await say.locator('summary').click(); await expect(say.locator('li')).toHaveText(CONN_POINTS); await shots(page, 'join', '.modal [data-connsay]');
   await page.locator('.modal').getByRole('button', { name: 'Cancel' }).click(); await expect(page.locator('.modal')).toHaveCount(0);
+});
+
+test('@quick the page asks no other site for anything before a table is opened: the lettering is our own copy', () => {
+  for (const f of ['index.html', 'src/game/boot.js', 'src/game/look.css', 'src/game/flow.css', 'src/app.css']) expect(fs.readFileSync(f, 'utf8'), f).not.toMatch(/(href|src|url|import)\W{0,4}["'(]https?:/);
+  expect(fs.readFileSync('src/game/boot.js', 'utf8')).not.toContain('googleapis'); expect(fs.readFileSync('vendor/fonts/grenze.css', 'utf8')).not.toContain('http');
 });
