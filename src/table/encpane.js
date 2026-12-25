@@ -18,6 +18,7 @@ import { healNow, rollDice, entryOf } from './botrun.js';
 import { askCheck } from './triespane.js';
 import { askFirst, offWhy } from './allowpane.js';
 import { toughNow, toughBelow, toughMode } from './tough.js';
+import { hurtable } from './canhurt.js';
 import { folkFor } from '../map/traders.js';
 import { bossNow, bossLaid, tickBoss } from './boss.js';
 import { storyScene, villainLaid, clueCarried, thanksAt } from './story.js';   // MD-33
@@ -85,7 +86,8 @@ export function populate(t, g, pd, rng = Math.random, scene = null, moved = fals
   const real = realMap(t), map = real && real.w === g.map.w && real.h === g.map.h ? real : g.map;   // the published map hides rock and floor alike under the fog: rewards and monsters landed in rock (run 11 friction 035)
   const start = fits(map, mid.x, mid.y, 1) ? mid : (({ x, y }) => ({ x, y }))(g.pos[party[0]]);   // the middle of a party spread round a corner can be a wall
   { const rows0 = (pd.bag.init && pd.bag.init.rows) || []; if (gone.length && pd.bag.init) pd.bag.init.rows = rows0.filter(r => !gone.some(n => r.name === n)); }
-  const rolled = pd.monsterPool().filter(m => m.random !== false);   // MD-27: one's own may be kept out of random scenes
+  const can = hurtable(pd, Object.values(g.cards).filter(c => !c.away).map(c => c.card.cid));   // MD-74
+  const rolled = pd.monsterPool().filter(m => m.random !== false && can(m));   // MD-27: one's own may be kept out of random scenes
   const taken = Object.values(g.pos), top = Math.max(...lv) + 1, near = n => poolFor(rolled, entryFor('place', scene).id, m => xpOf(m.cr) >= 25 && crNum(m.cr) <= n), full = Object.values(g.cards).filter(c => !c.away && c.card.hp).map(c => c.card.hp.max);
   const stop = scene && !moved && entryFor('trouble', scene).id === 'welcome';   // MD-32: a stop: people, some of them traders, and nobody to fight
   if (stop) {
