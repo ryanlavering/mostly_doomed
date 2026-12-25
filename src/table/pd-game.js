@@ -74,6 +74,8 @@ function dropAlso(g, a, cid) {
   const {[id]: _e, ...cards} = g.cards, {[key]: _p, ...pos} = g.pos, not = x => x.key !== key;
   return {...g, cards, pos, dreq: g.dreq.filter(not), fx: g.fx.filter(not), ...(g.enc ? {enc: {...g.enc, queue: g.enc.queue.filter(not)}} : {})};
 }
+/** The ops that the rule set's check, turn and down decide: at a table of rules this version does not know they change nothing (rule 4 of docs/design/rule-sets.md). */
+export const RULE_OPS = new Set(['g/tpl', 'g/tplsave', 'g/checkres', 'g/tryroll', 'g/eact', 'g/act', 'g/hand', 'g/stance', 'g/ready', 'g/move', 'g/react', 'g/endturn', 'g/down', 'g/dsave', 'g/dfail', 'g/stabilize', 'g/revive', 'g/npc', 'g/capt', 'g/tend']);
 /** Only characters of the table's rule set can join it. */
 const ofRules = (g, card) => (card.rules || DEFAULT_RULES) === (g.rules || DEFAULT_RULES);
 export const game = {
@@ -98,6 +100,7 @@ export const game = {
     if (pz !== undefined) return pz;
     const us = reduceUnstep(g, op, ctx, {dm: g.dm || ctx.host});   // PD-464
     if (us !== undefined) return us;
+    if (RULE_OPS.has(op.k) && !rulesetOfTable(g).known) return g;
     if (cannot(g, op)) return g;   // P19-1: paralyzed, stunned, ...: no action, reaction or movement
     const ck = reduceClock(g, op, ctx, {dm: g.dm || ctx.host}); if (ck !== undefined) return ck;
     const wd = reduceWorld(g, op, ctx, {dm: g.dm || ctx.host}); if (wd !== undefined) return wd;
