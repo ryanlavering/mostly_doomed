@@ -10,6 +10,7 @@ import { makeHalf } from './half.js';
 import { openMonsters } from './monsterbox.js';
 import { openStories } from './storybox.js';
 import { BAG_KEY, sharedParts, applyShared, watchStore } from '../bagsync.js';
+import { makeRoom } from '../table/makeroom.js';
 import { emptyBag, slug, uniqueId, uniqueName } from '../bagcore.js';
 import { showNote } from '../undotoast.js';
 import { before, change, takeBack } from './rollundo.js';
@@ -37,7 +38,8 @@ export function createHost({ panel, listView=null, sheetTop=null }){
   { const id=read(SELECTED_KEY)||bag.active.character; if(id&&bag.characters.some(c=>c.id===id)) bag.active.character=id; else delete bag.active.character; }
   const save=()=>{ const now=stored(); if(!now){ showNote('The saved characters cannot be read, so nothing was saved.'); return; }
     const out={...now,characters:bag.characters,log:bag.log,maps:bag.maps,init:bag.init,itemLibrary:bag.itemLibrary};
-    if(!write(BAG_KEY,JSON.stringify(out))){ showNote('This device could not save: its storage is full or blocked.'); return; } };
+    const text=JSON.stringify(out); let ok=write(BAG_KEY,text); while(!ok&&makeRoom()) ok=write(BAG_KEY,text);   // MD-21
+    if(!ok){ showNote('This device could not save: its storage is full or blocked.'); return; } };
 
   const {parseNotation,fmtNotation,quickRoll}=plainNotation();
   let chars=null;

@@ -5,13 +5,21 @@ import { rawLocal, putRawLocal } from '../map/mappane.js';
 import { nameOf } from './now.js';
 import { host } from './host.js';
 import { undoLoot } from './loot.js';
+import { makeRoom } from './makeroom.js';
 
 const RULES = ['md.table.los', 'md.table.automon', 'md.table.showmon'];
 const room = t => (t.meta && t.meta.roomId) || 'x';
 const skey = t => 'md.table.snap.' + room(t);
 
 export function loadStore(t) { try { const j = JSON.parse(localStorage.getItem(skey(t))); if (j && typeof j === 'object') return { initial: j.initial || null, final: j.final || null, snaps: Array.isArray(j.snaps) ? j.snaps : [] }; } catch {} return { initial: null, final: null, snaps: [] }; }
-function saveStore(t, s) { try { localStorage.setItem(skey(t), JSON.stringify(s)); return true; } catch { return false; } }
+function saveStore(t, s) {
+  for (;;) {
+    try { localStorage.setItem(skey(t), JSON.stringify(s)); return true; } catch {
+      const i = s.snaps.findIndex(x => x.auto);   // MD-21: full: the oldest automatic one goes first, from what is being written too
+      if (i >= 0) s = { ...s, snaps: s.snaps.filter((_, k) => k !== i) }; else if (!makeRoom()) return false;
+    }
+  }
+}
 export const clearStore = t => { try { localStorage.removeItem(skey(t)); } catch {} };
 
 /** Capture the whole table now (public layer, the party's HP, the DM-local map record, the tracker, the local rules) and keep it. Returns the snapshot. */

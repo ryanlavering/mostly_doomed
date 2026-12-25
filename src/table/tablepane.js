@@ -45,6 +45,7 @@ import { damageRow } from './spellpane.js';
 import { renderVote, renderAsk } from './votepane.js';
 import { renderFlight, tickFlight } from './flightpane.js';   // MD-53
 import { stripNote } from './nowpane.js';
+import { makeRoom } from './makeroom.js';
 import { LOG_CSS } from './logview.js';
 import { drawHome, dropHome, HOME_CSS } from './home.js';
 import { tickDecide, waits, decides, renderDecide, asksAward, decideBox, manual, playsItself, speakUp } from './decide.js';
@@ -325,7 +326,7 @@ function renderGame({ table: t, view, $ }) {
 
 function wireWhispers(table) {
   table.game.leaveHandoff = (tb, to) => { if (tb.whisper(to, { t: 'offer', map: exportLocal(tb), world: exportWorld(tb), story: exportStory(tb), sheets: packSheets(tb, tb.view().game, pd()), monsters: monstersInUse(), init: (pd().bag.init) || { rows: [], turn: 0, round: 1 } })) { inbox.pendingTo = to; inbox.leaveAfter = to; tb.emit('state'); } else throw new Error('they are not reachable'); };   // the Leave flow's automatic hand-over (PD-348): the same offer as More > This device, and the DM leaves on the ack
-  table.on('refused', ({ k }) => { const v = table.view(), g = v.game; if (g && g.halt && v.me !== (g.dm || v.host) && HELD_OPS.has(k)) stripNote(table, PAUSED); });   // P17-2: nothing done while paused is dropped without a word
+  table.on('refused', ({ k, late }) => { const v = table.view(), g = v.game; if (late) stripNote(table, 'Some of what you did while away came too late, and was left out.'); else if (g && g.halt && v.me !== (g.dm || v.host) && HELD_OPS.has(k)) stripNote(table, PAUSED); });   // P17-2: nothing done while paused is dropped without a word
   table.on('whisper', (from, d) => {
     if (!d || typeof d !== 'object') return;
     const v2 = table.view(), who = (v2.members.find(m => m.uid === from) || {}).name || 'Player', dm2 = v2.game.dm || v2.host;
@@ -526,7 +527,7 @@ export function toggleTable(force) {
     } else { drawer.append(menu); drawer.menu = menu; }
     drawer.append(root); ((page && page.el) || document.body).append(drawer);
     const loop = /[?&]tablenet=loopback/.test(location.search);
-    table = mountTable({ root, appId: 'pretty-dice', key: 'md.game_table/v1', game, renderGame, net: loop ? openLoopbackRoom : undefined, base: inviteBase(location, savedLan()) });
+    table = mountTable({ root, appId: 'pretty-dice', key: 'md.game_table/v1', game, renderGame, net: loop ? openLoopbackRoom : undefined, base: inviteBase(location, savedLan()), makeRoom });
     foldModals(drawer);   // PD-467
     wireWhispers(table); window.__pdTable = table; table.pdInbox = inbox;   // tests read the private inbox
     if (drawer.start) { drawer.was = table.active; let inside = false; try { inside = sessionStorage.getItem(IN_KEY) === '1'; } catch {} drawer.atStart = !table.active || !inside; table.on('state', watchStart); watchStart(); }
