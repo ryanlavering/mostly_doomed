@@ -41,6 +41,6 @@ test('a bot that finds better armor wears it, says so in the log, and a characte
   await page.evaluate(() => window.__pdTable.submit('g/enc', {}));
   await take('a chain mail', b);   // the wizard finds it: it goes to the fighter, who puts it on
   await expect.poll(() => has(a), { timeout: 15000 }).toEqual([['Chain Mail', true]]); expect(await has(b)).toEqual([]);
-  await expect.poll(() => page.evaluate(() => JSON.stringify(window.__pdTable.view().game.elog))).toMatch(/hands Chain Mail to .*puts on Chain Mail \(AC 10 to 16\)/);
+  await expect.poll(() => page.evaluate(() => JSON.stringify(window.__pdTable.view().game.elog))).toMatch(/hands Chain Mail to .*puts on Chain Mail \(AC 10 to 17\)/);   // 16, and the Defense style it chose by itself (MD-55)
   await page.evaluate(c => window.__pdTable.submit('g/autoplay', { cid: c, on: false }), a); await take('a longsword', a); await expect.poll(() => has(a)).toEqual([['Chain Mail', true], ['Longsword', false]]); await page.waitForTimeout(2500); expect((await has(a))[1][1]).toBe(false);
 });
