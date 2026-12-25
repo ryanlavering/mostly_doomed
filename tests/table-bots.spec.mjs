@@ -191,3 +191,8 @@ test('@quick MD-77: a monster with no way to its nearest foe takes another, clos
   // heroes are as they were: they wait
   const g = body(hall, 4); expect(plan({ ...g, pos: { 'm:Rat': hero(0, 1), 'c:b': hero(1, 1), 'c:a': hero(4, 1) } }, { key: 'c:a', hp: 7, maxHp: 7, speed: 30, role: 'melee', attacks: [{ key: 'sword', reach: 5 }] }).map(s => s.t)).toEqual(['endturn']);
 });
+test('@quick MD-78: a monster whose turn passes says why', async () => {
+  const { idleWords } = await import('../src/table/botrun.js'), g = o => ({ ...g0(), cards: {}, ...o, enc: { phase: 'combat', order: ['m:G1'], turn: 0, round: 1, acts: {}, down: {}, ...(o && o.enc) } });
+  expect(idleWords(g(), 'm:G1')).toBe('cannot get at anybody'); expect(idleWords(g({ pos: { 'm:G1': { x: 1, y: 1, sz: 1 } } }), 'm:G1')).toBe('waits');
+  const { lay } = await import('../src/table/boons.js'); expect(idleWords(lay(g(), 'm:G1', 'turned', 'c:f'), 'm:G1')).toBe('is turned and cowers');
+});

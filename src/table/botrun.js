@@ -42,6 +42,8 @@ export const rollDice = (expr, rng = Math.random) => { const m = /^\s*(\d+)d(\d+
 /** The rules' critical damage dice, for who has no table at hand. */
 export const critDice = rulesetOfTable(null).check.critDice;
 const d20 = (rng = Math.random) => 1 + Math.floor(rng() * 20);
+/** Why a monster's turn passed without a deed (MD-78). */
+export const idleWords = (g, key) => spellsOn(g, key).turned ? 'is turned and cowers' : foesOf(g, key).length ? 'cannot get at anybody' : 'waits';
 export const baseName = n => String(n).replace(/\s+\d+$/, '');
 const loose = {}, fled = {}, healUses = {};   // loose: hp of monsters with no tracker row; fled: turns a monster has run; healUses: heals a support bot has used this fight   // hit points of monsters that have no tracker row
 const shrugs = new Set(), kindOf = k => isMonsterKey(k) ? baseName(k.slice(2)) : k;   // kinds of foe seen to be immune to a damage type: everyone at the table has read the line
@@ -248,7 +250,7 @@ function* turnSteps(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, st
   if (!forced && key[0] === 'c' && (marksOn(g, key).grappled || {}).dc && !steps.some(s => ['attack', 'heal', 'word', 'give'].includes(s.t))) {   // held, and nothing within reach: break free
     botCheck(t, { op: 'g/stance', base: { key, act: 'escape' }, key, r: rollEscape(pd.bag, key, rng) }, rng); t.submit('g/endturn', {}); return;
   }
-  if (!forced && isMonsterKey(key) && steps.every(s => s.t === 'endturn')) say(`${name(key)} finds nothing to do and ends its turn.`, { k: 'talk', a: key, w: 'finds nothing to do' });   // P17-3: the turn passed without a word
+  if (!forced && isMonsterKey(key) && steps.every(s => s.t === 'endturn')) { const w = idleWords(g, key); say(`${name(key)} ${w}.`, { k: 'talk', a: key, w }); }   // P17-3: the turn passed without a word
   let pos = { ...g.pos[key] };
   let diced = false;   // PD-455: this turn's last attack was thrown on the mat
   const hold = (i, oa) => held.set(key, { bot: !!((entryOf(t.view().game, key) || [0, {}])[1] || {}).bot, tid: tidOf(g), rest: steps.slice(i + 1), all: all || steps, opts: { rng, say: say0, step, mat }, at: Date.now(), seen: false, moved: steps[i].t === 'move', oa, due: Date.now() + (step ? stepWait(t, key, steps[i].t, step, diced) : 0) });   // tickBots plays the rest
