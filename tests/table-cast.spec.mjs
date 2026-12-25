@@ -98,3 +98,14 @@ test('Just me: one tap casts and applies; Undo takes back the damage and the slo
   await expect.poll(() => orcs(page)).toEqual([60, 60]); await expect.poll(() => slots(page, cid)).toEqual({});
   expect(await page.evaluate(() => window.__pdTable.view().game.tpl.length)).toBe(0);
 });
+test('Full auto never asks for a save: with a full roll log it is rolled as always, and when the sheet gives nothing a plain d20 decides', async ({ app, page }) => {
+  await app.open({ query: 'tablenet=loopback&seed=11' }); await justMe(page); await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 }); await randomIntoParty(page); await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
+  await page.evaluate(async () => { const { loadMapRecord } = await import('/src/map/mappane.js'), { encode } = await import('/src/map/grid.js'), t = window.__pdTable, pd = window.__pd; loadMapRecord(t, { enc: encode({ w: 12, h: 6, cells: Array(72).fill('o') }), unrevealed: [], secret: [], name: 'Hall' });
+    pd.bag.log = Array.from({ length: 200 }, (_, i) => ({ ts: i, set: 'old', notation: 'd6', total: 1, detail: 'd6: 1' })); });
+  await until(page, () => !!window.__pdTable.view().game.map);
+  await page.evaluate(() => { const t = window.__pdTable, was = t.submit; window.__saves = []; t.submit = (k, d) => { if (k === 'g/tplsave') window.__saves.push([typeof d.ok, d.n >= 1]); return was.call(t, k, d); }; });
+  const bite = () => page.evaluate(() => { const t = window.__pdTable, k = 'c:' + Object.values(t.view().game.cards)[0].card.cid; if (!t.view().game.pos[k]) t.submit('g/place', { key: k, x: 3, y: 3 }); const p = t.view().game.pos[k];
+    window.__cards = 0; window.__off = window.__off || t.on('state', () => setTimeout(() => { window.__cards += document.querySelectorAll('#tabledrawer [data-key^="tpl:"]').length; }, 50)); t.submit('g/tpl', { shape: 'sphere', x: p.x, y: p.y, size: 5, dir: 0, by: 'm:Giant Wolf Spider 4', spell: 'Bite', save: 'con', dc: 11, on: k, auto: true, dmg: '1d1', type: 'poison', half: true, n: 0 }); return t.view().game.tpl.length; });
+  const done = async () => { await until(page, () => window.__pdTable.view().game.tpl.length === 0); await page.waitForTimeout(150); expect(await page.evaluate(() => window.__cards)).toBe(0); return page.evaluate(() => window.__saves.splice(0)); };
+  expect(await bite()).toBe(1); expect(await done()).toEqual([['boolean', true]]); await page.evaluate(() => { window.__pd.rollSave = () => ({ ok: false }); }); expect(await bite()).toBe(1); expect(await done()).toEqual([['boolean', true]]);
+});

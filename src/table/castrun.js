@@ -13,7 +13,7 @@ import { resultOn } from './result.js';
 import { isMonsterKey } from './encounter.js';
 import { nameOf } from './now.js';
 import { undoPoint } from './undo.js';
-import { manual } from './decide.js';
+import { manual, playsItself } from './decide.js';
 import { stripNote } from './nowpane.js';
 
 const busy = new Set(), failed = new Set(), noted = new Set();
@@ -71,7 +71,7 @@ export function tickCast(t, g, me, isDM, pd, hidden = () => []) {
       if (byHand) continue;
       if (x.saves[k] !== undefined || !mine || busy.has(tag) || failed.has(tag) || (!pd.rollSave && !isAlly(k))) continue;
       busy.add(tag);
-      const no = e => { if (e) console.warn('area save', e); failed.add(tag); t.emit('state'); };   // the card stays: Saved or Failed by hand
+      const no = e => { if (e) console.warn('area save', e); if (playsItself(t)) { const now = cur(x.id), n = rollDice('1d20'); if (now && now.saves[k] === undefined) t.submit('g/tplsave', { id: x.id, key: k, ok: n >= x.dc, n }); return; } failed.add(tag); t.emit('state'); };   // Full auto asks nobody: a plain d20   // the card stays: Saved or Failed by hand
       Promise.resolve().then(() => rollSaveFor(t.view().game, pd, x, k)).then(r0 => {
         const now = cur(x.id); if (!now || now.saves[k] !== undefined) return;
         const r = boostSave(t, k, r0, x.dc);

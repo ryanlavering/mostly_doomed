@@ -10,7 +10,9 @@ import { LOG_MAX } from './bagcore.js';
 export const nat20=(detail,at=20)=>{ const m=String(detail||'').match(/^\d*d20[^:]*: ([^·]*)/); if(!m) return false; return m[1].split('=')[0].split('+').map(x=>x.trim()).filter(x=>x&&!x.startsWith('(')).some(x=>+(x.split('→').pop())>=at); };   /* at: the lowest die that crits (Champion: 19, then 18) */
 export const naturalD20=e=>{ const it=(e.items||[]).find(x=>x.sides===20); if(!it) return null; const t=String(it.text||''), k=t.split('→')[1]; const nums=((k!==undefined?k:t.split(':')[1])||'').match(/\d+/g); return nums&&nums.length===1?+nums[0]:null; };
 /** The result of the roll logged after the log had `before` lines. */
-export const lastRollOf=(bag,before)=>{ const e=bag.log.length>before?bag.log[bag.log.length-1]:null; return e?{ok:true,total:+e.total,detail:e.detail,label:e.label||e.set||'',nat20:nat20(e.detail),nat1:naturalD20(e)!==null?naturalD20(e)===1:/^\d*d20[^:]*: 1\b/.test(String(e.detail))}:{ok:false}; };
+/** The newest entry of the log, to compare with after a roll. Never compare lengths: a full log (LOG_MAX) stays as long as it is, and every roll then looked like none (owner, 2026-12-24). */
+export const logMark=bag=>bag.log[bag.log.length-1]||null;
+export const lastRollOf=(bag,mark)=>{ const l=logMark(bag), e=l!==mark?l:null; return e?{ok:true,total:+e.total,detail:e.detail,label:e.label||e.set||'',nat20:nat20(e.detail),nat1:naturalD20(e)!==null?naturalD20(e)===1:/^\d*d20[^:]*: 1\b/.test(String(e.detail))}:{ok:false}; };
 export function appendLog(bag,e){ bag.log.push({ts:Date.now(),...(bag.roller?{roller:bag.roller}:{}),...e}); if(bag.log.length>LOG_MAX) bag.log=bag.log.slice(-LOG_MAX); }
 /** A roll made in code, without the mat: {name,terms,mod,group,table,logExtra(detail,total),onNotes} -> the log entry and the result card; returns the total shown.
     env: {quickRoll, notationOf(st), rng, addLog, show(name,total,items,modText,look), lookup(table,total)} */

@@ -75,3 +75,10 @@ test('H6 applyDamage: several targets, resistance by type, one Undo step, bad ta
   expect(await app.run((pd, id) => pd.spellArea(id, 'Fireball'), cid)).toMatchObject({ shape: 'sphere', size: 20, save: 'dex', damage: { dice: '8d6', type: 'fire' } });
   expect(await app.run((pd, id) => pd.spellArea(id, 'Cone of Cold'), cid)).toBeNull();   // the sheet does not have it
 });
+test('a full roll log: saves, attacks and damage still give their result (owner, 2026-12-24: "the roll doesn\'t work")', async ({ app }) => {
+  await app.open({ seed: 7 });
+  const r = await app.run(async pd => { const { LOG_MAX } = await import('/src/bagcore.js'), o = pd.charOps, id = o.create('Fuller'); o.edit(id, { class: 'Fighter', level: 3, stats: { str: { base: 16 } } }); o.addItem(id, { name: 'Longsword', type: 'melee', equipped: true });
+    pd.bag.log = Array.from({ length: LOG_MAX }, (_, i) => ({ ts: i, set: 'old', notation: 'd6', total: 1, detail: 'd6: 1' })); const a = pd.attacksOf(id).find(x => x.label.startsWith('Longsword'));
+    return { max: LOG_MAX, save: await pd.rollSave(id, 'con', { dc: 1 }), hit: pd.rollAttack(id, a.key), dmg: pd.rollAttack(id, a.damageKey), len: pd.bag.log.length, none: pd.rollAttack(id, 'atk:x') }; });
+  expect(r.len).toBe(r.max); expect(r.save).toMatchObject({ ok: true, pass: true }); expect(r.hit.ok).toBe(true); expect(r.dmg.ok).toBe(true); expect(r.dmg.total).toBeGreaterThanOrEqual(4); expect(r.none.ok).toBe(false);
+});
