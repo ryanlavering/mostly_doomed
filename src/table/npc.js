@@ -73,7 +73,7 @@ const near = (a, b, sz = 1) => Math.max(a.x < b.x ? b.x - a.x - (sz - 1) : a.x -
 
 /** Freed in a fight by `key` on its own turn: takes the action and leaves the captive standing (or lying) where it was. */
 export function freeInFight(g, l, key) {
-  const e = g.enc, acts = e.acts[key] || {action: false, bonus: false}, kind = l.fights ? NPC.fighter : NPC.commoner; let nk = 'n:' + plainName(l.label);
+  const e = g.enc, acts = e.acts[key] || rulesetOfTable(g).turn.unspent(), kind = l.fights ? NPC.fighter : NPC.commoner; let nk = 'n:' + plainName(l.label);
   for (let i = 2; g.pos[nk] || (g.npcs || {})[nk]; i++) nk = 'n:' + plainName(l.label) + ' ' + i;
   const {hp, ds} = vitals(l), awake = hp.cur > 0, npc = {id: l.id, label: l.label, hp, ...(ds ? {ds: ds.r ? ds : {...ds, r: roundTag(g)}} : {}), ac: kind.ac, mod: kind.mod, fights: !!l.fights, mode: l.fights && hp.cur !== 1 ? 'fight' : 'flee', by: null};   // at 1 HP they make for safety; the DM can say otherwise
   return say({...g, exams: g.exams.filter(x => x.item !== l.id), loot: g.loot.filter(q => q !== l), pos: {...g.pos, [nk]: {x: l.x, y: l.y, sz: 1, reach: 5}}, npcs: {...(g.npcs || {}), [nk]: npc},

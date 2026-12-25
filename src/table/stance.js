@@ -10,6 +10,7 @@ import { gap, clear } from './range.js';
 import { cleanMark, marksOn, namesOn, holds } from './conds.js';
 import { deadTag } from './dead.js';
 import { tell } from './events.js';
+import { rulesetOfTable } from '../rulesets/table.js';
 import { boonWords } from './boons.js';
 import { houseRule } from './allow.js';
 
@@ -86,7 +87,7 @@ export function edges(g, key, target, why = '') {
   if (me.given) adv.push('the DM grants it');
   if (it.lit) adv.push(`${nameOf(g, target)} glimmers from Guiding Bolt`);
   if (target[0] === 'c' && g.dying && g.dying[target]) { adv.push(`${nameOf(g, target)} is unconscious`); if (g.pos[key] && g.pos[target] && gap(g.pos[key], g.pos[target]) > 5) dis.push('lying down, and not next to you'); }   // SRD: unconscious and prone
-  if (it.dodge && !hidden) dis.push(`${nameOf(g, target)} is dodging`);   // dodging helps only against an attacker the target can see
+  if (rulesetOfTable(g).turn.dodgeHinders(it.dodge, hidden)) dis.push(`${nameOf(g, target)} is dodging`);   // dodging helps only against an attacker the target can see
   const mine = condsIn(g, key), its = condsIn(g, target), of = (list, c, name, why) => { if (list.includes(c)) why.push(`${name} is ${c}`); };   // PD-421: what the sheet or the tracker says counts too (SRD conditions)
   for (const c of ['blinded', 'poisoned', 'restrained', 'frightened']) of(mine, c, nameOf(g, key), dis); of(mine, 'invisible', nameOf(g, key), adv);
   for (const c of ['blinded', 'paralyzed', 'petrified', 'restrained', 'stunned']) of(its, c, nameOf(g, target), adv); of(its, 'invisible', nameOf(g, target), dis);
@@ -102,7 +103,7 @@ export const edgeText = e => e.adv.length && e.dis.length ? `advantage (${e.adv.
 /** An attack by `key` on `target` would use something up (then the attacker's device sends g/struck). */
 export const usesUp = (g, key, target) => stanceOf(g, key).hide !== undefined || !!stanceOf(g, key).mocked || !!stanceOf(g, key).given || !!stanceOf(g, target).lit || edges(g, key, target).adv.some(w => w.endsWith(' helps'));
 /** Dodging gives advantage on Dexterity saves. */
-export const dodgesSave = (g, k, ability) => ability === 'dex' && !!stanceOf(g, k).dodge;
+export const dodgesSave = (g, k, ability) => rulesetOfTable(g).turn.dodgeHelpsSave(stanceOf(g, k).dodge, ability);
 /** What a creature is doing, for the turn order and Describe. */
 export function stanceWords(g, k) {
   const s = stanceOf(g, k), b = (g.boons || {})[k] || {};   // boons: powers.js (MD-28)
@@ -176,7 +177,7 @@ export function reduceStance(g, op, ctx, h) {   // h: {dm, owns, active, spent(g
         if (!may || h.active(g) !== key || !(cur.prone || sheetProne(g, key))) return g; const cost = halfSpeed(g, key), use = h.use(g, key);
         return say({...standUp(g, key), use: {...g.use, [key]: {...use, ft: use.ft + cost, ...(cur.prone ? {} : {stood: true})}}}, `${nm} stands up (${cost} ft).`, {k: 'guard', a: key, w: 'stands up', x: `${cost} ft of movement`});
       }
-      const u = (may && e.acts[key]) || {action: false, bonus: false}; const cost = d.bonus === true && ['dodge', 'hide'].includes(d.act) ? 'bonus' : 'action'; if (!may || h.active(g) !== key || u[cost] || e.defeat) return g;
+      const T = rulesetOfTable(g).turn, u = (may && e.acts[key]) || T.unspent(); const cost = T.stanceCost(d.act, d.bonus); if (!may || h.active(g) !== key || u[cost] || e.defeat) return g;
       if (d.act === 'escape') {   // out of a grapple: Athletics or Acrobatics against its DC, for the action
         const c = marksOn(g, key).grappled; if (!c || !c.dc || !Number.isInteger(d.total) || d.total < -10 || d.total > 80 || helpless(g, key)) return g; const free = d.total >= c.dc, o = free ? setCond(g, key, 'grappled', null) : g;
         return {...say({...o, elog: g.elog, events: g.events}, `${nm} ${free ? 'breaks free' : 'tries to break free and is still held'} (${['athletics', 'acrobatics'].includes(d.skill) && Number.isInteger(d.d20) && d.d20 >= 1 && d.d20 <= 20 ? `${d.skill === 'athletics' ? 'Athletics' : 'Acrobatics'}: ${d.d20}${d.total === d.d20 ? '' : ` ${d.total < d.d20 ? '-' : '+'} ${Math.abs(d.total - d.d20)}`} = ` : ''}${d.total}${told(g) ? ` against DC ${c.dc}` : ''}).`, {k: 'guard', a: key, w: free ? 'breaks free' : 'is still held', x: `${d.skill === 'acrobatics' ? 'Acrobatics' : 'Athletics'} ${d.total}`, d: d.total}), enc: {...o.enc, acts: {...e.acts, [key]: {...u, action: true}}}};

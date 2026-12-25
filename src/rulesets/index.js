@@ -15,6 +15,7 @@
 // progress is {value, label, text, ready, dom} or null. down is '' or the words for someone at 0 HP.
 // At the table (table.js, by the table's g.rules: rulesetOfTable(g), or UNKNOWN_TABLE) a rule set also answers, in pure modules:
 //   check                attacks, saves and checks: hits(total, ac, nat20, nat1), attackDie, natural, critDice, closeCrit, meets(total, dc), save, autoFails, takes (5e/check.js)
+//   turn                 what a turn holds: SPENDS, unspent, freshMove, reach, MOVES (dash, disengage), moveCost, stanceCost, dodgeHinders, dodgeHelpsSave, reactionBack, reactionSpent, handCost (5e/turn.js)
 import { SHEETS } from '../characters.js';
 import five from './5e/facts.js';
 import toy from './toy/facts.js';

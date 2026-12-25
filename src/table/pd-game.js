@@ -64,7 +64,7 @@ function rollEvent(g, uid, r, dm) {
   const a = hit ? hit[0] : own ? 'c:' + own.card.cid : null, rest = hit ? label.slice(hit[1].length).replace(/^[\s·:]+/, '') : a || uid !== dm ? label : '';
   return {k: 'roll', ...(a ? {a} : {}), n: Number.isInteger(r.total) && r.total >= 0 ? r.total : undefined, w: rest || String(r.notation || '').slice(0, 40), x: [r.notation, r.detail].filter(Boolean).join(': ')};
 }
-const freshUse = (g, key) => { const u = g.use[key], tid = tidOf(g); return u && u.tid === tid ? u : {tid, ft: 0, dash: false, dis: false, diagN: 0}; };
+const freshUse = (g, key) => { const u = g.use[key], tid = tidOf(g); return u && u.tid === tid ? u : rulesetOfTable(g).turn.freshMove(tid); };
 const PACE_IDS = ['ludicrous', 'faster', 'fast', 'normal', 'slow'];
 export const CHECK_SKILLS = ['perception', 'investigation', 'medicine', 'insight', 'survival'];
 /** MD-19: a member takes one of their further characters out of the party again; not in the middle of a fight, where it holds a place in the order. */
@@ -170,7 +170,7 @@ export const game = {
         const x = act === 'search' ? tok.x : d.x, y = act === 'search' ? tok.y : d.y;
         if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0 || x >= g.map.w || y >= g.map.h || (act !== 'search' && Math.max(Math.abs(tok.x - x), Math.abs(tok.y - y)) > (tok.sz || 1))) return g;
         if (g.dreq.some(r => r.key === key && r.act === act && r.x === x && r.y === y)) return g;
-        const pick = act === 'unlock' && g.enc && g.enc.phase === 'combat', cur = pick && (g.enc.acts[key] || {action: false, bonus: false});
+        const pick = act === 'unlock' && g.enc && g.enc.phase === 'combat', cur = pick && (g.enc.acts[key] || rulesetOfTable(g).turn.unspent());
         if (pick && (activeKey(g) !== key || cur.action)) return g;   // picking a lock is the turn's action (PD-374)
         const mod = act === 'unlock' && Number.isInteger(d.mod) && d.mod >= -5 && d.mod <= 20 ? {mod: d.mod} : {};
         const die = ['unlock', 'search'].includes(act) && Number.isInteger(d.die) && d.die >= 1 && d.die <= 12 ? {die: d.die} : {};   // MD-52: an inspiration die, rolled by who asks
@@ -400,11 +400,12 @@ export const game = {
         return {...g, oa: g.oa.filter(x => x.id !== d.id), reacted: d.take ? {...g.reacted, [o.reactor]: roundOf(g)} : g.reacted};
       }
       case 'g/act': {
-        if (!g.pos[d.key] || !['dash', 'disengage'].includes(d.act) || !(a === dm || owns(g, a, d.key))) return g;
-        const u = freshUse(g, d.key), e = g.enc, live = e && e.phase === 'combat' && activeKey(g) === d.key, cur = live && e.acts[d.key] || {action: false, bonus: false};
-        const cost = d.bonus === true ? 'bonus' : 'action'; if (live && cur[cost]) return g;   // MD-50: Cunning Action, Step of the Wind. Dash and Disengage are the turn's action: none left, no dash (run 7 friction 017: bots dashed and then attacked)
-        const who = d.key[0] === 'c' ? (Object.values(g.cards).find(c => c.card.cid === d.key.slice(2)) || {card: {}}).card.name || '?' : d.key.slice(2), told = live && d.tell === true ? {elog: [...(g.elog || []), `${who} ${d.act === 'dash' ? 'dashes' : 'disengages (no opportunity attack)'}.`].slice(-8)} : {};   // a person's own tap is in the event list too; a bot tells it itself (run 10, 026)
-        return {...(live ? tell(g, null, {k: 'guard', a: d.key, w: d.act === 'dash' ? 'dashes' : 'disengages'}) : g), ...told, ...(live ? {enc: {...e, acts: {...e.acts, [d.key]: {...cur, [cost]: true}}}} : {}), use: {...g.use, [d.key]: {...u, ...(d.act === 'dash' ? {dash: true} : {dis: true})}}};
+        const T = rulesetOfTable(g).turn;
+        if (!g.pos[d.key] || typeof d.act !== 'string' || !Object.hasOwn(T.MOVES, d.act) || !(a === dm || owns(g, a, d.key))) return g;
+        const u = freshUse(g, d.key), e = g.enc, live = e && e.phase === 'combat' && activeKey(g) === d.key, cur = live && e.acts[d.key] || T.unspent();
+        const cost = T.moveCost(d.bonus); if (live && cur[cost]) return g;   // MD-50: Cunning Action, Step of the Wind. Dash and Disengage are the turn's action: none left, no dash (run 7 friction 017: bots dashed and then attacked)
+        const who = d.key[0] === 'c' ? (Object.values(g.cards).find(c => c.card.cid === d.key.slice(2)) || {card: {}}).card.name || '?' : d.key.slice(2), told = live && d.tell === true ? {elog: [...(g.elog || []), `${who} ${T.MOVES[d.act].told}.`].slice(-8)} : {};   // a person's own tap is in the event list too; a bot tells it itself (run 10, 026)
+        return {...(live ? tell(g, null, {k: 'guard', a: d.key, w: T.MOVES[d.act].does}) : g), ...told, ...(live ? {enc: {...e, acts: {...e.acts, [d.key]: {...cur, [cost]: true}}}} : {}), use: {...g.use, [d.key]: {...u, ...T.MOVES[d.act].mark}}};
       }
       case 'g/tpl': {   // a spell template: the reducer works out who is hit from the PUBLIC positions (hidden tokens are never here); saves are recorded separately
         const t = g.map && cleanTpl(d, g.map.w, g.map.h), by = typeof d.by === 'string' && keyOk(d.by) ? d.by : null;

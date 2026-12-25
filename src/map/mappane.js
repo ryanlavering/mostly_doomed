@@ -26,6 +26,7 @@ import { askFirst, offWhy, allowSettings } from '../table/allowpane.js';
 import { tokenMeant, plays } from '../table/now.js';
 import { autopilotOn } from '../table/encpane.js';
 import { tidOf, reactionSpent, isOut, captives, isLost, activeKey } from '../table/encounter.js';
+import { rulesetOfTable } from '../rulesets/table.js';
 import * as bgm from './bg.js';
 import { fleeing } from '../table/flight.js';   // MD-53
 import { dragOf, isAlly, plainName, foundAs } from '../table/npc.js';
@@ -383,7 +384,7 @@ const monsterSpeed = key => { try { return (host().monsterInfo(key.slice(2).repl
 const carriedLeft = (g, key) => Object.keys(g.carry).filter(k => g.carry[k] === g.carry[key]).indexOf(key) === 1;
 function speedOf(g, key) { const c = key[0] === 'c' && Object.values(g.cards).find(x => x.card.cid === key.slice(2)); return Math.max(0, ((c && c.card.speed) || (key[0] === 'm' && monsterSpeed(key)) || 30) - slowed(g, key)); }
 function budget(g, key) { const u = g.use[key], used = u && u.tid === tidOf(g) ? u : { ft: 0, dash: false };
-  return { used: used.ft + standCost(g, key), max: speedOf(g, key) * (used.dash ? 2 : 1) }; }
+  return { used: used.ft + standCost(g, key), max: rulesetOfTable(g).turn.reach(speedOf(g, key), used) }; }
 
 /* The board scroller keeps its scroll position across re-renders (every op rebuilds the card); it resets only when the map size changes (run 10 P2). */
 /* a phone drawer is long: after an action that adds or removes a card, bring the named part into view (run 13 P2s) */

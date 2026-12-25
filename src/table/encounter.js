@@ -3,6 +3,7 @@
    free: players queue moves, the DM releases them one at a time (untracked); a visible monster flips to 'rolling'; the DM's g/init sets the order and starts combat;
    combat ends when every monster in the order is down or fled, then back to 'free'. */
 import { addBody } from './bodies.js';
+import { rulesetOfTable } from '../rulesets/table.js';
 import { tell } from './events.js';
 import { houseRule } from './allow.js';
 import { noteWalk } from '../map/walk.js';
@@ -57,22 +58,15 @@ export const tidOf = g => g.enc && g.enc.phase === 'combat' ? g.enc.round * 100 
 /** The round for once-per-round bookkeeping (reactions): the encounter's own round in combat, else the legacy tracker's. */
 export const roundOf = g => g.enc && g.enc.phase === 'combat' ? g.enc.round : g.proj ? g.proj.round : 0;
 /** Has this creature used its reaction? In a fight a reaction comes back at the start of the creature's own turn (passTurn clears the mark), not when the round changes (run 10 friction 012); with only the legacy tracker, once a round. */
-export const reactionSpent = (g, k) => { const r = (g.reacted || {})[k]; return g.enc && g.enc.phase === 'combat' ? r !== undefined : r === roundOf(g); };
+export const reactionSpent = (g, k) => rulesetOfTable(g).turn.reactionSpent((g.reacted || {})[k], !!(g.enc && g.enc.phase === 'combat'), roundOf(g));
 const without = (o, k) => { const {[k]: _, ...rest} = o || {}; return rest; };
 /** The key whose turn it is in combat, else null. */
 export const activeKey = g => g.enc && g.enc.phase === 'combat' ? g.enc.order[g.enc.turn] || null : null;
-/** PD-365: what changing what is in hand costs a creature right now (D&D 2014: one draw or stow a turn is free, the next uses the action; a shield always uses the action; dropping is free; nothing uses a bonus action).
-    act: 'draw' | 'stow' | 'drop'; shield: the item is a shield. Returns {ok, use: 'none' | 'free' | 'action', why}. Outside a fight, and for a character not in the order, everything is free. */
+/** PD-365: what changing what is in hand costs a creature right now (the rules': turn.handCost). act: 'draw' | 'stow' | 'drop'; shield: the item is a shield. Returns {ok, use: 'none' | 'free' | 'action', why}. Outside a fight, and for a character not in the order, everything is free. */
 export function handCost(g, key, act, shield = false) {
   const e = g.enc;
   if (!e || e.phase !== 'combat' || !e.order.includes(key)) return {ok: true, use: 'none'};
-  if (activeKey(g) !== key) return {ok: false, use: 'none', why: 'It is not your turn: weapons change on your own turn.'};
-  if (g.dying && g.dying[key]) return {ok: false, use: 'none', why: 'Nobody who is dying can do that.'};
-  const u = e.acts[key] || {};
-  if (act === 'drop') return shield ? {ok: false, use: 'none', why: 'A shield is strapped on: taking it off uses the action.'} : {ok: true, use: 'none'};
-  if (shield) return u.action ? {ok: false, use: 'none', why: 'Your action is spent: a shield takes the action.'} : {ok: true, use: 'action'};
-  if (!u.free) return {ok: true, use: 'free'};
-  return u.action ? {ok: false, use: 'none', why: 'You have changed weapons once this turn and your action is spent.'} : {ok: true, use: 'action'};
+  return rulesetOfTable(g).turn.handCost({active: activeKey(g) === key, dying: !!(g.dying && g.dying[key]), used: e.acts[key]}, act, shield);
 }
 
 /** Monster tokens a player can see right now (revealed cells, until line of sight lands: PD-339) and that are still up. */
@@ -106,7 +100,7 @@ export const passTurn = (g, e = g.enc) => {
   if (nx.wrapped && (e.join || []).length) { e = seatJoined(e); nx = {...nextLive(e, -1, g.pos, g.dying), wrapped: true}; }   // a new round: late arrivals take their place in the order
   const k = e.order[nx.turn], x = g.dying && g.dying[k];
   if ((g.tpl || []).some(settledCard)) g = {...g, tpl: g.tpl.filter(x => !settledCard(x))};
-  return turnStance({...g, reacted: without(g.reacted, k), enc: {...e, turn: nx.turn, round: e.round + (nx.wrapped ? 1 : 0), acts: {}}, ...(x && x.st === 'dying' ? {dying: {...g.dying, [k]: {...x, due: true}}} : {})}, k);
+  return turnStance({...g, reacted: rulesetOfTable(g).turn.reactionBack(g.reacted, k), enc: {...e, turn: nx.turn, round: e.round + (nx.wrapped ? 1 : 0), acts: {}}, ...(x && x.st === 'dying' ? {dying: {...g.dying, [k]: {...x, due: true}}} : {})}, k);
 };
 /** The dying when a fight is over: anyone still standing sees to them (and the list says so); with nobody up, they go on rolling death saves, one after another, unless the DM steps in (run 7 friction 028: they were silently saved). */
 const tend = (g, calm = false) => {
@@ -204,8 +198,8 @@ export function reduceEnc(g, op, ctx, h) {   // h: {dm, owns(g, a, key), keyOk}
     case 'g/eact': {   // spend the action or bonus action; only the token whose turn it is
       const n = Number.isInteger(d.n) && d.n > 0 && d.n < 1000 ? ` and regains ${d.n} HP` : '';
       if (e && e.phase === 'free' && d.did === 'potion' && g.pos[d.key] && d.key[0] === 'c' && !(g.dying && g.dying[d.key]) && (isDM || h.owns(g, a, d.key))) return say(g, `${cname(g, d.key)} drinks a healing potion${n}.`, {k: 'heal', a: d.key, t: d.key, n: n ? d.n : undefined, w: 'potion'});   // no fight: it costs no action (run 11)
-      if (!e || e.phase !== 'combat' || !['action', 'bonus'].includes(d.act) || activeKey(g) !== d.key || !(isDM || h.owns(g, a, d.key))) return g;
-      const cur = e.acts[d.key] || {action: false, bonus: false}, by = cur.byHand || [];
+      if (!e || e.phase !== 'combat' || !rulesetOfTable(g).turn.SPENDS.includes(d.act) || activeKey(g) !== d.key || !(isDM || h.owns(g, a, d.key))) return g;
+      const cur = e.acts[d.key] || rulesetOfTable(g).turn.unspent(), by = cur.byHand || [];
       if (d.undo === true) return by.includes(d.act) ? {...g, enc: {...e, acts: {...e.acts, [d.key]: {...cur, [d.act]: false, byHand: by.filter(x => x !== d.act)}}}} : g;   // only a mark set by hand comes off: an attack, a dash or a shield really used it (run 10)
       if (cur[d.act]) return g;
       const atk = d.act === 'action' && typeof d.atk === 'string' && d.atk.length <= 60 ? {atk: d.atk} : {};   // which weapon the action attacked with: an off-hand attack needs to know (PD-370)
@@ -215,7 +209,7 @@ export function reduceEnc(g, op, ctx, h) {   // h: {dm, owns(g, a, key), keyOk}
     case 'g/hand': {   // PD-365: draw, stow or drop a weapon or shield; the reducer works out what it costs (handCost), so the free change is once a turn whoever sends it
       if (!e || e.phase !== 'combat' || !['draw', 'stow', 'drop'].includes(d.act) || typeof d.item !== 'string' || !d.item || d.item.length > 40 || activeKey(g) !== d.key || !(isDM || h.owns(g, a, d.key))) return g;
       const c = handCost(g, d.key, d.act, d.shield === true); if (!c.ok) return g;
-      const cur = e.acts[d.key] || {action: false, bonus: false}, lost = (e.dropped || {})[d.key] || [];
+      const cur = e.acts[d.key] || rulesetOfTable(g).turn.unspent(), lost = (e.dropped || {})[d.key] || [];
       let dropped = lost;
       if (d.act === 'drop') { if (lost.includes(d.item) || lost.length >= 8) return g; dropped = [...lost, d.item]; } else if (lost.includes(d.item)) dropped = lost.filter(x => x !== d.item);
       const o = {...g, enc: {...e, acts: c.use === 'none' ? e.acts : {...e.acts, [d.key]: {...cur, [c.use]: true}}, dropped: {...(e.dropped || {}), [d.key]: dropped}}}, what = typeof d.name === 'string' ? d.name.replace(/\s+/g, ' ').trim().slice(0, 40) : '';

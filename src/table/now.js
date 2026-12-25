@@ -4,6 +4,7 @@
 import { triesFor } from './tries.js';
 import { STEPS, stageNow, openSteps, STAGES } from './flow.js';
 import { activeKey, tidOf, settled, quietNeed, isLost, quietFight } from './encounter.js';
+import { rulesetOfTable } from '../rulesets/table.js';
 import { slowed, helpless } from './stance.js';
 import { deadTag } from './dead.js';
 import { dmCall, callText } from './allow.js';
@@ -81,7 +82,7 @@ export function waitingFor(g, me, {isDM = false, offer = false} = {}) {
 
 const feet = (g, key) => {
   const u = g.use && g.use[key], c = key[0] === 'c' && (cardEntry(g, key) || [])[1], sp = c && c.card.speed && Math.max(0, c.card.speed - slowed(g, key));
-  return u && u.tid === tidOf(g) && sp ? ` · ${u.ft || 0}/${u.dash ? sp * 2 : sp} ft` : '';
+  return u && u.tid === tidOf(g) && sp ? ` · ${u.ft || 0}/${rulesetOfTable(g).turn.reach(sp, u)} ft` : '';
 };
 
 /** The Now strip: stage chip, one line of text, up to three buttons for the next step. `opts`: {isDM, autoMon, offer, rollingMs, memberName(uid)}. */
