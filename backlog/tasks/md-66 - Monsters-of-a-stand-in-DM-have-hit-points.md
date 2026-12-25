@@ -1,7 +1,7 @@
 ---
 id: MD-66
 title: Monsters of a stand-in DM have hit points and AC
-status: Needs Review
+status: Done
 assignee: []
 created_date: '2026-12-25T13:20:00Z'
 updated_date: '2026-12-25T12:25:00Z'
