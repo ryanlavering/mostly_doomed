@@ -38,7 +38,9 @@ export function takeXp(pd, f) { const cid = String(f.key).slice(2); try { const 
 export function tickLevels(t, g, pd) {
   if (!pd || !pd.charOps || !g.map || !g.enc || g.enc.phase !== 'free') return;
   for (const c of Object.values(g.cards || {})) {
-    const ch = !c.away && c.seat && c.bot && !(g.dying || {})['c:' + c.card.cid] && pd.charOps.find(c.card.cid); if (!ch || !levelUpReady(ch)) continue;
+    const ch = !c.away && c.seat && c.bot && !(g.dying || {})['c:' + c.card.cid] && pd.charOps.find(c.card.cid); if (!ch) continue;
+    { const w = pd.settle ? pd.settle(ch.id) : ''; if (w) t.submit('g/elog', { text: `${ch.name} chooses: ${w}.`, ev: { k: 'talk', a: 'c:' + ch.id, w: `chooses ${w}` } }); }   // a bot leaves no choice of its class open
+    if (!levelUpReady(ch)) continue;
     const sh = SHEETS[ch.system || DEFAULT_RULES], best = [...sh.abilities].sort((a, b) => scoreOf(ch, b) - scoreOf(ch, a)), a = best.find(k => scoreOf(ch, k) <= 18), asi = sh.asiLevels.includes(levelOf(ch) + 1) && a ? { [a]: 2 } : null;
     const r = pd.charOps.levelUp(ch.id, null, asi); if (r.ok) { pd.save(); t.submit('g/elog', { text: `${ch.name} reaches level ${r.level}.`, ev: { k: 'up', t: 'c:' + ch.id, w: `reaches level ${r.level}` } }); }
   }

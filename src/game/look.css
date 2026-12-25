@@ -206,3 +206,7 @@ body.tablepage .lbring summary{min-height:48px;display:flex;align-items:center;c
 body.tablepage .lbrow{display:flex;align-items:center;gap:10px;margin:6px 0}
 body.tablepage .lbrow>span{flex:1;min-width:0;display:flex;flex-direction:column;overflow-wrap:anywhere}
 body.tablepage .lbrow small{color:var(--dim);font-size:14px}
+/* what is still to decide: each question with its answers under it */
+body.tablepage #charlist .ch-due{margin:10px 0;padding:10px 12px;border:1px solid #ffd166;border-radius:10px;color:#e8eaed}
+body.tablepage #charlist .ch-due>b{color:#ffd166}
+body.tablepage #charlist .ch-due>p{margin:8px 0 6px;font-size:14px}

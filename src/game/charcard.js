@@ -49,7 +49,7 @@ function hpRow(d, small) {
   return row;
 }
 
-function draw(d, { size = 'full', tags = [], actions = [], open, conds, color, img } = {}) {
+function draw(d, { size = 'full', tags = [], actions = [], open, conds, color, img, act } = {}) {
   const small = size === 'small', card = el('div', `chc ${small ? 'small' : 'full'}${d.dead ? ' fallen' : ''}`);
   card.style.setProperty('--cc', d.dead ? '#4a4f5c' : color || d.color);
   if (open && d.known !== false) { const o = button('chc-open', null, () => open()); o.setAttribute('aria-label', `${d.name}${d.dead}: open`); card.append(o); }
@@ -58,7 +58,7 @@ function draw(d, { size = 'full', tags = [], actions = [], open, conds, color, i
   if (small && d.hp && !d.dead) head.append(el('span', 'chc-hpn', d.down ? d.down.toLowerCase() : `${d.hp.cur}/${d.hp.max}`));
   card.append(head);
   const all = [...d.tags, ...tags.filter(t => t && !d.tags.some(x => x.text === t)).map(text => ({ text }))];
-  if (all.length) { const row = el('div', 'chc-tags'); for (const t of all) row.append(el('span', t.due ? 'chc-tag due' : 'chc-tag', t.text)); who.append(row); }
+  if (all.length) { const row = el('div', 'chc-tags'); for (const t of all) row.append(t.act && act && !small ? button('chc-tag due chc-act', t.text, () => act(t.act)) : el('span', t.due ? 'chc-tag due' : 'chc-tag', t.text)); who.append(row); }
   if (d.hp && !d.dead) card.append(hpRow(d, small));
   const list = d.dead ? [] : conds || d.conds;
   if (d.note) card.append(el('div', 'chc-note', d.note));
@@ -86,7 +86,7 @@ function draw(d, { size = 'full', tags = [], actions = [], open, conds, color, i
   return card;
 }
 
-/** `c` is a bag character. opts: {size: 'full'|'small', packRef, tags: [string], actions: [{label, primary, disabled, why, onclick}], open()}; also `conds` (the table's marks) and `color` (the token's). */
+/** `c` is a bag character. opts: {size: 'full'|'small', packRef, tags: [string], actions: [{label, primary, disabled, why, onclick}], open()}; also `conds` (the table's marks) and `color` (the token's), and `act(view)`: a tag that asks for something is then a button that goes there. */
 export function charCard(c, opts = {}) {
   const card = draw(fromSheet(c, opts.packRef), opts); card.dataset.cid = c.id; card.dataset.card = c.name; return card;
 }

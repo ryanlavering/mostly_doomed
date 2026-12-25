@@ -70,11 +70,13 @@ export function createHost({ panel, listView=null, sheetTop=null }){
     listView,sheetTop,selected:()=>bag.active.character||null,select,rollRow:(cid,key,mode)=>{ const ok=byHand(cid,()=>sheetRoll(cid,key,mode)); if(ok&&mode==='mat') redraw(); return ok; },   /* there is no mat: a tapped row has rolled already, so the sheet is redrawn */ rollDie:(cid,sides,label,cb)=>rollNotation(cid,'1d'+sides,label,cb),rollNotation});
   half.use(chars); let closed=null; panel.onclose=()=>{ half.leave(); const f=closed; closed=null; if(f) f(); };
 
+  /** The sheet, at what is still to decide. */
+  const toChoices=()=>requestAnimationFrame(()=>{ const b=panel.root.querySelector('#chdue'); if(!b) return; b.scrollIntoView({block:'center'}); const f=b.querySelector('button'); if(f) f.focus({preventScroll:true}); });
   const pd={ get bag(){ return bag; }, save, charOps:chars.ops,
     renderLog:()=>{}, dropUndo:()=>{},
     throwDice:()=>Promise.resolve({ok:false}),
     throwAttack:(cid,key,o)=>Promise.resolve(pd.rollAttack(cid,key,o)),
-    showSheet:(id,view='sheet')=>{ if(!chars.ops.find(id)) return false; select(id); panel.open(); chars.go('sheet',id); if(view!=='sheet') chars.go(view,id); return true; },
+    showSheet:(id,view='sheet')=>{ if(!chars.ops.find(id)) return false; select(id); panel.open(); chars.go('sheet',id); if(view==='choices') toChoices(); else if(view!=='sheet') chars.go(view,id); return true; },
     playAs:id=>{ if(bag.active.character===id||!chars.ops.find(id)||panel.isOpen()) return false; select(id); return true; },
     newCharacter:(system,later)=>new Promise(res=>{ const id=chars.ops.create('New character',system||undefined); panel.open(); chars.go('create',id); closed=()=>{ const c=chars.ops.find(id); res(c&&c.class?id:null); }; if(later) half.wait(id,later); }),
     goOn:(id,later)=>half.goOn(id,later), halfMade:()=>half.list(), leftForm:()=>half.bar(),
