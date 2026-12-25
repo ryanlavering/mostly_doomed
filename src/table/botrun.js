@@ -1,6 +1,7 @@
 /* PD-342 E5: the DM device plays bot turns. Reads the table state, asks bots.js for a plan, turns steps into ops and rolls.
    pd = host() (bag, save, attacksOf, rollAttack, monsterInfo). Humans' characters are never edited here: a hit on one is a note for its player. */
 import { concHit } from './conc.js';
+import { rulesetOfTable } from '../rulesets/table.js';
 import { undoPending } from './undo.js';
 import { waits, decides, askCaptive, leftCaptives } from './decide.js';   // PD-466
 import { rollCheck, rollEscape } from './exam.js';
@@ -38,8 +39,8 @@ import { paceK, waitK, BREATH_START, BREATH_MS, ACTION_MS, SHAKE_MS, LUNGE_MS } 
 import { isMine } from './owners.js';
 
 export const rollDice = (expr, rng = Math.random) => { const m = /^\s*(\d+)d(\d+)\s*([+-]\s*\d+)?\s*$/.exec(String(expr || '')); if (!m) return Math.max(1, Math.floor(+expr) || 1); let t = +(m[3] || '0').replace(/\s/g, ''); for (let i = 0; i < +m[1]; i++) t += 1 + Math.floor(rng() * +m[2]); return Math.max(0, t); };
-/** A critical hit rolls the damage dice twice; the bonus counts once (SRD). */
-export const critDice = expr => String(expr || '').replace(/^\s*(\d+)d/, (_, n) => `${2 * n}d`);
+/** The rules' critical damage dice, for who has no table at hand. */
+export const critDice = rulesetOfTable(null).check.critDice;
 const d20 = (rng = Math.random) => 1 + Math.floor(rng() * 20);
 export const baseName = n => String(n).replace(/\s+\d+$/, '');
 const loose = {}, fled = {}, healUses = {};   // loose: hp of monsters with no tracker row; fled: turns a monster has run; healUses: heals a support bot has used this fight   // hit points of monsters that have no tracker row
@@ -109,7 +110,8 @@ export function hurt(g, k, dmg, pd, t, isDM, crit = false) {
   if (lying && isDM) {   // damage at 0 HP is a failed death save, not lost HP (run 11 friction 019)
     if (lying.st === 'dead' || dmg < 1) return { down: false };
     const c = entryOf(g, k), max = c && c[1].card.hp ? c[1].card.hp.max : 0;
-    t.submit('g/dfail', { key: k, n: crit ? 2 : 1, ...(max && dmg >= max ? { dead: true } : {}) }); return { down: false, note: max && dmg >= max ? ', which kills outright' : crit ? ' (two failed death saves)' : ' (a failed death save)' };
+    const blow = rulesetOfTable(g).down.blowAtZero(crit, dmg, max);
+    t.submit('g/dfail', { key: k, n: blow.n, ...(blow.dead ? { dead: true } : {}) }); return { down: false, note: blow.dead ? ', which kills outright' : crit ? ' (two failed death saves)' : ' (a failed death save)' };
   }
   if (isAlly(k)) { t.submit('g/npc', { key: k, dmg }); return { down: false }; }   // the reducer keeps an ally's HP
   if (isMonsterKey(k)) { const r = ((pd.bag.init || {}).rows || []).find(x => x.name === k.slice(2)); if (r && r.hp) { r.hp.cur = Math.max(0, r.hp.cur - dmg); if (r.hp.cur <= 0) { r.dead = true; pd.save(); return { down: true }; } pd.save(); return { down: false }; } loose[k] = (loose[k] ?? 7) - dmg; return loose[k] <= 0 ? { down: true } : { down: false }; }   // no tracker row: a loose 7 hp (a goblin) keeps the fight honest
@@ -119,7 +121,7 @@ export function hurt(g, k, dmg, pd, t, isDM, crit = false) {
     const r = pd.charOps && pd.charOps.hp ? pd.charOps.hp(cid, 'damage', dmg) : null;
     if (!(r && r.ok)) ch.hp.cur = Math.max(0, (ch.hp.cur ?? ch.hp.max) - dmg);
     concHit(t, k, r);
-    const dead = from > 0 && ch.hp.cur <= 0 && (r && r.took !== undefined ? r.took : dmg) - from >= ch.hp.max;   // what is left over reaches the maximum: killed outright (SRD; run 8 friction 008). On the DM's device g/down tells the table so, once (run 14, 023)
+    const dead = ch.hp.cur <= 0 && rulesetOfTable(g).down.massive(from, r && r.took !== undefined ? r.took : dmg, ch.hp.max);   // what is left over reaches the maximum: killed outright (SRD; run 8 friction 008). On the DM's device g/down tells the table so, once (run 14, 023)
     pd.save(); return { down: ch.hp.cur <= 0, dead, note: dead && !isDM ? ', which kills outright' : r && r.relentless ? '; Relentless Endurance keeps them at 1 HP' : '' }; }
   t.submit('g/fx', { key: k, dmg, label: `${(Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || { card: {} }).card.name || 'Your character'} takes ${dmg} damage` }); return { down: false, note: ' (their player taps Take)' };
 }
@@ -275,6 +277,7 @@ function* turnSteps(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, st
       if (!reaction && g.map && g.pos[s.target]) { const no = whyNot(g.map, pos, g.pos[s.target], me.attacks.find(a => a.key === s.attack) || me.attacks[0], true); if (no) { say0(`${name(key)} cannot attack ${name(s.target)}: ${no}.`, true); continue; } }   // the plan was made before the move: check again from where the attacker really stands
       { const no = gripWhy(t.view().game, key, s.target, s.at || me.attacks.find(a => a.key === s.attack) || me.attacks[0]); if (no) { say0(`${name(key)} cannot attack ${name(s.target)} with that: ${no}.`, true); continue; } }   // P26-1
       const at = s.at || me.attacks.find(a => a.key === s.attack) || me.attacks[0], ac = acOfKey(g, s.target, pd);
+      const R = rulesetOfTable(g).check;
       const ham = (!reaction || s.ready) && g.pos[s.target] ? hampered(pos, g.pos[s.target], at, foesOf(g, key).map(k => g.pos[k])) : '';   // long range, or shooting with a foe at your side (PD-370)
       const edge = edges({ ...g, pos: { ...g.pos, [key]: { ...g.pos[key], ...pos } } }, key, s.target, ham.replace('next to you', 'too close')), live = t.view().game, mv = (live.use || {})[key], tac = tacticsFor({ ...live, pos: { ...live.pos, [key]: { ...g.pos[key], ...pos } } }, key, s.target, at, me.tactics, !reaction && mv && mv.tid === tidOf(live) ? mv.run : null, k => !helpless(live, k)), adv = edge.adv.push(...tac.adv) > 0, dis = edge.dis.length > 0, why = [...edge.adv, ...edge.dis].join(', ');   // Dodge, Help, Hide (PD-413)
       // MD-16: the dice are thrown before anything is spent, so that a throw taken back leaves the turn as it was
@@ -296,12 +299,11 @@ function* turnSteps(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, st
       const thrownAt = Date.now(), dice = miss => { diced = Date.now() - thrownAt > 1000; landed(key, miss); };   // dice that landed at once (the mat could not be seen) were not the action
       diced = false; if (real) { awaitDice(key); strike(); }   // the token shakes as long as the dice do
       if (key[0] === 'c' && at.damageKey) { const tid = tidOf(g), r = pre || (yield* roll(at.key, swing)); if (real && tidOf(g) !== tid) { dice(); return; } total = r && r.ok ? r.total : d20(rng) + (at.bonus || 0); nat20 = r && r.nat20; nat1 = r && r.nat1; }
-      else { const r1 = d20(rng), r2 = adv === dis ? r1 : d20(rng), n = Math[adv ? 'max' : 'min'](r1, r2); if (adv !== dis) two = `; d20: ${r1} and ${r2}`; total = n + (at.bonus || 0); nat20 = n === 20; nat1 = n === 1; }
+      else { const { n, r1, r2 } = R.attackDie(adv, dis, () => d20(rng)); if (adv !== dis) two = `; d20: ${r1} and ${r2}`; total = n + (at.bonus || 0); ({ nat20, nat1 } = R.natural(n)); }
       const sd = spellDie(t.view().game, key, rng); total += sd;   // MD-50: Bless and Bane on whoever has no sheet
       const cov = coverFor(g, key, pos, s.target); if (!nat20 && !nat1) total += boost(t, key, ac + cov.ac - total, rng);   // MD-28: an inspiration die, where it can still make it a hit
-      const hit = nat20 || (!nat1 && total >= ac + cov.ac);
-      if (hit && s.target[0] === 'c' && g.dying && g.dying[s.target] && g.pos[s.target] && gap(pos, g.pos[s.target]) <= 5) nat20 = true;   // a hit from next to somebody unconscious is a critical hit (SRD)
-      if (hit && condsIn(g, s.target).some(c => c === 'paralyzed' || c === 'unconscious') && g.pos[s.target] && gap(pos, g.pos[s.target]) <= 5) nat20 = true;
+      const hit = R.hits(total, ac + cov.ac, nat20, nat1);
+      if (hit && g.pos[s.target] && R.closeCrit(gap(pos, g.pos[s.target]), s.target[0] === 'c' && g.dying && g.dying[s.target], () => condsIn(g, s.target))) nat20 = true;   // a hit from next to somebody helpless is a critical hit (SRD)
       const arm = at.label && at.key !== 'improv' ? ` with ${String(at.label).replace(/\s*\(.*\)$/, '').replace(/ attack$/i, '').slice(0, 24)}${s.off && at.key !== 'atk:unarmed' ? ' (off hand)' : ''}` : s.off ? ' (off hand)' : '', how = (s.ready ? ' (readied)' : reaction ? ' (opportunity attack)' : '') + (adv || dis ? ` (${edgeText(edge)}${two})` : '') + (sd ? ` (${sd < 0 ? `Bane −${-sd}` : `Bless +${sd}`})` : ''), behind = cov.ac ? `, which has ${cov.by}` : '';
       const x = { kind: 'attack', key, target: s.target, total, hit, crit: !!nat20, n: 0, arm, how, behind, detail: '', rider: riderOf(at.label) || '', oa: reaction && !s.ready, far, dice: String(at.flat ? '' : at.dmg || '').replace(/\s/g, '') };
       const after = () => {   // Pounce and Trampling Charge; venom, a bite that knocks over: the save is on the table, the rest is told (PD-420)
@@ -315,10 +317,10 @@ function* turnSteps(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, st
         const dd = pre ? pd.diceFor(cid, at.damageKey, more0) : null;
         const r = dd ? yield* thrown({ key, title: `${name(key)} attacks ${name(s.target)}`, sub: `${at.label}, ${dd.words} damage`, line: `${total} to hit: ${nat20 ? 'a critical hit' : 'a hit'}. Now throw ${dd.words}.`, dice: dd.dice, back: false, anyTurn: reaction }, () => pd.rollAttack(cid, at.damageKey, more0)) : yield* roll(at.damageKey, more0);
         if (dd && (r === null || (!reaction && tidOf(g) !== tid))) return;
-        if (real && tidOf(g) !== tid) { dice(); return; } dmg = r && r.ok ? r.total : at.dmg ? rollDice(nat20 ? critDice(at.dmg) : at.dmg, rng) : 1; } else dmg = rollDice(nat20 ? critDice(at.dmg) : at.dmg, rng);
+        if (real && tidOf(g) !== tid) { dice(); return; } dmg = r && r.ok ? r.total : at.dmg ? rollDice(nat20 ? R.critDice(at.dmg) : at.dmg, rng) : 1; } else dmg = rollDice(nat20 ? R.critDice(at.dmg) : at.dmg, rng);
       const tt = s.target, res = pd.damageFor && at.type && !isAlly(tt) ? pd.damageFor(isMonsterKey(tt) ? { monster: baseName(tt.slice(2)) } : soakOf(t.view().game, tt), dmg, at.type, at.how) : null;   // resistance, immunity, vulnerability (PD-368)
       const typed = res && res.why ? (res.why === 'immune' ? ` (immune to ${at.type})` : ` (${res.why} to ${at.type}: ${res.why === 'resistant' ? 'half' : 'double'} of ${dmg})`) : ''; if (res) dmg = res.applied; if (res && res.why === 'immune') shrugs.add(kindOf(tt) + '|' + at.type);
-      let extra = 0; const more = [...(at.plus || []), ...tac.plus].map(p => { let n = rollDice(nat20 ? critDice(p.damage) : p.damage, rng); const r = pd.damageFor && !isAlly(tt) ? pd.damageFor(isMonsterKey(tt) ? { monster: baseName(tt.slice(2)) } : soakOf(t.view().game, tt), n, p.type, {}) : null; if (r) n = r.applied; dmg += n; extra += n; return ` plus ${n} ${p.type}${p.why ? ` (${p.why})` : ''}${r && r.why ? ` (${r.why})` : ''}`; }).join(''), base = dmg;   // a dragon's bite burns too (PD-420)
+      let extra = 0; const more = [...(at.plus || []), ...tac.plus].map(p => { let n = rollDice(nat20 ? R.critDice(p.damage) : p.damage, rng); const r = pd.damageFor && !isAlly(tt) ? pd.damageFor(isMonsterKey(tt) ? { monster: baseName(tt.slice(2)) } : soakOf(t.view().game, tt), n, p.type, {}) : null; if (r) n = r.applied; dmg += n; extra += n; return ` plus ${n} ${p.type}${p.why ? ` (${p.why})` : ''}${r && r.why ? ` (${r.why})` : ''}`; }).join(''), base = dmg;   // a dragon's bite burns too (PD-420)
       if (real) dice();
       Object.assign(x, { crit: !!nat20, n: dmg, detail: more ? `${base - extra}${typed}${more}, ${base} in all` : `${dmg}${typed}` });
       if (!ask()) landHit(t, g, x, pd, isDM, say, { toss, after });
@@ -409,6 +411,7 @@ const safeNow = (g, k) => !Object.keys(g.pos).some(m => isMonsterKey(m) && !g.en
 /** One turn of one fight on one line of time: going back to a round gives its turns a new name, so what was played before the rewind does not count as played (P24-1). */
 const lineOf = g => (g.combats | 0) + '|' + (g.restored ? g.restored.at : ''), turnId = g => g.enc ? `${g.enc.round}:${g.enc.turn}:${activeKey(g)}|${lineOf(g)}` : '';
 export function tickBots(t, g, pd, state, opts = {}) {
+  if (!rulesetOfTable(g).known) return;   // rules this version does not know: nobody is played here
   { const back = g.restored ? g.restored.at : ''; if (state.back !== back) { if (state.back !== undefined) { state.done = state.crept = ''; state.laid = {}; state.reacted = {}; state.bites = {}; state.saveAt = {}; held.clear(); } state.back = back; } }   // the cards and prompts of the restored moment are open again, under their old ids
   if (throwing.size) return;   // PD-436: dice are in the air
   if (g.halt || dmCall(g, g.dm || t.view().host) || waits(t)) { state.halted = state.halted || Date.now(); return; }   // PD-348.34: paused, or (PD-447) the DM has a call to make, or (PD-466) the player a decision; what was waiting keeps the time it had left

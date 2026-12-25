@@ -1,0 +1,92 @@
+{
+ "ghouls": {
+  "hash": "6d4fe90df04a5cdc5bc5feef7dbd61ed0a8c87aa0230a1fc26d4d7585bb51265",
+  "steps": 255,
+  "counts": {
+   "crit": 7,
+   "miss": 16,
+   "dsave": 9,
+   "stable": 1,
+   "dead": 1,
+   "dash": 1,
+   "disengage": 2,
+   "reaction": 4,
+   "dfail": 0,
+   "lost": 1,
+   "won": 0
+  }
+ },
+ "goblins": {
+  "hash": "ad3e302d8bbed8c2da29a9a315d0b8ce6ef96a90110e29e754bc02f7536053ba",
+  "steps": 224,
+  "counts": {
+   "crit": 2,
+   "miss": 13,
+   "dsave": 12,
+   "stable": 1,
+   "dead": 2,
+   "dash": 4,
+   "disengage": 3,
+   "reaction": 8,
+   "dfail": 0,
+   "lost": 1,
+   "won": 0
+  }
+ },
+ "ogres": {
+  "hash": "c5a055f136467d91618aa66818ee257f06a3caa52de330338b6207f992467dae",
+  "steps": 66,
+  "counts": {
+   "crit": 3,
+   "miss": 1,
+   "dsave": 3,
+   "stable": 0,
+   "dead": 3,
+   "dash": 0,
+   "disengage": 0,
+   "reaction": 2,
+   "dfail": 1,
+   "lost": 1,
+   "won": 0
+  }
+ },
+ "ogres2": {
+  "hash": "71b3a5f16a203a950b3a3984e7d7993e83393d2c6b474676718d1f9891f97ebe",
+  "steps": 137,
+  "counts": {
+   "crit": 1,
+   "miss": 9,
+   "dsave": 4,
+   "stable": 0,
+   "dead": 0,
+   "dash": 1,
+   "disengage": 2,
+   "reaction": 3,
+   "dfail": 0,
+   "lost": 0,
+   "won": 1
+  }
+ },
+ "ops": {
+  "hash": "c92c4c19a470813f1edd1f82f561d9e18c5f5a23dc0f6eb502af3ab39d0d49d7",
+  "steps": 243,
+  "counts": {}
+ },
+ "wolves": {
+  "hash": "9bc614c8d0c45416620ff1c2ce35f836845243ac074f207aa62b7c1d3dba3555",
+  "steps": 211,
+  "counts": {
+   "crit": 4,
+   "miss": 10,
+   "dsave": 14,
+   "stable": 2,
+   "dead": 1,
+   "dash": 0,
+   "disengage": 2,
+   "reaction": 0,
+   "dfail": 0,
+   "lost": 1,
+   "won": 0
+  }
+ }
+}

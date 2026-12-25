@@ -3,14 +3,19 @@
 import { diceWords } from './owndice.js';
 
 export const READY_MS = 12000, LAND_MS = 15000, LINGER_MS = 900;
-/** Where Pretty Dice is. The tests serve a stand-in and say so. */
-export const diceAt = () => String((typeof window !== 'undefined' && window.__mdDiceAt) || '/pretty_dice/');
+/** Where Pretty Dice may be: its newest release, else its main build, which had the throw page first. The tests serve a stand-in and say so. */
+export const PLACES = ['/pretty_dice/', '/pretty_dice/main/'];
+const places = () => typeof window !== 'undefined' && window.__mdDiceAt ? [String(window.__mdDiceAt)] : PLACES;
 let there = null;
-/** Is a Pretty Dice with a throw page at that address? Asked once a page. */
-export function matThere() {
-  if (!there || there.at !== diceAt()) there = { at: diceAt(), p: fetch(diceAt() + 'src/throwpage.js', { method: 'HEAD', cache: 'no-store' }).then(r => r.ok, () => false) };
+/** The first of those with a throw page, or null. Asked once a page; a no is asked again the next time. */
+export function matAt() {
+  const key = places().join(' ');
+  if (!there || there.key !== key) {
+    const mine = there = { key, p: (async () => { for (const at of places()) if (await fetch(at + 'src/throwpage.js', { method: 'HEAD', cache: 'no-store' }).then(r => r.ok, () => false)) return at; if (there === mine) there = null; return null; })() };
+  }
   return there.p;
 }
+export const matThere = () => matAt().then(at => !!at);
 
 const el = (tag, attrs = {}, ...kids) => { const n = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) if (k === 'class') n.className = v; else n.setAttribute(k, v); n.append(...kids); return n; };
 let ui = null, cur = null, chain = Promise.resolve(), seq = 0, hideT = 0;
@@ -28,9 +33,10 @@ function build() {
   return { root, back, title, sub, hold, line, code, go, frame: null, ready: false };
 }
 const post = m => { const f = ui && ui.frame; if (f && f.contentWindow) f.contentWindow.postMessage(m, location.origin); };
-function frame() {
-  if (ui.frame) return;
-  ui.ready = false; ui.frame = el('iframe', { src: diceAt() + '?throw=1', title: 'Pretty Dice: your throw' }); ui.hold.append(ui.frame);
+async function frame() {
+  if (ui.frame) return; const c = cur, at = await matAt(); if (cur !== c || !ui || ui.frame) return;
+  if (!at) { done({ code: true }); return; }
+  ui.ready = false; ui.frame = el('iframe', { src: at + '?throw=1', title: 'Pretty Dice: your throw' }); ui.hold.append(ui.frame);
 }
 function onMessage(e) {
   if (!ui || !ui.frame || e.source !== ui.frame.contentWindow || e.origin !== location.origin) return;

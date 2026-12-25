@@ -4,6 +4,7 @@
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
 export const SKILLS = ['acrobatics', 'animal handling', 'arcana', 'athletics', 'deception', 'history', 'insight', 'intimidation', 'investigation', 'medicine', 'nature', 'perception', 'performance', 'persuasion', 'religion', 'sleight of hand', 'stealth', 'survival'];
 import { grant } from './stance.js';
+import { rulesetOfTable } from '../rulesets/table.js';
 import { tell } from './events.js';
 export const COSTS = ['action', 'bonus', 'none'];
 export const TRY_MAX = 160;
@@ -46,7 +47,7 @@ export function reduceTries(g, op, ctx, h) {   // h: {dm, owns}
     }
     case 'g/tryroll': {
       const n = d.total; if (!x || x.st !== 'roll' || !Number.isInteger(n) || n < -10 || n > 80 || !(isDM || h.owns(g, a, x.key))) return g;
-      const die = Number.isInteger(d.d20) && d.d20 >= 1 && d.d20 <= 20 && n - d.d20 === d.bonus, mod = die && d.bonus ? (d.bonus > 0 ? '+' : '') + d.bonus : '', pass = n >= x.dc;
+      const die = Number.isInteger(d.d20) && d.d20 >= 1 && d.d20 <= 20 && n - d.d20 === d.bonus, mod = die && d.bonus ? (d.bonus > 0 ? '+' : '') + d.bonus : '', pass = rulesetOfTable(g).check.meets(n, x.dc);
       const line = {id: a + ':' + op.s, a, label: `${x.name} · ${capital(x.skill)}`.slice(0, 60), notation: '1d20' + mod, faces: die ? [d.d20] : [], total: n, detail: die ? `1d20: ${d.d20}${mod ? '  ·  ' + mod : ''}` : '', notes: [], at: 0};
       const o = say(put({st: pass ? 'pass' : 'fail', total: n}), `${x.name} rolls ${capital(x.skill)}: ${n}, ${pass ? 'a success' : 'a failure'}.`, {k: 'check', a: x.key, n: n >= 0 ? n : undefined, w: `${capital(x.skill)}: ${pass ? 'a success' : 'a failure'}`, x: line.detail}); return {...o, feed: [...(g.feed || []), line].slice(-FEED_MAX)};
     }

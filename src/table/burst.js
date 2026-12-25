@@ -1,5 +1,6 @@
 /* PD-371: monsters that do something when they die. Pure (no DOM). The pack carries no trait text, so the effects are listed here, from the SRD 5.1 stat blocks.
    {name, r (feet from the creature), save, dc, dmg, type, half (half damage on a success)} or {cond, mark} instead of damage: the words, and the condition the table keeps. */
+import { rulesetOfTable } from '../rulesets/table.js';
 export const DEATHS = {
   'Magmin': {name: 'Death Burst', r: 10, save: 'dex', dc: 11, dmg: '2d6', type: 'fire', half: true},
   'Dust Mephit': {name: 'Death Burst', r: 5, save: 'con', dc: 10, cond: 'blinded for 1 minute (a new save at the end of each of its turns)', mark: 'blinded'},
@@ -32,4 +33,4 @@ export function newDeaths(rows, seen) {
   return out;
 }
 /** What one target takes from the rolled damage. */
-export const takes = (e, n, saved) => saved ? (e.half ? Math.floor(n / 2) : 0) : n;
+export const takes = (e, n, saved, g = null) => rulesetOfTable(g).check.takes(e, n, saved);

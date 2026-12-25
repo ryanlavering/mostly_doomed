@@ -229,3 +229,22 @@ test('the real Pretty Dice throw page: a save, then an attack after the mat was 
   const logged = (await rolls(page)).filter(r => /d20/.test(r.detail));
   for (const [i, v] of [asked[0], asked[first]].entries()) { expect(v[0]).toBeGreaterThanOrEqual(1); expect(v[0]).toBeLessThanOrEqual(20); expect(logged[i].detail).toContain(String(v[0])); }
 });
+
+const only404 = app => { expect(app.errors.filter(e => !/status of 404/.test(e))).toEqual([]); app.errors.length = 0; };   // the browser notes every 404 this test causes
+test('the newest Pretty Dice release has no throw page yet: the mat comes from its main build', async ({ app, page }) => {
+  await page.route(/\/pretty_dice\//, (route, req) => { const u = new URL(req.url()); return u.pathname.startsWith('/pretty_dice/main/') ? route.continue({ url: u.origin + STAND + u.pathname.slice('/pretty_dice/main/'.length) + u.search }) : route.fulfill({ status: 404, body: '' }); });
+  const { key } = await fight(app, page, { at: '', mat: { mode: 'ok', faces: [2] } });
+  await attackBtn(page).click(); await expect(throwBtn(page)).toBeEnabled({ timeout: 10000 });
+  expect(await mat(page).locator('iframe').getAttribute('src')).toBe('/pretty_dice/main/?throw=1');
+  await throwBtn(page).click(); await acted(page, key); only404(app);
+});
+test('no throw page anywhere: a tap still rolls, in code, and the next one asks again', async ({ app, page }) => {
+  let asked = 0; await page.route(/\/pretty_dice\//, route => { asked++; return route.fulfill({ status: 404, body: '' }); });
+  const { key } = await fight(app, page, { at: '' });
+  await attackBtn(page).click(); await acted(page, key);
+  await expect(mat(page)).toBeHidden(); expect(asked).toBeGreaterThanOrEqual(2); only404(app);
+});
+test('@quick the mat tells a player a character\'s save DC, never a monster\'s; the DM sees both', async () => {
+  const { saveWords } = await import('../src/table/castrun.js'), foe = { spell: 'Fumes', dc: 12, by: 'm:Goblin' }, own = { spell: 'Web', dc: 13, by: 'c:a' };
+  expect([saveWords(foe, false), saveWords({ ...foe, by: null }, false), saveWords(own, false), saveWords(foe, true)]).toEqual(['Fumes', 'Fumes', 'Web, DC 13', 'Fumes, DC 12']);
+});

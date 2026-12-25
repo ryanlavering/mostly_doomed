@@ -22,7 +22,7 @@ Was PD-477.
 <!-- SECTION:NOTES:BEGIN -->
 Built to docs/design/dice-mat.md. Menu > Dice: Rolled for you (default) or I throw mine. A person's own attack, damage, save, check, death save and concentration save open the Pretty Dice mat (index.html?throw=1, Pretty Dice branch throw-page, PD-479) over the lower half; only the faces come back and go into the existing roll. Rolled for you runs as before and loads nothing.
 
-Not live until Pretty Dice tags a release with the throw page: until then /pretty_dice/ has none, the choice says so and stays on Rolled for you.
+The game uses the newest Pretty Dice release when it has the throw page, else its main build (/pretty_dice/main/), where the page is live since 2026-12-25.
 
 Still rolled in code: taps on the character sheet's rows; area spell damage; extra damage and rider dice (Bless, inspiration, smite-like extras, monster extras); lock picking and searching (the DM's device rolls); the Examine answer to a captive question; initiative; every bot and monster. Full auto (the default Just me) throws nothing; the Dice sheet says so and offers Ask me at big moments. Not built: Everyone on the mat, the Try a throw card.
 

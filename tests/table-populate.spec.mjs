@@ -22,3 +22,24 @@ test('@quick under full fog everything lands on real floor that can be walked to
   }
   expect(captives).toBeGreaterThan(0); expect(monsters).toBeGreaterThan(SAMPLES.length);
 });
+
+test('@quick MD-74: a rolled scene holds no monster that most of the party cannot hurt (playtest: 57 rounds against a wererat)', async () => {
+  const { hurtable, tirelessOf } = await import('../src/table/canhurt.js'), { damageTaken, resistancesOf } = await import('../src/hooks.js'), { PACK_SRD51 } = await import('../src/pack-srd51.js');
+  const mon = n => PACK_SRD51.monsters.find(m => m.name === n), axe = { type: 'slashing', how: { weapon: true } }, silver = { type: 'piercing', how: { weapon: true, silvered: true } };
+  const who = { axe: [axe], silver: [axe, silver], magic: [{ type: 'slashing', how: { weapon: true, magic: true } }], bolt: [axe, { type: 'fire', how: {} }], slot: [axe, { type: 'fire', how: {}, slot: 1 }], priest: [axe], far: [] };
+  const pd = { attacksOf: c => who[c], spellsOf: c => c === 'priest' ? [{ level: 0, kind: 'save', dmg: '1d8', type: 'radiant' }, { level: 1, kind: 'area', dmg: '3d6', type: 'fire' }] : [], damageFor: (t, n, type, how) => damageTaken(n, type, resistancesOf(mon(t.monster)), how) };
+  const rat = mon('Wererat'), meets = (...c) => hurtable(pd, c)(rat);
+  expect(meets('axe', 'axe')).toBe(false); expect(meets('slot')).toBe(false); expect(meets('axe', 'axe', 'bolt')).toBe(false);
+  for (const c of ['silver', 'magic', 'bolt', 'priest']) expect(meets(c), c).toBe(true);
+  expect(meets('axe', 'bolt')).toBe(true); expect(meets('far')).toBe(true); expect(meets('far', 'axe')).toBe(false); expect(tirelessOf(pd, 'priest')).toHaveLength(2);
+  expect(hurtable(pd, ['axe'])(mon('Goblin'))).toBe(true); expect(hurtable({}, ['axe'])(rat)).toBe(true);
+  // and Populate asks: with only a wererat to choose besides goblins, a party with axes never meets it
+  const store = {}; globalThis.localStorage = { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } };
+  const { populate } = await import('../src/table/encpane.js'), { loadMapRecord, loadLocal } = await import('../src/map/mappane.js'), met = { axe: 0, magic: 0 };
+  for (const cid of ['axe', 'magic']) for (let seed = 1; seed <= 30; seed++) {
+    const s = SAMPLES[0], t = { meta: { roomId: 'hurt' }, submit() {}, emit() {}, view: () => ({ me: 'dm', game: g }) }; loadMapRecord(t, { ...sampleExport(s), name: s.name });
+    const m = loadLocal(t), i = m.cells.indexOf('o'), g = { map: { w: m.w, h: m.h, label: s.name, cells: m.cells }, pos: { 'c:a': { x: i % m.w, y: Math.floor(i / m.w), sz: 1 } }, cards: Object.fromEntries([1, 2, 3, 4].map(n => ['p' + n, { card: { cid, level: 5 } }])), loot: [] };
+    populate(t, g, { ...pd, bag: {}, save() {}, monsterPool: () => [mon('Goblin'), rat] }, seeded(seed)); if (Object.keys(loadLocal(t).staged).some(k => /Wererat/.test(k))) met[cid]++;
+  }
+  expect(met.axe).toBe(0); expect(met.magic).toBeGreaterThan(0);
+});

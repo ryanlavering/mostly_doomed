@@ -6,6 +6,7 @@ import { reduceWorld } from './worldstate.js';   // MD-30
 import { reduceStory } from './story.js';   // MD-33
 import { reduceClock, runClock, cleanClock } from './clock.js';
 import { DEFAULT_RULES } from '../characters.js';
+import { rulesetOfTable } from '../rulesets/table.js';
 import {noteStep, reduceUnstep} from './unstep.js';
 import { reducePause } from './pause.js';
 import { decode, seen } from '../map/grid.js';
@@ -63,7 +64,7 @@ function rollEvent(g, uid, r, dm) {
   const a = hit ? hit[0] : own ? 'c:' + own.card.cid : null, rest = hit ? label.slice(hit[1].length).replace(/^[\s·:]+/, '') : a || uid !== dm ? label : '';
   return {k: 'roll', ...(a ? {a} : {}), n: Number.isInteger(r.total) && r.total >= 0 ? r.total : undefined, w: rest || String(r.notation || '').slice(0, 40), x: [r.notation, r.detail].filter(Boolean).join(': ')};
 }
-const freshUse = (g, key) => { const u = g.use[key], tid = tidOf(g); return u && u.tid === tid ? u : {tid, ft: 0, dash: false, dis: false, diagN: 0}; };
+const freshUse = (g, key) => { const u = g.use[key], tid = tidOf(g); return u && u.tid === tid ? u : rulesetOfTable(g).turn.freshMove(tid); };
 const PACE_IDS = ['ludicrous', 'faster', 'fast', 'normal', 'slow'];
 export const CHECK_SKILLS = ['perception', 'investigation', 'medicine', 'insight', 'survival'];
 /** MD-19: a member takes one of their further characters out of the party again; not in the middle of a fight, where it holds a place in the order. */
@@ -73,6 +74,8 @@ function dropAlso(g, a, cid) {
   const {[id]: _e, ...cards} = g.cards, {[key]: _p, ...pos} = g.pos, not = x => x.key !== key;
   return {...g, cards, pos, dreq: g.dreq.filter(not), fx: g.fx.filter(not), ...(g.enc ? {enc: {...g.enc, queue: g.enc.queue.filter(not)}} : {})};
 }
+/** The ops that the rule set's check, turn and down decide: at a table of rules this version does not know they change nothing (rule 4 of docs/design/rule-sets.md). */
+export const RULE_OPS = new Set(['g/tpl', 'g/tplsave', 'g/checkres', 'g/tryroll', 'g/eact', 'g/act', 'g/hand', 'g/stance', 'g/ready', 'g/move', 'g/react', 'g/endturn', 'g/down', 'g/dsave', 'g/dfail', 'g/stabilize', 'g/revive', 'g/npc', 'g/capt', 'g/tend']);
 /** Only characters of the table's rule set can join it. */
 const ofRules = (g, card) => (card.rules || DEFAULT_RULES) === (g.rules || DEFAULT_RULES);
 export const game = {
@@ -97,6 +100,7 @@ export const game = {
     if (pz !== undefined) return pz;
     const us = reduceUnstep(g, op, ctx, {dm: g.dm || ctx.host});   // PD-464
     if (us !== undefined) return us;
+    if (RULE_OPS.has(op.k) && !rulesetOfTable(g).known) return g;
     if (cannot(g, op)) return g;   // P19-1: paralyzed, stunned, ...: no action, reaction or movement
     const ck = reduceClock(g, op, ctx, {dm: g.dm || ctx.host}); if (ck !== undefined) return ck;
     const wd = reduceWorld(g, op, ctx, {dm: g.dm || ctx.host}); if (wd !== undefined) return wd;
@@ -169,7 +173,7 @@ export const game = {
         const x = act === 'search' ? tok.x : d.x, y = act === 'search' ? tok.y : d.y;
         if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0 || x >= g.map.w || y >= g.map.h || (act !== 'search' && Math.max(Math.abs(tok.x - x), Math.abs(tok.y - y)) > (tok.sz || 1))) return g;
         if (g.dreq.some(r => r.key === key && r.act === act && r.x === x && r.y === y)) return g;
-        const pick = act === 'unlock' && g.enc && g.enc.phase === 'combat', cur = pick && (g.enc.acts[key] || {action: false, bonus: false});
+        const pick = act === 'unlock' && g.enc && g.enc.phase === 'combat', cur = pick && (g.enc.acts[key] || rulesetOfTable(g).turn.unspent());
         if (pick && (activeKey(g) !== key || cur.action)) return g;   // picking a lock is the turn's action (PD-374)
         const mod = act === 'unlock' && Number.isInteger(d.mod) && d.mod >= -5 && d.mod <= 20 ? {mod: d.mod} : {};
         const die = ['unlock', 'search'].includes(act) && Number.isInteger(d.die) && d.die >= 1 && d.die <= 12 ? {die: d.die} : {};   // MD-52: an inspiration die, rolled by who asks
@@ -220,7 +224,7 @@ export const game = {
       case 'g/checkres': {   // the character's player (or bot) reports the total; pass or fail is worked out here, from the DM's DC
         const x = g.exams.find(q => q.id === d.id), total = d.total;
         if (!x || x.st !== 'roll' || !Number.isInteger(total) || total < -5 || total > 60 || !(a === dm || owns(g, a, x.key))) return g;
-        const pass = total >= x.dc, die = Number.isInteger(d.d20) && d.d20 >= 1 && d.d20 <= 20 && total - d.d20 === d.bonus, who = (Object.values(g.cards).find(c => c.card.cid === x.key.slice(2)) || {card: {}}).card.name || '?', mod = die && d.bonus ? (d.bonus > 0 ? '+' : '') + d.bonus : '';
+        const pass = rulesetOfTable(g).check.meets(total, x.dc), die = Number.isInteger(d.d20) && d.d20 >= 1 && d.d20 <= 20 && total - d.d20 === d.bonus, who = (Object.values(g.cards).find(c => c.card.cid === x.key.slice(2)) || {card: {}}).card.name || '?', mod = die && d.bonus ? (d.bonus > 0 ? '+' : '') + d.bonus : '';
         const line = {id: a + ':' + op.s, a, label: `${who} · ${x.skill[0].toUpperCase() + x.skill.slice(1)}`.slice(0, 60), notation: '1d20' + mod, faces: die ? [d.d20] : [], total, detail: die ? `1d20: ${d.d20}${mod ? '  ·  ' + mod : ''}` : '', notes: [], at: 0};   // a check is a roll like any other: the table sees the die and the modifier (run 7, verdict 010)
         return tell({...g, feed: [...g.feed, line].slice(-FEED_MAX), exams: g.exams.map(q => q === x ? {...q, st: pass ? 'pass' : 'fail', total} : q), loot: pass ? g.loot.map(l => l.id === x.item ? {...l, known: true} : l) : g.loot}, null, {k: 'check', a: x.key, n: total >= 0 ? total : undefined, w: `${x.skill[0].toUpperCase() + x.skill.slice(1)} check: ${pass ? 'success' : 'failure'}`, x: line.detail});
       }
@@ -399,11 +403,12 @@ export const game = {
         return {...g, oa: g.oa.filter(x => x.id !== d.id), reacted: d.take ? {...g.reacted, [o.reactor]: roundOf(g)} : g.reacted};
       }
       case 'g/act': {
-        if (!g.pos[d.key] || !['dash', 'disengage'].includes(d.act) || !(a === dm || owns(g, a, d.key))) return g;
-        const u = freshUse(g, d.key), e = g.enc, live = e && e.phase === 'combat' && activeKey(g) === d.key, cur = live && e.acts[d.key] || {action: false, bonus: false};
-        const cost = d.bonus === true ? 'bonus' : 'action'; if (live && cur[cost]) return g;   // MD-50: Cunning Action, Step of the Wind. Dash and Disengage are the turn's action: none left, no dash (run 7 friction 017: bots dashed and then attacked)
-        const who = d.key[0] === 'c' ? (Object.values(g.cards).find(c => c.card.cid === d.key.slice(2)) || {card: {}}).card.name || '?' : d.key.slice(2), told = live && d.tell === true ? {elog: [...(g.elog || []), `${who} ${d.act === 'dash' ? 'dashes' : 'disengages (no opportunity attack)'}.`].slice(-8)} : {};   // a person's own tap is in the event list too; a bot tells it itself (run 10, 026)
-        return {...(live ? tell(g, null, {k: 'guard', a: d.key, w: d.act === 'dash' ? 'dashes' : 'disengages'}) : g), ...told, ...(live ? {enc: {...e, acts: {...e.acts, [d.key]: {...cur, [cost]: true}}}} : {}), use: {...g.use, [d.key]: {...u, ...(d.act === 'dash' ? {dash: true} : {dis: true})}}};
+        const T = rulesetOfTable(g).turn;
+        if (!g.pos[d.key] || typeof d.act !== 'string' || !Object.hasOwn(T.MOVES, d.act) || !(a === dm || owns(g, a, d.key))) return g;
+        const u = freshUse(g, d.key), e = g.enc, live = e && e.phase === 'combat' && activeKey(g) === d.key, cur = live && e.acts[d.key] || T.unspent();
+        const cost = T.moveCost(d.bonus); if (live && cur[cost]) return g;   // MD-50: Cunning Action, Step of the Wind. Dash and Disengage are the turn's action: none left, no dash (run 7 friction 017: bots dashed and then attacked)
+        const who = d.key[0] === 'c' ? (Object.values(g.cards).find(c => c.card.cid === d.key.slice(2)) || {card: {}}).card.name || '?' : d.key.slice(2), told = live && d.tell === true ? {elog: [...(g.elog || []), `${who} ${T.MOVES[d.act].told}.`].slice(-8)} : {};   // a person's own tap is in the event list too; a bot tells it itself (run 10, 026)
+        return {...(live ? tell(g, null, {k: 'guard', a: d.key, w: T.MOVES[d.act].does}) : g), ...told, ...(live ? {enc: {...e, acts: {...e.acts, [d.key]: {...cur, [cost]: true}}}} : {}), use: {...g.use, [d.key]: {...u, ...T.MOVES[d.act].mark}}};
       }
       case 'g/tpl': {   // a spell template: the reducer works out who is hit from the PUBLIC positions (hidden tokens are never here); saves are recorded separately
         const t = g.map && cleanTpl(d, g.map.w, g.map.h), by = typeof d.by === 'string' && keyOk(d.by) ? d.by : null;
@@ -413,7 +418,7 @@ export const game = {
         const ex = cleanSpell(d, g, a === dm ? 'dm' : ''), e = {id: a + ':' + op.s, a, by, ...t, ...ex, spell: String(d.spell || '').slice(0, 40), save, dc, hits: ex.on ? [ex.on] : (boom && boom.hits ? boom.hits.filter(k => g.pos[k]) : targets(t, g.pos)).filter(k => !(k[0] === 'm' && g.enc && g.enc.down && g.enc.down[k])), saves: {}};
         if (a === dm && typeof d.burst === 'string' && d.burst) e.burst = d.burst.slice(0, 40);
         if (d.auto === true) { e.auto = true; if (e.dmg && Number.isInteger(d.n) && d.n >= 0 && d.n <= 999) e.n = d.n; }   // PD-465: resolves itself; the caster's damage roll comes with it
-        if (save === 'str' || save === 'dex') for (const k of e.hits) if ((g.dying && g.dying[k]) || (g.enc && g.enc.down && g.enc.down[k]) || failsSave(g, k)) e.saves[k] = false;   // the unconscious fail Strength and Dexterity saves (SRD)
+        if (rulesetOfTable(g).check.autoFails(save)) for (const k of e.hits) if ((g.dying && g.dying[k]) || (g.enc && g.enc.down && g.enc.down[k]) || failsSave(g, k)) e.saves[k] = false;   // the unconscious fail Strength and Dexterity saves (SRD)
         let laid = {...(e.ends ? saveLaid(g, e.on, e.cond) : g), ...(boom ? {enc: {...g.enc, burst: g.enc.burst.map(b => b === boom ? {...b, laid: true} : b)}} : {}), tpl: [...g.tpl, e].slice(-10)};
         if (e.auto && e.n !== undefined) laid = tell(laid, `${e.spell}: ${e.n} ${e.type} damage rolled (${e.dmg}).`, {k: 'roll', ...(by ? {a: by} : {}), n: e.n, w: `${e.spell} damage`, x: `${e.dmg} ${e.type}`});
         return e.on && e.saves[e.on] === false && (e.cond || e.prone) ? afterSave(laid, e.on, e, false, undefined) : laid;   // failed already: what comes with it does too
