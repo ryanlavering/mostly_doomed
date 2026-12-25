@@ -185,7 +185,10 @@ function turnPlan(g, me, opts) {
       move(p, speed);
     }
   }
-  if (!dashed && strike()) { if (me.twin && atk && !atk.ranged && !steps.some(s => s.bonus)) steps.push({t: (me.powers || []).some(p => p.kind === 'flurry' && p.left > 0) ? 'flurry' : 'second'}); const more = (me.powers || []).find(p => p.kind === 'again' && p.left > 0); if (more && !((g.enc && g.enc.acts && g.enc.acts[key]) || {}).surged && (foes.length > 1 || me.hp <= me.maxHp / 2)) steps.push({t: 'power', power: more.id}); }   // Dash was the action
+  // MD-52: Patient Defense. With several foes at its side a monk would rather be hard to hit than strike once more: hurt, or three of them.
+  const beset = () => { const n = foesOf(state, key).filter(k => gap(here, state.pos[k]) <= 5).length; return n >= 3 || (n === 2 && me.hp <= me.maxHp / 2); };
+  const struck = !dashed && strike(), guard = beset() && fast('dodge'); if (guard) steps.push({t: 'dodge', ...guard});
+  if (struck) { if (me.twin && atk && !atk.ranged && !steps.some(s => s.bonus)) steps.push({t: (me.powers || []).some(p => p.kind === 'flurry' && p.left > 0) ? 'flurry' : 'second'}); const more = (me.powers || []).find(p => p.kind === 'again' && p.left > 0); if (more && !((g.enc && g.enc.acts && g.enc.acts[key]) || {}).surged && (foes.length > 1 || me.hp <= me.maxHp / 2)) steps.push({t: 'power', power: more.id}); }   // Dash was the action
   return [...steps, {t: 'endturn'}];
 }
 

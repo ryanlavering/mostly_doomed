@@ -98,3 +98,13 @@ test('on a phone: Bless goes to those chosen, their sheets roll the d4, and Undo
   const rolls = await page.evaluate(async id => { const out = []; for (let i = 0; i < 4; i++) { const r = await window.__pd.rollSave(id, 'wis', { dc: 10 }); out.push(JSON.stringify(r)); } return out; }, f); for (const r of rolls) expect(r).toMatch(/d4/i);
   await page.getByRole('button', { name: /^Undo/ }).first().click(); await expect.poll(() => on(f)).toBe(false); expect(await page.evaluate(() => window.__pdTable.view().game.boons)).toEqual({}); expect(await page.evaluate(id => Object.keys(window.__pd.charOps.find(id).active || {}), c)).toEqual([]);
 });
+
+test('@quick a monk bot with foes all round takes Patient Defense instead of another strike', () => {
+  const g = fight([hero('m', 'Monk')], [6]), at = (x, y) => ({ x, y, sz: 1 }), round = n => ({ ...g, pos: { 'c:m': at(5, 2), ...Object.fromEntries([at(6, 2), at(4, 2), at(5, 3)].slice(0, n).map((p, i) => [`m:Orc ${i + 1}`, p])) } });
+  const ki = { id: 'ki', kind: 'quick', acts: ['dodge'], left: 2 }, me = (o = {}) => ({ key: 'c:m', hp: 20, maxHp: 20, speed: 30, role: 'melee', twin: true, attacks: [{ key: 'x', reach: 5 }], powers: [ki], ...o });
+  const does = (n, o) => plan(round(n), me(o)).map(s => s.t), guard = { t: 'dodge', bonus: true, pay: 'ki' };
+  expect(plan(round(2), me({ hp: 9 }))).toContainEqual(guard); expect(does(2, { hp: 9 })).toEqual(['attack', 'dodge', 'endturn']); expect(does(3)).toEqual(['attack', 'dodge', 'endturn']);
+  expect(does(2)).toEqual(['attack', 'second', 'endturn']); expect(does(1, { hp: 9 })).toEqual(['attack', 'second', 'endturn']); expect(does(3, { powers: [{ ...ki, left: 0 }] })).toEqual(['attack', 'second', 'endturn']);
+  const T = table([hero('m', 'Monk')]), paid = []; T.pd.usePower = (id, p, n) => { paid.push([id, p, n]); return { ok: true }; }; playTurn(T.t, T.g, 'c:m', T.pd, { steps: [guard] });
+  expect(paid).toEqual([['m', 'ki', 1]]); expect(T.g.enc.acts['c:m']).toMatchObject({ bonus: true, action: false }); expect(stanceWords(T.g, 'c:m')).toContain('dodging');
+});

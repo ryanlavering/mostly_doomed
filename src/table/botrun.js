@@ -251,7 +251,7 @@ function* turnSteps(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, st
       if (handsFor(t.view().game, key, pd).now) t.submit('g/carry', { key: s.target, by: key });
     }
     else if (s.t === 'out') { if (!t.submit('g/out', { key })) t.submit('g/endturn', {}); }
-    else if (s.t === 'dodge') t.submit('g/stance', { key, act: 'dodge' });
+    else if (s.t === 'dodge') { if (s.pay && !(pd.usePower(key.slice(2), s.pay, 1) || {}).ok) continue; t.submit('g/stance', { key, act: 'dodge', ...(s.bonus ? { bonus: true } : {}) }); }
     else if (s.t === 'dash' || s.t === 'disengage') { { if (s.pay && !(pd.usePower(key.slice(2), s.pay, 1) || {}).ok) continue; if (!t.submit('g/act', { key, act: s.t, ...(s.bonus ? { bonus: true } : {}) }) && s.bonus) continue; } say(`${name(key)} ${s.t === 'dash' ? 'dashes' : 'disengages (no opportunity attack)'}.`, false); }
     else if (s.t === 'attack') {
       if (!reaction && !s.off && acted()) continue;   // one action a turn, whichever button asks
