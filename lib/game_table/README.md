@@ -12,4 +12,6 @@ Serverless "table" for multi-device play. Standalone spike with a stand-in game 
 
 Needs HTTPS (or localhost) for camera and crypto. Rebuild vendor: `npm run vendor`. Tests: `npm run serve`, then `node test/reducer.test.mjs`, `node test/qr.mjs`, `npm test` (e2e, uses public Nostr relays).
 
+A table contacts nobody until its first invite is made (`quiet` rooms in `src/net.js`, `meta.alone`).
+
 Known limits (spike): two tabs in one browser profile are the same player; no TURN (strict NATs may fail); signatures are about names only: a member can still say foolish things in their own name, date them as they like (a former host can write actions dated to when they were host), or sign two different actions with one number (devices could then differ); nothing limits how fast one member writes. Going over from version 2, the host cuts everything into one signed cut; a member who was away both over a change of host and over that upgrade cannot follow it and needs a fresh invite. Dice are rolled on the roller's device.
