@@ -389,7 +389,7 @@ export const game = {
         if (!isDM) { if (!owns(g, a, key) || g.mode.move === 'dm' || (g.mode.move === 'turn' && (g.enc && g.enc.phase === 'combat' ? activeKey(g) !== key : activeCid(g) !== key.slice(2)))) return g; }
         const last = d.path[d.path.length - 1], u = freshUse(g, key);
         if (forced) { if (!Number.isInteger(last.x) || !Number.isInteger(last.y) || !fits(g.map, last.x, last.y, tok.sz) || othersOf(g, key).some(o => overlaps(last.x, last.y, tok.sz, o))) return g; return {...g, pos: {...g.pos, [key]: {...tok, x: last.x, y: last.y}}}; }
-        const r = pathCost(g.map, tok, d.path, othersOf(g, key), g.mode.diag, u.diagN);
+        const r = pathCost(g.map, tok, d.path, othersOf(g, key), g.mode.diag, u.diagN, rulesetOfTable(g).distance);
         if (r.error) return g;
         const fresh = provokes(tok, d.path, reactorsFor(g, key), {disengaged: u.dis}).map(k => ({id: a + ':' + op.s + ':' + k, reactor: k, mover: key, tid: u.tid, at: leavingFrom(tok, d.path, g.pos[k])}));
         const oa = [...g.oa.filter(o => o.tid === u.tid), ...fresh].slice(-20);

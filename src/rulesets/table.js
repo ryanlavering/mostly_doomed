@@ -4,9 +4,10 @@ import * as check from './5e/check.js';
 import * as turn from './5e/turn.js';
 import * as down from './5e/down.js';
 import * as conditions from './5e/conditions.js';
+import * as distance from './5e/distance.js';
 import { DEFAULT_RULES } from './default.js';
 
-const FIVE = { known: true, check, turn, down, conditions };
+const FIVE = { known: true, check, turn, down, conditions, distance };
 /** A set with no table parts of its own yet borrows 5e's (the ?debug toy, until step 3 of the design). */
 export const TABLE_RULES = { '5e': FIVE, toy: FIVE };
 /** Rules this version does not know: nothing hits, nothing is settled. */
@@ -16,6 +17,7 @@ export const UNKNOWN_TABLE = {
   turn: { SPENDS: [], MOVES: {}, unspent: turn.unspent, freshMove: turn.freshMove, reach: speed => speed, moveCost: () => 'action', stanceCost: () => 'action', dodgeHinders: () => false, dodgeHelpsSave: () => false, reactionBack: reacted => reacted, reactionSpent: () => false, handCost: () => ({ ok: false, use: 'none', why: 'Rules not known here' }) },
   down: { fallen: down.fallen, getsUp: () => false, deathSave: x => x, hurtDown: x => x, blowAtZero: () => ({ n: 0, dead: false }), massive: () => false, stable: x => x, savesNow: () => false, tends: () => false, tallyWords: down.tallyWords },
   conditions: { LIST: [], clean: () => null, fromRider: () => ({}), onlyOne: () => false, holds: () => true, nextTurn: c => c, helpless: () => '', failsSave: () => false, speedLost: () => 0, standFt: () => 0, dyingEdges: () => ({ adv: [], dis: [] }), edges: () => ({ adv: [], dis: [] }) },
+  distance: { feet: () => Infinity, alternates: () => false, step: () => null },
 };
 /** The rules of the table `g` (anything with `rules`); missing means 5e. */
 export function rulesetOfTable(g) {

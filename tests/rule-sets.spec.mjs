@@ -34,7 +34,7 @@ test('@quick no new literal 5e outside the rule set\'s own files', () => {
 });
 
 /* MD-15: these parts are asked for through the table's rule set. */
-const PARTS = ['check', 'turn', 'down', 'conditions'];
+const PARTS = ['check', 'turn', 'down', 'conditions', 'distance'];
 test('@quick the table asks g.rules: missing means 5e, and an unknown set answers every member of 5e', () => {
   expect(rulesetOfTable(null)).toBe(TABLE_RULES['5e']); expect(rulesetOfTable({})).toBe(TABLE_RULES['5e']); expect(rulesetOfTable({ rules: 'pf9' })).toBe(UNKNOWN_TABLE); expect(rulesetOfTable({ rules: 'toString' })).toBe(UNKNOWN_TABLE);
   for (const id of Object.keys(RULESETS)) expect(rulesetOfTable({ rules: id }).known, id).toBe(true);
