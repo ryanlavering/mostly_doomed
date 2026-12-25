@@ -1,10 +1,10 @@
 ---
 id: MD-60
 title: 'Boss fights: one big foe with helpers, just before somebody levels'
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-25T07:34:00Z'
-updated_date: '2026-12-25T07:52:00Z'
+updated_date: '2026-12-25T08:04:00Z'
 labels: []
 dependencies: []
 ordinal: 60000
