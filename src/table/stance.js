@@ -106,7 +106,7 @@ export const dodgesSave = (g, k, ability) => ability === 'dex' && !!stanceOf(g, 
 /** What a creature is doing, for the turn order and Describe. */
 export function stanceWords(g, k) {
   const s = stanceOf(g, k), b = (g.boons || {})[k] || {};   // boons: powers.js (MD-28)
-  return [s.prone && 'prone', ...(s.conds ? namesOn(g, k) : []), s.dodge && 'dodging', s.hide !== undefined && 'hidden', s.help && `helping against ${nameOf(g, s.help)}`, s.ready && 'attack readied', s.mocked && 'mocked', s.given && 'advantage on the next attack', s.slow && 'slowed', s.lit && 'glimmering', s.chill && 'no healing', b.rage && 'raging', b.die && `inspired (d${b.die.n})`, ...boonWords(g, k)].filter(Boolean);
+  return [s.prone && 'prone', ...(s.conds ? namesOn(g, k) : []), s.dodge && 'dodging', s.hide !== undefined && 'hidden', s.help && `helping against ${nameOf(g, s.help)}`, s.ready && 'attack readied', s.mocked && 'mocked', s.given && 'advantage on the next attack', s.slow && 'slowed', s.lit && 'glimmering', s.chill && 'no healing', b.rage && 'raging', b.form && `in ${b.form.name} form`, b.die && `inspired (d${b.die.n})`, ...boonWords(g, k)].filter(Boolean);
 }
 /** Someone with a readied attack who could use it on `mover` where it stands now. The monster's turn waits a little for them. */
 export const readyFor = (g, mover, reacted) => Object.keys((g.enc && g.enc.stance) || {}).find(k => { const r = stanceOf(g, k).ready; return r && !r.hush && !reacted(k) && monster(k) !== monster(mover) && g.pos[k] && g.pos[mover] && gap(g.pos[k], g.pos[mover]) <= r.ft && clear(g.map, g.pos[k], g.pos[mover]); }) || null;

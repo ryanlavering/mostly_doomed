@@ -416,6 +416,7 @@ export function normalizeCharacter(raw) {
   if ('hitDie' in c && !HIT_DICE.includes(c.hitDie)) drop('hitDie', 'must be 4, 6, 8, 10 or 12');
   if ('hp' in c && !(c.hp && isInt(c.hp.max, 1, 9999) && (c.hp.cur === undefined || isInt(c.hp.cur, -9999, 9999)))) drop('hp', 'must be {max, cur}');
   if ('alignment' in c && c.alignment !== '' && !ALIGNMENTS.includes(c.alignment)) drop('alignment', 'is not one of the nine');
+  if ('form' in c) { const f = c.form; if (!(f && typeof f === 'object' && typeof f.name === 'string' && isInt(f.hp, 1, 999) && isInt(f.max, 1, 999) && isInt(f.ac, 0, 40) && isInt(f.speed, 0, 200) && Array.isArray(f.atk))) drop('form', 'is not a beast form'); }   // MD-52: Wild Shape
   if ('class' in c && typeof c.class !== 'string') drop('class', 'must be text');
   else if (typeof c.class === 'string') c.class = c.class.slice(0, 40);
   if ('conditions' in c) { if (Array.isArray(c.conditions)) c.conditions = cleanConds(c.conditions); else drop('conditions', 'must be a list'); }   // Frightened, Poisoned... shown on the sheet and in the tracker

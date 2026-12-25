@@ -130,6 +130,11 @@ export const UNIVERSAL = {
     effects: [{ kind: 'toggle', id: 'guidance', label: 'Guidance', scope: 'roll' }, { kind: 'dice', on: ['check'], die: 'd4', sign: 1, when: { toggle: 'guidance' } }] },
 };
 
+/* MD-52: switches a feature of one's own puts on at the table (the pool is spent there). On no sheet until it is on. */
+const HELD = {
+  'sacred-weapon': { id: 'sacred-weapon', name: 'Sacred Weapon', note: 'Sacred Weapon: + Charisma to hit', effects: [{ kind: 'toggle', id: 'sacred-weapon', label: 'Sacred Weapon', scope: 'sticky' }, { kind: 'bonus', on: ['attack'], value: 'max(1,cha)', when: { toggle: 'sacred-weapon', unspelled: true } }] },
+};
+
 /** Formula context for a character: ability modifiers, prof, level (class columns arrive with the class tables). */
 export function ctxOf(ch) { const c = { prof: profOf(ch), level: levelOf(ch), classLevel: levelOf(ch) }; for (const a of ABILITIES) c[a] = modOf(ch, a); for (const [k, v] of Object.entries(classColsOf(ch))) c['col.' + k] = v; return c; }
 
@@ -142,7 +147,7 @@ export function effectsOf(ch, table = FEATURES) {
   // pack features the character has by class, level, subclass, species, background and feats (rules.js); a hand-picked trait with the same meaning wins
   const picked = ch ? ch.traits || [] : [], derived = ch ? featureIdsOf(ch).filter(id => !(id === 'lucky' && picked.includes('halfling-lucky'))) : [];
   const packFx = id => { const f = RULES.features[id]; return f && Array.isArray(f.effects) && f.effects.length ? { name: f.name, note: '', effects: f.effects } : null; };
-  const feats = (ch ? [...new Set([...Object.keys(UNIVERSAL), ...picked, ...derived])] : []).map(id => [id, table[id] || UNIVERSAL[id] || packFx(id)]);
+  const feats = (ch ? [...new Set([...Object.keys(UNIVERSAL), ...picked, ...derived, ...Object.keys(HELD).filter(id => (ch.active || {})[id])])] : []).map(id => [id, table[id] || UNIVERSAL[id] || HELD[id] || packFx(id)]);
   if (ch) for (const { it, m } of activeItems(ch)) feats.push(['item:' + it.id, { name: it.name, note: `${it.name}: ${m.note}`, effects: m.effects }]);   // magic items count like features while they are equipped (and attuned)
   for (const [id, f] of feats) {
     if (!f) continue;

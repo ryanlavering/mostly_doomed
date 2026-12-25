@@ -2,6 +2,7 @@
 import { concHit } from './conc.js';
 import { openBodies, searchWhy } from './bodies.js';
 import { rollCheck } from './exam.js';
+import { handCheck } from './inspire.js';
 import { handsFor } from './hands.js';
 import { spellTargets } from './spells.js';
 import { spellsOn } from './boons.js';
@@ -325,7 +326,7 @@ function secretLine(t, l, $) { const s = speakUp(t) ? null : secretsOf(t, l); re
 /** MD-24: looking `f` over as `k`: {why, title, run}. The roll is made here, where the sheet is. */
 export function lookDo(t, g, f, k, isDM) {
   const no = lookWhy(g, f, k), why = no === null ? (f.by || {})[k] !== undefined ? f.who ? 'Talked to already' : 'Looked it over already' : 'Not now' : no || offWhy(g, 'object', isDM), pay = g.enc && g.enc.phase === 'combat';
-  return { why, title: why || (pay ? 'Uses the action' : ''), run: () => askFirst(t, { type: 'object', key: k, text: `${nameOf(g, k)}: ${lookWords(f).replace(/^./, c => c.toLowerCase())}` }, () => t.submit('g/featlook', { id: f.id, key: k, total: rollCheck((host() || {}).bag, k, lookSkill(g, f)).total })) };
+  return { why, title: why || (pay ? 'Uses the action' : ''), run: () => askFirst(t, { type: 'object', key: k, text: `${nameOf(g, k)}: ${lookWords(f).replace(/^./, c => c.toLowerCase())}` }, () => handCheck(t, { op: 'g/featlook', base: { id: f.id, key: k }, key: k, r: rollCheck((host() || {}).bag, k, lookSkill(g, f)), label: `${capFirst(lookSkill(g, f))}` })) };
 }
 /** Taking a reward, or freeing a captive, as `k` who stands next to it: {label, why, title, run}. In a fight a captive is freed on the turn of one next to them, with the action (PD-363). */
 export function lootDo(t, g, l, k, me, isDM) {
@@ -341,7 +342,7 @@ export function doorDo(t, g, k, x, y, isDM) {
   const blocked = act === 'close' && Object.values(g.pos).some(q => x >= q.x && x < q.x + (q.sz || 1) && y >= q.y && y < q.y + (q.sz || 1));   // someone stands in the doorway: it cannot be shut
   const noAct = act === 'unlock' && g.enc && g.enc.phase === 'combat' && (activeKey(g) !== k || !!(g.enc.acts[k] || {}).action);
   return { act, blocked, why: blocked ? 'Someone is standing in the doorway' : noAct ? 'Picking a lock takes your action, on your turn' : off || (sent ? 'Asked: waiting for the DM\'s device' : ''),
-    run: () => askFirst(t, { type: 'object', key: k, text: `${nameOf(g, k)}: ${act} the door at ${x},${y}` }, () => t.submit('g/dreq', { key: k, act, x, y, ...(act === 'unlock' ? { mod: lockBonus((host() || {}).bag, k) } : {}) })) };
+    run: () => askFirst(t, { type: 'object', key: k, text: `${nameOf(g, k)}: ${act} the door at ${x},${y}` }, () => act === 'unlock' ? handCheck(t, { op: 'g/dreq', base: { key: k, act, x, y, mod: lockBonus((host() || {}).bag, k) }, key: k, label: 'picking the lock' }) : t.submit('g/dreq', { key: k, act, x, y })) };
 }
 export function renderDoors({ table: t, g, me, isDM, $ }) {
   if (!g.map) return null;
@@ -355,7 +356,7 @@ export function renderDoors({ table: t, g, me, isDM, $ }) {
         $('button', { class: 'small', disabled: r.why ? '' : null, title: r.why || null, onclick: r.run }, r.act === 'open' ? 'Open' : r.act === 'close' ? (r.blocked ? 'Close (occupied)' : 'Close') : 'Try the lock')));
     }
   }
-  const search = toks.length ? $('div', { class: 'row' }, ...toks.map(k => $('button', { class: 'small', disabled: pending.has(k + 'search' + g.pos[k].x + g.pos[k].y) ? '' : null, onclick: () => t.submit('g/dreq', { key: k, act: 'search' }) }, toks.length > 1 ? `${nameOf(g, k)} searches` : 'Search for secret doors'))) : null;
+  const search = toks.length ? $('div', { class: 'row' }, ...toks.map(k => $('button', { class: 'small', disabled: pending.has(k + 'search' + g.pos[k].x + g.pos[k].y) ? '' : null, onclick: () => handCheck(t, { op: 'g/dreq', base: { key: k, act: 'search' }, key: k, label: 'the search' }) }, toks.length > 1 ? `${nameOf(g, k)} searches` : 'Search for secret doors'))) : null;
   if (!rows.length && !search) return null;   // what a door did is told in the log (PD-459)
   return $('div', { class: 'card', 'data-key': 'doors' }, $('h2', {}, 'Doors'), ...rows, search);
 }

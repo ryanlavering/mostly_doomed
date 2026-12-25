@@ -22,11 +22,11 @@ import { randomName } from './names.js';
 export function installHostApi(env){
   const { pd, getBag, save, ops, allPacks, packRef, monsterByName, initOps, rowChar, rowHpOf, sheetRoll, castFromList, addLog, renderLog=()=>{}, root, render, renderBag=()=>{}, random } = env;
 pd.nextTurn=()=>{ initOps.next(); try{ renderLog(); }catch(e){} return pd.trackerRows(); };   // H4: step the tracker (also fires the pd:turn event)
-pd.handsOf=(cid,o)=>handsView(ops().find(cid),packRef(),o).items;   // PD-365: what is in hand: [{id,name,state,need,kind,key,...}]
-pd.defenseOf=cid=>{ const c=ops().find(cid); if(!c) return null; const five=!c.system||c.system==='5e', a=five?acOf(c,packRef()):null; return {ac:a?a.ac:c.ac,speed:speedOf(c)+(five&&!Number.isInteger(c.speed)?speedBonusOf(c,packRef()).bonus:0)}; };   // the table's card shows the same AC and speed as the sheet
+pd.handsOf=(cid,o)=>{ const c=ops().find(cid); return c&&c.form?[]:handsView(c,packRef(),o).items; };   // PD-365: what is in hand: [{id,name,state,need,kind,key,...}]
+pd.defenseOf=cid=>{ const c=ops().find(cid); if(!c) return null; const five=!c.system||c.system==='5e', a=five?acOf(c,packRef()):null; if(c.form) return {ac:c.form.ac,speed:c.form.speed}; return {ac:a?a.ac:c.ac,speed:speedOf(c)+(five&&!Number.isInteger(c.speed)?speedBonusOf(c,packRef()).bonus:0)}; };   // the table's card shows the same AC and speed as the sheet
 pd.memberCard=(cid,o)=>{ const c=ops().find(cid); return c?charCard(c,{packRef:packRef(),...o}):null; };   // the member's card at the table
 pd.publicMemberCard=(card,o)=>publicCard(card,o);
-pd.attacksOf=cid=>hookAttacksOf(ops().find(cid),packRef());   // H2: [{key,label,bonus,ranged,reach,damageKey}]
+pd.attacksOf=cid=>{ const c=ops().find(cid); return c&&c.form?c.form.atk.map((a,i)=>({key:'form:'+i,label:a.name,bonus:a.toHit,dmg:a.damage,type:a.type,reach:a.reach||5,ranged:false,form:true,how:{weapon:true},...(a.plus?{plus:a.plus}:{}),...(a.rider?{rider:a.rider}:{}),...(a.save?{save:a.save}:{})})):hookAttacksOf(c,packRef()); };   // MD-52: a beast's own   // H2: [{key,label,bonus,ranged,reach,damageKey}]
 pd.gearGain=(cid,item)=>{ const c=ops().find(cid); if(!c) return 0; const r=betterGear({...c,items:[...(c.items||[]),{...item,id:'?',equipped:false}]},packRef(),'?'); return r?(r.what==='armor'?100:0)+r.gain:0; };   // how much a found thing would help this character: 0 = not at all
 pd.gearUp=(cid,id)=>{ const c=ops().find(cid), r=c&&betterGear(c,packRef(),id); if(!r||!ops().edit(cid,{items:r.items}).ok) return ''; save(); return gearWords(c.items.find(i=>i.id===id).name,r); };   // take a carried thing into use when it is better; says what was done
 pd.spent=cid=>spentOf(ops().find(cid));   // why only a long rest helps this character, or ''
@@ -40,8 +40,6 @@ pd.setPublic=(id,on)=>{ const r=ops().edit(id,{public:on?true:undefined}); save(
 pd.savedMaps=()=>(getBag().maps||[]).map(m=>({...m}));   // PD-342 E2: maps saved in the bag
 pd.saveMap=(name,rec)=>{ if(!rec||typeof rec.enc!=='string') return null; getBag().maps=getBag().maps||[]; const nm=String(name||rec.label||'Map').slice(0,40), cur=getBag().maps.find(m=>m.name===nm), id=cur?cur.id:('map-'+Date.now().toString(36)), o={id,name:nm,enc:rec.enc,unrevealed:rec.unrevealed||[],secret:rec.secret||[],lockDc:rec.lockDc,lockDcs:rec.lockDcs,entries:rec.entries,feats:rec.feats}; if(cur) Object.assign(cur,o); else getBag().maps.push(o); save(); return id; };
 pd.deleteMap=id=>{ getBag().maps=(getBag().maps||[]).filter(m=>m.id!==id); save(); };
-pd.healFor=cid=>{ const c=ops().find(cid); if(!c) return {kind:'none'}; return hasSlots(c)?{kind:'slot',left:slotsLeft(c).reduce((a,b)=>a+b,0)}:{kind:'standin'}; };   // PD-342: where a support bot's heal comes from
-pd.spellsOf=cid=>{ const c=ops().find(cid); return c?spellsReady(c,packRef(),poolsOf(c)):[]; };   // PD-413: the palette
 pd.stock=(kind,level,rng=Math.random,rules)=>{ const R=rulesetOf({system:rules}); return R.stock?R.stock(kind,level,rng,listed):[]; };   // MD-32: what a trader keeps
 pd.bedPrice=rules=>rulesetOf({system:rules}).bed||0;
 const listed=n=>packRef().shop(n,40).find(w=>w.name.toLowerCase()===String(n).toLowerCase())||null;
@@ -50,18 +48,25 @@ pd.sellable=cid=>sellableOf(ops().find(cid),listed);
 pd.shopping=(cid,f,price)=>{ const c=ops().find(cid), R=c&&rulesetOf(c); return R&&R.shopping?R.shopping(c,f,{purse:purseCopper(c.purse),sellable:sellableOf(c,listed),price,gain:w=>pd.gearGain(cid,boughtItem(w))}):null; };   // what a bot does there next
 pd.payCoins=(cid,cp)=>{ const c=ops().find(cid); if(!c) return false; const r=cp<0?earn(c.purse,-cp):spend(c.purse,cp); return r.ok&&!!ops().edit(cid,{purse:r.purse}).ok; };   // below 0: they get it
 pd.trade=(cid,d)=>{ if(d.act==='bed') return {ok:pd.payCoins(cid,d.cp)}; if(d.act==='sell') return {ok:!!ops().sell(cid,d.item,d.cp).ok}; const r=ops().buy(cid,boughtItem(d),d.cp); return {ok:!!r.ok,item:r.item&&r.item.id}; };   // the sheet's side of a deal the table took
+pd.healFor=cid=>{ const c=ops().find(cid); if(!c||c.form) return {kind:'none'}; return hasSlots(c)?{kind:'slot',left:slotsLeft(c).reduce((a,b)=>a+b,0)}:{kind:'standin'}; };   // PD-342: where a support bot's heal comes from
+pd.spellsOf=cid=>{ const c=ops().find(cid); return c&&!c.form?spellsReady(c,packRef(),poolsOf(c)):[]; };   // PD-413: the palette
 pd.newName=(rng,avoid=[])=>randomName(rng,{avoid});   // MD-25: for somebody the party meets
 pd.heed=cid=>{ const c=ops().find(cid), r=c&&rulesetOf(c); return r&&r.heed?r.heed(c):1; };   // MD-59
 pd.nerve=cid=>{ const c=ops().find(cid), r=c&&rulesetOf(c); return r&&r.nerve?r.nerve(c):0; };   // MD-53
 pd.settle=cid=>{ const c=ops().find(cid), r=c&&rulesetOf(c), s=r&&r.settle?r.settle(c):null; if(!s||!ops().edit(cid,s.patch).ok) return ''; save(); return s.words; };   // a bot's open choices, decided; says what was chosen
 pd.powersOf=cid=>{ const c=ops().find(cid), r=c&&rulesetOf(c); return r&&r.powers?r.powers(c):[]; };   // MD-28: class features the table can use
+/* MD-52: Wild Shape: the beasts open to this character, and the one it is in (on the sheet) */
+pd.formsOf=cid=>{ const c=ops().find(cid), r=c&&rulesetOf(c); return r&&r.forms?r.forms(c,pd.monsterPool(),m=>monsterInfo(m,packRef())):[]; };
+pd.formOf=cid=>((ops().find(cid)||{}).form)||null;
+pd.shape=(cid,name)=>{ const c=ops().find(cid), f=c&&!c.form&&pd.formsOf(cid).find(x=>x.name===name); if(!f||!ops().edit(cid,{form:f}).ok) return false; save(); pd.refreshSheet(); return true; };
+pd.unshape=cid=>{ const c=ops().find(cid); if(!c||!c.form) return false; const ok=ops().edit(cid,{form:undefined}).ok; save(); pd.refreshSheet(); return ok; };
 pd.usePower=(cid,id,n=1)=>{ const p=pd.powersOf(cid).find(x=>x.id===id); if(!p||p.left<n||n<1) return {ok:false}; const r=ops().setPoolUsed(cid,id,p.max-p.left+n); if(!r.ok) return r; if(p.kind==='rage') ops().edit(cid,{active:{...(ops().find(cid).active||{}),rage:true}}); save(); pd.refreshSheet(); return {ok:true}; };
 pd.endPower=(cid,id)=>{ const c=ops().find(cid); if(!c||!c.active||!c.active[id]) return; const a={...c.active}; delete a[id]; ops().edit(cid,{active:a}); save(); pd.refreshSheet(); };
 pd.castNow=(cid,id,at)=>{ const s=pd.spellsOf(cid).find(x=>x.id===id); if(!s) return {ok:false,error:'That spell is not ready.'}; if(s.innate?s.left<1:s.level>0&&!s.slots.length) return {ok:false,error:`No slot left for ${s.name}.`}; const lv=s.innate||(s.level?(s.slots.includes(at)?at:s.slots[0]):0); if(!castFromList(cid,id,s.name,{at:s.innate?undefined:lv||undefined,table:true})) return {ok:false,error:`${s.name} could not be cast.`}; pd.dropUndo(); return {ok:true,level:lv}; };
-pd.castHeal=cid=>{ const r=ops().castSpell(cid,1,'Cure Wounds'); return r&&!r.none?{ok:true,level:r.level}:{ok:false}; };
+pd.castHeal=cid=>{ if(pd.formOf(cid)) return {ok:false}; const r=ops().castSpell(cid,1,'Cure Wounds'); return r&&!r.none?{ok:true,level:r.level}:{ok:false}; };
 pd.healChar=(cid,n)=>{ const r=ops().hp(cid,'heal',n); return !!(r&&r.ok); };
-const potionOf=cid=>{ const c=ops().find(cid); return c&&(c.items||[]).find(i=>/healing/i.test(i.name)&&!(i.uses===0)); };
-pd.castWord=cid=>{ const r=ops().castSpell(cid,1,'Healing Word'); return r&&!r.none?{ok:true,level:r.level}:{ok:false}; };   // PD-344: a bonus-action heal at range
+const potionOf=cid=>{ const c=ops().find(cid); return c&&!c.form&&(c.items||[]).find(i=>/healing/i.test(i.name)&&!(i.uses===0)); };
+pd.castWord=cid=>{ if(pd.formOf(cid)) return {ok:false}; const r=ops().castSpell(cid,1,'Healing Word'); return r&&!r.none?{ok:true,level:r.level}:{ok:false}; };   // PD-344: a bonus-action heal at range
 pd.giveAwayPotion=cid=>{ const it=potionOf(cid); if(!it||typeof it.uses!=='number'||it.uses<1) return {ok:false}; const c=ops().find(cid), r=ops().edit(cid,{items:c.items.map(i=>i.id===it.id?{...i,uses:i.uses-1}:i)}); save(); const h=healingDice(it)||{n:2,d:4,mod:2}; return {ok:!!(r&&r.ok),dice:`${h.n}d${h.d}+${h.mod}`}; };   // a potion handed to someone else: spends a use without healing its owner
 pd.hasPotion=cid=>!!potionOf(cid);
 pd.drinkPotion=cid=>{ const it=potionOf(cid); if(!it) return {ok:false}; const r=ops().useItem(cid,it.id); save(); return {ok:!!(r&&r.ok)}; };

@@ -2,6 +2,7 @@
 import { stockOf, BED } from './wares.js';
 import { shopping } from './shopping.js';
 import { powersOf } from './powers.js';
+import { formsFor, attackWords } from './shape.js';
 import { nerveOf, heedOf } from './nerve.js';
 import { settle } from './settle.js';
 import { SHEETS, levelOf, levelUpReady, xpForNext, deathOf, deathText, speedOf, initiativeBonus, passivePerception, sheetRolls, slotMax, slotsUsed, casterKind, modOf, signed } from '../../characters.js';
@@ -29,6 +30,7 @@ function attacksOf(c, ref) {
 }
 /** The attack a card shows: the hardest hitting one that costs no spell slot (a weapon or a cantrip), else the hardest hitting one. */
 function bestAttack(c, ref) {
+  if (c.form) return attackWords(c.form)[0] || '';
   const all = attacksOf(c, ref), free = all.filter(a => !a.hit.spell && !a.hit.innate);
   const a = (free.length ? free : all).sort((x, y) => mean(y.dmg) - mean(x.dmg) || y.hit.bonus - x.hit.bonus)[0];
   return a ? `${a.name} ${signed(a.hit.bonus)}${a.dmg ? ', ' + diceText(a.dmg) : ''}` : '';
@@ -41,8 +43,8 @@ const FACT = {
   passive: value => ({ id: 'passive', label: 'Passive Perception', short: 'Passive', value: String(value), head: false }),
 };
 function facts(c, ref) {
-  const ac = acOf(c, ref);
-  return [{ ...FACT.ac(ac.ac), why: acWhy(ac) }, { ...FACT.speed(speed(c, ref)), why: speedWhy(c, ref) }, FACT.init(initiativeBonus(c)), FACT.passive(passivePerception(c))];
+  const f = c.form, ac = f ? { ac: f.ac, typed: true, parts: [] } : acOf(c, ref);   // MD-52: in a beast's form, its AC and speed
+  return [{ ...FACT.ac(ac.ac), why: f ? `AC ${f.ac}: ${f.name} form` : acWhy(ac) }, { ...FACT.speed(f ? f.speed : speed(c, ref)), why: f ? `${f.name} form` : speedWhy(c, ref) }, FACT.init(initiativeBonus(c)), FACT.passive(passivePerception(c))];
 }
 function down(c) {
   const s = deathOf(c);
@@ -95,4 +97,4 @@ function head(c, ref) {
     advice: advice(c, ref),
   };
 }
-export default { shopping, stock: stockOf, bed: BED, powers: powersOf, nerve: nerveOf, heed: heedOf, settle, known: true, dead: c => deathOf(c).dead, facts, card, publicCard, head };
+export default { shopping, stock: stockOf, bed: BED, powers: powersOf, forms: formsFor, nerve: nerveOf, heed: heedOf, settle, known: true, dead: c => deathOf(c).dead, facts, card, publicCard, head };

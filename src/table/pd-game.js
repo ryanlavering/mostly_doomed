@@ -155,7 +155,8 @@ export const game = {
         const pick = act === 'unlock' && g.enc && g.enc.phase === 'combat', cur = pick && (g.enc.acts[key] || {action: false, bonus: false});
         if (pick && (activeKey(g) !== key || cur.action)) return g;   // picking a lock is the turn's action (PD-374)
         const mod = act === 'unlock' && Number.isInteger(d.mod) && d.mod >= -5 && d.mod <= 20 ? {mod: d.mod} : {};
-        return {...g, ...(pick ? {enc: {...g.enc, acts: {...g.enc.acts, [key]: {...cur, action: true}}}} : {}), dreq: [...g.dreq, {id: a + ':' + op.s, key, act, x, y, ...mod}].slice(-10)};
+        const die = ['unlock', 'search'].includes(act) && Number.isInteger(d.die) && d.die >= 1 && d.die <= 12 ? {die: d.die} : {};   // MD-52: an inspiration die, rolled by who asks
+        return {...g, ...(pick ? {enc: {...g.enc, acts: {...g.enc.acts, [key]: {...cur, action: true}}}} : {}), dreq: [...g.dreq, {id: a + ':' + op.s, key, act, x, y, ...mod, ...die}].slice(-10)};
       }
       case 'g/dres': {   // the DM's device reports the outcome
         const r = g.dreq.find(q => q.id === d.id);

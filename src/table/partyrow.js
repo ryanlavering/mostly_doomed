@@ -22,7 +22,8 @@ export function inTurnOrder(g) { const all = members(g), o = g.enc && g.enc.phas
 const condsOf = (g, m) => { const l = [...(m.c ? m.c.card.conds || [] : [])]; for (const w of [...Object.keys(marksOn(g, m.key)), ...stanceWords(g, m.key)]) if (!l.some(x => String(x).toLowerCase() === w.toLowerCase())) l.push(cap(w)); return l; };
 const ICONS = { prone: '🔻', poisoned: '🤢', grappled: '✊', stunned: '💫', raging: '🔥', dodging: '🌀', restrained: '⛓', frightened: '😱', charmed: '💗', blinded: '🕶', paralyzed: '🧊', unconscious: '💤' };
 const downed = (g, m) => !!(g.enc && g.enc.down && g.enc.down[m.key]) || (m.c ? isGone(g, m.key) : false) || (hpOfMember(g, m)?.cur ?? 1) <= 0 || !!(g.dying || {})[m.key];
-const hpOfMember = (g, m) => m.c ? m.c.card.hp : m.npc.hp;
+const formOf = (g, m) => ((g.boons || {})[m.key] || {}).form;   // MD-52: in a beast's form the beast's numbers show
+const hpOfMember = (g, m) => { const f = formOf(g, m); return f ? { cur: f.hp, max: f.max } : m.c ? m.c.card.hp : m.npc.hp; };
 
 /** The death saves of somebody who is dying, as marks (owner, 2026-12-24): three rounds for the good ones, three crosses for the bad. null for anyone else. */
 export function deathMarks($, dy) {
@@ -37,13 +38,13 @@ function cell({ g, me, $, m, short, one, up, names, weapon, onTap }) {
   const hp = hpOfMember(g, m), bar = hpBar(hp), conds = condsOf(g, m), down = downed(g, m), c = m.c, dy = (g.dying || {})[m.key], marks = deathMarks($, dy);
   const who = !c ? 'ally' : m.uid === me && !c.bot && !c.seat ? 'you' : c.bot ? '🤖' : c.seat ? 'DM' : names(m.uid);
   const mineSeat = c && c.seat && !c.bot && (g.dm || '') === me;
-  const label = mineSeat ? 'you' : who, st = conds.length ? (ICONS[conds[0].toLowerCase()] || conds[0].slice(0, 4)) + (conds.length > 1 ? '+' : '') : '';
+  const label = mineSeat ? 'you' : who, st = formOf(g, m) ? '🐾' : conds.length ? (ICONS[conds[0].toLowerCase()] || conds[0].slice(0, 4)) + (conds.length > 1 ? '+' : '') : '';
   const icon = dy && dy.st === 'dying' ? '💔' : dy && dy.st === 'stable' ? '💤' : down ? '💀' : iconFor(c && c.card.cls) || (c ? '' : '🕊️');
   return $('button', { type: 'button', class: `mem${one ? ' one' : ''}${up ? ' up' : ''}${row.sel === m.key ? ' sel' : ''}${down ? ' down' : ''}${c ? '' : ' ally'}`, 'data-mem': m.key, 'aria-pressed': String(row.sel === m.key),
     'aria-label': `${m.name}${hp ? `, ${hp.cur} of ${hp.max} HP` : ''}${conds.length ? ', ' + conds.join(', ') : ''}${marks ? `, dying, death saves ${dy.s} good, ${dy.f} bad` : dy && dy.st === 'stable' ? ', stable, unconscious' : ''}${up ? ', up now' : ''}`, onclick: () => onTap(m.key) },
     $('span', { class: 'mnm' }, icon ? $('i', { 'aria-hidden': 'true' }, icon) : null, (one ? m.name : short) + (c ? deadTag(g, m.key) : '')),
     marks || $('span', { class: 'mbar', 'data-tone': bar ? bar.tone : null }, $('i', { style: `width:${bar ? bar.pct : 0}%` })),
-    $('span', { class: 'mst' }, $('span', {}, hp ? `${hp.cur}` : '', hp ? $('span', { class: 'mx' }, `/${hp.max}`) : null, one && c && c.card.ac != null ? ` · Armour ${c.card.ac}` : '', one && weapon ? ` · ${weapon}` : '', st ? ' ' + st : ''), $('span', { class: label === 'you' ? 'me' : 'pl' }, label)));
+    $('span', { class: 'mst' }, $('span', {}, hp ? `${hp.cur}` : '', hp ? $('span', { class: 'mx' }, `/${hp.max}`) : null, one && c && c.card.ac != null ? ` · Armour ${formOf(g, m) ? formOf(g, m).ac : c.card.ac}` : '', one && weapon ? ` · ${weapon}` : '', st ? ' ' + st : ''), $('span', { class: label === 'you' ? 'me' : 'pl' }, label)));
 }
 const weaponOf = m => { try { const h = host(); return (h.handsOf(m.key.slice(2)) || []).find(x => x.kind === 'weapon' && x.state === 'held')?.name || ''; } catch { return ''; } };
 /** The row: up to four in one line, up to eight in two, then the eighth is "+n". `add` puts a cell for changing who is going (setup). */
@@ -66,8 +67,9 @@ export function memberCard({ table: t, g, me, isDM, $, key, aim }) {
   const m = members(g).find(x => x.key === key); if (!m) return [$('p', { class: 'muted' }, 'Not at the table any more.')];
   const hp = hpOfMember(g, m), conds = condsOf(g, m), c = m.c, dy = (g.dying || {})[key], [hpb, hpe] = c ? hpControl({ table: t, g, me, isDM, pd: host(), $ }, key) : [];
   const to = takeOverOf(g, isDM, key), fight = g.enc && g.enc.phase === 'combat' && (g.enc.order || []).includes(key), down = !!(g.enc && g.enc.down && g.enc.down[key]), mine = !!c && m.uid === me;
+  const f = formOf(g, m), beast = f ? $('p', { 'data-form': '' }, $('b', {}, `${f.name} form`), `: ${f.hp}/${f.max} HP · Armour ${f.ac} · Speed ${f.speed} ft · ${f.atk.join(' · ')}.`, c.card.hp ? ` Own HP ${c.card.hp.cur}/${c.card.hp.max}.` : '') : null;
   if (hpb && hpb.tagName === 'BUTTON') hpb.textContent = 'Damage or heal';   // the card above shows the number
-  return [$('div', { class: 'card', 'data-member': key }, c ? sheetCard(t, g, m, { me, isDM, conds }) : [$('h2', {}, m.name), $('p', { class: 'muted' }, 'rescued ally'), hp ? $('p', {}, `HP ${hp.cur}/${hp.max}`) : null, $('p', {}, conds.length ? conds.join(', ') : 'No conditions')],
+  return [$('div', { class: 'card', 'data-member': key }, beast, c ? sheetCard(t, g, m, { me, isDM, conds }) : [$('h2', {}, m.name), $('p', { class: 'muted' }, 'rescued ally'), hp ? $('p', {}, `HP ${hp.cur}/${hp.max}`) : null, $('p', {}, conds.length ? conds.join(', ') : 'No conditions')],
     dy ? $('p', { class: 'muted dsline' }, deathMarks($, dy), dy.st === 'dying' ? `Dying: ${dy.s} of 3 good death saves, ${dy.f} of 3 bad.` : dy.st === 'stable' ? 'Stable, unconscious.' : 'Dead.') : null,
     $('div', { class: 'row' },
       hpb && hpb.tagName === 'BUTTON' ? hpb : null,

@@ -9,6 +9,8 @@ import { attackNow, offHand, pickAttack } from './attack.js';
 import { host } from './host.js';
 import { stanceOf, helpless, offSheet, READY_TEXT, READY_MAX } from './stance.js';
 import { rollCheck, rollEscape } from './exam.js';
+import { handCheck } from './inspire.js';
+import { capital } from './tries.js';
 import { lockBonus } from './locks.js';
 import { castForm } from './spellpane.js';
 import { powerForm, usePower, needsWhom } from './powerpane.js';
@@ -125,16 +127,17 @@ export function nowParts({ table: t, g, me, isDM, $, opts = {} }) {
     if (q && q.cost) { undoPoint(t, 'power', a.label, act); if (!(pd0.usePower(act.slice(2), q.id, q.cost) || {}).ok) return; }
     if (id === 'dash' || id === 'disengage') t.submit('g/act', { key: act, act: id, tell: true, ...quick });
     else if (id === 'dodge') t.submit('g/stance', { key: act, act: 'dodge', ...quick });
-    else if (a.tend) t.submit('g/tend', { key: act, on: a.tend, total: rollCheck(pd0 && pd0.bag, act, 'medicine').total });
-    else if (a.id === 'escape') t.submit('g/stance', { key: act, act: 'escape', ...rollEscape(pd0 && pd0.bag, act) });
+    else if (a.tend) handCheck(t, { op: 'g/tend', base: { key: act, on: a.tend }, key: act, r: rollCheck(pd0 && pd0.bag, act, 'medicine'), label: 'Medicine' });
+    else if (a.id === 'escape') { const r = rollEscape(pd0 && pd0.bag, act); handCheck(t, { op: 'g/stance', base: { key: act, act: 'escape' }, key: act, r, label: r.skill === 'athletics' ? 'Athletics' : 'Acrobatics' }); }
     else if (a.id === 'out') t.submit('g/out', { key: act });
     else if (a.lift || a.lay) t.submit('g/carry', { key: a.lift || a.lay, by: a.lift ? act : null });   // MD-53
     else if (a.on) t.submit('g/stance', { key: act, act: 'help', on: a.on });
-    else if (id === 'hide') { const foes = Object.keys(g.pos).filter(k => k[0] === 'm' && !(e.down || {})[k]).map(k => (pd0.monsterInfo(baseName(k.slice(2))) || {}).passive || 10); t.submit('g/stance', { key: act, act: 'hide', total: rollCheck(pd0.bag, act, 'stealth').total, dc: Math.max(...foes, 0), ...quick }); }
+    else if (id === 'hide') { const foes = Object.keys(g.pos).filter(k => k[0] === 'm' && !(e.down || {})[k]).map(k => (pd0.monsterInfo(baseName(k.slice(2))) || {}).passive || 10); handCheck(t, { op: 'g/stance', base: { key: act, act: 'hide', dc: Math.max(...foes, 0), ...quick }, key: act, r: rollCheck(pd0.bag, act, 'stealth'), label: 'Stealth' }); }
     else if (a.body) { undoPoint(t, 'loot', 'search', act); t.submit('g/search', { id: a.body, key: act }); }
-    else if (a.feat) t.submit('g/featlook', { id: a.feat, key: act, total: rollCheck(pd0 && pd0.bag, act, lookSkill(g, openFeats(g).find(x => x.id === a.feat))).total });   // MD-24: a roll is not taken back
+    else if (a.feat) { const skill = lookSkill(g, openFeats(g).find(x => x.id === a.feat)); handCheck(t, { op: 'g/featlook', base: { id: a.feat, key: act }, key: act, r: rollCheck(pd0 && pd0.bag, act, skill), label: capital(skill) }); }   // MD-24: a roll is not taken back
     else if (a.loot) { undoPoint(t, 'loot', 'loot', act); t.submit('g/take', { id: a.loot, key: act }); }
-    else if (a.door) t.submit('g/dreq', { key: act, ...a.door, ...(a.door.act === 'unlock' ? { mod: lockBonus(pd0 && pd0.bag, act) } : {}) });
+    else if (a.door && a.door.act === 'unlock') handCheck(t, { op: 'g/dreq', base: { key: act, ...a.door, mod: lockBonus(pd0 && pd0.bag, act) }, key: act, label: 'picking the lock' });
+    else if (a.door) t.submit('g/dreq', { key: act, ...a.door });
     else if (a.id === 'potion') { const cid = act.slice(2), hp = () => { const c = (pd0.bag.characters || []).find(x => x.id === cid); return c && c.hp ? c.hp.cur ?? c.hp.max : 0; }, was = hp(); undoPoint(t, 'potion', 'potion', act); if ((pd0.drinkPotion(cid) || {}).ok) t.submit('g/eact', { key: act, act: 'action', did: 'potion', n: Math.max(0, hp() - was) }); } };
   run.more = () => { mem.cast = null; mem.power = null; mem.ready = false; openSheet(mine || monMine ? 'more' : 'turns'); };
   run.spells = () => { run.more(); requestAnimationFrame(() => { const el = document.querySelector('#tabledrawer [data-sheet="more"] [data-group="spell"]'); if (el) el.scrollIntoView({ block: 'nearest' }); }); };

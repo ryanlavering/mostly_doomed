@@ -1,4 +1,4 @@
-/* MD-50: spells that change somebody's rolls for a while (Bless, Bane, Guidance). Rules and the tick; no DOM.
+/* MD-50: spells and features that change somebody's rolls for a while (Bless, Bane, Guidance, a paladin's Sacred Weapon: `self`, only on its owner, over when they fall). Rules and the tick; no DOM.
    g.boons[key].spells = {bless: {by, until?}}: public. A character's own sheet has the switch and rolls the d4 with everything else; the device that holds the sheet follows the table (tickBoons).
    Monsters and allies have no sheet: spellDie gives their d4 where they roll. The spell ends with its caster's concentration, the fight, ten rounds, or its one use (Guidance). */
 import { tell } from './events.js';
@@ -6,7 +6,7 @@ import { out, nameOf, boonsOf, give, without } from './powers.js';
 
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
 /** What each does: `fight` = over when the fight is, `once` = used up by one roll, `sign` for attacks and saves, `foe` = only by a failed save, `free` = no concentration. The ids are the sheet's switches (effects.js). */
-export const BOONS = {bless: {name: 'Bless', word: 'blessed', sign: 1, fight: true}, bane: {name: 'Bane', word: 'under Bane', sign: -1, fight: true, foe: true}, guidance: {name: 'Guidance', word: 'guided', sign: 0, once: true}, turned: {name: 'Turn Undead', word: 'turned: it flees', sign: 0, fight: true, foe: true, free: true}};
+export const BOONS = {bless: {name: 'Bless', word: 'blessed', sign: 1, fight: true}, bane: {name: 'Bane', word: 'under Bane', sign: -1, fight: true, foe: true}, guidance: {name: 'Guidance', word: 'guided', sign: 0, once: true}, turned: {name: 'Turning', word: 'turned: it flees', sign: 0, fight: true, foe: true, free: true}, 'sacred-weapon': {name: 'Sacred Weapon', word: 'sacred weapon', sign: 0, fight: true, free: true, self: true}};
 const ROUNDS = 10;   // a minute
 export const spellsOn = (g, k) => boonsOf(g, k).spells || {};
 export const boonWords = (g, k) => Object.keys(spellsOn(g, k)).map(n => BOONS[n].word);
@@ -25,7 +25,9 @@ function setBoon(g, op, h) {
     const who = hit.map(k => nameOf(g, k)).join(', '); return tell(hit.reduce((x, k) => lift(x, k, d.name), g), `${b.name} ends for ${who}.`, {k: 'power', a: hit[0], w: `${b.name} ends`, x: who});
   }
   if (b.foe || !g.enc || !g.pos[d.key] || out(g, d.key) || !(isDM || h.owns(g, op.a, d.key)) || (g.enc.phase !== 'combat' && !(g.enc.phase === 'free' && !b.fight))) return g;   // Bane is laid by a failed save (failedBoon)
+  if (b.self && on.join() !== d.key) return g;
   const to = on.filter(k => g.pos[k] && k[0] !== 'm' && !out(g, k)); if (!to.length) return g;
+  if (b.self) return tell(lay(g, d.key, d.name, d.key), `${nameOf(g, d.key)}'s weapon shines: ${b.name}.`, {k: 'power', a: d.key, w: `takes up ${b.name}`});
   return tell(to.reduce((x, k) => lay(x, k, d.name, d.key), g), `${b.name} is on ${to.map(k => nameOf(g, k)).join(', ')}.`, {k: 'power', a: d.key, w: `puts ${b.name} on ${to.map(k => nameOf(g, k)).join(', ')}`});
 }
 /** The save against a spell on the table (g/tpl with `boon`): a failure lays it, a corrected result takes it back. */
@@ -35,7 +37,7 @@ export function failedBoon(g, k, e, ok, was) {
 }
 /** What a monster or an ally adds to (or takes from) an attack or a save; 0 for a character, whose sheet rolls it. */
 export function spellDie(g, k, rng = Math.random) {
-  return k[0] === 'c' ? 0 : Object.keys(spellsOn(g, k)).reduce((n, s) => BOONS[s].sign ? n + BOONS[s].sign * (1 + Math.floor(rng() * 4)) : n, 0);
+  return k[0] === 'c' && !boonsOf(g, k).form ? 0 : Object.keys(spellsOn(g, k)).reduce((n, s) => BOONS[s].sign ? n + BOONS[s].sign * (1 + Math.floor(rng() * 4)) : n, 0);
 }
 
 /* What this device has switched on, kept over a reload: 'cid|bless' = the switch on the sheet, 'cid>bless' = this caster's spell is on somebody. */
@@ -51,7 +53,7 @@ export function tickBoons(t, g, me, isDM, pd, laid = readLaid(), keep = saveLaid
   for (const x of all) {
     const by = String(x.by).slice(2), caster = sheet(by), cid = x.k.slice(2), mine = x.k[0] === 'c' && sheet(cid), tag = `${cid}|${x.name}`;
     if (caster && !BOONS[x.name].free) laid.add(`${by}>${x.name}`);
-    if ((caster && !BOONS[x.name].free && conc(caster) !== x.name) || (isDM && ((x.until && fight && g.enc.round >= x.until) || !g.enc || (BOONS[x.name].fight && !fight)))) { done(x); continue; }
+    if ((caster && !BOONS[x.name].free && conc(caster) !== x.name) || (isDM && ((x.until && fight && g.enc.round >= x.until) || !g.enc || (BOONS[x.name].fight && !fight) || (BOONS[x.name].self && out(g, x.k))))) { done(x); continue; }
     if (!mine) continue;
     if (!laid.has(tag)) { laid.add(tag); flip(cid, x.name, true); } else if (!(mine.active || {})[x.name]) { laid.delete(tag); done(x); }   // used up by a roll, or switched off by hand
   }

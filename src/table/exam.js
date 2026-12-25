@@ -5,6 +5,7 @@ import { CHECK_SKILLS } from './pd-game.js';
 import { vitals } from './npc.js';
 import { deadTag } from './dead.js';
 import { host } from './host.js';
+import { handCheck } from './inspire.js';
 
 const cap = s => String(s).replace(/\b\w/g, c => c.toUpperCase());
 const nameOf = (g, k) => k[0] === 'c' ? (((Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {}).card || {}).name || '?') + deadTag(g, k) : k.slice(2);
@@ -31,7 +32,7 @@ export function examsFor(g, me, isDM) {
 
 /** The Needs card (null when there is nothing to do). */
 export function renderExams({ table: t, g, me, isDM, pd, $ }) {
-  const rows = [];
+  const rows = [], roll = x => handCheck(t, { op: 'g/checkres', base: { id: x.id }, key: x.key, r: rollCheck(pd && pd.bag, x.key, x.skill), label: `the ${cap(x.skill)} check` });
   for (const x of g.exams || []) {
     const l = itemOf(g, x.item), who = nameOf(g, x.key), what = l ? `${l.kind === 'npc' ? 'the captive' : 'the reward'} ${l.label}` : 'it';
     if (isDM) {
@@ -41,7 +42,7 @@ export function renderExams({ table: t, g, me, isDM, pd, $ }) {
         rows.push($('div', { class: 'prow', 'data-exam': x.st, 'data-qk': 'exam:' + x.id }, $('div', { class: 'nm' }, `${who} looks over ${what}.`),
           $('div', { class: 'row' }, sk, dc, $('button', { class: 'small', onclick: () => t.submit('g/check', { id: x.id, skill: sk.value, dc: +dc.value }) }, 'Call for check'), $('button', { class: 'small', onclick: () => t.submit('g/exdone', { id: x.id }) }, 'Dismiss'))));
       } else if (x.st === 'roll') rows.push($('div', { class: 'prow', 'data-exam': x.st, 'data-qk': 'exam:' + x.id }, $('div', { class: 'nm' }, `Waiting for ${who} to roll ${cap(x.skill)} (DC ${x.dc}) on ${what}.`),
-        $('button', { class: 'small', onclick: () => { const r = rollCheck(pd && pd.bag, x.key, x.skill); t.submit('g/checkres', { id: x.id, ...r }); } }, 'Roll for them'), $('button', { class: 'small', onclick: () => t.submit('g/check', { id: x.id, back: true }) }, 'Change the check')));
+        $('button', { class: 'small', onclick: () => roll(x) }, 'Roll for them'), $('button', { class: 'small', onclick: () => t.submit('g/check', { id: x.id, back: true }) }, 'Change the check')));
       else if (x.st === 'pass') {
         const inp = $('input', { type: 'text', 'aria-label': 'What they learn', 'data-keep': 'fact:' + x.id, placeholder: 'What do they learn?', maxlength: 120 });
         rows.push($('div', { class: 'prow', 'data-exam': x.st, 'data-qk': 'exam:' + x.id }, $('div', { class: 'nm' }, `${who} passed ${cap(x.skill)}: ${x.total} against DC ${x.dc}. Tell them what ${what} shows.`),
@@ -51,7 +52,7 @@ export function renderExams({ table: t, g, me, isDM, pd, $ }) {
     } else if (mineKey(g, me, x.key)) {
       if (x.st === 'ask') rows.push($('div', { class: 'prow', 'data-exam': x.st, 'data-qk': 'exam:' + x.id }, $('div', { class: 'nm' }, `You look over ${what}. Waiting for the DM.`)));
       else if (x.st === 'roll') rows.push($('div', { class: 'prow', 'data-exam': x.st, 'data-qk': 'exam:' + x.id }, $('div', { class: 'nm' }, `The DM asks for a ${cap(x.skill)} check.`),
-        $('button', { class: 'small', onclick: () => { const r = rollCheck(pd && pd.bag, x.key, x.skill); t.submit('g/checkres', { id: x.id, ...r }); } }, `Roll ${cap(x.skill)}`)));
+        $('button', { class: 'small', onclick: () => roll(x) }, `Roll ${cap(x.skill)}`)));
       else rows.push($('div', { class: 'prow', 'data-exam': x.st, 'data-qk': 'exam:' + x.id }, $('div', { class: 'nm' }, x.st === 'pass' ? `You rolled ${x.total}: you notice something. The DM will tell you.` : l && l.known ? `You rolled ${x.total}: you notice nothing more.` : `You rolled ${x.total}: you cannot tell its condition.`)));
     }
   }
