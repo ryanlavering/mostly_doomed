@@ -31,6 +31,7 @@ export const HOUSE = {
   feats: {name: 'Things to look over in a room', opts: {on: 'chests, graves, wells and the like, and people to talk to', off: 'none'}},   // MD-24
   dead: {name: 'When some of the party died (Just me games)', opts: {both: 'a point brings one back, or somebody new comes', points: 'a point brings one back', new: 'somebody new comes', none: 'they are gone'}},   // MD-51
   flee: {name: 'When half the party is down in a fight', opts: {vote: 'the others vote: stand or flee', off: 'nobody asks'}},   // MD-53
+  heed: {name: 'Whether bots follow your orders', opts: {align: 'by alignment: the chaotic not always', all: 'always'}},   // MD-59
   refill: {name: 'After a long rest, new monsters in places you left', opts: {half: 'half the time', always: 'always', never: 'never'}},   // MD-31
 };
 export const houseRule = (g, id) => { const o = HOUSE[id].opts, v = g.allow && g.allow[id]; return Object.hasOwn(o, v) ? v : Object.keys(o)[0]; };

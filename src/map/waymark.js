@@ -11,3 +11,12 @@ export function drawWay(x, e, dir, C, W, H) {
   const w = x.measureText(e.name).width / 2 + 3, tx = Math.max(w, Math.min(W - w, cx)), ty = low ? cy - B / 2 - 3 : cy + B / 2 + 3;
   x.lineWidth = 3; x.strokeStyle = '#000'; x.strokeText(e.name, tx, ty); x.fillStyle = '#9ff0b0'; x.fillText(e.name, tx, ty); x.restore();
 }
+/** MD-59: where the party was told to look about: a pin with its point on the square. */
+export function drawPin(x, p, C) {
+  const cx = (p.x + .5) * C, cy = (p.y + .62) * C, r = Math.max(7, C * .34), top = cy - r * 2; x.save(); x.fillStyle = '#ffd166'; x.strokeStyle = '#000'; x.lineWidth = 2;
+  x.beginPath(); x.moveTo(cx, cy); x.lineTo(cx - r * .85, top + r * .5); x.arc(cx, top, r, Math.PI * .83, Math.PI * .17); x.closePath(); x.fill(); x.stroke(); x.fillStyle = '#000'; x.beginPath(); x.arc(cx, top, r * .36, 0, 7); x.fill(); x.restore();
+}
+/** MD-59: the foe the party was told to go for: four gold corners around its token. */
+export function drawAim(x, cx, cy, r) {
+  const h = r / 2 + 1, l = r * .3; x.save(); for (const [c, w] of [['#000', 6], ['#ffd166', 3]]) { x.strokeStyle = c; x.lineWidth = w; x.beginPath(); for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { x.moveTo(cx + a * h, cy + b * (h - l)); x.lineTo(cx + a * h, cy + b * h); x.lineTo(cx + a * (h - l), cy + b * h); } x.stroke(); } x.restore();
+}

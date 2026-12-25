@@ -5,6 +5,7 @@
 //   card(c, packRef)     {identity, facts, down, attack, pips: {label, groups: [{id, name, n, left}]} | null, conditions, progress, tags: [{text, due, act?: 'choices' | 'levelup'}], note}
 //   publicCard(card)     {identity, facts, down, conditions}: only what the table's public card holds
 //   powers(c)            optional: class features the table can use, [{id, kind, name, time, left, ...}] (5e/powers.js says the kinds)
+//   heed(c)              optional: how likely a bot is to follow an order, 0..1
 //   nerve(c)             optional: how a bot leans when the party votes to stand (above 0) or flee (below)
 //   settle(c)            optional: what a bot decides where the sheet leaves a choice open: {patch, words} or null
 //   head(c, packRef)     the sheet: {down, facts, progress, attacks: [{name, hit: {key, text}, dmg: {key, text} | null}], abilities: [{id, label, value}], advice: {armor, other}}

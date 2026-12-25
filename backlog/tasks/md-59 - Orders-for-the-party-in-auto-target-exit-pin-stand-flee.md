@@ -1,9 +1,10 @@
 ---
 id: MD-59
 title: 'Orders for the party in auto: target, exit, pin, stand, flee'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-25T07:29:00Z'
+updated_date: '2026-12-25T07:40:00Z'
 labels: []
 dependencies: []
 ordinal: 59000

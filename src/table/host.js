@@ -42,6 +42,7 @@ export const HOST_MEMBERS = {
   healFor:         { group: 'rules',      doc: 'Where a support bot\'s heal comes from: {kind:"slot"|"standin"|"none"}.' },
   spellsOf:        { group: 'rules',      doc: 'What a character can cast with an action or bonus action now: [{id, name, level, time, range, kind, slots, conc, ...}] (src/spellcast.js).' },
   newName:         { group: 'characters', doc: 'A made-up name for somebody the party meets: (rng, names to stay away from) (MD-25).' },
+  heed:            { group: 'rules',      doc: 'How likely a character is to follow an order to the party, 0 to 1, by alignment (MD-59).' },
   nerve:           { group: 'rules',      doc: 'How a character leans when the party votes to stand (above 0) or flee (below 0), by alignment, class and species (MD-53).' },
   settle:          { group: 'rules',      doc: 'Decide what a bot\'s sheet leaves open (subclass, fighting style, Expertise); the words for what was chosen, or an empty string.' },
   powersOf:        { group: 'rules',      doc: 'Class features a character can use at the table: [{id, kind: die|touch|heal|rage|again|quick, name, time, left, max, hint, range, die, dice, on}], by rule set (MD-28).' },
