@@ -10,7 +10,8 @@ async function solo(app, page, { w = 390, h = 700, n = 1, pace = 'fast' } = {}) 
   await openTable(page); await justMe(page);
   await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
   for (let i = 0; i < n; i++) { await randomIntoParty(page); await until(page, k => Object.keys(window.__pdTable.view().game.cards).length === k, i + 1); }
-  await page.evaluate(p => { localStorage.setItem('md.table.decide.' + window.__pdTable.meta.roomId, 'big'); window.__pdTable.submit('g/mode', { pace: p }); }, pace);   // these tests are about Big moments; Full auto is what a new game starts with
+  await page.evaluate(p => { localStorage.setItem('md.table.decide.' + window.__pdTable.meta.roomId, 'big'); window.__pdTable.submit('g/mode', { pace: p }); window.__pdTable.submit('g/allowset', { flee: 'off' }); }, pace);   // in a party of two one fall is half the party: the vote has its own tests (table-flight)
+    // these tests are about Big moments; Full auto is what a new game starts with
   return page.evaluate(() => Object.values(window.__pdTable.view().game.cards).map(c => c.card.cid));
 }
 /** A map from rows of cells: 'o' floor, 's' wall, 'D' door, 'L' locked door. */

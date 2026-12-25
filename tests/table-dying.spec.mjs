@@ -115,7 +115,7 @@ test('death saves by the rules: due mid-round on the character\'s own turn; a na
 });
 
 test('a bot that rolls a natural 20 gets its 1 HP and is not marked down again', async () => {
-  let g = fight(), n = 50; g = { ...g, cards: { ...g.cards, p1: { ...g.cards.p1, bot: true, seat: true } } }; g = wrap(g);
+  let g = fight(), n = 50; g = { ...g, allow: { ...g.allow, flee: 'off' }, cards: { ...g.cards, p1: { ...g.cards.p1, bot: true, seat: true } } }; g = wrap(g);
   const pd = { bag: { characters: [{ id: 'a', name: 'Rook', hp: { cur: 0, max: 8 } }], init: { rows: [] } }, save() {}, attacksOf: () => [], monsterInfo: () => ({}), healChar(id, k) { this.bag.characters[0].hp.cur += k; return true; } };
   const sent = [], t = { view: () => ({ me: 'dm', host: 'dm', game: g }), submit: (k, d) => { sent.push(k); g = red(g, op(k, d, 'dm', ++n)); } }, state = {}, opts = { rng: () => 0.999, delay: 1e6 };
   for (let i = 0; i < 4; i++) tickBots(t, g, pd, state, opts);

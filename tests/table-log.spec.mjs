@@ -116,6 +116,7 @@ for (const [w, h] of [[390, 700], [320, 640], [1280, 800]])
     await page.locator('#tabledrawer [data-now]').getByRole('button', { name: 'Roll the scene' }).click(); await expect(card).toBeVisible(); await card.locator('select[aria-label="Who decides"]').selectOption('auto');   // PD-466: the bots play on their own
    
     for (const [id, v] of Object.entries({ place: 1, layout: 4, time: 2, weather: 1, trouble: 2, prize: 1 })) await card.locator(`[data-scenerow="${id}"] select`).selectOption(String(v));
+    await page.evaluate(() => window.__pdTable.submit('g/allowset', { feats: 'off' }));   // a thing coming into view at its own time would be the newest line
     await card.locator('[data-begin]').click();
     await expect.poll(() => page.evaluate(() => { const g = window.__pdTable.view().game; return !!g.enc && Object.keys(g.pos).filter(k => k[0] === 'c').length; }), { timeout: 15000 }).toBe(2);
     await page.evaluate(() => window.__pdTable.submit('g/pause', { on: true }));
