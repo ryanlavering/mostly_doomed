@@ -34,7 +34,7 @@ test('@quick no new literal 5e outside the rule set\'s own files', () => {
 });
 
 /* MD-15: these parts are asked for through the table's rule set. */
-const PARTS = ['check', 'turn', 'down', 'conditions', 'distance', 'rest'];
+const PARTS = ['check', 'turn', 'down', 'conditions', 'distance', 'rest', 'reward'];
 test('@quick the table asks g.rules: missing means 5e, and an unknown set answers every member of 5e', () => {
   expect(rulesetOfTable(null)).toBe(TABLE_RULES['5e']); expect(rulesetOfTable({})).toBe(TABLE_RULES['5e']); expect(rulesetOfTable({ rules: 'pf9' })).toBe(UNKNOWN_TABLE); expect(rulesetOfTable({ rules: 'toString' })).toBe(UNKNOWN_TABLE);
   for (const id of Object.keys(RULESETS)) expect(rulesetOfTable({ rules: id }).known, id).toBe(true);
@@ -54,6 +54,9 @@ test('@quick a table of rules this version does not know is kept: the rule ops c
   g = { ...g, dying: { 'c:a': { s: 1, f: 1, st: 'dying', due: true } }, enc: { phase: 'combat', order: ['c:a', 'm:Orc'], turn: 0, round: 1, acts: {}, down: {}, queue: [], init: {} } };
   const d = { key: 'c:a', act: 'action', n: 12, total: 15, path: [{ x: 2, y: 1 }], from: { x: 1, y: 1 }, item: 'x', on: 'm:Orc', id: 'x', shape: 'cube', x: 1, y: 1, dir: 0, size: 10, save: 'dex', dc: 10 };
   for (const k of RULE_OPS) expect(red(g, k, d), k).toBe(g);
+  // MD-15: rest and reward offers from a newer version stay as they are, and an inn takes no money
+  const offer = { ...g, enc: null, award: { id: 'x1', foes: ['Orc'], cids: ['a'], rounds: 1 }, rest: { id: 'r1', kind: 'long', rows: [{ cid: 'a', name: 'A', st: 'ask' }] } };
+  for (const [k, x] of [['g/award', { id: 'x1', total: 50 }], ['g/award', { id: 'x1', dismiss: true }], ['g/rest', { kind: 'long' }], ['g/restans', { id: 'r1', cid: 'a', ok: true }], ['g/cond', { key: 'c:a', name: 'prone', on: true }]]) expect(red(offer, k, x), k).toBe(offer);
   const sent = []; tickBots({ view: () => ({ me: 'dm', host: 'dm', game: g }), submit: k => sent.push(k) }, g, null, {}, { autoMonsters: true });
   expect(sent).toEqual([]);
 });

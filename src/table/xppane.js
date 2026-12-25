@@ -5,22 +5,17 @@ import { share, sharers, XP_MAX } from './xp.js';
 import { xpGain } from './trail.js';
 import { levelUpReady, levelOf, scoreOf, SHEETS, DEFAULT_RULES } from '../characters.js';
 import { isMine } from './owners.js';
+import { rulesetOfTable } from '../rulesets/table.js';
 
-const baseName = n => String(n).replace(/\s+\d+$/, '');   // pack copies are "Goblin 1", "Goblin 2"
-/** The XP of the fight's foes from the monster records: {total, unknown: [names with no known XP, counted as 0]}. */
-export function foeXp(foes, pool) {
-  const by = new Map((pool || []).map(m => [m.name, m])), unknown = [];
-  let total = 0;
-  for (const f of foes) { const m = by.get(f) || by.get(baseName(f)), x = m && Number.isFinite(m.xp) && m.xp >= 0 ? Math.floor(m.xp) : null; if (x === null) unknown.push(f); else total += x; }
-  return {total, unknown};
-}
+/** The XP of the fight's foes: {total, unknown}. How it is counted is the rules' (MD-15). */
+export const foeXp = (foes, pool, g = null) => rulesetOfTable(g).reward.foeXp(foes, pool);
 
 let sure = '';   // the offer the DM tapped Dismiss on once: the second tap gives nobody XP
 /** The DM's card while an offer is open: foes, an editable total, the split, one tap to award. */
 export function renderXp({ table: t, g, isDM, $ }) {
   const w = g.award; if (!isDM || !w) return null;
   const pd = host() || {}, pool = typeof pd.monsterPool === 'function' ? (() => { try { return pd.monsterPool(); } catch { return []; } })() : [];
-  const {total, unknown} = foeXp(w.foes, pool), n = sharers(g, w).length;
+  const {total, unknown} = foeXp(w.foes, pool, g), n = sharers(g, w).length;
   const inp = $('input', { type: 'number', inputmode: 'numeric', min: '0', max: String(XP_MAX), step: '1', 'aria-label': 'XP for the fight', 'data-keep': 'xp:' + w.id, value: String(total) });
   const out = $('div', { class: 'st', role: 'status', 'data-xp-split': '' });
   const upd = () => { const v = Number(inp.value); out.textContent = inp.value !== '' && Number.isInteger(v) && v >= 0 && v <= XP_MAX ? `${v} XP, ${share(v, n)} each (${n} character${n === 1 ? '' : 's'})` : `Type a whole number from 0 to ${XP_MAX}.`; };
@@ -64,5 +59,5 @@ let offer = { id: '', at: 0 };
 export function tickAward(t, g, solo, wait = 5000) {
   const w = g.award; if (!w || !solo || Object.values(g.cards).some(c => !c.away && !c.bot)) return; if (offer.id !== w.id) { offer = { id: w.id, at: Date.now() }; return; } if (Date.now() - offer.at < wait) return;
   const el = typeof document !== 'undefined' && document.activeElement; if (el && el.closest && el.closest('[data-key="xp"]')) return;
-  let pool = []; try { pool = host().monsterPool(); } catch {} const { total, unknown } = foeXp(w.foes, pool); if (!unknown.length) t.submit('g/award', { id: w.id, total });
+  let pool = []; try { pool = host().monsterPool(); } catch {} const { total, unknown } = foeXp(w.foes, pool, g); if (!unknown.length) t.submit('g/award', { id: w.id, total });
 }
