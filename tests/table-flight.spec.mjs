@@ -105,7 +105,8 @@ async function hall(app, page, mode, w = 390) {
   if (mode === 'big') await page.locator('#tabledrawer [data-question]').getByRole('button', { name: 'Fight on' }).click();
   await until(page, () => (window.__pdTable.view().game.enc || {}).phase === 'combat');
 }
-const fell = page => page.evaluate(() => { const t = window.__pdTable, pd = window.__pd; for (const c of Object.values(t.view().game.cards).slice(2)) { pd.charOps.hp(c.card.cid, 'damage', pd.charOps.find(c.card.cid).hp.cur); t.submit('g/down', { key: 'c:' + c.card.cid }); } });
+/** At 0 HP by hand: a half-orc hit that hard would stand again at 1 HP, and the vote would rightly be off. */
+const fell = page => page.evaluate(() => { const t = window.__pdTable, pd = window.__pd; for (const c of Object.values(t.view().game.cards).slice(2)) { pd.charOps.hp(c.card.cid, 'set', 0); t.submit('g/down', { key: 'c:' + c.card.cid }); } });
 const card = page => page.locator('#tabledrawer [data-question] [data-flight]');
 
 for (const w of [390, 320]) test(`Big moments: the vote is asked, Flee brings them out and the next place comes without a rest (${w} px)`, async ({ app, page }) => {
