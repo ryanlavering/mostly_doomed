@@ -6,7 +6,7 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-12-25T05:37:00Z'
-updated_date: '2026-12-25T07:06:00Z'
+updated_date: '2026-12-25T07:16:00Z'
 labels:
   - rules
 dependencies: []
@@ -25,4 +25,6 @@ Left over from MD-50. Wild Shape: a beast's numbers and HP on the token, the dru
 Part 1 done: bots take Patient Defense (two foes adjacent when at half HP or less, or three).
 
 Part 2 done: Sacred Weapon and Turn the Unholy (paladin 3, oath Devotion or none named), one shared use; bots turn two or more, take up Sacred Weapon against many.
+
+Part 3 done: inspiration on checks (src/table/inspire.js): the holder answers before the check goes to the DM; a lock or search is asked before the DM device rolls; bots and Full auto use it on a d20 of 12 or less. Not covered: the captive 'Examine' answer at a Just me table.
 <!-- SECTION:NOTES:END -->
