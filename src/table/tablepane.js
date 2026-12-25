@@ -72,7 +72,8 @@ import { deadTag, isGone } from './dead.js';
 import { dmCall } from './allow.js';
 import { cardFor, hexOf, isSolo, renderWho, renderSurvivors, PARTY_CSS } from './party.js';   // PD-451
 import { uidOf, firstOf, isMine, entriesOf } from './owners.js';
-import { inHand, putAway, handEntry } from './hand.js';
+import { inHand, putAway, handEntry, setShut } from './hand.js';
+import { ensureCover, tickPhone, several, onePerson, setOnePerson } from './phone.js';   // MD-19
 
 const POLL_MS = 500;
 const CSS = `
@@ -137,6 +138,8 @@ function tokenOf(card, token, $) {
 
 function renderGame({ table: t, view, $ }) {
   if (!table) table = t;   // a stored table is drawn while it is still being mounted, and the game page asks for it
+  ensureCover(t, view.game, view.me, (view.game.dm || view.host) === view.me);   // MD-19: before anything is on screen
+  setShut(view.game, view.me, (view.game.dm || view.host) === view.me);
   const g = view.game, me = view.me, dm = g.dm || view.host, isDM = dm === me;
   const nameOf = u => (view.members.find(m => m.uid === u) || {}).name || 'Former player';
   const B = { tracker: [], needs: [], later: [], enc: [], doors: [], roll: [], idle: [], party: [], held: [], rolls: [], device: [], ask: [], snaps: [], maps: [], rules: [] };   // PD-460: every card goes into the band it belongs to; home.js places the bands
@@ -223,9 +226,9 @@ function renderGame({ table: t, view, $ }) {
         $('div', { class: 'st' }, `${c.card.hp ? 'HP ' + c.card.hp.cur + '/' + c.card.hp.max : ''}${c.card.ac != null ? ' · AC ' + c.card.ac : ''}${c.card.pp != null ? ' · PP ' + c.card.pp : ''}`)),
       (isDM || isMine(g, me, c)) && !c.away ? $('label', { class: 'st', title: 'A bot plays this character (AFK)' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': `Bot plays ${c.card.name || 'this character'}`, onchange: ev => t.submit('g/autoplay', { cid: c.card.cid, on: ev.target.checked }) }, c.bot ? { checked: '' } : {})), ' bot') : null,
       isDM && c.seat ? $('button', { class: 'small', 'aria-label': `Remove ${c.card.name || 'this character'} from the party`, onclick: () => t.submit('g/unseat', { id: u }) }, 'Remove') : null)) : $('p', { class: 'muted' }, 'Nobody yet. Add someone from your bag below.'),
-    (() => { const mine = handEntry(g, me); if (!mine) return null;
-      const f = $('input', { type: 'file', accept: 'image/*', hidden: '', 'aria-label': 'Token picture', onchange: async () => { const u = f.files[0] && await tokenImage(f.files[0]).catch(() => null); if (u) t.submit('g/token', { token: { ...(mine.token || {}), kind: (mine.token && mine.token.kind) || 'disc', img: u } }); else if (f.files[0]) alert('That picture could not be made small enough.'); } });
-      return $('div', { class: 'row' }, f, $('button', { class: 'small', onclick: () => f.click() }, 'Token picture'), mine.token && mine.token.img ? $('button', { class: 'small', onclick: () => t.submit('g/token', { token: { kind: mine.token.kind || 'disc', color: mine.token.color, initial: mine.token.initial } }) }, 'Remove picture') : null); })()));
+    (() => { const mine = handEntry(g, me); if (!mine) return null; const which = mine.of ? { cid: mine.card.cid } : {};
+      const f = $('input', { type: 'file', accept: 'image/*', hidden: '', 'aria-label': 'Token picture', onchange: async () => { const u = f.files[0] && await tokenImage(f.files[0]).catch(() => null); if (u) t.submit('g/token', { ...which, token: { ...(mine.token || {}), kind: (mine.token && mine.token.kind) || 'disc', img: u } }); else if (f.files[0]) alert('That picture could not be made small enough.'); } });
+      return $('div', { class: 'row' }, f, $('button', { class: 'small', onclick: () => f.click() }, 'Token picture'), mine.token && mine.token.img ? $('button', { class: 'small', onclick: () => t.submit('g/token', { ...which, token: { kind: mine.token.kind || 'disc', color: mine.token.color, initial: mine.token.initial } }) }, 'Remove picture') : null); })()));
   const solo = isDM && isSolo(t, view, drawer && drawer.solo);   // PD-451: a Just me table picks its party by ticking
   if (solo) { const w = renderWho({ table: t, g, $ }); if (w) B.party.push(w); }
   if (pd() && typeof pd().randomCharacter === 'function') {   // PD-332/334/342: my characters, a creator round trip, quick random ones, and what the DM can seat
@@ -248,6 +251,7 @@ function renderGame({ table: t, view, $ }) {
       $('label', { class: 'st', title: 'Offer this character to tables: the DM (or a bot seat) can use it here, and it is offered automatically whenever you join a table' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': `Offer ${c.name} to tables`, onchange: ev => { try { pd().setPublic(c.id, ev.target.checked); } catch {} ev.target.checked ? t.submit('g/share', { card: cardOf(c) }) : t.submit('g/unshare', { cid: c.id }); } }, (g.pool && g.pool[c.id]) || c.public ? { checked: '' } : off(goneMine(c)))), ' offer')));
     B.device.push($('div', { class: 'row' },
         $('button', { class: 'small', onclick: () => showCover('Pass the device') }, 'Hand-off cover'),
+        several(g, me, isDM) ? $('label', { class: 'st' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': 'One person plays them all', onchange: ev => { setOnePerson(ev.target.checked); t.emit('state'); } }, onePerson() ? { checked: '' } : {})), ' One person plays them all') : null,
         $('label', { class: 'st' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': 'Cover the screen after my turn', onchange: ev => { try { localStorage.setItem('md.table.passafter', ev.target.checked ? '1' : '0'); } catch {} } }, LS('md.table.passafter') === '1' ? { checked: '' } : {})), ' after my turn')));
     const open = (() => { try { const v = sessionStorage.getItem('md.table.addbag'); return v === null ? !solo && !cards.some(([, c]) => !c.away) : v === '1'; } catch { return true; } })();   // open while nobody is in the party (a Just me table has Who is going? instead); after that it stays as the person left it
     B.party.push($('details', Object.assign({ class: 'card addbag', 'data-addbag': '', ...folds(v => { try { sessionStorage.setItem('md.table.addbag', v ? '1' : '0'); } catch {} }) }, open ? { open: '' } : {}),
@@ -388,7 +392,8 @@ function tick() {
   }
   for (const [id, e] of entriesOf(g, me)) {   // MD-19: the others on this phone are kept up to date the same way, and come back when their member does
     const also = e.of && (bag.characters || []).find(c => c.id === e.card.cid); if (!also) continue;
-    const card = cardFor(also), sig = JSON.stringify([card, !!e.away]), sent = last.also || (last.also = {});
+    const card = cardFor(also), sig = JSON.stringify(card), sent = last.also || (last.also = {});
+    if (e.away) delete sent[id];   // asked again until it takes: just after joining the table may not take it yet
     if (sent[id] !== sig) { sent[id] = sig; table.submit('g/card', { card, also: true }); if (!e.token) table.submit('g/token', { cid: card.cid, token: { kind: 'disc', color: hexOf(card.name), initial: initialOf(card.name) } }); }
   }
   for (const c of bag.characters || []) if (c.public && !(g.pool && g.pool[c.id]) && !Object.values(g.cards).some(x => !x.away && x.card.cid === c.id) && !(last.shared || (last.shared = {}))[c.id]) { last.shared[c.id] = 1; table.submit('g/share', { card: cardFor(c) }); }   // PD-332: public characters offer themselves on joining
@@ -397,7 +402,8 @@ function tick() {
   for (const e of log) if (e.ts > last.ts) { last.ts = e.ts; const r = publicRoll({ ...e, label: rollLabel(bag, e) }); if (r) table.submit('g/roll', { roll: { ...r, at: e.ts } }); else if (e.secret && dm !== me) { const sr = publicRoll({ ...e, label: rollLabel(bag, e), secret: false }); if (sr) stripNote(table, table.whisper(dm, { t: 'secret', roll: sr }) ? 'Your secret roll went to the DM only.' : 'The DM cannot be reached: your secret roll was not sent.'); } }   // a secret roll goes to the DM only (JC-117)
   { const ak = activeKey(g), prev = last.active; last.active = ak;
     if (ak && ak !== prev && ak[0] === 'c' && pd().playAs && plays(g, ak, me, { isDM: dm === me }) === 'me') pd().playAs(ak.slice(2));   // R4-3: the Sheet tab shows whose turn it is, when I play them   // PD-342 E4: after my turn, cover the screen for the next person (opt-in: 'Pass the device after my turn')
-    if (prev && ak !== prev && LS('md.table.passafter') === '1' && inHand(g, me, prev)) showCover(`Pass the device${ak ? ': ' + (ak[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === ak.slice(2)) || {}).card || {}).name || '' : ak.slice(2)) + ' is up' : ''}`); }
+    if (prev && ak !== prev && LS('md.table.passafter') === '1' && inHand(g, me, prev) && !several(g, me, dm === me)) showCover(`Pass the device${ak ? ': ' + (ak[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === ak.slice(2)) || {}).card || {}).name || '' : ak.slice(2)) + ' is up' : ''}`); }
+  tickPhone(table, table.view().game, me, dm === me);   // MD-19: whose view this is, before anything acts for them
   tickDecide(table, g, dm === me && soloNow());   // PD-466: before anything that goes by itself
   tickChain(table, g, dm === me);   // MD-35: before anything that goes by itself
   tickAllow(table, table.view().game, me, dm === me);   // PD-425

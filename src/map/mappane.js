@@ -399,6 +399,8 @@ const least = (g = st.g) => !(g && g.enc && g.map) ? MINC : Math.max(g.map.w, g.
 export function refitMap() { st.autoFit = true; }
 /* PD-476: a window that changes size (a phone turned, a desktop window dragged) fits the map again, unless the person zoomed it. A phone's address bar only changes the height. */
 if (typeof window !== 'undefined') { let w = innerWidth, h = innerHeight; window.addEventListener('resize', () => { const turned = innerWidth !== w || (innerWidth >= 900 && innerHeight !== h); w = innerWidth; h = innerHeight; if (turned && !st.ownZoom && st.redo) { st.autoFit = true; st.redo(); } }); }
+/** MD-19: the phone changes hands: what was tapped, aimed or told about it goes. */
+export function forgetLook() { st.hint = ''; st.sel = st.dest = st.aim = st.peek = st.from = st.to = st.thing = null; }
 export function mapNote(text, { quiet = false } = {}) { st.hint = String(text || ''); if (!quiet) { st.tapped = Date.now(); bring('.mapstatus', 'nearest'); } }   // quiet: what a bot or monster did on its own must not move the page under the reader (PD-433)   // the note sits right under the board: scroll just far enough to show it (run 14 P2)
 const scrollKeyOf = m => m ? m.w + 'x' + m.h + '|' + (m.label || '') + '|' + st.roomKey : '';
 function newBoard(m) { const key = scrollKeyOf(m); if (st.scrollKey !== key) { st.scrollKey = key; st.scroll = { l: 0, t: 0 }; st.sliding = 0; st.movedAt = ''; st.thing = null; st.cell = NORMAL; st.autoFit = true; st.ownZoom = false; return true; } return false; }   // PD-348.17: another map opens whole. Asked before the board is drawn: asked after it, the fit waited for a second redraw, and on a quiet player's phone none came (PD-339)

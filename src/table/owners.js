@@ -25,3 +25,12 @@ export function handOf(g, uid, cid = '') {
   const all = entriesOf(g, uid), here = all.filter(([, e]) => !e.away);
   return here.find(([, e]) => e.card.cid === cid) || here.find(([, e]) => !e.bot) || here[0] || all[0] || null;
 }
+/** Who should have the phone next: `list` = [{cid, asks: answers waiting on them, turn: it is their turn}], `hand` = who has it. null = nobody else.
+ *  Whoever holds it answers first; then another who is asked something; then, once the holder has nothing and it is not their turn, whose turn it is. */
+export function nextHolder(list, hand) {
+  const mine = list.find(x => x.cid === hand) || {};
+  if (mine.asks) return null;
+  const asked = list.find(x => x.cid !== hand && x.asks);
+  if (asked) return asked.cid;
+  return mine.turn ? null : (list.find(x => x.cid !== hand && x.turn) || {}).cid || null;
+}

@@ -3,16 +3,20 @@
 import { el, button, iconed } from './icons.js';
 import { charCard, publicCard } from './charcard.js';
 import { partyOf, sheets, sheetOf, living, fits, fighting, seat, unseat, seatLast, comeAgain, others, tableRules, rulesName } from './roster.js';
-import { fillParty, keepCharacter, cardFor, PARTY_SIZE } from '../table/party.js';
+import { fillParty, keepCharacter, cardFor, hexOf, PARTY_SIZE } from '../table/party.js';
+import { initials } from '../table/initials.js';
 import { rulesOf } from '../characters.js';
 import { host } from '../table/host.js';
-import { isMine } from '../table/owners.js';
+import { isMine, uidOf, entriesOf, firstOf, ALSO_MAX } from '../table/owners.js';
+import { handEntry } from '../table/hand.js';
+import { several } from '../table/phone.js';
 
 export const MAX_PARTY = 8;   // the table's party row shows eight
 const FIGHT = 'In a fight: the party can be changed when it is over.';
-const state = { pick: null, note: '', busy: false };
+const state = { pick: null, note: '', busy: false, gone: null };   // gone: a character of this phone just taken out (MD-19), for Undo
 export const picking = () => state.pick;
 export function closePick() { state.pick = null; state.note = ''; }
+const BESIDE = 'Add a character for somebody beside you';
 export const pickTitle = () => !state.pick ? '' : state.pick.uid ? `Swap ${state.pick.name}` : 'Add a character';
 
 /** `x`: {t, g, view, me, isDM, packRef, play(cid), tokenImage, next: {label, run, needs}} */
@@ -30,22 +34,34 @@ const sheetButton = cid => () => { if (host().showSheet(cid)) backToParty(); };
 const botNext = x => partyOf(x.g).some(({ uid, c }) => !c.bot && (c.seat ? x.isDM : isMine(x.g, x.me, c)));
 
 /* the ways to get a new character into the party */
-function join(x, ch) {
+function join(x, ch, also = false) {
+  if (also) return fits(x.g, ch) && addAlso(x, ch);
   if (!x.isDM) { if (!fits(x.g, ch)) return false; x.play(ch.id); return true; }
   return seat(x.t, ch, botNext(x));
 }
+/** MD-19: one more character on this phone, beside one's first. */
+function addAlso(x, ch, token = null) {
+  const card = cardFor(ch); if (x.t.submit('g/card', { card, also: true }) === false) return false;
+  state.gone = null;
+  return x.t.submit('g/token', { cid: card.cid, token: token || { kind: 'disc', color: hexOf(card.name), initial: initials(card.name) } }) !== false;
+}
+function dropAlso(x, c) {
+  const ok = x.t.submit('g/card', { also: true, gone: true, cid: c.card.cid }) !== false;
+  if (ok) state.gone = { room: x.t.meta && x.t.meta.roomId, cid: c.card.cid, name: c.card.name, token: c.token };
+  say(x, ok);
+}
 function replaceWith(x, ch) {
-  const p = state.pick; let bot;
+  const p = state.pick, also = !!(p && p.also); let bot;
   if (!fits(x.g, ch)) return say(x, false, `${ch.name} is not made for these rules.`);
   if (p && p.uid && x.isDM) { bot = !!(x.g.cards[p.uid] || {}).bot; if (!unseat(x.t, p.uid)) return say(x, false); }
   state.pick = null;
-  say(x, bot === undefined ? join(x, ch) : seat(x.t, ch, bot));
+  say(x, bot === undefined ? join(x, ch, also) : seat(x.t, ch, bot));
 }
 async function randomHero(x, swap) {
   if (state.busy) return; state.busy = true; redraw(x);
   let ok = true;
   try {
-    if (!x.isDM) { const id = await host().randomCharacter({ system: tableRules(x.g) }); x.play(id); }
+    if (!x.isDM) { const also = !!(state.pick && state.pick.also), id = await host().randomCharacter({ system: tableRules(x.g) }); if (also) ok = addAlso(x, sheetOf(id)); else x.play(id); }
     else {
       const p = swap && state.pick && state.pick.uid ? state.pick : null, bot = p ? !!(x.t.view().game.cards[p.uid] || {}).bot : true;
       if (p) ok = unseat(x.t, p.uid);
@@ -69,7 +85,7 @@ function joinMade(x) {
     const ch = sheetOf(id), v = x.t.active && x.t.view(); if (!ch || !v || !v.ready || (x.t.meta && x.t.meta.roomId) !== room) return;
     const g = v.game, swap = !!(p && p.uid && g.cards[p.uid]);
     if (fighting(g) || (!swap && partyOf(g).length >= MAX_PARTY)) return say(x, false, `${ch.name} is made, and waits in My characters: ${fighting(g) ? 'there is a fight' : 'the party is full'}.`);
-    state.pick = swap ? p : null; replaceWith({ ...x, g }, ch);
+    state.pick = swap || (p && p.also) ? p : null; replaceWith({ ...x, g }, ch);
   };
 }
 const unmade = () => (host().halfMade ? host().halfMade() : []).filter(h => h.making);
@@ -85,28 +101,33 @@ function newOnes(x, swap) {
 
 function memberCard(x, { uid, c }, size) {
   const { t, g, me, isDM, view } = x, ch = sheetOf(c.card.cid), fight = fighting(g), dead = ch ? !living(g, ch) : ((g.dying || {})['c:' + c.card.cid] || {}).st === 'dead';
-  const name = c.card.name, owner = (view.members.find(m => m.uid === uid) || {}).name || 'A player';
-  const own = !c.seat && isMine(g, me, c), you = own ? !c.bot : c.seat && !c.bot && isDM;
-  const tags = [dead ? 'Dead' : null, you ? 'You' : c.bot ? 'Bot plays' : c.seat ? 'The DM plays' : owner, ch && ch.temporary ? 'Temporary' : null];
+  const name = c.card.name, owner = (view.members.find(m => m.uid === uidOf(uid, c)) || {}).name || 'A player';
+  const own = !c.seat && isMine(g, me, c), shared = own && several(g, me, isDM), away = shared && handEntry(g, me) !== c, you = own ? !c.bot && !away : c.seat && !c.bot && isDM;
+  const tags = [dead ? 'Dead' : null, you ? 'You' : c.bot ? 'Bot plays' : away ? 'On this phone' : c.seat ? 'The DM plays' : owner, ch && ch.temporary ? 'Temporary' : null];
   const actions = [];
   if (!dead && (isDM || own)) actions.push({ label: c.bot ? 'Play it yourself' : 'Let a bot play', onclick: () => say(x, t.submit('g/autoplay', { cid: c.card.cid, on: !c.bot }) !== false) });
   const theirs = `${owner}'s own character: ${owner} changes it.`;
   const swapWhy = fight ? FIGHT : isDM ? (c.seat || own ? '' : theirs) : own ? '' : 'The DM changes the party.';
   const removeWhy = fight ? FIGHT : isDM ? (c.seat ? '' : own ? 'You joined with this one: Swap changes it.' : theirs) : 'The DM removes members.';
-  actions.push({ label: 'Swap', disabled: !!swapWhy, why: swapWhy, onclick: () => { state.pick = { uid, name }; state.note = ''; redraw(x); } });
-  actions.push({ label: 'Remove', disabled: !!removeWhy, why: removeWhy, onclick: () => say(x, unseat(t, uid)) });
+  if (own && c.of) actions.push({ label: 'Remove', disabled: fight, why: fight ? FIGHT : '', onclick: () => dropAlso(x, c) });
+  else {
+    actions.push({ label: 'Swap', disabled: !!swapWhy, why: swapWhy, onclick: () => { state.pick = { uid, name }; state.note = ''; redraw(x); } });
+    actions.push({ label: 'Remove', disabled: !!removeWhy, why: removeWhy, onclick: () => say(x, unseat(t, uid)) });
+  }
   if (ch && ch.temporary && !dead) actions.push({ label: 'Keep', onclick: () => say(x, keepCharacter(t, ch.id)) });
-  if (own) {
+  if (own && !away) {
+    const which = c.of ? { cid: c.card.cid } : {};
     const file = () => {
       const f = el('input'); f.type = 'file'; f.accept = 'image/*'; f.hidden = true; f.setAttribute('aria-label', 'Token picture'); document.body.append(f);
-      f.onchange = async () => { const img = f.files[0] && await x.tokenImage(f.files[0]).catch(() => null); f.remove(); if (img) say(x, t.submit('g/token', { token: { ...(c.token || {}), kind: (c.token && c.token.kind) || 'disc', img } }) !== false); else say(x, false, 'That picture could not be made small enough.'); };
+      f.onchange = async () => { const img = f.files[0] && await x.tokenImage(f.files[0]).catch(() => null); f.remove(); if (img) say(x, t.submit('g/token', { ...which, token: { ...(c.token || {}), kind: (c.token && c.token.kind) || 'disc', img } }) !== false); else say(x, false, 'That picture could not be made small enough.'); };
       f.click();
     };
     actions.push({ label: 'Token picture', onclick: file });
-    if (c.token && c.token.img) actions.push({ label: 'Remove picture', onclick: () => say(x, t.submit('g/token', { token: { kind: c.token.kind || 'disc', color: c.token.color, initial: c.token.initial } }) !== false) });
+    if (c.token && c.token.img) actions.push({ label: 'Remove picture', onclick: () => say(x, t.submit('g/token', { ...which, token: { kind: c.token.kind || 'disc', color: c.token.color, initial: c.token.initial } }) !== false) });
   }
-  const opts = { size, packRef: x.packRef, tags, actions, open: ch ? sheetButton(ch.id) : undefined, img: c.token && c.token.img };   // the picture they gave their token
-  const card = ch ? charCard(ch, opts) : publicCard(c.card, opts); card.dataset.member = c.card.cid; return card;
+  const open = ch && !away ? sheetButton(ch.id) : undefined;   // MD-19: another's on this phone shows what the table sees, and no sheet
+  const opts = { size, packRef: x.packRef, tags, actions, open, img: c.token && c.token.img };   // the picture they gave their token
+  const card = ch && !away ? charCard(ch, opts) : publicCard(c.card, opts); card.dataset.member = c.card.cid; return card;
 }
 
 function partyView(root, x) {
@@ -131,7 +152,17 @@ function partyView(root, x) {
   list.append(...party.map(m => memberCard(x, m, size)));
   for (let i = party.length; i < PARTY_SIZE && isDM; i++) list.append(el('div', 'pempty', 'Empty place'));
   if (!isDM && !party.some(({ uid }) => uid === x.me) && !fight) list.append(button('gold', 'Choose my character', () => { state.pick = {}; redraw(x); }));
+  if (!fight && state.gone && state.gone.room === (t.meta && t.meta.roomId) && sheetOf(state.gone.cid) && !party.some(({ c }) => c.card.cid === state.gone.cid)) {
+    const was = state.gone, row = el('div', 'pundo'), u = button('', 'Undo', () => say(x, addAlso(x, sheetOf(was.cid), was.token))); u.setAttribute('aria-label', `Undo: ${was.name} leaves the party`);
+    row.setAttribute('role', 'status'); row.append(el('span', '', `${was.name} is out of the party.`), u); list.append(row);
+  }
   root.append(list, newOnes(x, false));
+  const mine = entriesOf(g, x.me);
+  if (!isDM && firstOf(g, x.me)) {
+    const full = mine.filter(([, c]) => c.of).length >= ALSO_MAX || party.length >= MAX_PARTY, b = button('pbeside', BESIDE, () => { state.pick = { also: true }; state.note = ''; redraw(x); });
+    b.disabled = fight || full || state.busy; b.dataset.beside = ''; root.append(b);
+    if (full && !fight) root.append(el('p', 'preason', mine.length > ALSO_MAX ? 'A phone holds four characters at most.' : 'The party is full.'));
+  }
   if (others(view).length) root.append(sharing(x));
   const foot = el('div', 'pfoot'), n = button('gold', x.next.label, x.next.run); n.dataset.next = '';
   if (x.next.needs && empty) { n.disabled = true; foot.append(el('p', '', 'Add at least one character first.')); }
@@ -155,7 +186,7 @@ function sharing(x) {
 function pickView(root, x) {
   const { g, isDM, view } = x, p = state.pick, swap = !!p.uid, inParty = new Set(partyOf(g).map(({ c }) => c.card.cid));
   const half = new Set(unmade().map(h => h.id)), mine = sheets().filter(c => !c.temporary && !inParty.has(c.id) && !half.has(c.id)), list = el('div', 'pcards');
-  const verb = swap ? 'Choose' : isDM ? 'Add' : 'Play';
+  const verb = swap ? 'Choose' : isDM || p.also ? 'Add' : 'Play';
   const why = c => !fits(g, c) ? `Made for ${rulesName(rulesOf(c))}. This game uses ${rulesName(tableRules(g))}.` : !living(g, c) ? 'Dead characters stay out of the party.' : '';
   const rank = c => !fits(g, c) ? 2 : !living(g, c) ? 1 : 0;   // who cannot come goes last
   for (const c of [...mine].sort((a, b) => rank(a) - rank(b))) {

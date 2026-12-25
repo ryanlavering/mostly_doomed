@@ -70,6 +70,8 @@ function readyBox({ t, g, key, $, note }) {
 }
 
 /** A line under the strip for this person only, whatever they were doing. */
+/** MD-19: the phone changes hands: a note for one and what they had open are not for the next. */
+export function forgetNow() { mem.note = null; mem.cast = null; mem.handsOpen = false; }
 export function stripNote(t, n) { mem.note = { n, sig: null, until: Date.now() + 6000 }; setTimeout(() => { try { t.emit('state'); } catch {} }, 6100); t.emit('state'); }
 /** `opts`: {autoMon, offer, memberName, say}. Returns {stage, chip, mode, text, badge, act, mine, buttons, over, extras, hands, more, notes, asks, hand, corner}. */
 export function nowParts({ table: t, g, me, isDM, $, opts = {} }) {
