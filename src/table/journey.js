@@ -6,6 +6,7 @@ import { houseRule } from './allow.js';
 import { LANDS, publicPlace, addPlace, emptyWorld, farSpot, landFor, nodeAt, openWay, past, stepFrom, toUnknown, walked, waysOf } from '../map/world.js';
 import { arriveBy, cleanEntries, DIR_WORDS, OPPOSITE, wayDir } from '../map/entries.js';
 import { decode } from '../map/grid.js';
+import { sidesOf } from '../map/path.js';
 import { loadLocal, mapMonsters, rawLocal, setEntries } from '../map/mappane.js';
 import { PLACES } from '../map/scenetables.js';
 
@@ -84,7 +85,7 @@ export function leavePlace(t, g) {
   const w = loadWorld(t), n = hereIn(w, loadLocal(t)); if (!n || !g.map) return;
   let r; try { r = JSON.parse(rawLocal(t)); } catch { return; } const down = (g.enc && g.enc.down) || {}, pd = host();
   const staged = Object.fromEntries(Object.entries(r.staged || {}).filter(([k]) => k[0] !== 'm' || !down[k]).map(([k, p]) => { const { veiled: _v, ...q } = p; return [k, q]; }));
-  for (const [k, p] of Object.entries(g.pos)) if (k[0] === 'm' && !down[k]) staged[k] = { x: p.x, y: p.y, sz: p.sz || 1, reach: p.reach || 5, auto: true };
+  for (const [k, p] of Object.entries(g.pos)) if (k[0] === 'm' && !down[k]) staged[k] = { x: p.x, y: p.y, ...sidesOf(p), reach: p.reach || 5, auto: true };
   const loot = [...(r.loot || []), ...(g.loot || []).filter(l => !(r.loot || []).some(x => x.id === l.id))], names = new Set(Object.keys(staged).map(k => k.slice(2))), { lurk: _l, draft: _d, ...rest } = r;
   const mine = new Set(mapMonsters(t, g)), rows = (((pd && pd.bag && pd.bag.init) || {}).rows || []).filter(x => names.has(x.name) && mine.has(x.name));
   w.recs[n.id] = JSON.parse(JSON.stringify({ local: { ...rest, staged, loot, autoPlaced: [], hiddenRows: [...names] }, rows, bodies: (g.bodies || []).map(({ ask: _a, ...b }) => b), quiet: settled(g) && !names.size && !loot.length, left: Date.now(), longs: w.longs | 0 }));

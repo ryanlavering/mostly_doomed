@@ -45,13 +45,14 @@ export const standFt = (speed, exh) => Math.floor(Math.max(0, (speed || 30) - la
 /** Somebody who lies dying is unconscious and prone. `far`: the attacker is not next to them. */
 export const dyingEdges = (name, far) => ({ adv: [`${name} is unconscious`], dis: far ? ['lying down, and not next to you'] : [] });
 /** Advantage and disadvantage of an attack that come from conditions: {adv: [why], dis: [why]}.
-    me = {name, conds, prone, exh}; it = {name, conds, prone}; near = the two are within 5 ft, null when one of them is not on the map. */
+    me = {name, conds, prone, exh, tight}; it = {name, conds, prone, tight} (tight: squeezed into a small space); near = the two are within 5 ft, null when one of them is not on the map. */
 export function edges(me, it, near) {
   const adv = [], dis = [], of = (list, c, name, why) => { if (list.includes(c)) why.push(`${name} is ${c}`); };
   for (const c of ['blinded', 'poisoned', 'restrained', 'frightened']) of(me.conds, c, me.name, dis); of(me.conds, 'invisible', me.name, adv);
   for (const c of ['blinded', 'paralyzed', 'petrified', 'restrained', 'stunned']) of(it.conds, c, it.name, adv); of(it.conds, 'invisible', it.name, dis);
   if (it.prone && near !== null) (near ? adv : dis).push(`${it.name} is prone${near ? '' : ', and not next to you'}`);
   if (me.prone) dis.push(`${me.name} is prone`);
+  if (it.tight) adv.push(`${it.name} is squeezed in`); if (me.tight) dis.push(`${me.name} is squeezed in`);
   if (me.exh >= 3) dis.push(`${me.name} is exhausted`);
   return { adv, dis };
 }

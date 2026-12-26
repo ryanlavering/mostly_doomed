@@ -9,9 +9,10 @@ import { ownRoll, throwsOwn } from './ownroll.js';   // MD-16
 import { botCheck } from './inspire.js';
 import { fromRider, tacticsFor, heldBy, marksOn, gripWhy } from './conds.js';
 import { modOf } from '../characters.js';
-import { plan, foesOf } from './bots.js';
+import { plan, foesOf, others } from './bots.js';
+import { landed as endOf } from '../map/path.js';
 import { whyNot, gap, clear, hampered, coverOf, distOf } from './range.js';
-import { edges, edgeText, usesUp, readyFor, standCost, sheetProne, halfSpeed, offSheet, condsIn, helpless, slowed, noHealing, riderOf, savesDue, dodgesSave, READY_WAIT } from './stance.js';
+import { edges, edgeText, usesUp, readyFor, standCost, sheetProne, halfSpeed, offSheet, condsIn, helpless, slowed, noHealing, riderOf, savesDue, saveHow, READY_WAIT } from './stance.js';
 import { isAlly, statsOf, capSaves, roundTag, isDead } from './npc.js';
 import { doHand, handsFor } from './hands.js';
 import { pickAttack } from './attack.js';
@@ -259,7 +260,7 @@ function* turnSteps(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, st
     if (i && step && !reaction && !['dash', 'disengage'].includes(steps[i - 1].t)) { hold(i - 1, false); return; }   // one step at a time, so people can follow
     if (s.t === 'move') {
       const use = g.use && g.use[key], dis = (all || steps).some(x => x.t === 'disengage') || !!(use && use.tid === tidOf(g) && use.dis), hit = provokes(pos, s.path, reactorsFor(g, key), { disengaged: dis });
-      t.submit('g/move', { key, from: { x: pos.x, y: pos.y }, path: s.path }); if (isDM) say(`${name(key)} moves ${s.path.length} square${s.path.length === 1 ? '' : 's'}.`, false); const l = s.path[s.path.length - 1]; pos = { ...pos, x: l.x, y: l.y };
+      t.submit('g/move', { key, from: { x: pos.x, y: pos.y }, path: s.path }); if (isDM) say(`${name(key)} moves ${s.path.length} square${s.path.length === 1 ? '' : 's'}.`, false); const l = s.path[s.path.length - 1]; pos = endOf(g.map, pos, l, others(g, key));
       if (hit.length && i < steps.length - 1) { hold(i, true); return; }   // the rest of the turn waits for the answer (tickBots picks it up)
     }
     else if (s.t === 'hands') {   // PD-365: drop what is in the way (free), draw the next weapon (the turn's one free interaction)
@@ -393,7 +394,7 @@ function rollBotSaves(t, g, pd, state, opts) {
   for (const x of g.tpl || []) {
     const k = x.on; if (!k || x.auto || !x.save || k[0] !== 'c' || x.saves[k] !== undefined || !g.pos[k] || !botKey(g, k, false, v.me, isDM) || at[x.id] === 'sent') continue;
     if (Date.now() - (at[x.id] || (at[x.id] = Date.now())) < (opts.delay ?? paceOf(g).start)) continue; at[x.id] = 'sent';
-    Promise.resolve().then(() => pd.rollSave(k.slice(2), x.save, { dc: x.dc, ...(dodgesSave(g, k, x.save) ? { adv: true, why: 'dodging' } : {}) })).then(r0 => {
+    Promise.resolve().then(() => pd.rollSave(k.slice(2), x.save, { dc: x.dc, ...saveHow(g, k, x.save) })).then(r0 => {
       const now = (t.view().game.tpl || []).find(y => y.id === x.id); if (!now || now.saves[k] !== undefined) return;
       const r = boostSave(t, k, r0, x.dc); if (r && r.ok && typeof r.pass === 'boolean') t.submit('g/tplsave', { id: x.id, key: k, ok: r.pass, n: r.total });
     }).catch(e => console.warn('bot save', e));   // not rolled: the DM marks it by hand, and the turn waits as long as for a person's

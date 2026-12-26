@@ -6,7 +6,7 @@ import { rulesetOfTable } from '../rulesets/table.js';
 const FIVE = rulesetOfTable(null).distance;   // MD-15: what a step costs is the rules' (`D`); callers that pass none get 5e's
 
 const CAT = {1: 2, 2: 3, 3: 4, 4: 5};   // footprint side -> size category (medium 2 ... gargantuan 5) when a token has no explicit cat
-const catOf = t => t.cat ?? CAT[t.sz || 1] ?? 2;
+const catOf = t => t.cat ?? CAT[t.big || t.sz || 1] ?? 2;
 const cellsOf = (x, y, sz) => { const o = []; for (let j = 0; j < sz; j++) for (let i = 0; i < sz; i++) o.push([x + i, y + j]); return o; };
 export const overlaps = (x, y, sz, t) => x < t.x + (t.sz || 1) && t.x < x + sz && y < t.y + (t.sz || 1) && t.y < y + sz;
 
@@ -36,17 +36,72 @@ export function stepCost(m, mover, from, to, others = [], diag = '555', diagN = 
   const hard = pt.soft || cellsOf(to.x, to.y, sz).some(([cx, cy]) => rough(kindAt(m, cx, cy)));
   return D.step(diagonal, hard, diag, diagN);
 }
+/* MD-87: squeezing (SRD). A big creature may take a footprint one smaller, `sz: n - 1, big: n`, and a point of a path walked that way carries `q: 1`. What it costs, and whether it can be done, is the rules' (`D.squeeze`). */
+export const fullOf = t => t.big || t.sz || 1;
+/** The size a token is as somebody else should keep it: {sz} or {sz, big}. */
+export const sidesOf = t => ({sz: t.sz || 1, ...(t.big ? {big: t.big} : {})});
+/** The side of its footprint at a point of its path. */
+export const sizeAt = (mover, p) => fullOf(mover) - (p.q ? 1 : 0);
+const startOf = mover => ({x: mover.x, y: mover.y, ...(mover.big ? {q: 1} : {})});
+/** One step of a path, squeezed or not; null when illegal. Drawing itself in goes with a step out of any smaller square inside its footprint; growing back takes the time of a step, into any full square that holds the small one. */
+function moveCost(m, mover, from, to, others, diag, diagN, D) {
+  const n = fullOf(mover), full = {...mover, sz: n, big: undefined}, small = {...mover, sz: n - 1, big: n}, plain = d => D.step(d, false, diag, diagN);
+  if (!from.q && !to.q) return stepCost(m, full, from, to, others, diag, diagN, D);
+  if (n < 2) return null;
+  if (from.q && to.q) { const c = stepCost(m, small, from, to, others, diag, diagN, D); return c === null ? null : D.squeeze(c, plain(from.x !== to.x && from.y !== to.y)); }
+  if (to.q) {
+    let best = null; for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) { const c = stepCost(m, small, {x: from.x + i, y: from.y + j}, to, others, '555', 0, D); if (c !== null && (best === null || c < best)) best = c; }
+    return best === null ? null : D.squeeze(best, plain(false));
+  }
+  const dx = from.x - to.x, dy = from.y - to.y; if (dx < 0 || dx > 1 || dy < 0 || dy > 1 || !fits(m, to.x, to.y, n)) return null;
+  const pt = passThrough(full, to.x, to.y, others); return pt.blocked ? null : D.step(false, pt.soft || cellsOf(to.x, to.y, n).some(([cx, cy]) => rough(kindAt(m, cx, cy))), diag, diagN);
+}
+const slants = (a, b) => !a.q === !b.q && a.x !== b.x && a.y !== b.y;
+/** Every step it can take from `cur` ({x, y, q?}): [{x, y, q?, c}]. `squeeze`: squeezed ones too. */
+export function stepsFrom(m, mover, cur, others, {diag = '555', diagN = 0, D = FIVE, squeeze = !!mover.big} = {}) {
+  const out = [];
+  for (const q of squeeze ? [0, 1] : [0]) for (let dy = -1; dy <= (q && !cur.q ? 2 : 1); dy++) for (let dx = -1; dx <= (q && !cur.q ? 2 : 1); dx++) {
+    if (!dx && !dy && !(cur.q && !q)) continue;
+    const to = {x: cur.x + dx, y: cur.y + dy, ...(q ? {q: 1} : {})}, c = moveCost(m, mover, cur, to, others, diag, diagN, D); if (c !== null) out.push({...to, c});
+  }
+  return out;
+}
+/** The token where its path ends (`last`): squeezed, unless there is room for all of it right there. The table and whoever plans ahead both ask this. */
+export function landed(m, tok, last, others = []) {
+  const {big: _b, ...rest} = tok, n = fullOf(tok);
+  if (!last.q) return tok.big ? {...rest, x: last.x, y: last.y, sz: n} : {...tok, x: last.x, y: last.y};
+  for (const [i, j] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const x = last.x - i, y = last.y - j; if (fits(m, x, y, n) && !others.some(o => overlaps(x, y, n, o))) return {...rest, x, y, sz: n}; }
+  return {...rest, x: last.x, y: last.y, sz: n - 1, big: n};
+}
+/** The cheapest way to a place that `want({x, y, sz})` accepts, squeezing where it must: {path, ft}, or null. One search, however many places would do. */
+export function squeezeTo(m, mover, want, others = [], diag = '555', diagN = 0, D = FIVE) {
+  if (fullOf(mover) < 2) return null;
+  const par = D.alternates(diag) ? 1 : 0, key = c => (c.y * m.w + c.x) * 4 + (c.q ? 2 : 0) + c.p, start = {...startOf(mover), p: par ? diagN % 2 : 0, g: 0, prev: null}, best = new Map([[key(start), start]]), rings = [[start]];
+  for (let r = 0; r < rings.length; r++) for (const cur of (rings[r] || []).sort((a, b) => (a.q || 0) - (b.q || 0))) {   // of two ways as cheap, the one that ends at full size
+    if (best.get(key(cur)) !== cur) continue;
+    const sz = sizeAt(mover, cur);
+    if (want({x: cur.x, y: cur.y, sz}) && !others.some(o => overlaps(cur.x, cur.y, sz, o))) { const out = []; for (let n = cur; n.prev; n = n.prev) out.push({x: n.x, y: n.y, ...(n.q ? {q: 1} : {})}); return {path: out.reverse(), ft: cur.g}; }
+    for (const {c, ...to} of stepsFrom(m, mover, cur, others, {diag, diagN: cur.p, D, squeeze: true})) {
+      const n = {...to, p: par && slants(cur, to) ? 1 - cur.p : cur.p, g: cur.g + c, prev: cur}, k = key(n), was = best.get(k); if (was && was.g <= n.g) continue;
+      best.set(k, n); (rings[n.g / 5] = rings[n.g / 5] || []).push(n);
+    }
+  }
+  return null;
+}
+/** findPath, and for a big creature with no way at its full size, the way it can squeeze. */
+export const findWay = (m, mover, goal, others = [], diag = '555', diagN = 0, limit = 6000, D = FIVE) => findPath(m, mover, goal, others, diag, diagN, limit, D) || (mover.big ? null : squeezeTo(m, mover, c => c.x === goal.x && c.y === goal.y, others, diag, diagN, D));
+
 /** Validate and price a whole path (list of {x,y} after the start). Returns {ft, diagN, error?}; used by the reducer, never trusts a client number. */
 export function pathCost(m, mover, path, others = [], diag = '555', diagN = 0, D = FIVE) {
-  let cur = {x: mover.x, y: mover.y}, ft = 0, n = diagN;
+  let cur = startOf(mover), ft = 0, n = diagN;
   if (!Array.isArray(path) || path.length > 60) return {ft: 0, diagN, error: 'path'};
   for (const p of path) {
-    const c = stepCost(m, mover, cur, p, others, diag, n, D);
+    const c = moveCost(m, mover, cur, p, others, diag, n, D);
     if (c === null) return {ft, diagN: n, error: 'blocked'};
-    if (p.x !== cur.x && p.y !== cur.y) n++;
+    if (slants(cur, p)) n++;
     ft += c; cur = p;
   }
-  const end = others.find(o => overlaps(cur.x, cur.y, mover.sz || 1, o));
+  const end = others.find(o => overlaps(cur.x, cur.y, sizeAt(mover, cur), o));
   if (end) return {ft, diagN: n, error: 'occupied'};   // cannot end in another creature's space
   return {ft, diagN: n};
 }
@@ -60,6 +115,7 @@ export function doorInWay(m, mover, goal, others = [], D = FIVE) {
 /** Cheapest path (A*, heuristic: the feet in a straight line) from the mover to a goal cell; null if none or the goal is occupied. For 5-10-5 the diagonal parity is part of the search state.
     With 5 ft diagonals many paths cost the same. Among those (never at the price of a foot more): the one with the fewest steps away from a foe's side, then the one closest to the straight line, so a charge along a row stays in the row (P23-1). */
 export function findPath(m, mover, goal, others = [], diag = '555', diagN = 0, limit = 6000, D = FIVE) {
+  if (mover.big) return squeezeTo(m, mover, c => c.x === goal.x && c.y === goal.y, others, diag, diagN, D);
   const sz = mover.sz || 1;
   if (!fits(m, goal.x, goal.y, sz) || others.some(o => overlaps(goal.x, goal.y, sz, o))) return null;
   const key = (x, y, p) => (y * m.w + x) * 2 + p, par = D.alternates(diag) ? 1 : 0;

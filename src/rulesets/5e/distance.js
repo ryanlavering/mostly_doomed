@@ -5,6 +5,8 @@
 export const feet = (dx, dy) => Math.max(Math.abs(dx), Math.abs(dy)) * 5;
 /** Whether this setting prices diagonals by turns: then a path search has to know how many came before. */
 export const alternates = diag => diag === '5105';
+/** Feet of a step taken while squeezing through a place one size too small: every foot costs one more. `ft`: the step's price as it is, `plain`: on open floor. null = nobody squeezes. */
+export const squeeze = (ft, plain) => ft + plain;
 /** Feet of one step to a next square. `diagN` = diagonals already taken this turn; `hard` = difficult terrain. null when it cannot be priced. */
 export function step(diagonal, hard, diag, diagN) {
   const base = diagonal && diag === '5105' && (diagN + 1) % 2 === 0 ? 10 : 5;

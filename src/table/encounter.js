@@ -10,7 +10,7 @@ import { houseRule } from './allow.js';
 import { noteWalk } from '../map/walk.js';
 import { seatJoined, rescued, putDown, isAlly, isDead, dyingCaptives, steady } from './npc.js';
 import { seen } from '../map/grid.js';
-import { fits, overlaps, pathCost } from '../map/path.js';
+import { fits, overlaps, pathCost, landed, sizeAt } from '../map/path.js';
 import { awardOf } from './xp.js';
 import { turnStance, dropStance, lieProne } from './stance.js';
 import { deathOf, areaFor } from './burst.js';
@@ -165,7 +165,7 @@ export function reduceEnc(g, op, ctx, h) {   // h: {dm, owns(g, a, key), keyOk}
       const last = d.path[d.path.length - 1];
       if (!isObj(last) || !Number.isInteger(last.x) || !Number.isInteger(last.y)) return g;
       if (e.queue.filter(q => q.a === a).length >= QUEUE_MAX) return g;
-      return {...g, enc: {...e, report: null, queue: [...e.queue, {id: a + ':' + op.s, a, key: d.key, path: d.path.map(p => ({x: p.x | 0, y: p.y | 0})), ...(d.way === true ? {way: true} : {})}]}};   // the party is on the move again: the fight report (the aftermath) is over
+      return {...g, enc: {...e, report: null, queue: [...e.queue, {id: a + ':' + op.s, a, key: d.key, path: d.path.map(p => ({x: p.x | 0, y: p.y | 0, ...(p.q ? {q: 1} : {})})), ...(d.way === true ? {way: true} : {})}]}};   // the party is on the move again: the fight report (the aftermath) is over
     }
     case 'g/idle': {   // the DM: keep exploring (the count starts again), or the DM's device found nowhere left to go
       if (!isDM || !e || e.phase !== 'free') return g;
@@ -182,7 +182,7 @@ export function reduceEnc(g, op, ctx, h) {   // h: {dm, owns(g, a, key), keyOk}
       const rest = e.queue.filter(x => x !== q), tok = g.pos[q.key], last = q.path[q.path.length - 1];
       let pos = g.pos, walks = g.walks;
       const others = Object.entries(g.pos).filter(([k]) => k !== q.key).map(([k, o]) => ({...o, hostile: isMonsterKey(k) !== isMonsterKey(q.key) && !isOut(g, k)})).concat(captives(g));
-      if (tok && g.map && fits(g.map, last.x, last.y, tok.sz) && !pathCost(g.map, tok, q.path, others, (g.mode && g.mode.diag) || '555', 0, distOf(g)).error) { pos = {...g.pos, [q.key]: {...tok, x: last.x, y: last.y}}; walks = noteWalk(g, op.s, q.key, tok, q.path); }   // the whole path is walked: a closed door in the way stops it
+      if (tok && g.map && fits(g.map, last.x, last.y, sizeAt(tok, last)) && !pathCost(g.map, tok, q.path, others, (g.mode && g.mode.diag) || '555', 0, distOf(g)).error) { const end = landed(g.map, tok, last, others); pos = {...g.pos, [q.key]: end}; walks = noteWalk(g, op.s, q.key, tok, q.path, false, end); }   // the whole path is walked: a closed door in the way stops it
       return afterChange({...g, pos, ...(walks ? {walks} : {}), enc: {...e, queue: rest, report: null}});
     }
     case 'g/init': {   // the DM submits the rolls: [{key, total}] for exactly the combatants; starts combat

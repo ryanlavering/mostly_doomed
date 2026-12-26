@@ -63,10 +63,11 @@ export const goneFrom = (map, pos, g) => map && map.sight ? g && isDark(g, map) 
 
 export const WALKS_KEPT = 8;
 /** The public record of the latest walks, for every device to play: {n, key, path, spd, dash}. A monster's squares in the players' dark are cut out here, so they are never published. */
-export function noteWalk(g, n, key, tok, path, dash = false) {
-  const sz = tok.sz || 1; let pts = [[tok.x, tok.y], ...path.map(p => [p.x, p.y])];
-  if (key[0] === 'm' && g.map) { const gone = goneFrom(g.map, g.pos, g); pts = pts.filter(([x, y]) => lit(g.map, x, y, sz, gone)); }
+export function noteWalk(g, n, key, tok, path, dash = false, end = null) {   // `end`: where it stands after it, when it grew back out of a squeeze (MD-87)
+  const all = [{ x: tok.x, y: tok.y, q: !!tok.big }, ...path], l = all[all.length - 1]; if (end && (end.x !== l.x || end.y !== l.y)) all.push({ x: end.x, y: end.y });
+  let pts = all.map(p => [p.x, p.y, (tok.big || tok.sz || 1) - (p.q ? 1 : 0)]);
+  if (key[0] === 'm' && g.map) { const gone = goneFrom(g.map, g.pos, g); pts = pts.filter(([x, y, sz]) => lit(g.map, x, y, sz, gone)); }
   const c = key[0] === 'c' && Object.values(g.cards || {}).find(x => x.card.cid === key.slice(2)), old = g.walks || [];
   if (pts.length < 2) return old;
-  return [...old, { n, key, path: pts, spd: (c && c.card.speed) || 30, ...(dash ? { dash: true } : {}) }].slice(-WALKS_KEPT);
+  return [...old, { n, key, path: pts.map(([x, y]) => [x, y]), spd: (c && c.card.speed) || 30, ...(dash ? { dash: true } : {}) }].slice(-WALKS_KEPT);
 }

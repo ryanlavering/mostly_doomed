@@ -6,9 +6,10 @@ export function gap(a, b) {
   return Math.max(a.x - (b.x + sb - 1), b.x - (a.x + sa - 1), 0, a.y - (b.y + sb - 1), b.y - (a.y + sa - 1));
 }
 /** The last square of `path` still inside the reactor's reach: an opportunity attack is made there, before the mover leaves it. null when it never leaves. */
+const sizeAt = (m, p) => (m.big || m.sz || 1) - (p.q ? 1 : 0);   // MD-87: squeezed, it is one smaller
 export function leavingFrom(mover, path, r) {
   const cells = Math.max(1, Math.floor((r.reach || 5) / 5)); let cur = {x: mover.x, y: mover.y, sz: mover.sz || 1};
-  for (const p of path) { const nxt = {x: p.x, y: p.y, sz: cur.sz}; if (gap(cur, r) <= cells && gap(nxt, r) > cells) return {x: cur.x, y: cur.y}; cur = nxt; }
+  for (const p of path) { const nxt = {x: p.x, y: p.y, sz: sizeAt(mover, p)}; if (gap(cur, r) <= cells && gap(nxt, r) > cells) return {x: cur.x, y: cur.y}; cur = nxt; }
   return null;
 }
 /** Reactors the mover provokes while walking `path` from `from`. reactors: [{key, x, y, sz, reach (ft), hostile, reacted (bool), conds[]}].
@@ -18,7 +19,7 @@ export function provokes(mover, path, reactors, {disengaged = false} = {}) {
   const out = [], seen = new Set();
   let cur = {x: mover.x, y: mover.y, sz: mover.sz || 1};
   for (const p of path) {
-    const nxt = {x: p.x, y: p.y, sz: cur.sz};
+    const nxt = {x: p.x, y: p.y, sz: sizeAt(mover, p)};
     for (const r of reactors) {
       if (seen.has(r.key) || !r.hostile || r.reacted || (r.conds || []).some(c => NO_REACT.includes(String(c).toLowerCase()))) continue;
       const cells = Math.max(1, Math.floor((r.reach || 5) / 5));

@@ -3,7 +3,7 @@ import { test, expect } from './helpers/app.mjs';
 import { openTable, randomIntoParty, createMap, justMe } from './helpers/table.mjs';
 import { game } from '../src/table/pd-game.js';
 import { encode, makeMap, setKind } from '../src/map/grid.js';
-import { edges, edgeText, stanceOf, stanceWords, dodgesSave, watchers } from '../src/table/stance.js';
+import { edges, edgeText, stanceOf, stanceWords, saveHow, watchers } from '../src/table/stance.js';
 import { legalActions } from '../src/table/palette.js';
 import { opposite, tacticsFor } from '../src/table/conds.js';
 import { attackNow, pickAttack } from '../src/table/attack.js';
@@ -24,7 +24,7 @@ const tableOf = (g, me = 'dm') => { const T = { g, sent: [], t: { view: () => ({
 test('@quick Dodge: attacks on the dodger have disadvantage until its next turn, Dexterity saves have advantage, and falling ends it', () => {
   let g = red(fight(), 'g/stance', { key: 'c:a', act: 'dodge' }); expect(g.enc.acts['c:a'].action).toBe(true); expect(g.elog.at(-1)).toMatch(/Vex dodges/);
   expect(red(g, 'g/stance', { key: 'c:a', act: 'dodge' })).toBe(g); expect(red(fight(), 'g/stance', { key: 'c:a', act: 'dodge' }, 'p2').enc.stance).toEqual({}); expect(red(fight(), 'g/stance', { key: 'c:b', act: 'dodge' }, 'p2').enc.stance).toEqual({});   // the action, the owner, the turn
-  g = end(g, 2); expect(words(g, 'm:Orc 1', 'c:a')).toBe('disadvantage: Vex is dodging'); expect(dodgesSave(g, 'c:a', 'dex')).toBe(true); expect(dodgesSave(g, 'c:a', 'con')).toBe(false); expect(stanceWords(g, 'c:a')).toEqual(['dodging']);
+  g = end(g, 2); expect(words(g, 'm:Orc 1', 'c:a')).toBe('disadvantage: Vex is dodging'); expect(saveHow(g, 'c:a', 'dex').adv).toBe(true); expect(saveHow(g, 'c:a', 'con').adv).toBe(undefined); expect(stanceWords(g, 'c:a')).toEqual(['dodging']);
   expect(stanceOf(red(g, 'g/down', { key: 'c:a' }, 'dm'), 'c:a')).toEqual({}); expect(red(g, 'g/down', { key: 'c:a' }, 'dm').enc.stance).toEqual({}); expect(words(end(g), 'm:Orc 1', 'c:a')).toBe('');
 });
 

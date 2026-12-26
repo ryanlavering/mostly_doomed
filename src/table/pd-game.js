@@ -13,7 +13,7 @@ import {noteStep, reduceUnstep} from './unstep.js';
 import { reducePause } from './pause.js';
 import { decode, seen } from '../map/grid.js';
 import { cleanCard, rowCid } from './project.js';
-import { pathCost, fits, stands, overlaps } from '../map/path.js';
+import { pathCost, fits, stands, overlaps, landed } from '../map/path.js';
 import { provokes, leavingFrom } from '../map/oa.js';
 import { reduceEnc, afterChange, activeKey, tidOf, roundOf, reactionSpent, isOut, captives, countQuiet, isMonsterKey, openCell, isLost } from './encounter.js';
 import { reduceXp } from './xp.js';
@@ -69,6 +69,8 @@ function rollEvent(g, uid, r, dm) {
 }
 /** MD-102: what a monster's token says about the dark: how far it sees, and the light it holds. */
 const sightOf = d => ({...(Number.isInteger(d.dv) && d.dv >= 0 && d.dv <= 300 ? {dv: d.dv} : {}), ...(typeof d.lamp === 'string' && d.lamp && d.lamp.length <= 12 ? {lamp: d.lamp} : {})});
+/** MD-87: the full size of one that is squeezed in; nothing for all others. */
+const bigOf = (d, sz) => Number.isInteger(d.big) && d.big === sz + 1 && d.big <= 4 ? {big: d.big} : {};
 const freshUse = (g, key) => { const u = g.use[key], tid = tidOf(g); return u && u.tid === tid ? u : rulesetOfTable(g).turn.freshMove(tid); };
 const PACE_IDS = ['ludicrous', 'faster', 'fast', 'normal', 'slow'];
 export const CHECK_SKILLS = ['perception', 'investigation', 'medicine', 'insight', 'survival'];
@@ -359,7 +361,7 @@ export const game = {
         const b = m && p.map.bg && typeof p.map.bg.hash === 'string' && /^[0-9a-f]{32}$/.test(p.map.bg.hash) ? {hash: p.map.bg.hash, w: Math.min(4000, Math.max(1, p.map.bg.w | 0)), h: Math.min(4000, Math.max(1, p.map.bg.h | 0))} : null;
         const e = p.enc === null ? null : isObj(p.enc) && ['free', 'rolling', 'combat'].includes(p.enc.phase) && Array.isArray(p.enc.order) ? {...p.enc, queue: arr(p.enc.queue, 12), order: arr(p.enc.order, 60), init: obj(p.enc.init), acts: obj(p.enc.acts), dropped: obj(p.enc.dropped), down: obj(p.enc.down), turn: p.enc.turn | 0, round: p.enc.round | 0} : undefined;
         if (e === undefined) return g;
-        const pos = m ? Object.fromEntries(Object.entries(obj(p.pos)).filter(([k, q]) => keyOk(k) && isObj(q) && Number.isInteger(q.x) && Number.isInteger(q.y) && stands(m, q.x, q.y, q.sz || 1)).map(([k, q]) => [k, {x: q.x, y: q.y, sz: q.sz || 1, reach: q.reach || 5, ...sightOf(q)}])) : {};
+        const pos = m ? Object.fromEntries(Object.entries(obj(p.pos)).filter(([k, q]) => keyOk(k) && isObj(q) && Number.isInteger(q.x) && Number.isInteger(q.y) && stands(m, q.x, q.y, q.sz || 1)).map(([k, q]) => [k, {x: q.x, y: q.y, sz: q.sz || 1, ...bigOf(q, q.sz || 1), reach: q.reach || 5, ...sightOf(q)}])) : {};
         const mv = ['turn', 'any', 'dm'].includes(obj(p.mode).move) ? p.mode.move : g.mode.move, dg = ['555', '5105'].includes(obj(p.mode).diag) ? p.mode.diag : g.mode.diag, pace = PACE_IDS.includes(obj(p.mode).pace) ? p.mode.pace : g.mode.pace || 'normal';
         const back = obj(d.undo), undo = isObj(d.undo) && Array.isArray(back.ids);
         if (undo) {   // PD-464: one step back: the log keeps the line, struck through; what was asked or answered since stays as it is
@@ -380,7 +382,7 @@ export const game = {
         const again = d.key[0] === 'm' && !g.pos[d.key] && g.enc && g.enc.down && g.enc.down[d.key], enc = again ? {enc: {...g.enc, down: Object.fromEntries(Object.entries(g.enc.down).filter(([k]) => k !== d.key))}} : {};   // a new monster with the name of one that fell or fled earlier is up, not taken for the dead one (run 16, 035)
         const back = d.key[0] === 'm' && g.enc && (isLost(g.enc, d.key) || g.enc.unseen), {[d.key]: _l, ...lost} = (g.enc && g.enc.lost) || {}, {unseen: _u, ...e1} = enc.enc || g.enc || {};   // seen again (PD-348.23)
         const ft = back && isLost(g.enc, d.key) && activeKey(g) === d.key && Number.isInteger(d.ft) && d.ft >= 0 && d.ft <= 200 ? {use: {...g.use, [d.key]: {...freshUse(g, d.key), ft: d.ft, came: true}}} : {};   // it walked into view: that much of its movement is used
-        return {...g, ...enc, ...(back ? {enc: {...e1, lost}} : {}), ...ft, pos: {...g.pos, [d.key]: {x: d.x, y: d.y, sz, reach, ...sightOf(d)}}};
+        return {...g, ...enc, ...(back ? {enc: {...e1, lost}} : {}), ...ft, pos: {...g.pos, [d.key]: {x: d.x, y: d.y, sz, ...bigOf(d.big === undefined && g.pos[d.key] ? g.pos[d.key] : d, sz), reach, ...sightOf(d)}}};
       }
       case 'g/unplace': {
         if (a === dm && !g.pos[d.key] && isLost(g.enc, d.key)) { const {[d.key]: _l, ...lost} = g.enc.lost, k = activeKey(g) === d.key, o = {...g, enc: {...g.enc, lost}}, done = afterChange(o); return done === o && k ? game.reduceAll(o, {k: 'g/endturn', d: {}, a, s: op.s}, ctx) : done; }   // the DM removed a hidden foe
@@ -394,16 +396,16 @@ export const game = {
         if (!forced && !(d.from && d.from.x === tok.x && d.from.y === tok.y)) return g;
         if (!isDM) { if (!owns(g, a, key) || g.mode.move === 'dm' || (g.mode.move === 'turn' && (g.enc && g.enc.phase === 'combat' ? activeKey(g) !== key : activeCid(g) !== key.slice(2)))) return g; }
         const last = d.path[d.path.length - 1], u = freshUse(g, key);
-        if (forced) { if (!Number.isInteger(last.x) || !Number.isInteger(last.y) || !fits(g.map, last.x, last.y, tok.sz) || othersOf(g, key).some(o => overlaps(last.x, last.y, tok.sz, o))) return g; return {...g, pos: {...g.pos, [key]: {...tok, x: last.x, y: last.y}}}; }
+        if (forced) { if (!Number.isInteger(last.x) || !Number.isInteger(last.y) || !fits(g.map, last.x, last.y, tok.sz) || othersOf(g, key).some(o => overlaps(last.x, last.y, tok.sz, o))) return g; return {...g, pos: {...g.pos, [key]: landed(g.map, tok, {x: last.x, y: last.y, q: !!tok.big}, othersOf(g, key))}}; }
         const r = pathCost(g.map, tok, d.path, othersOf(g, key), g.mode.diag, u.diagN, rulesetOfTable(g).distance);
         if (r.error) return g;
         const fresh = provokes(tok, d.path, reactorsFor(g, key), {disengaged: u.dis}).map(k => ({id: a + ':' + op.s + ':' + k, reactor: k, mover: key, tid: u.tid, at: leavingFrom(tok, d.path, g.pos[k])}));
         const oa = [...g.oa.filter(o => o.tid === u.tid), ...fresh].slice(-20);
         const T = rulesetOfTable(g).turn, cost = g.enc && g.enc.phase === 'combat' && activeKey(g) === key ? T.moveSpends(u) : null, paid = cost ? T.take(g.enc.acts[key] || T.unspent(), cost) : null; if (cost && !paid) return g;   // under some rules moving takes an action
-        const up = standCost(g, key), ft = u.ft + up + r.ft * dragOf(g, key), inTurn = d.tell === true && g.enc && g.enc.phase === 'combat' && activeKey(g) === key;
+        const end = landed(g.map, tok, last, othersOf(g, key)), up = standCost(g, key), ft = u.ft + up + r.ft * dragOf(g, key), inTurn = d.tell === true && g.enc && g.enc.phase === 'combat' && activeKey(g) === key;
         const who = key[0] === 'c' ? (Object.values(g.cards).find(c => c.card.cid === key.slice(2)) || {card: {}}).card.name || '?' : key.slice(2), log = g.elog || [], head = `${who} moves `, again = log.length && log[log.length - 1].startsWith(head);   // PD-413: a person's own move is told too; steps one after another make one line
         const stood = standUp(g, key);
-        return {...tell(stood, null, g.enc && g.enc.phase === 'combat' ? {k: 'move', a: key, n: ft - u.ft, ...(up ? {w: 'standing up first'} : {})} : false), ...(inTurn ? {elog: [...(again ? log.slice(0, -1) : log), `${head}${ft} ft${up ? ', standing up first' : ''}.`].slice(-8)} : {}), oa, pos: {...g.pos, [key]: {...tok, x: last.x, y: last.y}}, walks: noteWalk(g, op.s, key, tok, d.path, !!u.dash), use: {...g.use, [key]: {...u, ft, diagN: r.diagN, run: runOf(tok, d.path, u.run), ...(paid ? {paid: true} : {})}}, ...(paid ? {enc: {...stood.enc, acts: {...stood.enc.acts, [key]: paid}}} : {})};
+        return {...tell(stood, null, g.enc && g.enc.phase === 'combat' ? {k: 'move', a: key, n: ft - u.ft, ...(up ? {w: 'standing up first'} : {})} : false), ...(inTurn ? {elog: [...(again ? log.slice(0, -1) : log), `${head}${ft} ft${up ? ', standing up first' : ''}.`].slice(-8)} : {}), oa, pos: {...g.pos, [key]: end}, walks: noteWalk(g, op.s, key, tok, d.path, !!u.dash, end), use: {...g.use, [key]: {...u, ft, diagN: r.diagN, run: runOf(tok, d.path, u.run), ...(paid ? {paid: true} : {})}}, ...(paid ? {enc: {...stood.enc, acts: {...stood.enc.acts, [key]: paid}}} : {})};
       }
       case 'g/react': {   // resolve an opportunity-attack prompt: the reactor's owner or the DM; take = the reaction was used
         const o = g.oa.find(x => x.id === d.id);

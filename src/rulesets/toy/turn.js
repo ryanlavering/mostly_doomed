@@ -18,6 +18,7 @@ export const moveCost = () => 'action';
 export const stanceCost = () => null;
 export const dodgeHinders = () => false;
 export const dodgeHelpsSave = () => false;
+export const tightHurtsSave = () => false;
 export const reactionBack = reacted => reacted || {};
 export const reactionSpent = () => true;
 

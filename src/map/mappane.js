@@ -22,7 +22,7 @@ import { moodPart, seesOn, tintsOf } from './scenetables.js';
 import { notices, inEarshot, approach, dueRound } from './lurk.js';
 import { countMoves, millRound } from './mill.js';   // MD-89
 import { haloConds, colorMap, arcs } from './halo.js';
-import { findPath, doorInWay, stands, overlaps, fits } from './path.js';
+import { findWay, doorInWay, stands, overlaps, fits, sidesOf, landed } from './path.js';
 import { provokes } from './oa.js';
 import { reactorsFor } from '../table/pd-game.js';
 import { planPlace, planReveal, refusal } from './actions.js';
@@ -290,12 +290,12 @@ export function revealDue(t, g) {
   for (const [key, p] of Object.entries(m.staged || {})) if (key[0] === 'm' && p.auto && inView(p.x, p.y, p.sz || 1)) {
     if (p.veiled && g.pos[key] && g.enc && g.enc.phase === 'combat') continue;   // it is just leaving the board
     const at = g.pos[key] ? null : revealSpot(g, m, key, p); if (!at && !g.pos[key]) continue;
-    if (at) { t.submit('g/place', { key, ...at, sz: p.sz || 1, reach: p.reach || 5, fog: true, ...sightFor(g, m, key) }); g = { ...g, pos: { ...g.pos, [key]: { ...at, sz: p.sz || 1 } } }; } const { [key]: _s, ...rest } = m.staged; m.staged = rest; m.hiddenRows = (m.hiddenRows || []).filter(r => r !== key.slice(2)); m.autoPlaced = [...new Set([...(m.autoPlaced || []), key])]; n++;   /* remembered so Populate again can move it */
+    if (at) { t.submit('g/place', { key, ...at, ...sidesOf(p), reach: p.reach || 5, fog: true, ...sightFor(g, m, key) }); g = { ...g, pos: { ...g.pos, [key]: { ...at, ...sidesOf(p) } } }; } const { [key]: _s, ...rest } = m.staged; m.staged = rest; m.hiddenRows = (m.hiddenRows || []).filter(r => r !== key.slice(2)); m.autoPlaced = [...new Set([...(m.autoPlaced || []), key])]; n++;   /* remembered so Populate again can move it */
   }
   if (!g.enc) {   // PD-348.13: while designing, a monster or generated reward that sight showed goes back into hiding when the party moves away
     for (const key of (m.autoPlaced || []).slice()) {
       const p = g.pos[key];
-      if (p && !shown(p.x, p.y, p.sz || 1)) { t.submit('g/unplace', { key }); m.staged = { ...(m.staged || {}), [key]: { x: p.x, y: p.y, sz: p.sz || 1, reach: p.reach || 5, auto: true } }; m.hiddenRows = [...new Set([...(m.hiddenRows || []), key.slice(2)])]; m.autoPlaced = m.autoPlaced.filter(k => k !== key); st.hint = `${key.slice(2)} is out of the party's sight again, so it is hidden until they see it.`; n++; }   // PD-348.20: a token that goes is explained
+      if (p && !shown(p.x, p.y, p.sz || 1)) { t.submit('g/unplace', { key }); m.staged = { ...(m.staged || {}), [key]: { x: p.x, y: p.y, ...sidesOf(p), reach: p.reach || 5, auto: true } }; m.hiddenRows = [...new Set([...(m.hiddenRows || []), key.slice(2)])]; m.autoPlaced = m.autoPlaced.filter(k => k !== key); st.hint = `${key.slice(2)} is out of the party's sight again, so it is hidden until they see it.`; n++; }   // PD-348.20: a token that goes is explained
     }
     for (const l of g.loot || []) if ((l.id === 'reward' || l.id === 'captive') && !shown(l.x, l.y)) { t.submit('g/unloot', { id: l.id }); m.loot = [...(m.loot || []), l]; n++; }
   }
@@ -323,22 +323,23 @@ function creepOne(t, g, m, key) {
   const p = (m.staged || {})[key]; if (!p || !p.auto) return false; const secret = new Set(m.secret || []), heard = notices(m, { x: p.x, y: p.y, sz: p.sz || 1 }, audible(g), passiveOf(key), secret), name = key.slice(2);
   if (!heard.length) { st.hint = `${name} (hidden) does not notice the party and stays where it is.`; return false; }
   const others = [...Object.values(g.pos), ...captives(g), ...Object.entries(m.staged).filter(([k]) => k !== key).map(([, o]) => o)], sees = partySees(m, g);
-  const to = approach(m, { x: p.x, y: p.y, sz: p.sz || 1 }, heard, Math.max(0, (monsterSpeed(key) || 30) - slowed(g, key)), { others, secret, inSight: sees || (() => false) });
+  const to = approach(m, { x: p.x, y: p.y, ...sidesOf(p) }, heard, Math.max(0, (monsterSpeed(key) || 30) - slowed(g, key)), { others, secret, inSight: sees || (() => false), D: distOf(g) });
   if (!to) { st.hint = `${name} (hidden) hears the party but finds no way closer.`; return false; }
-  m.staged = { ...m.staged, [key]: { ...p, x: to.x, y: to.y } }; st.hint = `${name} (hidden) hears the party and moves ${to.ft} ft${to.seen ? ', into view' : ''}. Only you see this.`;
-  if (to.seen && isLost(g.enc, key) && seen(g.map, { x: to.x, y: to.y, sz: p.sz || 1 })) { const { [key]: _s, ...rest } = m.staged; m.staged = rest; m.autoPlaced = [...new Set([...(m.autoPlaced || []), key])]; saveLocal(t, m); t.submit('g/place', { key, x: to.x, y: to.y, sz: p.sz || 1, reach: p.reach || 5, fog: true, ft: to.ft, ...sightFor(g, m, key) }); return true; }
+  const end = landed(m, p, to, others); m.staged = { ...m.staged, [key]: end }; st.hint = `${name} (hidden) hears the party and moves ${to.ft} ft${to.seen ? ', into view' : ''}. Only you see this.`;
+  if (to.seen && isLost(g.enc, key) && seen(g.map, end)) { const { [key]: _s, ...rest } = m.staged; m.staged = rest; m.autoPlaced = [...new Set([...(m.autoPlaced || []), key])]; saveLocal(t, m); t.submit('g/place', { key, x: end.x, y: end.y, ...sidesOf(end), reach: p.reach || 5, fog: true, ft: to.ft, ...sightFor(g, m, key) }); return true; }
   saveLocal(t, m); return false;   // one the table has never seen comes onto the board by revealDue, and joins the order from there
 }
 const allDark = (map, x, y, sz = 1) => { for (let j = 0; j < sz; j++) for (let i = 0; i < sz; i++) if (kindAt(map, x + i, y + j) !== 'u') return false; return true; };
 /** PD-428: the DM walks a monster off the lit part of the board: the table sees it go as far as the last lit square, then it is hidden where the DM put it. With an opportunity attack on the way it stops at that square first. Returns the DM's note. */
 function slipAway(t, g, m, key, to) {
   const tok = g.pos[key], sz = tok.sz || 1, name = key.slice(2), e = g.enc, fight = !!(e && e.phase === 'combat' && !e.down[key] && (e.order.includes(key) || (e.join || []).some(j => j.key === key)));
+  const end = landed(m, tok, to.path && to.path.length ? to.path.at(-1) : { x: to.x, y: to.y }, [...Object.entries(g.pos).filter(([k]) => k !== key).map(([, o]) => o), ...Object.values(m.staged || {})]);
   const n = to.path ? to.path.findIndex(p => allDark(g.map, p.x, p.y, sz)) : 0, lit = to.path ? to.path.slice(0, n) : [];
   if (fight && lit.length) {
     t.submit('g/move', { key, from: { x: tok.x, y: tok.y }, path: lit, tell: true });
     if (provokes(tok, lit, reactorsFor(g, key), { disengaged: !!((g.use[key] || {}).dis) }).length) return `${name} stops at the edge of the dark: an opportunity attack comes first. Then tap the dark square again.`;
   }
-  m.staged = { ...(m.staged || {}), [key]: { x: to.x, y: to.y, sz, reach: tok.reach || 5, auto: true, ...(fight ? { veiled: true } : {}) } }; m.autoPlaced = (m.autoPlaced || []).filter(k => k !== key);
+  m.staged = { ...(m.staged || {}), [key]: { x: end.x, y: end.y, ...sidesOf(end), reach: tok.reach || 5, auto: true, ...(fight ? { veiled: true } : {}) } }; m.autoPlaced = (m.autoPlaced || []).filter(k => k !== key);
   if (!fight) m.hiddenRows = [...new Set([...(m.hiddenRows || []), name])];
   saveLocal(t, m);
   if (fight) { t.submit('g/veil', { key, go: true }); let auto = false; try { auto = localStorage.getItem('md.table.automon') === '1'; } catch {} if (auto && activeKey(g) === key) t.submit('g/endturn', {}); } else t.submit('g/unplace', { key });   // on autopilot it would walk straight back
@@ -356,7 +357,7 @@ export function lurkTick(t, g, { auto = true, rng = Math.random } = {}) {
   const m = st.local, sees = m && partySees(m, g); if (!sees) return 0; let n = 0;
   for (const [key, p] of Object.entries(g.pos)) {
     if (key[0] !== 'm' || e.down[key] || (m.staged || {})[key] || activeKey(g) === key || sees(p.x, p.y, p.sz || 1) || !(e.order.includes(key) || (e.join || []).some(j => j.key === key))) continue;
-    m.staged = { ...(m.staged || {}), [key]: { x: p.x, y: p.y, sz: p.sz || 1, reach: p.reach || 5, auto: true, veiled: true } }; m.autoPlaced = (m.autoPlaced || []).filter(k => k !== key); n++; t.submit('g/veil', { key });
+    m.staged = { ...(m.staged || {}), [key]: { x: p.x, y: p.y, ...sidesOf(p), reach: p.reach || 5, auto: true, veiled: true } }; m.autoPlaced = (m.autoPlaced || []).filter(k => k !== key); n++; t.submit('g/veil', { key });
   }
   if (!m.lurk || m.lurk.n !== (g.combats | 0)) { m.lurk = { n: g.combats | 0, rolls: {} }; n++; }
   const secret = new Set(m.secret || []);
@@ -875,9 +876,9 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = null })
       if (blockReason(st.sel)) return redo();
       const key = st.sel, tok = g.pos[key], others = Object.entries(g.pos).filter(([k]) => k !== key).map(([k, p]) => ({ ...p, hostile: (k[0] === 'm') !== (key[0] === 'm') && !isOut(g, k) })).concat(captives(g));
       if (st.dest && st.dest.x === c.x && st.dest.y === c.y) return commit();
-      const r = findPath(g.map || m, tok, c, others, g.mode.diag, (g.use[key] || {}).diagN || 0, 6000, distOf(g));
+      const r = findWay(g.map || m, tok, c, others, g.mode.diag, (g.use[key] || {}).diagN || 0, 6000, distOf(g));
       if (!r && isDM && key[0] === 'm' && g.map && allDark(g.map, c.x, c.y, tok.sz || 1)) {   // PD-428: a monster may go where the party cannot see it; the way is found on the DM's own map
-        const all = others.concat(Object.values(m.staged || {})), way = findPath(m, tok, c, all, g.mode.diag, (g.use[key] || {}).diagN || 0, 6000, distOf(g)), no = way ? '' : doorInWay(m, tok, c, all) ? 'No way there: a door in between is closed.' : `${keyName(g, key)} cannot get there: no way through, or somebody is on that square.`;
+        const all = others.concat(Object.values(m.staged || {})), way = findWay(m, tok, c, all, g.mode.diag, (g.use[key] || {}).diagN || 0, 6000, distOf(g)), no = way ? '' : doorInWay(m, tok, c, all) ? 'No way there: a door in between is closed.' : `${keyName(g, key)} cannot get there: no way through, or somebody is on that square.`;
         if (no) { st.dest = null; st.hint = no; return redo(); }
         if (way && g.enc && g.enc.phase === 'combat' && budget(g, key).max < 5) { st.dest = null; st.hint = `${keyName(g, key)} cannot move: speed 0.`; return redo(); }
         st.dest = { x: c.x, y: c.y, dark: true, path: way && way.path, ft: way ? way.ft : 0 }; return redo();
@@ -953,7 +954,7 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = null })
     show: key => { const plan = planReveal({ local: rec, pub: g.map, pos: g.pos }, key); if (plan.do === 'refuse') { st.hint = plan.hint; st.tapped = Date.now(); return redo(); }
       const { [key]: _, ...rest } = rec.staged; rec.staged = rest; showRow(key); saveLocal(t, rec); t.submit(plan.op.k, plan.op.d); st.sel = null; redo(); },
     hide: key => { const tok = g.pos[key], e = g.enc, fight = !!(e && e.phase === 'combat' && !e.down[key] && (e.order.includes(key) || (e.join || []).some(j => j.key === key))); if (!tok) return;
-      rec.staged = { ...(rec.staged || {}), [key]: { x: tok.x, y: tok.y, sz: tok.sz || 1, reach: tok.reach || 5, ...(fight ? { veiled: true } : {}) } }; rec.autoPlaced = (rec.autoPlaced || []).filter(k => k !== key); if (!fight) hideRow(key); saveLocal(t, rec); t.submit(fight ? 'g/veil' : 'g/unplace', fight ? { key, go: true } : { key }); st.dest = null; redo(); },
+      rec.staged = { ...(rec.staged || {}), [key]: { x: tok.x, y: tok.y, ...sidesOf(tok), reach: tok.reach || 5, ...(fight ? { veiled: true } : {}) } }; rec.autoPlaced = (rec.autoPlaced || []).filter(k => k !== key); if (!fight) hideRow(key); saveLocal(t, rec); t.submit(fight ? 'g/veil' : 'g/unplace', fight ? { key, go: true } : { key }); st.dest = null; redo(); },
     remove: key => { if ((rec.staged || {})[key]) { const { [key]: _, ...rest } = rec.staged; rec.staged = rest; saveLocal(t, rec); if (isLost(g.enc, key)) t.submit('g/unplace', { key }); } else t.submit('g/unplace', { key }); st.sel = st.dest = null; redo(); },
   };
   let danger = null;   // PD-462: {key, who, spent} when the previewed step leaves a foe's reach

@@ -3,7 +3,7 @@
 import { mayOrder, order, spotOrders } from './orderspane.js';
 import { distOf } from './range.js';
 import { mayTarget } from './orders.js';
-import { findPath } from '../map/path.js';
+import { findWay, fullOf } from '../map/path.js';
 import { isAlly } from './npc.js';
 import { activeKey } from './encounter.js';
 import { nameOf, plays } from './now.js';
@@ -18,11 +18,11 @@ import { openSheet } from './sheets.js';
 
 /** The cheapest way for `key` to a square within `cells` squares of `to` ({x, y, sz}) that `ok` accepts: {x, y, path, ft}, or null. */
 export function approach(g, key, aim, to, cells = 1, ok = () => true) {
-  const me = g.pos[key]; if (!me) return null; const sz = me.sz || 1, far = to.sz || 1, others = aim.others(key), [diag, diagN] = aim.diag(key);
+  const me = g.pos[key]; if (!me) return null; const sz = fullOf(me), far = to.sz || 1, others = aim.others(key), [diag, diagN] = aim.diag(key);
   let best = null;
   for (let y = to.y - cells - sz + 1; y < to.y + far + cells; y++) for (let x = to.x - cells - sz + 1; x < to.x + far + cells; x++) {
     if (x < 0 || y < 0 || x >= aim.map.w || y >= aim.map.h || !ok({ x, y })) continue;
-    const r = findPath(aim.map, me, { x, y }, others, diag, diagN, undefined, distOf(g));
+    const r = findWay(aim.map, me, { x, y }, others, diag, diagN, undefined, distOf(g));
     if (r && r.path && r.path.length && (!best || r.ft < best.ft)) best = { x, y, path: r.path, ft: r.ft };
   }
   return best;

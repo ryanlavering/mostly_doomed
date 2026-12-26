@@ -3,7 +3,7 @@
    The saves, the damage after resistance and the log lines here are the ones the card's own buttons use (tablepane.js, spellpane.js): there is no second rules path. */
 import { allySave, isAlly } from './npc.js';
 import { rulesetOfTable } from '../rulesets/table.js';
-import { dodgesSave } from './stance.js';
+import { saveHow } from './stance.js';
 import { botKey, entryOf, rollDice } from './botrun.js';
 import { changeHp } from './hppane.js';
 import { takes } from './burst.js';
@@ -36,7 +36,7 @@ export async function rollSaveFor(g, pd, x, k, t = null) {   // t: this person's
 /** What the mat says of a save. A player is told a character's DC, never a monster's (as on the save card). */
 export const saveWords = (x, isDM) => `${x.spell || 'Area'}${x.dc && (isDM || (x.by && x.by[0] === 'c')) ? `, DC ${x.dc}` : ''}`;
 async function plainSave(g, pd, x, k, t) {
-  const nm = k.slice(2), how = dodgesSave(g, k, x.save) ? { adv: true, why: 'dodging' } : {};
+  const nm = k.slice(2), how = saveHow(g, k, x.save);
   if (isAlly(k) && x.dc) return allySave((g.npcs || {})[k], x.dc, !!how.adv, Math.random, g);
   const own = t && pd.diceFor && throwsOwn(t, g, k) ? pd.diceFor(nm, 'save:' + String(x.save).toLowerCase(), how) : null;
   if (own) return await ownRoll(t, { key: k, title: `${nameOf(g, k)}: ${String(x.save).toUpperCase()} save`, sub: saveWords(x, (g.dm || t.view().host) === t.view().me), dice: own.dice, back: false, anyTurn: true,

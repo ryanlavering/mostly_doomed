@@ -3,3 +3,4 @@
 export const feet = (dx, dy) => (Math.abs(dx) + Math.abs(dy)) * 5;
 export const alternates = () => false;
 export const step = (diagonal, hard) => (diagonal ? 10 : 5) * (hard ? 2 : 1);
+export const squeeze = () => null;

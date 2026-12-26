@@ -11,7 +11,7 @@ import { tickCast } from '../src/table/castrun.js';
 import { handCost, reactionSpent } from '../src/table/encounter.js';
 import { allySave, vitalWords } from '../src/table/npc.js';
 import { takes } from '../src/table/burst.js';
-import { dodgesSave, edges, cannot, slowed, helpless, standCost, halfSpeed, tired, failsSave, savesDue, stanceWords } from '../src/table/stance.js';
+import { saveHow, edges, cannot, slowed, helpless, standCost, halfSpeed, tired, failsSave, savesDue, stanceWords } from '../src/table/stance.js';
 import { TABLE_CONDS, cleanMark, fromRider, gripWhy, marksOn, namesOn } from '../src/table/conds.js';
 import { gap } from '../src/table/range.js';
 import { stepCost, pathCost, findPath } from '../src/map/path.js';
@@ -147,7 +147,7 @@ function scripted() {
   for (const [i, o] of t.g.oa.entries()) { t.submit('g/react', { id: o.id, take: i === 0 }); note('spent', reactionSpent(t.g, o.reactor)); }
   t.submit('g/endturn', {}); t.submit('g/endturn', {}); t.submit('g/endturn', {}); note('spent', reactionSpent(t.g, 'm:Orc 1'));
   for (const d of [{ act: 'dodge' }, { act: 'dodge', bonus: true }, { act: 'hide', bonus: true, total: 20, dc: 10 }, { act: 'help', on: 'm:Orc 1' }, { act: 'ready', text: 'it moves', ft: 5 }, { act: 'jump' }]) {
-    fight(); t.submit('g/stance', { key: 'c:ada', ...d }, 'p0'); note('after', [edges(t.g, 'm:Orc 1', 'c:ada'), dodgesSave(t.g, 'c:ada', 'dex'), dodgesSave(t.g, 'c:ada', 'str')]);
+    fight(); t.submit('g/stance', { key: 'c:ada', ...d }, 'p0'); note('after', [edges(t.g, 'm:Orc 1', 'c:ada'), saveHow(t.g, 'c:ada', 'dex').adv === true, saveHow(t.g, 'c:ada', 'str').adv === true]);
     t.submit('g/stance', { key: 'c:ada', act: 'dodge' }, 'p0'); t.submit('g/stance', { key: 'c:ada', act: 'dodge', bonus: true }, 'p0');
     t.submit('g/endturn', {}); t.submit('g/ready', { key: 'c:ada', act: 'go' }, 'p0'); note('spent', reactionSpent(t.g, 'c:ada'));
   }

@@ -77,6 +77,7 @@ export const savesDue = g => g.enc && g.enc.phase === 'combat' ? Object.keys(g.e
 /** The card for it is there. */
 export const saveLaid = (g, k, name) => { const s = stanceOf(g, k), c = (s.conds || {})[name]; return c && c.due ? put(g, k, {...s, conds: {...s.conds, [name]: without(c, 'due')}}) : g; };
 
+const tight = (g, k) => !!(g.pos[k] && g.pos[k].big);
 /** What helps and what hinders an attack by `key` on `target`: {adv: [why], dis: [why]}. `why` is a reason for disadvantage found elsewhere (long range, a foe too close). One of each cancels, however many there are (SRD). */
 export function edges(g, key, target, why = '') {
   const adv = [], dis = why ? [why] : [], me = stanceOf(g, key), it = stanceOf(g, target), hidden = me.hide !== undefined;
@@ -89,7 +90,7 @@ export function edges(g, key, target, why = '') {
   if (target[0] === 'c' && g.dying && g.dying[target]) { const x = C.dyingEdges(nameOf(g, target), near === false); adv.push(...x.adv); dis.push(...x.dis); }
   if (rulesetOfTable(g).turn.dodgeHinders(it.dodge, hidden)) dis.push(`${nameOf(g, target)} is dodging`);   // dodging helps only against an attacker the target can see
   const mine = condsIn(g, key), its = condsIn(g, target);   // PD-421: what the sheet or the tracker says counts too
-  const cond = C.edges({name: nameOf(g, key), conds: mine, prone: me.prone || mine.includes('prone'), exh: tired(g, key)}, {name: nameOf(g, target), conds: its, prone: it.prone || (!out(g, target) && its.includes('prone'))}, near);
+  const cond = C.edges({name: nameOf(g, key), conds: mine, prone: me.prone || mine.includes('prone'), exh: tired(g, key), tight: tight(g, key)}, {name: nameOf(g, target), conds: its, tight: tight(g, target), prone: it.prone || (!out(g, target) && its.includes('prone'))}, near);
   adv.push(...cond.adv); dis.push(...cond.dis);
   if (me.mocked) dis.push(`${nameOf(g, key)} is stung by Vicious Mockery`);
   if (it.hide !== undefined) dis.push(`${nameOf(g, target)} is hidden`);
@@ -100,8 +101,11 @@ export function edges(g, key, target, why = '') {
 export const edgeText = e => e.adv.length && e.dis.length ? `advantage (${e.adv.join(', ')}) and disadvantage (${e.dis.join(', ')}) cancel` : e.adv.length ? `advantage: ${e.adv.join(', ')}` : e.dis.length ? `disadvantage: ${e.dis.join(', ')}` : '';
 /** An attack by `key` on `target` would use something up (then the attacker's device sends g/struck). */
 export const usesUp = (g, key, target) => stanceOf(g, key).hide !== undefined || !!stanceOf(g, key).mocked || !!stanceOf(g, key).given || !!stanceOf(g, target).lit || edges(g, key, target).adv.some(w => w.endsWith(' helps'));
-/** Dodging gives advantage on Dexterity saves. */
-export const dodgesSave = (g, k, ability) => rulesetOfTable(g).turn.dodgeHelpsSave(stanceOf(g, k).dodge, ability);
+/** What helps and hinders a save, for rollSave: dodging gives advantage on Dexterity saves, squeezing (MD-87) disadvantage. {} when nothing does. */
+export function saveHow(g, k, ability) {
+  const T = rulesetOfTable(g).turn, adv = T.dodgeHelpsSave(stanceOf(g, k).dodge, ability), dis = T.tightHurtsSave(tight(g, k), ability);
+  return adv || dis ? {...(adv ? {adv} : {}), ...(dis ? {dis} : {}), why: [adv && 'dodging', dis && 'squeezed in'].filter(Boolean).join(', ')} : {};
+}
 /** What a creature is doing, for the turn order and Describe. */
 export function stanceWords(g, k) {
   const s = stanceOf(g, k), b = (g.boons || {})[k] || {};   // boons: powers.js (MD-28)

@@ -4,7 +4,7 @@
    Steps: {t:'move', path}, {t:'dash'}, {t:'disengage'}, {t:'attack', target, attack}, {t:'heal', target, heal}, {t:'word', target} (bonus action), {t:'give', target} (a healing potion to an ally), {t:'power', power, target} (a class feature), {t:'second'} (the bonus action's strike: the other light weapon, a monk's fist), {t:'endturn'} */
 import { spellTargets } from './spells.js';
 import { spellsOn } from './boons.js';
-import { findPath, overlaps } from '../map/path.js';
+import { findPath, overlaps, squeezeTo, pathCost, landed, sizeAt } from '../map/path.js';
 import { gap, clear, rangeOf, whyNot, distOf } from './range.js';
 import { wayOut, walks } from './flee.js';
 import { gripWhy, flankedBy } from './conds.js';
@@ -27,7 +27,7 @@ export const others = (g, key) => Object.entries(g.pos).filter(([k]) => k !== ke
 export function approach(g, key, target, reach, budgetFt, diag) {
   const me = g.pos[key], t = g.pos[target], oth = others(g, key), best = [];
   const r = Math.max(1, Math.round(reach / 5));
-  const spots = [];
+  const spots = []; if (me.big) return squeezeTo(g.map, me, c => gap(c, t, distOf(g)) <= reach && clear(g.map, c, t, distOf(g)), oth, diag, 0, distOf(g));
   for (let y = t.y - r - (me.sz || 1) + 1; y <= t.y + (t.sz || 1) + r - 1; y++) for (let x = t.x - r - (me.sz || 1) + 1; x <= t.x + (t.sz || 1) + r - 1; x++) {
     const c = {x, y, sz: me.sz}; if (gap(c, t, distOf(g)) <= reach && clear(g.map, c, t, distOf(g))) spots.push(c);
   }
@@ -35,11 +35,11 @@ export function approach(g, key, target, reach, budgetFt, diag) {
   let tries = 0;
   for (const c of spots) { if (best.length && cheb(c, me) >= Math.min(...best.map(p => p.ft)) || ++tries > 80) break; const p = findPath(g.map, me, c, oth, diag, 0, undefined, distOf(g)); if (p) best.push(p); }   // nearest spots first; no spot farther off than the best path can beat it
   best.sort((a, b) => a.ft - b.ft);
-  return best[0] || null;
+  return best[0] || squeezeTo(g.map, me, c => gap(c, t, distOf(g)) <= reach && clear(g.map, c, t, distOf(g)), oth, diag, 0, distOf(g));   // MD-87: no way at its full size
 }
 /** MD-14: with the house rule on, the shortest walk to where a friend and this one have a foe between them, or null: none, or it flanks already. It leaves nobody's side on the way, so no foe gets a free swing for it. */
 function flankWay(g, key, foes, at, budgetFt, diag) {
-  if (houseRule(g, 'flank') !== 'adv' || !at || at.ranged || foes.some(k => flankedBy(g, key, k, at))) return null;
+  if (houseRule(g, 'flank') !== 'adv' || !at || at.ranged || g.pos[key].big || foes.some(k => flankedBy(g, key, k, at))) return null;
   const me = g.pos[key], sz = me.sz || 1, oth = others(g, key), beside = c => foes.filter(k => gap({ ...c, sz }, g.pos[k], distOf(g)) <= 5); let best = null;
   for (const f of foes) {
     const t = g.pos[f]; if (gap(me, t, distOf(g)) > budgetFt + 5) continue;
@@ -54,7 +54,7 @@ function flankWay(g, key, foes, at, budgetFt, diag) {
 /** Trim a path to the feet we may spend (steps cost 5, difficult 10: re-sum with the cheap rule that a path's ft is the total, so walk it by prefix). */
 export function trim(g, key, p, budgetFt, diag) {
   const me = g.pos[key], oth = others(g, key);
-  let best = [];
+  let best = []; if (me.big || p.path.some(c => c.q)) { for (let n = 1; n <= p.path.length; n++) { const cut = p.path.slice(0, n), r = pathCost(g.map, me, cut, oth, diag, 0, distOf(g)); if (r.ft > budgetFt) break; if (!r.error) best = cut; } return best; }   // MD-87
   for (let n = 1; n <= p.path.length; n++) { const sub = findPath(g.map, me, p.path[n - 1], oth, diag, 0, undefined, distOf(g)); if (!sub) continue; if (sub.ft > budgetFt) break; best = p.path.slice(0, n); }   // a cell someone lies or stands in is walked through, never stopped on
   return best;
 }
@@ -97,7 +97,7 @@ function turnPlan(g, me, opts) {
   const asAttack = h => ({key: h.key, label: h.name, reach: h.reach, range: h.range, ranged: h.ranged, thrown: h.thrown, bonus: 0});
   const names = (drop, draw) => ({drop: drop.map(h => h.name.toLowerCase()), draw: draw ? draw.name.toLowerCase() : ''});
   let dashed = false, speed = me.speed ?? 30, here = {...pos}, state = g;
-  const move = (p, ft) => { const path = trim(state, key, p, ft, diag); if (!path.length) return 0; steps.push({t: 'move', path}); const last = path[path.length - 1]; here = {...here, x: last.x, y: last.y}; state = {...state, pos: {...state.pos, [key]: here}}; return p.ft; };
+  const move = (p, ft) => { const path = trim(state, key, p, ft, diag); if (!path.length) return 0; steps.push({t: 'move', path}); here = landed(g.map, here, path[path.length - 1], others(state, key)); state = {...state, pos: {...state.pos, [key]: here}}; return p.ft; };
   const near = () => nearest(state, key, foesOf(state, key));
   const option = (from = here, far = false) => { if (aimed && !far) for (const at of atks) if (!(some.length && dud(aimed, at)) && !gripWhy(g, key, aimed, at) && !whyNot(g.map, from, state.pos[aimed], at, false, distOf(g))) return {t: 'attack', target: aimed, attack: at.key}; const fs = foesOf(state, key).map(k => ({k, d: gap(from, state.pos[k], distOf(g)), fl: flankedBy({...state, pos: {...state.pos, [key]: from}}, key, k, atk) ? 0 : 1})).sort((a, b) => a.d - b.d || a.fl - b.fl || (a.k < b.k ? -1 : 1)); for (const at of atks) for (const f of fs) if (!(some.length && dud(f.k, at)) && !gripWhy(g, key, f.k, at) && !whyNot(g.map, from, state.pos[f.k], at, far && at.ranged, distOf(g))) return {t: 'attack', target: f.k, attack: at.key}; return null; };   // in range and in sight
   const aimed = opts.focus && foes.includes(opts.focus) ? opts.focus : '';   // MD-59: the foe the party was told to go for
@@ -192,7 +192,7 @@ function turnPlan(g, me, opts) {
   else if (n1 && atk && whyNot(g.map, here, state.pos[n1.k], atk, false, distOf(g))) {
     const p = approach(state, key, n1.k, rangeOf(atk.thrown ? {reach: atk.reach} : atk), speed, diag);
     if (p) {
-      if (p.ft > speed) { const cut = trim(state, key, p, speed, diag), end = cut.length ? {...here, ...cut[cut.length - 1]} : here; if (!option(end) && p.ft <= speed * 2) { const b = fast('dash'); steps.push({t: 'dash', ...(b || {})}); speed *= 2; dashed = !b; } }   // a javelin thrown on the way beats a dash
+      if (p.ft > speed) { const cut = trim(state, key, p, speed, diag), end = cut.length ? landed(g.map, here, cut[cut.length - 1], others(state, key)) : here; if (!option(end) && p.ft <= speed * 2) { const b = fast('dash'); steps.push({t: 'dash', ...(b || {})}); speed *= 2; dashed = !b; } }   // a javelin thrown on the way beats a dash
       move(p, speed);
     } else if (isMonsterKey(key) && speed > 0 && !option()) {
       const o = noWay(state, key, foesOf(state, key), rangeOf(atk.thrown ? {reach: atk.reach} : atk), speed, diag);
@@ -212,7 +212,7 @@ function turnPlan(g, me, opts) {
 export function noWay(g, key, foes, reach, speed, diag) {
   const pos = g.pos[key], D = distOf(g), byWay = foes.map(k => ({k, d: gap(pos, g.pos[k], D)})).sort((a, b) => a.d - b.d || (a.k < b.k ? -1 : 1));
   for (const {k} of byWay.slice(1)) { const p = approach(g, key, k, reach, speed, diag); if (p) return {path: p}; }
-  const own = {...g, pos: Object.fromEntries(Object.entries(g.pos).filter(([k]) => k === key || isMonsterKey(k) !== isMonsterKey(key) || isOut(g, k)))}, cells = [...walks(g.map, pos, others(g, key), speed * 2, D).values()].filter(c => !Object.entries(g.pos).some(([k, o]) => k !== key && overlaps(c.x, c.y, pos.sz || 1, o)));
+  const own = {...g, pos: Object.fromEntries(Object.entries(g.pos).filter(([k]) => k === key || isMonsterKey(k) !== isMonsterKey(key) || isOut(g, k)))}, cells = [...walks(g.map, pos, others(g, key), speed * 2, D).values()].filter(c => !Object.entries(g.pos).some(([k, o]) => k !== key && overlaps(c.x, c.y, sizeAt(pos, c), o)));
   const best = (list, worth) => { let b = null; for (const c of list) { const w = worth(c); if (!b || w < b.w || (w === b.w && c.ft < b.c.ft)) b = {c, w}; } return b && b.c.ft ? {path: findPath(g.map, pos, {x: b.c.x, y: b.c.y}, others(g, key), diag, 0, undefined, D)} : null; };
   for (const {k} of byWay) if (approach(own, key, k, reach, speed, diag)) return best(cells.filter(c => c.ft <= speed), c => gap({...c, sz: pos.sz}, g.pos[k], D)) || {path: null};
   const seen = c => foes.some(k => clear(g.map, g.pos[k], {...c, sz: pos.sz}, D)); if (!seen(pos)) return null;

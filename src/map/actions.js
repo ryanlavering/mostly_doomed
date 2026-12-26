@@ -32,7 +32,7 @@ export function planReveal(ctx, key) {
   const p = (ctx.local.staged || {})[key]; if (!p) return { do: 'refuse', hint: 'That token is not hidden.' };
   if (Object.entries(ctx.pos || {}).some(([k, o]) => k !== key && overlaps(p.x, p.y, p.sz, o))) return { do: 'refuse', hint: 'Someone is standing there; move them or this token first.' };
   const hint = refusal(ctx, key, p.x, p.y, p.sz); if (hint) return { do: 'refuse', hint };
-  return { do: 'submit', op: { k: 'g/place', d: { key, x: p.x, y: p.y, sz: p.sz } }, unstage: key };
+  return { do: 'submit', op: { k: 'g/place', d: { key, x: p.x, y: p.y, sz: p.sz, ...(p.big ? { big: p.big } : {}) } }, unstage: key };
 }
 
 /** A DM forced move of a visible token to one cell. */
