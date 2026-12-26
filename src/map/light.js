@@ -17,7 +17,7 @@ export function seesInDark(map, v, lit, { radius = 12, secret = new Set() } = {}
   const [x, y] = mid(v), out = new Map(), dv = v.dv || 0, touch = Math.ceil((v.sz || 1) / 2) + ((v.sz || 1) > 1 ? 1 : 0);
   for (const c of visibleCells(map, x, y, { radius: Math.max(radius, dv), secret })) {
     const [cx, cy] = c.split(',').map(Number), d2 = (cx - x) ** 2 + (cy - y) ** 2;
-    if (lit.has(c) && d2 <= radius * radius) out.set(c, 'lit'); else if (d2 <= dv * dv) out.set(c, 'dark'); else if (Math.max(Math.abs(cx - x), Math.abs(cy - y)) <= touch) out.set(c, 'touch');
+    if (lit.has(c) && d2 <= radius * radius) out.set(c, 'lit'); else if (dv && d2 <= dv * dv) out.set(c, 'dark'); else if (Math.max(Math.abs(cx - x), Math.abs(cy - y)) <= touch) out.set(c, 'touch');
   }
   return out;
 }

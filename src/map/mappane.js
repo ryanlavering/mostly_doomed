@@ -411,27 +411,28 @@ export function lampTick(t, g) {
 
 let darkSig = '', darkOf = null;
 const knownOf = m => { const o = []; m.cells.forEach((k, n) => { if (k !== 'u') o.push(n % m.w + ',' + Math.floor(n / m.w)); }); return o; };
-/** A dark place: what lies in no light is black but for what darkvision makes out, in green; every light has its warm circle, cut off by the walls. The DM's view shows the rest through the dark. */
-function drawDark(x, g, m, C, cv, all, draw) {
-  const secret = new Set(m.secret || []), eyes = partyOn(g);
+/** A dark place: what lies in no light is black but for what darkvision makes out, in green with a touch of midnight blue, the tiles' own colours showing through (owner, 2026-12-26); every light has its warm circle, cut off by the walls. The DM's view shows the rest through the dark. */
+function drawDark(x, g, m, C, cv, all, draw, eyes = partyOn(g)) {   // eyes: whose view it is (MD-107)
+  const secret = new Set(m.secret || []), one = !all && eyes.length === 1 && partyOn(g).length > 1;
   const more = all && m === st.local ? hiddenLamps(m) : [], burning = lampsOn(g, more), F = flares.see({ room: st.roomKey, board: scrollKeyOf(m), lamps: burning, held: Object.entries(g.lamps || {}).map(([key, l]) => ({ key, kind: l.kind })), cells: () => knownOf(m), now: Date.now(), mode: mo.motionMode() });   // MD-105
   const late = burning.filter(l => (F.of.get(l.key) || {}).reach !== undefined).map(l => l.key), sig = m.cells.join('') + eyes.map(p => p.key + p.x + ',' + p.y).join(';') + lightSig(g, m) + all + late.join();
   if (sig !== darkSig) { darkSig = sig; darkOf = { view: darkView(g, m, eyes, { secret, more }), lamps: burning.map(l => ({ ...l, cells: litCells(m, [l], secret) })), before: late.length ? darkView({ ...g, lamps: Object.fromEntries(Object.entries(g.lamps || {}).filter(([k]) => !late.includes(k))) }, m, eyes, { secret, more }) : null }; }
   const { view, lamps, before } = darkOf, n = { lit: 0, dark: 0, touch: 0 }, bright = new Map(), shade = new Map(), veil = new Set(); 
   for (const l of lamps) { const f = F.of.get(l.key) || {}, up = f.reach !== undefined, h = (l.sz - 1) / 2;
     for (const [c, v] of l.cells) { const [i, j] = c.split(',').map(Number), far = Math.hypot(i - l.x - h, j - l.y - h) / (l.bright + l.dim + .5); if (up && (!f.reach || far > f.reach)) continue;
-      const b = up && f.reach < .8 ? 1 : v, s = up ? f.shade : (f.dip || 0) * .13; if (b > (bright.get(c) || 0)) bright.set(c, b); shade.set(c, Math.min(s, shade.has(c) ? shade.get(c) : 1)); } }
+      const b = up && f.reach < .8 ? 1 : v, s = up ? f.shade : 0; if (b > (bright.get(c) || 0)) bright.set(c, b); shade.set(c, Math.min(s, shade.has(c) ? shade.get(c) : 1)); } }
   const fill = (i, j, c) => { x.fillStyle = c; x.fillRect(i * C, j * C, C, C); };
   for (let j = 0; j < m.h; j++) for (let i = 0; i < m.w; i++) { if (m.cells[j * m.w + i] === 'u') continue; const c = i + ',' + j; let how = view.get(c);
     if (before && how === 'lit' && !bright.has(c)) { how = before.get(c); if (!how && !all && !F.known.has(c)) { veil.add(c); continue; } }   // the light has not got there yet
     if (how) n[how]++;
-    if (how === 'dark') { fill(i, j, '#04140c88'); fill(i, j, '#2fd07a30'); } else if (how === 'touch') fill(i, j, '#00000066'); else if (how === 'lit' || (all && bright.has(c))) { if (bright.get(c) !== 2) fill(i, j, '#00000040'); const s = shade.get(c); if (s) fill(i, j, `rgba(0,0,0,${s})`); } else fill(i, j, all ? '#00000080' : '#00000099'); }
+    if (all) { if (how === 'dark') fill(i, j, '#2fd07a16'); else if (how !== 'lit' && !bright.has(c)) fill(i, j, '#00000030'); }   // MD-107: the DM sees the place; light and darkvision are a hint over it
+    else if (how === 'dark') { fill(i, j, '#08183070'); fill(i, j, '#2fd07a26'); } else if (how === 'touch') fill(i, j, '#00000066'); else if (how === 'lit') { if (bright.get(c) !== 2) fill(i, j, '#00000040'); const s = shade.get(c); if (s) fill(i, j, `rgba(0,0,0,${s})`); } else fill(i, j, one ? '#000000c0' : '#00000099'); }
   const shown = lamps.filter(l => all || view.has(l.x + ',' + l.y));
   for (const l of shown) {
     const f = F.of.get(l.key) || {}, up = f.reach !== undefined; if (up && !f.reach) continue;
-    const h = l.sz * C / 2, p = g.pos[l.key] || {}, cx = (p.fx ?? l.x) * C + h, cy = (p.fy ?? l.y) * C + h, r = (l.bright + l.dim + .5) * C * (up ? f.reach : 1 - (f.dip || 0) * .08), gr = x.createRadialGradient(cx, cy, Math.min(C * .3, r / 3), cx, cy, r), cold = l.kind === 'light';
-    gr.addColorStop(0, up ? f.tone + 'b0' : cold ? '#dfe9ff66' : ['#ffc46a77', '#ffa84e66', '#f58a3458'][f.dip || 0]); gr.addColorStop(l.bright / (l.bright + l.dim + .5), up ? f.tone + '66' : cold ? '#cfdcff2e' : '#ff9a3c33'); gr.addColorStop(1, up ? f.tone + (f.reach < .6 ? '30' : '10') : '#ff9a3c00');
-    x.save(); x.beginPath(); for (const c of l.cells.keys()) if ((all || view.has(c)) && bright.has(c)) { const [i, j] = c.split(',').map(Number); x.rect(i * C, j * C, C, C); } x.clip(); x.fillStyle = gr; x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fill(); x.restore();
+    const h = l.sz * C / 2, p = g.pos[l.key] || {}, cx = (p.fx ?? l.x) * C + h, cy = (p.fy ?? l.y) * C + h, r = (l.bright + l.dim + .5) * C * (up ? f.reach : 1), gr = x.createRadialGradient(cx, cy, Math.min(C * .3, r / 3), cx, cy, r), cold = l.kind === 'light';
+    gr.addColorStop(0, up ? f.tone + 'b0' : cold ? '#dfe9ff66' : '#ffc46a77'); gr.addColorStop(l.bright / (l.bright + l.dim + .5), up ? f.tone + '66' : cold ? '#cfdcff2e' : '#ff9a3c33'); gr.addColorStop(1, up ? f.tone + (f.reach < .6 ? '30' : '10') : '#ff9a3c00');
+    x.save(); if (all) x.globalAlpha = .4; x.beginPath(); for (const c of l.cells.keys()) if ((all || view.has(c)) && bright.has(c)) { const [i, j] = c.split(',').map(Number); x.rect(i * C, j * C, C, C); } x.clip(); x.fillStyle = gr; x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fill(); x.restore();
   }
   cv.dataset.light = `lit ${n.lit} dark ${n.dark} touch ${n.touch} lamps ${shown.length}`; if (F.rising) cv.dataset.flare = Math.max(...late.map(k => F.of.get(k).n)); else delete cv.dataset.flare;
   flares.again(F.left, () => { if (cv.isConnected && st.lastDraw === draw) draw(); }); return veil;
@@ -439,9 +440,9 @@ function drawDark(x, g, m, C, cv, all, draw) {
 const flares = lights(), news = unveiling();
 let dimSig = '', dimSet = new Set();
 /** What the party has seen but does not see now, from the public map alone, so every device draws the same (PD-348.23). */
-function dimCells(g) {
-  if (!g.map || !g.map.sight) return new Set(); const eyes = Object.entries(g.pos).filter(([k]) => k[0] === 'c').map(([, p]) => p), sig = g.map.cells.join('') + eyes.map(p => p.x + ',' + p.y).join(';') + seesOn(g.map) + lightSig(g, g.map);
-  if (sig !== dimSig) { dimSig = sig; dimSet = isDark(g) ? outOfLight(g) : outOfSight(g.map, eyes, { radius: seesOn(g.map) }); } return dimSet;
+function dimCells(g, eyes = partyOn(g)) {
+  if (!g.map || !g.map.sight) return new Set(); const sig = g.map.cells.join('') + eyes.map(p => p.key + p.x + ',' + p.y).join(';') + seesOn(g.map) + lightSig(g, g.map);
+  if (sig !== dimSig) { dimSig = sig; dimSet = isDark(g) ? outOfLight(g, eyes) : outOfSight(g.map, eyes, { radius: seesOn(g.map) }); } return dimSet;
 }
 const monsterSpeed = key => { try { return (host().monsterInfo(key.slice(2).replace(/\s+\d+$/, '')) || {}).speed || 0; } catch { return 0; } };
 /** Who is carried is drawn small at the foot of the carrier: the first on the right, a second on the left. */
@@ -636,7 +637,10 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = null })
   if (cv.width !== m.w * C || cv.height !== m.h * C) { cv.width = m.w * C; cv.height = m.h * C; } cv.dataset.w = m.w; cv.dataset.h = m.h; if ((st.autoFit || st.zooming > Date.now()) && !E) cv.dataset.fitting = ''; else delete cv.dataset.fitting;
   cv.style.cssText = `touch-action:${E && isPaint(st.tool) ? 'none' : 'pan-x pan-y'};max-width:none;background:#000;border-radius:8px`;
   if (st.wired) st.wired.abort(); const { signal } = (st.wired = new AbortController());
-  const staged = isDM ? Object.entries(m.staged || {}) : [], tokens = Object.entries(g.pos).filter(([k, p]) => isDM || of(k, eyes) || seen(g.map, p)).sort(([a], [b]) => !!(g.carry || {})[a] - !!(g.carry || {})[b]);   // players do not see tokens standing in unknown fog
+  /* MD-107: one character's view: the light and the sight of that one only; monsters it does not see are not there, companions it does not see are faint */
+  const one = preview && preview.eyes && g.cards[preview.eyes] && g.pos[keyOf(g.cards[preview.eyes])] ? keyOf(g.cards[preview.eyes]) : '', oneSees = one && (g.map.sight || isDark(g)) ? seenFrom(g, g.map, [{ key: one, ...g.pos[one] }]) : null;
+  const inView = (key, p) => !oneSees || key === one || Array.from({ length: (p.sz || 1) ** 2 }, (_, n) => `${p.x + n % (p.sz || 1)},${p.y + Math.floor(n / (p.sz || 1))}`).some(c => oneSees.has(c));
+  const staged = isDM ? Object.entries(m.staged || {}) : [], tokens = Object.entries(g.pos).filter(([k, p]) => isDM || of(k, eyes) || seen(g.map, p) && (k[0] !== 'm' || inView(k, p))).sort(([a], [b]) => !!(g.carry || {})[a] - !!(g.carry || {})[b]);   // players do not see tokens standing in unknown fog
   /* condition halos (owner request): a ring of coloured arcs per token; fixed colours for the standard conditions, a rotating palette for anything else */
   /* PD-454: layers change what is drawn, and what a tap or a hover finds there, never the rules */
   const unseenFeats = isDM && featsOn(g) ? (m.feats || []).filter(f => !(g.feats || []).some(o => o.id === f.id)) : [], featNotes = isDM && featsOn(g) ? m.feats || [] : [];
@@ -649,7 +653,7 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = null })
   const haloData = () => { const per = new Map(), all = []; for (const [key] of tokens) { const l = condsFor(key); if (l.length) { per.set(key, l); all.push(...l); } } return { per, cmap: colorMap(all) }; };
   const draw = () => {
     const x = cv.getContext('2d'); x.clearRect(0, 0, cv.width, cv.height);
-    mo.note(t, view.game); const here = mo.onTheWay(view.game), gone = L.sight ? dimCells(here) : new Set();   // MD-106: sight and light go with the tokens as they are drawn
+    mo.note(t, view.game); const here = mo.onTheWay(view.game), eyesNow = one ? partyOn(here).filter(p => p.key === one) : undefined, gone = L.sight ? dimCells(here, eyesNow) : new Set();   // MD-106: sight and light go with the tokens as they are drawn
     const hid = new Set(isDM && L.sight ? m.unrevealed : []), sec = new Set(isDM ? m.secret : []);
     const bim = m.bg && bgImage(t, m.bg.hash, view.game.dm || view.host, () => cv.isConnected && draw()); if (bim) x.drawImage(bim, 0, 0, m.w * C, m.h * C);
     else if (m.bg) { x.fillStyle = '#111'; x.fillRect(0, 0, cv.width, cv.height); x.fillStyle = '#9aa'; x.font = '14px system-ui'; x.fillText('Loading the map picture…', 12, 24); }
@@ -658,17 +662,17 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = null })
       const k = shownAt(i, j); drawTile(x, k, i, j, C, shownAt, !!m.bg, kit);   // a picture shows through floor
       x.strokeStyle = '#ffffff14'; if (L.grid) x.strokeRect(i * C + .5, j * C + .5, C - 1, C - 1);
       if (gone.has(i + ',' + j)) { x.fillStyle = '#00000055'; x.fillRect(i * C, j * C, C, C); }   // seen before, not now: a third darker
-      if (hid.has(i + ',' + j)) { x.fillStyle = '#000a'; x.fillRect(i * C, j * C, C, C); }
+      if (hid.has(i + ',' + j)) { x.fillStyle = E ? '#000a' : '#0007'; x.fillRect(i * C, j * C, C, C); }
       if (L.hidden && sec.has(i + ',' + j)) { x.fillStyle = '#d9b8ff'; x.font = `800 ${C * .6}px system-ui`; x.fillText('S', i * C + C * .3, j * C + C * .65); }
     }
-    let veil = null; st.lastDraw = draw; if (L.sight && !E && isDark(g, m)) veil = drawDark(x, here, m, C, cv, isDM, draw); else { delete cv.dataset.light; delete cv.dataset.flare; flares.again(Infinity); }   // MD-102
+    let veil = null; st.lastDraw = draw; if (L.sight && !E && isDark(g, m)) veil = drawDark(x, here, m, C, cv, isDM, draw, eyesNow); else { delete cv.dataset.light; delete cv.dataset.flare; flares.again(Infinity); }   // MD-102
     if (L.sight) for (const c of tintsOf(m)) { x.fillStyle = c; x.fillRect(0, 0, m.w * C, m.h * C); }   // time and weather (PD-450)
     if (!E && L.entries) for (const en of (isDM ? m.entries : m.ways) || []) drawExit(x, { name: '', ...en }, wayDir(m, en), C, cv.width, cv.height);   // the ways in and out, by name; players have those they have seen, without the names (MD-82). PD-461: under the tokens
     if (!E && fleeing(g, 'c')) drawWay(x, { ...g.flight.at, name: 'Way out' }, g.flight.at.dir || wayDir(m, g.flight.at), C, cv.width, cv.height);   // MD-53: everybody sees where they run to
     if (st.from && painter()) { x.fillStyle = '#ffd16699'; for (const p of shapeSet()) x.fillRect(p.x * C + 2, p.y * C + 2, C - 4, C - 4); }
     if (st.sel && st.dest && st.dest.path) { x.fillStyle = '#7cc4ff66'; for (const p of st.dest.path) x.fillRect(p.x * C + 3, p.y * C + 3, C - 6, C - 6); }
-    if (E) for (const f of m.feats || []) drawFeat(x, f, C); else for (const f of L.rewards ? openFeats(g) : []) drawFeat(x, f, C); for (const f of L.hidden && !E ? unseenFeats : []) drawFeat(x, f, C, true);
-    for (const l of L.rewards ? g.loot || [] : []) { const cx = l.x * C + C / 2, cy = l.y * C + C / 2; x.save(); x.fillStyle = l.kind === 'npc' ? '#9ad1ff' : '#ffd166'; x.strokeStyle = '#000'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(cx, cy - C * .32); x.lineTo(cx + C * .28, cy); x.lineTo(cx, cy + C * .32); x.lineTo(cx - C * .28, cy); x.closePath(); x.fill(); x.stroke(); x.fillStyle = '#000'; x.font = `700 ${C * .3}px system-ui`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(l.kind === 'npc' ? 'N' : '$', cx, cy); x.restore(); }
+    if (E) for (const f of m.feats || []) drawFeat(x, f, C); else for (const f of L.rewards ? openFeats(g) : []) { x.globalAlpha = inView('', f) ? 1 : .3; drawFeat(x, f, C); } x.globalAlpha = 1; for (const f of L.hidden && !E ? unseenFeats : []) drawFeat(x, f, C, true);
+    for (const l of L.rewards ? g.loot || [] : []) { const cx = l.x * C + C / 2, cy = l.y * C + C / 2; x.save(); x.globalAlpha = inView('', l) ? 1 : .3; x.fillStyle = l.kind === 'npc' ? '#9ad1ff' : '#ffd166'; x.strokeStyle = '#000'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(cx, cy - C * .32); x.lineTo(cx + C * .28, cy); x.lineTo(cx, cy + C * .32); x.lineTo(cx - C * .28, cy); x.closePath(); x.fill(); x.stroke(); x.fillStyle = '#000'; x.font = `700 ${C * .3}px system-ui`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(l.kind === 'npc' ? 'N' : '$', cx, cy); x.restore(); }
     for (const b of L.rewards && bodyRule(g) !== 'off' ? g.bodies || [] : []) if (seen(g.map, b)) drawBody(x, b, C);   // PD-469: a quiet mark, under the tokens
     if (!E && g.orders && g.orders.go) { const o = g.orders.go; if (o.k === 'way' && o.x !== undefined) drawWay(x, { ...o, name: 'This way' }, o.dir, C, cv.width, cv.height); else if (o.k === 'pin') drawPin(x, o, C); }   // MD-59
     const HD = haloData(), bars = [], moving = [];   // PD-455: a token is drawn where it has got to, not where the state already has it
@@ -676,7 +680,7 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = null })
     const over = [], fronts = new Map(), crowd = mo.withStruck(tokens, g.map, g.pos, g.bodies, g);
     for (const [key, p] of crowd) if (L[tokenLayer(key)]) { const at = mo.look(key, p), low = Math.floor(at.y + p.sz - .5); for (let i = Math.floor(at.x + .2); i <= Math.floor(at.x + p.sz - .2); i++) { const k = shownAt(i, low), c = i + ',' + low; if (k !== 'h' && k !== 't') continue; if (!fronts.has(c)) fronts.set(c, [liftCover(cv, k, i, low, C, kit), i * C, low * C]); } }
     for (const [key, p] of crowd) {
-      if (!L[tokenLayer(key)]) continue;
+      if (!L[tokenLayer(key)]) continue; x.globalAlpha = inView(key, p) ? 1 : .4;
       const tk = tokenFor(g, key), up = (g.carry || {})[key], fit = up ? .55 : 1, r = p.sz * C * fit, at = mo.look(key, p), cx = at.x * C + r / 2 + (up && !carriedLeft(g, key) ? C * (1 - fit) : 0), cy = (at.y - at.lift) * C + r / 2 + (up ? C * (1 - fit) : 0), badge = badgeFor(g, key, r);
       if (at.moving) { moving.push(`${key} ${at.phase} ${at.x.toFixed(2)},${at.y.toFixed(2)}`); noteUnder(x, at, C, r, (tk && tk.color) || hueOf(key)); }
       x.save(); x.beginPath(); x.arc(cx, cy, r / 2 - 3, 0, 7); x.clip(); if (at.lean) { x.translate(cx, cy); x.rotate(at.lean); x.translate(-cx, -cy); }
@@ -690,8 +694,8 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = null })
       over.push(() => { if (g.orders && g.orders.foe === key) drawAim(x, cx, cy, r); if (badge) drawBadge(x, badge, cx, cy, r); });   // MD-59
       const hb = L.bars && mo.barOf(key, tokenBar(g, key, host(), eyes, isDM)); if (hb) { over.push(() => drawBar(x, hb, cx - r / 2, cy - r / 2, r)); bars.push(`${key} ${hb.of ? hb.n + '/' + hb.of : Math.round(hb.f * 100) + '%'}`); }
     }
-    for (const f of fronts.values()) x.drawImage(...f); for (const f of over) f();
-    if (L.sight && !E && !isDM) { const late = news.see({ board: st.roomKey + scrollKeyOf(m), known: knownOf(m), gone, walking: here !== view.game && Object.entries(here.pos).some(([k, p]) => k[0] === 'c' && p.fx !== undefined) }); veil = new Set([...(veil || []), ...late]); if (late.size) cv.dataset.veil = late.size; else delete cv.dataset.veil; }
+    x.globalAlpha = 1; for (const f of fronts.values()) x.drawImage(...f); for (const f of over) f();
+    if (L.sight && !E && !isDM) { const late = news.see({ board: st.roomKey + scrollKeyOf(m) + one, known: knownOf(m), gone, walking: here !== view.game && Object.entries(here.pos).some(([k, p]) => k[0] === 'c' && p.fx !== undefined) }); veil = new Set([...(veil || []), ...late]); if (late.size) cv.dataset.veil = late.size; else delete cv.dataset.veil; }
     if (veil) for (const c of veil) { const [i, j] = c.split(',').map(Number); for (const c1 of ['#000', ...tintsOf(m)]) { x.fillStyle = c1; x.fillRect(i * C, j * C, C, C); if (c1 === '#000' && L.grid) { x.lineWidth = 1; x.strokeStyle = '#ffffff14'; x.strokeRect(i * C + .5, j * C + .5, C - 1, C - 1); } } }   // MD-105: nothing shows there before the light does; it looks like any square nobody has seen
     cv.dataset.fronts = [...fronts.keys()].join(' ');
     if (!E) for (const q of [st.thing, st.peek && g.pos[st.peek]]) if (q) { const n = (q.sz || 1) * C; x.save(); x.setLineDash([5, 4]); x.strokeStyle = '#fff'; x.lineWidth = 2; x.strokeRect(q.x * C + 2, q.y * C + 2, n - 4, n - 4); x.restore(); }   // PD-462: what a tap aimed at

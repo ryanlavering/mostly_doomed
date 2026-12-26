@@ -1,25 +1,19 @@
-// MD-105: a torch catches in steps, from dark through low red to its full light, and blinks now and then.
+// MD-105: a torch catches in steps, from dark through low red to its full light, and burns steadily then.
 import { test, expect } from './helpers/app.mjs';
 import { justMe, randomIntoParty, until } from './helpers/table.mjs';
-import { STEPS, SOON, stepAt, blinkAt, lights } from '../src/map/flare.js';
+import { STEPS, SOON, stepAt, lights } from '../src/map/flare.js';
 
 const TOTAL = STEPS.reduce((n, s) => n + s[0], 0), warmth = t => { const [r, g] = [1, 3].map(i => parseInt(t.slice(i, i + 2), 16)); return r + g; };
 test('@quick MD-105: a light sputters, goes out, and climbs from red to orange; then it burns as it always did', () => {
   expect(stepAt(-5).reach).toBe(0); expect(stepAt(0)).toMatchObject({ n: 0 }); expect(stepAt(STEPS[0][0]).reach).toBe(0); expect(stepAt(TOTAL)).toBe(null); expect(stepAt(-Infinity, true).reach).toBe(0); expect(stepAt(Infinity)).toBe(null);
   const lit = STEPS.filter(s => s[1]); expect(warmth(lit.at(-1)[2])).toBeGreaterThan(warmth(lit[0][2]) * 2); expect(lit.at(-1)[1]).toBeGreaterThan(.8); expect(TOTAL).toBeLessThan(2000); expect(Math.min(...STEPS.map(s => s[0]))).toBeGreaterThanOrEqual(150);   // steps one can see, not a fade
 });
-test('@quick MD-105: the blinks are few, short, the same on every look, and each torch has its own', () => {
-  let changes = 0, was = 0, out = 0, bad = 0, most = 0; const N = 600000; for (let t = 0; t < N; t += 10) { const b = blinkAt('c:a', t); if (!(b.left > 0)) bad++; if (b.dip !== was) changes++; was = b.dip; if (b.dip) out += 10; }
-  expect(changes / 2 / (N / 60000)).toBeGreaterThan(5); expect(changes / 2 / (N / 60000)).toBeLessThan(20); expect(out / N).toBeLessThan(.06);
-  for (let t = 0; t < N; t += 1000) { let n = 0, w = 0; for (let u = t; u < t + 1000; u += 10) { const d = blinkAt('c:a', u).dip; if (d && !w) n++; w = d; } most = Math.max(most, n); } expect([bad, most <= 3]).toEqual([0, true]);   // never a strobe
-  expect(blinkAt('c:a', 12345)).toEqual(blinkAt('c:a', 12345)); const at = k => Array.from({ length: 3000 }, (_, i) => blinkAt(k, i * 20).dip).join(''); expect(at('c:a')).not.toBe(at('c:b'));
-});
 test('@quick MD-105: only a torch being struck flares: not one carried into a new place, not after a reload, not a foe\'s, not with motion off', () => {
   const L = lights(), a = { key: 'c:a', kind: 'torch' }, see = (now, o = {}) => L.see({ room: 'r', board: 'one', lamps: [a], cells: () => ['1,1'], now, mode: 'full', ...o });
   expect(see(1000).rising).toBe(false);   // it was burning when the page opened
-  expect(see(2000, { board: 'two', lamps: [], held: [a] }).rising).toBe(false); const s0 = see(2100, { board: 'two' }); expect(s0.rising).toBe(false); expect(s0.of.get('c:a').dip).toBeDefined();   // owner, 2026-12-26: a lit torch walks in full bright, and flickers; its bearer is put on the board a moment after the board is there
+  expect(see(2000, { board: 'two', lamps: [], held: [a] }).rising).toBe(false); const s0 = see(2100, { board: 'two' }); expect(s0.rising).toBe(false); expect([s0.of.has('c:a'), s0.left]).toEqual([false, Infinity]);   // owner, 2026-12-26: a lit torch walks in full bright, and does not flicker; its bearer is put on the board a moment after the board is there
   see(3000, { board: 'three', lamps: [] }); let s = see(4000, { board: 'three' }); expect(s.rising).toBe(true); expect(s.of.get('c:a').reach).toBe(0); expect(see(4000 + SOON + 10, { board: 'three' }).of.get('c:a').n).toBe(0); expect(see(4000 + SOON + TOTAL + 5, { board: 'three' }).rising).toBe(false);   // burnt out during the rest, struck again in the new place
-  s = see(9000, { board: 'three', lamps: [a, { key: 'c:b', kind: 'light' }, { key: 'm:Bandit', kind: 'torch' }] }); expect(s.of.get('c:b').reach).toBe(0); expect(s.of.get('m:Bandit').reach).toBeUndefined(); expect([...s.known]).toEqual(['1,1']);
+  s = see(9000, { board: 'three', lamps: [a, { key: 'c:b', kind: 'light' }, { key: 'm:Bandit', kind: 'torch' }] }); expect(s.of.get('c:b').reach).toBe(0); expect(s.of.has('m:Bandit')).toBe(false); expect([...s.known]).toEqual(['1,1']);
   s = see(9000 + SOON + TOTAL + 5, { board: 'three', lamps: [a, { key: 'c:b', kind: 'light' }] }); expect(s.rising).toBe(false); expect(s.of.has('c:b')).toBe(false);   // a spell burns steadily
   for (const mode of ['off', 'still']) { const o = lights(), at = (now, board) => o.see({ room: 'r', board, lamps: [a], cells: () => [], now, mode }); at(1, 'x'); const r = at(2, 'y'); expect([r.rising, r.of.size, r.left]).toEqual([false, 0, Infinity]); }
 });

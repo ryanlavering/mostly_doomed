@@ -34,8 +34,8 @@ export function darkView(g, map, eyes, { secret = new Set(), more = [] } = {}) {
 /** What `eyes` see of a map, as a Set of 'x,y': on a lit one as far as the day and the weather allow. */
 export const seenFrom = (g, map, eyes, o = {}) => isDark(g, map) ? new Set(darkView(g, map, eyes, o).keys()) : seenByAll(map, eyes, { radius: seesOn(map), ...(o.secret ? { secret: o.secret } : {}) });
 /** The squares a dark, published map shows as known that nobody sees now. */
-export function outOfLight(g) {
-  const o = new Set(), eyes = partyOn(g); if (!eyes.length) return o; const now = darkView(g, g.map, eyes);
+export function outOfLight(g, eyes = partyOn(g)) {
+  const o = new Set(); if (!eyes.length) return o; const now = darkView(g, g.map, eyes);
   for (let y = 0; y < g.map.h; y++) for (let x = 0; x < g.map.w; x++) if (kindAt(g.map, x, y) !== 'u' && !now.has(x + ',' + y)) o.add(x + ',' + y); return o;
 }
 /** Does `a` see `b` where they stand? Always, but in the dark. */
