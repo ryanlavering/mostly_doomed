@@ -1,5 +1,6 @@
 /* v5.2 map pane: a 2D canvas in the Table drawer (docs/design/v5.2-map.md, JC-129). Players see the projected map from the op log;
    the DM edits the FULL map, stored on this device only (localStorage, never an op) and publishes projectMap() as g/map. Tap-tap movement with a priced path preview. */
+import { drawTile } from './tiles.js';
 import { castTemplate, dmCast } from '../table/castrun.js';
 import { stanceWords, standCost, slowed, stanceOf, helpless } from '../table/stance.js';
 import { TABLE_CONDS, namesOn } from '../table/conds.js';
@@ -47,7 +48,6 @@ import { homeSheets } from '../table/sheets.js';
 import { cellsOf, targets, snap45, SHAPES, ABILITIES } from './template.js';
 import { layersFor, tokenLayer, layerControls, layersOff, playerViewOn, renderPlayerView } from './layers.js';
 
-export const COLORS = { o: '#2a2f3a', d: '#5a4a2a', s: '#0b0c0f', D: '#8a6a2a', L: '#9a3a3a', O: '#3f6a45', h: '#33506b', t: '#2b4560', w: '#1f4f7a', u: '#000' };
 const HP_TONE = { ok: '#3fae5a', half: '#e0a02a', low: '#e0483a' };
 /** PD-442: a token's hit points as a small bar along its foot, sized with the token. A rough one (what players see of a monster) is three blocks. */
 function drawBar(x, b, left, top, r) {
@@ -640,13 +640,13 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = null })
     const hid = new Set(isDM && L.sight ? m.unrevealed : []), sec = new Set(isDM ? m.secret : []);
     const bim = m.bg && bgImage(t, m.bg.hash, view.game.dm || view.host, () => cv.isConnected && draw()); if (bim) x.drawImage(bim, 0, 0, m.w * C, m.h * C);
     else if (m.bg) { x.fillStyle = '#111'; x.fillRect(0, 0, cv.width, cv.height); x.fillStyle = '#9aa'; x.font = '14px system-ui'; x.fillText('Loading the map picture…', 12, 24); }
+    const shownAt = (i, j) => i < 0 || j < 0 || i >= m.w || j >= m.h ? undefined : !L.hidden && sec.has(i + ',' + j) ? 's' : m.cells[j * m.w + i];
     for (let j = 0; j < m.h; j++) for (let i = 0; i < m.w; i++) {
-      const k = !L.hidden && sec.has(i + ',' + j) ? 's' : m.cells[j * m.w + i]; if (!(m.bg && (k === 'o' || k === 'd'))) { x.fillStyle = COLORS[k] || '#222'; x.fillRect(i * C, j * C, C, C); }   // a picture shows through floor
+      const k = shownAt(i, j); drawTile(x, k, i, j, C, shownAt, !!m.bg);   // a picture shows through floor
       x.strokeStyle = '#ffffff14'; if (L.grid) x.strokeRect(i * C + .5, j * C + .5, C - 1, C - 1);
       if (gone.has(i + ',' + j)) { x.fillStyle = '#00000055'; x.fillRect(i * C, j * C, C, C); }   // seen before, not now: a third darker
       if (hid.has(i + ',' + j)) { x.fillStyle = '#000a'; x.fillRect(i * C, j * C, C, C); }
       if (L.hidden && sec.has(i + ',' + j)) { x.fillStyle = '#d9b8ff'; x.font = `800 ${C * .6}px system-ui`; x.fillText('S', i * C + C * .3, j * C + C * .65); }
-      if (k === 'D' || k === 'L' || k === 'O') { x.strokeStyle = '#d8b36a'; x.lineWidth = 2; x.strokeRect(i * C + 5, j * C + 5, C - 10, C - 10); x.lineWidth = 1; }
     }
     if (L.sight && !E && isDark(g, m)) drawDark(x, g, m, C, cv, isDM); else delete cv.dataset.light;   // MD-102
     if (L.sight) for (const c of tintsOf(m)) { x.fillStyle = c; x.fillRect(0, 0, m.w * C, m.h * C); }   // time and weather (PD-450)

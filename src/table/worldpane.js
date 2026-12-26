@@ -1,7 +1,8 @@
 /* MD-30: the world map. Everybody can open it (a button on the map, the menu); it draws g.world and nothing else, with the place the party is in as the map on the table shows it now.
    One root element for as long as the page lives: a redraw of the table never moves it under a finger. */
 import { loadWorld, hereIn, nameKnown } from './journey.js';
-import { loadLocal, COLORS } from '../map/mappane.js';
+import { loadLocal } from '../map/mappane.js';
+import { COLORS } from '../map/tiles.js';
 import { publicPlace, stepFrom } from '../map/world.js';
 import { DIR_WORDS, OPPOSITE } from '../map/entries.js';
 import { decode, kindAt } from '../map/grid.js';
