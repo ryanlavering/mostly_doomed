@@ -24,7 +24,7 @@ test('the game gives the table every host member, and asks for nothing 3D', asyn
   const missing = await page.evaluate(names => names.filter(k => window.__pd[k] === undefined), Object.keys(HOST_MEMBERS));
   expect(missing).toEqual([]);
   expect(await page.evaluate(names => names.filter(k => k !== 'bag' && k !== 'charOps' && typeof window.__pd[k] !== 'function'), Object.keys(HOST_MEMBERS))).toEqual([]);
-  await expect(start(page).getByRole('button')).toHaveText([/New game/, /Join a game/, /Characters/]);
+  await expect(start(page).getByRole('button')).toHaveText([/New game/, /Join a game/, /Characters/, /Saved games/]);
   await expect(page.locator('#tabledrawer [aria-label^="Close the table"]')).toHaveCount(0);
   await shot(page, 'start');
   await page.setViewportSize({ width: 1280, height: 800 }); const off = await start(page).evaluate(n => { const r = n.getBoundingClientRect(); return Math.abs(r.left + r.width / 2 - innerWidth / 2); }); expect(off).toBeLessThan(2); await page.setViewportSize({ width: 390, height: 700 });

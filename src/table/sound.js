@@ -22,14 +22,15 @@ function wake() {
   if (soundLevel() === 'off') return;
   try {
     if (!au.ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; const c = au.ctx = new AC(), lim = c.createDynamicsCompressor(); lim.threshold.value = -12; lim.ratio.value = 12; au.out = c.createGain(); au.out.connect(lim); lim.connect(c.destination);
-      const b = au.noise = c.createBuffer(1, c.sampleRate / 2, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+      const b = au.noise = c.createBuffer(1, c.sampleRate / 2, c.sampleRate), d = b.getChannelData(0); let z = 1; for (let i = 0; i < d.length; i++) { z = z * 48271 % 2147483647; d[i] = z / 1073741823.5 - 1; }   /* its own numbers: the dice share Math.random, and a seeded game must roll the same with sound and without */ }
     if (au.ctx.state !== 'running') au.ctx.resume().catch(() => {});
   } catch { au.ctx = null; }
 }
 const env = (t, g, dur) => { const n = au.ctx.createGain(); n.gain.setValueAtTime(.0001, t); n.gain.exponentialRampToValueAtTime(g, t + .008); n.gain.exponentialRampToValueAtTime(.0001, t + dur); n.connect(au.out); return n; };
 const done = src => { au.voices++; src.onended = () => { au.voices--; src.disconnect(); }; };
 function tone(type, f0, f1, g, dur, at = 0) { const t = au.ctx.currentTime + at, o = au.ctx.createOscillator(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur); o.connect(env(t, g, dur)); done(o); o.start(t); o.stop(t + dur + .02); }
-function hiss(type, f0, f1, q, g, dur, at = 0) { const t = au.ctx.currentTime + at, s = au.ctx.createBufferSource(), f = au.ctx.createBiquadFilter(); s.buffer = au.noise; f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur); s.connect(f); f.connect(env(t, g, dur)); done(s); s.start(t, Math.random() * .1, dur + .02); }
+let nth = 0; const noiseAt = () => (nth = (nth + .618) % 1);   // where in the noise a hiss begins: never the same twice running
+function hiss(type, f0, f1, q, g, dur, at = 0) { const t = au.ctx.currentTime + at, s = au.ctx.createBufferSource(), f = au.ctx.createBiquadFilter(); s.buffer = au.noise; f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur); s.connect(f); f.connect(env(t, g, dur)); done(s); s.start(t, noiseAt() * .1, dur + .02); }
 const bell = (l, g = .25, gap = .09, dur = .35) => l.forEach((f, i) => tone('triangle', f, f, g, dur, i * gap));
 const MAKE = {
   hit: () => { hiss('lowpass', 1400, 200, 1, .7, .13); tone('sine', 150, 55, .6, .16); },
