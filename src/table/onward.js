@@ -2,13 +2,14 @@
    the scene tables are rolled again and it arrives in the next scene. In "Full auto" unasked, otherwise after the answer to one question. Only the device that runs the table does this.
    The ways out come from the map this device keeps; nothing of them is sent: the log only says that the party leaves. */
 import { settled, quietRounds, knownOf, quietNeed, isOut, captives } from './encounter.js';
-import { decides, playsItself, waits, askOnward, askDeus, toldOnward } from './decide.js';
+import { decides, manual, playsItself, waits, askOnward, askDeus, toldOnward } from './decide.js';
 import { undoPending } from './undo.js';
 import { partyOver } from './over.js';
-import { beginNext } from './scenepane.js';
+import { beginNext, restFor } from './scenepane.js';
+import { host } from './host.js';
 import { lairNow } from './story.js';
-import { wantedSides, waysFrom, markEdge, errand, shopTrip } from './journey.js';
-import { loadLocal } from '../map/mappane.js';
+import { wantedSides, waysFrom, markEdge, errand, shopTrip, loadWorld } from './journey.js';
+import { loadLocal, hiddenLeft } from '../map/mappane.js';
 import { findPath, overlaps } from '../map/path.js';
 import { distOf } from './range.js';
 import { startSpots } from '../map/scene.js';
@@ -74,7 +75,17 @@ function fled(t, g, now, rngFor, solo) {
   if (!through) { if (solo && decides(t) && askDeus(t, g)) return; if (!(solo && unasked(t, g)) || now - mem.since < (g.award ? STUCK_MS : READ_MS * waitK(g))) return; }
   if (motionMode() !== 'off') { if (!mem.veil) { mem.veil = now; closeVeil('The party runs for it'); return; } if (veiled() && now - mem.veil < FADE_MS) return; }
   const { at } = g.flight; through = false; if (at && at.dir) markEdge(t, at, at.dir); left = (g.map && g.map.label) || ''; rested = 'No time to rest'; setGoing(t, ''); mem = fresh(mem.room); underVeil();
-  if (beginNext(t, t.view().game, rngFor, (at && OPPOSITE[at.dir]) || null, false) === false) openVeil();
+  if (beginNext(t, t.view().game, rngFor, (at && OPPOSITE[at.dir]) || null, false) === false) openVeil(); else setRan(t, hereNow(t, t.view().game));
+}
+/* MD-115 (owner, 2026-12-26): "If the party escapes to a quiet room they may take a rest there. On flee." The place they ran to is kept until they have rested, fought or gone on. */
+const RAN = t => 'md.table.ran.' + String((t.meta && t.meta.roomId) || 'x'), hereNow = (t, g) => `${loadWorld(t).here || ''}|${g.combats | 0}`;
+const ranTo = t => { try { return localStorage.getItem(RAN(t)) || ''; } catch { return ''; } }, setRan = (t, v) => { try { v ? localStorage.setItem(RAN(t), v) : localStorage.removeItem(RAN(t)); } catch {} };
+/** Quiet: they have looked about for a round, no foe is in sight, and none is hidden here (which only this device knows: then nothing is said and they go on looking about). */
+export const quietHere = (g, hidden) => !!g.enc && g.enc.phase === 'free' && !g.enc.defeat && !g.halt && !hidden && quietRounds(g) >= 1 && !(g.enc.queue || []).length && !Object.keys(g.pos || {}).some(k => k[0] === 'm' && !isOut(g, k));
+function restHere(t, g) {
+  const at = ranTo(t); if (!at || !g.map || !g.enc) return; if (at !== hereNow(t, g)) { setRan(t, ''); return; }
+  if (g.rest || manual(t) || waits(t) || undoPending() || !quietHere(g, hiddenLeft(t))) return;
+  const r = restFor(g, host()); setRan(t, ''); t.submit('g/elog', { text: `It is quiet here. ${r.why || 'The party takes a short rest.'}` }); t.submit('g/rest', { kind: r.kind });
 }
 /** Which side to leave by, when nobody said: any of the sides worth it that can be walked to, by chance. The nearest one was nearly always straight ahead, and the world grew in a line (owner, 2026-12-24). */
 export function pickSide(want, open, rng = Math.random) { const l = (want || []).filter(d => open.includes(d)); return l.length ? [l[Math.floor(rng() * l.length)]] : want; }
@@ -105,7 +116,7 @@ export function tickOnward(t, g, solo, rngFor = null, now = Date.now()) {
   const room = String((t.meta && t.meta.roomId) || 'x'); if (mem.room !== room) mem = fresh(room);
   tickVeil(g, left, rested, waitK(g));
   if (gotAway(g)) return fled(t, g, now, rngFor, solo);
-  through = false; if (!solo) return;
+  through = false; restHere(t, g); if (!solo) return;
   const go = g.orders && g.orders.go;   // MD-59: told to look about somewhere, or to leave this way
   if (go && go.k === 'pin') { if (going(t)) { setGoing(t, ''); if (mem.veil) openVeil(); } mem = fresh(room); return; }
   if (go && !going(t).startsWith(`to:${go.dir}|`) && !g.award && !waits(t) && !Object.values(g.dying || {}).some(d => d.st === 'dying')) { if (decides(t) && askDeus(t, g)) return; mem = fresh(room); setGoing(t, `to:${go.dir}|${placeKey(g)}`); }
