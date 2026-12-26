@@ -17,8 +17,8 @@ Read on 2026-12-26 from the Player Core credits on roll20.net. Paizo's own licen
 ## Steps
 
 1. **The table's rules** (MD-114, done): `src/rulesets/pf2/`, played by bots in a test.
-2. **A sheet**: `SHEETS.pf2` in `src/characters.js` with attribute modifiers, trained to legendary, Perception, three saves, Class DC, 1000 XP a level; `pf2/facts.js`. Four classes to start with: fighter, rogue, cleric, wizard, level 1 to 3. Quick create and random names as in 5e.
-3. **Monsters and gear**: a pack of about 30 creatures of levels -1 to 5 and the common weapons and armor; encounters built from the XP budget by party level.
+2. **A sheet** (MD-117, done): `pf2/sheet.js` (`SHEETS.pf2`), `pf2/facts.js`, `pf2/gear.js` (20 weapons, 11 armors). Attributes, trained to legendary, Perception, three saves, Class DC, 1000 XP a level; fighter, rogue, cleric, wizard, level 1 to 4; quick create. Marked `draft`: no screen offers it.
+3. **Monsters**: a pack of about 30 creatures of levels -1 to 5; encounters built from the XP budget by party level.
 4. **New game** offers the rules; the turn screen shows three actions instead of "Action" and "Bonus action". This is the first version the owner can play in Full auto.
 5. **What a fight still lacks**: wounded, dying 2 after a critical, Stand and Step as actions, Raise a Shield, Reactive Strike for those who have it, conditions with values, area saves with four degrees.
 6. **Spells and class features**, healing first.
@@ -30,3 +30,11 @@ Read on 2026-12-26 from the Player Core credits on roll20.net. Paizo's own licen
 - Reach of 10 ft counts a double diagonal as 15 ft, so it does not reach there; the rules make an exception.
 - Off-guard and the like are +2 or -2 at most, whatever their number.
 - Resting, XP and darkness are still 5e's.
+
+## Known to be simplified in step 2
+
+- No feats, spells, class features, skill increases or background skill. A cleric (warpriest) and a wizard have only their weapon until step 6, so a wizard is weak until then. A rogue is a thief: Dexterity counts for damage too, but there is no sneak attack.
+- Levels stop at 4: at 5 attributes and weapon training change.
+- Shields do nothing until they can be raised (step 5), so nobody starts with one. Reloading takes no action. Dice that grow in two hands, volley, sweep, forceful and the like are left out.
+- The ranks and numbers were written from knowledge of the book, and the sums tested by hand; compare them with the book once before step 4.
+- Who sees in the dark is still 5e's list.

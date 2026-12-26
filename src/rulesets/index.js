@@ -11,6 +11,7 @@
 //   settle(c)            optional: what a bot decides where the sheet leaves a choice open: {patch, words} or null
 //   stock(kind, level, rng, shop)   optional: what a trader keeps, [{name, type, cp, q}] (5e/wares.js); bed = a night at an inn in copper
 //   shopping(c, trader, h)   optional: the next deal a bot makes there, or null (5e/shopping.js)
+//   ref(packRef), defense(c)   optional: the pack with this set's own weapons in it; {ac, speed} for the table's card, by its own armor rules
 //   head(c, packRef)     the sheet: {down, facts, progress, attacks: [{name, hit: {key, text}, dmg: {key, text} | null}], abilities: [{id, label, value}], advice: {armor, other}}
 // progress is {value, label, text, ready, dom} or null. down is '' or the words for someone at 0 HP.
 // At the table (table.js, by the table's g.rules: rulesetOfTable(g), or UNKNOWN_TABLE) a rule set also answers, in pure modules:
@@ -21,11 +22,12 @@
 // A set this version does not know: the table is shown and kept, the ops these decide change nothing (RULE_OPS in src/table/pd-game.js) and no bot plays.
 import { SHEETS } from '../characters.js';
 import five from './5e/facts.js';
+import pf2 from './pf2/facts.js';
 import toy from './toy/facts.js';
 
 export { rulesetOfTable, TABLE_RULES, UNKNOWN_TABLE } from './table.js';
 
-export const RULESETS = { '5e': five, toy };
+export const RULESETS = { '5e': five, pf2, toy };
 /** A rule set this version does not know: the character is shown by name and HP, and never changed. */
 export const UNKNOWN = {
   known: false,

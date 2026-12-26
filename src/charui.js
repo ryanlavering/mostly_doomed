@@ -1,6 +1,6 @@
 // Characters tab of the bag panel (spike stage 3, docs/design/characters-spike.md, mock-ups 1 to 3): the store ops, the card list, the Sheet view and the edit form.
 // Everything draws into one container; the bag, save and DOM helpers come in through mountCharacters so this file knows nothing about the rest of the app.
-import { castingAbility, spellEntries, listedSpells, ABILITIES, ABILITY_NAMES, HIT_DICE, LIMITS, trimLog, SHEETS, ALIGNMENT_NAMES, ALIGNMENT_LINES, ALIGNMENTS, normalizeCharacter, newCharacter, scoreOf, modOf, profOf, levelOf, levelUpReady, passivePerception, initiativeBonus,
+import { flatHpOf, castingAbility, spellEntries, listedSpells, ABILITIES, ABILITY_NAMES, HIT_DICE, LIMITS, trimLog, SHEETS, ALIGNMENT_NAMES, ALIGNMENT_LINES, ALIGNMENTS, normalizeCharacter, newCharacter, scoreOf, modOf, profOf, levelOf, levelUpReady, passivePerception, initiativeBonus,
   skillLevel, saveProficient, diaryDiff, levelSpellLines, sheetRolls, spellLimits, signed, hpGuide, changeHp, deathOf, deathSave, deathDamage, deathText, atZeroHp, levelUp, applyAsi, slotMax, speedOf, slotsUsed, slotsLeft, hasSlots, slotFor, casterKind, hitDiceLeft, libraryAdd, librarySearch, useItem, healingDice, traitsForSpecies, xpForNext, classRules, proficiencyReport } from './characters.js';
 import { CONDITIONS, cleanConds, toggleCond, speedAdvice } from './dmkit.js';
 import { TRAITS, SWITCHES, traitFits } from './traits.js';
@@ -328,7 +328,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
 
   function list() {
     const cs = ops.list().filter(c => !c.temporary); setTitle(`${cs.length} character${cs.length === 1 ? '' : 's'}`);
-    const top = el('div', 'ch-top'), sysKeys = Object.keys(SHEETS), sysSel = el('select'); sysSel.id = 'chsystem'; sysSel.setAttribute('aria-label', 'Rules system'); for (const k of sysKeys) sysSel.append(new Option(SHEETS[k].name, k));
+    const top = el('div', 'ch-top'), sysKeys = Object.keys(SHEETS).filter(k => !SHEETS[k].draft), sysSel = el('select'); sysSel.id = 'chsystem'; sysSel.setAttribute('aria-label', 'Rules system'); for (const k of sysKeys) sysSel.append(new Option(SHEETS[k].name, k));
     const add = () => { const id = ops.create('New character', sysSel.value || '5e'); go('create', id); };
     if (listView) return listView({ root, chars: cs, packRef, open: id => go('sheet', id), add, system: sysKeys.length > 1 ? sysSel : null });
     top.append(btn('+ Add character', 'pri', add)); if (sysKeys.length > 1) top.append(sysSel);
@@ -976,7 +976,7 @@ export function mountCharacters({ root, getBag, save, el, slug, uniqueId, unique
     setTitle('Level up ' + c.name);
     const w = el('div', 'ch-sheet'), d = c.hitDie, con = modOf(c, (SHEETS[c.system || '5e'] || SHEETS['5e']).hpAbility || 'con'), next = levelOf(c) + 1, guide = hpGuide(c);
     w.append(el('div', 'ch-lead', `Level ${levelOf(c)} → ${next}`));
-    const flatHp = (SHEETS[c.system || '5e'] || SHEETS['5e']).hpPerLevel;
+    const flatHp = flatHpOf(c);
     if ((!flatHp && !((SHEETS[c.system || '5e'] || SHEETS['5e']).hitDice || HIT_DICE).includes(d)) || !c.hp) { w.append(el('div', 'ch-hint warn', 'Set a hit die and max HP in Edit first.')); root.replaceChildren(bar('Level up', () => go('sheet', c.id)), w); return; }
     const avg = flatHp || Math.floor(d / 2) + 1, gainOf = r => Math.max(1, r + con);
     if (flatHp) view.lvRoll = null;   // a fixed HP per level: nothing to roll

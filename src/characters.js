@@ -27,6 +27,7 @@ export const ALIGNMENT_LINES = {
   ln: 'Lives by a code, tradition or law, not by good or evil.', n: 'Keeps balance and stays out of causes.', cn: 'Free spirit who answers to nobody, for better or worse.',
   le: 'Uses order and rules to get what they want.', ne: 'Takes what they can; no loyalty beyond themselves.', ce: 'Destroys and takes on impulse; no limits.' };
 import { cleanConds } from './dmkit.js';
+import { PF2_SHEET } from './rulesets/pf2/sheet.js';
 export const ITEM_TYPES = ['ranged', 'melee', 'twohand', 'shield', 'potion', 'jewelry', 'armor', 'helmet', 'gloves', 'pouch', 'scroll', 'food', 'tool', 'generic'];
 export const HIT_DICE = [4, 6, 8, 10, 12];
 export const LIMITS = { name: 80, text: 20000, itemNotes: 2000, items: 300, log: 1000, traits: 20, itemName: 80, churn: 200 };
@@ -81,6 +82,7 @@ export const TOY_SHEET = { name: 'Toy system (debug)', abilities: ['str', 'dex',
   rankNames: ['untrained', 'trained', 'expert', 'master'], rankBonus: (ch, r) => r ? levelOf(ch) + 2 * r : 0,   // ranks 0-3; trained and up add level + 2 per rank, like Pathfinder 2e
   initiative: ch => ({ label: 'Initiative (Noticing)', ability: 'wis', bonus: skillBonus(ch, 'noticing') }),   // initiative rolls a skill, not Dex
   classes: { Tinker: { die: 6, saves: ['dex', 'wis'], pick: 1, skills: ['fixing', 'hiding'] } }, extraSkills: 0, extraSaves: 0, species: ['Gnome', 'Robot'], backgrounds: [] };
+SHEETS.pf2 = PF2_SHEET;   // MD-117: known, but offered nowhere yet (`draft`)
 export function enableDebugSystems() { SHEETS.toy = TOY_SHEET; }
 /** The rules for a class name (any capitalisation), or null for a write-in class. */
 export const classRules = (name, system = '5e') => { const sh = SHEETS[system] || SHEETS['5e'], tbl = sh.classes || {}, k = Object.keys(tbl).find(n => n.toLowerCase() === String(name || '').trim().toLowerCase()); return k ? { ...tbl[k], extraSkills: sh.extraSkills ?? 0, extraSaves: sh.extraSaves ?? 0 } : null; };
@@ -108,12 +110,12 @@ export function xpForNext(ch) { const t = sheetOf(ch).xp, l = levelOf(ch); retur
 export const levelUpReady = ch => !!ch && !(ch.system && !SHEETS[ch.system]) && typeof ch.xp === 'number' && levelForXp(ch.xp, ch.system || '5e') > levelOf(ch);
 /** A skill's proficiency rank: 0 = untrained; 5e has 1 = proficient, 2 = expertise; a system with more ranks lists them in rankNames (index = rank). */
 export const rankMax = ch => ((sheetOf(ch).rankNames || ['', 'proficient', 'expert']).length - 1);
-export const skillLevel = (ch, skill) => { const v = ch && ch.proficient && ch.proficient.skills && ch.proficient.skills[skill], own = Number.isInteger(v) && v > 0 ? Math.min(v, rankMax(ch)) : 0; return own || (ch && grantsOf(ch).skills.includes(skill) ? 1 : 0); };   /* slice 7: a feature or background can hand out the proficiency */
+export const skillLevel = (ch, skill) => { const v = ch && ch.proficient && ch.proficient.skills && ch.proficient.skills[skill], own = Number.isInteger(v) && v > 0 ? Math.min(v, rankMax(ch)) : 0; const floor = sheetOf(ch).skillFloor; return Math.max(own, floor ? floor(ch, skill) : 0) || (ch && grantsOf(ch).skills.includes(skill) ? 1 : 0); };   /* slice 7: a feature or background can hand out the proficiency */
 /** What a rank adds to a roll: the system's rankBonus(ch, rank), else rank times the proficiency bonus (5e). */
 export const rankBonus = (ch, rank) => { const f = sheetOf(ch).rankBonus; return f ? f(ch, rank) : rank * profOf(ch); };
 export const saveProficient = (ch, ab) => !!(ch && ((ch.proficient && Array.isArray(ch.proficient.saves) && ch.proficient.saves.includes(ab)) || grantsOf(ch).saves.includes(ab)));
 export const skillBonus = (ch, skill) => modOf(ch, sheetOf(ch).skills[skill]) + rankBonus(ch, skillLevel(ch, skill));
-export const saveBonus = (ch, ab) => modOf(ch, ab) + (saveProficient(ch, ab) ? rankBonus(ch, 1) : 0);
+export const saveBonus = (ch, ab) => modOf(ch, ab) + (sheetOf(ch).saveRank ? rankBonus(ch, sheetOf(ch).saveRank(ch, ab)) : saveProficient(ch, ab) ? rankBonus(ch, 1) : 0);
 export const passivePerception = ch => 10 + skillBonus(ch, 'perception');
 /** The initiative row of a system: 5e adds Dex; a system may roll a skill instead (initiative(ch) returns {label, ability, bonus}). */
 export const initiativeRow = ch => { const f = sheetOf(ch).initiative; return f ? f(ch) : { label: 'Initiative', ability: 'dex', bonus: modOf(ch, 'dex') }; };
@@ -122,11 +124,13 @@ export const initiativeBonus = ch => initiativeRow(ch).bonus;
 /* ---- stage 5: hit points and level-up (pure) ---- */
 const conMod = ch => modOf(ch, sheetOf(ch).hpAbility || 'con');   // the ability a system adds to HP per level
 const hitDiceOf = ch => sheetOf(ch).hitDice || HIT_DICE;
+/** The fixed HP a level gives in a system without hit dice (a number, or by class), or 0. */
+export const flatHpOf = ch => { const f = ch && sheetOf(ch).hpPerLevel; return (typeof f === 'function' ? f(ch) : f) || 0; };
 const avgDie = d => Math.floor(d / 2) + 1;   // the 5e fixed hit-die value: d8 gives 5
 /** What 5e would give for max HP: the first level takes the die maximum, every later level the average (or a roll), plus Con each level. null without a hit die. */
 export function hpGuide(ch) {
-  const flat = ch && sheetOf(ch).hpPerLevel, lv = levelOf(ch), c = conMod(ch);
-  if (flat) return { first: flat + c, perLevel: flat + c, total: lv * Math.max(1, flat + c) };
+  const flat = flatHpOf(ch), lv = levelOf(ch), c = conMod(ch);
+  if (flat) { const once = sheetOf(ch).hpOnce ? sheetOf(ch).hpOnce(ch) : 0; return { first: once + flat + c, perLevel: flat + c, total: once + lv * Math.max(1, flat + c) }; }   // once: what the ancestry gives
   const d = ch && ch.hitDie; if (!hitDiceOf(ch).includes(d)) return null;
   return { first: d + c, perLevel: avgDie(d) + c, total: Math.max(1, d + c) + (lv - 1) * Math.max(1, avgDie(d) + c) };
 }
@@ -160,7 +164,7 @@ export function deathText(d) { return d.dead ? 'dead' : d.stable ? 'stable' : `$
  *  Gain is the die plus the Con modifier, never under 1. Ability score increases at 4/8/12/16/19 are flagged (asi:true) but not applied: the player chooses. The input is not changed. */
 export function levelUp(ch, roll) {
   if (!ch) return { error: 'no character' };
-  const sh0 = sheetOf(ch), flat = sh0.hpPerLevel;   // a system with a fixed HP per level has no hit die to roll
+  const sh0 = sheetOf(ch), flat = flatHpOf(ch);   // a system with a fixed HP per level has no hit die to roll
   const d = ch.hitDie; if (!flat && !hitDiceOf(ch).includes(d)) return { error: 'set a hit die first' };
   if (!ch.hp) return { error: 'set max HP first' };
   const lv = levelOf(ch), sh = sh0; if (lv >= sh.maxLevel) return { error: `already level ${sh.maxLevel}` };
@@ -210,7 +214,7 @@ export function sheetRolls(ch, ref = null) {
   for (const [skill, ab] of Object.entries(sh.skills).sort((a, b) => a[0].localeCompare(b[0])))
     rows.push({ key: 'skill:' + skill, kind: 'SKILL', label: skill.replace(/\b\w/g, c => c.toUpperCase()), tags: skillLevel(ch, skill) ? ['check', 'skill'] : ['check', 'skill', 'untrained'], ability: ab, bonus: skillBonus(ch, skill) });
   for (const ab of sh.abilities || ABILITIES) rows.push({ key: 'ability:' + ab, kind: 'CHECK', label: (ABILITY_NAMES[ab] || ab) + ' check', tags: ['check'], ability: ab, bonus: modOf(ch, ab) });   // round 10: a plain ability check (Rage and the like work on these)
-  for (const ab of sh.saves) rows.push({ key: 'save:' + ab, kind: 'SAVE', label: ab[0].toUpperCase() + ab.slice(1) + ' save', tags: ['save'], ability: ab, bonus: saveBonus(ch, ab) });
+  for (const ab of sh.saves) rows.push({ key: 'save:' + ab, kind: 'SAVE', label: ((sh.saveNames || {})[ab] || ab[0].toUpperCase() + ab.slice(1)) + ' save', tags: ['save'], ability: ab, bonus: saveBonus(ch, ab) });
   if (atZeroHp(ch) && (ch.system || '5e') === '5e' && !deathOf(ch).dead && !deathOf(ch).stable) rows.push({ key: 'death', kind: 'SAVE', label: 'Death save', tags: ['save', 'death'], ability: null, bonus: 0 });   // only at 0 HP
   /* v5.0: static effects (Alert, Jack of All Trades...) are part of the number on the row, with a `parts` breakdown that answers "why"; resolveRoll skips them for sheet rows (roll.sheet). */
   const fx = effectsOf(ch).filter(isStatic);
@@ -226,6 +230,7 @@ export function sheetRolls(ch, ref = null) {
   }
   for (const r of rows) r.terms = [{ count: 1, sides: 20, ...(ch && ch.design ? { design: ch.design } : {}) }];
   if (ref && ch && (ch.system || '5e') === '5e') rows.push(...refRows(ch, ref));
+  if (ch && sh.rows) return [...rows, ...sh.rows(ch, ref)];   // a system with weapons of its own
   if (ch) for (const r of rows) { const afx = [...(ref && ref.armor ? armorRollEffects(ch, ref, r.key) : []), ...itemRollEffects(ch, r.key)]; if (afx.length) r.fx = afx; }   /* v5.0 slice 4: stealth and training disadvantage ride with the row; main.js hands them to resolveRoll */
   return rows;
 }
@@ -240,7 +245,7 @@ const SLOTS_HALF = [[], [2], [3], [3], [4, 2], [4, 2], [4, 3], [4, 3], [4, 3, 2]
 const PACT = [[1, 1], [2, 1], [2, 2], [2, 2], [2, 3], [2, 3], [2, 4], [2, 4], [2, 5], [2, 5], [3, 5], [3, 5], [3, 5], [3, 5], [3, 5], [3, 5], [4, 5], [4, 5], [4, 5], [4, 5]];   // [slots, their level] by character level
 /* Movement (card .72): feet per turn. The species table is the SRD walking speed; a typed speed wins. Fly, swim and the like go in the free-text `moves` field. */
 const SPECIES_SPEED = { human: 30, elf: 30, 'high elf': 30, 'wood elf': 35, dwarf: 25, 'hill dwarf': 25, 'mountain dwarf': 25, halfling: 25, 'lightfoot halfling': 25, 'stout halfling': 25, gnome: 25, 'half-elf': 30, 'half-orc': 30, tiefling: 30, dragonborn: 30 };
-export const speedOf = ch => (ch && isInt(ch.speed, 0, 120)) ? ch.speed : (SPECIES_SPEED[String((ch && ch.species) || '').trim().toLowerCase()] ?? 30);
+export const speedOf = ch => (ch && isInt(ch.speed, 0, 120)) ? ch.speed : ch && sheetOf(ch).speed ? sheetOf(ch).speed(ch) : (SPECIES_SPEED[String((ch && ch.species) || '').trim().toLowerCase()] ?? 30);
 export const casterKind = ch => CASTER_KIND[String((ch && ch.class) || '').trim().toLowerCase()] || null;
 /** Slots per spell level 1..9 (array of 9): what the class table gives, then anything typed in Edit (`slots.max`) on top. Only the 5e sheet has slots. */
 export function slotMax(ch) {

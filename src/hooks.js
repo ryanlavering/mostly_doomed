@@ -1,6 +1,6 @@
 // Hooks the 5.1 table and its map call through window.__pd (PD-307, board JC-134, JC-139). Pure helpers: main.js wires them to the live app.
 // Reach, speed and size are plain numbers in feet so a map can use them without parsing text.
-import { sheetRolls, saveBonus, castingAbility } from './characters.js';
+import { sheetRolls, saveBonus, castingAbility, DEFAULT_RULES } from './characters.js';
 import { modOf, profOf } from './sheetmath.js';
 import { handsOf, weaponRec } from './weapons.js';
 import { magicOf, bonusOf } from './magicitems.js';
@@ -23,7 +23,7 @@ export function attacksOf(ch, ref) {
   return rows.filter(r => r.kind === 'ATTACK').map(r => {
     const id = r.key.replace(/^s?atk:/, ''), it = items.get(id), rec = it && ref && ref.weapon ? weaponRec(ref, it.name) : null;
     if (/^satk:/.test(r.key)) { const sp = spellNamed(ref, r); return { key: r.key, label: r.label, bonus: r.bonus, ...spellReach(sp), ...(sp && sp.level > 0 ? { slot: sp.level } : {}), spell: true, ...hitOf(ch, r, it, rec, ref), damageKey: r.key.replace(/^(s?)atk:/, '$1dmg:') }; }
-    return { key: r.key, label: r.label, bonus: r.bonus, ranged: r.tags.includes('ranged'), reach: bigWeapon(rec) ? 10 : 5, range: rangeIn(rec) || (r.tags.includes('ranged') ? 60 : 0), long: longIn(rec), thrown: thrownIn(rec), ...(/loading/i.test((rec && rec.properties) || '') ? { loading: true } : {}), ...hitOf(ch, r, it, rec, ref), ...(r.flat ? { flat: r.flat } : {}), damageKey: r.key.replace(/^(s?)atk:/, '$1dmg:') };
+    return { key: r.key, label: r.label, bonus: r.bonus, ranged: r.tags.includes('ranged'), reach: bigWeapon(rec) ? 10 : 5, range: rangeIn(rec) || (r.tags.includes('ranged') ? 60 : 0), long: longIn(rec), thrown: thrownIn(rec), ...(/loading/i.test((rec && rec.properties) || '') ? { loading: true } : {}), ...(rec && rec.agile ? { agile: true } : {}), ...hitOf(ch, r, it, rec, ref), ...(r.flat ? { flat: r.flat } : {}), damageKey: r.key.replace(/^(s?)atk:/, '$1dmg:') };
   });
 }
 /** PD-365: the hands of a character for the table: every weapon and shield on the sheet with where it is now. {items: [{id, name, state: 'held'|'carried'|'dropped'|'stowed', need, kind, ranged, reach, range, thrown, key}], used, free}.
@@ -70,7 +70,7 @@ const PHYSICAL = ['bludgeoning', 'piercing', 'slashing'];
 export function resistancesOf(who) {
   const out = { resist: new Set(), vulnerable: new Set(), immune: new Set() }; if (!who) return out;
   for (const k of ['resist', 'vulnerable', 'immune']) for (const t of Array.isArray(who[k]) ? who[k] : []) out[k].add(String(t).toLowerCase());
-  const sp = String(who.species || '').toLowerCase();
+  const sp = who.system && who.system !== DEFAULT_RULES ? '' : String(who.species || '').toLowerCase();   // what 5e gives its species
   if (/dwarf/.test(sp)) out.resist.add('poison'); if (/tiefling/.test(sp)) out.resist.add('fire');
   if (who.active && who.active.rage) for (const t of PHYSICAL) out.resist.add(t);
   return out;

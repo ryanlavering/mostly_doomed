@@ -10,8 +10,8 @@ import { clearScene } from '../table/scenepane.js';
 import { clearWorld } from '../table/journey.js';
 import { clearStory } from '../table/story.js';
 
-/** The rule sets a game can be made with. The debug toy system is not one of them. */
-export const ruleSets = () => Object.keys(SHEETS).filter(k => k !== 'toy');
+/** The rule sets a game can be made with. The debug toy system is not one of them, nor one still being written. */
+export const ruleSets = () => Object.keys(SHEETS).filter(k => k !== 'toy' && !SHEETS[k].draft);
 export const rulesName = id => (SHEETS[id] && SHEETS[id].name) || id;
 export const tableRules = g => (g && g.rules) || DEFAULT_RULES;
 export const fits = (g, ch) => rulesOf(ch) === tableRules(g);

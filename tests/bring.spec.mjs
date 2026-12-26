@@ -45,14 +45,14 @@ test('@quick a save of the game leaves Pretty Dice as it was; an unreadable bag 
 });
 
 /* docs/design/rule-sets.md, rule 4: rules this version does not know are kept as written */
-const strange = { id: 'ash', name: 'Ash', system: 'pf2', class: 'Kineticist', species: 'Kitsune', level: 27, xp: 800, hp: { max: 40, cur: 31, temp: 4 }, ac: 'trained', stats: { per: 'expert' }, conditions: [{ name: 'frightened', value: 2 }], proficient: 'see sheet', items: [{ bulk: 'L' }], focus: 2 };
+const strange = { id: 'ash', name: 'Ash', system: 'pf9', class: 'Kineticist', species: 'Kitsune', level: 27, xp: 800, hp: { max: 40, cur: 31, temp: 4 }, ac: 'trained', stats: { per: 'expert' }, conditions: [{ name: 'frightened', value: 2 }], proficient: 'see sheet', items: [{ bulk: 'L' }], focus: 2 };
 
 test('@quick a character of rules this version does not know survives bring, load and save unchanged', async ({ app, page }) => {
   await app.open({ storage: { 'prettydice.bag.v1': bag([strange]) } });
-  expect(await run(page, m => m.found())).toEqual([{ id: 'ash', name: 'Ash', species: 'Kitsune', cls: 'Kineticist', level: 27, system: 'pf2', from: 'Pretty Dice' }]);
+  expect(await run(page, m => m.found())).toEqual([{ id: 'ash', name: 'Ash', species: 'Kitsune', cls: 'Kineticist', level: 27, system: 'pf9', from: 'Pretty Dice' }]);
   expect(await run(page, m => m.bring(['ash']))).toEqual(['ash']);
   const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem('mostlydoomed.bag.v1')).characters);
-  const kept = [{ ...strange, broughtFrom: 'ash|pf2|ash|kitsune|kineticist' }];
+  const kept = [{ ...strange, broughtFrom: 'ash|pf9|ash|kitsune|kineticist' }];
   expect(await stored()).toEqual(kept);
   await page.reload(); await app.ready();
   expect(await page.evaluate(() => window.__pd.bag.characters)).toEqual(kept);

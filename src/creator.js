@@ -73,16 +73,20 @@ function raise(patch, system, level) {
 }
 /** A whole character patch (what Edit would hold) from random picks, ready for charOps.edit. scores: {ab: number} or null for a leaning roll. */
 export function quickCharacter(rng, { system = '5e', leaning = 'balanced', name, scores, alignment = true, skills = true, gear = true, spells = true, species, background, class: cls0, level = 1, avoid = [] } = {}) {
-  const sh = SHEETS[system] || SHEETS['5e'], lean = LEANINGS[leaning] || LEANINGS.balanced, cls = cls0 || randomOption(rng, 'class', system, lean), rules = classRules(cls, system);
-  const rolled = scores ? null : quickScores(rng, lean, sh.abilities), base = scores || Object.fromEntries(sh.abilities.map(a => [a, rolled[a].total]));
-  const kin = species ?? randomOption(rng, 'species', system);
-  const patch = { name: name || randomName(rng, { species: kin, avoid }), species: kin, background: background ?? randomOption(rng, 'background', system), class: cls,
+  const sh = SHEETS[system] || SHEETS['5e'], lean = LEANINGS[leaning] || LEANINGS.balanced, cls = cls0 || randomOption(rng, 'class', system, lean);
+  let rules = classRules(cls, system);
+  const own = sh.quickScores;   // a system that spends attributes instead of rolling them
+  const rolled = scores || own ? null : quickScores(rng, lean, sh.abilities), kin = species ?? randomOption(rng, 'species', system), past = background ?? (own ? randomOption(rng, 'background', system) : undefined);
+  const base = own ? own(cls, kin, past) : scores || Object.fromEntries(sh.abilities.map(a => [a, rolled[a].total]));
+  if (rules && sh.skillRules) rules = sh.skillRules(rules, Math.floor((base.int - 10) / 2));
+  const patch = { name: name || randomName(rng, { species: kin, avoid }), species: kin, background: past ?? randomOption(rng, 'background', system), class: cls,
     stats: Object.fromEntries(sh.abilities.map(a => [a, { base: base[a] }])), proficient: { skills: skills ? pickSkills(rng, lean, rules, Object.keys(sh.skills)) : {}, saves: rules ? [...rules.saves] : [] }, level: 1, xp: 0 };
-  if (rules) patch.hitDie = rules.die; if (alignment) patch.alignment = pickAlignment(rng, lean);
+  if (sh.ownSkills && skills) { const mine = sh.ownSkills(cls), picked = Object.keys(patch.proficient.skills).filter(s => !mine.includes(s)).slice(0, Math.max(0, rules.pick - mine.length)); patch.proficient.skills = Object.fromEntries([...mine, ...picked].map(s => [s, 1])); }
+  if (rules && rules.die) patch.hitDie = rules.die; if (alignment && !sh.noAlignment) patch.alignment = pickAlignment(rng, lean);
   let probe = { ...newCharacter('x', system), ...patch }; const g = hpGuide(probe); if (g) patch.hp = { max: g.first, cur: g.first };
   if (level > 1 && g) Object.assign(patch, raise(patch, system, level));   // PD-451
   probe = { ...newCharacter('x', system), ...patch };
-  if (gear) { const items = startItems(probe); if (items.length) patch.items = items; }   // PD-444: nobody starts bare-handed
+  if (gear) { const items = sh.kit ? sh.kit(probe) : startItems(probe); if (items.length) patch.items = items; }   // PD-444: nobody starts bare-handed
   if (spells) { const list = startSpells(probe); if (list.length) patch.spells = list; }
   return { patch, rolled };
 }
