@@ -14,6 +14,7 @@ import { viewChip } from '../map/layers.js';
 import { orderChip, mayOrder } from './orderspane.js';
 import { tallyChip, scoreSheet, SCORE_CSS } from './scorepane.js';
 import { playerViewOn } from '../map/layers.js';
+import { emojiOn, setEmoji } from '../map/emoji.js';
 import { tickSound, soundLevel, nextLevel } from './sound.js';
 import { cheer, CHEER_CSS } from './cheer.js';
 import { fillParty, PARTY_SIZE } from './party.js';
@@ -187,6 +188,7 @@ function drawSheets({ t, g, view, me, isDM, $, B, now, m, tools, shown, asked, w
     ...(hasWorld(g) ? [$('button', { type: 'button', class: 'mout', 'data-toworld': '', onclick: () => pushSheet('world') }, '🧭 World map')] : []),   // MD-30
     ...(hasJournal(g) ? [$('button', { type: 'button', class: 'mout', 'data-tojournal': '', onclick: () => pushSheet('journal') }, '📜 Journal')] : []),   // MD-33
     $('button', { type: 'button', class: 'mout', 'data-sound': soundLevel(), title: 'Low, full, off', onclick: () => { nextLevel(); redraw(); } }, `${soundLevel() === 'off' ? '🔇' : '🔊'} Sound: ${soundLevel()}`),   // MD-92
+    $('button', { type: 'button', class: 'mout', 'data-emoji': emojiOn() ? 'on' : 'off', title: 'Pictures or letters on the tokens', onclick: () => { setEmoji(!emojiOn()); t.emit('state'); redraw(); } }, `${emojiOn() ? '🧝' : '🔤'} Tokens: ${emojiOn() ? 'emoji' : 'letters'}`),   // MD-109
     $('button', { type: 'button', class: 'mout', 'data-todice': '', onclick: () => pushSheet('dice') }, '🎲 Dice'),   // MD-16; not one of the eight
     ...(nowOpts.leave ? [$('button', { type: 'button', class: 'mout', title: 'The table goes on; the Table button brings you back', onclick: () => nowOpts.leave() }, '🎲 Back to the dice')] : []),
     ...(nowOpts.start ? [$('button', { type: 'button', class: 'mout', 'data-tostart': '', title: 'The table is kept: Continue brings you back', onclick: () => { homeSheets(); nowOpts.start(); } }, '‹ Start screen')] : [])];   // PD-476, play.html   // not a ninth entry: the way out

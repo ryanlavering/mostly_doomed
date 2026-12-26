@@ -26,3 +26,5 @@ Owner, 2026-12-26: "Lights and vision: changing view modes should modify how thi
 Test: `tests/light.spec.mjs`.
 
 Owner, 2026-12-26: "Dark vision green is a little too intense. let a little more of the natural color through / add in a little midnight blue overtone (subtle)". Done in the party's and a character's view.
+
+Owner, 2026-12-26: "make our night vision coloring less 'night vision effect' green, and instead replace that art direction with 'day for night'. Add a blue tint, darken and lower contrast a bit [...] blend the edge of that with torch light fade-out a tiny bit." Done: one blue layer (`NIGHT` in `src/map/mappane.js`), no green; the two outer squares of torchlight and the first square beyond run into each other. The DM's hint of darkvision is blue too.

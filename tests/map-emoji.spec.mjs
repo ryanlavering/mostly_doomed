@@ -1,0 +1,27 @@
+/* MD-109: emoji on the tokens, and the switch back to letters. */
+import { test, expect } from './helpers/app.mjs';
+import { foeEmoji, folkEmoji, numberOf } from '../src/map/emoji.js';
+import { PACK_SRD51 } from '../src/pack-srd51.js';
+import { justMe, openSheet, randomIntoParty, until } from './helpers/table.mjs';
+
+test('@quick MD-109: every monster of the built-in pack has a picture, the odd names the right one, and an unknown one keeps its letters', () => {
+  const all = (PACK_SRD51.content || PACK_SRD51).monsters.map(m => m.name); expect(all.length).toBeGreaterThan(300); expect(all.filter(n => !foeEmoji(n))).toEqual([]);
+  expect(['Goblin 2', 'Hobgoblin', 'Bugbear', 'Bearded Devil', 'Death Dog', 'Giant Wolf Spider', 'Winter Wolf', 'Dragon Turtle', 'Minotaur Skeleton', 'Ogre Zombie', 'Spirit Naga', 'Black Dragon Wyrmling'].map(foeEmoji)).toEqual(['👺', '👹', '👹', '👿', '🐕', '🕷️', '🐺', '🐢', '💀', '🧟', '🐍', '🐲']);
+  expect([foeEmoji('Street Bowler'), foeEmoji('Zzyx')]).toEqual(['', '']); expect([numberOf('Goblin 12'), numberOf('Goblin')]).toEqual(['12', '']);
+  expect(['Half-Elf', 'Mountain Dwarf', 'Tiefling', 'Halfling', 'Human', 'Plasmoid'].map(folkEmoji)).toEqual(['🧝', '🧔', '😈', '🧑‍🦱', '🧑', '']);
+});
+
+test('MD-109: the map shows the pictures, a number tells two alike apart, and Menu > Tokens brings the letters back and keeps it so', async ({ app, page }) => {
+  await page.setViewportSize({ width: 390, height: 780 }); await app.open({ query: 'tablenet=loopback&seed=3' }); await justMe(page); for (let i = 0; i < 3; i++) { await randomIntoParty(page); await until(page, k => Object.keys(window.__pdTable.view().game.cards).length === k, i + 1); }
+  await page.evaluate(async () => { const { loadMapRecord } = await import('/src/map/mappane.js'), { encode } = await import('/src/map/grid.js'), t = window.__pdTable; loadMapRecord(t, { enc: encode({ w: 12, h: 9, cells: Array(108).fill('o') }), unrevealed: [], secret: [], name: 'Zoo' }); t.emit('state'); });
+  await page.waitForFunction(() => window.__pdTable.view().game.map, null, { timeout: 8000 });
+  await page.evaluate(() => { const t = window.__pdTable; window.__said = new Set(); const P = CanvasRenderingContext2D.prototype, was = P.fillText; P.fillText = function (s) { if (this.canvas.dataset.map !== undefined) window.__said.add(String(s)); return was.apply(this, arguments); };
+    Object.values(t.view().game.cards).forEach((c, i) => t.submit('g/place', { key: 'c:' + c.card.cid, x: 1 + i * 2, y: 7 }));
+    ['Goblin 1', 'Goblin 2', 'Skeleton', 'Zombie', 'Giant Spider', 'Wolf', 'Bandit', 'Kobold', 'Gelatinous Cube', 'Ghost', 'Zzyx'].forEach((n, i) => t.submit('g/place', { key: 'm:' + n, x: 1 + i % 5 * 2, y: 1 + Math.floor(i / 5) }));
+    t.submit('g/place', { key: 'm:Ogre', x: 1, y: 4, sz: 2 }); t.submit('g/place', { key: 'm:Young Red Dragon', x: 5, y: 4, sz: 2 }); t.submit('g/place', { key: 'm:Owlbear', x: 9, y: 4, sz: 2 }); t.emit('state'); });
+  const cv = page.locator('#tabledrawer canvas[data-map]'), said = () => page.evaluate(() => [...window.__said]), fresh = () => page.evaluate(() => { window.__said.clear(); window.__pdTable.emit('state'); });
+  await expect(cv).toHaveAttribute('data-faces', 'emoji'); await page.waitForTimeout(500); await fresh(); await page.waitForTimeout(300); const a = await said(); expect(a).toEqual(expect.arrayContaining(['👺', '1', '2', '💀', '🧌', '🐉'])); expect(a.some(x => /^Z/.test(x))).toBe(true);   // nobody knows a Zzyx: its letters
+  await page.screenshot({ path: 'test-results/shots/emoji.png' }); const b = page.locator('#tabledrawer [data-emoji]'); await openSheet(page, 'menu'); await expect(b).toHaveText(/Tokens: emoji/); expect((await b.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  await b.click(); await expect(b).toHaveText(/Tokens: letters/); await expect(cv).toHaveAttribute('data-faces', 'letters'); await fresh(); await page.waitForTimeout(300); expect((await said()).filter(x => /\p{Extended_Pictographic}/u.test(x) && ['👺', '💀', '🧌', '🐉'].includes(x))).toEqual([]);
+  expect(await page.evaluate(() => localStorage.getItem('md.table.emoji'))).toBe('off'); await b.click(); await expect(cv).toHaveAttribute('data-faces', 'emoji');
+});

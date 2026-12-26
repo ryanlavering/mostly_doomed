@@ -35,7 +35,7 @@ test('@quick each place has its own cover: stalagmites in caves, crates in stree
 
 test('@quick walls stand out from the floor and from what nobody has seen, by torch, by darkvision and as remembered too', () => {   // owner, 2026-12-26
   const mix = (c, [o, a]) => c.map((v, i) => v * (1 - a) + rgb(o)[i] * a), light = c => c[0] * .3 + c[1] * .59 + c[2] * .11, gap = (a, b, l) => light(l.reduce(mix, rgb(a))) - light(l.reduce(mix, rgb(b)));
-  for (const [l, least] of [[[], 35], [[['#ffb45a', .2]], 25], [[['#081830', .44], ['#2fd07a', .15]], 15]]) { expect(gap(COLORS.s, COLORS.o, l)).toBeGreaterThan(least); expect(light(l.reduce(mix, rgb(COLORS.s)))).toBeGreaterThan(50); }
+  for (const [l, least] of [[[], 35], [[['#ffb45a', .2]], 25], [[['#182650', .52]], 15]]) { expect(gap(COLORS.s, COLORS.o, l)).toBeGreaterThan(least); expect(light(l.reduce(mix, rgb(COLORS.s)))).toBeGreaterThan(50); }
 });
 
 test('@quick depth is only hinted at: one thin line at the far edge of water and at the foot of a wall; the same square always looks the same', () => {
@@ -58,7 +58,7 @@ test('the board shows them; whoever is in cover stands behind it', async ({ app,
   const px = (p, i, j, ax, ay) => p.evaluate(([i, j, ax, ay]) => { const c = document.querySelector('#tabledrawer canvas[data-map]'), C = c.width / +c.dataset.w; return '#' + [...c.getContext('2d').getImageData(Math.floor((i + ax) * C), Math.floor((j + ay) * C), 1, 1).data].slice(0, 3).map(v => v.toString(16).padStart(2, '0')).join(''); }, [i, j, ax, ay]);
   expect(blue(await px(b, 7, 2, .5, .75))).toBe(false); expect(blue(await px(b, 3, 3, .5, .02))).toBe(true);
   /* MD-104: somebody in cover stands behind it, with the bar on top */
-  await b.evaluate(() => { const P = CanvasRenderingContext2D.prototype, was = P.fillText; window.__letters = {}; P.fillText = function (w, x, y) { const c = this.canvas, C = c.width / +c.dataset.w; if (c.dataset.map !== undefined && /^[A-Z]{1,2}$/i.test(w) && this.textBaseline === 'middle') window.__letters[Math.floor(x / C) + ',' + Math.floor(y / C)] = [x / C % 1, y / C % 1].map(n => +n.toFixed(2)); return was.apply(this, arguments); }; });
+  await b.evaluate(() => { localStorage.setItem('md.table.emoji', 'off'); const P = CanvasRenderingContext2D.prototype, was = P.fillText; window.__letters = {}; P.fillText = function (w, x, y) { const c = this.canvas, C = c.width / +c.dataset.w; if (c.dataset.map !== undefined && /^[A-Z]{1,2}$/i.test(w) && this.textBaseline === 'middle') window.__letters[Math.floor(x / C) + ',' + Math.floor(y / C)] = [x / C % 1, y / C % 1].map(n => +n.toFixed(2)); return was.apply(this, arguments); }; });
   const letters = at => b.evaluate(at => window.__letters[at], at);   // owner, 2026-12-26: "Don't raise letters on cover. Let them stay as is."
   const before = [await px(b, 7, 2, .5, .8), await px(b, 8, 4, .5, .7)]; await page.evaluate(() => { const t = window.__pdTable; t.submit('g/place', { key: 'c:thorn', x: 7, y: 2 }); });
   await expect(b.locator('#tabledrawer canvas[data-map]')).toHaveAttribute('data-fronts', '7,2'); await b.waitForTimeout(500); expect(await letters('7,2')).toEqual([.5, .5]); expect(await px(b, 7, 2, .5, .8)).toBe(before[0]); expect(await px(b, 7, 2, .5, .3)).not.toBe(await px(b, 8, 2, .5, .3));
