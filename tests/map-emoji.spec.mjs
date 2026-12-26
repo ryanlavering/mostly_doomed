@@ -1,6 +1,6 @@
 /* MD-109: emoji on the tokens, and the switch back to letters. */
 import { test, expect } from './helpers/app.mjs';
-import { foeEmoji, folkEmoji, numberOf } from '../src/map/emoji.js';
+import { foeEmoji, facesFor, partyFaces, numberOf } from '../src/map/emoji.js';
 import { PACK_SRD51 } from '../src/pack-srd51.js';
 import { justMe, openSheet, randomIntoParty, until } from './helpers/table.mjs';
 
@@ -8,7 +8,10 @@ test('@quick MD-109: every monster of the built-in pack has a picture, the odd n
   const all = (PACK_SRD51.content || PACK_SRD51).monsters.map(m => m.name); expect(all.length).toBeGreaterThan(300); expect(all.filter(n => !foeEmoji(n))).toEqual([]);
   expect(['Goblin 2', 'Hobgoblin', 'Bugbear', 'Bearded Devil', 'Death Dog', 'Giant Wolf Spider', 'Winter Wolf', 'Dragon Turtle', 'Minotaur Skeleton', 'Ogre Zombie', 'Spirit Naga', 'Black Dragon Wyrmling'].map(foeEmoji)).toEqual(['👺', '👹', '👹', '👿', '🐕', '🕷️', '🐺', '🐢', '💀', '🧟', '🐍', '🐲']);
   expect([foeEmoji('Street Bowler'), foeEmoji('Zzyx')]).toEqual(['', '']); expect([numberOf('Goblin 12'), numberOf('Goblin')]).toEqual(['12', '']);
-  expect(['Half-Elf', 'Mountain Dwarf', 'Tiefling', 'Halfling', 'Human', 'Plasmoid'].map(folkEmoji)).toEqual(['🧝', '🧔', '😈', '🧑‍🦱', '🧑', '']);
+});
+test('@quick MD-109: a character gets the face closest to its species and class, and no two in a party the same while there is a choice', () => {
+  const f = (species, cls) => facesFor({ species, cls })[0]; expect([f('High Elf', 'Wizard'), f('Mountain Dwarf', 'Fighter'), f('Hill Dwarf', 'Wizard'), f('Human', 'Wizard'), f('Halfling', 'Rogue'), f('Half-Elf', 'Ranger'), f('Half-Elf', 'Bard'), f('Tiefling', 'Warlock'), f('Half-Orc', 'Barbarian'), f('Human', 'Tinker'), f()]).toEqual(['🧝', '🧔', '🧙', '🧙', '🥷', '🧝', '🧑‍🎤', '😈', '👹', '🧑', '🧑']);
+  const p = ['Wood Elf Ranger', 'High Elf Wizard', 'Human Wizard', 'Human Wizard'].map((s, i) => ({ cid: 'c' + i, species: s.replace(/ \w+$/, ''), cls: s.split(' ').at(-1) })), got = partyFaces(p); expect(Object.values(got)).toEqual(['🧝', '🧙', '🧑', '🧑‍🦱']); expect(partyFaces(p)).toEqual(got);
 });
 
 test('MD-109: the map shows the pictures, a number tells two alike apart, and Menu > Tokens brings the letters back and keeps it so', async ({ app, page }) => {

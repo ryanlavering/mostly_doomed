@@ -21,13 +21,20 @@ const FOES = [
   ['🧙‍♀️', '\\bhag\\b|witch'], ['👹', '\\boni\\b|orc\\b|hobgoblin|giant$|cyclops'], ['👺', 'goblin|grimlock'], ['🧝', 'drow|\\belf|elves'], ['🧔', 'duergar|dwarf|berserker|tribal|barbarian'], ['🧑‍🦳', 'gnome'],
   ['🧙', '(?:\\b|arch)mage\\b|wizard|sorcerer|warlock|druid'], ['🥷', 'assassin|spy|bandit|thief|rogue|thug|scout'], ['🤺', 'gladiator|knight|veteran|captain|duelist'], ['💂', 'guard|soldier'], ['🤴', 'noble|\\bking|queen|prince'], ['🛐', 'priest|acolyte|cult'], ['🧑‍🌾', 'commoner|villager|peasant'],
 ].map(([e, w]) => [e, new RegExp(w, 'i')]);
-/* who a character is; the class is on its badge */
-const FOLK = [['🧝', /\belf|drow/i], ['🧔', /dwarf/i], ['🐲', /dragonborn/i], ['😈', /tiefling/i], ['👹', /orc/i], ['🧑‍🦳', /gnome/i], ['🧑‍🦱', /halfling/i], ['🧑', /human/i]];
+/* who a character is: the people that look like nobody else by their species, the others by what they do (owner, 2026-12-26). The class is on the badge as well. */
+const FOLK = [['🧝', /^(?!half).*\belf|drow/i], ['🧔', /dwarf|duergar/i], ['🐲', /dragonborn|kobold/i], ['😈', /tiefling/i], ['👹', /orc\b/i], ['👺', /goblin/i]];
+const TRADE = { artificer: '🧑‍🔧', barbarian: '🧔', bard: '🧑‍🎤', cleric: '🧑‍⚕️', druid: '🧑‍🌾', fighter: '💂', monk: '🧘', paladin: '🤺', ranger: '🤠', rogue: '🥷', sorcerer: '🦸', warlock: '🦹', wizard: '🧙' }, ANYONE = ['🧑', '🧑‍🦱', '🧑‍🦰', '🧑‍🦳', '🧑‍🦲'];
 const pick = (list, name) => { const f = list.find(([, re]) => re.test(name)); return f ? f[0] : ''; };
 const seen = new Map();
 /** "Goblin 2" -> 👺 */
 export function foeEmoji(name) { const n = String(name || '').replace(/\s+\d+$/, '').replace(/--/g, '-'); if (!seen.has(n)) { if (seen.size > 500) seen.clear(); seen.set(n, pick(FOES, n)); } return seen.get(n); }
-export const folkEmoji = species => pick(FOLK, String(species || ''));
+/** The faces that suit a character, the closest first. */
+export function facesFor({ species = '', cls = '' } = {}) {
+  const c = String(cls).trim().toLowerCase(), sp = String(species), folk = pick(FOLK, sp), trade = Object.hasOwn(TRADE, c) ? TRADE[c] : '', first = /half-elf/i.test(sp) && ['ranger', 'druid'].includes(c) ? ['🧝', trade] : /dwarf/i.test(sp) && c === 'wizard' ? [trade, folk] : [folk, trade, /half-elf/i.test(sp) ? '🧝' : ''];
+  return [...new Set([...first, ...ANYONE])].filter(Boolean);
+}
+/** {cid: face} for everybody at the table, in the order they came: a second elf gets the next best face, so that no two look the same while there is a choice. */
+export function partyFaces(cards) { const used = new Set(), out = {}; for (const c of cards) { const l = facesFor(c), f = l.find(e => !used.has(e)) || l[0]; used.add(f); out[c.cid] = f; } return out; }
 /** What tells two of the same picture apart: the number of a monster, nothing for the only one. */
 export const numberOf = name => (/\s(\d+)$/.exec(String(name || '')) || [])[1] || '';
 
@@ -39,8 +46,8 @@ export function draws(e) {
   can.set(e, ok); return ok;
 }
 /** The picture for a token, or '' for letters. `beast`: the form a druid is in. */
-export function emojiFor(key, name, species = '', beast = '') {
-  if (!emojiOn()) return ''; const e = beast ? foeEmoji(beast) : key[0] === 'c' ? folkEmoji(species) || '🧑' : foeEmoji(name) || (key[0] === 'n' ? '🧑' : ''); return e && draws(e) ? e : '';
+export function emojiFor(key, name, face = '', beast = '') {
+  if (!emojiOn()) return ''; const e = beast ? foeEmoji(beast) : key[0] === 'c' ? face || '🧑' : foeEmoji(name) || (key[0] === 'n' ? '🧑' : ''); return e && draws(e) ? e : '';
 }
 /** A foe's picture lies on a pale disc: spiders, bats and rats are dark. */
 export const FOE_DISC = '#d3cbb8';

@@ -43,7 +43,7 @@ import { tokenBar } from '../table/hppane.js';
 import * as mo from './motion.js';
 import { badgeFor, drawBadge, roundBadge } from './classbadge.js';
 import { noteUnder } from './motiondraw.js';
-import { emojiFor, drawEmoji, drawTag, numberOf, emojiOn, FOE_DISC } from './emoji.js';
+import { emojiFor, drawEmoji, drawTag, numberOf, emojiOn, partyFaces, FOE_DISC } from './emoji.js';
 import { unveiling } from './unveil.js';
 import { describeCell } from './describe.js';
 import { attachInspect, describing, setDescribing } from './inspect.js';
@@ -681,7 +681,7 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = null })
     if (!E && g.orders && g.orders.go) { const o = g.orders.go; if (o.k === 'way' && o.x !== undefined) drawWay(x, { ...o, name: 'This way' }, o.dir, C, cv.width, cv.height); else if (o.k === 'pin') drawPin(x, o, C); }   // MD-59
     const HD = haloData(), bars = [], moving = [];   // PD-455: a token is drawn where it has got to, not where the state already has it
     /* MD-104: cover stands in front of whoever is in it (of a big one, before its feet); what tells about the token comes on top of both */
-    const face = key => { const c = key[0] === 'c' && Object.values(g.cards).find(q => q.card.cid === key.slice(2)); return emojiFor(key, keyName(g, key), c ? c.card.species : '', (((g.boons || {})[key] || {}).form || {}).name); };   // MD-109
+    const faces = emojiOn() ? partyFaces(Object.values(g.cards).map(c => c.card)) : {}, face = key => emojiFor(key, keyName(g, key), faces[key.slice(2)], (((g.boons || {})[key] || {}).form || {}).name);   // MD-109
     cv.dataset.faces = emojiOn() ? 'emoji' : 'letters';
     const over = [], fronts = new Map(), crowd = mo.withStruck(tokens, g.map, g.pos, g.bodies, g);
     for (const [key, p] of crowd) if (L[tokenLayer(key)]) { const at = mo.look(key, p), low = Math.floor(at.y + p.sz - .5); for (let i = Math.floor(at.x + .2); i <= Math.floor(at.x + p.sz - .2); i++) { const k = shownAt(i, low), c = i + ',' + low; if (k !== 'h' && k !== 't') continue; if (!fronts.has(c)) fronts.set(c, [liftCover(cv, k, i, low, C, kit), i * C, low * C]); } }
