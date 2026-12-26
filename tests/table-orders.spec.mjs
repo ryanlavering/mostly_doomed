@@ -52,7 +52,7 @@ async function hall(app, page, w = 390, mode = 'auto') {
   await page.setViewportSize({ width: w, height: 700 }); await app.open({ query: 'tablenet=loopback&seed=11' }); await justMe(page); await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
   for (let i = 0; i < 3; i++) { await randomIntoParty(page); await until(page, k => Object.keys(window.__pdTable.view().game.cards).length === k, i + 1); }
   await page.evaluate(() => { const t = window.__pdTable; t.submit('g/mode', { pace: 'faster' }); t.submit('g/allowset', { heed: 'all', feats: 'off' }); });
-  await openSheet(page, 'settings'); await page.locator('#tabledrawer [data-sheet="settings"] select[aria-label="Who decides"]').selectOption(mode); await closeSheet(page);
+  await openSheet(page, 'settings'); await page.locator('#tabledrawer [data-sheet="settings"] select[aria-label="DM decisions"]').selectOption(mode); await closeSheet(page);
   await page.evaluate(async () => { const { loadMapRecord } = await import('/src/map/mappane.js'), { encode } = await import('/src/map/grid.js'), t = window.__pdTable;
     loadMapRecord(t, { enc: encode({ w: 20, h: 16, cells: Array(320).fill('o') }), unrevealed: [], secret: [], name: 'Old hall', entries: [{ x: 1, y: 8, name: 'In' }, { x: 18, y: 8, name: 'Out' }, { x: 9, y: 0, name: 'Up north' }] }); t.emit('state'); });
   await until(page, () => !!window.__pdTable.view().game.map);

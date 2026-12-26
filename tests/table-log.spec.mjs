@@ -113,7 +113,7 @@ for (const [w, h] of [[390, 700], [320, 640], [1280, 800]])
     await justMe(page);
     const card = page.locator('#tabledrawer [data-key="sceneroll"]');
     for (let i = 0; i < 2; i++) { await randomIntoParty(page); await expect.poll(() => page.evaluate(() => Object.keys(window.__pdTable.view().game.cards).length)).toBe(i + 1); }
-    await page.locator('#tabledrawer [data-now]').getByRole('button', { name: 'Roll the scene' }).click(); await expect(card).toBeVisible(); await card.locator('select[aria-label="Who decides"]').selectOption('auto');   // PD-466: the bots play on their own
+    await page.locator('#tabledrawer [data-now]').getByRole('button', { name: 'Roll the scene' }).click(); await expect(card).toBeVisible(); await card.locator('select[aria-label="DM decisions"]').selectOption('auto');   // PD-466: the bots play on their own
    
     for (const [id, v] of Object.entries({ place: 1, layout: 4, time: 2, weather: 1, trouble: 2, prize: 1 })) await card.locator(`[data-scenerow="${id}"] select`).selectOption(String(v));
     await page.evaluate(() => window.__pdTable.submit('g/allowset', { feats: 'off' }));   // a thing coming into view at its own time would be the newest line
@@ -156,7 +156,7 @@ test('watching bots fight fills the log with hits, and the DM alone reads armour
   const card = page.locator('#tabledrawer [data-key="sceneroll"]');
   for (let i = 0; i < 3; i++) { await randomIntoParty(page); await expect.poll(() => page.evaluate(() => Object.keys(window.__pdTable.view().game.cards).length)).toBe(i + 1); }
   await page.evaluate(() => window.__pdTable.submit('g/mode', { pace: 'faster' }));
-  await page.locator('#tabledrawer [data-now]').getByRole('button', { name: 'Roll the scene' }).click(); await expect(card).toBeVisible(); await card.locator('select[aria-label="Who decides"]').selectOption('auto');   // PD-466: the bots play on their own
+  await page.locator('#tabledrawer [data-now]').getByRole('button', { name: 'Roll the scene' }).click(); await expect(card).toBeVisible(); await card.locator('select[aria-label="DM decisions"]').selectOption('auto');   // PD-466: the bots play on their own
    
   for (const [id, v] of Object.entries({ place: 1, layout: 4, time: 2, weather: 1, trouble: 2, prize: 1 })) await card.locator(`[data-scenerow="${id}"] select`).selectOption(String(v));
   await card.locator('[data-begin]').click();

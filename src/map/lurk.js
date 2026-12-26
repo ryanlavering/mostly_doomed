@@ -22,7 +22,7 @@ export const inEarshot = (m, from, to, secret = new Set()) => soundTo(m, from, t
 export const notices = (m, mon, people, passive = 10, secret) => people.filter(p => (p.stealth === undefined || passive >= p.stealth) && inEarshot(m, mon, p, secret));
 
 /** Every square it can walk to, cheapest first (Dijkstra): {x, y, ft, prev}. */
-function flood(m, mover, others, max) {
+export function flood(m, mover, others, max) {
   const best = new Map([[at(mover.x, mover.y), 0]]), open = [{ x: mover.x, y: mover.y, ft: 0, prev: null }], out = [];
   while (open.length) {
     let b = 0; for (let i = 1; i < open.length; i++) if (open[i].ft < open[b].ft) b = i;
@@ -34,7 +34,7 @@ function flood(m, mover, others, max) {
   }
   return out;
 }
-const free = (c, sz, others) => !others.some(o => overlaps(c.x, c.y, sz, o));
+export const free = (c, sz, others) => !others.some(o => overlaps(c.x, c.y, sz, o));
 const beside = (c, sz, p) => overlaps(c.x - 1, c.y - 1, sz + 2, p);
 /** A walk toward the nearest of `people`, at most `speed` ft. It stops at a closed door, and at the first square where `inSight(x, y, sz)` says the party sees it.
     Returns {x, y, ft, seen} (where it ends up), or null when it stays. */

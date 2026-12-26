@@ -38,7 +38,7 @@ const fight = async (page, cids, goblin = { x: 8, y: 3 }) => {
   await sub(page, 'g/place', { key: 'm:Goblin', ...goblin }); await sub(page, 'g/enc', {});
 };
 const moved = async (page, was) => expect.poll(() => still(page), { timeout: 20000 }).not.toBe(was);
-const choose = async (page, value) => { await openSheet(page, 'settings'); await page.locator('#tabledrawer [data-sheet="settings"] select[aria-label="Who decides"]').selectOption(value); await closeSheet(page); };
+const choose = async (page, value) => { await openSheet(page, 'settings'); await page.locator('#tabledrawer [data-sheet="settings"] select[aria-label="DM decisions"]').selectOption(value); await closeSheet(page); };
 
 test('foes come into view: play waits, Fight on goes on; a fall and the end of the fight wait too', async ({ app, page }) => {
   test.setTimeout(150000); const cids = await solo(app, page, { n: 2 }); await fight(page, cids);
@@ -163,8 +163,8 @@ test('a table with another person at it asks nothing', async ({ app, page, conte
   test.setTimeout(90000); const { twoPlayers } = await import('./helpers/table.mjs'); const b = await twoPlayers(app, page, context); await createMap(page);
   await sub(page, 'g/place', { key: 'm:Goblin', x: 3, y: 3 }); await sub(page, 'g/enc', {}); await page.waitForTimeout(2500);
   await expect(page.locator('[data-decide]')).toHaveCount(0); await expect(b.locator('[data-decide]')).toHaveCount(0);
-  await openSheet(page, 'settings'); await expect(page.locator('#tabledrawer [data-sheet="settings"] select[aria-label="Who decides"] option')).toHaveText(['Manual', 'The game']);   // MD-35
-  await openSheet(b, 'settings'); await expect(b.locator('select[aria-label="Who decides"]')).toHaveCount(0);
+  await openSheet(page, 'settings'); await expect(page.locator('#tabledrawer [data-sheet="settings"] select[aria-label="DM decisions"] option')).toHaveText(['Manual', 'The game']);   // MD-35
+  await openSheet(b, 'settings'); await expect(b.locator('select[aria-label="DM decisions"]')).toHaveCount(0);
 });
 
 // Big moments on a rolled scene: every question is answered with its first button, and the adventure still comes to an end.
@@ -172,7 +172,7 @@ test('a rolled scene with its questions answered runs to an end', async ({ app, 
   test.setTimeout(280000); await solo(app, page, { n: 4 }); await page.evaluate(() => window.__pdTable.submit('g/mode', { pace: 'ludicrous' }));   // a warehouse with several fights outlasted the test at Normal
   await page.locator('#tabledrawer [data-now]').getByRole('button', { name: 'Roll the scene' }).click(); const card = page.locator('#tabledrawer [data-key="sceneroll"]');
   for (const [id, n] of Object.entries({ place: 1, layout: 4, time: 2, weather: 1, trouble: 2, prize: 1 })) await card.locator(`[data-scenerow="${id}"] select`).selectOption(String(n));
-  await expect(card.locator('select[aria-label="Who decides"]')).toHaveValue('big'); await shot(page, 'pd466-scene-390x700'); await card.locator('[data-begin]').click();
+  await expect(card.locator('select[aria-label="DM decisions"]')).toHaveValue('big'); await shot(page, 'pd466-scene-390x700'); await card.locator('[data-begin]').click();
   const seen = [];
   await expect(async () => {
     // a long chase (a last hero running from a swarm) would outlast the test: after round 6 what is left flees
@@ -189,14 +189,14 @@ test('a rolled scene with its questions answered runs to an end', async ({ app, 
   expect(seen.length).toBeGreaterThan(0);
 });
 
-for (const [w, h] of [[320, 640], [1280, 800]]) test(`${w}x${h}: the question fits, and Who decides is in Settings`, async ({ app, page }) => {
+for (const [w, h] of [[320, 640], [1280, 800]]) test(`${w}x${h}: the question fits, and DM decisions is in Settings`, async ({ app, page }) => {
   test.setTimeout(90000); const cids = await solo(app, page, { w, h, n: 4 }); await fight(page, cids);
   await expect(ask(page, 'foe')).toBeVisible(); await expect(ask(page, 'foe').getByRole('button')).toHaveCount(2); await shot(page, `pd466-foes-${w}x${h}`); expect(await sideways(page)).toBeLessThanOrEqual(1);
   for (const b of await ask(page, 'foe').getByRole('button').all()) { await expect(b).toBeInViewport({ ratio: 1 }); expect((await b.boundingBox()).height).toBeGreaterThanOrEqual(40); }
   await press(page, 'foe', 'Fight on'); await page.waitForTimeout(1500); await sub(page, 'g/down', { key: 'm:Goblin' }); await expect(ask(page, 'fight')).toBeVisible({ timeout: 20000 }); await shot(page, `pd466-over-${w}x${h}`); expect(await sideways(page)).toBeLessThanOrEqual(1);
-  await openSheet(page, 'settings'); await expect(page.locator('#tabledrawer [data-sheet="settings"] select[aria-label="Who decides"]')).toHaveValue('big'); await shot(page, `pd466-settings-${w}x${h}`); expect(await sideways(page)).toBeLessThanOrEqual(1);
+  await openSheet(page, 'settings'); await expect(page.locator('#tabledrawer [data-sheet="settings"] select[aria-label="DM decisions"]')).toHaveValue('big'); await shot(page, `pd466-settings-${w}x${h}`); expect(await sideways(page)).toBeLessThanOrEqual(1);
 });
 test('a new Just me game starts in Full auto; the choices go from Manual to Full auto', async ({ app, page }) => {
   await page.setViewportSize({ width: 390, height: 700 }); await app.open({ query: 'tablenet=loopback&seed=11' }); await openTable(page); await justMe(page); await page.waitForFunction(() => window.__pdTable.view().ready); await openSheet(page, 'settings');
-  const s = page.locator('#tabledrawer [data-sheet="settings"] select[aria-label="Who decides"]'); await expect(s).toHaveValue('auto'); expect(await s.locator('option').allTextContents()).toEqual(['Manual', 'Every turn', 'Big moments', 'Full auto']);
+  const s = page.locator('#tabledrawer [data-sheet="settings"] select[aria-label="DM decisions"]'); await expect(s).toHaveValue('auto'); expect(await s.locator('option').allTextContents()).toEqual(['Manual', 'Every turn', 'Big moments', 'Full auto']);
 });

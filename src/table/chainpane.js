@@ -58,7 +58,7 @@ export function chainSheet({ t, g, $ }) {
   };
   return [
     by && open ? $('div', { class: 'row chainhead' }, applyingAll(t) ? btn($, 'Stop', () => stopAll(t)) : btn($, 'Apply all', () => applyAll(t), { class: 'small primary' }), who ? $('span', { role: 'status' }, `Waiting for ${who}.`) : null) : null,
-    by ? null : $('p', { class: 'muted' }, 'The game does these by itself. To do them yourself, choose Manual under Who decides.'),
+    by ? null : $('p', { class: 'muted' }, 'The game does these by itself. To do them yourself, choose Manual under “DM decisions”.'),
     $('ul', { class: 'chain' }, ...lines.map(row)),
     $('p', { class: 'muted' }, 'Tap a line to see why.')];
 }

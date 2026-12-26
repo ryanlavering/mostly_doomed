@@ -36,6 +36,11 @@ export function importWorld(t, w) {
 }
 /** The party leaves by the side `dir` without walking there (the scene card): under the open sky a way is made on that edge when the map has none. */
 export function edgeWay(t, dir) { const l = loadLocal(t), list = l && openWay(l, l.entries, dir); if (list && list.length !== cleanEntries(l.entries).length) setEntries(t, list); }
+/** MD-93 (owner, 2026-12-25): a way that leads to a place the party has been to is known by its name, so the way back always is. The mark is kept with the ways of the map on this device; publishMap sends it. */
+export function nameKnown(t) {
+  const l = loadLocal(t), w = l && loadWorld(t), n = l && hereIn(w, l); if (!n) return false; const list = cleanEntries(l.entries), next = list.map(({ known: _k, ...e }) => past(w, n.id, wayDir(l, e)).node ? { ...e, known: true } : e);
+  if (JSON.stringify(list) === JSON.stringify(next)) return false; setEntries(t, next); return true;
+}
 export const clearWorld = t => { try { localStorage.removeItem(KEY(t)); } catch {} };
 const sideList = l => JSON.stringify(l.map(e => [e.x, e.y, e.dir]).sort());
 /** The place the party is in: the one whose map this device holds. null for a map that came from elsewhere (built by hand, a rewind to an older table). */

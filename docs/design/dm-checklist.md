@@ -70,7 +70,7 @@ Decided 2026-12-23, after reading the code. The aim is the list, live, for one c
 - The device that holds the sheet applies the result (`charOps.setConcentration(id, '')` on a failure) and tells the log: "Tamsin keeps concentration (14)", "Tamsin loses Bless (6)".
 - Bots roll at once. A person gets a question with *Roll*, like any other save. Someone at 0 HP makes no save: the sheet has already ended the spell.
 
-**Manual** is a fourth choice in "Who decides" (decide.js): `manual: 'Manual'`. It is a setting of the DM's device like the other three. At a table with other people the box is shown to the DM with two choices only: *The game* and *Manual*.
+**Manual** is a fourth choice in "DM decisions" (decide.js): `manual: 'Manual'`. It is a setting of the DM's device like the other three. At a table with other people the box is shown to the DM with two choices only: *The game* and *Manual*.
 
 **`src/table/chain.js`**, pure: `chainOf(g, extra)` gives the lines in order. `extra` is what only the DM's device knows: HP, deaths not yet laid, XP. Lines and where they come from:
 

@@ -1,6 +1,6 @@
 /* MD-30: the world map. Everybody can open it (a button on the map, the menu); it draws g.world and nothing else, with the place the party is in as the map on the table shows it now.
    One root element for as long as the page lives: a redraw of the table never moves it under a finger. */
-import { loadWorld, hereIn } from './journey.js';
+import { loadWorld, hereIn, nameKnown } from './journey.js';
 import { loadLocal, COLORS } from '../map/mappane.js';
 import { publicPlace, stepFrom } from '../map/world.js';
 import { DIR_WORDS, OPPOSITE } from '../map/entries.js';
@@ -17,6 +17,7 @@ export function tickWorld(t, g) {
   if (!n) { if (pub && pub.here) t.submit('g/world', { w: w.key, here: '' }); return; }
   if (n.w !== g.map.w || n.h !== g.map.h) return;   // the map on the table is still the last one
   told = { t, map: g.map, world: g.world };   // from here on only a change of the map or the world is news
+  nameKnown(t);   // MD-93
   const p = publicPlace(n, g.map), was = pub && pub.places[n.id];
   if (pub && pub.here === n.id && was && was.name === p.name && JSON.stringify(was.ways) === JSON.stringify(p.ways)) return;
   t.submit('g/world', { w: w.key, here: n.id, place: p });

@@ -96,7 +96,7 @@ test('@quick a rewind brings back the vote and who carries whom', async () => {
 async function hall(app, page, mode, w = 390) {
   await page.setViewportSize({ width: w, height: 700 }); await app.open({ query: 'tablenet=loopback&seed=11' }); await justMe(page); await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 });
   for (let i = 0; i < 4; i++) { await randomIntoParty(page); await until(page, k => Object.keys(window.__pdTable.view().game.cards).length === k, i + 1); }
-  await page.evaluate(() => window.__pdTable.submit('g/mode', { pace: 'faster' })); await openSheet(page, 'settings'); await page.locator('#tabledrawer [data-sheet="settings"] select[aria-label="Who decides"]').selectOption(mode); await closeSheet(page);
+  await page.evaluate(() => window.__pdTable.submit('g/mode', { pace: 'faster' })); await openSheet(page, 'settings'); await page.locator('#tabledrawer [data-sheet="settings"] select[aria-label="DM decisions"]').selectOption(mode); await closeSheet(page);
   await page.evaluate(async () => { const { loadMapRecord } = await import('/src/map/mappane.js'), { encode } = await import('/src/map/grid.js'), t = window.__pdTable;
     loadMapRecord(t, { enc: encode({ w: 24, h: 6, cells: Array(144).fill('o') }), unrevealed: [], secret: [], name: 'Old hall', entries: [{ x: 1, y: 2, name: 'In' }, { x: 22, y: 2, name: 'Out' }] }); t.emit('state'); });
   await until(page, () => !!window.__pdTable.view().game.map);

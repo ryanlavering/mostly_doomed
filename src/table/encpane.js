@@ -104,12 +104,13 @@ export function populate(t, g, pd, rng = Math.random, scene = null, moved = fals
   const spots = laid ? laid.spots : place(map, picks.map(m => ({ sz: SIZE[m.size] || 1 })), start, rng, { taken, together: true }), counts = {}, rows = [], hidden = [];
   recent.push(...new Set(picks.map(m => m.name))); recent.splice(0, Math.max(0, recent.length - 6));
   const inUse = namesInUse(g, pd.bag.init && pd.bag.init.rows);   // a Goblin 1 the DM placed by hand keeps its name to itself
-  picks.forEach((m, i) => { if (!spots[i]) return; counts[m.name] = (counts[m.name] || 0) + 1; const name = nextName(m.name, [...inUse, ...rows.map(r => r.name)]); hidden.push({ key: 'm:' + name, x: spots[i].x, y: spots[i].y, sz: SIZE[m.size] || 1 }); rows.push({ name, total: 0, kind: 'npc', ac: m.ac, hp: { cur: m.hp, max: m.hp } }); });
+  picks.forEach((m, i) => { if (!spots[i]) return; counts[m.name] = (counts[m.name] || 0) + 1; const name = nextName(m.name, [...inUse, ...rows.map(r => r.name)]); hidden.push({ key: 'm:' + name, x: spots[i].x, y: spots[i].y, sz: SIZE[m.size] || 1, i }); rows.push({ name, total: 0, kind: 'npc', ac: m.ac, hp: { cur: m.hp, max: m.hp } }); });
   const init = pd.bag.init || (pd.bag.init = { round: 1, turn: 0, rows: [] }); init.rows = [...(init.rows || []), ...rows]; try { pd.save(); } catch {}
   const used = Object.values(g.pos).concat(spots.filter(Boolean)), r = laid ? laid.reward : rewardSpot(map, start, used), rich = { levels: lv, tough: toughNow(), ...(boss.length ? { more: true } : {}) }, what = laid ? prizeOf(entryFor('prize', scene).id, rich) : anyPrize(rich, rng), loot = [];
   if (r) loot.push({ id: 'reward', x: r.x, y: r.y, kind: 'loot', label: what });
   const cap = laid ? laid.npc : rng() < 0.5 ? place(map, [{}], start, rng, { taken: used.concat(r ? [r] : []), minFar: 4 })[0] : null;   // sometimes a captive lies unconscious somewhere along the way
   const strongest = () => { const b = picks.map((m, i) => ({ m, i })).filter(o => spots[o.i]).sort((a, c) => xpOf(c.m.cr) - xpOf(a.m.cr))[0], n = picks.slice(0, b.i).filter((_, i) => spots[i]).length; return hidden[n].key; };
+  const by = [r, cap].filter(Boolean); for (const h of hidden) { if (laid ? laid.posts[h.i] : by.some(q => Math.max(Math.abs(q.x - h.x), Math.abs(q.y - h.y)) <= 3)) h.post = true; delete h.i; }   // MD-89: a guard stays by what it guards; the others mill about
   const people = {};
   if (cap) { const who = person(rng, { place: scene ? entryFor('place', scene).id : '', name: pd.newName ? pd.newName(rng, Object.values(g.cards).map(c => c.card.name)) : undefined }), { fights } = who, as = laid && laid.npc.hurt ? FOUND_AS[1 + Math.floor(rng() * 2)] : FOUND_AS[Math.floor(rng() * FOUND_AS.length)], max = statsOf({ fights }).hp, cur = as[2](max); loot.push({ id: 'captive', x: cap.x, y: cap.y, kind: 'npc', label: `${who.name} (${as[1]} captive)`, about: who.about, awake: cur > 0, fights, hp: { cur, max } }); people.captive = secretOf(who); }
   if (moved) { const had = [...(loadLocal(t).loot || []), ...(g.loot || [])].some(l => l.id === 'reward'); hideInScene(t, { monsters: hidden, loot: r && !had ? [{ id: 'reward', x: r.x, y: r.y, kind: 'loot', label: prizeOf(entryFor('prize', scene).id, { ...rich, less: true }), moved: true }] : [] }); setSight(true); return ''; }
@@ -149,6 +150,7 @@ export function enterMap(t, g, rec, scene = null, who = null, back = null) {   /
   const way = (rec.entries || [])[0], from = way ? [way.x, way.y] : rec.start;
   let spots = real && from ? startSpots(real, party, from, back ? Object.values(rec.staged || {}) : []) : []; if (spots.length < party.length) spots = real ? entrySpots(real, party) : [];
   if (back) { if (spots.length) lightAt(t, spots); const I = host() && host().bag; if (I && back.rows.length) { const init = I.init || (I.init = { round: 1, turn: 0, rows: [] }); init.rows = [...(init.rows || []), ...back.rows.filter(r => !(init.rows || []).some(x => x.name === r.name))]; try { host().save(); } catch {} } }
+  else if (scene && spots.length) { setSight(true); enterDark(t, spots); }   // MD-91: a rolled scene is always played by sight. It was switched on only once the scene was laid out, so the first map of a new game went out whole
   else if (sightOn() && spots.length) enterDark(t, spots);   // sight is on: the players get only what the party sees from the way in
   state.entering = { party, label: String(rec.name || '').slice(0, 40), spots, scene, back }; return true;
 }

@@ -28,6 +28,7 @@ export const HOUSE = {
   peek: {name: 'Whoever hides and steps into view', opts: {once: 'is seen at once', turn: 'stays unseen until the turn ends'}},
   flank: {name: 'Flanking: two on opposite sides of a foe', opts: {off: 'gives nothing', adv: 'gives advantage in melee'}},   // an optional rule of 5e, for both sides alike
   mdice: {name: 'What monsters roll to hit', opts: {show: 'shows on the map', hide: 'only I know'}},
+  mill: {name: 'Monsters nobody sees, while the party explores', opts: {on: 'wander about, unless they guard something', off: 'stay where they are'}},   // MD-89
   feats: {name: 'Things to look over in a room', opts: {on: 'chests, graves, wells and the like, and people to talk to', off: 'none'}},   // MD-24
   dead: {name: 'When some of the party died (Just me games)', opts: {both: 'a point brings one back, or somebody new may come', points: 'a point brings one back', new: 'somebody new may come', none: 'they are gone'}},   // MD-51
   flee: {name: 'When half the party is down in a fight', opts: {vote: 'the others vote: stand or flee', off: 'nobody asks'}},   // MD-53

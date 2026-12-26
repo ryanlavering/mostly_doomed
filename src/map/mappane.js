@@ -16,6 +16,7 @@ import { makeMap, setKind, kindAt, encode, decode, seen, blocks } from './grid.j
 import { seenByAll, outOfSight } from './los.js';
 import { moodPart, seesOn, tintsOf } from './scenetables.js';
 import { notices, inEarshot, approach, dueRound } from './lurk.js';
+import { countMoves, millRound } from './mill.js';   // MD-89
 import { haloConds, colorMap, arcs } from './halo.js';
 import { findPath, doorInWay, stands, overlaps, fits } from './path.js';
 import { provokes } from './oa.js';
@@ -62,11 +63,11 @@ import { entryPart, MAX_ENTRIES, wayDir } from './entries.js';
 import { featPart, plainFeat, FEATS_MAX } from './features.js';
 import { peoplePart, tells, person } from './people.js';
 import { openFeats, featsOn, lookFinds, capFirst } from '../table/feats.js';
-import { drawWay, drawPin, drawAim } from './waymark.js';
+import { drawWay, drawExit, drawPin, drawAim } from './waymark.js';
 import { listeners } from '../table/orders.js';
 import { deadTag } from '../table/dead.js';
 import { openBodies, atBody } from '../table/bodies.js';
-import { bodyRule } from '../table/allow.js';
+import { bodyRule, houseRule } from '../table/allow.js';
 import { keyOf } from '../table/owners.js';
 import { inHand, handKey, handEntry } from '../table/hand.js';
 /** PD-469: where a monster fell. */
@@ -239,7 +240,7 @@ export function autoReveal(t, g) {
 /** PD-342 E2: the DM hides things in the scene (monsters as staged tokens, rewards and captives as hidden loot); they join the board when their cell is revealed. */
 export function hideInScene(t, { monsters = [], loot = [], feats = null, people = null }) {   // feats: what stands about, in place of what did; people: what the captives keep to themselves (MD-25)
   if (!st.local) st.local = loadLocal(t); const m = st.local; if (!m) return false;
-  m.staged = { ...(m.staged || {}) }; for (const q of monsters) { m.staged[q.key] = { x: q.x, y: q.y, sz: q.sz || 1, reach: 5, auto: true };   /* auto: Populate scene may reveal it by itself; a token the DM hid by hand never does */ m.hiddenRows = [...new Set([...(m.hiddenRows || []), q.key.slice(2)])]; }
+  m.staged = { ...(m.staged || {}) }; for (const q of monsters) { m.staged[q.key] = { x: q.x, y: q.y, sz: q.sz || 1, reach: 5, auto: true, ...(q.post ? { post: true } : {}) };   /* post: it guards something (MD-89); auto: Populate scene may reveal it by itself; a token the DM hid by hand never does */ m.hiddenRows = [...new Set([...(m.hiddenRows || []), q.key.slice(2)])]; }
   if (feats) m.feats = feats; if (people) m.people = people; m.loot = [...(m.loot || []), ...loot]; saveLocal(t, m); return true;
 }
 /** The enemies leave the place, those nobody has seen too (over.js). */
@@ -366,6 +367,15 @@ export function lurkTick(t, g, { auto = true, rng = Math.random } = {}) {
     m.lurk = { ...m.lurk, rolls: { ...m.lurk.rolls, [key]: { ...r, acted: due } } }; creepOne(t, g, m, key); n++;
   }
   if (n) saveLocal(t, m); return n;
+}
+/** MD-89: from the DM's poll, while the party explores: monsters nobody sees mill about, a round for each round of the party's moves. On this device only; one that walks into view comes onto the board by revealDue. */
+export function millTick(t, g, { rng = Math.random } = {}) {
+  const e = g.enc; if (!e || e.phase !== 'free' || e.defeat || g.halt || !g.map || isEditing(t)) return 0; if (!st.local) st.local = loadLocal(t);
+  const m = st.local, up = Object.entries(g.pos).filter(([k]) => k[0] === 'c' && !isOut(g, k)); if (!m || !up.length) return 0;
+  const c = countMoves(st.mill, scrollKeyOf(m), Object.fromEntries(up.map(([k, p]) => [k, p.x + ',' + p.y]))), ways = st.mill && st.mill.map === c.map ? st.mill.ways : {}; st.mill = { ...c, ways };
+  if (!c.round || houseRule(g, 'mill') === 'off' || !Object.entries(m.staged || {}).some(([k, p]) => k[0] === 'm' && p.auto && !p.post)) return 0;
+  const sees = partySees(m, g), shown = (x, y, sz = 1) => !allDark(g.map, x, y, sz), r = millRound(m, m.staged, ways, { taken: [...Object.values(g.pos), ...captives(g), ...(m.loot || []).filter(l => l.kind === 'npc')], secret: new Set(m.secret || []), inSight: (x, y, sz) => shown(x, y, sz) && (!sees || sees(x, y, sz)), speedOf: key => monsterSpeed(key) || 30, rng });
+  st.mill.ways = r.ways; if (r.n) { m.staged = r.staged; saveLocal(t, m); } return r.n;
 }
 /** Called from the poll: the DM publishes the projection when it changes. */
 export function publishMap(t, g) {
@@ -544,6 +554,7 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = null })
   syncRoom(t);
   st.onWithheld = onChange;
   if (isDM && playerViewOn(t) && view.game.map && !editOf(t)) return renderPlayerView({ table: t, view, $, onChange, render: renderMap, local: st.local || (st.local = loadLocal(t)), sight: !!view.game.enc && sightOn() });   // PD-454
+  if (isDM && playerViewOn(t) && !view.game.map && !editOf(t) && (st.local || (st.local = loadLocal(t)))) { const l = st.local; return renderMap({ table: t, view: { ...view, game: { ...view.game, map: { w: l.w, h: l.h, cells: l.cells.map(() => 'u'), label: l.label } } }, $, isDM: false, onChange, preview: { eyes: '' } }); }   // MD-91: a map on its way to the players is dark in their view; the DM's own was drawn for a moment
   /* a stroke in progress must keep its canvas: a re-render (a published map, a poll) replaces the element under the finger, and iOS Safari then stops delivering the touch (owner report: painting locked up Safari) */
   if ((st.painting || st.touching) && st.card && Date.now() - (st.paintTs || 0) < 4000) return st.card;
   st.painting = st.touching = false;   // a gesture that never ended
@@ -600,7 +611,7 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = null })
       if (k === 'D' || k === 'L' || k === 'O') { x.strokeStyle = '#d8b36a'; x.lineWidth = 2; x.strokeRect(i * C + 5, j * C + 5, C - 10, C - 10); x.lineWidth = 1; }
     }
     if (L.sight) for (const c of tintsOf(m)) { x.fillStyle = c; x.fillRect(0, 0, m.w * C, m.h * C); }   // time and weather (PD-450)
-    if (!E && L.entries) for (const en of (isDM ? m.entries : m.ways) || []) drawWay(x, { name: '', ...en }, wayDir(m, en), C, cv.width, cv.height);   // the ways in and out, by name; players have those they have seen, without the names (MD-82). PD-461: under the tokens
+    if (!E && L.entries) for (const en of (isDM ? m.entries : m.ways) || []) drawExit(x, { name: '', ...en }, wayDir(m, en), C, cv.width, cv.height);   // the ways in and out, by name; players have those they have seen, without the names (MD-82). PD-461: under the tokens
     if (!E && fleeing(g, 'c')) drawWay(x, { ...g.flight.at, name: 'Way out' }, g.flight.at.dir || wayDir(m, g.flight.at), C, cv.width, cv.height);   // MD-53: everybody sees where they run to
     if (st.from && painter()) { x.fillStyle = '#ffd16699'; for (const p of shapeSet()) x.fillRect(p.x * C + 2, p.y * C + 2, C - 4, C - 4); }
     if (st.sel && st.dest && st.dest.path) { x.fillStyle = '#7cc4ff66'; for (const p of st.dest.path) x.fillRect(p.x * C + 3, p.y * C + 3, C - 6, C - 6); }

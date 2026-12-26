@@ -125,7 +125,7 @@ test('Full auto does it all by itself, and the list is only there to read', asyn
 
 test('with another person at the table the DM has two choices, and the player is not sent the list', async ({ app, page, context }) => {
   test.setTimeout(150000); const b = await twoPlayers(app, page, context); await createMap(page); await until(b, () => !!window.__pdTable.view().game.map);
-  await openSheet(page, 'settings'); const pick = page.locator('#tabledrawer [data-sheet="settings"] select[aria-label="Who decides"]');
+  await openSheet(page, 'settings'); const pick = page.locator('#tabledrawer [data-sheet="settings"] select[aria-label="DM decisions"]');
   await expect(pick.locator('option')).toHaveText(['Manual', 'The game']); await expect(pick).toHaveValue('auto'); await pick.selectOption('manual'); await closeSheet(page);
   await page.evaluate(LAND, [['Steam Mephit 1', 5, 5, 21]]); await until(page, () => !!window.__pdTable.view().game.pos['m:Steam Mephit 1']);
   const cid = await b.evaluate(() => window.__pdTable.view().game.cards[window.__pdTable.view().me].card.cid);
@@ -147,6 +147,6 @@ test('Manual: a result of an attack is held with no countdown, and is a line', a
   await until(page, () => ((window.__pdTable.view().game.res || [])[0] || {}).st === 'hold'); await page.waitForTimeout(5000); expect((await view(page)).res).toHaveLength(1);
   await openSheet(page, 'menu'); await page.locator('#tabledrawer [data-tochain]').click(); await lineEl(page, 'res:').getByRole('button', { name: 'Apply', exact: true }).click();
   await until(page, () => !window.__pdTable.view().game.res.length); expect(await page.evaluate(() => window.__pd.bag.init.rows[0].hp.cur)).toBe(17);
-  await closeSheet(page); await openSheet(page, 'settings'); await page.locator('#tabledrawer [data-sheet="settings"] select[aria-label="Who decides"]').selectOption('big');
+  await closeSheet(page); await openSheet(page, 'settings'); await page.locator('#tabledrawer [data-sheet="settings"] select[aria-label="DM decisions"]').selectOption('big');
   await expect.poll(async () => (await view(page)).allow.res).not.toBe('all');   // what it was before Manual
 });

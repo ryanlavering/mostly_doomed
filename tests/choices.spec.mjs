@@ -18,7 +18,7 @@ test('@quick a bot settles every choice of every class, with what suits it', () 
 
 async function table(app, page, mode, w = 390) {
   await page.setViewportSize({ width: w, height: 700 }); await app.open({ query: 'tablenet=loopback&seed=11' }); await justMe(page); await page.waitForFunction(() => window.__pdTable.view().ready, null, { timeout: 8000 }); await randomIntoParty(page); await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
-  await openSheet(page, 'settings'); await page.locator('#tabledrawer [data-sheet="settings"] select[aria-label="Who decides"]').selectOption(mode); await closeSheet(page);
+  await openSheet(page, 'settings'); await page.locator('#tabledrawer [data-sheet="settings"] select[aria-label="DM decisions"]').selectOption(mode); await closeSheet(page);
   return page.evaluate(() => { const pd = window.__pd, id = Object.values(window.__pdTable.view().game.cards)[0].card.cid; pd.charOps.edit(id, { class: 'Rogue', level: 3, subclass: undefined, traits: [], proficient: { skills: { stealth: 1, perception: 1, insight: 1 }, saves: [] } }); pd.save(); return id; });
 }
 for (const w of [390, 320]) test(`the yellow tag on a member's card goes to the choices, and one tap makes each (${w} px)`, async ({ app, page }) => {
@@ -34,6 +34,6 @@ test('Full auto: a bot makes its own choices between fights, and the log says so
   await page.evaluate(async () => { const { loadMapRecord } = await import('/src/map/mappane.js'), { encode } = await import('/src/map/grid.js'), t = window.__pdTable; loadMapRecord(t, { enc: encode({ w: 12, h: 6, cells: Array(72).fill('o') }), unrevealed: [], secret: [], name: 'Hall' }); t.emit('state'); });
   await until(page, () => !!window.__pdTable.view().game.map); await page.evaluate(() => { const t = window.__pdTable; t.submit('g/place', { key: 'c:' + Object.values(t.view().game.cards)[0].card.cid, x: 3, y: 3 }); const k = 'c:' + Object.values(t.view().game.cards)[0].card.cid; t.submit('g/place', { key: 'm:Rat 1', x: 9, y: 3 }); t.submit('g/enc', {}); t.submit('g/init', { rolls: [{ key: k, total: 9 }, { key: 'm:Rat 1', total: 3 }] }); t.submit('g/down', { key: 'm:Rat 1' }); });
   await until(page, () => (window.__pdTable.view().game.enc || {}).phase === 'free'); const sub = () => page.evaluate(id => window.__pd.charOps.find(id).subclass || '', id); await page.waitForTimeout(2500); expect(await sub()).toBe('');
-  await openSheet(page, 'settings'); await page.locator('#tabledrawer [data-sheet="settings"] select[aria-label="Who decides"]').selectOption('auto'); await closeSheet(page); await expect.poll(sub, { timeout: 8000 }).toBe('Thief');
+  await openSheet(page, 'settings'); await page.locator('#tabledrawer [data-sheet="settings"] select[aria-label="DM decisions"]').selectOption('auto'); await closeSheet(page); await expect.poll(sub, { timeout: 8000 }).toBe('Thief');
   expect(await page.evaluate(() => JSON.stringify(window.__pdTable.view().game.events))).toContain('chooses Thief, Expertise in stealth and perception');
 });

@@ -135,21 +135,22 @@ export function entrySpots(map, keys, taken = []) {
   return out;
 }
 
-/** PD-450: what the rolled trouble does with a scene. Pure: `pool` already fits the place. Returns {picks, spots, reward: {x, y}|null, npc: {x, y, hurt}|null}; spots line up with picks (null = no room).
+/** PD-450: what the rolled trouble does with a scene. Pure: `pool` already fits the place. Returns {picks, spots, posts, reward: {x, y}|null, npc: {x, y, hurt}|null}; spots and posts line up with picks (spots: null = no room; posts: it guards something, or lies in wait, and does not wander: MD-89).
     ambush: close by; guards: around the prize; nest: many of one small kind; captive: around the captive; race: half way to the prize; wounded: a survivor near the way in; two groups: one near, one at the prize; quiet: far off, by the prize. */
 export function layScene(map, start, pool, levels, rng, trouble, {taken = [], avoid = [], tough = TOUGH.hard, boss = null} = {}) {
   const sizeOf = m => ({sz: CELLS[m.size] || 1}), opt = {avoid, share: tough}, reward = rewardSpot(map, start, taken), busy = reward ? [...taken, reward] : [...taken];
   const lay = (picks, o) => { const at = place(map, picks.map(sizeOf), start, rng, {taken: busy, together: true, ...o}); picks.forEach((p, i) => { if (!at[i]) at[i] = place(map, [sizeOf(p)], start, rng, {taken: busy.concat(at.filter(Boolean)), minFar: 3})[0]; if (at[i]) busy.push({...at[i], ...sizeOf(p)}); }); return at; };   // no room where they belong: anywhere away from the party
-  if (trouble === 'welcome') return {picks: [], spots: [], reward: null, npc: null};   // MD-32: only people (traders.js)
+  if (trouble === 'welcome') return {picks: [], spots: [], posts: [], reward: null, npc: null};   // MD-32: only people (traders.js)
   let npc = null; const spot = o => { const p = place(map, [{}], start, rng, {taken: busy, ...o})[0] || place(map, [{}], start, rng, {taken: busy, minFar: 2})[0]; if (p) busy.push(p); return p; };
   if (trouble === 'captive') npc = spot({minFar: 9}); if (trouble === 'wounded') { npc = spot({minFar: 2, maxFar: 5}); if (npc) npc = {...npc, hurt: true}; }
-  if (boss && boss.length) return {picks: boss, spots: lay(boss, reward ? {near: reward} : {minFar: 10}), reward, npc};   // MD-60: it guards the prize, whatever else goes on
+  if (boss && boss.length) return {picks: boss, spots: lay(boss, reward ? {near: reward} : {minFar: 10}), posts: boss.map(() => true), reward, npc};   // MD-60: it guards the prize, whatever else goes on
   if (trouble === 'two-groups') {
     const a = pickMonsters(pool, levels, rng, {...opt, share: tough / 2, maxCount: 4}), theirs = new Set(a.map(bandOf)), b = pickMonsters(pool, levels, rng, {avoid: [...avoid, ...pool.filter(m => theirs.has(bandOf(m))).map(m => m.name)], share: tough / 2, maxCount: 4}), one = a.length + b.length ? [a, b] : [pickMonsters(pool, levels, rng, opt), []];   // too small a party for two groups: one
-    return {picks: one.flat(), spots: [...lay(one[0], {minFar: 6}), ...lay(one[1], reward ? {near: reward} : {minFar: 10})], reward, npc};
+    return {picks: one.flat(), spots: [...lay(one[0], {minFar: 6}), ...lay(one[1], reward ? {near: reward} : {minFar: 10})], posts: [...one[0].map(() => false), ...one[1].map(() => !!reward)], reward, npc};
   }
   const picks = pickMonsters(pool, levels, rng, trouble === 'nest' ? {...opt, many: true, maxCount: 8} : opt);
   const mid = trouble === 'race' && reward ? (d => { const far = d.get(reward.y * map.w + reward.x) || 0; let best = null; for (const [k, n] of d) { const c = {x: k % map.w, y: Math.floor(k / map.w)}; if (plain(map, c.x, c.y, 1) && (!best || Math.abs(n - far / 2) < best.e)) best = {...c, e: Math.abs(n - far / 2)}; } return best; })(distances(map, start)) : null;
   const how = trouble === 'ambush' ? {minFar: 5} : trouble === 'captive' && npc ? {near: npc} : trouble === 'race' && mid ? {near: mid} : ['guards', 'quiet'].includes(trouble) && reward ? {near: reward, minFar: trouble === 'quiet' ? 10 : 6} : trouble === 'wounded' ? {minFar: 8} : {};
-  return {picks, spots: lay(picks, how), reward, npc};
+  const post = trouble === 'ambush' || !!how.near && trouble !== 'race';
+  return {picks, spots: lay(picks, how), posts: picks.map(() => post), reward, npc};
 }

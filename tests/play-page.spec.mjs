@@ -84,7 +84,7 @@ test('a solo adventure on a phone, start to end, with a reload in the middle', a
   await page.locator('#tabledrawer [data-now]').getByRole('button', { name: 'Roll the scene' }).click(); await expect(card).toBeVisible();
   await card.locator('[data-rollall]').click(); await expect(card.locator('[data-rollall]')).toHaveText('Roll all again', { timeout: 15000 });
   for (const [id, n] of Object.entries({ place: 1, layout: 4, time: 2, weather: 1, trouble: 2, prize: 1 })) await card.locator(`[data-scenerow="${id}"] select`).selectOption(String(n));
-  await card.locator('select[aria-label="Who decides"]').selectOption('auto');
+  await card.locator('select[aria-label="DM decisions"]').selectOption('auto');
   await card.locator('[data-begin]').click();
   // watching: the bots explore until somebody is seen, then the fight starts by itself
   let last = '', still = Date.now();

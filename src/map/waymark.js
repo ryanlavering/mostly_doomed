@@ -1,5 +1,15 @@
 /* The mark of a way in or out on the map (owner, 2026-12-23: "clear entry and exit direction"): an arrow off the side it leads to, or steps with an arrow up or down, bigger than a square so that a phone shows it, with the name beside it. Canvas only. */
 const TURN = { e: 0, s: Math.PI / 2, w: Math.PI, n: -Math.PI / 2, up: -Math.PI / 2, down: Math.PI / 2 };
+/** MD-94 (owner, 2026-12-25: "a little heavy handed"): the everyday mark: a soft arrow, or steps with one, inside its own square, and a small name. drawWay is the loud one, for where the party runs or was told to go. */
+export function drawExit(x, e, dir, C, W, H) {
+  const B = Math.max(13, C * .8), hold = (v, max) => Math.max(B / 2, Math.min(max - B / 2, v)), cx = hold((e.x + .5) * C, W), cy = hold((e.y + .5) * C, H), stair = dir === 'up' || dir === 'down', low = cy > H / 2;
+  x.save(); x.fillStyle = '#12382a80'; x.beginPath(); x.arc(cx, cy, B / 2, 0, 7); x.fill(); x.strokeStyle = x.fillStyle = '#86c79a';
+  if (stair) { const up = dir === 'up' ? 1 : -1, s = B * .15; let px = cx - B * .32, py = cy + up * B * .22; x.lineWidth = Math.max(1, B * .07); x.beginPath(); x.moveTo(px, py); for (let i = 0; i < 3; i++) { py -= up * s; x.lineTo(px, py); px += s; x.lineTo(px, py); } x.stroke(); }
+  x.save(); x.translate(stair ? cx + B * .24 : cx, cy); x.rotate(TURN[dir]); const k = B * (stair ? .5 : .75); x.scale(k, k);
+  x.beginPath(); x.moveTo(.4, 0); x.lineTo(0, -.32); x.lineTo(0, -.1); x.lineTo(-.4, -.1); x.lineTo(-.4, .1); x.lineTo(0, .1); x.lineTo(0, .32); x.closePath(); x.fill(); x.restore();
+  if (e.name) { x.font = `600 ${Math.max(11, Math.min(14, C * .36))}px system-ui`; x.textAlign = 'center'; x.textBaseline = low ? 'bottom' : 'top'; const w = x.measureText(e.name).width / 2 + 3, tx = Math.max(w, Math.min(W - w, cx)), ty = low ? cy - B / 2 - 1 : cy + B / 2 + 1; x.lineWidth = 2.5; x.strokeStyle = '#000a'; x.strokeText(e.name, tx, ty); x.fillText(e.name, tx, ty); }
+  x.restore();
+}
 export function drawWay(x, e, dir, C, W, H) {
   const B = C * 1.6, hold = (v, max) => Math.max(B / 2 + 1, Math.min(max - B / 2 - 1, v)), cx = hold((e.x + .5) * C, W), cy = hold((e.y + .5) * C, H), stair = dir === 'up' || dir === 'down', low = cy > H / 2;
   x.save(); x.fillStyle = '#12382ae6'; x.strokeStyle = '#7fe3a4'; x.lineWidth = Math.max(1.5, C * .07);

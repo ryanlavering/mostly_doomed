@@ -267,11 +267,11 @@ Each stage ships alone. S: one lane, a few files. M: one lane, several files and
 4. **Should the map follow whoever is up while you watch?** Default: yes. If you move the map yourself, it stays until the next turn.
 5. **Edit mode (stage 1) before the new home screen?** Default: yes. It is the quickest gain, and nothing in it is thrown away.
 
-## 12. Who decides (PD-466; owner, 2026-12-23)
+## 12. DM decisions (PD-466; owner, 2026-12-23; called "Who decides" until 2026-12-25)
 
 Owner: "Several times these seemed to be decision points for me but it didn't pause long enough before moving on. I'd like to make some decisions unless I elect to do full auto."
 
-One setting for a *Just me* table, *Who decides*, in *Roll the scene* and in *Settings*. It can be changed at any moment, also in a fight.
+One setting for a *Just me* table, *DM decisions*, in *Roll the scene* and in *Settings*. It can be changed at any moment, also in a fight.
 
 | Choice | What waits for you |
 |---|---|

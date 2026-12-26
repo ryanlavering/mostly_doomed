@@ -62,7 +62,7 @@ for (const [name, r] of Object.entries({ 'guards in a warehouse': { place: 1, la
     await page.evaluate(() => window.__pdTable.submit('g/mode', { pace: 'fast' }));
     await page.locator('#tabledrawer [data-now]').getByRole('button', { name: 'Roll the scene' }).click(); await expect(card).toBeVisible();
     for (const [id, n] of Object.entries(r)) await card.locator(`[data-scenerow="${id}"] select`).selectOption(String(n));
-    await card.locator('select[aria-label="Who decides"]').selectOption('auto');   // PD-466: nobody taps anything
+    await card.locator('select[aria-label="DM decisions"]').selectOption('auto');   // PD-466: nobody taps anything
     await card.locator('[data-begin]').click();
     let last = '', still = Date.now(), fought = false;
     const end = await (async () => { for (;;) {

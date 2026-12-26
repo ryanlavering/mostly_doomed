@@ -10,7 +10,7 @@ import { game } from './pd-game.js';
 import { renderExams } from './exam.js';
 import { projectTracker, publicRoll, rebuildTracker } from './project.js';
 import { deathOf } from '../characters.js';
-import { renderMap, refitMap, publishMap, revealDue, autoReveal, resolveDoors, settleFeats, untold, tellUntold, bgWhisper, exportLocal, importLocal, loadLocal, hiddenRowsOf, clearLocal, syncRoom, monsterWithheld, noteWithheld, mapNote, creep, lurkRoll, lurkTick, } from '../map/mappane.js';
+import { renderMap, refitMap, publishMap, revealDue, autoReveal, resolveDoors, settleFeats, untold, tellUntold, bgWhisper, exportLocal, importLocal, loadLocal, hiddenRowsOf, clearLocal, syncRoom, monsterWithheld, noteWithheld, mapNote, creep, lurkRoll, lurkTick, millTick, } from '../map/mappane.js';
 import { playerViewOn } from '../map/layers.js';
 import { isEditing } from '../map/editmode.js';   // PD-458
 import { renderSceneRoll, sceneDone, sceneRolls, SCENE_CSS } from './scenepane.js';
@@ -459,6 +459,7 @@ function tick() {
   if (dm === me) { last.standoff = standoff(last.standoff, g);   // MD-73
     if (last.standoff && last.standoff.due && playsItself(table) && !g.halt && !waits(table)) { last.standoff = null; const go = quitters(g); if (go.length) { table.submit('g/elog', { text: 'Nobody can get at the other.', ev: { k: 'talk', w: `${go.map(k => k.slice(2)).join(', ')} ${go.length > 1 ? 'have' : 'has'} had enough, and ${go.length > 1 ? 'leave' : 'leaves'}` } }); for (const key of go) { table.submit('g/down', { key, fled: true }); table.submit('g/unplace', { key }); } } } }
   if (dm === me && !waits(table) && lurkTick(table, g, { auto: autopilotOn(g) })) table.emit('state');   // PD-348.23: monsters out of the party's sight live on this device only
+  if (dm === me && !waits(table) && !arriving() && autopilotOn(g) && millTick(table, g)) table.emit('state');   // MD-89: and mill about while the party explores
   if (dm === me && !arriving()) revealDue(table, g);   // PD-342: hidden monsters, rewards and captives join the board when their cell is revealed
   if (dm === me && g.enc && g.enc.phase === 'rolling' && !waits(table)) { if (!last.rolling) { last.rolling = true; table.submit('g/init', { rolls: rollInitiative(g) }); } } else last.rolling = false;   // PD-342: a visible monster starts initiative by itself
   if (dm === me) { publishMap(table, g); const I = bag.init || { rows: [] }, hr = hiddenRowsOf(), wn = noteWithheld((I.rows || []).filter(r => monsterWithheld(g, r)).length), sig = JSON.stringify(projectTracker({ rows: (I.rows || []).map(r => hr.includes(r.name) || monsterWithheld(g, r) ? { ...r, vis: 'hidden' } : r), round: I.round, turn: I.turn })); const rows = JSON.parse(sig).rows.length; if (rows) last.hadRows = true; if (sig !== last.proj && (rows || last.hadRows)) { last.proj = sig; table.submit('g/proj', { proj: JSON.parse(sig) }); } }   // a new DM device with an empty tracker must not wipe the table's last projection: it offers Rebuild instead
