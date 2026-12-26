@@ -58,3 +58,15 @@ test('@quick MD-112: too far off to shoot, it walks to where it can, into cover 
 test('@quick MD-112: finding the spot is quick, in a crowd too', () => {
   const g = field(Array.from({ length: 40 }, (_, i) => [(i * 7) % 24, (i * 5) % 20, i % 2 ? 'h' : 't']).filter(([x, y]) => x !== 2 || y !== 4), Array.from({ length: 10 }, (_, i) => [14 + i % 5 * 2, 2 + i % 4 * 2]), 20); const from = performance.now(); for (let i = 0; i < 5; i++) plan(g, bowman); const ms = (performance.now() - from) / 5; console.log(`post: ${ms.toFixed(1)} ms a turn`); expect(ms).toBeLessThan(250);
 });
+
+/* MD-113: cover helps on Dexterity saves as well (SRD) */
+import { saveCover } from '../src/table/stance.js';
+import { rollSaveFor, coverWords } from '../src/table/castrun.js';
+test('@quick MD-113: cover adds to a Dexterity save against an area, counted from where the area starts', async () => {
+  const g = field([[10, 4, 'h'], [6, 2, 't']], [[10, 4], [6, 2], [12, 6]]); g.tpl = []; const ball = { id: 'b', shape: 'sphere', x: 8, y: 6, dir: 0, size: 20, save: 'dex', dc: 15, spell: 'Fireball', by: 'c:a' }, of = x => ['m:G1', 'm:G2', 'm:G3'].map(k => saveCover(g, x, k));
+  expect(of(ball)).toEqual([2, 5, 0]); expect(of({ ...ball, save: 'con' })).toEqual([0, 0, 0]); expect(of({ ...ball, on: 'm:G1' }), 'aimed at one').toEqual([0, 0, 0]); expect(coverWords(g, ball, 'm:G1')).toBe(', +2 for cover'); expect(coverWords(g, ball, 'm:G3')).toBe('');
+  expect(saveCover(g, { ...ball, x: 10, y: 4 }, 'm:G1'), 'it goes off next to them').toBe(0); expect(saveCover(g, { ...ball, shape: 'cone', x: 3, y: 4, size: 60 }, 'm:G1'), 'a cone, from who breathes it').toBe(2);
+  expect(saveCover({ ...g, map: null }, ball, 'm:G1')).toBe(0); expect(saveCover(g, { ...ball, x: 0, y: 0 }, 'm:G3'), 'from the corner of the map').toBe(0);
+  const pd = { rollSave: async () => ({ ok: true, total: 13, pass: false }) }, roll = (x, k) => rollSaveFor(g, pd, x, k).then(r => [r.total, r.pass]);
+  expect(await roll(ball, 'm:G1')).toEqual([15, true]); expect(await roll(ball, 'm:G3')).toEqual([13, false]); expect(await roll({ ...ball, save: 'con' }, 'm:G2')).toEqual([13, false]);
+});

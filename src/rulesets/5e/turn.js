@@ -24,6 +24,8 @@ export const dodgeHinders = (dodging, unseen) => !!dodging && !unseen;
 export const dodgeHelpsSave = (dodging, ability) => ability === 'dex' && !!dodging;
 /** Squeezed into a small space: disadvantage on Dexterity saves. */
 export const tightHurtsSave = (tight, ability) => ability === 'dex' && !!tight;
+/** What cover worth `ac` adds to a save (SRD: the same on Dexterity saves). */
+export const coverSave = (ac, ability) => ability === 'dex' ? ac : 0;
 
 /** A creature's turn begins: its reaction is back. (What it has spent starts empty too.) */
 export const reactionBack = (reacted, key) => { const { [key]: _, ...rest } = reacted || {}; return rest; };

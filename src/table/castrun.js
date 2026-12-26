@@ -3,7 +3,7 @@
    The saves, the damage after resistance and the log lines here are the ones the card's own buttons use (tablepane.js, spellpane.js): there is no second rules path. */
 import { allySave, isAlly } from './npc.js';
 import { rulesetOfTable } from '../rulesets/table.js';
-import { saveHow } from './stance.js';
+import { saveHow, saveCover } from './stance.js';
 import { botKey, entryOf, rollDice } from './botrun.js';
 import { changeHp } from './hppane.js';
 import { takes } from './burst.js';
@@ -38,16 +38,18 @@ export function dmCast(t, d) { undoPoint(t, 'spell', d.spell, d.by || null); cas
 
 /** One target's save against the template: an ally's from its own numbers, else the app's. */
 export async function rollSaveFor(g, pd, x, k, t = null) {   // t: this person's tap, so the die may be theirs to throw (MD-16); {cancelled} = not rolled
-  const r = await plainSave(g, pd, x, k, t), n = r && r.ok && Number.isInteger(r.total) ? spellDie(g, k) : 0;   // MD-50: Bless and Bane on whoever has no sheet
+  const r = await plainSave(g, pd, x, k, t), n = r && r.ok && Number.isInteger(r.total) ? spellDie(g, k) + saveCover(g, x, k) : 0;   // MD-50: Bless and Bane on whoever has no sheet; MD-113
   return n ? { ...r, total: r.total + n, pass: x.dc ? rulesetOfTable(g).check.meets(r.total + n, x.dc) : r.pass } : r;
 }
 /** What the mat says of a save. A player is told a character's DC, never a monster's (as on the save card). */
 export const saveWords = (x, isDM) => `${x.spell || 'Area'}${x.dc && (isDM || (x.by && x.by[0] === 'c')) ? `, DC ${x.dc}` : ''}`;
+/** ", +2 for cover", or ''. */
+export const coverWords = (g, x, k) => { const n = x.save ? saveCover(g, x, k) : 0; return n ? `, +${n} for cover` : ''; };
 async function plainSave(g, pd, x, k, t) {
   const nm = k.slice(2), how = saveHow(g, k, x.save);
   if (isAlly(k) && x.dc) return allySave((g.npcs || {})[k], x.dc, !!how.adv, Math.random, g);
   const own = t && pd.diceFor && throwsOwn(t, g, k) ? pd.diceFor(nm, 'save:' + String(x.save).toLowerCase(), how) : null;
-  if (own) return await ownRoll(t, { key: k, title: `${nameOf(g, k)}: ${String(x.save).toUpperCase()} save`, sub: saveWords(x, (g.dm || t.view().host) === t.view().me), dice: own.dice, back: false, anyTurn: true,
+  if (own) return await ownRoll(t, { key: k, title: `${nameOf(g, k)}: ${String(x.save).toUpperCase()} save`, sub: saveWords(x, (g.dm || t.view().host) === t.view().me) + coverWords(g, x, k), dice: own.dice, back: false, anyTurn: true,
     alive: now => (now.tpl || []).some(y => y.id === x.id && y.saves[k] === undefined) }, () => pd.rollSave(nm, x.save, { dc: x.dc, ...how })) || { ok: false, cancelled: true };
   let r = await pd.rollSave(nm, x.save, { dc: x.dc, ...how });
   if (r && !r.ok && k[0] === 'm' && /\s+\d+$/.test(nm)) r = await pd.rollSave(nm.replace(/\s+\d+$/, ''), x.save, { dc: x.dc, ...how });   // pack copies are "Goblin 1", "Goblin 2": roll as the base monster (run 6 P2)

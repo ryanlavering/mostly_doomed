@@ -28,8 +28,7 @@ Cover counted on attacks (half +2 AC, three-quarters +5, `coverOf` in `src/table
 - Melee fighters go in as before: cover does not help against somebody next to you.
 - Measured on the 18 built-in maps, 450 random set-ups: AC from cover 1.18 on average before, 2.36 after; attacks made 409 and 414.
 
-## Not done
-
-- Cover also helps on Dexterity saves in the SRD (+2 or +5). The game does not add that yet.
+- Two recorded fights in `tests/fixtures/rules-golden.json` were recorded again for it: the bots stand elsewhere.
+- Cover on Dexterity saves: MD-113.
 
 Tests: `tests/table-cover.spec.mjs`.

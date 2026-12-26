@@ -40,7 +40,7 @@ import { boostSave, tickPowers } from './powers.js';
 import { renderChecks, tickChecks } from './inspire.js';
 import { tickShape } from './shape.js';
 import { tickBoons } from './boons.js';
-import { tickCast, castCard, castHeld, rollFailed, rollSaveFor } from './castrun.js';
+import { tickCast, castCard, castHeld, rollFailed, rollSaveFor, coverWords } from './castrun.js';
 import { renderTries } from './triespane.js';
 import { damageRow } from './spellpane.js';
 import { renderVote, renderAsk } from './votepane.js';
@@ -200,7 +200,7 @@ function renderGame({ table: t, view, $ }) {
       $('div', { class: 'between' }, $('h2', {}, e.burst && burstOf(e.burst) ? `${e.burst} bursts: roll the saves` : e.on ? `${e.spell || 'Spell'} on ${nameKey(e.on)}` : `${e.spell || 'Area'} · ${e.shape} ${e.size} ft`), $('span', { class: 'badge' }, e.save ? `${e.save.toUpperCase()}${!isDM && !(e.by && e.by[0] === 'c') ? ' save' : ` DC ${e.dc || '?'}`}` : 'no save')),
       $('p', { class: 'muted' }, e.burst && burstOf(e.burst) ? isDM ? sentence(burstOf(e.burst)) : 'You are close enough to be hit.' : `${e.on ? 'From' : 'Placed by'} ${e.by ? nameKey(e.by) : 'the DM'}.`),
       ...(e.hits.length ? e.hits.map(k => { const st0 = e.saves[k], can = isDM || mineKey(k);
-        return $('div', { class: 'row' }, $('span', { class: 'who' }, nameKey(k)), $('span', { class: 'badge' }, st0 === true ? 'saved' : st0 === false ? 'failed' : e.save ? 'pending' : 'hit'),
+        return $('div', { class: 'row' }, $('span', { class: 'who' }, nameKey(k)), $('span', { class: 'badge' }, st0 === true ? 'saved' : st0 === false ? 'failed' : e.save ? `pending${coverWords(g, e, k)}` : 'hit'),
           ...(st0 === undefined && can && e.save ? [hasRoll ? $('button', { class: 'small primary', onclick: () => { inbox.hint = ''; rollOne(e, k); } }, 'Roll save') : null, $('button', { class: 'small', onclick: () => t.submit('g/tplsave', { id: e.id, key: k, ok: true }) }, 'Saved'), $('button', { class: 'small', onclick: () => t.submit('g/tplsave', { id: e.id, key: k, ok: false }) }, 'Failed')] : [])); }) : [$('p', { class: 'muted' }, 'Nobody is in the area.')]),
       isDM && hasRoll && e.save && (!e.auto || rollFailed(e)) && e.hits.some(k => k[0] === 'm' && e.saves[k] === undefined) ? $('button', { onclick: async () => { inbox.hint = ''; for (const k of e.hits.filter(k => k[0] === 'm' && e.saves[k] === undefined)) await rollOne(e, k); } }, 'Roll all monster saves') : null,
       inbox.hint && isDM ? $('p', { class: 'muted', role: 'status' }, inbox.hint) : null,

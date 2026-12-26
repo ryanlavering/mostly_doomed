@@ -6,7 +6,7 @@
    Given (PD-417: the DM allows something and grants advantage): on its next attack, until the end of its next turn.
    What a spell that hit leaves behind (PD-418), {by: the caster, r: the round}: slow (Ray of Frost, 10 ft less) and chill (Chill Touch, no healing) until the caster's next turn starts, lit (Guiding Bolt) for the next attack on it, or until the caster's next turn ends. Shocking Grasp spends the target's reaction (g.reacted), which its own next turn gives back.
    Ops: g/rider (a spell attack hit), g/stance (the action), g/struck (an attack was made: a hiding place and a Help are used up), g/ready (use the readied attack, or let this one pass). */
-import { gap, clear, distOf } from './range.js';
+import { gap, clear, distOf, coverOf } from './range.js';
 import { marksOn, namesOn, holds } from './conds.js';
 import { deadTag } from './dead.js';
 import { tell } from './events.js';
@@ -105,6 +105,13 @@ export const usesUp = (g, key, target) => stanceOf(g, key).hide !== undefined ||
 export function saveHow(g, k, ability) {
   const T = rulesetOfTable(g).turn, adv = T.dodgeHelpsSave(stanceOf(g, k).dodge, ability), dis = T.tightHurtsSave(tight(g, k), ability);
   return adv || dis ? {...(adv ? {adv} : {}), ...(dis ? {dis} : {}), why: [adv && 'dodging', dis && 'squeezed in'].filter(Boolean).join(', ')} : {};
+}
+/** MD-113: what cover adds to `k`'s save against the area `x` (g.tpl), 0 = nothing. Counted from where the area starts: whoever breathes or throws it for a cone or a line, the middle of a burst, else its point of origin.
+    The map's cover only, not bodies in between; and none against what is aimed at one creature (SRD: Sacred Flame). */
+export function saveCover(g, x, k) {
+  const add = ac => rulesetOfTable(g).turn.coverSave(ac, x.save), to = g.pos[k]; if (!g.map || !to || x.on || !add(5)) return 0;
+  const a = (x.dir || 0) * Math.PI / 180, half = x.burst ? x.size / 10 : 0, X = Math.round(x.x + Math.cos(a) * half), Y = Math.round(x.y + Math.sin(a) * half), by = ['cone', 'line'].includes(x.shape) && x.by && g.pos[x.by];
+  return add(coverOf(g.map, by || { x: X - 1, y: Y - 1, sz: 2 }, to, [], distOf(g)).ac);   // a corner of the grid: the four squares round it
 }
 /** What a creature is doing, for the turn order and Describe. */
 export function stanceWords(g, k) {

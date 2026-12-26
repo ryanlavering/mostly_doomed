@@ -6,6 +6,7 @@ import { resText } from './result.js';
 import { isMonsterKey } from './encounter.js';
 import { share, sharers } from './xp.js';
 import { nameOf } from './now.js';
+import { coverWords } from './castrun.js';
 
 export const WHY = {
   res: 'What the dice gave, held for you. Apply takes the damage from the target\'s hit points, or gives the healing (SRD: Damage and Healing).',
@@ -57,7 +58,7 @@ export function chainOf(g, x = {}) {
     line({ id: area, kind: 'area', who: e ? a.burst : a.by ? name(a.by) : '', does: e ? `${e.name}: everyone within ${e.r} ft` : a.spell || 'Spell area', state: 'done', result: a.hits.length ? '' : 'nobody there', why: e ? `${sentence(e)} (SRD stat block)` : WHY.save });
     for (const k of a.hits) {
       const st = (a.saves || {})[k], known = !a.save || st !== undefined, saved = !!a.save && st === true, save = `save:${a.id}|${k}`, done = (a.done || []).includes(k), rolled = (a.rolls || {})[k];
-      if (a.save) line({ id: save, from: area, kind: 'save', key: k, who: name(k), does: `${SAVES[a.save] || a.save} save, DC ${a.dc}`, needs: 'roll', state: st !== undefined ? 'done' : byPerson(g, k) ? 'waiting' : 'due', result: st === undefined ? '' : `${rolled === undefined ? '' : `rolled ${rolled}: `}${st ? 'safe' : 'fails'}`, why: WHY.save, local: local(k) });
+      if (a.save) line({ id: save, from: area, kind: 'save', key: k, who: name(k), does: `${SAVES[a.save] || a.save} save, DC ${a.dc}${coverWords(g, a, k)}`, needs: 'roll', state: st !== undefined ? 'done' : byPerson(g, k) ? 'waiting' : 'due', result: st === undefined ? '' : `${rolled === undefined ? '' : `rolled ${rolled}: `}${st ? 'safe' : 'fails'}`, why: WHY.save, local: local(k) });
       if (!a.auto) continue;   // a hand-made area: its damage is applied on its own card
       const id = `hit:${a.id}|${k}`, from = a.save ? save : area;
       if (!known) { line({ id, from, kind: 'hit', key: k, who: name(k), does: `if it fails: ${a.dmg ? `${a.dmg} ${a.type} damage` : a.cond || 'the effect'}`, state: 'would', why: WHY.hit }); would(k, a.n === undefined ? 0 : takes(a, a.n, false), id); continue; }
