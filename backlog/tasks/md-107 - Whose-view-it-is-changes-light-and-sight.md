@@ -21,7 +21,7 @@ Owner, 2026-12-26: "Lights and vision: changing view modes should modify how thi
 - DM: unlit and hidden squares are a little darker only; torch light and darkvision lie over them faintly. In edit mode hidden squares stay as dark as before.
 - Party: as it was.
 - One character: light, darkvision and view of that one only, on lit maps too. What only the others see is nearly black (the map is still remembered). Monsters that one does not see are not drawn; companions, treasure and captives out of its sight are drawn faint. When that character is not on the map, the party's view.
-- A player on a phone of their own still gets the party's view.
+- A player on a phone of their own gets the party's view, and keeps it (owner, 2026-12-26): "they get to see with the eyes of the whole [party], because a party in real life would be able to describe what they see to each other."
 
 Test: `tests/light.spec.mjs`.
 
