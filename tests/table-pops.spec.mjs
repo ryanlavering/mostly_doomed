@@ -1,7 +1,7 @@
 // PD-432: a number pops over a token that is hurt or healed, on every device that can see it.
 import { test, expect } from './helpers/app.mjs';
 import { twoPlayers, until, openMore, createMap, showBoard, openSheet, closeSheet } from './helpers/table.mjs';
-import { hpNow, hpChanges, publicPop, popSize } from '../src/table/pops.js';
+import { hpNow, hpChanges, lastBlows, publicPop, popSize } from '../src/table/pops.js';
 
 test('@quick changes are told once, as differences; a newcomer says nothing', () => {
   const g = { pos: { 'm:Orc 1': {}, 'c:a': {}, 'n:Bram': {}, 'm:New': {} }, cards: { p: { card: { cid: 'a', hp: { cur: 5, max: 9 } } } }, npcs: { 'n:Bram': { hp: { cur: 0, max: 9 } } } };
@@ -12,6 +12,18 @@ test('@quick changes are told once, as differences; a newcomer says nothing', ()
   const orc = { key: 'm:Orc 1', n: 17 }; expect([publicPop(orc, 'number'), publicPop(orc, 'none'), publicPop({ ...orc, n: -6 }, 'none')]).toEqual([orc, null, { ...orc, n: -6 }]);   // the house rule
 });
 
+test('@quick MD-101: the blow that fells a monster has its number too, once, from its body; one that fled has none', () => {
+  const b = { id: 'x', key: 'm:Orc 1', x: 4, y: 2, sz: 1 }, was = { 'm:Orc 1': { cur: 3, max: 15 }, 'm:Orc 2': { cur: 5, max: 15 } }, ev = [{ k: 'hit', t: 'm:Orc 1', a: 'c:a', n: 9 }, { k: 'down', t: 'm:Orc 1' }];
+  expect(lastBlows(was, { pos: {}, bodies: [b], events: ev })).toEqual([{ key: 'm:Orc 1', n: -9, x: 4, y: 2, sz: 1 }]); expect(lastBlows(was, { pos: {}, bodies: [b] })[0].n).toBe(-3); expect(lastBlows({ 'm:Orc 1': { cur: 0, max: 15 } }, { pos: {}, bodies: [b], events: ev })).toEqual([]); expect(lastBlows(was, { pos: { 'm:Orc 1': {} }, bodies: [b] })).toEqual([]);
+});
+test('MD-101: a monster that is felled shows the last number, and its token stays until it can be read', async ({ app, page, context }) => {
+  await twoPlayers(app, page, context); await page.evaluate(() => { localStorage.setItem('md.table.automon', '0'); localStorage.setItem('md.table.motion', '1'); }); await createMap(page);
+  await page.evaluate(() => { const t = window.__pdTable, pd = window.__pd; pd.bag.init = { round: 1, turn: 0, rows: [1, 2].map(i => ({ name: 'Orc ' + i, kind: 'npc', total: 0, ac: 12, hp: { cur: 7, max: 15 } })) }; pd.save(); t.submit('g/place', { key: 'c:thorn', x: 1, y: 1 }); t.submit('g/enc', {}); t.submit('g/place', { key: 'm:Orc 1', x: 4, y: 1 }); t.submit('g/place', { key: 'm:Orc 2', x: 6, y: 1 }); t.submit('g/init', { rolls: [{ key: 'c:thorn', total: 20 }, { key: 'm:Orc 1', total: 5 }, { key: 'm:Orc 2', total: 4 }] }); });
+  await until(page, () => (window.__pdTable.view().game.enc || {}).phase === 'combat'); await page.waitForTimeout(900);
+  const r = await page.evaluate(async () => { const t = window.__pdTable, pd = window.__pd, mo = await import('/src/map/motion.js'), left = () => { const g = t.view().game; return mo.withStruck([], g.map, g.pos, g.bodies).some(([k]) => k === 'm:Orc 1'); };
+    pd.bag.init.rows[0].hp.cur = 0; pd.save(); t.submit('g/down', { key: 'm:Orc 1' }); t.emit('state'); await new Promise(f => setTimeout(f, 150)); const soon = left(); await new Promise(f => setTimeout(f, 900)); return { soon, later: left(), pops: (t.view().game.pops || []).flatMap(p => p.list) }; });
+  expect(r.pops.filter(p => p.key === 'm:Orc 1')).toEqual([{ key: 'm:Orc 1', n: -7, x: 4, y: 1, sz: 1 }]); expect([r.soon, r.later]).toEqual([true, false]);
+});
 test('@quick the badge grows with the token, within what can be read', () => { expect([6, 40, 80, 288].map(popSize)).toEqual([11, 17, 34, 56]); });
 
 test('damage to a monster and healing of a character pop over their tokens for DM and player', async ({ app, page, context }) => {

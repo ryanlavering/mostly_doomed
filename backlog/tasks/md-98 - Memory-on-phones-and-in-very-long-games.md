@@ -1,7 +1,7 @@
 ---
 id: MD-98
 title: 'Memory on phones and in very long games'
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-26T08:00:00Z'
 labels:
@@ -23,5 +23,5 @@ Measure first: the long games (~/playtests/pd-348/soak/zz-long.spec.mjs) note he
 
 Found 2026-12-25 at b5face6d: a leak. Easy 71 and medium 74, 6 minutes at the fastest speed: heap 15 to 350 MB, page nodes 50 thousand to 7 million, listeners 3 thousand to 333 thousand. Stored data is level but for the characters (3 to 99 KB). The world map (200 places, 60 pictures), the op log (cut at 1200) and the snapshots (12) have their limits.
 
-Tested: tests/table-memory.spec.mjs (82750 nodes left behind before, none now). Cause: the pointermove listener of the board (mappane.js) without its signal. Still to do: long games again after the fix; the characters in storage (3 to 99 KB in six minutes)
+Tested: tests/table-memory.spec.mjs (82750 nodes left behind before, none now). Cause: the pointermove listener of the board (mappane.js) without its signal. Long games again after the fix (22eb5bfd, six games, up to 6 minutes at the fastest speed): heap 13 to 21 MB and level from the second minute on, page nodes 7 to 25 thousand. Stored data 0.24 to 0.47 MB; the characters' logs grow to 138 KB and have their limits.
 <!-- SECTION:NOTES:END -->

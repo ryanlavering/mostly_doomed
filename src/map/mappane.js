@@ -620,7 +620,7 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = null })
     for (const b of L.rewards && bodyRule(g) !== 'off' ? g.bodies || [] : []) if (seen(g.map, b)) drawBody(x, b, C);   // PD-469: a quiet mark, under the tokens
     if (!E && g.orders && g.orders.go) { const o = g.orders.go; if (o.k === 'way' && o.x !== undefined) drawWay(x, { ...o, name: 'This way' }, o.dir, C, cv.width, cv.height); else if (o.k === 'pin') drawPin(x, o, C); }   // MD-59
     mo.note(t, view.game); const HD = haloData(), bars = [], moving = [];   // PD-455: a token is drawn where it has got to, not where the state already has it
-    for (const [key, p] of mo.withStruck(tokens, g.map, g.pos)) {
+    for (const [key, p] of mo.withStruck(tokens, g.map, g.pos, g.bodies)) {
       if (!L[tokenLayer(key)]) continue;
       const tk = tokenFor(g, key), up = (g.carry || {})[key], fit = up ? .55 : 1, r = p.sz * C * fit, at = mo.look(key, p), cx = at.x * C + r / 2 + (up && !carriedLeft(g, key) ? C * (1 - fit) : 0), cy = (at.y - at.lift) * C + r / 2 + (up ? C * (1 - fit) : 0), badge = badgeFor(g, key, r);
       if (at.moving) { moving.push(`${key} ${at.phase} ${at.x.toFixed(2)},${at.y.toFixed(2)}`); noteUnder(x, at, C, r, (tk && tk.color) || hueOf(key)); }

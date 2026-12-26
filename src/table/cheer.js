@@ -12,10 +12,10 @@ export function cheerWords(list) {
   const by = new Map(); for (const x of list) by.set(x.lv, [...(by.get(x.lv) || []), x.nm]);
   return [...by].map(([lv, l]) => `${names(l)} ${l.length > 1 ? 'reach' : 'reaches'} level ${lv}!`).join(' ');
 }
-/** Called with every redraw. `map` = the element the board lies in. */
+/** Called with every redraw; true when somebody has just risen. `map` = the element the board lies in. */
 export function cheer(t, g, map, $) {
   const room = String((t.meta && t.meta.roomId) || ''); if (st.room !== room) { Object.assign(st, { room, was: null, list: [], until: 0 }); if (st.box) st.box.remove(); }
-  if (!t.view().ready) return;
+  if (!t.view().ready) return false;
   const now = levelsNow(g), up = st.was ? risen(st.was, now) : [], at = Date.now(); st.was = { ...(st.was || {}), ...now };
   if (up.length) {
     st.list = [...(at < st.until ? st.list : []).filter(x => !up.some(y => y.cid === x.cid)), ...up]; st.until = at + SHOW_MS;
@@ -23,6 +23,7 @@ export function cheer(t, g, map, $) {
     clearTimeout(st.timer); st.timer = setTimeout(() => { if (st.box) st.box.remove(); st.box = null; st.list = []; t.emit('state'); }, SHOW_MS);
   }
   if (st.box && map && st.box.parentNode !== map) map.append(st.box);
+  return up.length > 0;
 }
 /** Is this one being cheered now? */
 export const cheered = cid => Date.now() < st.until && st.list.some(x => x.cid === cid);

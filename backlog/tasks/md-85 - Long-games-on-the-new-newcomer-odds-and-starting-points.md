@@ -15,3 +15,28 @@ ordinal: 85000
 <!-- SECTION:DESCRIPTION:BEGIN -->
 Since MD-80 and MD-81 a dead companion is replaced only by chance and a game starts with 3, 3, 2, 1 or 0 deus ex machina points. Nobody has played many scenes in a row with them. Play long Full auto games at several dangers; report how many scenes a party lasts, deaths, newcomers and final party size, and fix what turns up.
 <!-- SECTION:DESCRIPTION:END -->
+
+## Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Full auto, new party of four at level 1, 380 s at the fastest speed (~/playtests/pd-348/long-games). One game per row, over three builds, so a rough picture only. Bots never spend deus points.
+
+| Danger, seed | Build | Scenes | Fights | Deaths | Came | End |
+|---|---|---|---|---|---|---|
+| easy 71 | 7aa19/1bf6 | 17 | 20 | 0 | 0 | alive |
+| easy 71 | b5face6d | 13 | 16 | 0 | 0 | alive, level 3 |
+| easy 71 | 22eb5bfd | 16 | 18 | 0 | 0 | alive, level 3 |
+| medium 74 | 7aa19/1bf6 | 15 | 21 | 3 | 3 | alive |
+| medium 74 | b5face6d | 9 | 11 | 0 | 0 | alive, level 2 |
+| medium 74 | 22eb5bfd | 8 | 10 | 2 | 1 | alive, three left |
+| hard 72 | 7aa19/1bf6 | 6 | 8 | | | lost |
+| hard 75 | 7aa19/1bf6 | 1 | | | | lost |
+| hard 72 | 22eb5bfd | 10 | 12 | 4 | 0 | lost |
+| hard 76 | 22eb5bfd | 10 | 14 | 4 | 4 | alive, level 2-3 |
+| hard 78 | 22eb5bfd | 13 | 16 | 1 | 1 | alive, level 3 |
+| deadly 73 | 7aa19/1bf6 | 1 | | | | lost |
+| deadly 77 | 22eb5bfd | 2 | 5 | 4 | 0 | lost |
+| doomed 70 | 7aa19/1bf6 | 0 | | | | lost |
+
+Waits for the owner: is this the difficulty wanted?
+<!-- SECTION:NOTES:END -->

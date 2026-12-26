@@ -69,3 +69,7 @@ body.tablepage .gfbody a{color:inherit;overflow-wrap:anywhere}
 body.tablepage #tabledrawer .pscreen button.pbeside{width:100%;min-height:48px;font-size:15px;white-space:normal}
 body.tablepage .pundo{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;border-radius:10px;background:#1c2a3f;font-size:15px}
 body.tablepage #tabledrawer .pundo button{flex:none;min-height:44px;min-width:72px}
+/* MD-100: saved games */
+.saverow{border:1px solid #47618a;border-radius:12px;padding:10px 12px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
+.savetext b,.savetext small{display:block;overflow-wrap:anywhere}.savetext b{font-size:17px;line-height:22px}.savetext small{font-size:14px;line-height:19px;opacity:.85}
+.saveacts{display:flex;gap:6px}.saverow button{min-height:44px;min-width:44px;padding:0 12px}.savemore{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:8px}.savemore input{grid-column:1/-1;min-height:44px;font-size:16px;box-sizing:border-box;width:100%}.savemore .danger{background:#8c2f24;color:#fff}.savehint{margin:0;font-size:15px}

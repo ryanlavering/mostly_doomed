@@ -139,5 +139,5 @@ export function makeFlow({ packRef }) {
     if (maps.length && !g.map) { const d = el('details', 'smaps'); d.open = mapsOpen; d.addEventListener('toggle', () => { mapsOpen = d.open; }); d.append(el('summary', '', 'Or choose a map yourself'), ...maps); foot.before(d); }
     return card;
   }
-  return { bind: pane => { c = pane; }, game, rules, survivors, keep, end, begin, resume, newScene, editParty, toParty, watch, head, party, scene };
+  return { bind: pane => { c = pane; }, table: () => c.table(), game, rules, survivors, keep, end, begin, resume, newScene, editParty, toParty, watch, head, party, scene };
 }

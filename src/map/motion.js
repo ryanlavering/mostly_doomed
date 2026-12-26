@@ -10,7 +10,7 @@ export function motionMode() {
   return matchMedia('(prefers-reduced-motion: reduce)').matches ? 'still' : 'full';
 }
 const clock = () => performance.now();
-const reg = { room: null, walkTop: null, strikeTop: null, walks: new Map(), strikes: new Map(), held: new Map(), shown: new Map(), bars: new Map(), news: new Map(), redraw: null };
+const reg = { room: null, walkTop: null, strikeTop: null, walks: new Map(), strikes: new Map(), held: new Map(), shown: new Map(), bars: new Map(), news: new Map(), falls: new Map(), redraw: null };
 let onMiss = () => {};
 export const setOnMiss = fn => { onMiss = fn; };
 
@@ -22,7 +22,7 @@ function prune(now) {
 /** Anything new since this device last looked. Safe to call often; nothing from before it joined (or reloaded) is played again. */
 export function note(t, g) {
   const room = String((t.meta && t.meta.roomId) || '');
-  if (reg.room !== room) { Object.assign(reg, { room, walkTop: null, strikeTop: null }); for (const m of [reg.walks, reg.strikes, reg.held, reg.shown, reg.bars, reg.news]) m.clear(); }
+  if (reg.room !== room) { Object.assign(reg, { room, walkTop: null, strikeTop: null }); for (const m of [reg.walks, reg.strikes, reg.held, reg.shown, reg.bars, reg.news, reg.falls]) m.clear(); }
   reg.redraw = () => t.emit('state');
   if (!t.view().ready) return;
   const walks = g.walks || [], strikes = g.strikes || [], wTop = walks.length ? walks[walks.length - 1].n : 0, sTop = strikes.length ? strikes[strikes.length - 1].n : 0;
@@ -69,10 +69,18 @@ export function newsIn(t, g, key) {
   return Math.max(0, Math.ceil(at - now));
 }
 const struck = (key, now) => [...reg.strikes.values()].some(s => s.target === key && impactAt(s) > now);
+const FALL_MS = 650;
 /** The tokens to draw: those on the board, plus one that has just fallen and whose killing blow has not arrived yet. */
-export function withStruck(tokens, map, pos) {
+export function withStruck(tokens, map, pos, bodies = []) {
   const now = clock(); prune(now); const have = new Set(tokens.map(([k]) => k));
   const gone = goneFrom(map, pos), more = [...reg.strikes.values()].filter(s => !have.has(s.target) && impactAt(s) > now && reg.shown.has(s.target) && !pos[s.target] && lit(map, s.at.x, s.at.y, s.at.sz, gone)).map(s => [s.target, reg.shown.get(s.target)]);
+  /* MD-101: the last blow's number is read over the token; only then is it a body */
+  if (motionMode() !== 'off') for (const b of bodies || []) {
+    if (have.has(b.key) || pos[b.key]) continue; const p = reg.shown.get(b.key);
+    if (!reg.falls.has(b.id)) reg.falls.set(b.id, { until: p && p.x === b.x && p.y === b.y ? Math.max(now, ...[...reg.strikes.values()].filter(s => s.target === b.key && s.land != null).map(impactAt)) + FALL_MS : 0, p });
+    const f = reg.falls.get(b.id); if (f.until > now && !more.some(([k]) => k === b.key) && lit(map, b.x, b.y, b.sz || 1, gone)) more.push([b.key, f.p]);
+  }
+  if (reg.falls.size > 80) for (const id of reg.falls.keys()) if (!(bodies || []).some(b => b.id === id)) reg.falls.delete(id);
   return more.length ? [...tokens, ...more] : tokens;
 }
 /* MD-96: a bar (or a count of hit points) changes with the badge, not before it. A change that brings no badge shows after BAR_WAIT. */
@@ -107,7 +115,7 @@ export function look(key, p) {
 
 /* One loop for the whole board: it runs only while something is under way, at about 30 frames a second, and follows whichever canvas was drawn last. */
 let cur = null, running = false, lastDraw = 0;
-const active = () => { prune(clock()); return reg.walks.size > 0 || reg.strikes.size > 0; };
+const active = () => { prune(clock()); const now = clock(); return reg.walks.size > 0 || reg.strikes.size > 0 || [...reg.falls.values()].some(f => f.until > now); };
 function frame(ts) {
   if (!cur || !cur.cv.isConnected) { running = false; return; }
   const more = motionMode() !== 'off' && active();

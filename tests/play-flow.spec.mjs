@@ -83,7 +83,7 @@ test('@quick only characters of the table\'s rule set can join, and the rules ar
 
 test('New game: who plays, the party, the scene; Back loses nothing; a reload keeps the step', async ({ app, page }) => {
   test.setTimeout(150000); await open(page);
-  await expect(startScreen(page).getByRole('button')).toHaveText([/New game/, /Join a game/, /Characters/, 'About']);
+  await expect(startScreen(page).getByRole('button')).toHaveText([/New game/, /Join a game/, /Characters/, /Saved games/, 'About']);
   await look(page, 'start-first', '.startscreen');
   await startScreen(page).getByRole('button', { name: /New game/ }).click();
   await expect(over(page).locator('.gfhead')).toContainText('Who plays?'); await expect(over(page).locator('select')).toHaveCount(0);   // one rule set: no choice
@@ -160,7 +160,7 @@ test('during a fight: the party screen says why it waits; New scene ends the fig
   await scene(page).locator('[data-begin]').click(); await until(page, l => { const g = window.__pdTable.view().game; return !!g.map && !!g.enc && g.map.label !== l && !g.pos['m:Ogre'] && !g.halt; }, label); expect(await names(page)).toEqual(were);
   await fight(page);
   await openSheet(page, 'menu'); await page.locator('#tabledrawer [data-go="newgame"]').click();
-  await expect(over(page).locator('[data-ends]')).toContainText('This ends'); await expect(over(page).locator('[data-ends]')).toContainText('Your characters are kept');
+  await expect(over(page).locator('[data-ends]')).toContainText('is kept in Saved games'); await expect(over(page).locator('[data-ends]')).toContainText('Your characters are kept');
   await look(page, 'ending', '.gflow');
   await over(page).getByRole('button', { name: 'Keep playing' }).click(); await expect(startScreen(page)).toBeHidden(); expect(await names(page)).toEqual(were);
 });

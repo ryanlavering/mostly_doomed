@@ -6,6 +6,8 @@ import { PACK_SRD51 } from '../pack-srd51.js';
 import { packBox } from './packbox.js';
 import { storyBox } from './storybox.js';
 import { connNote } from '../table/connsay.js';   // MD-23
+import { savedList } from './savedlist.js';   // MD-100
+import { all as savedGames, asked, putAside } from './saves.js';
 
 /** `api` (from the pane): {back(), flow, join(), lan: {needed, hint, get(), set(v)}}. Returns {el, menu, sync({table, drawer, on}), who(), newGame()}. */
 export function makeStart({ name, characters }) {
@@ -58,12 +60,13 @@ export function makeStart({ name, characters }) {
     function ending(joining, then) {
       const info = flow.game(); if (!info) return then();
       const what = info.place || info.title, body = screen(joining ? 'Join another game?' : 'Start a new game?', '');
-      const p = el('p', '', info.dm ? `This ends ${what}. Your characters are kept${info.friends.length ? '' : ', and rest before the next game'}.` : `This leaves ${what}. Your characters are kept.`); p.dataset.ends = '';
+      const p = el('p', '', info.dm ? `${what[0].toUpperCase() + what.slice(1)} is kept in Saved games, and you can go on with it later. Your characters are kept too.` : `This leaves ${what}. Your characters are kept.`); p.dataset.ends = '';
       body.append(p);
-      if (info.dm && info.friends.length) body.append(el('p', 'preason', `At the table: ${info.friends.join(', ')}.`));
+      if (info.dm && info.friends.length) body.append(el('p', 'preason', `At the table: ${info.friends.join(', ')}. The game waits for you while it is put aside.`));
       const stay = button('', 'Keep playing', () => { close(); flow.resume(false); });
-      const go = button('gold', !info.dm ? (joining ? 'Leave and join' : 'Leave and start new') : joining ? 'End it and join' : 'End it and start new', () => survivors(then));
-      body.append(stay, go);
+      const aside = info.dm ? button('gold', joining ? 'Save it and join' : 'Save it and start new', e => { e.target.disabled = true; e.target.textContent = 'Saving…'; putAside(flow.table(), joining ? 'join' : 'new'); }) : null;
+      const go = button(info.dm ? '' : 'gold', !info.dm ? (joining ? 'Leave and join' : 'Leave and start new') : joining ? 'End it and join' : 'End it and start new', () => survivors(then));
+      body.append(stay, ...(aside ? [aside] : []), go);
     }
     function survivors(then) {
       const list = flow.survivors(); if (!list.length) return then();
@@ -87,8 +90,12 @@ export function makeStart({ name, characters }) {
     const newGame = () => { const info = flow.game(); if (info && !info.setting) ending(false, () => who()); else who(); };
     const join = () => { const go = async () => { close(); await flow.end(); api.join(); }; if (flow.game()) ending(true, go); else go(); };
 
+    const saved = choice('Saved games', ' ', 'book', () => savedList({ body: screen('Saved games', 'On this device'), flow, count, playing: () => { const i = flow.game(); return i && !i.setting ? i.place || i.title : ''; } }), 'wide');
+    const count = n => { saved.querySelector('small').textContent = n ? `${n} game${n === 1 ? '' : 's'}` : 'None yet'; };
+    savedGames().then(l => count(l.length));
+    let then = asked();   // MD-100: what the page was asked before it started anew
     menu.append(contbox, choice('New game', 'Choose who plays, the party and the place', 'plus', newGame), choice('Join a game', 'Paste or scan an invite', 'door', join),
-      choice('Characters', '', 'book', characters, 'wide'));
+      choice('Characters', '', 'book', characters, 'wide'), saved);
     const about = button('creditlink', 'About', credits); about.dataset.start = 'About';
     stack.append(el('h1', 'gothic', name), menu, about); root.append(hero, stack);
 
@@ -100,6 +107,7 @@ export function makeStart({ name, characters }) {
     function sync({ table, drawer, on }) {
       const home = drawer.querySelector('.home');
       if (home) { if (brand.parentNode !== home) home.append(brand); const map = table.view().game.map; put(brand.lastChild, (map && map.label) || ''); }
+      if (on && then && (then !== 'play' || table.view().ready)) { const what = then; then = ''; setTimeout(() => { if (what === 'new') who(); else if (what === 'join') api.join(); else if (what === 'play') flow.resume(false); else { const b = screen('That did not work', ''); b.append(el('p', '', what === 'full' ? 'This device has no room for that game now. It is still in Saved games. Delete a saved game or some characters, then try again.' : 'The game could not be put aside, so it is still here: Continue goes on with it.')); } }, 0); }
       if (!on) { close(); return; }
       /* what the table's own top line says, so nothing is told here that the table hides */
       const info = flow.game(); contbox.hidden = !info;

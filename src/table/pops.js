@@ -20,6 +20,11 @@ export const hpChanges = (was, now) => Object.entries(now).filter(([k, h]) => wa
 /** What the table may know of a change, or null: unless `rule` is 'number', the number of a monster's healing never leaves the DM's device. */
 export const publicPop = (c, rule = 'sign') => c.key[0] !== 'm' || c.n < 0 || rule === 'number' ? c : rule === 'none' ? null : { key: c.key, up: true };
 
+/** MD-101: the last blow. A monster that falls leaves the board in the same moment, so its number is told from its body: the whole blow when the log has it, else what it had left. */
+export function lastBlows(was, g) {
+  return (g.bodies || []).filter(b => !(g.pos || {})[b.key] && was[b.key] && was[b.key].cur > 0).map(b => {
+    const e = [...(g.events || [])].reverse().find(x => x.t === b.key && x.n > 0 && ['hit', 'shot', 'crit', 'burn', 'save', 'hurt'].includes(x.k)); return { key: b.key, n: -Math.max(was[b.key].cur, e ? e.n : 0), x: b.x, y: b.y, sz: b.sz || 1 }; });
+}
 const kept = { room: null, hp: null, last: null };
 const roomOf = t => String((t.meta && t.meta.roomId) || '');
 const enter = t => { const r = roomOf(t); if (kept.room !== r) { kept.room = r; kept.hp = null; kept.last = null; } };
@@ -27,8 +32,9 @@ const enter = t => { const r = roomOf(t); if (kept.room !== r) { kept.room = r; 
 export function tickPops(t, g, pd) {
   enter(t); if (!g.enc) { kept.hp = null; return; }
   const now = hpNow(g, (((pd || {}).bag || {}).init || {}).rows || []), list = kept.hp ? hpChanges(kept.hp, now).map(c => publicPop(c, healRule(g))).filter(Boolean) : [];
-  kept.hp = { ...(kept.hp || {}), ...now };   // a token off the board for a moment keeps its last number
-  if (list.length) t.submit('g/pop', { list: list.map(c => ({ ...c, x: g.pos[c.key].x, y: g.pos[c.key].y, sz: g.pos[c.key].sz || 1 })) });
+  const fell = kept.hp ? lastBlows(kept.hp, g) : [];
+  kept.hp = { ...(kept.hp || {}), ...now }; for (const f of fell) kept.hp[f.key] = { ...kept.hp[f.key], cur: 0 };   // a token off the board for a moment keeps its last number
+  if (list.length || fell.length) t.submit('g/pop', { list: [...list.map(c => ({ ...c, x: g.pos[c.key].x, y: g.pos[c.key].y, sz: g.pos[c.key].sz || 1 })), ...fell] });
 }
 /** A device that is not the DM's: what it remembers goes stale, and would be told again as news if the role came back. */
 export const forgetPops = () => { kept.hp = null; };
