@@ -17,6 +17,7 @@ import { kindAt } from '../map/grid.js';
 import { openBodies, searchWhy } from './bodies.js';
 import { openFeats, lookWhy, lookWords } from './feats.js';
 import { bodyRule } from './allow.js';
+import { isDark, lampOf, lampChoices, blindHere } from './lamps.js';
 
 const SPENT = 'Your action is used this turn.', BSPENT = 'Your bonus action is used this turn.';
 const near = (p, o) => Math.max(o.x - (p.x + (p.sz || 1) - 1), p.x - o.x, o.y - (p.y + (p.sz || 1) - 1), p.y - o.y) <= 1;
@@ -60,6 +61,10 @@ export function legalActions(g, key, pd, want = {}) {
     for (const w of Object.keys(g.carry || {})) if (g.carry[w] === key) add('free', 'drop:' + w, `Put ${nm(w)} down`, { weight: run ? 1 : 30, data: { lay: w } });
   }
   for (const l of g.loot || []) if (near(p, l) && l.kind !== 'npc') add('free', 'take:' + l.id, `Take ${l.label || 'the reward'}`, { weight: 75, data: { loot: l.id } });
+  if (key[0] === 'c' && isDark(g)) {   // MD-102
+    const ch = ((pd && pd.bag && pd.bag.characters) || []).find(c => c.id === key.slice(2)), burns = lampOf(g, key), blind = blindHere(g, key);
+    if (!burns && ch) for (const c of lampChoices(g, key, { spell: n => (ch.spells || []).some(s => s && s.name === n), hand: handsFor(g, key, pd).now > 0 })) add('action', 'lamp:' + c.kind, c.kind === 'light' ? 'Cast Light' : c.kind === 'torch' ? 'Light a torch' : 'Light the belt lamp', { why: act(c.why), weight: blind ? 56 : 3, data: { lamp: c.kind, hint: blind ? 'You see nothing here but what is next to you' : 'Lights the place around you' } });
+  }
   const bodies = openBodies(g).filter(b => searchWhy(g, b, key) !== null), free = bodyRule(g) === 'free';   // PD-469
   for (const b of bodies) add(free ? 'free' : 'action', 'body:' + b.id, bodies.length > 1 ? `Search the body (${b.key.slice(2)})` : 'Search the body', { why: free ? '' : act(), weight: free ? 60 : 30, data: { body: b.id, hint: `${b.key.slice(2)}${free ? '' : ': takes your action'}` } });
   for (const f of openFeats(g)) if (lookWhy(g, f, key) !== null) add('action', 'feat:' + f.id, lookWords(f), { why: act(), weight: 2, data: { feat: f.id, hint: 'Takes your action' } });   // MD-24

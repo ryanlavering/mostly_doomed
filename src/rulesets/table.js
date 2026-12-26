@@ -7,6 +7,7 @@ import * as conditions from './5e/conditions.js';
 import * as distance from './5e/distance.js';
 import * as rest from './5e/rest.js';
 import * as reward from './5e/reward.js';
+import * as light from './5e/light.js';
 import * as toyCheck from './toy/check.js';
 import * as toyTurn from './toy/turn.js';
 import * as toyDown from './toy/down.js';
@@ -14,9 +15,11 @@ import * as toyConditions from './toy/conditions.js';
 import * as toyDistance from './toy/distance.js';
 import { DEFAULT_RULES } from './default.js';
 
-const FIVE = { known: true, check, turn, down, conditions, distance, rest, reward };
+const FIVE = { known: true, check, turn, down, conditions, distance, rest, reward, light };
+/** Rules without darkness: every place is lit. */
+const LIT = { LAMPS: {}, FOE_LAMP: '', darkvision: () => 0, monsterSight: () => 0, carriesLight: () => false, edges: () => ({ adv: [], dis: [] }) };
 // The ?debug toy (step 3 of the design) has its own check, turn, down, conditions and distance; rest and reward it borrows from 5e.
-const TOY = { known: true, check: toyCheck, turn: toyTurn, down: toyDown, conditions: toyConditions, distance: toyDistance, rest, reward };
+const TOY = { known: true, check: toyCheck, turn: toyTurn, down: toyDown, conditions: toyConditions, distance: toyDistance, rest, reward, light: LIT };
 export const TABLE_RULES = { '5e': FIVE, toy: TOY };
 /** Rules this version does not know: nothing hits, nothing is settled. */
 export const UNKNOWN_TABLE = {
@@ -28,6 +31,7 @@ export const UNKNOWN_TABLE = {
   distance: { feet: () => Infinity, alternates: () => false, step: () => null },
   rest: { KINDS: [], barred: () => '', wakes: () => false, spendsDice: () => false, diceOpen: () => false, botSpends: () => false, diceOk: () => false, diceWords: () => '', ends: t => t },
   reward: { MAX: 0, valid: () => false, share: () => 0, sharers: () => [], foeXp: foes => ({ total: 0, unknown: [...foes] }), scenes: () => 0 },
+  light: LIT,
 };
 /** The rules of the table `g` (anything with `rules`); missing means 5e. */
 export function rulesetOfTable(g) {

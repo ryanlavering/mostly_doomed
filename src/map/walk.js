@@ -2,6 +2,7 @@
    A turn is six seconds of the game's time: at normal pace in a fight a full move takes about 4 s, an action about 2.7 s, with a breath before each turn. A walk's path is a list of [x, y] squares, the start first. */
 import { seen, kindAt } from './grid.js';
 import { outOfSight } from './los.js';
+import { isDark, outOfLight } from '../table/lamps.js';   // MD-102
 
 export const PACE_K = { ludicrous: .1, faster: .25, fast: .5, normal: 1, slow: 1.5 };
 /** What the two quickest speeds make of the waits that are not a walk or a blow (MD-42). */
@@ -58,13 +59,13 @@ export function lit(map, x, y, sz, gone) {
   return false;
 }
 /** The squares out of view on a map played by sight (null otherwise). */
-export const goneFrom = (map, pos) => map && map.sight ? outOfSight(map, Object.entries(pos).filter(([k]) => k[0] === 'c').map(([, p]) => p)) : null;
+export const goneFrom = (map, pos, g) => map && map.sight ? g && isDark(g, map) ? outOfLight({ ...g, map, pos }) : outOfSight(map, Object.entries(pos).filter(([k]) => k[0] === 'c').map(([, p]) => p)) : null;
 
 export const WALKS_KEPT = 8;
 /** The public record of the latest walks, for every device to play: {n, key, path, spd, dash}. A monster's squares in the players' dark are cut out here, so they are never published. */
 export function noteWalk(g, n, key, tok, path, dash = false) {
   const sz = tok.sz || 1; let pts = [[tok.x, tok.y], ...path.map(p => [p.x, p.y])];
-  if (key[0] === 'm' && g.map) { const gone = goneFrom(g.map, g.pos); pts = pts.filter(([x, y]) => lit(g.map, x, y, sz, gone)); }
+  if (key[0] === 'm' && g.map) { const gone = goneFrom(g.map, g.pos, g); pts = pts.filter(([x, y]) => lit(g.map, x, y, sz, gone)); }
   const c = key[0] === 'c' && Object.values(g.cards || {}).find(x => x.card.cid === key.slice(2)), old = g.walks || [];
   if (pts.length < 2) return old;
   return [...old, { n, key, path: pts, spd: (c && c.card.speed) || 30, ...(dash ? { dash: true } : {}) }].slice(-WALKS_KEPT);

@@ -3,6 +3,7 @@
 import { reduceDm, noteMoved } from './standin.js';
 import { runTrail, reduceDeus } from './trail.js';
 import { runTally, cleanTally } from './tally.js';
+import { runLamps, reduceLamps, cleanLamps, seesIn } from './lamps.js';   // MD-102
 import { reduceWorld } from './worldstate.js';   // MD-30
 import { reduceStory } from './story.js';   // MD-33
 import { reduceClock, runClock, cleanClock } from './clock.js';
@@ -55,7 +56,7 @@ const activeCid = g => { const r = g.proj && g.proj.rows.find(x => x.active); re
 const tokenOf = (g, key) => g.pos[key] && {...g.pos[key]};
 const othersOf = (g, key) => Object.entries(g.pos).filter(([k]) => k !== key).map(([k, p]) => ({...p, hostile: isMonsterKey(k) !== isMonsterKey(key) && !isOut(g, k)})).concat(captives(g));
 /** Everyone who could react to `key` moving, as map/oa.js provokes() wants them. */
-export const reactorsFor = (g, key) => Object.entries(g.pos).filter(([k]) => k !== key).map(([k, p]) => ({key: k, ...p, hostile: isMonsterKey(k) !== isMonsterKey(key) && !isOut(g, k), reacted: reactionSpent(g, k) || !!spellsOn(g, k).turned, conds: condsOf(g, k)}));
+export const reactorsFor = (g, key) => Object.entries(g.pos).filter(([k]) => k !== key).map(([k, p]) => ({key: k, ...p, hostile: isMonsterKey(k) !== isMonsterKey(key) && !isOut(g, k), reacted: reactionSpent(g, k) || !!spellsOn(g, k).turned || !seesIn(g, k, key), conds: condsOf(g, k)}));
 const nameIn = (g, k) => k[0] === 'c' ? (Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {card: {}}).card.name || '?' : k.slice(2);
 /** PD-459: a roll as an event: whose it is by its label or its roller; a label of the DM's that names nobody on the board is left out (a set's name could give a hidden monster away). */
 function rollEvent(g, uid, r, dm) {
@@ -66,6 +67,8 @@ function rollEvent(g, uid, r, dm) {
   const a = hit ? hit[0] : own ? 'c:' + own.card.cid : null, rest = hit ? label.slice(hit[1].length).replace(/^[\s·:]+/, '') : a || uid !== dm ? label : '';
   return {k: 'roll', ...(a ? {a} : {}), n: Number.isInteger(r.total) && r.total >= 0 ? r.total : undefined, w: rest || String(r.notation || '').slice(0, 40), x: [r.notation, r.detail].filter(Boolean).join(': ')};
 }
+/** MD-102: what a monster's token says about the dark: how far it sees, and the light it holds. */
+const sightOf = d => ({...(Number.isInteger(d.dv) && d.dv >= 0 && d.dv <= 300 ? {dv: d.dv} : {}), ...(typeof d.lamp === 'string' && d.lamp && d.lamp.length <= 12 ? {lamp: d.lamp} : {})});
 const freshUse = (g, key) => { const u = g.use[key], tid = tidOf(g); return u && u.tid === tid ? u : rulesetOfTable(g).turn.freshMove(tid); };
 const PACE_IDS = ['ludicrous', 'faster', 'fast', 'normal', 'slow'];
 export const CHECK_SKILLS = ['perception', 'investigation', 'medicine', 'insight', 'survival'];
@@ -93,9 +96,9 @@ export const game = {
     return dm === v.me && typeof this.leaveHandoff === 'function' ? (v.members || []).filter(m => !m.me && m.online).map(m => ({uid: m.uid, name: m.name})) : [];
   },
   dropRefused: true, hostNote: 'The host runs the connection only. The DM role stays where it is; to change the DM use "Hand over the DM role" at the bottom of this panel.',   // a refused op is never published: the log is public (see lib/game_table Table.submit)
-  init: () => ({trail: {at: 0, by: {}}, tally: null, dm: null, cards: {}, proj: null, projV: 0, feed: [], tokens: {}, reqs: [], claims: [], released: {}, map: null, pos: {}, use: {}, oa: [], tpl: [], pool: {}, loot: [], found: [], exams: [], tries: [], elog: [], events: [], dying: {}, fx: [], dreq: [], dlog: [], enc: null, npcs: {}, bodies: [], feats: [], boons: {}, flight: null, carry: {}, orders: null, award: null, fights: 0, rest: null, clock: null, world: null, story: null, vote: null, reacted: {}, conc: [], standin: null, mode: {move: 'turn', diag: '555', pace: 'normal'}}),
+  init: () => ({trail: {at: 0, by: {}}, tally: null, lamps: {}, dm: null, cards: {}, proj: null, projV: 0, feed: [], tokens: {}, reqs: [], claims: [], released: {}, map: null, pos: {}, use: {}, oa: [], tpl: [], pool: {}, loot: [], found: [], exams: [], tries: [], elog: [], events: [], dying: {}, fx: [], dreq: [], dlog: [], enc: null, npcs: {}, bodies: [], feats: [], boons: {}, flight: null, carry: {}, orders: null, award: null, fights: 0, rest: null, clock: null, world: null, story: null, vote: null, reacted: {}, conc: [], standin: null, mode: {move: 'turn', diag: '555', pace: 'normal'}}),
 
-  reduce(g, op, ctx) { const done = runOrders(g, runFlight(g, rageTurn(game.reduceAll(g, op, ctx), g, op), op)), out = done !== g && (done.pos !== g.pos || done.map !== g.map) && op.k !== 'g/undo' && houseRule(done, 'peek') === 'once' ? spotted(done) : done, n = runTally(g, noteMoved(noteStep(g, runTrail(g, runClock(g, countQuiet(g, out === g ? g : stamp(out, op), op), op), op), op), g, op), op); return n !== g && ['g/enc', 'g/leave'].includes(op.k) && ((n.decl || []).length || (n.res || []).length) ? {...n, decl: [], res: []} : n; },   // what waited for the DM belongs to the encounter it came from (PD-425)
+  reduce(g, op, ctx) { const done = runOrders(g, runFlight(g, rageTurn(game.reduceAll(g, op, ctx), g, op), op)), out = done !== g && (done.pos !== g.pos || done.map !== g.map) && op.k !== 'g/undo' && houseRule(done, 'peek') === 'once' ? spotted(done) : done, n = runTally(g, noteMoved(noteStep(g, runTrail(g, runClock(g, countQuiet(g, out === g ? g : stamp(runLamps(out), op), op), op), op), op), g, op), op); return n !== g && ['g/enc', 'g/leave'].includes(op.k) && ((n.decl || []).length || (n.res || []).length) ? {...n, decl: [], res: []} : n; },   // what waited for the DM belongs to the encounter it came from (PD-425)
   reduceAll(g, op, ctx) {
     if (CALL_OPS.has(op.k) && op.a !== (g.dm || ctx.host) && (dmCall(g, g.dm || ctx.host) || voteOpen(g))) return g;   // PD-447: the DM's call comes first, and so does the vote (MD-53)
     const pz = reducePause(g, op, ctx, {dm: g.dm || ctx.host});   // PD-348.34: first, a paused table takes no moves
@@ -112,6 +115,7 @@ export const game = {
     const pw = reducePowers(g, op, ctx, {dm: g.dm || ctx.host, owns, active: activeKey});   // MD-28
     if (pw !== undefined) return pw;
     const bo = reduceBoons(g, op, ctx, {dm: g.dm || ctx.host, owns}); if (bo !== undefined) return bo;   // MD-50
+    const lm = reduceLamps(g, op, {dm: g.dm || ctx.host, owns, active: activeKey}); if (lm !== undefined) return lm;   // MD-102
     const fl = reduceFlight(g, op, {dm: g.dm || ctx.host, owns}); if (fl !== undefined) return fl;   // MD-53
     const od = reduceOrders(g, op, {dm: g.dm || ctx.host}); if (od !== undefined) return od;   // MD-59
     const x = reduceXp(g, op, ctx, {dm: g.dm || ctx.host});   // PD-360
@@ -242,7 +246,7 @@ export const game = {
       }
       case 'g/strike': {   // PD-455: an attack is starting, for every device to show: who at whom, never a number. Only between tokens the players see
         const t = g.pos[d.target], s = g.pos[d.key];
-        if (!keyOk(d.key) || !keyOk(d.target) || !s || !t || !(a === dm || owns(g, a, d.key)) || (d.key[0] === 'm' && !(g.map && lit(g.map, s.x, s.y, s.sz || 1, goneFrom(g.map, g.pos))))) return g;
+        if (!keyOk(d.key) || !keyOk(d.target) || !s || !t || !(a === dm || owns(g, a, d.key)) || (d.key[0] === 'm' && !(g.map && lit(g.map, s.x, s.y, s.sz || 1, goneFrom(g.map, g.pos, g))))) return g;
         return {...g, strikes: [...(g.strikes || []), {n: op.s, key: d.key, target: d.target, ...(d.far === true ? {far: true} : {}), ...(d.miss === true ? {miss: true} : {})}].slice(-8)};
       }
       case 'g/elog': {   // PD-348 run 5: a short public line about what just happened (a bot's or monster's attack, a heal); the DM's device writes it so every device can read the last few
@@ -355,14 +359,14 @@ export const game = {
         const b = m && p.map.bg && typeof p.map.bg.hash === 'string' && /^[0-9a-f]{32}$/.test(p.map.bg.hash) ? {hash: p.map.bg.hash, w: Math.min(4000, Math.max(1, p.map.bg.w | 0)), h: Math.min(4000, Math.max(1, p.map.bg.h | 0))} : null;
         const e = p.enc === null ? null : isObj(p.enc) && ['free', 'rolling', 'combat'].includes(p.enc.phase) && Array.isArray(p.enc.order) ? {...p.enc, queue: arr(p.enc.queue, 12), order: arr(p.enc.order, 60), init: obj(p.enc.init), acts: obj(p.enc.acts), dropped: obj(p.enc.dropped), down: obj(p.enc.down), turn: p.enc.turn | 0, round: p.enc.round | 0} : undefined;
         if (e === undefined) return g;
-        const pos = m ? Object.fromEntries(Object.entries(obj(p.pos)).filter(([k, q]) => keyOk(k) && isObj(q) && Number.isInteger(q.x) && Number.isInteger(q.y) && stands(m, q.x, q.y, q.sz || 1)).map(([k, q]) => [k, {x: q.x, y: q.y, sz: q.sz || 1, reach: q.reach || 5}])) : {};
+        const pos = m ? Object.fromEntries(Object.entries(obj(p.pos)).filter(([k, q]) => keyOk(k) && isObj(q) && Number.isInteger(q.x) && Number.isInteger(q.y) && stands(m, q.x, q.y, q.sz || 1)).map(([k, q]) => [k, {x: q.x, y: q.y, sz: q.sz || 1, reach: q.reach || 5, ...sightOf(q)}])) : {};
         const mv = ['turn', 'any', 'dm'].includes(obj(p.mode).move) ? p.mode.move : g.mode.move, dg = ['555', '5105'].includes(obj(p.mode).diag) ? p.mode.diag : g.mode.diag, pace = PACE_IDS.includes(obj(p.mode).pace) ? p.mode.pace : g.mode.pace || 'normal';
         const back = obj(d.undo), undo = isObj(d.undo) && Array.isArray(back.ids);
         if (undo) {   // PD-464: one step back: the log keeps the line, struck through; what was asked or answered since stays as it is
           const {step: _s, ...rest} = g;
-          return tell({...rest, map: m ? {...m, label: String(p.map.label || '').slice(0, 40), ...(b ? {bg: b} : {}), ...seenWays(m, p.map.ways)} : null, pos, enc: e, loot: arr(p.loot, 20), found: arr(p.found, 40), bodies: arr(p.bodies, 40), feats: arr(p.feats, 20), tpl: arr(p.tpl, 10), oa: arr(p.oa, 20), reacted: obj(p.reacted), use: obj(p.use), dying: obj(p.dying), npcs: obj(p.npcs), conc: cleanConc(p.conc), boons: cleanBoons(p.boons), flight: cleanFlight(p.flight), carry: cleanCarry(p.carry), clock: cleanClock(p.clock) || g.clock || null, tally: p.tally === undefined ? g.tally || null : cleanTally(p.tally), award: isObj(back.award) ? back.award : null, fx: [], hits: [], walks: [], strikes: [], decl: [], res: [], dreq: [], events: (g.events || []).map(x => back.ids.includes(x.id) ? {...x, gone: true} : x), undone: {id: op.a + ':' + op.s}}, null, {k: 'back', w: `Taken back: ${String(back.label || 'the last step').slice(0, 60)}`});
+          return tell({...rest, map: m ? {...m, label: String(p.map.label || '').slice(0, 40), ...(b ? {bg: b} : {}), ...seenWays(m, p.map.ways)} : null, pos, enc: e, loot: arr(p.loot, 20), found: arr(p.found, 40), bodies: arr(p.bodies, 40), feats: arr(p.feats, 20), tpl: arr(p.tpl, 10), oa: arr(p.oa, 20), reacted: obj(p.reacted), use: obj(p.use), dying: obj(p.dying), npcs: obj(p.npcs), conc: cleanConc(p.conc), boons: cleanBoons(p.boons), flight: cleanFlight(p.flight), carry: cleanCarry(p.carry), clock: cleanClock(p.clock) || g.clock || null, lamps: p.lamps === undefined ? g.lamps || {} : cleanLamps(p.lamps), tally: p.tally === undefined ? g.tally || null : cleanTally(p.tally), award: isObj(back.award) ? back.award : null, fx: [], hits: [], walks: [], strikes: [], decl: [], res: [], dreq: [], events: (g.events || []).map(x => back.ids.includes(x.id) ? {...x, gone: true} : x), undone: {id: op.a + ':' + op.s}}, null, {k: 'back', w: `Taken back: ${String(back.label || 'the last step').slice(0, 60)}`});
         }
-        return {...g, map: m ? {...m, label: String(p.map.label || '').slice(0, 40), ...(b ? {bg: b} : {}), ...seenWays(m, p.map.ways)} : null, pos, enc: e, loot: arr(p.loot, 20), found: arr(p.found, 40), bodies: arr(p.bodies, 40), feats: arr(p.feats, 20), tpl: arr(p.tpl, 10), oa: arr(p.oa, 20), reacted: obj(p.reacted), use: obj(p.use), mode: {move: mv, diag: dg, pace}, fx: [], hits: [], walks: [], strikes: [], decl: [], res: [], dreq: [], dlog: [], reqs: [], exams: [], tries: [], elog: [], events: [{k: 'back', r: 0, tn: 0, w: `Back to ${String(d.label || 'an earlier moment').slice(0, 60)}`}], npcs: obj(p.npcs), clock: cleanClock(p.clock) || g.clock || null, tally: p.tally === undefined ? g.tally || null : cleanTally(p.tally), award: null, rest: null, dying: obj(p.dying), conc: cleanConc(p.conc), boons: cleanBoons(p.boons), flight: cleanFlight(p.flight), carry: cleanCarry(p.carry), restored: {label: String(d.label || 'an earlier moment').slice(0, 60), at: op.s}};
+        return {...g, map: m ? {...m, label: String(p.map.label || '').slice(0, 40), ...(b ? {bg: b} : {}), ...seenWays(m, p.map.ways)} : null, pos, enc: e, loot: arr(p.loot, 20), found: arr(p.found, 40), bodies: arr(p.bodies, 40), feats: arr(p.feats, 20), tpl: arr(p.tpl, 10), oa: arr(p.oa, 20), reacted: obj(p.reacted), use: obj(p.use), mode: {move: mv, diag: dg, pace}, fx: [], hits: [], walks: [], strikes: [], decl: [], res: [], dreq: [], dlog: [], reqs: [], exams: [], tries: [], elog: [], events: [{k: 'back', r: 0, tn: 0, w: `Back to ${String(d.label || 'an earlier moment').slice(0, 60)}`}], npcs: obj(p.npcs), clock: cleanClock(p.clock) || g.clock || null, lamps: p.lamps === undefined ? g.lamps || {} : cleanLamps(p.lamps), tally: p.tally === undefined ? g.tally || null : cleanTally(p.tally), award: null, rest: null, dying: obj(p.dying), conc: cleanConc(p.conc), boons: cleanBoons(p.boons), flight: cleanFlight(p.flight), carry: cleanCarry(p.carry), restored: {label: String(d.label || 'an earlier moment').slice(0, 60), at: op.s}};
       }
       case 'g/mode': {
         if (a !== dm) return g;
@@ -376,7 +380,7 @@ export const game = {
         const again = d.key[0] === 'm' && !g.pos[d.key] && g.enc && g.enc.down && g.enc.down[d.key], enc = again ? {enc: {...g.enc, down: Object.fromEntries(Object.entries(g.enc.down).filter(([k]) => k !== d.key))}} : {};   // a new monster with the name of one that fell or fled earlier is up, not taken for the dead one (run 16, 035)
         const back = d.key[0] === 'm' && g.enc && (isLost(g.enc, d.key) || g.enc.unseen), {[d.key]: _l, ...lost} = (g.enc && g.enc.lost) || {}, {unseen: _u, ...e1} = enc.enc || g.enc || {};   // seen again (PD-348.23)
         const ft = back && isLost(g.enc, d.key) && activeKey(g) === d.key && Number.isInteger(d.ft) && d.ft >= 0 && d.ft <= 200 ? {use: {...g.use, [d.key]: {...freshUse(g, d.key), ft: d.ft, came: true}}} : {};   // it walked into view: that much of its movement is used
-        return {...g, ...enc, ...(back ? {enc: {...e1, lost}} : {}), ...ft, pos: {...g.pos, [d.key]: {x: d.x, y: d.y, sz, reach}}};
+        return {...g, ...enc, ...(back ? {enc: {...e1, lost}} : {}), ...ft, pos: {...g.pos, [d.key]: {x: d.x, y: d.y, sz, reach, ...sightOf(d)}}};
       }
       case 'g/unplace': {
         if (a === dm && !g.pos[d.key] && isLost(g.enc, d.key)) { const {[d.key]: _l, ...lost} = g.enc.lost, k = activeKey(g) === d.key, o = {...g, enc: {...g.enc, lost}}, done = afterChange(o); return done === o && k ? game.reduceAll(o, {k: 'g/endturn', d: {}, a, s: op.s}, ctx) : done; }   // the DM removed a hidden foe

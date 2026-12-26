@@ -12,6 +12,8 @@ import { rollEscape, escapeSkill, ownCheck } from './exam.js';
 import { ownRoll, after } from './ownroll.js';
 import { handCheck } from './inspire.js';
 import { capital } from './tries.js';
+import { offerLamp } from './lamppane.js';
+import { handKey } from './hand.js';
 import { lockBonus } from './locks.js';
 import { castForm } from './spellpane.js';
 import { powerForm, usePower, needsWhom } from './powerpane.js';
@@ -133,6 +135,7 @@ export function nowParts({ table: t, g, me, isDM, $, opts = {} }) {
     else if (a.tend) ownCheck(t, pd0 && pd0.bag, act, 'medicine', 'Medicine', r => handCheck(t, { op: 'g/tend', base: { key: act, on: a.tend }, key: act, r, label: 'Medicine' }));
     else if (a.id === 'escape') { const skill = escapeSkill(pd0 && pd0.bag, act); ownCheck(t, pd0 && pd0.bag, act, skill, capital(skill), r => handCheck(t, { op: 'g/stance', base: { key: act, act: 'escape' }, key: act, r, label: capital(skill) }), rng => rollEscape(pd0 && pd0.bag, act, rng)); }
     else if (a.id === 'out') t.submit('g/out', { key: act });
+    else if (a.lamp) t.submit('g/lamp', { key: act, kind: a.lamp });   // MD-102
     else if (a.lift || a.lay) t.submit('g/carry', { key: a.lift || a.lay, by: a.lift ? act : null });   // MD-53
     else if (a.on) t.submit('g/stance', { key: act, act: 'help', on: a.on });
     else if (id === 'hide') { const foes = Object.keys(g.pos).filter(k => k[0] === 'm' && !(e.down || {})[k]).map(k => (pd0.monsterInfo(baseName(k.slice(2))) || {}).passive || 10); ownCheck(t, pd0.bag, act, 'stealth', 'Stealth', r => handCheck(t, { op: 'g/stance', base: { key: act, act: 'hide', dc: Math.max(...foes, 0), ...quick }, key: act, r, label: 'Stealth' })); }
@@ -186,6 +189,8 @@ export function nowParts({ table: t, g, me, isDM, $, opts = {} }) {
   run.moveto = a => aim.walk(act, a.way);
   run.search = a => { const b = openBodies(g).find(x => x.id === a.bid); if (b) searchDo(t, g, b, a.key, isDM).run(); };   // PD-469
   run.lookover = a => { const f = openFeats(g).find(x => x.id === a.fid); if (f) lookDo(t, g, f, a.key, isDM).run(); };   // MD-24
+  { const free = !call && !g.halt && e && e.phase === 'free' && !e.defeat, key = free ? handKey(g, me) : null, L = key && offerLamp(g, key);   // MD-102: a person lights their own
+    if (L && L.needed) now.actions.unshift({ id: 'lamp', label: L.kind === 'light' ? 'Cast Light' : `Light ${L.name}`, reason: 'It is dark here', key, kind: L.kind }); run.lamp = a => t.submit('g/lamp', { key: a.key, kind: a.kind }); }
   run.foecard = () => openFoe(tapped);
   if (g.allow && isDM) now.actions = now.actions.filter(a => a.id !== 'release-move');   // each queued move has its own Allow (PD-425)
   if (!now.actions.some(a => a.id === 'more') && (now.stage === 'explore' || now.stage === 'after')) now.actions.push({ id: 'more', label: 'More…', reason: 'Doors, loot and everyone\'s turn' });

@@ -59,7 +59,7 @@ export function tickSound(t, g, { all = false, cheer = false, lost = false } = {
   if (cheer) play('cheer'); if (lost && !st.over) play('over'); st.over = lost;
   if (st.last === top) return; const at = ev.findIndex(e => e.id === st.last), fresh = at < 0 && st.last !== '' ? [] : ev.slice(at + 1); st.last = top;   // a rewind starts the log anew: nothing of it is news
   if (!fresh.length || soundLevel() === 'off') return;
-  const gone = g.map ? goneFrom(g.map, g.pos) : null, see = k => { const p = g.pos[k]; return all || k[0] !== 'm' || !p || (!!g.map && lit(g.map, p.x, p.y, p.sz || 1, gone)); };
+  const gone = g.map ? goneFrom(g.map, g.pos, g) : null, see = k => { const p = g.pos[k]; return all || k[0] !== 'm' || !p || (!!g.map && lit(g.map, p.x, p.y, p.sz || 1, gone)); };
   soundsFor(fresh, { pace: (g.mode || {}).pace, see }).forEach(({ s, t: k }, i) => { const wait = (k ? newsIn(t, g, k) : 0) + i * 70; if (wait) setTimeout(() => play(s), wait); else play(s); });
 }
 if (typeof document !== 'undefined') { for (const e of ['pointerup', 'keydown']) document.addEventListener(e, wake, true); document.addEventListener('visibilitychange', () => { if (document.hidden && au.ctx) au.ctx.suspend().catch(() => {}); else if (au.ctx) wake(); }); }

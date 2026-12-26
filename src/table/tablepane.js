@@ -22,6 +22,7 @@ import { tickNewcomers, tickPoints } from './deus.js';
 import { renderOver, tickOver, OVER_CSS } from './over.js';
 import { seenShare } from './sweep.js';
 import { waitK } from '../map/walk.js';
+import { tickLamps } from './lamppane.js';
 import { renderEnc, encRules, renderFx, renderDoors, rollInitiative, tickEntry, tickTracker, autopilotOn, nextMapRow, arriving } from './encpane.js';
 import { renderXp, tickFx, tickAward, tickLevels } from './xppane.js';
 import { tickLoot } from './loot.js';
@@ -442,7 +443,7 @@ function tick() {
   if (dm === me) for (const [id, c] of Object.entries(g.cards)) if (c.seat && !c.away) {   // run-1 F5: a seat held by this device is republished when its HP or conditions change, so the table, the strip and snapshots see them (they were frozen at the moment of seating)
     const ch = (bag.characters || []).find(x => x.id === c.card.cid); if (!ch) continue;
     const card = cardFor(ch), sg = JSON.stringify(card), sl = last.seatSig || (last.seatSig = {});
-    if (sl[id] !== sg) { const first = sl[id] === undefined; sl[id] = sg; const key3 = x => JSON.stringify([x.hp, x.ac, x.speed, x.init]); if (!first || key3(c.card) !== key3(card)) table.submit('g/seat', { bot: !!c.bot, card, token: c.token }); }
+    if (sl[id] !== sg) { const first = sl[id] === undefined; sl[id] = sg; const key3 = x => JSON.stringify([x.hp, x.ac, x.speed, x.init, x.dv || 0]); if (!first || key3(c.card) !== key3(card)) table.submit('g/seat', { bot: !!c.bot, card, token: c.token }); }
   }
   if (dm === me) { tickTracker(table, g); watchStandIn(table, table.view().game); tickEntry(table, g); const rk = g.enc && g.enc.phase === 'combat' ? g.enc.round : 0; if (rk && rk !== last.autoRound) { last.autoRound = rk; try { autoSnapshot(table, g); } catch {} } else if (!rk) last.autoRound = 0; }
   if (dm === me) tickPops(table, g, pd()); else forgetPops();
@@ -454,7 +455,8 @@ function tick() {
   if (dm === me) tickStory(table, table.view().game);   // MD-33
   if (dm === me && speakUp(table)) for (const p of untold(table, table.view().game)) if (tellUntold(table, p)) table.emit('state');   // MD-25: a freed captive tells what they know
   if (dm === me && resolveDoors(table, g)) table.emit('state');   // PD-346: doors opened, closed, unlocked or found
-  if (dm === me && autoReveal(table, g)) table.emit('state');   // PD-345: sight reveals the map first, then what stood in it
+  if (dm === me && !arriving() && !waits(table)) tickLamps(table, table.view().game);   // MD-102: the bots make light before they look around
+  if (dm === me && autoReveal(table, table.view().game)) table.emit('state');   // PD-345: sight reveals the map first, then what stood in it
   if (dm === me && playsItself(table) && !g.halt && !waits(table) && calmDue(g)) table.submit('g/enc', { calm: true });   // MD-67
   if (dm === me) { last.standoff = standoff(last.standoff, g);   // MD-73
     if (last.standoff && last.standoff.due && playsItself(table) && !g.halt && !waits(table)) { last.standoff = null; const go = quitters(g); if (go.length) { table.submit('g/elog', { text: 'Nobody can get at the other.', ev: { k: 'talk', w: `${go.map(k => k.slice(2)).join(', ')} ${go.length > 1 ? 'have' : 'has'} had enough, and ${go.length > 1 ? 'leave' : 'leaves'}` } }); for (const key of go) { table.submit('g/down', { key, fled: true }); table.submit('g/unplace', { key }); } } } }

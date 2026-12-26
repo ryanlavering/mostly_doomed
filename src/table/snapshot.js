@@ -10,7 +10,7 @@ export function pubOf(g) {
   const m = g.map;
   return copy({
     map: m ? {enc: encode({w: m.w, h: m.h, cells: m.cells}), label: m.label || '', ...(m.bg ? {bg: m.bg} : {})} : null,
-    pos: g.pos || {}, enc: g.enc || null, loot: g.loot || [], found: g.found || [], bodies: (g.bodies || []).map(({ask: _a, ...b}) => b), feats: (g.feats || []).map(({ask: _a, ...f}) => f), dying: g.dying || {}, npcs: g.npcs || {}, tpl: g.tpl || [], oa: g.oa || [], reacted: g.reacted || {}, use: g.use || {}, conc: g.conc || [], boons: g.boons || {}, flight: g.flight || null, carry: g.carry || {}, mode: g.mode, clock: g.clock || null, tally: g.tally || null,
+    pos: g.pos || {}, enc: g.enc || null, loot: g.loot || [], found: g.found || [], bodies: (g.bodies || []).map(({ask: _a, ...b}) => b), feats: (g.feats || []).map(({ask: _a, ...f}) => f), dying: g.dying || {}, npcs: g.npcs || {}, tpl: g.tpl || [], oa: g.oa || [], reacted: g.reacted || {}, use: g.use || {}, conc: g.conc || [], boons: g.boons || {}, flight: g.flight || null, carry: g.carry || {}, mode: g.mode, clock: g.clock || null, tally: g.tally || null, lamps: g.lamps || {},
   });
 }
 /** Each seated character's HP and conditions as the table sees them (the public card mirrors the sheet). */

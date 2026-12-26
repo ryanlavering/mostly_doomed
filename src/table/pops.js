@@ -58,7 +58,7 @@ export function rollBadges(events, last) {
 export function showDice(t, g, all) {
   const r = roomOf(t), ev = g.events || []; if (dice.room !== r) { dice.room = r; dice.last = null; }
   const list = rollBadges(ev, dice.last); dice.last = ev.length ? ev[ev.length - 1].id : '';
-  const gone = g.map ? goneFrom(g.map, g.pos) : null;
+  const gone = g.map ? goneFrom(g.map, g.pos, g) : null;
   const see = k => { const p = g.pos[k]; return p && (all || k[0] === 'c' || (g.map && lit(g.map, p.x, p.y, p.sz || 1, gone))); };
   const last = new Map(list.filter(x => see(x.key)).map(x => [x.key, x]));   // two at once from one hand: the latest
   if (last.size) requestAnimationFrame(() => requestAnimationFrame(() => last.forEach(x => { const p = g.pos[x.key]; badge({ ...x, x: p.x, y: p.y, sz: p.sz || 1, die: true }); })));

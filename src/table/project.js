@@ -36,11 +36,12 @@ export function publicCard(ch, derived = {}) {
     ac: int(derived.ac, 0, 40), hp: derived.hp ? {cur: int(derived.hp.cur, -9999, 9999, 0), max: int(derived.hp.max, 1, 9999, 1)} : null,
     ...(rulesOf(ch) !== DEFAULT_RULES ? {rules: str(rulesOf(ch), 20)} : {}),   // said only when it is not the default, as g.rules
     conds: Array.isArray(derived.conds) ? derived.conds.slice(0, 12).map(c => str(c, 24)) : [], pp: int(derived.pp, 0, 40), speed: int(derived.speed, 0, 120, 30), init: int(derived.init, -10, 30, 0),
-    ...(int(derived.exh, 1, 6, 0) && (derived.conds || []).some(c => /^exhausted/i.test(c)) ? {exh: int(derived.exh, 1, 6, 0)} : {})   // MD-29: how exhausted: it slows and hinders
+    ...(int(derived.exh, 1, 6, 0) && (derived.conds || []).some(c => /^exhausted/i.test(c)) ? {exh: int(derived.exh, 1, 6, 0)} : {}),   // MD-29: how exhausted: it slows and hinders
+    ...(int(derived.dv, 0, 300, 0) ? {dv: int(derived.dv, 0, 300, 0)} : {})   // MD-102: how far it sees in the dark, in feet
   };
 }
 /** The reducer's own allow-list for a published card (a client may send extra fields; they are never stored). */
-export const cleanCard = c => publicCard({id: c.cid, name: c.name, species: c.species, class: c.cls, level: c.level, system: c.rules}, {ac: c.ac, hp: c.hp, conds: c.conds, pp: c.pp, speed: c.speed, init: c.init, exh: c.exh});
+export const cleanCard = c => publicCard({id: c.cid, name: c.name, species: c.species, class: c.cls, level: c.level, system: c.rules}, {ac: c.ac, hp: c.hp, conds: c.conds, pp: c.pp, speed: c.speed, init: c.init, exh: c.exh, dv: c.dv});
 /** A long notation (a word die's list, magic8) is cut with an ellipsis, never silently mid-word (PD-294.11). */
 const shortNotation = n => { const t = String(n == null ? '' : n); return t.length <= 40 ? t : t.slice(0, 39) + '…'; };
 /** A roll log entry to a public roll event, or null when secret. */

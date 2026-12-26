@@ -13,6 +13,7 @@ import { tell } from './events.js';
 import { rulesetOfTable } from '../rulesets/table.js';
 import { boonWords } from './boons.js';
 import { houseRule } from './allow.js';
+import { darkEdges } from './lamps.js';
 
 export const READY_MAX = 80, READY_WAIT = 10000;   // how long a monster's turn waits for a readied attack to be used
 export const READY_TEXT = 'a foe comes within reach';
@@ -92,6 +93,7 @@ export function edges(g, key, target, why = '') {
   adv.push(...cond.adv); dis.push(...cond.dis);
   if (me.mocked) dis.push(`${nameOf(g, key)} is stung by Vicious Mockery`);
   if (it.hide !== undefined) dis.push(`${nameOf(g, target)} is hidden`);
+  if (g.map) { const x = darkEdges(g, key, target); if (!hidden) adv.push(...x.adv); if (it.hide === undefined) dis.push(...x.dis); }   // MD-102
   return {adv, dis};
 }
 /** The same in words: '', 'advantage: ...', 'disadvantage: ...' or that they cancel. */

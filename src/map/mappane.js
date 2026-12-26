@@ -13,7 +13,9 @@ import { editOf, isEditing, setEdit, draftPos, commitPlan } from './editmode.js'
 import { editView, boardTool, isPaint, toolHelp, resetBar, thingPicked, ui as bar } from './editbar.js';
 import { wholeSheet, waysSheet, featsSheet, blankMap, setLock } from './wholemap.js';
 import { makeMap, setKind, kindAt, encode, decode, seen, blocks } from './grid.js';
-import { seenByAll, outOfSight } from './los.js';
+import { outOfSight } from './los.js';
+import { isDark, seenFrom, outOfLight, darkView, lampsOn, partyOn } from '../table/lamps.js';
+import { litCells } from './light.js';   // MD-102
 import { moodPart, seesOn, tintsOf } from './scenetables.js';
 import { notices, inEarshot, approach, dueRound } from './lurk.js';
 import { countMoves, millRound } from './mill.js';   // MD-89
@@ -135,7 +137,7 @@ export function importLocal(t, j) { if (!j || typeof j.enc !== 'string' || !deco
 /** PD-342 E3: the DM's local map becomes a saved record (a move to the next map); the next poll publishes it. */
 export function loadMapRecord(t, r) { const mm = r && decode(r.enc); if (!mm) return false; st.local = { ...mm, unrevealed: r.unrevealed || [], secret: r.secret || [], label: r.name || r.label || '', bg: null, staged: {}, loot: [], hiddenRows: [], ...lockPart(r), ...entryPart(r), ...moodPart(r) }; saveLocal(t, st.local); st.localSig = ''; return true; }
 /** What is seen from these squares is known from now on. */
-export function lightAt(t, viewers) { if (!st.local) st.local = loadLocal(t); const m = st.local; if (!m) return; const now = seenByAll(m, viewers, { radius: seesOn(m), secret: new Set(m.secret || []) }); m.unrevealed = (m.unrevealed || []).filter(c => !now.has(c)); saveLocal(t, m); }
+export function lightAt(t, viewers) { if (!st.local) st.local = loadLocal(t); const m = st.local; if (!m) return; const now = look(t.view().game, m, viewers); m.unrevealed = (m.unrevealed || []).filter(c => !now.has(c)); saveLocal(t, m); }
 /** The ways of this map, as the DM's record has them. */
 export function setEntries(t, entries) { if (!st.local) st.local = loadLocal(t); if (st.local) { st.local.entries = entries; saveLocal(t, st.local); } }
 /** A place the party comes back to, as it was left (journey.js): doors, light, what is hidden there; the name and the hour are today's. What sight had shown stays known (losSeen: only while a scene is being set up). */
@@ -201,23 +203,23 @@ export const setSight = on => { try { localStorage.setItem(LOS_KEY, on ? '1' : '
 export function darken(t) { if (!st.local) st.local = loadLocal(t); const m = st.local; if (!m) return false; const all = []; for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) all.push(x + ',' + y); m.unrevealed = all; saveLocal(t, m); st.losSig = ''; st.localSig = ''; return true; }
 /** The party enters a map in the dark: only what is seen from `viewers` is known, before anything is published (run 8 friction 028: a new map went out whole). */
 export function enterDark(t, viewers) {
-  if (!darken(t)) return false; const m = st.local; litFrom(m, viewers); saveLocal(t, m); return true;
+  if (!darken(t)) return false; const m = st.local; litFrom(t.view().game, m, viewers); saveLocal(t, m); return true;
 }
 /** The map all dark but for what is seen from `viewers`. */
-function litFrom(m, viewers) {
-  const now = seenByAll(m, viewers, { radius: seesOn(m), secret: new Set(m.secret || []) }), all = []; for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) all.push(x + ',' + y);
+function litFrom(g, m, viewers) {
+  const now = look(g, m, viewers), all = []; for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) all.push(x + ',' + y);
   m.unrevealed = all.filter(c => !now.has(c)); m.losSeen = [...now]; return m;
 }
 /** The DM puts a character on a dark square: what it sees from there is shown first, and the board takes it like any other. */
-function lightFrom(t, g, m, x, y) {
-  const now = seenByAll(m, [{ x, y }], { radius: seesOn(m), secret: new Set(m.secret || []) }), dark = new Set(m.unrevealed); m.unrevealed = m.unrevealed.filter(c => !now.has(c));
+function lightFrom(t, g, m, x, y, key) {
+  const now = look(g, m, [{ key, x, y }]), dark = new Set(m.unrevealed); m.unrevealed = m.unrevealed.filter(c => !now.has(c));
   if (!g.enc) m.losSeen = [...new Set([...(m.losSeen || []), ...[...now].filter(c => dark.has(c))])]; saveLocal(t, m); publishMap(t, g);
 }
 /** PD-427: the party arrives at these squares. What sight had lit before anyone stood on the map goes dark again and the way in is lit; squares the DM revealed by hand stay. */
 export function lightWayIn(t, g, viewers) {
   if (!st.local) st.local = loadLocal(t); const m = st.local; if (!m) return;
   if (!Object.keys(g.pos).some(k => k[0] === 'c')) { m.unrevealed = [...new Set([...(m.unrevealed || []), ...(m.losSeen || [])])]; m.losSeen = []; }
-  const now = seenByAll(m, viewers, { radius: seesOn(m), secret: new Set(m.secret || []) }), dark = new Set(m.unrevealed); m.unrevealed = m.unrevealed.filter(c => !now.has(c));
+  const now = look(g, m, viewers), dark = new Set(m.unrevealed); m.unrevealed = m.unrevealed.filter(c => !now.has(c));
   if (!g.enc) m.losSeen = [...new Set([...(m.losSeen || []), ...[...now].filter(c => dark.has(c))])]; saveLocal(t, m); publishMap(t, g);
 }
 export function autoReveal(t, g) {
@@ -225,9 +227,9 @@ export function autoReveal(t, g) {
   if (!st.local) st.local = loadLocal(t); const m = st.local; if (!m || !g.map) return 0;
   const design = !g.enc;
   if (!design && (m.losSeen || []).length) { m.losSeen = []; saveLocal(t, m); }   // the encounter has started: what sight showed is kept from now on
-  const viewers = Object.entries(g.pos).filter(([k]) => k[0] === 'c').map(([, p]) => p); if (!viewers.length) return 0;
-  const sig = (design ? 'd' : 'p') + viewers.map(v => v.x + ',' + v.y).join(';') + '|' + (m.unrevealed || []).length + '|' + (m.losSeen || []).length + '|' + (m.secret || []).length + '|' + m.cells.reduce((n, c) => n + (c === 'O' ? 1 : 0), 0); if (sig === st.losSig) return 0; st.losSig = sig;
-  const seenSet = seenByAll(m, viewers, { radius: seesOn(m), secret: new Set(m.secret || []) });
+  const viewers = partyOn(g); if (!viewers.length) return 0;
+  const sig = (design ? 'd' : 'p') + viewers.map(v => v.x + ',' + v.y).join(';') + '|' + (m.unrevealed || []).length + '|' + (m.losSeen || []).length + '|' + (m.secret || []).length + '|' + m.cells.reduce((n, c) => n + (c === 'O' ? 1 : 0), 0) + lightSig(g, m); if (sig === st.losSig) return 0; st.losSig = sig;
+  const seenSet = look(g, m, viewers);
   if (design) {   // PD-348.13: provisional: the fog is worked out again from where the party stands now; the DM's manual reveals are not in losSeen, so they stay
     const r = designFog(m.unrevealed, m.losSeen, seenSet); if (!r.changed) return 0;
     m.unrevealed = r.unrevealed; m.losSeen = r.losSeen; saveLocal(t, m); st.localSig = ''; return 1;
@@ -285,7 +287,7 @@ export function revealDue(t, g) {
   for (const [key, p] of Object.entries(m.staged || {})) if (key[0] === 'm' && p.auto && inView(p.x, p.y, p.sz || 1)) {
     if (p.veiled && g.pos[key] && g.enc && g.enc.phase === 'combat') continue;   // it is just leaving the board
     const at = g.pos[key] ? null : revealSpot(g, m, key, p); if (!at && !g.pos[key]) continue;
-    if (at) { t.submit('g/place', { key, ...at, sz: p.sz || 1, reach: p.reach || 5, fog: true }); g = { ...g, pos: { ...g.pos, [key]: { ...at, sz: p.sz || 1 } } }; } const { [key]: _s, ...rest } = m.staged; m.staged = rest; m.hiddenRows = (m.hiddenRows || []).filter(r => r !== key.slice(2)); m.autoPlaced = [...new Set([...(m.autoPlaced || []), key])]; n++;   /* remembered so Populate again can move it */
+    if (at) { t.submit('g/place', { key, ...at, sz: p.sz || 1, reach: p.reach || 5, fog: true, ...sightFor(g, m, key) }); g = { ...g, pos: { ...g.pos, [key]: { ...at, sz: p.sz || 1 } } }; } const { [key]: _s, ...rest } = m.staged; m.staged = rest; m.hiddenRows = (m.hiddenRows || []).filter(r => r !== key.slice(2)); m.autoPlaced = [...new Set([...(m.autoPlaced || []), key])]; n++;   /* remembered so Populate again can move it */
   }
   if (!g.enc) {   // PD-348.13: while designing, a monster or generated reward that sight showed goes back into hiding when the party moves away
     for (const key of (m.autoPlaced || []).slice()) {
@@ -305,8 +307,8 @@ export function revealDue(t, g) {
 }
 /** What the party sees now, as a test on a footprint; null when reveal by sight is off or nobody is on the map. */
 function partySees(m, g) {
-  if (!sightOn()) return null; const eyes = Object.entries(g.pos).filter(([k]) => k[0] === 'c').map(([, p]) => p); if (!eyes.length) return null;
-  const set = seenByAll(m, eyes, { radius: seesOn(m), secret: new Set(m.secret || []) });
+  if (!sightOn()) return null; const eyes = partyOn(g); if (!eyes.length) return null;
+  const set = look(g, m, eyes);
   return (x, y, sz = 1) => { for (let j = 0; j < sz; j++) for (let i = 0; i < sz; i++) if (set.has((x + i) + ',' + (y + j))) return true; return false; };
 }
 const passiveOf = key => { try { const p = (host().monsterInfo(key.slice(2).replace(/\s+\d+$/, '')) || {}).passive; return Number.isFinite(+p) && p != null ? +p : 10; } catch { return 10; } };
@@ -321,7 +323,7 @@ function creepOne(t, g, m, key) {
   const to = approach(m, { x: p.x, y: p.y, sz: p.sz || 1 }, heard, Math.max(0, (monsterSpeed(key) || 30) - slowed(g, key)), { others, secret, inSight: sees || (() => false) });
   if (!to) { st.hint = `${name} (hidden) hears the party but finds no way closer.`; return false; }
   m.staged = { ...m.staged, [key]: { ...p, x: to.x, y: to.y } }; st.hint = `${name} (hidden) hears the party and moves ${to.ft} ft${to.seen ? ', into view' : ''}. Only you see this.`;
-  if (to.seen && isLost(g.enc, key) && seen(g.map, { x: to.x, y: to.y, sz: p.sz || 1 })) { const { [key]: _s, ...rest } = m.staged; m.staged = rest; m.autoPlaced = [...new Set([...(m.autoPlaced || []), key])]; saveLocal(t, m); t.submit('g/place', { key, x: to.x, y: to.y, sz: p.sz || 1, reach: p.reach || 5, fog: true, ft: to.ft }); return true; }
+  if (to.seen && isLost(g.enc, key) && seen(g.map, { x: to.x, y: to.y, sz: p.sz || 1 })) { const { [key]: _s, ...rest } = m.staged; m.staged = rest; m.autoPlaced = [...new Set([...(m.autoPlaced || []), key])]; saveLocal(t, m); t.submit('g/place', { key, x: to.x, y: to.y, sz: p.sz || 1, reach: p.reach || 5, fog: true, ft: to.ft, ...sightFor(g, m, key) }); return true; }
   saveLocal(t, m); return false;   // one the table has never seen comes onto the board by revealDue, and joins the order from there
 }
 const allDark = (map, x, y, sz = 1) => { for (let j = 0; j < sz; j++) for (let i = 0; i < sz; i++) if (kindAt(map, x + i, y + j) !== 'u') return false; return true; };
@@ -386,11 +388,47 @@ export function publishMap(t, g) {
   if (sig !== st.localSig) { st.localSig = sig; if (t.submit('g/map', st.local.fresh ? { ...p, fresh: true } : p) && st.local.fresh) { delete st.local.fresh; st.localSig = sig.replace('|new', '|'); } }   // PD-469: another map: the old bodies are gone
 }
 
+/* ---- MD-102: light ---- */
+/** The lights of hidden monsters, which only this device knows: a torch down the passage is seen before the one who holds it. */
+const hiddenLamps = m => Object.entries(m.staged || {}).filter(([, p]) => p && p.lamp).map(([key, p]) => ({ key, x: p.x, y: p.y, sz: p.sz || 1, lamp: p.lamp }));
+/** What these viewers see of the DM's own map. */
+const look = (g, m, viewers) => seenFrom(g, m, viewers, { secret: new Set(m.secret || []), more: m === st.local ? hiddenLamps(m) : [] });
+/** What can change the view of a dark map while nobody moves. */
+const lightSig = (g, m) => isDark(g, m) ? '|d' + JSON.stringify([Object.entries(g.lamps || {}).map(([k, l]) => k + l.kind), Object.values(g.cards || {}).map(c => c.card.dv || 0), m === st.local ? hiddenLamps(m) : [], Object.entries(g.pos).filter(([, p]) => p.lamp).map(([k, p]) => [k, p.x, p.y, (g.enc && g.enc.down[k]) || 0])]) : '';
+/** What a monster's token says about the dark, for g/place: only where it is dark. */
+function sightFor(g, m, key) {
+  if (key[0] !== 'm' || !isDark(g, m)) return {}; const R = rulesetOfTable(g).light, i = (() => { try { return host().monsterInfo(key.slice(2).replace(/\s+\d+$/, '')); } catch { return null; } })() || {}, dv = R.monsterSight(i.name || key.slice(2), i.type || i.kind || '');
+  return { dv, ...(R.carriesLight(i.type || i.kind || '', dv) ? { lamp: R.FOE_LAMP } : {}) };
+}
+/** From the DM's poll: monsters laid out in a dark place get their eyes and their torches. */
+export function lampTick(t, g) {
+  if (!st.local) st.local = loadLocal(t); const m = st.local; if (!m || !isDark(g, m) || isEditing(t)) return 0; let n = 0;
+  for (const [key, p] of Object.entries(m.staged || {})) if (key[0] === 'm' && p.dv === undefined) { m.staged = { ...m.staged, [key]: { ...p, ...sightFor(g, m, key) } }; n++; }
+  if (n) saveLocal(t, m); return n;
+}
+
+let darkSig = '', darkOf = null;
+/** A dark place: what lies in no light is black but for what darkvision makes out, in green; every light has its warm circle, cut off by the walls. The DM's view shows the rest through the dark. */
+function drawDark(x, g, m, C, cv, all) {
+  const eyes = partyOn(g), secret = new Set(m.secret || []), sig = m.cells.join('') + eyes.map(p => p.key + p.x + ',' + p.y).join(';') + lightSig(g, m) + all;
+  if (sig !== darkSig) { const more = all && m === st.local ? hiddenLamps(m) : []; darkSig = sig; darkOf = { view: darkView(g, m, eyes, { secret, more }), lamps: lampsOn(g, more).map(l => ({ ...l, cells: litCells(m, [l], secret) })) }; }
+  const { view, lamps } = darkOf, n = { lit: 0, dark: 0, touch: 0 }, bright = new Map(); for (const l of lamps) for (const [c, v] of l.cells) if (v > (bright.get(c) || 0)) bright.set(c, v);
+  const fill = (i, j, c) => { x.fillStyle = c; x.fillRect(i * C, j * C, C, C); };
+  for (let j = 0; j < m.h; j++) for (let i = 0; i < m.w; i++) { if (m.cells[j * m.w + i] === 'u') continue; const c = i + ',' + j, how = view.get(c); if (how) n[how]++;
+    if (how === 'dark') { fill(i, j, '#04140c88'); fill(i, j, '#2fd07a30'); } else if (how === 'touch') fill(i, j, '#00000066'); else if (how === 'lit' || (all && bright.has(c))) { if (bright.get(c) !== 2) fill(i, j, '#00000040'); } else fill(i, j, all ? '#00000080' : '#00000099'); }
+  const shown = lamps.filter(l => all || view.has(l.x + ',' + l.y));
+  for (const l of shown) {
+    const h = l.sz * C / 2, cx = l.x * C + h, cy = l.y * C + h, r = (l.bright + l.dim + .5) * C, gr = x.createRadialGradient(cx, cy, C * .3, cx, cy, r), cold = l.kind === 'light';
+    gr.addColorStop(0, cold ? '#dfe9ff66' : '#ffc46a77'); gr.addColorStop(l.bright / (l.bright + l.dim + .5), cold ? '#cfdcff2e' : '#ff9a3c33'); gr.addColorStop(1, '#ff9a3c00');
+    x.save(); x.beginPath(); for (const c of l.cells.keys()) if (all || view.has(c)) { const [i, j] = c.split(',').map(Number); x.rect(i * C, j * C, C, C); } x.clip(); x.fillStyle = gr; x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fill(); x.restore();
+  }
+  cv.dataset.light = `lit ${n.lit} dark ${n.dark} touch ${n.touch} lamps ${shown.length}`;
+}
 let dimSig = '', dimSet = new Set();
 /** What the party has seen but does not see now, from the public map alone, so every device draws the same (PD-348.23). */
 function dimCells(g) {
-  if (!g.map || !g.map.sight) return new Set(); const eyes = Object.entries(g.pos).filter(([k]) => k[0] === 'c').map(([, p]) => p), sig = g.map.cells.join('') + eyes.map(p => p.x + ',' + p.y).join(';') + seesOn(g.map);
-  if (sig !== dimSig) { dimSig = sig; dimSet = outOfSight(g.map, eyes, { radius: seesOn(g.map) }); } return dimSet;
+  if (!g.map || !g.map.sight) return new Set(); const eyes = Object.entries(g.pos).filter(([k]) => k[0] === 'c').map(([, p]) => p), sig = g.map.cells.join('') + eyes.map(p => p.x + ',' + p.y).join(';') + seesOn(g.map) + lightSig(g, g.map);
+  if (sig !== dimSig) { dimSig = sig; dimSet = isDark(g) ? outOfLight(g) : outOfSight(g.map, eyes, { radius: seesOn(g.map) }); } return dimSet;
 }
 const monsterSpeed = key => { try { return (host().monsterInfo(key.slice(2).replace(/\s+\d+$/, '')) || {}).speed || 0; } catch { return 0; } };
 /** Who is carried is drawn small at the foot of the carrier: the first on the right, a second on the left. */
@@ -514,9 +552,9 @@ export function doneEdit(t) {
       const { key, x, y, sz } = op.d;
       if (op.k === 'g/place' && !fits(pub, x, y, sz)) {   // darkened after the token was put there: a monster waits unseen, a character lights its own square
         if (key[0] === 'm') { m.staged = { ...(m.staged || {}), [key]: { x, y, sz } }; m.hiddenRows = [...new Set([...(m.hiddenRows || []), key.slice(2)])]; saveLocal(t, m); if (g.pos[key]) t.submit('g/unplace', { key }); continue; }
-        lightFrom(t, t.view().game, m, x, y);
+        lightFrom(t, t.view().game, m, x, y, key);
       }
-      t.submit(op.k, op.d);
+      t.submit(op.k, op.k === 'g/place' ? { ...op.d, ...sightFor(g, m, key) } : op.d);
     }
   }
   const newMap = !!m && E.key !== scrollKeyOf(m), back = st.back; st.back = null; st.scroll = back && !newMap ? back.scroll : { l: 0, t: 0 }; if (newMap) { st.scrollKey = ''; }
@@ -610,6 +648,7 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = null })
       if (L.hidden && sec.has(i + ',' + j)) { x.fillStyle = '#d9b8ff'; x.font = `800 ${C * .6}px system-ui`; x.fillText('S', i * C + C * .3, j * C + C * .65); }
       if (k === 'D' || k === 'L' || k === 'O') { x.strokeStyle = '#d8b36a'; x.lineWidth = 2; x.strokeRect(i * C + 5, j * C + 5, C - 10, C - 10); x.lineWidth = 1; }
     }
+    if (L.sight && !E && isDark(g, m)) drawDark(x, g, m, C, cv, isDM); else delete cv.dataset.light;   // MD-102
     if (L.sight) for (const c of tintsOf(m)) { x.fillStyle = c; x.fillRect(0, 0, m.w * C, m.h * C); }   // time and weather (PD-450)
     if (!E && L.entries) for (const en of (isDM ? m.entries : m.ways) || []) drawExit(x, { name: '', ...en }, wayDir(m, en), C, cv.width, cv.height);   // the ways in and out, by name; players have those they have seen, without the names (MD-82). PD-461: under the tokens
     if (!E && fleeing(g, 'c')) drawWay(x, { ...g.flight.at, name: 'Way out' }, g.flight.at.dir || wayDir(m, g.flight.at), C, cv.width, cv.height);   // MD-53: everybody sees where they run to
@@ -620,7 +659,7 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = null })
     for (const b of L.rewards && bodyRule(g) !== 'off' ? g.bodies || [] : []) if (seen(g.map, b)) drawBody(x, b, C);   // PD-469: a quiet mark, under the tokens
     if (!E && g.orders && g.orders.go) { const o = g.orders.go; if (o.k === 'way' && o.x !== undefined) drawWay(x, { ...o, name: 'This way' }, o.dir, C, cv.width, cv.height); else if (o.k === 'pin') drawPin(x, o, C); }   // MD-59
     mo.note(t, view.game); const HD = haloData(), bars = [], moving = [];   // PD-455: a token is drawn where it has got to, not where the state already has it
-    for (const [key, p] of mo.withStruck(tokens, g.map, g.pos, g.bodies)) {
+    for (const [key, p] of mo.withStruck(tokens, g.map, g.pos, g.bodies, g)) {
       if (!L[tokenLayer(key)]) continue;
       const tk = tokenFor(g, key), up = (g.carry || {})[key], fit = up ? .55 : 1, r = p.sz * C * fit, at = mo.look(key, p), cx = at.x * C + r / 2 + (up && !carriedLeft(g, key) ? C * (1 - fit) : 0), cy = (at.y - at.lift) * C + r / 2 + (up ? C * (1 - fit) : 0), badge = badgeFor(g, key, r);
       if (at.moving) { moving.push(`${key} ${at.phase} ${at.x.toFixed(2)},${at.y.toFixed(2)}`); noteUnder(x, at, C, r, (tk && tk.color) || hueOf(key)); }
@@ -738,7 +777,7 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = null })
     const pk = st.placeKey; if (!pk) { st.hint = 'Pick a token first'; return; }
     let plan;
     const did = change(() => {
-      if (pk[0] === 'c' && !st.hidden && (sightOn() || m.wantSight) && kindAt(nowPub(), c.x, c.y) === 'u' && stands(m, c.x, c.y, 1) && !(m.secret || []).includes(c.x + ',' + c.y) && !hit && !sg) lightFrom(t, g, m, c.x, c.y);   // PD-339: a sample starts dark, and a character put there became a hidden token
+      if (pk[0] === 'c' && !st.hidden && (sightOn() || m.wantSight) && kindAt(nowPub(), c.x, c.y) === 'u' && stands(m, c.x, c.y, 1) && !(m.secret || []).includes(c.x + ',' + c.y) && !hit && !sg) lightFrom(t, g, m, c.x, c.y, pk);   // PD-339: a sample starts dark, and a character put there became a hidden token
       plan = planPlace({ local: m, pub: nowPub(), pos: g.pos }, pk, c.x, c.y, { hidden: st.hidden, sz: sizeOf(pk) });
       if (plan.do === 'stage') { m.staged = { ...(m.staged || {}), [pk]: plan.pos }; hideRow(pk); }
       else if (plan.do === 'submit') toDraft(pk, { x: c.x, y: c.y, sz: plan.op.d.sz });
@@ -833,7 +872,7 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = null })
     const held = (i, k) => blocks(k) && !!(tokenAt({ x: i % m.w, y: Math.floor(i / m.w) }) || stagedAt({ x: i % m.w, y: Math.floor(i / m.w) }));
     const back = (fn, word) => { const r = fn(m, held); if (!r.ok) return; st.from = st.to = st.sel = null; bar.lockAt = null; st.hint = r.kept ? `${word}, except where a token is standing.` : word; saveLocal(t, m); redo(); };
     const H = hist.historyOf(m), ctx = { $, t, m, redo, close: () => { bar.sheet = null; redo(); }, say: x => { st.hint = x; }, change, swap: next => { hist.swap(m, next); m.fresh = true; st.from = st.to = st.sel = null; st.placeKey = ''; saveLocal(t, m); },
-      dark: (map, from) => Object.assign(litFrom(map, [{ x: from[0], y: from[1] }]), { wantSight: true }), pictured: hash => bgImgs.delete(hash) };
+      dark: (map, from) => Object.assign(litFrom(t.view().game, map, [{ x: from[0], y: from[1] }]), { wantSight: true }), pictured: hash => bgImgs.delete(hash) };
     const lock = bar.lockAt && m.cells[bar.lockAt.split(',')[1] * m.w + +bar.lockAt.split(',')[0]] === 'L' ? { at: bar.lockAt, map: cleanDc(m.lockDc), value: String((m.lockDcs || {})[bar.lockAt] || ''), set: v => { setLock(ctx, bar.lockAt, v); redo(); } } : null;
     const help = toolHelp({ placeKey: st.placeKey, picked: st.sel ? keyName(g, st.sel) : '', from: shaping() ? st.from : null });
     return st.card = { tools: [], board: editView({ $, since: Date.now() - (st.entered || 0), redo: tool => { if (tool) { st.from = st.to = st.sel = null; st.hint = ''; } redo(); }, board: editScroller(cv, m, redo), sub: view.game.enc ? 'Play is paused. Players see it at Done' : 'Players see it at Done', hint: st.hint || help, lock,

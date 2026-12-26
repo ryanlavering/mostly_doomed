@@ -71,9 +71,9 @@ export function newsIn(t, g, key) {
 const struck = (key, now) => [...reg.strikes.values()].some(s => s.target === key && impactAt(s) > now);
 const FALL_MS = 650;
 /** The tokens to draw: those on the board, plus one that has just fallen and whose killing blow has not arrived yet. */
-export function withStruck(tokens, map, pos, bodies = []) {
+export function withStruck(tokens, map, pos, bodies = [], g = null) {
   const now = clock(); prune(now); const have = new Set(tokens.map(([k]) => k));
-  const gone = goneFrom(map, pos), more = [...reg.strikes.values()].filter(s => !have.has(s.target) && impactAt(s) > now && reg.shown.has(s.target) && !pos[s.target] && lit(map, s.at.x, s.at.y, s.at.sz, gone)).map(s => [s.target, reg.shown.get(s.target)]);
+  const gone = goneFrom(map, pos, g), more = [...reg.strikes.values()].filter(s => !have.has(s.target) && impactAt(s) > now && reg.shown.has(s.target) && !pos[s.target] && lit(map, s.at.x, s.at.y, s.at.sz, gone)).map(s => [s.target, reg.shown.get(s.target)]);
   /* MD-101: the last blow's number is read over the token; only then is it a body */
   if (motionMode() !== 'off') for (const b of bodies || []) {
     if (have.has(b.key) || pos[b.key]) continue; const p = reg.shown.get(b.key);

@@ -1,0 +1,81 @@
+// MD-102: light and darkness: what sheds light, who sees in the dark, and what that does to a fight.
+import { test, expect } from './helpers/app.mjs';
+import { justMe, randomIntoParty, until } from './helpers/table.mjs';
+import { game } from '../src/table/pd-game.js';
+import { edges as attackEdges } from '../src/table/stance.js';
+import { isDark, lampsOn, seesIn, whoLights, blindHere } from '../src/table/lamps.js';
+import { encode } from '../src/map/grid.js';
+import { moodOf, PLACES } from '../src/map/scenetables.js';
+import { litCells, seesInDark, allSeeInDark, seesToken } from '../src/map/light.js';
+import { LAMPS, darkvision, monsterSight, carriesLight, edges } from '../src/rulesets/5e/light.js';
+import { PACK_SRD51 } from '../src/pack-srd51.js';
+
+const room = (w, h, walls = []) => ({ w, h, cells: Array.from({ length: w * h }, (_, i) => walls.includes((i % w) + ',' + Math.floor(i / w)) ? 's' : 'o') });
+test('@quick MD-102: a torch lights 20 ft brightly and 20 ft dimly, and a wall stops it', () => {
+  const m = room(30, 9), l = litCells(m, [{ x: 10, y: 4, bright: 4, dim: 4 }]); expect([l.get('10,4'), l.get('14,4'), l.get('15,4'), l.get('18,4'), l.get('19,4')]).toEqual([2, 2, 1, 1, undefined]);
+  const wall = room(30, 9, Array.from({ length: 9 }, (_, y) => '12,' + y)), w = litCells(wall, [{ x: 10, y: 4, bright: 4, dim: 4 }]); expect([w.has('12,4'), w.has('13,4')]).toEqual([true, false]);
+});
+test('@quick MD-102: in the dark one sees what is lit, what darkvision reaches, and what one can touch', () => {
+  const m = room(40, 5), none = new Map(), man = { x: 5, y: 2 }, dwarf = { x: 5, y: 2, dv: 12 };
+  expect([...seesInDark(m, man, none).keys()].length).toBe(9); expect(seesInDark(m, dwarf, none).get('17,2')).toBe('dark'); expect(seesInDark(m, dwarf, none).has('18,2')).toBe(false);
+  const far = litCells(m, [{ x: 15, y: 2, bright: 1, dim: 1 }]), s = seesInDark(m, man, far); expect([s.get('15,2'), s.has('10,2')]).toEqual(['lit', false]);   // a light far off is seen, the way to it is not
+  expect(allSeeInDark(m, [man, dwarf], far).get('14,2')).toBe('lit'); expect(allSeeInDark(m, [man, dwarf], far).get('9,2')).toBe('dark');
+  expect(seesToken(m, man, { x: 8, y: 2 }, [])).toBe(false); expect(seesToken(m, man, { x: 6, y: 2, sz: 2 }, [])).toBe(true);
+  const rough = room(24, 14, ['8,3', '8,4', '8,5', '12,9', '13,9', '4,8']), lamps = [{ x: 10, y: 6, bright: 4, dim: 4 }]; for (const v of [{ x: 3, y: 6 }, { x: 14, y: 11, dv: 6 }, { x: 5, y: 9, sz: 2, dv: 2 }]) { const all = seesInDark(rough, v, litCells(rough, lamps)); for (let y = 0; y < 14; y++) for (let x = 0; x < 24; x++) expect(seesToken(rough, v, { x, y }, lamps), `${x},${y}`).toBe(all.has(x + ',' + y)); }   // the short way and the long way agree
+});
+test('@quick MD-102: who sees in the dark, by the rules', () => {
+  expect([['Human'], ['Halfling'], ['Dragonborn'], ['Mountain Dwarf'], ['Half-Elf'], ['Half-Orc'], ['Tiefling'], ['Rock Gnome'], ['Drow']].map(([species]) => darkvision({ species }))).toEqual([0, 0, 0, 60, 60, 60, 60, 60, 120]);
+  expect(darkvision({ species: 'Human', features: ['Darkvision'] })).toBe(60); expect(darkvision({ species: 'Human', items: ['Goggles of Night'] })).toBe(60);
+  const at = n => { const m = PACK_SRD51.monsters.find(x => x.name === n); expect(m, n).toBeTruthy(); return monsterSight(m.name, m.type); };
+  expect(Object.fromEntries(['Goblin', 'Orc', 'Kobold', 'Bandit', 'Cultist', 'Lizardfolk', 'Wolf', 'Brown Bear', 'Giant Rat', 'Giant Spider', 'Skeleton', 'Ogre', 'Hill Giant', 'Adult Red Dragon', 'Duergar', 'Grimlock'].map(n => [n, at(n)])))
+    .toEqual({ Goblin: 60, Orc: 60, Kobold: 60, Bandit: 0, Cultist: 0, Lizardfolk: 0, Wolf: 0, 'Brown Bear': 0, 'Giant Rat': 60, 'Giant Spider': 60, Skeleton: 60, Ogre: 60, 'Hill Giant': 0, 'Adult Red Dragon': 120, Duergar: 120, Grimlock: 30 });
+  expect(monsterSight('Goblin 3', 'humanoid (goblinoid)')).toBe(60); expect([carriesLight('humanoid (any race)', 0), carriesLight('beast', 0), carriesLight('humanoid (orc)', 60)]).toEqual([true, false, false]);
+  expect(LAMPS.light.hand).toBeFalsy(); expect(LAMPS.torch).toMatchObject({ bright: 20, dim: 20, lasts: 3600, hand: true });
+  expect(edges({ me: 'Vex', it: 'Goblin', sees: false, seen: true })).toEqual({ adv: [], dis: ['Vex cannot see Goblin in the dark'] }); expect(edges({ me: 'Vex', it: 'Bat', sees: true, seen: true })).toEqual({ adv: [], dis: [] });
+});
+
+const ctx = { host: 'dm', members: ['dm', 'p'] }; let seq = 0;
+const red = (g, k, d = {}, a = 'dm') => game.reduce(g, { k, d, a, s: ++seq }, ctx);
+const mood = { far: 12, time: 'noon', sky: 'clear', dark: true };
+function cave(o = {}) {
+  let g = game.init(); for (const [cid, dv] of [['man', 0], ['dwarf', 60]]) g = red(g, 'g/seat', { bot: true, card: { cid, name: cid, hp: { cur: 9, max: 9 }, speed: 30, dv } });
+  g = red(g, 'g/map', { enc: encode(room(30, 7)), label: 'Cave', mood, ...o }); g = red(g, 'g/clock', { time: 'noon' });
+  g = red(g, 'g/place', { key: 'c:man', x: 4, y: 3 }); g = red(g, 'g/place', { key: 'c:dwarf', x: 4, y: 4 }); return red(g, 'g/place', { key: 'm:Goblin', x: 10, y: 3, dv: 60 });
+}
+test('@quick MD-102: caves, mines, sewers, crypts and cellars are dark, and nothing else', () => {
+  expect(PLACES.filter(p => p.dark).map(p => p.id).sort()).toEqual(['cave', 'cellar', 'crypt', 'mine', 'sewer']); const at = id => PLACES.findIndex(p => p.id === id) + 1;
+  expect(moodOf({ place: at('cave'), time: 1, weather: 1 }).dark).toBe(true); expect(moodOf({ place: at('tavern'), time: 1, weather: 1 }).dark).toBeUndefined();
+  const g = cave(); expect(isDark(g)).toBe(true); expect(isDark(red(g, 'g/allowset', { dark: 'off' }))).toBe(false); expect(isDark({ ...g, rules: 'toy' })).toBe(false);
+});
+test('@quick MD-102: in the dark, who cannot see is hindered and who is not seen is helped; a torch ends both, for an hour', () => {
+  let g = cave(); const why = (a, b) => { const e = attackEdges(g, a, b); return [e.adv.length, e.dis.length]; };
+  expect([seesIn(g, 'c:man', 'm:Goblin'), seesIn(g, 'c:dwarf', 'm:Goblin'), seesIn(g, 'm:Goblin', 'c:man')]).toEqual([false, true, true]);
+  expect(why('c:man', 'm:Goblin')).toEqual([0, 1]); expect(why('m:Goblin', 'c:man')).toEqual([1, 0]); expect(why('c:dwarf', 'm:Goblin')).toEqual([0, 0]); expect(blindHere(g, 'c:man')).toBe(true);
+  expect(red(g, 'g/lamp', { key: 'c:man', kind: 'sun' })).toBe(g); expect(red(g, 'g/lamp', { key: 'c:man', kind: 'torch' }, 'p')).toBe(g); expect(red(g, 'g/lamp', { key: 'm:Goblin', kind: 'torch' })).toBe(g);
+  g = red(g, 'g/lamp', { key: 'c:dwarf', kind: 'torch' }); expect(g.lamps['c:dwarf'].kind).toBe('torch'); expect(g.events.at(-1).w).toBe('lights a torch'); expect(why('c:man', 'm:Goblin')).toEqual([0, 0]); expect(why('m:Goblin', 'c:man')).toEqual([0, 0]);
+  const late = red({ ...g, clock: { ...g.clock, t: g.clock.t + 3601 } }, 'g/elog', { text: 'x' }); expect(late.lamps).toEqual({}); expect(late.events.some(e => e.w === 'light burns out')).toBe(true); expect(red(g, 'g/lamp', { key: 'c:dwarf' }).lamps).toEqual({});
+});
+test('@quick MD-102: a bandit brings a torch; in a fight, making light is the action', () => {
+  let g = cave(); g = red(g, 'g/place', { key: 'm:Bandit', x: 20, y: 3, dv: 0, lamp: 'torch' }); expect(lampsOn(g).length).toBe(1); expect(seesIn(g, 'c:man', 'm:Bandit')).toBe(true); expect(seesIn(g, 'c:man', 'm:Goblin')).toBe(false);
+  g = red(g, 'g/enc', { start: true }); g = red(g, 'g/init', { rolls: [{ key: 'c:man', total: 20 }, { key: 'c:dwarf', total: 10 }, { key: 'm:Goblin', total: 5 }, { key: 'm:Bandit', total: 2 }] }); expect(g.enc.phase).toBe('combat');
+  expect(red(g, 'g/lamp', { key: 'c:dwarf', kind: 'torch' })).toBe(g); const h = red(g, 'g/lamp', { key: 'c:man', kind: 'torch' }); expect(h.enc.acts['c:man'].action).toBe(true); expect(red(h, 'g/lamp', { key: 'c:man', kind: 'belt' })).toBe(h);
+});
+test('@quick MD-102: one good light for the party: the spell first, then a free hand, then a lamp on the belt; none when all see in the dark', () => {
+  const g = cave(), any = () => true, has = o => k => ({ spell: () => !!(o[k] || {}).spell, hand: !!(o[k] || {}).hand });
+  expect(whoLights(g, any, has({ 'c:man': { hand: true }, 'c:dwarf': { spell: true } }))).toEqual({ key: 'c:dwarf', kind: 'light' }); expect(whoLights(g, any, has({ 'c:dwarf': { hand: true } }))).toEqual({ key: 'c:dwarf', kind: 'torch' }); expect(whoLights(g, any, has({}))).toEqual({ key: 'c:man', kind: 'belt' });
+  expect(whoLights(red(g, 'g/lamp', { key: 'c:dwarf', kind: 'torch' }), any, has({ 'c:man': { hand: true } }))).toBe(null); expect(whoLights(red(g, 'g/lamp', { key: 'c:man', kind: 'belt' }), any, has({}))).toBe(null); expect(whoLights(g, () => false, has({ 'c:man': { hand: true } }))).toBe(null);
+  const all = red(g, 'g/seat', { bot: true, card: { cid: 'man', name: 'man', hp: { cur: 9, max: 9 }, speed: 30, dv: 60 } }); expect(whoLights(all, any, has({ 'c:man': { hand: true } }))).toBe(null);
+});
+
+test('MD-102: a cave: a bot lights the way, the map shows the circle and the green, nothing hidden goes out, and it can be switched off', async ({ app, page }) => {
+  test.setTimeout(90000); await page.setViewportSize({ width: 390, height: 780 }); await app.open({ query: 'tablenet=loopback&seed=3' }); await justMe(page);
+  await page.evaluate(() => localStorage.setItem('md.table.decide.' + window.__pdTable.meta.roomId, 'manual')); for (let i = 0; i < 2; i++) { await randomIntoParty(page); await until(page, k => Object.keys(window.__pdTable.view().game.cards).length === k, i + 1); }
+  await page.evaluate(() => { const o = window.__pd.charOps; o.list().forEach((c, i) => o.edit(c.id, { species: i ? 'Dwarf' : 'Human', items: [], spells: [] })); window.__pd.save(); });
+  await page.waitForFunction(() => Object.values(window.__pdTable.view().game.cards).map(c => c.card.dv || 0).sort().join() === '0,60', null, { timeout: 8000 });
+  await page.evaluate(async () => { const S = await import('/src/table/scenepane.js'), T = await import('/src/map/scenetables.js'), t = window.__pdTable; S.beginScene(t, t.view().game, { ...T.rollAll(), place: T.PLACES.findIndex(p => p.id === 'cave') + 1, size: 2 }); t.emit('state'); });
+  await page.waitForFunction(() => { const g = window.__pdTable.view().game; return g.map && g.map.mood && g.map.mood.dark && Object.values(g.lamps).some(l => l.kind === 'torch'); }, null, { timeout: 12000 });
+  const cv = page.locator('#tabledrawer canvas[data-map]'); await expect(cv).toHaveAttribute('data-light', /lit [1-9]\d* dark \d+ touch \d+ lamps 1/); await page.waitForTimeout(600); await page.screenshot({ path: 'test-results/shots/cave-dm.png' });
+  await page.evaluate(() => { localStorage.setItem('md.table.eyes.' + window.__pdTable.meta.roomId, 'party'); window.__pdTable.emit('state'); }); await page.waitForTimeout(600); await page.screenshot({ path: 'test-results/shots/cave-party.png' });
+  const seen = await page.evaluate(async () => { const L = await import('/src/table/lamps.js'), t = window.__pdTable, g = t.view().game, now = L.darkView(g, g.map, L.partyOn(g)); let known = 0; g.map.cells.forEach(c => { if (c !== 'u') known++; }); return { known, now: now.size }; }); expect(seen.known).toBeGreaterThan(8); expect(seen.known).toBeLessThanOrEqual(seen.now + 2);
+  await page.evaluate(() => window.__pdTable.submit('g/allowset', { ...window.__pdTable.view().game.allow, dark: 'off' })); await expect(cv).not.toHaveAttribute('data-light', /./);
+});
