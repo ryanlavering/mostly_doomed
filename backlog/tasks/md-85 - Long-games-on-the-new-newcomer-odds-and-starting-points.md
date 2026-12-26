@@ -38,6 +38,10 @@ Full auto, new party of four at level 1, 380 s at the fastest speed (~/playtests
 | medium 74 | a4dbb659, dark caves | 7 | 8 | 3 | 2 | alive, three left |
 | hard 76 | a4dbb659, dark caves | 8 | 9 | 3 | 0 | alive, one left |
 | hard 78 | a4dbb659, dark caves | 9 | 10 | 0 | 0 | alive, level 2 |
+| easy 71 | e5799628, Multiattack | 14 | 16 | 0 | 0 | alive, level 3 |
+| medium 74 | e5799628, Multiattack | 9 | 11 | 3 | 1 | alive, two left |
+| hard 76 | e5799628, Multiattack | 0 | 1 | 4 | 0 | lost in the first fight, to six nobles (who have no Multiattack) |
+| hard 78 | e5799628, Multiattack | 10 | 12 | 0 | 0 | alive, level 2 |
 | deadly 73 | 7aa19/1bf6 | 1 | | | | lost |
 | deadly 77 | 22eb5bfd | 2 | 5 | 4 | 0 | lost |
 | doomed 70 | 7aa19/1bf6 | 0 | | | | lost |

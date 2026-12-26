@@ -1,0 +1,21 @@
+---
+id: MD-104
+title: 'Cover stands in front of whoever is in it; rocks and bushes'
+status: Done
+assignee: []
+created_date: '2026-12-26T10:00:00Z'
+labels:
+  - playtest
+dependencies: []
+ordinal: 104000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+Owner, 2026-12-25: "Cover: sprite should render over circle token but below their hit bar. Current 3/4 is not good. Replace with 2 rocks (small in front of big). Small and large cover rocks can be randomly replaced by bushes in all combinations. This is just a visual effect."
+<!-- SECTION:DESCRIPTION:END -->
+
+## Notes
+
+Half cover is one small rock or bush, three-quarters a small one in front of a big one; which is which comes from the square's place, so it stays the same on every device. The piece is cut out of the board as it looks there (light, dark, seen before) and put over the token; class badge and hit bar come on top, and the letters move up to look over it. In front of a big creature only its bottom row of squares is drawn over it. Test: `tests/map-tiles.spec.mjs`.

@@ -23,7 +23,7 @@ export const lampOf = (g, key, p = (g.pos || {})[key]) => key[0] === 'c' ? ((g.l
 /** Every light on the map. `list` = tokens [{key, x, y, sz, lamp?}] that stand somewhere else than g.pos says, or are not on it (hidden ones, on the DM's device only). */
 export function lampsOn(g, list = []) {
   const all = { ...(g.pos || {}) }; for (const p of list) if (p.key) all[p.key] = p;
-  return Object.entries(all).map(([k, p]) => { const kind = lampOf(g, k, p); return kind ? lampAt(g, kind, p) : null; }).filter(Boolean);
+  return Object.entries(all).map(([k, p]) => { const kind = lampOf(g, k, p); const l = kind && lampAt(g, kind, p); return l ? { ...l, key: k } : null; }).filter(Boolean);
 }
 export const partyOn = g => Object.entries(g.pos || {}).filter(([k]) => k[0] === 'c').map(([key, p]) => ({ key, ...p }));
 /** How the squares of a dark map are seen from `eyes` ([{key, x, y, sz}]): Map 'x,y' -> 'lit' | 'dark' | 'touch'. `more`: further lights, as in lampsOn. */
