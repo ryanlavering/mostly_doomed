@@ -200,12 +200,17 @@ export function reduceEnc(g, op, ctx, h) {   // h: {dm, owns(g, a, key), keyOk}
       const n = Number.isInteger(d.n) && d.n > 0 && d.n < 1000 ? ` and regains ${d.n} HP` : '';
       if (e && e.phase === 'free' && d.did === 'potion' && g.pos[d.key] && d.key[0] === 'c' && !(g.dying && g.dying[d.key]) && (isDM || h.owns(g, a, d.key))) return say(g, `${cname(g, d.key)} drinks a healing potion${n}.`, {k: 'heal', a: d.key, t: d.key, n: n ? d.n : undefined, w: 'potion'});   // no fight: it costs no action (run 11)
       if (!e || e.phase !== 'combat' || !rulesetOfTable(g).turn.SPENDS.includes(d.act) || activeKey(g) !== d.key || !(isDM || h.owns(g, a, d.key))) return g;
+      if (d.next === true) {   // MD-86: one more attack of the same action
+        const c = e.acts[d.key]; if (!c || !(c.more > 0) || d.act !== 'action' || typeof d.atk !== 'string' || !d.atk || d.atk.length > 60) return g;
+        const more = Math.max(0, Math.min(c.more - 1, Number.isInteger(d.more) ? d.more : 0)); return {...g, enc: {...e, acts: {...e.acts, [d.key]: {...c, atk: d.atk, more, made: [...(c.made || []), d.atk].slice(0, 9)}}}};
+      }
       const T = rulesetOfTable(g).turn, cur = e.acts[d.key] || T.unspent(), by = cur.byHand || [];
       if (d.undo === true) return by.includes(d.act) ? {...g, enc: {...e, acts: {...e.acts, [d.key]: {...T.giveBack(cur, d.act), byHand: by.filter((_, i) => i !== by.lastIndexOf(d.act))}}}} : g;   // only a mark set by hand comes off: an attack, a dash or a shield really used it (run 10)
       const next = T.take(cur, d.act); if (!next) return g;
+      const go = d.act === 'action' && typeof d.atk === 'string' && d.atk.length <= 60 && Number.isInteger(d.more) && d.more > 0 && d.more <= 7 ? {more: d.more, made: [d.atk]} : {};   // MD-86: Multiattack, Extra Attack: this many more
       const atk = d.act === 'action' && typeof d.atk === 'string' && d.atk.length <= 60 ? {atk: d.atk} : {};   // which weapon the action attacked with: an off-hand attack needs to know (PD-370)
       if (d.did === 'potion' && d.act === 'action') g = say(g, `${cname(g, d.key)} drinks a healing potion${n}.`, {k: 'heal', a: d.key, t: d.key, n: n ? d.n : undefined, w: 'potion'});   // PD-413: what a person did with the action is told like a bot's
-      return {...g, enc: {...e, acts: {...e.acts, [d.key]: {...next, ...atk, ...(d.leveled === true && d.act === 'action' ? {leveled: true} : {}), ...(d.hand === true ? {byHand: [...by, d.act]} : {})}}}};
+      return {...g, enc: {...e, acts: {...e.acts, [d.key]: {...next, ...atk, ...go, ...(d.leveled === true && d.act === 'action' ? {leveled: true} : {}), ...(d.hand === true ? {byHand: [...by, d.act]} : {})}}}};
     }
     case 'g/hand': {   // PD-365: draw, stow or drop a weapon or shield; the reducer works out what it costs (handCost), so the free change is once a turn whoever sends it
       if (!e || e.phase !== 'combat' || !['draw', 'stow', 'drop'].includes(d.act) || typeof d.item !== 'string' || !d.item || d.item.length > 40 || activeKey(g) !== d.key || !(isDM || h.owns(g, a, d.key))) return g;

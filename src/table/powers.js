@@ -74,7 +74,7 @@ export function reducePowers(g, op, ctx, h) {   // h: {dm, owns, active}
       if (d.kind === 'die' && !DICE.includes(d.die)) return g;
       const form = d.kind === 'shape' ? cleanForm(d.form) : null; if ((d.kind === 'shape' && (!form || formOn(g, key))) || (d.kind === 'unshape' && !formOn(g, key))) return g;
       const u = e.acts && e.acts[key] || {action: false, bonus: false};
-      const o = e.phase !== 'combat' ? g : {...g, enc: {...e, acts: {...e.acts, [key]: d.kind === 'again' ? {...u, action: false, surged: true} : {...u, [time]: true}}}}, who = nameOf(g, key);
+      const o = e.phase !== 'combat' ? g : {...g, enc: {...e, acts: {...e.acts, [key]: d.kind === 'again' ? {...u, action: false, surged: true, ...(u.more !== undefined ? {more: 0, made: []} : {})} : {...u, [time]: true}}}}, who = nameOf(g, key);
       if (d.kind === 'shape') return tell(give(o, key, {form}), `${who} takes the shape of a ${form.name}.`, {k: 'power', a: key, w: `takes the shape of a ${form.name}`, x: `${form.hp} HP, armour ${form.ac}, speed ${form.speed} ft`});
       if (d.kind === 'unshape') return tell(without(o, key, 'form'), `${who} is no longer a ${formOn(g, key).name}.`, {k: 'power', a: key, w: `is no longer a ${formOn(g, key).name}`});
       if (d.kind === 'die') return tell(give(o, d.on, {die: {n: d.die, by: key}}), `${who} inspires ${nameOf(g, d.on)}: a d${d.die} for a roll that would fail.`, {k: 'power', a: key, t: d.on, w: 'inspires', x: `${name}: a d${d.die} for a roll that would fail`});

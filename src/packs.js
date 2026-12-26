@@ -52,6 +52,8 @@ function cleanMonster(m) {
     if (c && str(c.name, 30) && str(c.with, 20) && isInt(c.ft, 5, 100)) t.charge = { name: str(c.name, 30), ft: c.ft, with: str(c.with, 20).toLowerCase(), ...(DICE.test(String(c.damage || '')) ? { damage: c.damage, type: str(c.type, 24) } : {}), ...(isInt(c.dc, 1, 30) ? { dc: c.dc, prone: c.prone === true } : {}) };
     if (Object.keys(t).length) o.tactics = t;
   }
+  if (isInt(m.multi, 2, 8)) o.multi = m.multi;   // MD-86: Multiattack: so many attacks of any kind, or the ways to combine them by name (scripts/packs/add-multiattack.py)
+  else if (Array.isArray(m.multi)) { const ways = m.multi.slice(0, 6).map(w => (Array.isArray(w) ? w : []).slice(0, 8).map(s => str(s, 120)).filter(Boolean)).filter(w => w.length > 1); if (ways.length) o.multi = ways; }
   if (typeof m.traits === 'string' && m.traits.trim()) o.traits = m.traits.trim().slice(0, 2000);   // MD-27: free text, for the DM; its lines are kept
   if (m.random === false) o.random = false;   // MD-27: never picked for a random scene
   if (Array.isArray(m.attacks)) {

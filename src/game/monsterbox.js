@@ -124,6 +124,7 @@ export function openMonsters({ pick = false } = {}) {
           el('h2', '', 'Speed (feet)'), grid('three', ...M.MODES.map(k => input('speed.' + k, MODE[k], x.speed, k, { numbers: true, max: 3 }))),
           el('h2', '', 'Abilities'), grid('three', ...M.ABILITIES.map(k => input('ab.' + k, ABILITY[k], x.abilities, k, { numbers: true, max: 2 }))),
           el('h2', '', 'Attacks'), ...x.attacks.map(attack), err('atk'), button('', 'Add an attack', () => change('An attack is added.', () => { f().attacks.push(M.newAttack(x.cr)); })),
+          select('times', 'Attacks a turn', x.times || '1', [...(((d.base || {}).multi || []).length || x.times === 'book' ? [['book', 'As its stat block says']] : []), ...[1, 2, 3, 4, 5].map(n => [String(n), String(n)])], v => { x.times = v; }),
           ...(x.attacks.length ? [] : [el('p', 'dim', 'With no attack it cannot hit anyone.')]),
           more, label('Traits (notes for the DM; the game does not act on them)', tr),
           check_('May turn up in random scenes', x.random !== false, v => { x.random = v; }), acts);

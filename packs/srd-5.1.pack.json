@@ -54,6 +54,13 @@
      "type": "bludgeoning",
      "reach": 10
     }
+   ],
+   "multi": [
+    [
+     "Tentacle",
+     "Tentacle",
+     "Tentacle"
+    ]
    ]
   },
   {
@@ -142,6 +149,13 @@
    ],
    "immune": [
     "acid"
+   ],
+   "multi": [
+    [
+     "Bite",
+     "Claw",
+     "Claw"
+    ]
    ]
   },
   {
@@ -199,6 +213,13 @@
    ],
    "immune": [
     "lightning"
+   ],
+   "multi": [
+    [
+     "Bite",
+     "Claw",
+     "Claw"
+    ]
    ]
   },
   {
@@ -250,6 +271,13 @@
    ],
    "immune": [
     "fire"
+   ],
+   "multi": [
+    [
+     "Bite",
+     "Claw",
+     "Claw"
+    ]
    ]
   },
   {
@@ -301,6 +329,13 @@
    ],
    "immune": [
     "lightning"
+   ],
+   "multi": [
+    [
+     "Bite",
+     "Claw",
+     "Claw"
+    ]
    ]
   },
   {
@@ -352,6 +387,13 @@
    ],
    "immune": [
     "acid"
+   ],
+   "multi": [
+    [
+     "Bite",
+     "Claw",
+     "Claw"
+    ]
    ]
   },
   {
@@ -403,6 +445,13 @@
    ],
    "immune": [
     "fire"
+   ],
+   "multi": [
+    [
+     "Bite",
+     "Claw",
+     "Claw"
+    ]
    ]
   },
   {
@@ -460,6 +509,13 @@
    ],
    "immune": [
     "poison"
+   ],
+   "multi": [
+    [
+     "Bite",
+     "Claw",
+     "Claw"
+    ]
    ]
   },
   {
@@ -517,6 +573,13 @@
    ],
    "immune": [
     "fire"
+   ],
+   "multi": [
+    [
+     "Bite",
+     "Claw",
+     "Claw"
+    ]
    ]
   },
   {
@@ -568,6 +631,13 @@
    ],
    "immune": [
     "cold"
+   ],
+   "multi": [
+    [
+     "Bite",
+     "Claw",
+     "Claw"
+    ]
    ]
   },
   {
@@ -625,6 +695,13 @@
    ],
    "immune": [
     "cold"
+   ],
+   "multi": [
+    [
+     "Bite",
+     "Claw",
+     "Claw"
+    ]
    ]
   },
   {
@@ -666,6 +743,12 @@
    ],
    "immune": [
     "poison"
+   ],
+   "multi": [
+    [
+     "Slam",
+     "Slam"
+    ]
    ]
   },
   {
@@ -724,6 +807,13 @@
    ],
    "immune": [
     "acid"
+   ],
+   "multi": [
+    [
+     "Bite",
+     "Claw",
+     "Claw"
+    ]
    ]
   },
   {
@@ -782,6 +872,13 @@
    ],
    "immune": [
     "lightning"
+   ],
+   "multi": [
+    [
+     "Bite",
+     "Claw",
+     "Claw"
+    ]
    ]
   },
   {
@@ -834,6 +931,13 @@
    ],
    "immune": [
     "fire"
+   ],
+   "multi": [
+    [
+     "Bite",
+     "Claw",
+     "Claw"
+    ]
    ]
   },
   {
@@ -886,6 +990,13 @@
    ],
    "immune": [
     "lightning"
+   ],
+   "multi": [
+    [
+     "Bite",
+     "Claw",
+     "Claw"
+    ]
    ]
   },
   {
@@ -938,6 +1049,13 @@
    ],
    "immune": [
     "acid"
+   ],
+   "multi": [
+    [
+     "Bite",
+     "Claw",
+     "Claw"
+    ]
    ]
   },
   {
@@ -990,6 +1108,13 @@
    ],
    "immune": [
     "fire"
+   ],
+   "multi": [
+    [
+     "Bite",
+     "Claw",
+     "Claw"
+    ]
    ]
   },
   {
@@ -1048,6 +1173,13 @@
    ],
    "immune": [
     "poison"
+   ],
+   "multi": [
+    [
+     "Bite",
+     "Claw",
+     "Claw"
+    ]
    ]
   },
   {
@@ -1106,6 +1238,13 @@
    ],
    "immune": [
     "fire"
+   ],
+   "multi": [
+    [
+     "Bite",
+     "Claw",
+     "Claw"
+    ]
    ]
   },
   {
@@ -1158,6 +1297,13 @@
    ],
    "immune": [
     "cold"
+   ],
+   "multi": [
+    [
+     "Bite",
+     "Claw",
+     "Claw"
+    ]
    ]
   },
   {
@@ -1216,6 +1362,13 @@
    ],
    "immune": [
     "cold"
+   ],
+   "multi": [
+    [
+     "Bite",
+     "Claw",
+     "Claw"
+    ]
    ]
   },
   {
@@ -1254,6 +1407,12 @@
     "bludgeoning (nonmagical)",
     "piercing (nonmagical)",
     "slashing (nonmagical)"
+   ],
+   "multi": [
+    [
+     "Claw",
+     "Claw"
+    ]
    ]
   },
   {
@@ -1290,6 +1449,12 @@
    "immune": [
     "poison",
     "psychic"
+   ],
+   "multi": [
+    [
+     "*m",
+     "*m"
+    ]
    ]
   },
   {
@@ -1369,6 +1534,12 @@
      "range": 25,
      "long": 50
     }
+   ],
+   "multi": [
+    [
+     "Fist",
+     "Fist"
+    ]
    ]
   },
   {
@@ -1463,6 +1634,12 @@
    ],
    "resist": [
     "poison"
+   ],
+   "multi": [
+    [
+     "Shortsword",
+     "Shortsword"
+    ]
    ]
   },
   {
@@ -1743,6 +1920,12 @@
    "immune": [
     "fire",
     "poison"
+   ],
+   "multi": [
+    [
+     "Longsword",
+     "Whip"
+    ]
    ]
   },
   {
@@ -1824,6 +2007,17 @@
      "range": 20,
      "long": 60
     }
+   ],
+   "multi": [
+    [
+     "Scimitar",
+     "Scimitar",
+     "Dagger"
+    ],
+    [
+     "Dagger",
+     "Dagger"
+    ]
    ]
   },
   {
@@ -1882,6 +2076,17 @@
    "immune": [
     "fire",
     "poison"
+   ],
+   "multi": [
+    [
+     "Claw",
+     "Claw",
+     "Tail"
+    ],
+    [
+     "Hurl Flame",
+     "Hurl Flame"
+    ]
    ]
   },
   {
@@ -2010,6 +2215,12 @@
    "immune": [
     "fire",
     "poison"
+   ],
+   "multi": [
+    [
+     "Beard",
+     "Glaive"
+    ]
    ]
   },
   {
@@ -2060,6 +2271,12 @@
    ],
    "immune": [
     "lightning"
+   ],
+   "multi": [
+    [
+     "Bite",
+     "Constrict"
+    ]
    ]
   },
   {
@@ -2131,6 +2348,12 @@
      "damage": "2d4+2",
      "type": "slashing"
     }
+   ],
+   "multi": [
+    [
+     "Bite",
+     "Claws"
+    ]
    ]
   },
   {
@@ -2427,6 +2650,13 @@
    "immune": [
     "fire",
     "poison"
+   ],
+   "multi": [
+    [
+     "Claw",
+     "Claw",
+     "Sting"
+    ]
    ]
   },
   {
@@ -2536,6 +2766,12 @@
      "damage": "2d6+4",
      "type": "slashing"
     }
+   ],
+   "multi": [
+    [
+     "Bite",
+     "Claws"
+    ]
    ]
   },
   {
@@ -2729,7 +2965,17 @@
      "damage": "3d6",
      "type": "piercing"
     }
-   }
+   },
+   "multi": [
+    [
+     "Pike",
+     "Hooves"
+    ],
+    [
+     "Longbow",
+     "Longbow"
+    ]
+   ]
   },
   {
    "name": "Chain Devil",
@@ -2773,6 +3019,12 @@
    "immune": [
     "fire",
     "poison"
+   ],
+   "multi": [
+    [
+     "Chain",
+     "Chain"
+    ]
    ]
   },
   {
@@ -2819,6 +3071,13 @@
      "damage": "2d6+4",
      "type": "slashing"
     }
+   ],
+   "multi": [
+    [
+     "Bite",
+     "Horns",
+     "Claws"
+    ]
    ]
   },
   {
@@ -2856,6 +3115,12 @@
    ],
    "immune": [
     "poison"
+   ],
+   "multi": [
+    [
+     "Pincer",
+     "Pincer"
+    ]
    ]
   },
   {
@@ -2901,6 +3166,12 @@
     "bludgeoning (nonmagical, not adamantine)",
     "piercing (nonmagical, not adamantine)",
     "slashing (nonmagical, not adamantine)"
+   ],
+   "multi": [
+    [
+     "Slam",
+     "Slam"
+    ]
    ]
   },
   {
@@ -2942,6 +3213,12 @@
      "type": "slashing",
      "reach": 10
     }
+   ],
+   "multi": [
+    [
+     "Bite",
+     "Tail"
+    ]
    ]
   },
   {
@@ -2984,6 +3261,12 @@
      "range": 60,
      "long": 240
     }
+   ],
+   "multi": [
+    [
+     "Morningstar",
+     "Morningstar"
+    ]
    ]
   },
   {
@@ -3279,6 +3562,12 @@
      "range": 20,
      "long": 60
     }
+   ],
+   "multi": [
+    [
+     "*m",
+     "*m"
+    ]
    ]
   },
   {
@@ -3379,6 +3668,12 @@
       "dc": 12
      }
     }
+   ],
+   "multi": [
+    [
+     "Bite",
+     "Bite"
+    ]
    ]
   },
   {
@@ -3454,6 +3749,12 @@
     "bludgeoning (nonmagical)",
     "piercing (nonmagical)",
     "slashing (nonmagical)"
+   ],
+   "multi": [
+    [
+     "*m",
+     "*m"
+    ]
    ]
   },
   {
@@ -3531,6 +3832,13 @@
    "immune": [
     "lightning",
     "thunder"
+   ],
+   "multi": [
+    [
+     "Scimitar",
+     "Scimitar",
+     "Scimitar"
+    ]
    ]
   },
   {
@@ -3562,6 +3870,12 @@
      "damage": "1d6+4",
      "type": "bludgeoning"
     }
+   ],
+   "multi": [
+    [
+     "*m",
+     "*m"
+    ]
    ]
   },
   {
@@ -3650,6 +3964,17 @@
    ],
    "resist": [
     "fire"
+   ],
+   "multi": [
+    [
+     "Bite",
+     "Claw",
+     "Claw"
+    ],
+    [
+     "Bite",
+     "Tail"
+    ]
    ]
   },
   {
@@ -3697,6 +4022,12 @@
    ],
    "immune": [
     "poison"
+   ],
+   "multi": [
+    [
+     "Bite",
+     "Claws"
+    ]
    ]
   },
   {
@@ -3758,6 +4089,18 @@
       }
      ]
     }
+   ],
+   "multi": [
+    [
+     "Longsword|Bite",
+     "Longsword",
+     "Longsword"
+    ],
+    [
+     "Longbow|Bite",
+     "Longbow",
+     "Longbow"
+    ]
    ]
   },
   {
@@ -3980,6 +4323,12 @@
    ],
    "vulnerable": [
     "thunder"
+   ],
+   "multi": [
+    [
+     "Slam",
+     "Slam"
+    ]
    ]
   },
   {
@@ -4029,6 +4378,16 @@
    ],
    "immune": [
     "fire"
+   ],
+   "multi": [
+    [
+     "Scimitar",
+     "Scimitar"
+    ],
+    [
+     "Hurl Flame",
+     "Hurl Flame"
+    ]
    ]
   },
   {
@@ -4233,6 +4592,13 @@
    "immune": [
     "fire",
     "poison"
+   ],
+   "multi": [
+    [
+     "*",
+     "*",
+     "*"
+    ]
    ]
   },
   {
@@ -4283,6 +4649,12 @@
      "damage": "2d4+2",
      "type": "slashing"
     }
+   ],
+   "multi": [
+    [
+     "Bite",
+     "Claws"
+    ]
    ]
   },
   {
@@ -4322,6 +4694,12 @@
      "damage": "2d8+5",
      "type": "piercing"
     }
+   ],
+   "multi": [
+    [
+     "Battleaxe",
+     "Morningstar"
+    ]
    ]
   },
   {
@@ -4352,14 +4730,7 @@
      "toHit": 6,
      "damage": "2d6+3",
      "type": "fire",
-     "rider": "If the target is a creature or a flammable object, it ignites. Until a creature takes an action to douse the fire, the target takes 5 (1d10) fire damage at the start of each of its turns. , swim 90 ft."
-    },
-    {
-     "name": "Slam",
-     "kind": "melee weapon",
-     "toHit": 7,
-     "damage": "2d8+4",
-     "type": "bludgeoning"
+     "rider": "If the target is a creature or a flammable object, it ignites. Until a creature takes an action to douse the fire, the target takes 5 (1d10) fire damage at the start of each of its turns."
     }
    ],
    "resist": [
@@ -4370,6 +4741,12 @@
    "immune": [
     "fire",
     "poison"
+   ],
+   "multi": [
+    [
+     "Touch",
+     "Touch"
+    ]
    ]
   },
   {
@@ -4415,6 +4792,12 @@
    ],
    "immune": [
     "fire"
+   ],
+   "multi": [
+    [
+     "Greatsword",
+     "Greatsword"
+    ]
    ]
   },
   {
@@ -4453,6 +4836,12 @@
     "bludgeoning (nonmagical, not adamantine)",
     "piercing (nonmagical, not adamantine)",
     "slashing (nonmagical, not adamantine)"
+   ],
+   "multi": [
+    [
+     "Slam",
+     "Slam"
+    ]
    ]
   },
   {
@@ -4593,6 +4982,12 @@
    ],
    "immune": [
     "cold"
+   ],
+   "multi": [
+    [
+     "Greataxe",
+     "Greataxe"
+    ]
    ]
   },
   {
@@ -4640,6 +5035,12 @@
    ],
    "immune": [
     "poison"
+   ],
+   "multi": [
+    [
+     "Bite",
+     "Claws"
+    ]
    ]
   },
   {
@@ -4852,6 +5253,12 @@
      "range": 50,
      "long": 100
     }
+   ],
+   "multi": [
+    [
+     "Fist",
+     "Fist"
+    ]
    ]
   },
   {
@@ -4890,6 +5297,12 @@
      "damage": "2d4+1",
      "type": "slashing"
     }
+   ],
+   "multi": [
+    [
+     "Bite",
+     "Claws"
+    ]
    ]
   },
   {
@@ -5123,6 +5536,12 @@
       "dc": 16
      }
     }
+   ],
+   "multi": [
+    [
+     "Bite",
+     "Tail"
+    ]
    ]
   },
   {
@@ -5161,6 +5580,12 @@
      "damage": "2d6+3",
      "type": "slashing"
     }
+   ],
+   "multi": [
+    [
+     "Beak",
+     "Talons"
+    ]
    ]
   },
   {
@@ -5590,6 +6015,13 @@
       "half": true
      }
     }
+   ],
+   "multi": [
+    [
+     "Claw",
+     "Claw",
+     "Sting"
+    ]
    ]
   },
   {
@@ -5784,7 +6216,13 @@
    ],
    "tactics": {
     "pack": true
-   }
+   },
+   "multi": [
+    [
+     "Beak",
+     "Talons"
+    ]
+   ]
   },
   {
    "name": "Giant Wasp",
@@ -5981,6 +6419,14 @@
    ],
    "immune": [
     "poison"
+   ],
+   "multi": [
+    [
+     "Pincer",
+     "Pincer",
+     "Fist",
+     "Fist"
+    ]
    ]
   },
   {
@@ -6028,6 +6474,17 @@
       "dc": 15
      }
     }
+   ],
+   "multi": [
+    [
+     "*m",
+     "*m",
+     "*m"
+    ],
+    [
+     "*r",
+     "*r"
+    ]
    ]
   },
   {
@@ -6451,6 +6908,12 @@
     "bludgeoning (nonmagical)",
     "piercing (nonmagical)",
     "slashing (nonmagical)"
+   ],
+   "multi": [
+    [
+     "Tentacles",
+     "Beak"
+    ]
    ]
   },
   {
@@ -6489,6 +6952,12 @@
      "damage": "2d6+4",
      "type": "slashing"
     }
+   ],
+   "multi": [
+    [
+     "Beak",
+     "Claws"
+    ]
    ]
   },
   {
@@ -6645,6 +7114,12 @@
    ],
    "immune": [
     "psychic"
+   ],
+   "multi": [
+    [
+     "Claw",
+     "Claw"
+    ]
    ]
   },
   {
@@ -6697,6 +7172,13 @@
    ],
    "resist": [
     "fire"
+   ],
+   "multi": [
+    [
+     "Longsword",
+     "Longsword",
+     "Shortsword"
+    ]
    ]
   },
   {
@@ -6735,6 +7217,12 @@
      "damage": "1d4+1",
      "type": "bludgeoning"
     }
+   ],
+   "multi": [
+    [
+     "Claws",
+     "Club"
+    ]
    ]
   },
   {
@@ -6860,6 +7348,13 @@
    ],
    "immune": [
     "poison"
+   ],
+   "multi": [
+    [
+     "Bite",
+     "Claw",
+     "Claw"
+    ]
    ]
   },
   {
@@ -6902,6 +7397,12 @@
      "range": 60,
      "long": 240
     }
+   ],
+   "multi": [
+    [
+     "Greatclub",
+     "Greatclub"
+    ]
    ]
   },
   {
@@ -6940,6 +7441,12 @@
      "damage": "2d6+3",
      "type": "slashing"
     }
+   ],
+   "multi": [
+    [
+     "Beak",
+     "Claws"
+    ]
    ]
   },
   {
@@ -7090,6 +7597,13 @@
    "immune": [
     "fire",
     "poison"
+   ],
+   "multi": [
+    [
+     "Fork|Hurl Flame",
+     "Fork|Hurl Flame",
+     "Tail|Hurl Flame"
+    ]
    ]
   },
   {
@@ -7155,6 +7669,15 @@
      "type": "piercing",
      "reach": 10
     }
+   ],
+   "multi": [
+    [
+     "Bite",
+     "Bite",
+     "Bite",
+     "Bite",
+     "Bite"
+    ]
    ]
   },
   {
@@ -7264,6 +7787,13 @@
     "cold",
     "fire",
     "poison"
+   ],
+   "multi": [
+    [
+     "Bite",
+     "Claws",
+     "Tail"
+    ]
    ]
   },
   {
@@ -7397,6 +7927,12 @@
    ],
    "immune": [
     "poison"
+   ],
+   "multi": [
+    [
+     "Slam",
+     "Slam"
+    ]
    ]
   },
   {
@@ -7445,6 +7981,12 @@
     "bludgeoning (nonmagical, not adamantine)",
     "piercing (nonmagical, not adamantine)",
     "slashing (nonmagical, not adamantine)"
+   ],
+   "multi": [
+    [
+     "*m",
+     "*m"
+    ]
    ]
   },
   {
@@ -7552,6 +8094,12 @@
      "range": 100,
      "long": 400
     }
+   ],
+   "multi": [
+    [
+     "*m",
+     "*m"
+    ]
    ]
   },
   {
@@ -7647,6 +8195,13 @@
     "bludgeoning (nonmagical)",
     "piercing (nonmagical)",
     "slashing (nonmagical)"
+   ],
+   "multi": [
+    [
+     "Tentacle",
+     "Tentacle",
+     "Tentacle"
+    ]
    ]
   },
   {
@@ -7686,6 +8241,12 @@
      "damage": "2d10+3",
      "type": "slashing"
     }
+   ],
+   "multi": [
+    [
+     "Claws",
+     "Dagger"
+    ]
    ]
   },
   {
@@ -7906,6 +8467,20 @@
      "damage": "1d6+2",
      "type": "piercing"
     }
+   ],
+   "multi": [
+    [
+     "Bite",
+     "Heavy Club|Spiked Shield|Javelin"
+    ],
+    [
+     "Heavy Club",
+     "Spiked Shield|Javelin"
+    ],
+    [
+     "Javelin",
+     "Spiked Shield"
+    ]
    ]
   },
   {
@@ -8121,6 +8696,18 @@
      "range": 100,
      "long": 200
     }
+   ],
+   "multi": [
+    [
+     "Bite",
+     "Claw",
+     "Claw"
+    ],
+    [
+     "Tail Spike",
+     "Tail Spike",
+     "Tail Spike"
+    ]
    ]
   },
   {
@@ -8173,6 +8760,17 @@
    ],
    "immune": [
     "poison"
+   ],
+   "multi": [
+    [
+     "Longsword",
+     "Longsword",
+     "Longsword",
+     "Longsword",
+     "Longsword",
+     "Longsword",
+     "Tail"
+    ]
    ]
   },
   {
@@ -8269,6 +8867,17 @@
       }
      ]
     }
+   ],
+   "multi": [
+    [
+     "Snake Hair",
+     "Shortsword",
+     "Shortsword"
+    ],
+    [
+     "Longbow",
+     "Longbow"
+    ]
    ]
   },
   {
@@ -8352,6 +8961,12 @@
      "long": 60,
      "rider": "If the target is a Huge or smaller creature, it must succeed on a Strength contest against the merrow or be pulled up to 20 feet toward the merrow."
     }
+   ],
+   "multi": [
+    [
+     "Bite",
+     "Claws|Harpoon"
+    ]
    ]
   },
   {
@@ -8697,6 +9312,13 @@
    ],
    "immune": [
     "poison"
+   ],
+   "multi": [
+    [
+     "Bite",
+     "Claw",
+     "Claw"
+    ]
    ]
   },
   {
@@ -9001,6 +9623,16 @@
      "reach": 10,
      "rider": "Or 9 (1d10 + 4) slashing damage in Small or Medium form."
     }
+   ],
+   "multi": [
+    [
+     "Claw (Oni Form Only)",
+     "Claw (Oni Form Only)"
+    ],
+    [
+     "Glaive",
+     "Glaive"
+    ]
    ]
   },
   {
@@ -9094,6 +9726,13 @@
      ],
      "rider": "If the target is Medium or smaller, it is grappled (escape DC 13) and restrained until the grapple ends. The otyugh has two tentacles, each of which can grapple one target."
     }
+   ],
+   "multi": [
+    [
+     "Bite",
+     "Tentacle",
+     "Tentacle"
+    ]
    ]
   },
   {
@@ -9164,6 +9803,12 @@
      "damage": "2d8+5",
      "type": "slashing"
     }
+   ],
+   "multi": [
+    [
+     "Beak",
+     "Claws"
+    ]
    ]
   },
   {
@@ -9359,6 +10004,14 @@
    "immune": [
     "fire",
     "poison"
+   ],
+   "multi": [
+    [
+     "Bite",
+     "Claw",
+     "Mace",
+     "Tail"
+    ]
    ]
   },
   {
@@ -9403,6 +10056,12 @@
     "bludgeoning (nonmagical)",
     "piercing (nonmagical)",
     "slashing (nonmagical)"
+   ],
+   "multi": [
+    [
+     "*m",
+     "*m"
+    ]
    ]
   },
   {
@@ -9513,6 +10172,12 @@
      "damage": "2d6+5",
      "type": "slashing"
     }
+   ],
+   "multi": [
+    [
+     "Bite",
+     "Claws"
+    ]
    ]
   },
   {
@@ -9674,6 +10339,12 @@
       "half": true
      }
     }
+   ],
+   "multi": [
+    [
+     "Bite",
+     "Tail Stinger"
+    ]
    ]
   },
   {
@@ -9793,6 +10464,12 @@
     "bludgeoning (nonmagical)",
     "piercing (nonmagical)",
     "slashing (nonmagical)"
+   ],
+   "multi": [
+    [
+     "Claw",
+     "Claw"
+    ]
    ]
   },
   {
@@ -10090,6 +10767,12 @@
      "type": "slashing",
      "rider": "The target is grappled (escape DC 19). Until this grapple ends, the target is restrained, and the roc can't use its talons on another target."
     }
+   ],
+   "multi": [
+    [
+     "Beak",
+     "Talons"
+    ]
    ]
   },
   {
@@ -10275,6 +10958,12 @@
      "long": 60,
      "rider": "Or 5 (1d8 + 1) piercing damage if used with two hands to make a melee attack."
     }
+   ],
+   "multi": [
+    [
+     "Bite",
+     "Claws|Spear"
+    ]
    ]
   },
   {
@@ -10335,6 +11024,12 @@
    ],
    "vulnerable": [
     "cold"
+   ],
+   "multi": [
+    [
+     "Spear",
+     "Tail"
+    ]
    ]
   },
   {
@@ -10462,6 +11157,16 @@
      "damage": "1d8+2",
      "type": "piercing"
     }
+   ],
+   "multi": [
+    [
+     "*m",
+     "*m"
+    ],
+    [
+     "*r",
+     "*r"
+    ]
    ]
   },
   {
@@ -10604,6 +11309,12 @@
    ],
    "immune": [
     "lightning"
+   ],
+   "multi": [
+    [
+     "Slam",
+     "Slam"
+    ]
    ]
   },
   {
@@ -10639,6 +11350,12 @@
    ],
    "immune": [
     "poison"
+   ],
+   "multi": [
+    [
+     "Fist",
+     "Fist"
+    ]
    ]
   },
   {
@@ -10811,6 +11528,12 @@
    "immune": [
     "necrotic",
     "poison"
+   ],
+   "multi": [
+    [
+     "Greatsword",
+     "Greatsword"
+    ]
    ]
   },
   {
@@ -11030,6 +11753,12 @@
      "range": 30,
      "long": 120
     }
+   ],
+   "multi": [
+    [
+     "*m",
+     "*m"
+    ]
    ]
   },
   {
@@ -11151,6 +11880,12 @@
       "dc": 17
      }
     }
+   ],
+   "multi": [
+    [
+     "Greatclub",
+     "Greatclub"
+    ]
    ]
   },
   {
@@ -11190,6 +11925,12 @@
     "bludgeoning (nonmagical, not adamantine)",
     "piercing (nonmagical, not adamantine)",
     "slashing (nonmagical, not adamantine)"
+   ],
+   "multi": [
+    [
+     "Slam",
+     "Slam"
+    ]
    ]
   },
   {
@@ -11239,6 +11980,12 @@
    "immune": [
     "lightning",
     "thunder"
+   ],
+   "multi": [
+    [
+     "Greatsword",
+     "Greatsword"
+    ]
    ]
   },
   {
@@ -11580,6 +12327,15 @@
     "bludgeoning (nonmagical)",
     "piercing (nonmagical)",
     "slashing (nonmagical)"
+   ],
+   "multi": [
+    [
+     "Bite",
+     "Claw",
+     "Claw",
+     "Horns",
+     "Tail"
+    ]
    ]
   },
   {
@@ -11624,7 +12380,13 @@
    ],
    "tactics": {
     "pack": true
-   }
+   },
+   "multi": [
+    [
+     "*m",
+     "*m"
+    ]
+   ]
   },
   {
    "name": "Tiger",
@@ -11719,6 +12481,12 @@
    ],
    "vulnerable": [
     "fire"
+   ],
+   "multi": [
+    [
+     "Slam",
+     "Slam"
+    ]
    ]
   },
   {
@@ -11844,6 +12612,13 @@
      "damage": "2d6+4",
      "type": "slashing"
     }
+   ],
+   "multi": [
+    [
+     "Bite",
+     "Claw",
+     "Claw"
+    ]
    ]
   },
   {
@@ -11937,7 +12712,13 @@
      "dc": 15,
      "prone": true
     }
-   }
+   },
+   "multi": [
+    [
+     "Hooves",
+     "Horn"
+    ]
+   ]
   },
   {
    "name": "Vampire",
@@ -12043,6 +12824,12 @@
     "bludgeoning (nonmagical)",
     "piercing (nonmagical)",
     "slashing (nonmagical)"
+   ],
+   "multi": [
+    [
+     "Claws",
+     "Claws|Bite"
+    ]
    ]
   },
   {
@@ -12092,6 +12879,13 @@
      "range": 100,
      "long": 400
     }
+   ],
+   "multi": [
+    [
+     "Longsword",
+     "Longsword",
+     "Shortsword"
+    ]
    ]
   },
   {
@@ -12124,6 +12918,12 @@
      "type": "necrotic",
      "reach": 10
     }
+   ],
+   "multi": [
+    [
+     "Rotting Touch",
+     "Rotting Touch"
+    ]
    ]
   },
   {
@@ -12174,6 +12974,12 @@
    ],
    "immune": [
     "poison"
+   ],
+   "multi": [
+    [
+     "Beak",
+     "Talons"
+    ]
    ]
   },
   {
@@ -12327,6 +13133,12 @@
    ],
    "immune": [
     "poison"
+   ],
+   "multi": [
+    [
+     "Slam",
+     "Slam"
+    ]
    ]
   },
   {
@@ -12413,6 +13225,16 @@
     "bludgeoning (nonmagical, not silvered)",
     "piercing (nonmagical, not silvered)",
     "slashing (nonmagical, not silvered)"
+   ],
+   "multi": [
+    [
+     "Claw (Bear or Hybrid Form Only)",
+     "Claw (Bear or Hybrid Form Only)"
+    ],
+    [
+     "Greataxe (Humanoid or Hybrid Form Only)",
+     "Greataxe (Humanoid or Hybrid Form Only)"
+    ]
    ]
   },
   {
@@ -12764,6 +13586,16 @@
    ],
    "immune": [
     "poison"
+   ],
+   "multi": [
+    [
+     "Longsword|Life Drain",
+     "Longsword"
+    ],
+    [
+     "Longbow",
+     "Longbow"
+    ]
    ]
   },
   {
@@ -13035,6 +13867,12 @@
       "half": true
      }
     }
+   ],
+   "multi": [
+    [
+     "Bite",
+     "Stinger"
+    ]
    ]
   },
   {
@@ -13078,6 +13916,14 @@
    "resist": [
     "piercing (nonmagical, not adamantine)",
     "slashing (nonmagical, not adamantine)"
+   ],
+   "multi": [
+    [
+     "Claw",
+     "Claw",
+     "Claw",
+     "Bite"
+    ]
    ]
   },
   {
@@ -13127,6 +13973,13 @@
    ],
    "immune": [
     "acid"
+   ],
+   "multi": [
+    [
+     "Bite",
+     "Claw",
+     "Claw"
+    ]
    ]
   },
   {
@@ -13176,6 +14029,13 @@
    ],
    "immune": [
     "lightning"
+   ],
+   "multi": [
+    [
+     "Bite",
+     "Claw",
+     "Claw"
+    ]
    ]
   },
   {
@@ -13219,6 +14079,13 @@
    ],
    "immune": [
     "fire"
+   ],
+   "multi": [
+    [
+     "Bite",
+     "Claw",
+     "Claw"
+    ]
    ]
   },
   {
@@ -13262,6 +14129,13 @@
    ],
    "immune": [
     "lightning"
+   ],
+   "multi": [
+    [
+     "Bite",
+     "Claw",
+     "Claw"
+    ]
    ]
   },
   {
@@ -13305,6 +14179,13 @@
    ],
    "immune": [
     "acid"
+   ],
+   "multi": [
+    [
+     "Bite",
+     "Claw",
+     "Claw"
+    ]
    ]
   },
   {
@@ -13348,6 +14229,13 @@
    ],
    "immune": [
     "fire"
+   ],
+   "multi": [
+    [
+     "Bite",
+     "Claw",
+     "Claw"
+    ]
    ]
   },
   {
@@ -13397,6 +14285,13 @@
    ],
    "immune": [
     "poison"
+   ],
+   "multi": [
+    [
+     "Bite",
+     "Claw",
+     "Claw"
+    ]
    ]
   },
   {
@@ -13446,6 +14341,13 @@
    ],
    "immune": [
     "fire"
+   ],
+   "multi": [
+    [
+     "Bite",
+     "Claw",
+     "Claw"
+    ]
    ]
   },
   {
@@ -13489,6 +14391,13 @@
    ],
    "immune": [
     "cold"
+   ],
+   "multi": [
+    [
+     "Bite",
+     "Claw",
+     "Claw"
+    ]
    ]
   },
   {
@@ -13538,6 +14447,13 @@
    ],
    "immune": [
     "cold"
+   ],
+   "multi": [
+    [
+     "Bite",
+     "Claw",
+     "Claw"
+    ]
    ]
   },
   {

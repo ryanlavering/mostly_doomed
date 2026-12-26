@@ -162,12 +162,13 @@ export function nowParts({ table: t, g, me, isDM, $, opts = {} }) {
   const used = (e && (e.acts || {})[act]) || {};
   let weapons = null, foeAim = false, aside = [];
   if (!call && (mine || monMine) && g.pos[act]) {
-    const off = offs.length > 0, p = !used.action || off ? pickAttack(g, act, pd0, mem.pick, off) : null, feetLeft = aim ? Math.max(0, aim.budget(act).max - aim.budget(act).used) : 0;
+    const again = used.action && used.more > 0, off = offs.length > 0 && !again, p = !used.action || again || off ? pickAttack(g, act, pd0, mem.pick, off) : null, feetLeft = aim ? Math.max(0, aim.budget(act).max - aim.budget(act).used) : 0;
     foeAim = !!tapped && !aim.dest;
     if (p && p.attacks.length && p.foes.length) weapons = attackBox({ t, g, act, $, off });
     const name = p && p.target ? nameOf(g, p.target) : '', atk = now.actions.find(a => a.id === 'attack');
     if (p && !p.why && !off) {
       const a = p.attack; now.text = `${short(a.label)} on ${name}, ${a.bonus >= 0 ? '+' : ''}${a.bonus || 0} to hit${p.edge ? `, ${p.edge}` : ''}${p.cover && p.cover.ac ? `, +${p.cover.ac} AC for ${p.cover.by}` : ''}`;
+      if (again) now.text = `${used.more === 1 ? 'One more attack' : `${used.more} more attacks`}. ${now.text}`;
       if (atk) atk.label = `Attack ${p.target[0] === 'c' ? name.split(' ')[0] : name}`;   // the line above has the whole name: the button has room for a first name
     } else if (p && p.why && !off) {
       now.text = p.why.replace('that foe is', `${name} is`);
@@ -180,7 +181,7 @@ export function nowParts({ table: t, g, me, isDM, $, opts = {} }) {
             const dis = pal && pal.find(a => a.id === 'disengage' && a.ok); if (dis) { now.actions = now.actions.filter(a => a.id !== 'disengage'); now.actions.splice(now.actions.findIndex(a => a.id === 'moveto') + 1, 0, { id: 'disengage', label: 'Disengage', pal: dis, kept: true }); } }
         } else { now.actions.splice(now.actions.indexOf(atk), 1); if (way) now.text = `${name} is ${way.ft} ft of walking away: too far this turn.`; }
       }
-    } else if (used.action && !off) now.text = tapped ? `${nameOf(g, tapped)}${aim.foeSays(tapped) ? `: ${aim.foeSays(tapped)}` : ''}.` : feetLeft ? 'You can still move.' : 'That is all for this turn.';
+    } else if (used.action && !again && !off) now.text = tapped ? `${nameOf(g, tapped)}${aim.foeSays(tapped) ? `: ${aim.foeSays(tapped)}` : ''}.` : feetLeft ? 'You can still move.' : 'That is all for this turn.';
     else if (off) now.text = p.why || `Off-hand attack on ${name}, bonus action`;
     if (monMine) { if (weapons) now.actions.splice(now.actions.findIndex(a => a.id === 'end-turn'), 0, { id: 'more', label: 'More…' }); if (isDM && used.action && tapped) now.actions.unshift({ id: 'foecard', label: 'HP and more' }); }
     else if (isDM && used.action && tapped && tapped[0] === 'm') now.actions.unshift({ id: 'foecard', label: 'HP and more' });
@@ -220,7 +221,7 @@ export function nowParts({ table: t, g, me, isDM, $, opts = {} }) {
   if (isDM) for (const u of up) hands.push($('div', { class: 'row nowhand', role: 'alert', 'data-qk': 'hand:' + u, 'data-nonstop': '' }, $('span', {}, `✋ ${who(u)} raised a hand.`), g.halt || !e ? null : $('button', { class: 'small primary', onclick: () => t.submit('g/pause', { on: true }) }, 'Pause'), $('button', { class: 'small', onclick: () => t.submit('g/raise', { uid: u, up: false }) }, 'Lower it')));
   const corner = isDM ? (e && !g.halt ? $('button', { class: 'nowcorner' + (up.length ? ' primary' : ''), 'aria-label': 'Pause the game', title: 'Pause: nobody moves until you resume', onclick: () => t.submit('g/pause', { on: true }) }, '⏸') : $('span', { class: 'badge muted nowrole' }, 'DM'))
     : $('button', { class: 'nowcorner' + (myHand ? ' primary' : ''), 'aria-label': myHand ? 'Lower your hand' : 'Raise your hand', 'aria-pressed': String(myHand), title: myHand ? 'The DM sees your hand. Tap to lower it.' : 'Raise your hand: the DM is told', onclick: () => t.submit('g/raise', { up: !myHand }) }, '✋');   // one spot for everybody (PD-348.34)
-  const left = () => { const u = (e.acts || {})[act] || {}; const ft = aim && g.pos[act] ? `${Math.max(0, aim.budget(act).max - aim.budget(act).used)} ft` : ''; return [ft, u.action ? '' : 'Action', u.bonus ? '' : 'Bonus action'].filter(Boolean).join(' · ') || 'Nothing left but moving'; };
+  const left = () => { const u = (e.acts || {})[act] || {}; const ft = aim && g.pos[act] ? `${Math.max(0, aim.budget(act).max - aim.budget(act).used)} ft` : ''; return [ft, u.action ? '' : 'Action', u.action && u.more > 0 ? `${u.more} more attack${u.more > 1 ? 's' : ''}` : '', u.bonus ? '' : 'Bonus action'].filter(Boolean).join(' · ') || 'Nothing left but moving'; };
   return { stage: now.stage, chip: now.chip, mode: e ? 'Play' : 'Design', text: now.text, act, mine, monMine, foeAim, buttons: shown.map(button), extras: [...extras], readies, more, notes, asks, hands, corner, left: mine && !g.halt ? left() : '' };
 }
 export { nameOf };

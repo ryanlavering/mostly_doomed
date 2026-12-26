@@ -21,6 +21,10 @@ export const dodgeHelpsSave = () => false;
 export const reactionBack = reacted => reacted || {};
 export const reactionSpent = () => true;
 
+/** An attack is an action: nothing more comes with it. */
+export const extraAttacks = () => 0;
+export const blows = () => ({ n: 0, keys: [] });
+
 /** Drawing and putting away take an action; dropping is free. */
 export function handCost(who, act) {
   if (!who.active) return { ok: false, use: 'none', why: 'It is not your turn: weapons change on your own turn.' };

@@ -13,7 +13,7 @@ export function formsFor(ch, pool, info) {
   const l = levelOf(ch); if (String(ch.class || '').trim().toLowerCase() !== 'druid' || l < 2) return [];
   return (pool || []).filter(m => /^beast\b/i.test(String(m.type || '')) && crNum(m.cr) <= crMax(l) && Number.isInteger(m.hp) && m.hp > 0).map(m => ({ m, i: info(m) }))
     .filter(({ i }) => i && (l >= 8 || !i.speeds.fly) && (l >= 4 || !i.speeds.swim) && i.speed > 0)
-    .map(({ m, i }) => ({ name: m.name, hp: m.hp, max: m.hp, ac: i.ac, speed: i.speed, cr: String(m.cr), ...Object.fromEntries(['str', 'dex', 'con'].map(a => [a, (m.abilities || {})[a] ?? 10])),
+    .map(({ m, i }) => ({ name: m.name, hp: m.hp, max: m.hp, ac: i.ac, speed: i.speed, cr: String(m.cr), ...Object.fromEntries(['str', 'dex', 'con'].map(a => [a, (m.abilities || {})[a] ?? 10])), ...(i.multi ? { multi: i.multi } : {}),
       atk: i.attacks.filter(a => a.damage && !a.ranged).slice(0, 3).map(a => Object.fromEntries(['name', 'toHit', 'damage', 'type', 'reach', 'plus', 'rider', 'save'].filter(k => a[k] !== undefined).map(k => [k, a[k]]))) }))
     .filter(f => f.atk.length).sort((a, b) => worth(b) - worth(a) || (a.name < b.name ? -1 : 1));
 }

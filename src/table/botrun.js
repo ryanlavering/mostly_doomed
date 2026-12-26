@@ -63,7 +63,7 @@ export function meOf(g, key, pd) {
   if (isMonsterKey(key)) {
     const row = ((pd.bag.init || {}).rows || []).find(r => r.name === key.slice(2)), info = pd.monsterInfo(baseName(key.slice(2))) || {};
     const at = (info.attacks || []).filter(a => a.damage).map(a => row && row.hp ? swarmed(a, row.hp.cur, row.hp.max) : swarmed(a, 1, 1)).map((a, i) => ({ key: 'm' + i, label: a.name, reach: a.reach || 5, ranged: !!a.ranged, thrown: !!a.thrown, range: a.range || (a.ranged ? 60 : 0), long: a.long || 0, type: a.type, how: { weapon: true }, bonus: a.toHit, dmg: a.damage, plus: a.plus, rider: a.rider, save: a.save }));
-    return { key, ...(spellsOn(g, key).turned ? { flee: true } : {}), tactics: info.tactics, hp: row && row.hp ? row.hp.cur : (loose[key] ?? 7), maxHp: row && row.hp ? row.hp.max : 7, speed: Math.max(0, (info.speed || 30) - slowed(g, key)), role: at.length && at.every(x => x.ranged) ? 'ranged' : 'melee', attacks: at.length ? at : [{ key: 'm0', label: 'Strike', reach: 5, bonus: 3, dmg: '1d6' }] };
+    return { key, ...(spellsOn(g, key).turned ? { flee: true } : {}), tactics: info.tactics, ...(info.multi ? { multi: info.multi } : {}), hp: row && row.hp ? row.hp.cur : (loose[key] ?? 7), maxHp: row && row.hp ? row.hp.max : 7, speed: Math.max(0, (info.speed || 30) - slowed(g, key)), role: at.length && at.every(x => x.ranged) ? 'ranged' : 'melee', attacks: at.length ? at : [{ key: 'm0', label: 'Strike', reach: 5, bonus: 3, dmg: '1d6' }] };
   }
   const cid = key.slice(2), ch = (pd.bag.characters || []).find(c => c.id === cid), card = (entryOf(g, key) || [0, {}])[1].card || {};
   const at = (pd.attacksOf(cid) || []).map(a => ({ ...a, range: a.range || (a.ranged ? 60 : 0) }));
@@ -72,11 +72,12 @@ export function meOf(g, key, pd) {
   const hands = pd.handsOf ? pd.handsOf(cid) || [] : [], twin = /^monk$/i.test(cls.trim()) || hands.filter(h => h.kind === 'weapon' && h.state === 'held' && h.light && !h.ranged).length > 1;   // a second strike with the bonus action
   const powers = (pd.powersOf ? pd.powersOf(cid) : []).map(p => p.kind === 'turn' ? { ...p, n: turnable(g, key, p, pd).length } : p.kind === 'share' ? { ...p, n: shares(g, key, p).reduce((a, x) => a + x.n, 0) } : p);
   const own = card.hp ? card.hp : { cur: 10, max: 10 }, hpCur = ch && ch.hp ? ch.hp.cur ?? ch.hp.max : own.cur, hpMax = ch && ch.hp ? ch.hp.max : own.max, form = ch && ch.form;
-  if (form) return { key, powers, formed: true, potion: false, word: null, heal: null, twin: false, hp: form.hp, maxHp: form.max, speed: Math.max(0, form.speed - slowed(g, key)), stance: 'lead', hands: [], role: 'melee', attacks: at };   // MD-52: a beast fights as one
+  if (form) return { key, powers, formed: true, ...(form.multi ? { multi: form.multi } : {}), potion: false, word: null, heal: null, twin: false, hp: form.hp, maxHp: form.max, speed: Math.max(0, form.speed - slowed(g, key)), stance: 'lead', hands: [], role: 'melee', attacks: at };   // MD-52: a beast fights as one
   // MD-52: the form a druid would take: one that hits at least as well as the druid does, or any when the druid is half down
   const beast = powers.some(p => p.kind === 'shape' && p.left > 0) ? (pd.formsOf(cid) || [])[0] : null, better = beast && (hpCur <= hpMax / 2 || beast.atk[0].toHit >= Math.max(0, ...at.filter(a => !a.slot).map(a => a.bonus || 0)));
   const boon = hf.kind === 'slot' && hf.left > 1 && pd.spellsOf ? (pd.spellsOf(cid) || []).find(s => s.boon === 'bless' && !s.ends && s.slots.length) : null;   // MD-50: a slot stays for healing
-  return { key, potion, word, twin, ...(boon ? { boon } : {}), ...(better ? { beast } : {}), powers, heal: supports ? { key: 'cure', range: 5, kind: hf.kind } : null, hp: ch && ch.hp ? ch.hp.cur : card.hp ? card.hp.cur : 10, maxHp: ch && ch.hp ? ch.hp.max : card.hp ? card.hp.max : 10, speed: Math.max(0, (card.speed || 30) - slowed(g, key)), stance: SUPPORT.test(cls) ? 'stick' : RANGED.test(cls) ? 'trail' : 'lead', hands, role: SUPPORT.test(cls) ? 'support' : RANGED.test(cls) && ranged ? 'ranged' : 'melee', attacks: at.length ? at : [{ key: 'improv', label: 'Improvised attack', reach: 5, bonus: 4 + Math.floor(((card.level || 1) - 1) / 4), dmg: '1d8+2' }] };
+  const extra = rulesetOfTable(g).turn.extraAttacks(cls, (ch && ch.level) || card.level);   // MD-86
+  return { key, potion, word, twin, ...(extra ? { extra } : {}), ...(boon ? { boon } : {}), ...(better ? { beast } : {}), powers, heal: supports ? { key: 'cure', range: 5, kind: hf.kind } : null, hp: ch && ch.hp ? ch.hp.cur : card.hp ? card.hp.cur : 10, maxHp: ch && ch.hp ? ch.hp.max : card.hp ? card.hp.max : 10, speed: Math.max(0, (card.speed || 30) - slowed(g, key)), stance: SUPPORT.test(cls) ? 'stick' : RANGED.test(cls) ? 'trail' : 'lead', hands, role: SUPPORT.test(cls) ? 'support' : RANGED.test(cls) && ranged ? 'ranged' : 'melee', attacks: at.length ? at : [{ key: 'improv', label: 'Improvised attack', reach: 5, bonus: 4 + Math.floor(((card.level || 1) - 1) / 4), dmg: '1d8+2' }] };
 }
 
 const hpFractions = (g, pd) => { const f = {}; for (const r of (pd.bag.init || {}).rows || []) if (r.hp && r.hp.max) f['m:' + r.name] = r.hp.cur / r.hp.max; for (const [k, n] of Object.entries(g.npcs || {})) f[k] = n.hp.cur / n.hp.max; for (const c of Object.values(g.cards)) if (!c.away && c.card.hp && c.card.hp.max) f['c:' + c.card.cid] = c.card.hp.cur / c.card.hp.max; for (const c of Object.values(g.cards)) if (c.bot) { const ch = (pd.bag.characters || []).find(x => x.id === c.card.cid); if (ch && ch.hp) f['c:' + c.card.cid] = ch.hp.cur / ch.hp.max; } for (const k of Object.keys(g.boons || {})) if (formOn(g, k)) f[k] = formOn(g, k).hp / formOn(g, k).max; return f; };
@@ -276,7 +277,7 @@ function* turnSteps(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, st
     else if (s.t === 'dodge') { if (s.pay && !(pd.usePower(key.slice(2), s.pay, 1) || {}).ok) continue; t.submit('g/stance', { key, act: 'dodge', ...(s.bonus ? { bonus: true } : {}) }); }
     else if (s.t === 'dash' || s.t === 'disengage') { { if (!Object.hasOwn(rulesetOfTable(g).turn.MOVES, s.t)) continue; if (s.pay && !(pd.usePower(key.slice(2), s.pay, 1) || {}).ok) continue; if (!t.submit('g/act', { key, act: s.t, ...(s.bonus ? { bonus: true } : {}) }) && s.bonus) continue; } say(`${name(key)} ${rulesetOfTable(g).turn.MOVES[s.t].told}.`, false); }
     else if (s.t === 'attack') {
-      if (!reaction && !s.off && acted()) continue;   // one action a turn, whichever button asks
+      if (!reaction && !s.off && !s.made && acted()) continue;   // one action a turn, whichever button asks
       if (!reaction && g.map && g.pos[s.target]) { const no = whyNot(g.map, pos, g.pos[s.target], me.attacks.find(a => a.key === s.attack) || me.attacks[0], true, distOf(g)); if (no) { say0(`${name(key)} cannot attack ${name(s.target)}: ${no}.`, true); continue; } }   // the plan was made before the move: check again from where the attacker really stands
       { const no = gripWhy(t.view().game, key, s.target, s.at || me.attacks.find(a => a.key === s.attack) || me.attacks[0]); if (no) { say0(`${name(key)} cannot attack ${name(s.target)} with that: ${no}.`, true); continue; } }   // P26-1
       const at = s.at || me.attacks.find(a => a.key === s.attack) || me.attacks[0], ac = acOfKey(g, s.target, pd);
@@ -287,11 +288,14 @@ function* turnSteps(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, st
       let pre = null; const swing = adv || dis ? { adv, dis, why } : {}, cid = key.slice(2), aim = own && key[0] === 'c' && at.damageKey && pd.diceFor && throwsOwn(t, g, key) ? pd.diceFor(cid, at.key, swing) : null;
       function* thrown(ask, run) { const tag = key + '|' + tidOf(g); throwing.add(tag); try { const v = ownRoll(t, ask, run); return v && typeof v.then === 'function' ? yield v : v; } finally { throwing.delete(tag); g = t.view().game; } }
       if (aim) {
-        pre = yield* thrown({ key, title: `${name(key)} attacks ${name(s.target)}`, sub: `${at.label}, ${aim.mod < 0 ? '' : '+'}${aim.mod} to hit`, dice: aim.dice, back: !reaction, anyTurn: reaction, alive: now => reaction || !((((now.enc || {}).acts || {})[key] || {})[s.off ? 'bonus' : 'action']) },
+        pre = yield* thrown({ key, title: `${name(key)} attacks ${name(s.target)}`, sub: `${at.label}, ${aim.mod < 0 ? '' : '+'}${aim.mod} to hit`, dice: aim.dice, back: !reaction, anyTurn: reaction, alive: now => reaction || (s.made ? ((((now.enc || {}).acts || {})[key] || {}).more > 0) : !((((now.enc || {}).acts || {})[key] || {})[s.off ? 'bonus' : 'action'])) },
           () => { if (before) before(); return pd.rollAttack(cid, at.key, swing); });
         if (pre === null) { if (onBack) onBack(); return; }
       } else if (before) before();
-      if (!reaction) t.submit('g/eact', s.off ? { key, act: 'bonus' } : { key, act: 'action', ...(s.attack ? { atk: s.attack } : {}), ...((me.attacks.find(a => a.key === s.attack) || {}).slot ? { leveled: true } : {}) });   // an opportunity attack costs the reaction, not the action
+      const made = [...(s.made || []), at.key], next = reaction || s.off ? { n: 0 } : rulesetOfTable(g).turn.blows(me, made);   // MD-86: Multiattack, Extra Attack
+      if (next.n && !own) steps.splice(i + 1, 0, { t: 'more', target: s.target, attack: at.key, made });
+      if (s.made) t.submit('g/eact', { key, act: 'action', next: true, atk: at.key, more: next.n });
+      else if (!reaction) t.submit('g/eact', s.off ? { key, act: 'bonus' } : { key, act: 'action', ...(s.attack ? { atk: s.attack } : {}), ...(next.n ? { atk: at.key, more: next.n } : {}), ...((me.attacks.find(a => a.key === s.attack) || {}).slot ? { leveled: true } : {}) });   // an opportunity attack costs the reaction, not the action
       const toss = () => { if (key[0] === 'c' && at.thrown && !at.ranged && g.pos[s.target] && gap(pos, g.pos[s.target], distOf(g)) > (at.reach || 5) && /^atk:/.test(at.key)) { const r = doHand(t, key, 'drop', at.key.slice(4), pd, true); if (r.ok) say(`${name(key)}'s ${String(at.label || 'weapon').replace(/ attack.*$/i, '').toLowerCase()} is thrown and lies where it fell.`, { k: 'guard', a: key, w: `throws the ${String(at.label || 'weapon').replace(/ attack.*$/i, '').toLowerCase()}` }); } };   // PD-365: a thrown weapon leaves the hand
       let total, nat20 = false, nat1 = false, dmg, two = '';
       const real = !pre && mat && waitK(g) === 1 && !reaction && key[0] === 'c' && at.damageKey && pd.throwAttack;
@@ -344,6 +348,13 @@ function* turnSteps(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, st
       const gave = pd.giveAwayPotion(key.slice(2)) || {}; if (!gave.ok) continue;
       t.submit('g/eact', { key, act: 'action' });
       healNow(t, g, key, s.target, rollDice(gave.dice || '2d4+2', rng), pd, `${name(key)} gives ${name(s.target)} a healing potion`, '', say, isDM);
+    } else if (s.t === 'more') {   // MD-86: the next attack of the same action: the same foe with the same weapon, or whoever and whatever it can be; a step or two when nobody is left in reach
+      const now = t.view().game, all1 = meOf(now, key, pd), { n, keys } = rulesetOfTable(g).turn.blows(all1, s.made); if (!n || isOut(now, key)) continue; g = now;   // who fell to the last blow strikes nobody who leaves
+      const attack = keys.includes(s.attack) ? s.attack : undefined, can = p => !p.why && p.attack && !(p.foes.find(f => f.k === p.target) || {}).down, p = [{ attack, target: s.target }, { target: s.target }, { attack }, {}].map(w => pickAttack(now, key, pd, { ...w, only: keys })).find(can);
+      if (p) { steps.splice(i + 1, 0, { t: 'attack', target: p.target, attack: p.attack.key, made: s.made }); continue; }
+      const use = (now.use || {})[key], went = use && use.tid === tidOf(now) ? use.ft || 0 : 0, feet = Math.max(0, all1.speed - went); if (!feet || fleeing(now, key)) continue;
+      const go = plan(now, { ...all1, attacks: all1.attacks.filter(a => keys.includes(a.key)), speed: feet, powers: [], hands: [], heal: null, word: null, potion: false, boon: null, beast: null, twin: false }, { ...planOf(now, key), hp: hpFractions(now, pd), retreat: false }), hitAt = go.findIndex(x => x.t === 'attack');
+      if (hitAt > 0 && go.slice(0, hitAt).every(x => x.t === 'move')) steps.splice(i + 1, 0, ...go.slice(0, hitAt), { ...go[hitAt], made: s.made });
     } else if (s.t === 'second') {   // MD-50: a second light weapon, a monk's fist
       const p = pickAttack(t.view().game, key, pd, {}, true); if (!p.why && p.attack && !((t.view().game.enc.acts || {})[key] || {}).bonus) steps.splice(i + 1, 0, { t: 'attack', target: p.target, attack: p.attack.key, off: true });
     } else if (s.t === 'boon') {   // MD-50: Bless

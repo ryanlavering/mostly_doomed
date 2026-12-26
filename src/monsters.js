@@ -17,12 +17,12 @@ export const CRS = ['0', '1/8', '1/4', '1/2', ...Array.from({ length: 30 }, (_, 
 const crNum = cr => { const [a, b] = String(cr).split('/').map(Number); return b ? a / b : a || 0; };
 
 /* Typical numbers for a challenge rating. These are this game's own rough choice (the SRD 5.1 has no such table, and no other book's table is used):
-   a monster here attacks once a turn, so the one attack carries about 4 + 4.5 x CR damage. */
-export function quick(cr) {
+   a turn's attacks (`times` of them) carry about 4 + 4.5 x CR damage together. */
+export function quick(cr, times = 1) {
   const n = crNum(cr), low = { 0: [4, '1d4'], 0.125: [9, '1d4+1'], 0.25: [15, '1d6+1'], 0.5: [24, '1d8+2'] }[n];
   const toHit = low ? 3 : Math.min(14, 4 + Math.floor((n - 1) / 3)), bonus = toHit - 2;
   return { ac: n < 1 ? 12 : n < 3 ? 13 : n < 5 ? 14 : n < 8 ? 15 : n < 11 ? 16 : n < 14 ? 17 : n < 19 ? 18 : 19, hp: low ? low[0] : 15 + 15 * n, toHit,
-    damage: low ? low[1] : `${Math.max(1, Math.round((4 + 4.5 * n - bonus) / 4.5))}d8+${bonus}`, dc: low ? 11 : Math.min(23, 11 + Math.floor((n + 1) / 3)) };
+    damage: low ? low[1] : `${Math.max(1, Math.round(((4 + 4.5 * n) / times - bonus) / 4.5))}d8+${bonus}`, dc: low ? 11 : Math.min(23, 11 + Math.floor((n + 1) / 3)) };
 }
 
 const DICE = /^(\d{1,3})d(\d{1,3})([+-]\d{1,3})?$/;
@@ -35,11 +35,11 @@ export const newAttack = (cr = '1/4') => { const q = quick(cr); return { name: '
 /** A blank form, with typical numbers for CR 1/4. */
 export function blankForm() {
   const q = quick('1/4');
-  return { name: '', size: 'Medium', type: 'monstrosity', cr: '1/4', ac: String(q.ac), hp: String(q.hp), speed: { walk: '30', fly: '', swim: '', climb: '', burrow: '' }, abilities: { str: '12', dex: '12', con: '12', int: '10', wis: '10', cha: '10' }, attacks: [newAttack()], resist: [], immune: [], vulnerable: [], traits: '', random: true };
+  return { name: '', size: 'Medium', type: 'monstrosity', cr: '1/4', ac: String(q.ac), hp: String(q.hp), speed: { walk: '30', fly: '', swim: '', climb: '', burrow: '' }, abilities: { str: '12', dex: '12', con: '12', int: '10', wis: '10', cha: '10' }, attacks: [newAttack()], times: '1', resist: [], immune: [], vulnerable: [], traits: '', random: true };
 }
 /** The form with the typical numbers of its challenge rating in it: AC, HP, and each attack's to hit, damage and DC. */
 export function applyQuick(form) {
-  const q = quick(form.cr);
+  const q = quick(form.cr, Math.max(1, Number(form.times) || 1));
   return { ...form, ac: String(q.ac), hp: String(q.hp), attacks: form.attacks.map(a => ({ ...a, toHit: String(q.toHit), damage: q.damage, dc: String(q.dc) })) };
 }
 
@@ -50,7 +50,7 @@ export function formOf(m, ranges = []) {
   const s = speedsOf(m.speed), hasDice = average(m.hpDice) === m.hp, str = v => v ? String(v) : '';
   return { name: m.name || '', size: m.size || 'Medium', type: m.type || '', cr: m.cr || '0', ac: String(m.ac), hp: hasDice ? m.hpDice : String(m.hp),
     speed: Object.fromEntries(MODES.map(k => [k, k in s ? String(s[k]) : ''])), abilities: Object.fromEntries(ABILITIES.map(k => [k, String((m.abilities || {})[k] ?? 10)])),
-    attacks: (m.attacks || []).map((a, i) => { const r = ranges[i] || {}, v = a.save || {}; return { name: a.name, mode: modeOf(a), reach: String(a.reach || 5), range: str(a.range || r.range), long: str(a.long || r.long), toHit: String(a.toHit), damage: a.damage, type: a.type || '', save: !!a.save, ability: v.ability || 'con', dc: String(v.dc || quick(m.cr || '0').dc), sdamage: v.damage || '', stype: v.type || 'poison', half: !!v.half, was: i }; }),
+    attacks: (m.attacks || []).map((a, i) => { const r = ranges[i] || {}, v = a.save || {}; return { name: a.name, mode: modeOf(a), reach: String(a.reach || 5), range: str(a.range || r.range), long: str(a.long || r.long), toHit: String(a.toHit), damage: a.damage, type: a.type || '', save: !!a.save, ability: v.ability || 'con', dc: String(v.dc || quick(m.cr || '0').dc), sdamage: v.damage || '', stype: v.type || 'poison', half: !!v.half, was: i }; }), times: Array.isArray(m.multi) ? 'book' : String(m.multi || 1),   // MD-86: how many attacks a turn; 'book' = its own Multiattack, by name
     resist: (m.resist || []).filter(x => DAMAGE.includes(x)), immune: (m.immune || []).filter(x => DAMAGE.includes(x)), vulnerable: (m.vulnerable || []).filter(x => DAMAGE.includes(x)), traits: m.traits || '', random: m.random !== false };
 }
 
@@ -89,6 +89,7 @@ export function recordOf(form, { taken = [], base = null } = {}) {
   const m = { ...(base || {}), name, size: form.size, type: String(form.type || '').trim(), ac, hp, speed, abilities, cr, xp: CR_XP[cr],
     initMod: base && same('dex', abilities.dex) && Number.isInteger(base.initMod) ? base.initMod : mod(abilities.dex),
     passive: base && same('wis', abilities.wis) && Number.isInteger(base.passive) ? base.passive : 10 + mod(abilities.wis), attacks };
+  const times = form.times === undefined || form.times === 'book' ? (base || {}).multi : Number(form.times); delete m.multi; if (Array.isArray(times) || times > 1) m.multi = times;
   delete m.hpDice; delete m.random; delete m.traits;
   if (hpDice) m.hpDice = hpDice; if (form.random === false) m.random = false; if (String(form.traits || '').trim()) m.traits = String(form.traits).trim();
   if (base && base.ac !== ac) delete m.acNote;

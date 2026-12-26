@@ -27,7 +27,8 @@ export function legalActions(g, key, pd, want = {}) {
   const u = e.acts[key] || {}, use = (g.use || {})[key] || {}, out = [], add = (group, id, label, o = {}) => out.push({ id, group, label, ok: !o.why, why: o.why || '', weight: o.weight || 0, ...(o.data || {}) });
   const foes = foesOf(g, key).map(k => gap(p, g.pos[k], distOf(g))), close = foes.some(d => d <= 5), held = helpless(g, key), act = why => u.action ? SPENT : held ? `You are ${held}: no actions.` : why || '';
   const a = pickAttack(g, key, pd, want), named = a.target ? a.target.slice(2) : '';
-  add('action', 'attack', 'Attack', { why: act(a.why), weight: a.why ? 0 : 100, data: { hint: a.attack && !a.why ? `${short(a.attack.label)} on ${named}` : '' } });
+  const more = u.action && u.more > 0;   // MD-86
+  add('action', 'attack', more ? 'Attack again' : 'Attack', { why: more ? (held ? `You are ${held}: no actions.` : a.why || '') : act(a.why), weight: a.why ? 0 : 100, data: { hint: a.attack && !a.why ? `${short(a.attack.label)} on ${named}` : '' } });
   for (const l of g.loot || []) if (near(p, l) && l.kind === 'npc' && !isDead(l)) add('action', 'free:' + l.id, `Free ${plainName(l.label)}`, { why: act(), weight: 80, data: { loot: l.id } });
   for (const x of dyingBy(g, key)) add('action', 'tend:' + x.on, `Stabilise ${x.name}`, { why: act(), weight: 88, data: { tend: x.on, hint: 'Medicine against DC 10: no more death saves' } });
   const ch = ((pd && pd.bag && pd.bag.characters) || []).find(c => c.id === key.slice(2)), hp = ch && ch.hp ? (ch.hp.cur ?? ch.hp.max) / ch.hp.max : 1;

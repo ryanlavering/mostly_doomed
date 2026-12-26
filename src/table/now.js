@@ -150,12 +150,12 @@ export function nowState(g, me, opts = {}) {
       out.text = `${nm} is ${helpless(g, key)}: no actions and no movement this turn`; act('end-turn', 'End turn');
     } else if (who === 'me') {
       out.text = `${isMonster(key) ? `${nm}: you play it` : `Your turn: ${nm}`}${feet(g, key)}`;
-      if (isMonster(key)) { if (isDM && !u.action) act('attack', 'Attack'); if (!u.action) act('play-turn', `Play ${nm}'s turn`); }
+      if (isMonster(key)) { if (isDM && (!u.action || u.more > 0)) act('attack', u.more > 0 ? 'Attack again' : 'Attack'); if (!u.action) act('play-turn', `Play ${nm}'s turn`); }
       else {
         const undoable = a => (u.byHand || []).includes(a);
         if (opts.palette) { for (const a of opts.palette) act(a.id, a.label, {pal: a, reason: a.why || a.hint || ''}); act('more', 'More…', {reason: 'Everything you can do now, and what it costs'}); }   // PD-413: the likeliest few; the rest, and the marks by hand, are behind More
         else {
-        if (!u.action) act('attack', 'Attack');
+        if (!u.action || u.more > 0) act('attack', u.more > 0 ? 'Attack again' : 'Attack');
         if (opts.offhand) act('offhand', opts.offhand === 'Unarmed strike' ? opts.offhand : `Off-hand: ${opts.offhand}`, {reason: 'A bonus action: the weapon in your other hand'});   // PD-370; takes the place of the spent Action button
         else act('use-action', undoable('action') ? 'Undo: action used' : u.action ? 'Action used' : 'Use action', undoable('action') ? {undo: true, reason: 'You marked it as used: take that back'} : u.action ? {disabled: true, reason: 'Already used this turn'} : {});
         act('use-bonus', undoable('bonus') ? 'Undo: bonus used' : u.bonus ? 'Bonus used' : 'Use bonus action', undoable('bonus') ? {undo: true, reason: 'You marked it as used: take that back'} : u.bonus ? {disabled: true, reason: 'Already used this turn'} : {});

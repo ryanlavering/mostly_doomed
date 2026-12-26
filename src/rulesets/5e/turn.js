@@ -28,6 +28,28 @@ export const reactionBack = (reacted, key) => { const { [key]: _, ...rest } = re
 /** `mark` = the round its reaction was used in, if it was. In a fight it is gone until the creature's own turn; with only the tracker, once a round. */
 export const reactionSpent = (mark, inFight, round) => inFight ? mark !== undefined : mark === round;
 
+/** Extra Attack (SRD 5.1): how many attacks more than one the Attack action of this class and level has. */
+export function extraAttacks(cls, level) {
+  const c = String(cls || '').trim().toLowerCase(), l = Number(level) || 1;
+  return c === 'fighter' ? (l >= 20 ? 3 : l >= 11 ? 2 : l >= 5 ? 1 : 0) : ['barbarian', 'monk', 'paladin', 'ranger'].includes(c) && l >= 5 ? 1 : 0;
+}
+/* does the attack fit this place in a Multiattack: a name, "A|B", "*m" any melee attack, "*r" any ranged or thrown one, "*" any */
+const fits = (slot, a) => slot.split('|').some(s => s === '*' || (s === '*m' ? !a.ranged : s === '*r' ? !!(a.ranged || a.thrown) : s.toLowerCase() === String(a.label || '').toLowerCase()));
+/* the places still open after the attacks `made`, for every way to have filled the others */
+const openAfter = (way, made) => made.length ? way.flatMap((s, i) => fits(s, made[0]) ? openAfter(way.filter((_, j) => j !== i), made.slice(1)) : []) : [way];
+/** The Attack action goes on: after the attacks `made` (keys of who.attacks), which may follow? {n: how many more at most, keys: with what}.
+    who = {attacks, multi: a monster's Multiattack (a number, or lists of names), extra: a character's Extra Attack}. A spell is no Attack action; a crossbow is loaded once an action. */
+export function blows(who, made) {
+  const none = { n: 0, keys: [] }, all = who.attacks || [], did = made.map(k => all.find(a => a.key === k)); if (!made.length || did.some(a => a && a.spell)) return none;
+  if (who.multi) {
+    if (did.some(a => !a)) return none;
+    const ways = typeof who.multi === 'number' ? [Array(who.multi).fill('*')] : who.multi, open = ways.flatMap(w => openAfter(w, did)).filter(w => w.length), keys = all.filter(a => open.some(w => w.some(s => fits(s, a)))).map(a => a.key);
+    return keys.length ? { n: Math.max(...open.map(w => w.length)), keys } : none;
+  }
+  const n = Math.max(0, 1 + (who.extra || 0) - made.length), keys = n ? all.filter(a => !a.spell && !(a.loading && made.includes(a.key))).map(a => a.key) : [];
+  return keys.length ? { n, keys } : none;
+}
+
 /** What changing what is in hand costs on a creature's turn (2014): one draw or stow a turn is free, the next uses the action; a shield always uses the action; dropping is free; nothing uses a bonus action.
     who = {active: it is this creature's turn, dying, used: what the turn has spent}. act: 'draw' | 'stow' | 'drop'. Returns {ok, use: 'none' | 'free' | 'action', why}. */
 export function handCost(who, act, shield = false) {

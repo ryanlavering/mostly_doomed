@@ -7,6 +7,7 @@ import { gap, whyNot, hampered, distOf } from './range.js';
 import { tidOf, isMonsterKey } from './encounter.js';
 import { edges, edgeText, helpless } from './stance.js';
 import { tacticsFor, gripWhy } from './conds.js';
+import { rulesetOfTable } from '../rulesets/table.js';
 import { PAUSED } from './pause.js';
 
 const handsFor = (key, pd) => key[0] === 'c' && pd && pd.handsOf ? pd.handsOf(key.slice(2)) || [] : [];
@@ -25,7 +26,8 @@ export function pickAttack(g, key, pd, want = {}, off = false) {
   const me = meOf(g, key, pd), here = g.pos[key], lying = here && isMonsterKey(key) ? Object.keys(g.pos).filter(k => k[0] === 'c' && g.dying && g.dying[k] && g.dying[k].st !== 'dead') : [],   // the DM may strike at the fallen (PD-419): offered last
     foes = here ? [...new Set([...foesOf(g, key).filter(k => !lying.includes(k)), ...lying])].map(k => ({ k, d: gap(here, g.pos[k], distOf(g)), ...(lying.includes(k) ? { down: true } : {}) })).sort((a, b) => !!a.down - !!b.down || a.d - b.d || (a.k < b.k ? -1 : 1)) : [];
   const offs = off ? offHand(g, key, pd).map(h => h.key) : null;
-  const atks = (me.attacks || []).filter(a => (a.damageKey || a.form || (isMonsterKey(key) && a.dmg)) && !(a.slot && ((g.enc && g.enc.acts && g.enc.acts[key]) || {}).bspell) && (!offs || offs.includes(a.key))).sort((a, b) => (a.slot || 0) - (b.slot || 0));   // a spell that spends a slot is never the first offer
+  const u = (g.enc && g.enc.acts && g.enc.acts[key]) || {}, only = want.only || (!off && u.action && u.more > 0 ? rulesetOfTable(g).turn.blows(me, u.made || []).keys : null);   // MD-86: what may follow the attacks already made
+  const atks = (me.attacks || []).filter(a => (!only || only.includes(a.key)) && (a.damageKey || a.form || (isMonsterKey(key) && a.dmg)) && !(a.slot && ((g.enc && g.enc.acts && g.enc.acts[key]) || {}).bspell) && (!offs || offs.includes(a.key))).sort((a, b) => (a.slot || 0) - (b.slot || 0));   // a spell that spends a slot is never the first offer
   const hv = handsFor(key, pd), ch = ((pd && pd.bag && pd.bag.characters) || []).find(c => c.id === key.slice(2)), out = { attacks: atks, foes };
   if (hv.some(x => x.kind === 'weapon') && !hv.some(x => x.kind === 'weapon' && x.state === 'held') && !/monk/i.test((ch && ch.class) || '') && !atks.some(a => a.spell)) return { ...out, attacks: [], why: 'Nothing in your hands: draw a weapon first (Weapons, below).' };   // PD-365: only weapons in hand attack
   if (!atks.length) return { ...out, why: 'This character has no attack on the sheet.' };
@@ -43,11 +45,11 @@ export function pickAttack(g, key, pd, want = {}, off = false) {
 
 let last = { id: '', at: 0 };
 export function attackNow(t, g, key, pd, say = () => {}, want = {}, off = false, ready = false) {   // ready: the attack readied on an earlier turn, made with the reaction
-  const p = pickAttack(g, key, pd, want, off);
+  const u = (g.enc && g.enc.acts && g.enc.acts[key]) || {}, made = !off && !ready && u.action && u.more > 0 ? u.made : null, p = pickAttack(g, key, pd, want, off);
   if (g.halt && t.view().me !== (g.dm || t.view().host)) { say(PAUSED, true); return false; }
   if (p.why) { say(p.why, true); return false; }   // true: for this person only, not the table's event list
-  const id = `${tidOf(g)}|${key}|${off}|${ready}`; if (last.id === id && Date.now() - last.at < 2500) return false; last = { id, at: Date.now() };   // a double tap is one attack, even before the host has answered
+  const id = `${tidOf(g)}|${key}|${off}|${ready}|${made ? made.length : 0}`; if (last.id === id && Date.now() - last.at < 2500) return false; last = { id, at: Date.now() };   // a double tap is one attack, even before the host has answered
   const before = () => { undoPoint(t, 'attack', 'attack', key); if (ready) t.submit('g/ready', { key, act: 'go' }); };   // PD-464; not before a throw that may be taken back (MD-16)
-  playTurn(t, g, key, pd, { say, reaction: ready, own: true, before, onBack: () => { last = { id: '', at: 0 }; }, steps: [{ t: 'attack', target: p.target, attack: p.attack.key, ...(off ? { off: true } : {}), ...(ready ? { ready: true } : {}) }] });
+  playTurn(t, g, key, pd, { say, reaction: ready, own: true, before, onBack: () => { last = { id: '', at: 0 }; }, steps: [{ t: 'attack', target: p.target, attack: p.attack.key, ...(made ? { made } : {}), ...(off ? { off: true } : {}), ...(ready ? { ready: true } : {}) }] });
   return true;
 }
