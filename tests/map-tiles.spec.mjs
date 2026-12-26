@@ -33,9 +33,14 @@ test('@quick each place has its own cover: stalagmites in caves, crates in stree
   expect(bad).toEqual([]);
 });
 
+test('@quick walls stand out from the floor and from what nobody has seen, by torch, by darkvision and as remembered too', () => {   // owner, 2026-12-26
+  const mix = (c, [o, a]) => c.map((v, i) => v * (1 - a) + rgb(o)[i] * a), light = c => c[0] * .3 + c[1] * .59 + c[2] * .11, gap = (a, b, l) => light(l.reduce(mix, rgb(a))) - light(l.reduce(mix, rgb(b)));
+  for (const [l, least] of [[[], 35], [[['#ffb45a', .2]], 25], [[['#081830', .44], ['#2fd07a', .15]], 15]]) { expect(gap(COLORS.s, COLORS.o, l)).toBeGreaterThan(least); expect(light(l.reduce(mix, rgb(COLORS.s)))).toBeGreaterThan(50); }
+});
+
 test('@quick depth is only hinted at: one thin line at the far edge of water and at the foot of a wall; the same square always looks the same', () => {
   const near = (a, b) => Math.max(...rgb(a).map((v, i) => Math.abs(v - rgb(b)[i]))), w = paint('w', () => false, 3), p = paint('w', undefined, 3);   // owner, 2026-12-25: "super subtle"
-  expect(w.slice(1)).toEqual(p.slice(1)); expect(w[0]).not.toEqual(p[0]); expect(near(w[0][3], COLORS.w)).toBeLessThan(20); expect(Math.max(...paint('s', () => false).flat().map(c => near(c, '#0e1015')))).toBeLessThan(36);
+  expect(w.slice(1)).toEqual(p.slice(1)); expect(w[0]).not.toEqual(p[0]); expect(near(w[0][3], COLORS.w)).toBeLessThan(20); expect(Math.max(...paint('s', () => false).flat().map(c => near(c, COLORS.s)))).toBeLessThan(36);
   expect(new Set(paint('s').flat()).size).toBe(1); expect(new Set(paint('s', () => false).flat()).size).toBeGreaterThan(2);
   expect(variantOf(3, 4)).toBe(variantOf(3, 4)); expect(new Set(Array.from({ length: 40 }, (_, i) => variantOf(i, i % 5))).size).toBe(4);
 });

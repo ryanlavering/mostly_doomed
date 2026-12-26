@@ -1,7 +1,7 @@
 /* MD-103: what a square of the map looks like: chunky pixel art on an 8 by 8 grid, lit from the top left. The flat tile comes first and the depth is only hinted at (owner, 2026-12-25): water is dark with a faint ripple and one thin line at its far edge, cover and walls stand on the floor, so each kind has its own shape and not only its own colour.
    A tile is drawn once for each size and stamped from then on. It looks at its neighbours for the edges only; next to a square nobody has seen it draws no edge, which would tell what is there. */
 /** The one colour of each kind, for a map too small for pictures (the world map). Kinds: grid.js. */
-export const COLORS = { o: '#2a2f3a', d: '#5a4a2a', s: '#0b0c0f', D: '#8a6a2a', L: '#9a3a3a', O: '#3f6a45', h: '#6f6a5e', t: '#8d8778', w: '#1b3f5e', u: '#000' };
+export const COLORS = { o: '#2a2f3a', d: '#5a4a2a', s: '#4f586b', D: '#8a6a2a', L: '#9a3a3a', O: '#3f6a45', h: '#6f6a5e', t: '#8d8778', w: '#1b3f5e', u: '#000' };
 const FLOOR = COLORS.o, SMALL = 12;   // below this many pixels a square has room for its big shapes only
 
 /* the art: [x, y, width, height, colour] in eighths of a square */
@@ -41,7 +41,7 @@ export function artOf(k, same, v = 0, bare = false, kit = 'wild') {
   if (k === 'o') return [...floor, ...(bare ? [] : SPECKS[v])];
   if (k === 'd') return bare ? [] : [[0, 0, 8, 8, '#4a3e27'], ...STONES[v]];
   if (k === 'w') return [[0, 0, 8, 8, COLORS.w], ...WAVES[v], ...(same(0, -1) ? [] : [[0, 0, 8, 1, '#173651']])];
-  if (k === 's') return [[0, 0, 8, 8, '#0e1015'], ...(same(0, 1) ? [] : [[0, 6, 8, 2, '#1b1e26'], [0, 6, 8, .5, '#262a34']])];
+  if (k === 's') return [[0, 0, 8, 8, COLORS.s], ...(same(0, 1) ? [] : [[0, 6, 8, 2, '#3a4150']]), ...(same(0, -1) ? [] : [[0, 0, 8, 1, '#657088']])];   // slate: apart from the floor and from the black nobody has seen, in every light (owner, 2026-12-26)
   if (k === 'h' || k === 't') return [...floor, ...coverArt(k, v, kit)];
   if (k === 'D') return [...planks('#8a6a2a', '#967534', '#7c5f26'), [6, 4, 1, 1, '#ffe39a']];
   if (k === 'L') return [...planks('#9a3a3a', '#a64843', '#8a3333'), [2, 3, 4, 3, '#c9ccd4'], [3, 4, 2, 1, '#15171d']];
@@ -50,7 +50,7 @@ export function artOf(k, same, v = 0, bare = false, kit = 'wild') {
 }
 /** Always the same variant for the same square. */
 export const variantOf = (i, j) => ((i * 73856093) ^ (j * 19349663)) >>> 5 & 3;
-const EDGED = { w: [[0, -1]], s: [[0, 1]] };
+const EDGED = { w: [[0, -1]], s: [[0, 1], [0, -1]] };
 
 let stamps = new Map();
 function stamp(k, C, edges, v, bare, kit = 'wild') {   // edges -1: only the cover, without the ground
