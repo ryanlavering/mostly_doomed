@@ -1,7 +1,8 @@
 // MD-103: each kind of square has a look of its own: water dark and flat, cover and walls standing on the floor; the edges tell nothing of a square nobody has seen.
 import { test, expect } from './helpers/app.mjs';
 import { twoPlayers, until, createMap, showBoard, editMap } from './helpers/table.mjs';
-import { artOf, coverArt, variantOf, COLORS } from '../src/map/tiles.js';
+import { artOf, coverArt, variantOf, KITS, COLORS } from '../src/map/tiles.js';
+import { moodOf, cleanMood, PLACES } from '../src/map/scenetables.js';
 
 const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 /* the 8 by 8 picture as rows of colours */
@@ -20,6 +21,16 @@ test('@quick cover is a rock or a bush: one small one for half, a small one befo
   expect([0, 1, 2, 3].map(v => new Set(bush(coverArt('h', v))).size)).toEqual([1, 1, 1, 1]); expect([0, 1].map(v => bush(coverArt('h', v))[0])).toEqual([false, true]);
   expect(new Set([0, 1, 2, 3].map(v => { const b = bush(coverArt('t', v)); return `${b[0]} ${b[b.length - 1]}`; })).size).toBe(4);
   for (const k of ['h', 't']) for (let v = 0; v < 4; v++) for (const [a, b, w, h] of coverArt(k, v)) expect(a >= 0 && b >= 0 && a + w <= 8 && b + h <= 8, k + v).toBe(true);
+});
+
+test('@quick each place has its own cover: stalagmites in caves, crates in streets and warehouses, tables and chairs in taverns, bushes outdoors only', () => {   // owner, 2026-12-26
+  const at = id => (cleanMood(moodOf({ place: PLACES.findIndex(p => p.id === id) + 1, time: 1, weather: 1 })) || {}).kit, has = id => KITS[at(id) || 'wild'].join(' ');
+  expect(['cave', 'mine', 'street-market', 'warehouse', 'tavern', 'upper-floor', 'ruined-keep', 'forest'].map(has)).toEqual(['rock spike', 'rock spike', 'crate bush', 'crate barrel', 'table chair', 'table chair', 'statue bush', 'rock bush']);
+  expect(PLACES.filter(p => !p.out && has(p.id).includes('bush')).map(p => p.id)).toEqual([]); expect(cleanMood({ time: 'noon', sky: 'clear', far: 12, kit: '<b>' }).kit).toBeUndefined(); expect(cleanMood({ time: 'noon', sky: 'clear', far: 12, kit: 'toString' }).kit).toBeUndefined();
+  const bad = []; for (const kit of Object.keys(KITS)) { const l = k => [0, 1, 2, 3].map(v => coverArt(k, v, kit)), top = x => Math.min(...x.map(r => r[1]));
+    if (new Set([...l('h'), ...l('t')].map(x => JSON.stringify(x))).size !== 8) bad.push(kit + ': not all different'); if (Math.max(...l('t').map(top)) >= Math.min(...l('h').map(top))) bad.push(kit + ': three quarters is no taller than half');
+    for (const x of [...l('h'), ...l('t')]) for (const [a, b, w, h] of x) if (a < 0 || b < 0 || a + w > 8 || b + h > 8) bad.push(`${kit}: over the edge ${[a, b, w, h]}`); }
+  expect(bad).toEqual([]);
 });
 
 test('@quick depth is only hinted at: one thin line at the far edge of water and at the foot of a wall; the same square always looks the same', () => {

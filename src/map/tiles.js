@@ -8,24 +8,41 @@ const FLOOR = COLORS.o, SMALL = 12;   // below this many pixels a square has roo
 const SPECKS = [[[1, 2, 1, 1, '#2e3440'], [5, 6, 1, 1, '#272b35']], [[6, 1, 1, 1, '#272b35'], [3, 5, 1, 1, '#2e3440']], [[2, 6, 2, 1, '#282c37']], []];
 const WAVES = [[[1, 2, 2, 1], [3, 3, 1, 1]], [[4, 5, 2, 1], [6, 4, 1, 1]], [[2, 6, 1, 1], [3, 5, 2, 1]], []].map(l => l.map(r => [...r, '#234b6c']));   // hardly there: a pond is a quiet place
 const STONES = [[[1, 1, 3, 2], [5, 3, 2, 2], [2, 5, 3, 2]], [[4, 1, 3, 2], [1, 3, 2, 2], [4, 5, 2, 2]], [[1, 2, 2, 2], [4, 3, 3, 2], [2, 6, 2, 1]], [[2, 1, 2, 2], [5, 2, 2, 1], [1, 4, 3, 2], [5, 5, 2, 2]]].map(l => l.flatMap(([a, b, w, h]) => [[a, b, w, h, '#5f5133'], [a, b + h, w, 1, '#3d331f']]));
-/* cover: a small thing for half, a small one in front of a big one for three quarters; each is a rock or a bush, only for the look of it */
-const EDGE = '#1c1e24', ROCK = ['#a59e8c', '#7b7568', '#514d44'], BUSH = ['#6fa04e', '#47763a', '#2a4a28'];   // light, middle, dark
-const small = (a, bush) => bush ? [[a + 1, 5, 3, 1, BUSH[0]], [a, 6, 5, 1, BUSH[1]], [a + 1, 7, 3, 1, BUSH[2]], [a, 6, 1, 1, BUSH[0]], [a + 3, 5, 1, 1, BUSH[1]], [a + 2, 6, 1, 1, BUSH[2]]]
-  : [[a + 1, 5, 3, 1, ROCK[0]], [a, 6, 5, 2, ROCK[1]], [a, 6, 2, 1, ROCK[0]], [a + 4, 6, 1, 2, ROCK[2]], [a + 2, 7, 1, 1, ROCK[2]]];
-const big = (a, bush) => bush ? [[a + 1, 3, 4, 1, BUSH[0]], [a, 4, 7, 3, BUSH[1]], [a + 1, 7, 5, 1, BUSH[2]], [a, 4, 2, 1, BUSH[0]], [a + 3, 4, 1, 1, BUSH[0]], [a + 5, 4, 1, 1, BUSH[0]], [a + 1, 6, 1, 1, BUSH[0]], [a + 2, 5, 1, 1, BUSH[2]], [a + 6, 5, 1, 1, BUSH[2]]]
-  : [[a + 1, 3, 4, 1, ROCK[0]], [a, 4, 6, 4, ROCK[1]], [a, 4, 3, 1, ROCK[0]], [a, 5, 1, 1, ROCK[0]], [a + 5, 4, 1, 4, ROCK[2]], [a + 2, 6, 1, 2, ROCK[2]]];
-const rim = a => [[a + .5, 4.6, 4, .4, EDGE], [a - .4, 5.6, .4, 2.4, EDGE], [a + .6, 5, .4, 1, EDGE], [a, 5.6, 1, .4, EDGE], [a + 4, 5, .4, 1, EDGE]];   // so that the front one stands out from its like
+/* cover: a small thing for half, a small one in front of a big one for three quarters; which things stand there comes from the place (KITS). Only for the look of it. Each piece: small (at most 5 wide) and big (at most 7), light from the left; colours light, middle, dark */
+const EDGE = '#1c1e24', IRON = '#767d88', [R0, R1, R2] = ['#a59e8c', '#7b7568', '#514d44'], [B0, B1, B2] = ['#6fa04e', '#47763a', '#2a4a28'], [S0, S1, S2] = ['#c2a98a', '#8c745c', '#56463a'], [W0, W1, W2] = ['#b98a4e', '#8f6736', '#57401f'], [G0, G1, G2] = ['#9aa0a8', '#6d737c', '#454a52'];
+const PIECES = {
+  rock: { small: [[1, 5, 3, 1, R0], [0, 6, 5, 2, R1], [0, 6, 2, 1, R0], [4, 6, 1, 2, R2], [2, 7, 1, 1, R2]], big: [[1, 3, 4, 1, R0], [0, 4, 6, 4, R1], [0, 4, 3, 1, R0], [0, 5, 1, 1, R0], [5, 4, 1, 4, R2], [2, 6, 1, 2, R2]] },
+  bush: { small: [[1, 5, 3, 1, B0], [0, 6, 5, 1, B1], [1, 7, 3, 1, B2], [0, 6, 1, 1, B0], [3, 5, 1, 1, B1], [2, 6, 1, 1, B2]], big: [[1, 3, 4, 1, B0], [0, 4, 7, 3, B1], [1, 7, 5, 1, B2], [0, 4, 2, 1, B0], [3, 4, 1, 1, B0], [5, 4, 1, 1, B0], [1, 6, 1, 1, B0], [2, 5, 1, 1, B2], [6, 5, 1, 1, B2]] },
+  spike: { small: [[1, 4, 1, 4, S0], [0, 6, 1, 2, S0], [2, 5, 1, 3, S1], [1, 7, 1, 1, S1], [3, 7, 1, 1, S2], [4, 6, 1, 2, S1]], big: [[2, 2, 1, 6, S0], [1, 4, 1, 4, S0], [0, 6, 1, 2, S1], [3, 3, 1, 5, S1], [4, 5, 1, 3, S2], [5, 7, 1, 1, S2], [2, 6, 1, 1, S1]] },
+  crate: { small: [[0, 4, 5, 4, W1], [0, 4, 5, 1, W0], [0, 5, 1, 2, W0], [4, 5, 1, 3, W2], [0, 7, 5, 1, W2], [2, 5, 1, 2, W2]], big: [[0, 2, 6, 6, W1], [0, 2, 6, 1, W0], [0, 3, 1, 4, W0], [5, 3, 1, 5, W2], [0, 7, 6, 1, W2], [1, 6, 1, 1, W2], [2, 5, 1, 1, W2], [3, 4, 1, 1, W2], [4, 3, 1, 1, W2]] },
+  barrel: { small: [[0, 4, 4, 4, W1], [0, 4, 4, 1, W0], [0, 5, 1, 3, W0], [3, 5, 1, 3, W2], [0, 6, 4, 1, IRON]], big: [[0, 3, 5, 4, W1], [1, 2, 3, 1, W0], [1, 7, 3, 1, W2], [0, 3, 1, 4, W0], [4, 3, 1, 4, W2], [0, 4, 5, 1, IRON], [0, 6, 5, 1, IRON]] },
+  table: { small: [[0, 5, 5, 1, W0], [0, 6, 1, 2, W1], [4, 6, 1, 2, W2], [1, 6, 3, 1, W2]], big: [[0, 3, 7, 1, W0], [0, 4, 7, 1, W1], [0, 5, 1, 3, W1], [6, 5, 1, 3, W2], [2, 2, 1, 1, '#c9ccd4']] },
+  chair: { small: [[0, 4, 1, 4, W0], [1, 6, 3, 1, W1], [3, 7, 1, 1, W2]], big: [[0, 2, 4, 1, W0], [0, 3, 1, 5, W0], [3, 3, 1, 5, W2], [1, 3, 2, 1, W1], [1, 5, 2, 1, W1]] },
+  grave: { small: [[1, 4, 2, 1, G0], [0, 5, 4, 3, G1], [0, 5, 1, 3, G0], [3, 5, 1, 3, G2], [1, 6, 2, 1, G2]], big: [[1, 2, 3, 1, G0], [0, 3, 5, 5, G1], [0, 3, 1, 5, G0], [4, 3, 1, 5, G2], [2, 4, 1, 3, G2], [1, 5, 3, 1, G2]] },
+  statue: { small: [[1, 4, 2, 2, G0], [2, 5, 1, 1, G1], [0, 6, 4, 1, G1], [0, 6, 1, 1, G0], [0, 7, 4, 1, G2]], big: [[2, 1, 2, 2, G0], [3, 2, 1, 1, G1], [1, 3, 4, 1, G0], [1, 4, 1, 1, G0], [2, 4, 2, 2, G1], [4, 4, 1, 1, G2], [0, 6, 6, 1, G0], [0, 7, 6, 1, G2]] },
+};
+/** The two things that give cover in each kind of place (`kit` of PLACES in scenetables.js; public, with the map's mood). */
+export const KITS = { wild: ['rock', 'bush'], cave: ['rock', 'spike'], street: ['crate', 'bush'], store: ['crate', 'barrel'], room: ['table', 'chair'], tomb: ['rock', 'grave'], ruin: ['statue', 'bush'], drain: ['rock', 'barrel'] };
+/** The kit of a map with this mood; one without was drawn by hand or is an old one. */
+export const kitOf = mood => mood && Object.hasOwn(KITS, mood.kit) ? mood.kit : 'wild';
+const shift = (l, a) => l.map(([x, ...r]) => [x + a, ...r]);
+/* a thin dark line around a small thing, so that it stands out from the big one behind it */
+const rims = {};
+const rim = name => rims[name] ||= (() => { const on = new Set(PIECES[name].small.flatMap(([a, b, w, h]) => Array.from({ length: w * h }, (_, n) => `${a + n % w},${b + Math.floor(n / w)}`))), has = (x, y) => on.has(x + ',' + y), out = [];
+  for (const c of on) { const [x, y] = c.split(',').map(Number); if (!has(x, y - 1)) out.push([x - (has(x - 1, y) ? 0 : .4), y - .4, 1 + (has(x - 1, y) ? 0 : .4), .4, EDGE]); if (!has(x - 1, y)) out.push([x - .4, y, .4, 1, EDGE]); if (!has(x + 1, y) && x + 3 < 7) out.push([x + 1, y, .4, 1, EDGE]); } return out; })();
 /** What stands on a square of cover, without the ground: it is drawn over whoever stands there. */
-export const coverArt = (k, v = 0) => k === 'h' ? small(v & 2 ? 2 : 1, !!(v & 1)) : k === 't' ? [...big(0, !!(v & 1)), ...rim(3), ...small(3, !!(v & 2))] : [];
+export function coverArt(k, v = 0, kit = 'wild') {
+  const K = KITS[kit], a = PIECES[K[v & 1]], b = K[v >> 1 & 1]; return k === 'h' ? shift(a.small, v & 2 ? 2 : 1) : k === 't' ? [...a.big, ...shift(rim(b), 3), ...shift(PIECES[b].small, 3)] : [];
+}
 const planks = (base, light, dark) => [[0, 0, 8, 8, '#15171d'], [1, 0, 6, 8, base], [1, 0, 6, 1, light], [3, 1, 1, 7, dark], [5, 1, 1, 7, dark]];
 /** `same(dx, dy)`: is the square there of this kind too, or not seen? `v` = which of the four variants. `bare`: a picture lies under it, so no floor is painted. */
-export function artOf(k, same, v = 0, bare = false) {
+export function artOf(k, same, v = 0, bare = false, kit = 'wild') {
   const floor = bare ? [] : [[0, 0, 8, 8, FLOOR]];
   if (k === 'o') return [...floor, ...(bare ? [] : SPECKS[v])];
   if (k === 'd') return bare ? [] : [[0, 0, 8, 8, '#4a3e27'], ...STONES[v]];
   if (k === 'w') return [[0, 0, 8, 8, COLORS.w], ...WAVES[v], ...(same(0, -1) ? [] : [[0, 0, 8, 1, '#173651']])];
   if (k === 's') return [[0, 0, 8, 8, '#0e1015'], ...(same(0, 1) ? [] : [[0, 6, 8, 2, '#1b1e26'], [0, 6, 8, .5, '#262a34']])];
-  if (k === 'h' || k === 't') return [...floor, ...coverArt(k, v)];
+  if (k === 'h' || k === 't') return [...floor, ...coverArt(k, v, kit)];
   if (k === 'D') return [...planks('#8a6a2a', '#967534', '#7c5f26'), [6, 4, 1, 1, '#ffe39a']];
   if (k === 'L') return [...planks('#9a3a3a', '#a64843', '#8a3333'), [2, 3, 4, 3, '#c9ccd4'], [3, 4, 2, 1, '#15171d']];
   if (k === 'O') return [...floor, [0, 0, 8, 1, '#5d9a67'], [0, 7, 8, 1, '#3f6a45'], [0, 0, 1, 8, '#5d9a67'], [7, 0, 1, 8, '#3f6a45'], [1, 1, 1, 6, '#b08c43'], [2, 1, 1, 6, '#6a501e']];
@@ -36,23 +53,23 @@ export const variantOf = (i, j) => ((i * 73856093) ^ (j * 19349663)) >>> 5 & 3;
 const EDGED = { w: [[0, -1]], s: [[0, 1]] };
 
 let stamps = new Map();
-function stamp(k, C, edges, v, bare) {   // edges -1: only the cover, without the ground
-  const id = k + C + '|' + edges + '|' + v + bare; let c = stamps.get(id); if (c) return c;
+function stamp(k, C, edges, v, bare, kit = 'wild') {   // edges -1: only the cover, without the ground
+  const id = k + C + '|' + edges + '|' + v + bare + (k === 'h' || k === 't' ? kit : ''); let c = stamps.get(id); if (c) return c;
   if (stamps.size > 600) stamps = new Map();   // zooming goes through many sizes
   c = document.createElement('canvas'); c.width = c.height = C; const x = c.getContext('2d'), at = n => Math.round(n * C / 8), sides = EDGED[k] || [];
-  const art = edges < 0 ? coverArt(k, v) : artOf(k, (dx, dy) => { const n = sides.findIndex(([a, b]) => a === dx && b === dy); return n < 0 || !(edges >> n & 1); }, v, bare);
+  const art = edges < 0 ? coverArt(k, v, kit) : artOf(k, (dx, dy) => { const n = sides.findIndex(([a, b]) => a === dx && b === dy); return n < 0 || !(edges >> n & 1); }, v, bare, kit);
   for (const [a, b, w, h, col] of art) { if (C < SMALL && w * h < 3) continue; x.fillStyle = col; x.fillRect(at(a), at(b), Math.max(1, at(a + w) - at(a)), Math.max(1, at(b + h) - at(b))); }
   stamps.set(id, c); return c;
 }
 /** Draw square (i, j) of kind `k`; `kindAt(i, j)` = the kind shown there, undefined off the map. */
-export function drawTile(x, k, i, j, C, kindAt, bare = false) {
+export function drawTile(x, k, i, j, C, kindAt, bare = false, kit = 'wild') {
   let edges = 0; (EDGED[k] || []).forEach(([dx, dy], n) => { const o = kindAt(i + dx, j + dy); if (o !== undefined && o !== 'u' && o !== k) edges |= 1 << n; });
-  x.drawImage(stamp(k, C, edges, variantOf(i, j), bare), i * C, j * C);
+  x.drawImage(stamp(k, C, edges, variantOf(i, j), bare, kit), i * C, j * C);
 }
 /** The cover at (i, j) as it looks on the board now (its light, its shade), cut out along its outline: taken before the tokens are drawn, put over them after. */
-export function liftCover(cv, k, i, j, C) {
+export function liftCover(cv, k, i, j, C, kit = 'wild') {
   const c = document.createElement('canvas'); c.width = c.height = C; const x = c.getContext('2d');
-  x.drawImage(cv, i * C, j * C, C, C, 0, 0, C, C); x.globalCompositeOperation = 'destination-in'; x.drawImage(stamp(k, C, -1, variantOf(i, j), true), 0, 0); return c;
+  x.drawImage(cv, i * C, j * C, C, C, 0, 0, C, C); x.globalCompositeOperation = 'destination-in'; x.drawImage(stamp(k, C, -1, variantOf(i, j), true, kit), 0, 0); return c;
 }
 /** The same picture as a CSS background, for the paint palette; darker, so the word on it can be read. */
 const urls = {};

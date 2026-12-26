@@ -1,7 +1,7 @@
 /* v5.2 map pane: a 2D canvas in the Table drawer (docs/design/v5.2-map.md, JC-129). Players see the projected map from the op log;
    the DM edits the FULL map, stored on this device only (localStorage, never an op) and publishes projectMap() as g/map. Tap-tap movement with a priced path preview. */
 import { lights } from './flare.js';
-import { drawTile, liftCover } from './tiles.js';
+import { drawTile, liftCover, kitOf } from './tiles.js';
 import { castTemplate, dmCast } from '../table/castrun.js';
 import { stanceWords, standCost, slowed, stanceOf, helpless } from '../table/stance.js';
 import { TABLE_CONDS, namesOn } from '../table/conds.js';
@@ -653,9 +653,9 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = null })
     const hid = new Set(isDM && L.sight ? m.unrevealed : []), sec = new Set(isDM ? m.secret : []);
     const bim = m.bg && bgImage(t, m.bg.hash, view.game.dm || view.host, () => cv.isConnected && draw()); if (bim) x.drawImage(bim, 0, 0, m.w * C, m.h * C);
     else if (m.bg) { x.fillStyle = '#111'; x.fillRect(0, 0, cv.width, cv.height); x.fillStyle = '#9aa'; x.font = '14px system-ui'; x.fillText('Loading the map picture…', 12, 24); }
-    const shownAt = (i, j) => i < 0 || j < 0 || i >= m.w || j >= m.h ? undefined : !L.hidden && sec.has(i + ',' + j) ? 's' : m.cells[j * m.w + i];
+    const kit = kitOf(m.mood), shownAt = (i, j) => i < 0 || j < 0 || i >= m.w || j >= m.h ? undefined : !L.hidden && sec.has(i + ',' + j) ? 's' : m.cells[j * m.w + i];
     for (let j = 0; j < m.h; j++) for (let i = 0; i < m.w; i++) {
-      const k = shownAt(i, j); drawTile(x, k, i, j, C, shownAt, !!m.bg);   // a picture shows through floor
+      const k = shownAt(i, j); drawTile(x, k, i, j, C, shownAt, !!m.bg, kit);   // a picture shows through floor
       x.strokeStyle = '#ffffff14'; if (L.grid) x.strokeRect(i * C + .5, j * C + .5, C - 1, C - 1);
       if (gone.has(i + ',' + j)) { x.fillStyle = '#00000055'; x.fillRect(i * C, j * C, C, C); }   // seen before, not now: a third darker
       if (hid.has(i + ',' + j)) { x.fillStyle = '#000a'; x.fillRect(i * C, j * C, C, C); }
@@ -674,7 +674,7 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = null })
     const HD = haloData(), bars = [], moving = [];   // PD-455: a token is drawn where it has got to, not where the state already has it
     /* MD-104: cover stands in front of whoever is in it (of a big one, before its feet); what tells about the token comes on top of both */
     const over = [], fronts = new Map(), crowd = mo.withStruck(tokens, g.map, g.pos, g.bodies, g);
-    for (const [key, p] of crowd) if (L[tokenLayer(key)]) { const at = mo.look(key, p), low = Math.floor(at.y + p.sz - .5); for (let i = Math.floor(at.x + .2); i <= Math.floor(at.x + p.sz - .2); i++) { const k = shownAt(i, low), c = i + ',' + low; if (k !== 'h' && k !== 't') continue; if (!fronts.has(c)) fronts.set(c, [liftCover(cv, k, i, low, C), i * C, low * C]); } }
+    for (const [key, p] of crowd) if (L[tokenLayer(key)]) { const at = mo.look(key, p), low = Math.floor(at.y + p.sz - .5); for (let i = Math.floor(at.x + .2); i <= Math.floor(at.x + p.sz - .2); i++) { const k = shownAt(i, low), c = i + ',' + low; if (k !== 'h' && k !== 't') continue; if (!fronts.has(c)) fronts.set(c, [liftCover(cv, k, i, low, C, kit), i * C, low * C]); } }
     for (const [key, p] of crowd) {
       if (!L[tokenLayer(key)]) continue;
       const tk = tokenFor(g, key), up = (g.carry || {})[key], fit = up ? .55 : 1, r = p.sz * C * fit, at = mo.look(key, p), cx = at.x * C + r / 2 + (up && !carriedLeft(g, key) ? C * (1 - fit) : 0), cy = (at.y - at.lift) * C + r / 2 + (up ? C * (1 - fit) : 0), badge = badgeFor(g, key, r);
