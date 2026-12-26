@@ -1,5 +1,7 @@
 /* MD-109: a standard emoji for every token: no pictures to load, and each phone draws its own. The switch is this device's choice.
    A monster is known by its name alone, so a player's phone learns nothing the name does not say. No match: '' and the token keeps its letters. */
+import { drawGlyph } from './glyph.js';
+
 export const EMOJI_KEY = 'md.table.emoji';
 export const emojiOn = () => { try { return localStorage.getItem(EMOJI_KEY) !== 'off'; } catch { return true; } };
 export const setEmoji = on => { try { if (on) localStorage.removeItem(EMOJI_KEY); else localStorage.setItem(EMOJI_KEY, 'off'); } catch {} };
@@ -52,7 +54,7 @@ export function emojiFor(key, name, face = '', beast = '') {
 /** A foe's picture lies on a pale disc: spiders, bats and rats are dark. */
 export const FOE_DISC = '#d3cbb8';
 /** The picture, large enough to reach over the ring; and top left the few letters that tell it from another like it: a monster's number, a character's initials. */
-export function drawEmoji(x, e, cx, cy, r) { x.fillStyle = '#fff'; x.font = `${Math.round(r * .74)}px system-ui`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(e, cx, cy); }
+export function drawEmoji(x, e, cx, cy, r) { drawGlyph(x, e, cx, cy, r * .74); }
 export function drawTag(x, text, cx, cy, r) {
   if (!text || r < 18) return; const h = Math.max(9, r * .3), f = Math.round(h * .85); x.save(); x.font = `700 ${f}px system-ui`; const w = Math.max(h, x.measureText(text).width + h * .4), left = cx - r * .5, top = cy - r * .5;
   x.fillStyle = '#10131a'; x.strokeStyle = '#e8e2d0'; x.lineWidth = 1; x.beginPath(); x.rect(left, top, w, h); x.fill(); x.stroke(); x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, left + w / 2, top + h / 2 + 1); x.restore();

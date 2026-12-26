@@ -105,9 +105,9 @@ function drawOne(g, $) {
   ui.one.replaceChildren(...[$('button', { type: 'button', 'data-wmback': '', onclick: () => { ui.z = p.at[2]; ui.sel = ''; ui.draw(); } }, '‹ World map'), $('h3', {}, p.name || kindName(p)), here ? $('p', { class: 'muted' }, 'The party is here.') : null, ok ? cv : $('p', { class: 'muted' }, 'It is too long ago: nobody remembers what it looked like.'),
     $('div', { class: 'wmways' }, ...waysText(w, p).map(e => e.to ? $('button', { type: 'button', 'data-way': e.dir, onclick: () => go(e.to) }, `${e.text} ›`) : $('p', { 'data-way': e.dir }, e.text)))].filter(Boolean));
 }
-/** MD-108: where torches are counted, the nearest shop with some, on the device that keeps the world: "Torches: Marta in the Market, 2 places away." */
+/** MD-108, MD-110: the nearest shop that had healing potions, and torches where they are counted, on the device that keeps the world: "Torches: Marta in the Market, 2 places away." */
 export function shopLine(t, g) {
-  if (!fuelCounts(g)) return ''; const s = shopFor(t, 'Torch'); return s ? `Torches: ${s.who} in ${s.name}, ${s.path.length} place${s.path.length === 1 ? '' : 's'} away.` : '';
+  return [...(fuelCounts(g) ? [['Torches', 'Torch']] : []), ['Healing potions', 'Potion of healing']].map(([say, name]) => [say, shopFor(t, name)]).filter(([, s]) => s).map(([say, s]) => `${say}: ${s.who} in ${s.name}, ${s.path.length} place${s.path.length === 1 ? '' : 's'} away.`).join(' ');
 }
 /** The sheet's body. `open`: it is on screen now. */
 export function worldSheet({ t, g, $, open }) {

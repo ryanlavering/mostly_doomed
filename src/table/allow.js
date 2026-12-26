@@ -31,6 +31,7 @@ export const HOUSE = {
   mill: {name: 'Monsters nobody sees, while the party explores', opts: {on: 'wander about, unless they guard something', off: 'stay where they are'}},   // MD-89
   dark: {name: 'Caves, crypts, mines, sewers and cellars', opts: {on: 'are dark: one needs light or darkvision', off: 'can be seen like any other place'}},   // MD-102
   torch: {name: 'Torches', opts: {doom: 'run out on Doomed: merchants sell more', count: 'always run out', free: 'never run out'}},   // MD-108
+  back: {name: 'Back to a shop', opts: {all: 'for torches, potions and better gear', torch: 'only for torches', never: 'never'}},   // MD-110: what a party of bots turns round for
   feats: {name: 'Things to look over in a room', opts: {on: 'chests, graves, wells and the like, and people to talk to', off: 'none'}},   // MD-24
   dead: {name: 'When some of the party died (Just me games)', opts: {both: 'a point brings one back, or somebody new may come', points: 'a point brings one back', new: 'somebody new may come', none: 'they are gone'}},   // MD-51
   flee: {name: 'When half the party is down in a fight', opts: {vote: 'the others vote: stand or flee', off: 'nobody asks'}},   // MD-53

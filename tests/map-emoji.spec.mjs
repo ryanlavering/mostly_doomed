@@ -18,7 +18,7 @@ test('MD-109: the map shows the pictures, a number tells two alike apart, and Me
   await page.setViewportSize({ width: 390, height: 780 }); await app.open({ query: 'tablenet=loopback&seed=3' }); await justMe(page); for (let i = 0; i < 3; i++) { await randomIntoParty(page); await until(page, k => Object.keys(window.__pdTable.view().game.cards).length === k, i + 1); }
   await page.evaluate(async () => { const { loadMapRecord } = await import('/src/map/mappane.js'), { encode } = await import('/src/map/grid.js'), t = window.__pdTable; loadMapRecord(t, { enc: encode({ w: 12, h: 9, cells: Array(108).fill('o') }), unrevealed: [], secret: [], name: 'Zoo' }); t.emit('state'); });
   await page.waitForFunction(() => window.__pdTable.view().game.map, null, { timeout: 8000 });
-  await page.evaluate(() => { const t = window.__pdTable; window.__said = new Set(); const P = CanvasRenderingContext2D.prototype, was = P.fillText; P.fillText = function (s) { if (this.canvas.dataset.map !== undefined) window.__said.add(String(s)); return was.apply(this, arguments); };
+  await page.evaluate(() => { const t = window.__pdTable; window.__said = new Set(); const P = CanvasRenderingContext2D.prototype, was = P.fillText; P.fillText = function (s) { if (this.canvas.dataset.map !== undefined) window.__said.add(String(s)); return was.apply(this, arguments); }; const pic = P.drawImage; P.drawImage = function (c) { if (this.canvas.dataset.map !== undefined && c.dataset && c.dataset.glyph) window.__said.add(c.dataset.glyph); return pic.apply(this, arguments); };
     Object.values(t.view().game.cards).forEach((c, i) => t.submit('g/place', { key: 'c:' + c.card.cid, x: 1 + i * 2, y: 7 }));
     ['Goblin 1', 'Goblin 2', 'Skeleton', 'Zombie', 'Giant Spider', 'Wolf', 'Bandit', 'Kobold', 'Gelatinous Cube', 'Ghost', 'Zzyx'].forEach((n, i) => t.submit('g/place', { key: 'm:' + n, x: 1 + i % 5 * 2, y: 1 + Math.floor(i / 5) }));
     t.submit('g/place', { key: 'm:Ogre', x: 1, y: 4, sz: 2 }); t.submit('g/place', { key: 'm:Young Red Dragon', x: 5, y: 4, sz: 2 }); t.submit('g/place', { key: 'm:Owlbear', x: 9, y: 4, sz: 2 }); t.emit('state'); });
@@ -27,4 +27,16 @@ test('MD-109: the map shows the pictures, a number tells two alike apart, and Me
   await page.screenshot({ path: 'test-results/shots/emoji.png' }); const b = page.locator('#tabledrawer [data-emoji]'); await openSheet(page, 'menu'); await expect(b).toHaveText(/Tokens: emoji/); expect((await b.boundingBox()).height).toBeGreaterThanOrEqual(44);
   await b.click(); await expect(b).toHaveText(/Tokens: letters/); await expect(cv).toHaveAttribute('data-faces', 'letters'); await fresh(); await page.waitForTimeout(300); expect((await said()).filter(x => /\p{Extended_Pictographic}/u.test(x) && ['👺', '💀', '🧌', '🐉'].includes(x))).toEqual([]);
   expect(await page.evaluate(() => localStorage.getItem('md.table.emoji'))).toBe('off'); await b.click(); await expect(cv).toHaveAttribute('data-faces', 'emoji');
+});
+test('@quick MD-111: faces and class badges sit in the middle, also where the phone measures emoji of several codes wrongly', async ({ app, page }) => {
+  await app.open();
+  const off = await page.evaluate(async () => {
+    /* what Safari on the iPhone does: such a text counts as next to nothing wide, so "centred" starts at the middle */
+    const P = CanvasRenderingContext2D.prototype, was = P.fillText; P.fillText = function (s, x, y) { return was.call(this, s, this.textAlign === 'center' && /[\u{FE0F}\u{200D}]/u.test(s) ? x + this.measureText(s).width / 2 : x, y); };
+    const E = await import('/src/map/emoji.js'), B = await import('/src/map/classbadge.js'), out = {}, R = 100;
+    const mid = (draw, scale) => { const c = document.createElement('canvas'); c.width = c.height = 400; const x = c.getContext('2d'); x.scale(scale, scale); draw(x, 200 / scale); const d = x.getImageData(0, 0, 400, 400).data; let l = 400, r = -1, t = 400, b = -1; for (let j = 0; j < 400; j++) for (let i = 0; i < 400; i++) if (d[(j * 400 + i) * 4 + 3] > 24) { l = Math.min(l, i); r = Math.max(r, i); t = Math.min(t, j); b = j; } return r < 0 ? 99 : Math.max(Math.abs((l + r + 1) / 2 - 200), Math.abs((t + b + 1) / 2 - 200)); };
+    for (const e of ['🧑‍🌾', '🕷️', '🥷', '💂']) for (const k of [1, 2]) out[e + k] = mid((x, m) => E.drawEmoji(x, e, m, m, R), k);
+    for (const e of ['⚔️', '🗡️', '🌿']) { const rr = R * .18, plain = Object.assign(document.createElement('canvas'), { width: 400, height: 400 }).getContext('2d'); let at = null; const draw = plain.drawImage; plain.drawImage = function (c, x, y, w, h) { at = [x + w / 2, y + h / 2]; return draw.call(this, c, x, y, w, h); }; B.drawBadge(plain, e, 200, 200, R); out[e] = at ? Math.max(Math.abs(at[0] - 200 - R * .34), Math.abs(at[1] - 200 + R * .34)) : 99; }
+    P.fillText = was; return out; });
+  for (const [e, n] of Object.entries(off)) expect(n, e).toBeLessThan(1.6);
 });
