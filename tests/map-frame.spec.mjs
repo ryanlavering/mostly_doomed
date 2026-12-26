@@ -40,3 +40,15 @@ test('MD-83: watching a fight of bots the map is closer than on a turn of one\'s
   await page.evaluate(() => { const t = window.__pdTable; t.submit('g/pause', {}); localStorage.setItem('md.table.decide.' + t.meta.roomId, 'auto'); localStorage.setItem('md.table.automon', '1'); t.submit('g/pause', {}); t.emit('state'); });
   await settled(page, l => l.cell > own.cell + 8 && l.all); if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/frame-watch.png` });
 });
+test('MD-84: a badge stays on its token while the map zooms, slides or is dragged', async ({ app, page }) => {
+  test.setTimeout(60000); await app.open({ query: 'tablenet=loopback&seed=11' }); await fight(page); const near = await settled(page, l => l.cell > 18 && l.all);
+  /** The furthest the badge is from the middle of its token, in squares, over `ms`, while `act` moves the map; how far the token itself went on the screen, in px. */
+  const watch = act => page.evaluate(async act => { const { showPops, showDice } = await import('/src/table/pops.js'), t = window.__pdTable, cv = document.querySelector('#tabledrawer canvas[data-map]'), at = () => { const r = cv.getBoundingClientRect(), C = r.width / +cv.dataset.w, p = t.view().game.pos[window.__k]; return { x: r.left + (p.x + .5) * C, y: r.top + (p.y + .5) * C, C }; };
+    const g = t.view().game, ev = [...(g.events || [])]; showDice(t, { ...g, events: ev }, true); showDice(t, { ...g, events: [...ev, { id: 'zz' + act, k: 'roll', a: window.__k, n: 14 }] }, true);
+    for (let i = 0; i < 20 && !document.querySelector('.hpop'); i++) await new Promise(r => requestAnimationFrame(r)); const d = document.querySelector('.hpop'); if (!d) return null; const a = at(); let off = 0, went = 0;
+    if (act === 'zoom') t.submit('g/place', { key: 'm:Orc', x: 28, y: 28 }); else cv.parentElement.scrollBy({ left: 60, top: 40 });
+    for (const end = Date.now() + 900; Date.now() < end && d.isConnected;) { await new Promise(r => requestAnimationFrame(r)); await new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); }); const b = at(); off = Math.max(off, Math.hypot(parseFloat(d.style.left) - b.x, parseFloat(d.style.top) - b.y) / b.C); went = Math.max(went, Math.hypot(b.x - a.x, b.y - a.y)); }
+    return { off, went }; }, act);
+  for (const act of ['drag', 'zoom']) { const r = await watch(act); expect(r, act).not.toBe(null); expect(r.went, `${act}: the token moved on the screen`).toBeGreaterThan(20); expect(r.off, act).toBeLessThan(.35); await expect(page.locator('.hpop')).toHaveCount(0, { timeout: 4000 }); }
+  expect((await look(page)).cell).toBeLessThan(near.cell);
+});

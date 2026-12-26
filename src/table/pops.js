@@ -59,13 +59,20 @@ export function showDice(t, g, all) {
 }
 /** The badge's type size for a token `px` wide on the screen: about two fifths, so that '-49' fits across it, but never too small to read nor so big that it hides the fight. The rest of the badge is in em. */
 export const popSize = px => Math.round(Math.max(11, Math.min(56, px * .42)));
+/** Where the badge of square `p` belongs on the screen now: {x, y, px: the token's width, seen: the square is in the part of the map one sees}. */
+function placeOf(cv, p) {
+  const r = cv.getBoundingClientRect(), box = (cv.closest('.mapscroll') || cv).getBoundingClientRect(), k = r.width / +cv.dataset.w, x = r.left + (p.x + p.sz / 2) * k, y = r.top + (p.y + p.sz / 2) * k;
+  return { x, y, px: p.sz * k, seen: x >= box.left && x <= box.right && y >= box.top && y <= box.bottom && y >= 0 && y <= innerHeight };
+}
 function badge(p) {
   const cv = document.querySelector('#tabledrawer canvas[data-map]'); if (!cv || !cv.offsetParent) return;
-  const r = cv.getBoundingClientRect(), box = (cv.closest('.mapscroll') || cv).getBoundingClientRect(), k = r.width / +cv.dataset.w, x = r.left + (p.x + p.sz / 2) * k, y = r.top + (p.y + p.sz / 2) * k;
-  if (x < box.left || x > box.right || y < box.top || y > box.bottom || y < 0 || y > innerHeight) return;   // that square is scrolled out of view
-  { const at = document.elementFromPoint(x, y); if (at && at.closest('#tabledrawer .hsheet')) return; }   // an open screen covers that square: the number would land on its controls
+  const o = placeOf(cv, p), size = cv.dataset.w + 'x' + cv.dataset.h, until = Date.now() + (p.die ? 2300 : 1900);
+  { const at = o.seen && document.elementFromPoint(o.x, o.y); if (at && at.closest('#tabledrawer .hsheet')) return; }   // an open screen covers that square: the number would land on its controls
   const d = document.createElement('div'); d.className = 'hpop ' + (p.die ? p.crit ? 'die crit' : 'die' : p.miss ? 'miss' : p.n < 0 ? 'hurt' : 'heal'); d.textContent = p.die ? String(p.n) : p.miss ? 'miss' : p.up ? '+' : (p.n > 0 ? '+' : '') + p.n; d.setAttribute('aria-hidden', 'true'); d.dataset.pop = p.key;
-  d.style.fontSize = popSize(p.sz * k) + 'px'; d.style.left = x + 'px'; d.style.top = y + 'px'; document.body.append(d); setTimeout(() => d.remove(), p.die ? 2300 : 1900);
+  /* MD-84: the map zooms, slides and is dragged while the badge shows: it stays on its square, and is not seen while the square is out of view */
+  const put = () => { const q = placeOf(cv, p); d.style.fontSize = popSize(q.px) + 'px'; d.style.left = q.x + 'px'; d.style.top = q.y + 'px'; d.style.visibility = q.seen ? '' : 'hidden'; };
+  const keep = () => { if (Date.now() >= until || !cv.offsetParent || cv.dataset.w + 'x' + cv.dataset.h !== size) return d.remove(); put(); requestAnimationFrame(keep); };
+  put(); document.body.append(d); requestAnimationFrame(keep); setTimeout(() => d.remove(), until - Date.now());
 }
 export const POP_CSS = '.hpop{position:fixed;z-index:65;transform:translate(-50%,-50%);pointer-events:none;font:800 20px/1 system-ui,sans-serif;color:#fff;padding:.2em .45em;border-radius:999px;border:.1em solid #fff;box-shadow:0 .1em .4em #0009;animation:hpop 1.8s ease-out forwards}.hpop.hurt{background:#c62f23}.hpop.heal{background:#23854a}.hpop.miss{background:#555c6b;font-weight:600}'
   + '.hpop.die{margin-top:-1.7em;padding:0;width:2.3em;height:2.5em;line-height:2.5em;text-align:center;border:0;border-radius:0;box-shadow:none;background:#f2c14e;color:#1a1405;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);animation-duration:2.2s}.hpop.die.crit{background:#fff}'
