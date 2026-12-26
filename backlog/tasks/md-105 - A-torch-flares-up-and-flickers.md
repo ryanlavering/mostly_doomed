@@ -25,3 +25,5 @@ Test: `tests/map-flare.spec.mjs`.
 Owner, 2026-12-26: "If a lit torch walks into the room, it comes full bright (with flickers). The flare is upon lighting the torch. If the party is resting between stages, that should be assumed to happen before leaving the safety of the previous room, which affects timing of new torches etc. if the party is leaving a dark room after a rest, they don't light a torch just to exit." The rest between two scenes is taken before the next place opens, so its hours burn the old torch down, and a new one is struck in the new place, if that is dark. In a dark place they had light in and are done with, bots strike no new one (`tickLamps`).
 
 Owner, 2026-12-26, after seeing it live: "Torch flicker is no good. Remove." The blinks are gone; the flare when a torch is struck stays.
+
+Owner, 2026-12-26: "Torches flashing to light should go a little faster." The flare takes 1 s instead of 1.5.

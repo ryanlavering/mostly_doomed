@@ -6,7 +6,7 @@ import { STEPS, SOON, stepAt, lights } from '../src/map/flare.js';
 const TOTAL = STEPS.reduce((n, s) => n + s[0], 0), warmth = t => { const [r, g] = [1, 3].map(i => parseInt(t.slice(i, i + 2), 16)); return r + g; };
 test('@quick MD-105: a light sputters, goes out, and climbs from red to orange; then it burns as it always did', () => {
   expect(stepAt(-5).reach).toBe(0); expect(stepAt(0)).toMatchObject({ n: 0 }); expect(stepAt(STEPS[0][0]).reach).toBe(0); expect(stepAt(TOTAL)).toBe(null); expect(stepAt(-Infinity, true).reach).toBe(0); expect(stepAt(Infinity)).toBe(null);
-  const lit = STEPS.filter(s => s[1]); expect(warmth(lit.at(-1)[2])).toBeGreaterThan(warmth(lit[0][2]) * 2); expect(lit.at(-1)[1]).toBeGreaterThan(.8); expect(TOTAL).toBeLessThan(2000); expect(Math.min(...STEPS.map(s => s[0]))).toBeGreaterThanOrEqual(150);   // steps one can see, not a fade
+  const lit = STEPS.filter(s => s[1]); expect(warmth(lit.at(-1)[2])).toBeGreaterThan(warmth(lit[0][2]) * 2); expect(lit.at(-1)[1]).toBeGreaterThan(.8); expect(TOTAL).toBeLessThan(1100); expect(Math.min(...STEPS.map(s => s[0]))).toBeGreaterThanOrEqual(100);   // steps one can see, not a fade
 });
 test('@quick MD-105: only a torch being struck flares: not one carried into a new place, not after a reload, not a foe\'s, not with motion off', () => {
   const L = lights(), a = { key: 'c:a', kind: 'torch' }, see = (now, o = {}) => L.see({ room: 'r', board: 'one', lamps: [a], cells: () => ['1,1'], now, mode: 'full', ...o });

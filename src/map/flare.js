@@ -3,7 +3,7 @@
    Off where motion is off or reduced (motion.js); nothing plays again after a reload. */
 export const SOON = 120;   // ms of darkness before the first spark
 /* [ms, share of the light's reach, torch colour, spell colour, how dark its squares still are] */
-export const STEPS = [[150, .18, '#7d1a06', '#27305e', .5], [190, 0, '', '', 0], [230, .32, '#a82c0a', '#3b4a8c', .42], [240, .5, '#cf4a10', '#5a6fb8', .32], [170, .4, '#b83a0c', '#4a5ca2', .38], [260, .68, '#ec7420', '#89a0dc', .2], [260, .86, '#ff9c44', '#b4c6f4', .1]];
+export const STEPS = [[100, .18, '#7d1a06', '#27305e', .5], [120, 0, '', '', 0], [150, .32, '#a82c0a', '#3b4a8c', .42], [160, .5, '#cf4a10', '#5a6fb8', .32], [110, .4, '#b83a0c', '#4a5ca2', .38], [170, .68, '#ec7420', '#89a0dc', .2], [170, .86, '#ff9c44', '#b4c6f4', .1]];
 const TOTAL = STEPS.reduce((n, s) => n + s[0], 0);
 /** The step a light is in `ms` after it was struck: {n, reach, tone, shade, left}; n = -1 before it, null when it burns as it should. */
 export function stepAt(ms, cold = false) {
