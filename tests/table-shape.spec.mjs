@@ -75,7 +75,7 @@ test('in the page: a druid takes a beast form from More, the beast takes the blo
   await expect.poll(() => page.evaluate(() => { const e = window.__pdTable.view().game.enc; return e.phase + e.order[e.turn]; }), { timeout: 15000 }).toBe('combatc:' + c);
   const d = page.locator('#tabledrawer'); await d.locator('[data-now]').getByRole('button', { name: 'More…' }).click(); await d.locator('[data-palette]').getByRole('button', { name: /^Wild Shape/ }).click();
   await d.getByRole('combobox', { name: 'Beast' }).selectOption('Wolf'); await expect(d.locator('[data-beast]')).toContainText('11 HP · Armour 13 · Speed 40 ft · Bite +4');
-  await d.getByRole('button', { name: 'Take the shape' }).scrollIntoViewIfNeeded(); await page.screenshot({ path: 'test-results/shots/shape-pick.png' }); await d.getByRole('button', { name: 'Take the shape' }).click();
+  await d.getByRole('button', { name: 'Take the shape' }).evaluate(b => b.scrollIntoView({ block: 'nearest' })); await page.screenshot({ path: 'test-results/shots/shape-pick.png' }); await d.getByRole('button', { name: 'Take the shape' }).click();
   await expect.poll(st).toEqual({ hp: 17, form: 'Wolf 11', shown: 11 }); expect(await page.evaluate(id => [window.__pd.spellsOf(id).length, window.__pd.attacksOf(id).map(a => a.label), window.__pd.defenseOf(id)], c)).toEqual([0, ['Bite'], { ac: 13, speed: 40 }]);
   await d.getByRole('button', { name: 'Undo' }).click(); await expect.poll(st).toEqual({ hp: 17, form: '', shown: null }); expect(await page.evaluate(id => window.__pd.charOps.find(id).pools, c)).toBeUndefined();
   await page.evaluate(id => { window.__pd.usePower(id, 'wildshape', 1); window.__pd.shape(id, 'Wolf'); }, c); await expect.poll(st).toEqual({ hp: 17, form: 'Wolf 11', shown: 11 });
@@ -87,5 +87,6 @@ test('in the page: a druid takes a beast form from More, the beast takes the blo
   await page.evaluate(id => { window.__pd.shape(id, 'Wolf'); }, c); await expect.poll(st).toEqual({ hp: 14, form: 'Wolf 11', shown: 11 });
   await page.evaluate(() => window.__pdTable.submit('g/enc', { stop: true })); await expect.poll(st).toEqual({ hp: 14, form: '', shown: null });
   await page.evaluate(id => { window.__pd.shape(id, 'Wolf'); window.__pd.showSheet(id); }, c); const chip = page.locator('[data-sit="form"]');   // the sheet says so too, and the way back is there
-  if (await chip.count()) { await chip.scrollIntoViewIfNeeded(); await page.screenshot({ path: 'test-results/shots/shape-sheet.png' }); }
+  if (await chip.count()) { await chip.evaluate(b => b.scrollIntoView({ block: 'nearest' }));   // in one go: a redraw between two steps took the element away (GitHub, 2026-12-25)
+    await page.screenshot({ path: 'test-results/shots/shape-sheet.png' }); }
 });
