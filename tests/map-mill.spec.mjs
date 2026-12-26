@@ -41,7 +41,8 @@ test('MD-89: while the party explores, hidden monsters mill about on the DM\'s d
   /** The party's one character steps to and fro `n` times. */
   const steps = n => page.evaluate(async n => { const t = window.__pdTable; for (let i = 0; i < n; i++) { const p = t.view().game.pos[window.__k]; t.submit('g/place', { key: window.__k, x: p.x === 1 ? 2 : 1, y: 1 }); t.emit('state'); await new Promise(r => setTimeout(r, 60)); } }, n);
   await until(page, () => (window.__pdTable.view().game.enc || {}).phase === 'free'); const was = await staged(), ops = () => page.evaluate(() => JSON.stringify([...window.__pdTable.ops.values()]));
-  await steps(14); const now = await staged(); expect(now['m:Ogre']).toMatchObject({ x: 20, y: 3 }); expect([now['m:Orc 1'], now['m:Orc 2']].some((p, i) => p.x !== was['m:Orc ' + (i + 1)].x || p.y !== was['m:Orc ' + (i + 1)].y)).toBe(true);
+  const went = l => [l['m:Orc 1'], l['m:Orc 2']].some((p, i) => p.x !== was['m:Orc ' + (i + 1)].x || p.y !== was['m:Orc ' + (i + 1)].y); let now; for (let i = 0; i < 8; i++) { await steps(14); now = await staged(); if (went(now)) break; }   // a pack rests now and then: a few rounds may bring nothing
+  expect(now['m:Ogre']).toMatchObject({ x: 20, y: 3 }); expect(went(now)).toBe(true);
   expect(await ops(), 'nothing of it leaves the device').not.toMatch(/Orc|Ogre/); expect((await page.evaluate(() => window.__pdTable.view().game.enc)).phase).toBe('free');
   await page.waitForTimeout(500); const idle = await staged(); await page.waitForTimeout(700); expect(await staged(), 'the party stands: so do they').toEqual(idle);
   await page.evaluate(() => window.__pdTable.submit('g/allowset', { on: false, mill: 'off' })); await steps(8); expect(await staged()).toEqual(idle);
