@@ -32,3 +32,29 @@ test('@quick cover turns a hit into a miss, and the line says why', () => {
   expect(run(world(), 16)).toMatch(/Goblin 1 with Shortbow, which has half cover from Rook: 16 misses/); expect(run(world(), 17)).toMatch(/hits Goblin 1/);
   const g = world(); g.pos['c:b'] = at(4, 0); expect(run(g, 16)).toMatch(/hits Goblin 1/);
 });
+
+/* MD-112 (owner, 2026-12-26): "I don't see bots preferring cover as often as I'd expect." */
+import { plan } from '../src/table/bots.js';
+const bowman = { key: 'c:a', hp: 20, maxHp: 20, speed: 30, role: 'ranged', attacks: [{ key: 'bow', reach: 5, range: 80, ranged: true }] };
+const field = (sq, foes, h = 9) => { const m = makeMap(24, h); for (const [x, y, k] of sq) setKind(m, x, y, k); return { map: m, mode: { diag: '555' }, cards: {}, pos: { 'c:a': at(2, 4), ...Object.fromEntries(foes.map(([x, y], i) => [`m:G${i + 1}`, at(x, y)])) }, enc: { phase: 'combat', down: {}, round: 1 } }; };
+const end = (g, me = bowman, opts) => { const s = plan(g, me, opts), m = s.find(x => x.t === 'move'); return { at: m ? [m.path.at(-1).x, m.path.at(-1).y] : null, kinds: s.map(x => x.t).join(' '), hit: (s.find(x => x.t === 'attack') || {}).target }; };
+test('@quick MD-112: an archer steps into cover before it shoots, the better cover first, and stays where it is well off', () => {
+  expect(end(field([[3, 6, 'h']], [[14, 4]]))).toEqual({ at: [3, 6], kinds: 'move attack endturn', hit: 'm:G1' });
+  expect(end(field([[3, 6, 'h'], [2, 1, 't']], [[14, 4]])).at).toEqual([2, 1]);
+  expect(end(field([[2, 4, 't'], [3, 6, 't']], [[14, 4]]))).toEqual({ at: null, kinds: 'attack endturn', hit: 'm:G1' }); expect(end(field([], [[14, 4]])).kinds, 'no cover: it stands and shoots').toBe('attack endturn');
+  const m = { ...bowman, key: 'm:G9' }, g = field([[14, 6, 't']], []); g.pos = { 'c:a': at(2, 4), 'm:G9': at(14, 4) }; expect(end(g, m).at, 'monsters that shoot know it too').toEqual([14, 6]);
+});
+test('@quick MD-112: not for cover that is too far, out of sight of every foe, next to a foe or nearer to them; and swords go in as before', () => {
+  expect(end(field([[2, 4, 'o'], [12, 0, 't']], [[14, 4]])).at).toBe(null);
+  const wall = Array.from({ length: 9 }, (_, y) => [5, y, 's']).filter(([, y]) => y !== 4); expect(end(field([...wall, [4, 1, 't']], [[14, 4]])).at, 'no shot from there').toBe(null);
+  expect(end(field([[7, 4, 't']], [[8, 4]])).at).toBe(null); expect(end(field([[5, 4, 't']], [[8, 4]])).at).toBe(null);
+  expect(end(field([[2, 2, 't']], [[3, 5]])).at, 'a foe at its side: it steps back as before').not.toEqual([2, 2]);
+  const sword = { ...bowman, role: 'melee', attacks: [{ key: 'sword', reach: 5 }] }; expect(end(field([[3, 6, 't']], [[6, 4]]), sword)).toMatchObject({ at: [5, expect.any(Number)], kinds: 'move attack endturn' });
+});
+test('@quick MD-112: too far off to shoot, it walks to where it can, into cover when there is some; the foe it was told to go for stays the target', () => {
+  const short = { ...bowman, attacks: [{ key: 'bow', reach: 5, range: 40, ranged: true }] }; expect(end(field([[7, 2, 't']], [[14, 4]]), short)).toEqual({ at: [7, 2], kinds: 'move attack endturn', hit: 'm:G1' }); expect(end(field([], [[14, 4]]), short)).toMatchObject({ kinds: 'move attack endturn', hit: 'm:G1' });
+  expect(end(field([[3, 6, 'h']], [[10, 4], [14, 4]]), bowman, { focus: 'm:G2' })).toMatchObject({ at: [3, 6], hit: 'm:G2' });
+});
+test('@quick MD-112: finding the spot is quick, in a crowd too', () => {
+  const g = field(Array.from({ length: 40 }, (_, i) => [(i * 7) % 24, (i * 5) % 20, i % 2 ? 'h' : 't']).filter(([x, y]) => x !== 2 || y !== 4), Array.from({ length: 10 }, (_, i) => [14 + i % 5 * 2, 2 + i % 4 * 2]), 20); const from = performance.now(); for (let i = 0; i < 5; i++) plan(g, bowman); const ms = (performance.now() - from) / 5; console.log(`post: ${ms.toFixed(1)} ms a turn`); expect(ms).toBeLessThan(250);
+});

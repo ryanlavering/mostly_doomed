@@ -5,7 +5,7 @@
 import { spellTargets } from './spells.js';
 import { spellsOn } from './boons.js';
 import { findPath, overlaps, squeezeTo, pathCost, landed, sizeAt } from '../map/path.js';
-import { gap, clear, rangeOf, whyNot, distOf } from './range.js';
+import { gap, clear, rangeOf, whyNot, distOf, coverOf } from './range.js';
 import { wayOut, walks } from './flee.js';
 import { gripWhy, flankedBy } from './conds.js';
 import { houseRule } from './allow.js';
@@ -50,6 +50,20 @@ function flankWay(g, key, foes, at, budgetFt, diag) {
     }
   }
   return best;
+}
+/** MD-112: where an archer or a caster stands to shoot from: the square within `budgetFt` with the most cover from the foes, less what cover the target has from there. `shot(c)` = the attack it could make from c, or null.
+    Null = stay (nothing at least a point of AC better), or nowhere to shoot from. Never next to a foe or past one, nor closer to them than it is, once they are within 30 ft. */
+function post(g, key, foes, shot, budgetFt, diag) {
+  const D = distOf(g), me = g.pos[key], sz = me.sz || 1, oth = others(g, key), near = c => Math.min(...foes.map(k => gap(c, g.pos[k], D))), now = shot(me), least = now ? Math.min(near(me), 30) : 10;
+  const up = Object.keys(g.pos).filter(k => k !== key && !isOut(g, k)), bodies = not => up.filter(k => k !== not).map(k => g.pos[k]), some = [...foes].sort((a, b) => gap(me, g.pos[a], D) - gap(me, g.pos[b], D) || (a < b ? -1 : 1)).slice(0, 6), behind = Object.fromEntries(some.map(k => [k, bodies(k)]));
+  const safe = c => some.reduce((n, k) => n + (clear(g.map, g.pos[k], c, D) ? coverOf(g.map, g.pos[k], c, behind[k], D).ac : 5), 0) / some.length, open = (c, s) => coverOf(g.map, c, g.pos[s.target], bodies(s.target), D).ac;
+  let best = now ? { w: safe(me) - open(me, now) + 1 } : null;
+  const list = [...walks(g.map, me, oth, budgetFt, D).values()].filter(c => c.ft && !Object.entries(g.pos).some(([k, o]) => k !== key && overlaps(c.x, c.y, sizeAt(me, c), o))).map(({ x, y, ft }) => ({ x, y, sz, ft })).filter(c => near(c) >= least).map(c => ({ ...c, w: safe(c) - c.ft / 50 })).sort((a, b) => b.w - a.w || a.ft - b.ft);
+  for (const c of list) {
+    if (best && c.w < best.w) break; const s = shot(c); if (!s) continue; const w = c.w - open(c, s); if (best && w < best.w + (best.p ? 1e-9 : 0)) continue;
+    const p = findPath(g.map, me, { x: c.x, y: c.y }, oth, diag, 0, undefined, D); if (p && p.path.length && p.ft <= budgetFt && p.path.every(q => near({ ...q, sz }) > 5)) best = { w, p };
+  }
+  return best && best.p ? best.p : null;
 }
 /** Trim a path to the feet we may spend (steps cost 5, difficult 10: re-sum with the cheap rule that a path's ft is the total, so walk it by prefix). */
 export function trim(g, key, p, budgetFt, diag) {
@@ -188,7 +202,9 @@ function turnPlan(g, me, opts) {
   // 4. Close the distance: walk, and dash when a normal move would not arrive.
   const beside = near(), walk = aimed && atk && approach(state, key, aimed, rangeOf(atk.thrown ? {reach: atk.reach} : atk), speed, diag), told = !!walk && (!beside || beside.d > 5 || walk.ft <= speed);   // MD-59: to the one they were told to go for; not past somebody at their side when it is too far for this turn
   const n1 = told ? {k: aimed, d: gap(here, state.pos[aimed], distOf(g))} : beside, side = n1 && flankWay(state, key, foesOf(state, key).filter(k => !told || k === aimed).filter(k => !(some.length && dud(k, atk || {}))), atk, speed, diag);
+  const spot = !side && atk && atk.ranged && !me.formed && !g.pos[key].big && speed > 0 && beside && beside.d > 5 && !steps.some(s => s.t === 'move') ? post(state, key, foesOf(state, key), c => { const o = option(c), at = o && atks.find(a => a.key === o.attack); return at && at.ranged && (!told || o.target === aimed) ? o : null; }, speed, diag) : null;   // MD-112
   if (side) move(side, speed);
+  else if (spot) move(spot, speed);
   else if (n1 && atk && whyNot(g.map, here, state.pos[n1.k], atk, false, distOf(g))) {
     const p = approach(state, key, n1.k, rangeOf(atk.thrown ? {reach: atk.reach} : atk), speed, diag);
     if (p) {
