@@ -18,4 +18,4 @@ Owner, 2026-12-25: "Cover: sprite should render over circle token but below thei
 
 ## Notes
 
-Half cover is one small rock or bush, three-quarters a small one in front of a big one; which is which comes from the square's place, so it stays the same on every device. The piece is cut out of the board as it looks there (light, dark, seen before) and put over the token; class badge and hit bar come on top, and the letters move up to look over it. In front of a big creature only its bottom row of squares is drawn over it. Test: `tests/map-tiles.spec.mjs`.
+Half cover is one small rock or bush, three-quarters a small one in front of a big one; which is which comes from the square's place, so it stays the same on every device. The piece is cut out of the board as it looks there (light, dark, seen before) and put over the token; class badge and hit bar come on top; the letters stay in the middle of the token (owner, 2026-12-26: "Don't raise letters on cover. Let them stay as is."). In front of a big creature only its bottom row of squares is drawn over it. Test: `tests/map-tiles.spec.mjs`.

@@ -1,7 +1,7 @@
 // MD-105: a torch catches in steps, from dark through low red to its full light, and blinks now and then.
 import { test, expect } from './helpers/app.mjs';
 import { justMe, randomIntoParty, until } from './helpers/table.mjs';
-import { STEPS, LEAD, SOON, stepAt, blinkAt, lights } from '../src/map/flare.js';
+import { STEPS, SOON, stepAt, blinkAt, lights } from '../src/map/flare.js';
 
 const TOTAL = STEPS.reduce((n, s) => n + s[0], 0), warmth = t => { const [r, g] = [1, 3].map(i => parseInt(t.slice(i, i + 2), 16)); return r + g; };
 test('@quick MD-105: a light sputters, goes out, and climbs from red to orange; then it burns as it always did', () => {
@@ -14,12 +14,13 @@ test('@quick MD-105: the blinks are few, short, the same on every look, and each
   for (let t = 0; t < N; t += 1000) { let n = 0, w = 0; for (let u = t; u < t + 1000; u += 10) { const d = blinkAt('c:a', u).dip; if (d && !w) n++; w = d; } most = Math.max(most, n); } expect([bad, most <= 3]).toEqual([0, true]);   // never a strobe
   expect(blinkAt('c:a', 12345)).toEqual(blinkAt('c:a', 12345)); const at = k => Array.from({ length: 3000 }, (_, i) => blinkAt(k, i * 20).dip).join(''); expect(at('c:a')).not.toBe(at('c:b'));
 });
-test('@quick MD-105: a new place starts dark also with a torch in hand; a reload, a foe\'s torch and motion switched off do not flare', () => {
+test('@quick MD-105: only a torch being struck flares: not one carried into a new place, not after a reload, not a foe\'s, not with motion off', () => {
   const L = lights(), a = { key: 'c:a', kind: 'torch' }, see = (now, o = {}) => L.see({ room: 'r', board: 'one', lamps: [a], cells: () => ['1,1'], now, mode: 'full', ...o });
   expect(see(1000).rising).toBe(false);   // it was burning when the page opened
-  let s = see(2000, { board: 'two' }); expect(s.rising).toBe(true); expect(s.of.get('c:a').reach).toBe(0); expect([...s.known]).toEqual([]); expect(see(2000 + LEAD + 10, { board: 'two' }).of.get('c:a').n).toBe(0); expect(see(2000 + LEAD + TOTAL + 10, { board: 'two' }).rising).toBe(false);
-  s = see(9000, { board: 'two', lamps: [a, { key: 'c:b', kind: 'light' }, { key: 'm:Bandit', kind: 'torch' }] }); expect(s.of.get('c:b').reach).toBe(0); expect(s.of.get('m:Bandit').reach).toBeUndefined(); expect([...s.known]).toEqual(['1,1']);
-  s = see(9000 + SOON + TOTAL + 5, { board: 'two', lamps: [a, { key: 'c:b', kind: 'light' }] }); expect(s.rising).toBe(false); expect(s.of.has('c:b')).toBe(false);   // a spell burns steadily
+  expect(see(2000, { board: 'two', lamps: [], held: [a] }).rising).toBe(false); const s0 = see(2100, { board: 'two' }); expect(s0.rising).toBe(false); expect(s0.of.get('c:a').dip).toBeDefined();   // owner, 2026-12-26: a lit torch walks in full bright, and flickers; its bearer is put on the board a moment after the board is there
+  see(3000, { board: 'three', lamps: [] }); let s = see(4000, { board: 'three' }); expect(s.rising).toBe(true); expect(s.of.get('c:a').reach).toBe(0); expect(see(4000 + SOON + 10, { board: 'three' }).of.get('c:a').n).toBe(0); expect(see(4000 + SOON + TOTAL + 5, { board: 'three' }).rising).toBe(false);   // burnt out during the rest, struck again in the new place
+  s = see(9000, { board: 'three', lamps: [a, { key: 'c:b', kind: 'light' }, { key: 'm:Bandit', kind: 'torch' }] }); expect(s.of.get('c:b').reach).toBe(0); expect(s.of.get('m:Bandit').reach).toBeUndefined(); expect([...s.known]).toEqual(['1,1']);
+  s = see(9000 + SOON + TOTAL + 5, { board: 'three', lamps: [a, { key: 'c:b', kind: 'light' }] }); expect(s.rising).toBe(false); expect(s.of.has('c:b')).toBe(false);   // a spell burns steadily
   for (const mode of ['off', 'still']) { const o = lights(), at = (now, board) => o.see({ room: 'r', board, lamps: [a], cells: () => [], now, mode }); at(1, 'x'); const r = at(2, 'y'); expect([r.rising, r.of.size, r.left]).toEqual([false, 0, Infinity]); }
 });
 
@@ -36,4 +37,11 @@ test('MD-105: a cave opens dark, then the torch catches step by step; what it ha
   const w = n => all[from + n].warm; expect(w(1)).toBeLessThanOrEqual(w(0)); expect(w(3)).toBeGreaterThan(w(2)); expect(w(4)).toBeLessThan(w(3)); expect(w(6)).toBeGreaterThan(w(4));
   expect(all[from + 1].kinds, 'squares not lit yet look like squares not seen').toBe(1);
   const { mkdirSync, writeFileSync } = await import('node:fs'); mkdirSync('test-results/shots', { recursive: true }); [all[0], ...all.slice(from, from + 8)].forEach((x, i) => writeFileSync(`test-results/shots/flare-${i}.png`, Buffer.from(x.url.split(',')[1], 'base64')));
+  /* a lit torch walks into the next cave: full bright from the first picture on */
+  await page.evaluate(async () => { window.__flare.length = 0; const S = await import('/src/table/scenepane.js'), T = await import('/src/map/scenetables.js'), { timeOf } = await import('/src/table/clock.js'), t = window.__pdTable, now = timeOf(t.view().game.clock); S.beginScene(t, t.view().game, { ...T.rollAll(), place: T.PLACES.findIndex(p => p.id === 'cave') + 1, size: 3, time: T.tableOf('time').list.findIndex(x => x.id === now) + 1 }); t.emit('state'); });
+  await page.waitForFunction(() => window.__flare.some(x => x.v === 'full'), null, { timeout: 15000 }); await page.waitForTimeout(1500); expect((await page.evaluate(() => window.__flare.map(x => x.v))).filter(v => /^-?\d/.test(v))).toEqual([]);
+  /* done with the place, the torch burnt down in a rest: nobody lights another just to leave; something new to see, and one is lit */
+  await page.waitForFunction(() => { const e = window.__pdTable.view().game.enc; return e && e.phase === 'free'; }, null, { timeout: 15000 });
+  const tick = done => page.evaluate(async done => { const L = await import('/src/table/lamppane.js'), t = window.__pdTable, g = t.view().game, key = Object.keys(g.lamps)[0]; L.tickLamps(t, g); if (key) t.submit('g/lamp', { key }); const now = t.view().game, sent = []; await new Promise(r => setTimeout(r, 1600)); L.tickLamps({ ...t, emit() {}, submit: (k, d) => { sent.push(k); return true; } }, { ...now, lamps: {}, loot: [], enc: { ...now.enc, phase: 'free', idle: done ? 99 : 0 } }); return sent; }, done);
+  expect(await tick(true)).toEqual([]); expect(await tick(false)).toEqual(['g/lamp']);
 });

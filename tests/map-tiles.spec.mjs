@@ -42,10 +42,12 @@ test('the board shows them; whoever is in cover stands behind it', async ({ app,
   const px = (p, i, j, ax, ay) => p.evaluate(([i, j, ax, ay]) => { const c = document.querySelector('#tabledrawer canvas[data-map]'), C = c.width / +c.dataset.w; return '#' + [...c.getContext('2d').getImageData(Math.floor((i + ax) * C), Math.floor((j + ay) * C), 1, 1).data].slice(0, 3).map(v => v.toString(16).padStart(2, '0')).join(''); }, [i, j, ax, ay]);
   expect(blue(await px(b, 7, 2, .5, .75))).toBe(false); expect(blue(await px(b, 3, 3, .5, .02))).toBe(true);
   /* MD-104: somebody in cover stands behind it, with the bar on top */
+  await b.evaluate(() => { const P = CanvasRenderingContext2D.prototype, was = P.fillText; window.__letters = {}; P.fillText = function (w, x, y) { const c = this.canvas, C = c.width / +c.dataset.w; if (c.dataset.map !== undefined && /^[A-Z]{1,2}$/i.test(w) && this.textBaseline === 'middle') window.__letters[Math.floor(x / C) + ',' + Math.floor(y / C)] = [x / C % 1, y / C % 1].map(n => +n.toFixed(2)); return was.apply(this, arguments); }; });
+  const letters = at => b.evaluate(at => window.__letters[at], at);   // owner, 2026-12-26: "Don't raise letters on cover. Let them stay as is."
   const before = [await px(b, 7, 2, .5, .8), await px(b, 8, 4, .5, .7)]; await page.evaluate(() => { const t = window.__pdTable; t.submit('g/place', { key: 'c:thorn', x: 7, y: 2 }); });
-  await expect(b.locator('#tabledrawer canvas[data-map]')).toHaveAttribute('data-fronts', '7,2'); await b.waitForTimeout(500); expect(await px(b, 7, 2, .5, .8)).toBe(before[0]); expect(await px(b, 7, 2, .5, .3)).not.toBe(await px(b, 8, 2, .5, .3));
+  await expect(b.locator('#tabledrawer canvas[data-map]')).toHaveAttribute('data-fronts', '7,2'); await b.waitForTimeout(500); expect(await letters('7,2')).toEqual([.5, .5]); expect(await px(b, 7, 2, .5, .8)).toBe(before[0]); expect(await px(b, 7, 2, .5, .3)).not.toBe(await px(b, 8, 2, .5, .3));
   await b.screenshot({ path: 'test-results/shots/tiles-half.png' }); await page.evaluate(() => window.__pdTable.submit('g/place', { key: 'c:thorn', x: 8, y: 4 }));
-  await expect(b.locator('#tabledrawer canvas[data-map]')).toHaveAttribute('data-fronts', '8,4'); await b.waitForTimeout(500); expect(await px(b, 8, 4, .5, .7)).toBe(before[1]);
+  await expect(b.locator('#tabledrawer canvas[data-map]')).toHaveAttribute('data-fronts', '8,4'); await b.waitForTimeout(500); expect(await letters('8,4')).toEqual([.5, .5]); expect(await px(b, 8, 4, .5, .7)).toBe(before[1]);
   await page.evaluate(() => { const j = window.__pdTable; j.emit('state'); }); await b.screenshot({ path: 'test-results/shots/tiles-player.png' });
   await editMap(page); await page.waitForTimeout(400); await page.screenshot({ path: 'test-results/shots/tiles-edit.png' });
   expect(await page.locator('.epal.ink button[data-ink=w]').evaluate(e => getComputedStyle(e).backgroundImage)).toMatch(/url\("data:image/);

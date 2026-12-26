@@ -95,11 +95,21 @@ export function barOf(key, bar, where = 'map', fight = true) {
   if (news > was.news || (now - was.since > BAR_WAIT && !struck(key, now))) { reg.bars.set(id, { bar }); return bar; }
   return was.bar;
 }
+/** The walk `key` is on, if any; one that does not end where the state has it is dropped: put somewhere else since, it is just there. */
+function walkOf(key, p, now) {
+  const l = reg.walks.get(key), end = l && l[l.length - 1].path.at(-1); if (end && (end[0] !== p.x || end[1] !== p.y)) reg.walks.delete(key);
+  return reg.walks.has(key) ? l.find(s => s.start + s.ms > now) : undefined;
+}
+/** MD-106: the game as it looks right now: every walker stands on the square it has got to (fx, fy: between two squares). `g` itself while nobody walks. */
+export function onTheWay(g) {
+  const now = clock(); let pos = null;
+  for (const key of [...reg.walks.keys()]) { const p = (g.pos || {})[key], w = p && walkOf(key, p, now); if (!w) continue; const at = walkAt(w.path, Math.max(0, now - w.start), w.ms); (pos ||= { ...g.pos })[key] = { ...p, x: Math.round(at.x), y: Math.round(at.y), fx: at.x, fy: at.y }; }
+  return pos ? { ...g, pos } : g;
+}
 /** Where and how to draw `key`, whose state is `p`: {x, y (squares), lift, lean, glow, trail: [[x, y]], moving, phase}. */
 export function look(key, p) {
   const now = clock(), out = { x: p.x, y: p.y, lift: 0, lean: 0, glow: 0, trail: [], moving: false, phase: '' }; reg.shown.set(key, p);
-  const l = reg.walks.get(key), end = l && l[l.length - 1].path.at(-1); if (end && (end[0] !== p.x || end[1] !== p.y)) reg.walks.delete(key);   // put somewhere else since: it is just there
-  const w = reg.walks.has(key) && l.find(s => s.start + s.ms > now);
+  const w = walkOf(key, p, now);
   if (w) {
     const at = walkAt(w.path, Math.max(0, now - w.start), w.ms);
     Object.assign(out, { x: at.x, y: at.y, lift: at.lift, moving: true, phase: 'walk' });
