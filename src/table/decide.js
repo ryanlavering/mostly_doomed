@@ -18,7 +18,7 @@ import { spendDeus, deadSeats, pointsLeft } from './deus.js';
 import { houseRule } from './allow.js';
 import { openSheet, sheetId, sheetFolded } from './sheets.js';
 import { isSolo } from './party.js';
-import { partyOver } from './over.js';
+import { partyOver, firstGone } from './over.js';
 import { voteOpen, gotAway } from './flight.js';   // MD-53
 import { chainOpen } from './chainrun.js';   // MD-35
 
@@ -121,6 +121,7 @@ function sync(t, g) {
 export function waits(t) {
   if (sheetId() === 'trade' && !sheetFolded()) return true;   // MD-32: somebody is at a trader
   if (manual(t) && chainOpen(t)) return true;   // MD-35: a line is still to be done
+  if (firstGone(t.view().game)) return true;   // MD-116: the game is over though somebody lives; nothing goes on by itself
   if (!decides(t)) return false;
   const g = t.view().game; sync(t, g);
   return mem.open.length > 0 || yours(g);

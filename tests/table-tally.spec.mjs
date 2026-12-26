@@ -6,6 +6,7 @@ import { capture, restoreOp } from '../src/table/snapshot.js';
 import { encode, makeMap } from '../src/map/grid.js';
 import { totals, lasted, cleanTally, tallied } from '../src/table/tally.js';
 import { epitaph, heroLines, rank } from '../src/table/epitaph.js';
+import { partyOver, overWords } from '../src/table/over.js';
 import { risen, cheerWords } from '../src/table/cheer.js';
 
 let n = 0; const red = (g, k, d = {}, a = 'dm') => game.reduce(g, { k, d, a, s: ++n }, { host: 'dm', isActive: () => true });
@@ -40,6 +41,26 @@ test('@quick MD-95: the story of the party: three to five sentences, the same ev
   expect(heroLines(T(1, { lost: [{ cid: 'a', nm: 'Vex Fern', by: 'Orc', at: 'Crypt' }] }))).toEqual([{ nm: 'Vex Fern', dead: true, text: 'beat 4 · 80 damage · felled by an Orc (Crypt)' }]);
   expect(totals(T(1)).map(x => x[0])).not.toContain('Fights fled'); expect(lasted({ tally: { t0: 0 }, clock: { t: 90000 } })).toBe('1 day 1 hour');
 });
+/** The first map is won and left with one of the first two dead, whose place a newcomer took: Ursa and Newt go on. */
+function second() {
+  let g = red(fight(), 'g/down', { key: 'c:a', dead: true }); for (const key of ['m:Dire Wolf 1', 'm:Dire Wolf 2']) g = red(g, 'g/down', { key });
+  g = red(g, 'g/leave', {}); g = red(g, 'g/map', map('Mine, noon, fog')); g = red(g, 'g/seat', { bot: true, card: { cid: 'n', name: 'Newt', hp: { cur: 9, max: 9 }, speed: 30 } });
+  g = red(red(g, 'g/place', { key: 'c:b', x: 1, y: 1 }), 'g/place', { key: 'c:n', x: 2, y: 1 }); return red(red(g, 'g/recruit', { cid: 'n', for: 'a' }), 'g/enc');
+}
+test('@quick MD-116: the fall of the last of the first heroes is told and counted; the game goes on unless the house rule ends it', () => {
+  let g = second(); expect(g.tally).toMatchObject({ first: { a: 'Vex Fern', b: 'Ursa' }, neu: 1, maps: 1 }); expect(Object.keys(g.tally.first)).toEqual(['a', 'b']); expect(g.tally.end).toBeUndefined();
+  g = red(g, 'g/allowset', { on: false, ends: 'first' }); expect(partyOver(g), 'one of the first still lives').toBe(null);
+  const newt = red(g, 'g/down', { key: 'c:n', dead: true }); expect(newt.tally.end, 'a newcomer is not one of them').toBeUndefined();
+  g = red(g, 'g/down', { key: 'c:b', dead: true }); expect(g.tally.end).toEqual({ nm: 'Ursa', maps: 1 }); expect(g.elog.at(-1)).toBe('Ursa was the last of those who set out. Newt goes on without them.');
+  expect(g.events.filter(e => /set out/.test(e.w || ''))).toHaveLength(1); expect(new Set(g.events.map(e => e.id)).size).toBe(g.events.length); expect(totals(g)).toContainEqual(['Maps the first heroes saw', 1]);
+  expect(partyOver(g)).toMatchObject({ kind: 'dead', first: true }); expect(overWords(g, partyOver(g))).toEqual({ title: 'Game over', lines: ['Ursa was the last of the first heroes.', 'Still standing around: Newt.'] });
+  expect(epitaph(g, ['Ursa']).at(-1), 'somebody is left to ask').toBe('What got Ursa is unclear. The others say it was like that when they came.');
+  expect(partyOver(red(g, 'g/allowset', { on: false, ends: 'party' }))).toBe(null); expect(cleanTally(JSON.parse(JSON.stringify(g.tally)))).toMatchObject({ first: g.tally.first, end: g.tally.end });
+  const all = red(red(g, 'g/allowset', { on: false }), 'g/down', { key: 'c:n', dead: true }); expect(all.elog.filter(x => /set out/.test(x))).toHaveLength(1); expect(partyOver(all).kind).toBe('dead'); expect(partyOver(all).first).toBeUndefined();
+  let both = fight(); for (const key of ['c:a', 'c:b']) both = red(both, 'g/down', { key, dead: true }); expect(both.elog.join(), 'nobody goes on: Game over says it').not.toMatch(/set out/);
+  const back = red(red(g, 'g/allowset', { on: false }), 'g/deus', { cid: 'b' }); expect(back.dying['c:b']).toBeUndefined(); expect(back.tally.end).toBeUndefined();
+  for (let m = 0; m < 20; m++) expect(epitaph({ tally: { ...g.tally, maps: m } }, ['Ursa']).join(' ')).not.toMatch(/undefined/);
+});
 test('@quick MD-99: a level gained is told once, never for a newcomer', () => {
   const a = { a: { nm: 'Vex', lv: 1 }, b: { nm: 'Ursa', lv: 1 } }; expect(risen(a, { a: { nm: 'Vex', lv: 2 }, b: { nm: 'Ursa', lv: 1 }, c: { nm: 'New', lv: 3 } })).toEqual([{ cid: 'a', nm: 'Vex', lv: 2 }]); expect(risen(a, a)).toEqual([]);
   expect(cheerWords([{ nm: 'Vex', lv: 2 }, { nm: 'Ursa', lv: 2 }])).toBe('Vex and Ursa reach level 2!'); expect(cheerWords([{ nm: 'Vex', lv: 3 }])).toBe('Vex reaches level 3!');
@@ -59,6 +80,16 @@ test('MD-95, MD-99: the count on the map opens the score sheet; levels on the ti
   await page.evaluate(() => { const t = window.__pdTable; for (const c of Object.values(t.view().game.cards)) t.submit('g/down', { key: 'c:' + c.card.cid, dead: true }); t.emit('state'); });
   const over = d.locator('[data-overkind="dead"]'); await expect(over.locator('[data-epitaph]')).toBeVisible(); await fits(page, '#tabledrawer [data-overkind] *'); await page.setViewportSize({ width: 390, height: 700 }); await page.screenshot({ path: 'test-results/shots/end.png' });
   await over.getByRole('button', { name: 'Score sheet' }).click(); await expect(d.locator('[data-sheet=score]')).toContainText('Heroes lost'); await fits(page, '#tabledrawer [data-sheet=score] *'); await page.setViewportSize({ width: 390, height: 700 }); await page.screenshot({ path: 'test-results/shots/score.png' });
+});
+test('MD-116: with the house rule the game stops when the last of the first heroes is dead, and Play on goes on', async ({ app, page }) => {
+  test.setTimeout(90000); await page.setViewportSize({ width: 390, height: 700 }); await app.open({ query: 'tablenet=loopback&seed=7' }); await justMe(page); await page.waitForFunction(() => window.__pdTable.view().ready);
+  await page.evaluate(() => { localStorage.setItem('md.table.decide.' + window.__pdTable.meta.roomId, 'auto'); window.__pdTable.submit('g/allowset', { on: false, res: 'off', ends: 'first' }); }); for (let i = 0; i < 2; i++) { await randomIntoParty(page); await until(page, k => Object.keys(window.__pdTable.view().game.cards).length === k, i + 1); }
+  const place = (label, n) => page.evaluate(async ([label, n]) => { const { encode, makeMap } = await import('/src/map/grid.js'), t = window.__pdTable; if (t.view().game.map) t.submit('g/leave', {}); t.submit('g/map', { enc: encode(makeMap(12, 8)), label }); Object.values(t.view().game.cards).slice(0, n).forEach((c, i) => t.submit('g/place', { key: 'c:' + c.card.cid, x: 1 + i, y: 2 })); t.submit('g/enc', {}); t.emit('state'); }, [label, n]);
+  await place('Crypt', 1); expect(await page.evaluate(() => Object.keys(window.__pdTable.view().game.tally.first).length)).toBe(1); await place('Mine', 2);
+  await page.evaluate(() => { const t = window.__pdTable, cid = Object.keys(t.view().game.tally.first)[0]; t.submit('g/down', { key: 'c:' + cid, dead: true }); t.emit('state'); });
+  const d = page.locator('#tabledrawer'), over = d.locator('[data-overkind="dead"]'); await expect(over).toContainText('was the last of the first heroes'); await fits(page, '#tabledrawer [data-overkind] *'); await page.setViewportSize({ width: 390, height: 700 }); await page.screenshot({ path: 'test-results/shots/first-gone.png' });
+  const at = () => page.evaluate(() => JSON.stringify([window.__pdTable.view().game.pos, (window.__pdTable.view().game.map || {}).label])); await page.waitForTimeout(1500); const was = await at(); await page.waitForTimeout(5000); expect(await at(), 'nobody moves').toBe(was);
+  await over.getByRole('button', { name: 'Play on' }).click(); await expect(over).toHaveCount(0); await expect.poll(at, { timeout: 30000 }).not.toBe(was);
 });
 test('MD-96: a bar keeps its place until the badge arrives, for a spell as for a blow, and moves without one after a moment', async ({ app, page }) => {
   await app.open({ query: '' }); const r = await page.evaluate(async () => {

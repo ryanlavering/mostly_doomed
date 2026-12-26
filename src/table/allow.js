@@ -34,6 +34,7 @@ export const HOUSE = {
   back: {name: 'Back to a shop', opts: {all: 'for torches, potions and better gear', torch: 'only for torches', never: 'never'}},   // MD-110: what a party of bots turns round for
   feats: {name: 'Things to look over in a room', opts: {on: 'chests, graves, wells and the like, and people to talk to', off: 'none'}},   // MD-24
   dead: {name: 'When some of the party died (Just me games)', opts: {both: 'a point brings one back, or somebody new may come', points: 'a point brings one back', new: 'somebody new may come', none: 'they are gone'}},   // MD-51
+  ends: {name: 'The game ends', opts: {party: 'when the whole party is dead', first: 'when the last of the first heroes is dead'}},   // MD-116
   flee: {name: 'When half the party is down in a fight', opts: {vote: 'the others vote: stand or flee', off: 'nobody asks'}},   // MD-53
   boss: {name: 'A boss when the party is close to a new level', opts: {on: 'yes, once per level', off: 'no'}},   // MD-60
   stops: {name: 'Taverns and markets between fights (when the party moves on by itself)', opts: {on: 'now and then', hand: 'only when I pick one'}},   // MD-32
