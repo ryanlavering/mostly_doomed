@@ -1,7 +1,7 @@
 /* PD-342 E3: the Encounter card for the table drawer: start, free-movement queue, initiative, turns, end. Pure view over g.enc (see encounter.js). */
 import { concHit } from './conc.js';
 import { openBodies, searchWhy } from './bodies.js';
-import { ownCheck } from './exam.js';
+import { ownCheck, pickLock } from './exam.js';
 import { handCheck } from './inspire.js';
 import { handsFor } from './hands.js';
 import { spellTargets } from './spells.js';
@@ -368,7 +368,7 @@ export function doorDo(t, g, k, x, y, isDM) {
   const blocked = act === 'close' && Object.values(g.pos).some(q => x >= q.x && x < q.x + (q.sz || 1) && y >= q.y && y < q.y + (q.sz || 1));   // someone stands in the doorway: it cannot be shut
   const noAct = act === 'unlock' && g.enc && g.enc.phase === 'combat' && (activeKey(g) !== k || !!(g.enc.acts[k] || {}).action);
   return { act, blocked, why: blocked ? 'Someone is standing in the doorway' : noAct ? 'Picking a lock takes your action, on your turn' : off || (sent ? 'Asked: waiting for the DM\'s device' : ''),
-    run: () => askFirst(t, { type: 'object', key: k, text: `${nameOf(g, k)}: ${act} the door at ${x},${y}` }, () => act === 'unlock' ? handCheck(t, { op: 'g/dreq', base: { key: k, act, x, y, mod: lockBonus((host() || {}).bag, k) }, key: k, label: 'picking the lock' }) : t.submit('g/dreq', { key: k, act, x, y })) };
+    run: () => askFirst(t, { type: 'object', key: k, text: `${nameOf(g, k)}: ${act} the door at ${x},${y}` }, () => act === 'unlock' ? pickLock(t, k, { x, y }, lockBonus((host() || {}).bag, k)) : t.submit('g/dreq', { key: k, act, x, y })) };
 }
 export function renderDoors({ table: t, g, me, isDM, $ }) {
   if (!g.map) return null;

@@ -2,7 +2,7 @@
    the DM edits the FULL map, stored on this device only (localStorage, never an op) and publishes projectMap() as g/map. Tap-tap movement with a priced path preview. */
 import { lights } from './flare.js';
 import { drawTile, liftCover, kitOf } from './tiles.js';
-import { castTemplate, dmCast } from '../table/castrun.js';
+import { castOwn, dmCast } from '../table/castrun.js';
 import { stanceWords, standCost, slowed, stanceOf, helpless } from '../table/stance.js';
 import { TABLE_CONDS, namesOn } from '../table/conds.js';
 import { distOf } from '../table/range.js';
@@ -158,7 +158,7 @@ export function resolveDoors(t, g, rng = Math.random) {
     else if (r.act === 'open') msg = isSecret ? `${who} finds no door there.` : kind === 'D' ? (setKind(m, r.x, r.y, 'O'), n++, `${who} opens the door.`) : kind === 'L' ? `${who} finds the door locked.` : kind === 'O' ? 'The door is already open.' : `${who} finds no door there.`;
     else if (r.act === 'close') msg = kind === 'O' ? (Object.values(g.pos).some(p => r.x >= p.x && r.x < p.x + (p.sz || 1) && r.y >= p.y && r.y < p.y + (p.sz || 1)) ? `${who} cannot close the door: someone is in it.` : (setKind(m, r.x, r.y, 'D'), n++, `${who} closes the door.`)) : 'There is no open door there.';
     else if (r.act === 'unlock') { if (kind !== 'L' || isSecret) msg = 'That door is not locked.'; else {
-      const own = lockBonus((host() || {}).bag, r.key), mod = own ?? r.mod ?? 0, die = r.die || 0, roll = d20(), total = roll + mod + die, dc = dcAt(m, r.x, r.y), ok = total >= dc; if (ok) { setKind(m, r.x, r.y, 'D'); n++; } else if (lockStep()) { m.lockDcs = { ...(m.lockDcs || {}), [r.x + ',' + r.y]: Math.min(30, dc + lockStep()) }; saveLocal(t, m); }
+      const own = lockBonus((host() || {}).bag, r.key), mod = own ?? r.mod ?? 0, die = r.die || 0, roll = r.n || d20(), total = roll + mod + die, dc = dcAt(m, r.x, r.y), ok = total >= dc; if (ok) { setKind(m, r.x, r.y, 'D'); n++; } else if (lockStep()) { m.lockDcs = { ...(m.lockDcs || {}), [r.x + ',' + r.y]: Math.min(30, dc + lockStep()) }; saveLocal(t, m); }
       msg = ok ? `${who} picks the lock (${total}).` : `${who} fails to pick the lock (${total}).`;   // the DC stays the DM's
       t.submit('g/roll', { roll: { label: `${who} tries the lock`, notation: `d20${mod < 0 ? mod : '+' + mod}`, total, faces: [roll], detail: `d20: ${roll}${mod ? `, ${mod > 0 ? '+' : ''}${mod}` : ''}${die ? `, inspiration +${die}` : ''}. ${ok ? 'The lock opens; the door is still shut.' : 'It stays locked.'}` } }); } }
     else {   // search: one roll for every secret within 10 ft
@@ -944,7 +944,7 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = null })
           $('input', { type: 'text', 'aria-label': 'Spell name', placeholder: 'Spell', maxlength: 40, value: A.spell, oninput: e => num(e.target.value, 'spell') })),
         $('p', { class: 'muted' }, A.x == null ? (S && !S.range && A.shape !== 'sphere' ? 'Tap the map where you want to point it.' : 'Tap the map where the area starts.') : (A.shape === 'sphere' ? 'Tap to move the centre.' : `Tap again to point it (${A.dir}°).`) + (aimTpl() ? ` Hits ${aimHits(aimTpl()).map(k => keyName(g, k)).join(', ') || 'nobody'}.` : '')), far ? $('p', { class: 'warn' }, far) : null,
         $('div', { class: 'row' }, $('button', Object.assign({ class: 'primary', onclick: () => { const a = aimTpl(); if (!a) return; if (g.halt && !boss) { st.hint = PAUSED; return redo(); }   /* before the slot is spent */ const by = S ? S.key : boss ? undefined : myKey, d = { ...a, by, spell: A.spell, save: A.save, dc: A.dc, ...(S && S.dmg ? { dmg: S.dmg, type: S.type, half: !!S.half } : {}) }, hit = aimHits(a), pals = hit.filter(k => k[0] !== 'm' && k !== by);   // PD-425: a friend in the area is another question
-          askFirst(t, { type: pals.length ? 'friend' : 'attack', key: by, text: `${by ? keyName(g, by) : 'Someone'}: ${S ? 'cast ' + S.name : A.spell || 'spell area'}${hit.length ? ` on ${hit.map(k => keyName(g, k)).join(', ')}` : ''}` }, () => { if (S && !S.go()) return; if (S) castTemplate(t, d); else if (boss && d.spell.trim()) dmCast(t, d); else t.submit('g/tpl', d); }); st.aim = null; redo(); bring('.mapscroll'); } }, aimTpl() && !far ? {} : { disabled: '' }), 'Cast'), $('button', { onclick: () => { st.aim = null; redo(); bring('.mapscroll'); } }, 'Cancel'))));
+          askFirst(t, { type: pals.length ? 'friend' : 'attack', key: by, text: `${by ? keyName(g, by) : 'Someone'}: ${S ? 'cast ' + S.name : A.spell || 'spell area'}${hit.length ? ` on ${hit.map(k => keyName(g, k)).join(', ')}` : ''}` }, () => { if (S && !S.go()) return; if (S) castOwn(t, d); else if (boss && d.spell.trim()) dmCast(t, d); else t.submit('g/tpl', d); }); st.aim = null; redo(); bring('.mapscroll'); } }, aimTpl() && !far ? {} : { disabled: '' }), 'Cast'), $('button', { onclick: () => { st.aim = null; redo(); bring('.mapscroll'); } }, 'Cancel'))));
     }
   }
   const hiddenSel = !!(isDM && st.sel && (m.staged || {})[st.sel]);

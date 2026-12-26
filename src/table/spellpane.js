@@ -3,7 +3,9 @@ import { undoPoint } from './undo.js';
 import { spellTargets, diceAt, costText, manyAt } from './spells.js';
 import { spellsOn } from './boons.js';
 import { takes, areaFor } from './burst.js';
-import { applyHit, castTemplate } from './castrun.js';
+import { applyHit, castTemplate, castOwn, throwDamage } from './castrun.js';
+import { ownRoll, after } from './ownroll.js';
+import { sidesOfRoll } from './owndice.js';
 import { rollDice, healNow } from './botrun.js';
 import { resultOn } from './result.js';
 import { nameOf } from './now.js';
@@ -31,11 +33,12 @@ export function castForm({ t, g, key, s, mem, pd, $, note, done, isDM }) {
   const go = () => {
     if (aimed) { done(); aimSpell(t, { ...s, dmg: dice, key, go: () => spend({ t, key, s, at, pd, note }) !== null }); return; }
     askFirst(t, { type: s.kind === 'heal' || s.kind === 'other' || (s.kind === 'boon' && !s.save) ? 'aid' : 'attack', key, text: `${nameOf(g, key)}: cast ${s.name}${several ? ` on ${ons.map(k => nameOf(g, k)).join(', ')}` : on && on !== key ? ` on ${nameOf(g, on)}` : ''}` }, cast); done(); };
-  const cast = g => {   // with the table as it is when the DM has allowed it
-    const n = s.kind === 'heal' ? rollDice(dice) : 0, got = Math.min(n, missing(g, on)); if (spend({ t, key, s, at, pd, note, extra: { ...(on && !several ? { on } : {}), ...(s.kind === 'heal' && !resultOn(g, key, isDM) ? { heal: got } : {}) } }) === null) return;
+  const cast = g => s.kind !== 'heal' ? castNow(g, 0) : after(ownRoll(t, { key, title: `${nameOf(g, key)}: ${s.name}`, sub: `${nameOf(g, on)} gets back ${dice}`, dice: sidesOfRoll(dice), back: true }, rng => rollDice(dice, rng)), n => castNow(t.view().game, n));   // MD-88: thrown before anything is spent
+  const castNow = (g, n) => {   // with the table as it is when the DM has allowed it
+    const got = Math.min(n, missing(g, on)); if (spend({ t, key, s, at, pd, note, extra: { ...(on && !several ? { on } : {}), ...(s.kind === 'heal' && !resultOn(g, key, isDM) ? { heal: got } : {}) } }) === null) return;
     if (s.kind === 'heal') healNow(t, g, key, on, n, pd, `${nameOf(g, key)}'s ${s.name} heals ${nameOf(g, on)}`, ` for ${got}`, () => {}, isDM);
     else if (s.kind === 'boon') { if (!s.save) t.submit('g/boon', { key, name: s.boon, on: ons }); else for (const k of ons) castTemplate(t, { ...areaFor(g.pos[k], { r: 0 }), by: key, spell: s.name, save: s.save, dc: s.dc, on: k, boon: s.boon }); }
-    else if (s.kind !== 'other') castTemplate(t, { ...areaFor(g.pos[on], { r: 0 }), by: key, spell: s.name, save: s.save, dc: s.dc, on, ...(dice ? { dmg: dice, type: s.type, half: !!s.half } : {}) }); };
+    else if (s.kind !== 'other') castOwn(t, { ...areaFor(g.pos[on], { r: 0 }), by: key, spell: s.name, save: s.save, dc: s.dc, on, ...(dice ? { dmg: dice, type: s.type, half: !!s.half } : {}) }); };
   return $('div', { class: 'palgroup', 'data-group': 'cast' }, $('b', {}, s.name), $('small', { class: 'muted' }, what),
     several ? $('div', { class: 'row', role: 'group', 'aria-label': `Cast ${s.name} on` }, $('span', {}, `On up to ${most}`), ...list.map(x => { const yes = ons.includes(x.k); return $('button', { class: 'small' + (yes ? ' primary' : ''), 'aria-pressed': String(yes), onclick: () => { mem.cast = { ...pick, ons: yes ? ons.filter(k => k !== x.k) : [...ons, x.k].slice(-most) }; t.emit('state'); } }, `${x.k === key ? 'yourself' : nameOf(g, x.k)}, ${x.d} ft${has(x) ? ' (has it)' : ''}`); })) : null,
     list.length && !several ? $('div', { class: 'arow' }, $('span', {}, 'On'), sel('Cast on', list.map(x => [x.k, x.k === key ? `yourself${s.kind === 'heal' && !missing(g, x.k) ? ', at full HP' : ''}` : `${nameOf(g, x.k)}${g.dying && g.dying[x.k] ? ' (down)' : ''}, ${x.d} ft${s.kind === 'heal' && !missing(g, x.k) ? ', at full HP' : ''}`]), on, v => { mem.cast = { ...pick, on: v }; })) : null,
@@ -48,7 +51,7 @@ export function castForm({ t, g, key, s, mem, pd, $, note, done, isDM }) {
 /** The damage buttons on a spell's card (x = its g.tpl entry): roll it, then the DM applies it by the saves. Empty for a spell without damage. */
 export function damageRow({ t, g, x, me, isDM, pd, $, self = false }) {
   if (!x.dmg || !x.hits.length) return [];
-  if (self) return [$('p', { class: 'muted' }, `${x.n} ${x.type} damage: each gets their share when their save is in.`)];   // PD-465
+  if (self && x.n !== undefined) return [$('p', { class: 'muted' }, `${x.n} ${x.type} damage: each gets their share when their save is in.`)];   // PD-465
   if (x.save && !x.half && x.hits.every(k => x.saves[k] === true)) return [$('p', { class: 'muted' }, `${x.spell} has no effect: ${x.hits.length > 1 ? 'everyone' : nameOf(g, x.hits[0])} saved.`)];   // nothing to roll
   const left = x.save ? x.hits.filter(k => x.saves[k] === undefined).length : 0, mine = x.a === me && !putAway(g, me, x.by);
   const inp = isDM && x.n !== undefined ? $('input', { type: 'number', inputmode: 'numeric', min: '0', max: '999', value: String(x.n), style: 'width:5em', 'aria-label': `Damage of ${x.spell}, before the saves`, 'data-keep': 'tpln:' + x.id }) : null;   // PD-425: the DM may change it
@@ -57,7 +60,7 @@ export function damageRow({ t, g, x, me, isDM, pd, $, self = false }) {
   const apply = () => { const g1 = t.view().game, cur = (g1.tpl || []).find(y => y.id === x.id); if (!cur || cur.n === undefined) return; const all = inp && /^\d{1,3}$/.test(inp.value) ? +inp.value : cur.n; t.submit('g/tplclose', { id: x.id }); const parts = [];   // closed first: a second tap applies nothing
     for (const k of cur.hits.filter(k => g1.pos[k] && !(cur.done || []).includes(k))) parts.push(applyHit(t, g1, cur, k, all, pd));
     if (g1.enc) t.submit('g/elog', { text: `${cur.spell}: ${parts.join(', ')} damage.`.slice(0, 240), ev: false }); };
-  return [$('div', { class: 'row' }, x.n === undefined ? (mine || isDM ? $('button', { class: 'small primary', onclick: () => t.submit('g/tpldmg', { id: x.id, n: rollDice(x.dmg) }) }, `Roll ${x.dmg} ${x.type}`) : $('span', { class: 'muted' }, 'The caster rolls the damage.'))
+  return [$('div', { class: 'row' }, x.n === undefined ? (mine || isDM ? $('button', { class: 'small primary', onclick: () => throwDamage(t, x) }, `Roll ${x.dmg} ${x.type}`) : $('span', { class: 'muted' }, 'The caster rolls the damage.'))
     : isDM ? inp : null, x.n === undefined ? null : isDM ? $('button', Object.assign({ class: 'small primary', 'data-apply': '', onclick: apply }, left ? { disabled: '' } : {}), label(typed ? typed.value : '')) : $('span', {}, `${x.n} ${x.type} damage: the DM applies it.`)),
     left && x.n !== undefined && isDM ? $('small', { class: 'muted' }, `Roll the saves first: ${left} to go.`) : null].filter(Boolean);
 }

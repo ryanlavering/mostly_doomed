@@ -30,3 +30,12 @@ Only faces, never sums: adding, keeping, crits, rerolls stay in the game's rules
 - With "Rolled for you" nothing of Pretty Dice is loaded. The frame is kept between throws and dropped when the choice changes or the table is left.
 - Full auto and bots roll in code. A DM's rolls for monsters roll in code.
 - Address: `/pretty_dice/` on the same web address; when it is not there (a copy of the game somewhere else), the choice says so and stays on "Rolled for you".
+
+## Second round (MD-88, 2026-12-26)
+
+- **Spell damage**: the spell is laid down first, then its dice are thrown. Put aside, or the mat gone, its card keeps the button "Roll 8d6 fire"; a spell is never lost. Everybody saved and no half damage: nothing is asked. More than 12 dice: rolled in code.
+- **Healing spells**: thrown before the slot is spent; back takes the whole cast back.
+- **Picking a lock**: the d20 thrown goes with the request (`n` of `g/dreq`), and the DM's device works out the rest.
+- **Rows on the character sheet**: over the sheet, with "‹ Sheet" as the way back, for a character that is at the table.
+- **Searching for secret doors stays rolled by the game**: seeing a 19 and "finds nothing" would tell that there is no door.
+- Still rolled in code: potions, hit dice, initiative, class powers such as Second Wind, extra damage a hit brings from elsewhere, and level-up dice.

@@ -55,7 +55,7 @@ export function reduceSpells(g, op, ctx, h) {   // h: {dm, owns, active}
       return {...tell(g, text, ev), enc: {...e, acts: {...e.acts, [key]: {...u, [s.time]: true, ...(s.time === 'bonus' ? {bspell: true} : s.level ? {leveled: true} : {})}}}};
     }
     case 'g/tplhit': {   // PD-465: one creature has had its share of an area that resolves itself; marked before it is applied, so it lands once. The last one takes the template away
-      const x = (g.tpl || []).find(t => t.id === d.id); if (!x || !x.auto || op.a !== h.dm || !x.hits.includes(key) || (x.done || []).includes(key) || (x.save && x.saves[key] === undefined) || (x.dmg && x.n === undefined)) return g;
+      const x = (g.tpl || []).find(t => t.id === d.id); if (!x || !x.auto || op.a !== h.dm || !x.hits.includes(key) || (x.done || []).includes(key) || (x.save && x.saves[key] === undefined) || (x.dmg && x.n === undefined && !(x.save && !x.half && x.saves[key] === true))) return g;   // MD-88: saved against a spell without half damage: nothing, whatever is rolled
       const done = [...(x.done || []), key];
       return {...g, tpl: x.hits.every(k => done.includes(k)) ? g.tpl.filter(t => t !== x) : g.tpl.map(t => t === x ? {...t, done} : t)};
     }

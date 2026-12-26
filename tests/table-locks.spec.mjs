@@ -18,6 +18,9 @@ test('@quick the bonus: Dexterity, plus proficiency for a rogue or a criminal', 
   expect([b({ class: 'Wizard' }), b({ class: 'Rogue' }), b({ class: 'Rogue', level: 5 }), b({ class: 'Bard', background: 'Criminal' }), b({ class: 'Fighter', stats: { dex: { base: 8 } } }), lockBonus({ characters: [] }, 'c:a')]).toEqual([3, 5, 6, 5, -1, undefined]);
   expect([cleanDc(18), cleanDc(0), cleanDc('x'), cleanDc(99)]).toEqual([18, 13, 13, 13]);
 });
+test('@quick MD-88: a d20 thrown by hand comes with the request for a lock, a sound one only, never with a search', () => {
+  const at = d => red(table(), 'g/dreq', { key: 'c:a', act: 'unlock', x: 2, y: 1, ...d }, 'p1').dreq[0]; expect(at({ n: 17 }).n).toBe(17); for (const n of [0, 21, 1.5, '9', null]) expect(at({ n })).not.toHaveProperty('n'); expect(at({ act: 'search', n: 17 })).not.toHaveProperty('n');
+});
 test('@quick the DM\'s device rolls with the sent bonus against the DM\'s DC; the roll is in the feed, the DC is not told', async () => {
   const store = {}; globalThis.localStorage = { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } };
   const { resolveDoors, putRawLocal, loadLocal, exportLocal, importLocal } = await import('../src/map/mappane.js');

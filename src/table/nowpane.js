@@ -8,7 +8,7 @@ import { handsUp } from './pause.js';
 import { attackNow, offHand, pickAttack } from './attack.js';
 import { host } from './host.js';
 import { stanceOf, helpless, offSheet, READY_TEXT, READY_MAX } from './stance.js';
-import { rollEscape, escapeSkill, ownCheck } from './exam.js';
+import { rollEscape, escapeSkill, ownCheck, pickLock } from './exam.js';
 import { ownRoll, after } from './ownroll.js';
 import { handCheck } from './inspire.js';
 import { capital } from './tries.js';
@@ -142,7 +142,7 @@ export function nowParts({ table: t, g, me, isDM, $, opts = {} }) {
     else if (a.body) { undoPoint(t, 'loot', 'search', act); t.submit('g/search', { id: a.body, key: act }); }
     else if (a.feat) { const skill = lookSkill(g, openFeats(g).find(x => x.id === a.feat)); ownCheck(t, pd0 && pd0.bag, act, skill, capital(skill), r => handCheck(t, { op: 'g/featlook', base: { id: a.feat, key: act }, key: act, r, label: capital(skill) })); }   // MD-24: a roll is not taken back
     else if (a.loot) { undoPoint(t, 'loot', 'loot', act); t.submit('g/take', { id: a.loot, key: act }); }
-    else if (a.door && a.door.act === 'unlock') handCheck(t, { op: 'g/dreq', base: { key: act, ...a.door, mod: lockBonus(pd0 && pd0.bag, act) }, key: act, label: 'picking the lock' });
+    else if (a.door && a.door.act === 'unlock') pickLock(t, act, a.door, lockBonus(pd0 && pd0.bag, act));
     else if (a.door) t.submit('g/dreq', { key: act, ...a.door });
     else if (a.id === 'potion') { const cid = act.slice(2), hp = () => { const c = (pd0.bag.characters || []).find(x => x.id === cid); return c && c.hp ? c.hp.cur ?? c.hp.max : 0; }, was = hp(); undoPoint(t, 'potion', 'potion', act); if ((pd0.drinkPotion(cid) || {}).ok) t.submit('g/eact', { key: act, act: 'action', did: 'potion', n: Math.max(0, hp() - was) }); } };
   run.more = () => { mem.cast = null; mem.power = null; mem.ready = false; openSheet(mine || monMine ? 'more' : 'turns'); };

@@ -177,6 +177,46 @@ test('a death save is thrown', async ({ app, page }) => {
   await page.waitForFunction(k => { const d = (window.__pdTable.view().game.dying || {})[k]; return d && (d.ok || d.succ || d.s); }, key, { timeout: 8000 });
 });
 
+const cast = (page, key, o) => page.evaluate(async ([key, o]) => { const C = await import('/src/table/castrun.js'), t = window.__pdTable, p = t.view().game.pos['m:Goblin']; C.castOwn(t, { shape: 'cube', size: 5, dir: 0, x: p.x, y: p.y, by: key, spell: 'Burning Hands', save: 'dex', dc: 30, dmg: '3d6', type: 'fire', half: true, on: 'm:Goblin', ...o }); }, [key, o || {}]);
+const spells = page => page.evaluate(() => (window.__pdTable.view().game.tpl || []).map(x => [x.spell, x.n ?? null]));
+test('MD-88: the damage of a spell is thrown; put aside, the card keeps the roll, and it counts once', async ({ app, page }) => {
+  const { key } = await fight(app, page, { mat: { mode: 'ok', faces: [2, 3, 4] } });
+  await cast(page, key); await expect(mat(page)).toContainText('Burning Hands'); await expect(mat(page)).toContainText('3d6 fire damage');
+  await mat(page).getByRole('button', { name: /Map/ }).click(); await expect(mat(page)).toBeHidden(); expect(await spells(page)).toEqual([['Burning Hands', null]]);
+  await page.locator('#tabledrawer').getByRole('button', { name: 'Roll 3d6 fire' }).click(); await throwBtn(page).click(); await expect(mat(page)).toBeHidden({ timeout: 8000 });
+  await expect.poll(() => page.evaluate(() => JSON.stringify(window.__pdTable.view().game.elog))).toContain('Burning Hands: 9 fire damage rolled (3d6)'); expect((await state(page, key)).asks).toEqual([[6, 6, 6], [6, 6, 6]]);
+});
+test('MD-88: with Rolled for you, and with more dice than the mat takes, a spell rolls at once', async ({ app, page }) => {
+  const { key } = await fight(app, page); await page.evaluate(() => localStorage.setItem('md.table.dice', 'code')); await cast(page, key, { dmg: '1d4' }); await page.waitForTimeout(500); await expect(mat(page)).toHaveCount(0); expect((await spells(page)).filter(([, n]) => n === null)).toEqual([]);
+  await page.evaluate(() => localStorage.setItem('md.table.dice', 'throw')); await cast(page, key, { dmg: '14d6' }); await page.waitForTimeout(500); await expect(mat(page)).toHaveCount(0); expect((await spells(page)).filter(([, n]) => n === null)).toEqual([]);
+});
+test('MD-88: everybody saves against a spell without half damage: nothing to throw, and the card goes', async ({ app, page }) => {
+  const { key } = await fight(app, page); await cast(page, key, { half: false, dc: 1, spell: 'Sacred Flame', dmg: '1d8', type: 'radiant' });
+  await expect.poll(() => spells(page), { timeout: 10000 }).toEqual([]); await expect(mat(page)).toBeHidden(); expect(await page.evaluate(() => JSON.stringify(window.__pdTable.view().game.elog))).not.toContain('damage rolled');
+});
+test('MD-88: a healing spell is thrown before the slot is spent; back keeps the slot', async ({ app, page }) => {
+  const { cid, key } = await fight(app, page, { mat: { mode: 'ok', faces: [2] } });
+  await page.evaluate(c => { const pd = window.__pd, ch = pd.charOps.find(c); pd.charOps.edit(c, { hp: { ...ch.hp, cur: 1, max: 30 } }); pd.save(); }, cid); await page.waitForFunction(c => Object.values(window.__pdTable.view().game.cards).some(x => x.card.cid === c && x.card.hp.cur === 1 && x.card.hp.max === 30), cid, { timeout: 8000 });
+  const go = () => page.evaluate(async key => {
+    const { castForm } = await import('/src/table/spellpane.js'), t = window.__pdTable, $ = (tag, a = {}, ...kids) => { const n = document.createElement(tag); for (const [k, v] of Object.entries(a)) if (k.startsWith('on')) n[k] = v; else n.setAttribute(k, v); n.append(...kids.flat().filter(x => x !== null && x !== undefined && x !== false)); return n; };
+    const pd = Object.assign(Object.create(window.__pd), { castNow: () => { window.__cast = (window.__cast || 0) + 1; return { ok: true, level: 1 }; } }), s = { id: 's', name: 'Cure Wounds', kind: 'heal', dice: '1d8+3', level: 1, slots: [1], range: 5, time: 'action' };
+    const box = castForm({ t, g: t.view().game, key, s, mem: { cast: { id: 's', on: key } }, pd, $, note() {}, done() {}, isDM: true }); [...box.querySelectorAll('button')].find(b => /^Cast/.test(b.textContent)).click(); }, key);
+  const now = () => page.evaluate(c => [window.__cast || 0, window.__pd.charOps.find(c).hp.cur], cid);
+  await go(); await expect(mat(page)).toContainText('Cure Wounds'); await mat(page).getByRole('button', { name: /Map/ }).click(); await expect(mat(page)).toBeHidden(); expect(await now()).toEqual([0, 1]);
+  await go(); await throwBtn(page).click(); await expect(mat(page)).toBeHidden({ timeout: 8000 }); await expect.poll(now).toEqual([1, 6]); expect((await state(page, key)).asks).toEqual([[8], [8]]);
+});
+test('MD-88: a lock is picked with the d20 thrown', async ({ app, page }) => {
+  const { key } = await fight(app, page, { mat: { mode: 'ok', faces: [19] } });
+  await page.evaluate(async key => { const X = await import('/src/table/exam.js'), t = window.__pdTable, p = t.view().game.pos[key]; window.__sent = []; const real = t.submit.bind(t); t.submit = (k, d) => { if (k === 'g/dreq') window.__sent.push(d); return real(k, d); }; X.pickLock(t, key, { x: p.x + 1, y: p.y }, 3); }, key);
+  await expect(mat(page)).toContainText('picking the lock'); await expect(mat(page)).toContainText('d20+3'); await throwBtn(page).click(); await expect.poll(() => page.evaluate(() => window.__sent.map(d => [d.act, d.n, d.mod]))).toEqual([['unlock', 19, 3]]);
+});
+test('MD-88: a row tapped on the sheet goes on the mat, over the sheet; back rolls nothing', async ({ app, page }) => {
+  const { cid } = await fight(app, page, { mat: { mode: 'ok', faces: [18] } }); await page.evaluate(c => window.__pd.showSheet(c), cid);
+  const before = (await rolls(page)).length, row = page.locator('#charpanel [data-key="save:dex"]').first(); await expect(row).toBeAttached(); await row.evaluate(n => n.click());
+  await expect(mat(page)).toBeVisible(); await mat(page).getByRole('button', { name: '‹ Sheet' }).click(); await expect(mat(page)).toBeHidden(); expect((await rolls(page)).length).toBe(before);
+  await row.evaluate(n => n.click()); await expect(throwBtn(page)).toBeEnabled(); await throwBtn(page).click(); await expect(mat(page)).toBeHidden({ timeout: 8000 }); const now = await rolls(page); expect(now.length).toBe(before + 1); expect(now.at(-1).detail).toContain('18');
+});
+
 test('the Dice choice: in the menu, two cards, and Full auto says nothing is thrown', async ({ app, page }) => {
   let looks = 0; page.on('request', r => { if (r.method() === 'HEAD' && r.url().includes('throwpage')) looks++; });
   await fight(app, page, { mode: 'code', decide: 'big' });

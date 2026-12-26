@@ -1,7 +1,7 @@
 ---
 id: MD-86
 title: 'Multiattack and Extra Attack: more than one attack a turn'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-26T06:00:00Z'
 labels:

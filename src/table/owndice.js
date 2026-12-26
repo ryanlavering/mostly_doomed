@@ -10,5 +10,7 @@ export function withFaces(dice, faces, run) {
 export const MAT_SIDES = [4, 6, 8, 10, 12, 20, 100];
 /** Can the mat throw these? 1 to 12 of its dice; anything else is rolled in code. */
 export const throwable = dice => Array.isArray(dice) && dice.length >= 1 && dice.length <= 12 && dice.every(s => MAT_SIDES.includes(s));
+/** The sides of "2d8+3" in order: [8, 8]; [] when it is no such roll. */
+export const sidesOfRoll = s => { const m = /^\s*(\d+)d(\d+)\s*([+-]\s*\d+)?\s*$/.exec(String(s || '')); return m ? Array(Math.min(99, +m[1])).fill(+m[2]) : []; };
 /** "2d20 + 1d4" for a list of sides. */
 export const diceWords = dice => { const n = new Map(); for (const s of dice) n.set(s, (n.get(s) || 0) + 1); return [...n].map(([s, c]) => `${c}d${s}`).join(' + '); };

@@ -79,7 +79,7 @@ function show(ask) {
     clearTimeout(hideT);
     cur = { id: 'md' + (++seq), dice: ask.dice, line: ask.line, phase: 'wait', resolve };
     ui.title.textContent = ask.title; ui.sub.textContent = ask.sub || ''; ui.line.textContent = 'Fetching your dice…';
-    ui.back.hidden = !ask.back; ui.go.disabled = true; ui.code.disabled = false; ui.root.hidden = false; frame();
+    ui.back.hidden = !ask.back; ui.back.textContent = ask.backWord || '‹ Map'; ui.go.disabled = true; ui.code.disabled = false; ui.root.hidden = false; frame();
     document.addEventListener('visibilitychange', away);
     const c = cur; if (ask.alive) c.poll = setInterval(() => { if (cur === c && !ask.alive()) done({ code: true }); }, 250);
     if (ui.ready) lay(); else c.timer = setTimeout(() => { if (cur === c) done({ code: true }); }, READY_MS);
@@ -96,7 +96,7 @@ export function dropMat() {
   if (ui.frame) { ui.frame.remove(); ui.frame = null; ui.ready = false; } ui.root.hidden = true;
 }
 
-const CSS = `#dicemat{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;justify-content:space-between;pointer-events:none;color:#e8ecf4;font-size:15px}
+const CSS = `#dicemat{position:fixed;inset:0;z-index:78;display:flex;flex-direction:column;justify-content:space-between;pointer-events:none;color:#e8ecf4;font-size:15px}
 #dicemat[hidden]{display:none}
 #dicemat>*{pointer-events:auto}
 #dicemat .dm-head{display:flex;gap:10px;align-items:center;padding:8px;background:#14171f;border-bottom:1px solid #2b303d}
