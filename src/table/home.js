@@ -12,6 +12,8 @@ import { partyRow, memberCard, takeOverOf, members, row } from './partyrow.js';
 import { showToken, enterEdit } from '../map/mappane.js';
 import { viewChip } from '../map/layers.js';
 import { orderChip, mayOrder } from './orderspane.js';
+import { tallyChip, scoreSheet, SCORE_CSS } from './scorepane.js';
+import { cheer, CHEER_CSS } from './cheer.js';
 import { fillParty, PARTY_SIZE } from './party.js';
 import { activeKey } from './encounter.js';
 import { plays } from './now.js';
@@ -38,10 +40,10 @@ const MENU = [['party', 'Party', '🧑‍🤝‍🧑'], ['log', 'What happened',
 /* the game page's menu starts with the party, a new scene and a new game; the map's three tools share one entry there, to stay within the limit */
 const MAPTOOLS = ['edit', 'shown', 'snaps'];
 const GAME_MENU = [MENU[0], ['newscene', 'New scene', '🗺️', 'dm'], ['newgame', 'New game', '🎲'], MENU[1], ['maptools', 'Map and time', '🖌️', 'dm'], ...MENU.filter(x => ['ask', 'people', 'settings'].includes(x[0]))];
-const TITLE = { journal: 'Journal', world: 'World map', maptools: 'Map and time', q: 'Waiting for you', why: 'Why?', menu: 'Menu', dice: 'Dice', party: 'Party', log: 'What happened', shown: 'What is shown', snaps: 'Go back in time', ask: 'Ask or offer', people: 'People', settings: 'Settings', turns: 'Turn order', wrap: 'Wrap up', more: 'More', member: 'Character', foe: 'Foe', roll: 'Roll the scene', chain: 'What follows', trade: 'Trade' };
+const TITLE = { score: 'Score sheet', journal: 'Journal', world: 'World map', maptools: 'Map and time', q: 'Waiting for you', why: 'Why?', menu: 'Menu', dice: 'Dice', party: 'Party', log: 'What happened', shown: 'What is shown', snaps: 'Go back in time', ask: 'Ask or offer', people: 'People', settings: 'Settings', turns: 'Turn order', wrap: 'Wrap up', more: 'More', member: 'Character', foe: 'Foe', roll: 'Roll the scene', chain: 'What follows', trade: 'Trade' };
 /* the names the folded sections had before PD-460: tests and habits still find a section by them */
 const OLD = { party: 'party', settings: 'tools', shown: 'shown', snaps: 'snaps', log: 'rolls', people: 'device' };
-const TALL = new Set(['journal', 'world', 'log', 'turns', 'party', 'roll', 'more', 'wrap', 'chain', 'trade']);
+const TALL = new Set(['journal', 'score', 'world', 'log', 'turns', 'party', 'roll', 'more', 'wrap', 'chain', 'trade']);
 
 let ui = null, ctx = null;
 const put = (slot, ...nodes) => { const l = nodes.flat().filter(Boolean); if (l.length !== slot.childNodes.length || l.some((n, i) => slot.childNodes[i] !== n)) slot.replaceChildren(...l); };
@@ -61,13 +63,13 @@ function build($) {
   foldBox(log, () => redraw());
   /* PD-467: the bar a folded sheet (or the character form left behind the table) is, and the same for a tall question in the actions area */
   const bar = foldBar($, 'data-folded'), actBar = foldBar($, 'data-folded-q'), actVeil = el('div', { class: 'hactveil', title: 'Look at the map' });
-  actVeil.hidden = true; const world = el('button', { type: 'button', class: 'hworld', 'data-worldbtn': '', 'aria-label': 'World map', title: 'World map', onclick: () => openSheet('world') }, '🧭'), eye = viewChip($), flag = orderChip($), chips = el('div', { class: 'hchips' }, eye, flag); map.append(actVeil); mid.append(actBar);
+  actVeil.hidden = true; const world = el('button', { type: 'button', class: 'hworld', 'data-worldbtn': '', 'aria-label': 'World map', title: 'World map', onclick: () => openSheet('world') }, '🧭'), eye = viewChip($), flag = orderChip($), chips = el('div', { class: 'hchips' }, eye, flag); const count = el('div', { class: 'hcount' }); map.append(count, actVeil); mid.append(actBar);
   const home = el('div', { class: 'home', 'data-home': '' }, top, el('div', { class: 'hbody' }, map, deck), bar, veil, box);
   swipe(head, 1, foldSheet);   // PD-467: a swipe down on the sheet's head folds it
   actVeil.addEventListener('click', () => foldAct(true)); actBar.addEventListener('click', () => foldAct(false)); swipe(actBar, -1, () => foldAct(false));
   swipe(act, 1, () => foldAct(true), e => e.target.closest('.qtext') && !actVeil.hidden);
   if (typeof ResizeObserver === 'function') new ResizeObserver(() => actSync()).observe(act);
-  return { bar, actBar, actVeil, home, top, map, world, eye, flag, chips, mapin, over, mid, log, act, scroll, btns, party, veil, box, back, h, x, waits, body, secs: new Map() };
+  return { count, bar, actBar, actVeil, home, top, map, world, eye, flag, chips, mapin, over, mid, log, act, scroll, btns, party, veil, box, back, h, x, waits, body, secs: new Map() };
 }
 /* the library's roster card (who is here, invite, leave, close) is the People sheet's */
 function takeRoster(card) {
@@ -116,6 +118,7 @@ export function drawHome({ t, g, view, me, isDM, $, B, board, tools, shown, nowO
   if (m && m.scroller) ui.map.setAttribute('data-board', ''); else ui.map.removeAttribute('data-board');
   put(ui.over, m && m.off);
   if (!isDM || !g.map) ui.chips.remove(); else { ui.eye.show(t, g); const o = mayOrder(g, isDM); ui.flag.hidden = !o; if (o) ui.flag.show(t, g); if (!ui.chips.isConnected) ui.map.insertBefore(ui.chips, ui.actVeil); }   // MD-56, MD-59
+  put(ui.count, tallyChip(g, $, () => openSheet('score'))); cheer(t, g, ui.map, $);   // MD-95, MD-99
   if (!hasWorld(g) || !g.map) ui.world.remove(); else if (!ui.world.isConnected) ui.map.insertBefore(ui.world, ui.actVeil);
   /* log */
   put(ui.log, logBox({ t, g, $ }));
@@ -186,6 +189,7 @@ function drawSheets({ t, g, view, me, isDM, $, B, now, m, tools, shown, asked, w
     ...(nowOpts.start ? [$('button', { type: 'button', class: 'mout', 'data-tostart': '', title: 'The table is kept: Continue brings you back', onclick: () => { homeSheets(); nowOpts.start(); } }, '‹ Start screen')] : [])];   // PD-476, play.html   // not a ninth entry: the way out
   const encounter = [...B.enc, ...B.doors, ...(m && m.legend ? [m.legend] : [])];
   const bodies = {
+    score: id === 'score' ? scoreSheet({ g, $ }) : [],
     world: worldSheet({ g, $, open: id === 'world' }),
     journal: id === 'journal' ? journalSheet({ t, g, isDM, $ }) : [],
     trade: id === 'trade' ? tradeSheet({ t, g, me, isDM, $, id: cur.arg }) : [],
@@ -212,12 +216,12 @@ function drawSheets({ t, g, view, me, isDM, $, B, now, m, tools, shown, asked, w
   if (ctx.head) { ui.h.textContent = ctx.head.title; ui.box.setAttribute('aria-label', ctx.head.title); ui.h.dataset.sub = ctx.head.sub; ui.x.dataset.back = ctx.head.back; }
   ui.x.setAttribute('aria-label', ctx.head ? `Back: ${ctx.head.back}` : id === 'log' ? 'Close the log' : 'Close this sheet');
   if (ui.last !== id) { ui.last = id; ui.body.scrollTop = 0; if (id === 'log') requestAnimationFrame(() => { const at = ui.body.querySelector('.tlone.on'); if (at) at.scrollIntoView({ block: 'center' }); }); }
-  put(ui.waits, waiting && !(id === 'q' && waiting.key === cur.arg) ? $('div', { class: 'row' }, $('span', {}, `Play waits: ${waiting.text}`), $('button', { type: 'button', onclick: foldSheet }, 'Show')) : null);
+  put(ui.waits, waiting && id !== 'score' && !(id === 'q' && waiting.key === cur.arg) ? $('div', { class: 'row' }, $('span', {}, `Play waits: ${waiting.text}`), $('button', { type: 'button', onclick: foldSheet }, 'Show')) : null);
 }
 /** The table is not on screen (closed, left, or hidden): nothing stays open. */
 export function dropHome() { row.sel = ''; homeSheets(); }
 
-export const HOME_CSS = WORLD_CSS + QUESTION_CSS + FOLD_CSS + CHAIN_CSS + TOSTART_CSS + DICE_CSS + `
+export const HOME_CSS = WORLD_CSS + SCORE_CSS + CHEER_CSS + QUESTION_CSS + FOLD_CSS + CHAIN_CSS + TOSTART_CSS + DICE_CSS + `
 #tabledrawer:has([data-home]){padding:0;overflow:clip;display:flex;flex-direction:column}
 #tabledrawer:has([data-home])>.tdhead,#tabledrawer:has([data-home])>.lanbox,#tabledrawer:has([data-home])>.startmenu{display:none}
 #tabledrawer:has([data-home])>.gt{flex:1;min-height:0;display:block;overflow:clip;height:100%}
@@ -264,6 +268,7 @@ export const HOME_CSS = WORLD_CSS + QUESTION_CSS + FOLD_CSS + CHAIN_CSS + TOSTAR
 #tabledrawer .mem .mnm{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}#tabledrawer .mem .mnm i{font-style:normal;font-size:12px;margin-right:3px}
 #tabledrawer .mem .mbar{display:block;height:8px;border-radius:4px;overflow:hidden;background:#4a4f5c}#tabledrawer .mem .mbar i{display:block;height:100%;background:#3fae5a}#tabledrawer .mem .mbar[data-tone=half] i{background:#e0a02a}#tabledrawer .mem .mbar[data-tone=low] i{background:#e0483a}
 #tabledrawer .mem .mst{display:flex;justify-content:space-between;gap:3px;color:#c9cdd5;white-space:nowrap;overflow:hidden}#tabledrawer .mem .mst>span{overflow:hidden;text-overflow:ellipsis}#tabledrawer .mem .me{color:#ffd166;font-weight:700;flex:none}#tabledrawer .mem .pl{flex:none;max-width:60%}
+@media (max-width:430px){#tabledrawer .hparty.n4:not(.crew) .mx{display:none}}#tabledrawer .mem .mst>span:first-child{flex:none}#tabledrawer .mem .mst>.mlv{flex:none;margin-left:auto;color:#ffe08a;font-weight:600}
 #tabledrawer .home .mem.up{border:2px solid #ffd166;padding:1px 4px;background:#3a3220;overflow:visible}#tabledrawer .mem.up::before{content:'';position:absolute;left:50%;top:-8px;margin-left:-7px;border:7px solid transparent;border-top:0;border-bottom-color:#ffd166}
 #tabledrawer .mem.sel{outline:2px dashed #fff;outline-offset:-4px}#tabledrawer .mem.down{opacity:.6}#tabledrawer .home .mem.ally{border-style:dashed;border-color:#7cc4ff}
 #tabledrawer .home .mem.add,#tabledrawer .home .mem.more{text-align:center;border-style:dashed;align-items:center}#tabledrawer .mem.one{display:grid;grid-template-columns:1fr 1fr;column-gap:12px;align-items:center;align-content:center}#tabledrawer .mem.one .mst{grid-column:1/-1}

@@ -39,11 +39,11 @@ function compare(name, trace, counts) {
 
 const room = () => { const m = makeMap(12, 8); for (let y = 0; y < 8; y++) if (y !== 3 && y !== 4) setKind(m, 6, y, 'w'); setKind(m, 3, 2, 'h'); return encode(m); };
 
-/** A table of one device (the DM's) over the real reducer, every state kept. */
+/** A table of one device (the DM's) over the real reducer, every state kept. The score (MD-95) is no rule and is left out. */
 function table(trace) {
   const t = { g: { ...game.init(), dm: 'dm' }, n: 0, meta: { roomId: 'gold' }, emit() {},
     view: () => ({ me: 'dm', host: 'dm', game: t.g, members: [] }),
-    submit(k, d = {}, a = 'dm') { const was = t.g; t.g = game.reduce(was, { k, d: structuredClone(d), a, s: ++t.n }, ctx); trace.push(`${a} ${k} ${JSON.stringify(d)} ${t.g === was ? 'no' : JSON.stringify(t.g)}`); return t.g !== was; } };
+    submit(k, d = {}, a = 'dm') { const was = t.g; t.g = game.reduce(was, { k, d: structuredClone(d), a, s: ++t.n }, ctx); trace.push(`${a} ${k} ${JSON.stringify(d)} ${t.g === was ? 'no' : JSON.stringify({ ...t.g, tally: undefined })}`); return t.g !== was; } };
   return t;
 }
 

@@ -14,7 +14,7 @@ export const freshMove = tid => ({ tid, ft: 0, dash: false, dis: false, diagN: 0
 export const reach = (speed, use) => use.dash ? speed * 2 : speed;
 
 /** Dash and Disengage: what they leave on the turn's movement, the words for the event and for the line in the list. */
-export const MOVES = { dash: { mark: { dash: true }, does: 'dashes', told: 'dashes' }, disengage: { mark: { dis: true }, does: 'disengages', told: 'disengages (no opportunity attack)' } };
+export const MOVES = { dash: { mark: { dash: true }, does: 'dashes', told: 'dashes' }, disengage: { mark: { dis: true }, does: 'disengages: no opportunity attack', told: 'disengages (no opportunity attack)' } };
 /** Dash and Disengage take the action, or the bonus action for who has that (Cunning Action, Step of the Wind). */
 export const moveCost = bonus => bonus === true ? 'bonus' : 'action';
 /** Dodge, Help, Hide and Ready take the action; some can Dodge or Hide with the bonus action. */

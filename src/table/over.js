@@ -10,6 +10,9 @@ import { loadStore, restoreSnap } from './snapctl.js';
 import { undoPoint } from './undo.js';
 import { leaveHidden } from '../map/mappane.js';
 import { waitK } from '../map/walk.js';
+import { tallied } from './tally.js';
+import { epitaphBox } from './scorepane.js';
+import { openSheet } from './sheets.js';
 
 export const FATE_MS = 6000, WAKE_MS = 2500;   // Full auto: long enough to read the panel; from the last save to the waking
 /** {kind, rows: [{key, name, st, s, f}]} when nobody in the party is up, else null. A character who is not on the map does not count; an ally who still fights does (enc.defeat knows). Pure. */
@@ -55,9 +58,10 @@ export function renderOver({ t, g, isDM, solo, $, newGame }) {
   const o = partyOver(g); if (!o) return null;
   const w = overWords(g, o, isDM), b = (label, fn, attrs = {}) => $('button', { type: 'button', onclick: fn, ...attrs }, label), back = isDM && roundBack(t);
   const retry = back ? b(back.round ? `Try round ${back.round} again` : 'Try the fight again', () => again(t), { 'data-over': 'again', title: 'Back to how it was then: hit points and spell slots too' }) : null;
-  const buttons = !isDM ? [] : o.kind === 'dead' ? [b('New game', newGame, { class: 'primary', 'data-over': 'new' }), retry] : o.kind === 'down' ? [b('Roll their fate', () => fate(t), { class: 'primary', 'data-over': 'fate', title: 'The enemies leave them for dead, and the death saves are rolled to the end' }), retry]
+  const score = o.kind === 'dead' && tallied(g) ? b('Score sheet', () => openSheet('score'), { 'data-over': 'score' }) : null;
+  const buttons = !isDM ? [score].filter(Boolean) : o.kind === 'dead' ? [b('New game', newGame, { class: 'primary', 'data-over': 'new' }), score, retry] : o.kind === 'down' ? [b('Roll their fate', () => fate(t), { class: 'primary', 'data-over': 'fate', title: 'The enemies leave them for dead, and the death saves are rolled to the end' }), retry]
     : o.kind === 'out' && !(solo && decideMode(t) !== 'manual') ? [b('Hours later', () => wake(t, o), { class: 'primary', 'data-over': 'wake' })] : [];
-  return $('div', { class: 'card overcard', 'data-qk': 'over:' + o.kind, 'data-overkind': o.kind, role: 'status', ...(isDM ? {} : { 'data-status': '' }) }, $('h2', {}, w.title), ...w.lines.filter(Boolean).map(x => $('p', {}, x)), buttons.length ? $('div', { class: 'row' }, ...buttons.filter(Boolean)) : null);
+  return $('div', { class: 'card overcard', 'data-qk': 'over:' + o.kind, 'data-overkind': o.kind, role: 'status', ...(isDM ? {} : { 'data-status': '' }) }, $('h2', {}, w.title), ...w.lines.filter(Boolean).map(x => $('p', {}, x)), score ? epitaphBox(g, $) : null, buttons.length ? $('div', { class: 'row' }, ...buttons.filter(Boolean)) : null);
 }
 let mem = { key: '', at: 0 };
 /** Every tick on the device that runs the table. Full auto rolls the fate by itself; at a Just me table the stable wake by themselves (Manual: on a tap). Game over always waits for a person. */

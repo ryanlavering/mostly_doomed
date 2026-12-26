@@ -1,0 +1,26 @@
+/* MD-95: the count on the map (maps finished, fights won), and the score sheet it opens; Game over shows the same words. */
+import { totals, tallied } from './tally.js';
+import { epitaph, heroLines, rank, an } from './epitaph.js';
+import { partyOver } from './over.js';
+
+/** The small count in the map's corner, or null while there is nothing to count. */
+export function tallyChip(g, $, open) {
+  if (!g.map || !tallied(g)) return null; const { maps, won } = g.tally, w = (n, u) => `${n} ${u}${n === 1 ? '' : 's'}`;
+  return $('button', { type: 'button', class: 'htally', 'data-tally': `${maps} ${won}`, 'aria-label': `${w(maps, 'map')} finished, ${w(won, 'fight')} won. Open the score sheet`, onclick: open }, $('span', { 'aria-hidden': 'true' }, `🗺️ ${maps}  ⚔️ ${won}`));
+}
+const names = g => ((partyOver(g) || {}).rows || []).map(r => r.name);
+export function epitaphBox(g, $) { return $('div', { class: 'epitaph', 'data-epitaph': '' }, epitaph(g, names(g)).join(' ')); }
+export function scoreSheet({ g, $ }) {
+  if (!tallied(g)) return [$('p', { class: 'muted' }, 'Nothing to count yet.')];
+  const over = (partyOver(g) || {}).kind === 'dead', rows = heroLines(g);
+  return [$('p', { class: 'srank' }, rank(g)), over ? epitaphBox(g, $) : null,
+    $('dl', { class: 'score', 'data-score': '' }, ...totals(g).flatMap(([k, v]) => [$('dt', {}, k), $('dd', {}, String(v))])),
+    g.tally.big ? $('p', {}, `Hardest blow: ${g.tally.big.nm} hit ${an(g.tally.big.foe)} for ${g.tally.big.n}.`) : null,
+    rows.length ? $('h3', {}, 'The heroes') : null, ...rows.map(r => $('p', { class: 'shero' }, $('b', {}, (r.dead ? '💀 ' : '') + r.nm), $('span', {}, r.text)))].filter(Boolean);
+}
+export const SCORE_CSS = `
+#tabledrawer .htally{position:absolute;left:0;top:0;z-index:1;height:44px;min-width:44px;padding:0 6px;border:0;background:none;color:inherit;font-size:14px;white-space:pre}#tabledrawer .htally span{display:block;padding:4px 9px;border-radius:12px;background:#1d2026d9;border:1px solid var(--gt-line)}
+#tabledrawer .epitaph{font-size:15px;line-height:21px;margin:6px 0;padding:8px 12px;border-left:3px solid #ffd166;background:#ffffff0a;font-style:italic}
+#tabledrawer .srank{font-size:20px;line-height:26px;font-weight:700;color:#ffd166;margin:4px 0}
+#tabledrawer .score{display:grid;grid-template-columns:1fr auto;gap:4px 16px;margin:8px 0;font-size:16px;line-height:22px}#tabledrawer .score dt,#tabledrawer .score dd{margin:0}#tabledrawer .score dd{text-align:right;font-weight:700}
+#tabledrawer .shero{margin:6px 0;font-size:15px;line-height:20px}#tabledrawer .shero b,#tabledrawer .shero span{display:block}`;

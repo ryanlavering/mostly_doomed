@@ -10,7 +10,7 @@ export function motionMode() {
   return matchMedia('(prefers-reduced-motion: reduce)').matches ? 'still' : 'full';
 }
 const clock = () => performance.now();
-const reg = { room: null, walkTop: null, strikeTop: null, walks: new Map(), strikes: new Map(), held: new Map(), shown: new Map(), bars: new Map() };
+const reg = { room: null, walkTop: null, strikeTop: null, walks: new Map(), strikes: new Map(), held: new Map(), shown: new Map(), bars: new Map(), news: new Map(), redraw: null };
 let onMiss = () => {};
 export const setOnMiss = fn => { onMiss = fn; };
 
@@ -22,7 +22,8 @@ function prune(now) {
 /** Anything new since this device last looked. Safe to call often; nothing from before it joined (or reloaded) is played again. */
 export function note(t, g) {
   const room = String((t.meta && t.meta.roomId) || '');
-  if (reg.room !== room) { Object.assign(reg, { room, walkTop: null, strikeTop: null }); for (const m of [reg.walks, reg.strikes, reg.held, reg.shown, reg.bars]) m.clear(); }
+  if (reg.room !== room) { Object.assign(reg, { room, walkTop: null, strikeTop: null }); for (const m of [reg.walks, reg.strikes, reg.held, reg.shown, reg.bars, reg.news]) m.clear(); }
+  reg.redraw = () => t.emit('state');
   if (!t.view().ready) return;
   const walks = g.walks || [], strikes = g.strikes || [], wTop = walks.length ? walks[walks.length - 1].n : 0, sTop = strikes.length ? strikes[strikes.length - 1].n : 0;
   if (reg.walkTop === null) { reg.walkTop = wTop; reg.strikeTop = sTop; return; }
@@ -74,8 +75,18 @@ export function withStruck(tokens, map, pos) {
   const gone = goneFrom(map, pos), more = [...reg.strikes.values()].filter(s => !have.has(s.target) && impactAt(s) > now && reg.shown.has(s.target) && !pos[s.target] && lit(map, s.at.x, s.at.y, s.at.sz, gone)).map(s => [s.target, reg.shown.get(s.target)]);
   return more.length ? [...tokens, ...more] : tokens;
 }
-/** The bar to draw: until the blow arrives, the one the target had. */
-export function barOf(key, bar) { if (reg.bars.has(key) && struck(key, clock())) return reg.bars.get(key); reg.bars.set(key, bar); return bar; }
+/* MD-96: a bar (or a count of hit points) changes with the badge, not before it. A change that brings no badge shows after BAR_WAIT. */
+const BAR_WAIT = 900, same = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b);
+/** The badge for `key` is on the screen: its bars may move. */
+export function arrived(key) { reg.news.set(key, (reg.news.get(key) || 0) + 1); if ([...reg.bars].some(([id, b]) => b.since && id.endsWith('|' + key)) && reg.redraw) reg.redraw(); }
+/** What to draw for `key` at `where` ('map', 'row'): until its news arrives, what was there. `fight`: only then do badges come. */
+export function barOf(key, bar, where = 'map', fight = true) {
+  const id = where + '|' + key, was = reg.bars.get(id), now = clock(), news = reg.news.get(key) || 0;
+  if (!was || !was.bar || !bar || !fight || motionMode() === 'off' || same(was.bar, bar)) { reg.bars.set(id, { bar }); return bar; }
+  if (!was.since) { was.since = now; was.news = news; setTimeout(() => { if (reg.bars.get(id) === was && reg.redraw) reg.redraw(); }, BAR_WAIT + 50); }
+  if (news > was.news || (now - was.since > BAR_WAIT && !struck(key, now))) { reg.bars.set(id, { bar }); return bar; }
+  return was.bar;
+}
 /** Where and how to draw `key`, whose state is `p`: {x, y (squares), lift, lean, glow, trail: [[x, y]], moving, phase}. */
 export function look(key, p) {
   const now = clock(), out = { x: p.x, y: p.y, lift: 0, lean: 0, glow: 0, trail: [], moving: false, phase: '' }; reg.shown.set(key, p);

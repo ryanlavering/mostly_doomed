@@ -6,6 +6,8 @@ import { stanceWords, stanceOf } from './stance.js';
 import { deadTag, isGone } from './dead.js';
 import { openSheetFor } from './sheetlink.js';
 import { hpControl, hpOf, hpBar } from './hppane.js';
+import { barOf } from '../map/motion.js';
+import { cheered } from './cheer.js';
 import { condPick } from './encpane.js';
 import { host } from './host.js';
 import { openSheet } from './sheets.js';
@@ -36,17 +38,18 @@ export function deathMarks($, dy) {
 export const row = { sel: '' };
 /* a cell has room for a first name, unless two share it */
 const shortName = (all, m) => { const first = n => n.split(' ')[0]; return all.filter(x => first(x.name) === first(m.name)).length > 1 || !m.c ? m.name : first(m.name); };
-function cell({ g, me, $, m, short, one, up, names, weapon, onTap }) {
-  const hp = hpOfMember(g, m), bar = hpBar(hp), conds = condsOf(g, m), down = downed(g, m), c = m.c, dy = (g.dying || {})[m.key], marks = deathMarks($, dy);
+function cell({ g, me, $, m, crew, short, one, up, names, weapon, onTap }) {
+  const hp = barOf(m.key, hpOfMember(g, m), 'row', !!g.enc), bar = hpBar(hp), conds = condsOf(g, m), down = downed(g, m), c = m.c, dy = (g.dying || {})[m.key], marks = deathMarks($, dy);
   const who = !c ? 'ally' : c === handEntry(g, me) && !c.bot && !c.seat ? 'you' : c.bot ? '🤖' : c.seat ? 'DM' : names(m.uid);
   const mineSeat = c && c.seat && !c.bot && (g.dm || '') === me;
+  const lv = c ? c.card.level || 1 : 0;   // MD-99
   const label = mineSeat ? 'you' : who, st = formOf(g, m) ? '🐾' : conds.length ? (ICONS[conds[0].toLowerCase()] || conds[0].slice(0, 4)) + (conds.length > 1 ? '+' : '') : '';
   const icon = dy && dy.st === 'dying' ? '💔' : dy && dy.st === 'stable' ? '💤' : down ? '💀' : iconFor(c && c.card.cls) || (c ? '' : '🕊️');
-  return $('button', { type: 'button', class: `mem${one ? ' one' : ''}${up ? ' up' : ''}${row.sel === m.key ? ' sel' : ''}${down ? ' down' : ''}${c ? '' : ' ally'}`, 'data-mem': m.key, 'aria-pressed': String(row.sel === m.key),
-    'aria-label': `${m.name}${hp ? `, ${hp.cur} of ${hp.max} HP` : ''}${conds.length ? ', ' + conds.join(', ') : ''}${marks ? `, dying, death saves ${dy.s} good, ${dy.f} bad` : dy && dy.st === 'stable' ? ', stable, unconscious' : ''}${up ? ', up now' : ''}`, onclick: () => onTap(m.key) },
+  return $('button', { type: 'button', class: `mem${one ? ' one' : ''}${up ? ' up' : ''}${row.sel === m.key ? ' sel' : ''}${down ? ' down' : ''}${c ? cheered(c.card.cid) ? ' cheered' : '' : ' ally'}`, 'data-mem': m.key, 'aria-pressed': String(row.sel === m.key),
+    'aria-label': `${m.name}${lv ? `, level ${lv}` : ''}${hp ? `, ${hp.cur} of ${hp.max} HP` : ''}${conds.length ? ', ' + conds.join(', ') : ''}${marks ? `, dying, death saves ${dy.s} good, ${dy.f} bad` : dy && dy.st === 'stable' ? ', stable, unconscious' : ''}${up ? ', up now' : ''}`, onclick: () => onTap(m.key) },
     $('span', { class: 'mnm' }, icon ? $('i', { 'aria-hidden': 'true' }, icon) : null, (one ? m.name : short) + (c ? deadTag(g, m.key) : '')),
     marks || $('span', { class: 'mbar', 'data-tone': bar ? bar.tone : null }, $('i', { style: `width:${bar ? bar.pct : 0}%` })),
-    $('span', { class: 'mst' }, $('span', {}, hp ? `${hp.cur}` : '', hp ? $('span', { class: 'mx' }, `/${hp.max}`) : null, one && c && c.card.ac != null ? ` · Armour ${formOf(g, m) ? formOf(g, m).ac : c.card.ac}` : '', one && weapon ? ` · ${weapon}` : '', st ? ' ' + st : ''), $('span', { class: label === 'you' ? 'me' : 'pl' }, label)));
+    $('span', { class: 'mst' }, $('span', {}, hp ? `${hp.cur}` : '', hp ? $('span', { class: 'mx' }, `/${hp.max}`) : null, one && c && c.card.ac != null ? ` · Armour ${formOf(g, m) ? formOf(g, m).ac : c.card.ac}` : '', one && weapon ? ` · ${weapon}` : '', st ? ' ' + st : ''), lv ? $('span', { class: 'mlv' }, 'L' + lv) : null, crew && label === '🤖' ? null : $('span', { class: label === 'you' ? 'me' : 'pl' }, label)));
 }
 const weaponOf = m => { try { const h = host(); return (h.handsOf(m.key.slice(2)) || []).find(x => x.kind === 'weapon' && x.state === 'held')?.name || ''; } catch { return ''; } };
 /** The row: up to four in one line, up to eight in two, then the eighth is "+n". `add` puts a cell for changing who is going (setup). */
@@ -54,10 +57,11 @@ export function partyRow({ g, me, $, names, onTap, add = false, addLabel = '' })
   const all = inTurnOrder(g), act = g.enc && g.enc.phase === 'combat' ? activeKey(g) : '';
   if (row.sel && !all.some(m => m.key === row.sel)) row.sel = '';
   const n = all.length + (add ? 1 : 0), room = add ? 7 : 8, shown = n > 8 ? all.slice(0, room - 1) : all.slice(0, room), rest = all.length - shown.length;
-  const cells = shown.map(m => cell({ g, me, $, m, short: shortName(all, m), one: all.length === 1 && !add, up: m.key === act, names, weapon: all.length === 1 && m.c ? weaponOf(m) : '', onTap }));
+  const crew = all.every(m => !m.c || (m.c.bot && m.c !== handEntry(g, me)));   // all bots: the robot on every tile says nothing, and the level needs the room (MD-99)
+  const cells = shown.map(m => cell({ g, me, $, m, crew, short: shortName(all, m), one: all.length === 1 && !add, up: m.key === act, names, weapon: all.length === 1 && m.c ? weaponOf(m) : '', onTap }));
   if (rest > 0) cells.push($('button', { type: 'button', class: 'mem more', 'data-mem': 'rest', 'aria-label': `${rest} more: the turn order`, onclick: () => openSheet('turns') }, `+${rest}`));
   if (add) cells.push($('button', { type: 'button', class: 'mem add', 'data-mem': 'add', 'aria-label': addLabel && all.length ? 'Edit the party' : all.length ? 'Change who is going' : 'Add characters', onclick: () => openSheet('party') }, all.length ? addLabel || '＋ Change' : '＋ Add characters'));
-  return $('div', { class: `hparty n${Math.min(4, Math.max(1, cells.length))}${add && addLabel ? ' hedit' : ''}`, 'data-partyrow': '', role: 'group', 'aria-label': 'Party' }, ...cells);
+  return $('div', { class: `hparty${crew ? ' crew' : ''} n${Math.min(4, Math.max(1, cells.length))}${add && addLabel ? ' hedit' : ''}`, 'data-partyrow': '', role: 'group', 'aria-label': 'Party' }, ...cells);
 }
 /** Take over or give back (PD-452): the DM, for a character the DM's device holds. null when it does not apply. */
 export function takeOverOf(g, isDM, key) {

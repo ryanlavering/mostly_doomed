@@ -2,7 +2,7 @@
    (attack, spell, hand edit, potion, the player's own sheet), and tells the table how much and where; never the totals, and how much a monster heals only when the house rule says so (allow.js HEALS): else it is a plus sign without a number, or nothing. */
 import { seen } from '../map/grid.js';
 import { healRule } from './allow.js';
-import { newsIn, setOnMiss } from '../map/motion.js';
+import { newsIn, setOnMiss, arrived } from '../map/motion.js';
 import { goneFrom, lit } from '../map/walk.js';
 
 /** HP of each token on the board, from what the DM's device holds: monster rows, the public cards of the characters, allies. */
@@ -39,7 +39,7 @@ export function showPops(t, g, isDM) {
   const fresh = all.filter(p => p.id > kept.last); kept.last = Math.max(kept.last, top);
   const list = fresh.flatMap(p => p.list).filter(p => isDM || (g.map && seen(g.map, p)));
   setOnMiss(p => { const g1 = t.view().game; if (isDM || (g1.map && seen(g1.map, p))) badge({ ...p, miss: true }); });
-  const later = p => { const wait = newsIn(t, g, p.key); if (wait) setTimeout(() => badge(p), wait); else badge(p); };   // PD-455: the number comes with the blow, and after the token has arrived
+  const come = p => { badge(p); arrived(p.key); }, later = p => { const wait = newsIn(t, g, p.key); if (wait) setTimeout(() => come(p), wait); else come(p); };   // PD-455: the number comes with the blow, and after the token has arrived
   if (list.length) requestAnimationFrame(() => requestAnimationFrame(() => list.forEach(later)));   // after the board has been redrawn and scrolled back
 }
 const dice = { room: null, last: null };
