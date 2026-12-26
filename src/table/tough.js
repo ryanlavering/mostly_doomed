@@ -8,6 +8,8 @@ export const toughMode = () => { try { const v = localStorage.getItem(KEY); retu
 export const toughNow = () => TOUGH[toughMode()];
 /** One level easier, for a place the party has cleared before (owner, 2026-12-24); below Easy it is half of Easy. */
 export const toughBelow = (id = toughMode()) => { const i = IDS.indexOf(id); return i > 0 ? TOUGH[IDS[i - 1]] : TOUGH[IDS[0]] / 2; };
+/** MD-108: the scenes of the hardest setting, where torches are counted (house rule `torch`). */
+export const fuelScene = mood => mood && toughMode() === 'doomed' ? { ...mood, fuel: true } : mood;
 const word = id => id[0].toUpperCase() + id.slice(1);
 /** The slider. Moving it redraws nothing, so it cannot slip out from under the finger. */
 export function toughBox({ $ }) {

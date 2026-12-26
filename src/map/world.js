@@ -73,6 +73,13 @@ export function toUnknown(w, id = w.here, known = n => n.ways) {
   return null;
 }
 
+/** MD-108: the way to the nearest place that `is` accepts, by ways the party has walked: {id, path: [dir]}, the place itself with an empty path; null when there is none. */
+export function nearestPlace(w, id, is) {
+  const seen = new Set([id]), todo = [[id, []]]; if (!w.nodes[id]) return null;
+  while (todo.length) { const [at, path] = todo.shift(); if (is(at)) return { id: at, path }; for (const d of w.nodes[at].taken) { const to = past(w, at, d).node; if (to && !seen.has(to.id)) { seen.add(to.id); todo.push([to.id, [...path, d]]); } } }
+  return null;
+}
+
 /* ---- the map's own side ---- */
 const NEW_WAY = { n: 'North passage', s: 'South passage', e: 'East passage', w: 'West passage', up: 'Stairs up', down: 'Stairs down' };
 /** The ways of a map with their sides. */

@@ -195,7 +195,7 @@ function drawSheets({ t, g, view, me, isDM, $, B, now, m, tools, shown, asked, w
   const encounter = [...B.enc, ...B.doors, ...(m && m.legend ? [m.legend] : [])];
   const bodies = {
     score: id === 'score' ? scoreSheet({ g, $ }) : [],
-    world: worldSheet({ g, $, open: id === 'world' }),
+    world: worldSheet({ t, g, $, open: id === 'world' }),
     journal: id === 'journal' ? journalSheet({ t, g, isDM, $ }) : [],
     trade: id === 'trade' ? tradeSheet({ t, g, me, isDM, $, id: cur.arg }) : [],
     chain: id === 'chain' ? chainSheet({ t, g, $ }) : [],

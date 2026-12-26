@@ -22,7 +22,7 @@ import { tickNewcomers, tickPoints } from './deus.js';
 import { renderOver, tickOver, OVER_CSS } from './over.js';
 import { seenShare } from './sweep.js';
 import { waitK } from '../map/walk.js';
-import { tickLamps } from './lamppane.js';
+import { tickLamps, packTorches } from './lamppane.js';
 import { renderEnc, encRules, renderFx, renderDoors, rollInitiative, tickEntry, tickTracker, autopilotOn, nextMapRow, arriving } from './encpane.js';
 import { renderXp, tickFx, tickAward, tickLevels } from './xppane.js';
 import { tickLoot } from './loot.js';
@@ -415,6 +415,7 @@ function tick() {
   tickChain(table, g, dm === me);   // MD-35: before anything that goes by itself
   tickAllow(table, table.view().game, me, dm === me);   // PD-425
   tickUndo(table, g, me);   // PD-464
+  packTorches(table, table.view().game);   // MD-108
   tickPowers(table, g, me, dm === me, pd());   // MD-28
   tickChecks(table, table.view().game);   // MD-52
   tickShape(table, table.view().game, me, dm === me, pd());   // MD-52: after the hits of the last tick have landed on the sheets

@@ -93,7 +93,7 @@ const TIME_IDS = TIMES.map(t => t.id), SKY_IDS = [...new Set(WEATHERS.map(w => w
 /** A mood as it comes in an op or a stored record, checked; null when there is none. */
 export function cleanMood(m) {
   if (!m || typeof m !== 'object' || !TIME_IDS.includes(m.time) || !SKY_IDS.includes(m.sky)) return null;
-  return {far: Math.min(FAR, Math.max(2, Number.isInteger(m.far) ? m.far : FAR)), time: m.time, sky: m.sky, ...(m.out === true ? {out: true} : {}), ...(m.dark === true ? {dark: true} : {}), ...(typeof m.kit === 'string' && Object.hasOwn(KITS, m.kit) ? {kit: m.kit} : {})};
+  return {far: Math.min(FAR, Math.max(2, Number.isInteger(m.far) ? m.far : FAR)), time: m.time, sky: m.sky, ...(m.out === true ? {out: true} : {}), ...(m.dark === true ? {dark: true} : {}), ...(m.fuel === true ? {fuel: true} : {}), ...(typeof m.kit === 'string' && Object.hasOwn(KITS, m.kit) ? {kit: m.kit} : {})};
 }
 /** The part of a stored or published map that says so; nothing when there is no mood. */
 export const moodPart = j => { const m = cleanMood(j && j.mood); return m ? {mood: m} : {}; };

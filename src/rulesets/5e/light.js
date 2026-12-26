@@ -1,12 +1,14 @@
 // D&D 5e's light and darkness (MD-102, SRD 5.1 "Vision and Light"): what sheds light and how far, and who sees in the dark. Feet everywhere.
 // The rules pack holds no senses for its monsters, so theirs come from here: by name where the SRD is particular, else by kind of creature.
 
-/** What a character can have burning. `hand`: it takes one. `spell`: whoever knows it needs neither hand nor fuel; it asks for no concentration. */
+/** What a character can have burning. `hand`: it takes one. `item`: what lighting it uses up, where that is counted (MD-108). `spell`: whoever knows it needs neither hand nor fuel; it asks for no concentration. */
 export const LAMPS = {
   light: { name: 'the Light spell', bright: 20, dim: 20, lasts: 3600, spell: 'Light', says: 'casts Light' },
-  torch: { name: 'a torch', bright: 20, dim: 20, lasts: 3600, hand: true, says: 'lights a torch' },
+  torch: { name: 'a torch', bright: 20, dim: 20, lasts: 3600, hand: true, item: 'Torch', says: 'lights a torch' },
   belt: { name: 'a small lamp on the belt', bright: 5, dim: 5, lasts: 3600 * 6, says: 'lights a small lamp on the belt' },   // SRD: a "lamp" burns 6 hours; for whoever has both hands full
 };
+/** How many of them a character starts a game with, and what a bot buys up to. */
+export const FUEL = 2;
 /** What a creature without darkvision carries when it lives in the dark. */
 export const FOE_LAMP = 'torch';
 

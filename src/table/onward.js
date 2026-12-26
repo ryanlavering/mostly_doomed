@@ -6,7 +6,9 @@ import { decides, playsItself, waits, askOnward, askDeus, toldOnward } from './d
 import { undoPending } from './undo.js';
 import { partyOver } from './over.js';
 import { beginNext } from './scenepane.js';
-import { wantedSides, waysFrom, markEdge } from './journey.js';
+import { shortOf } from './lamppane.js';
+import { lairNow } from './story.js';
+import { wantedSides, waysFrom, markEdge, shopFor, shopTrip, SHOP_FAR } from './journey.js';
 import { loadLocal } from '../map/mappane.js';
 import { findPath, overlaps } from '../map/path.js';
 import { distOf } from './range.js';
@@ -79,10 +81,11 @@ function fled(t, g, now, rngFor, solo) {
 export function pickSide(want, open, rng = Math.random) { const l = (want || []).filter(d => open.includes(d)); return l.length ? [l[Math.floor(rng() * l.length)]] : want; }
 function walk(t, g, now, rngFor, to = '') {
   if (!mem.plan) {
-    const keys = party(g).filter(k => !(g.dying && g.dying[k]) && !isOut(g, k)), l = loadLocal(t) || {}, exit = keys.length ? wayOut(g.map, g.pos[keys[0]], l.entries || [], !!(g.map.mood && g.map.mood.out), to ? [to] : pickSide(wantedSides(t), openWays(t, g).map(w => w.dir))) : null;
+    const needs = to || lairNow(t, g).length ? [] : shortOf(g), keys = party(g).filter(k => !(g.dying && g.dying[k]) && !isOut(g, k)), l = loadLocal(t) || {}, exit = keys.length ? wayOut(g.map, g.pos[keys[0]], l.entries || [], !!(g.map.mood && g.map.mood.out), to ? [to] : pickSide(wantedSides(t, needs), openWays(t, g).map(w => w.dir))) : null;
     const dir = exit && wayDir(g.map, (l.entries || []).find(e => e.x === exit.x && e.y === exit.y) || exit);
     mem.plan = { exit, dir, spots: exit ? startSpots(g.map, keys, [exit.x, exit.y]) : [], arrive: dir ? OPPOSITE[dir] : null }; mem.at = now; mem.tries = {};
-    t.submit('g/elog', { text: `${g.orders && g.orders.go ? '' : 'Nothing new here. '}The party moves on${dir ? ', ' + (dir.length > 1 ? DIR_WORDS[dir] : 'to the ' + DIR_WORDS[dir]) : ''}.` });
+    const shop = needs.map(n => [n, shopFor(t, n)]).find(([, s]) => s && s.path[0] === dir && s.path.length <= SHOP_FAR); if (shop && shop[1].path.length === 1) shopTrip(t, shop[1].id);   // MD-108
+    t.submit('g/elog', { text: `${g.orders && g.orders.go ? '' : 'Nothing new here. '}The party moves on${dir ? ', ' + (dir.length > 1 ? DIR_WORDS[dir] : 'to the ' + DIR_WORDS[dir]) : ''}${shop ? `, back for ${shop[0].toLowerCase()}es: ${shop[1].who}` : ''}.`.slice(0, 160) });
   }
   if (g.enc.queue.length) return;
   if (now - mem.at < WALK_MS) {

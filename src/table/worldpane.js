@@ -1,6 +1,7 @@
 /* MD-30: the world map. Everybody can open it (a button on the map, the menu); it draws g.world and nothing else, with the place the party is in as the map on the table shows it now.
    One root element for as long as the page lives: a redraw of the table never moves it under a finger. */
-import { loadWorld, hereIn, nameKnown } from './journey.js';
+import { fuelCounts } from './lamps.js';
+import { loadWorld, hereIn, nameKnown, shopFor } from './journey.js';
 import { loadLocal } from '../map/mappane.js';
 import { COLORS } from '../map/tiles.js';
 import { publicPlace, stepFrom } from '../map/world.js';
@@ -63,7 +64,7 @@ function build($) {
   const tabs = $('div', { class: 'row wmtabs', role: 'group', 'aria-label': 'Floors' }), box = $('div', { class: 'wmbox', tabindex: '0', role: 'group', 'aria-label': 'World map: drag to look around, pinch or use the buttons to zoom' }), inner = $('div', { class: 'wminner' }); box.append(inner);
   const btn = (label, name, fn) => $('button', { type: 'button', 'aria-label': name, onclick: fn }, label);
   const tools = $('div', { class: 'row wmtools' }, btn('−', 'Zoom out', () => zoom(ui.s / 1.3)), btn('+', 'Zoom in', () => zoom(ui.s * 1.3)), btn('Here', 'Show where the party is', () => { ui.z = null; ui.sig = ''; ui.draw(); center(); }));
-  const all = $('div', { class: 'wmall' }, tabs, box, tools), one = $('div', { class: 'wmone' }), root = $('div', { class: 'wm' }, all, one);
+  const need = $('p', { class: 'muted', 'data-wmneed': '', hidden: '' }), all = $('div', { class: 'wmall' }, tabs, box, tools, need), one = $('div', { class: 'wmone' }), root = $('div', { class: 'wm' }, all, one);
   let from = null, moved = 0, two = null; const apart = e => Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
   box.addEventListener('pointerdown', e => { moved = 0; if (e.pointerType === 'mouse' && e.button === 0) from = { x: e.clientX, y: e.clientY, l: box.scrollLeft, t: box.scrollTop }; });
   window.addEventListener('pointermove', e => { if (!from) return; moved = Math.max(moved, Math.hypot(e.clientX - from.x, e.clientY - from.y)); if (moved > 5) { box.scrollLeft = from.l + from.x - e.clientX; box.scrollTop = from.t + from.y - e.clientY; } });
@@ -73,7 +74,7 @@ function build($) {
   box.addEventListener('touchstart', e => { two = e.touches.length === 2 ? { d: apart(e), s: ui.s } : null; }, { passive: true });
   box.addEventListener('touchmove', e => { if (!two || e.touches.length !== 2) return; e.preventDefault(); const r = box.getBoundingClientRect(); zoom(two.s * apart(e) / two.d, (e.touches[0].clientX + e.touches[1].clientX) / 2 - r.left, (e.touches[0].clientY + e.touches[1].clientY) / 2 - r.top); }, { passive: false });
   box.addEventListener('wheel', e => { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); const r = box.getBoundingClientRect(); zoom(ui.s * (e.deltaY < 0 ? 1.15 : 1 / 1.15), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
-  return { root, all, one, tabs, box, inner, s: 1, z: null, sel: '', sig: '', oneSig: '', on: false };
+  return { root, all, one, need, tabs, box, inner, s: 1, z: null, sel: '', sig: '', oneSig: '', on: false };
 }
 /** Zoom, with the spot at (x, y) of the box staying where it is. */
 function zoom(s, x = ui.box.clientWidth / 2, y = ui.box.clientHeight / 2) {
@@ -104,10 +105,14 @@ function drawOne(g, $) {
   ui.one.replaceChildren(...[$('button', { type: 'button', 'data-wmback': '', onclick: () => { ui.z = p.at[2]; ui.sel = ''; ui.draw(); } }, '‹ World map'), $('h3', {}, p.name || kindName(p)), here ? $('p', { class: 'muted' }, 'The party is here.') : null, ok ? cv : $('p', { class: 'muted' }, 'It is too long ago: nobody remembers what it looked like.'),
     $('div', { class: 'wmways' }, ...waysText(w, p).map(e => e.to ? $('button', { type: 'button', 'data-way': e.dir, onclick: () => go(e.to) }, `${e.text} ›`) : $('p', { 'data-way': e.dir }, e.text)))].filter(Boolean));
 }
+/** MD-108: where torches are counted, the nearest shop with some, on the device that keeps the world: "Torches: Marta in the Market, 2 places away." */
+export function shopLine(t, g) {
+  if (!fuelCounts(g)) return ''; const s = shopFor(t, 'Torch'); return s ? `Torches: ${s.who} in ${s.name}, ${s.path.length} place${s.path.length === 1 ? '' : 's'} away.` : '';
+}
 /** The sheet's body. `open`: it is on screen now. */
-export function worldSheet({ g, $, open }) {
+export function worldSheet({ t, g, $, open }) {
   if (!open || !g.world || !Object.keys(g.world.places).length) { if (ui) { ui.on = false; ui.sel = ''; ui.z = null; } return open ? [$('p', { class: 'muted' }, 'No journey yet: roll a scene, and the places the party comes to are drawn here.')] : []; }
-  if (!ui) ui = build($); ui.draw = () => { const G = ui.g; if (ui.sel && !G.world.places[ui.sel]) ui.sel = ''; ui.all.hidden = !!ui.sel; ui.one.hidden = !ui.sel; if (ui.sel) drawOne(G, $); else drawAll(G, $); }; ui.g = g; ui.draw();
+  if (!ui) ui = build($); ui.draw = () => { const G = ui.g; if (ui.sel && !G.world.places[ui.sel]) ui.sel = ''; ui.all.hidden = !!ui.sel; ui.one.hidden = !ui.sel; if (ui.sel) drawOne(G, $); else drawAll(G, $); }; ui.g = g; ui.draw(); const need = t ? shopLine(t, g) : ''; if (ui.need.textContent !== need) { ui.need.textContent = need; ui.need.hidden = !need; }
   if (!ui.on) { ui.on = true; requestAnimationFrame(center); } return [ui.root];
 }
 export const hasWorld = g => !!g.world && Object.keys(g.world.places).length > 0;

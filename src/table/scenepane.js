@@ -18,7 +18,7 @@ import { timeOf, timeNo, after } from './clock.js';
 import { isSolo } from './party.js';
 import { deusRows, awaitNewcomers } from './deus.js';
 import { gotAway } from './flight.js';
-import { toughBox, TOUGH_CSS } from './tough.js';
+import { toughBox, TOUGH_CSS, fuelScene } from './tough.js';
 
 const KEY = t => 'md.table.scene.' + ((t.meta && t.meta.roomId) || 'x');
 const load = t => { try { return JSON.parse(localStorage.getItem(KEY(t)) || '{}') || {}; } catch { return {}; } };
@@ -38,8 +38,8 @@ export function beginScene(t, g, rolls, rng = Math.random, rest = false, back = 
   keep(t, { ...load(t), from: g.combats | 0, pin: null }); newScene(t); awaitNewcomers(t, g); if (!back) leavePlace(t, g);
   if (g.enc || g.map) t.submit('g/leave', {}); if (rest) { if (rest.why) t.submit('g/elog', { text: rest.why }); t.submit('g/rest', { kind: rest.kind || 'long' }); }   // PD-452: rested before the next adventure
   { const c = t.view().game.clock, time = entryFor('time', rolls).id; if (!c || timeOf(c) !== time) t.submit('g/clock', { time }); }   // the first scene starts the clock; a time picked by hand sets it on
-  if (back) return enterMap(t, g, { ...back.rec, name: sceneLabel(rolls), mood: moodOf(rolls) }, rolls, party, back);
-  const rec = sceneMap(rolls, rng); joinPlace(t, rec, entryFor('place', rolls).id, rolls.via || null); return enterMap(t, g, rec, rolls, party);
+  if (back) return enterMap(t, g, { ...back.rec, name: sceneLabel(rolls), mood: fuelScene(moodOf(rolls)) }, rolls, party, back);
+  const made = sceneMap(rolls, rng), rec = made.mood ? { ...made, mood: fuelScene(made.mood) } : made; joinPlace(t, rec, entryFor('place', rolls).id, rolls.via || null); return enterMap(t, g, rec, rolls, party);
 }
 /* PD-476: play.html keeps a seed with the rolls, so it can show the map Begin will build. Pretty Dice draws none: its own random numbers stay as they were. */
 const seeded = on => on ? { seed: 1 + Math.floor(Math.random() * 2 ** 30) } : {};

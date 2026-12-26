@@ -3,9 +3,10 @@
 import { host } from './host.js';
 import { settled } from './encounter.js';
 import { houseRule } from './allow.js';
-import { LANDS, publicPlace, addPlace, emptyWorld, farSpot, landFor, nodeAt, openWay, past, stepFrom, toUnknown, walked, waysOf } from '../map/world.js';
+import { nearestPlace, LANDS, publicPlace, addPlace, emptyWorld, farSpot, landFor, nodeAt, openWay, past, stepFrom, toUnknown, walked, waysOf } from '../map/world.js';
 import { arriveBy, cleanEntries, DIR_WORDS, OPPOSITE, wayDir } from '../map/entries.js';
 import { decode } from '../map/grid.js';
+import { shortOf } from './lamppane.js';
 import { sidesOf } from '../map/path.js';
 import { loadLocal, mapMonsters, rawLocal, setEntries } from '../map/mappane.js';
 import { PLACES } from '../map/scenetables.js';
@@ -55,16 +56,26 @@ export function knownWays(n, unseen = new Set()) {
   const seen = n.ways.filter(e => !unseen.has(e.x + ',' + e.y) || n.taken.includes(e.dir)); if (openAir(n.place)) for (const dir of SIDES) if (!seen.some(e => e.dir === dir)) seen.push({ dir }); return seen;
 }
 const unseenOf = (w, id, local, here) => new Set(((id === here ? local : (w.recs[id] || {}).local) || {}).unrevealed || []);
+/** MD-108: the nearest shop, by places on the way, where the party has seen `name` for sale and some was left: {id, name, who, path}, or null. Only traders that came into view count (`out`), and the place they are in now is not one to go back to. */
+export const SHOP_FAR = 4, TRIPS = 4;   // places on the way; times they go back to one shop (so that a deal that fails cannot keep them walking to and fro)
+export function shopFor(t, name, w = loadWorld(t), local = loadLocal(t)) {
+  const n = hereIn(w, local), seller = id => id !== (n && n.id) && ((w.trips || {})[id] || 0) < TRIPS && (((w.recs[id] || {}).local || {}).feats || []).find(f => f.trade && f.out && (f.wares || []).some(x => x.name.toLowerCase() === name.toLowerCase() && x.q > 0)); if (!n) return null;
+  const s = nearestPlace(w, n.id, seller); return s && { ...s, name: w.nodes[s.id].name, who: seller(s.id).name };
+}
+/** They set out for the shop next door: one of the trips to it. */
+export function shopTrip(t, id) { const w = loadWorld(t); if (!w.key) return; w.trips = { ...w.trips, [id]: ((w.trips || {})[id] || 0) + 1 }; keep(t, w); }
 /** Which sides to leave by, best first: ways nobody has taken, else the first step back towards the nearest place that has one. null: this map is not one of the world's; []: everything has been walked. */
-export function wantedSides(t) {
+export function wantedSides(t, needs = []) {   // needs: what the party would go back to a shop for (MD-108)
   const w = loadWorld(t), local = loadLocal(t), n = hereIn(w, local); if (!n) return null;
+  for (const name of needs) { const s = shopFor(t, name, w, local); if (s && s.path.length && s.path.length <= SHOP_FAR) return [s.path[0]]; }
   const known = x => knownWays(x, unseenOf(w, x.id, local, n.id)), path = toUnknown(w, n.id, known); if (!path) return [];
   return path.length ? [path[0]] : known(n).map(x => x.dir).filter(d => !n.taken.includes(d) && !past(w, n.id, d).node);
 }
 /** The ways out the party knows of here, for the question which way to go: [{dir, to: the kind of place, when they have been that way}]. */
 export function waysFrom(t) {
   const w = loadWorld(t), local = loadLocal(t), n = hereIn(w, local); if (!n) return [];
-  return knownWays(n, unseenOf(w, n.id, local, n.id)).map(({ dir }) => { const to = n.taken.includes(dir) && past(w, n.id, dir).node; return { dir, to: to ? (PLACES.find(p => p.id === to.place) || {}).name || to.name : '' }; });
+  const near = shortOf(t.view().game).map(x => [x, shopFor(t, x, w, local)]).filter(([, s]) => s);   // MD-108: said in front of whoever chooses
+  return knownWays(n, unseenOf(w, n.id, local, n.id)).map(({ dir }) => { const to = n.taken.includes(dir) && past(w, n.id, dir).node; return { dir, to: to ? (PLACES.find(p => p.id === to.place) || {}).name || to.name : '' }; }).map(x => { const s = near.find(([, s]) => s.path[0] === x.dir); return s && x.to ? { ...x, to: `${x.to}, for ${s[0].toLowerCase()}es` } : x; });
 }
 /** What lies past the side `dir` of the place the party is in: {from, dir, node} (been there), {from, dir, places} to choose from, or null: a journey, anywhere. */
 export function nextBy(t, dir) {

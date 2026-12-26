@@ -17,7 +17,7 @@ import { DEFAULT_RULES } from './default.js';
 
 const FIVE = { known: true, check, turn, down, conditions, distance, rest, reward, light };
 /** Rules without darkness: every place is lit. */
-const LIT = { LAMPS: {}, FOE_LAMP: '', darkvision: () => 0, monsterSight: () => 0, carriesLight: () => false, edges: () => ({ adv: [], dis: [] }) };
+const LIT = { LAMPS: {}, FUEL: 0, FOE_LAMP: '', darkvision: () => 0, monsterSight: () => 0, carriesLight: () => false, edges: () => ({ adv: [], dis: [] }) };
 // The ?debug toy (step 3 of the design) has its own check, turn, down, conditions and distance; rest and reward it borrows from 5e.
 const TOY = { known: true, check: toyCheck, turn: toyTurn, down: toyDown, conditions: toyConditions, distance: toyDistance, rest, reward, light: LIT };
 export const TABLE_RULES = { '5e': FIVE, toy: TOY };

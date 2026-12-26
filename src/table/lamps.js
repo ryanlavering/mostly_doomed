@@ -45,8 +45,10 @@ export const darkEdges = (g, key, target) => isDark(g) ? rules(g).edges({ me: na
 /** Stands in the dark and sees no farther than its hands. */
 export const blindHere = (g, key) => { const p = (g.pos || {})[key]; return !!p && isDark(g) && !darkSight(g, key) && !isLit(g.map, p.x, p.y, lampsOn(g)); };
 
-/** What a character could light now: [{kind, name, why}]. `has` = {spell(name), hand}: from the sheet. */
-export const lampChoices = (g, key, has) => Object.entries(rules(g).LAMPS).filter(([, L]) => !L.spell || has.spell(L.spell)).map(([kind, L]) => ({ kind, name: L.name, why: L.hand && !has.hand ? 'Free a hand first.' : '' }));
+/** MD-108: are torches counted here? By the house rule: where the scene was made on Doomed (the default), always, or never. */
+export const fuelCounts = g => { const r = houseRule(g, 'torch'); return r === 'count' || r === 'doom' && !!(g.map && g.map.mood && g.map.mood.fuel); };
+/** What a character could light now: [{kind, name, why}]. `has` = {spell(name), hand, fuel(name): how many}: from the sheet. */
+export const lampChoices = (g, key, has) => Object.entries(rules(g).LAMPS).filter(([, L]) => !L.spell || has.spell(L.spell)).map(([kind, L]) => ({ kind, name: L.name, why: L.hand && !has.hand ? 'Free a hand first.' : L.item && fuelCounts(g) && !(has.fuel && has.fuel(L.item) > 0) ? `No ${L.item.toLowerCase()} left: merchants and inns sell them.` : '' }));
 /** Who of the party lights something now: {key, kind} or null. One good light serves everybody; the belt lamp is for whoever has no other way. `may(key)`: this device plays it; `has(key)` as above. */
 export function whoLights(g, may, has) {
   if (!isDark(g)) return null; const L = rules(g).LAMPS, up = partyOn(g).filter(p => !out(g, p.key)), needy = up.filter(p => !darkSight(g, p.key)); if (!needy.length) return null;

@@ -13,4 +13,4 @@ export function offerFor(it, shop) {
 /** What `c` could sell now: [{id, name, cp}], what is in use left out, the dearest first. */
 export const sellableOf = (c, shop) => ((c && c.items) || []).filter(i => !i.equipped).map(i => ({ id: i.id, name: i.name, cp: offerFor(i, shop) })).filter(x => x.cp > 0).sort((a, b) => b.cp - a.cp || a.name.localeCompare(b.name));
 /** The thing as it goes on the sheet. */
-export const boughtItem = w => w.name.toLowerCase() === POTION ? { name: 'Healing potion', type: 'potion', uses: 1, notes: 'Heals 2d4+2 HP.' } : { name: w.name, type: w.type };
+export const boughtItem = w => w.name.toLowerCase() === POTION ? { name: 'Healing potion', type: 'potion', uses: 1, notes: 'Heals 2d4+2 HP.' } : /^torch$/i.test(w.name) ? { name: 'Torch', type: 'tool', uses: 1, notes: 'Burns for 1 hour.' } : { name: w.name, type: w.type };

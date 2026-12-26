@@ -13,6 +13,7 @@ import { foesOf } from './bots.js';
 import { plainName, dyingBy, isDead, loadOf } from './npc.js';
 import { fleeing, atWay } from './flight.js';   // MD-53
 import { handsFor } from './hands.js';
+import { hasFor } from './lamppane.js';
 import { kindAt } from '../map/grid.js';
 import { openBodies, searchWhy } from './bodies.js';
 import { openFeats, lookWhy, lookWords } from './feats.js';
@@ -64,7 +65,7 @@ export function legalActions(g, key, pd, want = {}) {
   for (const l of g.loot || []) if (near(p, l) && l.kind !== 'npc') add('free', 'take:' + l.id, `Take ${l.label || 'the reward'}`, { weight: 75, data: { loot: l.id } });
   if (key[0] === 'c' && isDark(g)) {   // MD-102
     const ch = ((pd && pd.bag && pd.bag.characters) || []).find(c => c.id === key.slice(2)), burns = lampOf(g, key), blind = blindHere(g, key);
-    if (!burns && ch) for (const c of lampChoices(g, key, { spell: n => (ch.spells || []).some(s => s && s.name === n), hand: handsFor(g, key, pd).now > 0 })) add('action', 'lamp:' + c.kind, c.kind === 'light' ? 'Cast Light' : c.kind === 'torch' ? 'Light a torch' : 'Light the belt lamp', { why: act(c.why), weight: blind ? 56 : 3, data: { lamp: c.kind, hint: blind ? 'You see nothing here but what is next to you' : 'Lights the place around you' } });
+    if (!burns && ch) for (const c of lampChoices(g, key, hasFor(g, key, pd))) add('action', 'lamp:' + c.kind, c.kind === 'light' ? 'Cast Light' : c.kind === 'torch' ? 'Light a torch' : 'Light the belt lamp', { why: act(c.why), weight: blind ? 56 : 3, data: { lamp: c.kind, hint: blind ? 'You see nothing here but what is next to you' : 'Lights the place around you' } });
   }
   const bodies = openBodies(g).filter(b => searchWhy(g, b, key) !== null), free = bodyRule(g) === 'free';   // PD-469
   for (const b of bodies) add(free ? 'free' : 'action', 'body:' + b.id, bodies.length > 1 ? `Search the body (${b.key.slice(2)})` : 'Search the body', { why: free ? '' : act(), weight: free ? 60 : 30, data: { body: b.id, hint: `${b.key.slice(2)}${free ? '' : ': takes your action'}` } });

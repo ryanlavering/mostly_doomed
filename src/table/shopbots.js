@@ -1,6 +1,8 @@
 /* MD-32: a party of only bots at a stop: each goes to the traders it has something to do with, one deal at a time; then somebody pays for beds when the party needs a night's rest. On the device that runs the table. */
 import { bodyPlan } from './botfree.js';
 import { tradeWhy, bedsAt, priceAt } from './trade.js';
+import { fuelCounts } from './lamps.js';
+import { rulesetOfTable } from '../rulesets/table.js';
 import { openFeats } from './feats.js';
 import { deal } from './tradepane.js';
 import { restFor } from './scenepane.js';
@@ -15,7 +17,7 @@ export function shopAbout(t, g, pd, state, mine, meFor, now) {
   const at = ((t.meta && t.meta.roomId) || 'x') + '|' + ((g.map && g.map.label) || ''), s = state.shop && state.shop.at === at ? state.shop : (state.shop = { at, n: {}, walks: {}, slept: false, next: 0 });
   if (g.rest && g.rest.rows.some(r => r.st === 'ask')) return true; if (now < s.next) return true; if (g.enc.queue.length || (motionMode() === 'full' && busyMs(t) > 0)) return true;
   const wants = [];   // [key, trader, what]
-  for (const k of mine) for (const f of traders) { const id = f.id + '>' + k; if ((s.n[id] || 0) >= DEALS || (s.walks[id] || 0) >= WALKS) continue; const d = pd.shopping(k.slice(2), { trade: f.trade, off: f.off, wares: f.wares }, cp => priceAt(f, cp)); if (d) wants.push([k, f, d, id]); }
+  for (const k of mine) for (const f of traders) { const id = f.id + '>' + k; if ((s.n[id] || 0) >= DEALS || (s.walks[id] || 0) >= WALKS) continue; const d = pd.shopping(k.slice(2), { trade: f.trade, off: f.off, wares: f.wares }, cp => priceAt(f, cp), fuelCounts(g) ? rulesetOfTable(g).light.FUEL : 0); if (d) wants.push([k, f, d, id]); }
   if (!wants.length && !s.slept && needsNight(g, pd)) for (const f of traders) { const cp = bedsAt(g, f), k = cp && mine.filter(k => pd.purseOf(k.slice(2)).cp >= cp).sort((a, b) => pd.purseOf(b.slice(2)).cp - pd.purseOf(a.slice(2)).cp)[0], id = f.id + '>bed'; if (k && (s.walks[id] || 0) < WALKS) wants.push([k, f, { act: 'bed', cp }, id]); }
   for (const [k, f, d, id] of wants) if (tradeWhy(g, f, k) === '') {
     s.n[id] = (s.n[id] || 0) + 1; s.next = now + 900 * waitK(g); if (d.act === 'bed') s.slept = true; const why = deal(t, f, k, d, true); if (why) s.n[id] = DEALS;

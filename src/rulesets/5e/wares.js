@@ -11,7 +11,7 @@ export function stockOf(kind, level, rng, shop) {
   const many = (w, lo, hi) => w && { name: w.name, type: w.type, cp: w.cp, q: lo + Math.floor(rng() * (hi - lo + 1)) }, by = l => l.filter(Boolean).sort((a, b) => a.cp - b.cp || a.name.localeCompare(b.name));
   switch (kind) {
     case 'arms': return [...by(some(ARMS, 5).map(w => many(w, 1, 2))), ...by([...some(ARMOR, 3), shop('Shield')].map(w => many(w, 1, 1)))];
-    case 'goods': return by(some(GOODS, 8).map(w => many(w, 1, 5)));
+    case 'goods': { const l = some(GOODS, 8).map(w => many(w, 1, 5)), t = shop('Torch'), has = l.find(w => w.name === 'Torch'); if (has) has.q = Math.max(has.q, 6); else if (t) l.push({ name: t.name, type: t.type, cp: t.cp, q: 6 }); return by(l); }   // MD-108: a merchant always has torches
     case 'healer': return [many(shop('Potion of healing'), 2, 2 + Math.min(3, Math.ceil(level / 2))), ...by(CURES.map(shop).map(w => many(w, 1, 3)))].filter(Boolean);
     case 'inn': return by(INN.map(shop).map(w => many(w, 3, 8)));
     default: return [];
