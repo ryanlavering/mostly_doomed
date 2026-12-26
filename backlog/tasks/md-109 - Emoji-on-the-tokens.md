@@ -25,3 +25,5 @@ Owner, 2026-12-26: "How far can we go with standard emoji for player and monster
 - To look at: are they readable on a real phone, and are the initials on characters needed?
 
 Test: `tests/map-emoji.spec.mjs`.
+
+Owner, 2026-12-26: "Can the emoji overlap in front of the red ring?" Done: drawn after the ring and larger, but not so large that a small foe loses its red.
