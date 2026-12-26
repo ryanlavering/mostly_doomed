@@ -88,7 +88,7 @@ export const acOfKey = (g, k, pd) => { if (formOn(g, k)) return formOn(g, k).ac;
 export function coverFor(g, key, from, target) {
   if (!g.map || !g.pos[target] || !rulesetOfTable(g).check.armour) return { ac: 0, by: '' };
   const name = k => k[0] === 'c' ? ((entryOf(g, k) || [0, {}])[1].card || {}).name : k.slice(2);
-  return coverOf(g.map, from, g.pos[target], Object.keys(g.pos).filter(k => k !== key && k !== target && !isOut(g, k)).map(k => ({ ...g.pos[k], name: name(k) })), distOf(g));
+  const c = coverOf(g.map, from, g.pos[target], Object.keys(g.pos).filter(k => k !== key && k !== target && !isOut(g, k)).map(k => ({ ...g.pos[k], name: name(k) })), distOf(g)); return { ...c, ac: rulesetOfTable(g).check.coverAc(c.ac) };
 }
 /** Healing (or damage) on a character: edited here when its sheet is on this device, otherwise offered to its player as a one-tap prompt. */
 export function applyEffect(t, g, target, eff, pd, text, say0, isDM, by = '') {
@@ -283,10 +283,10 @@ function* turnSteps(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, st
       { const no = gripWhy(t.view().game, key, s.target, s.at || me.attacks.find(a => a.key === s.attack) || me.attacks[0]); if (no) { say0(`${name(key)} cannot attack ${name(s.target)} with that: ${no}.`, true); continue; } }   // P26-1
       const at = s.at || me.attacks.find(a => a.key === s.attack) || me.attacks[0], ac = acOfKey(g, s.target, pd);
       const R = rulesetOfTable(g).check;
-      const ham = (!reaction || s.ready) && g.pos[s.target] ? hampered(pos, g.pos[s.target], at, foesOf(g, key).map(k => g.pos[k]), distOf(g)) : '';   // long range, or shooting with a foe at your side (PD-370)
+      const ham = (!reaction || s.ready) && g.pos[s.target] ? hampered(pos, g.pos[s.target], at, R.crowds ? foesOf(g, key).map(k => g.pos[k]) : [], distOf(g)) : '';   // long range, or shooting with a foe at your side (PD-370)
       const edge = edges({ ...g, pos: { ...g.pos, [key]: { ...g.pos[key], ...pos } } }, key, s.target, ham.replace('next to you', 'too close')), live = t.view().game, mv = (live.use || {})[key], tac = tacticsFor({ ...live, pos: { ...live.pos, [key]: { ...g.pos[key], ...pos } } }, key, s.target, at, me.tactics, !reaction && mv && mv.tid === tidOf(live) ? mv.run : null, k => !helpless(live, k)), adv = edge.adv.push(...tac.adv) > 0, dis = edge.dis.length > 0, why = [...edge.adv, ...edge.dis].join(', ');   // Dodge, Help, Hide (PD-413)
       // MD-16: the dice are thrown before anything is spent, so that a throw taken back leaves the turn as it was
-      let pre = null; const swing = adv || dis ? { adv, dis, why } : {}, cid = key.slice(2), aim = own && key[0] === 'c' && at.damageKey && pd.diceFor && throwsOwn(t, g, key) ? pd.diceFor(cid, at.key, swing) : null;
+      let pre = null; const swing = R.twice && (adv || dis) ? { adv, dis, why } : {}, T = rulesetOfTable(g).turn, less = (reaction ? 0 : T.strikePenalty((((g.enc || {}).acts || {})[key] || {}).strikes, at.agile)) + R.edgeBonus(adv, dis), cid = key.slice(2), aim = own && key[0] === 'c' && at.damageKey && pd.diceFor && throwsOwn(t, g, key) ? pd.diceFor(cid, at.key, swing) : null;
       function* thrown(ask, run) { const tag = key + '|' + tidOf(g); throwing.add(tag); try { const v = ownRoll(t, ask, run); return v && typeof v.then === 'function' ? yield v : v; } finally { throwing.delete(tag); g = t.view().game; } }
       if (aim) {
         pre = yield* thrown({ key, title: `${name(key)} attacks ${name(s.target)}`, sub: `${at.label}, ${aim.mod < 0 ? '' : '+'}${aim.mod} to hit`, dice: aim.dice, back: !reaction, anyTurn: reaction, alive: now => reaction || (s.made ? ((((now.enc || {}).acts || {})[key] || {}).more > 0) : !((((now.enc || {}).acts || {})[key] || {})[s.off ? 'bonus' : 'action'])) },
@@ -297,6 +297,7 @@ function* turnSteps(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, st
       if (next.n && !own) steps.splice(i + 1, 0, { t: 'more', target: s.target, attack: at.key, made });
       if (s.made) t.submit('g/eact', { key, act: 'action', next: true, atk: at.key, more: next.n });
       else if (!reaction) t.submit('g/eact', s.off ? { key, act: 'bonus' } : { key, act: 'action', ...(s.attack ? { atk: s.attack } : {}), ...(next.n ? { atk: at.key, more: next.n } : {}), ...((me.attacks.find(a => a.key === s.attack) || {}).slot ? { leveled: true } : {}) });   // an opportunity attack costs the reaction, not the action
+      if (!reaction && !own && !s.off && T.strikesOn(((t.view().game.enc || {}).acts || {})[key])) steps.splice(i + 1, 0, { t: 'again', target: s.target, attack: at.key });   // MD-114: another Strike for another action
       const toss = () => { if (key[0] === 'c' && at.thrown && !at.ranged && g.pos[s.target] && gap(pos, g.pos[s.target], distOf(g)) > (at.reach || 5) && /^atk:/.test(at.key)) { const r = doHand(t, key, 'drop', at.key.slice(4), pd, true); if (r.ok) say(`${name(key)}'s ${String(at.label || 'weapon').replace(/ attack.*$/i, '').toLowerCase()} is thrown and lies where it fell.`, { k: 'guard', a: key, w: `throws the ${String(at.label || 'weapon').replace(/ attack.*$/i, '').toLowerCase()}` }); } };   // PD-365: a thrown weapon leaves the hand
       let total, nat20 = false, nat1 = false, dmg, two = '';
       const real = !pre && mat && waitK(g) === 1 && !reaction && key[0] === 'c' && at.damageKey && pd.throwAttack;
@@ -307,10 +308,10 @@ function* turnSteps(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, st
       const thrownAt = Date.now(), dice = miss => { diced = Date.now() - thrownAt > 1000; landed(key, miss); };   // dice that landed at once (the mat could not be seen) were not the action
       diced = false; if (real) { awaitDice(key); strike(); }   // the token shakes as long as the dice do
       if (key[0] === 'c' && at.damageKey) { const tid = tidOf(g), r = pre || (yield* roll(at.key, swing)); if (real && tidOf(g) !== tid) { dice(); return; } total = r && r.ok ? r.total : d20(rng) + (at.bonus || 0); nat20 = R.crits && r && r.nat20; nat1 = r && r.nat1; }
-      else { const { n, r1, r2 } = R.attackDie(adv, dis, () => d20(rng)); if (adv !== dis) two = `; d20: ${r1} and ${r2}`; total = n + (at.bonus || 0); ({ nat20, nat1 } = R.natural(n)); }
-      const sd = spellDie(t.view().game, key, rng); total += sd;   // MD-50: Bless and Bane on whoever has no sheet
+      else { const { n, r1, r2 } = R.attackDie(adv, dis, () => d20(rng)); if (adv !== dis && R.twice) two = `; d20: ${r1} and ${r2}`; total = n + (at.bonus || 0); ({ nat20, nat1 } = R.natural(n)); }
+      const sd = spellDie(t.view().game, key, rng); total += sd + less;   // MD-50: Bless and Bane on whoever has no sheet
       const cov = coverFor(g, key, pos, s.target); if (!nat20 && !nat1) total += boost(t, key, ac + cov.ac - total, rng);   // MD-28: an inspiration die, where it can still make it a hit
-      const hit = R.hits(total, ac + cov.ac, nat20, nat1);
+      const hit = R.hits(total, ac + cov.ac, nat20, nat1); nat20 = hit && R.critHit(total, ac + cov.ac, nat20);
       if (hit && g.pos[s.target] && R.closeCrit(gap(pos, g.pos[s.target], distOf(g)), s.target[0] === 'c' && g.dying && g.dying[s.target], () => condsIn(g, s.target))) nat20 = true;   // a hit from next to somebody helpless is a critical hit (SRD)
       const arm = at.label && at.key !== 'improv' ? ` with ${String(at.label).replace(/\s*\(.*\)$/, '').replace(/ attack$/i, '').slice(0, 24)}${s.off && at.key !== 'atk:unarmed' ? ' (off hand)' : ''}` : s.off ? ' (off hand)' : '', how = (s.ready ? ' (readied)' : reaction ? ' (opportunity attack)' : '') + (adv || dis ? ` (${edgeText(edge)}${two})` : '') + (sd ? ` (${sd < 0 ? `Bane −${-sd}` : `Bless +${sd}`})` : ''), behind = cov.ac ? `, which has ${cov.by}` : '';
       const x = { kind: 'attack', key, target: s.target, total, hit, crit: !!nat20, n: 0, arm, how, behind, detail: '', rider: riderOf(at.label) || '', oa: reaction && !s.ready, far, dice: String(at.flat ? '' : at.dmg || '').replace(/\s/g, '') };
@@ -356,6 +357,9 @@ function* turnSteps(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, st
       const use = (now.use || {})[key], went = use && use.tid === tidOf(now) ? use.ft || 0 : 0, feet = Math.max(0, all1.speed - went); if (!feet || fleeing(now, key)) continue;
       const go = plan(now, { ...all1, attacks: all1.attacks.filter(a => keys.includes(a.key)), speed: feet, powers: [], hands: [], heal: null, word: null, potion: false, boon: null, beast: null, twin: false }, { ...planOf(now, key), hp: hpFractions(now, pd), retreat: false }), hitAt = go.findIndex(x => x.t === 'attack');
       if (hitAt > 0 && go.slice(0, hitAt).every(x => x.t === 'move')) steps.splice(i + 1, 0, ...go.slice(0, hitAt), { ...go[hitAt], made: s.made });
+    } else if (s.t === 'again') {   // MD-114: the same foe with the same weapon, or whoever is in reach
+      const now = t.view().game; if (isOut(now, key)) continue; g = now; const can = p => !p.why && p.attack && !(p.foes.find(f => f.k === p.target) || {}).down, p = [{ attack: s.attack, target: s.target }, { target: s.target }, { attack: s.attack }, {}].map(w => pickAttack(now, key, pd, w)).find(can);
+      if (p) steps.splice(i + 1, 0, { t: 'attack', target: p.target, attack: p.attack.key });
     } else if (s.t === 'second') {   // MD-50: a second light weapon, a monk's fist
       const p = pickAttack(t.view().game, key, pd, {}, true); if (!p.why && p.attack && !((t.view().game.enc.acts || {})[key] || {}).bonus) steps.splice(i + 1, 0, { t: 'attack', target: p.target, attack: p.attack.key, off: true });
     } else if (s.t === 'boon') {   // MD-50: Bless

@@ -8,6 +8,7 @@ export const unspent = () => ({ action: false, bonus: false, used: 0 });
 const at = (cur, used) => ({ ...cur, used, action: used >= ACTIONS, bonus: used >= ACTIONS });
 /** The turn's entry with one `what` spent, or null when there is none left. */
 export const take = (cur, what) => cur.action || !SPENDS.includes(what) ? null : at(cur, (cur.used || 0) + 1);
+export const strikePenalty = () => 0, strikesOn = () => false, dashStrikes = false;
 export const giveBack = cur => at(cur, Math.max(0, (cur.used || 0) - 1));
 export const freshMove = tid => ({ tid, ft: 0, dash: false, dis: false, diagN: 0 });
 export const reach = (speed, use) => use.dash ? speed * 2 : speed;

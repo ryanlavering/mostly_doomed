@@ -68,4 +68,4 @@ What stays in the game, whatever the rules: maps, scenes, sight and hiding on th
 1. Now, with the first settling: the rules above, `facts(c)` for cards, `g.rules`, the counting test.
 2. Move the table's 5e into `src/rulesets/5e/`, one part of the list at a time, starting with `check`, `turn` and `down`. Behaviour and seeded rolls stay the same.
 3. Done (2026-12-25). Prove it with a tiny made-up rule set (three actions, no AC, no death saves) that a test plays a whole fight with. It shows what is still fixed long before Pathfinder does.
-4. Then a real second one. Before Pathfinder: check which of its texts and monsters its licence lets us ship.
+4. Begun (2026-12-26): Pathfinder second edition, `docs/design/second-edition.md`. Before Pathfinder: check which of its texts and monsters its licence lets us ship.

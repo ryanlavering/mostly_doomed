@@ -206,7 +206,7 @@ export function reduceEnc(g, op, ctx, h) {   // h: {dm, owns(g, a, key), keyOk}
       }
       const T = rulesetOfTable(g).turn, cur = e.acts[d.key] || T.unspent(), by = cur.byHand || [];
       if (d.undo === true) return by.includes(d.act) ? {...g, enc: {...e, acts: {...e.acts, [d.key]: {...T.giveBack(cur, d.act), byHand: by.filter((_, i) => i !== by.lastIndexOf(d.act))}}}} : g;   // only a mark set by hand comes off: an attack, a dash or a shield really used it (run 10)
-      const next = T.take(cur, d.act); if (!next) return g;
+      const next = T.take(cur, d.act, d.act === 'action' && typeof d.atk === 'string' && !!d.atk); if (!next) return g;
       const go = d.act === 'action' && typeof d.atk === 'string' && d.atk.length <= 60 && Number.isInteger(d.more) && d.more > 0 && d.more <= 7 ? {more: d.more, made: [d.atk]} : {};   // MD-86: Multiattack, Extra Attack: this many more
       const atk = d.act === 'action' && typeof d.atk === 'string' && d.atk.length <= 60 ? {atk: d.atk} : {};   // which weapon the action attacked with: an off-hand attack needs to know (PD-370)
       if (d.did === 'potion' && d.act === 'action') g = say(g, `${cname(g, d.key)} drinks a healing potion${n}.`, {k: 'heal', a: d.key, t: d.key, n: n ? d.n : undefined, w: 'potion'});   // PD-413: what a person did with the action is told like a bot's
@@ -259,7 +259,7 @@ export function reduceEnc(g, op, ctx, h) {   // h: {dm, owns(g, a, key), keyOk}
         return say(lieProne({...g, dying: rest, ...(e ? {enc: {...e, down}} : {}), fx: [...(g.fx || []), {id: a + ':' + op.s, key: d.key, kind: 'heal', n: 1, label: `${nm} rolled a natural 20 on a death save: back at 1 HP`}].slice(-10)}, d.key), `${nm}: death save 20. ${e && e.phase === 'combat' ? 'Awake again with 1 HP, lying on the ground.' : 'Back on their feet with 1 HP!'}`, [{k: 'dsave', a: d.key, n: 20}, {k: 'up', t: d.key, w: e && e.phase === 'combat' ? 'is awake again, lying on the ground' : 'is back on their feet'}]);
       }
       const {s: s2, f: f2, st} = D.deathSave(x, d.n), tally = D.tallyWords({s: s2, f: f2});
-      return onward(say({...g, dying: {...g.dying, [d.key]: {s: s2, f: f2, st, due: st === 'dying' && !(e && e.phase === 'combat')}}}, `${nm}: death save ${d.n} (${tally})${st === 'stable' ? ': stable' : st === 'dead' ? ': dead' : ''}.`, {k: 'dsave', a: d.key, n: d.n, w: st === 'stable' ? 'stable' : st === 'dead' ? 'dead' : d.n >= 10 ? `${s2} of 3` : `${f2} of 3 failed`, x: tally}), d.key);
+      return onward(say({...g, dying: {...g.dying, [d.key]: {s: s2, f: f2, st, due: st === 'dying' && !(e && e.phase === 'combat')}}}, `${nm}: ${D.saveName} ${d.n} (${tally})${st === 'stable' ? ': stable' : st === 'dead' ? ': dead' : ''}.`, {k: 'dsave', a: d.key, n: d.n, w: st === 'stable' ? 'stable' : st === 'dead' ? 'dead' : D.saveMark({s: s2, f: f2}, d.n), x: tally}), d.key);
     }
     case 'g/burst': {   // the DM has dealt with (or skipped) a death effect; when the fight is already over, the fallen are seen to now
       if (!isDM || !e || !(e.burst || []).some(b => b.name === d.name)) return g;
@@ -268,8 +268,8 @@ export function reduceEnc(g, op, ctx, h) {   // h: {dm, owns(g, a, key), keyOk}
     }
     case 'g/dfail': {   // damage at 0 HP: a failed death save, two from a critical hit; as much as the maximum kills (SRD). It ends being stable
       const x = g.dying && g.dying[d.key]; if (!isDM || !x || x.st === 'dead' || ![1, 2].includes(d.n)) return g;
-      const now = rulesetOfTable(g).down.hurtDown(x, d.n, d.dead === true), {f, st} = now; if (now === x) return g;   // rules under which a blow does nothing more to the fallen
-      const o = say({...g, dying: {...g.dying, [d.key]: {...now, due: st === 'dying' && !!x.due}}}, `${cname(g, d.key)} is hurt while down: ${st === 'dead' ? 'dead' : `${f} failed death save${f === 1 ? '' : 's'}`}.`, {k: 'down', t: d.key, w: `is hurt while down: ${st === 'dead' ? 'dead' : `${f} failed death save${f === 1 ? '' : 's'}`}`});
+      const D = rulesetOfTable(g).down, now = D.hurtDown(x, d.n, d.dead === true), {st} = now; if (now === x) return g;   // rules under which a blow does nothing more to the fallen
+      const o = say({...g, dying: {...g.dying, [d.key]: {...now, due: st === 'dying' && !!x.due}}}, `${cname(g, d.key)} is hurt while down: ${st === 'dead' ? 'dead' : D.hurtWords(now)}.`, {k: 'down', t: d.key, w: `is hurt while down: ${st === 'dead' ? 'dead' : D.hurtWords(now)}`});
       return st === 'dead' && x.due ? onward(o, d.key) : settle(o);
     }
     case 'g/stabilize': {   // the DM rules a dying character stable (a Medicine check, a spell, a potion)

@@ -12,3 +12,4 @@ export const stable = x => ({ ...x, st: 'stable', due: false });
 export const savesNow = () => false;
 export const tends = () => false;
 export const tallyWords = () => '';
+export const saveName = '', saveMark = () => '', hurtWords = () => '';

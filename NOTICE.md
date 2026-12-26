@@ -13,3 +13,11 @@ The data is in `packs/srd-5.1.pack.json` and the module built from it, `src/pack
 ## Libraries
 
 `lib/game_table/vendor/table-vendor.js` bundles Trystero (MIT) and qrcode-generator (MIT).
+
+## Second-edition rules (ORC)
+
+The rules in `src/rulesets/pf2/` follow the Pathfinder Second Edition Remaster. This product is licensed under the ORC License to be held in the Library of Congress and available online at various locations including paizo.com/orclicense, azoralaw.com/orclicense, and others. All warranties are disclaimed as set forth therein.
+
+Attribution: Pathfinder Player Core © 2023 Paizo Inc., Designed by Logan Bonner, Jason Bulmahn, Stephen Radney-MacFarland, and Mark Seifter. Authors: Alexander Augunas, Kate Baker, Logan Bonner, Jason Bulmahn, Carlos Cabrera, Calder CaDavid, James Case, Eleanor Ferron, Steven Hammond, Joan Hong, Vanessa Hoskins, James Jacobs, Jenny Jarzabski, Erik Keith, Dustin Knight, Lyz Liddell, Luis Loza, Patchen Mortimer, Dennis Muldoon, Stephen Radney-MacFarland, Mikhail Rekun, David N. Ross, Michael Sayre, Mark Seifter, Kendra Leigh Speedling, Mark Thompson, Clark Valentine, Andrew White, Landon Winkler, and Linda Zayas-Palmer.
+
+This applies to that folder only. Mostly Doomed is not made, endorsed or sponsored by Paizo Inc.; "Pathfinder" is its trademark.

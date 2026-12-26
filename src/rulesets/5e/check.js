@@ -9,6 +9,14 @@ export const natural = n => ({ nat20: n === 20, nat1: n === 1 });
 export function attackDie(adv, dis, die) { const r1 = die(), r2 = adv === dis ? r1 : die(); return { n: Math[adv ? 'max' : 'min'](r1, r2), r1, r2 }; }
 /** A natural 20 always hits, a natural 1 never does; else the total has to reach the AC. */
 export const hits = (total, ac, nat20, nat1) => nat20 || (!nat1 && total >= ac);
+/** A hit is a critical one on a natural 20, whatever the total. */
+export const critHit = (total, ac, nat20) => !!nat20;
+/** What helps or hinders is a second die, not a number. */
+export const twice = true, edgeBonus = () => 0;
+/** Shooting with a foe next to you is hindered. */
+export const crowds = true;
+/** Cover as the map gives it: 2 for half, 5 for three-quarters. */
+export const coverAc = ac => ac;
 /** A hit from within 5 ft on somebody who lies dying, is paralyzed or is unconscious is a critical hit. `conds()` is asked only from that near. */
 export const closeCrit = (ft, lying, conds) => ft <= 5 && (!!lying || conds().some(c => c === 'paralyzed' || c === 'unconscious'));
 /** A save or a check: the total has to reach the DC. */

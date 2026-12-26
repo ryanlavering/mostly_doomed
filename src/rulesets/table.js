@@ -13,6 +13,11 @@ import * as toyTurn from './toy/turn.js';
 import * as toyDown from './toy/down.js';
 import * as toyConditions from './toy/conditions.js';
 import * as toyDistance from './toy/distance.js';
+import * as pf2Check from './pf2/check.js';
+import * as pf2Turn from './pf2/turn.js';
+import * as pf2Down from './pf2/down.js';
+import * as pf2Conditions from './pf2/conditions.js';
+import * as pf2Distance from './pf2/distance.js';
 import { DEFAULT_RULES } from './default.js';
 
 const FIVE = { known: true, check, turn, down, conditions, distance, rest, reward, light };
@@ -20,13 +25,15 @@ const FIVE = { known: true, check, turn, down, conditions, distance, rest, rewar
 const LIT = { LAMPS: {}, FUEL: 0, FOE_LAMP: '', darkvision: () => 0, monsterSight: () => 0, carriesLight: () => false, edges: () => ({ adv: [], dis: [] }) };
 // The ?debug toy (step 3 of the design) has its own check, turn, down, conditions and distance; rest and reward it borrows from 5e.
 const TOY = { known: true, check: toyCheck, turn: toyTurn, down: toyDown, conditions: toyConditions, distance: toyDistance, rest, reward, light: LIT };
-export const TABLE_RULES = { '5e': FIVE, toy: TOY };
+// The second edition (MD-114): a table of it can only be made by a test until it has a sheet and monsters of its own; rest, reward and light are still 5e's.
+const PF2 = { known: true, check: pf2Check, turn: pf2Turn, down: pf2Down, conditions: pf2Conditions, distance: pf2Distance, rest, reward, light };
+export const TABLE_RULES = { '5e': FIVE, toy: TOY, pf2: PF2 };
 /** Rules this version does not know: nothing hits, nothing is settled. */
 export const UNKNOWN_TABLE = {
   known: false,
-  check: { crits: false, armour: false, critDice: e => String(e || ''), natural: () => ({ nat20: false, nat1: false }), attackDie: (adv, dis, die) => { const r = die(); return { n: r, r1: r, r2: r }; }, hits: () => false, closeCrit: () => false, meets: () => false, save: () => ({ ok: false }), autoFails: () => false, takes: () => 0 },
-  turn: { SPENDS: [], take: () => null, giveBack: cur => cur, moveSpends: () => null, MOVES: {}, unspent: turn.unspent, freshMove: turn.freshMove, reach: speed => speed, moveCost: () => 'action', stanceCost: () => 'action', dodgeHinders: () => false, dodgeHelpsSave: () => false, tightHurtsSave: () => false, coverSave: () => 0, reactionBack: reacted => reacted, reactionSpent: () => false, extraAttacks: () => 0, blows: () => ({ n: 0, keys: [] }), handCost: () => ({ ok: false, use: 'none', why: 'Rules not known here' }) },
-  down: { fallen: down.fallen, fallWords: down.fallWords, getsUp: () => false, deathSave: x => x, hurtDown: x => x, blowAtZero: () => ({ n: 0, dead: false }), massive: () => false, stable: x => x, savesNow: () => false, tends: () => false, tallyWords: down.tallyWords },
+  check: { crits: false, armour: false, critDice: e => String(e || ''), natural: () => ({ nat20: false, nat1: false }), attackDie: (adv, dis, die) => { const r = die(); return { n: r, r1: r, r2: r }; }, hits: () => false, critHit: () => false, twice: false, edgeBonus: () => 0, crowds: false, coverAc: ac => ac, closeCrit: () => false, meets: () => false, save: () => ({ ok: false }), autoFails: () => false, takes: () => 0 },
+  turn: { SPENDS: [], take: () => null, giveBack: cur => cur, strikePenalty: () => 0, strikesOn: () => false, dashStrikes: false, moveSpends: () => null, MOVES: {}, unspent: turn.unspent, freshMove: turn.freshMove, reach: speed => speed, moveCost: () => 'action', stanceCost: () => 'action', dodgeHinders: () => false, dodgeHelpsSave: () => false, tightHurtsSave: () => false, coverSave: () => 0, reactionBack: reacted => reacted, reactionSpent: () => false, extraAttacks: () => 0, blows: () => ({ n: 0, keys: [] }), handCost: () => ({ ok: false, use: 'none', why: 'Rules not known here' }) },
+  down: { fallen: down.fallen, fallWords: down.fallWords, getsUp: () => false, deathSave: x => x, hurtDown: x => x, blowAtZero: () => ({ n: 0, dead: false }), massive: () => false, stable: x => x, savesNow: () => false, tends: () => false, tallyWords: down.tallyWords, saveName: down.saveName, saveMark: down.saveMark, hurtWords: down.hurtWords },
   conditions: { LIST: [], clean: () => null, fromRider: () => ({}), onlyOne: () => false, holds: () => true, nextTurn: c => c, helpless: () => '', failsSave: () => false, speedLost: () => 0, standFt: () => 0, dyingEdges: () => ({ adv: [], dis: [] }), edges: () => ({ adv: [], dis: [] }) },
   distance: { feet: () => Infinity, alternates: () => false, squeeze: () => null, step: () => null },
   rest: { KINDS: [], barred: () => '', wakes: () => false, spendsDice: () => false, diceOpen: () => false, botSpends: () => false, diceOk: () => false, diceWords: () => '', ends: t => t },

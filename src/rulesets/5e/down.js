@@ -29,3 +29,7 @@ export const savesNow = x => !!x && x.st === 'dying';
 export const tends = total => total >= 10;
 /** '1 success, 2 failures'. */
 export const tallyWords = ({ s, f }) => `${s} success${s === 1 ? '' : 'es'}, ${f} failure${f === 1 ? '' : 's'}`;
+/** What the roll is called, what it comes to on the badge, and what a blow while down is told as. */
+export const saveName = 'death save';
+export const saveMark = ({ s, f }, n) => n >= 10 ? `${s} of 3` : `${f} of 3 failed`;
+export const hurtWords = ({ f }) => `${f} failed death save${f === 1 ? '' : 's'}`;
