@@ -34,6 +34,10 @@ Full auto, new party of four at level 1, 380 s at the fastest speed (~/playtests
 | hard 72 | 22eb5bfd | 10 | 12 | 4 | 0 | lost |
 | hard 76 | 22eb5bfd | 10 | 14 | 4 | 4 | alive, level 2-3 |
 | hard 78 | 22eb5bfd | 13 | 16 | 1 | 1 | alive, level 3 |
+| easy 71 | a4dbb659, dark caves | 17 | 19 | 0 | 0 | alive, level 3 |
+| medium 74 | a4dbb659, dark caves | 7 | 8 | 3 | 2 | alive, three left |
+| hard 76 | a4dbb659, dark caves | 8 | 9 | 3 | 0 | alive, one left |
+| hard 78 | a4dbb659, dark caves | 9 | 10 | 0 | 0 | alive, level 2 |
 | deadly 73 | 7aa19/1bf6 | 1 | | | | lost |
 | deadly 77 | 22eb5bfd | 2 | 5 | 4 | 0 | lost |
 | doomed 70 | 7aa19/1bf6 | 0 | | | | lost |
