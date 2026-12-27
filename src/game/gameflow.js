@@ -2,10 +2,14 @@
 // A new game has three steps: Who plays? (start.js), Party (the Party sheet), Scene (the Roll the scene sheet). That one is under way is kept in this tab, so a reload keeps the step.
 import { el } from './icons.js';
 import { partyScreen, picking, pickTitle, closePick } from './partyscreen.js';
-import { partyOf, fighting, isDM, others, remember, markDead, settle, resetTable, seatLast, sheetOf, living, tableRules, lastGame, ruleSets, rulesName, rulesTrial } from './roster.js';
+import { partyOf, fighting, isDM, others, remember, markDead, settle, resetTable, seatLast, seat, sheetOf, living, tableRules, lastGame, ruleSets, rulesName, rulesTrial } from './roster.js';
 import { sheet, sheetId, sheetDepth, openSheet, pushSheet, backSheet, homeSheets } from '../table/sheets.js';
 import { keepCharacter } from '../table/party.js';
-import { clearScene } from '../table/scenepane.js';
+import { clearScene, setRolls, beginScene } from '../table/scenepane.js';
+import { setTough } from '../table/tough.js';
+import { partyOver } from '../table/over.js';
+import { rng as mapDice } from './scenelook.js';
+import { host } from '../table/host.js';
 import { viewByMode } from '../map/layers.js';
 
 const NEW = 'md.play.newgame';
@@ -28,7 +32,7 @@ export function makeFlow({ packRef }) {
   function game() {
     const t = c.table(); if (!t.active) return null;
     const v = view(), g = v.ready ? v.game : null;
-    return { ready: !!g, place: (g && g.map && g.map.label) || '', title: (v.ready && v.title) || 'your table', dm: !!g && isDM(v), friends: g ? others(v).map(m => m.name) : [], setting: setting(),
+    return { ready: !!g, place: (g && g.map && g.map.label) || '', title: (v.ready && v.title) || 'your table', dm: !!g && isDM(v), friends: g ? others(v).map(m => m.name) : [], over: !!g && !!partyOver(g), setting: setting(),
       round: g && g.enc && g.enc.phase === 'combat' && !g.enc.defeat ? g.enc.round : 0, party: g ? partyOf(g).map(({ c: e }) => e.card.name) : [] };
   }
   /** The rules to choose from, and the last game's. */
@@ -48,7 +52,7 @@ export function makeFlow({ packRef }) {
     set(false); homeSheets(); await t.leave();
   }
   /** Step 1 is answered. `mode`: 'solo' | 'friends'; `ruleId`: the rule set of the new game. */
-  async function begin(mode, name, ruleId = rules().last) {
+  async function begin(mode, name, ruleId = rules().last, whole = false) {
     if (moving) return false; moving = true;
     try {
       const t = c.table(); closePick(); homeSheets();
@@ -68,6 +72,7 @@ export function makeFlow({ packRef }) {
       try { if (mode === 'friends') localStorage.removeItem('md.party.solo.' + t.meta.roomId); else localStorage.setItem('md.party.solo.' + t.meta.roomId, '1'); } catch {}
       if (mode === 'solo') viewByMode(t.meta.roomId); else try { localStorage.removeItem('md.table.eyes.' + t.meta.roomId); } catch {}   // MD-79
       if (!view().game.rules && t.submit('g/rules', { id: ruleId }) === false) return false;
+      if (whole) return true;   // MD-128: the party and the place come with it
       set(true); c.setStart(false);
       await until(() => c.drawer.querySelector('[data-home]'));
       if (again) seatLast(t);
@@ -76,6 +81,16 @@ export function makeFlow({ packRef }) {
       return true;
     } catch (e) { console.warn('new game', e); return false; }
     finally { moving = false; }
+  }
+  /** MD-128: what the card offered, for real: a new table for one, its four heroes, its danger, its place, and in. */
+  async function doom(offer) {
+    if (!await begin('solo', undefined, offer.rules, true)) return false;
+    try {
+      const t = c.table(), room = t.meta.roomId; setTough(offer.danger);
+      for (const made of offer.heroes) { const id = await host().randomCharacter({ system: offer.rules, made, temporary: { room, at: Date.now(), since: 0 } }); if (!seat(t, sheetOf(id), true)) return false; }
+      setRolls(t, offer.rolls); homeSheets(); c.setStart(false);   // the map is measured when it comes: not behind the start screen
+      if (beginScene(t, view().game, offer.rolls, mapDice(offer.rolls))) return true; c.setStart(true); return false;
+    } catch (e) { console.warn('doom', e); return false; }
   }
   /** Continue, and Continue's party button. */
   async function resume(party) {
@@ -139,5 +154,5 @@ export function makeFlow({ packRef }) {
     if (maps.length && !g.map) { const d = el('details', 'smaps'); d.open = mapsOpen; d.addEventListener('toggle', () => { mapsOpen = d.open; }); d.append(el('summary', '', 'Or choose a map yourself'), ...maps); foot.before(d); }
     return card;
   }
-  return { bind: pane => { c = pane; }, table: () => c.table(), game, rules, survivors, keep, end, begin, resume, newScene, editParty, toParty, watch, head, party, scene };
+  return { bind: pane => { c = pane; }, table: () => c.table(), game, rules, survivors, keep, end, begin, doom, resume, newScene, editParty, toParty, watch, head, party, scene };
 }

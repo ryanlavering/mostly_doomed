@@ -84,7 +84,7 @@ test('@quick only characters of the table\'s rule set can join, and the rules ar
 
 test('New game: who plays, the party, the scene; Back loses nothing; a reload keeps the step', async ({ app, page }) => {
   test.setTimeout(150000); await open(page);
-  await expect(startScreen(page).getByRole('button')).toHaveText([/New game/, /Join a game/, /Characters/, /Saved games/, 'How to play', 'The Book', 'About']);
+  await expect(startScreen(page).getByRole('button')).toHaveText([/Get doomed already!/, /New game/, /Join a game/, /Characters/, /Saved games/, 'How to play', 'The Book', 'About']);
   await look(page, 'start-first', '.startscreen');
   await startScreen(page).getByRole('button', { name: /New game/ }).click();
   await expect(over(page).locator('.gfhead')).toContainText('Who plays?'); await expect(over(page).getByLabel('Rules')).toHaveValue('5e');   // MD-127: two rule sets, 5e unless somebody asks

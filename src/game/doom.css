@@ -1,0 +1,30 @@
+/* MD-128: the card of "Get doomed already!" */
+body.tablepage .gfbody.doom{flex:1 0 auto;display:flex;flex-direction:column;gap:12px;padding:0 16px}
+body.tablepage .doom .dtop{position:relative;margin:0 -16px;flex:1 1 0;min-height:170px;background:#050608;overflow:hidden}
+body.tablepage .doom .dart,body.tablepage .doom .dart svg{position:absolute;inset:0}
+body.tablepage .doom .dtop::after{content:'';position:absolute;inset:auto 0 0;height:60%;background:linear-gradient(to bottom,#14161a00,var(--bg))}
+body.tablepage .doom .dtop h1{position:absolute;z-index:1;left:16px;right:16px;bottom:0;margin:0;color:var(--ink);letter-spacing:0;font-size:34px;line-height:1.1;text-shadow:0 2px 8px #000,0 0 3px #000;overflow-wrap:anywhere}
+body.tablepage .doom p{font-size:16px;line-height:1.35}
+body.tablepage .doom .ddanger b{display:inline-block;margin-right:4px;padding:1px 10px;border-radius:999px;background:#3f6b45;color:#fff}
+body.tablepage .doom .ddanger[data-danger=medium] b{background:#7a6420}
+body.tablepage .doom .ddanger[data-danger=hard] b{background:#96521c}
+body.tablepage .doom .ddanger[data-danger=deadly] b{background:#a5322b}
+body.tablepage .doom .ddanger[data-danger=doomed] b{background:#6d1f6a}
+body.tablepage .doom .dcrew{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+body.tablepage .doom .dhero{display:flex;align-items:center;gap:8px;min-width:0;padding:8px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+body.tablepage .doom .dhero .ic{flex:none;color:var(--gold)}
+body.tablepage .doom .dhero span{min-width:0}
+body.tablepage .doom .dhero b,body.tablepage .doom .dhero small{display:block;line-height:1.25;overflow-wrap:anywhere}
+body.tablepage .doom .dhero b{font-size:15px}
+body.tablepage .doom .dhero small,body.tablepage .doom .dnote{font-size:14px;color:var(--dim)}
+body.tablepage .doom .dfoot{position:sticky;bottom:0;display:grid;grid-template-columns:1fr 1fr 1.5fr;gap:8px;margin:0 -16px;padding:10px 16px calc(12px + env(safe-area-inset-bottom,0px));background:var(--bg)}
+body.tablepage .gflow .doom .dfoot button{min-height:52px;padding:6px 8px;gap:6px}
+body.tablepage .gflow .doom .dfoot button.gold{position:relative;overflow:hidden}
+body.tablepage .doom .dbar{position:absolute;left:0;top:0;bottom:0;background:#0000002e;transition:width .2s linear}
+body.tablepage .doom .dfoot button.gold b,body.tablepage .doom .dcount{position:relative}
+body.tablepage .doom .dcount{min-width:1.3em;font-variant-numeric:tabular-nums}
+body.tablepage .startmenu button.doombtn b{font-size:19px}
+@media (prefers-reduced-motion:reduce){body.tablepage .doom .dbar{transition:none}}
+body.tablepage .startmenu button.doombtn.second{justify-content:space-between;border-color:var(--gold)}
+body.tablepage .startmenu button.doombtn.second .lbl small{color:var(--dim)}
+@media (max-width:350px){body.tablepage .gfbody.doom{gap:8px}body.tablepage .doom .dtop{min-height:130px}body.tablepage .doom .dtop h1{font-size:28px}body.tablepage .doom p{font-size:15px}body.tablepage .doom .dhero{padding:6px 8px}body.tablepage .doom .dhero .ic{display:none}body.tablepage .doom .dhero b{font-size:14px}}

@@ -30,6 +30,9 @@ const state = { busy: false, note: '', rest: true };
 /** The dice of one throw, for the mat: 1d12+3d6+2d8. */
 export const throwNotation = () => { const n = {}; for (const [, d] of THROW) n[d] = (n[d] || 0) + 1; return Object.entries(n).sort((a, b) => b[0] - a[0]).map(([d, c]) => `${c}d${d}`).join('+'); };
 
+/** The scene of this table as it was rolled elsewhere (MD-128). */
+export const setRolls = (t, rolls) => keep(t, { ...load(t), ...rolls });
+
 export { sceneMap };
 /** Build it and go: the party (everyone at the table, on the map or not) enters. Returns false when there is nobody to play. */
 export function beginScene(t, g, rolls, rng = Math.random, rest = false, back = null) {   // back: openPlace()'s answer, a place they have been to

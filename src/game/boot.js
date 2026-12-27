@@ -45,7 +45,7 @@ if(!stale()){
   const panel=makePanel(), { chars }=createHost({ panel,
     listView:ctx=>{ panel.setTitle('My characters'); drawList({ ...ctx, sub:panel.setSub, again:()=>chars.go('list'), random:()=>Promise.resolve(window.__pd.randomCharacter()).then(()=>chars.go('list')) }); },
     sheetTop:(c,ctx)=>{ panel.setSub([c.species,c.class,c.level||1].filter(Boolean).join(' ')); return sheetHead(c,ctx); } });
-  { const l=document.createElement('link'); l.rel='stylesheet'; l.href=new URL('./flow.css',import.meta.url).href; document.head.append(l); }
+  for(const f of ['./flow.css','./doom.css']){ const l=document.createElement('link'); l.rel='stylesheet'; l.href=new URL(f,import.meta.url).href; document.head.append(l); }
   const { packRef }=makePacks({ ops:()=>chars.ops }), flow=makeFlow({ packRef });
   mountTablePage(document.getElementById('play'),{ title:GAME_NAME, scene, flow, start:makeStart({ name:GAME_NAME, characters:()=>panel.list(chars) }) });
   window.__ready=true;

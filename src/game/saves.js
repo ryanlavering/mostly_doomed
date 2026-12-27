@@ -67,7 +67,7 @@ async function aside(t) {
   await store(rec); const bag = bagOf(); bag.characters = without(bag.characters || [], room); bag.init = { rows: [], turn: 0, round: 1 }; host().save(); clear(localStorage, room); localStorage.removeItem(HERE); return rec;
 }
 const again = go => { try { sessionStorage.removeItem('md.play.newgame'); sessionStorage.removeItem('md.play.in'); if (go) sessionStorage.setItem('md.save.then', go); } catch {} location.reload(); return new Promise(() => {}); };
-/** Put the running game aside. `then` 'new': the next page goes on to New game. */
+/** Put the running game aside. `then` 'new': the next page goes on to New game; 'doom': to the game that was offered (MD-128). */
 export async function putAside(t, then = '') { try { await aside(t); } catch (e) { console.warn('save game', e); return again('failed'); } return again(then); }
 /** Load a record: the running game is put aside first. */
 export async function load(t, id) {

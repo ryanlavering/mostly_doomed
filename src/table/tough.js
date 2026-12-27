@@ -4,6 +4,8 @@ import { TOUGH } from '../map/scene.js';
 
 const KEY = 'md.table.tough', IDS = Object.keys(TOUGH), START = 'hard';
 export const toughMode = () => { try { const v = localStorage.getItem(KEY); return Object.hasOwn(TOUGH, v) ? v : START; } catch { return START; } };
+/** Set it (MD-128). */
+export const setTough = id => { if (Object.hasOwn(TOUGH, id)) try { localStorage.setItem(KEY, id); } catch {} };
 /** The part of the medium budget the monsters may use. */
 export const toughNow = () => TOUGH[toughMode()];
 /** One level easier, for a place the party has cleared before (owner, 2026-12-24); below Easy it is half of Easy. */

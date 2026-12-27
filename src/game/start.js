@@ -8,6 +8,7 @@ import { packBox } from './packbox.js';
 import { storyBox } from './storybox.js';
 import { connNote } from '../table/connsay.js';   // MD-23
 import { savedList } from './savedlist.js';   // MD-100
+import { doomCard, rollOffer, cleanOffer } from './doom.js';   // MD-128
 import { openGuide } from './guide.js';   // MD-124
 import { all as savedGames, asked, putAside } from './saves.js';
 
@@ -60,14 +61,14 @@ export function makeStart({ name, characters }) {
       body.append(form); nm.focus();
     }
     /* a game is stored: say what ends, and offer to keep the temporary heroes first */
-    function ending(joining, then) {
+    function ending(joining, then, next = joining ? 'join' : 'new') {
       const info = flow.game(); if (!info) return then();
       const what = info.place || info.title, body = screen(joining ? 'Join another game?' : 'Start a new game?', '');
       const p = el('p', '', info.dm ? `${what[0].toUpperCase() + what.slice(1)} is kept in Saved games, and you can go on with it later. Your characters are kept too.` : `This leaves ${what}. Your characters are kept.`); p.dataset.ends = '';
       body.append(p);
       if (info.dm && info.friends.length) body.append(el('p', 'preason', `At the table: ${info.friends.join(', ')}. The game waits for you while it is put aside.`));
       const stay = button('', 'Keep playing', () => { close(); flow.resume(false); });
-      const aside = info.dm ? button('gold', joining ? 'Save it and join' : 'Save it and start new', e => { e.target.disabled = true; e.target.textContent = 'Saving…'; putAside(flow.table(), joining ? 'join' : 'new'); }) : null;
+      const aside = info.dm ? button('gold', joining ? 'Save it and join' : 'Save it and start new', e => { e.target.disabled = true; e.target.textContent = 'Saving…'; putAside(flow.table(), next); }) : null;
       const go = button(info.dm ? '' : 'gold', !info.dm ? (joining ? 'Leave and join' : 'Leave and start new') : joining ? 'End it and join' : 'End it and start new', () => survivors(then));
       body.append(stay, ...(aside ? [aside] : []), go);
     }
@@ -91,6 +92,19 @@ export function makeStart({ name, characters }) {
       part('Your own monsters'); body.append(packBox());
       part('Your own stories'); body.append(storyBox());   // MD-63
     }
+    /* MD-128: one tap, a whole game on a card. A running game of one's own is saved when Play is pressed; one with friends, or somebody else's, is asked about first */
+    const OFFER = 'md.play.doom', lastRules = () => { const r = flow.rules(); return r.list.find(x => x.id === r.last); };
+    function doomed() {
+      const info = flow.game(); if (info && !info.setting && (!info.dm || info.friends.length)) return ending(false, doomed, 'doomed');
+      const rules = lastRules(), saves = !!info && info.dm && !info.setting && !info.over && info.party.length > 0, names = ((window.__pd.bag || {}).characters || []).map(c => c.name);
+      doomCard(screen('Get doomed already!', 'A whole game, rolled'), { roll: () => rollOffer({ rules: rules.id, avoid: names }), kept: saves ? info.place || info.title : '', rulesName: rules.id === flow.rules().list[0].id ? '' : `${rules.name}.`,
+        play: async offer => {
+          if (saves && flow.game()) { try { sessionStorage.setItem(OFFER, JSON.stringify(offer)); } catch { return false; } return putAside(flow.table(), 'doom'); }
+          return flow.doom(offer);
+        } });
+    }
+    /** After the running game was saved the page starts anew: the offer is played as it was. */
+    async function playOffer() { let o = null; try { o = cleanOffer(JSON.parse(sessionStorage.getItem(OFFER))); sessionStorage.removeItem(OFFER); } catch {} if (!o || !await flow.doom(o)) doomed(); }
     const newGame = () => { const info = flow.game(); if (info && !info.setting) ending(false, () => who()); else who(); };
     const join = () => { const go = async () => { close(); await flow.end(); api.join(); }; if (flow.game()) ending(true, go); else go(); };
 
@@ -98,7 +112,9 @@ export function makeStart({ name, characters }) {
     const count = n => { saved.querySelector('small').textContent = n ? `${n} game${n === 1 ? '' : 's'}` : 'None yet'; };
     savedGames().then(l => count(l.length));
     let then = asked();   // MD-100: what the page was asked before it started anew
-    menu.append(contbox, choice('New game', 'Choose who plays, the party and the place', 'plus', newGame), choice('Join a game', 'Paste or scan an invite', 'door', join),
+    const doom = button('doombtn gold cont', null, doomed); doom.dataset.start = 'Get doomed already!';
+    { const t = el('span', 'lbl'); t.append(el('b', '', 'Get doomed already!'), el('small', '', 'Heroes, place and danger: rolled')); doom.append(t); iconed(doom, 'die', 26); doom.append(doom.firstChild); }
+    menu.append(contbox, doom, choice('New game', 'Choose who plays, the party and the place', 'plus', newGame), choice('Join a game', 'Paste or scan an invite', 'door', join),
       choice('Characters', '', 'book', characters, 'wide'), saved);
     const about = button('creditlink', 'About', credits); about.dataset.start = 'About';
     const book = button('creditlink', 'The Book', () => window.__pd.openBook()); book.dataset.start = 'The Book';   // MD-123: monsters, spells and the rest, to look up
@@ -113,10 +129,10 @@ export function makeStart({ name, characters }) {
     function sync({ table, drawer, on }) {
       const home = drawer.querySelector('.home');
       if (home) { if (brand.parentNode !== home) home.append(brand); const map = table.view().game.map; put(brand.lastChild, (map && map.label) || ''); }
-      if (on && then && (then !== 'play' || table.view().ready)) { const what = then; then = ''; setTimeout(() => { if (what === 'new') who(); else if (what === 'join') api.join(); else if (what === 'play') flow.resume(false); else { const b = screen('That did not work', ''); b.append(el('p', '', what === 'full' ? 'This device has no room for that game now. It is still in Saved games. Delete a saved game or some characters, then try again.' : 'The game could not be put aside, so it is still here: Continue goes on with it.')); } }, 0); }
+      if (on && then && (then !== 'play' || table.view().ready)) { const what = then; then = ''; setTimeout(() => { if (what === 'new') who(); else if (what === 'doomed') doomed(); else if (what === 'doom') playOffer(); else if (what === 'join') api.join(); else if (what === 'play') flow.resume(false); else { const b = screen('That did not work', ''); b.append(el('p', '', what === 'full' ? 'This device has no room for that game now. It is still in Saved games. Delete a saved game or some characters, then try again.' : 'The game could not be put aside, so it is still here: Continue goes on with it.')); } }, 0); }
       if (!on) { close(); return; }
       /* what the table's own top line says, so nothing is told here that the table hides */
-      const info = flow.game(); contbox.hidden = !info;
+      const info = flow.game(); contbox.hidden = !info; for (const x of ['gold', 'cont']) doom.classList.toggle(x, !info); doom.classList.toggle('second', !!info);
       if (!info) return;
       const turn = drawer.querySelector('.hturn > b');
       put(cont.querySelector('b'), 'Continue: ' + (info.place || 'your table'));

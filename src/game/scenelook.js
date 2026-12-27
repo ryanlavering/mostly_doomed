@@ -12,7 +12,7 @@ import { fillParty, PARTY_SIZE } from '../table/party.js';
 
 export const rng = rolls => rolls.seed ? mulberry32(rolls.seed) : Math.random;
 let drawn = { key: '', html: '' };
-function picture(rolls) {
+export function picture(rolls) {
   const key = rolled(rolls) && rolls.seed ? JSON.stringify(rolls) : '';
   if (key !== drawn.key || !drawn.html) drawn = { key, html: mapPicture(key ? decode(sceneMap(rolls, rng(rolls)).enc) : null) };
   return drawn.html;
