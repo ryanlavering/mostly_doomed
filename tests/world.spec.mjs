@@ -1,6 +1,6 @@
 // MD-5: the places of a game as one world that makes sense.
 import { test, expect } from './helpers/app.mjs';
-import { emptyWorld, addPlace, past, beyond, walked, farSpot, landFor, waysOf, openWay, nodeAt, toUnknown, publicPlace, cleanPlace, stepFrom, floorOf, LANDS } from '../src/map/world.js';
+import { emptyWorld, addPlace, past, beyond, walked, farSpot, landFor, isSurface, belowNow, upChance, upward, waysOf, openWay, nodeAt, toUnknown, publicPlace, cleanPlace, stepFrom, floorOf, LANDS } from '../src/map/world.js';
 import { OPPOSITE, wayDir, arriveBy } from '../src/map/entries.js';
 import { generate, reach, LAYOUTS, PLACES } from '../src/map/gen.js';
 import { sampleExport, SAMPLES } from '../src/map/samples.js';
@@ -17,12 +17,26 @@ test('@quick the owner\'s rules: what may lie past a way', () => {
     const l = beyond({ place, land }, dir, z), says = `${place} (${land}) ${dir} to ${z}: ${l}`, none = (...x) => !l.some(p => x.includes(p));
     must(l.length > 0 && l.every(p => ALL.includes(p)), says);
     must(z === 0 || none(...OUT), says);   // the open sky is on the ground only
-    must(z <= 0 || l.every(p => p === 'upper-floor' || p === place && ['cave', 'mine'].includes(p)), says); must(z < 0 || none('sewer', 'crypt', 'cellar'), says);
+    must(z <= 0 || l.every(p => p === 'upper-floor' || p === 'ruined-keep' && ['cave', 'mine', 'ruined-keep'].includes(place)), says);   // MD-136: a keep on the hill over a mine must(z < 0 || none('sewer', 'crypt', 'cellar'), says);
     must(land === 'town' || ['sewer', 'cellar', 'tavern', 'warehouse', 'street-market'].includes(place) || none('sewer', 'cellar'), says);   // no sewer under a desert
     must(z !== 0 || !SIDES.includes(dir) || none('tavern', 'warehouse') || place === 'street-market', says);   // a tavern is reached from a street
   }
   expect(bad).toEqual([]);
-  expect(all('cave', 'desert', 'up', 0)).toEqual(new Set(['desert'])); expect(all('sewer', 'town', 'up', 0)).toEqual(new Set(['street-market']));
+  expect(all('cave', 'desert', 'up', 0)).toEqual(new Set(['desert', 'ruined-keep'])); expect(all('sewer', 'town', 'up', 0)).toEqual(new Set(['street-market']));
+});
+
+// MD-136 (owner, 2026-12-27): "I notice my parties ending up in endless mines."
+test('@quick after five encounters below, the party makes for the surface', () => {
+  for (const land of LANDS) for (const place of ['cave', 'mine']) for (const z of [0, 1, 2]) expect(beyond({ place, land }, 'up', z).every(isSurface), `${place} ${land} up to ${z}`).toBe(true);
+  expect(PLACES.filter(p => !isSurface(p)).sort()).toEqual(['cave', 'cellar', 'crypt', 'mine', 'sewer']);
+  expect([belowNow(undefined, 'mine', true), belowNow(3, 'cave', true), belowNow(3, 'cave', false), belowNow(7, 'tavern', true), belowNow(7, 'forest', false)]).toEqual([1, 4, 3, 0, 0]);
+  expect([upChance(0), upChance(4), upChance(5), upChance(9), upChance(30)]).toEqual([0, 0, 0.75, 1, 1]); expect(upChance(6)).toBeGreaterThan(upChance(5));
+  const node = (id, place, at, dirs, taken) => ({ id, place, land: 'forest', at, name: id, ways: dirs.map(dir => ({ x: 0, y: 0, name: dir, dir })), taken });
+  const w = { v: 1, n: 3, here: 'p3', nodes: { p1: node('p1', 'forest', [0, 0, 0], ['down'], ['down']), p2: node('p2', 'cave', [0, 0, -1], ['up', 'e'], ['up', 'e']), p3: node('p3', 'mine', [1, 0, -1], ['w', 's', 'down'], ['w']) } };
+  expect(upward(w, 'p3')).toEqual(['w']); expect(upward(w, 'p2')).toEqual(['up']); expect(upward(w, 'p1')).toBe(null);   // back the way they came, a few places
+  const shaft = { ...w, nodes: { ...w.nodes, p3: node('p3', 'mine', [1, 0, -1], ['w', 's', 'up'], ['w']) } }; expect(upward(shaft, 'p3')).toEqual(['up']); expect(upward(shaft, 'p3', n => n.ways.filter(x => x.dir !== 'up'))).toEqual(['w']);   // a shaft here, once it has been seen
+  const lost = { v: 1, n: 1, here: 'p3', nodes: { p3: node('p3', 'mine', [1, 0, -1], ['s', 'down'], []) } }; expect(upward(lost, 'p3')).toEqual(['s']);   // no way up known: at least not deeper
+  expect(upward({ ...lost, nodes: { p3: node('p3', 'mine', [1, 0, -1], ['down'], []) } }, 'p3')).toBe(null); expect(upward({ ...lost, nodes: { p3: node('p3', 'mine', [0, 0, 0], ['e', 'down'], []) } }, 'p3')).toEqual(['e']);   // out of the hillside
 });
 
 /** One journey: `steps` ways taken at random. Every new place gets up to four ways of its own, as maps with more ways will have. */

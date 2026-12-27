@@ -1,7 +1,7 @@
 ---
 id: MD-136
 title: 'Parties make for the surface after five encounters below'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-27T08:30:00Z'
 labels:
@@ -28,3 +28,7 @@ Design notes (not started):
 - Needs one definition of "surface" per kind of place, so that a tower and a town count as above and a cellar does not.
 - Nothing about it reaches players: which ways are up is already on the map, unseen ones stay hidden.
 <!-- SECTION:DESCRIPTION:END -->
+
+## Done (2026-12-27)
+
+`beyond()` no longer makes a mine out of the way up from a mine; `below` in the world's record counts the encounters; `upward()` leads the party out from five on, 3 in 4, always from nine. Rolled journeys: places more than five below in a row 40% → 6%, longest stay 26 → 10, all places below ground 70% → 44%. A game already running starts its count at 0. Tests: `tests/world.spec.mjs`, `tests/table-journey.spec.mjs` (MD-136). Docs: docs/design/world.md.

@@ -3,7 +3,7 @@
 import { host } from './host.js';
 import { settled } from './encounter.js';
 import { houseRule } from './allow.js';
-import { nearestPlace, LANDS, publicPlace, addPlace, emptyWorld, farSpot, landFor, nodeAt, openWay, past, stepFrom, toUnknown, walked, waysOf } from '../map/world.js';
+import { nearestPlace, belowNow, upChance, upward, LANDS, publicPlace, addPlace, emptyWorld, farSpot, landFor, nodeAt, openWay, past, stepFrom, toUnknown, walked, waysOf } from '../map/world.js';
 import { arriveBy, cleanEntries, DIR_WORDS, OPPOSITE, wayDir } from '../map/entries.js';
 import { decode } from '../map/grid.js';
 import { shortOf } from './lamppane.js';
@@ -35,7 +35,7 @@ export function importWorld(t, w) {
     nodes[id] = { id, place: n.place, land: n.land, at: [...n.at], name: String(n.name || '').slice(0, 40), ways: cleanEntries(n.ways).filter(e => DIRS.includes(e.dir)), taken: DIRS.filter(d => Array.isArray(n.taken) && n.taken.includes(d)), w: n.w | 0, h: n.h | 0 };
   }
   const recs = {}; for (const [id, r] of Object.entries(isObj(w.recs) ? w.recs : {}).slice(0, RECS)) if (nodes[id] && isObj(r) && isObj(r.local) && typeof r.local.enc === 'string' && decode(r.local.enc)) recs[id] = { local: r.local, rows: Array.isArray(r.rows) ? r.rows : [], bodies: Array.isArray(r.bodies) ? r.bodies : [], quiet: r.quiet === true, left: Number(r.left) || 0, longs: r.longs | 0 };
-  keep(t, { v: 1, key: w.key, n: w.n, here: nodes[w.here] ? w.here : null, nodes, recs, longs: w.longs | 0 });
+  keep(t, { v: 1, key: w.key, n: w.n, here: nodes[w.here] ? w.here : null, nodes, recs, longs: w.longs | 0, below: Math.max(0, w.below | 0) });
 }
 /** The party leaves by the side `dir` without walking there (the scene card): under the open sky a way is made on that edge when the map has none. */
 export function edgeWay(t, dir) { const l = loadLocal(t), list = l && openWay(l, l.entries, dir); if (list && list.length !== cleanEntries(l.entries).length) setEntries(t, list); }
@@ -74,11 +74,12 @@ export function errand(t, w = loadWorld(t), local = loadLocal(t)) {
 }
 /** They set out for the shop next door: one of the trips to it. */
 export function shopTrip(t, id) { const w = loadWorld(t); if (!w.key) return; w.trips = { ...w.trips, [id]: ((w.trips || {})[id] || 0) + 1 }; keep(t, w); }
-/** Which sides to leave by, best first: ways nobody has taken, else the first step back towards the nearest place that has one. null: this map is not one of the world's; []: everything has been walked. */
-export function wantedSides(t, shop = null) {   // shop: errand()'s answer (MD-108)
+/** Which sides to leave by, best first: ways nobody has taken, else the first step back towards the nearest place that has one. After five encounters below ground, mostly what leads up (MD-136). null: this map is not one of the world's; []: everything has been walked. */
+export function wantedSides(t, shop = null, rng = Math.random) {   // shop: errand()'s answer (MD-108)
   const w = loadWorld(t), local = loadLocal(t), n = hereIn(w, local); if (!n) return null;
   if (shop) return [shop.path[0]];
-  const known = x => knownWays(x, unseenOf(w, x.id, local, n.id)), path = toUnknown(w, n.id, known); if (!path) return [];
+  const known = x => knownWays(x, unseenOf(w, x.id, local, n.id)), up = upChance(w.below | 0), rise = up && rng() < up && upward(w, n.id, known); if (rise) return rise;
+  const path = toUnknown(w, n.id, known); if (!path) return [];
   return path.length ? [path[0]] : known(n).map(x => x.dir).filter(d => !n.taken.includes(d) && !past(w, n.id, d).node);
 }
 /** The ways out the party knows of here, for the question which way to go: [{dir, to: the kind of place, when they have been that way}]. */
@@ -121,7 +122,7 @@ export function markEdge(t, spot, dir) {
 }
 /** A new place: `rec` = its map as built, `via` = nextBy()'s answer when a way led here. Without one, or when the spot has been taken since, it lies apart from the rest. */
 export function joinPlace(t, rec, place, via = null) {
-  const m = decode(rec.enc); if (!m) return ''; let w = loadWorld(t), id; const { recs, ...bare } = w, from = via && bare.nodes[via.from], z = from ? stepFrom(from.at, via.dir)[2] : 0;
+  const m = decode(rec.enc); if (!m) return ''; let w = loadWorld(t), id; w.below = belowNow(w.below, place, true); const { recs, ...bare } = w, from = via && bare.nodes[via.from], z = from ? stepFrom(from.at, via.dir)[2] : 0;
   const end = z >= TOP ? 'up' : z <= BOTTOM ? 'down' : ''; if (end && via.dir !== OPPOSITE[end]) rec.entries = cleanEntries(rec.entries).filter(e => wayDir(m, e) !== end);   // a mine does not climb for ever
   if (from && via.again && bare.nodes[via.again]) { id = via.again; w = { ...bare, nodes: { ...bare.nodes, [id]: { ...bare.nodes[id], ways: waysOf(m, rec.entries), w: m.w, h: m.h, name: rec.name } } }; }
   else {
@@ -134,6 +135,6 @@ export function joinPlace(t, rec, place, via = null) {
 /** Back to a place the party knows: {rec, rows, bodies, quiet} with the way they come by first (made now when the two maps only met by growing together), or null when it cannot be entered. */
 export function openPlace(t, via, resting = false) {
   const { recs, ...w } = loadWorld(t), id = via.node.id, r = recs[id], m = r && decode(r.local.enc), back = OPPOSITE[via.dir], ways = m && openWay(m, r.local.entries, back), list = ways && arriveBy(m, ways, back); if (!list) return null;
-  const refill = movedIn(r, w.longs, resting, houseRule(t.view().game, 'refill')); r.local.entries = list; const next = { ...w, nodes: { ...w.nodes, [id]: { ...w.nodes[id], ways: waysOf(m, list) } } };
+  const refill = movedIn(r, w.longs, resting, houseRule(t.view().game, 'refill')); r.local.entries = list; const next = { ...w, below: belowNow(w.below, via.node.place, refill), nodes: { ...w.nodes, [id]: { ...w.nodes[id], ways: waysOf(m, list) } } };
   keep(t, { ...walked(next, via.from, via.dir, id), recs }); return { rec: r.local, rows: r.rows || [], bodies: r.bodies || [], quiet: !!r.quiet && !refill, refill, place: via.node.place };
 }

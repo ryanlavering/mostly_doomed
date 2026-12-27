@@ -80,10 +80,24 @@ test('ten places on: every step fits, only what the party has seen of the world 
   test.setTimeout(150000); await table(app, page); await go(page, { place: 'street-market' }); const bad = [];
   for (let i = 0; i < 9; i++) { const w = await world(page), n = w.nodes[w.here], dir = await page.evaluate(async () => { const s = await (await import('/src/table/journey.js')).wantedSides(window.__pdTable); return s && s[0]; }); if (!dir) { bad.push(`step ${i}: no side from ${n.place}`); break; }
     await go(page, { dir }); const w2 = await world(page), m = w2.nodes[w2.here]; if (m.at.join() !== stepFrom(n.at, dir).join()) bad.push(`step ${i}: ${n.place} ${dir} led to ${m.at}`); if (!w.nodes[m.id] && !beyond(n, dir, m.at[2]).includes(m.place)) bad.push(`step ${i}: ${n.place} ${dir} to ${m.place}`); }
-  expect(bad).toEqual([]); const sent = await page.evaluate(() => JSON.stringify([...window.__pdTable.ops.values()].map(o => o.d))); expect(sent).not.toMatch(/"recs"|"nodes"|"land"|"staged"|"unrevealed"|"secret"/);
+  expect(bad).toEqual([]); const sent = await page.evaluate(() => JSON.stringify([...window.__pdTable.ops.values()].map(o => o.d))); expect(sent).not.toMatch(/"recs"|"nodes"|"below"|"land"|"staged"|"unrevealed"|"secret"/);
   const told = JSON.parse(sent).filter(d => d && d.place && d.place.enc).map(d => d.place); expect(told.length).toBeGreaterThan(9); for (const p of told) { const m = decode(p.enc); for (const e of p.ways) if (!e.taken) { expect(e.name).toBe(''); expect(['u', 's'], `${p.name}: a way nobody has seen`).not.toContain(m.cells[e.y * m.w + e.x]); } }
  
   const size = await page.evaluate(() => localStorage.getItem('md.table.world.' + window.__pdTable.meta.roomId).length); console.log('world of ten places:', size, 'characters'); expect(size).toBeLessThan(150000);
+});
+test('MD-136: the world counts the encounters below ground, and after five the sides that lead up come first', async ({ app, page }) => {
+  await table(app, page); await go(page, { place: 'mine' }); expect((await world(page)).below).toBe(1);
+  const r = await page.evaluate(async () => { const J = await import('/src/table/journey.js'), { makeMap, encode } = await import('/src/map/grid.js'), t = window.__pdTable, key = 'md.table.world.' + t.meta.roomId, was = localStorage.getItem(key), out = {};
+    // the mine they are in: its first way led here from the open, the others go down
+    const w = JSON.parse(was), n = w.nodes[w.here], rec = place => ({ enc: encode(makeMap(10, 10)), name: place, entries: [{ x: 1, y: 1, name: 'In', dir: 'w' }] });
+    const M = await import('/src/map/mappane.js'), l = M.loadLocal(t), spot = l.entries[0]; M.setEntries(t, [{ x: spot.x, y: spot.y, name: 'Shaft', dir: 'up' }, { x: spot.x + 1, y: spot.y, name: 'Ladder', dir: 'down' }]); n.ways = [{ x: spot.x, y: spot.y, name: 'Shaft', dir: 'up' }, { x: spot.x + 1, y: spot.y, name: 'Ladder', dir: 'down' }];
+    const raw = JSON.parse(M.rawLocal(t)); out.hidden = (raw.unrevealed || []).length; const sides = (below, roll) => { localStorage.setItem(key, JSON.stringify({ ...w, below })); return J.wantedSides(t, null, () => roll); };
+    const up = { ...n, id: 'p2', place: 'forest', at: [n.at[0], n.at[1], n.at[2] + 1], ways: [{ x: 1, y: 1, name: 'Hole', dir: 'down' }], taken: ['down'] }; w.nodes.p2 = up; w.n = 2;
+    n.taken = ['up', 'down']; const deep = { ...n, id: 'p3', at: [n.at[0], n.at[1], n.at[2] - 1], ways: [], taken: ['up'] }; w.nodes.p3 = deep; w.n = 3;
+    out.up = sides(5, 0); out.unlucky = sides(5, 0.99); out.sure = sides(9, 0.99); out.early = sides(4, 0); out.shop = J.wantedSides(t, { path: ['down'] }, () => 0);
+    localStorage.setItem(key, JSON.stringify({ ...w, below: 4 })); const id = J.joinPlace(t, rec('cave'), 'cave', { from: 'p3', dir: 'e' }); out.five = J.loadWorld(t).below; J.joinPlace(t, rec('ruined-keep'), 'ruined-keep', { from: id, dir: 'e' }); out.out = J.loadWorld(t).below;
+    localStorage.setItem(key, JSON.stringify({ ...w, below: 7 })); const copy = J.exportWorld(t); localStorage.removeItem(key); J.importWorld(t, copy); out.handed = J.loadWorld(t).below; localStorage.setItem(key, was); return out; });
+  expect(r).toMatchObject({ up: ['up'], sure: ['up'], shop: ['down'], five: 5, out: 0, handed: 7 }); expect(r.unlucky).toEqual(r.early);
 });
 test('Full auto rests between two places without a card; a mine does not climb for ever', async ({ app, page }) => {
   await table(app, page); await page.evaluate(() => { for (const c of Object.values(window.__pdTable.view().game.cards)) window.__pdTable.submit('g/autoplay', { cid: c.card.cid, on: true }); }); await go(page, { place: 'tavern' });

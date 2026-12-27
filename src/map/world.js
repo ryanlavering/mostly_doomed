@@ -16,27 +16,28 @@ export const floorOf = place => DEEP.includes(place) ? -1 : place === 'upper-flo
 
 /** The places that make sense past a way: `from` = {place, land}, `dir`, `z` = the floor it leads to. Never empty; one that is named twice is twice as likely. */
 export function beyond({ place, land }, dir, z) {
-  if ((place === 'cave' || place === 'mine') && (z > 0 || z === 0 && dir === 'down')) return [place];   // higher up in the same hill, and down again
-  const town = land === 'town', open = [surface(land), surface(land), ...NEAR[land].map(surface)];
+  const town = land === 'town', open = [surface(land), surface(land), ...NEAR[land].map(surface)], hollow = place === 'cave' || place === 'mine', top = town ? ['street-market'] : [surface(land), 'ruined-keep'];
+  if (hollow && z > 0) return ['ruined-keep'];   // MD-136: up out of a mine in a hillside is the keep on the hill, not one more mine
+  if (hollow && z === 0 && dir === 'down') return [place];
   if (dir === 'up') {
     if (z > 0) return ['upper-floor'];
-    if (z < 0) return place === 'sewer' ? ['sewer', 'cellar'] : place === 'cellar' ? ['cellar'] : ['cave', 'mine', 'crypt'];
-    return place === 'cellar' ? BUILDING : town ? ['street-market'] : place === 'crypt' ? [surface(land), 'ruined-keep'] : [surface(land)];
+    if (z < 0) return place === 'sewer' ? ['sewer', 'cellar'] : place === 'cellar' ? ['cellar'] : town ? ['cellar', 'cellar', 'crypt', 'cave'] : ['crypt', 'cave'];
+    return place === 'cellar' ? BUILDING : top;
   }
   if (dir === 'down') {
     if (z > 0) return ['upper-floor'];
-    if (z === 0) return town ? BUILDING : ['ruined-keep'];
+    if (z === 0) return place === 'ruined-keep' ? ['ruined-keep', 'cave'] : town ? BUILDING : ['ruined-keep'];
     if (BUILDING.includes(place)) return ['cellar', 'cellar', 'sewer', 'crypt'];
     if (place === 'street-market') return ['sewer'];
     if (place === 'sewer' || place === 'cellar') return ['sewer', 'crypt'];
     return place === 'ruined-keep' ? ['crypt', 'crypt', 'cave'] : ['cave', 'crypt', 'mine'];
   }
-  if (z > 0) return ['upper-floor'];
+  if (z > 0) return place === 'ruined-keep' ? ['ruined-keep', 'upper-floor'] : ['upper-floor'];   // the castle on the hill goes on
   if (z < 0) return place === 'sewer' ? ['sewer', 'sewer', 'crypt', 'cave'] : place === 'cellar' ? ['cellar', 'sewer', 'crypt'] : place === 'crypt' ? ['crypt', 'cave'] : ['cave', 'mine', 'crypt'];
   if (BUILDING.includes(place)) return ['street-market'];
   if (place === 'street-market') return ['street-market', 'street-market', 'tavern', 'tavern', 'warehouse', 'warehouse', ...NEAR.town.map(surface)];
-  if (place === 'cave' || place === 'mine') return [place, ...open];
-  return place === 'ruined-keep' ? open : [...open, 'ruined-keep', 'cave', 'mine'];
+  if (hollow || place === 'ruined-keep') return hollow ? [...open, 'ruined-keep'] : open;
+  return [...open, 'ruined-keep', 'ruined-keep', NEAR[land].includes('town') ? 'street-market' : surface(land), 'cave', 'mine'];
 }
 /** The land around a new place reached from `from`: its own when it has one, else that of the way there. */
 export const landFor = (place, from) => place === 'street-market' || LANDS.includes(place) ? LAND_OF[place] : from ? from.land : LAND_OF[place] || 'forest';
@@ -79,6 +80,24 @@ export function nearestPlace(w, id, is) {
   while (todo.length) { const [at, path] = todo.shift(); if (is(at)) return { id: at, path }; for (const d of w.nodes[at].taken) { const to = past(w, at, d).node; if (to && !seen.has(to.id)) { seen.add(to.id); todo.push([to.id, [...path, d]]); } } }
   return null;
 }
+
+/* MD-136 (owner, 2026-12-27): "bias toward going up if they haven't been to the surface in 5 or more encounters (retracing cleared rooms that do not have new monsters does not count)". */
+const UNDER = ['cave', 'mine', 'crypt', 'sewer', 'cellar'], BACK = 12;
+export const LONG_BELOW = 5;
+/** Open country, a street, a house and every floor of it, a keep and its tower. Not a cave or a mine, even one entered on level ground. */
+export const isSurface = place => !UNDER.includes(place);
+/** Encounters since the party was last on the surface. `fresh`: a new place, or new monsters in an old one. */
+export const belowNow = (n, place, fresh) => isSurface(place) ? 0 : (n | 0) + (fresh ? 1 : 0);
+/** How likely the party makes for the surface: 3 in 4 after five, always after nine. */
+export const upChance = n => n < LONG_BELOW ? 0 : Math.min(1, 0.75 + (n - LONG_BELOW) / 16);
+/** The sides that lead towards the surface: a way up nobody has taken (or out of a hillside), else the first step to the nearest place that has one or is on the surface, a few places back at most; else any new way here that does not go down. null: no such way is known. */
+export function upward(w, id, known = n => n.ways) {
+  const here = w.nodes[id]; if (!here || isSurface(here.place)) return null;
+  const free = n => known(n).map(x => x.dir).filter(d => !n.taken.includes(d)), out = n => free(n).filter(d => d === 'up' || d !== 'down' && n.at[2] >= 0 && !isUnder(past(w, n.id, d).node));
+  const near = nearestPlace(w, id, x => isSurface(w.nodes[x].place) || out(w.nodes[x]).length > 0); if (near && near.path.length <= BACK) return near.path.length ? [near.path[0]] : out(here);
+  const level = free(here).filter(d => d !== 'down' && !past(w, id, d).node); return level.length ? level : null;
+}
+const isUnder = n => !!n && !isSurface(n.place);
 
 /* ---- the map's own side ---- */
 const NEW_WAY = { n: 'North passage', s: 'South passage', e: 'East passage', w: 'West passage', up: 'Stairs up', down: 'Stairs down' };

@@ -34,6 +34,16 @@ Coming back does not populate the place, gives no rest unless somebody is spent,
 - **Big moments**: the question names the ways: "North road: unknown", "Stairs down: Crypt (you were there)", and Keep exploring.
 - **The scene card**: a row "Way on" with the known ways and "A journey, anywhere". The place roll picks among `beyond()`; a place picked by hand is always allowed. A way to a known place shows that place, and Begin goes there.
 
+## Not for ever underground (MD-136)
+
+Owner, 2026-12-27: "I notice my parties ending up in endless mines. I want more surface, town and tower battles. (…) bias toward going up if they haven't been to the surface in 5 or more encounters (retracing cleared rooms that do not have new monsters does not count)."
+
+- **The surface** (`isSurface()`): open country, streets, houses and their upper floors, keeps and towers. Below: cave, mine, crypt, sewer, cellar, also a mine entered on level ground.
+- `below` in the world's record counts new places below, and old ones where new monsters moved in. The surface sets it to 0. It stays on the DM's device.
+- From 5 on, 3 times in 4 (always from 9 on), `upward()` picks the side: a known way up here, else back to the nearest place that has one or is on the surface, else a new way that does not go down. Orders, flight, the story and a shop errand come first; it goes only where nobody chose.
+- `beyond()`: up out of a cave or mine on the ground is a keep on the hill (floor 1), no longer one more mine; the keep goes on along the hill and has towers. Up from the deep is a crypt, a cave or a cellar. Keeps are more frequent in open country.
+- Measured with 400 rolled journeys of 25 new places: share of places more than five below in a row 40% before, 6% now; longest stay 26 before, 10 now; all places below ground 70% before, 44% now.
+
 ## The world map
 
 Opens from a button on the map and from the menu, for everybody. Floors as tabs (Ground, Above, Below) only when there is more than one. Each place is a small picture of its map as far as seen, with its name; a line for each way taken; a stub with "?" for one seen and not taken; the party's place is marked. Drag and pinch; a tap on a place shows it large. "Here" brings the party's place back into view. 44 px targets, 320 px wide without a sideways scroll.
