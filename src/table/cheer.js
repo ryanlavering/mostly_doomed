@@ -36,7 +36,7 @@ export function cheer(t, g, map, $) {
 /** Is this one being cheered now? */
 export const cheered = cid => Date.now() < st.until && st.list.some(x => x.cid === cid);
 export const CHEER_CSS = `
-#tabledrawer .cheer{position:absolute;z-index:3;left:50%;top:18%;transform:translateX(-50%);max-width:calc(100% - 24px);box-sizing:border-box;padding:12px 20px;border-radius:14px;border:2px solid #ffd166;background:#2b2210f2;color:#ffe9b0;text-align:center;pointer-events:none;box-shadow:0 0 28px #ffd16688;animation:cheer 3.6s ease-out forwards}
+#tabledrawer .cheer{position:absolute;z-index:3;left:50%;top:18%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 24px);box-sizing:border-box;padding:12px 20px;border-radius:14px;border:2px solid #ffd166;background:#2b2210f2;color:#ffe9b0;text-align:center;pointer-events:none;box-shadow:0 0 28px #ffd16688;animation:cheer 3.6s ease-out forwards}
 #tabledrawer .cheer b{display:block;font-size:24px;line-height:30px;color:#ffd166}#tabledrawer .cheer span{display:block;font-size:16px;line-height:21px}
 #tabledrawer .home .mem.cheered{border:2px solid #ffd166;padding:1px 4px;box-shadow:0 0 12px #ffd166}
 @keyframes cheer{0%{opacity:0;transform:translateX(-50%) scale(.5)}8%{opacity:1;transform:translateX(-50%) scale(1.12)}14%,85%{opacity:1;transform:translateX(-50%) scale(1)}100%{opacity:0;transform:translateX(-50%) translateY(-20px)}}
