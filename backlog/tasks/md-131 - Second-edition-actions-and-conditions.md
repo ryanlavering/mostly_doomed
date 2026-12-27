@@ -1,7 +1,7 @@
 ---
 id: MD-131
 title: 'Second edition: shields, Step, Reactive Strike, conditions with values'
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-26T23:30:00Z'
 labels:
