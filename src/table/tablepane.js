@@ -1,7 +1,7 @@
 /* v5.1 Table drawer (docs/design/v5.1-table.md): mounts the game_table library with the pretty-dice game, draws the party, the tracker strip, the roll feed and the DM's request inbox,
    and bridges the local bag to the table by polling (no edits in the sheet/tracker code). Loaded lazily from the Party button; hosted pages only. */
 import { folds } from './folds.js';
-import { undoPoint, tickUndo, undoWhisper, undoQuestion } from './undo.js';
+import { undoPoint, tickUndo, undoWhisper, undoQuestion, undoPending } from './undo.js';
 import { handsUp, HELD_OPS, PAUSED } from './pause.js';
 import { bringBack } from './hppane.js';
 import { mountTable } from '../../lib/game_table/src/ui.js';
@@ -23,7 +23,7 @@ import { renderOver, tickOver, OVER_CSS } from './over.js';
 import { seenShare } from './sweep.js';
 import { waitK } from '../map/walk.js';
 import { tickLamps, packTorches } from './lamppane.js';
-import { renderEnc, encRules, renderFx, renderDoors, rollInitiative, tickEntry, tickTracker, autopilotOn, nextMapRow, arriving } from './encpane.js';
+import { renderEnc, encRules, renderFx, takeHits, renderDoors, rollInitiative, tickEntry, tickTracker, autopilotOn, nextMapRow, arriving } from './encpane.js';
 import { renderXp, tickFx, tickAward, tickLevels } from './xppane.js';
 import { tickLoot } from './loot.js';
 import { tickBodies } from './bodies.js';
@@ -58,6 +58,10 @@ import { leftFor, backHere, foldModals } from './fold.js';
 import { tickAllow, asksDM, changedLog, deniedWhy } from './allowpane.js';
 import { packSheets, takeSheets, sendHome } from './handover.js';
 import { tickGuests, guestWhisper, guestCards, dropVisits } from './guestpane.js';   // MD-129
+import { tickGuestClock } from './guestclock.js';
+import { tickDoor, doorCard, doorOn } from './door.js';
+import { tickAwake } from './awake.js';
+import { tickCalls } from './orderspane.js';
 import { tickStandIn, standInCards, standBack, comeHome, watchStandIn } from './standinpane.js';   // MD-18
 import { registerGuard } from './hands.js';
 import { initials, lettersFor } from './initials.js';
@@ -96,7 +100,7 @@ const CSS = `
 #tabledrawer .askrow{display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center;margin-bottom:4px}#tabledrawer .askrow>span{flex:1 1 100%}#tabledrawer .askrow input{flex:1 1 8em;min-width:0}#tabledrawer .askrow b{font-variant-numeric:tabular-nums}#tabledrawer .allowset .row select{flex:1 1 9em;width:auto;min-width:0}#tabledrawer .allowrow{display:grid;grid-template-columns:1fr 1fr;gap:2px 8px;margin:6px 0}#tabledrawer .allowrow b{grid-column:1/-1}#tabledrawer .allowrow select{width:100%;min-width:0}
 #tabledrawer .nowhand{align-items:center}#tabledrawer .nowhand span{flex:1}
 #tabledrawer .tdhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
-#tabledrawer .lanbox{margin:0 0 8px;font-size:12px;color:var(--gt-mut)}#tabledrawer .lanbox input{display:block;width:100%;box-sizing:border-box;min-height:44px;margin-top:4px;font-size:16px}
+#tabledrawer .lanbox{margin:0 0 8px;font-size:14px;color:var(--gt-mut)}#tabledrawer .lanbox input{display:block;width:100%;box-sizing:border-box;min-height:44px;margin-top:4px;font-size:16px}
 #tabledrawer .tdhead b{font-size:14px;letter-spacing:.05em;text-transform:uppercase;color:var(--gt-mut)}
 #tabledrawer .gt{display:grid;gap:10px}#tabledrawer .gt>*{min-width:0}   /* a grid item's minimum is its widest unbreakable text: the strip's one-line text must not widen the drawer */
 #tabledrawer .tok{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;font:700 12px/1 system-ui;color:#fff;text-shadow:0 1px 2px #0008;flex:none}
@@ -231,7 +235,7 @@ function renderGame({ table: t, view, $ }) {
       $('div', { class: 'nm' }, $('div', {}, withIcon($, c.card.cls, isGone(g, 'c:' + c.card.cid), sheetName($, c.card.cid, (c.card.name || nameOf(u)) + deadTag(g, 'c:' + c.card.cid)))), $('div', { class: 'st' }, `${c.card.cls ? c.card.species + ' ' + c.card.cls + ' ' + c.card.level + ' · ' : ''}played by ${playedBy(u, c)}${c.away ? ' (away)' : ''}${(((pd() || {}).bag || {}).characters || []).some(x => x.id === c.card.cid && x.temporary) ? ' · temporary' : ''}`),
         c.card.conds && c.card.conds.length ? $('div', { class: 'st' }, c.card.conds.join(', ')) : null,
         $('div', { class: 'st' }, `${c.card.hp ? 'HP ' + c.card.hp.cur + '/' + c.card.hp.max : ''}${c.card.ac != null ? ' · AC ' + c.card.ac : ''}${c.card.pp != null ? ' · PP ' + c.card.pp : ''}`)),
-      (isDM || isMine(g, me, c)) && !c.away ? $('label', { class: 'st', title: 'A bot plays this character (AFK)' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': `Bot plays ${c.card.name || 'this character'}`, onchange: ev => t.submit('g/autoplay', { cid: c.card.cid, on: ev.target.checked }) }, c.bot ? { checked: '' } : {})), ' bot') : null,
+      (isDM || isMine(g, me, c)) && !c.away && !(isDM && c.guest) ? $('label', { class: 'st', title: 'A bot plays this character (AFK)' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': `Bot plays ${c.card.name || 'this character'}`, onchange: ev => t.submit('g/autoplay', { cid: c.card.cid, on: ev.target.checked }) }, c.bot ? { checked: '' } : {})), ' bot') : null,
       isDM && c.seat ? $('button', { class: 'small', 'aria-label': `Remove ${c.card.name || 'this character'} from the party`, onclick: () => t.submit('g/unseat', { id: u }) }, 'Remove') : null)) : $('p', { class: 'muted' }, 'Nobody yet. Add someone from your bag below.'),
     (() => { const mine = handEntry(g, me); if (!mine) return null; const which = mine.of ? { cid: mine.card.cid } : {};
       const f = $('input', { type: 'file', accept: 'image/*', hidden: '', 'aria-label': 'Token picture', onchange: async () => { const u = f.files[0] && await tokenImage(f.files[0]).catch(() => null); if (u) t.submit('g/token', { ...which, token: { ...(mine.token || {}), kind: (mine.token && mine.token.kind) || 'disc', img: u } }); else if (f.files[0]) alert('That picture could not be made small enough.'); } });
@@ -301,7 +305,7 @@ function renderGame({ table: t, view, $ }) {
   }
   if (isDM) {
     if (g.reqs.length) B.later.push($('div', { class: 'card', 'data-pending': '', 'data-split': '' }, $('h2', {}, 'Requests'), ...g.reqs.map(r => $('div', { class: 'prow', 'data-qk': 'req:' + r.id, 'data-nonstop': '' }, $('div', { class: 'nm' }, $('div', { class: 'qline' }, r.text), $('div', { class: 'st' }, nameOf(r.a))), $('button', { class: 'small', onclick: () => t.submit('g/reqdone', { id: r.id }) }, 'Done')))));
-  } else {
+  } else if (!g.own) {   // MD-129: at a table that runs itself nobody reads this
     const inp = $('input', { type: 'text', 'data-keep': 'askdm', placeholder: 'Ask the DM… (e.g. I deal 5 to Goblin 2)', maxlength: 120 });
     B.ask.push($('div', { class: 'card' }, inp, $('div', { class: 'row' }, $('button', { onclick: () => { const text = inp.value.trim(); inp.value = ''; if (text) t.submit('g/req', { text }); } }, 'Send to DM'))));
   }
@@ -327,6 +331,7 @@ function renderGame({ table: t, view, $ }) {
       parts.next = $('div', { class: 'card', 'data-wrapnext': '' }, $('h2', {}, 'Move on'), ...(B.next && B.roll.length ? [$('button', { class: 'primary', onclick: () => pushSheet('roll') }, 'Next adventure')] : nextMapRow({ t, g, $ }))); }
     B.wrap = renderWrap({ g, me, isDM, $, parts });
   }
+  if (isDM && isSolo(t, view)) B.device.push(doorCard({ t, $, lan: isLocalHost(location.hostname) && !savedLan() }));   // MD-129
   B.device.push(...(drawer.lanbox ? [drawer.lanbox] : []), ...(page ? [] : [$('div', { class: 'row' }, $('button', { class: 'small', 'aria-label': 'Close the table', title: 'Back to the dice; the table goes on', onclick: () => toggleTable(false) }, 'Close the table panel'))]));
   if (page && page.flow) {   // the game page has one party screen (docs/design/first-settling.md); the tracker strip goes with the turn order
     B.idle.push(...B.tracker); B.tracker = [];
@@ -385,6 +390,7 @@ const isDMnow = () => { const v = table.view(); return v.me === (v.game.dm || v.
 function tick() {
   if (!table || !table.active) { dropMat(); dropVisits(); return; }   // MD-16: the table left: the mat goes with it
   syncRoom(table);
+  { const v = table.view(); if (v.ready) { const own = v.me === (v.game.dm || v.host) && soloNow(); tickDoor(table, own); tickAwake(own && doorOn(table)); } }   // MD-129: the door stays open behind the start screen too
   if (page && drawer.atStart && soloNow()) return;   // PD-476: the start screen is up: a Just me game waits
   { const pb = document.getElementById('partybtn'), want = table.active ? (table.view().ready && isDMnow() && handsUp(table.view().game).length ? 'Table ✋' : table.view().ready && isDMnow() && asksDM(table.view()) ? 'Table !' : 'Table') : 'Start game'; if (pb && pb.textContent !== want) pb.textContent = want; }   // once a game exists the button is the way back to it (run-4 R4-4)
   const v = table.view(); if (!v.ready || !pd() || !pd().bag) return;
@@ -394,6 +400,7 @@ function tick() {
   if (v.iAmHost && !g.dm) { table.submit('g/dm', { to: me }); return; }   // the creator becomes the DM (JC-8)
   const stand = tickStandIn(table, v, monstersInUse); if (stand === 'busy') return;   // MD-18: before anything this device would publish as DM
   tickGuests(table, table.view(), soloNow());   // MD-129
+  if (dm !== me) takeHits(table, table.view().game, me, pd());
   const cid = LS('md.table.cid'), ch = cid && (bag.characters || []).find(c => c.id === cid);
   if (ch && !guestEntry(table.view().game, me)) {
     const mine = firstOf(g, me), busy = Object.entries(g.cards).some(([u, c]) => u !== me && !c.away && c.card.cid === cid);
@@ -416,6 +423,7 @@ function tick() {
     if (prev && ak !== prev && LS('md.table.passafter') === '1' && inHand(g, me, prev) && !several(g, me, dm === me)) showCover(`Pass the device${ak ? ': ' + (ak[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === ak.slice(2)) || {}).card || {}).name || '' : ak.slice(2)) + ' is up' : ''}`); }
   tickPhone(table, table.view().game, me, dm === me);   // MD-19: whose view this is, before anything acts for them
   tickDecide(table, g, dm === me && soloNow());   // PD-466: before anything that goes by itself
+  if (dm === me) tickGuestClock(table, table.view(), { hold: !!table.view().game.halt || waits(table) || undoPending() });   // MD-129: nobody waits long for a guest
   tickChain(table, g, dm === me);   // MD-35: before anything that goes by itself
   tickAllow(table, table.view().game, me, dm === me);   // PD-425
   tickUndo(table, g, me);   // PD-464
@@ -426,6 +434,7 @@ function tick() {
   tickBoons(table, table.view().game, me, dm === me, pd());   // MD-50
   tickFlight(table, table.view().game, me, dm === me);   // MD-53
   tickHits(table, g, dm === me, pd());   // P17-1
+  if (dm === me) tickCalls(table, table.view().game);   // MD-129: a guest's order is weighed before the bots act on it
   tickBots(table, g, pd(), last.bots = last.bots || {}, { autoMonsters: autopilotOn(g), fought: g1 => (g1.bodies || []).length > 0 || (sceneRolls(table).from !== undefined && (g1.combats | 0) > sceneRolls(table).from), share: g1 => seenShare(loadLocal(table), g1.map), solo: dm === me && soloNow(), mat: soloNow() || !(table.view().members || []).some(m => !m.me && m.online), creep: (g1, k) => creep(table, g1, k), rolled: k => lurkRoll(table.view().game, k), say: (n, own, ev) => { mapNote(n, { quiet: true }); if (dm === me && g.enc && !own) table.submit('g/elog', { text: n, ...(ev !== undefined ? { ev } : {}) }); } });   // PD-342: a character flagged as bot-played is played by the device that holds it (its player's, or the DM's for a seat); the DM device plays monsters
   if (dm === me) tickOver(table, table.view().game, soloNow());
   if (dm === me) tickOnward(table, table.view().game, soloNow(), page && page.scene ? page.scene.rng : null);   // nothing new for three rounds: on to the next scene
@@ -536,7 +545,7 @@ export function toggleTable(force) {
       const box = document.createElement('div'); box.className = 'lanbox'; box.dataset.lan = '1';
       const lab = document.createElement('label'); lab.textContent = 'Invite link address (this page is on localhost; phones need your PC\u2019s LAN address, e.g. 192.168.1.20:' + (location.port || '80') + ')';
       const inp = document.createElement('input'); inp.type = 'text'; inp.placeholder = '192.168.1.20:' + (location.port || '80'); inp.value = savedLan(); inp.setAttribute('aria-label', 'LAN address for invite links');
-      inp.onchange = () => { try { localStorage.setItem(LAN_KEY, inp.value.trim()); } catch {} if (table) table.base = inviteBase(location, inp.value); };
+      inp.onchange = () => { try { localStorage.setItem(LAN_KEY, inp.value.trim()); } catch {} if (table) { table.base = inviteBase(location, inp.value); table.emit('state'); } };
       lab.append(inp); box.append(lab); drawer.append(box); drawer.lanbox = box;
     }
     const lobbyBtn = txt => [...root.querySelectorAll('button')].find(b => b.textContent.trim() === txt);

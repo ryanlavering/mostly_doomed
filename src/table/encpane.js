@@ -330,15 +330,26 @@ export function encRules({ table: t, g, $ }) {
 /** Damage or healing waiting for the characters on this device: one tap applies it to the sheet. */
 /** A bot's heal or damage that the DM's device puts on the sheet by itself (botrun.js): no question. */
 const selfTaken = (g, pd, f) => { const c = ['heal', 'damage'].includes(f.kind) && Object.values(g.cards || {}).find(x => 'c:' + x.card.cid === f.key); return !!c && !!c.bot && !!c.seat && !!((pd && pd.bag && pd.bag.characters) || []).some(x => x.id === c.card.cid); };
+/** MD-129: damage and healing on a guest's character: nobody has to tap it. Its own device takes it (takeHits), or the bots do once they have it back. */
+const guestHit = (g, f) => ['heal', 'damage'].includes(f.kind) && Object.values(g.cards || {}).some(c => !c.away && 'c:' + c.card.cid === f.key && guestly(g, c));
+const taken = new Set();
+/** On a guest's device, every tick. */
+export function takeHits(t, g, me, pd) {
+  for (const f of g.fx || []) {
+    const cid = String(f.key || '').slice(2); if (taken.has(f.id) || !guestHit(g, f) || !mineKey(g, me, f.key) || !((pd && pd.bag && pd.bag.characters) || []).some(c => c.id === cid)) continue;
+    taken.add(f.id); takeHit(t, pd, f);
+  }
+}
+function takeHit(t, pd, f) { let r; try { r = pd.charOps.hp(f.key.slice(2), f.kind, f.n); pd.save(); } catch {} t.submit('g/fxdone', { id: f.id }); concHit(t, f.key, r); }
 export function renderFx({ table: t, g, me, isDM, pd, $ }) {
-  const mine = (g.fx || []).filter(f => f.kind !== 'item' && (f.kind === 'xp' || f.kind === 'rest' ? mineKey(g, me, f.key) : (isDM && !selfTaken(g, pd, f)) || mineKey(g, me, f.key))); if (!mine.length) return null;   // XP is for the person holding the sheet (the DM's own seats take it by themselves)
+  const mine = (g.fx || []).filter(f => f.kind !== 'item' && (f.kind === 'xp' || f.kind === 'rest' ? mineKey(g, me, f.key) : !guestHit(g, f) && ((isDM && !selfTaken(g, pd, f)) || mineKey(g, me, f.key)))); if (!mine.length) return null;   // XP is for the person holding the sheet (the DM's own seats take it by themselves)
   const name = k => nameOf(g, k);
   return $('div', { class: 'card', 'data-pending': '', 'data-key': 'fx', 'data-split': '' }, $('h2', {}, 'For your character'), ...mine.map(f => f.kind === 'rest' ? $('div', { class: 'prow', 'data-rest-prompt': f.rid, 'data-qk': 'fx:' + f.id, 'data-nonstop': '' }, $('div', { class: 'nm' }, f.label || 'Take a rest now?'),
     $('button', { class: 'small primary', onclick: () => takeRest(t, pd, f.rid, f.key.slice(2), f.rk) }, `Take ${f.rk} rest`),
     $('button', { class: 'small', onclick: () => t.submit('g/restans', { id: f.rid, cid: f.key.slice(2), ok: false }) }, 'Not now')) : $('div', { class: 'prow', 'data-qk': 'fx:' + f.id, ...(f.kind === 'xp' ? { 'data-nonstop': '' } : {}) }, $('div', { class: 'nm' }, f.label || `${name(f.key)}: ${f.kind} ${f.n}`),
     mineKey(g, me, f.key) ? $('button', { class: 'small', onclick: () => {
       if (f.kind === 'xp') { if (t.submit('g/fxdone', { id: f.id })) { takeXp(pd, f); } return; }   // the op first: a second tap or a stale prompt is refused and adds nothing
-      let r; try { r = pd.charOps.hp(f.key.slice(2), f.kind, f.n); pd.save(); } catch {} t.submit('g/fxdone', { id: f.id }); concHit(t, f.key, r); } }, f.kind === 'xp' ? f.to ? 'Take the XP' : `Take ${f.n} XP` : f.kind === 'heal' ? `Heal ${f.n}` : `Take ${f.n}`) : null,
+      takeHit(t, pd, f); } }, f.kind === 'xp' ? f.to ? 'Take the XP' : `Take ${f.n} XP` : f.kind === 'heal' ? `Heal ${f.n}` : `Take ${f.n}`) : null,
     $('button', { class: 'small', onclick: () => t.submit('g/fxdone', { id: f.id }) }, 'Dismiss'))));
 }
 

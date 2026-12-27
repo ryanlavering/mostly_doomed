@@ -7,6 +7,7 @@ import { activeKey } from './encounter.js';
 import { cardFor } from './party.js';
 import { normalizeCharacter, levelOf, DEFAULT_RULES } from '../characters.js';
 import { isGone } from './dead.js';
+import { signOf } from './guestclock.js';
 
 export const AWAY_MS = 20000, SEND_MS = 700, ASK_MS = 8000;
 const room = t => (t.meta && t.meta.roomId) || 'x';
@@ -16,7 +17,7 @@ const write = (t, v) => { try { v ? localStorage.setItem(REC(t), JSON.stringify(
 const folded = t => { try { return sessionStorage.getItem(FOLD(t)) === '1'; } catch { return false; } };
 const fold = (t, on) => { try { on ? sessionStorage.setItem(FOLD(t), '1') : sessionStorage.removeItem(FOLD(t)); } catch {} };
 
-const fresh = id => ({ room: id, ask: null, step: '', note: '', card: '', sheet: null, due: 0, again: 0, off: {}, sat: {} });
+const fresh = id => ({ room: id, ask: null, step: '', note: '', card: '', sheet: null, due: 0, again: 0, off: {}, sat: {}, followed: {}, holding: false, tapped: 0, warn: 0, lax: false, why: '', back: null });
 let mem = fresh('');
 const use = t => { if (mem.room !== room(t)) mem = fresh(room(t)); return mem; };
 const chars = () => (((host() || {}).bag || {}).characters) || [];
@@ -75,12 +76,15 @@ export function standUp(t) {
 function tickGuest(t, v, now) {
   const m = use(t), g = v.game, me = v.me, e = guestEntry(g, me), rec = read(t);
   if (m.ask && now - m.ask.at > ASK_MS) { m.ask = null; m.note = 'The table did not answer. Try again.'; t.emit('state'); }
+  m.holding = entriesOf(g, me).some(([, c]) => !c.away && guestly(g, c)); if (!m.holding) { m.warn = 0; m.lax = false; } else listen(t);
+  drawWarn(t);
   if (!e) {
-    if (rec) { write(t, null); fold(t, false); m.note = `The bots took over ${rec.name}.`; t.emit('state'); }
+    if (rec) { write(t, null); fold(t, false); m.note = ''; m.back = { cid: rec.cid, name: rec.name }; t.emit('state'); }
     if (!m.ask) dropVisits();
     return;
   }
   const cid = e.card.cid, ch = sheetOf(cid);
+  if (m.back) { m.back = null; m.why = ''; }
   if (!ch) { if (!m.ask && now > m.again) { m.again = now + ASK_MS; ask(t, cid, true); } return; }   // the sheet is gone from this device (the start screen, another tab): once more
   if (!rec) write(t, { cid, name: ch.name });
   const card = cardFor(ch), sig = JSON.stringify(card);
@@ -93,7 +97,8 @@ function tickGuest(t, v, now) {
 /* ---- the table's device ---- */
 /** The table's copy of a guest's hero follows what everybody sees of it, so the bot has the right numbers even if the guest's last word never came. */
 function follow(card) {
-  const ch = sheetOf(card.cid); if (!ch) return;
+  const ch = sheetOf(card.cid), sig = JSON.stringify([card.hp, card.conds]); if (!ch || mem.followed[card.cid] === sig) return;   // only news: what the table did with its own copy stands until the guest says otherwise
+  mem.followed[card.cid] = sig;
   let changed = false;
   if (card.hp && ch.hp && Number.isFinite(card.hp.cur) && ch.hp.cur !== card.hp.cur) { ch.hp = { ...ch.hp, cur: Math.max(0, Math.min(ch.hp.max, card.hp.cur)) }; changed = true; }
   if (Array.isArray(card.conds) && JSON.stringify(card.conds) !== JSON.stringify(ch.conditions || [])) { ch.conditions = [...card.conds]; changed = true; }
@@ -120,6 +125,36 @@ function clearAway(t) {
     t.submit('g/unplace', { key });
   }
 }
+/* ---- nobody waits long: what the guest sees of the table's clock (guestclock.js) ---- */
+let heard = null;   // the table whose taps are listened to
+/** A tap or a key on a guest's device is a sign of them: it says so to the table, and the wait starts again. */
+function listen(t) {
+  if (heard === t || typeof document === 'undefined') return; heard = t;
+  const here = () => {
+    const m = mem, v = t.active && t.view(); if (!v || !v.ready || !m.holding || Date.now() - m.tapped < 700) return;
+    if (t.whisper(dmOf(v), { t: 'here' })) { m.tapped = Date.now(); m.warn = 0; drawWarn(t); }
+  };
+  document.addEventListener('pointerdown', here, true); document.addEventListener('keydown', here, true);
+}
+function drawWarn(t) {
+  const d = typeof document !== 'undefined' && document.getElementById('tabledrawer'); if (!d) return;
+  const m = mem, left = m.warn ? Math.ceil((m.warn - Date.now()) / 1000) : 0;
+  const text = !m.holding || (t.view().game || {}).halt ? '' : m.lax ? 'The table stopped waiting for you.' : left > 0 ? `The table plays for you in ${left} s` : '';
+  let box = d.querySelector(':scope > .guestwarn');
+  if (!text) { if (box) box.remove(); return; }
+  if (!box) {
+    box = document.createElement('div'); box.className = 'guestwarn'; box.setAttribute('role', 'status');
+    box.style.cssText = 'display:flex;gap:8px;align-items:center;justify-content:space-between;flex:none;padding:8px 10px;margin:4px 0;border:2px solid #e0a82e;border-radius:10px;font-size:16px';
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = 'I am here'; b.style.cssText = 'min-height:44px;min-width:96px;flex:none;font-size:15px';   // the tap itself is the sign
+    box.append(document.createElement('span'), b); d.querySelector(':scope > .tdroot').before(box);
+  }
+  if (box.firstChild.textContent !== text) box.firstChild.textContent = text;
+}
+/** The table takes a hero back for the bots (its person, on the hero's card). */
+export function giveBack(t, cid) {
+  const e = guestsOf(t.view().game).find(([, c]) => c.card.cid === cid); if (!e) return;
+  t.whisper(uidOf(...e), { t: 'took', cid, why: 'table' }); t.submit('g/stand', { cid });
+}
 /** Every tick, on every device. `own`: this device runs a Just me table. */
 export function tickGuests(t, v, own, now = Date.now()) {
   if (!v.ready || !host() || !host().bag) return;
@@ -127,8 +162,17 @@ export function tickGuests(t, v, own, now = Date.now()) {
 }
 /** The sheet's whispers. True when it was one of ours. */
 export function guestWhisper(t, from, d) {
-  if (!['sit?', 'sitsheet', 'sitno', 'sitback'].includes(d.t)) return false;
+  if (!['sit?', 'sitsheet', 'sitno', 'sitback', 'sitplay', 'here', 'warn', 'lax', 'took'].includes(d.t)) return false;
   const v = t.view(), g = v.game, m = use(t), isDM = dmOf(v) === v.me, cid = String(d.cid || '');
+  if (d.t === 'here') { if (isDM) signOf(t, from); return true; }
+  if (['sitplay', 'warn', 'lax', 'took'].includes(d.t)) {   // from the table alone
+    if (isDM || from !== dmOf(v)) return true;
+    if (d.t === 'warn') m.warn = d.s > 0 ? Date.now() + Math.min(600, d.s) * 1000 : 0;
+    else if (d.t === 'lax') m.lax = d.on === true;
+    else if (d.t === 'took') { m.why = d.why === 'table' ? 'table' : 'idle'; t.emit('state'); }
+    else { const e = guestEntry(g, v.me), mine = e && e.card.cid === cid && sheetOf(cid); if (mine && mine.temporary && takePlay(mine, d.sheet)) { host().save(); try { host().refreshSheet && host().refreshSheet(); } catch {} m.sheet = JSON.stringify(mine); t.emit('state'); } }
+    drawWarn(t); return true;
+  }
   if (d.t === 'sit?' && isDM) {
     const e = guestEntry(g, from), again = !!e && e.card.cid === cid;
     const free = g.own && (v.members || []).some(x => x.uid === from) && holdsNone(g, from) && !isGone(g, 'c:' + cid) && Object.values(g.cards).some(c => !c.away && c.seat && c.bot && c.card.cid === cid);
@@ -157,12 +201,18 @@ async function random(t) {
 }
 /** The card over the log: "You are watching. Join in?" */
 export function guestCards({ t, view, $ }) {
-  if (!watching(view) || folded(t)) return [];
+  if (!watching(view) || folded(t) || view.members.some(m => m.uid === dmOf(view) && !m.online)) return [];   // nobody to ask while the table is away (standinpane.js says so)
   const m = use(t), g = view.game, b = (label, onclick, attrs = {}) => $('button', Object.assign({ type: 'button', class: 'small', onclick }, attrs), label);
   const row = (...x) => $('div', { class: 'row' }, ...x), go = step => () => { m.step = step; m.note = ''; t.emit('state'); };
   const step = m.ask ? 'fetch' : m.step || 'main';
   const card = (line, ...rows) => [$('div', { class: 'card', 'data-qk': 'guest', 'data-status': '', 'data-guest': step }, $('p', { class: 'qline' }, line), m.note ? $('p', { role: 'status', 'data-guestnote': '' }, m.note) : null, ...rows)];
   if (step === 'fetch') return card(`Fetching ${nameOf(g, m.ask.cid)}…`, row(b('‹ Back', () => { m.ask = null; t.emit('state'); })));
+  if (m.back && !m.step) {
+    const { cid, name } = m.back, seat = Object.values(g.cards).some(c => !c.away && c.seat && c.bot && c.card.cid === cid) && !isGone(g, 'c:' + cid), done = () => { m.back = null; m.why = ''; m.note = ''; };
+    return [$('div', { class: 'card', 'data-qk': 'guest', 'data-status': '', 'data-guest': 'back' }, $('p', { class: 'qline' }, m.why === 'table' ? `The table gave ${name} back to the bots.` : 'The bots took over while you were away.'),
+      m.note ? $('p', { role: 'status', 'data-guestnote': '' }, m.note) : null,
+      row(...(seat ? [b(`Take ${name} back`, () => ask(t, cid), { 'data-sit': cid })] : []), b(seat ? 'Just watch' : 'OK', () => { done(); if (seat) fold(t, true); t.emit('state'); })))];
+  }
   if (step === 'bring') {
     const rules = g.rules || DEFAULT_RULES, seated = new Set(Object.values(g.cards).filter(c => !c.away).map(c => c.card.cid));
     const mine = chars().filter(c => !c.temporary && (c.system || DEFAULT_RULES) === rules && !seated.has(c.id) && !((c.death || {}).dead)).slice(0, 6);

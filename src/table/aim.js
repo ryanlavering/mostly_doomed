@@ -38,7 +38,7 @@ export function aimButtons({ t, g, me, isDM, $, aim, mine }) {
   const b = (label, onclick, attrs = {}) => $('button', Object.assign({ type: 'button', onclick }, attrs), label);
   const off = why => (why ? { disabled: '', title: why } : {});
   const let_go = (word = 'Cancel') => b(word, aim.clear);
-  const q = aim.thing, able = mayOrder(g, isDM), say = d => () => { order(t, t.view().game, d); aim.clear(); };
+  const q = aim.thing, able = mayOrder(g, isDM, me), say = d => () => { order(t, t.view().game, d); aim.clear(); };
   if (q && q.spot) return able ? [...spotOrders(t, g, q).map((o, i) => b(o.label, say(o.d), i ? {} : { class: 'primary' })), let_go()] : null;   // MD-59
   if (q) {
     const go = aim.dest && aim.dest.path ? b(`Go ${aim.dest.ft} ft`, aim.go) : null, k = aim.near;
@@ -63,12 +63,13 @@ export function aimButtons({ t, g, me, isDM, $, aim, mine }) {
   if (aim.dest) {
     if (!aim.dest.path && !aim.dest.dark) return null;
     const d = aim.danger;
-    return [b(`Go ${aim.dest.ft} ft`, aim.go, { class: 'primary' }), d ? b(d.spent ? 'No action left' : 'Disengage', () => t.submit('g/act', { key: d.key, act: 'disengage', tell: true }), off(d.spent ? 'Disengage takes the action, and it is already used' : '')) : null, let_go()];
+    const spot = !isDM && able && g.enc && g.enc.phase === 'free' ? b('Explore here', say({ k: 'pin', x: aim.dest.x, y: aim.dest.y })) : null;   // MD-129: the party's call, where a tap walks their own hero
+    return [b(`Go ${aim.dest.ft} ft`, aim.go, { class: 'primary' }), spot, d ? b(d.spent ? 'No action left' : 'Disengage', () => t.submit('g/act', { key: d.key, act: 'disengage', tell: true }), off(d.spent ? 'Disengage takes the action, and it is already used' : '')) : null, let_go()];
   }
   const k = aim.peek || aim.sel; if (!k || !g.pos[k]) return null;
   const up = g.enc && g.enc.phase === 'combat' ? activeKey(g) : '';
   if (mine && (k === up ? !(isDM && k[0] === 'm') : (k[0] === 'm') !== (up[0] === 'm'))) return null;   // your own turn: whoever is aimed at is the target; the DM's tap on the monster up is about the monster
-  if (able && mayTarget(g, k)) { const on = g.orders && g.orders.foe === k;   // MD-59
+  if (able && mayTarget(g, k) && !(!isDM && g.orders && g.orders.foe === k)) { const on = g.orders && g.orders.foe === k;   // MD-59
     return [b(on ? 'Leave it' : 'Target', say(on ? { k: 'off', what: 'foe' } : { k: 'foe', key: k }), { class: 'primary', title: on ? 'The party picks its own foes again' : 'The party goes for this one' }), b('HP and more', () => openFoe(k)), aim.sel ? b('Move', () => aim.moveHint(k)) : null, b('Close', aim.clear)]; }
   if (k[0] === 'm') return isDM ? [b('HP and more', () => openFoe(k), { class: 'primary' }), aim.sel && !isAlly(k) ? b('Hide', () => aim.hide(k), { 'aria-label': 'Hide token', title: 'Players no longer see it; it stays where it stands' }) : null, aim.sel ? b('Move', () => aim.moveHint(k)) : null, b('Close', aim.clear)] : [b('Close', aim.clear)];
   const m = members(g).find(x => x.key === k); if (!m) return null;

@@ -18,7 +18,9 @@ export const TYPES = {
   object: {name: 'Open a door, take loot, free a captive', free: 'count', fight: 'once'},
   friend: {name: 'Harm a party member or an ally', free: 'wait', fight: 'wait'},
 };
-export const SWITCHED_OFF = 'The DM has switched this off.';
+export const SWITCHED_OFF = 'The DM has switched this off.', OWN_SIDE = 'That would hit your own side. Aim it somewhere else.';
+/** Why an action of this type is refused. */
+export const denyWhy = (g, type) => g.own && type === 'friend' ? OWN_SIDE : SWITCHED_OFF;
 /** House rule: what players learn when a monster heals (owner, 2026-12-22). */
 export const HEALS = {sign: 'a plus sign, no number', number: 'the number', none: 'nothing'};
 /** House rules on what the books leave open (owner, 2026-12-23: decide, and let the table change it): who shares the XP, whether players see the number that breaks a grapple, and whether they see what monsters roll. */
@@ -42,6 +44,7 @@ export const HOUSE = {
   stops: {name: 'Taverns and markets between fights (when the party moves on by itself)', opts: {on: 'now and then', hand: 'only when I pick one'}},   // MD-32
   story: {name: 'A story told by letters and people on the way', opts: {on: 'yes: clues, then a villain', off: 'no'}},   // MD-33
   heed: {name: 'Whether bots follow your orders', opts: {align: 'by alignment: the chaotic not always', all: 'always'}},   // MD-59
+  guests: {name: 'Guests have this long to act', opts: {mid: '45 s', short: '30 s', long: '2 min', none: 'no limit'}},   // MD-129
   refill: {name: 'After a long rest, new monsters in places you left', opts: {half: 'half the time', always: 'always', never: 'never'}},   // MD-31
 };
 export const houseRule = (g, id) => { const o = HOUSE[id].opts, v = g.allow && g.allow[id]; return Object.hasOwn(o, v) ? v : Object.keys(o)[0]; };
@@ -56,6 +59,7 @@ export function cleanAllow(v) {
 }
 /** What happens to an action of this type now. Before the encounter starts nothing is asked. */
 export function ruleOf(g, type) {
+  if (g.own && type === 'friend') return 'deny';   // MD-129: at a table that runs itself nobody could say no to a guest (the table's own person is never asked)
   const c = g.allow; if (!c || !c.on || !g.enc || !TYPES[type]) return 'once';
   return c.rules[type][g.enc.phase === 'combat' ? 'fight' : 'free'];
 }

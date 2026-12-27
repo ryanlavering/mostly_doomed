@@ -5,6 +5,7 @@ import { distOf } from './range.js';
 import { startFlight, holdFast, nameOf, wayWords, names } from './flight.js';
 import { tell } from './events.js';
 import { houseRule } from './allow.js';
+import { entriesOf, guestly } from './owners.js';
 import { seen, kindAt } from '../map/grid.js';
 import { findPath, overlaps } from '../map/path.js';
 import { DIR_WORDS } from '../map/entries.js';
@@ -35,18 +36,53 @@ export function orderWords(g) {
   return o.will === 'flee' ? 'Flee' : [o.foe && `Target ${o.foe.slice(2)}`, o.will === 'stand' && 'Stand'].filter(Boolean).join(', ');
 }
 
-const put = (g, kind, val, deaf, words) => {
-  const o = g.orders || { deaf: {} }, all = listeners(g), no = (Array.isArray(deaf) ? deaf : []).filter((k, i, l) => all.includes(k) && l.indexOf(k) === i);
-  let n = { ...g, orders: { ...o, [kind]: val, at: label(g), rd: g.enc.round || 0, deaf: { ...o.deaf, [kind]: no } } };
-  n = tell(n, `Order: ${words}.`, { k: 'vote', w: `Order: ${words}` }); if (!no.length) return n;
-  const who = names(no.map(k => nameOf(g, k))), w = `${who} ${no.length > 1 ? 'have' : 'has'} other ideas`; return tell(n, w + '.', { k: 'talk', a: no[0], w: w.slice(nameOf(g, no[0]).length).trim() });
+/** MD-129: a guest at a table that runs itself, holding a hero (or their own character): they may call an order as well. */
+export const guestMay = (g, uid) => !!g.own && uid !== g.dm && entriesOf(g, uid).some(([, c]) => !c.away && guestly(g, c));
+const ideas = (g, no) => { if (!no.length) return g; const who = names(no.map(k => nameOf(g, k))), w = `${who} ${no.length > 1 ? 'have' : 'has'} other ideas`; return tell(g, w + '.', { k: 'talk', a: no[0], w: w.slice(nameOf(g, no[0]).length).trim() }); };
+const among = (g, deaf) => { const all = listeners(g); return (Array.isArray(deaf) ? deaf : []).filter((k, i, l) => all.includes(k) && l.indexOf(k) === i); };
+/** `by`: {a, who} for a guest's call. Who goes their own way is then weighed by the table's device (`weigh`), which alone has the sheets. */
+const put = (g, kind, val, deaf, words, by = null) => {
+  const o = g.orders || { deaf: {} }, no = by ? [] : among(g, deaf), rd = g.enc.round || 0, { [kind]: _f, ...from } = o.from || {}, weigh = (o.weigh || []).filter(x => x !== kind);
+  const n = { ...g, orders: { ...o, [kind]: val, at: label(g), rd, deaf: { ...o.deaf, [kind]: no }, ...(by ? { from: { ...from, [kind]: { a: by.a, rd } }, weigh: [...weigh, kind] } : { from, weigh }) } };
+  const line = by ? `${by.who} calls: ${words}` : `Order: ${words}`;
+  return ideas(tell(n, line + '.', { k: 'vote', w: line }), no);
 };
 const less = (g, kind) => { if (!g.orders || !g.orders[kind]) return g; const { [kind]: _, ...o } = g.orders; return { ...g, orders: o.foe || o.will || o.go ? o : null }; };
+/** What a guest may call; never the way out of the scene. */
+const CALLS = { foe: 'foe', stand: 'will', flee: 'will', pin: 'go' };
+/** MD-129: one order for each guest in a round, the last one counts: what they called before, this round, goes. */
+function call(g, d, a, on) {
+  const m = g.map, e = g.enc, kind = CALLS[d.k]; if (!kind || g.halt || !guestMay(g, a)) return g;
+  const hero = entriesOf(g, a).find(([, c]) => !c.away && guestly(g, c))[1], by = { a, who: String(d.who || '').slice(0, 24) || hero.card.name }, rd = e.round || 0;
+  const ok = d.k === 'foe' ? typeof d.key === 'string' && mayTarget(g, d.key) && !(g.orders && g.orders.foe === d.key)
+    : d.k === 'stand' ? fightOn(g) && !(g.orders && g.orders.will === 'stand')
+    : d.k === 'flee' ? fightOn(g) && !(g.flight && ['flee', 'gone'].includes(g.flight.st)) && !(g.orders && g.orders.will === 'flee')
+    : e.phase === 'free' && on;
+  if (!ok) return g;
+  let n = g; for (const [k, f] of Object.entries((g.orders || {}).from || {})) if (k !== kind && f.a === a && f.rd === rd) n = less(n, k);
+  if (d.k === 'foe') return put(n, 'foe', d.key, [], `all on ${d.key.slice(2)}`, by);
+  if (d.k === 'stand') return put(holdFast(n), 'will', 'stand', [], 'stand and fight', by);
+  if (d.k === 'flee') return put(n, 'will', 'flee', [], 'flee', by);   // the way out is named by the table's device ('heard'), which alone knows the ways
+  return put({ ...n, enc: { ...n.enc, idle: 0, ways: 0 } }, 'go', { k: 'pin', x: d.x, y: d.y }, [], 'explore over there', by);
+}
+/** MD-129: the table's device has weighed a guest's call: who goes their own way, and, to flee, by which way. */
+function heard(g, d, on) {
+  const o = g.orders, kind = d.what; if (!o || !(o.weigh || []).includes(kind)) return g;
+  let n = { ...g, orders: { ...o, weigh: o.weigh.filter(x => x !== kind) } }; if (!o[kind]) return n;
+  if (kind === 'will' && o.will === 'flee') {
+    const m = g.map, at = on && seen(m, { x: d.x, y: d.y, sz: 1 }) && { x: d.x, y: d.y, ...(Object.hasOwn(DIR_WORDS, d.dir) ? { dir: d.dir } : {}) }, run = at ? startFlight(n, at) : n;
+    if (run === n) return tell(less(n, 'will'), 'There is no way out they know of.', { k: 'vote', w: 'There is no way out they know of' });
+    n = run;
+  }
+  const no = among(n, d.deaf); return ideas({ ...n, orders: { ...n.orders, deaf: { ...n.orders.deaf, [kind]: no } } }, no);
+}
 export function reduceOrders(g, op, h) {   // h: {dm}
   switch (op.k) { case 'g/order': break; default: return undefined; }
-  const d = isObj(op.d) ? op.d : {}, m = g.map, e = g.enc; if (op.a !== h.dm || !m || !e || e.defeat) return g;
+  const d = isObj(op.d) ? op.d : {}, m = g.map, e = g.enc; if (!m || !e || e.defeat) return g;
   const on = Number.isInteger(d.x) && Number.isInteger(d.y) && d.x >= 0 && d.y >= 0 && d.x < m.w && d.y < m.h;
+  if (op.a !== h.dm) return call(g, d, op.a, on);
   switch (d.k) {
+    case 'heard': return heard(g, d, on);
     case 'off': return ['foe', 'will', 'go'].includes(d.what) ? less(g, d.what) : g.orders ? { ...g, orders: null } : g;
     case 'foe': return typeof d.key === 'string' && mayTarget(g, d.key) && !(g.orders && g.orders.foe === d.key) ? put(g, 'foe', d.key, d.deaf, `all on ${d.key.slice(2)}`) : g;
     case 'stand': return fightOn(g) && !(g.orders && g.orders.will === 'stand') ? put(holdFast(g), 'will', 'stand', d.deaf, 'stand and fight') : g;

@@ -1,7 +1,8 @@
 /* PD-425: asking the DM first, on screen. askFirst() stands before a player's action; tickAllow() runs the countdown on the DM's device and carries out the answer on the asker's;
    renderAllow() is the card in the strip; allowSettings() the DM's "Advanced table rules". Rules: src/table/allow.js. */
 import { folds } from './folds.js';
-import { ruleOf, pending, counting, dmCall, callText, cleanAllow, healRule, HEALS, HOUSE, houseRule, bodyRule, BODIES, TYPES, MODES, SECS_MAX, WHY_MAX, SWITCHED_OFF } from './allow.js';
+import { isGuests } from './owners.js';
+import { ruleOf, pending, counting, dmCall, callText, cleanAllow, healRule, HEALS, HOUSE, houseRule, bodyRule, BODIES, TYPES, MODES, SECS_MAX, WHY_MAX, denyWhy } from './allow.js';
 import { nameOf } from './now.js';
 import { stripNote } from './nowpane.js';
 import { RES, resText } from './result.js';
@@ -18,14 +19,14 @@ const mem = { mine: null, count: { id: '', left: 0, at: 0, sent: 0 }, edit: null
 const dmOf = v => v.game.dm || v.host;
 const when = g => { const e = g.enc; return !e ? '' : e.phase === 'combat' ? `combat|${e.round}|${e.turn}` : e.phase; };
 /** Is this type of action switched off for me? The reason for a greyed button, or ''. */
-export const offWhy = (g, type, isDM) => !isDM && ruleOf(g, type) === 'deny' ? SWITCHED_OFF : '';
+export const offWhy = (g, type, isDM) => !isDM && ruleOf(g, type) === 'deny' ? denyWhy(g, type) : '';
 
 /** Do `run(g)` now, or once the DM allows it. spec = {type, key, text}: what the DM reads. `run` gets the table as it is then. Returns true when it ran at once. */
 export function askFirst(t, spec, run) {
   const v = t.view(), g = v.game, r = v.me === dmOf(v) ? 'once' : ruleOf(g, spec.type);
   if (r === 'once' && v.me !== dmOf(v) && !g.halt) { const c = dmCall(g, dmOf(v), k => nameOf(g, k)); if (c) { stripNote(t, `${callText(c)} Then do that again.`); return false; } }   // PD-447: what needs asking lines up instead
   if (r === 'once' || g.halt) { run(g); return true; }   // a paused table says so itself
-  if (r === 'deny') { stripNote(t, SWITCHED_OFF); return false; }
+  if (r === 'deny') { stripNote(t, denyWhy(g, spec.type)); return false; }
   if (mem.mine && (g.decl || []).some(x => x.a === v.me && x.st === 'no')) mem.mine = null;   // it was answered; the tick that clears it away may still be to come
   if (mem.mine || (g.decl || []).some(x => x.a === v.me && x.st !== 'no')) { stripNote(t, 'One thing at a time: the DM still has your last one.'); return false; }
   mem.mine = { run, when: when(g), at: Date.now(), id: '' }; mem.why = '';
@@ -37,10 +38,15 @@ export function tickAllow(t, g, me, isDM) {
   if (isDM) publish(t, g);
   tickResults(t, g, me, isDM, host());
   const now = Date.now(), dm = dmOf(t.view()), list = pending(g, dm), cur = counting(list, g), c = mem.count;
-  if (!cur) mem.count = { id: '', left: 0, at: now, sent: 0 };
-  else if (c.id !== cur.id || c.secs !== cur.secs) mem.count = { id: cur.id, secs: cur.secs, left: cur.secs * 1000, at: now, sent: 0 };
+  if (!cur) mem.count = { guest: c.guest, guestAt: c.guestAt, id: '', left: 0, at: now, sent: 0 };
+  else if (c.id !== cur.id || c.secs !== cur.secs) mem.count = { guest: c.guest, guestAt: c.guestAt, id: cur.id, secs: cur.secs, left: cur.secs * 1000, at: now, sent: 0 };
   else { if (!g.halt && !waits(t)) c.left -= now - c.at; c.at = now; }
   const k = mem.count;
+  if (isDM && g.own && !g.halt) {   // MD-129: nobody is the DM here: what a guest's character waits for is allowed at once, unless the person at the table holds it
+    const held = id => [...(g.decl || []), ...(g.res || [])].some(x => x.id === id && x.st === 'hold') || ((g.enc && g.enc.queue) || []).some(q => q.id === id && q.hold);
+    const x = list.find(i => isGuests(g, i.key) && !held(i.id));
+    if (x && (k.guest !== x.id || now - k.guestAt > 2000)) { k.guest = x.id; k.guestAt = now; answer(t, x, 'ok', isDM); }
+  }
   if (cur && !g.halt && !waits(t) && k.left <= (isDM ? 0 : -GRACE) && (isDM || cur.a === me) && now - k.sent > 2000) { k.sent = now; answer(t, cur, 'ok', isDM); }
   for (const el of document.querySelectorAll('#tabledrawer [data-count]')) el.textContent = countText(el.dataset.count);   // the text alone: a redraw every second would shut an open list
   if (!isDM) settle(t, g, me); else mem.mine = null;

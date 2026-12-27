@@ -1,5 +1,7 @@
 /* PD-460: the home screen of a running table (docs/design/table-panel-mobile.md, sections 1, 3, 4 and 9): the top line, the map, the log and actions in one fixed height, the party, and the sheets over them.
    One tree that stays for as long as the table is shown: a redraw replaces what is in its parts, never the parts, so the map's canvas lives through it. Holds no game logic. */
+import { refitMap } from '../map/mappane.js';
+import { doorSide } from './door.js';   // MD-129
 import { tradeSheet } from './tradepane.js';
 import { partyOver, overWords } from './over.js';
 import { offerOf } from './undo.js';
@@ -96,12 +98,19 @@ if (typeof document !== 'undefined') {
   window.addEventListener('keydown', e => { if (e.key !== 'Escape' || !sheet() || !ui || !ui.home.offsetParent || document.querySelector('.modal-back:not(.down)')) return; e.preventDefault(); e.stopImmediatePropagation(); backSheet(); }, true);
 }
 
+/* MD-129: the door's code stands between the map and the deck on a wide screen, while the door is open */
+function placeDoor(t) {
+  const side = doorSide(t), old = ui.map.parentNode.querySelector(':scope > [data-doorside]');
+  if (!side) { if (!old) return; old.remove(); } else if (ui.map.nextSibling !== side) ui.map.after(side); else return;
+  refitMap(); setTimeout(() => t.emit('state'), 0);   // the map has another width now
+}
 /** Draw the table's present moment. `parts`: {board (the mappane's parts), tools, shown, B (tablepane's cards by band), nowOpts}. */
 export function drawHome({ t, g, view, me, isDM, $, B, board, tools, shown, nowOpts }) {
   if (!ui) { ui = build($); ui.home.takeRoster = takeRoster; } ctx = { t, head: ctx && ctx.head };
   const m = board || null, aim = (m && m.aim) || null, now = nowParts({ table: t, g, me, isDM, $, opts: { ...nowOpts, aim } }), stage = now.stage;
   const names = u => (view.members.find(x => x.uid === u) || {}).name || 'away';
   const who = g.enc && g.enc.phase === 'combat' && !g.enc.defeat ? activeKey(g) : '';
+  placeDoor(t);
   /* PD-463: everything that asks this person something, one at a time; the one a countdown runs for is in view */
   const cd = isDM && counting(pending(g, me), g), asked = sortQuestions(B.over ? B.needs : [...now.asks, ...now.readies, ...B.needs, ...now.hands, ...B.later], cd ? (cd.res ? 'res:' : 'allow:') + cd.id : manual(t) ? 'chain' : '');   // MD-35: in Manual the line that is due comes first
   const cur = sheet(), away = cur && cur.id === 'q' ? cur.arg : '', queue = asked.queue.filter(q => q.key !== away), top1 = queue[0] || null;
@@ -121,7 +130,7 @@ export function drawHome({ t, g, view, me, isDM, $, B, board, tools, shown, nowO
   put(ui.mapin, m && m.scroller ? m.scroller : empty);
   if (m && m.scroller) ui.map.setAttribute('data-board', ''); else ui.map.removeAttribute('data-board');
   put(ui.over, m && m.off);
-  if (!isDM || !g.map) ui.chips.remove(); else { ui.eye.show(t, g); const o = mayOrder(g, isDM); ui.flag.hidden = !o; if (o) ui.flag.show(t, g); if (!ui.chips.isConnected) ui.map.insertBefore(ui.chips, ui.actVeil); }   // MD-56, MD-59
+  const o = !!g.map && mayOrder(g, isDM, me); if (!g.map || (!isDM && !o)) ui.chips.remove(); else { ui.eye.hidden = !isDM; if (isDM) ui.eye.show(t, g); ui.flag.hidden = !o; if (o) ui.flag.show(t, g); if (!ui.chips.isConnected) ui.map.insertBefore(ui.chips, ui.actVeil); }   // MD-56, MD-59
   put(ui.count, tallyChip(g, $, () => openSheet('score'))); tickSound(t, g, { cheer: cheer(t, g, ui.map, $), lost: (partyOver(g) || {}).kind === 'dead', all: isDM && !playerViewOn(t) });   // MD-95, MD-99, MD-92
   if (!hasWorld(g) || !g.map) ui.world.remove(); else if (!ui.world.isConnected) ui.map.insertBefore(ui.world, ui.actVeil);
   /* log */
@@ -234,6 +243,8 @@ function drawSheets({ t, g, view, me, isDM, $, B, now, m, tools, shown, asked, w
 export function dropHome() { row.sel = ''; homeSheets(); }
 
 export const HOME_CSS = WORLD_CSS + SCORE_CSS + CHEER_CSS + QUESTION_CSS + FOLD_CSS + CHAIN_CSS + TOSTART_CSS + DICE_CSS + `
+#tabledrawer .hdoor{display:none}
+@container (min-width:760px){@media (min-width:900px){#tabledrawer .hdoor{display:flex;flex-direction:column;justify-content:center;flex:none;width:220px;box-sizing:border-box;padding:10px;text-align:center;border-left:1px solid var(--gt-line);overflow:auto}#tabledrawer .hdoor b{font-size:18px}#tabledrawer .hdoor p{margin:0;font-size:14px}}}
 #tabledrawer:has([data-home]){padding:0;overflow:clip;display:flex;flex-direction:column}
 #tabledrawer:has([data-home])>.tdhead,#tabledrawer:has([data-home])>.lanbox,#tabledrawer:has([data-home])>.startmenu{display:none}
 #tabledrawer:has([data-home])>.gt{flex:1;min-height:0;display:block;overflow:clip;height:100%}

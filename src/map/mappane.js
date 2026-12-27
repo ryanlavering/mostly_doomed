@@ -69,7 +69,7 @@ import { featPart, plainFeat, FEATS_MAX } from './features.js';
 import { peoplePart, tells, person } from './people.js';
 import { openFeats, featsOn, lookFinds, capFirst } from '../table/feats.js';
 import { drawWay, drawExit, drawPin, drawAim } from './waymark.js';
-import { listeners } from '../table/orders.js';
+import { listeners, guestMay } from '../table/orders.js';
 import { deadTag } from '../table/dead.js';
 import { openBodies, atBody } from '../table/bodies.js';
 import { bodyRule, houseRule } from '../table/allow.js';
@@ -890,7 +890,7 @@ export function renderMap({ table: t, view, $, isDM, onChange, preview = null })
       if (r && g.enc && g.enc.phase === 'combat' && budget(g, key).max < 5) { st.dest = null; st.hint = `${keyName(g, key)} cannot move: speed 0.`; return redo(); }   // grappled, restrained, stunned (run 15, 026)
       st.dest = { x: c.x, y: c.y, door: r && r.path ? null : doorInWay(g.map || m, tok, c, others), path: r && r.path, ft: r && r.ft * dragOf(g, key) }; return redo();
     }
-    if (boss && !hit && !st.sel && !st.thing && g.enc && g.enc.phase === 'free' && listeners(g).length) st.thing = { x: c.x, y: c.y, spot: true };   // MD-59: a square to send the party to
+    if ((boss || guestMay(g, me)) && !hit && !st.sel && !st.thing && g.enc && g.enc.phase === 'free' && listeners(g).length) st.thing = { x: c.x, y: c.y, spot: true };   // MD-59: a square to send the party to
     if (st.thing) redo();
   };
   cv.addEventListener('pointerdown', onDown, { signal });
