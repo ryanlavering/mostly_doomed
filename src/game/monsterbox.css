@@ -47,3 +47,6 @@
 .monbox .bookfacts dt{color:var(--dim)} .monbox .bookfacts dd{margin:0;overflow-wrap:anywhere}
 .monbox .bookab{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;text-align:center}
 .monbox .bookab>div{padding:6px 2px;border:1px solid var(--line);border-radius:10px;background:var(--card)} .monbox .bookab small{display:block;font-size:14px;color:var(--dim)}
+/* the guide (MD-124): a page in a frame, which scrolls by itself */
+.monbox .monbody.guidebody{max-width:none;padding:0;overflow:hidden}
+.monbox .monbody.guidebody iframe{flex:1;min-height:0;width:100%;border:0;background:#14161a}

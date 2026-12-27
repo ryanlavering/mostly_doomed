@@ -192,6 +192,7 @@ function drawSheets({ t, g, view, me, isDM, $, B, now, m, tools, shown, asked, w
     $('button', { type: 'button', class: 'mout', 'data-sound': soundLevel(), title: 'Low, full, off', onclick: () => { nextLevel(); redraw(); } }, `${soundLevel() === 'off' ? '🔇' : '🔊'} Sound: ${soundLevel()}`),   // MD-92
     $('button', { type: 'button', class: 'mout', 'data-emoji': emojiOn() ? 'on' : 'off', title: 'Pictures or letters on the tokens', onclick: () => { setEmoji(!emojiOn()); t.emit('state'); redraw(); } }, `${emojiOn() ? '🧝' : '🔤'} Tokens: ${emojiOn() ? 'emoji' : 'letters'}`),   // MD-109
     ...(bookOf(g, isDM) ? [$('button', { type: 'button', class: 'mout', 'data-tobook': '', onclick: bookOf(g, isDM) }, '📖 The Book')] : []),   // MD-123
+    ...((host() || {}).openGuide ? [$('button', { type: 'button', class: 'mout', 'data-toguide': '', onclick: () => host().openGuide() }, '❓ How to play')] : []),   // MD-124
     $('button', { type: 'button', class: 'mout', 'data-todice': '', onclick: () => pushSheet('dice') }, '🎲 Dice'),   // MD-16; not one of the eight
     ...(nowOpts.leave ? [$('button', { type: 'button', class: 'mout', title: 'The table goes on; the Table button brings you back', onclick: () => nowOpts.leave() }, '🎲 Back to the dice')] : []),
     ...(nowOpts.start ? [$('button', { type: 'button', class: 'mout', 'data-tostart': '', title: 'The table is kept: Continue brings you back', onclick: () => { homeSheets(); nowOpts.start(); } }, '‹ Start screen')] : [])];   // PD-476, play.html   // not a ninth entry: the way out

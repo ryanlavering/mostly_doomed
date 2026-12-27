@@ -49,6 +49,12 @@ test('@quick the built site: a page of links, and the game under main/ with its 
   expect(bad).toEqual([]);
 });
 
+test('@quick MD-124: the guide has an address of its own that outlives a build, with its look, its lettering and its pictures', async ({ page }) => {
+  const bad = []; page.on('response', r => { if (r.status() >= 400 && !r.url().endsWith('favicon.ico')) bad.push(r.status() + ' ' + r.url()); });
+  await page.goto(base); await page.getByRole('link', { name: 'How to play' }).click(); await expect(page).toHaveURL(base + 'guide/'); await expect(page.getByRole('heading', { level: 1 })).toHaveText('How to play Mostly Doomed');
+  expect(await page.evaluate(async () => { for (const i of document.images) { i.loading = 'eager'; await i.decode().catch(() => 0); } await document.fonts.ready; return [[...document.images].filter(i => !i.naturalWidth).map(i => i.src), document.fonts.check("40px 'Grenze Gotisch'")]; })).toEqual([[], true]); expect(bad).toEqual([]);
+});
+
 const bag = (...names) => JSON.stringify({ format: 'pretty-dice-bag', version: 1, sets: [], designs: [], log: [], characters: names.map((name, i) => ({ id: 'id-' + name, name, species: 'Human', class: 'Fighter', level: i + 1, stats: {}, hp: { max: 10, cur: 10 }, items: [] })), packs: [] });
 const seed = (page, data) => page.addInitScript(data => { if (sessionStorage.getItem('seeded')) return; for (const [k, v] of Object.entries(data)) localStorage.setItem(k, v); sessionStorage.setItem('seeded', '1'); }, data);
 const mine = page => page.evaluate(() => window.__pd.charOps.list().map(c => c.name));

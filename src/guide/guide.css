@@ -1,0 +1,22 @@
+/* The guide (MD-124): one page, read inside the game (src/game/guide.js) or by itself. */
+@font-face{font-family:'Grenze Gotisch';src:url(../../vendor/fonts/GrenzeGotisch-600-latin.woff2) format('woff2');font-weight:600;font-display:swap}
+*{box-sizing:border-box}
+html{background:#14161a;color:#e8e6e1;color-scheme:dark;scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{font:17px/1.6 system-ui,sans-serif;max-width:720px;margin:0 auto;padding:20px 16px 72px;overflow-wrap:break-word}
+h1,h2{font-family:'Grenze Gotisch',Georgia,serif;font-weight:600;line-height:1.1;text-wrap:balance}
+h1{font-size:44px;margin:8px 0 12px}h2{font-size:34px;margin:64px 0 12px;padding-top:12px;color:#ffd166}h3{font-size:19px;margin:32px 0 6px}
+p,ul,ol{margin:0 0 14px}ul,ol{padding-left:24px}li{margin:0 0 6px}
+a{color:#9cc4ff}a:focus-visible{outline:2px solid #ffd166;outline-offset:2px}
+.toc{list-style:none;padding:0;margin:20px 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:0 24px}
+.toc li{margin:0;border-bottom:1px solid #2b303a}.toc a{display:flex;align-items:center;min-height:48px;text-decoration:none;color:#e8e6e1;font-weight:600}
+.top{display:inline-flex;align-items:center;min-height:44px}
+b.k{color:#fff;background:#262b35;border-radius:6px;padding:2px 7px;font-weight:600;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+figure{margin:18px 0}figure img{display:block;width:100%;max-width:330px;height:auto;border:1px solid #343b48;border-radius:10px}
+figcaption{font-size:15px;line-height:1.45;color:#b4bac6;margin-top:8px;max-width:46ch}
+.side{display:grid;grid-template-columns:1fr;gap:0 28px}@media (min-width:640px){.side{grid-template-columns:330px 1fr;align-items:start}}
+dl{margin:0 0 16px}dt{font-weight:700;margin-top:14px}dd{margin:2px 0 0;color:#d2d4d9}
+.wide{overflow-x:auto;margin:0 0 16px}table{border-collapse:collapse;width:100%;font-size:16px;line-height:1.45}th,td{text-align:left;vertical-align:top;padding:9px 12px 9px 0;border-bottom:1px solid #2b303a}th{color:#b4bac6;font-weight:600}
+.note{background:#1e222a;border-radius:10px;padding:14px 16px;margin:18px 0}.note :last-child{margin-bottom:0}
+.dm,.pl{font-weight:700}.dm{color:#ffb086}.pl{color:#9cc4ff}
+.step{border-top:1px solid #343b48;margin-top:28px;padding-top:4px}

@@ -48,6 +48,8 @@ async function cast(page) {
   await d.locator('[data-palette]').getByRole('button', { name: /^Burning Hands/ }).click(); await d.getByRole('button', { name: 'Aim it on the map' }).click();
   const form = d.locator('[data-spellform]'), cv = d.locator('canvas[data-map]');
   await cv.click(await on(cv, { x: 2 * 40, y: 2 * 40 + 20 })); await cv.click(await on(cv, { x: 9 * 40, y: 2 * 40 + 20 })); await expect(form).toContainText('Hits');
+  const clear = await form.evaluate(f => { const says = [...f.querySelectorAll('p')].find(p => p.textContent.includes('Hits')), r = document.createRange(); r.selectNodeContents(says); return [...f.querySelectorAll('button')].find(b => b.textContent === 'Cast').getBoundingClientRect().top - r.getBoundingClientRect().bottom; });
+  expect(clear).toBeGreaterThanOrEqual(-1);   // MD-126: whom it hits lay half behind the Cast button
   await form.getByRole('button', { name: 'Cast', exact: true }).click();
 }
 
