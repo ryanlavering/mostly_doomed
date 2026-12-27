@@ -6,7 +6,14 @@ Second edition, the Remaster (Player Core, 2023, and later books). It differs fr
 
 ## What we may ship
 
-Read on 2026-12-26 from the Player Core credits on roll20.net. Paizo's own licence pages could not be opened by a program, so **read them by hand before anything is offered to players**.
+The ORC License itself was read in full on 2026-12-26 (the final text, 5 pages, from the copy at koboldpress.com/orclicense; the two addresses in the notice could not be opened by a program). What it asks of us:
+
+- **Four statements** (section III), all in NOTICE.md and, from step 4, on the About screen: the ORC notice with its number (TX 9-307-067), the credit of every book used and how we want to be credited, what is reserved, what is designated (nothing).
+- **Share alike** (section II.b): the game rules we write on top of theirs are offered to everybody under the same licence, for good. For a product with several unrelated game systems this covers only the part made from theirs (I.c): `src/rulesets/pf2/`. Art, story, names and descriptions stay ours (I.h).
+- **No claim of a connection** with the publisher, and no trademarks (I.b, II.d).
+- A breach put right within 60 days of finding it restores the licence (V.a).
+
+Still unread: Paizo's separate Compatibility License.
 
 - Allowed: rules, numbers, names of conditions, actions and spells, with the ORC notice and the credit line of each book, word for word.
 - Reserved, never to be used: trademarks, proper nouns (characters, deities, places) and names made from them, art, story, trade dress.
