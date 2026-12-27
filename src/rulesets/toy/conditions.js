@@ -9,6 +9,7 @@ export function clean(d) {
 }
 export const fromRider = () => ({});
 export const onlyOne = () => false;
+export const spared = () => false;
 export const holds = () => true;
 export const nextTurn = c => c;
 export const helpless = conds => conds.includes('dazed') ? 'dazed' : '';

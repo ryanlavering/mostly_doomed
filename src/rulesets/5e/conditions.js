@@ -24,6 +24,15 @@ export function fromRider(text, hasSave) {
   if (c) { o.cond = c[1].toLowerCase(); if (/can repeat the saving throw at the end of each of its turns/i.test(s)) o.again = true; }
   return o;
 }
+const SIZES = ['tiny', 'small', 'medium', 'large', 'huge', 'gargantuan'];
+/** Whom the words of an attack leave alone, though it hit: elves and the undead by a ghoul's claws, whoever is no humanoid by a werewolf's bite, the large by a mouther's. `who`: {kind: 'humanoid', species: 'Wood Elf', size: 'Medium'}; what is not known spares nobody. */
+export function spared(text, who = {}) {
+  const s = String(text || ''), kind = String(who.kind || '').toLowerCase(), not = /^If the target is a creature other than ([^,]+),/i.exec(s);
+  const folk = `${kind} ${String(who.species || '').toLowerCase().replace(/half-?\s?elf/, '').replace(/drow/, 'elf')}`;   // a half-elf is no elf here
+  if (not) return not[1].toLowerCase().split(/\s+/).some(w => !/^(an?|or)$/.test(w) && new RegExp(`\\b${w}\\b`).test(folk));
+  if (/^If the target is a humanoid,/i.test(s)) return !!kind && kind !== 'humanoid';
+  const upTo = /^If the target is (?:a |an )?(\w+) or smaller\b/i.exec(s), at = SIZES.indexOf(String(who.size || '').toLowerCase()); return !!upTo && at > SIZES.indexOf(upTo[1].toLowerCase()) && SIZES.includes(upTo[1].toLowerCase());
+}
 /** An attack whose words say it cannot be made on another while its grapple holds somebody. */
 export const onlyOne = rider => /\bgrappled\b[\s\S]*can't [^.]*\banother target/i.test(String(rider || ''));
 /** Does this mark still hold? Only a grapple by somebody can end by itself: `near(ft)` says the holder is up and within reach, `theirs()` lists the holder's marks. */

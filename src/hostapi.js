@@ -91,7 +91,7 @@ pd.rollSave=(target,ability,opts={})=>{ const ab=String(ability||'').toLowerCase
   const m=monsterByName(target); if(!m) return {ok:false,error:'no such character or monster'}; const mod=saveModOf(m,ab); let a=random()*20|0, b2=random()*20|0; a+=1; b2+=1;
   const adv=!!opts.adv&&!opts.dis, dis=!!opts.dis&&!opts.adv, die=adv?Math.max(a,b2):dis?Math.min(a,b2):a, total=die+mod;
   const detail=`d20${adv?' adv':dis?' dis':''}: ${adv||dis?`${a}, ${b2} → ${die}`:die}${mod?` ${mod<0?'-':'+'} ${Math.abs(mod)}`:''} = ${total}`;
-  addLog({set:`${m.name} ${ab.toUpperCase()} save`,notation:'d20',total,items:[{text:detail}],modText:'',quick:true}); try{ save(); renderLog(); }catch(e){}
+  addLog({set:`${m.name} ${ab.toUpperCase()} save`,notation:'d20',total,items:[{text:detail}],modText:'',quick:true,foe:true}); try{ save(); renderLog(); }catch(e){}
   return {ok:true,name:m.name,ability:ab,total,die,mod,nat20:die===20,nat1:die===1,dc,pass:dc===null?null:total>=dc,detail}; };
 /* H6: damage to several targets as one Undo step. items: [{target:{cid}|{row: name or index}, amount, type}]. The amount is final (a passed save is halved by the caller); resistance, vulnerability and immunity are applied here by type, then each target takes the normal damage path (temp HP, death tally, concentration, downed). A bad target is an error entry; the rest still apply. */
 pd.applyDamage=(items,opts={})=>{ const list=Array.isArray(items)?items:[], undo=[], results=[];

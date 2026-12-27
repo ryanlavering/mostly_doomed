@@ -74,6 +74,7 @@ test('a player casts: the monsters are done at once, the other player rolls thei
   await until(page, () => !window.__pdTable.view().game.tpl.length);
   await expect(card(page)).toHaveCount(0); await expect(card(c)).toHaveCount(0);
   const ev = await c.evaluate(() => window.__pdTable.view().game.events);
+  expect(ev.filter(e => e.k === 'roll' && !(e.a || '').startsWith('c:')).map(e => [e.a, e.w, e.n, e.x])).toEqual([]);   // MD-125: the goblin's save, with its modifier, was in every log as "Roll: d20"
   expect(ev.filter(e => e.k === 'spell')).toHaveLength(1); expect(ev.filter(e => e.k === 'save' || e.k === 'burn').map(e => e.t).sort()).toEqual(['c:' + mira, 'm:Goblin'].sort());
   await expect.poll(() => c.evaluate(() => (window.__pdTable.view().game.fx || []).some(f => f.kind === 'damage') || document.querySelector('#tabledrawer').textContent.includes('damage'))).toBe(true);
   expect(hpMira).toBeGreaterThan(0);

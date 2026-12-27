@@ -27,6 +27,8 @@ export function gripWhy(g, key, target, at) {
 export const cleanMark = (d, g = null) => rulesetOfTable(g).conditions.clean(d);
 /** What the words of an attack put on whoever it hits: {grapple: {dc, also, one}} at once, {cond, again} on a failed save. */
 export const fromRider = (text, hasSave, g = null) => rulesetOfTable(g).conditions.fromRider(text, hasSave);
+/** Do the words of an attack leave this one alone (an elf and a ghoul's claws)? */
+export const spared = (text, who, g = null) => rulesetOfTable(g).conditions.spared(text, who);
 /** Does the straight line between the middles of `a` and `b` pass through opposite sides or corners of `q`? The grid rule for flanking, for any size. */
 export function opposite(a, b, q) {
   const mid = p => [p.x + (p.sz || 1) / 2, p.y + (p.sz || 1) / 2], [ax, ay] = mid(a), [bx, by] = mid(b), s = q.sz || 1; let t0 = 0, t1 = 1;

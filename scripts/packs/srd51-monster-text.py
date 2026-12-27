@@ -29,6 +29,7 @@ for h, i in enumerate(heads):
         f = FIELD.match(l)
         if f and sect is None: field = f[1]; d[field] = f[2]; continue
         if l in SECT: sect = SECT[l]; d[sect] = []; cur = None; field = None; continue
+        if field == 'Languages' and d[field] == '—': break   # a creature inside an item (the giant fly) has no Challenge line: the words of the item follow, then half the book
         if field and field != 'Challenge': 
             d[field] += ' ' + l; continue
         if field == 'Challenge' and sect is None: sect = 'traits'; d[sect] = []; field = None

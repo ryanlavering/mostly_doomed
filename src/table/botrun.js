@@ -7,7 +7,7 @@ import { waits, decides, askCaptive, leftCaptives } from './decide.js';   // PD-
 import { rollCheck, rollEscape } from './exam.js';
 import { ownRoll, throwsOwn } from './ownroll.js';   // MD-16
 import { botCheck } from './inspire.js';
-import { fromRider, tacticsFor, heldBy, marksOn, gripWhy } from './conds.js';
+import { fromRider, spared, tacticsFor, heldBy, marksOn, gripWhy } from './conds.js';
 import { modOf } from '../characters.js';
 import { plan, foesOf, others } from './bots.js';
 import { landed as endOf } from '../map/path.js';
@@ -163,7 +163,9 @@ export function takeOA(t, g, o, pd, opts = {}) {
 }
 export const BITE_WAIT = 20000;   // ms the bots leave for the save against a monster's hit
 /** What a monster's hit brings besides damage: a save is laid on the table and resolves itself like an area's (castrun.js: a bot's is rolled, a person is asked, the damage follows; owner, 2026-12-24: poison still asked for a tap in Full auto), and the words of the stat block are in the event list. */
-export function riderCard(t, g, key, target, at, say) {
+export function riderCard(t, g, key, target, at, say, pd = null) {
+  const card = target[0] === 'c' ? (entryOf(g, target) || [0, {}])[1].card || {} : null, foe = isMonsterKey(target) && pd && pd.monsterInfo && pd.monsterInfo(baseName(target.slice(2)));
+  if ((card || foe) && spared(at.rider, card ? { kind: 'humanoid', species: card.species, size: 'Medium' } : { kind: foe.kind, size: foe.size }, g)) { say(`${at.label} on ${card ? card.name || '?' : target.slice(2)}: nothing more than the wound. ${card ? 'Their kind is' : 'It is'} immune to the rest.`); return; }
   const s = at.save, who = target[0] === 'c' ? (((entryOf(g, target) || [0, {}])[1].card || {}).name || '?') : target.slice(2), text = String(at.rider || ''), more = fromRider(text, !!s, g), gr = more.grapple, has = heldBy(t.view().game, key);
   if (s && g.pos[target]) t.submit('g/tpl', { ...areaFor(g.pos[target], { r: 0 }), by: key, spell: at.label, save: s.ability, dc: s.dc, on: target, auto: true, ...(s.damage ? { dmg: s.damage, type: s.type, half: !!s.half, n: rollDice(s.damage) } : {}), ...(/knocked prone/i.test(text) ? { prone: true } : {}), ...(more.cond ? { cond: more.cond, ...(more.again ? { again: true } : {}) } : {}) });
   if (gr && !has.includes(target) && !(gr.one && has.length)) t.submit('g/cond', { key: target, name: 'grappled', on: true, by: key, src: at.label, dc: gr.dc, ft: at.reach || 5, also: gr.also });
@@ -324,8 +326,8 @@ function* turnSteps(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, st
       const arm = at.label && at.key !== 'improv' ? ` with ${String(at.label).replace(/\s*\(.*\)$/, '').replace(/ attack$/i, '').slice(0, 24)}${s.off && at.key !== 'atk:unarmed' ? ' (off hand)' : ''}` : s.off ? ' (off hand)' : '', how = (s.ready ? ' (readied)' : reaction ? ' (opportunity attack)' : '') + (adv || dis ? ` (${edgeText(edge)}${two})` : '') + (sd ? ` (${sd < 0 ? `Bane −${-sd}` : `Bless +${sd}`})` : ''), behind = cov.ac ? `, which has ${cov.by}` : '';
       const x = { kind: 'attack', key, target: s.target, total, hit, crit: !!nat20, n: 0, arm, how, behind, detail: '', rider: riderOf(at.label) || '', oa: reaction && !s.ready, far, dice: String(at.flat ? '' : at.dmg || '').replace(/\s/g, '') };
       const after = () => {   // Pounce and Trampling Charge; venom, a bite that knocks over: the save is on the table, the rest is told (PD-420)
-        if (tac.charge && tac.charge.dc && !isOut(t.view().game, s.target)) riderCard(t, g, key, s.target, { label: tac.charge.name, save: { ability: 'str', dc: tac.charge.dc }, rider: `DC ${tac.charge.dc} Strength save or be knocked prone.` }, say);
-        if (!(at.rider || at.save) || isOut(t.view().game, s.target)) return false; riderCard(t, g, key, s.target, at, say); return true; };
+        if (tac.charge && tac.charge.dc && !isOut(t.view().game, s.target)) riderCard(t, g, key, s.target, { label: tac.charge.name, save: { ability: 'str', dc: tac.charge.dc }, rider: `DC ${tac.charge.dc} Strength save or be knocked prone.` }, say, pd);
+        if (!(at.rider || at.save) || isOut(t.view().game, s.target)) return false; riderCard(t, g, key, s.target, at, say, pd); return true; };
       const ask = () => { if (!resultOn(t.view().game, key, isDM) || !t.submit('g/res', x)) return false; const mine = (t.view().game.res || []).filter(y => y.a === t.view().me && y.key === key).pop(); if (isDM && mine) afters.set(mine.id, after); toss(); return true; };   // PD-425: the DM has the last word on what came of it
       if (!real) strike(!hit && !resultOn(t.view().game, key, isDM));
       if (!hit) { if (real) dice(!resultOn(t.view().game, key, isDM)); if (ask()) continue; noted(t, isDM ? dmLine(g, x, pd) : '', () => say(resText(x, name), missEvent(x))); toss(); continue; }   // the AC stays the DM's (run 8)

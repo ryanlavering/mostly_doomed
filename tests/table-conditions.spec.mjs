@@ -7,6 +7,7 @@ import { PACK_SRD51 as P } from '../src/pack-srd51.js';
 import { monsterInfo } from '../src/hooks.js';
 import { edges, edgeText, stanceWords, condsIn, helpless, slowed, savesDue } from '../src/table/stance.js';
 import { nowState } from '../src/table/now.js';
+import { rulesetOfTable } from '../src/rulesets/table.js';
 import { fromRider, runOf, gripWhy } from '../src/table/conds.js';
 import { rollEscape } from '../src/table/exam.js';
 import { pickAttack } from '../src/table/attack.js';
@@ -18,9 +19,9 @@ import { openTable, openSheet, justMe } from './helpers/table.mjs';
 const mon = n => P.monsters.find(m => m.name === n);
 let n = 0; const red = (g, k, d = {}, a = 'dm') => game.reduce(g, { k, d, a, s: ++n }, { host: 'dm', isActive: () => true });
 /** Monsters at the given x (first in the order) and Vex at 1,1 (60 HP). */
-function table(foes, { bot = false } = {}) {
+function table(foes, { bot = false, species = '' } = {}) {
   let g = red({ ...game.init(), dm: 'dm' }, 'g/map', { enc: encode(makeMap(16, 6)), label: 'T' });
-  g = red(g, 'g/card', { card: { cid: 'a', name: 'Vex', hp: { cur: 60, max: 60 }, speed: 30, ac: 10 } }, 'p1'); g = red(g, 'g/place', { key: 'c:a', x: 1, y: 1 });
+  g = red(g, 'g/card', { card: { cid: 'a', name: 'Vex', species, hp: { cur: 60, max: 60 }, speed: 30, ac: 10 } }, 'p1'); g = red(g, 'g/place', { key: 'c:a', x: 1, y: 1 });
   for (const [key, x, y = 1] of foes) g = red(g, 'g/place', { key, x, y });
   g = red(red(g, 'g/enc'), 'g/init', { rolls: [...foes.map(([key], i) => ({ key, total: 20 - i })), { key: 'c:a', total: 1 }] });
   const pd = { bag: { characters: [], init: { rows: foes.map(([k]) => ({ name: k.slice(2), ac: 12, hp: { cur: 40, max: 40 } })) } }, save() {}, attacksOf: () => [], monsterInfo: x => monsterInfo(mon(baseName(x))) };
@@ -33,6 +34,16 @@ test('@quick what the words of an attack do is read from the stat block', () => 
   expect(read('Constrictor Snake', 'Constrict')).toEqual({ grapple: { dc: 14, also: ['restrained'], one: true } }); expect(read('Giant Crab', 'Claw').grapple).toEqual({ dc: 11, also: [], one: false });
   expect(read('Ghoul', 'Claws')).toEqual({ cond: 'paralyzed', again: true }); expect(read('Erinyes', 'Longbow')).toEqual({ cond: 'poisoned' }); expect(read('Wolf', 'Bite')).toEqual({}); expect(read('Giant Spider', 'Bite')).toEqual({});
   expect(mon('Wolf').tactics).toEqual({ pack: true }); expect(mon('Lion').tactics.charge).toMatchObject({ name: 'Pounce', ft: 20, with: 'claw', dc: 13, prone: true }); expect(P.monsters.filter(m => m.tactics)).toHaveLength(39);
+});
+test('@quick MD-125: elves and the undead shrug off a ghoul\'s claws, half-elves do not; a werewolf\'s bite is for humanoids, a mouther\'s for the small', () => {
+  const at = (m, a) => mon(m).attacks.find(x => x.name === a).rider, five = rulesetOfTable(null).conditions.spared, man = species => ({ kind: 'humanoid', species, size: 'Medium' });
+  expect(['High Elf', 'Elf', 'Drow', 'Half-Elf', 'Human', 'Dwarf', undefined].map(s => five(at('Ghoul', 'Claws'), man(s)))).toEqual([true, true, true, false, false, false, false]);
+  expect(five(at('Ghoul', 'Claws'), { kind: 'undead', size: 'Medium' })).toBe(true); expect(five(at('Ghast', 'Claws'), man('Elf'))).toBe(false); expect(five(at('Horned Devil', 'Tail'), { kind: 'construct', size: 'Large' })).toBe(true);
+  expect(['humanoid', 'beast', ''].map(kind => five(mon('Werewolf').attacks.find(a => a.save).rider, { kind }))).toEqual([false, true, false]);
+  expect(['Small', 'Medium', 'Large', ''].map(size => five(at('Gibbering Mouther', 'Bites'), { kind: 'beast', size }))).toEqual([false, false, true, false]); expect(five(at('Wolf', 'Bite'), man('Elf'))).toBe(false);
+  // at the table: an elf is asked for no save, and the log says why
+  const T = table([['m:Ghoul 1', 2]], { species: 'Wood Elf' }), i = monsterInfo(mon('Ghoul')).attacks.filter(a => a.damage).findIndex(a => a.name === 'Claws'); T.hit(undefined, 0.7, 'm' + i); expect(T.g.tpl || []).toEqual([]); expect(T.said.join(' ')).toContain('immune to the rest');
+  const H = table([['m:Ghoul 1', 2]], { species: 'Human' }); H.hit(undefined, 0.7, 'm' + i); expect(H.g.tpl).toHaveLength(1); expect(H.said.join(' ')).not.toContain('immune');
 });
 test('@quick the DM sets a condition and takes it off; players cannot; it ends with the fight', () => {
   let { g } = table([['m:Orc 1', 2]]); expect(red(g, 'g/cond', { key: 'c:a', name: 'blinded', on: true }, 'p1')).toBe(g); expect(red(g, 'g/cond', { key: 'c:a', name: 'sleepy', on: true })).toBe(g);
@@ -83,7 +94,7 @@ test('@quick a charge needs its straight run toward the target; then the save is
 test('the DM picks a condition in the fight list, sees it on the row, and ends it there', async ({ app, page }) => {
   await app.open({ query: 'tablenet=loopback' }); await openTable(page); await justMe(page); await page.waitForFunction(() => window.__pdTable.view().ready);
   const g = table([['m:Orc 1', 6]]).g, enc = encode(makeMap(16, 6));
-  await page.evaluate(({ enc }) => { const t = window.__pdTable; localStorage.setItem('md.table.automon', '0'); t.submit('g/map', { enc, label: 'T' }); t.submit('g/seat', { bot: false, card: { cid: 'a', name: 'Vex', hp: { cur: 60, max: 60 }, speed: 30, ac: 10 } }); t.submit('g/place', { key: 'c:a', x: 1, y: 1 }); t.submit('g/place', { key: 'm:Orc 1', x: 6, y: 1 }); t.submit('g/enc', {}); t.submit('g/init', { rolls: [{ key: 'm:Orc 1', total: 20 }, { key: 'c:a', total: 5 }] }); }, { enc });
+  await page.evaluate(({ enc }) => { const t = window.__pdTable; localStorage.setItem('md.table.automon', '0'); t.submit('g/map', { enc, label: 'T' }); t.submit('g/seat', { bot: false, card: { cid: 'a', name: 'Vex', species, hp: { cur: 60, max: 60 }, speed: 30, ac: 10 } }); t.submit('g/place', { key: 'c:a', x: 1, y: 1 }); t.submit('g/place', { key: 'm:Orc 1', x: 6, y: 1 }); t.submit('g/enc', {}); t.submit('g/init', { rolls: [{ key: 'm:Orc 1', total: 20 }, { key: 'c:a', total: 5 }] }); }, { enc });
   expect(g.enc.phase).toBe('combat'); const pick = page.locator('[data-cond-for="c:a"]'), row = page.locator('.prow', { has: pick });
   await openSheet(page, 'turns'); await pick.selectOption('poisoned'); await expect(row.locator('[data-stance]')).toHaveText('poisoned'); await expect(pick.locator('option[value=poisoned]')).toHaveText('✓ Poisoned (end)'); await pick.selectOption('poisoned'); await expect(row.locator('[data-stance]')).toHaveCount(0);
 });

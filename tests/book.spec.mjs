@@ -10,7 +10,8 @@ import { BESTIARY } from '../src/rulesets/pf2/bestiary.js';
 const mon = n => PACK_SRD51.monsters.find(m => m.name === n), flat = b => JSON.stringify(b);
 test('@quick MD-123: every monster has a word about it, and every one of 5e the text of its stat block', () => {
   for (const m of [...PACK_SRD51.monsters, ...BESTIARY]) { expect(loreOf(m.name).length, m.name).toBeGreaterThan(8); expect(loreOf(m.name), m.name).not.toMatch(/\bAC\b|\d+ (HP|hit points)/); }
-  for (const m of PACK_SRD51.monsters) { const w = TEXT[m.name]; expect(!!w && (!!w.senses || !!w.actions), m.name).toBe(true); for (const k of ['traits', 'actions', 'reactions', 'legendary']) for (const [n, s] of w[k] || []) { expect(s.length, `${m.name}: ${n}`).toBeLessThan(1400); expect(s, `${m.name}: ${n}`).not.toMatch(/Reference Document|PAGE|\u00ad|\u2010|Appendix/); } }
+  for (const m of PACK_SRD51.monsters) { const w = TEXT[m.name]; expect(!!w && (!!w.senses || !!w.actions), m.name).toBe(true); for (const k of ['senses', 'languages', 'skills', 'saves', 'legendaryIntro']) expect((w[k] || '').length, `${m.name}: ${k}`).toBeLessThan(500);   // the giant fly had half the book in its languages
+    for (const k of ['traits', 'actions', 'reactions', 'legendary']) for (const [n, s] of w[k] || []) { expect(s.length, `${m.name}: ${n}`).toBeLessThan(1400); expect(s, `${m.name}: ${n}`).not.toMatch(/Reference Document|PAGE|\u00ad|\u2010|Appendix/); } }
   expect([loreOf('Dire Wolf') === loreOf('Wolf'), loreOf('Zombie 2') === loreOf('Zombie'), loreOf('Goblin Warrior') === loreOf('Goblin')]).toEqual([false, true, true]);
 });
 test('@quick MD-123: a stat block holds what the DM needs, in either rule set', () => {
