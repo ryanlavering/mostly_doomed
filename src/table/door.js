@@ -55,7 +55,15 @@ export function doorCard({ t, $, lan }) {
     on ? $('p', { 'data-doorwarn': '', style: 'font-size:15px' }, WARNING) : null,
     on && lan ? $('p', { 'data-doorlan': '', role: 'status', style: 'font-size:14px' }, 'This page is on localhost, so other devices cannot open the link. Type your PC’s address under “Invite link address”.') : null,
     on ? code || $('p', { class: 'muted', role: 'status' }, mem.error || 'Making a code…') : null,
-    on && code ? $('p', { style: 'text-align:center;font-size:15px' }, 'Scan to join') : null);
+    on && code ? $('p', { style: 'text-align:center;font-size:15px' }, 'Scan to join, or send the link.') : null,
+    on && code ? $('div', { class: 'row' }, copyButton($, code)) : null);
+}
+/** For a guest without a camera. Where the browser does not let a page copy, the link stands there to be copied by hand. */
+function copyButton($, code) {
+  const b = $('button', { type: 'button', class: 'small', 'data-doorcopy': '', onclick: async () => {
+    try { await navigator.clipboard.writeText(code.dataset.url); b.textContent = 'Copied'; }
+    catch { const box = $('input', { type: 'text', readonly: '', 'aria-label': 'Link to join this game', style: 'flex:1 1 100%;min-height:44px;font-size:16px' }); box.value = code.dataset.url; b.replaceWith(box); box.select(); }
+  } }, 'Copy link'); return b;
 }
 let side = null;
 /** Beside the map on a wide screen while the door is open; null when it is shut. */

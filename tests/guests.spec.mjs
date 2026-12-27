@@ -278,7 +278,7 @@ for (const size of [[390, 700], [320, 640]]) test(`${size.join('x')}: the guest 
   await myTurn(page, cid);
   await expect.poll(() => held(page, cid), { timeout: 30000 }).toBe('bot');
   await expect(gcard(b)).toContainText('The bots took over while you were away.');
-  await expect(warnOn(b)).toHaveCount(0); expect(await fits(b, '#tabledrawer [data-guest]')).toBe(true); await b.screenshot({ path: `test-results/shots/md129-took-${size[0]}.png` });
+  await expect(warnOn(b)).toHaveCount(0); await expect.poll(() => fits(b, '#tabledrawer [data-guest]'), { timeout: 3000 }).toBe(true); await b.screenshot({ path: `test-results/shots/md129-took-${size[0]}.png` });
   await limit(page, 60000); await gcard(b).locator(`[data-sit="${cid}"]`).click();
   await expect.poll(() => held(page, cid)).toBe('guest');
 });
@@ -354,6 +354,7 @@ test('the door: off at the start; on, whoever has the code is in without a quest
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.locator('#tabledrawer [data-door]').evaluate(n => n.scrollIntoView()); await page.screenshot({ path: 'test-results/shots/md129-door-390.png' });
   await expect(page.locator('#tabledrawer [data-doorside]')).toBeHidden();   // on a phone it is only in People
+  await page.evaluate(() => { navigator.clipboard.writeText = async s => { window.__copied = s; }; }); await page.locator('#tabledrawer [data-doorcopy]').click(); await expect.poll(() => page.evaluate(() => (window.__copied || '').split('#')[1])).toBe(String(first).split('#').pop());   // the link carries the same code
   const b = await knocker(page, context, 'Ben');
   expect(await knock(b, first, 'Ben')).toBe('in');
   await until(page, () => window.__pdTable.view().members.some(m => m.name === 'Ben'));
@@ -452,4 +453,22 @@ test('between fights a guest taps a square and calls "Explore here"; the ways ou
   await b.mouse.click(box.x + 5.5 * box.width / w, box.y + 3.5 * box.height / h);
   await b.locator('#tabledrawer .abtns').getByRole('button', { name: 'Explore here' }).click();
   await until(page, () => window.__pdTable.view().game.elog.some(l => l === 'Ben calls: explore over there.'));
+});
+
+test('@quick at a table that runs itself nobody can aim at their own side; in a game with friends the DM is asked as before', async () => {
+  const { ruleOf, denyWhy, cleanAllow } = await import('../src/table/allow.js'), g = { allow: cleanAllow({}), enc: { phase: 'combat' } };
+  expect(ruleOf(g, 'friend')).toBe('wait'); expect(ruleOf({ ...g, own: true }, 'friend')).toBe('deny'); expect(denyWhy({ ...g, own: true }, 'friend')).toContain('your own side'); expect(ruleOf({ ...g, own: true }, 'attack')).toBe(ruleOf(g, 'attack'));
+});
+test('damage to a guest\'s hero counts without a tap, and "Give back" in the top line gives the hero to the bots', async ({ app, page, context }) => {
+  test.setTimeout(150000); await ownTable(app, page); await setOut(page); const [cid] = await heroes(page);
+  const b = await guest(page, context); await gcard(b).locator(`[data-sit="${cid}"]`).click(); await until(page, c => Object.values(window.__pdTable.view().game.cards).some(x => x.guest && x.card.cid === c), cid);
+  const hp = p => p.evaluate(c => Object.values(window.__pdTable.view().game.cards).find(x => x.card.cid === c).card.hp.cur, cid), was = await hp(page);
+  await page.evaluate(c => window.__pdTable.submit('g/fx', { key: 'c:' + c, dmg: 3, label: 'A falling brick' }), cid);
+  await expect.poll(() => hp(page)).toBe(was - 3); await expect.poll(() => page.evaluate(() => window.__pdTable.view().game.fx.length)).toBe(0); await expect(b.locator('[data-key="fx"]')).toHaveCount(0);
+  await b.locator('#tabledrawer [data-take]').click(); await until(page, c => Object.values(window.__pdTable.view().game.cards).some(x => x.seat && x.bot && x.card.cid === c), cid); expect(await hp(page)).toBe(was - 3); await expect(gcard(b)).toContainText('Join in?');
+});
+test('@quick a table with its door open keeps the screen on, asks again when the browser let go, and lets it sleep when the door is shut', async () => {
+  const { tickAwake } = await import('../src/table/awake.js'); let asked = 0, last = null; const nav = { wakeLock: { request: async () => { asked++; return last = { released: false, release: async () => { last.released = true; } }; } } }, rest = () => new Promise(r => setTimeout(r));
+  tickAwake(false, nav, 1000); expect(asked).toBe(0); tickAwake(true, nav, 1000); tickAwake(true, nav, 1100); await rest(); tickAwake(true, nav, 1200); expect(asked).toBe(1);
+  last.released = true; tickAwake(true, nav, 2000); expect(asked).toBe(1); tickAwake(true, nav, 12000); await rest(); expect(asked).toBe(2); tickAwake(false, nav, 12100); expect(last.released).toBe(true); tickAwake(true, {}, 13000);
 });

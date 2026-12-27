@@ -1,5 +1,5 @@
 /* PD-460: the party row under the log (design section 3) and a member's card. A view over g.cards and g.npcs: only what the public state holds about the party and its allies, never monsters. */
-import { giveBack } from './guestpane.js';   // MD-129
+import { giveBack, standUp } from './guestpane.js';   // MD-129
 import { activeKey } from './encounter.js';
 import { iconFor } from './classicon.js';
 import { marksOn } from './conds.js';
@@ -82,7 +82,7 @@ export function memberCard({ table: t, g, me, isDM, $, key, aim }) {
       hpb && hpb.tagName === 'BUTTON' ? hpb : null,
       to ? $('button', { class: 'small', title: to.title, onclick: () => t.submit('g/autoplay', { cid: key.slice(2), on: to.on }) }, to.label) : null,
       c && c.guest && !c.away && isDM ? $('button', { class: 'small', 'data-giveback': '', onclick: () => giveBack(t, c.card.cid) }, 'Give back to the bots') : null,
-      c && mine && !isDM ? $('button', { class: 'small', onclick: () => t.submit('g/autoplay', { cid: key.slice(2), on: !c.bot }) }, c.bot ? 'Play it yourself' : 'Let a bot play it') : null,
+      c && mine && c.guest ? $('button', { class: 'small', onclick: () => standUp(t) }, 'Give back to the bots') : c && mine && !isDM ? $('button', { class: 'small', onclick: () => t.submit('g/autoplay', { cid: key.slice(2), on: !c.bot }) }, c.bot ? 'Play it yourself' : 'Let a bot play it') : null,
       isDM && fight && !down && !dy ? condPick({ t, g, $ }, key) : null,
       isDM && fight && !down ? $('button', { class: 'small', onclick: () => t.submit('g/down', { key }) }, 'Down') : null,
       isDM && aim && aim.remove && g.pos[key] ? $('button', { class: 'small', 'aria-label': 'Remove token', onclick: () => aim.remove(key) }, 'Remove from the map') : null,

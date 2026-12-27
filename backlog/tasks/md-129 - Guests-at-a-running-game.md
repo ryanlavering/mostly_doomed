@@ -1,7 +1,7 @@
 ---
 id: MD-129
 title: 'Guests at a running game: join, take over a hero, leave'
-status: In Progress
+status: Needs Review
 assignee: []
 created_date: '2026-12-27T07:30:00Z'
 labels:
@@ -17,3 +17,15 @@ Owner, reading the guide: "we absolutely need a 'Connecting to a running game' o
 
 Design and order of work: docs/design/guests.md.
 <!-- SECTION:DESCRIPTION:END -->
+
+## Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Built: a Just me table runs on with guests there (`party.js` `isSolo`); taking and giving back a hero (`guests.js`, `guestpane.js`); the time limit (`guestclock.js`); the door and the code (`door.js`), the screen kept on (`awake.js`); orders by guests (`orders.js`); the guide's "Connecting to a running game".
+
+Tests: `guests`, `table-orders`, `guide`; `lib/game_table/test/invite.test.mjs`.
+
+To try on real devices (tested only with pages in one browser): scan the code from a phone, take a hero, play a turn, leave. Is 45 seconds right? Is the code beside the map the right size on a TV?
+
+Not built: a guest's own character coming in during a fight (it waits for the next scene).
+<!-- SECTION:NOTES:END -->

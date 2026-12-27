@@ -2,7 +2,7 @@
    renderAllow() is the card in the strip; allowSettings() the DM's "Advanced table rules". Rules: src/table/allow.js. */
 import { folds } from './folds.js';
 import { isGuests } from './owners.js';
-import { ruleOf, pending, counting, dmCall, callText, cleanAllow, healRule, HEALS, HOUSE, houseRule, bodyRule, BODIES, TYPES, MODES, SECS_MAX, WHY_MAX, SWITCHED_OFF } from './allow.js';
+import { ruleOf, pending, counting, dmCall, callText, cleanAllow, healRule, HEALS, HOUSE, houseRule, bodyRule, BODIES, TYPES, MODES, SECS_MAX, WHY_MAX, denyWhy } from './allow.js';
 import { nameOf } from './now.js';
 import { stripNote } from './nowpane.js';
 import { RES, resText } from './result.js';
@@ -19,14 +19,14 @@ const mem = { mine: null, count: { id: '', left: 0, at: 0, sent: 0 }, edit: null
 const dmOf = v => v.game.dm || v.host;
 const when = g => { const e = g.enc; return !e ? '' : e.phase === 'combat' ? `combat|${e.round}|${e.turn}` : e.phase; };
 /** Is this type of action switched off for me? The reason for a greyed button, or ''. */
-export const offWhy = (g, type, isDM) => !isDM && ruleOf(g, type) === 'deny' ? SWITCHED_OFF : '';
+export const offWhy = (g, type, isDM) => !isDM && ruleOf(g, type) === 'deny' ? denyWhy(g, type) : '';
 
 /** Do `run(g)` now, or once the DM allows it. spec = {type, key, text}: what the DM reads. `run` gets the table as it is then. Returns true when it ran at once. */
 export function askFirst(t, spec, run) {
   const v = t.view(), g = v.game, r = v.me === dmOf(v) ? 'once' : ruleOf(g, spec.type);
   if (r === 'once' && v.me !== dmOf(v) && !g.halt) { const c = dmCall(g, dmOf(v), k => nameOf(g, k)); if (c) { stripNote(t, `${callText(c)} Then do that again.`); return false; } }   // PD-447: what needs asking lines up instead
   if (r === 'once' || g.halt) { run(g); return true; }   // a paused table says so itself
-  if (r === 'deny') { stripNote(t, SWITCHED_OFF); return false; }
+  if (r === 'deny') { stripNote(t, denyWhy(g, spec.type)); return false; }
   if (mem.mine && (g.decl || []).some(x => x.a === v.me && x.st === 'no')) mem.mine = null;   // it was answered; the tick that clears it away may still be to come
   if (mem.mine || (g.decl || []).some(x => x.a === v.me && x.st !== 'no')) { stripNote(t, 'One thing at a time: the DM still has your last one.'); return false; }
   mem.mine = { run, when: when(g), at: Date.now(), id: '' }; mem.why = '';

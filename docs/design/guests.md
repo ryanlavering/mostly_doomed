@@ -81,6 +81,9 @@ Each step lands by itself, in this order. Steps 1 and 2 are useful with today's 
 - A character a guest brought is a guest's as well (`guestly` in `owners.js`): nothing the table does by itself waits for it, and it leaves with its guest. It joins at the next scene, not in the middle of a fight.
 - Nobody is the DM at a table that runs itself. What a guest asks of the DM ("Other", looking something over, a door) gets the answer the game would suggest to a DM, at once.
 - The table's device is gone: guests see "The table is away. The game goes on when it is back." They are not offered to run it (`standin.js`): the game belongs to that device.
+- A guest's **Give back** returns the hero to the table (`g/stand`), not to a bot on their own device. Damage and healing on a guest's character count without a tap.
+- A guest cannot aim at their own side: the door is open to anybody with the code, and nobody is there to say no.
+- While the door is open the table keeps its screen on (`awake.js`).
 - Steps 1 and 2 go live only together with step 3.
 - The wait (section 4) is for a turn, a death save, a save, a concentration save, a reaction, a vote and a check. A readied attack keeps its own shorter wait (10 s). Two in a row is two things settled with no sign from the guest between them.
 - Damage and healing on a guest's hero still wait for the guest's own tap, until the hero is a bot's again.

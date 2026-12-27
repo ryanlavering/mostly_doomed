@@ -3,6 +3,8 @@ import { activeKey, isOut } from './encounter.js';
 import { takeOverOf } from './partyrow.js';
 import { nameOf } from './now.js';
 import { handEntry } from './hand.js';
+import { guestEntry } from './owners.js';
+import { standUp } from './guestpane.js';
 
 /** Whom the top-line button is about, or null. A player: their own character. The DM: the friend held on this device while a foe is up, else the friend up now, else the next one in the order. */
 export function takerOf(g, me, isDM) {
@@ -17,7 +19,7 @@ export function takerOf(g, me, isDM) {
 export function takeButton({ t, g, me, isDM, $ }) {
   const k = takerOf(g, me, isDM); if (!k) return null;
   const label = k.bot ? 'Take over' : 'Give back', name = nameOf(g, k.key);
-  return $('button', { type: 'button', class: 'take', 'data-take': k.key, 'aria-label': `${label} ${name}`, title: k.bot ? 'You play this character from their next step' : 'A bot plays this character again', onclick: () => t.submit('g/autoplay', { cid: k.cid, on: !k.bot }) },
+  return $('button', { type: 'button', class: 'take', 'data-take': k.key, 'aria-label': `${label} ${name}`, title: k.bot ? 'You play this character from their next step' : 'A bot plays this character again', onclick: () => (guestEntry(g, me) ? standUp(t) : t.submit('g/autoplay', { cid: k.cid, on: !k.bot })) },   // MD-129: a guest's hero goes back to the table
     label, $('small', { 'aria-hidden': 'true' }, name.split(' ')[0]));
 }
 

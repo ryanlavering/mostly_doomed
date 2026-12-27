@@ -23,7 +23,7 @@ import { renderOver, tickOver, OVER_CSS } from './over.js';
 import { seenShare } from './sweep.js';
 import { waitK } from '../map/walk.js';
 import { tickLamps, packTorches } from './lamppane.js';
-import { renderEnc, encRules, renderFx, renderDoors, rollInitiative, tickEntry, tickTracker, autopilotOn, nextMapRow, arriving } from './encpane.js';
+import { renderEnc, encRules, renderFx, takeHits, renderDoors, rollInitiative, tickEntry, tickTracker, autopilotOn, nextMapRow, arriving } from './encpane.js';
 import { renderXp, tickFx, tickAward, tickLevels } from './xppane.js';
 import { tickLoot } from './loot.js';
 import { tickBodies } from './bodies.js';
@@ -59,7 +59,8 @@ import { tickAllow, asksDM, changedLog, deniedWhy } from './allowpane.js';
 import { packSheets, takeSheets, sendHome } from './handover.js';
 import { tickGuests, guestWhisper, guestCards, dropVisits } from './guestpane.js';   // MD-129
 import { tickGuestClock } from './guestclock.js';
-import { tickDoor, doorCard } from './door.js';
+import { tickDoor, doorCard, doorOn } from './door.js';
+import { tickAwake } from './awake.js';
 import { tickCalls } from './orderspane.js';
 import { tickStandIn, standInCards, standBack, comeHome, watchStandIn } from './standinpane.js';   // MD-18
 import { registerGuard } from './hands.js';
@@ -389,7 +390,7 @@ const isDMnow = () => { const v = table.view(); return v.me === (v.game.dm || v.
 function tick() {
   if (!table || !table.active) { dropMat(); dropVisits(); return; }   // MD-16: the table left: the mat goes with it
   syncRoom(table);
-  { const v = table.view(); if (v.ready) tickDoor(table, v.me === (v.game.dm || v.host) && soloNow()); }   // MD-129: the door stays open behind the start screen too
+  { const v = table.view(); if (v.ready) { const own = v.me === (v.game.dm || v.host) && soloNow(); tickDoor(table, own); tickAwake(own && doorOn(table)); } }   // MD-129: the door stays open behind the start screen too
   if (page && drawer.atStart && soloNow()) return;   // PD-476: the start screen is up: a Just me game waits
   { const pb = document.getElementById('partybtn'), want = table.active ? (table.view().ready && isDMnow() && handsUp(table.view().game).length ? 'Table ✋' : table.view().ready && isDMnow() && asksDM(table.view()) ? 'Table !' : 'Table') : 'Start game'; if (pb && pb.textContent !== want) pb.textContent = want; }   // once a game exists the button is the way back to it (run-4 R4-4)
   const v = table.view(); if (!v.ready || !pd() || !pd().bag) return;
@@ -399,6 +400,7 @@ function tick() {
   if (v.iAmHost && !g.dm) { table.submit('g/dm', { to: me }); return; }   // the creator becomes the DM (JC-8)
   const stand = tickStandIn(table, v, monstersInUse); if (stand === 'busy') return;   // MD-18: before anything this device would publish as DM
   tickGuests(table, table.view(), soloNow());   // MD-129
+  if (dm !== me) takeHits(table, table.view().game, me, pd());
   const cid = LS('md.table.cid'), ch = cid && (bag.characters || []).find(c => c.id === cid);
   if (ch && !guestEntry(table.view().game, me)) {
     const mine = firstOf(g, me), busy = Object.entries(g.cards).some(([u, c]) => u !== me && !c.away && c.card.cid === cid);
