@@ -171,7 +171,7 @@ function examine(t, q) {
 }
 const list = names => names.length > 3 ? `${names.slice(0, 3).join(', ')} and ${names.length - 3} more` : names.join(', ');
 const hurtWords = g => { const h = Object.values(g.cards || {}).filter(c => !c.away && c.card.hp && c.card.hp.cur < c.card.hp.max).map(c => `${c.card.name.split(' ')[0]} ${c.card.hp.cur}/${c.card.hp.max}`); return h.length ? `Hurt: ${h.join(', ')}.` : 'Nobody is hurt.'; };
-function xpOfAward(w) { let pool = []; try { pool = host().monsterPool(); } catch {} return foeXp(w.foes, pool); }
+function xpOfAward(w, g) { let pool = []; try { pool = host().monsterPool(); } catch {} return foeXp(w.foes, pool, g); }
 
 /** The words and the answers of one question: [text, [[label, run, primary]]]. Only what the players see. */
 function card(t, g, q) {
@@ -197,8 +197,8 @@ function card(t, g, q) {
       if (q.step === 'after') return [`The fight is over. ${hurtWords(g)}`, [
         ['Rest', () => answer(t, q, () => { undoPoint(t, 'rest', 'short rest'); t.submit('g/rest', { kind: 'short' }); }), true], ...(leftToWrap(g) ? [['Wrap up', () => answer(t, q, () => openSheet('wrap'))]] : []),   // PD-465
         ['Explore on', () => answer(t, q, () => exploreOn(t, g, true))]]];
-      const w = g.award, { total, unknown } = xpOfAward(w), n = sharers(g, w).length;
-      return [`The fight is over: ${total} XP, ${share(total, n)} each.${unknown.length ? ` None known for ${list(unknown)}.` : ''} ${hurtWords(g)}`, [
+      const w = g.award, { total, unknown } = xpOfAward(w, g), n = sharers(g, w).length;
+      return [`The fight is over: ${total} XP, ${share(total, n, g)} each.${unknown.length ? ` None known for ${list(unknown)}.` : ''} ${hurtWords(g)}`, [
         ['Take the XP', () => { if (q.step !== 'xp') return; q.step = 'after'; keep(t); undoPoint(t, 'xp', 'XP'); t.submit('g/award', { id: w.id, total }); t.emit('state'); }, true]]];
     }
     default: return ['', []];

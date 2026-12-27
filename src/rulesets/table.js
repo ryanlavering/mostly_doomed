@@ -8,6 +8,7 @@ import * as distance from './5e/distance.js';
 import * as rest from './5e/rest.js';
 import * as reward from './5e/reward.js';
 import * as light from './5e/light.js';
+import * as threat from './5e/threat.js';
 import * as toyCheck from './toy/check.js';
 import * as toyTurn from './toy/turn.js';
 import * as toyDown from './toy/down.js';
@@ -18,15 +19,17 @@ import * as pf2Turn from './pf2/turn.js';
 import * as pf2Down from './pf2/down.js';
 import * as pf2Conditions from './pf2/conditions.js';
 import * as pf2Distance from './pf2/distance.js';
+import * as pf2Reward from './pf2/reward.js';
+import * as pf2Threat from './pf2/threat.js';
 import { DEFAULT_RULES } from './default.js';
 
-const FIVE = { known: true, check, turn, down, conditions, distance, rest, reward, light };
+const FIVE = { known: true, check, turn, down, conditions, distance, rest, reward, light, threat };
 /** Rules without darkness: every place is lit. */
 const LIT = { LAMPS: {}, FUEL: 0, FOE_LAMP: '', darkvision: () => 0, monsterSight: () => 0, carriesLight: () => false, edges: () => ({ adv: [], dis: [] }) };
 // The ?debug toy (step 3 of the design) has its own check, turn, down, conditions and distance; rest and reward it borrows from 5e.
-const TOY = { known: true, check: toyCheck, turn: toyTurn, down: toyDown, conditions: toyConditions, distance: toyDistance, rest, reward, light: LIT };
-// The second edition (MD-114): a table of it can only be made by a test until it has a sheet and monsters of its own; rest, reward and light are still 5e's.
-const PF2 = { known: true, check: pf2Check, turn: pf2Turn, down: pf2Down, conditions: pf2Conditions, distance: pf2Distance, rest, reward, light };
+const TOY = { known: true, check: toyCheck, turn: toyTurn, down: toyDown, conditions: toyConditions, distance: toyDistance, rest, reward, light: LIT, threat };
+// The second edition (MD-114): a table of it can only be made by a test until New game offers it (step 4); rest and light are still 5e's.
+const PF2 = { known: true, check: pf2Check, turn: pf2Turn, down: pf2Down, conditions: pf2Conditions, distance: pf2Distance, rest, reward: pf2Reward, light, threat: pf2Threat };
 export const TABLE_RULES = { '5e': FIVE, toy: TOY, pf2: PF2 };
 /** Rules this version does not know: nothing hits, nothing is settled. */
 export const UNKNOWN_TABLE = {
@@ -39,6 +42,7 @@ export const UNKNOWN_TABLE = {
   rest: { KINDS: [], barred: () => '', wakes: () => false, spendsDice: () => false, diceOpen: () => false, botSpends: () => false, diceOk: () => false, diceWords: () => '', ends: t => t },
   reward: { MAX: 0, valid: () => false, share: () => 0, sharers: () => [], foeXp: foes => ({ total: 0, unknown: [...foes] }), scenes: () => 0 },
   light: LIT,
+  threat: { budget: () => 0, worth: () => 0, crowd: () => 1, foe: () => false, leads: () => false, SPARE: 0, each: () => 0 },
 };
 /** The rules of the table `g` (anything with `rules`); missing means 5e. */
 export function rulesetOfTable(g) {

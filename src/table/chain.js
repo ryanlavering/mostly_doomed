@@ -70,7 +70,7 @@ export function chainOf(g, x = {}) {
   const w = g.award, e = g.enc;
   if (w && x.xp && !(e && (e.phase !== 'free' || e.defeat)) && !out.some(l => l.kind === 'burst' || l.kind === 'area')) {
     const { total, unknown } = x.xp;
-    line({ id: 'xp:' + w.id, kind: 'xp', does: `XP for the fight: ${total}, ${share(total, sharers(g, w).length)} each${unknown.length ? ` (none known for ${unknown.slice(0, 3).join(', ')})` : ''}`, needs: unknown.length ? 'ruling' : 'nothing', state: 'due', why: WHY.xp });
+    line({ id: 'xp:' + w.id, kind: 'xp', does: `XP for the fight: ${total}, ${share(total, sharers(g, w).length, g)} each${unknown.length ? ` (none known for ${unknown.slice(0, 3).join(', ')})` : ''}`, needs: unknown.length ? 'ruling' : 'nothing', state: 'due', why: WHY.xp });
   }
   return out;
 }

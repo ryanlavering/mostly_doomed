@@ -22,7 +22,7 @@ function isLocal(t, g, k) {
   const e = Object.entries(g.cards || {}).find(([, c]) => !c.away && 'c:' + c.card.cid === k);
   return !e || !!e[1].seat || isMine(g, t.view().me, e[1]);
 }
-const xpOf = (g, pd) => { let pool = []; try { pool = pd.monsterPool(); } catch {} return foeXp(g.award.foes, pool); };
+const xpOf = (g, pd) => { let pool = []; try { pool = pd.monsterPool(); } catch {} return foeXp(g.award.foes, pool, g); };
 /** The list as the DM's device sees it; [] anywhere else. */
 export function linesOf(t) {
   const v = t.view(), g = v.game, me = v.me; if (!g || me !== (g.dm || v.host)) return [];

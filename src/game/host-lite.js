@@ -45,7 +45,7 @@ export function createHost({ panel, listView=null, sheetTop=null }){
 
   const {parseNotation,fmtNotation,quickRoll}=plainNotation();
   let chars=null;
-  const {allPacks,monsterByName,packRef}=makePacks({ops:()=>chars.ops});
+  const {allPacks,monsterPool,monsterByName,packRef}=makePacks({ops:()=>chars.ops});
   const {initOps,rowChar,rowHpOf}=makeTracker({getBag:()=>bag,save,ops:()=>chars.ops});
   const addLog=e=>{ appendLog(bag,e); save(); };
 
@@ -93,7 +93,7 @@ export function createHost({ panel, listView=null, sheetTop=null }){
     goOn:(id,later)=>half.goOn(id,later), halfMade:()=>half.list(), leftForm:()=>half.bar(),
   };
   window.__pd=pd;
-  installHostApi({pd,getBag:()=>bag,save,ops:()=>chars.ops,allPacks,packRef,monsterByName,initOps,rowChar,rowHpOf,sheetRoll,castFromList,addLog,root:()=>panel.root,render:()=>chars.render(),random:()=>random()});
+  installHostApi({pd,getBag:()=>bag,save,ops:()=>chars.ops,allPacks,packRef,monsterPool,monsterByName,initOps,rowChar,rowHpOf,sheetRoll,castFromList,addLog,root:()=>panel.root,render:()=>chars.render(),random:()=>random()});
 
   watchStore({key:BAG_KEY,root:()=>panel.root,reread:waited=>{ const o=stored(); if(!o) return; applyShared(bag,sharedParts(o),waited?chars.view.id:null);
     if(bag.active.character&&!chars.ops.find(bag.active.character)) delete bag.active.character; if(waited) save(); redraw(); }});

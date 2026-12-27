@@ -39,8 +39,9 @@ import { sheetName } from './sheetlink.js';
 import { withIcon } from './classicon.js';
 import { unpopulate, mapMonsters, lurkers } from '../map/mappane.js';
 import { endEncounter, startEncounter } from './snapctl.js';
-import { pickMonsters, place, rewardSpot, entrySpots, startSpots, layScene, pickBoss, budgetOf, xpOf, crNum, TOUGH } from '../map/scene.js';
+import { pickMonsters, place, rewardSpot, entrySpots, startSpots, layScene, pickBoss, crNum, TOUGH } from '../map/scene.js';
 import { entryFor, tableOf, poolFor, landBound } from '../map/scenetables.js';
+import { rulesetOfTable } from '../rulesets/table.js';
 import { secretsOf, untold, tellUntold, setHiddenCaptive, hideInScene, loadMapRecord, reopenMap, lightAt, sightOn, setSight, darken, loadLocal, enterDark, lightWayIn } from '../map/mappane.js';
 import { fits } from '../map/path.js';
 import { SAMPLES, CATEGORIES, sampleExport } from '../map/samples.js';
@@ -89,7 +90,8 @@ export function populate(t, g, pd, rng = Math.random, scene = null, moved = fals
   { const rows0 = (pd.bag.init && pd.bag.init.rows) || []; if (gone.length && pd.bag.init) pd.bag.init.rows = rows0.filter(r => !gone.some(n => r.name === n)); }
   const can = hurtable(pd, here.map(c => c.card.cid));   // MD-74
   const rolled = pd.monsterPool().filter(m => m.random !== false && can(m));   // MD-27: one's own may be kept out of random scenes
-  const taken = Object.values(g.pos), top = Math.max(...lv) + 1, near = n => poolFor(rolled, entryFor('place', scene).id, m => xpOf(m.cr) >= 25 && crNum(m.cr) <= n), full = here.filter(c => c.card.hp).map(c => c.card.hp.max);
+  const T = rulesetOfTable(g).threat, xpOf = cr => T.worth(crNum(cr), lv);
+  const taken = Object.values(g.pos), top = Math.max(...lv) + 1, near = n => poolFor(rolled, entryFor('place', scene).id, m => xpOf(m.cr) > 0 && T.foe(crNum(m.cr)) && crNum(m.cr) <= n), full = here.filter(c => c.card.hp).map(c => c.card.hp.max);
   const stop = scene && !moved && entryFor('trouble', scene).id === 'welcome';   // MD-32: a stop: people, some of them traders, and nobody to fight
   if (stop) {
     const place = entryFor('place', scene).id, folk = folkFor({ map: real || map, place, rng, taken: Object.values(g.pos), near: start, bed: pd.bedPrice ? pd.bedPrice(g.rules) : 0, stock: k => pd.stock ? pd.stock(k, Math.round(lv.reduce((a, b) => a + b, 0) / lv.length), rng, g.rules) : [], newName: () => pd.newName ? pd.newName(rng, Object.values(g.cards).map(c => c.card.name)).split(' ')[0] : 'A stranger' });
@@ -98,9 +100,9 @@ export function populate(t, g, pd, rng = Math.random, scene = null, moved = fals
     hideInScene(t, { feats: folk }); setSight(true); darken(t); return `Nobody to fight here. About: ${folk.map(f => f.name).join('; ')}.`;
   }
   const tale = scene && !moved ? storyScene(t, g, { map: real || map, place: entryFor('place', scene).id, taken, pd }) : { feat: null, villain: false, carried: false };   // MD-33
-  const due = scene && !moved && bossNow(t, g, pd, budgetOf(lv) * tough / lv.length), boss = due || tale.villain ? pickBoss(near(top + 1), lv, rng, { avoid: recent, share: tough, hp: full.length ? full.reduce((a, b) => a + b, 0) / full.length : 0 }) : [];   // MD-60
-  const laid = scene && layScene(map, start, near(top), lv, rng, entryFor('trouble', scene).id, { taken, avoid: recent, tough: tough, boss });
-  const picks = laid ? laid.picks : pickMonsters(rolled.filter(landBound), lv, rng, { avoid: recent, share: tough });
+  const due = scene && !moved && bossNow(t, g, pd, T.each(T.budget(lv) * tough, lv.length)), boss = due || tale.villain ? pickBoss(near(top + 1), lv, rng, { T, avoid: recent, share: tough, hp: full.length ? full.reduce((a, b) => a + b, 0) / full.length : 0 }) : [];   // MD-60
+  const laid = scene && layScene(map, start, near(top), lv, rng, entryFor('trouble', scene).id, { T, taken, avoid: recent, tough: tough, boss });
+  const picks = laid ? laid.picks : pickMonsters(rolled.filter(landBound), lv, rng, { T, avoid: recent, share: tough });
   const spots = laid ? laid.spots : place(map, picks.map(m => ({ sz: SIZE[m.size] || 1 })), start, rng, { taken, together: true }), counts = {}, rows = [], hidden = [];
   recent.push(...new Set(picks.map(m => m.name))); recent.splice(0, Math.max(0, recent.length - 6));
   const inUse = namesInUse(g, pd.bag.init && pd.bag.init.rows);   // a Goblin 1 the DM placed by hand keeps its name to itself

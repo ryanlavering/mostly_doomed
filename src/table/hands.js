@@ -65,6 +65,7 @@ export function registerGuard(t, pd = host()) {
   const ops = pd && pd.charOps; if (!ops || !ops.setHandGuard || ops.handGuard && ops.handGuard.table === t) return;
   ops.setHandGuard({
     table: t,
+    rules: () => { try { return (t.active && t.view().game.rules) || ''; } catch { return ''; } },   // whose monsters the host looks up
     dropped: id => { try { return t.active ? droppedOf(t.view().game, 'c:' + id) : []; } catch { return []; } },
     check(c, it, patch) {
       if (known) return { ok: true };

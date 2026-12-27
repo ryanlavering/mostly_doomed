@@ -18,10 +18,10 @@ import { sellableOf, boughtItem } from './selling.js';
 import { rulesetOf } from './rulesets/index.js';
 import { randomName } from './names.js';
 
-/** env: pd (the host object), getBag, save, ops(), allPacks, packRef, monsterByName, initOps, rowChar, rowHpOf, sheetRoll, castFromList,
+/** env: pd (the host object), getBag, save, ops(), allPacks, packRef, monsterPool, monsterByName, initOps, rowChar, rowHpOf, sheetRoll, castFromList,
     addLog, renderLog, root() (where the sheet is drawn), render() (redraw it), renderBag, random() (the page's seeded rng) */
 export function installHostApi(env){
-  const { pd, getBag, save, ops, allPacks, packRef, monsterByName, initOps, rowChar, rowHpOf, sheetRoll, castFromList, addLog, renderLog=()=>{}, root, render, renderBag=()=>{}, random } = env;
+  const { pd, getBag, save, ops, allPacks, packRef, monsterPool, monsterByName, initOps, rowChar, rowHpOf, sheetRoll, castFromList, addLog, renderLog=()=>{}, root, render, renderBag=()=>{}, random } = env;
 const refOf=c=>{ const R=rulesetOf(c); return R.ref?R.ref(packRef()):packRef(); };   // a rule set with weapons of its own (MD-117)
 pd.nextTurn=()=>{ initOps.next(); try{ renderLog(); }catch(e){} return pd.trackerRows(); };   // H4: step the tracker (also fires the pd:turn event)
 pd.handsOf=(cid,o)=>{ const c=ops().find(cid); return c&&c.form?[]:handsView(c,refOf(c),o).items; };   // PD-365: what is in hand: [{id,name,state,need,kind,key,...}]
@@ -78,7 +78,7 @@ pd.castWord=cid=>{ if(pd.formOf(cid)) return {ok:false}; const r=ops().castSpell
 pd.giveAwayPotion=cid=>{ const it=potionOf(cid); if(!it||typeof it.uses!=='number'||it.uses<1) return {ok:false}; const c=ops().find(cid), r=ops().edit(cid,{items:c.items.map(i=>i.id===it.id?{...i,uses:i.uses-1}:i)}); save(); const h=healingDice(it)||{n:2,d:4,mod:2}; return {ok:!!(r&&r.ok),dice:`${h.n}d${h.d}+${h.mod}`}; };   // a potion handed to someone else: spends a use without healing its owner
 pd.hasPotion=cid=>!!potionOf(cid);
 pd.drinkPotion=cid=>{ const it=potionOf(cid); if(!it) return {ok:false}; const r=ops().useItem(cid,it.id); save(); return {ok:!!(r&&r.ok)}; };
-pd.monsterPool=()=>allPacks().flatMap(p=>p.monsters||[]);   // PD-342 E2: every monster record, for scene population
+pd.monsterPool=monsterPool;   // PD-342 E2: every monster record of the table's rules, for scene population
 pd.monsterInfo=name=>monsterInfo(monsterByName(name),packRef());   // H3: size, speed in feet, ability mods, attacks with reach
 /* MD-27: one's own monsters go along when the DM hands over, only those the game names */
 pd.ownMonsters=names=>{ const want=new Set(names.map(n=>String(n).replace(/\s+\d+$/,'').toLowerCase())); return loadOwn(localStorage).filter(m=>want.has(m.name.toLowerCase())); };

@@ -56,13 +56,13 @@ const weaponNamed = (ref, n) => { if (!ref || !ref.weapon) return null; const w 
 /** What a map needs from a monster record: size, speeds in feet, ability modifiers and its attacks with reach (reach 5 unless the record says). */
 export function monsterInfo(m, ref) {
   if (!m) return null;
-  const mods = {}; for (const a of ['str', 'dex', 'con', 'int', 'wis', 'cha']) mods[a] = Math.floor(((m.abilities && m.abilities[a]) ?? 10) / 2 - 5);
-  return { name: m.name, kind: String(m.type || '').toLowerCase().replace(/\s*\(.*$/, '').trim(), cr: m.cr, ...(m.tactics ? { tactics: m.tactics } : {}), ...(m.multi ? { multi: m.multi } : {}), size: m.size || 'Medium', speed: walkSpeed(m.speed), speeds: speedsOf(m.speed), ac: m.ac, mods, passive: Number.isInteger(m.passive) ? m.passive : 10 + mods.wis, attacks: (m.attacks || []).map(a => ({ name: a.name, ranged: /^ranged/i.test(a.kind || ''), thrown: /melee or ranged/i.test(a.kind || ''), range: /ranged/i.test(a.kind || '') ? a.range || rangeIn(weaponNamed(ref, a.name)) || (/^ranged/i.test(a.kind) ? 60 : 20) : 0, long: /ranged/i.test(a.kind || '') ? a.long || longIn(weaponNamed(ref, a.name)) : 0, toHit: a.toHit, damage: a.damage, type: a.type || '', reach: Number.isInteger(a.reach) ? a.reach : 5, ...(a.plus ? { plus: a.plus } : {}), ...(a.rider ? { rider: a.rider } : {}), ...(a.save ? { save: a.save } : {}) })) };
+  const mods = {}; for (const a of ['str', 'dex', 'con', 'int', 'wis', 'cha']) mods[a] = m.mods ? m.mods[a] || 0 : Math.floor(((m.abilities && m.abilities[a]) ?? 10) / 2 - 5);
+  return { name: m.name, kind: String(m.type || '').toLowerCase().replace(/\s*\(.*$/, '').trim(), cr: m.cr, ...(m.tactics ? { tactics: m.tactics } : {}), ...(m.multi ? { multi: m.multi } : {}), size: m.size || 'Medium', speed: walkSpeed(m.speed), speeds: speedsOf(m.speed), ac: m.ac, mods, ...(m.saves ? { saves: m.saves } : {}), ...(Number.isInteger(m.sight) ? { sight: m.sight } : {}), passive: Number.isInteger(m.passive) ? m.passive : 10 + mods.wis, attacks: (m.attacks || []).map(a => ({ name: a.name, ranged: /^ranged/i.test(a.kind || ''), thrown: /melee or ranged/i.test(a.kind || ''), range: /ranged/i.test(a.kind || '') ? a.range || rangeIn(weaponNamed(ref, a.name)) || (/^ranged/i.test(a.kind) ? 60 : 20) : 0, long: /ranged/i.test(a.kind || '') ? a.long || longIn(weaponNamed(ref, a.name)) : 0, toHit: a.toHit, damage: a.damage, type: a.type || '', reach: Number.isInteger(a.reach) ? a.reach : 5, ...(a.plus ? { plus: a.plus } : {}), ...(a.rider ? { rider: a.rider } : {}), ...(a.save ? { save: a.save } : {}) })) };
 }
 /** The modifier a target adds to a saving throw: a character's sheet number, or a monster's ability modifier. */
 export function saveModOf(target, ability) {
   if (target && target.stats) return saveBonus(target, ability);
-  const info = target && target.mods ? target : monsterInfo(target); return info ? info.mods[ability] ?? 0 : 0;
+  const info = target && target.mods ? target : monsterInfo(target); return info ? (info.saves || {})[ability] ?? info.mods[ability] ?? 0 : 0;
 }
 
 const PHYSICAL = ['bludgeoning', 'piercing', 'slashing'];
@@ -70,10 +70,18 @@ const PHYSICAL = ['bludgeoning', 'piercing', 'slashing'];
 export function resistancesOf(who) {
   const out = { resist: new Set(), vulnerable: new Set(), immune: new Set() }; if (!who) return out;
   for (const k of ['resist', 'vulnerable', 'immune']) for (const t of Array.isArray(who[k]) ? who[k] : []) out[k].add(String(t).toLowerCase());
+  if (who.soak || who.weak || who.hard) out.flat = { soak: who.soak || [], weak: who.weak || [], hard: who.hard || 0 };
   const sp = who.system && who.system !== DEFAULT_RULES ? '' : String(who.species || '').toLowerCase();   // what 5e gives its species
   if (/dwarf/.test(sp)) out.resist.add('poison'); if (/tiefling/.test(sp)) out.resist.add('fire');
   if (who.active && who.active.rage) for (const t of PHYSICAL) out.resist.add(t);
   return out;
+}
+/** The second edition's way: weakness adds a number, then resistance and Hardness take one away. Entries are [type, how much, ...what gets past it]. */
+function flatHarm(n, t, { soak, weak, hard }, how) {
+  if (!n) return { applied: 0, why: '' };
+  const is = w => w === t || w === 'physical' && PHYSICAL.includes(t) || w === 'silver' && !!how.silvered || w === 'adamantine' && !!how.adamantine;
+  const most = list => Math.max(0, ...list.filter(([w, , ...past]) => is(w) && !past.some(is)).map(e => e[1])), w = most(weak), r = most(soak) + hard;
+  return { applied: Math.max(0, n + w - r), why: w > r ? 'weak to it' : r > w ? 'resistant' : '' };
 }
 /** What a hit of this type finally does: immunity 0, resistance half (rounded down), vulnerability double; resistance and vulnerability cancel. */
 /** `how` describes a weapon hit: {weapon: true, magic, silvered, adamantine}. "(nonmagical...)" entries count only against a weapon that is not magical (nor made of the named metal). */
@@ -82,6 +90,7 @@ export function damageTaken(amount, type, res, how = {}) {
   if (!t || !res) return { applied: n, why: '' };
   const has = set => { for (const e of set) { const m = /^(\w+)(?: \(nonmagical(?:, not (\w+))?\))?$/.exec(e); if (!m || m[1] !== t) continue; if (!e.includes('(') || (how.weapon && !how.magic && !(m[2] && how[m[2]]))) return true; } return false; };
   if (has(res.immune)) return { applied: 0, why: 'immune' };
+  if (res.flat) return flatHarm(n, t, res.flat, how);
   const r = has(res.resist), v = has(res.vulnerable);
   if (r && !v) return { applied: Math.floor(n / 2), why: 'resistant' }; if (v && !r) return { applied: n * 2, why: 'vulnerable' };
   return { applied: n, why: '' };

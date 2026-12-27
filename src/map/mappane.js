@@ -401,7 +401,7 @@ const look = (g, m, viewers) => seenFrom(g, m, viewers, { secret: new Set(m.secr
 const lightSig = (g, m) => isDark(g, m) ? '|d' + JSON.stringify([Object.entries(g.lamps || {}).map(([k, l]) => k + l.kind), Object.values(g.cards || {}).map(c => c.card.dv || 0), m === st.local ? hiddenLamps(m) : [], Object.entries(g.pos).filter(([, p]) => p.lamp).map(([k, p]) => [k, p.x, p.y, (g.enc && g.enc.down[k]) || 0])]) : '';
 /** What a monster's token says about the dark, for g/place: only where it is dark. */
 function sightFor(g, m, key) {
-  if (key[0] !== 'm' || !isDark(g, m)) return {}; const R = rulesetOfTable(g).light, i = (() => { try { return host().monsterInfo(key.slice(2).replace(/\s+\d+$/, '')); } catch { return null; } })() || {}, dv = R.monsterSight(i.name || key.slice(2), i.type || i.kind || '');
+  if (key[0] !== 'm' || !isDark(g, m)) return {}; const R = rulesetOfTable(g).light, i = (() => { try { return host().monsterInfo(key.slice(2).replace(/\s+\d+$/, '')); } catch { return null; } })() || {}, dv = Number.isInteger(i.sight) && R.FUEL ? i.sight : R.monsterSight(i.name || key.slice(2), i.type || i.kind || '');
   return { dv, ...(R.carriesLight(i.type || i.kind || '', dv) ? { lamp: R.FOE_LAMP } : {}) };
 }
 /** From the DM's poll: monsters laid out in a dark place get their eyes and their torches. */

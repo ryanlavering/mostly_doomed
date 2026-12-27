@@ -1,7 +1,7 @@
 ---
 id: MD-122
 title: 'Second-edition monsters and encounters (step 3 of MD-76)'
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-27T01:30:00Z'
 labels:
@@ -29,4 +29,5 @@ What has to change:
 - `src/packref.js`, `src/hostapi.js`: `monsterPool` and `monsterByName` answer for the table's rule set; Giant Rat and Wolf exist in both.
 - `src/hooks.js`: `monsterInfo` works modifiers out from scores; `resistancesOf`/`damageTaken` halve and double, here it is a number less or more; hardness; monster saves have their own bonus (`pd.rollSave`).
 - `src/map/scene.js` (budgetOf, xpOf, the group multiplier, pickMonsters, pickBoss) and `src/table/encpane.js:83-112`, `bossNow`: measure by the rule set. XP here depends on the party's level and nobody splits it: `src/rulesets/pf2/reward.js` of its own.
+Done, 2026-12-26: 53 creatures; `threat` is a new part every rule set answers; `src/rulesets/monsters.js` gives a table its own monsters, by the guard the table registers with the host (`rules()` in `src/table/hands.js`). The credit line of Monster Core came from two places that agree word for word (2e.aonprd.com/Licenses.aspx is one), so no photo of the book is needed. Step 2's numbers were compared with the same source: all the same. Nothing changes for a table of 5e (golden fights the same). Tests: tests/pf2-monsters.spec.mjs.
 <!-- SECTION:NOTES:END -->

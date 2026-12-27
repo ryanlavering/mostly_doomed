@@ -7,8 +7,9 @@ import { levelUpReady, levelOf, scoreOf, SHEETS, DEFAULT_RULES } from '../charac
 import { isMine } from './owners.js';
 import { rulesetOfTable } from '../rulesets/table.js';
 
+const levelsOf = g => Object.values((g && g.cards) || {}).filter(c => !c.away && (!g.award || g.award.cids.includes(c.card.cid))).map(c => Number(c.card.level) || 1);
 /** The XP of the fight's foes: {total, unknown}. How it is counted is the rules' (MD-15). */
-export const foeXp = (foes, pool, g = null) => rulesetOfTable(g).reward.foeXp(foes, pool);
+export const foeXp = (foes, pool, g = null) => rulesetOfTable(g).reward.foeXp(foes, pool, levelsOf(g));
 
 let sure = '';   // the offer the DM tapped Dismiss on once: the second tap gives nobody XP
 /** The DM's card while an offer is open: foes, an editable total, the split, one tap to award. */
@@ -18,7 +19,7 @@ export function renderXp({ table: t, g, isDM, $ }) {
   const {total, unknown} = foeXp(w.foes, pool, g), n = sharers(g, w).length;
   const inp = $('input', { type: 'number', inputmode: 'numeric', min: '0', max: String(XP_MAX), step: '1', 'aria-label': 'XP for the fight', 'data-keep': 'xp:' + w.id, value: String(total) });
   const out = $('div', { class: 'st', role: 'status', 'data-xp-split': '' });
-  const upd = () => { const v = Number(inp.value); out.textContent = inp.value !== '' && Number.isInteger(v) && v >= 0 && v <= XP_MAX ? `${v} XP, ${share(v, n)} each (${n} character${n === 1 ? '' : 's'})` : `Type a whole number from 0 to ${XP_MAX}.`; };
+  const upd = () => { const v = Number(inp.value); out.textContent = inp.value !== '' && Number.isInteger(v) && v >= 0 && v <= XP_MAX ? `${v} XP, ${share(v, n, g)} each (${n} character${n === 1 ? '' : 's'})` : `Type a whole number from 0 to ${XP_MAX}.`; };
   inp.addEventListener('input', upd); upd(); setTimeout(upd, 0);   // after the drawer put a half-typed value back
   const award = () => { const v = Number(inp.value); if (inp.value === '' || !Number.isInteger(v) || v < 0 || v > XP_MAX) { upd(); return; } inp.value = ''; undoPoint(t, 'xp', 'XP'); t.submit('g/award', { id: w.id, total: v }); };
   return $('div', { class: 'card', 'data-pending': '', 'data-key': 'xp', 'data-qk': 'xp:' + w.id, 'data-nonstop': '' }, $('h2', {}, 'Award XP'),

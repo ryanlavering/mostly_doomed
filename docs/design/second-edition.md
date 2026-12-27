@@ -18,8 +18,8 @@ Read on 2026-12-26 from the Player Core credits on roll20.net. Paizo's own licen
 
 1. **The table's rules** (MD-114, done): `src/rulesets/pf2/`, played by bots in a test.
 2. **A sheet** (MD-117, done): `pf2/sheet.js` (`SHEETS.pf2`), `pf2/facts.js`, `pf2/gear.js` (20 weapons, 11 armors). Attributes, trained to legendary, Perception, three saves, Class DC, 1000 XP a level; fighter, rogue, cleric, wizard, level 1 to 4; quick create. Marked `draft`: no screen offers it.
-3. **Monsters**: a pack of about 30 creatures of levels -1 to 5; encounters built from the XP budget by party level.
-4. **New game** offers the rules; the turn screen shows three actions instead of "Action" and "Bonus action". This is the first version the owner can play in Full auto.
+3. **Monsters** (MD-122, done): `pf2/bestiary.js` (53 creatures, levels -1 to 5, written by `scripts/packs/pf2-monsters.py`), `pf2/threat.js` (the size of a fight by the party's level), `pf2/reward.js` (XP not split). A table looks up the monsters of its own rules (`src/rulesets/monsters.js`).
+4. **New game** offers the rules (and the About screen then shows the ORC notice and both credits of NOTICE.md); the turn screen shows three actions instead of "Action" and "Bonus action". This is the first version the owner can play in Full auto.
 5. **What a fight still lacks**: wounded, dying 2 after a critical, Stand and Step as actions, Raise a Shield, Reactive Strike for those who have it, conditions with values, area saves with four degrees.
 6. **Spells and class features**, healing first.
 7. **Resting and treasure**: ten-minute rests with Treat Wounds, a night, prices.
@@ -36,5 +36,11 @@ Read on 2026-12-26 from the Player Core credits on roll20.net. Paizo's own licen
 - No feats, spells, class features, skill increases or background skill. A cleric (warpriest) and a wizard have only their weapon until step 6, so a wizard is weak until then. A rogue is a thief: Dexterity counts for damage too, but there is no sneak attack.
 - Levels stop at 4: at 5 attributes and weapon training change.
 - Shields do nothing until they can be raised (step 5), so nobody starts with one. Reloading takes no action. Dice that grow in two hands, volley, sweep, forceful and the like are left out.
-- The ranks and numbers were written from knowledge of the book, and the sums tested by hand; compare them with the book once before step 4.
+- The ranks and numbers were compared with the records of github.com/foundryvtt/pf2e on 2026-12-26: all the same.
 - Who sees in the dark is still 5e's list.
+
+## Known to be simplified in step 3
+
+- Monsters have their Strikes and nothing else: no grabs, poisons, webs, auras or reactions. A Strike without damage (a web) is left out, and reloading takes no action.
+- A shot goes two range increments, the second at -2. Traits of a Strike (agile, deadly, sweep) are not counted.
+- Hardness comes off each kind of damage in a hit, not once off the sum. The part of a hit that is precise or critical is not told apart.
