@@ -49,7 +49,7 @@ body.tablepage .gflow .gfhead{flex:none;display:flex;align-items:center;gap:10px
 body.tablepage .gfhead b{display:block;font-size:17px;line-height:21px}
 body.tablepage .gfhead small{display:block;font-size:14px;color:var(--dim)}
 body.tablepage .gfbody{width:100%;max-width:520px;margin:0 auto;box-sizing:border-box;padding:16px;display:grid;gap:12px}
-body.tablepage .gfbody p{margin:0}
+body.tablepage .gfbody p{margin:0;overflow-wrap:anywhere}
 body.tablepage .gfbody small{font-size:14px}
 body.tablepage .gfbody label{display:grid;gap:4px;font-size:14px;color:var(--dim)}
 body.tablepage .gfbody :is(input,select){width:100%;box-sizing:border-box;min-height:48px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:16px system-ui}

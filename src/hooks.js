@@ -23,7 +23,7 @@ export function attacksOf(ch, ref) {
   return rows.filter(r => r.kind === 'ATTACK').map(r => {
     const id = r.key.replace(/^s?atk:/, ''), it = items.get(id), rec = it && ref && ref.weapon ? weaponRec(ref, it.name) : null;
     if (/^satk:/.test(r.key)) { const sp = spellNamed(ref, r); return { key: r.key, label: r.label, bonus: r.bonus, ...spellReach(sp), ...(sp && sp.level > 0 ? { slot: sp.level } : {}), spell: true, ...hitOf(ch, r, it, rec, ref), damageKey: r.key.replace(/^(s?)atk:/, '$1dmg:') }; }
-    return { key: r.key, label: r.label, bonus: r.bonus, ranged: r.tags.includes('ranged'), reach: bigWeapon(rec) ? 10 : 5, range: rangeIn(rec) || (r.tags.includes('ranged') ? 60 : 0), long: longIn(rec), thrown: thrownIn(rec), ...(/loading/i.test((rec && rec.properties) || '') ? { loading: true } : {}), ...(rec && rec.agile ? { agile: true } : {}), ...hitOf(ch, r, it, rec, ref), ...(r.flat ? { flat: r.flat } : {}), damageKey: r.key.replace(/^(s?)atk:/, '$1dmg:') };
+    return { key: r.key, label: r.label, bonus: r.bonus, ranged: r.tags.includes('ranged'), reach: bigWeapon(rec) ? 10 : 5, range: rangeIn(rec) || (r.tags.includes('ranged') ? 60 : 0), long: longIn(rec), thrown: thrownIn(rec), ...(/loading/i.test((rec && rec.properties) || '') ? { loading: true } : {}), ...(r.agile || rec && rec.agile ? { agile: true } : {}), ...hitOf(ch, r, it, rec, ref), ...(r.flat ? { flat: r.flat } : {}), damageKey: r.key.replace(/^(s?)atk:/, '$1dmg:') };
   });
 }
 /** PD-365: the hands of a character for the table: every weapon and shield on the sheet with where it is now. {items: [{id, name, state: 'held'|'carried'|'dropped'|'stowed', need, kind, ranged, reach, range, thrown, key}], used, free}.

@@ -26,14 +26,15 @@ async function newSolo(p) {
   await expect(party(p)).toBeVisible(); await expect(head(p)).toContainText('Party'); await expect(head(p).locator('h2')).toHaveAttribute('data-sub', 'New game, step 2 of 3');
 }
 async function toScene(p) { await party(p).getByRole('button', { name: 'Next: set the scene' }).click(); await expect(scene(p)).toBeVisible(); }
-async function begin(p) {
+async function begin(p, quiet) {
   for (const [id, n] of Object.entries(SCENE)) await scene(p).locator(`[data-scenerow="${id}"] select`).selectOption(String(n));
+  if (quiet) await scene(p).locator('[data-scenerow="trouble"] select').selectOption({ label: 'Quiet' });   // no fight begins before the test holds the game
   await scene(p).locator('[data-begin]').click(); await until(p, () => !!window.__pdTable.view().game.enc && !!window.__pdTable.view().game.map);
 }
 /** A game on its way: a full party of random heroes on a map. */
-async function playing(p, query) {
+async function playing(p, query, quiet) {
   await open(p, query); await newSolo(p); await party(p).getByRole('button', { name: 'Fill with random heroes' }).click(); await count(p, 4);
-  await toScene(p); await begin(p); await until(p, () => Object.keys(window.__pdTable.view().game.pos).filter(k => k[0] === 'c').length === 4);
+  await toScene(p); await begin(p, quiet); await until(p, () => Object.keys(window.__pdTable.view().game.pos).filter(k => k[0] === 'c').length === 4);
 }
 /** A monster beside the party, initiative rolled, and everything held still. */
 async function fight(p) {
@@ -86,7 +87,7 @@ test('New game: who plays, the party, the scene; Back loses nothing; a reload ke
   await expect(startScreen(page).getByRole('button')).toHaveText([/New game/, /Join a game/, /Characters/, /Saved games/, 'How to play', 'The Book', 'About']);
   await look(page, 'start-first', '.startscreen');
   await startScreen(page).getByRole('button', { name: /New game/ }).click();
-  await expect(over(page).locator('.gfhead')).toContainText('Who plays?'); await expect(over(page).locator('select')).toHaveCount(0);   // one rule set: no choice
+  await expect(over(page).locator('.gfhead')).toContainText('Who plays?'); await expect(over(page).getByLabel('Rules')).toHaveValue('5e');   // MD-127: two rule sets, 5e unless somebody asks
   await look(page, 'who', '.gflow');
   await over(page).getByRole('button', { name: /With friends/ }).click(); await expect(over(page).getByLabel('Your name')).toBeVisible(); await look(page, 'who-friends', '.gflow');
   await over(page).getByRole('button', { name: '‹ Back' }).click(); await expect(over(page)).toHaveCount(0); expect(await page.evaluate(() => window.__pdTable.active)).toBe(false);
@@ -110,9 +111,9 @@ test('New game: who plays, the party, the scene; Back loses nothing; a reload ke
 });
 
 test('at the table: Edit in the party row, the menu, swap, remove, add, random, make one, and the sheet', async ({ app, page }) => {
-  test.setTimeout(150000); await playing(page); await page.evaluate(() => window.__pdTable.submit('g/pause', { on: true }));
+  test.setTimeout(150000); await playing(page, undefined, true); await page.evaluate(() => window.__pdTable.submit('g/pause', { on: true }));
   const edit = page.locator('#tabledrawer [data-mem="add"]'); await expect(edit).toHaveText('Edit');
-  const row = await page.locator('#tabledrawer .hparty').boundingBox(); expect(row.height).toBeLessThan(75);   // four and Edit in one line
+  await expect.poll(async () => (await page.locator('#tabledrawer .hparty').boundingBox() || { height: 999 }).height).toBeLessThan(75);   // four and Edit in one line
   await page.screenshot({ path: 'test-results/shots/flow-table-390x780.png' });
   await openSheet(page, 'menu'); await expect(page.locator('#tabledrawer .menulist button')).toHaveText([/Party/, /New scene/, /New game/, /What happened/, /Map and time/, /Ask or offer/, /People/, /Settings/]);
   await look(page, 'menu', '.menulist');

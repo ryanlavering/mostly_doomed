@@ -6,6 +6,8 @@ import { NOTICE } from '../src/rulesets/pf2/notice.js';
 import { legalActions, likeliest } from '../src/table/palette.js';
 import { pickAttack } from '../src/table/attack.js';
 import { edgeText } from '../src/table/stance.js';
+import { attacksOf } from '../src/hooks.js';
+import { newCharacter } from '../src/characters.js';
 import { PF2_SHEET, CLASSES } from '../src/rulesets/pf2/sheet.js';
 
 const T = TABLE_RULES.pf2.turn, F = TABLE_RULES['5e'].turn;
@@ -28,6 +30,10 @@ test('@quick MD-127: the strip knows what a further Strike loses; help is a numb
   const C = TABLE_RULES.pf2.check, e = (adv, dis) => ({ adv, dis }); expect([edgeText(e(['B is off-guard'], []), C), edgeText(e([], ['A is frightened']), C), edgeText(e(['x'], ['y']), C), edgeText(e([], []), C)]).toEqual(['+2: B is off-guard', '−2: A is frightened', 'x, y: even', '']);
   expect(edgeText(e(['B is prone'], []), TABLE_RULES['5e'].check)).toBe('advantage: B is prone');
 });
+test('@quick MD-127: a fist and a dagger are agile, a longsword is not: the second Strike loses 4, or 5', () => {
+  const of = name => { const c = { ...newCharacter('x', 'pf2'), id: 'x', class: 'Fighter', items: name ? [{ id: 'w', name, type: 'melee', equipped: true }] : [] }; return attacksOf(c)[0]; };
+  expect([of(''), of('Dagger'), of('Longsword')].map(a => [a.label, T.strikePenalty(1, a.agile)])).toEqual([['Fist attack', -4], ['Dagger attack', -4], ['Longsword attack', -5]]);
+});
 test('@quick MD-127: the words the licence asks for are the same on About and in NOTICE.md', () => {
   const file = readFileSync(new URL('../NOTICE.md', import.meta.url), 'utf8').split('## Second-edition rules (ORC)')[1].trim().replace(/`/g, '').split(/\n\n+/); expect(NOTICE).toEqual(file); expect(NOTICE.join(' ')).toContain('TX 9-307-067');
   expect(PF2_SHEET.notRolled.every(c => Object.hasOwn(CLASSES, c))).toBe(true);
@@ -43,7 +49,8 @@ for (const width of [390, 320]) test(`MD-127: New game with these rules, and a t
   const seen = await page.evaluate(() => window.__pd.bag.characters.filter(c => c.temporary).map(c => [c.system, c.class])); expect(seen.every(([s, c]) => s === 'pf2' && c !== 'Wizard'), JSON.stringify(seen)).toBe(true);
   await page.getByRole('button', { name: 'Play it yourself' }).first().click();
   const key = await page.evaluate(async () => { const { encode, makeMap } = await import('/src/map/grid.js'), t = window.__pdTable, g = () => t.view().game, me = Object.values(g().cards).find(c => !c.bot), k = 'c:' + me.card.cid;
-    for (const [id, c] of Object.entries(g().cards)) if (c !== me && c.seat) t.submit('g/unseat', { id }); localStorage.setItem('md.table.automon', '0'); window.__pd.charOps.edit(me.card.cid, { items: [{ id: 'w', name: 'Longsword', type: 'weapon', equipped: true }] });
+    for (const [id, c] of Object.entries(g().cards)) if (c !== me && c.seat) t.submit('g/unseat', { id }); localStorage.setItem('md.table.automon', '0'); window.__pd.charOps.edit(me.card.cid, { items: [{ id: 'w', name: 'Longsword', type: 'melee', equipped: true }] });
+    window.__pd.bag.init = { rows: [{ name: 'Zombie Brute 1', ac: 15, hp: { cur: 500, max: 500 } }] };
     t.submit('g/map', { enc: encode(makeMap(12, 8)), label: 'Yard' }); t.submit('g/place', { key: k, x: 2, y: 2 }); t.submit('g/place', { key: 'm:Zombie Brute 1', x: 5, y: 2 }); t.submit('g/enc', {}); t.submit('g/init', { rolls: [{ key: k, total: 25 }, { key: 'm:Zombie Brute 1', total: 3 }] }); return k; });
   await page.evaluate(() => import('/src/table/sheets.js').then(m => m.homeSheets()));
   const used = () => page.evaluate(k => ((window.__pdTable.view().game.enc.acts || {})[k] || {}).used || 0, key);
