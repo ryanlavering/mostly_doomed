@@ -74,3 +74,11 @@ Nothing hidden reaches a guest: they are a player like any other (`tests/table-s
 6. The guide: "Connecting to a running game", for the table and for the guest, with a TV and an iPad as examples.
 
 Each step lands by itself, in this order. Steps 1 and 2 are useful with today's invite.
+
+## Decided while building
+- A guest sends `g/sit` themselves, once they have the sheet; the bot plays until that op.
+- `g.own` = the table's device says it runs itself. Only then can a guest take a hero; "With friends" games are unchanged.
+- A character a guest brought is a guest's as well (`guestly` in `owners.js`): nothing the table does by itself waits for it, and it leaves with its guest. It joins at the next scene, not in the middle of a fight.
+- Nobody is the DM at a table that runs itself. What a guest asks of the DM ("Other", looking something over, a door) gets the answer the game would suggest to a DM, at once.
+- The table's device is gone: guests see "The table is away. The game goes on when it is back." They are not offered to run it (`standin.js`): the game belongs to that device.
+- Steps 1 and 2 go live only together with step 3.
