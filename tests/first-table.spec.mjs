@@ -135,3 +135,13 @@ test('@quick the page asks no other site for anything before a table is opened: 
   for (const f of ['index.html', 'src/game/boot.js', 'src/game/look.css', 'src/game/flow.css', 'src/app.css']) expect(fs.readFileSync(f, 'utf8'), f).not.toMatch(/(href|src|url|import)\W{0,4}["'(]https?:/);
   expect(fs.readFileSync('src/game/boot.js', 'utf8')).not.toContain('googleapis'); expect(fs.readFileSync('vendor/fonts/grenze.css', 'utf8')).not.toContain('http');
 });
+test('whoever comes by a link is asked for a name and nothing else; another code is a tap away (320 px)', async ({ app, page }) => {
+  await page.setViewportSize({ width: 320, height: 640 }); await app.open({ query: 'tablenet=loopback' });
+  const code = 'TBL1.' + Buffer.from(JSON.stringify({ l: 'x'.repeat(22), p: 'y'.repeat(22), a: 'pretty-dice' })).toString('base64url'), url = page.url() + '#' + code; await page.goto('about:blank'); await page.goto(url);
+  const box = page.locator('.modal', { hasText: 'Join table' }), text = box.locator('textarea'); await expect(box.getByPlaceholder('Your name')).toBeVisible(); await expect(text).toBeHidden(); await expect(box.getByRole('button', { name: /camera|photo/ })).toHaveCount(0);
+  await expect(box.getByRole('button')).toHaveText(['Join', 'Use another code', 'Cancel']); await page.screenshot({ path: 'test-results/shots/join-by-link.png' });
+  expect(await box.evaluate(n => [n.scrollWidth <= n.clientWidth + 1, ...[...n.querySelectorAll('button')].filter(b => b.getClientRects().length).map(b => b.getBoundingClientRect().height >= 44)])).toEqual([true, true, true, true]);
+  await box.getByRole('button', { name: 'Join', exact: true }).click(); await expect(box).toContainText('Enter your name first.');
+  await box.getByPlaceholder('Your name').fill('Gus'); await box.getByPlaceholder('Your name').press('Enter'); await expect(box).toContainText('Contacting the table…');
+  await box.getByRole('button', { name: 'Use another code' }).click(); await expect(text).toBeVisible(); await expect(text).toHaveValue(new RegExp(code.slice(0, 12)));
+});
