@@ -82,3 +82,14 @@ test('Full auto in a fight: tap a foe, Target; the chip says so; Stand; Flee fro
   await chip(page).locator('select').selectOption('flee'); await expect(word(page)).toHaveText('Flee'); expect(await page.evaluate(() => window.__pdTable.view().game.flight.st)).toBe('flee');
   await expect.poll(() => told(page), { timeout: 60000 }).toContain('is out.');
 });
+
+test('MD-137: a button on the map lets the party show through it, and is solid again when they are elsewhere', async ({ app, page }) => {
+  test.setTimeout(90000); await hall(app, page, 390); await page.evaluate(() => window.__pdTable.submit('g/enc', {})); await expect(chip(page)).toBeVisible(); await expect(page.locator('#tabledrawer canvas[data-map]')).not.toHaveAttribute('data-fitting', '');
+  const put = under => page.evaluate(under => { const t = window.__pdTable, g = t.view().game, c = document.querySelector('#tabledrawer canvas[data-map]').getBoundingClientRect(), r = document.querySelector('#tabledrawer [data-orderchip]').getBoundingClientRect(), k = c.width / g.map.w;
+    const x = Math.floor((r.left + r.width / 2 - c.left) / k), y = Math.floor((r.top + r.height / 2 - c.top) / k), list = Object.keys(g.pos).filter(q => q[0] === 'c'), real = t.view.bind(t); window.__view = window.__view || real;
+    t.view = () => { const v = window.__view(); return { ...v, game: { ...v.game, pos: Object.fromEntries(Object.entries(v.game.pos).map(([q, p]) => [q, q[0] !== 'c' ? p : { ...p, x: under ? x : x < g.map.w / 2 ? g.map.w - 2 : 1, y: under ? y : y - 12 + list.indexOf(q) }])) } }; }; }, under);
+  const op = () => chip(page).evaluate(e => +getComputedStyle(e).opacity);
+  await put(true); await expect.poll(op).toBeCloseTo(.3); await page.screenshot({ path: 'test-results/shots/md137-390.png' });
+  await chip(page).locator('select').focus(); await expect.poll(op).toBe(1); await chip(page).locator('select').blur(); await expect.poll(op).toBeCloseTo(.3);
+  await put(false); await expect.poll(op).toBe(1);
+});
