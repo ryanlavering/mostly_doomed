@@ -3,10 +3,10 @@
    The saves, the damage after resistance and the log lines here are the ones the card's own buttons use (tablepane.js, spellpane.js): there is no second rules path. */
 import { allySave, isAlly } from './npc.js';
 import { rulesetOfTable } from '../rulesets/table.js';
-import { saveHow, saveCover } from './stance.js';
+import { saveHow, saveCover, tollOn } from './stance.js';
 import { botKey, entryOf, rollDice } from './botrun.js';
 import { changeHp } from './hppane.js';
-import { takes } from './burst.js';
+import { takes, savedAs } from './burst.js';
 import { soakOf, boostSave } from './powers.js';
 import { spellDie } from './boons.js';
 import { crNum } from '../map/scene.js';
@@ -38,7 +38,7 @@ export function dmCast(t, d) { undoPoint(t, 'spell', d.spell, d.by || null); cas
 
 /** One target's save against the template: an ally's from its own numbers, else the app's. */
 export async function rollSaveFor(g, pd, x, k, t = null) {   // t: this person's tap, so the die may be theirs to throw (MD-16); {cancelled} = not rolled
-  const r = await plainSave(g, pd, x, k, t), n = r && r.ok && Number.isInteger(r.total) ? spellDie(g, k) + saveCover(g, x, k) : 0;   // MD-50: Bless and Bane on whoever has no sheet; MD-113
+  const r = await plainSave(g, pd, x, k, t), n = r && r.ok && Number.isInteger(r.total) ? spellDie(g, k) + saveCover(g, x, k) - tollOn(g, k, 'save', x.save) : 0;   // MD-50: Bless and Bane on whoever has no sheet; MD-113
   return n ? { ...r, total: r.total + n, pass: x.dc ? rulesetOfTable(g).check.meets(r.total + n, x.dc) : r.pass } : r;
 }
 /** What the mat says of a save. A player is told a character's DC, never a monster's (as on the save card). */
@@ -57,9 +57,9 @@ async function plainSave(g, pd, x, k, t) {
 }
 /** What one creature takes from template `x` with `all` damage: told in the log, then applied. Returns the words for the event list. DM's device. */
 export function applyHit(t, g, x, k, all, pd) {
-  const saved = !!x.save && x.saves[k] === true; let n = x.dmg ? takes(x, all, saved, g) : undefined, why = '';
+  const saved = !!x.save && x.saves[k] === true; let n = x.dmg ? takes(x, all, saved, g, (x.degs || {})[k]) : undefined, why = '';
   if (n && pd && pd.damageFor && k[0] !== 'n') { const r = pd.damageFor(k[0] === 'm' ? { monster: k.slice(2).replace(/\s+\d+$/, '') } : soakOf(g, k), n, x.type, {}); if (r) { n = r.applied; why = r.why ? ` (${r.why})` : ''; } }
-  const words = `${nameOf(g, k)}${saved ? ' saves' : x.save && x.auto ? ' fails' : ''}${n === undefined ? '' : `${x.auto ? ', ' : ' '}${n}`}${why}`;
+  const words = `${nameOf(g, k)}${saved ? ' saves' : x.save && x.auto ? ' fails' : ''}${(x.degs || {})[k] ? ((x.degs || {})[k] > 0 ? ' with ease' : ' badly') : ''}${n === undefined ? '' : `${x.auto ? ', ' : ' '}${n}`}${why}`;
   t.submit('g/elog', { text: x.auto ? `${x.spell}: ${words}.`.slice(0, 240) : '', ev: { k: saved ? 'save' : 'burn', ...(x.by ? { a: x.by } : {}), t: k, ...(n === undefined ? {} : { n }), d: (x.rolls || {})[k], ...(saved && n ? { w: 'half' } : !saved && x.save ? { w: 'failed' } : {}), x: x.dmg ? `${x.spell}: ${all} ${x.type}${why}` : x.spell } });   // told before it falls (PD-459)
   if (n) changeHp(t, t.view().game, k, 'damage', n, pd, true, null, !!x.auto);
   if (x.destroy && !saved && x.save && k[0] === 'm' && crNum(((pd && pd.monsterInfo && pd.monsterInfo(k.slice(2).replace(/\s+\d+$/, ''))) || {}).cr) <= x.destroy) { const r = ((pd.bag.init || {}).rows || []).find(y => y.name === k.slice(2)); changeHp(t, t.view().game, k, 'damage', Math.max(1, (r && r.hp && r.hp.cur) || 1), pd, true, null, true); t.submit('g/elog', { text: `${nameOf(g, k)} is destroyed.`, ev: false }); }   // Destroy Undead (MD-50)
@@ -90,11 +90,11 @@ export function tickCast(t, g, me, isDM, pd, hidden = () => []) {
       if (byHand) continue;
       if (x.saves[k] !== undefined || !mine || busy.has(tag) || failed.has(tag) || (!pd.rollSave && !isAlly(k))) continue;
       busy.add(tag);
-      const no = e => { if (e) console.warn('area save', e); if (playsItself(t)) { const now = cur(x.id), n = rollDice('1d20'); if (now && now.saves[k] === undefined) t.submit('g/tplsave', { id: x.id, key: k, ok: rulesetOfTable(g).check.meets(n, x.dc), n }); return; } failed.add(tag); t.emit('state'); };   // Full auto asks nobody: a plain d20   // the card stays: Saved or Failed by hand
+      const no = e => { if (e) console.warn('area save', e); if (playsItself(t)) { const now = cur(x.id), n = rollDice('1d20'); if (now && now.saves[k] === undefined) t.submit('g/tplsave', { id: x.id, key: k, ...savedAs(g, { total: n, die: n }, x.dc) }); return; } failed.add(tag); t.emit('state'); };   // Full auto asks nobody: a plain d20   // the card stays: Saved or Failed by hand
       Promise.resolve().then(() => rollSaveFor(t.view().game, pd, x, k)).then(r0 => {
         const now = cur(x.id); if (!now || now.saves[k] !== undefined) return;
         const r = boostSave(t, k, r0, x.dc);
-        if (r && r.ok && typeof r.pass === 'boolean') t.submit('g/tplsave', { id: x.id, key: k, ok: r.pass, n: r.total }); else no();
+        if (r && r.ok && typeof r.pass === 'boolean') t.submit('g/tplsave', { id: x.id, key: k, ...savedAs(t.view().game, r, x.dc) }); else no();
       }).catch(no).finally(() => busy.delete(tag));
     }
   }

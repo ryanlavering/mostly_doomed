@@ -169,7 +169,7 @@ export function nowParts({ table: t, g, me, isDM, $, opts = {} }) {
     if (p && p.attacks.length && p.foes.length) weapons = attackBox({ t, g, act, $, off });
     const name = p && p.target ? nameOf(g, p.target) : '', atk = now.actions.find(a => a.id === 'attack');
     if (p && !p.why && !off) { next = again || used.strikes > 0;
-      const a = p.attack; now.text = `${short(a.label)} on ${name}, ${(a.bonus || 0) + p.less >= 0 ? '+' : ''}${(a.bonus || 0) + p.less} to hit${p.less ? ` (${p.less}: Strike ${used.strikes + 1} this turn)` : ''}${p.edge ? `, ${p.edge}` : ''}${p.cover && p.cover.ac ? `, +${rulesetOfTable(g).check.coverAc(p.cover.ac)} AC for ${p.cover.by}` : ''}`;
+      const a = p.attack; now.text = `${short(a.label)} on ${name}, ${(a.bonus || 0) + p.less >= 0 ? '+' : ''}${(a.bonus || 0) + p.less} to hit${p.lessWhy ? ` (${p.lessWhy})` : ''}${p.edge ? `, ${p.edge}` : ''}${p.cover && p.cover.ac ? `, +${rulesetOfTable(g).check.coverAc(p.cover.ac)} AC for ${p.cover.by}` : ''}`;
       if (again) now.text = `${used.more === 1 ? 'One more attack' : `${used.more} more attacks`}. ${now.text}`;
       if (atk) atk.label = `Attack ${p.target[0] === 'c' ? name.split(' ')[0] : name}`;   // the line above has the whole name: the button has room for a first name
     } else if (p && p.why && !off) {

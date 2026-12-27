@@ -65,3 +65,5 @@ export function edges(me, it, near) {
   if (me.exh >= 3) dis.push(`${me.name} is exhausted`);
   return { adv, dis };
 }
+/** No condition has a value here. */
+export const VALUED = [], toll = () => 0, turnStart = () => null;

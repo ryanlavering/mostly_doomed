@@ -444,7 +444,8 @@ export const game = {
         const e = g.tpl.find(x => x.id === d.id);
         if (!e || typeof d.ok !== 'boolean' || !e.hits.includes(d.key) || !(a === dm || owns(g, a, d.key))) return g;
         const {[d.key]: _, ...rolls} = e.rolls || {}; if (d.key[0] !== 'm' && Number.isInteger(d.n) && d.n >= 0 && d.n <= 99) rolls[d.key] = d.n;   // marked by hand: no number, and an old one goes
-        const e2 = {...e, saves: {...e.saves, [d.key]: d.ok}, ...(e.rolls || Object.keys(rolls).length ? {rolls} : {})}, o = {...g, tpl: g.tpl.map(x => x === e ? e2 : x)};
+        const {[d.key]: _d, ...degs} = e.degs || {}; if (d.deg === (d.ok ? 2 : -1) && rulesetOfTable(g).check.outcome(99, 1).deg) degs[d.key] = d.deg;   // MD-76: a critical save, where the rules know one
+        const e2 = {...e, saves: {...e.saves, [d.key]: d.ok}, ...(e.degs || Object.keys(degs).length ? {degs} : {}), ...(e.rolls || Object.keys(rolls).length ? {rolls} : {})}, o = {...g, tpl: g.tpl.map(x => x === e ? e2 : x)};
         if (e.hits.some(k => e2.saves[k] === undefined) || e.hits.every(k => e.saves[k] !== undefined)) return failedBoon(afterSave(o, d.key, e, d.ok, e.saves[d.key]), d.key, e, d.ok, e.saves[d.key]);   // told once, when the last save is in (run 11)
         const nm = k => k[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {card: {}}).card.name || 'Someone') : k.slice(2), who = ok => e.hits.filter(k => e2.saves[k] === ok).map(nm).join(', '), y = who(true), n = who(false);
         // PD-459: with damage to come, its lines tell who was caught; without, the saves are the news

@@ -12,13 +12,13 @@ import { modOf } from '../characters.js';
 import { plan, foesOf, others } from './bots.js';
 import { landed as endOf } from '../map/path.js';
 import { whyNot, gap, clear, hampered, coverOf, distOf } from './range.js';
-import { edges, edgeText, usesUp, readyFor, standCost, sheetProne, halfSpeed, offSheet, condsIn, helpless, slowed, noHealing, riderOf, savesDue, saveHow, READY_WAIT, shieldAc, stanceOf } from './stance.js';
+import { edges, edgeText, usesUp, readyFor, standCost, sheetProne, halfSpeed, offSheet, condsIn, helpless, slowed, noHealing, riderOf, savesDue, saveHow, READY_WAIT, shieldAc, stanceOf, tollOn } from './stance.js';
 import { isAlly, statsOf, capSaves, roundTag, isDead } from './npc.js';
 import { doHand, handsFor } from './hands.js';
 import { pickAttack } from './attack.js';
 import { resultOn, resText } from './result.js';
 import { dmCall } from './allow.js';
-import { areaFor } from './burst.js';
+import { areaFor, savedAs } from './burst.js';
 import { newMem, freeMove, exploreWho, bodyPlan } from './botfree.js';
 import { openBodies, searchWhy } from './bodies.js';
 import { powerWhy, soakOf, boost, boostSave, formOn } from './powers.js';
@@ -90,7 +90,7 @@ export function meOf(g, key, pd) {
 }
 
 const hpFractions = (g, pd) => { const f = {}; for (const r of (pd.bag.init || {}).rows || []) if (r.hp && r.hp.max) f['m:' + r.name] = r.hp.cur / r.hp.max; for (const [k, n] of Object.entries(g.npcs || {})) f[k] = n.hp.cur / n.hp.max; for (const c of Object.values(g.cards)) if (!c.away && c.card.hp && c.card.hp.max) f['c:' + c.card.cid] = c.card.hp.cur / c.card.hp.max; for (const c of Object.values(g.cards)) if (c.bot) { const ch = (pd.bag.characters || []).find(x => x.id === c.card.cid); if (ch && ch.hp) f['c:' + c.card.cid] = ch.hp.cur / ch.hp.max; } for (const k of Object.keys(g.boons || {})) if (formOn(g, k)) f[k] = formOn(g, k).hp / formOn(g, k).max; return f; };
-export const acOfKey = (g, k, pd) => bareAc(g, k, pd) + shieldAc(g, k);
+export const acOfKey = (g, k, pd) => bareAc(g, k, pd) + shieldAc(g, k) - tollOn(g, k, 'ac');
 const bareAc = (g, k, pd) => { if (formOn(g, k)) return formOn(g, k).ac; if (isAlly(k)) return ((g.npcs || {})[k] || {}).ac || 10; if (isMonsterKey(k)) { const r = ((pd.bag.init || {}).rows || []).find(x => x.name === k.slice(2)); if (r && r.ac) return +r.ac; const i = pd.monsterInfo(baseName(k.slice(2))); return i && i.ac ? +i.ac : 12; } const c = Object.values(g.cards).find(x => x.card.cid === k.slice(2)); return c && c.card.ac != null ? +c.card.ac : 12; };
 
 /** The cover `target` has from an attack by `key` standing at `from`: everyone else on their feet may be in the line (PD-372). */
@@ -303,7 +303,7 @@ function* turnSteps(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, st
       const ham = (!reaction || s.ready) && g.pos[s.target] ? hampered(pos, g.pos[s.target], at, R.crowds ? foesOf(g, key).map(k => g.pos[k]) : [], distOf(g)) : '';   // long range, or shooting with a foe at your side (PD-370)
       const edge = edges({ ...g, pos: { ...g.pos, [key]: { ...g.pos[key], ...pos } } }, key, s.target, ham.replace('next to you', 'too close')), live = t.view().game, mv = (live.use || {})[key], tac = tacticsFor({ ...live, pos: { ...live.pos, [key]: { ...g.pos[key], ...pos } } }, key, s.target, at, me.tactics, !reaction && mv && mv.tid === tidOf(live) ? mv.run : null, k => !helpless(live, k)), adv = edge.adv.push(...tac.adv) > 0, dis = edge.dis.length > 0, why = [...edge.adv, ...edge.dis].join(', ');   // Dodge, Help, Hide (PD-413)
       // MD-16: the dice are thrown before anything is spent, so that a throw taken back leaves the turn as it was
-      let pre = null; const swing = R.twice && (adv || dis) ? { adv, dis, why } : {}, T = rulesetOfTable(g).turn, less = (reaction ? 0 : T.strikePenalty((((g.enc || {}).acts || {})[key] || {}).strikes, at.agile)) + R.edgeBonus(adv, dis), cid = key.slice(2), aim = own && key[0] === 'c' && at.damageKey && pd.diceFor && throwsOwn(t, g, key) ? pd.diceFor(cid, at.key, swing) : null;
+      let pre = null; const swing = R.twice && (adv || dis) ? { adv, dis, why } : {}, T = rulesetOfTable(g).turn, less = (reaction ? 0 : T.strikePenalty((((g.enc || {}).acts || {})[key] || {}).strikes, at.agile)) + R.edgeBonus(adv, dis) - tollOn(g, key, 'hit', at.ranged ? 'far' : ''), cid = key.slice(2), aim = own && key[0] === 'c' && at.damageKey && pd.diceFor && throwsOwn(t, g, key) ? pd.diceFor(cid, at.key, swing) : null;
       function* thrown(ask, run) { const tag = key + '|' + tidOf(g); throwing.add(tag); try { const v = ownRoll(t, ask, run); return v && typeof v.then === 'function' ? yield v : v; } finally { throwing.delete(tag); g = t.view().game; } }
       if (aim) {
         pre = yield* thrown({ key, title: `${name(key)} attacks ${name(s.target)}`, sub: `${at.label}, ${aim.mod + less < 0 ? '' : '+'}${aim.mod + less} to hit`, dice: aim.dice, back: !reaction, anyTurn: reaction, alive: now => reaction || (s.made ? ((((now.enc || {}).acts || {})[key] || {}).more > 0) : !((((now.enc || {}).acts || {})[key] || {})[s.off ? 'bonus' : 'action'])) },
@@ -417,7 +417,7 @@ function rollBotSaves(t, g, pd, state, opts) {
     if (Date.now() - (at[x.id] || (at[x.id] = Date.now())) < (opts.delay ?? paceOf(g).start)) continue; at[x.id] = 'sent';
     Promise.resolve().then(() => pd.rollSave(k.slice(2), x.save, { dc: x.dc, ...saveHow(g, k, x.save) })).then(r0 => {
       const now = (t.view().game.tpl || []).find(y => y.id === x.id); if (!now || now.saves[k] !== undefined) return;
-      const r = boostSave(t, k, r0, x.dc); if (r && r.ok && typeof r.pass === 'boolean') t.submit('g/tplsave', { id: x.id, key: k, ok: r.pass, n: r.total });
+      const r = boostSave(t, k, r0, x.dc); if (r && r.ok && typeof r.pass === 'boolean') t.submit('g/tplsave', { id: x.id, key: k, ...savedAs(t.view().game, r, x.dc) });
     }).catch(e => console.warn('bot save', e));   // not rolled: the DM marks it by hand, and the turn waits as long as for a person's
   }
 }

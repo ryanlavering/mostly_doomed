@@ -33,4 +33,9 @@ export function newDeaths(rows, seen) {
   return out;
 }
 /** What one target takes from the rolled damage. */
-export const takes = (e, n, saved, g = null) => rulesetOfTable(g).check.takes(e, n, saved);
+export const takes = (e, n, saved, g = null, deg = undefined) => rulesetOfTable(g).check.takes(e, n, saved, deg);
+/** A rolled save (pd.rollSave's answer) as g/tplsave wants it: {ok, n, deg}; `deg` only where the rules know more than passed and failed. */
+export function savedAs(g, r, dc) {
+  const die = r.die, o = Number.isInteger(dc) && Number.isInteger(r.total) ? rulesetOfTable(g).check.outcome(r.total, dc, r.nat20 === true || die === 20, r.nat1 === true || die === 1) : { pass: r.pass };
+  return { ok: o.pass, n: r.total, ...(o.deg ? { deg: o.deg } : {}) };
+}

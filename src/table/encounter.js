@@ -13,7 +13,7 @@ import { seatJoined, rescued, putDown, isAlly, isDead, dyingCaptives, steady } f
 import { seen } from '../map/grid.js';
 import { fits, overlaps, pathCost, landed, sizeAt } from '../map/path.js';
 import { awardOf } from './xp.js';
-import { turnStance, dropStance, lieProne, woundsOf } from './stance.js';
+import { turnStance, dropStance, lieProne, woundsOf, startLess } from './stance.js';
 import { deathOf, areaFor } from './burst.js';
 import { targets, clean as cleanTpl } from '../map/template.js';
 
@@ -102,7 +102,7 @@ export const passTurn = (g, e = g.enc) => {
   if (nx.wrapped && (e.join || []).length) { e = seatJoined(e); nx = {...nextLive(e, -1, g.pos, g.dying), wrapped: true}; }   // a new round: late arrivals take their place in the order
   const k = e.order[nx.turn], x = g.dying && g.dying[k];
   if ((g.tpl || []).some(settledCard)) g = {...g, tpl: g.tpl.filter(x => !settledCard(x))};
-  return turnStance({...g, reacted: rulesetOfTable(g).turn.reactionBack(g.reacted, k), enc: {...e, turn: nx.turn, round: e.round + (nx.wrapped ? 1 : 0), acts: {}}, ...(rulesetOfTable(g).down.savesNow(x) ? {dying: {...g.dying, [k]: {...x, due: true}}} : {})}, k);
+  return startLess(turnStance({...g, reacted: rulesetOfTable(g).turn.reactionBack(g.reacted, k), enc: {...e, turn: nx.turn, round: e.round + (nx.wrapped ? 1 : 0), acts: {}}, ...(rulesetOfTable(g).down.savesNow(x) ? {dying: {...g.dying, [k]: {...x, due: true}}} : {})}, k), k);
 };
 /** The dying when a fight is over: anyone still standing sees to them (and the list says so); with nobody up, they go on rolling death saves, one after another, unless the DM steps in (run 7 friction 028: they were silently saved). */
 const tend = (g, calm = false) => {

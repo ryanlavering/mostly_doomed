@@ -29,7 +29,7 @@ import { speakUp } from './decide.js';
 import { prizeOf, anyPrize } from '../map/treasure.js';
 import { ruleOf, bodyRule } from './allow.js';
 import { stanceWords, stanceOf } from './stance.js';
-import { TABLE_CONDS, marksOn } from './conds.js';
+import { marksOn } from './conds.js';
 import { powerWhy, powerTargets } from './powers.js';
 import { usePower } from './powerpane.js';
 import { takeRest } from './restpane.js';
@@ -67,9 +67,9 @@ export function rollInitiative(g, monsterMod = monsterDex, given = tracked) {
 
 /** The DM's condition picker for one creature in the fight list (PD-421): picking one sets it, picking it again takes it off. */
 export function condPick({ t, g, $ }, k) {
-  const on = [...Object.keys(marksOn(g, k)), ...(stanceOf(g, k).prone ? ['prone'] : [])], cap = c => c[0].toUpperCase() + c.slice(1);
-  return $('select', { class: 'small', 'data-cond-for': k, 'aria-label': `Condition of ${nameOf(g, k)}`, title: 'Set a condition for this fight; pick it again to end it', onchange: ev => { const c = ev.target.value; ev.target.value = ''; if (c) { undoPoint(t, 'condition', `${c} on ${nameOf(g, k)}`, k); t.submit('g/cond', { key: k, name: c, on: !on.includes(c) }); } } },
-    $('option', { value: '' }, 'Condition…'), ...TABLE_CONDS.map(c => $('option', { value: c }, on.includes(c) ? `✓ ${cap(c)} (end)` : cap(c))));
+  const on = [...Object.keys(marksOn(g, k)), ...(stanceOf(g, k).prone ? ['prone'] : [])], cap = c => c[0].toUpperCase() + c.slice(1), C = rulesetOfTable(g).conditions;
+  return $('select', { class: 'small', 'data-cond-for': k, 'aria-label': `Condition of ${nameOf(g, k)}`, title: 'Set a condition for this fight; pick it again to end it', onchange: ev => { const [c, n] = ev.target.value.split('|'); ev.target.value = ''; if (c) { undoPoint(t, 'condition', `${c} on ${nameOf(g, k)}`, k); t.submit('g/cond', { key: k, name: c, on: !!n || !on.includes(c), ...(n ? { n: +n } : {}) }); } } },
+    $('option', { value: '' }, 'Condition…'), ...C.LIST.flatMap(c => { const n = C.VALUED.includes(c) && on.includes(c) ? (marksOn(g, k)[c] || {}).n || 1 : 0; return [$('option', { value: c }, on.includes(c) ? `✓ ${cap(c)}${n ? ' ' + n : ''} (end)` : cap(c)), n && n < 4 ? $('option', { value: `${c}|${n + 1}` }, `${cap(c)} ${n + 1}`) : null].filter(Boolean); }));
 }
 
 const SIZE = {Tiny: 1, Small: 1, Medium: 1, Large: 2, Huge: 3, Gargantuan: 4};

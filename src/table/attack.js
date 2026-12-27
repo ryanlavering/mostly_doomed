@@ -5,7 +5,7 @@ import { foesOf } from './bots.js';
 import { meOf, playTurn, coverFor } from './botrun.js';
 import { gap, whyNot, hampered, distOf } from './range.js';
 import { tidOf, isMonsterKey } from './encounter.js';
-import { edges, edgeText, helpless } from './stance.js';
+import { edges, edgeText, helpless, tollOn, valsOf } from './stance.js';
 import { tacticsFor, gripWhy } from './conds.js';
 import { rulesetOfTable } from '../rulesets/table.js';
 import { PAUSED } from './pause.js';
@@ -36,11 +36,17 @@ export function pickAttack(g, key, pd, want = {}, off = false) {
   const wa = atks.find(x => x.key === want.attack), wf = foes.find(f => f.k === want.target), as = wa ? [wa] : atks, up = foes.filter(f => !f.down), fs = wf ? [wf] : up.length ? up : foes;   // the fallen only when chosen, or with nobody else left
   const edgesOf = (f, x) => { const e = edges(g, key, f.k, dis(f, x)); e.adv.push(...tacticsFor(g, key, f.k, x, me.tactics, null, k => !helpless(g, k)).adv); return e; };   // Pack Tactics too: the strip says what the roll will do (run 16, 040)
   const melee = (f, x) => !x.ranged && f.d <= (x.reach || 5);
-  for (const ok of [(f, x) => !dis(f, x), () => true]) for (const f of fs) { const can = as.filter(x => !no(f, x) && ok(f, x)), a = can.find(x => melee(f, x)) || can[0]; if (a) return { ...out, attack: a, target: f.k, dis: dis(f, a), edge: edgeText(edgesOf(f, a), rulesetOfTable(g).check), less: u.action ? 0 : rulesetOfTable(g).turn.strikePenalty(u.strikes, a.agile), cover: coverFor(g, key, here, f.k) }; }
+  for (const ok of [(f, x) => !dis(f, x), () => true]) for (const f of fs) { const can = as.filter(x => !no(f, x) && ok(f, x)), a = can.find(x => melee(f, x)) || can[0]; if (a) return { ...out, attack: a, target: f.k, dis: dis(f, a), edge: edgeText(edgesOf(f, a), rulesetOfTable(g).check), ...lessOf(g, key, u, a), cover: coverFor(g, key, here, f.k) }; }
   const f = fs[0], a = as[0], res = { ...out, attack: a, target: f.k, dis: '' };
   { const x = as.find(x => grip(f, x) && no(f, x) === grip(f, x)); if (x) return { ...res, attack: x, why: `No ${String(x.label || 'attack').replace(/\s*\(.*$/, '')} on that foe: ${grip(f, x)}.` }; }
   if (as.some(x => /wall/.test(no(f, x) || ''))) return { ...res, why: `No clear line to ${wf ? 'that foe' : 'the nearest foe'}: a wall or a closed door is in the way.` };
   return { ...res, why: wf ? `Out of reach: that foe is ${f.d} ft away.` : `Nothing in reach: the nearest foe is ${f.d} ft away.` };
+}
+
+/** What comes off this attack, and why, in words: a further Strike, conditions with a value. */
+function lessOf(g, key, u, a) {
+  const s = u.action ? 0 : rulesetOfTable(g).turn.strikePenalty(u.strikes, a.agile), far = a.ranged ? 'far' : '', n = tollOn(g, key, 'hit', far), V = n ? valsOf(g, key) : {}, C = rulesetOfTable(g).conditions;
+  return { less: s - n, lessWhy: [s && `${s}: Strike ${u.strikes + 1} this turn`, n && `-${n}: ${Object.keys(V).filter(k => C.toll({ [k]: V[k] }, 'hit', far) === n).map(k => `${k} ${V[k]}`)[0]}`].filter(Boolean).join('; ') };
 }
 
 let last = { id: '', at: 0 };

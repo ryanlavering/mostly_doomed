@@ -1,5 +1,6 @@
 /* MD-129 (docs/design/guests.md, section 4): nobody waits long. The table's device alone: what waits for a guest, how long it has, and what the table does then, which is what a bot would do.
    Nothing here is game state. A sign of the guest (an op of theirs, or a tap on their screen, sent as a whisper) restarts the wait. */
+import { savedAs } from './burst.js';
 import { guestly, uidOf } from './owners.js';
 import { activeKey, tidOf } from './encounter.js';
 import { voteOpen, voters } from './flight.js';
@@ -103,11 +104,11 @@ function settle(t, g, a, brought, rng) {
   }
   if (a.kind === 'save' || a.kind === 'conc') {
     const x = (a.kind === 'save' ? g.tpl : g.conc).find(y => y.id === a.id); if (!x) return;
-    const ability = a.kind === 'save' ? x.save : 'con', put = (ok, n) => { if (a.kind === 'save') t.submit('g/tplsave', { id: x.id, key, ok, n }); else t.submit('g/concres', { id: x.id, ok, total: n }); };
+    const ability = a.kind === 'save' ? x.save : 'con', put = (ok, n, r = { total: n, die: n }) => { if (a.kind === 'save') t.submit('g/tplsave', { id: x.id, key, ...savedAs(t.view().game, r, x.dc) }); else t.submit('g/concres', { id: x.id, ok, total: n }); };
     const plain = () => { const n = d20(rng); put(n >= x.dc, n); };
     if (!ch || !pd.rollSave) { plain(); return; }
     Promise.resolve().then(() => pd.rollSave(cid, ability, { dc: x.dc, ...(a.kind === 'save' ? saveHow(t.view().game, key, x.save) : {}) }))
-      .then(r0 => { const r = a.kind === 'save' ? boostSave(t, key, r0, x.dc) : r0; if (r && r.ok && Number.isInteger(r.total)) put(typeof r.pass === 'boolean' ? r.pass : r.total >= x.dc, r.total); else plain(); })
+      .then(r0 => { const r = a.kind === 'save' ? boostSave(t, key, r0, x.dc) : r0; if (r && r.ok && Number.isInteger(r.total)) put(typeof r.pass === 'boolean' ? r.pass : r.total >= x.dc, r.total, r); else plain(); })
       .catch(e => { console.warn('guest save', e); plain(); });
     return;
   }

@@ -30,3 +30,5 @@ export function save(mod, dc, adv = false, rng = Math.random) {
 export const autoFails = ability => ability === 'str' || ability === 'dex';
 /** What one target takes from an area's damage: on a success half where the area says so, else nothing. */
 export const takes = (e, n, saved) => saved ? (e.half ? Math.floor(n / 2) : 0) : n;
+/** How a save came out: passed or not, nothing beyond. */
+export const outcome = (total, dc) => ({ pass: meets(total, dc) });

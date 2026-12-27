@@ -28,5 +28,7 @@ export function save(mod, dc, adv = false, rng = Math.random) {
   return { ok: true, die, total, pass: degree(total, dc, die === 20, die === 1) >= 1 };
 }
 export const autoFails = () => false;
-/** A basic save with only pass and fail known: half on a success. */
-export const takes = (e, n, saved) => saved ? (e.half ? Math.floor(n / 2) : 0) : n;
+/** How a save came out: `deg` only for the two ends, 2 a critical success, -1 a critical failure. */
+export const outcome = (total, dc, nat20 = false, nat1 = false) => { const d = degree(total, dc, nat20, nat1); return { pass: d >= 1, ...(d === 2 || d === -1 ? { deg: d } : {}) }; };
+/** A basic save: nothing on a critical success, half on a success, all on a failure, twice that on a critical failure. */
+export const takes = (e, n, saved, deg) => deg === 2 ? 0 : saved ? (e.half ? Math.floor(n / 2) : 0) : deg === -1 && e.half ? 2 * n : n;

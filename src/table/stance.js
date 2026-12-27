@@ -57,6 +57,17 @@ export function keepWounds(was, g, op) {
   for (const k of Object.keys(was.dying || {})) { const n = D.wounds(was.dying[k], (g.dying || {})[k], woundsOf(was, k)), s = ((g.enc.stance || {})[k]) || {}; if (n) g = put(g, k, {...s, conds: {...s.conds, wounded: {n: Math.min(4, n)}}}); }
   return g;
 }
+/** The conditions on a creature with a value: {name: n}; one that only the sheet knows counts as 1. */
+export function valsOf(g, k) { const V = rulesetOfTable(g).conditions.VALUED, on = V.length ? condsIn(g, k) : [], m = V.length ? marksOn(g, k) : {}; return Object.fromEntries(V.filter(n => on.includes(n)).map(n => [n, (m[n] && m[n].n) || 1])); }
+/** What they take off its attack ('hit', 'far' for a shot), its AC or a save. */
+export const tollOn = (g, k, what, ab) => { const C = rulesetOfTable(g).conditions; return C.VALUED.length ? C.toll(valsOf(g, k), what, ab) : 0; };
+/** Its turn has begun: what slowed and stunned take from it. */
+export function startLess(g, k) {
+  const C = rulesetOfTable(g).conditions, T = rulesetOfTable(g).turn, s = C.VALUED.length && !out(g, k) ? C.turnStart(valsOf(g, k)) : null; if (!s) return g;
+  let u = T.unspent(); for (let i = 0; i < s.n; i++) u = T.take(u, 'action') || u;
+  const m = marksOn(g, k).stunned; if (m) g = s.stunned ? put(g, k, {...stanceOf(g, k), conds: {...stanceOf(g, k).conds, stunned: {...m, n: s.stunned}}}) : setCond(g, k, 'stunned', null);
+  const w = `loses ${s.n} action${s.n > 1 ? 's' : ''}`; return say({...g, enc: {...g.enc, acts: {...g.enc.acts, [k]: u}}}, `${nameOf(g, k)} ${w}.`, {k: 'cond', t: k, w});
+}
 /** What a raised shield adds to the AC. */
 export const shieldAc = (g, k) => stanceOf(g, k).raise || 0;
 export const lieProne = (g, k) => rulesetOfTable(g).conditions.LIST.includes('prone') && g.enc && g.enc.phase === 'combat' && g.pos[k] && !out(g, k) ? put(g, k, {...stanceOf(g, k), prone: true}) : g;
@@ -86,7 +97,7 @@ export function setCond(g, k, name, mark) {
   const cur = stanceOf(g, k); if (!g.enc || g.enc.phase !== 'combat' || !g.pos[k] || out(g, k)) return g;
   if (name === 'prone') return mark ? (cur.prone ? g : say(lieProne(g, k), `${nameOf(g, k)} is knocked prone.`, {k: 'cond', t: k, w: 'is knocked prone'})) : cur.prone ? say(standUp(g, k), `${nameOf(g, k)} is no longer prone.`, {k: 'cond', t: k, w: 'is no longer prone'}) : g;
   const had = (cur.conds || {})[name]; if (!mark) { if (!had) return g; const left = without(cur.conds, name); return say(put(g, k, Object.keys(left).length ? {...cur, conds: left} : without(cur, 'conds')), `${nameOf(g, k)} is no longer ${[name, ...(had.also || [])].join(' and ')}.`, {k: 'cond', t: k, w: `is no longer ${[name, ...(had.also || [])].join(' and ')}`}); }
-  const o = put(g, k, {...cur, conds: {...cur.conds, [name]: mark}}); return had ? o : say(o, `${nameOf(g, k)} is ${[name, ...(mark.also || [])].join(' and ')}${name === 'grappled' && mark.dc && told(g) ? ` (escape DC ${mark.dc})` : ''}.`, {k: 'cond', t: k, w: `is ${[name, ...(mark.also || [])].join(' and ')}`});
+  const o = put(g, k, {...cur, conds: {...cur.conds, [name]: mark}}); const nm = mark.n ? `${name} ${mark.n}` : name; return had && had.n === mark.n ? o : say(o, `${nameOf(g, k)} is ${[nm, ...(mark.also || [])].join(' and ')}${name === 'grappled' && mark.dc && told(g) ? ` (escape DC ${mark.dc})` : ''}.`, {k: 'cond', t: k, w: `is ${[nm, ...(mark.also || [])].join(' and ')}`});
 }
 /** The save repeated at the end of a turn is still to be laid on the table: [{key, name, mark}]. */
 export const savesDue = g => g.enc && g.enc.phase === 'combat' ? Object.keys(g.enc.stance || {}).flatMap(k => out(g, k) ? [] : Object.entries(marksOn(g, k)).filter(([, c]) => c.due).map(([name, mark]) => ({key: k, name, mark}))) : [];
@@ -143,7 +154,7 @@ export function turnStance(g, k) {
   for (const [o, s] of Object.entries(was)) if (o !== k) for (const m of ['mocked', 'given']) if (s[m] && s[m].on) g = put(g, o, without(g.enc.stance[o], m));   // its turn is over
   for (const o of Object.keys(was)) { const s = g.enc.stance[o]; if (!s || !s.conds) continue;   // grapples that ended; repeated saves: begun with its turn, due when it is over
     for (const [n, c] of Object.entries(s.conds)) if (!holds(g, o, n, c)) g = setCond(g, o, n, null);
-    const now = g.enc.stance[o]; if (now && now.conds) g = put(g, o, {...now, conds: Object.fromEntries(Object.entries(now.conds).map(([n, c]) => [n, rulesetOfTable(g).conditions.nextTurn(c, o === k)]))}); }
+    const now = g.enc.stance[o]; if (now && now.conds) { const l = Object.entries(now.conds).map(([n, c]) => [n, rulesetOfTable(g).conditions.nextTurn(c, o === k, n)]); g = put(g, o, {...now, conds: Object.fromEntries(l.map(([n, c]) => [n, c || now.conds[n]]))}); for (const [n, c] of l) if (!c) g = setCond(g, o, n, null); } }
   const over = m => !!m && (g.enc.round > m.r + 1);   // the caster's turn never came (left the order): it ends all the same
   for (const o of Object.keys(was)) for (const m of ['slow', 'chill', 'lit']) {
     const s = g.enc.stance[o], x = s && s[m]; if (!x) continue;

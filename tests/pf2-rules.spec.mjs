@@ -26,7 +26,7 @@ test('@quick MD-114: the second diagonal is 10 ft; further Strikes are harder, w
   expect([[1, 1], [2, 2], [3, 3], [4, 1], [0, 3]].map(([x, y]) => distance.feet(x, y))).toEqual([5, 15, 20, 20, 15]); expect(gap({ x: 1, y: 1 }, { x: 3, y: 3 }, distOf({ rules: 'pf2' }))).toBe(15);
   expect(findPath(makeMap(9, 9), { x: 1, y: 1 }, { x: 5, y: 5 }, [], '555', 0, undefined, distance).ft).toBe(30);
   expect([0, 1, 2, 3].map(n => turn.strikePenalty(n))).toEqual([0, -5, -10, -10]); expect([0, 1, 2].map(n => turn.strikePenalty(n, true))).toEqual([0, -4, -8]);
-  expect(conditions.edges({ name: 'A', conds: ['frightened'] }, { name: 'B', conds: ['off-guard'] })).toEqual({ adv: ['B is off-guard'], dis: ['A is frightened'] });
+  expect(conditions.edges({ name: 'A', conds: ['frightened'] }, { name: 'B', conds: ['off-guard'] })).toEqual({ adv: ['B is off-guard'], dis: [] });
 });
 test('@quick MD-114: its parts import nothing and are its own', () => {
   for (const part of ['check', 'turn', 'down', 'conditions', 'distance']) { expect(rulesetOfTable({ rules: 'pf2' })[part]).not.toBe(TABLE_RULES['5e'][part]); expect(readFileSync(new URL(`../src/rulesets/pf2/${part}.js`, import.meta.url), 'utf8'), part).not.toMatch(/^\s*import\b|^export[^\n]*\bfrom\s*['"]/m); }
