@@ -11,7 +11,7 @@ const who = n => String(n || '').replace(/\s+/g, ' ').trim().slice(0, 24);
 export function reduceDm(g, op, ctx, dm) {
   const d = op.d && typeof op.d === 'object' ? op.d : {}, a = op.a, s = g.standin;
   if (d.standin === true) {
-    if (d.to !== a || a === dm || (s && s.for === a) || a !== standInOf(dm, ctx.host, ctx.order) || !ctx.isActive(a)) return g;
+    if (g.own || d.to !== a || a === dm || (s && s.for === a) || a !== standInOf(dm, ctx.host, ctx.order) || !ctx.isActive(a)) return g;
     return tell({...g, dm: a, standin: {id: a + ':' + op.s, for: s ? s.for : dm, ...(s && s.moved ? {moved: true} : {})}}, `${who(d.who) || 'Another player'} runs the table while the DM is away.`);
   }
   if (d.back === true) return s && s.for === a && d.to === a ? tell({...g, dm: a, standin: null}, 'The DM is back.') : g;

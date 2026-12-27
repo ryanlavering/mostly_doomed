@@ -96,6 +96,7 @@ export function standInCards({t, view, $}) {
     $('div', {class: 'row'}, $('button', {class: 'primary', onclick: () => { comeHome(t); t.submit('g/dm', {to: me, back: true}); t.emit('state'); }}, 'Take it back'),
       $('button', {onclick: () => { t.submit('g/dm', {leave: true}); t.emit('state'); }}, `Leave it with ${name(dm)}`)))];
   if (!gone.due || gone.dm !== dm || dm === me) return [];
+  if (g.own) return [$('div', {class: 'card', 'data-standin': 'table', 'data-qk': 'standin', 'data-status': '', role: 'status'}, $('p', {class: 'qline'}, 'The table is away. The game goes on when it is back.'))];   // MD-129: the game is that device's
   const may = me === standInOf(dm, view.host, view.members.map(m => m.uid)) && !(s && s.for === me);
   return [$('div', {class: 'card', 'data-standin': 'away', 'data-qk': 'standin', 'data-nonstop': '', role: 'status'}, $('p', {class: 'qline'}, 'The DM is away.'),
     may ? $('div', {class: 'row'}, $('button', {onclick: () => { if (t.submit('g/dm', {to: me, standin: true, who: name(me)})) tickStandIn(t, t.view(), () => []); t.emit('state'); }}, 'Run the table until they are back')) : null)];

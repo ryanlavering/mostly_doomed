@@ -42,6 +42,7 @@ export const HOUSE = {
   stops: {name: 'Taverns and markets between fights (when the party moves on by itself)', opts: {on: 'now and then', hand: 'only when I pick one'}},   // MD-32
   story: {name: 'A story told by letters and people on the way', opts: {on: 'yes: clues, then a villain', off: 'no'}},   // MD-33
   heed: {name: 'Whether bots follow your orders', opts: {align: 'by alignment: the chaotic not always', all: 'always'}},   // MD-59
+  guests: {name: 'Guests have this long to act', opts: {mid: '45 s', short: '30 s', long: '2 min', none: 'no limit'}},   // MD-129
   refill: {name: 'After a long rest, new monsters in places you left', opts: {half: 'half the time', always: 'always', never: 'never'}},   // MD-31
 };
 export const houseRule = (g, id) => { const o = HOUSE[id].opts, v = g.allow && g.allow[id]; return Object.hasOwn(o, v) ? v : Object.keys(o)[0]; };

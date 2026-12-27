@@ -1,7 +1,7 @@
 /* v5.1 Table drawer (docs/design/v5.1-table.md): mounts the game_table library with the pretty-dice game, draws the party, the tracker strip, the roll feed and the DM's request inbox,
    and bridges the local bag to the table by polling (no edits in the sheet/tracker code). Loaded lazily from the Party button; hosted pages only. */
 import { folds } from './folds.js';
-import { undoPoint, tickUndo, undoWhisper, undoQuestion } from './undo.js';
+import { undoPoint, tickUndo, undoWhisper, undoQuestion, undoPending } from './undo.js';
 import { handsUp, HELD_OPS, PAUSED } from './pause.js';
 import { bringBack } from './hppane.js';
 import { mountTable } from '../../lib/game_table/src/ui.js';
@@ -58,6 +58,7 @@ import { leftFor, backHere, foldModals } from './fold.js';
 import { tickAllow, asksDM, changedLog, deniedWhy } from './allowpane.js';
 import { packSheets, takeSheets, sendHome } from './handover.js';
 import { tickGuests, guestWhisper, guestCards, dropVisits } from './guestpane.js';   // MD-129
+import { tickGuestClock } from './guestclock.js';
 import { tickStandIn, standInCards, standBack, comeHome, watchStandIn } from './standinpane.js';   // MD-18
 import { registerGuard } from './hands.js';
 import { initials, lettersFor } from './initials.js';
@@ -231,7 +232,7 @@ function renderGame({ table: t, view, $ }) {
       $('div', { class: 'nm' }, $('div', {}, withIcon($, c.card.cls, isGone(g, 'c:' + c.card.cid), sheetName($, c.card.cid, (c.card.name || nameOf(u)) + deadTag(g, 'c:' + c.card.cid)))), $('div', { class: 'st' }, `${c.card.cls ? c.card.species + ' ' + c.card.cls + ' ' + c.card.level + ' · ' : ''}played by ${playedBy(u, c)}${c.away ? ' (away)' : ''}${(((pd() || {}).bag || {}).characters || []).some(x => x.id === c.card.cid && x.temporary) ? ' · temporary' : ''}`),
         c.card.conds && c.card.conds.length ? $('div', { class: 'st' }, c.card.conds.join(', ')) : null,
         $('div', { class: 'st' }, `${c.card.hp ? 'HP ' + c.card.hp.cur + '/' + c.card.hp.max : ''}${c.card.ac != null ? ' · AC ' + c.card.ac : ''}${c.card.pp != null ? ' · PP ' + c.card.pp : ''}`)),
-      (isDM || isMine(g, me, c)) && !c.away ? $('label', { class: 'st', title: 'A bot plays this character (AFK)' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': `Bot plays ${c.card.name || 'this character'}`, onchange: ev => t.submit('g/autoplay', { cid: c.card.cid, on: ev.target.checked }) }, c.bot ? { checked: '' } : {})), ' bot') : null,
+      (isDM || isMine(g, me, c)) && !c.away && !(isDM && c.guest) ? $('label', { class: 'st', title: 'A bot plays this character (AFK)' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': `Bot plays ${c.card.name || 'this character'}`, onchange: ev => t.submit('g/autoplay', { cid: c.card.cid, on: ev.target.checked }) }, c.bot ? { checked: '' } : {})), ' bot') : null,
       isDM && c.seat ? $('button', { class: 'small', 'aria-label': `Remove ${c.card.name || 'this character'} from the party`, onclick: () => t.submit('g/unseat', { id: u }) }, 'Remove') : null)) : $('p', { class: 'muted' }, 'Nobody yet. Add someone from your bag below.'),
     (() => { const mine = handEntry(g, me); if (!mine) return null; const which = mine.of ? { cid: mine.card.cid } : {};
       const f = $('input', { type: 'file', accept: 'image/*', hidden: '', 'aria-label': 'Token picture', onchange: async () => { const u = f.files[0] && await tokenImage(f.files[0]).catch(() => null); if (u) t.submit('g/token', { ...which, token: { ...(mine.token || {}), kind: (mine.token && mine.token.kind) || 'disc', img: u } }); else if (f.files[0]) alert('That picture could not be made small enough.'); } });
@@ -301,7 +302,7 @@ function renderGame({ table: t, view, $ }) {
   }
   if (isDM) {
     if (g.reqs.length) B.later.push($('div', { class: 'card', 'data-pending': '', 'data-split': '' }, $('h2', {}, 'Requests'), ...g.reqs.map(r => $('div', { class: 'prow', 'data-qk': 'req:' + r.id, 'data-nonstop': '' }, $('div', { class: 'nm' }, $('div', { class: 'qline' }, r.text), $('div', { class: 'st' }, nameOf(r.a))), $('button', { class: 'small', onclick: () => t.submit('g/reqdone', { id: r.id }) }, 'Done')))));
-  } else {
+  } else if (!g.own) {   // MD-129: at a table that runs itself nobody reads this
     const inp = $('input', { type: 'text', 'data-keep': 'askdm', placeholder: 'Ask the DM… (e.g. I deal 5 to Goblin 2)', maxlength: 120 });
     B.ask.push($('div', { class: 'card' }, inp, $('div', { class: 'row' }, $('button', { onclick: () => { const text = inp.value.trim(); inp.value = ''; if (text) t.submit('g/req', { text }); } }, 'Send to DM'))));
   }
@@ -416,6 +417,7 @@ function tick() {
     if (prev && ak !== prev && LS('md.table.passafter') === '1' && inHand(g, me, prev) && !several(g, me, dm === me)) showCover(`Pass the device${ak ? ': ' + (ak[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === ak.slice(2)) || {}).card || {}).name || '' : ak.slice(2)) + ' is up' : ''}`); }
   tickPhone(table, table.view().game, me, dm === me);   // MD-19: whose view this is, before anything acts for them
   tickDecide(table, g, dm === me && soloNow());   // PD-466: before anything that goes by itself
+  if (dm === me) tickGuestClock(table, table.view(), { hold: !!table.view().game.halt || waits(table) || undoPending() });   // MD-129: nobody waits long for a guest
   tickChain(table, g, dm === me);   // MD-35: before anything that goes by itself
   tickAllow(table, table.view().game, me, dm === me);   // PD-425
   tickUndo(table, g, me);   // PD-464

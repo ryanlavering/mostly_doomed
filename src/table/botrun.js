@@ -54,8 +54,10 @@ const SUPPORT = /cleric|druid|bard/i, RANGED = /ranger|wizard|sorcerer|warlock|r
 
 /** Is this the key of a token the DM device should play (a bot seat, or a monster when autoMonsters is on)? */
 export const entryOf = (g, k) => Object.entries(g.cards).find(([, c]) => !c.away && c.card.cid === k.slice(2));
+/** MD-129: a guest's hero whose turn the table is playing, for this once (guestclock.js). */
+export const covered = new Set();
 /** A bot plays a character when its party entry is flagged, on the device that holds it: the player's own (AFK), or the DM's for a seat with no player. */
-export const botKey = (g, k, autoMonsters, me, isDM) => { if (isMonsterKey(k)) return !!autoMonsters && !!isDM; if (isAlly(k)) return !!isDM; const e = entryOf(g, k); return !!e && !!e[1].bot && (isMine(g, me, e[1]) || (e[1].seat && !!isDM)); };
+export const botKey = (g, k, autoMonsters, me, isDM) => { if (isMonsterKey(k)) return !!autoMonsters && !!isDM; if (isAlly(k)) return !!isDM; if (isDM && covered.has(k)) return true; const e = entryOf(g, k); return !!e && !!e[1].bot && (isMine(g, me, e[1]) || (e[1].seat && !!isDM)); };
 
 /** A swarm at half its hit points or fewer bites with fewer dice; its stat block says so in words. Those words are then done with, whatever the swarm's state. */
 const THINNED = /\s*Or \d+ \(([^)]+)\) \w+ damage if the swarm has half of its hit points or fewer\.\s*/i;
@@ -488,7 +490,7 @@ export function tickBots(t, g, pd, state, opts = {}) {
       if (h.oa && !h.seen && Date.now() - h.at < 3000) continue;   // the prompt has not come back from the host yet
       if (Date.now() < h.due || (motionMode() === 'full' && busyMs(t) > 0)) continue;
       const rd = h.moved && readyFor(g, key, k => reactionSpent(g, k));
-      if (rd && (Date.now() - h.at < READY_WAIT || (decides(t) && !((entryOf(g, rd) || [0, { bot: true }])[1]).bot))) continue;   // someone readied an attack for this: a moment to use it, or to let it pass; PD-466: your own character waits for you
+      if (rd && (Date.now() - h.at < READY_WAIT || (decides(t) && !((e => e.bot || guestly(g, e))((entryOf(g, rd) || [0, { bot: true }])[1]))))) continue;   // someone readied an attack for this: a moment to use it, or to let it pass; PD-466: your own character waits for you
       held.delete(key); const now0 = turnId(g); setTimeout(() => { const g1 = t.view().game; if (waits(t)) { held.set(key, h); return; } if (turnId(g1) === now0) playTurn(t, g1, key, pd, { ...h.opts, steps: h.rest, all: h.all }); }, h.oa ? opts.delay ?? 700 * waitK(g) : 0);
     } }
   if (g.dying && g.dying[k]) return;   // a dying character's turn is its death save, rolled above

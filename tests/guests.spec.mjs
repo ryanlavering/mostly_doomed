@@ -206,3 +206,122 @@ test('@quick a character a guest brought is a guest\'s too: the table does not w
   const gone = red(brought, 'g/stand', { cid: 'thorn' }, 'dm'); expect(gone.cards.ben).toMatchObject({ away: true }); expect(gone.elog.at(-1)).toBe('Thorn has left.');
   expect(red(brought, 'g/stand', { cid: 'thorn' }, 'cy')).toBe(brought);
 });
+
+/* ---- step 3: nobody waits long ---- */
+import { asksOf, stepClock, limitOf } from '../src/table/guestclock.js';
+import { standInOf } from '../src/table/standin.js';
+
+/** A fight with `cid` up. */
+const fight = (g, cid, more = {}) => ({ ...g, pos: { 'c:vex': { x: 1, y: 1, sz: 1 }, 'c:rook': { x: 1, y: 2, sz: 1 } }, enc: { phase: 'combat', round: 1, turn: 0, order: ['c:' + cid, 'c:rook'], down: {}, acts: {} }, ...more });
+
+test('@quick what waits for a guest: the turn, a death save, a save, a reaction, a check, a vote; nothing for a bot, and nothing in a game with friends', () => {
+  const sat = red(table(), 'g/sit', { cid: 'vex' }, 'ben'), kinds = g => asksOf(g).map(a => a.kind);
+  expect(kinds(fight(sat, 'vex'))).toEqual(['turn']); expect(kinds(fight(sat, 'rook'))).toEqual([]); expect(kinds(sat)).toEqual([]);
+  expect(kinds(fight(sat, 'vex', { dying: { 'c:vex': { st: 'dying', due: true, s: 0, f: 0 } } }))).toEqual(['dsave']);
+  expect(kinds(fight(sat, 'rook', { tpl: [{ id: 't', save: 'dex', dc: 12, hits: ['c:vex'], saves: {} }], oa: [{ id: 'o', reactor: 'c:vex', tid: 100 }], conc: [{ id: 'k', key: 'c:vex', dc: 10 }], tries: [{ id: 'y', key: 'c:vex', st: 'roll' }], exams: [{ id: 'x', key: 'c:vex', st: 'roll' }] }))).toEqual(['save', 'conc', 'oa', 'try', 'exam']);
+  expect(kinds(fight(sat, 'vex', { flight: { n: 1, downs: 1, st: 'ask', votes: {}, at: { x: 1, y: 1 } } }))).toEqual(['vote']);
+  const { own: _o, ...friends } = fight(sat, 'vex'); expect(asksOf(friends)).toEqual([]);
+  expect(asksOf(fight(table(), 'vex'))).toEqual([]);
+});
+
+test('@quick the clock: the limit, a sign restarts it, a pause stops it, two in a row give the hero back, a brought character is left alone until its guest acts', () => {
+  const ask = n => ({ tag: 'turn:' + n }), limit = 45000;
+  let r = {}, o; const at = (now, a, more = {}) => { o = stepClock(r, a, { now, limit, ...more }); r = o.r; return [o.act, o.left]; };
+  expect(at(0, ask(1))).toEqual(['', 45000]); expect(at(44000, ask(1))).toEqual(['', 1000]);
+  expect(at(44500, ask(1), { sign: 44400 })).toEqual(['', 45000]);   // a tap
+  expect(at(100000, ask(1), { sign: 44400, hold: true })).toEqual(['', null]); expect(at(101000, ask(1), { sign: 44400 })).toEqual(['', 44000]);   // the pause took none of it
+  expect(at(145000, ask(1), { sign: 44400 })).toEqual(['settle', null]); expect(at(146000, ask(1), { sign: 44400 })).toEqual(['', null]);   // once
+  expect(at(156000, ask(1), { sign: 44400 })).toEqual(['settle', null]); expect(r.misses).toBe(1);   // it did not take: again, not a second miss
+  expect(at(157000, ask(2), { sign: 44400 })).toEqual(['', 45000]); expect(at(202000, ask(2), { sign: 44400 })).toEqual(['stand', null]);
+  r = {}; at(0, ask(1), { brought: true }); expect(at(45000, ask(1), { brought: true })).toEqual(['settle', null]); at(46000, ask(2), { brought: true }); expect(at(91000, ask(2), { brought: true })).toEqual(['settle', null]); expect(r.lax).toBe(true);
+  at(92000, ask(3), { brought: true }); expect(at(93500, ask(3), { brought: true })).toEqual(['settle', null]);   // nothing waits any more
+  expect(at(94000, ask(4), { brought: true, sign: 93900 })).toEqual(['', 45000]); expect(r.lax).toBe(false);
+  r = {}; expect(at(0, ask(1), { limit: Infinity })).toEqual(['', null]); expect(at(1e9, ask(1), { limit: Infinity })).toEqual(['', null]);
+});
+
+test('@quick the limit is a house rule; the table may vote for a guest\'s hero; nobody stands in at a table that runs itself', () => {
+  expect([{}, { allow: { guests: 'short' } }, { allow: { guests: 'long' } }, { allow: { guests: 'none' } }].map(limitOf)).toEqual([45000, 30000, 120000, Infinity]);
+  const g = red(table(), 'g/sit', { cid: 'vex' }, 'ben'), vote = { ...fight(g, 'vex'), flight: { n: 1, downs: 1, st: 'ask', votes: {}, at: { x: 1, y: 1 }, out: [], left: [] } };
+  expect(red(vote, 'g/flightvote', { v: 'stand', keys: ['c:vex'] }).flight.votes['c:vex']).toBe('stand');
+  expect(red(vote, 'g/flightvote', { v: 'stand', keys: ['c:vex'] }, 'cy').flight.votes['c:vex']).toBeUndefined();
+  const who = standInOf('dm', 'dm', ['dm', 'ben']); expect(who).toBe('ben');
+  expect(red(g, 'g/dm', { to: 'ben', standin: true }, 'ben').dm).toBe('dm');
+});
+
+/* A short limit on the table's device; a goblin across the hall, so there is a fight. */
+const limit = (page, ms) => page.evaluate(ms => localStorage.setItem('md.table.guestms', String(ms)), ms);
+const startFight = async page => {
+  await hall(page); await until(page, () => !!window.__pdTable.view().game.map);
+  await page.evaluate(() => { const t = window.__pdTable; Object.values(t.view().game.cards).forEach((c, i) => t.submit('g/place', { key: 'c:' + c.card.cid, x: 2, y: 1 + i })); t.submit('g/place', { key: 'm:Ogre 1', x: 20, y: 3 }); t.submit('g/enc', {}); });
+  await until(page, () => (window.__pdTable.view().game.enc || {}).phase === 'combat');
+};
+const gameOf = page => page.evaluate(() => window.__pdTable.view().game);
+const myTurn = (page, cid) => until(page, cid => { const g = window.__pdTable.view().game, e = g.enc; return !!e && e.phase === 'combat' && e.order[e.turn] === 'c:' + cid; }, cid);
+const turnOver = (page, cid) => expect.poll(() => page.evaluate(cid => { const e = window.__pdTable.view().game.enc; return !e || e.phase !== 'combat' || e.order[e.turn] !== 'c:' + cid; }, cid), { timeout: 30000 }).toBe(true);
+const warnOn = b => b.locator('#tabledrawer .guestwarn');
+/** The goblin cannot hurt anybody: the fight goes on as long as the test does. */
+const harmless = page => page.evaluate(() => setInterval(() => { const t = window.__pdTable, g = t.view().game; for (const [k, x] of Object.entries(g.dying || {})) if (x) t.submit('g/revive', { key: k }); }, 500));
+
+for (const size of [[390, 700], [320, 640]]) test(`${size.join('x')}: the guest is warned, the table plays the turn, a tap restarts the wait, two in a row give the hero back and the guest may take it again`, async ({ app, page, context }) => {
+  test.setTimeout(180000); await ownTable(app, page, { bots: 2 });
+  const [cid] = await heroes(page);
+  const b = await guest(page, context, { size }); await gcard(b).locator(`[data-sit="${cid}"]`).click();
+  await expect.poll(() => held(page, cid)).toBe('guest');
+  await limit(page, 8000); await startFight(page); await harmless(page);
+  await myTurn(page, cid); const from = Date.now();
+  await expect(warnOn(b)).toContainText(/The table plays for you in \d s/, { timeout: 15000 });
+  expect(await fits(b, '#tabledrawer .guestwarn')).toBe(true); await b.screenshot({ path: `test-results/shots/md129-warn-${size[0]}.png` });
+  await warnOn(b).getByRole('button', { name: 'I am here' }).click(); await expect(warnOn(b)).toHaveCount(0);
+  await page.waitForTimeout(3000); expect(await page.evaluate(() => { const e = window.__pdTable.view().game.enc; return e.order[e.turn]; })).toBe('c:' + cid);   // the wait began again
+  await turnOver(page, cid); expect(Date.now() - from).toBeGreaterThanOrEqual(10000);
+  expect(await held(page, cid)).toBe('guest');
+  await myTurn(page, cid);
+  await expect.poll(() => held(page, cid), { timeout: 30000 }).toBe('bot');
+  await expect(gcard(b)).toContainText('The bots took over while you were away.');
+  await expect(warnOn(b)).toHaveCount(0); expect(await fits(b, '#tabledrawer [data-guest]')).toBe(true); await b.screenshot({ path: `test-results/shots/md129-took-${size[0]}.png` });
+  await limit(page, 60000); await gcard(b).locator(`[data-sit="${cid}"]`).click();
+  await expect.poll(() => held(page, cid)).toBe('guest');
+});
+
+test('a pause stops the clock; the person at the table gives the hero back from its card', async ({ app, page, context }) => {
+  test.setTimeout(150000); await ownTable(app, page);
+  const [cid] = await heroes(page);
+  const b = await guest(page, context); await gcard(b).locator(`[data-sit="${cid}"]`).click();
+  await expect.poll(() => held(page, cid)).toBe('guest');
+  await limit(page, 6000); await startFight(page); await harmless(page); await myTurn(page, cid);
+  await page.evaluate(() => window.__pdTable.submit('g/pause', { on: true }));
+  await until(page, () => !!window.__pdTable.view().game.halt);
+  await page.waitForTimeout(9000); expect((await gameOf(page)).enc.order[(await gameOf(page)).enc.turn]).toBe('c:' + cid); expect(await held(page, cid)).toBe('guest');
+  await page.evaluate(async cid => { const { openSheet } = await import('/src/table/sheets.js'); openSheet('member', 'c:' + cid); }, cid); const back = page.locator('#tabledrawer [data-giveback]');
+  await expect(back).toHaveText('Give back to the bots'); expect((await back.boundingBox()).height).toBeGreaterThanOrEqual(44); await back.click();
+  await expect.poll(() => held(page, cid)).toBe('bot');
+  await expect(gcard(b)).toContainText('gave');
+  await expect.poll(() => visitsOn(b)).toEqual([]);
+});
+
+test('a brought character is waited for twice, then not until its guest acts; the hero of one who only asks gets the DM\'s answer at once', async ({ app, page, context }) => {
+  test.setTimeout(180000); await ownTable(app, page, { bots: 1 });
+  const b = await guest(page, context, { mine: 'Thorn' });
+  await until(page, () => Object.values(window.__pdTable.view().game.cards).some(c => c.card.name === 'Thorn'));
+  const cid = await page.evaluate(() => Object.values(window.__pdTable.view().game.cards).find(c => c.card.name === 'Thorn').card.cid);
+  await limit(page, 5000); await startFight(page); await harmless(page);
+  await myTurn(page, cid); await turnOver(page, cid); await myTurn(page, cid); await turnOver(page, cid);
+  await expect(warnOn(b)).toContainText('The table stopped waiting for you.');
+  await myTurn(page, cid); const from = Date.now(); await turnOver(page, cid); expect(Date.now() - from).toBeLessThan(4500);
+  await warnOn(b).getByRole('button', { name: 'I am here' }).click();
+  await limit(page, 60000); await expect(warnOn(b)).toHaveCount(0);
+  await myTurn(page, cid);
+  await b.evaluate(cid => window.__pdTable.submit('g/try', { key: 'c:' + cid, text: 'I try stealth past the ogre' }), cid);
+  await expect.poll(async () => ((await gameOf(page)).tries || []).map(x => [x.st, x.skill, x.dc])).toEqual([['roll', 'stealth', 15]]);
+  await limit(page, 4000);
+  await expect.poll(async () => ((await gameOf(page)).tries || []).map(x => x.st), { timeout: 30000 }).toEqual(['told']);
+});
+
+test('the table is away: a guest is told so and is not offered to run it', async ({ app, page, context }) => {
+  test.setTimeout(120000); await ownTable(app, page);
+  const b = await guest(page, context);
+  await b.evaluate(() => { window.__pdAwayMs = 1000; }); await until(b, () => !!window.__pdTable.view().game.own);
+  await vanish(page);
+  await expect(b.locator('#tabledrawer [data-standin="table"]')).toContainText('The table is away. The game goes on when it is back.', { timeout: 20000 });
+  await expect(b.locator('#tabledrawer [data-standin="table"] button')).toHaveCount(0);
+});

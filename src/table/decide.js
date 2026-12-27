@@ -18,6 +18,7 @@ import { spendDeus, deadSeats, pointsLeft } from './deus.js';
 import { houseRule } from './allow.js';
 import { openSheet, sheetId, sheetFolded } from './sheets.js';
 import { isSolo } from './party.js';
+import { guestly } from './owners.js';
 import { partyOver, firstGone } from './over.js';
 import { voteOpen, gotAway } from './flight.js';   // MD-53
 import { chainOpen } from './chainrun.js';   // MD-35
@@ -53,7 +54,7 @@ export const decides = t => solo && decideMode(t) !== 'auto';
 const entry = (g, k) => Object.values(g.cards || {}).find(c => !c.away && 'c:' + c.card.cid === k);
 const nameOf = (g, k) => k[0] === 'c' ? ((entry(g, k) || { card: {} }).card.name || '?') : k.slice(2);
 /** A party character that this person plays by hand. */
-const mine = (g, k) => { const c = k[0] === 'c' && entry(g, k); return !!c && !c.bot; };
+const mine = (g, k) => { const c = k[0] === 'c' && entry(g, k); return !!c && !c.bot && !guestly(g, c); };   // MD-129: a guest's has its own clock (guestclock.js)
 const botHeld = (g, k) => { const c = k[0] === 'c' && entry(g, k); return !!c && !!c.bot && !!c.seat; };
 const up = (g, k) => !isOut(g, k) && !(g.dying && g.dying[k]);
 /** The friend "Take over" names: the bot-held one who is up now or next. */
