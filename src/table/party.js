@@ -94,9 +94,11 @@ async function fill(t, size, rng) {
 }
 
 const SOLO = t => 'md.party.solo.' + roomOf(t);
-/** A "Just me" table: started from that button (remembered across reloads), with nobody else here. */
+/** A "Just me" table (MD-129): this device started the game from that button (remembered across reloads) and still runs it. It keeps running itself whoever else is here: guests watch, join in and leave.
+    False on a guest's device (it has no such mark) and while somebody else has the DM role. */
 export function isSolo(t, view, started) {
-  try { if (started) localStorage.setItem(SOLO(t), '1'); return localStorage.getItem(SOLO(t)) === '1' && !(view.members || []).some(m => !m.me); } catch { return !!started; }
+  const host = view && view.host, dm = (view && view.game && view.game.dm) || host, other = !!(view && view.me && dm && dm !== view.me);
+  try { if (started && (!host || host === view.me)) localStorage.setItem(SOLO(t), '1'); return !other && localStorage.getItem(SOLO(t)) === '1'; } catch { return !other && !!started; }
 }
 
 const kind = c => [c.species, c.class, levelOf(c)].filter(Boolean).join(' ');
