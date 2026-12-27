@@ -1,7 +1,7 @@
 /* MD-99 (owner, 2026-12-25): "When characters level up, there should be a clear indication (woohoo!)". Every device sees it from the public card, however the level came: Full auto, a sheet, a level given by hand.
    A gold banner over the map for a few seconds, and the hero's cell in the party row shines. Nothing to tap, and nothing waits for it. */
 const SHOW_MS = 3600;
-const st = { room: null, was: null, list: [], until: 0, box: null, timer: 0 };
+const st = { room: null, was: null, saves: null, list: [], until: 0, box: null, timer: 0 };
 /** {cid: {nm, lv}} of everybody at the table. */
 export const levelsNow = g => Object.fromEntries(Object.values(g.cards || {}).filter(c => !c.away && c.card && c.card.cid).map(c => [c.card.cid, { nm: String(c.card.name || 'Somebody').split(' ')[0], lv: c.card.level || 1 }]));
 /** Who has a higher level than before. Somebody new at the table is no news. */
@@ -12,18 +12,26 @@ export function cheerWords(list) {
   const by = new Map(); for (const x of list) by.set(x.lv, [...(by.get(x.lv) || []), x.nm]);
   return [...by].map(([lv, l]) => `${names(l)} ${l.length > 1 ? 'reach' : 'reaches'} level ${lv}!`).join(' ');
 }
+/** MD-118 (owner, 2026-12-26): a party that was all down and got up on a 20 looked like a bug. {n, cid, nm} of the last such rescue. */
+export const savedNow = g => ({ n: 0, ...((g.tally || {}).saved || {}) });
+export const savedWords = x => `Everyone was down. ${String(x.nm || 'Somebody').split(' ')[0]} rolls a 20 and gets up!`;
 /** Called with every redraw; true when somebody has just risen. `map` = the element the board lies in. */
 export function cheer(t, g, map, $) {
-  const room = String((t.meta && t.meta.roomId) || ''); if (st.room !== room) { Object.assign(st, { room, was: null, list: [], until: 0 }); if (st.box) st.box.remove(); }
+  const room = String((t.meta && t.meta.roomId) || ''); if (st.room !== room) { Object.assign(st, { room, was: null, saves: null, list: [], until: 0 }); if (st.box) st.box.remove(); }
   if (!t.view().ready) return false;
   const now = levelsNow(g), up = st.was ? risen(st.was, now) : [], at = Date.now(); st.was = { ...(st.was || {}), ...now };
-  if (up.length) {
-    st.list = [...(at < st.until ? st.list : []).filter(x => !up.some(y => y.cid === x.cid)), ...up]; st.until = at + SHOW_MS;
-    if (st.box) st.box.remove(); st.box = $('div', { class: 'cheer', role: 'status', 'data-cheer': '' }, $('b', {}, '⭐ Woohoo!'), $('span', {}, cheerWords(st.list)));
+  const s = savedNow(g), saved = st.saves !== null && s.n > st.saves; st.saves = s.n;
+  const show = (title, words) => {
+    if (st.box) st.box.remove(); st.box = $('div', { class: 'cheer', role: 'status', 'data-cheer': '' }, $('b', {}, title), $('span', {}, words)); st.until = at + SHOW_MS;
     clearTimeout(st.timer); st.timer = setTimeout(() => { if (st.box) st.box.remove(); st.box = null; st.list = []; t.emit('state'); }, SHOW_MS);
+  };
+  if (saved) { st.list = [{ cid: s.cid }]; show('🎲 Natural 20!', savedWords(s)); }
+  else if (up.length) {
+    st.list = [...(at < st.until ? st.list : []).filter(x => !up.some(y => y.cid === x.cid)), ...up].filter(x => x.lv);
+    show('⭐ Woohoo!', cheerWords(st.list));
   }
   if (st.box && map && st.box.parentNode !== map) map.append(st.box);
-  return up.length > 0;
+  return saved || up.length > 0;
 }
 /** Is this one being cheered now? */
 export const cheered = cid => Date.now() < st.until && st.list.some(x => x.cid === cid);

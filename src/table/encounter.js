@@ -6,6 +6,7 @@ import { addBody } from './bodies.js';
 import { distOf } from './range.js';
 import { rulesetOfTable } from '../rulesets/table.js';
 import { tell } from './events.js';
+import { standing as anyUp } from './tally.js';
 import { houseRule } from './allow.js';
 import { noteWalk } from '../map/walk.js';
 import { seatJoined, rescued, putDown, isAlly, isDead, dyingCaptives, steady } from './npc.js';
@@ -256,7 +257,7 @@ export function reduceEnc(g, op, ctx, h) {   // h: {dm, owns(g, a, key), keyOk}
       const nm = cname(g, d.key), D = rulesetOfTable(g).down;
       if (D.getsUp(d.n)) {   // a natural 20: back on their feet with 1 HP (their player taps the heal)
         const {[d.key]: _gone, ...rest} = g.dying, down = e ? Object.fromEntries(Object.entries(e.down).filter(([k]) => k !== d.key)) : null;
-        return say(lieProne({...g, dying: rest, ...(e ? {enc: {...e, down}} : {}), fx: [...(g.fx || []), {id: a + ':' + op.s, key: d.key, kind: 'heal', n: 1, label: `${nm} rolled a natural 20 on a death save: back at 1 HP`}].slice(-10)}, d.key), `${nm}: death save 20. ${e && e.phase === 'combat' ? 'Awake again with 1 HP, lying on the ground.' : 'Back on their feet with 1 HP!'}`, [{k: 'dsave', a: d.key, n: 20}, {k: 'up', t: d.key, w: e && e.phase === 'combat' ? 'is awake again, lying on the ground' : 'is back on their feet'}]);
+        return say(lieProne({...g, dying: rest, ...(e ? {enc: {...e, down}} : {}), fx: [...(g.fx || []), {id: a + ':' + op.s, key: d.key, kind: 'heal', n: 1, label: `${nm} rolled a natural 20 on a death save: back at 1 HP`}].slice(-10)}, d.key), `${nm}: death save 20. ${e && e.phase === 'combat' ? 'Awake again with 1 HP, lying on the ground.' : 'Back on their feet with 1 HP!'}`, [{k: 'dsave', a: d.key, n: 20}, {k: 'up', t: d.key, w: !anyUp(g) ? 'rolls a 20 with everyone down, and gets up' : e && e.phase === 'combat' ? 'is awake again, lying on the ground' : 'is back on their feet'}]);
       }
       const {s: s2, f: f2, st} = D.deathSave(x, d.n), tally = D.tallyWords({s: s2, f: f2});
       return onward(say({...g, dying: {...g.dying, [d.key]: {s: s2, f: f2, st, due: st === 'dying' && !(e && e.phase === 'combat')}}}, `${nm}: ${D.saveName} ${d.n} (${tally})${st === 'stable' ? ': stable' : st === 'dead' ? ': dead' : ''}.`, {k: 'dsave', a: d.key, n: d.n, w: st === 'stable' ? 'stable' : st === 'dead' ? 'dead' : D.saveMark({s: s2, f: f2}, d.n), x: tally}), d.key);

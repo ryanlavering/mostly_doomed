@@ -38,6 +38,8 @@ import { noted } from './events.js';
 import { motionMode, busyMs, note as noteMotion, awaitDice, landed } from '../map/motion.js';
 import { paceK, waitK, BREATH_START, BREATH_MS, ACTION_MS, SHAKE_MS, LUNGE_MS } from '../map/walk.js';
 import { isMine } from './owners.js';
+import { blindHere, seesIn, lampChoices } from './lamps.js';
+import { hasFor, lightUp } from './lamppane.js';
 
 export const rollDice = (expr, rng = Math.random) => { const m = /^\s*(\d+)d(\d+)\s*([+-]\s*\d+)?\s*$/.exec(String(expr || '')); if (!m) return Math.max(1, Math.floor(+expr) || 1); let t = +(m[3] || '0').replace(/\s/g, ''); for (let i = 0; i < +m[1]; i++) t += 1 + Math.floor(rng() * +m[2]); return Math.max(0, t); };
 /** The rules' critical damage dice, for who has no table at hand. */
@@ -234,6 +236,11 @@ export function doPower(t, g, key, p, { on = key, n = 1, pd, isDM, rng = Math.ra
   if (p.kind === 'heal') { const got = rollDice(p.dice, rng); healNow(t, g, key, key, got, pd, `${nm(key)} finds a second wind`, ` for ${got}`, say, isDM); }
   return '';
 }
+/** MD-119 (owner, 2026-12-26): "they can't fight blind". What a hero who stands in the dark and sees no foe lights first: the Light spell, or a torch in a free hand; '' when there is no need or no way. The small belt lamp shows no enemy and is not worth the action. */
+export function strikesLight(g, key, pd) {
+  if (key[0] !== 'c' || !blindHere(g, key) || foesOf(g, key).some(k => seesIn(g, key, k))) return '';
+  const L = rulesetOfTable(g).light.LAMPS, c = lampChoices(g, key, hasFor(g, key, pd)).filter(x => !x.why && (L[x.kind].spell || L[x.kind].hand)); return (c.find(x => L[x.kind].spell) || c[0] || { kind: '' }).kind;
+}
 /** Play one bot turn. Returns the list of notes for the DM strip. Safe to call once per turn (the caller guards). */
 const throwing = new Set();   // PD-436: turns waiting for dice to land on the mat
 /** Runs a turn straight through; it only waits (and returns a promise) where dice are really thrown. */
@@ -248,6 +255,7 @@ function* turnSteps(t, g, key, pd, { rng = Math.random, say: say0 = () => {}, st
   let me = meOf(g, key, pd); { const u = !forced && g.use && g.use[key]; if (u && u.came && u.tid === tidOf(g)) me = { ...me, speed: Math.max(0, me.speed - u.ft) }; } if (up) me = { ...me, speed: Math.max(0, me.speed - up) };
   const flee = !forced && fleeing(g, key) && !lingers(g, key);
   if (!forced && !flee && me.potion && me.hp <= Math.ceil(me.maxHp * 0.4) && pd.drinkPotion) { const hpOf0 = () => { const c = ((pd.bag && pd.bag.characters) || []).find(y => y.id === key.slice(2)); return c && c.hp ? c.hp.cur ?? c.hp.max : 0; }, was = hpOf0(), r = pd.drinkPotion(key.slice(2)); if (r && r.ok) { t.submit('g/eact', { key, act: 'action' }); say(`${(g.cards && (entryOf(g, key) || [0, { card: {} }])[1].card.name) || key} drinks a healing potion.`, { k: 'heal', a: key, t: key, ...(hpOf0() > was ? { n: hpOf0() - was } : {}), w: 'potion' }); t.submit('g/endturn', {}); return; } }
+  { const kind = forced || flee ? '' : strikesLight(g, key, pd); if (kind && lightUp(t, key, kind)) { if (acted()) { t.submit('g/endturn', {}); return; } g = t.view().game; me = { ...meOf(g, key, pd), speed: me.speed }; } }
   const steps = forced || (flee && fleePlan(g, me, { cap: k => handsFor(g, k, pd).most })) || plan(g, me, { ...planOf(g, key), ...(flee ? { retreat: false } : {}), hp: hpFractions(g, pd), immune: (k, type) => shrugs.has(kindOf(k) + '|' + type) }), name = k => k[0] === 'c' ? ((Object.values(g.cards).find(c => c.card.cid === k.slice(2)) || {}).card || {}).name || '?' : k.slice(2);
   if (!forced && key[0] === 'c' && (marksOn(g, key).grappled || {}).dc && !steps.some(s => ['attack', 'heal', 'word', 'give'].includes(s.t))) {   // held, and nothing within reach: break free
     botCheck(t, { op: 'g/stance', base: { key, act: 'escape' }, key, r: rollEscape(pd.bag, key, rng) }, rng); t.submit('g/endturn', {}); return;

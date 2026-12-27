@@ -3,6 +3,7 @@ import { test, expect } from './helpers/app.mjs';
 import { justMe, randomIntoParty, until } from './helpers/table.mjs';
 import { game } from '../src/table/pd-game.js';
 import { edges as attackEdges } from '../src/table/stance.js';
+import { playTurn, strikesLight } from '../src/table/botrun.js';
 import { isDark, lampsOn, seesIn, whoLights, blindHere } from '../src/table/lamps.js';
 import { encode } from '../src/map/grid.js';
 import { moodOf, PLACES } from '../src/map/scenetables.js';
@@ -60,6 +61,16 @@ test('@quick MD-102: a bandit brings a torch; in a fight, making light is the ac
   g = red(g, 'g/enc', { start: true }); g = red(g, 'g/init', { rolls: [{ key: 'c:man', total: 20 }, { key: 'c:dwarf', total: 10 }, { key: 'm:Goblin', total: 5 }, { key: 'm:Bandit', total: 2 }] }); expect(g.enc.phase).toBe('combat');
   expect(red(g, 'g/lamp', { key: 'c:dwarf', kind: 'torch' })).toBe(g); const h = red(g, 'g/lamp', { key: 'c:man', kind: 'torch' }); expect(h.enc.acts['c:man'].action).toBe(true); expect(red(h, 'g/lamp', { key: 'c:man', kind: 'belt' })).toBe(h);
 });
+test('@quick MD-119: a bot that can see no enemy lights a torch with its free hand before it fights, and only then', () => {
+  const pd = (o = {}) => ({ bag: { characters: ['man', 'dwarf'].map(id => ({ id, name: id, hp: { cur: 9, max: 9 }, items: [], spells: o.spells || [] })) }, attacksOf: () => [{ key: 'a', label: 'Sword', reach: 5, bonus: 3 }], handsOf: () => o.hands || [], save() {} });
+  const full = { hands: [{ id: 'g', name: 'Greatsword', kind: 'weapon', state: 'held', hands: 2, two: true }, { id: 's', name: 'Shield', kind: 'shield', state: 'held' }] };
+  const start = (g, first = 'c:man') => red(red(g, 'g/enc', { start: true }), 'g/init', { rolls: Object.keys(g.pos).map(key => ({ key, total: key === first ? 20 : 5 })) });
+  const g = start(cave()); expect(strikesLight(g, 'c:man', pd())).toBe('torch'); expect(strikesLight(g, 'c:man', pd({ spells: [{ name: 'Light' }] }))).toBe('light'); expect(strikesLight(g, 'c:man', pd(full)), 'both hands full').toBe('');
+  expect(strikesLight(g, 'c:dwarf', pd()), 'sees in the dark').toBe(''); expect(strikesLight(start(red(cave(), 'g/place', { key: 'm:Goblin', x: 5, y: 3, dv: 60 })), 'c:man', pd()), 'a foe within reach is felt').toBe(''); expect(strikesLight(start(red(cave(), 'g/place', { key: 'm:Bandit', x: 20, y: 3, dv: 0, lamp: 'torch' })), 'c:man', pd()), 'a foe with a light is seen').toBe('');
+  expect(strikesLight(start(red(cave(), 'g/lamp', { key: 'c:dwarf', kind: 'torch' })), 'c:man', pd()), 'a friend has one').toBe('');
+  let now = g; const sent = [], t = { meta: { roomId: 'x' }, view: () => ({ me: 'dm', host: 'dm', game: now }), emit() {}, submit: (k, d) => { const n = red(now, k, d); if (n === now) return false; sent.push(k); now = n; return true; } };
+  playTurn(t, now, 'c:man', pd()); expect(now.lamps['c:man'].kind).toBe('torch'); expect(sent).toEqual(['g/lamp', 'g/endturn']); expect(now.enc.order[now.enc.turn]).not.toBe('c:man'); expect(now.pos['c:man']).toMatchObject({ x: 4, y: 3 });
+});
 test('@quick MD-102: one good light for the party: the spell first, then a free hand, then a lamp on the belt; none when all see in the dark', () => {
   const g = cave(), any = () => true, has = o => k => ({ spell: () => !!(o[k] || {}).spell, hand: !!(o[k] || {}).hand });
   expect(whoLights(g, any, has({ 'c:man': { hand: true }, 'c:dwarf': { spell: true } }))).toEqual({ key: 'c:dwarf', kind: 'light' }); expect(whoLights(g, any, has({ 'c:dwarf': { hand: true } }))).toEqual({ key: 'c:dwarf', kind: 'torch' }); expect(whoLights(g, any, has({}))).toEqual({ key: 'c:man', kind: 'belt' });
@@ -91,4 +102,17 @@ test('MD-102: a cave: a bot lights the way, the map shows the circle and the blu
   const [red, green, blue] = r.dwarf.rgb; expect(blue).toBeGreaterThan(green * 1.15); expect(green).toBeLessThan(red * 1.6); expect(blue).toBeGreaterThan(55);   // owner, 2026-12-26: day for night, not a night vision device
   expect(r.party.foe).toBeGreaterThan(r.man.foe * 2.5); expect(r.dwarf.foe).toBeCloseTo(r.party.foe, 0); expect(r.man.bars).not.toContain('Goblin');
   await page.evaluate(() => window.__pdTable.submit('g/allowset', { ...window.__pdTable.view().game.allow, dark: 'off' })); await expect(cv).not.toHaveAttribute('data-light', /./);
+});
+test('MD-120: from a light outward each square is a little darker and bluer than the last: no ring of another colour', async ({ app, page }) => {
+  await page.setViewportSize({ width: 1100, height: 800 }); await app.open({ query: 'tablenet=loopback&seed=3' }); await justMe(page); await page.evaluate(() => localStorage.setItem('md.table.decide.' + window.__pdTable.meta.roomId, 'manual')); await randomIntoParty(page); await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 1);
+  await page.evaluate(() => { const o = window.__pd.charOps; for (const c of o.list()) o.edit(c.id, { species: 'Dwarf', items: [] }); window.__pd.save(); }); await page.waitForFunction(() => Object.values(window.__pdTable.view().game.cards).every(c => c.card.dv === 60), null, { timeout: 8000 });
+  for (const kind of ['light', 'torch']) {
+    const r = await page.evaluate(async kind => {
+      const { encode } = await import('/src/map/grid.js'), t = window.__pdTable, key = 'c:' + Object.values(t.view().game.cards)[0].card.cid, wait = ms => new Promise(f => setTimeout(f, ms)); if (t.view().game.map) t.submit('g/leave', {}); for (const k of Object.keys(t.view().game.lamps || {})) t.submit('g/lamp', { key: k });
+      t.submit('g/map', { enc: encode({ w: 24, h: 9, cells: Array(24 * 9).fill('o') }), label: 'Cave', mood: { far: 12, time: 'noon', sky: 'clear', dark: true } }); t.submit('g/place', { key, x: 2, y: 4 }); t.submit('g/lamp', { key, kind }); localStorage.setItem('md.table.eyes.' + t.meta.roomId, 'party'); t.emit('state'); await wait(600);
+      const c = document.querySelector('#tabledrawer canvas[data-map]'), C = c.width / +c.dataset.w, row = []; for (let x = 4; x < 14; x++) { const d = c.getContext('2d').getImageData(Math.ceil(x * C) + 2, Math.ceil(4 * C) + 2, C - 4, C - 4).data, n = [0, 0, 0]; for (let i = 0; i < d.length; i++) if (i % 4 < 3) n[i % 4] += d[i] / (d.length / 4); row.push(n); } return { row, light: c.dataset.light, url: c.toDataURL() }; }, kind);
+    const fs = await import('node:fs'); fs.mkdirSync('test-results/shots', { recursive: true }); fs.writeFileSync(`test-results/shots/fade-${kind}.png`, Buffer.from(r.url.split(',')[1], 'base64')); expect(r.light).toMatch(/lamps 1/);
+    const sum = r.row.map(n => n[0] + n[1] + n[2]), blue = r.row.map((n, i) => (n[2] - n[0]) / sum[i]);
+    for (let i = 1; i < sum.length; i++) { expect(sum[i], `${kind}: brightness ${sum.map(Math.round)}`).toBeLessThan(sum[i - 1] + 6); expect(blue[i], `${kind}: blue ${blue.map(v => v.toFixed(2))}`).toBeGreaterThan(blue[i - 1] - .02); }
+  }
 });

@@ -57,6 +57,12 @@ test('a person is asked, also after a reload of the question; a failure ends the
   await until(page, () => !window.__pdTable.view().game.conc.length); await expect.poll(() => conc(page, cid)).toEqual([]); await expect(card).toHaveCount(0);
   expect((await told(page))[0]).toMatch(/loses Bless \(\d+\)\./);
 });
+test('MD-121: whoever is stunned loses the spell, told once and without a save; frightened does not do it', async ({ app, page }) => {
+  test.setTimeout(120000); const cid = await solo(app, page), mark = c => page.evaluate(([id, c]) => { window.__pd.charOps.setCondition(id, c, true); window.__pd.save(); window.__pdTable.emit('state'); }, [cid, c]);
+  await mark('Frightened'); await page.waitForTimeout(1500); expect(await conc(page, cid)).toEqual(['conc:Bless']);
+  await mark('Stunned'); await expect.poll(() => conc(page, cid), { timeout: 8000 }).toEqual([]); await page.waitForTimeout(1200);
+  const l = await told(page); expect(l).toHaveLength(1); expect(l[0]).toMatch(/is stunned and loses Bless\.$/); expect(await page.evaluate(() => window.__sent)).toEqual([]);
+});
 test('at 0 HP there is no save: the sheet has ended the spell', async ({ app, page }) => {
   test.setTimeout(120000); const cid = await solo(app, page); await hit(page, cid, 70);
   await page.waitForTimeout(1500); expect(await conc(page, cid)).toEqual([]); expect(await page.evaluate(() => window.__sent)).toEqual([]);

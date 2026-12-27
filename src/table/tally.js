@@ -2,7 +2,8 @@
    g.events keeps only the last 60, so what the score sheet needs is added up as it happens:
    g.tally = {maps: places left alive, won: fights that ended with somebody standing, ran: fights fled, foes, big: the hardest blow {nm, n, foe}, from: the first place, t0: the clock at the start, back: brought back from the dead, neu: newcomers,
               lost: [{cid, nm, by, at}] the dead who stayed dead, who: {cid: {nm, foes, dmg, crit, miss, down}},
-              first: {cid: nm} who set out (nobody who came after the first fight was won, the first map left or the first hero lost), end: {nm, maps} the last of them, and how far they came (MD-116)}
+              first: {cid: nm} who set out (nobody who came after the first fight was won, the first map left or the first hero lost), end: {nm, maps} the last of them, and how far they came (MD-116),
+              saved: {n, cid, nm} how often a 20 on a death save got somebody up when the whole party was down, and who did it last (MD-118)}
    Only what the table was told is counted: events never name a creature nobody has seen. */
 import { tell } from './events.js';
 
@@ -15,6 +16,7 @@ export function cleanTally(v) {
   const o = emptyTally(); for (const k of ['maps', 'won', 'ran', 'foes', 'back', 'neu']) o[k] = num(v[k]);
   if (str(v.from)) o.from = str(v.from); if (Number.isFinite(v.t0)) o.t0 = v.t0;
   if (Object.keys(obj(v.first)).length) o.first = Object.fromEntries(Object.entries(v.first).slice(0, WHO_MAX).map(([k, nm]) => [k.slice(0, 40), str(nm)])); if (str(obj(v.end).nm)) o.end = {nm: str(v.end.nm), maps: num(v.end.maps)};
+  if (num(obj(v.saved).n)) o.saved = {n: num(v.saved.n), cid: str(v.saved.cid), nm: str(v.saved.nm)};
   const b = obj(v.big); if (num(b.n)) o.big = {nm: str(b.nm), n: num(b.n), foe: str(b.foe)};
   o.lost = (Array.isArray(v.lost) ? v.lost : []).slice(-LOST_MAX).map(x => ({cid: str(obj(x).cid), nm: str(obj(x).nm), by: str(obj(x).by), at: str(obj(x).at)}));
   for (const [cid, w] of Object.entries(obj(v.who)).slice(0, WHO_MAX)) o.who[cid.slice(0, 40)] = {nm: str(obj(w).nm), ...Object.fromEntries(['foes', 'dmg', 'crit', 'miss', 'down'].map(k => [k, num(obj(w)[k])]))};
@@ -24,7 +26,7 @@ export function cleanTally(v) {
 export const kindOf = key => String(key).slice(2).replace(/ \d+$/, '');
 export const placeOf = g => String((g.map && g.map.label) || '').split(',')[0].trim();
 const cardOf = (g, key) => (Object.values(g.cards || {}).find(c => 'c:' + c.card.cid === key) || {}).card;
-const standing = g => Object.values(g.cards || {}).some(c => !c.away && (g.pos || {})['c:' + c.card.cid] && !(g.dying || {})['c:' + c.card.cid]);
+export const standing = g => Object.values(g.cards || {}).some(c => !c.away && (g.pos || {})['c:' + c.card.cid] && !(g.dying || {})['c:' + c.card.cid]);
 const onMap = g => Object.values(g.cards || {}).filter(c => !c.away && (g.pos || {})['c:' + c.card.cid]);
 /** Those who set out: known until the first fight is won, the first map left or the first hero lost. The same object when nothing changed. */
 function setOut(n) {
@@ -73,6 +75,7 @@ export function runTally(g, n, op) {
   if (n.flight && n.flight.st === 'gone' && !(g.flight && g.flight.st === 'gone')) o = {...T(), ran: T().ran + 1};
   if (op.k === 'g/leave' && g.map && standing(g)) o = {...T(), maps: T().maps + 1};
   if (op.k === 'g/deus' && op.d && op.d.cid) o = {...T(), back: T().back + 1, lost: T().lost.filter(x => x.cid !== op.d.cid), ...((T().first || {})[op.d.cid] !== undefined ? {end: undefined} : {})};
+  if (op.k === 'g/dsave' && !standing(g) && standing(n)) { const c = cardOf(n, op.d.key); o = {...T(), saved: {n: ((T().saved || {}).n || 0) + 1, cid: op.d.key.slice(2), nm: str(c && c.name) || 'Somebody'}}; }
   if (op.k === 'g/recruit') o = {...T(), neu: T().neu + 1};
   if (n.map && !(n.tally && n.tally.from) && placeOf(n) && standing(n)) o = {...T(), from: str(placeOf(n))};
   if (n.clock && !(n.tally && n.tally.t0 !== undefined)) o = {...T(), t0: n.clock.t};
@@ -92,6 +95,6 @@ export function totals(g) {
   const t = {...emptyTally(), ...(g.tally || {})}, who = Object.values(t.who), sum = k => who.reduce((a, w) => a + w[k], 0), top = Math.max(1, ...Object.values(g.cards || {}).filter(c => !c.away).map(c => c.card.level || 1));
   const told = ((g.story || {}).list || []).filter(s => s.end).length;
   return [['Maps finished', t.maps], ['Fights won', t.won], t.ran && ['Fights fled', t.ran], ['Enemies beaten', t.foes], ['Damage dealt', sum('dmg')], sum('crit') && ['Critical hits', sum('crit')], sum('miss') && ['Swings at thin air', sum('miss')],
-    ['Highest level', top], ['Heroes lost', t.lost.length], t.back && ['Back from the dead', t.back], t.neu && ['Newcomers', t.neu], t.neu && t.end && ['Maps the first heroes saw', t.end.maps], told && ['Stories finished', told], lasted(g) && ['Time in the world', lasted(g)]].filter(Boolean);
+    ['Highest level', top], ['Heroes lost', t.lost.length], t.back && ['Back from the dead', t.back], t.saved && ['Saved by a 20 with everyone down', t.saved.n], t.neu && ['Newcomers', t.neu], t.neu && t.end && ['Maps the first heroes saw', t.end.maps], told && ['Stories finished', told], lasted(g) && ['Time in the world', lasted(g)]].filter(Boolean);
 }
 export const tallied = g => { const t = g.tally; return !!t && (t.maps + t.won + t.foes + t.lost.length > 0); };

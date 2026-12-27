@@ -12,6 +12,8 @@ export function litCells(map, lamps, secret = new Set()) {
   for (const l of lamps) { const [x, y] = mid(l); for (const c of visibleCells(map, x, y, { radius: l.bright + l.dim, secret })) { const [cx, cy] = c.split(',').map(Number), n = (cx - x) ** 2 + (cy - y) ** 2 <= l.bright * l.bright ? 2 : 1; if ((out.get(c) || 0) < n) out.set(c, n); } }
   return out;
 }
+/** How deep in the dim part of a light a square lies: 0 at the bright part's edge, 1 where the light ends. */
+export const dimness = (d, l) => l.dim > 0 ? Math.max(0, Math.min(1, (d - l.bright) / l.dim)) : 0;
 /** What one viewer sees on a dark map: Map 'x,y' -> 'lit' | 'dark' (by darkvision) | 'touch' (the squares around it). `lit` = litCells(). */
 export function seesInDark(map, v, lit, { radius = 12, secret = new Set() } = {}) {
   const [x, y] = mid(v), out = new Map(), dv = v.dv || 0, touch = Math.ceil((v.sz || 1) / 2) + ((v.sz || 1) > 1 ? 1 : 0);

@@ -26,6 +26,7 @@ const MISS = [
   w => `Thanks to ${first(w.nm)}, ${many(w.miss, 'patch', 'patches')} of empty air will not trouble anyone again.`];
 const RAN = [t => `They ran away ${times(t.ran)}, and it was their best idea.`, t => `They fled ${times(t.ran)}. Courage is knowing where the door is.`];
 const BACK = [() => 'Death was tried and, for a while, returned as faulty.', () => 'Somebody came back from the dead and was asked to pay for the round.'];
+const SAVED = [s => `Once they were all on the floor, until ${first(s.nm)} rolled a 20 and got up to complain.`, s => `${first(s.nm)} got up when nobody else could. It was only a flesh wound.`];
 const HEIRS = [() => 'By the end nobody was left of those who set out. The new ones had kept the name, and the debts.', e => `${first(e.nm)} was the last of the first heroes. The others only came to ask for directions.`];
 const END = [
   (who, by) => `Then ${who} met ${by}. This is now an ex-party.`,
@@ -41,7 +42,7 @@ export function epitaph(g, names = []) {
   const pick = l => { h = (h * 1103515245 + 12345) >>> 0; return l[(h >>> 8) % l.length]; };
   const party = all.length > 3 ? `${all[0]} and company` : list(all) || 'The party', out = [pick(START)(party, low(t.from || 'dark'))];
   out.push(t.maps ? pick(t.won && t.foes ? FAR : NOFIGHT)(t) : pick(SHORT)(t));
-  const clumsy = [...who].sort((a, b) => b.miss - a.miss)[0], more = [t.big && t.big.foe && t.big.nm && pick(BIG)(t.big), clumsy && clumsy.miss >= 3 && pick(MISS)(clumsy), t.ran && pick(RAN)(t), t.back && pick(BACK)(t), t.neu && t.end && pick(HEIRS)(t.end)].filter(Boolean);
+  const clumsy = [...who].sort((a, b) => b.miss - a.miss)[0], more = [t.big && t.big.foe && t.big.nm && pick(BIG)(t.big), clumsy && clumsy.miss >= 3 && pick(MISS)(clumsy), t.saved && pick(SAVED)(t.saved), t.ran && pick(RAN)(t), t.back && pick(BACK)(t), t.neu && t.end && pick(HEIRS)(t.end)].filter(Boolean);
   while (more.length > 2) more.splice(h % more.length, 1); out.push(...more);
   const last = t.lost.at(-1); out.push(last && last.by ? pick(END)(first(last.nm), an(last.by)) : t.end && heirs(g).length ? `What got ${first(t.end.nm)} is unclear. The others say it was like that when they came.` : pick(PLAIN));
   return out;

@@ -7,7 +7,7 @@ import { encode, makeMap } from '../src/map/grid.js';
 import { totals, lasted, cleanTally, tallied } from '../src/table/tally.js';
 import { epitaph, heroLines, rank } from '../src/table/epitaph.js';
 import { partyOver, overWords } from '../src/table/over.js';
-import { risen, cheerWords } from '../src/table/cheer.js';
+import { risen, cheerWords, savedNow, savedWords } from '../src/table/cheer.js';
 
 let n = 0; const red = (g, k, d = {}, a = 'dm') => game.reduce(g, { k, d, a, s: ++n }, { host: 'dm', isActive: () => true });
 const map = label => ({ enc: encode(makeMap(12, 6)), label });
@@ -67,6 +67,14 @@ test('@quick MD-99: a level gained is told once, never for a newcomer', () => {
 });
 test('@quick MD-97: the log says that a Disengage draws no attack', () => { const g = red(fight(), 'g/act', { key: 'c:a', act: 'disengage' }); expect(g.events.at(-1).w).toBe('disengages: no opportunity attack'); });
 
+test('@quick MD-118: a 20 on a death save with the whole party down is told, counted and in the story; with somebody still up it is an ordinary one', () => {
+  const save = (g, n) => red({ ...g, dying: { ...g.dying, 'c:a': { ...g.dying['c:a'], due: true } } }, 'g/dsave', { key: 'c:a', n }), told = g => g.events.at(-1).w;
+  let g = red(fight(), 'g/down', { key: 'c:a' }); const one = save(g, 20); expect(one.dying['c:a']).toBeUndefined(); expect(savedNow(one).n).toBe(0); expect(told(one)).toBe('is awake again, lying on the ground');
+  g = red(g, 'g/down', { key: 'c:b' }); expect(savedNow(save(g, 12)).n).toBe(0); g = save(g, 20); expect(savedNow(g)).toEqual({ n: 1, cid: 'a', nm: 'Vex Fern' }); expect(told(g)).toBe('rolls a 20 with everyone down, and gets up');
+  expect(savedWords(savedNow(g))).toBe('Everyone was down. Vex rolls a 20 and gets up!'); expect(totals(g)).toContainEqual(['Saved by a 20 with everyone down', 1]); expect(cleanTally(JSON.parse(JSON.stringify(g.tally))).saved).toEqual(g.tally.saved);
+  expect(new Set(Array.from({ length: 20 }, (_, m) => epitaph({ tally: { ...g.tally, maps: m } }, ['Vex']).find(x => /got up/.test(x)))).size).toBeGreaterThan(1);
+});
+
 const fits = async (page, sel) => { for (const width of [390, 320]) { await page.setViewportSize({ width, height: 700 }); await page.waitForTimeout(150); expect(await page.evaluate(sel => { const l = []; for (const x of document.querySelectorAll(sel)) { const r = x.getBoundingClientRect(); if (r.left < -1 || r.right > innerWidth + 1) l.push(x.className + ' sideways'); if (x.tagName === 'BUTTON' && r.height < 44) l.push(x.className + ' low'); } return l; }, sel), String(width)).toEqual([]); } };
 test('MD-95, MD-99: the count on the map opens the score sheet; levels on the tiles; the cheer; the end', async ({ app, page }) => {
   test.setTimeout(60000); await page.setViewportSize({ width: 390, height: 700 }); await app.open({ query: 'tablenet=loopback&seed=7' }); await justMe(page); await page.waitForFunction(() => window.__pdTable.view().ready);
@@ -80,6 +88,14 @@ test('MD-95, MD-99: the count on the map opens the score sheet; levels on the ti
   await page.evaluate(() => { const t = window.__pdTable; for (const c of Object.values(t.view().game.cards)) t.submit('g/down', { key: 'c:' + c.card.cid, dead: true }); t.emit('state'); });
   const over = d.locator('[data-overkind="dead"]'); await expect(over.locator('[data-epitaph]')).toBeVisible(); await fits(page, '#tabledrawer [data-overkind] *'); await page.setViewportSize({ width: 390, height: 700 }); await page.screenshot({ path: 'test-results/shots/end.png' });
   await over.getByRole('button', { name: 'Score sheet' }).click(); await expect(d.locator('[data-sheet=score]')).toContainText('Heroes lost'); await fits(page, '#tabledrawer [data-sheet=score] *'); await page.setViewportSize({ width: 390, height: 700 }); await page.screenshot({ path: 'test-results/shots/score.png' });
+});
+test('MD-118: the banner says who got the party back, fits a phone, and goes away', async ({ app, page }) => {
+  await page.setViewportSize({ width: 390, height: 700 }); await app.open({ query: 'tablenet=loopback&seed=7' }); await justMe(page); await page.waitForFunction(() => window.__pdTable.view().ready);
+  await page.evaluate(() => localStorage.setItem('md.table.decide.' + window.__pdTable.meta.roomId, 'manual')); for (let i = 0; i < 2; i++) { await randomIntoParty(page); await until(page, k => Object.keys(window.__pdTable.view().game.cards).length === k, i + 1); }
+  const r = await page.evaluate(async () => { const { encode, makeMap } = await import('/src/map/grid.js'), t = window.__pdTable, keys = Object.values(t.view().game.cards).map(c => 'c:' + c.card.cid); t.submit('g/map', { enc: encode(makeMap(12, 8)), label: 'Crypt' }); keys.forEach((key, i) => t.submit('g/place', { key, x: 1 + i, y: 1 })); t.submit('g/enc', {}); for (const key of keys) t.submit('g/down', { key }); t.emit('state'); await new Promise(f => setTimeout(f, 300)); return { key: keys[1], x: t.view().game.dying[keys[1]] }; }); expect(r.x).toMatchObject({ st: 'dying' });
+  await page.evaluate(key => { const t = window.__pdTable; t.submit('g/dsave', { key, n: 20 }); t.emit('state'); }, r.key);
+  const b = page.locator('#tabledrawer [data-cheer]'); await expect(b).toContainText('Everyone was down.'); await expect(page.locator('#tabledrawer .mem.cheered')).toHaveCount(1); await page.waitForTimeout(500); await page.screenshot({ path: 'test-results/shots/comeback.png' });
+  await expect(page.locator('#tabledrawer [data-overkind]')).toHaveCount(0); await expect(b).toHaveCount(0, { timeout: 6000 });
 });
 test('MD-116: with the house rule the game stops when the last of the first heroes is dead, and Play on goes on', async ({ app, page }) => {
   test.setTimeout(90000); await page.setViewportSize({ width: 390, height: 700 }); await app.open({ query: 'tablenet=loopback&seed=7' }); await justMe(page); await page.waitForFunction(() => window.__pdTable.view().ready);

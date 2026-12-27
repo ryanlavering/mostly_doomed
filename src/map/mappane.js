@@ -17,7 +17,7 @@ import { wholeSheet, waysSheet, featsSheet, blankMap, setLock } from './wholemap
 import { makeMap, setKind, kindAt, encode, decode, seen, blocks } from './grid.js';
 import { outOfSight } from './los.js';
 import { isDark, seenFrom, outOfLight, darkView, lampsOn, partyOn } from '../table/lamps.js';
-import { litCells } from './light.js';   // MD-102
+import { litCells, dimness } from './light.js';   // MD-102
 import { moodPart, seesOn, tintsOf } from './scenetables.js';
 import { notices, inEarshot, approach, dueRound } from './lurk.js';
 import { countMoves, millRound } from './mill.js';   // MD-89
@@ -415,28 +415,28 @@ let darkSig = '', darkOf = null;
 const knownOf = m => { const o = []; m.cells.forEach((k, n) => { if (k !== 'u') o.push(n % m.w + ',' + Math.floor(n / m.w)); }); return o; };
 /** Day for night: `k` = how much of it (1 = all). */
 export const NIGHT = [24, 38, 80], night = (k = 1) => `rgba(${NIGHT},${(.52 * k).toFixed(3)})`;
-/** A dark place: what lies in no light is black but for what darkvision makes out, as "day for night": blue, darker and flatter, and still easy to read (owner, 2026-12-26); it runs into the rim of the light by a square or two; every light has its warm circle, cut off by the walls. The DM's view shows the rest through the dark. */
+/** A dark place: what lies in no light is black but for what darkvision makes out, as "day for night": blue, darker and flatter, and still easy to read (owner, 2026-12-26); the dim part of a light fades into it step by step (MD-120: no ring of another colour between the two); every light has its warm circle, a spell a cold one, cut off by the walls. The DM's view shows the rest through the dark. */
 function drawDark(x, g, m, C, cv, all, draw, eyes = partyOn(g)) {   // eyes: whose view it is (MD-107)
   const secret = new Set(m.secret || []), one = !all && eyes.length === 1 && partyOn(g).length > 1;
   const more = all && m === st.local ? hiddenLamps(m) : [], burning = lampsOn(g, more), F = flares.see({ room: st.roomKey, board: scrollKeyOf(m), lamps: burning, held: Object.entries(g.lamps || {}).map(([key, l]) => ({ key, kind: l.kind })), cells: () => knownOf(m), now: Date.now(), mode: mo.motionMode() });   // MD-105
   const late = burning.filter(l => (F.of.get(l.key) || {}).reach !== undefined).map(l => l.key), sig = m.cells.join('') + eyes.map(p => p.key + p.x + ',' + p.y).join(';') + lightSig(g, m) + all + late.join();
   if (sig !== darkSig) { darkSig = sig; darkOf = { view: darkView(g, m, eyes, { secret, more }), lamps: burning.map(l => ({ ...l, cells: litCells(m, [l], secret) })), before: late.length ? darkView({ ...g, lamps: Object.fromEntries(Object.entries(g.lamps || {}).filter(([k]) => !late.includes(k))) }, m, eyes, { secret, more }) : null }; }
-  const { view, lamps, before } = darkOf, n = { lit: 0, dark: 0, touch: 0 }, bright = new Map(), shade = new Map(), veil = new Set(); 
+  const { view, lamps, before } = darkOf, n = { lit: 0, dark: 0, touch: 0 }, bright = new Map(), shade = new Map(), deep = new Map(), veil = new Set(); 
   for (const l of lamps) { const f = F.of.get(l.key) || {}, up = f.reach !== undefined, h = (l.sz - 1) / 2;
     for (const [c, v] of l.cells) { const [i, j] = c.split(',').map(Number), far = Math.hypot(i - l.x - h, j - l.y - h) / (l.bright + l.dim + .5); if (up && (!f.reach || far > f.reach)) continue;
-      const b = up && f.reach < .8 ? 1 : v, s = up ? f.shade : 0; if (b > (bright.get(c) || 0)) bright.set(c, b); shade.set(c, Math.min(s, shade.has(c) ? shade.get(c) : 1)); } }
+      const b = up && f.reach < .8 ? 1 : v, s = up ? f.shade : 0; if (b > (bright.get(c) || 0)) bright.set(c, b); deep.set(c, Math.min(dimness(Math.hypot(i - l.x - h, j - l.y - h), l), deep.get(c) ?? 1)); shade.set(c, Math.min(s, shade.has(c) ? shade.get(c) : 1)); } }
   const next = (i, j, w) => { for (let d = 1; d < 3; d++) for (let b = -d; b <= d; b++) for (let a = -d; a <= d; a++) if (Math.max(Math.abs(a), Math.abs(b)) === d && view.get((i + a) + ',' + (j + b)) === w) return d; return 0; };   // how near the other kind of light is
   const fill = (i, j, c) => { x.fillStyle = c; x.fillRect(i * C, j * C, C, C); };
   for (let j = 0; j < m.h; j++) for (let i = 0; i < m.w; i++) { if (m.cells[j * m.w + i] === 'u') continue; const c = i + ',' + j; let how = view.get(c);
     if (before && how === 'lit' && !bright.has(c)) { how = before.get(c); if (!how && !all && !F.known.has(c)) { veil.add(c); continue; } }   // the light has not got there yet
     if (how) n[how]++;
     if (all) { if (how === 'dark') fill(i, j, night(.3)); else if (how !== 'lit' && !bright.has(c)) fill(i, j, '#00000030'); }   // MD-107: the DM sees the place; light and darkvision are a hint over it
-    else if (how === 'dark') fill(i, j, night(next(i, j, 'lit') === 1 ? .82 : 1)); else if (how === 'touch') fill(i, j, '#00000066'); else if (how === 'lit') { if (bright.get(c) !== 2) { const d = next(i, j, 'dark'); fill(i, j, d ? night(d === 1 ? .6 : .4) : '#00000040'); } const s = shade.get(c); if (s) fill(i, j, `rgba(0,0,0,${s})`); } else fill(i, j, one ? '#000000c0' : '#00000099'); }
+    else if (how === 'dark') fill(i, j, night(next(i, j, 'lit') === 1 ? .82 : 1)); else if (how === 'touch') fill(i, j, '#00000066'); else if (how === 'lit') { if (bright.get(c) !== 2) fill(i, j, night(.1 + .6 * (deep.get(c) ?? 1))); const s = shade.get(c); if (s) fill(i, j, `rgba(0,0,0,${s})`); } else fill(i, j, one ? '#000000c0' : '#00000099'); }
   const shown = lamps.filter(l => all || view.has(l.x + ',' + l.y));
   for (const l of shown) {
     const f = F.of.get(l.key) || {}, up = f.reach !== undefined; if (up && !f.reach) continue;
     const h = l.sz * C / 2, p = g.pos[l.key] || {}, cx = (p.fx ?? l.x) * C + h, cy = (p.fy ?? l.y) * C + h, r = (l.bright + l.dim + .5) * C * (up ? f.reach : 1), gr = x.createRadialGradient(cx, cy, Math.min(C * .3, r / 3), cx, cy, r), cold = l.kind === 'light';
-    gr.addColorStop(0, up ? f.tone + 'b0' : cold ? '#dfe9ff66' : '#ffc46a77'); gr.addColorStop(l.bright / (l.bright + l.dim + .5), up ? f.tone + '66' : cold ? '#cfdcff2e' : '#ff9a3c33'); gr.addColorStop(1, up ? f.tone + (f.reach < .6 ? '30' : '10') : '#ff9a3c00');
+    gr.addColorStop(0, up ? f.tone + 'b0' : cold ? '#dfe9ff66' : '#ffc46a77'); gr.addColorStop(l.bright / (l.bright + l.dim + .5), up ? f.tone + '66' : cold ? '#cfdcff2e' : '#ff9a3c33'); gr.addColorStop(1, up ? f.tone + (f.reach < .6 ? '30' : '10') : cold ? '#cfdcff00' : '#ff9a3c00');
     x.save(); if (all) x.globalAlpha = .4; x.beginPath(); for (const c of l.cells.keys()) if ((all || view.has(c)) && bright.has(c)) { const [i, j] = c.split(',').map(Number); x.rect(i * C, j * C, C, C); } x.clip(); x.fillStyle = gr; x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fill(); x.restore();
   }
   cv.dataset.light = `lit ${n.lit} dark ${n.dark} touch ${n.touch} lamps ${shown.length}`; if (F.rising) cv.dataset.flare = Math.max(...late.map(k => F.of.get(k).n)); else delete cv.dataset.flare;

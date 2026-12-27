@@ -1,4 +1,4 @@
-/* MD-35: the concentration save on the device that holds the sheet: a bot's is rolled at once, a person is asked; a failure ends the spell on the sheet. Rules: src/table/conc.js. */
+/* MD-35: the concentration save on the device that holds the sheet: a bot's is rolled at once, a person is asked; a failure ends the spell on the sheet, and so does a condition that leaves its caster helpless. Rules: src/table/conc.js. */
 import { boost } from './powers.js';
 import { holderOf } from './conc.js';
 import { entryOf } from './botrun.js';
@@ -6,6 +6,7 @@ import { host } from './host.js';
 import { nameOf } from './now.js';
 import { manual } from './decide.js';
 import { ownRoll, throwsOwn } from './ownroll.js';   // MD-16
+import { helpless } from './stance.js';
 
 const busy = new Set(), failed = new Set();
 const dmOf = t => { const v = t.view(); return v.game.dm || v.host; };
@@ -40,6 +41,11 @@ export async function rollConc(t, c, pd = host()) {
 /** Every tick, on every device. */
 export function tickConc(t, g, isDM, pd) {
   if (g.halt || !pd || !pd.charOps) return;
+  for (const c of ((pd.bag && pd.bag.characters) || [])) {   // MD-121: whoever is stunned, paralysed or otherwise helpless holds no spell (SRD: Concentration)
+    const key = 'c:' + c.id, spell = spellOn(c), how = spell && entryOf(g, key) && isHeld(t, g, {key}) ? helpless(g, key) : ''; if (!how) continue;
+    pd.charOps.setConcentration(c.id, ''); pd.save(); try { pd.refreshSheet && pd.refreshSheet(); } catch {}
+    const w = `is ${how} and loses ${spell}`; t.submit('g/elog', {key, text: `${nameOf(g, key)} ${w}.`, ev: {k: 'talk', a: key, w}});
+  }
   for (const c of g.conc || []) {
     if (busy.has(c.id) || !isHeld(t, g, c)) continue;
     const ch = sheetOfKey(pd, c);
