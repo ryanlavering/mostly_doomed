@@ -40,7 +40,7 @@ export function makeFlow({ packRef }) {
   /** Temporary heroes still standing in the game that is about to end: they can be kept first. */
   function survivors() {
     const t = c.table(), v = t.active && view(); if (!v || !v.ready || !isDM(v)) return [];
-    return partyOf(v.game).map(({ c: e }) => sheetOf(e.card.cid)).filter(ch => ch && ch.temporary && living(v.game, ch));
+    return partyOf(v.game).map(({ c: e }) => sheetOf(e.card.cid)).filter(ch => ch && ch.temporary && !ch.temporary.visit && living(v.game, ch));
   }
   const keep = id => keepCharacter(c.table(), id);
 

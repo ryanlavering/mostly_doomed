@@ -23,5 +23,6 @@ export function toStart({ g, members = [], isDM = false, solo = false, canRoll =
 /** What a player sees in place of an empty map before the first scene, or null. */
 export function playerWaits({ g, me, isDM = false }) {
   if (!g || isDM || g.map || started(g)) return null;
+  if (g.own) return handEntry(g, me) ? { id: 'scene', text: 'Waiting for the next scene.' } : null;   // MD-129: nobody is waited for at a table that runs itself
   return handEntry(g, me) ? { id: 'scene', text: 'Waiting for the DM to set the scene.' } : { id: 'character', text: 'You need a character. Pick one, then wait for the DM to set the scene.' };
 }

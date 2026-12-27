@@ -34,7 +34,7 @@ export function lastGame() { try { const l = JSON.parse(localStorage.getItem(LAS
 export const comeAgain = g => lastGame().party.map(r => ({ ...r, ch: sheetOf(r.cid) })).filter(r => r.ch && !deathOf(r.ch).dead && fits(g, r.ch));
 /** Note who is playing (this device's own characters only: a friend's stays theirs). Nothing to note keeps the old note. */
 export function remember(g) {
-  const party = partyOf(g).map(({ c }) => ({ ch: sheetOf(c.card.cid), bot: !!c.bot })).filter(x => x.ch && living(g, x.ch)).map(x => ({ cid: x.ch.id, bot: x.bot }));
+  const party = partyOf(g).map(({ c }) => ({ ch: sheetOf(c.card.cid), bot: !!c.bot || !!c.guest })).filter(x => x.ch && living(g, x.ch)).map(x => ({ cid: x.ch.id, bot: x.bot }));
   if (!party.length) return;
   const s = JSON.stringify({ rules: tableRules(g), party }); try { if (localStorage.getItem(LAST) !== s) localStorage.setItem(LAST, s); } catch {}
 }

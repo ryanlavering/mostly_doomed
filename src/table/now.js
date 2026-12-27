@@ -188,7 +188,7 @@ export const STEP_UI = {
   'lamp': 'strip', 'turn-move': 'board', 'turn-action': 'strip', 'turn-hands': 'strip', 'turn-bonus': 'strip', 'other': 'strip', 'other-rule': 'needs', 'other-roll': 'needs', 'ready-go': 'strip', 'opp-attack': 'needs', 'apply-effect': 'needs', 'conc-save': 'needs', 'area': 'needs',
   'hp-badge': 'board', 'condition': 'card', 'down': 'card', 'bot-turn': 'strip', 'turn-end': 'strip', 'end-fight': 'card', 'unstep': 'strip',
   'flight-vote': 'needs', 'flight-out': 'strip', 'order': 'board', 'deus': 'card', 'rescue': 'card', 'report': 'card', 'award-xp': 'needs', 'vote': 'needs', 'pause': 'strip', 'raise-hand': 'strip', 'rest': 'card', 'next-map': 'card', 'clock': 'card',
-  'bot-toggle': 'card', 'dm-role': 'more:device', 'ask-dm': 'card', 'check-roll': 'more:rolls', 'secret-roll': 'more:rolls', 'tracker': 'more:tracker', 'dm-fix': 'card',
+  'bot-toggle': 'card', 'guest-sit': 'needs', 'guest-stand': 'card', 'dm-role': 'more:device', 'ask-dm': 'card', 'check-roll': 'more:rolls', 'secret-roll': 'more:rolls', 'tracker': 'more:tracker', 'dm-fix': 'card',
 };
 /** Steps a person can take that have no home yet (the spec expects none). */
 export const homeless = () => STEPS.filter(s => s.status !== 'missing' && (s.actor !== 'system' || s.fallback) && !STEP_UI[s.id]).map(s => s.id);

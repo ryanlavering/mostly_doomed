@@ -4,7 +4,7 @@ import { host } from './host.js';
 import { share, sharers, XP_MAX } from './xp.js';
 import { xpGain } from './trail.js';
 import { levelUpReady, levelOf, scoreOf, SHEETS, DEFAULT_RULES } from '../characters.js';
-import { isMine } from './owners.js';
+import { isMine, guestly } from './owners.js';
 import { rulesetOfTable } from '../rulesets/table.js';
 
 const levelsOf = g => Object.values((g && g.cards) || {}).filter(c => !c.away && (!g.award || g.award.cids.includes(c.card.cid))).map(c => Number(c.card.level) || 1);
@@ -58,7 +58,7 @@ export function tickFx(t, g, me, isDM, pd) {
 /** PD-452: at a Just me table where bots play everyone, the XP of a fight is given by itself after a moment, so that watching goes on; the card can still be used first. A foe with no known XP waits for the person. */
 let offer = { id: '', at: 0 };
 export function tickAward(t, g, solo, wait = 5000) {
-  const w = g.award; if (!w || !solo || Object.values(g.cards).some(c => !c.away && !c.bot)) return; if (offer.id !== w.id) { offer = { id: w.id, at: Date.now() }; return; } if (Date.now() - offer.at < wait) return;
+  const w = g.award; if (!w || !solo || Object.values(g.cards).some(c => !c.away && !c.bot && !guestly(g, c))) return; if (offer.id !== w.id) { offer = { id: w.id, at: Date.now() }; return; } if (Date.now() - offer.at < wait) return;
   const el = typeof document !== 'undefined' && document.activeElement; if (el && el.closest && el.closest('[data-key="xp"]')) return;
   let pool = []; try { pool = host().monsterPool(); } catch {} const { total, unknown } = foeXp(w.foes, pool, g); if (!unknown.length) t.submit('g/award', { id: w.id, total });
 }

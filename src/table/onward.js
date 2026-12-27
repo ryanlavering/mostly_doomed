@@ -1,6 +1,7 @@
 /* The adventure goes on by itself (owner, 2026-12-23; docs/design/table-panel-mobile.md, section 12). At a "Just me" table, when three rounds of walking about after a fight, or five where they met nobody, brought nothing new, the party walks to a way out,
    the scene tables are rolled again and it arrives in the next scene. In "Full auto" unasked, otherwise after the answer to one question. Only the device that runs the table does this.
    The ways out come from the map this device keeps; nothing of them is sent: the log only says that the party leaves. */
+import { guestly } from './owners.js';
 import { settled, quietRounds, knownOf, quietNeed, isOut, captives } from './encounter.js';
 import { decides, manual, playsItself, waits, askOnward, askDeus, toldOnward } from './decide.js';
 import { undoPending } from './undo.js';
@@ -27,7 +28,7 @@ let mem = fresh('');
 const going = t => { try { return localStorage.getItem(KEY(t)) || ''; } catch { return ''; } };
 const setGoing = (t, v) => { try { v ? localStorage.setItem(KEY(t), v) : localStorage.removeItem(KEY(t)); } catch {} };
 const AUTO = 'auto|';   // set in front of the key when nobody was asked: such a walk stops when somebody takes a character in hand or wants to decide
-const unasked = (t, g) => playsItself(t) && !Object.values(g.cards || {}).some(c => !c.away && !c.bot);   // a character you play yourself is not walked away
+const unasked = (t, g) => playsItself(t) && !Object.values(g.cards || {}).some(c => !c.away && !c.bot && !guestly(g, c));   // a character you play yourself is not walked away; a guest's comes along (MD-129)
 const TO = /^to:(\w+)\|/;   // likewise: the way somebody picked
 /** The known ways the party can walk to from where it stands. */
 function openWays(t, g) {

@@ -17,11 +17,12 @@ function busy() {
   g = red(g, 'g/allowset', { res: 'all' }); g = red(g, 'g/res', { kind: 'attack', key: 'c:a', target: 'm:Orc 1', total: 15, hit: true, n: 4 }); g = { ...g, decl: [{ id: 'p:1', a: 'p', key: 'c:a', type: 'move', text: 'x', st: 'ask' }] };
   g = red(g, 'g/hand', { key: 'c:a', act: 'drop', item: 'i1', name: 'Bow' }); g = red(g, 'g/move', { key: 'c:a', from: { x: 1, y: 1 }, path: [{ x: 1, y: 2 }] });
   g = red(g, 'g/stance', { key: 'c:a', act: 'dodge' }); g = red(g, 'g/endturn', {}); g = red(g, 'g/move', { key: 'm:Orc 1', from: { x: 3, y: 1 }, path: [{ x: 4, y: 1 }, { x: 5, y: 1 }] }); const o = g.oa[0]; if (o) g = red(g, 'g/react', { id: o.id, take: true });
-  g = red(g, 'g/act', { key: 'm:Orc 1', act: 'disengage' }); g = red(g, 'g/tpl', { shape: 'sphere', x: 9, y: 6, size: 5, spell: 'Burst', save: 'dex', dc: 12 }); g = red(g, 'g/fx', { key: 'c:b', dmg: 2, label: 'x' }); g = red(g, 'g/down', { key: 'c:b' }); return g;
+  g = red(g, 'g/act', { key: 'm:Orc 1', act: 'disengage' }); g = red(g, 'g/tpl', { shape: 'sphere', x: 9, y: 6, size: 5, spell: 'Burst', save: 'dex', dc: 12 }); g = red(g, 'g/fx', { key: 'c:b', dmg: 2, label: 'x' }); g = red(g, 'g/own', { on: true }); g = red(g, 'g/down', { key: 'c:b' }); return g;
 }
 // what a field does when the next fight starts, and when the party leaves for another map: 'new' = starts empty, 'keep' = goes along
 const POLICY = {
   use: ['new', 'any'], reacted: ['new', 'any'], oa: ['new', 'new'], pos: ['keep', 'new'], enc: ['new', 'new'], map: ['keep', 'new'], tpl: ['any', 'new'], dying: ['keep', 'new'], elog: ['any', 'new'], events: ['any', 'any'], dlog: ['any', 'new'], exams: ['any', 'new'], tries: ['any', 'new'], npcs: ['any', 'new'],
+  own: ['keep', 'keep'],   // MD-129: this table runs itself and takes guests
   rules: ['keep', 'keep'], cards: ['keep', 'keep'], dm: ['keep', 'keep'], standin: ['any', 'any'], found: ['keep', 'keep'], mode: ['keep', 'keep'], fx: ['keep', 'keep'], hits: ['any', 'any'], feed: ['keep', 'keep'], tokens: ['keep', 'keep'], pool: ['keep', 'keep'], award: ['any', 'any'], fights: ['any', 'any'], combats: ['any', 'any'], trail: ['keep', 'any'], tally: ['any', 'any'], lamps: ['keep', 'keep'],
   bodies: ['keep', 'new'], feats: ['keep', 'new'], loot: ['keep', 'any'], proj: ['any', 'any'], projV: ['any', 'any'], reqs: ['any', 'any'], claims: ['any', 'any'], released: ['any', 'any'], dreq: ['any', 'any'], rest: ['any', 'any'], clock: ['any', 'keep'], world: ['keep', 'keep'], story: ['keep', 'keep'], vote: ['any', 'any'], halt: ['any', 'any'], hands: ['any', 'any'], quiet: ['any', 'any'], restored: ['any', 'any'],
   walks: ['any', 'any'], strikes: ['any', 'any'],   // PD-455: only for drawing; a device plays each once

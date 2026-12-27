@@ -1,4 +1,5 @@
 /* PD-342 E3: the Encounter card for the table drawer: start, free-movement queue, initiative, turns, end. Pure view over g.enc (see encounter.js). */
+import { guestly } from './owners.js';
 import { concHit } from './conc.js';
 import { openBodies, searchWhy } from './bodies.js';
 import { ownCheck, pickLock } from './exam.js';
@@ -185,7 +186,7 @@ export function tickEntry(t, g) {
   state.entering = null; state.note = `The party enters ${e.label}.`; t.emit('state');
 }
 /** Monster autopilot: the DM's own choice when set; unset, it is on only while every character is played by a bot or a seat (nobody at the table is playing one), so a table with people playing leaves the monsters to the DM (run 4/5). */
-export const autopilotOn = g => { let v = null; try { v = localStorage.getItem('md.table.automon'); } catch {} if (v === '0') return false; if (v === '1') return true; return !(g && Object.values(g.cards || {}).some(c => !c.away && !c.bot && !c.seat)); };
+export const autopilotOn = g => { let v = null; try { v = localStorage.getItem('md.table.automon'); } catch {} if (v === '0') return false; if (v === '1') return true; return !(g && Object.values(g.cards || {}).some(c => !c.away && !c.bot && !c.seat && !guestly(g, c))); };   // MD-129: a guest does not take the monsters away from the table
 /** PD-359: how fast bots and autopilot monsters play, for the whole table. */
 const paceBox = ($, t, g) => { const now = (g.mode && g.mode.pace) || 'normal'; return $('label', { class: 'row' }, 'Bot speed ', $('select', { 'aria-label': 'Bot speed', onchange: ev => t.submit('g/mode', { pace: ev.target.value }) }, ...[['ludicrous', 'Ludicrous'], ['faster', 'Faster'], ['fast', 'Fast'], ['normal', 'Normal'], ['slow', 'Slow: easy to follow']].map(([v, l]) => $('option', Object.assign({ value: v }, v === now ? { selected: '' } : {}), l)))); };
 const sightBox = ($, t) => $('label', { class: 'row' }, $('input', Object.assign({ type: 'checkbox', 'aria-label': 'Reveal by sight', onchange: ev => { setSight(ev.target.checked); t.emit('state'); } }, sightOn() ? { checked: '' } : {})), ' Reveal the map by line of sight');

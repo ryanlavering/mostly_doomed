@@ -1,6 +1,7 @@
 /* PD-342 E5: bots during free movement. Pure. A bot watches the other party members (their positions and queued moves), keeps a private "relative initiative" roll,
    and queues its own move after the party starts moving: leaders aim ahead of the party's average, sticklers at it, trailers behind it.
    First move: once enough of the others have moved (a high roll needs fewer). Always: once at least half of the human players have moved since this bot last moved, nudged by its private roll. */
+import { guestly } from './owners.js';
 import { findPath, overlaps } from '../map/path.js';
 import { distOf } from './range.js';
 import { isMonsterKey, isOut, captives, settled } from './encounter.js';
@@ -11,9 +12,9 @@ export const newMem = rng => ({init: d20(rng), moved: new Set(), seenQ: new Set(
 const party = (g, key) => Object.keys(g.pos).filter(k => k !== key && !isMonsterKey(k));
 /** Whose movement the bots answer: the human players, else the characters the DM plays by hand (a seat no bot plays). A party of only bots answers to its explorer, the first one standing (PD-358): answering to each other would never settle. */
 export function leaders(g, key) {
-  const others = party(g, key), cards = Object.values(g.cards || {}), of = k => cards.find(x => !x.away && 'c:' + x.card.cid === k), human = k => { const c = of(k); return !c || (!c.bot && !c.seat); };   // a token with no card is treated as a person
+  const others = party(g, key), cards = Object.values(g.cards || {}), of = k => cards.find(x => !x.away && 'c:' + x.card.cid === k), human = k => { const c = of(k); return !c || (!c.bot && !c.seat && !guestly(g, c)); };   // a token with no card is treated as a person
   const hs = others.filter(human); if (hs.length) return hs;
-  const byHand = others.filter(k => !of(k).bot); if (byHand.length) return byHand;
+  const byHand = others.filter(k => !of(k).bot && !guestly(g, of(k))); if (byHand.length) return byHand;
   const first = Object.keys(g.pos).find(k => !isMonsterKey(k) && !(g.dying && g.dying[k])); return first && first !== key ? [first] : [];
 }
 /** The longest start of a path, at most `n` steps, that ends on a square nobody occupies. */

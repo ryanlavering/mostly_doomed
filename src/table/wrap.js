@@ -37,7 +37,7 @@ export function levelRows(g, me, isDM) {
   return Object.entries(g.cards || {}).filter(([, c]) => !c.away && (handEntry(g, me) === c || (isDM && c.seat))).map(([, c]) => bag.find(x => x.id === c.card.cid)).filter(x => x && levelUpReady(x));
 }
 /** Is there more to this fight than the XP and a rest: a level to take or a stranger to keep? */
-export const leftToWrap = g => levelRows(g, '', true).length > 0 || Object.values(g.cards || {}).some(c => !c.away && (((host() || {}).bag || {}).characters || []).some(x => x.id === c.card.cid && x.temporary));
+export const leftToWrap = g => levelRows(g, '', true).length > 0 || Object.values(g.cards || {}).some(c => !c.away && !c.guest && (((host() || {}).bag || {}).characters || []).some(x => x.id === c.card.cid && x.temporary && !x.temporary.visit));
 /** Who made it and who fell. A player is told their own. */
 function whoMadeIt(g, me, isDM, $) {
   const rows = Object.entries(g.cards || {}).filter(([, c]) => !c.away && (isDM || isMine(g, me, c))).map(([, c]) => {

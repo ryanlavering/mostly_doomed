@@ -9,6 +9,7 @@ import { initials } from './initials.js';
 import { isGone, deadTag } from './dead.js';
 import { sheetName } from './sheetlink.js';
 import { host } from './host.js';
+import { isGuests } from './owners.js';
 import { hiddenLeft } from '../map/mappane.js';
 
 export const PARTY_SIZE = 4;
@@ -57,7 +58,7 @@ export const isFallen = (g, ch) => isGone(g, 'c:' + ch.id) || deathOf(ch).dead;
 const roomOf = t => (t.meta && t.meta.roomId) || 'x';
 const seatOf = (g, cid) => Object.entries(g.cards).find(([, c]) => !c.away && c.card.cid === cid);
 /** Temporary characters of this table: made for it, or sitting at it. */
-const tempsAt = (t, g) => chars().filter(c => c.temporary && (c.temporary.room === roomOf(t) || seatOf(g, c.id)));
+const tempsAt = (t, g) => chars().filter(c => c.temporary && !c.temporary.visit && !isGuests(g, 'c:' + c.id) && (c.temporary.room === roomOf(t) || seatOf(g, c.id)));   // MD-129: not one a guest plays, nor one that only visits
 /** Put a character of this device's bag at the table (the DM's device). */
 export function seatCharacter(t, ch, bot = true) {
   const card = cardFor(ch); t.submit('g/seat', { bot, card, token: { kind: 'disc', color: hexOf(card.name), initial: initials(card.name) } });

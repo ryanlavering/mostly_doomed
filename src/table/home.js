@@ -31,6 +31,7 @@ import { manual } from './decide.js';
 import { journalSheet, hasJournal } from './storypane.js';   // MD-33
 import { worldSheet, hasWorld, WORLD_CSS } from './worldpane.js';   // MD-30
 import { handEntry } from './hand.js';
+import { joinChip, leaveRow } from './guestpane.js';   // MD-129
 import { takeTile, several } from './phone.js';
 import { playerWaits } from './tostart.js';   // MD-23
 import { startState, startCard, bringBack, TOSTART_CSS } from './tostartpane.js';
@@ -107,16 +108,16 @@ export function drawHome({ t, g, view, me, isDM, $, B, board, tools, shown, nowO
   const stops = asked.queue.filter(q => q.stop), waiting = !g.halt && stops.length > 0;
   /* top line: whose turn, pause or a raised hand, the menu */
   const title = g.halt ? 'Paused' : B.over ? overWords(g, partyOver(g)).title : isDM && waiting ? 'Needs you' : who ? (now.mine ? 'Your turn' : `${nameOf(g, who)}'s turn`) : now.chip;
-  const sub = title === now.chip ? (m && m.name) || (g.enc ? '' : 'The players wait') : now.chip;
+  const sub = title === now.chip ? (m && m.name) || (g.enc ? '' : g.own ? 'No scene yet' : 'The players wait') : now.chip;
   const hand = several(g, me, isDM) ? handEntry(g, me) : null, whose = hand ? `${hand.card.name}'s view. ` : '';   // MD-19: whose view it is, all the time
   put(ui.top, $('button', { type: 'button', class: 'hturn', 'aria-label': `${whose}${title}. ${sub}. Open ${g.enc ? 'the turn order' : 'the details'}`, onclick: () => openSheet(g.enc || g.map ? 'turns' : 'party') },
     $('b', {}, title), $('span', {}, hand ? $('em', { class: 'hwho', 'data-whose': hand.card.cid }, `${hand.card.name}'s view`) : null, hand ? ' · ' : null, $('span', { class: 'modebadge', title: g.enc ? 'An encounter is running: changes are live' : 'Designing the scene: players are not in a fight yet' }, now.mode), ' · ', $('span', { class: 'badge' }, sub))),
-    takeButton({ t, g, me, isDM, $ }), now.corner, $('button', { type: 'button', class: 'hico', 'data-menubtn': '', 'aria-label': 'Menu', 'aria-expanded': String(sheetId() === 'menu' && !sheetFolded()), onclick: () => (sheetId() === 'menu' && !sheetFolded() ? homeSheets() : openSheet('menu')) }, '☰', asked.later.length ? $('i', { class: 'qbadge', 'aria-label': `${asked.later.length} waiting` }, String(asked.later.length)) : null));
+    takeButton({ t, g, me, isDM, $ }), joinChip({ t, view, $ }), now.corner, $('button', { type: 'button', class: 'hico', 'data-menubtn': '', 'aria-label': 'Menu', 'aria-expanded': String(sheetId() === 'menu' && !sheetFolded()), onclick: () => (sheetId() === 'menu' && !sheetFolded() ? homeSheets() : openSheet('menu')) }, '☰', asked.later.length ? $('i', { class: 'qbadge', 'aria-label': `${asked.later.length} waiting` }, String(asked.later.length)) : null));
   /* the map */
   /* MD-23: what a game with friends needs before its first scene: in place of the empty map, or one line over the buttons once a map is up */
   const first = startState({ t, g, view, isDM, solo: isSolo(t, view), canRoll: isDM && B.roll.length > 0 }), firstCard = startCard({ t, s: first, $, folds: !!g.map, acts: { invite: nowOpts.invite, roll: () => openSheet('roll') } }), waits = playerWaits({ g, me, isDM });
   const empty = !m || !m.scroller ? (firstCard && !g.map ? $('div', { class: 'hempty' }, firstCard) : waits ? $('div', { class: 'hempty' }, $('p', { class: 'pwait', 'data-pwait': waits.id }, waits.text))
-    : $('p', { class: 'muted hempty' }, ...(m && m.empty ? m.empty : [isDM ? 'No map yet. Roll a scene, or build your own.' : 'The DM has not shared a map yet.']))) : null;
+    : $('p', { class: 'muted hempty' }, ...(m && m.empty ? m.empty : [isDM ? 'No map yet. Roll a scene, or build your own.' : g.own ? 'No map yet.' : 'The DM has not shared a map yet.']))) : null;
   put(ui.mapin, m && m.scroller ? m.scroller : empty);
   if (m && m.scroller) ui.map.setAttribute('data-board', ''); else ui.map.removeAttribute('data-board');
   put(ui.over, m && m.off);
@@ -161,7 +162,7 @@ export function drawHome({ t, g, view, me, isDM, $, B, board, tools, shown, nowO
   }
   buttons = buttons.slice(0, MAX_BUTTONS);
   const status = m && m.status, form = m && m.form, said = status && (m.said || !!status.querySelector('button'));
-  if (ask) buttons = ask.status ? buttons.slice(0, MAX_BUTTONS - ask.node.querySelectorAll('button').length) : [];   // the question's answers stand where the buttons were
+  if (ask) buttons = ask.status ? buttons.slice(0, Math.max(0, MAX_BUTTONS - ask.node.querySelectorAll('button').length)) : [];   // the question's answers stand where the buttons were
   const offered = !!offerOf(t), said2 = x => offered && x && (g.elog || []).includes(x.textContent.trim()), notes = B.over ? [] : now.notes.filter(x => !said2(x));   // PD-464: what the log line with Undo says is not said twice
   const content = [ask ? questionBox($, ask, queue.length - 1, redraw) : hint, ...notes, ...(B.over ? [] : [...asked.notes, ...now.extras]), B.over || told || past || said2(status) ? null : status, form, g.map && !B.over ? firstCard : null];
   put(ui.scroll, content); put(ui.btns, buttons);
@@ -196,6 +197,7 @@ function drawSheets({ t, g, view, me, isDM, $, B, now, m, tools, shown, asked, w
     ...((host() || {}).openGuide ? [$('button', { type: 'button', class: 'mout', 'data-toguide': '', onclick: () => host().openGuide() }, '❓ How to play')] : []),   // MD-124
     $('button', { type: 'button', class: 'mout', 'data-todice': '', onclick: () => pushSheet('dice') }, '🎲 Dice'),   // MD-16; not one of the eight
     ...(nowOpts.leave ? [$('button', { type: 'button', class: 'mout', title: 'The table goes on; the Table button brings you back', onclick: () => nowOpts.leave() }, '🎲 Back to the dice')] : []),
+    ...leaveRow({ t, view, $ }),   // MD-129: a guest's way out
     ...(nowOpts.start ? [$('button', { type: 'button', class: 'mout', 'data-tostart': '', title: 'The table is kept: Continue brings you back', onclick: () => { homeSheets(); nowOpts.start(); } }, '‹ Start screen')] : [])];   // PD-476, play.html   // not a ninth entry: the way out
   const encounter = [...B.enc, ...B.doors, ...(m && m.legend ? [m.legend] : [])];
   const bodies = {
@@ -255,7 +257,7 @@ export const HOME_CSS = WORLD_CSS + SCORE_CSS + CHEER_CSS + QUESTION_CSS + FOLD_
 #tabledrawer .hmid{height:150px;position:relative;display:flex;flex-direction:column}
 #tabledrawer .hlog{flex:1;min-height:0;overflow:clip;padding:0 6px;touch-action:none}
 /* PD-461: watching, the log folds to one line and the map has the room; what a tap opens then floats over the map's foot, so the map stays put */
-#tabledrawer .hmid.folded{height:44px}#tabledrawer .hmid.folded .hlog{height:43px}#tabledrawer .htop .take{flex:none;max-width:104px;height:40px;padding:0 8px;border-radius:9px;border:1px solid #47618a;background:#1c2a3f;color:inherit;font-size:14px;line-height:16px;font-weight:600}#tabledrawer .take small{display:block;font-size:14px;font-weight:400;color:#9ecbff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#tabledrawer .hmid.acting .hlog{flex:none;height:43px}
+#tabledrawer .hmid.folded{height:44px}#tabledrawer .hmid.folded .hlog{height:43px}#tabledrawer .htop .take{flex:none;max-width:104px;height:40px;padding:0 8px;border-radius:9px;border:1px solid #47618a;background:#1c2a3f;color:inherit;font-size:14px;line-height:16px;font-weight:600}#tabledrawer .htop [data-joinchip]{height:44px;min-width:56px}#tabledrawer .take small{display:block;font-size:14px;font-weight:400;color:#9ecbff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#tabledrawer .hmid.acting .hlog{flex:none;height:43px}
 #tabledrawer .hact{position:absolute;left:0;right:0;bottom:0;min-height:107px;max-height:min(58dvh,360px);box-sizing:border-box;display:flex;flex-direction:column;gap:3px;padding:2px 6px 4px;background:var(--gt-bg)}
 #tabledrawer .hact:not(:has(.card)),#tabledrawer .hact.low{max-height:150px}
 #tabledrawer .hact.mine{background:linear-gradient(#ffd16618,#ffd16618),var(--gt-bg)}#tabledrawer .hact.need{background:#4a390f;box-shadow:0 -6px 16px #000a}#tabledrawer .hact.off{display:none}

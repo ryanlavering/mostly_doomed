@@ -57,6 +57,7 @@ import { sheetId, openSheet, pushSheet } from './sheets.js';
 import { leftFor, backHere, foldModals } from './fold.js';
 import { tickAllow, asksDM, changedLog, deniedWhy } from './allowpane.js';
 import { packSheets, takeSheets, sendHome } from './handover.js';
+import { tickGuests, guestWhisper, guestCards, dropVisits } from './guestpane.js';   // MD-129
 import { tickStandIn, standInCards, standBack, comeHome, watchStandIn } from './standinpane.js';   // MD-18
 import { registerGuard } from './hands.js';
 import { initials, lettersFor } from './initials.js';
@@ -77,7 +78,7 @@ import { onePageOn, watchPages } from './onepage.js';
 import { deadTag, isGone } from './dead.js';
 import { dmCall } from './allow.js';
 import { cardFor, hexOf, isSolo, renderWho, renderSurvivors, PARTY_CSS } from './party.js';   // PD-451
-import { uidOf, firstOf, isMine, entriesOf } from './owners.js';
+import { uidOf, firstOf, isMine, entriesOf, guestEntry, isGuests, guestly } from './owners.js';
 import { inHand, putAway, handEntry, setShut } from './hand.js';
 import { ensureCover, tickPhone, several, onePerson, setOnePerson } from './phone.js';   // MD-19
 
@@ -165,7 +166,7 @@ function renderGame({ table: t, view, $ }) {
   { const xp = !(isDM && (asksAward(t) || (manual(t) && !wrap))) && renderXp({ table: t, g, isDM, $ }); if (xp) { if (wrap) parts.xp = xp; else if (!playsItself(t)) B.later.push(xp); }   // in Full auto it is given out a moment later
     }   // PD-360
   if (isDM) { const sv = !arriving() && renderSurvivors({ table: t, g, $ }); if (sv && wrap) parts.survivors = sv; else if (sv) { const names = [...sv.querySelectorAll('[data-survivor] .nm > div:first-child, [data-fallen] .nm > div:first-child')].map(n => n.textContent), c = $('div', { class: 'card', 'data-qk': 'survivors', 'data-nonstop': '' }, $('h2', {}, 'Survivors'), $('p', {}, names.join(', ') || 'Who is kept'), $('div', { class: 'row' }, $('button', { class: 'small primary', onclick: () => openSheet('q', 'survivors') }, 'Choose who stays'))); sv.dataset.qk = 'survivors'; c.qFull = sv; B.later.push(c); } }   // PD-451; PD-463: the list is a sheet
-  { const rc = (arriving() || !g.map) && playsItself(t) && Object.values(g.cards).every(c => c.away || c.bot) ? null : renderRest({ table: t, g, isDM, $ }); if (rc) { if (wrap) parts.rest = rc; else B.later.push(rc); } }   // PD-361
+  { const rc = (arriving() || !g.map) && playsItself(t) && Object.values(g.cards).every(c => c.away || c.bot || guestly(g, c)) ? null : renderRest({ table: t, g, isDM, $ }); if (rc) { if (wrap) parts.rest = rc; else B.later.push(rc); } }   // PD-361
   { const hc = renderHitDice({ table: t, pd: pd(), $ }); if (hc) B.needs.push(hc); }   // PD-373
   { const ro = renderRestOffer({ table: t, g, isDM, $ }); if (ro) B.ask.push(ro); }
   if (!manual(t)) B.needs.push(...renderConc({ table: t, g, isDM, $ }));   // MD-35: in Manual they are lines of the list
@@ -318,6 +319,7 @@ function renderGame({ table: t, view, $ }) {
     if (over) { B.over = true; B.needs = [over, ...B.needs.filter(n => n && n.matches && n.matches('[data-dying]')).flatMap(n => { for (const r of [...n.querySelectorAll('[data-dying-key]')]) if (!r.querySelector('.primary')) r.remove(); return n.querySelector('.primary') ? [n] : []; })]; B.later = []; }
   }
   B.needs.unshift(...standInCards({ t, view, $ }));   // MD-18
+  B.needs.push(...guestCards({ t, view, $ }));   // MD-129
   if (!g.map && tools.length) B.maps.push($('div', { class: 'card', 'data-stage': 'party', 'data-key': 'maps' }, $('h2', {}, 'Or choose a map yourself'), ...tools));
   B.wrapOn = wrap; B.wrap = [];
   if (wrap && sheetId() === 'wrap') {   // built only while it is open: the same cards are in other sheets too
@@ -343,6 +345,7 @@ function wireWhispers(table) {
     if (!d || typeof d !== 'object') return;
     const v2 = table.view(), who = (v2.members.find(m => m.uid === from) || {}).name || 'Player', dm2 = v2.game.dm || v2.host;
     if (undoWhisper(table, from, d)) return;   // PD-464
+    if (guestWhisper(table, from, d)) return;   // MD-129
     if (d.t === 'standback') { standBack(table, from, d); table.emit('state'); return; }   // MD-18
     if (d.t === 'bgreq' || d.t === 'bg') { bgWhisper(table, from, d, dm2, v2.me); return; }
     if (d.t === 'secret' && dm2 === v2.me) { const roll = publicRoll({ ...d.roll, secret: false }) || {}; inbox.secrets.push({ who, roll }); stripNote(table, `${who} rolled in secret: ${roll.total}${roll.label ? ` (${roll.label})` : ''}. It is kept under Rolls.`); }   // only the DM keeps these
@@ -380,7 +383,7 @@ const rollLabel = (bag, e) => { const c = e.character && (bag.characters || []).
 /* poll the bag and publish what changed (JC-13: no hooks in the sheet or tracker code) */
 const isDMnow = () => { const v = table.view(); return v.me === (v.game.dm || v.host); };
 function tick() {
-  if (!table || !table.active) { dropMat(); return; }   // MD-16: the table left: the mat goes with it
+  if (!table || !table.active) { dropMat(); dropVisits(); return; }   // MD-16: the table left: the mat goes with it
   syncRoom(table);
   if (page && drawer.atStart && soloNow()) return;   // PD-476: the start screen is up: a Just me game waits
   { const pb = document.getElementById('partybtn'), want = table.active ? (table.view().ready && isDMnow() && handsUp(table.view().game).length ? 'Table ✋' : table.view().ready && isDMnow() && asksDM(table.view()) ? 'Table !' : 'Table') : 'Start game'; if (pb && pb.textContent !== want) pb.textContent = want; }   // once a game exists the button is the way back to it (run-4 R4-4)
@@ -390,8 +393,9 @@ function tick() {
   if (pd().refreshSheet && pd().handsOf) { const sig = JSON.stringify(Object.values(g.cards).filter(c => (bag.characters || []).some(x => x.id === c.card.cid)).map(c => (pd().handsOf(c.card.cid) || []).map(h => h.id + h.state))); if (last.hands !== undefined && sig !== last.hands) pd().refreshSheet(); last.hands = sig; }   // PD-370: an open sheet shows a weapon drawn or dropped at the table at once
   if (v.iAmHost && !g.dm) { table.submit('g/dm', { to: me }); return; }   // the creator becomes the DM (JC-8)
   const stand = tickStandIn(table, v, monstersInUse); if (stand === 'busy') return;   // MD-18: before anything this device would publish as DM
+  tickGuests(table, table.view(), soloNow());   // MD-129
   const cid = LS('md.table.cid'), ch = cid && (bag.characters || []).find(c => c.id === cid);
-  if (ch) {
+  if (ch && !guestEntry(table.view().game, me)) {
     const mine = firstOf(g, me), busy = Object.entries(g.cards).some(([u, c]) => u !== me && !c.away && c.card.cid === cid);
     if (!busy && !(mine && mine.card.cid === cid && !mine.away)) last.card = '';   // the character was freed for us (leave or DM-granted claim): publish again
     const card = cardFor(ch), sig = JSON.stringify(card);
@@ -435,8 +439,10 @@ function tick() {
   tickFx(table, g, me, dm === me, pd()); tickRest(table, g, me, dm === me, pd()); tickLoot(table, g, me, dm === me, pd());   // PD-360: XP for characters this device holds without a person
   { const g = table.view().game;   // as it is now: what the bots queued a moment ago sets off at once
   if (dm === me && !g.halt && g.enc && g.enc.phase === 'free' && g.enc.queue.length && !dmCall(g, dm) && !waits(table) && LS('md.table.autorelease') !== '0') {   // PD-342: a bot's queued move is released for the DM (a person's is the DM's to release)
-    const byBot = x => Object.values(g.cards).some(c => !c.away && c.bot && 'c:' + c.card.cid === x.key), crew = Object.values(g.cards).every(c => c.away || c.bot), rel = last.rel || (last.rel = new Set());   // MD-40: a party of only bots has nobody to wait for: they set out together, one just behind the other
-    const q0 = g.enc.queue.find(x => !x.hold && (!g.allow || x.a === dm || byBot(x))) || g.enc.queue[0], go = crew ? g.enc.queue.filter(x => !x.hold && byBot(x)) : [q0].filter(q => byBot(q) || (Object.values(g.cards).some(c => !c.away && 'c:' + c.card.cid === q.key) && g.allow && q.a === dm));
+    const byBot = x => Object.values(g.cards).some(c => !c.away && c.bot && 'c:' + c.card.cid === x.key), crew = Object.values(g.cards).every(c => c.away || c.bot || guestly(g, c)), rel = last.rel || (last.rel = new Set());   // MD-40: a party of only bots has nobody to wait for: they set out together, one just behind the other
+    const q0 = g.enc.queue.find(x => !x.hold && (!g.allow || x.a === dm || byBot(x))) || g.enc.queue[0];
+    const theirs = q => isGuests(g, q.key) && (q.a === dm || !g.allow);   // MD-129: nobody has to tap for a guest's hero: the walk the table queued for it, or the guest's own where nobody asks
+    const go = crew ? g.enc.queue.filter(x => !x.hold && (byBot(x) || theirs(x))) : [q0].filter(q => byBot(q) || theirs(q) || (Object.values(g.cards).some(c => !c.away && 'c:' + c.card.cid === q.key) && g.allow && q.a === dm));
     go.filter(q => !rel.has(q.id)).forEach((q, i) => { rel.add(q.id); setTimeout(() => { try { if (waits(table)) { rel.delete(q.id); return; } const cur = table.view().game; if (cur.enc && cur.enc.queue.some(x => x.id === q.id)) table.submit('g/qgo', { id: q.id }); } catch {} rel.delete(q.id); }, crew ? 40 + 90 * i * waitK(g) : 600 * waitK(g)); });
   }
   }

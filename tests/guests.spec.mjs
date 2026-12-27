@@ -58,3 +58,151 @@ for (const gone of [false, true]) test(`a Just me game in Full auto goes on ${go
   await arrived(page);
   expect(await stillOwn(page)).toEqual([true, true, true]);
 });
+
+/* ---- step 2: sitting down and standing up ---- */
+import { game } from '../src/table/pd-game.js';
+import { visiting, takePlay } from '../src/table/guestpane.js';
+import { guestEntry, holdsNone, guestly } from '../src/table/owners.js';
+
+let seq = 0;
+const ctx = { host: 'dm', isActive: () => true };
+const red = (g, k, d, a = 'dm') => game.reduce(g, { k, d, a, s: ++seq, l: seq }, ctx);
+const pc = (cid, more = {}) => ({ cid, name: cid[0].toUpperCase() + cid.slice(1), cls: 'Fighter', level: 3, hp: { cur: 9, max: 12 }, speed: 30, ...more });
+const table = () => { let g = { ...game.init(), dm: 'dm' }; g = red(g, 'g/seat', { card: pc('vex') }); g = red(g, 'g/seat', { card: pc('rook') }); return red(g, 'g/own', { on: true }); };
+const entry = (g, cid) => Object.entries(g.cards).find(([, c]) => c.card.cid === cid);
+
+test('@quick a guest takes a hero a bot plays and gives it back: the place, the token and the HP stay, and at no time is it nobody\'s', () => {
+  const g = table(), sat = red(g, 'g/sit', { cid: 'vex', who: 'Ben' }, 'ben');
+  expect(entry(sat, 'vex')[0]).toBe('ben'); expect(entry(sat, 'vex')[1]).toMatchObject({ guest: true, away: false, card: { hp: { cur: 9 } } });
+  expect(entry(sat, 'vex')[1].seat).toBeUndefined(); expect(entry(sat, 'vex')[1].bot).toBeUndefined(); expect(Object.keys(sat.cards)).toEqual(['ben', 'bot:rook']); expect(sat.elog.at(-1)).toBe('Ben takes over Vex.');
+  for (const [a, d] of [['ben', { cid: 'vex' }], ['dm', { cid: 'vex' }]]) { const back = red(sat, 'g/stand', d, a); expect(entry(back, 'vex')).toMatchObject(['bot:vex', { seat: true, bot: true, away: false }]); expect(entry(back, 'vex')[1].guest).toBeUndefined(); expect(Object.keys(back.cards)).toEqual(['bot:vex', 'bot:rook']); }
+  expect(red(sat, 'g/stand', { cid: 'vex' }, 'cy')).toBe(sat);   // not somebody else's
+  expect(red(sat, 'g/sit', { cid: 'vex' }, 'cy')).toBe(sat);   // the first has it
+  expect(red(sat, 'g/sit', { cid: 'rook' }, 'ben')).toBe(sat);   // one hero each
+  const left = game.onLeave(sat, 'ben', ctx); expect(entry(left, 'vex')).toMatchObject(['bot:vex', { seat: true, bot: true, away: false }]);
+});
+
+test('@quick no hero for a guest where the table does not run itself, where its person plays it by hand, when it is dead, or for the DM', () => {
+  const g = table();
+  const off = red(g, 'g/own', { on: false }); expect('own' in off).toBe(false); expect(red(off, 'g/sit', { cid: 'vex' }, 'ben')).toBe(off);
+  expect(red(g, 'g/own', { on: false }, 'ben')).toBe(g);
+  const byHand = red(g, 'g/autoplay', { cid: 'vex', on: false }); expect(red(byHand, 'g/sit', { cid: 'vex' }, 'ben')).toBe(byHand);
+  const dead = { ...g, dying: { 'c:vex': { st: 'dead' } } }; expect(red(dead, 'g/sit', { cid: 'vex' }, 'ben')).toBe(dead);
+  expect(red(g, 'g/sit', { cid: 'vex' }, 'dm')).toBe(g); expect(red(g, 'g/sit', { cid: 'nobody' }, 'ben')).toBe(g);
+});
+
+test('@quick the guest\'s card does not push the hero out, stays a guest\'s, and nobody can claim it; their own character still goes away with them', () => {
+  const sat = red(table(), 'g/sit', { cid: 'vex' }, 'ben');
+  expect(red(sat, 'g/card', { card: pc('thorn') }, 'ben')).toBe(sat);
+  const hurt = red(sat, 'g/card', { card: pc('vex', { hp: { cur: 2, max: 12 } }) }, 'ben'); expect(hurt.cards.ben).toMatchObject({ guest: true, card: { hp: { cur: 2 } } });
+  expect(red(sat, 'g/claim', { cid: 'vex' }, 'cy')).toBe(sat);
+  expect(guestEntry(sat, 'ben').card.cid).toBe('vex'); expect(holdsNone(sat, 'ben')).toBe(false); expect(holdsNone(sat, 'cy')).toBe(true);
+  const own = red(table(), 'g/card', { card: pc('thorn') }, 'ben'); expect(game.onLeave(own, 'ben', ctx).cards.ben).toMatchObject({ away: true });
+  expect(red(own, 'g/sit', { cid: 'vex' }, 'ben')).toBe(own);
+});
+
+test('@quick the sheet that visits has nobody\'s notes and is marked; only what play changes comes home', () => {
+  const sheet = { id: 'vex', name: 'Vex', system: '5e', level: 3, xp: 10, hp: { max: 12, cur: 9 }, notes: 'the DM: he is the traitor', public: true, temporary: { room: 'x', at: 1, since: 0 }, items: [{ id: 'p', name: 'Potion', type: 'potion', uses: 1 }], conditions: ['Prone'], purse: { gp: 4 } };
+  const v = visiting(sheet, 5, 'r'); expect(v.notes).toBeUndefined(); expect(v.public).toBeUndefined(); expect(v.temporary).toMatchObject({ visit: true, room: 'r' });
+  const home = structuredClone(sheet), back = { ...v, name: 'Hacked', level: 20, xp: 60, hp: { max: 999, cur: 500 }, items: [], conditions: undefined, purse: { gp: 9 }, notes: 'mine' };
+  delete back.conditions;
+  expect(takePlay(home, back)).toBe(true);
+  expect(home).toMatchObject({ name: 'Vex', level: 3, xp: 60, hp: { max: 12, cur: 12 }, items: [], purse: { gp: 9 }, notes: 'the DM: he is the traitor', public: true }); expect(home.conditions).toBeUndefined();
+  expect(takePlay(home, { ...back, id: 'rook' })).toBe(false);
+});
+
+const gcard = p => p.locator('#tabledrawer [data-guest]');
+const vexOf = page => page.evaluate(() => { const g = window.__pdTable.view().game; return Object.entries(g.cards).map(([id, c]) => [id.startsWith('bot:') ? 'bot' : 'member', c.card.cid, !!c.bot, !!c.guest, c.card.hp.cur]); });
+const heroes = page => page.evaluate(() => Object.values(window.__pdTable.view().game.cards).map(c => c.card.cid));
+const visitsOn = p => p.evaluate(() => window.__pd.charOps.list().filter(c => c.temporary && c.temporary.visit).map(c => c.id));
+const held = (page, cid) => page.evaluate(cid => { const c = Object.values(window.__pdTable.view().game.cards).find(c => c.card.cid === cid); return c.guest ? 'guest' : c.bot ? 'bot' : 'nobody'; }, cid);
+/** Every state either device sees: the hero is a bot's or a guest's whose sheet is there. */
+const watchGap = (b, cid) => b.evaluate(cid => { const t = window.__pdTable; window.__gap = []; t.on('state', () => { const c = Object.values(t.view().game.cards || {}).find(c => c.card.cid === cid); if (c && c.guest && !window.__pd.charOps.find(cid)) window.__gap.push('no sheet'); if (c && !c.guest && !c.bot) window.__gap.push('nobody'); }); }, cid);
+const fits = (p, sel) => p.locator(sel).evaluate(n => [...n.querySelectorAll('button')].map(b => [b.getBoundingClientRect().height >= 44, parseFloat(getComputedStyle(b).fontSize) >= 14, b.scrollWidth <= b.clientWidth + 1]).flat().every(Boolean) && document.querySelector('#tabledrawer').scrollWidth <= document.querySelector('#tabledrawer').clientWidth + 1);
+
+for (const size of [[390, 700], [320, 640]]) test(`${size.join('x')}: a guest joins in, the hero and its sheet go to their device and back, and Leave the table gives it to the bots`, async ({ app, page, context }) => {
+  test.setTimeout(150000); await ownTable(app, page);
+  const [cid] = await heroes(page);
+  await page.evaluate(cid => { window.__pd.charOps.edit(cid, { notes: 'DM only: secretly a spy' }); window.__pd.save(); }, cid);
+  const b = await guest(page, context, { size }); await watchGap(b, cid);
+  await expect(gcard(b)).toContainText('You are watching. Join in?');
+  await expect(b.locator('#tabledrawer [data-home]')).not.toContainText(/The players wait|wait for the DM/);
+  await expect(gcard(b).locator('[data-sit]')).toHaveCount(2); await expect(gcard(b).locator(`[data-sit="${cid}"]`)).toContainText(/Play .+ 1 · \d+\/\d+ HP/);
+  expect(await fits(b, '#tabledrawer [data-guest]')).toBe(true); await b.screenshot({ path: `test-results/shots/md129-card-${size[0]}.png` });
+  await gcard(b).locator(`[data-sit="${cid}"]`).click();
+  await until(page, cid => Object.values(window.__pdTable.view().game.cards).some(c => c.card.cid === cid && c.guest), cid);
+  await expect(gcard(b)).toHaveCount(0);
+  expect(await visitsOn(b)).toEqual([cid]); expect(await b.evaluate(cid => window.__pd.charOps.find(cid).notes, cid)).toBeUndefined();
+  expect(await b.evaluate(() => window.__pd.charOps.list().filter(c => !c.temporary).length)).toBe(0);   // nothing to keep in their bag
+  // play on the guest's device comes home to the table's sheet
+  await b.evaluate(cid => { const o = window.__pd.charOps, c = o.find(cid); o.edit(cid, { hp: { ...c.hp, cur: 1 }, purse: { gp: 77 } }); window.__pd.save(); }, cid);
+  await expect.poll(() => page.evaluate(cid => { const c = window.__pd.charOps.find(cid); return [c.hp.cur, (c.purse || {}).gp, c.notes]; }, cid)).toEqual([1, 77, 'DM only: secretly a spy']);
+  await until(page, cid => Object.values(window.__pdTable.view().game.cards).some(c => c.card.cid === cid && c.card.hp.cur === 1), cid);
+  await openSheet(b, 'menu'); const out = b.locator('#tabledrawer [data-leavetable]');
+  await expect(out).toContainText('goes back to the bots'); expect((await out.boundingBox()).height).toBeGreaterThanOrEqual(44); await b.screenshot({ path: `test-results/shots/md129-leave-${size[0]}.png` });
+  expect(await b.evaluate(() => window.__gap)).toEqual([]);
+  await out.click();
+  await until(page, cid => Object.values(window.__pdTable.view().game.cards).some(c => c.card.cid === cid && c.seat && c.bot), cid);
+  await expect.poll(() => visitsOn(b)).toEqual([]);
+  expect(await page.evaluate(cid => window.__pd.charOps.find(cid).hp.cur, cid)).toBe(1);
+});
+
+test('a guest who vanishes gives the hero back after 20 seconds, with the HP it had; a second guest cannot take a hero that is held', async ({ app, page, context }) => {
+  test.setTimeout(180000); await ownTable(app, page);
+  const [cid, other] = await heroes(page);
+  const b = await guest(page, context); await gcard(b).locator(`[data-sit="${cid}"]`).click();
+  await expect.poll(() => held(page, cid)).toBe('guest');
+  const c = await guest(page, context, { name: 'Cy' });
+  await expect(gcard(c).locator('[data-sit]')).toHaveCount(1); await expect(gcard(c).locator(`[data-sit="${other}"]`)).toBeVisible();
+  await gcard(c).getByRole('button', { name: 'Just watch' }).click(); await expect(gcard(c)).toHaveCount(0);
+  const chip = c.locator('#tabledrawer [data-joinchip]'); expect((await chip.boundingBox()).height).toBeGreaterThanOrEqual(44); await chip.click(); await expect(gcard(c)).toBeVisible();
+  await b.evaluate(cid => { const o = window.__pd.charOps, x = o.find(cid); o.edit(cid, { hp: { ...x.hp, cur: 2 } }); window.__pd.save(); }, cid);
+  await until(page, cid => Object.values(window.__pdTable.view().game.cards).some(c => c.card.cid === cid && c.card.hp.cur === 2), cid);
+  const from = Date.now(); await vanish(b);
+  await page.waitForTimeout(8000); expect(await held(page, cid)).toBe('guest');
+  await expect.poll(() => held(page, cid), { timeout: 30000 }).toBe('bot');
+  expect(Date.now() - from).toBeGreaterThanOrEqual(19000);
+  expect(await page.evaluate(cid => window.__pd.charOps.find(cid).hp.cur, cid)).toBe(2);
+});
+
+test('the table goes on by itself while a guest holds a hero and does nothing: a scene change with the guest\'s hero along', async ({ app, page, context }) => {
+  test.setTimeout(150000); await ownTable(app, page);
+  const [cid] = await heroes(page);
+  const b = await guest(page, context); await gcard(b).locator(`[data-sit="${cid}"]`).click();
+  await expect.poll(() => held(page, cid)).toBe('guest');
+  await setOut(page); await arrived(page);
+  expect(await stillOwn(page)).toEqual([true, true, true]);
+  expect(await page.evaluate(cid => !!window.__pdTable.view().game.pos['c:' + cid], cid)).toBe(true);
+});
+
+test('a guest brings their own: a random one joins the party, and leaving takes it away', async ({ app, page, context }) => {
+  test.setTimeout(120000); await ownTable(app, page);
+  const b = await guest(page, context);
+  await gcard(b).getByRole('button', { name: 'Bring my own' }).click(); await expect(gcard(b)).toContainText('at the next scene');
+  expect(await fits(b, '#tabledrawer [data-guest]')).toBe(true);
+  await gcard(b).getByRole('button', { name: 'A random one' }).click();
+  await until(page, () => Object.keys(window.__pdTable.view().game.cards).length === 3);
+  await expect(gcard(b)).toHaveCount(0);
+  await openSheet(b, 'menu'); await b.locator('#tabledrawer [data-leavetable]').click();
+  await until(page, () => Object.values(window.__pdTable.view().game.cards).filter(c => !c.away).length === 2);
+});
+
+test('a guest who brought a character and vanishes takes it along, off the board too', async ({ app, page, context }) => {
+  test.setTimeout(150000); await ownTable(app, page);
+  const b = await guest(page, context, { mine: 'Thorn' });
+  await until(page, () => Object.values(window.__pdTable.view().game.cards).some(c => c.card.name === 'Thorn'));
+  await setOut(page); const placed = () => page.evaluate(() => { const g = window.__pdTable.view().game, c = Object.values(g.cards).find(c => c.card.name === 'Thorn'); return [!c.away, !!g.pos['c:' + c.card.cid]]; });
+  await expect.poll(placed).toEqual([true, true]);
+  await vanish(b);
+  await expect.poll(placed, { timeout: 40000 }).toEqual([false, false]);
+  await arrived(page);
+});
+
+test('@quick a character a guest brought is a guest\'s too: the table does not wait for it, and it goes with them', () => {
+  const brought = red(table(), 'g/card', { card: pc('thorn') }, 'ben');
+  expect(guestly(brought, brought.cards.ben)).toBe(true); const off = red(brought, 'g/own', { on: false }); expect(guestly(off, off.cards.ben)).toBe(false);   // a game with friends: a player like any other
+  expect(guestly(brought, brought.cards['bot:vex'])).toBe(false);
+  const mine = red(table(), 'g/card', { card: pc('thorn') }, 'dm'); expect(guestly({ ...mine, dm: 'dm' }, mine.cards.dm)).toBe(false);
+  const gone = red(brought, 'g/stand', { cid: 'thorn' }, 'dm'); expect(gone.cards.ben).toMatchObject({ away: true }); expect(gone.elog.at(-1)).toBe('Thorn has left.');
+  expect(red(brought, 'g/stand', { cid: 'thorn' }, 'cy')).toBe(brought);
+});

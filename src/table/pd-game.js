@@ -39,7 +39,8 @@ import { targets, clean as cleanTpl, ABILITIES } from '../map/template.js';
 import { tell, stamp } from './events.js';
 import { moodPart } from '../map/scenetables.js';
 import { seenWays } from '../map/entries.js';
-import { owns, firstOf, entriesOf, uidOf, alsoId, ALSO_MAX } from './owners.js';
+import { owns, firstOf, entriesOf, uidOf, alsoId, ALSO_MAX, guestEntry } from './owners.js';
+import { reduceGuests, standDown } from './guests.js';   // MD-129
 export const FEED_MAX = 200, IMG_MAX = 12000;
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
 const TOKEN_KINDS = ['disc', 'standee'];
@@ -89,6 +90,7 @@ export const game = {
   id: 'pretty-dice',
   /** PD-348.7: leaving as the DM strands the table (the map and hidden monsters are on this device); say so and point at the handoff. */
   leaveNote(v) {
+    const mine = guestEntry(v.game || {}, v.me); if (mine) return `${mine.card.name} goes back to the bots.`;   // MD-129
     const g = v.game || {}, dm = g.dm || v.host, others = (v.members || []).filter(m => !m.me && m.online);
     return dm === v.me && others.length ? `You are the DM and ${others.length} other${others.length === 1 ? ' is' : 's are'} here. If you leave, nobody can run the table and the map and hidden monsters go with you. Cancel and use "Hand over the DM role" under More > This device first.` : '';
   },
@@ -119,6 +121,7 @@ export const game = {
     const bo = reduceBoons(g, op, ctx, {dm: g.dm || ctx.host, owns}); if (bo !== undefined) return bo;   // MD-50
     const lm = reduceLamps(g, op, {dm: g.dm || ctx.host, owns, active: activeKey}); if (lm !== undefined) return lm;   // MD-102
     const fl = reduceFlight(g, op, {dm: g.dm || ctx.host, owns}); if (fl !== undefined) return fl;   // MD-53
+    const gu = reduceGuests(g, op, {dm: g.dm || ctx.host}); if (gu !== undefined) return gu;   // MD-129
     const od = reduceOrders(g, op, {dm: g.dm || ctx.host}); if (od !== undefined) return od;   // MD-59
     const x = reduceXp(g, op, ctx, {dm: g.dm || ctx.host});   // PD-360
     if (x !== undefined) return x;
@@ -170,8 +173,9 @@ export const game = {
         if (cid && g.released[cid] && g.released[cid] !== a) return g;   // released by the DM to a named claimant only
         const cur = also && !(was && was.of === a) ? null : was;   // last write wins by fold order (no client version: a cleared storage must not freeze the card)
         if (also && !cur && ((was && !was.away) || entriesOf(g, a).filter(([, c]) => c.of).length >= ALSO_MAX)) return g;
+        if (cur && cur.guest && cid !== cur.card.cid) return g;   // MD-129: a guest holds that hero; another character of theirs cannot push it out
         const released = cid && g.released[cid] === a ? Object.fromEntries(Object.entries(g.released).filter(([k]) => k !== cid)) : g.released;
-        const cards = {...g.cards, [id]: {card: cleanCard(d.card), away: false, token: cur && cur.token, ...(also ? {of: a} : {}), ...(cur && cur.bot ? {bot: true} : {})}};
+        const cards = {...g.cards, [id]: {card: cleanCard(d.card), away: false, token: cur && cur.token, ...(also ? {of: a} : {}), ...(cur && cur.bot ? {bot: true} : {}), ...(cur && cur.guest ? {guest: true} : {})}};
         if (!also && g.cards[alsoId(cid)] && g.cards[alsoId(cid)].of === a) delete cards[alsoId(cid)];   // it is their first card now
         return {...g, released, claims: cid ? g.claims.filter(c => !(c.a === a && c.cid === cid)) : g.claims, cards};
       }
@@ -338,7 +342,7 @@ export const game = {
       case 'g/claim': {   // ask the DM for a character another online device holds (JC-111)
         const cid = String(d.cid || '').slice(0, 40);
         const holder = (Object.entries(g.cards).find(([id, c]) => uidOf(id, c) !== a && !c.away && c.card.cid === cid) || [])[0];
-        if (!cid || !holder || g.claims.some(c => c.a === a && c.cid === cid)) return g;
+        if (!cid || !holder || g.cards[holder].guest || g.claims.some(c => c.a === a && c.cid === cid)) return g;
         return {...g, claims: [...g.claims, {id: a + ':' + op.s, a, cid, holder}].slice(-20)};
       }
       case 'g/claimdone': {   // the DM grants (frees the character for that claimant) or denies
@@ -458,7 +462,8 @@ export const game = {
 
   onLeave(g, uid, ctx) {
     g = {...g, pool: Object.fromEntries(Object.entries(g.pool || {}).filter(([, p]) => p.a !== uid))};   // a leaver's offered characters stay only while they are here
-    const cards = {...g.cards, ...Object.fromEntries(entriesOf(g, uid).map(([id, c]) => [id, {...c, away: true}]))};
+    let cards = g.cards;   // MD-129: a guest's hero goes back to the bots; a character of their own goes away with them
+    for (const [id, c] of entriesOf(g, uid)) cards = c.guest && !c.away ? standDown(cards, id) : {...cards, [id]: {...c, away: true}};
     const dm = g.dm === uid ? null : g.dm;   // falls back to the host
     return {...g, cards, dm, ...(g.standin && g.standin.for === uid ? {standin: null} : {}), ...(g.decl ? {decl: g.decl.filter(x => x.a !== uid)} : {}), ...(g.res ? {res: g.res.filter(x => x.a !== uid || x.kind === 'attack')} : {})};
   }

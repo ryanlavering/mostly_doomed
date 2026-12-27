@@ -24,6 +24,9 @@ export const STEPS = [
   {id: 'game-rules',  stage: 'party', actor: 'system', does: 'A new game records its rule set, once, before anybody is in it', ops: ['g/rules'], status: 'built', then: []},
   {id: 'share-char',  stage: 'party', actor: 'player', does: 'Offer a character from my bag so the DM or a bot seat can use it', ops: ['g/share', 'g/unshare'], status: 'built', then: ['seat-char', 'claim-char']},
   {id: 'seat-char',   stage: 'party', actor: 'dm',     does: 'Add a shared or fresh character to the party; say whether a bot plays it', ops: ['g/seat', 'g/unseat'], status: 'built', then: ['pick-map']},
+  {id: 'own-table',   stage: 'party', actor: 'system', does: 'Say that this table runs itself and takes guests (a Just me game with others here)', ops: ['g/own'], status: 'built', then: [], any_time: true},
+  {id: 'guest-sit',   stage: 'party', actor: 'player', does: 'A guest takes over a hero a bot plays', ops: ['g/sit'], status: 'built', then: [], any_time: true},
+  {id: 'guest-stand', stage: 'party', actor: 'player', does: 'Give a guest\'s hero back to the bots (on leaving, or when the guest is gone)', ops: ['g/stand'], status: 'built', then: [], any_time: true},
   {id: 'claim-char',  stage: 'party', actor: 'player', does: 'Ask to take over a character another device holds', ops: ['g/claim', 'g/claimdone'], status: 'built', then: []},
   // scene
   {id: 'pick-map',    stage: 'scene', actor: 'dm',     does: 'Create, generate or load the map (terrain, doors, secrets)', ops: ['g/map'], status: 'built', note: 'PD-458: map edit mode (Edit map / Build a map); the players get it at Done', then: ['place-party']},

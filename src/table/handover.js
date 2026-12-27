@@ -6,7 +6,7 @@ const KEY = t => 'md.table.lent.' + ((t.meta && t.meta.roomId) || 'x') + '.' + (
 /** {here: ids of sheets that visit this device, out: ids this device lent, base: each as it was lent, dm: this device has been the DM since they came} */
 export function lentOf(t) { try { const j = JSON.parse(localStorage.getItem(KEY(t))) || {}; return { here: Array.isArray(j.here) ? j.here : [], out: Array.isArray(j.out) ? j.out : [], base: j.base || {}, dm: !!j.dm }; } catch { return { here: [], out: [], base: {}, dm: false }; } }
 const keep = (t, l) => { try { localStorage.setItem(KEY(t), JSON.stringify(l)); } catch {} };
-const seats = g => Object.values(g.cards || {}).filter(c => c.seat && !c.away && c.card && c.card.cid);
+const seats = g => Object.values(g.cards || {}).filter(c => (c.seat || c.guest) && !c.away && c.card && c.card.cid);
 
 /** The sheets of everybody this device plays for the table; noted as lent. */
 export function packSheets(t, g, pd) {

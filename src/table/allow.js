@@ -3,6 +3,7 @@
      rule: 'once' at once | 'count' allowed when the countdown ends | 'wait' for the DM | 'deny' switched off. secs 0 = a countdown never ends by itself.
    g.decl = [{id, a, key, type, text, st: 'ask'|'hold'|'ok'|'no', why}]   one per member. The action itself stays on the asker's device (allowpane.js) and runs there once the answer is 'ok', so nothing is rolled or spent before.
    A move in free movement is not declared: it already waits in g.enc.queue, and the same answers go to it there. */
+import { guestly } from './owners.js';
 import { RES, resText } from './result.js';
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
 const plain = (v, n) => typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n) : '';
@@ -72,7 +73,7 @@ const byBot = (g, k) => Object.values(g.cards || {}).some(c => !c.away && c.bot 
 const rulings = (g, nameOf) => [
   ...(g.tries || []).filter(x => ['ask', 'pass', 'fail'].includes(x.st)).map(x => ({id: x.id, key: x.key, text: `${x.name}: ${x.text}`})),
   ...(g.exams || []).filter(x => (x.st === 'ask' || x.st === 'pass') && !byBot(g, x.key)).map(x => ({id: x.id, key: x.key, text: `${nameOf(x.key)} looks something over`})),
-  ...(Object.values(g.cards || {}).some(c => !c.away && !c.bot) ? (g.enc && g.enc.burst) || [] : []).map(b => ({id: 'burst:' + b.name, key: 'm:' + b.name, text: `what the death of ${b.name} does`}))];
+  ...(Object.values(g.cards || {}).some(c => !c.away && !c.bot && !guestly(g, c)) ? (g.enc && g.enc.burst) || [] : []).map(b => ({id: 'burst:' + b.name, key: 'm:' + b.name, text: `what the death of ${b.name} does`}))];
 /** PD-447 (owner, 2026-12-22): the call the DM has to make now, {id, key, text}, or null. While there is one no other action is carried out and no turn begins or ends; what is asked meanwhile lines up behind it. */
 export function dmCall(g, dm, nameOf = k => k) {
   if (!g.enc) return null;

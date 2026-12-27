@@ -37,7 +37,7 @@ import { provokes } from '../map/oa.js';
 import { noted } from './events.js';
 import { motionMode, busyMs, note as noteMotion, awaitDice, landed } from '../map/motion.js';
 import { paceK, waitK, BREATH_START, BREATH_MS, ACTION_MS, SHAKE_MS, LUNGE_MS } from '../map/walk.js';
-import { isMine } from './owners.js';
+import { isMine, guestly } from './owners.js';
 import { blindHere, seesIn, lampChoices } from './lamps.js';
 import { hasFor, lightUp } from './lamppane.js';
 
@@ -609,7 +609,7 @@ function tickFree(t, g, pd, state, opts) {
   if (toPin(t, g, pd, state, mine, now)) return;   // MD-59
   const sig = JSON.stringify([g.enc.queue.map(q => q.id), Object.entries(g.pos).map(([k, p]) => k + p.x + ',' + p.y)]);
   if (sig !== state.sig) { state.sig = sig; state.quiet = now; }
-  const humans = Object.values(g.cards).some(c => !c.away && !c.bot);   // a person-played character (held by its player or by the DM's seat) is who the bots follow; bots never explore ahead of one (run 6 friction 001)
+  const humans = Object.values(g.cards).some(c => !c.away && !c.bot && !guestly(g, c));   // a person-played character (held by its player or by the DM's seat) is who the bots follow; bots never explore ahead of one (run 6 friction 001)
   const stop = settled(g); if (state.stopped && !stop) { state.asked = {}; state.picks = {}; state.sweep = null; }   // told to keep exploring: every spot may be searched again
   state.stopped = stop;
   const alone = !humans && isDM && !!(opts.fought && opts.fought(g)) && Object.keys(g.pos).every(k => k[0] !== 'c' || (g.dying && g.dying[k]) || mine.includes(k));   // MD-40: a party of bots that has fought here
