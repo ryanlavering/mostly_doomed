@@ -82,3 +82,8 @@ Each step lands by itself, in this order. Steps 1 and 2 are useful with today's 
 - Nobody is the DM at a table that runs itself. What a guest asks of the DM ("Other", looking something over, a door) gets the answer the game would suggest to a DM, at once.
 - The table's device is gone: guests see "The table is away. The game goes on when it is back." They are not offered to run it (`standin.js`): the game belongs to that device.
 - Steps 1 and 2 go live only together with step 3.
+- The wait (section 4) is for a turn, a death save, a save, a concentration save, a reaction, a vote and a check. A readied attack keeps its own shorter wait (10 s). Two in a row is two things settled with no sign from the guest between them.
+- Damage and healing on a guest's hero still wait for the guest's own tap, until the hero is a bot's again.
+- The answers given at once: "Other" gets a check (the skill named in the words, else Athletics, DC 15); looking something over gets the DC 12 check; anything that would wait for Allow is allowed, unless the person at the table holds it.
+- The door is a house switch of that device. The library asks its caller instead of its own dialog (`createInvite({onRequest})`).
+- A guest's order is a call: the table's device, which alone has the sheets and the ways out, weighs who goes their own way and names the way to flee.

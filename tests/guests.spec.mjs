@@ -352,7 +352,7 @@ test('the door: off at the start; on, whoever has the code is in without a quest
   const first = await code(page);
   expect((await box.evaluate(n => n.closest('label').getBoundingClientRect().height))).toBeGreaterThanOrEqual(44);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await page.locator(PEOPLE).scrollIntoViewIfNeeded(); await page.screenshot({ path: 'test-results/shots/md129-door-390.png' });
+  await page.locator('#tabledrawer [data-door]').evaluate(n => n.scrollIntoView()); await page.screenshot({ path: 'test-results/shots/md129-door-390.png' });
   await expect(page.locator('#tabledrawer [data-doorside]')).toBeHidden();   // on a phone it is only in People
   const b = await knocker(page, context, 'Ben');
   expect(await knock(b, first, 'Ben')).toBe('in');
