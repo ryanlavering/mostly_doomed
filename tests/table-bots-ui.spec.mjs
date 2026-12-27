@@ -41,7 +41,7 @@ test('autopilot off: the DM plays a monster turn with one button', async ({ app,
   // make it the goblin's turn if the bot is first: the bot plays itself, then the goblin waits for the button
   await page.waitForFunction(() => { const e = window.__pdTable.view().game.enc; return e.order[e.turn] === 'm:Goblin'; }, null, { timeout: 20000 });
   const before = await page.evaluate(() => JSON.stringify(window.__pdTable.view().game.pos['m:Goblin']));
-  await page.getByRole('button', { name: /Play Goblin/ }).click();
+  await page.getByRole('button', { name: 'Play its turn', exact: true }).click();
   await page.waitForFunction(() => { const e = window.__pdTable.view().game.enc; return e.order[e.turn] !== 'm:Goblin' || e.round > 1; }, null, { timeout: 10000 });
 });
 
