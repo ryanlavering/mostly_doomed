@@ -97,7 +97,8 @@ export function makeStart({ name, characters }) {
     menu.append(contbox, choice('New game', 'Choose who plays, the party and the place', 'plus', newGame), choice('Join a game', 'Paste or scan an invite', 'door', join),
       choice('Characters', '', 'book', characters, 'wide'), saved);
     const about = button('creditlink', 'About', credits); about.dataset.start = 'About';
-    stack.append(el('h1', 'gothic', name), menu, about); root.append(hero, stack);
+    const book = button('creditlink', 'The Book', () => window.__pd.openBook()); book.dataset.start = 'The Book';   // MD-123: monsters, spells and the rest, to look up
+    const foot = el('div', 'startfoot'); foot.append(book, about); stack.append(el('h1', 'gothic', name), menu, foot); root.append(hero, stack);
 
     /* the game's name over the map on a desktop: the way back to this screen */
     const brand = button('hbrand', null, () => api.back()); brand.setAttribute('aria-label', `${name}: back to the start screen`); brand.append(el('b', 'gothic', name), el('span'));

@@ -46,6 +46,7 @@ export const HOST_MEMBERS = {
   handsOf:         { group: 'rules',      doc: 'What a character holds: [{id, name, state: held|carried|dropped|stowed, need, kind, key, ranged, reach, range, long, thrown, light}] (PD-365); {equip, unequip, undrop} asks what it would be.' },
   monsterInfo:     { group: 'rules',      doc: 'Stat summary for a monster name: size, speed, ability mods, attacks, AC.' },
   makeMonster:     { group: 'rules',      doc: 'Open "Your monsters" (src/game/monsterbox.js) to make or choose one; resolves with its name, or null (MD-27).' },
+  openBook:        { group: 'rules',      doc: 'Open the Book (src/game/book.js), at the page {kind, name} when given; {full: false} = of monsters the words only (MD-123).' },
   yourStories:     { group: 'storage',    doc: 'Open "Your stories" (src/game/storybox.js) to write or change stories of one\'s own; resolves when it is closed (MD-63).' },
   ownMonsters:     { group: 'rules',      doc: 'The records of one\'s own monsters among these names, to go along with a DM hand-over (MD-27).' },
   takeMonsters:    { group: 'rules',      doc: 'Keep monsters that came with a DM hand-over; one already here is left as it is (MD-27).' },

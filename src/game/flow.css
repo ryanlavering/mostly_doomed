@@ -73,3 +73,4 @@ body.tablepage #tabledrawer .pundo button{flex:none;min-height:44px;min-width:72
 .saverow{border:1px solid #47618a;border-radius:12px;padding:10px 12px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
 .savetext b,.savetext small{display:block;overflow-wrap:anywhere}.savetext b{font-size:17px;line-height:22px}.savetext small{font-size:14px;line-height:19px;opacity:.85}
 .saveacts{display:flex;gap:6px}.saverow button{min-height:44px;min-width:44px;padding:0 12px}.savemore{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:8px}.savemore input{grid-column:1/-1;min-height:44px;font-size:16px;box-sizing:border-box;width:100%}.savemore .danger{background:#8c2f24;color:#fff}.savehint{margin:0;font-size:15px}
+body.tablepage .startstack .startfoot{display:flex;justify-content:center;gap:4px} body.tablepage .startstack .startfoot button.creditlink{margin:4px 0 0}

@@ -15,6 +15,7 @@ import { hpControl, openHp } from './hppane.js';
 import { host } from './host.js';
 import { dealers } from './tradepane.js';
 import { openSheet } from './sheets.js';
+import { houseRule } from './allow.js';
 
 /** The cheapest way for `key` to a square within `cells` squares of `to` ({x, y, sz}) that `ok` accepts: {x, y, path, ft}, or null. */
 export function approach(g, key, aim, to, cells = 1, ok = () => true) {
@@ -28,6 +29,8 @@ export function approach(g, key, aim, to, cells = 1, ok = () => true) {
   return best;
 }
 
+/** The Book at a monster's page (MD-123), or null where the DM keeps it shut. The DM reads all of it; a player what the house rule says. */
+export const bookOf = (g, isDM, key = '') => { const pd = host(), rule = houseRule(g, 'lore'); return !pd || !pd.openBook || key && !isDM && rule === 'none' ? null : () => pd.openBook({ full: isDM || rule === 'all', ...(key ? { kind: 'monsters', name: key.slice(2).replace(/\s+\d+$/, '') } : {}) }); };
 const first = n => n.split(' ')[0];
 /** The buttons for what is aimed at, or null when the usual ones stand (nothing aimed, a foe aimed on your own turn, your own token). `mine`: this person acts for whoever is up. */
 export function aimButtons({ t, g, me, isDM, $, aim, mine }) {
@@ -88,7 +91,7 @@ export function foeCard({ table: t, g, me, isDM, $, key, aim }) {
     hp = [$('p', {}, `HP ${r.hp.cur}/${r.hp.max}`), $('div', { class: 'row', 'data-hpedit': key }, inp, $('button', { class: 'small', onclick: () => go(-1) }, 'Damage'), $('button', { class: 'small', onclick: () => go(1) }, 'Heal'))];
   }
   return [$('div', { class: 'card', 'data-foe': key }, $('h2', {}, name), r && r.ac ? $('p', { class: 'muted' }, `AC ${r.ac}${shown ? '' : ' · hidden from players'}`) : shown ? null : $('p', { class: 'muted' }, 'Hidden from players'), ...hp,
-    $('div', { class: 'row' }, shown && fight && !down ? condPick({ t, g, $ }, key) : null,
+    $('div', { class: 'row' }, bookOf(g, isDM, key) ? $('button', { class: 'small', onclick: bookOf(g, isDM, key) }, 'Stat block') : null, shown && fight && !down ? condPick({ t, g, $ }, key) : null,
       shown && fight && !down ? $('button', { class: 'small', onclick: () => t.submit('g/down', { key, ...(r && r.hp && r.hp.cur > 0 ? { fled: true } : {}) }) }, 'Down / fled') : null,
       aim && aim.remove ? $('button', { class: 'small', 'aria-label': 'Remove token', onclick: () => aim.remove(key) }, 'Remove from the map') : null))];
 }

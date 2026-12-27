@@ -10,6 +10,7 @@ import { installHostApi } from '../hostapi.js';
 import { mountCharacters } from '../charui.js';
 import { makeHalf } from './half.js';
 import { openMonsters } from './monsterbox.js';
+import { openBook } from './book.js';
 import { openStories } from './storybox.js';
 import { BAG_KEY, sharedParts, applyShared, watchStore } from '../bagsync.js';
 import { makeRoom } from '../table/makeroom.js';
@@ -89,6 +90,7 @@ export function createHost({ panel, listView=null, sheetTop=null }){
     playAs:id=>{ if(bag.active.character===id||!chars.ops.find(id)||panel.isOpen()) return false; select(id); return true; },
     newCharacter:(system,later)=>new Promise(res=>{ const id=chars.ops.create('New character',system||undefined); panel.open(); chars.go('create',id); closed=()=>{ const c=chars.ops.find(id); res(c&&c.class?id:null); }; if(later) half.wait(id,later); }),
     makeMonster:()=>openMonsters({pick:true}),   // MD-27: resolves with the name of the monster to use, or null
+    openBook:(o={})=>openBook({...o,monsters:monsterPool,packs:allPacks,find:monsterByName}),   // MD-123
     yourStories:()=>openStories(),   // MD-63
     goOn:(id,later)=>half.goOn(id,later), halfMade:()=>half.list(), leftForm:()=>half.bar(),
   };

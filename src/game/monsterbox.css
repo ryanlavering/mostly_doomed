@@ -38,3 +38,12 @@
 .monbox .monacts>*{flex:1}
 /* "Your stories" (MD-63): the count under a text */
 .monbox .count{align-self:flex-end;font-size:14px;color:var(--dim)}
+/* The Book (MD-123) */
+.monbox .bookrows{display:flex;flex-direction:column;gap:6px}
+.monbox button.bookrow{flex-direction:column;align-items:flex-start;gap:0;text-align:left}
+.monbox button.bookrow small{font-size:14px;font-weight:400;color:var(--dim)}
+.monbox .booklore{font-size:18px;font-style:italic;line-height:1.45}
+.monbox .bookfacts{display:grid;grid-template-columns:minmax(0,8em) minmax(0,1fr);gap:4px 10px;margin:0}
+.monbox .bookfacts dt{color:var(--dim)} .monbox .bookfacts dd{margin:0;overflow-wrap:anywhere}
+.monbox .bookab{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;text-align:center}
+.monbox .bookab>div{padding:6px 2px;border:1px solid var(--line);border-radius:10px;background:var(--card)} .monbox .bookab small{display:block;font-size:14px;color:var(--dim)}

@@ -21,7 +21,7 @@ import { fillParty, PARTY_SIZE } from './party.js';
 import { activeKey } from './encounter.js';
 import { plays } from './now.js';
 import { takeButton, foldable, foldBox } from './watch.js';
-import { aimButtons, foeCard } from './aim.js';
+import { aimButtons, bookOf, foeCard } from './aim.js';
 import { host } from './host.js';
 import { sortQuestions, questionBox, QUESTION_CSS } from './questions.js';
 import { pending, counting } from './allow.js';
@@ -149,7 +149,9 @@ export function drawHome({ t, g, view, me, isDM, $, B, board, tools, shown, nowO
   if (wrapping) buttons = [b('Wrap up', () => openSheet('wrap'), { class: 'primary' }), b('Explore on', () => exploreOn(t, g, isDM)), ...buttons].slice(0, MAX_BUTTONS);
   else if (B.next && canRoll && !setup) buttons = [b('Next adventure', () => openSheet('roll'), { class: 'primary' }), ...buttons].slice(0, MAX_BUTTONS);
   if (firstCard && !g.map && firstCard.classList.contains('tostart')) for (const x of buttons) x.classList.remove('primary');   // MD-23: the card's row has the one gold button
-  let hint = $('div', { class: 'ahint' }, $('div', { class: 'ht' }, told || text, now.left ? $('small', {}, now.left) : null));
+  const foe = !sel && aim && !aim.thing && (aim.peek || aim.sel), book = foe && foe[0] === 'm' ? bookOf(g, isDM, foe) : null;   // MD-123: beside the words, so it takes no place from the four buttons
+  const read = book ? $('button', { type: 'button', class: 'aread', title: 'What the Book says about it', 'aria-label': `Read about ${foe.slice(2)}`, onclick: book }, '📖 Read') : null;
+  let hint = $('div', { class: 'ahint' }, $('div', { class: 'ht' }, told || text, now.left ? $('small', {}, now.left) : null), read);
   if (aimed) buttons = aimed.filter(Boolean);
   if (sel) {
     const to = takeOverOf(g, isDM, sel.key);
@@ -189,6 +191,7 @@ function drawSheets({ t, g, view, me, isDM, $, B, now, m, tools, shown, asked, w
     ...(hasJournal(g) ? [$('button', { type: 'button', class: 'mout', 'data-tojournal': '', onclick: () => pushSheet('journal') }, '📜 Journal')] : []),   // MD-33
     $('button', { type: 'button', class: 'mout', 'data-sound': soundLevel(), title: 'Low, full, off', onclick: () => { nextLevel(); redraw(); } }, `${soundLevel() === 'off' ? '🔇' : '🔊'} Sound: ${soundLevel()}`),   // MD-92
     $('button', { type: 'button', class: 'mout', 'data-emoji': emojiOn() ? 'on' : 'off', title: 'Pictures or letters on the tokens', onclick: () => { setEmoji(!emojiOn()); t.emit('state'); redraw(); } }, `${emojiOn() ? '🧝' : '🔤'} Tokens: ${emojiOn() ? 'emoji' : 'letters'}`),   // MD-109
+    ...(bookOf(g, isDM) ? [$('button', { type: 'button', class: 'mout', 'data-tobook': '', onclick: bookOf(g, isDM) }, '📖 The Book')] : []),   // MD-123
     $('button', { type: 'button', class: 'mout', 'data-todice': '', onclick: () => pushSheet('dice') }, '🎲 Dice'),   // MD-16; not one of the eight
     ...(nowOpts.leave ? [$('button', { type: 'button', class: 'mout', title: 'The table goes on; the Table button brings you back', onclick: () => nowOpts.leave() }, '🎲 Back to the dice')] : []),
     ...(nowOpts.start ? [$('button', { type: 'button', class: 'mout', 'data-tostart': '', title: 'The table is kept: Continue brings you back', onclick: () => { homeSheets(); nowOpts.start(); } }, '‹ Start screen')] : [])];   // PD-476, play.html   // not a ninth entry: the way out
@@ -256,7 +259,7 @@ export const HOME_CSS = WORLD_CSS + SCORE_CSS + CHEER_CSS + QUESTION_CSS + FOLD_
 #tabledrawer .hact.mine{background:linear-gradient(#ffd16618,#ffd16618),var(--gt-bg)}#tabledrawer .hact.need{background:#4a390f;box-shadow:0 -6px 16px #000a}#tabledrawer .hact.off{display:none}
 #tabledrawer[data-mode=design] .hact{background:#241d10}
 #tabledrawer .ascroll{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;line-height:1.3}
-#tabledrawer .ahint{display:flex;align-items:center;gap:8px;min-height:34px;font-size:15px;line-height:18px}#tabledrawer .ahint .ht{flex:1;min-width:0}#tabledrawer .ahint .nowtext{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}#tabledrawer .ahint small{display:block;font-size:14px;color:#c3c8d1}
+#tabledrawer .ahint{display:flex;align-items:center;gap:8px;min-height:34px;font-size:15px;line-height:18px}#tabledrawer .ahint .ht{flex:1;min-width:0}#tabledrawer .ahint .aread{flex:none;min-height:44px;min-width:44px;margin:0;padding:0 12px;font-size:15px}#tabledrawer .ahint .nowtext{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}#tabledrawer .ahint small{display:block;font-size:14px;color:#c3c8d1}
 #tabledrawer .aflag{flex:none;width:28px;height:28px;border-radius:50%;text-align:center;font:800 19px/28px system-ui;color:#1a1405;background:#ffd166}
 #tabledrawer .abtns{flex:none;display:flex;gap:6px}#tabledrawer .abtns:empty{display:none}
 #tabledrawer .home .abtns button{flex:1 1 0;min-width:0;height:48px;padding:0 3px;border-radius:10px;font-size:15px;line-height:1.1;overflow:hidden}#tabledrawer .abtns button small{display:block;font-size:13px;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

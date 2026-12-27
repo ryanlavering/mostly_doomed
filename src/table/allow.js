@@ -27,6 +27,7 @@ export const HOUSE = {
   esc: {name: 'The number to escape a grapple', opts: {hide: 'only I see it', show: 'players see it'}},
   peek: {name: 'Whoever hides and steps into view', opts: {once: 'is seen at once', turn: 'stays unseen until the turn ends'}},
   flank: {name: 'Flanking: two on opposite sides of a foe', opts: {off: 'gives nothing', adv: 'gives advantage in melee'}},   // an optional rule of 5e, for both sides alike
+  lore: {name: 'What players read about a monster', opts: {words: 'a description, no numbers', all: 'its whole stat block', none: 'nothing'}},   // MD-123
   mdice: {name: 'What monsters roll to hit', opts: {show: 'shows on the map', hide: 'only I know'}},
   mill: {name: 'Monsters nobody sees, while the party explores', opts: {on: 'wander about, unless they guard something', off: 'stay where they are'}},   // MD-89
   dark: {name: 'Caves, crypts, mines, sewers and cellars', opts: {on: 'are dark: one needs light or darkvision', off: 'can be seen like any other place'}},   // MD-102
